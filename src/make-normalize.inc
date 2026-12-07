@@ -105,7 +105,15 @@ overlay_make_load_manifest:
     mov byte [di], 0
     sub di, U(make_manifest_buffer)
     mov [U(make_manifest_size)], di
+    ; Select the implicit goal while this overlay is already loaded.
+    cmp byte [U(make_local)], 0
+    je .ready
+    mov byte [U(make_default_name)], 0
+    call make_first_target
+.ready:
     jmp ok
+
+%include "make-first.inc"
 
 ; Each frame stores one file and the directory from which it was read.
 make_read_manifest:

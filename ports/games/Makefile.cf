@@ -1,2 +1,3 @@
-games: /spool/bin/arithmetic
+games: /spool/bin/arithmetic /spool/bin/zinfo
 /spool/bin/arithmetic: /usr/src/ports/games/arithmetic.c
+/spool/bin/zinfo: /usr/src/ports/games/zinfo.c

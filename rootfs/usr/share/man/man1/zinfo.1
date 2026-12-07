@@ -1,0 +1,21 @@
+ZINFO(1)  286BSD General Commands
+
+NAME
+    zinfo - inspect a version 3 Z-machine story file
+
+SYNOPSIS
+    zinfo STORY
+
+DESCRIPTION
+    zinfo prints the story release, serial number and the locations
+    of its entry point, static memory and dictionary. It verifies
+    the checksum over the declared story data, in blocks, and detects
+    truncation. Some early version 3 files omit the checksum.
+
+    Place larger story files on the mounted DOS volume. On a packaged
+    CF image, run /spool/bin/zinfo /dos/STORY.Z3.
+
+EXIT STATUS
+    Zero for a recognized story with a valid or absent checksum.
+    One for a read failure, unsupported version, or invalid checksum
+    or length.

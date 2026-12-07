@@ -203,8 +203,8 @@ sh /usr/src/ports/install-workstation.sh
 sh /usr/src/ports/install-server.sh
 ```
 
-The workstation installer builds nineteen ports. The server installer
-builds eleven. They also work on a fresh writable CF image with spool
+The workstation installer builds twenty ports. The server installer
+builds twelve. They also work on a fresh writable CF image with spool
 subdirectories. Use `export PATH=/spool/bin` to run the tools by name.
 The `cal`
 port accepts a numeric month and a four-digit Gregorian year from 1800.
@@ -252,3 +252,9 @@ after creating `/spool/bin`. Both packaged CF images install it. Run
 `/spool/bin/arithmetic` on the console or in a Telnet session. The
 `-o` and `-r` options follow the BSD game conventions.
 [BSD arithmetic(6)](https://man.openbsd.org/arithmetic.6)
+
+The same Makefile builds `zinfo`. Run `/spool/bin/zinfo /dos/STORY.Z3`
+to inspect a version 3 Z-machine story and verify its checksum directly
+from the CF card. Both packaged CF images install it.
+[Z-machine header format](https://www.inform-fiction.org/zmachine/standards/z1point1/sect11.html)
+[Z-machine checksum](https://www.inform-fiction.org/zmachine/standards/z1point1/sect15.html#verify)

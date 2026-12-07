@@ -9,8 +9,8 @@ import { sectorBytes } from './cf-layout.mjs';
 const make = process.env.MAKE || 'make';
 const qemu = process.env.QEMU || 'qemu-system-i386';
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'file2c', 'fmt', 'fold', 'jot', 'printf'];
-const extraPorts = ['arithmetic', 'comm', 'diff', 'du', 'patch', 'pax', 'stat', 'tar', 'untar'];
-const serverPorts = ['arithmetic', 'cron', 'diff', 'du', 'fetch', 'ftp', 'ftpget', 'nc', 'patch', 'syslogd', 'telnet'];
+const extraPorts = ['arithmetic', 'comm', 'diff', 'du', 'patch', 'pax', 'stat', 'tar', 'untar', 'zinfo'];
+const serverPorts = ['arithmetic', 'cron', 'diff', 'du', 'fetch', 'ftp', 'ftpget', 'nc', 'patch', 'syslogd', 'telnet', 'zinfo'];
 const binaries = ['286AT.COM', '286BSD.COM', '286ATCF.COM', '286BSDCF.COM',
   '286ATVTCF.COM', '286ATCF-SPLIT.COM', '286BSDCF-SPLIT.COM', '286ATVTCF-SPLIT.COM'];
 const sources = ['Makefile', 'README.md', 'docs', 'manuals', 'ports', 'rootfs', 'src', 'tools', 'vendor'];

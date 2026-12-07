@@ -261,8 +261,30 @@ try {
     'puts("32-bit seek verified"); return 0;',
     '}',
   ]);
+  const storySize = 0x16020;
+  const story = Buffer.alloc(storySize);
+  for (let index = 64; index < story.length; index++) story[index] = (index * 13) & 255;
+  const checksum = story.subarray(64).reduce((total, value) => (total + value) & 65535, 0);
+  story[0] = 3;
+  story.writeUInt16BE(42, 2);
+  story.writeUInt16BE(0x4000, 4);
+  story.writeUInt16BE(0x4100, 6);
+  story.writeUInt16BE(0x0210, 8);
+  story.writeUInt16BE(0x3800, 14);
+  story.write('261207', 18, 'ascii');
+  story.writeUInt16BE(storySize / 2, 26);
+  story.writeUInt16BE(checksum, 28);
+  const corrupted = Buffer.from(story);
+  corrupted[storySize - 1] ^= 1;
+  const stories = [['STORY.Z3', story], ['BAD.Z3', corrupted], ['SHORT.Z3', story.subarray(0, 80)]]
+    .map(([name, bytes]) => {
+      const path = join(scratch, name);
+      writeFileSync(path, bytes);
+      return path;
+    });
   run('mcopy', ['-i', fatImage, loader, '::' + loaderName]);
-  run('mcopy', ['-i', fatImage, startup, neighbor, asmSource, asmHeader, seekData, seekSource, image, '::']);
+  run('mcopy', ['-i', fatImage, startup, neighbor, asmSource, asmHeader, seekData, seekSource,
+    ...stories, image, '::']);
   const constrained = join(scratch, 'constrained.img');
   if (!net) copyFileSync(disk, constrained);
   const baseline = fragmentImage();
@@ -287,6 +309,16 @@ try {
     const seekStatus = await commandLine('echo $?', prompt);
     assert.ok(seekResult.includes('\r\n32-bit seek verified\r\n') &&
       seekStatus.includes('\r\n0\r\n'), seekResult + seekStatus);
+    await commandLine('srcmount', 'Mounted read-only /usr/src overlay');
+    await commandLine('cc -o /spool/demo/zinfo /usr/src/ports/games/zinfo.c', 'cc: wrote /spool/demo/zinfo');
+    const info = await commandLine('/spool/demo/zinfo /dos/STORY.Z3',
+      'Verified ' + storySize / 2 + ' story words, checksum ' + checksum);
+    assert.ok(info.includes('Z-machine version 3, release 42, serial 261207'), info);
+    await commandLine('echo $?', '\r\n0\r\n');
+    await commandLine('/spool/demo/zinfo /dos/BAD.Z3', 'zinfo: checksum mismatch');
+    await commandLine('echo $?', '\r\n1\r\n');
+    await commandLine('/spool/demo/zinfo /dos/SHORT.Z3', 'zinfo: truncated or unreadable story');
+    await commandLine('echo $?', '\r\n1\r\n');
     await commandLine('cd /dos', prompt);
     await commandLine('as -o /spool/demo/cfasm CFDEMO.S', 'as: wrote /spool/demo/cfasm');
     await commandLine('cd /root', prompt);
@@ -323,6 +355,7 @@ try {
   console.log('Passed: FreeDOS boots from CF alone, mounts DOS files, and preserves writes in a fragmented ' + imageName + ' across reboot.');
   console.log('Passed: the native assembler follows FAT16 source includes and keeps the executable on the BSD filesystem after reboot.');
   console.log('Passed: native 32-bit seek crosses 64 KiB on FAT16, shares offsets through dup, and preserves the offset on failure.');
+  console.log('Passed: zinfo verifies a 90,144-byte version 3 story on DOS CF and detects damage or truncation.');
   if (net) console.log('Passed: NE2000 HTTP serves the CF page before and after reboot.');
   if (!net) await checkDosReclaim(constrained);
   baseline.setLink(baseline.chain[0], baseline.chain[0]);
