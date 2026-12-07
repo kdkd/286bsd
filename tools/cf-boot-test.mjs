@@ -10,7 +10,7 @@ import { bootLba, checksumWords, generationOffset, groupCount, groupSectors, log
   moveChecksumOffset, moveLba, moveMagic, sectorBytes, shellBinary, shellLba, spoolLba,
   maxFileBytes, volumeSectors, wideGroupCount, wideVolumeSectors } from './cf-layout.mjs';
 import { decodeUu } from './uu.mjs';
-import { checkForLoops, checkLocalArrays, checkNameMutation, checkPointerHelpers } from './native-test.mjs';
+import { checkForLoops, checkLocalArrays, checkNameMutation, checkPointerHelpers, checkPrototypes } from './native-test.mjs';
 
 const [qemu = 'qemu-system-i386', layout, kernel = 'build/286ATCF.COM',
   listing = 'build/kernel-at-cf.lst', shell] = process.argv.slice(2);
@@ -2243,6 +2243,7 @@ try {
     if (shell) {
       await checkLocalArrays(command);
       await checkPointerHelpers(command);
+      await checkPrototypes(command);
       await checkGlobalState(command);
       await checkSizeof(command);
       await checkLongIdentifiers(command);

@@ -9,6 +9,7 @@
 %define CC_FUNC_ARGS (CC_IDENT_BYTES+2)
 %define CC_FUNC_POINTERS (CC_IDENT_BYTES+3)
 CC_FUNC_RET_POINTER equ 0x80
+CC_FUNC_DEFINED equ 0x40
 %define CC_FUNCTION_ARGS 4
 
 %ifndef CF_COMMAND_OVERLAYS
@@ -19,15 +20,9 @@ CC_FUNC_RET_POINTER equ 0x80
     jc .error
     call cc_register_local
 %endmacro
-%endif
-
 cc_define_helper:
     call cc_identifier
     jc .error
-%ifdef CF_COMMAND_OVERLAYS
-    call cc_find_global
-    jnc .error
-%endif
     call cc_find_function
     jnc .error
     cmp byte [U(cc_function_count)], CC_FUNCTIONS
@@ -44,13 +39,7 @@ cc_define_helper:
     mov ax, di
     add ax, W(worker_text)-U(executable)
     mov [bx+CC_FUNC_ADDRESS], ax
-%ifdef CF_COMMAND_OVERLAYS
-    xor ax, ax
-    mov ah, [U(cc_return_pointer)]
-    mov [bx+CC_FUNC_ARGS], ax
-%else
     mov word [bx+CC_FUNC_ARGS], 0
-%endif
     mov [U(cc_defining)], bx
     mov di, bx
     mov si, U(cc_ident)
@@ -67,19 +56,6 @@ cc_define_helper:
     mov bx, U(token_void)
     call cc_token
     jnc .finish_parameters
-%ifdef CF_COMMAND_OVERLAYS
-.parameter:
-    mov bx, [U(cc_defining)]
-    cmp byte [bx+CC_FUNC_ARGS], CC_FUNCTION_ARGS
-    jae .error
-    call cc_helper_parameter
-    jc .error
-    mov bx, [U(cc_defining)]
-    inc byte [bx+CC_FUNC_ARGS]
-    mov bx, U(token_comma)
-    call cc_token
-    jnc .parameter
-%else
     cc_parse_parameter
     jc .error
     mov bx, [U(cc_defining)]
@@ -91,7 +67,6 @@ cc_define_helper:
     jc .error
     mov bx, [U(cc_defining)]
     mov byte [bx+CC_FUNC_ARGS], 2
-%endif
 .finish_parameters:
     mov bx, U(token_rparen)
     call cc_token
@@ -100,11 +75,6 @@ cc_define_helper:
     call cc_frame
     jc .error
     mov bx, [U(cc_defining)]
-%ifdef CF_COMMAND_OVERLAYS
-    mov al, [bx+CC_FUNC_ARGS]
-    mov [U(cc_stack_args)], al
-    jmp cc_function_body
-%else
     cmp byte [bx+CC_FUNC_ARGS], 0
     je cc_function_body
     call cc_room
@@ -118,12 +88,117 @@ cc_define_helper:
     mov al, -4
     stosb
     jmp cc_function_body
-%endif
 .error:
     stc
     ret
+%endif
 
 %ifdef CF_COMMAND_OVERLAYS
+cc_define_helper:
+    call cc_identifier
+    jc .error
+    call cc_find_global
+    jnc .error
+    call cc_find_function
+    jnc .registered
+    cmp byte [U(cc_function_count)], CC_FUNCTIONS
+    jae .error
+    cmp byte [U(cc_function_count)], 0
+    jne .new
+    mov al, 0xe9               ; jump to main when the worker starts
+    stosb
+    xor ax, ax
+    stosw
+.new:
+    call cc_record_helper
+.registered:
+    mov [U(cc_defining)], bx
+    xor ax, ax
+    mov ah, [U(cc_return_pointer)]
+    mov [U(cc_signature)], ax
+    mov bx, U(token_lparen)
+    call cc_token
+    jc .error
+    mov bx, U(token_rparen)
+    call cc_token
+    jnc .signature
+    mov bx, U(token_void)
+    call cc_token
+    jnc .finish_parameters
+.parameter:
+    cmp byte [U(cc_signature)], CC_FUNCTION_ARGS
+    jae .error
+    call cc_helper_parameter
+    jc .error
+    inc byte [U(cc_signature)]
+    mov bx, U(token_comma)
+    call cc_token
+    jnc .parameter
+.finish_parameters:
+    mov bx, U(token_rparen)
+    call cc_token
+    jc .error
+.signature:
+    mov bx, [U(cc_defining)]
+    mov ax, [bx+CC_FUNC_ARGS]
+    cmp al, -1                 ; the first declaration establishes its type
+    je .record_type
+    and ah, ~CC_FUNC_DEFINED & 255
+    cmp ax, [U(cc_signature)]
+    jne .error
+    jmp .body
+.record_type:
+    mov ax, [U(cc_signature)]
+    mov [bx+CC_FUNC_ARGS], ax
+.body:
+    mov bx, U(token_semi)
+    call cc_token
+    jnc .done                  ; a prototype emits no function code
+    mov al, [U(cc_signature)]
+    cmp al, [U(cc_symbol_count)]
+    jne .error                 ; a definition names every parameter
+    mov [U(cc_stack_args)], al
+    mov bx, [U(cc_defining)]
+    test byte [bx+CC_FUNC_POINTERS], CC_FUNC_DEFINED
+    jnz .error
+    call cc_resolve_helper
+    call cc_frame
+    jnc cc_function_body
+.error:
+    stc
+.done:
+    ret
+
+cc_record_helper:
+    mov word [bx+CC_FUNC_ADDRESS], 0
+    mov byte [bx+CC_FUNC_ARGS], -1
+    push si
+    push di
+    mov si, U(cc_ident)
+    mov di, bx
+    call copy_string
+    pop di
+    pop si
+    inc byte [U(cc_function_count)]
+    ret
+
+; An undefined function's address field heads a list of pending calls.
+cc_resolve_helper:
+    or byte [bx+CC_FUNC_POINTERS], CC_FUNC_DEFINED
+    mov ax, di
+    add ax, W(worker_text)-U(executable)
+    xchg ax, [bx+CC_FUNC_ADDRESS]
+.next:
+    test ax, ax
+    jz .done
+    mov bx, ax
+    mov dx, [bx]
+    call cc_patch
+    mov ax, dx
+    jmp .next
+.done:
+    ret
+
 cc_helper_parameter:
     call cc_integer_type
     jnc .name
@@ -133,16 +208,17 @@ cc_helper_parameter:
     mov bx, U(token_star)
     call cc_token
     jc .done
-    mov bx, [U(cc_defining)]
-    mov cl, [bx+CC_FUNC_ARGS]
+    mov cl, [U(cc_signature)]
     mov ax, 1
     shl ax, cl
-    or [bx+CC_FUNC_POINTERS], al
+    or [U(cc_signature)+1], al
     or [U(cc_pointer_slots)], ax
 .name:
     call cc_identifier
-    jc .done
+    jc .unnamed
     jmp cc_register_local
+.unnamed:
+    clc
 .done:
     ret
 %endif
@@ -157,8 +233,8 @@ cc_user_call:
     call cc_token
     pop bx
     jc .error
-    push word [bx+CC_FUNC_ADDRESS]
 %ifdef CF_COMMAND_OVERLAYS
+    push bx
     xor cx, cx
     mov cl, [bx+CC_FUNC_ARGS]
     push cx
@@ -186,9 +262,9 @@ cc_user_call:
     mov bx, U(token_rparen)
     call cc_token
     pop cx
-    pop ax
+    pop bx
     jc .error
-    call cc_call_native
+    call cc_emit_helper_call
     jc .error
     jcxz .done
     mov ax, 0xc483           ; add sp, 2 * argc
@@ -202,6 +278,7 @@ cc_user_call:
 .pop_error:
     add sp, 4
 %else
+    push word [bx+CC_FUNC_ADDRESS]
     cmp byte [bx+CC_FUNC_ARGS], 0
     je .close
     push bx
@@ -239,6 +316,41 @@ cc_user_call:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
+cc_signature dw 0
+
+cc_emit_helper_call:
+    mov ax, [bx+CC_FUNC_ADDRESS]
+    test byte [bx+CC_FUNC_POINTERS], CC_FUNC_DEFINED
+    jnz cc_call_native
+    call cc_room
+    jc .done
+    push ax
+    mov al, 0xe8
+    stosb
+    pop ax
+    mov [bx+CC_FUNC_ADDRESS], di
+    stosw
+    clc
+.done:
+    ret
+
+cc_check_helpers:
+    xor cx, cx
+    mov cl, [U(cc_function_count)]
+    mov bx, U(cc_functions)
+    jcxz .ready
+.next:
+    test byte [bx+CC_FUNC_POINTERS], CC_FUNC_DEFINED
+    jnz .continue
+    cmp word [bx+CC_FUNC_ADDRESS], 0
+    jne cc_call_error
+.continue:
+    add bx, CC_FUNC_SIZE
+    loop .next
+.ready:
+    clc
+    ret
+
 cc_user_argument:
     jz cc_expression
 cc_pointer_in_ax:

@@ -199,7 +199,11 @@ cc_translation_unit:
     call skip_spaces
     cmp byte [si], 0
     jne cc_call_error
+%ifdef CF_COMMAND_OVERLAYS
+    jmp cc_check_helpers
+%else
     clc
+%endif
 .done:
     ret
 
@@ -980,7 +984,11 @@ token_strlen db "strlen",0
 token_strcmp db "strcmp",0
 token_fputs db "fputs",0
 token_stdout db "stdout",0
+%ifndef CF_NATIVE_SOCKETS
 %include "cc-messages.inc"
+%endif
+compiled db "cc: a.out: ",0
+code_bytes db " bytes of 80286 code",13,10,0
 
 %include "cc-expression.inc"
 %include "cc-fd.inc"

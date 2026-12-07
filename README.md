@@ -1,4 +1,4 @@
-# 286BSD 2.09
+# 286BSD 2.10
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -525,7 +525,9 @@ for the current shell. The compiler accepts `int main()`,
 `int main(void)`, and `int main(int argc, char **argv)`. An `int`
 declaration can name several variables and optionally initialize each one.
 The disk-loaded compiler supports 16 scalar slots per function and 16
-helpers before `main`, with up to four parameters per helper. Other
+helpers before `main`, with up to four parameters per helper. A prototype
+such as `int step(int);` lets an earlier helper call `step` before its
+definition. Parameter names are optional in prototypes. Other
 builds support eight scalar slots and four helpers with two parameters
 each. The disk-loaded compiler accepts `char *` parameters and locals
 alongside integers. Assign
