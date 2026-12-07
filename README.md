@@ -1,4 +1,4 @@
-# 286BSD 2.97
+# 286BSD 2.98
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -288,8 +288,9 @@ On disk-loaded CF builds, run `tail -f /var/log/messages` to watch new
 entries from another terminal. `tail -f FILE` also follows appends to a
 file in `/spool` and starts at the beginning when the name is replaced.
 Use `-n 0` for new entries only. Press Ctrl-C or `q` to stop.
-Use `tail -c COUNT FILE` to print the last COUNT bytes of a file. Byte
-counts and DOS file offsets can exceed 64 KiB.
+Use `head -c COUNT FILE` or `tail -c COUNT FILE` to print the first or
+last COUNT bytes of a file. Byte counts and DOS file offsets can exceed
+64 KiB.
 `wall MESSAGE` broadcasts up to 72 characters to
 the console and every logged-in Telnet session. `w` reports live
 sessions, login and idle times, and the

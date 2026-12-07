@@ -529,6 +529,18 @@ try {
         await command('tail -c 4294967296 ../big.bin', 'usage: head');
         await command('echo $?', '\r\n1\r\n');
         console.log('Passed: tail -c seeks past 64 KiB, returns a 65,536-byte suffix exactly, and rejects count overflow.');
+        await command('head -c 1296 < ../big.bin | md5', '\r\n' + hash(large.subarray(0, 1296)) + '\r\n');
+        await command('cat sized.bin | head -c 513 | md5', '\r\n' + hash(boundary.subarray(0, 513)) + '\r\n');
+        const wideHead = 'head -c 65536 ../big.bin';
+        const prefixOutput = await command(wideHead, 'at286% ');
+        const prefixBytes = Buffer.from(prefixOutput.slice(wideHead.length + 2, -'at286% '.length), 'latin1');
+        assert.equal(prefixBytes.length, 65536);
+        assert.deepEqual(prefixBytes, large.subarray(0, 65536));
+        await command('head -c 0 ../big.bin | wc -c', '\r\n0\r\n');
+        await command('echo abc | head -c 4294967295', '\r\nabc\r\n');
+        await command('head -c 4294967296 ../big.bin', 'usage: head');
+        await command('echo $?', '\r\n1\r\n');
+        console.log('Passed: head -c streams exact binary prefixes from FAT16, spill files, and buffered stdin.');
         await command('echo line | cat -n -', '\r\n     1\tline\r\n');
         await command('head -n 2 runs.dat | cat -ns', '\r\n     1\t\nat286% ');
         await command('cat -- sized.bin | cmp -s sized.bin -', 'at286% ');

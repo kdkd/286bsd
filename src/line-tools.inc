@@ -1,23 +1,26 @@
 %define LINE_LAST_BYTES 2
+%define LINE_FIRST_BYTES 3
 
 cmd_head:
+%ifdef CF_COMMAND_OVERLAYS
+    mov bx, '-c'
+    call line_flag
+    jnc .lines
+    mov byte [U(line_mode)], LINE_FIRST_BYTES
+    jmp display_byte_count
+.lines:
+%endif
     xor dx, dx
     jmp display_lines
 cmd_tail:
     mov dx, 1
 %ifdef CF_COMMAND_OVERLAYS
     mov [U(line_mode)], dl
-    cmp word [si], '-c'
-    jne .lines
-    cmp byte [si+2], ' '
-    ja .lines
-    add si, 2
-    call skip_spaces
-    call tail_byte_count
-    jc display_line_file.usage
-    mov [U(tail_byte_high)], dx
+    mov bx, '-c'
+    call line_flag
+    jnc .lines
     mov byte [U(line_mode)], LINE_LAST_BYTES
-    jmp display_line_count_ready
+    jmp display_byte_count
 .lines:
     call tail_follow_option
     jc .follow_count
@@ -34,7 +37,9 @@ cmd_tail:
     jmp overlay_tail_follow_run
 
 tail_follow_option:
-    cmp word [si], '-f'
+    mov bx, '-f'
+line_flag:
+    cmp [si], bx
     jne .ordinary
     cmp byte [si+2], ' '
     ja .ordinary
@@ -45,6 +50,12 @@ tail_follow_option:
 .ordinary:
     clc
     ret
+
+display_byte_count:
+    call line_byte_count
+    jc display_line_file.usage
+    mov [U(line_byte_high)], dx
+    jmp display_line_count_ready
 %endif
 display_lines:
     mov [U(line_mode)], dl
@@ -84,7 +95,7 @@ display_line_file:
     pop si
 %ifdef CF_COMMAND_OVERLAYS
     cmp byte [U(line_mode)], LINE_LAST_BYTES
-    je file_error
+    jae file_error
 %endif
     xor bx, bx
     mov bl, [U(line_mode)]
@@ -95,6 +106,8 @@ display_line_file:
 .source:
     cmp byte [U(line_mode)], 0
 %ifdef CF_COMMAND_OVERLAYS
+    je .stream_head
+    cmp byte [U(line_mode)], LINE_FIRST_BYTES
     je .stream_head
     call stream_open
     jc .ordinary
@@ -130,6 +143,10 @@ display_line_file:
     call stream_open
     jc .ordinary
     add sp, 2
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(line_mode)], LINE_FIRST_BYTES
+    je head_stream_bytes
+%endif
     jmp stream_head
 .ordinary:
     pop si
@@ -138,6 +155,8 @@ display_line_file:
 %ifdef CF_COMMAND_OVERLAYS
     cmp byte [U(line_mode)], LINE_LAST_BYTES
     je tail_memory_bytes
+    cmp byte [U(line_mode)], LINE_FIRST_BYTES
+    je head_memory_bytes
 %endif
     cmp word [U(line_limit)], 0
     je ok
@@ -196,7 +215,7 @@ display_line_file:
 
 %ifdef CF_COMMAND_OVERLAYS
 ; Parse a complete unsigned decimal count into DX:AX.
-tail_byte_count:
+line_byte_count:
     mov cl, [si]
     sub cl, '0'
     cmp cl, 9
@@ -240,9 +259,41 @@ tail_byte_count:
     stc
     ret
 
+head_memory_bytes:
+    call head_clip_chunk
+    mov dx, si
+    call write_span
+    jmp ok
+
+head_stream_bytes:
+    mov ax, [U(line_limit)]
+    or ax, [U(line_byte_high)]
+    jz ok
+    call [U(stream_read)]
+    jc file_error
+    jcxz .done
+    call head_clip_chunk
+    mov dx, si
+    call write_span
+    jmp head_stream_bytes
+.done:
+    jmp ok
+
+; Limit the next write to the remaining count, then consume that budget.
+head_clip_chunk:
+    cmp word [U(line_byte_high)], 0
+    jne .consume
+    cmp cx, [U(line_limit)]
+    jbe .consume
+    mov cx, [U(line_limit)]
+.consume:
+    sub [U(line_limit)], cx
+    sbb word [U(line_byte_high)], 0
+    ret
+
 tail_memory_bytes:
     mov dx, si
-    cmp word [U(tail_byte_high)], 0
+    cmp word [U(line_byte_high)], 0
     jne .write
     mov ax, cx
     sub ax, [U(line_limit)]
@@ -255,7 +306,7 @@ tail_memory_bytes:
 
 tail_stream_bytes:
     mov bx, [U(line_limit)]
-    mov di, [U(tail_byte_high)]
+    mov di, [U(line_byte_high)]
     mov ax, bx
     or ax, di
     jz ok
@@ -293,8 +344,8 @@ tail_stream_bytes:
     call write_span
     jmp stream_cat
 
-tail_byte_high dw 0
-head_usage db "usage: head [-n COUNT] [FILE] or tail [-n COUNT | -c COUNT] [FILE]",13,10,0
+line_byte_high dw 0
+head_usage db "usage: head or tail [-n COUNT | -c COUNT] [FILE]",13,10,0
 %else
 head_usage db "usage: head or tail [-n NUMBER] FILE",13,10,0
 %endif
