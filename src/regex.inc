@@ -17,19 +17,7 @@
 %define RX_EOL 7
 %define RX_ACCEPT 8
 
-rx_compile_argument:
-    mov di, U(rx_pattern)
-    xor dx, dx
-.byte:
-    call shell_arg_byte
-    jc .done
-    jz .decoded
-    cmp di, U(rx_pattern)+LINE_MAX
-    jae .bad
-    stosb
-    jmp .byte
-.decoded:
-    stosb
+rx_compile:
     push si
     mov si, U(rx_pattern)
     mov word [U(rx_free)], U(rx_nodes)
@@ -49,11 +37,9 @@ rx_compile_argument:
     call rx_patch
     pop si
     clc
-.done:
     ret
 .discard:
     pop si
-.bad:
     stc
     ret
 
@@ -364,18 +350,7 @@ rx_compile_class:
 rx_match:
     mov [U(rx_first)], si
     mov [U(rx_pos)], si
-    mov bx, si
-    add bx, cx
-    jcxz .end_text
-    cmp byte [bx-1], 10
-    jne .end_text
-    dec bx
-    cmp bx, si
-    je .end_text
-    cmp byte [bx-1], 13
-    jne .end_text
-    dec bx
-.end_text:
+    call grep_text_end
     mov [U(rx_last)], bx
     mov word [U(rx_queue)], U(rx_list_a)
     mov word [U(rx_other)], U(rx_list_b)
@@ -384,6 +359,7 @@ rx_match:
 .position:
     mov ax, [U(rx_entry)]
     call rx_add_state
+.states:
     mov si, [U(rx_queue)]
 .closure:
     cmp si, [U(rx_tail)]
@@ -461,8 +437,16 @@ rx_match:
     jmp .transition
 .advance:
     inc word [U(rx_pos)]
+    cmp byte [U(grep_whole_line)], 0
+    jne .states
     jmp .position
 .accept:
+    cmp byte [U(grep_whole_line)], 0
+    je .matched
+    mov bx, [U(rx_pos)]
+    cmp bx, [U(rx_last)]
+    jne .closure
+.matched:
     clc
     ret
 .reject:

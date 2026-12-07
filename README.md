@@ -1,4 +1,4 @@
-# 286BSD 2.89
+# 286BSD 2.90
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -351,6 +351,9 @@ ASCII bracket ranges and negation, and backslash escapes. Patterns can
 use up to 64 matcher states, 12 bracket classes, and eight nested groups.
 Counted repetitions, backreferences, and named character classes are
 unsupported. [Extended regular expressions](https://man7.org/linux/man-pages/man7/regex.7.html)
+Use `-F` for literal matching, `-x` to match a complete line, or
+`-e PATTERN` to search for a pattern that begins with a dash. Quote
+patterns and filenames that contain spaces.
 `sed` supports `s/old/new/[g]`. On the disk-loaded shell, use
 `sed -n '2,5p'` to print lines 2 through 5 and `sed '2,5d'` to omit them.
 Use `sed -n '$p'` for the last line. `cut -c FIRST[-LAST]`
@@ -921,8 +924,8 @@ images. On the AT, the language group sits between worker swap and the
 boot kernel. The server's compiler library follows its language group.
 The `make` manifest parser and recipe expansion routines share an extent
 just before the AT compiler library and main shell template.
-The command overlays share a window with up to 12,800 bytes on the server
-and 12,288 bytes on the AT. The compiler
+The command overlays share a window with up to 13,312 bytes on the server
+and 12,800 bytes on the AT. The compiler
 loads library support into its read buffer as needed while building a program.
 Use this layout with `CF_NET=1` for the server or `CF_VT_SWAP=1` for the
 low-memory AT build.

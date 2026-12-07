@@ -478,7 +478,8 @@ async function checkBackgroundArguments(command) {
 
 async function checkRegexGrep(command) {
   const path = '/spool/regexp';
-  const lines = ['foo-9', 'bar-42', 'FOO-123', 'foo-9a', 'literal.txt', 'has space', 'xa', 'x9', 'xyxyz'];
+  const lines = ['foo-9', 'bar-42', 'FOO-123', 'foo-9a', 'literal.txt',
+    'literalXtxt', 'has space', 'xa', 'x9', 'xyxyz', '-flag'];
   for (const [index, line] of lines.entries()) {
     await command(`${index ? 'append' : 'write'} ${path} ${line}`, prompt);
   }
@@ -489,12 +490,29 @@ async function checkRegexGrep(command) {
     ["-E '^has space$'", ['has space']],
     ["-E '^x[^0-9]$'", ['xa']],
     ["-Ec '^(xy)*z?$'", ['1']],
-    ["-Ec ''", ['9']],
+    ["-Ec ''", ['11']],
     ['foo-9', ['foo-9', 'foo-9a']],
+    ["-F 'has space'", ['has space']],
+    ["-EF 'literal.txt'", ['literal.txt']],
+    ["-FEx 'foo-9|bar-42'", ['foo-9', 'bar-42']],
+    ['-x foo-9', ['foo-9']],
+    ['-ix foo-123', ['FOO-123']],
+    ['-xe-flag', ['-flag']],
+    ['-- -flag', ['-flag']],
+    ["-Ex 'a|foo-9a'", ['foo-9a']],
+    ["-Ecx 'foo-9|bar-42'", ['2']],
+    ['-cvx foo-9', ['10']],
   ]) {
     const output = await command(`grep ${args} ${path}`, prompt);
     assert.deepEqual(output.split('\r\n').slice(1, -1), expected, output);
   }
+  await command('cat /spool/regexp > "/spool/regexp copy"', prompt);
+  await command(`grep -F "has space" '/spool/regexp copy'`, '\r\nhas space\r\n');
+  await command(`rm '/spool/regexp copy'`, prompt);
+  await command("echo | grep -Fcx ''", '\r\n1\r\n');
+  await command("echo | grep -Ecx ''", '\r\n1\r\n');
+  await command(`grep -x -e foo-9 -q ${path}`, prompt);
+  await command('echo $?', '\r\n0\r\n');
   for (const invalid of ['(', '[z-a]', '[[:alpha:]]', 'a**', '\\1', 'a'.repeat(70)]) {
     await command(`grep -E '${invalid}' ${path}`, 'grep: invalid or too complex expression');
     await command('echo $?', '\r\n2\r\n');
@@ -513,7 +531,7 @@ async function checkRegexGrep(command) {
   await command('echo $?', '\r\n0\r\n');
   await command(`rm ${path}`, prompt);
   await command('rm /root/re-long.c', prompt);
-  console.log('Passed: grep -E handles groups, alternatives, repetitions and classes on CF and pipelines, including a long ambiguous nonmatch.');
+  console.log('Passed: grep handles literal and extended patterns, quoted files, dash-prefixed patterns, and whole-line matching.');
 }
 
 async function checkStderrRedirect(command) {
