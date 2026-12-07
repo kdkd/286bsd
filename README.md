@@ -1,4 +1,4 @@
-# 286BSD 2.76
+# 286BSD 2.77
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -312,7 +312,8 @@ one name per line, `-a` for all entries, `-A` to omit `.` and `..`, `-d` to
 list the directory itself, `-F` for types, and `-r` for reverse order.
 Use `-l` for modes, byte sizes, and available modification times, `-t`
 to sort newest first, and `-S` to sort largest first. `-r` reverses the
-selected order. Long listings include timestamps from CF and DOS files.
+selected order. Use `-lT` for seconds and the year on CF and DOS files,
+or `-f` to show entries in storage order, including dotfiles.
 On disk-loaded shells, `cat` accepts `-n` to number all lines, `-b` to number
 nonblank lines, and `-s` to squeeze runs of blank lines. It preserves input
 line endings, including a last line without a newline.

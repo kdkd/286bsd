@@ -230,14 +230,14 @@ function fixture() {
   }
   const entry = dos.indexOf('BIG     BIN', directory);
   assert.ok(entry >= directory && entry < dataStart);
-  function setMtime(name, year, month, day, hour, minute) {
+  function setMtime(name, year, month, day, hour, minute, second) {
     const offset = dos.indexOf(name, directory);
     assert.ok(offset >= directory && offset < dataStart, name);
-    dos.writeUInt16LE((hour << 11) | (minute << 5), offset + 22);
+    dos.writeUInt16LE((hour << 11) | (minute << 5) | (second / 2), offset + 22);
     dos.writeUInt16LE(((year - 1980) << 9) | (month << 5) | day, offset + 24);
   }
-  setMtime('BIG     BIN', 2025, 2, 3, 4, 5);
-  setMtime('DOCS       ', 2024, 1, 2, 12, 34);
+  setMtime('BIG     BIN', 2025, 2, 3, 4, 5, 28);
+  setMtime('DOCS       ', 2024, 1, 2, 12, 34, 46);
   const first = dos.readUInt16LE(entry + 26);
   const second = dos.readUInt16LE(fatStart + 2 * first);
   const third = dos.readUInt16LE(fatStart + 2 * second);
@@ -355,11 +355,16 @@ try {
         await command('ls -l /dos', '70000 Feb  3 04:05 BIG.BIN');
         await command('ls -l /dos/BIG.BIN', '70000 Feb  3 04:05 /dos/BIG.BIN');
         await command('ls -ld /dos/DOCS', 'Jan  2 12:34 /dos/DOCS');
+        await command('ls -lT /dos/BIG.BIN', '70000 Feb  3 04:05:28 2025 /dos/BIG.BIN');
+        await command('ls -Tld /dos/DOCS', 'Jan  2 12:34:46 2024 /dos/DOCS');
+        await command('ls -1fS /dos', '\r\n.\r\n..\r\nDOCS\r\nBIG.BIN\r\n');
+        assert.match(await command('ls -1fA /dos', '\r\nDOCS\r\nBIG.BIN\r\n'),
+          /^ls -1fA \/dos\r\nDOCS\r\nBIG\.BIN\r\n/);
         assert.match(await command('ls -1S /dos', '\r\nBIG.BIN\r\n'), /^ls -1S \/dos\r\nBIG\.BIN\r\n/);
         const sortedNames = output => output.split('\r\n').filter(name => ['BIG.BIN', 'DOCS'].includes(name));
         assert.deepEqual(sortedNames(await command('ls -1t /dos', 'BIG.BIN')), ['BIG.BIN', 'DOCS']);
         assert.deepEqual(sortedNames(await command('ls -1tr /dos', 'BIG.BIN')), ['DOCS', 'BIG.BIN']);
-        console.log('Passed: FAT16 long listings preserve timestamps and sort by time or 32-bit size.');
+        console.log('Passed: FAT16 listings show complete timestamps, sort by 32-bit size or time, and preserve storage order with -f.');
       } else {
         await command('ls -l /dos', '70000 BIG.BIN');
       }

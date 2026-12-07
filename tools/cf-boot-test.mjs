@@ -79,6 +79,7 @@ async function checkSpoolMtime(serial) {
   await withGuest(timed, async (_guest, expect, command) => {
     await expect(prompt);
     await command('ls -l /spool/mtime-host', 'Jul  1 01:02 /spool/mtime-host');
+    await command('ls -lT /spool/mtime-host', 'Jul  1 01:02:04 1998 /spool/mtime-host');
     await command('write /spool/mtime first', prompt);
     await command('ls -l /spool/mtime', earliest + ' /spool/mtime');
     await command('date 2402291236.00', '2024-02-29 12:36:');

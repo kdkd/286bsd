@@ -6,6 +6,8 @@
 %define LS_REVERSE 32
 %define LS_MTIME 64
 %define LS_SIZE 128
+%define LS_FULL_TIME 1
+%define LS_NO_SORT 2
 %define LSE_LOW 2
 %define LSE_HIGH 4
 %define LSE_KIND 6
@@ -27,6 +29,7 @@ cmd_ls:
     or bl, LS_COLUMNS
 .flags:
     mov [U(ls_flags)], bl
+    mov byte [U(ls_extended_flags)], 0
     mov byte [U(ls_directory_only)], 0
 .operand:
     cmp byte [si], '-'
@@ -94,9 +97,20 @@ cmd_ls:
     jmp .flag
 .size:
     cmp al, 'S'
-    jne .usage
+    jne .full_time
     and byte [U(ls_flags)], ~LS_MTIME
     or byte [U(ls_flags)], LS_SIZE
+    jmp .flag
+.full_time:
+    cmp al, 'T'
+    jne .no_sort
+    or byte [U(ls_extended_flags)], LS_FULL_TIME
+    jmp .flag
+.no_sort:
+    cmp al, 'f'
+    jne .usage
+    or byte [U(ls_extended_flags)], LS_NO_SORT
+    or byte [U(ls_flags)], LS_ALL | LS_DOTS
     jmp .flag
 .next_operand:
     test al, al
@@ -120,6 +134,7 @@ cmd_ls:
 .collect:
     mov [U(ls_operand)], si
     mov word [U(ls_head)], 0
+    mov word [U(ls_tail)], U(ls_head)
     mov word [U(ls_count)], 0
     mov word [U(ls_width)], 0
     mov word [U(ls_end)], U(cc_source)
@@ -130,7 +145,20 @@ cmd_ls:
     test ax, ax
     jnz .done
     mov bx, U(ls_collect)
+    test byte [U(ls_extended_flags)], LS_NO_SORT
+    jz .sorted_dots
+    ; Prepend synthetic dot entries before the records from the directory.
+    push word [U(ls_head)]
+    mov word [U(ls_head)], 0
+    mov word [U(ls_tail)], U(ls_head)
     call ls_dot_entries
+    pop dx
+    mov bx, [U(ls_tail)]
+    mov [bx], dx
+    jmp .collected
+.sorted_dots:
+    call ls_dot_entries
+.collected:
     cmp byte [U(ls_overflow)], 0
     jne .stream
     jmp ls_emit
@@ -182,7 +210,7 @@ ls_visible:
     ret
 
 ; Collect variable-length records in the idle compiler source buffer.
-; Keep the links sorted so the directory only needs one scan.
+; Link each record in the selected order during the directory scan.
 ls_collect:
     pusha
     call ls_visible
@@ -211,6 +239,11 @@ ls_collect:
     call copy_string
     inc word [U(ls_count)]
     mov bx, U(ls_head)
+    test byte [U(ls_extended_flags)], LS_NO_SORT
+    jz .find
+    mov bx, [U(ls_tail)]
+    mov [U(ls_tail)], bp
+    jmp .insert
 .find:
     mov di, [bx]
     test di, di
@@ -475,6 +508,20 @@ ls_print_mtime:
     shr ax, 5
     and ax, 63
     call ls_two_digits
+    test byte [U(ls_extended_flags)], LS_FULL_TIME
+    jz .spaced
+    mov al, ':'
+    call print_char
+    mov ax, [U(ls_time)]
+    and ax, 31
+    shl ax, 1
+    call ls_two_digits
+    call print_space
+    mov ax, [U(ls_date)]
+    shr ax, 9
+    add ax, 1980
+    call print_number
+.spaced:
     jmp print_space
 .done:
     ret
@@ -493,12 +540,14 @@ ls_months db "Jan ",0,"Feb ",0,"Mar ",0,"Apr ",0,"May ",0,"Jun ",0
           db "Jul ",0,"Aug ",0,"Sep ",0,"Oct ",0,"Nov ",0,"Dec ",0
 
 ls_flags db 0
+ls_extended_flags db 0
 ls_overflow db 0
 ls_operand dw 0
 ls_head dw 0
+ls_tail dw 0
 ls_end dw 0
 ls_count dw 0
 ls_width dw 0
 ls_rows dw 0
 ls_dots db "..",0
-ls_usage db "usage: ls [-1ACFSadlrt] [PATH]",13,10,0
+ls_usage db "usage: ls [-1ACFSTadflrt] [PATH]",13,10,0

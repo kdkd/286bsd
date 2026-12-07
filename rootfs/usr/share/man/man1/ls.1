@@ -4,7 +4,7 @@ NAME
      ls - list directory contents
 
 SYNOPSIS
-     ls [-1ACFSadlrt] [path]
+     ls [-1ACFSTadflrt] [path]
 
 DESCRIPTION
      List a file, a directory's contents, or the current directory when
@@ -17,8 +17,10 @@ DESCRIPTION
      -C   Print in columns.
      -F   Mark directories with / and known executables with *.
      -S   Sort by size, largest first.
+     -T   Include seconds and the year in long listings.
      -a   Include dotfiles as well as '.' and '..'.
      -d   Print the directory itself as an entry.
+     -f   Print entries in storage order, including dotfiles.
      -l   Print the mode, size in bytes, and available modification time.
      -r   Reverse the selected sort order.
      -t   Sort by modification time, most recent first. Entries without

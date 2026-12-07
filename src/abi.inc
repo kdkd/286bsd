@@ -1,4 +1,4 @@
-%define BSD_RELEASE "2.76"
+%define BSD_RELEASE "2.77"
 
 %define SYS_WRITE  0
 %define SYS_READ   1
