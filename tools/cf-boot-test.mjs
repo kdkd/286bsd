@@ -2057,6 +2057,42 @@ async function checkAssemblerMath(serial) {
   console.log('Passed: assembler constant arithmetic and bitwise operations match NASM and reject division by zero and invalid groups.');
 }
 
+async function checkAssemblerLocalLabels(serial) {
+  const clean = readFileSync(disk);
+  const sources = [
+    ['scope.s', [
+      'bits 16', 'org 0x100', 'first: jmp short .done', '.loop: dw .done',
+      '.done: call .loop', '.count equ $ - .loop', 'dw .count',
+      'second: jmp short .done', '%include "scope.inc"',
+      'dw .count, first.loop, first.count', 'ret', '',
+    ].join('\n')],
+    ['scope.inc', '.loop: dw .done\n.done: jnz .loop\n.count equ $ - .loop\n'],
+    ['scope-dup.s', 'first:\n.loop: ret\n.loop: ret\n'],
+    ['scope-missing.s', 'first:\n.done: ret\nsecond: jmp short .done\n'],
+    ['scope-long.s', 'abcdefghijklmn:\n.xx: ret\n'],
+  ];
+  for (const [name, contents] of sources) {
+    const path = join(scratch, name);
+    writeFileSync(path, contents);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
+  }
+  const expected = join(scratch, 'scope.bin');
+  execFileSync('nasm', ['-I', scratch + '/', '-f', 'bin', '-o', expected, join(scratch, 'scope.s')]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cd /spool', prompt);
+    await command('as -b -o scoped scope.s', 'as: wrote scoped');
+    for (const [name] of sources.slice(2)) {
+      await command('as -b -o scoped ' + name, 'invalid instruction');
+      await command('echo $?', '\r\n1\r\n');
+    }
+    const image = await command('uuencode scoped SCOPE', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(image, 'SCOPE'), readFileSync(expected));
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: local assembler labels, inline instructions, and qualified references match NASM across an include.');
+}
+
 async function bootAssembledSector(sector, name, marker) {
   const boot = join(scratch, name + '.img');
   const floppy = Buffer.alloc(1440 * 1024);
@@ -2616,6 +2652,7 @@ try {
     await checkAssemblerAssignments(serial);
     await checkAssemblerRepeat(serial);
     await checkAssemblerMath(serial);
+    await checkAssemblerLocalLabels(serial);
     await checkNativeLibrary(serial);
     await checkExpand(serial);
     await checkUnexpand(serial);
@@ -2860,6 +2897,16 @@ try {
       await command('cat /spool/motion.txt', '\r\nF-target first\r\nanchor\r\nL-R-target last\r\n  G-E-footer\r\n');
       await command('rm /spool/motion.txt', prompt);
       console.log('Passed: vi jumps to the last line and first nonblank byte, searches backwards, and repeats in either direction.');
+      await command('write /spool/word.txt alpha-beta gamma', prompt);
+      await command("echo '  delta' >> /spool/word.txt", prompt);
+      await command('vi /spool/word.txt', 'Normal  i Insert', false);
+      guest.stdin.write('wr=wrBerAwrGwrDbrQuuur\x1b');
+      await pause(250);
+      guest.stdin.write(':wq\r');
+      await expect(prompt);
+      await command('cat /spool/word.txt', '\r\nalpha=BetA Gamma\r\n  Delta\r\n');
+      await command('rm /spool/word.txt', prompt);
+      console.log('Passed: vi moves by words across punctuation and CRLF, replaces bytes, and undoes or redoes a replacement.');
     }
     await command('edit /spool/guest.bin', '? buffer full');
     await command('edit /spool/editor.txt', 'Ctrl-W Save  Ctrl-X Exit', false);

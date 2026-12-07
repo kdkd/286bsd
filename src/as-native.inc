@@ -88,6 +88,94 @@ asm_save_raw:
     mov si, U(asm_written)
     jmp save_native_program.written
 
+; Consume a leading label, with or without an instruction after the colon.
+asm_scoped_line:
+    mov bx, si
+.scan:
+    mov al, [bx]
+    cmp al, ':'
+    je .found
+    cmp al, ' '
+    jbe .none
+    inc bx
+    jmp .scan
+.found:
+    mov byte [bx], 0
+    inc bx
+    push bx
+    call asm_scoped_label
+    pop si
+    jc .done
+    call skip_spaces
+.none:
+    clc
+.done:
+    ret
+
+; A nonlocal label sets the scope even on the second pass. EQU keeps it.
+asm_scoped_label:
+    cmp byte [si], '.'
+    je .local
+    push si
+    call asm_label
+    pop si
+    jc .done
+    mov di, U(asm_scope)
+    call copy_string
+    clc
+.done:
+    ret
+.local:
+    call asm_qualify
+    jc .done
+    jmp asm_label
+
+asm_scoped_symbol:
+    push si
+    call asm_qualify
+    jc .done
+    call asm_find_symbol
+.done:
+    pop si
+    ret
+
+; Use the same spelling for .local and its explicitly qualified name.
+asm_qualify:
+    cmp byte [si], '.'
+    jne .plain
+    cmp byte [si+1], '.'
+    je .plain
+    push ax
+    push cx
+    push di
+    push si
+    mov di, U(asm_qualified)
+    mov si, U(asm_scope)
+    call copy_string
+    dec di
+    pop si
+    mov cx, U(asm_qualified)+ASM_NAME_BYTES
+    sub cx, di
+.letter:
+    lodsb
+    stosb
+    test al, al
+    loopnz .letter
+    jnz .long
+    mov si, U(asm_qualified)
+    clc
+    jmp .restore
+.long:
+    stc
+.restore:
+    pop di
+    pop cx
+    pop ax
+    ret
+.plain:
+    clc
+    ret
+
 overlay_asm_db:
     push bp
     mov bp, U(asm_byte)
@@ -211,6 +299,8 @@ asm_native_equ:
     cmp byte [U(asm_pass)], 2
     je .done
     mov si, bx
+    call asm_qualify
+    jc asm_invalid
     push ax
     call asm_label
     pop ax
@@ -1098,3 +1188,5 @@ asm_origin dw 0
 asm_origin_seen db 0
 asm_raw db 0
 asm_constant_kinds times ASM_SYMBOL_COUNT db 0
+asm_scope times ASM_NAME_BYTES db 0
+asm_qualified times ASM_NAME_BYTES db 0

@@ -885,6 +885,11 @@ assemble_source:
     jc .error
     test ax, ax
     jnz .line
+    call asm_scoped_line
+    jc .error
+    cmp byte [si], 0
+    je .line
+    jmp .instruction
 .label:
 %endif
     cmp byte [di-1], ':'
@@ -1044,7 +1049,7 @@ asm_label:
 .name:
     cmp bx, si
     je asm_invalid
-    call asm_symbol
+    call asm_find_symbol
     jnc asm_invalid
     cmp di, U(asm_symbols)+ASM_SYMBOL_COUNT*ASM_SYMBOL_BYTES
     jae asm_invalid
@@ -1058,6 +1063,13 @@ asm_label:
 
 ; Find the full label name, or return the first unused symbol slot.
 asm_symbol:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [si], '.'
+    jne asm_find_symbol
+    cmp word [U(asm_output_base)], U(asm_output)
+    jne asm_scoped_symbol
+%endif
+asm_find_symbol:
     mov di, U(asm_symbols)
 .next:
     cmp di, [U(asm_symbol_end)]

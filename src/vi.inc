@@ -14,6 +14,8 @@ vi_dispatch:
     mov word [U(edit_status)], U(vi_normal_keys)
     mov bl, [U(vi_pending)]
     mov byte [U(vi_pending)], 0
+    cmp bl, 'r'
+    je vi_replace_byte
     cmp bl, 'd'
     jne .key
     cmp al, 'd'
@@ -58,6 +60,12 @@ vi_commands:
     dw U(vi_end)
     db '^'
     dw U(vi_first_nonblank)
+    db 'w'
+    dw U(vi_next_word)
+    db 'b'
+    dw U(vi_previous_word)
+    db 'e'
+    dw U(vi_word_end)
     db 'G'
     dw U(vi_last_line)
     db KEY_END
@@ -74,6 +82,8 @@ vi_commands:
     dw U(vi_open_line)
     db 'x'
     dw U(vi_delete_byte)
+    db 'r'
+    dw U(vi_pending_replace)
     db 'd'
     dw U(vi_pending_delete)
     db 'u'
@@ -121,6 +131,85 @@ vi_end:
 vi_move:
     mov word [U(edit_goal)], -1
     jmp edit_wait.move
+
+vi_next_word:
+    call vi_word_position
+    cmp bx, dx
+    jae edit_refresh
+    call vi_word_class
+    mov cl, al
+    call vi_word_run
+    jc edit_refresh
+    jmp vi_skip_word_space
+
+vi_word_end:
+    call vi_word_position
+    inc bx
+vi_skip_word_space:
+    xor cl, cl
+    call vi_word_run
+    jc edit_refresh
+    cmp ch, 'e'
+    jne vi_move
+    mov cl, al
+    call vi_word_run
+    dec bx
+    jmp vi_move
+
+vi_previous_word:
+    call vi_word_position
+.space:
+    cmp bx, U(ed_buffer)
+    jbe vi_move
+    dec bx
+    call vi_word_class
+    test al, al
+    jz .space
+    mov cl, al
+.run:
+    cmp bx, U(ed_buffer)
+    je vi_move
+    dec bx
+    call vi_word_class
+    cmp al, cl
+    je .run
+    inc bx
+    jmp vi_move
+
+vi_word_position:
+    mov ch, bl
+    mov bx, [U(edit_position)]
+    mov dx, U(ed_buffer)
+    add dx, [U(ed_size)]
+    ret
+
+; Advance to the first byte outside class CL, with carry at EOF.
+vi_word_run:
+    cmp bx, dx
+    jae .end
+    call vi_word_class
+    cmp al, cl
+    jne .next_class
+    inc bx
+    jmp vi_word_run
+.next_class:
+    clc
+    ret
+.end:
+    stc
+    ret
+
+vi_word_class:
+    mov al, [bx]
+    cmp al, ' '
+    jbe .blank
+    call cc_id_char
+    mov al, 1
+    adc al, 0
+    ret
+.blank:
+    xor ax, ax
+    ret
 
 vi_last_line:
     mov bx, U(ed_buffer)
@@ -214,6 +303,24 @@ vi_delete_byte:
 vi_pending_delete:
     mov byte [U(vi_pending)], 'd'
     jmp edit_wait
+
+vi_pending_replace:
+    mov byte [U(vi_pending)], 'r'
+    jmp edit_wait
+
+vi_replace_byte:
+    cmp al, 9
+    je .apply
+    cmp al, 32
+    jb edit_refresh
+    cmp al, 126
+    ja edit_refresh
+.apply:
+    mov bx, [U(edit_position)]
+    cmp bx, [U(edit_end)]
+    jae edit_refresh
+    mov word [U(edit_goal)], -1
+    jmp edit_replace_byte
 
 vi_delete_line:
     mov word [U(edit_goal)], -1

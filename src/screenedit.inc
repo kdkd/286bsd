@@ -661,6 +661,16 @@ edit_record_undo:
     mov [U(edit_undo_dirty)], dl
     ret
 
+; Swap a replacement byte in place, preserving the cursor and undo state.
+edit_replace_byte:
+    cmp al, [bx]
+    je edit_refresh
+    mov byte [U(edit_undo_kind)], 3
+    call edit_record_undo
+    xchg al, [bx]
+    mov [U(edit_undo_bytes)], al
+    jmp edit_changed
+
 edit_undo:
     cmp byte [U(edit_undo_kind)], 0
     je edit_refresh
@@ -671,6 +681,8 @@ edit_undo:
     mov al, [U(edit_undo_dirty)]
     mov [U(edit_restore_dirty)], al
     mov bx, [U(edit_undo_at)]
+    cmp byte [U(edit_undo_kind)], 3
+    je .replace
     mov cx, [U(edit_undo_count)]
     cmp byte [U(edit_undo_kind)], 1
     jne .insert
@@ -684,6 +696,9 @@ edit_undo:
     xor ah, ah
 .restore:
     jmp edit_insert
+.replace:
+    mov al, [U(edit_undo_bytes)]
+    jmp edit_replace_byte
 %include "vi.inc"
 %endif
 

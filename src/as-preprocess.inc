@@ -33,6 +33,7 @@ asm_pp_seed:
     mov [U(asm_repeat_source)], ax
     mov [U(asm_repeat_skip)], ax
     mov [U(asm_pp_expr_depth)], al
+    mov [U(asm_scope)], al
     mov si, [U(asm_pp_options)]
 .option:
     cmp word [si], '-D'

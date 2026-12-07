@@ -118,6 +118,10 @@ Use `org` before emitting code or data to specify the base address for
 absolute label references. The default origin is zero. Declare numeric
 constants with `NAME equ NUMBER`. Use a previously defined constant in
 `org`, or use a constant anywhere an absolute label is accepted.
+Labels may share a line with an instruction. A label such as `.loop`
+belongs to the last nonlocal label, so routines can reuse local names.
+Use `routine.loop` to refer to it from another routine. Qualified symbol
+names fit in 15 characters, including the period.
 `db` also accepts quoted bytes. Use `SIZE equ $ - LABEL` to get the length
 of data starting at a label. Build and run the supplied example.
 
