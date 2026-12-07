@@ -1,4 +1,4 @@
-# 286BSD 2.00
+# 286BSD 2.01
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -1081,8 +1081,7 @@ Berkeley and its contributors.
   `sh` and Bash as process and script support grows.
 - Evaluate rsync and a small OpenSSL build after the toolchain can link
   larger programs. Measure cryptography and transfers on a physical 286.
-- Reuse conventional RAM left by DOS after the loader finishes BIOS and
-  DOS calls. The current loader bounds its conventional layout by the
-  DOS process's allocated block.
+- Test DOS memory reclamation on physical AT systems with resident
+  drivers and small DOS program blocks.
 - Revisit Poudriere and remote package builders once the workstation and
   native build environment have the required tools.

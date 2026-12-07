@@ -13,6 +13,13 @@ For example, `C:\286DOS.COM /B:9600` keeps a 9600 baud terminal usable
 through the handoff. The supported rates are 1200, 2400, 4800, 9600,
 19200, 38400, 57600, and 115200.
 
+If the DOS program block cannot hold the process arenas and extended
+RAM is unavailable, 286BSD can place the arenas in conventional RAM
+below the loader. It uses that memory after switching to protected
+mode. The first 64 KiB and the loader's own program block stay outside
+the reclaimed range. Any remaining space in the range can hold the CF
+snapshot buffer. On this path, `meminfo` reports `reclaimed DOS`.
+
 286BSD keeps its writable filesystem, snapshots, and swap inside
 `286BSD.IMG`. The image has 112 file slots under `/spool`. The DOS
 filesystem mounts read-only at `/dos` and retains its own files and
@@ -43,4 +50,5 @@ image as input to install DOS on a disposable disk.
 ```sh
 make test-dos-cf FREEDOS_IMG=/path/to/x86BOOT.img
 make test-dos-cf CF_NET=1 FREEDOS_IMG=/path/to/x86BOOT.img
+make test-dos-reclaim-286 FREEDOS_IMG=/path/to/x86BOOT.img
 ```

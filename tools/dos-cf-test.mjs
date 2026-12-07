@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import {
   closeSync, copyFileSync, ftruncateSync, mkdtempSync, openSync,
@@ -58,11 +58,11 @@ async function checkHttp() {
   assert.equal(await response.text(), '286BSD HTTP on DOS CompactFlash\r\n');
 }
 
-async function boot(stage, check, ram = '1M') {
+async function boot(stage, check, ram = '1M', driveImage = disk) {
   const args = [
     '-machine', 'isapc', '-cpu', '486', '-m', ram, '-no-reboot',
     '-display', 'none', '-monitor', 'none', '-serial', 'stdio',
-    '-drive', 'file=' + disk + ',if=ide,format=raw', '-boot', stage ? 'a' : 'c',
+    '-drive', 'file=' + driveImage + ',if=ide,format=raw', '-boot', stage ? 'a' : 'c',
   ];
   if (stage) args.push('-drive', 'file=' + floppy + ',if=floppy,format=raw');
   else if (net) args.push('-device', 'ne2k_isa,netdev=lan', '-netdev',
@@ -159,6 +159,49 @@ function fragmentImage() {
   return { bytes, clusterBytes, storage, chain, spoolFragment, setLink };
 }
 
+async function checkDosReclaim(constrained) {
+  const resident = join(scratch, 'HOLDMEM.COM');
+  const startup = textFile('AUTOEXEC.BAT', [
+    '@echo off', 'CTTY COM1', 'C:\\HOLDMEM.COM', 'echo DOS RESERVED 360 KIB',
+    'C:\\' + loaderName + ' /B:9600',
+  ]);
+  // mov dx, 5a00h; mov ax, 3100h; int 21h: keep 360 KiB resident in DOS.
+  writeFileSync(resident, Buffer.of(0xba, 0x00, 0x5a, 0xb8, 0, 0x31, 0xcd, 0x21));
+  run('mcopy', ['-o', '-i', constrained + '@@' + dosOffset, startup, resident, '::']);
+  const marker = 'vm0: process arenas in reclaimed DOS memory';
+  await boot(false, async (expect, commandLine) => {
+    await expect('DOS RESERVED 360 KIB');
+    await expect(marker);
+    await expect('disk0: CF snapshots mounted on /tmp and homes');
+    await commandLine('meminfo', 'KiB conventional (reclaimed DOS)');
+    await commandLine('cc -o /spool/reclaimed-hello hello.c', 'cc: wrote /spool/reclaimed-hello');
+    await commandLine('/spool/reclaimed-hello', '\r\nHello from the 80286.\r\n');
+    await commandLine('write /root/reclaimed saved in reclaimed DOS memory', prompt);
+    await commandLine('halt', 'System halted', false);
+  }, '1M', constrained);
+  await boot(false, async (expect, commandLine) => {
+    await expect(marker);
+    await commandLine('cat /root/reclaimed', '\r\nsaved in reclaimed DOS memory\r\n');
+    await commandLine('halt', 'System halted', false);
+  }, '1M', constrained);
+  console.log('Passed: after DOS reserves 360 KiB, 286BSD runs native programs and saves home files across reboot.');
+
+  const dosbox = process.env.BSD286_BOOT_DOSBOX;
+  if (!dosbox) return;
+  const output = join(scratch, 'dos-reclaim-286.log');
+  const trial = spawnSync(dosbox, [
+    '-defaultconf', '-nogui', '-nomenu', '-fastlaunch', '-set', 'cputype=286',
+    '-set', 'core=normal', '-set', 'memsize=1', '-set', 'cycles=fixed 18000',
+    '-set', 'sbtype=none', '-set', 'mididevice=none', '-set', 'serial1=file file:' + output,
+    '-c', 'imgmount 2 "' + constrained + '" -t hdd -fs none -size 512,63,16,128 -ide 1m',
+    '-c', 'boot -l c', '-time-limit', '20',
+  ], { encoding: 'utf8', timeout: 35000, env: { ...process.env, SDL_VIDEODRIVER: 'dummy', SDL_AUDIODRIVER: 'dummy' } });
+  assert.equal(trial.status, 0, trial.error?.message ?? trial.stderr);
+  const serial = readFileSync(output, 'ascii');
+  assert.ok(serial.includes('DOS RESERVED 360 KIB') && serial.includes(marker) && serial.includes(prompt), serial);
+  console.log('Passed: DOSBox-X boots FreeDOS and reaches the 286BSD prompt with reclaimed memory on the 286 CPU.');
+}
+
 try {
   if (net) httpPort = await availablePort();
   formatDisk();
@@ -190,6 +233,8 @@ try {
   const asmHeader = textFile('CODE.INC', ['STATUS equ 173']);
   run('mcopy', ['-i', fatImage, loader, '::' + loaderName]);
   run('mcopy', ['-i', fatImage, startup, neighbor, asmSource, asmHeader, image, '::']);
+  const constrained = join(scratch, 'constrained.img');
+  if (!net) copyFileSync(disk, constrained);
   const baseline = fragmentImage();
   const pattern = 'hello-from-the-dos-cf-image';
   await boot(false, async (expect, commandLine) => {
@@ -243,6 +288,7 @@ try {
   console.log('Passed: FreeDOS boots from CF alone, mounts DOS files, and preserves writes in a fragmented ' + imageName + ' across reboot.');
   console.log('Passed: the native assembler follows FAT16 source includes and keeps the executable on the BSD filesystem after reboot.');
   if (net) console.log('Passed: NE2000 HTTP serves the CF page before and after reboot.');
+  if (!net) await checkDosReclaim(constrained);
   baseline.setLink(baseline.chain[0], baseline.chain[0]);
   writeFileSync(disk, baseline.bytes);
   await boot(false, async (expect) => {

@@ -35,6 +35,7 @@ org 0x100
     %endif
 %endif
 %define DOS_STAGE_BYTES 0xff00
+%define DOS_RECLAIM_SEG 0x1000
 %define KSTACK_SIZE 384
 %define STACK_TOP (PROC_COUNT*KSTACK_SIZE+768)
 %define STACK_BOOKKEEPING (STACK_TOP+(SYSCALL+1)*8)
@@ -162,6 +163,9 @@ start:
     sub ax, dx
     mov cx, bx
     add cx, (TEMPLATE_BYTES+15)/16+(STORE_BYTES+15)/16+(STACK_REGION+15)/16
+%ifdef CF_COMMAND_OVERLAYS
+    xor di, di
+%endif
 %if NETBUF_BYTES
     push bx
     mov bx, sp
@@ -172,7 +176,29 @@ start:
 .enough:
 %endif
     cmp ax, cx
+%ifdef CF_COMMAND_OVERLAYS
+    jae .allocated
+    ; Keep every real-mode write inside the DOS allocation. Only the
+    ; process arenas can move below the PSP after the protected-mode jump.
+    cmp word [0], 0x20cd
+    jne too_small
+    mov si, sp
+    cmp word [ss:si], 0
+    jne too_small
+    cmp dx, 0xa000
+    jae too_small
+    cmp dx, DOS_RECLAIM_SEG+PROCESS_PARAS
     jb too_small
+    sub cx, PROCESS_PARAS
+    jb too_small
+    cmp ax, cx
+    jb too_small
+    sub bx, PROCESS_PARAS
+    inc di
+.allocated:
+%else
+    jb too_small
+%endif
 
     ; The template may span the DOS loader's original stack address.
     ; Move to the reserved kernel stack before copying the template.
@@ -183,6 +209,9 @@ start:
     add ax, (TEMPLATE_BYTES+15)/16+(STORE_BYTES+15)/16
     mov ss, ax
     mov sp, STACK_TOP
+%ifdef CF_COMMAND_OVERLAYS
+    push di
+%endif
 
     ; Preserve the writable image prefix before the loader patches it.
     mov ax, cs
@@ -196,6 +225,9 @@ start:
     mov [template_real], ax
     mov [boot_high], dx
     mov [boot_extended], bp
+%ifdef CF_COMMAND_OVERLAYS
+    pop word [boot_reclaimed]
+%endif
 
     int 0x12
     mov [cs:boot_kib], ax
@@ -279,6 +311,14 @@ start:
     mov dx, [load_base+2]
     add ax, (CORE_PARAS*16) & 0xffff
     adc dx, CORE_PARAS >> 12
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [boot_reclaimed], 0
+    je .bios_arenas
+    mov ax, (DOS_RECLAIM_SEG*16) & 0xffff
+    mov dx, DOS_RECLAIM_SEG >> 12
+    jmp .place
+.bios_arenas:
+%endif
     cmp word [boot_high], 0
     je .place
     xor ax, ax
@@ -394,7 +434,10 @@ start:
     xchg ax, bx
     stosw
     xchg ax, bx
-    add di, 2
+    push ax
+    xor ax, ax                 ; Reserved gate word, even over live DOS data.
+    stosw
+    pop ax
     loop .fill_idt
     mov word [es:STACK_TOP+0x20*8], timer
     mov word [es:STACK_TOP+SYSCALL*8], syscall
@@ -1281,11 +1324,17 @@ no_keyboard_msg db "atkbdc0: no response at 0x64",13,10,0
 boot_kib dw 0
 boot_extended dw 0
 boot_high dw 0
+%ifdef CF_COMMAND_OVERLAYS
+boot_reclaimed dw 0
+%endif
 template_real dw 0
 memory_boot_msg db "extended memory = "
 memory_digits db "00000 KiB (BIOS, 24-bit address limit)",13,10,0
 memory_low_msg db "vm0: process arenas in conventional memory",13,10,0
 memory_high_msg db "vm0: process arenas mapped above 1 MiB",13,10,0
+%ifdef CF_COMMAND_OVERLAYS
+memory_reclaim_msg db "vm0: process arenas in reclaimed DOS memory",13,10,0
+%endif
 boot_memory_msg db "real memory  = "
 boot_memory_digits db "000 KiB conventional (BIOS)",13,10,0
 init_msg:

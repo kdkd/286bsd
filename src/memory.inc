@@ -157,6 +157,13 @@ memory_boot:
     mov si, memory_boot_msg
     call boot_log
     mov si, memory_low_msg
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [boot_reclaimed], 0
+    je .bios
+    mov si, memory_reclaim_msg
+    jmp .report
+.bios:
+%endif
     cmp word [boot_high], 0
     je .report
     mov si, memory_high_msg
@@ -180,6 +187,13 @@ proc_meminfo:
     mov ax, PROCESS_KIB
     call kdecimal
     mov si, memory_where_low
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [boot_reclaimed], 0
+    je .bios
+    mov si, memory_where_reclaimed
+    jmp .where
+.bios:
+%endif
     cmp word [boot_high], 0
     je .where
     mov si, memory_where_high
@@ -197,3 +211,6 @@ memory_ext_label db " KiB",13,10,"Extended memory:     ",0
 memory_used_label db " KiB",13,10,"Process arenas:      ",0
 memory_where_low db " KiB conventional",13,10,0
 memory_where_high db " KiB extended",13,10,0
+%ifdef CF_COMMAND_OVERLAYS
+memory_where_reclaimed db " KiB conventional (reclaimed DOS)",13,10,0
+%endif

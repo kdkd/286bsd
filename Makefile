@@ -60,7 +60,7 @@ all: build/286BSD.COM build/286AT.COM build/boot-test.img
 release:
 	MAKE="$(MAKE)" QEMU="$(QEMU)" $(NODE) tools/release.mjs
 
-.PHONY: dos-cf test-dos-cf
+.PHONY: dos-cf test-dos-cf test-dos-reclaim-286
 ifeq ($(CF_NET),1)
 DOS_KERNEL = build/286BSDCF-SPLIT.COM
 DOS_LISTING = build/kernel-cf-split.lst
@@ -83,6 +83,9 @@ dos-cf: $(DOS_KERNEL)
 test-dos-cf: $(DOS_KERNEL)
 	test -n "$(FREEDOS_IMG)"
 	$(NODE) tools/dos-cf-test.mjs "$(FREEDOS_IMG)" "$(QEMU)" $(CF_NET)
+
+test-dos-reclaim-286:
+	BSD286_BOOT_DOSBOX="$(DOSBOX)" $(MAKE) test-dos-cf CF_NET=0
 
 build:
 	mkdir -p build
