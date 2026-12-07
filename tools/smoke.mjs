@@ -2198,6 +2198,12 @@ async function runTests() {
     assert.ok(!redirected.includes('+ echo'), redirected);
     await command('rm /tmp/trace-out', 'at286% ');
     console.log('Passed: sh -x sends its trace over Telnet separately from redirected stdout.');
+    await command('[ -t 0 ] && echo tty', '\r\ntty\r\n');
+    await command('echo retry | test -t 0', 'at286% ');
+    await command('echo $?', '\r\n1\r\n');
+    await command('test -t 2 > /dev/null 2>&1', 'at286% ');
+    await command('echo $?', '\r\n1\r\n');
+    console.log('Passed: test -t distinguishes the Telnet terminal from redirected streams.');
   }
   await command('rm hello.sh', 'at286% ');
   await command('write tiny.c int main(void) { return 27; }', 'at286% ');

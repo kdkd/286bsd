@@ -286,13 +286,43 @@ disk_input_operand:
 .done:
     ret
 
+; The shell handles its own standard streams before opening worker fds.
+test_terminal_descriptor:
+    test ax, ax
+    jz .input
+    cmp ax, 1
+    je .output
+    cmp ax, 2
+    jne test_no
+    mov ax, [U(pipe_index)]
+    cmp ax, [U(pipe_count)]
+    jb test_yes                 ; Only the final redirect can capture stderr.
+    test byte [U(redirect_append)], REDIRECT_STDERR
+    jz test_yes
+.output:
+    cmp word [U(redirect_path)], 0
+    jne test_no
+    cmp byte [U(substitution_active)], 0
+    jne test_no
+    mov ax, [U(pipe_index)]
+    cmp ax, [U(pipe_count)]
+    jb test_no
+    jmp test_yes
+.input:
+    cmp byte [U(pipe_input_active)], 0
+    jne test_no
+    cmp word [U(input_disk_path)], 0
+    jne test_no
+    jmp test_yes
+
 disk_input_error:
     say disk_input_message
     mov ax, 1
     ret
 
 disk_input_commands dw U(cmd_cat), U(cmd_cksum), U(cmd_cmp), U(cmd_cut), U(cmd_grep), U(cmd_head), U(cmd_md5), U(cmd_more), U(cmd_less)
-                    dw U(cmd_read), U(cmd_run), U(cmd_sed), U(cmd_sort), U(cmd_strings), U(cmd_tee), U(cmd_tr), U(cmd_uniq), U(cmd_wc), 0
+                    dw U(cmd_read), U(cmd_run), U(cmd_sed), U(cmd_sort), U(cmd_strings), U(cmd_tee), U(cmd_tr), U(cmd_uniq), U(cmd_wc)
+                    dw U(cmd_test), U(cmd_bracket), 0
 disk_input_message db "sh: large input requires a streaming command",13,10,0
 input_disk_path dw 0
 pipe_disk_name db "/.pipe",0

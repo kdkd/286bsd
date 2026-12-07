@@ -4177,6 +4177,12 @@ try {
         ['[ -x ./make-proof ]', 0], ['test -x /bin/sh', 0],
         ['test -x /spool/recipe.mk', 1], ['test -s /spool/recipe.mk', 0],
         ['test ! -s /dev/null', 0], ['test -r /spool/recipe.mk', 0],
+        ['[ -c /dev/null ]', 0], ['test -c /etc/services', 1],
+        ['test -t 0', 0], ['test -t 1', 0], ['test -t 2', 0], ['test -t 3', 1],
+        ['test -t bad', 2], ['echo input | test -t 0', 1], ['echo input | test -t 1', 0],
+        ['test -t 0 < /dev/null', 1], ['test -t 0 < /etc/services', 1],
+        ['test -t 1 > /dev/null', 1], ['test -t 2 > /dev/null', 0],
+        ['test -t 2 > /dev/null 2>&1', 1], ['TTY=$(test -t 1)', 1],
         ['[ -32768 -lt +32767 ]', 0], ['[ 7 -eq +7 ]', 0],
         ['[ -3 -ge -4 ]', 0], ['[ 1 -gt 1 ]', 1], ['[ 1 -ge 1 ]', 0],
         ['[ 5 -ne 5 ]', 1], ['[ 0 -le -1 ]', 1], ['[ 32768 -eq 0 ]', 2],
@@ -4185,7 +4191,8 @@ try {
         await command(expression, prompt);
         await command('echo $?', `\r\n${status}\r\n`);
       }
-      console.log('Passed: shell tests handle quoted and empty words, signed comparisons, executable types, and malformed input.');
+      await command('unset TTY', prompt);
+      console.log('Passed: shell tests handle signed comparisons, path types, terminal descriptors after redirection, and malformed input.');
       await command('CC=cc', prompt);
       await command('$CC -o make-proof make-proof.c', 'cc: wrote make-proof');
       await command('export PHRASE="hello from the shell"', prompt);

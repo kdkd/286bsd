@@ -72,6 +72,8 @@ test_unary:
     je test_nonempty
     cmp al, 'z'
     je .empty
+    cmp al, 't'
+    je .terminal
     cmp byte [si], 0
     je test_no
     cmp al, 'd'
@@ -82,6 +84,8 @@ test_unary:
     je .exists
     cmp al, 'f'
     je .regular
+    cmp al, 'c'
+    je .character
     cmp al, 'x'
     je .executable
     cmp al, 's'
@@ -89,6 +93,16 @@ test_unary:
     jmp test_invalid
 .empty:
     cmp byte [si], 0
+    je test_yes
+    jmp test_no
+.terminal:
+    call test_integer
+    jc test_invalid
+    jmp test_terminal_descriptor
+.character:
+    call file_kind
+    jc test_no
+    cmp dx, FS_DEVICE
     je test_yes
     jmp test_no
 .directory:
