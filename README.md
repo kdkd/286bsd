@@ -1,4 +1,4 @@
-# 286BSD 2.23
+# 286BSD 2.24
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -458,6 +458,8 @@ Use `"$@"` as a quoted word to pass those arguments to another command
 with their spaces and empty words intact.
 Use `shift [COUNT]` to consume arguments and `set -- [ARG ...]` to replace
 them while keeping `$0`.
+Use `read NAME` to store a line from the terminal, a pipe, or a redirected
+file. `read -p PROMPT NAME` displays a prompt when reading the terminal.
 `exit STATUS` returns a status to the calling shell. Script arguments
 share the shell variable table while that script is running.
 The root console can set its search path on boot from `/root/rc`.

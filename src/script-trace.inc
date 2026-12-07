@@ -6,7 +6,7 @@ script_trace_command:
     jz .restored
     mov dx, U(script_trace_prefix)
     mov cx, 2
-    call .write
+    call write_stderr_span
     mov dx, si
     xor bx, bx
 .count:
@@ -16,15 +16,16 @@ script_trace_command:
     jmp .count
 .command:
     mov cx, bx
-    call .write
+    call write_stderr_span
     mov dx, U(newline)
     mov cx, 2
-    call .write
+    call write_stderr_span
 .restored:
     popa
-.done:
     ret
-.write:
+
+write_stderr_span:
+.next:
     mov bx, 2
     sys SYS_FD_WRITE
     test ax, ax
@@ -33,7 +34,9 @@ script_trace_command:
     sub cx, ax
     jz .done
     sys SYS_YIELD
-    jmp .write
+    jmp .next
+.done:
+    ret
 
 script_trace_on db 0
 script_trace_prefix db "+ "

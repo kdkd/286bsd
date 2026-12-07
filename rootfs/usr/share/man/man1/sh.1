@@ -15,6 +15,7 @@ after enough lines.
 Set NAME=value and expand $NAME or ${NAME}. Use export NAME and unset NAME.
 Double quotes preserve spaces. Single quotes preserve literal text.
 Env lists exported variables.
+Read a line with read NAME.
 
 Use sh FILE [ARGS] or start with #!/bin/sh. Scripts have $0 to $9,
 $#, and "$@". Use shift [N], set -- [ARGS], and exit STATUS.
@@ -25,11 +26,11 @@ Use cat <<'EOF' for a literal here-document ending at EOF.
 Use case WORD in and pattern) COMMAND ;; with * and ? patterns or |
 alternatives. Close with esac. Use one active case at a time.
 
-Disk scripts accept for NAME in WORDS; do, while COMMAND; do, and
+Disk scripts use for NAME in WORDS; do, while COMMAND; do, and
 until COMMAND; do. Do can start the next line. Use done to close the
-loop and break or continue on separate lines. Use one loop at a time,
-with up to 63 condition bytes or 64 bytes of for words and separators.
-Ctrl-C interrupts a running loop and returns status 130.
+loop. Put break and continue on separate lines. Use one loop at a
+time, with a 63-byte test or 64 bytes of for words and separators.
+Ctrl-C ends a running loop with status 130.
 
 NAME=$(COMMAND) captures one line from a simple foreground command.
 The assignment returns the command's status.

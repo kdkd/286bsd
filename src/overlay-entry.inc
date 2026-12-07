@@ -61,8 +61,8 @@ overlay_command cmd_wall, 3, overlay_wall
 overlay_command cmd_basename, 3, overlay_basename
 overlay_command cmd_dirname, 3, overlay_dirname
 overlay_command cmd_env, 5, overlay_env
-overlay_command cmd_which, 5, overlay_which
-overlay_command cmd_command, 5, overlay_command_query
+overlay_command cmd_which, 2, overlay_which
+overlay_command cmd_command, 2, overlay_command_query
 overlay_command cmd_file, 3, overlay_file
 overlay_command cmd_ls, 3, overlay_ls
 overlay_command cmd_mkdir, 3, overlay_mkdir
@@ -76,6 +76,7 @@ overlay_command cmd_export, 5, overlay_export
 overlay_command cmd_unset, 5, overlay_unset
 overlay_command cmd_shift, 5, overlay_shift
 overlay_command cmd_set, 5, overlay_set
+overlay_command cmd_read, 5, overlay_read
 overlay_command shell_prepare, 5, overlay_prepare
 overlay_command shell_prepare_substitution, 5, overlay_prepare_substitution
 overlay_command shell_store_substitution, 5, overlay_store_substitution
@@ -83,8 +84,8 @@ overlay_command shell_echo_words, 5, overlay_echo_words
 overlay_command script_prepare_control, 5, overlay_script_control
 overlay_command script_commit_condition, 5, overlay_script_result
 overlay_command script_parse_here, 5, overlay_script_here
-overlay_command make_check_current, 5, overlay_make_current
-overlay_command make_declared_phony, 5, overlay_make_declared_phony
+overlay_command make_check_current, 4, overlay_make_current
+overlay_command make_declared_phony, 4, overlay_make_declared_phony
 overlay_command make_load_manifest, 2, overlay_make_load_manifest
 overlay_command script_store_args, 5, overlay_script_args
 overlay_command script_check_shebang, 2, overlay_script_shebang

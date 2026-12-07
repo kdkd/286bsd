@@ -77,6 +77,9 @@ manual_data
 %include "remove.inc"
 %undef cmd_rm
 %undef cmd_rmdir
+%define cmd_which overlay_which
+%include "which.inc"
+%undef cmd_which
 grep_data
 grep_usage_data
 search_found db 0
@@ -198,6 +201,7 @@ section .assembler follows=.admin vfollows=.text align=512 valign=512
 shell_assembler_overlay:
 %include "as-command.inc"
 %include "as-native.inc"
+%include "make-current.inc"
 %define cmd_bootstrap overlay_bootstrap
 %define cmd_bootstrap_argument overlay_bootstrap_argument
 %include "bootstrap-command.inc"
@@ -215,14 +219,11 @@ shell_language_overlay:
 %include "script-case.inc"
 %include "script-for.inc"
 %include "script-here-parse.inc"
-%include "make-current.inc"
 %include "script-args.inc"
+%include "read.inc"
 %define cmd_env overlay_env
-%define cmd_which overlay_which
 %include "env.inc"
-%include "which.inc"
 %undef cmd_env
-%undef cmd_which
 shell_language_overlay_end:
 
 section .cclibrary follows=.language vstart=CF_CC_LIBRARY_ADDR align=512

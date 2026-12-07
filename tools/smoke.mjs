@@ -2392,6 +2392,14 @@ async function runTests() {
   await waitFor('interrupt redirected process', () => guest.terminal.endsWith('at286% '));
   await command('rm flood.c', 'at286% ');
   if (cfBoot && splitShell) {
+    guest.terminal = '';
+    tcp(guest, 24, Buffer.from('read -p "Input? " ANSWER\r\n'));
+    await waitFor('read prompt over Telnet', () => guest.terminal.endsWith('\r\nInput? '));
+    tcp(guest, 24, Buffer.from('  from Telnet  \r\n'));
+    await waitFor('read line over Telnet', () => guest.terminal.endsWith('at286% '));
+    await command('echo "$? [$ANSWER]"', '\r\n0 [from Telnet]\r\n');
+    await command('unset ANSWER', 'at286% ');
+    console.log('Passed: read presents a prompt and stores a line received over Telnet.');
     await command('write /spool/loop.sh echo loop-ready', 'at286% ');
     await command('append /spool/loop.sh while true; do', 'at286% ');
     await command('append /spool/loop.sh true', 'at286% ');

@@ -117,3 +117,4 @@
 /bin: unset unset CF_COMMAND_OVERLAYS
 /bin: shift shift CF_COMMAND_OVERLAYS
 /bin: set set CF_COMMAND_OVERLAYS
+/bin: read read CF_COMMAND_OVERLAYS

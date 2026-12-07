@@ -2089,6 +2089,42 @@ async function checkWcOptions(command) {
   console.log('Passed: wc combines count flags, prints per-file totals, and handles quoted names, stdin, and missing operands.');
 }
 
+async function checkShellRead(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'read-input');
+  writeFileSync(source, '  first input line  \r\n' + 'second line\n'.repeat(100));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'read-input', source]);
+  writeFileSync(source, 'x'.repeat(160) + '\n');
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'read-long', source]);
+  await withGuest(serial, async (guest, expect, command) => {
+    await expect(prompt);
+    const redirected = await command('read -p "unused prompt" R < /spool/read-input', prompt);
+    assert.doesNotMatch(redirected, /\r\nunused prompt/);
+    await command('echo "$? [$R]"', '\r\n0 [first input line]\r\n');
+    await command('read R < /spool/read-long', 'read: line too long');
+    await command('echo "$? [$R]"', '\r\n1 [first input line]\r\n');
+    await command("echo '   literal \\backslash  ' | read -r R", prompt);
+    await command('echo "$? [$R]"', '\r\n0 [literal \\backslash]\r\n');
+    await command('echo -n no-newline > /tmp/read-noeol', prompt);
+    await command('read R < /tmp/read-noeol', prompt);
+    await command('echo "$? [$R]"', '\r\n1 [no-newline]\r\n');
+    await command('read -p "Value? " R', '\r\nValue? ', false);
+    guest.stdin.write('  alpha betz\x08a \r');
+    await expect(prompt);
+    await command('echo "$? [$R]"', '\r\n0 [alpha beta]\r\n');
+    await command('read -p "Cancel? " R', '\r\nCancel? ', false);
+    guest.stdin.write('\x03');
+    await expect(prompt);
+    await command('echo "$? [$R]"', '\r\n130 [alpha beta]\r\n');
+    await command('read -p "EOF? " R', '\r\nEOF? ', false);
+    guest.stdin.write('\x04');
+    await expect(prompt);
+    await command('echo "$? [$R]"', '\r\n1 []\r\n');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: read stores a line from CF, pipes, or the console and handles EOF, line limits, and terminal interrupts.');
+}
+
 async function checkHistory(serial) {
   function entries(output) {
     return output.split('\r\n').flatMap(line => {
@@ -2238,6 +2274,7 @@ try {
     await checkNativeLibrary(serial);
     await checkExpand(serial);
     await checkUnexpand(serial);
+    await checkShellRead(serial);
     await checkHistory(serial);
     await checkSpoolMtime(serial);
     const clean = readFileSync(disk);
