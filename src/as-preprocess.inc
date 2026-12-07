@@ -215,6 +215,49 @@ asm_pp_define:
 .done:
     ret
 
+asm_pp_assign:
+    test byte [ds:bp], ASM_PP_SKIP
+    jnz .done
+    push si
+    call asm_pp_name
+    jc .bad
+    call asm_pp_sum
+    jc .bad
+    call asm_end_line
+    jc .bad
+    pop si
+    push ax
+    call asm_pp_name
+    pop ax
+    mov dx, 1
+    jmp asm_pp_record
+.bad:
+    pop si
+.done:
+    ret
+
+asm_pp_undef:
+    test byte [ds:bp], ASM_PP_SKIP
+    jnz .done
+    call asm_pp_name
+    jc .done
+    call asm_end_line
+    jc .done
+    mov si, U(asm_pp_ident)
+    call asm_pp_find
+    jc .success
+    dec byte [U(asm_pp_count)]
+    lea si, [di+ASM_PP_BYTES]
+    dec cx
+    mov ax, ASM_PP_BYTES
+    mul cx
+    mov cx, ax
+    rep movsb
+.success:
+    clc
+.done:
+    ret
+
 ; Store the parsed name, with value in AX and a numeric flag in DL.
 asm_pp_record:
     push si
@@ -240,9 +283,9 @@ asm_pp_record:
     pop si
     jmp asm_invalid
 
-; A literal or numeric macro, with an optional unsigned comparison.
+; Two sums with an unsigned comparison, or a single sum tested for truth.
 asm_pp_expression:
-    call asm_pp_value
+    call asm_pp_sum
     jc .done
     call skip_spaces
     jz .truth
@@ -276,7 +319,7 @@ asm_pp_expression:
     inc si
 .right:
     push cx
-    call asm_pp_value
+    call asm_pp_sum
     pop cx
     pop bx
     jc .done
@@ -298,6 +341,36 @@ asm_pp_expression:
 .bad_operator:
     pop ax
     jmp asm_invalid
+
+; Add or subtract constants from left to right using 16-bit arithmetic.
+asm_pp_sum:
+    call asm_pp_value
+    jc .done
+.next:
+    call skip_spaces
+    mov dl, [si]
+    cmp dl, '+'
+    je .term
+    cmp dl, '-'
+    jne .success
+.term:
+    inc si
+    push ax
+    push dx
+    call asm_pp_value
+    pop dx
+    pop bx
+    jc .done
+    cmp dl, '+'
+    je .add
+    neg ax
+.add:
+    add ax, bx
+    jmp .next
+.success:
+    clc
+.done:
+    ret
 
 asm_pp_value:
     call skip_spaces
@@ -362,7 +435,8 @@ asm_pp_find:
 asm_pp_directives dw U(asm_pp_word_ifdef), U(asm_pp_ifdef), U(asm_pp_word_ifndef), U(asm_pp_ifndef)
                   dw U(asm_pp_word_if), U(asm_pp_if_number), U(asm_pp_word_elif), U(asm_pp_elif)
                   dw U(asm_pp_word_else), U(asm_pp_else), U(asm_pp_word_endif), U(asm_pp_endif)
-                  dw U(asm_pp_word_define), U(asm_pp_define), 0
+                  dw U(asm_pp_word_define), U(asm_pp_define), U(asm_pp_word_assign), U(asm_pp_assign)
+                  dw U(asm_pp_word_undef), U(asm_pp_undef), 0
 asm_pp_word_ifdef db "%ifdef",0
 asm_pp_word_ifndef db "%ifndef",0
 asm_pp_word_if db "%if",0
@@ -370,6 +444,8 @@ asm_pp_word_elif db "%elif",0
 asm_pp_word_else db "%else",0
 asm_pp_word_endif db "%endif",0
 asm_pp_word_define db "%define",0
+asm_pp_word_assign db "%assign",0
+asm_pp_word_undef db "%undef",0
 asm_pp_options_error db "as: invalid -D definition",13,10,0
 asm_pp_options dw 0
 asm_pp_depth db 0

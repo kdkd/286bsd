@@ -1897,6 +1897,52 @@ async function checkAssemblerDefinitions(serial) {
   console.log('Passed: assembler -D and numeric conditionals match NASM, replay on both passes, and reject malformed definitions.');
 }
 
+async function checkAssemblerAssignments(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'assign.s');
+  const sources = [
+    ['assign.s', [
+      '%ifdef TOTAL', 'unexpected macro carried between passes', '%endif',
+      ...Array.from({ length: 8 }, (_, i) => '%assign F' + i + ' ' + (i + 1)),
+      '%undef F3', '%undef ABSENT', '%assign TOTAL F7 + F0 - 1',
+      '%include "assign.inc"', '%ifdef F0', 'unexpected defined name', '%endif',
+      '%if TOTAL + F2 - 1 = 19', 'mov ax, TOTAL', '%else', 'wrong sum', '%endif',
+      'ret', 'dw TOTAL, INSERT, F7', '',
+    ].join('\n')],
+    ['assign.inc', [
+      '%if TOTAL - F6 = 2', 'wrong branch',
+      '%elif TOTAL + 2 = F4 + 5', '%assign TOTAL TOTAL + F7 + 1',
+      '%undef F0', '%assign INSERT F1 - 1', '%else', 'wrong arithmetic branch',
+      '%endif', '',
+    ].join('\n')],
+    ['undefined-rhs.s', '%assign TOTAL TOTAL + 1\nret\n'],
+    ['invalid-undef.s', '%undef NAME extra\nret\n'],
+    ['bad-sum.s', '%assign NAME 2 +\nret\n'],
+  ];
+  for (const [name, content] of sources) {
+    const path = join(scratch, name);
+    writeFileSync(path, content);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
+  }
+  const expected = join(scratch, 'assign.bin');
+  execFileSync('nasm', ['-I', scratch + '/', '-f', 'bin', '-o', expected, source]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cd /spool', prompt);
+    await command('as -o totals assign.s', 'as: wrote totals');
+    await command('./totals', prompt);
+    await command('echo $?', '\r\n17\r\n');
+    for (const [name] of sources.slice(2)) {
+      await command('as -o totals ' + name, 'invalid instruction');
+      await command('echo $?', '\r\n1\r\n');
+    }
+    const image = await command('uuencode totals TOTALS', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(image, 'TOTALS').subarray(8), readFileSync(expected));
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: assembler %assign and %undef update constants across includes, reuse a full table, and match NASM.');
+}
+
 async function bootAssembledSector(sector, name, marker) {
   const boot = join(scratch, name + '.img');
   const floppy = Buffer.alloc(1440 * 1024);
@@ -2371,6 +2417,7 @@ try {
     await checkAssemblerSourceIncludes(serial);
     await checkAssemblerConditionals(serial);
     await checkAssemblerDefinitions(serial);
+    await checkAssemblerAssignments(serial);
     await checkNativeLibrary(serial);
     await checkExpand(serial);
     await checkUnexpand(serial);

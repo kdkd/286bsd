@@ -159,9 +159,11 @@ eight levels of conditional assembly.
 
 Pass `-DNAME` to define a flag or `-DNAME=NUMBER` to supply a
 value from the build recipe. Leading `-D` flags can be used with either
-`-o` or `-b -o`. `%if` and `%elif` accept a literal or numeric macro,
-optionally comparing two values with `=`, `==`, `!=`, `<`, `<=`, `>`,
-or `>=`. Comparisons use unsigned 16-bit values.
+`-o` or `-b -o`. Use `%assign NAME EXPRESSION` to evaluate and store a
+numeric definition, for example `%assign SLOT SLOT+1`. Use `%undef NAME`
+to remove a definition. Expressions add and subtract 16-bit literals and
+numeric definitions. `%if` and `%elif` can also compare two expressions
+with `=`, `==`, `!=`, `<`, `<=`, `>`, or `>=` as unsigned values.
 
 ```text
 srcmount
