@@ -16,7 +16,7 @@ asm_pp_read_options:
     mov word [U(asm_include_path_end)], U(asm_include_paths)
 .option:
     cmp word [si], '-D'
-    jne .include
+    jne .undef
     add si, 2
     cmp byte [si], ' '
     jbe .bad_define
@@ -39,16 +39,27 @@ asm_pp_read_options:
     jc .bad_define
     call skip_spaces
     jmp .option
+.undef:
+    cmp word [si], '-U'
+    jne .include
+    add si, 2
+    call asm_pp_name
+    jc .bad_option
+    cmp byte [si], ' '
+    ja .bad_option
+    call asm_pp_remove
+    call skip_spaces
+    jmp .option
 .include:
     cmp word [si], '-I'
     jne .save
     add si, 2
     call skip_spaces
     call shell_path_word
-    jc .bad_include
+    jc .bad_option
     mov bx, [U(asm_include_path_end)]
     cmp bx, U(asm_include_paths_end)
-    jae .bad_include
+    jae .bad_option
     mov [bx], dx
     add word [U(asm_include_path_end)], 2
     jmp .option
@@ -68,7 +79,7 @@ asm_pp_read_options:
     say asm_pp_options_error
     stc
     ret
-.bad_include:
+.bad_option:
     say asm_usage
     stc
     ret
@@ -311,6 +322,12 @@ asm_pp_undef:
     jc .done
     call asm_end_line
     jc .done
+    jmp asm_pp_remove
+.done:
+    ret
+
+asm_pp_remove:
+    push si
     mov si, U(asm_pp_ident)
     call asm_pp_find
     jc .success
@@ -322,7 +339,21 @@ asm_pp_undef:
     mov cx, ax
     rep movsb
 .success:
+    pop si
     clc
+    ret
+
+asm_pp_error:
+    test byte [ds:bp], ASM_PP_SKIP
+    jnz .done
+    mov byte [U(asm_custom_error)], 1
+    push si
+    say asm_pp_error_text
+    pop si
+    call skip_spaces
+    call print
+    say newline
+    stc
 .done:
     ret
 
@@ -688,6 +719,7 @@ asm_pp_directives dw U(asm_pp_word_ifdef), U(asm_pp_ifdef), U(asm_pp_word_ifndef
                   dw U(asm_pp_word_else), U(asm_pp_else), U(asm_pp_word_endif), U(asm_pp_endif)
                   dw U(asm_pp_word_define), U(asm_pp_define), U(asm_pp_word_assign), U(asm_pp_assign)
                   dw U(asm_pp_word_undef), U(asm_pp_undef)
+                  dw U(asm_pp_word_error), U(asm_pp_error)
                   dw U(asm_pp_word_rep), U(asm_repeat_open), U(asm_pp_word_endrep), U(asm_repeat_end), 0
 asm_pp_word_ifdef db "%ifdef",0
 asm_pp_word_ifndef db "%ifndef",0
@@ -700,10 +732,13 @@ asm_pp_word_endif db "%endif",0
 asm_pp_word_define db "%define",0
 asm_pp_word_assign db "%assign",0
 asm_pp_word_undef db "%undef",0
+asm_pp_word_error db "%error",0
+asm_pp_error_text db "as: %error ",0
 asm_pp_word_rep db "%rep",0
 asm_pp_word_endrep db "%endrep",0
 asm_pp_options_error db "as: invalid -D definition",13,10,0
 asm_pp_options dw 0
+asm_custom_error db 0
 asm_include_path_end dw 0
 asm_include_paths times 4 dw 0
 asm_include_paths_end:

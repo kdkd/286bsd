@@ -2772,6 +2772,7 @@ async function checkAssemblerDefinitions(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'configure.s');
   const invalid = join(scratch, 'elif-after-else.s');
+  const guard = join(scratch, 'configuration-guard.s');
   writeFileSync(source, [
     '%ifdef FEATURE', '%if DEFAULT', 'mov ax, DEFAULT', '%endif',
     '%if MODE = 0x8000', 'add ax, 40', '%elif MODE < 0x8000', 'add ax, 16',
@@ -2781,7 +2782,11 @@ async function checkAssemblerDefinitions(serial) {
     '%else', 'unexpected else', '%endif', '%else', 'mov ax, 17', '%endif', 'ret', '',
   ].join('\n'));
   writeFileSync(invalid, '%if 0\n%else\nret\n%elif 1\nret\n%endif\n');
-  for (const path of [source, invalid]) {
+  writeFileSync(guard, [
+    '%ifdef BLOCKED', '%error This build requires BLOCKED to be unset', '%endif',
+    '%if 0', '%error Indefinitely skipped message', '%endif', 'mov ax, STATUS', 'ret', '',
+  ].join('\n'));
+  for (const path of [source, invalid, guard]) {
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, path.split('/').at(-1), path]);
   }
   const options = ['-DFEATURE', '-DDEFAULT=1', '-DMODE=0x8000'];
@@ -2799,8 +2804,16 @@ async function checkAssemblerDefinitions(serial) {
       await command('echo $?', '\r\n1\r\n');
     }
     await command('as -o configured elif-after-else.s', 'invalid instruction');
+    await command('as -DSTATUS=42 -DBLOCKED -o configured configuration-guard.s',
+      'as: %error This build requires BLOCKED to be unset');
+    await command('echo $?', '\r\n1\r\n');
     const image = await command('uuencode configured CONFIGURED', '\r\nend\r\n');
     assert.deepEqual(decodeUu(image, 'CONFIGURED').subarray(8), readFileSync(expected));
+    await command('as -DBLOCKED -UMISSING -UBLOCKED -DSTATUS=42 -o guarded configuration-guard.s', 'as: wrote guarded');
+    await command('./guarded', prompt);
+    await command('echo $?', '\r\n42\r\n');
+    await command('as -UBLOCKED -DBLOCKED -DSTATUS=42 -o guarded configuration-guard.s', 'as: %error');
+    await command('as -UBLOCKED=1 -o guarded configuration-guard.s', 'usage: as');
     await command('as -DFEATURE -DDEFAULT=1 -DMODE=2 -o configured configure.s', 'as: wrote configured');
     await command('./configured', prompt);
     await command('echo $?', '\r\n18\r\n');
@@ -2810,6 +2823,7 @@ async function checkAssemblerDefinitions(serial) {
   });
   writeFileSync(disk, clean);
   console.log('Passed: assembler -D and numeric conditionals match NASM, replay on both passes, and reject malformed definitions.');
+  console.log('Passed: assembler -U removes definitions in command order, and active %error preserves an existing output.');
 }
 
 async function checkAssemblerAssignments(serial) {

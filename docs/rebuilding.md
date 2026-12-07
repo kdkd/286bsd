@@ -205,7 +205,9 @@ Pass `-DNAME` to define a flag or `-DNAME=NUMBER` to supply a
 value from the build recipe. Leading `-D` flags can be used with either
 `-o` or `-b -o`. Use `%assign NAME EXPRESSION` to evaluate and store a
 numeric definition, for example `%assign SLOT SLOT+1`. Use `%undef NAME`
-to remove a definition. Expressions use 16-bit literals and definitions
+or `-UNAME` to remove a definition. Command-line definitions and removals
+are applied in order. An active `%error MESSAGE` prints the message and
+stops assembly. Expressions use 16-bit literals and definitions
 with `+ - * / % << >> & ^ |`, unary `+ - ~ !`, and parentheses. Division,
 remainder, and right shift use unsigned values. Parentheses and unary
 operators can nest twelve levels. `%if` and `%elif` can compare expressions

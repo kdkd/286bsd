@@ -7,6 +7,7 @@ assemble_source:
     mov [U(asm_output_base)], bx
     mov [U(asm_output_last)], dx
     mov byte [U(asm_segment_override)], 0
+    mov byte [U(asm_custom_error)], 0
 %endif
     cmp byte [si], 0
     je .file_error
@@ -221,6 +222,10 @@ assemble_source:
     stc
     ret
 .error:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(asm_custom_error)], 0
+    jne .failed
+%endif
     say asm_error
     mov ax, [U(asm_lineno)]
     call print_number
