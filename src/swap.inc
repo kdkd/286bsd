@@ -3,7 +3,7 @@
 %if SWAP_SECTORS > 16 || WORKER_EXT % 512 || worker_image_bytes > 512 || worker_extensions_bytes > 512
     %error Worker image does not fit the swap sector map
 %endif
-%if WORKER_BYTES-WORKER_EXT-worker_extensions_bytes < CC_ARRAY_MAX+16+128
+%if WORKER_BYTES-WORKER_EXT-worker_extensions_bytes < CC_ARRAY_MAX+CC_FRAME_BYTES+128
     %error Worker stack has insufficient room for a C byte array and calls
 %endif
 %ifdef CF_EXTENDED_IO

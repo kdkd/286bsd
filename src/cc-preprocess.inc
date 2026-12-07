@@ -257,8 +257,11 @@ cc_pp_end:
 .done:
     ret
 
-; The scalar symbol table is idle until the translation unit is emitted.
-cc_source_dir equ cc_symbols
+; The array table is idle until the translation unit is emitted.
+cc_source_dir equ cc_array_table
+%if CC_ARRAY_COUNT*CC_ARRAY_RECORD < FILE_NAME
+    %error Compiler source directory exceeds the array table
+%endif
 cc_source_parent:
     mov byte [U(cc_source_dir)], 0
     cmp word [si], '-'

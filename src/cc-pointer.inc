@@ -1,9 +1,11 @@
 ; The split compiler accepts near char pointers in local slots.
 ; Array expressions keep their existing bounds checks before decay.
 cc_pointer_symbol:
-    mov dl, [U(cc_pointer_slots)]
-    shr dl, cl
+    push dx
+    mov dx, [U(cc_pointer_slots)]
+    shr dx, cl
     test dl, 1
+    pop dx
     ret
 
 cc_declare_char:
@@ -15,9 +17,9 @@ cc_declare_char:
     jc cc_call_error
     call cc_register_local
     jc cc_call_error
-    mov dl, 1
-    shl dl, cl
-    or [U(cc_pointer_slots)], dl
+    mov dx, 1
+    shl dx, cl
+    or [U(cc_pointer_slots)], dx
     call cc_local_equals
     jc .separator
     call cc_pointer_value_local
@@ -136,4 +138,4 @@ cc_write_byte:
     stosw
     jmp cc_end_statement
 
-cc_pointer_slots db 0
+cc_pointer_slots dw 0

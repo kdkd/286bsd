@@ -2,6 +2,7 @@
 
 On a packaged CF image, run /spool/bin/arithmetic to play over Telnet.
 See man 6 arithmetic for the rules and options.
+Run /spool/bin/fortune for a message from the machine room.
 Run /spool/bin/zrun /spool/midnight.z3 for a Z-machine demonstration.
 
 Use help and ls /usr/bin to browse the installed commands. The source

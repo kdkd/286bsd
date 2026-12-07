@@ -128,7 +128,7 @@ cmd_cc:
 cc_translation_unit:
     mov byte [U(cc_symbol_count)], 0
 %ifdef CF_COMMAND_OVERLAYS
-    mov byte [U(cc_pointer_slots)], 0
+    mov word [U(cc_pointer_slots)], 0
     mov byte [U(cc_return_pointer)], 0
     mov byte [U(cc_stack_args)], 0
     mov bx, U(cc_static_token)
@@ -209,6 +209,21 @@ cc_function_body:
     jc .done
     call cc_block
     jc .done
+%ifdef CF_COMMAND_OVERLAYS
+    ; Array offsets reserve room for scalar declarations that follow them.
+    cmp byte [U(cc_arrays_used)], 0
+    jne .epilogue
+    xor ax, ax
+    mov al, [U(cc_symbol_count)]
+    cmp al, 8
+    jae .frame_size
+    mov al, 8
+.frame_size:
+    shl ax, 1
+    mov bx, [U(cc_frame_patch)]
+    mov [bx], ax
+.epilogue:
+%endif
     call cc_room
     jc .done
     mov ax, 0xc031             ; xor ax, ax (falling off main returns zero)
@@ -227,7 +242,7 @@ cc_frame:
     mov ax, 0xec81             ; sub sp, imm16
     stosw
     mov [U(cc_frame_patch)], di
-    mov ax, 16
+    mov ax, CC_FRAME_BYTES
     stosw
     clc
 .done:
@@ -965,9 +980,7 @@ token_strlen db "strlen",0
 token_strcmp db "strcmp",0
 token_fputs db "fputs",0
 token_stdout db "stdout",0
-%ifndef CF_NATIVE_SOCKETS
 %include "cc-messages.inc"
-%endif
 
 %include "cc-expression.inc"
 %include "cc-fd.inc"

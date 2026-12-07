@@ -1849,6 +1849,25 @@ async function runTests() {
         assert.ok(displayed.includes('\r\n' + storyTitle + '\r\n'), displayed);
         console.log('Passed: the games account runs the packaged Z-machine story over Telnet.');
       }
+      await command('test -f /spool/bin/fortune', 'at286% ', games);
+      const hasFortune = await command('echo $?', 'at286% ', games);
+      if (hasFortune.includes('\r\n0\r\n')) {
+        await command('/spool/bin/fortune -l', '\r\nAt midnight the operator wrote the new kernel', games);
+        await command('whatis fortune', 'fortune(6) - print a random message', games);
+        const short = 'a'.repeat(125);
+        const long = 'b'.repeat(102);
+        for (const [index, line] of [short, '%', '%', long, '% ' + long].entries()) {
+          await command((index ? 'append ' : 'write ') + '/tmp/fortunes ' + line, 'at286% ', games);
+        }
+        const shortPick = await command('/spool/bin/fortune -s /tmp/fortunes', '\r\n' + short + '\r\n', games);
+        assert.ok(!shortPick.includes(long), shortPick);
+        const longPick = await command('/spool/bin/fortune -l /tmp/fortunes', '\r\n' + long + '\r\n% ' + long + '\r\n', games);
+        assert.ok(!longPick.includes(short), longPick);
+        await command('/spool/bin/fortune -sl', 'usage: fortune', games);
+        await command('echo $?', '\r\n2\r\n', games);
+        await command('rm /tmp/fortunes', 'at286% ', games);
+        console.log('Passed: fortune over Telnet handles length filters and separators spanning a read boundary.');
+      }
     }
     await checkWorkingDirectory(command);
     await checkLocalArrays(command);

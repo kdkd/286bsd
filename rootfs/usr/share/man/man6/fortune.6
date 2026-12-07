@@ -1,0 +1,18 @@
+FORTUNE(6)  286BSD Games
+
+NAME
+    fortune - print a random message from a text file
+
+SYNOPSIS
+    fortune [-s | -l] [FILE]
+
+DESCRIPTION
+    Without a file, fortune reads /usr/share/games/fortune/286bsd.
+    Use -s for entries up to 160 bytes or -l for longer ones.
+
+    A percent sign alone on a line separates entries. Both LF and CRLF
+    line endings work. Files can be up to 32,767 bytes. The program
+    scans the text directly, so a separate index is unnecessary.
+
+    In the packaged CF image, run /spool/bin/fortune over Telnet or
+    from the system console.

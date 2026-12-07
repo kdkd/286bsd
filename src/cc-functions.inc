@@ -1,6 +1,9 @@
-; A translation unit may define up to four helpers before main.
-; Split-shell helpers take up to four arguments in their callers' frames.
-%define CC_FUNCTIONS 4
+; The split compiler keeps its helper names in the reused root buffer.
+%ifdef CF_COMMAND_OVERLAYS
+    %define CC_FUNCTIONS 16
+%else
+    %define CC_FUNCTIONS 4
+%endif
 %define CC_FUNC_SIZE (CC_IDENT_BYTES+4)
 %define CC_FUNC_ADDRESS CC_IDENT_BYTES
 %define CC_FUNC_ARGS (CC_IDENT_BYTES+2)
@@ -132,10 +135,10 @@ cc_helper_parameter:
     jc .done
     mov bx, [U(cc_defining)]
     mov cl, [bx+CC_FUNC_ARGS]
-    mov al, 1
-    shl al, cl
+    mov ax, 1
+    shl ax, cl
     or [bx+CC_FUNC_POINTERS], al
-    or [U(cc_pointer_slots)], al
+    or [U(cc_pointer_slots)], ax
 .name:
     call cc_identifier
     jc .done
@@ -281,4 +284,6 @@ cc_return_pointer db 0
 cc_stack_args db 0
 %endif
 cc_defining dw 0
+%ifndef CF_COMMAND_OVERLAYS
 cc_functions times CC_FUNCTIONS*CC_FUNC_SIZE db 0
+%endif

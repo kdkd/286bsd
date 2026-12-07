@@ -1196,10 +1196,6 @@ executable_length dw 0
 %ifdef SELFTEST_BOOT
 %include "boot-selftest.inc"
 %endif
-%ifdef CF_NATIVE_SOCKETS
-; The smaller server console has room for the compiler messages here.
-%include "cc-messages.inc"
-%endif
 user_image_end:
 
 ; The loader zeroes these per-process arenas. They occupy address-space

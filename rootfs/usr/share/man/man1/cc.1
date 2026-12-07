@@ -3,10 +3,10 @@ CC(1)  286BSD General Commands
 cc [-o PATH] FILE.c builds native i286 code. Without -o, run the result
 as ./a.out in the current shell.
 
-Each function has up to eight scalar slots. Helpers accept four arguments
-on disk-loaded builds and two elsewhere. Use if, while, for (;;), switch,
-and return. AT CF and disk-loaded builds accept for-loop assignments and
-postfix ++ and --, and up to four local arrays. Other builds accept one.
+Disk-loaded builds allow 16 scalar slots per function, 16 helpers before
+main, and four arguments per helper. Elsewhere the limits are 8, 4, and 2.
+Use if, while, for (;;), switch, and return. AT CF and disk-loaded builds
+allow for-loop assignments, postfix ++ and --, and four local arrays.
 Local arrays can total 768 bytes on disk-loaded builds or 512 elsewhere.
 
 The disk-loaded compiler supports <<, >>, &, ^, |, and ~.

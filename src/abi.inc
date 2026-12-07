@@ -1,4 +1,4 @@
-%define BSD_RELEASE "2.05"
+%define BSD_RELEASE "2.06"
 
 %define SYS_WRITE  0
 %define SYS_READ   1
@@ -73,9 +73,12 @@
 %define WORKER_EXT 3072
 %ifdef CF_COMMAND_OVERLAYS
     %define CC_ARRAY_MAX 768
+    %define CC_LOCAL_COUNT 16
 %else
     %define CC_ARRAY_MAX 512
+    %define CC_LOCAL_COUNT 8
 %endif
+%define CC_FRAME_BYTES (2*CC_LOCAL_COUNT)
 %define W(x) (x-worker_image)
 %define WX(x) (WORKER_EXT+x-worker_extensions)
 %define SYS_JOBS    13

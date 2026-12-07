@@ -672,7 +672,7 @@ cc_register_local:
     je .duplicate
     call cc_lookup
     jnc .duplicate
-    cmp byte [U(cc_symbol_count)], 8
+    cmp byte [U(cc_symbol_count)], CC_LOCAL_COUNT
     jae .duplicate
     push si
     push di
@@ -866,4 +866,6 @@ cc_store_local:
 token_equals db "=",0
 cc_ident times CC_IDENT_BYTES db 0
 cc_symbol_count db 0
-cc_symbols times 8*CC_IDENT_BYTES db 0
+%ifndef CF_COMMAND_OVERLAYS
+cc_symbols times CC_LOCAL_COUNT*CC_IDENT_BYTES db 0
+%endif

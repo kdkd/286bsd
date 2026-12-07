@@ -1,9 +1,11 @@
 %define CC_GLOBAL_LIMIT 8
 %define CC_GLOBAL_BYTES (CC_IDENT_BYTES+2)
 
-; Use the root buffer after all includes have been read. Leave the two
-; switch dispatch tables intact while emitting a function.
+; The translation unit reuses the first KiB after header reads. The
+; second KiB can still load the compiler's library code.
 cc_globals equ cc_switch_tables+2*SWITCH_BYTES
+cc_functions equ cc_globals+CC_GLOBAL_LIMIT*CC_GLOBAL_BYTES
+cc_symbols equ cc_functions+CC_FUNCTIONS*CC_FUNC_SIZE
 
 cc_define_global:
     call cc_identifier

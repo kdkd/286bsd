@@ -26,7 +26,8 @@ const bufferedRootLimit = 2048;
 const systemPathLimit = 63;
 const diskOnlyFiles = new Set(['/usr/include/sys/stat.h']);
 const inetDirectory = '/usr/include/netinet';
-const splitManDirectories = new Set(['/usr/share/man/man2', '/usr/share/man/man3', '/usr/share/man/man6', '/usr/share/man/man8']);
+const splitOnlyDirectories = new Set(['/usr/share/man/man2', '/usr/share/man/man3',
+  '/usr/share/man/man6', '/usr/share/man/man8', '/usr/share/games', '/usr/share/games/fortune']);
 const splitOnlyFiles = new Set(['/usr/include/ctype.h', '/usr/include/sys/time.h', '/usr/include/sys/wait.h', '/usr/include/sys/dirent.h',
   '/root/README', '/root/hello.c',
   '/home/guest/README', '/home/guest/hello.c', '/home/games/README', '/home/operator/README',
@@ -43,14 +44,14 @@ const splitOnlyFiles = new Set(['/usr/include/ctype.h', '/usr/include/sys/time.h
   '/usr/share/man/man1/vi.1', '/usr/share/man/man1/zinfo.1', '/usr/share/man/man1/zrun.1']);
 
 function readTree(diskPath, guestPath) {
-  if (rom && (guestPath === '/usr/share/man/man1' || splitManDirectories.has(guestPath) ||
+  if (rom && (guestPath === '/usr/share/man/man1' || splitOnlyDirectories.has(guestPath) ||
       guestPath === inetDirectory)) return;
   directories.add(guestPath);
   const entries = readdirSync(diskPath, { withFileTypes: true });
   for (const entry of entries) {
     const diskEntry = join(diskPath, entry.name);
     const guestEntry = guestPath === '/' ? '/' + entry.name : guestPath + '/' + entry.name;
-    const splitOnly = splitOnlyFiles.has(guestEntry) || splitManDirectories.has(guestPath);
+    const splitOnly = splitOnlyFiles.has(guestEntry) || splitOnlyDirectories.has(guestPath);
     const diskOnly = splitOnly || diskOnlyFiles.has(guestEntry);
     if (entry.isDirectory()) {
       readTree(diskEntry, guestEntry);
@@ -87,7 +88,7 @@ nodes.push({ name: '/usr/obj/FULL286.COM', kind: 'FS_BOOTSTRAP' });
 for (const [name] of assets.slice(1)) nodes.push({ name, kind: 'FS_BINARY' });
 for (const name of directories) {
   if (name === inetDirectory) nodes.push({ name, kind: 'FS_DIR', feature: 'CF_NATIVE_SOCKETS', splitOnly: true });
-  else if (splitManDirectories.has(name)) nodes.push({ name, kind: 'FS_DIR', feature: 'CF_COMMAND_OVERLAYS', splitOnly: true });
+  else if (splitOnlyDirectories.has(name)) nodes.push({ name, kind: 'FS_DIR', feature: 'CF_COMMAND_OVERLAYS', splitOnly: true });
   else nodes.push({ name, kind: 'FS_DIR' });
 }
 nodes.sort((a, b) => (a.name > b.name) - (a.name < b.name));
@@ -303,7 +304,7 @@ function assembly() {
   for (const name of directories) {
     const entry = `    db ${JSON.stringify(name)},0`;
     if (name === inetDirectory) out.push('%ifdef CF_NATIVE_SOCKETS', entry, '%endif');
-    else if (splitManDirectories.has(name)) out.push('%ifdef CF_COMMAND_OVERLAYS', entry, '%endif');
+    else if (splitOnlyDirectories.has(name)) out.push('%ifdef CF_COMMAND_OVERLAYS', entry, '%endif');
     else out.push(entry);
   }
   out.push('root_dirs_end:', '%endif');

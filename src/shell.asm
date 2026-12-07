@@ -265,7 +265,7 @@ cf_root_marker
 %endif
 
 %ifdef CF_EXTENDED_IO
-%if W(worker_text)+EXEC_TEXT_BYTES > WORKER_EXT || WX(worker_extensions_end) > W(worker_literals) || W(worker_end) > WORKER_BYTES-CC_ARRAY_MAX-144
+%if W(worker_text)+EXEC_TEXT_BYTES > WORKER_EXT || WX(worker_extensions_end) > W(worker_literals) || W(worker_end) > WORKER_BYTES-CC_ARRAY_MAX-CC_FRAME_BYTES-128
     %error Large worker arenas overlap or leave too little room for the stack
 %endif
 %elif W(worker_end) > WORKER_EXT || WX(worker_extensions_end) > WORKER_BYTES-512
@@ -294,6 +294,9 @@ shell_workspace
     %error Shell image too large
 %endif
 %ifdef CF_COMMAND_OVERLAYS
+    %if U(cc_symbols)+CC_LOCAL_COUNT*CC_IDENT_BYTES > U(root_buffer_a)+1024
+        %error Compiler symbols exceed the translation unit workspace
+    %endif
     %if CF_CC_LIBRARY_ADDR < U(root_buffer_a)+1024 || CF_CC_LIBRARY_ADDR+CF_CC_LIBRARY_BYTES > U(root_buffer_a)+root_buffer_bytes || shell_cc_library_overlay_end-shell_cc_library_overlay > CF_CC_LIBRARY_BYTES
         %error Compiler library overlay exceeds the root read buffer
     %endif

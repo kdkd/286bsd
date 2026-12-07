@@ -1,4 +1,4 @@
-# 286BSD 2.05
+# 286BSD 2.06
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -519,11 +519,13 @@ ar t /lib/libc.a
 The program prints its message and exits with status `42`. A second
 Telnet user can run the same file. Plain `cc demo.c` builds `./a.out`
 for the current shell. The compiler accepts `int main()`,
-`int main(void)`, and `int main(int argc, char **argv)` with up to
-eight scalar locals per function. An `int` declaration can name several
-variables and optionally initialize each one. A file can define up to four
-helpers before `main`, with up to two parameters each. The disk-loaded
-compiler accepts `char *` parameters and locals alongside integers. Assign
+`int main(void)`, and `int main(int argc, char **argv)`. An `int`
+declaration can name several variables and optionally initialize each one.
+The disk-loaded compiler supports 16 scalar slots per function and 16
+helpers before `main`, with up to four parameters per helper. Other
+builds support eight scalar slots and four helpers with two parameters
+each. The disk-loaded compiler accepts `char *` parameters and locals
+alongside integers. Assign
 an array, array element address, string literal, argument, zero, or the
 result of a helper declared to return `char *`. Use
 `p[i]`, `*p`, `p++`, or `p--`, and pass these pointers to file and string
@@ -999,12 +1001,12 @@ images with 112 spool slots. All three load the shell template from CF.
 `ls -l` shows UTC modification times for files written to `/spool` and
 files imported with `cfspool`. The timestamp is stored with the directory
 entry and follows the file on rename.
-The workstation image comes with twenty-one native
+The workstation image comes with twenty-two native
 ports in `/spool/bin` and adds them to root's search path on boot. The
 separate DOS coexistence partition uses the 56-slot format.
 Run `make release` with NASM, Node.js, QEMU, and `zip` to build the
 versioned archive under `build/`. It installs the workstation ports and
-the server's `arithmetic`, `cron`, `diff`, `du`, `fetch`, `ftp`, `ftpget`, `nc`, `patch`,
+the server's `arithmetic`, `cron`, `diff`, `du`, `fetch`, `fortune`, `ftp`, `ftpget`, `nc`, `patch`,
 `syslogd`, `telnet`, `zinfo`, and `zrun` in QEMU and verifies them after reboot.
 The guest source volume includes this README at `/usr/src/README.md`.
 Disk source volumes hold up to 1,024 entries. CF builds can read additional

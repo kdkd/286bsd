@@ -71,7 +71,7 @@ cc_array_declared:
     push bx
     mov bx, [U(cc_frame_patch)]
     add ax, [bx]
-    cmp ax, CC_ARRAY_MAX+16
+    cmp ax, CC_ARRAY_MAX+CC_FRAME_BYTES
     ja cc_array_value_error
     mov [bx], ax
     pop bx
@@ -79,7 +79,7 @@ cc_array_declared:
 %else
     cmp ax, CC_ARRAY_MAX
     ja cc_array_error
-    add ax, 16                  ; eight near int slots are above the array
+    add ax, CC_FRAME_BYTES      ; near int slots are above the array
     mov bx, [U(cc_frame_patch)]
     mov [bx], ax
 %endif

@@ -8,6 +8,7 @@ execl(3) - replace a running native program
 expand(1) - convert tabs to spaces
 fetch(1) - retrieve a file over HTTP
 fork(2) - create a child of a native process
+fortune(6) - print a random message from a text file
 ftp(1) - retrieve or upload a file over FTP
 ftpget(1) - retrieve a file over FTP
 getdirentries(2) - read directory records
