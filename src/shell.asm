@@ -450,6 +450,7 @@ shell_exports:
 %endif
 %ifdef CF_ROOT
     shell_value cf_root_sectors, CF_ROOT_SECTORS
+    shell_value cf_root_extra_sectors, CF_ROOT_EXTRA_SECTORS
     shell_bytes cf_root_signature
 %endif
     db 0

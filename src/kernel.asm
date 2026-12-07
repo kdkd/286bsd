@@ -7,6 +7,11 @@ org 0x100
     %define SHELL_INCLUDE "shell-net.inc"
 %endif
 %include SHELL_INCLUDE
+%ifdef CF_COMMAND_OVERLAYS
+    %define CF_ROOT_EXTRA (cf_root_extra_sectors > 0)
+%else
+    %define CF_ROOT_EXTRA 0
+%endif
 
 %define KC 0x08
 %define KD 0x10

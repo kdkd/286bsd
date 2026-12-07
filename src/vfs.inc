@@ -19,8 +19,13 @@ proc_root_read:
     mov ax, [es:VFS_CATALOG_OFFSET+si+2]
     mov es, [user_alias+bx]
 %ifdef CF_ROOT
+%if CF_ROOT_EXTRA
+    cmp ax, VFS_DISK_EXTRA
+    je .root_required
+%endif
     cmp ax, VFS_DISK
     jne .available
+.root_required:
     cmp byte [cf_root_ready], 0
     je syscall.invalid
 .available:
@@ -637,8 +642,13 @@ vfs_lookup_fixed:
 .root_found:
     mov ax, [es:bx+2]
 %ifdef CF_ROOT
+%if CF_ROOT_EXTRA
+    cmp ax, VFS_DISK_EXTRA
+    je .root_required
+%endif
     cmp ax, VFS_DISK
     jne .root_open
+.root_required:
     cmp byte [cf_root_ready], 0
     je .missing
 .root_open:
@@ -1279,6 +1289,10 @@ vfs_read_span:
 %ifdef CF_ROOT
     cmp ax, VFS_DISK
     je .root_disk
+%if CF_ROOT_EXTRA
+    cmp ax, VFS_DISK_EXTRA
+    je .root_extra
+%endif
     cmp ax, VFS_SPOOL
     je .disk
 %endif
@@ -1310,22 +1324,39 @@ vfs_read_span:
     add si, dx                  ; packed byte offset inside the CF root
     jc .error
     mov dx, CF_ROOT_LBA
+%if CF_ROOT_EXTRA
+    mov bx, CF_ROOT_LBA+cf_root_sectors
+    jmp .root_sector
+.root_extra:
+    add si, dx
+    jc .error
+    mov dx, CF_SPOOL_LBA-cf_root_extra_sectors
+    mov bx, CF_SPOOL_LBA
+    mov ax, VFS_DISK            ; Use the same read-through cache as the first bank.
+.root_sector:
+    push ax
+    jmp .sector_bound
+%endif
 %endif
 .disk:
     push ax
     mov bx, 4096
 %ifdef CF_ROOT
+%if !CF_ROOT_EXTRA
     cmp ax, VFS_DISK
     je .root_bound
+%endif
     cmp ax, VFS_SOURCE
     je .wide_bound
     cmp ax, VFS_SPOOL
     jne .sector_bound
 .wide_bound:
     mov bx, CF_SPOOL_WIDE_SECTORS
+%if !CF_ROOT_EXTRA
     jmp .sector_bound
 .root_bound:
     mov bx, CF_ROOT_LBA+cf_root_sectors
+%endif
 .sector_bound:
 %endif
     mov ax, si

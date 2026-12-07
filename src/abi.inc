@@ -1,4 +1,4 @@
-%define BSD_RELEASE "2.75"
+%define BSD_RELEASE "2.76"
 
 %define SYS_WRITE  0
 %define SYS_READ   1
@@ -213,6 +213,7 @@
 %define VFS_TCP_LISTENER 12
 %define VFS_PIPE 13
 %define VFS_TTY 14
+%define VFS_DISK_EXTRA 15
 %define VFS_DIR_SPOOL 1
 %define VFS_DIR_FAT 2
 %define VFS_DIR_FIXED 3

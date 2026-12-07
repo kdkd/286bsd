@@ -1,0 +1,146 @@
+# CF storage and swap
+
+`make cf-partition` builds `build/286ATCF.COM` and a 5 MiB
+`build/cf-partition.img`. Set `DISK` to a new image path for subsequent
+builds. Use an inactive primary MBR partition of type
+`0xda`, at least 10240 sectors long, separate from the DOS partition.
+The default layout has 56 writable spool entries.
+Write the image at the start of that partition and launch `286ATCF.COM`
+from DOS. The loader expects a CF card in True IDE mode as primary ATA
+master. The image is a partition payload, so writing it to sector zero
+of the card would overwrite the DOS partition table.
+
+The kernel keeps the paths and shell commands in memory and reads
+stock text files from CF when they are opened. The COM and partition
+image must come from the same build to load the stock root files.
+The console shell can still open saved homes and `/spool` when the
+installed root files are from an earlier build. The partition
+also provides the source overlay, snapshots, and swap. `srcmount` reads
+the source index a sector at a time using a 512-byte conventional-memory
+cache. Both shell commands and native programs search newly written indexes
+by pathname order. New CF images pack adjacent source files into shared
+sectors and use free sectors beyond the spool groups when needed.
+Earlier source images still mount. The kernel enables
+swap automatically when the partition has the expected swap layout.
+
+From the local console, run `mount_msdos` to mount the card's primary
+FAT16 partition read-only at `/dos`. The disk-loaded shell displays ASCII
+VFAT long names and accepts either case through the long name or 8.3
+alias. An invalid or non-ASCII long name falls back to its short alias.
+The total path limit is 63 bytes. The embedded shell uses 8.3 names.
+Use `ls`, `cd`, `cat`, `head`, `more`, and
+`cksum`, `wc`, `grep` or open a file from a native program. These reads follow fragmented FAT
+chains and handle files larger than 64 KiB. Copies into a RAM directory are
+limited to 511 bytes. The CF test exercises the mount with 1 MiB of emulated RAM.
+With the disk-loaded shell, `find /dos -type f -name '*.TXT'` walks FAT16
+directories and matches the displayed names. Use `-type d` for
+directories or `-type c` for character devices. The shell accepts quoted
+paths and name patterns. In `case` and `find -name`, use `[abc]` for
+a set, `[a-z]` for a range, or `[!a-z]` to invert a set or range.
+
+CF root files are read on demand from two extents that can hold up to
+64 KiB each. Extra root space is allocated from the end of the source
+area, before the spool. The partition image provides a shared `/spool`
+with 56 disk-backed slots.
+Each file can hold up to 32,767 bytes. Native programs can
+create, read, overwrite, append, seek, and truncate its files. The shell
+can list and remove them. `cat`, `head`, `more`, `cksum`, `wc`, and `grep` stream
+their contents. The disk-loaded shell build caches four CF root or spool
+data sectors for native reads, shell streaming, and FTP and HTTP downloads.
+`diskctl cache` reports
+hits and misses, with counters that wrap at 65,536.
+On the AT and disk-loaded shell builds, `cp /dos/REPORT.TXT /spool/report`
+streams the copy directly to CF and `tail` scans spool files backward
+from the end. The disk-loaded shell can also take the tail of stock root
+and mounted source files. The guest C example can copy a DOS file to a new
+spool file.
+
+```text
+cc -o /tmp/fdcp /usr/src/usr.bin/fdcp/fdcp.c
+/tmp/fdcp /dos/REPORT.TXT /spool/report
+```
+
+On the AT and disk-loaded shell builds, `cc -o /spool/prog source.c` saves a program directly
+to CF. Run it by pathname, including after reboot. Executables on CF can
+hold up to 3,072 bytes of code with the disk-loaded shell or 2,048 bytes
+with the embedded AT shell. Both support up to 512 bytes of literals.
+On the disk-loaded shell, `as -b -o /spool/program.com source.s`
+streams raw output up to 32,767 bytes into a spool file.
+The assembler accepts `-D` flags, numeric `%define` constants, and
+conditional source with `%ifdef`, `%ifndef`, `%if`, `%elif`, `%else`,
+and `%endif`.
+The disk-loaded compiler accepts source files of up to 5,631 bytes.
+Earlier native binaries still run. The loader and binary inspection commands read larger
+executables into the compiler's existing workspace. Ordinary buffered
+commands accept spool files up to 1528 bytes.
+`write` and `append` work with spool paths on all CF builds. On the AT and
+disk-loaded shell builds, `>` and `>>` stream to spool files up to the file
+size limit. The `ed` and `edit` editors reuse the compiler workspace to
+open and save spool files. Their limit is 5,439 bytes with the disk-loaded
+shell and 2,815 bytes with the embedded AT shell.
+`sh /spool/script.sh` reads a script incrementally, with up to 159 bytes
+per command line. The disk-loaded shell also streams scripts from `/dos`
+and the mounted `/usr/src` source volume. On the AT and disk-loaded shell
+builds, scripts support
+`if COMMAND`, `then`, `else`, and `fi` on separate lines, with up to four nested
+conditionals. `$?` reports the previous command's exit status inside a script.
+
+File data is written directly to CF. Each group of seven files commits name
+and length updates to its own pair of checksummed directory sectors.
+`mv` renames spool files in place. The disk-loaded kernel can replace a file
+in another directory group using a three-sector redo journal. Boot the disk
+with 286BSD 1.05 or later to recover an interrupted replacement before editing
+it offline or booting an earlier kernel. Embedded shells require both files
+to share a directory group for replacement.
+`df` reports occupied and available file slots on `/spool`.
+Older 4608-sector partitions retain their seven spool files. Older
+4096-sector partitions can boot with their RAM filesystems and snapshots.
+Older 8192-sector partitions still support their original spool and source files.
+
+Build a new image with `CF_DIRS=1` to enable subdirectories in `/spool`.
+Directories use one slot each. The shell supports `mkdir`, `cd`, `ls`,
+`find`, `rmdir` for empty directories, and `mv` of a directory to a new name.
+Use `cfspool` with a relative path such as `notes/today.txt` to transfer
+a file in a subdirectory. Earlier images use their flat directory format.
+Build with `CF_WIDE=1` for 112 slots with subdirectories. Every file can
+still hold 32,767 bytes. The wide image uses a 6 MiB partition, or a 7 MiB
+whole disk with `make cf-boot`. This format needs the current kernel and
+`cfspool` tool. The kernel still mounts existing smaller spool volumes.
+
+With the guest stopped, `cfspool` can list, import, and export files in a
+raw partition or whole-disk image. Import uses a new spool name and export
+creates a new host file.
+
+```sh
+node tools/cfspool.mjs put build/cf-boot.img hello.c hello.c
+node tools/cfspool.mjs ls build/cf-boot.img
+node tools/cfspool.mjs get build/cf-boot.img 'result file.txt' './result file.txt'
+```
+
+The CF build also restores the latest valid snapshot of `/tmp`, `/root`,
+and `/home` at boot. It can stage snapshots in conventional memory if
+there is about 26 KiB free after reserving the kernel and process arenas.
+Every 30 seconds it saves pending changes. `sync` flushes them immediately,
+and `diskctl off` flushes them before disabling snapshots. `mount` and
+`diskctl` show the current backing. If every snapshot is corrupt, the
+shell starts with a RAM-only `/tmp` and home directories.
+`halt` and `reboot` flush the mounted snapshots before stopping or resetting.
+On boot the root console runs `/root/rc` once if the restored home contains
+that file. Save it with `sync` to use it on the next boot.
+
+The AT CF build reserves 278 KiB for process arenas with the embedded
+shell and 270 KiB with the disk-loaded shell. The network CF build uses
+253 KiB or 271 KiB, respectively. All CF builds have four worker banks shared by eight
+worker slots. Swap writes only sectors
+that differ from the shared worker startup image, including any changed
+code, data, and stack. Reloading starts with the startup image and restores
+the changed sectors in a single ATA transfer.
+
+A worker started from `/spool` can reload clean code sectors from its
+executable during swap-in. The disk-loaded shell build can omit up to six
+sectors, and the embedded AT build can omit up to four. The kernel compares
+the resident bytes before omitting a sector from the swap write and verifies
+the executable checksum before resume. It reads the executable into a
+shared 3 KiB cache in one ATA request. The file stays pinned against writes
+while used by the worker, even if its original name is removed. `swapctl`
+counts transfers to and from the swap extent.

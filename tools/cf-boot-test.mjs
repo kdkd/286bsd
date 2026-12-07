@@ -1195,6 +1195,17 @@ async function checkMd5(serial, fixture) {
     await command('md5 -q ' + services, serviceDigest);
     await command('/spool/read-root ' + services + ' | md5', serviceDigest);
     console.log('Passed: the whole-file, streamed, and native paths agree on packed stock files.');
+    const extraPath = '/usr/src/usr.bin/vgademo/vgademo.c';
+    const extraText = readFileSync('rootfs' + extraPath, 'utf8').replace(/\r?\n/g, '\r\n');
+    const extraBank = execFileSync(process.execPath, ['tools/rootfs.mjs', '--disk-extra']);
+    assert.ok(extraBank.includes(extraText), 'Expected VGA demo source in the extra root extent');
+    const extraDigest = '\r\n' + hash(extraText) + '\r\n';
+    await command('cat ' + extraPath + ' | md5', extraDigest);
+    await command('md5 -q ' + extraPath, extraDigest);
+    await command('/spool/read-root ' + extraPath + ' | md5', extraDigest);
+    await command('man cat | head -n 5', 'cat [-bns] [--] [FILE]');
+    await command('whatis cat', 'cat(1) - copy, number or squeeze lines from a file');
+    console.log('Passed: shell and native reads agree on the extra root extent, and man finds the new cat page.');
   });
   writeFileSync(disk, clean);
   console.log('Passed: md5 agrees with the host for padding boundaries, piped text, and a 32,767-byte CF file.');
@@ -1215,6 +1226,7 @@ async function checkSourceExtents(command) {
   const header = (partitionStart + 1536) * sectorBytes;
   const packed = image[header + 14] === 0x32;
   const rootSectors = execFileSync(process.execPath, ['tools/rootfs.mjs', '--disk']).length / sectorBytes;
+  const rootExtraSectors = execFileSync(process.execPath, ['tools/rootfs.mjs', '--disk-extra']).length / sectorBytes;
   const afterRoot = Math.max(rootSourceLba, rootLba + rootSectors);
   const bootstrapLength = image.readUInt16LE((partitionStart + 1024) * sectorBytes + 16);
   const afterBootstrap = 1024 + Math.ceil(bootstrapLength / sectorBytes);
@@ -1279,6 +1291,7 @@ async function checkSourceExtents(command) {
     const end = lba + Math.ceil((position + size) / sectorBytes);
     assert.ok(end <= bootLba || lba >= kernelEnd, 'Source record overlaps the boot kernel');
     assert.ok(end <= rootLba || lba >= afterRoot, 'Source record overlaps CF root data');
+    assert.ok(end <= spoolLba - rootExtraSectors || lba >= spoolLba, 'Source record overlaps extra CF root data');
     assert.ok(end <= 1024 || lba >= afterBootstrap, 'Source record overlaps bootstrap data');
     for (const overlay of overlays) {
       assert.ok(end <= overlay.lba || lba >= overlay.lba + overlay.count,

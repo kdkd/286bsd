@@ -225,7 +225,9 @@ if (companion) {
   writeFileSync(output, packed, { flag: 'wx' });
 } else {
   const root = cfPartition ? execFileSync(process.execPath, ['tools/rootfs.mjs', '--disk']) : null;
+  const rootExtra = root && execFileSync(process.execPath, ['tools/rootfs.mjs', '--disk-extra']);
   const rootEnd = root ? rootLba + root.length / sectorBytes : rootSourceLba;
+  const sourceEnd = spoolLba - (rootExtra ? rootExtra.length / sectorBytes : 0);
   if (rootEnd > bootstrapLba) {
     throw new Error('CF root data overlaps the bootstrap records');
   }
@@ -254,6 +256,7 @@ if (companion) {
         }
       }
       writeSync(fd, root, 0, root.length, rootLba * sectorBytes);
+      if (rootExtra.length) writeSync(fd, rootExtra, 0, rootExtra.length, sourceEnd * sectorBytes);
     }
     const bootstrapEnd = bootstrapLba + Math.ceil(packed.length / sectorBytes);
     if (bootstrapEnd > sourceExtraLba) {
@@ -268,6 +271,7 @@ if (companion) {
       extraLimit: sourceExtraLimit,
       embeddedShell: Boolean(root && !shell),
       kernelEnd,
+      mainLimit: sourceEnd,
       tailLimit: partitionSectors,
     });
     if (root) {
@@ -304,7 +308,7 @@ function readShellTemplate(path) {
 
 function writeSourceTree(fd, {
   forDos = false, compact = false, afterRoot = rootSourceLba, extraStart = sourceExtraLba,
-  extraLimit = sourceLba, embeddedShell = false, kernelEnd, tailLimit = volumeSectors,
+  extraLimit = sourceLba, embeddedShell = false, kernelEnd, mainLimit = spoolLba, tailLimit = volumeSectors,
 } = {}) {
   const records = [];
   function file(local, guest) {
@@ -372,7 +376,7 @@ function writeSourceTree(fd, {
   }
   records.sort((a, b) => Buffer.compare(Buffer.from(a.path), Buffer.from(b.path)));
   const sectorBase = forDos ? sourceLba : 0;
-  const sectorLimit = forDos ? sourceLba + (compact ? 127 : 254) : spoolLba;
+  const sectorLimit = forDos ? sourceLba + (compact ? 127 : 254) : mainLimit;
   const recordSize = 64;
   const recordLimit = forDos ? 256 : 1024;
   if (records.length > recordLimit) throw new Error('Source volume has too many records');

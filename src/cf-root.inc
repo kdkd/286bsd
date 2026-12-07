@@ -166,5 +166,8 @@ cf_partition_disjoint:
 %if CF_ROOT_LBA < SAVE_HOME_LBA_B+SAVE_HOME_SECTORS || CF_ROOT_LBA+cf_root_sectors > 1024
     %error CF root data overlaps another volume region
 %endif
+%if cf_root_extra_sectors > 128 || CF_SPOOL_LBA-cf_root_extra_sectors <= SRCFS_LBA
+    %error Extra CF root data overlaps another volume region
+%endif
 cf_root_mounted db "rootfs: CF partition, read-only files loaded on demand",13,10,0
 cf_root_missing db "rootfs: matching CF root data unavailable",13,10,0

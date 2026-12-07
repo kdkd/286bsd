@@ -1,0 +1,16 @@
+CAT(1)  286BSD General Commands
+
+     cat [-bns] [--] [FILE]
+
+     Copy FILE to standard output. Omit FILE or use - to read
+     redirected or piped input.
+
+     -b   Number nonblank lines.
+     -n   Number all lines. -b takes precedence.
+     -s   Keep the first blank line of each run.
+     --   End option processing.
+
+     A line containing only LF or CRLF is blank. cat preserves
+     line endings, including a final line without a newline.
+
+     See also head(1), less(1), and cmp(1).

@@ -353,7 +353,13 @@ src_check_extent:
     jae .tail
     cmp dx, [src_first]
     jb .extra
-    cmp ax, 4096
+%if CF_ROOT_EXTRA
+    cmp ax, CF_SPOOL_LBA-cf_root_extra_sectors
+    jbe .bound
+    cmp byte [cf_root_ready], 0
+    jne .invalid
+%endif
+    cmp ax, CF_SPOOL_LBA
     jmp short .bound
 .extra:
     cmp byte [src_from_dos], 0

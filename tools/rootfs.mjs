@@ -23,6 +23,7 @@ const assets = [
 ];
 const rom = process.argv[3] === '--rom';
 const bufferedRootLimit = 2048;
+const diskBankBytes = 65536;
 const systemPathLimit = 63;
 const diskOnlyFiles = new Set(['/usr/include/sys/stat.h']);
 const inetDirectory = '/usr/include/netinet';
@@ -34,7 +35,7 @@ const splitOnlyFiles = new Set(['/usr/include/ctype.h', '/usr/include/sys/time.h
   '/usr/include/sys/vga.h', '/usr/src/usr.bin/vgademo/vgademo.c',
   '/usr/include/sys/socket.h', '/usr/include/netdb.h', '/usr/include/netinet/in.h', '/usr/include/poll.h',
   '/usr/share/man/whatis',
-  '/usr/share/man/man1/cmp.1', '/usr/share/man/man1/expand.1', '/usr/share/man/man1/expr.1',
+  '/usr/share/man/man1/cat.1', '/usr/share/man/man1/cmp.1', '/usr/share/man/man1/expand.1', '/usr/share/man/man1/expr.1',
   '/usr/share/man/man1/cron.1', '/usr/share/man/man1/fetch.1', '/usr/share/man/man1/ftp.1',
   '/usr/share/man/man1/ftpget.1', '/usr/share/man/man1/hd.1',
   '/usr/share/man/man1/less.1', '/usr/share/man/man1/ls.1', '/usr/share/man/man1/make.1',
@@ -104,36 +105,50 @@ for (const node of nodes) {
 
 const rootFiles = [];
 let romOffset = 0;
-let diskOffset = 512;
 for (const node of nodes) {
   if (!node.bytes || node.name === clockSource) continue;
   if (node.bytes.length > 32767) throw new Error('Root file exceeds 32767 bytes: ' + node.name);
-  node.diskOffset = diskOffset;
   node.catalogIndex = rootFiles.length;
   node.romOffset = romOffset;
   rootFiles.push(node);
   romOffset += node.bytes.length;
   node.diskBytes = node.name === '/etc/fstab' ?
     Buffer.from(node.bytes.toString().replace('romfs     ', 'cfroot    ')) : node.bytes;
-  diskOffset += node.diskBytes.length;
 }
-const diskSectors = Math.ceil(diskOffset / 512);
-if (diskSectors > 128 || rootFiles.some(node => node.diskOffset >= 65536)) {
-  throw new Error('Stock files exceed the 64 KiB CF root extent');
+
+// Keep every file used by the embedded shell in the first bank.
+const diskUsed = [512, 0];
+let embeddedBytes = rootFiles.reduce((total, node) => total + (node.splitOnly ? 0 : node.diskBytes.length), 0);
+for (const node of rootFiles) {
+  const size = node.diskBytes.length;
+  if (!node.splitOnly) embeddedBytes -= size;
+  const fits = diskUsed[0] + size + embeddedBytes <= diskBankBytes && diskUsed[0] < diskBankBytes;
+  const bank = fits ? 0 : 1;
+  if ((bank && !node.splitOnly) || diskUsed[bank] + size > diskBankBytes || diskUsed[bank] === diskBankBytes) {
+    throw new Error('CF root extent has no room for ' + node.name);
+  }
+  node.diskBank = bank;
+  node.diskOffset = diskUsed[bank];
+  diskUsed[bank] += size;
 }
+const [diskSectors, extraSectors] = diskUsed.map(size => Math.ceil(size / 512));
 const diskHeader = Buffer.alloc(512);
-const diskMagic = Buffer.from('286BSD-ROOT-v2\0');
+const diskMagic = Buffer.from('286BSD-ROOT-v3\0');
 diskMagic.copy(diskHeader);
 const diskHash = createHash('sha256');
-for (const { name, diskBytes, diskOffset } of rootFiles) {
-  diskHash.update(JSON.stringify([name, diskBytes.length, diskOffset]) + '\n');
+for (const { name, diskBytes, diskOffset, diskBank } of rootFiles) {
+  diskHash.update(JSON.stringify([name, diskBytes.length, diskOffset, diskBank]) + '\n');
   diskHash.update(diskBytes);
 }
 diskHash.digest().copy(diskHeader, diskMagic.length);
-if (process.argv[2] === '--disk') {
-  const disk = Buffer.alloc(diskSectors * 512);
-  diskHeader.copy(disk);
-  for (const node of rootFiles) node.diskBytes.copy(disk, node.diskOffset);
+const diskMode = process.argv[2];
+if (diskMode === '--disk' || diskMode === '--disk-extra') {
+  const bank = Number(diskMode === '--disk-extra');
+  const disk = Buffer.alloc((bank ? extraSectors : diskSectors) * 512);
+  if (!bank) diskHeader.copy(disk);
+  for (const node of rootFiles) {
+    if (node.diskBank === bank) node.diskBytes.copy(disk, node.diskOffset);
+  }
   process.stdout.write(disk);
 } else {
   writeGeneratedFile(process.argv[2], assembly());
@@ -271,7 +286,8 @@ function assembly() {
     '%define ROOT_BUFFER_BYTES ' + rootBufferSize(rootFiles.filter(node => !node.splitOnly)), '%endif',
     '%ifdef CF_ROOT',
     'vfs_root_bytes equ 0',
-    '%define CF_ROOT_SECTORS ' + diskSectors, '%macro cf_root_marker 0', 'cf_root_signature:');
+    '%define CF_ROOT_SECTORS ' + diskSectors, '%define CF_ROOT_EXTRA_SECTORS ' + extraSectors,
+    '%macro cf_root_marker 0', 'cf_root_signature:');
   emitBytes(diskHeader.subarray(0, diskMagic.length + 32));
   out.push('cf_root_signature_end:', '%endmacro');
   out.push('%else', 'vfs_root_bytes equ ' + (romOffset + (romOffset % 2)),
@@ -282,8 +298,9 @@ function assembly() {
   out.push('%macro root_catalog_data 0', 'root_catalog:');
   for (const [index, node] of rootFiles.entries()) {
     if (node.splitOnly) out.push('%ifdef CF_COMMAND_OVERLAYS');
+    const backend = node.diskBank ? 'VFS_DISK_EXTRA' : 'VFS_DISK';
     out.push(`root_meta_${index}:`, '%ifdef CF_ROOT',
-      `    dw root_name_${index}-root_catalog, VFS_DISK, ${node.diskOffset}, ${node.diskBytes.length}`,
+      `    dw root_name_${index}-root_catalog, ${backend}, ${node.diskOffset}, ${node.diskBytes.length}`,
       '%else',
       `    dw root_name_${index}-root_catalog, VFS_ROM, VFS_ROOT_OFFSET+${node.romOffset}, ${node.bytes.length}`,
       '%endif');
