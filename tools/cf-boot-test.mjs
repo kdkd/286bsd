@@ -2373,6 +2373,40 @@ async function checkNativePrintfCommand(serial) {
   console.log('Passed: native printf repeats formats, pads signed and unsigned values, handles missing arguments, and writes exact binary escapes.');
 }
 
+async function checkNativeSplit(serial) {
+  const clean = readFileSync(disk);
+  const first = Buffer.from('x'.repeat(511) + '\r\nsecond\r\n');
+  const last = Buffer.from('final line');
+  const source = join(scratch, 'split-input');
+  writeFileSync(source, Buffer.concat([first, last]));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'split-input', source]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    await command('cc -o /spool/split /usr/src/ports/extra/split.c', 'cc: wrote /spool/split');
+    await command('cd /spool', prompt);
+    await command('cat split-input | ./split -l2 -', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('./split -b1 split-input', 'split: cannot create output file');
+    await command('echo $?', '\r\n1\r\n');
+    await command('./split -b32768 split-input', 'usage: split');
+    await command('echo $?', '\r\n2\r\n');
+    await command('./split -b2 -l1 split-input', 'usage: split');
+    await command('./split /dev/null empty-', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('test -f empty-aa', prompt);
+    await command('echo $?', '\r\n1\r\n');
+    await command('man 1 split', 'SPLIT(1)');
+  });
+  for (const [name, bytes] of [['xaa', first], ['xab', last]]) {
+    const output = join(scratch, name);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, name, output]);
+    assert.deepEqual(readFileSync(output), bytes);
+  }
+  writeFileSync(disk, clean);
+  console.log('Passed: native split keeps line endings and a final partial line, handles empty input, and preserves existing pieces.');
+}
+
 async function checkWcOptions(command) {
   await command('echo alpha beta > "/spool/wc one"', prompt);
   await command('echo solo > /spool/wc-two', prompt);
@@ -2659,6 +2693,7 @@ try {
     await checkUudecode(serial);
     await checkHexDump(serial);
     await checkNativePrintfCommand(serial);
+    await checkNativeSplit(serial);
     await checkShellRead(serial);
     await checkShellParameters(serial);
     await checkHistory(serial);

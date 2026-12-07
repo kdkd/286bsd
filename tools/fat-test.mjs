@@ -388,6 +388,20 @@ try {
         await command('echo $?', '\r\n0\r\n');
         await command('rm /spool/hd', 'at286% ');
         console.log('Passed: native hd reads FAT16 binary bytes and carries its hexadecimal offset past 64 KiB.');
+        await command('cc -o /spool/split /usr/src/ports/extra/split.c', 'cc: wrote /spool/split');
+        await command('/spool/split -b31k ../big.bin "/spool/part "', 'at286% ');
+        await command('echo $?', '\r\n0\r\n');
+        for (const [part, name] of ['aa', 'ab', 'ac'].entries()) {
+          const piece = `/spool/part ${name}`;
+          const digest = createHash('md5').update(large.subarray(part * 31744, (part + 1) * 31744)).digest('hex');
+          await command(`md5 -q "${piece}"`, digest);
+          await command(`rm "${piece}"`, 'at286% ');
+        }
+        await command('/spool/split -l1 ../big.bin /spool/oversize-', 'split: input or output error');
+        await command('test -f /spool/oversize-aa', 'at286% ');
+        await command('echo $?', '\r\n1\r\n');
+        await command('rm /spool/split', 'at286% ');
+        console.log('Passed: native split copies FAT16 data past 64 KiB and cleans up an oversized output piece.');
       }
       await command('wc ../big.bin', '\r\n0 1 70000 ../big.bin\r\n');
       if (split) {
