@@ -1,3 +1,4 @@
+#include <ctype.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,17 +30,12 @@ static int number(char *text, int max)
     return n;
 }
 
-static int space(int ch)
-{
-    return ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n';
-}
-
 /* Return the size including NUL, zero at EOF, or a negative error. */
 static int next_argument(char *text)
 {
     int ch = getchar(), quote = 0, used = 0;
 
-    if (!zero) while (space(ch)) ch = getchar();
+    if (!zero) while (isspace(ch)) ch = getchar();
     if (ch < 0) return 0;
     while (ch >= 0) {
         if (zero) {
@@ -54,7 +50,7 @@ static int next_argument(char *text)
                     continue;
                 }
             } else {
-                if (space(ch)) break;
+                if (isspace(ch)) break;
                 if (ch == 39 || ch == 34) {
                     quote = ch;
                     ch = getchar();

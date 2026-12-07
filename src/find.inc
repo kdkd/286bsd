@@ -9,6 +9,7 @@ cmd_find:
     mov word [U(find_pattern)], 0
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(find_type)], 0
+    mov byte [U(find_print_action)], 0
     cmp byte [si], 0
     je .path
     call shell_path_word
@@ -29,8 +30,23 @@ cmd_find:
     je .type_option
     mov di, U(find_print_option)
     call same
+    je .text_option
+    mov di, U(find_print0_option)
+    call same
     pop si
     jne .bad_option
+    mov al, 2
+    jmp .print_action
+.text_option:
+    pop si
+    mov al, 1
+.print_action:
+    cmp byte [U(find_print_action)], 0
+    je .set_action
+    cmp [U(find_print_action)], al
+    jne .bad_option
+.set_action:
+    mov [U(find_print_action)], al
     jmp .options
 .name_option:
     pop si
@@ -391,7 +407,18 @@ find_print:
 .show:
     pop si
     call print
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(find_print_action)], 2
+    je .print_nul
+%endif
     say newline
+%ifdef CF_COMMAND_OVERLAYS
+    jmp .done
+.print_nul:
+    xor ax, ax
+    call print_char
+.done:
+%endif
     popa
     ret
 .filtered:
@@ -408,10 +435,12 @@ find_root dw 0
 find_pattern dw 0
 %ifdef CF_COMMAND_OVERLAYS
 find_type db 0
+find_print_action db 0
 find_name_option db "-name",0
 find_type_option db "-type",0
 find_print_option db "-print",0
-find_usage db "usage: find [PATH [-name PATTERN] [-type f|d|c] [-print]]",13,10,0
+find_print0_option db "-print0",0
+find_usage db "usage: find [PATH [-name PATTERN] [-type f|d|c] [-print|-print0]]",13,10,0
 %else
 find_name_option db "-name ",0
 find_usage db "usage: find [PATH [-name PATTERN]]",13,10,0

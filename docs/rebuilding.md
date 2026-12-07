@@ -102,6 +102,8 @@ Kernel sources and port Makefiles retain their checkout bytes, including Unix li
 Packed CF source trees can use the complete sectors after the bootstrap
 records. The kernel checks the bootstrap header before reading that area.
 Images with an embedded shell can also use the unused shell template region.
+Disk-loaded shells can use complete sectors after the boot kernel. The
+kernel checks the boot header before reading a source file in that area.
 
 ## Assemble native programs and boot sectors
 
@@ -221,6 +223,8 @@ for the output limits and standard-input syntax.
 Use `printf '%s\000' 'one file' 'two files' | xargs -0 -n1 printf '[%s]\n'`
 to pass filenames containing spaces to a native command. `man 1 xargs`
 describes batching and quoting.
+Use `find /spool -type f -name '*.txt' -print0 | xargs -0 printf '%s\n'`
+to pass matching paths without splitting them at spaces.
 
 The shell searches `$HOME/bin` after its system commands. With the source
 disk mounted, run the installer from your home directory to compile seven

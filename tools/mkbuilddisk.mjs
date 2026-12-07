@@ -233,6 +233,7 @@ if (companion) {
   execFileSync(process.execPath, [new URL('mkswap.mjs', import.meta.url).pathname, output]);
   const fd = openSync(output, 'r+');
   try {
+    let kernelEnd;
     if (root) {
       const sectors = Math.ceil(image.length / sectorBytes);
       if (!sectors || sectors > bootMax || bootLba + 1 + sectors > 768) {
@@ -245,6 +246,7 @@ if (companion) {
       boot.writeUInt16LE(checksumWords(boot.subarray(sectorBytes)), 18);
       writeSync(fd, boot, 0, boot.length, bootLba * sectorBytes);
       if (shell) {
+        if (shell.sourceBootGap) kernelEnd = bootLba + 1 + sectors;
         writeSync(fd, shell.template, 0, shell.template.length, shellLba * sectorBytes);
         for (const { lba, padded } of shell.overlays) {
           writeSync(fd, padded, 0, padded.length, lba * sectorBytes);
@@ -261,6 +263,7 @@ if (companion) {
       afterRoot: Math.max(rootSourceLba, rootEnd),
       extraStart: root ? bootstrapEnd : sourceExtraLba,
       embeddedShell: Boolean(root && !shell),
+      kernelEnd,
     });
     if (root) {
       const directory = Buffer.alloc(sectorBytes);
@@ -282,7 +285,7 @@ console.log(`Bootstrap source: ${symbols.size} labels, ${metrics.instructions} i
 
 function readShellTemplate(path) {
   const image = readFileSync(path);
-  const { bytes, sectors, overlays } = shellBinary(image);
+  const { bytes, sectors, overlays, values } = shellBinary(image);
   const template = Buffer.alloc((1 + sectors) * sectorBytes);
   shellMagic.copy(template);
   template.writeUInt16LE(bytes, 16);
@@ -291,12 +294,12 @@ function readShellTemplate(path) {
   for (const [index, overlay] of overlays.entries()) {
     template.writeUInt16LE(overlay.count, 20 + 2 * index);
   }
-  return { template, overlays };
+  return { template, overlays, sourceBootGap: values.get('source_boot_gap') === 1 };
 }
 
 function writeSourceTree(fd, {
   forDos = false, compact = false, afterRoot = rootSourceLba, extraStart = sourceExtraLba,
-  embeddedShell = false,
+  embeddedShell = false, kernelEnd,
 } = {}) {
   const records = [];
   function file(local, guest) {
@@ -384,6 +387,9 @@ function writeSourceTree(fd, {
     );
     if (packed) regions.push({ next: afterRoot * sectorBytes, limit: bootstrapLba * sectorBytes, flag: 16 });
     if (embeddedShell) regions.push({ next: shellLba * sectorBytes, limit: shellEnd * sectorBytes, flag: 32 });
+    if (kernelEnd !== undefined) {
+      regions.push({ next: kernelEnd * sectorBytes, limit: (bootLba + 1 + bootMax) * sectorBytes, flag: 64 });
+    }
   }
   header.writeUInt16LE(first, 22);
   header[26] = 1; // The index is sorted by pathname bytes.

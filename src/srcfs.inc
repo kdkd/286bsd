@@ -73,13 +73,24 @@ proc_src_mount:
     mov [src_flags], al
 %ifdef CF_ROOT
     mov word [src_extra_first], SRCFS_EXTRA_LBA
+%ifdef CF_COMMAND_OVERLAYS
+    mov word [src_boot_first], CF_BOOT_LBA+1+CF_BOOT_MAX
+%endif
     test al, SRC_PACKED
     jz .publish
     test al, SRC_EXTENDED
-    jz .publish
+    jz .kernel_gap
     push bx
     call src_bootstrap_end
     pop bx
+.kernel_gap:
+%ifdef CF_COMMAND_OVERLAYS
+    test byte [src_flags], SRC_BOOT_FREE
+    jz .publish
+    push bx
+    call src_kernel_end
+    pop bx
+%endif
 .publish:
 %endif
     mov ax, bx
@@ -279,6 +290,33 @@ src_bootstrap_end:
 .done:
     ret
 
+%ifdef CF_COMMAND_OVERLAYS
+; A disk may store source records after the last sector its boot header loads.
+src_kernel_end:
+    mov dx, CF_BOOT_LBA
+    mov cx, 1
+    mov di, swap_sector
+    mov al, 0x20
+    call src_transfer
+    jc .done
+    mov si, src_kernel_magic
+    mov di, swap_sector
+    mov cx, src_kernel_magic_end-src_kernel_magic
+    repe cmpsb
+    jne .done
+    mov ax, [swap_sector+16]
+    dec ax
+    cmp ax, CF_BOOT_MAX-1
+    ja .done
+    add ax, CF_BOOT_LBA+2
+    mov [src_boot_first], ax
+.done:
+    ret
+
+src_kernel_magic db "286BSD-BOOT-v1",0
+src_kernel_magic_end:
+%endif
+
 ; Decode ES:SI to DX first sector, DI offset within it, and CX length.
 src_extent_fields:
     mov dx, [es:si+SRC_SECTOR]
@@ -328,7 +366,7 @@ src_check_extent:
     cmp dx, CF_ROOT_SOURCE_LBA
 %endif
 %ifdef CF_COMMAND_OVERLAYS
-    jb .invalid
+    jb .after_kernel
 %else
     jb .unused_shell
 %endif
@@ -366,6 +404,15 @@ src_check_extent:
 .floor:
     jb .invalid
     ret
+%ifdef CF_COMMAND_OVERLAYS
+.after_kernel:
+    test byte [src_flags], SRC_BOOT_FREE
+    jz .invalid
+    cmp dx, [src_boot_first]
+    jb .invalid
+    cmp ax, CF_BOOT_LBA+1+CF_BOOT_MAX
+    jmp short .bound
+%endif
 .invalid:
     stc
     ret
@@ -505,6 +552,9 @@ src_count resw 1
 src_first resw 1
 %ifdef CF_ROOT
 src_extra_first resw 1
+%ifdef CF_COMMAND_OVERLAYS
+src_boot_first resw 1
+%endif
 %endif
 src_cache_lba resw 1
 src_flags resb 1

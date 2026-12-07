@@ -6,7 +6,7 @@ import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, utim
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
-import { bootLba, checksumWords, generationOffset, groupCount, groupSectors, logLbaA, logLbaB, logPayloadBytes,
+import { bootLba, bootMax, checksumWords, generationOffset, groupCount, groupSectors, logLbaA, logLbaB, logPayloadBytes,
   moveChecksumOffset, moveLba, moveMagic, rootLba, rootSourceLba, sectorBytes, shellBinary, shellEnd, shellLba, spoolLba,
   maxFileBytes, volumeSectors, wideGroupCount, wideVolumeSectors } from './cf-layout.mjs';
 import { decodeUu } from './uu.mjs';
@@ -1163,6 +1163,7 @@ async function checkSourceExtents(command) {
   const afterRoot = Math.max(rootSourceLba, rootLba + rootSectors);
   const bootstrapLength = image.readUInt16LE((partitionStart + 1024) * sectorBytes + 16);
   const afterBootstrap = 1024 + Math.ceil(bootstrapLength / sectorBytes);
+  const kernelEnd = bootLba + 1 + image.readUInt16LE((partitionStart + bootLba) * sectorBytes + 16);
   const firstTail = spoolLba + (wide ? wideGroupCount : groupCount) * groupSectors;
   const count = image.readUInt16LE(header + 20);
   const targets = [];
@@ -1179,6 +1180,12 @@ async function checkSourceExtents(command) {
     });
   }
   if (packed) {
+    if (image[header + 26] & 64) {
+      targets.push({
+        name: 'source files in unused sectors after the boot kernel',
+        matches: ({ lba }) => lba >= kernelEnd && lba < bootLba + 1 + bootMax,
+      });
+    }
     if (image[header + 26] & 32) {
       assert.ok(!shell, 'A disk-loaded shell must keep the shell template region');
       targets.push({
@@ -1207,6 +1214,7 @@ async function checkSourceExtents(command) {
     const size = image.readUInt16LE(record + 60);
     if (!size) continue;
     const end = lba + Math.ceil((position + size) / sectorBytes);
+    assert.ok(end <= bootLba || lba >= kernelEnd, 'Source record overlaps the boot kernel');
     assert.ok(end <= rootLba || lba >= afterRoot, 'Source record overlaps CF root data');
     assert.ok(end <= 1024 || lba >= afterBootstrap, 'Source record overlaps bootstrap data');
     if (size > 32767) continue;
@@ -2467,6 +2475,7 @@ async function checkNativeXargs(serial) {
     }
     await command('export PATH=/spool', prompt);
     await command('echo alpha beta | xargs -n1', '\r\nalpha\r\nbeta\r\n');
+    await command("printf 'alpha\\013beta\\014gamma' | xargs -n1", '\r\nalpha\r\nbeta\r\ngamma\r\n');
     await command(`echo 'one "two words" three' | xargs -n1 printf '[%s]\\n'`, '\r\n[one]\r\n[two words]\r\n[three]\r\n');
     await command("printf '%s\\000' 'a b' c | xargs -0 -n1 /spool/printf '<%s>\\n'", '\r\n<a b>\r\n<c>\r\n');
     await command('write /spool/xreader.c int main(int argc,char **argv){if(getchar()!=-1)return 44; puts(argv[1]); return 0;}', prompt);
@@ -2477,10 +2486,19 @@ async function checkNativeXargs(serial) {
     await command('echo $?', '\r\n1\r\n');
     await command('echo data | xargs missing', 'xargs: cannot execute command');
     await command('echo $?', '\r\n127\r\n');
+    await command('mkdir -p "/spool/files to send"', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('echo data > "/spool/files to send/a b.txt"', prompt);
+    await command('echo data > "/spool/files to send/skip.bin"', prompt);
+    const names = await command(`find "/spool/files to send" -name '*.txt' -print0 | xargs -0 printf '<%s>\\n'`,
+      '\r\n</spool/files to send/a b.txt>\r\n');
+    assert.doesNotMatch(names, /skip\.bin/);
+    await command('find "/spool/files to send" -print0 -print', 'usage: find');
+    await command('ls -1 "/spool/files to send"', '\r\na b.txt\r\nskip.bin\r\n');
     await command('man 1 xargs', 'XARGS(1)');
   });
   writeFileSync(disk, clean);
-  console.log('Passed: xargs batches quoted and NUL-delimited arguments, searches PATH, and keeps input private from children.');
+  console.log('Passed: xargs batches quoted and NUL-delimited input from find, searches PATH, and keeps stdin private from children.');
 }
 
 async function checkWcOptions(command) {

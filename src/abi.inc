@@ -1,4 +1,4 @@
-%define BSD_RELEASE "2.45"
+%define BSD_RELEASE "2.46"
 
 %define SYS_WRITE  0
 %define SYS_READ   1
@@ -337,6 +337,7 @@
 %define SRC_PACKED      8
 %define SRC_AFTER_ROOT 16
 %define SRC_SHELL_FREE 32
+%define SRC_BOOT_FREE  64
 %define SRC_RECORD_HANDLE 0x8000 ; Native descriptor location for a packed source record
 %define SRC_OFFSET     59
 %define SRC_LENGTH    60

@@ -329,6 +329,10 @@ try {
         await command('cat /dos/' + wideName, cutText);
         await command('cat < "' + longDirectory + '/Agenda Draft.txt"', cutText);
         await command('find /dos/LONG -name "Agenda*"', '\r\n' + longDirectory + '/Agenda Draft.txt\r\n');
+        await command('find /dos/LONG -type f -name "Agenda*" -print0 > /spool/agenda-names', 'at286% ');
+        const encoded = await command('uuencode /spool/agenda-names AGENDA', '\r\nend\r\n');
+        assert.deepEqual(decodeUu(encoded, 'AGENDA'), Buffer.from(longDirectory + '/Agenda Draft.txt\0'));
+        await command('rm /spool/agenda-names', 'at286% ');
         console.log('Passed: FAT16 long names cross sectors, keep their aliases, and fall back on a damaged checksum.');
       }
       await command('mount', 'msdosfs on /dos (read-only)');
