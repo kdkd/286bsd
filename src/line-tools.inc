@@ -1,3 +1,5 @@
+%define LINE_LAST_BYTES 2
+
 cmd_head:
     xor dx, dx
     jmp display_lines
@@ -5,6 +7,18 @@ cmd_tail:
     mov dx, 1
 %ifdef CF_COMMAND_OVERLAYS
     mov [U(line_mode)], dl
+    cmp word [si], '-c'
+    jne .lines
+    cmp byte [si+2], ' '
+    ja .lines
+    add si, 2
+    call skip_spaces
+    call tail_byte_count
+    jc display_line_file.usage
+    mov [U(tail_byte_high)], dx
+    mov byte [U(line_mode)], LINE_LAST_BYTES
+    jmp display_line_count_ready
+.lines:
     call tail_follow_option
     jc .follow_count
     call parse_line_count
@@ -68,6 +82,10 @@ display_line_file:
     call same
     jne .source
     pop si
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(line_mode)], LINE_LAST_BYTES
+    je file_error
+%endif
     xor bx, bx
     mov bl, [U(line_mode)]
     inc bx
@@ -80,6 +98,8 @@ display_line_file:
     je .stream_head
     call stream_open
     jc .ordinary
+    cmp byte [U(line_mode)], LINE_LAST_BYTES
+    je .byte_tail
     mov bx, [U(stream_read)]
     cmp bx, U(fat_chunk)
     je .fat_tail
@@ -93,6 +113,9 @@ display_line_file:
 .fat_tail:
     add sp, 2
     jmp cmd_tail_fat
+.byte_tail:
+    add sp, 2
+    jmp tail_stream_bytes
 .stream_head:
 %elifdef CF_EXTENDED_IO
     je .stream_head
@@ -112,6 +135,10 @@ display_line_file:
     pop si
     call open_file
     jc file_error
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(line_mode)], LINE_LAST_BYTES
+    je tail_memory_bytes
+%endif
     cmp word [U(line_limit)], 0
     je ok
     cmp byte [U(line_mode)], 0
@@ -167,4 +194,107 @@ display_line_file:
     mov ax, 1
     ret
 
+%ifdef CF_COMMAND_OVERLAYS
+; Parse a complete unsigned decimal count into DX:AX.
+tail_byte_count:
+    mov cl, [si]
+    sub cl, '0'
+    cmp cl, 9
+    ja .bad
+    push bp
+    xor bp, bp
+    xor ax, ax
+    mov bx, 10
+.digit:
+    mul bx
+    push ax
+    mov ax, bp
+    mov bp, dx
+    mul bx
+    test dx, dx
+    jnz .overflow
+    add bp, ax
+    jc .overflow
+    pop ax
+    xor ch, ch
+    add ax, cx
+    adc bp, 0
+    jc .error
+    inc si
+    mov cl, [si]
+    sub cl, '0'
+    cmp cl, 9
+    jbe .digit
+    cmp byte [si], ' '
+    ja .error
+    call skip_spaces
+    mov dx, bp
+    pop bp
+    clc
+    ret
+.overflow:
+    add sp, 2
+.error:
+    pop bp
+.bad:
+    stc
+    ret
+
+tail_memory_bytes:
+    mov dx, si
+    cmp word [U(tail_byte_high)], 0
+    jne .write
+    mov ax, cx
+    sub ax, [U(line_limit)]
+    jbe .write
+    add dx, ax
+    mov cx, [U(line_limit)]
+.write:
+    call write_span
+    jmp ok
+
+tail_stream_bytes:
+    mov bx, [U(line_limit)]
+    mov di, [U(tail_byte_high)]
+    mov ax, bx
+    or ax, di
+    jz ok
+    sub cx, bx
+    sbb dx, di
+    jc stream_cat
+    cmp word [U(stream_read)], U(fat_chunk)
+    je .fat
+    mov [U(src_offset)], cx
+    jmp stream_cat
+.fat:
+    ; Seek to the sector containing the first requested byte.
+    mov ax, cx
+    and ax, 511
+    push ax
+    add bx, ax
+    adc di, 0
+    mov [U(fat_length)], bx
+    mov [U(fat_length)+2], di
+    mov ax, dx
+    shl ax, 7
+    shr cx, 9
+    or cx, ax
+    shr dx, 9
+    mov [U(fat_block_index)], cx
+    mov [U(fat_block_index)+2], dx
+    call fat_chunk
+    pop ax
+    jc file_error
+    cmp ax, cx
+    jae file_error
+    add si, ax
+    sub cx, ax
+    mov dx, si
+    call write_span
+    jmp stream_cat
+
+tail_byte_high dw 0
+head_usage db "usage: head [-n COUNT] [FILE] or tail [-n COUNT | -c COUNT] [FILE]",13,10,0
+%else
 head_usage db "usage: head or tail [-n NUMBER] FILE",13,10,0
+%endif
