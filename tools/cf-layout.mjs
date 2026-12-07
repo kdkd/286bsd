@@ -1,0 +1,163 @@
+import { readFileSync } from 'node:fs';
+
+const abi = readFileSync(new URL('../src/abi.inc', import.meta.url), 'utf8');
+function define(name) {
+  const value = Number(abi.match(new RegExp(`^\\s*%define ${name}\\s+(0x[0-9a-f]+|\\d+)$`, 'm'))?.[1]);
+  if (!value) throw new Error(`Missing numeric CF definition ${name}`);
+  return value;
+}
+
+export const sectorBytes = 512;
+export const volumeMagic = Buffer.from('286BSD-SWAP-v1\0');
+export const bootMagic = Buffer.from('286BSD-BOOT-v1\0');
+export const bootLba = define('CF_BOOT_LBA');
+export const bootMax = define('CF_BOOT_MAX');
+export const rootLba = define('CF_ROOT_LBA');
+export const shellMagic = Buffer.from('286BSD-SHELL-v1\0');
+export const shellExtraLba = define('CF_SHELL_EXTRA_LBA');
+const shellAtExtraLba = define('CF_SHELL_AT_EXTRA_LBA');
+export const shellLba = define('CF_SHELL_LBA');
+export const shellEnd = define('CF_SHELL_END');
+export const logLbaA = define('CF_LOG_LBA_A');
+export const logLbaB = define('CF_LOG_LBA_B');
+export const logPayloadBytes = define('LOG_COUNT') * define('LOG_RECORD_BYTES');
+export const moveLba = define('CF_MOVE_LBA');
+export const moveMagic = Buffer.from('286BSD-MOVE-v1\0');
+export const moveChecksumOffset = 16;
+
+export const spoolMagic = Buffer.from('286BSD-SPOOL-v1\0');
+export const spoolDirectoryMagic = Buffer.from('286BSD-SPOOL-v2\0');
+export const spoolWideMagic = Buffer.from('286BSD-SPOOL-v3\0');
+export const spoolLba = define('CF_SPOOL_LBA');
+export const legacySectors = define('CF_SPOOL_V1_SECTORS');
+export const volumeSectors = define('CF_SPOOL_SECTORS');
+export const wideVolumeSectors = define('CF_SPOOL_WIDE_SECTORS');
+export const groupCount = define('SPOOL_GROUPS');
+export const wideGroupCount = define('SPOOL_WIDE_GROUPS');
+export const groupFiles = define('SPOOL_GROUP_FILES');
+export const recordBytes = define('SPOOL_RECORD');
+export const lengthOffset = define('SPOOL_LENGTH');
+export const idOffset = define('SPOOL_ID');
+export const maxFileBytes = define('SPOOL_MAX');
+export const parentSlotOffset = define('SPOOL_PARENT_SLOT');
+export const parentIdOffset = define('SPOOL_PARENT_ID');
+export const directoryFlag = define('SPOOL_DIR');
+export const parentSlotMask = define('SPOOL_SLOT_MASK');
+export const generationOffset = 16;
+export const checksumOffset = 18;
+export const mtimeOffset = define('SPOOL_HEADER_MTIME');
+export const groupSectors = 2 + groupFiles * recordBytes;
+
+if ((groupFiles + 1) * recordBytes !== sectorBytes ||
+    mtimeOffset + 4 * groupFiles > recordBytes ||
+    moveLba < logLbaB + 1 + Math.ceil(logPayloadBytes / sectorBytes) ||
+    moveLba + 3 > rootLba ||
+    shellExtraLba < bootLba + 1 + bootMax || shellExtraLba >= shellLba ||
+    shellAtExtraLba < bootLba + 1 + bootMax || shellAtExtraLba >= shellLba ||
+    spoolLba + groupSectors > legacySectors ||
+    spoolLba + groupCount * groupSectors > volumeSectors ||
+    spoolLba + wideGroupCount * groupSectors > wideVolumeSectors ||
+    wideGroupCount * (groupFiles + 1) - 1 > parentSlotMask) {
+  throw new Error('Invalid CF spool layout');
+}
+
+export function checksumWords(bytes) {
+  let sum = 0;
+  for (let offset = 0; offset < bytes.length; offset += 2) {
+    sum = (((sum << 1) | (sum >>> 15)) + bytes.readUInt16LE(offset)) & 0xffff;
+  }
+  return sum;
+}
+export function shellBinary(image) {
+  const wide = image.subarray(-4).toString('ascii') === 'S286';
+  const offsetBytes = wide ? 4 : 2;
+  const footer = image.length - (wide ? 8 : 2);
+  if (footer < 2) throw new Error('Incomplete shell image');
+  const readOffset = offset => image.readUIntLE(offset, offsetBytes);
+  const exportsStart = readOffset(footer);
+  if (exportsStart <= 0 || exportsStart + 2 >= footer) throw new Error('Invalid shell exports offset');
+  const bytes = image.readUInt16LE(exportsStart);
+  if (!bytes || bytes > exportsStart) throw new Error('Invalid shell image boundary');
+
+  const values = new Map();
+  const payloads = [];
+  let cursor = exportsStart + 2;
+  while (cursor < footer && image[cursor] !== 0) {
+    const type = image[cursor++];
+    if (type < 1 || type > 3) throw new Error('Unknown shell export type');
+    const nameEnd = image.indexOf(0, cursor);
+    const label = image.toString('ascii', cursor, nameEnd);
+    cursor = nameEnd + 1;
+    if (nameEnd < 0 || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(label) ||
+        cursor + (type === 1 ? 2 : 2 * offsetBytes) > footer) {
+      throw new Error('Invalid shell export');
+    }
+    if (type === 1) {
+      values.set(label, image.readUInt16LE(cursor));
+      cursor += 2;
+    } else {
+      const value = readOffset(cursor);
+      const end = readOffset(cursor + offsetBytes);
+      cursor += 2 * offsetBytes;
+      if (value >= end || end > exportsStart) throw new Error('Invalid shell data range: ' + label);
+      payloads.push({ type, label, value, end });
+    }
+  }
+  if (cursor + 1 !== footer || image[cursor] !== 0) throw new Error('Invalid shell export table length');
+
+  const sectors = Math.ceil(bytes / sectorBytes);
+  let end = sectors * sectorBytes;
+  let diskEnd = shellLba + 1 + sectors;
+  const overlays = [];
+  if (values.has('shell_overlay_base')) {
+    const window = values.get('shell_overlay_end') - values.get('shell_overlay_base');
+    if (!Number.isInteger(window) || window <= 0 || values.get('shell_overlay_base') !== end) {
+      throw new Error('Invalid shell overlay window');
+    }
+    const labels = ['shell_cc_overlay', 'shell_editor_overlay'];
+    if (values.has('shell_filter_overlay_disk') || values.has('shell_filter_overlay_size')) {
+      labels.push('shell_filter_overlay');
+    }
+    if (values.has('shell_admin_overlay_disk') || values.has('shell_admin_overlay_size')) {
+      labels.push('shell_admin_overlay');
+    }
+    if (values.has('shell_assembler_overlay_disk') || values.has('shell_assembler_overlay_size')) {
+      labels.push('shell_assembler_overlay');
+    }
+    if (values.has('shell_language_overlay_disk') || values.has('shell_language_overlay_size')) {
+      labels.push('shell_language_overlay');
+    }
+    if (values.has('shell_cc_library_overlay_disk') || values.has('shell_cc_library_overlay_size')) {
+      labels.push('shell_cc_library_overlay');
+    }
+    const extra = values.get('shell_extra_lba');
+    if (extra !== undefined && ((extra !== shellExtraLba && extra !== shellAtExtraLba) ||
+        !labels.includes('shell_language_overlay'))) {
+      throw new Error('Invalid shell language extent');
+    }
+    let extraEnd = extra;
+    for (const label of labels) {
+      const offset = values.get(label + '_disk');
+      const size = values.get(label + '_size');
+      if (offset !== (end & 0xffff) || !size || size > window || end + size > exportsStart) {
+        throw new Error('Invalid overlay data range: ' + label);
+      }
+      const count = Math.ceil(size / sectorBytes);
+      const padded = Buffer.alloc(count * sectorBytes);
+      image.copy(padded, 0, end, end + size);
+      const relocated = extraEnd !== undefined &&
+        (label === 'shell_language_overlay' || label === 'shell_cc_library_overlay');
+      const lba = relocated ? extraEnd : diskEnd;
+      if (relocated) {
+        extraEnd += count;
+        if (extraEnd > shellLba) throw new Error('Invalid extra shell extent');
+      } else {
+        diskEnd += count;
+      }
+      overlays.push({ label, lba, count, padded });
+      end += padded.length;
+    }
+  }
+  if (diskEnd > shellEnd) throw new Error('Invalid CF shell template extent');
+  return { bytes, sectors, values, payloads, overlays };
+}

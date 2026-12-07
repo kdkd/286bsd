@@ -1,0 +1,647 @@
+; Keep source and code in disjoint parts of the compiler's scratch space.
+; The saved native image is written into the source area after both passes.
+%define ASM_PROGRAM_SOURCE_MAX (CC_SOURCE_MAX-CC_TEXT_BYTES)
+asm_program_output equ cc_source+ASM_PROGRAM_SOURCE_MAX+1
+
+overlay_as_program:
+    cmp byte [si+2], ' '
+    jne .usage
+    add si, 2
+    call skip_spaces
+    call split_argument
+    jc .usage
+    mov [U(cc_output)], si
+    mov si, bx
+    call skip_spaces
+    xor ax, ax
+    mov di, U(asm_constant_kinds)
+    mov cx, ASM_SYMBOL_COUNT/2
+    rep stosw
+    mov bx, U(asm_program_output)
+    mov dx, U(asm_program_output)+CC_TEXT_BYTES-1
+    mov cx, ASM_PROGRAM_SOURCE_MAX
+    mov word [U(asm_origin)], 0
+    mov byte [U(asm_origin_seen)], 0
+    call assemble_source
+    jc .failed
+    mov bx, U(asm_program_output)
+    mov ax, [U(asm_cursor)]
+    sub ax, bx
+    xor cx, cx
+    mov dx, U(asm_written)
+    jmp save_native_program
+.usage:
+    say asm_usage
+.failed:
+    mov ax, 1
+    ret
+
+overlay_asm_db:
+    push bp
+    mov bp, U(asm_byte)
+    jmp asm_data_list
+overlay_asm_dw:
+    push bp
+    mov bp, U(asm_word)
+asm_data_list:
+.value:
+    cmp bp, U(asm_byte)
+    jne .number
+    call skip_spaces
+    cmp byte [si], '"'
+    je .string
+    cmp byte [si], 39
+    je .string
+.number:
+    call asm_native_value
+    jc .done
+    cmp bp, U(asm_byte)
+    jne .store
+    test ah, ah
+    jnz .invalid
+.store:
+    call bp
+    jc .done
+.separator:
+    call skip_spaces
+    cmp byte [si], ','
+    jne .finish
+    inc si
+    jmp .value
+.string:
+    mov dl, [si]
+    inc si
+.character:
+    lodsb
+    cmp al, dl
+    je .separator
+    test al, al
+    jz .invalid
+    call asm_byte
+    jnc .character
+    jmp .done
+.finish:
+    call asm_end_line
+.done:
+    pop bp
+    ret
+.invalid:
+    stc
+    jmp .done
+
+; Try the native-only operand forms before the clock instruction table.
+asm_native_instruction:
+    mov bx, U(asm_native_patterns)
+.try:
+    mov dx, [bx]
+    test dx, dx
+    jz .unknown
+    push bx
+    mov bx, dx
+    call asm_prefix
+    pop bx
+    jnc .emit
+    add bx, 4
+    jmp .try
+.emit:
+    push bp
+    call [bx+2]
+    pop bp
+    jc .done
+    mov ax, 1
+.done:
+    ret
+.unknown:
+    jmp asm_native_equ
+
+; NAME equ VALUE adds an absolute symbol to the shared label table.
+asm_native_equ:
+    mov bx, si
+.scan:
+    lodsb
+    test al, al
+    jz .other
+    cmp al, ' '
+    ja .scan
+    lea di, [si-1]
+    call skip_spaces
+    cmp word [si], 'eq'
+    jne .other
+    cmp byte [si+2], 'u'
+    jne .other
+    cmp byte [si+3], ' '
+    ja .other
+    mov al, [bx]
+    sub al, '0'
+    cmp al, 9
+    jbe asm_invalid
+    mov byte [di], 0
+    add si, 3
+    push bx
+    call asm_equ_value
+    pop bx
+    jc asm_invalid
+    cmp byte [U(asm_pass)], 2
+    je .done
+    mov si, bx
+    push ax
+    call asm_label
+    pop ax
+    jc asm_invalid
+    mov di, [U(asm_symbol_end)]
+    sub di, ASM_SYMBOL_BYTES
+    mov [di+ASM_NAME_BYTES], ax
+    call asm_kind_index
+    mov byte [U(asm_constant_kinds)+bx], 1
+.done:
+    mov ax, 1
+    clc
+    ret
+.other:
+    xor ax, ax
+    ret
+
+asm_equ_value:
+    call skip_spaces
+    cmp byte [si], '$'
+    jne .number
+    inc si
+    call skip_spaces
+    cmp byte [si], '-'
+    jne asm_invalid
+    inc si
+    call skip_spaces
+    call asm_symbol
+    jc asm_invalid
+    call asm_kind_index
+    cmp byte [U(asm_constant_kinds)+bx], 0
+    jne asm_invalid
+    mov ax, [U(asm_cursor)]
+    sub ax, [di+ASM_NAME_BYTES]
+    clc
+    ret
+.number:
+    call asm_number
+    jc asm_invalid
+    jmp asm_end_line
+
+asm_native_org:
+    cmp word [U(asm_cursor)], U(asm_program_output)
+    jne asm_invalid
+    push si
+    call asm_number
+    pop bx
+    jc .symbol
+    call asm_end_line
+    jc asm_invalid
+    jmp .resolved
+.symbol:
+    mov si, bx
+    call skip_spaces
+    call asm_symbol
+    jc asm_invalid
+    call asm_kind_index
+    cmp byte [U(asm_constant_kinds)+bx], 0
+    je asm_invalid
+    mov ax, [di+ASM_NAME_BYTES]
+.resolved:
+    cmp byte [U(asm_pass)], 2
+    je .done
+    cmp byte [U(asm_origin_seen)], 0
+    jne asm_invalid
+    mov [U(asm_origin)], ax
+    inc byte [U(asm_origin_seen)]
+.done:
+    clc
+    ret
+
+; A number or label, optionally followed by a numeric displacement.
+asm_native_value:
+    call skip_spaces
+    mov al, [si]
+    sub al, '0'
+    cmp al, 9
+    ja .symbol
+    call asm_number
+    jc asm_invalid
+    jmp .displacement
+.symbol:
+    mov bx, si
+.name:
+    mov al, [si]
+    cmp al, '.'
+    je .character
+    call cc_id_char
+    jc .resolve
+.character:
+    inc si
+    jmp .name
+.resolve:
+    cmp si, bx
+    je asm_invalid
+    cmp byte [U(asm_pass)], 1
+    je .unresolved
+    mov dl, [si]
+    mov byte [si], 0
+    push si
+    mov si, bx
+    call asm_symbol
+    pop si
+    mov [si], dl
+    jc asm_invalid
+    mov ax, [di+ASM_NAME_BYTES]
+    call asm_kind_index
+    cmp byte [U(asm_constant_kinds)+bx], 0
+    jne .displacement
+    sub ax, U(asm_program_output)
+    add ax, [U(asm_origin)]
+    jmp .displacement
+.unresolved:
+    xor ax, ax
+    call .displacement
+    jc asm_invalid
+    xor ax, ax                  ; Defer byte range checks until resolution.
+    ret
+.displacement:
+    call skip_spaces
+    mov bl, [si]
+    cmp bl, '+'
+    je .parse_offset
+    cmp bl, '-'
+    je .parse_offset
+    clc
+    ret
+.parse_offset:
+    inc si
+    push ax
+    push bx
+    call asm_number
+    pop bx
+    pop dx
+    jc asm_invalid
+    cmp bl, '+'
+    je .sum
+    neg ax
+.sum:
+    add ax, dx
+    clc
+    ret
+
+; Translate the symbol-record pointer in DI to the separate kind table.
+asm_kind_index:
+    push ax
+    push dx
+    mov ax, di
+    sub ax, U(asm_symbols)
+    xor dx, dx
+    mov bx, ASM_SYMBOL_BYTES
+    div bx
+    mov bx, ax
+    pop dx
+    pop ax
+    ret
+
+asm_native_mov:
+    mov bp, 0x88
+    jmp asm_native_pair
+asm_native_add:
+    xor bp, bp
+    jmp asm_native_pair
+asm_native_sub:
+    mov bp, 0x28
+    jmp asm_native_pair
+asm_native_xor:
+    mov bp, 0x30
+    jmp asm_native_pair
+asm_native_cmp:
+    mov bp, 0x38
+asm_native_pair:
+    call skip_spaces
+    cmp byte [si], '['
+    je asm_native_memory_left
+    call asm_native_register
+    jc asm_invalid
+    push ax
+    call skip_spaces
+    cmp byte [si], ','
+    jne .bad_left
+    inc si
+    call skip_spaces
+    cmp byte [si], '['
+    je .memory
+    call asm_native_register
+    jc .literal
+    pop dx
+    cmp ah, dh
+    jne asm_invalid
+    call asm_end_line
+    jc asm_invalid
+    mov cl, al
+    shl cl, 3
+    or cl, dl
+    or cl, 0xc0
+    mov ax, bp
+    add al, dh
+    mov ah, cl
+    jmp asm_word
+.bad_left:
+    pop ax
+    jmp asm_invalid
+.memory:
+    call asm_native_memory
+    pop cx
+    jc asm_invalid
+    add bp, 2
+    jmp asm_native_memory_emit
+.literal:
+    call asm_native_value
+    pop dx
+    jc asm_invalid
+    call asm_end_line
+    jc asm_invalid
+    test dh, dh
+    jnz .opcode
+    test ah, ah
+    jnz asm_invalid
+.opcode:
+    mov cx, bp
+    cmp cl, 0x88
+    je .mov_immediate
+    test dl, dl
+    jz .accumulator
+    or cl, dl
+    or cl, 0xc0
+    push ax
+    mov ax, 0x80
+    add al, dh
+    mov ah, cl
+    call asm_word
+    pop ax
+    jmp .value
+.accumulator:
+    mov cl, 4
+    add cx, bp
+    add cl, dh
+    jmp .single_opcode
+.mov_immediate:
+    mov cl, 0xb0
+    add cl, dl
+    test dh, dh
+    jz .single_opcode
+    add cl, 8
+.single_opcode:
+    push ax
+    mov al, cl
+    call asm_byte
+    pop ax
+.value:
+    jc asm_invalid
+    test dh, dh
+    jnz asm_word
+    jmp asm_byte
+
+asm_native_memory_left:
+    call asm_native_memory
+    jc asm_invalid
+    call skip_spaces
+    cmp byte [si], ','
+    jne asm_invalid
+    inc si
+    push ax
+    call asm_native_register
+    mov cx, ax
+    pop ax
+    jc asm_invalid
+
+; AX holds the displacement, DL the address mode, and CX the register.
+asm_native_memory_emit:
+    call asm_end_line
+    jc asm_invalid
+    mov bx, bp
+    cmp dl, 6
+    jne .modrm
+    test cl, cl
+    jnz .modrm
+    cmp bl, 0x88
+    jb .modrm
+    xor bl, 0x2a                 ; MOV accumulator to or from absolute memory
+    add bl, ch
+    push ax
+    mov al, bl
+    call asm_byte
+    pop ax
+    jc asm_invalid
+    jmp asm_word
+.modrm:
+    add bl, ch
+    shl cl, 3
+    or cl, dl
+    mov bh, cl
+    push ax
+    mov ax, bx
+    call asm_word
+    pop ax
+    jc asm_invalid
+    test dl, 0x40
+    jnz asm_byte
+    test dl, 0x80
+    jnz asm_word
+    cmp dl, 6
+    je asm_word
+    clc
+    ret
+
+; Parse a bracketed 286 address. Return the ModR/M mode and r/m in DL.
+asm_native_memory:
+    inc si
+    call asm_native_ea_register
+    jc .absolute
+    mov dl, al
+    call skip_spaces
+    cmp byte [si], '+'
+    jne .offset
+    inc si
+    call asm_native_ea_register
+    jc .positive
+    cmp dl, 6
+    jae .pair
+    xchg dl, al
+.pair:
+    cmp dl, 6
+    jb asm_invalid
+    cmp al, 6
+    jae asm_invalid
+    neg dl
+    add dl, 7
+    shl dl, 1
+    add dl, al
+    sub dl, 4
+.offset:
+    call skip_spaces
+    xor ax, ax
+    mov dh, [si]
+    cmp dh, ']'
+    je .size
+    cmp dh, '+'
+    je .consume
+    cmp dh, '-'
+    jne asm_invalid
+.consume:
+    inc si
+    jmp .offset_number
+.positive:
+    mov dh, '+'
+.offset_number:
+    push dx
+    call asm_number
+    pop dx
+    jc asm_invalid
+    cmp dh, '-'
+    jne .size
+    neg ax
+.size:
+    test ax, ax
+    jnz .displacement
+    cmp dl, 6                    ; The bare BP encoding needs disp8=0.
+    jne .close
+.displacement:
+    mov bx, ax
+    cbw
+    cmp ax, bx
+    mov ax, bx
+    jne .word
+    or dl, 0x40
+    jmp .close
+.word:
+    or dl, 0x80
+    jmp .close
+.absolute:
+    call asm_native_value
+    jc asm_invalid
+    mov dl, 6
+.close:
+    call skip_spaces
+    cmp byte [si], ']'
+    jne asm_invalid
+    inc si
+    clc
+    ret
+
+; AL is the single-register r/m value. Leave SI at the token on failure.
+asm_native_ea_register:
+    call skip_spaces
+    mov ax, [si]
+    mov di, U(asm_ea_names)
+    mov cx, 4
+    repne scasw
+    jne asm_invalid
+    mov al, [si+2]
+    cmp al, ']'
+    je .found
+    cmp al, '+'
+    je .found
+    cmp al, '-'
+    je .found
+    cmp al, ' '
+    ja asm_invalid
+.found:
+    mov al, 7
+    sub al, cl
+    add si, 2
+    clc
+    ret
+
+; AL is the register number and AH is zero for byte, one for word.
+asm_native_register:
+    call skip_spaces
+    mov ax, [si]
+    mov di, U(asm_register_names)
+    mov cx, 8
+    repne scasw
+    je .word
+    mov di, U(asm_byte_names)
+    mov cx, 8
+    repne scasw
+    jne .no
+    xor ah, ah
+    jmp .delimiter
+.word:
+    mov ah, 1
+.delimiter:
+    cmp byte [si+2], ','
+    je .found
+    cmp byte [si+2], ' '
+    ja .no
+.found:
+    mov al, 7
+    sub al, cl
+    add si, 2
+    clc
+    ret
+.no:
+    stc
+    ret
+
+asm_native_interrupt:
+    call asm_native_value
+    jc asm_invalid
+    test ah, ah
+    jnz asm_invalid
+    call asm_end_line
+    jc asm_invalid
+    mov ah, al
+    mov al, 0xcd
+    jmp asm_word
+
+asm_native_loop:
+    mov dl, 0xe2
+    jmp asm_native_branch
+
+asm_native_jmp:
+    mov dl, 0xe9
+    jmp asm_native_branch
+asm_native_call:
+    mov dl, 0xe8
+    jmp asm_native_branch
+asm_native_jz:
+    mov dl, 0x74
+    jmp asm_native_branch
+asm_native_jnz:
+    mov dl, 0x75
+asm_native_branch:
+    call skip_spaces
+    xor ax, ax
+    cmp byte [U(asm_pass)], 1
+    je asm_branch.emit
+    call asm_symbol
+    jc asm_invalid
+    mov ax, [di+ASM_NAME_BYTES]
+    call asm_kind_index
+    cmp byte [U(asm_constant_kinds)+bx], 0
+    je .relative
+    sub ax, [U(asm_origin)]
+    add ax, U(asm_program_output)
+.relative:
+    sub ax, [U(asm_cursor)]
+    sub ax, 2
+    jmp asm_branch.emit
+
+asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_native_add)
+                    dw U(native_sub), U(asm_native_sub), U(native_xor), U(asm_native_xor)
+                    dw U(native_cmp), U(asm_native_cmp), U(native_int), U(asm_native_interrupt)
+                    dw U(native_loop), U(asm_native_loop), U(native_org), U(asm_native_org)
+                    dw U(pattern_jmp), U(asm_native_jmp), U(pattern_call), U(asm_native_call)
+                    dw U(pattern_jz), U(asm_native_jz), U(pattern_jnz), U(asm_native_jnz), 0
+native_mov db "mov ",0
+native_add db "add ",0
+native_sub db "sub ",0
+native_xor db "xor ",0
+native_cmp db "cmp ",0
+native_int db "int ",0
+native_loop db "loop ",0
+native_org db "org ",0
+asm_byte_names dw 'al','cl','dl','bl','ah','ch','dh','bh'
+asm_ea_names dw 'si','di','bp','bx'
+asm_origin dw 0
+asm_origin_seen db 0
+asm_constant_kinds times ASM_SYMBOL_COUNT db 0

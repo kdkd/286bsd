@@ -1,0 +1,71 @@
+; Test-only floppy loader. Construct the few DOS PSP fields the COM needs.
+cpu 286
+bits 16
+org 0x7c00
+
+%define COM_SEGMENT 0x1000
+%define FLOPPY_SECTORS 2880
+
+    jmp 0:start
+start:
+    cli
+    xor ax, ax
+    mov ss, ax
+    mov sp, 0x7c00
+    mov ds, ax
+    sti
+    mov [drive], dl
+    mov ax, COM_SEGMENT
+    mov es, ax
+    mov bx, 0x100
+    mov si, 1                  ; zero-based LBA after the boot sector
+.read:
+    mov ax, si
+    xor dx, dx
+    mov cx, 18
+    div cx
+    mov cx, dx
+    inc cl
+    mov dh, al
+    and dh, 1
+    shr ax, 1
+    mov ch, al
+    mov dl, [drive]
+    mov ax, 0x0201
+    push bx
+    push si
+    int 0x13
+    pop si
+    pop bx
+    jc .failed
+    add bx, 512
+    inc si
+    cmp si, 1+(payload_end-payload+511)/512
+    jb .read
+
+    cli
+    mov ax, COM_SEGMENT
+    mov ds, ax
+    mov es, ax
+    mov ss, ax
+    mov sp, 0xfffe
+    mov word [2], 0x9f00
+    sti
+    jmp COM_SEGMENT:0x100
+.failed:
+    mov ax, 0x0e45
+    int 0x10
+    cli
+    hlt
+    jmp $
+
+drive db 0
+times 510-($-$$) db 0
+dw 0xaa55
+payload:
+%ifndef COM_PAYLOAD
+    %define COM_PAYLOAD "build/286BSD.COM"
+%endif
+incbin COM_PAYLOAD
+payload_end:
+times FLOPPY_SECTORS*512-($-$$) db 0

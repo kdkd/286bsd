@@ -1,0 +1,25 @@
+NC(1)                     286BSD Commands                     NC(1)
+
+NAME
+     nc - exchange bytes over TCP
+
+SYNOPSIS
+     nc address port
+     nc -l port
+
+DESCRIPTION
+     With an IPv4 address and port, nc connects to a peer. With -l,
+     it listens on all local addresses and accepts one connection.
+     Use netstat to see listening ports. A port below 1024 requires
+     root.
+
+     nc sends standard input to the peer and copies the reply to
+     standard output. Use Ctrl-D to end terminal input. nc finishes
+     sending and keeps reading until the peer closes its side.
+
+EXAMPLES
+     nc 192.0.2.1 7000 < /spool/send.bin > /spool/reply.bin
+     nc -l 7000 > /spool/received.bin
+
+SEE ALSO
+     fetch(1), poll(2)

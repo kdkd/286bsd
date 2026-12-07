@@ -1,0 +1,28 @@
+CC(1)  286BSD General Commands
+
+cc [-o PATH] FILE.c builds native i286 code. Without -o, run the result
+as ./a.out in the current shell.
+
+Each function has up to eight scalar slots. Helpers accept four arguments
+on disk-loaded builds and two elsewhere. Use if, while, for (;;), switch,
+and return. AT CF and disk-loaded builds accept for-loop assignments and
+postfix ++ and --, and up to four local arrays. Other builds accept one.
+Local arrays can total 768 bytes on disk-loaded builds or 512 elsewhere.
+
+The disk-loaded compiler supports <<, >>, &, ^, |, and ~.
+Comparisons and short-circuit && and || produce 0 or 1 and can be used
+in integer expressions.
+On the disk-loaded build, char pointers can be local variables or helper
+arguments. Assign an array, an element address, a literal, an argument,
+or zero. Use p[i] or *p, and step through bytes with p++ or p--.
+
+On disk-loaded builds, use #ifdef, #ifndef, #if, #elif, #else, and #endif
+with up to eight levels. #if and #elif accept integers, integer macros,
+and defined(NAME), with optional !. Use #define or -DNAME[=VALUE]. Up to
+eight macros can have 15-character names. Empty definitions have value 1.
+A quoted #include can read these declarations from a configuration
+header of up to 1023 bytes relative to the source. Such a header can use
+conditionals and comments.
+
+Native programs can use argc and argv, standard streams, file
+descriptors, and the headers under /usr/include.

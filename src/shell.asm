@@ -1,0 +1,389 @@
+cpu 286
+bits 16
+org 0
+%include "abi.inc"
+%ifdef CF_COMMAND_OVERLAYS
+section .text align=1
+%endif
+%include "path.inc"
+%include "user.inc"
+
+rootfs_data
+shell_payload_end:
+%ifdef CF_COMMAND_OVERLAYS
+section .compiler follows=.text vfollows=.text align=512 valign=512
+shell_cc_overlay:
+%define cmd_cc overlay_cc
+%include "cc.inc"
+%undef cmd_cc
+shell_cc_overlay_end:
+
+section .editor follows=.compiler vfollows=.text align=512 valign=512
+shell_editor_overlay:
+%define cmd_ed overlay_ed
+%define cmd_edit overlay_edit
+%define cmd_vi overlay_vi
+%define cmd_viewbmp overlay_viewbmp
+%define cmd_desk overlay_desk
+%define cmd_browse overlay_browse
+%include "editor.inc"
+%include "screenedit.inc"
+%include "bmp-view.inc"
+%include "browse.inc"
+%include "desk.inc"
+%undef cmd_ed
+%undef cmd_edit
+%undef cmd_vi
+%undef cmd_viewbmp
+%undef cmd_desk
+%undef cmd_browse
+shell_editor_overlay_end:
+
+section .filters follows=.editor vfollows=.text align=512 valign=512
+shell_filter_overlay:
+%define cmd_rev overlay_rev
+%define cmd_uniq overlay_uniq
+%define cmd_sort overlay_sort
+%define cmd_sed overlay_sed
+%define cmd_tr overlay_tr
+%define cmd_cut overlay_cut
+%define cmd_head overlay_head
+%define cmd_tail overlay_tail
+%define cmd_grep overlay_grep
+%define cmd_cmp overlay_cmp
+%define cmd_strings overlay_strings
+%define cmd_size overlay_size
+%define cmd_nm overlay_nm
+%define cmd_objdump overlay_objdump
+%define cmd_ar overlay_ar
+%define cmd_uuencode overlay_uuencode
+%include "filters.inc"
+%include "line-tools.inc"
+%include "pager.inc"
+pager_data
+%include "manual.inc"
+manual_data
+%include "tail-follow.inc"
+%include "grep.inc"
+%include "regex.inc"
+%include "cmp.inc"
+%include "binary-tools.inc"
+%include "make-normalize.inc"
+%include "script-shebang.inc"
+%include "uuencode.inc"
+grep_data
+grep_usage_data
+search_found db 0
+binary_tool_data
+%undef cmd_rev
+%undef cmd_uniq
+%undef cmd_sort
+%undef cmd_sed
+%undef cmd_tr
+%undef cmd_cut
+%undef cmd_head
+%undef cmd_tail
+%undef cmd_grep
+%undef cmd_cmp
+%undef cmd_strings
+%undef cmd_size
+%undef cmd_nm
+%undef cmd_objdump
+%undef cmd_ar
+%undef cmd_uuencode
+shell_filter_overlay_end:
+
+section .admin follows=.filters vfollows=.text align=512 valign=512
+shell_admin_overlay:
+%define cmd_date overlay_date
+%define cmd_cksum overlay_cksum
+%define cmd_uname overlay_uname
+%define cmd_sysctl overlay_sysctl
+%define cmd_df overlay_df
+%define cmd_logger overlay_logger
+%define cmd_wall overlay_wall
+%define cmd_basename overlay_basename
+%define cmd_dirname overlay_dirname
+%define cmd_file overlay_file
+%define cmd_ls overlay_ls
+%define cmd_find overlay_find
+%define cmd_wc overlay_wc
+%define cmd_top overlay_top
+%define cmd_tee overlay_tee
+%define cmd_stty overlay_stty
+%define cmd_swapctl overlay_swapctl
+%define cmd_diskctl overlay_diskctl
+%define cmd_w overlay_w
+%define cmd_users overlay_users
+%define cmd_last overlay_last
+%define cmd_vmstat overlay_vmstat
+%define cmd_meminfo overlay_meminfo
+%define cmd_id overlay_id
+%define cmd_whoami overlay_whoami
+%define cmd_hostname overlay_hostname
+%include "date.inc"
+%include "cksum.inc"
+%include "md5.inc"
+%include "uname.inc"
+%include "sysctl-user.inc"
+%include "df-user.inc"
+%include "pathname-tools.inc"
+%include "log-user.inc"
+%include "file-type.inc"
+%include "ls.inc"
+%include "mkdir-user.inc"
+%include "find.inc"
+%include "wc.inc"
+%include "top-user.inc"
+%include "make-recipe.inc"
+%include "tee.inc"
+%include "stty.inc"
+%include "storage-user.inc"
+%include "process-user.inc"
+uname_data
+df_data
+%undef cmd_date
+%undef cmd_cksum
+%undef cmd_uname
+%undef cmd_sysctl
+%undef cmd_df
+%undef cmd_logger
+%undef cmd_wall
+%undef cmd_basename
+%undef cmd_dirname
+%undef cmd_file
+%undef cmd_ls
+%undef cmd_find
+%undef cmd_wc
+%undef cmd_top
+%undef cmd_tee
+%undef cmd_stty
+%undef cmd_swapctl
+%undef cmd_diskctl
+%undef cmd_w
+%undef cmd_users
+%undef cmd_last
+%undef cmd_vmstat
+%undef cmd_meminfo
+%undef cmd_id
+%undef cmd_whoami
+%undef cmd_hostname
+%ifdef CF_NATIVE_SOCKETS
+%define cmd_ifconfig overlay_ifconfig
+%define cmd_route overlay_route
+%define cmd_ping overlay_ping
+%define cmd_host overlay_host
+%define cmd_dhclient overlay_dhclient
+net_config_commands
+net_ping_command
+net_lookup_commands
+%include "traceroute.inc"
+%include "netstat-user.inc"
+%include "inetd-user.inc"
+%undef cmd_ifconfig
+%undef cmd_route
+%undef cmd_ping
+%undef cmd_host
+%undef cmd_dhclient
+%endif
+shell_admin_overlay_end:
+
+section .assembler follows=.admin vfollows=.text align=512 valign=512
+shell_assembler_overlay:
+%include "as-command.inc"
+%include "as-native.inc"
+%define cmd_bootstrap overlay_bootstrap
+%define cmd_bootstrap_argument overlay_bootstrap_argument
+%include "bootstrap-command.inc"
+%undef cmd_bootstrap
+%undef cmd_bootstrap_argument
+shell_assembler_overlay_end:
+
+section .language follows=.assembler vfollows=.text align=512 valign=512
+shell_language_overlay:
+%include "shell-test.inc"
+%include "shell-vars.inc"
+%include "substitute-parse.inc"
+%include "shell-export.inc"
+%include "script-control.inc"
+%include "script-case.inc"
+%include "script-for.inc"
+%include "script-here-parse.inc"
+%include "make-current.inc"
+%include "script-args.inc"
+%define cmd_env overlay_env
+%define cmd_which overlay_which
+%include "env.inc"
+%include "which.inc"
+%undef cmd_env
+%undef cmd_which
+shell_language_overlay_end:
+
+section .cclibrary follows=.language vstart=CF_CC_LIBRARY_ADDR align=512
+shell_cc_library_overlay:
+%include "cc-library.inc"
+shell_cc_library_overlay_end:
+
+section .assets follows=.cclibrary align=1
+%assign compiler_bytes shell_cc_overlay_end-shell_cc_overlay
+%assign editor_bytes shell_editor_overlay_end-shell_editor_overlay
+%assign filter_bytes shell_filter_overlay_end-shell_filter_overlay
+%assign admin_bytes shell_admin_overlay_end-shell_admin_overlay
+%assign language_bytes shell_language_overlay_end-shell_language_overlay
+%assign assembler_bytes shell_assembler_overlay_end-shell_assembler_overlay
+%assign overlay_bytes compiler_bytes
+%if editor_bytes > compiler_bytes
+    %assign overlay_bytes editor_bytes
+%endif
+%if filter_bytes > overlay_bytes
+    %assign overlay_bytes filter_bytes
+%endif
+%if admin_bytes > overlay_bytes
+    %assign overlay_bytes admin_bytes
+%endif
+%if language_bytes > overlay_bytes
+    %assign overlay_bytes language_bytes
+%endif
+%if assembler_bytes > overlay_bytes
+    %assign overlay_bytes assembler_bytes
+%endif
+shell_overlay_base equ (shell_payload_end-user_image+511)&-512
+shell_overlay_end equ shell_overlay_base+((overlay_bytes+511)&-512)
+%endif
+store_payload:
+%ifndef CF_ROOT
+rom_root_data
+%endif
+root_catalog_data
+%include "runtime.inc"
+clock_source_data
+lib_archive_data
+store_payload_end:
+%ifdef CF_ROOT
+cf_root_marker
+%endif
+
+%ifdef CF_EXTENDED_IO
+%if W(worker_text)+EXEC_TEXT_BYTES > WORKER_EXT || WX(worker_extensions_end) > W(worker_literals) || W(worker_end) > WORKER_BYTES-CC_ARRAY_MAX-144
+    %error Large worker arenas overlap or leave too little room for the stack
+%endif
+%elif W(worker_end) > WORKER_EXT || WX(worker_extensions_end) > WORKER_BYTES-512
+    %error Worker image too large
+%endif
+%if lib_archive_end-lib_archive >= ROOT_BUFFER_BYTES
+    root_buffer_bytes equ lib_archive_end-lib_archive+1
+%else
+    root_buffer_bytes equ ROOT_BUFFER_BYTES
+%endif
+%if root_clock_source_end-root_clock_source >= root_buffer_bytes
+    %error Clock source exceeds the shell root read buffer
+%endif
+%ifdef CF_EXTENDED_IO
+%if EXEC_INLINE_MAX >= root_buffer_bytes || EXEC_IMAGE_MAX >= CC_SOURCE_MAX+1
+    %error The native executable buffers do not fit
+%endif
+%endif
+shell_workspace
+%ifdef CF_EXTENDED_IO
+%if CMP_HELD_OFFSET+root_buffer_bytes > CC_SOURCE_MAX+1 || KERNEL_COPY_LIMIT > 512
+    %error Comparison buffers exceed their workspace
+%endif
+%endif
+%if U(shell_end) > USER_BYTES-512
+    %error Shell image too large
+%endif
+%ifdef CF_COMMAND_OVERLAYS
+    %if CF_CC_LIBRARY_ADDR < U(root_buffer_a)+1024 || CF_CC_LIBRARY_ADDR+CF_CC_LIBRARY_BYTES > U(root_buffer_a)+root_buffer_bytes || shell_cc_library_overlay_end-shell_cc_library_overlay > CF_CC_LIBRARY_BYTES
+        %error Compiler library overlay exceeds the root read buffer
+    %endif
+    %if shell_payload_end-rootfs_files > SYSTEM_PATH_MASK+1
+        %error Shell pathname offsets exceed the root table field
+    %endif
+%endif
+
+; The host packer copies only the data and offsets used directly by ring 0.
+%macro shell_value 2
+    %defstr %%name %1
+    db 1, %%name, 0
+    dw %2
+%endmacro
+%macro shell_asset 1
+    shell_value %1 %+ _bytes, %1 %+ _end-%1
+%endmacro
+%macro shell_bytes 1-2 2
+    %defstr %%name %1
+    db %2, %%name, 0
+    dd %1, %1 %+ _end
+%endmacro
+
+shell_exports:
+    dw shell_payload_end-user_image
+%ifdef CF_COMMAND_OVERLAYS
+    shell_value shell_overlay_base, shell_overlay_base
+    shell_value shell_overlay_end, shell_overlay_end
+    shell_value overlay_current, U(overlay_current)
+    shell_value shell_cc_overlay_disk, section..compiler.start
+    shell_value shell_cc_overlay_size, compiler_bytes
+    shell_value shell_editor_overlay_disk, section..editor.start
+    shell_value shell_editor_overlay_size, editor_bytes
+    shell_value shell_filter_overlay_disk, section..filters.start
+    shell_value shell_filter_overlay_size, filter_bytes
+    shell_value shell_admin_overlay_disk, section..admin.start
+    shell_value shell_admin_overlay_size, admin_bytes
+    shell_value shell_language_overlay_disk, section..language.start
+    shell_value shell_language_overlay_size, language_bytes
+    shell_value shell_assembler_overlay_disk, section..assembler.start
+    shell_value shell_assembler_overlay_size, assembler_bytes
+    shell_value shell_cc_library_overlay_disk, section..cclibrary.start
+    shell_value shell_cc_library_overlay_size, shell_cc_library_overlay_end-shell_cc_library_overlay
+    shell_value shell_extra_lba, CF_SHELL_LANGUAGE_LBA
+%endif
+    shell_value user_restart, U(user_restart)
+    shell_value fault_image, U(fault_image)
+    shell_value executable_ready, U(executable_ready)
+    shell_value executable, U(executable)
+    shell_value literal_buffer, U(literal_buffer)
+    shell_value executable_end, U(executable_end)
+    shell_value files, U(files)
+    shell_value tmp_files, U(tmp_files)
+    shell_value capture_output, U(capture_output)
+    shell_value cwd_path, U(cwd_path)
+    shell_value cc_source, U(cc_source)
+    shell_value EXEC_TAG, EXEC_TAG
+
+    shell_value spin_entry, W(spin_image)
+    shell_value run_entry, W(run_image)
+    shell_value sleep_entry, W(sleep_image)
+    shell_value worker_text, W(worker_text)
+    shell_value worker_literals, W(worker_literals)
+    shell_value worker_input, W(worker_input)
+    shell_value worker_input_size, W(worker_input_size)
+    shell_value worker_input_next, W(worker_input_next)
+    shell_value worker_args, W(worker_args)
+%ifdef CF_COMMAND_OVERLAYS
+    shell_value worker_argc, W(worker_argc)
+%endif
+
+    shell_asset worker_image
+    shell_asset worker_extensions
+    shell_asset root_clock_source
+    shell_asset lib_archive
+    shell_bytes store_payload, 3
+    shell_value root_files_bytes, root_files_end-root_catalog
+    shell_value root_buffer_a, U(root_buffer_a)
+%ifdef CF_COMMAND_OVERLAYS
+    shell_value root_buffer_bytes, root_buffer_bytes
+%endif
+    shell_value VFS_ROOT_BYTES, vfs_root_bytes
+    shell_value VFS_CATALOG_BYTES, root_catalog_end-root_catalog
+%ifdef CF_EXTENDED_IO
+    shell_value root_dirs_offset, root_dirs-root_catalog
+    shell_asset root_dirs
+%endif
+%ifdef CF_ROOT
+    shell_value cf_root_sectors, CF_ROOT_SECTORS
+    shell_bytes cf_root_signature
+%endif
+    db 0
+    dd shell_exports
+    db "S286"

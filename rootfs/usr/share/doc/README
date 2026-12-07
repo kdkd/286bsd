@@ -1,0 +1,3 @@
+286BSD uses an embedded read-only system tree and per-session RAM files.
+Try ls /, ls /bin, cat /etc/passwd, dmesg, ifconfig, netstat, and ps.
+Run man sh or man cc for a summary of supported commands.

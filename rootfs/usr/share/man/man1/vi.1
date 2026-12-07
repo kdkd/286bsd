@@ -1,0 +1,31 @@
+VI(1)                     286BSD Commands                     VI(1)
+
+NAME
+     vi - edit a text file with modal commands
+
+SYNOPSIS
+     vi file
+
+DESCRIPTION
+     The editor starts in normal mode. Press i to insert at the cursor
+     or a to append after it. I and A insert at the start or end of the
+     line. Press o to open a line below. Escape returns to normal mode.
+
+     Use h, j, k, l or the arrow keys to move. 0 and $ move to the start
+     or end of the line. Page Up and Page Down scroll a screen at a time.
+     Press x to delete a byte or dd to delete a line. Press u to undo or
+     redo the last byte edit or deletion of up to 1024 bytes.
+
+     Type /pattern and Enter to search for literal text. Press n to
+     visit the next match. Type : followed by a line number and Enter
+     to jump to that line.
+
+     Enter :w to save, :q to quit, :wq to save and quit, or :q! to discard
+     edits. :x saves only when the buffer has changed, then quits.
+
+     vi uses the same buffer and file limits as edit. It preserves LF
+     or CRLF when editing an existing file. Run it on an interactive
+     VGA, serial, or Telnet console.
+
+SEE ALSO
+     ed(1), edit(1)

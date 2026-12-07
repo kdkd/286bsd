@@ -1,0 +1,13 @@
+286BSD guest home
+
+Run help to find commands and man sh for shell syntax. Use ls -la to
+list files. This home holds small private working files. Use /spool for
+larger files that can be shared between sessions.
+
+Build and run the example with these commands.
+
+    cc -o hello hello.c
+    ./hello
+
+Use man cc for the native C compiler. On the server image, man fetch,
+man ftp, and man telnet describe the network clients in /spool/bin.

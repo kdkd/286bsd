@@ -1,0 +1,34 @@
+SH(1)  286BSD General Commands
+
+Start jobs with &. Use jobs to list them and fg, bg, stop, kill, or wait
+with a PID. Use browse to open files in the editor.
+
+Connect commands with |. Redirect with < FILE, > FILE or >> FILE.
+Leave spaces around operators.
+
+Separate commands with ;. Use && to run the next command after success
+or || after failure. Quote operators to pass them as text. Write and
+append take literal text.
+
+Pipes hold 1024 bytes in RAM or 32767 on CF. Head stops the producer
+after enough lines.
+
+Set NAME=value and expand $NAME or ${NAME}. Use export NAME and unset NAME.
+Double quotes preserve spaces. Single quotes preserve literal text.
+Env lists exported variables.
+
+Use sh FILE [ARG ...] or put #!/bin/sh on the first line. Scripts have
+$0 to $9, $#, and exit STATUS. Use if, elif, then, else, and fi.
+Use cat <<'EOF' for a literal here-document ending at EOF.
+
+Use case WORD in and pattern) COMMAND ;; with * and ? patterns or |
+alternatives. Close with esac. Use one active case at a time.
+
+Disk scripts accept for NAME in WORDS; do, while COMMAND; do, and
+until COMMAND; do. Do can start the next line. Use done to close the
+loop and break or continue on separate lines. Use one loop at a time,
+with up to 63 condition bytes or 64 bytes of for words and separators.
+Ctrl-C interrupts a running loop and returns status 130.
+
+A standalone NAME=$(COMMAND) captures one line from a simple foreground
+command. The assignment returns the command's exit status.

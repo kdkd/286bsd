@@ -1,0 +1,385 @@
+%macro net_config_commands 0
+cmd_ifconfig:
+    xor cx, cx
+    cmp byte [si], 0
+    je apply_interface
+    mov di, U(interface_all)
+    call same
+    je apply_interface
+    mov di, U(interface_name)
+    call same
+    je .ne
+    mov di, U(interface_lo)
+    call same
+    je .lo
+    mov di, U(interface_prefix)
+    call net_prefix
+    jc net_usage
+%ifdef CF_NETMASK
+    call read_ipv4_word
+    jc net_usage
+    cmp byte [si], 0
+    jne .netmask
+%else
+    call read_ipv4
+    jc net_usage
+%endif
+    mov cx, 1
+    jmp apply_interface
+%ifdef CF_NETMASK
+.netmask:
+    push bx
+    push dx
+    mov di, U(interface_netmask)
+    call net_prefix
+    jc .mask_error
+    call read_ipv4
+    jc .mask_error
+    mov si, bx
+    mov di, dx
+    pop dx
+    pop bx
+    mov cx, IFCONFIG_MASK
+    jmp apply_interface
+.mask_error:
+    pop dx
+    pop bx
+    jmp net_usage
+%endif
+.ne:
+    mov cx, 3
+    jmp apply_interface
+.lo:
+    mov cx, 4
+apply_interface:
+    sys SYS_IFCONFIG
+    test ax, ax
+    jns .done
+    say interface_error
+    mov ax, 1
+.done:
+    ret
+
+cmd_route:
+    mov di, U(route_prefix)
+    call net_prefix
+    jc net_usage
+    call read_ipv4
+    jc net_usage
+    mov cx, 2
+    jmp apply_interface
+
+net_usage:
+    say interface_usage
+    mov ax, 1
+    ret
+
+%endmacro
+
+%macro net_ping_command 0
+cmd_ping:
+    mov word [U(ping_count)], 1
+    cmp word [si], '-c'
+    jne .host
+    cmp byte [si+2], ' '
+    jne .usage
+    add si, 2
+    call asm_number
+    jc .usage
+    cmp ax, 1
+    jb .usage
+    cmp ax, 99
+    ja .usage
+    cmp byte [si], ' '
+    jne .usage
+    mov [U(ping_count)], ax
+    call skip_spaces
+.host:
+    cmp byte [si], 0
+    je .usage
+    mov [U(ping_argument)], si
+    mov di, U(ping_localhost)
+    call same
+    jne .gateway
+    mov bx, 0x007f
+    mov dx, 0x0100
+    xor cx, cx
+    jmp .start
+.gateway:
+    mov di, U(ping_gateway)
+    call same
+    jne .named_host
+    mov cx, 2
+    jmp .start
+.named_host:
+    mov di, U(ping_our_host)
+    call same
+    jne .numeric
+    mov cx, 3
+    jmp .start
+.numeric:
+    call read_ipv4
+    jc .usage
+    xor cx, cx
+.start:
+    mov [U(ping_destination)], bx
+    mov [U(ping_destination)+2], dx
+    mov [U(ping_mode)], cx
+    mov word [U(ping_index)], 1
+    mov byte [U(ping_succeeded)], 0
+.request:
+    sys SYS_TICKS
+    mov [U(ping_mark)], ax
+    mov bx, [U(ping_destination)]
+    mov dx, [U(ping_destination)+2]
+    mov cx, [U(ping_mode)]
+    mov si, [U(ping_index)]
+    sys SYS_PING
+    cmp ax, -1
+    je .unreachable
+    cmp ax, -4
+    je .busy
+    cmp ax, -2
+    jne .report
+.wait:
+    sys SYS_READ
+    cmp al, 3
+    je .interrupt
+    sys SYS_YIELD
+    mov cx, 1
+    sys SYS_PING
+    cmp ax, -2
+    je .wait
+    cmp ax, -3
+    je .timeout
+    cmp ax, -1
+    je .unreachable
+.report:
+    push ax
+    say ping_received
+    mov si, [U(ping_argument)]
+    call print
+    say ping_time
+    mov ax, [U(ping_index)]
+    call print_number
+    say ping_elapsed_text
+    pop ax
+    imul ax, ax, 10
+    call print_number
+    say ping_suffix
+    mov byte [U(ping_succeeded)], 1
+    jmp .advance
+.timeout:
+    say ping_lost
+.advance:
+    inc word [U(ping_index)]
+    mov ax, [U(ping_index)]
+    cmp ax, [U(ping_count)]
+    ja .complete
+.pace:
+    sys SYS_READ
+    cmp al, 3
+    je .interrupt
+    sys SYS_YIELD
+    sys SYS_TICKS
+    sub ax, [U(ping_mark)]
+    cmp ax, 100
+    jb .pace
+    jmp .request
+.complete:
+    cmp byte [U(ping_succeeded)], 0
+    jne ok
+    jmp .failure
+.interrupt:
+    mov cx, 4
+    sys SYS_PING
+    say newline
+    mov ax, 130
+    ret
+.busy:
+    say ping_busy
+    jmp .failure
+.unreachable:
+    say ping_unreachable
+    jmp .failure
+.usage:
+    say ping_usage
+.failure:
+    mov ax, 1
+    ret
+
+; Return the four address bytes in BX:DX, first two bytes in BX.
+%endmacro
+
+%macro net_lookup_commands 0
+cmd_host:
+    cmp byte [si], 0
+    je .usage
+    mov [U(host_name)], si
+    mov word [U(host_query)], 0
+    mov word [U(host_query)+2], 0
+    call split_argument
+    jc .encode
+    mov si, bx
+    call skip_spaces
+    call read_ipv4
+    jc .usage
+    mov [U(host_query)], bx
+    mov [U(host_query)+2], dx
+.encode:
+    call host_lookup
+    cmp ax, -6
+    je .usage
+    cmp ax, -4
+    je .busy
+    cmp ax, -5
+    je .no_address
+    cmp ax, -3
+    je .timeout
+    test ax, ax
+    jnz .failed
+    mov si, [U(host_name)]
+    call print
+    say host_has
+    mov si, U(host_result)
+    call net_print_address
+    say newline
+    jmp ok
+.usage:
+    say host_usage
+    jmp .failure
+.busy:
+    say host_busy
+    jmp .failure
+.no_address:
+    say host_empty
+    jmp .failure
+.timeout:
+    say host_timeout
+    jmp .failure
+.failed:
+    say host_failed
+.failure:
+    mov ax, 1
+    ret
+
+host_lookup:
+    mov si, [U(host_name)]
+    mov di, U(host_query)+4
+.label:
+    mov bx, di
+    inc di
+.character:
+    lodsb
+    test al, al
+    jz .last
+    cmp al, '.'
+    je .dot
+    cmp al, '-'
+    je .append
+    cmp al, '0'
+    jb .invalid
+    cmp al, '9'
+    jbe .append
+    or al, 0x20
+    cmp al, 'a'
+    jb .invalid
+    cmp al, 'z'
+    ja .invalid
+.append:
+    cmp di, U(host_query)+4+DNS_NAME_BYTES-1
+    jae .invalid
+    stosb
+    jmp .character
+.dot:
+    call .size
+    jz .invalid
+    cmp byte [si], 0
+    je .terminate
+    cmp di, U(host_query)+4+DNS_NAME_BYTES-2
+    jae .invalid
+    jmp .label
+.last:
+    call .size
+    jz .invalid
+.terminate:
+    xor al, al
+    stosb
+    mov cx, di
+    sub cx, U(host_query)
+    mov dx, U(host_query)
+    sys SYS_DNS
+    cmp ax, -2
+    jne .done
+.wait:
+    sys SYS_YIELD
+    xor cx, cx
+    mov dx, U(host_result)
+    sys SYS_DNS
+    cmp ax, -2
+    je .wait
+.done:
+    ret
+.invalid:
+    mov ax, -6
+    ret
+.size:
+    mov ax, di
+    sub ax, bx
+    dec ax
+    mov [bx], al
+    ret
+
+net_print_address:
+    mov cx, 4
+.octet:
+    lodsb
+    xor ah, ah
+    push cx
+    call print_number
+    pop cx
+    dec cx
+    jz .done
+    mov al, '.'
+    call print_char
+    jmp .octet
+.done:
+    ret
+
+host_name dw 0
+host_result dd 0
+; The DNS syscall copies the foreground query before it starts waiting.
+host_query equ root_buffer_a
+host_has db " has address ",0
+host_usage db "usage: host NAME [SERVER]",13,10,0
+host_busy db "host: another DNS lookup is in progress",13,10,0
+host_empty db "host: no matching IPv4 address in reply",13,10,0
+host_timeout db "host: DNS request timed out",13,10,0
+host_failed db "host: cannot reach the DNS resolver",13,10,0
+
+cmd_dhclient:
+    cmp byte [si], 0
+    jne .failure
+    xor cx, cx
+    sys SYS_DHCP
+%ifdef CF_DHCP_LEASE
+    test ax, ax
+    jz ok
+%endif
+    cmp ax, -2
+    jne .failure
+.wait:
+    sys SYS_YIELD
+    mov cx, 1
+    sys SYS_DHCP
+    cmp ax, -2
+    je .wait
+    test ax, ax
+    jz ok
+.failure:
+    say dhcp_error
+    mov ax, 1
+    ret
+
+dhcp_error db "dhclient: no lease or network in use",13,10,0
+%endmacro

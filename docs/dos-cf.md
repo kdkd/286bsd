@@ -1,0 +1,46 @@
+# Run 286BSD from a DOS CF card
+
+The DOS CF demo uses two ordinary files on a bootable primary FAT16
+partition. The CF card must be the primary ATA master in True IDE mode.
+Boot DOS in real mode, without EMM386 or JEMM.
+
+Copy `build/286DOS.COM` and `build/286BSD.IMG` to the root of the DOS
+drive. At the DOS prompt, run `C:\286DOS.COM`. The kernel takes over the
+machine and mirrors ttyv0 to COM1 at 115200 baud, 8N1. `reboot` saves
+dirty snapshots and returns to the machine's boot sequence.
+If the DOS serial console uses a different rate, pass it at launch.
+For example, `C:\286DOS.COM /B:9600` keeps a 9600 baud terminal usable
+through the handoff. The supported rates are 1200, 2400, 4800, 9600,
+19200, 38400, 57600, and 115200.
+
+286BSD keeps its writable filesystem, snapshots, and swap inside
+`286BSD.IMG`. The image has 112 file slots under `/spool`. The DOS
+filesystem mounts read-only at `/dos` and retains its own files and
+directory structure. For example, use `cp /dos/DEMO.C /spool/demo.c`
+and then `cc -o /spool/demo /spool/demo.c`.
+The release image includes native tools such as `cal`, `diff`, `patch`,
+and `tar` in `/spool/bin` on root's default search path.
+
+The image file must retain its original size and be writable under
+DOS. It can use up to 256 contiguous runs of FAT16 clusters. The kernel
+uses an existing marked 286BSD partition in preference to the image
+file. Use matching versions of the image and loader.
+
+For the network build, copy `build/286NET.COM` and `build/286NET.IMG`
+and run `C:\286NET.COM`. It uses an ISA NE2000 at I/O port `0x300` and
+has been tested in QEMU with 1 MiB of RAM. Both pairs can share a DOS
+volume. Each image holds its own writable files and settings.
+The network image includes the server ports and the built-in HTTP,
+Telnet, FTP, and TFTP services. Configure the network at the console
+with `ifconfig` and `route`, or use `dhclient`.
+
+From source, `make dos-cf` builds a fresh pair in `build/`. The output
+image must be a new file. Set `DISK=build/new/286BSD.IMG` to choose its
+path. Add `CF_NET=1` to build the network pair. The emulated hard-disk
+test takes the FreeDOS 1.4 boot floppy
+image as input to install DOS on a disposable disk.
+
+```sh
+make test-dos-cf FREEDOS_IMG=/path/to/x86BOOT.img
+make test-dos-cf CF_NET=1 FREEDOS_IMG=/path/to/x86BOOT.img
+```

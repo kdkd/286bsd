@@ -1,0 +1,5 @@
+make bootstrap reads lowered kernel source from a marked secondary IDE disk.
+Use tools/mkbuilddisk.mjs on the host to prepare a new source disk.
+The 286 assembler lays out all labels, then resolves branch displacements.
+The full output appears at /usr/obj/FULL286.COM.
+Use uuencode to export the result for booting from DOS.

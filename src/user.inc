@@ -1,0 +1,1294 @@
+; Shells run this image at offset zero in their own segments.
+%ifdef CF_COMMAND_OVERLAYS
+    %define U(x) (x)
+    %define SYSTEM_PATH_BITS 13
+    %define SYSTEM_PATH_PREFIX (1 << (SYSTEM_PATH_BITS-1))
+    %define SYSTEM_PATH_MASK (SYSTEM_PATH_PREFIX-1)
+    %define SYSTEM_FILE_TAG (6 << SYSTEM_PATH_BITS)
+    %define COMMAND_PACKED_PATH 0x8000
+    %define SHELL_VAR_BYTES 352
+    %define SCRIPT_LOOP_WORD_BYTES 64
+    %define SCRIPT_LOOP_NAME_BYTES 16
+%else
+    %define U(x) (x-user_image)
+%endif
+%define LINE_MAX 159
+%define COMMAND_ENTRY_BYTES 4
+%define CC_MACRO_SLOTS 8
+%ifdef CF_COMMAND_OVERLAYS
+    %define CC_SOURCE_MAX 5631
+    %define CC_MACRO_NAME_BYTES 16
+%else
+    %define CC_SOURCE_MAX 3071
+    %define CC_MACRO_NAME_BYTES 8
+%endif
+%define CC_MACRO_RECORD_BYTES (CC_MACRO_NAME_BYTES+2)
+%ifdef CF_COMMAND_OVERLAYS
+    %define MAKE_MANIFEST_MAX 1023
+%else
+    %define MAKE_MANIFEST_MAX FILE_CAPACITY
+%endif
+%ifdef CF_ROOT
+    %define SHELL_STARTUP 1
+%elifdef SHELL_FULL
+    %define SHELL_STARTUP 1
+%endif
+%macro say 1
+    mov si, U(%1)
+    call print
+%endmacro
+%macro sys 1
+    mov ax, %1
+    int SYSCALL
+%endmacro
+
+user_image:
+    sys SYS_TTY
+    or ax, ax
+    jz user_restart
+    say login_banner
+    call cmd_tty
+.login:
+    say login_prompt
+    call readline
+    mov dx, U(line)
+    sys SYS_LOGIN
+    cmp ax, -1
+%ifdef SHELL_FULL
+    jne user_profile_restart
+%else
+    jne user_restart
+%endif
+    say login_failed
+    jmp .login
+%ifdef SHELL_FULL
+user_profile_restart:
+    mov byte [U(profile_pending)], 1
+%endif
+user_restart:
+    call init_home
+    mov si, U(motd_path)
+    call cmd_cat
+%ifdef SHELL_STARTUP
+    call refresh_files
+%ifdef SHELL_FULL
+    cmp byte [U(profile_pending)], 0
+    je .root_startup
+    mov byte [U(profile_pending)], 0
+    mov si, U(profile_path)
+    call resolve_path
+    jc .startup_done
+    jmp .startup_file
+.root_startup:
+%endif
+    jcxz .startup_done
+    mov si, U(startup_path)
+.startup_file:
+    call lookup_ram
+    jc .startup_done
+%ifdef SHELL_FULL
+    cmp byte [di+FILE_KIND], FS_DIR
+    je .startup_done
+%endif
+    call cmd_shell
+    jmp prompt.commit
+.startup_done:
+%endif
+%ifdef SELFTEST_BOOT
+    call selftest_boot
+%endif
+prompt:
+    say prompt_text
+%ifdef SHELL_FULL
+    mov byte [U(completion_enabled)], 1
+%endif
+    call readline
+%ifdef SHELL_FULL
+    mov byte [U(completion_enabled)], 0
+%endif
+    call remember_line
+    mov dx, U(line)
+    sys SYS_ACTIVITY
+    call refresh_files
+    call run_line
+.commit:
+    call commit_files
+    mov [U(last_status)], ax
+    jmp prompt
+
+refresh_files:
+    sys SYS_TMP_READ
+    mov [U(tmp_revision)], ax
+    mov byte [U(tmp_dirty)], 0
+    xor cx, cx
+    sys SYS_HOME_IO
+    mov [U(home_copy_revision)], ax
+    mov byte [U(home_dirty)], 0
+    ret
+
+%ifdef SHELL_STARTUP
+startup_path db "/root/rc",0
+%endif
+%ifdef SHELL_FULL
+profile_path db ".profile",0
+profile_pending db 0
+%endif
+
+commit_files:
+    call commit_home
+    test ax, ax
+    jnz .done
+    jmp commit_tmp
+.done:
+    ret
+
+commit_home:
+    cmp byte [U(home_dirty)], 0
+    je .done
+    push ax
+    mov bx, [U(home_copy_revision)]
+    mov cx, 1
+    sys SYS_HOME_IO
+    test ax, ax
+    jnz .conflict
+    inc word [U(home_copy_revision)]
+    mov byte [U(home_dirty)], 0
+    pop ax
+.done:
+    ret
+.conflict:
+    pop ax
+    say home_conflict
+    mov ax, 1
+    ret
+
+commit_tmp:
+    cmp byte [U(tmp_dirty)], 0
+    je .done
+    push ax
+    mov bx, [U(tmp_revision)]
+    sys SYS_TMP_COMMIT
+    test ax, ax
+    jnz .conflict
+    inc word [U(tmp_revision)]
+    mov byte [U(tmp_dirty)], 0
+    pop ax
+.done:
+    ret
+.conflict:
+    pop ax
+    say tmp_conflict
+    mov ax, 1
+    ret
+
+home_copy_revision dw 0
+home_dirty db 0
+home_conflict db "home changed in another login, please retry",13,10,0
+
+execute_line:
+    call skip_spaces
+    cmp byte [si], 0
+    je ok
+%ifdef CF_COMMAND_OVERLAYS
+    mov bx, si
+    xor ah, ah
+.probe:
+    mov al, [bx]
+    test al, al
+    jz .dispatch
+    inc bx
+    cmp al, '$'
+    je .parameter
+    cmp al, ' '
+    ja .assignment
+    inc ah
+    jmp .probe
+.assignment:
+    cmp al, '='
+    jne .probe
+    test ah, ah
+    jnz .probe
+    jmp .prepare
+.parameter:
+    ; Keep the status query available when the language overlay cannot load.
+    cmp word [bx], '?'
+    jne .prepare
+    sub bx, si
+    cmp bx, 6
+    jne .prepare
+    cmp word [si], 'ec'
+    jne .prepare
+    cmp word [si+2], 'ho'
+    je .dispatch
+.prepare:
+    call shell_prepare
+    test ax, ax
+    jz .dispatch
+    cmp ax, 3
+    je ok
+    ret
+.dispatch:
+    cmp byte [si], 39
+    je cmd_runfile
+    cmp byte [si], '"'
+    je cmd_runfile
+%endif
+    mov bx, U(commands)
+.match:
+    cmp byte [si], '/'
+    je .qualified
+    call command_short_name
+    jmp .compare_path
+.qualified:
+    call command_full_name
+.compare_path:
+    test di, di
+    jz .not_found
+    push si
+.compare:
+    mov al, [di]
+    test al, al
+    jz .end
+    cmp al, [si]
+    jne .next
+    inc di
+    inc si
+    jmp .compare
+.end:
+    cmp byte [si], 0
+    je .run
+    cmp byte [si], ' '
+    jne .next
+.run:
+    call skip_spaces
+    add sp, 2
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(input_disk_path)], 0
+    je .invoke
+    call disk_input_command
+    jc disk_input_error
+.invoke:
+    cmp byte [U(substitution_active)], 0
+    je .invoke_command
+    call substitute_check_command
+    jc substitute_syntax
+.invoke_command:
+%endif
+    jmp [bx+2]
+.next:
+    pop si
+    add bx, COMMAND_ENTRY_BYTES
+    jmp .match
+.not_found:
+    cmp byte [si], '/'
+    je cmd_runfile
+    cmp word [si], 0x2f2e
+    je cmd_runfile
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [si], '..'
+    jne .lookup
+    cmp byte [si+2], '/'
+    je cmd_runfile
+.lookup:
+%endif
+    call exec_lookup
+    jc .unknown
+    mov dx, si
+    mov word [U(native_name)], U(exec_lookup_path)
+    mov si, [U(exec_lookup_args)]
+    call skip_spaces
+    jmp start_program
+.unknown:
+    say unknown_msg
+    mov ax, 127
+    ret
+
+command_full_name:
+    mov di, [bx]
+%ifdef CF_COMMAND_OVERLAYS
+    test di, di
+    jns .done
+    mov ax, di
+    call system_decode_path
+    mov di, ax
+.done:
+%endif
+    ret
+
+; Read a command's basename directly from its packed path when possible.
+command_short_name:
+    mov di, [bx]
+    test di, di
+    jz .done
+%ifdef CF_COMMAND_OVERLAYS
+    jns .plain
+    and di, SYSTEM_PATH_MASK
+    add di, U(rootfs_files)+1
+    jmp .scan
+.plain:
+%endif
+    cmp byte [di], '/'
+    jne .done
+.scan:
+    push si
+    mov si, di
+.byte:
+    lodsb
+    cmp al, '/'
+    jne .end
+    mov di, si
+.end:
+    test al, al
+    jnz .byte
+    pop si
+.done:
+    ret
+
+%include "lineedit.inc"
+%ifdef SHELL_FULL
+%include "completion.inc"
+%endif
+
+print_char:
+    mov [U(one_char)], al
+    mov dx, U(one_char)
+    mov bx, 1
+    jmp write_bytes
+
+print:
+    mov dx, si
+    xor bx, bx
+.count:
+    cmp byte [si+bx], 0
+    je write_bytes
+    inc bx
+    cmp bx, 255
+    jb .count
+write_bytes:
+    test bx, bx
+    jz .done
+.send:
+    sys SYS_WRITE
+    add dx, ax
+    sub bx, ax
+    jz .done
+    sys SYS_YIELD
+    jmp .send
+.done:
+    ret
+
+print_number:
+    xor cx, cx
+    mov bx, 10
+.divide:
+    xor dx, dx
+    div bx
+    push dx
+    inc cx
+    test ax, ax
+    jnz .divide
+.digit:
+    pop ax
+    add al, '0'
+    push cx
+    call print_char
+    pop cx
+    loop .digit
+    ret
+
+skip_spaces:
+    cmp byte [si], 0
+    je .done
+    cmp byte [si], ' '
+    ja .done
+    inc si
+    jmp skip_spaces
+.done:
+    ret
+
+; ZF if the NUL-terminated strings match.
+same:
+    push si
+    push di
+.loop:
+    lodsb
+    scasb
+    jne .done
+    test al, al
+    jnz .loop
+.done:
+    pop di
+    pop si
+    ret
+
+cmd_help:
+    say help_text
+ok:
+    xor ax, ax
+    ret
+
+%ifndef CF_COMMAND_OVERLAYS
+%include "uname.inc"
+%endif
+
+cmd_echo:
+    mov di, U(status_arg)
+    call same
+    je .status
+    cmp word [si], 0x6e2d
+    jne .normal
+    cmp byte [si+2], 0
+    je ok
+    cmp byte [si+2], ' '
+    jne .normal
+    add si, 3
+%ifdef CF_COMMAND_OVERLAYS
+    xor cx, cx
+    jmp shell_echo_words
+%else
+    call print
+    jmp ok
+%endif
+.status:
+    mov ax, [U(last_status)]
+    call print_number
+    jmp .newline
+.normal:
+%ifdef CF_COMMAND_OVERLAYS
+    mov cx, 1
+    jmp shell_echo_words
+%else
+    call print
+%endif
+.newline:
+    say newline
+    jmp ok
+
+cmd_ps:
+    sys SYS_PS
+    ret
+
+cmd_tty:
+    say tty_prefix
+    sys SYS_TTY
+%ifdef NO_NIC
+    push ax
+    say tty_virtual
+    pop ax
+    add al, '0'
+%else
+    add ax, '0'-1
+    cmp al, '0'
+    jae .remote
+    say tty_console
+    jmp ok
+.remote:
+    push ax
+    say tty_network
+    pop ax
+%endif
+    call print_char
+    say newline
+    jmp ok
+
+identity:
+    sys SYS_IDENTITY
+    shl ax, 3
+    mov di, U(account_table)
+    add di, ax
+    mov si, [di]
+    ret
+
+cmd_uptime:
+    mov bx, 2
+    sys SYS_W
+    ret
+
+cmd_spin:
+    sys SYS_SPIN
+    cmp ax, -1
+    je worker_error
+    mov bx, ax
+    jmp announce_job
+
+cmd_jobs:
+    sys SYS_JOBS
+    ret
+
+cmd_kill:
+    xor dx, dx
+    cmp byte [si], '-'
+    jne do_jobctl
+    mov di, U(kill_stop)
+    call job_option
+    je cmd_stop
+    mov di, U(kill_cont)
+    call job_option
+    je cmd_bg
+    mov di, U(kill_term)
+    call job_option
+    je cmd_kill
+    jmp worker_error
+
+job_option:
+    push si
+.match:
+    mov al, [di]
+    test al, al
+    jz .end
+    inc di
+    cmp al, [si]
+    jne .miss
+    inc si
+    jmp .match
+.end:
+    cmp byte [si], ' '
+    jne .miss
+    call skip_spaces
+    add sp, 2
+    cmp si, si
+    ret
+.miss:
+    pop si
+    or al, 1
+    ret
+
+cmd_stop:
+    mov dx, JOB_STOP
+    jmp do_jobctl
+cmd_bg:
+    mov dx, JOB_CONT
+do_jobctl:
+    call job_pid
+    jc worker_error
+    sys SYS_JOBCTL
+    cmp ax, -1
+    je worker_error
+    ret
+
+cmd_fg:
+    call job_pid
+    jc worker_error
+    mov dx, JOB_CONT
+    sys SYS_JOBCTL
+    jmp foreground
+
+cmd_wait:
+    call job_pid
+    jc worker_error
+    jmp foreground
+
+job_pid:
+    cmp byte [si], '%'
+    jne .begin
+    inc si
+.begin:
+    xor bx, bx
+    cmp byte [si], 0
+    je .done
+.next:
+    mov al, [si]
+    test al, al
+    jz .done
+    sub al, '0'
+    cmp al, 9
+    ja .bad
+    imul bx, bx, 10
+    xor ah, ah
+    add bx, ax
+    cmp bx, PROC_COUNT
+    ja .bad
+    inc si
+    jmp .next
+.done:
+    clc
+    ret
+.bad:
+    stc
+    ret
+
+foreground:
+    sys SYS_WAIT
+    cmp ax, -3
+    je worker_error
+    cmp ax, -2
+    je .stopped
+    cmp ax, -1
+    jne .done
+    push bx
+    sys SYS_READ
+    pop bx
+    test al, al
+    jz .yield
+    cmp byte [U(after_cr)], 0
+    je .key
+    mov byte [U(after_cr)], 0
+    cmp al, 10
+    je .yield
+.key:
+    cmp al, 3
+    je .interrupt
+    cmp al, 26
+    je .stop
+    xor ah, ah
+    mov dx, ax
+    sys SYS_TTY_FEED
+.yield:
+    sys SYS_YIELD
+    jmp foreground
+.interrupt:
+%ifdef CF_COMMAND_OVERLAYS
+    mov byte [U(script_stop)], 1
+%endif
+    mov dx, JOB_INT
+    sys SYS_JOBCTL
+    jmp foreground
+.stop:
+    mov dx, JOB_STOP
+    sys SYS_JOBCTL
+    jmp foreground
+.stopped:
+    say job_stopped
+    mov ax, 148
+.done:
+    ; A worker may have changed either pool before a later pipeline stage
+    ; or redirection uses it. Keep any edits this shell has not committed.
+    push ax
+    cmp byte [U(tmp_dirty)], 0
+    jne .home
+    sys SYS_TMP_READ
+    mov [U(tmp_revision)], ax
+.home:
+    cmp byte [U(home_dirty)], 0
+    jne .status
+    xor cx, cx
+    sys SYS_HOME_IO
+    mov [U(home_copy_revision)], ax
+.status:
+    pop ax
+    ret
+
+announce_job:
+    push bx
+    say spin_started
+    pop ax
+    call print_number
+    say newline
+    jmp ok
+
+worker_error:
+    say worker_msg
+    mov ax, 1
+    ret
+
+cmd_who:
+    sys SYS_WHO
+    ret
+cmd_dmesg:
+    sys SYS_DMESG
+    ret
+%ifndef CF_NATIVE_SOCKETS
+%include "netstat-user.inc"
+%endif
+
+cmd_fault:
+    sys SYS_FAULT
+    ret
+
+cmd_exit:
+    cmp byte [U(script_active)], 0
+    je .session
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [si], 0
+    jne script_exit_status
+    mov byte [U(script_stop)], 1
+    mov ax, [U(last_status)]
+    ret
+%else
+    mov byte [U(script_stop)], 1
+    jmp ok
+%endif
+.session:
+    sys SYS_TTY
+    or ax, ax
+    jz .console
+    say bye
+    sys SYS_LOGOUT
+.console:
+    say console_msg
+    mov ax, 1
+    ret
+
+%include "files.inc"
+%ifdef CF_COMMAND_OVERLAYS
+%include "glob.inc"
+%endif
+%include "fat-user.inc"
+%ifdef CF_ROOT
+%include "spool-user.inc"
+%endif
+%include "pipeline.inc"
+%include "source-tools.inc"
+%include "utilities.inc"
+%include "nettools.inc"
+%include "extras.inc"
+%include "status.inc"
+%ifndef CF_COMMAND_OVERLAYS
+%include "process-user.inc"
+%endif
+%include "termtools.inc"
+%ifdef CF_COMMAND_OVERLAYS
+%include "overlay-entry.inc"
+%else
+%include "find.inc"
+%include "editor.inc"
+%include "screenedit.inc"
+%ifdef SHELL_FULL
+%include "browse.inc"
+%endif
+%endif
+%ifdef SHELL_FULL
+%include "shell-path.inc"
+%endif
+%include "build.inc"
+%include "native-save.inc"
+%ifdef CF_COMMAND_OVERLAYS
+%include "substitute.inc"
+%endif
+%include "texttools.inc"
+
+cmd_run:
+    cmp byte [U(executable_ready)], 0
+    je file_error
+    push si
+    mov si, U(cwd_path)
+    mov di, U(executable_directory)
+    call same
+    pop si
+    jne file_error
+    xor dx, dx
+    xor cx, cx
+    mov word [U(native_name)], U(binary_name)
+    jmp start_program
+
+cmd_runfile:
+%ifdef CF_COMMAND_OVERLAYS
+    call shell_path_word
+    jc native_arguments_error
+    mov bx, si
+    mov si, dx
+    mov [U(native_name)], si
+%else
+    mov [U(native_name)], si
+    call split_argument
+    jnc .arguments
+    mov bx, U(empty_string)
+.arguments:
+%endif
+run_native_path:
+%ifdef CF_EXTENDED_IO
+    mov word [U(native_cf_record)], 0
+%endif
+    push bx
+    call native_open_file
+    jc .missing
+    cmp cx, EXEC_HEADER
+    jb .missing
+    cmp word [si], EXEC_MAGIC
+    jne .missing
+    mov dx, si
+    pop si
+    call skip_spaces
+    jmp start_program
+.missing:
+%ifdef CF_COMMAND_OVERLAYS
+    pop cx
+    mov si, [U(native_name)]
+    push cx
+    call script_check_shebang
+    pop cx
+    test ax, ax
+    jnz file_error
+    jmp cmd_shell_exec
+%else
+    pop bx
+    jmp file_error
+%endif
+
+%ifdef CF_EXTENDED_IO
+; Large CF executables use the compiler's input space. Small consumers
+; continue to use the ordinary root buffer and its original size limit.
+native_open_file:
+    push si
+    call open_file
+    jc .disk
+    pop di
+    ret
+.disk:
+    pop si
+    call resolve_path
+    jc .done
+    call spool_stat
+    jc .done
+    test ax, ax
+    jz .missing
+    cmp cx, EXEC_IMAGE_MAX
+    ja .missing
+    mov [U(native_cf_record)], ax
+    mov [U(native_cf_cookie)], dx
+    mov di, U(cc_source)
+    mov cx, EXEC_IMAGE_MAX
+    call read_small_file
+    jc .done
+    mov si, U(cc_source)
+    ret
+.missing:
+    stc
+.done:
+    ret
+%else
+native_open_file equ open_file
+%endif
+
+; Search a bare command in the configured path or the caller's private bin.
+exec_lookup:
+%ifdef SHELL_FULL
+    cmp byte [U(exec_path_set)], 0
+    jne path_exec_lookup
+%endif
+    push si
+    call identity
+    mov si, [di+2]
+    mov di, U(exec_lookup_path)
+    call copy_string
+    dec di
+    mov si, U(home_exec_suffix)
+    call copy_string
+    dec di
+    pop si
+.name:
+    mov al, [si]
+    cmp al, ' '
+    jbe .resolve
+    cmp al, '/'
+    je .missing
+    cmp di, U(exec_lookup_path)+FILE_NAME-1
+    jae .missing
+    movsb
+    jmp .name
+.resolve:
+    mov [U(exec_lookup_args)], si
+    mov byte [di], 0
+    mov si, U(exec_lookup_path)
+    call lookup_ram
+    jc .missing
+    cmp byte [di+FILE_KIND], FS_EXECUTABLE
+    jne .missing
+    mov cx, [di+FILE_LENGTH]
+    lea si, [di+FILE_DATA]
+    jmp exec_lookup_image
+.missing:
+    stc
+    ret
+
+exec_lookup_image:
+    cmp cx, EXEC_HEADER
+    jb .missing
+    cmp word [si], EXEC_MAGIC
+    jne .missing
+    call native_abi_match
+    jne .missing
+    clc
+    ret
+.missing:
+    stc
+    ret
+
+start_program:
+%ifndef CF_COMMAND_OVERLAYS
+    mov di, U(flag_background)
+    call same
+    jne .foreground
+    cmp word [U(pipe_stage)], 0
+    jne pipeline_syntax
+    cmp word [U(redirect_path)], 0
+    jne pipeline_syntax
+    mov si, U(empty_string)
+    push word 1
+    jmp .spawn
+%endif
+.foreground:
+    push word 0
+.spawn:
+    ; Native programs see file edits from earlier commands in a script.
+    pusha
+    xor ax, ax
+    call commit_files
+    test ax, ax
+    jnz .flush_error
+    popa
+    push cx
+    push dx
+    call pack_native_args
+    pop dx
+    pop cx
+    jc .bad
+%ifdef CF_COMMAND_OVERLAYS
+    test bx, bx
+    jz .launch
+    cmp word [U(pipe_stage)], 0
+    jne .background_syntax
+    cmp word [U(redirect_path)], 0
+    jne .background_syntax
+    pop ax
+    push word 1
+.launch:
+%endif
+    mov bx, U(native_launch)
+%ifdef CF_COMMAND_OVERLAYS
+    mov word [bx+EXEC_LAUNCH_INPUT], 0
+    cmp word [U(input_disk_path)], 0
+    je .input_ready
+    cmp word [U(input_disk_path)], U(pipe_disk_name)
+    jne .resolve_input
+    mov word [bx+EXEC_LAUNCH_INPUT], EXEC_INPUT_PIPE
+    jmp .input_ready
+.resolve_input:
+    pusha
+    mov si, [U(input_disk_path)]
+    call resolve_path
+    popa
+    jc .input_error
+    mov word [bx+EXEC_LAUNCH_INPUT], U(path_buf)
+.input_ready:
+%endif
+    mov word [bx], -1
+    cmp byte [U(pipe_input_active)], 0
+    je .start
+    mov ax, [U(pipe_length)]
+    mov [bx], ax
+.start:
+    mov word [bx+2], U(pipe_input)
+%ifdef CF_EXTENDED_IO
+    xor si, si
+    cmp dx, U(root_buffer_a)
+    je .disk
+    cmp dx, U(cc_source)
+    jne .exec
+.disk:
+    mov si, [U(native_cf_record)]
+    mov di, [U(native_cf_cookie)]
+.exec:
+%endif
+    sys SYS_EXEC
+    cmp ax, -1
+    je .no_slot
+%ifdef CF_COMMAND_OVERLAYS
+    cmp ax, -2
+    je .input_error
+%endif
+    mov bx, ax
+    pop ax
+    test ax, ax
+    jnz announce_job
+    jmp foreground
+.no_slot:
+    pop ax
+    jmp worker_error
+.flush_error:
+    popa
+    add sp, 2
+    mov ax, 1
+    ret
+%ifdef CF_COMMAND_OVERLAYS
+.input_error:
+    pop ax
+    jmp file_error
+.background_syntax:
+    pop ax
+    jmp pipeline_syntax
+%endif
+.bad:
+    pop ax
+native_arguments_error:
+    say exec_usage
+    mov ax, 1
+    ret
+
+pack_native_args:
+    push si
+    mov di, U(native_args)
+    mov cx, EXEC_ARG_BYTES
+    xor al, al
+    rep stosb
+    mov di, U(native_args)
+    mov si, [U(native_name)]
+%ifdef CF_EXTENDED_IO
+    xor dx, dx                   ; preserve spaces in the executable path
+%endif
+    call .copy_word
+    pop si
+    jc .full
+    mov cx, EXEC_ARG_COUNT-1
+.next:
+    call skip_spaces
+    cmp byte [si], 0
+%ifdef CF_COMMAND_OVERLAYS
+    je .packed
+    cmp byte [si], '&'
+    jne .check_count
+    mov bx, si
+    inc si
+    call skip_spaces
+    cmp byte [si], 0
+    je .background
+    mov si, bx
+.check_count:
+%else
+    je .done
+%endif
+    jcxz .full
+%ifdef CF_COMMAND_OVERLAYS
+    xor dx, dx
+.argument:
+    call shell_arg_byte
+    jc .full
+    jz .end_argument
+    cmp di, U(native_args)+EXEC_ARG_BYTES-1
+    jae .full
+    stosb
+    jmp .argument
+.end_argument:
+    cmp di, U(native_args)+EXEC_ARG_BYTES
+    jae .full
+    inc di
+%else
+%ifdef CF_EXTENDED_IO
+    mov dl, ' '
+%endif
+    call .copy_word
+    jc .full
+%endif
+    dec cx
+    jmp .next
+%ifdef CF_COMMAND_OVERLAYS
+.packed:
+    xor bx, bx
+    jmp .argc
+.background:
+    mov bx, 1
+.argc:
+    mov ax, EXEC_ARG_COUNT
+    sub ax, cx
+    mov ah, bl                 ; high byte marks a background launch
+    mov [U(native_launch)+EXEC_LAUNCH_ARGC], ax
+    clc
+    ret
+%endif
+.copy_word:
+%ifdef CF_EXTENDED_IO
+    cmp byte [si], dl
+%else
+    cmp byte [si], ' '
+%endif
+    jbe .terminate
+    cmp di, U(native_args)+EXEC_ARG_BYTES-2
+    jae .full
+    movsb
+    jmp .copy_word
+.terminate:
+    inc di
+.done:
+    clc
+    ret
+.full:
+    stc
+    ret
+
+native_name dw 0
+exec_lookup_args dw 0
+home_exec_suffix db "/bin/",0
+exec_lookup_path equ man_path
+pipe_input_active db 0
+%ifdef CF_COMMAND_OVERLAYS
+exec_usage db "sh: malformed or oversized native arguments",13,10,0
+%else
+exec_usage db "sh: too many arguments or argument text too long",13,10,0
+%endif
+empty_string db 0
+
+native_abi_match:
+    cmp word [si+6], EXEC_TAG
+    je .done
+%ifdef CF_EXTENDED_IO
+    cmp word [si+6], EXEC_PREVIOUS_TAG
+    je .done
+%endif
+    cmp word [si+6], EXEC_LEGACY_TAG
+.done:
+    ret
+
+fault_image:
+    cli                        ; traps when executed at CPL 3
+    jmp $
+
+%ifndef CF_COMMAND_OVERLAYS
+%include "cc.inc"
+%endif
+
+%ifdef CF_ROOT
+%include "rootfs-cf.inc"
+%else
+%include "rootfs.inc"
+%endif
+
+%include "base.inc"
+
+login_banner db 13,10,"286BSD/i286 (at286) ",0
+login_prompt db "login: ",0
+login_failed db "Login incorrect",13,10,0
+prompt_text db "at286% ",0
+%ifndef CF_COMMAND_OVERLAYS
+uname_data
+%endif
+tty_prefix db "/dev/",0
+%ifdef NO_NIC
+tty_virtual db "ttyv",0
+%else
+tty_console db "ttyv0",13,10,0
+tty_network db "ttyp",0
+%endif
+account_table:
+    dw U(account_root),U(home_root),0,0
+    dw U(account_root),U(home_root),0,0
+    dw U(account_guest),U(home_guest),GUEST_UID,GUEST_GID
+    dw U(account_games),U(home_games),GAMES_UID,GAMES_GID
+    dw U(account_operator),U(home_operator),OPERATOR_UID,OPERATOR_GID
+account_root db "root",0
+account_guest db "guest",0
+account_games db "games",0
+account_operator db "operator",0
+home_root db "/root",0
+home_guest db "/home/guest",0
+home_games db "/home/games",0
+home_operator db "/home/operator",0
+job_stopped db "^Z",13,10,"Stopped",13,10,0
+kill_stop db "-STOP",0
+kill_cont db "-CONT",0
+kill_term db "-TERM",0
+flag_background db "&",0
+seconds db " seconds",13,10,0
+spin_started db "started PID ",0
+worker_msg db "sh: no such job or no free process slot",13,10,0
+bye db "logout",13,10,0
+console_msg db "console login is always available",13,10,0
+unknown_msg db "sh: command not found",13,10,0
+newline db 13,10,0
+erased db 8,32,8,0
+status_arg db "$?",0
+help_text db "Commands are in /bin, /sbin and /usr/bin.",13,10
+          db "See man sh for built-ins and man cc for the compiler.",13,10,0
+one_char db 0
+after_cr db 0
+last_status dw 0
+executable_ready db 0
+executable_length dw 0
+%ifdef SELFTEST_BOOT
+%include "boot-selftest.inc"
+%endif
+%ifdef CF_NATIVE_SOCKETS
+; The smaller server console has room for the compiler messages here.
+%include "cc-messages.inc"
+%endif
+user_image_end:
+
+; The loader zeroes these per-process arenas. They occupy address-space
+; offsets without putting thousands of zero bytes in the DOS load image.
+EXEC_TAG equ (EXEC_ABI ^ (W(worker_text)*13) ^ (W(lib_puts)*29) ^ W(worker_argc)) & 0xffff
+rootfs_files equ user_image_end
+%ifdef CF_COMMAND_OVERLAYS
+root_buffer_a equ shell_overlay_end
+%else
+root_buffer_a equ rootfs_files+ROOTFS_BYTES
+%endif
+%macro shell_workspace 0
+executable equ root_buffer_a+root_buffer_bytes
+literal_buffer equ executable+CC_TEXT_BYTES
+executable_end equ literal_buffer+FILE_CAPACITY+1
+files equ executable_end
+tmp_files equ files+FILE_COUNT*FILE_SIZE
+files_end equ tmp_files+SHARED_SIZE
+history_data equ files_end
+capture_output equ history_data+HISTORY_COUNT*(LINE_MAX+1)
+pipe_input equ capture_output+(PIPE_CAPACITY)
+sort_table equ pipe_input+(PIPE_CAPACITY+1)
+; These commands and the line editor reuse one temporary work area.
+tr_from equ sort_table
+tr_to equ tr_from+(128)
+crc_chunk equ sort_table
+asm_line equ sort_table
+asm_output equ asm_line+(80)
+uu_chunk equ sort_table
+history_draft equ sort_table
+terminal_name equ sort_table
+; The make queue and one rule each use at most LINE_MAX+1 bytes. Keep
+; both alongside one source record so the compiler can load disk files.
+world_queue equ sort_table
+make_rule_text equ world_queue+(LINE_MAX+1)
+src_record equ make_rule_text+(LINE_MAX+1)
+script_body equ src_record+SRC_RECORD
+make_manifest_buffer equ script_body+(FILE_CAPACITY+1)
+line equ make_manifest_buffer+(MAKE_MANIFEST_MAX+1)
+cc_source equ line+(LINE_MAX+1)
+%ifdef CF_COMMAND_OVERLAYS
+asm_symbols equ root_buffer_a
+%else
+asm_symbols equ cc_source+FILE_CAPACITY+1
+%endif
+tftp_request_area equ cc_source+FILE_CAPACITY+1
+native_launch equ cc_source+CC_SOURCE_MAX+1
+native_args equ native_launch+EXEC_LAUNCH_HEADER
+cc_macros equ native_launch
+%ifdef CF_COMMAND_OVERLAYS
+cc_macro_ident equ cc_macros+CC_MACRO_SLOTS*CC_MACRO_RECORD_BYTES
+%if CC_MACRO_SLOTS*CC_MACRO_RECORD_BYTES+CC_MACRO_NAME_BYTES > EXEC_LAUNCH_BYTES
+    %error Macro table exceeds compiler launch scratch
+%endif
+; Switch emission starts after the last header read.
+cc_switch_tables equ root_buffer_a
+%else
+cc_macro_ident equ cc_ident
+cc_switch_tables equ cc_macros+CC_MACRO_SLOTS*CC_MACRO_RECORD_BYTES
+%endif
+; The editor and the C compiler cannot run at the same time in one shell.
+ed_buffer equ cc_source
+ed_path equ ed_buffer+ED_BUFFER_CAPACITY+1
+ed_chunk equ ed_path+FILE_NAME
+%ifdef CF_COMMAND_OVERLAYS
+build_args equ native_args+EXEC_ARG_BYTES
+shell_expanded equ build_args+LINE_MAX+1
+shell_vars_used equ shell_expanded+LINE_MAX+1
+shell_vars equ shell_vars_used+2
+system_path_buf equ shell_vars+SHELL_VAR_BYTES
+script_case_value equ system_path_buf+FILE_NAME
+script_chunk_stream equ script_case_value+FILE_NAME
+script_loop_stream equ script_chunk_stream+2*STREAM_STATE_WORDS
+script_loop_words equ script_loop_stream+2*STREAM_STATE_WORDS
+script_loop_name equ script_loop_words+SCRIPT_LOOP_WORD_BYTES
+script_chunk_origin_skip equ script_loop_name+SCRIPT_LOOP_NAME_BYTES
+script_loop_skip equ script_chunk_origin_skip+2
+script_loop_index equ script_loop_skip+2
+script_loop_cr equ script_loop_index+2
+script_loop_next equ script_loop_cr+1
+script_loop_end equ script_loop_next+2
+substitution_name equ script_loop_end+2
+substitution_line equ substitution_name+LINE_MAX+1
+shell_end equ substitution_line+LINE_MAX+1
+%else
+shell_end equ native_args+EXEC_ARG_BYTES
+%endif
+%if ED_BUFFER_CAPACITY+1+FILE_NAME+edit_row_bytes+edit_state_bytes > CC_SOURCE_MAX+1+EXEC_LAUNCH_BYTES
+    %error Editor scratch exceeds shell workspace
+%endif
+%endmacro
+

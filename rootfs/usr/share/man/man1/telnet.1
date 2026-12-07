@@ -1,0 +1,19 @@
+TELNET(1)                 286BSD Commands                 TELNET(1)
+
+NAME
+     telnet - connect to a remote Telnet server
+
+SYNOPSIS
+     telnet host [port]
+
+DESCRIPTION
+     Connect to a numeric IPv4 address or a hostname with a DNS A
+     record. The default port is 23. The client negotiates echo and
+     suppress-go-ahead with the server.
+
+     Press Ctrl-] for the telnet> prompt. Type quit or close to end
+     the connection or press Return to resume. Ctrl-C at the local
+     shell interrupts the client.
+
+SEE ALSO
+     nc(1), inetd(8)

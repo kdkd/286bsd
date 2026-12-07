@@ -1,0 +1,5 @@
+# name  getty    type    status
+ttyv0   internal cons25  on secure
+ttyp0   none     network on
+ttyp1   none     network on
+ttyp2   none     network on

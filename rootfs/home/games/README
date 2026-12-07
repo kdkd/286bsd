@@ -1,0 +1,5 @@
+286BSD games home
+
+Use help and ls /usr/bin to browse the installed commands. The source
+mount includes historical FreeBSD tools under /usr/src/freebsd-2.2.8.
+See man cc or try the example source in /home/guest/hello.c.

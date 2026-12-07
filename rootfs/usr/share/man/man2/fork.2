@@ -1,0 +1,22 @@
+FORK(2)                   286BSD System Calls                  FORK(2)
+
+NAME
+     fork - create a child of a native process
+
+SYNOPSIS
+     int fork(void);
+
+DESCRIPTION
+     The child has a copy of the caller's memory and inherits its
+     working directory and open descriptors. File positions are shared.
+     The child can run another native program with execl(3).
+
+     Each terminal has two worker slots. Fork needs a free slot and a
+     resident worker arena, which may come from evicting a stopped job.
+
+RETURN VALUES
+     The parent receives the child's process ID. The child receives
+     zero. A failure returns -1 to the caller.
+
+SEE ALSO
+     waitpid(2), execl(3)

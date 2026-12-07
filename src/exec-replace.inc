@@ -1,0 +1,286 @@
+; Called with the executable in ES:SI and its byte length in CX.
+exec_validate:
+    push ax
+    cmp cx, EXEC_HEADER
+    jb .bad
+    cmp cx, EXEC_IMAGE_MAX
+    ja .bad
+    cmp word [es:si], EXEC_MAGIC
+    jne .bad
+    mov dx, [es:si+2]
+    test dx, dx
+    jz .bad
+    mov ax, [es:si+6]
+    mov di, EXEC_TEXT_BYTES
+    cmp ax, EXEC_TAG
+    je .size
+    mov di, EXEC_PREVIOUS_TEXT_BYTES
+    cmp ax, EXEC_PREVIOUS_TAG
+    je .size
+    mov di, EXEC_LEGACY_TEXT_BYTES
+    cmp ax, EXEC_LEGACY_TAG
+    jne .bad
+.size:
+    cmp dx, di
+    ja .bad
+    mov di, [es:si+4]
+    cmp di, executable_end-literal_buffer
+    ja .bad
+    add dx, di
+    add dx, EXEC_HEADER
+    cmp dx, cx
+    jne .bad
+    pop ax
+    clc
+    ret
+.bad:
+    pop ax
+    stc
+    ret
+
+; Deploy a validated DS:SI executable into the worker segment in ES.
+exec_copy_image:
+    mov cx, [si+2]
+    mov dx, [si+4]
+    mov di, worker_literals
+    cmp word [si+6], EXEC_TAG
+    je .copy
+    mov di, worker_text+EXEC_PREVIOUS_TEXT_BYTES
+    cmp word [si+6], EXEC_LEGACY_TAG
+    jne .copy
+    sub di, EXEC_PREVIOUS_TEXT_BYTES-EXEC_LEGACY_TEXT_BYTES
+.copy:
+    push di
+    add si, EXEC_HEADER
+    mov di, worker_text
+    rep movsb
+    pop di
+    mov cx, dx
+    rep movsb
+    ret
+
+; DX points at argument pointers in stack order, followed by the path.
+; CX is the argument count, including argv[0]. Validate and stage first.
+proc_execl:
+    cmp bx, 2*TTY_COUNT
+    jb syscall.invalid
+    mov cx, [bp+F_CX]
+    dec cx
+    cmp cx, EXEC_ARG_COUNT-1
+    ja syscall.invalid
+    inc cx
+    mov [execl_argc], cx
+    mov es, [user_alias+bx]
+    mov ax, cx
+    shl ax, 1
+    add ax, [bp+F_DX]
+    jc syscall.invalid
+    cmp ax, WORKER_BYTES-2
+    ja syscall.invalid
+    mov bx, ax
+    mov di, execl_args
+.argument:
+    sub bx, 2
+    mov si, [es:bx]
+    test si, si
+    jz syscall.invalid
+.byte:
+    cmp si, WORKER_BYTES
+    jae syscall.invalid
+    cmp di, execl_args+EXEC_ARG_BYTES
+    jae syscall.invalid
+    mov al, [es:si]
+    mov [di], al
+    inc si
+    inc di
+    test al, al
+    jnz .byte
+    loop .argument
+    sub di, execl_args
+    mov [execl_arg_bytes], di
+    mov bx, [execl_argc]
+    shl bx, 1
+    add bx, [bp+F_DX]
+    mov si, [es:bx]
+    test si, si
+    jz syscall.invalid
+    mov bx, [current]
+    call vfs_copy_path_from_si
+    jc syscall.invalid
+    call execl_stage_file
+    jc syscall.invalid
+    mov si, SRC_CACHE_STORE
+    call exec_validate
+    jc syscall.invalid
+
+    ; Validation and disk I/O are complete. Keep the PID, cwd, and file
+    ; descriptors. The built-in stdin buffer also belongs to the process.
+    mov bx, [current]
+    call vga_drop_owner
+    call spool_exec_release
+    mov si, [execl_record]
+    test si, si
+    jz .arena
+    mov [ss:EXEC_SPOOL+bx-2*TTY_COUNT], si
+    mov ax, [execl_text_sum]
+    mov [ss:SWAP_TEXT_SUM+bx-2*TTY_COUNT], ax
+    shr si, 6
+    inc byte [ss:SPOOL_REFS+si-1]
+.arena:
+    mov es, [user_alias+bx]
+    push word [es:worker_input_size]
+    push word [es:worker_input_next]
+    xor ax, ax
+    xor di, di
+    mov cx, worker_input
+    rep stosb
+    mov di, worker_input+PIPE_CAPACITY
+    mov cx, WORKER_BYTES-worker_input-PIPE_CAPACITY
+    rep stosb
+    xor di, di
+    call restore_worker_template.copy
+    pop word [es:worker_input_next]
+    pop word [es:worker_input_size]
+    push ds
+    mov ax, STORE_SEG
+    mov ds, ax
+    mov si, SRC_CACHE_STORE
+    call exec_copy_image
+    pop ds
+    mov ax, [execl_argc]
+    mov [es:worker_argc], ax
+    mov si, execl_args
+    mov di, worker_args
+    mov cx, [execl_arg_bytes]
+    rep movsb
+    call record_worker_command
+    mov word [worker_kind+bx], 3
+    mov word [bp+F_IP], run_entry
+    mov word [bp+F_SP], WORKER_BYTES-2
+    mov word [bp+F_FLAGS], 0x202
+    jmp vfs_empty
+
+; Stage a native file in the shared executable cache. Only pin a spool
+; record if it is already pinned for text or lacks other open references.
+execl_stage_file:
+    mov word [execl_record], 0
+    call spool_path
+    jc .ram
+    call vfs_find_spool_file
+    jc .done
+    call spool_is_directory
+    jne .bad
+    mov cx, [es:di+SPOOL_LENGTH]
+    call spool_exec_stage
+    jc .done
+    mov [execl_text_sum], ax
+    mov si, bx
+    shr si, 6
+    cmp byte [ss:SPOOL_REFS+si-1], 0
+    je .pin
+    call spool_exec_busy
+    jnc .ready
+.pin:
+    mov [execl_record], bx
+.ready:
+    clc
+.done:
+    ret
+.ram:
+    call fat_owns_path
+    jnc execl_stage_fat
+    call vfs_find_mutable_ram
+    jc .done
+    cmp byte [es:di+FILE_KIND], FS_EXECUTABLE
+    jne .bad
+    mov cx, [es:di+FILE_LENGTH]
+    cmp cx, FILE_CAPACITY
+    ja .bad
+    mov word [src_cache_lba], 0
+    push ds
+    push cx
+    push es
+    pop ds
+    lea si, [di+FILE_DATA]
+    mov di, SRC_CACHE_STORE
+    rep movsb
+    pop cx
+    pop ds
+    clc
+    ret
+.bad:
+    stc
+    ret
+
+execl_stage_fat:
+    call fat_lookup
+    jc .done
+    cmp ax, FS_FAT
+    jne .bad
+    test si, si
+    jnz .bad
+    cmp cx, EXEC_HEADER
+    jb .bad
+    cmp cx, EXEC_IMAGE_MAX
+    ja .bad
+    ; The executable staging area covers the FAT and CF caches.
+    ; Read FAT sectors directly into the kernel bounce buffer.
+    mov byte [fat_cache_bypass], 1
+    mov word [src_cache_lba], 0
+    xor si, si
+.invalidate:
+    mov word [cf_cache_lba+si], 0
+    add si, 2
+    cmp si, CF_DATA_CACHE_SLOTS*2
+    jb .invalidate
+    push bp
+    push cx
+    mov bp, bx
+    add cx, 511
+    shr cx, 9
+    mov ax, STORE_SEG
+    mov es, ax
+    mov di, SRC_CACHE_STORE
+    xor si, si
+.sector:
+    push cx
+    push si
+    push di
+    mov bx, bp
+    mov ax, si
+    xor dx, dx
+    call fat_load_sector
+    pop di
+    jc .unreadable
+    test ax, ax
+    jz .unreadable
+    mov si, fat_buffer
+    mov cx, 256
+    rep movsw
+    pop si
+    inc si
+    pop cx
+    loop .sector
+    clc
+.restore:
+    pop cx
+    pop bp
+    mov byte [fat_cache_bypass], 0
+.done:
+    ret
+.unreadable:
+    pop si
+    pop cx
+    stc
+    jmp .restore
+.bad:
+    stc
+    ret
+
+%macro execl_bss 0
+execl_argc resw 1
+execl_arg_bytes resw 1
+execl_record resw 1
+execl_text_sum resw 1
+execl_args resb EXEC_ARG_BYTES
+%endmacro

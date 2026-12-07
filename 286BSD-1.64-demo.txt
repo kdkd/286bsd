@@ -1,0 +1,170 @@
+286BSD 1.64 server demo
+
+Captured from a copy of the released CF server image in QEMU with 2 MiB
+of RAM. From the extracted release, make run-server starts the server.
+The capture uses the test harness as an HTTP and Telnet client on QEMU's
+emulated Ethernet link.
+
+1. Boot and serial console
+
+286BSD 1.64 (AT) #0
+cpu0: 80286 instruction set, protected mode
+kernel: 16-bit interrupt gates, PIT scheduler, ring-3 processes
+vt0: VGA text console
+sio0: COM1 at 0x3f8, 115200 baud, 8N1
+real memory  = 639 KiB conventional (BIOS)
+extended memory = 01024 KiB (BIOS, 24-bit address limit)
+vm0: process arenas mapped above 1 MiB
+isa0: ISA bus
+atpic0: cascaded 8259 PIC at 0x20 and 0xa0
+attimer0: 8254 PIT at 0x40, IRQ 0, 100 Hz
+proc: 4 shells and 8 worker slots
+atkbdc0: AT keyboard controller at 0x60 and 0x64
+ne0: NE2000 at 0x300, IPv4 10.0.2.15, telnet port 23
+inetd: ftp/tcp 21, telnet/tcp 23, tftp/udp 69
+rootfs: CF partition, read-only files loaded on demand
+disk0: CF snapshots mounted on /tmp and homes
+init: starting /bin/sh on ttyv0
+Welcome to 286BSD/i286. Type help for commands.
+at286% uname -a
+286BSD at286 1.64 286BSD 1.64 #0: AT GENERIC i286
+at286% whoami
+root
+at286% pwd
+/root
+at286% ls -la
+drwxr-xr-x  0 .
+drwxr-xr-x  0 ..
+-r--r--r--  2799 README
+-r--r--r--  95 hello.c
+-rw-r--r--  34 rc
+at286% meminfo
+Conventional memory: 639 KiB
+Extended memory:     1024 KiB
+Process arenas:      271 KiB extended
+at286% mount
+cfroot on / (read-only)
+ramfs on /tmp (shared, CF snapshots)
+ramfs on /root and /home (private, CF snapshots)
+spoolfs on /spool (shared, CF)
+at286% ifconfig ne0
+ne0: flags=43<UP,BROADCAST,RUNNING>
+        inet 10.0.2.15 netmask 0xffffff00
+        ether 52:54:00:12:34:56
+at286% inetd
+telnet on
+ftp on
+http on
+tftp on
+at286% top -b
+up 0 seconds, 1 users
+1 processes: 1 running
+Mem: 61K resident, 271K process arenas, 1663K BIOS
+
+  PID USERNAME STATE    SIZE    RES    TIME  CPU COMMAND
+    1 root     RUN     61K    61K    0:00   0% /bin/sh
+at286% man 1 ls | head -n 8
+LS(1)                     286BSD Commands                     LS(1)
+
+NAME
+     ls - list directory contents
+
+SYNOPSIS
+     ls [-1ACFadlr] [path]
+
+at286% grep /bin/sh /etc/passwd | sort | head -n 4
+games:*:7:13:Games:/home/games:/bin/sh
+guest:*:1000:1000:Guest:/home/guest:/bin/sh
+operator:*:2:5:System Operator:/home/operator:/bin/sh
+root:*:0:0:Charlie &:/root:/bin/sh
+at286% mkdir /spool/www
+at286% write /spool/www/index.html <p>Hello from 286BSD on the 80286.</p>
+at286% cat /spool/www/index.html
+<p>Hello from 286BSD on the 80286.</p>
+at286%
+
+2. HTTP request and response
+
+> GET / HTTP/1.0
+
+HTTP/1.0 200 OK
+Content-Type: text/html
+Content-Length: 40
+Connection: close
+
+<p>Hello from 286BSD on the 80286.</p>
+
+3. Remote Telnet login, native C compiler, and ed
+
+286BSD/i286 (at286) /dev/ttyp0
+login: guest
+Welcome to 286BSD/i286. Type help for commands.
+at286% id
+uid=1000(guest) gid=1000(guest)
+at286% pwd
+/home/guest
+at286% who
+root	ttyv0	0s after boot
+guest	ttyp0	0s after boot
+at286% ls -la
+drwxr-xr-x  0 .
+drwxr-xr-x  0 ..
+-r--r--r--  447 README
+-r--r--r--  100 hello.c
+at286% cat hello.c
+#include <stdio.h>
+
+int main(void)
+{
+    puts("Hello from the guest home.");
+    return 0;
+}
+at286% cc -o hello hello.c
+cc: wrote hello
+at286% size hello
+text data bss file
+22 27 0  hello
+at286% ./hello
+Hello from the guest home.
+at286% echo $?
+0
+at286% ed notes
+* a
+First note from the remote console.
+.
+* 1p
+First note from the remote console.
+* wq
+37
+at286% cat notes
+First note from the remote console.
+at286%
+
+4. Build from the serial console
+
+The guest compiles its utilities, links the boot image, and assembles
+the whole image from the lowered build records on the CF disk.
+
+at286% cd /usr/src
+at286% make world
+cc: wrote /tmp/hello
+cc: wrote /tmp/status
+cc: wrote /tmp/true
+cc: wrote /tmp/false
+cc: wrote /tmp/fact
+Built userland targets
+Linked /usr/obj/286BSD.COM
+at286% /tmp/hello
+Hello from the 286BSD source tree.
+at286% /tmp/fact
+at286% echo $?
+120
+at286% file /usr/obj/286BSD.COM
+/usr/obj/286BSD.COM: DOS COM executable, 286BSD kernel
+at286% cksum /usr/obj/286BSD.COM
+4117063358 57264 /usr/obj/286BSD.COM
+at286% make bootstrap
+Assembled /usr/obj/FULL286.COM from lowered source: 57264 bytes
+at286% cksum /usr/obj/FULL286.COM
+4117063358 57264 /usr/obj/FULL286.COM
+at286%

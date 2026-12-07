@@ -1,0 +1,23 @@
+MAN(1)                    286BSD Commands                    MAN(1)
+
+NAME
+     man, apropos, whatis - display and search manual pages
+
+SYNOPSIS
+     man [section] page
+     man -f name
+     man -k keyword
+     whatis name
+     apropos keyword
+
+DESCRIPTION
+     man opens a manual page. If no section is given, man starts in
+     section 1 and tries other sections in order.
+
+     apropos and man -k search the names and descriptions of installed
+     pages. Quote a phrase containing spaces. whatis and man -f match
+     a complete name. Searches ignore case. A search returns status 1
+     when it finds no entries or 2 for invalid arguments.
+
+     srcmount makes additional FreeBSD 2.2.8 reference pages available
+     to man. The index describes the installed 286BSD pages.

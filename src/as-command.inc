@@ -1,0 +1,48 @@
+%ifdef CF_COMMAND_OVERLAYS
+overlay_as:
+%else
+cmd_as:
+%endif
+    cmp word [si], 0x6f2d
+    je .program
+    call assemble_clock
+    jc .failed
+    mov ax, [U(asm_cursor)]
+    sub ax, U(asm_output)
+    call print_number
+    say assembled_msg
+    mov si, U(asm_output)
+    mov cx, [U(asm_cursor)]
+    sub cx, si
+    jmp dump_bytes
+.program:
+%ifdef CF_COMMAND_OVERLAYS
+    jmp overlay_as_program
+%else
+    cmp byte [si+2], ' '
+    jne .usage
+    add si, 2
+    call skip_spaces
+    call split_argument
+    jc .usage
+    mov [U(cc_output)], si
+    mov si, bx
+    call skip_spaces
+    call assemble_clock
+    jc .failed
+    mov bx, U(asm_output)
+    mov ax, [U(asm_cursor)]
+    sub ax, bx
+    xor cx, cx
+    mov dx, U(asm_written)
+    jmp save_native_program
+.usage:
+    say asm_usage
+%endif
+.failed:
+    mov ax, 1
+    ret
+
+asm_usage db "usage: as [-o PATH] SOURCE",13,10,0
+asm_written db "as: wrote ",0
+assembled_msg db " bytes assembled",13,10,0

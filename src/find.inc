@@ -1,0 +1,420 @@
+; Walk the canonical paths already held by the ROM, RAM, and source volumes.
+%macro find_kind 1
+%ifdef CF_COMMAND_OVERLAYS
+    mov dl, %1
+%endif
+%endmacro
+
+cmd_find:
+    mov word [U(find_pattern)], 0
+%ifdef CF_COMMAND_OVERLAYS
+    mov byte [U(find_type)], 0
+    cmp byte [si], 0
+    je .path
+    call shell_path_word
+    jc .usage
+    push dx
+.options:
+    cmp byte [si], 0
+    je .pattern_end
+    call shell_path_word
+    jc .bad_option
+    push si
+    mov si, dx
+    mov di, U(find_name_option)
+    call same
+    je .name_option
+    mov di, U(find_type_option)
+    call same
+    je .type_option
+    mov di, U(find_print_option)
+    call same
+    pop si
+    jne .bad_option
+    jmp .options
+.name_option:
+    pop si
+    cmp word [U(find_pattern)], 0
+    jne .bad_option
+    call shell_path_word
+    jc .bad_option
+    mov [U(find_pattern)], dx
+    jmp .options
+.type_option:
+    pop si
+    cmp byte [U(find_type)], 0
+    jne .bad_option
+    call shell_path_word
+    jc .bad_option
+    mov bx, dx
+    mov ax, [bx]
+    mov dl, FS_DIR
+    cmp ax, 'd'
+    je .type
+    mov dl, FS_TEXT
+    cmp ax, 'f'
+    je .type
+    mov dl, FS_DEVICE
+    cmp ax, 'c'
+    jne .bad_option
+.type:
+    mov [U(find_type)], dl
+    jmp .options
+%else
+    call split_argument
+    jc .path
+    push si
+    mov si, bx
+    call skip_spaces
+    mov bx, U(find_name_option)
+    call asm_prefix
+    jc .bad_option
+    call skip_spaces
+    cmp byte [si], 0
+    je .bad_option
+    mov [U(find_pattern)], si
+    call split_argument
+    jc .pattern_end
+    mov si, bx
+    call skip_spaces
+    cmp byte [si], 0
+    jne .bad_option
+%endif
+.pattern_end:
+    pop si
+.path:
+    call resolve_path
+    jc file_error
+    mov [U(find_root)], si
+%ifdef CF_ROOT
+    call spool_stat
+    jc .ordinary
+    test ax, ax
+    jz find_spool_walk
+    find_kind FS_TEXT
+    jmp .single
+.ordinary:
+%endif
+%ifdef CF_COMMAND_OVERLAYS
+    call fat_stat
+    jnc find_fat_walk
+%endif
+    call lookup_directory
+    jnc .directory
+    call lookup_system
+%ifdef CF_COMMAND_OVERLAYS
+    jc .ram_lookup
+    system_kind di
+    jmp .single
+.ram_lookup:
+    call lookup_ram
+    jc .source_lookup
+    find_kind [di+FILE_KIND]
+    jmp .single
+.source_lookup:
+%else
+    jnc .single
+    call lookup_ram
+    jnc .single
+%endif
+    call source_find
+    jc file_error
+    find_kind [U(src_record)]
+.single:
+    call find_print
+    jmp ok
+.directory:
+    find_kind FS_DIR
+    call find_print
+    mov bx, U(system_files)
+.rom:
+    mov si, [bx]
+    test si, si
+    jz .ram_start
+%ifdef CF_COMMAND_OVERLAYS
+    system_path si
+    system_kind bx
+%endif
+    call find_child
+%ifdef CF_COMMAND_OVERLAYS
+    call next_system_entry
+%else
+    add bx, 8
+%endif
+    jmp .rom
+.ram_start:
+    mov bx, U(files)
+.ram:
+    mov si, bx
+    cmp byte [si], 0
+    je .next_record
+    find_kind [bx+FILE_KIND]
+    call find_child
+.next_record:
+    add bx, FILE_SIZE
+    cmp bx, U(files_end)
+    jb .ram
+    xor bx, bx
+.disk:
+    call source_entry
+    jc ok
+    mov si, U(src_record)+1
+    call lookup_system
+    jnc .next_source
+    find_kind [U(src_record)]
+    call find_child
+.next_source:
+    inc bx
+    jmp .disk
+.bad_option:
+    pop si
+.usage:
+    say find_usage
+    mov ax, 1
+    ret
+
+%ifdef CF_ROOT
+find_spool_walk:
+    find_kind FS_DIR
+    call find_print
+    xor bx, bx
+.next:
+    call find_spool_entry
+    jnz file_error
+    cmp byte [U(src_record)], 0
+    je .advance
+%ifdef CF_COMMAND_OVERLAYS
+    mov dl, FS_TEXT
+    test byte [U(src_record)+SPOOL_PARENT_SLOT], SPOOL_DIR
+    jz .entry_type
+    mov dl, FS_DIR
+.entry_type:
+    push dx
+%endif
+    push bx
+    call find_spool_path
+    pop bx
+%ifdef CF_COMMAND_OVERLAYS
+    pop dx
+%endif
+    jc .advance
+    call find_child
+.advance:
+    inc bx
+    cmp bx, SPOOL_COUNT
+    jb .next
+    jmp ok
+
+; Follow the parent slots, placing each name before the previous one.
+; The pathname limit also bounds the walk if the directory is damaged.
+find_spool_path:
+    mov di, U(root_buffer_a)+FILE_NAME-1
+    mov byte [di], 0
+.component:
+    mov si, U(src_record)
+.end:
+    cmp byte [si], 0
+    je .copy
+    inc si
+    jmp .end
+.copy:
+    cmp si, U(src_record)
+    je .slash
+    dec si
+    dec di
+    cmp di, U(root_buffer_a)+7
+    jb .bad
+    mov al, [si]
+    mov [di], al
+    jmp .copy
+.slash:
+    dec di
+    mov byte [di], '/'
+    xor bx, bx
+    mov bl, [U(src_record)+SPOOL_PARENT_SLOT]
+    and bl, SPOOL_SLOT_MASK
+    jz .root
+    test bl, 7
+    jz .bad
+    mov ax, bx
+    shr ax, 3
+    sub bx, ax
+    dec bx
+    push word [U(src_record)+SPOOL_PARENT_ID]
+    call find_spool_entry
+    pop dx
+    jnz .bad
+    cmp byte [U(src_record)], 0
+    je .bad
+    test byte [U(src_record)+SPOOL_PARENT_SLOT], SPOOL_DIR
+    jz .bad
+    cmp dx, [U(src_record)+SPOOL_ID]
+    jne .bad
+    jmp .component
+.root:
+    cmp word [U(src_record)+SPOOL_PARENT_ID], 0
+    jne .bad
+    sub di, 6
+    push di
+    mov si, U(spool_root_path)
+    mov cx, 6
+    rep movsb
+    pop si
+    clc
+    ret
+.bad:
+    stc
+    ret
+
+find_spool_entry:
+    mov dx, U(src_record)
+    mov cx, 1
+    sys SYS_SPOOL_DIRECTORY
+    test ax, ax
+    ret
+%endif
+
+%ifdef CF_COMMAND_OVERLAYS
+find_fat_walk:
+    mov dl, al
+    call find_print
+    cmp ax, FS_DIR
+    jne ok
+    mov bp, si
+.end:
+    cmp byte [ds:bp], 0
+    je .ready
+    inc bp
+    jmp .end
+.ready:
+    call fat_rewind
+    call find_fat_children
+    jnc ok
+    say find_fat_error
+    mov ax, 1
+    ret
+
+; BP locates the end of the parent path. The path limit also bounds depth.
+find_fat_children:
+.next:
+    xor cx, cx
+    call fat_dir_step
+    test ax, ax
+    jz .done
+    cmp ax, -1
+    je .error
+    mov dx, ax
+    mov di, si
+    xor al, al
+    mov cx, FILE_NAME
+    repne scasb
+    mov ax, di
+    sub ax, U(fat_short_name)
+    add ax, bp
+    cmp ax, U(path_buf)+FILE_NAME
+    jae .error
+    mov di, bp
+    mov al, '/'
+    stosb
+    call copy_string
+    mov si, U(path_buf)
+    call find_print
+    cmp dl, FS_DIR
+    jne .parent
+    cmp bx, 2
+    jb .error
+    push bp
+    push word [U(fat_cluster)]
+    push word [U(fat_block_index)]
+    push word [U(fat_block_index)+2]
+    lea bp, [di-1]
+    mov [U(fat_cluster)], bx
+    call fat_rewind
+    call find_fat_children
+    pop word [U(fat_block_index)+2]
+    pop word [U(fat_block_index)]
+    pop word [U(fat_cluster)]
+    pop bp
+    jc .error
+.parent:
+    mov byte [ds:bp], 0
+    jmp .next
+.error:
+    stc
+    ret
+.done:
+    clc
+    ret
+
+find_fat_error db "find: FAT directory read failed or path too long",13,10,0
+%endif
+
+find_child:
+    push si
+    mov di, [U(find_root)]
+    call match_child
+    pop si
+    jc find_skip
+
+find_print:
+    pusha
+    push si
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(find_type)], 0
+    je .name
+    cmp dl, FS_DIR
+    je .typed
+    cmp dl, FS_DEVICE
+    je .typed
+    mov dl, FS_TEXT
+.typed:
+    cmp dl, [U(find_type)]
+    jne .filtered
+.name:
+%endif
+    cmp word [U(find_pattern)], 0
+    je .show
+    mov di, si
+.basename:
+    lodsb
+    test al, al
+    jz .match
+    cmp al, '/'
+    jne .basename
+    mov di, si
+    jmp .basename
+.match:
+    mov si, di
+    mov di, [U(find_pattern)]
+    call shell_glob_match
+    jc .filtered
+.show:
+    pop si
+    call print
+    say newline
+    popa
+    ret
+.filtered:
+    pop si
+    popa
+find_skip:
+    ret
+
+; Match a single component with '*' and '?'. Backtrack from the latest '*'.
+%ifndef CF_COMMAND_OVERLAYS
+%include "glob.inc"
+%endif
+
+find_root dw 0
+find_pattern dw 0
+%ifdef CF_COMMAND_OVERLAYS
+find_type db 0
+find_name_option db "-name",0
+find_type_option db "-type",0
+find_print_option db "-print",0
+find_usage db "usage: find [PATH [-name PATTERN] [-type f|d|c] [-print]]",13,10,0
+%else
+find_name_option db "-name ",0
+find_usage db "usage: find [PATH [-name PATTERN]]",13,10,0
+%endif
+%unmacro find_kind 1

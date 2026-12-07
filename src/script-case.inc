@@ -1,0 +1,212 @@
+case_open:
+    cmp byte [U(script_case_open)], 0
+    jne script_conditional_error
+    cmp bx, 2*IF_LIMIT
+    jae script_conditional_error
+    mov al, IF_CASE | IF_CASE_PATTERN | IF_SKIP
+    test bx, bx
+    jz .expand
+    test byte [U(script_arms)+bx-2], IF_EXPECT_THEN
+    jnz script_conditional_error
+    test byte [U(script_arms)+bx-2], IF_SKIP
+    jz .expand
+    or al, IF_OUTER
+    push ax
+    jmp .subject
+.expand:
+    push ax
+    call shell_expand
+    jc .failed
+    mov si, U(shell_expanded)
+.subject:
+    call case_read_subject
+    pop ax
+    jc script_conditional_error
+    mov bx, [U(script_depth)]
+    mov [U(script_arms)+bx], al
+    mov word [U(script_results)+bx], 0
+    add word [U(script_depth)], 2
+    inc byte [U(script_case_open)]
+    jmp control_handled
+.failed:
+    pop ax
+    jmp script_conditional_error
+
+; Decode a case subject, including a quoted empty argument.
+case_read_subject:
+    mov di, U(script_case_value)
+    xor dx, dx
+.byte:
+    call shell_arg_byte
+    jc .done
+    jz .end
+    cmp di, U(script_case_value)+FILE_NAME-1
+    jae .invalid
+    stosb
+    jmp .byte
+.end:
+    mov byte [di], 0
+    call skip_spaces
+    cmp word [si], 'in'
+    jne .invalid
+    add si, 2
+    call skip_spaces
+    cmp byte [si], 0
+    jne .invalid
+    clc
+.done:
+    ret
+.invalid:
+    stc
+    ret
+
+case_pattern_line:
+    push si
+    mov bx, U(control_word_esac)
+    call asm_prefix
+    jc .pattern
+    cmp byte [si], ' '
+    ja .pattern
+    add sp, 2
+    call skip_spaces
+    mov bx, [U(script_depth)]
+    jmp case_close
+.pattern:
+    pop si
+    mov byte [U(case_matched)], 0
+.alternative:
+    call skip_spaces
+    mov di, si
+.byte:
+    lodsb
+    cmp al, '|'
+    je .delimiter
+    cmp al, ')'
+    je .delimiter
+    cmp al, ' '
+    ja .byte
+    test al, al
+    jz script_conditional_error
+    lea bx, [si-1]
+    call skip_spaces
+    lodsb
+    jmp .separator
+.delimiter:
+    lea bx, [si-1]
+.separator:
+    cmp bx, di
+    je script_conditional_error
+    cmp al, '|'
+    je .match
+    cmp al, ')'
+    jne script_conditional_error
+.match:
+    mov byte [bx], 0
+    push ax
+    push si
+    mov si, U(script_case_value)
+    call shell_glob_match
+    pop si
+    pop ax
+    jc .next
+    inc byte [U(case_matched)]
+.next:
+    cmp al, '|'
+    je .alternative
+    call skip_spaces
+    mov bx, [U(script_depth)]
+    and byte [U(script_arms)+bx-2], ~IF_CASE_PATTERN
+    test byte [U(script_arms)+bx-2], IF_TAKEN | IF_OUTER
+    jnz .body
+    cmp byte [U(case_matched)], 0
+    je .body
+    and byte [U(script_arms)+bx-2], ~IF_SKIP
+    or byte [U(script_arms)+bx-2], IF_TAKEN
+.body:
+    cmp byte [si], 0
+    je control_handled
+
+; Return 5 for an inline command or 6 when it ends the arm.
+case_inline_body:
+    push si
+    mov di, si
+    xor dx, dx
+.byte:
+    lodsb
+    test al, al
+    jz .end
+    cmp al, dl
+    je .close
+    cmp dl, 39
+    je .keep
+    cmp al, 92
+    je .escaped
+    test dl, dl
+    jnz .keep
+    cmp al, 39
+    je .open
+    cmp al, '"'
+    je .open
+    cmp al, ' '
+    jbe .byte
+    cmp al, ';'
+    jne .keep
+    cmp byte [si], ';'
+    jne .keep
+    inc si
+    call skip_spaces
+    cmp byte [si], 0
+    jne .bad
+    mov byte [di], 0
+    pop si
+    mov ax, 6
+    ret
+.escaped:
+    lodsb
+    test al, al
+    jz .bad
+    jmp .keep
+.close:
+    xor al, al
+.open:
+    mov dl, al
+.keep:
+    mov di, si
+    jmp .byte
+.end:
+    test dl, dl
+    jnz .bad
+    pop si
+    mov ax, 5
+    ret
+.bad:
+    pop si
+    jmp script_conditional_error
+
+case_arm_end:
+    call case_at_end
+    jc script_conditional_error
+    or byte [U(script_arms)+bx-2], IF_CASE_PATTERN | IF_SKIP
+    jmp control_handled
+
+case_close:
+    call case_at_end
+    jc script_conditional_error
+    mov byte [U(script_case_open)], 0
+    mov dl, [U(script_arms)+bx-2]
+    jmp control_pop
+
+case_at_end:
+    cmp byte [si], 0
+    jne .bad
+    test bx, bx
+    jz .bad
+    test byte [U(script_arms)+bx-2], IF_CASE
+    jz .bad
+    clc
+    ret
+.bad:
+    stc
+    ret
+
+case_matched db 0

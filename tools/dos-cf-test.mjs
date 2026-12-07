@@ -1,0 +1,245 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import {
+  closeSync, copyFileSync, ftruncateSync, mkdtempSync, openSync,
+  readFileSync, rmSync, writeFileSync, writeSync,
+} from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as pause } from 'node:timers/promises';
+import { sectorBytes, shellLba, spoolLba } from './cf-layout.mjs';
+
+const [, , freedos, qemu = 'qemu-system-i386', network = '0'] = process.argv;
+assert.ok(freedos, 'Pass the FreeDOS boot floppy image');
+assert.ok(network === '0' || network === '1', 'Network mode must be 0 or 1');
+const net = network === '1';
+const scratch = mkdtempSync(join(tmpdir(), '286bsd-dos-cf-'));
+const disk = join(scratch, 'disk.img');
+const floppy = join(scratch, 'setup.img');
+const imageName = net ? '286NET.IMG' : '286BSD.IMG';
+const loaderName = net ? '286NET.COM' : '286DOS.COM';
+const image = join(scratch, imageName);
+const loader = net ? 'build/286BSDCF-SPLIT.COM' : 'build/286ATVTCF-SPLIT.COM';
+const listing = net ? 'build/kernel-cf-split.lst' : 'build/kernel-at-vt-cf-split.lst';
+const shell = net ? 'build/shell-cf-split.bin' : 'build/shell-at-cf-split.bin';
+const partitionStart = 63;
+const sectors = 128 * 16 * 63;
+const dosOffset = partitionStart * sectorBytes;
+const fatImage = disk + '@@' + dosOffset;
+const prompt = 'at286% ';
+let httpPort;
+
+function run(program, args) {
+  execFileSync(program, args, { stdio: ['ignore', 'inherit', 'inherit'] });
+}
+
+function textFile(name, lines) {
+  const file = join(scratch, name);
+  writeFileSync(file, lines.join('\r\n') + '\r\n');
+  return file;
+}
+
+async function availablePort() {
+  const listener = createServer().listen(0, '127.0.0.1');
+  await once(listener, 'listening');
+  const port = listener.address().port;
+  const closed = once(listener, 'close');
+  listener.close();
+  await closed;
+  return port;
+}
+
+async function checkHttp() {
+  const response = await fetch('http://127.0.0.1:' + httpPort + '/',
+    { signal: AbortSignal.timeout(10000) });
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), '286BSD HTTP on DOS CompactFlash\r\n');
+}
+
+async function boot(stage, check, ram = '1M') {
+  const args = [
+    '-machine', 'isapc', '-cpu', '486', '-m', ram, '-no-reboot',
+    '-display', 'none', '-monitor', 'none', '-serial', 'stdio',
+    '-drive', 'file=' + disk + ',if=ide,format=raw', '-boot', stage ? 'a' : 'c',
+  ];
+  if (stage) args.push('-drive', 'file=' + floppy + ',if=floppy,format=raw');
+  else if (net) args.push('-device', 'ne2k_isa,netdev=lan', '-netdev',
+    'user,id=lan,hostfwd=tcp:127.0.0.1:' + httpPort + '-:80');
+  const child = spawn(qemu, args, { stdio: ['pipe', 'pipe', 'inherit'] });
+  const closed = once(child, 'close');
+  let output = '';
+  child.stdout.setEncoding('latin1');
+  child.stdout.on('data', (chunk) => { output += chunk; });
+  async function expect(fragment, waitForPrompt = true) {
+    const deadline = Date.now() + 12000;
+    while (Date.now() < deadline && child.exitCode === null) {
+      if (output.includes(fragment) && (!waitForPrompt || output.endsWith(prompt))) return output;
+      await pause(20);
+    }
+    throw new Error('Waiting for ' + JSON.stringify(fragment) + ': ' + output.slice(-1600));
+  }
+  try {
+    await check(expect, async (line, result, waitForPrompt = true) => {
+      output = '';
+      child.stdin.write(line + '\r');
+      return expect(result, waitForPrompt);
+    });
+  } finally {
+    child.kill();
+    await closed;
+  }
+}
+
+function formatDisk() {
+  const mbr = Buffer.alloc(sectorBytes);
+  mbr.set([0x80, 1, 1, 0, 0x0e, 15, 63, 127], 446);
+  mbr.writeUInt32LE(partitionStart, 454);
+  mbr.writeUInt32LE(sectors - partitionStart, 458);
+  mbr.writeUInt16LE(0xaa55, 510);
+  const fd = openSync(disk, 'wx');
+  try {
+    ftruncateSync(fd, sectors * sectorBytes);
+    writeSync(fd, mbr);
+  } finally {
+    closeSync(fd);
+  }
+  run('mformat', ['-i', fatImage, '-T', String(sectors - partitionStart),
+    '-h', '16', '-s', '63', '-c', '4', '-H', String(partitionStart), '::']);
+}
+
+function fragmentImage() {
+  const bytes = readFileSync(disk);
+  const reserved = bytes.readUInt16LE(dosOffset + 14);
+  const tables = bytes[dosOffset + 16];
+  const tablesBytes = bytes.readUInt16LE(dosOffset + 22) * sectorBytes;
+  const firstTable = dosOffset + reserved * sectorBytes;
+  const entries = bytes.readUInt16LE(dosOffset + 17);
+  const root = firstTable + tables * tablesBytes;
+  const data = root + 32 * entries;
+  const clusterSectors = bytes[dosOffset + 13];
+  const clusterBytes = clusterSectors * sectorBytes;
+  const storage = (cluster) => data + (cluster - 2) * clusterBytes;
+  const link = (cluster) => bytes.readUInt16LE(firstTable + 2 * cluster);
+  function setLink(cluster, next) {
+    for (let table = 0; table < tables; table++) {
+      bytes.writeUInt16LE(next, firstTable + table * tablesBytes + 2 * cluster);
+    }
+  }
+  let entry = root;
+  const shortName = imageName.replace('.', '  ');
+  while (entry < data && bytes.toString('ascii', entry, entry + 11) !== shortName) entry += 32;
+  assert.ok(entry < data, 'Missing ' + imageName + ' directory entry');
+  let cluster = bytes.readUInt16LE(entry + 26);
+  const chain = [];
+  while (cluster > 1 && cluster < 0xfff0) {
+    chain.push(cluster);
+    cluster = link(cluster);
+    assert.ok(chain.length <= 12288 / clusterSectors, 'Cyclic fixture image chain');
+  }
+  assert.ok(cluster >= 0xfff8);
+  assert.equal(chain.length * clusterBytes, readFileSync(image).length);
+  let free = Math.floor((bytes.length - data) / clusterBytes) + 1;
+  let spoolFragment;
+  for (const lba of [shellLba + 8, spoolLba + 5]) {
+    const index = Math.floor(lba / clusterSectors);
+    const old = chain[index];
+    while (link(free) !== 0) free--;
+    assert.ok(storage(free) / sectorBytes >= 0x10000, 'Expected a high LBA');
+    bytes.copy(bytes, storage(free), storage(old), storage(old) + clusterBytes);
+    setLink(chain[index - 1], free);
+    setLink(free, link(old));
+    setLink(old, 0);
+    chain[index] = free;
+    spoolFragment = storage(free);
+    free--;
+  }
+  writeFileSync(disk, bytes);
+  return { bytes, clusterBytes, storage, chain, spoolFragment, setLink };
+}
+
+try {
+  if (net) httpPort = await availablePort();
+  formatDisk();
+  copyFileSync(freedos, floppy);
+  const command = join(scratch, 'COMMAND.COM');
+  run('mcopy', ['-i', floppy, '::FREEDOS/BIN/COMMAND.COM', command]);
+  const config = textFile('FDCONFIG.SYS', [
+    'SHELL=\\FREEDOS\\BIN\\COMMAND.COM \\FREEDOS\\BIN /E:2048 /P=\\FDAUTO.BAT',
+  ]);
+  const setup = textFile('FDAUTO.BAT', [
+    '@echo off', 'CTTY COM1', 'A:\\FREEDOS\\BIN\\FDISK.EXE /MBR',
+    'A:\\FREEDOS\\BIN\\SYS.COM A: C:', 'echo DOS SETUP COMPLETE',
+  ]);
+  run('mcopy', ['-o', '-i', floppy, command, config, setup, '::']);
+  await boot(true, async (expect) => {
+    await expect('System transferred.', false);
+    await expect('DOS SETUP COMPLETE', false);
+  });
+  run(process.execPath, ['tools/mkbuilddisk.mjs', '--cf-wide', image, loader, listing, shell]);
+  const startup = textFile('AUTOEXEC.BAT', [
+    '@echo off', 'CTTY COM1', 'echo FREEDOS BOOTED FROM CF',
+    'C:\\' + loaderName + ' /B:12345', 'C:\\' + loaderName + ' /B:9600',
+  ]);
+  const neighbor = textFile('NEIGHBOR.TXT', ['DOS file outside the BSD image']);
+  run('mcopy', ['-i', fatImage, loader, '::' + loaderName]);
+  run('mcopy', ['-i', fatImage, startup, neighbor, image, '::']);
+  const baseline = fragmentImage();
+  const pattern = 'hello-from-the-dos-cf-image';
+  await boot(false, async (expect, commandLine) => {
+    await expect('FREEDOS BOOTED FROM CF');
+    await expect('Use /B:RATE');
+    await expect('sio0: COM1 at 0x3f8, 9600 baud, 8N1');
+    await expect('rootfs: ' + imageName + ' on DOS CF');
+    await commandLine('stty speed', '\r\n9600 baud (COM1, 8N1)\r\n');
+    await commandLine('head -n 1 /dos/NEIGHBOR.TXT', '\r\nDOS file outside the BSD image\r\n');
+    await commandLine('df', '/spool                0           112');
+    await commandLine('write /spool/message ' + pattern, prompt);
+    for (let index = 0; index < 23; index++) {
+      await commandLine('append /spool/message ' + pattern.repeat(4), prompt);
+    }
+    await commandLine('mkdir /spool/demo', prompt);
+    await commandLine('cc -o /spool/demo/hello hello.c', 'cc: wrote /spool/demo/hello');
+    await commandLine('/spool/demo/hello', '\r\nHello from the 80286.\r\n');
+    const loaderChecksum = execFileSync('cksum', [loader], { encoding: 'utf8' })
+      .trim().split(/\s+/, 2).join(' ');
+    await commandLine('make bootstrap', 'Assembled /usr/obj/FULL286.COM');
+    await commandLine('cksum /usr/obj/FULL286.COM', '\r\n' + loaderChecksum + ' /usr/obj/FULL286.COM\r\n');
+    if (net) {
+      await commandLine('mkdir /spool/www', prompt);
+      await commandLine('write /spool/www/index.html 286BSD HTTP on DOS CompactFlash', prompt);
+      await checkHttp();
+    }
+    await commandLine('halt', 'System halted', false);
+  }, '2M');
+  await boot(false, async (expect, commandLine) => {
+    await expect('rootfs: ' + imageName + ' on DOS CF');
+    await commandLine('head -n 1 /spool/message', '\r\n' + pattern + '\r\n');
+    await commandLine('tail -n 1 /spool/message', '\r\n' + pattern.repeat(4) + '\r\n');
+    await commandLine('/spool/demo/hello', '\r\nHello from the 80286.\r\n');
+    if (net) await checkHttp();
+    await commandLine('halt', 'System halted', false);
+  });
+  const result = readFileSync(disk);
+  const { spoolFragment, clusterBytes } = baseline;
+  assert.notDeepEqual(result.subarray(spoolFragment, spoolFragment + clusterBytes),
+    baseline.bytes.subarray(spoolFragment, spoolFragment + clusterBytes));
+  for (const cluster of baseline.chain) {
+    const offset = baseline.storage(cluster);
+    baseline.bytes.copy(result, offset, offset, offset + baseline.clusterBytes);
+  }
+  assert.ok(result.equals(baseline.bytes), 'Boot or write modified DOS sectors outside ' + imageName);
+  console.log('Passed: FreeDOS boots from CF alone, mounts DOS files, and preserves writes in a fragmented ' + imageName + ' across reboot.');
+  if (net) console.log('Passed: NE2000 HTTP serves the CF page before and after reboot.');
+  baseline.setLink(baseline.chain[0], baseline.chain[0]);
+  writeFileSync(disk, baseline.bytes);
+  await boot(false, async (expect) => {
+    await expect('rootfs: matching CF root data unavailable', false);
+    await expect('CF shell unavailable.', false);
+  });
+  assert.ok(readFileSync(disk).equals(baseline.bytes), 'Rejected image caused a write');
+  console.log('Passed: a cyclic DOS image chain is rejected without a write.');
+} finally {
+  rmSync(scratch, { recursive: true });
+}

@@ -1,0 +1,460 @@
+; Read-only source volume on the marked disk or staged by DOS. Cache one
+; index sector in conventional memory and read record data on demand.
+%define SRCFS_LBA 1536
+%define SRCFS_EXTRA_LBA 1152
+%define SRCFS_MAX 1024
+
+proc_src_mount:
+%ifdef CF_COMMAND_OVERLAYS
+    inc word [src_generation]
+%endif
+    mov word [src_count], 0
+    mov word [src_cache_lba], 0
+    mov byte [src_from_dos], 0
+    cmp word [dos_tree_length], 0
+    je .disk
+    mov byte [src_from_dos], 1
+    jmp .header
+.disk:
+    call media_verify_disk
+    jc syscall.invalid
+.header:
+    mov di, swap_sector
+    mov dx, SRCFS_LBA
+    mov cx, 1
+    mov al, 0x20
+    call src_transfer
+    jc syscall.invalid
+    mov si, src_magic
+    mov di, swap_sector
+    mov cx, src_magic_end-src_magic-1
+    repe cmpsb
+    jne syscall.invalid
+    cmp byte [di+1], 0
+    jne syscall.invalid
+    and byte [swap_sector+26], ~SRC_PACKED
+    cmp byte [di], '1'
+    je .layout
+%ifdef CF_ROOT
+    cmp byte [di], '2'
+    jne syscall.invalid
+    cmp byte [src_from_dos], 0
+    jne syscall.invalid
+    or byte [swap_sector+26], SRC_PACKED
+%else
+    jmp syscall.invalid
+%endif
+.layout:
+    cmp byte [src_from_dos], 0
+    je .records
+    mov ax, [dos_tree_length]
+    shr ax, 9
+    mov dx, [dos_tree2_length]
+    shr dx, 9
+    add ax, dx
+    cmp ax, [swap_sector+24]
+    jb syscall.invalid
+.records:
+    mov cx, [swap_sector+20]
+    test cx, cx
+    jz syscall.invalid
+    cmp cx, SRCFS_MAX
+    ja syscall.invalid
+    mov bx, cx
+    add cx, 7
+    shr cx, 3                 ; eight 64-byte records per sector
+    mov dx, SRCFS_LBA+1
+    mov ax, dx
+    add ax, cx
+    cmp ax, [swap_sector+22]
+    jne syscall.invalid
+    mov [src_first], ax
+    mov al, [swap_sector+26]
+    mov [src_flags], al
+    mov ax, bx
+    mov [src_count], ax
+    jmp sys_return
+
+proc_src_entry:
+    mov di, [bp+F_DX]
+    mov ax, [user_sizes+bx]
+    sub ax, SRC_RECORD
+    cmp di, ax
+    ja syscall.invalid
+    mov si, [bp+F_BX]
+    cmp si, SRC_LOOKUP
+    je .lookup
+    cmp si, [src_count]
+    jae syscall.invalid
+    call src_record_address
+    jc syscall.invalid
+.copy:
+    mov ax, es
+    mov es, [user_alias+bx]
+    push ds
+    mov ds, ax
+    mov cx, SRC_RECORD
+    rep movsb
+    pop ds
+    mov byte [es:di-SRC_RECORD+SRC_LENGTH-1], 0
+    xor ax, ax
+    jmp sys_return
+.lookup:
+    mov es, [user_alias+bx]
+    mov dx, [user_sizes+bx]
+    mov si, [bp+F_SI]
+    mov di, vfs_input
+    call copy_user_path
+    jc syscall.invalid
+    mov si, vfs_input
+    call src_lookup_record
+    jc syscall.invalid
+    mov [bp+F_BX], bx
+    mov bx, [current]
+    mov si, di
+    mov di, [bp+F_DX]
+    jmp .copy
+
+; Search for DS:SI. Return the ordinal in BX and record in ES:DI.
+; Older source images use the original linear search.
+src_lookup_record:
+    mov dx, [src_count]
+    test dx, dx
+    jz .missing
+    xor bx, bx
+    test byte [src_flags], SRC_SORTED
+    jz .legacy
+    xor cx, cx
+.search:
+    cmp cx, dx
+    jae .missing
+    mov bx, cx
+    add bx, dx
+    shr bx, 1
+    call .compare
+    je .match
+    jb .lower
+    lea cx, [bx+1]
+    jmp .search
+.lower:
+    mov dx, bx
+    jmp .search
+.legacy:
+    call .compare
+    je .match
+    inc bx
+    cmp bx, dx
+    jb .legacy
+.missing:
+    stc
+    ret
+.match:
+    test di, di
+    jz .missing
+    dec di
+    clc
+    ret
+.compare:
+    push si
+    mov si, bx
+    call src_record_address
+    mov di, si
+    pop si
+    jc .unreadable
+    inc di
+    jmp vfs_name_equal
+.unreadable:
+    xor di, di
+    ret
+
+proc_src_read:
+    mov si, [bp+F_BX]
+%ifdef CF_COMMAND_OVERLAYS
+    test si, SRC_ROOT_HANDLE
+    jnz proc_root_read.stream
+%endif
+    cmp si, [src_count]
+    jae syscall.invalid
+    mov cx, [bp+F_CX]
+    cmp cx, KERNEL_COPY_LIMIT
+    ja syscall.invalid
+    call src_record_address
+    jc syscall.invalid
+    cmp byte [es:si], FS_SOURCE
+    jne syscall.invalid
+    mov ax, [es:si+SRC_LENGTH]
+    sub ax, [bp+F_SI]
+    jc syscall.invalid
+    cmp cx, ax
+    jbe .length
+    mov cx, ax
+.length:
+    jcxz .empty
+%ifdef CF_ROOT
+    push cx
+    call src_extent_fields
+    pop cx
+    jc syscall.invalid
+    mov si, [bp+F_SI]
+    call src_advance
+    jc syscall.invalid
+%else
+    mov dx, [es:si+SRC_SECTOR]
+    cmp dx, [src_first]
+    jb syscall.invalid
+    mov ax, [bp+F_SI]
+    shr ax, 9
+    add dx, ax
+    jc syscall.invalid
+    cmp dx, 4096
+    jae syscall.invalid
+    mov si, [bp+F_SI]
+    and si, 511
+%endif
+    mov ax, 512
+    sub ax, si
+    cmp cx, ax
+    jbe .target
+    mov cx, ax
+.target:
+    mov di, [bp+F_DX]
+    mov ax, di
+    add ax, cx
+    jc syscall.invalid
+    cmp ax, [user_sizes+bx]
+    ja syscall.invalid
+    jcxz .empty
+    push bx
+    push cx
+    push di
+    push si
+    mov ax, KD
+    mov es, ax
+    mov di, swap_sector
+    mov cx, 1
+    mov al, 0x20
+    call src_transfer
+    pop si
+    pop di
+    pop cx
+    pop bx
+    jc syscall.invalid
+    mov es, [user_alias+bx]
+    add si, swap_sector
+    mov ax, cx
+    rep movsb
+    jmp sys_return
+.empty:
+    xor ax, ax
+    jmp sys_return
+
+%ifdef CF_ROOT
+; Decode ES:SI to DX first sector, DI offset within it, and CX length.
+src_extent_fields:
+    mov dx, [es:si+SRC_SECTOR]
+    mov cx, [es:si+SRC_LENGTH]
+    xor di, di
+    test byte [src_flags], SRC_PACKED
+    jz src_check_extent
+    mov ax, dx
+    and ax, 0x8000
+    shr ax, 7
+    mov al, [es:si+SRC_OFFSET]
+    mov di, ax
+    and dx, 0x7fff
+
+; Check a file's full extent before accepting it through either read path.
+; DX is its first sector, DI the displacement and CX its byte length.
+src_check_extent:
+    jcxz .invalid
+    mov ax, cx
+    dec ax
+    add ax, di
+    rcr ax, 1                  ; Include the carry from a 64 KiB file.
+    shr ax, 8
+    inc ax
+    add ax, dx
+    jc .invalid
+    cmp dx, CF_SPOOL_LBA
+    jae .tail
+    cmp dx, [src_first]
+    jb .extra
+    cmp ax, 4096
+    ja .invalid
+    clc
+    ret
+.extra:
+    cmp byte [src_from_dos], 0
+    jne .invalid
+    test byte [src_flags], SRC_EXTENDED
+    jz .invalid
+    cmp dx, SRCFS_EXTRA_LBA
+    jb .invalid
+    cmp ax, SRCFS_LBA
+    ja .invalid
+    clc
+    ret
+.tail:
+    cmp byte [src_from_dos], 0
+    jne .invalid
+    test byte [src_flags], SRC_TAIL
+    jz .invalid
+    cmp word [cf_limit], CF_SPOOL_SECTORS
+    jb .invalid
+    cmp ax, [cf_limit]
+    ja .invalid
+    cmp word [cf_limit], CF_SPOOL_WIDE_SECTORS
+    jae .wide
+    cmp dx, CF_SPOOL_LBA+SPOOL_GROUPS*SPOOL_GROUP_SECTORS
+    jb .invalid
+    clc
+    ret
+.wide:
+    cmp dx, CF_SPOOL_LBA+SPOOL_WIDE_GROUPS*SPOOL_GROUP_SECTORS
+    jb .invalid
+    clc
+    ret
+.invalid:
+    stc
+    ret
+
+; Advance DX:DI by the 16-bit byte position in SI. Return sector:offset in DX:SI.
+src_advance:
+    mov ax, si
+    shr ax, 9
+    add dx, ax
+    jc .bad
+    and si, 511
+    add si, di
+    test si, 512
+    jz .ready
+    and si, 511
+    inc dx
+    jz .bad
+.ready:
+    clc
+    ret
+.bad:
+    stc
+    ret
+
+; Resolve a packed source descriptor without disturbing its user buffer.
+src_vfs_position:
+    test byte [src_flags], SRC_PACKED
+    jz .bad
+    push es
+    push di
+    push cx
+    push si
+    mov si, dx
+    and si, ~SRC_RECORD_HANDLE
+    cmp si, [src_count]
+    jae .discard
+    call src_record_address
+    jc .discard
+    cmp byte [es:si], FS_SOURCE
+    jne .discard
+    call src_extent_fields
+    jc .discard
+    mov ax, cx
+    pop si
+    pop cx
+    sub ax, si
+    jc .unwind
+    cmp ax, cx
+    jb .unwind
+    call src_advance
+    pop di
+    pop es
+    ret
+.discard:
+    pop si
+    pop cx
+.unwind:
+    pop di
+    pop es
+.bad:
+    stc
+    ret
+%endif
+
+; SI is a checked record number. Return ES:SI at the cached record.
+src_record_address:
+    mov ax, STORE_SEG
+    mov es, ax
+    pusha
+    mov dx, si
+    shr dx, 3
+    add dx, SRCFS_LBA+1
+    cmp dx, [src_cache_lba]
+    je .loaded
+    push dx
+    mov word [src_cache_lba], 0
+    mov di, SRC_CACHE_STORE
+    mov cx, 1
+    mov al, 0x20
+    call src_transfer
+    pop dx
+    jc .done
+    mov [src_cache_lba], dx
+.loaded:
+    clc
+.done:
+    popa
+    jc .error
+    and si, 7
+    shl si, 6
+    add si, SRC_CACHE_STORE
+.error:
+    ret
+
+; Read the same source sectors from either the marked disk or DOS memory.
+src_transfer:
+    cmp byte [src_from_dos], 0
+    je ata_transfer
+    pusha
+    mov si, dx
+    sub si, SRCFS_LBA
+    mov ax, DOS_TREE_SEG
+    mov dx, [dos_tree_length]
+    cmp si, DOS_TREE_BANK_SECTORS
+    jb .bank
+    sub si, DOS_TREE_BANK_SECTORS
+    cmp si, DOS_TREE_BANK_SECTORS
+    jae .bad
+    mov ax, DOS_TREE2_SEG
+    mov dx, [dos_tree2_length]
+.bank:
+    shl si, 9
+    mov bx, cx
+    shl bx, 9
+    add bx, si
+    jc .bad
+    cmp bx, dx
+    ja .bad
+    push ds
+    mov ds, ax
+    shl cx, 8
+    rep movsw
+    pop ds
+    popa
+    clc
+    ret
+.bad:
+    popa
+    stc
+    ret
+
+src_magic db "286BSD-SRCFS-v",0
+src_magic_end:
+
+%macro srcfs_bss 0
+src_count resw 1
+src_first resw 1
+src_cache_lba resw 1
+src_flags resb 1
+src_from_dos resb 1
+%ifdef CF_COMMAND_OVERLAYS
+src_generation resw 1
+%endif
+%endmacro

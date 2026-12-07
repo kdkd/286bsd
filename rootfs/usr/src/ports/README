@@ -1,0 +1,2 @@
+Mount the source disk with srcmount to list the guest-buildable ports.
+The original FreeBSD sources are under /usr/src/freebsd-2.2.8.

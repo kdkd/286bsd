@@ -1,0 +1,19 @@
+SYSLOGD(1)                286BSD Commands                SYSLOGD(1)
+
+NAME
+     syslogd - receive and record UDP syslog messages
+
+SYNOPSIS
+     syslogd
+
+DESCRIPTION
+     Run syslogd as root to listen on UDP port 514. A log record
+     includes the sender's IPv4 address and message text and is
+     limited to 72 characters. Nonprintable bytes appear as
+     question marks.
+
+     The kernel saves the eight latest log entries on CF. Use
+     tail -f /var/log/messages to read the log as messages arrive.
+
+EXAMPLE
+     syslogd &

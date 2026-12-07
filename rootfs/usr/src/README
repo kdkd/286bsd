@@ -1,0 +1,7 @@
+make buildworld compiles hello, status, true, false and fact to /tmp.
+make buildkernel assembles the PIC/PIT clock module and links a bootable COM.
+make world performs both.
+as /usr/src/sys/i286/clock.s assembles the guest-readable source.
+make kernel /tmp/clock.s accepts a modified copy.
+uuencode /usr/obj/286BSD.COM 286BSD.COM exports the linked image.
+The current bootstrap links against the snapshot of this boot's kernel core.

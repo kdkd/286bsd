@@ -1,0 +1,135 @@
+%macro overlay_command 3
+%1:
+    mov bx, %2
+    mov dx, U(%3)
+    jmp overlay_execute
+%endmacro
+
+overlay_command cmd_cc, 0, overlay_cc
+overlay_command cmd_as, 4, overlay_as
+overlay_command cmd_bootstrap, 4, overlay_bootstrap
+overlay_command cmd_bootstrap_argument, 4, overlay_bootstrap_argument
+overlay_command cmd_ed, 1, overlay_ed
+overlay_command cmd_edit, 1, overlay_edit
+overlay_command cmd_vi, 1, overlay_vi
+overlay_command cmd_viewbmp, 1, overlay_viewbmp
+overlay_command cmd_desk, 1, overlay_desk
+overlay_command cmd_browse, 1, overlay_browse
+overlay_command cmd_find, 3, overlay_find
+overlay_command cmd_tee, 3, overlay_tee
+overlay_command cmd_stty, 3, overlay_stty
+overlay_command cmd_swapctl, 3, overlay_swapctl
+overlay_command cmd_diskctl, 3, overlay_diskctl
+overlay_command cmd_w, 3, overlay_w
+overlay_command cmd_users, 3, overlay_users
+overlay_command cmd_last, 3, overlay_last
+overlay_command cmd_vmstat, 3, overlay_vmstat
+overlay_command cmd_meminfo, 3, overlay_meminfo
+overlay_command cmd_id, 3, overlay_id
+overlay_command cmd_whoami, 3, overlay_whoami
+overlay_command cmd_hostname, 3, overlay_hostname
+overlay_command cmd_wc, 3, overlay_wc
+overlay_command cmd_rev, 2, overlay_rev
+overlay_command cmd_uniq, 2, overlay_uniq
+overlay_command cmd_sort, 2, overlay_sort
+overlay_command cmd_sed, 2, overlay_sed
+overlay_command cmd_tr, 2, overlay_tr
+overlay_command cmd_cut, 2, overlay_cut
+overlay_command cmd_head, 2, overlay_head
+overlay_command cmd_more_interactive, 2, more_interactive
+overlay_command cmd_man, 2, overlay_man
+overlay_command cmd_apropos, 2, overlay_apropos
+overlay_command cmd_whatis, 2, overlay_whatis
+overlay_command cmd_tail, 2, overlay_tail
+overlay_command cmd_grep, 2, overlay_grep
+overlay_command cmd_cmp, 2, overlay_cmp
+overlay_command cmd_strings, 2, overlay_strings
+overlay_command cmd_size, 2, overlay_size
+overlay_command cmd_nm, 2, overlay_nm
+overlay_command cmd_objdump, 2, overlay_objdump
+overlay_command cmd_ar, 2, overlay_ar
+overlay_command cmd_uuencode, 2, overlay_uuencode
+overlay_command cmd_date, 3, overlay_date
+overlay_command cmd_cksum, 3, overlay_cksum
+overlay_command cmd_md5, 3, overlay_md5
+overlay_command cmd_uname, 3, overlay_uname
+overlay_command cmd_sysctl, 3, overlay_sysctl
+overlay_command cmd_df, 3, overlay_df
+overlay_command cmd_logger, 3, overlay_logger
+overlay_command cmd_wall, 3, overlay_wall
+overlay_command cmd_basename, 3, overlay_basename
+overlay_command cmd_dirname, 3, overlay_dirname
+overlay_command cmd_env, 5, overlay_env
+overlay_command cmd_which, 5, overlay_which
+overlay_command cmd_command, 5, overlay_command_query
+overlay_command cmd_file, 3, overlay_file
+overlay_command cmd_ls, 3, overlay_ls
+overlay_command cmd_mkdir, 3, overlay_mkdir
+overlay_command cmd_top, 3, overlay_top
+overlay_command make_expand_recipe, 3, overlay_make_recipe
+overlay_command cmd_test, 5, overlay_test
+overlay_command cmd_bracket, 5, overlay_bracket
+overlay_command cmd_export, 5, overlay_export
+overlay_command cmd_unset, 5, overlay_unset
+overlay_command shell_prepare, 5, overlay_prepare
+overlay_command shell_prepare_substitution, 5, overlay_prepare_substitution
+overlay_command shell_store_substitution, 5, overlay_store_substitution
+overlay_command shell_echo_words, 5, overlay_echo_words
+overlay_command script_prepare_control, 5, overlay_script_control
+overlay_command script_commit_condition, 5, overlay_script_result
+overlay_command script_parse_here, 5, overlay_script_here
+overlay_command make_check_current, 5, overlay_make_current
+overlay_command make_normalize, 2, overlay_make_normalize
+overlay_command script_store_args, 5, overlay_script_args
+overlay_command script_check_shebang, 2, overlay_script_shebang
+overlay_command script_print_usage, 5, overlay_script_usage
+overlay_command script_exit_status, 5, overlay_script_exit
+%ifdef CF_NATIVE_SOCKETS
+overlay_command cmd_ifconfig, 3, overlay_ifconfig
+overlay_command cmd_inetd, 3, overlay_inetd
+overlay_command cmd_netstat, 3, overlay_netstat
+overlay_command cmd_route, 3, overlay_route
+overlay_command cmd_ping, 3, overlay_ping
+overlay_command cmd_host, 3, overlay_host
+overlay_command cmd_dhclient, 3, overlay_dhclient
+overlay_command cmd_traceroute, 3, overlay_traceroute
+%endif
+
+overlay_execute:
+    sys SYS_SHELL_OVERLAY
+    test ax, ax
+    js .unavailable
+    inc bx
+    mov [U(overlay_current)], bl
+    call dx
+    jmp .clear
+.unavailable:
+    say overlay_failure
+    mov ax, 1
+.clear:
+    ; Leave no unused command code in an idle console's swap image.
+    push ax
+    push ds
+    pop es
+    xor ax, ax
+    cmp byte [U(overlay_current)], 1
+    jne .window
+    mov di, CF_CC_LIBRARY_ADDR
+    mov cx, CF_CC_LIBRARY_BYTES/2
+    rep stosw
+.window:
+    mov di, shell_overlay_base
+    mov cx, (shell_overlay_end-shell_overlay_base)/2
+    rep stosw
+    mov byte [U(overlay_current)], 0
+    pop ax
+    ret
+
+overlay_failure db "Command could not be loaded from CF",13,10,0
+overlay_current db 0
+listing_consumer dw 0
+ls_directory_only db 0
+ls_is_directory db 0
+ls_date dw 0
+ls_time dw 0
+%include "cc-id-char.inc"

@@ -1,0 +1,673 @@
+cmd_rev:
+    call open_file
+    jc file_error
+.next:
+    call next_text_line
+    jc ok
+    push si
+    push cx
+    mov cx, bx
+    add di, bx
+    jcxz .newline
+.byte:
+    dec di
+    mov al, [di]
+    call print_char
+    loop .byte
+.newline:
+    say newline
+    pop cx
+    pop si
+    jmp .next
+
+; Group adjacent lines and select output as in FreeBSD 2.2.8 uniq.c.
+cmd_uniq:
+    mov byte [U(uniq_flags)], 0
+.option:
+    cmp byte [si], '-'
+    jne .open
+    cmp byte [si+1], ' '
+    jbe .open
+    inc si
+    cmp byte [si], '-'
+    jne .flag
+    inc si
+    cmp byte [si], ' '
+    ja .usage
+    call skip_spaces
+    jmp .open
+.flag:
+    lodsb
+    cmp al, 'u'
+    je .unique
+    cmp al, 'd'
+    je .duplicates
+    cmp al, 'c'
+    jne .usage
+    or byte [U(uniq_flags)], 4
+    jmp .more_flags
+.duplicates:
+    or byte [U(uniq_flags)], 2
+    jmp .more_flags
+.unique:
+    or byte [U(uniq_flags)], 1
+.more_flags:
+    cmp byte [si], ' '
+    ja .flag
+    call skip_spaces
+    jmp .option
+.usage:
+    say uniq_usage
+    mov ax, 1
+    ret
+.open:
+    cmp byte [U(uniq_flags)], 4
+    ja .usage
+    call open_file
+    jc file_error
+    call next_text_line
+    jc ok
+.group:
+    mov [U(last_line)], di
+    mov [U(last_line_size)], bx
+    mov word [U(uniq_count)], 1
+.next:
+    call next_text_line
+    jc .last
+    cmp bx, [U(last_line_size)]
+    jne .emit
+    test bx, bx
+    jz .repeat
+    push si
+    push di
+    push cx
+    mov si, [U(last_line)]
+    mov cx, bx
+    repe cmpsb
+    pop cx
+    pop di
+    pop si
+    jne .emit
+.repeat:
+    inc word [U(uniq_count)]
+    jmp .next
+.emit:
+    call uniq_group
+    jmp .group
+.last:
+    call uniq_group
+    jmp ok
+
+uniq_group:
+    pusha
+    mov al, [U(uniq_flags)]
+    test al, al
+    jz .emit
+    test al, 4
+    jnz .count
+    cmp word [U(uniq_count)], 1
+    jne .duplicates
+    test al, 1
+    jmp .selected
+.duplicates:
+    test al, 2
+.selected:
+    jz .done
+    jmp .emit
+.count:
+    mov ax, [U(uniq_count)]
+    push ax
+    mov bx, 3
+    cmp ax, 10
+    jb .padding
+    dec bx
+    cmp ax, 100
+    jb .padding
+    dec bx
+    cmp ax, 1000
+    jae .number
+.padding:
+    mov dx, U(uniq_spaces)
+    call write_bytes
+.number:
+    pop ax
+    call print_number
+    call print_space
+.emit:
+    mov di, [U(last_line)]
+    mov bx, [U(last_line_size)]
+    call emit_text_line
+.done:
+    popa
+    ret
+
+cmd_sort:
+    mov byte [U(sort_reverse)], 0
+    cmp word [si], 0x722d
+    jne .open
+    cmp byte [si+2], ' '
+    ja .open
+    add si, 2
+    call skip_spaces
+    mov byte [U(sort_reverse)], 1
+.open:
+    call open_file
+    jc file_error
+    mov bp, U(sort_table)
+.read:
+    call next_text_line
+    jc .ready
+    cmp bp, U(sort_table)+96*4
+    jae .limit
+    mov [bp], di
+    mov [bp+2], bx
+    add bp, 4
+    jmp .read
+.ready:
+    mov [U(sort_end)], bp
+    cmp bp, U(sort_table)
+    je ok
+    mov dx, U(sort_table)+4
+.pass:
+    cmp dx, [U(sort_end)]
+    jae .print
+    mov bp, dx
+.insert:
+    cmp bp, U(sort_table)
+    jbe .inserted
+    mov si, [bp-4]
+    mov di, [bp]
+    cmp byte [U(sort_reverse)], 0
+    je .ascending
+    xchg si, di
+.ascending:
+    mov cx, [bp-2]
+    cmp cx, [bp+2]
+    jbe .compare_order
+    mov cx, [bp+2]
+.compare_order:
+    jcxz .order_length
+    repe cmpsb
+    jne .swap_if
+.order_length:
+    mov ax, [bp-2]
+    mov bx, [bp+2]
+    cmp byte [U(sort_reverse)], 0
+    je .compare_length
+    xchg ax, bx
+.compare_length:
+    cmp ax, bx
+.swap_if:
+    jbe .inserted
+    mov ax, [bp-4]
+    xchg ax, [bp]
+    mov [bp-4], ax
+    mov ax, [bp-2]
+    xchg ax, [bp+2]
+    mov [bp-2], ax
+    sub bp, 4
+    jmp .insert
+.inserted:
+    add dx, 4
+    jmp .pass
+.print:
+    mov bp, U(sort_table)
+.print_line:
+    mov di, [bp]
+    mov bx, [bp+2]
+    call emit_text_line
+    add bp, 4
+    cmp bp, [U(sort_end)]
+    jb .print_line
+    jmp ok
+.limit:
+    say sort_limit
+    mov ax, 1
+    ret
+
+cmd_sed:
+    cmp word [si], 0x2f73
+    jne .usage
+    call split_argument
+    jnc .parse
+    mov bx, U(pipe_name)
+.parse:
+    mov [U(text_input_path)], bx
+    add si, 2
+    mov [U(search_literal)], si
+    xor cx, cx
+.pattern:
+    lodsb
+    cmp al, '/'
+    je .replacement
+    test al, al
+    jz .usage
+    inc cx
+    jmp .pattern
+.replacement:
+    test cx, cx
+    jz .usage
+    mov [U(search_size)], cx
+    mov byte [si-1], 0
+    mov [U(replace_literal)], si
+.scan_replacement:
+    lodsb
+    cmp al, '/'
+    je .flags
+    test al, al
+    jz .usage
+    jmp .scan_replacement
+.flags:
+    mov byte [si-1], 0
+    mov byte [U(replace_global)], 0
+    cmp byte [si], 0
+    je .open
+    cmp word [si], 'g'
+    jne .usage
+    mov byte [U(replace_global)], 1
+.open:
+    mov si, [U(text_input_path)]
+    call skip_spaces
+%ifdef CF_COMMAND_OVERLAYS
+    mov byte [U(replace_streaming)], 0
+    call filter_stream
+    jc .buffered
+    mov byte [U(replace_done)], 0
+    mov byte [U(replace_streaming)], 1
+    mov word [U(replace_carry)], 0
+.chunk:
+    call [U(stream_read)]
+    jc file_error
+    jcxz .eof
+    mov di, U(cc_source)
+    add di, [U(replace_carry)]
+    rep movsb
+    mov si, U(cc_source)
+    mov cx, di
+    sub cx, si
+    call .filter
+    ; Keep the bytes whose match could extend into the next chunk.
+    mov [U(replace_carry)], cx
+    mov di, U(cc_source)
+    rep movsb
+    jmp .chunk
+.eof:
+    mov byte [U(replace_streaming)], 0
+    mov si, U(cc_source)
+    mov cx, [U(replace_carry)]
+    call .filter
+    jmp ok
+.buffered:
+%endif
+    call open_file
+    jc file_error
+    mov byte [U(replace_done)], 0
+%ifdef CF_COMMAND_OVERLAYS
+    call .filter
+    jmp ok
+.filter:
+%endif
+    jcxz .finished
+.byte:
+    cmp byte [U(replace_done)], 0
+    jne .ordinary
+    cmp cx, [U(search_size)]
+%ifdef CF_COMMAND_OVERLAYS
+    jae .compare
+    cmp byte [U(replace_streaming)], 0
+    jne .finished
+    jmp .ordinary
+.compare:
+%else
+    jb .ordinary
+%endif
+    push si
+    push cx
+    mov di, [U(search_literal)]
+    mov cx, [U(search_size)]
+    repe cmpsb
+    pop cx
+    pop si
+    jne .ordinary
+    add si, [U(search_size)]
+    sub cx, [U(search_size)]
+    push si
+    mov si, [U(replace_literal)]
+    call print
+    pop si
+    cmp byte [U(replace_global)], 0
+    jne .continue
+    mov byte [U(replace_done)], 1
+    jmp .continue
+.ordinary:
+    lodsb
+    dec cx
+    cmp al, 10
+    jne .print
+    mov byte [U(replace_done)], 0
+.print:
+    call print_char
+.continue:
+    test cx, cx
+    jnz .byte
+.finished:
+%ifdef CF_COMMAND_OVERLAYS
+    ret
+%else
+    jmp ok
+%endif
+.usage:
+    say sed_usage
+    mov ax, 1
+    ret
+
+cmd_tr:
+%ifdef CF_COMMAND_OVERLAYS
+    mov byte [U(tr_streaming)], 0
+%endif
+    call split_argument
+    jc .usage
+    mov [U(tr_first)], si
+    mov si, bx
+    call skip_spaces
+    call split_argument
+    jnc .second
+    mov bx, U(pipe_name)
+.second:
+    mov [U(text_input_path)], bx
+    mov di, U(tr_to)
+    mov dx, U(tr_to)+128
+    call tr_expand
+    jc .usage
+    mov [U(tr_to_end)], di
+    mov si, [U(tr_first)]
+    mov di, U(tr_from)
+    mov dx, U(tr_from)+128
+    call tr_expand
+    jc .usage
+    mov [U(tr_from_end)], di
+    mov si, [U(text_input_path)]
+    call skip_spaces
+%ifdef CF_COMMAND_OVERLAYS
+    call filter_stream
+    jc .buffered
+    mov byte [U(tr_streaming)], 1
+.chunk:
+    call [U(stream_read)]
+    jc file_error
+    jcxz .done
+    push si
+    push cx
+    call .translate
+    pop cx
+    pop dx
+    call write_span
+    jmp .chunk
+.buffered:
+%endif
+    call open_file
+    jc file_error
+    jcxz .done
+%ifdef CF_COMMAND_OVERLAYS
+    call .translate
+.done:
+    jmp ok
+%endif
+.translate:
+    lodsb
+    mov di, U(tr_from)
+    mov bp, U(tr_to)
+.find:
+    cmp di, [U(tr_from_end)]
+    jae .emit
+    cmp al, [di]
+    je .replace
+    inc di
+    inc bp
+    cmp bp, [U(tr_to_end)]
+    jb .find
+    dec bp
+    jmp .find
+.replace:
+    mov al, [bp]
+.emit:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(tr_streaming)], 0
+    je .print
+    mov [si-1], al
+    jmp .advance
+.print:
+%endif
+    call print_char
+.advance:
+    loop .translate
+%ifdef CF_COMMAND_OVERLAYS
+    ret
+%else
+.done:
+    jmp ok
+%endif
+.usage:
+    say tr_usage
+    mov ax, 1
+    ret
+
+tr_expand:
+    cmp byte [si], 0
+    je .invalid
+.next:
+    lodsb
+    test al, al
+    jz .done
+    mov ah, al
+    cmp byte [si], '-'
+    jne .range
+    cmp byte [si+1], 0
+    je .range
+    mov ah, [si+1]
+    cmp ah, al
+    jb .invalid
+    add si, 2
+.range:
+    cmp di, dx
+    jae .invalid
+    stosb
+    cmp al, ah
+    je .next
+    inc al
+    jmp .range
+.done:
+    clc
+    ret
+.invalid:
+    stc
+    ret
+
+%ifdef CF_COMMAND_OVERLAYS
+    %define cut_number parse_line_count.number
+%else
+    %define cut_number decimal_argument
+%endif
+cmd_cut:
+    cmp word [si], 0x632d
+    jne .usage
+    add si, 2
+    call skip_spaces
+    call split_argument
+    jnc .spec
+    mov bx, U(pipe_name)
+.spec:
+    mov [U(text_input_path)], bx
+    mov di, si
+.separator:
+    cmp byte [di], '-'
+    je .range
+    cmp byte [di], 0
+    je .single
+    inc di
+    jmp .separator
+.range:
+    mov byte [di], 0
+    inc di
+    call cut_number
+    jc .usage
+    test ax, ax
+    jz .usage
+    mov [U(cut_first)], ax
+    mov si, di
+    call cut_number
+    jc .usage
+    cmp ax, [U(cut_first)]
+    jb .usage
+    jmp .select
+.single:
+    call cut_number
+    jc .usage
+    test ax, ax
+    jz .usage
+    mov [U(cut_first)], ax
+.select:
+    sub ax, [U(cut_first)]
+    inc ax
+    mov [U(cut_length)], ax
+    dec word [U(cut_first)]
+    mov si, [U(text_input_path)]
+    call skip_spaces
+%ifdef CF_COMMAND_OVERLAYS
+    call filter_stream
+    jnc .stream
+%endif
+    call open_file
+    jc file_error
+.next:
+    call next_text_line
+    jc ok
+    mov ax, [U(cut_first)]
+    cmp ax, bx
+    jae .empty
+    add di, ax
+    sub bx, ax
+    cmp bx, [U(cut_length)]
+    jbe .emit
+    mov bx, [U(cut_length)]
+    jmp .emit
+.empty:
+    xor bx, bx
+.emit:
+    call emit_text_line
+    jmp .next
+.usage:
+    say cut_usage
+    mov ax, 1
+    ret
+
+%ifdef CF_COMMAND_OVERLAYS
+.stream:
+    xor ax, ax
+    mov [U(cut_column)], ax
+    mov [U(cut_cr)], al
+.chunk:
+    call [U(stream_read)]
+    jc file_error
+    jcxz .eof
+.stream_byte:
+    lodsb
+    cmp al, 10
+    je .line_end
+    cmp byte [U(cut_cr)], 0
+    je .current
+    push ax
+    mov al, 13
+    call .column
+    pop ax
+    mov byte [U(cut_cr)], 0
+.current:
+    cmp al, 13
+    jne .ordinary
+    mov byte [U(cut_cr)], 1
+    jmp .advance
+.ordinary:
+    call .column
+    jmp .advance
+.line_end:
+    push si
+    say newline
+    pop si
+    xor ax, ax
+    mov [U(cut_column)], ax
+    mov [U(cut_cr)], al
+.advance:
+    loop .stream_byte
+    jmp .chunk
+.eof:
+    mov ax, [U(cut_column)]
+    or al, [U(cut_cr)]
+    test ax, ax
+    jz ok
+    say newline
+    jmp ok
+.column:
+    mov bx, [U(cut_column)]
+    cmp bx, -1
+    je .skip
+    inc word [U(cut_column)]
+    sub bx, [U(cut_first)]
+    jc .skip
+    cmp bx, [U(cut_length)]
+    jae .skip
+    jmp print_char
+.skip:
+    ret
+
+; Try the disk reader while retaining the operand for buffered fallback.
+filter_stream:
+    call disk_input_operand
+    cmp byte [si], 0
+    je .missing
+    cmp word [si], '-'
+    je .missing
+    push si
+    call resolve_path
+    jc .restore
+    call stream_open
+.restore:
+    pop si
+    ret
+.missing:
+    stc
+    ret
+%endif
+
+sort_limit db "sort: more than 96 input lines",13,10,0
+sed_usage db "usage: sed s/OLD/NEW/[g] [FILE]",13,10,0
+tr_usage db "usage: tr SET1 SET2 [FILE]",13,10,0
+cut_usage db "usage: cut -c FIRST[-LAST] [FILE]",13,10,0
+last_line dw 0
+last_line_size dw 0
+uniq_count dw 0
+uniq_flags db 0
+uniq_spaces db "   "
+uniq_usage db "usage: uniq [-c | -du] [FILE]",13,10,0
+sort_end dw 0
+sort_reverse db 0
+search_literal dw 0
+search_size dw 0
+replace_literal dw 0
+replace_global db 0
+replace_done db 0
+text_input_path dw 0
+tr_first dw 0
+tr_from_end dw 0
+tr_to_end dw 0
+%ifdef CF_COMMAND_OVERLAYS
+tr_streaming db 0
+%endif
+cut_first dw 0
+cut_length dw 0
+%ifdef CF_COMMAND_OVERLAYS
+replace_streaming db 0
+replace_carry dw 0
+cut_column dw 0
+cut_cr db 0
+%endif
+%undef cut_number

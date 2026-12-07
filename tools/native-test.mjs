@@ -1,0 +1,375 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+export async function checkWorkingDirectory(command, ...destinations) {
+  const prompt = 'at286% ';
+  const source = '/spool/cwd-test.c';
+  const lines = [
+    'int main(int argc,char **argv){char path[64];int fd;',
+    'if(getcwd(path,64)==0 || path[1]!=\'t\' || path[4]!=0) return 40;',
+    'path[0]=\'Z\'; if(getcwd(path,4)!=0 || path[0]!=\'Z\') return 41;',
+    'if(chdir("cwd-dir")!=0 || chdir("payload")!=-1 || chdir("absent")!=-1) return 42;',
+    'if(getcwd(path,13)==0 || path[12]!=0) return 43; write(1,path,12); putchar(10);',
+    'fd=open("./payload",0); if(fd<0 || read(fd,&path[63],1)!=1 || path[63]!=\'K\') return 44; close(fd);',
+    'if(chdir("/usr/include")!=0 || open("unistd.h",0)<0) return 45;',
+    'if(chdir("/spool")!=0 || chdir("cwd-test.c")!=-1) return 46;',
+    'if(argc==3){if(chdir(argv[1])!=0 || open(argv[2],0)<0) return 47;',
+    'if(getcwd(path,64)==0 || path[0]!=\'/\') return 48;',
+    'write(1,path,strlen(argv[1])); putchar(10); } return 0;}',
+  ];
+  await command('mkdir /tmp/cwd-dir', prompt);
+  await command('write /tmp/cwd-dir/payload K', prompt);
+  for (const [index, line] of lines.entries()) {
+    await command((index === 0 ? 'write ' : 'append ') + source + ' ' + line, prompt);
+  }
+  const cwd = await command('pwd', prompt);
+  const original = cwd.match(/\r\n(\/[^\r\n]*)\r\n/)[1];
+  await command('cd /tmp', prompt);
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out', '\r\n/tmp/cwd-dir\r\n');
+  await command('echo $?', '\r\n0\r\n');
+  for (const destination of destinations) {
+    await command('./a.out ' + destination, '\r\n' + destination.split(' ')[0] + '\r\n');
+    await command('echo $?', '\r\n0\r\n');
+  }
+  await command('pwd', '\r\n/tmp\r\n');
+  await command('cd ' + original, prompt);
+  await command('rm ' + source, prompt);
+  await command('rm /tmp/cwd-dir/payload', prompt);
+  await command('rmdir /tmp/cwd-dir', prompt);
+  console.log('Passed: native chdir and getcwd handle relative paths, directory validation, and a short buffer.');
+}
+
+export async function checkLocalArrays(command) {
+  const prompt = 'at286% ';
+  const source = '/spool/arrays.c';
+  const lines = [
+    'int helper(int n){int words[2]; words[0]=70; words[1]=n; return words[0]+words[1];}',
+    'int main(void){char bytes[6]; int words[379]; char flags[2]; int refs[1];',
+    'memset(bytes,0,6); memcpy(&bytes[2],"XY",2); if(bytes[4]) return 2;',
+    'flags[0]=1; words[0]=1; words[words[0]]=helper(8)+flags[0]; refs[0]=1;',
+    'bytes[words[0]]=words[flags[0]]+1; words[378]=-123;',
+    'write(1,&bytes[refs[0]],3); if(words[378]!=-123 || flags[0]!=1) return 1; return 76;}',
+  ];
+  for (const [index, line] of lines.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out', '\r\nPXY' + prompt);
+  await command('echo $?', '\r\n76\r\n');
+  for (const invalid of [
+    'char big[767]; int wide[1];',
+    'char same[2]; int same[3];',
+    'char a[1]; char b[1]; char c[1]; char d[1]; char e[1];',
+    'char a[2]; a[1]=;',
+    'int a[2]; a[1]=2',
+  ]) {
+    await command(`write ${source} int main(void){${invalid} return 0;}`, prompt);
+    await command('cc ' + source, 'cc: unsupported syntax');
+    await command('echo $?', '\r\n1\r\n');
+  }
+  await command(`write ${source} int main(void){char a[4]; int b[1]; b[1]=90; return 0;}`, prompt);
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out', prompt);
+  await command('echo $?', '\r\n126\r\n');
+  await command('rm ' + source, prompt);
+  console.log('Passed: four native local arrays in one frame, nested indices, and independent array bounds.');
+}
+
+export async function checkPointerHelpers(command) {
+  const prompt = 'at286% ';
+  const source = '/spool/ptr-test.c';
+  const lines = [
+    'int edit(char *out,int n){out[0]=65; out[n]=67; out[n+1]=0; return out[n];}',
+    'int mix(char *out,char *in){out[1]=in[0]; return edit(out,2);}',
+    'int show(int fd,char *out){if(strlen(out)!=3 || strcmp(&out[2],"C")) return -1;',
+    'return write(fd,&out[1],2);}',
+    'int main(int argc,char **argv){char out[9]; int at=1;',
+    'if(mix(&out[at],argv[1])!=67 || mix(&out[5],"k")!=67) return 31;',
+    'if(show(1,&out[at])!=2 || show(1,&out[5])!=2) return 32; return 66;}',
+  ];
+  for (const [index, line] of lines.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out B', '\r\nBCkC' + prompt);
+  await command('echo $?', '\r\n66\r\n');
+  const locals = [
+    'int edit(char *p){char *q=&p[1]; *q++=66; p=q--; if(*p) return 0; return *q;}',
+    'int main(int argc,char **argv){char b[4]; char *p=b,*q=0; int sum=0;',
+    'if(!p || q) return 21; p[0]=65; p[1]=0; p[2]=0;',
+    'if(edit(p)!=66) return 22; q=argv[1]; if(write(1,q,1)!=1) return 23;',
+    'q=":"; q++; q--; if(write(1,q,1)!=1) return 24;',
+    'for(p=b;*p;) sum=sum+*p++;',
+    'p=&b[1]; p--; if(write(1,p,2)!=2 || sum!=131) return 25;',
+    'p=0; if(p) return 26; return 67;}',
+  ];
+  for (const [index, line] of locals.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out Z', '\r\nZ:AB' + prompt);
+  await command('echo $?', '\r\n67\r\n');
+  const returns = [
+    'char *part(char *p,int i){return &p[i];}',
+    'char *findc(char *p,int ch){while(*p){if(*p==ch)return p; p++;} return 0;}',
+    'char *label(int yes){if(yes)return "yes"; return 0;}',
+    'int main(void){char b[8]; char *p=part(b,2),*q=label(0);',
+    'if(q) return 41; memcpy(p,"ABC",4); q=part(findc(p,67),0);',
+    'if(!q || *q!=67 || findc(p,90)) return 42; *q=68;',
+    'if(*part(p,1)!=66 || write(1,label(1),3)!=3) return 43;',
+    'q=strchr("ABAD",65); if(!q || q[1]!=66 || strchr(p,67)) return 44;',
+    'q=strrchr("ABAD",65); if(!q || q[1]!=68 || strrchr(p,67)) return 45;',
+    'if(!strchr(p,0) || strchr(p,0)!=strrchr(p,0) || *strchr(p,0)) return 46;',
+    'puts(p); return 68;}',
+  ];
+  for (const [index, line] of returns.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out', '\r\nyesABD\r\n');
+  await command('echo $?', '\r\n68\r\n');
+  const args = [
+    'int add4(int a,int b,int c,int d){a++; return a+b*2+c*3+d*4;}',
+    'int via(int a,int b,int c){return add4(c,b,a,a);}',
+    'char *pick(int a,char *p,int b,char *q){if(a==b) return p; return q;}',
+    'int main(void){int i,sum=0; char *p=pick(3,"left",3,"right");',
+    'if(strcmp(p,"left") || strcmp(pick(1,"left",2,"right"),"right")) return 70;',
+    'for(i=0;i<1000;i++) sum=sum+via(1,2,3); if(sum!=15000) return 71; return 69;}',
+  ];
+  for (const [index, line] of args.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out', prompt);
+  await command('echo $?', '\r\n69\r\n');
+  for (const [parameters, actual] of [
+    ['int a,int b,int c', '1,2'], ['int a,int b,int c', '1,2,3,4'],
+    ['int a,int b,int c,int d,int e', '1,2,3,4,5'],
+  ]) {
+    await command(`write ${source} int f(${parameters}){return a;} int main(void){return f(${actual});}`, prompt);
+    await command('cc ' + source, 'cc: unsupported syntax');
+    await command('echo $?', '\r\n1\r\n');
+  }
+  console.log('Passed: native three- and four-argument helper calls preserve values and clean up their stacks.');
+  for (const invalid of ['char *p=3;', 'char *p,*p;', 'char *p; int i=0; p=i;']) {
+    await command(`write ${source} int main(void){${invalid} return 0;}`, prompt);
+    await command('cc ' + source, 'cc: unsupported syntax');
+    await command('echo $?', '\r\n1\r\n');
+  }
+  await command(`write ${source} int f(void){return 0;} int main(void){char *p=f(); return 0;}`, prompt);
+  await command('cc ' + source, 'cc: unsupported syntax');
+  await command('rm ' + source, prompt);
+  console.log('Passed: native char pointer locals, parameters, and return values share arrays, arguments, and literals.');
+}
+
+export async function checkForLoops(command) {
+  const prompt = 'at286% ';
+  const source = '/spool/loops.c';
+  const lines = [
+    'int main(void){int i,j,sum=0;',
+    'for(i=0;i<0;i++){return 1;} if(i!=0) return 2;',
+    'for(i=1;i<9;i++){if(i==3) continue; if(i==7) break; sum=sum+i;} if(i!=7) return 3;',
+    'for(j=3;j>=0;j--){for(i=0;i<4;i=i+1){if(i==1) continue; if(i==3) break; sum=sum+j;}}',
+    'for(;sum<33;){sum++;} for(;;){if(j==1) break; j++;}',
+    'for(i=0;;i++){if(i==2) break;} return sum+i+j;}',
+  ];
+  for (const [index, line] of lines.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out', prompt);
+  await command('echo $?', '\r\n36\r\n');
+  await command(`write ${source} int main(void){int i;for(i=0;i<3;i+){} return 1;}`, prompt);
+  await command('cc ' + source, 'cc: unsupported syntax');
+  await command('echo $?', '\r\n1\r\n');
+  await command('rm ' + source, prompt);
+  console.log('Passed: native for clauses, nested break and continue, and local increment and decrement.');
+}
+
+export async function checkFileStatus(command, fatFile) {
+  const prompt = 'at286% ';
+  const source = '/spool/stat-test.c';
+  const lines = [
+    '#include <sys/stat.h>',
+    'int main(int argc,char **argv){int s[3];int d;',
+    'if(stat("/spool",s) || s[0]!=S_IFDIR || s[1] || s[2]) return 30;',
+    'if(stat("/usr/include",s) || s[0]!=S_IFDIR) return 31;',
+    'if(stat("/etc/hosts",s) || s[0]!=S_IFREG || s[1]<1 || s[2]) return 32;',
+    'if(fstat(2,s) || s[0]!=S_IFCHR || s[1] || s[2]) return 33;',
+    'if(stat("/dev/null",s) || s[0]!=S_IFCHR) return 34;',
+    'd=open("/tmp/stat-live",O_RDWR|O_CREAT|O_TRUNC); if(d<3 || write(d,"ram",3)!=3) return 35;',
+    'if(fstat(d,s) || s[0]!=S_IFREG || s[1]!=3 || s[2]) return 36; close(d);',
+    'd=open("/spool/stat-live",O_RDWR|O_CREAT|O_TRUNC); if(d<3 || write(d,"disk",4)!=4) return 37;',
+    'if(fstat(d,s) || s[1]!=4 || ftruncate(d,2) || fstat(d,s) || s[1]!=2) return 38; close(d);',
+    'if(stat("/spool/stat-live",s) || s[0]!=S_IFREG || s[1]!=2 || s[2]) return 39;',
+    's[0]=123; if(stat("/missing",s)!=-1 || fstat(15,s)!=-1 || s[0]!=123) return 40;',
+    'if(argc==2){if(stat(argv[1],s) || s[0]!=S_IFREG || s[1]!=4464 || s[2]!=1) return 41;',
+    'd=open(argv[1],0); if(d<3 || fstat(d,s) || s[1]!=4464 || s[2]!=1) return 42;} return 0;}',
+  ];
+  for (const [index, line] of lines.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out' + (fatFile ? ' ' + fatFile : ''), prompt);
+  await command('echo $?', '\r\n0\r\n');
+  for (const file of [source, '/spool/stat-live', '/tmp/stat-live']) await command('rm ' + file, prompt);
+  console.log('Passed: stat and fstat report file types, live file sizes and 32-bit lengths.');
+}
+
+export async function checkNameMutation(command, spoolDirectories) {
+  const prompt = 'at286% ';
+  const source = '/spool/name-test.c';
+  for (const root of spoolDirectories ? ['/tmp', '/spool'] : ['/tmp']) {
+    const directory = root + '/native-dir';
+    const file = directory + '/file';
+    const lines = [
+      '#include <sys/stat.h>',
+      '#include <unistd.h>',
+      'int main(void){char b[1]; int old,newfd;',
+      `if(mkdir("${directory}/",0777) || mkdir("${directory}",0777)!=-1) return 50;`,
+      `if(mkdir("${directory}/missing/child",0777)!=-1 || unlink("${directory}")!=-1) return 51;`,
+      `old=open("${file}",O_RDWR|O_CREAT|O_EXCL); if(old<3 || write(old,"old",3)!=3) return 52;`,
+      `if(unlink("${file}/")!=-1 || unlink("${file}/.")!=-1 || rmdir("${directory}/.")!=-1) return 53;`,
+      `if(rmdir("${directory}")!=-1 || unlink("${file}") || open("${file}",O_RDONLY)!=-1) return 54;`,
+      `newfd=open("${file}",O_WRONLY|O_CREAT|O_EXCL); if(newfd<3 || write(newfd,"new",3)!=3) return 55;`,
+      "if(lseek(old,0,SEEK_SET) || read(old,b,1)!=1 || b[0]!='o') return 56; close(old); close(newfd);",
+      `if(unlink("${file}") || rmdir("${directory}/")) return 57;`,
+      'if(unlink("/etc/hosts")!=-1 || mkdir("/etc/new-dir",0777)!=-1 || rmdir("/")!=-1) return 58; return 0;}',
+    ];
+    for (const [index, line] of lines.entries()) {
+      await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+    }
+    await command('cc ' + source, 'bytes of 80286 code');
+    await command('./a.out', prompt);
+    await command('echo $?', '\r\n0\r\n');
+  }
+  await command('rm ' + source, prompt);
+  console.log('Passed: native mkdir, rmdir and unlink preserve open files and reject invalid removal targets.');
+}
+
+export async function checkDescriptors(command, guest, games) {
+  const services = readFileSync('rootfs/etc/services', 'ascii').replace(/\r?\n/g, '\r\n');
+  await command('cc -o /tmp/fdcat /usr/src/usr.bin/fdcat/fdcat.c', 'cc: wrote /tmp/fdcat');
+  await command('/tmp/fdcat /etc/services', '\r\n' + services);
+  await command('write fd-private private bytes', 'at286% ');
+  await command('write /tmp/fd-shared shared bytes', 'at286% ');
+  await command('/tmp/fdcat ./fd-private ../../tmp//fd-shared', '\r\nprivate bytes\r\nshared bytes\r\n');
+  await command('/tmp/fdcat /home/guest/fd-private', 'fdcat: cannot open', games);
+  await command('echo $?', '\r\n1\r\n', games);
+  await command('echo from stdin | /tmp/fdcat /dev/null -', '\r\nfrom stdin\r\n');
+  const original = await command('cksum /lib/crt0.o', ' /lib/crt0.o');
+  const checksum = original.match(/\r\n(\d+ \d+) \/lib\/crt0\.o\r\n/);
+  assert.ok(checksum, original);
+  await command('/tmp/fdcat /lib/crt0.o | cksum', '\r\n' + checksum[1] + ' \r\n');
+  const dosSource = process.env.BSD286_DOS_SOURCE;
+  if (dosSource || process.env.BSD286_SAVE_MODE === 'write') {
+    if (dosSource) await command('srcmount', 'Mounted read-only /usr/src overlay');
+    const path = 'freebsd-2.2.8/' + (dosSource ? 'usr.bin/true/true.c' : 'bin/sync/sync.c');
+    const source = readFileSync('vendor/' + path, 'ascii').replace(/\r?\n/g, '\r\n');
+    await command('/tmp/fdcat /usr/src/' + path, '\r\n' + source);
+  }
+  await command('write fderr.c int main(void){ write(2,"separate\\r\\n",10); write(1,"onlyout\\r\\n",9); return 0; }', 'at286% ');
+  await command('cc fderr.c', 'bytes of 80286 code');
+  await command('./a.out | grep onlyout', '\r\nseparate\r\nonlyout\r\n');
+  await command('rm fderr.c', 'at286% ');
+
+  await command('write slots.c int main(void){ char c[1];', 'at286% ');
+  await command('append slots.c int a=open("/tmp/fd-shared",0),b=open("/tmp/fd-shared",0);', 'at286% ');
+  await command('append slots.c int d=open("/dev/null",0),e=open("/dev/null",0);', 'at286% ');
+  await command('append slots.c if(a!=3 || b!=4 || d!=5 || e!=6 || open("/dev/null",0)!=-1) return 1;', 'at286% ');
+  await command('append slots.c if(read(a,c,1)!=1 || read(a,c,1)!=1 || read(b,c,1)!=1 || c[0]!=\'s\') return 2;', 'at286% ');
+  await command('append slots.c if(close(b)!=0 || open("/dev/null",0)!=4) return 3; return 0; }', 'at286% ');
+  await command('cc slots.c', 'bytes of 80286 code');
+  await command('./a.out', 'at286% ');
+  await command('echo $?', '\r\n0\r\n');
+  await command('rm slots.c', 'at286% ');
+
+  await command('write fdtest.c int main(void){ int a=open("/tmp/fd-shared",0);', 'at286% ');
+  await command('append fdtest.c sleep(3); char b[12]; int n=read(a,b,12);', 'at286% ');
+  await command('append fdtest.c close(a); if(read(a,b,12)!=-1) return 1;', 'at286% ');
+  await command('append fdtest.c write(1,b,n); return n; }', 'at286% ');
+  await command('cc fdtest.c', 'bytes of 80286 code');
+  await command('./a.out &', 'started PID 6');
+  await command('jobs', '6 ttyp0 S    ./a.out');
+  await command('rm /tmp/fd-shared', 'at286% ', games);
+  await command('write /tmp/fd-shared replaced', 'at286% ', games);
+  await command('fg 6', '\r\nshared bytes', guest, 6500);
+  await command('echo $?', '\r\n12\r\n');
+  for (const file of ['fd-private', 'fdtest.c', '/tmp/fd-shared', '/tmp/fdcat']) {
+    await command('rm ' + file, 'at286% ');
+  }
+  console.log('Passed: native file reads, byte output, account isolation, and an open file surviving removal.');
+}
+
+export async function checkWritableFiles(command, guest, games) {
+  await command('cc -o /tmp/fdappend /usr/src/usr.bin/fdappend/fdappend.c', 'cc: wrote /tmp/fdappend');
+  await command('mkdir /tmp/fddir', 'at286% ');
+  await command('echo first | /tmp/fdappend /tmp/fddir/notes', 'at286% ');
+  await command('echo second | /tmp/fdappend /tmp/fddir/notes', 'at286% ', games);
+  await command('cat /tmp/fddir/notes', '\r\nfirst\r\nsecond\r\n');
+  await command('write bridge.c int main(void){int d=open("/tmp/bridge", O_WRONLY|O_APPEND);', 'at286% ');
+  await command('append bridge.c if(d<0 || write(d,"native text\\r\\n",13)!=13) return 1; return 0; }', 'at286% ');
+  await command('cc -o fdbridge bridge.c', 'cc: wrote fdbridge');
+  await command('write bridge.sh write /tmp/bridge shell text', 'at286% ');
+  await command('append bridge.sh ./fdbridge', 'at286% ');
+  await command('append bridge.sh cat /tmp/bridge', 'at286% ');
+  await command('sh bridge.sh', '\r\nshell text\r\nnative text\r\n');
+  for (const file of ['bridge.c', 'fdbridge', 'bridge.sh', '/tmp/bridge']) {
+    await command('rm ' + file, 'at286% ');
+  }
+  await command('echo rejected | /tmp/fdappend /tmp/missing-dir/notes', 'at286% ');
+  await command('echo $?', '\r\n1\r\n');
+  await command('echo rejected | /tmp/fdappend /home/guest/intrusion', 'at286% ', games);
+  await command('echo $?', '\r\n1\r\n', games);
+  await command('echo rejected | /tmp/fdappend /etc/hosts', 'at286% ');
+  await command('echo $?', '\r\n1\r\n');
+  await command('rm /tmp/fddir/notes', 'at286% ');
+  await command('rmdir /tmp/fddir', 'at286% ');
+
+  await command('write life.c int main(void){ char b[16]; int n;', 'at286% ');
+  await command('append life.c int w=open("/tmp/fd-life", O_RDWR|O_CREAT|O_TRUNC,0666),r=open("/tmp/fd-life",O_RDONLY);', 'at286% ');
+  await command('append life.c if(w<0 || r<0 || write(w,"first",5)!=5) return 1; sleep(3);', 'at286% ');
+  await command('append life.c if(ftruncate(w,4) || lseek(w,4,SEEK_SET)!=4) return 2;', 'at286% ');
+  await command('append life.c if(write(w,"tsecond",7)!=7 || lseek(r,-11,SEEK_END)!=0) return 3;', 'at286% ');
+  await command('append life.c n=read(r,b,16);', 'at286% ');
+  await command('append life.c write(1,b,n); close(r); close(w); return n; }', 'at286% ');
+  await command('cc life.c', 'bytes of 80286 code');
+  await command('./a.out &', 'started PID 6');
+  await command('jobs', '6 ttyp0 S    ./a.out');
+  await command('write /tmp/fd-renamed old destination', 'at286% ', games);
+  await command('mv /tmp/fd-life /tmp/fd-renamed', 'at286% ', games);
+  await command('fg 6', '\r\nfirstsecond', guest, 6500);
+  await command('echo $?', '\r\n11\r\n');
+  await command('cat /tmp/fd-renamed', '\r\nfirstsecond', games);
+  await command('cat /tmp/fd-life', 'No such file');
+  await command('write reuse.sh rm /tmp/fd-life', 'at286% ', games);
+  await command('append reuse.sh write /tmp/fd-life replacement', 'at286% ', games);
+  await command('./a.out &', 'started PID 6');
+  await command('jobs', '6 ttyp0 S    ./a.out');
+  await command('sh reuse.sh', 'at286% ', games);
+  await command('fg 6', '\r\nfirstsecond', guest, 6500);
+  await command('echo $?', '\r\n11\r\n');
+  await command('cat /tmp/fd-life', '\r\nreplacement\r\n', games);
+  await command('rm reuse.sh', 'at286% ', games);
+
+  await command('write fdgap.c int main(void){ char b[8]; int a=open("/tmp/fd-life", O_RDWR|O_TRUNC);', 'at286% ');
+  await command('append fdgap.c write(a,"ABC",3); int r=open("/tmp/fd-life", O_RDWR|O_TRUNC);', 'at286% ');
+  await command('append fdgap.c if(open("/tmp/fd-life",O_WRONLY|O_CREAT|O_EXCL,0666)!=-1) return 1;', 'at286% ');
+  await command('append fdgap.c write(a,"Z",1); int n=read(r,b,8);', 'at286% ');
+  await command('append fdgap.c if(n!=4 || b[0]!=0 || b[1]!=0 || b[2]!=0 || b[3]!=\'Z\') return 2; return 0; }', 'at286% ');
+  await command('cc fdgap.c', 'bytes of 80286 code');
+  await command('./a.out', 'at286% ');
+  await command('echo $?', '\r\n0\r\n');
+  await command('write redir.c int main(void){int d=open("/tmp/fd-life", O_WRONLY|O_TRUNC);', 'at286% ');
+  await command('append redir.c if(d<0 || write(d,"new",3)!=3) return 1; puts("redirected"); return 0; }', 'at286% ');
+  await command('cc redir.c', 'bytes of 80286 code');
+  await command('./a.out > /tmp/fd-redirect', 'at286% ');
+  await command('echo $?', '\r\n0\r\n');
+  await command('cat /tmp/fd-life', '\r\nnew');
+  await command('cat /tmp/fd-redirect', '\r\nredirected\r\n');
+  for (const file of ['life.c', 'fdgap.c', 'redir.c', '/tmp/fd-life', '/tmp/fd-renamed', '/tmp/fdappend', '/tmp/fd-redirect']) {
+    await command('rm ' + file, 'at286% ');
+  }
+  console.log('Passed: native create, append, truncate, rename, and shared open files surviving unlink and reuse.');
+}

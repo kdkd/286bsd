@@ -1,0 +1,186 @@
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { closeSync, constants, openSync, readFileSync, readSync, writeFileSync, writeSync } from 'node:fs';
+import { setTimeout as pause } from 'node:timers/promises';
+import { parseArgs } from 'node:util';
+import { decodeUu } from './uu.mjs';
+
+const { values } = parseArgs({ options: {
+  serial: { type: 'string' },
+  image: { type: 'string' },
+  'cf-image': { type: 'string' },
+  disk: { type: 'string' },
+  baud: { type: 'string', default: '115200' },
+  command: { type: 'string', multiple: true },
+  put: { type: 'string' },
+  to: { type: 'string' },
+  get: { type: 'string' },
+  out: { type: 'string' },
+  export: { type: 'string' },
+} });
+const cfImage = values['cf-image'];
+if ([values.serial, values.image, cfImage].filter(Boolean).length !== 1 || (values.disk && !values.image) ||
+    Boolean(values.put) !== Boolean(values.to) || Boolean(values.get) !== Boolean(values.out)) {
+  throw new Error('Usage: node tools/at-probe.mjs (--serial DEVICE | --image FLOPPY [--disk IDE] | --cf-image DISK) ' +
+    '[--baud RATE] [--put LOCAL --to GUEST] [--command LINE]... [--get GUEST --out LOCAL] [--export FILE]');
+}
+if (!['1200', '2400', '4800', '9600', '19200', '38400', '57600', '115200'].includes(values.baud)) {
+  throw new Error('Unsupported serial baud rate');
+}
+if (values.get && !/^\/[a-zA-Z0-9/_.-]{1,62}$/.test(values.get)) {
+  throw new Error('--get requires an absolute 286BSD path of up to 63 bytes');
+}
+
+let upload;
+if (values.put) {
+  if (!/^\/(?:root|tmp|spool)\/[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,50}$/.test(values.to)) {
+    throw new Error('--to requires a new file in /root, /tmp, or /spool');
+  }
+  const local = readFileSync(values.put, 'latin1');
+  const lines = local.replace(/\r\n/g, '\n').split('\n');
+  if (lines.at(-1) === '') lines.pop();
+  if (lines.some((line) => !/^[ -~]{0,159}$/.test(line) || line === '.')) {
+    throw new Error('Serial upload requires printable ASCII, at most 159 bytes per line, and no lone period');
+  }
+  const bytes = Buffer.from(lines.map((line) => line + '\r\n').join(''), 'ascii');
+  const limit = values.to.startsWith('/spool/') ? 2815 : 511;
+  if (bytes.length > limit) throw new Error(`Serial upload exceeds the guest file limit of ${limit} bytes with CRLF`);
+  upload = { lines, bytes };
+}
+for (const line of values.command ?? []) {
+  if (!/^[ -~]{1,159}$/.test(line)) throw new Error('--command requires one printable ASCII line of up to 159 bytes');
+}
+
+const prompt = 'at286% ';
+let transcript = '';
+let fault;
+let emulator;
+let closed;
+let serial;
+let priorSerialMode;
+const sttyFlags = process.platform === 'darwin' ? '-f' : '-F';
+const incoming = Buffer.alloc(8192);
+
+function readSerial() {
+  if (serial === undefined) return;
+  try {
+    let count;
+    do {
+      count = readSync(serial, incoming, 0, incoming.length, null);
+      transcript += incoming.toString('latin1', 0, count);
+    } while (count === incoming.length);
+  } catch (error) {
+    if (error.code !== 'EAGAIN' && error.code !== 'EWOULDBLOCK') throw error;
+  }
+}
+
+async function send(line) {
+  const data = Buffer.from(line + '\r');
+  if (serial === undefined) {
+    await new Promise((resolve, reject) => emulator.stdin.write(data, (error) => error ? reject(error) : resolve()));
+    return;
+  }
+  for (let index = 0; index < data.length; index++) {
+    const deadline = Date.now() + 1000;
+    for (;;) {
+      try {
+        if (writeSync(serial, data, index, 1) === 1) break;
+      } catch (error) {
+        if (error.code !== 'EAGAIN' && error.code !== 'EWOULDBLOCK') throw error;
+      }
+      if (Date.now() >= deadline) throw new Error('Serial transmitter did not become ready');
+      await pause(10);
+    }
+    await pause(Math.max(8, Math.ceil(12000 / Number(values.baud))));
+  }
+}
+
+async function exchange(line, suffix, timeout = 12000) {
+  readSerial();
+  const start = transcript.length;
+  await send(line);
+  const deadline = Date.now() + timeout;
+  for (;;) {
+    if (fault) throw fault;
+    readSerial();
+    const response = transcript.slice(start);
+    if (response.endsWith(suffix)) return response.slice(0, -suffix.length);
+    if (Date.now() >= deadline || (emulator && emulator.exitCode !== null)) {
+      throw new Error('Timed out waiting for 286BSD after ' + (line || 'pressing Enter') + '\n' + response.slice(-1200));
+    }
+    await pause(20);
+  }
+}
+
+function command(line, timeout) {
+  return exchange(line, prompt, timeout);
+}
+
+async function uploadText() {
+  await command('test -e ' + values.to);
+  const status = await command('echo $?');
+  if (!status.endsWith('\r\n1\r\n')) throw new Error('Destination exists or could not be checked: ' + values.to);
+  const editor = '* ';
+  await exchange('ed ' + values.to, editor);
+  if (upload.lines.length) {
+    await exchange('a', 'a\r\n');
+    for (const line of upload.lines) await exchange(line, line + '\r\n');
+    await exchange('.', editor);
+  }
+  const saved = await command('wq');
+  if (!saved.endsWith('\r\n' + upload.bytes.length + '\r\n')) {
+    throw new Error('The guest reported an unexpected upload length');
+  }
+  const encoded = await command('uuencode ' + values.to + ' UPLOAD');
+  if (!decodeUu(encoded, 'UPLOAD').equals(upload.bytes)) throw new Error('Serial upload failed read-back verification');
+  console.log('Uploaded and verified ' + upload.bytes.length + ' bytes at ' + values.to);
+}
+
+async function retrieve(path, output) {
+  const timeout = Math.max(240000, Math.ceil(1800000000 / Number(values.baud)));
+  const encoded = await command('uuencode ' + path + ' EXPORT', timeout);
+  const bytes = decodeUu(encoded, 'EXPORT');
+  writeFileSync(output, bytes, { flag: 'wx' });
+  console.log('Exported ' + bytes.length + ' bytes to ' + output);
+}
+
+try {
+  if (values.serial) {
+    priorSerialMode = execFileSync('stty', [sttyFlags, values.serial, '-g'], { encoding: 'utf8' }).trim();
+    execFileSync('stty', [sttyFlags, values.serial, values.baud, 'raw', '-echo', 'clocal', '-hupcl', '-crtscts']);
+    serial = openSync(values.serial, constants.O_RDWR | constants.O_NOCTTY | constants.O_NONBLOCK);
+  } else {
+    const drives = cfImage ? ['-drive', `file=${cfImage},if=ide,format=raw,snapshot=on`] : [
+      '-drive', `file=${values.image},if=floppy,format=raw,readonly=on`,
+      ...(values.disk ? ['-drive', `file=${values.disk},if=ide,index=2,format=raw,snapshot=on`] : []),
+    ];
+    emulator = spawn('qemu-system-i386', ['-machine', 'isapc', '-cpu', '486', '-m', cfImage ? '1M' : '9M',
+      '-boot', cfImage ? 'c' : 'a',
+      '-display', 'none', '-monitor', 'none', '-no-reboot', '-serial', 'stdio',
+      ...drives]);
+    closed = once(emulator, 'close').catch(() => {});
+    emulator.on('error', (error) => { fault = error; });
+    emulator.stdout.on('data', (data) => { transcript += data.toString('latin1'); });
+    emulator.stderr.on('data', (data) => { process.stderr.write(data); });
+  }
+  await command('');
+  for (const line of ['uname -a', 'meminfo', 'dmesg', 'stty speed']) {
+    process.stdout.write(await command(line));
+  }
+  if (upload) await uploadText();
+  for (const line of values.command ?? []) process.stdout.write(await command(line));
+  if (values.get) await retrieve(values.get, values.out);
+  if (values.export) {
+    const assembly = await command('make bootstrap', 120000);
+    process.stdout.write(assembly);
+    if (!assembly.includes('Assembled /usr/obj/FULL286.COM')) throw new Error('Guest assembly failed');
+    await retrieve('/usr/obj/FULL286.COM', values.export);
+  }
+} finally {
+  if (emulator) {
+    emulator.kill();
+    await closed;
+  }
+  if (serial !== undefined) closeSync(serial);
+  if (priorSerialMode) execFileSync('stty', [sttyFlags, values.serial, priorSerialMode]);
+}

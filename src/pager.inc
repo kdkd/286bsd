@@ -1,0 +1,301 @@
+more_interactive:
+    call more_setup
+%ifdef CF_COMMAND_OVERLAYS
+    call resolve_path
+    jc file_error
+    mov [U(page_file)], si
+    cmp si, U(pipe_disk_name)
+    je .reload
+    mov di, U(ed_path)
+    call copy_string
+    mov word [U(page_file)], U(ed_path)
+.reload:
+    mov si, [U(page_file)]
+    call open_resolved
+    jnc .memory
+    mov si, [U(page_file)]
+%else
+    push si
+    call open_file
+    jnc .memory
+    pop si
+    call resolve_path
+    jc file_error
+%endif
+    call stream_open
+    jc file_error
+%ifdef CF_COMMAND_OVERLAYS
+    mov byte [U(page_stream)], 1
+%endif
+    jmp stream_more
+.memory:
+%ifdef CF_COMMAND_OVERLAYS
+    mov byte [U(page_stream)], 0
+    call more_skip_lines
+%else
+    add sp, 2
+%endif
+.line:
+    call next_text_line
+%ifdef CF_COMMAND_OVERLAYS
+    jc .eof
+    call emit_text_line
+    dec word [U(page_left)]
+    test cx, cx
+    jz .eof
+    cmp word [U(page_left)], 0
+    jnz .line
+%else
+    jc ok
+    call emit_text_line
+    test cx, cx
+    jz ok
+    dec word [U(page_left)]
+    jnz .line
+%endif
+    call more_pause
+    jc ok
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(page_back)], 0
+    jne .reload
+%endif
+    jmp .line
+%ifdef CF_COMMAND_OVERLAYS
+.eof:
+    mov ax, [U(page_left)]
+    jmp more_finish
+%endif
+
+more_setup:
+    sys SYS_TERMSIZE
+    cmp dx, 3
+    jae .height
+    mov dx, 3
+.height:
+    sub dx, 2
+    mov [U(page_rows)], dx
+    mov [U(page_left)], dx
+%ifdef CF_COMMAND_OVERLAYS
+    mov [U(page_amount)], dx
+    mov word [U(page_index)], 0
+    mov word [U(page_index)+2], 0
+    mov word [U(page_skip)], 0
+    mov word [U(page_skip)+2], 0
+    mov byte [U(page_eof)], 0
+    mov byte [U(page_missed)], 0
+%endif
+    ret
+
+more_pause:
+    push si
+    push cx
+%ifdef CF_COMMAND_OVERLAYS
+    mov ax, [U(page_amount)]
+    add [U(page_index)], ax
+    adc word [U(page_index)+2], 0
+    mov byte [U(page_back)], 0
+    cmp byte [U(page_less)], 0
+    je .more
+.less:
+    xor al, al
+    xchg al, [U(page_missed)]
+    test al, al
+    je .less_prompt
+    mov si, less_miss_msg
+    cmp al, 1
+    je .search_status
+    mov si, less_read_error
+.search_status:
+    call print
+.less_prompt:
+    mov si, less_status
+    cmp byte [U(page_eof)], 0
+    je .status
+    mov si, less_end
+.status:
+    call print
+    jmp .key
+.more:
+%endif
+    say more_status
+.key:
+    call readkey
+    test al, al
+    jz .yield
+    cmp byte [U(after_cr)], 0
+    je .command
+    mov byte [U(after_cr)], 0
+    cmp al, 10
+    je .key
+.command:
+    cmp al, 'q'
+    je .quit
+    cmp al, 3
+    je .quit
+%ifdef CF_COMMAND_OVERLAYS
+    cmp al, 'b'
+    je .back
+    cmp byte [U(page_less)], 0
+    je .forward
+    cmp al, KEY_UP
+    je .up
+    cmp al, KEY_PAGE_UP
+    je .back
+    cmp al, 'g'
+    je .start
+    cmp al, KEY_HOME
+    je .start
+    cmp al, '/'
+    je .search
+    cmp byte [U(page_eof)], 0
+    jne .yield
+    cmp al, KEY_DOWN
+    je .one
+    cmp al, KEY_PAGE_DOWN
+    je .page
+.forward:
+%endif
+    mov dx, 1
+    cmp al, 13
+    je .carriage
+    cmp al, 10
+    je .next
+    cmp al, ' '
+    je .page
+.yield:
+    sys SYS_YIELD
+    jmp .key
+.carriage:
+    mov byte [U(after_cr)], 1
+    jmp .next
+.page:
+    mov dx, [U(page_rows)]
+    jmp .next
+%ifdef CF_COMMAND_OVERLAYS
+.one:
+    mov dx, 1
+%endif
+.next:
+    mov [U(page_left)], dx
+%ifdef CF_COMMAND_OVERLAYS
+    mov [U(page_amount)], dx
+    cmp byte [U(page_less)], 0
+    je .erase
+    cmp dx, [U(page_rows)]
+    jne .erase
+    say less_clear
+    jmp .resume
+.erase:
+%endif
+    say more_erase
+.resume:
+    pop cx
+    pop si
+    clc
+    ret
+.quit:
+    say more_erase
+    pop cx
+    pop si
+    stc
+    ret
+%ifdef CF_COMMAND_OVERLAYS
+.back:
+    mov cx, [U(page_rows)]
+    cmp byte [U(page_less)], 0
+    jne .retreat
+    shl cx, 1
+    jmp .rewind
+.up:
+    mov cx, 1
+.retreat:
+    add cx, [U(page_amount)]
+.rewind:
+    mov ax, [U(page_index)]
+    mov bx, [U(page_index)+2]
+    sub ax, cx
+    sbb bx, 0
+    jnc .position
+.start:
+    xor ax, ax
+    xor bx, bx
+.position:
+    mov [U(page_index)], ax
+    mov [U(page_index)+2], bx
+    mov [U(page_skip)], ax
+    mov [U(page_skip)+2], bx
+    mov byte [U(page_back)], 1
+    mov byte [U(page_eof)], 0
+    jmp .page
+
+.search:
+    call less_read_pattern
+    jc .less
+    ; Search the unused bytes of this chunk before asking for another.
+    mov bx, sp
+    mov cx, [ss:bx]
+    mov si, [ss:bx+2]
+    call less_scan
+    jnc .position
+    mov [U(page_missed)], al
+    xor cx, cx
+    jmp .retreat
+
+; The file can end partway through a screen or exactly on its last row.
+more_finish:
+    cmp byte [U(page_less)], 0
+    je ok
+    sub [U(page_amount)], ax
+    mov byte [U(page_eof)], 1
+    call more_pause
+    jc ok
+    jmp more_interactive.reload
+
+%include "less-search.inc"
+
+; Reopening preserves the bounded streaming buffer, including for FAT.
+more_skip_lines:
+    mov ax, [U(page_skip)]
+    or ax, [U(page_skip)+2]
+    jz .done
+    jcxz .done
+.byte:
+    lodsb
+    cmp al, 10
+    jne .next
+    sub word [U(page_skip)], 1
+    sbb word [U(page_skip)+2], 0
+    mov ax, [U(page_skip)]
+    or ax, [U(page_skip)+2]
+    jnz .next
+    dec cx
+    ret
+.next:
+    loop .byte
+.done:
+    ret
+%endif
+
+%macro pager_data 0
+%ifdef CF_COMMAND_OVERLAYS
+more_status db 27,"[7m--More-- (space, Enter, b, q)",27,"[0m",0
+less_status db ":",0
+less_end db 27,"[7m(END)",27,"[0m",0
+less_clear db 27,"[H",27,"[J",0
+less_miss_msg db "Pattern not found",13,10,0
+less_read_error db "less: read error",13,10,0
+page_file dw 0
+page_index dd 0
+page_skip dd 0
+page_amount dw 0
+page_back db 0
+page_eof db 0
+page_stream db 0
+page_missed db 0
+%else
+more_status db 27,"[7m--More-- (space, Enter, q)",27,"[0m",0
+%endif
+more_erase db 13,27,"[K",0
+page_rows dw 0
+page_left dw 0
+%endmacro

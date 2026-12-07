@@ -1,0 +1,83 @@
+; An assignment can capture one foreground command. Probe before the
+; command list parser so punctuation inside the parentheses stays there.
+%define SUBSTITUTION_RUNNING 1
+%define SUBSTITUTION_INVALID 2
+
+probe_substitution:
+    push si
+    call skip_spaces
+    mov bx, si
+    pop si
+.next:
+    mov al, [bx]
+    cmp al, '='
+    je .assign
+    call cc_id_char
+    jc .absent
+    inc bx
+    jmp .next
+.assign:
+    inc bx
+    cmp byte [bx], '"'
+    jne .open
+    inc bx
+.open:
+    cmp word [bx], '$('
+    jne .absent
+    stc
+    ret
+.absent:
+    clc
+    ret
+
+substitute_assignment:
+    call shell_prepare_substitution
+    test ax, ax
+    jnz .done
+    call reset_pipeline
+    mov byte [U(substitution_active)], SUBSTITUTION_RUNNING
+    call capture_command
+    mov bl, [U(substitution_active)]
+    mov byte [U(substitution_active)], 0
+    cmp bl, SUBSTITUTION_INVALID
+    je substitute_syntax
+    cmp ax, PIPE_CAPACITY
+    ja substitute_syntax
+    push dx
+    mov cx, ax
+    call shell_store_substitution
+    pop dx
+    test ax, ax
+    jnz .done
+    mov ax, dx
+.done:
+    ret
+
+; These builtins would change the caller's shell state or run more lines.
+substitute_check_command:
+    mov ax, [bx+2]
+    mov di, U(substitute_restricted)
+    mov cx, (substitute_restricted_end-substitute_restricted)/2
+    repne scasw
+    jne .allowed
+    stc
+    ret
+.allowed:
+    clc
+    ret
+
+substitute_syntax:
+    cmp byte [U(substitution_active)], 0
+    je .report
+    mov byte [U(substitution_active)], SUBSTITUTION_INVALID
+    jmp .failed
+.report:
+    say substitution_error
+.failed:
+    mov ax, 2
+    ret
+
+substitute_restricted dw U(cmd_cd), U(cmd_export), U(cmd_unset), U(cmd_shell), U(cmd_exit), U(cmd_make)
+substitute_restricted_end:
+substitution_error db "sh: invalid command substitution or long output",13,10,0
+substitution_active db 0

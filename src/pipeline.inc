@@ -1,0 +1,636 @@
+; Each stage runs to completion into a bounded buffer before the next starts.
+; Operators are recognized as separate words, so C source can contain > and |.
+%define PIPE_MAX 3
+
+run_line:
+    mov si, U(line)
+run_line_from:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(substitution_active)], 0
+    jne substitute_syntax
+    cmp word [U(script_here_length)], 0
+    jne run_line_segment
+    call probe_substitution
+    jc substitute_assignment
+    jmp run_command_list
+run_line_segment:
+    call run_pipeline
+    cmp word [U(script_here_length)], 0
+    jne .drop
+    cmp word [U(pipe_length)], PIPE_CAPACITY
+    jbe .done
+.drop:
+    call drop_script_input
+.done:
+    ret
+
+run_pipeline:
+%endif
+    mov [U(pipeline_origin)], si
+    call reset_pipeline
+    call parse_operators
+    jc pipeline_syntax
+%ifdef CF_COMMAND_OVERLAYS
+    xor ax, ax
+    xchg ax, [U(script_here_length)]
+    test ax, ax
+    jz .input_file
+    dec ax
+    mov [U(pipe_length)], ax
+    cmp word [U(input_redirect_path)], 0
+    jne pipeline_syntax
+    mov word [U(input_redirect_path)], U(pipe_disk_name)
+    cmp ax, PIPE_CAPACITY
+    ja .here_disk
+    mov cx, ax
+    mov si, U(capture_output)
+    call load_pipe_input
+    jmp .ready
+.here_disk:
+    mov word [U(input_disk_path)], U(pipe_disk_name)
+    jmp .ready
+.input_file:
+%endif
+    mov si, [U(input_redirect_path)]
+    test si, si
+    jz .ready
+%ifdef CF_COMMAND_OVERLAYS
+    push si
+    call open_file
+    jc .disk_source
+    cmp cx, PIPE_CAPACITY
+    ja .large_input
+    pop ax
+    call load_pipe_input
+    jmp .ready
+.disk_source:
+    pop si
+    push si
+    call resolve_path
+    jc .input_error
+    call stream_open
+    jc .input_error
+.large_input:
+    pop si
+    mov [U(input_disk_path)], si
+    jmp .ready
+.input_error:
+    pop si
+    jmp file_error
+%else
+    call open_file
+    jc file_error
+    cmp cx, PIPE_CAPACITY
+    ja pipeline_overflow
+    call load_pipe_input
+%endif
+.ready:
+    mov si, [U(pipeline_origin)]
+.stage:
+    mov bx, [U(pipe_index)]
+    cmp bx, [U(pipe_count)]
+    jae .last
+    shl bx, 1
+    mov bx, [U(pipe_stages)+bx]
+    mov [U(pipe_stage)], bx
+    call capture_pipeline
+%ifdef CF_COMMAND_OVERLAYS
+    mov word [U(input_disk_path)], 0
+%endif
+    cmp ax, -1
+    je pipeline_overflow
+%ifdef CF_COMMAND_OVERLAYS
+    cmp ax, PIPE_CAPACITY
+    ja .spilled
+%endif
+    mov cx, ax
+    mov si, U(capture_output)
+    call load_pipe_input
+%ifdef CF_COMMAND_OVERLAYS
+    jmp .advance
+.spilled:
+    mov [U(pipe_length)], ax
+    mov byte [U(pipe_input_active)], 0
+    mov word [U(input_disk_path)], U(pipe_disk_name)
+.advance:
+%endif
+    mov si, [U(pipe_stage)]
+    inc word [U(pipe_index)]
+    jmp .stage
+.last:
+    cmp word [U(redirect_path)], 0
+    jne .redirect
+    jmp execute_line
+.redirect:
+    push si
+    mov si, [U(redirect_path)]
+    mov di, U(null_path)
+    call same
+    pop si
+    je .discard
+%ifdef CF_EXTENDED_IO
+    push si
+    mov si, [U(redirect_path)]
+    call spool_target_path
+    pop si
+    jnc .spool
+%endif
+    call capture_command
+    cmp ax, FILE_CAPACITY
+    ja pipeline_overflow
+    mov [U(redirect_length)], ax
+    push dx                    ; preserve command status
+    mov si, [U(redirect_path)]
+    call update_file
+    jc .write_error
+    xor ax, ax
+    test byte [U(redirect_append)], REDIRECT_APPEND
+    je .offset
+    mov ax, [di+FILE_LENGTH]
+.offset:
+    mov cx, [U(redirect_length)]
+    mov dx, cx
+    add dx, ax
+    cmp dx, FILE_CAPACITY
+    ja .write_error
+    call mark_file_changed
+    mov [di+FILE_LENGTH], dx
+    add di, FILE_DATA
+    add di, ax
+    mov si, U(capture_output)
+    rep movsb
+    xor al, al
+    stosb
+    pop ax
+    ; Redirections create files even if the command exits unsuccessfully.
+    jmp commit_tmp
+.write_error:
+    pop dx
+    jmp write_error
+%ifdef CF_EXTENDED_IO
+.spool:
+    push si
+    xor ax, ax
+    mov al, [U(redirect_append)]
+    mov si, ax
+    mov cx, SPOOL_REDIRECT
+    call spool_write_buffer
+    pop si
+    jnz write_error
+    call execute_line
+    push ax
+    mov bx, 1
+    sys SYS_CAPTURE
+    test ax, ax
+    pop ax
+    jnz write_error
+    jmp commit_tmp
+%endif
+.discard:
+    mov bx, 2
+%ifdef CF_COMMAND_OVERLAYS
+    call capture_redirect_flags
+%endif
+    sys SYS_CAPTURE
+    call execute_line
+    push ax
+    mov bx, 1
+    sys SYS_CAPTURE
+    pop ax
+    ret
+
+reset_pipeline:
+    xor ax, ax
+    mov [U(pipe_length)], ax
+    mov [U(pipe_input_active)], al
+    mov [U(pipe_stage)], ax
+    mov [U(pipe_count)], ax
+    mov [U(pipe_index)], ax
+    mov [U(input_redirect_path)], ax
+%ifdef CF_COMMAND_OVERLAYS
+    mov [U(input_disk_path)], ax
+%endif
+    mov [U(redirect_path)], ax
+    mov [U(redirect_append)], al
+    ret
+
+load_pipe_input:
+    mov [U(pipe_length)], cx
+    mov byte [U(pipe_input_active)], 1
+    mov di, U(pipe_input)
+    rep movsb
+    mov byte [di], 0
+    ret
+
+capture_command:
+    mov cx, -1
+%ifdef CF_COMMAND_OVERLAYS
+    xor bx, bx
+    call capture_redirect_flags
+    jmp capture_begin
+%endif
+capture_start:
+    xor bx, bx
+capture_begin:
+    sys SYS_CAPTURE
+    call execute_line
+    mov dx, ax
+    mov bx, 1
+    sys SYS_CAPTURE
+    ret
+
+%ifdef CF_COMMAND_OVERLAYS
+capture_redirect_flags:
+    test byte [U(redirect_append)], REDIRECT_STDERR
+    jz .done
+    or bx, CAPTURE_STDERR_FLAG
+.done:
+    ret
+
+; Recognize file commands that can consume redirected input incrementally.
+disk_input_command:
+    push si
+    mov dx, [bx+2]
+    mov si, U(disk_input_commands)
+.next:
+    lodsw
+    cmp ax, dx
+    je .found
+    test ax, ax
+    jnz .next
+    pop si
+    stc
+    ret
+.found:
+    pop si
+    clc
+    ret
+
+disk_input_operand:
+    cmp word [U(input_disk_path)], 0
+    je .done
+    cmp byte [si], 0
+    je .use_input
+    cmp word [si], '-'
+    jne .done
+.use_input:
+    mov si, [U(input_disk_path)]
+.done:
+    ret
+
+disk_input_error:
+    say disk_input_message
+    mov ax, 1
+    ret
+
+disk_input_commands dw U(cmd_cat), U(cmd_cksum), U(cmd_cut), U(cmd_grep), U(cmd_head), U(cmd_md5), U(cmd_more), U(cmd_less)
+                    dw U(cmd_run), U(cmd_sed), U(cmd_tee), U(cmd_tr), U(cmd_wc), 0
+disk_input_message db "sh: large input requires a streaming command",13,10,0
+input_disk_path dw 0
+pipe_disk_name db "/.pipe",0
+%endif
+
+capture_pipeline:
+    push si
+    call pipe_line_limit
+    mov cx, ax
+    pop si
+%ifdef CF_COMMAND_OVERLAYS
+    mov bx, CAPTURE_SPILL_FLAG
+    sys SYS_CAPTURE
+    call execute_line
+    mov dx, ax
+    mov bx, CAPTURE_PIPE_NEXT
+    sys SYS_CAPTURE
+    ret
+%else
+    jmp capture_start
+%endif
+
+; A head consumer that reads stdin can close the producer after N lines.
+pipe_line_limit:
+    mov si, [U(pipe_stage)]
+    mov bx, U(head_short)
+    call asm_prefix
+    jnc .delimiter
+    mov bx, U(head_full)
+    call asm_prefix
+    jc .unlimited
+.delimiter:
+    cmp byte [si], ' '
+    ja .unlimited
+    call skip_spaces
+    call parse_line_count
+    jc .unlimited
+    cmp byte [si], 0
+    je .done
+    mov di, U(pipe_name)
+    push ax
+    call same
+    pop ax
+    je .done
+.unlimited:
+    mov ax, -1
+.done:
+    ret
+
+parse_operators:
+    ; Only a space-delimited token is an operator.
+    mov bx, si
+    xor cx, cx
+.scan:
+    mov al, [si]
+    test al, al
+    jz .finish
+    cmp al, ' '
+%ifdef CF_COMMAND_OVERLAYS
+    ja .token
+%else
+    jne .token
+%endif
+    inc si
+    mov cx, 1
+    jmp .scan
+.token:
+    test cx, cx
+    jz .ordinary
+    cmp al, '|'
+    je .operator
+    cmp al, '<'
+    je .operator
+    cmp al, '>'
+    jne .ordinary
+.operator:
+    call parse_operand
+    jc .error
+    test dx, dx
+    jz .ordinary
+    mov di, si
+.trim:
+    dec di
+    cmp di, bx
+    jbe .error
+    cmp byte [di], ' '
+    je .trim
+    inc di
+    mov byte [di], 0
+.dispatch:
+    cmp al, '<'
+    je .input
+    cmp al, '|'
+    jne .redirect
+    mov bx, [U(pipe_count)]
+    cmp bx, PIPE_MAX
+    jae .error
+    shl bx, 1
+    mov [U(pipe_stages)+bx], dx
+    inc word [U(pipe_count)]
+    mov bx, dx
+    mov si, dx
+    xor cx, cx
+    jmp .scan
+.input:
+    cmp word [U(pipe_count)], 0
+    jne .error
+    mov [U(input_redirect_path)], dx
+    mov si, dx
+%ifdef CF_COMMAND_OVERLAYS
+    call shell_path_word
+    jc .error
+%else
+.input_path:
+    cmp byte [si], 0
+    je .finish
+    cmp byte [si], ' '
+    je .input_trailing
+    inc si
+    jmp .input_path
+.input_trailing:
+    mov byte [si], 0
+    inc si
+    call skip_spaces
+%endif
+    mov al, [si]
+    test al, al
+    jz .finish
+    cmp al, '|'
+    je .input_next
+    cmp al, '>'
+    jne .error
+.input_next:
+    call parse_operand
+    jc .error
+    test dx, dx
+    jz .error
+    jmp .dispatch
+.redirect:
+    cmp byte [si+1], '>'
+    jne .target
+    mov byte [U(redirect_append)], REDIRECT_APPEND
+.target:
+    mov [U(redirect_path)], dx
+    mov si, dx
+%ifdef CF_COMMAND_OVERLAYS
+    call shell_path_word
+    jc .error
+    cmp byte [si], 0
+    je .finish
+    mov di, U(redirect_stderr)
+    call same
+    jne .error
+    or byte [U(redirect_append)], REDIRECT_STDERR
+    jmp .finish
+%else
+.path:
+    cmp byte [si], 0
+    je .finish
+    cmp byte [si], ' '
+    je .trailing
+    inc si
+    jmp .path
+.trailing:
+    mov byte [si], 0
+    inc si
+    call skip_spaces
+    cmp byte [si], 0
+    jne .error
+%endif
+.finish:
+    clc
+    ret
+.error:
+    stc
+    ret
+.ordinary:
+    xor cx, cx
+%ifdef CF_COMMAND_OVERLAYS
+    push si
+    xor dx, dx
+.quoted_word:
+    call shell_arg_byte
+    jc .plain_word
+    jnz .quoted_word
+    add sp, 2
+    jmp .scan
+.plain_word:
+    pop si
+.nonblank:
+    cmp byte [si], ' '
+    jbe .scan
+    inc si
+    jmp .nonblank
+
+; Decode a pathname in place. Return the path in DX and the remainder in SI.
+shell_path_word:
+    push si
+    mov di, si
+    xor dx, dx
+.pathname_byte:
+    call shell_arg_byte
+    jc .invalid_path
+    jz .end_path
+    stosb
+    jmp .pathname_byte
+.end_path:
+    pop dx
+    cmp di, dx
+    je .empty_path
+    call skip_spaces
+    mov byte [di], 0
+    clc
+    ret
+.invalid_path:
+    pop dx
+.empty_path:
+    stc
+    ret
+%else
+    inc si
+    jmp .scan
+%endif
+
+%ifdef CF_COMMAND_OVERLAYS
+; Read a literal byte from an argument. DL is the active quote or zero.
+; ZF marks the ending delimiter, CF marks an unfinished quote or escape.
+shell_arg_byte:
+.next:
+    mov al, [si]
+    test al, al
+    jz .end
+    test dl, dl
+    jnz .quoted
+    cmp al, ' '
+    jbe .end
+    cmp al, 39
+    je .open
+    cmp al, '"'
+    je .open
+.escape_check:
+    cmp al, 92
+    jne .literal
+    inc si
+    mov al, [si]
+    test al, al
+    jz .bad
+.literal:
+    inc si
+    test al, al
+    ret
+.open:
+    mov dl, al
+    inc si
+    jmp .next
+.quoted:
+    cmp al, dl
+    je .close
+    cmp dl, 39
+    je .literal
+    jmp .escape_check
+.close:
+    xor dl, dl
+    inc si
+    jmp .next
+.end:
+    xor al, al
+    test dl, dl
+    jnz .bad
+    ret
+.bad:
+    stc
+    ret
+
+%include "command-list.inc"
+%endif
+
+; SI points to a candidate operator. DX is zero for an ordinary word,
+; otherwise it points to the nonempty operand after the operator.
+parse_operand:
+    xor dx, dx
+    mov di, si
+    inc di
+    cmp byte [di], '>'
+    jne .terminated
+    cmp al, '>'
+    jne .word
+    inc di
+.terminated:
+    cmp byte [di], 0
+    je .error
+    cmp byte [di], ' '
+%ifdef CF_COMMAND_OVERLAYS
+    jbe .operand
+    cmp word [U(script_here_length)], 0
+    je .word
+    cmp al, '|'
+    je .word
+    cmp byte [di], '<'
+    je .word
+    cmp byte [di], '>'
+    je .word
+.operand:
+%else
+    jne .word
+%endif
+    push si
+    mov si, di
+    call skip_spaces
+    cmp byte [si], 0
+    je .error_pop
+    mov dx, si
+    pop si
+.word:
+    clc
+    ret
+.error_pop:
+    pop si
+.error:
+    stc
+    ret
+
+pipeline_syntax:
+    say pipeline_usage
+    mov ax, 2
+    ret
+pipeline_overflow:
+    say pipeline_full
+    mov ax, 1
+    ret
+
+pipeline_usage db "sh: up to four pipeline commands, with < FILE before and > FILE or >> FILE after",13,10,0
+pipeline_full db "sh: pipe or output file full",13,10,0
+%ifdef CF_COMMAND_OVERLAYS
+redirect_stderr db "2>&1",0
+%endif
+pipe_name db "-",0
+head_short db "head",0
+head_full db "/usr/bin/head",0
+pipe_length dw 0
+pipeline_origin dw 0
+pipe_stage dw 0
+pipe_count dw 0
+pipe_index dw 0
+pipe_stages times PIPE_MAX dw 0
+input_redirect_path dw 0
+redirect_path dw 0
+redirect_length dw 0
+redirect_append db 0

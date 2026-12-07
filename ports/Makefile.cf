@@ -1,0 +1,11 @@
+buildworld: /spool/bin/cal /spool/bin/catn textfilters /spool/bin/file2c /spool/bin/fmt /spool/bin/fold /spool/bin/jot /spool/bin/printf
+textfilters: /spool/bin/colrm /spool/bin/expand
+/spool/bin/cal: /usr/src/ports/cal.c
+/spool/bin/catn: /usr/src/ports/catn.c
+/spool/bin/colrm: /usr/src/ports/colrm.c
+/spool/bin/expand: /usr/src/ports/extra/expand.c
+/spool/bin/file2c: /usr/src/ports/file2c.c
+/spool/bin/fmt: /usr/src/ports/fmt.c
+/spool/bin/fold: /usr/src/usr.bin/fold/fold.c
+/spool/bin/jot: /usr/src/ports/jot.c
+/spool/bin/printf: /usr/src/ports/extra/printf.c

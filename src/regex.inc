@@ -1,0 +1,552 @@
+; Compile an extended grep pattern into a bounded Thompson machine.
+; Fragments return the entry in AX and an unresolved edge list in DX.
+%define RX_KIND 0
+%define RX_BYTE 1
+%define RX_NEXT 2
+%define RX_ALT 4
+%define RX_VISIT 6
+%define RX_BYTES 8
+%define RX_MAX 64
+%define RX_CLASS_MAX 12
+%define RX_CHAR 1
+%define RX_ANY 2
+%define RX_CLASS 3
+%define RX_SPLIT 4
+%define RX_JUMP 5
+%define RX_BOL 6
+%define RX_EOL 7
+%define RX_ACCEPT 8
+
+rx_compile_argument:
+    mov di, U(rx_pattern)
+    xor dx, dx
+.byte:
+    call shell_arg_byte
+    jc .done
+    jz .decoded
+    cmp di, U(rx_pattern)+LINE_MAX
+    jae .bad
+    stosb
+    jmp .byte
+.decoded:
+    stosb
+    push si
+    mov si, U(rx_pattern)
+    mov word [U(rx_free)], U(rx_nodes)
+    mov word [U(rx_free_class)], U(rx_classes)
+    mov word [U(rx_generation)], 0
+    mov byte [U(rx_depth)], 0
+    call rx_expression
+    jc .discard
+    cmp byte [si], 0
+    jne .discard
+    mov [U(rx_entry)], ax
+    push dx
+    mov ax, RX_ACCEPT
+    call rx_node
+    pop dx
+    jc .discard
+    call rx_patch
+    pop si
+    clc
+.done:
+    ret
+.discard:
+    pop si
+.bad:
+    stc
+    ret
+
+rx_node:
+    mov bx, [U(rx_free)]
+    cmp bx, U(rx_nodes)+RX_MAX*RX_BYTES
+    jae .full
+    add word [U(rx_free)], RX_BYTES
+    mov [bx], ax
+    xor ax, ax
+    mov [bx+RX_NEXT], ax
+    mov [bx+RX_ALT], ax
+    mov [bx+RX_VISIT], ax
+    mov ax, bx
+    lea dx, [bx+RX_NEXT]
+    clc
+    ret
+.full:
+    stc
+    ret
+
+; Replace each unresolved edge in DX with the destination in AX.
+rx_patch:
+    push bx
+.edge:
+    mov bx, dx
+    mov dx, [bx]
+    mov [bx], ax
+    test dx, dx
+    jnz .edge
+    pop bx
+    ret
+
+; Add the exits in DX to the list headed by BX, returning the combined list.
+rx_join:
+    push bx
+.edge:
+    cmp word [bx], 0
+    je .append
+    mov bx, [bx]
+    jmp .edge
+.append:
+    mov [bx], dx
+    pop dx
+    ret
+
+rx_expression:
+    call rx_sequence
+    jc .done
+.branch:
+    cmp byte [si], '|'
+    jne .end
+    inc si
+    push ax
+    push dx
+    call rx_sequence
+    jc .drop_branch
+    pop bx
+    call rx_join
+    pop cx
+    push dx
+    push cx
+    push ax
+    mov ax, RX_SPLIT
+    call rx_node
+    jc .drop_split
+    pop word [bx+RX_ALT]
+    pop word [bx+RX_NEXT]
+    pop dx
+    jmp .branch
+.drop_split:
+    pop ax
+.drop_branch:
+    add sp, 4
+    stc
+.done:
+    ret
+.end:
+    clc
+    ret
+
+rx_sequence:
+    xor ax, ax
+    xor dx, dx
+.factor:
+    cmp byte [si], 0
+    je .finish
+    cmp byte [si], ')'
+    je .finish
+    cmp byte [si], '|'
+    je .finish
+    push ax
+    push dx
+    call rx_factor
+    jc .drop
+    pop bx
+    test bx, bx
+    jz .first
+    push dx
+    mov dx, bx
+    call rx_patch
+    pop dx
+    pop ax
+    jmp .factor
+.first:
+    add sp, 2
+    jmp .factor
+.finish:
+    test ax, ax
+    jnz .done
+    mov ax, RX_JUMP
+    jmp rx_node
+.done:
+    clc
+    ret
+.drop:
+    add sp, 4
+    stc
+    ret
+
+rx_factor:
+    call rx_atom
+    jc .done
+    mov cl, [si]
+    cmp cl, '*'
+    je .repeat
+    cmp cl, '+'
+    je .repeat
+    cmp cl, '?'
+    jne .good
+.repeat:
+    inc si
+    push ax
+    push dx
+    push cx
+    mov ax, RX_SPLIT
+    call rx_node
+    jc .drop
+    pop cx
+    pop dx
+    pop di
+    mov [bx+RX_ALT], di
+    cmp cl, '?'
+    je .optional
+    call rx_patch
+    lea dx, [bx+RX_NEXT]
+    cmp cl, '+'
+    jne .good
+    mov ax, di
+    jmp .good
+.optional:
+    mov [bx+RX_NEXT], dx
+    lea dx, [bx+RX_NEXT]
+.good:
+    clc
+.done:
+    ret
+.drop:
+    add sp, 6
+    stc
+    ret
+
+rx_atom:
+    lodsb
+    cmp al, '('
+    je .group
+    cmp al, '['
+    je rx_compile_class
+    cmp al, '.'
+    je .any
+    cmp al, '^'
+    je .bol
+    cmp al, '$'
+    je .eol
+    cmp al, '*'
+    je .bad
+    cmp al, '+'
+    je .bad
+    cmp al, '?'
+    je .bad
+    cmp al, '{'
+    je .bad
+    cmp al, 92
+    jne .literal
+    lodsb
+    test al, al
+    jz .bad
+    cmp al, '1'
+    jb .literal
+    cmp al, '9'
+    jbe .bad
+.literal:
+    test byte [U(grep_flags)], GREP_INSENSITIVE
+    jz .exact
+    call grep_lower
+.exact:
+    mov ah, al
+    mov al, RX_CHAR
+    jmp rx_node
+.any:
+    mov ax, RX_ANY
+    jmp rx_node
+.bol:
+    mov ax, RX_BOL
+    jmp rx_node
+.eol:
+    mov ax, RX_EOL
+    jmp rx_node
+.group:
+    inc byte [U(rx_depth)]
+    cmp byte [U(rx_depth)], 8
+    ja .bad
+    call rx_expression
+    dec byte [U(rx_depth)]
+    jc .done
+    cmp byte [si], ')'
+    jne .bad
+    inc si
+    clc
+.done:
+    ret
+.bad:
+    stc
+    ret
+
+rx_compile_class:
+    mov di, [U(rx_free_class)]
+    cmp di, U(rx_classes)+32*RX_CLASS_MAX
+    jae .bad
+    add word [U(rx_free_class)], 32
+    push di
+    mov cx, 16
+    xor ax, ax
+    rep stosw
+    pop di
+    mov byte [U(rx_inverse)], 0
+    cmp byte [si], '^'
+    jne .item
+    inc si
+    mov byte [U(rx_inverse)], 1
+.item:
+    call .class_byte
+    jc .bad
+    mov dl, al
+    mov dh, al
+    cmp byte [si], '-'
+    jne .range
+    cmp byte [si+1], ']'
+    je .range
+    inc si
+    call .class_byte
+    jc .bad
+    cmp al, dl
+    jb .bad
+    mov dh, al
+.range:
+    mov al, dl
+    mov cl, al
+    and cl, 7
+    shr al, 3
+    xor ah, ah
+    mov bx, ax
+    mov al, 1
+    shl al, cl
+    or [bx+di], al
+    cmp dl, dh
+    je .more
+    inc dl
+    jmp .range
+.more:
+    cmp byte [si], ']'
+    jne .item
+    inc si
+    mov al, RX_CLASS
+    mov ah, [U(rx_inverse)]
+    call rx_node
+    jc .done
+    mov [bx+RX_ALT], di
+.done:
+    ret
+.class_byte:
+    lodsb
+    test al, al
+    jz .bad
+    cmp al, 92
+    je .escaped
+    cmp al, '['
+    jne .ordinary
+    cmp byte [si], ':'
+    je .bad
+    cmp byte [si], '.'
+    je .bad
+    cmp byte [si], '='
+    je .bad
+.ordinary:
+    clc
+    ret
+.escaped:
+    lodsb
+    test al, al
+    jnz .ordinary
+.bad:
+    stc
+    ret
+
+; Run epsilon closure fully before adding transitions for the next byte.
+; A generation stamp deduplicates states, including empty-group cycles.
+rx_match:
+    mov [U(rx_first)], si
+    mov [U(rx_pos)], si
+    mov bx, si
+    add bx, cx
+    jcxz .end_text
+    cmp byte [bx-1], 10
+    jne .end_text
+    dec bx
+    cmp bx, si
+    je .end_text
+    cmp byte [bx-1], 13
+    jne .end_text
+    dec bx
+.end_text:
+    mov [U(rx_last)], bx
+    mov word [U(rx_queue)], U(rx_list_a)
+    mov word [U(rx_other)], U(rx_list_b)
+    mov word [U(rx_tail)], U(rx_list_a)
+    call rx_advance_generation
+.position:
+    mov ax, [U(rx_entry)]
+    call rx_add_state
+    mov si, [U(rx_queue)]
+.closure:
+    cmp si, [U(rx_tail)]
+    je .consume
+    lodsw
+    mov bx, ax
+    mov al, [bx+RX_KIND]
+    cmp al, RX_ACCEPT
+    je .accept
+    cmp al, RX_SPLIT
+    je .split
+    cmp al, RX_JUMP
+    je .follow
+    mov dx, [U(rx_pos)]
+    cmp al, RX_BOL
+    jne .end_anchor
+    cmp dx, [U(rx_first)]
+    je .follow
+    jmp .closure
+.end_anchor:
+    cmp al, RX_EOL
+    jne .closure
+    cmp dx, [U(rx_last)]
+    jne .closure
+    jmp .follow
+.split:
+    mov ax, [bx+RX_ALT]
+    call rx_add_state
+.follow:
+    mov ax, [bx+RX_NEXT]
+    call rx_add_state
+    jmp .closure
+.consume:
+    mov bx, [U(rx_pos)]
+    cmp bx, [U(rx_last)]
+    je .reject
+    mov al, [bx]
+    mov [U(rx_input)], al
+    test byte [U(grep_flags)], GREP_INSENSITIVE
+    jz .folded
+    call grep_lower
+.folded:
+    mov [U(rx_folded)], al
+    mov si, [U(rx_queue)]
+    mov ax, [U(rx_tail)]
+    mov [U(rx_scan_end)], ax
+    mov ax, [U(rx_other)]
+    mov [U(rx_tail)], ax
+    xchg ax, [U(rx_queue)]
+    mov [U(rx_other)], ax
+    call rx_advance_generation
+.transition:
+    cmp si, [U(rx_scan_end)]
+    je .advance
+    lodsw
+    mov bx, ax
+    mov al, [bx+RX_KIND]
+    cmp al, RX_ANY
+    je .move
+    cmp al, RX_CLASS
+    je .class
+    cmp al, RX_CHAR
+    jne .transition
+    mov al, [U(rx_folded)]
+    cmp al, [bx+RX_BYTE]
+    jne .transition
+.move:
+    mov ax, [bx+RX_NEXT]
+    call rx_add_state
+    jmp .transition
+.class:
+    call rx_match_class
+    test al, al
+    jnz .move
+    jmp .transition
+.advance:
+    inc word [U(rx_pos)]
+    jmp .position
+.accept:
+    clc
+    ret
+.reject:
+    stc
+    ret
+
+rx_add_state:
+    push bx
+    mov bx, ax
+    mov dx, [U(rx_generation)]
+    cmp [bx+RX_VISIT], dx
+    je .done
+    mov [bx+RX_VISIT], dx
+    mov bx, [U(rx_tail)]
+    mov [bx], ax
+    add word [U(rx_tail)], 2
+.done:
+    pop bx
+    ret
+
+rx_advance_generation:
+    inc word [U(rx_generation)]
+    jnz .done
+    mov bx, U(rx_nodes)
+.clear:
+    mov word [bx+RX_VISIT], 0
+    add bx, RX_BYTES
+    cmp bx, [U(rx_free)]
+    jb .clear
+    inc word [U(rx_generation)]
+.done:
+    ret
+
+rx_match_class:
+    push bx
+    mov bx, [bx+RX_ALT]
+    mov al, [U(rx_input)]
+    call .bit
+    test al, al
+    jnz .result
+    test byte [U(grep_flags)], GREP_INSENSITIVE
+    jz .result
+    mov al, [U(rx_input)]
+    or al, 0x20
+    cmp al, 'a'
+    jb .no_letter
+    cmp al, 'z'
+    ja .no_letter
+    mov al, [U(rx_input)]
+    xor al, 0x20
+    call .bit
+    jmp .result
+.no_letter:
+    xor al, al
+.result:
+    pop bx
+    xor al, [bx+RX_BYTE]
+    ret
+.bit:
+    mov cl, al
+    and cl, 7
+    shr al, 3
+    xlatb
+    shr al, cl
+    and al, 1
+    ret
+
+rx_entry dw 0
+rx_free dw 0
+rx_free_class dw 0
+rx_first dw 0
+rx_pos dw 0
+rx_last dw 0
+rx_queue dw 0
+rx_other dw 0
+rx_tail dw 0
+rx_scan_end dw 0
+rx_generation dw 0
+rx_depth db 0
+rx_inverse db 0
+rx_input db 0
+rx_folded db 0
+rx_pattern times LINE_MAX+1 db 0
+rx_nodes times RX_MAX*RX_BYTES db 0
+rx_list_a times RX_MAX dw 0
+rx_list_b times RX_MAX dw 0
+rx_classes times RX_CLASS_MAX*32 db 0

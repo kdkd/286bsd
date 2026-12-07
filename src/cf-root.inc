@@ -1,0 +1,166 @@
+; A primary ATA master can host DOS and a separate 286BSD volume.
+; Read the MBR and require a marked, inactive type 0xda primary partition.
+cf_root_boot:
+    mov dx, ATA_ALT
+    mov al, 2
+    out dx, al                 ; PIO with device interrupts disabled
+    xor dx, dx
+    mov cx, 1
+    mov di, swap_sector
+    mov al, 0x20
+    call ata_raw
+    jc .missing
+    cmp word [swap_sector+510], 0xaa55
+    jne .missing
+    mov si, swap_sector+446
+    mov cx, 4
+    xor di, di
+.next:
+    cmp byte [si+4], 0xda
+    jne .advance
+    test di, di
+    jnz .missing
+    mov di, si
+.advance:
+    add si, 16
+    loop .next
+    test di, di
+%ifdef CF_COMMAND_OVERLAYS
+    jz .file
+%else
+    jz .missing
+%endif
+    cmp byte [di], 0
+    jne .missing
+    mov cx, CF_VOLUME_SECTORS
+    cmp word [di+14], 0
+    jne .wide
+    cmp word [di+12], cx
+    jb .missing
+    cmp word [di+12], CF_SPOOL_WIDE_SECTORS
+    jae .wide
+    cmp word [di+12], CF_SPOOL_SECTORS
+    jae .extended
+    cmp word [di+12], CF_SPOOL_V1_SECTORS
+    jb .size_ok
+    mov cx, CF_SPOOL_V1_SECTORS
+    jmp .size_ok
+.extended:
+    mov cx, CF_SPOOL_SECTORS
+    jmp .size_ok
+.wide:
+    mov cx, CF_SPOOL_WIDE_SECTORS
+.size_ok:
+    mov [cf_limit], cx
+    mov ax, [di+8]
+    mov dx, [di+10]
+    mov bx, ax
+    or bx, dx
+    jz .missing
+    dec cx
+    add ax, cx
+    adc dx, 0
+    jc .missing
+    cmp dx, 0x1000
+    jae .missing
+    call cf_partition_disjoint
+    jc .missing
+    mov ax, [di+8]
+    mov [cf_volume], ax
+    mov ax, [di+10]
+    mov [cf_volume+2], ax
+.verify:
+    call media_verify_disk
+    jc .unmarked
+    call swap_verify_disk
+    jc .root
+    mov byte [swap_enabled], 1
+.root:
+    mov dx, CF_ROOT_LBA
+    mov cx, 1
+    mov di, swap_sector
+    mov al, 0x20
+    call ata_transfer
+    jc .bad_root
+    mov si, cf_root_signature
+    mov di, swap_sector
+    mov cx, cf_root_signature_end-cf_root_signature
+    repe cmpsb
+    jne .bad_root
+    mov byte [cf_root_ready], 1
+    mov si, cf_root_mounted
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [cf_file_backed], 0
+    je .mounted
+    mov si, cf_root_file_mounted
+.mounted:
+%endif
+    ret
+.bad_root:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [cf_file_backed], 0
+    jne .unmarked
+%endif
+    jmp .missing
+.unmarked:
+%ifdef CF_COMMAND_OVERLAYS
+    mov byte [cf_file_backed], 0
+    mov byte [swap_enabled], 0
+%endif
+    mov word [cf_volume], 0
+    mov word [cf_volume+2], 0
+.missing:
+    mov si, cf_root_missing
+    ret
+%ifdef CF_COMMAND_OVERLAYS
+.file:
+    cmp word [0], 0x20cd
+    jne .missing
+    call cf_file_mount
+    jc .missing
+    jmp .verify
+%include "cf-file.inc"
+%endif
+
+; DI selects the partition entry in swap_sector and DX:AX is its last LBA.
+cf_partition_disjoint:
+    push bp
+    mov si, swap_sector+446
+    mov cx, 4
+.check:
+    cmp si, di
+    je .next
+    cmp byte [si+4], 0
+    je .next
+    mov bx, [si+8]
+    mov bp, [si+10]
+    cmp bp, dx
+    ja .next
+    jb .end
+    cmp bx, ax
+    ja .next
+.end:
+    add bx, [si+12]
+    adc bp, [si+14]
+    jc .bad
+    cmp bp, [di+10]
+    ja .bad
+    jb .next
+    cmp bx, [di+8]
+    ja .bad
+.next:
+    add si, 16
+    loop .check
+    pop bp
+    clc
+    ret
+.bad:
+    pop bp
+    stc
+    ret
+
+%if CF_ROOT_LBA < SAVE_HOME_LBA_B+SAVE_HOME_SECTORS || CF_ROOT_LBA+cf_root_sectors > 1024
+    %error CF root data overlaps another volume region
+%endif
+cf_root_mounted db "rootfs: CF partition, read-only files loaded on demand",13,10,0
+cf_root_missing db "rootfs: matching CF root data unavailable",13,10,0

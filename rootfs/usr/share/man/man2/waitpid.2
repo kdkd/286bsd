@@ -1,0 +1,20 @@
+WAITPID(2)                286BSD System Calls               WAITPID(2)
+
+NAME
+     waitpid - collect a native child process
+
+SYNOPSIS
+     int waitpid(int pid, int *status, int options);
+
+DESCRIPTION
+     Wait for the named child, or any direct child when pid is -1.
+     Pass WNOHANG (1) to check without waiting. The status pointer may
+     be zero. An ordinary exit puts its exit code in the high byte.
+     A child killed by the shell records the signal in the low byte.
+
+RETURN VALUES
+     Return the collected child's process ID, zero when WNOHANG is
+     specified and the child is still running, or -1 on failure.
+
+SEE ALSO
+     fork(2), execl(3)

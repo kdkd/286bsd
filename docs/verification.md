@@ -1,0 +1,37 @@
+# Verification
+
+```sh
+make test
+make test-console
+make test-286
+make test-build
+make test-deep
+make test-cf
+make test-cf-boot
+BSD286_TEST_DHCP_LEASE=1 make test-cf-server CF_SPLIT_SHELL=1
+BSD286_TEST_NETMASK=1 make test-cf-server CF_SPLIT_SHELL=1
+BSD286_TEST_UDP_SOCKET=1 make test-cf-server CF_SPLIT_SHELL=1
+make test-vt-swap
+make test-freedos-source FREEDOS_IMG=/path/to/x86BOOT.img
+make test-guest-freedos test-freedos-286 FREEDOS_IMG=/path/to/x86BOOT.img
+make test-freedos-286-build FREEDOS_IMG=/path/to/x86BOOT.img
+```
+
+The QEMU tests use Ethernet frames over an inherited socket, so host
+socket binding is unnecessary. They exercise multiple Telnet logins,
+session isolation, job control, ICMP in both directions, shared files,
+pipes, device logs, native program sharing and execution, and reconnect.
+The build test checks stock byte identity, checksums, a guest-edited
+clock divisor, and a full emulator run from the exported COM.
+The console test sends AT keyboard scancodes and checks VGA text memory
+for boot probes, command-line editing, and history recall.
+The FreeDOS test uses a disposable copy of the 1.4 boot floppy.
+DOSBox-X checks that the COM reaches the shell from a FreeDOS floppy
+with a 286 CPU selected. The build test adds a test-only autorun that
+compiles and runs C, assembles the stock AT COM from the DOS companion,
+and verifies the exported bytes. QEMU uses its 486 model.
+
+The on-link network supports ARP, ICMP echo, Telnet, FTP, and TFTP.
+The disk-loaded shell server also supports static HTTP.
+Userland implements BSD commands and a project-specific ABI.
+The physical AT and its 3Com card are still pending hardware verification.

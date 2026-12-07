@@ -1,0 +1,2681 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { once } from 'node:events';
+import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, utimesSync, writeFileSync, writeSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as pause } from 'node:timers/promises';
+import { bootLba, checksumWords, generationOffset, groupCount, groupSectors, logLbaA, logLbaB, logPayloadBytes,
+  moveChecksumOffset, moveLba, moveMagic, sectorBytes, shellBinary, shellLba, spoolLba,
+  volumeSectors, wideGroupCount, wideVolumeSectors } from './cf-layout.mjs';
+import { decodeUu } from './uu.mjs';
+import { checkForLoops, checkLocalArrays, checkNameMutation, checkPointerHelpers } from './native-test.mjs';
+
+const [qemu = 'qemu-system-i386', layout, kernel = 'build/286ATCF.COM',
+  listing = 'build/kernel-at-cf.lst', shell] = process.argv.slice(2);
+const wide = layout === 'wide';
+const directories = layout === 'directories' || wide;
+const scratch = mkdtempSync(join(tmpdir(), '286bsd-cf-boot-'));
+const partition = join(scratch, 'partition.img');
+const disk = join(scratch, 'disk.img');
+const prompt = 'at286% ';
+
+async function withGuest(io, check) {
+  const guest = spawn(qemu, [
+    '-machine', 'isapc', '-cpu', '486', '-m', '1M', '-boot', 'c', '-no-reboot',
+    '-drive', 'file=' + disk + ',if=ide,format=raw', '-display', 'none', ...io,
+  ], { stdio: ['pipe', 'pipe', 'inherit'] });
+  const closed = once(guest, 'close');
+  let output = '';
+  guest.stdout.setEncoding('latin1');
+  guest.stdout.on('data', (bytes) => { output += bytes; });
+  async function expect(fragment, waitForPrompt = true) {
+    const deadline = Date.now() + 10000;
+    while (guest.exitCode === null && Date.now() < deadline) {
+      if (output.includes(fragment) && (!waitForPrompt || output.endsWith(prompt))) return;
+      await pause(20);
+    }
+    throw new Error('Waiting for ' + JSON.stringify(fragment) + ': ' + JSON.stringify(output.slice(-640)));
+  }
+  try {
+    await check(guest, expect, async (line, expected, waitForPrompt) => {
+      output = '';
+      guest.stdin.write(line + '\r');
+      await expect(expected, waitForPrompt);
+      return output;
+    });
+  } finally {
+    guest.kill();
+    await closed;
+  }
+}
+
+async function checkSpoolMtime(serial) {
+  const baseline = readFileSync(disk);
+  const timed = [...serial, '-rtc', 'base=2024-02-29T12:34:00,clock=vm'];
+  const earliest = 'Feb 29 12:34';
+  const updated = 'Feb 29 12:36';
+  const overwritten = 'Feb 29 12:37';
+  const source = join(scratch, 'mtime-host.txt');
+  const manifest = join(scratch, 'incremental.mk');
+  const importedAt = new Date('1998-07-01T01:02:04Z');
+  writeFileSync(source, 'imported content\n');
+  utimesSync(source, importedAt, importedAt);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'mtime-host', source]);
+  writeFileSync(manifest, [
+    '/spool/inc-one: /spool/inc.c', '/spool/inc-two: /spool/inc.c',
+    '\t@$(CC) -o $@ $<',
+    '/spool/inc-many: /spool/inc.c /spool/inc-data', '\t@$(CC) -o $@ $<',
+    '/spool/inc-gen: /spool/inc.c /spool/inc-generated', '\t@$(CC) -o $@ $<',
+    '/spool/inc-generated: /spool/inc-data', '\tcat $< > $@',
+    'recipe-cycle: recipe-cycle', '\t@echo unexpected cycle recipe', '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'incremental.mk', manifest]);
+  await withGuest(timed, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('ls -l /spool/mtime-host', 'Jul  1 01:02 /spool/mtime-host');
+    await command('write /spool/mtime first', prompt);
+    await command('ls -l /spool/mtime', earliest + ' /spool/mtime');
+    await command('date 2402291236.00', '2024-02-29 12:36:');
+    await command('write /spool/mtime other', prompt);
+    await command('ls -l /spool/mtime', updated + ' /spool/mtime');
+    const namesByTime = output => output.split('\r\n').filter(name => ['mtime', 'mtime-host'].includes(name));
+    assert.deepEqual(namesByTime(await command('ls -1t /spool', prompt)), ['mtime', 'mtime-host']);
+    assert.deepEqual(namesByTime(await command('ls -1tr /spool', prompt)), ['mtime-host', 'mtime']);
+    await command('date 2402291237.00', '2024-02-29 12:37:');
+    await command('write /tmp/update.c int main(void){int f=open("/spool/mtime",1); if(f<0 || write(f,"B",1)!=1) return 1; return 0;}', prompt);
+    await command('cc /tmp/update.c', 'bytes of 80286 code');
+    await command('./a.out', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('mv /spool/mtime /spool/mtime-moved', prompt);
+    await command('ls -l /spool', overwritten + ' mtime-moved');
+    await command('cat /spool/mtime-moved', '\r\nBther\r\n');
+    await command('date 2402291238.00', '2024-02-29 12:38:');
+    await command('write /spool/inc.c int main(void) { return 13; }', prompt);
+    await command('write /spool/inc-data input', prompt);
+    const targets = ['/spool/inc-one', '/spool/inc-two', '/spool/inc-many'];
+    for (const target of targets) {
+      await command('date 2402291238.00', '2024-02-29 12:38:');
+      await command('make -f /spool/incremental.mk ' + target, 'cc: wrote ' + target);
+      await command('date 2402291240.00', '2024-02-29 12:40:');
+      await command('make -f /spool/incremental.mk ' + target, 'cc: wrote ' + target);
+      const current = await command('make -f /spool/incremental.mk ' + target, target + ' is up to date.');
+      assert.doesNotMatch(current, /cc: wrote/);
+    }
+    await command('date 2402291241.00', '2024-02-29 12:41:');
+    await command('write /spool/inc.c int main(void) { return 17; }', prompt);
+    for (const target of targets) {
+      await command('make -f /spool/incremental.mk ' + target, 'cc: wrote ' + target);
+      await command(target, prompt);
+      await command('echo $?', '\r\n17\r\n');
+    }
+    await command('date 2402291242.00', '2024-02-29 12:42:');
+    await command('write /spool/inc-data changed', prompt);
+    await command('make -f /spool/incremental.mk /spool/inc-many', 'cc: wrote /spool/inc-many');
+    const generated = await command('make -f /spool/incremental.mk /spool/inc-gen', 'cc: wrote /spool/inc-gen');
+    assert.match(generated, /cat \/spool\/inc-data > \/spool\/inc-generated\r\ncc: wrote \/spool\/inc-gen/);
+    await command('cat /spool/inc-generated', '\r\nchanged\r\n');
+    await command('/spool/inc-gen', prompt);
+    await command('echo $?', '\r\n17\r\n');
+    const cycle = await command('make -f /spool/incremental.mk recipe-cycle', 'missing or invalid build rule');
+    assert.doesNotMatch(cycle, /unexpected cycle recipe/);
+    await command('rm /spool/inc-data', prompt);
+    const missing = await command('make -f /spool/incremental.mk /spool/inc-many', 'missing or invalid build rule');
+    assert.doesNotMatch(missing, /cc: wrote/);
+  });
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('ls -l /spool/mtime-moved', overwritten + ' /spool/mtime-moved');
+  });
+  writeFileSync(disk, baseline);
+  console.log('Passed: CF modification times show in ls and survive host import, same-size shell and native updates, rename, and reboot.');
+  console.log('Passed: make checks each prerequisite, builds generated dependencies first, and stops on missing or cyclic input.');
+}
+
+async function checkTextSwap(command) {
+  await command('write /spool/swap.c static int state=40;', prompt);
+  await command('append /spool/swap.c int main(void){state=state+2; sleep(4); puts("CF worker resumed"); return state-42', prompt);
+  for (let line = 0; line < 12; line++) {
+    await command('append /spool/swap.c ' + '+1'.repeat(59), prompt);
+  }
+  await command('append /spool/swap.c ;}', prompt);
+  await command('cc /spool/swap.c', 'bytes of 80286 code');
+  await command('cc -o /spool/swap-test /spool/swap.c', 'cc: wrote /spool/swap-test');
+  const encoded = await command('uuencode /spool/swap-test PROGRAM.BIN', '\r\nend\r\n');
+  const program = decodeUu(encoded, 'PROGRAM.BIN');
+  const image = readFileSync(disk);
+  const start = image.indexOf(program, (image.readUInt32LE(454) + spoolLba) * sectorBytes);
+  assert.ok(start >= 0 && start % sectorBytes === 0 && program.length > 4 * sectorBytes + 24);
+  const damage = start + 4 * sectorBytes + 23;
+
+  const written = [];
+  for (const executable of ['./a.out', '/spool/swap-test']) {
+    const before = await command('swapctl', 'sectors written ');
+    await command(executable + ' &', 'started PID 5');
+    await command('stop 5', prompt);
+    const after = await command('swapctl out 5', 'sectors written ');
+    written.push(Number(after.match(/sectors written (\d+)/)[1]) -
+      Number(before.match(/sectors written (\d+)/)[1]));
+    await command('jobs', '5 ttyv0 W');
+    if (executable === '/spool/swap-test') {
+      const fd = openSync(disk, 'r+');
+      try {
+        assert.equal(writeSync(fd, Buffer.from([image[damage] ^ 1]), 0, 1, damage), 1);
+        await command('bg 5', 'sh: no such job or no free process slot');
+        await command('jobs', '5 ttyv0 W');
+      } finally {
+        assert.equal(writeSync(fd, image, damage, 1, damage), 1);
+        closeSync(fd);
+      }
+    }
+    await command('bg 5', prompt);
+    await command('wait 5', '\r\nCF worker resumed\r\n');
+    await command('echo $?', '\r\n196\r\n');
+  }
+  assert.equal(written[0] - written[1], 5, written);
+  await command('rm /spool/swap-test', prompt);
+  await command('rm /spool/swap.c', prompt);
+  console.log(`Passed: CF-backed worker wrote ${written[1]} sectors instead of ${written[0]}, kept a changed global, and resumed after text repair.`);
+}
+
+async function checkGlobalState(command) {
+  const lines = [
+    'static int tally=7, spare;', 'int extra=-2;',
+    'int bump(int delta){tally=tally+delta; return tally;}',
+    'int shadow(void){int tally=99; tally++; return tally;}',
+    'int main(void){int i=0; if(tally!=7 || spare!=0 || extra!=-2) return 1;',
+    'if(bump(3)!=10 || shadow()!=100 || tally!=10) return 2;',
+    'for(i=0;i<3;tally++) i++; spare=tally; spare--;',
+    'switch(tally){case 13: break; default: return 3;}',
+    'puts("global and string data"); return spare+100;}',
+  ];
+  for (const [index, line] of lines.entries()) {
+    await command((index ? 'append ' : 'write ') + '/spool/globals.c ' + line, prompt);
+  }
+  await command('cc /spool/globals.c', 'bytes of 80286 code');
+  await command('cc -o /spool/global-test /spool/globals.c', 'cc: wrote /spool/global-test');
+  for (const program of ['./a.out', '/spool/global-test', '/spool/global-test']) {
+    await command(program, '\r\nglobal and string data\r\n');
+    await command('echo $?', '\r\n112\r\n');
+  }
+  await command('write /spool/globals.c int a; int a; int main(void) { return a; }', prompt);
+  await command('cc /spool/globals.c', 'near source line');
+  await command('echo $?', '\r\n1\r\n');
+  await command('rm /spool/globals.c', prompt);
+  await command('rm /spool/global-test', prompt);
+  console.log('Passed: native globals initialize per execution, share values with helpers, and honor local shadowing.');
+}
+
+async function checkSizeof(command) {
+  const source = '/spool/sizeof.c';
+  const lines = [
+    'int global;',
+    'int main(int argc, char **argv) {',
+    'int words[5]; char bytes[7]; char *p = "abc"; int value=12;',
+    'if (sizeof(int)!=2 || sizeof(char)!=1 || sizeof(void *)!=2 || sizeof(char **)!=2) return 1;',
+    'if (sizeof(words)!=10 || sizeof bytes!=7 || sizeof p!=2 || sizeof global!=2) return 2;',
+    'if (sizeof(argc)!=2 || sizeof argv!=2 || sizeof value!=2 || sizeof(42)!=2) return 3;',
+    'if (sizeof("a\\nb\\0c")!=6 || sizeof(\'a\')!=2) return 4;',
+    'return sizeof words + sizeof bytes + value;',
+    '}',
+  ];
+  for (const [index, line] of lines.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out', prompt);
+  await command('echo $?', '\r\n29\r\n');
+  await command('write ' + source + ' int main(void){return sizeof(void);}', prompt);
+  await command('cc ' + source, 'unsupported syntax');
+  await command('rm ' + source, prompt);
+  console.log('Passed: native sizeof folds types, arrays, literals, and arguments to byte counts.');
+}
+
+async function checkLongIdentifiers(command) {
+  const source = '/spool/ident.c';
+  const lines = [
+    'int counter_prefix0=7, counter_prefix1=11;',
+    'int helper_routine0(int incoming_value){',
+    'int local_array_001[2]; local_array_001[1]=incoming_value;',
+    'return local_array_001[1]+counter_prefix0;}',
+    'int helper_routine1(int incoming_value){return incoming_value+counter_prefix1;}',
+    'int main(void){int computed_result;',
+    'computed_result=helper_routine0(9)+helper_routine1(4); return computed_result;}',
+  ];
+  for (const [index, line] of lines.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out', prompt);
+  await command('echo $?', '\r\n31\r\n');
+  await command('write ' + source + ' int main(void){int counter_prefix00; return 0;}', prompt);
+  await command('cc ' + source, 'unsupported syntax');
+  await command('rm ' + source, prompt);
+  console.log('Passed: native identifiers keep all 15 characters in functions, globals, arguments, and arrays.');
+}
+
+async function checkCompoundAssignments(command) {
+  const source = '/spool/compound.c';
+  const lines = [
+    'int total=5, negative=-13;',
+    'int adjust(int step){total += step; return 7;}',
+    'int main(void){int x=20, i;',
+    'x += adjust(3)+2; x -= 4; x *= 3; x /= 5; x %= 7;',
+    'x |= 8; x ^= 3; x &= 6;',
+    'for(i=0;i<6;i+=2) total+=i;',
+    'negative %= -5;',
+    'if(x!=2 || total!=14 || negative!=-3) return 1;',
+    'return x+total;}',
+  ];
+  for (const [index, line] of lines.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out', prompt);
+  await command('echo $?', '\r\n16\r\n');
+  await command('rm ' + source, prompt);
+  console.log('Passed: native compound assignments handle local and global values, helper calls, loop steps, and signed remainder.');
+}
+
+async function checkAssignmentValues(command) {
+  const source = '/spool/values.c';
+  const lines = [
+    'int global=6;',
+    'int main(void){int a=1, b=2, sum=0, ch;',
+    'if((a=b=4)!=4 || a!=4 || b!=4) return 1;',
+    'if(a++!=4 || a!=5 || global--!=6 || global!=5) return 2;',
+    'if(0 && (a=99)) return 3;',
+    'if((global=a+b)!=9 || a!=5) return 4;',
+    "while((ch=getchar())!=EOF){if(ch!='\\n' && ch!='\\r') sum+=ch;}",
+    'if(sum!=131) return 5;',
+    'return global+sum;}',
+  ];
+  for (const [index, line] of lines.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('echo AB | ./a.out', prompt);
+  await command('echo $?', '\r\n140\r\n');
+  await command('rm ' + source, prompt);
+  console.log('Passed: native assignment expressions and postfix values preserve side effects and evaluation order.');
+}
+
+async function checkNativePrintf(command) {
+  const source = '/spool/format.c';
+  const lines = [
+    'int trace(int n){puts("before"); return n;}',
+    'int main(void){',
+    'printf("values %d %u %s %c %%\\n",trace(-32768),0xffff,"text",\'!\');',
+    'printf("zero=%d\\n",0);',
+    'return 0;}',
+  ];
+  for (const [index, line] of lines.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out', '\r\nbefore\r\nvalues -32768 65535 text ! %\r\nzero=0\r\n');
+  await command('write ' + source + ' int main(void){printf("%q",1); return 0;}', prompt);
+  await command('cc ' + source, 'unsupported syntax');
+  await command('rm ' + source, prompt);
+  await command('srcmount', 'Mounted read-only /usr/src overlay');
+  const original = '/usr/src/freebsd-2.2.8/usr.bin/file2c/file2c.c';
+  await command('cc -o /spool/origfile2c ' + original, 'cc: wrote /spool/origfile2c');
+  await command('echo -n ABC | /spool/origfile2c begin end', '\r\nbegin\r\n65,66,67\r\nend\r\n');
+  await command('rm /spool/origfile2c', prompt);
+  console.log('Passed: native printf evaluates arguments first and the original FreeBSD 2.2.8 file2c builds and runs.');
+}
+
+async function checkMakeParents(command) {
+  await command('mkdir -p /spool/install/lib /spool/install/man "/spool/install/share/doc set"', prompt);
+  await command('mkdir -p /spool/install/lib /tmp/install/child', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('ls -1 /spool/install/share', '\r\ndoc set\r\n');
+  await command('write /spool/install/man/file keep this file', prompt);
+  await command('mkdir -p /spool/install/man/file/x /spool/install/bin', prompt);
+  await command('echo $?', '\r\n1\r\n');
+  await command('cat /spool/install/man/file', '\r\nkeep this file\r\n');
+  await command('test -d /spool/install/bin && echo built-other-operand', '\r\nbuilt-other-operand\r\n');
+  for (const path of ['lib', 'bin', 'share/doc set', 'share', 'man']) {
+    if (path === 'man') await command('rm /spool/install/man/file', prompt);
+    await command('rmdir /spool/install/' + path, prompt);
+  }
+  await command('rmdir /spool/install ; rmdir /tmp/install/child ; rmdir /tmp/install', prompt);
+  console.log('Passed: mkdir -p creates nested CF and RAM paths, accepts existing directories, and preserves files.');
+}
+
+async function checkCommandLists(command) {
+  const list = await command('echo first ; false && echo skipped || echo second ; true || echo skipped',
+    '\r\nfirst\r\nsecond\r\n');
+  assert.doesNotMatch(list, /\r\nskipped\r\n/);
+  await command('false ; echo status=$?', '\r\nstatus=1\r\n');
+  await command('echo alpha | grep alpha && echo pipe-ok', '\r\nalpha\r\npipe-ok\r\n');
+  await command('echo "one ; two && three || four" ;', '\r\none ; two && three || four\r\n');
+  await command('touch /spool/list-bad && ; echo skipped', 'sh: missing command in a list');
+  await command('echo $?', '\r\n2\r\n');
+  await command('test -e /spool/list-bad', prompt);
+  await command('echo $?', '\r\n1\r\n');
+  await command('write /spool/list.sh false || echo from-script', prompt);
+  await command('append /spool/list.sh exit 4 ; echo skipped', prompt);
+  const script = await command('sh /spool/list.sh', '\r\nfrom-script\r\n');
+  assert.doesNotMatch(script, /\r\nskipped\r\n/);
+  await command('echo $?', '\r\n4\r\n');
+  await command('rm /spool/list.sh', prompt);
+  console.log('Passed: shell command lists validate first, preserve quoted and literal text, and respect status and exit.');
+  await command('ARCH=$(uname -m)', prompt);
+  await command('LABEL="$(echo \'hello, 286\')"', prompt);
+  await command('PROGRAM=$(which uname)', prompt);
+  await command('echo "$ARCH $LABEL $PROGRAM"', '\r\ni286 hello, 286 /bin/uname\r\n');
+  await command('LOOKUP=$(command -v "$PROGRAM")', prompt);
+  await command('echo "$LOOKUP"', '\r\n/bin/uname\r\n');
+  await command('command -v jobs', '\r\njobs\r\n');
+  await command('command -v no-such-command', prompt);
+  await command('echo $?', '\r\n1\r\n');
+  await command('cc -o /tmp/capture-test /root/hello.c', 'cc: wrote /tmp/capture-test');
+  await command("echo 'MESSAGE=$(/tmp/capture-test)' > /spool/capture.sh", prompt);
+  await command("echo 'echo \"$MESSAGE\"' >> /spool/capture.sh", prompt);
+  await command('sh /spool/capture.sh', '\r\nHello from the 80286.\r\n');
+  await command('rm /spool/capture.sh', prompt);
+  await command('rm /tmp/capture-test', prompt);
+  await command('FALSE_RESULT=$(false)', prompt);
+  await command('echo "$? [${FALSE_RESULT}]"', '\r\n1 []\r\n');
+  await command('ARCH=$(echo skipped ; echo again)', 'invalid command substitution');
+  await command('ARCH=$(cd /tmp)', prompt);
+  await command('echo $?', '\r\n2\r\n');
+  await command('pwd', '\r\n/root\r\n');
+  await command('ARCH=$(echo ignored | head)', 'invalid command substitution');
+  await command('write /spool/subst-lines one', prompt);
+  await command('append /spool/subst-lines two', prompt);
+  await command('ARCH=$(cat /spool/subst-lines)', 'invalid command substitution');
+  await command('echo "$ARCH"', '\r\ni286\r\n');
+  await command('rm /spool/subst-lines', prompt);
+  await command('unset ARCH ; unset LABEL ; unset PROGRAM ; unset MESSAGE ; unset FALSE_RESULT', prompt);
+  await command('unset LOOKUP', prompt);
+  console.log('Passed: assignment substitution captures native and quoted output, preserves status, and rejects compound or multiline input.');
+}
+
+async function checkQuotedArguments(command) {
+  const lines = [
+    'int main(int argc, char **argv) {',
+    'if (argc!=5 || strcmp(argv[1],"alpha beta") || strcmp(argv[2],"")) return 2;',
+    'if (strcmp(argv[3],"x | y > z") || strcmp(argv[4],"one two")) return 3;',
+    'puts("quoted arguments"); return 0; }',
+  ];
+  for (const [index, line] of lines.entries()) {
+    await command((index ? 'append' : 'write') + ' /root/argv.c ' + line, prompt);
+  }
+  await command('cc /root/argv.c', 'bytes of 80286 code');
+  await command(`./a.out 'alpha beta' '' "x | y > z" one\\ two > '/spool/quoted output'`, prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command(`cat < '/spool/quoted output'`, '\r\nquoted arguments\r\n');
+  await command(`cat < '/spool/quoted output' | grep arguments`, '\r\nquoted arguments\r\n');
+  await command('cc -o /spool/argv-run /root/argv.c', 'cc: wrote /spool/argv-run');
+  await command('mv /spool/argv-run /spool/argv with spaces', prompt);
+  await command(`"/spool/argv with spaces" 'alpha beta' "" 'x | y > z' 'one two'`, '\r\nquoted arguments\r\n');
+  await command(`../spool/"argv with spaces" 'alpha beta' '' 'x | y > z' 'one two'`, '\r\nquoted arguments\r\n');
+  await command('rm /spool/argv with spaces', prompt);
+  await command('./a.out "unfinished', 'sh: malformed or oversized native arguments');
+  await command('./a.out 1 2 3 4 5 6 7 8', 'sh: malformed or oversized native arguments');
+  await command("echo don't | grep don", "\r\ndon't\r\n");
+  await command('rm /spool/quoted output', prompt);
+  await command('rm /root/argv.c', prompt);
+  console.log('Passed: native quotes and escapes, empty arguments, and quoted redirection through a pipeline.');
+}
+
+async function checkBackgroundArguments(command) {
+  await command('write /root/job.c int main(int argc, char **argv){if(argc!=3 || strcmp(argv[2],"&")) return 1;', prompt);
+  await command('append /root/job.c sleep(2); return atoi(argv[1]); }', prompt);
+  await command('cc /root/job.c', 'bytes of 80286 code');
+  await command(`./a.out 67 '&' &`, 'started PID 5');
+  await command('wait 5', prompt);
+  await command('echo $?', '\r\n67\r\n');
+  const output = await command(`./a.out 68 '&'`, prompt);
+  assert.ok(!output.includes('started PID'), output);
+  await command('echo $?', '\r\n68\r\n');
+  await command(`./a.out 69 '&' & | cat`, 'sh: up to four pipeline commands');
+  await command('rm /root/job.c', prompt);
+  console.log('Passed: a trailing ampersand backgrounds a native command with arguments, and a quoted one stays literal.');
+}
+
+async function checkRegexGrep(command) {
+  const path = '/spool/regexp';
+  const lines = ['foo-9', 'bar-42', 'FOO-123', 'foo-9a', 'literal.txt', 'has space', 'xa', 'x9', 'xyxyz'];
+  for (const [index, line] of lines.entries()) {
+    await command(`${index ? 'append' : 'write'} ${path} ${line}`, prompt);
+  }
+  for (const [args, expected] of [
+    ["-En '^(foo|bar)-[0-9]+$'", ['1:foo-9', '2:bar-42']],
+    ["-Ein '^[f-h]oo-([0-9]?)+$'", ['1:foo-9', '3:FOO-123']],
+    ["-E '^literal\\.txt$'", ['literal.txt']],
+    ["-E '^has space$'", ['has space']],
+    ["-E '^x[^0-9]$'", ['xa']],
+    ["-Ec '^(xy)*z?$'", ['1']],
+    ["-Ec ''", ['9']],
+    ['foo-9', ['foo-9', 'foo-9a']],
+  ]) {
+    const output = await command(`grep ${args} ${path}`, prompt);
+    assert.deepEqual(output.split('\r\n').slice(1, -1), expected, output);
+  }
+  for (const invalid of ['(', '[z-a]', '[[:alpha:]]', 'a**', '\\1', 'a'.repeat(70)]) {
+    await command(`grep -E '${invalid}' ${path}`, 'grep: invalid or too complex expression');
+    await command('echo $?', '\r\n2\r\n');
+  }
+  await command('write /root/re-long.c int main(void){char b[180]; int i; memset(b,97,180);', prompt);
+  await command('append /root/re-long.c for(i=0;i<28;i++) if(write(1,b,180)!=180) return 1;', prompt);
+  await command('append /root/re-long.c if(write(1,"\\r\\n",2)!=2) return 2; return 0;}', prompt);
+  await command('cc /root/re-long.c', 'bytes of 80286 code');
+  await command(`./a.out > ${path}`, prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command(`grep -Eq '^a+$' ${path}`, prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command(`grep -Eq '^((a?)*b)$' ${path}`, prompt);
+  await command('echo $?', '\r\n1\r\n');
+  await command("echo foo-9 | grep -Eq '^foo-[0-9]+$'", prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command(`rm ${path}`, prompt);
+  await command('rm /root/re-long.c', prompt);
+  console.log('Passed: grep -E handles groups, alternatives, repetitions and classes on CF and pipelines, including a long ambiguous nonmatch.');
+}
+
+async function checkStderrRedirect(command) {
+  await command('write /root/stderr.c int main(void){write(1,"out\\r\\n",5);', prompt);
+  await command('append /root/stderr.c if(isatty(2)) write(2,"tty\\r\\n",5); else write(2,"err\\r\\n",5); return 37;}', prompt);
+  await command('cc /root/stderr.c', 'bytes of 80286 code');
+  for (const path of ['/tmp/io', '/spool/io']) {
+    for (const operator of ['>', '>>']) {
+      const line = `./a.out ${operator} ${path} 2>&1`;
+      assert.equal(await command(line, prompt), line + '\r\n' + prompt);
+      await command('echo $?', '\r\n37\r\n');
+    }
+    await command(`cat ${path}`, '\r\nout\r\nerr\r\nout\r\nerr\r\n');
+    await command(`./a.out > ${path}`, '\r\ntty\r\n');
+    await command(`cat ${path}`, '\r\nout\r\n' + prompt);
+    await command(`rm ${path}`, prompt);
+  }
+  const discard = './a.out > /dev/null 2>&1';
+  assert.equal(await command(discard, prompt), discard + '\r\n' + prompt);
+  await command('./a.out', '\r\nout\r\ntty\r\n');
+  await command('rm /root/stderr.c', prompt);
+  console.log('Passed: shell redirection combines stdout and stderr for RAM and CF, supports append and discard, and restores the terminal.');
+}
+
+async function checkNativeShifts(command) {
+  const lines = [
+    'int main(void){int shift=3, value=-64;',
+    'if (1 + 2<<2 + 1 != 24 || 1<<3<<1 != 16) return 1;',
+    'if (value>>shift != -8 || 9<<shift != 72) return 2;',
+    'if ((1<<shift|5) != 13 || ~3 != -4 || ~-4 != 3) return 3;',
+    'return 42;}',
+  ];
+  for (const [index, line] of lines.entries()) {
+    await command((index ? 'append' : 'write') + ' /root/shift.c ' + line, prompt);
+  }
+  await command('cc /root/shift.c', 'bytes of 80286 code');
+  await command('./a.out', prompt);
+  await command('echo $?', '\r\n42\r\n');
+  await command('rm /root/shift.c', prompt);
+  console.log('Passed: native shifts with immediate and variable counts, signed right shifts, and bitwise complement.');
+
+  const bitwise = [
+    'int main(void){int a=5,b=12,m=0xf0,c=(a^b)&15;',
+    'if(c!=9 || (a&b)!=4 || (a|b)!=13) return 1;',
+    'if(1&2==0 || (31&6^2|32)!=36) return 2;',
+    'if((3<4==1)!=1 || (2!=2)!=0) return 3;',
+    'if((3>4|2)!=2 || (5==a&1)!=1) return 4;',
+    'if(!(a<b) || (5<4<1)!=1) return 5;',
+    'if(((b<<1)&m)!=16 || (a^0xffff)!=-6) return 6;',
+    'return 43;}',
+  ];
+  for (const [index, line] of bitwise.entries()) {
+    await command((index ? 'append' : 'write') + ' /root/bits.c ' + line, prompt);
+  }
+  await command('cc /root/bits.c', 'bytes of 80286 code');
+  await command('./a.out', prompt);
+  await command('echo $?', '\r\n43\r\n');
+  await command('rm /root/bits.c', prompt);
+  console.log('Passed: native bitwise operators and comparisons follow C precedence and produce integer values.');
+
+  const logic = [
+    'int mark(int c){putchar(c); return c;}',
+    'int main(void){int a=0,b=1,c,d,e;',
+    "c=a&&mark('x'); d=b||mark('y'); if(c!=0 || d!=1) return 1;",
+    "if((a || (b && mark('A')))!=1) return 2;",
+    "if(!(a && mark('x')) && (b || mark('y'))) putchar('B');",
+    "d=1 || 0 && mark('z'); e=0&&1||mark('C');",
+    'if(d!=1 || e!=1) return 3;',
+    "return 42+((a||b)&&(b||mark('q')));}",
+  ];
+  for (const [index, line] of logic.entries()) {
+    await command((index ? 'append' : 'write') + ' /root/logic.c ' + line, prompt);
+  }
+  await command('cc /root/logic.c', 'bytes of 80286 code');
+  const result = await command('./a.out', '\r\nABC' + prompt);
+  assert.equal(result, './a.out\r\nABC' + prompt);
+  await command('echo $?', '\r\n43\r\n');
+  await command('rm /root/logic.c', prompt);
+  console.log('Passed: logical expressions nest and short-circuit without evaluating skipped function calls.');
+}
+
+async function checkCfCache(command) {
+  const lines = [
+    'int main(void){char byte[1]; int f, g, i;',
+    'f=open("/spool/cache-test",O_RDWR|O_CREAT|O_TRUNC);',
+    'if(f<0 || write(f,"X",1)!=1 || lseek(f,0,0)!=0) return 1;',
+    'if(read(f,byte,1)!=1 || byte[0]!=\'X\' || lseek(f,0,0)!=0) return 2;',
+    'if(write(f,"Y",1)!=1 || lseek(f,0,0)!=0 || read(f,byte,1)!=1 || byte[0]!=\'Y\') return 3;',
+    'close(f); f=open("/spool/guest.bin",0); if(f<0) return 4;',
+    'for(i=0;i<1025;i++) {if(read(f,byte,1)!=1 || byte[0]!=i*23%256) return 5;}',
+    'close(f); f=open("/etc/services",0); if(f<0) return 6;',
+    'for(i=0;i<635;i++) {if(read(f,byte,1)!=1) return 7;}',
+    'g=open("/spool/guest.bin",0); if(g<0 || lseek(g,1024,0)!=1024 || lseek(f,512,0)!=512) return 8;',
+    'for(i=0;i<64;i++) {if(read(g,byte,1)!=1 || byte[0]!=i*23%256 || read(f,byte,1)!=1) return 9;}',
+    'return 0;}',
+  ];
+  for (const [index, line] of lines.entries()) {
+    await command((index ? 'append' : 'write') + ' /spool/cache.c ' + line, prompt);
+  }
+  await command('cc /spool/cache.c', 'bytes of 80286 code');
+  async function statistics() {
+    const output = await command('diskctl cache', 'CF data cache hits ');
+    return output.match(/CF data cache hits (\d+), misses (\d+)/).slice(1).map(Number);
+  }
+  const before = await statistics();
+  await command('./a.out', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  const after = await statistics();
+  assert.deepEqual(after.map((count, index) => count - before[index]), [1783, 7]);
+  await command('rm /spool/cache.c', prompt);
+  await command('rm /spool/cache-test', prompt);
+  console.log('Passed: 1,788 one-byte spool and root reads used five ATA reads, including alternating reads from both files.');
+}
+
+async function checkComm(command) {
+  await command('cc -o /spool/comm /usr/src/ports/extra/comm.c', 'cc: wrote /spool/comm');
+  await command('/spool/comm /spool/comm-left /spool/comm-right',
+    '\r\n\t\talpha\r\n\tbeta\r\nonly-left\r\n\t\tsame\r\n\ty\r\nzebra\r\n');
+  await command('/spool/comm -12 /spool/comm-left /spool/comm-right', '\r\nalpha\r\nsame\r\n');
+  await command('echo alpha | /spool/comm -12 - /spool/comm-right', '\r\nalpha\r\n');
+  const edge = await command('/spool/comm -23 /spool/comm-edge /spool/comm-right', 'comm: I/O error or invalid line');
+  assert.ok(edge.includes('\r\n' + 'a'.repeat(255) + '\r\n'), edge);
+  await command('echo $?', '\r\n2\r\n');
+  for (const name of ['comm', 'comm-left', 'comm-right', 'comm-edge']) {
+    await command('rm /spool/' + name, prompt);
+  }
+  console.log('Passed: native comm merges sorted CF files, suppresses columns, and validates line lengths.');
+}
+
+async function checkLsOptions(command) {
+  const dir = '/spool/Ls';
+  await command('mkdir ' + dir, prompt);
+  await command('write ' + dir + '/zeta last', prompt);
+  await command('mkdir ' + dir + '/alpha', prompt);
+  await command('write ' + dir + '/.hidden dot', prompt);
+  await command('write ' + dir + '/middle middle', prompt);
+  await command('ls ' + dir, '\r\n.hidden  alpha    middle   zeta\r\n');
+  await command('ls ' + dir + ' | cat', '\r\n.hidden\r\nalpha\r\nmiddle\r\nzeta\r\n');
+  await command('ls -1r ' + dir, '\r\nzeta\r\nmiddle\r\nalpha\r\n.hidden\r\n');
+  await command('ls -1S ' + dir, '\r\nmiddle\r\nzeta\r\n.hidden\r\nalpha\r\n');
+  await command('ls -1Sr ' + dir, '\r\nalpha\r\n.hidden\r\nzeta\r\nmiddle\r\n');
+  await command('ls -1a ' + dir, '\r\n.\r\n..\r\n.hidden\r\n');
+  const classified = await command('ls -AlF ' + dir, ' alpha/\r\n');
+  assert.match(classified, /\r\ndrwxr-xr-x  0 [A-Z][a-z]{2} +\d+ \d\d:\d\d alpha\/\r\n/);
+  assert.ok(!classified.includes('\r\n.\r\n') && !classified.includes('\r\n..\r\n'), classified);
+  await command('ls -dF -- ' + dir, '\r\n' + dir + '/\r\n');
+  await command('ls -C ' + dir, '\r\n.hidden  alpha    middle   zeta\r\n');
+  for (const name of ['zeta', '.hidden', 'middle']) await command('rm ' + dir + '/' + name, prompt);
+  await command('rmdir ' + dir + '/alpha', prompt);
+  await command('rmdir ' + dir, prompt);
+  console.log('Passed: ls sorts by name and size, formats columns, and handles dot entries, directory operands and classification.');
+}
+
+async function checkBrowseRename(guest, expect, command) {
+  await command('mkdir /spool/rename-dir', prompt);
+  await command('write /spool/rename-dir/original original contents', prompt);
+  await command('write /spool/rename-dir/keep keeper contents', prompt);
+  await command('browse /spool/rename-dir', '> original', false);
+  guest.stdin.write('nkeep\r');
+  await expect('Cannot rename: check the name and destination', false);
+  guest.stdin.write('nnew file\r');
+  await expect('Renamed', false);
+  await expect('> new file', false);
+  guest.stdin.write('mnew directory\r');
+  await expect('Created directory', false);
+  await expect('new directory/', false);
+  guest.stdin.write('q');
+  await expect(prompt);
+  await command('cat /spool/rename-dir/keep', '\r\nkeeper contents\r\n');
+  await command('cat /spool/rename-dir/new file', '\r\noriginal contents\r\n');
+  await command('cat /spool/rename-dir/original', 'No such file');
+  await command('rm /spool/rename-dir/new file', prompt);
+  await command('rm /spool/rename-dir/keep', prompt);
+  await command('rmdir /spool/rename-dir/new directory', prompt);
+  await command('rmdir /spool/rename-dir', prompt);
+  console.log('Passed: the CF browser creates directories and renames files with spaces while preserving existing destinations.');
+}
+
+async function checkCrossGroupMove(serial) {
+  const clean = readFileSync(disk);
+  const from = '/spool/move-source';
+  const to = directories ? '/spool/dest/move-target' : '/spool/move-target';
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command(`write ${from} source-content`, prompt);
+    if (directories) await command('mkdir /spool/dest', prompt);
+    await command(`write ${to} target-content`, prompt);
+  });
+  const previous = readFileSync(disk);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    const program = [
+      'int main(void){char b[1];',
+      `int src=open("${from}",0),dst=open("${to}",0);`,
+      `if(src<0 || dst<0 || rename("${from}","${to}")) return 1;`,
+      "if(read(src,b,1)!=1 || b[0]!='s' || read(dst,b,1)!=1 || b[0]!='t') return 2;",
+      `if(open("${from}",0)!=-1) return 3;`,
+      `src=open("${to}",0); if(src<0 || read(src,b,1)!=1 || b[0]!='s') return 4;`,
+      'return 0;}',
+    ];
+    for (const [index, line] of program.entries()) {
+      await command((index ? 'append' : 'write') + ' /root/move.c ' + line, prompt);
+    }
+    await command('cc /root/move.c', 'bytes of 80286 code');
+    await command('./a.out', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command(`cat ${to}`, '\r\nsource-content\r\n');
+  });
+
+  const completed = readFileSync(disk);
+  const partitionStart = completed.readUInt32LE(454);
+  const offset = (lba) => (partitionStart + lba) * sectorBytes;
+  const sector = (image, lba) => image.subarray(offset(lba), offset(lba + 1));
+  const committedBanks = [0, 1].map((group) => {
+    const base = spoolLba + group * groupSectors;
+    const changed = [base, base + 1].filter((lba) =>
+      !sector(completed, lba).equals(sector(previous, lba)));
+    assert.equal(changed.length, 1);
+    return changed[0];
+  });
+  const intent = Buffer.alloc(sectorBytes);
+  moveMagic.copy(intent);
+  for (const [index, bank] of committedBanks.entries()) {
+    const prepared = sector(completed, moveLba + 1 + index);
+    assert.deepEqual(prepared, sector(completed, bank));
+    intent.writeUInt16LE(bank, 18 + index * 2);
+    intent.writeUInt16LE(checksumWords(prepared), 22 + index * 2);
+  }
+  intent.writeUInt16LE(checksumWords(intent), moveChecksumOffset);
+  assert.ok(sector(completed, moveLba).every((byte) => byte === 0));
+
+  const torn = Buffer.from(intent);
+  torn[moveChecksumOffset] ^= 1;
+  for (const [header, applied] of [[torn, 0], [intent, 0], [intent, 1], [intent, 2]]) {
+    const image = Buffer.from(previous);
+    header.copy(image, offset(moveLba));
+    for (const [index, bank] of committedBanks.entries()) {
+      const prepared = sector(completed, moveLba + 1 + index);
+      prepared.copy(image, offset(moveLba + 1 + index));
+      if (index < applied) prepared.copy(image, offset(bank));
+    }
+    writeFileSync(disk, image);
+    const pending = header === intent;
+    if (pending) {
+      const offline = spawnSync(process.execPath, ['tools/cfspool.mjs', 'ls', disk]);
+      assert.equal(offline.status, 1);
+      assert.match(offline.stderr.toString(), /recover a pending spool rename/);
+    }
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command(`cat ${from}`, pending ? 'No such file' : '\r\nsource-content\r\n');
+      await command(`cat ${to}`, pending ? '\r\nsource-content\r\n' : '\r\ntarget-content\r\n');
+    });
+    if (pending) {
+      const recovered = readFileSync(disk);
+      assert.ok(sector(recovered, moveLba).every((byte) => byte === 0));
+      for (const bank of committedBanks) {
+        assert.deepEqual(sector(recovered, bank), sector(completed, bank));
+      }
+    }
+  }
+
+  const damaged = Buffer.from(previous);
+  intent.copy(damaged, offset(moveLba));
+  sector(completed, moveLba + 1).copy(damaged, offset(moveLba + 1));
+  sector(completed, moveLba + 2).copy(damaged, offset(moveLba + 2));
+  damaged[offset(moveLba + 2) + 60] ^= 1;
+  writeFileSync(disk, damaged);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('dmesg', 'CF spool move recovery failed');
+    await command(`cat ${from}`, 'No such file');
+  });
+  const rejected = readFileSync(disk);
+  for (const bank of committedBanks) {
+    assert.deepEqual(sector(rejected, bank), sector(previous, bank));
+  }
+  writeFileSync(disk, clean);
+  console.log('Passed: cross-group rename preserved open files and recovered both names after interrupted bank writes.');
+}
+
+async function checkRamRename(command) {
+  const source = '/spool/rename.c';
+  const lines = [
+    'int main(void){char b[1]; int old,newfd;',
+    'if(chdir("/tmp")) return 1;',
+    'old=open("before",0); newfd=open("after",0);',
+    'if(old<0 || newfd<0 || rename("before","after")) return 2;',
+    "if(read(old,b,1)!=1 || b[0]!='B' || read(newfd,b,1)!=1 || b[0]!='A') return 3;",
+    'if(open("before",0)!=-1 || rename("after","./after")) return 4;',
+    'if(rename("after/","new")!=-1 || rename("after","missing/new")!=-1) return 5;',
+    'if(rename("after","/root/new")!=-1 || rename("after","/etc/passwd")!=-1) return 6;',
+    'if(rename("after","new") || open("after",0)!=-1) return 7;',
+    'old=open("new",0); if(old<0 || read(old,b,1)!=1 || b[0]!=66) return 8;',
+    'return unlink("new");}',
+  ];
+  await command('write /tmp/before Before', prompt);
+  await command('write /tmp/after After', prompt);
+  for (const [index, line] of lines.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('test -f /tmp/new', prompt);
+  await command('echo $?', '\r\n1\r\n');
+  await command('rm ' + source, prompt);
+  console.log('Passed: native RAM rename preserves both open files and rejects bad destinations.');
+}
+
+async function checkExecl(command) {
+  const sources = [
+    ['/spool/exec-child.c', [
+      'int main(int argc,char **argv){char b[1]; int f;',
+      'if(argc!=3 || strcmp(argv[0],"replaced") || strcmp(argv[1],"payload") || argv[2][0]) return 50;',
+      'if(read(3,b,1)!=1 || b[0]!=99 || read(0,b,1)!=1 || b[0]!=89) return 51;',
+      'f=open("exec-data",0); if(f!=4 || read(f,b,1)!=1 || b[0]!=97) return 52;',
+      'puts("execl replaced process"); return 42;}',
+    ]],
+    ['/spool/exec-parent.c', [
+      'int main(int argc,char **argv){char b[1]; int f;',
+      'if(argc!=2 || chdir("/tmp")) return 30;',
+      'f=open("exec-data",0); if(f!=3 || read(f,b,1)!=1 || b[0]!=97) return 31;',
+      'if(read(0,b,1)!=1 || b[0]!=88) return 32;',
+      'if(execl("missing","bad",0)!=-1 || execl("exec-data","bad",0)!=-1) return 33;',
+      'if(read(f,b,1)!=1 || b[0]!=98) return 34;',
+      'return execl(argv[1],"replaced","payload","",0);}',
+    ]],
+  ];
+  for (const [file, lines] of sources) {
+    for (const [index, line] of lines.entries()) {
+      await command((index ? 'append ' : 'write ') + file + ' ' + line, prompt);
+    }
+  }
+  await command('write /tmp/exec-data abcdef', prompt);
+  await command('write /spool/exec-input XYZ', prompt);
+  await command('cc -o /spool/exec-parent /spool/exec-parent.c', 'cc: wrote /spool/exec-parent');
+  for (const path of ['/spool/exec-child', '/tmp/exec-child']) {
+    await command(`cc -o ${path} /spool/exec-child.c`, 'cc: wrote ' + path);
+  }
+  await command('/spool/exec-parent /spool/exec-child < /spool/exec-input', '\r\nexecl replaced process\r\n');
+  await command('echo $?', '\r\n42\r\n');
+  await command('echo XYZ | /spool/exec-parent exec-child', '\r\nexecl replaced process\r\n');
+  await command('echo $?', '\r\n42\r\n');
+  await command('man 3 execl | cat', 'execl - replace a running native program');
+  for (const file of [...sources.map(([path]) => path), '/tmp/exec-data', '/tmp/exec-child',
+    '/spool/exec-input', '/spool/exec-parent', '/spool/exec-child']) {
+    await command('rm ' + file, prompt);
+  }
+  console.log('Passed: execl replaces a process from RAM or CF and preserves descriptors, input and cwd.');
+}
+
+async function checkDup(command) {
+  const source = '/spool/dup-test.c';
+  const lines = [
+    'int main(int argc,char **argv){char b[1]; int fd,other,newfd;',
+    'fd=open(argv[1],O_RDONLY); if(fd!=3 || dup(-1)!=-1 || dup2(fd,7)!=-1) return 30;',
+    'other=dup(fd); if(other!=4 || dup2(other,other)!=other) return 31;',
+    'if(read(fd,b,1)!=1 || b[0]!=97 || read(other,b,1)!=1 || b[0]!=98) return 32;',
+    'if(lseek(other,3,SEEK_SET)!=3 || read(fd,b,1)!=1 || b[0]!=100) return 33;',
+    'if(close(fd)) return 34;',
+    'newfd=open("/dev/null",0); if(newfd!=fd || dup2(other,newfd)!=newfd) return 35;',
+    'if(unlink(argv[1]) || read(newfd,b,1)!=1 || b[0]!=101) return 36;',
+    'if(close(other) || read(newfd,b,1)!=1 || b[0]!=102) return 37;',
+    'return close(newfd);}',
+  ];
+  for (const [index, line] of lines.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc ' + source, 'bytes of 80286 code');
+  for (const root of ['/tmp', '/spool']) {
+    await command(`write ${root}/dup-test abcdef`, prompt);
+    await command(`./a.out ${root}/dup-test`, prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command(`cat ${root}/dup-test`, 'No such file');
+  }
+  await command('rm ' + source, prompt);
+  console.log('Passed: dup and dup2 share seek offsets, reuse closed descriptor numbers and retain unlinked files.');
+}
+
+async function checkFork(guest, expect, command) {
+  const sources = [
+    ['/spool/fork-child.c', [
+      'int main(int argc,char **argv){char b[1];',
+      'if(argc!=1 || strcmp(argv[0],"fork-exec") || read(3,b,1)!=1 || b[0]!=99) return 29;',
+      'puts("fork child replaced"); return 42;}',
+    ]],
+    ['/spool/fork-parent.c', [
+      'int main(void){char b[1]; int st[1]; int fd,pid;',
+      'fd=open("/tmp/fork-data",0); if(fd!=3 || read(fd,b,1)!=1 || b[0]!=97) return 30;',
+      'pid=fork(); if(pid<0) return 31;',
+      'if(!pid){if(read(fd,b,1)!=1 || b[0]!=98) return 32; sleep(2);',
+      'return execl("/spool/fork-child","fork-exec",0);}',
+      'if(fork()!=-1 || waitpid(pid,st,WNOHANG)) return 33;',
+      'if(waitpid(-1,st,0)!=pid || st[0]!=(42<<8) || b[0]!=97) return 34;',
+      'if(waitpid(pid,0,0)!=-1 || read(fd,b,1)!=1 || b[0]!=100) return 35;',
+      'return close(fd);}',
+    ]],
+  ];
+  for (const [file, lines] of sources) {
+    for (const [index, line] of lines.entries()) {
+      await command((index ? 'append ' : 'write ') + file + ' ' + line, prompt);
+    }
+  }
+  await command('write /tmp/fork-data abcd', prompt);
+  await command('cc -o /spool/fork-child /spool/fork-child.c', 'cc: wrote /spool/fork-child');
+  await command('cc /spool/fork-parent.c', 'bytes of 80286 code');
+  await command('./a.out', '\r\nfork child replaced\r\n');
+  await command('echo $?', '\r\n0\r\n');
+  await command('write /root/fork-in.c int main(void){int p,s[1]; p=fork(); if(p<0) return 32;', prompt);
+  await command('append /root/fork-in.c if(!p){sleep(1); puts("child reads tty"); return getchar();}', prompt);
+  await command('append /root/fork-in.c if(waitpid(p,s,0)!=p) return 33; return s[0]>>8;}', prompt);
+  await command('cc /root/fork-in.c', 'bytes of 80286 code');
+  await command('./a.out', 'child reads tty\r\n', false);
+  guest.stdin.write('Z');
+  await expect(prompt);
+  await command('echo $?', '\r\n90\r\n');
+  await command('write /root/fork-in.c int main(void){int p,s[1]; p=fork(); if(p<0) return 32;', prompt);
+  await command('append /root/fork-in.c if(!p){puts("child waits for signal"); sleep(30); return 9;}', prompt);
+  await command('append /root/fork-in.c if(waitpid(p,s,0)!=p) return 33; return s[0];}', prompt);
+  await command('cc /root/fork-in.c', 'bytes of 80286 code');
+  await command('./a.out &', 'child waits for signal\r\n', false);
+  await command('kill 9', prompt);
+  await command('wait 5', prompt);
+  await command('echo $?', '\r\n15\r\n');
+  await command('write /root/fork-in.c int main(void){int p=fork(); if(p<0) return 32;', prompt);
+  await command('append /root/fork-in.c if(p) return 22; sleep(2); return 34;}', prompt);
+  await command('cc /root/fork-in.c', 'bytes of 80286 code');
+  await command('./a.out', prompt);
+  await command('echo $?', '\r\n22\r\n');
+  await command('wait', prompt);
+  await command('echo $?', '\r\n34\r\n');
+  for (const file of [...sources.map(([path]) => path), '/tmp/fork-data', '/spool/fork-child', '/root/fork-in.c']) {
+    await command('rm ' + file, prompt);
+  }
+  console.log('Passed: fork and waitpid share offsets, support execl and tty input, report signals and reparent children.');
+}
+
+async function checkNativePipe(command) {
+  const source = '/spool/pipe-test.c';
+  const lines = [
+    'int main(void){int fd[2]; int st[3]; char b[600]; int pid,at,n,i;',
+    'if(pipe(fd) || fstat(fd[0],st) || st[0]!=S_IFIFO) return 30;',
+    'if(read(fd[1],b,1)!=-1 || write(fd[0],"x",1)!=-1 || lseek(fd[0],0,0)!=-1) return 31;',
+    'pid=fork(); if(pid<0) return 32; at=0;',
+    'if(!pid){if(close(fd[1])) return 33; while(1){',
+    'n=read(fd[0],b,150); if(n<0) return 34; if(!n) break;',
+    'for(i=0;i<n;i++){if(b[i]!=(at+i)%251) return 35;} at=at+n;}',
+    'if(at!=1537) return 36; return close(fd[0]);}',
+    'if(close(fd[0])) return 37;',
+    'while(at<1537){n=1537-at; if(n>600) n=600;',
+    'for(i=0;i<n;i++) b[i]=(at+i)%251;',
+    'n=write(fd[1],b,n); if(n<1) return 38; at=at+n;}',
+    'if(close(fd[1]) || waitpid(pid,st,0)!=pid || st[0]) return 39;',
+    'if(pipe(fd) || close(fd[0]) || write(fd[1],"x",1)!=-1 || close(fd[1])) return 40;',
+    'return 0;}',
+  ];
+  for (const [index, line] of lines.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('rm ' + source, prompt);
+  console.log('Passed: native pipe transfers 1,537 bytes across fork and reports EOF and broken pipes.');
+}
+
+async function checkStdioRedirect(command) {
+  const sources = [
+    ['/spool/stdio-child.c', [
+      'int main(void){char b[1];',
+      'if(isatty(0) || isatty(1) || isatty(2)) return 30;',
+      'if(getchar()!=81 || read(0,b,1)!=1 || b[0]!=82 || getchar()!=-1) return 31;',
+      'if(close(0) || read(0,b,1)!=-1) return 32;',
+      'puts("OK"); if(write(2,"!",1)!=1) return 33; putchar(90);',
+      'if(close(2) || write(2,"bad",3)!=-1) return 34; return 73;}',
+    ]],
+    ['/spool/stdio-parent.c', [
+      'int main(void){int in[2]; int out[2]; int st[1]; char b[32]; int p,n,at;',
+      'if(pipe(in) || pipe(out)) return 40;',
+      'p=fork(); if(p<0) return 41;',
+      'if(!p){if(close(in[1]) || close(out[0])) return 42;',
+      'if(dup2(in[0],0)!=0 || dup2(out[1],1)!=1 || dup2(1,2)!=2) return 43;',
+      'if(close(in[0]) || close(out[1])) return 44;',
+      'return execl("/spool/stdio-child","stdio",0);}',
+      'if(close(in[0]) || close(out[1]) || write(in[1],"QR",2)!=2 || close(in[1])) return 45;',
+      'at=0; while(at<32){n=read(out[0],&b[at],32-at); if(n<0) return 46;',
+      'if(!n) break; at=at+n;}',
+      'if(waitpid(p,st,0)!=p || st[0]!=(73<<8) || at!=6) return 47;',
+      'if(strncmp(b,"OK\\r\\n!Z",6)) return 48; return close(out[0]);}',
+    ]],
+  ];
+  for (const [file, lines] of sources) {
+    for (const [index, line] of lines.entries()) {
+      await command((index ? 'append ' : 'write ') + file + ' ' + line, prompt);
+    }
+  }
+  await command('cc -o /spool/stdio-child /spool/stdio-child.c', 'cc: wrote /spool/stdio-child');
+  await command('cc /spool/stdio-parent.c', 'bytes of 80286 code');
+  const output = await command('./a.out', prompt);
+  assert.equal(output, './a.out\r\n' + prompt);
+  await command('echo $?', '\r\n0\r\n');
+  for (const file of [...sources.map(([path]) => path), '/spool/stdio-child']) {
+    await command('rm ' + file, prompt);
+  }
+  console.log('Passed: dup2 redirects all three standard descriptors through fork and execl, including puts and getchar.');
+}
+
+async function checkMd5(serial, fixture) {
+  const clean = readFileSync(disk);
+  const hash = (bytes) => createHash('md5').update(bytes).digest('hex');
+  const input = join(scratch, 'md5-input');
+  const lengths = [0, 1, 55, 56, 63, 64, 65, 512];
+  for (const length of lengths) {
+    writeFileSync(input, fixture.subarray(0, length));
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'md5 ' + length, input]);
+  }
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('which md5', '\r\n/usr/bin/md5\r\n');
+    await command('which /usr/bin/md5', '\r\n/usr/bin/md5\r\n');
+    await command('which jobs', '\r\njobs: shell built-in\r\n');
+    for (const length of lengths) {
+      const digest = hash(fixture.subarray(0, length));
+      await command(`md5 -q "/spool/md5 ${length}"`, '\r\n' + digest + '\r\n');
+    }
+    const binary = hash(fixture);
+    await command('md5 /spool/host.bin', `\r\nMD5 (/spool/host.bin) = ${binary}\r\n`);
+    await command('md5 -r /spool/host.bin', `\r\n${binary} /spool/host.bin\r\n`);
+    await command('md5 < /spool/host.bin', `\r\n${binary}\r\n`);
+    await command('echo abc | md5', '\r\n' + hash('abc\r\n') + '\r\n');
+    await command('md5 /spool/absent', 'No such file');
+    await command('echo $?', '\r\n1\r\n');
+    await command('man 1 md5', 'calculate an MD5 file checksum');
+    const rootNotes = '/root/README';
+    const notes = readFileSync('rootfs' + rootNotes, 'utf8').replace(/\r?\n/g, '\r\n');
+    assert.ok(notes.length > 2560);
+    const notesDigest = '\r\n' + hash(notes) + '\r\n';
+    await command('head -n 1 ' + rootNotes, '\r\n286BSD console home\r\n');
+    const lastLines = notes.trimEnd().split('\r\n').slice(-5).join('\r\n');
+    await command('tail -n 5 ' + rootNotes, '\r\n' + lastLines + '\r\n');
+    await command('md5 -q ' + rootNotes, notesDigest);
+    await command('cat ' + rootNotes + ' | md5', notesDigest);
+    await command('cp ' + rootNotes + ' /spool/root-notes', prompt);
+    await command('md5 -q /spool/root-notes', notesDigest);
+    await command('cc -o /spool/read-root /usr/src/usr.bin/fdcat/fdcat.c', 'cc: wrote /spool/read-root');
+    await command('/spool/read-root ' + rootNotes + ' | md5', notesDigest);
+    console.log('Passed: oversized stock notes stream through shell, CF copy, pipelines and native descriptors.');
+    const services = '/etc/services';
+    const serviceText = readFileSync('rootfs' + services, 'utf8').replace(/\r?\n/g, '\r\n');
+    const serviceDigest = '\r\n' + hash(serviceText) + '\r\n';
+    await command('cat ' + services + ' | md5', serviceDigest);
+    await command('md5 -q ' + services, serviceDigest);
+    await command('/spool/read-root ' + services + ' | md5', serviceDigest);
+    console.log('Passed: the whole-file, streamed, and native paths agree on packed stock files.');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: md5 agrees with the host for padding boundaries, piped text, and a 32,767-byte CF file.');
+}
+
+async function checkSourceExtents(command) {
+  const image = readFileSync(disk);
+  const partitionStart = image.readUInt32LE(454);
+  const header = (partitionStart + 1536) * sectorBytes;
+  const packed = image[header + 14] === 0x32;
+  const firstTail = spoolLba + (wide ? wideGroupCount : groupCount) * groupSectors;
+  const count = image.readUInt16LE(header + 20);
+  const targets = [];
+  if (image[header + 26] & 4) {
+    targets.push({
+      name: 'source files past the spool groups',
+      matches: ({ lba }) => lba >= firstTail,
+    });
+  }
+  if (packed) {
+    targets.push({
+      name: 'unaligned source files spanning sectors',
+      matches: ({ position }) => position !== 0,
+    });
+  }
+  if (!targets.length) return;
+  const entries = [];
+  for (let index = 0; index < count; index++) {
+    const record = header + sectorBytes + index * 64;
+    const address = image.readUInt16LE(record + 62);
+    const lba = packed ? address & 0x7fff : address;
+    const position = packed ? (address >>> 15) * 256 + image[record + 59] : 0;
+    const size = image.readUInt16LE(record + 60);
+    if (size <= sectorBytes || size > 32767) continue;
+    const name = image.toString('ascii', record + 1, image.indexOf(0, record + 1));
+    const start = (partitionStart + lba) * sectorBytes + position;
+    entries.push({ lba, position, size, name, start });
+  }
+  if (shell) await command('cc -o /spool/read-source /usr/src/usr.bin/fdcat/fdcat.c',
+    'cc: wrote /spool/read-source');
+  for (const target of targets) {
+    const entry = entries.find(target.matches);
+    assert.ok(entry, 'Missing multi-sector fixture for ' + target.name);
+    const { start, size, name } = entry;
+    const output = join(scratch, 'source-extent');
+    writeFileSync(output, image.subarray(start, start + size));
+    const sum = execFileSync('cksum', [output], { encoding: 'utf8' }).trim().split(/\s+/, 2).join(' ');
+    await command('cksum ' + name, '\r\n' + sum + ' ' + name + '\r\n');
+    if (shell) await command('/spool/read-source ' + name + ' | cksum', '\r\n' + sum + '\r\n');
+    console.log('Passed: ' + target.name + ' stream through shell and native file reads.');
+  }
+  if (shell) await command('rm /spool/read-source', prompt);
+}
+
+async function checkPreprocessor(serial) {
+  const clean = readFileSync(disk);
+  const sample = join(scratch, 'preprocess.c');
+  const files = [
+    ['pp.c', [
+      '#if 1', '#include "pp-config.h"', '#endif', '#if 0',
+      '#define CONFIG_VALUE 22', '#if unsupported here', 'invalid code', '#endif',
+      '#elif !defined FEATURE_ENABLED', 'invalid code',
+      '#elif defined(FEATURE_ENABLED)', '#include <stdio.h>',
+      '#else', 'invalid code', '#endif',
+      '#ifndef lint', 'invalid historic release tag', '#endif',
+      '#ifndef OTHER', '#if CONFIG_VALUE',
+      'int main(void) { puts("literal #endif"); return CONFIG_VALUE + FEATURE_ENABLED - 1; }',
+      '#endif', '#endif',
+    ].join('\r\n')],
+    ['pp-config.h', [
+      ...Array.from({ length: 24 }, () => '/* Generated configuration. */'),
+      '#ifndef CONFIG_GUARD', '#define CONFIG_GUARD', '#define FEATURE_ENABLED',
+      '#define CONFIG_VALUE 53', '#endif', '',
+    ].join('\n')],
+    ['pp-open.c', '#if 1\nint main(void) { return 8; }\n'],
+    ['pp-else.c', '#ifdef MISSING\n#else\n#else\n#endif\nint main(void) { return 8; }\n'],
+    ['pp-elif.c', '#if 0\n#else\n#elif 1\n#endif\nint main(void) { return 8; }\n'],
+    ['pp-options.c', '#if FEATURE_MAX\n#ifdef VERBOSE\nint main(void) { return FEATURE_MAX + VERBOSE; }\n#endif\n#endif\n'],
+    ['pp-missing.c', '#include "absent.h"\nint main(void) { return 8; }\n'],
+    ['pp-loop.c', '#include "pp-loop.h"\nint main(void) { return 8; }\n'],
+    ['pp-loop.h', '#include "pp-loop.h"\n'],
+  ];
+  for (const [name, source] of files) {
+    writeFileSync(sample, source);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, sample]);
+  }
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cc /spool/pp.c', 'bytes of 80286 code');
+    await command('./a.out', '\r\nliteral #endif\r\n');
+    await command('echo $?', '\r\n53\r\n');
+    await command('cc -DFEATURE_MAX=67 -o /spool/pp-run -D VERBOSE /spool/pp-options.c', 'cc: wrote /spool/pp-run');
+    await command('/spool/pp-run', prompt);
+    await command('echo $?', '\r\n68\r\n');
+    await command('cc -DVERBOSE=bad /spool/pp-options.c', 'usage: cc');
+    for (const [name] of files.slice(2).filter(([name]) => name.endsWith('.c') && name !== 'pp-options.c')) {
+      await command('cc /spool/' + name, 'near source line');
+      await command('echo $?', '\r\n1\r\n');
+    }
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: native C reads configuration headers and -D flags, selects #elif branches, and rejects malformed input.');
+}
+
+async function checkMakeSyntax(serial) {
+  const clean = readFileSync(disk);
+  const input = join(scratch, 'make-input');
+  for (const [name, contents] of [
+    ['make-lex.c', 'int main(void){return MAKE_TEST + SECOND_FLAG;}\n'],
+    ['make-lex.mk', [
+      '# test comments and continued assignments',
+      'FLAGS=-DMAKE_TEST=42\\', '    -D SECOND_FLAG# ignored',
+      'NOTE=build\\#check# ignored',
+      '/spool/make-lex: /spool/make-lex.c \\', '\t/spool/host.bin # prerequisite comment',
+      '\t@$(CC) $(FLAGS) -o $@ $<', '\t@echo $(NOTE)',
+      '/spool/make-plain: /spool/source.c # implicit rule',
+    ].join('\r\n')],
+  ]) {
+    writeFileSync(input, contents);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, input]);
+  }
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    const preview = await command('make -f /spool/make-lex.mk -n', '\r\necho build#check\r\n');
+    assert.match(preview, /\r\ncc -DMAKE_TEST=42 -D SECOND_FLAG -o \/spool\/make-lex \/spool\/make-lex\.c\r\n/);
+    await command('test -e /spool/make-lex', prompt);
+    await command('echo $?', '\r\n1\r\n');
+    await command('make -n -f /spool/make-lex.mk /spool/make-plain', '\r\ncc -o /spool/make-plain /spool/source.c\r\n');
+    await command('test -e /spool/make-plain', prompt);
+    await command('echo $?', '\r\n1\r\n');
+    await command('make -n bootstrap /usr/src/sys/i286/clock.s', '\r\nbootstrap /usr/src/sys/i286/clock.s\r\n');
+    await command('make -f /spool/make-lex.mk', '\r\nbuild#check\r\n');
+    await command('/spool/make-lex', prompt);
+    await command('echo $?', '\r\n43\r\n');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: make folds and comments rule lines, passes flags to cc, and previews recipes without creating targets.');
+}
+
+async function checkCaseScripts(serial) {
+  const clean = readFileSync(disk);
+  const input = join(scratch, 'case-input');
+  const files = [
+    ['cases.sh', [
+      'BOX="i286 machine"', 'case "$BOX" in', 'i386 | amd64)', 'echo skipped', ';;',
+      'ppc | i?86* )', 'if test "$BOX" = "i286 machine"; then', 'echo selected "$BOX"',
+      'false', 'else', 'echo skipped', 'fi', ';;', '* )', 'echo skipped', ';;', 'esac',
+      'echo "case-status=$?"',
+      'case "${MISSING:-}" in', 'fixed)', 'echo skipped', ';;', '*)', 'echo empty subject', 'esac',
+      'case cf in', 'disk) echo skipped;;', 'c?) echo "inline ;; retained" ; false ;;',
+      '*) echo skipped ;;', 'esac', 'echo "inline-status=$?"',
+      'if false; then', 'case ignored in', '*)', 'echo skipped', ';;', 'esac', 'fi',
+      'echo finished cases', '',
+    ].join('\r\n')],
+    ['case-open.sh', 'case i286 in\n*)\necho no closure\n'],
+    ['case-bad.sh', 'case i286 in\ni286|)\necho skipped\n;;\nesac\n'],
+    ['case-tail.sh', 'case i286 in\ni286) echo skipped;; junk\nesac\n'],
+  ];
+  for (const [name, contents] of files) {
+    writeFileSync(input, contents);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, input]);
+  }
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    const output = await command('sh /spool/cases.sh', '\r\nfinished cases\r\n');
+    assert.match(output, /\r\nselected i286 machine\r\ncase-status=1\r\nempty subject\r\n/);
+    assert.match(output, /\r\ninline ;; retained\r\ninline-status=1\r\n/);
+    assert.doesNotMatch(output, /\r\nskipped\r\n/);
+    for (const [name] of files.slice(1)) {
+      await command('sh /spool/' + name, 'invalid or incomplete if block');
+      await command('echo $?', '\r\n2\r\n');
+    }
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: case selects multiline and inline arms, matches wildcard alternatives, and preserves status.');
+}
+
+async function checkForScripts(serial) {
+  const clean = readFileSync(disk);
+  const input = join(scratch, 'for-input');
+  const prefix = '#!/bin/sh\r\nWORDS="first two"\r\n';
+  const header = 'for item in "$WORDS" "" last; do\r';
+  const padding = 352 - prefix.length - header.length;
+  const comments = [140, padding - 140].map(size => '#' + 'x'.repeat(size - 3) + '\r\n').join('');
+  assert.equal(prefix.length + comments.length + header.length, 352);
+  const script = prefix + comments + header + '\n' + [
+    'head -n 1 /etc/passwd > /dev/null',
+    ...Array.from({ length: 13 }, () => '# cross more disk blocks '.repeat(4)),
+    'echo "item=[$item]"',
+    'case "$item" in', 'last) false;;', '*) true;;', 'esac',
+    'done', 'echo "loop-status=$?"',
+    'for unused in', 'do', 'echo skipped', 'done', 'echo "empty-status=$?"',
+    'if false; then', 'for hidden in no; do', 'echo skipped', 'done', 'fi',
+    'for step in first second third; do',
+    'if test "$step" = first; then', 'continue', 'else', 'echo "$step"', 'fi',
+    'case "$step" in', 'second)', 'break', 'echo skipped', ';;',
+    '*) echo skipped;;', 'esac', 'echo skipped', 'done', 'echo "break-status=$?"',
+    'for step in only; do', 'false', 'continue', 'echo skipped', 'done', 'echo "continue-status=$?"',
+    'VALUE=start', 'while test "$VALUE" != end; do', 'echo "while=$VALUE"',
+    ...Array.from({ length: 5 }, () => '# cross more disk blocks '.repeat(4)),
+    'if test "$VALUE" = start; then', 'VALUE=next', 'continue', 'fi',
+    'VALUE=end', 'false', 'done', 'echo "while-status=$?"',
+    'until test "$VALUE" = done', 'do', 'echo "until=$VALUE"',
+    'VALUE=done', 'done', 'echo "until-status=$?"',
+    'while false; do', 'echo skipped', 'done', 'echo "while-empty=$?"',
+    'if false; then', 'until false; do', 'echo skipped', 'done', 'fi',
+    'while true; do', 'if true; then', 'break', 'fi',
+    'echo skipped', 'done', 'echo "while-break=$?"',
+    'for tail in lastword', 'do', 'echo "tail=$tail"', 'done', '',
+  ].join('\r\n');
+  const files = [
+    ['iterate.sh', script],
+    ['for-nested.sh', 'for x in one; do\nfor y in two; do\necho skipped\ndone\ndone\n'],
+    ['for-bad.sh', 'for x in one\necho skipped\ndone\n'],
+    ['for-break.sh', 'if true; then\nbreak\necho skipped\nfi\n'],
+    ['while-bad.sh', 'while true\necho skipped\ndone\n'],
+  ];
+  for (const [name, contents] of files) {
+    writeFileSync(input, contents);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, input]);
+  }
+  const loops = [
+    ['busy-loop.sh', 'echo loop-ready\nwhile true; do\ntrue\ndone\n'],
+    ['sleep-loop.sh', 'echo loop-ready\nwhile sleep 15; do\necho skipped\ndone\n'],
+  ];
+  for (const [name, contents] of loops) {
+    writeFileSync(input, contents);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, input]);
+  }
+  await withGuest(serial, async (guest, expect, command) => {
+    await expect(prompt);
+    const output = await command('/spool/iterate.sh', '\r\ntail=lastword\r\n');
+    assert.match(output, /\r\nitem=\[first two\]\r\nitem=\[\]\r\nitem=\[last\]\r\nloop-status=1\r\nempty-status=0\r\n/);
+    assert.match(output, /\r\nsecond\r\nbreak-status=0\r\ncontinue-status=0\r\n/);
+    assert.match(output, /\r\nwhile=start\r\nwhile=next\r\nwhile-status=1\r\nuntil=end\r\nuntil-status=0\r\nwhile-empty=0\r\nwhile-break=0\r\n/);
+    assert.doesNotMatch(output, /\r\n(?:first|third)\r\n/);
+    assert.doesNotMatch(output, /\r\nskipped\r\n/);
+    for (const [name] of files.slice(1)) {
+      const failure = await command('sh /spool/' + name, 'invalid or incomplete if block');
+      assert.doesNotMatch(failure, /\r\nskipped\r\n/);
+      await command('echo $?', '\r\n2\r\n');
+    }
+    for (const [name] of loops) {
+      await command('sh /spool/' + name, '\r\nloop-ready\r\n', false);
+      await pause(125);
+      guest.stdin.write('\x03');
+      await expect(prompt);
+      await command('echo $?', '\r\n130\r\n');
+    }
+    guest.stdin.write('sh /spool/iterate.sh\recho kept-typeahead\r');
+    await expect('\r\ntail=lastword\r\nat286% echo kept-typeahead\r\nkept-typeahead\r\n');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: disk for loops rewind across CF blocks, preserve quoted words and status, and skip empty or inactive bodies.');
+  console.log('Passed: break and continue skip the loop tail across nested shell blocks.');
+  console.log('Passed: while and until re-evaluate conditions, rewind across disk blocks, and keep the last body status.');
+  console.log('Passed: Ctrl-C interrupts busy and sleeping shell loops, and a finished loop preserves typeahead.');
+}
+
+async function checkWideAssembler(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'wide.s');
+  const expected = join(scratch, 'wide.bin');
+  const data = Array.from({ length: 16 }, (_, index) => [
+    'pad' + index + ':', 'db ' + index + ', 255, 0, 127',
+    'dw 0xabcd, 0xff00, 7, 3, 0, 83, 100',
+  ]).flat();
+  const text = ['entry:', 'call farcode', 'ret', ...data, 'farcode:', 'mov ax, 73', 'ret', ''].join('\n');
+  assert.ok(text.length > 511 && text.length <= 3071);
+  writeFileSync(source, text);
+  execFileSync('nasm', ['-f', 'bin', '-o', expected, source]);
+  const payload = readFileSync(expected);
+  assert.ok(payload.length > 96);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'wide.s', source]);
+  writeFileSync(source, ['jz farcode', ...data, 'farcode:', 'ret', ''].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-branch.s', source]);
+  writeFileSync(source, [
+    'mov bx, 0x12f0', 'sub bx, 0x1200', 'mov ax, bx', 'mov cx, 3', 'mov dx, 2',
+    'again:', 'add ax, dx', 'loop again', 'xor bx, bx', 'mov bl, 7', 'add ax, bx',
+    'cmp ax, 253', 'jnz failed', 'ret', 'failed:', 'mov ax, 1', 'ret', 'int 0x80', '',
+  ].join('\n'));
+  execFileSync('nasm', ['-f', 'bin', '-o', expected, source]);
+  const registers = readFileSync(expected);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'registers.s', source]);
+  writeFileSync(source, 'mov ax, bl\nret\n');
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-register.s', source]);
+  writeFileSync(source, [
+    'push bp', 'mov bp, sp', 'push bx', 'mov ax, 37', 'mov [bp - 2], ax',
+    'add al, [bp - 2]', 'xor ax, [bp - 2]', 'pop bx', 'pop bp', 'ret',
+    'mov bx, [0x1234]', 'mov [0x1234], ax', 'mov al, [0x1234]',
+    'mov [bx + si], ax', 'mov [di + bx - 128], bl', 'cmp [bp + si + 127], ah',
+    'mov dl, [bp + di - 129]', 'mov ax, [bp]', 'sub ax, [bx + 128]',
+    'mov [si], ch', 'mov [di], dh', 'mov [bx], bh', 'mov ax, [bx + 0]', '',
+  ].join('\n'));
+  execFileSync('nasm', ['-f', 'bin', '-o', expected, source]);
+  const memory = readFileSync(expected);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'addressing.s', source]);
+  for (const [index, line] of ['mov [bp + bx], ax', 'mov ax, [bx + 3', 'mov [si], [di]'].entries()) {
+    writeFileSync(source, line + '\nret\n');
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-address-' + index + '.s', source]);
+  }
+  const origin = shellBinary(readFileSync(shell)).values.get('worker_text');
+  assert.ok(origin > 255);
+  writeFileSync(source, [
+    'TEXT_BASE equ ' + origin, 'org TEXT_BASE', 'entry:', 'mov ax, [sider]', 'mov bx, sider', 'cmp ax, [bx]', 'jnz bad',
+    'mov dx, [table + 2]', 'cmp dx, entry + 2', 'jnz bad', 'ret',
+    'bad:', 'mov ax, 1', 'ret', 'sider:', 'dw SCORE',
+    'table:', 'dw sider, entry + 2, sider - 1', 'db entry - ' + origin + ', BYTE_VALUE + 2',
+    'SCORE equ 137', 'BYTE_VALUE equ 13', '',
+  ].join('\n'));
+  execFileSync('nasm', ['-f', 'bin', '-o', expected, source]);
+  const labels = readFileSync(expected);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'labels.s', source]);
+  writeFileSync(source, 'first:\nmov ax, first + 43\nret\n');
+  execFileSync('nasm', ['-f', 'bin', '-o', expected, source]);
+  const defaultOrigin = readFileSync(expected);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'origin-zero.s', source]);
+  writeFileSync(source, [
+    'org ' + origin, 'call DEST', 'ret', 'mov ax, STATUS', 'ret', 'int VECTOR',
+    'DEST equ ' + (origin + 4), 'STATUS equ 61', 'VECTOR equ 0x80', '',
+  ].join('\n'));
+  execFileSync('nasm', ['-f', 'bin', '-o', expected, source]);
+  const constants = readFileSync(expected);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'constants.s', source]);
+  assert.equal(origin, 511);
+  execFileSync('nasm', ['-f', 'bin', '-o', expected, 'ports/hello.s']);
+  const hello = readFileSync(expected);
+  for (const [index, sample] of [
+    'mov ax, missing\nret\n', 'nop\norg 511\nret\n', 'org 1\norg 2\nret\n',
+    'a equ 1\na:\nret\n', 'a:\na equ 1\nret\n', 'a equ 65536\nret\n',
+    'db "unterminated\nret\n', 'SIZE equ $ - future\nfuture:\nret\n',
+  ].entries()) {
+    writeFileSync(source, sample);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-label-' + index + '.s', source]);
+  }
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cc /spool/source.c', 'bytes of 80286 code');
+    await command('as -o /spool/wide-as /spool/wide.s', 'as: wrote /spool/wide-as');
+    const output = await command('uuencode /spool/wide-as WIDE.BIN', '\r\nend\r\n');
+    const program = decodeUu(output, 'WIDE.BIN');
+    assert.equal(program.readUInt16LE(2), payload.length);
+    assert.deepEqual(program.subarray(8), payload);
+    await command('/spool/wide-as', prompt);
+    await command('echo $?', '\r\n73\r\n');
+    await command('./a.out', prompt);
+    await command('echo $?', '\r\n53\r\n');
+    await command('as -o /spool/wide-as /spool/bad-branch.s', 'invalid instruction');
+    await command('/spool/wide-as', prompt);
+    await command('echo $?', '\r\n73\r\n');
+    await command('as -o /spool/reg-as /spool/registers.s', 'as: wrote /spool/reg-as');
+    const registerOutput = await command('uuencode /spool/reg-as REGS.BIN', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(registerOutput, 'REGS.BIN').subarray(8), registers);
+    await command('/spool/reg-as', prompt);
+    await command('echo $?', '\r\n253\r\n');
+    await command('as -o /spool/reg-as /spool/bad-register.s', 'invalid instruction');
+    await command('as -o /spool/mem-as /spool/addressing.s', 'as: wrote /spool/mem-as');
+    const memoryOutput = await command('uuencode /spool/mem-as MEM.BIN', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(memoryOutput, 'MEM.BIN').subarray(8), memory);
+    for (let index = 0; index < 3; index++) {
+      await command('as -o /spool/mem-as /spool/bad-address-' + index + '.s', 'invalid instruction');
+    }
+    await command('/spool/mem-as', prompt);
+    await command('echo $?', '\r\n111\r\n');
+    await command('as -o /spool/label-as /spool/labels.s', 'as: wrote /spool/label-as');
+    const labelOutput = await command('uuencode /spool/label-as LABEL.BIN', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(labelOutput, 'LABEL.BIN').subarray(8), labels);
+    for (let index = 0; index < 8; index++) {
+      await command('as -o /spool/label-as /spool/bad-label-' + index + '.s', 'invalid instruction');
+    }
+    await command('/spool/label-as', prompt);
+    await command('echo $?', '\r\n137\r\n');
+    await command('as -o /spool/zero-as /spool/origin-zero.s', 'as: wrote /spool/zero-as');
+    const zeroOutput = await command('uuencode /spool/zero-as ZERO.BIN', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(zeroOutput, 'ZERO.BIN').subarray(8), defaultOrigin);
+    await command('/spool/zero-as', prompt);
+    await command('echo $?', '\r\n43\r\n');
+    await command('as -o /spool/equ-as /spool/constants.s', 'as: wrote /spool/equ-as');
+    const constantOutput = await command('uuencode /spool/equ-as CONST.BIN', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(constantOutput, 'CONST.BIN').subarray(8), constants);
+    await command('/spool/equ-as', prompt);
+    await command('echo $?', '\r\n61\r\n');
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    await command('as -o /spool/asmhello /usr/src/ports/hello.s', 'as: wrote /spool/asmhello');
+    const helloOutput = await command('uuencode /spool/asmhello HELLO.BIN', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(helloOutput, 'HELLO.BIN').subarray(8), hello);
+    await command('/spool/asmhello', '\r\nHello from assembly; running on 286BSD.\r\n');
+    await command('echo $?', '\r\n0\r\n');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: the guest assembles a larger native executable byte-identically to NASM and rejects distant short jumps.');
+  console.log('Passed: the native assembler matches NASM for register operands, immediate values, loop and int.');
+  console.log('Passed: native memory operands match NASM, use a live stack frame, and reject invalid addresses.');
+  console.log('Passed: native origins, absolute labels and displacements match NASM and read live worker data.');
+  console.log('Passed: equ defines forward absolute constants, accepts them in origins and operands, and rejects duplicate names.');
+  console.log('Passed: assembly writes an embedded quoted message using its computed length and matches NASM byte for byte.');
+}
+
+async function checkNativeLibrary(serial) {
+  const baseline = readFileSync(disk);
+  const source = join(scratch, 'options.c');
+  writeFileSync(source, [
+    '#include <stdio.h>', '#include <unistd.h>',
+    'int main(int argc, char **argv) {',
+    '    int ch;',
+    '    if (argc>1 && argv[1][1]==\'R\') {',
+    '        optind=2;',
+    '        if (getopt(argc, argv, "ab")!=\'a\') return 11;',
+    '        optreset=1;',
+    '        if (getopt(argc, argv, "ab")!=\'a\') return 12;',
+    '        if (getopt(argc, argv, "ab")!=\'b\') return 13;',
+    '        return optind;',
+    '    }',
+    '    if (argc>1 && argv[1][1]==\'Q\') {',
+    '        optind=2;',
+    '        ch=getopt(argc, argv, ":x:");',
+    '        printf("%c:%c:%d\\n", ch, optopt, optind);',
+    '        return 0;',
+    '    }',
+    '    while ((ch=getopt(argc, argv, "ab:o?"))!=-1) {',
+    '        printf("%c", ch);',
+    '        if (optarg) printf(":%s:%c", optarg, optarg[0]);',
+    '        printf("\\n");',
+    '    }',
+    '    printf("index=%d\\n", optind);',
+    '    if (optind<argc) printf("arg=%s\\n", argv[optind]);',
+    '    return 0;',
+    '}', '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'options.c', source]);
+  writeFileSync(source, [
+    '#include <stdio.h>', '#include <ctype.h>',
+    'int main(void) {',
+    '    int c, digit, upper, lower, space, hex, result;',
+    '    for (c=0; c<256; c++) {',
+    '        digit=(c>=\'0\' && c<=\'9\');',
+    '        upper=(c>=\'A\' && c<=\'Z\');',
+    '        lower=(c>=\'a\' && c<=\'z\');',
+    '        space=(c==32 || (c>=9 && c<=13));',
+    '        hex=(digit || (c>=\'A\' && c<=\'F\') || (c>=\'a\' && c<=\'f\'));',
+    '        if (isdigit(c)!=digit || isupper(c)!=upper || islower(c)!=lower) return 1;',
+    '        if (isalpha(c)!=(upper || lower) || isalnum(c)!=(upper || lower || digit)) return 2;',
+    '        if (isspace(c)!=space || isxdigit(c)!=hex) return 3;',
+    '        result=c; if (upper) result+=32;',
+    '        if (tolower(c)!=result) return 4;',
+    '        result=c; if (lower) result-=32;',
+    '        if (toupper(c)!=result) return 5;',
+    '    }',
+    '    if (isalpha(EOF) || isdigit(EOF) || isspace(EOF)) return 6;',
+    '    if (toupper(EOF)!=EOF || tolower(0x141)!=0x141) return 7;',
+    '    printf("ASCII ctype verified: %c%c\\n", toupper(\'o\'), tolower(\'K\'));',
+    '    return 0;',
+    '}', '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'ctype.c', source]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cc -o /spool/options /spool/options.c', 'cc: wrote /spool/options');
+    await command('/spool/options -abone -o -- left -z', '\r\na\r\nb:one:o\r\no\r\nindex=4\r\narg=left\r\n');
+    await command('/spool/options -b "two words" -?', '\r\nb:two words:t\r\n?\r\nindex=4\r\n');
+    await command('/spool/options -xa operand', '\r\ngetopt: illegal option x\r\n?\r\na\r\nindex=2\r\narg=operand\r\n');
+    await command('/spool/options -b', '\r\ngetopt: argument required for b\r\n?\r\nindex=2\r\n');
+    await command('/spool/options -Q -x', '\r\n::x:3\r\n');
+    await command('/spool/options -R -ab', prompt);
+    await command('echo $?', '\r\n3\r\n');
+    await command('/spool/options -', '\r\nindex=1\r\narg=-\r\n');
+    await command('cc -o /spool/ctype /spool/ctype.c', 'cc: wrote /spool/ctype');
+    await command('/spool/ctype', '\r\nASCII ctype verified: Ok\r\n');
+    await command('echo $?', '\r\n0\r\n');
+  });
+  writeFileSync(disk, baseline);
+  console.log('Passed: native getopt parses grouped options, arguments, terminators and errors with per-run state.');
+  console.log('Passed: native ctype classifications and case conversion cover every unsigned byte and EOF.');
+}
+
+async function checkExpand(serial) {
+  const clean = readFileSync(disk);
+  const fixture = join(scratch, 'tabs');
+  const first = Buffer.from('A\t\0\xff\r\nabcd\b\tZ\n', 'latin1');
+  const expanded = Buffer.from('A   \0\xff\r\nabcd\b Z\n', 'latin1');
+  writeFileSync(fixture, first);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'tabs-one', fixture]);
+  writeFileSync(fixture, 'q\t\n'.repeat(100));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'tabs-two', fixture]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    await command('cc -o /spool/expand /usr/src/ports/extra/expand.c', 'cc: wrote /spool/expand');
+    await command('/spool/expand -t 4 /spool/tabs-one /spool/tabs-two > /spool/expanded', prompt);
+    const output = await command('uuencode /spool/expanded EXPANDED', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(output, 'EXPANDED'), Buffer.concat([expanded, Buffer.from('q   \n'.repeat(100))]));
+    await command('cat /spool/tabs-one | /spool/expand -t4 > /spool/expanded', prompt);
+    const pipeline = await command('uuencode /spool/expanded EXPANDED', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(pipeline, 'EXPANDED'), expanded);
+    await command('/spool/expand -t 32768', 'usage: expand');
+    await command('echo $?', '\r\n2\r\n');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: native expand uses getopt and ctype, converts tabs across buffered files and pipes, and preserves other bytes.');
+}
+
+try {
+  const diskLayout = wide ? '--cf-wide' : directories ? '--cf-dirs' : '--cf';
+  execFileSync(process.execPath, ['tools/mkbuilddisk.mjs', diskLayout, partition,
+    kernel, listing, ...(shell ? [shell] : [])], { stdio: 'inherit' });
+  const fromHost = join(scratch, 'host.bin');
+  const toHost = join(scratch, 'guest.bin');
+  const editorInput = join(scratch, 'editor-in.txt');
+  const editorOutput = join(scratch, 'editor-out.txt');
+  const sourceFile = join(scratch, 'source.c');
+  const scriptFile = join(scratch, 'startup.sh');
+  const badScript = join(scratch, 'bad-script.sh');
+  const flowScript = join(scratch, 'flow.sh');
+  const hereScript = join(scratch, 'here.sh');
+  const hereBad = join(scratch, 'here-bad.sh');
+  const argsScript = join(scratch, 'args.sh');
+  const wrongScript = join(scratch, 'wrong.sh');
+  const hereSource = [
+    '#include <stdio.h>', '/*',
+    ...Array.from({ length: 17 }, () => 'Source text carried in a here-document. '.repeat(3)),
+    '', '*/', 'int main(void) { puts("literal $VALUE"); return 54; }',
+  ];
+  const fixture = Buffer.from(Array.from({ length: 32767 }, (_, offset) => (offset * 23) & 255));
+  const editorLines = shell ? 122 : 62;
+  let editorText = Array.from({ length: editorLines }, (_, line) =>
+    `Line ${line + 1} from a file on the CF partition.\r\n`).join('');
+  if (shell) editorText = editorText.slice(0, -2).padEnd(5423, 'x') + '\r\n';
+  assert.ok(editorText.length > 1288 && editorText.length + 14 <= (shell ? 5439 : 2815));
+  writeFileSync(fromHost, fixture);
+  writeFileSync(editorInput, editorText);
+  writeFileSync(sourceFile, '/* ' + 'comment '.repeat(200) + '*/\r\nint main(void){return 53;}\r\n');
+  writeFileSync(scriptFile, [
+    'echo first line', 'wc -l /spool/editor.txt',
+    ...Array.from({ length: 13 }, () => '# ' + 'comment '.repeat(10)),
+    'echo survived a disk refill', 'exit', 'echo skipped after exit',
+  ].join('\r\n'));
+  writeFileSync(badScript, 'echo ' + 'x'.repeat(159) + '\n');
+  writeFileSync(flowScript, [
+    'if test -f /spool/source.c', 'then', 'echo outer selected',
+    'if false', 'then', 'echo skipped inner', 'else', 'echo inner else selected', 'fi',
+    'else', 'echo skipped outer else', 'fi',
+    'if false', 'then', 'if true', 'then', 'echo skipped nested', 'else',
+    'echo skipped nested else', 'fi', 'fi', 'echo $?',
+    'false', 'echo $?',
+    ...(shell ? [
+      'CC=${CC:-cc}',
+      'if [ -x /missing-compiler ]; then', 'echo skipped missing compiler',
+      'elif [ "semi;colon" = \'semi;colon\' ]; then', '$CC /spool/source.c', './a.out',
+      'elif no-such-command; then', 'echo skipped later compiler',
+      'else', 'echo skipped fallback', 'fi', 'echo "compiler-status=$?"',
+      'if true; then', 'false', 'elif no-such-command; then', 'echo skipped later arm',
+      'fi', 'echo "branch-status=$?"', 'unset CC',
+    ] : []),
+  ].join('\r\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', partition, 'host.bin', fromHost]);
+  execFileSync(process.execPath, ['tools/mkcfboot.mjs', disk,
+    'build/cf-mbr.bin', partition], { stdio: 'inherit' });
+  const names = execFileSync(process.execPath, ['tools/cfspool.mjs', 'ls', disk], { encoding: 'utf8' });
+  assert.equal(names, '32767\thost.bin\n');
+  const duplicate = spawnSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'host.bin', fromHost]);
+  assert.equal(duplicate.status, 1);
+  assert.match(duplicate.stderr.toString(), /File exists: host\.bin/);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'editor.txt', editorInput]);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'source.c', sourceFile]);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'run.sh', scriptFile]);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad.sh', badScript]);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'flow.sh', flowScript]);
+  if (shell) {
+    writeFileSync(hereScript, [
+      'if false; then', 'cat << SKIP > /spool/skip-here', 'fi', 'else', 'SKIP', 'fi',
+      "cat >/spool/config-probe.c <<'SOURCE'", ...hereSource, 'SOURCE',
+      'CC=${CC:-cc}', '$CC -o /spool/config-probe /spool/config-probe.c',
+      '/spool/config-probe', 'echo "probe-status=$?"',
+      'cat << MATCH | grep literal', 'other line', 'literal match', 'MATCH',
+      'unset CC', '',
+    ].join('\r\n'));
+    writeFileSync(hereBad, 'cat > /spool/here-partial << STOP\nnever complete\n');
+    writeFileSync(argsScript, [
+      '#!/bin/sh', ...Array.from({ length: 40 }, () => '# ' + 'comment '.repeat(12)),
+      'echo "name=$0 first=[$1] second=[$2] count=$#"',
+      'echo "${2:-empty} ${3-default}"', 'exit "${3:-7}"', 'echo unreachable after exit', '',
+    ].join('\n'));
+    writeFileSync(wrongScript, '#!/bin/false\necho unsupported interpreter ran\n');
+  }
+  const checksum = execFileSync('cksum', [fromHost], { encoding: 'utf8' })
+    .trim().split(/\s+/, 2).join(' ');
+  const serial = ['-monitor', 'none', '-serial', 'stdio'];
+  if (shell) {
+    await checkCrossGroupMove(serial);
+    await checkMd5(serial, fixture);
+    await checkPreprocessor(serial);
+    await checkMakeSyntax(serial);
+    await checkCaseScripts(serial);
+    await checkForScripts(serial);
+    await checkWideAssembler(serial);
+    await checkNativeLibrary(serial);
+    await checkExpand(serial);
+    await checkSpoolMtime(serial);
+    const clean = readFileSync(disk);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'here.sh', hereScript]);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'here-bad.sh', hereBad]);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'args script', argsScript]);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'wrong-script', wrongScript]);
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      const configured = await command('sh /spool/here.sh', '\r\nliteral match\r\n');
+      assert.match(configured, /\r\nliteral \$VALUE\r\nprobe-status=54\r\n/);
+      const source = await command('uuencode /spool/config-probe.c SOURCE.C', '\r\nend\r\n');
+      assert.deepEqual(decodeUu(source, 'SOURCE.C'), Buffer.from(hereSource.join('\r\n') + '\r\n'));
+      await command('cat /spool/skip-here', 'No such file');
+      await command('sh /spool/here-bad.sh', 'sh: invalid, incomplete, or oversized here-document');
+      await command('echo $?', '\r\n2\r\n');
+      await command('cat /spool/here-partial', 'No such file');
+      for (const prefix of ['', 'sh ']) {
+        const script = await command(prefix + '"/spool/args script" "two words" ""', '\r\nempty default\r\n');
+        assert.match(script, /\r\nname=\/spool\/args script first=\[two words\] second=\[\] count=2\r\n/);
+        assert.doesNotMatch(script, /unreachable/);
+        await command('echo $?', '\r\n7\r\n');
+      }
+      await command('"/spool/args script" "two words" "" 9', '\r\nempty 9\r\n');
+      await command('echo $?', '\r\n9\r\n');
+      await command('echo "count=$#"', '\r\ncount=0\r\n');
+      await command('"/spool/args script" 1 2 3 4 5 6 7 8 9 10', 'more than nine script arguments');
+      await command('echo $?', '\r\n2\r\n');
+      const refused = await command('/spool/wrong-script', 'No such file');
+      assert.doesNotMatch(refused, /interpreter ran/);
+    });
+    writeFileSync(disk, clean);
+    console.log('Passed: disk here-documents stream exact literal source into the native compiler, support pipes, and discard incomplete input.');
+    console.log('Passed: direct shebang and sh stream a large script, preserve quoted arguments, and return its exit status.');
+  }
+  if (shell) {
+    const clean = readFileSync(disk);
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('logger first saved log', prompt);
+      await command('sync', prompt);
+      await command('echo $?', '\r\n0\r\n');
+    });
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('last', 'root\tttyv0\t0 - previous boot');
+      for (let index = 2; index <= 9; index++) await command('logger saved log ' + index, prompt);
+      await command('halt', 'System halted', false);
+    });
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      const log = await command('cat /var/log/messages', 'saved log 9\r\n');
+      assert.doesNotMatch(log, /first saved log/);
+      assert.deepEqual([...log.matchAll(/saved log (\d+)\r\n/g)].map((match) => Number(match[1])),
+        [2, 3, 4, 5, 6, 7, 8, 9]);
+      const history = await command('last', 'root\tttyv0\t0 - still logged in');
+      assert.equal([...history.matchAll(/root\tttyv0\t0 - previous boot/g)].length, 2, history);
+    });
+    const saved = readFileSync(disk);
+    const start = saved.readUInt32LE(454);
+    assert.equal(saved.readUInt16LE((start + logLbaA) * sectorBytes + 16), 1);
+    assert.equal(saved.readUInt16LE((start + logLbaB) * sectorBytes + 16), 2);
+    const damagedHistory = Buffer.from(saved);
+    damagedHistory[(start + logLbaB + 1) * sectorBytes + logPayloadBytes] ^= 1;
+    writeFileSync(disk, damagedHistory);
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('cat /var/log/messages', 'saved log 9\r\n');
+      const history = await command('last', 'root\tttyv0\t0 - still logged in');
+      assert.equal([...history.matchAll(/root\tttyv0\t0 - previous boot/g)].length, 1, history);
+    });
+    console.log('Passed: login history survives reboot and falls back independently of the local log.');
+    saved[(start + logLbaB + 1) * sectorBytes + 6] ^= 1;
+    writeFileSync(disk, saved);
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      const previous = await command('cat /var/log/messages', 'first saved log\r\n');
+      assert.doesNotMatch(previous, /saved log \d/);
+    });
+    writeFileSync(disk, clean);
+    console.log('Passed: the local log survives sync and halt, and a damaged update falls back to the older CF snapshot.');
+    if (wide) {
+      await withGuest([...serial, '-icount', 'shift=9,sleep=off'], async (_guest, expect, command) => {
+        await expect(prompt);
+        await command('logger saved by the idle syncer', prompt);
+        await command('sleep 31', prompt);
+      });
+      await withGuest(serial, async (_guest, expect, command) => {
+        await expect(prompt);
+        await command('cat /var/log/messages', 'saved by the idle syncer\r\n');
+      });
+      writeFileSync(disk, clean);
+      console.log('Passed: the idle syncer commits a dirty local log without another filesystem change.');
+    }
+  }
+  await withGuest(serial, async (guest, expect, command) => {
+    await expect('rootfs: CF partition, read-only files loaded on demand');
+    await command('man intro', 'INTRO(1)  286BSD General Commands');
+    if (wide) {
+      await command('df', '/spool                6           106');
+      for (let file = 0; file < 104; file++) await command('touch /spool/f' + file, prompt);
+      if (shell) {
+        await command('browse /spool', 'Enter Open', false);
+        guest.stdin.write('\x1b[6~');
+        await expect('> f15\r\n', false);
+        guest.stdin.write('\x1b[5~\x1b[B\r');
+        await expect('Line 1 from a file on the CF partition.', false);
+        guest.stdin.write('\x18');
+        await expect(prompt);
+        console.log('Passed: the file browser pages through a long CF directory and opens the selected file.');
+      }
+      await command('mkdir /spool/high', prompt);
+      await command('echo last sector range > /spool/high/payload', prompt);
+      await command('cat /spool/high/payload', '\r\nlast sector range\r\n');
+      await command('df', '/spool                112           0');
+      await command('touch /spool/full', 'Read-only filesystem');
+      await command('mv /spool/high /spool/renamed-high', prompt);
+      for (let file = 0; file < 25; file++) await command('rm /spool/f' + file, prompt);
+    }
+    await command('cksum /spool/host.bin', checksum + ' /spool/host.bin');
+    await command('test -f /spool/host.bin', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    const encoded = await command('uuencode /spool/host.bin HOST.BIN', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(encoded, 'HOST.BIN'), fixture);
+    await command('mv /spool/host.bin /spool/guest.bin', prompt);
+    await command('cat /spool/host.bin', 'No such file');
+    await command('grep -ic line /spool/editor.txt', '\r\n' + editorLines + '\r\n');
+    await command('echo $?', '\r\n0\r\n');
+    await command('grep -c missing /spool/editor.txt', '\r\n0\r\n');
+    await command('echo $?', '\r\n1\r\n');
+    for (const [word, status] of [['Line', 0], ['missing', 1]]) {
+      const query = 'grep -qc ' + word + ' /spool/editor.txt';
+      assert.equal(await command(query, prompt), query + '\r\n' + prompt);
+      await command('echo $?', '\r\n' + status + '\r\n');
+    }
+    await command('echo hello | grep -c hello', '\r\n1\r\n');
+    if (shell) {
+      await checkQuotedArguments(command);
+      await checkBackgroundArguments(command);
+      await checkStderrRedirect(command);
+      await checkNativeShifts(command);
+      await checkRegexGrep(command);
+      await checkCfCache(command);
+      await command('write /spool/search.txt alpha target one', prompt);
+      await command('append /spool/search.txt beta target two', prompt);
+      await command('edit /spool/search.txt', 'Ctrl-F Find  Ctrl-N Next', false);
+      guest.stdin.write('\x06targeX\x7ft\r');
+      await expect('Found\x1b[K', false);
+      guest.stdin.write('X\x0eY\x0eZ');
+      guest.stdin.write('\x06absent\r');
+      await expect('No match\x1b[K', false);
+      guest.stdin.write('\x06unused\x1b');
+      await pause(120);
+      guest.stdin.write('\x07' + '20\x7f\r');
+      await expect('Line selected\x1b[K', false);
+      guest.stdin.write('L\x07' + '88\r');
+      await expect('No such line\x1b[K', false);
+      guest.stdin.write('\x17\x18');
+      await expect(prompt);
+      await command('cat /spool/search.txt', '\r\nalpha XZtarget one\r\nLbeta Ytarget two\r\n');
+      await command('rm /spool/search.txt', prompt);
+      console.log('Passed: the screen editor finds text, wraps, and jumps to a line without moving on invalid input.');
+      await command('write /spool/undo.txt alpha', prompt);
+      await command('append /spool/undo.txt beta', prompt);
+      await command('edit /spool/undo.txt', 'Ctrl-W Save  Ctrl-X Exit', false);
+      guest.stdin.write('Z\x1a\x18');
+      await expect(prompt);
+      await command('edit /spool/undo.txt', 'Ctrl-W Save  Ctrl-X Exit', false);
+      guest.stdin.write('\x1b[F\x1b[3~\x1a\x1a\x1a\x17\x18');
+      await expect(prompt);
+      await command('cat /spool/undo.txt', '\r\nalpha\r\nbeta\r\n');
+      await command('edit /spool/undo.txt', 'Ctrl-W Save  Ctrl-X Exit', false);
+      guest.stdin.write('Z\x17\x1a\x18');
+      await expect('Ctrl-X Discard unsaved changes', false);
+      guest.stdin.write('\x18');
+      await expect(prompt);
+      await command('cat /spool/undo.txt', '\r\nZalpha\r\nbeta\r\n');
+      await command('rm /spool/undo.txt', prompt);
+      console.log('Passed: undo and redo restore CRLF and keep the saved-file state accurate.');
+      await command('write /spool/modal.txt alpha', prompt);
+      await command('append /spool/modal.txt beta', prompt);
+      await command('append /spool/modal.txt target', prompt);
+      await command('vi /spool/modal.txt', 'Normal  i Insert', false);
+      guest.stdin.write('Istart-\x1bA-end\x1bjdduu');
+      guest.stdin.write('/target\r');
+      await expect('Found\x1b[K', false);
+      guest.stdin.write('iX\x1b:wq\r');
+      await expect(prompt);
+      await command('cat /spool/modal.txt', '\r\nstart-alpha-end\r\nXtarget\r\n');
+      await command('vi /spool/modal.txt', 'Normal  i Insert', false);
+      guest.stdin.write(':1\rx:q\r');
+      await expect('Unsaved changes  :wq Save  :q! Discard', false);
+      guest.stdin.write(':q!\r');
+      await expect(prompt);
+      await command('cat /spool/modal.txt', '\r\nstart-alpha-end\r\nXtarget\r\n');
+      await command('rm /spool/modal.txt', prompt);
+      console.log('Passed: vi inserts, removes and restores lines, searches, saves, and protects dirty files on quit.');
+    }
+    await command('edit /spool/guest.bin', '? buffer full');
+    await command('edit /spool/editor.txt', 'Ctrl-W Save  Ctrl-X Exit', false);
+    if (shell) guest.stdin.write('\x1b[6~P\x1b[5~');
+    guest.stdin.write('Z\x17');
+    await expect('Saved\x1b[K', false);
+    guest.stdin.write('\x18');
+    await expect(prompt);
+    await command('ed /spool/editor.txt', '* ', false);
+    guest.stdin.write('$a\rend marker\r.\rwq\r');
+    await expect(prompt);
+    await command('tail -n 1 /spool/editor.txt', '\r\nend marker\r\n');
+    await command('cc -o /spool/source /spool/source.c', 'cc: wrote /spool/source');
+    await command('/spool/source', prompt);
+    await command('echo $?', '\r\n53\r\n');
+    await command('write /root/array.c int main(void){int a[256]; int i=255; a[0]=-123; a[i]=0x4142;', prompt);
+    await command('append /root/array.c if(a[0]!=-123 || a[i]!=0x4142) return 1;', prompt);
+    await command('append /root/array.c write(1,&a[i],2); return 74;}', prompt);
+    await command('cc /root/array.c', 'bytes of 80286 code');
+    await command('./a.out', '\r\nBA' + prompt);
+    await command('echo $?', '\r\n74\r\n');
+    await command('write /root/array.c int main(void){int a[2]; a[2]=99; return 1;}', prompt);
+    await command('cc /root/array.c', 'bytes of 80286 code');
+    await command('./a.out', prompt);
+    await command('echo $?', '\r\n126\r\n');
+    await command('rm /root/array.c', prompt);
+    if (shell) {
+      await checkLocalArrays(command);
+      await checkPointerHelpers(command);
+      await checkGlobalState(command);
+      await checkSizeof(command);
+      await checkLongIdentifiers(command);
+      await checkCompoundAssignments(command);
+      await checkAssignmentValues(command);
+      await checkNativePrintf(command);
+      await checkMakeParents(command);
+      await checkCommandLists(command);
+      if (directories) await checkLsOptions(command);
+      await checkRamRename(command);
+      await checkExecl(command);
+      await checkDup(command);
+      await checkFork(guest, expect, command);
+      await checkNativePipe(command);
+      await checkStdioRedirect(command);
+    }
+    await checkForLoops(command);
+    await checkNameMutation(command, directories);
+    await command('sh /spool/bad.sh', 'sh: bad script line or disk read');
+    const ran = await command('sh /spool/run.sh', '\r\nsurvived a disk refill\r\n');
+    assert.ok(ran.includes('\r\nfirst line\r\n') && ran.includes('\r\n' + (editorLines + 1) + ' /spool/editor.txt\r\n'));
+    assert.ok(!ran.includes('skipped after exit'));
+    const flow = await command('sh /spool/flow.sh', '\r\ninner else selected\r\n');
+    assert.ok(flow.includes('\r\nouter selected\r\n') && flow.includes('\r\n0\r\n1\r\n'));
+    assert.ok(!flow.includes('skipped'));
+    if (shell) {
+      assert.match(flow, /compiler-status=53\r\nbranch-status=1\r\n/);
+      assert.doesNotMatch(flow, /command not found/);
+      await command('write /root/incomplete if true; else', prompt);
+      await command('append /root/incomplete echo unreachable', prompt);
+      const invalid = await command('sh /root/incomplete', 'sh: invalid or incomplete if block');
+      assert.doesNotMatch(invalid, /unreachable/);
+      await command('echo $?', '\r\n2\r\n');
+      console.log('Passed: configure-style if and elif compile a native probe, respect quoted semicolons, and preserve the selected status.');
+    }
+    await command('write /root/incomplete if true', prompt);
+    await command('sh /root/incomplete', 'sh: invalid or incomplete if block');
+    await command('echo $?', '\r\n2\r\n');
+    await command('rm /root/incomplete', prompt);
+    if (directories) {
+      if (shell) await checkBrowseRename(guest, expect, command);
+      await command('mkdir /spool/projects', prompt);
+      await command('mkdir /spool/projects/notes', prompt);
+      await command('write /spool/projects/guide nearby', prompt);
+      await command('write /spool/projects/notes/guide nested', prompt);
+      await command('write /spool/projects/notes/guide2 second', prompt);
+      const completed = await command('ca\t/spool/proj\tno\tgu\t2\t', '\r\nsecond\r\n');
+      assert.match(completed, /cat \/spool\/projects\/notes\/guide2\r\n/);
+      await command('rm /spool/projects/notes/guide2', prompt);
+      await command('browse /spool/projects', 'Enter Open', false);
+      await command('', '\x1b[H/spool/projects/notes\r\n', false);
+      await command('', 'Ctrl-W Save  Ctrl-X Exit', false);
+      guest.stdin.write('Z\x17');
+      await expect('Saved\x1b[K', false);
+      guest.stdin.write('\x18');
+      await expect(prompt);
+      await command('cat /spool/projects/notes/guide', '\r\nZnested\r\n');
+      await command('write /spool/projects/notes/guide nested', prompt);
+      await command('browse /spool/projects/notes', 'Enter Open', false);
+      await command('\x1b[Dc', prompt);
+      await command('pwd', '\r\n/spool/projects\r\n');
+      console.log('Passed: browsed CF directories, opened and saved a file in the editor, and changed directory.');
+      await command('mkdir /spool/runner', prompt);
+      await command("write /root/browse-run.c int main(int argc,char **argv){if(argc!=1 || argv[0][18]!=' ') return 1;", prompt);
+      await command('append /root/browse-run.c puts("browser program"); return 79;}', prompt);
+      await command('cc -o /spool/runner/demo /root/browse-run.c', 'cc: wrote /spool/runner/demo');
+      await command('mv /spool/runner/demo /spool/runner/demo name', prompt);
+      await command('browse /spool/runner', 'X Run', false);
+      guest.stdin.write('x');
+      await expect('\x1b[Hbrowser program\r\n');
+      await command('echo $?', '\r\n79\r\n');
+      await command('rm /spool/runner/demo name', prompt);
+      await command('rmdir /spool/runner', prompt);
+      await command('rm /root/browse-run.c', prompt);
+      console.log('Passed: launched a native executable with spaces in its filename from the CF browser.');
+      await command('cp /spool/editor.txt /spool/projects/notes', prompt);
+      await command('cd /spool/projects/notes', prompt);
+      await command('pwd', '\r\n/spool/projects/notes\r\n');
+      await command('cat guide', '\r\nnested\r\n');
+      await command('cat ../guide', '\r\nnearby\r\n');
+      await command('mv editor.txt ../saved.txt', prompt);
+      await command('cat editor.txt', 'No such file');
+      await command('wc -l ../saved.txt', '\r\n' + (editorLines + 1) + ' ../saved.txt\r\n');
+      await command('rmdir /spool/projects', 'Read-only filesystem');
+      await command('rm /spool/projects/notes', 'Read-only filesystem');
+      await command('mv /spool/projects /spool/projects/notes', 'Read-only filesystem');
+      await command('mv /spool/projects/notes /spool/projects/guide', 'Read-only filesystem');
+      await command('mv /spool/projects/notes /spool/projects/moved', prompt);
+      await command('cat /spool/projects/moved/guide', '\r\nnested\r\n');
+      await command('cat /spool/projects/notes/guide', 'No such file');
+      await command('mv /spool/projects/moved /spool/projects/notes', prompt);
+      await command('cc -o /spool/projects/bin /spool/source.c', 'cc: wrote /spool/projects/bin');
+      await command('/spool/projects/bin', prompt);
+      await command('echo $?', '\r\n53\r\n');
+      await command('write /spool/projects/notes/bin plain text', prompt);
+      await command('export PATH=relative', 'usage: export PATH=');
+      await command('export PATH=/spool/projects/notes:/spool/projects', prompt);
+      await command('env', '\r\nPATH=/spool/projects/notes:/spool/projects\r\n');
+      await command('which bin', '\r\n/spool/projects/bin\r\n');
+      await command('bin', prompt);
+      await command('echo $?', '\r\n53\r\n');
+      await command('rm /spool/projects/notes/bin', prompt);
+      await command('export PATH=', prompt);
+      await command('bin', 'sh: command not found');
+      const guides = await command('find /spool/projects -name guide', '\r\n/spool/projects/notes/guide\r\n');
+      assert.ok(guides.includes('\r\n/spool/projects/guide\r\n') && !guides.includes('saved.txt'));
+      await command('mkdir /spool/find lab', prompt);
+      await command('echo test > "/spool/find lab/a notes.txt"', prompt);
+      await command('mkdir /spool/find lab/a directory', prompt);
+      const regular = await command('find "/spool/find lab" -type f -name "a *" -print', '\r\n/spool/find lab/a notes.txt\r\n');
+      assert.ok(!regular.includes('/spool/find lab/a directory'), regular);
+      const folders = await command('find "/spool/find lab" -name "a *" -type d', '\r\n/spool/find lab/a directory\r\n');
+      assert.ok(!folders.includes('/spool/find lab/a notes.txt'), folders);
+      const devices = await command('find /dev -type c -name "tty*"', '\r\n/dev/ttyv0\r\n');
+      assert.ok(!devices.includes('/dev/null'), devices);
+      assert.ok(devices.includes('\r\n/dev/tty\r\n'), devices);
+      await command('rm /spool/find lab/a notes.txt', prompt);
+      await command('rmdir /spool/find lab/a directory', prompt);
+      await command('rmdir /spool/find lab', prompt);
+      console.log('Passed: find combines a quoted pathname and name pattern with regular, directory, and terminal types.');
+      const formatted = await command("date '+%F %R %% %y'", prompt);
+      assert.match(formatted, /\r\n\d{2}(\d{2})-\d{2}-\d{2} \d{2}:\d{2} % \1\r\nat286% $/);
+      const emptyDate = 'date +';
+      assert.equal(await command(emptyDate, prompt), emptyDate + '\r\n\r\n' + prompt);
+      await command('date +%Q', 'usage: date [+FORMAT]');
+      await command('echo $?', '\r\n1\r\n');
+      console.log('Passed: date formats RTC fields, quoted spaces, and a literal percent sign.');
+      await command('mkdir /spool/projects/empty', prompt);
+      const children = await command('ls -l /spool/projects', ' empty\r\n');
+      assert.match(children, /\r\ndrwxr-xr-x  0 [A-Z][a-z]{2} +\d+ \d\d:\d\d empty\r\n/);
+      assert.match(children, /\r\ndrwxr-xr-x  0 [A-Z][a-z]{2} +\d+ \d\d:\d\d notes\r\n/);
+      assert.ok(children.includes('saved.txt'));
+      await command('rmdir /spool/projects/empty', prompt);
+      await command('cd /root', prompt);
+    }
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    await checkSourceExtents(command);
+    if (shell) {
+      await command('cc -o /spool/diff /usr/src/ports/extra/diff.c', 'cc: wrote /spool/diff');
+      await command('cc -o /spool/patch /usr/src/ports/extra/patch.c', 'cc: wrote /spool/patch');
+      await command('write /spool/diff-old common first', prompt);
+      await command('write /spool/diff-new common first', prompt);
+      await command('append /spool/diff-old earlier value', prompt);
+      await command('append /spool/diff-new replacement value', prompt);
+      for (let line = 0; line < 10; line++) {
+        const text = 'common suffix ' + line + ' ' + 'value '.repeat(10);
+        await command('append /spool/diff-old ' + text, prompt);
+        await command('append /spool/diff-new ' + text, prompt);
+      }
+      await command('/spool/diff /spool/diff-old /spool/diff-new > /spool/delta', prompt);
+      await command('echo $?', '\r\n1\r\n');
+      const delta = await command('uuencode /spool/delta DELTA', '\r\nend\r\n');
+      const patch = decodeUu(delta, 'DELTA');
+      assert.equal(patch.toString(), '2c2\n< earlier value\r\n---\n> replacement value\r\n');
+      const savedPatch = join(scratch, 'file.diff');
+      const replay = join(scratch, 'diff-replay.txt');
+      writeFileSync(savedPatch, patch);
+      const old = await command('uuencode /spool/diff-old OLD', '\r\nend\r\n');
+      writeFileSync(replay, decodeUu(old, 'OLD'));
+      execFileSync('patch', ['-s', replay, savedPatch]);
+      const updated = await command('uuencode /spool/diff-new NEW', '\r\nend\r\n');
+      assert.deepEqual(readFileSync(replay), decodeUu(updated, 'NEW'));
+      await command('/spool/patch /spool/diff-old /spool/delta > /spool/replayed', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command('cmp -s /spool/replayed /spool/diff-new', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command('/spool/patch /spool/diff-new /spool/delta > /dev/null', 'patch: invalid delta');
+      await command('echo $?', '\r\n1\r\n');
+      await command('/spool/diff /spool/diff-new /spool/diff-new', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command('echo -n eof > /spool/diff-old', prompt);
+      await command('write /spool/diff-new start', prompt);
+      await command('echo -n eof >> /spool/diff-new', prompt);
+      await command('/spool/diff /spool/diff-old /spool/diff-new > /spool/delta', prompt);
+      const insertion = await command('uuencode /spool/delta DELTA', '\r\nend\r\n');
+      assert.equal(decodeUu(insertion, 'DELTA').toString(), '0a1\n> start\r\n');
+      await command('echo -n new > /spool/diff-new', prompt);
+      await command('/spool/diff /spool/diff-old /spool/diff-new > /spool/delta', prompt);
+      const unterminated = await command('uuencode /spool/delta DELTA', '\r\nend\r\n');
+      assert.equal(decodeUu(unterminated, 'DELTA').toString(),
+        '1c1\n< eof\n\\ No newline at end of file\n---\n> new\n\\ No newline at end of file\n');
+      await command('/spool/patch /spool/diff-old /spool/delta > /spool/replayed', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command('cmp -s /spool/replayed /spool/diff-new', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      for (const name of ['diff', 'patch', 'diff-old', 'diff-new', 'delta', 'replayed']) {
+        await command('rm /spool/' + name, prompt);
+      }
+      console.log('Passed: diff and patch exchange exact CF bytes with host patch and reject mismatched input.');
+      await command('man 1 nc', 'exchange bytes over TCP', false);
+      await expect('--More--', false);
+      guest.stdin.write('q');
+      await expect(prompt);
+      await command('man 2 poll', 'wait for file descriptor events', false);
+      await expect('--More--', false);
+      guest.stdin.write('q');
+      await expect(prompt);
+      await command('man 2 missing', 'No manual entry');
+      const match = await command('man -f FTP', '\r\nftp(1) - retrieve or upload a file over FTP\r\n');
+      assert.doesNotMatch(match, /ftpget\(1\)/);
+      await command('man -k "directory contents"', '\r\nls(1) - list directory contents\r\n');
+      const keyword = await command('man -k DESCRIPTOR', '\r\npoll(2) - wait for file descriptor events\r\n');
+      assert.match(keyword, /\r\ndup2\(2\)/);
+      await command('man -f nc | grep TCP', '\r\nnc(1) - exchange bytes over TCP\r\n');
+      await command('/usr/bin/apropos "manual page descriptions"', '\r\napropos(1) - search manual page descriptions by keyword\r\n');
+      await command('whatis whatis', '\r\nwhatis(1) - look up a manual page description by exact name\r\n');
+      await command('man -f file', 'No matching manual entries');
+      await command('echo $?', '\r\n1\r\n');
+      await command('man -k', 'usage: man');
+      await command('echo $?', '\r\n2\r\n');
+      await command('man 2 dup2', 'duplicate an open descriptor');
+      await command('man apropos', 'display and search manual pages');
+      console.log('Passed: disk-loaded man reads the installed command and system call pages.');
+      console.log('Passed: man searches installed pages by exact name or case-insensitive keyword.');
+      if (directories) {
+        await command('cc -o /spool/du /usr/src/ports/extra/du.c', 'cc: wrote /spool/du');
+        await command('mkdir /spool/du-tree', prompt);
+        await command('mkdir /spool/du-tree/inner', prompt);
+        await command('write /spool/du-tree/first abc', prompt);
+        await command('cp /spool/source.c /spool/du-tree/inner/second', prompt);
+        await command('cat /dev/null > /spool/du-tree/empty', prompt);
+        const blocks = Math.ceil(readFileSync(sourceFile).length / 512);
+        const all = await command('/spool/du -a /spool/du-tree', '\r\n' + (blocks + 1) + '\t/spool/du-tree\r\n');
+        assert.ok(all.includes('\r\n1\t/spool/du-tree/first\r\n'));
+        assert.ok(all.includes('\r\n0\t/spool/du-tree/empty\r\n'));
+        assert.ok(all.includes('\r\n' + blocks + '\t/spool/du-tree/inner/second\r\n'));
+        assert.ok(all.includes('\r\n' + blocks + '\t/spool/du-tree/inner\r\n'));
+        const summary = await command('/spool/du -sk /spool/du-tree', '\r\n' + Math.ceil((blocks + 1) / 2) + '\t/spool/du-tree\r\n');
+        assert.ok(!summary.includes('/spool/du-tree/inner'));
+        await command('cd /spool/du-tree', prompt);
+        await command('/spool/du', '\r\n' + (blocks + 1) + '\t.\r\n');
+        await command('cd /root', prompt);
+        await command('rm /spool/du-tree/inner/second', prompt);
+        await command('rm /spool/du-tree/first', prompt);
+        await command('rm /spool/du-tree/empty', prompt);
+        await command('rmdir /spool/du-tree/inner', prompt);
+        await command('rmdir /spool/du-tree', prompt);
+        await command('rm /spool/du', prompt);
+        console.log('Passed: native du walks nested directories and reports exact rounded sizes in both block units.');
+      }
+      await command('edit /usr/src/ports/extra/fetch.c', 'Ctrl-W Save  Ctrl-X Exit', false);
+      guest.stdin.write('\x0f/spool/editor.txt\r');
+      await expect('Cannot save file\x1b[K', false);
+      guest.stdin.write('\x0f/spool/source-copy.c\r');
+      await expect('Saved\x1b[K', false);
+      guest.stdin.write(' \x17\x18');
+      await expect(prompt);
+      const source = ' ' + readFileSync('ports/extra/fetch.c', 'utf8').replace(/\r?\n/g, '\r\n');
+      const copied = await command('uuencode /spool/source-copy.c SOURCE.C', '\r\nend\r\n');
+      assert.deepEqual(decodeUu(copied, 'SOURCE.C'), Buffer.from(source));
+      await command('rm /spool/source-copy.c', prompt);
+      console.log('Passed: the editor opens a long read-only source file, creates a CF copy, and preserves an existing target.');
+      await command('write /spool/Makefile # more than one sector of rules', prompt);
+      for (let line = 0; line < 9; line++) {
+        await command('append /spool/Makefile # ' + 'manifest '.repeat(8), prompt);
+      }
+      await command('append /spool/Makefile result: /spool/source.c', prompt);
+      await command('cd /spool', prompt);
+      await command('make', 'cc: wrote result');
+      await command('./result', prompt);
+      await command('echo $?', '\r\n53\r\n');
+      await command('rm result', prompt);
+      await command('make -f /spool/Makefile result', 'cc: wrote result');
+      await command('rm result', prompt);
+      await command('rm Makefile', prompt);
+      await command('cd /root', prompt);
+      console.log('Passed: implicit and explicit make read a manifest longer than one CF sector.');
+    }
+    await command('cc -o /spool/dd /usr/src/ports/extra/dd.c', 'cc: wrote /spool/dd');
+    await command('/spool/dd if=/spool/guest.bin of=/spool/dd.bin bs=317 count=5', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    const copied = await command('uuencode /spool/dd.bin DD.BIN', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(copied, 'DD.BIN'), fixture.subarray(0, 1585));
+    await command('echo abcdef | /spool/dd if=- of=- bs=3 count=1', '\r\nabcat286% ');
+    await command('echo $?', '\r\n0\r\n');
+    for (const option of ['bs=0', 'bs=513', 'count=32768', 'count=12z', 'if=/spool/dd.bin of=/spool/dd.bin']) {
+      await command('/spool/dd ' + option, 'usage: dd');
+      await command('echo $?', '\r\n2\r\n');
+    }
+    await command('wc -c /spool/dd.bin', '1585 /spool/dd.bin');
+    await command('/spool/dd if=/spool/guest.bin of=/spool/dd.bin count=0', prompt);
+    await command('wc -c /spool/dd.bin', '0 /spool/dd.bin');
+    if (shell) {
+      await command(`echo alpha | tee '/spool/tee test' | grep alpha`, '\r\nalpha\r\n');
+      await command('cat /spool/tee test', '\r\nalpha\r\n');
+      const buffer = '/spool/dd if=/spool/guest.bin bs=350 count=2';
+      await command(`${buffer} | tee '/spool/tee test' > /dev/null`, prompt);
+      await command(`${buffer} | tee -a '/spool/tee test' > /dev/null`, prompt);
+      await command('wc -c /spool/tee test', '1400 /spool/tee test');
+      await command('echo first | tee /tmp/tee-test', '\r\nfirst\r\n');
+      await command('echo second | tee -a /tmp/tee-test', '\r\nsecond\r\n');
+      await command('cat /tmp/tee-test', '\r\nfirst\r\nsecond\r\n');
+      await command('rm /tmp/tee-test', prompt);
+    }
+    await command('rm /spool/dd.bin', prompt);
+    await command('rm /spool/dd', prompt);
+    console.log('Passed: native dd copies exact binary blocks, works in a pipe, and validates counts.');
+    await command('cc /usr/src/usr.bin/fdcp/fdcp.c', 'bytes of 80286 code');
+    await command('./a.out /etc/passwd /spool/passwd', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    if (directories) {
+      await command('./a.out /spool/projects/notes/guide /spool/projects/native.txt', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command('cat /spool/projects/native.txt', '\r\nnested\r\n');
+    }
+    await command('write /root/boot-proof native CF boot', prompt);
+    await command('write /root/rc append /spool/startup boot-script', prompt);
+    if (directories) await command('append /root/rc export PATH=/spool/projects', prompt);
+    assert.match(await command('sync', 'Disk generation '), /Disk generation [1-9]\d*/);
+    await command('write /spool/calc.c int main(void){puts("large native program"); return 0', prompt);
+    for (let line = 0; line < 10; line++) {
+      await command('append /spool/calc.c ' + '+1'.repeat(59), prompt);
+    }
+    await command('append /spool/calc.c ; }', prompt);
+    await command('cc /spool/calc.c', 'bytes of 80286 code');
+    await command('./a.out', '\r\nlarge native program\r\n');
+    await command('echo $?', '\r\n78\r\n');
+    await command('cc -o /spool/calc /spool/calc.c', 'cc: wrote /spool/calc');
+    const listing = await command('size /spool/calc', 'text data');
+    const sizes = listing.match(/\r\n(\d+) (\d+) 0 +\/spool\/calc/);
+    assert.ok(sizes && Number(sizes[1]) > 1536 && Number(sizes[2]) > 0, listing);
+    await command('/spool/calc', '\r\nlarge native program\r\n');
+    await command('echo $?', '\r\n78\r\n');
+    await command('cat /spool/calc > /spool/copy', prompt);
+    await command('/spool/copy', '\r\nlarge native program\r\n');
+    await command('echo $?', '\r\n78\r\n');
+    await command('write /spool/proof one', prompt);
+    await command('echo two >> /spool/proof', prompt);
+    await command('append /spool/proof three', prompt);
+    await command('cd /spool', prompt);
+    await command('tail -n 2 < proof', '\r\ntwo\r\nthree\r\n');
+    await command('write /root/stop write /root/halt-proof save on halt', prompt);
+    await command('append /root/stop halt', prompt);
+    await command('sh /root/stop', 'System halted\r\n', false);
+  });
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'guest.bin', toHost]);
+  assert.deepEqual(readFileSync(toHost), fixture);
+  console.log('Passed: host import to a CF partition, guest rename, and byte-for-byte export from the disk image.');
+  if (shell) {
+    const teeExport = join(scratch, 'tee.bin');
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'tee test', teeExport]);
+    const block = fixture.subarray(0, 700);
+    assert.deepEqual(readFileSync(teeExport), Buffer.concat([block, block]));
+    console.log('Passed: tee copies a pipeline to stdout and appends exact binary data to CF or text to RAM.');
+  }
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'editor.txt', editorOutput]);
+  const editedText = shell
+    ? editorText.replace('Line 1 from', 'LZine 1 from').replace('Line 25 from', 'PLine 25 from')
+    : 'Z' + editorText;
+  assert.equal(readFileSync(editorOutput, 'utf8'), editedText + 'end marker\r\n');
+  console.log('Passed: screen and line editing a multi-sector spool file, with exact saved bytes.');
+  if (directories) {
+    const nestedExport = join(scratch, 'nested-out.txt');
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'projects/saved.txt', nestedExport]);
+    assert.deepEqual(readFileSync(nestedExport), readFileSync(editorOutput));
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'projects/notes/host note.txt', editorInput]);
+    const noteExport = join(scratch, 'host note.txt');
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'projects/notes/host note.txt', noteExport]);
+    assert.deepEqual(readFileSync(noteExport), readFileSync(editorInput));
+    const control = spawnSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'invalid\n', editorInput]);
+    assert.equal(control.status, 1);
+    assert.match(control.stderr.toString(), /relative spool path/);
+  }
+  if (wide) {
+    const exported = join(scratch, 'wide-export.txt');
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'renamed-high/payload', exported]);
+    assert.equal(readFileSync(exported, 'ascii'), 'last sector range\r\n');
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'renamed-high/host', editorInput]);
+  }
+  const archiveTree = join(scratch, 'tar-tree');
+  const archivePrefix = 'd'.repeat(90);
+  const archiveLeaf = 'an-entry-with-a-ustar-prefix';
+  const archiveEntry = archivePrefix + '/' + archiveLeaf;
+  const archiveFile = join(scratch, 'test.tar');
+  const badArchiveFile = join(scratch, 'bad.tar');
+  if (shell && directories) {
+    for (const [name, contents] of [
+      ['comm-left', 'alpha\r\nonly-left\r\nsame\r\nzebra'],
+      ['comm-right', 'alpha\nbeta\nsame\ny\n'],
+      ['comm-edge', 'a'.repeat(255) + '\r\n' + 'b'.repeat(256) + '\n'],
+    ]) {
+      const path = join(scratch, name);
+      writeFileSync(path, contents);
+      execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
+    }
+    const recipe = join(scratch, 'recipe.mk');
+    writeFileSync(recipe, [
+      'TOOL = false', 'LOOP = $(LOOP)', 'LONG = ' + 'x'.repeat(100),
+      'make-proof :\tmake-proof.c unused.c',
+      '\t@${TOOL} -o $@ $<', '\t@echo ${MISSING}built $@ from $< for \'$$1\'',
+      'TOOL = $(CC)',
+      'build:', '\t@echo first > \'/spool/recipe output\'',
+      '\t@echo second | grep -q second', '\t@echo third >> \'/spool/recipe output\'',
+      'check:', '\t@echo recipe output',
+      'fail:', '\t@false', '\t@echo unreachable > /spool/recipe-failed', '',
+      'cycle:', '\t@echo $(LOOP)',
+      'overflow:', '\t@echo $(LONG)$(LONG)', '',
+      'batch: make-proof followup',
+      'followup: report',
+      'report:', '\t@echo finished $@',
+      'cycle-build: cycle-build',
+      'failed-batch: cycle-build report', '',
+    ].join('\n'));
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'recipe.mk', recipe]);
+    mkdirSync(join(archiveTree, archivePrefix), { recursive: true });
+    writeFileSync(join(archiveTree, 'first'), 'first file');
+    writeFileSync(join(archiveTree, 'payload'), fixture.subarray(0, 1025));
+    writeFileSync(join(archiveTree, archiveEntry), 'long name');
+    writeFileSync(join(archiveTree, 'empty'), '');
+    execFileSync('tar', ['--format=ustar', '-cf', archiveFile, '-C', archiveTree,
+      'first', 'payload', archiveEntry, 'empty'], { env: { ...process.env, COPYFILE_DISABLE: '1' } });
+    const badArchive = readFileSync(archiveFile);
+    badArchive[0] ^= 1;
+    writeFileSync(badArchiveFile, badArchive);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'test.tar', archiveFile]);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad.tar', badArchiveFile]);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'pax-data', join(archiveTree, 'payload')]);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'pax empty', join(archiveTree, 'empty')]);
+  }
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect('CF snapshots mounted');
+    if (shell) await command('rm /spool/tee test', prompt);
+    await command('cat /root/boot-proof', 'native CF boot');
+    await command('cat /root/halt-proof', 'save on halt');
+    await command('cat /spool/passwd', 'guest:*:1000:1000');
+    await command('cat /spool/startup', '\r\nboot-script\r\n');
+    if (shell && directories) {
+      await command('write make-proof.c int main(void) { return 42; }', prompt);
+      await command('write unused.c /* checked as a prerequisite */', prompt);
+      const variableBuild = await command('make -f /spool/recipe.mk',
+        '\r\nbuilt make-proof from make-proof.c for $1\r\n');
+      assert.match(variableBuild, /cc: wrote make-proof/);
+      for (const [expression, status] of [
+        ['[ "" = "" ]', 0], ['test -z ""', 0], ['test -n ""', 1],
+        ['[ "a b" != "a  b" ]', 0], ['[ "a b" = "a b" ]', 0],
+        ['[ -x ./make-proof ]', 0], ['test -x /bin/sh', 0],
+        ['test -x /spool/recipe.mk', 1], ['test -s /spool/recipe.mk', 0],
+        ['test ! -s /dev/null', 0], ['test -r /spool/recipe.mk', 0],
+        ['[ -32768 -lt +32767 ]', 0], ['[ 7 -eq +7 ]', 0],
+        ['[ -3 -ge -4 ]', 0], ['[ 1 -gt 1 ]', 1], ['[ 1 -ge 1 ]', 0],
+        ['[ 5 -ne 5 ]', 1], ['[ 0 -le -1 ]', 1], ['[ 32768 -eq 0 ]', 2],
+        ['[ a = b', 2], ['test -z "unterminated', 2],
+      ]) {
+        await command(expression, prompt);
+        await command('echo $?', `\r\n${status}\r\n`);
+      }
+      console.log('Passed: shell tests handle quoted and empty words, signed comparisons, executable types, and malformed input.');
+      await command('CC=cc', prompt);
+      await command('$CC -o make-proof make-proof.c', 'cc: wrote make-proof');
+      await command('export PHRASE="hello from the shell"', prompt);
+      await command('COPY="${PHRASE}!"', prompt);
+      await command('test "$COPY" = "hello from the shell!"', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command("echo '$COPY' escaped\\$COPY", '\r\n$COPY escaped$COPY\r\n');
+      await command('echo "$COPY" | grep -q hello', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      const exported = await command('env', '\r\nPHRASE=hello from the shell\r\n');
+      assert.doesNotMatch(exported, /\r\nCOPY=/);
+      await command('PHRASE="updated value"', prompt);
+      await command('env', '\r\nPHRASE=updated value\r\n');
+      await command('unset PHRASE', prompt);
+      await command('echo "empty=${PHRASE}"', '\r\nempty=\r\n');
+      await command('echo "${bad"', 'sh: invalid or long parameter expansion');
+      await command('echo "status=$?"', '\r\nstatus=2\r\n');
+      await command('EMPTY=', prompt);
+      await command('echo "${MISSING-default}|${EMPTY-default}|${EMPTY:-default}"',
+        '\r\ndefault||default\r\n');
+      await command('echo "${MISSING+set}|${EMPTY+set}|${EMPTY:+set}|${COPY:+yes}"',
+        '\r\n|set||yes\r\n');
+      await command('echo "${MISSING:-${EMPTY:-${COPY-cc}}}"', '\r\nhello from the shell!\r\n');
+      await command('echo "${COPY:-wrong}"', '\r\nhello from the shell!\r\n');
+      await command('echo "${COPY:+value with spaces}"', '\r\nvalue with spaces\r\n');
+      await command('echo ${MISSING:-"quoted } brace"}', '\r\nquoted } brace\r\n');
+      await command('echo "${MISSING:-no closing brace"', 'sh: invalid or long parameter expansion');
+      await command('echo $?', '\r\n2\r\n');
+      await command('unset EMPTY', prompt);
+      for (const name of ['CC', 'COPY']) await command('unset ' + name, prompt);
+      for (const [name, length] of [['A', 120], ['B', 120], ['C', 95]]) {
+        await command(name + '=' + name.toLowerCase().repeat(length), prompt);
+        await command('echo $?', '\r\n0\r\n');
+      }
+      await command('A=' + 'z'.repeat(130), 'sh: variable table is full');
+      await command('echo "$A"', '\r\n' + 'a'.repeat(120) + '\r\n');
+      for (const name of ['A', 'B', 'C']) await command('unset ' + name, prompt);
+      console.log('Passed: shell variables support command and quoted argument expansion, export, unset, and atomic updates at capacity.');
+      console.log('Passed: shell parameter modifiers distinguish unset and empty values and expand nested defaults.');
+      await command('./make-proof', prompt);
+      await command('echo $?', '\r\n42\r\n');
+      const batch = await command('make -f /spool/recipe.mk batch', '\r\nfinished report\r\n');
+      assert.match(batch, /built make-proof from make-proof.c for \$1\r\nfinished report/);
+      const failedBatch = await command('make -f /spool/recipe.mk failed-batch', 'missing or invalid build rule');
+      assert.doesNotMatch(failedBatch, /finished report/);
+      await command('echo $?', '\r\n1\r\n');
+      await command('make -f /spool/recipe.mk cycle', 'make: invalid, recursive, or long recipe expansion');
+      await command('echo $?', '\r\n2\r\n');
+      await command('make -f /spool/recipe.mk overflow', 'make: invalid, recursive, or long recipe expansion');
+      await command('echo $?', '\r\n2\r\n');
+      await command('rm make-proof.c', prompt);
+      await command('rm unused.c', prompt);
+      await command('rm make-proof', prompt);
+      await command('make -f /spool/recipe.mk build', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command('cat /spool/recipe output', '\r\nfirst\r\nthird\r\n');
+      await command('make -f /spool/recipe.mk check | grep recipe', '\r\nrecipe output\r\n');
+      await command('make -f /spool/recipe.mk fail', prompt);
+      await command('echo $?', '\r\n1\r\n');
+      await command('cat /spool/recipe-failed', 'No such file');
+      await command('rm /spool/recipe output', prompt);
+      await command('rm /spool/recipe.mk', prompt);
+      console.log('Passed: make expands variables and automatic rule names, and bounds recursive and long expansions.');
+      console.log('Passed: make builds nested groups of targets in order and stops on a cyclic prerequisite.');
+      console.log('Passed: make recipes redirect and pipe output, preserve outer I/O, and stop on failure.');
+      await command('srcmount', 'Mounted read-only /usr/src overlay');
+      await checkComm(command);
+      await command('cc -o /spool/tar /usr/src/ports/extra/tar.c', 'cc: wrote /spool/tar');
+      await command('/spool/tar -tf /spool/test.tar', '\r\nfirst\r\npayload\r\n' + archiveEntry + '\r\nempty\r\n');
+      await command('/spool/tar -tf - < /spool/test.tar', '\r\nfirst\r\npayload\r\n' + archiveEntry + '\r\nempty\r\n');
+      await command('echo $?', '\r\n0\r\n');
+      await command('/spool/tar tf /spool/bad.tar', 'tar: incomplete or invalid archive');
+      await command('echo $?', '\r\n1\r\n');
+      await command('/spool/tar -xOf /spool/test.tar payload > /spool/member', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      const member = await command('uuencode /spool/member MEMBER.BIN', '\r\nend\r\n');
+      assert.deepEqual(decodeUu(member, 'MEMBER.BIN'), fixture.subarray(0, 1025));
+      await command('/spool/tar -xOf /spool/test.tar empty > /spool/member', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command('wc -c /spool/member', '\r\n0 /spool/member\r\n');
+      await command('/spool/tar -xOf /spool/test.tar ' + archiveEntry, '\r\nlong name' + prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command('/spool/tar -xOf /spool/test.tar pay', 'tar: member not found');
+      await command('echo $?', '\r\n1\r\n');
+      await command('rm /spool/member', prompt);
+      await command('rm /spool/test.tar', prompt);
+      await command('rm /spool/bad.tar', prompt);
+      await command('cc -o /spool/pax /usr/src/ports/extra/pax.c', 'cc: wrote /spool/pax');
+      await command('cd /spool', prompt);
+      await command('mkdir archive-dir', prompt);
+      await command('mkdir archive-dir/empty', prompt);
+      await command('cat pax-data > "archive-dir/nested payload"', prompt);
+      await command('/spool/pax -w /spool/pax-data "pax empty" archive-dir > /spool/created.tar', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      const listing = await command('/spool/tar -tf - < /spool/created.tar', '\r\nspool/pax-data\r\npax empty\r\n');
+      for (const entry of ['archive-dir', 'archive-dir/empty', 'archive-dir/nested payload']) {
+        assert.ok(listing.includes('\r\n' + entry + '\r\n'), listing);
+      }
+      await command('echo $?', '\r\n0\r\n');
+      const encoded = await command('uuencode /spool/created.tar CREATED.TAR', '\r\nend\r\n');
+      const archive = decodeUu(encoded, 'CREATED.TAR');
+      assert.deepEqual(archive.subarray(-1024), Buffer.alloc(1024));
+      const created = join(scratch, 'created.tar');
+      writeFileSync(created, archive);
+      assert.deepEqual(execFileSync('tar', ['-tf', created], { encoding: 'utf8' }).trimEnd().split('\n').sort(),
+        ['archive-dir', 'archive-dir/empty', 'archive-dir/nested payload', 'pax empty', 'spool/pax-data']);
+      assert.deepEqual(execFileSync('tar', ['-xOf', created, 'spool/pax-data']), fixture.subarray(0, 1025));
+      assert.deepEqual(execFileSync('tar', ['-xOf', created, 'archive-dir/nested payload']), fixture.subarray(0, 1025));
+      assert.equal(execFileSync('tar', ['-xOf', created, 'pax empty']).length, 0);
+      await command('/spool/pax -w /spool/missing > /dev/null', 'pax: cannot archive /spool/missing');
+      await command('echo $?', '\r\n1\r\n');
+      await command('cd /root', prompt);
+      await command('rm /spool/pax', prompt);
+      await command('rm /spool/pax-data', prompt);
+      await command('rm /spool/pax empty', prompt);
+      await command('rm /spool/archive-dir/nested payload', prompt);
+      await command('rmdir /spool/archive-dir/empty', prompt);
+      await command('rmdir /spool/archive-dir', prompt);
+      console.log('Passed: native pax archives directories and regular files for guest and host tar.');
+      await command('rm /spool/tar', prompt);
+      console.log('Passed: native tar lists USTAR paths, extracts exact binary and empty members, and rejects bad checksums.');
+      await command('cc -o /spool/untar /usr/src/ports/extra/untar.c', 'cc: wrote /spool/untar');
+      await command('mkdir /spool/restore', prompt);
+      await command('cd /spool/restore', prompt);
+      await command('/spool/untar - < /spool/created.tar', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command('test -d archive-dir/empty', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command('/spool/untar /spool/created.tar', 'invalid archive or destination');
+      await command('echo $?', '\r\n1\r\n');
+      const nested = await command('uuencode spool/pax-data RESTORED.BIN', '\r\nend\r\n');
+      assert.deepEqual(decodeUu(nested, 'RESTORED.BIN'), fixture.subarray(0, 1025));
+      await command('cmp -s spool/pax-data archive-dir/nested payload', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command('cd /root', prompt);
+      await command('rm /spool/restore/spool/pax-data', prompt);
+      await command('rmdir /spool/restore/spool', prompt);
+      await command('rm /spool/restore/pax empty', prompt);
+      await command('rm /spool/restore/archive-dir/nested payload', prompt);
+      await command('rmdir /spool/restore/archive-dir/empty', prompt);
+      await command('rmdir /spool/restore/archive-dir', prompt);
+      await command('rmdir /spool/restore', prompt);
+      await command('rm /spool/untar', prompt);
+      await command('rm /spool/created.tar', prompt);
+      console.log('Passed: native untar restores directories and exact binary data while preserving existing files.');
+      await checkTextSwap(command);
+    }
+    if (wide) {
+      await command('cat /spool/renamed-high/payload', '\r\nlast sector range\r\n');
+      await command('wc -l /spool/renamed-high/host', '\r\n' + editorLines + ' /spool/renamed-high/host\r\n');
+      console.log('Passed: all 112 CF slots, high-sector file I/O, and host transfer through a high-slot parent after reboot.');
+    }
+    if (directories) {
+      await command('bin', prompt);
+      await command('echo $?', '\r\n53\r\n');
+      console.log('Passed: native command search handles multiple directories and the boot script restores PATH.');
+    }
+    await command('fault', 'kernel: user task faulted; restarting session shell');
+    const startup = await command('cat /spool/startup', '\r\nboot-script\r\n');
+    assert.equal(startup.split('\r\nboot-script\r\n').length, 2);
+    await command('cat /spool/proof', '\r\none\r\ntwo\r\nthree\r\n');
+    await command('echo short > /spool/proof', prompt);
+    const replaced = await command('cat /spool/proof', '\r\nshort\r\n');
+    assert.ok(!replaced.includes('\r\ntwo\r\n'));
+    await command('/spool/calc', '\r\nlarge native program\r\n');
+    await command('echo $?', '\r\n78\r\n');
+    if (directories) {
+      await command('cat /spool/projects/notes/guide', '\r\nnested\r\n');
+      await command('cat /spool/projects/guide', '\r\nnearby\r\n');
+      await command('wc -l /spool/projects/notes/host note.txt', '\r\n' + editorLines + ' /spool/projects/notes/host note.txt\r\n');
+      const names = await command((shell ? 'ls -1' : 'ls') + ' /spool/projects', '\r\nnotes\r\n');
+      assert.ok(!names.includes('\r\nempty\r\n') && names.includes('\r\nsaved.txt\r\n'));
+      console.log('Passed: nested CF directories, directory renames, host transfer and reboot recovery.');
+    }
+  });
+  console.log('Passed: standalone CF boot with 1 MiB, larger native executables on CF, and reboot recovery.');
+
+  const bytes = readFileSync(disk);
+  const partitionLba = bytes.readUInt32LE(454);
+  if (wide) {
+    const bankA = (partitionLba + spoolLba + (wideGroupCount - 1) * groupSectors) * sectorBytes;
+    const bankB = bankA + sectorBytes;
+    const generationA = bytes.readUInt16LE(bankA + generationOffset);
+    const generationB = bytes.readUInt16LE(bankB + generationOffset);
+    const latest = ((generationB - generationA) << 16) > 0 ? bankB : bankA;
+    bytes[latest] ^= 1;
+    writeFileSync(disk, bytes);
+    const names = execFileSync(process.execPath, ['tools/cfspool.mjs', 'ls', disk], { encoding: 'utf8' });
+    assert.match(names, /\thigh\/payload\n/);
+    assert.doesNotMatch(names, /\trenamed-high\//);
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('cat /spool/high/payload', '\r\nlast sector range\r\n');
+      await command('cat /spool/renamed-high/payload', 'No such file');
+    });
+    bytes[latest] ^= 1;
+    console.log('Passed: the host and kernel fall back to the older directory in the last spool group.');
+    bytes.writeUInt32LE(volumeSectors, 458);
+    writeFileSync(disk, bytes);
+    const truncated = spawnSync(process.execPath, ['tools/cfspool.mjs', 'ls', disk]);
+    assert.equal(truncated.status, 1);
+    assert.match(truncated.stderr.toString(), /No readable spool directory groups/);
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect('rootfs: CF partition, read-only files loaded on demand');
+      await command('cat /spool/renamed-high/payload', 'No such file');
+    });
+    bytes.writeUInt32LE(wideVolumeSectors, 458);
+    console.log('Passed: the host and kernel reject the wide spool when the partition is declared too small.');
+  }
+  if (shell) {
+    for (const base of ['2000-02-29T12:34:56', '2079-12-31T23:00:00']) {
+      const time = new Date(base + 'Z');
+      const timestamp = time.getTime() / 1000;
+      const high = '0x' + (timestamp >>> 16).toString(16);
+      const low = '0x' + (timestamp & 65535).toString(16);
+      await withGuest([...serial, '-rtc', 'base=' + base + ',clock=vm'], async (_guest, expect, command) => {
+        await expect(prompt);
+        await command('write /root/time.c int main(void){int t[4]; int elapsed;', prompt);
+        await command('append /root/time.c if(gettimeofday(t,0) || t[1]!=' + high + ') return 1;', prompt);
+        await command('append /root/time.c elapsed=t[0]-' + low + '; if(elapsed<0 || elapsed>30) return 2;', prompt);
+        await command('append /root/time.c if(t[2] || t[3] || gettimeofday(t,1)!=-1) return 3; return 43;}', prompt);
+        await command('cc /root/time.c', 'bytes of 80286 code');
+        await command('./a.out', prompt);
+        await command('echo $?', '\r\n43\r\n');
+        await command('head -n 1 /usr/include/sys/time.h', '#ifndef _SYS_TIME_H_');
+        await command('ar t /lib/libc.a', '\r\ngettimeofday.o\r\n');
+        await command('write /root/rtc.c #include <sys/time.h>', prompt);
+        await command('append /root/rtc.c int main(void){char t[7]; if(rtcget(t)) return 1;', prompt);
+        await command(`append /root/rtc.c if(t[3]!=${time.getUTCDate()} || t[4]!=${time.getUTCMonth() + 1}) return 2;`, prompt);
+        await command(`append /root/rtc.c if(t[5]!=${time.getUTCDay()} || t[6]!=${time.getUTCFullYear() - 1900}) return 3;`, prompt);
+        await command(`append /root/rtc.c if(t[1]!=${time.getUTCMinutes()} || t[2]!=${time.getUTCHours()}) return 4;`, prompt);
+        await command('append /root/rtc.c return 43;}', prompt);
+        await command('cc /root/rtc.c', 'bytes of 80286 code');
+        await command('./a.out', prompt);
+        await command('echo $?', '\r\n43\r\n');
+        await command('rm /root/time.c', prompt);
+        await command('rm /root/rtc.c', prompt);
+      });
+    }
+    console.log('Passed: native gettimeofday and rtcget read leap-day and post-2038 RTC dates.');
+    await withGuest([...serial, '-rtc', 'base=2000-01-01T00:00:00,clock=vm'], async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('date 4402290123.45', '2044-02-29 01:23:');
+      await command('echo $?', '\r\n0\r\n');
+      for (const date of ['4302290123.45', '4402292523.45', '4402290123.60', '4402290123.4']) {
+        await command('date ' + date, 'date: could not set RTC');
+        await command('echo $?', '\r\n1\r\n');
+      }
+      await command('date +%F', '\r\n2044-02-29\r\n');
+      await command('date 7901012359', '2079-01-01 23:59:0');
+      await command('date +%F', '\r\n2079-01-01\r\n');
+      await command('date 8001010000.01', '1980-01-01 00:00:0');
+      await command('date +%F', '\r\n1980-01-01\r\n');
+    });
+    console.log('Passed: the root console sets leap-day, post-2038, and pivot-year RTC dates and rejects invalid input.');
+    const { overlays } = shellBinary(readFileSync(shell));
+    if (overlays.length) {
+      const offset = (partitionLba + overlays[0].lba) * sectorBytes + 128;
+      bytes[offset] ^= 1;
+      writeFileSync(disk, bytes);
+      await withGuest(serial, async (guest, expect, command) => {
+        await expect(prompt);
+        await command('cc /spool/source.c', 'Command could not be loaded from CF');
+        await command('echo $?', '\r\n1\r\n');
+        if (overlays.some(({ label }) => label === 'shell_assembler_overlay')) {
+          await command('write /root/recovery.s mov ax, 43', prompt);
+          await command('append /root/recovery.s ret', prompt);
+          await command('as -o /root/recovery /root/recovery.s', 'as: wrote /root/recovery');
+          await command('/root/recovery', prompt);
+          await command('echo $?', '\r\n43\r\n');
+        }
+        await command('browse /spool', 'Enter Open', false);
+        guest.stdin.write('q');
+        await expect(prompt);
+        await command('man 1 sh | head -n 1', 'SH(1)  286BSD General Commands');
+      });
+      bytes[offset] ^= 1;
+      console.log('Passed: a damaged compiler overlay left the shell, assembler and editor available.');
+    }
+    const compilerLibrary = overlays.find(({ label }) => label === 'shell_cc_library_overlay');
+    if (compilerLibrary) {
+      const offset = (partitionLba + compilerLibrary.lba) * sectorBytes + 128;
+      bytes[offset] ^= 1;
+      writeFileSync(disk, bytes);
+      await withGuest(serial, async (_guest, expect, command) => {
+        await expect(prompt);
+        await command('write /root/opt.c int main(int argc,char **argv){return getopt(argc,argv,"a");}', prompt);
+        await command('cc /root/opt.c', 'near source line');
+        await command('echo $?', '\r\n1\r\n');
+        await command('cc /spool/source.c', 'bytes of 80286 code');
+        await command('./a.out', prompt);
+        await command('echo $?', '\r\n53\r\n');
+      });
+      bytes[offset] ^= 1;
+      console.log('Passed: damage to the compiler library overlay leaves ordinary native C builds available.');
+    }
+    const filters = overlays.find(({ label }) => label === 'shell_filter_overlay');
+    if (filters) {
+      const offset = (partitionLba + filters.lba) * sectorBytes + 128;
+      bytes[offset] ^= 1;
+      writeFileSync(disk, bytes);
+      await withGuest(serial, async (guest, expect, command) => {
+        await expect(prompt);
+        await command('sort /etc/passwd', 'Command could not be loaded from CF');
+        await command('echo $?', '\r\n1\r\n');
+        await command('md5 -q /spool/source.c', '\r\n' + createHash('md5')
+          .update(readFileSync(sourceFile)).digest('hex') + '\r\n');
+        await command('write /root/recover.c int main(void){return 37;}', prompt);
+        await command('cc /root/recover.c', 'bytes of 80286 code');
+        await command('./a.out', prompt);
+        await command('echo $?', '\r\n37\r\n');
+        await command('browse /spool', 'Enter Open', false);
+        guest.stdin.write('q');
+        await expect(prompt);
+      });
+      bytes[offset] ^= 1;
+      console.log('Passed: a damaged text filter overlay left the compiler and editor overlay available.');
+    }
+    const admin = overlays.find(({ label }) => label === 'shell_admin_overlay');
+    if (admin) {
+      const offset = (partitionLba + admin.lba) * sectorBytes + 128;
+      bytes[offset] ^= 1;
+      writeFileSync(disk, bytes);
+      await withGuest(serial, async (_guest, expect, command) => {
+        await expect(prompt);
+        await command('md5 /etc/passwd', 'Command could not be loaded from CF');
+        await command('echo $?', '\r\n1\r\n');
+        await command('sort /etc/passwd', 'root:');
+      });
+      bytes[offset] ^= 1;
+      console.log('Passed: a damaged administration overlay left the text filters available.');
+    }
+    const language = overlays.find(({ label }) => label === 'shell_language_overlay');
+    if (language) {
+      const offset = (partitionLba + language.lba) * sectorBytes + 128;
+      bytes[offset] ^= 1;
+      writeFileSync(disk, bytes);
+      await withGuest(serial, async (_guest, expect, command) => {
+        await expect(prompt);
+        await command('test -f /etc/passwd', 'Command could not be loaded from CF');
+        await command('echo $?', '\r\n1\r\n');
+        await command('grep root /etc/passwd', '\r\nroot:');
+      });
+      bytes[offset] ^= 1;
+      console.log('Passed: a damaged shell language overlay left ordinary commands available.');
+    }
+    const shellStart = (partitionLba + shellLba + 1) * sectorBytes;
+    bytes[shellStart] ^= 1;
+    writeFileSync(disk, bytes);
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect('CF shell unavailable. Press R to reboot or H to halt on ttyv0.', false);
+      await command('H', 'System halted\r\n', false);
+    });
+    bytes[shellStart] ^= 1;
+    console.log('Passed: damaged CF shell template rejected, built-in recovery console available.');
+  }
+  bytes[(partitionLba + bootLba + 1) * sectorBytes] ^= 1;
+  writeFileSync(disk, bytes);
+  const frame = join(scratch, 'video.bin');
+  await withGuest(['-monitor', 'stdio', '-serial', 'none'], async (guest) => {
+    const deadline = Date.now() + 6000;
+    while (guest.exitCode === null && Date.now() < deadline) {
+      guest.stdin.write('pmemsave 0xb8000 4000 "' + frame + '"\n');
+      await pause(100);
+      let video;
+      try {
+        video = readFileSync(frame);
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+        continue;
+      }
+      const cells = video.filter((_, offset) => offset % 2 === 0).toString('latin1');
+      if (cells.includes('286BSD CF boot failed')) return;
+    }
+    throw new Error('The CF loader did not report a corrupted boot image');
+  });
+  console.log('Passed: the CF boot sector rejects a damaged kernel payload.');
+} finally {
+  rmSync(scratch, { recursive: true, force: true });
+}

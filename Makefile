@@ -1,0 +1,300 @@
+NASM ?= nasm
+NODE ?= node
+QEMU ?= qemu-system-i386
+DOSBOX ?= dosbox-x
+DOSBOX_BOOT_CYCLES ?= 18000
+DOSBOX_BOOT_SECONDS ?= 25
+DOSBOX_BUILD_SECONDS ?= 45
+FREEBSD_SRC ?= ../freebsd-src-official
+FREEDOS_IMG ?=
+PORT ?= 2323
+FTP_PORT ?= 2121
+FTP_DATA_PORT ?= 2120
+HTTP_PORT ?=
+TFTP_PORT ?= 6969
+TFTP_DATA_PORT ?= 1069
+DISK ?=
+CF_NET ?= 0
+CF_VT_SWAP ?= 0
+CF_DIRS ?= 0
+CF_WIDE ?= 0
+CF_SPLIT_SHELL ?= 0
+SOURCE_FILE ?= build/286SRC.NSK
+AT_SOURCE_FILE ?= build/AT286SRC.NSK
+TREE_FILE ?= build/286TREE.NSK
+MINI_TREE_FILE ?= build/286MINI.NSK
+ifeq ($(CF_SPLIT_SHELL),1)
+CF_SUFFIX = -SPLIT
+CF_LISTING_SUFFIX = -split
+endif
+ifeq ($(CF_VT_SWAP),1)
+ifeq ($(CF_NET),1)
+$(error CF_VT_SWAP requires the AT build)
+endif
+CF_COM = build/286ATVTCF$(CF_SUFFIX).COM
+CF_LISTING = build/kernel-at-vt-cf$(CF_LISTING_SUFFIX).lst
+CF_SHELL_PROFILE = at-cf
+else ifeq ($(CF_NET),1)
+CF_COM = build/286BSDCF$(CF_SUFFIX).COM
+CF_LISTING = build/kernel-cf$(CF_LISTING_SUFFIX).lst
+CF_SHELL_PROFILE = cf
+else
+CF_COM = build/286ATCF$(CF_SUFFIX).COM
+CF_LISTING = build/kernel-at-cf$(CF_LISTING_SUFFIX).lst
+CF_SHELL_PROFILE = at-cf
+endif
+CF_SHELL = $(if $(filter 1,$(CF_SPLIT_SHELL)),build/shell-$(CF_SHELL_PROFILE)-split.bin)
+comma := ,
+QEMU_DISK = $(if $(DISK),-drive file=$(DISK)$(comma)if=ide$(comma)index=2$(comma)format=raw)
+CF_LAYOUT = $(if $(filter 1,$(CF_WIDE)),--cf-wide,$(if $(filter 1,$(CF_DIRS)),--cf-dirs,--cf))
+CF_TEST_LAYOUT = $(if $(filter 1,$(CF_WIDE)),wide,$(if $(filter test-cf-dirs,$@),directories,flat))
+CF_CYLINDERS = $(if $(filter 1,$(CF_WIDE)),28,20)
+
+QEMU_AT = -machine isapc -cpu 486 -m 9M -boot a -no-reboot -monitor none
+QEMU_CF = -machine isapc -cpu 486 -m 1M -boot c -no-reboot -monitor none
+QEMU_NET = -device ne2k_isa,netdev=lan -netdev user,id=lan,hostfwd=tcp:127.0.0.1:$(PORT)-:23,hostfwd=tcp:127.0.0.1:$(FTP_PORT)-:21,hostfwd=tcp:127.0.0.1:$(FTP_DATA_PORT)-:2120,hostfwd=udp:127.0.0.1:$(TFTP_PORT)-:69,hostfwd=udp:127.0.0.1:$(TFTP_DATA_PORT)-:1069$(if $(HTTP_PORT),$(comma)hostfwd=tcp:127.0.0.1:$(HTTP_PORT)-:80)
+
+.PHONY: all release cf-partition cf-boot run-cf test-cf test-cf-boot test-cf-dirs test-cf-286 test-cf-server test-vt-swap source-disk source-file source-file-at source-tree source-tree-compact test-deep run run-freedos run-286 test test-console test-286 test-build test-guest-freedos test-freedos test-freedos-286 test-freedos-286-build test-freedos-source freedos-image freedos-test-image import-base
+all: build/286BSD.COM build/286AT.COM build/boot-test.img
+
+release:
+	MAKE="$(MAKE)" QEMU="$(QEMU)" $(NODE) tools/release.mjs
+
+.PHONY: dos-cf test-dos-cf
+ifeq ($(CF_NET),1)
+DOS_KERNEL = build/286BSDCF-SPLIT.COM
+DOS_LISTING = build/kernel-cf-split.lst
+DOS_SHELL = build/shell-cf-split.bin
+DOS_LOADER = build/286NET.COM
+DOS_IMAGE = build/286NET.IMG
+else
+DOS_KERNEL = build/286ATVTCF-SPLIT.COM
+DOS_LISTING = build/kernel-at-vt-cf-split.lst
+DOS_SHELL = build/shell-at-cf-split.bin
+DOS_LOADER = build/286DOS.COM
+DOS_IMAGE = build/286BSD.IMG
+endif
+
+dos-cf: $(DOS_KERNEL)
+	$(NODE) tools/mkbuilddisk.mjs --cf-wide "$(or $(DISK),$(DOS_IMAGE))" \
+	    $(DOS_KERNEL) $(DOS_LISTING) $(DOS_SHELL)
+	cp $(DOS_KERNEL) $(DOS_LOADER)
+
+test-dos-cf: $(DOS_KERNEL)
+	test -n "$(FREEDOS_IMG)"
+	$(NODE) tools/dos-cf-test.mjs "$(FREEDOS_IMG)" "$(QEMU)" $(CF_NET)
+
+build:
+	mkdir -p build
+
+build/rootfs.inc: tools/rootfs.mjs src/commands.def $(shell find rootfs -type f) | build
+	$(NODE) tools/rootfs.mjs $@ --rom
+
+build/rootfs-cf.inc: tools/rootfs.mjs src/commands.def $(shell find rootfs -type f) | build
+	$(NODE) tools/rootfs.mjs $@
+
+build/shell-at.bin: SHELL_DEFINES = -DNO_NIC=1
+build/shell-cf.bin: SHELL_DEFINES = -DCF_ROOT=1
+build/shell-at-cf.bin: SHELL_DEFINES = -DCF_ROOT=1 -DNO_NIC=1
+build/shell-at-test.bin: SHELL_DEFINES = -DNO_NIC=1 -DSELFTEST_BOOT=1
+build/shell-cf-split.bin: SHELL_DEFINES = -DCF_ROOT=1 -DCF_SPLIT_SHELL=1
+build/shell-at-cf-split.bin: SHELL_DEFINES = -DCF_ROOT=1 -DNO_NIC=1 -DCF_SPLIT_SHELL=1
+
+build/shell-%.bin: src/shell.asm $(wildcard src/*.inc) build/rootfs.inc build/rootfs-cf.inc | build
+	$(NASM) $(SHELL_DEFINES) -I src/ -I build/ -f bin -o $@ $<
+
+build/shell-%.inc: build/shell-%.bin tools/mkshell.mjs tools/pack.mjs tools/cf-layout.mjs | build
+	$(NODE) tools/mkshell.mjs $< $@
+
+build/286BSD.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-net.inc | build
+	$(NASM) -I src/ -I build/ -f bin -l build/kernel.lst -o $@ $<
+
+build/286AT.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-at.inc | build
+	$(NASM) -DNO_NIC=1 '-DSHELL_INCLUDE="shell-at.inc"' -I src/ -I build/ -f bin -l build/kernel-at.lst -o $@ $<
+
+build/286ATCF.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-at-cf.inc | build
+	$(NASM) -DCF_ROOT=1 -DNO_NIC=1 '-DSHELL_INCLUDE="shell-at-cf.inc"' -I src/ -I build/ -f bin -l build/kernel-at-cf.lst -o $@ $<
+
+build/286ATVTCF.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-at-cf.inc | build
+	$(NASM) -DCF_ROOT=1 -DNO_NIC=1 -DCF_VT_SWAP=1 '-DSHELL_INCLUDE="shell-at-cf.inc"' -I src/ -I build/ -f bin -l build/kernel-at-vt-cf.lst -o $@ $<
+
+build/286ATCF-SPLIT.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-at-cf-split.inc | build
+	$(NASM) -DCF_ROOT=1 -DNO_NIC=1 -DCF_SPLIT_SHELL=1 '-DSHELL_INCLUDE="shell-at-cf-split.inc"' -I src/ -I build/ -f bin -l build/kernel-at-cf-split.lst -o $@ $<
+
+build/286ATVTCF-SPLIT.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-at-cf-split.inc | build
+	$(NASM) -DCF_ROOT=1 -DNO_NIC=1 -DCF_VT_SWAP=1 -DCF_SPLIT_SHELL=1 '-DSHELL_INCLUDE="shell-at-cf-split.inc"' -I src/ -I build/ -f bin -l build/kernel-at-vt-cf-split.lst -o $@ $<
+
+cf-partition: $(CF_COM) $(CF_SHELL)
+	$(NODE) tools/mkbuilddisk.mjs $(CF_LAYOUT) "$(or $(DISK),build/cf-partition.img)" $(CF_COM) $(CF_LISTING) $(CF_SHELL)
+
+build/cf-mbr.bin: src/boot-cf.asm src/abi.inc | build
+	$(NASM) -DCF_ROOT=1 -I src/ -f bin -o $@ $<
+
+cf-boot: $(CF_COM) $(CF_SHELL) build/cf-mbr.bin
+	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
+	    $(NODE) tools/mkbuilddisk.mjs $(CF_LAYOUT) "$$scratch/partition.img" $(CF_COM) $(CF_LISTING) $(CF_SHELL) && \
+	    $(NODE) tools/mkcfboot.mjs "$(or $(DISK),build/cf-boot.img)" build/cf-mbr.bin "$$scratch/partition.img"
+
+run-cf:
+	$(QEMU) $(QEMU_CF) $(if $(filter 1,$(CF_NET)),$(QEMU_NET)) \
+	    -drive "file=$(or $(DISK),build/cf-boot.img),if=ide,format=raw" -serial stdio
+
+.PHONY: run-server
+run-server:
+	$(MAKE) run-cf CF_NET=1 DISK="$(or $(DISK),build/cf-server.img)" HTTP_PORT="$(or $(HTTP_PORT),8080)"
+
+build/286BSDCF.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-cf.inc | build
+	$(NASM) -DCF_ROOT=1 '-DSHELL_INCLUDE="shell-cf.inc"' -I src/ -I build/ -f bin -l build/kernel-cf.lst -o $@ $<
+
+build/286BSDCF-SPLIT.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-cf-split.inc | build
+	$(NASM) -DCF_ROOT=1 -DCF_SPLIT_SHELL=1 '-DSHELL_INCLUDE="shell-cf-split.inc"' -I src/ -I build/ -f bin -l build/kernel-cf-split.lst -o $@ $<
+
+build/boot-cf.img: src/boot-test.asm build/286BSDCF.COM
+	$(NASM) -f bin '-DCOM_PAYLOAD="build/286BSDCF.COM"' -o $@ $<
+
+test-cf: build/boot-cf.img build/286ATCF.COM $(if $(filter 1,$(CF_SPLIT_SHELL)),build/286ATCF-SPLIT.COM)
+	$(NODE) tools/storage-test.mjs $(QEMU)
+	BSD286_CF_SPLIT=$(CF_SPLIT_SHELL) $(NODE) tools/fat-test.mjs $(QEMU) $(NASM)
+
+test-cf-boot test-cf-dirs: build/286ATCF$(CF_SUFFIX).COM build/cf-mbr.bin
+	$(NODE) tools/cf-boot-test.mjs $(QEMU) $(CF_TEST_LAYOUT) \
+	    build/286ATCF$(CF_SUFFIX).COM build/kernel-at-cf$(CF_LISTING_SUFFIX).lst \
+	    $(if $(filter 1,$(CF_SPLIT_SHELL)),build/shell-at-cf-split.bin)
+
+ifeq ($(CF_SPLIT_SHELL),1)
+test-cf-boot test-cf-dirs: build/shell-at-cf-split.bin
+endif
+
+test-cf-server:
+	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
+	    $(MAKE) cf-boot CF_NET=1 CF_VT_SWAP=0 DISK="$$scratch/disk.img" && \
+	    BSD286_CF_BOOT=1 BSD286_CF_SPLIT=$(CF_SPLIT_SHELL) BSD286_CF_DIRS=$(if $(filter 1,$(CF_WIDE)),1,$(CF_DIRS)) \
+	      BSD286_CF="$$scratch/disk.img" BSD286_RAM=1M $(NODE) tools/smoke.mjs $(QEMU)
+
+test-cf-286: $(CF_COM) build/cf-mbr.bin
+	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
+	    $(MAKE) cf-boot DISK="$$scratch/disk.img" && \
+	    SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy $(DOSBOX) -defaultconf -nogui -nomenu -fastlaunch \
+	      -set 'cputype=286' -set 'core=normal' -set 'memsize=1' -set 'cycles=fixed $(DOSBOX_BOOT_CYCLES)' \
+	      -set 'sbtype=none' -set 'mididevice=none' -set "serial1=file file:$$scratch/serial.log" \
+	      -c "imgmount 2 \"$$scratch/disk.img\" -t hdd -fs none -size 512,32,16,$(CF_CYLINDERS) -ide 1m" \
+	      -c 'boot -l c' -time-limit $(DOSBOX_BOOT_SECONDS) > "$$scratch/dosbox.log" 2>&1 && \
+	    grep -q 'rootfs: CF partition, read-only files loaded on demand' "$$scratch/serial.log" && \
+	    grep -q 'at286%' "$$scratch/serial.log" && cat "$$scratch/serial.log" || \
+	    { cat "$$scratch/dosbox.log" "$$scratch/serial.log"; exit 1; }
+
+test-vt-swap:
+	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
+	    $(MAKE) cf-boot CF_NET=0 CF_VT_SWAP=1 DISK="$$scratch/disk.img" && \
+	    BSD286_CF_SPLIT=$(CF_SPLIT_SHELL) $(NODE) tools/console.mjs $(QEMU) virtual-cf "$$scratch/disk.img"
+
+.PHONY: test-bmp
+test-bmp:
+	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
+	    $(MAKE) cf-boot CF_NET=0 CF_SPLIT_SHELL=1 CF_WIDE=1 DISK="$$scratch/disk.img" && \
+	    $(NODE) tools/bmp-test.mjs "$$scratch/disk.img" $(QEMU)
+
+build/boot-test.img: src/boot-test.asm build/286BSD.COM
+	$(NASM) -f bin -o $@ $<
+
+build/boot-at-test.img: src/boot-test.asm build/286AT.COM
+	$(NASM) -f bin '-DCOM_PAYLOAD="build/286AT.COM"' -o $@ $<
+
+run: all
+	$(QEMU) $(QEMU_AT) $(QEMU_NET) $(QEMU_DISK) -drive file=build/boot-test.img,if=floppy,format=raw,readonly=on -serial stdio
+
+freedos-image: build/286BSD.COM
+	@test -n "$(FREEDOS_IMG)" || { echo "Set FREEDOS_IMG to a bootable FreeDOS floppy image."; exit 1; }
+	cp "$(FREEDOS_IMG)" build/freedos-run.img
+	mcopy -o -i build/freedos-run.img build/286BSD.COM ::286BSD.COM
+
+run-freedos: freedos-image
+	$(QEMU) $(QEMU_AT) $(QEMU_NET) $(QEMU_DISK) -drive file=build/freedos-run.img,if=floppy,format=raw -serial stdio
+
+run-286: build/286BSD.COM
+	$(DOSBOX) -defaultconf -set 'cputype=286' -set 'core=normal' -set 'cycles=fixed 3500' -c 'mount c build' -c 'c:' -c '286BSD.COM'
+
+source-disk: all
+	$(NODE) tools/mkbuilddisk.mjs "$(or $(DISK),build/source-disk.img)"
+
+source-file: all
+	$(NODE) tools/mkbuilddisk.mjs --companion "$(SOURCE_FILE)"
+
+source-file-at: build/286AT.COM
+	$(NODE) tools/mkbuilddisk.mjs --companion "$(AT_SOURCE_FILE)" build/286AT.COM build/kernel-at.lst
+
+source-tree: | build
+	$(NODE) tools/mkbuilddisk.mjs --tree "$(TREE_FILE)"
+
+source-tree-compact: | build
+	$(NODE) tools/mkbuilddisk.mjs --tree-compact "$(MINI_TREE_FILE)"
+
+test-deep: all
+	$(NODE) tools/deep.mjs $(QEMU) $(NASM)
+
+test: all
+	$(NODE) tools/smoke.mjs $(QEMU)
+
+test-console: all build/boot-at-test.img
+	$(NODE) tools/console.mjs $(QEMU)
+	$(NODE) tools/console.mjs $(QEMU) virtual
+
+test-build: all
+	BSD286_TEST_BUILD=1 $(NODE) tools/smoke.mjs $(QEMU)
+	$(NASM) -f bin '-DCOM_PAYLOAD="build/guest-kernel.com"' -o build/guest-kernel.img src/boot-test.asm
+	$(NODE) tools/smoke.mjs $(QEMU) build/guest-kernel.img
+
+test-guest-freedos: test-build freedos-test-image
+	cp build/freedos-test.img build/guest-freedos.img
+	mcopy -o -i build/guest-freedos.img build/guest-kernel.com ::286BSD.COM
+	$(NODE) tools/smoke.mjs $(QEMU) build/guest-freedos.img
+
+freedos-test-image: build/286BSD.COM
+	@test -n "$(FREEDOS_IMG)" || { echo "Set FREEDOS_IMG to the FreeDOS 1.4 x86BOOT.img."; exit 1; }
+	cp "$(FREEDOS_IMG)" build/freedos-test.img
+	printf '%s\r\n' 'SHELL=\FREEDOS\BIN\COMMAND.COM \FREEDOS\BIN /E:2048 /P=\FDAUTO.BAT' >build/FDCONFIG.SYS
+	printf '%s\r\n' '@echo off' 'A:\286BSD.COM' >build/FDAUTO.BAT
+	mcopy -o -i build/freedos-test.img build/FDCONFIG.SYS build/FDAUTO.BAT build/286BSD.COM ::
+
+test-freedos: freedos-test-image
+	$(NODE) tools/smoke.mjs $(QEMU) build/freedos-test.img
+
+test-freedos-source: freedos-test-image
+	@scratch=$$(mktemp -d); trap 'rm -r "$$scratch"' EXIT; \
+	    $(NODE) tools/mkbuilddisk.mjs --companion "$$scratch/286SRC.NSK" && \
+	    $(NODE) tools/mkbuilddisk.mjs --tree "$$scratch/286TREE.NSK" && \
+	    cp build/freedos-test.img "$$scratch/dos.img" && \
+	    mcopy -o -i "$$scratch/dos.img" "$$scratch/286SRC.NSK" "$$scratch/286TREE.NSK" :: && \
+	    BSD286_DOS_SOURCE=1 $(NODE) tools/smoke.mjs $(QEMU) "$$scratch/dos.img"
+
+test-286: build/286BSD.COM
+	rm -f build/286-serial.log
+	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy $(DOSBOX) -defaultconf -nogui -nomenu -fastlaunch -set 'cputype=286' -set 'core=normal' -set 'sbtype=none' -set 'mididevice=none' -set 'serial1=file file:build/286-serial.log' -c 'mount c build' -c 'c:' -c '286BSD.COM' -time-limit 3 >build/dosbox.log 2>&1
+	@grep -q 'at286%' build/286-serial.log
+	@cat build/286-serial.log
+
+test-freedos-286: freedos-test-image
+	rm -f build/freedos-286-serial.log
+	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy $(DOSBOX) -defaultconf -nogui -nomenu -fastlaunch -set 'cputype=286' -set 'core=normal' -set 'cycles=fixed $(DOSBOX_BOOT_CYCLES)' -set 'sbtype=none' -set 'mididevice=none' -set 'serial1=file file:build/freedos-286-serial.log' -c 'imgmount a build/freedos-test.img -t floppy' -c 'boot -l a' -time-limit $(DOSBOX_BOOT_SECONDS) >build/freedos-286-dosbox.log 2>&1
+	@grep -q 'at286%' build/freedos-286-serial.log
+	@cat build/freedos-286-serial.log
+
+test-freedos-286-build: freedos-test-image build/286AT.COM build/shell-at-test.inc
+	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
+	    $(NODE) tools/mkbuilddisk.mjs --companion "$$scratch/286SRC.NSK" build/286AT.COM build/kernel-at.lst && \
+	    $(NODE) tools/mkbuilddisk.mjs --tree "$$scratch/286TREE.NSK" && \
+	    $(NASM) -DNO_NIC=1 '-DSHELL_INCLUDE="shell-at-test.inc"' -I src/ -I build/ -f bin -o "$$scratch/test.com" src/kernel.asm && \
+	    cp build/freedos-test.img "$$scratch/dos.img" && \
+	    mcopy -o -i "$$scratch/dos.img" "$$scratch/test.com" ::286BSD.COM && \
+	    mcopy -o -i "$$scratch/dos.img" "$$scratch/286SRC.NSK" "$$scratch/286TREE.NSK" :: && \
+	    rm -f build/freedos-286-build-serial.log && \
+	    SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy $(DOSBOX) -defaultconf -nogui -nomenu -fastlaunch \
+	      -set 'cputype=286' -set 'core=normal' -set 'cycles=fixed $(DOSBOX_BOOT_CYCLES)' \
+	      -set 'sbtype=none' -set 'mididevice=none' -set 'serial1=file file:build/freedos-286-build-serial.log' \
+	      -c "imgmount a \"$$scratch/dos.img\" -t floppy" -c 'boot -l a' \
+	      -time-limit $(DOSBOX_BUILD_SECONDS) >build/freedos-286-build-dosbox.log 2>&1 && \
+	    $(NODE) tools/check-286-rebuild.mjs build/freedos-286-build-serial.log build/286AT.COM
+
+import-base:
+	$(NODE) tools/import-base.mjs "$(FREEBSD_SRC)" src/base.inc
+	$(NODE) tools/import-historical.mjs "$(FREEBSD_SRC)"

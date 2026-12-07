@@ -1,0 +1,24 @@
+GETOPT(3)              286BSD Library Functions              GETOPT(3)
+
+NAME
+     getopt - parse command-line options in native C
+
+SYNOPSIS
+     #include <unistd.h>
+
+     int getopt(int argc, char * const argv[], const char *options);
+
+DESCRIPTION
+     Pass main's argument vector as argv. getopt returns one option
+     letter per call, including letters grouped after one hyphen. A
+     colon after a letter makes the option take an argument, either
+     attached or in the next word. optarg points to that argument.
+
+     The first operand, a lone hyphen, or two consecutive hyphens end
+     option parsing. getopt returns -1 and optind is the index of the
+     next operand. Set optind and optreset to restart parsing.
+
+     An unknown option or missing argument returns '?' and sets optopt
+     to the option letter. Set opterr to zero to suppress diagnostics.
+     A leading colon suppresses diagnostics and returns ':' for a
+     missing argument.

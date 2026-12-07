@@ -1,0 +1,20 @@
+MD5(1)                    286BSD Commands                    MD5(1)
+
+NAME
+     md5 - calculate an MD5 file checksum
+
+SYNOPSIS
+     md5 [-q] [-r] [file]
+
+DESCRIPTION
+     Read a file or redirected standard input and print its MD5 digest.
+     Use -q for the digest alone and -r for the digest followed by the
+     file name. A pipe or input redirection prints the digest alone.
+     The command reads disk files incrementally.
+
+EXAMPLES
+     md5 /spool/archive.tar
+     md5 -q < /dos/IMAGE.BIN
+
+SEE ALSO
+     cksum(1), sum(1)

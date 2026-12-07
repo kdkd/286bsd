@@ -1,0 +1,22 @@
+PIPE(2)                   286BSD System Calls                  PIPE(2)
+
+NAME
+     pipe - create an anonymous pipe
+
+SYNOPSIS
+     int pipe(int fd[2]);
+
+DESCRIPTION
+     Create a 512-byte queue. The read descriptor is stored at fd[0]
+     and the write descriptor at fd[1].
+
+     A read on an empty pipe waits for bytes, or returns zero when
+     there are no writers. Writes of up to 512 bytes wait for room
+     for the whole write. Larger writes can return a short count.
+     A write fails when the last reader has closed its end.
+
+RETURN VALUES
+     Zero on success, or -1 on failure.
+
+SEE ALSO
+     dup(2), fork(2), poll(2)

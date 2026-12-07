@@ -1,0 +1,23 @@
+FETCH(1)                  286BSD Commands                  FETCH(1)
+
+NAME
+     fetch - retrieve a file over HTTP
+
+SYNOPSIS
+     fetch [-o -] http://host[:port][/path]
+
+DESCRIPTION
+     fetch uses HTTP/1.0 to request a resource at a numeric IPv4
+     address or a hostname with a DNS A record. The default
+     port is 80. The body of a 200 response goes to standard output.
+
+     The response can declare up to 32767 bytes of content, or
+     end its body by closing the connection. A failed request,
+     incomplete response, or output error produces exit status 1.
+     An invalid command line produces status 2.
+
+EXAMPLE
+     fetch -o - http://192.0.2.1:8000/demo.c > /spool/demo.c
+
+SEE ALSO
+     nc(1)

@@ -1,0 +1,20 @@
+TEST(1)                   286BSD General Commands                   TEST(1)
+
+NAME
+     test - evaluate a shell condition
+
+SYNOPSIS
+     test [!] expression
+     [ [!] expression ]
+
+DESCRIPTION
+     A single string is true when nonempty. Use -n and -z to test for
+     nonempty and empty strings. Use = and != to compare strings.
+
+     Compare signed 16-bit integers with -eq, -ne, -lt, -le, -gt or -ge.
+     Use -e for existence, -d for a directory, -f for a regular file,
+     -r for a readable path, -s for a nonempty file and -x for a native
+     executable or system command.
+
+     Quote operands containing spaces. Leave a space before the closing
+     bracket. Exit status is 0 for true, 1 for false and 2 for syntax errors.

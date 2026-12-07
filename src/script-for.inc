@@ -1,0 +1,304 @@
+; A disk script can rewind to the first body line of one active loop.
+control_for_open:
+    xor dh, dh
+    jmp loop_open
+control_while_open:
+    mov dh, LOOP_WHILE
+    jmp loop_open
+control_until_open:
+    mov dh, LOOP_UNTIL
+loop_open:
+    cmp word [U(script_stream_read)], 0
+    je script_conditional_error
+    cmp word [U(script_loop_next)], 0
+    jne script_conditional_error
+    cmp bx, 2*IF_LIMIT
+    jae script_conditional_error
+    mov al, IF_FOR | IF_SKIP
+    mov ah, dh
+    test bx, bx
+    jz .header
+    test byte [U(script_arms)+bx-2], IF_EXPECT_THEN
+    jnz script_conditional_error
+    test byte [U(script_arms)+bx-2], IF_SKIP
+    jz .header
+    or al, IF_OUTER
+.header:
+    push ax
+    mov ax, U(control_word_do)
+    call control_split_tail
+    pop ax
+    jc script_conditional_error
+    test dx, dx
+    jnz .kind
+    or al, IF_EXPECT_THEN
+.kind:
+    test ah, ah
+    jnz conditional_loop_open
+    push ax
+    call shell_name
+    jc .bad
+    cmp byte [si], ' '
+    ja .bad
+    call skip_spaces
+    cmp word [si], 'in'
+    jne .bad
+    add si, 2
+    cmp byte [si], ' '
+    ja .bad
+    call skip_spaces
+    push si
+    call shell_system_var
+    jnc .bad_name
+    mov di, U(var_name)
+    call shell_string_bytes
+    cmp cx, SCRIPT_LOOP_NAME_BYTES
+    ja .bad_name
+    mov si, U(var_name)
+    mov di, U(script_loop_name)
+    rep movsb
+    pop si
+    pop ax
+    push ax
+    mov bx, U(script_loop_words)
+    test al, IF_OUTER
+    jnz .ready
+    call shell_expand
+    jc .bad
+    mov si, U(shell_expanded)
+    mov bx, U(script_loop_words)
+.word:
+    call skip_spaces
+    cmp byte [si], 0
+    je .ready
+    mov di, U(var_value)
+    call shell_decode_word
+    jc .bad
+    mov byte [di], 0
+    mov cx, di
+    sub cx, U(var_value)-1
+    mov ax, bx
+    add ax, cx
+    cmp ax, U(script_loop_words)+SCRIPT_LOOP_WORD_BYTES
+    ja .bad
+    push si
+    mov si, U(var_value)
+    mov di, bx
+    rep movsb
+    mov bx, di
+    pop si
+    jmp .word
+.ready:
+    mov [U(script_loop_end)], bx
+    mov word [U(script_loop_next)], U(script_loop_words)
+    pop ax
+    cmp bx, U(script_loop_words)
+    je .push
+    and al, ~IF_SKIP
+.push:
+    mov bx, [U(script_depth)]
+    xor ah, ah
+    call loop_push
+    test al, IF_EXPECT_THEN
+    jnz control_handled
+    jmp for_begin
+.bad_name:
+    pop si
+.bad:
+    pop ax
+    jmp script_conditional_error
+
+conditional_loop_open:
+    call loop_push
+    mov word [U(script_loop_next)], 1
+    test al, IF_OUTER
+    jnz control_handled
+    mov di, si
+    call shell_string_bytes
+    cmp cx, SCRIPT_LOOP_WORD_BYTES
+    ja script_conditional_error
+    push si
+    mov di, U(script_loop_words)
+    rep movsb
+    pop si
+    jmp control_run_condition
+
+loop_push:
+    mov [U(script_arms)+bx], ax
+    mov word [U(script_results)+bx], 0
+    add bx, 2
+    mov [U(script_depth)], bx
+    ret
+
+control_for_do:
+    call for_frame
+    jc script_conditional_error
+    test byte [U(script_arms)+bx-2], IF_EXPECT_THEN
+    jz script_conditional_error
+    and byte [U(script_arms)+bx-2], ~IF_EXPECT_THEN
+for_begin:
+    test byte [U(script_arms)+bx-2], IF_SKIP
+    jnz control_handled
+    mov si, U(script_chunk_stream)
+    mov di, U(script_loop_stream)
+    mov cx, STREAM_STATE_WORDS
+    rep movsw
+    mov ax, [U(script_chunk_origin_skip)]
+    mov [U(script_loop_skip)], ax
+    mov ax, [U(script_next)]
+    sub ax, U(script_chunk)
+    mov [U(script_loop_index)], ax
+    mov al, [U(script_cr)]
+    mov [U(script_loop_cr)], al
+    cmp byte [U(script_arms)+bx-1], 0
+    jne control_handled
+    jmp for_assign
+
+control_for_done:
+    call for_frame
+    jc script_conditional_error
+    mov dl, [U(script_arms)+bx-2]
+    test dl, IF_EXPECT_THEN
+    jnz script_conditional_error
+    test dl, IF_OUTER
+    jnz loop_finish
+    test byte [U(script_arms)+bx-1], LOOP_FINISHED
+    jnz loop_finish
+    cmp byte [U(script_arms)+bx-1], 0
+    jne conditional_loop_retest
+    mov ax, [U(script_loop_next)]
+    cmp ax, [U(script_loop_end)]
+    je loop_finish
+    and byte [U(script_arms)+bx-2], ~IF_SKIP
+    call loop_rewind
+    jc script_conditional_error
+    jmp for_assign
+
+loop_finish:
+    mov word [U(script_loop_next)], 0
+    jmp control_pop
+
+loop_rewind:
+    mov si, U(script_loop_stream)
+    mov di, U(script_stream)
+    mov cx, STREAM_STATE_WORDS
+    rep movsw
+    mov ax, [U(script_loop_skip)]
+    mov [U(script_chunk_skip)], ax
+    call script_load_chunk
+    jc .return
+    add si, [U(script_loop_index)]
+    cmp si, [U(script_end)]
+    ja .bad
+    mov [U(script_next)], si
+    mov al, [U(script_loop_cr)]
+    mov [U(script_cr)], al
+    clc
+.return:
+    ret
+.bad:
+    stc
+    ret
+
+conditional_loop_retest:
+    or byte [U(script_arms)+bx-1], LOOP_RETEST
+    mov si, U(script_loop_words)
+    mov di, U(script_body)
+    call copy_string
+    mov si, U(script_body)
+control_run_condition:
+    mov ax, 3
+    ret
+
+conditional_loop_result:
+    mov dh, [U(script_arms)+bx-1]
+    test dh, LOOP_UNTIL
+    jnz .until
+    test cx, cx
+    jnz .stop
+    jmp .body
+.until:
+    test cx, cx
+    jz .stop
+.body:
+    and byte [U(script_arms)+bx-2], ~IF_SKIP
+    test dh, LOOP_RETEST
+    jnz .rewind
+    test byte [U(script_arms)+bx-2], IF_EXPECT_THEN
+    jnz control_handled
+    jmp for_begin
+.rewind:
+    call loop_rewind
+    jc script_conditional_error
+    jmp control_handled
+.stop:
+    mov dl, [U(script_arms)+bx-2]
+    test dh, LOOP_RETEST
+    jnz loop_finish
+    or byte [U(script_arms)+bx-1], LOOP_FINISHED
+    jmp control_handled
+
+control_for_continue:
+    xor dx, dx
+    jmp control_for_branch
+control_for_break:
+    mov dx, 1
+control_for_branch:
+    test bx, bx
+    jz script_conditional_error
+    test byte [U(script_arms)+bx-2], IF_EXPECT_THEN
+    jnz script_conditional_error
+    test byte [U(script_arms)+bx-2], IF_SKIP
+    jnz control_handled
+    cmp byte [si], 0
+    jne script_conditional_error
+    mov di, bx
+.find:
+    test byte [U(script_arms)+bx-2], IF_FOR
+    jnz .found
+    sub bx, 2
+    jnz .find
+    jmp script_conditional_error
+.found:
+    test dx, dx
+    jz .skip_tail
+    or byte [U(script_arms)+bx-1], LOOP_FINISHED
+.skip_tail:
+    or byte [U(script_arms)+bx-2], IF_SKIP
+    xor ax, ax
+    mov [U(script_results)+bx-2], ax
+    mov [U(last_status)], ax
+.inner:
+    cmp di, bx
+    je control_handled
+    or byte [U(script_arms)+di-2], IF_SKIP | IF_OUTER
+    sub di, 2
+    jmp .inner
+
+for_assign:
+    mov si, [U(script_loop_next)]
+    mov di, U(var_value)
+    call copy_string
+    mov [U(script_loop_next)], si
+    mov si, U(script_loop_name)
+    mov di, U(var_name)
+    call copy_string
+    mov byte [U(var_export)], 0
+    call shell_store_var
+    test ax, ax
+    jz control_handled
+    mov byte [U(script_stop)], 1
+    ret
+
+for_frame:
+    cmp byte [si], 0
+    jne .bad
+    test bx, bx
+    jz .bad
+    test byte [U(script_arms)+bx-2], IF_FOR
+    jz .bad
+    clc
+    ret
+.bad:
+    stc
+    ret

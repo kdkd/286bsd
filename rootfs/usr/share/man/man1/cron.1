@@ -1,0 +1,43 @@
+CRON(1)                    286BSD Commands                    CRON(1)
+
+NAME
+     cron - run scheduled native programs
+
+SYNOPSIS
+     cron [-n] file
+
+DESCRIPTION
+     Read file at startup and whenever the UTC minute changes. Run
+     matching jobs in order, waiting for each to finish. With -n, scan
+     once and exit. The background form is cron /spool/crontab &.
+
+     Each entry has five fields, then the absolute path to a native
+     executable and one optional argument. Separate fields with spaces
+     or tabs. Blank lines and lines starting with # are ignored.
+
+     Use * or a decimal number for each field.
+
+         minute        0 through 59
+         hour          0 through 23
+         day of month  1 through 31
+         month         1 through 12
+         day of week   0 through 7, with 0 and 7 both Sunday
+
+     Minute, hour, and month must match. When both day fields are
+     numbers, either may match. When one day field is *, the other
+     determines matching. Lines may contain up to 159 characters.
+
+     Jobs inherit cron's working directory, standard output, and
+     standard error. Standard input is closed. Entries use literal
+     arguments, and shell operators, quoting, ranges, and lists are
+     unsupported. A job that spans several minutes can delay the next
+     check. Cron skips minutes that elapsed while it was busy.
+
+     The one-shot exit status is 0 on success and 1 on a crontab, clock,
+     or job failure. Invalid command line arguments return 2.
+
+EXAMPLE
+     0 2 * * * /spool/bin/backup /spool/data
+
+SEE ALSO
+     date(1), fork(2), waitpid(2), execl(3)

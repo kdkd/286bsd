@@ -1,0 +1,27 @@
+POLL(2)                 286BSD System Calls                 POLL(2)
+
+NAME
+     poll - wait for file descriptor events
+
+SYNOPSIS
+     #include <poll.h>
+
+     int poll(struct pollfd *records, unsigned int count, int ms);
+
+DESCRIPTION
+     On the disk-loaded server, poll checks up to 32 descriptors.
+     Each record contains three words: fd, events, and revents.
+     Native C programs use an int array of three words per record.
+
+     Request POLLIN for readable input and POLLOUT for writable
+     output. Check POLLERR and POLLHUP for a failed connection.
+     POLLNVAL identifies a closed or unknown descriptor. A negative
+     descriptor is ignored.
+
+     A timeout of zero checks immediately. A timeout of -1 waits
+     indefinitely. Positive timeouts use 10 ms ticks. The result
+     is the number of records with events, zero on timeout, or
+     -1 if the arguments are invalid.
+
+SEE ALSO
+     nc(1), getdirentries(2)

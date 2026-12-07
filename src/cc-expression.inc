@@ -1,0 +1,869 @@
+; Emit AX-valued expressions. The generated stack temporarily holds left
+; operands, so nested expressions do not need additional scratch locals.
+%ifdef CF_COMMAND_OVERLAYS
+%include "cc-bits.inc"
+%else
+cc_expression:
+    call cc_sum
+    jc .done
+.next:
+    call skip_spaces
+    cmp byte [si], '|'
+    jne .end
+    cmp byte [si+1], '|'
+    je .end
+    inc si
+    call cc_room
+    jc .done
+    push di
+    mov al, 0x50               ; push the left operand
+    stosb
+    call cc_sum
+    pop bx
+    jc .done
+    call cc_rhs_immediate
+    jc .register
+    mov al, 0x0d               ; or ax, imm16
+    stosb
+    mov ax, cx
+    stosw
+    jmp .next
+.register:
+    call cc_room
+    jc .done
+    mov bl, 0x09               ; or ax, bx
+    call cc_binary
+    jmp .next
+.end:
+    clc
+.done:
+    ret
+%endif
+
+%ifdef CF_COMMAND_OVERLAYS
+; Addition binds more tightly than shifts. Signed right shifts use SAR.
+cc_shift:
+    call cc_sum
+    jc .done
+.next:
+    call skip_spaces
+    mov bx, [si]
+    mov ah, 0xe0               ; SHL AX
+    cmp bx, '<<'
+    je .operator
+    mov ah, 0xf8               ; SAR AX
+    cmp bx, '>>'
+    jne .end
+.operator:
+    add si, 2
+    call cc_room
+    jc .done
+    push ax
+    push di
+    mov al, 0x50               ; push the left operand
+    stosb
+    call cc_sum
+    pop bx
+    pop ax
+    jc .done
+    call cc_rhs_immediate
+    jc .register
+    mov al, 0xc1               ; shift ax, imm8
+    stosw
+    mov al, cl
+    stosb
+    jmp .next
+.register:
+    call cc_room
+    jc .done
+    push ax
+    mov ax, 0xc189             ; mov cx, ax
+    stosw
+    mov al, 0x58               ; pop ax
+    stosb
+    pop ax
+    mov al, 0xd3               ; shift ax, cl
+    stosw
+    jmp .next
+.end:
+    clc
+.done:
+    ret
+%endif
+
+cc_sum:
+    call cc_term
+    jc .done
+.next:
+    call skip_spaces
+    mov al, [si]
+    cmp al, '+'
+    je .operator
+    cmp al, '-'
+    jne .end
+.operator:
+    inc si
+    call cc_room
+    jc .done
+    push ax
+    push di
+    mov al, 0x50
+    stosb
+    call cc_term
+    pop bx
+    pop ax
+    jc .done
+    call cc_rhs_immediate
+    jc .register
+    cmp al, '+'
+    mov al, 0x05               ; add ax, imm16
+    je .immediate
+    mov al, 0x2d               ; sub ax, imm16
+.immediate:
+    stosb
+    mov ax, cx
+    stosw
+    jmp .next
+.register:
+    call cc_room
+    jc .done
+    mov bl, 0x01               ; add ax, bx
+    cmp al, '+'
+    je .emit
+    mov bl, 0x29               ; sub ax, bx
+.emit:
+    call cc_binary
+    jmp .next
+.end:
+    clc
+.done:
+    ret
+
+; Recognize the emitted PUSH AX / MOV AX,imm16 pair at BX. A constant
+; right operand can use the accumulator form without saving the left side.
+cc_rhs_immediate:
+    lea cx, [bx+4]
+    cmp cx, di
+    jne .register
+    cmp byte [bx+1], 0xb8
+    jne .register
+    mov cx, [bx+2]
+    mov di, bx
+    clc
+    ret
+.register:
+    stc
+    ret
+
+cc_term:
+    call cc_factor
+    jc .done
+.next:
+    call skip_spaces
+    mov al, [si]
+    cmp al, '*'
+    je .operator
+    cmp al, '/'
+    je .operator
+    cmp al, '%'
+    jne .end
+.operator:
+    push ax
+    inc si
+    call cc_room
+    jc .pop_error
+    mov al, 0x50
+    stosb
+    call cc_factor
+    jc .pop_error
+    call cc_room
+    jc .pop_error
+    mov ax, 0xc389             ; mov bx, ax
+    stosw
+    mov al, 0x58               ; pop ax
+    stosb
+    pop ax
+    cmp al, '*'
+    jne .division
+    mov ax, 0xebf7             ; imul bx
+    stosw
+    jmp .next
+.division:
+    push ax
+    mov al, 0x99               ; cwd
+    stosb
+    mov ax, 0xfbf7             ; idiv bx
+    stosw
+    pop ax
+    cmp al, '/'
+    je .next
+    mov ax, 0xd089             ; mov ax, dx
+    stosw
+    jmp .next
+.pop_error:
+    pop ax
+    stc
+    ret
+.end:
+    clc
+.done:
+    ret
+
+cc_binary:
+    mov ax, 0xc389             ; mov bx, ax
+    stosw
+    mov al, 0x58               ; pop ax
+    stosb
+    mov al, bl
+    mov ah, 0xd8
+    stosw
+    ret
+
+cc_factor:
+    call skip_spaces
+    call cc_room
+    jc .done
+    cmp byte [si], '('
+    je .group
+    cmp byte [si], '-'
+    je .negate
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [si], '~'
+    je .complement
+    cmp byte [si], '*'
+    je cc_deref_read
+%endif
+    cmp byte [si], '!'
+    je .logical_not
+    cmp byte [si], 39
+    je .character
+%ifdef CF_COMMAND_OVERLAYS
+    mov bx, U(token_sizeof)
+    call cc_token
+    jnc .sizeof
+%endif
+    push si
+    call cc_number
+    jnc .constant
+    pop si
+    mov bx, U(token_atoi)
+    call cc_token
+    jnc .atoi
+    mov bx, U(token_strlen)
+    call cc_token
+    jnc .strlen
+    mov bx, U(token_strcmp)
+    call cc_token
+    jnc cc_strcmp
+    mov bx, U(token_fputs)
+    call cc_token
+    jnc cc_fputs_expression
+    mov bx, U(token_putchar)
+    call cc_token
+    jnc cc_putchar_expression
+    mov bx, U(token_sleep)
+    call cc_token
+    jnc cc_sleep_expression
+    call cc_find_fd_call
+    jc .nullary
+    jmp ax
+.nullary:
+    call cc_find_nullary
+    jnc cc_nullary_function
+    cmp byte [U(cc_has_args)], 0
+    je .local
+    mov bx, U(token_argv)
+    call cc_token
+    jnc cc_argv_character
+    mov bx, U(token_argc)
+    call cc_token
+    jc .local
+    mov ax, W(worker_argc)
+    jmp .read
+.local:
+    call cc_identifier
+    jc .done
+    call cc_lookup
+    jnc .load_local
+    call cc_array_symbol
+    je cc_array_read
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_find_global
+    jnc .global
+%endif
+    jmp cc_user_call
+.load_local:
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_pointer_symbol
+    jz .scalar
+    call skip_spaces
+    cmp byte [si], '['
+    je cc_pointer_read
+.scalar:
+%endif
+    push ax
+    mov ax, 0x468b             ; mov ax, [bp+disp8]
+    stosw
+    pop ax
+    stosb
+%ifdef CF_COMMAND_OVERLAYS
+    call skip_spaces
+    cmp word [si], '++'
+    je cc_local_bump
+    cmp word [si], '--'
+    je cc_local_bump
+%endif
+    clc
+    ret
+%ifdef CF_COMMAND_OVERLAYS
+.global:
+    call cc_getopt_pointer
+    jne .global_word
+    call skip_spaces
+    cmp byte [si], '['
+    je cc_getopt_index_argument
+.global_word:
+    call .read
+    call skip_spaces
+    cmp word [si], '++'
+    je cc_update_global.bump
+    cmp word [si], '--'
+    je cc_update_global.bump
+    clc
+    ret
+%endif
+.read:
+    push ax
+    mov al, 0xa1               ; mov ax, [address]
+    stosb
+    pop ax
+    stosw
+    clc
+.done:
+    ret
+.constant:
+    add sp, 2
+.immediate:
+    push ax
+    mov al, 0xb8               ; mov ax, imm16
+    stosb
+    pop ax
+    stosw
+    clc
+    ret
+.character:
+    call cc_character
+    jc .done
+    jmp .immediate
+%ifdef CF_COMMAND_OVERLAYS
+.sizeof:
+    call cc_sizeof
+    jc .done
+    jmp .immediate
+%endif
+.atoi:
+    mov ax, W(lib_atoi)
+    jmp cc_string_function
+.strlen:
+    mov ax, W(lib_strlen)
+    jmp cc_string_function
+.group:
+    inc si
+    call cc_expression
+    jc .done
+    mov bx, U(token_rparen)
+    jmp cc_token
+.negate:
+%ifdef CF_COMMAND_OVERLAYS
+    mov ax, 0xd8f7             ; neg ax
+    jmp .unary
+.complement:
+    mov ax, 0xd0f7             ; not ax
+.unary:
+    push ax
+%endif
+    inc si
+    call cc_factor
+%ifdef CF_COMMAND_OVERLAYS
+    pop ax
+%endif
+    jc .done
+    call cc_room
+    jc .done
+%ifndef CF_COMMAND_OVERLAYS
+    mov ax, 0xd8f7             ; neg ax
+%endif
+    stosw
+    clc
+    ret
+.logical_not:
+    inc si
+    call cc_factor
+    jc .done
+    mov bx, U(cc_not_code)
+    mov cx, cc_not_end-cc_not_code
+    jmp cc_emit_template
+
+cc_not_code:
+    test ax, ax
+    mov ax, 0
+    jnz .done
+    inc ax
+.done:
+cc_not_end:
+
+%ifdef CF_COMMAND_OVERLAYS
+; These forms have a compile-time size and generate no operand code.
+cc_sizeof:
+    mov bx, U(token_lparen)
+    call cc_token
+    jc cc_sizeof_value
+    call cc_sizeof_type
+    jc .done
+    push ax
+    mov bx, U(token_rparen)
+    call cc_token
+    pop ax
+.done:
+    ret
+
+cc_sizeof_type:
+    call cc_integer_type
+    jnc .word_type
+    mov bx, U(token_char)
+    call cc_token
+    jnc .character
+    mov bx, U(token_void)
+    call cc_token
+    jc cc_sizeof_value
+    xor ax, ax
+    jmp .pointer
+.word_type:
+    mov ax, 2
+    jmp .pointer
+.character:
+    mov ax, 1
+.pointer:
+    call skip_spaces
+    cmp byte [si], '*'
+    jne .sized
+    inc si
+    jmp .word_type
+.sized:
+    test ax, ax
+    jz cc_call_error
+    clc
+    ret
+
+cc_sizeof_value:
+    call skip_spaces
+    cmp byte [si], '"'
+    je .string
+    cmp byte [si], 39
+    je .char_constant
+    push si
+    call cc_number
+    pop bx
+    jnc .word
+    mov si, bx
+    call cc_identifier
+    jc cc_call_error
+    call cc_lookup
+    jnc .word
+    call cc_array_symbol
+    je .array
+    call cc_find_global
+    jnc .word
+    cmp byte [U(cc_has_args)], 0
+    je cc_call_error
+    push si
+    push di
+    mov si, U(cc_ident)
+    mov di, U(token_argc)
+    call same
+    je .arg
+    mov di, U(token_argv)
+    call same
+.arg:
+    pop di
+    pop si
+    jne cc_call_error
+.word:
+    mov ax, 2
+    clc
+    ret
+.char_constant:
+    call cc_character
+    jnc .word
+    ret
+.array:
+    mov ax, ARRAY_LENGTH
+    mov cl, ARRAY_WORDS
+    shl ax, cl
+    clc
+    ret
+.string:
+    inc si
+    mov cx, 1
+.byte:
+    lodsb
+    test al, al
+    jz cc_call_error
+    cmp al, '"'
+    je .string_end
+    cmp al, 92
+    jne .count
+    call cc_escape
+    jc cc_call_error
+.count:
+    inc cx
+    jmp .byte
+.string_end:
+    mov ax, cx
+    clc
+    ret
+
+token_sizeof db "sizeof",0
+%endif
+
+cc_character:
+    inc si
+    lodsb
+    test al, al
+    jz .error
+    cmp al, 92
+    jne .end
+    call cc_escape
+    jc .done
+.end:
+    cmp byte [si], 39
+    jne .error
+    inc si
+    xor ah, ah
+    clc
+.done:
+    ret
+.error:
+    stc
+    ret
+
+cc_room:
+    cmp di, U(literal_buffer)-8
+    ja .full
+    clc
+    ret
+.full:
+    stc
+    ret
+
+%ifndef CF_COMMAND_OVERLAYS
+%include "cc-id-char.inc"
+%endif
+
+; Lex an identifier into a bounded temporary. SI advances only on success.
+cc_identifier:
+    push di
+    mov di, U(cc_ident)
+    mov cx, CC_IDENT_BYTES-1
+%ifdef CF_COMMAND_OVERLAYS
+    jmp cc_lex_identifier
+cc_macro_identifier:
+    push di
+    mov di, U(cc_macro_ident)
+    mov cx, CC_MACRO_NAME_BYTES-1
+%else
+cc_macro_identifier equ cc_identifier
+%endif
+cc_lex_identifier:
+    call skip_spaces
+    push si
+    mov al, [si]
+    cmp al, '0'
+    jb .first
+    cmp al, '9'
+    jbe .bad
+.first:
+    call cc_id_char
+    jc .bad
+.next:
+    lodsb
+    stosb
+    mov al, [si]
+    call cc_id_char
+    jc .complete
+    loop .next
+    jmp .bad
+.complete:
+    mov byte [di], 0
+    add sp, 2
+    pop di
+    clc
+    ret
+.bad:
+    pop si
+    pop di
+    stc
+    ret
+
+; Return the local's signed byte displacement from BP in AX and index in CX.
+cc_lookup:
+    push si
+    push di
+    xor cx, cx
+    mov bx, U(cc_symbols)
+.next:
+    cmp cl, [U(cc_symbol_count)]
+    jae .missing
+    mov di, bx
+    mov si, U(cc_ident)
+    call same
+    je .found
+    inc cx
+    add bx, CC_IDENT_BYTES
+    jmp .next
+.found:
+    mov ax, cx
+%ifdef CF_COMMAND_OVERLAYS
+    cmp cl, [U(cc_stack_args)]
+    jae .local
+    mov al, [U(cc_stack_args)]
+    sub ax, cx
+    inc ax
+    shl ax, 1
+    jmp .displacement
+.local:
+%endif
+    inc ax
+    shl ax, 1
+    neg ax
+.displacement:
+    pop di
+    pop si
+    clc
+    ret
+.missing:
+    pop di
+    pop si
+    stc
+    ret
+
+cc_declare:
+    call cc_identifier
+    jc .done
+    mov bx, U(token_lbracket)
+    call cc_token
+    jnc cc_declare_int_array
+    call cc_register_local
+    jc .done
+    call cc_local_equals
+    jc .separator
+    call cc_local_value
+    jc .done
+.separator:
+    mov bx, U(token_comma)
+    call cc_token
+    jnc cc_declare
+    jmp cc_end_statement
+.done:
+    ret
+
+cc_register_local:
+    call cc_array_symbol
+    je .duplicate
+    call cc_lookup
+    jnc .duplicate
+    cmp byte [U(cc_symbol_count)], 8
+    jae .duplicate
+    push si
+    push di
+    mov di, bx
+    mov si, U(cc_ident)
+    call copy_string
+    pop di
+    pop si
+    inc byte [U(cc_symbol_count)]
+    jmp cc_lookup
+.duplicate:
+    stc
+.done:
+    ret
+
+; AX is the local's signed BP displacement.
+cc_assign:
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_pointer_symbol
+    jz .scalar
+    call skip_spaces
+    cmp byte [si], '['
+    je cc_pointer_write
+.scalar:
+%endif
+%ifdef CF_EXTENDED_IO
+    call cc_update_local
+%else
+    call cc_local_equals
+    jc cc_call_error
+    call cc_local_value
+%endif
+    jc cc_call_error
+    jmp cc_end_statement
+
+%ifdef CF_EXTENDED_IO
+cc_update_local:
+    call cc_local_equals
+    jc .bump
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_pointer_symbol
+    jnz cc_pointer_value_local
+%endif
+    jmp cc_local_value
+.bump:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [si+1], '='
+    je cc_compound_local
+%endif
+cc_local_bump equ cc_update_local.increment
+.increment:
+    mov dx, 0x46ff              ; inc word [bp+disp8]
+    cmp word [si], '++'
+    je .emit
+    mov dh, 0x4e                ; dec word [bp+disp8]
+    cmp word [si], '--'
+    jne .bad
+.emit:
+    add si, 2
+    call cc_room
+    jc .done
+    xchg ax, dx
+    stosw
+    mov al, dl
+    stosb
+.done:
+    ret
+.bad:
+    stc
+    ret
+%endif
+
+%ifdef CF_COMMAND_OVERLAYS
+cc_compound_local:
+    call cc_pointer_symbol
+    jnz cc_call_error
+    call cc_room
+    jc .done
+    push ax
+    mov dx, ax
+    mov ax, 0x468b              ; mov ax, [bp+disp8]
+    stosw
+    mov al, dl
+    stosb
+    call cc_compound_rhs
+    pop ax
+    jc .done
+    call cc_room
+    jc .done
+    jmp cc_store_local
+.done:
+    ret
+
+; The caller emitted the current value in AX. Keep it on the worker stack
+; while evaluating the right operand, then leave the new value in AX.
+%define CC_COMPOUND_DIVIDE 1
+%define CC_COMPOUND_MODULO 2
+cc_compound_rhs:
+    lodsw
+    mov bx, U(cc_compound_ops)
+.lookup:
+    cmp byte [bx], 0
+    je cc_call_error
+    cmp al, [bx]
+    je .found
+    add bx, 3
+    jmp .lookup
+.found:
+    call cc_room
+    jc .done
+    push word [bx+1]
+    mov al, 0x50                ; push ax
+    stosb
+    call cc_expression
+    pop bx
+    jc .done
+    call cc_room
+    jc .done
+    mov ax, 0xc389              ; mov bx, ax
+    stosw
+    mov al, 0x58                ; pop ax
+    stosb
+    cmp bx, CC_COMPOUND_MODULO
+    jbe .divide
+    mov ax, bx
+    stosw
+    jmp .ready
+.divide:
+    mov al, 0x99                ; cwd
+    stosb
+    mov ax, 0xfbf7              ; idiv bx
+    stosw
+    cmp bx, CC_COMPOUND_MODULO
+    jne .ready
+    mov ax, 0xd089              ; mov ax, dx
+    stosw
+.ready:
+    clc
+.done:
+    ret
+
+cc_compound_ops:
+    db '+'
+    dw 0xd801
+    db '-'
+    dw 0xd829
+    db '*'
+    dw 0xebf7
+    db '/'
+    dw CC_COMPOUND_DIVIDE
+    db '%'
+    dw CC_COMPOUND_MODULO
+    db '&'
+    dw 0xd821
+    db '^'
+    dw 0xd831
+    db '|'
+    dw 0xd809
+    db 0
+%endif
+
+cc_local_equals:
+    push ax
+    mov bx, U(token_equals)
+    call cc_token
+    pop ax
+    ret
+
+cc_local_value:
+    push ax
+    call cc_expression
+    jc .error
+    call cc_room
+    jc .error
+    pop ax
+    jmp cc_store_local
+.error:
+    pop ax
+    stc
+    ret
+
+cc_store_local:
+    push ax
+    mov ax, 0x4689             ; mov [bp+disp8], ax
+    stosw
+    pop ax
+    stosb
+    clc
+    ret
+
+token_equals db "=",0
+cc_ident times CC_IDENT_BYTES db 0
+cc_symbol_count db 0
+cc_symbols times 8*CC_IDENT_BYTES db 0

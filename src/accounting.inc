@@ -1,0 +1,710 @@
+; PIT accounting samples the task interrupted by each timer tick. The
+; displayed CPU percentage describes the most recent 100-tick interval.
+sample_cpu:
+    pusha
+    xor di, di
+.next:
+    mov ax, [ss:PROCESS_TICKS_OFFSET+di]
+    mov dx, ax
+    sub ax, [ss:PROCESS_SAMPLE_OFFSET+di]
+    mov [ss:PROCESS_SAMPLE_OFFSET+di], dx
+    mov [ss:PROCESS_PERCENT_OFFSET+di], ax
+    add di, 2
+    cmp di, 2*PROC_COUNT
+    jb .next
+    popa
+    ret
+
+proc_ticks:
+    mov ax, [ticks]
+    jmp sys_return
+
+; BX is a session index times two. Returns SS:DI and preserves BX and AX.
+command_address:
+    imul di, bx, (COMMAND_CHARS+1)/2
+    add di, SESSION_COMMAND_OFFSET
+    ret
+
+proc_activity:
+    cmp bx, 2*TTY_COUNT
+    jae syscall.invalid
+    mov si, [bp+F_DX]
+    cmp si, USER_BYTES-COMMAND_CHARS
+    ja syscall.invalid
+    mov es, [user_alias+bx]
+    call command_address
+    mov cx, COMMAND_CHARS
+.copy:
+    es lodsb
+    mov [ss:di], al
+    inc di
+    test al, al
+    jz .done
+    loop .copy
+    mov byte [ss:di], 0
+.done:
+    xor ax, ax
+    jmp sys_return
+
+count_users:
+    xor ax, ax
+    xor di, di
+.next:
+    cmp word [session_user+di], 0
+    je .skip
+    inc ax
+.skip:
+    add di, 2
+    cmp di, 2*TTY_COUNT
+    jb .next
+    ret
+
+proc_users:
+    call get_tty
+    xor di, di
+.next:
+    mov si, [session_user+di]
+    test si, si
+    jz .skip
+    shl si, 1
+    mov si, [login_names+si]
+    call tty_puts
+    mov al, ' '
+    call tty_putchar
+.skip:
+    add di, 2
+    cmp di, 2*TTY_COUNT
+    jb .next
+    mov si, kernel_newline
+    call tty_puts
+    xor ax, ax
+    jmp sys_return
+
+proc_w:
+    call get_tty
+    cmp word [bp+F_BX], 2
+    je .uptime
+    cmp word [bp+F_BX], 0
+    jne .rows
+    call status_uptime
+.rows:
+    mov si, w_header
+    call tty_puts
+    xor di, di
+.next:
+    mov si, [session_user+di]
+    test si, si
+    jz .skip
+    shl si, 1
+    mov si, [login_names+si]
+    call tty_puts
+    mov si, who_space
+    call tty_puts
+    mov si, [tty_names+di]
+    call tty_puts
+    mov si, who_space
+    call tty_puts
+    mov ax, [session_login+di]
+    call kdecimal
+    mov si, who_space
+    call tty_puts
+    mov ax, [uptime_seconds]
+    sub ax, [session_input+di]
+    call kdecimal
+    mov si, who_space
+    call tty_puts
+    push bx
+    push di
+    mov bx, di
+    call command_address
+    mov si, di
+    cmp byte [ss:si], 0
+    jne .command
+    mov si, w_shell
+    call tty_puts
+    jmp .command_end
+.command:
+    call tty_puts_command
+.command_end:
+    pop di
+    pop bx
+    mov si, kernel_newline
+    call tty_puts
+.skip:
+    add di, 2
+    cmp di, 2*TTY_COUNT
+    jb .next
+.done:
+    xor ax, ax
+    jmp sys_return
+
+.uptime:
+    call status_uptime
+    jmp .done
+
+tty_puts_command:
+    push ax
+.next:
+    ss lodsb
+    test al, al
+    jz .done
+    call tty_putchar
+    jnc .next
+.done:
+    pop ax
+    ret
+
+%ifdef CF_COMMAND_OVERLAYS
+; Keep the executable basename visible even if its user arena is swapped.
+; BX is the worker index times two, ES its initialized arena.
+record_worker_command:
+    pusha
+    mov si, worker_args
+    mov cx, EXEC_ARG_BYTES
+    mov di, si
+.basename:
+    es lodsb
+    test al, al
+    jz .copy
+    cmp al, '/'
+    jne .next
+    mov di, si
+.next:
+    loop .basename
+.copy:
+    mov si, di
+    imul di, bx, WORKER_COMMAND_BYTES/2
+    add di, WORKER_COMMAND_OFFSET-TTY_COUNT*WORKER_COMMAND_BYTES
+    mov cx, WORKER_COMMAND_BYTES-1
+.byte:
+    es lodsb
+    test al, al
+    jz .end
+    cmp al, ' '
+    jb .replace
+    cmp al, '~'
+    jbe .store
+.replace:
+    mov al, '?'
+.store:
+    mov [ss:di], al
+    inc di
+    loop .byte
+.end:
+    mov byte [ss:di], 0
+    popa
+    ret
+%endif
+
+status_uptime:
+    mov si, up_prefix
+    call tty_puts
+    mov ax, [uptime_seconds]
+    call kdecimal
+    mov si, up_suffix
+    call tty_puts
+    call count_users
+    call kdecimal
+    mov si, up_users
+    jmp tty_puts
+
+proc_top:
+    call get_tty
+    call status_uptime
+%ifdef CF_COMMAND_OVERLAYS
+    mov di, TOP_STATES_OFFSET
+    mov cx, PROC_VT_PARKED
+.clear:
+    mov word [ss:di], 0
+    add di, 2
+    loop .clear
+    xor bx, bx
+    xor di, di
+.count:
+    mov si, [active+di]
+    test si, si
+    jz .skip
+    shl si, 1
+    inc word [ss:TOP_STATES_OFFSET+si-2]
+    inc cx
+    call top_resident
+    add bx, ax
+.skip:
+    mov word [ss:TOP_SEEN_OFFSET+di], 0
+    add di, 2
+    cmp di, 2*PROC_COUNT
+    jb .count
+    mov ax, cx
+    call kdecimal
+    mov si, top_total
+    call tty_puts
+    mov ax, [ss:TOP_STATES_OFFSET+(PROC_RUN-1)*2]
+    call kdecimal
+    mov si, top_running
+    call tty_puts
+    mov di, (PROC_STOP-1)*2
+.summary:
+    mov ax, [ss:TOP_STATES_OFFSET+di]
+    test ax, ax
+    jz .next_state
+    mov si, top_comma
+    call tty_puts
+    call kdecimal
+    mov si, [top_state_counts+di-2]
+    call tty_puts
+.next_state:
+    add di, 2
+    cmp di, 2*PROC_VT_PARKED
+    jb .summary
+    mov si, top_mem
+    call tty_puts
+    mov ax, bx
+    shr ax, 2
+    call kdecimal
+    mov si, top_res
+    call tty_puts
+    mov ax, PROCESS_KIB
+    call kdecimal
+    mov si, top_arenas
+    call tty_puts
+    mov ax, [boot_kib]
+    add ax, [boot_extended]
+    call kdecimal
+%else
+    mov si, top_processes
+    call tty_puts
+    xor ax, ax
+    xor bx, bx
+    mov cx, PROC_COUNT
+    xor di, di
+.count:
+    cmp word [active+di], PROC_RUN
+    jne .removed
+    inc ax
+.removed:
+    cmp word [active+di], 0
+    je .skip
+    inc bx
+.skip:
+    mov word [ss:TOP_SEEN_OFFSET+di], 0
+    add di, 2
+    loop .count
+    push ax
+    mov ax, bx
+    call kdecimal
+    mov si, top_total
+    call tty_puts
+    pop ax
+    call kdecimal
+    mov si, top_running
+    call tty_puts
+%endif
+    mov si, top_header
+    call tty_puts
+.pick:
+    xor di, di
+    mov bx, -1
+    xor dx, dx
+    call get_current_tty
+    xor ax, ax
+.best:
+    cmp word [active+di], 0
+    je .next
+    cmp word [ss:TOP_SEEN_OFFSET+di], 0
+    jne .next
+    cmp bx, -1
+    je .choose
+    cmp ax, [ss:PROCESS_PERCENT_OFFSET+di]
+    jae .next
+.choose:
+    mov bx, di
+    mov ax, [ss:PROCESS_PERCENT_OFFSET+di]
+.next:
+    add di, 2
+    cmp di, 2*PROC_COUNT
+    jb .best
+    cmp bx, -1
+    je .done
+    mov di, bx
+    mov word [ss:TOP_SEEN_OFFSET+di], 1
+    call show_top_proc
+    jmp .pick
+.done:
+    xor ax, ax
+    jmp sys_return
+
+get_current_tty:
+    mov dx, [current]
+    and dx, 2*TTY_COUNT-2
+    shr dx, 1
+    ret
+
+show_top_proc:
+    mov ax, di
+    shr ax, 1
+    inc ax
+%ifdef CF_COMMAND_OVERLAYS
+    mov cx, 5
+    call kdecimal_width
+    mov al, ' '
+    call tty_putchar
+%else
+    call kdecimal
+    mov si, who_space
+    call tty_puts
+%endif
+    mov si, di
+    and si, 2*TTY_COUNT-2
+    mov si, [session_user+si]
+    test si, si
+    jz .unknown
+    shl si, 1
+    mov si, [login_names+si]
+    jmp .user
+.unknown:
+    mov si, top_unknown
+.user:
+%ifdef CF_COMMAND_OVERLAYS
+    mov cx, si
+    call tty_puts
+    sub cx, si
+    add cx, 10                  ; eight-character username and one blank
+    mov al, ' '
+.user_pad:
+    call tty_putchar
+    loop .user_pad
+    mov si, [active+di]
+    shl si, 1
+    mov si, [top_state_names+si-2]
+    call tty_puts
+    mov ax, [user_sizes+di]
+    shr ax, 10
+    mov cx, 5
+    call kdecimal_width
+    mov si, top_kib
+    call tty_puts
+    call top_resident
+    shr ax, 2
+    mov cx, 5
+    call kdecimal_width
+    mov si, top_kib
+    call tty_puts
+    call top_cpu_time
+    mov ax, [ss:PROCESS_PERCENT_OFFSET+di]
+    mov cx, 4
+    call kdecimal_width
+    mov si, top_percent
+    call tty_puts
+    cmp di, 2*TTY_COUNT
+    jb .default_name
+    cmp word [worker_kind+di], 3
+    jne .default_name
+    imul si, di, WORKER_COMMAND_BYTES/2
+    add si, WORKER_COMMAND_OFFSET-TTY_COUNT*WORKER_COMMAND_BYTES
+    cmp byte [ss:si], 0
+    je .default_name
+    call tty_puts_command
+    mov si, kernel_newline
+    jmp tty_puts
+.default_name:
+    jmp proc_command_name
+
+; Count resident user arena bytes in 256-byte units, rounding only for display.
+top_resident:
+    xor ax, ax
+    cmp word [active+di], PROC_RUN
+    je .resident
+    cmp word [active+di], PROC_STOP
+    je .resident
+    cmp word [active+di], PROC_SLEEP_WAIT
+    jne .done
+.resident:
+    mov ax, [user_sizes+di]
+    shr ax, 8
+.done:
+    ret
+
+; Seven-character CPU time. Divide the 32-bit count one word at a time.
+top_cpu_time:
+    push dx
+    mov bx, 6000
+    xor dx, dx
+    mov ax, [ss:PROCESS_TICKS_HIGH+di]
+    div bx
+    mov si, ax
+    mov ax, [ss:PROCESS_TICKS_OFFSET+di]
+    div bx                     ; SI:AX minutes, DX ticks within minute
+    test si, si
+    jnz .hours
+    cmp ax, 1000
+    jae .hours
+    mov bx, ax
+    mov ax, dx
+    xor dx, dx
+    mov cx, 100
+    div cx
+    mov si, ax
+    pop dx
+    mov ax, bx
+    mov cx, 4
+    call kdecimal_width
+    mov al, ':'
+    call tty_putchar
+    mov ax, si
+    aam
+    add ax, 0x3030
+    xchg al, ah
+    call tty_putchar
+    mov al, ah
+    jmp tty_putchar
+.hours:
+    mov dx, si
+    mov bx, 60
+    div bx
+    pop dx
+    mov cx, 6
+    call kdecimal_width
+    mov al, 'H'
+    jmp tty_putchar
+%else
+    call tty_puts
+    mov si, who_space
+    call tty_puts
+    mov ax, 'R'
+    cmp word [active+di], PROC_RUN
+    je .state
+    mov al, 'T'
+    cmp word [active+di], PROC_STOP
+    je .state
+    mov al, 'W'
+    cmp word [active+di], PROC_SWAPPED
+    je .state
+    cmp word [active+di], PROC_SLEEP_SWAPPED
+    je .state
+%ifdef CF_VT_SWAP
+    cmp word [active+di], PROC_VT_PARKED
+    je .state
+%endif
+    mov al, 'S'
+    cmp word [active+di], PROC_SLEEP_WAIT
+    je .state
+    mov al, 'Z'
+.state:
+    call tty_putchar
+    mov si, who_space
+    call tty_puts
+    mov ax, [ss:PROCESS_TICKS_OFFSET+di]
+    call kdecimal
+    mov si, who_space
+    call tty_puts
+    mov ax, [ss:PROCESS_PERCENT_OFFSET+di]
+    call kdecimal
+    mov si, who_space
+    call tty_puts
+    jmp proc_command_name
+%endif
+
+w_header db "USER",9,"TTY",9,"LOGIN(s)",9,"IDLE(s)",9,"WHAT",13,10,0
+w_shell db "/bin/sh",0
+up_prefix db "up ",0
+up_suffix db " seconds, ",0
+up_users db " users",13,10,0
+%ifdef CF_COMMAND_OVERLAYS
+top_total db " processes: ",0
+top_running db " running",0
+top_comma db ", ",0
+top_state_counts dw top_stopped,top_zombies,top_swapped,top_sleeping,top_sleep_swap,top_parked
+top_stopped db " stopped",0
+top_zombies db " zombie",0
+top_swapped db " swapped",0
+top_sleeping db " sleeping",0
+top_sleep_swap db " sleeping on swap",0
+top_parked db " parked",0
+top_mem db 13,10,"Mem: ",0
+top_res db "K resident, ",0
+top_arenas db "K process arenas, ",0
+top_header db "K BIOS",13,10,13,10
+           db "  PID USERNAME STATE    SIZE    RES    TIME  CPU COMMAND",13,10,0
+top_state_names dw top_run,top_stop,top_zomb,top_swap,top_sleep,top_sleep_disk,top_park
+top_run db "RUN  ",0
+top_stop db "STOP ",0
+top_zomb db "ZOMB ",0
+top_swap db "SWAP ",0
+top_sleep db "SLEEP",0
+top_sleep_disk db "SLPSW",0
+top_park db "PARK ",0
+top_kib db "K ",0
+top_percent db "% ",0
+%else
+top_processes db "Processes: ",0
+top_total db " total, ",0
+top_running db " runnable",13,10,0
+top_header db "PID",9,"USER",9,"STAT",9,"TICKS",9,"CPU%",9,"COMMAND",13,10,0
+%endif
+top_unknown db "-",0
+
+proc_vmstat:
+    call get_tty
+    mov si, vmstat_header
+    call tty_puts
+    mov ax, [boot_kib]
+    call kdecimal
+    mov si, who_space
+    call tty_puts
+    mov ax, (USER_BYTES*TTY_COUNT+WORKER_BYTES*(PROC_COUNT-TTY_COUNT))/1024
+    call kdecimal
+    mov si, who_space
+    call tty_puts
+    mov ax, [ticks]
+    call kdecimal
+    mov si, who_space
+    call tty_puts
+    mov ax, [switch_count]
+    call kdecimal
+    mov si, who_space
+    call tty_puts
+    mov ax, [syscall_count]
+    call kdecimal
+    mov si, kernel_newline
+    call tty_puts
+    xor ax, ax
+    jmp sys_return
+
+proc_clear:
+    call get_tty
+    test dl, dl
+    jnz .remote
+    push es
+    mov ax, VIDEO
+    mov es, ax
+    xor di, di
+    mov ax, 0x0720
+    mov cx, 80*25
+    rep stosw
+    pop es
+    mov word [vga_pos], 0
+    mov al, 13
+    call console_putchar
+    jmp .done
+.remote:
+    mov si, clear_escape
+    call tty_puts
+.done:
+    xor ax, ax
+    jmp sys_return
+
+vmstat_header db "bios(K)",9,"proc(K)",9,"ticks",9,"switch",9,"syscall",13,10,0
+clear_escape db 27,"[H",27,"[J",0
+
+; Entries are UID index, tty index, and login/logout seconds since boot.
+; A tty's active-entry pointer is cleared if the ring overwrites its entry.
+login_history_open:
+    pusha
+    mov di, [login_head]
+    mov si, [ss:LOGIN_HISTORY_OFFSET+di+2]
+    mov ax, di
+    inc ax
+    cmp [login_current+si], ax
+    jne .store
+    mov word [login_current+si], 0
+.store:
+    mov [login_current+bx], ax
+    mov ax, [session_user+bx]
+    mov [ss:LOGIN_HISTORY_OFFSET+di], ax
+    mov [ss:LOGIN_HISTORY_OFFSET+di+2], bx
+    mov ax, [uptime_seconds]
+    mov [ss:LOGIN_HISTORY_OFFSET+di+4], ax
+    mov word [ss:LOGIN_HISTORY_OFFSET+di+6], -1
+    add di, LOGIN_HISTORY_BYTES
+    cmp di, LOGIN_HISTORY_BYTES*LOGIN_HISTORY_COUNT
+    jb .next
+    xor di, di
+.next:
+    mov [login_head], di
+%ifdef CF_COMMAND_OVERLAYS
+    mov byte [disk_log_dirty], 1
+%endif
+    cmp word [login_used], LOGIN_HISTORY_COUNT
+    jae .done
+    inc word [login_used]
+.done:
+    popa
+    ret
+
+login_history_close:
+    pusha
+    mov di, [login_current+bx]
+    test di, di
+    jz .done
+    dec di
+    mov ax, [uptime_seconds]
+    mov [ss:LOGIN_HISTORY_OFFSET+di+6], ax
+    mov word [login_current+bx], 0
+%ifdef CF_COMMAND_OVERLAYS
+    mov byte [disk_log_dirty], 1
+%endif
+.done:
+    popa
+    ret
+
+proc_last:
+    call get_tty
+    mov si, last_header
+    call tty_puts
+    mov cx, [login_used]
+    mov di, [login_head]
+.next:
+    jcxz .done
+    test di, di
+    jnz .prior
+    mov di, LOGIN_HISTORY_BYTES*LOGIN_HISTORY_COUNT
+.prior:
+    sub di, LOGIN_HISTORY_BYTES
+    mov si, [ss:LOGIN_HISTORY_OFFSET+di]
+    shl si, 1
+    mov si, [login_names+si]
+    call tty_puts
+    mov si, who_space
+    call tty_puts
+    mov si, [ss:LOGIN_HISTORY_OFFSET+di+2]
+    mov si, [tty_names+si]
+    call tty_puts
+    mov si, who_space
+    call tty_puts
+    mov ax, [ss:LOGIN_HISTORY_OFFSET+di+4]
+    call kdecimal
+    mov si, last_separator
+    call tty_puts
+    mov ax, [ss:LOGIN_HISTORY_OFFSET+di+6]
+    cmp ax, -1
+    je .online
+    call kdecimal
+    mov si, kernel_newline
+    jmp .print
+.online:
+%ifdef CF_COMMAND_OVERLAYS
+    mov si, [ss:LOGIN_HISTORY_OFFSET+di+2]
+    mov ax, di
+    inc ax
+    cmp ax, [login_current+si]
+    jne .previous_boot
+%endif
+    mov si, last_online
+%ifdef CF_COMMAND_OVERLAYS
+    jmp .print
+.previous_boot:
+    mov si, last_previous_boot
+%endif
+.print:
+    call tty_puts
+    loop .next
+.done:
+    xor ax, ax
+    jmp sys_return
+
+last_header db "USER    TTY     LOGIN - LOGOUT (seconds since boot)",13,10,0
+last_separator db " - ",0
+last_online db "still logged in",13,10,0
+%ifdef CF_COMMAND_OVERLAYS
+last_previous_boot db "previous boot",13,10,0
+%endif

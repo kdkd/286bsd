@@ -1,0 +1,1346 @@
+; Root catalogue records contain a name offset, backend, address and length.
+; Callers can only select a generated root file, never an arbitrary sector.
+proc_root_read:
+    cmp bx, 2*TTY_COUNT
+    jae syscall.invalid
+    mov si, [bp+F_BX]
+.catalog:
+    test si, VFS_META-1
+    jnz syscall.invalid
+    cmp si, root_files_bytes
+    jae syscall.invalid
+    mov di, [bp+F_DX]
+    cmp di, root_buffer_a
+    jne syscall.invalid
+    mov ax, STORE_SEG
+    mov es, ax
+    mov dx, [es:VFS_CATALOG_OFFSET+si+4]
+    mov cx, [es:VFS_CATALOG_OFFSET+si+6]
+    mov ax, [es:VFS_CATALOG_OFFSET+si+2]
+    mov es, [user_alias+bx]
+%ifdef CF_ROOT
+    cmp ax, VFS_DISK
+    jne .available
+    cmp byte [cf_root_ready], 0
+    je syscall.invalid
+.available:
+%endif
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [bp+F_AX], SYS_SRC_READ
+    je .range
+    cmp cx, root_buffer_bytes
+    jae syscall.invalid
+%endif
+    push cx
+    push di
+    xor si, si
+%ifdef CF_ROOT
+    call vfs_read_all
+    jc .failed
+%else
+    call vfs_read_span
+%endif
+    pop di
+    pop ax
+    add di, ax
+    mov byte [es:di], 0
+    jmp sys_return
+%ifdef CF_ROOT
+.failed:
+    add sp, 4
+    jmp syscall.invalid
+%endif
+%ifdef CF_COMMAND_OVERLAYS
+.stream:
+    cmp bx, 2*TTY_COUNT
+    jae syscall.invalid
+    and si, ~SRC_ROOT_HANDLE
+    jmp .catalog
+.range:
+    mov si, [bp+F_SI]
+    sub cx, si
+    jbe .eof
+    mov bx, [bp+F_CX]
+    cmp bx, KERNEL_COPY_LIMIT
+    ja syscall.invalid
+    cmp cx, bx
+    jbe .read
+    mov cx, bx
+.read:
+    call vfs_read_all
+    jc syscall.invalid
+    jmp sys_return
+.eof:
+    xor ax, ax
+    jmp sys_return
+%endif
+
+; BX is twice the worker slot. DI locates its cwd and descriptor records.
+vfs_worker_state:
+    imul di, bx, VFS_STATE_BYTES/2
+    add di, VFS_STATE_OFFSET-TTY_COUNT*VFS_STATE_BYTES
+    ret
+
+; Exec calls this with the parent's shell selector still loaded in DS.
+vfs_init_worker:
+    pusha
+    push es
+    mov ax, ss
+    mov es, ax
+    call vfs_worker_state
+    mov si, cwd_path
+    mov cx, FILE_NAME/2
+    rep movsw
+    mov byte [es:di-1], 0
+    xor ax, ax
+    mov cx, (VFS_STATE_BYTES-FILE_NAME)/2
+    rep stosw
+    pop es
+    popa
+    ret
+
+proc_fd_open:
+    cmp bx, 2*TTY_COUNT
+    jb syscall.invalid
+    mov ax, [bp+F_CX]
+    test ax, ~(O_ACCMODE | O_APPEND | O_CREAT | O_TRUNC | O_EXCL) & 0xffff
+    jnz syscall.invalid
+    and ax, O_ACCMODE
+    cmp ax, O_ACCMODE
+    je syscall.invalid
+    test ax, ax
+    jnz .path
+    test word [bp+F_CX], O_TRUNC
+    jnz syscall.invalid
+.path:
+    call vfs_copy_path
+    jc syscall.invalid
+    mov bx, [current]
+%ifdef CF_COMMAND_OVERLAYS
+    call vfs_free_descriptor
+    jc syscall.invalid
+%else
+    call vfs_worker_state
+    add di, FILE_NAME
+    mov cx, VFS_FDS
+.slot:
+    cmp word [ss:di], 0
+    je .lookup
+    add di, VFS_FD_BYTES
+    loop .slot
+    jmp syscall.invalid
+%endif
+.lookup:
+    mov [vfs_open_slot], di
+    call vfs_lookup
+%ifdef CF_COMMAND_OVERLAYS
+    jnc .opened
+    cmp word [bp+F_CX], O_RDONLY
+    jne syscall.invalid
+    call vfs_open_directory
+.opened:
+%endif
+    jc syscall.invalid
+    call vfs_save_descriptor
+vfs_open_result:
+%ifdef CF_COMMAND_OVERLAYS
+    call vfs_attach_description
+    mov ax, [vfs_open_number]
+%else
+    mov ax, di
+    mov bx, [current]
+    call vfs_worker_state
+    sub ax, di
+    sub ax, FILE_NAME
+%ifdef CF_ROOT
+    mov dl, VFS_FD_BYTES
+    div dl
+%else
+    shr ax, 3
+%endif
+    add ax, 3
+%endif
+    jmp sys_return
+
+%ifdef CF_COMMAND_OVERLAYS
+; Find a numeric descriptor and an unused open file description.
+; Neither is committed until the backend has opened successfully.
+vfs_free_descriptor:
+    call vfs_free_handle
+    jc .done
+    mov [vfs_open_handle], di
+    call vfs_free_description
+.done:
+    ret
+
+vfs_free_handle:
+    call vfs_worker_state
+    add di, FILE_NAME
+    mov cx, VFS_FDS
+.slot:
+    cmp word [ss:di], 0
+    je .found
+    add di, 2
+    loop .slot
+    stc
+    ret
+.found:
+    mov ax, VFS_FDS+3
+    sub ax, cx
+    mov [vfs_open_number], ax
+    clc
+    ret
+
+vfs_free_description:
+    mov di, VFS_DESC_BASE
+    mov cx, VFS_DESC_COUNT
+.scan:
+    cmp word [ss:di+VFS_DESC_REFS], 0
+    je .free
+    add di, VFS_DESC_BYTES
+    loop .scan
+    stc
+    ret
+.free:
+    clc
+    ret
+
+vfs_attach_description:
+    push si
+    mov si, [vfs_open_handle]
+    mov [ss:si], di
+    mov word [ss:di+VFS_DESC_REFS], 1
+    pop si
+    ret
+%endif
+
+vfs_save_descriptor:
+    mov di, [vfs_open_slot]
+    mov [ss:di], ax
+    mov [ss:di+2], dx
+    mov [ss:di+VFS_SIZE], cx
+%ifdef CF_ROOT
+    mov word [ss:di+VFS_POS_HIGH], 0
+    cmp al, VFS_FAT
+    je .wide
+%ifdef CF_COMMAND_OVERLAYS
+    cmp al, VFS_DIRECTORY
+    je .wide
+%endif
+    xor si, si
+.wide:
+    mov [ss:di+VFS_SIZE_HIGH], si
+%endif
+    mov al, [bp+F_CX]
+    and al, O_ACCMODE | O_APPEND
+    mov [ss:di+VFS_MODE], al
+    mov word [ss:di+VFS_POS], 0
+    ret
+
+%ifdef CF_COMMAND_OVERLAYS
+; Attach the shell's canonical input path to the new worker as fd 0.
+vfs_bind_input:
+    push bx
+    call vfs_stdin_handle
+    mov [vfs_open_handle], di
+    mov bx, [current]
+    mov es, [user_alias+bx]
+    mov si, [bp+F_BX]
+    mov si, [es:si+EXEC_LAUNCH_INPUT]
+    test si, si
+    jz .done
+    call vfs_free_description
+    jc .done
+    mov [vfs_open_slot], di
+    push word [bp+F_CX]
+    mov word [bp+F_CX], O_RDONLY
+    cmp si, EXEC_INPUT_PIPE
+    je .pipe
+    mov dx, USER_BYTES
+    mov di, vfs_path
+    call copy_user_path
+    jc .restore
+    call vfs_lookup
+    jc .restore
+    call vfs_save_descriptor
+    call vfs_attach_description
+.restore:
+    pop word [bp+F_CX]
+.done:
+    pop bx
+    ret
+.pipe:
+    mov bx, [pipe_record+bx]
+    test bx, bx
+    jz .missing
+    mov dx, bx
+    shr bx, 6
+    inc byte [ss:SPOOL_REFS+bx-1]
+    mov ax, VFS_SPOOL
+    xor cx, cx
+    call vfs_save_descriptor
+    or byte [ss:di+VFS_MODE], VFS_MODE_PIPE
+    call vfs_attach_description
+    jmp .restore
+.missing:
+    stc
+    jmp .restore
+
+vfs_stdin_handle:
+    xor si, si
+vfs_stdio_handle:
+    call vfs_worker_state
+    add di, FILE_NAME+VFS_FDS*2
+    add di, si
+    add di, si
+    ret
+%endif
+
+%ifdef CF_EXTENDED_IO
+proc_chdir:
+    cmp bx, 2*TTY_COUNT
+    jb syscall.invalid
+    call vfs_copy_path
+    jc syscall.invalid
+    call vfs_lookup_directory
+    jc syscall.invalid
+    mov bx, [current]
+    call vfs_worker_state
+    push ss
+    pop es
+    mov si, vfs_path
+    mov cx, FILE_NAME/2
+    rep movsw
+    jmp vfs_empty
+
+proc_getcwd:
+    cmp bx, 2*TTY_COUNT
+    jb .fail
+    cmp word [bp+F_DX], 0
+    je .fail
+    call vfs_worker_state
+    mov si, di
+    push ss
+    pop es
+    mov cx, FILE_NAME
+    xor ax, ax
+    repne scasb
+    jne .fail
+    neg cx
+    add cx, FILE_NAME
+    cmp cx, [bp+F_CX]
+    ja .fail
+    call vfs_user_span
+    jc .fail
+    push ds
+    push ss
+    pop ds
+    rep movsb
+    pop ds
+    mov ax, [bp+F_DX]
+    jmp sys_return
+.fail:
+    xor ax, ax
+    jmp sys_return
+
+vfs_lookup_directory:
+    call spool_path
+    jnc .spool
+    call fat_owns_path
+    jnc .fat
+    mov ax, STORE_SEG
+    mov es, ax
+    mov di, VFS_CATALOG_OFFSET+root_dirs_offset
+.fixed:
+    cmp di, VFS_CATALOG_OFFSET+root_dirs_offset+root_dirs_bytes
+    jae .ram
+    call vfs_name_equal
+%ifdef CF_COMMAND_OVERLAYS
+    je .static_directory
+%else
+    je .found
+%endif
+    mov cx, FILE_NAME
+    xor al, al
+    repne scasb
+    jmp .fixed
+.ram:
+    mov bx, [current]
+    call vfs_lookup_ram
+    jc .source
+    cmp word [es:di+FILE_KIND], FS_DIR
+%ifdef CF_COMMAND_OVERLAYS
+    je .ram_directory
+%else
+    je .found
+%endif
+    jmp .missing
+.source:
+    call src_lookup_record
+    jc .missing
+    cmp byte [es:di], FS_DIR
+%ifdef CF_COMMAND_OVERLAYS
+    je .source_directory
+%else
+    je .found
+%endif
+    jmp .missing
+.spool:
+    cmp byte [si], 0
+%ifdef CF_COMMAND_OVERLAYS
+    je .spool_root
+%else
+    je .found
+%endif
+    call spool_select
+    jc .missing
+    call spool_find
+    jc .missing
+    call spool_is_directory
+%ifdef CF_COMMAND_OVERLAYS
+    jz .missing
+    mov dx, bx
+    mov si, [es:di+SPOOL_ID]
+    jmp .spool_kind
+.spool_root:
+    xor dx, dx
+    xor si, si
+.spool_kind:
+    mov cx, VFS_DIR_SPOOL
+    jmp .found
+%else
+    jnz .found
+    jmp .missing
+%endif
+.fat:
+    call fat_lookup
+    jc .missing
+    cmp ax, FS_DIR
+    jne .missing
+%ifdef CF_COMMAND_OVERLAYS
+    mov dx, bx
+    xor si, si
+    mov cx, VFS_DIR_FAT
+    jmp .found
+.static_directory:
+    mov dx, di
+    mov cx, VFS_DIR_FIXED
+    xor si, si
+    jmp .found
+.ram_directory:
+    mov dx, di
+    mov cx, VFS_DIR_RAM
+    xor si, si
+    jmp .found
+.source_directory:
+    mov dx, bx
+    mov cx, VFS_DIR_SOURCE
+    mov si, [src_generation]
+%endif
+.found:
+    clc
+    ret
+.missing:
+    stc
+    ret
+%endif
+
+; Bounded copy from the caller, then reuse the shell's path folding.
+vfs_copy_path:
+    mov si, [bp+F_DX]
+vfs_copy_path_from_si:
+    mov es, [user_alias+bx]
+    mov di, vfs_input
+    mov dx, WORKER_BYTES
+    call copy_user_path
+    jc .bad
+    mov ax, KD
+    mov es, ax
+    mov si, vfs_input
+    cmp byte [si], 0
+    je .bad
+    call vfs_worker_state
+    mov dx, di
+    mov di, vfs_path
+    cmp byte [si], '/'
+    je .root
+    push si
+    mov si, dx
+    cmp byte [ss:si], '/'
+    jne .cwd_end
+.cwd:
+    mov al, [ss:si]
+    inc si
+    test al, al
+    jz .cwd_end
+    stosb
+    jmp .cwd
+.cwd_end:
+    pop si
+    cmp di, vfs_path
+    jne .fold
+.root:
+    mov al, '/'
+    stosb
+.fold:
+    path_components vfs_path
+    ret
+.bad:
+    stc
+    ret
+
+; Copy a NUL-terminated pathname from ES:SI below DX into DS:DI.
+copy_user_path:
+    mov cx, FILE_NAME
+.byte:
+    cmp si, dx
+    jae .bad
+    mov al, [es:si]
+    mov [di], al
+    test al, al
+    jz .done
+    inc di
+    inc si
+    loop .byte
+.bad:
+    stc
+.done:
+    ret
+
+; Search shared /tmp and the caller's own home before the read-only volumes.
+vfs_lookup:
+    mov si, vfs_path
+%ifdef CF_ROOT
+    call spool_path
+    jnc spool_open
+    call fat_owns_path
+    jnc vfs_fat_open
+%endif
+%ifdef CF_EXTENDED_IO
+    call vfs_lookup_ram
+    jnc ram_open_existing
+    jmp .root
+%else
+    mov ax, STORE_SEG
+    mov es, ax
+    xor di, di
+    mov cx, SHARED_COUNT
+    call vfs_scan_ram
+    jnc ram_open_existing
+    and bx, 2*TTY_COUNT-2
+    mov di, [session_user+bx]
+    dec di
+    cmp di, HOME_ACCOUNTS
+    jae .root
+    imul di, di, HOME_SIZE
+    add di, SHARED_SIZE
+    mov cx, FILE_COUNT
+    call vfs_scan_ram
+    jnc ram_open_existing
+%endif
+.root:
+    call vfs_lookup_fixed
+    jc .create
+    cmp ax, VFS_NULL
+    je .device
+%ifdef CF_COMMAND_OVERLAYS
+    cmp ax, VFS_TTY
+    je .device
+%endif
+    cmp word [bp+F_CX], 0
+    je .readable
+.missing:
+    stc
+    ret
+.device:
+    test word [bp+F_CX], O_CREAT | O_TRUNC | O_EXCL
+    jnz .missing
+.readable:
+    clc
+    ret
+.create:
+    test word [bp+F_CX], O_CREAT
+    jnz ram_create
+    jmp .missing
+
+%ifdef CF_EXTENDED_IO
+vfs_lookup_ram:
+    mov ax, STORE_SEG
+    mov es, ax
+    xor di, di
+    mov cx, SHARED_COUNT
+    call vfs_scan_ram
+    jnc .found
+    and bx, 2*TTY_COUNT-2
+    mov di, [session_user+bx]
+    dec di
+    cmp di, HOME_ACCOUNTS
+    jae .missing
+    imul di, di, HOME_SIZE
+    add di, SHARED_SIZE
+    mov cx, FILE_COUNT
+    jmp vfs_scan_ram
+.missing:
+    stc
+.found:
+    ret
+%endif
+
+%ifdef CF_ROOT
+vfs_fat_open:
+    cmp word [bp+F_CX], 0
+    jne .missing
+    call fat_lookup
+    jc .done
+    cmp ax, FS_FAT
+    jne .missing
+    mov dx, bx
+    mov ax, VFS_FAT
+    clc
+.done:
+    ret
+.missing:
+    stc
+    ret
+%endif
+
+vfs_lookup_fixed:
+    mov bx, VFS_CATALOG_OFFSET
+.root_next:
+    mov di, [es:bx]
+    add di, VFS_CATALOG_OFFSET
+    call vfs_name_equal
+    je .root_found
+    add bx, VFS_META
+    cmp bx, VFS_CATALOG_OFFSET+root_files_bytes
+    jb .root_next
+    push ds
+    pop es
+    mov di, vfs_null
+    call vfs_name_equal
+%ifdef CF_COMMAND_OVERLAYS
+    je .null
+    mov di, vfs_tty
+    call vfs_name_equal
+    jne .source
+    mov ax, VFS_TTY
+    jmp .device
+.null:
+%else
+    jne .source
+%endif
+    mov ax, VFS_NULL
+.device:
+    xor cx, cx
+    xor dx, dx
+    ret
+.root_found:
+    mov ax, [es:bx+2]
+%ifdef CF_ROOT
+    cmp ax, VFS_DISK
+    jne .root_open
+    cmp byte [cf_root_ready], 0
+    je .missing
+.root_open:
+%endif
+    mov dx, [es:bx+4]
+    mov cx, [es:bx+6]
+    clc
+    ret
+.source:
+    call src_lookup_record
+    jc .missing
+    cmp byte [es:di], FS_SOURCE
+    jne .missing
+%ifdef CF_ROOT
+    push si
+    push di
+    mov si, di
+    call src_extent_fields
+    pop di
+    pop si
+    jc .missing
+    test byte [src_flags], SRC_PACKED
+    jz .source_ready
+    mov dx, bx
+    or dx, SRC_RECORD_HANDLE
+.source_ready:
+%else
+    mov dx, [es:di+SRC_SECTOR]
+    cmp dx, [src_first]
+    jb .missing
+    mov cx, [es:di+SRC_LENGTH]
+%endif
+    mov ax, VFS_SOURCE
+    clc
+    ret
+.missing:
+    stc
+    ret
+
+vfs_scan_ram:
+    call vfs_name_equal
+    je .found
+    add di, FILE_SIZE
+    loop vfs_scan_ram
+    stc
+.found:
+    ret
+
+vfs_name_equal:
+    push si
+    push di
+.next:
+    lodsb
+    scasb
+    jne .done
+    test al, al
+    jne .next
+.done:
+    pop di
+    pop si
+    ret
+
+proc_fd_close:
+%ifdef CF_COMMAND_OVERLAYS
+    mov si, [bp+F_BX]
+    call vfs_find_handle
+    jc syscall.invalid
+    cmp word [ss:di], VFS_STD_CLOSED
+    je syscall.invalid
+    cmp word [bp+F_BX], 2
+    jbe .stdio
+    cmp word [ss:di], 0
+    je syscall.invalid
+    call vfs_unbind_handle
+    jmp vfs_empty
+.stdio:
+    call vfs_unbind_handle
+    mov word [ss:di], VFS_STD_CLOSED
+    cmp word [bp+F_BX], 0
+    jne vfs_empty
+    mov bx, [current]
+    mov es, [user_alias+bx]
+    mov word [es:worker_input_size], 0
+    jmp vfs_empty
+%else
+    call vfs_descriptor
+    jc syscall.invalid
+    call vfs_drop_descriptor
+    xor ax, ax
+    jmp sys_return
+%endif
+
+proc_fd_seek:
+    call vfs_descriptor
+    jc syscall.invalid
+%ifdef CF_NATIVE_SOCKETS
+    cmp byte [ss:di], VFS_UDP
+    je syscall.invalid
+    cmp byte [ss:di], VFS_TCP
+    je syscall.invalid
+    cmp byte [ss:di], VFS_TCP_LISTENER
+    je syscall.invalid
+%endif
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [ss:di], VFS_PIPE
+    je syscall.invalid
+    cmp byte [ss:di], VFS_TTY
+    je syscall.invalid
+    cmp byte [ss:di], VFS_DIRECTORY
+    je vfs_directory_seek
+    test byte [ss:di+VFS_MODE], VFS_MODE_PIPE
+    jnz syscall.invalid
+%endif
+    cmp byte [ss:di], VFS_NULL
+    je syscall.invalid
+    xor cx, cx
+    mov ax, [bp+F_CX]
+    cmp ax, SEEK_SET
+    je .offset
+    mov cx, [ss:di+VFS_POS]
+%ifdef CF_ROOT
+    mov dx, [ss:di+VFS_POS_HIGH]
+    cmp ax, SEEK_CUR
+    je .relative
+%else
+    cmp ax, SEEK_CUR
+    je .offset
+%endif
+    cmp ax, SEEK_END
+    jne syscall.invalid
+%ifdef CF_ROOT
+    cmp byte [ss:di], VFS_SPOOL
+    jne .other_end
+    call spool_fd_length
+    mov cx, ax
+    jmp .offset
+.other_end:
+%endif
+    mov cx, [ss:di+VFS_SIZE]
+    cmp byte [ss:di], VFS_RAM
+%ifdef CF_ROOT
+    mov dx, [ss:di+VFS_SIZE_HIGH]
+    jne .relative
+%else
+    jne .offset
+%endif
+    mov bx, [ss:di+2]
+    call ram_location
+    mov cx, ax
+%ifdef CF_ROOT
+    xor dx, dx
+.relative:
+    ; A signed 16-bit displacement cannot bring a position at or above
+    ; 65536 back into the signed range.
+    test dx, dx
+    jnz syscall.invalid
+%endif
+.offset:
+    ; Add the signed displacement to an unsigned base. A sequential
+    ; reader may already be past the largest representable seek result.
+    mov ax, [bp+F_DX]
+    cwd
+    add ax, cx
+    adc dx, 0
+    test dx, dx
+    jnz syscall.invalid
+    test ax, ax
+    js syscall.invalid
+    mov [ss:di+VFS_POS], ax
+%ifdef CF_ROOT
+    mov word [ss:di+VFS_POS_HIGH], 0
+%endif
+    jmp sys_return
+
+proc_fd_truncate:
+    call vfs_descriptor
+    jc syscall.invalid
+    test byte [ss:di+VFS_MODE], O_ACCMODE
+    jz syscall.invalid
+    mov si, [bp+F_DX]
+%ifdef CF_ROOT
+    cmp byte [ss:di], VFS_SPOOL
+    je spool_fd_truncate
+%endif
+    cmp byte [ss:di], VFS_RAM
+    jne syscall.invalid
+    cmp si, FILE_CAPACITY
+    ja syscall.invalid
+    jmp ram_resize
+
+proc_fd_read:
+    cmp bx, 2*TTY_COUNT
+    jb syscall.invalid
+    call vfs_user_buffer
+    jc syscall.invalid
+    cmp word [bp+F_BX], 0
+%ifdef CF_COMMAND_OVERLAYS
+    jne .file
+    push di
+    call vfs_stdin_handle
+    cmp word [ss:di], 0
+    pop di
+    je vfs_stdin
+.file:
+%else
+    je vfs_stdin
+%endif
+    call vfs_descriptor
+    jc syscall.invalid
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [ss:di], VFS_DIRECTORY
+    je syscall.invalid
+%endif
+%ifdef CF_NATIVE_SOCKETS
+    cmp byte [ss:di], VFS_UDP
+    je syscall.invalid
+    cmp byte [ss:di], VFS_TCP
+    je tcp_user_read
+    cmp byte [ss:di], VFS_TCP_LISTENER
+    je syscall.invalid
+%endif
+    mov al, [ss:di+VFS_MODE]
+    and al, O_ACCMODE
+    cmp al, O_WRONLY
+    je syscall.invalid
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [ss:di], VFS_PIPE
+    je pipe_read
+    cmp byte [ss:di], VFS_TTY
+    je vfs_stdin.terminal
+%endif
+%ifdef CF_ROOT
+    cmp byte [ss:di], VFS_FAT
+    je fat_fd_read
+%endif
+    mov si, [ss:di+VFS_POS]
+%ifdef CF_ROOT
+    cmp byte [ss:di], VFS_SPOOL
+    je spool_fd_read
+%endif
+    cmp byte [ss:di], VFS_RAM
+    jne .fixed
+    mov bx, [ss:di+2]
+    call ram_location
+    push word VFS_ROM          ; the resolved address is in STORE
+    jmp .size
+.fixed:
+    mov dx, [ss:di+2]
+    xor ax, ax
+    mov al, [ss:di]
+    push ax
+    mov ax, [ss:di+VFS_SIZE]
+.size:
+    sub ax, si
+    jbe .empty
+    cmp cx, ax
+    jbe .sized
+    mov cx, ax
+.sized:
+    test cx, cx
+    jz .empty
+    pop ax
+    push di
+    mov di, [bp+F_DX]
+    call vfs_read_span
+    pop si
+    jc syscall.invalid
+    add [ss:si+VFS_POS], ax
+    jmp sys_return
+.empty:
+    pop ax
+    jmp vfs_empty
+
+proc_fd_write:
+    cmp bx, 2*TTY_COUNT
+    jb syscall.invalid
+%ifdef CF_COMMAND_OVERLAYS
+    mov si, [bp+F_BX]
+    cmp si, 1
+    jb .file
+    cmp si, 2
+    ja .file
+    call vfs_stdio_handle
+    cmp word [ss:di], 0
+    jne .file
+%else
+    mov ax, [bp+F_BX]
+    dec ax
+    cmp ax, 1
+    ja .file
+%endif
+    call vfs_user_buffer
+    jc syscall.invalid
+    mov ax, cx
+    cmp ax, 255
+    jbe .write
+    mov ax, 255
+.write:
+    jmp syscall.write_buffer
+.file:
+    call vfs_user_buffer
+    jc syscall.invalid
+    call vfs_descriptor
+    jc syscall.invalid
+.opened:
+%ifdef CF_NATIVE_SOCKETS
+    cmp byte [ss:di], VFS_TCP
+    je tcp_user_write
+    cmp byte [ss:di], VFS_TCP_LISTENER
+    je syscall.invalid
+%endif
+    test byte [ss:di+VFS_MODE], O_ACCMODE
+    jz syscall.invalid
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [ss:di], VFS_PIPE
+    je pipe_write
+    cmp byte [ss:di], VFS_TTY
+    je vfs_tty_write
+%endif
+    cmp byte [ss:di], VFS_RAM
+    je ram_write
+%ifdef CF_ROOT
+    cmp byte [ss:di], VFS_SPOOL
+    je spool_fd_write
+%endif
+    cmp byte [ss:di], VFS_NULL
+    jne syscall.invalid
+    mov ax, cx
+    jmp sys_return
+
+%ifdef CF_COMMAND_OVERLAYS
+vfs_tty_write:
+    call get_tty
+    cmp cx, 255
+    jbe .copy
+    mov cx, 255
+.copy:
+    mov si, [bp+F_DX]
+    xor di, di
+    mov bx, tty_direct_putchar
+    jmp syscall.copy_output
+%endif
+
+proc_isatty:
+    call vfs_terminal_fd
+    mov ax, 0
+    adc ax, 0
+    jmp sys_return
+
+proc_ioctl:
+    cmp word [bp+F_CX], TIOCGWINSZ
+    jne syscall.invalid
+    call vfs_terminal_fd
+    jnc syscall.invalid
+    mov cx, WINSIZE_BYTES
+    call vfs_user_span
+    jc syscall.invalid
+    call tty_size
+    mov [es:di], cx
+    mov [es:di+2], ax
+    xor ax, ax
+    mov [es:di+4], ax
+    mov [es:di+6], ax
+    jmp sys_return
+
+; Carry is set when this descriptor is attached to the terminal.
+vfs_terminal_fd:
+    cmp bx, 2*TTY_COUNT
+    jb .no
+    mov si, [bp+F_BX]
+    cmp si, 2
+%ifdef CF_COMMAND_OVERLAYS
+    ja .file
+    call vfs_stdio_handle
+    cmp word [ss:di], 0
+    jne .file
+    cmp si, 2
+    je .error
+%else
+    ja .no
+    je .yes                     ; Standard error bypasses capture.
+%endif
+    test si, si
+    jz .input
+    mov si, bx
+    and si, 2*TTY_COUNT-2
+    cmp word [capture_on+si], 0
+    jmp .result
+%ifdef CF_COMMAND_OVERLAYS
+.error:
+    mov si, bx
+    and si, 2*TTY_COUNT-2
+    cmp byte [capture_stderr+si], 0
+    jmp .result
+%endif
+.input:
+    mov es, [user_alias+bx]
+    cmp word [es:worker_input_size], -1
+.result:
+    jne .no
+.yes:
+    stc
+    ret
+.no:
+    clc
+    ret
+%ifdef CF_COMMAND_OVERLAYS
+.file:
+    call vfs_descriptor_number
+    jc .no
+    cmp byte [ss:di], VFS_TTY
+    je .yes
+    jmp .no
+%endif
+
+; Check the entire requested span before touching caller memory.
+vfs_user_buffer:
+    mov cx, [bp+F_CX]
+vfs_user_span:
+    mov di, [bp+F_DX]
+    mov ax, di
+    add ax, cx
+    jc .bad
+    cmp ax, [user_sizes+bx]
+    ja .bad
+    mov es, [user_alias+bx]
+    clc
+    ret
+.bad:
+    stc
+    ret
+
+vfs_descriptor:
+    mov si, [bp+F_BX]
+%ifdef CF_COMMAND_OVERLAYS
+vfs_descriptor_number:
+    call vfs_find_handle
+    jc .bad
+    mov di, [ss:di]
+    test di, di
+    jz .bad
+    cmp di, VFS_STD_CLOSED
+    je .bad
+    clc
+    ret
+.bad:
+    stc
+    ret
+
+; Return the handle slot for a valid descriptor number, even if closed.
+vfs_find_handle:
+    cmp bx, 2*TTY_COUNT
+    jb .bad
+    cmp si, 2
+    jbe .stdio
+    sub si, 3
+    cmp si, VFS_FDS
+    jae .bad
+    shl si, 1
+    call vfs_worker_state
+    add di, FILE_NAME
+    add di, si
+    clc
+    ret
+.stdio:
+    call vfs_stdio_handle
+    clc
+    ret
+.bad:
+    stc
+    ret
+%else
+    cmp bx, 2*TTY_COUNT
+    jb .bad
+    sub si, 3
+    cmp si, VFS_FDS
+    jae .bad
+%ifdef CF_ROOT
+    imul si, si, VFS_FD_BYTES
+%else
+    shl si, 3
+%endif
+    call vfs_worker_state
+    add di, si
+    add di, FILE_NAME
+    cmp word [ss:di], 0
+    je .bad
+    clc
+    ret
+.bad:
+    stc
+    ret
+%endif
+
+vfs_stdin:
+    jcxz vfs_empty
+    mov ax, [es:worker_input_size]
+    cmp ax, -1
+    je .terminal
+    cmp ax, PIPE_CAPACITY
+    ja syscall.invalid
+    mov si, [es:worker_input_next]
+    sub ax, si
+    jbe vfs_empty
+    cmp cx, ax
+    jbe .input
+    mov cx, ax
+.input:
+    add [es:worker_input_next], cx
+    add si, worker_input
+    push ds
+    push es
+    pop ds
+    mov ax, cx
+    rep movsb
+    pop ds
+    jmp sys_return
+.terminal:
+%ifdef CF_COMMAND_OVERLAYS
+    jcxz vfs_empty
+    mov di, [bp+F_DX]
+%endif
+    push di
+    call tty_take_byte
+    pop di
+    jc .again
+    cmp al, 4
+    je vfs_empty
+    stosb
+    mov ax, 1
+    jmp sys_return
+.again:
+    mov ax, -2                 ; libc yields and retries an empty terminal
+    jmp sys_return
+vfs_empty:
+    xor ax, ax
+    jmp sys_return
+
+; AX is the backend, DX the data location, SI the logical position,
+; CX the requested count, and ES:DI the checked destination.
+%ifdef CF_ROOT
+vfs_read_all:
+    jcxz .empty
+    push cx
+.copy:
+    push ax
+    push dx
+    push si
+    push cx
+    call vfs_read_span
+    mov bx, ax
+    pop cx
+    pop si
+    pop dx
+    pop ax
+    jc .done
+    add si, bx
+    sub cx, bx
+    jnz .copy
+.done:
+    pop ax
+    ret
+.empty:
+    xor ax, ax
+    ret
+%endif
+
+; A disk read can stop at a sector boundary. DI advances by the byte count.
+vfs_read_span:
+    cmp ax, VFS_ASSET
+    je .asset
+    cmp ax, VFS_SOURCE
+    je .source_span
+%ifdef CF_ROOT
+    cmp ax, VFS_DISK
+    je .root_disk
+    cmp ax, VFS_SPOOL
+    je .disk
+%endif
+.store:
+    add si, dx
+    push ds
+    mov ax, STORE_SEG
+    mov ds, ax
+    mov ax, cx
+    rep movsb
+    pop ds
+    clc
+    ret
+.asset:
+    mov bx, dx
+    mov dx, [vfs_store_files+bx]
+    jmp .store
+.source_span:
+%ifdef CF_ROOT
+    test dx, SRC_RECORD_HANDLE
+    jz .disk
+    call src_vfs_position
+    jc .error
+    mov ax, VFS_SOURCE
+%endif
+    jmp .disk
+%ifdef CF_ROOT
+.root_disk:
+    add si, dx                  ; packed byte offset inside the CF root
+    jc .error
+    mov dx, CF_ROOT_LBA
+%endif
+.disk:
+    push ax
+    mov bx, 4096
+%ifdef CF_ROOT
+    cmp ax, VFS_DISK
+    je .root_bound
+    cmp ax, VFS_SOURCE
+    je .wide_bound
+    cmp ax, VFS_SPOOL
+    jne .sector_bound
+.wide_bound:
+    mov bx, CF_SPOOL_WIDE_SECTORS
+    jmp .sector_bound
+.root_bound:
+    mov bx, CF_ROOT_LBA+cf_root_sectors
+.sector_bound:
+%endif
+    mov ax, si
+    shr ax, 9
+    add dx, ax
+    jc .bad_sector
+    cmp dx, bx
+    jae .bad_sector
+    and si, 511
+    mov ax, 512
+    sub ax, si
+    cmp cx, ax
+    jbe .sector
+    mov cx, ax
+.sector:
+    pop ax
+%ifdef CF_COMMAND_OVERLAYS
+    cmp ax, VFS_SPOOL
+    je cf_read_cached
+    cmp ax, VFS_DISK
+    je cf_read_cached
+%endif
+    push es
+    push di
+    push si
+    push cx
+    mov di, KD
+    mov es, di
+    mov di, swap_sector
+    mov cx, 1
+    cmp ax, VFS_SOURCE
+    mov al, 0x20
+    jne .ata
+    call src_transfer
+    jmp .copied
+.ata:
+    call ata_transfer
+.copied:
+    pop cx
+    pop si
+    pop di
+    pop es
+    jc .error
+    add si, swap_sector
+    mov ax, cx
+    rep movsb
+    clc
+    ret
+.bad_sector:
+    pop ax
+.error:
+    stc
+    ret
+
+vfs_store_files dw VFS_CLOCK_IMAGE,VFS_LIB_ARCHIVE,VFS_WORKER_IMAGE
+vfs_null db "/dev/null",0
+%ifdef CF_COMMAND_OVERLAYS
+vfs_tty db "/dev/tty",0
+%endif
+
+%ifdef CF_EXTENDED_IO
+%include "vfs-stat.inc"
+%include "vfs-file-ops.inc"
+%endif
+
+%macro vfs_bss 0
+; The raw path is needed only while folding its components.
+vfs_input equ swap_sector
+%ifdef CF_EXTENDED_IO
+; Keep the folded path across FAT lookup, which reuses the sector buffer.
+vfs_path resb FILE_NAME
+%else
+vfs_path equ vfs_input+FILE_NAME
+%endif
+%ifdef CF_COMMAND_OVERLAYS
+vfs_rename_path resb FILE_NAME
+vfs_rename_record resw 1
+vfs_open_handle resw 1
+vfs_open_number resw 1
+%endif
+vfs_open_slot resw 1
+%endmacro

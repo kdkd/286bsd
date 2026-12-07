@@ -1,0 +1,694 @@
+; Each shell owns a packed list of length, export flag, name and value.
+; The two strings are NUL-terminated and a zero length ends the list.
+overlay_prepare:
+    mov di, U(var_input)
+    call copy_string
+    mov si, U(var_input)
+    call shell_expand
+    jc shell_bad_expansion
+    mov si, U(var_input)
+    call shell_name
+    jc .command
+    cmp byte [si], '='
+    jne .command
+    cmp byte [U(substitution_active)], 0
+    jne substitute_syntax
+    mov si, U(shell_expanded)
+    mov byte [U(var_export)], 0
+    call shell_assign
+    test ax, ax
+    jnz .done
+    mov ax, 3
+.done:
+    ret
+.command:
+    mov si, U(shell_expanded)
+    jmp ok
+
+; Preserve quoting for commands that parse individual arguments. Values
+; inserted by expansion cannot add quoting syntax or pipeline operators.
+shell_expand:
+    mov di, U(shell_expanded)
+    xor dx, dx
+shell_expand_text:
+.next:
+    lodsb
+    test al, al
+    jz .done
+    cmp al, dl
+    je .close
+    cmp dl, 39
+    je .literal
+    cmp al, 92
+    je .escape
+    cmp al, '$'
+    je .parameter
+    test dl, dl
+    jnz .literal
+    cmp al, 39
+    je .open
+    cmp al, '"'
+    jne .literal
+.open:
+    mov dl, al
+    jmp .literal
+.close:
+    xor dl, dl
+    jmp .literal
+.escape:
+    call shell_expand_byte
+    jc .done
+    lodsb
+    test al, al
+    jz .done
+.literal:
+    call shell_expand_byte
+    jnc .next
+.done:
+    mov byte [di], 0
+    ret
+.parameter:
+    cmp byte [si], '?'
+    je .status
+    cmp byte [si], '#'
+    je .arg_count
+    mov bh, 0
+    cmp byte [si], '{'
+    jne .name
+    inc si
+    inc bh
+.name:
+    mov al, [si]
+    cmp al, '0'
+    jb .identifier
+    cmp al, '9'
+    ja .identifier
+    mov [U(var_name)], al
+    mov byte [U(var_name)+1], 0
+    inc si
+    jmp .named
+.identifier:
+    call shell_name
+    jnc .named
+    test bh, bh
+    jnz .bad
+    mov al, '$'
+    jmp .literal
+.named:
+    test bh, bh
+    jz .value
+    cmp byte [si], '}'
+    jne .modifier
+    inc si
+.value:
+    push si
+    push di
+    push dx
+    call shell_param_value
+    jmp .copy
+.modifier:
+    call shell_expand_modifier
+    jc .bad
+    jmp .next
+.status:
+    inc si
+    push si
+    push di
+    push dx
+    mov ax, [U(last_status)]
+    call shell_number_value
+    jmp .copy
+.arg_count:
+    inc si
+    push si
+    push di
+    push dx
+    xor ax, ax
+    cmp word [U(script_arg_bytes)], 0
+    je .count_value
+    mov ax, [U(script_arg_count)]
+    dec ax
+.count_value:
+    call shell_number_value
+.copy:
+    pop dx
+    pop di
+    call shell_expand_value
+    pop si
+    jc .bad
+    jmp .next
+.bad:
+    stc
+    ret
+
+shell_expand_value:
+.value_byte:
+    lodsb
+    test al, al
+    jz .done
+    cmp al, 92
+    je .quote_value
+    cmp al, '"'
+    je .quote_value
+    cmp al, 39
+    jne .plain_value
+    cmp dl, '"'
+    je .plain_value
+.quote_value:
+    mov ah, al
+    mov al, 92
+    call shell_expand_byte
+    jc .done
+    mov al, ah
+.plain_value:
+    call shell_expand_byte
+    jnc .value_byte
+.done:
+    ret
+
+; Select a default or alternate word. A colon tests both unset and empty.
+shell_expand_modifier:
+    push bp
+    xor bp, bp
+    cmp byte [si], ':'
+    jne .operator
+    inc si
+    inc bp
+.operator:
+    lodsb
+    cmp al, '-'
+    je .operand
+    cmp al, '+'
+    jne .invalid
+    or bp, 2
+.operand:
+    push si
+    call shell_modifier_end
+    jc .bad_operand
+    push si
+    push di
+    push dx
+    call shell_param_value
+    pop dx
+    pop di
+    pop bx
+    pop cx
+    cmp si, U(empty_string)
+    je .unset
+    test bp, 1
+    jz .set
+    cmp byte [si], 0
+    je .unset
+.set:
+    test bp, 2
+    jnz .replace
+    jmp .value
+.unset:
+    test bp, 2
+    jz .replace
+.value:
+    call shell_expand_value
+    jmp .done
+.replace:
+    mov si, cx
+    mov byte [bx], 0
+    push bx
+    push dx
+    call shell_expand_text
+    pop dx
+    pop bx
+    mov byte [bx], '}'
+.done:
+    lea si, [bx+1]
+    pop bp
+    ret
+.bad_operand:
+    pop si
+.invalid:
+    pop bp
+    stc
+    ret
+
+; Find a closing brace without consuming it. Track the enclosing quote
+; for each nested parameter and limit the recursive expansion to four.
+shell_modifier_end:
+    mov cx, 1
+    xor bx, bx
+    xor ah, ah
+.byte:
+    mov al, [si]
+    test al, al
+    jz .invalid
+    cmp al, ah
+    je .close_quote
+    cmp ah, 39
+    je .next
+    cmp al, 92
+    je .escape
+    cmp al, '$'
+    je .dollar
+    test ah, ah
+    jnz .next
+    cmp al, '}'
+    je .brace
+    cmp al, 39
+    je .open_quote
+    cmp al, '"'
+    jne .next
+.open_quote:
+    mov ah, al
+    jmp .next
+.close_quote:
+    xor ah, ah
+    jmp .next
+.escape:
+    inc si
+    cmp byte [si], 0
+    je .invalid
+    jmp .next
+.dollar:
+    cmp byte [si+1], '{'
+    jne .next
+    inc cx
+    cmp cx, 4
+    ja .invalid
+    shl bx, 1
+    test ah, ah
+    jz .push
+    inc bx
+.push:
+    xor ah, ah
+    inc si
+    jmp .next
+.brace:
+    dec cx
+    jz .done
+    shr bx, 1
+    jnc .next
+    mov ah, '"'
+.next:
+    inc si
+    jmp .byte
+.done:
+    clc
+    ret
+.invalid:
+    stc
+    ret
+
+shell_expand_byte:
+    cmp di, U(shell_expanded)+LINE_MAX
+    jae .full
+    stosb
+    clc
+    ret
+.full:
+    stc
+    ret
+
+; Consume an identifier and leave SI on its first delimiter.
+shell_name:
+    push di
+    mov di, U(var_name)
+    mov al, [si]
+    call shell_letter
+    jc .done
+.byte:
+    movsb
+    mov al, [si]
+    call shell_letter
+    jnc .byte
+    cmp al, '0'
+    jb .end
+    cmp al, '9'
+    jbe .byte
+.end:
+    mov byte [di], 0
+    clc
+.done:
+    pop di
+    ret
+
+shell_letter:
+    cmp al, '_'
+    je .yes
+    mov ah, al
+    or ah, 0x20
+    cmp ah, 'a'
+    jb .no
+    cmp ah, 'z'
+    ja .no
+.yes:
+    clc
+    ret
+.no:
+    stc
+    ret
+
+shell_param_value:
+    mov al, [U(var_name)]
+    sub al, '0'
+    cmp al, 9
+    ja .variable
+    xor ah, ah
+    jmp script_positional_value
+.variable:
+    call shell_find_var
+    jc .system
+    lea si, [bx+2]
+.name:
+    lodsb
+    test al, al
+    jnz .name
+    ret
+.system:
+    call shell_system_var
+    jc .empty
+    jmp [bx+2]
+.empty:
+    mov si, U(empty_string)
+    ret
+
+shell_system_var:
+    mov si, U(var_name)
+    mov bx, U(var_system_names)
+.key:
+    mov di, [bx]
+    test di, di
+    jz .missing
+    call same
+    je .builtin
+    add bx, 4
+    jmp .key
+.builtin:
+    clc
+    ret
+.missing:
+    stc
+    ret
+
+shell_home_value:
+    call identity
+    mov si, [di+2]
+    ret
+shell_pwd_value:
+    mov si, U(cwd_path)
+    ret
+shell_path_value:
+    mov si, U(exec_path)
+    cmp byte [U(exec_path_set)], 0
+    jne .done
+    call shell_home_value
+    push si
+    mov si, U(env_path_default)
+    mov di, U(var_value)
+    call copy_string
+    dec di
+    pop si
+    call copy_string
+    dec di
+    mov si, U(env_bin)
+    movsw
+    movsw
+    mov byte [di], 0
+    mov si, U(var_value)
+.done:
+    ret
+shell_term_value:
+    mov dx, U(var_value)
+    sys SYS_TERMNAME
+    mov si, dx
+    ret
+
+shell_number_value:
+    mov bx, 10
+    xor cx, cx
+.divide:
+    xor dx, dx
+    div bx
+    push dx
+    inc cx
+    test ax, ax
+    jnz .divide
+    mov di, U(var_value)
+.digit:
+    pop ax
+    add al, '0'
+    stosb
+    loop .digit
+    mov byte [di], 0
+    mov si, U(var_value)
+    ret
+
+overlay_export:
+    mov byte [U(var_export)], 1
+    cmp byte [si], 0
+    je shell_print_exported
+    call shell_name
+    jc shell_bad_assignment
+    cmp byte [si], '='
+    je shell_assign_value
+    call skip_spaces
+    cmp byte [si], 0
+    jne shell_bad_assignment
+    call shell_find_var
+    jc .new
+    mov byte [bx+1], 1
+    jmp ok
+.new:
+    call shell_system_var
+    jnc ok
+    mov byte [U(var_value)], 0
+    jmp shell_store_var
+
+shell_assign:
+    call shell_name
+    jc shell_bad_assignment
+    cmp byte [si], '='
+    jne shell_bad_assignment
+shell_assign_value:
+    inc si
+    mov di, U(var_value)
+    call shell_decode_word
+    jc shell_bad_assignment
+    mov byte [di], 0
+    call skip_spaces
+    cmp byte [si], 0
+    jne shell_bad_assignment
+shell_assign_prepared:
+    mov si, U(var_name)
+    mov di, U(var_path)
+    call same
+    jne .regular
+    mov di, U(var_input)
+    mov ax, 'PA'
+    stosw
+    mov ax, 'TH'
+    stosw
+    mov al, '='
+    stosb
+    mov si, U(var_value)
+    call copy_string
+    mov si, U(var_input)
+    jmp shell_export_path
+.regular:
+    call shell_system_var
+    jc shell_store_var
+    jmp shell_readonly_var
+
+overlay_unset:
+    call shell_name
+    jc shell_bad_assignment
+    call skip_spaces
+    cmp byte [si], 0
+    jne shell_bad_assignment
+    mov si, U(var_name)
+    mov di, U(var_path)
+    call same
+    jne .ordinary
+    mov byte [U(exec_path_set)], 0
+    jmp ok
+.ordinary:
+    call shell_system_var
+    jnc shell_readonly_var
+.variable:
+    call shell_find_var
+    jc ok
+    call shell_remove_var
+    jmp ok
+
+shell_find_var:
+    mov bx, U(shell_vars)
+    mov si, U(var_name)
+.search:
+    xor ax, ax
+    mov al, [bx]
+    test al, al
+    jz .missing
+    lea di, [bx+2]
+    call same
+    je .done
+    mov al, [bx]
+    add bx, ax
+    jmp .search
+.done:
+    clc
+    ret
+.missing:
+    stc
+    ret
+
+shell_store_var:
+    call shell_find_var
+    jc .measure
+    mov al, [bx+1]
+    or [U(var_export)], al
+.measure:
+    mov di, U(var_name)
+    call shell_string_bytes
+    mov dx, cx
+    mov di, U(var_value)
+    call shell_string_bytes
+    add dx, cx
+    add dx, 2
+    xor ah, ah
+    mov al, [bx]
+    neg ax
+    add ax, [U(shell_vars_used)]
+    add ax, dx
+    add ax, [U(script_arg_bytes)]
+    cmp ax, SHELL_VAR_BYTES
+    jae shell_vars_full
+    push dx
+    call shell_remove_var
+    pop ax
+    mov di, U(shell_vars)
+    add di, [U(shell_vars_used)]
+    add [U(shell_vars_used)], ax
+    mov ah, [U(var_export)]
+    stosw
+    mov si, U(var_name)
+    call copy_string
+    mov si, U(var_value)
+    call copy_string
+    mov byte [di], 0
+    jmp ok
+
+shell_string_bytes:
+    xor al, al
+    mov cx, -1
+    repne scasb
+    not cx
+    ret
+
+shell_remove_var:
+    xor ax, ax
+    mov al, [bx]
+    test al, al
+    jz .done
+    mov cx, [U(shell_vars_used)]
+    sub [U(shell_vars_used)], ax
+    add cx, U(shell_vars)+1
+    mov si, bx
+    add si, ax
+    sub cx, si
+    mov di, bx
+    rep movsb
+.done:
+    ret
+
+shell_print_exported:
+    mov di, U(shell_vars)
+.next:
+    xor ax, ax
+    mov al, [di]
+    test al, al
+    jz ok
+    cmp byte [di+1], 0
+    je .skip
+    push ax
+    lea si, [di+2]
+    call print
+    mov al, '='
+    call print_char
+    lea si, [di+2]
+.name:
+    lodsb
+    test al, al
+    jnz .name
+    call print
+    say newline
+    pop ax
+.skip:
+    add di, ax
+    jmp .next
+
+; Echo retains the original spelling if the text has unfinished quotes.
+overlay_echo_words:
+    push cx
+    push si
+    mov di, U(var_value)
+.next:
+    call shell_decode_word
+    jc .raw
+    cmp byte [si], 0
+    je .decoded
+    movsb
+    jmp .next
+.decoded:
+    mov byte [di], 0
+    pop si
+    mov si, U(var_value)
+    jmp .print
+.raw:
+    pop si
+.print:
+    call print
+    pop cx
+    test cx, cx
+    jz ok
+    say newline
+    jmp ok
+
+shell_decode_word:
+    xor dx, dx
+.read:
+    call shell_arg_byte
+    jc .done
+    jz .done
+    stosb
+    jmp .read
+.done:
+    ret
+
+shell_bad_expansion:
+    say var_expansion_error
+    mov ax, 2
+    ret
+shell_bad_assignment:
+    say var_assignment_error
+    mov ax, 2
+    ret
+shell_vars_full:
+    say var_capacity_error
+    mov ax, 1
+    ret
+shell_readonly_var:
+    say var_readonly_error
+    mov ax, 1
+    ret
+
+var_system_names dw var_home, shell_home_value, var_pwd, shell_pwd_value
+                 dw var_path, shell_path_value, var_term, shell_term_value, 0
+var_home db "HOME",0
+var_pwd db "PWD",0
+var_path db "PATH",0
+var_term db "TERM",0
+var_expansion_error db "sh: invalid or long parameter expansion",13,10,0
+var_assignment_error db "sh: expected NAME or NAME=value",13,10,0
+var_capacity_error db "sh: variable table is full",13,10,0
+var_readonly_error db "sh: read-only variable",13,10,0
+var_export db 0
+var_input times LINE_MAX+1 db 0
+var_name times LINE_MAX+1 db 0
+var_value times LINE_MAX+1 db 0

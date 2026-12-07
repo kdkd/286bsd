@@ -1,0 +1,28 @@
+LS(1)                     286BSD Commands                     LS(1)
+
+NAME
+     ls - list directory contents
+
+SYNOPSIS
+     ls [-1ACFSadlrt] [path]
+
+DESCRIPTION
+     List a file, a directory's contents, or the current directory when
+     no path is given. Names are sorted as ASCII. Output to a terminal
+     uses columns. Pipes and redirected output use one name per line.
+     A directory too large for the sort buffer appears in storage order.
+
+     -1   Print one entry per line.
+     -A   Include dotfiles except '.' and '..'. This is the root default.
+     -C   Print in columns.
+     -F   Mark directories with / and known executables with *.
+     -S   Sort by size, largest first.
+     -a   Include dotfiles as well as '.' and '..'.
+     -d   Print the directory itself as an entry.
+     -l   Print the mode, size in bytes, and available modification time.
+     -r   Reverse the selected sort order.
+     -t   Sort by modification time, most recent first. Entries without
+          timestamps follow dated entries.
+
+SEE ALSO
+     browse(1), find(1), stat(1)

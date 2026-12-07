@@ -1,0 +1,212 @@
+%ifdef CF_COMMAND_OVERLAYS
+overlay_man:
+%else
+cmd_man:
+%endif
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [si], '-k'
+    je .keyword
+    cmp word [si], '-f'
+    je .name
+    mov byte [U(man_section)], '1'
+    mov byte [U(man_explicit)], 0
+    mov al, [si]
+    cmp al, '1'
+    jb .topic
+    cmp al, '9'
+    ja .topic
+    cmp byte [si+1], ' '
+    jne .topic
+    mov [U(man_section)], al
+    inc byte [U(man_explicit)]
+    add si, 2
+    call skip_spaces
+%else
+    cmp word [si], '1 '
+    jne .topic
+    add si, 2
+    call skip_spaces
+%endif
+.topic:
+%ifndef CF_ROOT
+    mov di, U(man_topic_cc)
+    call same
+    jne .shell
+    say man_cc
+    jmp ok
+.shell:
+    mov di, U(man_topic_sh)
+    call same
+    jne .intro
+    say man_sh
+    jmp ok
+.intro:
+    mov di, U(man_topic_intro)
+    call same
+    jne .reference
+    say man_intro
+    jmp ok
+.reference:
+%endif
+    cmp byte [si], 0
+    je .missing
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(man_section)], '1'
+    jne .dup_section
+    mov di, U(man_topic_apropos)
+    call same
+    je .man_alias
+    mov di, U(man_topic_whatis)
+    call same
+    jne .dup_section
+.man_alias:
+    mov si, U(man_topic_man)
+    jmp .build_path
+.dup_section:
+    cmp byte [U(man_explicit)], 0
+    je .alias
+    cmp byte [U(man_section)], '2'
+    jne .build_path
+.alias:
+    mov di, U(man_topic_dup2)
+    call same
+    jne .build_path
+    mov si, U(man_topic_dup)
+    mov byte [U(man_section)], '2'
+.build_path:
+%endif
+    push si
+    mov si, U(man_directory)
+    mov di, U(man_path)
+    call copy_string
+    dec di
+%ifdef CF_COMMAND_OVERLAYS
+    mov al, [U(man_section)]
+    mov [di-2], al
+%endif
+    pop si
+.topic_byte:
+    lodsb
+    test al, al
+    jz .suffix
+    cmp al, '/'
+    je .missing
+    cmp al, ' '
+    je .missing
+    cmp di, U(man_path)+FILE_NAME-3
+    jae .missing
+    stosb
+    jmp .topic_byte
+.suffix:
+    mov ax, '.1'
+%ifdef CF_COMMAND_OVERLAYS
+    mov ah, [U(man_section)]
+    mov [U(man_suffix)], di
+%endif
+    stosw
+    mov byte [di], 0
+.search:
+    mov si, U(man_path)
+%ifdef CF_ROOT
+    call lookup_system
+    jnc cmd_more
+%endif
+    call source_find
+%ifdef CF_COMMAND_OVERLAYS
+    jc .next_section
+%else
+    jc .missing
+%endif
+    say man_reference
+    mov si, U(man_path)
+    jmp cmd_more
+%ifdef CF_COMMAND_OVERLAYS
+.next_section:
+    cmp byte [U(man_explicit)], 0
+    jne .missing
+    inc byte [U(man_section)]
+    mov al, [U(man_section)]
+    cmp al, '9'
+    ja .missing
+    mov [U(man_path)+man_section_offset], al
+    mov di, [U(man_suffix)]
+    mov [di+1], al
+    jmp .search
+.keyword:
+    mov al, GREP_INSENSITIVE
+    jmp .index
+.name:
+    mov al, GREP_INSENSITIVE | GREP_NAME
+.index:
+    cmp byte [si+2], ' '
+    jne .usage
+    add si, 2
+    call skip_spaces
+.query:
+    push ax
+    call shell_path_word
+    pop ax
+    jc .usage
+    cmp byte [si], 0
+    jne .usage
+    or al, GREP_MANUAL
+    mov [U(grep_flags)], al
+    mov [U(search_term)], dx
+    mov si, U(man_index)
+    jmp overlay_grep.file
+.usage:
+    say man_query_usage
+    mov ax, 2
+    ret
+%endif
+.missing:
+    say man_missing
+    mov ax, 1
+    ret
+
+%ifdef CF_COMMAND_OVERLAYS
+overlay_apropos:
+    mov al, GREP_INSENSITIVE
+    jmp overlay_man.query
+
+overlay_whatis:
+    mov al, GREP_INSENSITIVE | GREP_NAME
+    jmp overlay_man.query
+%endif
+
+%macro manual_data 0
+%ifndef CF_ROOT
+man_topic_cc db "cc",0
+man_topic_sh db "sh",0
+man_topic_intro db "intro",0
+man_cc db "CC(1)  286BSD General Commands",13,10
+       db "cc [-o PATH] FILE.c builds native i286 code. It supports int locals,",13,10
+       db "argc and argv, if, while, for (;;), and return. Library calls include",13,10
+       db "puts, putchar, getchar, atoi, and strlen. Headers live in /usr/include.",13,10,0
+man_sh db "SH(1)  286BSD General Commands",13,10
+       db "File commands include cd pwd ls cat mkdir write append rm cp mv.",13,10
+       db "jobs lists children. Use fg, bg, stop, kill, and wait with a PID.",13,10
+       db "Pipes and redirection: ls /bin | grep sh; echo hello > /tmp/file.",13,10,0
+man_intro db "INTRO(1)  286BSD General Commands",13,10
+          db "Browse /bin, /sbin, /usr/bin and /etc. See also man sh and man cc.",13,10,0
+%endif
+man_missing db "No manual entry",13,10,0
+man_reference db "FreeBSD 2.2.8 reference page",13,10,13,10,0
+man_directory db "/usr/share/man/man"
+man_section_offset equ $-man_directory
+              db "1/",0
+%ifdef CF_COMMAND_OVERLAYS
+man_index db "/usr/share/man/whatis",0
+man_topic_man db "man",0
+man_topic_apropos db "apropos",0
+man_topic_whatis db "whatis",0
+man_topic_dup db "dup",0
+man_topic_dup2 db "dup2",0
+man_no_match db "No matching manual entries",13,10,0
+man_query_usage db "usage: man [-f NAME | -k KEYWORD | [SECTION] PAGE]",13,10
+                db "       apropos KEYWORD | whatis NAME",13,10,0
+man_section db '1'
+man_explicit db 0
+man_suffix dw 0
+%endif
+%endmacro

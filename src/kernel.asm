@@ -1,0 +1,1611 @@
+cpu 286
+bits 16
+org 0x100
+%include "abi.inc"
+%include "path.inc"
+%ifndef SHELL_INCLUDE
+    %define SHELL_INCLUDE "shell-net.inc"
+%endif
+%include SHELL_INCLUDE
+
+%define KC 0x08
+%define KD 0x10
+%define VIDEO 0x18
+%define TSS 0x20
+%define FIRST_LDT 0x28
+%define USER_CODE 0x0f
+%define USER_DATA 0x17
+%define FIRST_ALIAS (FIRST_LDT+8*PROC_COUNT)
+%define TEMPLATE_SEG (FIRST_ALIAS+8*PROC_COUNT)
+%define STORE_SEG (TEMPLATE_SEG+8)
+%define STACK_SEG (STORE_SEG+8)
+%define BUILD_DST (STACK_SEG+8)
+%define BUILD_SRC (BUILD_DST+8)
+%define NETBUF_SEG (BUILD_SRC+8)
+%define DOS_STAGE_SEG (NETBUF_SEG+8)
+%define BUILD_LABELS (DOS_STAGE_SEG+8)
+%define DOS_TREE_SEG (BUILD_LABELS+8)
+%define DOS_TREE2_SEG (DOS_TREE_SEG+8)
+%define VIDEO_OTHER (DOS_TREE2_SEG+8)
+%ifdef CF_COMMAND_OVERLAYS
+    %ifdef NO_NIC
+        %define VIDEO_PIXELS (VIDEO_OTHER+8*(TTY_COUNT-1))
+    %else
+        %define VIDEO_PIXELS VIDEO_OTHER
+    %endif
+%endif
+%define DOS_STAGE_BYTES 0xff00
+%define KSTACK_SIZE 384
+%define STACK_TOP (PROC_COUNT*KSTACK_SIZE+768)
+%define STACK_BOOKKEEPING (STACK_TOP+(SYSCALL+1)*8)
+%define TTY_FEED_OFFSET (STACK_BOOKKEEPING+TCP_BUFFER_SLOTS*TCP_SESSION_SIZE)
+%ifdef CF_COMMAND_OVERLAYS
+    %define TTY_FEED_FIRST 0
+%else
+    %define TTY_FEED_FIRST TTY_COUNT
+%endif
+%define LOGIN_HISTORY_OFFSET (TTY_FEED_OFFSET+(PROC_COUNT-TTY_FEED_FIRST)*TTY_FEED_BYTES)
+%define SESSION_COMMAND_OFFSET (LOGIN_HISTORY_OFFSET+LOGIN_HISTORY_COUNT*LOGIN_HISTORY_BYTES)
+%ifdef CF_COMMAND_OVERLAYS
+    %define WORKER_COMMAND_BYTES 16
+    %define WORKER_COMMAND_OFFSET (SESSION_COMMAND_OFFSET+TTY_COUNT*(COMMAND_CHARS+1))
+    %define TOP_SEEN_OFFSET (WORKER_COMMAND_OFFSET+(PROC_COUNT-TTY_COUNT)*WORKER_COMMAND_BYTES)
+    %define TOP_STATES_OFFSET (TOP_SEEN_OFFSET+2*PROC_COUNT)
+    %define BOOT_MESSAGES_OFFSET (TOP_STATES_OFFSET+2*PROC_VT_PARKED)
+%else
+    %define TOP_SEEN_OFFSET (SESSION_COMMAND_OFFSET+TTY_COUNT*(COMMAND_CHARS+1))
+    %define BOOT_MESSAGES_OFFSET (TOP_SEEN_OFFSET+2*PROC_COUNT)
+%endif
+%define PROCESS_TICKS_OFFSET (BOOT_MESSAGES_OFFSET+2*BOOT_MESSAGE_COUNT)
+%ifdef CF_COMMAND_OVERLAYS
+    %define PROCESS_TICKS_HIGH (PROCESS_TICKS_OFFSET+2*PROC_COUNT)
+    %define PROCESS_SAMPLE_OFFSET (PROCESS_TICKS_HIGH+2*PROC_COUNT)
+%else
+    %define PROCESS_SAMPLE_OFFSET (PROCESS_TICKS_OFFSET+2*PROC_COUNT)
+%endif
+%define PROCESS_PERCENT_OFFSET (PROCESS_SAMPLE_OFFSET+2*PROC_COUNT)
+%define TFTPC_NAME_OFFSET (PROCESS_PERCENT_OFFSET+2*PROC_COUNT)
+%ifdef NO_NIC
+    %define VFS_STATE_OFFSET TFTPC_NAME_OFFSET
+%else
+    %define DNS_NAME_OFFSET (TFTPC_NAME_OFFSET+FILE_NAME)
+    %define FTP_UPLOAD_PATH (DNS_NAME_OFFSET+DNS_NAME_BYTES)
+    %define FTP_LINE_OFFSET (FTP_UPLOAD_PATH+FILE_NAME)
+    %define VFS_STATE_OFFSET (FTP_LINE_OFFSET+FTP_LINE+1)
+%endif
+%ifdef CF_COMMAND_OVERLAYS
+    %define VFS_STATE_BYTES (FILE_NAME+VFS_STORAGE_FDS*2)
+    %define VFS_DESC_COUNT ((PROC_COUNT-TTY_COUNT)*VFS_STORAGE_FDS)
+    %define VFS_DESC_REFS VFS_FD_BYTES
+    %define VFS_DESC_BYTES (VFS_FD_BYTES+2)
+    %define VFS_DESC_BASE (VFS_STATE_OFFSET+(PROC_COUNT-TTY_COUNT)*VFS_STATE_BYTES)
+    %define RAM_OBJECTS (VFS_DESC_BASE+VFS_DESC_COUNT*VFS_DESC_BYTES)
+%else
+    %define VFS_STATE_BYTES (FILE_NAME+VFS_STORAGE_FDS*VFS_FD_BYTES)
+    %define RAM_OBJECTS (VFS_STATE_OFFSET+(PROC_COUNT-TTY_COUNT)*VFS_STATE_BYTES)
+%endif
+%define SWAP_TRANSFER_MASK (RAM_OBJECTS+VFS_OBJECTS*RAM_OBJECT_BYTES)
+%ifdef CF_ROOT
+    %define SPOOL_REFS (SWAP_TRANSFER_MASK+2)
+    %define FAT_PATH (SPOOL_REFS+SPOOL_WIDE_GROUPS*8-1)
+    %define SPOOL_STATE_END (FAT_PATH+FILE_NAME)
+%else
+    %define SPOOL_STATE_END (SWAP_TRANSFER_MASK+2)
+%endif
+%ifdef CF_EXTENDED_IO
+    %define TEXT_STATE_BYTES (2*(PROC_COUNT-TTY_COUNT))
+    %define EXEC_SPOOL SPOOL_STATE_END
+    %define SWAP_TEXT_FLAGS (EXEC_SPOOL+TEXT_STATE_BYTES)
+    %define SWAP_TEXT_SUM (SWAP_TEXT_FLAGS+TEXT_STATE_BYTES)
+    %define SPOOL_CAPTURE_RECORD (SWAP_TEXT_SUM+TEXT_STATE_BYTES)
+    %define SPOOL_CAPTURE_POS (SPOOL_CAPTURE_RECORD+2*TTY_COUNT)
+    %define TEXT_STATE_END (SPOOL_CAPTURE_POS+2*TTY_COUNT)
+%else
+    %define TEXT_STATE_END SPOOL_STATE_END
+%endif
+%ifdef CF_VT_SWAP
+    %define VT_BITMAP_BYTES ((CF_VT_SWAP_SECTORS+7)/8)
+    %define VT_BITMAPS TEXT_STATE_END
+    %define STACK_CLEAR_END (VT_BITMAPS+(TTY_COUNT-1)*VT_BITMAP_BYTES)
+%else
+    %define STACK_CLEAR_END TEXT_STATE_END
+%endif
+%ifdef CF_COMMAND_OVERLAYS
+    %define CF_FILE_EXTENT_BYTES 6
+    %define CF_FILE_EXTENTS 256
+    %define CF_FILE_MAP STACK_CLEAR_END
+    %define LDT_STORAGE ((CF_FILE_MAP+CF_FILE_EXTENTS*CF_FILE_EXTENT_BYTES+7)&~7)
+%else
+    %define LDT_STORAGE ((STACK_CLEAR_END+7)&~7)
+%endif
+%define STACK_REGION (LDT_STORAGE+24*PROC_COUNT)
+%define PROCESS_PARAS (SHELL_BANKS*(USER_BYTES/16)+WORKER_BANKS*(WORKER_BYTES/16))
+%define PROCESS_KIB (PROCESS_PARAS/64)
+
+%define F_DI 0
+%define F_SI 2
+%define F_BP 4
+%define F_BX 8
+%define F_DX 10
+%define F_CX 12
+%define F_AX 14
+%define F_ES 16
+%define F_DS 18
+%define F_IP 20
+%define F_CS 22
+%define F_FLAGS 24
+%define F_SP 26
+%define F_SS 28
+%define FRAME_SIZE 30
+
+entry:
+    jmp near start
+%include "rootfs/usr/src/sys/i286/clock.s"
+    times CLOCK_MODULE_BYTES-($-clock_module) db 0x90
+
+start:
+    push cs
+    pop ds
+    smsw ax
+    test al, 1
+    jnz wrong_mode
+    call probe_extended
+    push ax
+    push dx
+    mov bx, CORE_PARAS
+    test dx, dx
+    jnz .template
+    add bx, PROCESS_PARAS
+.template:
+    mov ax, [2]                 ; DOS PSP end of allocated block
+    mov dx, cs
+    sub ax, dx
+    mov cx, bx
+    add cx, (TEMPLATE_BYTES+15)/16+(STORE_BYTES+15)/16+(STACK_REGION+15)/16
+%if NETBUF_BYTES
+    push bx
+    mov bx, sp
+    cmp word [ss:bx+2], 0     ; saved high-arena flag
+    pop bx
+    jne .enough
+    add cx, (NETBUF_BYTES+15)/16
+.enough:
+%endif
+    cmp ax, cx
+    jb too_small
+
+    ; The template may span the DOS loader's original stack address.
+    ; Move to the reserved kernel stack before copying the template.
+    pop dx
+    pop bp
+    mov ax, cs
+    add ax, bx
+    add ax, (TEMPLATE_BYTES+15)/16+(STORE_BYTES+15)/16
+    mov ss, ax
+    mov sp, STACK_TOP
+
+    ; Preserve the writable image prefix before the loader patches it.
+    mov ax, cs
+    add ax, bx
+    mov es, ax
+    mov si, 0x100
+    xor di, di
+    mov cx, TEMPLATE_BYTES
+    cld
+    rep movsb
+    mov [template_real], ax
+    mov [boot_high], dx
+    mov [boot_extended], bp
+
+    int 0x12
+    mov [cs:boot_kib], ax
+    mov ax, 3
+    int 0x10
+    push cs
+    pop ds
+    push cs
+    pop es
+    cld
+    xor ax, ax
+    mov di, bss_start
+    mov cx, memory_end-bss_start
+    rep stosb
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [0], 0x20cd        ; A real DOS PSP is present.
+    jne .stage
+    mov ah, 0x0d                ; Flush DOS disk buffers before raw ATA I/O.
+    int 0x21
+    push cs
+    pop ds
+    call dos_serial_options
+.stage:
+%endif
+    call dos_stage_source
+%ifdef CF_ROOT
+    call disk_stage_init
+%endif
+
+    ; Build the 24-bit linear base of this DOS segment.
+    xor dx, dx
+    mov ax, cs
+    mov cx, 4
+.base:
+    shl ax, 1
+    rcl dx, 1
+    loop .base
+    mov [load_base], ax
+    mov [load_base+2], dx
+
+    mov di, gdt+KC
+    xor bx, bx
+    call patch_base
+    add di, 8
+    call patch_base
+    mov di, gdt+TSS
+    mov bx, tss286
+    call patch_base
+
+    ; Keep the local tables with the runtime stacks, outside the COM image.
+    mov ax, ss
+    mov es, ax
+    mov di, LDT_STORAGE
+    mov dx, PROC_COUNT
+.ldt_init:
+    mov si, shell_ldt
+    cmp dx, PROC_COUNT-TTY_COUNT
+    ja .ldt_template
+    mov si, worker_ldt
+.ldt_template:
+    mov cx, 12
+    rep movsw
+    dec dx
+    jnz .ldt_init
+
+    mov ax, ss
+    mov di, gdt+FIRST_LDT
+    call stage_base
+    add ax, LDT_STORAGE
+    adc dx, 0
+    mov cx, PROC_COUNT
+.ldt_bases:
+    mov [di+2], ax
+    mov [di+4], dl
+    add di, 8
+    add ax, 24
+    adc dx, 0
+    loop .ldt_bases
+
+    mov ax, [load_base]
+    mov dx, [load_base+2]
+    add ax, (CORE_PARAS*16) & 0xffff
+    adc dx, CORE_PARAS >> 12
+    cmp word [boot_high], 0
+    je .place
+    xor ax, ax
+    mov dx, 0x10               ; physical 1 MiB, above the ISA hole
+.place:
+    mov di, LDT_STORAGE+8
+    mov si, gdt+FIRST_ALIAS
+    mov cx, PROC_COUNT
+.user_bases:
+    mov [es:di+2], ax
+    mov [es:di+4], dl
+    mov [es:di+10], ax
+    mov [es:di+12], dl
+    mov [si+2], ax
+    mov [si+4], dl
+    add di, 24
+    add si, 8
+    cmp cx, PROC_COUNT-TTY_COUNT
+    jbe .worker_base
+%ifdef CF_VT_SWAP
+    ; ttyv0 has its own arena. All auxiliary consoles share the next one.
+    cmp cx, PROC_COUNT
+    je .advance_shell
+    cmp cx, PROC_COUNT-TTY_COUNT+1
+    jne .carry
+.advance_shell:
+%endif
+    add ax, USER_BYTES
+    jmp .carry
+.worker_base:
+%ifdef CF_ROOT
+    cmp cx, PROC_COUNT-TTY_COUNT-WORKER_BANKS
+    jbe .carry
+%endif
+    add ax, WORKER_BYTES
+.carry:
+    adc dx, 0
+    loop .user_bases
+%if NETBUF_BYTES
+    cmp word [boot_high], 0
+    je .template_ptr
+    mov [gdt+NETBUF_SEG+2], ax
+    mov [gdt+NETBUF_SEG+4], dl
+.template_ptr:
+%endif
+    mov ax, [template_real]
+    xor dx, dx
+    mov cx, 4
+.template_base:
+    shl ax, 1
+    rcl dx, 1
+    loop .template_base
+    mov [si+2], ax
+    mov [si+4], dl
+    add ax, ((TEMPLATE_BYTES+15)/16)*16
+    adc dx, 0
+    mov [si+10], ax
+    mov [si+12], dl
+    add ax, ((STORE_BYTES+15)/16)*16
+    adc dx, 0
+    mov [si+18], ax
+    mov [si+20], dl
+%if NETBUF_BYTES
+    cmp word [boot_high], 0
+    jne .table_addresses
+    add ax, ((STACK_REGION+15)/16)*16
+    adc dx, 0
+    mov [gdt+NETBUF_SEG+2], ax
+    mov [gdt+NETBUF_SEG+4], dl
+.table_addresses:
+%endif
+    mov ax, [dos_stage_segment]
+    mov di, gdt+DOS_STAGE_SEG
+    call stage_base
+    mov ax, [dos_tree_segment]
+    mov di, gdt+DOS_TREE_SEG
+    call stage_base
+    mov ax, [dos_tree_segment]
+    add ax, 0x1000
+    add di, 8
+    call stage_base
+    mov ax, [load_base]
+    mov dx, [load_base+2]
+    add ax, gdt
+    adc dx, 0
+    mov [gdtr+2], ax
+    mov [gdtr+4], dx
+    mov ax, ss
+    xor dx, dx
+    mov cx, 4
+.interrupt_base:
+    shl ax, 1
+    rcl dx, 1
+    loop .interrupt_base
+    add ax, STACK_TOP
+    adc dx, 0
+    mov [idtr+2], ax
+    mov [idtr+4], dx
+
+    push es
+    mov ax, ss
+    mov es, ax
+    mov di, STACK_TOP
+    mov cx, SYSCALL+1
+    mov ax, exception
+    mov bx, 0x8600             ; present 286 interrupt gate
+    mov dx, KC
+.fill_idt:
+    stosw
+    xchg ax, dx
+    stosw
+    xchg ax, dx
+    xchg ax, bx
+    stosw
+    xchg ax, bx
+    add di, 2
+    loop .fill_idt
+    mov word [es:STACK_TOP+0x20*8], timer
+    mov word [es:STACK_TOP+SYSCALL*8], syscall
+    mov byte [es:STACK_TOP+SYSCALL*8+5], 0xe6
+    pop es
+
+    cli
+    lgdt [gdtr]
+    lidt [idtr]
+    mov ax, 1
+    lmsw ax
+    jmp KC:protected
+
+wrong_mode:
+    mov dx, mode_error
+    jmp loader_error
+too_small:
+    mov dx, mem_error
+loader_error:
+    mov ah, 9
+    int 0x21
+    mov ax, 0x4c01
+    int 0x21
+
+%ifdef CF_COMMAND_OVERLAYS
+; Optional /B:RATE in the DOS command tail, before entering protected mode.
+dos_serial_options:
+    mov si, 0x81
+    call .spaces
+    cmp byte [si], 13
+    je .done
+    cmp byte [si], '/'
+    jne .usage
+    mov al, [si+1]
+    and al, 0xdf
+    cmp al, 'B'
+    jne .usage
+    cmp byte [si+2], ':'
+    jne .usage
+    add si, 3
+    mov di, dos_serial_rates
+.rate:
+    cmp byte [di], 0
+    je .usage
+    mov bx, di
+    inc di
+    push si
+.compare:
+    mov al, [di]
+    inc di
+    test al, al
+    jz .matched
+    cmp al, [si]
+    jne .miss
+    inc si
+    jmp .compare
+.miss:
+    cmp byte [di], 0
+    lea di, [di+1]
+    jne .miss
+    pop si
+    jmp .rate
+.matched:
+    call .spaces
+    cmp byte [si], 13
+    pop si
+    jne .usage
+    mov [boot_serial_option], bx
+.done:
+    ret
+.spaces:
+    cmp byte [si], ' '
+    je .skip
+    cmp byte [si], 9
+    jne .end
+.skip:
+    inc si
+    jmp .spaces
+.end:
+    ret
+.usage:
+    mov dx, dos_serial_usage
+    jmp loader_error
+
+dos_serial_rates:
+    db 96,"1200",0,48,"2400",0,24,"4800",0,12,"9600",0
+    db 6,"19200",0,3,"38400",0,2,"57600",0,1,"115200",0,0
+dos_serial_usage db "Use /B:RATE with 1200, 2400, 4800, 9600, 19200, 38400, 57600 or 115200.",13,10,"$"
+%endif
+
+; FreeDOS can preload lowered source from the current directory before
+; the switch to protected mode. The test boot block has no DOS services.
+dos_stage_source:
+    cmp word [0], 0x20cd
+    jne .done
+    cmp word [boot_high], 0
+    je .done
+%ifdef CF_ROOT
+    cmp word [boot_extended], 640
+    jb .done
+%endif
+    mov ax, [template_real]
+    add ax, (TEMPLATE_BYTES+15)/16+(STORE_BYTES+15)/16+(STACK_REGION+15)/16
+    mov dx, ax
+    add dx, 0x1000
+    cmp dx, [2]
+    ja .done
+    mov [dos_stage_segment], ax
+    mov dx, dos_source_name
+    call stage_file
+    mov [dos_stage_length], ax
+    mov ax, [dos_stage_segment]
+    cmp word [dos_stage_length], 0
+    je .tree_limit
+    add ax, 0x1000
+.tree_limit:
+    mov dx, ax
+    add dx, 0x1000
+    cmp dx, [2]
+    ja .done
+    mov [dos_tree_segment], ax
+    mov dx, dos_tree_name
+    call stage_open
+    jc .done
+    mov cx, DOS_TREE_BANK_BYTES
+    call stage_read
+    mov [dos_tree_length], ax
+    cmp ax, DOS_TREE_BANK_BYTES
+    jne .tree_close
+    mov ax, [dos_tree_segment]
+    add ax, 0x1000
+    mov dx, ax
+    add dx, 0x1000
+    cmp dx, [2]
+    ja .tree_close
+    mov cx, DOS_TREE_BANK_BYTES
+    call stage_read
+    mov [dos_tree2_length], ax
+.tree_close:
+    call stage_close
+.done:
+    push cs
+    pop ds
+    push cs
+    pop es
+    cld
+    ret
+
+stage_file:
+    call stage_open
+    jc .missing
+    mov cx, DOS_STAGE_BYTES
+    call stage_read
+    jmp stage_close
+.missing:
+    xor ax, ax
+    ret
+
+; Open DS:DX while preserving the requested real-mode destination in AX.
+stage_open:
+    push ax
+    mov ax, 0x3d00
+    int 0x21
+    mov bx, ax
+    pop ax
+    ret
+
+stage_read:
+    push ds
+    push bx
+    mov ds, ax
+    xor dx, dx
+    mov ah, 0x3f
+    int 0x21
+    jnc .done
+    xor ax, ax
+.done:
+    pop bx
+    pop ds
+    ret
+
+stage_close:
+    push ax
+    mov ah, 0x3e
+    int 0x21
+    pop ax
+    ret
+
+; Populate a selector base from a real-mode segment in AX.
+stage_base:
+    xor dx, dx
+    mov cx, 4
+.shift:
+    shl ax, 1
+    rcl dx, 1
+    loop .shift
+    mov [di+2], ax
+    mov [di+4], dl
+    ret
+
+patch_base:
+    mov ax, [load_base]
+    mov dx, [load_base+2]
+    add ax, bx
+    adc dx, 0
+    mov [di+2], ax
+    mov [di+4], dl
+    ret
+
+protected:
+    mov ax, KD
+    mov ds, ax
+    mov es, ax
+    mov ax, STACK_SEG
+    mov ss, ax
+    mov sp, STACK_TOP
+    mov word [tss286+4], STACK_SEG
+    mov ax, TSS
+    ltr ax
+    mov ax, STORE_SEG
+    mov es, ax
+    xor ax, ax
+    xor di, di
+    mov cx, STORE_BYTES/2
+    rep stosw
+    mov si, store_payload
+    mov di, VFS_ROOT_OFFSET
+    call unpack_shell
+    mov ax, STACK_SEG
+    mov es, ax
+    xor ax, ax
+    mov di, STACK_BOOKKEEPING
+    mov cx, STACK_CLEAR_END-STACK_BOOKKEEPING
+    rep stosb
+    push ds
+    pop es
+
+    call swap_init
+    call console_init
+    mov si, boot_msg
+    call boot_log
+    mov si, no_serial_msg
+    cmp byte [serial_divisor], 0
+    je .serial_log
+    mov si, serial_msg
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [boot_serial_option], 0
+    je .serial_log
+    call console_serial_message
+%endif
+.serial_log:
+    call boot_log
+    call boot_memory
+    call memory_boot
+    mov si, probe_msg
+    call boot_log
+    in al, 0x64
+    mov si, keyboard_msg
+    cmp al, 0xff
+    jne .keyboard_log
+    mov si, no_keyboard_msg
+.keyboard_log:
+    call boot_log
+%ifdef NO_NIC
+    mov si, disabled_net_msg
+%else
+    call nic_init
+    mov si, no_net_msg
+    cmp byte [nic_present], 0
+    je .net_message
+    mov si, net_msg
+.net_message:
+%endif
+    call boot_log
+    cmp byte [nic_present], 0
+    je .rootfs
+    mov si, inetd_msg
+    call boot_log
+.rootfs:
+    cmp word [dos_stage_length], 0
+    je .init
+    mov si, dos_stage_msg
+    call boot_log
+.init:
+%ifdef CF_ROOT
+    call cf_root_boot
+    call boot_log
+    cmp word [0], 0x20cd
+    jne .snapshots
+    call fat_mount_primary
+    jc .snapshots
+    mov si, mount_fat
+    call boot_log
+.snapshots:
+    call disk_boot
+    call spool_boot
+%endif
+    mov si, init_msg
+    call boot_log
+    mov word [session_user], 1
+    xor bx, bx
+    call login_history_open
+    xor dx, dx
+    call init_process
+    call clock_module
+    xor bx, bx
+    jmp resume
+
+; BX is the doubled slot index. DX is the entry offset in the user image.
+init_process:
+    pusha
+    push es
+    mov es, [user_alias+bx]
+    cmp bx, 2*TTY_COUNT
+    jae .worker
+    call clear_process_memory
+%ifdef CF_SPLIT_SHELL
+    call cf_shell_restore
+%else
+    mov si, shell_packed
+    call unpack_shell
+%endif
+    jmp .frame
+.worker:
+    call restore_worker_template
+.frame:
+    mov ax, STACK_SEG
+    mov es, ax
+    mov di, [kernel_top+bx]
+    sub di, FRAME_SIZE
+    mov [saved_sp+bx], di
+    mov si, di
+    xor ax, ax
+    mov cx, FRAME_SIZE/2
+    rep stosw
+    mov word [es:si+F_CS], USER_CODE
+    mov ax, USER_DATA
+    mov [es:si+F_DS], ax
+    mov [es:si+F_ES], ax
+    mov [es:si+F_SS], ax
+    mov [es:si+F_IP], dx
+    mov word [es:si+F_FLAGS], 0x202
+    mov ax, [user_sizes+bx]
+    sub ax, 2
+    mov [es:si+F_SP], ax
+    mov word [active+bx], PROC_RUN
+    mov word [ss:PROCESS_TICKS_OFFSET+bx], 0
+%ifdef CF_COMMAND_OVERLAYS
+    mov word [ss:PROCESS_TICKS_HIGH+bx], 0
+%endif
+    mov word [ss:PROCESS_SAMPLE_OFFSET+bx], 0
+    mov word [ss:PROCESS_PERCENT_OFFSET+bx], 0
+    mov word [tty_feed_state+bx], 0
+    mov word [worker_sleeping+bx], 0
+%ifdef CF_COMMAND_OVERLAYS
+    mov word [worker_parent+bx], 0
+    mov word [worker_wait_for+bx], 0
+    mov word [worker_termsig+bx], 0
+    mov byte [vga_worker_allowed+bx], 0
+%endif
+    pop es
+    popa
+    ret
+
+clear_process_memory:
+    xor di, di
+    xor ax, ax
+    mov cx, [user_sizes+bx]
+    shr cx, 1
+    rep stosw
+    xor di, di
+    ret
+
+; ES is the worker bank, BX the process slot. Leave its trap frame alone.
+restore_worker_template:
+    call clear_process_memory
+.copy:
+    push ds
+    mov ax, STORE_SEG
+    mov ds, ax
+    mov si, VFS_WORKER_IMAGE
+    mov cx, worker_image_bytes
+    rep movsb
+    mov cx, worker_extensions_bytes
+    mov di, WORKER_EXT
+    rep movsb
+    pop ds
+    ret
+
+%macro save_context 0
+    push ds
+    push es
+    pusha
+    mov ax, KD
+    mov ds, ax
+    mov es, ax
+    cld
+    mov bx, [current]
+    mov [saved_sp+bx], sp
+%endmacro
+
+timer:
+    save_context
+    inc word [ticks]
+    inc word [ss:PROCESS_TICKS_OFFSET+bx]
+%ifdef CF_COMMAND_OVERLAYS
+    jnz .accounted
+    inc word [ss:PROCESS_TICKS_HIGH+bx]
+.accounted:
+%endif
+    call wake_sleepers
+    inc word [subseconds]
+    cmp word [subseconds], 100
+    jb .poll
+    mov word [subseconds], 0
+    inc word [uptime_seconds]
+    call sample_cpu
+%ifdef CF_ROOT
+    call disk_tick
+%endif
+.poll:
+    call net_poll
+    mov bx, [current]
+    mov al, 0x20
+    out 0x20, al
+    jmp schedule
+
+; Exceptions carry different error frames. A fault in ring 3 always arrives
+; on that process's empty kernel stack, so we can discard the entire frame.
+exception:
+    cld
+    mov ax, KD
+    mov ds, ax
+    mov es, ax
+    mov bx, [current]
+    mov ax, [kernel_top+bx]
+    sub ax, sp
+    cmp ax, 10
+    je .user_frame
+    cmp ax, 12
+    jne .fatal
+    mov bp, sp
+    test word [bp+4], 3
+    jz .fatal
+    jmp .user_fault
+.user_frame:
+    mov bp, sp
+    test word [bp+2], 3
+    jz .fatal
+.user_fault:
+    cmp bx, 2*TTY_COUNT
+    jae .capture_ready
+%ifdef CF_NATIVE_SOCKETS
+    cmp bx, [ping_owner]
+    jne .dns_fault
+    mov byte [ping_state], 0
+.dns_fault:
+    cmp bx, [dns_owner]
+    jne .fault_io
+    mov byte [dns_status], 0
+.fault_io:
+%endif
+%ifdef CF_EXTENDED_IO
+    call spool_capture_release
+%endif
+%ifdef CF_COMMAND_OVERLAYS
+    call spool_pipe_drop_input
+    call spool_stage_release
+%endif
+    mov word [capture_on+bx], 0
+.capture_ready:
+    cmp bx, 2*TTY_COUNT
+    jae .kill_worker
+%ifdef CF_COMMAND_OVERLAYS
+    test bx, bx
+    jnz .fault_message
+    call vga_restore
+.fault_message:
+%endif
+    call get_tty
+    mov si, fault_msg
+    call tty_puts
+    mov sp, STACK_TOP
+    mov dx, user_restart
+    call init_process
+    jmp schedule
+.kill_worker:
+    call vfs_close_worker
+    call swap_release
+    mov word [worker_status+bx], 126
+    mov word [active+bx], PROC_DONE
+    jmp schedule
+.fatal:
+    mov sp, STACK_TOP
+    mov si, panic_msg
+    call kputs
+    cli
+    hlt
+    jmp $
+
+syscall:
+    save_context
+    inc word [syscall_count]
+    mov bp, sp
+    mov ax, [bp+F_AX]
+    cmp ax, SYS_LAST_CALL
+    ja .invalid
+    shl ax, 1
+    mov si, ax
+    jmp [sysvec+si]
+.invalid:
+    mov ax, -1
+    jmp sys_return
+%ifdef CF_COMMAND_OVERLAYS
+.retry:
+    ; Poll again at the next timer tick with the original syscall registers.
+    sub word [bp+F_IP], 2
+    mov bx, [current]
+    mov ax, [ticks]
+    inc ax
+    mov [worker_deadline+bx], ax
+    jmp worker_suspend
+%endif
+.write:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp bx, 2*TTY_COUNT
+    jb .terminal_write
+    mov si, 1
+    call vfs_stdio_handle
+    cmp word [ss:di], 0
+    je .terminal_write
+    mov cx, [bp+F_BX]
+    cmp cx, 255
+    ja .invalid
+    call vfs_user_span
+    jc .invalid
+    call vfs_descriptor_number
+    jc .invalid
+    jmp proc_fd_write.opened
+.terminal_write:
+%endif
+    mov ax, [bp+F_BX]
+.write_buffer:
+    call get_tty
+    cmp ax, 255
+    ja .invalid
+    mov si, [bp+F_DX]
+    mov cx, si
+    add cx, ax
+    jc .invalid
+    cmp cx, [user_sizes+bx]
+    ja .invalid
+    mov es, [user_alias+bx]
+    mov cx, ax
+    xor di, di
+    mov bx, tty_putchar
+    cmp word [bp+F_AX], SYS_FD_WRITE
+    jne .copy_output
+    cmp word [bp+F_BX], 2
+    jne .copy_output
+%ifdef CF_COMMAND_OVERLAYS
+    mov di, dx
+    shl di, 1
+    cmp byte [capture_stderr+di], 0
+    mov di, 0
+    jne .copy_output
+%endif
+    mov bx, tty_direct_putchar
+.copy_output:
+    jcxz .written
+    es lodsb
+    call bx
+    jc .written
+    inc di
+    loop .copy_output
+.written:
+    mov ax, di
+    jmp sys_return
+.read:
+    cmp bx, 2*TTY_COUNT
+    jae proc_tty_read
+%ifdef CF_COMMAND_OVERLAYS
+    call tty_take_byte
+    jnc .read_activity
+    jmp .read_terminal
+.tty_break:
+    cmp bx, 2*TTY_COUNT
+    jae .invalid
+    mov ax, [tty_feed_state+bx]
+    inc ah
+    and ah, TTY_FEED_BYTES-1
+    cmp ah, al
+    je .read_empty
+.read_terminal:
+%endif
+    call get_tty
+%ifndef NO_NIC
+    or dl, dl
+    jnz .net_input
+%endif
+    call console_getchar
+%ifdef CF_VT_SWAP
+    mov bx, [current]
+    cmp word [active+bx], PROC_VT_PARKED
+    jne .read_local
+    mov word [bp+F_AX], 0
+    jmp schedule
+.read_local:
+%endif
+%ifndef NO_NIC
+    jmp .read_done
+.net_input:
+    call net_getchar
+.read_done:
+%endif
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [bp+F_AX], SYS_TTY_BREAK
+    je .read_break
+.read_activity:
+%endif
+    test al, al
+    jz sys_return
+    mov bx, [current]
+    and bx, 2*TTY_COUNT-2
+    mov dx, [uptime_seconds]
+    mov [session_input+bx], dx
+    jmp sys_return
+%ifdef CF_COMMAND_OVERLAYS
+.read_break:
+    test al, al
+    jz .read_empty
+    mov bx, [current]
+    cmp al, 3
+    je .interrupt
+    mov dl, al
+    call tty_queue_byte
+.read_empty:
+    xor ax, ax
+    jmp sys_return
+.interrupt:
+    mov word [tty_feed_state+bx], 0
+    jmp .read_activity
+%endif
+.tty:
+    call get_tty
+    mov ax, dx
+    jmp sys_return
+.logout:
+    cmp bx, 2
+    jb .invalid
+    cmp bx, 2*TTY_COUNT
+    jae .invalid
+%ifndef NO_NIC
+    call get_tty
+    call net_close_tty
+%endif
+    call drop_session
+%ifdef NO_NIC
+    xor dx, dx
+    call init_process
+%endif
+    jmp schedule
+.uptime:
+    mov ax, [uptime_seconds]
+    jmp sys_return
+.fault:
+    cmp bx, 2*TTY_COUNT
+    jae .invalid
+    mov word [bp+F_IP], fault_image
+    xor ax, ax
+    jmp sys_return
+
+
+sys_return:
+    mov [bp+F_AX], ax
+    mov bx, [current]
+    jmp resume
+
+schedule:
+    add bx, 2
+    cmp bx, 2*PROC_COUNT
+    jb .check
+    xor bx, bx
+.check:
+    cmp word [active+bx], PROC_RUN
+    jne schedule
+resume:
+    cmp bx, [current]
+    je .same
+    inc word [switch_count]
+.same:
+    mov [current], bx
+    mov ax, [kernel_top+bx]
+    mov [tss286+2], ax
+    mov ax, bx
+    shl ax, 2
+    add ax, FIRST_LDT
+    lldt ax
+    mov sp, [saved_sp+bx]
+    popa
+    pop es
+    pop ds
+    iret
+
+get_tty:
+    mov dx, bx
+    and dx, 2*TTY_COUNT-2
+    shr dx, 1
+    ret
+
+; AL byte and DL tty, with carry set on output backpressure.
+tty_putchar:
+    push bx
+    xor bh, bh
+    mov bl, dl
+    shl bx, 1
+    cmp word [capture_on+bx], 0
+    jne capture_byte
+    pop bx
+tty_direct_putchar:
+%ifdef NO_NIC
+    call console_tty_putchar
+%else
+    or dl, dl
+    jnz net_putchar
+    call console_putchar
+%endif
+    clc
+    ret
+
+tty_puts:
+    push ax
+.next:
+    lodsb
+    or al, al
+    jz .done
+    call tty_putchar
+    jnc .next
+.done:
+    pop ax
+    ret
+
+; Expand the build-time shell and root payload into the new shell's arena.
+; DS:SI is the compiled stream and ES:DI is its destination.
+unpack_shell:
+.next:
+    lodsb
+    test al, al
+    jz .done
+    js .long
+    cmp al, 0x40
+    jae .short
+    cmp al, 0x20
+    jae .near
+    xor ah, ah
+    mov cx, ax
+    rep movsb
+    jmp .next
+.near:
+    and ax, 0x1f
+    mov cx, ax
+    add cx, 3
+    lodsb
+    inc ax
+    jmp .match
+.short:
+    mov cl, al
+    and cx, 7
+    add cx, 3
+    and al, 0x3f
+    shr al, 3
+    mov ah, al
+    lodsb
+    inc ax
+    jmp .match
+.long:
+    and ax, 0x7f
+    mov cx, ax
+    add cx, 3
+    lodsw
+.match:
+    push si
+    mov si, di
+    sub si, ax
+    push ds
+    push es
+    pop ds
+    rep movsb
+    pop ds
+    pop si
+    jmp .next
+.done:
+    ret
+
+kputs:
+    lodsb
+    test al, al
+    jz .done
+    call console_putchar
+    jmp kputs
+.done:
+    ret
+
+sysvec:
+    dw syscall.write, syscall.read, schedule, proc_ps
+    dw syscall.tty, proc_spin, proc_kill, syscall.logout
+    dw syscall.uptime, syscall.fault, proc_exec, proc_wait, proc_exit
+    dw proc_jobs, proc_jobctl, proc_who, proc_login, proc_dmesg, proc_ifconfig
+    dw proc_netstat, proc_identity, proc_logger, proc_syslog, proc_ping, proc_arp
+    dw proc_tmp_read, proc_tmp_commit, proc_capture, proc_sleep_spawn, proc_sleep_poll
+    dw proc_top, proc_w, proc_activity, proc_users, proc_ticks, proc_clock
+    dw proc_kernel_link, proc_kernel_read, proc_kernel_size
+    dw proc_vmstat, proc_clear, proc_meminfo, proc_termsize, proc_termname, proc_swapctl
+    dw proc_boot_assemble, proc_boot_size, proc_boot_read
+    dw proc_src_mount, proc_src_entry, proc_src_read, proc_diskctl, proc_dns
+    dw proc_tty_feed
+    dw proc_last, proc_serial, proc_home_io
+    dw proc_dhcp, proc_sleep_block, proc_reboot, proc_tftp_get, proc_getid
+    dw proc_sync
+    dw proc_root_read
+    dw proc_fd_open, proc_fd_read, proc_fd_write, proc_fd_close
+    dw proc_isatty, proc_ioctl
+    dw proc_fd_seek, proc_fd_truncate
+%ifdef CF_ROOT
+    dw proc_fat_mount, proc_fat_lookup, proc_fat_sector
+    dw proc_spool_directory, proc_spool_read
+%endif
+%ifdef CF_EXTENDED_IO
+    dw proc_chdir, proc_getcwd, proc_stat, proc_fstat
+%ifdef CF_COMMAND_OVERLAYS
+    dw proc_shell_overlay
+%else
+    dw syscall.invalid
+%endif
+    dw proc_unlink, proc_mkdir, proc_rmdir
+%endif
+%ifdef CF_COMMAND_OVERLAYS
+    dw proc_gettimeofday, proc_getdirentries
+%endif
+%ifdef CF_NATIVE_SOCKETS
+    dw proc_udp_socket, proc_udp_bind, proc_udp_send, proc_udp_recv
+    dw proc_tcp_connect
+    dw proc_poll
+    dw proc_tcp_shutdown
+    dw proc_tcp_listen, proc_tcp_accept
+    dw proc_inetd
+%elifdef CF_COMMAND_OVERLAYS
+    times SYS_INETD-SYS_GETDIRENTRIES dw syscall.invalid
+%endif
+%ifdef CF_COMMAND_OVERLAYS
+    dw proc_setclock, proc_rename, proc_execl, proc_dup, proc_dup2
+    dw proc_fork, proc_waitpid, proc_pipe, proc_rtcget
+%endif
+%ifdef CF_NATIVE_SOCKETS
+    dw proc_resolve
+%elifdef CF_COMMAND_OVERLAYS
+    dw syscall.invalid
+%endif
+%ifdef CF_COMMAND_OVERLAYS
+    dw proc_fat_next
+    dw proc_vga
+    dw syscall.tty_break
+%endif
+fault_msg db 13,10,"kernel: user task faulted; restarting session shell",13,10,0
+panic_msg db 13,10,"panic: unexpected kernel trap",13,10,0
+mode_error db "Use real-mode DOS without EMM386/JEMM.",13,10,"$"
+mem_error db "286BSD needs more conventional memory.",13,10,"$"
+boot_msg db "286BSD ",BSD_RELEASE," (AT) #0",13,10
+         db "cpu0: 80286 instruction set, protected mode",13,10
+         db "kernel: 16-bit interrupt gates, PIT scheduler, ring-3 processes",13,10
+         db "vt0: VGA text console",13,10,0
+serial_msg db "sio0: COM1 at 0x3f8, "
+serial_msg_default db "115200"
+serial_msg_suffix db " baud, 8N1",13,10,0
+serial_msg_end:
+no_serial_msg db "sio0: no UART at 0x3f8",13,10,0
+dos_stage_msg db "dos0: preloaded 286SRC.NSK",13,10,0
+probe_msg db "isa0: ISA bus",13,10
+          db "atpic0: cascaded 8259 PIC at 0x20 and 0xa0",13,10
+          db "attimer0: 8254 PIT at 0x40, IRQ 0, 100 Hz",13,10
+          db "proc: 4 shells and 8 worker slots",13,10,0
+keyboard_msg db "atkbdc0: AT keyboard controller at 0x60 and 0x64",13,10,0
+no_keyboard_msg db "atkbdc0: no response at 0x64",13,10,0
+boot_kib dw 0
+boot_extended dw 0
+boot_high dw 0
+template_real dw 0
+memory_boot_msg db "extended memory = "
+memory_digits db "00000 KiB (BIOS, 24-bit address limit)",13,10,0
+memory_low_msg db "vm0: process arenas in conventional memory",13,10,0
+memory_high_msg db "vm0: process arenas mapped above 1 MiB",13,10,0
+boot_memory_msg db "real memory  = "
+boot_memory_digits db "000 KiB conventional (BIOS)",13,10,0
+init_msg:
+%ifndef CF_ROOT
+    db "rootfs: embedded read-only system tree; RAM mounted on /tmp",13,10
+%endif
+         db "init: starting /bin/sh on ttyv0",13,10,0
+%ifndef IP_LAST
+    %define IP_LAST 15
+%endif
+%defstr IP_TEXT IP_LAST
+net_msg db "ne0: NE2000 at 0x300, IPv4 10.0.2.",IP_TEXT,", telnet port 23",13,10,0
+no_net_msg db "ne0: no NE2000 at 0x300",13,10,0
+disabled_net_msg db "ne0: disabled for this build",13,10,0
+dos_source_name db "286SRC.NSK",0
+dos_tree_name db "286TREE.NSK",0
+inetd_msg db "inetd: ftp/tcp 21, telnet/tcp 23, tftp/udp 69",13,10,0
+
+align 8, db 0
+gdt:
+    dq 0
+    dw 0xffff,0,0x9a00,0
+    dw 0xffff,0,0x9200,0
+    dw 3999,0x8000,0x920b,0
+    dw 43,0,0x8100,0
+%rep PROC_COUNT
+    dw 23,0,0x8200,0
+%endrep
+%rep TTY_COUNT
+    dw USER_BYTES-1,0,0x9200,0
+%endrep
+%rep PROC_COUNT-TTY_COUNT
+    dw WORKER_BYTES-1,0,0x9200,0
+%endrep
+    dw TEMPLATE_BYTES-1,0,0x9000,0
+    dw STORE_BYTES-1,0,0x9200,0
+    dw STACK_REGION-1,0,0x9200,0
+    dw 0xffff,0,0x9218,0       ; 64 KiB assembler output at 0x180000
+    dw 0xffff,0,0x9219,0       ; 64 KiB lowered source at 0x190000
+%if NETBUF_BYTES
+    dw NETBUF_BYTES-1,0,0x9200,0
+%else
+    dq 0                       ; unused packet buffers in the AT build
+%endif
+    dw 0xffff,0,0x9200,0       ; optional DOS-staged assembler input
+    dw 0x1fff,0xe000,0x9217,0  ; labels at 0x17e000, below the output bank
+    dw 0xffff,0,0x9200,0      ; optional DOS-staged source tree
+    dw 0xffff,0,0x9200,0      ; continuation of the DOS source tree
+%ifdef NO_NIC
+%assign VT_PAGE 1
+%rep TTY_COUNT-1
+    dw 3999,0x8000+VT_PAGE*4096,0x920b,0
+%assign VT_PAGE VT_PAGE+1
+%endrep
+%endif
+%ifdef CF_COMMAND_OVERLAYS
+    dw 0xffff,0,0x920a,0        ; VGA graphics aperture at 0xa0000
+%endif
+gdt_end:
+shell_ldt:
+    dq 0
+    dw USER_BYTES-1,0,0xfa00,0
+    dw USER_BYTES-1,0,0xf200,0
+worker_ldt:
+    dq 0
+    dw WORKER_BYTES-1,0,0xfa00,0
+    dw WORKER_BYTES-1,0,0xf200,0
+gdtr dw gdt_end-gdt-1,0,0
+idtr dw (SYSCALL+1)*8-1,0,0
+
+user_alias:
+%assign SLOT 0
+%rep PROC_COUNT
+    dw FIRST_ALIAS + 8*SLOT
+%assign SLOT SLOT+1
+%endrep
+kernel_top:
+%assign SLOT 1
+%rep PROC_COUNT
+    dw SLOT*KSTACK_SIZE
+%assign SLOT SLOT+1
+%endrep
+
+user_sizes:
+    times TTY_COUNT dw USER_BYTES
+    times PROC_COUNT-TTY_COUNT dw WORKER_BYTES
+
+; All locations in the linked COM that can change at runtime are above
+; this boundary. Keep the NIC station address beside its IPv4 address.
+mac: times 6 db 0
+local_ip db 10,0,2,IP_LAST
+gateway_ip db 10,0,2,2
+resolver_ip db 10,0,2,3
+%ifdef CF_NETMASK
+local_mask db 255,255,255,0
+local_prefix db 24
+%endif
+template_end:
+TEMPLATE_BYTES equ template_end-entry
+
+%include "memory.inc"
+%include "console.inc"
+%ifdef CF_COMMAND_OVERLAYS
+%include "vga-graphics.inc"
+%include "ps2-mouse.inc"
+%endif
+%include "ansi.inc"
+%include "net.inc"
+%ifdef CF_NETMASK
+%include "net-mask.inc"
+%endif
+%include "telnet.inc"
+%include "ftp.inc"
+%ifdef CF_HTTP
+%include "http.inc"
+%endif
+%include "tftp.inc"
+%include "tftp-client.inc"
+%ifdef CF_NATIVE_SOCKETS
+%include "udp-user.inc"
+%include "tcp-user.inc"
+%include "tcp-listen.inc"
+%include "poll.inc"
+%include "inetd.inc"
+%endif
+%include "dns.inc"
+%include "dhcp.inc"
+%include "icmp.inc"
+%ifdef CF_DHCP_LEASE
+%include "dhcp-lease.inc"
+%endif
+%include "proc.inc"
+%ifdef CF_COMMAND_OVERLAYS
+%include "exec-replace.inc"
+%include "fork.inc"
+%include "pipe.inc"
+%endif
+%include "accounting.inc"
+%include "clock.inc"
+%ifdef CF_COMMAND_OVERLAYS
+%include "clock-set.inc"
+%endif
+%include "link.inc"
+%include "swap.inc"
+%ifdef CF_VT_SWAP
+%include "vt-swap.inc"
+%endif
+%include "bootstrap.inc"
+%include "srcfs.inc"
+%include "diskfs.inc"
+%ifdef CF_COMMAND_OVERLAYS
+%include "logdisk.inc"
+%endif
+%include "vfs.inc"
+%ifdef CF_COMMAND_OVERLAYS
+%include "vfs-dir.inc"
+%endif
+%include "ramfile.inc"
+%ifdef CF_ROOT
+%include "cf-root.inc"
+%ifdef CF_SPLIT_SHELL
+%include "cf-shell.inc"
+%endif
+%include "fat.inc"
+%include "spool.inc"
+%ifdef CF_EXTENDED_IO
+%include "spool-capture.inc"
+%endif
+%endif
+shell_payload
+
+bss_start:
+IMAGE_BYTES equ bss_start-entry
+absolute bss_start
+load_base resd 1
+dos_stage_segment resw 1
+dos_stage_length resw 1
+dos_tree_segment resw 1
+dos_tree_length resw 1
+dos_tree2_length resw 1
+tss286 resb 44
+saved_sp resw PROC_COUNT
+active resw PROC_COUNT
+worker_kind resw PROC_COUNT
+worker_status resw PROC_COUNT
+worker_deadline resw PROC_COUNT
+worker_sleeping resw PROC_COUNT
+%ifdef CF_COMMAND_OVERLAYS
+worker_parent resw PROC_COUNT
+worker_wait_for resw PROC_COUNT
+worker_termsig resw PROC_COUNT
+%endif
+tty_feed_state resw PROC_COUNT
+session_user resw TTY_COUNT
+session_login resw TTY_COUNT
+session_input resw TTY_COUNT
+login_head resw 1
+login_used resw 1
+login_current resw TTY_COUNT
+boot_count resw 1
+log_head resw 1
+log_used resw 1
+%ifdef CF_COMMAND_OVERLAYS
+log_sequence resw 1
+%endif
+shared_revision resw 1
+home_revision resw HOME_ACCOUNTS
+%ifdef CF_ROOT
+startup_seen resb 1
+%endif
+capture_on resw TTY_COUNT
+%ifdef CF_COMMAND_OVERLAYS
+capture_stderr resw TTY_COUNT
+capture_spill resw TTY_COUNT
+pipe_record resw TTY_COUNT
+%endif
+capture_size resw TTY_COUNT
+capture_lines resw TTY_COUNT
+linked_ready resb TTY_COUNT
+current resw 1
+ticks resw 1
+syscall_count resw 1
+switch_count resw 1
+subseconds resw 1
+uptime_seconds resw 1
+vga_state:
+vga_pos resw 1
+vga_saved resw 1
+vga_escape resb 1
+vga_attr resb 1
+vga_param resw 1
+vga_second resw 1
+vga_field resb 1
+VGA_STATE_BYTES equ $-vga_state
+%ifdef NO_NIC
+    resb (TTY_COUNT-1)*VGA_STATE_BYTES
+vga_active resb 1
+%endif
+%ifdef CF_COMMAND_OVERLAYS
+vga_graphics_bss
+ps2_mouse_bss
+%endif
+%ifdef CF_VT_SWAP
+vt_resident resb 1
+vt_checksums resw TTY_COUNT-1
+vt_sectors_out resw 1
+vt_sectors_in resw 1
+%ifdef CF_SPLIT_SHELL
+vt_template_backed resw TTY_COUNT-1
+vt_template_reads resw 1
+vt_template_sum resw 1
+vt_template_mode resb 1
+vt_overlay_backed resw TTY_COUNT-1
+vt_overlay_reads resw 1
+vt_overlay_sum resw 1
+vt_overlay_lba resw 1
+vt_overlay_end resw 1
+vt_overlay_checksum resw 1
+vt_overlay_mode resb 1
+%endif
+%endif
+serial_divisor resb 1
+%ifdef CF_COMMAND_OVERLAYS
+boot_serial_option resw 1
+serial_boot_msg resb serial_msg_end-serial_msg
+%endif
+shift_state resb 1
+net_bss
+%ifdef CF_NATIVE_SOCKETS
+udp_user_bss
+tcp_user_bss
+tcp_user_listener_bss
+poll_bss
+inetd_disabled resb 1
+%endif
+ftp_bss
+%ifdef CF_HTTP
+http_bss
+%endif
+tftp_bss
+tftpc_bss
+dns_bss
+dhcp_bss
+icmp_bss
+rtc_bss
+%ifdef CF_COMMAND_OVERLAYS
+rtc_weekday resb 1
+%endif
+swap_bss
+bootstrap_bss
+srcfs_bss
+diskfs_bss
+%ifdef CF_COMMAND_OVERLAYS
+logdisk_bss
+%endif
+vfs_bss
+%ifdef CF_COMMAND_OVERLAYS
+    execl_bss
+%endif
+%ifdef CF_COMMAND_OVERLAYS
+vfs_directory_bss
+%endif
+%ifdef CF_ROOT
+cf_volume resd 1
+cf_limit resw 1
+cf_root_ready resb 1
+%ifdef CF_COMMAND_OVERLAYS
+cf_file_backed resb 1
+%endif
+fat_bss
+spool_bss
+%endif
+memory_end:
+MEMORY_END equ memory_end-entry+0x100
+CORE_PARAS equ (MEMORY_END+15)/16
+; The stack is outside this segment. Code and BSS can fill the segment
+; through byte 0xffff; the process base adds the rounded size in 24 bits.
+%if MEMORY_END > 0x10000
+    %error DOS segment overflow
+%endif
+%if STORE_BYTES > 0xffff
+    %error Shared store segment overflow
+%endif

@@ -1,0 +1,12 @@
+if test -d /spool/bin
+then
+    true
+else
+    mkdir /spool/bin
+fi
+if make -f /usr/src/ports/extra/Makefile.cf server
+then
+    cc -o /spool/bin/ftp /usr/src/ports/extra/ftpget.c
+else
+    false
+fi

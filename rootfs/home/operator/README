@@ -1,0 +1,7 @@
+286BSD operator home
+
+Use w or users to see who is logged in. Use top, vmstat and df to check
+processes, memory and storage. On the server, netstat -an lists sockets.
+
+Read recent messages with tail /var/log/messages. Use tail -f to follow
+the log and press q to stop. See man syslogd for remote log reception.

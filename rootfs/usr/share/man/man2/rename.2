@@ -1,0 +1,20 @@
+RENAME(2)                 286BSD System Calls                RENAME(2)
+
+NAME
+     rename - change the name of a regular file
+
+SYNOPSIS
+     #include <stdio.h>
+     int rename(const char *old, const char *new);
+
+DESCRIPTION
+     Rename old to new within /spool, /tmp, or the calling account's
+     home. If new names a regular file, the call replaces it. An open
+     descriptor to either file continues to refer to its original data.
+     The destination's parent directory must already exist.
+
+     The call returns zero on success or -1 on failure. Both pathnames
+     may be relative to the current working directory.
+
+SEE ALSO
+     getdirentries(2)

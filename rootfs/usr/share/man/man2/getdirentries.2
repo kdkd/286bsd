@@ -1,0 +1,22 @@
+GETDIRENTRIES(2)          286BSD System Calls          GETDIRENTRIES(2)
+
+NAME
+     getdirentries - read directory records
+
+SYNOPSIS
+     #include <sys/dirent.h>
+
+     int getdirentries(int fd, char *buf, int count, long *base);
+
+DESCRIPTION
+     Open the directory for reading before calling getdirentries.
+     The buffer receives whole directory records. Each starts with
+     a four-byte file number, two-byte record length, one-byte
+     type, and one-byte name length. The NUL-terminated name
+     starts at byte eight. Use the record length to advance.
+
+     The base argument receives the original directory position.
+     Native C programs can pass an int[2] for this four-byte
+     value. The return value is the number of bytes copied, zero
+     at the end, or -1 on error. Use lseek(fd, 0, SEEK_SET) to
+     rewind the directory.

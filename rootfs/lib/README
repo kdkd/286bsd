@@ -1,0 +1,5 @@
+286BSD C runtime
+
+The shell compiler builds 16-bit 80286 code using the built-in C runtime.
+The runtime enters main(), provides puts(), and reports the exit status
+to the kernel. Use size, nm, and od to inspect a.out.

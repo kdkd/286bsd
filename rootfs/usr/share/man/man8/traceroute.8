@@ -1,0 +1,21 @@
+TRACEROUTE(8)              286BSD Commands              TRACEROUTE(8)
+
+NAME
+     traceroute - show the hops to an IPv4 host
+
+SYNOPSIS
+     traceroute [-n] [-m hops] [-q probes] host
+
+DESCRIPTION
+     Send ICMP echo requests with successively higher time-to-live
+     values. Print each responding hop's IPv4 address and round-trip
+     times in milliseconds. A star marks a timed-out probe and an
+     exclamation mark shows an unreachable response.
+
+     The maximum is 30 hops by default. Use -m to set it from 1 to 64
+     and -q to set the number of probes per hop from 1 to 3. Hop
+     addresses are always displayed numerically. The -n flag is accepted
+     for compatibility. Press Ctrl-C to stop a running trace.
+
+SEE ALSO
+     host(1), ping(8)

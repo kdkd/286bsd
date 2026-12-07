@@ -1,0 +1,23 @@
+TOP(1)                    286BSD General Commands                    TOP(1)
+
+NAME
+     top - display process activity
+
+SYNOPSIS
+     top [-b]
+
+DESCRIPTION
+     Top lists processes by CPU use during the last completed second.
+     It refreshes once a second until you press q or Ctrl-C. Use -b for
+     a single snapshot. Pipes and output redirection also take one snapshot.
+
+     SIZE and RES show the user arena size and its resident portion in
+     whole kilobytes. Swapped workers and parked consoles show zero RES.
+     TIME is CPU time in minutes and seconds, or hours for long runs.
+     CPU is the percentage of timer ticks in the last completed sample.
+
+     A sleeping process on swap has state SLPSW. A parked virtual console
+     has state PARK. The floppy image displays raw CPU ticks instead.
+
+SEE ALSO
+     ps, swapctl, vmstat, w

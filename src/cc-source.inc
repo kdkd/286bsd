@@ -1,0 +1,289 @@
+cc_open_source:
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_source_parent
+%endif
+    mov di, U(cc_source)
+    mov cx, CC_SOURCE_MAX
+    call read_small_file
+    jc .error
+    mov byte [di], 0
+    mov si, U(cc_source)
+    mov di, si
+    call cc_preprocess
+    jc .error
+    mov si, U(cc_source)
+%ifdef CF_COMMAND_OVERLAYS
+    mov di, si
+    call cc_preprocess_lines
+    jc .error
+    mov si, U(cc_source)
+%endif
+    clc
+    ret
+.error:
+    stc
+    ret
+
+; Strip comments in place while leaving string and character literals intact.
+cc_preprocess:
+    xor dx, dx                ; DL: quote delimiter; DH: escaped byte
+.next:
+    lodsb
+    test al, al
+    jz .done
+    test dl, dl
+    jnz .inside
+    cmp al, '"'
+    je .quote
+    cmp al, 39
+    je .quote
+%ifndef CF_COMMAND_OVERLAYS
+    cmp al, '#'
+    je .directive
+%endif
+    cmp al, '/'
+    jne .write
+    cmp byte [si], '*'
+    je .block_comment
+    cmp byte [si], '/'
+    je .line_comment
+.write:
+    stosb
+    jmp .next
+.quote:
+    mov dl, al
+    jmp .write
+.inside:
+    test dh, dh
+    jz .quote_end
+    xor dh, dh
+    jmp .write
+.quote_end:
+    cmp al, 92
+    jne .quote_close
+    mov dh, 1
+    jmp .write
+.quote_close:
+    cmp al, dl
+    jne .write
+    xor dl, dl
+    jmp .write
+%ifndef CF_COMMAND_OVERLAYS
+; Older builds only recognize the historical lint guard.
+.directive:
+    dec si
+    mov bx, U(cc_ifndef_lint)
+    call asm_prefix
+    jnc .skip_block
+    lodsb
+    jmp .write
+.skip_block:
+    lodsb
+    test al, al
+    jz .failure
+    cmp al, '#'
+    jne .skip_block
+    dec si
+    mov bx, U(cc_endif)
+    call asm_prefix
+    jnc .end_skip
+    inc si
+    jmp .skip_block
+.end_skip:
+    mov al, ' '
+    jmp .write
+%endif
+.line_comment:
+    lodsb
+    test al, al
+    jz .done
+    cmp al, 10
+    jne .line_comment
+    jmp .write
+.block_comment:
+    inc si
+.block_byte:
+    lodsb
+    test al, al
+    jz .failure
+%ifdef CF_COMMAND_OVERLAYS
+    cmp al, 10
+    jne .block_close
+    stosb
+    jmp .block_byte
+.block_close:
+%endif
+    cmp al, '*'
+    jne .block_byte
+    cmp byte [si], '/'
+    jne .block_byte
+    inc si
+    mov al, ' '
+    jmp .write
+.done:
+    stosb
+    clc
+    ret
+.failure:
+    stc
+    ret
+
+%ifdef CF_COMMAND_OVERLAYS
+%include "cc-preprocess.inc"
+
+; Translate a single command-line NAME or NAME=VALUE to a definition.
+cc_define_option:
+    call skip_spaces
+    mov di, U(root_buffer_a)
+.byte:
+    lodsb
+    cmp al, ' '
+    jbe .end
+    cmp al, '='
+    jne .put
+    mov al, ' '
+.put:
+    stosb
+    jmp .byte
+.end:
+    dec si
+    mov byte [di], 0
+    push si
+    mov si, U(root_buffer_a)
+    call cc_define_macro
+    pop si
+    ret
+%else
+cc_ifndef_lint db "#ifndef lint",0
+cc_endif db "#endif",0
+%endif
+
+; The preamble can define up to eight integer constants.
+cc_define_macro:
+    call cc_macro_identifier
+    jc .error
+    call cc_lookup_macro
+    pushf
+    jnc .value
+    cmp byte [U(cc_macro_count)], CC_MACRO_SLOTS
+    jae .discard
+    push si
+    push di
+    mov si, U(cc_macro_ident)
+    mov di, bx
+    call copy_string
+    pop di
+    pop si
+.value:
+%ifdef CF_COMMAND_OVERLAYS
+    call skip_spaces
+    cmp byte [si], 0
+    jne .number
+    mov ax, 1
+    jmp .store
+.number:
+%endif
+    push bx
+    call cc_number
+    pop bx
+    jc .discard
+.end:
+    cmp byte [si], ' '
+    je .space
+    cmp byte [si], 9
+    jne .line
+.space:
+    inc si
+    jmp .end
+.line:
+    cmp byte [si], 13
+    je .store
+    cmp byte [si], 10
+    je .store
+    cmp byte [si], 0
+    jne .discard
+.store:
+    mov [bx+CC_MACRO_NAME_BYTES], ax
+    popf
+    jnc .done
+    inc byte [U(cc_macro_count)]
+.done:
+    clc
+    ret
+.discard:
+    add sp, 2
+.error:
+    stc
+    ret
+
+; BX is the matching entry or the next unoccupied slot.
+cc_lookup_macro:
+    push si
+    push di
+    mov si, U(cc_macro_ident)
+    mov bx, U(cc_macros)
+    xor cx, cx
+.next:
+    cmp cl, [U(cc_macro_count)]
+    jae .missing
+    mov di, bx
+    call same
+    je .found
+    add bx, CC_MACRO_RECORD_BYTES
+    inc cx
+    jmp .next
+.found:
+    clc
+    jmp .done
+.missing:
+    stc
+.done:
+    pop di
+    pop si
+    ret
+
+cc_macro_count db 0
+%ifndef CF_COMMAND_OVERLAYS
+cc_define_token db "#define",0
+%endif
+; Match a supported system header and open its path in the root filesystem.
+cc_open_header:
+    call skip_spaces
+    cmp byte [si], '<'
+    jne .missing
+    inc si
+    push di
+    mov di, U(cc_headers)
+.next:
+    mov bx, di
+    call asm_prefix
+    jnc .found
+.skip:
+    mov al, [di]
+    inc di
+    test al, al
+    jnz .skip
+    cmp byte [di], 0
+    jne .next
+    pop di
+.missing:
+    stc
+    ret
+.found:
+    push si
+    push di
+    mov di, U(root_buffer_a)
+    mov si, U(cc_include_dir)
+    call copy_string
+    dec di
+    pop si
+    call copy_string
+    mov byte [di-2], 0
+    mov si, U(root_buffer_a)
+    call open_file
+    pop si
+    pop di
+    ret
+
+cc_include_dir db "/usr/include/",0
+

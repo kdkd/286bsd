@@ -1,0 +1,142 @@
+; Stat reports the type and logical length. Both calls take the result
+; buffer in DX. Path-based stat takes the path in DI.
+proc_stat:
+    cmp bx, 2*TTY_COUNT
+    jb syscall.invalid
+    mov si, [bp+F_DI]
+    call vfs_copy_path_from_si
+    jc syscall.invalid
+    call spool_path
+    jnc .spool
+    call fat_owns_path
+    jnc .fat
+    call vfs_lookup_directory
+    jnc vfs_stat_directory
+    mov si, vfs_path
+    mov bx, [current]
+    call vfs_lookup_ram
+    jnc .ram
+    call vfs_lookup_fixed
+    jc syscall.invalid
+    cmp ax, VFS_NULL
+    je vfs_stat_character
+%ifdef CF_COMMAND_OVERLAYS
+    cmp ax, VFS_TTY
+    je vfs_stat_character
+%endif
+    jmp vfs_stat_small_file
+.ram:
+    mov cx, [es:di+FILE_LENGTH]
+    jmp vfs_stat_small_file
+.spool:
+    cmp byte [si], 0
+    je vfs_stat_directory
+    call spool_select
+    jc syscall.invalid
+    call spool_find
+    jc syscall.invalid
+    call spool_is_directory
+    jnz vfs_stat_directory
+    mov cx, [es:di+SPOOL_LENGTH]
+    jmp vfs_stat_small_file
+.fat:
+    call fat_lookup
+    jc syscall.invalid
+    cmp ax, FS_DIR
+    je vfs_stat_directory
+    jmp vfs_stat_file
+
+proc_fstat:
+    cmp bx, 2*TTY_COUNT
+    jb syscall.invalid
+    cmp word [bp+F_BX], 2
+    ja .file
+%ifdef CF_COMMAND_OVERLAYS
+    mov si, [bp+F_BX]
+    call vfs_stdio_handle
+    cmp word [ss:di], 0
+    jne .file
+%endif
+    call vfs_terminal_fd
+    jc vfs_stat_character
+.fifo:
+    mov ax, ST_TYPE_FIFO
+    jmp vfs_stat_empty
+.file:
+    call vfs_descriptor
+    jc syscall.invalid
+%ifdef CF_COMMAND_OVERLAYS
+    test byte [ss:di+VFS_MODE], VFS_MODE_PIPE
+    jnz .fifo
+    cmp byte [ss:di], VFS_DIRECTORY
+    je vfs_stat_directory
+    cmp byte [ss:di], VFS_PIPE
+    je vfs_stat_fifo
+    cmp byte [ss:di], VFS_TTY
+    je vfs_stat_character
+%endif
+    cmp byte [ss:di], VFS_NULL
+    je vfs_stat_character
+%ifdef CF_NATIVE_SOCKETS
+    cmp byte [ss:di], VFS_UDP
+    je vfs_stat_socket
+    cmp byte [ss:di], VFS_TCP
+    je vfs_stat_socket
+    cmp byte [ss:di], VFS_TCP_LISTENER
+    je vfs_stat_socket
+%endif
+    cmp byte [ss:di], VFS_SPOOL
+    je .spool
+    cmp byte [ss:di], VFS_RAM
+    je .ram
+    mov cx, [ss:di+VFS_SIZE]
+    mov si, [ss:di+VFS_SIZE_HIGH]
+    jmp vfs_stat_file
+.spool:
+    call spool_fd_length
+    jmp .live
+.ram:
+    mov bx, [ss:di+2]
+    call ram_location
+.live:
+    mov cx, ax
+    jmp vfs_stat_small_file
+
+vfs_stat_directory:
+    mov ax, ST_TYPE_DIR
+    jmp vfs_stat_empty
+%ifdef CF_COMMAND_OVERLAYS
+vfs_stat_fifo:
+    mov ax, ST_TYPE_FIFO
+    jmp vfs_stat_empty
+%endif
+vfs_stat_character:
+    mov ax, ST_TYPE_CHAR
+%ifdef CF_NATIVE_SOCKETS
+    jmp vfs_stat_empty
+vfs_stat_socket:
+    mov ax, 0o140000
+%endif
+vfs_stat_empty:
+    xor cx, cx
+    xor si, si
+    jmp vfs_stat_report
+vfs_stat_small_file:
+    xor si, si
+vfs_stat_file:
+    mov ax, ST_TYPE_FILE
+vfs_stat_report:
+    cmp word [bp+F_DX], 0
+    je syscall.invalid
+    push ax
+    push cx
+    mov bx, [current]
+    mov cx, STAT_BYTES
+    call vfs_user_span
+    pop cx
+    pop ax
+    jc syscall.invalid
+    mov [es:di], ax
+    mov [es:di+2], cx
+    mov [es:di+4], si
+    jmp vfs_empty

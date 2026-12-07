@@ -1,0 +1,22 @@
+DUP(2)                    286BSD System Calls                   DUP(2)
+
+NAME
+     dup, dup2 - duplicate an open descriptor
+
+SYNOPSIS
+     int dup(int fd);
+     int dup2(int fd, int newfd);
+
+DESCRIPTION
+     dup returns the lowest available descriptor from 3 through 6.
+     dup2 assigns newfd from 0 through 6, closing its prior reference
+     when needed. Sources may be open file, pipe, or socket descriptors,
+     including standard descriptors already redirected to them.
+
+     Both descriptors share file positions and status flags. Closing
+     either descriptor leaves the other open.
+     Redirect descriptors 0, 1, and 2 before execl(3) to give the
+     replacement program new standard input, output, or error.
+
+RETURN VALUES
+     The resulting descriptor number, or -1 on failure.

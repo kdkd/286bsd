@@ -1,0 +1,116 @@
+/bin sh shell
+/bin cat cat
+/bin cd cd
+/bin cmp cmp
+/bin cp cp
+/bin echo echo
+/bin false false
+/bin hostname hostname
+/bin kill kill
+/bin ls ls
+/bin mkdir mkdir
+/bin mv mv
+/bin ps ps
+/bin pwd pwd
+/bin rm rm
+/bin rmdir rmdir
+/bin true true
+/bin uname uname
+/bin: jobs jobs
+/bin: fg fg
+/bin: bg bg
+/bin: wait wait
+/bin: exit exit
+/bin: logout exit
+/bin: help help
+/bin: command command CF_COMMAND_OVERLAYS
+/bin: stop stop
+/bin: fault fault
+/sbin dmesg dmesg
+/sbin ifconfig ifconfig
+/sbin inetd inetd CF_NATIVE_SOCKETS
+/usr/bin append append
+/usr/bin basename basename
+/usr/bin cc cc
+/usr/bin dirname dirname
+/usr/bin env env
+/usr/bin grep grep
+/usr/bin head head
+/usr/bin hexdump od
+/usr/bin id id
+/usr/bin logger logger
+/usr/bin wall wall
+/usr/bin man man
+/usr/bin apropos apropos CF_COMMAND_OVERLAYS
+/usr/bin whatis whatis CF_COMMAND_OVERLAYS
+/usr/bin md5 md5 CF_COMMAND_OVERLAYS
+/usr/bin more more
+/usr/bin less less CF_COMMAND_OVERLAYS
+/usr/bin netstat netstat
+/usr/bin nm nm
+/usr/bin od od
+/usr/bin size size
+/usr/bin strings strings
+/usr/bin tail tail
+/usr/bin tty tty
+/usr/bin uptime uptime
+/usr/bin wc wc
+/usr/bin who who
+/usr/bin whoami whoami
+/usr/bin write write
+/usr/bin spin spin
+/usr/bin ar ar
+/sbin ping ping
+/usr/sbin arp arp
+/bin df df
+/bin sleep sleep
+/sbin mount mount
+/usr/bin which which
+/usr/bin top top
+/usr/bin w w
+/usr/bin users users
+/bin date date
+/usr/bin as as
+/usr/bin make make
+/usr/bin uuencode uuencode
+/bin test test
+/bin [ bracket
+/usr/bin cut cut
+/usr/bin rev rev
+/usr/bin sed sed
+/usr/bin sort sort
+/usr/bin sum sum
+/usr/bin tee tee
+/usr/bin touch touch
+/usr/bin tr tr
+/usr/bin uniq uniq
+/usr/bin vmstat vmstat
+/usr/bin clear clear
+/usr/bin cksum cksum
+/usr/bin file file
+/usr/bin meminfo meminfo
+/bin stty stty
+/sbin swapctl swapctl
+/sbin srcmount srcmount
+/sbin diskctl diskctl
+/sbin mount_msdos mount_msdos
+/sbin reboot reboot
+/sbin: halt halt
+/sbin sysctl sysctl
+/bin sync sync
+/bin ed ed
+/usr/bin edit edit
+/usr/bin vi vi CF_COMMAND_OVERLAYS
+/usr/bin viewbmp viewbmp CF_COMMAND_OVERLAYS
+/usr/bin desk desk CF_COMMAND_OVERLAYS
+/sbin route route
+/usr/sbin traceroute traceroute CF_NATIVE_SOCKETS
+/usr/bin host host
+/usr/bin tftp tftp
+/usr/bin last last
+/usr/bin objdump objdump
+/sbin dhclient dhclient
+/usr/bin find find
+/usr/bin browse browse SHELL_FULL
+/bin: export export SHELL_FULL
+/bin: unset unset CF_COMMAND_OVERLAYS

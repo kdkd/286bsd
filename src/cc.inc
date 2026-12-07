@@ -1,0 +1,984 @@
+; Compile the small C dialect to a flat 80286 program.
+%ifdef CF_COMMAND_OVERLAYS
+    %define CC_IDENT_BYTES 16
+%else
+    %define CC_IDENT_BYTES 8
+%endif
+
+cmd_cc:
+    mov word [U(cc_output)], 0
+    mov byte [U(cc_macro_count)], 0
+%ifdef CF_COMMAND_OVERLAYS
+.options:
+    cmp word [si], '-D'
+    jne .output
+    add si, 2
+    call cc_define_option
+    jc .usage
+    call skip_spaces
+    jmp .options
+.output:
+%endif
+    cmp word [si], 0x6f2d
+    jne .source
+    cmp byte [si+2], ' '
+    jne .usage
+    add si, 2
+    call skip_spaces
+    call split_argument
+    jc .usage
+    mov [U(cc_output)], si
+    mov si, bx
+    call skip_spaces
+%ifdef CF_COMMAND_OVERLAYS
+    jmp .options
+%endif
+.source:
+    cmp byte [si], 0
+    je .usage
+    call cc_open_source
+    jc .syntax
+    mov byte [U(executable_ready)], 0
+    push si
+    mov si, U(cwd_path)
+    mov di, U(executable_directory)
+    call copy_string
+    pop si
+    mov di, U(executable)
+    mov word [U(literal_used)], 0
+    mov byte [U(cc_function_count)], 0
+    mov byte [U(cc_has_args)], 0
+%ifdef CF_COMMAND_OVERLAYS
+    mov byte [U(cc_global_count)], 0
+%endif
+.include:
+    mov bx, U(token_include)
+    call cc_token
+    jc .define
+    call cc_open_header
+    jc .syntax
+    jmp .include
+.define:
+%ifndef CF_COMMAND_OVERLAYS
+    mov bx, U(cc_define_token)
+    call cc_token
+    jc .main
+    call cc_define_macro
+    jc .syntax
+    jmp .include
+%endif
+.main:
+    call cc_translation_unit
+    jc .syntax
+    mov ax, di
+    sub ax, U(executable)
+    mov [U(executable_length)], ax
+    mov byte [U(executable_ready)], 1
+    cmp word [U(cc_output)], 0
+    je .report
+    mov bx, U(executable)
+    mov cx, [U(literal_used)]
+    mov dx, U(cc_written)
+    jmp save_native_program
+.report:
+    push ax
+    say compiled
+    pop ax
+    call print_number
+    say code_bytes
+    jmp ok
+.syntax:
+%ifdef CF_EXTENDED_IO
+    push si
+%endif
+    say syntax_msg
+%ifdef CF_EXTENDED_IO
+    pop di
+    mov si, U(cc_source)
+    cmp di, si
+    jb .failed
+    cmp di, U(cc_source)+CC_SOURCE_MAX
+    ja .failed
+    mov cx, 1
+.source_line:
+    cmp si, di
+    jae .line_number
+    lodsb
+    test al, al
+    jz .line_number
+    cmp al, 10
+    jne .source_line
+    inc cx
+    jmp .source_line
+.line_number:
+    push cx
+    say cc_near_line
+    pop ax
+    call print_number
+    say newline
+.failed:
+%endif
+    mov ax, 1
+    ret
+.usage:
+    say cc_usage
+    mov ax, 1
+    ret
+
+cc_translation_unit:
+    mov byte [U(cc_symbol_count)], 0
+%ifdef CF_COMMAND_OVERLAYS
+    mov byte [U(cc_pointer_slots)], 0
+    mov byte [U(cc_return_pointer)], 0
+    mov byte [U(cc_stack_args)], 0
+    mov bx, U(cc_static_token)
+    call cc_token
+%endif
+%ifdef CF_EXTENDED_IO
+    mov byte [U(cc_arrays_used)], 0
+%else
+    mov byte [U(cc_array_name)], 0
+%endif
+    call cc_integer_type
+    jc .main_name
+    mov bx, U(token_main)
+    call cc_token
+    jnc .entry
+%ifdef CF_COMMAND_OVERLAYS
+    push si
+    call cc_identifier
+    jc .invalid_declaration
+    call skip_spaces
+    cmp byte [si], '('
+    pop si
+    je .helper
+    call cc_define_global
+    jnc cc_translation_unit
+    ret
+.invalid_declaration:
+    pop si
+    jmp cc_call_error
+%endif
+.helper:
+    call cc_define_helper
+    jnc cc_translation_unit
+    ret
+.main_name:
+%ifdef CF_COMMAND_OVERLAYS
+    mov bx, U(token_char)
+    call cc_token
+    jc .implicit_main
+    mov bx, U(token_star)
+    call cc_token
+    jc .done
+    mov bx, U(token_main)
+    call cc_token
+    jnc cc_call_error
+    mov byte [U(cc_return_pointer)], CC_FUNC_RET_POINTER
+    jmp .helper
+.implicit_main:
+%endif
+    mov bx, U(token_main)
+    call cc_token
+    jc .done
+.entry:
+    cmp byte [U(cc_function_count)], 0
+    je .main_parameters
+    mov bx, U(executable)+1
+    call cc_patch
+.main_parameters:
+    mov bx, U(token_lparen)
+    call cc_token
+    jc .done
+    call cc_parameters
+    jc .done
+    call cc_frame
+    jc .done
+    call cc_function_body
+    jc .done
+    call skip_spaces
+    cmp byte [si], 0
+    jne cc_call_error
+    clc
+.done:
+    ret
+
+cc_function_body:
+    mov bx, U(token_open)
+    call cc_token
+    jc .done
+    call cc_block
+    jc .done
+    call cc_room
+    jc .done
+    mov ax, 0xc031             ; xor ax, ax (falling off main returns zero)
+    stosw
+    jmp cc_return_code
+.done:
+    ret
+
+cc_frame:
+    call cc_room
+    jc .done
+    mov al, 0x55               ; push bp
+    stosb
+    mov ax, 0xe589             ; mov bp, sp
+    stosw
+    mov ax, 0xec81             ; sub sp, imm16
+    stosw
+    mov [U(cc_frame_patch)], di
+    mov ax, 16
+    stosw
+    clc
+.done:
+    ret
+
+cc_return_code:
+    mov ax, 0xc3c9             ; leave / ret
+    stosw
+    clc
+    ret
+
+cc_parameters:
+    mov bx, U(token_void)
+    call cc_token
+    jnc .close
+    mov bx, U(token_rparen)
+    call cc_token
+    jnc .done
+    mov bx, U(token_int)
+    call cc_token
+    jc .traditional
+    mov bx, U(token_argc)
+    call cc_token
+    jc .done
+    mov bx, U(token_comma)
+    call cc_token
+    jc .done
+    call .argv_decl
+    jc .done
+    mov byte [U(cc_has_args)], 1
+.close:
+    mov bx, U(token_rparen)
+    jmp cc_token
+.traditional:
+    mov bx, U(token_argc)
+    call cc_token
+    jc .done
+    mov bx, U(token_comma)
+    call cc_token
+    jc .done
+    mov bx, U(token_argv)
+    call cc_token
+    jc .done
+    call .close
+    jc .done
+    mov bx, U(token_int)
+    call cc_token
+    jc .done
+    mov bx, U(token_argc)
+    call cc_token
+    jc .done
+    mov bx, U(token_semi)
+    call cc_token
+    jc .done
+    call .argv_decl
+    jc .done
+    mov byte [U(cc_has_args)], 1
+    mov bx, U(token_semi)
+    jmp cc_token
+.argv_decl:
+    mov bx, U(token_char)
+    call cc_token
+    jc .done
+    mov bx, U(token_star)
+    call cc_token
+    jc .done
+    call cc_token
+    jc .done
+    mov bx, U(token_argv)
+    jmp cc_token
+.done:
+    ret
+
+cc_puts:
+    mov ax, W(lib_puts)
+    call cc_string_function
+    jc cc_call_error
+    jmp cc_end_statement
+
+cc_fputs:
+    call cc_fputs_expression
+    jc cc_call_error
+    jmp cc_end_statement
+
+cc_fputs_expression:
+    call cc_string_start
+    jc cc_call_error
+    mov bx, U(token_comma)
+    call cc_token
+    jc cc_call_error
+    mov bx, U(token_stdout)
+    call cc_token
+    jc cc_call_error
+    mov bx, U(token_rparen)
+    call cc_token
+    jc cc_call_error
+    mov ax, WX(lib_fputs)
+    jmp cc_call_native
+
+cc_strcmp:
+    call cc_string_start
+    jc cc_call_error
+    mov bx, U(token_comma)
+    call cc_token
+    jc cc_call_error
+    call cc_room
+    jc cc_call_error
+    mov al, 0x56                ; push si, the first string
+    stosb
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_pointer_value
+%else
+    call cc_string_arg
+%endif
+    jc cc_call_error
+    mov bx, U(token_rparen)
+    call cc_token
+    jc cc_call_error
+    call cc_room
+    jc cc_call_error
+    mov ax, 0xf789              ; mov di, si
+    stosw
+    mov al, 0x5e                ; pop si
+    stosb
+    mov ax, WX(lib_strcmp)
+    jmp cc_call_native
+
+cc_putchar:
+    call cc_putchar_expression
+    jc cc_call_error
+    jmp cc_end_statement
+
+cc_sleep:
+    call cc_sleep_expression
+    jc cc_call_error
+cc_end_statement:
+    mov bx, U(token_semi)
+    jmp cc_token
+
+cc_find_nullary:
+    mov bx, U(cc_nullary_table)
+    jmp cc_find_token
+
+cc_nullary_function:
+    push ax
+    mov bx, U(token_lparen)
+    call cc_token
+    jc .error
+    mov bx, U(token_rparen)
+    call cc_token
+    pop ax
+    jc cc_call_error
+    jmp cc_call_native
+.error:
+    pop ax
+    jmp cc_call_error
+
+cc_putchar_expression:
+    mov ax, W(lib_putchar)
+    jmp cc_integer_function
+
+cc_sleep_expression:
+    mov ax, W(lib_sleep)
+cc_integer_function:
+    push ax
+    mov bx, U(token_lparen)
+    call cc_token
+    jc .error
+    call cc_expression
+    jc .error
+    mov bx, U(token_rparen)
+    call cc_token
+    pop ax
+    jc cc_call_error
+    jmp cc_call_native
+.error:
+    pop ax
+    jmp cc_call_error
+
+cc_string_function:
+    push ax
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_fd_begin_pointer
+    jc .error
+    dec di                     ; the string routines take SI directly
+%else
+    call cc_string_start
+    jc .error
+%endif
+    mov bx, U(token_rparen)
+    call cc_token
+    pop ax
+    jc cc_call_error
+    jmp cc_call_native
+.error:
+    pop ax
+cc_call_error:
+    stc
+    ret
+
+cc_string_start:
+    mov bx, U(token_lparen)
+    call cc_token
+    jc cc_call_error
+%ifdef CF_COMMAND_OVERLAYS
+    jmp cc_pointer_value
+%else
+    jmp cc_string_arg
+%endif
+
+cc_string_arg:
+    call cc_room
+    jc .bad
+    mov bx, U(token_quote)
+    call cc_token
+    jc .argument
+    push di
+    mov di, U(literal_buffer)
+    add di, [U(literal_used)]
+    push di
+.copy:
+    lodsb
+    cmp al, '"'
+    je .end
+    cmp al, 32
+    jb .bad_string
+    cmp al, 92
+    jne .byte
+    call cc_escape
+    jc .bad_string
+.byte:
+    cmp di, U(literal_buffer)+FILE_CAPACITY
+    jae .bad_string
+    stosb
+    jmp .copy
+.end:
+    xor al, al
+    stosb
+    mov ax, di
+    sub ax, U(literal_buffer)
+    mov [U(literal_used)], ax
+    pop dx
+    pop di
+cc_emit_string_address equ cc_string_arg.emit_address
+.emit_address:
+    mov al, 0xbe                ; mov si, literal_buffer
+    stosb
+    mov ax, dx
+    add ax, W(worker_literals)-U(literal_buffer)
+    stosw
+    clc
+    ret
+.argument:
+    cmp byte [U(cc_has_args)], 0
+    je .bad
+%ifdef CF_EXTENDED_IO
+    mov bx, U(token_address)
+    call cc_token
+    jnc .address
+%endif
+    mov bx, U(token_argv)
+    call cc_token
+    jc .bad
+    jmp cc_argv_pointer
+%ifdef CF_EXTENDED_IO
+.address:
+    mov bx, U(token_argv)
+    call cc_token
+    jc .bad
+    call cc_argv_pointer
+    jc .bad
+    call cc_argv_subscript
+    jc .bad
+    mov bx, U(cc_argv_address_code)
+    mov cx, cc_argv_address_end-cc_argv_address_code
+    jmp cc_emit_template
+%endif
+.bad_string:
+    pop di
+    pop di
+.bad:
+    stc
+    ret
+
+; Parse argv[expression]. Unused and out-of-range entries point at a NUL.
+cc_argv_pointer:
+    mov bx, U(token_lbracket)
+    call cc_token
+    jc cc_call_error
+    push si
+    call cc_number
+    jc .indexed
+    cmp ax, EXEC_ARG_COUNT
+    jae .indexed
+    push ax
+    mov bx, U(token_rbracket)
+    call cc_token
+    pop dx
+    jc .indexed
+    add sp, 2
+    call cc_room
+    jc cc_call_error
+    mov ax, 0x368b              ; mov si, [argv entry]
+    stosw
+    mov ax, dx
+    shl ax, 1
+    add ax, W(worker_argv)
+    stosw
+    clc
+    ret
+.indexed:
+    pop si
+    call cc_expression
+    jc cc_call_error
+    mov bx, U(token_rbracket)
+    call cc_token
+    jc cc_call_error
+    mov bx, U(cc_argv_index_code)
+    mov cx, cc_argv_index_end-cc_argv_index_code
+    jmp cc_emit_template
+
+cc_argv_index_code:
+    cmp ax, EXEC_ARG_COUNT
+    jae .empty
+    shl ax, 1
+    xchg ax, bx
+    mov si, [bx+W(worker_argv)]
+    jmp short .done
+.empty:
+    mov si, W(worker_empty)
+.done:
+cc_argv_index_end:
+
+cc_argv_character:
+    call cc_argv_pointer
+    jc cc_call_error
+%ifdef CF_EXTENDED_IO
+    call cc_argv_subscript
+    jc cc_call_error
+    jmp cc_argv_char_emit
+cc_argv_subscript:
+%endif
+    mov bx, U(token_lbracket)
+    call cc_token
+    jc cc_call_error
+    call cc_room
+    jc cc_call_error
+    mov al, 0x56               ; push si
+    stosb
+    call cc_expression
+    jc cc_call_error
+    mov bx, U(token_rbracket)
+    call cc_token
+%ifdef CF_EXTENDED_IO
+    ret
+cc_argv_char_emit:
+%else
+    jc cc_call_error
+%endif
+    mov bx, U(cc_argv_byte_code)
+    mov cx, cc_argv_byte_end-cc_argv_byte_code
+    jmp cc_emit_template
+
+cc_argv_byte_code:
+    pop si
+    mov cx, ax
+    xor ax, ax
+    test cx, cx
+    js .done
+    jcxz .byte
+.next:
+    cmp byte [si], 0
+    je .done
+    inc si
+    loop .next
+.byte:
+    mov al, [si]
+.done:
+cc_argv_byte_end:
+
+%ifdef CF_EXTENDED_IO
+; Return an argument suffix. Stop at the argument's terminator even
+; when the subscript is too large, and use an empty string if negative.
+cc_argv_address_code:
+    pop si
+    mov cx, ax
+    test cx, cx
+    js .empty
+    jcxz .done
+.next:
+    cmp byte [si], 0
+    je .done
+    inc si
+    loop .next
+    jmp short .done
+.empty:
+    mov si, W(worker_empty)
+.done:
+cc_argv_address_end:
+%endif
+
+; Copy position-independent code at BX with length CX.
+cc_emit_template:
+    mov ax, U(literal_buffer)
+    sub ax, cx
+    cmp di, ax
+    ja cc_call_error
+    push si
+    mov si, bx
+    rep movsb
+    pop si
+    clc
+    ret
+
+cc_call_native:
+    call cc_room
+    jc cc_call_error
+    push ax
+    mov al, 0xe8               ; call rel16
+    stosb
+    pop ax
+    add ax, U(executable)-W(worker_text)-2
+    sub ax, di
+    stosw
+    clc
+    ret
+
+cc_escape:
+    lodsb
+    cmp al, 'n'
+    je .newline
+    cmp al, 'r'
+    je .return
+    cmp al, 't'
+    je .tab
+    cmp al, 'b'
+    je .backspace
+    cmp al, '0'
+    je .zero
+    cmp al, '"'
+    je .valid
+    cmp al, 39
+    je .valid
+    cmp al, 92
+    jne cc_call_error
+.valid:
+    clc
+    ret
+.newline:
+    mov al, 10
+    jmp .valid
+.return:
+    mov al, 13
+    jmp .valid
+.tab:
+    mov al, 9
+    jmp .valid
+.backspace:
+    mov al, 8
+    jmp .valid
+.zero:
+    xor al, al
+    ret
+
+cc_token:
+    call skip_spaces
+    push si
+    push bx
+.next:
+    mov al, [bx]
+    test al, al
+    jz .yes
+    cmp al, [si]
+    jne .no
+    inc si
+    inc bx
+    jmp .next
+.yes:
+    pop bx
+    mov al, [bx]
+    call cc_id_char
+    jc .accept
+    mov al, [si]
+    call cc_id_char
+    jnc .restore
+.accept:
+    pop ax
+    clc
+    ret
+.no:
+    pop bx
+.restore:
+    pop si
+    stc
+    ret
+
+cc_integer_type:
+    mov bx, U(token_int)
+    call cc_token
+    jnc .done
+    mov bx, U(token_off_t)
+    jmp cc_token
+.done:
+    ret
+
+cc_number:
+    mov bx, U(cc_predefined_ints)
+    call cc_find_packed_token
+    jnc .done
+    call skip_spaces
+    xor bp, bp
+    cmp byte [si], '-'
+    jne .first
+    inc si
+    inc bp
+    call skip_spaces
+.first:
+    mov bl, [si]
+    sub bl, '0'
+    cmp bl, 9
+    ja .macro
+    mov cx, 10
+    test bl, bl
+    jnz .digits
+    mov cx, 8
+    mov bl, [si+1]
+    or bl, 0x20
+    cmp bl, 'x'
+    jne .digits
+    add si, 2
+    mov cx, 16
+.digits:
+    push si
+    xor ax, ax
+.digit:
+    mov bl, [si]
+    sub bl, '0'
+    cmp bl, 9
+    jbe .range
+    cmp cl, 16
+    jne .end
+    mov bl, [si]
+    or bl, 0x20
+    sub bl, 'a'-10
+    cmp bl, 10
+    jb .end
+.range:
+    cmp bl, cl
+    jae .end
+    xor bh, bh
+    mul cx
+    test dx, dx
+    jnz .overflow
+    add ax, bx
+    jc .overflow
+    inc si
+    jmp .digit
+.end:
+    pop bx
+    cmp si, bx
+    je .bad
+.sign:
+    test bp, bp
+    jz .done
+    neg ax
+.done:
+    clc
+    ret
+.overflow:
+    pop bx
+    jmp .bad
+.macro:
+    call cc_macro_identifier
+    jc .bad
+    call cc_lookup_macro
+    jc .bad
+    mov ax, [bx+CC_MACRO_NAME_BYTES]
+    jmp .sign
+.bad:
+    stc
+    ret
+
+; Packed tables store each token alongside its word value.
+cc_find_packed_token:
+.next:
+    cmp byte [bx], 0
+    je .missing
+    call cc_token
+    pushf
+.skip:
+    mov al, [bx]
+    inc bx
+    test al, al
+    jnz .skip
+    popf
+    jnc .found
+    add bx, 2
+    jmp .next
+.missing:
+    stc
+    ret
+.found:
+    mov ax, [bx]
+    ret
+
+literal_used dw 0
+token_include db "#include",0
+%macro cc_table_entry 2
+    db %1,0
+    dw %2
+%endmacro
+cc_predefined_ints:
+    cc_table_entry "EXIT_SUCCESS", 0
+    cc_table_entry "EXIT_FAILURE", 1
+    cc_table_entry "EOF", -1
+    cc_table_entry "O_RDONLY", 0
+    cc_table_entry "O_WRONLY", O_WRONLY
+    cc_table_entry "O_RDWR", O_RDWR
+    cc_table_entry "O_APPEND", O_APPEND
+    cc_table_entry "O_CREAT", O_CREAT
+    cc_table_entry "O_TRUNC", O_TRUNC
+    cc_table_entry "O_EXCL", O_EXCL
+    cc_table_entry "STDIN_FILENO", 0
+    cc_table_entry "STDOUT_FILENO", 1
+    cc_table_entry "STDERR_FILENO", 2
+    cc_table_entry "TIOCGWINSZ", TIOCGWINSZ
+    cc_table_entry "SEEK_SET", SEEK_SET
+    cc_table_entry "SEEK_CUR", SEEK_CUR
+    cc_table_entry "SEEK_END", SEEK_END
+%ifdef CF_EXTENDED_IO
+    cc_table_entry "S_IFMT", 0o170000
+    cc_table_entry "S_IFIFO", ST_TYPE_FIFO
+    cc_table_entry "S_IFCHR", ST_TYPE_CHAR
+    cc_table_entry "S_IFDIR", ST_TYPE_DIR
+    cc_table_entry "S_IFREG", ST_TYPE_FILE
+%endif
+%ifdef CF_COMMAND_OVERLAYS
+    cc_table_entry "DT_CHR", DIR_TYPE_CHR
+    cc_table_entry "DT_DIR", DIR_TYPE_DIR
+    cc_table_entry "DT_REG", DIR_TYPE_REG
+    cc_table_entry "WNOHANG", 1
+    cc_table_entry "VGA_ENTER", VGA_ENTER
+    cc_table_entry "VGA_LEAVE", VGA_LEAVE
+    cc_table_entry "VGA_PALETTE", VGA_PALETTE
+    cc_table_entry "VGA_WRITE", VGA_WRITE
+    cc_table_entry "VGA_PRESENT", VGA_PRESENT
+    cc_table_entry "VGA_TEXT", VGA_TEXT
+    cc_table_entry "VGA_MOUSE_OPEN", VGA_MOUSE_OPEN
+    cc_table_entry "VGA_MOUSE_HIDE", VGA_MOUSE_HIDE
+    cc_table_entry "VGA_MOUSE_READ", VGA_MOUSE_READ
+    cc_table_entry "VGA_KEY", VGA_KEY
+    cc_table_entry "VGA_WIDTH", VGA_WIDTH
+    cc_table_entry "VGA_HEIGHT", VGA_HEIGHT
+%endif
+%ifdef CF_NATIVE_SOCKETS
+    cc_table_entry "AF_INET", 2
+    cc_table_entry "SOCK_STREAM", 1
+    cc_table_entry "SOCK_DGRAM", 2
+    cc_table_entry "IPPROTO_TCP", 6
+    cc_table_entry "IPPROTO_UDP", 17
+    cc_table_entry "MSG_DONTWAIT", 0x80
+    cc_table_entry "POLLIN", POLLIN
+    cc_table_entry "POLLOUT", POLLOUT
+    cc_table_entry "POLLERR", POLLERR
+    cc_table_entry "POLLHUP", POLLHUP
+    cc_table_entry "POLLNVAL", POLLNVAL
+    cc_table_entry "SHUT_RD", SHUT_RD
+    cc_table_entry "SHUT_WR", SHUT_WR
+    cc_table_entry "SHUT_RDWR", SHUT_RDWR
+%endif
+    db 0
+cc_headers:
+    db "stdio.h>",0,"stdlib.h>",0,"sys/types.h>",0,"string.h>",0
+    db "unistd.h>",0,"fcntl.h>",0,"sys/ioctl.h>",0
+%ifdef CF_EXTENDED_IO
+    db "sys/stat.h>",0
+%endif
+%ifdef CF_COMMAND_OVERLAYS
+    db "ctype.h>",0,"sys/dirent.h>",0,"sys/time.h>",0,"sys/wait.h>",0,"sys/vga.h>",0
+%endif
+%ifdef CF_NATIVE_SOCKETS
+    db "netdb.h>",0,"sys/socket.h>",0,"netinet/in.h>",0,"poll.h>",0
+%endif
+    db 0
+%ifdef CF_EXTENDED_IO
+%endif
+%ifdef CF_COMMAND_OVERLAYS
+%endif
+%ifdef CF_NATIVE_SOCKETS
+%endif
+
+%include "cc-functions.inc"
+%include "cc-array.inc"
+%ifdef CF_COMMAND_OVERLAYS
+%include "cc-pointer.inc"
+%endif
+token_int db "int",0
+token_off_t db "off_t",0
+token_char db "char",0
+token_argc db "argc",0
+token_argv db "argv",0
+token_star db "*",0
+token_comma db ",",0
+token_lbracket db "[",0
+token_rbracket db "]",0
+cc_has_args db 0
+token_main db "main",0
+token_void db "void",0
+token_lparen db "(",0
+token_rparen db ")",0
+token_open db "{",0
+token_close db "}",0
+token_puts db "puts",0
+token_return db "return",0
+token_semi db ";",0
+token_quote db '"',0
+token_putchar db "putchar",0
+token_sleep db "sleep",0
+token_getchar db "getchar",0
+token_getpid db "getpid",0
+token_getppid db "getppid",0
+token_getuid db "getuid",0
+token_getgid db "getgid",0
+token_sync db "sync",0
+cc_nullary_table:
+    dw U(token_getchar), W(lib_getchar)
+    dw U(token_getpid), WX(lib_getpid)
+    dw U(token_getppid), WX(lib_getppid)
+    dw U(token_getuid), WX(lib_getuid)
+    dw U(token_getgid), WX(lib_getgid)
+    dw U(token_sync), WX(lib_sync)
+    dw 0
+token_atoi db "atoi",0
+token_strlen db "strlen",0
+token_strcmp db "strcmp",0
+token_fputs db "fputs",0
+token_stdout db "stdout",0
+%ifndef CF_NATIVE_SOCKETS
+%include "cc-messages.inc"
+%endif
+
+%include "cc-expression.inc"
+%include "cc-fd.inc"
+%ifdef CF_COMMAND_OVERLAYS
+%include "cc-printf.inc"
+%include "cc-getopt.inc"
+%endif
+
+%include "cc-control.inc"
+%ifdef CF_COMMAND_OVERLAYS
+%include "cc-global.inc"
+%endif
+
+%include "cc-source.inc"

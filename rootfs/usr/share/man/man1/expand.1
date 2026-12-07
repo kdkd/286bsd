@@ -1,0 +1,19 @@
+EXPAND(1)                286BSD Commands                 EXPAND(1)
+
+NAME
+     expand - convert tabs to spaces
+
+SYNOPSIS
+     expand [-t width] [file ...]
+
+DESCRIPTION
+     expand copies its inputs to standard output, replacing each tab
+     with spaces through the next tab stop. Stops are eight columns
+     apart by default. Use -t to supply a positive decimal width.
+
+     With no files, or when a file operand is -, expand reads standard
+     input. Linefeeds reset the column and backspaces move back one
+     column. Other bytes pass through unchanged.
+
+     A single positive decimal operand also sets the width. Use the
+     option terminator before a filename that consists only of digits.

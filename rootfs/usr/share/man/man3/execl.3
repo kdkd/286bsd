@@ -1,0 +1,26 @@
+EXECL(3)                 286BSD Library Functions                EXECL(3)
+
+NAME
+     execl - replace a running native program
+
+SYNOPSIS
+     int execl(const char *path, const char *arg0, ...);
+
+DESCRIPTION
+     Run a native executable at path in the current process. The path
+     may be relative to the working directory and name a program in
+     /spool, /dos, /tmp, or the calling account's home.
+
+     Supply the program name and any other arguments as strings, then
+     end the list with 0. The list can hold up to eight strings using
+     at most 160 bytes, including their terminating NUL bytes.
+
+     The new program inherits open descriptors, their file positions,
+     the working directory, and any pending standard input.
+
+RETURN VALUES
+     A successful call starts the new program. A failed call returns
+     -1 and the original program continues.
+
+EXAMPLES
+     return execl("/spool/bin/du", "du", "-s", "/spool", 0);
