@@ -2948,15 +2948,21 @@ async function checkAssemblerRepeat(serial) {
       '%assign VALUE VALUE+1', '%endrep',
       '%rep 0', 'unreachable instruction', '%rep 9', 'also unreachable',
       '%endrep', '%endrep', 'dw VALUE', '',
+      '%assign OUTER 1', '%rep 2', '%rep OUTER', 'dw OUTER',
+      '%rep 0', '%rep 3', 'unreachable nested instruction', '%endrep', '%endrep',
+      '%include "repeat-inner.inc"', '%endrep',
+      '%assign OUTER OUTER+1', '%endrep', '',
     ].join('\n')],
     ['repeat-byte.inc', 'db 0xa5\n'],
+    ['repeat-inner.inc', '%rep 2\n%rep 1\ndb 0x5a\n%endrep\n%endrep\n'],
     ['rep-open.s', '%rep 3\ndb 1\n'],
     ['rep-skip-open.s', '%rep 0\ndb 1\n'],
     ['rep-close.s', '%endrep\ndb 1\n'],
-    ['rep-nest.s', '%rep 2\n%rep 2\ndb 3\n%endrep\n%endrep\n'],
+    ['rep-nest.s', '%rep 1\n'.repeat(5) + 'db 3\n' + '%endrep\n'.repeat(5)],
     ['rep-if-open.s', '%rep 2\n%if 1\ndb 1\n%endrep\n%endif\n'],
     ['rep-negative.s', '%rep 0-1\ndb 1\n%endrep\n'],
     ['rep-include.s', '%include "rep-open.s"\n%endrep\n'],
+    ['rep-foreign.s', '%rep 1\n%include "rep-close.s"\n%endrep\n'],
   ];
   for (const [name, contents] of sources) {
     const path = join(scratch, name);
@@ -2969,7 +2975,7 @@ async function checkAssemblerRepeat(serial) {
     await expect(prompt);
     await command('cd /spool', prompt);
     await command('as -b -o repeated repeat.s', 'as: wrote repeated');
-    for (const [name] of sources.slice(2)) {
+    for (const [name] of sources.slice(3)) {
       const error = ['rep-open.s', 'rep-skip-open.s', 'rep-include.s'].includes(name) ?
         'as: unclosed %rep' : 'invalid instruction';
       await command('as -b -o repeated ' + name, error);
@@ -2979,7 +2985,7 @@ async function checkAssemblerRepeat(serial) {
     assert.deepEqual(decodeUu(image, 'REPEAT'), readFileSync(expected));
   });
   writeFileSync(disk, clean);
-  console.log('Passed: assembler %rep matches NASM across source blocks and includes, skips zero-count bodies, and preserves the target on errors.');
+  console.log('Passed: nested assembler %rep matches NASM across source blocks and includes, skips zero-count bodies, and preserves the target on errors.');
 }
 
 async function checkAssemblerMath(serial) {

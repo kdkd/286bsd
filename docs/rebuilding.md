@@ -214,8 +214,9 @@ remainder, and right shift use unsigned values. Parentheses and unary
 operators can nest twelve levels. `%if` and `%elif` can compare expressions
 with `=`, `==`, `!=`, `<`, `<=`, `>`, or `>=` as unsigned values.
 Use `%rep COUNT` and `%endrep` to repeat a source block. The assembler
-evaluates the count once, then reads the block again on each pass through
-the loop. One block can be active at a time. A count of zero skips the body.
+evaluates the count when it enters the block, then rereads the source for
+each iteration. Repeat blocks can nest four levels deep. A count of zero
+skips the body.
 
 ```text
 srcmount

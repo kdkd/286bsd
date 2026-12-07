@@ -87,7 +87,7 @@ asm_pp_read_options:
 asm_pp_seed:
     xor ax, ax
     mov [U(asm_pp_depth)], al
-    mov [U(asm_repeat_source)], ax
+    mov word [U(asm_repeat_top)], U(asm_repeat_frames)
     mov [U(asm_repeat_skip)], ax
     mov [U(asm_pp_expr_depth)], al
     mov [U(asm_scope)], al

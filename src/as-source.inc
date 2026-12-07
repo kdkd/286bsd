@@ -3,6 +3,13 @@
 %define ASM_STREAM_BYTES (STREAM_STATE_WORDS*2)
 %define ASM_FRAME_SKIP ASM_STREAM_BYTES
 %define ASM_FRAME_BYTES (ASM_STREAM_BYTES+2)
+%define ASM_REPEAT_DEPTH 4
+%define ASM_REPEAT_SOURCE 0
+%define ASM_REPEAT_LEFT 2
+%define ASM_REPEAT_LINE 4
+%define ASM_REPEAT_LEVEL 6
+%define ASM_REPEAT_FRAME 8
+%define ASM_REPEAT_BYTES (ASM_REPEAT_FRAME+ASM_FRAME_BYTES)
 
 ; Keep the current chunk outside the root buffer, which INCBIN can reuse.
 ; Each frame saves the reader state before its chunk and the resume byte.
@@ -71,8 +78,12 @@ asm_source_next_line:
     jc .done
     jnz .done
     mov ax, [U(asm_source_frame)]
-    cmp ax, [U(asm_repeat_source)]
+    mov bx, [U(asm_repeat_top)]
+    cmp bx, U(asm_repeat_frames)
+    je .unwind
+    cmp ax, [bx-ASM_REPEAT_BYTES+ASM_REPEAT_SOURCE]
     je .open_repeat
+.unwind:
     cmp ax, U(asm_source_frames)
     je .done
     sub word [U(asm_source_frame)], ASM_FRAME_BYTES
@@ -198,33 +209,36 @@ asm_source_find_include:
 .done:
     ret
 
-; Rewind a single active repetition to the line after %rep. Includes can
-; run inside its body, but the opening and closing lines share a frame.
+; Each repetition rewinds to the line after its %rep. Includes can run
+; inside the body, and the opening and closing lines share a source frame.
 asm_repeat_open:
     test byte [ds:bp], ASM_PP_SKIP
     jnz .done
-    cmp word [U(asm_repeat_source)], 0
-    jne asm_invalid
     call asm_pp_or
     jc .done
     call asm_end_line
     jc .done
     test ax, ax
     js asm_invalid
-    mov [U(asm_repeat_left)], ax
+    mov bx, [U(asm_repeat_top)]
+    cmp bx, U(asm_repeat_frames_end)
+    je asm_invalid
+    add word [U(asm_repeat_top)], ASM_REPEAT_BYTES
+    mov [bx+ASM_REPEAT_LEFT], ax
     mov si, [U(asm_source_frame)]
-    mov [U(asm_repeat_source)], si
+    mov [bx+ASM_REPEAT_SOURCE], si
+    test ax, ax
     jz .skip
-    mov di, U(asm_repeat_frame)
+    lea di, [bx+ASM_REPEAT_FRAME]
     mov cx, STREAM_STATE_WORDS
     rep movsw
     mov ax, [U(asm_scan)]
     sub ax, U(asm_source_buffer)
     stosw
     mov ax, [U(asm_lineno)]
-    mov [U(asm_repeat_line)], ax
+    mov [bx+ASM_REPEAT_LINE], ax
     mov al, [U(asm_pp_depth)]
-    mov [U(asm_repeat_level)], al
+    mov [bx+ASM_REPEAT_LEVEL], al
     clc
 .done:
     ret
@@ -238,17 +252,21 @@ asm_repeat_end:
     jnz .done
     call asm_end_line
     jc .done
+    mov bx, [U(asm_repeat_top)]
+    cmp bx, U(asm_repeat_frames)
+    je asm_invalid
+    sub bx, ASM_REPEAT_BYTES
     mov di, [U(asm_source_frame)]
-    cmp di, [U(asm_repeat_source)]
+    cmp di, [bx+ASM_REPEAT_SOURCE]
     jne asm_invalid
     mov al, [U(asm_pp_depth)]
-    cmp al, [U(asm_repeat_level)]
+    cmp al, [bx+ASM_REPEAT_LEVEL]
     jne asm_invalid
-    dec word [U(asm_repeat_left)]
+    dec word [bx+ASM_REPEAT_LEFT]
     jz asm_repeat_finish
-    mov ax, [U(asm_repeat_line)]
+    mov ax, [bx+ASM_REPEAT_LINE]
     mov [U(asm_lineno)], ax
-    mov si, U(asm_repeat_frame)
+    lea si, [bx+ASM_REPEAT_FRAME]
     mov cx, ASM_FRAME_BYTES/2
     rep movsw
     jmp asm_source_fill
@@ -256,7 +274,7 @@ asm_repeat_end:
     ret
 
 asm_repeat_finish:
-    mov word [U(asm_repeat_source)], 0
+    sub word [U(asm_repeat_top)], ASM_REPEAT_BYTES
     clc
     ret
 
@@ -264,9 +282,7 @@ asm_source_frame dw 0
 asm_include_total db 0
 asm_include_error db "as: invalid include or include limit reached",13,10,0
 asm_repeat_unclosed db "as: unclosed %rep",13,10,0
-asm_repeat_source dw 0
+asm_repeat_top dw 0
 asm_repeat_skip dw 0
-asm_repeat_left dw 0
-asm_repeat_line dw 0
-asm_repeat_level db 0
-asm_repeat_frame times ASM_FRAME_BYTES db 0
+asm_repeat_frames times ASM_REPEAT_DEPTH*ASM_REPEAT_BYTES db 0
+asm_repeat_frames_end:
