@@ -158,7 +158,7 @@ cc_ifndef_lint db "#ifndef lint",0
 cc_endif db "#endif",0
 %endif
 
-; The preamble can define up to eight integer constants.
+; The preamble can define up to eight constants.
 cc_define_macro:
     call cc_macro_identifier
     jc .error
@@ -178,15 +178,30 @@ cc_define_macro:
 %ifdef CF_COMMAND_OVERLAYS
     call skip_spaces
     cmp byte [si], 0
-    jne .number
+    jne .value_start
     mov ax, 1
+    xor dl, dl
     jmp .store
+.value_start:
+    cmp byte [si], '"'
+    jne .number
+    inc si
+    push bx
+    call cc_literal
+    pop bx
+    jc .discard
+    mov ax, dx
+    mov dl, 1
+    jmp .end
 .number:
 %endif
     push bx
     call cc_number
     pop bx
     jc .discard
+%ifdef CF_COMMAND_OVERLAYS
+    xor dl, dl
+%endif
 .end:
     cmp byte [si], ' '
     je .space
@@ -204,6 +219,9 @@ cc_define_macro:
     jne .discard
 .store:
     mov [bx+CC_MACRO_NAME_BYTES], ax
+%ifdef CF_COMMAND_OVERLAYS
+    mov [bx+CC_MACRO_KIND], dl
+%endif
     popf
     jnc .done
     inc byte [U(cc_macro_count)]
@@ -241,6 +259,23 @@ cc_lookup_macro:
     pop di
     pop si
     ret
+
+%ifdef CF_COMMAND_OVERLAYS
+; Return the local literal address for a defined string constant.
+cc_string_macro:
+    call cc_macro_identifier
+    jc .missing
+    call cc_lookup_macro
+    jc .missing
+    cmp byte [bx+CC_MACRO_KIND], 1
+    jne .missing
+    mov dx, [bx+CC_MACRO_NAME_BYTES]
+    clc
+    ret
+.missing:
+    stc
+    ret
+%endif
 
 cc_macro_count db 0
 %ifndef CF_COMMAND_OVERLAYS

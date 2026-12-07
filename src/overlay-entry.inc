@@ -95,7 +95,7 @@ overlay_command cmd_mkdir, 3, overlay_mkdir
 overlay_command cmd_rm, 2, overlay_rm
 overlay_command cmd_rmdir, 2, overlay_rmdir
 overlay_command cmd_top, 3, overlay_top
-overlay_command make_expand_recipe, 3, overlay_make_recipe
+overlay_command make_expand_recipe, CF_BUILD_OVERLAY, overlay_make_recipe
 overlay_command cmd_test, 5, overlay_test
 overlay_command cmd_bracket, 5, overlay_bracket
 overlay_command cmd_export, 5, overlay_export
@@ -112,7 +112,7 @@ overlay_command script_commit_condition, 5, overlay_script_result
 overlay_command script_parse_here, 5, overlay_script_here
 overlay_command make_check_current, 4, overlay_make_current
 overlay_command make_declared_phony, 4, overlay_make_declared_phony
-overlay_command make_load_manifest, 3, overlay_make_load_manifest
+overlay_command make_load_manifest, CF_BUILD_OVERLAY, overlay_make_load_manifest
 overlay_command script_store_args, 5, overlay_script_args
 overlay_command script_parse_command, 5, overlay_script_command
 overlay_command script_check_shebang, 2, overlay_script_shebang

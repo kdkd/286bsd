@@ -139,8 +139,6 @@ shell_admin_overlay:
 %include "find.inc"
 %include "wc.inc"
 %include "top-user.inc"
-%include "make-recipe.inc"
-%include "make-normalize.inc"
 %include "history-command.inc"
 %include "tee.inc"
 %include "stty.inc"
@@ -231,13 +229,20 @@ shell_cc_library_overlay:
 %include "cc-library.inc"
 shell_cc_library_overlay_end:
 
-section .assets follows=.cclibrary align=1
+section .build follows=.cclibrary vfollows=.text align=512 valign=512
+shell_build_overlay:
+%include "make-recipe.inc"
+%include "make-normalize.inc"
+shell_build_overlay_end:
+
+section .assets follows=.build align=1
 %assign compiler_bytes shell_cc_overlay_end-shell_cc_overlay
 %assign editor_bytes shell_editor_overlay_end-shell_editor_overlay
 %assign filter_bytes shell_filter_overlay_end-shell_filter_overlay
 %assign admin_bytes shell_admin_overlay_end-shell_admin_overlay
 %assign language_bytes shell_language_overlay_end-shell_language_overlay
 %assign assembler_bytes shell_assembler_overlay_end-shell_assembler_overlay
+%assign build_bytes shell_build_overlay_end-shell_build_overlay
 %assign overlay_bytes compiler_bytes
 %if editor_bytes > compiler_bytes
     %assign overlay_bytes editor_bytes
@@ -253,6 +258,9 @@ section .assets follows=.cclibrary align=1
 %endif
 %if assembler_bytes > overlay_bytes
     %assign overlay_bytes assembler_bytes
+%endif
+%if build_bytes > overlay_bytes
+    %assign overlay_bytes build_bytes
 %endif
 shell_overlay_base equ (shell_payload_end-user_image+511)&-512
 shell_overlay_end equ CF_CC_LIBRARY_ADDR-1024
@@ -364,6 +372,9 @@ shell_exports:
     %endif
     shell_value shell_cc_library_overlay_disk, section..cclibrary.start
     shell_value shell_cc_library_overlay_size, shell_cc_library_overlay_end-shell_cc_library_overlay
+    shell_value shell_build_overlay_disk, section..build.start
+    shell_value shell_build_overlay_size, build_bytes
+    shell_value shell_build_lba, CF_SHELL_BUILD_LBA
     shell_value shell_extra_lba, CF_SHELL_LANGUAGE_LBA
     shell_value shell_vars, U(shell_vars)
     shell_value exec_path, U(exec_path)

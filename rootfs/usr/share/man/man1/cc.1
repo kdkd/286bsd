@@ -20,7 +20,7 @@ or zero. Use p[i] or *p, and step through bytes with p++ or p--.
 On disk-loaded builds, use #ifdef, #ifndef, #if, #elif, #else, and #endif
 with up to eight levels. #if and #elif accept integers, integer macros,
 and defined(NAME), with optional !. Use #define or -DNAME[=VALUE]. Up to
-eight macros can have 15-character names. Empty definitions have value 1.
+eight macros hold integers or strings. Empty definitions have value 1.
 A quoted #include can read these declarations from a configuration
 header of up to 1023 bytes relative to the source. Such a header can use
 conditionals and comments.

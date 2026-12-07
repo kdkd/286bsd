@@ -303,8 +303,10 @@ vt_template_select:
     mov al, [es:overlay_current]
     test al, al
     jz .return
-    cmp al, CF_CC_LIBRARY_OVERLAY
+    cmp al, CF_BUILD_OVERLAY+1
     ja .return
+    cmp al, CF_CC_LIBRARY_OVERLAY+1
+    je .return
     mov [vt_overlay_mode], al
     xor ah, ah
     dec ax

@@ -1,4 +1,4 @@
-%define BSD_RELEASE "2.55"
+%define BSD_RELEASE "2.56"
 
 %define SYS_WRITE  0
 %define SYS_READ   1
@@ -21,9 +21,9 @@
         %define CF_COMMAND_OVERLAYS 1
         %define CF_EXTENDED_IO 1
         %ifdef NO_NIC
-            %define USER_BYTES (62*1024+512)
+            %define USER_BYTES (63*1024)
         %else
-            %define USER_BYTES (62*1024+768)
+            %define USER_BYTES (63*1024+256)
             %define CF_NATIVE_SOCKETS 1
         %endif
     %elifdef NO_NIC
@@ -39,14 +39,16 @@
     %define CF_SHELL_EXTRA_LBA 608
     %define CF_SHELL_AT_EXTRA_LBA 114
     %define CF_SHELL_AT_AS_LBA 883
+    %define CF_SHELL_BUILD_LBA 632
     %define CF_SHELL_AT_CC_LIBRARY_LBA 638
     %ifdef NO_NIC
         %define CF_SHELL_LANGUAGE_LBA CF_SHELL_AT_EXTRA_LBA
     %else
         %define CF_SHELL_LANGUAGE_LBA CF_SHELL_EXTRA_LBA
     %endif
-    %define CF_CC_LIBRARY_ADDR (34*1024+512)
+    %define CF_CC_LIBRARY_ADDR (35*1024)
     %define CF_CC_LIBRARY_OVERLAY 6
+    %define CF_BUILD_OVERLAY 7
     %define CF_CC_LIBRARY_BYTES 1024
     %define CF_SHELL_LBA 640
     %define CF_SHELL_END 768

@@ -1,4 +1,4 @@
-# 286BSD 2.55
+# 286BSD 2.56
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -630,8 +630,9 @@ The native `<ctype.h>` functions classify ASCII letters, digits and
 whitespace, and convert letter case.
 The disk-loaded shell accepts single and double quotes and
 backslash escapes in native arguments, executable paths, and redirection
-paths. Use `''` to pass an empty argument. The preamble accepts up to eight integer
-`#define` constants for expressions and array bounds.
+paths. Use `''` to pass an empty argument. The compiler accepts up to
+eight `#define` constants. Use integer constants for expressions and
+array bounds, or string constants where a character pointer is expected.
 On that shell, a final unquoted `&` backgrounds a native command with
 arguments. Use `jobs` and `wait PID` to check the job and its exit status.
 On CF builds, `man cc`, `man sh`, and `man intro` load their entries
@@ -1030,9 +1031,10 @@ On the AT, the language group sits between worker swap and the boot
 kernel. The assembler sits between the move journal and the root
 filesystem, and the compiler library sits just before the main shell
 template. On the server, the assembler precedes the language group and
-the compiler library follows it.
-The command overlays share a window with up to 12,288 bytes on the server
-and 11,776 bytes on the AT. The compiler
+the compiler library follows it. The `make` manifest parser and recipe
+expansion routines share an extent just before the AT compiler library.
+The command overlays share a window with up to 12,800 bytes on the server
+and 12,288 bytes on the AT. The compiler
 loads library support into its read buffer as needed while building a program.
 Use this layout with `CF_NET=1` for the server or `CF_VT_SWAP=1` for the
 low-memory AT build.
@@ -1049,7 +1051,7 @@ consoles share one shell arena. Switching between those three saves or
 reloads the shell on the marked CF partition and keeps each VGA page
 in memory. Switches skip sectors filled with zeros. `swapctl` reports
 console I/O separately from worker I/O. The process arenas use 151 KiB
-with the embedded shell and 153 KiB with the disk-loaded shell.
+with the embedded shell and 154 KiB with the disk-loaded shell.
 Combining this variant with `CF_SPLIT_SHELL=1` lets console swap read the
 verified shell template and write only sectors that differ from it. A
 parked console also reloads unchanged sectors of its active command from

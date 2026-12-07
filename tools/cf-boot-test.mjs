@@ -1436,6 +1436,49 @@ async function checkSedAddresses(serial) {
   console.log('Passed: sed prints or deletes addressed CF lines across sectors and accepts quoted substitutions.');
 }
 
+async function checkStringMacros(serial) {
+  const clean = readFileSync(disk);
+  const sample = join(scratch, 'string-macros');
+  const files = [
+    ['identity.h', [
+      '#define TITLE "AT \\x32"',
+      '#define BYTES "AB\\000C"',
+      '#define COUNT 7',
+      '#define MODE "temporary"',
+      '#define MODE 9', '',
+    ].join('\n')],
+    ['identity.c', [
+      '#include "identity.h"',
+      '#if defined(TITLE)',
+      'int main(void) { char *title=TITLE;',
+      'if(strcmp(title,"AT 2")) return 30;',
+      'if(write(1,BYTES,4)!=4) return 31;',
+      'puts(TITLE); return COUNT+MODE; }',
+      '#endif', '',
+    ].join('\n')],
+    ['invalid.c', '#define TITLE "\\x"\nint main(void) { return 0; }\n'],
+    ['wrong-type.c', '#define TITLE "text"\nint main(void) { return TITLE; }\n'],
+  ];
+  for (const [name, text] of files) {
+    writeFileSync(sample, text);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, sample]);
+  }
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cc -o /spool/identity /spool/identity.c', 'cc: wrote /spool/identity');
+    for (const [name] of files.slice(2)) {
+      await command('cc -o /spool/identity /spool/' + name, 'near source line');
+      await command('echo $?', '\r\n1\r\n');
+    }
+    await command('/spool/identity > /spool/identity-out', prompt);
+    await command('echo $?', '\r\n16\r\n');
+    const encoded = await command('uuencode /spool/identity-out ID', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(encoded, 'ID'), Buffer.from('AB\0CAT 2\r\n'));
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: native C reads string constants from a config header, including escaped binary bytes.');
+}
+
 async function checkPreprocessor(serial) {
   const clean = readFileSync(disk);
   const sample = join(scratch, 'preprocess.c');
@@ -3068,6 +3111,7 @@ try {
     await checkViYank(serial);
     await checkCompactArgs(serial);
     await checkSedAddresses(serial);
+    await checkStringMacros(serial);
     await checkPreprocessor(serial);
     await checkMakeSyntax(serial);
     await checkMakeIncludes(serial);
@@ -4169,6 +4213,22 @@ try {
       });
       bytes[offset] ^= 1;
       console.log('Passed: a damaged administration overlay left the text filters available.');
+    }
+    const build = overlays.find(({ label }) => label === 'shell_build_overlay');
+    if (build) {
+      const offset = (partitionLba + build.lba) * sectorBytes + 128;
+      bytes[offset] ^= 1;
+      writeFileSync(disk, bytes);
+      await withGuest(serial, async (_guest, expect, command) => {
+        await expect(prompt);
+        await command('make -f /usr/src/ports/Makefile.cf', 'Command could not be loaded from CF');
+        await command('echo $?', '\r\n1\r\n');
+        await command('cc /spool/source.c', 'bytes of 80286 code');
+        await command('./a.out', prompt);
+        await command('echo $?', '\r\n53\r\n');
+      });
+      bytes[offset] ^= 1;
+      console.log('Passed: a damaged make overlay leaves the native compiler available.');
     }
     const language = overlays.find(({ label }) => label === 'shell_language_overlay');
     if (language) {

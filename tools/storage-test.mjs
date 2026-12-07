@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { checkHttpCf } from './http-test.mjs';
 
 export async function checkRoot(consoleCommand, serial, hostsText = 'CF test host') {
-  const arenaKiB = process.env.BSD286_CF_SPLIT === '1' ? 279 : 253;
+  const arenaKiB = process.env.BSD286_CF_SPLIT === '1' ? 281 : 253;
   await consoleCommand('meminfo', `Process arenas:      ${arenaKiB} KiB`);
   if (process.env.BSD286_CF_REJECT) {
     assert.match(serial, /rootfs: matching CF root data unavailable/);

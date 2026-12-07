@@ -81,6 +81,14 @@ cf_shell_magic_end:
 %if shell_language_overlay_lba != CF_SHELL_LANGUAGE_LBA
     %error Invalid shell language extent
 %endif
+%if shell_build_overlay_lba != CF_SHELL_BUILD_LBA || shell_build_overlay_lba < CF_BOOT_LBA+1+CF_BOOT_MAX || shell_build_overlay_lba+shell_build_overlay_sectors > CF_SHELL_AT_CC_LIBRARY_LBA
+    %error Invalid make overlay extent
+%endif
+%ifdef CF_VT_SWAP
+%if shell_build_overlay_lba < CF_VT_SWAP_LBA+(TTY_COUNT-1)*CF_VT_SWAP_SECTORS
+    %error The make overlay overlaps console swap
+%endif
+%endif
 %ifdef NO_NIC
 %if shell_language_overlay_lba <= (PROC_COUNT-TTY_COUNT)*SWAP_SECTORS || shell_language_overlay_lba+shell_language_overlay_sectors > CF_BOOT_LBA
     %error Invalid AT shell language extent
@@ -111,7 +119,7 @@ cf_shell_magic_end:
 %if shell_assembler_overlay_lba != CF_SHELL_NET_AS_LBA || shell_assembler_overlay_lba < CF_BOOT_LBA+1+CF_BOOT_MAX || shell_assembler_overlay_lba+shell_assembler_overlay_sectors > CF_SHELL_LANGUAGE_LBA
     %error Invalid server assembler overlay extent
 %endif
-%if shell_cc_library_overlay_lba != shell_language_overlay_lba+shell_language_overlay_sectors || shell_cc_library_overlay_lba+shell_cc_library_overlay_sectors > CF_SHELL_LBA
+%if shell_cc_library_overlay_lba != shell_language_overlay_lba+shell_language_overlay_sectors || shell_cc_library_overlay_lba+shell_cc_library_overlay_sectors > CF_SHELL_BUILD_LBA
     %error Invalid compiler library overlay extent
 %endif
 %endif
@@ -169,6 +177,7 @@ shell_overlay_table:
     dw shell_assembler_overlay_lba, shell_assembler_overlay_sectors, shell_assembler_overlay_checksum
     dw shell_language_overlay_lba, shell_language_overlay_sectors, shell_language_overlay_checksum
     dw shell_cc_library_overlay_lba, shell_cc_library_overlay_sectors, shell_cc_library_overlay_checksum
+    dw shell_build_overlay_lba, shell_build_overlay_sectors, shell_build_overlay_checksum
 shell_overlay_table_end:
 shell_overlay_count equ (shell_overlay_table_end-shell_overlay_table)/6
 %endif

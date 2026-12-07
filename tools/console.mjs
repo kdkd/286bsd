@@ -10,7 +10,7 @@ import { sectorBytes, shellLba, vtSwapLba } from './cf-layout.mjs';
 const qemu = process.argv[2] ?? 'qemu-system-i386';
 const cf = process.argv[3] === 'virtual-cf';
 const splitShell = process.env.BSD286_CF_SPLIT === '1';
-const arenaSectors = splitShell ? 125 : 127;
+const arenaSectors = splitShell ? 126 : 127;
 const arenaKiB = arenaSectors + (splitShell ? 28 : 24);
 const virtual = cf || process.argv[3] === 'virtual';
 const scratch = mkdtempSync(join(tmpdir(), '286bsd-vga-'));

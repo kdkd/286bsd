@@ -10,6 +10,7 @@ cmd_cc:
     mov [U(cc_output)], ax
     mov [U(cc_macro_count)], al
 %ifdef CF_COMMAND_OVERLAYS
+    mov [U(literal_used)], ax
 .options:
     cmp word [si], '-D'
     jne .output
@@ -47,7 +48,9 @@ cmd_cc:
     pop si
     mov di, U(executable)
     xor ax, ax
+%ifndef CF_COMMAND_OVERLAYS
     mov [U(literal_used)], ax
+%endif
     mov [U(cc_function_count)], al
 %ifdef CF_COMMAND_OVERLAYS
     mov [U(cc_global_count)], al
@@ -490,6 +493,13 @@ cc_string_arg:
     mov bx, U(token_quote)
     call cc_token
     jc .argument
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_literal
+    jc .bad
+    jmp .emit_address
+cc_literal equ cc_string_arg.decode
+.decode:
+%endif
     push di
     mov di, U(literal_buffer)
     add di, [U(literal_used)]
@@ -517,6 +527,10 @@ cc_string_arg:
     mov [U(literal_used)], ax
     pop dx
     pop di
+%ifdef CF_COMMAND_OVERLAYS
+    clc
+    ret
+%endif
 cc_emit_string_address equ cc_string_arg.emit_address
 .emit_address:
     mov al, 0xbe                ; mov si, literal_buffer
@@ -527,6 +541,15 @@ cc_emit_string_address equ cc_string_arg.emit_address
     clc
     ret
 .argument:
+%ifdef CF_COMMAND_OVERLAYS
+    push si
+    call cc_string_macro
+    jc .not_macro
+    pop ax
+    jmp .emit_address
+.not_macro:
+    pop si
+%endif
     cmp byte [U(cc_has_args)], 0
     je .bad
 %ifdef CF_EXTENDED_IO
@@ -908,6 +931,10 @@ cc_number:
     jc .bad
     call cc_lookup_macro
     jc .bad
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [bx+CC_MACRO_KIND], 0
+    jne .bad
+%endif
     mov ax, [bx+CC_MACRO_NAME_BYTES]
     jmp .sign
 .bad:

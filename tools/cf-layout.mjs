@@ -21,6 +21,7 @@ const relocatedAtLanguageLbas = [shellAtExtraLba, 626, 627];
 const oldShellAtExtraLba = 625;
 const atAssemblerLba = define('CF_SHELL_AT_AS_LBA');
 const atLibraryLba = define('CF_SHELL_AT_CC_LIBRARY_LBA');
+const shellBuildLba = define('CF_SHELL_BUILD_LBA');
 const netEditorLba = define('CF_SHELL_NET_EDIT_LBA');
 const netAssemblerLba = define('CF_SHELL_NET_AS_LBA');
 export const shellLba = define('CF_SHELL_LBA');
@@ -75,6 +76,7 @@ if ((groupFiles + 1) * recordBytes !== sectorBytes ||
     shellAtExtraLba >= bootLba ||
     atAssemblerLba < moveLba + 3 || atAssemblerLba >= rootLba ||
     atLibraryLba < bootLba + 1 + bootMax || atLibraryLba >= shellLba ||
+    shellBuildLba < bootLba + 1 + bootMax || shellBuildLba >= atLibraryLba ||
     spoolLba + groupSectors > legacySectors ||
     spoolLba + groupCount * groupSectors > volumeSectors ||
     splitVolumeSectors <= volumeSectors || splitVolumeSectors >= wideVolumeSectors ||
@@ -152,6 +154,11 @@ export function shellBinary(image) {
     if (values.has('shell_cc_library_overlay_disk') || values.has('shell_cc_library_overlay_size')) {
       labels.push('shell_cc_library_overlay');
     }
+    const build = values.get('shell_build_lba');
+    if (build !== undefined || values.has('shell_build_overlay_disk') || values.has('shell_build_overlay_size')) {
+      if (build !== shellBuildLba) throw new Error('Invalid make overlay location');
+      labels.push('shell_build_overlay');
+    }
     const extra = values.get('shell_extra_lba');
     if (extra !== undefined && (![shellExtraLba, ...relocatedAtLanguageLbas, oldShellAtExtraLba].includes(extra) ||
         !labels.includes('shell_language_overlay'))) {
@@ -204,6 +211,9 @@ export function shellBinary(image) {
         if (lba + count > atLibraryLimits.get(lba) || (lba === inShellAtLibraryLba && lba < diskEnd)) {
           throw new Error('Invalid AT compiler library extent');
         }
+      } else if (label === 'shell_build_overlay') {
+        lba = build;
+        if (extraEnd > lba || lba + count > atLibraryLba) throw new Error('Invalid make overlay extent');
       } else if (relocated) {
         lba = extraEnd;
         extraEnd += count;
