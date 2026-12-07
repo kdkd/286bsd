@@ -943,7 +943,10 @@ async function checkWorkerEnvironment(command) {
     'if(waitpid(pid,status,0)!=pid) return 42; return status[0]>>8;}',
     'value=getenv("COLOR"); if(!value || strcmp(value,argv[1])) return 43;',
     'if(getenv("HIDDEN") || !getenv("EMPTY") || *getenv("EMPTY")) return 44;',
-    'if(!getenv("PATH") || strcmp(getenv("PATH"),"/spool/bin:/bin")) return 45;',
+    'if(strcmp(getenv("HOME"),"/root") || strcmp(getenv("TERM"),"cons25")) return 45;',
+    'value=getenv("PATH"); if(!value) return 46;',
+    'if(!strcmp(argv[2],"defaults")){if(strcmp(value,"/bin:/sbin:/usr/bin:/usr/sbin:/root/bin")) return 47;}',
+    'else if(strcmp(value,"/spool/bin:/bin")) return 48;',
     'return 87;}',
   ];
   for (const [index, line] of lines.entries()) {
@@ -961,10 +964,13 @@ async function checkWorkerEnvironment(command) {
   await command('echo $?', '\r\n87\r\n');
   await command(program + ' green child', prompt);
   await command('echo $?', '\r\n87\r\n');
-  for (const name of ['HIDDEN', 'EMPTY', 'PATH', 'COLOR']) await command('unset ' + name, prompt);
+  await command('unset PATH', prompt);
+  await command(program + ' green defaults', prompt);
+  await command('echo $?', '\r\n87\r\n');
+  for (const name of ['HIDDEN', 'EMPTY', 'COLOR']) await command('unset ' + name, prompt);
   await command('rm ' + source, prompt);
   await command('rm ' + program, prompt);
-  console.log('Passed: native getenv reads exported values and PATH, and fork and execl keep the original environment.');
+  console.log('Passed: native getenv reads defaults and exports, and fork and execl keep the original environment.');
 }
 
 async function checkNativePipe(command) {

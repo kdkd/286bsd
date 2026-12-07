@@ -1,4 +1,4 @@
-%define BSD_RELEASE "2.13"
+%define BSD_RELEASE "2.14"
 
 %define SYS_WRITE  0
 %define SYS_READ   1
@@ -248,6 +248,8 @@
 %define EXEC_ARG_BYTES 160
 %define EXEC_ARG_COUNT 8
 %define EXEC_PATH_BYTES 96
+%define SHELL_DEFAULT_PATH "/bin:/sbin:/usr/bin:/usr/sbin:"
+%define HOME_PATH_BYTES 15
 %define EXEC_LEGACY_TEXT_BYTES 768
 %define EXEC_PREVIOUS_TEXT_BYTES 1008
 %ifdef CF_EXTENDED_IO

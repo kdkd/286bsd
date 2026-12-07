@@ -3,29 +3,73 @@
 copy_worker_environment:
     pusha
     mov di, worker_environment
-    cmp byte [exec_path_set], 0
-    je .table
-    mov si, exec_path
+    mov bx, [cs:current]
+    mov bx, [cs:session_user+bx]
+    dec bx
+    cmp bx, HOME_ACCOUNTS
+    jb .home
     xor bx, bx
-.path_length:
-    inc bx
-    cmp byte [si+bx-1], 0
-    je .path_record
-    cmp bx, EXEC_PATH_BYTES
-    jb .path_length
-    jmp .table
-.path_record:
-    lea ax, [bx+7]              ; length and flag, PATH, and two terminators
-    stosw
-    mov ax, 'PA'
-    stosw
-    mov ax, 'TH'
-    stosw
+.home:
+    shl bx, 1
+    mov si, [cs:home_prefixes+bx]
+    mov cx, [cs:home_prefix_sizes+bx]
+    push si
+    push cx
+    mov ax, 'HO'
+    mov dx, 'ME'
+    call worker_env_key
+    dec cx                     ; The filesystem prefix includes a slash.
+    cs rep movsb
     xor al, al
     stosb
-    mov cx, bx
-    rep movsb
-.table:
+    call worker_env_finish
+
+    mov ax, 'PA'
+    mov dx, 'TH'
+    call worker_env_key
+    pop cx
+    pop si
+    cmp byte [exec_path_set], 0
+    je .path_default
+    mov si, exec_path
+    mov cx, EXEC_PATH_BYTES
+.path_byte:
+    lodsb
+    stosb
+    test al, al
+    jz .path_done
+    loop .path_byte
+    mov byte [es:di-1], 0
+    jmp .path_done
+.path_default:
+    push si
+    push cx
+    mov si, worker_env_path
+    mov cx, worker_env_path_end-worker_env_path
+    cs rep movsb
+    pop cx
+    pop si
+    cs rep movsb
+    mov ax, 'bi'
+    stosw
+    mov ax, 'n'
+    stosw
+.path_done:
+    call worker_env_finish
+
+    mov ax, 'TE'
+    mov dx, 'RM'
+    call worker_env_key
+    push bx
+    push ds
+    push cs
+    pop ds
+    mov bx, [current]
+    call tty_copy_termname
+    pop ds
+    pop bx
+    call worker_env_finish
+
     mov si, shell_vars
     mov dx, shell_vars+SHELL_VAR_BYTES
 .record:
@@ -48,6 +92,26 @@ copy_worker_environment:
     mov byte [es:di], 0
     popa
     ret
+
+; Each standard name is four bytes in AX:DX. BX keeps the header address.
+worker_env_key:
+    mov bx, di
+    add di, 2
+    stosw
+    mov ax, dx
+    stosw
+    xor al, al
+    stosb
+    ret
+
+worker_env_finish:
+    mov ax, di
+    sub ax, bx
+    mov [es:bx], ax
+    ret
+
+worker_env_path db SHELL_DEFAULT_PATH
+worker_env_path_end:
 
 ; Return a near pointer to a value in the caller's environment or zero.
 proc_getenv:

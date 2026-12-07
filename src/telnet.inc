@@ -101,6 +101,11 @@ proc_termname:
     cmp di, ax
     ja syscall.invalid
     mov es, [user_alias+bx]
+    call tty_copy_termname
+    xor ax, ax
+    jmp sys_return
+
+tty_copy_termname:
     call get_tty
     mov si, terminal_console
 %ifndef NO_NIC
@@ -128,8 +133,7 @@ proc_termname:
     test al, al
     jnz .copy
 .done:
-    xor ax, ax
-    jmp sys_return
+    ret
 
 telnet_options db 255,253,31,255,253,24
 telnet_ttype_send db 255,250,24,1,255,240

@@ -1830,7 +1830,7 @@ async function runTests() {
   await command('ifconfig ne0 inet 10.0.2.20', 'check console access');
   await consoleCommand('ifconfig ne0 inet 10.0.2.20', 'active network sessions');
   if (process.env.BSD286_SAVE_MODE) await testPersistence(process.env.BSD286_SAVE_MODE);
-  await checkDescriptors(command, guest, games);
+  await checkDescriptors(command, guest, games, splitShell);
   await checkWritableFiles(command, guest, games);
   if (splitShell) {
     await command('cat README', '286BSD guest home', guest);
@@ -1922,6 +1922,14 @@ async function runTests() {
   await command('host host..test 10.0.2.2', 'usage: host');
   await command('stty size', '\r\n31 111\r\n');
   await command('stty -a', 'terminal xterm-256color');
+  if (splitShell) {
+    await command('write /tmp/env-probe.c int main(void){puts(getenv("HOME")); puts(getenv("TERM")); return 0;}', 'at286% ');
+    await command('cc -o /tmp/env-probe /tmp/env-probe.c', 'cc: wrote /tmp/env-probe');
+    await command('/tmp/env-probe', '\r\n/home/guest\r\nxterm-256color\r\n');
+    await command('rm /tmp/env-probe', 'at286% ');
+    await command('rm /tmp/env-probe.c', 'at286% ');
+    console.log('Passed: native programs inherit the Telnet login home and negotiated terminal type.');
+  }
   await command('stty size', '\r\n24 80\r\n', games);
   await checkNativeTerminal({ command, consoleCommand, tcp, waitFor, guest, games, splitShell });
   guest.terminal = '';

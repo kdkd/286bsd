@@ -112,6 +112,8 @@ cmd_cksum:
     pop si
     cmp si, [U(input_disk_path)]
     je .newline
+    cmp byte [si], 0
+    je .newline
     push si
 %endif
     call print_space

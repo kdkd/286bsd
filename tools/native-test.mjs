@@ -309,7 +309,7 @@ export async function checkNameMutation(command, spoolDirectories) {
   console.log('Passed: native mkdir, rmdir and unlink preserve open files and reject invalid removal targets.');
 }
 
-export async function checkDescriptors(command, guest, games) {
+export async function checkDescriptors(command, guest, games, splitShell) {
   const services = readFileSync('rootfs/etc/services', 'ascii').replace(/\r?\n/g, '\r\n');
   await command('cc -o /tmp/fdcat /usr/src/usr.bin/fdcat/fdcat.c', 'cc: wrote /tmp/fdcat');
   await command('/tmp/fdcat /etc/services', '\r\n' + services);
@@ -322,7 +322,7 @@ export async function checkDescriptors(command, guest, games) {
   const original = await command('cksum /lib/crt0.o', ' /lib/crt0.o');
   const checksum = original.match(/\r\n(\d+ \d+) \/lib\/crt0\.o\r\n/);
   assert.ok(checksum, original);
-  await command('/tmp/fdcat /lib/crt0.o | cksum', '\r\n' + checksum[1] + ' \r\n');
+  await command('/tmp/fdcat /lib/crt0.o | cksum', '\r\n' + checksum[1] + (splitShell ? '\r\n' : ' \r\n'));
   const dosSource = process.env.BSD286_DOS_SOURCE;
   if (dosSource || process.env.BSD286_SAVE_MODE === 'write') {
     if (dosSource) await command('srcmount', 'Mounted read-only /usr/src overlay');

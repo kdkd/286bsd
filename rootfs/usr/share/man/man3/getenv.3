@@ -12,5 +12,5 @@ DESCRIPTION
     Match names exactly and leave the returned string intact. An empty
     value has a valid pointer to a zero byte.
 
-    The disk-loaded shell copies its exported variables and explicitly
-    set PATH when it launches a program. Fork and execl keep that copy.
+    The disk-loaded shell copies its exported variables, HOME, PATH, and
+    TERM when it launches a program. Fork and execl keep that copy.

@@ -38,6 +38,6 @@ env_path db 13,10,"PATH="
          db 0
 env_path_default:
 %endif
-         db "/bin:/sbin:/usr/bin:/usr/sbin:",0
+         db SHELL_DEFAULT_PATH,0
 env_bin db "/bin",13,10,0
 env_term db "TERM=",0

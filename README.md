@@ -1,4 +1,4 @@
-# 286BSD 2.13
+# 286BSD 2.14
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -542,8 +542,9 @@ On a disk-loaded build, `execl(path, arg0, ..., 0)` starts a native
 executable in the current process. Open descriptors, file positions,
 the working directory, and pending standard input carry over.
 Native C can use `getenv(NAME)` to read a snapshot of exported shell
-variables and an explicitly set `PATH`. The snapshot follows `fork()`
-and `execl()` and stays with a background job when the shell changes.
+variables, the login's `HOME` and `PATH`, and the terminal's `TERM`. The
+snapshot follows `fork()` and `execl()` and stays with a background job
+when the shell changes.
 See `man 3 execl` for the path and argument rules. [FreeBSD 2.2.7 exec(3)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.7-RELEASE&query=exec&sektion=3)
 `fork()` copies a native worker into the other worker slot on its
 terminal, when that slot and a resident arena are available. Parent

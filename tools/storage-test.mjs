@@ -294,7 +294,7 @@ export async function checkSwap(command, consoleCommand, guest, games, operator,
   const transfers = changed.match(/sectors written (\d+), sectors read (\d+)/);
   assert.ok(transfers, changed);
   const written = Number(transfers[1]);
-  const sectors = process.env.BSD286_CF_SPLIT === '1' ? 12 : 8;
+  const sectors = process.env.BSD286_CF_SPLIT === '1' ? 13 : 8;
   assert.ok(written >= 2 && written < sectors, changed);
   assert.equal(Number(transfers[2]), written, changed);
   for (const [client, pid] of [[guest, 10], [games, 7], [operator, 8]]) {

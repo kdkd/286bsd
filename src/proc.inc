@@ -1460,6 +1460,9 @@ home_fs_guest db "/home/guest/"
 home_fs_games db "/home/games/"
 home_fs_operator db "/home/operator/"
 home_fs_end:
+%if home_fs_end-home_fs_operator > HOME_PATH_BYTES
+    %error Account home path exceeds the native environment reservation
+%endif
 
 ; Capture is per terminal so a foreground child and kernel builtins write
 ; to the same shell buffer. Only the session leader can start or stop it.
