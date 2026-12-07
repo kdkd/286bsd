@@ -38,18 +38,7 @@ cmd_tail:
 
 tail_follow_option:
     mov bx, '-f'
-line_flag:
-    cmp [si], bx
-    jne .ordinary
-    cmp byte [si+2], ' '
-    ja .ordinary
-    add si, 2
-    call skip_spaces
-    stc
-    ret
-.ordinary:
-    clc
-    ret
+    jmp line_flag
 
 display_byte_count:
     call line_byte_count
@@ -214,51 +203,6 @@ display_line_file:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
-; Parse a complete unsigned decimal count into DX:AX.
-line_byte_count:
-    mov cl, [si]
-    sub cl, '0'
-    cmp cl, 9
-    ja .bad
-    push bp
-    xor bp, bp
-    xor ax, ax
-    mov bx, 10
-.digit:
-    mul bx
-    push ax
-    mov ax, bp
-    mov bp, dx
-    mul bx
-    test dx, dx
-    jnz .overflow
-    add bp, ax
-    jc .overflow
-    pop ax
-    xor ch, ch
-    add ax, cx
-    adc bp, 0
-    jc .error
-    inc si
-    mov cl, [si]
-    sub cl, '0'
-    cmp cl, 9
-    jbe .digit
-    cmp byte [si], ' '
-    ja .error
-    call skip_spaces
-    mov dx, bp
-    pop bp
-    clc
-    ret
-.overflow:
-    add sp, 2
-.error:
-    pop bp
-.bad:
-    stc
-    ret
-
 head_memory_bytes:
     call head_clip_chunk
     mov dx, si

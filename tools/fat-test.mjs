@@ -541,6 +541,11 @@ try {
         await command('head -c 4294967296 ../big.bin', 'usage: head');
         await command('echo $?', '\r\n1\r\n');
         console.log('Passed: head -c streams exact binary prefixes from FAT16, spill files, and buffered stdin.');
+        for (const count of [0, 3, 1024, 1025, 3000]) {
+          const expected = hash(large.subarray(0, count));
+          await command(`cat ../big.bin | /usr/bin/head -c ${count} - | md5`, `\r\n${expected}\r\n`);
+        }
+        console.log('Passed: head -c limits pipeline capture to the requested prefix before and after spilling.');
         await command('echo line | cat -n -', '\r\n     1\tline\r\n');
         await command('head -n 2 runs.dat | cat -ns', '\r\n     1\t\nat286% ');
         await command('cat -- sized.bin | cmp -s sized.bin -', 'at286% ');

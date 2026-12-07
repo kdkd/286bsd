@@ -1,4 +1,4 @@
-%define BSD_RELEASE "2.98"
+%define BSD_RELEASE "2.99"
 
 %define SYS_WRITE  0
 %define SYS_READ   1
@@ -246,6 +246,7 @@
 %define SYS_CAPTURE 27
 %define CAPTURE_STDERR_FLAG 0x100
 %define CAPTURE_SPILL_FLAG 0x200
+%define CAPTURE_BYTE_FLAG 0x400
 %define CAPTURE_PIPE_DROP 3
 %define CAPTURE_PIPE_NEXT 4
 %define REDIRECT_APPEND 1

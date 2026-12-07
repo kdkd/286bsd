@@ -397,6 +397,7 @@ capture_pipeline:
     pop si
 %ifdef CF_COMMAND_OVERLAYS
     mov bx, CAPTURE_SPILL_FLAG
+    or bx, dx
     sys SYS_CAPTURE
     call execute_line
     mov dx, ax
@@ -407,7 +408,7 @@ capture_pipeline:
     jmp capture_start
 %endif
 
-; A head consumer that reads stdin can close the producer after N lines.
+; Keep only the prefix requested by a head consumer that reads stdin.
 pipe_line_limit:
     mov si, [U(pipe_stage)]
     mov bx, U(head_short)
@@ -420,8 +421,26 @@ pipe_line_limit:
     cmp byte [si], ' '
     ja .unlimited
     call skip_spaces
+%ifdef CF_COMMAND_OVERLAYS
+    mov bx, '-c'
+    call line_flag
+    jnc .line_count
+    call line_byte_count
+    jc .unlimited
+    test dx, dx
+    jnz .unlimited
+    cmp ax, SPOOL_MAX
+    ja .unlimited
+    mov dx, CAPTURE_BYTE_FLAG
+    jmp .input
+.line_count:
+%endif
     call parse_line_count
     jc .unlimited
+%ifdef CF_COMMAND_OVERLAYS
+    xor dx, dx
+.input:
+%endif
     cmp byte [si], 0
     je .done
     mov di, U(pipe_name)
@@ -431,8 +450,72 @@ pipe_line_limit:
     je .done
 .unlimited:
     mov ax, -1
+%ifdef CF_COMMAND_OVERLAYS
+    xor dx, dx
+%endif
 .done:
     ret
+
+%ifdef CF_COMMAND_OVERLAYS
+line_flag:
+    cmp [si], bx
+    jne .ordinary
+    cmp byte [si+2], ' '
+    ja .ordinary
+    add si, 2
+    call skip_spaces
+    stc
+    ret
+.ordinary:
+    clc
+    ret
+
+; Parse a complete unsigned decimal count into DX:AX.
+line_byte_count:
+    mov cl, [si]
+    sub cl, '0'
+    cmp cl, 9
+    ja .bad
+    push bp
+    xor bp, bp
+    xor ax, ax
+    mov bx, 10
+.digit:
+    mul bx
+    push ax
+    mov ax, bp
+    mov bp, dx
+    mul bx
+    test dx, dx
+    jnz .overflow
+    add bp, ax
+    jc .overflow
+    pop ax
+    xor ch, ch
+    add ax, cx
+    adc bp, 0
+    jc .error
+    inc si
+    mov cl, [si]
+    sub cl, '0'
+    cmp cl, 9
+    jbe .digit
+    cmp byte [si], ' '
+    ja .error
+    call skip_spaces
+    mov dx, bp
+    pop bp
+    clc
+    ret
+.overflow:
+    add sp, 2
+.error:
+    pop bp
+.bad:
+    stc
+    ret
+
+%endif
 
 parse_operators:
     ; Only a space-delimited token is an operator.

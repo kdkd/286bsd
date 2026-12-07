@@ -1494,7 +1494,7 @@ proc_capture:
 .start:
 %ifdef CF_COMMAND_OVERLAYS
     mov ax, [bp+F_BX]
-    and ah, CAPTURE_SPILL_FLAG >> 8
+    and ah, (CAPTURE_SPILL_FLAG | CAPTURE_BYTE_FLAG) >> 8
     mov [capture_spill+bx], ah
 %endif
     mov word [capture_on+bx], 1
@@ -1555,25 +1555,30 @@ capture_byte:
     mov es, [user_alias+bx]
     mov [es:di+capture_output], al
     inc word [capture_size+bx]
+%ifdef CF_COMMAND_OVERLAYS
+    call capture_limit_reached
+    jnc .done
+%else
     cmp al, 10
     jne .done
     cmp word [capture_lines+bx], 0
     je .done
     dec word [capture_lines+bx]
     jnz .done
+%endif
     mov word [capture_on+bx], 3
     jmp .done
 .overflow:
 %ifdef CF_COMMAND_OVERLAYS
-    cmp byte [capture_spill+bx], 0
-    je .full
+    test byte [capture_spill+bx], CAPTURE_SPILL_FLAG >> 8
+    jz .full
     call spool_pipe_promote
     jc .full
     pop es
     pop di
     jmp spool_capture_byte
 .full:
-    mov byte [capture_spill+bx], 0
+    and byte [capture_spill+bx], ~(CAPTURE_SPILL_FLAG >> 8)
 %endif
     mov word [capture_size+bx], PIPE_CAPACITY+1
 .done:
@@ -1583,6 +1588,25 @@ capture_byte:
     pop bx
     clc                         ; drain the producer even after overflow
     ret
+
+%ifdef CF_COMMAND_OVERLAYS
+; Carry marks the byte that completes a bounded capture.
+capture_limit_reached:
+    cmp al, 10
+    je .count
+    test byte [capture_spill+bx], CAPTURE_BYTE_FLAG >> 8
+    jz .remaining
+.count:
+    cmp word [capture_lines+bx], 0
+    je .remaining
+    dec word [capture_lines+bx]
+    jnz .remaining
+    stc
+    ret
+.remaining:
+    clc
+    ret
+%endif
 
 proc_sleep_spawn:
     mov ax, [bp+F_BX]

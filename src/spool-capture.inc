@@ -56,12 +56,8 @@ spool_capture_byte:
 %ifdef CF_COMMAND_OVERLAYS
     cmp word [capture_on+bx], CAPTURE_PIPE_SPOOL
     jne .buffered
-    cmp al, 10
-    jne .buffered
-    cmp word [capture_lines+bx], 0
-    je .buffered
-    dec word [capture_lines+bx]
-    jnz .buffered
+    call capture_limit_reached
+    jnc .buffered
     mov word [capture_on+bx], CAPTURE_PIPE_CLOSED
 .buffered:
 %endif
