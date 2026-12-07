@@ -387,7 +387,10 @@ asm_macro_count db 0
 asm_macro_definition dw 0
 asm_macro_top dw 0
 asm_macro_serial dw 0
-asm_macro_calls times ASM_SOURCE_INCLUDES*ASM_MACRO_CALL_BYTES db 0
-asm_macros times ASM_MACRO_LIMIT*ASM_MACRO_BYTES db 0
-asm_macros_end:
-asm_macro_line times ASM_LINE_BYTES db 0
+
+; Reserve temporary tables at the top of the overlay window. Each pass
+; initializes the active records, so the disk image carries only code.
+asm_macro_line equ shell_overlay_end-ASM_LINE_BYTES
+asm_macros_end equ asm_macro_line
+asm_macros equ asm_macros_end-ASM_MACRO_LIMIT*ASM_MACRO_BYTES
+asm_macro_calls equ asm_macros-ASM_SOURCE_INCLUDES*ASM_MACRO_CALL_BYTES

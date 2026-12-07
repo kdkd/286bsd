@@ -288,6 +288,9 @@ shell_overlay_end equ CF_CC_LIBRARY_ADDR-1024
 %if shell_overlay_base+((overlay_bytes+511)&-512) > shell_overlay_end
     %error CF command overlays exceed their workspace
 %endif
+%if shell_overlay_base+((assembler_bytes+511)&-512) > asm_pp_saved
+    %error Assembler overlay overlaps its temporary tables
+%endif
 %endif
 store_payload:
 %ifndef CF_ROOT

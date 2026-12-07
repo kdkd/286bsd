@@ -788,4 +788,4 @@ asm_equ_expr db 0
 asm_pp_levels times ASM_PP_DEPTH+1 db 0
 asm_pp_ident times ASM_NAME_BYTES db 0
 asm_pp_saved_count db 0
-asm_pp_saved times ASM_PP_MACROS*ASM_PP_BYTES db 0
+asm_pp_saved equ asm_repeat_frames-ASM_PP_MACROS*ASM_PP_BYTES

@@ -304,5 +304,5 @@ asm_include_error db "as: invalid include or include limit reached",13,10,0
 asm_repeat_unclosed db "as: unclosed %rep",13,10,0
 asm_repeat_top dw 0
 asm_repeat_skip dw 0
-asm_repeat_frames times ASM_REPEAT_DEPTH*ASM_REPEAT_BYTES db 0
-asm_repeat_frames_end:
+asm_repeat_frames_end equ asm_macro_calls
+asm_repeat_frames equ asm_repeat_frames_end-ASM_REPEAT_DEPTH*ASM_REPEAT_BYTES
