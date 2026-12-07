@@ -1,12 +1,17 @@
-; The split compiler accepts near char pointers in local slots.
+; Near pointers and their element widths occupy one bit per local slot.
 ; Array expressions keep their existing bounds checks before decay.
-cc_pointer_symbol:
+%macro cc_slot_type 2
+%1:
     push dx
-    mov dx, [U(cc_pointer_slots)]
+    mov dx, [U(%2)]
     shr dx, cl
     test dl, 1
     pop dx
     ret
+%endmacro
+
+cc_slot_type cc_pointer_symbol, cc_pointer_slots
+cc_slot_type cc_word_symbol, cc_word_slots
 
 cc_char_type:
     push si
@@ -28,20 +33,34 @@ cc_declare_unsigned_char:
     jc cc_call_error
 
 cc_declare_char:
+    mov byte [U(cc_declare_word)], 0
     mov bx, U(token_star)
     call cc_token
     jc cc_declare_array
+    jmp cc_declare_pointer
+
+cc_declare_word_pointer:
+    mov byte [U(cc_declare_word)], 1
+cc_declare_pointer:
 .pointer:
     call cc_identifier
     jc cc_call_error
     mov bx, U(token_lbracket)
     call cc_token
-    jnc cc_declare_pointer_array
+    jc .register
+    cmp byte [U(cc_declare_word)], 0
+    jne cc_call_error
+    jmp cc_declare_pointer_array
+.register:
     call cc_register_local
     jc cc_call_error
     mov dx, 1
     shl dx, cl
     or [U(cc_pointer_slots)], dx
+    cmp byte [U(cc_declare_word)], 0
+    je .initialize
+    or [U(cc_word_slots)], dx
+.initialize:
     call cc_local_equals
     jc .separator
     call cc_pointer_value_local
@@ -86,14 +105,21 @@ cc_pointer_operand:
     call cc_pointer_load_si
     call skip_spaces
     cmp word [si], '++'
-    je cc_update_local.bump
+    je .advance
     cmp word [si], '--'
-    je cc_update_local.bump
-    clc
+    jne .width
+.advance:
+    call cc_update_local.bump
+    jc .done
+.width:
+    call cc_word_symbol
+.done:
     ret
 
-; Emit a pointer plus an index in SI. The caller supplies the opening '['.
+; Emit a pointer plus an index in SI. ZF indicates a byte-sized element.
 cc_pointer_index:
+    call cc_word_symbol
+    pushf
     push ax
     mov bx, U(token_lbracket)
     call cc_token
@@ -106,18 +132,33 @@ cc_pointer_index:
     call cc_room
     jc .error
     pop ax
+    pop dx
     call cc_pointer_load_si
+    xor dl, 0x40               ; Flip the saved ZF bit for the width test.
+    test dl, 0x40
+    jz .indexed
+    mov ax, 0xe0d1             ; shl ax, 1
+    stosw
+.indexed:
     mov ax, 0xc601             ; add si, ax
     stosw
     ret
 .error:
-    pop ax
+    add sp, 4
     stc
     ret
 
 cc_pointer_read:
     call cc_pointer_index
     jc cc_read_byte.done
+cc_read_pointee:
+    jz cc_read_byte
+    call cc_room
+    jc cc_read_byte.done
+    mov ax, 0x048b             ; mov ax, [si]
+    stosw
+    ret
+
 cc_read_byte:
     call cc_room
     jc .done
@@ -131,33 +172,43 @@ cc_read_byte:
 cc_deref_read:
     inc si                     ; unary '*'
     call cc_pointer_value
-    jnc cc_read_byte
+    jnc cc_read_pointee
     ret
 
 cc_deref_write:
     call cc_pointer_value
-    jnc cc_write_byte
+    jnc cc_write_pointee
     ret
 
 cc_pointer_write:
     call cc_pointer_index
     jc cc_call_error
-cc_write_byte:
+cc_write_pointee:
+    mov ax, 0x0488             ; mov [si], al
+    jz .width
+    inc ax                     ; mov [si], ax
+.width:
+    push ax
     call cc_room
-    jc cc_call_error
+    jc .error
     mov al, 0x56               ; push si
     stosb
     mov bx, U(token_equals)
     call cc_token
-    jc cc_call_error
+    jc .error
     call cc_expression
-    jc cc_call_error
+    jc .error
     call cc_room
-    jc cc_call_error
+    jc .error
     mov al, 0x5e               ; pop si
     stosb
-    mov ax, 0x0488             ; mov [si], al
+    pop ax
     stosw
     jmp cc_end_statement
+.error:
+    pop ax
+    jmp cc_call_error
 
 cc_pointer_slots dw 0
+cc_word_slots dw 0
+cc_declare_word db 0

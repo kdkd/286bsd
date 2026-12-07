@@ -305,6 +305,10 @@ cc_factor:
     call skip_spaces
     cmp byte [si], '['
     je cc_pointer_read
+    call cc_word_symbol
+    jz .scalar
+    call cc_has_prefix_bump
+    jnz cc_call_error
 .scalar:
 %endif
     push ax
@@ -448,6 +452,10 @@ cc_prefix_bump:
     stosb
     pop ax
     stosb
+    call cc_word_symbol
+    jz .save_local
+    stosb
+.save_local:
     mov ax, dx
     jmp cc_store_local
 .global:
@@ -706,6 +714,11 @@ cc_lookup:
     ret
 
 cc_declare:
+%ifdef CF_COMMAND_OVERLAYS
+    mov bx, U(token_star)
+    call cc_token
+    jnc cc_declare_word_pointer
+%endif
     call cc_identifier
     jc .done
     mov bx, U(token_lbracket)
@@ -792,12 +805,32 @@ cc_local_bump equ cc_update_local.increment
     add si, 2
     call cc_room
     jc .done
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_word_symbol
+    jnz .word_pointer
+%endif
     xchg ax, dx
     stosw
     mov al, dl
     stosb
 .done:
     ret
+%ifdef CF_COMMAND_OVERLAYS
+.word_pointer:
+    mov dl, 0x83               ; add or sub [bp+disp8], byte 2
+    test dh, 8
+    jz .emit_word
+    or dh, 0x20
+.emit_word:
+    xchg ax, dx
+    stosw
+    mov al, dl
+    stosb
+    mov al, 2
+    stosb
+    clc
+    ret
+%endif
 .bad:
     stc
     ret

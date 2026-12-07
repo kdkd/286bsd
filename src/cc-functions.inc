@@ -4,7 +4,12 @@
 %else
     %define CC_FUNCTIONS 4
 %endif
-%define CC_FUNC_SIZE (CC_IDENT_BYTES+4)
+%ifdef CF_COMMAND_OVERLAYS
+    %define CC_FUNC_SIZE (CC_IDENT_BYTES+5)
+    %define CC_FUNC_WORDS (CC_IDENT_BYTES+4)
+%else
+    %define CC_FUNC_SIZE (CC_IDENT_BYTES+4)
+%endif
 %define CC_FUNC_ADDRESS CC_IDENT_BYTES
 %define CC_FUNC_ARGS (CC_IDENT_BYTES+2)
 %define CC_FUNC_POINTERS (CC_IDENT_BYTES+3)
@@ -156,10 +161,15 @@ cc_define_helper:
     and ah, ~CC_FUNC_DEFINED & 255
     cmp ax, [U(cc_signature)]
     jne .error
+    mov dl, [U(cc_word_slots)]
+    cmp dl, [bx+CC_FUNC_WORDS]
+    jne .error
     jmp .body
 .record_type:
     mov ax, [U(cc_signature)]
     mov [bx+CC_FUNC_ARGS], ax
+    mov al, [U(cc_word_slots)]
+    mov [bx+CC_FUNC_WORDS], al
 .body:
     mov bx, U(token_semi)
     call cc_token
@@ -194,7 +204,16 @@ cc_define_helper:
 
 cc_helper_parameter:
     call cc_integer_type
-    jnc .name
+    jc .character
+    mov bx, U(token_star)
+    call cc_token
+    jc .name
+    mov cl, [U(cc_signature)]
+    mov ax, 1
+    shl ax, cl
+    or [U(cc_word_slots)], ax
+    jmp .pointer
+.character:
     call cc_char_type
     jc .done
     mov bx, U(token_star)
@@ -203,6 +222,7 @@ cc_helper_parameter:
     mov cl, [U(cc_signature)]
     mov ax, 1
     shl ax, cl
+.pointer:
     or [U(cc_signature)+1], al
     or [U(cc_pointer_slots)], ax
 .name:

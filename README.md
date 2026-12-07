@@ -1,4 +1,4 @@
-# 286BSD 3.07
+# 286BSD 3.08
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -602,6 +602,9 @@ result of a helper declared to return `char *`. Use
 routines. `strchr` and `strrchr` return the first or last matching byte,
 including the terminating NUL. A missing character returns a null pointer.
 For example, `while (*p) putchar(*p++);` prints a string.
+Use `int *` for locals and helper parameters that point to 16-bit words.
+Index, dereference, or increment them, and use `&p[i]` to pass a shifted
+pointer to another helper.
 The compiler supports `__builtin_add_overflow`, `__builtin_sub_overflow`,
 and `__builtin_mul_overflow` for signed `int`. Each stores the low word
 through its third argument and returns 1 on overflow or 0 otherwise.

@@ -925,7 +925,7 @@ cc_pointer_value:
     jc .bad
     mov ax, 0xc689             ; mov si, ax
     stosw
-    ret
+    jmp .byte_pointer
 .local_pointer:
     pop si
 %endif
@@ -935,7 +935,10 @@ cc_pointer_value:
     jc .bad
 %ifdef CF_COMMAND_OVERLAYS
     cmp dx, 2
-    je cc_getopt_load_argument
+    jne .local_object
+    call cc_getopt_load_argument
+    jmp .byte_pointer
+.local_object:
     test dx, dx
     jnz cc_pointer_operand
     test ARRAY_TYPE, CC_ARRAY_POINTER
@@ -975,7 +978,7 @@ cc_pointer_value:
     stosw
     mov ax, dx
     stosw
-    jmp .push
+    jmp .array_width
 .dynamic_index:
 %endif
     mov ax, 0xc689             ; mov si, ax
@@ -984,12 +987,19 @@ cc_pointer_value:
 .address:
     stosw
     call cc_array_displacement
+%ifdef CF_COMMAND_OVERLAYS
+.array_width:
+    test ARRAY_TYPE, 1
+    ret
+%else
     jmp .push
+%endif
 .string:
     add sp, 2
 .push:
 %ifdef CF_COMMAND_OVERLAYS
-    clc
+.byte_pointer:
+    cmp al, al                 ; ZF indicates a byte-sized element.
 %else
     call cc_room
     jc .bad
@@ -1005,7 +1015,7 @@ cc_pointer_value:
     jc .bad
     mov ax, 0xf631             ; xor si, si
     stosw
-    ret
+    jmp .byte_pointer
 %endif
 .bad:
     stc
