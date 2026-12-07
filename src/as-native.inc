@@ -762,12 +762,15 @@ asm_native_memory_emit:
     pop ax
     jc asm_invalid
 asm_memory_displacement:
+    cmp dl, 0xc0
+    jae .none
     test dl, 0x40
     jnz asm_byte
     test dl, 0x80
     jnz asm_word
     cmp dl, 6
     je asm_word
+.none:
     clc
     ret
 
@@ -826,28 +829,14 @@ asm_native_stack:
 .word_immediate:
     mov bp, 0x68               ; Keep forward symbol references the same size on both passes.
 .value:
-    call skip_spaces
-    cmp byte [si], '-'
-    jne .unsigned
-    inc si
-    call asm_native_value
+    call asm_signed_value
     jc asm_invalid
-    cmp ax, 0x8000
-    ja asm_invalid
-    neg ax
-    jmp .immediate
-.unsigned:
-    call asm_native_value
-    jc asm_invalid
-.immediate:
     call asm_end_line
     jc asm_invalid
     cmp bp, 0x6a
     jne .emit_value
-    cmp ax, 127
-    jg asm_invalid
-    cmp ax, -128
-    jl asm_invalid
+    call asm_signed_byte
+    jc asm_invalid
 .emit_value:
     push ax
     mov ax, bp
@@ -869,6 +858,27 @@ asm_native_stack:
     pop ax
     jc asm_invalid
     jmp asm_memory_displacement
+
+asm_signed_value:
+    call skip_spaces
+    cmp byte [si], '-'
+    jne asm_native_value
+    inc si
+    call asm_native_value
+    jc asm_invalid
+    cmp ax, 0x8000
+    ja asm_invalid
+    neg ax
+    clc
+    ret
+
+asm_signed_byte:
+    cmp ax, 127
+    jg asm_invalid
+    cmp ax, -128
+    jl asm_invalid
+    clc
+    ret
 
 asm_native_lea:
     call asm_native_register
@@ -1305,9 +1315,100 @@ asm_native_%1:
 asm_unary_handler not,  0x10
 asm_unary_handler neg,  0x18
 asm_unary_handler mul,  0x20
-asm_unary_handler imul, 0x28
 asm_unary_handler div,  0x30
 asm_unary_handler idiv, 0x38
+
+; IMUL on the 286 permits a word destination with a signed immediate.
+; With two operands, the destination is also the source.
+asm_native_imul:
+    push si
+    call asm_native_register
+    jc .unary
+    cmp ah, 1
+    jne .unary
+    call asm_io_comma
+    jc .unary
+    add sp, 2
+    xor ah, ah
+    push ax                    ; Destination register number.
+    call skip_spaces
+    cmp byte [si], '['
+    je .memory
+    push si
+    mov bx, U(native_word_size)
+    call asm_prefix
+    jc .restore_source
+    call skip_spaces
+    cmp byte [si], '['
+    je .sized_memory
+.restore_source:
+    pop si
+    call asm_native_register
+    jc .shorthand
+    cmp ah, 1
+    jne .bad_destination
+    mov dl, al
+    or dl, 0xc0
+    xor ax, ax
+    jmp .source
+.sized_memory:
+    add sp, 2
+.memory:
+    call asm_native_memory
+    jc .bad_destination
+.source:
+    call asm_io_comma
+    jc .bad_destination
+    jmp .immediate
+.shorthand:
+    pop ax
+    push ax
+    mov dl, al
+    or dl, 0xc0
+    xor ax, ax
+.immediate:
+    push ax                    ; Effective address displacement, if any.
+    push dx                    ; Address mode or source register.
+    call skip_spaces
+    mov bx, U(native_strict)
+    call asm_prefix
+    call skip_spaces
+    mov bx, U(native_byte_size)
+    call asm_prefix
+    jc .word
+    mov bp, 0x6b
+    jmp .literal
+.word:
+    mov bx, U(native_word_size)
+    call asm_prefix
+    mov bp, 0x69
+.literal:
+    call asm_signed_value
+    jc .bad_immediate
+    cmp bp, 0x6b
+    jne .emit
+    call asm_signed_byte
+    jc .bad_immediate
+.emit:
+    pop dx
+    pop bx
+    pop cx
+    push ax
+    mov ax, bx
+    call asm_native_memory_emit
+    pop ax
+    jc asm_invalid
+    cmp bp, 0x6b
+    je asm_byte
+    jmp asm_word
+.bad_immediate:
+    add sp, 4
+.bad_destination:
+    pop ax
+    jmp asm_invalid
+.unary:
+    pop si
+    mov bp, 0x28
 
 ; BP holds the opcode extension and bit eight selects a word operand.
 asm_native_unary:
@@ -1334,12 +1435,7 @@ asm_native_unary:
     call asm_word
     pop ax
     jc asm_invalid
-    cmp dl, 0xc0
-    jae .done
     jmp asm_memory_displacement
-.done:
-    clc
-    ret
 
 ; Parse byte or word followed by a bracketed address. Bit eight of BP
 ; marks a word, leaving the low byte available for its opcode extension.

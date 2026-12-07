@@ -153,6 +153,9 @@ The native assembler accepts `lgdt` and `lidt` with memory operands,
 and far jumps with a segment and offset.
 Use `not`, `neg`, `mul`, `imul`, `div`, and `idiv` with a single byte or
 word register or a sized memory operand such as `mul word [bp - 2]`.
+Use `imul ax, 7` to multiply a word register by a signed immediate, or
+`imul dx, [bp - 2], byte -3` to multiply a separate source. The assembler
+emits a word immediate unless you request `byte`.
 String instructions accept repeat prefixes, such as `rep movsb` and
 `repne scasb`. The assembler also accepts `cbw`, `cwd`, `pusha`, `popa`,
 `pushf`, `popf`, `cld`, `std`, and `iret`.

@@ -2148,17 +2148,21 @@ async function checkWideAssembler(serial) {
     'mov bx, 0xff80', 'cmp dx, bx', 'jne failed', 'xchg cx, dx', 'cmp cx, bx', 'jne failed',
     'mov ax, 97', 'xchg ax, dx', 'push dx', 'pop word [bp - 2]', 'xchg [bp - 2], ax',
     'mov bx, 97', 'cmp ax, bx', 'jne failed', 'push ds', 'pop dx', 'mov cx, ds', 'cmp cx, dx',
-    'jne failed', 'pop ax', 'pop bp', 'ret', 'failed:', 'pop ax', 'pop bp', 'mov ax, 1', 'ret',
+    'jne failed', 'imul dx, [bp - 2], strict word 2', 'mov bx, 84', 'cmp dx, bx', 'jne failed',
+    'pop ax', 'imul ax, byte -1', 'imul ax, ax, byte -1', 'pop bp', 'ret',
+    'failed:', 'pop ax', 'pop bp', 'mov ax, 1', 'ret',
     'push strict word forward + 2', 'push strict word -32768', 'push strict byte 127',
     'push es', 'push ss', 'push cs', 'pop es', 'pop ds', 'pop ss', 'push [bp]',
     'pop [bp + si + 127]', 'xchg al, cl', 'xchg bl, [si - 129]', 'xchg si, di', 'xchg bx, ax',
+    'imul si, strict word forward', 'imul bx, word [0x4321], byte -128', 'imul ax, strict word -32768',
     'forward:', 'dw 0, 0', '',
   ].join('\n'));
   execFileSync('nasm', ['-f', 'bin', '-o', expected, source]);
   const stack = readFileSync(expected);
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'stack.s', source]);
   const badStack = ['pop cs', 'push al', 'pop byte [si]', 'push byte 128', 'push byte -129',
-    'xchg si, al', 'xchg ax, 1', 'xchg [si], [di]'];
+    'xchg si, al', 'xchg ax, 1', 'xchg [si], [di]',
+    'imul al, byte 2', 'imul ax, byte [si], 3', 'imul bx, si, byte 128', 'imul ax, bx, byte -129'];
   for (const [index, line] of badStack.entries()) {
     writeFileSync(source, line + '\nret\n');
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-stack-' + index + '.s', source]);
@@ -2181,7 +2185,7 @@ async function checkWideAssembler(serial) {
   console.log('Passed: unary arithmetic matches NASM for byte and word operands and runs signed and unsigned multiply and divide.');
   console.log('Passed: the guest assembles and runs repeated string instructions, matches NASM opcodes, and rejects invalid prefixes.');
   console.log('Passed: native lea and test match NASM for register, immediate, and memory forms and reject invalid operand sizes.');
-  console.log('Passed: native push, pop and xchg match NASM and handle signed immediates and live stack locations.');
+  console.log('Passed: native push, pop, xchg and immediate imul match NASM and operate on live stack locations.');
   console.log('Passed: native origins, absolute labels and displacements match NASM and read live worker data.');
   console.log('Passed: equ defines forward absolute constants, accepts them in origins and operands, and rejects duplicate names.');
   console.log('Passed: assembly writes an embedded quoted message using its computed length and matches NASM byte for byte.');
