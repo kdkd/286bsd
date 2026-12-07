@@ -1,4 +1,4 @@
-# 286BSD 2.04
+# 286BSD 2.05
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -873,6 +873,8 @@ On the AT and disk-loaded shell builds, `cc -o /spool/prog source.c` saves a pro
 to CF. Run it by pathname, including after reboot. Executables on CF can
 hold up to 2,560 bytes of code with the disk-loaded shell or 2,048 bytes
 with the embedded AT shell. Both support up to 512 bytes of literals.
+On the disk-loaded shell, `as -b -o /spool/program.com source.s`
+streams raw output up to 32,767 bytes into a spool file.
 The disk-loaded compiler accepts source files of up to 5,631 bytes.
 Earlier native binaries still run. The loader and binary inspection commands read larger
 executables into the compiler's existing workspace. Ordinary buffered

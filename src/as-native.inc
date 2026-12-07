@@ -23,6 +23,13 @@ overlay_as_program:
     cmp byte [U(asm_raw)], 0
     je .assemble
     mov dx, U(asm_program_output)+ASM_RAW_BYTES-1
+    pusha
+    mov si, [U(cc_output)]
+    call spool_target_path
+    popa
+    jc .assemble
+    xor bx, bx
+    mov dx, SPOOL_MAX-1
 .assemble:
     mov word [U(asm_origin)], 0
     mov byte [U(asm_origin_seen)], 0
@@ -32,7 +39,7 @@ overlay_as_program:
     jc .failed
     mov bx, U(asm_program_output)
     mov ax, [U(asm_cursor)]
-    sub ax, bx
+    sub ax, [U(asm_output_base)]
     cmp byte [U(asm_raw)], 0
     jne asm_save_raw
     xor cx, cx
@@ -41,11 +48,14 @@ overlay_as_program:
 .usage:
     say asm_usage
 .failed:
+    call asm_raw_abort
     mov ax, 1
     ret
 
 ; Save the assembled bytes without a worker executable header.
 asm_save_raw:
+    cmp byte [U(asm_raw_stage)], 0
+    jne asm_raw_publish
     pusha
     mov si, [U(cc_output)]
     call spool_target_path
@@ -302,7 +312,8 @@ asm_native_times:
     jmp asm_invalid
 
 asm_native_org:
-    cmp word [U(asm_cursor)], U(asm_program_output)
+    mov ax, [U(asm_output_base)]
+    cmp [U(asm_cursor)], ax
     jne asm_invalid
     push si
     call asm_number
@@ -369,7 +380,7 @@ asm_native_value:
     call asm_kind_index
     cmp byte [U(asm_constant_kinds)+bx], 0
     jne .displacement
-    sub ax, U(asm_program_output)
+    sub ax, [U(asm_output_base)]
     add ax, [U(asm_origin)]
     jmp .displacement
 .unresolved:
@@ -849,7 +860,7 @@ asm_native_branch:
     cmp byte [U(asm_constant_kinds)+bx], 0
     je .relative
     sub ax, [U(asm_origin)]
-    add ax, U(asm_program_output)
+    add ax, [U(asm_output_base)]
 .relative:
     sub ax, [U(asm_cursor)]
     sub ax, 2
@@ -1018,6 +1029,7 @@ asm_native_mode:
     jmp asm_end_line
 
 %include "as-incbin.inc"
+%include "as-raw.inc"
 %include "as-source.inc"
 
 asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_native_add)

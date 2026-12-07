@@ -123,9 +123,11 @@ as -o /spool/asmhello /usr/src/ports/hello.s
 /spool/asmhello
 ```
 
-Use `as -b -o FILE SOURCE` to write up to 4,608 bytes of raw machine code
-to a spool file. `times N db VALUE` and `times N dw VALUE` repeat a
-data value. `times N - ($ - $$) db 0`
+Use `as -b -o FILE SOURCE` to write up to 32,767 bytes of raw machine code
+to a spool file. Output above 4,608 bytes uses a spare spool extent and
+takes the destination name after assembly succeeds. A failed assembly
+leaves an existing destination in place. `times N db VALUE` and
+`times N dw VALUE` repeat a data value. `times N - ($ - $$) db 0`
 pads the output to byte position `N`. The supplied boot-sector example
 uses this form to place its signature at bytes 510 and 511.
 `/usr/src/ports/pmboot.s` is a second boot sector. It sets up a descriptor

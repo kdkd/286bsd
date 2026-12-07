@@ -760,8 +760,8 @@ assemble_source:
     cmp byte [si], 0
     je .file_error
 %ifdef CF_COMMAND_OVERLAYS
-    cmp word [U(asm_output_base)], U(asm_program_output)
-    jne .load_clock
+    cmp word [U(asm_output_base)], U(asm_output)
+    je .load_clock
     call asm_source_begin
     jc .file_error
     jmp .first_pass
@@ -779,8 +779,8 @@ assemble_source:
     mov byte [U(asm_pass)], 1
 .rewind:
 %ifdef CF_COMMAND_OVERLAYS
-    cmp word [U(asm_output_base)], U(asm_program_output)
-    jne .rewind_clock
+    cmp word [U(asm_output_base)], U(asm_output)
+    je .rewind_clock
     call asm_source_rewind
     jc .file_error
     jmp .start_pass
@@ -801,8 +801,8 @@ assemble_source:
     cmp si, [U(asm_end)]
 %ifdef CF_COMMAND_OVERLAYS
     jb .line_ready
-    cmp word [U(asm_output_base)], U(asm_program_output)
-    jne .complete
+    cmp word [U(asm_output_base)], U(asm_output)
+    je .complete
     call asm_source_next_line
     jc .file_error
     jz .complete
@@ -884,8 +884,8 @@ assemble_source:
     jmp .line
 .instruction:
 %ifdef CF_COMMAND_OVERLAYS
-    cmp word [U(asm_output_base)], U(asm_program_output)
-    jne .legacy_instruction
+    cmp word [U(asm_output_base)], U(asm_output)
+    je .legacy_instruction
     push si
     call asm_native_instruction
     pop si
@@ -923,13 +923,30 @@ assemble_source:
     je .error
     cmp byte [U(asm_pass)], 2
     je .done
+%ifdef CF_COMMAND_OVERLAYS
+    test ax, ax
+    jnz .next_pass
+    call asm_raw_prepare
+    jc .failed
+.next_pass:
+%endif
     inc byte [U(asm_pass)]
     jmp .rewind
 .done:
+%ifdef CF_COMMAND_OVERLAYS
+    test ax, ax
+    jnz .success
+    mov ax, [U(asm_output_last)]
+    inc ax
+    cmp [U(asm_cursor)], ax
+    jne .error
+.success:
+%endif
     clc
     ret
 .file_error:
     say asm_file
+.failed:
     stc
     ret
 .error:
@@ -951,8 +968,8 @@ assemble_source:
     jnz .comment
     jmp .line_end
 .refill:
-    cmp word [U(asm_output_base)], U(asm_program_output)
-    je .stream
+    cmp word [U(asm_output_base)], U(asm_output)
+    jne .stream
     xor ax, ax
     ret
 .stream:
@@ -1185,8 +1202,8 @@ asm_fixed:
 
 asm_db:
 %ifdef CF_COMMAND_OVERLAYS
-    cmp word [U(asm_output_base)], U(asm_program_output)
-    je overlay_asm_db
+    cmp word [U(asm_output_base)], U(asm_output)
+    jne overlay_asm_db
 %endif
     call asm_number
     jc asm_invalid
@@ -1198,8 +1215,8 @@ asm_db:
 
 asm_dw:
 %ifdef CF_COMMAND_OVERLAYS
-    cmp word [U(asm_output_base)], U(asm_program_output)
-    je overlay_asm_dw
+    cmp word [U(asm_output_base)], U(asm_output)
+    jne overlay_asm_dw
 %endif
     call asm_number
     jc asm_invalid
@@ -1212,6 +1229,8 @@ asm_word:
 %ifdef CF_COMMAND_OVERLAYS
     cmp di, [U(asm_output_last)]
     jae asm_invalid
+    cmp word [U(asm_output_base)], 0
+    je asm_raw_word
 %else
     cmp di, U(asm_output)+CLOCK_MODULE_BYTES-2
     ja asm_invalid
@@ -1226,6 +1245,10 @@ asm_byte:
     cmp di, U(asm_output)+CLOCK_MODULE_BYTES-1
 %endif
     ja asm_invalid
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(asm_output_base)], 0
+    je asm_raw_byte
+%endif
     stosb
 asm_advance:
     mov [U(asm_cursor)], di

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { bootLba, checksumWords, generationOffset, groupCount, groupSectors, logLbaA, logLbaB, logPayloadBytes,
   moveChecksumOffset, moveLba, moveMagic, sectorBytes, shellBinary, shellLba, spoolLba,
-  volumeSectors, wideGroupCount, wideVolumeSectors } from './cf-layout.mjs';
+  maxFileBytes, volumeSectors, wideGroupCount, wideVolumeSectors } from './cf-layout.mjs';
 import { decodeUu } from './uu.mjs';
 import { checkForLoops, checkLocalArrays, checkNameMutation, checkPointerHelpers } from './native-test.mjs';
 
@@ -1534,8 +1534,19 @@ async function checkRawAssembler(serial) {
   assert.equal(bigReference.length, 4608);
   writeFileSync(source, bigSource.replace('PAYLOAD', '/spool/raw-payload.bin'));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'raw-large.s', source]);
-  writeFileSync(source, 'times 4609 db 0x5a\n');
+  writeFileSync(source, 'times ' + (maxFileBytes + 1) + ' db 0x5a\n');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'raw-oversize.s', source]);
+  const streamedSource = ['org 0x100', 'dw trailer', 'times 511 - ($ - $$) db 0x5a',
+    'dw 0x1234', 'incbin "PAYLOAD"', 'times ' + (maxFileBytes - 1) + ' - ($ - $$) db 0x74',
+    'trailer:', 'db 0xa7', ''].join('\n');
+  writeFileSync(source, streamedSource.replace('PAYLOAD', payload));
+  execFileSync('nasm', ['-f', 'bin', '-o', expected, source]);
+  const streamedReference = readFileSync(expected);
+  assert.equal(streamedReference.length, maxFileBytes);
+  writeFileSync(source, streamedSource.replace('PAYLOAD', '/spool/raw-payload.bin'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'raw-stream.s', source]);
+  writeFileSync(source, 'times 7000 db 0x11\ndw missing\n');
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'raw-late-error.s', source]);
   const sectors = await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     await command('srcmount', 'Mounted read-only /usr/src overlay');
@@ -1549,6 +1560,13 @@ async function checkRawAssembler(serial) {
     await command('as -b -o /spool/raw-large.bin /spool/raw-oversize.s', 'invalid instruction');
     const bigData = await command('uuencode /spool/raw-large.bin LARGE.BIN', '\r\nend\r\n');
     assert.deepEqual(decodeUu(bigData, 'LARGE.BIN'), bigReference);
+    await command('as -b -o /spool/aborted.bin /spool/raw-late-error.s', 'invalid instruction');
+    await command('test -f /spool/aborted.bin', prompt);
+    await command('echo $?', '\r\n1\r\n');
+    await command('as -b -o /spool/streamed.bin /spool/raw-stream.s', 'as: wrote /spool/streamed.bin');
+    await command('as -b -o /spool/streamed.bin /spool/raw-stream.s', 'as: wrote /spool/streamed.bin');
+    await command('as -b -o /spool/streamed.bin /spool/raw-late-error.s', 'invalid instruction');
+    await command('as -b -o /spool/host.bin /spool/raw-stream.s', 'as: wrote /spool/host.bin');
     const assembled = [];
     for (const [name] of programs) {
       const path = '/spool/' + name + '.bin';
@@ -1562,6 +1580,11 @@ async function checkRawAssembler(serial) {
     }
     return assembled;
   });
+  for (const name of ['streamed.bin', 'host.bin']) {
+    const exported = join(scratch, 'raw-export-' + name);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, name, exported]);
+    assert.deepEqual(readFileSync(exported), streamedReference);
+  }
   for (const [index, [name, marker]] of programs.entries()) {
     const sector = sectors[index];
     assert.equal(sector.length, 512);
@@ -1572,6 +1595,7 @@ async function checkRawAssembler(serial) {
   }
   writeFileSync(disk, clean);
   console.log('Passed: the raw assembler writes 4,608 exact bytes and preserves its output on native or raw overflow.');
+  console.log('Passed: the raw assembler streams 32,767 bytes matching NASM and publishes a replacement only after a successful second pass.');
   console.log('Passed: QEMU boots floppy sectors assembled in 286BSD, including a protected-mode VGA demo.');
 }
 

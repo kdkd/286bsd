@@ -1,6 +1,7 @@
 %ifdef CF_COMMAND_OVERLAYS
 overlay_as:
     mov byte [U(asm_raw)], 0
+    mov byte [U(asm_raw_stage)], 0
     cmp word [si], '-b'
     jne .output
     cmp byte [si+2], ' '

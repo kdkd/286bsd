@@ -24,9 +24,7 @@ asm_native_incbin:
     jc .return
     cmp byte [U(asm_pass)], 1
     je .return
-    mov di, [U(asm_cursor)]
-    rep movsb
-    mov [U(asm_cursor)], di
+    jmp asm_include_copy
 .return:
     ret
 .stream:
@@ -45,15 +43,32 @@ asm_native_incbin:
     jcxz .invalid
     sub [U(asm_include_left)], cx
     jc .return
-    mov di, [U(asm_cursor)]
-    rep movsb
-    mov [U(asm_cursor)], di
+    call asm_include_copy
+    jc .return
     cmp word [U(asm_include_left)], 0
     jne .read
     clc
     ret
 .invalid:
     jmp asm_invalid
+
+asm_include_copy:
+    cmp word [U(asm_output_base)], 0
+    je .raw
+    mov di, [U(asm_cursor)]
+    rep movsb
+    mov [U(asm_cursor)], di
+    clc
+    ret
+.raw:
+    jcxz .done
+.next:
+    lodsb
+    call asm_byte
+    jc .done
+    loop .next
+.done:
+    ret
 
 ; The sizing pass records each length. A later replacement with a
 ; different length would invalidate the label addresses and is rejected.

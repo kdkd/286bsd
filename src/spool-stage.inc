@@ -6,7 +6,12 @@ spool_stage_open:
     call spool_name_size
     jc syscall.invalid
     call spool_find
-    jnc syscall.invalid
+    jc .reserve
+    cmp word [bp+F_CX], SPOOL_STAGE_OPEN_REPLACE
+    jne syscall.invalid
+    call spool_is_directory
+    jne syscall.invalid
+.reserve:
     call spool_free_slot
     jc syscall.invalid
     mov si, [current]
@@ -52,7 +57,16 @@ spool_stage_publish:
     call spool_name_size
     jc spool_stage_failed
     call spool_find
-    jnc spool_stage_failed
+    jc .new_name
+    cmp word [bp+F_CX], SPOOL_STAGE_PUBLISH_REPLACE
+    jne spool_stage_failed
+    call spool_is_directory
+    jne spool_stage_failed
+    jmp .extent
+.new_name:
+    xor bx, bx
+.extent:
+    mov dx, bx
     mov di, [current]
     mov bx, [spool_stage_record+di]
     test bx, bx
@@ -61,10 +75,59 @@ spool_stage_publish:
     call spool_record_address
     jc spool_stage_failed
     mov [es:di+SPOOL_LENGTH], ax
+    test dx, dx
+    jnz .replace
     xor dx, dx
     call spool_publish
+.result:
     jc spool_stage_failed
     mov bx, [current]
+    jmp spool_stage_abort
+
+.replace:
+    mov ax, bx
+    xor ax, dx
+    test ax, -512
+    jnz .cross_group
+    xchg di, dx
+    add di, SPOOL_STORE
+    mov al, [es:di]
+    mov byte [es:di], 0
+    push di
+    push ax
+    mov di, dx
+    xor dx, dx
+    call spool_publish
+    pop ax
+    pop di
+    jnc .result
+    mov [es:di], al
+    jmp spool_stage_failed
+
+.cross_group:
+    push dx
+    call spool_new_id
+    call spool_mtime_address
+    call spool_clock_stamp
+    jnc .stamp
+    xor ax, ax
+    xor dx, dx
+.stamp:
+    mov [es:di], ax
+    mov [es:di+2], dx
+    ; The move journal reuses the sector containing the parsed input.
+    push cx
+    push ds
+    pop es
+    mov di, vfs_path
+    rep movsb
+    mov si, vfs_path
+    pop cx
+    mov ax, bx
+    pop bx
+    call spool_move
+    jmp .result
+
 spool_stage_abort:
     call spool_stage_release
     jmp vfs_empty

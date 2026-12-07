@@ -447,13 +447,7 @@ spool_publish:
     mov ax, [spool_parent_id]
     mov [es:di+SPOOL_PARENT_ID], ax
 .identify:
-    push di
-    mov di, bx
-    and di, -512
-    mov ax, [es:di+SPOOL_STORE+SPOOL_HEADER_GEN]
-    inc ax
-    pop di
-    mov [es:di+SPOOL_ID], ax
+    call spool_new_id
     push di
     rep movsb
     pop di
@@ -468,6 +462,16 @@ spool_publish:
     jnc .done
     mov byte [es:di], 0
 .done:
+    ret
+
+spool_new_id:
+    push di
+    mov di, bx
+    and di, -512
+    mov ax, [es:di+SPOOL_STORE+SPOOL_HEADER_GEN]
+    inc ax
+    pop di
+    mov [es:di+SPOOL_ID], ax
     ret
 
 spool_is_directory:
@@ -967,7 +971,7 @@ proc_spool_directory:
 %ifdef CF_COMMAND_OVERLAYS
     cmp ax, SPOOL_LIST_MTIME
     je .entry
-    cmp ax, SPOOL_MTIME
+    cmp ax, SPOOL_STAGE_PUBLISH_REPLACE
 %elifdef CF_EXTENDED_IO
     cmp ax, SPOOL_REDIRECT
 %else
@@ -1013,7 +1017,11 @@ proc_spool_directory:
     je spool_rename
     cmp word [bp+F_CX], SPOOL_STAGE_OPEN
     je spool_stage_open
+    cmp word [bp+F_CX], SPOOL_STAGE_OPEN_REPLACE
+    je spool_stage_open
     cmp word [bp+F_CX], SPOOL_STAGE_PUBLISH
+    je spool_stage_publish
+    cmp word [bp+F_CX], SPOOL_STAGE_PUBLISH_REPLACE
     je spool_stage_publish
 %endif
     cmp word [bp+F_CX], SPOOL_REPLACE
