@@ -467,7 +467,9 @@ try {
         assert.equal(await command(cutCommand, '\r\n' + columns + '\r\n'), cutCommand + '\r\n' + columns + '\r\nat286% ');
         await command('cat pages.txt | sed s/line/row/g | cut -c 5-9 | grep -c page', '\r\n90\r\n');
         console.log('Passed: sed matches across FAT16 sectors and cut streams long lines and CRLF input.');
-        await command('sort < ../big.bin', 'sh: large input requires a streaming command');
+        await command('sort -ru < pages.txt | head -n 2', '\r\nFAT page line 90\r\nFAT page line 9\r\n');
+        await command('sort < ../big.bin', 'sort: cannot read input or input exceeds 5632 bytes');
+        await command('echo $?', '\r\n1\r\n');
         console.log('Passed: redirected FAT16 input over 64 KiB streams through shell file commands.');
       }
       await command('cmp ../big.bin ../big.bin', 'at286% ');

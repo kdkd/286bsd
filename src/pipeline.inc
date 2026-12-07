@@ -288,7 +288,7 @@ disk_input_error:
     ret
 
 disk_input_commands dw U(cmd_cat), U(cmd_cksum), U(cmd_cmp), U(cmd_cut), U(cmd_grep), U(cmd_head), U(cmd_md5), U(cmd_more), U(cmd_less)
-                    dw U(cmd_read), U(cmd_run), U(cmd_sed), U(cmd_strings), U(cmd_tee), U(cmd_tr), U(cmd_wc), 0
+                    dw U(cmd_read), U(cmd_run), U(cmd_sed), U(cmd_sort), U(cmd_strings), U(cmd_tee), U(cmd_tr), U(cmd_wc), 0
 disk_input_message db "sh: large input requires a streaming command",13,10,0
 input_disk_path dw 0
 pipe_disk_name db "/.pipe",0

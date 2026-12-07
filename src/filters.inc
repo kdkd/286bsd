@@ -141,18 +141,80 @@ uniq_group:
     popa
     ret
 
+%define SORT_REVERSE 1
+%define SORT_UNIQUE 2
+
 cmd_sort:
-    mov byte [U(sort_reverse)], 0
+    mov byte [U(sort_flags)], 0
+%ifdef CF_COMMAND_OVERLAYS
+.option:
+    cmp byte [si], '-'
+    jne .operand
+    cmp byte [si+1], ' '
+    jbe .operand
+    inc si
+    cmp byte [si], '-'
+    jne .flag
+    inc si
+    cmp byte [si], ' '
+    ja .usage
+    call skip_spaces
+    jmp .operand
+.flag:
+    lodsb
+    cmp al, 'r'
+    je .reverse
+    cmp al, 'u'
+    jne .usage
+    or byte [U(sort_flags)], SORT_UNIQUE
+    jmp .more
+.reverse:
+    or byte [U(sort_flags)], SORT_REVERSE
+.more:
+    cmp byte [si], ' '
+    ja .flag
+    call skip_spaces
+    jmp .option
+.operand:
+    cmp byte [si], 39
+    je .quoted
+    cmp byte [si], '"'
+    jne .open
+.quoted:
+    call shell_path_word
+    jc .usage
+    cmp byte [si], 0
+    jne .usage
+    mov si, dx
+    jmp .open
+.usage:
+    say sort_usage
+    mov ax, 1
+    ret
+%else
     cmp word [si], 0x722d
     jne .open
     cmp byte [si+2], ' '
     ja .open
     add si, 2
     call skip_spaces
-    mov byte [U(sort_reverse)], 1
+    mov byte [U(sort_flags)], SORT_REVERSE
+%endif
 .open:
+%ifdef CF_COMMAND_OVERLAYS
+    call filter_stream
+    jc .buffered
+    mov di, U(cc_source)
+    mov cx, CC_SOURCE_MAX+1
+    call read_small_file
+    jc .input_limit
+    mov si, U(cc_source)
+    jmp .table
+.buffered:
+%endif
     call open_file
     jc file_error
+.table:
     mov bp, U(sort_table)
 .read:
     call next_text_line
@@ -177,7 +239,7 @@ cmd_sort:
     jbe .inserted
     mov si, [bp-4]
     mov di, [bp]
-    cmp byte [U(sort_reverse)], 0
+    test byte [U(sort_flags)], SORT_REVERSE
     je .ascending
     xchg si, di
 .ascending:
@@ -192,7 +254,7 @@ cmd_sort:
 .order_length:
     mov ax, [bp-2]
     mov bx, [bp+2]
-    cmp byte [U(sort_reverse)], 0
+    test byte [U(sort_flags)], SORT_REVERSE
     je .compare_length
     xchg ax, bx
 .compare_length:
@@ -213,9 +275,25 @@ cmd_sort:
 .print:
     mov bp, U(sort_table)
 .print_line:
+%ifdef CF_COMMAND_OVERLAYS
+    test byte [U(sort_flags)], SORT_UNIQUE
+    jz .emit
+    cmp bp, U(sort_table)
+    je .emit
+    mov cx, [bp+2]
+    cmp cx, [bp-2]
+    jne .emit
+    jcxz .skip_line
+    mov si, [bp-4]
+    mov di, [bp]
+    repe cmpsb
+    je .skip_line
+.emit:
+%endif
     mov di, [bp]
     mov bx, [bp+2]
     call emit_text_line
+.skip_line:
     add bp, 4
     cmp bp, [U(sort_end)]
     jb .print_line
@@ -224,6 +302,14 @@ cmd_sort:
     say sort_limit
     mov ax, 1
     ret
+%ifdef CF_COMMAND_OVERLAYS
+.input_limit:
+    say sort_input_limit
+    mov ax, 1
+    ret
+sort_input_limit db "sort: cannot read input or input exceeds 5632 bytes",13,10,0
+sort_usage db "usage: sort [-ru] [FILE]",13,10,0
+%endif
 
 cmd_sed:
 %ifdef CF_COMMAND_OVERLAYS
@@ -907,7 +993,7 @@ uniq_flags db 0
 uniq_spaces db "   "
 uniq_usage db "usage: uniq [-c | -du] [FILE]",13,10,0
 sort_end dw 0
-sort_reverse db 0
+sort_flags db 0
 search_literal dw 0
 search_size dw 0
 replace_literal dw 0

@@ -1,0 +1,11 @@
+SORT(1)  286BSD General Commands
+
+sort [-ru] [FILE]
+
+Read FILE or standard input and print lines in byte order. Use -r
+for reverse order. On disk-loaded shells, -u prints one copy of
+each distinct line. Options can be grouped. Use -- before a
+filename beginning with a dash.
+
+The disk-loaded sorter handles up to 96 lines in 5632 input bytes,
+including input from a CF file or a spilled pipeline.

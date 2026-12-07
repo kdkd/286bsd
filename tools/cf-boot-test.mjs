@@ -1511,6 +1511,41 @@ async function checkStringRoutines(serial) {
   console.log('Passed: native strstr, memchr, and memcmp handle overlapping matches, binary bytes, and zero lengths.');
 }
 
+async function checkSortUnique(serial) {
+  const clean = readFileSync(disk);
+  const path = join(scratch, 'sort-input');
+  const row = ['banana'.repeat(20), '', 'pear'.repeat(25), 'apple'.repeat(22)];
+  const word = 'one repeated line';
+  const cases = [
+    ['sort input', row.join('\n').concat('\n').repeat(10)],
+    ['sort-repeat', (word + '\r\n').repeat(70)],
+  ];
+  for (const [name, text] of cases) {
+    writeFileSync(path, text);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
+  }
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    const sorted = row.slice().sort();
+    for (const [line, expected] of [
+      ['sort -u -- "/spool/sort input"', sorted],
+      ['cat < "/spool/sort input" | sort -ru', sorted.slice().reverse()],
+    ]) {
+      await command(line + ' > /spool/sort-out', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      const encoded = await command('uuencode /spool/sort-out SORT', '\r\nend\r\n');
+      assert.deepEqual(decodeUu(encoded, 'SORT'), Buffer.from(expected.join('\r\n') + '\r\n'));
+    }
+    await command('WORD=$(sort -u /spool/sort-repeat)', prompt);
+    await command('echo "$? $WORD"', '\r\n0 ' + word + '\r\n');
+    await command('sort -z /spool/sort-repeat', 'usage: sort');
+    await command('echo $?', '\r\n1\r\n');
+    await command('man 1 sort', 'SORT(1)');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: sort -ru deduplicates spilled input and keeps quoted filenames and assignment substitution intact.');
+}
+
 async function checkPreprocessor(serial) {
   const clean = readFileSync(disk);
   const sample = join(scratch, 'preprocess.c');
@@ -3145,6 +3180,7 @@ try {
     await checkSedAddresses(serial);
     await checkStringMacros(serial);
     await checkStringRoutines(serial);
+    await checkSortUnique(serial);
     await checkPreprocessor(serial);
     await checkMakeSyntax(serial);
     await checkMakeIncludes(serial);
