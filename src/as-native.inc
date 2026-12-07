@@ -627,6 +627,8 @@ asm_native_pair:
     call asm_native_memory
     pop cx
     jc asm_invalid
+    cmp bp, 0x84                ; TEST uses the same opcode for either order.
+    je asm_native_memory_emit
     add bp, 2
     jmp asm_native_memory_emit
 .literal:
@@ -645,12 +647,16 @@ asm_native_pair:
     mov cx, bp
     cmp cl, 0x88
     je .mov_immediate
+    cmp cl, 0x84
+    je .test_immediate
     test dl, dl
     jz .accumulator
+    mov bl, 0x80
+.group_immediate:
     or cl, dl
     or cl, 0xc0
     push ax
-    mov ax, 0x80
+    mov al, bl
     add al, dh
     mov ah, cl
     call asm_word
@@ -661,6 +667,14 @@ asm_native_pair:
     add cx, bp
     add cl, dh
     jmp .single_opcode
+.test_immediate:
+    mov cl, 0xa8
+    add cl, dh
+    test dl, dl
+    jz .single_opcode
+    xor cl, cl
+    mov bl, 0xf6
+    jmp .group_immediate
 .mov_immediate:
     mov cl, 0xb0
     add cl, dl
@@ -703,7 +717,10 @@ asm_native_memory_emit:
     test cl, cl
     jnz .modrm
     cmp bl, 0x88
-    jb .modrm
+    je .accumulator
+    cmp bl, 0x8a
+    jne .modrm
+.accumulator:
     xor bl, 0x2a                 ; MOV accumulator to or from absolute memory
     add bl, ch
     push ax
@@ -730,6 +747,70 @@ asm_memory_displacement:
     cmp dl, 6
     je asm_word
     clc
+    ret
+
+asm_native_lea:
+    call asm_native_register
+    jc asm_invalid
+    cmp ah, 1
+    jne asm_invalid
+    push ax
+    call asm_io_comma
+    jc .missing_address
+    call skip_spaces
+    cmp byte [si], '['
+    jne .missing_address
+    call asm_native_memory
+    pop cx
+    jc asm_invalid
+    mov bp, 0x8c
+    jmp asm_native_memory_emit
+.missing_address:
+    pop ax
+    jmp asm_invalid
+
+asm_native_test:
+    push si
+    xor bp, bp
+    call asm_native_sized_memory
+    pop bx
+    jnc .sized
+    mov si, bx
+    mov bp, 0x84
+    jmp asm_native_pair
+.sized:
+    push ax
+    push dx
+    call asm_io_comma
+    jc .operands
+    call asm_native_value
+.operands:
+    pop dx
+    pop cx
+    jc asm_invalid
+    call asm_end_line
+    jc asm_invalid
+    test bp, 0x100
+    jnz .emit
+    test ah, ah
+    jnz asm_invalid
+.emit:
+    push ax
+    mov ax, bp
+    mov al, 0xf6
+    add al, ah
+    mov ah, dl
+    call asm_word
+    jc .restore
+    mov ax, cx
+    call asm_memory_displacement
+.restore:
+    pop ax
+    jc .done
+    test bp, 0x100
+    jnz asm_word
+    jmp asm_byte
+.done:
     ret
 
 ; Parse a bracketed 286 address. Return the ModR/M mode and r/m in DL.
@@ -1119,18 +1200,7 @@ asm_native_unary:
     add bp, ax
     jmp .emit
 .memory:
-    mov bx, U(native_byte_size)
-    call asm_prefix
-    jnc .address
-    mov bx, U(native_word_size)
-    call asm_prefix
-    jc asm_invalid
-    add bp, 0x100
-.address:
-    call skip_spaces
-    cmp byte [si], '['
-    jne asm_invalid
-    call asm_native_memory
+    call asm_native_sized_memory
     jc asm_invalid
 .emit:
     call asm_end_line
@@ -1149,6 +1219,23 @@ asm_native_unary:
 .done:
     clc
     ret
+
+; Parse byte or word followed by a bracketed address. Bit eight of BP
+; marks a word, leaving the low byte available for its opcode extension.
+asm_native_sized_memory:
+    call skip_spaces
+    mov bx, U(native_byte_size)
+    call asm_prefix
+    jnc .address
+    mov bx, U(native_word_size)
+    call asm_prefix
+    jc asm_invalid
+    add bp, 0x100
+.address:
+    call skip_spaces
+    cmp byte [si], '['
+    jne asm_invalid
+    jmp asm_native_memory
 
 asm_io_width:
     call asm_native_register
@@ -1260,7 +1347,8 @@ asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_na
                     dw U(native_cpu), U(asm_native_cpu), U(native_include), U(asm_source_include)
                     dw U(native_not), U(asm_native_not), U(native_neg), U(asm_native_neg)
                     dw U(native_mul), U(asm_native_mul), U(native_imul), U(asm_native_imul)
-                    dw U(native_div), U(asm_native_div), U(native_idiv), U(asm_native_idiv), 0
+                    dw U(native_div), U(asm_native_div), U(native_idiv), U(asm_native_idiv)
+                    dw U(native_lea), U(asm_native_lea), U(native_test), U(asm_native_test), 0
 native_mov db "mov ",0
 native_add db "add ",0
 native_or db "or ",0
@@ -1294,6 +1382,8 @@ native_div db "div ",0
 native_idiv db "idiv ",0
 native_byte_size db "byte ",0
 native_word_size db "word ",0
+native_lea db "lea ",0
+native_test db "test ",0
 asm_repeat_opcodes:
     db "rep",0,0xf3, "repe",0,0xf3, "repz",0,0xf3
     db "repne",0,0xf2, "repnz",0,0xf2, 0
