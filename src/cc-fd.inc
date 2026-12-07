@@ -325,6 +325,9 @@ cc_strstr_expression:
 cc_memcpy_expression:
     push word U(cc_memcpy_code)
     jmp cc_memory_pair
+cc_memmove_expression:
+    push word U(cc_memmove_code)
+    jmp cc_memory_pair
 cc_memcmp_expression:
     push word U(cc_memcmp_code)
 cc_memory_pair:
@@ -539,6 +542,27 @@ cc_memcpy_code:
     mov ax, di
     cld
     rep movsb
+.end:
+
+cc_memmove_code:
+    db .end-.first
+.first:
+    pop cx
+    pop si
+    pop di
+    mov ax, di
+    cld
+    jcxz .end
+    cmp di, si
+    jbe .copy
+    add si, cx
+    add di, cx
+    dec si
+    dec di
+    std
+.copy:
+    rep movsb
+    cld
 .end:
 
 cc_memset_code:
@@ -791,6 +815,9 @@ cc_pointer_value:
     mov bx, U(token_memchr_fd)
     call cc_token
     jnc .memory_character
+    mov bx, U(token_memmove_fd)
+    call cc_token
+    jnc .memory_move
     mov bx, U(token_getenv_fd)
     call cc_token
     jnc .environment
@@ -907,6 +934,9 @@ cc_pointer_value:
 .memory_character:
     call cc_memchr_expression
     jmp .result_pointer
+.memory_move:
+    call cc_memmove_expression
+    jmp .result_pointer
 %endif
 .bad:
     stc
@@ -997,6 +1027,8 @@ token_memchr_fd:
     cc_table_entry "memchr", U(cc_memchr_expression)
     cc_table_entry "memcmp", U(cc_memcmp_expression)
     cc_table_entry "memcpy", U(cc_memcpy_expression)
+token_memmove_fd:
+    cc_table_entry "memmove", U(cc_memmove_expression)
     cc_table_entry "memset", U(cc_memset_expression)
 %endif
 %ifdef CF_NATIVE_SOCKETS

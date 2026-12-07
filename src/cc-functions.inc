@@ -195,8 +195,7 @@ cc_define_helper:
 cc_helper_parameter:
     call cc_integer_type
     jnc .name
-    mov bx, U(token_char)
-    call cc_token
+    call cc_char_type
     jc .done
     mov bx, U(token_star)
     call cc_token

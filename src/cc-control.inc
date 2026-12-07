@@ -153,6 +153,7 @@ cc_statement_words:
     dw U(token_exit), U(cc_statement.exit_call)
 %ifdef CF_COMMAND_OVERLAYS
     dw U(token_char), U(cc_declare_char)
+    dw U(token_unsigned), U(cc_declare_unsigned_char)
     dw U(token_star), U(cc_deref_write)
     dw U(token_printf), U(cc_printf)
 %else

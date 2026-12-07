@@ -1546,6 +1546,36 @@ async function checkSortUnique(serial) {
   console.log('Passed: sort -ru deduplicates spilled input and keeps quoted filenames and assignment substitution intact.');
 }
 
+async function checkUnsignedBytes(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'byte-types.c');
+  writeFileSync(source, [
+    '#include <string.h>',
+    'unsigned char *select_byte(unsigned char *p, int i);',
+    'unsigned char *select_byte(unsigned char *p, int i) { return &p[i]; }',
+    'int main(void) { unsigned char b[6];',
+    'unsigned char *p;',
+    'if (sizeof(unsigned char)!=1 || sizeof(unsigned char *)!=2 || sizeof b!=6) return 1;',
+    'memcpy(b,"\\377\\376aXYZ",6);',
+    'p=select_byte(b,1); if (p[0]!=254 || b[0]!=255) return 2;',
+    'p=memmove(&b[1],b,5);',
+    'if (p[0]!=255 || memcmp(b,"\\377\\377\\376aXY",6)) return 3;',
+    'memmove(b,&b[1],5);',
+    'if (memcmp(b,"\\377\\376aXYY",6)) return 4;',
+    'p=memmove(&b[3],b,0); if (p[0]!=88 || b[0]!=255) return 5;',
+    'return 42; }', '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'byte-types.c', source]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cc /spool/byte-types.c', 'bytes of 80286 code');
+    await command('./a.out', prompt);
+    await command('echo $?', '\r\n42\r\n');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: native unsigned char arrays and pointers keep byte values, and memmove handles both overlap directions.');
+}
+
 async function checkPreprocessor(serial) {
   const clean = readFileSync(disk);
   const sample = join(scratch, 'preprocess.c');
@@ -3181,6 +3211,7 @@ try {
     await checkStringMacros(serial);
     await checkStringRoutines(serial);
     await checkSortUnique(serial);
+    await checkUnsignedBytes(serial);
     await checkPreprocessor(serial);
     await checkMakeSyntax(serial);
     await checkMakeIncludes(serial);

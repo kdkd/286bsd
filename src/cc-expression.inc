@@ -486,8 +486,7 @@ cc_sizeof:
 cc_sizeof_type:
     call cc_integer_type
     jnc .word_type
-    mov bx, U(token_char)
-    call cc_token
+    call cc_char_type
     jnc .character
     mov bx, U(token_void)
     call cc_token

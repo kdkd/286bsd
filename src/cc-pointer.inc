@@ -8,6 +8,25 @@ cc_pointer_symbol:
     pop dx
     ret
 
+cc_char_type:
+    push si
+    mov bx, U(token_unsigned)
+    call cc_token
+    call cc_char_keyword
+    pop bx
+    jnc .done
+    mov si, bx
+.done:
+    ret
+
+cc_char_keyword:
+    mov bx, U(token_char)
+    jmp cc_token
+
+cc_declare_unsigned_char:
+    call cc_char_keyword
+    jc cc_call_error
+
 cc_declare_char:
     mov bx, U(token_star)
     call cc_token

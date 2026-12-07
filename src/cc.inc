@@ -183,8 +183,7 @@ cc_translation_unit:
     call cc_token
     mov dl, CC_FUNC_RET_VOID
     jnc .helper_result
-    mov bx, U(token_char)
-    call cc_token
+    call cc_char_type
     jc .implicit_main
     mov bx, U(token_star)
     call cc_token
@@ -1058,6 +1057,9 @@ cc_headers:
 token_int db "int",0
 token_off_t db "off_t",0
 token_char db "char",0
+%ifdef CF_COMMAND_OVERLAYS
+token_unsigned db "unsigned",0
+%endif
 token_argc db "argc",0
 token_argv db "argv",0
 token_star db "*",0
