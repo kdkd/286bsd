@@ -66,6 +66,8 @@ overlay_command cmd_command, 5, overlay_command_query
 overlay_command cmd_file, 3, overlay_file
 overlay_command cmd_ls, 3, overlay_ls
 overlay_command cmd_mkdir, 3, overlay_mkdir
+overlay_command cmd_rm, 5, overlay_rm
+overlay_command cmd_rmdir, 5, overlay_rmdir
 overlay_command cmd_top, 3, overlay_top
 overlay_command make_expand_recipe, 3, overlay_make_recipe
 overlay_command cmd_test, 5, overlay_test

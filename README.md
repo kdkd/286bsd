@@ -1,4 +1,4 @@
-# 286BSD 2.08
+# 286BSD 2.09
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -478,6 +478,7 @@ Use `whatis NAME` or `man -f NAME` for an exact name match. Put multi-word
 keywords in quotes.
 On disk-loaded builds, `sh -x FILE` or `sh -x -c COMMAND` prints evaluated
 commands to stderr before running them.
+Quote names containing spaces when removing them with `rm` or `rmdir`.
 Use spaces around pipe and redirection operators. The pathname can follow
 `>` directly on a here-document line. A stage holds up to
 1,024 bytes in RAM. On the disk-loaded shell, larger stages can use an
@@ -788,7 +789,7 @@ a recipe's prerequisites from left to right, building those with their
 own rules. A spool target is current when it is strictly newer than all
 its dated spool prerequisites. Equal or unavailable timestamps trigger
 a build. Missing prerequisites and cycles stop the build.
-Disk-loaded shells accept Makefiles up to 1,023 bytes and support pipes and
+Disk-loaded shells accept Makefiles up to 1,271 bytes and support pipes and
 redirection in recipes when `make` runs directly. Each rule or recipe line
 can use up to 159 bytes. Recipes expand `$(NAME)` and `${NAME}` from
 `NAME = value` assignments, with `CC` set to `cc` by default. Use `$@` or
@@ -796,7 +797,7 @@ can use up to 159 bytes. Recipes expand `$(NAME)` and `${NAME}` from
 `${.ALLSRC}` for all prerequisites. Use `$$` for a literal dollar sign.
 List rules after `.PHONY:` to run them regardless of file timestamps.
 Use `.include "FILE"` to load a fragment relative to the including
-Makefile. The combined manifest must fit in 1,023 bytes.
+Makefile. The combined manifest must fit in 1,271 bytes.
 A trailing backslash joins rule or assignment lines, and `#`
 starts a comment on those lines unless escaped. Use `make -n` to preview
 the commands that would run. The 159-byte limit applies after expansion.

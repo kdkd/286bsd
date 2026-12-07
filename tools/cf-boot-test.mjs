@@ -662,11 +662,15 @@ async function checkBrowseRename(guest, expect, command) {
   await command('cat /spool/rename-dir/keep', '\r\nkeeper contents\r\n');
   await command('cat /spool/rename-dir/new file', '\r\noriginal contents\r\n');
   await command('cat /spool/rename-dir/original', 'No such file');
-  await command('rm /spool/rename-dir/new file', prompt);
+  await command('rm "/spool/rename-dir/new file" extra', 'No such file');
+  await command('cat /spool/rename-dir/new file', '\r\noriginal contents\r\n');
+  await command('rm "/spool/rename-dir/new file"', prompt);
+  await command('echo $?', '\r\n0\r\n');
   await command('rm /spool/rename-dir/keep', prompt);
-  await command('rmdir /spool/rename-dir/new directory', prompt);
+  await command("rmdir '/spool/rename-dir/new directory'", prompt);
+  await command('echo $?', '\r\n0\r\n');
   await command('rmdir /spool/rename-dir', prompt);
-  console.log('Passed: the CF browser creates directories and renames files with spaces while preserving existing destinations.');
+  console.log('Passed: the CF browser creates directories and renames files with spaces, and rm and rmdir accept quoted paths.');
 }
 
 async function checkCrossGroupMove(serial) {
@@ -1191,6 +1195,8 @@ async function checkMakeSyntax(serial) {
 
 async function checkMakeIncludes(serial) {
   const clean = readFileSync(disk);
+  const recipe = '\nboundary:\n\t@echo manifest at limit\n';
+  const atLimit = '#'.padEnd(1271 - recipe.length, '=') + recipe;
   const files = [
     ['mk-project', 'VALUE=-DMAKE_TEST=1\n.include "cfg/shared flags.mk" # local settings\n' +
       '.include "/spool/mk-recipe"'],
@@ -1202,7 +1208,9 @@ async function checkMakeIncludes(serial) {
     ['mk-missing', '/spool/from-fragments:\n\t@write /spool/from-fragments no\n.include "unavailable.mk"\n'],
     ['mk-cycle', '.include "mk-cycle"\n'],
     ['mk-long', '.include "mk-padded"\n.include "mk-padded"\n'],
-    ['mk-padded', '# 286BSD make fragment used to test the total manifest length\n'.repeat(11)],
+    ['mk-padded', '# 286BSD make fragment used to test the total manifest length\n'.repeat(13)],
+    ['mk-at-limit', atLimit],
+    ['mk-over-limit', atLimit + '\n'],
   ];
   for (const [name, contents] of files) {
     const input = join(scratch, name);
@@ -1222,7 +1230,8 @@ async function checkMakeIncludes(serial) {
     await command('echo $?', '\r\n1\r\n');
     await command('cd /spool/project', prompt);
     await command('make', 'cc: wrote /spool/from-fragments');
-    for (const name of ['mk-missing', 'mk-cycle', 'mk-long']) {
+    await command('make -f /spool/mk-at-limit', '\r\nmanifest at limit\r\n');
+    for (const name of ['mk-missing', 'mk-cycle', 'mk-long', 'mk-over-limit']) {
       await command('make -f /spool/' + name, 'make: missing or invalid build rule');
       await command('echo $?', '\r\n1\r\n');
     }
@@ -1230,7 +1239,7 @@ async function checkMakeIncludes(serial) {
     await command('echo $?', '\r\n74\r\n');
   });
   writeFileSync(disk, clean);
-  console.log('Passed: make reads nested relative and absolute fragments and rejects missing, cyclic, or oversized manifests before any recipe.');
+  console.log('Passed: make reads nested fragments, accepts a 1,271-byte manifest, and rejects missing, cyclic, or oversized inputs.');
 }
 
 async function checkCaseScripts(serial) {

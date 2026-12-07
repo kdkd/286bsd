@@ -1884,7 +1884,7 @@ async function runTests() {
         await command('echo $T', '\r\n/tmp/conf.', games);
         await command('test -d "$T"', 'at286% ', games);
         await command('echo $?', '\r\n0\r\n', games);
-        await command('rmdir $T', 'at286% ', games);
+        await command('rmdir "$T"', 'at286% ', games);
         await command('echo $?', '\r\n0\r\n', games);
         const invalid = await command('/spool/bin/mktemp -q /tmp/bad.XX', 'at286% ', games);
         assert.ok(!invalid.includes('mktemp:'), invalid);

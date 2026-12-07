@@ -108,7 +108,7 @@ async function installWorkstation(image) {
     await command('TMP=$(mktemp -d /tmp/build.XXXXXX)');
     await command('test -d "$TMP"');
     await command('echo $?', '\r\n0\r\n');
-    await command('rmdir $TMP');
+    await command('rmdir "$TMP"');
     await command('echo $?', '\r\n0\r\n');
     await command('zrun /spool/midnight.z3', storyLine);
     await command('cal 2 2024', '\r\n25 26 27 28 29\r\n');
