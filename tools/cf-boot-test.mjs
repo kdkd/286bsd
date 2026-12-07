@@ -2117,12 +2117,46 @@ async function checkWideAssembler(serial) {
     await command('echo $?', '\r\n0\r\n');
   });
   writeFileSync(disk, clean);
+  writeFileSync(source, [
+    'bits 16', 'cpu 286', 'push bp', 'mov bp, sp', 'push strict word 42',
+    'push word [bp - 2]', 'pop cx', 'push byte -128', 'pop dx',
+    'mov bx, 0xff80', 'cmp dx, bx', 'jne failed', 'xchg cx, dx', 'cmp cx, bx', 'jne failed',
+    'mov ax, 97', 'xchg ax, dx', 'push dx', 'pop word [bp - 2]', 'xchg [bp - 2], ax',
+    'mov bx, 97', 'cmp ax, bx', 'jne failed', 'push ds', 'pop dx', 'mov cx, ds', 'cmp cx, dx',
+    'jne failed', 'pop ax', 'pop bp', 'ret', 'failed:', 'pop ax', 'pop bp', 'mov ax, 1', 'ret',
+    'push strict word forward + 2', 'push strict word -32768', 'push strict byte 127',
+    'push es', 'push ss', 'push cs', 'pop es', 'pop ds', 'pop ss', 'push [bp]',
+    'pop [bp + si + 127]', 'xchg al, cl', 'xchg bl, [si - 129]', 'xchg si, di', 'xchg bx, ax',
+    'forward:', 'dw 0, 0', '',
+  ].join('\n'));
+  execFileSync('nasm', ['-f', 'bin', '-o', expected, source]);
+  const stack = readFileSync(expected);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'stack.s', source]);
+  const badStack = ['pop cs', 'push al', 'pop byte [si]', 'push byte 128', 'push byte -129',
+    'xchg si, al', 'xchg ax, 1', 'xchg [si], [di]'];
+  for (const [index, line] of badStack.entries()) {
+    writeFileSync(source, line + '\nret\n');
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-stack-' + index + '.s', source]);
+  }
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('as -o /spool/stack-as /spool/stack.s', 'as: wrote /spool/stack-as');
+    const stackOutput = await command('uuencode /spool/stack-as STACK.BIN', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(stackOutput, 'STACK.BIN').subarray(8), stack);
+    for (let index = 0; index < badStack.length; index++) {
+      await command('as -o /spool/stack-as /spool/bad-stack-' + index + '.s', 'invalid instruction');
+    }
+    await command('/spool/stack-as', prompt);
+    await command('echo $?', '\r\n42\r\n');
+  });
+  writeFileSync(disk, clean);
   console.log('Passed: the guest assembles a larger native executable byte-identically to NASM and rejects distant short jumps.');
   console.log('Passed: the native assembler matches NASM for register operands, immediate values, loop and int.');
   console.log('Passed: native memory operands match NASM, use a live stack frame, and reject invalid addresses.');
   console.log('Passed: unary arithmetic matches NASM for byte and word operands and runs signed and unsigned multiply and divide.');
   console.log('Passed: the guest assembles and runs repeated string instructions, matches NASM opcodes, and rejects invalid prefixes.');
   console.log('Passed: native lea and test match NASM for register, immediate, and memory forms and reject invalid operand sizes.');
+  console.log('Passed: native push, pop and xchg match NASM and handle signed immediates and live stack locations.');
   console.log('Passed: native origins, absolute labels and displacements match NASM and read live worker data.');
   console.log('Passed: equ defines forward absolute constants, accepts them in origins and operands, and rejects duplicate names.');
   console.log('Passed: assembly writes an embedded quoted message using its computed length and matches NASM byte for byte.');

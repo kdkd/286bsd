@@ -560,6 +560,9 @@ asm_native_xor:
     jmp asm_native_pair
 asm_native_cmp:
     mov bp, 0x38
+    jmp asm_native_pair
+asm_native_xchg:
+    mov bp, 0x86
 asm_native_pair:
     call skip_spaces
     cmp byte [si], '['
@@ -585,6 +588,17 @@ asm_native_pair:
     jne asm_invalid
     call asm_end_line
     jc asm_invalid
+    cmp bp, 0x86
+    jne .modrm_register
+    test ah, ah
+    jz .exchange_modrm
+    test al, al
+    jz .exchange_ax
+    test dl, dl
+    jz .exchange_ax
+.exchange_modrm:
+    xchg al, dl                 ; NASM puts the left operand in the reg field.
+.modrm_register:
     mov cl, al
     shl cl, 3
     or cl, dl
@@ -593,6 +607,10 @@ asm_native_pair:
     add al, dh
     mov ah, cl
     jmp asm_word
+.exchange_ax:
+    or al, dl
+    add al, 0x90
+    jmp asm_byte
 .segment:
     cmp bp, 0x88
     jne asm_invalid
@@ -627,11 +645,15 @@ asm_native_pair:
     call asm_native_memory
     pop cx
     jc asm_invalid
-    cmp bp, 0x84                ; TEST uses the same opcode for either order.
+    cmp bp, 0x84                ; TEST and XCHG use the same opcode in either order.
+    je asm_native_memory_emit
+    cmp bp, 0x86
     je asm_native_memory_emit
     add bp, 2
     jmp asm_native_memory_emit
 .literal:
+    cmp bp, 0x86
+    je .bad_left
     call asm_native_value
     pop dx
     jc asm_invalid
@@ -748,6 +770,105 @@ asm_memory_displacement:
     je asm_word
     clc
     ret
+
+%define ASM_STACK_PUSH 0x30ff
+%define ASM_STACK_POP  0x008f
+asm_native_push:
+    mov bp, ASM_STACK_PUSH
+    jmp asm_native_stack
+asm_native_pop:
+    mov bp, ASM_STACK_POP
+asm_native_stack:
+    call asm_native_register
+    jc .operand
+    call asm_end_line
+    jc asm_invalid
+    cmp ah, 1
+    je .word_register
+    cmp ah, 2
+    jne asm_invalid
+    shl al, 3
+    add al, 6
+    cmp bp, ASM_STACK_PUSH
+    je asm_byte
+    cmp al, 0x0e               ; POP CS is unavailable on the 286.
+    je asm_invalid
+    inc al
+    jmp asm_byte
+.word_register:
+    add al, 0x50
+    cmp bp, ASM_STACK_PUSH
+    je asm_byte
+    add al, 8
+    jmp asm_byte
+.operand:
+    mov bx, U(native_strict)
+    call asm_prefix
+    call skip_spaces
+    mov bx, U(native_word_size)
+    call asm_prefix
+    jnc .word
+    cmp byte [si], '['
+    je .memory
+    cmp bp, ASM_STACK_PUSH
+    jne asm_invalid
+    mov bx, U(native_byte_size)
+    call asm_prefix
+    jc .word_immediate
+    mov bp, 0x6a
+    jmp .value
+.word:
+    call skip_spaces
+    cmp byte [si], '['
+    je .memory
+    cmp bp, ASM_STACK_PUSH
+    jne asm_invalid
+.word_immediate:
+    mov bp, 0x68               ; Keep forward symbol references the same size on both passes.
+.value:
+    call skip_spaces
+    cmp byte [si], '-'
+    jne .unsigned
+    inc si
+    call asm_native_value
+    jc asm_invalid
+    cmp ax, 0x8000
+    ja asm_invalid
+    neg ax
+    jmp .immediate
+.unsigned:
+    call asm_native_value
+    jc asm_invalid
+.immediate:
+    call asm_end_line
+    jc asm_invalid
+    cmp bp, 0x6a
+    jne .emit_value
+    cmp ax, 127
+    jg asm_invalid
+    cmp ax, -128
+    jl asm_invalid
+.emit_value:
+    push ax
+    mov ax, bp
+    call asm_byte
+    pop ax
+    jc asm_invalid
+    cmp bp, 0x6a
+    je asm_byte
+    jmp asm_word
+.memory:
+    call asm_native_memory
+    jc asm_invalid
+    call asm_end_line
+    jc asm_invalid
+    push ax
+    mov ax, bp
+    or ah, dl
+    call asm_word
+    pop ax
+    jc asm_invalid
+    jmp asm_memory_displacement
 
 asm_native_lea:
     call asm_native_register
@@ -1348,7 +1469,9 @@ asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_na
                     dw U(native_not), U(asm_native_not), U(native_neg), U(asm_native_neg)
                     dw U(native_mul), U(asm_native_mul), U(native_imul), U(asm_native_imul)
                     dw U(native_div), U(asm_native_div), U(native_idiv), U(asm_native_idiv)
-                    dw U(native_lea), U(asm_native_lea), U(native_test), U(asm_native_test), 0
+                    dw U(native_lea), U(asm_native_lea), U(native_test), U(asm_native_test)
+                    dw U(pattern_push), U(asm_native_push), U(pattern_pop), U(asm_native_pop)
+                    dw U(native_xchg), U(asm_native_xchg), 0
 native_mov db "mov ",0
 native_add db "add ",0
 native_or db "or ",0
@@ -1384,6 +1507,8 @@ native_byte_size db "byte ",0
 native_word_size db "word ",0
 native_lea db "lea ",0
 native_test db "test ",0
+native_xchg db "xchg ",0
+native_strict db "strict ",0
 asm_repeat_opcodes:
     db "rep",0,0xf3, "repe",0,0xf3, "repz",0,0xf3
     db "repne",0,0xf2, "repnz",0,0xf2, 0

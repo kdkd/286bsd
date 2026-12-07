@@ -159,6 +159,11 @@ String instructions accept repeat prefixes, such as `rep movsb` and
 Use `lea` with a word register and a bracketed address. `test` accepts
 registers, memory, and immediate masks, with a size on memory when paired
 with an immediate, as in `test byte [si], 128`.
+Use `push` and `pop` with word registers, segment registers, or
+bracketed memory. `push` also accepts immediate values and labels.
+It emits a word immediate by default or a signed byte immediate with
+`push byte`. Use `xchg` with two same-size registers or a register and
+a memory operand. [NASM instruction reference](https://www.nasm.us/doc/nasmaf.html)
 Use `bits 16` and `cpu 286` to declare the instruction mode. Conditional
 jumps, `loop`, `jcxz`, and `jmp short LABEL` require a target from
 128 bytes before to 127 bytes after the next instruction.
