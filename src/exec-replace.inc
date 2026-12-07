@@ -82,26 +82,84 @@ proc_execl:
 .argument:
     sub bx, 2
     mov si, [es:bx]
-    test si, si
+    call execl_copy_arg
+    jc syscall.invalid
+    loop .argument
+    mov bx, [execl_argc]
+    shl bx, 1
+    add bx, [bp+F_DX]
+    mov si, [es:bx]
+    jmp execl_ready
+
+; SI is the pathname and DX is a forward, null-terminated argv vector.
+proc_execv:
+    cmp bx, 2*TTY_COUNT
+    jb syscall.invalid
+    mov es, [user_alias+bx]
+    mov bx, [bp+F_DX]
+    test bx, bx
     jz syscall.invalid
+    mov dx, EXEC_ARG_COUNT+1
+    mov ax, bx
+    sub ax, worker_argv
+    cmp ax, (EXEC_ARG_COUNT-1)*2
+    ja .prepare
+    ; The startup vector predates execv and pads unused entries with "".
+    ; Use argc when a caller forwards all or part of that vector.
+    test al, 1
+    jnz syscall.invalid
+    shr ax, 1
+    mov dx, [es:worker_argc]
+    sub dx, ax
+    jbe syscall.invalid
+.prepare:
+    xor cx, cx
+    mov di, execl_args
+.argument:
+    cmp bx, WORKER_BYTES-2
+    ja syscall.invalid
+    mov si, [es:bx]
+    test si, si
+    jz .finish
+    cmp cx, EXEC_ARG_COUNT
+    jae syscall.invalid
+    call execl_copy_arg
+    jc syscall.invalid
+    inc cx
+    add bx, 2
+    dec dx
+    jnz .argument
+.finish:
+    jcxz .invalid
+    mov [execl_argc], cx
+    mov si, [bp+F_SI]
+    jmp execl_ready
+.invalid:
+    jmp syscall.invalid
+
+; Append ES:SI to the staged string table. Leave its length bounded.
+execl_copy_arg:
+    test si, si
+    jz .invalid
 .byte:
     cmp si, WORKER_BYTES
-    jae syscall.invalid
+    jae .invalid
     cmp di, execl_args+EXEC_ARG_BYTES
-    jae syscall.invalid
+    jae .invalid
     mov al, [es:si]
     mov [di], al
     inc si
     inc di
     test al, al
     jnz .byte
-    loop .argument
+    ret
+.invalid:
+    stc
+    ret
+
+execl_ready:
     sub di, execl_args
     mov [execl_arg_bytes], di
-    mov bx, [execl_argc]
-    shl bx, 1
-    add bx, [bp+F_DX]
-    mov si, [es:bx]
     test si, si
     jz syscall.invalid
     mov bx, [current]

@@ -6,6 +6,7 @@ cron(1) - run scheduled native programs
 dup(2) - duplicate an open descriptor
 dup2(2) - duplicate an open descriptor onto a chosen descriptor
 execl(3) - replace a running native program
+execv(3) - replace a process from an argument vector
 expand(1) - convert tabs to spaces
 fetch(1) - retrieve a file over HTTP
 fork(2) - create a child of a native process

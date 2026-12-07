@@ -392,6 +392,7 @@ shell_exports:
     shell_value worker_args, W(worker_args)
 %ifdef CF_COMMAND_OVERLAYS
     shell_value worker_argc, W(worker_argc)
+    shell_value worker_argv, W(worker_argv)
 %endif
 
     shell_asset worker_image

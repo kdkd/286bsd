@@ -1302,6 +1302,10 @@ sysvec:
     dw syscall.tty_break
     dw proc_fd_seek32
     dw proc_getenv
+    dw proc_execv
+%endif
+%if ($-sysvec)/2 != SYS_LAST_CALL+1
+    %error Syscall table and dispatch limit do not agree
 %endif
 fault_msg db 13,10,"kernel: user task faulted; restarting session shell",13,10,0
 panic_msg db 13,10,"panic: unexpected kernel trap",13,10,0

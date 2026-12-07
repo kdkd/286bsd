@@ -1,0 +1,21 @@
+EXECV(3)                 286BSD Library Functions                EXECV(3)
+
+NAME
+     execv - replace a process from an argument vector
+
+SYNOPSIS
+     int execv(const char *path, char *const argv[]);
+
+DESCRIPTION
+     Run a native executable at path in the current process. Pass a
+     null-terminated vector of string pointers, with the program name
+     first. A native C main function can forward argv or a suffix of
+     it, such as argv + 1. The argument limits and inherited process
+     state are the same as for execl(3).
+
+RETURN VALUES
+     A successful call starts the new program. On failure, execv
+     returns -1 and the original program continues.
+
+SEE ALSO
+     execl(3), fork(2), waitpid(2)

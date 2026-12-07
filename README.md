@@ -1,4 +1,4 @@
-# 286BSD 2.43
+# 286BSD 2.44
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -546,7 +546,7 @@ for the current shell. The compiler accepts `int main()`,
 `int main(void)`, and `int main(int argc, char **argv)`. An `int`
 declaration can name several variables and optionally initialize each one.
 The disk-loaded compiler supports 16 scalar slots per function and 16
-helpers with up to four parameters each. A prototype such as
+helpers with up to five parameters each. A prototype such as
 `int step(int);` lets an earlier function call `step` before its
 definition. Helpers can appear before or after `main`. Parameter names
 are optional in prototypes. Other
@@ -560,11 +560,13 @@ routines. `strchr` and `strrchr` return the first or last matching byte,
 including the terminating NUL. A missing character returns a null pointer.
 For example, `while (*p) putchar(*p++);` prints a string.
 On a disk-loaded build, `execl(path, arg0, ..., 0)` starts a native
-executable in the current process. Open descriptors, file positions,
-the working directory, and pending standard input carry over.
+executable in the current process. Use `execv(path, argv)` to forward
+the argument vector, or `execv(path, argv + 1)` to drop its first entry.
+Both preserve open descriptors, file positions, the working directory,
+and pending standard input.
 Native C can use `getenv(NAME)` to read a snapshot of exported shell
 variables, the login's `HOME` and `PATH`, and the terminal's `TERM`. The
-snapshot follows `fork()` and `execl()` and stays with a background job
+snapshot follows `fork()`, `execl()`, and `execv()` and stays with a background job
 when the shell changes.
 See `man 3 execl` for the path and argument rules. [FreeBSD 2.2.7 exec(3)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.7-RELEASE&query=exec&sektion=3)
 `fork()` copies a native worker into the other worker slot on its
@@ -801,7 +803,7 @@ and two on error.
 `patch OLD DELTA > NEW` applies a normal-format patch and verifies the
 removed text against the original. It writes the result to standard output.
 
-The disk-loaded compiler accepts up to four arguments per C helper.
+The disk-loaded compiler accepts up to five arguments per C helper.
 Each argument can be an integer or a near character pointer.
 It supports up to eight file-scope `int` variables, including `static int`,
 with integer constant initializers and private storage for each process.
@@ -1012,8 +1014,8 @@ the AT it follows virtual-console swap, and the assembler and compiler
 library sit between the move journal and the root filesystem. On the
 server the assembler precedes the language group and the compiler library
 follows it.
-The command overlays share a window with up to 11,776 bytes on the server
-and 11,264 bytes on the AT. The compiler
+The command overlays share a window with up to 12,288 bytes on the server
+and 11,776 bytes on the AT. The compiler
 loads library support into its read buffer as needed while building a program.
 Use this layout with `CF_NET=1` for the server or `CF_VT_SWAP=1` for the
 low-memory AT build.

@@ -11,7 +11,7 @@
 CC_FUNC_RET_POINTER equ 0x80
 CC_FUNC_DEFINED equ 0x40
 CC_FUNC_RET_VOID equ 0x20
-%define CC_FUNCTION_ARGS 4
+%define CC_FUNCTION_ARGS 5
 
 %ifndef CF_COMMAND_OVERLAYS
 %macro cc_parse_parameter 0

@@ -183,6 +183,52 @@ cc_execl_expression:
     pop ax
     jmp cc_call_error
 
+cc_execv_expression:
+    push word U(cc_execv_code)
+    call cc_fd_begin_pointer
+    jc cc_fd_error
+    mov bx, U(token_comma)
+    call cc_token
+    jc cc_fd_error
+    push si
+    mov bx, U(token_argv)
+    call cc_token
+    jc .pointer
+    call skip_spaces
+    cmp byte [si], ')'
+    je .original
+    cmp byte [si], '+'
+    jne .pointer
+    pop ax
+    inc si
+    call cc_expression
+    jc cc_fd_error
+    call cc_room
+    jc cc_fd_error
+    mov ax, 0xe0d1              ; shl ax, 1
+    stosw
+    mov al, 0x05                ; add ax, argv base
+    stosb
+    mov ax, W(worker_argv)
+    stosw
+    mov al, 0x50                ; push ax
+    stosb
+    jmp cc_inline_call
+.original:
+    pop ax
+    call cc_room
+    jc cc_fd_error
+    mov al, 0x68                ; push the argv vector address
+    stosb
+    mov ax, W(worker_argv)
+    stosw
+    jmp cc_inline_call
+.pointer:
+    pop si
+    call cc_fd_pointer_arg
+    jc cc_fd_error
+    jmp cc_inline_call
+
 cc_rename_expression:
     push word U(cc_rename_code)
     call cc_fd_begin_pointer
@@ -352,6 +398,14 @@ cc_rename_code:
     pop si
     pop dx
     sys SYS_RENAME
+.end:
+
+cc_execv_code:
+    db .end-.first
+.first:
+    pop dx
+    pop si
+    sys SYS_EXECV
 .end:
 
 cc_dup_code:
@@ -762,6 +816,7 @@ cc_fd_calls:
     cc_table_entry "logwrite", U(cc_logwrite_expression)
     cc_table_entry "rename", U(cc_rename_expression)
     cc_table_entry "execl", U(cc_execl_expression)
+    cc_table_entry "execv", U(cc_execv_expression)
     cc_table_entry "dup", U(cc_dup_expression)
     cc_table_entry "dup2", U(cc_dup2_expression)
     cc_table_entry "fork", U(cc_fork_expression)

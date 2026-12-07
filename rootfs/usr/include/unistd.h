@@ -18,6 +18,8 @@ char *getcwd(char *, size_t);
 int unlink(const char *);
 int rmdir(const char *);
 int isatty(int);
+int execl(const char *, const char *, ...);
+int execv(const char *, char * const []);
 unsigned int sleep(unsigned int);
 pid_t getpid(void);
 pid_t getppid(void);

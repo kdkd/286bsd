@@ -380,7 +380,9 @@ async function checkCommandLists(command) {
   await command('rm /spool/list.sh', prompt);
   console.log('Passed: shell command lists validate first, preserve quoted and literal text, and respect status and exit.');
   await command('ARCH=$(uname -m)', prompt);
+  await command('echo scratch | wc -c', '\r\n9\r\n');
   await command('LABEL="$(echo \'hello, 286\')"', prompt);
+  await command('echo after | wc -c', '\r\n7\r\n');
   await command('PROGRAM=$(which uname)', prompt);
   await command('echo "$ARCH $LABEL $PROGRAM"', '\r\ni286 hello, 286 /bin/uname\r\n');
   await command('LOOKUP=$(command -v "$PROGRAM")', prompt);
@@ -846,6 +848,40 @@ async function checkExecl(command) {
     await command('rm ' + file, prompt);
   }
   console.log('Passed: execl replaces a process from RAM or CF and preserves descriptors, input and cwd.');
+}
+
+async function checkExecv(command) {
+  const parent = '/spool/exec-vector';
+  const child = '/spool/exec-vector-child';
+  for (const [path, lines] of [
+    [parent, [
+      'int main(int argc,char **argv){int zero[1]; int cut=argc-3;',
+      'zero[0]=0; if(execv(argv[1],zero)!=-1 || execv("missing",argv)!=-1) return 31;',
+      'if(getchar()!=88 || chdir("/tmp")) return 32;',
+      'if(argc==4) return execv(argv[1],argv+cut); return execv(argv[1],argv);}',
+    ]],
+    [child, [
+      'int main(int argc,char **argv){int fd;',
+      'if((argc!=3 && argc!=5) || strcmp(argv[argc-2],"payload") || argv[argc-1][0]) return 51;',
+      'fd=open("vector-data",0); if(fd<0 || getchar()!=89) return 52;',
+      'puts("execv replaced process"); return 43;}',
+    ]],
+  ]) {
+    for (const [index, line] of lines.entries()) {
+      await command((index ? 'append ' : 'write ') + path + '.c ' + line, prompt);
+    }
+    await command(`cc -o ${path} ${path}.c`, 'cc: wrote ' + path);
+  }
+  await command('write /tmp/vector-data test', prompt);
+  for (const extra of ['', 'preserve ']) {
+    await command(`echo XYZ | ${parent} ${child} ${extra}payload ''`, '\r\nexecv replaced process\r\n');
+    await command('echo $?', '\r\n43\r\n');
+  }
+  await command('man 3 execv | cat', 'execv - replace a process from an argument vector');
+  for (const path of [parent, child, parent + '.c', child + '.c', '/tmp/vector-data']) {
+    await command('rm ' + path, prompt);
+  }
+  console.log('Passed: execv forwards all or part of argv, preserves cwd and stdin, and returns on failed validation.');
 }
 
 async function checkDup(command) {
@@ -2983,6 +3019,7 @@ try {
       if (directories) await checkLsOptions(command);
       await checkRamRename(command);
       await checkExecl(command);
+      await checkExecv(command);
       await checkDup(command);
       await checkFork(guest, expect, command);
       await checkWorkerEnvironment(command);

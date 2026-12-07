@@ -145,7 +145,7 @@ export async function checkPointerHelpers(command) {
   await command('echo $?', '\r\n69\r\n');
   for (const [parameters, actual] of [
     ['int a,int b,int c', '1,2'], ['int a,int b,int c', '1,2,3,4'],
-    ['int a,int b,int c,int d,int e', '1,2,3,4,5'],
+    ['int a,int b,int c,int d,int e,int f', '1,2,3,4,5,6'],
   ]) {
     await command(`write ${source} int f(${parameters}){return a;} int main(void){return f(${actual});}`, prompt);
     await command('cc ' + source, 'cc: unsupported syntax');
@@ -191,11 +191,14 @@ export async function checkPrototypes(command) {
   const source = '/spool/prototypes.c';
   const lines = [
     'int odd(int); int even(int); char *step(char *); int via(char *); int unused(void);',
+    'int fifth(int, int, int, int, char *);',
     'int odd(int n){if(!n) return 0; return even(n-1);}',
-    'int main(void){if(odd(11)!=1 || even(11)!=0 || via("ABC")!=67) return 1; return 72;}',
+    'int main(void){if(odd(11)!=1 || even(11)!=0 || via("ABC")!=67) return 1;',
+    'return fifth(1,2,3,4,"<");}',
     'int even(int n){if(!n) return 1; return odd(n-1);}',
     'int via(char *s){return *step(step(s));}',
     'char *step(char *text){return &text[1];}',
+    'int fifth(int a,int b,int c,int d,char *s){return a+b+c+d+*s+2;}',
   ];
   for (const [index, line] of lines.entries()) {
     await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
