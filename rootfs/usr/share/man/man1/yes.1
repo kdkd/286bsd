@@ -1,0 +1,16 @@
+YES(1)                     286BSD Commands                     YES(1)
+
+NAME
+     yes - repeat a line until interrupted
+
+SYNOPSIS
+     yes [word]
+
+DESCRIPTION
+     yes writes word repeatedly, one copy per line. With no argument
+     it writes y. Use Ctrl-C to stop it at a terminal.
+
+EXAMPLE
+     yes ready | head -n 3
+
+     This prints ready three times.

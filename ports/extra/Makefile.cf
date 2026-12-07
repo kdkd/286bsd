@@ -3,7 +3,7 @@ buildworld: /spool/bin/dd
 all: buildworld /spool/bin/comm /spool/bin/diff /spool/bin/du /spool/bin/patch /spool/bin/pax /spool/bin/stat /spool/bin/tar /spool/bin/untar texttools
 server: /spool/bin/cron /spool/bin/diff /spool/bin/du /spool/bin/patch /spool/bin/syslogd texttools network
 network: /spool/bin/fetch /spool/bin/ftpget /spool/bin/nc /spool/bin/telnet
-texttools: /spool/bin/hd /spool/bin/unexpand /spool/bin/uudecode
+texttools: /spool/bin/hd /spool/bin/unexpand /spool/bin/uudecode /spool/bin/yes
 /spool/bin/dd: $(PORT_SRC)/dd.c
 /spool/bin/comm: $(PORT_SRC)/comm.c
 /spool/bin/cron: $(PORT_SRC)/cron.c
@@ -22,3 +22,4 @@ texttools: /spool/bin/hd /spool/bin/unexpand /spool/bin/uudecode
 /spool/bin/unexpand: $(PORT_SRC)/unexpand.c
 /spool/bin/untar: $(PORT_SRC)/untar.c
 /spool/bin/uudecode: $(PORT_SRC)/uudecode.c
+/spool/bin/yes: /usr/src/freebsd-2.2.8/usr.bin/yes/yes.c

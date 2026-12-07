@@ -242,9 +242,12 @@ shell_build_overlay:
 %include "make-normalize.inc"
 %define cmd_cp overlay_cp
 %define cmd_mv overlay_mv
+%define cmd_touch overlay_touch
 %include "copy-files.inc"
+%include "touch.inc"
 %undef cmd_cp
 %undef cmd_mv
+%undef cmd_touch
 shell_build_overlay_end:
 
 section .pager follows=.build vfollows=.text align=512 valign=512

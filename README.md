@@ -1,4 +1,4 @@
-# 286BSD 2.99
+# 286BSD 3.00
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -292,6 +292,8 @@ Use `head -c COUNT FILE` or `tail -c COUNT FILE` to print the first or
 last COUNT bytes of a file. Byte counts and DOS file offsets can exceed
 64 KiB. A pipeline ending in `head -c` keeps only the requested prefix
 when it fits in one spool file.
+The released CF workstation and server images include the original
+FreeBSD `yes` command. Try `yes ready | head -n 3`.
 `wall MESSAGE` broadcasts up to 72 characters to
 the console and every logged-in Telnet session. `w` reports live
 sessions, login and idle times, and the
