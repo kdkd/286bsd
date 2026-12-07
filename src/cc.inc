@@ -403,12 +403,55 @@ cc_fputs_expression:
     jc cc_call_error
     mov bx, U(token_stdout)
     call cc_token
+%ifdef CF_COMMAND_OVERLAYS
+    jc .stderr
+%else
     jc cc_call_error
+%endif
     mov bx, U(token_rparen)
     call cc_token
     jc cc_call_error
     mov ax, WX(lib_fputs)
     jmp cc_call_native
+%ifdef CF_COMMAND_OVERLAYS
+.stderr:
+    mov bx, U(token_stderr)
+    call cc_token
+    jc cc_call_error
+    mov bx, U(token_rparen)
+    call cc_token
+    jc cc_call_error
+    mov bx, U(cc_fputs_stderr)
+    mov cx, cc_fputs_stderr_end-cc_fputs_stderr
+    jmp cc_emit_template
+
+; SI is the native string address. FD writes may accept only its prefix.
+cc_fputs_stderr:
+    mov dx, si
+    xor cx, cx
+.length:
+    lodsb
+    test al, al
+    jz .ready
+    inc cx
+    jmp .length
+.ready:
+    mov bx, 2
+.write:
+    jcxz .done
+    sys SYS_FD_WRITE
+    test ax, ax
+    jle .failed
+    add dx, ax
+    sub cx, ax
+    jmp .write
+.failed:
+    mov ax, -1
+    jmp cc_fputs_stderr_end
+.done:
+    xor ax, ax
+cc_fputs_stderr_end:
+%endif
 
 cc_strcmp:
     call cc_string_start
@@ -1136,6 +1179,9 @@ token_strlen db "strlen",0
 token_strcmp db "strcmp",0
 token_fputs db "fputs",0
 token_stdout db "stdout",0
+%ifdef CF_COMMAND_OVERLAYS
+token_stderr db "stderr",0
+%endif
 %include "cc-messages.inc"
 compiled db "cc: a.out: ",0
 

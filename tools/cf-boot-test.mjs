@@ -618,6 +618,19 @@ async function checkStderrRedirect(command) {
   await command('test -t 2', prompt);
   await command('echo $?', '\r\n0\r\n');
   await command('./a.out', '\r\nout\r\ntty\r\n');
+  await command('write /root/stderr.c #include <stdio.h>', prompt);
+  await command('append /root/stderr.c int main(void){char message[321]; int i;', prompt);
+  await command("append /root/stderr.c for(i=0;i<320;i++) message[i]='e'; message[320]=0;", prompt);
+  await command('append /root/stderr.c fputs("out\\n",stdout);', prompt);
+  await command('append /root/stderr.c if(fputs("",stderr) || fputs(message,stderr)) return 12;', prompt);
+  await command('append /root/stderr.c if(close(2) || fputs("closed",stderr)!=-1) return 13; return 0;}', prompt);
+  await command('cc /root/stderr.c', 'bytes of 80286 code');
+  await command('./a.out > /spool/io 2>&1', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('cat /spool/io', '\r\nout\r\n' + 'e'.repeat(320) + prompt);
+  await command('./a.out 2>/dev/null', '\r\nout\r\n' + prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('rm /spool/io', prompt);
   await command('rm /root/stderr.c', prompt);
   const quietCc = 'cc /root/bad.c 2>/dev/null';
   for (const source of ['int main(void) { return ;', '#error configure probe']) {
@@ -627,6 +640,7 @@ async function checkStderrRedirect(command) {
   }
   await command('rm /root/bad.c', prompt);
   console.log('Passed: stderr redirection combines streams or discards fd 2 independently, preserves status, and restores the terminal.');
+  console.log('Passed: native fputs streams more than 255 bytes through stderr and reports a closed descriptor.');
 }
 
 async function checkNativeShifts(command) {
