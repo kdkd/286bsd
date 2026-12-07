@@ -15,6 +15,14 @@ export async function checkNativeTerminal({ command, consoleCommand, tcp, waitFo
   await command('/tmp/ttysize', '\r\n31 111\r\n');
   await command('/tmp/ttysize', '\r\n24 80\r\n', games);
   await command('/tmp/ttysize | cat', '\r\n31 111\r\n');
+  if (splitShell) {
+    await command('cc -o /spool/tput-test /usr/src/ports/extra/tput.c', 'cc: wrote /spool/tput-test');
+    await command('/spool/tput-test lines', '\r\n31\r\n');
+    await command('/spool/tput-test cm 2 5', '\r\n\x1b[3;6Hat286% ');
+    const dumb = await command('/spool/tput-test -T dumb cl', 'at286% ');
+    assert.ok(!dumb.includes('\x1b'), dumb);
+    await command('echo $?', '\r\n1\r\n');
+  }
 
   guest.terminal = '';
   tcp(guest, 24, Buffer.from('/tmp/ttysize -w\r\n'));
@@ -24,6 +32,12 @@ export async function checkNativeTerminal({ command, consoleCommand, tcp, waitFo
   await waitFor('native window size after resize', () => guest.terminal.includes('\r\n300 512\r\n'));
   tcp(guest, 24, Buffer.from('q'));
   await waitFor('native terminal program exit', () => guest.terminal.endsWith('at286% '));
+  if (splitShell) {
+    await command('/spool/tput-test co | cat', '\r\n512\r\n');
+    await command('/spool/tput-test li', '\r\n300\r\n');
+    await command('rm /spool/tput-test', 'at286% ');
+    console.log('Passed: tput sends exact cursor bytes and reports resized Telnet dimensions through a pipe.');
+  }
   await command('rm /tmp/ttysize', 'at286% ');
 
   await command('write ttyfds.c int main(void){char w[10]; int a=isatty(0),b=isatty(1),c=isatty(2);', 'at286% ');

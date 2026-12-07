@@ -42,6 +42,7 @@ test(1) - evaluate a shell condition
 top(1) - display process activity
 tr(1) - translate, delete, or squeeze bytes
 traceroute(8) - show the hops to an IPv4 host
+tput(1) - query terminal size and write terminal control sequences
 unexpand(1) - compress spaces into tabs
 uudecode(1) - recover a binary file from uuencoded text
 vi(1) - edit a text file with modal commands

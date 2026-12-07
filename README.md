@@ -1,4 +1,4 @@
-# 286BSD 3.04
+# 286BSD 3.05
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -294,6 +294,8 @@ last COUNT bytes of a file. Byte counts and DOS file offsets can exceed
 when it fits in one spool file.
 The released CF workstation and server images include the original
 FreeBSD `yes` command. Try `yes ready | head -n 3`.
+Run `/spool/bin/tput cols` or `/spool/bin/tput lines` to get the live
+terminal size in a script. `man tput` lists the supported terminal controls.
 `wall MESSAGE` broadcasts up to 72 characters to
 the console and every logged-in Telnet session. `w` reports live
 sessions, login and idle times, and the

@@ -1,0 +1,30 @@
+TPUT(1)                    286BSD Commands                    TPUT(1)
+
+NAME
+     tput - query terminal size and write terminal control sequences
+
+SYNOPSIS
+     tput [-T type] capability [row column]
+
+DESCRIPTION
+     co and cols print the active terminal width. li and lines print
+     its height. These values follow window-size changes over Telnet.
+
+     cl or clear clears the display. cm or cup moves the cursor to the
+     specified zero-based row and column. ce or el erases to the end
+     of the line and cd or ed erases to the end of the display.
+
+     md or bold selects bold, mr or rev selects reverse video, and
+     me or sgr0 clears text attributes. bl or bel writes a bell.
+     Control sequences have no trailing newline.
+
+     The control sequences are available for cons25, ansi, vt100,
+     vt102, vt220, linux and xterm terminals. The command reads TERM
+     by default. Use -T to specify a terminal type explicitly.
+
+EXIT STATUS
+     0 indicates success, 1 an unavailable capability or I/O error,
+     and 2 invalid arguments.
+
+SEE ALSO
+     stty(1)
