@@ -800,7 +800,6 @@ assemble_clock:
 %ifdef CF_COMMAND_OVERLAYS
     mov bx, U(asm_output)
     mov dx, U(asm_output)+CLOCK_MODULE_BYTES-1
-    mov cx, FILE_CAPACITY
 assemble_source:
     mov [U(asm_output_base)], bx
     mov [U(asm_output_last)], dx
@@ -816,9 +815,7 @@ assemble_source:
 .load_clock:
 %endif
     mov di, U(cc_source)
-%ifndef CF_COMMAND_OVERLAYS
     mov cx, FILE_CAPACITY
-%endif
     call read_small_file
     jc .file_error
     mov si, U(cc_source)

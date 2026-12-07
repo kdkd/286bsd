@@ -1,7 +1,8 @@
-; Keep source and code in disjoint parts of the compiler's scratch space.
-; The saved native image is written into the source area after both passes.
-%define ASM_PROGRAM_SOURCE_MAX (CC_SOURCE_MAX-CC_TEXT_BYTES)
-asm_program_output equ cc_source+ASM_PROGRAM_SOURCE_MAX+1
+; Leave room for the worker executable header before the assembled code.
+; The source reader keeps only its current chunk and include frame states.
+%define ASM_RAW_BYTES 4608
+asm_program_output equ cc_source+EXEC_HEADER
+asm_source_buffer equ asm_program_output+ASM_RAW_BYTES
 
 overlay_as_program:
     cmp byte [si+2], ' '
@@ -19,7 +20,10 @@ overlay_as_program:
     rep stosw
     mov bx, U(asm_program_output)
     mov dx, U(asm_program_output)+CC_TEXT_BYTES-1
-    mov cx, ASM_PROGRAM_SOURCE_MAX
+    cmp byte [U(asm_raw)], 0
+    je .assemble
+    mov dx, U(asm_program_output)+ASM_RAW_BYTES-1
+.assemble:
     mov word [U(asm_origin)], 0
     mov byte [U(asm_origin_seen)], 0
     mov word [U(asm_include_count)], 0

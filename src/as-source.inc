@@ -6,11 +6,11 @@
 
 ; Keep the current chunk outside the root buffer, which INCBIN can reuse.
 ; Each frame saves the reader state before its chunk and the resume byte.
-asm_source_frames equ cc_source+ASM_SOURCE_CHUNK
+asm_source_frames equ asm_source_buffer+ASM_SOURCE_CHUNK
 asm_source_initial equ asm_source_frames+(ASM_SOURCE_INCLUDES+1)*ASM_FRAME_BYTES
 asm_source_next_state equ asm_source_initial+ASM_STREAM_BYTES
-%if asm_source_next_state+ASM_STREAM_BYTES > asm_program_output
-    %error Assembler source frames overlap the output
+%if EXEC_HEADER+ASM_RAW_BYTES+ASM_SOURCE_CHUNK+(ASM_SOURCE_INCLUDES+1)*ASM_FRAME_BYTES+2*ASM_STREAM_BYTES > CC_SOURCE_MAX+1
+    %error Assembler source frames exceed the compiler workspace
 %endif
 
 asm_source_begin:
@@ -97,7 +97,7 @@ asm_source_fill:
     jc .bad
     cmp cx, ASM_SOURCE_CHUNK
     ja .bad
-    mov di, U(cc_source)
+    mov di, U(asm_source_buffer)
     rep movsb
     mov [U(asm_end)], di
     mov si, U(stream_state)
@@ -106,7 +106,7 @@ asm_source_fill:
     rep movsw
     mov bx, [U(asm_source_frame)]
     mov si, [bx+ASM_FRAME_SKIP]
-    add si, U(cc_source)
+    add si, U(asm_source_buffer)
     mov [U(asm_scan)], si
     cmp si, [U(asm_end)]
     ja .bad
@@ -133,7 +133,7 @@ asm_source_include:
     jc .bad
     inc byte [U(asm_include_total)]
     mov ax, [U(asm_scan)]
-    sub ax, U(cc_source)
+    sub ax, U(asm_source_buffer)
     mov bx, [U(asm_source_frame)]
     mov [bx+ASM_FRAME_SKIP], ax
     add bx, ASM_FRAME_BYTES

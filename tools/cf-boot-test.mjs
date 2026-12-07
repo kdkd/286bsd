@@ -1459,6 +1459,19 @@ async function checkRawAssembler(serial) {
     writeFileSync(source, instruction + '\nret\n');
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-opcode-' + index + '.s', source]);
   }
+  const payload = join(scratch, 'raw-payload.bin');
+  writeFileSync(payload, Buffer.from(Array.from({ length: 4097 }, (_, index) => (index * 109) & 255)));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'raw-payload.bin', payload]);
+  const bigSource = ['org 0x100', 'dw trailer', 'incbin "PAYLOAD"',
+    'times 4607 - ($ - $$) db 0x7c', 'trailer:', 'db 0xa5', ''].join('\n');
+  writeFileSync(source, bigSource.replace('PAYLOAD', payload));
+  execFileSync('nasm', ['-f', 'bin', '-o', expected, source]);
+  const bigReference = readFileSync(expected);
+  assert.equal(bigReference.length, 4608);
+  writeFileSync(source, bigSource.replace('PAYLOAD', '/spool/raw-payload.bin'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'raw-large.s', source]);
+  writeFileSync(source, 'times 4609 db 0x5a\n');
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'raw-oversize.s', source]);
   const sectors = await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     await command('srcmount', 'Mounted read-only /usr/src overlay');
@@ -1467,6 +1480,11 @@ async function checkRawAssembler(serial) {
     await command('as -b -o /root/raw.bin /spool/rawdata.s', 'as: wrote /root/raw.bin');
     const data = await command('uuencode /root/raw.bin RAW.BIN', '\r\nend\r\n');
     assert.deepEqual(decodeUu(data, 'RAW.BIN'), dataReference);
+    await command('as -b -o /spool/raw-large.bin /spool/raw-large.s', 'as: wrote /spool/raw-large.bin');
+    await command('as -o /spool/raw-large.bin /spool/raw-large.s', 'invalid instruction');
+    await command('as -b -o /spool/raw-large.bin /spool/raw-oversize.s', 'invalid instruction');
+    const bigData = await command('uuencode /spool/raw-large.bin LARGE.BIN', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(bigData, 'LARGE.BIN'), bigReference);
     const assembled = [];
     for (const [name] of programs) {
       const path = '/spool/' + name + '.bin';
@@ -1489,6 +1507,7 @@ async function checkRawAssembler(serial) {
     await bootAssembledSector(sector, name, marker);
   }
   writeFileSync(disk, clean);
+  console.log('Passed: the raw assembler writes 4,608 exact bytes and preserves its output on native or raw overflow.');
   console.log('Passed: QEMU boots floppy sectors assembled in 286BSD, including a protected-mode VGA demo.');
 }
 
