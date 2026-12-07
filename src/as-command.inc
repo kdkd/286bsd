@@ -1,5 +1,16 @@
 %ifdef CF_COMMAND_OVERLAYS
 overlay_as:
+    mov byte [U(asm_raw)], 0
+    cmp word [si], '-b'
+    jne .output
+    cmp byte [si+2], ' '
+    jne overlay_as_program.usage
+    add si, 2
+    call skip_spaces
+    cmp word [si], '-o'
+    jne overlay_as_program.usage
+    inc byte [U(asm_raw)]
+.output:
 %else
 cmd_as:
 %endif
@@ -43,6 +54,10 @@ cmd_as:
     mov ax, 1
     ret
 
+%ifdef CF_COMMAND_OVERLAYS
+asm_usage db "usage: as [[-b] -o PATH] SOURCE",13,10,0
+%else
 asm_usage db "usage: as [-o PATH] SOURCE",13,10,0
+%endif
 asm_written db "as: wrote ",0
 assembled_msg db " bytes assembled",13,10,0

@@ -39,7 +39,7 @@ async function withGuest(io, check) {
     throw new Error('Waiting for ' + JSON.stringify(fragment) + ': ' + JSON.stringify(output.slice(-640)));
   }
   try {
-    await check(guest, expect, async (line, expected, waitForPrompt) => {
+    return await check(guest, expect, async (line, expected, waitForPrompt) => {
       output = '';
       guest.stdin.write(line + '\r');
       await expect(expected, waitForPrompt);
@@ -1428,6 +1428,55 @@ async function checkWideAssembler(serial) {
   console.log('Passed: assembly writes an embedded quoted message using its computed length and matches NASM byte for byte.');
 }
 
+async function checkRawAssembler(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'rawdata.s');
+  const expected = join(scratch, 'boot-reference.bin');
+  execFileSync('nasm', ['-f', 'bin', '-o', expected, 'ports/bootdemo.s']);
+  writeFileSync(source, 'times 2 dw 0xa55a\ntimes 3 db 0xff\n');
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'rawdata.s', source]);
+  writeFileSync(source, 'dw 0xa55a\ntimes 1 - ($ - $$) db 0\n');
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-pad.s', source]);
+  const sector = await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    await command('as -b -o /spool/bootdemo.bin /usr/src/ports/bootdemo.s', 'as: wrote /spool/bootdemo.bin');
+    await command('as -b -o /spool/bootdemo.bin /spool/bad-pad.s', 'invalid instruction');
+    const raw = await command('uuencode /spool/bootdemo.bin BOOTDEMO.BIN', '\r\nend\r\n');
+    await command('as -b -o /root/raw.bin /spool/rawdata.s', 'as: wrote /root/raw.bin');
+    const data = await command('uuencode /root/raw.bin RAW.BIN', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(data, 'RAW.BIN'), Buffer.from([0x5a, 0xa5, 0x5a, 0xa5, 0xff, 0xff, 0xff]));
+    return decodeUu(raw, 'BOOTDEMO.BIN');
+  });
+  assert.equal(sector.length, 512);
+  assert.equal(sector.readUInt16LE(510), 0xaa55);
+  assert.deepEqual(sector, readFileSync(expected));
+
+  const boot = join(scratch, 'guest-boot-sector.img');
+  const floppy = Buffer.alloc(1440 * 1024);
+  sector.copy(floppy);
+  writeFileSync(boot, floppy);
+  const guest = spawn(qemu, [
+    '-machine', 'isapc', '-cpu', '486', '-m', '1M', '-boot', 'a', '-no-reboot',
+    '-drive', 'file=' + boot + ',if=floppy,format=raw', '-display', 'none',
+    '-monitor', 'none', '-serial', 'none', '-debugcon', 'stdio',
+  ], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const closed = once(guest, 'close');
+  let output = '';
+  guest.stdout.setEncoding('ascii');
+  guest.stdout.on('data', chunk => { output += chunk; });
+  try {
+    const deadline = Date.now() + 10000;
+    while (!output.includes('286') && guest.exitCode === null && Date.now() < deadline) await pause(20);
+    assert.ok(output.includes('286'), 'Boot sector did not execute: ' + JSON.stringify(output));
+  } finally {
+    guest.kill();
+    await closed;
+  }
+  writeFileSync(disk, clean);
+  console.log('Passed: QEMU boots a floppy assembled in 286BSD and exported byte-identically to NASM.');
+}
+
 async function checkNativeLibrary(serial) {
   const baseline = readFileSync(disk);
   const source = join(scratch, 'options.c');
@@ -1652,6 +1701,7 @@ try {
     await checkCaseScripts(serial);
     await checkForScripts(serial);
     await checkWideAssembler(serial);
+    await checkRawAssembler(serial);
     await checkNativeLibrary(serial);
     await checkExpand(serial);
     await checkHistory(serial);

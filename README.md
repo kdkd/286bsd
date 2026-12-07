@@ -1,4 +1,4 @@
-# 286BSD 1.88
+# 286BSD 1.89
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -815,6 +815,16 @@ of data starting at a label. Build and run the supplied example.
 srcmount
 as -o /spool/asmhello /usr/src/ports/hello.s
 /spool/asmhello
+```
+
+Use `as -b -o FILE SOURCE` to write raw machine code. `times N db VALUE`
+and `times N dw VALUE` repeat a data value. `times N - ($ - $$) db 0`
+pads the output to byte position `N`. The supplied boot-sector example
+uses this form to place its signature at bytes 510 and 511.
+
+```text
+as -b -o /spool/bootdemo.bin /usr/src/ports/bootdemo.s
+uuencode /spool/bootdemo.bin BOOTDEMO.BIN
 ```
 
 The clock module keeps its 96-byte limit. The assembler's two passes

@@ -27,6 +27,8 @@ overlay_as_program:
     mov bx, U(asm_program_output)
     mov ax, [U(asm_cursor)]
     sub ax, bx
+    cmp byte [U(asm_raw)], 0
+    jne asm_save_raw
     xor cx, cx
     mov dx, U(asm_written)
     jmp save_native_program
@@ -35,6 +37,39 @@ overlay_as_program:
 .failed:
     mov ax, 1
     ret
+
+; Save the assembled bytes without a worker executable header.
+asm_save_raw:
+    pusha
+    mov si, [U(cc_output)]
+    call spool_target_path
+    popa
+    jc .ram
+    mov si, bx
+    mov bx, ax
+    mov cx, SPOOL_REPLACE
+    call spool_write_buffer
+    jnz write_error
+    jmp .written
+.ram:
+    cmp ax, FILE_CAPACITY
+    ja write_error
+    push ax
+    push bx
+    mov si, [U(cc_output)]
+    call update_file
+    pop si
+    pop cx
+    jc write_error
+    call mark_file_changed
+    mov byte [di+FILE_KIND], FS_TEXT
+    mov [di+FILE_LENGTH], cx
+    add di, FILE_DATA
+    rep movsb
+    mov byte [di], 0
+.written:
+    mov si, U(asm_written)
+    jmp save_native_program.written
 
 overlay_asm_db:
     push bp
@@ -184,6 +219,66 @@ asm_equ_value:
     call asm_number
     jc asm_invalid
     jmp asm_end_line
+
+%macro asm_expect_byte 1
+    call skip_spaces
+    cmp byte [si], %1
+    jne asm_invalid
+    inc si
+%endmacro
+
+; Repeat one byte or word. Padding to a byte position uses N - ($ - $$).
+asm_native_times:
+    call asm_number
+    jc asm_invalid
+    call skip_spaces
+    cmp byte [si], '-'
+    jne .directive
+    inc si
+    asm_expect_byte '('
+    asm_expect_byte '$'
+    asm_expect_byte '-'
+    call skip_spaces
+    cmp word [si], '$$'
+    jne asm_invalid
+    add si, 2
+    asm_expect_byte ')'
+    mov dx, [U(asm_cursor)]
+    sub dx, [U(asm_output_base)]
+    sub ax, dx
+    jc asm_invalid
+    call skip_spaces
+.directive:
+    push ax
+    mov bp, U(asm_byte)
+    mov bx, U(pattern_db)
+    call asm_prefix
+    jnc .value
+    mov bp, U(asm_word)
+    mov bx, U(pattern_dw)
+    call asm_prefix
+    jc .bad
+.value:
+    call asm_native_value
+    pop cx
+    jc asm_invalid
+    call asm_end_line
+    jc asm_invalid
+    cmp bp, U(asm_word)
+    je .repeat
+    test ah, ah
+    jnz asm_invalid
+.repeat:
+    jcxz .done
+.emit:
+    call bp
+    jc .done
+    loop .emit
+.done:
+    ret
+.bad:
+    pop ax
+    jmp asm_invalid
 
 asm_native_org:
     cmp word [U(asm_cursor)], U(asm_program_output)
@@ -631,7 +726,8 @@ asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_na
                     dw U(native_cmp), U(asm_native_cmp), U(native_int), U(asm_native_interrupt)
                     dw U(native_loop), U(asm_native_loop), U(native_org), U(asm_native_org)
                     dw U(pattern_jmp), U(asm_native_jmp), U(pattern_call), U(asm_native_call)
-                    dw U(pattern_jz), U(asm_native_jz), U(pattern_jnz), U(asm_native_jnz), 0
+                    dw U(pattern_jz), U(asm_native_jz), U(pattern_jnz), U(asm_native_jnz)
+                    dw U(native_times), U(asm_native_times), 0
 native_mov db "mov ",0
 native_add db "add ",0
 native_sub db "sub ",0
@@ -640,8 +736,10 @@ native_cmp db "cmp ",0
 native_int db "int ",0
 native_loop db "loop ",0
 native_org db "org ",0
+native_times db "times ",0
 asm_byte_names dw 'al','cl','dl','bl','ah','ch','dh','bh'
 asm_ea_names dw 'si','di','bp','bx'
 asm_origin dw 0
 asm_origin_seen db 0
+asm_raw db 0
 asm_constant_kinds times ASM_SYMBOL_COUNT db 0

@@ -306,6 +306,7 @@ function writeSourceTree(fd, forDos = false, compact = false) {
   }
 
   const cfPorts = new Set(['/usr/src/ports/extra', '/usr/src/ports/cal.c',
+    '/usr/src/ports/hello.s', '/usr/src/ports/bootdemo.s',
     '/usr/src/ports/Makefile.cf', '/usr/src/ports/install-cf.sh',
     '/usr/src/ports/install-server.sh', '/usr/src/ports/install-workstation.sh']);
   tree('ports', '/usr/src/ports', (path) => !forDos || !cfPorts.has(path));
