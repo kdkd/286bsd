@@ -1,4 +1,4 @@
-# 286BSD 3.11
+# 286BSD 3.12
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -695,6 +695,8 @@ The disk-loaded server supports IPv4 datagram sockets through
 `socket`, `bind`, `sendto`, `recvfrom`, and `close`. A listener can bind
 the interface address, loopback, or all local addresses. Each socket can
 hold one datagram of up to 506 bytes while its process runs or is swapped out.
+Native UDP can send up to 516 bytes over Ethernet, enough for a full
+TFTP data block and its header. Local sockets use the 506-byte queue limit.
 The address buffer is a 16-byte `sockaddr_in`, including its length and
 family bytes. The port and address use network byte order. With
 `MSG_DONTWAIT`, a call returns -2 when it would block. A blocking send

@@ -1218,7 +1218,7 @@ async function checkNativeUdp() {
   const lines = [
     '#include <sys/socket.h>',
     '#include <netinet/in.h>',
-    'int main(void){char a[16]; char b[506]; char peer[16]; int size[1];',
+    'int main(void){char a[16]; char b[517]; char peer[16]; int size[1];',
     'int fd=socket(AF_INET,SOCK_DGRAM,IPPROTO_UDP), other=socket(AF_INET,SOCK_DGRAM,0), n;',
     'memset(a,0,16); a[0]=16; a[1]=AF_INET; a[2]=93; a[3]=192;',
     'if(fd<3 || other==fd || other<3 || bind(fd,a,16) || bind(other,a,16)!=-1) return 31;',
@@ -1231,9 +1231,11 @@ async function checkNativeUdp() {
     'puts("native UDP echoed");',
     'n=recvfrom(fd,b,4,0,0,0); if(n!=4 || b[0]!=65 || b[3]!=68) return 36;',
     'if(recvfrom(fd,b,506,MSG_DONTWAIT,0,0)!=-2 || sendto(fd,b,0,0,peer,16)) return 37;',
+    'memset(&b[506],90,10); if(sendto(fd,b,516,0,peer,16)!=516 || sendto(fd,b,517,0,peer,16)!=-1) return 43;',
     'if(close(fd) || sendto(fd,b,1,MSG_DONTWAIT,peer,16)!=-1) return 38;',
     'fd=socket(AF_INET,SOCK_DGRAM,0); other=socket(AF_INET,SOCK_DGRAM,0);',
     'a[4]=127; a[7]=1; if(bind(other,a,16) || sendto(fd,"loop",4,0,a,16)!=4) return 39;',
+    'if(sendto(fd,b,516,0,a,16)!=-1) return 44;',
     'if(recvfrom(other,b,506,MSG_DONTWAIT,peer,size)!=4 || b[3]!=112 || peer[4]!=127) return 40;',
     'if(sendto(other,b,4,0,peer,16)!=4 || recvfrom(fd,b,506,MSG_DONTWAIT,0,0)!=4) return 41;',
     'if(close(fd) || close(other)) return 42; return 0;}',
@@ -1262,12 +1264,13 @@ async function checkNativeUdp() {
   assert.ok(nativeUdpArp > 0);
   await waitFor('UDP program waiting again', () => serial.includes('native UDP echoed\r\n'));
   sendUdp(Buffer.from('ABCDEFGH'), nativeUdpPort, nativeUdpPeer);
-  await waitFor('empty UDP socket reply', () => nativeUdpOutput.length === 2);
+  await waitFor('empty and full-size UDP replies', () => nativeUdpOutput.length === 3);
   assert.equal(nativeUdpOutput[1].length, 0);
+  assert.deepEqual(nativeUdpOutput[2], Buffer.concat([Buffer.from('ABCD'), payload.subarray(4), Buffer.alloc(10, 90)]));
   await consoleCommand('wait ' + pid, 'at286% ');
   await consoleCommand('echo $?', '\r\n0\r\n');
   await consoleCommand('ifconfig ne0 inet 10.0.2.16', 'inet 10.0.2.16 netmask');
-  console.log('Passed: native UDP checksums, ARP, loopback, datagram truncation, and reception while a worker was swapped out.');
+  console.log('Passed: native UDP checksums, 516-byte Ethernet sends, loopback bounds, and reception while a worker was swapped out.');
 }
 
 async function checkSyslog() {

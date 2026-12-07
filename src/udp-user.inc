@@ -7,6 +7,7 @@
 %define UDP_PENDING 6
 %define UDP_PEER_BYTES 6
 %define UDP_DATA_MAX (FILE_CAPACITY+1-UDP_PEER_BYTES)
+%define UDP_WIRE_MAX (TFTP_BLOCK+4)
 %define UDP_INET_BYTES 16
 %define UDP_INET_HEADER ((2 << 8) | UDP_INET_BYTES)
 %define UDP_DONTWAIT 0x80
@@ -121,7 +122,7 @@ proc_udp_send:
     jc syscall.invalid
     cmp word [udp_arguments], UDP_INET_BYTES
     jne syscall.invalid
-    cmp word [udp_arguments+6], UDP_DATA_MAX
+    cmp word [udp_arguments+6], UDP_WIRE_MAX
     ja syscall.invalid
     mov ax, [udp_arguments+2]
     call udp_user_sockaddr
@@ -217,6 +218,8 @@ proc_udp_send:
     jmp udp_would_block
 
 udp_local_send:
+    cmp word [udp_arguments+6], UDP_DATA_MAX
+    ja syscall.invalid
     cmp word [udp_destination], 0
     je syscall.invalid
     call udp_ensure_port
