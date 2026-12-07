@@ -4,7 +4,7 @@ less_read_pattern:
     say more_erase
     mov al, '/'
     call print_char
-    mov di, U(less_pattern)
+    mov di, U(less_draft)
 .key:
     call readkey
     cmp al, 13
@@ -23,13 +23,13 @@ less_read_pattern:
     jb .yield
     cmp al, '~'
     ja .yield
-    cmp di, U(less_pattern)+LESS_PATTERN_MAX
+    cmp di, U(less_draft)+LESS_PATTERN_MAX
     jae .yield
     stosb
     call print_char
     jmp .key
 .erase:
-    cmp di, U(less_pattern)
+    cmp di, U(less_draft)
     je .yield
     dec di
     say erased
@@ -40,9 +40,17 @@ less_read_pattern:
     mov byte [U(after_cr)], 1
 .done:
     mov byte [di], 0
-    cmp di, U(less_pattern)
-    je .cancel
+    cmp di, U(less_draft)
+    je .previous
+    mov si, U(less_draft)
+    mov di, U(less_pattern)
+    call copy_string
     jmp less_prefixes
+.previous:
+    cmp byte [U(less_pattern)], 0
+    je .cancel
+    clc
+    ret
 .cancel:
     say more_erase
     stc
@@ -82,6 +90,7 @@ less_scan:
     mov [U(less_line)], ax
     mov ax, [U(page_index)+2]
     mov [U(less_line)+2], ax
+.begin:
     xor bx, bx
     jcxz .chunk
 .byte:
@@ -122,17 +131,47 @@ less_scan:
     stc
     ret
 
-; Reopen the file and count lines in BX:AX, including a final partial line.
-less_count_lines:
+; Repeat from the line immediately below the top of the current page.
+less_repeat:
+    mov ax, [U(page_index)]
+    mov bx, [U(page_index)+2]
+    sub ax, [U(page_amount)]
+    sbb bx, 0
+    add ax, 1
+    adc bx, 0
+    mov [U(less_line)], ax
+    mov [U(less_line)+2], bx
+    mov [U(page_skip)], ax
+    mov [U(page_skip)+2], bx
+    call less_reopen
+    jc less_scan.error
+.skip:
+    call more_skip_lines
+    mov ax, [U(page_skip)]
+    or ax, [U(page_skip)+2]
+    jz less_scan.begin
+    cmp byte [U(page_stream)], 0
+    je less_scan.missing
+    call [U(stream_read)]
+    jc less_scan.error
+    jcxz less_scan.missing
+    jmp .skip
+
+less_reopen:
     mov si, [U(page_file)]
     cmp byte [U(page_stream)], 0
     je .memory
     call stream_open
-    jc .error
+    jc .done
     xor cx, cx
-    jmp .ready
+.done:
+    ret
 .memory:
-    call open_resolved
+    jmp open_resolved
+
+; Reopen the file and count lines in BX:AX, including a final partial line.
+less_count_lines:
+    call less_reopen
     jc .error
 .ready:
     xor dx, dx
@@ -172,5 +211,6 @@ less_count_lines:
     ret
 
 less_pattern times LESS_PATTERN_MAX+1 db 0
+less_draft times LESS_PATTERN_MAX+1 db 0
 less_prefix times LESS_PATTERN_MAX db 0
 less_line dd 0

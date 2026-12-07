@@ -869,6 +869,16 @@ async function checkPagerBack() {
   await lessPage('/line-06 x\r\n', 6, 8);
   await lessPage('/missing phrase\r\n', 6, 8);
   assert.ok(guest.terminal.includes('Pattern not found'), guest.terminal);
+  await lessPage('g', 1, 3);
+  await lessPage('/line-1\r\n', 10, 12);
+  await lessPage('n', 11, 13);
+  await lessPage('/\r\n', 14, 16);
+  await lessPage('n', 15, 17);
+  await lessPage('n', 16, 18, true);
+  await lessPage('n', 17, 18, true);
+  await lessPage('n', 18, 18, true);
+  await lessPage('n', 18, 18, true);
+  assert.ok(guest.terminal.includes('Pattern not found'), guest.terminal);
   tcp(guest, 24, Buffer.from('q'));
   await waitFor('less quit', () => guest.terminal.endsWith('at286% '));
   await command('less /spool/pages | wc -l', '\r\n18\r\n');
@@ -879,7 +889,7 @@ async function checkPagerBack() {
   tcp(guest, 24, Buffer.from('q'));
   await waitFor('less quit on a short file', () => guest.terminal.endsWith('at286% '));
   await command('rm /tmp/less-short', 'at286% ');
-  console.log('Passed: less jumps to the last page, stays open at EOF, searches across a CF sector boundary, and streams into pipes.');
+  console.log('Passed: less seeks pages, repeats a search within the current page, and streams CF input into pipes.');
   await command('rm /spool/pages', 'at286% ');
   await consoleCommand('srcmount', 'Mounted read-only /usr/src overlay');
   for (const [keys, fragment] of [

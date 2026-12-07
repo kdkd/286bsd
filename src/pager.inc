@@ -151,6 +151,8 @@ more_pause:
     je .last_page
     cmp al, '/'
     je .search
+    cmp al, 'n'
+    je .repeat_search
     cmp byte [U(page_eof)], 0
     jne .yield
     cmp al, KEY_DOWN
@@ -240,6 +242,12 @@ more_pause:
     mov cx, [ss:bx]
     mov si, [ss:bx+2]
     call less_scan
+    jmp .search_result
+.repeat_search:
+    cmp byte [U(less_pattern)], 0
+    je .key
+    call less_repeat
+.search_result:
     jnc .position
 .read_failure:
     mov [U(page_missed)], al

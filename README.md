@@ -1,4 +1,4 @@
-# 286BSD 2.96
+# 286BSD 2.97
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -520,7 +520,9 @@ to quit. With the disk-loaded shell, press `b` to move back a page.
 `less FILE` also accepts Page Up and Page Down, and stays open at the end
 of a file. Press `g` or Home to return to the beginning. Press `/`, enter
 up to 40 characters, and press Enter to find that text after the current
-page. The search works across disk sectors without loading the entire file.
+page. Press `n` to find the next matching line, including matches visible
+on the current page. The search works across disk sectors without
+loading the entire file.
 With the source disk mounted, `man 1 ls` and related commands show
 rendered reference pages from FreeBSD 2.2.8. Those pages describe the
 original utilities and their full option sets.
