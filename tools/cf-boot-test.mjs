@@ -64,8 +64,11 @@ async function checkSpoolMtime(serial) {
   utimesSync(source, importedAt, importedAt);
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'mtime-host', source]);
   writeFileSync(manifest, [
+    '.PHONY: /spool/inc-always-extra /spool/inc-always /spool/force-build',
     '/spool/inc-one: /spool/inc.c', '/spool/inc-two: /spool/inc.c',
     '\t@$(CC) -o $@ $<',
+    '/spool/inc-always: /spool/inc.c', '\t@$(CC) -o ${.TARGET} $<',
+    '/spool/inc-force: /spool/inc.c /spool/force-build', '\t@$(CC) -o $@ $<',
     '/spool/inc-many: /spool/inc.c /spool/inc-data', '\t@$(CC) -o $@ $<',
     '/spool/inc-gen: /spool/inc.c /spool/inc-generated', '\t@$(CC) -o $@ $<',
     '/spool/inc-generated: /spool/inc-data', '\tcat $< > $@',
@@ -103,6 +106,18 @@ async function checkSpoolMtime(serial) {
       const current = await command('make -f /spool/incremental.mk ' + target, target + ' is up to date.');
       assert.doesNotMatch(current, /cc: wrote/);
     }
+    await command('date 2402291239.00', '2024-02-29 12:39:');
+    await command('make -f /spool/incremental.mk /spool/inc-always', 'cc: wrote /spool/inc-always');
+    await command('date 2402291240.00', '2024-02-29 12:40:');
+    await command('make -f /spool/incremental.mk /spool/inc-always', 'cc: wrote /spool/inc-always');
+    await command('make -f /spool/incremental.mk /spool/force-build', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('date 2402291239.00', '2024-02-29 12:39:');
+    await command('write /spool/force-build dated file', prompt);
+    await command('date 2402291240.00', '2024-02-29 12:40:');
+    for (let run = 0; run < 2; run++) {
+      await command('make -f /spool/incremental.mk /spool/inc-force', 'cc: wrote /spool/inc-force');
+    }
     await command('date 2402291241.00', '2024-02-29 12:41:');
     await command('write /spool/inc.c int main(void) { return 17; }', prompt);
     for (const target of targets) {
@@ -131,6 +146,7 @@ async function checkSpoolMtime(serial) {
   writeFileSync(disk, baseline);
   console.log('Passed: CF modification times show in ls and survive host import, same-size shell and native updates, rename, and reboot.');
   console.log('Passed: make checks each prerequisite, builds generated dependencies first, and stops on missing or cyclic input.');
+  console.log('Passed: .PHONY rebuilds dated targets and satisfies or forces their prerequisites.');
 }
 
 async function checkTextSwap(command) {
@@ -1143,8 +1159,10 @@ async function checkMakeSyntax(serial) {
       '# test comments and continued assignments',
       'FLAGS=-DMAKE_TEST=42\\', '    -D SECOND_FLAG# ignored',
       'NOTE=build\\#check# ignored',
+      '.PHONY: /spool/make-lex',
       '/spool/make-lex: /spool/make-lex.c \\', '\t/spool/host.bin # prerequisite comment',
       '\t@$(CC) $(FLAGS) -o $@ $<', '\t@echo $(NOTE)',
+      '\t@echo ${.TARGET} $(.ALLSRC)', '\t@echo $>',
       '/spool/make-plain: /spool/source.c # implicit rule',
     ].join('\r\n')],
   ]) {
@@ -1155,6 +1173,8 @@ async function checkMakeSyntax(serial) {
     await expect(prompt);
     const preview = await command('make -f /spool/make-lex.mk -n', '\r\necho build#check\r\n');
     assert.match(preview, /\r\ncc -DMAKE_TEST=42 -D SECOND_FLAG -o \/spool\/make-lex \/spool\/make-lex\.c\r\n/);
+    assert.match(preview, /\r\necho \/spool\/make-lex \/spool\/make-lex\.c +\/spool\/host\.bin\r\n/);
+    assert.match(preview, /\r\necho \/spool\/make-lex\.c +\/spool\/host\.bin\r\n/);
     await command('test -e /spool/make-lex', prompt);
     await command('echo $?', '\r\n1\r\n');
     await command('make -n -f /spool/make-lex.mk /spool/make-plain', '\r\ncc -o /spool/make-plain /spool/source.c\r\n');
@@ -1166,7 +1186,7 @@ async function checkMakeSyntax(serial) {
     await command('echo $?', '\r\n43\r\n');
   });
   writeFileSync(disk, clean);
-  console.log('Passed: make folds and comments rule lines, passes flags to cc, and previews recipes without creating targets.');
+  console.log('Passed: make skips .PHONY for default selection, expands BSD target and prerequisite variables, and previews recipes.');
 }
 
 async function checkCaseScripts(serial) {

@@ -25,9 +25,11 @@ make_recipe_text:
     cmp ah, '$'
     je .dollar
     cmp ah, '@'
-    je .target
+    je .automatic
     cmp ah, '<'
-    je .dependency
+    je .automatic
+    cmp ah, '>'
+    je .automatic
     cmp ah, '('
     je .paren
     cmp ah, '{'
@@ -81,27 +83,47 @@ make_recipe_text:
 .bad:
     stc
     ret
-.target:
-    mov bx, [U(make_rule_name)]
-    mov ah, ':'
-    jmp .automatic
-.dependency:
-    mov bx, U(make_rule_text)
-    xor ah, ah
 .automatic:
     inc si
     dec cx
-.copy:
+    push si
+    push cx
+    call make_recipe_automatic_value
+    mov ax, di
+    add ax, cx
+    cmp ax, U(build_args)+LINE_MAX
+    ja .depth
+    rep movsb
+    clc
+    jmp .rest
+
+; AH selects the target, first prerequisite, or entire prerequisite span.
+make_recipe_automatic_value:
+    mov si, U(make_rule_text)
+    mov bx, si
+    cmp ah, '@'
+    jne .scan
+    mov si, [U(make_rule_name)]
+    mov bx, si
+.scan:
     mov al, [bx]
+    test al, al
+    jz .done
+    cmp ah, '>'
+    je .next
     cmp al, ' '
-    jbe .advance
-    cmp al, ah
-    je .advance
-    cmp di, U(build_args)+LINE_MAX
-    jae .bad
-    stosb
+    jbe .done
+    cmp ah, '@'
+    jne .next
+    cmp al, ':'
+    je .done
+.next:
     inc bx
-    jmp .copy
+    jmp .scan
+.done:
+    mov cx, bx
+    sub cx, si
+    ret
 
 ; Resolve a simple NAME = value assignment. A later assignment wins.
 ; The manifest and value spans stay intact until the recipe completes.
@@ -113,6 +135,10 @@ make_recipe_variable:
     mov word [U(make_value_size)], 0
     test cx, cx
     jz .result
+    cmp cx, 7
+    je .check_special
+.ordinary:
+    mov si, [U(make_variable_name)]
     cmp cx, 2
     jne .manifest
     cmp word [si], 'CC'
@@ -167,11 +193,33 @@ make_recipe_variable:
 .result:
     mov si, [U(make_value)]
     mov cx, [U(make_value_size)]
+.return:
     pop dx
     pop di
     ret
+.check_special:
+    mov di, U(make_target_var)
+    repe cmpsb
+    je .target
+    mov si, [U(make_variable_name)]
+    mov di, U(make_sources_var)
+    mov cx, 7
+    repe cmpsb
+    je .sources
+    mov cx, 7
+    jmp .ordinary
+.target:
+    mov ah, '@'
+    jmp .special
+.sources:
+    mov ah, '>'
+.special:
+    call make_recipe_automatic_value
+    jmp .return
 
 make_default_cc db "cc"
+make_target_var db ".TARGET"
+make_sources_var db ".ALLSRC"
 make_expansion_error db "make: invalid, recursive, or long recipe expansion",13,10,0
 make_variable_name dw 0
 make_variable_size dw 0

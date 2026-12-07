@@ -1,4 +1,4 @@
-# 286BSD 1.97
+# 286BSD 1.98
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -782,13 +782,16 @@ a build. Missing prerequisites and cycles stop the build.
 Disk-loaded shells accept Makefiles up to 1,023 bytes and support pipes and
 redirection in recipes when `make` runs directly. Each rule or recipe line
 can use up to 159 bytes. Recipes expand `$(NAME)` and `${NAME}` from
-`NAME = value` assignments, with `CC` set to `cc` by default. Use `$@`
-for the target, `$<` for its first prerequisite, and `$$` for a literal
-dollar sign. A trailing backslash joins rule or assignment lines, and `#`
+`NAME = value` assignments, with `CC` set to `cc` by default. Use `$@` or
+`${.TARGET}` for the target, `$<` for its first prerequisite, and `$>` or
+`${.ALLSRC}` for all prerequisites. Use `$$` for a literal dollar sign.
+List rules after `.PHONY:` to run them regardless of file timestamps.
+A trailing backslash joins rule or assignment lines, and `#`
 starts a comment on those lines unless escaped. Use `make -n` to preview
 the commands that would run. The 159-byte limit applies after expansion.
 On the disk-loaded shell, a rule with no recipe can group other targets.
 Make builds them in the order listed and stops if a build fails.
+[FreeBSD 2.2.7 make(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.7-RELEASE&query=make&sektion=1)
 
 ```makefile
 CC = cc

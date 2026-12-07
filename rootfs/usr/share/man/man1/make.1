@@ -16,9 +16,11 @@ DESCRIPTION
     runs. A failed command, missing file or dependency cycle stops make.
     A target on /spool is current when every prerequisite has a recorded
     modification time on /spool and the target is newer than all of them.
+    List rules after .PHONY: to make them run regardless of file dates.
 
     CC defaults to cc. $(NAME) and ${NAME} expand recipe variables.
-    $@ is the target, $< is its first prerequisite and $$ is a dollar sign.
+    $@ and ${.TARGET} name the target. $< is its first prerequisite.
+    $> and ${.ALLSRC} list all prerequisites. $$ emits a dollar sign.
     Prefix a recipe command with @ to suppress the command echo.
     Use -n to show the commands without executing them. A backslash at
     the end of a rule or assignment line continues it. An unescaped #

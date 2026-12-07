@@ -227,9 +227,13 @@ make_program_rule:
     jnc ok
     mov si, [U(make_program_target)]
     call resolve_path
-    jc make_rule_error
+    jc .check_phony
     call stream_open
-    jc make_rule_error
+    jnc ok
+.check_phony:
+    call make_declared_phony
+    test ax, ax
+    jnz make_rule_error
     jmp ok
 .result:
     ret
@@ -488,6 +492,8 @@ make_first_target:
 %ifdef CF_COMMAND_OVERLAYS
     cmp byte [di], 9
     je .line
+    call make_phony_rule
+    jnc .line
     push si
     push cx
     mov si, di
@@ -560,6 +566,22 @@ make_first_target:
     mov si, U(make_default_name)
     clc
     ret
+
+%ifdef CF_COMMAND_OVERLAYS
+; DI points to the manifest line. Leave the caller's span intact.
+make_phony_rule:
+    push si
+    push bx
+    mov si, di
+    mov bx, U(make_phony_token)
+    call asm_prefix
+    pop bx
+    pop si
+    ret
+
+make_phony_token db ".PHONY:",0
+%define MAKE_PHONY_BYTES 7
+%endif
 
 build_world:
     mov si, U(make_buildworld)
