@@ -137,7 +137,7 @@ asm_source_include:
     cmp byte [U(asm_include_total)], ASM_SOURCE_INCLUDES
     jae .bad
     mov si, dx
-    call asm_source_open
+    call asm_source_find_include
     jc .bad
     inc byte [U(asm_include_total)]
     mov ax, [U(asm_scan)]
@@ -151,6 +151,49 @@ asm_source_include:
     jnc .done
 .bad:
     say asm_include_error
+    stc
+.done:
+    ret
+
+; Search the working directory first, then the requested include directories.
+asm_source_find_include:
+    push si
+    call asm_source_open
+    pop dx
+    jnc .done
+    mov si, dx
+    cmp byte [si], '/'
+    je .missing
+    mov bx, U(asm_include_paths)
+.candidate:
+    cmp bx, [U(asm_include_path_end)]
+    jae .missing
+    push bx
+    push dx
+    mov si, [bx]
+    mov di, U(root_buffer_a)
+    call copy_string
+    dec di
+    cmp byte [di-1], '/'
+    je .append
+    mov al, '/'
+    stosb
+.append:
+    mov si, dx
+    call copy_string
+    mov si, U(root_buffer_a)
+    add si, FILE_NAME
+    cmp si, di
+    jb .next
+    mov si, U(root_buffer_a)
+    call asm_source_open
+.next:
+    pop dx
+    pop bx
+    jnc .done
+    add bx, 2
+    jmp .candidate
+.missing:
     stc
 .done:
     ret

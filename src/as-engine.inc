@@ -33,7 +33,6 @@ assemble_source:
     cmp word [U(asm_output_base)], U(asm_output)
     je .rewind_clock
     call asm_pp_seed
-    jc .asm_options
     call asm_source_rewind
     jc .file_error
     jmp .start_pass
@@ -229,10 +228,6 @@ assemble_source:
     stc
     ret
 %ifdef CF_COMMAND_OVERLAYS
-.asm_options:
-    say asm_pp_options_error
-    stc
-    ret
 .copy_boundary:
     call .refill
     jc .file_error

@@ -9,60 +9,83 @@
 %define ASM_PP_ELSE 4
 %define ASM_PP_TAKEN 8
 
-; The command keeps the leading -D words intact for each assembly pass.
-asm_pp_skip_options:
+; Save the command-line definitions so each assembly pass starts the same way.
+asm_pp_read_options:
     mov [U(asm_pp_options)], si
+    mov byte [U(asm_pp_count)], 0
+    mov word [U(asm_include_path_end)], U(asm_include_paths)
 .option:
     cmp word [si], '-D'
-    jne .done
-    add si, 2
-.word:
-    cmp byte [si], ' '
-    jbe .next
-    inc si
-    jmp .word
-.next:
-    call skip_spaces
-    jmp .option
-.done:
-    ret
-
-asm_pp_seed:
-    xor ax, ax
-    mov [U(asm_pp_depth)], ax
-    mov [U(asm_repeat_source)], ax
-    mov [U(asm_repeat_skip)], ax
-    mov [U(asm_pp_expr_depth)], al
-    mov [U(asm_scope)], al
-    mov si, [U(asm_pp_options)]
-.option:
-    cmp word [si], '-D'
-    jne .success
+    jne .include
     add si, 2
     cmp byte [si], ' '
-    jbe asm_invalid
+    jbe .bad_define
     call asm_pp_name
-    jc .done
+    jc .bad_define
     xor ax, ax
     xor dx, dx
     cmp byte [si], '='
     jne .delimiter
     inc si
     cmp byte [si], ' '
-    jbe asm_invalid
+    jbe .bad_define
     call asm_number
-    jc .done
+    jc .bad_define
     mov dx, 1
 .delimiter:
     cmp byte [si], ' '
-    ja asm_invalid
+    ja .bad_define
     call asm_pp_record
-    jc .done
+    jc .bad_define
     call skip_spaces
     jmp .option
-.success:
+.include:
+    cmp word [si], '-I'
+    jne .save
+    add si, 2
+    call skip_spaces
+    call shell_path_word
+    jc .bad_include
+    mov bx, [U(asm_include_path_end)]
+    cmp bx, U(asm_include_paths_end)
+    jae .bad_include
+    mov [bx], dx
+    add word [U(asm_include_path_end)], 2
+    jmp .option
+.save:
+    push si
+    mov al, [U(asm_pp_count)]
+    mov [U(asm_pp_saved_count)], al
+    xor ah, ah
+    imul cx, ax, ASM_PP_BYTES
+    mov si, U(asm_pp_store)
+    mov di, U(asm_pp_saved)
+    rep movsb
+    pop si
     clc
-.done:
+    ret
+.bad_define:
+    say asm_pp_options_error
+    stc
+    ret
+.bad_include:
+    say asm_usage
+    stc
+    ret
+
+asm_pp_seed:
+    xor ax, ax
+    mov [U(asm_pp_depth)], al
+    mov [U(asm_repeat_source)], ax
+    mov [U(asm_repeat_skip)], ax
+    mov [U(asm_pp_expr_depth)], al
+    mov [U(asm_scope)], al
+    mov al, [U(asm_pp_saved_count)]
+    mov [U(asm_pp_count)], al
+    imul cx, ax, ASM_PP_BYTES
+    mov si, U(asm_pp_saved)
+    mov di, U(asm_pp_store)
+    rep movsb
     ret
 
 ; Return AX zero for an ordinary active line, one for a handled or
@@ -681,9 +704,14 @@ asm_pp_word_rep db "%rep",0
 asm_pp_word_endrep db "%endrep",0
 asm_pp_options_error db "as: invalid -D definition",13,10,0
 asm_pp_options dw 0
+asm_include_path_end dw 0
+asm_include_paths times 4 dw 0
+asm_include_paths_end:
 asm_pp_depth db 0
 asm_pp_count db 0
 asm_pp_expr_depth db 0
 asm_equ_expr db 0
 asm_pp_levels times ASM_PP_DEPTH+1 db 0
 asm_pp_ident times ASM_NAME_BYTES db 0
+asm_pp_saved_count db 0
+asm_pp_saved times ASM_PP_MACROS*ASM_PP_BYTES db 0

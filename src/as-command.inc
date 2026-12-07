@@ -2,7 +2,8 @@
 overlay_as:
     mov byte [U(asm_raw)], 0
     mov byte [U(asm_raw_stage)], 0
-    call asm_pp_skip_options
+    call asm_pp_read_options
+    jc .failed
     cmp word [si], '-b'
     jne .output
     cmp byte [si+2], ' '
@@ -61,7 +62,7 @@ cmd_as:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
-asm_usage db "usage: as [-DNAME[=NUMBER] ...] [[-b] -o PATH] SOURCE",13,10,0
+asm_usage db "usage: as [-DNAME[=NUMBER]] [-I DIR] [[-b] -o PATH] SOURCE",13,10,0
 %else
 asm_usage db "usage: as [-o PATH] SOURCE",13,10,0
 %endif

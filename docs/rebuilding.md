@@ -188,8 +188,9 @@ Use `incbin "FILE"` to insert bytes from a disk or RAM file. Paths are
 relative to the current directory. An assembly can include up to eight
 files within the overall output limit.
 Use `%include "FILE"` to assemble source from a separate file, also
-relative to the current directory. The assembler follows up to eight
-includes during each pass. Source files may use the full file size
+relative to the current directory. Pass up to four `-I DIR` or `-IDIR`
+options to search additional directories in order. The assembler follows
+up to eight includes during each pass. Source files may use the full file size
 supported by RAM, the spool, or the source volume. The assembler
 accepts files up to 65,535 bytes from the DOS partition.
 

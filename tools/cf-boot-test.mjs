@@ -2671,6 +2671,7 @@ async function checkAssemblerSourceIncludes(serial) {
     ['missing-include.s', '%include "not-present.inc"\nret\n'],
     ['cycle.inc', '%include "cycle.inc"\n'],
     ['many-includes.s', '%include "short.inc"\n'.repeat(9) + 'ret\n'],
+    ['include-path.s', '%include "value.inc"\nmov ax, STATUS\nadd ax, OFFSET\nret\n'],
   ];
   for (const [name, content] of sources) {
     const path = join(scratch, name);
@@ -2691,9 +2692,25 @@ async function checkAssemblerSourceIncludes(serial) {
     assert.deepEqual(decodeUu(image, 'INCLUDED').subarray(8), readFileSync(expected));
     await command('./included', prompt);
     await command('echo $?', '\r\n143\r\n');
+    await command('mkdir -p "lib first" lib2', prompt);
+    await command(`echo 'STATUS equ 44' > 'lib first/value.inc'`, prompt);
+    await command(`echo 'STATUS equ 20' > lib2/value.inc`, prompt);
+    await command('as -Ilost -I "lib first/" -DOFFSET=9 -Ilib2 -o search include-path.s', 'as: wrote search');
+    await command('./search', prompt);
+    await command('echo $?', '\r\n53\r\n');
+    await command('as -DOFFSET=2 -Ilib2 -I"lib first" -o search include-path.s', 'as: wrote search');
+    await command('./search', prompt);
+    await command('echo $?', '\r\n22\r\n');
+    await command('as -DOFFSET=1 -o search include-path.s', 'as: invalid include or include limit reached');
+    await command('as -Ione -Itwo -Ithree -Ifour -Ifive -o search include-path.s', 'usage: as');
+    await command('write value.inc STATUS equ 100', prompt);
+    await command('as -Ilib2 -DOFFSET=2 -o search include-path.s', 'as: wrote search');
+    await command('./search', prompt);
+    await command('echo $?', '\r\n102\r\n');
   });
   writeFileSync(disk, clean);
   console.log('Passed: %include assembles a 16 KiB nested source, resumes split lines, and preserves the target on missing or cyclic input.');
+  console.log('Passed: as -I searches quoted paths in order, gives the working directory precedence, and resets on each command.');
 }
 
 async function checkAssemblerConditionals(serial) {
