@@ -1,4 +1,4 @@
-%define BSD_RELEASE "2.72"
+%define BSD_RELEASE "2.73"
 
 %define SYS_WRITE  0
 %define SYS_READ   1
@@ -47,12 +47,14 @@
     %define CF_CC_LIBRARY_ADDR (35*1024)
     %define CF_CC_LIBRARY_OVERLAY 6
     %define CF_BUILD_OVERLAY 7
+    %define CF_PAGER_OVERLAY 8
     %define CF_CC_LIBRARY_BYTES 1024
     %define CF_SHELL_LBA 640
     %define CF_SHELL_END 768
     %define CF_LOG_LBA_A 837
     %define CF_LOG_LBA_B 877
     %define CF_MOVE_LBA 880
+    %define CF_SHELL_PAGER_LBA 883
     %define CF_ROOT_LBA 896
     %define CF_ROOT_SOURCE_LBA 1008
     %define CF_SHELL_AS_LBA 1510

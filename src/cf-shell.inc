@@ -87,6 +87,9 @@ cf_shell_magic_end:
 %if shell_assembler_overlay_lba != CF_SHELL_AS_LBA || shell_assembler_overlay_lba+shell_assembler_overlay_sectors > CF_SHELL_AS_END
     %error Invalid assembler overlay extent
 %endif
+%if shell_pager_overlay_lba != CF_SHELL_PAGER_LBA || shell_pager_overlay_lba < CF_MOVE_LBA+3 || shell_pager_overlay_lba+shell_pager_overlay_sectors > CF_ROOT_LBA
+    %error Invalid pager overlay extent
+%endif
 %ifdef CF_VT_SWAP
 %if shell_build_overlay_lba < CF_VT_SWAP_LBA+(TTY_COUNT-1)*CF_VT_SWAP_SECTORS
     %error The make overlay overlaps console swap
@@ -175,6 +178,7 @@ shell_overlay_table:
     dw shell_language_overlay_lba, shell_language_overlay_sectors, shell_language_overlay_checksum
     dw shell_cc_library_overlay_lba, shell_cc_library_overlay_sectors, shell_cc_library_overlay_checksum
     dw shell_build_overlay_lba, shell_build_overlay_sectors, shell_build_overlay_checksum
+    dw shell_pager_overlay_lba, shell_pager_overlay_sectors, shell_pager_overlay_checksum
 shell_overlay_table_end:
 shell_overlay_count equ (shell_overlay_table_end-shell_overlay_table)/6
 %endif

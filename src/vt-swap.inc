@@ -303,7 +303,7 @@ vt_template_select:
     mov al, [es:overlay_current]
     test al, al
     jz .return
-    cmp al, CF_BUILD_OVERLAY+1
+    cmp al, shell_overlay_count
     ja .return
     cmp al, CF_CC_LIBRARY_OVERLAY+1
     je .return

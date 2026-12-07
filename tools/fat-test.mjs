@@ -484,6 +484,12 @@ try {
         await command('uniq long.dat', 'uniq: line exceeds 1536 bytes');
         await command('echo $?', '\r\n2\r\n');
         console.log('Passed: uniq counts groups over 65535 lines, reads spilled pipes, and rejects overlong lines.');
+        await command('rev "' + longPath + '" | head -n 1', '\r\n' + 'x'.repeat(511) + '\r\n');
+        await command('rev < cross.txt | head -n 1', '\r\nelDeeN' + 'x'.repeat(509) + '\r\n');
+        await command('cat pages.txt | rev | grep -c enil', '\r\n90\r\n');
+        await command('rev < ../big.bin', 'rev: input line too long');
+        await command('echo $?', '\r\n2\r\n');
+        console.log('Passed: rev handles quoted FAT paths, reverses lines across CF sectors, and reads spilled pipelines.');
         console.log('Passed: redirected FAT16 input over 64 KiB streams through shell file commands.');
       }
       await command('cmp ../big.bin ../big.bin', 'at286% ');

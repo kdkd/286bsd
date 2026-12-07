@@ -4505,6 +4505,22 @@ try {
       bytes[offset] ^= 1;
       console.log('Passed: damage to the compiler library overlay leaves ordinary native C builds available.');
     }
+    const pager = overlays.find(({ label }) => label === 'shell_pager_overlay');
+    if (pager) {
+      const offset = (partitionLba + pager.lba) * sectorBytes + 128;
+      bytes[offset] ^= 1;
+      writeFileSync(disk, bytes);
+      await withGuest(serial, async (_guest, expect, command) => {
+        await expect(prompt);
+        await command('less /etc/services', 'Command could not be loaded from CF');
+        await command('echo $?', '\r\n1\r\n');
+        await command('man 1 sh', 'Command could not be loaded from CF');
+        await command('man 1 sh | head -n 1', 'SH(1)  286BSD General Commands');
+        await command('echo abc | rev', '\r\ncba\r\n');
+      });
+      bytes[offset] ^= 1;
+      console.log('Passed: a damaged pager overlay leaves filters and piped manual output available.');
+    }
     const filters = overlays.find(({ label }) => label === 'shell_filter_overlay');
     if (filters) {
       const offset = (partitionLba + filters.lba) * sectorBytes + 128;

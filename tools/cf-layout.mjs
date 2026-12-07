@@ -42,6 +42,7 @@ export const logLbaA = define('CF_LOG_LBA_A');
 export const logLbaB = define('CF_LOG_LBA_B');
 export const logPayloadBytes = define('LOG_COUNT') * define('LOG_RECORD_BYTES');
 export const moveLba = define('CF_MOVE_LBA');
+const pagerLba = define('CF_SHELL_PAGER_LBA');
 export const moveMagic = Buffer.from('286BSD-MOVE-v1\0');
 export const moveChecksumOffset = 16;
 
@@ -73,6 +74,7 @@ if ((groupFiles + 1) * recordBytes !== sectorBytes ||
     mtimeOffset + 4 * groupFiles > recordBytes ||
     moveLba < logLbaB + 1 + Math.ceil(logPayloadBytes / sectorBytes) ||
     moveLba + 3 > rootLba ||
+    pagerLba < moveLba + 3 || pagerLba >= rootLba ||
     netEditorLba < bootLba + 1 + bootMax || netEditorLba >= shellExtraLba ||
     shellExtraLba < bootLba + 1 + bootMax || shellExtraLba >= shellLba ||
     shellAtExtraLba >= bootLba ||
@@ -161,6 +163,13 @@ export function shellBinary(image) {
       if (build !== shellBuildLba) throw new Error('Invalid make overlay location');
       labels.push('shell_build_overlay');
     }
+    const pager = values.get('shell_pager_lba');
+    if (pager !== undefined || values.has('shell_pager_overlay_disk') || values.has('shell_pager_overlay_size')) {
+      if (pager !== pagerLba || values.get('shell_assembler_extra_lba') !== assemblerLba) {
+        throw new Error('Invalid pager overlay location');
+      }
+      labels.push('shell_pager_overlay');
+    }
     const extra = values.get('shell_extra_lba');
     if (extra !== undefined && (![shellExtraLba, ...relocatedAtLanguageLbas, oldShellAtExtraLba].includes(extra) ||
         !labels.includes('shell_language_overlay'))) {
@@ -219,6 +228,9 @@ export function shellBinary(image) {
       } else if (label === 'shell_build_overlay') {
         lba = build;
         if (extraEnd > lba || lba + count > atLibraryLba) throw new Error('Invalid make overlay extent');
+      } else if (label === 'shell_pager_overlay') {
+        lba = pager;
+        if (lba + count > rootLba) throw new Error('Invalid pager overlay extent');
       } else if (relocated) {
         lba = extraEnd;
         extraEnd += count;

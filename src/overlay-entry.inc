@@ -64,7 +64,7 @@ tr_native_name db "tr",0
 overlay_command cmd_cut, 2, overlay_cut
 overlay_command cmd_head, 2, overlay_head
 overlay_command cmd_history, 3, overlay_history
-overlay_command cmd_more_interactive, 2, more_interactive
+overlay_command cmd_more_interactive, CF_PAGER_OVERLAY, more_interactive
 overlay_command cmd_man, 2, overlay_man
 overlay_command cmd_apropos, 2, overlay_apropos
 overlay_command cmd_whatis, 2, overlay_whatis

@@ -1,4 +1,4 @@
-# 286BSD 2.72
+# 286BSD 2.73
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -317,6 +317,7 @@ The
 text toolbox also includes `cut`, `rev`, `sed`, `sort`, `sum`, `tr`,
 `uniq`, `tee`, and POSIX `cksum`. Use `uniq -c` to count adjacent
 duplicates, `-d` to select repeated lines, or `-u` to select singletons.
+`rev` reverses each line and accepts CF files and pipelines.
 On disk-loaded shells, `uniq` streams CF files and spill-backed pipes,
 counts groups with 32-bit totals, and accepts lines up to 1,536 bytes.
 On disk-loaded shells, `sort -u` sorts and removes duplicate lines.
@@ -1031,7 +1032,7 @@ Set `CF_SPLIT_SHELL=1` to store the shell template and command overlays
 in their own CF extent. The kernel verifies the template when it starts a
 shell. If the template is missing or damaged, `ttyv0` offers a built-in
 recovery console with reboot and halt commands. The compiler and
-assembler, the editors and file browser, the text filters, and the
+assembler, the editors and file browser, the pager, the text filters, and the
 administration tools share one area. Each group is read and verified when invoked, and the shell
 clears that area on return. A damaged group reports an error and leaves
 the shell usable.

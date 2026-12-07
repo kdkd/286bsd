@@ -59,8 +59,6 @@ shell_filter_overlay:
 %define cmd_uuencode overlay_uuencode
 %include "filters.inc"
 %include "line-tools.inc"
-%include "pager.inc"
-pager_data
 %include "manual.inc"
 manual_data
 %include "tail-follow.inc"
@@ -244,7 +242,13 @@ shell_build_overlay:
 %include "make-normalize.inc"
 shell_build_overlay_end:
 
-section .assets follows=.build align=1
+section .pager follows=.build vfollows=.text align=512 valign=512
+shell_pager_overlay:
+%include "pager.inc"
+pager_data
+shell_pager_overlay_end:
+
+section .assets follows=.pager align=1
 %assign compiler_bytes shell_cc_overlay_end-shell_cc_overlay
 %assign editor_bytes shell_editor_overlay_end-shell_editor_overlay
 %assign filter_bytes shell_filter_overlay_end-shell_filter_overlay
@@ -252,6 +256,7 @@ section .assets follows=.build align=1
 %assign language_bytes shell_language_overlay_end-shell_language_overlay
 %assign assembler_bytes shell_assembler_overlay_end-shell_assembler_overlay
 %assign build_bytes shell_build_overlay_end-shell_build_overlay
+%assign pager_bytes shell_pager_overlay_end-shell_pager_overlay
 %assign overlay_bytes compiler_bytes
 %if editor_bytes > compiler_bytes
     %assign overlay_bytes editor_bytes
@@ -270,6 +275,9 @@ section .assets follows=.build align=1
 %endif
 %if build_bytes > overlay_bytes
     %assign overlay_bytes build_bytes
+%endif
+%if pager_bytes > overlay_bytes
+    %assign overlay_bytes pager_bytes
 %endif
 shell_overlay_base equ (shell_payload_end-user_image+511)&-512
 shell_overlay_end equ CF_CC_LIBRARY_ADDR-1024
@@ -385,6 +393,9 @@ shell_exports:
     shell_value shell_build_overlay_disk, section..build.start
     shell_value shell_build_overlay_size, build_bytes
     shell_value shell_build_lba, CF_SHELL_BUILD_LBA
+    shell_value shell_pager_overlay_disk, section..pager.start
+    shell_value shell_pager_overlay_size, pager_bytes
+    shell_value shell_pager_lba, CF_SHELL_PAGER_LBA
     shell_value shell_extra_lba, CF_SHELL_LANGUAGE_LBA
     shell_value shell_vars, U(shell_vars)
     shell_value exec_path, U(exec_path)

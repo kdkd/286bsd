@@ -1,4 +1,23 @@
 cmd_rev:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [si], 39
+    je .quoted
+    cmp byte [si], '"'
+    jne .read
+.quoted:
+    call shell_path_word
+    jc file_error
+    cmp byte [si], 0
+    jne file_error
+    mov si, dx
+.read:
+    call disk_input_operand
+    mov word [U(filter_line_handler)], U(.line)
+    mov word [U(filter_line_limit_msg)], U(rev_line_limit)
+    jmp filter_read_lines
+.line:
+    call next_text_line
+%else
     call open_file
     jc file_error
 .next:
@@ -6,6 +25,7 @@ cmd_rev:
     jc ok
     push si
     push cx
+%endif
     mov cx, bx
     add di, bx
     jcxz .newline
@@ -16,9 +36,15 @@ cmd_rev:
     loop .byte
 .newline:
     say newline
+%ifdef CF_COMMAND_OVERLAYS
+    clc
+    ret
+rev_line_limit db "rev: input line too long",13,10,0
+%else
     pop cx
     pop si
     jmp .next
+%endif
 
 ; Group adjacent lines and select output as in FreeBSD 2.2.8 uniq.c.
 cmd_uniq:

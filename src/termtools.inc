@@ -28,8 +28,6 @@ pager_start:
     cmp word [U(redirect_path)], 0
     jne cmd_cat
 %ifdef CF_COMMAND_OVERLAYS
-    cmp byte [U(overlay_current)], 3
-    je more_interactive
     jmp cmd_more_interactive
 %else
 %include "pager.inc"
