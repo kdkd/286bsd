@@ -317,7 +317,7 @@ asm_pp_assign:
     push si
     call asm_pp_name
     jc .bad
-    call asm_pp_or
+    call asm_pp_logic_or
     jc .bad
     call asm_end_line
     jc .bad
@@ -399,12 +399,21 @@ asm_pp_record:
     pop si
     jmp asm_invalid
 
-; Compare two 16-bit expressions or test one expression for truth.
 asm_pp_expression:
+    call asm_pp_logic_or
+    jc .done
+    call asm_end_line
+    jc .done
+    or al, ah
+.done:
+    ret
+
+; A comparison binds more tightly than logical operators and less tightly
+; than bitwise arithmetic. An operand without a comparison keeps its value.
+asm_pp_compare:
     call asm_pp_or
     jc .done
     call skip_spaces
-    jz .truth
     push ax
     lodsb
     mov cl, 2                 ; Equal.
@@ -418,8 +427,15 @@ asm_pp_expression:
     je .relation
     mov cl, 4
     cmp al, '>'
-    jne .bad_operator
+    jne .plain
 .relation:
+    cmp byte [si], '>'
+    jne .relation_equal
+    cmp cl, 1
+    jne .right
+    mov cl, 5
+    jmp .consume_equal
+.relation_equal:
     cmp byte [si], '='
     jne .right
     or cl, 2
@@ -439,24 +455,59 @@ asm_pp_expression:
     pop cx
     pop bx
     jc .done
-    call asm_end_line
-    jc .done
     cmp bx, ax
-    mov al, 2
+    mov ax, 2
     je .compare
     mov al, 1
     jb .compare
     mov al, 4
 .compare:
     and al, cl
-    ret
-.truth:
-    or al, ah
+    jmp asm_pp_bool
+.plain:
+    dec si
+    pop ax
+    clc
 .done:
     ret
 .bad_operator:
     pop ax
     jmp asm_invalid
+
+asm_pp_bool:
+    test ax, ax
+    jz .done
+    mov ax, 1
+.done:
+    ret
+
+%macro asm_pp_logic 4
+%1:
+    call %2
+    jc .done
+.operator:
+    call skip_spaces
+    cmp word [si], %3
+    jne .success
+    add si, 2
+    call asm_pp_bool
+    push ax
+    call %2
+    pop bx
+    jc .done
+    call asm_pp_bool
+    %4 ax, bx
+    jmp .operator
+.success:
+    clc
+.done:
+    ret
+%endmacro
+
+asm_pp_logic asm_pp_logic_or, asm_pp_logic_xor, '||', or
+asm_pp_logic asm_pp_logic_xor, asm_pp_logic_and, '^^', xor
+asm_pp_logic asm_pp_logic_and, asm_pp_compare, '&&', and
+%unmacro asm_pp_logic 4
 
 %macro asm_pp_bitwise 4
 %1:
@@ -615,7 +666,7 @@ asm_pp_factor:
     call asm_pp_factor
     jmp .apply
 .group:
-    call asm_pp_or
+    call asm_pp_logic_or
 .apply:
     pop dx
     dec byte [U(asm_pp_expr_depth)]

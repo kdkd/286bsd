@@ -3128,13 +3128,21 @@ async function checkAssemblerMath(serial) {
       '%if 1 << 3 + 1 = 16', 'dw A, B, C, D, Z, MASK', '%endif',
       '%rep (Z/2) & 7', 'db 0x5a', '%endrep',
       'LIMIT equ (A + 1) * 2', 'OUTVAL equ LIMIT - 2',
-      'whole:', '.step equ (OUTVAL >> 2) | 1', 'dw LIMIT, OUTVAL, whole.step', '',
+      'whole:', '.step equ (OUTVAL >> 2) | 1', 'dw LIMIT, OUTVAL, whole.step',
+      '%assign BOOL (0 || 2 && 4) + (3 ^^ 0)',
+      '%if (BOOL == 2 && (2 | 4) == 6) && !(3 < 2)', 'db 0xa5',
+      '%else', 'wrong conjunction', '%endif',
+      '%if 1 ^^ 1 && 0', 'db 0x3c', '%else', 'wrong precedence', '%endif',
+      '%if 3 <> 4 && 2 | 4 == 6', 'dw BOOL', '%endif',
+      '%rep 1 && 5', 'db 0x5a', '%endrep',
+      'times (1 == 1) db 0xca', 'DECISION equ 5 && 0 || 7', 'dw DECISION', '',
     ].join('\n')],
     ['math-zero.s', '%assign U 20/(4-4)\nret\n'],
     ['math-group.s', '%if 2*(3+4\nret\n%endif\n'],
     ['math-depth.s', '%assign V ' + '('.repeat(13) + '1' + ')'.repeat(13) + '\nret\n'],
     ['equ-divide.s', 'LIMIT equ 20 / (4 - 4)\nret\n'],
     ['equ-unknown.s', 'LIMIT equ MISSING + 5\nret\n'],
+    ['math-logic.s', '%if 0 && 1/0\ndb 1\n%endif\n'],
   ];
   for (const [name, contents] of sources) {
     const path = join(scratch, name);

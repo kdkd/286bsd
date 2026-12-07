@@ -228,7 +228,7 @@ asm_source_find_include:
 asm_repeat_open:
     test byte [ds:bp], ASM_PP_SKIP
     jnz .done
-    call asm_pp_or
+    call asm_pp_logic_or
     jc .done
     call asm_end_line
     jc .done

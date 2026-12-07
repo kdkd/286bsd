@@ -348,7 +348,7 @@ asm_equ_value:
 
 asm_absolute_expr:
     mov byte [U(asm_equ_expr)], 1
-    call asm_pp_or
+    call asm_pp_logic_or
     mov byte [U(asm_equ_expr)], 0
     ret
 
@@ -427,7 +427,7 @@ asm_native_alignb:
     xor ax, ax
 asm_align_bytes:
     push ax
-    call asm_pp_or
+    call asm_pp_logic_or
     pop dx
     jc asm_invalid
     test ax, ax

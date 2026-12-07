@@ -215,7 +215,9 @@ stops assembly. Expressions use 16-bit literals and definitions
 with `+ - * / % << >> & ^ |`, unary `+ - ~ !`, and parentheses. Division,
 remainder, and right shift use unsigned values. Parentheses and unary
 operators can nest twelve levels. `%if` and `%elif` can compare expressions
-with `=`, `==`, `!=`, `<`, `<=`, `>`, or `>=` as unsigned values.
+with `=`, `==`, `!=`, `<>`, `<`, `<=`, `>`, or `>=` as unsigned
+values. Use `&&`, `^^`, and `||` to combine tests. Logical operators
+evaluate both operands and return 0 or 1. [NASM expression syntax](https://www.nasm.us/doc/nasm03.html#section-3.5)
 Use `%rep COUNT` and `%endrep` to repeat a source block. The assembler
 evaluates the count when it enters the block, then rereads the source for
 each iteration. Repeat blocks can nest four levels deep. A count of zero
