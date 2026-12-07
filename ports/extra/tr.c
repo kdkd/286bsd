@@ -6,6 +6,7 @@
 #define SQUEEZE 4
 
 static int complement, deleting, squeezing;
+static int chunk_size = 128;
 
 static int report(char *message)
 {
@@ -140,7 +141,7 @@ static int filter(char *map, char *flags)
     char buffer[128];
     int n, i, out, sent, written, ch, last = -1;
 
-    while ((n = read(0, buffer, sizeof(buffer))) > 0) {
+    while ((n = read(0, buffer, chunk_size)) > 0) {
         out = 0;
         for (i = 0; i < n; i++) {
             ch = buffer[i] & 255;
@@ -165,15 +166,16 @@ int main(int argc, char **argv)
     char *to = 0;
     int opt, count;
 
-    while ((opt = getopt(argc, argv, "cds")) != -1) {
-        if (opt == 'c') complement = 1;
+    while ((opt = getopt(argc, argv, "cCdsu")) != -1) {
+        if (opt == 'c' || opt == 'C') complement = 1;
         else if (opt == 'd') deleting = 1;
         else if (opt == 's') squeezing = 1;
+        else if (opt == 'u') chunk_size = 1;
         else return 1;
     }
     count = argc - optind;
     if (count < 1 || count > 2 || (deleting ? count != squeezing + 1 : !squeezing && count != 2))
-        return report("usage: tr [-cds] string1 [string2]");
+        return report("usage: tr [-cCdsu] string1 [string2]");
     if (count == 2) to = argv[optind + 1];
     if (!configure(argv[optind], to, map, flags)) return filter(map, flags);
     return report("tr: invalid character set");

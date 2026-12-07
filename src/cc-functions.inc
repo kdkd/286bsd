@@ -250,10 +250,6 @@ cc_user_call:
     call cc_user_argument
     pop cx
     jc .pop_error
-    call cc_room
-    jc .pop_error
-    mov al, 0x50             ; push ax, in source order
-    stosb
     shr ch, 1
     dec cl
     jz .close
@@ -355,7 +351,9 @@ cc_check_helpers:
     ret
 
 cc_user_argument:
-    jz cc_expression
+    jz cc_fd_number_arg
+    jmp cc_fd_pointer_arg
+
 cc_pointer_in_ax:
     call cc_pointer_value
     jc .done

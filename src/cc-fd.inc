@@ -651,8 +651,27 @@ cc_isatty_expression:
     jmp cc_integer_function
 
 cc_fd_number_arg:
+    push di
     call cc_expression
+    pop bx
     jc .done
+    ; A single MOV AX,imm16 can become a 286 immediate push.
+    lea ax, [bx+3]
+    cmp ax, di
+    jne .register
+    cmp byte [bx], 0xb8
+    jne .register
+    mov al, [bx+1]
+    cbw
+    cmp ax, [bx+1]
+    mov byte [bx], 0x68        ; push imm16
+    jne .immediate
+    mov byte [bx], 0x6a        ; push sign-extended imm8
+    dec di
+.immediate:
+    clc
+    ret
+.register:
     call cc_room
     jc .done
     mov al, 0x50               ; push ax

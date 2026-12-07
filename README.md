@@ -1,4 +1,4 @@
-# 286BSD 2.52
+# 286BSD 2.53
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode

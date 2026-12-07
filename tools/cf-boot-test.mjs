@@ -1358,6 +1358,33 @@ async function checkViYank(serial) {
   console.log('Passed: vi yanks and puts lines, puts deleted text, and preserves undo after a full-buffer failure.');
 }
 
+async function checkCompactArgs(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'compact-args.c');
+  writeFileSync(source, [
+    'int check(int a, int b, int c, int d, char *p) {',
+    '    if (a != 127 || b != 128 || c != -128 || d != -129) return 1;',
+    '    return *p;',
+    '}',
+    'int main(void) { return check(127,128,0xff80,0xff7f,"*"); }', '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'compact.c', source]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cc -o /spool/compact /spool/compact.c', 'cc: wrote /spool/compact');
+    await command('/spool/compact', prompt);
+    await command('echo $?', '\r\n42\r\n');
+    const encoded = await command('uuencode /spool/compact ARGS', '\r\nend\r\n');
+    const program = decodeUu(encoded, 'ARGS');
+    const pushes = Buffer.from([0x6a, 127, 0x68, 128, 0, 0x6a, 128, 0x68, 127, 255, 0xbe]);
+    const position = program.indexOf(pushes, 8);
+    assert.ok(position >= 8, 'Expected immediate pushes followed by a literal address');
+    assert.equal(program[position + pushes.length + 2], 0x56, 'Expected PUSH SI for the pointer argument');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: native C pushes signed byte and word arguments and pushes pointer arguments from SI.');
+}
+
 async function checkPreprocessor(serial) {
   const clean = readFileSync(disk);
   const sample = join(scratch, 'preprocess.c');
@@ -2780,6 +2807,7 @@ async function checkNativeTr(serial) {
       ["-s '\\000\\377' 'AB'", translated],
       ["-s a", input.filter((byte, i) => byte !== 97 || !i || input[i - 1] !== 97)],
       ["-cd '[:print:]'", printable],
+      ["-Cdu '[:print:]'", printable],
     ]) {
       await command(`tr ${options} < /spool/tr-input > /spool/tr-output`, prompt);
       await command('echo $?', '\r\n0\r\n');
@@ -2987,6 +3015,7 @@ try {
     await checkMd5(serial, fixture);
     await checkCEscapes(serial);
     await checkViYank(serial);
+    await checkCompactArgs(serial);
     await checkPreprocessor(serial);
     await checkMakeSyntax(serial);
     await checkMakeIncludes(serial);

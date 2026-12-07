@@ -1,15 +1,16 @@
 TR(1)  286BSD General Commands
 
-tr [-c] [-s] string1 string2
-tr [-c] -d string1
-tr [-c] -s string1
-tr [-c] -ds string1 string2
+tr [-cCu] [-s] string1 string2
+tr [-cCu] -d string1
+tr [-cCu] -s string1
+tr [-cCu] -ds string1 string2
 
 Read standard input and write translated bytes to standard output.
 The last byte of string2 fills any remaining places in string1.
--c complements string1 over all 256 byte values. -d deletes selected
-input bytes. -s squeezes consecutive occurrences of a selected output
-byte. When given two sets, -s selects bytes from string2.
+-c and -C complement string1 over all 256 byte values. -d deletes
+selected input bytes. -s squeezes consecutive occurrences of a
+selected output byte. When given two sets, -s selects bytes from
+string2. -u writes each output byte as it is produced.
 
 Use a-z for an inclusive range, \n or \t for an escape, and \000
 through \377 for byte values. ASCII character classes include

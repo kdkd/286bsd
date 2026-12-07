@@ -35,17 +35,12 @@ cc_printf:
     jc cc_call_error
     cmp al, 's'
     je .string_argument
-    call cc_expression
-    mov al, 0x50                ; push ax
+    call cc_fd_number_arg
     jmp .push_argument
 .string_argument:
-    call cc_pointer_value
-    mov al, 0x56                ; push si
+    call cc_fd_pointer_arg
 .push_argument:
     jc cc_call_error
-    call cc_room
-    jc cc_call_error
-    stosb
     mov [U(cc_printf_args)], si
     mov si, [U(cc_printf_next)]
     jmp .argument
