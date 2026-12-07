@@ -136,6 +136,10 @@ and far jumps with a segment and offset.
 Use `incbin "FILE"` to insert bytes from a disk or RAM file. Paths are
 relative to the current directory. An assembly can include up to eight
 files within the overall output limit.
+Use `%include "FILE"` to assemble source from a separate file, also
+relative to the current directory. The assembler expands up to eight
+source includes before its two passes. The expanded source must fit
+within 3,071 bytes.
 
 ```text
 srcmount

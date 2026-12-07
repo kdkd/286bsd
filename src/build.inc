@@ -813,6 +813,14 @@ assemble_source:
 %endif
     call read_small_file
     jc .file_error
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(asm_output_base)], U(asm_program_output)
+    jne .source_ready
+    call asm_expand_includes
+    jnc .source_ready
+    ret
+.source_ready:
+%endif
     mov si, U(cc_source)
     mov [U(asm_start)], si
     mov [U(asm_end)], di

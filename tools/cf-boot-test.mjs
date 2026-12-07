@@ -1512,6 +1512,42 @@ async function checkAssemblerIncludes(serial) {
   console.log('Passed: incbin links multi-sector CF and RAM payloads, preserving labels, bytes, and the target on failure.');
 }
 
+async function checkAssemblerSourceIncludes(serial) {
+  const clean = readFileSync(disk);
+  const sources = [
+    ['include.s', 'entry:\ncall helper\nret\n%include "wide include.inc" ; body\n%include "short.inc"'],
+    ['wide include.inc', '; padding after the source line\n'.repeat(25) +
+      '\t%include "constants.inc"\nhelper:\nmov ax, STATUS\nret\n'],
+    ['constants.inc', 'STATUS equ 143'],
+    ['short.inc', '; short\n'],
+    ['missing-include.s', '%include "not-present.inc"\nret\n'],
+    ['cycle.inc', '%include "cycle.inc"\n'],
+    ['large-include.s', '%include "wide include.inc"\n'.repeat(5)],
+  ];
+  for (const [name, content] of sources) {
+    const path = join(scratch, name);
+    writeFileSync(path, content);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
+  }
+  const expected = join(scratch, 'include-out.bin');
+  execFileSync('nasm', ['-f', 'bin', '-o', expected, 'include.s'], { cwd: scratch });
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cd /spool', prompt);
+    await command('as -o included include.s', 'as: wrote included');
+    for (const name of ['missing-include.s', 'cycle.inc', 'large-include.s']) {
+      await command('as -o included ' + name, 'as: invalid include or source size limit reached');
+      await command('echo $?', '\r\n1\r\n');
+    }
+    const image = await command('uuencode included INCLUDED', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(image, 'INCLUDED').subarray(8), readFileSync(expected));
+    await command('./included', prompt);
+    await command('echo $?', '\r\n143\r\n');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: %include expands nested sources across sectors and preserves the target on missing, cyclic, or oversized input.');
+}
+
 async function bootAssembledSector(sector, name, marker) {
   const boot = join(scratch, name + '.img');
   const floppy = Buffer.alloc(1440 * 1024);
@@ -1775,6 +1811,7 @@ try {
     await checkWideAssembler(serial);
     await checkRawAssembler(serial);
     await checkAssemblerIncludes(serial);
+    await checkAssemblerSourceIncludes(serial);
     await checkNativeLibrary(serial);
     await checkExpand(serial);
     await checkHistory(serial);

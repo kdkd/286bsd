@@ -908,6 +908,7 @@ asm_native_single:
     jmp asm_byte
 
 %include "as-incbin.inc"
+%include "as-preprocess.inc"
 
 asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_native_add)
                     dw U(native_or), U(asm_native_or), U(native_and), U(asm_native_and)
