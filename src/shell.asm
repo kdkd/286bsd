@@ -111,7 +111,6 @@ shell_admin_overlay:
 %define cmd_ls overlay_ls
 %define cmd_find overlay_find
 %define cmd_wc overlay_wc
-%define cmd_top overlay_top
 %define cmd_tee overlay_tee
 %define cmd_stty overlay_stty
 %define cmd_swapctl overlay_swapctl
@@ -137,7 +136,6 @@ shell_admin_overlay:
 %include "mkdir-user.inc"
 %include "find.inc"
 %include "wc.inc"
-%include "top-user.inc"
 %include "history-command.inc"
 %include "tee.inc"
 %include "stty.inc"
@@ -158,7 +156,6 @@ df_data
 %undef cmd_ls
 %undef cmd_find
 %undef cmd_wc
-%undef cmd_top
 %undef cmd_tee
 %undef cmd_stty
 %undef cmd_swapctl
@@ -262,6 +259,9 @@ shell_pager_overlay:
 pager_data
 %include "shell-test.inc"
 %include "ps-user.inc"
+%define cmd_top overlay_top
+%include "top-user.inc"
+%undef cmd_top
 shell_pager_overlay_end:
 
 section .assets follows=.pager align=1

@@ -4,12 +4,14 @@ NAME
      top - display process activity
 
 SYNOPSIS
-     top [-b]
+     top [-b] [-d COUNT] [-s SECONDS]
 
 DESCRIPTION
      Top lists processes by CPU use during the last completed second.
-     It refreshes once a second until you press q or Ctrl-C. Use -b for
-     a single snapshot. Pipes and output redirection also take one snapshot.
+     It refreshes once a second until you press q or Ctrl-C. On disk-loaded
+     systems, set the interval with -s SECONDS or the count with -d COUNT.
+     The -b option and redirected commands print plain text and take one
+     snapshot unless -d sets a different count.
 
      SIZE and RES show the user arena size and its resident portion in
      whole kilobytes. Swapped workers and parked consoles show zero RES.

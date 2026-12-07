@@ -2175,6 +2175,15 @@ async function runTests() {
     const [, resident, arenas] = snapshot.match(/Mem: (\d+)K resident, (\d+)K process arenas, \d+K BIOS/);
     assert.equal(Number(arenas) - Number(resident), 28);
     assert.match(snapshot, /\r\n\s+1 root\s+RUN\s+\d+K\s+\d+K\s+\d+:\d{2}\s+\d+% \/bin\/sh/);
+    const piped = await command("top | grep 'processes:'", 'at286% ');
+    assert.match(piped, /\r\n4 processes: 4 running/);
+    assert.doesNotMatch(piped, /\x1b/);
+    const batch = await command('top -b -d2 -s 1', 'at286% ');
+    assert.equal((batch.match(/ processes: /g) || []).length, 2);
+    assert.doesNotMatch(batch, /\x1b/);
+    await command('top -d 0', 'usage: top');
+    await command('echo $?', '\r\n1\r\n');
+    console.log('Passed: top prints one snapshot through a pipe and honors a fixed batch count and interval.');
   } else {
     await command('top -b', 'TICKS');
   }

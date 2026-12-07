@@ -1,4 +1,4 @@
-# 286BSD 3.32
+# 286BSD 3.33
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -316,11 +316,13 @@ On the disk-loaded shell, `ps -p PID` selects one process. Both `ps`
 and `jobs` show the executable name of native programs, including
 swapped-out workers.
 `top` refreshes on VGA and Telnet until you press `q`. Use `top -b` for
-a single snapshot. The disk-loaded shell shows process states, user
+a single snapshot. Pipes and output redirection also take one snapshot
+by default. On the disk-loaded shell, `-d COUNT` sets the number of
+snapshots and `-s SECONDS` sets the refresh interval. It shows process states, user
 arena size and residency, accumulated CPU time, and executable names.
 The memory line gives the resident user arenas, the total arena pool,
 and the memory reported by the BIOS. CPU percentages come from the
-last completed 100-tick sample.
+last completed 100-tick sample. [FreeBSD 4.6 top(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+4.6-RELEASE&query=top&sektion=1)
 `date` reads the AT clock. On the disk-loaded shell, use `date '+%F %R'`
 for an ISO date and time through the minute. Formats accept `%Y`, `%y`, `%m`,
 `%d`, `%H`, `%M`, `%S`, `%F`, `%R`, `%T`, and `%%`.
