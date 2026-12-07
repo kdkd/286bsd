@@ -17,8 +17,10 @@ DESCRIPTION
      Page Down. Use w and b to move to the next or previous word, and e
      to move to the end of a word.
      Use r and a character to replace the current byte, x to delete a
-     byte, or dd to delete a line. Press u to undo or redo the
-     last byte edit or deletion of up to 1024 bytes.
+     byte, or dd to delete a line. Use yy to yank the current line,
+     p to put it below, or P to put it above. dd also yanks a line
+     when it fits in the 1022-byte register. Press u to undo or
+     redo the last edit of up to 1024 bytes.
 
      Type /pattern and Enter to search forward for literal text, or use
      ?pattern to search backward. Press n to repeat in the same direction

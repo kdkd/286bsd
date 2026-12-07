@@ -3,6 +3,7 @@ cmd_vi:
     mov byte [U(vi_mode)], 1
     mov byte [U(vi_pending)], 0
     mov byte [U(vi_backwards)], 0
+    mov word [U(vi_yank_length)], 0
     jmp edit_open_command
 
 vi_usage_message:
@@ -17,9 +18,14 @@ vi_dispatch:
     cmp bl, 'r'
     je vi_replace_byte
     cmp bl, 'd'
-    jne .key
+    jne .yank
     cmp al, 'd'
     je vi_delete_line
+.yank:
+    cmp bl, 'y'
+    jne .key
+    cmp al, 'y'
+    je vi_yank_line
 .key:
     mov bl, al
     xor bh, bh
@@ -86,6 +92,12 @@ vi_commands:
     dw U(vi_pending_replace)
     db 'd'
     dw U(vi_pending_delete)
+    db 'y'
+    dw U(vi_pending_yank)
+    db 'p'
+    dw U(vi_put_after)
+    db 'P'
+    dw U(vi_put_before)
     db 'u'
     dw U(edit_undo)
     db '/'
@@ -304,6 +316,10 @@ vi_pending_delete:
     mov byte [U(vi_pending)], 'd'
     jmp edit_wait
 
+vi_pending_yank:
+    mov byte [U(vi_pending)], 'y'
+    jmp edit_wait
+
 vi_pending_replace:
     mov byte [U(vi_pending)], 'r'
     jmp edit_wait
@@ -323,10 +339,112 @@ vi_replace_byte:
     jmp edit_replace_byte
 
 vi_delete_line:
+    call vi_copy_line
     mov word [U(edit_goal)], -1
     mov bx, [U(edit_start)]
     mov si, [U(edit_next)]
     jmp edit_remove
+
+vi_yank_line:
+    call vi_copy_line
+    mov ax, U(vi_yanked)
+    jnc .status
+    mov ax, U(vi_yank_failed)
+.status:
+    mov [U(edit_status)], ax
+    jmp edit_refresh
+
+; The interactive editor can use the idle pipeline input buffer as a
+; line register. Copy through the existing terminator when possible.
+vi_copy_line:
+    mov si, [U(edit_start)]
+    mov cx, [U(edit_next)]
+    cmp cx, si
+    je .unavailable
+    xor dx, dx
+    cmp cx, [U(edit_end)]
+    jne .length
+    call vi_line_ending
+.length:
+    sub cx, si
+    add dx, cx
+    cmp dx, PIPE_CAPACITY-2
+    ja .unavailable
+    mov [U(vi_yank_length)], dx
+    mov di, U(pipe_input)
+    sub dx, cx
+    rep movsb
+    call vi_store_ending
+    clc
+    ret
+.unavailable:
+    stc
+    ret
+
+vi_line_ending:
+    mov ax, [U(edit_newline)]
+    mov dx, 1
+    test ah, ah
+    jz .done
+    inc dx
+.done:
+    ret
+
+vi_store_ending:
+    test dx, dx
+    jz .done
+    stosb
+    cmp dx, 2
+    jne .done
+    mov al, ah
+    stosb
+.done:
+    ret
+
+vi_put_before:
+    mov bx, [U(edit_start)]
+    xor dx, dx
+    jmp vi_put_line
+
+vi_put_after:
+    mov bx, [U(edit_next)]
+    xor dx, dx
+    cmp bx, [U(edit_end)]
+    jne vi_put_line
+    cmp bx, U(ed_buffer)
+    je vi_put_line
+    cmp byte [bx-1], 10
+    je vi_put_line
+    ; Separate the pasted line from a current line without a terminator.
+    call vi_line_ending
+
+vi_put_line:
+    mov cx, [U(vi_yank_length)]
+    jcxz .empty
+    mov si, [U(ed_size)]
+    add si, cx
+    add si, dx
+    cmp si, [U(edit_limit)]
+    ja edit_insert_full
+    mov si, bx
+    add si, dx
+    push si
+    mov di, U(capture_output)
+    call vi_store_ending
+    mov si, U(pipe_input)
+    rep movsb
+    mov cx, di
+    sub cx, U(capture_output)
+    mov ax, [U(capture_output)]
+    call edit_insert_bytes
+    pop dx
+    jc edit_insert_full
+    mov [U(edit_position)], dx
+    mov word [U(edit_goal)], -1
+    jmp edit_changed
+.empty:
+    mov word [U(edit_status)], U(vi_nothing_yanked)
+    jmp edit_refresh
 
 vi_search:
     xor bx, bx
@@ -402,6 +520,7 @@ vi_mode db 0
 vi_pending db 0
 vi_backwards db 0
 vi_search_request db 0
+vi_yank_length dw 0
 vi_usage db "usage: vi FILE",13,10,0
 vi_normal_keys db "Normal  i Insert  :w Save  :q Quit",0
 vi_insert_keys db "Insert  Esc Normal",0
@@ -410,3 +529,6 @@ vi_search_label db "/",0
 vi_search_reverse_label db "?",0
 vi_unsaved db "Unsaved changes  :wq Save  :q! Discard",0
 vi_bad_command db "Unknown command",0
+vi_yanked db "Line yanked",0
+vi_yank_failed db "Cannot yank this line",0
+vi_nothing_yanked db "No yanked line",0

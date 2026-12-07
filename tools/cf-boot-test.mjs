@@ -1317,6 +1317,47 @@ return 0;
   console.log('Passed: native C decodes named, octal and hexadecimal escapes, including printf directives and sizeof.');
 }
 
+async function checkViYank(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'yank-text');
+  const large = Buffer.from('a'.repeat(100) + '\n' + 'B' + 'x'.repeat(5260) + '\n');
+  for (const [name, text] of [
+    ['yank-lf', 'alpha\nbeta'],
+    ['yank-large', large],
+  ]) {
+    writeFileSync(source, text);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, source]);
+  }
+  await withGuest(serial, async (guest, expect, command) => {
+    await expect(prompt);
+    await command('write /spool/yank-crlf first', prompt);
+    await command('append /spool/yank-crlf second', prompt);
+    await command('append /spool/yank-crlf third', prompt);
+    await command('vi /spool/yank-crlf', 'Normal  i Insert', false);
+    guest.stdin.write('yypu:wq\r');
+    await expect(prompt);
+    await command('cat /spool/yank-crlf', '\r\nfirst\r\nsecond\r\nthird\r\n');
+    await command('vi /spool/yank-crlf', 'Normal  i Insert', false);
+    guest.stdin.write('yyPjjddp:wq\r');
+    await expect(prompt);
+    await command('cat /spool/yank-crlf', '\r\nfirst\r\nfirst\r\nthird\r\nsecond\r\n');
+    await command('vi /spool/yank-lf', 'Normal  i Insert', false);
+    guest.stdin.write('Gyyp:wq\r');
+    await expect(prompt);
+    const lf = await command('uuencode /spool/yank-lf YANK', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(lf, 'YANK'), Buffer.from('alpha\nbeta\nbeta\n'));
+    await command('vi /spool/yank-large', 'Normal  i Insert', false);
+    guest.stdin.write('yyjxp');
+    await expect('Buffer full', false);
+    guest.stdin.write('u:wq\r');
+    await expect(prompt);
+    const restored = await command('uuencode /spool/yank-large LARGE', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(restored, 'LARGE'), large);
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: vi yanks and puts lines, puts deleted text, and preserves undo after a full-buffer failure.');
+}
+
 async function checkPreprocessor(serial) {
   const clean = readFileSync(disk);
   const sample = join(scratch, 'preprocess.c');
@@ -2945,6 +2986,7 @@ try {
     await checkCrossGroupMove(serial);
     await checkMd5(serial, fixture);
     await checkCEscapes(serial);
+    await checkViYank(serial);
     await checkPreprocessor(serial);
     await checkMakeSyntax(serial);
     await checkMakeIncludes(serial);

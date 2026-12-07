@@ -542,6 +542,14 @@ edit_vertical:
 
 ; Insert one or two bytes from AX before BX.
 edit_insert:
+%ifdef CF_COMMAND_OVERLAYS
+    call edit_insert_bytes
+    jc edit_insert_full
+    jmp edit_changed
+
+; Insert CX bytes from AX or from the capture buffer, and record undo.
+edit_insert_bytes:
+%endif
     mov dx, [U(ed_size)]
     add dx, cx
     cmp dx, [U(edit_limit)]
@@ -587,8 +595,17 @@ edit_insert:
     mov byte [U(edit_redraw)], 1
 .moved:
     mov [U(edit_position)], dx
+%ifdef CF_COMMAND_OVERLAYS
+    clc
+    ret
+.full:
+    stc
+    ret
+edit_insert_full:
+%else
     jmp edit_changed
 .full:
+%endif
     mov word [U(edit_status)], U(edit_full)
     jmp edit_refresh
 

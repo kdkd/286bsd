@@ -1,4 +1,4 @@
-# 286BSD 2.51
+# 286BSD 2.52
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -370,8 +370,9 @@ editing it. This also works with text opened from mounted source or FAT16
 files. Ctrl-O preserves existing destinations. Ctrl-Z reverses the most
 recent edit. Press it again to redo that edit.
 On disk-loaded shells, `vi FILE` opens the same buffer in normal mode.
-Use `i` or `a` to insert text, Escape for normal mode, `dd` to delete a
-line, and `u` to undo. Use `:wq` to save and quit or `:q!` to discard
+Use `i` or `a` to insert text and Escape to return to normal mode.
+Use `yy` to copy a line, `dd` to cut it, and `p` or `P` to put it
+below or above the cursor. Press `u` to undo. Use `:wq` to save and quit or `:q!` to discard
 changes. `man 1 vi` lists the supported motion and editing commands.
 On the local color VGA console, `viewbmp FILE` displays uncompressed
 8-bit indexed BMP images up to 320 by 200 pixels. It reads the image from
@@ -997,7 +998,7 @@ code, data, and stack. Reloading starts with the startup image and restores
 the changed sectors in a single ATA transfer.
 
 A worker started from `/spool` can reload clean code sectors from its
-executable during swap-in. The disk-loaded shell build can omit up to five
+executable during swap-in. The disk-loaded shell build can omit up to six
 sectors, and the embedded AT build can omit up to four. The kernel compares
 the resident bytes before omitting a sector from the swap write and verifies
 the executable checksum before resume. It reads the executable into a
