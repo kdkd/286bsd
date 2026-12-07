@@ -1,0 +1,25 @@
+GREP(1)                    286BSD Commands                    GREP(1)
+
+NAME
+     grep - select lines that match a pattern
+
+SYNOPSIS
+     grep [-EFcinqvx] pattern [file]
+     grep [-EFcinqvx] -e pattern [file]
+
+DESCRIPTION
+     grep prints selected lines from file or from standard input.
+     Quote patterns and paths that contain spaces. Use -e or the
+     end-of-options marker before a pattern beginning with a dash.
+
+     -E   Use an extended regular expression.
+     -F   Match the pattern literally. This is the default.
+     -c   Print the number of selected lines.
+     -i   Ignore ASCII letter case.
+     -n   Prefix each selected line with its line number.
+     -q   Stop at the first selected line and print nothing.
+     -v   Select nonmatching lines.
+     -x   Match the complete line, excluding its LF or CRLF ending.
+
+     The exit status is 0 if grep selects a line and 1 if there
+     are no matches. Usage errors return 2.

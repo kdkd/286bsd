@@ -4109,6 +4109,8 @@ try {
       await command('man -f nc | grep TCP', '\r\nnc(1) - exchange bytes over TCP\r\n');
       await command('/usr/bin/apropos "manual page descriptions"', '\r\napropos(1) - search manual page descriptions by keyword\r\n');
       await command('whatis whatis', '\r\nwhatis(1) - look up a manual page description by exact name\r\n');
+      await command('whatis grep', '\r\ngrep(1) - select lines that match a pattern\r\n');
+      await command('man 1 grep | grep complete', 'Match the complete line');
       await command('man -f file', 'No matching manual entries');
       await command('echo $?', '\r\n1\r\n');
       await command('man -k', 'usage: man');

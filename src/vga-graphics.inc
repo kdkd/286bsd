@@ -1,6 +1,6 @@
 ; Local-console 320x200 indexed graphics. Save the text pages and font
-; data in unused VGA plane space, and save the register state in the kernel.
-%define VGA_PALETTE_BYTES (256*3)
+; data in unused VGA plane space. The glyph and palette snapshots live
+; after the descriptor tables in the kernel stack segment.
 %define VGA_FRAME_BYTES (VGA_WIDTH*VGA_HEIGHT)
 %define VGA_SAVED_PLANE 0x8000
 %define VGA_PLANE_BYTES 0x4000
@@ -154,7 +154,9 @@ vga_enter_graphics:
     xor al, al
     out dx, al
     mov dx, 0x3c9
-    mov di, vga_saved_dac
+    push ss
+    pop es
+    mov di, VGA_DAC_OFFSET
     mov cx, VGA_PALETTE_BYTES
 .save_dac:
     in al, dx
@@ -201,10 +203,10 @@ vga_restore:
     xor al, al
     out dx, al
     inc dx
-    mov si, vga_saved_dac
+    mov si, VGA_DAC_OFFSET
     mov cx, VGA_PALETTE_BYTES
 .dac:
-    lodsb
+    ss lodsb
     out dx, al
     loop .dac
     call vga_enable_display
@@ -280,13 +282,13 @@ vga_copy_font:
     mov si, [vga_font_banks+bx]
     mov dl, [vga_saved_regs+1+VGA_SEQ_REGS+9]
     and dl, 31
-    push ds
+    push ss
     pop es
     push ds
     mov ax, VIDEO_PIXELS
     mov ds, ax
-    mov di, vga_font
-    mov bx, 128
+    mov di, VGA_FONT_OFFSET
+    mov bx, VGA_FONT_GLYPHS
 .glyph:
     push si
     mov cx, 8
@@ -352,12 +354,12 @@ vga_draw_text:
     and ax, 0x7f
     shl ax, 3
     mov bx, ax
-    add bx, vga_font
+    add bx, VGA_FONT_OFFSET
     push cx
     push di
     mov cx, 8
 .row:
-    mov ah, [bx]
+    mov ah, [ss:bx]
     inc bx
     push cx
     mov cx, 8
@@ -516,8 +518,6 @@ vga_desk_palette resb 1
 vga_worker_allowed resb 2*PROC_COUNT
 vga_saved_mask resb 1
 vga_saved_regs resb VGA_REG_BYTES
-vga_saved_dac resb VGA_PALETTE_BYTES
-vga_font resb 128*8
 vga_text_run resb VGA_TEXT_COLUMNS
 vga_mouse_visible resb 1
 vga_mouse_offset resw 1
