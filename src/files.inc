@@ -46,6 +46,17 @@ cmd_pwd:
     jmp ok
 
 cmd_cd:
+%ifdef CF_COMMAND_OVERLAYS
+    call shell_path_quoted
+    jnc cd_path
+    call shell_path_word
+    jc .bad_path
+    mov si, dx
+    je cd_path
+.bad_path:
+    jmp file_error
+%endif
+cd_path:
     cmp byte [si], 0
     je .home
     cmp word [si], '~'

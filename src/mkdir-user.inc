@@ -19,7 +19,10 @@ overlay_mkdir:
     jmp .path
 .ordinary:
     cmp byte [U(mkdir_options)], 0
-    je mkdir_basic
+    jne .check_option
+    call shell_path_quoted
+    jnc mkdir_basic
+.check_option:
     cmp byte [si], '-'
     je .usage
 .path:

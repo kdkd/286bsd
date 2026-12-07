@@ -1,4 +1,4 @@
-# 286BSD 3.20
+# 286BSD 3.21
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -68,7 +68,8 @@ or `` ARCH=`uname -m` `` to capture a simple command's output. See `man sh`
 for the syntax and limits.
 Use `command -v NAME` to find a tool or test whether it is available.
 Use `mkdir -p DIR ...` to create missing parent directories on CF or in RAM.
-On disk-loaded shells, quote paths with spaces when using `cp` or `mv`.
+On disk-loaded shells, quote paths with spaces when using `cd`, `mkdir`,
+`cp`, or `mv`.
 
 Anonymous passive FTP serves `/pub` and shared `/tmp`. Uploads to
 `/tmp` are limited to 511 bytes and commit when the data connection

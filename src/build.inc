@@ -24,7 +24,7 @@ cmd_make:
     mov si, U(cwd_path)
     call copy_string
     mov si, dx
-    call cmd_cd
+    call cd_path
     test ax, ax
     jnz .restore_cwd
     mov bx, sp

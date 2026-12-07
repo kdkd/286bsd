@@ -698,6 +698,7 @@ parse_operators:
     jmp .nonblank
 
 ; Decode a pathname in place. Return the path in DX and the remainder in SI.
+; On success ZF is set when the remainder is empty.
 shell_path_word:
     push si
     mov di, si
@@ -720,6 +721,26 @@ shell_path_word:
     pop dx
 .empty_path:
     stc
+    ret
+
+; Ordinary single-path commands also accept an unquoted path with spaces.
+; Set carry when an explicit quote or escape needs the word decoder.
+shell_path_quoted:
+    push si
+.scan:
+    lodsb
+    test al, al
+    jz .done
+    cmp al, 39
+    je .quoted
+    cmp al, '"'
+    je .quoted
+    cmp al, 92
+    jnz .scan
+.quoted:
+    stc
+.done:
+    pop si
     ret
 %else
     inc si

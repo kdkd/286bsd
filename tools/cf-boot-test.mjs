@@ -366,17 +366,28 @@ async function checkMakeParents(command) {
   await command('mkdir -p /spool/install/lib /tmp/install/child', prompt);
   await command('echo $?', '\r\n0\r\n');
   await command('ls -1 /spool/install/share', '\r\ndoc set\r\n');
+  await command('mkdir "/spool/install/share/other set"', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('cd "/spool/install/share/other set"', prompt);
+  await command('pwd', '\r\n/spool/install/share/other set\r\n');
+  await command('cd ../doc\\ set', prompt);
+  await command('pwd', '\r\n/spool/install/share/doc set\r\n');
+  await command('cd "/root" extra', prompt);
+  await command('echo $?', '\r\n1\r\n');
+  await command('pwd', '\r\n/spool/install/share/doc set\r\n');
+  await command('cd /root', prompt);
   await command('write /spool/install/man/file keep this file', prompt);
   await command('mkdir -p /spool/install/man/file/x /spool/install/bin', prompt);
   await command('echo $?', '\r\n1\r\n');
   await command('cat /spool/install/man/file', '\r\nkeep this file\r\n');
   await command('test -d /spool/install/bin && echo built-other-operand', '\r\nbuilt-other-operand\r\n');
-  for (const path of ['lib', 'bin', 'share/doc set', 'share', 'man']) {
+  for (const path of ['lib', 'bin', 'share/doc set', 'share/other set', 'share', 'man']) {
     if (path === 'man') await command('rm /spool/install/man/file', prompt);
     await command('rmdir /spool/install/' + path, prompt);
   }
   await command('rmdir /spool/install ; rmdir /tmp/install/child ; rmdir /tmp/install', prompt);
   console.log('Passed: mkdir -p creates nested CF and RAM paths, accepts existing directories, and preserves files.');
+  console.log('Passed: mkdir and cd accept quoted paths, and cd keeps its directory after a malformed operand.');
 }
 
 async function checkCommandLists(command) {
