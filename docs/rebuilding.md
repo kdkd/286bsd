@@ -17,6 +17,10 @@ programs into shared `/tmp`. `fact` exits with 120 after computing
 5 factorial using a compiled loop. Make room for the five outputs if
 another session has already filled `/tmp`.
 
+The AT CF and disk-loaded C compilers accept named escapes such as `\n`,
+up to three octal digits, and hexadecimal escapes such as `\xff` in
+character and string literals. Numeric escapes must fit in one byte.
+
 For the kernel stage, the guest assembler reads
 `/usr/src/sys/i286/clock.s` and generates the bytes for the real
 8259 PIC and 8254 PIT initialization routine. The guest linker

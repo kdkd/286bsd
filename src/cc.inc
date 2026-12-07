@@ -703,40 +703,98 @@ cc_call_native:
 
 cc_escape:
     lodsb
-    cmp al, 'n'
-    je .newline
-    cmp al, 'r'
-    je .return
-    cmp al, 't'
-    je .tab
-    cmp al, 'b'
-    je .backspace
-    cmp al, '0'
-    je .zero
-    cmp al, '"'
-    je .valid
-    cmp al, 39
-    je .valid
-    cmp al, 92
-    jne cc_call_error
-.valid:
+%ifdef CF_EXTENDED_IO
+    cmp al, 'x'
+    je .hex
+    sub al, '0'
+    cmp al, 7
+    jbe .octal
+    add al, '0'
+%endif
+    push bx
+    mov bx, U(cc_escape_names)
+.name:
+    cmp byte [bx], 0
+    je .bad_name
+    cmp al, [bx]
+    je .named
+    add bx, 2
+    jmp .name
+.named:
+    mov al, [bx+1]
+    pop bx
     clc
     ret
-.newline:
-    mov al, 10
-    jmp .valid
-.return:
-    mov al, 13
-    jmp .valid
-.tab:
-    mov al, 9
-    jmp .valid
-.backspace:
-    mov al, 8
-    jmp .valid
-.zero:
-    xor al, al
+.bad_name:
+    pop bx
+    stc
     ret
+%ifdef CF_EXTENDED_IO
+.octal:
+    push dx
+    mov dl, al
+    mov dh, 2
+.octal_digit:
+    mov al, [si]
+    sub al, '0'
+    cmp al, 7
+    ja .numeric
+    cmp dl, 31
+    ja .bad_value
+    shl dl, 3
+    or dl, al
+    inc si
+    dec dh
+    jnz .octal_digit
+.numeric:
+    mov al, dl
+    pop dx
+    clc
+    ret
+.hex:
+    push dx
+    xor dl, dl
+    call .hex_digit
+    jc .bad_value
+.hex_accumulate:
+    cmp dl, 15
+    ja .bad_value
+    shl dl, 4
+    or dl, al
+    inc si
+    call .hex_digit
+    jnc .hex_accumulate
+    jmp .numeric
+.bad_value:
+    pop dx
+    stc
+    ret
+.hex_digit:
+    mov al, [si]
+    sub al, '0'
+    cmp al, 9
+    jbe .digit
+    mov al, [si]
+    or al, 0x20
+    sub al, 'a'
+    cmp al, 5
+    ja .no_digit
+    add al, 10
+.digit:
+    clc
+    ret
+.no_digit:
+    stc
+    ret
+%endif
+
+cc_escape_names db 'b',8,'n',10,'r',13,'t',9,'"', '"',39,39,92,92
+%ifdef CF_EXTENDED_IO
+    db 'a',7,'f',12,'v',11,'?','?'
+%else
+    db '0',0
+%endif
+    db 0
 
 cc_token:
     call skip_spaces

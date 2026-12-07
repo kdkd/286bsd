@@ -1282,6 +1282,41 @@ async function checkSourceExtents(command) {
   if (shell) await command('rm /spool/read-source', prompt);
 }
 
+async function checkCEscapes(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'escapes.c');
+  const files = [
+    ['escapes.c', String.raw`int main(void) {
+if ('\377'!=255 || '\x2A'!='*' || '\12'!='\n' || '\?'!='?') return 1;
+if (sizeof("\0\01\376\x0042G\f\a\v\x0a")!=10) return 2;
+if (write(1,"\0\01\376\x0042G\f\a\v\x0a",9)!=9) return 3;
+printf("\045d %\x63\012",42,'\x21');
+return 0;
+}
+`],
+    ...['\\x', '\\x100', '\\400', '\\q'].map((escape, index) =>
+      ['bad-escape' + index + '.c', 'int main(void) { return \'' + escape + '\'; }\n']),
+  ];
+  for (const [name, text] of files) {
+    writeFileSync(source, text);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, source]);
+  }
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cc -o /spool/escapes /spool/escapes.c', 'cc: wrote /spool/escapes');
+    for (const [name] of files.slice(1)) {
+      await command('cc -o /spool/escapes /spool/' + name, 'near source line');
+      await command('echo $?', '\r\n1\r\n');
+    }
+    await command('/spool/escapes > /spool/decoded', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    const encoded = await command('uuencode /spool/decoded ESCAPES', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(encoded, 'ESCAPES'), Buffer.from([0, 1, 254, 66, 71, 12, 7, 11, 10, 52, 50, 32, 33, 13, 10]));
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: native C decodes named, octal and hexadecimal escapes, including printf directives and sizeof.');
+}
+
 async function checkPreprocessor(serial) {
   const clean = readFileSync(disk);
   const sample = join(scratch, 'preprocess.c');
@@ -2909,6 +2944,7 @@ try {
   if (shell) {
     await checkCrossGroupMove(serial);
     await checkMd5(serial, fixture);
+    await checkCEscapes(serial);
     await checkPreprocessor(serial);
     await checkMakeSyntax(serial);
     await checkMakeIncludes(serial);

@@ -146,16 +146,12 @@ cc_printf:
 ; Zero AX ends the literal. AH distinguishes conversions from text.
 cc_printf_byte:
     xor ah, ah
-    lodsb
-    cmp al, '"'
-    je .end
-    cmp al, ' '
-    jb cc_call_error
-    cmp al, 92
-    je .escape
+    call .literal_byte
+    jc .return
     cmp al, '%'
     jne .text
-    lodsb
+    call .literal_byte
+    jc .return
     cmp al, '%'
     je .text
     cmp al, 'd'
@@ -171,6 +167,14 @@ cc_printf_byte:
 .text:
     clc
     ret
+.literal_byte:
+    lodsb
+    cmp al, '"'
+    je .end
+    cmp al, ' '
+    jb cc_call_error
+    cmp al, 92
+    jne .text
 .escape:
     call cc_escape
     jc .return
