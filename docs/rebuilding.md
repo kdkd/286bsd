@@ -102,7 +102,8 @@ The secondary IDE source disk carries the complete NASM source and all imports.
 ## Assemble native programs and boot sectors
 
 `as -o demo demo.s` builds a worker executable. On disk-loaded builds it
-accepts 3,071 bytes of source, 2,560 bytes of code, 64 labels, and `db` or
+reads source files a block at a time and accepts 2,560 bytes of code,
+64 labels, and `db` or
 `dw` lists. It supports byte and word registers in `mov`, `add`, `sub`,
 `cmp`, and `xor`, along with `loop` and `int`. Register operands can be
 paired with memory addresses such as `[0x1000]`, `[bp-2]`, and
@@ -140,9 +141,10 @@ Use `incbin "FILE"` to insert bytes from a disk or RAM file. Paths are
 relative to the current directory. An assembly can include up to eight
 files within the overall output limit.
 Use `%include "FILE"` to assemble source from a separate file, also
-relative to the current directory. The assembler expands up to eight
-source includes before its two passes. The expanded source must fit
-within 3,071 bytes.
+relative to the current directory. The assembler follows up to eight
+includes during each pass. Source files may use the full file size
+supported by RAM, the spool, or the source volume. The assembler
+accepts files up to 65,535 bytes from the DOS partition.
 
 ```text
 srcmount

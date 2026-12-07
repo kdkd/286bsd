@@ -807,28 +807,38 @@ assemble_source:
 %endif
     cmp byte [si], 0
     je .file_error
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(asm_output_base)], U(asm_program_output)
+    jne .load_clock
+    call asm_source_begin
+    jc .file_error
+    jmp .first_pass
+.load_clock:
+%endif
     mov di, U(cc_source)
 %ifndef CF_COMMAND_OVERLAYS
     mov cx, FILE_CAPACITY
 %endif
     call read_small_file
     jc .file_error
-%ifdef CF_COMMAND_OVERLAYS
-    cmp word [U(asm_output_base)], U(asm_program_output)
-    jne .source_ready
-    call asm_expand_includes
-    jnc .source_ready
-    ret
-.source_ready:
-%endif
     mov si, U(cc_source)
     mov [U(asm_start)], si
     mov [U(asm_end)], di
+.first_pass:
     mov word [U(asm_symbol_end)], U(asm_symbols)
     mov byte [U(asm_pass)], 1
 .rewind:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(asm_output_base)], U(asm_program_output)
+    jne .rewind_clock
+    call asm_source_rewind
+    jc .file_error
+    jmp .start_pass
+.rewind_clock:
+%endif
     mov si, [U(asm_start)]
     mov [U(asm_scan)], si
+.start_pass:
 %ifdef CF_COMMAND_OVERLAYS
     mov ax, [U(asm_output_base)]
     mov [U(asm_cursor)], ax
@@ -839,7 +849,17 @@ assemble_source:
 .line:
     mov si, [U(asm_scan)]
     cmp si, [U(asm_end)]
+%ifdef CF_COMMAND_OVERLAYS
+    jb .line_ready
+    cmp word [U(asm_output_base)], U(asm_program_output)
+    jne .complete
+    call asm_source_next_line
+    jc .file_error
+    jz .complete
+.line_ready:
+%else
     jae .complete
+%endif
     inc word [U(asm_lineno)]
     mov di, U(asm_line)
 %ifdef CF_COMMAND_OVERLAYS
@@ -847,7 +867,11 @@ assemble_source:
 %endif
 .copy:
     cmp si, [U(asm_end)]
+%ifdef CF_COMMAND_OVERLAYS
+    jae .copy_boundary
+%else
     jae .line_end
+%endif
     lodsb
     cmp al, 10
     je .line_end
@@ -879,7 +903,11 @@ assemble_source:
     jmp .copy
 .comment:
     cmp si, [U(asm_end)]
+%ifdef CF_COMMAND_OVERLAYS
+    jae .comment_boundary
+%else
     jae .line_end
+%endif
     lodsb
     cmp al, 10
     jne .comment
@@ -961,6 +989,30 @@ assemble_source:
     say newline
     stc
     ret
+%ifdef CF_COMMAND_OVERLAYS
+.copy_boundary:
+    call .refill
+    jc .file_error
+    jnz .copy
+    jmp .line_end
+.comment_boundary:
+    call .refill
+    jc .file_error
+    jnz .comment
+    jmp .line_end
+.refill:
+    cmp word [U(asm_output_base)], U(asm_program_output)
+    je .stream
+    xor ax, ax
+    ret
+.stream:
+    push di
+    push dx
+    call asm_source_advance
+    pop dx
+    pop di
+    ret
+%endif
 
 ; Accept a literal prefix in BX and advance SI only on success.
 asm_prefix:

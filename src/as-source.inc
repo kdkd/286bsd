@@ -1,0 +1,152 @@
+%define ASM_SOURCE_INCLUDES 8
+%define ASM_SOURCE_CHUNK 512
+%define ASM_STREAM_BYTES (STREAM_STATE_WORDS*2)
+%define ASM_FRAME_SKIP ASM_STREAM_BYTES
+%define ASM_FRAME_BYTES (ASM_STREAM_BYTES+2)
+
+; Keep the current chunk outside the root buffer, which INCBIN can reuse.
+; Each frame saves the reader state before its chunk and the resume byte.
+asm_source_frames equ cc_source+ASM_SOURCE_CHUNK
+asm_source_initial equ asm_source_frames+(ASM_SOURCE_INCLUDES+1)*ASM_FRAME_BYTES
+asm_source_next_state equ asm_source_initial+ASM_STREAM_BYTES
+%if asm_source_next_state+ASM_STREAM_BYTES > asm_program_output
+    %error Assembler source frames overlap the output
+%endif
+
+asm_source_begin:
+    call asm_source_open
+    jc .done
+    mov si, U(stream_state)
+    mov di, U(asm_source_initial)
+    mov cx, STREAM_STATE_WORDS
+    rep movsw
+    clc
+.done:
+    ret
+
+asm_source_open:
+    call resolve_path
+    jc .bad
+    call stream_open
+    jc .ram
+    test dx, dx                 ; FAT files must fit in a 16-bit extent.
+    jnz .bad
+    clc
+    ret
+.ram:
+    mov si, U(path_buf)
+    call lookup_ram
+    jc .bad
+    cmp byte [di+FILE_KIND], FS_DIR
+    je .bad
+    lea ax, [di+FILE_DATA]
+    mov [U(src_handle)], ax
+    mov ax, [di+FILE_LENGTH]
+    mov [U(src_offset)], ax
+    mov word [U(stream_read)], U(asm_source_ram)
+    clc
+    ret
+.bad:
+    stc
+    ret
+
+asm_source_ram:
+    mov si, [U(src_handle)]
+    mov cx, [U(src_offset)]
+    mov word [U(src_offset)], 0
+    clc
+    ret
+
+asm_source_rewind:
+    mov byte [U(asm_include_total)], 0
+    mov word [U(asm_source_frame)], U(asm_source_frames)
+    mov si, U(asm_source_initial)
+    jmp asm_source_start_chunk
+
+; At the beginning of a line, unwind any exhausted include frames.
+asm_source_next_line:
+.next:
+    call asm_source_advance
+    jc .done
+    jnz .done
+    cmp word [U(asm_source_frame)], U(asm_source_frames)
+    je .done
+    sub word [U(asm_source_frame)], ASM_FRAME_BYTES
+    call asm_source_fill
+    jc .done
+    jz .next
+.done:
+    ret
+
+asm_source_advance:
+    mov si, U(asm_source_next_state)
+asm_source_start_chunk:
+    mov di, [U(asm_source_frame)]
+    mov cx, STREAM_STATE_WORDS
+    rep movsw
+    xor ax, ax
+    stosw
+
+; SI returns the first unread byte. ZF marks EOF or an exhausted chunk.
+asm_source_fill:
+    mov si, [U(asm_source_frame)]
+    mov di, U(stream_state)
+    mov cx, STREAM_STATE_WORDS
+    rep movsw
+    call [U(stream_read)]
+    jc .bad
+    cmp cx, ASM_SOURCE_CHUNK
+    ja .bad
+    mov di, U(cc_source)
+    rep movsb
+    mov [U(asm_end)], di
+    mov si, U(stream_state)
+    mov di, U(asm_source_next_state)
+    mov cx, STREAM_STATE_WORDS
+    rep movsw
+    mov bx, [U(asm_source_frame)]
+    mov si, [bx+ASM_FRAME_SKIP]
+    add si, U(cc_source)
+    mov [U(asm_scan)], si
+    cmp si, [U(asm_end)]
+    ja .bad
+    clc
+    ret
+.bad:
+    stc
+    ret
+
+asm_source_include:
+    cmp byte [si], ' '
+    ja .bad
+    call skip_spaces
+    cmp byte [si], '"'
+    jne .bad
+    call shell_path_word
+    jc .bad
+    call asm_end_line
+    jc .bad
+    cmp byte [U(asm_include_total)], ASM_SOURCE_INCLUDES
+    jae .bad
+    mov si, dx
+    call asm_source_open
+    jc .bad
+    inc byte [U(asm_include_total)]
+    mov ax, [U(asm_scan)]
+    sub ax, U(cc_source)
+    mov bx, [U(asm_source_frame)]
+    mov [bx+ASM_FRAME_SKIP], ax
+    add bx, ASM_FRAME_BYTES
+    mov [U(asm_source_frame)], bx
+    mov si, U(stream_state)
+    call asm_source_start_chunk
+    jnc .done
+.bad:
+    say asm_include_error
+    stc
+.done:
+    ret
+
+asm_source_frame dw 0
+asm_include_total db 0
+asm_include_error db "as: invalid include or include limit reached",13,10,0

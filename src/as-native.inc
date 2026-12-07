@@ -1014,7 +1014,7 @@ asm_native_mode:
     jmp asm_end_line
 
 %include "as-incbin.inc"
-%include "as-preprocess.inc"
+%include "as-source.inc"
 
 asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_native_add)
                     dw U(native_or), U(asm_native_or), U(native_and), U(asm_native_and)
@@ -1031,7 +1031,7 @@ asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_na
                     dw U(pattern_out), U(asm_native_out), U(native_incbin), U(asm_native_incbin)
                     dw U(native_shl), U(asm_native_shl), U(native_shr), U(asm_native_shr)
                     dw U(native_hlt), U(asm_native_hlt), U(native_bits), U(asm_native_bits)
-                    dw U(native_cpu), U(asm_native_cpu), 0
+                    dw U(native_cpu), U(asm_native_cpu), U(native_include), U(asm_source_include), 0
 native_mov db "mov ",0
 native_add db "add ",0
 native_or db "or ",0
@@ -1058,6 +1058,7 @@ native_shr db "shr ",0
 native_hlt db "hlt",0
 native_bits db "bits ",0
 native_cpu db "cpu ",0
+native_include db "%include",0
 native_jcxz db "jcxz ",0
 native_short db "short ",0
 asm_condition_names dw 'o ','no','b ','ae','z ','nz','be','a ','s ','ns','p ','np','l ','ge','le','g '

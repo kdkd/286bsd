@@ -183,8 +183,13 @@ try {
     'C:\\' + loaderName + ' /B:12345', 'C:\\' + loaderName + ' /B:9600',
   ]);
   const neighbor = textFile('NEIGHBOR.TXT', ['DOS file outside the BSD image']);
+  const asmSource = textFile('CFDEMO.S', [
+    'bits 16', ...Array(96).fill('; source on the DOS FAT16 volume'),
+    '%include "CODE.INC"', 'mov ax, STATUS', 'ret',
+  ]);
+  const asmHeader = textFile('CODE.INC', ['STATUS equ 173']);
   run('mcopy', ['-i', fatImage, loader, '::' + loaderName]);
-  run('mcopy', ['-i', fatImage, startup, neighbor, image, '::']);
+  run('mcopy', ['-i', fatImage, startup, neighbor, asmSource, asmHeader, image, '::']);
   const baseline = fragmentImage();
   const pattern = 'hello-from-the-dos-cf-image';
   await boot(false, async (expect, commandLine) => {
@@ -202,6 +207,9 @@ try {
     await commandLine('mkdir /spool/demo', prompt);
     await commandLine('cc -o /spool/demo/hello hello.c', 'cc: wrote /spool/demo/hello');
     await commandLine('/spool/demo/hello', '\r\nHello from the 80286.\r\n');
+    await commandLine('cd /dos', prompt);
+    await commandLine('as -o /spool/demo/cfasm CFDEMO.S', 'as: wrote /spool/demo/cfasm');
+    await commandLine('cd /root', prompt);
     const loaderChecksum = execFileSync('cksum', [loader], { encoding: 'utf8' })
       .trim().split(/\s+/, 2).join(' ');
     await commandLine('make bootstrap', 'Assembled /usr/obj/FULL286.COM');
@@ -218,6 +226,8 @@ try {
     await commandLine('head -n 1 /spool/message', '\r\n' + pattern + '\r\n');
     await commandLine('tail -n 1 /spool/message', '\r\n' + pattern.repeat(4) + '\r\n');
     await commandLine('/spool/demo/hello', '\r\nHello from the 80286.\r\n');
+    await commandLine('/spool/demo/cfasm', prompt);
+    await commandLine('echo $?', '\r\n173\r\n');
     if (net) await checkHttp();
     await commandLine('halt', 'System halted', false);
   });
@@ -231,6 +241,7 @@ try {
   }
   assert.ok(result.equals(baseline.bytes), 'Boot or write modified DOS sectors outside ' + imageName);
   console.log('Passed: FreeDOS boots from CF alone, mounts DOS files, and preserves writes in a fragmented ' + imageName + ' across reboot.');
+  console.log('Passed: the native assembler follows FAT16 source includes and keeps the executable on the BSD filesystem after reboot.');
   if (net) console.log('Passed: NE2000 HTTP serves the CF page before and after reboot.');
   baseline.setLink(baseline.chain[0], baseline.chain[0]);
   writeFileSync(disk, baseline.bytes);

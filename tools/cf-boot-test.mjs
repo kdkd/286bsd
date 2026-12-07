@@ -1558,15 +1558,18 @@ async function checkAssemblerIncludes(serial) {
 
 async function checkAssemblerSourceIncludes(serial) {
   const clean = readFileSync(disk);
+  const entry = 'entry:\ncall helper\nret\n';
+  const boundary = ';' + 'x'.repeat(507 - entry.length) + '\n';
   const sources = [
-    ['include.s', 'entry:\ncall helper\nret\n%include "wide include.inc" ; body\n%include "short.inc"'],
-    ['wide include.inc', '; padding after the source line\n'.repeat(25) +
+    ['include.s', entry + boundary + '%include "wide include.inc" ; body\n' +
+      '%include "short.inc"\ndw 0xa55a'],
+    ['wide include.inc', '; padding after the source line\n'.repeat(512) +
       '\t%include "constants.inc"\nhelper:\nmov ax, STATUS\nret\n'],
     ['constants.inc', 'STATUS equ 143'],
     ['short.inc', '; short\n'],
     ['missing-include.s', '%include "not-present.inc"\nret\n'],
     ['cycle.inc', '%include "cycle.inc"\n'],
-    ['large-include.s', '%include "wide include.inc"\n'.repeat(5)],
+    ['many-includes.s', '%include "short.inc"\n'.repeat(9) + 'ret\n'],
   ];
   for (const [name, content] of sources) {
     const path = join(scratch, name);
@@ -1579,8 +1582,8 @@ async function checkAssemblerSourceIncludes(serial) {
     await expect(prompt);
     await command('cd /spool', prompt);
     await command('as -o included include.s', 'as: wrote included');
-    for (const name of ['missing-include.s', 'cycle.inc', 'large-include.s']) {
-      await command('as -o included ' + name, 'as: invalid include or source size limit reached');
+    for (const name of ['missing-include.s', 'cycle.inc', 'many-includes.s']) {
+      await command('as -o included ' + name, 'as: invalid include or include limit reached');
       await command('echo $?', '\r\n1\r\n');
     }
     const image = await command('uuencode included INCLUDED', '\r\nend\r\n');
@@ -1589,7 +1592,7 @@ async function checkAssemblerSourceIncludes(serial) {
     await command('echo $?', '\r\n143\r\n');
   });
   writeFileSync(disk, clean);
-  console.log('Passed: %include expands nested sources across sectors and preserves the target on missing, cyclic, or oversized input.');
+  console.log('Passed: %include assembles a 16 KiB nested source, resumes split lines, and preserves the target on missing or cyclic input.');
 }
 
 async function bootAssembledSector(sector, name, marker) {
