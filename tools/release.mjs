@@ -5,7 +5,7 @@ import { cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rea
 import { join, resolve } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { sectorBytes } from './cf-layout.mjs';
-import { makeZStory, storyLine } from './z-story.mjs';
+import { makeZStory, storySignal } from './z-story.mjs';
 
 const make = process.env.MAKE || 'make';
 const qemu = process.env.QEMU || 'qemu-system-i386';
@@ -112,7 +112,7 @@ async function installWorkstation(image) {
     await command('echo $?', '\r\n0\r\n');
     await command('rmdir "$TMP"');
     await command('echo $?', '\r\n0\r\n');
-    await command('zrun /spool/midnight.z3', storyLine);
+    await command('zrun /spool/midnight.z3', storySignal);
     await command('cal 2 2024', '\r\n25 26 27 28 29\r\n');
     await command('echo abcdef | dd bs=3 count=1', '\r\nabcat286% ');
     await command('echo -n abc | hd', '|abc|\r\n00000003\r\n');
@@ -183,7 +183,7 @@ try {
     await command('number ' + '1' + '0'.repeat(32), '\r\none hundred nonillion.\r\n');
     await command('number ' + '1' + '0'.repeat(33), 'number: invalid number or over 33 digits');
     await command('echo $?', '\r\n1\r\n');
-    await command('zrun /spool/midnight.z3', storyLine);
+    await command('zrun /spool/midnight.z3', storySignal);
     await command('date 2402291722.00', '2024-02-29 17:22:');
     await command('write /tmp/task.c int main(int argc, char **argv){ if(argc!=2 || getchar()!=-1) return 9; puts(argv[1]); return 0; }');
     await command('cc -o /tmp/task /tmp/task.c', 'cc: wrote /tmp/task');

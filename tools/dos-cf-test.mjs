@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { groupSectors, sectorBytes, shellLba, spoolLba, wideGroupCount } from './cf-layout.mjs';
-import { makeZStory, storyTitle, storyLine } from './z-story.mjs';
+import { makeZStory, storyTitle, storyLine, storySignal } from './z-story.mjs';
 
 const [, , freedos, qemu = 'qemu-system-i386', network = '0', releaseDir] = process.argv;
 assert.ok(freedos, 'Pass the FreeDOS boot floppy image');
@@ -330,7 +330,7 @@ try {
     await commandLine('echo $?', '\r\n1\r\n');
     await commandLine('cc -o /spool/demo/zrun /usr/src/ports/games/zrun.c', 'cc: wrote /spool/demo/zrun');
     const played = await commandLine('/spool/demo/zrun /dos/STORY.Z3', prompt);
-    assert.ok(played.includes('\r\n' + storyTitle + '\r\n' + storyLine + '\r\n'), played);
+    assert.ok(played.includes('\r\n' + storyTitle + '\r\n' + storyLine + '\r\n' + storySignal + '\r\n'), played);
     await commandLine('echo $?', '\r\n0\r\n');
     await commandLine('/spool/demo/zrun /dos/BAD.Z3', 'zrun: unsupported opcode 176');
     await commandLine('echo $?', '\r\n1\r\n');
@@ -372,6 +372,7 @@ try {
   console.log('Passed: native 32-bit seek crosses 64 KiB on FAT16, shares offsets through dup, and preserves the offset on failure.');
   console.log('Passed: zinfo verifies a 90,144-byte version 3 story on DOS CF and detects damage or truncation.');
     console.log('Passed: zrun executes jumps and conditional branches, ZSCII escapes, and packed text and abbreviations beyond 64 KiB.');
+    console.log('Passed: zrun prints small and large character operands and signed decimal numbers.');
   if (net) console.log('Passed: NE2000 HTTP serves the CF page before and after reboot.');
   if (!net) await checkDosReclaim(constrained);
   baseline.setLink(baseline.chain[0], baseline.chain[0]);

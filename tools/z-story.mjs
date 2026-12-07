@@ -24,6 +24,7 @@ function zText(symbols) {
 
 export const storyTitle = 'Midnight Shift';
 export const storyLine = 'The relay clicks. A signal arrives @ 00:00.';
+export const storySignal = 'Channel 7. Outside temperature -42 F.';
 
 export function makeZStory(large = false) {
   const story = Buffer.alloc(large ? 0x16020 : 2048);
@@ -41,7 +42,12 @@ export function makeZStory(large = false) {
     Buffer.of(0x80, 0, 7, 0x80, 0),         // Untaken long branch.
     Buffer.of(0x90, 7, 0x44, 0xb0, 0xb0),  // Taken short branch on false.
     Buffer.of(0x8c, 0, 6, 0x8c, 0, 7, 0xb0, 0x90, 0, 0xbf, 0xfa),  // Backward branch to the second jump.
-    Buffer.of(0x8d, wordAddress >> 8, wordAddress & 255, 0xbb, 0xba),
+    Buffer.of(0x8d, wordAddress >> 8, wordAddress & 255, 0xbb),
+    Buffer.of(0xb2), zText(zCharacters('Channel ')),
+    Buffer.of(0xe6, 0x7f, 7),
+    Buffer.of(0xb2), zText(zCharacters('. Outside temperature ')),
+    Buffer.of(0xe6, 0x3f, 0xff, 0xd6),
+    Buffer.of(0xe5, 0x7f, 32, 0xe5, 0x3f, 0, 70, 0xe5, 0x7f, 46, 0xe5, 0x7f, 13, 0xba),
   ]).copy(story, entry);
   zText([1, 0, 0, ...zCharacters('A signal arrives @ 00:00.')]).copy(story, textAddress);
   zText(zCharacters('The relay clicks.')).copy(story, abbreviationAddress);

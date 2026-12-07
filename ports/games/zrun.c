@@ -26,8 +26,7 @@ static int jump_relative(int offset)
     int target[2];
 
     target[0] = offset - 2;
-    target[1] = 0;
-    if (offset < 2) target[1] = -1;
+    target[1] = offset < 2 ? -1 : 0;
     return lseek32(story, target, SEEK_CUR);
 }
 
@@ -42,9 +41,15 @@ static int branch(int condition)
     }
     if (read_error) return 1;
     if ((flags >> 7) != condition) return 0;
-    /* Offsets 0 and 1 return from a routine. The entry has no caller. */
+    /* The entry cannot return to a caller. */
     if (offset == 0 || offset == 1) return 1;
     return jump_relative(offset);
+}
+
+static void zscii(int value)
+{
+    if (value == 13) putchar('\n');
+    else if (value) putchar(value >= 32 && value <= 126 ? value : '?');
 }
 
 static int print_text(int allow_abbrev)
@@ -62,9 +67,7 @@ static int print_text(int allow_abbrev)
             if (shift >= 3) {
                 value = (value << 5) | symbol;
                 if (shift == 4) {
-                    if (value == 13) putchar('\n');
-                    else if (value >= 32 && value <= 126) putchar(value);
-                    else if (value) putchar('?');
+                    zscii(value);
                     shift = 0;
                 } else shift = 4;
                 continue;
@@ -152,6 +155,15 @@ int main(int argc, char **argv)
             continue;
         }
         if (opcode == 0xb4) continue;
+        if (opcode == 0xe5 || opcode == 0xe6) {
+            kind = read_byte();
+            if (kind != 0x3f && kind != 0x7f) break;
+            operand = kind == 0x3f ? read_word() : read_byte();
+            if (read_error) break;
+            if (opcode == 0xe5) zscii(operand);
+            else printf("%d", operand);
+            continue;
+        }
         kind = opcode & 0xef;
         if (kind == 0x80 || kind == 0x87 || kind == 0x8c || kind == 0x8d) {
             if (opcode & 0x10) operand = read_byte();
