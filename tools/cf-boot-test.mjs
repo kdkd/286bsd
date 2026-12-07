@@ -4713,6 +4713,12 @@ try {
       await command('echo "${PATH:=/spool/bin}|${PATH}"', '\r\n/spool/bin|/spool/bin\r\n');
       await command('PATH="$OLDPATH"', prompt);
       for (const name of ['OPT', 'OUTER', 'INNER', 'OLDPATH']) await command('unset ' + name, prompt);
+      await command('ONE=first', prompt);
+      await command('TWO=second', prompt);
+      await command('NAME=TWO', prompt);
+      await command('unset -v ONE "$NAME" NAME', prompt);
+      await command('echo "$?|${ONE+set}|${TWO+set}|${NAME+set}"', '\r\n0|||\r\n');
+      await command('unset -vx ONE', 'sh: expected NAME');
       await command('unset EMPTY', prompt);
       for (const name of ['CC', 'COPY']) await command('unset ' + name, prompt);
       for (const [name, length] of [['A', 120], ['B', 120], ['C', 95]]) {

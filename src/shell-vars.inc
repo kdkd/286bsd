@@ -608,11 +608,41 @@ shell_assign_prepared:
     jmp shell_readonly_var
 
 overlay_unset:
+    push bp
+    xor bp, bp
+    cmp word [si], '-v'
+    jne .next
+    cmp byte [si+2], ' '
+    ja .bad
+    add si, 2
+    call skip_spaces
+.next:
+    mov di, U(var_value)
+    call shell_decode_word
+    jc .bad
+    mov byte [di], 0
+    push si
+    mov si, U(var_value)
     call shell_name
-    jc shell_bad_assignment
+    jc .bad_name
+    cmp byte [si], 0
+    jne .bad_name
+    call shell_unset_one
+    or bp, ax
+    pop si
     call skip_spaces
     cmp byte [si], 0
-    jne shell_bad_assignment
+    jne .next
+    mov ax, bp
+    pop bp
+    ret
+.bad_name:
+    pop si
+.bad:
+    pop bp
+    jmp shell_bad_assignment
+
+shell_unset_one:
     mov si, U(var_name)
     mov di, U(var_path)
     call same

@@ -1,4 +1,4 @@
-# 286BSD 3.44
+# 286BSD 3.45
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -481,7 +481,7 @@ These builds also support `export PATH=/dir:/other` to search absolute
 directories for native commands in the current session. `which` reports
 the selected command. `export PATH=` clears the external command search.
 The disk-loaded shell also accepts `NAME=value`, `$NAME`, `${NAME}`,
-`export NAME`, and `unset NAME`. The variable table is private to each
+`export NAME`, and `unset [-v] NAME ...`. The variable table is private to each
 terminal session and holds 352 bytes of names, values, and record data.
 Use `env` to display exported shell variables. `HOME`, `PWD`, and `TERM`
 follow the login, current directory, and terminal. `PATH` can be assigned
