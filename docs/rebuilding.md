@@ -148,9 +148,12 @@ uses this form to place its signature at bytes 510 and 511.
 table, enters 286 protected mode, and writes to VGA text memory and COM1
 at 115200 baud, 8N1. `make test-native-boot-286` assembles it on the guest and
 checks its serial output in DOSBox-X with the 286 CPU selected.
-The native assembler accepts `lgdt` and `lidt` with memory operands,
-`lmsw` with a word register, register moves to and from segment registers,
-and far jumps with a segment and offset.
+The native assembler accepts `sgdt`, `sidt`, `lgdt`, and `lidt` with
+memory operands. Use `sldt`, `str`, `lldt`, `ltr`, `smsw`, `lmsw`,
+`verr`, and `verw` with a word register or memory operand.
+`lar` and `lsl` take a word register destination and a word register or
+memory source. The assembler also accepts register moves to and from
+segment registers and far jumps with a segment and offset.
 Use `not`, `neg`, `mul`, `imul`, `div`, and `idiv` with a single byte or
 word register or a sized memory operand such as `mul word [bp - 2]`.
 Use `imul ax, 7` to multiply a word register by a signed immediate, or

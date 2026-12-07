@@ -27,7 +27,12 @@ org 0x100
     jmp 0x08:pm_entry
 
 pm_entry:
+    smsw ax
+    test ax, 1
+    jz hold
     mov bx, 0x10
+    verr bx
+    jnz hold
     mov ds, bx
     mov ss, bx
     mov sp, stack_top

@@ -1184,42 +1184,90 @@ asm_native_branch:
     sub ax, 2
     jmp asm_branch.emit
 
-asm_native_lgdt:
-    mov bp, 0x10
-    jmp asm_system_memory
-asm_native_lidt:
-    mov bp, 0x18
-asm_system_memory:
-    call skip_spaces
-    cmp byte [si], '['
-    jne asm_invalid
-    call asm_native_memory
-    jc asm_invalid
-    call asm_end_line
-    jc asm_invalid
-    push ax
-    mov ax, bp
-    or al, dl
-    call asm_system_opcode
-    pop ax
-    jc asm_invalid
-    jmp asm_memory_displacement
+; BP holds the second opcode byte and the ModR/M extension. Bit seven
+; marks instructions that require a memory operand.
+%macro asm_system_group 2
+asm_native_%1:
+    mov bp, %2
+    jmp asm_system_group_operand
+%endmacro
+asm_system_group sldt, 0x0000
+asm_system_group str,  0x0800
+asm_system_group lldt, 0x1000
+asm_system_group ltr,  0x1800
+asm_system_group verr, 0x2000
+asm_system_group verw, 0x2800
+asm_system_group sgdt, 0x0081
+asm_system_group sidt, 0x0881
+asm_system_group lgdt, 0x1081
+asm_system_group lidt, 0x1881
+asm_system_group smsw, 0x2001
+asm_system_group lmsw, 0x3001
 
-asm_native_lmsw:
+asm_system_group_operand:
+    call asm_system_operand
+    jc asm_invalid
+    jmp asm_system_emit
+
+asm_native_lar:
+    mov bp, 2
+    jmp asm_system_selector
+asm_native_lsl:
+    mov bp, 3
+asm_system_selector:
     call asm_native_register
     jc asm_invalid
     cmp ah, 1
     jne asm_invalid
+    push ax
+    call asm_io_comma
+    jc .missing_source
+    call asm_system_operand
+    pop cx
+    jc asm_invalid
+    and cx, 7
+    shl cx, 11
+    or bp, cx
+    jmp asm_system_emit
+.missing_source:
+    pop ax
+    jmp asm_invalid
+
+asm_system_operand:
+    test bp, 0x80
+    jnz .address
+    call asm_native_register
+    jc .memory
+    cmp ah, 1
+    jne asm_invalid
+    mov dl, al
+    or dl, 0xc0
+    xor ax, ax
+    ret
+.memory:
+    mov bx, U(native_word_size)
+    call asm_prefix
+.address:
+    call skip_spaces
+    cmp byte [si], '['
+    jne asm_invalid
+    jmp asm_native_memory
+
+asm_system_emit:
     call asm_end_line
     jc asm_invalid
-    or al, 0xf0
-asm_system_opcode:
     push ax
-    mov ax, 0x010f
+    mov al, 0x0f
+    call asm_byte
+    jc .restore
+    mov ax, bp
+    and al, 3
+    or ah, dl
     call asm_word
+.restore:
     pop ax
     jc asm_invalid
-    jmp asm_byte
+    jmp asm_memory_displacement
 
 asm_native_in:
     call asm_io_width
@@ -1555,8 +1603,14 @@ asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_na
                     dw U(native_loop), U(asm_native_loop), U(native_org), U(asm_native_org)
                     dw U(pattern_jmp), U(asm_native_jmp), U(pattern_call), U(asm_native_call)
                     dw U(native_jcxz), U(asm_native_jcxz)
-                    dw U(native_times), U(asm_native_times), U(native_lgdt), U(asm_native_lgdt)
+                    dw U(native_times), U(asm_native_times)
+                    dw U(native_sldt), U(asm_native_sldt), U(native_str), U(asm_native_str)
+                    dw U(native_lldt), U(asm_native_lldt), U(native_ltr), U(asm_native_ltr)
+                    dw U(native_verr), U(asm_native_verr), U(native_verw), U(asm_native_verw)
+                    dw U(native_sgdt), U(asm_native_sgdt), U(native_sidt), U(asm_native_sidt)
+                    dw U(native_lgdt), U(asm_native_lgdt), U(native_smsw), U(asm_native_smsw)
                     dw U(native_lidt), U(asm_native_lidt), U(native_lmsw), U(asm_native_lmsw)
+                    dw U(native_lar), U(asm_native_lar), U(native_lsl), U(asm_native_lsl)
                     dw U(native_in), U(asm_native_in)
                     dw U(pattern_out), U(asm_native_out), U(native_incbin), U(asm_native_incbin)
                     dw U(native_shl), U(asm_native_shl), U(native_shr), U(asm_native_shr)
@@ -1581,9 +1635,20 @@ native_int db "int ",0
 native_loop db "loop ",0
 native_org db "org ",0
 native_times db "times ",0
+native_sldt db "sldt ",0
+native_str db "str ",0
+native_lldt db "lldt ",0
+native_ltr db "ltr ",0
+native_verr db "verr ",0
+native_verw db "verw ",0
+native_sgdt db "sgdt ",0
+native_sidt db "sidt ",0
 native_lgdt db "lgdt ",0
 native_lidt db "lidt ",0
+native_smsw db "smsw ",0
 native_lmsw db "lmsw ",0
+native_lar db "lar ",0
+native_lsl db "lsl ",0
 native_in db "in ",0
 native_incbin db "incbin ",0
 native_shl db "shl ",0

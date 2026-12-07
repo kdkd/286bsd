@@ -2339,7 +2339,12 @@ async function checkRawAssembler(serial) {
     ['pmboot', '286BSD guest-built protected mode'],
   ];
   writeFileSync(source, [
-    'times 2 dw 0xa55a', 'times 3 db 0xff', 'lidt [bp+2]', 'mov ax, es',
+    'bits 16', 'cpu 286',
+    'times 2 dw 0xa55a', 'times 3 db 0xff', 'mov ax, es',
+    'sldt dx', 'str [bp+si+127]', 'lldt word [0x1234]', 'ltr di', 'verr bx', 'verw [si-129]',
+    'sgdt [bx+di]', 'sidt [0x2345]', 'lgdt [bp]', 'lidt [bp+2]',
+    'smsw [si]', 'smsw cx', 'lmsw [bp+di+128]', 'lmsw ax',
+    'lar ax, si', 'lar di, word [0x3456]', 'lsl bx, dx', 'lsl sp, [si+10]',
     'or bx, ax', 'adc al, bl', 'sbb bx, [bp]', 'in ax, dx', 'out dx, ax',
     'shl ax, 4', 'shr dx, 12', 'shl bl, 1', 'shr bx, 1', 'shl bh, cl', 'shr di, cl',
     'shl al, 4', 'hlt', 'jump_value equ 7', 'db jump_value', 'backward:',
@@ -2356,6 +2361,7 @@ async function checkRawAssembler(serial) {
   writeFileSync(source, 'mov cs, ax\n');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-seg.s', source]);
   const badOpcodes = ['shl ss, 1', 'shr dx, al', 'shl ax, 256', 'bits 32', 'cpu 386',
+    'sgdt ax', 'smsw al', 'lldt byte [si]', 'verr ds', 'lar ax, bl', 'lsl [bp], ax',
     'jmp short distant\ntimes 128 db 0\ndistant:'];
   for (const [index, instruction] of badOpcodes.entries()) {
     writeFileSync(source, instruction + '\nret\n');
