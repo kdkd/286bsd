@@ -757,7 +757,11 @@ man_path times FILE_NAME db 0
 grep_usage_data
 %endif
 %ifdef CF_EXTENDED_IO
-cmp_usage db "usage: cmp [-s] FILE1 FILE2",13,10,0
+cmp_usage db "usage: cmp ["
+%ifdef CF_COMMAND_OVERLAYS
+    db "-l | "
+%endif
+    db "-s] FILE1 FILE2",13,10,0
 %else
 cmp_usage db "usage: cmp FILE1 FILE2",13,10,0
 %endif

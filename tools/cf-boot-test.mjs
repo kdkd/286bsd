@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { bootLba, checksumWords, generationOffset, groupCount, groupSectors, logLbaA, logLbaB, logPayloadBytes,
-  moveChecksumOffset, moveLba, moveMagic, rootSourceLba, sectorBytes, shellBinary, shellLba, spoolLba,
+  moveChecksumOffset, moveLba, moveMagic, rootLba, rootSourceLba, sectorBytes, shellBinary, shellLba, spoolLba,
   maxFileBytes, volumeSectors, wideGroupCount, wideVolumeSectors } from './cf-layout.mjs';
 import { decodeUu } from './uu.mjs';
 import { checkDoWhile, checkForLoops, checkLocalArrays, checkNameMutation, checkPointerHelpers,
@@ -1106,6 +1106,8 @@ async function checkSourceExtents(command) {
   const partitionStart = image.readUInt32LE(454);
   const header = (partitionStart + 1536) * sectorBytes;
   const packed = image[header + 14] === 0x32;
+  const rootSectors = execFileSync(process.execPath, ['tools/rootfs.mjs', '--disk']).length / sectorBytes;
+  const afterRoot = Math.max(rootSourceLba, rootLba + rootSectors);
   const firstTail = spoolLba + (wide ? wideGroupCount : groupCount) * groupSectors;
   const count = image.readUInt16LE(header + 20);
   const targets = [];
@@ -1118,7 +1120,7 @@ async function checkSourceExtents(command) {
   if (image[header + 26] & 16) {
     targets.push({
       name: 'source files between root assets and bootstrap records',
-      matches: ({ lba }) => lba >= rootSourceLba && lba < 1024,
+      matches: ({ lba }) => lba >= afterRoot && lba < 1024,
     });
   }
   if (packed) {
@@ -1135,7 +1137,10 @@ async function checkSourceExtents(command) {
     const lba = packed ? address & 0x7fff : address;
     const position = packed ? (address >>> 15) * 256 + image[record + 59] : 0;
     const size = image.readUInt16LE(record + 60);
-    if (!size || size > 32767) continue;
+    if (!size) continue;
+    const end = lba + Math.ceil((position + size) / sectorBytes);
+    assert.ok(end <= rootLba || lba >= afterRoot, 'Source record overlaps CF root data');
+    if (size > 32767) continue;
     const name = image.toString('ascii', record + 1, image.indexOf(0, record + 1));
     const start = (partitionStart + lba) * sectorBytes + position;
     entries.push({ lba, position, size, name, start });
@@ -2179,9 +2184,11 @@ async function checkCmpPaths(command) {
   await command('echo x > "/spool/cmp one"', prompt);
   await command('echo x > "/spool/cmp two"', prompt);
   await command('echo abcdef >> "/spool/cmp one"', prompt);
-  await command('echo abXdef >> "/spool/cmp two"', prompt);
+  await command('echo abXdeY >> "/spool/cmp two"', prompt);
   await command('cmp -- "/spool/cmp one" \'/spool/cmp two\'',
     '\r\n/spool/cmp one /spool/cmp two differ: byte 6, line 2\r\n');
+  await command('echo $?', '\r\n1\r\n');
+  await command('cmp -l "/spool/cmp one" "/spool/cmp two"', '\r\n6 143 130\r\n9 146 131\r\n');
   await command('echo $?', '\r\n1\r\n');
   const quiet = await command('cmp -s "/spool/cmp one" "/spool/cmp two"', prompt);
   assert.doesNotMatch(quiet, /differ:|EOF/);
@@ -2191,10 +2198,13 @@ async function checkCmpPaths(command) {
   await command('cmp /spool/cmp-short "/spool/cmp one"', '\r\ncmp: EOF on /spool/cmp-short\r\n');
   await command('cmp -s "/spool/cmp one" "/spool/cmp one"', prompt);
   await command('echo $?', '\r\n0\r\n');
+  const identical = await command('cmp -l "/spool/cmp one" "/spool/cmp one"', prompt);
+  assert.doesNotMatch(identical, /\r\n\d/);
+  await command('echo $?', '\r\n0\r\n');
   await command('rm "/spool/cmp one"', prompt);
   await command('rm "/spool/cmp two"', prompt);
   await command('rm /spool/cmp-short', prompt);
-  console.log('Passed: cmp opens quoted paths, reports the first differing byte and line or the shorter file, and supports silent status.');
+  console.log('Passed: cmp opens quoted paths, reports first or all differences, names the shorter file, and supports silent status.');
 }
 
 async function checkShellParameters(serial) {

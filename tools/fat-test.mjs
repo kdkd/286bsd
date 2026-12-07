@@ -33,6 +33,7 @@ const longDirectory = '/dos/LONG/Conference Archive';
 const wideName = 'x'.repeat(48) + ' wide.txt';
 const large = Buffer.from(Array.from({ length: 70000 }, (_, i) =>
   33 + (Math.floor(i / 71) + i * 57) % 87));
+const cmpPositions = [65540, 69632];
 const boundary = large.subarray(0, 32767);
 const edited = boundary.subarray(0, 513).toString('latin1') + '\0'.repeat(1026) + 'Z';
 
@@ -138,7 +139,8 @@ function fixture() {
   if (split) {
     const changed = join(scratch, 'changed.bin');
     const different = Buffer.from(large);
-    different[65540] ^= 1;
+    different[cmpPositions[0]] = 0;
+    different[cmpPositions[1]] = 255;
     writeFileSync(changed, different);
     execFileSync('mcopy', ['-i', dosImage, changed, '::/DOCS/CHANGED.BIN']);
     const keys = join(scratch, 'keys.bin');
@@ -378,6 +380,12 @@ try {
       await command('wc ../big.bin', '\r\n0 1 70000 ../big.bin\r\n');
       if (split) {
         await command('cmp ../big.bin changed.bin', '\r\n../big.bin changed.bin differ: byte 65541, line 1\r\n');
+        await command('echo $?', '\r\n1\r\n');
+        const octal = (index) => large[index].toString(8).padStart(3, '0');
+        const [first, second] = cmpPositions;
+        await command('cmp -l ../big.bin changed.bin',
+          '\r\n' + (first + 1) + ' ' + octal(first) + ' 000\r\n' +
+          (second + 1) + ' ' + octal(second) + ' 377\r\n');
         await command('echo $?', '\r\n1\r\n');
         await command('cmp -s - ../big.bin < ../big.bin', 'at286% ');
         await command('echo $?', '\r\n0\r\n');

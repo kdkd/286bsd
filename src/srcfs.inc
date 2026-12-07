@@ -298,7 +298,11 @@ src_check_extent:
 .after_root:
     test byte [src_flags], SRC_AFTER_ROOT
     jz .invalid
+%if CF_ROOT_LBA+cf_root_sectors > CF_ROOT_SOURCE_LBA
+    cmp dx, CF_ROOT_LBA+cf_root_sectors
+%else
     cmp dx, CF_ROOT_SOURCE_LBA
+%endif
     jb .invalid
     cmp ax, BOOT_SRC_LBA
     ja .invalid

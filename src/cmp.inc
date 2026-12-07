@@ -4,14 +4,28 @@
 %define CMP_STATE 6
 %define CMP_CONTEXT_BYTES (CMP_STATE+cmp_fields_end-cmp_fields)
 %define CMP_HELD_OFFSET (2*CMP_CONTEXT_BYTES+1024)
+%define CMP_SILENT 1
+%define CMP_LIST 2
+%define CMP_FOUND 4
 
 cmd_cmp:
-    mov byte [U(cmp_quiet)], 0
+    mov byte [U(cmp_flags)], 0
+    mov al, CMP_SILENT
     cmp word [si], '-s'
+%ifdef CF_COMMAND_OVERLAYS
+    je .option
+    cmp word [si], '-l'
+    jne .paths
+    mov al, CMP_LIST
+.option:
+    cmp byte [si+2], ' '
+    ja .paths
+%else
     jne .paths
     cmp byte [si+2], ' '
     jne .paths
-    inc byte [U(cmp_quiet)]
+%endif
+    mov [U(cmp_flags)], al
     add si, 2
     call skip_spaces
 .paths:
@@ -83,11 +97,16 @@ cmd_cmp:
     mov si, [U(cmp_first)+CMP_NEXT]
     mov di, [U(cmp_second)+CMP_NEXT]
 %ifdef CF_COMMAND_OVERLAYS
-    cmp byte [U(cmp_quiet)], 0
+    test byte [U(cmp_flags)], CMP_SILENT
     jne .fast
 .byte:
     cmpsb
-    jne .different
+    je .matched
+    test byte [U(cmp_flags)], CMP_LIST
+    jz .different
+    or byte [U(cmp_flags)], CMP_FOUND
+    call cmp_list_difference
+.matched:
     add word [U(cmp_byte)], 1
     adc word [U(cmp_byte)+2], 0
     cmp byte [si-1], 10
@@ -108,9 +127,13 @@ cmd_cmp:
 .end:
     mov ax, [U(cmp_first)+CMP_LEFT]
     or ax, [U(cmp_second)+CMP_LEFT]
-    jz ok
 %ifdef CF_COMMAND_OVERLAYS
-    cmp byte [U(cmp_quiet)], 0
+    jnz .eof
+    test byte [U(cmp_flags)], CMP_FOUND
+    jnz .different_status
+    jmp ok
+.eof:
+    test byte [U(cmp_flags)], CMP_SILENT
     jne .different_status
     say cmp_eof
     mov si, [U(cmp_first_name)]
@@ -121,9 +144,11 @@ cmd_cmp:
     call print
     say newline
     jmp .different_status
+%else
+    jz ok
 %endif
 .different:
-    cmp byte [U(cmp_quiet)], 0
+    test byte [U(cmp_flags)], CMP_SILENT
     jne .different_status
 %ifdef CF_COMMAND_OVERLAYS
     mov si, [U(cmp_first_name)]
@@ -148,7 +173,7 @@ cmd_cmp:
     say cmp_usage
     jmp .bad
 .error:
-    cmp byte [U(cmp_quiet)], 0
+    test byte [U(cmp_flags)], CMP_SILENT
     jne .bad
     say no_file
 .bad:
@@ -249,6 +274,38 @@ cmp_print_position:
     mov dx, [si+2]
     jmp print_dword
 
+cmp_list_difference:
+    pusha
+    mov al, [si-1]
+    mov ah, [di-1]
+    push ax
+    mov si, U(cmp_byte)
+    call cmp_print_position
+    call print_space
+    pop ax
+    push ax
+    call cmp_print_octal
+    call print_space
+    pop ax
+    mov al, ah
+    call cmp_print_octal
+    say newline
+    popa
+    ret
+
+cmp_print_octal:
+    mov cx, 6
+.digit:
+    push ax
+    shr al, cl
+    and al, 7
+    add al, '0'
+    call print_char
+    pop ax
+    sub cl, 3
+    jnc .digit
+    ret
+
 cmp_diff_byte db " differ: byte ",0
 cmp_diff_line db ", line ",0
 cmp_eof db "cmp: EOF on ",0
@@ -257,7 +314,7 @@ cmp_second_name dw 0
 cmp_byte dd 0
 cmp_line dd 0
 %endif
-cmp_quiet db 0
+cmp_flags db 0
 cmp_first equ cc_source
 cmp_second equ cmp_first+CMP_CONTEXT_BYTES
 cmp_first_buffer equ cmp_second+CMP_CONTEXT_BYTES

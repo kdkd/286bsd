@@ -26,7 +26,7 @@ if (!output || args.length > 4 || (shellPath && !cfPartition)) {
 if (treeOnly) {
   const fd = openSync(output, 'wx');
   try {
-    writeSourceTree(fd, true, compactTree);
+    writeSourceTree(fd, { forDos: true, compact: compactTree });
   } finally {
     closeSync(fd);
   }
@@ -225,8 +225,9 @@ if (companion) {
   writeFileSync(output, packed, { flag: 'wx' });
 } else {
   const root = cfPartition ? execFileSync(process.execPath, ['tools/rootfs.mjs', '--disk']) : null;
-  if (root && rootLba * sectorBytes + root.length > rootSourceLba * sectorBytes) {
-    throw new Error('CF root data overlaps the reserved source extent');
+  const rootEnd = root ? rootLba + root.length / sectorBytes : rootSourceLba;
+  if (rootEnd > bootstrapLba) {
+    throw new Error('CF root data overlaps the bootstrap records');
   }
   const shell = shellPath ? readShellTemplate(shellPath) : null;
   execFileSync(process.execPath, [new URL('mkswap.mjs', import.meta.url).pathname, output]);
@@ -255,7 +256,7 @@ if (companion) {
       throw new Error('Bootstrap records overlap the extended source data area');
     }
     writeSync(fd, packed, 0, packed.length, bootstrapLba * sectorBytes);
-    writeSourceTree(fd);
+    writeSourceTree(fd, { afterRoot: Math.max(rootSourceLba, rootEnd) });
     if (root) {
       const directory = Buffer.alloc(sectorBytes);
       const magic = cfWide ? spoolWideMagic : cfDirectories ? spoolDirectoryMagic : spoolMagic;
@@ -288,7 +289,7 @@ function readShellTemplate(path) {
   return { template, overlays };
 }
 
-function writeSourceTree(fd, forDos = false, compact = false) {
+function writeSourceTree(fd, { forDos = false, compact = false, afterRoot = rootSourceLba } = {}) {
   const records = [];
   function file(local, guest) {
     const bytes = readFileSync(local);
@@ -371,7 +372,7 @@ function writeSourceTree(fd, forDos = false, compact = false) {
       { next: sourceExtraLba * sectorBytes, limit: sourceLba * sectorBytes, flag: 2 },
       { next: tail * sectorBytes, limit: tailLimit * sectorBytes, flag: 4 },
     );
-    if (packed) regions.push({ next: rootSourceLba * sectorBytes, limit: bootstrapLba * sectorBytes, flag: 16 });
+    if (packed) regions.push({ next: afterRoot * sectorBytes, limit: bootstrapLba * sectorBytes, flag: 16 });
   }
   header.writeUInt16LE(first, 22);
   header[26] = 1; // The index is sorted by pathname bytes.
