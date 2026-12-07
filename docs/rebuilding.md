@@ -149,6 +149,8 @@ leaves an existing destination in place. `times N db VALUE` and
 `times N dw VALUE` repeat a data value. `times N - ($ - $$) db 0`
 pads the output to byte position `N`. The supplied boot-sector example
 uses this form to place its signature at bytes 510 and 511.
+Use `resb`, `resw`, or `resd` with an absolute count to reserve byte,
+word, or doubleword storage. Flat output includes zeros for these bytes.
 Use `align N` to pad to a power-of-two boundary with NOP bytes, or
 `align N, db VALUE` to choose a fill byte. `alignb N` pads with zeros.
 The origin must already be aligned to `N`. The DOS demo uses this to
@@ -193,10 +195,10 @@ accepts files up to 65,535 bytes from the DOS partition.
 
 Use `%define NAME` for a flag or `%define NAME NUMBER` for a 16-bit
 integer constant. Numeric definitions work in data and immediate
-operands. `%ifdef NAME` and `%ifndef NAME` select source with an optional
-`%else` and a closing `%endif`. Definitions and conditions are shared
-with included source. The assembler supports fifteen definitions and
-sixteen levels of conditional assembly.
+operands. `%ifdef NAME` and `%ifndef NAME` select source, with optional
+`%elifdef NAME`, `%elifndef NAME`, or `%else` branches and a closing
+`%endif`. Definitions and conditions are shared with included source.
+The assembler supports fifteen definitions and sixteen levels of nesting.
 
 Pass `-DNAME` to define a flag or `-DNAME=NUMBER` to supply a
 value from the build recipe. Leading `-D` flags can be used with either

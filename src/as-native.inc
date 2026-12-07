@@ -411,6 +411,33 @@ asm_repeat_data:
 .done:
     ret
 
+; Flat output includes zero bytes for reserved storage in the current section.
+asm_native_resb:
+    xor cx, cx
+    jmp asm_reserve_data
+asm_native_resw:
+    mov cx, 1
+    jmp asm_reserve_data
+asm_native_resd:
+    mov cx, 2
+asm_reserve_data:
+    push cx
+    call asm_equ_value
+    pop cx
+    jc asm_invalid
+    jcxz .count
+.scale:
+    shl ax, 1
+    jc asm_invalid
+    loop .scale
+.count:
+    test ax, ax
+    js asm_invalid
+    mov cx, ax
+    xor ax, ax
+    mov bp, U(asm_byte)
+    jmp asm_repeat_data
+
 asm_native_align:
     mov al, 0x90
     jmp asm_align_bytes
@@ -1757,6 +1784,7 @@ asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_na
                     dw U(pattern_jmp), U(asm_native_jmp), U(pattern_call), U(asm_native_call)
                     dw U(native_jcxz), U(asm_native_jcxz)
                     dw U(native_times), U(asm_native_times)
+                    dw U(native_resb), U(asm_native_resb), U(native_resw), U(asm_native_resw), U(native_resd), U(asm_native_resd)
                     dw U(native_align), U(asm_native_align), U(native_alignb), U(asm_native_alignb)
                     dw U(native_sldt), U(asm_native_sldt), U(native_str), U(asm_native_str)
                     dw U(native_lldt), U(asm_native_lldt), U(native_ltr), U(asm_native_ltr)
@@ -1789,6 +1817,9 @@ native_int db "int ",0
 native_loop db "loop ",0
 native_org db "org ",0
 native_times db "times ",0
+native_resb db "resb ",0
+native_resw db "resw ",0
+native_resd db "resd ",0
 native_align db "align ",0
 native_alignb db "alignb ",0
 native_sldt db "sldt ",0

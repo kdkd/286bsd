@@ -2451,6 +2451,8 @@ async function checkRawAssembler(serial) {
     'bits 16', 'cpu 286', 'org 0x100',
     '%define ALIGNMENT 8', 'db 1', 'align ALIGNMENT', 'db 2', 'align 4, db 0xa5',
     'db 3', 'alignb 4', 'db 4', 'align (ALIGNMENT << 1), nop', 'align 1',
+    'slots equ 3', 'dw storage_end', 'resb slots + 1', 'resw (slots - 1)',
+    'resd 1', 'resb 0', 'storage_end:',
     'times 2 dw 0xa55a', 'times 3 db 0xff', 'mov ax, es',
     'sldt dx', 'str [bp+si+127]', 'lldt word [0x1234]', 'ltr di', 'verr bx', 'verw [si-129]',
     'sgdt [bx+di]', 'sidt [0x2345]', 'lgdt [bp]', 'lidt [bp+2]',
@@ -2482,6 +2484,7 @@ async function checkRawAssembler(serial) {
   const badOpcodes = ['shl ss, 1', 'shr dx, al', 'shl ax, 256', 'bits 32', 'cpu 386',
     'sgdt ax', 'smsw al', 'lldt byte [si]', 'verr ds', 'lar ax, bl', 'lsl [bp], ax',
     'align 0', 'align 6', 'org 0x101\nalign 8', 'align 8, db 256', 'alignb 8, db 0',
+    'resb -1', 'resw 16384', 'resd 16384',
     'mov ax, [fs:si]', 'mov ax, [es:]', 'mov ax, [ss:es:di]',
     'mov byte [si], 256', 'add byte [si], -129', 'cmp word [bp], al', 'xchg byte [si], 3',
     'jmp short distant\ntimes 128 db 0\ndistant:'];
@@ -2503,7 +2506,8 @@ async function checkRawAssembler(serial) {
   writeFileSync(source, 'times ' + (maxFileBytes + 1) + ' db 0x5a\n');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'raw-oversize.s', source]);
   const streamedSource = ['org 0x400', 'dw trailer', 'times 511 - ($ - $$) db 0x5a',
-    'dw 0x1234', 'align 1024, db 0x5a', 'incbin "PAYLOAD"', 'times ' + (maxFileBytes - 1) + ' - ($ - $$) db 0x74',
+    'dw 0x1234', 'align 1024, db 0x5a', 'incbin "PAYLOAD"', 'resd 1025',
+    'times ' + (maxFileBytes - 1) + ' - ($ - $$) db 0x74',
     'trailer:', 'db 0xa7', ''].join('\n');
   writeFileSync(source, streamedSource.replace('PAYLOAD', payload));
   execFileSync('nasm', ['-f', 'bin', '-o', expected, source]);
@@ -2679,7 +2683,11 @@ async function checkAssemblerConditionals(serial) {
   const sources = new Map([
     ['conditional.s', [
       '%define\tDEBUG', '%define STATUS 1', 'entry:', '%ifdef DEBUG',
-      '%include "conditional.inc"', '%else', 'invalid instruction', '%endif',
+      '%include "conditional.inc"', '%elifdef DEBUG', 'invalid taken branch', '%endif',
+      '%ifndef DEBUG', 'invalid first branch', '%elifdef DEBUG', 'nop',
+      '%elifndef ABSENT', 'invalid already selected branch', '%endif',
+      '%ifdef ABSENT', 'invalid first branch', '%elifdef ABSENT', 'invalid undefined branch',
+      '%elifndef ABSENT', 'nop', '%else', 'invalid fallback', '%endif',
       ...Array(16).fill('%ifdef DEBUG'),
       'mov ax, STATUS+1', ...Array(16).fill('%endif'),
       'ret', '%ifndef SKIP', 'dw STATUS', '%endif', '',
@@ -2692,6 +2700,7 @@ async function checkAssemblerConditionals(serial) {
     ].join('\n')],
     ['pp-unclosed.s', 'ret\n%ifndef SKIP\ndb 42\n'],
     ['pp-double-else.s', '%ifdef SKIP\n%else\nret\n%else\n%endif\n'],
+    ['pp-bad-elif.s', '%ifdef SKIP\n%else\nret\n%elifdef SKIP\n%endif\n'],
     ['pp-bad-name.s', '%define 9oops 1\nret\n'],
     ['pp-over-nest.s', '%ifndef SKIP\n'.repeat(17) + 'ret\n' + '%endif\n'.repeat(17)],
     ['pp-over-def.s', Array.from({ length: 16 }, (_, i) => '%define FLAG' + i + '\n').join('') + 'ret\n'],

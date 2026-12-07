@@ -133,6 +133,13 @@ asm_pp_ifdef:
 asm_pp_ifndef:
     mov dx, 1
 asm_pp_if:
+    call asm_pp_test_defined
+    jc .done
+    jmp asm_pp_enter
+.done:
+    ret
+
+asm_pp_test_defined:
     push dx
     call asm_pp_name
     jc .error
@@ -145,7 +152,7 @@ asm_pp_if:
     not ax
     and al, 1
     xor al, dl
-    jmp asm_pp_enter
+    ret
 .error:
     pop dx
     jmp asm_invalid
@@ -174,13 +181,23 @@ asm_pp_enter:
     ret
 
 asm_pp_elif:
+    mov bx, U(asm_pp_expression)
+    jmp asm_pp_elif_test
+asm_pp_elifdef:
+    xor dx, dx
+    jmp asm_pp_elif_defined
+asm_pp_elifndef:
+    mov dx, 1
+asm_pp_elif_defined:
+    mov bx, U(asm_pp_test_defined)
+asm_pp_elif_test:
     cmp byte [U(asm_pp_depth)], 0
     je asm_invalid
     test byte [ds:bp], ASM_PP_ELSE
     jnz asm_invalid
     test byte [ds:bp], ASM_PP_OUTER | ASM_PP_TAKEN
     jnz .skip
-    call asm_pp_expression
+    call bx
     jc .done
     call asm_pp_branch
     mov [ds:bp], al
@@ -644,6 +661,7 @@ asm_pp_find:
 
 asm_pp_directives dw U(asm_pp_word_ifdef), U(asm_pp_ifdef), U(asm_pp_word_ifndef), U(asm_pp_ifndef)
                   dw U(asm_pp_word_if), U(asm_pp_if_number), U(asm_pp_word_elif), U(asm_pp_elif)
+                  dw U(asm_pp_word_elifdef), U(asm_pp_elifdef), U(asm_pp_word_elifndef), U(asm_pp_elifndef)
                   dw U(asm_pp_word_else), U(asm_pp_else), U(asm_pp_word_endif), U(asm_pp_endif)
                   dw U(asm_pp_word_define), U(asm_pp_define), U(asm_pp_word_assign), U(asm_pp_assign)
                   dw U(asm_pp_word_undef), U(asm_pp_undef)
@@ -652,6 +670,8 @@ asm_pp_word_ifdef db "%ifdef",0
 asm_pp_word_ifndef db "%ifndef",0
 asm_pp_word_if db "%if",0
 asm_pp_word_elif db "%elif",0
+asm_pp_word_elifdef db "%elifdef",0
+asm_pp_word_elifndef db "%elifndef",0
 asm_pp_word_else db "%else",0
 asm_pp_word_endif db "%endif",0
 asm_pp_word_define db "%define",0
