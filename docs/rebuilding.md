@@ -203,8 +203,8 @@ sh /usr/src/ports/install-workstation.sh
 sh /usr/src/ports/install-server.sh
 ```
 
-The workstation installer builds twenty ports. The server installer
-builds twelve. They also work on a fresh writable CF image with spool
+The workstation installer builds twenty-one ports. The server installer
+builds thirteen. They also work on a fresh writable CF image with spool
 subdirectories. Use `export PATH=/spool/bin` to run the tools by name.
 The `cal`
 port accepts a numeric month and a four-digit Gregorian year from 1800.
@@ -258,3 +258,9 @@ to inspect a version 3 Z-machine story and verify its checksum directly
 from the CF card. Both packaged CF images install it.
 [Z-machine header format](https://www.inform-fiction.org/zmachine/standards/z1point1/sect11.html)
 [Z-machine checksum](https://www.inform-fiction.org/zmachine/standards/z1point1/sect15.html#verify)
+
+`zrun` executes the text and control instructions used by the bundled
+`midnight.z3` demonstration. On a packaged image, run
+`/spool/bin/zrun /spool/midnight.z3`. The archive also includes
+`build/MIDNIGHT.Z3` for copying to a DOS disk.
+[Z-machine text encoding](https://www.inform-fiction.org/zmachine/standards/z1point1/sect03.html)

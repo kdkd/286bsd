@@ -2,6 +2,7 @@
 
 On a packaged CF image, run /spool/bin/arithmetic to play over Telnet.
 See man 6 arithmetic for the rules and options.
+Run /spool/bin/zrun /spool/midnight.z3 for a Z-machine demonstration.
 
 Use help and ls /usr/bin to browse the installed commands. The source
 mount includes historical FreeBSD tools under /usr/src/freebsd-2.2.8.

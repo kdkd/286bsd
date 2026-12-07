@@ -1,0 +1,19 @@
+ZRUN(1)  286BSD General Commands
+
+NAME
+    zrun - execute version 3 Z-machine text demonstrations
+
+SYNOPSIS
+    zrun STORY
+
+DESCRIPTION
+    The current runner executes print, print_addr, print_paddr,
+    new_line, jump, nop and quit. It decodes the version 3 alphabets,
+    abbreviations and printable ASCII ZSCII escapes.
+
+    The bundled midnight.z3 demonstration runs on the console and
+    over Telnet. Run /spool/bin/zrun /spool/midnight.z3.
+    Other stories must use the supported instructions.
+
+SEE ALSO
+    zinfo(1)

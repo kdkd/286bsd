@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { sectorBytes, shellLba, spoolLba } from './cf-layout.mjs';
+import { makeZStory, storyTitle, storyLine } from './z-story.mjs';
 
 const [, , freedos, qemu = 'qemu-system-i386', network = '0'] = process.argv;
 assert.ok(freedos, 'Pass the FreeDOS boot floppy image');
@@ -261,20 +262,11 @@ try {
     'puts("32-bit seek verified"); return 0;',
     '}',
   ]);
-  const storySize = 0x16020;
-  const story = Buffer.alloc(storySize);
-  for (let index = 64; index < story.length; index++) story[index] = (index * 13) & 255;
-  const checksum = story.subarray(64).reduce((total, value) => (total + value) & 65535, 0);
-  story[0] = 3;
-  story.writeUInt16BE(42, 2);
-  story.writeUInt16BE(0x4000, 4);
-  story.writeUInt16BE(0x4100, 6);
-  story.writeUInt16BE(0x0210, 8);
-  story.writeUInt16BE(0x3800, 14);
-  story.write('261207', 18, 'ascii');
-  story.writeUInt16BE(storySize / 2, 26);
-  story.writeUInt16BE(checksum, 28);
+  const story = makeZStory(true);
+  const storySize = story.length;
+  const checksum = story.readUInt16BE(28);
   const corrupted = Buffer.from(story);
+  corrupted[story.readUInt16BE(6)] = 0xb0;
   corrupted[storySize - 1] ^= 1;
   const stories = [['STORY.Z3', story], ['BAD.Z3', corrupted], ['SHORT.Z3', story.subarray(0, 80)]]
     .map(([name, bytes]) => {
@@ -319,6 +311,12 @@ try {
     await commandLine('echo $?', '\r\n1\r\n');
     await commandLine('/spool/demo/zinfo /dos/SHORT.Z3', 'zinfo: truncated or unreadable story');
     await commandLine('echo $?', '\r\n1\r\n');
+    await commandLine('cc -o /spool/demo/zrun /usr/src/ports/games/zrun.c', 'cc: wrote /spool/demo/zrun');
+    const played = await commandLine('/spool/demo/zrun /dos/STORY.Z3', prompt);
+    assert.ok(played.includes('\r\n' + storyTitle + '\r\n' + storyLine + '\r\n'), played);
+    await commandLine('echo $?', '\r\n0\r\n');
+    await commandLine('/spool/demo/zrun /dos/BAD.Z3', 'zrun: unsupported opcode 176');
+    await commandLine('echo $?', '\r\n1\r\n');
     await commandLine('cd /dos', prompt);
     await commandLine('as -o /spool/demo/cfasm CFDEMO.S', 'as: wrote /spool/demo/cfasm');
     await commandLine('cd /root', prompt);
@@ -356,6 +354,7 @@ try {
   console.log('Passed: the native assembler follows FAT16 source includes and keeps the executable on the BSD filesystem after reboot.');
   console.log('Passed: native 32-bit seek crosses 64 KiB on FAT16, shares offsets through dup, and preserves the offset on failure.');
   console.log('Passed: zinfo verifies a 90,144-byte version 3 story on DOS CF and detects damage or truncation.');
+  console.log('Passed: zrun executes an original story with a jump, ZSCII escape, and packed text and abbreviation beyond 64 KiB.');
   if (net) console.log('Passed: NE2000 HTTP serves the CF page before and after reboot.');
   if (!net) await checkDosReclaim(constrained);
   baseline.setLink(baseline.chain[0], baseline.chain[0]);

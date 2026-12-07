@@ -9,6 +9,7 @@ import { checkDescriptors, checkFileStatus, checkForLoops, checkLocalArrays, che
 import { checkLoginProfile, checkNativeTerminal } from './terminal-test.mjs';
 import { checkSeek } from './seek-test.mjs';
 import { tftpClientTest } from './tftp-client-test.mjs';
+import { storyTitle, storyLine } from './z-story.mjs';
 
 const [, , emulator = 'qemu-system-i386', image = 'build/boot-test.img'] = process.argv;
 const cfDisk = process.env.BSD286_CF;
@@ -1839,7 +1840,16 @@ async function runTests() {
     await command('./hello', '\r\nHello from the guest home.\r\n', guest);
     await command('rm hello', 'at286% ', guest);
     console.log('Passed: all Telnet accounts have home notes and guest compiles its bundled example.');
-    if (cfBoot && process.env.BSD286_CF_DIRS === '1') await checkArithmetic();
+    if (cfBoot && process.env.BSD286_CF_DIRS === '1') {
+      await checkArithmetic();
+      await command('test -f /spool/midnight.z3', 'at286% ', games);
+      const hasStory = await command('echo $?', 'at286% ', games);
+      if (hasStory.includes('\r\n0\r\n')) {
+        const displayed = await command('/spool/bin/zrun /spool/midnight.z3', storyLine, games);
+        assert.ok(displayed.includes('\r\n' + storyTitle + '\r\n'), displayed);
+        console.log('Passed: the games account runs the packaged Z-machine story over Telnet.');
+      }
+    }
     await checkWorkingDirectory(command);
     await checkLocalArrays(command);
     await checkForLoops(command);

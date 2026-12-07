@@ -40,7 +40,7 @@ const splitOnlyFiles = new Set(['/usr/include/ctype.h', '/usr/include/sys/time.h
   '/usr/share/man/man1/man.1',
   '/usr/share/man/man1/md5.1', '/usr/share/man/man1/nc.1',
   '/usr/share/man/man1/syslogd.1', '/usr/share/man/man1/telnet.1', '/usr/share/man/man1/test.1',
-  '/usr/share/man/man1/vi.1', '/usr/share/man/man1/zinfo.1']);
+  '/usr/share/man/man1/vi.1', '/usr/share/man/man1/zinfo.1', '/usr/share/man/man1/zrun.1']);
 
 function readTree(diskPath, guestPath) {
   if (rom && (guestPath === '/usr/share/man/man1' || splitManDirectories.has(guestPath) ||
