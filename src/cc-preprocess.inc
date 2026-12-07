@@ -1,3 +1,5 @@
+%define CC_PP_COMPARE 0x80
+
 ; Filter complete source lines in place. Keep line breaks for diagnostics.
 cc_preprocess_lines:
     xor ax, ax
@@ -212,7 +214,8 @@ cc_pp_branch_allowed:
 ; Return zero in DL when the complete condition is true.
 cc_pp_expression:
     mov byte [U(cc_pp_expr_depth)], 0
-    call cc_pp_or
+    xor cx, cx
+    call cc_pp_binary
     jc .done
     call cc_pp_end
     jc .done
@@ -223,62 +226,61 @@ cc_pp_expression:
 .done:
     ret
 
-cc_pp_or:
-    call cc_pp_and
-.next:
-    jc .done
-    call skip_spaces
-    cmp word [si], '||'
-    jne .end
-    add si, 2
-    push ax
-    call cc_pp_and
-    pop bx
-    jc .done
-    or ax, bx
-    call cc_pp_truth
-    jmp .next
-.end:
-    clc
-.done:
-    ret
-
-cc_pp_and:
-    call cc_pp_compare
-.next:
-    jc .done
-    call skip_spaces
-    cmp word [si], '&&'
-    jne .end
-    add si, 2
-    push ax
-    call cc_pp_compare
-    pop bx
-    jc .done
-    test bx, bx
-    jnz .normalize
-    xor ax, ax
-.normalize:
-    call cc_pp_truth
-    jmp .next
-.end:
-    clc
-.done:
-    ret
-
-; Comparisons use signed 16-bit values and return zero or one.
-cc_pp_compare:
+; CL is the minimum precedence. CH suppresses evaluation when a logical
+; operator has already determined its result. The RHS is still parsed.
+cc_pp_binary:
+    push cx
     call cc_pp_unary
+    pop cx
     jc .done
+.next:
     push ax
-    mov bx, U(cc_pp_relations)
+    push si
+    mov bx, U(cc_pp_infix)
     call cc_find_packed_token
-    jc .plain
+    pop dx
+    jc .end
+    cmp ah, cl
+    jb .end
+    pop bx
+    push cx
+    push bx
     push ax
-    call cc_pp_unary
+    mov cl, ah
+    inc cl
+    cmp al, CC_PP_LOG_AND
+    ja .rhs
+    jb .or_rhs
+    test bx, bx
+    jnz .rhs
+    jmp .short_circuit
+.or_rhs:
+    test bx, bx
+    jz .rhs
+.short_circuit:
+    mov ch, 1
+.rhs:
+    mov di, U(cc_pp_binary)
+    call cc_pp_descend
     pop dx
     pop bx
+    pop cx
     jc .done
+    test ch, ch
+    jnz .next
+    test dl, CC_PP_COMPARE
+    jnz .compare
+    xor dh, dh
+    mov di, dx
+    jmp word [U(cc_pp_operations)+di]
+.end:
+    mov si, dx
+    pop ax
+    clc
+.done:
+    ret
+
+.compare:
     cmp bx, ax
     mov ax, 2
     je .selected
@@ -287,19 +289,84 @@ cc_pp_compare:
     mov al, 4
 .selected:
     and ax, dx
-    jmp cc_pp_truth
-.plain:
-    pop ax
-    clc
-.done:
-    ret
+.truth:
+    call cc_pp_truth
+    jmp .next
+.logical_or:
+    or ax, bx
+    jmp .truth
+.logical_and:
+    test bx, bx
+    jnz .truth
+    xor ax, ax
+    jmp .next
+.or:
+    or ax, bx
+    jmp .next
+.xor:
+    xor ax, bx
+    jmp .next
+.and:
+    and ax, bx
+    jmp .next
+.add:
+    add ax, bx
+    jmp .applied
+.subtract:
+    sub bx, ax
+    mov ax, bx
+    jmp .applied
+.multiply:
+    imul bx
+    jmp .applied
+.divide:
+    test ax, ax
+    jz cc_pp_unary.bad
+    cmp ax, -1
+    jne .quotient
+    cmp bx, -32768
+    je cc_pp_unary.bad
+.quotient:
+    xchg ax, bx
+    push dx
+    cwd
+    idiv bx
+    mov bx, dx
+    pop dx
+    cmp dl, CC_PP_REM
+    jne .applied
+    mov ax, bx
+    jmp .applied
+.shift:
+    cmp ax, 16
+    jae cc_pp_unary.bad
+    push cx
+    mov cl, al
+    mov ax, bx
+    cmp dl, CC_PP_SHR
+    je .right
+    shl ax, cl
+    jmp .shifted
+.right:
+    sar ax, cl
+.shifted:
+    pop cx
+.applied:
+    jmp .next
 
 cc_pp_unary:
     call skip_spaces
-    cmp byte [si], '!'
-    je .negate
-    cmp byte [si], '('
-    je .group
+    mov al, [si]
+    cmp al, '!'
+    je .nested
+    cmp al, '('
+    je .nested
+    cmp al, '+'
+    je .nested
+    cmp al, '-'
+    je .nested
+    cmp al, '~'
+    je .nested
     mov bx, U(cc_pp_defined)
     call cc_token
     jnc .defined
@@ -314,18 +381,37 @@ cc_pp_unary:
     jnc .bad                     ; A defined string is not a number.
     xor ax, ax                   ; An undefined identifier is zero.
     ret
-.negate:
-    mov bx, U(cc_pp_unary)
-    call cc_pp_nested
+.nested:
+    inc si
+    push ax
+    mov di, U(cc_pp_unary)
+    cmp al, '('
+    jne .apply
+    xor cl, cl
+    mov di, U(cc_pp_binary)
+.apply:
+    call cc_pp_descend
+    pop dx
     jc .done
+    cmp dl, '('
+    je cc_pp_close_paren
+    cmp dl, '+'
+    je .done
+    cmp dl, '-'
+    je .negative
+    cmp dl, '~'
+    je .complement
     call cc_pp_truth
     xor ax, 1
     ret
-.group:
-    mov bx, U(cc_pp_or)
-    call cc_pp_nested
-    jc .done
-    jmp cc_pp_close_paren
+.negative:
+    neg ax
+.complement_done:
+    clc
+    ret
+.complement:
+    not ax
+    jmp .complement_done
 .defined:
     xor dx, dx
     call skip_spaces
@@ -349,12 +435,11 @@ cc_pp_unary:
 .done:
     ret
 
-cc_pp_nested:
+cc_pp_descend:
     cmp byte [U(cc_pp_expr_depth)], 12
     jae cc_pp_unary.bad
     inc byte [U(cc_pp_expr_depth)]
-    inc si
-    call bx
+    call di
     dec byte [U(cc_pp_expr_depth)]
     ret
 
@@ -374,13 +459,42 @@ cc_pp_truth:
 .done:
     ret
 
-cc_pp_relations:
-    cc_table_entry "==", 2
-    cc_table_entry "!=", 5
-    cc_table_entry "<=", 3
-    cc_table_entry ">=", 6
-    cc_table_entry "<", 1
-    cc_table_entry ">", 4
+%macro cc_pp_slot 2
+%1 equ $-cc_pp_operations
+    dw U(cc_pp_binary.%2)
+%endmacro
+cc_pp_operations:
+    cc_pp_slot CC_PP_LOG_OR, logical_or
+    cc_pp_slot CC_PP_LOG_AND, logical_and
+    cc_pp_slot CC_PP_OR, or
+    cc_pp_slot CC_PP_XOR, xor
+    cc_pp_slot CC_PP_AND, and
+    cc_pp_slot CC_PP_ADD, add
+    cc_pp_slot CC_PP_SUB, subtract
+    cc_pp_slot CC_PP_MUL, multiply
+    cc_pp_slot CC_PP_DIV, divide
+    cc_pp_slot CC_PP_SHL, shift
+    cc_pp_slot CC_PP_SHR, shift
+    cc_pp_slot CC_PP_REM, divide
+cc_pp_infix:
+    cc_table_entry "||", (1 << 8) | CC_PP_LOG_OR
+    cc_table_entry "&&", (2 << 8) | CC_PP_LOG_AND
+    cc_table_entry "|",  (3 << 8) | CC_PP_OR
+    cc_table_entry "^",  (4 << 8) | CC_PP_XOR
+    cc_table_entry "&",  (5 << 8) | CC_PP_AND
+    cc_table_entry "==", (6 << 8) | CC_PP_COMPARE | 2
+    cc_table_entry "!=", (6 << 8) | CC_PP_COMPARE | 5
+    cc_table_entry "<<", (8 << 8) | CC_PP_SHL
+    cc_table_entry ">>", (8 << 8) | CC_PP_SHR
+    cc_table_entry "<=", (7 << 8) | CC_PP_COMPARE | 3
+    cc_table_entry ">=", (7 << 8) | CC_PP_COMPARE | 6
+    cc_table_entry "<",  (7 << 8) | CC_PP_COMPARE | 1
+    cc_table_entry ">",  (7 << 8) | CC_PP_COMPARE | 4
+    cc_table_entry "+",  (9 << 8) | CC_PP_ADD
+    cc_table_entry "-",  (9 << 8) | CC_PP_SUB
+    cc_table_entry "*",  (10 << 8) | CC_PP_MUL
+    cc_table_entry "/",  (10 << 8) | CC_PP_DIV
+    cc_table_entry "%",  (10 << 8) | CC_PP_REM
     db 0
 
 ; Toggle the condition when the identifier is undefined. lint is supplied
