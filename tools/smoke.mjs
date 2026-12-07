@@ -23,6 +23,7 @@ const testSyslog = process.env.BSD286_TEST_SYSLOG;
 const testTcpConnect = process.env.BSD286_TEST_TCP_CONNECT === '1';
 const testFetch = process.env.BSD286_TEST_FETCH;
 const testFtpGet = process.env.BSD286_TEST_FTPGET;
+const testFinger = process.env.BSD286_TEST_FINGER === '1';
 const testPoll = process.env.BSD286_TEST_POLL === '1';
 const testNc = process.env.BSD286_TEST_NC;
 const testTelnetClient = process.env.BSD286_TEST_TELNET_CLIENT;
@@ -83,8 +84,10 @@ const fetchBody = Buffer.from(Array.from({ length: 2051 }, (_, i) => i * 71 & 25
 const fetchLarge = Buffer.from(Array.from({ length: 65540 }, (_, i) => 33 + i % 90));
 const ftpGetPort = 46021;
 const ftpGetData = 46212;
-const ftpGetPeers = new Map();
-const ftpGetConnections = new Map();
+const fingerServicePort = 79;
+const fingerTestPort = 49079;
+const outboundPeers = new Map();
+const outboundConnections = new Map();
 const ncPort = 47000;
 const ncSessions = new Map();
 const ncBody = Buffer.from(Array.from({ length: 1537 }, (_, i) => i % 253));
@@ -186,7 +189,7 @@ function readFrame(frame) {
       const source = Buffer.from(packet.subarray(24, 28));
       const target = Buffer.from(packet.subarray(14, 18));
       assert.ok(source.equals(clientIp) || (testDhcpLease && source.equals(secondDhcpServer)) ||
-        ((testFetch || testFtpGet || testTelnetClient || testTraceroute) && source.equals(resolverIp)) ||
+        ((testFetch || testFtpGet || testFinger || testTelnetClient || testTraceroute) && source.equals(resolverIp)) ||
         (testNetmask && source.equals(subnetPeer)), 'unexpected ARP destination: ' + [...source].join('.'));
       if (testNetmask) subnetArp.push(source);
       if (testUdpSocket) nativeUdpArp++;
@@ -248,8 +251,9 @@ function readFrame(frame) {
     readFetchPeer(segment);
     return;
   }
-  if (testFtpGet && (port === ftpGetPort || port === ftpGetData)) {
-    readFtpGetPeer(segment, port);
+  if ((testFtpGet && (port === ftpGetPort || port === ftpGetData)) ||
+      (testFinger && (port === fingerServicePort || port === fingerTestPort))) {
+    readOutboundPeer(segment, port);
     return;
   }
   if (testNc && port === ncPort) {
@@ -446,25 +450,25 @@ function readFetchPeer(segment) {
   } else if (payload.length) tcp(peer, 16);
 }
 
-function readFtpGetPeer(segment, port) {
+function readOutboundPeer(segment, port) {
   const from = segment.readUInt16BE(0);
   const sequence = segment.readUInt32BE(4);
   const flags = segment[13];
   const tuple = `${port}:${from}`;
   if (flags === 2) {
-    const existing = ftpGetConnections.get(tuple);
+    const existing = outboundConnections.get(tuple);
     if (existing) {
       if (existing.window === undefined) tcp({ ...existing, sequence: existing.sequence - 1 }, 18);
       return;
     }
     const peer = newClient(port, from);
     peer.guestSequence = sequence + 1;
-    ftpGetConnections.set(tuple, peer);
-    ftpGetPeers.set(port, peer);
+    outboundConnections.set(tuple, peer);
+    outboundPeers.set(port, peer);
     tcp(peer, 18);
     return;
   }
-  const peer = ftpGetConnections.get(tuple);
+  const peer = outboundConnections.get(tuple);
   if (!peer) return;
   peer.acknowledged = segment.readUInt32BE(8);
   peer.window = segment.readUInt16BE(14);
@@ -674,7 +678,7 @@ function readDnsQuery(frame, udp) {
   const wanted = Buffer.from([4, ...Buffer.from('host'), 4, ...Buffer.from('test'), 0, 0, 1, 0, 1]);
   const isKnown = query.subarray(12).equals(wanted);
   let nativeName;
-  if (testFetch || testFtpGet || testTelnetClient || testTraceroute) {
+  if (testFetch || testFtpGet || testFinger || testTelnetClient || testTraceroute) {
     for (const label of ['archive', 'mirror', 'loop', 'missing', 'waiting']) {
       const wireName = Buffer.from([label.length, ...Buffer.from(label), 4, ...Buffer.from('test'), 0, 0, 1, 0, 1]);
       if (query.subarray(12).equals(wireName)) nativeName = label + '.test';
@@ -1688,6 +1692,42 @@ async function checkFetch() {
   console.log('Passed: fetch resolved compressed aliases, downloaded exact bodies past 64 KiB, and rejected DNS loops, truncation, and length overflow.');
 }
 
+async function checkFinger() {
+  assert.ok(cfBoot && splitShell, 'finger testing needs the disk-loaded server');
+  await waitFor('local shell', () => serial.endsWith('at286% '), 9000);
+  const net = await consoleCommand('ifconfig ne0', 'ether');
+  guestMac = Buffer.from(net.match(/ether ([0-9a-f:]+)/)[1].replaceAll(':', ''), 'hex');
+  async function query(args, port, request, chunks, answer) {
+    const start = serial.length;
+    qemu.stdin.write('finger ' + args + ' > /spool/finger-reply\r');
+    await waitFor('Finger request', () => outboundPeers.get(port)?.terminal.endsWith('\r\n'));
+    const peer = outboundPeers.get(port);
+    assert.equal(peer.terminal, request);
+    for (const [index, chunk] of chunks.entries()) {
+      await waitFor('Finger receive window', () => peer.window >= chunk.length && peer.acknowledged === peer.sequence);
+      const final = index === chunks.length - 1;
+      peer.sentFin = final;
+      tcp(peer, final ? 25 : 24, chunk);
+    }
+    await waitFor('Finger query completion', () => peer.finished && serial.slice(start).endsWith('at286% '));
+    await consoleCommand('echo $?', '\r\n0\r\n');
+    const encoded = await consoleCommand('uuencode /spool/finger-reply FINGER', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(encoded, 'FINGER'), answer);
+  }
+
+  const header = Buffer.from('Login: games\tName: Games Account\r\n');
+  const body = Buffer.from('Playing at the console.\r\n'.repeat(20));
+  await query('-l games@10.0.2.2', fingerServicePort, '/W games\r\n',
+    [header, body, Buffer.from([27, 155, 13, 10])],
+    Buffer.concat([header, body, Buffer.from('??\r\n')]));
+  const users = Buffer.from('games\r\nguest\r\n');
+  await query('-ls @Archive.Test:' + fingerTestPort, fingerTestPort, '\r\n', [users], users);
+  assert.ok(nativeDnsNames.includes('archive.test'));
+  await consoleCommand('finger guest@10.0.2.2:65536', 'usage: finger');
+  await consoleCommand('echo $?', '\r\n2\r\n');
+  console.log('Passed: finger sends exact named and empty requests, resolves IPv4 names, and streams printable replies.');
+}
+
 async function checkFtpGet() {
   assert.ok(cfBoot && splitShell, 'ftpget testing needs the disk-loaded server');
   await waitFor('local shell', () => serial.endsWith('at286% '), 9000);
@@ -1700,11 +1740,11 @@ async function checkFtpGet() {
     await consoleCommand('cc -o /spool/bin/ftp /usr/src/ports/extra/ftpget.c', 'cc: wrote /spool/bin/ftp');
   }
   async function connectFtp(command) {
-    ftpGetPeers.clear();
+    outboundPeers.clear();
     const start = serial.length;
     qemu.stdin.write(command + '\r');
-    await waitFor('FTP control handshake', () => ftpGetPeers.get(ftpGetPort)?.window > 0);
-    const control = ftpGetPeers.get(ftpGetPort);
+    await waitFor('FTP control handshake', () => outboundPeers.get(ftpGetPort)?.window > 0);
+    const control = outboundPeers.get(ftpGetPort);
     tcp(control, 24, Buffer.from('220-Welcome to the FTP test\r\n'));
     await waitFor('FTP greeting acknowledgement', () => control.acknowledged === control.sequence);
     tcp(control, 24, Buffer.from('note about the transfer\r\n220 Service ready\r\n'));
@@ -1716,8 +1756,8 @@ async function checkFtpGet() {
     await reply('PASS anonymous@', '230 Logged in');
     await reply('TYPE I', '200 Binary mode');
     await reply('PASV', '227 Entering Passive Mode (192,0,2,42,180,132)');
-    await waitFor('separate FTP data handshake', () => ftpGetPeers.get(ftpGetData)?.window > 0);
-    const data = ftpGetPeers.get(ftpGetData);
+    await waitFor('separate FTP data handshake', () => outboundPeers.get(ftpGetData)?.window > 0);
+    const data = outboundPeers.get(ftpGetData);
     assert.notEqual(data.serverPort, control.serverPort);
     return { start, control, data, reply };
   }
@@ -2783,6 +2823,7 @@ try {
   else if (testSyslog) await checkSyslog();
   else if (testTcpConnect) await checkNativeTcp();
   else if (testFetch) await checkFetch();
+  else if (testFinger) await checkFinger();
   else if (testFtpGet) await checkFtpGet();
   else if (testPoll) await checkPoll();
   else if (testNc) await checkNc();

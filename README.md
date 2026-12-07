@@ -1,4 +1,4 @@
-# 286BSD 3.23
+# 286BSD 3.24
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -128,6 +128,11 @@ For an outbound session from the disk-loaded server, run `telnet HOST` or
 `telnet HOST PORT`. The client resolves IPv4 names and negotiates ECHO and
 SUPPRESS-GO-AHEAD. Press Ctrl-] for the `telnet>` prompt, then type `quit`
 or press Return to resume. [Telnet protocol, RFC 854](https://www.rfc-editor.org/rfc/rfc854.html)
+
+Run `finger USER@HOST` on the server image to query a remote Finger service.
+Use `finger @HOST` to list remote users, `-l` to request more detail, or
+append `:PORT` to the host to select a different TCP port.
+[Finger protocol, RFC 1288](https://www.rfc-editor.org/rfc/rfc1288.html)
 
 Run `traceroute HOST` on the server to trace IPv4 hops using ICMP echo probes.
 Use `-m HOPS` to change the 30-hop limit or `-q PROBES` to send one to three
