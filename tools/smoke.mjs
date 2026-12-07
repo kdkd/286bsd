@@ -2437,6 +2437,10 @@ async function runTests() {
     await command('echo "$? [$PREFIX] [$ANSWER]"', '\r\n0 [ready] [from Telnet]\r\n');
     await command('read -t 1 -p "Wait? " ANSWER', '\r\nWait? \r\nat286% ');
     await command('echo "$? [$ANSWER]"', '\r\n1 [from Telnet]\r\n');
+    await command('IFS=:', 'at286% ');
+    await command("echo 'key:with spaces:and colon' | read PREFIX ANSWER", 'at286% ');
+    await command('echo "$? [$PREFIX] [$ANSWER]"', '\r\n0 [key] [with spaces:and colon]\r\n');
+    await command('unset IFS', 'at286% ');
     await command('unset ANSWER', 'at286% ');
     await command('unset PREFIX', 'at286% ');
     console.log('Passed: read splits Telnet input into fields and preserves the variable on timeout.');

@@ -98,8 +98,8 @@ overlay_command cmd_rm, 2, overlay_rm
 overlay_command cmd_rmdir, 2, overlay_rmdir
 overlay_command cmd_top, 3, overlay_top
 overlay_command make_expand_recipe, CF_BUILD_OVERLAY, overlay_make_recipe
-overlay_command cmd_test, 5, overlay_test
-overlay_command cmd_bracket, 5, overlay_bracket
+overlay_command cmd_test, CF_PAGER_OVERLAY, overlay_test
+overlay_command cmd_bracket, CF_PAGER_OVERLAY, overlay_bracket
 overlay_command cmd_export, 5, overlay_export
 overlay_command cmd_unset, 5, overlay_unset
 overlay_command cmd_shift, 5, overlay_shift

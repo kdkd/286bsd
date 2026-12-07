@@ -286,6 +286,50 @@ disk_input_operand:
 .done:
     ret
 
+; Read a complete signed 16-bit integer for test and script exit.
+shell_signed_integer:
+    xor bx, bx
+    xor di, di
+    cmp byte [si], '+'
+    je .sign
+    cmp byte [si], '-'
+    jne .start
+    inc di
+.sign:
+    inc si
+.start:
+    cmp byte [si], 0
+    je .bad
+.digit:
+    lodsb
+    sub al, '0'
+    cmp al, 9
+    ja .bad
+    cmp bx, 3276
+    ja .bad
+    xor ah, ah
+    imul bx, bx, 10
+    add bx, ax
+    cmp bx, 0x7fff
+    jbe .next
+    cmp bx, 0x8000
+    jne .bad
+    test di, di
+    jz .bad
+.next:
+    cmp byte [si], 0
+    jne .digit
+    mov ax, bx
+    test di, di
+    jz .done
+    neg ax
+.done:
+    clc
+    ret
+.bad:
+    stc
+    ret
+
 ; The shell handles its own standard streams before opening worker fds.
 test_terminal_descriptor:
     test ax, ax

@@ -3288,6 +3288,18 @@ async function checkShellRead(serial) {
     await command('echo "$? [$R]"', '\r\n1 [first input line]\r\n');
     await command("echo '   literal \\backslash  ' | read -r R", prompt);
     await command('echo "$? [$R]"', '\r\n0 [literal \\backslash]\r\n');
+    await command('IFS=" :"', prompt);
+    await command("echo '  first : : tail  : more : ' | read FIRST SECOND TAIL", prompt);
+    await command('echo "$? [$FIRST] [$SECOND] [$TAIL]"', '\r\n0 [first] [] [tail  : more :]\r\n');
+    await command("echo 'first : second :' | read FIRST SECOND", prompt);
+    await command('echo "$? [$FIRST] [$SECOND]"', '\r\n0 [first] [second]\r\n');
+    await command('IFS=""', prompt);
+    await command("echo ' left : right  ' | read FIRST SECOND", prompt);
+    await command('echo "$? [$FIRST] [$SECOND]"', '\r\n0 [ left : right  ] []\r\n');
+    await command('IFS=:', prompt);
+    await command("echo 'left:next:tail' | read IFS SECOND TAIL", prompt);
+    await command('echo "$? [$IFS] [$SECOND] [$TAIL]"', '\r\n0 [left] [next] [tail]\r\n');
+    await command('unset IFS', prompt);
     await command('echo -n no-newline > /tmp/read-noeol', prompt);
     await command('read R < /tmp/read-noeol', prompt);
     await command('echo "$? [$R]"', '\r\n1 [no-newline]\r\n');
@@ -3319,6 +3331,7 @@ async function checkShellRead(serial) {
   });
   writeFileSync(disk, clean);
   console.log('Passed: read assigns lines or fields from CF, pipes, and the console and handles EOF, limits, and interrupts.');
+  console.log('Passed: read honors custom and empty IFS, preserves empty fields and the final remainder, and can assign IFS itself.');
   console.log('Passed: read -t bounds the initial wait for terminal input and leaves the variable unchanged on timeout.');
 }
 
@@ -4563,6 +4576,7 @@ try {
         await command('less /etc/services', 'Command could not be loaded from CF');
         await command('echo $?', '\r\n1\r\n');
         await command('man 1 sh', 'Command could not be loaded from CF');
+        await command('test -f /etc/passwd', 'Command could not be loaded from CF');
         await command('man 1 sh | head -n 1', 'SH(1)  286BSD General Commands');
         await command('echo abc | rev', '\r\ncba\r\n');
       });
@@ -4628,8 +4642,10 @@ try {
       writeFileSync(disk, bytes);
       await withGuest(serial, async (_guest, expect, command) => {
         await expect(prompt);
-        await command('test -f /etc/passwd', 'Command could not be loaded from CF');
+        await command('read WORD', 'Command could not be loaded from CF');
         await command('echo $?', '\r\n1\r\n');
+        await command('test -f /etc/passwd', prompt);
+        await command('echo $?', '\r\n0\r\n');
         await command('grep root /etc/passwd', '\r\nroot:');
       });
       bytes[offset] ^= 1;

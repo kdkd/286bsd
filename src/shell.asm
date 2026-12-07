@@ -217,7 +217,6 @@ shell_assembler_overlay_end:
 
 section .language follows=.assembler vfollows=.text align=512 valign=512
 shell_language_overlay:
-%include "shell-test.inc"
 %include "shell-vars.inc"
 %include "substitute-parse.inc"
 %include "shell-export.inc"
@@ -247,6 +246,7 @@ section .pager follows=.build vfollows=.text align=512 valign=512
 shell_pager_overlay:
 %include "pager.inc"
 pager_data
+%include "shell-test.inc"
 shell_pager_overlay_end:
 
 section .assets follows=.pager align=1

@@ -96,7 +96,7 @@ test_unary:
     je test_yes
     jmp test_no
 .terminal:
-    call test_integer
+    call shell_signed_integer
     jc test_invalid
     jmp test_terminal_descriptor
 .character:
@@ -182,12 +182,12 @@ test_binary:
     push dx
     push bx
     mov si, [bx]
-    call test_integer
+    call shell_signed_integer
     pop bx
     jc .bad_left
     push ax
     mov si, [bx+4]
-    call test_integer
+    call shell_signed_integer
     pop bx
     pop dx
     jc test_invalid
@@ -204,49 +204,6 @@ test_binary:
 .bad_left:
     pop dx
     jmp test_invalid
-
-test_integer:
-    xor bx, bx
-    xor di, di
-    cmp byte [si], '+'
-    je .sign
-    cmp byte [si], '-'
-    jne .start
-    inc di
-.sign:
-    inc si
-.start:
-    cmp byte [si], 0
-    je .bad
-.digit:
-    lodsb
-    sub al, '0'
-    cmp al, 9
-    ja .bad
-    cmp bx, 3276
-    ja .bad
-    xor ah, ah
-    imul bx, bx, 10
-    add bx, ax
-    cmp bx, 0x7fff
-    jbe .next
-    cmp bx, 0x8000
-    jne .bad
-    test di, di
-    jz .bad
-.next:
-    cmp byte [si], 0
-    jne .digit
-    mov ax, bx
-    test di, di
-    jz .done
-    neg ax
-.done:
-    clc
-    ret
-.bad:
-    stc
-    ret
 
 test_nonempty:
     cmp byte [si], 0

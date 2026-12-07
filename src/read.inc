@@ -220,23 +220,27 @@ read_commit:
     test byte [U(read_flags)], READ_TOO_LONG
     jnz .full
     push ax
+    push di
+    call read_load_ifs
+    pop di
+    cmp di, U(var_value)
+    je .terminate
+    cmp byte [di-1], 13
+    jne .trim
+    dec di                     ; CRLF is one line ending.
 .trim:
     cmp di, U(var_value)
     je .terminate
     mov al, [di-1]
-    cmp al, 9
-    je .trim_byte
-    cmp al, 13
-    je .trim_byte
-    cmp al, ' '
+    call read_ifs_kind
+    cmp ah, 1
     jne .terminate
-.trim_byte:
     dec di
     jmp .trim
 .terminate:
     mov byte [di], 0
     mov si, U(var_value)
-    call skip_spaces
+    call read_skip_ifs_space
     mov [U(read_fields)], si
 .next_name:
     mov si, [U(read_names)]
@@ -249,17 +253,39 @@ read_commit:
     ; Reuse the start of var_value while the unassigned fields stay ahead.
 .field_byte:
     lodsb
-    cmp al, ' '
-    jbe .field_end
+    test al, al
+    jz .field_end
+    call read_ifs_kind
+    test ah, ah
+    jnz .field_end
     stosb
     jmp .field_byte
 .field_end:
     dec si
-    call skip_spaces
+    call read_skip_separator
     mov [U(read_fields)], si
     mov byte [di], 0
     jmp .store
 .last_name:
+    push si
+.last_byte:
+    mov al, [si]
+    test al, al
+    jz .last_copy
+    call read_ifs_kind
+    test ah, ah
+    jnz .last_separator
+    inc si
+    jmp .last_byte
+.last_separator:
+    mov dx, si
+    call read_skip_separator
+    cmp byte [si], 0
+    jne .last_copy
+    mov bx, dx
+    mov byte [bx], 0            ; A single trailing separator adds no field.
+.last_copy:
+    pop si
     call copy_string
 .store:
     mov byte [U(var_export)], 0
@@ -278,6 +304,59 @@ read_commit:
     mov ax, 1
     ret
 
+; Copy IFS before assigning any names, since assignments move variable records.
+; var_input is the previous expansion's scratch and is idle during read.
+read_load_ifs:
+    mov word [U(var_name)], 'IF'
+    mov word [U(var_name)+2], 'S'
+    call shell_find_var
+    mov si, U(read_default_ifs)
+    jc .copy
+    lea si, [bx+6]              ; Record header followed by "IFS" and NUL.
+.copy:
+    mov di, U(var_input)
+    jmp copy_string
+
+; AH is zero for an ordinary byte, one for IFS whitespace, and two for
+; any other IFS separator. Each nonwhitespace separator can end an empty field.
+read_ifs_kind:
+    xor ah, ah
+    push di
+    mov di, U(var_input)
+.next:
+    cmp byte [di], 0
+    je .done
+    cmp [di], al
+    je .match
+    inc di
+    jmp .next
+.match:
+    inc ah
+    cmp al, ' '
+    je .done
+    cmp al, 9
+    je .done
+    inc ah
+.done:
+    pop di
+    ret
+
+read_skip_separator:
+    call read_skip_ifs_space
+    cmp ah, 2
+    jne read_skip_ifs_space.done
+    inc si
+read_skip_ifs_space:
+    mov al, [si]
+    call read_ifs_kind
+    cmp ah, 1
+    jne .done
+    inc si
+    jmp read_skip_ifs_space
+.done:
+    ret
+
+read_default_ifs db ' ',9,0
 read_prompt dw 0
 read_timer dw 0
 read_names dw 0

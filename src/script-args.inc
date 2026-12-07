@@ -195,7 +195,7 @@ overlay_script_exit:
     cmp byte [si], 0
     jne .invalid
     mov si, U(var_value)
-    call test_integer
+    call shell_signed_integer
     jc .invalid
     xor ah, ah
     ret
