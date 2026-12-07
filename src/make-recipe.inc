@@ -11,6 +11,60 @@ overlay_make_recipe:
     mov ax, 2
     ret
 
+; BP is a byte offset in the expanded dependency list, or -1 to save the
+; full list for automatic variables and timestamps. Return the next offset
+; plus one, leaving AX=1 available for a failed overlay load.
+overlay_make_next_dependency:
+    mov di, U(build_args)
+    mov dx, 8
+    call make_recipe_text
+    jc .invalid
+    mov byte [di], 0
+    mov si, U(build_args)
+    cmp bp, -1
+    je .store
+    add si, bp
+    cmp si, di
+    jae .end
+    call skip_spaces
+    cmp byte [si], 0
+    je .end
+    mov di, U(world_queue)
+.word:
+    cmp di, U(world_queue)+FILE_NAME-1
+    jae .invalid
+    movsb
+    cmp byte [si], ' '
+    ja .word
+    mov byte [di], 0
+    mov ax, si
+    sub ax, U(build_args)
+    inc ax
+    ret
+.store:
+    call skip_spaces
+    cmp di, si
+    jbe .ready
+.trim:
+    cmp byte [di-1], ' '
+    ja .ready
+    dec di
+    cmp di, si
+    ja .trim
+.ready:
+    mov byte [di], 0
+    mov di, U(make_rule_text)
+    call copy_string
+.end:
+    xor ax, ax
+    ret
+.invalid:
+    cmp bp, -1
+    je overlay_make_recipe.invalid
+    say make_expansion_error
+    mov ax, -1
+    ret
+
 ; SI:CX is an input span, DI is the moving output pointer and DX is the
 ; remaining nesting limit. Recursive expansion handles variable aliases.
 make_recipe_text:

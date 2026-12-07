@@ -289,6 +289,9 @@ make_program_rule:
     jc make_rule_error
     mov bx, [U(make_recipe_next)]
 .check_recipe:
+    call make_resolve_dependencies
+    test ax, ax
+    jnz .result
     call make_skip_current
     jc ok
 %endif
@@ -315,6 +318,15 @@ make_program_rule:
     test cx, cx
 %ifdef CF_COMMAND_OVERLAYS
     jz ok
+    push cx
+    call make_resolve_dependencies
+    pop cx
+    test ax, ax
+    jnz .result
+    mov si, U(make_rule_text)
+    call skip_spaces
+    cmp byte [si], 0
+    je ok
     mov bx, si
 .scan:
     mov al, [bx]
@@ -329,13 +341,19 @@ make_program_rule:
     push word [U(make_rule_name)]
     push word [U(make_dependencies)]
     push cx
+    push si
+    push bx
     call make_rule
+    pop bx
+    pop si
     pop cx
     pop di
-    pop bx
+    pop word [U(make_rule_name)]
     jnc .group_at
-    mov [U(make_rule_name)], bx
-    mov si, U(make_rule_text)
+    mov cx, bx
+    sub cx, si
+    call make_skip_current
+    jc ok
     jmp .source
 .group:
     mov di, [U(make_dependencies)]
@@ -343,31 +361,6 @@ make_program_rule:
     mov si, di
     jmp make_build_targets
 .source:
-    call make_prepare_recipe
-    test ax, ax
-    jnz .result
-    mov si, U(build_args)
-    call skip_spaces
-    cmp byte [si], 0
-    je make_rule_error
-    mov di, U(make_rule_text)
-    xor cx, cx
-.source_byte:
-    lodsb
-    cmp al, ' '
-    jbe .source_end
-    stosb
-    inc cx
-    jmp .source_byte
-.source_end:
-    dec si
-    call skip_spaces
-    cmp byte [si], 0
-    jne make_rule_error
-    mov byte [di], 0
-    mov si, U(make_rule_text)
-    call make_skip_current
-    jc ok
 %else
     jz make_rule_error
 %endif
@@ -567,17 +560,35 @@ make_skip_current:
 
 ; Keep recipes in the manifest intact, including a bare LF terminator.
 make_prepare_recipe:
-    mov di, si
-    mov bx, cx
-    mov al, '$'
-    repne scasb
-    mov cx, bx
     jcxz .literal
+    call make_contains_dollar
     je make_expand_recipe
 .literal:
     mov di, U(build_args)
     rep movsb
     mov byte [di], 0
+    jmp ok
+
+make_contains_dollar:
+    mov di, si
+    push cx
+    mov al, '$'
+    repne scasb
+    pop cx
+    ret
+
+make_resolve_dependencies:
+    jcxz .ready
+    call make_contains_dollar
+    jne .ready
+    push bx
+    push bp
+    mov bp, -1
+    call make_next_dependency
+    pop bp
+    pop bx
+    ret
+.ready:
     jmp ok
 %endif
 
@@ -625,6 +636,9 @@ make_build_targets:
     cmp byte [U(make_build_depth)], 6
     jae make_rule_error
     inc byte [U(make_build_depth)]
+    jcxz .done
+    call make_contains_dollar
+    je .expanded
 .next:
     jcxz .done
     cmp byte [si], ' '
@@ -661,6 +675,45 @@ make_build_targets:
 .invalid:
     call make_rule_error
     jmp .return
+.expanded:
+    call make_build_expanded
+    jmp .return
+
+; Replay each variable-containing list after a child has used the recipe
+; buffer. Keep the original span and owning rule on the stack.
+make_build_expanded:
+    push bp
+    push si
+    push cx
+    push word [U(make_rule_name)]
+    xor bp, bp
+.next:
+    mov bx, sp
+    mov ax, [ss:bx]
+    mov [U(make_rule_name)], ax
+    mov cx, [ss:bx+2]
+    mov si, [ss:bx+4]
+    call make_next_dependency
+    test ax, ax
+    jz .done
+    js .invalid
+    cmp ax, 1
+    je .done
+    dec ax
+    mov bp, ax
+    push bp
+    mov si, U(world_queue)
+    call make_program_rule
+    pop bp
+    test ax, ax
+    jz .next
+.done:
+    add sp, 6
+    pop bp
+    ret
+.invalid:
+    mov ax, 2
+    jmp .done
 %else
     mov di, U(world_queue)
     call copy_string

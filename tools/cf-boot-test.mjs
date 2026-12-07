@@ -1934,6 +1934,12 @@ async function checkMakeSyntax(serial) {
       '\t@echo "$(CC) [$(PUBLIC)] [$(PRIVATE)] [$(EMPTY)] [$(FLAG)] [$(OVERRIDE)]"', '',
     ].join('\n')],
     ['make-cd.mk', 'all:\n\t@pwd\n\t@echo built here > result\nfail:\n\t@false\n'],
+    ['make-deps.mk', [
+      'S=/spool', 'INPUTS=$(S)/source.c $(S)/host.bin', 'GROUP=$(S)/report marker',
+      'all: $(GROUP)', 'alias: $(S)/report',
+      '/spool/report: $(INPUTS)', '\t@echo "report $<|$>"',
+      'marker:', '\t@echo marker reached', '',
+    ].join('\n')],
   ]) {
     writeFileSync(input, contents);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, input]);
@@ -1958,6 +1964,10 @@ async function checkMakeSyntax(serial) {
     await command('make -f /spool/make-lex.mk /spool/make-recursive', 'make: invalid, recursive, or long recipe expansion');
     await command('echo $?', '\r\n2\r\n');
     await command('unset PORT_SRC', prompt);
+    await command('make -f /spool/make-deps.mk',
+      '\r\nreport /spool/source.c|/spool/source.c /spool/host.bin\r\nmarker reached\r\n');
+    await command('make -f /spool/make-deps.mk alias',
+      '\r\nreport /spool/source.c|/spool/source.c /spool/host.bin\r\n');
     await command('make -n bootstrap /usr/src/sys/i286/clock.s', '\r\nbootstrap /usr/src/sys/i286/clock.s\r\n');
     for (const line of ['make -s -f /spool/make-lex.mk quiet', 'make -f /spool/make-lex.mk -s quiet']) {
       assert.equal(await command(line, prompt), line + '\r\nquiet-mode\r\n' + prompt);
@@ -2689,8 +2699,7 @@ async function checkCfAssembler(serial) {
   const sector = await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     await command('srcmount', 'Mounted read-only /usr/src overlay');
-    await command('as -I /usr/src/sys/kern -b -o /spool/cfmbr.bin /usr/src/sys/kern/boot-cf.asm',
-      'as: wrote /spool/cfmbr.bin');
+    await command('make -f /usr/src/ports/Makefile.cf cfloader', 'as: wrote /spool/cfmbr.bin');
     await command('echo $?', '\r\n0\r\n');
     const output = await command('uuencode /spool/cfmbr.bin CFMBR.BIN', '\r\nend\r\n');
     return decodeUu(output, 'CFMBR.BIN');

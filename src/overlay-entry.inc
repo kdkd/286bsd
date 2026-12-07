@@ -103,7 +103,9 @@ overlay_command cmd_cp, CF_BUILD_OVERLAY, overlay_cp
 overlay_command cmd_mv, CF_BUILD_OVERLAY, overlay_mv
 overlay_command cmd_touch, CF_BUILD_OVERLAY, overlay_touch
 overlay_command cmd_top, CF_PAGER_OVERLAY, overlay_top
+overlay_command cmd_sleep, CF_PAGER_OVERLAY, overlay_sleep
 overlay_command make_expand_recipe, CF_BUILD_OVERLAY, overlay_make_recipe
+overlay_command make_next_dependency, CF_BUILD_OVERLAY, overlay_make_next_dependency
 overlay_command cmd_test, CF_PAGER_OVERLAY, overlay_test
 overlay_command cmd_bracket, CF_PAGER_OVERLAY, overlay_bracket
 overlay_command cmd_export, 5, overlay_export

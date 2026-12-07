@@ -244,6 +244,10 @@ shell_pager_overlay:
 pager_data
 %include "shell-test.inc"
 %include "ps-user.inc"
+%define cmd_sleep overlay_sleep
+%include "sleep-user.inc"
+sleep_data
+%undef cmd_sleep
 %define cmd_top overlay_top
 %include "top-user.inc"
 %undef cmd_top

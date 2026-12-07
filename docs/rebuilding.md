@@ -265,7 +265,7 @@ The standalone CF boot sector also builds from canonical source inside
 
 ```text
 srcmount
-as -I /usr/src/sys/kern -b -o /spool/cfmbr.bin /usr/src/sys/kern/boot-cf.asm
+make -f /usr/src/ports/Makefile.cf cfloader
 uuencode /spool/cfmbr.bin CFMBR.BIN
 ```
 

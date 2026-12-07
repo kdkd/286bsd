@@ -1,26 +1,32 @@
+SRC=/usr/src/ports
+KERN=/usr/src/sys/kern
+
 buildworld: /spool/bin/cal /spool/bin/catn textfilters /spool/bin/file2c /spool/bin/fmt /spool/bin/fold /spool/bin/jot scripttools
 textfilters: /spool/bin/colrm /spool/bin/expand
 scripttools: /spool/bin/expr /spool/bin/mktemp /spool/bin/paste /spool/bin/printf /spool/bin/split /spool/bin/tr /spool/bin/xargs
 bootsectors: /spool/bootdemo.bin /spool/pmboot.bin
 dosdemo: /spool/pmdemo.com
-/spool/bootdemo.bin: /usr/src/ports/bootdemo.s
+cfloader: /spool/cfmbr.bin
+/spool/bootdemo.bin: $(SRC)/bootdemo.s
 	as -b -o $@ $<
-/spool/pmboot.bin: /usr/src/ports/pmboot.s
+/spool/pmboot.bin: $(SRC)/pmboot.s
 	as -b -o $@ $<
-/spool/pmdemo.com: /usr/src/ports/pmdos.s
+/spool/pmdemo.com: $(SRC)/pmdos.s
 	as -b -o $@ $<
-/spool/bin/cal: /usr/src/ports/cal.c
-/spool/bin/catn: /usr/src/ports/catn.c
-/spool/bin/colrm: /usr/src/ports/colrm.c
-/spool/bin/expand: /usr/src/ports/extra/expand.c
-/spool/bin/file2c: /usr/src/ports/file2c.c
-/spool/bin/fmt: /usr/src/ports/fmt.c
+/spool/cfmbr.bin: $(KERN)/boot-cf.asm $(KERN)/cf-boot-defs.inc
+	as -I $(KERN) -b -o $@ $<
+/spool/bin/cal: $(SRC)/cal.c
+/spool/bin/catn: $(SRC)/catn.c
+/spool/bin/colrm: $(SRC)/colrm.c
+/spool/bin/expand: $(SRC)/extra/expand.c
+/spool/bin/file2c: $(SRC)/file2c.c
+/spool/bin/fmt: $(SRC)/fmt.c
 /spool/bin/fold: /usr/src/usr.bin/fold/fold.c
-/spool/bin/jot: /usr/src/ports/jot.c
-/spool/bin/mktemp: /usr/src/ports/extra/mktemp.c
-/spool/bin/paste: /usr/src/ports/extra/paste.c
-/spool/bin/printf: /usr/src/ports/extra/printf.c
-/spool/bin/expr: /usr/src/ports/extra/expr.c
-/spool/bin/split: /usr/src/ports/extra/split.c
-/spool/bin/tr: /usr/src/ports/extra/tr.c
-/spool/bin/xargs: /usr/src/ports/extra/xargs.c
+/spool/bin/jot: $(SRC)/jot.c
+/spool/bin/mktemp: $(SRC)/extra/mktemp.c
+/spool/bin/paste: $(SRC)/extra/paste.c
+/spool/bin/printf: $(SRC)/extra/printf.c
+/spool/bin/expr: $(SRC)/extra/expr.c
+/spool/bin/split: $(SRC)/extra/split.c
+/spool/bin/tr: $(SRC)/extra/tr.c
+/spool/bin/xargs: $(SRC)/extra/xargs.c
