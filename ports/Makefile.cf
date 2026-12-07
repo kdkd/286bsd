@@ -1,9 +1,12 @@
 buildworld: /spool/bin/cal /spool/bin/catn textfilters /spool/bin/file2c /spool/bin/fmt /spool/bin/fold /spool/bin/jot /spool/bin/printf
 textfilters: /spool/bin/colrm /spool/bin/expand
 bootsectors: /spool/bootdemo.bin /spool/pmboot.bin
+dosdemo: /spool/pmdemo.com
 /spool/bootdemo.bin: /usr/src/ports/bootdemo.s
 	as -b -o $@ $<
 /spool/pmboot.bin: /usr/src/ports/pmboot.s
+	as -b -o $@ $<
+/spool/pmdemo.com: /usr/src/ports/pmdos.s
 	as -b -o $@ $<
 /spool/bin/cal: /usr/src/ports/cal.c
 /spool/bin/catn: /usr/src/ports/catn.c

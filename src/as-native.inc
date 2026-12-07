@@ -883,6 +883,50 @@ asm_io_comma:
     clc
     ret
 
+asm_native_shl:
+    mov bp, 0xe0
+    jmp asm_native_shift
+asm_native_shr:
+    mov bp, 0xe8
+asm_native_shift:
+    call asm_native_register
+    jc asm_invalid
+    cmp ah, 1
+    ja asm_invalid
+    add bp, ax                  ; ModR/M in low byte, operand width in high byte.
+    call asm_io_comma
+    jc asm_invalid
+    call asm_native_register
+    jc .immediate
+    cmp ax, 1                   ; CL
+    jne asm_invalid
+    mov dl, 0xd2
+    jmp .short
+.immediate:
+    call asm_number
+    jc asm_invalid
+    test ah, ah
+    jnz asm_invalid
+    mov dl, 0xd0
+    cmp al, 1
+    je .short
+    call asm_end_line
+    jc asm_invalid
+    push ax
+    mov dl, 0xc0
+    call .opcode
+    pop ax
+    jc asm_invalid
+    jmp asm_byte
+.short:
+    call asm_end_line
+    jc asm_invalid
+.opcode:
+    mov ax, bp
+    xchg al, ah
+    add al, dl
+    jmp asm_word
+
 asm_io_width:
     call asm_native_register
     jc asm_invalid
@@ -902,6 +946,9 @@ asm_native_lodsb:
     jmp asm_native_single
 asm_native_stosw:
     mov al, 0xab
+    jmp asm_native_single
+asm_native_hlt:
+    mov al, 0xf4
 asm_native_single:
     call asm_end_line
     jc asm_invalid
@@ -922,7 +969,9 @@ asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_na
                     dw U(native_lidt), U(asm_native_lidt), U(native_lmsw), U(asm_native_lmsw)
                     dw U(native_cld), U(asm_native_cld), U(native_lodsb), U(asm_native_lodsb)
                     dw U(native_stosw), U(asm_native_stosw), U(native_in), U(asm_native_in)
-                    dw U(pattern_out), U(asm_native_out), U(native_incbin), U(asm_native_incbin), 0
+                    dw U(pattern_out), U(asm_native_out), U(native_incbin), U(asm_native_incbin)
+                    dw U(native_shl), U(asm_native_shl), U(native_shr), U(asm_native_shr)
+                    dw U(native_hlt), U(asm_native_hlt), 0
 native_mov db "mov ",0
 native_add db "add ",0
 native_or db "or ",0
@@ -944,6 +993,9 @@ native_lodsb db "lodsb",0
 native_stosw db "stosw",0
 native_in db "in ",0
 native_incbin db "incbin ",0
+native_shl db "shl ",0
+native_shr db "shr ",0
+native_hlt db "hlt",0
 asm_byte_names dw 'al','cl','dl','bl','ah','ch','dh','bh'
 asm_ea_names dw 'si','di','bp','bx'
 asm_segment_names dw 'es','cs','ss','ds'

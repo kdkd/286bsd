@@ -147,6 +147,23 @@ make -f /usr/src/ports/Makefile.cf bootsectors
 uuencode /spool/pmboot.bin PMBOOT.BIN
 ```
 
+`/usr/src/ports/pmdos.s` builds a 286 protected-mode demo that starts
+from DOS. The program derives its descriptor bases from the segment DOS
+loaded it into, then writes to VGA text memory and COM1 at 115200 baud,
+8N1. It holds the display until you reboot. The source uses `shl` and
+`shr`, which accept a byte or word register and an immediate count or
+`cl`.
+
+```text
+srcmount
+make -f /usr/src/ports/Makefile.cf dosdemo
+uuencode /spool/pmdemo.com PMDEMO.COM
+```
+
+Decode the output, copy `PMDEMO.COM` to a DOS disk, and run `PMDEMO`.
+`make test-native-boot-286` also saves the verified guest-built executable
+as `build/PMDEMO.COM` on the host.
+
 The clock module keeps its 96-byte limit. The assembler's two passes
 resolve up to eight labels for `call`, `jmp`, `jz`, and `jnz`.
 A program can use 16-bit register stack operations and simple arithmetic.

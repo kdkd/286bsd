@@ -1438,7 +1438,9 @@ async function checkRawAssembler(serial) {
   ];
   writeFileSync(source, [
     'times 2 dw 0xa55a', 'times 3 db 0xff', 'lidt [bp+2]', 'mov ax, es',
-    'or bx, ax', 'adc al, bl', 'sbb bx, [bp]', 'in ax, dx', 'out dx, ax', '',
+    'or bx, ax', 'adc al, bl', 'sbb bx, [bp]', 'in ax, dx', 'out dx, ax',
+    'shl ax, 4', 'shr dx, 12', 'shl bl, 1', 'shr bx, 1', 'shl bh, cl', 'shr di, cl',
+    'shl al, 4', 'hlt', '',
   ].join('\n'));
   execFileSync('nasm', ['-f', 'bin', '-o', expected, source]);
   const dataReference = readFileSync(expected);
@@ -1447,6 +1449,11 @@ async function checkRawAssembler(serial) {
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-pad.s', source]);
   writeFileSync(source, 'mov cs, ax\n');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-seg.s', source]);
+  const badShifts = ['shl ss, 1', 'shr dx, al', 'shl ax, 256'];
+  for (const [index, instruction] of badShifts.entries()) {
+    writeFileSync(source, instruction + '\n');
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-shift-' + index + '.s', source]);
+  }
   const sectors = await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     await command('srcmount', 'Mounted read-only /usr/src overlay');
@@ -1460,6 +1467,9 @@ async function checkRawAssembler(serial) {
       const path = '/spool/' + name + '.bin';
       await command('as -b -o ' + path + ' /spool/bad-pad.s', 'invalid instruction');
       await command('as -b -o ' + path + ' /spool/bad-seg.s', 'invalid instruction');
+      for (const index of badShifts.keys()) {
+        await command('as -b -o ' + path + ' /spool/bad-shift-' + index + '.s', 'invalid instruction');
+      }
       const raw = await command('uuencode ' + path + ' BOOT.BIN', '\r\nend\r\n');
       assembled.push(decodeUu(raw, 'BOOT.BIN'));
     }
@@ -1475,6 +1485,30 @@ async function checkRawAssembler(serial) {
   }
   writeFileSync(disk, clean);
   console.log('Passed: QEMU boots floppy sectors assembled in 286BSD, including a protected-mode VGA demo.');
+}
+
+async function checkDosAssembler(serial) {
+  const clean = readFileSync(disk);
+  const program = await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    await command('make -f /usr/src/ports/Makefile.cf dosdemo', 'as: wrote /spool/pmdemo.com');
+    await command('echo $?', '\r\n0\r\n');
+    const output = await command('uuencode /spool/pmdemo.com PMDEMO.COM', '\r\nend\r\n');
+    return decodeUu(output, 'PMDEMO.COM');
+  });
+  writeFileSync(disk, clean);
+  const expected = join(scratch, 'pmdemo-reference.com');
+  execFileSync('nasm', ['-f', 'bin', '-o', expected, 'ports/pmdos.s']);
+  assert.deepEqual(program, readFileSync(expected));
+  const dosbox = process.env.BSD286_BOOT_DOSBOX;
+  if (dosbox) {
+    writeFileSync(join(scratch, 'PMDEMO.COM'), program);
+    expectDosBox286(dosbox, 'pmdemo', ['mount c "' + scratch + '"', 'c:', 'PMDEMO.COM'],
+      '286BSD guest-built DOS protected mode');
+    writeFileSync('build/PMDEMO.COM', program);
+    console.log('Passed: the guest-built DOS COM enters protected mode and writes to COM1 on a 286.');
+  }
 }
 
 async function checkAssemblerIncludes(serial) {
@@ -1572,17 +1606,21 @@ async function bootAssembledSector(sector, name, marker) {
   }
   const dosbox = process.env.BSD286_BOOT_DOSBOX;
   if (name !== 'pmboot' || !dosbox) return;
-  const serial = join(scratch, 'pmboot-286.log');
+  expectDosBox286(dosbox, name, ['imgmount a "' + boot + '" -t floppy', 'boot -l a'], marker);
+  console.log('Passed: DOSBox-X with the 286 CPU enters protected mode and writes the guest-built message to COM1.');
+}
+
+function expectDosBox286(dosbox, name, commands, marker) {
+  const serial = join(scratch, name + '-286.log');
   const trial = spawnSync(dosbox, [
     '-defaultconf', '-nogui', '-nomenu', '-fastlaunch', '-set', 'cputype=286',
     '-set', 'core=normal', '-set', 'cycles=fixed 18000', '-set', 'sbtype=none',
     '-set', 'mididevice=none', '-set', 'serial1=file file:' + serial,
-    '-c', 'imgmount a "' + boot + '" -t floppy', '-c', 'boot -l a', '-time-limit', '12',
+    ...commands.flatMap((command) => ['-c', command]), '-time-limit', '12',
   ], { encoding: 'utf8', timeout: 25000, env: { ...process.env, SDL_VIDEODRIVER: 'dummy', SDL_AUDIODRIVER: 'dummy' } });
   assert.equal(trial.status, 0, trial.error?.message ?? trial.stderr);
   const output286 = readFileSync(serial, 'ascii');
   assert.ok(output286.includes(marker), '286 serial output: ' + JSON.stringify(output286));
-  console.log('Passed: DOSBox-X with the 286 CPU enters protected mode and writes the guest-built message to COM1.');
 }
 
 async function checkNativeLibrary(serial) {
@@ -1810,6 +1848,7 @@ try {
     await checkForScripts(serial);
     await checkWideAssembler(serial);
     await checkRawAssembler(serial);
+    await checkDosAssembler(serial);
     await checkAssemblerIncludes(serial);
     await checkAssemblerSourceIncludes(serial);
     await checkNativeLibrary(serial);
