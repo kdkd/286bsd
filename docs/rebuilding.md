@@ -225,6 +225,7 @@ to pass filenames containing spaces to a native command. `man 1 xargs`
 describes batching and quoting.
 Use `find /spool -type f -name '*.txt' -print0 | xargs -0 printf '%s\n'`
 to pass matching paths without splitting them at spaces.
+Use `NEXT=$(expr "$NEXT" + 1)` to update an integer from a build script.
 
 The shell searches `$HOME/bin` after its system commands. With the source
 disk mounted, run the installer from your home directory to compile seven

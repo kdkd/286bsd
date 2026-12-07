@@ -41,6 +41,7 @@ export const spoolWideMagic = Buffer.from('286BSD-SPOOL-v3\0');
 export const spoolLba = define('CF_SPOOL_LBA');
 export const legacySectors = define('CF_SPOOL_V1_SECTORS');
 export const volumeSectors = define('CF_SPOOL_SECTORS');
+export const splitVolumeSectors = define('CF_SPOOL_SPLIT_SECTORS');
 export const wideVolumeSectors = define('CF_SPOOL_WIDE_SECTORS');
 export const groupCount = define('SPOOL_GROUPS');
 export const wideGroupCount = define('SPOOL_WIDE_GROUPS');
@@ -69,6 +70,7 @@ if ((groupFiles + 1) * recordBytes !== sectorBytes ||
     atLibraryLba >= bootLba ||
     spoolLba + groupSectors > legacySectors ||
     spoolLba + groupCount * groupSectors > volumeSectors ||
+    splitVolumeSectors <= volumeSectors || splitVolumeSectors >= wideVolumeSectors ||
     spoolLba + wideGroupCount * groupSectors > wideVolumeSectors ||
     wideGroupCount * (groupFiles + 1) - 1 > parentSlotMask) {
   throw new Error('Invalid CF spool layout');

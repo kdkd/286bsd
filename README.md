@@ -1,4 +1,4 @@
-# 286BSD 2.47
+# 286BSD 2.48
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -561,6 +561,9 @@ result of a helper declared to return `char *`. Use
 routines. `strchr` and `strrchr` return the first or last matching byte,
 including the terminating NUL. A missing character returns a null pointer.
 For example, `while (*p) putchar(*p++);` prints a string.
+The compiler supports `__builtin_add_overflow`, `__builtin_sub_overflow`,
+and `__builtin_mul_overflow` for signed `int`. Each stores the low word
+through its third argument and returns 1 on overflow or 0 otherwise.
 On a disk-loaded build, `execl(path, arg0, ..., 0)` starts a native
 executable in the current process. Use `execv(path, argv)` to forward
 the argument vector, or `execv(path, argv + 1)` to drop its first entry.
@@ -861,6 +864,8 @@ requirements are in [Rebuilding 286BSD](docs/rebuilding.md).
 `build/cf-partition.img`. Set `DISK` to a new image path for subsequent
 builds. Use an inactive primary MBR partition of type
 `0xda`, at least 8192 sectors long, separate from the DOS partition.
+With `CF_SPLIT_SHELL=1`, the narrow image uses 10240 sectors (5 MiB)
+and keeps the same number of writable spool entries.
 Write the image at the start of that partition and launch `286ATCF.COM`
 from DOS. The loader expects a CF card in True IDE mode as primary ATA
 master. The image is a partition payload, so writing it to sector zero

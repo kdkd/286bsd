@@ -1,4 +1,4 @@
-%define BSD_RELEASE "2.47"
+%define BSD_RELEASE "2.48"
 
 %define SYS_WRITE  0
 %define SYS_READ   1
@@ -59,6 +59,7 @@
     %define CF_SPOOL_LBA 4096
     %define CF_SPOOL_V1_SECTORS 4608
     %define CF_SPOOL_SECTORS 8192
+    %define CF_SPOOL_SPLIT_SECTORS 10240
     %define CF_SPOOL_WIDE_SECTORS 12288
 %else
     %define USER_BYTES (63*1024)

@@ -341,6 +341,7 @@ shell_exports:
     shell_value shell_overlay_base, shell_overlay_base
     shell_value shell_overlay_end, shell_overlay_end
     shell_value source_boot_gap, 1
+    shell_value source_split_sectors, CF_SPOOL_SPLIT_SECTORS
     shell_value overlay_current, U(overlay_current)
     shell_value shell_cc_overlay_disk, section..compiler.start
     shell_value shell_cc_overlay_size, compiler_bytes

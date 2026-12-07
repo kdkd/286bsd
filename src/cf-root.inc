@@ -47,6 +47,11 @@ cf_root_boot:
     jmp .size_ok
 .extended:
     mov cx, CF_SPOOL_SECTORS
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [di+12], CF_SPOOL_SPLIT_SECTORS
+    jb .size_ok
+    mov cx, CF_SPOOL_SPLIT_SECTORS
+%endif
     jmp .size_ok
 .wide:
     mov cx, CF_SPOOL_WIDE_SECTORS

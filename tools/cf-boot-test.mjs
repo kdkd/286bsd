@@ -1157,6 +1157,7 @@ async function checkSourceExtents(command) {
   console.log('Passed: mounted kernel sources and port Makefiles preserve the exact checkout bytes.');
   const image = readFileSync(disk);
   const partitionStart = image.readUInt32LE(454);
+  const partitionSectors = image.readUInt32LE(458);
   const header = (partitionStart + 1536) * sectorBytes;
   const packed = image[header + 14] === 0x32;
   const rootSectors = execFileSync(process.execPath, ['tools/rootfs.mjs', '--disk']).length / sectorBytes;
@@ -1172,6 +1173,13 @@ async function checkSourceExtents(command) {
       name: 'source files past the spool groups',
       matches: ({ lba, size }) => lba >= firstTail && size > sectorBytes,
     });
+    if (!wide && partitionSectors > volumeSectors) {
+      targets.push({
+        name: 'source files in the additional narrow partition space',
+        optional: true,
+        matches: ({ lba, position, size }) => lba * sectorBytes + position + size > volumeSectors * sectorBytes,
+      });
+    }
   }
   if (image[header + 26] & 16) {
     targets.push({
@@ -1226,6 +1234,7 @@ async function checkSourceExtents(command) {
     'cc: wrote /spool/read-source');
   for (const target of targets) {
     const entry = entries.find(target.matches);
+    if (!entry && target.optional) continue;
     assert.ok(entry, 'Missing fixture for ' + target.name);
     const { start, size, name } = entry;
     const output = join(scratch, 'source-extent');
@@ -2521,6 +2530,49 @@ async function checkCutFields(serial) {
   console.log('Passed: cut selects fields and ranges from quoted files and pipes, preserves empty fields, and handles undelimited lines.');
 }
 
+async function checkNativeExpr(serial) {
+  const clean = readFileSync(disk);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    await command('cc -o /spool/expr /usr/src/ports/extra/expr.c', 'cc: wrote /spool/expr');
+    for (const [expression, expected, status] of [
+      ["'(' 2 + 3 ')' '*' 4", '\r\n20\r\n', 0],
+      ["2 + 3 '*' 4", '\r\n14\r\n', 0],
+      ["word '<' zebra", '\r\n1\r\n', 0],
+      ["'(' 9 + 1 ')' '<' a", '\r\n1\r\n', 0],
+      ["0 '|' 'two words'", '\r\ntwo words\r\n', 0],
+      ["left '&' ''", '\r\n0\r\n', 1],
+      ['-32768', '\r\n-32768\r\n', 0],
+      ['-32768 % -1', '\r\n0\r\n', 1],
+      ['32767 + 1', 'expr: arithmetic out of range', 2],
+      ['-32768 / -1', 'expr: arithmetic out of range', 2],
+      ["400 '*' 400", 'expr: arithmetic out of range', 2],
+      ['word + 1', 'expr: integer operands required', 2],
+      ["'(' 2 + 3", 'expr: invalid expression', 2],
+    ]) {
+      await command('/spool/expr ' + expression, expected);
+      await command('echo $?', `\r\n${status}\r\n`);
+    }
+    const lines = [
+      'int main(void){int r[1];',
+      'if(!__builtin_add_overflow(32767,1,r) || r[0]!=-32768) return 1;',
+      'if(!__builtin_sub_overflow(-32768,1,r) || r[0]!=32767) return 2;',
+      'if(!__builtin_mul_overflow(200,200,r) || r[0]!=-25536) return 3;',
+      'if(__builtin_mul_overflow(-120,10,r) || r[0]!=-1200) return 4; return 42;}',
+    ];
+    for (const [index, line] of lines.entries()) {
+      await command((index ? 'append ' : 'write ') + '/spool/checked.c ' + line, prompt);
+    }
+    await command('cc -o /spool/checked /spool/checked.c', 'cc: wrote /spool/checked');
+    await command('/spool/checked', prompt);
+    await command('echo $?', '\r\n42\r\n');
+    await command('man 1 expr', 'EXPR(1)');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: native expr evaluates grouping, arithmetic and comparisons, and signed overflow intrinsics store the wrapped result.');
+}
+
 async function checkWcOptions(command) {
   await command('echo alpha beta > "/spool/wc one"', prompt);
   await command('echo solo > /spool/wc-two', prompt);
@@ -2810,6 +2862,7 @@ try {
     await checkNativeSplit(serial);
     await checkNativeXargs(serial);
     await checkCutFields(serial);
+    await checkNativeExpr(serial);
     await checkShellRead(serial);
     await checkShellParameters(serial);
     await checkHistory(serial);

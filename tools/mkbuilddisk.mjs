@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import {
   bootLba, bootMagic, bootMax, checksumOffset, checksumWords, generationOffset,
   groupCount, groupSectors, rootLba, rootSourceLba, sectorBytes, spoolDirectoryMagic, spoolLba,
-  shellBinary, shellEnd, shellLba, shellMagic, spoolMagic, spoolWideMagic, volumeSectors,
+  shellBinary, shellEnd, shellLba, shellMagic, spoolMagic, spoolWideMagic, volumeSectors, splitVolumeSectors,
   wideGroupCount, wideVolumeSectors,
 } from './cf-layout.mjs';
 
@@ -230,6 +230,7 @@ if (companion) {
     throw new Error('CF root data overlaps the bootstrap records');
   }
   const shell = shellPath ? readShellTemplate(shellPath) : null;
+  const partitionSectors = cfWide ? wideVolumeSectors : shell?.sourceSplit ? splitVolumeSectors : volumeSectors;
   execFileSync(process.execPath, [new URL('mkswap.mjs', import.meta.url).pathname, output]);
   const fd = openSync(output, 'r+');
   try {
@@ -264,6 +265,7 @@ if (companion) {
       extraStart: root ? bootstrapEnd : sourceExtraLba,
       embeddedShell: Boolean(root && !shell),
       kernelEnd,
+      tailLimit: partitionSectors,
     });
     if (root) {
       const directory = Buffer.alloc(sectorBytes);
@@ -271,7 +273,7 @@ if (companion) {
       magic.copy(directory);
       directory.writeUInt16LE(1, generationOffset);
       directory.writeUInt16LE(checksumWords(directory), checksumOffset);
-      ftruncateSync(fd, (cfWide ? wideVolumeSectors : volumeSectors) * sectorBytes);
+      ftruncateSync(fd, partitionSectors * sectorBytes);
       const groups = cfWide ? wideGroupCount : groupCount;
       for (let group = 0; group < groups; group++) {
         writeSync(fd, directory, 0, directory.length, (spoolLba + group * groupSectors) * sectorBytes);
@@ -294,12 +296,13 @@ function readShellTemplate(path) {
   for (const [index, overlay] of overlays.entries()) {
     template.writeUInt16LE(overlay.count, 20 + 2 * index);
   }
-  return { template, overlays, sourceBootGap: values.get('source_boot_gap') === 1 };
+  return { template, overlays, sourceBootGap: values.get('source_boot_gap') === 1,
+    sourceSplit: values.get('source_split_sectors') === splitVolumeSectors };
 }
 
 function writeSourceTree(fd, {
   forDos = false, compact = false, afterRoot = rootSourceLba, extraStart = sourceExtraLba,
-  embeddedShell = false, kernelEnd,
+  embeddedShell = false, kernelEnd, tailLimit = volumeSectors,
 } = {}) {
   const records = [];
   function file(local, guest) {
@@ -368,7 +371,6 @@ function writeSourceTree(fd, {
   records.sort((a, b) => Buffer.compare(Buffer.from(a.path), Buffer.from(b.path)));
   const sectorBase = forDos ? sourceLba : 0;
   const sectorLimit = forDos ? sourceLba + (compact ? 127 : 254) : spoolLba;
-  const tailLimit = cfWide ? wideVolumeSectors : volumeSectors;
   const recordSize = 64;
   const recordLimit = forDos ? 256 : 1024;
   if (records.length > recordLimit) throw new Error('Source volume has too many records');

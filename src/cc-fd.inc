@@ -127,6 +127,23 @@ cc_dup2_expression:
     jc cc_fd_error
     jmp cc_inline_call
 
+cc_checked_add:
+    push word U(cc_checked_add_code)
+    jmp cc_checked_operands
+cc_checked_sub:
+    push word U(cc_checked_sub_code)
+    jmp cc_checked_operands
+cc_checked_mul:
+    push word U(cc_checked_mul_code)
+cc_checked_operands:
+    call cc_fd_begin_number
+    jc cc_fd_error
+    call cc_fd_next_number
+    jc cc_fd_error
+    call cc_fd_next_pointer
+    jc cc_fd_error
+    jmp cc_inline_call
+
 cc_execl_expression:
     call cc_fd_begin_pointer
     jc cc_call_error
@@ -410,6 +427,26 @@ cc_execv_code:
     pop si
     sys SYS_EXECV
 .end:
+
+; Store the low word and return the processor's signed overflow flag.
+%macro cc_checked_template 2+
+%1:
+    db %%end-%%first
+%%first:
+    pop si
+    pop dx
+    pop ax
+    %2
+    mov [si], ax
+    mov ax, 0
+    jno %%end
+    inc ax
+%%end:
+%endmacro
+cc_checked_template cc_checked_add_code, add ax, dx
+cc_checked_template cc_checked_sub_code, sub ax, dx
+cc_checked_template cc_checked_mul_code, imul dx
+%unmacro cc_checked_template 2+
 
 cc_dup_code:
     db .end-.first
@@ -829,6 +866,9 @@ cc_fd_calls:
     cc_table_entry "rename", U(cc_rename_expression)
     cc_table_entry "execl", U(cc_execl_expression)
     cc_table_entry "execv", U(cc_execv_expression)
+    cc_table_entry "__builtin_add_overflow", U(cc_checked_add)
+    cc_table_entry "__builtin_sub_overflow", U(cc_checked_sub)
+    cc_table_entry "__builtin_mul_overflow", U(cc_checked_mul)
     cc_table_entry "dup", U(cc_dup_expression)
     cc_table_entry "dup2", U(cc_dup2_expression)
     cc_table_entry "fork", U(cc_fork_expression)
