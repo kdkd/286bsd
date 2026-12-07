@@ -1558,8 +1558,8 @@ async function checkUnsignedBytes(serial) {
     '#include <string.h>',
     'unsigned char *select_byte(unsigned char *p, int i);',
     'unsigned char *select_byte(unsigned char *p, int i) { return &p[i]; }',
-    'int main(void) { unsigned char b[6];',
-    'unsigned char *p;',
+    'int main(void) { unsigned char b[6]; char text[12];',
+    'unsigned char *p; char *s;',
     'if (sizeof(unsigned char)!=1 || sizeof(unsigned char *)!=2 || sizeof b!=6) return 1;',
     'memcpy(b,"\\377\\376aXYZ",6);',
     'p=select_byte(b,1); if (p[0]!=254 || b[0]!=255) return 2;',
@@ -1568,17 +1568,30 @@ async function checkUnsignedBytes(serial) {
     'memmove(b,&b[1],5);',
     'if (memcmp(b,"\\377\\376aXYY",6)) return 4;',
     'p=memmove(&b[3],b,0); if (p[0]!=88 || b[0]!=255) return 5;',
+    'p=memset(b,254,6); if (p[0]!=254 || b[5]!=254) return 6;',
+    'p=memcpy(&b[1],"hi",3); if (p[0]!=104 || b[3]!=0) return 7;',
+    's=strcpy(text,"ab"); s[0]=\'A\'; if (strcmp(text,"Ab")) return 8;',
+    's=strcat(text,"c"); s[1]=\'Z\'; if (strcmp(text,"AZc")) return 9;',
+    's=strncat(text,"uvwxyz",2); if (strcmp(s,"AZcuv")) return 10;',
+    'strncat(text,"more",0); if (strcmp(text,"AZcuv")) return 11;',
+    'text[5]=77; s=strncpy(text,"p",5);',
+    'if (s[0]!=112 || s[1] || s[4] || text[5]!=77) return 12;',
+    'text[2]=87; s=strncpy(text,"zulu",2);',
+    'if (s[0]!=122 || s[1]!=117 || s[2]!=87) return 13;',
+    'strncpy(text,"",0); if (text[0]!=122) return 14;',
+    'puts(strcpy(text,"286 strings"));',
     'return 42; }', '',
   ].join('\n'));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'byte-types.c', source]);
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     await command('cc /spool/byte-types.c', 'bytes of 80286 code');
-    await command('./a.out', prompt);
+    await command('./a.out', '\r\n286 strings\r\n');
     await command('echo $?', '\r\n42\r\n');
   });
   writeFileSync(disk, clean);
   console.log('Passed: native unsigned char arrays and pointers keep byte values, and memmove handles both overlap directions.');
+  console.log('Passed: string copy and append return the destination, honor byte bounds, and pad strncpy with NULs.');
 }
 
 async function checkPreprocessor(serial) {

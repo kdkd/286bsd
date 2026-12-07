@@ -3,6 +3,9 @@ cc_find_fd_call:
 %ifdef CF_COMMAND_OVERLAYS
     call cc_find_packed_token
     jnc .done
+    mov bx, U(cc_pointer_calls)
+    call cc_find_packed_token
+    jnc .done
     mov ax, [si]
     cmp ax, 'is'
     je .library
@@ -316,6 +319,13 @@ cc_find_character:
 
 cc_strstr_expression:
     push word U(cc_strstr_code)
+    jmp cc_string_pair
+cc_strcpy_expression:
+    push word U(cc_strcpy_code)
+    jmp cc_string_pair
+cc_strcat_expression:
+    push word U(cc_strcat_code)
+cc_string_pair:
     call cc_fd_begin_pointer
     jc cc_fd_error
     call cc_fd_next_pointer
@@ -327,6 +337,12 @@ cc_memcpy_expression:
     jmp cc_memory_pair
 cc_memmove_expression:
     push word U(cc_memmove_code)
+    jmp cc_memory_pair
+cc_strncpy_expression:
+    push word U(cc_strncpy_code)
+    jmp cc_memory_pair
+cc_strncat_expression:
+    push word U(cc_strncat_code)
     jmp cc_memory_pair
 cc_memcmp_expression:
     push word U(cc_memcmp_code)
@@ -531,6 +547,89 @@ cc_pipe_code:
 .first:
     pop dx
     sys SYS_PIPE
+.end:
+
+cc_strcpy_code:
+    db .end-.first
+.first:
+    pop si
+    pop di
+    mov dx, di
+    cld
+.copy:
+    lodsb
+    stosb
+    test al, al
+    jnz .copy
+    mov ax, dx
+.end:
+
+cc_strcat_code:
+    db .end-.first
+.first:
+    pop si
+    pop di
+    mov dx, di
+    cld
+    xor al, al
+    mov cx, -1
+    repne scasb
+    dec di
+.copy:
+    lodsb
+    stosb
+    test al, al
+    jnz .copy
+    mov ax, dx
+.end:
+
+cc_strncpy_code:
+    db .end-.first
+.first:
+    pop cx
+    pop si
+    pop di
+    mov dx, di
+    cld
+    jcxz .done
+.copy:
+    lodsb
+    stosb
+    test al, al
+    jz .pad
+    loop .copy
+    jmp .done
+.pad:
+    dec cx
+    rep stosb
+.done:
+    mov ax, dx
+.end:
+
+cc_strncat_code:
+    db .end-.first
+.first:
+    pop bx
+    pop si
+    pop di
+    mov dx, di
+    cld
+    xor al, al
+    mov cx, -1
+    repne scasb
+    dec di
+    mov cx, bx
+    jcxz .terminate
+.copy:
+    lodsb
+    test al, al
+    jz .terminate
+    stosb
+    loop .copy
+.terminate:
+    xor al, al
+    stosb
+    mov ax, dx
 .end:
 
 cc_memcpy_code:
@@ -803,24 +902,9 @@ cc_pointer_value:
     pop bx
     jnc .number
     mov si, bx
-    mov bx, U(token_strchr_fd)
-    call cc_token
-    jnc .first_character
-    mov bx, U(token_strrchr_fd)
-    call cc_token
-    jnc .last_character
-    mov bx, U(token_strstr_fd)
-    call cc_token
-    jnc .substring
-    mov bx, U(token_memchr_fd)
-    call cc_token
-    jnc .memory_character
-    mov bx, U(token_memmove_fd)
-    call cc_token
-    jnc .memory_move
-    mov bx, U(token_getenv_fd)
-    call cc_token
-    jnc .environment
+    mov bx, U(cc_pointer_calls)
+    call cc_find_packed_token
+    jnc .library_function
 %endif
     mov bx, U(token_address)
     call cc_token
@@ -867,8 +951,8 @@ cc_pointer_value:
 .array_pointer:
     call cc_array_read
     jmp .result_pointer
-.environment:
-    call cc_getenv_expression
+.library_function:
+    call ax
     jmp .result_pointer
 %endif
 .indexed:
@@ -922,21 +1006,6 @@ cc_pointer_value:
     mov ax, 0xf631             ; xor si, si
     stosw
     ret
-.first_character:
-    call cc_strchr_expression
-    jmp .result_pointer
-.last_character:
-    call cc_strrchr_expression
-    jmp .result_pointer
-.substring:
-    call cc_strstr_expression
-    jmp .result_pointer
-.memory_character:
-    call cc_memchr_expression
-    jmp .result_pointer
-.memory_move:
-    call cc_memmove_expression
-    jmp .result_pointer
 %endif
 .bad:
     stc
@@ -1012,24 +1081,10 @@ cc_fd_calls:
     cc_table_entry "waitpid", U(cc_waitpid_expression)
     cc_table_entry "pipe", U(cc_pipe_expression)
     cc_table_entry "gettimeofday", U(cc_gettimeofday_expression)
-token_getenv_fd:
-    cc_table_entry "getenv", U(cc_getenv_expression)
     cc_table_entry "rtcget", U(cc_rtcget_expression)
     cc_table_entry "getdirentries", U(cc_getdirentries_expression)
     cc_table_entry "vga", U(cc_vga_expression)
-token_strchr_fd:
-    cc_table_entry "strchr", U(cc_strchr_expression)
-token_strrchr_fd:
-    cc_table_entry "strrchr", U(cc_strrchr_expression)
-token_strstr_fd:
-    cc_table_entry "strstr", U(cc_strstr_expression)
-token_memchr_fd:
-    cc_table_entry "memchr", U(cc_memchr_expression)
     cc_table_entry "memcmp", U(cc_memcmp_expression)
-    cc_table_entry "memcpy", U(cc_memcpy_expression)
-token_memmove_fd:
-    cc_table_entry "memmove", U(cc_memmove_expression)
-    cc_table_entry "memset", U(cc_memset_expression)
 %endif
 %ifdef CF_NATIVE_SOCKETS
     cc_table_entry "resolve", U(cc_resolve_expression)
@@ -1044,3 +1099,20 @@ token_memmove_fd:
     cc_table_entry "accept", U(cc_accept_expression)
 %endif
     db 0
+
+%ifdef CF_COMMAND_OVERLAYS
+cc_pointer_calls:
+    cc_table_entry "getenv", U(cc_getenv_expression)
+    cc_table_entry "strchr", U(cc_strchr_expression)
+    cc_table_entry "strrchr", U(cc_strrchr_expression)
+    cc_table_entry "strstr", U(cc_strstr_expression)
+    cc_table_entry "strcpy", U(cc_strcpy_expression)
+    cc_table_entry "strcat", U(cc_strcat_expression)
+    cc_table_entry "strncpy", U(cc_strncpy_expression)
+    cc_table_entry "strncat", U(cc_strncat_expression)
+    cc_table_entry "memchr", U(cc_memchr_expression)
+    cc_table_entry "memcpy", U(cc_memcpy_expression)
+    cc_table_entry "memmove", U(cc_memmove_expression)
+    cc_table_entry "memset", U(cc_memset_expression)
+    db 0
+%endif

@@ -1,4 +1,4 @@
-# 286BSD 2.67
+# 286BSD 2.68
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -633,8 +633,9 @@ grouped short options and required arguments. The compiler links the
 parser and its option state into programs that use it.
 The native `<ctype.h>` functions classify ASCII letters, digits and
 whitespace, and convert letter case.
-The disk-loaded compiler supports `strstr`, `memchr`, `memcmp`, and `memmove`
-from `<string.h>`. It accepts `unsigned char` arrays and pointers.
+The disk-loaded compiler accepts `unsigned char` arrays and pointers.
+Its `<string.h>` includes `strstr`, `strcpy`, `strncpy`, `strcat`, `strncat`,
+`memchr`, `memcmp`, `memcpy`, `memmove`, and `memset`.
 The disk-loaded shell accepts single and double quotes and
 backslash escapes in native arguments, executable paths, and redirection
 paths. Use `''` to pass an empty argument. The compiler accepts up to
@@ -651,8 +652,7 @@ and the runtime routines `puts`, `fputs`, `putchar`, `getchar`, `atoi`,
 `strlen`, `strcmp`, and `sleep` in `/lib/libc.a`. The compiler binds those
 routines directly. String routines accept literals and `argv[index]`.
 `fputs` accepts `stdout` as its stream.
-The disk-loaded compiler also accepts `memcpy` and `memset` and can pass
-local arrays to `strlen`, `puts`, and `atoi`.
+The disk-loaded compiler can pass local arrays to `strlen`, `puts`, and `atoi`.
 The disk-loaded compiler supports `logwrite(message)` to append a message
 to the kernel log. It returns zero on success and accepts a NUL-terminated
 message in a readable buffer of at least 72 bytes.
