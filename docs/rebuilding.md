@@ -353,7 +353,9 @@ from the CF card. Both packaged CF images install it.
 [Z-machine checksum](https://www.inform-fiction.org/zmachine/standards/z1point1/sect15.html#verify)
 
 `zrun` executes the text and control instructions used by the bundled
-`midnight.z3` demonstration. On a packaged image, run
+`midnight.z3` demonstration, including forward and backward branches
+on a zero test. On a packaged image, run
 `/spool/bin/zrun /spool/midnight.z3`. The archive also includes
 `build/MIDNIGHT.Z3` for copying to a DOS disk.
 [Z-machine text encoding](https://www.inform-fiction.org/zmachine/standards/z1point1/sect03.html)
+[Z-machine branch encoding](https://www.inform-fiction.org/zmachine/standards/z1point1/sect04.html)

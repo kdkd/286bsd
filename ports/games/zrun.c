@@ -21,6 +21,32 @@ static int read_word(void)
     return (high << 8) | read_byte();
 }
 
+static int jump_relative(int offset)
+{
+    int target[2];
+
+    target[0] = offset - 2;
+    target[1] = 0;
+    if (offset < 2) target[1] = -1;
+    return lseek32(story, target, SEEK_CUR);
+}
+
+static int branch(int condition)
+{
+    int flags = read_byte();
+    int offset = flags & 63;
+
+    if (!(flags & 64)) {
+        offset = (offset << 8) | read_byte();
+        if (offset & 0x2000) offset = offset | 0xc000;
+    }
+    if (read_error) return 1;
+    if ((flags >> 7) != condition) return 0;
+    /* Offsets 0 and 1 return from a routine. The entry has no caller. */
+    if (offset == 0 || offset == 1) return 1;
+    return jump_relative(offset);
+}
+
 static int print_text(int allow_abbrev)
 {
     char *punctuation = " \n0123456789.,!?_#'\"/\\-:()";
@@ -127,15 +153,14 @@ int main(int argc, char **argv)
         }
         if (opcode == 0xb4) continue;
         kind = opcode & 0xef;
-        if (kind == 0x87 || kind == 0x8c || kind == 0x8d) {
+        if (kind == 0x80 || kind == 0x87 || kind == 0x8c || kind == 0x8d) {
             if (opcode & 0x10) operand = read_byte();
             else operand = read_word();
             if (read_error) break;
-            if (kind == 0x8c) {
-                target[0] = operand - 2;
-                target[1] = 0;
-                if (operand < 2) target[1] = -1;
-                if (lseek32(story, target, SEEK_CUR)) break;
+            if (kind == 0x80) {
+                if (branch(!operand)) break;
+            } else if (kind == 0x8c) {
+                if (jump_relative(operand)) break;
             } else {
                 high = 0;
                 if (kind == 0x8d) {

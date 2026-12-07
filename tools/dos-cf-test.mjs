@@ -369,7 +369,7 @@ try {
   console.log('Passed: the native assembler follows FAT16 source includes and keeps the executable on the BSD filesystem after reboot.');
   console.log('Passed: native 32-bit seek crosses 64 KiB on FAT16, shares offsets through dup, and preserves the offset on failure.');
   console.log('Passed: zinfo verifies a 90,144-byte version 3 story on DOS CF and detects damage or truncation.');
-  console.log('Passed: zrun executes an original story with a jump, ZSCII escape, and packed text and abbreviation beyond 64 KiB.');
+    console.log('Passed: zrun executes jumps and conditional branches, ZSCII escapes, and packed text and abbreviations beyond 64 KiB.');
   if (net) console.log('Passed: NE2000 HTTP serves the CF page before and after reboot.');
   if (!net) await checkDosReclaim(constrained);
   baseline.setLink(baseline.chain[0], baseline.chain[0]);
