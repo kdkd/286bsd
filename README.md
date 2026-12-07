@@ -1,4 +1,4 @@
-# 286BSD 2.32
+# 286BSD 2.33
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -341,6 +341,9 @@ The AT CF and disk-loaded shell builds can compare large disk files with
 or names the shorter file. Quote names containing spaces and use `-` for
 standard input. Use `cmp -l` to list differing bytes in octal or `cmp -s`
 for the exit status alone.
+Use `hd FILE` on the released CF systems to inspect binary data in
+hexadecimal and ASCII. It reads standard input when given no file, and
+`-n COUNT` limits the input bytes shown.
 Run `edit FILE` for full-screen editing on VGA, serial, or Telnet. Arrow
 keys, Home, End, Backspace, and Delete work within the editing buffer.
 Ctrl-W saves the current file. Home directories and `/tmp` hold files up
@@ -1035,12 +1038,12 @@ images with 112 spool slots. All three load the shell template from CF.
 `ls -l` shows UTC modification times for files written to `/spool` and
 files imported with `cfspool`. The timestamp is stored with the directory
 entry and follows the file on rename.
-The workstation image comes with twenty-five native
+The workstation image comes with twenty-six native
 ports in `/spool/bin` and adds them to root's search path on boot. The
 separate DOS coexistence partition uses the 56-slot format.
 Run `make release` with NASM, Node.js, QEMU, and `zip` to build the
 versioned archive under `build/`. It installs the workstation ports and
-the server's `arithmetic`, `cron`, `diff`, `du`, `fetch`, `fortune`, `ftp`, `ftpget`, `mktemp`, `nc`, `patch`,
+the server's `arithmetic`, `cron`, `diff`, `du`, `fetch`, `fortune`, `ftp`, `ftpget`, `hd`, `mktemp`, `nc`, `patch`,
 `syslogd`, `telnet`, `unexpand`, `uudecode`, `zinfo`, and `zrun` in QEMU and verifies them after reboot.
 The release also includes the DOS and floppy protected-mode demos
 assembled by the guest as `build/PMDEMO.COM` and `build/pmboot.img`.

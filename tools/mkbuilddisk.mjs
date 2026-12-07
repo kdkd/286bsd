@@ -293,7 +293,9 @@ function writeSourceTree(fd, { forDos = false, compact = false, afterRoot = root
   const records = [];
   function file(local, guest) {
     const bytes = readFileSync(local);
-    const content = guest.startsWith('/usr/src/sys/kern/') ? bytes :
+    const source = guest.startsWith('/usr/src/sys/kern/') ||
+      (guest.startsWith('/usr/src/ports/') && /\/Makefile(?:\.cf)?$/.test(guest));
+    const content = source ? bytes :
       Buffer.from(bytes.toString('utf8').replace(/\r?\n/g, '\r\n'));
     records.push({ path: guest, kind: 10, content });
   }

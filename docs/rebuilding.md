@@ -98,7 +98,7 @@ many of the imported manuals, and selected original FreeBSD sources, including
 `make source-tree-compact` builds `286MINI.NSK` for a single block with
 the ports and fewer reference files. Rename it to `286TREE.NSK` in DOS.
 The secondary IDE source disk carries the complete NASM source and all imports.
-The kernel source files retain their checkout bytes, including Unix line endings.
+Kernel sources and port Makefiles retain their checkout bytes, including Unix line endings.
 
 ## Assemble native programs and boot sectors
 
@@ -225,8 +225,8 @@ sh /usr/src/ports/install-workstation.sh
 sh /usr/src/ports/install-server.sh
 ```
 
-The workstation installer builds twenty-five ports. The server installer
-builds seventeen. They also work on a fresh writable CF image with spool
+The workstation installer builds twenty-six ports. The server installer
+builds eighteen. They also work on a fresh writable CF image with spool
 subdirectories. Use `export PATH=/spool/bin` to run the tools by name.
 The `cal`
 port accepts a numeric month and a four-digit Gregorian year from 1800.

@@ -143,6 +143,11 @@ function fixture() {
     different[cmpPositions[1]] = 255;
     writeFileSync(changed, different);
     execFileSync('mcopy', ['-i', dosImage, changed, '::/DOCS/CHANGED.BIN']);
+    const hex = join(scratch, 'hex.bin');
+    const rows = Buffer.alloc(70000);
+    rows[69632] = 165;
+    writeFileSync(hex, rows);
+    execFileSync('mcopy', ['-i', dosImage, hex, '::/DOCS/HEX.BIN']);
     const keys = join(scratch, 'keys.bin');
     const bytes = Buffer.alloc(1536);
     bytes.set([4, 255], 511);
@@ -376,6 +381,13 @@ try {
         await command('cat /dos/DOCS/PIPE.BIN | strings -o -', '\r\n1022 piped text\r\n');
         await command('echo short buffer | strings -f', '\r\nstdin: short buffer\r\n');
         console.log('Passed: strings reads files and pipes across blocks and reports decimal offsets beyond 64 KiB.');
+        await command('srcmount', 'Mounted read-only /usr/src overlay');
+        await command('cc -o /spool/hd /usr/src/ports/extra/hd.c', 'cc: wrote /spool/hd');
+        const hex = await command('/spool/hd hex.bin', '\r\n00011170\r\n');
+        assert.match(hex, /\r\n\*\r\n00011000  a5 /);
+        await command('echo $?', '\r\n0\r\n');
+        await command('rm /spool/hd', 'at286% ');
+        console.log('Passed: native hd reads FAT16 binary bytes and carries its hexadecimal offset past 64 KiB.');
       }
       await command('wc ../big.bin', '\r\n0 1 70000 ../big.bin\r\n');
       if (split) {

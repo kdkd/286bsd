@@ -1097,11 +1097,14 @@ async function checkMd5(serial, fixture) {
 }
 
 async function checkSourceExtents(command) {
-  const kernelSource = 'src/as-preprocess.inc';
-  const kernelPath = '/usr/src/sys/kern/as-preprocess.inc';
-  const kernelSum = execFileSync('cksum', [kernelSource], { encoding: 'utf8' }).trim().split(/\s+/, 2).join(' ');
-  await command('cksum ' + kernelPath, '\r\n' + kernelSum + ' ' + kernelPath + '\r\n');
-  console.log('Passed: the mounted kernel source preserves the exact checkout bytes.');
+  for (const [source, guest] of [
+    ['src/as-preprocess.inc', '/usr/src/sys/kern/as-preprocess.inc'],
+    ['ports/extra/Makefile.cf', '/usr/src/ports/extra/Makefile.cf'],
+  ]) {
+    const sum = execFileSync('cksum', [source], { encoding: 'utf8' }).trim().split(/\s+/, 2).join(' ');
+    await command('cksum ' + guest, '\r\n' + sum + ' ' + guest + '\r\n');
+  }
+  console.log('Passed: mounted kernel sources and port Makefiles preserve the exact checkout bytes.');
   const image = readFileSync(disk);
   const partitionStart = image.readUInt32LE(454);
   const header = (partitionStart + 1536) * sectorBytes;
@@ -2161,6 +2164,45 @@ async function checkUudecode(serial) {
   console.log('Passed: native uudecode streams binary files and pipelines, preserves existing output, and removes a malformed partial file.');
 }
 
+async function checkHexDump(serial) {
+  const clean = readFileSync(disk);
+  const input = join(scratch, 'hd-input');
+  const bytes = Buffer.alloc(1537);
+  bytes.set([0, 127, 128, 255, 32, 65]);
+  bytes[1023] = 66;
+  bytes[1536] = 90;
+  writeFileSync(input, bytes);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'hd-input', input]);
+  const expected = [
+    '00000000  00 7f 80 ff 20 41 00 00  00 00 00 00 00 00 00 00  |.... A..........|',
+    '00000010  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  |................|',
+    '*',
+    '000003f0  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 42  |...............B|',
+    '00000400  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  |................|',
+    '*',
+    '00000600  5a                                                |Z|',
+    '00000601',
+    '',
+  ].join('\r\n');
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    await command('cc -o /spool/hd /usr/src/ports/extra/hd.c', 'cc: wrote /spool/hd');
+    await command('/spool/hd /spool/hd-input', expected);
+    await command('cat /spool/hd-input | /spool/hd', expected);
+    const all = await command('/spool/hd -vn48 /spool/hd-input', '\r\n00000030\r\n');
+    assert.match(all, /\r\n00000010 .+\r\n00000020 .+\r\n/);
+    assert.ok(!all.includes('\r\n*\r\n'), all);
+    await command('/spool/hd -n1 /spool/hd-input', '|.|\r\n00000001\r\n');
+    const empty = await command('/spool/hd -n0 /spool/hd-input', prompt);
+    assert.doesNotMatch(empty, /\r\n[0-9a-f]{8}/);
+    await command('/spool/hd -n32768 /spool/hd-input', 'usage: hd');
+    await command('echo $?', '\r\n2\r\n');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: native hd prints hex and ASCII rows from files and spilled pipes, elides duplicates, and bounds input.');
+}
+
 async function checkWcOptions(command) {
   await command('echo alpha beta > "/spool/wc one"', prompt);
   await command('echo solo > /spool/wc-two', prompt);
@@ -2432,6 +2474,7 @@ try {
     await checkExpand(serial);
     await checkUnexpand(serial);
     await checkUudecode(serial);
+    await checkHexDump(serial);
     await checkShellRead(serial);
     await checkShellParameters(serial);
     await checkHistory(serial);

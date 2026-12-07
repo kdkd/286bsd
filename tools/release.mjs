@@ -10,8 +10,8 @@ import { makeZStory, storyLine } from './z-story.mjs';
 const make = process.env.MAKE || 'make';
 const qemu = process.env.QEMU || 'qemu-system-i386';
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'file2c', 'fmt', 'fold', 'jot', 'mktemp', 'printf'];
-const extraPorts = ['arithmetic', 'comm', 'diff', 'du', 'fortune', 'patch', 'pax', 'stat', 'tar', 'unexpand', 'untar', 'uudecode', 'zinfo', 'zrun'];
-const serverPorts = ['arithmetic', 'cron', 'diff', 'du', 'fetch', 'fortune', 'ftp', 'ftpget', 'mktemp', 'nc', 'patch', 'syslogd', 'telnet', 'unexpand', 'uudecode', 'zinfo', 'zrun'];
+const extraPorts = ['arithmetic', 'comm', 'diff', 'du', 'fortune', 'hd', 'patch', 'pax', 'stat', 'tar', 'unexpand', 'untar', 'uudecode', 'zinfo', 'zrun'];
+const serverPorts = ['arithmetic', 'cron', 'diff', 'du', 'fetch', 'fortune', 'ftp', 'ftpget', 'hd', 'mktemp', 'nc', 'patch', 'syslogd', 'telnet', 'unexpand', 'uudecode', 'zinfo', 'zrun'];
 const longFortune = 'At midnight the operator wrote the new kernel to a spare card';
 const binaries = ['286AT.COM', '286BSD.COM', '286ATCF.COM', '286BSDCF.COM',
   '286ATVTCF.COM', '286ATCF-SPLIT.COM', '286BSDCF-SPLIT.COM', '286ATVTCF-SPLIT.COM'];
@@ -113,6 +113,7 @@ async function installWorkstation(image) {
     await command('zrun /spool/midnight.z3', storyLine);
     await command('cal 2 2024', '\r\n25 26 27 28 29\r\n');
     await command('echo abcdef | dd bs=3 count=1', '\r\nabcat286% ');
+    await command('echo -n abc | hd', '|abc|\r\n00000003\r\n');
     await command('halt', 'System halted', false);
   });
   console.log('Verified the installed ports and root PATH after reboot on ' + image + '.');
@@ -159,6 +160,7 @@ try {
   });
   await bootImage('cf-server.img', async (command) => {
     for (const name of serverPorts) await command('which ' + name, '\r\n/spool/bin/' + name + '\r\n');
+    await command('echo -n abc | hd -n 2', '|ab|\r\n00000002\r\n');
     await command('arithmetic -r 0', 'usage: arithmetic');
     await command('fortune -l', longFortune);
     await command('zrun /spool/midnight.z3', storyLine);
