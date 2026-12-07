@@ -1,5 +1,3 @@
-%define EXEC_PATH_BYTES 96
-
 %ifndef CF_COMMAND_OVERLAYS
 %include "shell-export.inc"
 %endif

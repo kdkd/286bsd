@@ -1,0 +1,16 @@
+GETENV(3)  286BSD Library Functions
+
+NAME
+    getenv - look up an exported variable in a native program
+
+SYNOPSIS
+    #include <stdlib.h>
+    char *getenv(const char *name);
+
+DESCRIPTION
+    Getenv returns a pointer to the value or zero when the name is absent.
+    Match names exactly and leave the returned string intact. An empty
+    value has a valid pointer to a zero byte.
+
+    The disk-loaded shell copies its exported variables and explicitly
+    set PATH when it launches a program. Fork and execl keep that copy.

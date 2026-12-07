@@ -266,7 +266,8 @@ src_extent_fields:
 ; Check a file's full extent before accepting it through either read path.
 ; DX is its first sector, DI the displacement and CX its byte length.
 src_check_extent:
-    jcxz .invalid
+    test cx, cx
+    jz .invalid
     mov ax, cx
     dec ax
     add ax, di
@@ -286,11 +287,20 @@ src_check_extent:
 .extra:
     cmp byte [src_from_dos], 0
     jne .invalid
+    cmp dx, SRCFS_EXTRA_LBA
+    jb .after_root
     test byte [src_flags], SRC_EXTENDED
     jz .invalid
-    cmp dx, SRCFS_EXTRA_LBA
-    jb .invalid
     cmp ax, SRCFS_LBA
+    ja .invalid
+    clc
+    ret
+.after_root:
+    test byte [src_flags], SRC_AFTER_ROOT
+    jz .invalid
+    cmp dx, CF_ROOT_SOURCE_LBA
+    jb .invalid
+    cmp ax, BOOT_SRC_LBA
     ja .invalid
     clc
     ret

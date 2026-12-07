@@ -2008,7 +2008,7 @@ async function runTests() {
     const snapshot = await command('top -b', 'USERNAME STATE');
     assert.match(snapshot, /4 processes: 4 running/);
     const [, resident, arenas] = snapshot.match(/Mem: (\d+)K resident, (\d+)K process arenas, \d+K BIOS/);
-    assert.equal(Number(arenas) - Number(resident), 24);
+    assert.equal(Number(arenas) - Number(resident), 26);
     assert.match(snapshot, /\r\n\s+1 root\s+RUN\s+\d+K\s+\d+K\s+\d+:\d{2}\s+\d+% \/bin\/sh/);
   } else {
     await command('top -b', 'TICKS');

@@ -244,6 +244,7 @@ proc_exec:
     jne .init_worker
     call record_worker_command
 .init_worker:
+    call copy_worker_environment
 %endif
     call vfs_init_worker
     pop ds

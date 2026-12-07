@@ -86,6 +86,11 @@ cc_fd_io:
 %ifdef CF_COMMAND_OVERLAYS
 cc_pipe_expression:
     push word U(cc_pipe_code)
+    jmp cc_fd_inline_pointer
+
+cc_getenv_expression:
+    push word U(cc_getenv_code)
+cc_fd_inline_pointer:
     call cc_fd_begin_pointer
     jc cc_fd_error
     jmp cc_inline_call
@@ -290,6 +295,13 @@ cc_vga_code:
     pop dx
     pop bx
     sys SYS_VGA
+.end:
+
+cc_getenv_code:
+    db .end-.first
+.first:
+    pop dx
+    sys SYS_GETENV
 .end:
 
 cc_strchr_code:
@@ -584,6 +596,9 @@ cc_pointer_value:
     mov bx, U(token_strrchr_fd)
     call cc_token
     jnc .last_character
+    mov bx, U(token_getenv_fd)
+    call cc_token
+    jnc .environment
 %endif
     mov bx, U(token_address)
     call cc_token
@@ -620,6 +635,11 @@ cc_pointer_value:
 %endif
     mov ax, 0xb68d             ; lea si, [bp+disp16]
     jmp .address
+%ifdef CF_COMMAND_OVERLAYS
+.environment:
+    call cc_getenv_expression
+    jmp .result_pointer
+%endif
 .indexed:
     call cc_fd_object_name
     jc .bad
@@ -748,6 +768,8 @@ cc_fd_calls:
     cc_table_entry "waitpid", U(cc_waitpid_expression)
     cc_table_entry "pipe", U(cc_pipe_expression)
     cc_table_entry "gettimeofday", U(cc_gettimeofday_expression)
+token_getenv_fd:
+    cc_table_entry "getenv", U(cc_getenv_expression)
     cc_table_entry "rtcget", U(cc_rtcget_expression)
     cc_table_entry "getdirentries", U(cc_getdirentries_expression)
     cc_table_entry "vga", U(cc_vga_expression)

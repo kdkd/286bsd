@@ -134,8 +134,8 @@ proc_execl:
     xor di, di
     mov cx, worker_input
     rep stosb
-    mov di, worker_input+PIPE_CAPACITY
-    mov cx, WORKER_BYTES-worker_input-PIPE_CAPACITY
+    mov di, worker_environment+WORKER_ENV_BYTES
+    mov cx, WORKER_BYTES-worker_environment-WORKER_ENV_BYTES
     rep stosb
     xor di, di
     call restore_worker_template.copy

@@ -3,7 +3,7 @@ import { openSync, closeSync, ftruncateSync, readFileSync, readdirSync, writeFil
 import { join } from 'node:path';
 import {
   bootLba, bootMagic, bootMax, checksumOffset, checksumWords, generationOffset,
-  groupCount, groupSectors, rootLba, sectorBytes, spoolDirectoryMagic, spoolLba,
+  groupCount, groupSectors, rootLba, rootSourceLba, sectorBytes, spoolDirectoryMagic, spoolLba,
   shellBinary, shellLba, shellMagic, spoolMagic, spoolWideMagic, volumeSectors,
   wideGroupCount, wideVolumeSectors,
 } from './cf-layout.mjs';
@@ -225,8 +225,8 @@ if (companion) {
   writeFileSync(output, packed, { flag: 'wx' });
 } else {
   const root = cfPartition ? execFileSync(process.execPath, ['tools/rootfs.mjs', '--disk']) : null;
-  if (root && rootLba * sectorBytes + root.length > bootstrapLba * sectorBytes) {
-    throw new Error('CF root data overlaps bootstrap records');
+  if (root && rootLba * sectorBytes + root.length > rootSourceLba * sectorBytes) {
+    throw new Error('CF root data overlaps the reserved source extent');
   }
   const shell = shellPath ? readShellTemplate(shellPath) : null;
   execFileSync(process.execPath, [new URL('mkswap.mjs', import.meta.url).pathname, output]);
@@ -369,6 +369,7 @@ function writeSourceTree(fd, forDos = false, compact = false) {
       { next: sourceExtraLba * sectorBytes, limit: sourceLba * sectorBytes, flag: 2 },
       { next: tail * sectorBytes, limit: tailLimit * sectorBytes, flag: 4 },
     );
+    if (packed) regions.push({ next: rootSourceLba * sectorBytes, limit: bootstrapLba * sectorBytes, flag: 16 });
   }
   header.writeUInt16LE(first, 22);
   header[26] = 1; // The index is sorted by pathname bytes.

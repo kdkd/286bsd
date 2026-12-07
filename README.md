@@ -1,4 +1,4 @@
-# 286BSD 2.12
+# 286BSD 2.13
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -541,6 +541,9 @@ For example, `while (*p) putchar(*p++);` prints a string.
 On a disk-loaded build, `execl(path, arg0, ..., 0)` starts a native
 executable in the current process. Open descriptors, file positions,
 the working directory, and pending standard input carry over.
+Native C can use `getenv(NAME)` to read a snapshot of exported shell
+variables and an explicitly set `PATH`. The snapshot follows `fork()`
+and `execl()` and stays with a background job when the shell changes.
 See `man 3 execl` for the path and argument rules. [FreeBSD 2.2.7 exec(3)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.7-RELEASE&query=exec&sektion=3)
 `fork()` copies a native worker into the other worker slot on its
 terminal, when that slot and a resident arena are available. Parent
@@ -997,7 +1000,7 @@ consoles share one shell arena. Switching between those three saves or
 reloads the shell on the marked CF partition and keeps each VGA page
 in memory. Switches skip sectors filled with zeros. `swapctl` reports
 console I/O separately from worker I/O. The process arenas use 151 KiB
-with the embedded shell and 148 KiB with the disk-loaded shell.
+with the embedded shell and 150 KiB with the disk-loaded shell.
 Combining this variant with `CF_SPLIT_SHELL=1` lets console swap read the
 verified shell template and write only sectors that differ from it. A
 parked console also reloads unchanged sectors of its active command from
@@ -1019,8 +1022,8 @@ the server's `arithmetic`, `cron`, `diff`, `du`, `fetch`, `fortune`, `ftp`, `ftp
 `syslogd`, `telnet`, `zinfo`, and `zrun` in QEMU and verifies them after reboot.
 The guest source volume includes this README at `/usr/src/README.md`.
 Disk source volumes hold up to 1,024 entries. CF builds can read additional
-source files in the reserved sectors between the bootstrap data and the
-source index. Source images using the original data area still mount.
+source files from reserved sectors on either side of the bootstrap data.
+Source images using the original data area still mount.
 The archive also includes the host test and release scripts.
 
 ```sh

@@ -1,4 +1,4 @@
-%define BSD_RELEASE "2.12"
+%define BSD_RELEASE "2.13"
 
 %define SYS_WRITE  0
 %define SYS_READ   1
@@ -53,6 +53,7 @@
     %define CF_LOG_LBA_B 877
     %define CF_MOVE_LBA 880
     %define CF_ROOT_LBA 896
+    %define CF_ROOT_SOURCE_LBA 1008
     %define CF_VOLUME_SECTORS 4096
     %define CF_SPOOL_LBA 4096
     %define CF_SPOOL_V1_SECTORS 4608
@@ -67,7 +68,11 @@
 %elifdef CF_EXTENDED_IO
     %define SHELL_FULL 1
 %endif
-%ifdef CF_EXTENDED_IO
+%ifdef CF_COMMAND_OVERLAYS
+    %define SHELL_VAR_BYTES 352
+    %define WORKER_ENV_BYTES 512
+    %define WORKER_BYTES 6656
+%elifdef CF_EXTENDED_IO
     %define WORKER_BYTES 6144
 %else
     %define WORKER_BYTES 4096
@@ -242,6 +247,7 @@
 %define EXEC_PREVIOUS_TAG (EXEC_TAG ^ EXEC_ABI ^ 4)
 %define EXEC_ARG_BYTES 160
 %define EXEC_ARG_COUNT 8
+%define EXEC_PATH_BYTES 96
 %define EXEC_LEGACY_TEXT_BYTES 768
 %define EXEC_PREVIOUS_TEXT_BYTES 1008
 %ifdef CF_EXTENDED_IO
@@ -326,6 +332,7 @@
 %define SRC_EXTENDED    2
 %define SRC_TAIL        4
 %define SRC_PACKED      8
+%define SRC_AFTER_ROOT 16
 %define SRC_RECORD_HANDLE 0x8000 ; Native descriptor location for a packed source record
 %define SRC_OFFSET     59
 %define SRC_LENGTH    60
@@ -398,6 +405,7 @@
 %define SYS_VGA 108
 %define SYS_TTY_BREAK 109
 %define SYS_LSEEK32   110
+%define SYS_GETENV    111
 %define VGA_ENTER 0
 %define VGA_LEAVE 1
 %define VGA_PALETTE 2
@@ -447,7 +455,7 @@
 %%done:
 %endmacro
 %ifdef CF_COMMAND_OVERLAYS
-    %define SYS_LAST_CALL SYS_LSEEK32
+    %define SYS_LAST_CALL SYS_GETENV
 %elifdef CF_EXTENDED_IO
     %define SYS_LAST_CALL SYS_RMDIR
 %elifdef CF_ROOT

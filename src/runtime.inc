@@ -248,6 +248,9 @@ worker_literals equ worker_text+EXEC_TEXT_BYTES
 %endif
 worker_input equ worker_literals+FILE_CAPACITY+1
 worker_end equ worker_input+PIPE_CAPACITY
+%ifdef CF_COMMAND_OVERLAYS
+worker_environment equ worker_end
+%endif
 
 ; ASCII bytes are compared as unsigned values, as in FreeBSD 2.2.8 strcmp.
 %macro STRCMP_BODY 0

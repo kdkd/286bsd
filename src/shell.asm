@@ -302,6 +302,9 @@ shell_workspace
     %error Shell image too large
 %endif
 %ifdef CF_COMMAND_OVERLAYS
+    %if W(worker_environment)+WORKER_ENV_BYTES > WORKER_BYTES-CC_ARRAY_MAX-CC_FRAME_BYTES-128 || WORKER_ENV_BYTES < SHELL_VAR_BYTES+EXEC_PATH_BYTES+7
+        %error Native environment or worker stack exceeds its workspace
+    %endif
     %if U(cc_symbols)+CC_LOCAL_COUNT*CC_IDENT_BYTES > U(root_buffer_a)+1024
         %error Compiler symbols exceed the translation unit workspace
     %endif
@@ -358,6 +361,10 @@ shell_exports:
     shell_value shell_cc_library_overlay_disk, section..cclibrary.start
     shell_value shell_cc_library_overlay_size, shell_cc_library_overlay_end-shell_cc_library_overlay
     shell_value shell_extra_lba, CF_SHELL_LANGUAGE_LBA
+    shell_value shell_vars, U(shell_vars)
+    shell_value exec_path, U(exec_path)
+    shell_value exec_path_set, U(exec_path_set)
+    shell_value worker_environment, W(worker_environment)
 %endif
     shell_value user_restart, U(user_restart)
     shell_value fault_image, U(fault_image)

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { bootLba, checksumWords, generationOffset, groupCount, groupSectors, logLbaA, logLbaB, logPayloadBytes,
-  moveChecksumOffset, moveLba, moveMagic, sectorBytes, shellBinary, shellLba, spoolLba,
+  moveChecksumOffset, moveLba, moveMagic, rootSourceLba, sectorBytes, shellBinary, shellLba, spoolLba,
   maxFileBytes, volumeSectors, wideGroupCount, wideVolumeSectors } from './cf-layout.mjs';
 import { decodeUu } from './uu.mjs';
 import { checkForLoops, checkLocalArrays, checkNameMutation, checkPointerHelpers, checkPrototypes } from './native-test.mjs';
@@ -933,6 +933,40 @@ async function checkFork(guest, expect, command) {
   console.log('Passed: fork and waitpid share offsets, support execl and tty input, report signals and reparent children.');
 }
 
+async function checkWorkerEnvironment(command) {
+  const source = '/spool/env-check.c';
+  const program = '/spool/env-check';
+  const lines = [
+    'int main(int argc,char **argv){char *value; int pid; int status[1];',
+    'if(argc==2){sleep(1); pid=fork(); if(pid<0) return 41;',
+    `if(!pid) return execl("${program}","env-check",argv[1],"child",0);`,
+    'if(waitpid(pid,status,0)!=pid) return 42; return status[0]>>8;}',
+    'value=getenv("COLOR"); if(!value || strcmp(value,argv[1])) return 43;',
+    'if(getenv("HIDDEN") || !getenv("EMPTY") || *getenv("EMPTY")) return 44;',
+    'if(!getenv("PATH") || strcmp(getenv("PATH"),"/spool/bin:/bin")) return 45;',
+    'return 87;}',
+  ];
+  for (const [index, line] of lines.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc -o ' + program + ' ' + source, 'cc: wrote ' + program);
+  await command('HIDDEN=private', prompt);
+  await command('export EMPTY=""', prompt);
+  await command('export PATH=/spool/bin:/bin', prompt);
+  await command('export COLOR=amber', prompt);
+  const running = await command(program + ' amber &', 'started PID ');
+  const pid = running.match(/started PID (\d+)/)[1];
+  await command('export COLOR=green', prompt);
+  await command('wait ' + pid, prompt);
+  await command('echo $?', '\r\n87\r\n');
+  await command(program + ' green child', prompt);
+  await command('echo $?', '\r\n87\r\n');
+  for (const name of ['HIDDEN', 'EMPTY', 'PATH', 'COLOR']) await command('unset ' + name, prompt);
+  await command('rm ' + source, prompt);
+  await command('rm ' + program, prompt);
+  console.log('Passed: native getenv reads exported values and PATH, and fork and execl keep the original environment.');
+}
+
 async function checkNativePipe(command) {
   const source = '/spool/pipe-test.c';
   const lines = [
@@ -1066,13 +1100,19 @@ async function checkSourceExtents(command) {
   if (image[header + 26] & 4) {
     targets.push({
       name: 'source files past the spool groups',
-      matches: ({ lba }) => lba >= firstTail,
+      matches: ({ lba, size }) => lba >= firstTail && size > sectorBytes,
+    });
+  }
+  if (image[header + 26] & 16) {
+    targets.push({
+      name: 'source files between root assets and bootstrap records',
+      matches: ({ lba }) => lba >= rootSourceLba && lba < 1024,
     });
   }
   if (packed) {
     targets.push({
       name: 'unaligned source files spanning sectors',
-      matches: ({ position }) => position !== 0,
+      matches: ({ position, size }) => position !== 0 && size > sectorBytes,
     });
   }
   if (!targets.length) return;
@@ -1083,7 +1123,7 @@ async function checkSourceExtents(command) {
     const lba = packed ? address & 0x7fff : address;
     const position = packed ? (address >>> 15) * 256 + image[record + 59] : 0;
     const size = image.readUInt16LE(record + 60);
-    if (size <= sectorBytes || size > 32767) continue;
+    if (!size || size > 32767) continue;
     const name = image.toString('ascii', record + 1, image.indexOf(0, record + 1));
     const start = (partitionStart + lba) * sectorBytes + position;
     entries.push({ lba, position, size, name, start });
@@ -1092,13 +1132,16 @@ async function checkSourceExtents(command) {
     'cc: wrote /spool/read-source');
   for (const target of targets) {
     const entry = entries.find(target.matches);
-    assert.ok(entry, 'Missing multi-sector fixture for ' + target.name);
+    assert.ok(entry, 'Missing fixture for ' + target.name);
     const { start, size, name } = entry;
     const output = join(scratch, 'source-extent');
     writeFileSync(output, image.subarray(start, start + size));
     const sum = execFileSync('cksum', [output], { encoding: 'utf8' }).trim().split(/\s+/, 2).join(' ');
     await command('cksum ' + name, '\r\n' + sum + ' ' + name + '\r\n');
-    if (shell) await command('/spool/read-source ' + name + ' | cksum', '\r\n' + sum + '\r\n');
+    if (shell) {
+      const native = await command('/spool/read-source ' + name + ' | cksum', '\r\n' + sum);
+      assert.ok(native.split('\r\n').some(line => line.trimEnd() === sum), native);
+    }
     console.log('Passed: ' + target.name + ' stream through shell and native file reads.');
   }
   if (shell) await command('rm /spool/read-source', prompt);
@@ -2257,6 +2300,7 @@ try {
       await checkExecl(command);
       await checkDup(command);
       await checkFork(guest, expect, command);
+      await checkWorkerEnvironment(command);
       await checkNativePipe(command);
       await checkStdioRedirect(command);
     }

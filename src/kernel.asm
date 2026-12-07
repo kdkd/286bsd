@@ -1301,6 +1301,7 @@ sysvec:
     dw proc_vga
     dw syscall.tty_break
     dw proc_fd_seek32
+    dw proc_getenv
 %endif
 fault_msg db 13,10,"kernel: user task faulted; restarting session shell",13,10,0
 panic_msg db 13,10,"panic: unexpected kernel trap",13,10,0
@@ -1470,6 +1471,7 @@ TEMPLATE_BYTES equ template_end-entry
 %include "proc.inc"
 %ifdef CF_COMMAND_OVERLAYS
 %include "exec-replace.inc"
+%include "worker-env.inc"
 %include "fork.inc"
 %include "pipe.inc"
 %endif

@@ -6,7 +6,6 @@
     %define SYSTEM_PATH_MASK (SYSTEM_PATH_PREFIX-1)
     %define SYSTEM_FILE_TAG (6 << SYSTEM_PATH_BITS)
     %define COMMAND_PACKED_PATH 0x8000
-    %define SHELL_VAR_BYTES 352
     %define SCRIPT_LOOP_WORD_BYTES 64
     %define SCRIPT_LOOP_NAME_BYTES 16
 %else
@@ -1205,9 +1204,6 @@ executable_ready db 0
 executable_length dw 0
 %ifdef SELFTEST_BOOT
 %include "boot-selftest.inc"
-%endif
-%ifdef CF_NATIVE_SOCKETS
-%include "cc-messages.inc"
 %endif
 user_image_end:
 
