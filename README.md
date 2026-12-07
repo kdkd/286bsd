@@ -1,4 +1,4 @@
-# 286BSD 3.10
+# 286BSD 3.11
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -605,6 +605,8 @@ For example, `while (*p) putchar(*p++);` prints a string.
 Use `int *` for locals, helper parameters, and helper return values that
 point to 16-bit words. Index, dereference, or increment them, and use
 `&p[i]` to pass a shifted pointer to another helper.
+Local arrays support `a[i]++` and `a[i]--` with the same bounds checks
+as reads and assignments.
 The compiler supports `__builtin_add_overflow`, `__builtin_sub_overflow`,
 and `__builtin_mul_overflow` for signed `int`. Each stores the low word
 through its third argument and returns 1 on overflow or 0 otherwise.

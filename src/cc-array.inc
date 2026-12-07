@@ -129,12 +129,54 @@ cc_array_symbol:
 cc_array_read:
     call cc_array_index
     jc cc_array_error
+%ifdef CF_COMMAND_OVERLAYS
+cc_array_load:
     call cc_room
     jc cc_array_error
-%ifdef CF_COMMAND_OVERLAYS
+    mov ch, 0x86               ; [bp+disp16]
     test dx, dx
-    jnz .direct
-%endif
+    jnz .load
+    mov ax, 0xc689             ; mov si, ax
+    stosw
+    mov dx, ARRAY_OFFSET
+    mov ch, 0x82               ; [bp+si+disp16]
+.load:
+    mov al, 0x8b               ; mov ax, [element]
+    cmp ARRAY_TYPE, 0
+    jne .emit_load
+    mov ax, 0xc031             ; xor ax, ax
+    stosw
+    mov al, 0x8a               ; mov al, [element]
+.emit_load:
+    mov ah, ch
+    stosw
+    mov ax, dx
+    stosw
+    call skip_spaces
+    cmp word [si], '++'
+    je .update
+    cmp word [si], '--'
+    jne .done
+    or ch, 8                   ; Group 4 or 5, /1 selects decrement.
+.update:
+    add si, 2
+    call cc_room
+    jc cc_array_error
+    mov al, 0xfe
+    cmp ARRAY_TYPE, 0
+    je .emit_update
+    inc al
+.emit_update:
+    mov ah, ch
+    stosw
+    mov ax, dx
+    stosw
+.done:
+    clc
+    ret
+%else
+    call cc_room
+    jc cc_array_error
     mov ax, 0xc689              ; mov si, ax
     stosw
     mov ax, 0x828b              ; mov ax, [bp+si+disp16]
@@ -146,20 +188,6 @@ cc_array_read:
 .load:
     stosw
     jmp cc_array_displacement
-%ifdef CF_COMMAND_OVERLAYS
-.direct:
-    mov ax, 0x868b              ; mov ax, [bp+disp16]
-    cmp ARRAY_TYPE, 0
-    jne .direct_load
-    mov ax, 0xc031              ; xor ax, ax
-    stosw
-    mov ax, 0x868a              ; mov al, [bp+disp16]
-.direct_load:
-    stosw
-    mov ax, dx
-    stosw
-    clc
-    ret
 %endif
 
 cc_array_write:
@@ -169,6 +197,9 @@ cc_array_write:
     jc cc_array_error
 %ifdef CF_COMMAND_OVERLAYS
     %define CC_STORE_ERROR .store_error
+    call skip_spaces
+    call cc_has_prefix_bump
+    je .postfix
     push dx
     test dx, dx
     jnz .value
@@ -245,6 +276,10 @@ cc_array_write:
     pop bx
     pop dx
     jmp cc_array_error
+.postfix:
+    call cc_array_load
+    jc cc_array_error
+    jmp cc_end_statement
 %endif
 %undef CC_STORE_ERROR
 cc_array_displacement:

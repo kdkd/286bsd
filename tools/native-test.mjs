@@ -57,6 +57,20 @@ export async function checkLocalArrays(command) {
   await command('cc ' + source, 'bytes of 80286 code');
   await command('./a.out', '\r\nPXY' + prompt);
   await command('echo $?', '\r\n76\r\n');
+  const postfix = [
+    'int main(void){int a[3]; char b[2]; int i=1, before;',
+    'a[0]=1024; a[1]=73; b[0]=255; b[1]=3;',
+    'before=a[i++]--; if(before!=73 || i!=2 || a[1]!=72) return 31;',
+    'a[0]++; if(a[0]!=1025 || b[0]++!=255 || b[0]!=0) return 32;',
+    'i=1; b[i]--; if(b[1]!=2) return 33; return 80;}',
+  ];
+  for (const [index, line] of postfix.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out', prompt);
+  await command('echo $?', '\r\n80\r\n');
+  console.log('Passed: array post-increment and post-decrement update the element, return its original value, and evaluate an index once.');
   for (const invalid of [
     'char big[767]; int wide[1];',
     'char same[2]; int same[3];',
