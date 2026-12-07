@@ -195,7 +195,18 @@ touch_usage db "usage: touch PATH",13,10,0
 %include "cksum.inc"
 %endif
 
+%ifdef CF_COMMAND_OVERLAYS
+print_dword_six:
+    push bp
+    mov bp, 6
+    jmp print_dword_width
+%endif
 print_dword:
+%ifdef CF_COMMAND_OVERLAYS
+    push bp
+    xor bp, bp
+print_dword_width:
+%endif
     xor cx, cx
     mov bx, 10
 .divide:
@@ -211,12 +222,25 @@ print_dword:
     mov dx, di
     or di, ax
     jnz .divide
+%ifdef CF_COMMAND_OVERLAYS
+    sub bp, cx
+    jbe .digit
+    mov bx, bp
+    mov dx, U(dword_padding)
+    call write_bytes
+%endif
 .digit:
     pop ax
     add al, '0'
     call print_char
     loop .digit
+%ifdef CF_COMMAND_OVERLAYS
+    pop bp
+%endif
     ret
+%ifdef CF_COMMAND_OVERLAYS
+dword_padding times 5 db ' '
+%endif
 
 file_kind:
     call resolve_path

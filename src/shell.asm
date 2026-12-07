@@ -58,6 +58,7 @@ shell_filter_overlay:
 %define cmd_ar overlay_ar
 %define cmd_uuencode overlay_uuencode
 %include "filters.inc"
+%include "cat-format.inc"
 %include "line-tools.inc"
 %include "manual.inc"
 manual_data

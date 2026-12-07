@@ -306,6 +306,11 @@ show_entry:
 
 cmd_cat:
 %ifdef CF_COMMAND_OVERLAYS
+    cmp byte [si], '-'
+    jne cmd_cat_raw
+    cmp byte [si+1], ' '
+    ja cmd_cat_format
+cmd_cat_raw:
     call disk_input_operand
 %endif
     cmp byte [si], 0

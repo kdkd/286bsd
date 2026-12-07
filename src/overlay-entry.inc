@@ -30,6 +30,7 @@ overlay_command cmd_id, 3, overlay_id
 overlay_command cmd_whoami, 3, overlay_whoami
 overlay_command cmd_hostname, 3, overlay_hostname
 overlay_command cmd_wc, 3, overlay_wc
+overlay_command cmd_cat_format, 2, overlay_cat_format
 overlay_command cmd_rev, 2, overlay_rev
 overlay_command cmd_uniq, 2, overlay_uniq
 overlay_command cmd_sort, 2, overlay_sort

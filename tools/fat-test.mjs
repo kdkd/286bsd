@@ -190,6 +190,13 @@ function fixture() {
       execFileSync('mcopy', ['-i', dosImage, runs, '::/DOCS/RUNS.DAT']);
       writeFileSync(runs, 'x'.repeat(1537) + '\n');
       execFileSync('mcopy', ['-i', dosImage, runs, '::/DOCS/LONG.DAT']);
+      const beforeBoundary = 'a'.repeat(510) + '\n';
+      const longLine = 'x'.repeat(6000) + '\n';
+      writeFileSync(runs, beforeBoundary + '\r\n\n\rZ\r\n\n' + longLine + '\r');
+      execFileSync('mcopy', ['-i', dosImage, runs, '::/DOCS/CAT MIX.TXT']);
+      writeFileSync(runs, '     1\t' + beforeBoundary + '\r\n     2\t\rZ\r\n\n' +
+        '     3\t' + longLine + '     4\t\r');
+      execFileSync('mcopy', ['-i', dosImage, runs, '::/DOCS/CATREF.TXT']);
     }
     execFileSync('mmd', ['-i', dosImage, '::/DOCS/DEEP']);
     execFileSync('mcopy', ['-i', dosImage, text, '::/DOCS/DEEP/INDEX.TXT']);
@@ -490,6 +497,17 @@ try {
         await command('rev < ../big.bin', 'rev: input line too long');
         await command('echo $?', '\r\n2\r\n');
         console.log('Passed: rev handles quoted FAT paths, reverses lines across CF sectors, and reads spilled pipelines.');
+        await command('echo line | cat -n -', '\r\n     1\tline\r\n');
+        await command('head -n 2 runs.dat | cat -ns', '\r\n     1\t\nat286% ');
+        await command('cat -- sized.bin | cmp -s sized.bin -', 'at286% ');
+        await command('echo $?', '\r\n0\r\n');
+        await command('cat -nsb "cat mix.txt" > /spool/cat-result', 'at286% ');
+        await command('cmp -s catref.txt /spool/cat-result', 'at286% ');
+        await command('echo $?', '\r\n0\r\n');
+        await command('cat < "cat mix.txt" | cat -bs | cmp -s catref.txt -', 'at286% ');
+        await command('echo $?', '\r\n0\r\n');
+        await command('rm /spool/cat-result', 'at286% ');
+        console.log('Passed: cat numbers and squeezes spilled input, preserves mixed newlines, and handles a 6000-byte line.');
         console.log('Passed: redirected FAT16 input over 64 KiB streams through shell file commands.');
       }
       await command('cmp ../big.bin ../big.bin', 'at286% ');
