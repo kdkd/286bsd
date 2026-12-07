@@ -2840,11 +2840,15 @@ async function checkAssemblerMath(serial) {
       '%assign D ~(C & 7) & 15',
       '%if A % 5 = 3', '%assign Z -(-B) + !0 + +1', '%else', 'wrong remainder', '%endif',
       '%if 1 << 3 + 1 = 16', 'dw A, B, C, D, Z, MASK', '%endif',
-      '%rep (Z/2) & 7', 'db 0x5a', '%endrep', '',
+      '%rep (Z/2) & 7', 'db 0x5a', '%endrep',
+      'LIMIT equ (A + 1) * 2', 'OUTVAL equ LIMIT - 2',
+      'whole:', '.step equ (OUTVAL >> 2) | 1', 'dw LIMIT, OUTVAL, whole.step', '',
     ].join('\n')],
     ['math-zero.s', '%assign U 20/(4-4)\nret\n'],
     ['math-group.s', '%if 2*(3+4\nret\n%endif\n'],
     ['math-depth.s', '%assign V ' + '('.repeat(13) + '1' + ')'.repeat(13) + '\nret\n'],
+    ['equ-divide.s', 'LIMIT equ 20 / (4 - 4)\nret\n'],
+    ['equ-unknown.s', 'LIMIT equ MISSING + 5\nret\n'],
   ];
   for (const [name, contents] of sources) {
     const path = join(scratch, name);
@@ -2865,7 +2869,7 @@ async function checkAssemblerMath(serial) {
     assert.deepEqual(decodeUu(image, 'MATH'), readFileSync(expected));
   });
   writeFileSync(disk, clean);
-  console.log('Passed: assembler constant arithmetic and bitwise operations match NASM and reject division by zero and invalid groups.');
+  console.log('Passed: assembler constant arithmetic, bitwise operations, and equ expressions match NASM and reject undefined names and invalid expressions.');
 }
 
 async function checkAssemblerLocalLabels(serial) {

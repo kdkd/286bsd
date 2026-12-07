@@ -342,7 +342,9 @@ asm_equ_value:
     clc
     ret
 .number:
-    call asm_number
+    mov byte [U(asm_equ_expr)], 1
+    call asm_pp_or
+    mov byte [U(asm_equ_expr)], 0
     jc asm_invalid
     jmp asm_end_line
 

@@ -125,7 +125,9 @@ Immediate operands, absolute memory operands, and `db` and `dw` data
 can refer to labels with a numeric displacement, such as `[table+2]`.
 Use `org` before emitting code or data to specify the base address for
 absolute label references. The default origin is zero. Declare numeric
-constants with `NAME equ NUMBER`. Use a previously defined constant in
+constants with `NAME equ EXPRESSION`. Expressions accept the arithmetic
+and bitwise operators used by `%assign`, plus previously defined absolute
+symbols. Use a previously defined constant in
 `org`, or use a constant anywhere an absolute label is accepted.
 Labels may share a line with an instruction. A label such as `.loop`
 belongs to the last nonlocal label, so routines can reuse local names.

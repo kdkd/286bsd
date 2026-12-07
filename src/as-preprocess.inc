@@ -572,14 +572,29 @@ asm_pp_value:
     push si
     mov si, U(asm_pp_ident)
     call asm_pp_find
-    pop si
-    jc .done
+    jnc .macro
+    cmp byte [U(asm_equ_expr)], 0
+    je .missing
+    call asm_symbol
+    jc .restore
+    call asm_kind_index
+    cmp byte [U(asm_constant_kinds)+bx], 0
+    je .missing
+    mov ax, [di+ASM_NAME_BYTES]
+    jmp .found
+.macro:
     cmp byte [di+ASM_PP_HAS_NUMBER], 0
-    je asm_invalid
+    je .missing
     mov ax, [di+ASM_PP_NUMBER]
+.found:
     clc
+.restore:
+    pop si
 .done:
     ret
+.missing:
+    stc
+    jmp .restore
 
 asm_pp_name:
     call skip_spaces
@@ -590,8 +605,14 @@ asm_pp_name:
     mov di, U(asm_pp_ident)
 .scan:
     mov al, [si]
+    cmp al, '.'
+    jne .identifier
+    cmp byte [U(asm_equ_expr)], 0
+    jne .append
+.identifier:
     call cc_id_char
     jc .end
+.append:
     cmp di, U(asm_pp_ident)+ASM_NAME_BYTES-1
     jae asm_invalid
     movsb
@@ -643,5 +664,6 @@ asm_pp_options dw 0
 asm_pp_depth db 0
 asm_pp_count db 0
 asm_pp_expr_depth db 0
+asm_equ_expr db 0
 asm_pp_levels times ASM_PP_DEPTH+1 db 0
 asm_pp_ident times ASM_NAME_BYTES db 0
