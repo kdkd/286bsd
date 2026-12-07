@@ -274,6 +274,30 @@ export async function checkDoWhile(command) {
   console.log('Passed: native do-while runs before its test and preserves nested break, continue, and short-circuit evaluation.');
 }
 
+export async function checkPrefixBumps(command) {
+  const prompt = 'at286% ';
+  const source = '/spool/pre-inc.c';
+  const lines = [
+    'int g=10; int main(void){int i=1,j=0;',
+    '++i; j=--i + ++g; for(++i;i<4;++i){--g;}',
+    'if(i!=4 || g!=9 || j!=12) return 2;',
+    'return ++i + --g + j;}',
+  ];
+  for (const [index, line] of lines.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out', prompt);
+  await command('echo $?', '\r\n25\r\n');
+  for (const invalid of ['--1', '++missing', '++i++']) {
+    await command(`write ${source} int main(void){int i=1;return ${invalid};}`, prompt);
+    await command('cc ' + source, 'cc: unsupported syntax');
+    await command('echo $?', '\r\n1\r\n');
+  }
+  await command('rm ' + source, prompt);
+  console.log('Passed: native prefix increment and decrement update local and global integers before producing their value.');
+}
+
 export async function checkFileStatus(command, fatFile) {
   const prompt = 'at286% ';
   const source = '/spool/stat-test.c';

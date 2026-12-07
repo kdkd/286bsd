@@ -223,6 +223,10 @@ cc_factor:
     call skip_spaces
     call cc_room
     jc .done
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_has_prefix_bump
+    jz cc_prefix_bump
+%endif
     cmp byte [si], '('
     je .group
     cmp byte [si], '-'
@@ -413,6 +417,56 @@ cc_not_code:
 cc_not_end:
 
 %ifdef CF_COMMAND_OVERLAYS
+cc_has_prefix_bump:
+    cmp word [si], '++'
+    je .done
+    cmp word [si], '--'
+.done:
+    ret
+
+; Leave the incremented or decremented scalar in AX and store it back.
+cc_prefix_bump:
+    call cc_room
+    jc .done
+    mov al, 0x40               ; inc ax
+    cmp byte [si], '+'
+    je .operator
+    mov al, 0x48               ; dec ax
+.operator:
+    add si, 2
+    push ax
+    call cc_identifier
+    jc .bad
+    call cc_lookup
+    jc .global
+    mov dx, ax
+    mov ax, 0x468b             ; mov ax, [bp+disp8]
+    stosw
+    mov al, dl
+    stosb
+    pop ax
+    stosb
+    mov ax, dx
+    jmp cc_store_local
+.global:
+    call cc_find_global
+    jc .bad
+    mov dx, ax
+    mov al, 0xa1               ; mov ax, [disp16]
+    stosb
+    mov ax, dx
+    stosw
+    pop ax
+    stosb
+    mov ax, dx
+    clc
+    jmp cc_update_global.store_word
+.bad:
+    pop ax
+    stc
+.done:
+    ret
+
 ; These forms have a compile-time size and generate no operand code.
 cc_sizeof:
     mov bx, U(token_lparen)

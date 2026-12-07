@@ -94,6 +94,7 @@ cc_global_value equ cc_update_global.value
 .store:
     call cc_room
     jc .done
+.store_word:
     push ax
     mov al, 0xa3               ; mov [disp16], ax
     stosb

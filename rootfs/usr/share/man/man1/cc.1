@@ -5,8 +5,9 @@ as ./a.out in the current shell.
 
 Disk-loaded builds allow 16 scalar slots per function, 16 helpers, and
 four arguments per helper. Other builds allow 8, 4, and 2.
-Disk-loaded builds accept prototypes and helpers defined after main.
-Use if, while, for (;;), switch, and return. Disk-loaded builds add do-while.
+Disk-loaded builds accept prototypes and helpers after main.
+Use if, while, for (;;), switch, and return. Disk-loaded builds add
+do-while and prefix ++ and -- for integer variables.
 AT CF and disk-loaded builds support for-loop assignments, postfix ++
 and --, and four local arrays totaling 512 or 768 bytes respectively.
 
@@ -24,5 +25,4 @@ A quoted #include can read these declarations from a configuration
 header of up to 1023 bytes relative to the source. Such a header can use
 conditionals and comments.
 
-Native programs can use argc and argv, standard streams, file
-descriptors, and the headers under /usr/include.
+Native programs use argc, argv, file descriptors, and /usr/include.

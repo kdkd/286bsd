@@ -104,6 +104,10 @@ cc_statement:
     pop bx
     jmp cc_patch
 .assignment:
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_has_prefix_bump
+    jz .prefix_bump
+%endif
     call cc_find_fd_call
     jc .nullary
     call ax
@@ -133,6 +137,12 @@ cc_statement:
     call cc_user_call
     jc .error
     jmp cc_end_statement
+%ifdef CF_COMMAND_OVERLAYS
+.prefix_bump:
+    call cc_prefix_bump
+    jc .error
+    jmp cc_end_statement
+%endif
 .pop_error:
     pop ax
 .error:
@@ -277,6 +287,13 @@ cc_for_action:
     push bx
     call cc_token
     jnc .restore
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_has_prefix_bump
+    jnz .name
+    call cc_prefix_bump
+    jmp .finish
+.name:
+%endif
     call cc_identifier
     jc .restore
     call cc_lookup
