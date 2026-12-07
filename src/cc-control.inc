@@ -156,12 +156,65 @@ cc_statement_words:
     dw U(token_putchar), U(cc_putchar)
     dw U(token_sleep), U(cc_sleep)
     dw U(token_while), U(cc_statement.while)
+%ifdef CF_COMMAND_OVERLAYS
+    dw U(token_do), U(cc_do_statement)
+%endif
     dw U(token_for), U(cc_statement.for)
     dw U(token_if), U(cc_statement.if)
     dw U(cc_switch_token), U(cc_switch)
     dw U(token_break), U(cc_break)
     dw U(token_continue), U(cc_continue)
     dw 0
+
+%ifdef CF_COMMAND_OVERLAYS
+; The initial jump skips the continue trampoline. Once the body is
+; compiled, patch the trampoline to the trailing condition.
+cc_do_statement:
+    call cc_room
+    jc .done
+    CC_BEGIN_LOOP
+    mov al, 0xe9
+    stosb
+    mov ax, 3
+    stosw
+    mov [U(cc_loop_start)], di
+    mov al, 0xe9
+    stosb
+    push di                     ; Continue trampoline displacement.
+    stosw
+    push di                     ; First instruction of the body.
+    call cc_statement
+    jc .discard_both
+    pop dx
+    pop bx
+    push dx
+    call cc_patch
+    mov bx, U(token_while)
+    call cc_token
+    jc .discard_body
+    call cc_control_test
+    jc .discard_body
+    push bx
+    call cc_end_statement
+    pop bx
+    jc .discard_body
+    pop word [U(cc_loop_start)]
+    push bx
+    call cc_loop_end
+    pop bx
+    jc .restore
+    call cc_patch
+.restore:
+    jmp cc_statement.loop_restore
+.discard_both:
+    pop ax
+.discard_body:
+    pop ax
+    stc
+    jmp .restore
+.done:
+    ret
+%endif
 
 %ifdef CF_EXTENDED_IO
 ; Lay out the condition, update, and body in source order. The first
@@ -318,6 +371,15 @@ cc_jump_loop:
 
 ; Emit the test and body, leaving the final false jump operand in BX.
 cc_control_body:
+    call cc_control_test
+    jc .done
+    push bx
+    call cc_statement
+    pop bx
+.done:
+    ret
+
+cc_control_test:
     mov bx, U(token_lparen)
     call cc_token
     jc .done
@@ -326,10 +388,6 @@ cc_control_body:
     push bx
     mov bx, U(token_rparen)
     call cc_token
-    pop bx
-    jc .done
-    push bx
-    call cc_statement
     pop bx
 .done:
     ret
@@ -504,6 +562,9 @@ token_exit db "exit",0
 token_if db "if",0
 token_else db "else",0
 token_while db "while",0
+%ifdef CF_COMMAND_OVERLAYS
+token_do db "do",0
+%endif
 token_for db "for",0
 token_break db "break",0
 token_continue db "continue",0

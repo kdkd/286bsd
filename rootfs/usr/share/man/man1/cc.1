@@ -4,15 +4,14 @@ cc [-o PATH] FILE.c builds native i286 code. Without -o, run the result
 as ./a.out in the current shell.
 
 Disk-loaded builds allow 16 scalar slots per function, 16 helpers, and
-four arguments per helper. Elsewhere the limits are 8, 4, and 2.
-Disk-loaded builds support helper prototypes and definitions after main.
-Use if, while, for (;;), switch, and return. AT CF and disk-loaded builds
-allow for-loop assignments, postfix ++ and --, and four local arrays.
-Local arrays can total 768 bytes on disk-loaded builds or 512 elsewhere.
+four arguments per helper. Other builds allow 8, 4, and 2.
+Disk-loaded builds accept prototypes and helpers defined after main.
+Use if, while, for (;;), switch, and return. Disk-loaded builds add do-while.
+AT CF and disk-loaded builds support for-loop assignments, postfix ++
+and --, and four local arrays totaling 512 or 768 bytes respectively.
 
-The disk-loaded compiler supports <<, >>, &, ^, |, and ~.
-Comparisons and short-circuit && and || produce 0 or 1 and can be used
-in integer expressions.
+The disk-loaded compiler supports <<, >>, &, ^, |, and ~. Comparisons
+and short-circuit && and || produce 0 or 1 in integer expressions.
 On the disk-loaded build, char pointers can be local variables or helper
 arguments. Assign an array, an element address, a literal, an argument,
 or zero. Use p[i] or *p, and step through bytes with p++ or p--.

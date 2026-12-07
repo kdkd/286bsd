@@ -248,6 +248,32 @@ export async function checkForLoops(command) {
   console.log('Passed: native for clauses, nested break and continue, and local increment and decrement.');
 }
 
+export async function checkDoWhile(command) {
+  const prompt = 'at286% ';
+  const source = '/spool/do.c';
+  const lines = [
+    'int main(void){int i=0,total=0;',
+    'do {i++; if(i==3) continue; total+=i;} while(i<3);',
+    'do {total+=3; if(total==6) break;} while(1);',
+    'do total+=20; while(0 && (total=100));',
+    'while(i<5){do {i++; if(i==4) continue; break;} while(i<5); continue;}',
+    'return total+i;}',
+  ];
+  for (const [index, line] of lines.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out', prompt);
+  await command('echo $?', '\r\n31\r\n');
+  for (const invalid of ['do {} return 1;', 'do {} while(0) return 1;', 'do {} while() ; return 1;']) {
+    await command(`write ${source} int main(void){${invalid}}`, prompt);
+    await command('cc ' + source, 'cc: unsupported syntax');
+    await command('echo $?', '\r\n1\r\n');
+  }
+  await command('rm ' + source, prompt);
+  console.log('Passed: native do-while runs before its test and preserves nested break, continue, and short-circuit evaluation.');
+}
+
 export async function checkFileStatus(command, fatFile) {
   const prompt = 'at286% ';
   const source = '/spool/stat-test.c';
