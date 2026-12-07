@@ -1,4 +1,4 @@
-# 286BSD 2.25
+# 286BSD 2.26
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -454,6 +454,8 @@ before `EOF`. The shell uses a CF spool slot for input over 1,024 bytes.
 Run `sh FILE [ARG ...]` or execute a path whose first line is `#!/bin/sh`.
 Scripts accept up to nine arguments and can read their path with `$0`,
 arguments with `$1` through `$9`, and the argument count with `$#`.
+`sh -c 'echo "$1"' build hello` runs a quoted command with `build` as
+`$0` and `hello` as `$1`.
 Use `"$@"` as a quoted word to pass those arguments to another command
 with their spaces and empty words intact.
 Use `shift [COUNT]` to consume arguments and `set -- [ARG ...]` to replace

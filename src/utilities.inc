@@ -21,6 +21,11 @@ cmd_shell:
     cmp byte [si+2], ' '
     jne .usage
     add si, 3
+%ifdef CF_COMMAND_OVERLAYS
+    call script_parse_command
+    test ax, ax
+    jnz .return
+%endif
     mov byte [U(script_active)], 1
     mov byte [U(script_stop)], 0
     call script_command

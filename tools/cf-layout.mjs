@@ -17,6 +17,7 @@ export const rootSourceLba = define('CF_ROOT_SOURCE_LBA');
 export const shellMagic = Buffer.from('286BSD-SHELL-v1\0');
 export const shellExtraLba = define('CF_SHELL_EXTRA_LBA');
 const shellAtExtraLba = define('CF_SHELL_AT_EXTRA_LBA');
+const relocatedAtLanguageLbas = [shellAtExtraLba, 627];
 const oldShellAtExtraLba = 625;
 const atAssemblerLba = define('CF_SHELL_AT_AS_LBA');
 const atLibraryLba = define('CF_SHELL_AT_CC_LIBRARY_LBA');
@@ -140,21 +141,22 @@ export function shellBinary(image) {
       labels.push('shell_cc_library_overlay');
     }
     const extra = values.get('shell_extra_lba');
-    if (extra !== undefined && (![shellExtraLba, shellAtExtraLba, oldShellAtExtraLba].includes(extra) ||
+    if (extra !== undefined && (![shellExtraLba, ...relocatedAtLanguageLbas, oldShellAtExtraLba].includes(extra) ||
         !labels.includes('shell_language_overlay'))) {
       throw new Error('Invalid shell language extent');
     }
     const assemblerExtra = values.get('shell_assembler_extra_lba');
     const libraryExtra = values.get('shell_cc_library_extra_lba');
-    if (libraryExtra !== undefined && (![atLibraryLba, oldAtLibraryLba].includes(libraryExtra) || extra !== shellAtExtraLba ||
+    if (libraryExtra !== undefined && (![atLibraryLba, oldAtLibraryLba].includes(libraryExtra) ||
+        !relocatedAtLanguageLbas.includes(extra) ||
         !labels.includes('shell_cc_library_overlay'))) {
       throw new Error('Invalid AT compiler library extent');
     }
     const assemblerStart = libraryExtra === undefined ? netAssemblerLba : atAssemblerLba;
     const assemblerEnd = libraryExtra ?? shellExtraLba;
-    const assemblerLayout = libraryExtra === undefined ? shellExtraLba : shellAtExtraLba;
+    const assemblerLayout = libraryExtra === undefined ? [shellExtraLba] : relocatedAtLanguageLbas;
     if ((assemblerExtra !== undefined || libraryExtra !== undefined) &&
-        (assemblerExtra !== assemblerStart || extra !== assemblerLayout || !labels.includes('shell_assembler_overlay'))) {
+        (assemblerExtra !== assemblerStart || !assemblerLayout.includes(extra) || !labels.includes('shell_assembler_overlay'))) {
       throw new Error('Invalid relocated assembler extent');
     }
     let extraEnd = extra;

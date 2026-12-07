@@ -20,7 +20,7 @@ Read a line with read NAME.
 Use sh FILE [ARGS] or start with #!/bin/sh. Scripts have $0 to $9,
 $#, and "$@". Use shift [N], set -- [ARGS], and exit STATUS.
 Use if, elif, then, else, and fi.
-Use sh -x FILE or sh -x -c COMMAND to trace commands to stderr.
+sh -x traces to stderr. sh -c 'CMD' takes a name and arguments.
 Use cat <<'EOF' for a literal here-document ending at EOF.
 
 Use case WORD in and pattern) COMMAND ;; with * and ? patterns or |

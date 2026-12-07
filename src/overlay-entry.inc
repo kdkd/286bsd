@@ -1,6 +1,6 @@
 %macro overlay_command 3
 %1:
-    mov bx, %2
+    mov bl, %2
     mov dx, U(%3)
     jmp overlay_execute
 %endmacro
@@ -88,6 +88,7 @@ overlay_command make_check_current, 4, overlay_make_current
 overlay_command make_declared_phony, 4, overlay_make_declared_phony
 overlay_command make_load_manifest, 2, overlay_make_load_manifest
 overlay_command script_store_args, 5, overlay_script_args
+overlay_command script_parse_command, 5, overlay_script_command
 overlay_command script_check_shebang, 2, overlay_script_shebang
 overlay_command script_print_usage, 2, overlay_script_usage
 overlay_command script_exit_status, 5, overlay_script_exit
@@ -103,6 +104,7 @@ overlay_command cmd_traceroute, 3, overlay_traceroute
 %endif
 
 overlay_execute:
+    xor bh, bh
     sys SYS_SHELL_OVERLAY
     test ax, ax
     js .unavailable

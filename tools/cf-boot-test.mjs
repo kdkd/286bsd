@@ -2315,6 +2315,17 @@ try {
       }
       await command('"/spool/args script" "two words" "" 9', '\r\nempty 9\r\n');
       await command('echo $?', '\r\n9\r\n');
+      await command("sh -c 'echo \"[$0] [$1] [$2] count=$#\"' \"build probe\" \"two words\" \"\"",
+        '\r\n[build probe] [two words] [] count=2\r\n');
+      await command("sh -c 'echo \"[$0] count=$#\"'", '\r\n[sh] count=0\r\n');
+      await command("sh -c 'echo \"[$0] [$1] count=$#\"' '' word", '\r\n[] [word] count=1\r\n');
+      const inline = await command("sh -c 'echo \"$1\" ; exit 13 ; echo inline-unreachable' build started", '\r\nstarted\r\n');
+      assert.doesNotMatch(inline, /\r\ninline-unreachable/);
+      await command('echo $?', '\r\n13\r\n');
+      await command("sh -c ''", prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command("sh -c 'true' sh 1 2 3 4 5 6 7 8 9 10", 'more than nine script arguments');
+      await command('echo $?', '\r\n2\r\n');
       await command('echo "count=$#"', '\r\ncount=0\r\n');
       await command('"/spool/args script" 1 2 3 4 5 6 7 8 9 10', 'more than nine script arguments');
       await command('echo $?', '\r\n2\r\n');
@@ -2338,6 +2349,7 @@ try {
     writeFileSync(disk, clean);
     console.log('Passed: disk here-documents stream exact literal source into the native compiler, support pipes, and discard incomplete input.');
     console.log('Passed: direct shebang and sh stream a large script, preserve quoted arguments, and return its exit status.');
+    console.log('Passed: quoted sh -c accepts its own $0 and arguments, runs a command list, and returns the selected exit status.');
     console.log('Passed: shift and set preserve the script name, quoted arguments, and argument state after invalid input.');
     console.log('Passed: quoted $@ forwards separate words with empty arguments and literal punctuation, and forwards no words when empty.');
   }

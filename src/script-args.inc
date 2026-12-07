@@ -43,6 +43,39 @@ overlay_script_args:
     mov ax, 1
     ret
 
+; A quoted sh -c command can be followed by a name for $0 and its arguments.
+; Keep the older unquoted form as a literal command line.
+overlay_script_command:
+    call skip_spaces
+    cmp byte [si], 39
+    je .quoted
+    cmp byte [si], '"'
+    jne ok
+.quoted:
+    mov di, U(script_body)
+    call shell_decode_word
+    jc overlay_script_args.invalid
+    xor al, al
+    stosb
+    call skip_spaces
+    cmp byte [si], 0
+    je .default_name
+    mov di, U(script_body)+LINE_MAX+1
+    call shell_decode_word
+    jc overlay_script_args.invalid
+    xor al, al
+    stosb
+    mov cx, si
+    mov si, U(script_body)+LINE_MAX+1
+    jmp .store
+.default_name:
+    mov cx, si
+    mov si, U(script_shell_name)
+.store:
+    call overlay_script_args
+    mov si, U(script_body)
+    ret
+
 ; AX is a positional parameter index.
 script_positional_value:
     mov si, U(empty_string)

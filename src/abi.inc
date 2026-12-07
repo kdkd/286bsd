@@ -1,4 +1,4 @@
-%define BSD_RELEASE "2.25"
+%define BSD_RELEASE "2.26"
 
 %define SYS_WRITE  0
 %define SYS_READ   1
@@ -36,7 +36,7 @@
     %define CF_BOOT_MAX 125
     %define CF_SHELL_NET_AS_LBA 592
     %define CF_SHELL_EXTRA_LBA 608
-    %define CF_SHELL_AT_EXTRA_LBA 627
+    %define CF_SHELL_AT_EXTRA_LBA 626
     %define CF_SHELL_AT_AS_LBA 883
     %define CF_SHELL_AT_CC_LIBRARY_LBA 894
     %ifdef NO_NIC
@@ -101,7 +101,7 @@
 %define PROC_COUNT (3*TTY_COUNT)
 %ifdef CF_VT_SWAP
     %define SHELL_BANKS 2
-    %define CF_VT_SWAP_LBA 255
+    %define CF_VT_SWAP_LBA 254
     %define CF_VT_SWAP_SECTORS ((USER_BYTES+511)/512)
 %else
     %define SHELL_BANKS TTY_COUNT
