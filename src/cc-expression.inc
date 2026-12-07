@@ -585,8 +585,23 @@ cc_sizeof_value:
     inc cx
     jmp .byte
 .string_end:
+    call cc_next_literal
+    jnc .byte
     mov ax, cx
     clc
+    ret
+
+; Called after the closing quote. Resume just after the next opening
+; quote, or leave SI at the next token and return carry.
+cc_next_literal:
+    call skip_spaces
+    cmp byte [si], '"'
+    jne .done
+    inc si
+    clc
+    ret
+.done:
+    stc
     ret
 
 token_sizeof db "sizeof",0

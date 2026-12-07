@@ -597,6 +597,10 @@ cc_literal equ cc_string_arg.decode
     stosb
     jmp .copy
 .end:
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_next_literal
+    jnc .copy
+%endif
     xor al, al
     stosb
     mov ax, di

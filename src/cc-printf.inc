@@ -178,6 +178,8 @@ cc_printf_byte:
 .return:
     ret
 .end:
+    call cc_next_literal
+    jnc .literal_byte
     xor ax, ax
     ret
 

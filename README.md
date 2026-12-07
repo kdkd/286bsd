@@ -1,4 +1,4 @@
-# 286BSD 3.35
+# 286BSD 3.36
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -663,6 +663,8 @@ constants, decimal, octal, and hexadecimal literals, and function calls.
 The disk-loaded compiler also supports `<<`, `>>`, `&`, `^`, `|`, and unary `~`.
 Use `sizeof` with supported types, variables, local arrays, and literals.
 It returns 80286 byte counts, including the terminating NUL of a string literal.
+On disk-loaded builds, adjacent literals form one string, including in
+`sizeof`, literal `printf` formats, and string macro definitions.
 The disk-loaded compiler accepts identifiers up to 15 characters.
 Integer variables support `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `^=`, and `|=`.
 Assignments and postfix increments of integer variables can also yield

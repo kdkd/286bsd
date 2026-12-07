@@ -1470,11 +1470,15 @@ async function checkCEscapes(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'escapes.c');
   const files = [
-    ['escapes.c', String.raw`int main(void) {
+    ['escapes.c', String.raw`#define JOINED "CF" " string"
+int main(void) {
 if ('\377'!=255 || '\x2A'!='*' || '\12'!='\n' || '\?'!='?') return 1;
 if (sizeof("\0\01\376\x0042G\f\a\v\x0a")!=10) return 2;
-if (write(1,"\0\01\376\x0042G\f\a\v\x0a",9)!=9) return 3;
-printf("\045d %\x63\012",42,'\x21');
+if (write(1,"\0\01\376" /* join decoded bytes */
+            "\x0042G\f\a\v\x0a",9)!=9) return 3;
+if (sizeof("" "A\0" "B")!=4) return 4;
+printf("\045" "d %" "\x63\012",42,'\x21');
+puts(JOINED);
 return 0;
 }
 `],
@@ -1507,7 +1511,8 @@ return 0;
     await command('/spool/escapes > /spool/decoded', prompt);
     await command('echo $?', '\r\n0\r\n');
     const encoded = await command('uuencode /spool/decoded ESCAPES', '\r\nend\r\n');
-    assert.deepEqual(decodeUu(encoded, 'ESCAPES'), Buffer.from([0, 1, 254, 66, 71, 12, 7, 11, 10, 52, 50, 32, 33, 13, 10]));
+    assert.deepEqual(decodeUu(encoded, 'ESCAPES'),
+      Buffer.concat([Buffer.from([0, 1, 254, 66, 71, 12, 7, 11, 10]), Buffer.from('42 !\r\nCF string\r\n')]));
     await command('cc -o /spool/splice /spool/splice.c', 'cc: wrote /spool/splice');
     await command('/spool/splice', '\r\nlinesplice\r\n');
     await command('echo $?', '\r\n42\r\n');

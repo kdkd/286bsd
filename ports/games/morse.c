@@ -8,7 +8,13 @@ static int token = 1, line_used, gap, have_output, after_cr;
 static char *morse_tree(void)
 {
     /* Start at index 1. A dot takes child 2*n and a dash takes 2*n+1. */
-    return "  ETIANMSURWDKGOHVF L PJBXCYZQ  54 3   2  +    16=/   ( 7   8 90            ?     \"  .    @   '  -           )     ,    :       ";
+    return "  "
+           "ET"
+           "IANM"
+           "SURWDKGO"
+           "HVF L PJBXCYZQ  "
+           "54 3   2  +    16=/   ( 7   8 90"
+           "            ?     \"  .    @   '  -           )     ,    :       ";
 }
 
 static void encode(int ch)
