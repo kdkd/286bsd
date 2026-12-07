@@ -22,6 +22,8 @@ overlay_as_program:
     mov cx, ASM_PROGRAM_SOURCE_MAX
     mov word [U(asm_origin)], 0
     mov byte [U(asm_origin_seen)], 0
+    mov word [U(asm_include_count)], 0
+    mov word [U(asm_include_next)], 0
     call assemble_source
     jc .failed
     mov bx, U(asm_program_output)
@@ -905,6 +907,8 @@ asm_native_single:
     jc asm_invalid
     jmp asm_byte
 
+%include "as-incbin.inc"
+
 asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_native_add)
                     dw U(native_or), U(asm_native_or), U(native_and), U(asm_native_and)
                     dw U(native_adc), U(asm_native_adc), U(native_sbb), U(asm_native_sbb)
@@ -917,7 +921,7 @@ asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_na
                     dw U(native_lidt), U(asm_native_lidt), U(native_lmsw), U(asm_native_lmsw)
                     dw U(native_cld), U(asm_native_cld), U(native_lodsb), U(asm_native_lodsb)
                     dw U(native_stosw), U(asm_native_stosw), U(native_in), U(asm_native_in)
-                    dw U(pattern_out), U(asm_native_out), 0
+                    dw U(pattern_out), U(asm_native_out), U(native_incbin), U(asm_native_incbin), 0
 native_mov db "mov ",0
 native_add db "add ",0
 native_or db "or ",0
@@ -938,6 +942,7 @@ native_cld db "cld",0
 native_lodsb db "lodsb",0
 native_stosw db "stosw",0
 native_in db "in ",0
+native_incbin db "incbin ",0
 asm_byte_names dw 'al','cl','dl','bl','ah','ch','dh','bh'
 asm_ea_names dw 'si','di','bp','bx'
 asm_segment_names dw 'es','cs','ss','ds'

@@ -297,6 +297,9 @@ shell_workspace
     %if CF_CC_LIBRARY_ADDR < U(root_buffer_a)+1024 || CF_CC_LIBRARY_ADDR+CF_CC_LIBRARY_BYTES > U(root_buffer_a)+root_buffer_bytes || shell_cc_library_overlay_end-shell_cc_library_overlay > CF_CC_LIBRARY_BYTES
         %error Compiler library overlay exceeds the root read buffer
     %endif
+    %if U(asm_saved_symbols)+ASM_SYMBOL_WORDS*2 > U(root_buffer_a)+root_buffer_bytes
+        %error Assembler symbol backup exceeds the root read buffer
+    %endif
     %if shell_payload_end-rootfs_files > SYSTEM_PATH_MASK+1
         %error Shell pathname offsets exceed the root table field
     %endif

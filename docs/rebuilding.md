@@ -133,10 +133,14 @@ checks its serial output in DOSBox-X with the 286 CPU selected.
 The native assembler accepts `lgdt` and `lidt` with memory operands,
 `lmsw` with a word register, register moves to and from segment registers,
 and far jumps with a segment and offset.
+Use `incbin "FILE"` to insert bytes from a disk or RAM file. Paths are
+relative to the current directory. An assembly can include up to eight
+files within the overall output limit.
 
 ```text
-as -b -o /spool/bootdemo.bin /usr/src/ports/bootdemo.s
-uuencode /spool/bootdemo.bin BOOTDEMO.BIN
+srcmount
+make -f /usr/src/ports/Makefile.cf bootsectors
+uuencode /spool/pmboot.bin PMBOOT.BIN
 ```
 
 The clock module keeps its 96-byte limit. The assembler's two passes

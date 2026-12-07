@@ -1450,15 +1450,17 @@ async function checkRawAssembler(serial) {
   const sectors = await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     await command('srcmount', 'Mounted read-only /usr/src overlay');
+    await command('make -f /usr/src/ports/Makefile.cf bootsectors', 'as: wrote /spool/pmboot.bin');
+    await command('echo $?', '\r\n0\r\n');
     await command('as -b -o /root/raw.bin /spool/rawdata.s', 'as: wrote /root/raw.bin');
     const data = await command('uuencode /root/raw.bin RAW.BIN', '\r\nend\r\n');
     assert.deepEqual(decodeUu(data, 'RAW.BIN'), dataReference);
     const assembled = [];
     for (const [name] of programs) {
-      await command('as -b -o /spool/boot.bin /usr/src/ports/' + name + '.s', 'as: wrote /spool/boot.bin');
-      await command('as -b -o /spool/boot.bin /spool/bad-pad.s', 'invalid instruction');
-      await command('as -b -o /spool/boot.bin /spool/bad-seg.s', 'invalid instruction');
-      const raw = await command('uuencode /spool/boot.bin BOOT.BIN', '\r\nend\r\n');
+      const path = '/spool/' + name + '.bin';
+      await command('as -b -o ' + path + ' /spool/bad-pad.s', 'invalid instruction');
+      await command('as -b -o ' + path + ' /spool/bad-seg.s', 'invalid instruction');
+      const raw = await command('uuencode ' + path + ' BOOT.BIN', '\r\nend\r\n');
       assembled.push(decodeUu(raw, 'BOOT.BIN'));
     }
     return assembled;
@@ -1473,6 +1475,41 @@ async function checkRawAssembler(serial) {
   }
   writeFileSync(disk, clean);
   console.log('Passed: QEMU boots floppy sectors assembled in 286BSD, including a protected-mode VGA demo.');
+}
+
+async function checkAssemblerIncludes(serial) {
+  const clean = readFileSync(disk);
+  const binary = join(scratch, 'binary piece.bin');
+  const small = join(scratch, 'part-last.bin');
+  const source = join(scratch, 'compose.s');
+  const expected = join(scratch, 'compose.bin');
+  writeFileSync(binary, Buffer.from(Array.from({ length: 901 }, (_, index) => (index * 29) & 255)));
+  writeFileSync(small, Buffer.of(1, 0, 2, 255, 0));
+  for (const file of [binary, small]) {
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, file.split('/').at(-1), file]);
+  }
+  const program = ['entry:', 'call finish', 'ret', 'payload:', 'incbin "FIRST"',
+    'incbin "LAST"', 'finish:', 'mov ax, 81', 'ret', ''].join('\n');
+  writeFileSync(source, program.replace('FIRST', binary).replace('LAST', small));
+  execFileSync('nasm', ['-f', 'bin', '-o', expected, source]);
+  writeFileSync(source, program.replace('FIRST', '/spool/binary piece.bin').replace('LAST', '/root/part-last.bin'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'compose.s', source]);
+  writeFileSync(binary, Buffer.alloc(2561));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'oversize.bin', binary]);
+  writeFileSync(source, 'incbin "/spool/oversize.bin"\n');
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-incbin.s', source]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cp /spool/part-last.bin /root/part-last.bin', prompt);
+    await command('as -o /spool/composed /spool/compose.s', 'as: wrote /spool/composed');
+    await command('as -o /spool/composed /spool/bad-incbin.s', 'invalid instruction');
+    const image = await command('uuencode /spool/composed COMPOSE', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(image, 'COMPOSE').subarray(8), readFileSync(expected));
+    await command('/spool/composed', prompt);
+    await command('echo $?', '\r\n81\r\n');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: incbin links multi-sector CF and RAM payloads, preserving labels, bytes, and the target on failure.');
 }
 
 async function bootAssembledSector(sector, name, marker) {
@@ -1737,6 +1774,7 @@ try {
     await checkForScripts(serial);
     await checkWideAssembler(serial);
     await checkRawAssembler(serial);
+    await checkAssemblerIncludes(serial);
     await checkNativeLibrary(serial);
     await checkExpand(serial);
     await checkHistory(serial);
