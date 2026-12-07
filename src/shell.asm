@@ -72,6 +72,11 @@ manual_data
 %include "make-normalize.inc"
 %include "script-shebang.inc"
 %include "uuencode.inc"
+%define cmd_rm overlay_rm
+%define cmd_rmdir overlay_rmdir
+%include "remove.inc"
+%undef cmd_rm
+%undef cmd_rmdir
 grep_data
 grep_usage_data
 search_found db 0
@@ -212,11 +217,6 @@ shell_language_overlay:
 %include "script-here-parse.inc"
 %include "make-current.inc"
 %include "script-args.inc"
-%define cmd_rm overlay_rm
-%define cmd_rmdir overlay_rmdir
-%include "remove.inc"
-%undef cmd_rm
-%undef cmd_rmdir
 %define cmd_env overlay_env
 %define cmd_which overlay_which
 %include "env.inc"

@@ -1,7 +1,8 @@
 ; Store the decoded path and argument words at the back of the free
 ; variable table space. They survive overlays and virtual console swap.
 overlay_script_args:
-    mov di, U(var_input)
+    ; A set command can supply a full line in addition to the saved $0.
+    mov di, U(cc_source)
     call copy_string
     mov si, cx
     mov bx, 1
@@ -19,7 +20,7 @@ overlay_script_args:
     jmp .next
 .store:
     mov cx, di
-    sub cx, U(var_input)
+    sub cx, U(cc_source)
     mov ax, [U(shell_vars_used)]
     add ax, cx
     cmp ax, SHELL_VAR_BYTES
@@ -29,7 +30,7 @@ overlay_script_args:
     mov di, U(shell_vars)+SHELL_VAR_BYTES
     sub di, cx
     push di
-    mov si, U(var_input)
+    mov si, U(cc_source)
     rep movsb
     pop si
     jmp ok
@@ -56,9 +57,17 @@ script_positional_value:
     cmp ax, [U(script_arg_count)]
     jae .done
     mov cx, ax
+    call script_first_arg
+    jcxz .done
+    jmp script_skip_args
+
+script_first_arg:
     mov si, U(shell_vars)+SHELL_VAR_BYTES
     sub si, [U(script_arg_bytes)]
-    jcxz .done
+    ret
+
+; Advance SI past CX terminated argument words. CX must be nonzero.
+script_skip_args:
 .word:
     lodsb
     test al, al
@@ -66,6 +75,75 @@ script_positional_value:
     loop .word
     ret
 
+overlay_shift:
+    mov ax, 1
+    cmp byte [si], 0
+    je .count
+    call shell_path_word
+    jc .usage
+    cmp byte [si], 0
+    jne .usage
+    mov si, dx
+    call parse_line_count.number
+    jc .usage
+.count:
+    test ax, ax
+    jz ok
+    cmp word [U(script_arg_bytes)], 0
+    je .range
+    cmp ax, [U(script_arg_count)]
+    jae .range
+    sub [U(script_arg_count)], ax
+    push ax
+    call script_first_arg
+    mov dx, si
+    mov cx, 1
+    call script_skip_args
+    mov bx, si
+    pop cx
+    call script_skip_args
+    mov di, si
+    sub si, bx
+    sub [U(script_arg_bytes)], si
+    mov cx, bx
+    sub cx, dx
+    ; Keep $0 just before the retained words and free the space at the left.
+    lea si, [bx-1]
+    dec di
+    std
+    rep movsb
+    cld
+    jmp ok
+.usage:
+    say shift_usage
+    mov ax, 2
+    ret
+.range:
+    say shift_range
+    mov ax, 1
+    ret
+
+overlay_set:
+    cmp byte [U(script_active)], 0
+    je .usage
+    cmp word [si], '--'
+    jne .usage
+    cmp byte [si+2], ' '
+    ja .usage
+    add si, 2
+    push si
+    xor ax, ax
+    call script_positional_value
+    pop cx
+    jmp overlay_script_args
+.usage:
+    say set_usage
+    mov ax, 2
+    ret
+
+shift_usage db "usage: shift [COUNT]",13,10,0
+shift_range db "shift: too many arguments to remove",13,10,0
+set_usage db "usage in a script: set -- [ARG ...]",13,10,0
 script_shell_name db "sh",0
 script_arg_error db "sh: invalid arguments or more than nine script arguments",13,10,0
 script_arg_space db "sh: script arguments exceed available variable space",13,10,0

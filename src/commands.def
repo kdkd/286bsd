@@ -115,3 +115,5 @@
 /usr/bin browse browse SHELL_FULL
 /bin: export export SHELL_FULL
 /bin: unset unset CF_COMMAND_OVERLAYS
+/bin: shift shift CF_COMMAND_OVERLAYS
+/bin: set set CF_COMMAND_OVERLAYS
