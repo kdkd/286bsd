@@ -1221,6 +1221,7 @@ async function checkSourceExtents(command) {
   const kernelEnd = bootLba + 1 + image.readUInt16LE((partitionStart + bootLba) * sectorBytes + 16);
   const firstTail = spoolLba + (wide ? wideGroupCount : groupCount) * groupSectors;
   const count = image.readUInt16LE(header + 20);
+  const overlays = shell ? shellBinary(readFileSync(shell)).overlays : [];
   const targets = [];
   if (image[header + 26] & 4) {
     targets.push({
@@ -1279,6 +1280,10 @@ async function checkSourceExtents(command) {
     assert.ok(end <= bootLba || lba >= kernelEnd, 'Source record overlaps the boot kernel');
     assert.ok(end <= rootLba || lba >= afterRoot, 'Source record overlaps CF root data');
     assert.ok(end <= 1024 || lba >= afterBootstrap, 'Source record overlaps bootstrap data');
+    for (const overlay of overlays) {
+      assert.ok(end <= overlay.lba || lba >= overlay.lba + overlay.count,
+        'Source record overlaps ' + overlay.label);
+    }
     if (size > 32767) continue;
     const name = image.toString('ascii', record + 1, image.indexOf(0, record + 1));
     const start = (partitionStart + lba) * sectorBytes + position;
@@ -1921,6 +1926,24 @@ async function checkWideAssembler(serial) {
   const origin = shellBinary(readFileSync(shell)).values.get('worker_text');
   assert.ok(origin > 255);
   writeFileSync(source, [
+    'cpu 286', 'org ' + origin, 'mov si, input', 'mov di, output', 'mov cx, 3',
+    'cld', 'rep movsb', 'mov al, 33', 'mov di, output', 'mov cx, 3',
+    'repne scasb', 'jne failed', 'mov ax, [output]', 'cmp ax, 0x6261',
+    'jne failed', 'mov ax, 42', 'ret', 'failed:', 'mov ax, 1', 'ret',
+    'input:', 'db "ab!"', 'output:', 'db 0, 0, 0',
+    'std', 'repe cmpsw', 'repz cmpsb', 'repnz scasw', 'rep movsw', 'rep stosb',
+    'rep stosw', 'rep lodsb', 'rep lodsw', 'rep insb', 'rep insw', 'rep outsb', 'rep outsw',
+    'cbw', 'cwd', 'wait', 'pushf', 'popf', 'sahf', 'lahf', 'pusha', 'popa',
+    'iret', 'clc', 'stc', 'cmc', 'hlt', '',
+  ].join('\n'));
+  execFileSync('nasm', ['-f', 'bin', '-o', expected, source]);
+  const stringOps = readFileSync(expected);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'string-ops.s', source]);
+  for (const [index, line] of ['rep nop', 'repne movsb', 'repz lodsb ax', 'repne'].entries()) {
+    writeFileSync(source, line + '\nret\n');
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-string-' + index + '.s', source]);
+  }
+  writeFileSync(source, [
     'TEXT_BASE equ ' + origin, 'org TEXT_BASE', 'entry:', 'mov ax, [sider]', 'mov bx, sider', 'cmp ax, [bx]', 'jnz bad',
     'mov dx, [table + 2]', 'cmp dx, entry + 2', 'jnz bad', 'ret',
     'bad:', 'mov ax, 1', 'ret', 'sider:', 'dw SCORE',
@@ -1989,6 +2012,14 @@ async function checkWideAssembler(serial) {
     }
     await command('/spool/unary-as', prompt);
     await command('echo $?', '\r\n42\r\n');
+    await command('as -o /spool/string-as /spool/string-ops.s', 'as: wrote /spool/string-as');
+    const stringOutput = await command('uuencode /spool/string-as STRING.BIN', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(stringOutput, 'STRING.BIN').subarray(8), stringOps);
+    for (let index = 0; index < 4; index++) {
+      await command('as -o /spool/string-as /spool/bad-string-' + index + '.s', 'invalid instruction');
+    }
+    await command('/spool/string-as', prompt);
+    await command('echo $?', '\r\n42\r\n');
     await command('as -o /spool/label-as /spool/labels.s', 'as: wrote /spool/label-as');
     const labelOutput = await command('uuencode /spool/label-as LABEL.BIN', '\r\nend\r\n');
     assert.deepEqual(decodeUu(labelOutput, 'LABEL.BIN').subarray(8), labels);
@@ -2019,6 +2050,7 @@ async function checkWideAssembler(serial) {
   console.log('Passed: the native assembler matches NASM for register operands, immediate values, loop and int.');
   console.log('Passed: native memory operands match NASM, use a live stack frame, and reject invalid addresses.');
   console.log('Passed: unary arithmetic matches NASM for byte and word operands and runs signed and unsigned multiply and divide.');
+  console.log('Passed: the guest assembles and runs repeated string instructions, matches NASM opcodes, and rejects invalid prefixes.');
   console.log('Passed: native origins, absolute labels and displacements match NASM and read live worker data.');
   console.log('Passed: equ defines forward absolute constants, accepts them in origins and operands, and rejects duplicate names.');
   console.log('Passed: assembly writes an embedded quoted message using its computed length and matches NASM byte for byte.');

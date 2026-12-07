@@ -14,7 +14,7 @@ cf_file_mount:
     jnz .bad
     cmp si, CF_SPOOL_SECTORS/128
     je .size
-    cmp si, CF_SPOOL_SPLIT_SECTORS/128
+    cmp si, CF_SPOOL_SOURCE_SECTORS/128
     je .size
     cmp si, CF_SPOOL_WIDE_SECTORS/128
     jne .bad

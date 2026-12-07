@@ -1,5 +1,8 @@
 ; A primary ATA master can host DOS and a separate 286BSD volume.
 ; Read the MBR and require a marked, inactive type 0xda primary partition.
+%if (CF_VOLUME_SECTORS | CF_SPOOL_V1_SECTORS | CF_SPOOL_SECTORS | CF_SPOOL_SOURCE_SECTORS | CF_SPOOL_WIDE_SECTORS) & 255
+    %error CF partition thresholds must be multiples of 256 sectors
+%endif
 cf_root_boot:
     mov dx, ATA_ALT
     mov al, 2
@@ -32,29 +35,25 @@ cf_root_boot:
 %endif
     cmp byte [di], 0
     jne .missing
-    mov cx, CF_VOLUME_SECTORS
+    xor cx, cx
+    mov ch, CF_SPOOL_WIDE_SECTORS/256
     cmp word [di+14], 0
-    jne .wide
-    cmp word [di+12], cx
+    jne .size_ok
+    mov al, [di+13]
+    cmp al, ch
+    jae .size_ok
+    mov ch, CF_SPOOL_SOURCE_SECTORS/256
+    cmp al, ch
+    jae .size_ok
+    mov ch, CF_SPOOL_SECTORS/256
+    cmp al, ch
+    jae .size_ok
+    mov ch, CF_SPOOL_V1_SECTORS/256
+    cmp al, ch
+    jae .size_ok
+    mov ch, CF_VOLUME_SECTORS/256
+    cmp al, ch
     jb .missing
-    cmp word [di+12], CF_SPOOL_WIDE_SECTORS
-    jae .wide
-    cmp word [di+12], CF_SPOOL_SECTORS
-    jae .extended
-    cmp word [di+12], CF_SPOOL_V1_SECTORS
-    jb .size_ok
-    mov cx, CF_SPOOL_V1_SECTORS
-    jmp .size_ok
-.extended:
-    mov cx, CF_SPOOL_SECTORS
-%ifdef CF_COMMAND_OVERLAYS
-    cmp word [di+12], CF_SPOOL_SPLIT_SECTORS
-    jb .size_ok
-    mov cx, CF_SPOOL_SPLIT_SECTORS
-%endif
-    jmp .size_ok
-.wide:
-    mov cx, CF_SPOOL_WIDE_SECTORS
 .size_ok:
     mov [cf_limit], cx
     mov ax, [di+8]

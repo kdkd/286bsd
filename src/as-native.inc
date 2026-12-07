@@ -253,6 +253,10 @@ asm_native_instruction:
 .done:
     ret
 .unknown:
+    call asm_native_fixed
+    jc .done
+    test ax, ax
+    jnz .handled
     push si
     call asm_native_equ
     pop si
@@ -1157,17 +1161,67 @@ asm_io_width:
     clc
     ret
 
-asm_native_cld:
-    mov al, 0xfc
-    jmp asm_native_single
-asm_native_lodsb:
-    mov al, 0xac
-    jmp asm_native_single
-asm_native_stosw:
-    mov al, 0xab
-    jmp asm_native_single
-asm_native_hlt:
-    mov al, 0xf4
+; REP prefixes apply to string operations. F2 repeats comparisons only.
+asm_native_fixed:
+    xor dx, dx
+    mov bx, U(asm_repeat_opcodes)
+    call asm_fixed_opcode
+    jc .string
+    mov dl, al
+    call skip_spaces
+.string:
+    mov bx, U(asm_string_opcodes)
+    call asm_fixed_opcode
+    jc .no_string
+    test dl, dl
+    jz asm_native_single
+    cmp dl, 0xf2
+    jne .repeat
+    mov ah, al
+    and ah, 0xf6                ; Ignore operand width and CMPS/SCAS selection.
+    cmp ah, 0xa6
+    jne asm_invalid
+.repeat:
+    call asm_end_line
+    jc asm_invalid
+    mov ah, al
+    mov al, dl
+    jmp asm_word
+.no_string:
+    test dl, dl
+    jnz asm_invalid
+    mov bx, U(asm_fixed_opcodes)
+    call asm_fixed_opcode
+    jnc asm_native_single
+    xor ax, ax
+    ret
+
+; Each mnemonic is followed by its opcode. Leave SI intact on a miss.
+asm_fixed_opcode:
+.next:
+    cmp byte [bx], 0
+    je asm_invalid
+    mov cx, si
+    push bx
+    call asm_prefix
+    jc .miss
+    cmp byte [si], ' '
+    jbe .match
+    mov si, cx
+.miss:
+    pop bx
+.skip:
+    inc bx
+    cmp byte [bx], 0
+    jne .skip
+    add bx, 2
+    jmp .next
+.match:
+    add sp, 2
+    mov al, [bx+1]
+    clc
+    ret
+
 asm_native_single:
     call asm_end_line
     jc asm_invalid
@@ -1199,11 +1253,10 @@ asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_na
                     dw U(native_jcxz), U(asm_native_jcxz)
                     dw U(native_times), U(asm_native_times), U(native_lgdt), U(asm_native_lgdt)
                     dw U(native_lidt), U(asm_native_lidt), U(native_lmsw), U(asm_native_lmsw)
-                    dw U(native_cld), U(asm_native_cld), U(native_lodsb), U(asm_native_lodsb)
-                    dw U(native_stosw), U(asm_native_stosw), U(native_in), U(asm_native_in)
+                    dw U(native_in), U(asm_native_in)
                     dw U(pattern_out), U(asm_native_out), U(native_incbin), U(asm_native_incbin)
                     dw U(native_shl), U(asm_native_shl), U(native_shr), U(asm_native_shr)
-                    dw U(native_hlt), U(asm_native_hlt), U(native_bits), U(asm_native_bits)
+                    dw U(native_bits), U(asm_native_bits)
                     dw U(native_cpu), U(asm_native_cpu), U(native_include), U(asm_source_include)
                     dw U(native_not), U(asm_native_not), U(native_neg), U(asm_native_neg)
                     dw U(native_mul), U(asm_native_mul), U(native_imul), U(asm_native_imul)
@@ -1224,14 +1277,10 @@ native_times db "times ",0
 native_lgdt db "lgdt ",0
 native_lidt db "lidt ",0
 native_lmsw db "lmsw ",0
-native_cld db "cld",0
-native_lodsb db "lodsb",0
-native_stosw db "stosw",0
 native_in db "in ",0
 native_incbin db "incbin ",0
 native_shl db "shl ",0
 native_shr db "shr ",0
-native_hlt db "hlt",0
 native_bits db "bits ",0
 native_cpu db "cpu ",0
 native_include db "%include",0
@@ -1245,6 +1294,20 @@ native_div db "div ",0
 native_idiv db "idiv ",0
 native_byte_size db "byte ",0
 native_word_size db "word ",0
+asm_repeat_opcodes:
+    db "rep",0,0xf3, "repe",0,0xf3, "repz",0,0xf3
+    db "repne",0,0xf2, "repnz",0,0xf2, 0
+asm_string_opcodes:
+    db "movsb",0,0xa4, "movsw",0,0xa5, "cmpsb",0,0xa6, "cmpsw",0,0xa7
+    db "stosb",0,0xaa, "stosw",0,0xab, "lodsb",0,0xac, "lodsw",0,0xad
+    db "scasb",0,0xae, "scasw",0,0xaf, "insb",0,0x6c, "insw",0,0x6d
+    db "outsb",0,0x6e, "outsw",0,0x6f, 0
+asm_fixed_opcodes:
+    db "cbw",0,0x98, "cwd",0,0x99, "wait",0,0x9b
+    db "pushf",0,0x9c, "popf",0,0x9d, "sahf",0,0x9e, "lahf",0,0x9f
+    db "pusha",0,0x60, "popa",0,0x61, "iret",0,0xcf
+    db "clc",0,0xf8, "stc",0,0xf9, "cmc",0,0xf5
+    db "cld",0,0xfc, "std",0,0xfd, "hlt",0,0xf4, 0
 asm_condition_names dw 'o ','no','b ','ae','z ','nz','be','a ','s ','ns','p ','np','l ','ge','le','g '
                     dw 'c ','nc','e ','ne'
 asm_byte_names dw 'al','cl','dl','bl','ah','ch','dh','bh'

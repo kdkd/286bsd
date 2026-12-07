@@ -1,4 +1,4 @@
-%define BSD_RELEASE "2.61"
+%define BSD_RELEASE "2.62"
 
 %define SYS_WRITE  0
 %define SYS_READ   1
@@ -35,10 +35,8 @@
     %define CF_BOOT_LBA 128
     %define CF_BOOT_MAX 125
     %define CF_SHELL_NET_EDIT_LBA 254
-    %define CF_SHELL_NET_AS_LBA 592
     %define CF_SHELL_EXTRA_LBA 608
     %define CF_SHELL_AT_EXTRA_LBA 114
-    %define CF_SHELL_AT_AS_LBA 883
     %define CF_SHELL_BUILD_LBA 632
     %define CF_SHELL_AT_CC_LIBRARY_LBA 638
     %ifdef NO_NIC
@@ -57,11 +55,13 @@
     %define CF_MOVE_LBA 880
     %define CF_ROOT_LBA 896
     %define CF_ROOT_SOURCE_LBA 1008
+    %define CF_SHELL_AS_LBA 1510
+    %define CF_SHELL_AS_END 1536
     %define CF_VOLUME_SECTORS 4096
     %define CF_SPOOL_LBA 4096
     %define CF_SPOOL_V1_SECTORS 4608
     %define CF_SPOOL_SECTORS 8192
-    %define CF_SPOOL_SPLIT_SECTORS 10240
+    %define CF_SPOOL_SOURCE_SECTORS 10240
     %define CF_SPOOL_WIDE_SECTORS 12288
 %else
     %define USER_BYTES (63*1024)

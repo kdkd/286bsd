@@ -19,11 +19,13 @@ export const shellExtraLba = define('CF_SHELL_EXTRA_LBA');
 const shellAtExtraLba = define('CF_SHELL_AT_EXTRA_LBA');
 const relocatedAtLanguageLbas = [shellAtExtraLba, 626, 627];
 const oldShellAtExtraLba = 625;
-const atAssemblerLba = define('CF_SHELL_AT_AS_LBA');
+const legacyAtAssemblerLba = 883;
 const atLibraryLba = define('CF_SHELL_AT_CC_LIBRARY_LBA');
 const shellBuildLba = define('CF_SHELL_BUILD_LBA');
 const netEditorLba = define('CF_SHELL_NET_EDIT_LBA');
-const netAssemblerLba = define('CF_SHELL_NET_AS_LBA');
+const legacyNetAssemblerLba = 592;
+const assemblerLba = define('CF_SHELL_AS_LBA');
+const assemblerLimit = define('CF_SHELL_AS_END');
 export const shellLba = define('CF_SHELL_LBA');
 export const shellEnd = define('CF_SHELL_END');
 const preBootAtLibraryLba = 126;
@@ -49,7 +51,7 @@ export const spoolWideMagic = Buffer.from('286BSD-SPOOL-v3\0');
 export const spoolLba = define('CF_SPOOL_LBA');
 export const legacySectors = define('CF_SPOOL_V1_SECTORS');
 export const volumeSectors = define('CF_SPOOL_SECTORS');
-export const splitVolumeSectors = define('CF_SPOOL_SPLIT_SECTORS');
+export const sourceVolumeSectors = define('CF_SPOOL_SOURCE_SECTORS');
 export const wideVolumeSectors = define('CF_SPOOL_WIDE_SECTORS');
 export const groupCount = define('SPOOL_GROUPS');
 export const wideGroupCount = define('SPOOL_WIDE_GROUPS');
@@ -71,15 +73,15 @@ if ((groupFiles + 1) * recordBytes !== sectorBytes ||
     mtimeOffset + 4 * groupFiles > recordBytes ||
     moveLba < logLbaB + 1 + Math.ceil(logPayloadBytes / sectorBytes) ||
     moveLba + 3 > rootLba ||
-    netEditorLba < bootLba + 1 + bootMax || netEditorLba >= netAssemblerLba || netAssemblerLba >= shellExtraLba ||
+    netEditorLba < bootLba + 1 + bootMax || netEditorLba >= shellExtraLba ||
     shellExtraLba < bootLba + 1 + bootMax || shellExtraLba >= shellLba ||
     shellAtExtraLba >= bootLba ||
-    atAssemblerLba < moveLba + 3 || atAssemblerLba >= rootLba ||
+    assemblerLba < rootSourceLba || assemblerLba >= assemblerLimit || assemblerLimit >= spoolLba ||
     atLibraryLba < bootLba + 1 + bootMax || atLibraryLba >= shellLba ||
     shellBuildLba < bootLba + 1 + bootMax || shellBuildLba >= atLibraryLba ||
     spoolLba + groupSectors > legacySectors ||
     spoolLba + groupCount * groupSectors > volumeSectors ||
-    splitVolumeSectors <= volumeSectors || splitVolumeSectors >= wideVolumeSectors ||
+    sourceVolumeSectors <= volumeSectors || sourceVolumeSectors >= wideVolumeSectors ||
     spoolLba + wideGroupCount * groupSectors > wideVolumeSectors ||
     wideGroupCount * (groupFiles + 1) - 1 > parentSlotMask) {
   throw new Error('Invalid CF spool layout');
@@ -178,12 +180,14 @@ export function shellBinary(image) {
         !labels.includes('shell_cc_library_overlay'))) {
       throw new Error('Invalid AT compiler library extent');
     }
-    const assemblerStart = libraryExtra === undefined ? netAssemblerLba : atAssemblerLba;
-    const assemblerEnd = libraryExtra === undefined ? shellExtraLba :
-      libraryExtra >= atAssemblerLba ? libraryExtra : rootLba;
+    const legacyAssemblerStart = libraryExtra === undefined ? legacyNetAssemblerLba : legacyAtAssemblerLba;
+    const separateAssembler = assemblerExtra === assemblerLba;
+    const assemblerEnd = separateAssembler ? assemblerLimit : libraryExtra === undefined ? shellExtraLba :
+      libraryExtra >= legacyAtAssemblerLba ? libraryExtra : rootLba;
     const assemblerLayout = libraryExtra === undefined ? [shellExtraLba] : relocatedAtLanguageLbas;
     if ((assemblerExtra !== undefined || libraryExtra !== undefined) &&
-        (assemblerExtra !== assemblerStart || !assemblerLayout.includes(extra) || !labels.includes('shell_assembler_overlay'))) {
+        ((!separateAssembler && assemblerExtra !== legacyAssemblerStart) ||
+          !assemblerLayout.includes(extra) || !labels.includes('shell_assembler_overlay'))) {
       throw new Error('Invalid relocated assembler extent');
     }
     let extraEnd = extra;
@@ -202,7 +206,8 @@ export function shellBinary(image) {
       let lba = diskEnd;
       if (label === 'shell_editor_overlay' && editorExtra !== undefined) {
         lba = editorExtra;
-        if (lba + count > netAssemblerLba) throw new Error('Invalid server editor extent');
+        const editorEnd = separateAssembler ? shellExtraLba : legacyNetAssemblerLba;
+        if (lba + count > editorEnd) throw new Error('Invalid server editor extent');
       } else if (assembler) {
         lba = assemblerExtra;
         if (lba + count > assemblerEnd) throw new Error('Invalid relocated assembler extent');

@@ -3,6 +3,11 @@
 %define SRCFS_LBA 1536
 %define SRCFS_EXTRA_LBA 1152
 %define SRCFS_MAX 1024
+%ifdef CF_COMMAND_OVERLAYS
+%if CF_SHELL_AS_LBA < SRCFS_EXTRA_LBA || CF_SHELL_AS_END > SRCFS_LBA || CF_SHELL_AS_LBA >= CF_SHELL_AS_END
+    %error The assembler overlay overlaps the source index or bootstrap records
+%endif
+%endif
 
 proc_src_mount:
 %ifdef CF_COMMAND_OVERLAYS
@@ -357,6 +362,13 @@ src_check_extent:
     jb .after_root
     test byte [src_flags], SRC_EXTENDED
     jz .invalid
+%ifdef CF_COMMAND_OVERLAYS
+    test byte [src_flags], SRC_PACKED
+    jz .old_extra
+    cmp ax, CF_SHELL_AS_LBA
+    jmp short .bound
+.old_extra:
+%endif
     cmp ax, SRCFS_LBA
     jmp short .bound
 .after_root:

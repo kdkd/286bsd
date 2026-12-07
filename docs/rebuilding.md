@@ -153,6 +153,9 @@ The native assembler accepts `lgdt` and `lidt` with memory operands,
 and far jumps with a segment and offset.
 Use `not`, `neg`, `mul`, `imul`, `div`, and `idiv` with a single byte or
 word register or a sized memory operand such as `mul word [bp - 2]`.
+String instructions accept repeat prefixes, such as `rep movsb` and
+`repne scasb`. The assembler also accepts `cbw`, `cwd`, `pusha`, `popa`,
+`pushf`, `popf`, `cld`, `std`, and `iret`.
 Use `bits 16` and `cpu 286` to declare the instruction mode. Conditional
 jumps, `loop`, `jcxz`, and `jmp short LABEL` require a target from
 128 bytes before to 127 bytes after the next instruction.

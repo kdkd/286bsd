@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import {
   bootLba, bootMagic, bootMax, checksumOffset, checksumWords, generationOffset,
   groupCount, groupSectors, rootLba, rootSourceLba, sectorBytes, spoolDirectoryMagic, spoolLba,
-  shellBinary, shellEnd, shellLba, shellMagic, spoolMagic, spoolWideMagic, volumeSectors, splitVolumeSectors,
+  shellBinary, shellEnd, shellLba, shellMagic, spoolMagic, spoolWideMagic, volumeSectors, sourceVolumeSectors,
   wideGroupCount, wideVolumeSectors,
 } from './cf-layout.mjs';
 
@@ -230,7 +230,7 @@ if (companion) {
     throw new Error('CF root data overlaps the bootstrap records');
   }
   const shell = shellPath ? readShellTemplate(shellPath) : null;
-  const partitionSectors = cfWide ? wideVolumeSectors : shell?.sourceSplit ? splitVolumeSectors : volumeSectors;
+  const partitionSectors = cfWide ? wideVolumeSectors : sourceVolumeSectors;
   execFileSync(process.execPath, [new URL('mkswap.mjs', import.meta.url).pathname, output]);
   const fd = openSync(output, 'r+');
   try {
@@ -259,10 +259,13 @@ if (companion) {
     if (bootstrapEnd > sourceExtraLba) {
       throw new Error('Bootstrap records overlap the extended source data area');
     }
+    const sourceExtraLimit = (shell?.overlays ?? []).reduce((limit, { lba }) =>
+      lba >= sourceExtraLba ? Math.min(lba, limit) : limit, sourceLba);
     writeSync(fd, packed, 0, packed.length, bootstrapLba * sectorBytes);
     writeSourceTree(fd, {
       afterRoot: Math.max(rootSourceLba, rootEnd),
       extraStart: root ? bootstrapEnd : sourceExtraLba,
+      extraLimit: sourceExtraLimit,
       embeddedShell: Boolean(root && !shell),
       kernelEnd,
       tailLimit: partitionSectors,
@@ -296,13 +299,12 @@ function readShellTemplate(path) {
   for (const [index, overlay] of overlays.entries()) {
     template.writeUInt16LE(overlay.count, 20 + 2 * index);
   }
-  return { template, overlays, sourceBootGap: values.get('source_boot_gap') === 1,
-    sourceSplit: values.get('source_split_sectors') === splitVolumeSectors };
+  return { template, overlays, sourceBootGap: values.get('source_boot_gap') === 1 };
 }
 
 function writeSourceTree(fd, {
   forDos = false, compact = false, afterRoot = rootSourceLba, extraStart = sourceExtraLba,
-  embeddedShell = false, kernelEnd, tailLimit = volumeSectors,
+  extraLimit = sourceLba, embeddedShell = false, kernelEnd, tailLimit = volumeSectors,
 } = {}) {
   const records = [];
   function file(local, guest) {
@@ -384,7 +386,7 @@ function writeSourceTree(fd, {
   if (!forDos) {
     const tail = spoolLba + (cfWide ? wideGroupCount : groupCount) * groupSectors;
     regions.push(
-      { next: extraStart * sectorBytes, limit: sourceLba * sectorBytes, flag: 2 },
+      { next: extraStart * sectorBytes, limit: extraLimit * sectorBytes, flag: 2 },
       { next: tail * sectorBytes, limit: tailLimit * sectorBytes, flag: 4 },
     );
     if (packed) regions.push({ next: afterRoot * sectorBytes, limit: bootstrapLba * sectorBytes, flag: 16 });

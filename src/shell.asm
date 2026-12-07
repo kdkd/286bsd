@@ -349,7 +349,6 @@ shell_exports:
     shell_value shell_overlay_base, shell_overlay_base
     shell_value shell_overlay_end, shell_overlay_end
     shell_value source_boot_gap, 1
-    shell_value source_split_sectors, CF_SPOOL_SPLIT_SECTORS
     shell_value overlay_current, U(overlay_current)
     shell_value shell_cc_overlay_disk, section..compiler.start
     shell_value shell_cc_overlay_size, compiler_bytes
@@ -363,12 +362,11 @@ shell_exports:
     shell_value shell_language_overlay_size, language_bytes
     shell_value shell_assembler_overlay_disk, section..assembler.start
     shell_value shell_assembler_overlay_size, assembler_bytes
+    shell_value shell_assembler_extra_lba, CF_SHELL_AS_LBA
     %ifdef NO_NIC
-    shell_value shell_assembler_extra_lba, CF_SHELL_AT_AS_LBA
     shell_value shell_cc_library_extra_lba, CF_SHELL_AT_CC_LIBRARY_LBA
     %else
     shell_value shell_editor_extra_lba, CF_SHELL_NET_EDIT_LBA
-    shell_value shell_assembler_extra_lba, CF_SHELL_NET_AS_LBA
     %endif
     shell_value shell_cc_library_overlay_disk, section..cclibrary.start
     shell_value shell_cc_library_overlay_size, shell_cc_library_overlay_end-shell_cc_library_overlay

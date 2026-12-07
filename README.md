@@ -1,4 +1,4 @@
-# 286BSD 2.61
+# 286BSD 2.62
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -875,12 +875,11 @@ requirements are in [Rebuilding 286BSD](docs/rebuilding.md).
 
 ### Run with root files and swap on the DOS CF card
 
-`make cf-partition` builds `build/286ATCF.COM` and a 4 MiB
+`make cf-partition` builds `build/286ATCF.COM` and a 5 MiB
 `build/cf-partition.img`. Set `DISK` to a new image path for subsequent
 builds. Use an inactive primary MBR partition of type
-`0xda`, at least 8192 sectors long, separate from the DOS partition.
-With `CF_SPLIT_SHELL=1`, the narrow image uses 10240 sectors (5 MiB)
-and keeps the same number of writable spool entries.
+`0xda`, at least 10240 sectors long, separate from the DOS partition.
+The default layout has 56 writable spool entries.
 Write the image at the start of that partition and launch `286ATCF.COM`
 from DOS. The loader expects a CF card in True IDE mode as primary ATA
 master. The image is a partition payload, so writing it to sector zero
@@ -968,6 +967,7 @@ to share a directory group for replacement.
 `df` reports occupied and available file slots on `/spool`.
 Older 4608-sector partitions retain their seven spool files. Older
 4096-sector partitions can boot with their RAM filesystems and snapshots.
+Older 8192-sector partitions still support their original spool and source files.
 
 Build a new image with `CF_DIRS=1` to enable subdirectories in `/spool`.
 Directories use one slot each. The shell supports `mkdir`, `cd`, `ls`,
@@ -1019,8 +1019,8 @@ counts transfers to and from the swap extent.
 
 ### Boot a standalone CF image
 
-`make cf-boot` writes `build/cf-boot.img`, normally a 5 MiB whole-disk image for a
-dedicated primary ATA master. The MBR uses BIOS CHS reads to load and
+`make cf-boot` writes `build/cf-boot.img`, a whole-disk image for a dedicated
+primary ATA master. The MBR uses BIOS CHS reads to load and
 verify the kernel. The kernel then mounts the root files, swap, snapshots,
 and `/spool` from the same disk. The standalone image has a single 286BSD
 partition. Use `make cf-partition` when keeping DOS on the card.
@@ -1033,12 +1033,11 @@ assembler, the editors and file browser, the text filters, and the
 administration tools share one area. Each group is read and verified when invoked, and the shell
 clears that area on return. A damaged group reports an error and leaves
 the shell usable.
-On the AT, the language group sits between worker swap and the boot
-kernel. The assembler sits between the move journal and the root
-filesystem, and the compiler library sits just before the main shell
-template. On the server, the assembler precedes the language group and
-the compiler library follows it. The `make` manifest parser and recipe
-expansion routines share an extent just before the AT compiler library.
+The assembler has a reserved extent just before the source index on both
+images. On the AT, the language group sits between worker swap and the
+boot kernel. The server's compiler library follows its language group.
+The `make` manifest parser and recipe expansion routines share an extent
+just before the AT compiler library and main shell template.
 The command overlays share a window with up to 12,800 bytes on the server
 and 12,288 bytes on the AT. The compiler
 loads library support into its read buffer as needed while building a program.
