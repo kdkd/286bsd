@@ -720,7 +720,8 @@ asm_native_pair:
 .literal:
     cmp bp, 0x86
     je .bad_left
-    call asm_native_value
+    call asm_immediate_qualifier
+    call asm_signed_value
     pop dx
     jc asm_invalid
     cmp dh, 2
@@ -728,9 +729,24 @@ asm_native_pair:
     call asm_end_line
     jc asm_invalid
     test dh, dh
-    jnz .opcode
-    test ah, ah
-    jnz asm_invalid
+    jnz .word_immediate
+    cmp byte [U(asm_immediate_size)], 2
+    je asm_invalid
+    cmp ax, 255
+    jbe .opcode
+    cmp ax, -128
+    jb asm_invalid
+    jmp .opcode
+.word_immediate:
+    cmp byte [U(asm_immediate_size)], 1
+    jne .opcode
+    cmp bp, 0x40
+    jae asm_invalid
+    call asm_signed_byte
+    jc asm_invalid
+    mov cx, bp
+    mov bl, 0x82              ; Word destination with a sign-extended byte.
+    jmp .group_immediate
 .opcode:
     mov cx, bp
     cmp cl, 0x88
@@ -777,7 +793,9 @@ asm_native_pair:
 .value:
     jc asm_invalid
     test dh, dh
-    jnz asm_word
+    jz asm_byte
+    cmp byte [U(asm_immediate_size)], 1
+    jne asm_word
     jmp asm_byte
 .sized_left:
     call asm_native_sized_memory
@@ -801,14 +819,7 @@ asm_native_sized_left:
     pop ax
     jmp asm_native_memory_emit
 .literal:
-    test bp, 0x100
-    jz .value
-    mov bx, U(native_strict)
-    call asm_prefix
-    call skip_spaces
-    mov bx, U(native_word_size)
-    call asm_prefix
-.value:
+    call asm_immediate_qualifier
     call asm_signed_value
     jc .bad
     call asm_end_line
@@ -826,6 +837,8 @@ asm_native_sized_left:
 .width:
     test bh, bh
     jnz .word
+    cmp byte [U(asm_immediate_size)], 2
+    je asm_invalid
     cmp ax, 255
     jbe .emit
     cmp ax, -128
@@ -833,6 +846,13 @@ asm_native_sized_left:
     jmp .emit
 .word:
     inc dh
+    cmp byte [U(asm_immediate_size)], 1
+    jne .emit
+    cmp dh, 0x81
+    jne asm_invalid
+    call asm_signed_byte
+    jc asm_invalid
+    mov dh, 0x83
 .emit:
     push ax
     mov al, dh
@@ -845,7 +865,9 @@ asm_native_sized_left:
     pop ax
     jc asm_invalid
     test bh, bh
-    jnz asm_word
+    jz asm_byte
+    cmp byte [U(asm_immediate_size)], 1
+    jne asm_word
     jmp asm_byte
 .bad_value:
     pop ax
@@ -1018,6 +1040,25 @@ asm_signed_byte:
     cmp ax, -128
     jl asm_invalid
     clc
+    ret
+
+asm_immediate_qualifier:
+    mov byte [U(asm_immediate_size)], 0
+    call skip_spaces
+    mov bx, U(native_strict)
+    call asm_prefix
+    call skip_spaces
+    mov bx, U(native_byte_size)
+    call asm_prefix
+    jc .word
+    inc byte [U(asm_immediate_size)]
+    ret
+.word:
+    mov bx, U(native_word_size)
+    call asm_prefix
+    jc .done
+    mov byte [U(asm_immediate_size)], 2
+.done:
     ret
 
 asm_native_lea:
@@ -1473,11 +1514,18 @@ asm_io_comma:
     clc
     ret
 
-asm_native_shl:
-    mov bp, 0xe0
+%macro asm_shift_handler 2
+asm_native_%1:
+    mov bp, %2
     jmp asm_native_shift
-asm_native_shr:
-    mov bp, 0xe8
+%endmacro
+asm_shift_handler rol, 0xc0
+asm_shift_handler ror, 0xc8
+asm_shift_handler rcl, 0xd0
+asm_shift_handler rcr, 0xd8
+asm_shift_handler shl, 0xe0
+asm_shift_handler shr, 0xe8
+asm_shift_handler sar, 0xf8
 asm_native_shift:
     call asm_native_register
     jc asm_invalid
@@ -1779,6 +1827,9 @@ asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_na
                     dw U(native_in), U(asm_native_in)
                     dw U(pattern_out), U(asm_native_out), U(native_incbin), U(asm_native_incbin)
                     dw U(native_shl), U(asm_native_shl), U(native_shr), U(asm_native_shr)
+                    dw U(native_rol), U(asm_native_rol), U(native_ror), U(asm_native_ror)
+                    dw U(native_rcl), U(asm_native_rcl), U(native_rcr), U(asm_native_rcr)
+                    dw U(native_sar), U(asm_native_sar)
                     dw U(native_bits), U(asm_native_bits)
                     dw U(native_cpu), U(asm_native_cpu), U(native_include), U(asm_source_include)
                     dw U(native_not), U(asm_native_not), U(native_neg), U(asm_native_neg)
@@ -1823,6 +1874,11 @@ native_in db "in ",0
 native_incbin db "incbin ",0
 native_shl db "shl ",0
 native_shr db "shr ",0
+native_rol db "rol ",0
+native_ror db "ror ",0
+native_rcl db "rcl ",0
+native_rcr db "rcr ",0
+native_sar db "sar ",0
 native_bits db "bits ",0
 native_cpu db "cpu ",0
 native_include db "%include",0
@@ -1840,6 +1896,7 @@ native_lea db "lea ",0
 native_test db "test ",0
 native_xchg db "xchg ",0
 native_strict db "strict ",0
+asm_immediate_size db 0
 asm_repeat_opcodes:
     db "rep",0,0xf3, "repe",0,0xf3, "repz",0,0xf3
     db "repne",0,0xf2, "repnz",0,0xf2, 0

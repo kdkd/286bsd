@@ -121,6 +121,9 @@ paired with memory addresses such as `[0x1000]`, `[bp-2]`, and
 Use `[es:bx+si]` or `[cs:table]` to override the default segment.
 Write `mov byte [si], 1` or `add word [bp-2], 42` for an immediate
 with a memory destination. The word form emits a full 16-bit immediate.
+For word arithmetic, use an explicit byte immediate, such as
+`cmp cx, byte 63` or `sub word [bp-2], byte -1`, for a sign-extended
+operand from -128 through 127.
 Immediate operands, absolute memory operands, and `db` and `dw` data
 can refer to labels with a numeric displacement, such as `[table+2]`.
 Use `org` before emitting code or data to specify the base address for
@@ -237,9 +240,9 @@ uuencode /spool/pmboot.bin PMBOOT.BIN
 `/usr/src/ports/pmdos.s` builds a 286 protected-mode demo that starts
 from DOS. The program derives its descriptor bases from the segment DOS
 loaded it into, then writes to VGA text memory and COM1 at 115200 baud,
-8N1. It holds the display until you reboot. The source uses `shl` and
-`shr`, which accept a byte or word register and an immediate count or
-`cl`.
+8N1. It holds the display until you reboot. The assembler supports
+`shl`, `shr`, `sar`, `rol`, `ror`, `rcl`, and `rcr` with byte or
+word registers and an immediate count or `cl`.
 
 ```text
 srcmount

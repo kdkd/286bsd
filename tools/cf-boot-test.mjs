@@ -3052,6 +3052,46 @@ async function checkAssemblerMacros(serial) {
   console.log('Passed: assembler macros match NASM with positional arguments, local labels, nested calls and definition removal.');
 }
 
+async function checkAssemblerShifts(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'shifts.s');
+  const expected = join(scratch, 'shifts.bin');
+  writeFileSync(source, [
+    'push bp', 'mov bp, sp', 'sub sp, strict byte 2',
+    'mov bx, 0x8001', 'rol bx, 1', 'cmp bx, strict byte 3', 'jne failed',
+    'ror bx, 1', 'clc', 'rcl bx, 1', 'rcr bx, 1',
+    'sar bx, 1', 'cmp bx, strict word 0xc000', 'jne failed',
+    'mov cx, 2', 'add cx, strict byte -128', 'cmp cx, strict byte -126', 'jne failed',
+    'mov word [bp-2], strict word 10', 'sub word [bp-2], strict byte 1',
+    'cmp word [bp-2], strict byte 9', 'jne failed',
+    'mov ax, 41', 'add ax, strict byte 1', 'jmp short finish',
+    'failed:', 'mov ax, 1', 'finish:', 'mov sp, bp', 'pop bp', 'ret',
+    'ror ah, cl', 'rol dx, 7', 'rcl cl, 2', 'rcr ax, cl', 'sar dl, 1', '',
+  ].join('\n'));
+  execFileSync('nasm', ['-f', 'bin', '-o', expected, source]);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'shifts.s', source]);
+  const invalid = ['cmp bx, byte 128', 'sub word [bp-2], byte -129', 'mov ax, byte 2', 'rol ds, 1'];
+  for (const [index, line] of invalid.entries()) {
+    writeFileSync(source, line + '\nret\n');
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'shift-bad-' + index + '.s', source]);
+  }
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cd /spool', prompt);
+    await command('as -o shifts shifts.s', 'as: wrote shifts');
+    for (let index = 0; index < invalid.length; index++) {
+      await command('as -o shifts shift-bad-' + index + '.s', 'invalid instruction');
+      await command('echo $?', '\r\n1\r\n');
+    }
+    await command('./shifts', prompt);
+    await command('echo $?', '\r\n42\r\n');
+    const image = await command('uuencode shifts SHIFTS', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(image, 'SHIFTS').subarray(8), readFileSync(expected));
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: native rotates, arithmetic shift and signed byte immediates match NASM and execute on the guest.');
+}
+
 async function checkAssemblerMath(serial) {
   const clean = readFileSync(disk);
   const sources = [
@@ -3886,6 +3926,7 @@ try {
     await checkAssemblerAssignments(serial);
     await checkAssemblerRepeat(serial);
     await checkAssemblerMacros(serial);
+    await checkAssemblerShifts(serial);
     await checkAssemblerMath(serial);
     await checkAssemblerLocalLabels(serial);
     await checkNativeLibrary(serial);
