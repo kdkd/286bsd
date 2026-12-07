@@ -754,6 +754,39 @@ async function command(line, expected, client = guest, timeout = 4000) {
   return client.terminal;
 }
 
+async function checkArithmetic() {
+  const game = '/spool/telnet-arithmetic';
+  await command('srcmount', 'Mounted read-only /usr/src overlay', games);
+  await command('cc -o ' + game + ' /usr/src/ports/games/arithmetic.c', 'cc: wrote ' + game, games);
+  await command('whatis arithmetic', 'arithmetic(6) - practice mental arithmetic', games);
+  await command('man 6 arithmetic | head -n 1', 'ARITHMETIC(6)  286BSD Games', games);
+  await command(game + ' -r 182', 'usage: arithmetic', games);
+  const question = /(?:^|\r\n)(\d+) ([+x/-]) (\d+) = $/;
+  for (const operation of ['+', '-', 'x', '/']) {
+    games.terminal = '';
+    tcp(games, 24, Buffer.from(game + ' -o ' + operation + ' -r 10\r\n'));
+    await waitFor('arithmetic question', () => question.test(games.terminal));
+    const [, lhs, operator, rhs] = games.terminal.match(question);
+    assert.equal(operator, operation);
+    const left = Number(lhs);
+    const right = Number(rhs);
+    const answer = { '+': left + right, '-': left - right, x: left * right, '/': left / right }[operation];
+    assert.ok(Number.isInteger(answer) && answer >= 0 && answer <= 100);
+    games.terminal = '';
+    tcp(games, 24, Buffer.from('32768\r\n'));
+    await waitFor('arithmetic invalid answer', () => games.terminal.includes('Enter a number or q.') && question.test(games.terminal));
+    games.terminal = '';
+    tcp(games, 24, Buffer.from('999\r\n'));
+    await waitFor('arithmetic wrong answer', () => games.terminal.includes('Try again.') && question.test(games.terminal));
+    games.terminal = '';
+    tcp(games, 24, Buffer.from(answer + '\r\n'));
+    await waitFor('arithmetic next question', () => question.test(games.terminal));
+    await command('q', '1 correct, 1 wrong', games);
+  }
+  await command('rm ' + game, 'at286% ', games);
+  console.log('Passed: the games account builds arithmetic and plays all four operations over Telnet.');
+}
+
 async function checkTailFollow() {
   await command('logger follow-older', 'at286% ', operator);
   await command('logger follow-initial', 'at286% ', operator);
@@ -1806,6 +1839,7 @@ async function runTests() {
     await command('./hello', '\r\nHello from the guest home.\r\n', guest);
     await command('rm hello', 'at286% ', guest);
     console.log('Passed: all Telnet accounts have home notes and guest compiles its bundled example.');
+    if (cfBoot && process.env.BSD286_CF_DIRS === '1') await checkArithmetic();
     await checkWorkingDirectory(command);
     await checkLocalArrays(command);
     await checkForLoops(command);

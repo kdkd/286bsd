@@ -1,0 +1,2 @@
+games: /spool/bin/arithmetic
+/spool/bin/arithmetic: /usr/src/ports/games/arithmetic.c

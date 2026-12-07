@@ -6,7 +6,7 @@ else
 fi
 if make -f /usr/src/ports/extra/Makefile.cf server
 then
-    cc -o /spool/bin/ftp /usr/src/ports/extra/ftpget.c
+    cc -o /spool/bin/ftp /usr/src/ports/extra/ftpget.c && make -f /usr/src/ports/games/Makefile.cf
 else
     false
 fi

@@ -1,5 +1,8 @@
 286BSD games home
 
+On a packaged CF image, run /spool/bin/arithmetic to play over Telnet.
+See man 6 arithmetic for the rules and options.
+
 Use help and ls /usr/bin to browse the installed commands. The source
 mount includes historical FreeBSD tools under /usr/src/freebsd-2.2.8.
 See man cc or try the example source in /home/guest/hello.c.

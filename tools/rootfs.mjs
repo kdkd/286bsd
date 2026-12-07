@@ -26,7 +26,7 @@ const bufferedRootLimit = 2048;
 const systemPathLimit = 63;
 const diskOnlyFiles = new Set(['/usr/include/sys/stat.h']);
 const inetDirectory = '/usr/include/netinet';
-const splitManDirectories = new Set(['/usr/share/man/man2', '/usr/share/man/man3', '/usr/share/man/man8']);
+const splitManDirectories = new Set(['/usr/share/man/man2', '/usr/share/man/man3', '/usr/share/man/man6', '/usr/share/man/man8']);
 const splitOnlyFiles = new Set(['/usr/include/ctype.h', '/usr/include/sys/time.h', '/usr/include/sys/wait.h', '/usr/include/sys/dirent.h',
   '/root/README', '/root/hello.c',
   '/home/guest/README', '/home/guest/hello.c', '/home/games/README', '/home/operator/README',

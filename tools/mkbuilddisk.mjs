@@ -305,7 +305,7 @@ function writeSourceTree(fd, forDos = false, compact = false) {
     }
   }
 
-  const cfPorts = new Set(['/usr/src/ports/extra', '/usr/src/ports/cal.c',
+  const cfPorts = new Set(['/usr/src/ports/extra', '/usr/src/ports/games', '/usr/src/ports/cal.c',
     '/usr/src/ports/hello.s', '/usr/src/ports/bootdemo.s', '/usr/src/ports/pmboot.s',
     '/usr/src/ports/pmdos.s',
     '/usr/src/ports/Makefile.cf', '/usr/src/ports/install-cf.sh',

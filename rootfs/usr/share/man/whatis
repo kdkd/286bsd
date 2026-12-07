@@ -1,4 +1,5 @@
 apropos(1) - search manual page descriptions by keyword
+arithmetic(6) - practice mental arithmetic at the terminal
 cc(1) - compile C programs for the 80286
 cron(1) - run scheduled native programs
 dup(2) - duplicate an open descriptor

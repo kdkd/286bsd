@@ -1,4 +1,4 @@
-# 286BSD 1.99
+# 286BSD 2.00
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -992,12 +992,12 @@ images with 112 spool slots. All three load the shell template from CF.
 `ls -l` shows UTC modification times for files written to `/spool` and
 files imported with `cfspool`. The timestamp is stored with the directory
 entry and follows the file on rename.
-The workstation image comes with eighteen native
+The workstation image comes with nineteen native
 ports in `/spool/bin` and adds them to root's search path on boot. The
 separate DOS coexistence partition uses the 56-slot format.
 Run `make release` with NASM, Node.js, QEMU, and `zip` to build the
 versioned archive under `build/`. It installs the workstation ports and
-the server's `cron`, `diff`, `du`, `fetch`, `ftp`, `ftpget`, `nc`, `patch`,
+the server's `arithmetic`, `cron`, `diff`, `du`, `fetch`, `ftp`, `ftpget`, `nc`, `patch`,
 `syslogd`, and `telnet` in QEMU and verifies them after reboot before packaging.
 The guest source volume includes this README at `/usr/src/README.md`.
 Disk source volumes hold up to 1,024 entries. CF builds can read additional

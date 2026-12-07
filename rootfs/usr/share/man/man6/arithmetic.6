@@ -1,0 +1,23 @@
+ARITHMETIC(6)  286BSD Games
+
+NAME
+    arithmetic - practice mental arithmetic at the terminal
+
+SYNOPSIS
+    arithmetic [-o OPERATIONS] [-r RANGE]
+
+DESCRIPTION
+    Enter an answer and press Return. A wrong answer repeats the problem.
+    Type q or send end of input to finish. The game displays your score
+    every 20 correct answers and again when you finish.
+
+    -o accepts addition (+), subtraction (-), multiplication (x), and
+    division (/). Repeat an operation to make it more likely. The
+    default is addition and subtraction.
+
+    -r sets the largest operand, from 1 to 181. The default is 10.
+    For subtraction and division it bounds the answer and the second
+    operand. Division always has an integer answer.
+
+    In the packaged CF image, run /spool/bin/arithmetic from Telnet or
+    the system console.

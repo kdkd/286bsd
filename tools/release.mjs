@@ -9,8 +9,8 @@ import { sectorBytes } from './cf-layout.mjs';
 const make = process.env.MAKE || 'make';
 const qemu = process.env.QEMU || 'qemu-system-i386';
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'file2c', 'fmt', 'fold', 'jot', 'printf'];
-const extraPorts = ['comm', 'diff', 'du', 'patch', 'pax', 'stat', 'tar', 'untar'];
-const serverPorts = ['cron', 'diff', 'du', 'fetch', 'ftp', 'ftpget', 'nc', 'patch', 'syslogd', 'telnet'];
+const extraPorts = ['arithmetic', 'comm', 'diff', 'du', 'patch', 'pax', 'stat', 'tar', 'untar'];
+const serverPorts = ['arithmetic', 'cron', 'diff', 'du', 'fetch', 'ftp', 'ftpget', 'nc', 'patch', 'syslogd', 'telnet'];
 const binaries = ['286AT.COM', '286BSD.COM', '286ATCF.COM', '286BSDCF.COM',
   '286ATVTCF.COM', '286ATCF-SPLIT.COM', '286BSDCF-SPLIT.COM', '286ATVTCF-SPLIT.COM'];
 const sources = ['Makefile', 'README.md', 'docs', 'manuals', 'ports', 'rootfs', 'src', 'tools', 'vendor'];
@@ -99,6 +99,7 @@ async function installWorkstation(image) {
   });
   await bootImage(image, async (command) => {
     for (const name of [...ports, ...extraPorts]) await command('which ' + name, '\r\n/spool/bin/' + name + '\r\n');
+    await command('arithmetic -r 0', 'usage: arithmetic');
     await command('cal 2 2024', '\r\n25 26 27 28 29\r\n');
     await command('echo abcdef | dd bs=3 count=1', '\r\nabcat286% ');
     await command('halt', 'System halted', false);
@@ -124,6 +125,7 @@ try {
   });
   await bootImage('cf-server.img', async (command) => {
     for (const name of serverPorts) await command('which ' + name, '\r\n/spool/bin/' + name + '\r\n');
+    await command('arithmetic -r 0', 'usage: arithmetic');
     await command('date 2402291722.00', '2024-02-29 17:22:');
     await command('write /tmp/task.c int main(int argc, char **argv){ if(argc!=2 || getchar()!=-1) return 9; puts(argv[1]); return 0; }');
     await command('cc -o /tmp/task /tmp/task.c', 'cc: wrote /tmp/task');
