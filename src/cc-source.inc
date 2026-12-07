@@ -26,6 +26,9 @@ cc_open_source:
 
 ; Strip comments in place while leaving string and character literals intact.
 cc_preprocess:
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_splice_lines
+%endif
     xor dx, dx                ; DL: quote delimiter; DH: escaped byte
 .next:
     lodsb
@@ -129,6 +132,31 @@ cc_preprocess:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
+; Join physical lines before interpreting quotes, directives, and comments.
+cc_splice_lines:
+    push si
+    push di
+    mov di, si
+.byte:
+    lodsb
+    cmp al, 92
+    jne .copy
+    cmp byte [si], 10
+    je .splice
+    cmp word [si], 0x0a0d
+    jne .copy
+    inc si
+.splice:
+    inc si
+    jmp .byte
+.copy:
+    stosb
+    test al, al
+    jnz .byte
+    pop di
+    pop si
+    ret
+
 %include "cc-preprocess.inc"
 
 ; Translate a single command-line NAME or NAME=VALUE to a definition.

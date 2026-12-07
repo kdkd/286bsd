@@ -1353,6 +1353,18 @@ return 0;
     writeFileSync(source, text);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, source]);
   }
+  for (const [name, text] of [
+    ['splice.h', '#define FROM_HEADER 1\\\r\n3\r\n'],
+    ['splice.c', [
+      '#include "splice.h"', '#define FROM_SOURCE 2\\', '9',
+      'int main(void) {', 'puts("line\\', 'splice");',
+      '// This comment continues.\\', 'This is still a comment.',
+      'return FROM_HEADER + FROM_SOURCE;', '}', '',
+    ].join('\n')],
+  ]) {
+    writeFileSync(source, text);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, source]);
+  }
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     await command('cc -o /spool/escapes /spool/escapes.c', 'cc: wrote /spool/escapes');
@@ -1364,9 +1376,13 @@ return 0;
     await command('echo $?', '\r\n0\r\n');
     const encoded = await command('uuencode /spool/decoded ESCAPES', '\r\nend\r\n');
     assert.deepEqual(decodeUu(encoded, 'ESCAPES'), Buffer.from([0, 1, 254, 66, 71, 12, 7, 11, 10, 52, 50, 32, 33, 13, 10]));
+    await command('cc -o /spool/splice /spool/splice.c', 'cc: wrote /spool/splice');
+    await command('/spool/splice', '\r\nlinesplice\r\n');
+    await command('echo $?', '\r\n42\r\n');
   });
   writeFileSync(disk, clean);
   console.log('Passed: native C decodes named, octal and hexadecimal escapes, including printf directives and sizeof.');
+  console.log('Passed: native C joins LF and CRLF continuations in source, headers, strings, and line comments.');
 }
 
 async function checkViYank(serial) {

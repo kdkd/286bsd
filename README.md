@@ -1,4 +1,4 @@
-# 286BSD 2.84
+# 286BSD 2.85
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -845,6 +845,8 @@ It accepts up to eight nested `#ifdef`, `#ifndef`, and `#if` conditions,
 with `#elif`, `#else`, and `#endif`. `#if` and `#elif` accept `defined(NAME)`,
 integer comparisons, and Boolean operators with grouping.
 Use `#define` before C declarations for numbers, strings, and empty flags.
+A backslash at the end of a line joins it to the following line, including
+inside quoted literals and configuration headers.
 Use `#undef NAME` to remove a definition and free its slot. The command
 line accepts `-DNAME[=VALUE]` and `-UNAME` in order. An active `#error`
 prints its message and stops compilation. A quoted include can read these
