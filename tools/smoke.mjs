@@ -2399,15 +2399,16 @@ async function runTests() {
   await command('rm flood.c', 'at286% ');
   if (cfBoot && splitShell) {
     guest.terminal = '';
-    tcp(guest, 24, Buffer.from('read -p "Input? " ANSWER\r\n'));
+    tcp(guest, 24, Buffer.from('read -p "Input? " PREFIX ANSWER\r\n'));
     await waitFor('read prompt over Telnet', () => guest.terminal.endsWith('\r\nInput? '));
-    tcp(guest, 24, Buffer.from('  from Telnet  \r\n'));
+    tcp(guest, 24, Buffer.from('  ready  from Telnet  \r\n'));
     await waitFor('read line over Telnet', () => guest.terminal.endsWith('at286% '));
-    await command('echo "$? [$ANSWER]"', '\r\n0 [from Telnet]\r\n');
+    await command('echo "$? [$PREFIX] [$ANSWER]"', '\r\n0 [ready] [from Telnet]\r\n');
     await command('read -t 1 -p "Wait? " ANSWER', '\r\nWait? \r\nat286% ');
     await command('echo "$? [$ANSWER]"', '\r\n1 [from Telnet]\r\n');
     await command('unset ANSWER', 'at286% ');
-    console.log('Passed: read accepts Telnet input and preserves a variable when the terminal times out.');
+    await command('unset PREFIX', 'at286% ');
+    console.log('Passed: read splits Telnet input into fields and preserves the variable on timeout.');
     await command('write /spool/loop.sh echo loop-ready', 'at286% ');
     await command('append /spool/loop.sh while true; do', 'at286% ');
     await command('append /spool/loop.sh true', 'at286% ');

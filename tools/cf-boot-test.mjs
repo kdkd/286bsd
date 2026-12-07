@@ -2291,6 +2291,16 @@ async function checkShellRead(serial) {
     const redirected = await command('read -p "unused prompt" R < /spool/read-input', prompt);
     assert.doesNotMatch(redirected, /\r\nunused prompt/);
     await command('echo "$? [$R]"', '\r\n0 [first input line]\r\n');
+    await command("echo '  alpha  beta   gamma  delta ' | read FIRST SECOND TAIL", prompt);
+    await command('echo "$? [$FIRST] [$SECOND] [$TAIL]"', '\r\n0 [alpha] [beta] [gamma  delta]\r\n');
+    await command('echo solo | read FIRST SECOND TAIL', prompt);
+    await command('echo "$? [$FIRST] [$SECOND] [$TAIL]"', '\r\n0 [solo] [] []\r\n');
+    await command('echo next | read FIRST HOME', 'sh: read-only variable');
+    await command('echo "$? [$FIRST]"', '\r\n1 [solo]\r\n');
+    await command('echo next | read FIRST bad-name', 'usage: read');
+    await command('echo "$? [$FIRST]"', '\r\n2 [solo]\r\n');
+    await command('read FIRST TAIL < /spool/read-input', prompt);
+    await command('echo "$? [$FIRST] [$TAIL]"', '\r\n0 [first] [input line]\r\n');
     await command('read R < /spool/read-long', 'read: line too long');
     await command('echo "$? [$R]"', '\r\n1 [first input line]\r\n');
     await command("echo '   literal \\backslash  ' | read -r R", prompt);
@@ -2325,7 +2335,7 @@ async function checkShellRead(serial) {
     await command('echo "$? [$R]"', '\r\n1 []\r\n');
   });
   writeFileSync(disk, clean);
-  console.log('Passed: read stores a line from CF, pipes, or the console and handles EOF, line limits, and terminal interrupts.');
+  console.log('Passed: read assigns lines or fields from CF, pipes, and the console and handles EOF, limits, and interrupts.');
   console.log('Passed: read -t bounds the initial wait for terminal input and leaves the variable unchanged on timeout.');
 }
 

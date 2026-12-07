@@ -9,12 +9,12 @@ Separate commands with ;. Use && to run the next command after success
 or || after failure. Quote operators to pass them as text. Write and
 append take literal text.
 
-Pipes hold 1024 bytes in RAM or 32767 on CF. Head stops the producer
-after enough lines.
+Pipes hold 1024 bytes in RAM or 32767 on CF.
 
 Set NAME=value. Expand $NAME, ${NAME}, or ${#NAME} for its length.
 Double quotes preserve spaces. Single quotes preserve literals.
-Use export NAME, unset NAME, env, and read NAME.
+Use export NAME, unset NAME, and env.
+Use read NAME ... to assign fields. The last name receives the rest.
 Use $$ for the shell PID and $! for the last background job PID.
 
 Run sh FILE [ARGS] or use #!/bin/sh. Scripts have $0 to $9, $#, and
@@ -28,9 +28,8 @@ and | alternatives. Use one active case at a time.
 
 Disk scripts use for NAME in WORDS; do, while COMMAND; do, and
 until COMMAND; do. Do can start the next line. Use done to close the
-loop. Put break and continue on separate lines. Use one loop at a
-time, with a 63-byte test or 64 bytes of for words and separators.
-Ctrl-C ends a loop with status 130.
+loop. Give break and continue their own lines. Use one loop at a time,
+with a 63-byte test or a 64-byte for list. Ctrl-C returns 130.
 
 NAME=$(COMMAND) captures one line from a simple foreground command.
 The assignment keeps its status.

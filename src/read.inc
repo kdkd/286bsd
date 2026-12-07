@@ -36,12 +36,18 @@ overlay_read:
     or byte [U(read_flags)], READ_TIMED
     jmp .option
 .name:
+    mov [U(read_names)], si
+.validate_name:
     call shell_name
     jc .usage
-    call skip_spaces
-    jnz .usage
+    cmp byte [si], ' '
+    ja .usage
+    push si
     call shell_system_var
+    pop si
     jnc shell_readonly_var
+    call skip_spaces
+    jnz .validate_name
     mov di, U(var_value)
     mov si, [U(input_disk_path)]
     test si, si
@@ -231,10 +237,39 @@ read_commit:
     mov byte [di], 0
     mov si, U(var_value)
     call skip_spaces
+    mov [U(read_fields)], si
+.next_name:
+    mov si, [U(read_names)]
+    call shell_name
+    call skip_spaces
+    mov [U(read_names)], si
+    mov si, [U(read_fields)]
     mov di, U(var_value)
+    jz .last_name
+    ; Reuse the start of var_value while the unassigned fields stay ahead.
+.field_byte:
+    lodsb
+    cmp al, ' '
+    jbe .field_end
+    stosb
+    jmp .field_byte
+.field_end:
+    dec si
+    call skip_spaces
+    mov [U(read_fields)], si
+    mov byte [di], 0
+    jmp .store
+.last_name:
     call copy_string
+.store:
     mov byte [U(var_export)], 0
     call shell_store_var
+    test ax, ax
+    jnz .status
+    mov si, [U(read_names)]
+    cmp byte [si], 0
+    jne .next_name
+.status:
     pop dx
     or ax, dx
     ret
@@ -245,7 +280,9 @@ read_commit:
 
 read_prompt dw 0
 read_timer dw 0
+read_names dw 0
+read_fields dw 0
 read_flags db 0
 read_erase db 8,' ',8
-read_usage db "usage: read [-r] [-p PROMPT] [-t SECONDS] NAME",13,10,0
+read_usage db "usage: read [-r] [-p PROMPT] [-t SECONDS] NAME [NAME ...]",13,10,0
 read_too_long db "read: line too long",13,10,0
