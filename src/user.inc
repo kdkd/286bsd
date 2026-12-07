@@ -479,9 +479,11 @@ cmd_echo:
     say newline
     jmp ok
 
+%ifndef CF_COMMAND_OVERLAYS
 cmd_ps:
     sys SYS_PS
     ret
+%endif
 
 cmd_tty:
     say tty_prefix

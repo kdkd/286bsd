@@ -261,6 +261,7 @@ shell_pager_overlay:
 %include "pager.inc"
 pager_data
 %include "shell-test.inc"
+%include "ps-user.inc"
 shell_pager_overlay_end:
 
 section .assets follows=.pager align=1

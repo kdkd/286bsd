@@ -20,6 +20,7 @@ overlay_command cmd_browse, 1, overlay_browse
 overlay_command cmd_find, 3, overlay_find
 overlay_command cmd_tee, 3, overlay_tee
 overlay_command cmd_stty, 3, overlay_stty
+overlay_command cmd_ps, CF_PAGER_OVERLAY, overlay_ps
 overlay_command cmd_swapctl, 3, overlay_swapctl
 overlay_command cmd_diskctl, 3, overlay_diskctl
 overlay_command cmd_w, 3, overlay_w

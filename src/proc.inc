@@ -458,19 +458,47 @@ proc_ps:
     call get_tty
     mov si, ps_header
     call tty_puts
+%ifdef CF_COMMAND_OVERLAYS
+    mov di, [bp+F_BX]
+    test di, di
+    jz .next
+    dec di
+    cmp di, PROC_COUNT
+    jae .missing
+    shl di, 1
+    cmp word [active+di], 0
+    je .missing
+    call .show
+    jmp .done
+.missing:
+    mov ax, 1
+    jmp sys_return
+%else
     xor di, di
+%endif
 .next:
     cmp word [active+di], 0
     je .skip
+%ifdef CF_COMMAND_OVERLAYS
+    call .show
+%else
     mov si, ps_indent
     call tty_puts
     call show_proc
+%endif
 .skip:
     add di, 2
     cmp di, 2*PROC_COUNT
     jb .next
+.done:
     xor ax, ax
     jmp sys_return
+%ifdef CF_COMMAND_OVERLAYS
+.show:
+    mov si, ps_indent
+    call tty_puts
+    jmp show_proc
+%endif
 
 proc_jobs:
     call get_tty
@@ -531,9 +559,25 @@ proc_command_name:
     mov si, ps_exec
     cmp word [worker_kind+di], 2
     je .name
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [worker_kind+di], 3
+    jne .sleep
+    imul si, di, WORKER_COMMAND_BYTES/2
+    add si, WORKER_COMMAND_OFFSET-TTY_COUNT*WORKER_COMMAND_BYTES
+    cmp byte [ss:si], 0
+    je .unnamed
+    call tty_puts_command
+    mov si, kernel_newline
+    jmp .name
+.unnamed:
+    mov si, ps_named
+    jmp .name
+.sleep:
+%else
     mov si, ps_named
     cmp word [worker_kind+di], 3
     je .name
+%endif
     mov si, ps_sleep
 .name:
     call tty_puts

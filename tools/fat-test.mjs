@@ -831,15 +831,16 @@ try {
         return Number(status.match(/sectors written (\d+)/)[1]);
       }
       const baseline = await sectorsOut();
+      const workerName = name => split ? name : 'exec';
       await command('/tmp/disktext &', 'started PID 5');
-      await command('jobs', 'S    exec');
+      await command('jobs', 'S    ' + workerName('disktext'));
       await command('swapctl out 5', 'sectors written ');
       const plain = await sectorsOut();
       await command('fg 5', 'at286% ');
       await command('echo $?', '\r\n37\r\n');
 
       await command('/spool/disktext &', 'started PID 5');
-      await command('jobs', 'S    exec');
+      await command('jobs', 'S    ' + workerName('disktext'));
       await command('swapctl out 5', 'sectors written ');
       assert.equal(await sectorsOut() - plain, plain - baseline - 1);
       await command('/tmp/guard', 'at286% ');
@@ -865,10 +866,10 @@ try {
       await command('append /root/nap.c if(f<0) return 1; sleep(9); return 0;}', 'at286% ');
       await command('cc -o /tmp/keeper /root/nap.c', 'cc: wrote /tmp/keeper');
       await command('/tmp/keeper &', 'started PID 5');
-      await command('jobs', 'S    exec');
+      await command('jobs', 'S    ' + workerName('keeper'));
       const longBaseline = await sectorsOut();
       await command('/spool/longtext &', 'started PID 9');
-      await command('jobs', '9 ttyv0 S    exec');
+      await command('jobs', '9 ttyv0 S    ' + workerName('longtext'));
       await command('swapctl out 9', 'sectors written ');
       const longPlain = await sectorsOut();
       await command('fg 9', 'at286% ');
@@ -876,7 +877,7 @@ try {
       await command('kill 5', 'at286% ');
       await command('wait 5', 'at286% ');
       await command('/spool/longtext &', 'started PID 5');
-      await command('jobs', 'S    exec');
+      await command('jobs', 'S    ' + workerName('longtext'));
       await command('swapctl out 5', 'sectors written ');
       const pinnedSectors = longPlain - longBaseline - 4;
       assert.equal(await sectorsOut() - longPlain, pinnedSectors);
@@ -904,7 +905,7 @@ try {
       const sharedBaseline = await sectorsOut();
       await command('/spool/longtext &', 'started PID 5');
       await command('/spool/longtext &', 'started PID 9');
-      await command('jobs', '9 ttyv0 S    exec');
+      await command('jobs', '9 ttyv0 S    ' + workerName('longtext'));
       await command('swapctl out 5', 'sectors written ');
       await command('swapctl out 9', 'sectors written ');
       assert.equal(await sectorsOut() - sharedBaseline, 2 * pinnedSectors);

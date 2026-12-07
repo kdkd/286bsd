@@ -395,18 +395,6 @@ show_top_proc:
     call kdecimal_width
     mov si, top_percent
     call tty_puts
-    cmp di, 2*TTY_COUNT
-    jb .default_name
-    cmp word [worker_kind+di], 3
-    jne .default_name
-    imul si, di, WORKER_COMMAND_BYTES/2
-    add si, WORKER_COMMAND_OFFSET-TTY_COUNT*WORKER_COMMAND_BYTES
-    cmp byte [ss:si], 0
-    je .default_name
-    call tty_puts_command
-    mov si, kernel_newline
-    jmp tty_puts
-.default_name:
     jmp proc_command_name
 
 ; Count resident user arena bytes in 256-byte units, rounding only for display.
