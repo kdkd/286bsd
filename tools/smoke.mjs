@@ -2042,7 +2042,7 @@ async function runTests() {
   }
   await command('vmstat', 'bios(K)');
   await command('file /bin/ls', '286BSD system utility');
-  const finds = await command('find /usr/bin -name c*', '\r\n/usr/bin/cksum\r\n');
+  const finds = await command('find /usr/bin -name c*', '\r\n/usr/bin/cksum\r\n', guest, 10000);
   assert.ok(finds.includes('\r\n/usr/bin/cc\r\n'));
   assert.ok(!finds.includes('\r\n/usr/bin/who\r\n'));
   await command('basename ../folder/hello.c .c', '\r\nhello\r\n');

@@ -94,7 +94,7 @@ async function installWorkstation(image) {
     await command('./a.out', '\r\nHello from the 80286.\r\n');
     await command('srcmount', 'Mounted read-only /usr/src overlay');
     const installed = await command('sh /usr/src/ports/install-workstation.sh');
-    for (const name of [...ports, ...extraPorts]) {
+    for (const name of [...ports, ...extraPorts, 'tr']) {
       assert.ok(installed.includes('cc: wrote /spool/bin/' + name), installed);
     }
     await command('echo $?', '\r\n0\r\n');
@@ -114,6 +114,7 @@ async function installWorkstation(image) {
     await command('cal 2 2024', '\r\n25 26 27 28 29\r\n');
     await command('echo abcdef | dd bs=3 count=1', '\r\nabcat286% ');
     await command('echo -n abc | hd', '|abc|\r\n00000003\r\n');
+    await command("echo AbC | tr '[:upper:]' '[:lower:]'", '\r\nabc\r\n');
     await command('halt', 'System halted', false);
   });
   console.log('Verified the installed ports and root PATH after reboot on ' + image + '.');
@@ -151,7 +152,7 @@ try {
   await bootImage('cf-server.img', async (command) => {
     await command('srcmount', 'Mounted read-only /usr/src overlay');
     const installed = await command('sh /usr/src/ports/install-server.sh');
-    for (const name of serverPorts) {
+    for (const name of [...serverPorts, 'tr']) {
       assert.ok(installed.includes('cc: wrote /spool/bin/' + name + '\r\n'), installed);
     }
     await command('echo $?', '\r\n0\r\n');
@@ -165,6 +166,7 @@ try {
     await command("echo alpha beta | xargs -n1 printf '[%s]\\n'", '\r\n[alpha]\r\n[beta]\r\n');
     await command('VALUE=$(expr 40 + 2)');
     await command('echo "$VALUE"', '\r\n42\r\n');
+    await command('echo aaabbbccc | tr -ds b ac', '\r\nac\r\n');
     await command('arithmetic -r 0', 'usage: arithmetic');
     await command('fortune -l', longFortune);
     await command('zrun /spool/midnight.z3', storyLine);

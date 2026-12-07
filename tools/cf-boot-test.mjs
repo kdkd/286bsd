@@ -2675,6 +2675,47 @@ async function checkShellParameters(serial) {
   console.log('Passed: shell and background PIDs, braced special parameters, and lengths of variables and positional arguments.');
 }
 
+async function checkNativeTr(serial) {
+  const clean = readFileSync(disk);
+  const path = join(scratch, 'tr-input');
+  const row = Buffer.from(Array.from({ length: 256 }, (_, i) => i));
+  const input = Buffer.concat([Buffer.alloc(130, 97), row, row, Buffer.alloc(370, 97)]);
+  writeFileSync(path, input);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'tr-input', path]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('echo hello | tr a-z A-Z', '\r\nHELLO\r\n');
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    await command('mkdir -p /spool/bin', prompt);
+    await command('cc -o /spool/bin/tr /usr/src/ports/extra/tr.c', 'cc: wrote /spool/bin/tr');
+    await command('export PATH=/spool/bin:/bin:/usr/bin', prompt);
+    await command("echo MacBSD286 | tr '[:upper:]' '[:lower:]'", '\r\nmacbsd286\r\n');
+    await command('echo aaabbbccc | tr -ds b ac', '\r\nac\r\n');
+    await command('echo abc | tr a-c x', '\r\nxxx\r\n');
+    await command("echo 'AB 302 cd' | tr -cs '[:alpha:]' '\\012'", '\r\nAB\ncd\n');
+    await command("echo 'a b-c' | tr 'a [:lower:]' '__[:upper:]'", '\r\nA_B-C\r\n');
+    await command("echo a | tr '[:nonesuch:]' A", 'tr: invalid character set');
+    await command('echo $?', '\r\n1\r\n');
+    await command('write /tmp/tr-text classic', prompt);
+    await command('tr a-z A-Z /tmp/tr-text', '\r\nCLASSIC\r\n');
+    const translated = input.map(byte => byte === 0 ? 65 : byte === 255 ? 66 : byte);
+    const printable = input.filter(byte => 32 <= byte && byte <= 126);
+    for (const [options, expected] of [
+      ["-s '\\000\\377' 'AB'", translated],
+      ["-s a", input.filter((byte, i) => byte !== 97 || !i || input[i - 1] !== 97)],
+      ["-cd '[:print:]'", printable],
+    ]) {
+      await command(`tr ${options} < /spool/tr-input > /spool/tr-output`, prompt);
+      await command('echo $?', '\r\n0\r\n');
+      const encoded = await command('uuencode /spool/tr-output TR.BIN', '\r\nend\r\n');
+      assert.deepEqual(decodeUu(encoded, 'TR.BIN'), expected);
+    }
+    await command('man 1 tr', 'TR(1)');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: native tr translates ASCII classes and all byte values, squeezes across reads, and keeps the legacy file operand.');
+}
+
 async function checkShellRead(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'read-input');
@@ -2896,6 +2937,7 @@ try {
     await checkNativeXargs(serial);
     await checkCutFields(serial);
     await checkNativeExpr(serial);
+    await checkNativeTr(serial);
     await checkShellRead(serial);
     await checkShellParameters(serial);
     await checkHistory(serial);

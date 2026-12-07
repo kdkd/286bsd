@@ -33,7 +33,33 @@ overlay_command cmd_rev, 2, overlay_rev
 overlay_command cmd_uniq, 2, overlay_uniq
 overlay_command cmd_sort, 2, overlay_sort
 overlay_command cmd_sed, 2, overlay_sed
-overlay_command cmd_tr, 2, overlay_tr
+; Keep the legacy three-operand form and the built-in on bare CF images.
+cmd_tr:
+    mov word [U(native_name)], U(tr_native_name)
+    push si
+    call pack_native_args
+    pop si
+    jc .builtin
+    cmp al, 4
+    jne .load
+    cmp byte [si], '-'
+    jne .builtin
+.load:
+    push si
+    mov si, U(tr_native_name)
+    call exec_lookup
+    jc .unavailable
+    mov dx, si
+    mov word [U(native_name)], U(exec_lookup_path)
+    pop si
+    jmp start_program
+.unavailable:
+    pop si
+.builtin:
+    call overlay_execute
+    db 2
+    dw U(overlay_tr)
+tr_native_name db "tr",0
 overlay_command cmd_cut, 2, overlay_cut
 overlay_command cmd_head, 2, overlay_head
 overlay_command cmd_history, 2, overlay_history

@@ -1,4 +1,4 @@
-# 286BSD 2.49
+# 286BSD 2.50
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -338,6 +338,9 @@ unsupported. [Extended regular expressions](https://man7.org/linux/man-pages/man
 accepts column numbers through 65,535. Use `cut -d ':' -f 2-3` to select
 fields separated by colons. Field mode uses tabs by default and accepts
 `-s` to skip lines without a delimiter.
+The released CF images ship a native `tr` that supports byte ranges,
+octal escapes, ASCII character classes, deletion, and squeezing.
+Use `tr -cd '[:print:]' < FILE` to keep printable ASCII bytes.
 The AT CF and disk-loaded shell builds can compare large disk files with
 `cmp`. The disk-loaded shell reports the first differing byte and line
 or names the shorter file. Quote names containing spaces and use `-` for
@@ -1130,22 +1133,4 @@ Berkeley and its contributors.
 
 ## Backlog
 
-- Prioritize CLI programs that work over Telnet. Try small FreeBSD games
-  that can run with plain text input and output, and keep adding familiar
-  workstation and server commands.
-- Port a Z-machine interpreter, starting with version 3 stories that can
-  read from CF and save progress. Check each story's distribution terms
-  before adding it. Microsoft published the Zork I source under the MIT
-  License. [Historical Source](https://github.com/historicalsource)
-  [Zork I license](https://github.com/historicalsource/zork1/blob/master/LICENSE)
-- Try a GCC IA-16 cross-build against the 286BSD worker ABI and C library.
-  Use the result to test larger ports and inform the native toolchain.
-  [GCC IA-16](https://github.com/tkchia/gcc-ia16)
-- Extend historical BSD `sh` compatibility and investigate ports of stock
-  `sh` and Bash as process and script support grows.
-- Evaluate rsync and a small OpenSSL build after the toolchain can link
-  larger programs. Measure cryptography and transfers on a physical 286.
-- Test DOS memory reclamation on physical AT systems with resident
-  drivers and small DOS program blocks.
-- Revisit Poudriere and remote package builders once the workstation and
-  native build environment have the required tools.
+See the [project backlog](docs/backlog.md).
