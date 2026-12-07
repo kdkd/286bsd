@@ -14,6 +14,9 @@ exec_validate:
     mov di, EXEC_TEXT_BYTES
     cmp ax, EXEC_TAG
     je .size
+    mov di, EXEC_CF_V5_TEXT_BYTES
+    cmp ax, EXEC_CF_V5_TAG
+    je .size
     mov di, EXEC_PREVIOUS_TEXT_BYTES
     cmp ax, EXEC_PREVIOUS_TAG
     je .size
@@ -44,6 +47,26 @@ exec_copy_image:
     mov dx, [si+4]
     mov di, worker_literals
     cmp word [si+6], EXEC_TAG
+    je .copy
+    ; Older programs call the libc entries in the original extension sector.
+    ; Point getchar there as well, before v5 literals cover the new sector.
+    pusha
+    push ds
+    mov ax, STORE_SEG
+    mov ds, ax
+    mov si, VFS_WORKER_EXT
+    mov di, EXEC_CF_V5_EXT
+    mov cx, worker_extensions_bytes
+    rep movsb
+    mov word [es:worker_getchar_operand], worker_getchar_compat
+    xor ax, ax
+    mov di, worker_literals-512
+    mov cx, 256
+    rep stosw
+    pop ds
+    popa
+    mov di, EXEC_CF_V5_EXT+512
+    cmp word [si+6], EXEC_CF_V5_TAG
     je .copy
     mov di, worker_text+EXEC_PREVIOUS_TEXT_BYTES
     cmp word [si+6], EXEC_LEGACY_TAG

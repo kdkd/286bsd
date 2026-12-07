@@ -153,7 +153,7 @@ async function checkSpoolMtime(serial) {
 async function checkTextSwap(command) {
   await command('write /spool/swap.c static int state=40;', prompt);
   await command('append /spool/swap.c int main(void){state=state+2; sleep(4); puts("CF worker resumed"); return state-42', prompt);
-  for (let line = 0; line < 12; line++) {
+  for (let line = 0; line < 15; line++) {
     await command('append /spool/swap.c ' + '+1'.repeat(59), prompt);
   }
   await command('append /spool/swap.c ;}', prompt);
@@ -161,6 +161,7 @@ async function checkTextSwap(command) {
   await command('cc -o /spool/swap-test /spool/swap.c', 'cc: wrote /spool/swap-test');
   const encoded = await command('uuencode /spool/swap-test PROGRAM.BIN', '\r\nend\r\n');
   const program = decodeUu(encoded, 'PROGRAM.BIN');
+  assert.ok(program.readUInt16LE(2) > 2561);
   const image = readFileSync(disk);
   const start = image.indexOf(program, (image.readUInt32LE(454) + spoolLba) * sectorBytes);
   assert.ok(start >= 0 && start % sectorBytes === 0 && program.length > 4 * sectorBytes + 24);
@@ -188,9 +189,9 @@ async function checkTextSwap(command) {
     }
     await command('bg 5', prompt);
     await command('wait 5', '\r\nCF worker resumed\r\n');
-    await command('echo $?', '\r\n196\r\n');
+    await command('echo $?', '\r\n117\r\n');
   }
-  assert.equal(written[0] - written[1], 5, written);
+  assert.equal(written[0] - written[1], 6, written);
   await command('rm /spool/swap-test', prompt);
   await command('rm /spool/swap.c', prompt);
   console.log(`Passed: CF-backed worker wrote ${written[1]} sectors instead of ${written[0]}, kept a changed global, and resumed after text repair.`);
@@ -896,6 +897,37 @@ async function checkExecv(command) {
     await command('rm ' + path, prompt);
   }
   console.log('Passed: execv forwards argv or a custom pointer array, preserves cwd and stdin, and rejects invalid vectors.');
+}
+
+async function checkV5Executable(serial) {
+  const clean = readFileSync(disk);
+  const { values } = shellBinary(readFileSync(shell));
+  const source = join(scratch, 'v5.s');
+  const program = join(scratch, 'v5');
+  writeFileSync(source, [
+    'bits 16', 'cpu 286', 'org ' + (values.get('worker_text') - 8),
+    'dw 0x286c, text_end - entry, data_end - text_end, ' + (values.get('EXEC_TAG') ^ 6 ^ 5),
+    'entry:', 'call ' + (values.get('worker_getchar_operand') - 1),
+    'cmp ax, 75', 'jne fail', 'mov si, 3584', 'mov di, 3584',
+    'call 3072', 'test ax, ax', 'jnz fail',
+    'cmp byte [3584 + data_end - text_end], 0', 'jne fail',
+    'mov ax, 66', 'mov bx, 1', 'mov dx, 3584', 'mov cx, data_end - text_end - 1',
+    'int 0x80', 'mov ax, 43', 'ret', 'fail:', 'mov ax, 1', 'ret',
+    'text_end:', 'db "v5 libc and literals", 13, 10, 0', 'data_end:', '',
+  ].join('\n'));
+  execFileSync('nasm', ['-f', 'bin', '-o', program, source]);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'v5', program]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('write /tmp/launch.c int main(int argc,char **argv){return execv(argv[1],argv+1);}', prompt);
+    await command('cc /tmp/launch.c', 'bytes of 80286 code');
+    for (const path of ['/spool/v5', './a.out /spool/v5']) {
+      await command('echo K | ' + path, '\r\nv5 libc and literals\r\n');
+      await command('echo $?', '\r\n43\r\n');
+    }
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: v5 executables keep their original libc and literal addresses on direct launch and execv.');
 }
 
 async function checkDup(command) {
@@ -1829,7 +1861,7 @@ async function checkAssemblerIncludes(serial) {
   const small = join(scratch, 'part-last.bin');
   const source = join(scratch, 'compose.s');
   const expected = join(scratch, 'compose.bin');
-  writeFileSync(binary, Buffer.from(Array.from({ length: 901 }, (_, index) => (index * 29) & 255)));
+  writeFileSync(binary, Buffer.from(Array.from({ length: 2800 }, (_, index) => (index * 29) & 255)));
   writeFileSync(small, Buffer.of(1, 0, 2, 255, 0));
   for (const file of [binary, small]) {
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, file.split('/').at(-1), file]);
@@ -1842,7 +1874,7 @@ async function checkAssemblerIncludes(serial) {
   execFileSync('nasm', ['-f', 'bin', '-o', expected, source]);
   writeFileSync(source, program.replace('FIRST', '/spool/binary piece.bin').replace('LAST', '/root/part-last.bin'));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'compose.s', source]);
-  writeFileSync(binary, Buffer.alloc(2561));
+  writeFileSync(binary, Buffer.alloc(3073));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'oversize.bin', binary]);
   writeFileSync(source, 'incbin "/spool/oversize.bin"\n');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-incbin.s', source]);
@@ -2846,6 +2878,7 @@ try {
     await checkRawAssembler(serial);
     await checkDosAssembler(serial);
     await checkAssemblerIncludes(serial);
+    await checkV5Executable(serial);
     await checkAssemblerSourceIncludes(serial);
     await checkAssemblerConditionals(serial);
     await checkAssemblerDefinitions(serial);

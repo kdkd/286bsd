@@ -17,16 +17,23 @@ export const rootSourceLba = define('CF_ROOT_SOURCE_LBA');
 export const shellMagic = Buffer.from('286BSD-SHELL-v1\0');
 export const shellExtraLba = define('CF_SHELL_EXTRA_LBA');
 const shellAtExtraLba = define('CF_SHELL_AT_EXTRA_LBA');
-const relocatedAtLanguageLbas = [shellAtExtraLba, 627];
+const relocatedAtLanguageLbas = [shellAtExtraLba, 626, 627];
 const oldShellAtExtraLba = 625;
 const atAssemblerLba = define('CF_SHELL_AT_AS_LBA');
 const atLibraryLba = define('CF_SHELL_AT_CC_LIBRARY_LBA');
-const previousAtLibraryLba = 766;
-const oldAtLibraryLbas = [previousAtLibraryLba, 892, 894];
 const netEditorLba = define('CF_SHELL_NET_EDIT_LBA');
 const netAssemblerLba = define('CF_SHELL_NET_AS_LBA');
 export const shellLba = define('CF_SHELL_LBA');
 export const shellEnd = define('CF_SHELL_END');
+const preBootAtLibraryLba = 126;
+const inShellAtLibraryLba = 766;
+const atLibraryLimits = new Map([
+  [atLibraryLba, shellLba],
+  [preBootAtLibraryLba, bootLba],
+  [inShellAtLibraryLba, shellEnd],
+  [892, rootLba],
+  [894, rootLba],
+]);
 export const vtSwapLba = define('CF_VT_SWAP_LBA');
 export const logLbaA = define('CF_LOG_LBA_A');
 export const logLbaB = define('CF_LOG_LBA_B');
@@ -65,9 +72,9 @@ if ((groupFiles + 1) * recordBytes !== sectorBytes ||
     moveLba + 3 > rootLba ||
     netEditorLba < bootLba + 1 + bootMax || netEditorLba >= netAssemblerLba || netAssemblerLba >= shellExtraLba ||
     shellExtraLba < bootLba + 1 + bootMax || shellExtraLba >= shellLba ||
-    shellAtExtraLba < bootLba + 1 + bootMax || shellAtExtraLba >= shellLba ||
+    shellAtExtraLba >= bootLba ||
     atAssemblerLba < moveLba + 3 || atAssemblerLba >= rootLba ||
-    atLibraryLba >= bootLba ||
+    atLibraryLba < bootLba + 1 + bootMax || atLibraryLba >= shellLba ||
     spoolLba + groupSectors > legacySectors ||
     spoolLba + groupCount * groupSectors > volumeSectors ||
     splitVolumeSectors <= volumeSectors || splitVolumeSectors >= wideVolumeSectors ||
@@ -156,13 +163,17 @@ export function shellBinary(image) {
     }
     const assemblerExtra = values.get('shell_assembler_extra_lba');
     const libraryExtra = values.get('shell_cc_library_extra_lba');
-    if (libraryExtra !== undefined && (![atLibraryLba, ...oldAtLibraryLbas].includes(libraryExtra) ||
+    if ((extra === shellAtExtraLba) !== (libraryExtra === atLibraryLba)) {
+      throw new Error('AT language and compiler library placements do not match');
+    }
+    if (libraryExtra !== undefined && (!atLibraryLimits.has(libraryExtra) ||
         !relocatedAtLanguageLbas.includes(extra) ||
         !labels.includes('shell_cc_library_overlay'))) {
       throw new Error('Invalid AT compiler library extent');
     }
     const assemblerStart = libraryExtra === undefined ? netAssemblerLba : atAssemblerLba;
-    const assemblerEnd = [atLibraryLba, previousAtLibraryLba].includes(libraryExtra) ? rootLba : libraryExtra ?? shellExtraLba;
+    const assemblerEnd = libraryExtra === undefined ? shellExtraLba :
+      libraryExtra >= atAssemblerLba ? libraryExtra : rootLba;
     const assemblerLayout = libraryExtra === undefined ? [shellExtraLba] : relocatedAtLanguageLbas;
     if ((assemblerExtra !== undefined || libraryExtra !== undefined) &&
         (assemblerExtra !== assemblerStart || !assemblerLayout.includes(extra) || !labels.includes('shell_assembler_overlay'))) {
@@ -190,14 +201,14 @@ export function shellBinary(image) {
         if (lba + count > assemblerEnd) throw new Error('Invalid relocated assembler extent');
       } else if (label === 'shell_cc_library_overlay' && libraryExtra !== undefined) {
         lba = libraryExtra;
-        const limit = lba === atLibraryLba ? bootLba : lba === previousAtLibraryLba ? shellEnd : rootLba;
-        if (lba + count > limit || (lba === previousAtLibraryLba && lba < diskEnd)) {
+        if (lba + count > atLibraryLimits.get(lba) || (lba === inShellAtLibraryLba && lba < diskEnd)) {
           throw new Error('Invalid AT compiler library extent');
         }
       } else if (relocated) {
         lba = extraEnd;
         extraEnd += count;
-        if (extraEnd > shellLba) throw new Error('Invalid extra shell extent');
+        const limit = extra === shellAtExtraLba ? bootLba : shellLba;
+        if (extraEnd > limit) throw new Error('Invalid extra shell extent');
       } else {
         diskEnd += count;
       }

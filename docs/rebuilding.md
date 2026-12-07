@@ -108,7 +108,7 @@ kernel checks the boot header before reading a source file in that area.
 ## Assemble native programs and boot sectors
 
 `as -o demo demo.s` builds a worker executable. On disk-loaded builds it
-reads source files a block at a time and accepts 2,560 bytes of code,
+reads source files a block at a time and accepts 3,072 bytes of code,
 84 labels, and `db` or
 `dw` lists. It supports byte and word registers in `mov`, `add`, `sub`,
 `cmp`, and `xor`, along with `loop` and `int`. Register operands can be

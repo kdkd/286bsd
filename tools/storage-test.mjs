@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { checkHttpCf } from './http-test.mjs';
 
 export async function checkRoot(consoleCommand, serial, hostsText = 'CF test host') {
-  const arenaKiB = process.env.BSD286_CF_SPLIT === '1' ? 275 : 253;
+  const arenaKiB = process.env.BSD286_CF_SPLIT === '1' ? 279 : 253;
   await consoleCommand('meminfo', `Process arenas:      ${arenaKiB} KiB`);
   if (process.env.BSD286_CF_REJECT) {
     assert.match(serial, /rootfs: matching CF root data unavailable/);
@@ -256,7 +256,7 @@ export async function checkSwap(command, consoleCommand, guest, games, operator,
   await command('jobs', '6 ttyp0 W    spin');
   if (process.env.BSD286_CF_SPLIT === '1') {
     const snapshot = await command('top -b', '1 swapped');
-    assert.match(snapshot, /\r\n\s+6 guest\s+SWAP\s+6K\s+0K\s+\d+:\d{2}\s+\d+% spin/);
+    assert.match(snapshot, /\r\n\s+6 guest\s+SWAP\s+7K\s+0K\s+\d+:\d{2}\s+\d+% spin/);
   }
   await command('stop 7', 'at286% ', games);
   await command('bg 6', 'at286% ');
@@ -294,7 +294,7 @@ export async function checkSwap(command, consoleCommand, guest, games, operator,
   const transfers = changed.match(/sectors written (\d+), sectors read (\d+)/);
   assert.ok(transfers, changed);
   const written = Number(transfers[1]);
-  const sectors = process.env.BSD286_CF_SPLIT === '1' ? 13 : 8;
+  const sectors = process.env.BSD286_CF_SPLIT === '1' ? 14 : 8;
   assert.ok(written >= 2 && written < sectors, changed);
   assert.equal(Number(transfers[2]), written, changed);
   for (const [client, pid] of [[guest, 10], [games, 7], [operator, 8]]) {
@@ -307,11 +307,11 @@ export async function checkSwap(command, consoleCommand, guest, games, operator,
     await command('cc -o hold hold.c', 'cc: wrote hold');
     await command('./hold &', 'started PID 6');
     const sleeping = await command('top -b', '1 sleeping');
-    assert.match(sleeping, /\r\n\s+6 guest\s+SLEEP\s+6K\s+6K\s+\d+:\d{2}\s+\d+% hold/);
+    assert.match(sleeping, /\r\n\s+6 guest\s+SLEEP\s+7K\s+7K\s+\d+:\d{2}\s+\d+% hold/);
     await command('stop 6', 'at286% ');
     await command('swapctl out 6', 'page-outs 5, page-ins 3');
     const swapped = await command('top -b', '1 swapped');
-    assert.match(swapped, /\r\n\s+6 guest\s+SWAP\s+6K\s+0K\s+\d+:\d{2}\s+\d+% hold/);
+    assert.match(swapped, /\r\n\s+6 guest\s+SWAP\s+7K\s+0K\s+\d+:\d{2}\s+\d+% hold/);
     await command('kill 6', 'at286% ');
     await command('wait 6', 'at286% ');
     await command('rm hold', 'at286% ');

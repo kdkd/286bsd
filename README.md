@@ -1,4 +1,4 @@
-# 286BSD 2.48
+# 286BSD 2.49
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -920,7 +920,7 @@ cc -o /tmp/fdcp /usr/src/usr.bin/fdcp/fdcp.c
 
 On the AT and disk-loaded shell builds, `cc -o /spool/prog source.c` saves a program directly
 to CF. Run it by pathname, including after reboot. Executables on CF can
-hold up to 2,560 bytes of code with the disk-loaded shell or 2,048 bytes
+hold up to 3,072 bytes of code with the disk-loaded shell or 2,048 bytes
 with the embedded AT shell. Both support up to 512 bytes of literals.
 On the disk-loaded shell, `as -b -o /spool/program.com source.s`
 streams raw output up to 32,767 bytes into a spool file.
@@ -1018,11 +1018,11 @@ assembler, the editors and file browser, the text filters, and the
 administration tools share one area. Each group is read and verified when invoked, and the shell
 clears that area on return. A damaged group reports an error and leaves
 the shell usable.
-Both images store the language group before the main shell template. On
-the AT it follows virtual-console swap. The assembler sits between the
-move journal and the root filesystem, and the compiler library sits just
-before the boot kernel. On the server the assembler precedes the language
-group and the compiler library follows it.
+On the AT, the language group sits between worker swap and the boot
+kernel. The assembler sits between the move journal and the root
+filesystem, and the compiler library sits just before the main shell
+template. On the server, the assembler precedes the language group and
+the compiler library follows it.
 The command overlays share a window with up to 12,288 bytes on the server
 and 11,776 bytes on the AT. The compiler
 loads library support into its read buffer as needed while building a program.
@@ -1041,7 +1041,7 @@ consoles share one shell arena. Switching between those three saves or
 reloads the shell on the marked CF partition and keeps each VGA page
 in memory. Switches skip sectors filled with zeros. `swapctl` reports
 console I/O separately from worker I/O. The process arenas use 151 KiB
-with the embedded shell and 150 KiB with the disk-loaded shell.
+with the embedded shell and 153 KiB with the disk-loaded shell.
 Combining this variant with `CF_SPLIT_SHELL=1` lets console swap read the
 verified shell template and write only sectors that differ from it. A
 parked console also reloads unchanged sectors of its active command from

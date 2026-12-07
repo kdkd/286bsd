@@ -395,6 +395,8 @@ shell_exports:
 %ifdef CF_COMMAND_OVERLAYS
     shell_value worker_argc, W(worker_argc)
     shell_value worker_argv, W(worker_argv)
+    shell_value worker_getchar_operand, W(lib_getchar)+1
+    shell_value worker_getchar_compat, EXEC_CF_V5_EXT+lib_getchar_dispatch-worker_extensions
 %endif
 
     shell_asset worker_image

@@ -1130,6 +1130,10 @@ empty_string db 0
 native_abi_match:
     cmp word [si+6], EXEC_TAG
     je .done
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [si+6], EXEC_CF_V5_TAG
+    je .done
+%endif
 %ifdef CF_EXTENDED_IO
     cmp word [si+6], EXEC_PREVIOUS_TAG
     je .done

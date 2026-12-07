@@ -1,4 +1,4 @@
-%define BSD_RELEASE "2.48"
+%define BSD_RELEASE "2.49"
 
 %define SYS_WRITE  0
 %define SYS_READ   1
@@ -21,9 +21,9 @@
         %define CF_COMMAND_OVERLAYS 1
         %define CF_EXTENDED_IO 1
         %ifdef NO_NIC
-            %define USER_BYTES (62*1024)
+            %define USER_BYTES (62*1024+512)
         %else
-            %define USER_BYTES (62*1024+256)
+            %define USER_BYTES (62*1024+768)
             %define CF_NATIVE_SOCKETS 1
         %endif
     %elifdef NO_NIC
@@ -37,9 +37,9 @@
     %define CF_SHELL_NET_EDIT_LBA 254
     %define CF_SHELL_NET_AS_LBA 592
     %define CF_SHELL_EXTRA_LBA 608
-    %define CF_SHELL_AT_EXTRA_LBA 626
+    %define CF_SHELL_AT_EXTRA_LBA 114
     %define CF_SHELL_AT_AS_LBA 883
-    %define CF_SHELL_AT_CC_LIBRARY_LBA 126
+    %define CF_SHELL_AT_CC_LIBRARY_LBA 638
     %ifdef NO_NIC
         %define CF_SHELL_LANGUAGE_LBA CF_SHELL_AT_EXTRA_LBA
     %else
@@ -73,13 +73,15 @@
 %ifdef CF_COMMAND_OVERLAYS
     %define SHELL_VAR_BYTES 352
     %define WORKER_ENV_BYTES 512
-    %define WORKER_BYTES 6656
+    %define WORKER_BYTES 7168
+    %define WORKER_EXT 3584
 %elifdef CF_EXTENDED_IO
     %define WORKER_BYTES 6144
+    %define WORKER_EXT 3072
 %else
     %define WORKER_BYTES 4096
+    %define WORKER_EXT 3072
 %endif
-%define WORKER_EXT 3072
 %ifdef CF_COMMAND_OVERLAYS
     %define CC_ARRAY_MAX 768
     %define CC_LOCAL_COUNT 16
@@ -247,6 +249,7 @@
 %define EXEC_HEADER 8
 %define EXEC_LEGACY_TAG (EXEC_TAG ^ EXEC_ABI ^ 3)
 %define EXEC_PREVIOUS_TAG (EXEC_TAG ^ EXEC_ABI ^ 4)
+%define EXEC_CF_V5_TAG (EXEC_TAG ^ EXEC_ABI ^ 5)
 %define EXEC_ARG_BYTES 160
 %define EXEC_ARG_COUNT 8
 %define EXEC_PATH_BYTES 96
@@ -254,13 +257,15 @@
 %define HOME_PATH_BYTES 15
 %define EXEC_LEGACY_TEXT_BYTES 768
 %define EXEC_PREVIOUS_TEXT_BYTES 1008
-%ifdef CF_EXTENDED_IO
+%define EXEC_CF_V5_TEXT_BYTES 2560
+%define EXEC_CF_V5_EXT 3072
+%ifdef CF_COMMAND_OVERLAYS
+    %define EXEC_ABI 6
+    %define EXEC_TEXT_BYTES 3072
+    %define CC_TEXT_BYTES EXEC_TEXT_BYTES
+%elifdef CF_EXTENDED_IO
     %define EXEC_ABI 5
-    %ifdef CF_COMMAND_OVERLAYS
-        %define EXEC_TEXT_BYTES 2560
-    %else
-        %define EXEC_TEXT_BYTES 2048
-    %endif
+    %define EXEC_TEXT_BYTES 2048
     %define CC_TEXT_BYTES EXEC_TEXT_BYTES
 %else
     %define EXEC_ABI 4
