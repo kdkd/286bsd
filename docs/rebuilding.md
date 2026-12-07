@@ -102,7 +102,7 @@ The secondary IDE source disk carries the complete NASM source and all imports.
 ## Assemble native programs and boot sectors
 
 `as -o demo demo.s` builds a worker executable. On disk-loaded builds it
-accepts 3,071 bytes of source, 2,560 bytes of code, 32 labels, and `db` or
+accepts 3,071 bytes of source, 2,560 bytes of code, 64 labels, and `db` or
 `dw` lists. It supports byte and word registers in `mov`, `add`, `sub`,
 `cmp`, and `xor`, along with `loop` and `int`. Register operands can be
 paired with memory addresses such as `[0x1000]`, `[bp-2]`, and
@@ -133,6 +133,9 @@ checks its serial output in DOSBox-X with the 286 CPU selected.
 The native assembler accepts `lgdt` and `lidt` with memory operands,
 `lmsw` with a word register, register moves to and from segment registers,
 and far jumps with a segment and offset.
+Use `bits 16` and `cpu 286` to declare the instruction mode. Conditional
+jumps, `loop`, `jcxz`, and `jmp short LABEL` require a target from
+128 bytes before to 127 bytes after the next instruction.
 Use `incbin "FILE"` to insert bytes from a disk or RAM file. Paths are
 relative to the current directory. An assembly can include up to eight
 files within the overall output limit.
@@ -164,8 +167,9 @@ Decode the output, copy `PMDEMO.COM` to a DOS disk, and run `PMDEMO`.
 `make test-native-boot-286` also saves the verified guest-built executable
 as `build/PMDEMO.COM` on the host.
 
-The clock module keeps its 96-byte limit. The assembler's two passes
-resolve up to eight labels for `call`, `jmp`, `jz`, and `jnz`.
+The clock module keeps its 96-byte limit. Its assembler resolves labels
+for `call`, `jmp`, `jz`, and `jnz`. Builds with an embedded shell accept
+up to eight labels.
 A program can use 16-bit register stack operations and simple arithmetic.
 A two-line source containing `mov ax, 37` and `ret` returns status 37
 when run.

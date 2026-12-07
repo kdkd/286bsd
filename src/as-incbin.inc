@@ -1,6 +1,4 @@
 %define ASM_INCBIN_MAX 8
-%define ASM_SYMBOL_WORDS (ASM_SYMBOL_COUNT*ASM_SYMBOL_BYTES/2)
-asm_saved_symbols equ root_buffer_a+1024
 
 asm_native_incbin:
     call skip_spaces
@@ -41,35 +39,21 @@ asm_native_incbin:
     mov [U(asm_include_left)], cx
     jcxz .return
 
-    ; The disk reader uses the same first part of the root buffer as the
-    ; label table, so keep the labels in the idle second half while reading.
-    mov si, U(asm_symbols)
-    mov di, U(asm_saved_symbols)
-    mov cx, ASM_SYMBOL_WORDS
-    rep movsw
 .read:
     call [U(stream_read)]
-    jc .restore
-    jcxz .short
+    jc .return
+    jcxz .invalid
     sub [U(asm_include_left)], cx
-    jc .restore
+    jc .return
     mov di, [U(asm_cursor)]
     rep movsb
     mov [U(asm_cursor)], di
     cmp word [U(asm_include_left)], 0
     jne .read
     clc
-    jmp .restore
-.short:
-    stc
-.restore:
-    pushf
-    mov si, U(asm_saved_symbols)
-    mov di, U(asm_symbols)
-    mov cx, ASM_SYMBOL_WORDS
-    rep movsw
-    popf
     ret
+.invalid:
+    jmp asm_invalid
 
 ; The sizing pass records each length. A later replacement with a
 ; different length would invalidate the label addresses and is rejected.

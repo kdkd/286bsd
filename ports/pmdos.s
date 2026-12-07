@@ -1,3 +1,5 @@
+bits 16
+cpu 286
 org 0x100
     cli
     mov al, 0x80

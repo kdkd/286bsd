@@ -1,7 +1,7 @@
 %define ASM_NAME_BYTES 16
 %define ASM_SYMBOL_BYTES (ASM_NAME_BYTES+2)
 %ifdef CF_COMMAND_OVERLAYS
-%define ASM_SYMBOL_COUNT 32
+%define ASM_SYMBOL_COUNT 64
 %else
 %define ASM_SYMBOL_COUNT 8
 %endif
@@ -1054,8 +1054,10 @@ asm_branch:
     sub ax, 2
 .emit:
 %ifdef CF_COMMAND_OVERLAYS
+    cmp dl, 0xe9
+    je .near
     cmp dl, 0xe8
-    jae .near
+    je .near
 %else
     test dl, 0x80
     jnz .near

@@ -1,3 +1,5 @@
+bits 16
+cpu 286
 org 0x7c00
     cli
     xor ax, ax

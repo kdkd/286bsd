@@ -1440,7 +1440,11 @@ async function checkRawAssembler(serial) {
     'times 2 dw 0xa55a', 'times 3 db 0xff', 'lidt [bp+2]', 'mov ax, es',
     'or bx, ax', 'adc al, bl', 'sbb bx, [bp]', 'in ax, dx', 'out dx, ax',
     'shl ax, 4', 'shr dx, 12', 'shl bl, 1', 'shr bx, 1', 'shl bh, cl', 'shr di, cl',
-    'shl al, 4', 'hlt', '',
+    'shl al, 4', 'hlt', 'jump_value equ 7', 'db jump_value', 'backward:',
+    ...['jo', 'jno', 'jb', 'jae', 'jz', 'jnz', 'jbe', 'ja', 'js', 'jns',
+      'jp', 'jnp', 'jl', 'jge', 'jle', 'jg', 'jc', 'jnc', 'je', 'jne', 'jcxz']
+      .map((instruction, index) => instruction + (index % 2 ? ' backward' : ' forward')),
+    'jmp short forward', 'jmp short backward', 'forward:', 'ret', '',
   ].join('\n'));
   execFileSync('nasm', ['-f', 'bin', '-o', expected, source]);
   const dataReference = readFileSync(expected);
@@ -1449,10 +1453,11 @@ async function checkRawAssembler(serial) {
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-pad.s', source]);
   writeFileSync(source, 'mov cs, ax\n');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-seg.s', source]);
-  const badShifts = ['shl ss, 1', 'shr dx, al', 'shl ax, 256'];
-  for (const [index, instruction] of badShifts.entries()) {
-    writeFileSync(source, instruction + '\n');
-    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-shift-' + index + '.s', source]);
+  const badOpcodes = ['shl ss, 1', 'shr dx, al', 'shl ax, 256', 'bits 32', 'cpu 386',
+    'jmp short distant\ntimes 128 db 0\ndistant:'];
+  for (const [index, instruction] of badOpcodes.entries()) {
+    writeFileSync(source, instruction + '\nret\n');
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-opcode-' + index + '.s', source]);
   }
   const sectors = await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
@@ -1467,8 +1472,8 @@ async function checkRawAssembler(serial) {
       const path = '/spool/' + name + '.bin';
       await command('as -b -o ' + path + ' /spool/bad-pad.s', 'invalid instruction');
       await command('as -b -o ' + path + ' /spool/bad-seg.s', 'invalid instruction');
-      for (const index of badShifts.keys()) {
-        await command('as -b -o ' + path + ' /spool/bad-shift-' + index + '.s', 'invalid instruction');
+      for (const index of badOpcodes.keys()) {
+        await command('as -b -o ' + path + ' /spool/bad-opcode-' + index + '.s', 'invalid instruction');
       }
       const raw = await command('uuencode ' + path + ' BOOT.BIN', '\r\nend\r\n');
       assembled.push(decodeUu(raw, 'BOOT.BIN'));
@@ -1522,8 +1527,10 @@ async function checkAssemblerIncludes(serial) {
   for (const file of [binary, small]) {
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, file.split('/').at(-1), file]);
   }
-  const program = ['entry:', 'call finish', 'ret', 'payload:', 'incbin "FIRST"',
-    'incbin "LAST"', 'finish:', 'mov ax, 81', 'ret', ''].join('\n');
+  const labels = Array.from({ length: 61 }, (_, index) => 'label' + index + ':');
+  const program = ['entry:', 'call finish', 'ret', 'payload:', ...labels,
+    'incbin "FIRST"', 'incbin "LAST"', 'dw label60, finish',
+    'finish:', 'mov ax, 81', 'ret', ''].join('\n');
   writeFileSync(source, program.replace('FIRST', binary).replace('LAST', small));
   execFileSync('nasm', ['-f', 'bin', '-o', expected, source]);
   writeFileSync(source, program.replace('FIRST', '/spool/binary piece.bin').replace('LAST', '/root/part-last.bin'));
@@ -1532,18 +1539,21 @@ async function checkAssemblerIncludes(serial) {
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'oversize.bin', binary]);
   writeFileSync(source, 'incbin "/spool/oversize.bin"\n');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-incbin.s', source]);
+  writeFileSync(source, labels.concat('one:', 'two:', 'three:', 'four:', 'ret', '').join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'many-labels.s', source]);
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     await command('cp /spool/part-last.bin /root/part-last.bin', prompt);
     await command('as -o /spool/composed /spool/compose.s', 'as: wrote /spool/composed');
     await command('as -o /spool/composed /spool/bad-incbin.s', 'invalid instruction');
+    await command('as -o /spool/composed /spool/many-labels.s', 'invalid instruction');
     const image = await command('uuencode /spool/composed COMPOSE', '\r\nend\r\n');
     assert.deepEqual(decodeUu(image, 'COMPOSE').subarray(8), readFileSync(expected));
     await command('/spool/composed', prompt);
     await command('echo $?', '\r\n81\r\n');
   });
   writeFileSync(disk, clean);
-  console.log('Passed: incbin links multi-sector CF and RAM payloads, preserving labels, bytes, and the target on failure.');
+  console.log('Passed: incbin links multi-sector CF and RAM payloads with 64 labels, preserving bytes and the target on failure.');
 }
 
 async function checkAssemblerSourceIncludes(serial) {

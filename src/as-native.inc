@@ -145,11 +145,26 @@ asm_native_instruction:
     call [bx+2]
     pop bp
     jc .done
+.handled:
     mov ax, 1
 .done:
     ret
 .unknown:
-    jmp asm_native_equ
+    push si
+    call asm_native_equ
+    pop si
+    jc .done
+    test ax, ax
+    jnz .done
+    cmp byte [si], 'j'
+    jne .other
+    inc si
+    call asm_native_condition
+    jnc .handled
+    ret
+.other:
+    clc
+    ret
 
 ; NAME equ VALUE adds an absolute symbol to the shared label table.
 asm_native_equ:
@@ -750,7 +765,18 @@ asm_native_loop:
     mov dl, 0xe2
     jmp asm_native_branch
 
+asm_native_jcxz:
+    mov dl, 0xe3
+    jmp asm_native_branch
+
 asm_native_jmp:
+    call skip_spaces
+    mov bx, U(native_short)
+    call asm_prefix
+    jc .direct
+    mov dl, 0xeb
+    jmp asm_native_branch
+.direct:
     push si
     call asm_native_value
     jc .near
@@ -781,11 +807,32 @@ asm_native_jmp:
 asm_native_call:
     mov dl, 0xe8
     jmp asm_native_branch
-asm_native_jz:
-    mov dl, 0x74
-    jmp asm_native_branch
-asm_native_jnz:
-    mov dl, 0x75
+
+; The main table gives opcodes 70h through 7Fh in order. Four common
+; carry and equality aliases use the same encodings as JB through JNZ.
+asm_native_condition:
+    mov ax, [si]
+    inc si
+    cmp ah, ' '
+    ja .long
+    mov ah, ' '
+    jmp .lookup
+.long:
+    inc si
+    cmp byte [si], ' '
+    ja asm_invalid
+.lookup:
+    mov di, U(asm_condition_names)
+    mov cx, 20
+    repne scasw
+    jne asm_invalid
+    mov dl, 19
+    sub dl, cl
+    cmp dl, 16
+    jb .opcode
+    sub dl, 14
+.opcode:
+    add dl, 0x70
 asm_native_branch:
     call skip_spaces
     xor ax, ax
@@ -954,6 +1001,18 @@ asm_native_single:
     jc asm_invalid
     jmp asm_byte
 
+asm_native_bits:
+    mov bp, 16
+    jmp asm_native_mode
+asm_native_cpu:
+    mov bp, 286
+asm_native_mode:
+    call asm_number
+    jc asm_invalid
+    cmp ax, bp
+    jne asm_invalid
+    jmp asm_end_line
+
 %include "as-incbin.inc"
 %include "as-preprocess.inc"
 
@@ -964,14 +1023,15 @@ asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_na
                     dw U(native_cmp), U(asm_native_cmp), U(native_int), U(asm_native_interrupt)
                     dw U(native_loop), U(asm_native_loop), U(native_org), U(asm_native_org)
                     dw U(pattern_jmp), U(asm_native_jmp), U(pattern_call), U(asm_native_call)
-                    dw U(pattern_jz), U(asm_native_jz), U(pattern_jnz), U(asm_native_jnz)
+                    dw U(native_jcxz), U(asm_native_jcxz)
                     dw U(native_times), U(asm_native_times), U(native_lgdt), U(asm_native_lgdt)
                     dw U(native_lidt), U(asm_native_lidt), U(native_lmsw), U(asm_native_lmsw)
                     dw U(native_cld), U(asm_native_cld), U(native_lodsb), U(asm_native_lodsb)
                     dw U(native_stosw), U(asm_native_stosw), U(native_in), U(asm_native_in)
                     dw U(pattern_out), U(asm_native_out), U(native_incbin), U(asm_native_incbin)
                     dw U(native_shl), U(asm_native_shl), U(native_shr), U(asm_native_shr)
-                    dw U(native_hlt), U(asm_native_hlt), 0
+                    dw U(native_hlt), U(asm_native_hlt), U(native_bits), U(asm_native_bits)
+                    dw U(native_cpu), U(asm_native_cpu), 0
 native_mov db "mov ",0
 native_add db "add ",0
 native_or db "or ",0
@@ -996,6 +1056,12 @@ native_incbin db "incbin ",0
 native_shl db "shl ",0
 native_shr db "shr ",0
 native_hlt db "hlt",0
+native_bits db "bits ",0
+native_cpu db "cpu ",0
+native_jcxz db "jcxz ",0
+native_short db "short ",0
+asm_condition_names dw 'o ','no','b ','ae','z ','nz','be','a ','s ','ns','p ','np','l ','ge','le','g '
+                    dw 'c ','nc','e ','ne'
 asm_byte_names dw 'al','cl','dl','bl','ah','ch','dh','bh'
 asm_ea_names dw 'si','di','bp','bx'
 asm_segment_names dw 'es','cs','ss','ds'
