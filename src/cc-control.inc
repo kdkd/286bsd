@@ -86,15 +86,9 @@ cc_statement:
     mov bx, U(token_else)
     call cc_token
     jc .no_else
-    call cc_room
-    jc .pop_error
-    mov al, 0xe9
-    stosb
-    mov dx, di
-    xor ax, ax
-    stosw
     pop bx
-    call cc_patch
+    call cc_else_jump
+    jc .error
     push dx
     call cc_statement
     jc .pop_error
@@ -416,8 +410,25 @@ cc_logic:
     call cc_assignment_or_value
     jc cc_condition_value.done
     call cc_condition_value
-    jnc cc_logic_from_condition
+    jc .done
+    call cc_logic_from_condition
+    jc .done
+    call skip_spaces
+    cmp byte [si], '?'
+    jne .plain
+    call cc_ternary_arms
+    jc .done
+    jmp cc_test_ax
+.plain:
+    clc
+.done:
     ret
+
+cc_test_ax:
+    xor ax, ax
+    call cc_condition_value
+    jc cc_condition_value.done
+    jmp cc_false_jump
 
 cc_logic_from_condition:
     push word [U(cc_logic_false)]
@@ -495,6 +506,19 @@ cc_false_jump:
     mov bx, di
     xor ax, ax
     stosw
+.done:
+    ret
+
+; Finish the true arm and patch the earlier false jump to its alternate.
+cc_else_jump:
+    call cc_room
+    jc .done
+    mov al, 0xe9
+    stosb
+    mov dx, di
+    xor ax, ax
+    stosw
+    jmp cc_patch
 .done:
     ret
 

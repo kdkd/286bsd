@@ -298,6 +298,32 @@ export async function checkPrefixBumps(command) {
   console.log('Passed: native prefix increment and decrement update local and global integers before producing their value.');
 }
 
+export async function checkTernary(command) {
+  const prompt = 'at286% ';
+  const source = '/spool/ternary.c';
+  const lines = [
+    'static int seen; int mark(int n){seen+=n; return n;}',
+    'int main(void){int a,b,c,i=0;',
+    'a=0 || 1 ? mark(3) : mark(100); b=0 ? mark(70) : mark(4);',
+    'c=0 ? 9 : 1 ? 5 : 8; if(a==3 ? b!=4 : 1) return 1;',
+    'if(0 ? 1 : 1 ? 1 : 0) c++; for(;i<2 ? 1 : 0;i++) c++;',
+    'return seen==7 ? a+b+c+15 : 9;}',
+  ];
+  for (const [index, line] of lines.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out', prompt);
+  await command('echo $?', '\r\n30\r\n');
+  for (const invalid of ['1 ? 2', '1 ? : 3', '1 ? 2 :']) {
+    await command(`write ${source} int main(void){return ${invalid};}`, prompt);
+    await command('cc ' + source, 'cc: unsupported syntax');
+    await command('echo $?', '\r\n1\r\n');
+  }
+  await command('rm ' + source, prompt);
+  console.log('Passed: native C evaluates one ternary arm, supports nesting and precedence, and accepts ternaries in if and for.');
+}
+
 export async function checkFileStatus(command, fatFile) {
   const prompt = 'at286% ';
   const source = '/spool/stat-test.c';

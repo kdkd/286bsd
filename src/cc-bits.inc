@@ -1,6 +1,20 @@
 ; A parser returns AL zero for a value in the generated AX, or a short
 ; jump opcode when the generated flags already describe a comparison.
 cc_expression:
+    call cc_scalar_value
+    jc .done
+    call skip_spaces
+    cmp byte [si], '?'
+    jne .plain
+    call cc_test_ax
+    jc .done
+    jmp cc_ternary_arms
+.plain:
+    clc
+.done:
+    ret
+
+cc_scalar_value:
     call cc_assignment_or_value
     jc cc_boolean.done
     cmp word [si], '&&'
@@ -24,6 +38,29 @@ cc_boolean:
     mov al, 0x48
     stosb
     xor ax, ax
+.done:
+    ret
+
+; BX holds the false jump. Both arms leave their result in AX and the
+; true arm jumps over the false one at run time.
+cc_ternary_arms:
+    inc si
+    push bx
+    call cc_expression
+    jc .discard
+    mov bx, U(cc_colon_token)
+    call cc_token
+    jc .discard
+    pop bx
+    call cc_else_jump
+    jc .done
+    push dx
+    call cc_expression
+    pop bx
+    jc .done
+    jmp cc_patch
+.discard:
+    pop bx
 .done:
     ret
 

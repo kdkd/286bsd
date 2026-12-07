@@ -11,7 +11,7 @@ import { bootLba, checksumWords, generationOffset, groupCount, groupSectors, log
   maxFileBytes, volumeSectors, wideGroupCount, wideVolumeSectors } from './cf-layout.mjs';
 import { decodeUu } from './uu.mjs';
 import { checkDoWhile, checkForLoops, checkLocalArrays, checkNameMutation, checkPointerHelpers,
-  checkPrefixBumps, checkPrototypes } from './native-test.mjs';
+  checkPrefixBumps, checkPrototypes, checkTernary } from './native-test.mjs';
 
 const [qemu = 'qemu-system-i386', layout, kernel = 'build/286ATCF.COM',
   listing = 'build/kernel-at-cf.lst', shell] = process.argv.slice(2);
@@ -2567,6 +2567,7 @@ try {
     if (shell) {
       await checkDoWhile(command);
       await checkPrefixBumps(command);
+      await checkTernary(command);
     }
     await checkNameMutation(command, directories);
     await command('sh /spool/bad.sh', 'sh: bad script line or disk read');
