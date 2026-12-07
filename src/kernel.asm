@@ -1300,6 +1300,7 @@ sysvec:
     dw proc_fat_next
     dw proc_vga
     dw syscall.tty_break
+    dw proc_fd_seek32
 %endif
 fault_msg db 13,10,"kernel: user task faulted; restarting session shell",13,10,0
 panic_msg db 13,10,"panic: unexpected kernel trap",13,10,0

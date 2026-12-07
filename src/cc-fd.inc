@@ -8,6 +8,8 @@ cc_find_fd_call:
     je .library
     cmp ax, 'to'
     je .library
+    cmp ax, 'ls'
+    je .library
     cmp ax, 'ge'
     jne .missing
 .library:
@@ -97,6 +99,7 @@ cc_fork_expression:
 
 cc_waitpid_expression:
     push word U(cc_waitpid_code)
+cc_fd_inline_npn:
     call cc_fd_begin_number
     jc cc_fd_error
     call cc_fd_next_pointer
@@ -492,10 +495,7 @@ cc_fd_finish_pointer:
 %ifdef CF_COMMAND_OVERLAYS
 cc_gettimeofday_expression:
     mov ax, WX(lib_gettimeofday)
-    push ax
-    call cc_fd_begin_pointer
-    jc cc_fd_error
-    jmp cc_fd_finish_number
+    jmp cc_path_number_operation
 %endif
 
 cc_fd_begin_pointer:

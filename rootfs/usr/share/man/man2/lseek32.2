@@ -1,0 +1,23 @@
+LSEEK32(2)  286BSD System Calls
+
+NAME
+    lseek32 - reposition an open file with a two-word offset
+
+SYNOPSIS
+    int lseek32(int fd, int offset[2], int whence);
+
+DESCRIPTION
+    offset[0] is the low word and offset[1] is the high word of a
+    signed 32-bit displacement. Use SEEK_SET, SEEK_CUR or SEEK_END.
+    On success, the call returns zero and stores the absolute position
+    back in offset. Duplicated descriptors share the new position.
+
+    FAT16 files accept positions from zero through 2147483647. Other
+    regular files keep the 32767-byte seek limit. Terminals, sockets,
+    pipes and directories reject this call.
+
+    On failure, the call returns -1 and leaves the descriptor
+    position and both offset words intact.
+
+SEE ALSO
+    fstat(2), getdirentries(2)

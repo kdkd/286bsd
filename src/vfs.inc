@@ -734,71 +734,19 @@ proc_fd_close:
 proc_fd_seek:
     call vfs_descriptor
     jc syscall.invalid
-%ifdef CF_NATIVE_SOCKETS
-    cmp byte [ss:di], VFS_UDP
-    je syscall.invalid
-    cmp byte [ss:di], VFS_TCP
-    je syscall.invalid
-    cmp byte [ss:di], VFS_TCP_LISTENER
-    je syscall.invalid
-%endif
 %ifdef CF_COMMAND_OVERLAYS
-    cmp byte [ss:di], VFS_PIPE
-    je syscall.invalid
-    cmp byte [ss:di], VFS_TTY
-    je syscall.invalid
     cmp byte [ss:di], VFS_DIRECTORY
     je vfs_directory_seek
-    test byte [ss:di+VFS_MODE], VFS_MODE_PIPE
-    jnz syscall.invalid
 %endif
-    cmp byte [ss:di], VFS_NULL
-    je syscall.invalid
-    xor cx, cx
+    call vfs_seekable
+    jc syscall.invalid
     mov ax, [bp+F_CX]
-    cmp ax, SEEK_SET
-    je .offset
-    mov cx, [ss:di+VFS_POS]
-%ifdef CF_ROOT
-    mov dx, [ss:di+VFS_POS_HIGH]
-    cmp ax, SEEK_CUR
-    je .relative
-%else
-    cmp ax, SEEK_CUR
-    je .offset
-%endif
-    cmp ax, SEEK_END
-    jne syscall.invalid
-%ifdef CF_ROOT
-    cmp byte [ss:di], VFS_SPOOL
-    jne .other_end
-    call spool_fd_length
-    mov cx, ax
-    jmp .offset
-.other_end:
-%endif
-    mov cx, [ss:di+VFS_SIZE]
-    cmp byte [ss:di], VFS_RAM
-%ifdef CF_ROOT
-    mov dx, [ss:di+VFS_SIZE_HIGH]
-    jne .relative
-%else
-    jne .offset
-%endif
-    mov bx, [ss:di+2]
-    call ram_location
-    mov cx, ax
-%ifdef CF_ROOT
-    xor dx, dx
-.relative:
+    call vfs_seek_base
+    jc syscall.invalid
     ; A signed 16-bit displacement cannot bring a position at or above
     ; 65536 back into the signed range.
     test dx, dx
     jnz syscall.invalid
-%endif
-.offset:
-    ; Add the signed displacement to an unsigned base. A sequential
-    ; reader may already be past the largest representable seek result.
     mov ax, [bp+F_DX]
     cwd
     add ax, cx
@@ -812,6 +760,115 @@ proc_fd_seek:
     mov word [ss:di+VFS_POS_HIGH], 0
 %endif
     jmp sys_return
+
+vfs_seekable:
+%ifdef CF_NATIVE_SOCKETS
+    cmp byte [ss:di], VFS_UDP
+    je .bad
+    cmp byte [ss:di], VFS_TCP
+    je .bad
+    cmp byte [ss:di], VFS_TCP_LISTENER
+    je .bad
+%endif
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [ss:di], VFS_PIPE
+    je .bad
+    cmp byte [ss:di], VFS_TTY
+    je .bad
+    cmp byte [ss:di], VFS_DIRECTORY
+    je .bad
+    test byte [ss:di+VFS_MODE], VFS_MODE_PIPE
+    jnz .bad
+%endif
+    cmp byte [ss:di], VFS_NULL
+    je .bad
+    clc
+    ret
+.bad:
+    stc
+    ret
+
+; Return the requested unsigned base in DX:CX without updating the handle.
+vfs_seek_base:
+    xor cx, cx
+    xor dx, dx
+    cmp ax, SEEK_SET
+    je .ready
+    cmp ax, SEEK_CUR
+    je .current
+    cmp ax, SEEK_END
+    jne vfs_seekable.bad
+%ifdef CF_ROOT
+    cmp byte [ss:di], VFS_SPOOL
+    jne .ram
+    call spool_fd_length
+    jmp .small
+.ram:
+%endif
+    cmp byte [ss:di], VFS_RAM
+    jne .fixed
+    mov bx, [ss:di+2]
+    call ram_location
+.small:
+    mov cx, ax
+    xor dx, dx
+    ret
+.fixed:
+    mov cx, [ss:di+VFS_SIZE]
+%ifdef CF_ROOT
+    mov dx, [ss:di+VFS_SIZE_HIGH]
+%endif
+    jmp .ready
+.current:
+    mov cx, [ss:di+VFS_POS]
+%ifdef CF_ROOT
+    mov dx, [ss:di+VFS_POS_HIGH]
+%endif
+.ready:
+    clc
+    ret
+
+%ifdef CF_COMMAND_OVERLAYS
+proc_fd_seek32:
+    cmp bx, 2*TTY_COUNT
+    jb syscall.invalid
+    mov cx, 4
+    call vfs_user_span
+    jc syscall.invalid
+    test di, di
+    jz syscall.invalid
+    call vfs_descriptor
+    jc syscall.invalid
+    call vfs_seekable
+    jc syscall.invalid
+    mov ax, [bp+F_CX]
+    call vfs_seek_base
+    jc syscall.invalid
+    test dx, dx
+    js syscall.invalid
+    mov bx, [current]
+    mov es, [user_alias+bx]
+    mov si, [bp+F_DX]
+    mov ax, [es:si]
+    mov bx, [es:si+2]
+    add cx, ax
+    adc dx, bx
+    jo syscall.invalid
+    js syscall.invalid
+    cmp byte [ss:di], VFS_FAT
+    je .store
+    ; Current writable files and non-FAT backend offsets remain bounded.
+    test dx, dx
+    jnz syscall.invalid
+    test cx, cx
+    js syscall.invalid
+.store:
+    mov [ss:di+VFS_POS], cx
+    mov [ss:di+VFS_POS_HIGH], dx
+    mov [es:si], cx
+    mov [es:si+2], dx
+    jmp vfs_empty
+%endif
 
 proc_fd_truncate:
     call vfs_descriptor

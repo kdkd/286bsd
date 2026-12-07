@@ -231,8 +231,38 @@ try {
     '%include "CODE.INC"', 'mov ax, STATUS', 'ret',
   ]);
   const asmHeader = textFile('CODE.INC', ['STATUS equ 173']);
+  const seekData = join(scratch, 'POS32.DAT');
+  writeFileSync(seekData, Buffer.from(Array.from({ length: 131123 },
+    (_, index) => (index ^ (index >> 8) ^ (index >> 16)) & 255)));
+  const seekSource = textFile('SEEK32.C', [
+    '#include <fcntl.h>', '#include <stdio.h>', '#include <unistd.h>',
+    'int main(void) {',
+    'int fd, copy; int pos[2]; char byte[1];',
+    'fd=open("/dos/POS32.DAT",O_RDONLY); if(fd<0) return 1;',
+    'copy=dup(fd); if(copy<0) return 2;',
+    'pos[0]=-1; pos[1]=0;',
+    'if(lseek32(fd,pos,SEEK_SET) || pos[0]!=-1 || pos[1]) return 3;',
+    'if(read(copy,byte,1)!=1 || byte[0]) return 4;',
+    'if(lseek(fd,0,SEEK_CUR)!=-1) return 5;',
+    'if(read(fd,byte,1)!=1 || byte[0]!=1) return 6;',
+    'pos[0]=0; pos[1]=0;',
+    'if(lseek32(copy,pos,SEEK_CUR) || pos[0]!=1 || pos[1]!=1) return 7;',
+    'pos[0]=-2; pos[1]=-1;',
+    'if(lseek32(fd,pos,SEEK_END) || pos[0]!=49 || pos[1]!=2) return 8;',
+    'pos[0]=-1; pos[1]=32767;',
+    'if(lseek32(fd,pos,SEEK_CUR)!=-1 || pos[0]!=-1 || pos[1]!=32767) return 9;',
+    'if(read(copy,byte,1)!=1 || byte[0]!=51) return 10;',
+    'if(read(fd,byte,1)!=1 || byte[0]!=48) return 11;',
+    'if(read(fd,byte,1)!=0) return 12;',
+    'pos[0]=-1; pos[1]=-1;',
+    'if(lseek32(copy,pos,SEEK_SET)!=-1 || pos[0]!=-1 || pos[1]!=-1) return 13;',
+    'if(read(copy,byte,1)!=0) return 14;',
+    'if(lseek32(fd,0,SEEK_SET)!=-1 || read(fd,byte,1)!=0) return 15;',
+    'puts("32-bit seek verified"); return 0;',
+    '}',
+  ]);
   run('mcopy', ['-i', fatImage, loader, '::' + loaderName]);
-  run('mcopy', ['-i', fatImage, startup, neighbor, asmSource, asmHeader, image, '::']);
+  run('mcopy', ['-i', fatImage, startup, neighbor, asmSource, asmHeader, seekData, seekSource, image, '::']);
   const constrained = join(scratch, 'constrained.img');
   if (!net) copyFileSync(disk, constrained);
   const baseline = fragmentImage();
@@ -252,6 +282,11 @@ try {
     await commandLine('mkdir /spool/demo', prompt);
     await commandLine('cc -o /spool/demo/hello hello.c', 'cc: wrote /spool/demo/hello');
     await commandLine('/spool/demo/hello', '\r\nHello from the 80286.\r\n');
+    await commandLine('cc -o /spool/demo/seek32 /dos/SEEK32.C', 'cc: wrote /spool/demo/seek32');
+    const seekResult = await commandLine('/spool/demo/seek32', prompt);
+    const seekStatus = await commandLine('echo $?', prompt);
+    assert.ok(seekResult.includes('\r\n32-bit seek verified\r\n') &&
+      seekStatus.includes('\r\n0\r\n'), seekResult + seekStatus);
     await commandLine('cd /dos', prompt);
     await commandLine('as -o /spool/demo/cfasm CFDEMO.S', 'as: wrote /spool/demo/cfasm');
     await commandLine('cd /root', prompt);
@@ -287,6 +322,7 @@ try {
   assert.ok(result.equals(baseline.bytes), 'Boot or write modified DOS sectors outside ' + imageName);
   console.log('Passed: FreeDOS boots from CF alone, mounts DOS files, and preserves writes in a fragmented ' + imageName + ' across reboot.');
   console.log('Passed: the native assembler follows FAT16 source includes and keeps the executable on the BSD filesystem after reboot.');
+  console.log('Passed: native 32-bit seek crosses 64 KiB on FAT16, shares offsets through dup, and preserves the offset on failure.');
   if (net) console.log('Passed: NE2000 HTTP serves the CF page before and after reboot.');
   if (!net) await checkDosReclaim(constrained);
   baseline.setLink(baseline.chain[0], baseline.chain[0]);

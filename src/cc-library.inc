@@ -11,9 +11,23 @@ cc_library_calls:
     cc_table_entry "isspace", U(cc_isspace)
     cc_table_entry "isupper", U(cc_isupper)
     cc_table_entry "isxdigit", U(cc_isxdigit)
+    cc_table_entry "lseek32", U(cc_lseek32_expression)
     cc_table_entry "tolower", U(cc_tolower)
     cc_table_entry "toupper", U(cc_toupper)
     db 0
+
+cc_lseek32_expression:
+    push word U(cc_lseek32_code)
+    jmp cc_fd_inline_npn
+
+cc_lseek32_code:
+    db .end-.first
+.first:
+    pop cx
+    pop dx
+    pop bx
+    sys SYS_LSEEK32
+.end:
 
 cc_getopt_compile:
     cmp byte [U(cc_has_args)], 0

@@ -1,4 +1,4 @@
-# 286BSD 2.01
+# 286BSD 2.02
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -703,6 +703,11 @@ The guest's signed 16-bit `off_t` can represent seek results through
 EOF zero-fills the gap in a writable RAM file. `ftruncate` shrinks or
 zero-extends writable files within the 511-byte limit and preserves
 the offsets of all open descriptors.
+
+Use `lseek32(fd, offset, whence)` on disk-loaded builds for positions
+past 32,767 in FAT16 files. Pass the signed displacement in an
+`int[2]` array, low word first. The call returns zero and replaces
+the array with the absolute position. See `man 2 lseek32`.
 
 `isatty(fd)` identifies terminal descriptors. `ioctl(fd, TIOCGWINSZ, buf)`
 returns four little-endian 16-bit fields in an eight-byte buffer. The
