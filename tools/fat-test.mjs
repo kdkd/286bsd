@@ -197,6 +197,8 @@ function fixture() {
       writeFileSync(runs, '     1\t' + beforeBoundary + '\r\n     2\t\rZ\r\n\n' +
         '     3\t' + longLine + '     4\t\r');
       execFileSync('mcopy', ['-i', dosImage, runs, '::/DOCS/CATREF.TXT']);
+      writeFileSync(runs, 'one\ntwo');
+      execFileSync('mcopy', ['-i', dosImage, runs, '::/DOCS/PASTE-B.TXT']);
     }
     execFileSync('mmd', ['-i', dosImage, '::/DOCS/DEEP']);
     execFileSync('mcopy', ['-i', dosImage, text, '::/DOCS/DEEP/INDEX.TXT']);
@@ -538,6 +540,21 @@ try {
         await command('echo $?', '\r\n0\r\n');
         await command('rm /spool/cat-result', 'at286% ');
         console.log('Passed: cat numbers and squeezes spilled input, preserves mixed newlines, and handles a 6000-byte line.');
+        await command('cc -o /spool/paste-test /usr/src/ports/extra/paste.c', 'cc: wrote /spool/paste-test');
+        const pasted = ['a'.repeat(510) + 'one', 'two', '', '\rZ', '', 'x'.repeat(6000), '\r']
+          .map(line => ':' + line + '\r\n').join('');
+        await command('/spool/paste-test -d \':\\0\' /dev/null "cat mix.txt" paste-b.txt | md5',
+          '\r\n' + hash(pasted) + '\r\n');
+        await command('head -n 4 pages.txt | /spool/paste-test -d , - -',
+          '\r\nFAT page line 1,FAT page line 2\r\nFAT page line 3,FAT page line 4\r\n');
+        await command("head -n 4 pages.txt | /spool/paste-test -s -d ':\\n'",
+          '\r\nFAT page line 1:FAT page line 2\r\nFAT page line 3:FAT page line 4\r\n');
+        await command('/spool/paste-test -d', 'usage: paste');
+        await command('echo $?', '\r\n2\r\n');
+        await command('/spool/paste-test absent.txt', 'paste: input or output error');
+        await command('echo $?', '\r\n1\r\n');
+        await command('rm /spool/paste-test', 'at286% ');
+        console.log('Passed: native paste handles unequal FAT inputs, long lines, repeated stdin, and serial or parallel delimiters.');
         console.log('Passed: redirected FAT16 input over 64 KiB streams through shell file commands.');
       }
       await command('cmp ../big.bin ../big.bin', 'at286% ');

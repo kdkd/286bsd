@@ -280,6 +280,11 @@ On the disk-loaded shell, build `comm`, `pax`, `stat`, `tar`, or `untar` with
 target pathname. All five are installed on the workstation image. `comm` compares
 two sorted text files, using `-1`, `-2`, and `-3` to suppress output columns.
 One input can be `-` for standard input. It accepts lines up to 255 bytes.
+The workstation and server images include `paste` to join matching lines
+from up to four named files. Use `paste -d , LEFT RIGHT` for comma-separated
+columns, or `paste -s -d , FILE` to join the lines within one file.
+Build it with `make -f /usr/src/ports/Makefile.cf /spool/bin/paste`.
+[FreeBSD 2.2.7 paste(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.7-RELEASE&query=paste&sektion=1)
 `stat FILE` reports the type and full 32-bit length. Use `stat -f %z FILE`
 to print only the length in bytes.
 `tar -tf ARCHIVE` lists an uncompressed

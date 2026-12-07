@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, utimesSync, writeFileSync, writeSync } from 'node:fs';
+import { closeSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
@@ -1198,11 +1198,19 @@ async function checkMd5(serial, fixture) {
     await command('md5 -q ' + services, serviceDigest);
     await command('/spool/read-root ' + services + ' | md5', serviceDigest);
     console.log('Passed: the whole-file, streamed, and native paths agree on packed stock files.');
-    const extraPath = '/usr/src/usr.bin/vgademo/vgademo.c';
-    const extraText = readFileSync('rootfs' + extraPath, 'utf8').replace(/\r?\n/g, '\r\n');
     const extraBank = execFileSync(process.execPath, ['tools/rootfs.mjs', '--disk-extra']);
-    assert.ok(extraBank.includes(extraText), 'Expected VGA demo source in the extra root extent');
-    const extraDigest = '\r\n' + hash(extraText) + '\r\n';
+    let extraPath, extraBytes;
+    for (const entry of readdirSync('rootfs', { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile()) continue;
+      const local = join(entry.parentPath, entry.name);
+      const bytes = Buffer.from(readFileSync(local, 'utf8').replace(/\r?\n/g, '\r\n'));
+      if (bytes.length <= sectorBytes || !extraBank.includes(bytes)) continue;
+      extraPath = local.slice('rootfs'.length);
+      extraBytes = bytes;
+      break;
+    }
+    assert.ok(extraPath, 'Expected a multi-sector stock file in the extra root extent');
+    const extraDigest = '\r\n' + hash(extraBytes) + '\r\n';
     await command('cat ' + extraPath + ' | md5', extraDigest);
     await command('md5 -q ' + extraPath, extraDigest);
     await command('/spool/read-root ' + extraPath + ' | md5', extraDigest);
@@ -1218,6 +1226,7 @@ async function checkSourceExtents(command) {
   for (const [source, guest] of [
     ['src/as-preprocess.inc', '/usr/src/sys/kern/as-preprocess.inc'],
     ['ports/extra/Makefile.cf', '/usr/src/ports/extra/Makefile.cf'],
+    ['ports/extra/paste.c', '/usr/src/ports/extra/paste.c'],
   ]) {
     const sum = execFileSync('cksum', [source], { encoding: 'utf8' }).trim().split(/\s+/, 2).join(' ');
     await command('cksum ' + guest, '\r\n' + sum + ' ' + guest + '\r\n');
@@ -4049,7 +4058,7 @@ try {
       await expect('Saved\x1b[K', false);
       guest.stdin.write(' \x17\x18');
       await expect(prompt);
-      const source = ' ' + readFileSync('ports/extra/fetch.c', 'utf8').replace(/\r?\n/g, '\r\n');
+      const source = ' ' + readFileSync('ports/extra/fetch.c', 'utf8');
       const copied = await command('uuencode /spool/source-copy.c SOURCE.C', '\r\nend\r\n');
       assert.deepEqual(decodeUu(copied, 'SOURCE.C'), Buffer.from(source));
       await command('rm /spool/source-copy.c', prompt);

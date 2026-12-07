@@ -1,0 +1,18 @@
+PASTE(1)  286BSD General Commands
+
+     paste [-s] [-d LIST] [FILE ...]
+
+     Merge corresponding lines from the inputs into rows.
+     A shorter input contributes empty fields. Use - to
+     read standard input. Multiple - operands share it.
+
+     -d LIST  Cycle through LIST instead of using tabs.
+              The escapes \t, \n, \\ and \0 mean tab,
+              newline, backslash and no separator.
+     -s       Join the lines of each file independently.
+
+     Parallel mode can open up to four named files. Input
+     accepts LF and CRLF, and output uses CRLF. Lines can
+     span many blocks.
+
+     See also cut(1), sort(1), and tr(1).

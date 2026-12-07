@@ -28,6 +28,7 @@ man(1) - display and search manual pages
 md5(1) - calculate an MD5 file checksum
 mktemp(1) - create a uniquely named temporary file or directory
 nc(1) - exchange bytes over TCP
+paste(1) - join matching lines into columns
 pipe(2) - create an anonymous pipe
 poll(2) - wait for file descriptor events
 printf(1) - format arguments and binary bytes
