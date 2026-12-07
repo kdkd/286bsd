@@ -1,4 +1,4 @@
-# 286BSD 3.34
+# 286BSD 3.35
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -999,7 +999,9 @@ files and directories in `/spool` and creates empty files for missing paths.
 Use `touch -c` to update only existing entries.
 The workstation and server images install native ports in `/spool/bin`
 and add it to root's search path. Both include `arithmetic`, `fortune`,
-`number`, `zinfo`, and `zrun`. The DOS partition uses 56 writable slots.
+`morse`, `number`, `zinfo`, and `zrun`. Try
+`echo 'SOS 286' | morse -s | morse -r` from a console or Telnet session.
+The DOS partition uses 56 writable slots.
 Run `make release` with NASM, Node.js, QEMU, and `zip` to build the
 versioned archive under `build/`. It compiles the ports in QEMU and
 verifies the installations after reboot.

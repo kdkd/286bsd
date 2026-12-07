@@ -1190,14 +1190,14 @@ account_table:
     dw U(account_guest),U(home_guest),GUEST_UID,GUEST_GID
     dw U(account_games),U(home_games),GAMES_UID,GAMES_GID
     dw U(account_operator),U(home_operator),OPERATOR_UID,OPERATOR_GID
+home_root db '/'
 account_root db "root",0
+home_guest db "/home/"
 account_guest db "guest",0
+home_games db "/home/"
 account_games db "games",0
+home_operator db "/home/"
 account_operator db "operator",0
-home_root db "/root",0
-home_guest db "/home/guest",0
-home_games db "/home/games",0
-home_operator db "/home/operator",0
 job_stopped db "^Z",13,10,"Stopped",13,10,0
 kill_stop db "-STOP",0
 kill_cont db "-CONT",0

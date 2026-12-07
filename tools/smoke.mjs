@@ -2000,6 +2000,15 @@ async function runTests() {
         await command('rm /tmp/fortunes', 'at286% ', games);
         console.log('Passed: fortune over Telnet handles length filters and separators spanning a read boundary.');
       }
+      await command('test -f /spool/bin/morse', 'at286% ', games);
+      const hasMorse = await command('echo $?', 'at286% ', games);
+      if (hasMorse.includes('\r\n0\r\n')) {
+        await command('whatis morse', 'morse(6) - translate text and International Morse code', games);
+        const heading = await command('man 6 morse | head -n 1', '\r\nMORSE(6)', games);
+        assert.match(heading, /MORSE\(6\) +286BSD Games +MORSE\(6\)/);
+        await command("echo 'SOS 286' | /spool/bin/morse -s | /spool/bin/morse -r", '\r\nsos 286\r\n', games);
+        console.log('Passed: the games account translates a message through Morse code over Telnet.');
+      }
       await command('test -f /spool/bin/mktemp', 'at286% ', games);
       const hasMktemp = await command('echo $?', 'at286% ', games);
       if (hasMktemp.includes('\r\n0\r\n')) {

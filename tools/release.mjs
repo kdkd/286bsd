@@ -10,8 +10,8 @@ import { makeZStory, storySignal } from './z-story.mjs';
 const make = process.env.MAKE || 'make';
 const qemu = process.env.QEMU || 'qemu-system-i386';
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['arithmetic', 'comm', 'diff', 'du', 'fortune', 'hd', 'number', 'paste', 'patch', 'pax', 'stat', 'tar', 'tput', 'unexpand', 'untar', 'uudecode', 'yes', 'zinfo', 'zrun'];
-const serverPorts = ['arithmetic', 'cron', 'dd', 'diff', 'du', 'expr', 'fetch', 'finger', 'fortune', 'ftp', 'ftpget', 'hd', 'mktemp', 'nc', 'number', 'paste', 'patch', 'printf', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'unexpand', 'uudecode', 'xargs', 'yes', 'zinfo', 'zrun'];
+const extraPorts = ['arithmetic', 'comm', 'diff', 'du', 'fortune', 'hd', 'morse', 'number', 'paste', 'patch', 'pax', 'stat', 'tar', 'tput', 'unexpand', 'untar', 'uudecode', 'yes', 'zinfo', 'zrun'];
+const serverPorts = ['arithmetic', 'cron', 'dd', 'diff', 'du', 'expr', 'fetch', 'finger', 'fortune', 'ftp', 'ftpget', 'hd', 'mktemp', 'morse', 'nc', 'number', 'paste', 'patch', 'printf', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'unexpand', 'uudecode', 'xargs', 'yes', 'zinfo', 'zrun'];
 const longFortune = 'At midnight the operator wrote the new kernel to a spare card';
 const binaries = ['286AT.COM', '286BSD.COM', '286ATCF.COM', '286BSDCF.COM',
   '286ATVTCF.COM', '286ATCF-SPLIT.COM', '286BSDCF-SPLIT.COM', '286ATVTCF-SPLIT.COM'];
@@ -105,6 +105,8 @@ async function installWorkstation(image) {
     for (const name of [...ports, ...extraPorts]) await command('which ' + name, '\r\n/spool/bin/' + name + '\r\n');
     await command('arithmetic -r 0', 'usage: arithmetic');
     await command('fortune -l', longFortune);
+    await command('morse SOS', '\r\n di di dit\r\n dah dah dah\r\n di di dit\r\n');
+    await command('morse -r "... --- ... / ..--- ---.. -...."', '\r\nsos 286\r\n');
     await command('number 1001 286', '\r\none thousand.\r\none.\r\n...\r\ntwo hundred eighty-six.\r\n');
     await command('number -l -- -4100.050', '\r\nminus four thousand one hundred and fifty thousandths.\r\n');
     await command('TMP=$(mktemp -d /tmp/build.XXXXXX)');
@@ -180,6 +182,10 @@ try {
     await command('arithmetic -r 0', 'usage: arithmetic');
     await command('fortune -l', longFortune);
     await command('echo .5 | number -l', '\r\nfive tenths.\r\n');
+    await command("printf 'SoS 286?\\r\\n' | morse -s | morse -r", '\r\nsos 286?\r\n');
+    await command("printf '%s' '... --- ...' | morse -r", '\r\nsos\r\n');
+    await command('morse -rs', 'usage: morse');
+    await command('echo $?', '\r\n1\r\n');
     await command('number ' + '1' + '0'.repeat(32), '\r\none hundred nonillion.\r\n');
     await command('number ' + '1' + '0'.repeat(33), 'number: invalid number or over 33 digits');
     await command('echo $?', '\r\n1\r\n');

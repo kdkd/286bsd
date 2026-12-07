@@ -1,0 +1,24 @@
+MORSE(6)                      286BSD Games                      MORSE(6)
+
+NAME
+     morse - translate text and International Morse code
+
+SYNOPSIS
+     morse [-r | -s] [string ...]
+
+DESCRIPTION
+     Morse reads its arguments or standard input. It speaks the letters
+     as di, dit, and dah in text. It accepts ASCII letters, digits, and
+     common punctuation.
+
+     -s   Print dots and dashes, one code per line. A blank line
+          separates words.
+
+     -r   Decode dot and dash groups to lowercase text. Separate codes
+          with whitespace and words with a blank line or a slash.
+          Invalid codes decode as a question mark.
+
+EXAMPLES
+     morse -s SOS
+     morse -r '... --- ...'
+     echo 'SOS 286' | morse -s | morse -r
