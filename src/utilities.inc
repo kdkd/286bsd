@@ -197,7 +197,6 @@ cmd_shell:
     mov byte [U(script_active)], 0
 %ifdef CF_COMMAND_OVERLAYS
     mov word [U(script_arg_bytes)], 0
-    mov byte [U(script_trace_on)], 0
 %endif
 %ifdef SHELL_FULL
 %ifdef CF_COMMAND_OVERLAYS

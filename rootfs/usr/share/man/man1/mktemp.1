@@ -1,0 +1,19 @@
+MKTEMP(1)  286BSD General Commands
+
+NAME
+    mktemp - create a uniquely named temporary file or directory
+
+SYNOPSIS
+    mktemp [-dq] [-t PREFIX] [TEMPLATE ...]
+
+DESCRIPTION
+    Each template must end in at least three X characters. Mktemp
+    replaces them and creates the resulting path in one operation.
+    It prints each path it creates, one per line. An existing entry
+    causes another name to be tried.
+
+    Use -d to create directories and -q to suppress diagnostics.
+    With -t PREFIX, create an entry under /tmp with the given prefix.
+    With no arguments the template is /tmp/tmp.XXXXXX.
+
+    Entries use the access rules of the selected filesystem.

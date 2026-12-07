@@ -20,6 +20,7 @@ lseek32(2) - reposition a file with a two-word offset
 make(1) - build targets from a Makefile
 man(1) - display and search manual pages
 md5(1) - calculate an MD5 file checksum
+mktemp(1) - create a uniquely named temporary file or directory
 nc(1) - exchange bytes over TCP
 pipe(2) - create an anonymous pipe
 poll(2) - wait for file descriptor events

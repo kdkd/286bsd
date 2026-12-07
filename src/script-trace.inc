@@ -1,10 +1,9 @@
 ; Trace each evaluated command on stderr before running it.
 script_trace_command:
-    cmp byte [U(script_trace_on)], 0
-    je .done
-    cmp byte [U(script_active)], 0
-    je .done
     pusha
+    mov al, [U(script_active)]
+    test [U(script_trace_on)], al
+    jz .restored
     mov dx, U(script_trace_prefix)
     mov cx, 2
     call .write
@@ -21,11 +20,11 @@ script_trace_command:
     mov dx, U(newline)
     mov cx, 2
     call .write
+.restored:
     popa
 .done:
     ret
 .write:
-    jcxz .done
     mov bx, 2
     sys SYS_FD_WRITE
     test ax, ax

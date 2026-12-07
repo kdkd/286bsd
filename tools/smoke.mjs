@@ -1868,6 +1868,29 @@ async function runTests() {
         await command('rm /tmp/fortunes', 'at286% ', games);
         console.log('Passed: fortune over Telnet handles length filters and separators spanning a read boundary.');
       }
+      await command('test -f /spool/bin/mktemp', 'at286% ', games);
+      const hasMktemp = await command('echo $?', 'at286% ', games);
+      if (hasMktemp.includes('\r\n0\r\n')) {
+        const created = await command('/spool/bin/mktemp /spool/wire.XXXXXX /spool/wire.XXXXXX', '\r\n/spool/wire.', games);
+        const names = [...created.matchAll(/\r\n(\/spool\/wire\.[0-9a-v]{6})(?=\r\n)/g)].map(match => match[1]);
+        assert.equal(names.length, 2, created);
+        assert.notEqual(names[0], names[1]);
+        for (const name of names) {
+          await command('test -f ' + name, 'at286% ', guest);
+          await command('echo $?', '\r\n0\r\n', guest);
+          await command('rm ' + name, 'at286% ', games);
+        }
+        await command('T=$(/spool/bin/mktemp -d -t conf)', 'at286% ', games);
+        await command('echo $T', '\r\n/tmp/conf.', games);
+        await command('test -d "$T"', 'at286% ', games);
+        await command('echo $?', '\r\n0\r\n', games);
+        await command('rmdir $T', 'at286% ', games);
+        await command('echo $?', '\r\n0\r\n', games);
+        const invalid = await command('/spool/bin/mktemp -q /tmp/bad.XX', 'at286% ', games);
+        assert.ok(!invalid.includes('mktemp:'), invalid);
+        await command('echo $?', '\r\n1\r\n', games);
+        console.log('Passed: mktemp creates distinct spool files and a temporary directory from Telnet and validates templates.');
+      }
     }
     await checkWorkingDirectory(command);
     await checkLocalArrays(command);
