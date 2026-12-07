@@ -4704,6 +4704,15 @@ try {
       await command('VALUE=\'keep words.c\'', prompt);
       await command('echo "[${VALUE%.?}]" "[${VALUE##*}]"', '\r\n[keep words] []\r\n');
       for (const name of ['VALUE', 'MASK']) await command('unset ' + name, prompt);
+      await command(': "${OPT:=two words}"', prompt);
+      await command('echo "${OPT:=wrong}|${OPT}"', '\r\ntwo words|two words\r\n');
+      await command('echo "${EMPTY=wrong}|${EMPTY:=filled}|${EMPTY}"', '\r\n|filled|filled\r\n');
+      await command('echo "${OUTER:=${INNER:=nested}}|${OUTER}|${INNER}"', '\r\nnested|nested|nested\r\n');
+      await command('OLDPATH=$PATH', prompt);
+      await command('PATH=', prompt);
+      await command('echo "${PATH:=/spool/bin}|${PATH}"', '\r\n/spool/bin|/spool/bin\r\n');
+      await command('PATH="$OLDPATH"', prompt);
+      for (const name of ['OPT', 'OUTER', 'INNER', 'OLDPATH']) await command('unset ' + name, prompt);
       await command('unset EMPTY', prompt);
       for (const name of ['CC', 'COPY']) await command('unset ' + name, prompt);
       for (const [name, length] of [['A', 120], ['B', 120], ['C', 95]]) {
@@ -4716,6 +4725,7 @@ try {
       console.log('Passed: shell variables support command and quoted argument expansion, export, unset, and atomic updates at capacity.');
       console.log('Passed: shell parameter modifiers distinguish unset and empty values and expand nested defaults.');
       console.log('Passed: shell parameter patterns remove shortest or longest prefixes and suffixes with nested expansion and quoted wildcards.');
+      console.log('Passed: shell default assignments preserve spaces, handle nesting and update PATH without losing the command.');
       await command('./make-proof', prompt);
       await command('echo $?', '\r\n42\r\n');
       const batch = await command('make -f /spool/recipe.mk batch', '\r\nfinished report\r\n');

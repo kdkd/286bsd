@@ -30,7 +30,7 @@ overlay_prepare:
 shell_expand:
     mov di, U(shell_expanded)
     mov word [U(shell_expand_limit)], U(shell_expanded)+LINE_MAX
-    mov word [U(shell_trim_slot)], U(root_buffer_a)
+    mov word [U(shell_operand_slot)], U(root_buffer_a)
     xor dx, dx
 shell_expand_text:
 .next:
@@ -277,6 +277,8 @@ shell_expand_modifier:
     je .operand
     cmp al, '+'
     je .alternate
+    cmp al, '='
+    je .assign
     test bp, bp
     jnz .invalid
     cmp al, '#'
@@ -289,6 +291,9 @@ shell_expand_modifier:
     ret
 .alternate:
     or bp, 2
+    jmp .operand
+.assign:
+    or bp, 4
 .operand:
     push si
     call shell_modifier_end
@@ -318,6 +323,11 @@ shell_expand_modifier:
     call shell_expand_value
     jmp .done
 .replace:
+    test bp, 4
+    jz .default
+    call shell_assign_default
+    jmp .done
+.default:
     mov si, cx
     mov byte [bx], 0
     push bx
@@ -590,17 +600,8 @@ shell_assign_prepared:
     mov di, U(var_path)
     call same
     jne .regular
-    mov di, U(var_input)
-    mov ax, 'PA'
-    stosw
-    mov ax, 'TH'
-    stosw
-    mov al, '='
-    stosb
     mov si, U(var_value)
-    call copy_string
-    mov si, U(var_input)
-    jmp shell_export_path
+    jmp shell_export_path_value
 .regular:
     call shell_system_var
     jc shell_store_var
@@ -738,15 +739,8 @@ overlay_echo_words:
     push cx
     push si
     mov di, U(var_value)
-.next:
-    call shell_decode_word
+    call shell_decode_text
     jc .raw
-    cmp byte [si], 0
-    je .decoded
-    movsb
-    jmp .next
-.decoded:
-    mov byte [di], 0
     pop si
     mov si, U(var_value)
     jmp .print
@@ -759,6 +753,19 @@ overlay_echo_words:
     jz ok
     say newline
     jmp ok
+
+; Decode quotes while preserving the whitespace between words.
+shell_decode_text:
+    call shell_decode_word
+    jc .done
+    cmp byte [si], 0
+    je .end
+    movsb
+    jmp shell_decode_text
+.end:
+    mov byte [di], 0
+.done:
+    ret
 
 shell_decode_word:
     xor dx, dx

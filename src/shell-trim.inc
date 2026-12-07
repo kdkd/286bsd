@@ -1,9 +1,9 @@
 %define SHELL_TRIM_SUFFIX 1
 %define SHELL_TRIM_LONG 2
 %define SHELL_TRIM_PATTERN (LINE_MAX+1)
-%define SHELL_TRIM_PLAIN (SHELL_TRIM_PATTERN+LINE_MAX)
-%define SHELL_TRIM_BYTES (SHELL_TRIM_PLAIN+LINE_MAX+1)
-%define SHELL_TRIM_LEVELS 4
+%define SHELL_OPERAND_TEXT (SHELL_TRIM_PATTERN+LINE_MAX)
+%define SHELL_OPERAND_BYTES (SHELL_OPERAND_TEXT+LINE_MAX+1)
+%define SHELL_OPERAND_LEVELS 4
 
 ; Each scratch slot holds a value and the pattern. Expand the pattern
 ; at the end of the slot so adding escapes can write forward into it.
@@ -22,35 +22,24 @@ shell_trim_pattern:
     call shell_modifier_end
     pop bx
     jc .done
-    cmp word [U(shell_trim_slot)], U(root_buffer_a)+SHELL_TRIM_LEVELS*SHELL_TRIM_BYTES
+    mov ax, bp
+    mov bp, [U(shell_operand_slot)]
+    cmp bp, U(root_buffer_a)+SHELL_OPERAND_LEVELS*SHELL_OPERAND_BYTES
     jae .overflow
     push si
     push di
     push dx
-    push bp
-    push word [U(shell_expand_limit)]
+    ; Save the operator before BP becomes the slot address.
+    push ax
     push bx
     push si
     call shell_param_value
-    mov bp, [U(shell_trim_slot)]
+    mov bp, [U(shell_operand_slot)]
     mov di, bp
     call copy_string
     pop bx
     pop si
-    add word [U(shell_trim_slot)], SHELL_TRIM_BYTES
-    mov byte [bx], 0
-    lea di, [bp+SHELL_TRIM_PLAIN]
-    lea ax, [di+LINE_MAX]
-    mov [U(shell_expand_limit)], ax
-    xor dx, dx
-    push bx
-    push bp
-    call shell_expand_text
-    pop bp
-    pop bx
-    mov byte [bx], '}'
-    mov [U(shell_trim_slot)], bp
-    pop word [U(shell_expand_limit)]
+    call shell_expand_operand
     pop ax
     pop dx
     pop di
@@ -78,10 +67,78 @@ shell_trim_pattern:
     stc
     ret
 
+; Expand the word between SI and the closing brace at BX into this slot.
+; Nested modifiers use the next slot and restore the caller's output bound.
+shell_expand_operand:
+    add word [U(shell_operand_slot)], SHELL_OPERAND_BYTES
+    push word [U(shell_expand_limit)]
+    mov byte [bx], 0
+    lea di, [bp+SHELL_OPERAND_TEXT]
+    lea ax, [di+LINE_MAX]
+    mov [U(shell_expand_limit)], ax
+    xor dx, dx
+    push bx
+    push bp
+    call shell_expand_text
+    pop bp
+    pop bx
+    mov byte [bx], '}'
+    mov [U(shell_operand_slot)], bp
+    pop word [U(shell_expand_limit)]
+    ret
+
+; Save the destination name across expansion, which can read or set
+; other variables before this assignment commits.
+shell_assign_default:
+    mov al, [U(var_name)]
+    sub al, '0'
+    cmp al, 9
+    jbe .invalid
+    mov bp, [U(shell_operand_slot)]
+    cmp bp, U(root_buffer_a)+SHELL_OPERAND_LEVELS*SHELL_OPERAND_BYTES
+    jae .invalid
+    push dx
+    push di
+    push bx
+    mov si, U(var_name)
+    mov di, bp
+    call copy_string
+    mov si, cx
+    call shell_expand_operand
+    jc .restore
+    lea si, [bp+SHELL_OPERAND_TEXT]
+    mov di, U(var_value)
+    call shell_decode_text
+    jc .restore
+    mov si, bp
+    mov di, U(var_name)
+    call copy_string
+    mov byte [U(var_export)], 0
+    call shell_assign_prepared
+    test ax, ax
+    jnz .failed
+    mov si, U(var_value)
+.restore:
+    pop bx
+    pop di
+    pop dx
+    jc .done
+    push bx
+    call shell_expand_value
+    pop bx
+.done:
+    ret
+.failed:
+    stc
+    jmp .restore
+.invalid:
+    stc
+    ret
+
 ; Remove the pattern operand's own quotes. Escape quoted wildcard bytes
 ; so the matcher distinguishes them from active pattern syntax.
 shell_trim_quote:
-    lea si, [bp+SHELL_TRIM_PLAIN]
+    lea si, [bp+SHELL_OPERAND_TEXT]
     lea di, [bp+SHELL_TRIM_PATTERN]
     xor dl, dl
 .next:
@@ -198,4 +255,4 @@ shell_trim_match:
     ret
 
 shell_expand_limit dw 0
-shell_trim_slot dw 0
+shell_operand_slot dw 0

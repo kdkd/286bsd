@@ -1,9 +1,8 @@
 ; Keep the configured search path in this shell's arena.
 %ifdef CF_COMMAND_OVERLAYS
-shell_export_path:
+shell_export_path_value:
 %else
 cmd_export:
-%endif
     cmp word [si], 'PA'
     jne .usage
     cmp word [si+2], 'TH'
@@ -11,6 +10,7 @@ cmd_export:
     cmp byte [si+4], '='
     jne .usage
     add si, 5
+%endif
     mov dx, si
     lea di, [si+EXEC_PATH_BYTES]
     cmp byte [si], 0

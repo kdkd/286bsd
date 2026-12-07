@@ -344,7 +344,7 @@ shell_workspace
     %if U(uniq_previous)+UNIQ_LINE_MAX > U(root_buffer_a)+root_buffer_bytes
         %error uniq line buffer exceeds its workspace
     %endif
-    %if SHELL_TRIM_LEVELS*SHELL_TRIM_BYTES > root_buffer_bytes
+    %if SHELL_OPERAND_LEVELS*SHELL_OPERAND_BYTES > root_buffer_bytes
         %error Shell pattern scratch exceeds the root read buffer
     %endif
     %if U(asm_symbols) < U(root_buffer_a)+512 || U(asm_symbols)+ASM_SYMBOL_COUNT*ASM_SYMBOL_BYTES > U(root_buffer_a)+root_buffer_bytes
