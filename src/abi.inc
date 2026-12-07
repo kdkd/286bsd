@@ -1,4 +1,4 @@
-%define BSD_RELEASE "3.46"
+%define BSD_RELEASE "3.47"
 
 %define SYS_WRITE  0
 %define SYS_READ   1
@@ -32,8 +32,7 @@
     %else
         %define USER_BYTES (59*1024+256)
     %endif
-    %define CF_BOOT_LBA 128
-    %define CF_BOOT_MAX 125
+    %include "cf-boot-defs.inc"
     %define CF_SHELL_NET_EDIT_LBA 254
     %define CF_SHELL_EXTRA_LBA 608
     %define CF_SHELL_AT_EXTRA_LBA 114

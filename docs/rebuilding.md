@@ -258,6 +258,18 @@ The release includes the guest-built `build/PMDEMO.COM` and a bootable
 `make test-native-boot-286` also saves the verified guest-built executable
 as `build/PMDEMO.COM` on the host.
 
+The standalone CF boot sector also builds from canonical source inside
+286BSD. Mount the source volume and export the assembled sector.
+
+```text
+srcmount
+as -I /usr/src/sys/kern -b -o /spool/cfmbr.bin /usr/src/sys/kern/boot-cf.asm
+uuencode /spool/cfmbr.bin CFMBR.BIN
+```
+
+The release includes the guest-built `build/CFMBR.BIN`. It contains the
+boot code and signature. The image builder adds the partition table.
+
 The clock module keeps its 96-byte limit. Its assembler resolves labels
 for `call`, `jmp`, `jz`, and `jnz`. Builds with an embedded shell accept
 up to eight labels.

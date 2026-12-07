@@ -136,11 +136,17 @@ async function buildBootDemos(image) {
     await command('echo $?', '\r\n0\r\n');
     await command(makePort + '/spool/pmboot.bin', 'as: wrote /spool/pmboot.bin');
     await command('echo $?', '\r\n0\r\n');
+    await command('as -I /usr/src/sys/kern -b -o /spool/cfmbr.bin /usr/src/sys/kern/boot-cf.asm',
+      'as: wrote /spool/cfmbr.bin');
+    await command('echo $?', '\r\n0\r\n');
     await command('halt', 'System halted', false);
   });
   const disk = join(images, image);
   const sectorPath = join(staging, 'pmboot.bin');
   run(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'pmdemo.com', join(images, 'PMDEMO.COM')]);
+  const cfBoot = join(images, 'CFMBR.BIN');
+  run(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'cfmbr.bin', cfBoot]);
+  assert.deepEqual(readFileSync(cfBoot), readFileSync('build/cf-mbr.bin'));
   run(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'pmboot.bin', sectorPath]);
   const sector = readFileSync(sectorPath);
   assert.equal(sector.length, sectorBytes);

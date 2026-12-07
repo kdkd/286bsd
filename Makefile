@@ -130,8 +130,8 @@ build/286ATVTCF-SPLIT.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-at-c
 cf-partition: $(CF_COM) $(CF_SHELL)
 	$(NODE) tools/mkbuilddisk.mjs $(CF_LAYOUT) "$(or $(DISK),build/cf-partition.img)" $(CF_COM) $(CF_LISTING) $(CF_SHELL)
 
-build/cf-mbr.bin: src/boot-cf.asm src/abi.inc | build
-	$(NASM) -DCF_ROOT=1 -I src/ -f bin -o $@ $<
+build/cf-mbr.bin: src/boot-cf.asm src/cf-boot-defs.inc | build
+	$(NASM) -I src/ -f bin -o $@ $<
 
 cf-boot: $(CF_COM) $(CF_SHELL) build/cf-mbr.bin
 	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \

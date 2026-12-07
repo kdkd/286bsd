@@ -2,9 +2,15 @@
 cpu 286
 bits 16
 org 0x7c00
-%include "abi.inc"
+%include "cf-boot-defs.inc"
 
 %define COM_SEGMENT 0x1000
+
+%macro fail_unless 1
+    %1 %%ok
+    jmp failed
+%%ok:
+%endmacro
 
     jmp 0:start
 start:
@@ -20,9 +26,9 @@ start:
     push ds
     int 0x13
     pop ds
-    jc failed
-    and cx, 63
-    jz failed
+    fail_unless jnc
+    and cx, byte 63
+    fail_unless jnz
     mov [sectors], cx
     xor ax, ax
     mov al, dh
@@ -30,42 +36,42 @@ start:
     mov [heads], ax
 
     cmp byte [partition+4], 0xda
-    jne failed
-    cmp word [partition+10], 0
-    jne failed
-    cmp word [partition+14], 0
-    jne .partition_ready
+    fail_unless je
+    cmp word [partition+10], byte 0
+    fail_unless je
+    cmp word [partition+14], byte 0
+    jne .part
     cmp word [partition+12], CF_BOOT_LBA
-    jbe failed
-.partition_ready:
+    fail_unless ja
+.part:
     mov si, [partition+8]
     test si, si
-    jz failed
+    fail_unless jnz
     add si, CF_BOOT_LBA
-    jc failed
+    fail_unless jnc
     mov ax, COM_SEGMENT
     mov es, ax
     xor bx, bx
     mov ax, si
-    call read_sector
-    jc failed
+    call read_sec
+    fail_unless jnc
 
     push si
     mov si, boot_magic
     xor di, di
-    mov cx, boot_magic_end-boot_magic
+    mov cx, BOOT_MAGIC_LEN
     repe cmpsb
     pop si
     jne failed
     mov cx, [es:16]
     test cx, cx
     jz failed
-    cmp cx, CF_BOOT_MAX
+    cmp cx, byte CF_BOOT_MAX
     ja failed
     mov ax, si
     add ax, cx
     jc failed
-    cmp word [partition+14], 0
+    cmp word [partition+14], byte 0
     jne .load
     sub ax, [partition+8]
     cmp ax, [partition+12]
@@ -75,7 +81,7 @@ start:
 .next:
     inc si
     mov ax, si
-    call read_sector
+    call read_sec
     jc failed
     add bx, 512
     loop .next
@@ -87,7 +93,7 @@ start:
 .checksum:
     rol ax, 1
     add ax, [es:di]
-    add di, 2
+    add di, byte 2
     loop .checksum
     cmp ax, [es:18]
     jne failed
@@ -119,15 +125,15 @@ failed:
     mov ah, 0x0e
     mov bx, 7
     int 0x10
-    jmp .print
+    jmp short .print
 .halt:
     cli
     hlt
-    jmp .halt
+    jmp short .halt
 
 ; Read a 16-bit LBA using the BIOS geometry and one-sector CHS reads.
 ; Preserving registers and segment selectors keeps the transfer loop local.
-read_sector:
+read_sec:
     pusha
     xor dx, dx
     div word [sectors]
@@ -155,13 +161,13 @@ read_sector:
     stc
     ret
 
-drive db 0
-sectors dw 0
-heads dw 0
-boot_magic db "286BSD-BOOT-v1",0
-boot_magic_end:
-error_message db "286BSD CF boot failed",13,10,0
+drive: db 0
+sectors: dw 0
+heads: dw 0
+boot_magic: db "286BSD-BOOT-v1",0
+BOOT_MAGIC_LEN equ $-boot_magic
+error_message: db "286BSD CF boot failed",13,10,0
 
 times 446-($-$$) db 0
-partition times 4*16 db 0
+partition: times 4*16 db 0
 dw 0xaa55

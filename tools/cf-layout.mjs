@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 
-const abi = readFileSync(new URL('../src/abi.inc', import.meta.url), 'utf8');
+const abi = ['abi.inc', 'cf-boot-defs.inc']
+  .map(name => readFileSync(new URL('../src/' + name, import.meta.url), 'utf8')).join('\n');
 function define(name) {
   const value = Number(abi.match(new RegExp(`^\\s*%define ${name}\\s+(0x[0-9a-f]+|\\d+)$`, 'm'))?.[1]);
   if (!value) throw new Error(`Missing numeric CF definition ${name}`);

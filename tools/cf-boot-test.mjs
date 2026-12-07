@@ -2684,6 +2684,31 @@ async function checkDosAssembler(serial) {
   }
 }
 
+async function checkCfAssembler(serial) {
+  const clean = readFileSync(disk);
+  const sector = await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    await command('as -I /usr/src/sys/kern -b -o /spool/cfmbr.bin /usr/src/sys/kern/boot-cf.asm',
+      'as: wrote /spool/cfmbr.bin');
+    await command('echo $?', '\r\n0\r\n');
+    const output = await command('uuencode /spool/cfmbr.bin CFMBR.BIN', '\r\nend\r\n');
+    return decodeUu(output, 'CFMBR.BIN');
+  });
+  assert.deepEqual(sector, readFileSync('build/cf-mbr.bin'));
+
+  // Use the guest's boot code with the existing partition table.
+  const rebuilt = Buffer.from(clean);
+  sector.copy(rebuilt, 0, 0, 446);
+  writeFileSync(disk, rebuilt);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect('rootfs: CF partition, read-only files loaded on demand');
+    await command('cat /etc/fstab', 'cfroot');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: the native assembler rebuilds the CF boot sector byte for byte and QEMU boots it.');
+}
+
 async function checkAssemblerIncludes(serial) {
   const clean = readFileSync(disk);
   const binary = join(scratch, 'binary piece.bin');
@@ -3918,6 +3943,7 @@ try {
     await checkWideAssembler(serial);
     await checkRawAssembler(serial);
     await checkDosAssembler(serial);
+    await checkCfAssembler(serial);
     await checkAssemblerIncludes(serial);
     await checkV5Executable(serial);
     await checkAssemblerSourceIncludes(serial);
