@@ -1,0 +1,18 @@
+XARGS(1)  286BSD General Commands
+
+     xargs [-0] [-n COUNT] [COMMAND [ARG ...]]
+
+     Read arguments from standard input and run COMMAND with the fixed
+     arguments followed by each batch. Without a command, print the
+     arguments with echo. Empty input runs no commands.
+
+     Spaces, tabs and newlines delimit arguments. Quotes preserve
+     spaces and tabs, and a backslash escapes the next byte outside
+     quotes. Use -0 for NUL-delimited input with no quoting.
+
+     Use -n to limit the number of input arguments per batch. Each
+     invocation has room for eight arguments and 160 bytes total,
+     including the command name and terminating NULs. Commands run
+     with standard input attached to /dev/null.
+
+     COMMAND can name a native executable directly or use PATH.

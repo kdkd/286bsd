@@ -9,9 +9,9 @@ import { makeZStory, storyLine } from './z-story.mjs';
 
 const make = process.env.MAKE || 'make';
 const qemu = process.env.QEMU || 'qemu-system-i386';
-const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'file2c', 'fmt', 'fold', 'jot', 'mktemp', 'printf', 'split'];
+const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'file2c', 'fmt', 'fold', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
 const extraPorts = ['arithmetic', 'comm', 'diff', 'du', 'fortune', 'hd', 'patch', 'pax', 'stat', 'tar', 'unexpand', 'untar', 'uudecode', 'zinfo', 'zrun'];
-const serverPorts = ['arithmetic', 'cron', 'diff', 'du', 'fetch', 'fortune', 'ftp', 'ftpget', 'hd', 'mktemp', 'nc', 'patch', 'printf', 'split', 'syslogd', 'telnet', 'unexpand', 'uudecode', 'zinfo', 'zrun'];
+const serverPorts = ['arithmetic', 'cron', 'diff', 'du', 'fetch', 'fortune', 'ftp', 'ftpget', 'hd', 'mktemp', 'nc', 'patch', 'printf', 'split', 'syslogd', 'telnet', 'unexpand', 'uudecode', 'xargs', 'zinfo', 'zrun'];
 const longFortune = 'At midnight the operator wrote the new kernel to a spare card';
 const binaries = ['286AT.COM', '286BSD.COM', '286ATCF.COM', '286BSDCF.COM',
   '286ATVTCF.COM', '286ATCF-SPLIT.COM', '286BSDCF-SPLIT.COM', '286ATVTCF-SPLIT.COM'];
@@ -162,6 +162,7 @@ try {
     for (const name of serverPorts) await command('which ' + name, '\r\n/spool/bin/' + name + '\r\n');
     await command('echo -n abc | hd -n 2', '|ab|\r\n00000002\r\n');
     await command("printf '%s %04x\\n' ready 0x2a", '\r\nready 002a\r\n');
+    await command("echo alpha beta | xargs -n1 printf '[%s]\\n'", '\r\n[alpha]\r\n[beta]\r\n');
     await command('arithmetic -r 0', 'usage: arithmetic');
     await command('fortune -l', longFortune);
     await command('zrun /spool/midnight.z3', storyLine);

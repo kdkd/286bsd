@@ -853,6 +853,7 @@ async function checkExecl(command) {
 async function checkExecv(command) {
   const parent = '/spool/exec-vector';
   const child = '/spool/exec-vector-child';
+  const custom = '/spool/exec-vector-custom';
   for (const [path, lines] of [
     [parent, [
       'int main(int argc,char **argv){int zero[1]; int cut=argc-3;',
@@ -866,6 +867,17 @@ async function checkExecv(command) {
       'fd=open("vector-data",0); if(fd<0 || getchar()!=89) return 52;',
       'puts("execv replaced process"); return 43;}',
     ]],
+    [custom, [
+      'int launch(char *file){char *argv[9]; char data[8]; int i=1;',
+      'if(sizeof(argv)!=18) return 33;',
+      'for(i=0;i<9;i++) argv[i]="too many";',
+      'if(execv(file,argv)!=-1) return 34;',
+      'memcpy(data,"payload",8); i=1; argv[0]="manual"; argv[i]=data;',
+      'argv[2]=""; argv[3]=0; if(strcmp(argv[i],"payload") || *argv[0]!=109) return 35;',
+      'return execv(file,argv);}',
+      'int main(int argc,char **argv){if(getchar()!=88 || chdir("/tmp")) return 32;',
+      'return launch(argv[1]);}',
+    ]],
   ]) {
     for (const [index, line] of lines.entries()) {
       await command((index ? 'append ' : 'write ') + path + '.c ' + line, prompt);
@@ -877,11 +889,13 @@ async function checkExecv(command) {
     await command(`echo XYZ | ${parent} ${child} ${extra}payload ''`, '\r\nexecv replaced process\r\n');
     await command('echo $?', '\r\n43\r\n');
   }
+  await command(`echo XYZ | ${custom} ${child}`, '\r\nexecv replaced process\r\n');
+  await command('echo $?', '\r\n43\r\n');
   await command('man 3 execv | cat', 'execv - replace a process from an argument vector');
-  for (const path of [parent, child, parent + '.c', child + '.c', '/tmp/vector-data']) {
+  for (const path of [parent, child, custom, parent + '.c', child + '.c', custom + '.c', '/tmp/vector-data']) {
     await command('rm ' + path, prompt);
   }
-  console.log('Passed: execv forwards all or part of argv, preserves cwd and stdin, and returns on failed validation.');
+  console.log('Passed: execv forwards argv or a custom pointer array, preserves cwd and stdin, and rejects invalid vectors.');
 }
 
 async function checkDup(command) {
@@ -2443,6 +2457,32 @@ async function checkNativeSplit(serial) {
   console.log('Passed: native split keeps line endings and a final partial line, handles empty input, and preserves existing pieces.');
 }
 
+async function checkNativeXargs(serial) {
+  const clean = readFileSync(disk);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    for (const name of ['xargs', 'printf']) {
+      await command(`cc -o /spool/${name} /usr/src/ports/extra/${name}.c`, 'cc: wrote /spool/' + name);
+    }
+    await command('export PATH=/spool', prompt);
+    await command('echo alpha beta | xargs -n1', '\r\nalpha\r\nbeta\r\n');
+    await command(`echo 'one "two words" three' | xargs -n1 printf '[%s]\\n'`, '\r\n[one]\r\n[two words]\r\n[three]\r\n');
+    await command("printf '%s\\000' 'a b' c | xargs -0 -n1 /spool/printf '<%s>\\n'", '\r\n<a b>\r\n<c>\r\n');
+    await command('write /spool/xreader.c int main(int argc,char **argv){if(getchar()!=-1)return 44; puts(argv[1]); return 0;}', prompt);
+    await command('cc -o /spool/xreader /spool/xreader.c', 'cc: wrote /spool/xreader');
+    await command('echo alpha beta | xargs -n1 xreader', '\r\nalpha\r\nbeta\r\n');
+    await command('echo $?', '\r\n0\r\n');
+    await command(`echo '"open' | xargs`, 'xargs: invalid input');
+    await command('echo $?', '\r\n1\r\n');
+    await command('echo data | xargs missing', 'xargs: cannot execute command');
+    await command('echo $?', '\r\n127\r\n');
+    await command('man 1 xargs', 'XARGS(1)');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: xargs batches quoted and NUL-delimited arguments, searches PATH, and keeps input private from children.');
+}
+
 async function checkWcOptions(command) {
   await command('echo alpha beta > "/spool/wc one"', prompt);
   await command('echo solo > /spool/wc-two', prompt);
@@ -2730,6 +2770,7 @@ try {
     await checkHexDump(serial);
     await checkNativePrintfCommand(serial);
     await checkNativeSplit(serial);
+    await checkNativeXargs(serial);
     await checkShellRead(serial);
     await checkShellParameters(serial);
     await checkHistory(serial);

@@ -554,7 +554,10 @@ cc_sizeof_value:
     ret
 .array:
     mov ax, ARRAY_LENGTH
-    mov cl, ARRAY_WORDS
+    mov cl, ARRAY_TYPE
+%ifdef CF_COMMAND_OVERLAYS
+    and cl, 1
+%endif
     shl ax, cl
     clc
     ret

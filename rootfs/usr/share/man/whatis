@@ -31,6 +31,7 @@ poll(2) - wait for file descriptor events
 printf(1) - format arguments and binary bytes
 rename(2) - change the name of a regular file
 sh(1) - run shell commands and scripts
+split(1) - divide a file into pieces by byte or line count
 syslogd(1) - receive and record UDP syslog messages
 telnet(1) - connect to a remote Telnet server
 test(1) - evaluate a shell condition
@@ -42,5 +43,6 @@ vi(1) - edit a text file with modal commands
 waitpid(2) - collect a native child process
 wc(1) - count lines, words, and bytes
 whatis(1) - look up a manual page description by exact name
+xargs(1) - construct argument lists and execute commands
 zinfo(1) - inspect and verify a version 3 Z-machine story
 zrun(1) - execute version 3 Z-machine text demonstrations

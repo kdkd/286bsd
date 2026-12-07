@@ -218,6 +218,10 @@ file into pieces named `/spool/part-aa`, `/spool/part-ab`, and so on.
 `split -l 100 FILE PREFIX` divides text by line count. Run `man 1 split`
 for the output limits and standard-input syntax.
 
+Use `printf '%s\000' 'one file' 'two files' | xargs -0 -n1 printf '[%s]\n'`
+to pass filenames containing spaces to a native command. `man 1 xargs`
+describes batching and quoting.
+
 The shell searches `$HOME/bin` after its system commands. With the source
 disk mounted, run the installer from your home directory to compile seven
 ports and call them by name. A full install uses all eight of the account's

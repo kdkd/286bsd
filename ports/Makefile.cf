@@ -1,6 +1,6 @@
 buildworld: /spool/bin/cal /spool/bin/catn textfilters /spool/bin/file2c /spool/bin/fmt /spool/bin/fold /spool/bin/jot scripttools
 textfilters: /spool/bin/colrm /spool/bin/expand
-scripttools: /spool/bin/mktemp /spool/bin/printf /spool/bin/split
+scripttools: /spool/bin/mktemp /spool/bin/printf /spool/bin/split /spool/bin/xargs
 bootsectors: /spool/bootdemo.bin /spool/pmboot.bin
 dosdemo: /spool/pmdemo.com
 /spool/bootdemo.bin: /usr/src/ports/bootdemo.s
@@ -20,3 +20,4 @@ dosdemo: /spool/pmdemo.com
 /spool/bin/mktemp: /usr/src/ports/extra/mktemp.c
 /spool/bin/printf: /usr/src/ports/extra/printf.c
 /spool/bin/split: /usr/src/ports/extra/split.c
+/spool/bin/xargs: /usr/src/ports/extra/xargs.c

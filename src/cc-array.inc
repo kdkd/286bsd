@@ -3,16 +3,17 @@
 %ifdef CF_EXTENDED_IO
     %define CC_ARRAY_COUNT 4
     %define CC_ARRAY_RECORD (CC_IDENT_BYTES+5)
-    %define ARRAY_WORDS byte [bx+CC_IDENT_BYTES]
+    %define ARRAY_TYPE byte [bx+CC_IDENT_BYTES]
     %define ARRAY_LENGTH word [bx+CC_IDENT_BYTES+1]
     %define ARRAY_OFFSET word [bx+CC_IDENT_BYTES+3]
     %define CC_ARRAY_VALUE_ERROR cc_array_value_error
 %else
-    %define ARRAY_WORDS byte [U(cc_array_type)]
+    %define ARRAY_TYPE byte [U(cc_array_type)]
     %define ARRAY_LENGTH word [U(cc_array_size)]
     %define ARRAY_OFFSET word [U(cc_array_disp)]
     %define CC_ARRAY_VALUE_ERROR cc_array_error
 %endif
+%define CC_ARRAY_POINTER 2
 
 cc_declare_array:
     mov byte [U(cc_array_type)], 0
@@ -23,6 +24,11 @@ cc_declare_array:
     jc cc_array_error
     jmp cc_array_declared
 
+%ifdef CF_COMMAND_OVERLAYS
+cc_declare_pointer_array:
+    mov byte [U(cc_array_type)], CC_ARRAY_POINTER+1
+    jmp cc_array_declared
+%endif
 cc_declare_int_array:
     mov byte [U(cc_array_type)], 1
 cc_array_declared:
@@ -64,7 +70,10 @@ cc_array_declared:
     mov ARRAY_LENGTH, ax
     mov cl, [U(cc_array_type)]
 %ifdef CF_EXTENDED_IO
-    mov ARRAY_WORDS, cl
+    mov ARRAY_TYPE, cl
+%ifdef CF_COMMAND_OVERLAYS
+    and cl, 1
+%endif
 %endif
     shl ax, cl
 %ifdef CF_EXTENDED_IO
@@ -129,7 +138,7 @@ cc_array_read:
     mov ax, 0xc689              ; mov si, ax
     stosw
     mov ax, 0x828b              ; mov ax, [bp+si+disp16]
-    cmp ARRAY_WORDS, 0
+    cmp ARRAY_TYPE, 0
     jne .load
     mov ax, 0xc031              ; xor ax, ax
     stosw
@@ -140,7 +149,7 @@ cc_array_read:
 %ifdef CF_COMMAND_OVERLAYS
 .direct:
     mov ax, 0x868b              ; mov ax, [bp+disp16]
-    cmp ARRAY_WORDS, 0
+    cmp ARRAY_TYPE, 0
     jne .direct_load
     mov ax, 0xc031              ; xor ax, ax
     stosw
@@ -177,8 +186,23 @@ cc_array_write:
     mov bx, U(token_equals)
     call cc_token
     jc CC_STORE_ERROR
+%ifdef CF_COMMAND_OVERLAYS
+    pop bx
+    push bx
+    test ARRAY_TYPE, CC_ARRAY_POINTER
+    jz .scalar
+    call cc_pointer_value
+    jc CC_STORE_ERROR
+    call cc_room
+    jc CC_STORE_ERROR
+    mov ax, 0xf089              ; mov ax, si
+    stosw
+    jmp .separator
+.scalar:
+%endif
     call cc_expression
     jc CC_STORE_ERROR
+.separator:
     mov bx, U(token_semi)
     call cc_token
     jc CC_STORE_ERROR
@@ -195,13 +219,23 @@ cc_array_write:
     mov al, 0x5e                ; pop si
     stosb
     mov ax, 0x8288              ; mov [bp+si+disp16], al
-    add al, ARRAY_WORDS         ; opcode 0x89 stores AX
+%ifdef CF_COMMAND_OVERLAYS
+    cmp ARRAY_TYPE, 0
+    je .indexed_store
+    inc ax                     ; opcode 0x89 stores AX
+.indexed_store:
+%else
+    add al, ARRAY_TYPE
+%endif
     stosw
 %ifdef CF_COMMAND_OVERLAYS
     jmp cc_array_displacement
 .direct:
     mov ax, 0x8688              ; mov [bp+disp16], al
-    add al, ARRAY_WORDS
+    cmp ARRAY_TYPE, 0
+    je .direct_store
+    inc ax
+.direct_store:
     stosw
     mov ax, dx
     stosw
@@ -255,7 +289,7 @@ cc_array_index:
     cmp ax, 3
     jne .dynamic
     mov cx, ARRAY_LENGTH
-    mov al, ARRAY_WORDS
+    mov al, ARRAY_TYPE
     push bx
     mov bx, dx
     cmp byte [bx], 0xb8
@@ -284,7 +318,7 @@ cc_array_index:
     stosw
     mov ax, 0x06cd              ; entries outside the array fault this worker
     stosw
-    cmp ARRAY_WORDS, 0
+    cmp ARRAY_TYPE, 0
     je .done
     cmp di, U(literal_buffer)-2
     ja cc_array_error

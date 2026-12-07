@@ -190,6 +190,8 @@ cc_execv_expression:
     mov bx, U(token_comma)
     call cc_token
     jc cc_fd_error
+    cmp byte [U(cc_has_args)], 0
+    je .vector
     push si
     mov bx, U(token_argv)
     call cc_token
@@ -225,6 +227,7 @@ cc_execv_expression:
     jmp cc_inline_call
 .pointer:
     pop si
+.vector:
     call cc_fd_pointer_arg
     jc cc_fd_error
     jmp cc_inline_call
@@ -686,10 +689,19 @@ cc_pointer_value:
     je cc_getopt_load_argument
     test dx, dx
     jnz cc_pointer_operand
+    test ARRAY_TYPE, CC_ARRAY_POINTER
+    jz .array_base
+    call skip_spaces
+    cmp byte [si], '['
+    je .array_pointer
+.array_base:
 %endif
     mov ax, 0xb68d             ; lea si, [bp+disp16]
     jmp .address
 %ifdef CF_COMMAND_OVERLAYS
+.array_pointer:
+    call cc_array_read
+    jmp .result_pointer
 .environment:
     call cc_getenv_expression
     jmp .result_pointer

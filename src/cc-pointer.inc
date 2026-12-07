@@ -15,6 +15,9 @@ cc_declare_char:
 .pointer:
     call cc_identifier
     jc cc_call_error
+    mov bx, U(token_lbracket)
+    call cc_token
+    jnc cc_declare_pointer_array
     call cc_register_local
     jc cc_call_error
     mov dx, 1

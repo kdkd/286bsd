@@ -1,8 +1,8 @@
 %macro overlay_command 3
 %1:
-    mov bl, %2
-    mov dx, U(%3)
-    jmp overlay_execute
+    call overlay_execute
+    db %2
+    dw U(%3)
 %endmacro
 
 overlay_command cmd_cc, 0, overlay_cc
@@ -104,6 +104,10 @@ overlay_command cmd_traceroute, 3, overlay_traceroute
 %endif
 
 overlay_execute:
+    ; The stub's return address points to its selector and entry address.
+    pop bx
+    mov dx, [bx+1]
+    mov bl, [bx]
     xor bh, bh
     sys SYS_SHELL_OVERLAY
     test ax, ax

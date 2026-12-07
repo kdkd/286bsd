@@ -1,4 +1,4 @@
-# 286BSD 2.44
+# 286BSD 2.45
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -562,6 +562,8 @@ For example, `while (*p) putchar(*p++);` prints a string.
 On a disk-loaded build, `execl(path, arg0, ..., 0)` starts a native
 executable in the current process. Use `execv(path, argv)` to forward
 the argument vector, or `execv(path, argv + 1)` to drop its first entry.
+A local array such as `char *arguments[9]` can hold up to eight arguments
+and a null terminator for `execv`.
 Both preserve open descriptors, file positions, the working directory,
 and pending standard input.
 Native C can use `getenv(NAME)` to read a snapshot of exported shell
