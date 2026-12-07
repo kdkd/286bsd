@@ -1407,6 +1407,35 @@ async function checkCompactArgs(serial) {
   console.log('Passed: native C pushes signed byte and word arguments and pushes pointer arguments from SI.');
 }
 
+async function checkSedAddresses(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'sed-lines');
+  const longLine = 'x'.repeat(730) + '\n';
+  writeFileSync(source, 'first\r\n' + longLine + 'third\r\nlast\r\n');
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'sed-lines', source]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command("echo 'a test' | sed 's/a test/a result/'", '\r\na result\r\n');
+    for (const [args, expected] of [
+      ["-n '2,3p' < /spool/sed-lines", longLine + 'third\r\n'],
+      ["'2,3d' /spool/sed-lines", 'first\r\nlast\r\n'],
+      ["-n '$p' /spool/sed-lines", 'last\r\n'],
+    ]) {
+      await command(`sed ${args} > /spool/sed-out`, prompt);
+      await command('echo $?', '\r\n0\r\n');
+      const encoded = await command('uuencode /spool/sed-out SED', '\r\nend\r\n');
+      assert.deepEqual(decodeUu(encoded, 'SED'), Buffer.from(expected));
+    }
+    await command("sed -n '0p' /spool/sed-lines", 'usage: sed');
+    await command('echo $?', '\r\n1\r\n');
+    await command("sed '5,2d' /spool/sed-lines", 'usage: sed');
+    await command('echo $?', '\r\n1\r\n');
+    await command('man 1 sed', 'SED(1)');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: sed prints or deletes addressed CF lines across sectors and accepts quoted substitutions.');
+}
+
 async function checkPreprocessor(serial) {
   const clean = readFileSync(disk);
   const sample = join(scratch, 'preprocess.c');
@@ -3038,6 +3067,7 @@ try {
     await checkCEscapes(serial);
     await checkViYank(serial);
     await checkCompactArgs(serial);
+    await checkSedAddresses(serial);
     await checkPreprocessor(serial);
     await checkMakeSyntax(serial);
     await checkMakeIncludes(serial);

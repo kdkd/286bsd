@@ -62,7 +62,7 @@ cmd_tr:
 tr_native_name db "tr",0
 overlay_command cmd_cut, 2, overlay_cut
 overlay_command cmd_head, 2, overlay_head
-overlay_command cmd_history, 2, overlay_history
+overlay_command cmd_history, 3, overlay_history
 overlay_command cmd_more_interactive, 2, more_interactive
 overlay_command cmd_man, 2, overlay_man
 overlay_command cmd_apropos, 2, overlay_apropos
@@ -112,7 +112,7 @@ overlay_command script_commit_condition, 5, overlay_script_result
 overlay_command script_parse_here, 5, overlay_script_here
 overlay_command make_check_current, 4, overlay_make_current
 overlay_command make_declared_phony, 4, overlay_make_declared_phony
-overlay_command make_load_manifest, 2, overlay_make_load_manifest
+overlay_command make_load_manifest, 3, overlay_make_load_manifest
 overlay_command script_store_args, 5, overlay_script_args
 overlay_command script_parse_command, 5, overlay_script_command
 overlay_command script_check_shebang, 2, overlay_script_shebang

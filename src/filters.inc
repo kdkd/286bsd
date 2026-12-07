@@ -226,6 +226,25 @@ cmd_sort:
     ret
 
 cmd_sed:
+%ifdef CF_COMMAND_OVERLAYS
+    mov byte [U(sed_print_only)], 0
+    cmp word [si], '-n'
+    jne .script
+    cmp byte [si+2], ' '
+    jne .usage
+    add si, 2
+    call skip_spaces
+    inc byte [U(sed_print_only)]
+.script:
+    call shell_path_word
+    jc .usage
+    mov [U(text_input_path)], si
+    mov si, dx
+    cmp byte [U(sed_print_only)], 0
+    jne sed_addressed
+    cmp word [si], 's/'
+    jne sed_addressed
+%else
     cmp word [si], 0x2f73
     jne .usage
     call split_argument
@@ -233,6 +252,7 @@ cmd_sed:
     mov bx, U(pipe_name)
 .parse:
     mov [U(text_input_path)], bx
+%endif
     add si, 2
     mov [U(search_literal)], si
     xor cx, cx
@@ -360,6 +380,93 @@ cmd_sed:
     say sed_usage
     mov ax, 1
     ret
+
+%ifdef CF_COMMAND_OVERLAYS
+sed_addressed:
+    cmp word [si], '$p'
+    jne .numeric
+    cmp byte [si+2], 0
+    jne overlay_sed.usage
+    cmp byte [U(sed_print_only)], 0
+    je overlay_sed.usage
+    mov byte [U(line_mode)], 1
+    mov ax, 1
+    mov si, [U(text_input_path)]
+    jmp display_line_count_ready
+.numeric:
+    call .address
+    jc overlay_sed.usage
+    mov [U(sed_first)], ax
+    cmp byte [si], ','
+    jne .last
+    inc si
+    call .address
+    jc overlay_sed.usage
+    cmp ax, [U(sed_first)]
+    jb overlay_sed.usage
+.last:
+    mov [U(sed_last)], ax
+    mov ax, 'd'
+    cmp byte [U(sed_print_only)], 0
+    je .check
+    mov al, 'p'
+.check:
+    cmp ax, [si]
+    jne overlay_sed.usage
+    mov word [U(sed_line_number)], 0
+    mov word [U(filter_line_handler)], U(sed_addressed_line)
+    mov word [U(filter_line_limit_msg)], U(sed_line_limit)
+    mov si, [U(text_input_path)]
+    call disk_input_operand
+    jmp filter_read_lines
+.address:
+    call skip_spaces
+    cmp word [si], '0x'
+    je .invalid
+    call asm_number
+    jc .done
+    test ax, ax
+    jz .invalid
+.done:
+    ret
+.invalid:
+    stc
+    ret
+
+sed_addressed_line:
+    inc word [U(sed_line_number)]
+    jnz .measure
+    dec word [U(sed_line_number)]
+    jmp .outside
+.measure:
+    mov ax, [U(sed_line_number)]
+    cmp ax, [U(sed_first)]
+    jb .outside
+    cmp ax, [U(sed_last)]
+    ja .outside
+    cmp byte [U(sed_print_only)], 0
+    je .skip
+    mov dx, si
+    call write_span
+    mov ax, [U(sed_line_number)]
+    cmp ax, [U(sed_last)]
+    cmc                         ; Printing can stop at the last selected line.
+    ret
+.outside:
+    cmp byte [U(sed_print_only)], 0
+    jne .skip
+    mov dx, si
+    call write_span
+.skip:
+    clc
+    ret
+
+sed_print_only db 0
+sed_first dw 0
+sed_last dw 0
+sed_line_number dw 0
+sed_line_limit db "sed: input line too long",13,10,0
+%endif
 
 cmd_tr:
 %ifdef CF_COMMAND_OVERLAYS
@@ -782,7 +889,11 @@ filter_stream:
 %endif
 
 sort_limit db "sort: more than 96 input lines",13,10,0
-sed_usage db "usage: sed s/OLD/NEW/[g] [FILE]",13,10,0
+sed_usage db "usage: sed s/OLD/NEW/[g] [FILE]",13,10
+%ifdef CF_COMMAND_OVERLAYS
+          db "       sed -n N[,M]p [FILE] or sed N[,M]d [FILE]",13,10
+%endif
+          db 0
 tr_usage db "usage: tr SET1 SET2 [FILE]",13,10,0
 cut_usage db "usage: cut -c FIRST[-LAST] [FILE]",13,10
 %ifdef CF_COMMAND_OVERLAYS

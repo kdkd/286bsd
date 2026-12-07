@@ -63,13 +63,11 @@ shell_filter_overlay:
 pager_data
 %include "manual.inc"
 manual_data
-%include "history-command.inc"
 %include "tail-follow.inc"
 %include "grep.inc"
 %include "regex.inc"
 %include "cmp.inc"
 %include "binary-tools.inc"
-%include "make-normalize.inc"
 %include "script-shebang.inc"
 %include "uuencode.inc"
 %define cmd_rm overlay_rm
@@ -142,6 +140,8 @@ shell_admin_overlay:
 %include "wc.inc"
 %include "top-user.inc"
 %include "make-recipe.inc"
+%include "make-normalize.inc"
+%include "history-command.inc"
 %include "tee.inc"
 %include "stty.inc"
 %include "storage-user.inc"

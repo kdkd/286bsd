@@ -1,4 +1,4 @@
-# 286BSD 2.54
+# 286BSD 2.55
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -336,7 +336,9 @@ ASCII bracket ranges and negation, and backslash escapes. Patterns can
 use up to 64 matcher states, 12 bracket classes, and eight nested groups.
 Counted repetitions, backreferences, and named character classes are
 unsupported. [Extended regular expressions](https://man7.org/linux/man-pages/man7/regex.7.html)
-`sed` supports `s/old/new/[g]`. On the disk-loaded shell, `cut -c FIRST[-LAST]`
+`sed` supports `s/old/new/[g]`. On the disk-loaded shell, use
+`sed -n '2,5p'` to print lines 2 through 5 and `sed '2,5d'` to omit them.
+Use `sed -n '$p'` for the last line. `cut -c FIRST[-LAST]`
 accepts column numbers through 65,535. Use `cut -d ':' -f 2-3` to select
 fields separated by colons. Field mode uses tabs by default and accepts
 `-s` to skip lines without a delimiter.
