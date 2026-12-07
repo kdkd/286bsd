@@ -1,6 +1,6 @@
 ; A primary ATA master can host DOS and a separate 286BSD volume.
 ; Read the MBR and require a marked, inactive type 0xda primary partition.
-%if (CF_VOLUME_SECTORS | CF_SPOOL_V1_SECTORS | CF_SPOOL_SECTORS | CF_SPOOL_SOURCE_SECTORS | CF_SPOOL_WIDE_SECTORS) & 255
+%if (CF_VOLUME_SECTORS | CF_SPOOL_V1_SECTORS | CF_SPOOL_SECTORS | CF_SPOOL_SOURCE_SECTORS | CF_SPOOL_WIDE_SECTORS | CF_SPOOL_MAX_SECTORS) & 255
     %error CF partition thresholds must be multiples of 256 sectors
 %endif
 cf_root_boot:
@@ -36,12 +36,21 @@ cf_root_boot:
     cmp byte [di], 0
     jne .missing
     xor cx, cx
+%ifdef CF_COMMAND_OVERLAYS
+    mov ch, CF_SPOOL_MAX_SECTORS/256
+%else
     mov ch, CF_SPOOL_WIDE_SECTORS/256
+%endif
     cmp word [di+14], 0
     jne .size_ok
     mov al, [di+13]
     cmp al, ch
     jae .size_ok
+%ifdef CF_COMMAND_OVERLAYS
+    mov ch, CF_SPOOL_WIDE_SECTORS/256
+    cmp al, ch
+    jae .size_ok
+%endif
     mov ch, CF_SPOOL_SOURCE_SECTORS/256
     cmp al, ch
     jae .size_ok

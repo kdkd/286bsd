@@ -1375,7 +1375,11 @@ vfs_read_span:
     cmp ax, VFS_SPOOL
     jne .sector_bound
 .wide_bound:
+%ifdef CF_COMMAND_OVERLAYS
+    mov bx, CF_SPOOL_MAX_SECTORS
+%else
     mov bx, CF_SPOOL_WIDE_SECTORS
+%endif
 %if !CF_ROOT_EXTRA
     jmp .sector_bound
 .root_bound:

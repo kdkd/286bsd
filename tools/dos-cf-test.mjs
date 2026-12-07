@@ -133,15 +133,17 @@ function fragmentImage() {
   const shortName = imageName.replace('.', '  ');
   while (entry < data && bytes.toString('ascii', entry, entry + 11) !== shortName) entry += 32;
   assert.ok(entry < data, 'Missing ' + imageName + ' directory entry');
+  const imageBytes = bytes.readUInt32LE(entry + 28);
+  assert.equal(imageBytes, readFileSync(image).length);
   let cluster = bytes.readUInt16LE(entry + 26);
   const chain = [];
   while (cluster > 1 && cluster < 0xfff0) {
     chain.push(cluster);
     cluster = link(cluster);
-    assert.ok(chain.length <= 12288 / clusterSectors, 'Cyclic fixture image chain');
+    assert.ok(chain.length <= imageBytes / clusterBytes, 'Cyclic fixture image chain');
   }
   assert.ok(cluster >= 0xfff8);
-  assert.equal(chain.length * clusterBytes, readFileSync(image).length);
+  assert.equal(chain.length * clusterBytes, imageBytes);
   let free = Math.floor((bytes.length - data) / clusterBytes) + 1;
   const shellIndex = Math.floor((shellLba + 8) / clusterSectors);
   const spoolIndices = new Set();

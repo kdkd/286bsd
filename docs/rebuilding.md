@@ -294,6 +294,9 @@ port accepts a numeric month and a four-digit Gregorian year from 1800.
 `seek=BLOCKS` to position the output and `conv=notrunc` to keep
 bytes outside the written region. Omit a filename or use `-` for
 the corresponding standard stream.
+On the embedded CF shell, compile `/usr/src/ports/extra/dd.c` for
+`if`, `of`, `bs`, and `count`. The disk-loaded build recipe uses
+`dd-cf.c`, which also supports `skip`, `seek`, and `conv=notrunc`.
 On the disk-loaded shell, build `comm`, `pax`, `stat`, `tar`, or `untar` with
 `make -f /usr/src/ports/extra/Makefile.cf /spool/bin/comm`, substituting the
 target pathname. All five are installed on the workstation image. `comm` compares

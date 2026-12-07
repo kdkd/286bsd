@@ -1321,6 +1321,13 @@ async function checkSourceExtents(command) {
         matches: ({ lba, position, size }) => lba * sectorBytes + position + size > volumeSectors * sectorBytes,
       });
     }
+    if (wide && partitionSectors > wideVolumeSectors) {
+      targets.push({
+        name: 'source files beyond the original wide partition limit',
+        optional: true,
+        matches: ({ lba, position, size }) => lba * sectorBytes + position + size > wideVolumeSectors * sectorBytes,
+      });
+    }
   }
   if (image[header + 26] & 16) {
     targets.push({
@@ -4278,7 +4285,8 @@ try {
       await command('cd /root', prompt);
       console.log('Passed: implicit and explicit make read a manifest longer than one CF sector.');
     }
-    await command('cc -o /spool/dd /usr/src/ports/extra/dd.c', 'cc: wrote /spool/dd');
+    const ddSource = shell ? 'dd-cf.c' : 'dd.c';
+    await command('cc -o /spool/dd /usr/src/ports/extra/' + ddSource, 'cc: wrote /spool/dd');
     await command('/spool/dd if=/spool/guest.bin of=/spool/dd.bin bs=317 count=5', prompt);
     await command('echo $?', '\r\n0\r\n');
     const copied = await command('uuencode /spool/dd.bin DD.BIN', '\r\nend\r\n');
@@ -4292,15 +4300,16 @@ try {
     await command('wc -c /spool/dd.bin', '1585 /spool/dd.bin');
     await command('/spool/dd if=/spool/guest.bin of=/spool/dd.bin count=0', prompt);
     await command('wc -c /spool/dd.bin', '0 /spool/dd.bin');
-    await command('echo -n ABCDEF > /spool/dd.bin', prompt);
-    await command('echo -n xy | /spool/dd of=/spool/dd.bin bs=2 seek=1 conv=notrunc', prompt);
-    await command('cat /spool/dd.bin', '\r\nABxyEF' + prompt);
-    await command('echo -n uv | /spool/dd of=/spool/dd.bin bs=2 seek=1', prompt);
-    await command('cat /spool/dd.bin', '\r\nABuv' + prompt);
-    await command('echo -n Z | /spool/dd of=/spool/dd.bin bs=1 seek=8 conv=notrunc', prompt);
-    const extended = await command('uuencode /spool/dd.bin DD-SEEK', '\r\nend\r\n');
-    assert.deepEqual(decodeUu(extended, 'DD-SEEK'), Buffer.from('ABuv\0\0\0\0Z'));
     if (shell) {
+      await command('echo -n ABCDEF > /spool/dd.bin', prompt);
+      await command('echo -n xy | /spool/dd of=/spool/dd.bin bs=2 seek=1 conv=notrunc', prompt);
+      await command('cat /spool/dd.bin', '\r\nABxyEF' + prompt);
+      await command('echo -n uv | /spool/dd of=/spool/dd.bin bs=2 seek=1', prompt);
+      await command('cat /spool/dd.bin', '\r\nABuv' + prompt);
+      await command('echo -n Z | /spool/dd of=/spool/dd.bin bs=1 seek=8 conv=notrunc', prompt);
+      const extended = await command('uuencode /spool/dd.bin DD-SEEK', '\r\nend\r\n');
+      assert.deepEqual(decodeUu(extended, 'DD-SEEK'), Buffer.from('ABuv\0\0\0\0Z'));
+      console.log('Passed: dd seek preserves preceding bytes, truncates or preserves the tail, and fills holes with zeros.');
       await command(`echo alpha | tee '/spool/tee test' | grep alpha`, '\r\nalpha\r\n');
       await command('cat /spool/tee test', '\r\nalpha\r\n');
       const buffer = '/spool/dd if=/spool/guest.bin bs=350 count=2';
@@ -4315,7 +4324,6 @@ try {
     await command('rm /spool/dd.bin', prompt);
     await command('rm /spool/dd', prompt);
     console.log('Passed: native dd copies exact binary blocks, works in a pipe, and validates counts.');
-    console.log('Passed: dd seek preserves preceding bytes, truncates or preserves the tail, and fills holes with zeros.');
     await command('cc /usr/src/usr.bin/fdcp/fdcp.c', 'bytes of 80286 code');
     await command('./a.out /etc/passwd /spool/passwd', prompt);
     await command('echo $?', '\r\n0\r\n');
@@ -4653,6 +4661,7 @@ try {
   const bytes = readFileSync(disk);
   const partitionLba = bytes.readUInt32LE(454);
   if (wide) {
+    const partitionSectors = bytes.readUInt32LE(458);
     const bankA = (partitionLba + spoolLba + (wideGroupCount - 1) * groupSectors) * sectorBytes;
     const bankB = bankA + sectorBytes;
     const generationA = bytes.readUInt16LE(bankA + generationOffset);
@@ -4670,6 +4679,13 @@ try {
     });
     bytes[latest] ^= 1;
     console.log('Passed: the host and kernel fall back to the older directory in the last spool group.');
+    bytes.writeUInt32LE(wideVolumeSectors, 458);
+    writeFileSync(disk, bytes);
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect('rootfs: CF partition, read-only files loaded on demand');
+      await command('cat /spool/renamed-high/payload', '\r\nlast sector range\r\n');
+    });
+    console.log('Passed: the kernel keeps the wide spool accessible with the original 6 MiB partition size.');
     bytes.writeUInt32LE(volumeSectors, 458);
     writeFileSync(disk, bytes);
     const truncated = spawnSync(process.execPath, ['tools/cfspool.mjs', 'ls', disk]);
@@ -4679,7 +4695,7 @@ try {
       await expect('rootfs: CF partition, read-only files loaded on demand');
       await command('cat /spool/renamed-high/payload', 'No such file');
     });
-    bytes.writeUInt32LE(wideVolumeSectors, 458);
+    bytes.writeUInt32LE(partitionSectors, 458);
     console.log('Passed: the host and kernel reject the wide spool when the partition is declared too small.');
   }
   if (shell) {

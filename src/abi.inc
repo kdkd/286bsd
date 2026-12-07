@@ -1,4 +1,4 @@
-%define BSD_RELEASE "3.19"
+%define BSD_RELEASE "3.20"
 
 %define SYS_WRITE  0
 %define SYS_READ   1
@@ -65,6 +65,7 @@
     %define CF_SPOOL_SECTORS 8192
     %define CF_SPOOL_SOURCE_SECTORS 10240
     %define CF_SPOOL_WIDE_SECTORS 12288
+    %define CF_SPOOL_MAX_SECTORS 16384
 %else
     %define USER_BYTES (63*1024)
     %define WORKER_BANKS (PROC_COUNT-TTY_COUNT)

@@ -104,9 +104,10 @@ Directories use one slot each. The shell supports `mkdir`, `cd`, `ls`,
 Use `cfspool` with a relative path such as `notes/today.txt` to transfer
 a file in a subdirectory. Earlier images use their flat directory format.
 Build with `CF_WIDE=1` for 112 slots with subdirectories. Every file can
-still hold 32,767 bytes. The wide image uses a 6 MiB partition, or a 7 MiB
-whole disk with `make cf-boot`. This format needs the current kernel and
-`cfspool` tool. The kernel still mounts existing smaller spool volumes.
+still hold 32,767 bytes. Wide disk-loaded images use an 8 MiB partition,
+or a 9 MiB whole disk with `make cf-boot`. The added space holds the
+mounted source tree. Embedded builds still use 6 MiB wide partitions,
+which the disk-loaded kernel can also mount.
 
 With the guest stopped, `cfspool` can list, import, and export files in a
 raw partition or whole-disk image. Import uses a new spool name and export

@@ -4,7 +4,7 @@ all: buildworld /spool/bin/comm /spool/bin/diff /spool/bin/du /spool/bin/patch /
 server: /spool/bin/cron /spool/bin/dd /spool/bin/diff /spool/bin/du /spool/bin/patch /spool/bin/syslogd texttools network
 network: /spool/bin/fetch /spool/bin/ftpget /spool/bin/nc /spool/bin/telnet
 texttools: /spool/bin/hd /spool/bin/tput /spool/bin/unexpand /spool/bin/uudecode /spool/bin/yes
-/spool/bin/dd: $(PORT_SRC)/dd.c
+/spool/bin/dd: $(PORT_SRC)/dd-cf.c
 /spool/bin/comm: $(PORT_SRC)/comm.c
 /spool/bin/cron: $(PORT_SRC)/cron.c
 /spool/bin/diff: $(PORT_SRC)/diff.c

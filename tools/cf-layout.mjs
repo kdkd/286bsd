@@ -54,6 +54,7 @@ export const legacySectors = define('CF_SPOOL_V1_SECTORS');
 export const volumeSectors = define('CF_SPOOL_SECTORS');
 export const sourceVolumeSectors = define('CF_SPOOL_SOURCE_SECTORS');
 export const wideVolumeSectors = define('CF_SPOOL_WIDE_SECTORS');
+export const maxVolumeSectors = define('CF_SPOOL_MAX_SECTORS');
 export const groupCount = define('SPOOL_GROUPS');
 export const wideGroupCount = define('SPOOL_WIDE_GROUPS');
 export const groupFiles = define('SPOOL_GROUP_FILES');
@@ -84,6 +85,7 @@ if ((groupFiles + 1) * recordBytes !== sectorBytes ||
     spoolLba + groupSectors > legacySectors ||
     spoolLba + groupCount * groupSectors > volumeSectors ||
     sourceVolumeSectors <= volumeSectors || sourceVolumeSectors >= wideVolumeSectors ||
+    wideVolumeSectors >= maxVolumeSectors || maxVolumeSectors > 0x8000 ||
     spoolLba + wideGroupCount * groupSectors > wideVolumeSectors ||
     wideGroupCount * (groupFiles + 1) - 1 > parentSlotMask) {
   throw new Error('Invalid CF spool layout');

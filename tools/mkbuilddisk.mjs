@@ -5,7 +5,7 @@ import {
   bootLba, bootMagic, bootMax, checksumOffset, checksumWords, generationOffset,
   groupCount, groupSectors, rootLba, rootSourceLba, sectorBytes, spoolDirectoryMagic, spoolLba,
   shellBinary, shellEnd, shellLba, shellMagic, spoolMagic, spoolWideMagic, volumeSectors, sourceVolumeSectors,
-  wideGroupCount, wideVolumeSectors,
+  wideGroupCount, wideVolumeSectors, maxVolumeSectors,
 } from './cf-layout.mjs';
 
 const args = process.argv.slice(2);
@@ -232,7 +232,8 @@ if (companion) {
     throw new Error('CF root data overlaps the bootstrap records');
   }
   const shell = shellPath ? readShellTemplate(shellPath) : null;
-  const partitionSectors = cfWide ? wideVolumeSectors : sourceVolumeSectors;
+  let partitionSectors = sourceVolumeSectors;
+  if (cfWide) partitionSectors = shell ? maxVolumeSectors : wideVolumeSectors;
   execFileSync(process.execPath, [new URL('mkswap.mjs', import.meta.url).pathname, output]);
   const fd = openSync(output, 'r+');
   try {

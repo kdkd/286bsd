@@ -396,7 +396,7 @@ try {
         await command('od -t x2 /dos/BIG.BIN', 'usage: od');
         await command('echo $?', '\r\n2\r\n');
         console.log('Passed: od reads exact FAT16 bytes across sectors and prints unsigned bytes from a pipe.');
-        await command('cc -o /spool/dd /usr/src/ports/extra/dd.c', 'cc: wrote /spool/dd');
+        await command('cc -o /spool/dd /usr/src/ports/extra/dd-cf.c', 'cc: wrote /spool/dd');
         const from = 129 * 512;
         const digest = createHash('md5').update(large.subarray(from, from + 1024)).digest('hex');
         await command('/spool/dd if=/dos/BIG.BIN bs=512 skip=129 count=2 | md5', '\r\n' + digest + '\r\n');

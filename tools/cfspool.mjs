@@ -7,7 +7,7 @@ import {
   moveChecksumOffset, moveLba, moveMagic, parentIdOffset, parentSlotMask, parentSlotOffset,
   sectorBytes, spoolDirectoryMagic,
   spoolLba, spoolMagic, spoolWideMagic, volumeMagic, volumeSectors,
-  wideGroupCount, wideVolumeSectors,
+  wideGroupCount, wideVolumeSectors, maxVolumeSectors,
 } from './cf-layout.mjs';
 
 const spoolFormats = [spoolMagic, spoolDirectoryMagic, spoolWideMagic];
@@ -47,10 +47,10 @@ function findVolume(fd, sectors) {
   const volume = matches[0];
   if (matches.length !== 1 || volume.flag || !volume.start ||
       volume.start + volume.length > sectors ||
-      volume.start + Math.min(volume.length, wideVolumeSectors) > 0x10000000) {
+      volume.start + Math.min(volume.length, maxVolumeSectors) > 0x10000000) {
     throw new Error('Expected one inactive 286BSD primary partition inside the image');
   }
-  const end = volume.start + Math.min(volume.length, wideVolumeSectors);
+  const end = volume.start + Math.min(volume.length, maxVolumeSectors);
   if (entries.some((entry) => entry !== volume && entry.type &&
       entry.start < end && entry.start + entry.length > volume.start)) {
     throw new Error('The 286BSD primary partition overlaps another partition');
