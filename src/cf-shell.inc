@@ -94,6 +94,14 @@ cf_shell_magic_end:
     %error Invalid AT compiler library overlay extent
 %endif
 %else
+%if shell_editor_overlay_lba != CF_SHELL_NET_EDIT_LBA || shell_editor_overlay_lba < CF_BOOT_LBA+1+CF_BOOT_MAX || shell_editor_overlay_lba+shell_editor_overlay_sectors > CF_SHELL_NET_AS_LBA
+    %error Invalid server editor overlay extent
+%endif
+%ifdef CF_VT_SWAP
+%if shell_editor_overlay_lba < CF_VT_SWAP_LBA+(TTY_COUNT-1)*CF_VT_SWAP_SECTORS
+    %error The server editor overlay overlaps console swap
+%endif
+%endif
 %if shell_assembler_overlay_lba != CF_SHELL_NET_AS_LBA || shell_assembler_overlay_lba < CF_BOOT_LBA+1+CF_BOOT_MAX || shell_assembler_overlay_lba+shell_assembler_overlay_sectors > CF_SHELL_LANGUAGE_LBA
     %error Invalid server assembler overlay extent
 %endif

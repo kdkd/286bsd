@@ -2,6 +2,7 @@
 cmd_vi:
     mov byte [U(vi_mode)], 1
     mov byte [U(vi_pending)], 0
+    mov byte [U(vi_backwards)], 0
     jmp edit_open_command
 
 vi_usage_message:
@@ -55,6 +56,10 @@ vi_commands:
     dw U(vi_home)
     db '$'
     dw U(vi_end)
+    db '^'
+    dw U(vi_first_nonblank)
+    db 'G'
+    dw U(vi_last_line)
     db KEY_END
     dw U(vi_end)
     db 'i'
@@ -75,13 +80,21 @@ vi_commands:
     dw U(edit_undo)
     db '/'
     dw U(vi_search)
+    db '?'
+    dw U(vi_search_backward)
     db 'n'
-    dw U(edit_find_next)
+    dw U(vi_find_again)
+    db 'N'
+    dw U(vi_find_reverse)
     db ':'
     dw U(vi_command_line)
     db KEY_PAGE_UP
     dw U(edit_page_up)
     db KEY_PAGE_DOWN
+    dw U(edit_page_down)
+    db 2
+    dw U(edit_page_up)
+    db 6
     dw U(edit_page_down)
     db 0
 
@@ -108,6 +121,38 @@ vi_end:
 vi_move:
     mov word [U(edit_goal)], -1
     jmp edit_wait.move
+
+vi_last_line:
+    mov bx, U(ed_buffer)
+    add bx, [U(ed_size)]
+    cmp bx, U(ed_buffer)
+    je vi_move
+    cmp byte [bx-1], 10
+    jne .start
+    dec bx
+.start:
+    mov dx, bx
+.previous:
+    cmp bx, U(ed_buffer)
+    je vi_skip_indent
+    cmp byte [bx-1], 10
+    je vi_skip_indent
+    dec bx
+    jmp .previous
+
+vi_first_nonblank:
+    mov bx, [U(edit_start)]
+    mov dx, [U(edit_end)]
+vi_skip_indent:
+    cmp bx, dx
+    jae vi_move
+    cmp byte [bx], ' '
+    je .skip
+    cmp byte [bx], 9
+    jne vi_move
+.skip:
+    inc bx
+    jmp vi_skip_indent
 
 vi_clamp_cursor:
     cmp byte [U(vi_mode)], 1
@@ -177,10 +222,31 @@ vi_delete_line:
     jmp edit_remove
 
 vi_search:
+    xor bx, bx
     mov ax, U(vi_search_label)
-    mov dx, U(edit_find_commit)
+    jmp vi_find_prompt
+vi_search_backward:
+    mov bl, 1
+    mov ax, U(vi_search_reverse_label)
+vi_find_prompt:
+    mov [U(vi_search_request)], bl
+    mov dx, U(vi_find_commit)
     mov cx, U(edit_refresh)
     jmp edit_query
+
+vi_find_commit:
+    call edit_find_store
+    jc edit_refresh
+    mov al, [U(vi_search_request)]
+    mov [U(vi_backwards)], al
+vi_find_again:
+    cmp byte [U(vi_backwards)], 0
+    je edit_find_next
+    jmp edit_find_previous
+vi_find_reverse:
+    cmp byte [U(vi_backwards)], 0
+    je edit_find_previous
+    jmp edit_find_next
 
 vi_command_line:
     mov ax, U(vi_command_label)
@@ -227,10 +293,13 @@ vi_command_run:
 
 vi_mode db 0
 vi_pending db 0
+vi_backwards db 0
+vi_search_request db 0
 vi_usage db "usage: vi FILE",13,10,0
 vi_normal_keys db "Normal  i Insert  :w Save  :q Quit",0
 vi_insert_keys db "Insert  Esc Normal",0
 vi_command_label db ":",0
 vi_search_label db "/",0
+vi_search_reverse_label db "?",0
 vi_unsaved db "Unsaved changes  :wq Save  :q! Discard",0
 vi_bad_command db "Unknown command",0

@@ -22,6 +22,7 @@ const oldShellAtExtraLba = 625;
 const atAssemblerLba = define('CF_SHELL_AT_AS_LBA');
 const atLibraryLba = define('CF_SHELL_AT_CC_LIBRARY_LBA');
 const oldAtLibraryLbas = [892, 894];
+const netEditorLba = define('CF_SHELL_NET_EDIT_LBA');
 const netAssemblerLba = define('CF_SHELL_NET_AS_LBA');
 export const shellLba = define('CF_SHELL_LBA');
 export const shellEnd = define('CF_SHELL_END');
@@ -60,7 +61,7 @@ if ((groupFiles + 1) * recordBytes !== sectorBytes ||
     mtimeOffset + 4 * groupFiles > recordBytes ||
     moveLba < logLbaB + 1 + Math.ceil(logPayloadBytes / sectorBytes) ||
     moveLba + 3 > rootLba ||
-    netAssemblerLba < bootLba + 1 + bootMax || netAssemblerLba >= shellExtraLba ||
+    netEditorLba < bootLba + 1 + bootMax || netEditorLba >= netAssemblerLba || netAssemblerLba >= shellExtraLba ||
     shellExtraLba < bootLba + 1 + bootMax || shellExtraLba >= shellLba ||
     shellAtExtraLba < bootLba + 1 + bootMax || shellAtExtraLba >= shellLba ||
     atAssemblerLba < moveLba + 3 || atAssemblerLba >= rootLba ||
@@ -146,6 +147,10 @@ export function shellBinary(image) {
         !labels.includes('shell_language_overlay'))) {
       throw new Error('Invalid shell language extent');
     }
+    const editorExtra = values.get('shell_editor_extra_lba');
+    if (editorExtra !== undefined && (editorExtra !== netEditorLba || extra !== shellExtraLba)) {
+      throw new Error('Invalid server editor extent');
+    }
     const assemblerExtra = values.get('shell_assembler_extra_lba');
     const libraryExtra = values.get('shell_cc_library_extra_lba');
     if (libraryExtra !== undefined && (![atLibraryLba, ...oldAtLibraryLbas].includes(libraryExtra) ||
@@ -174,7 +179,10 @@ export function shellBinary(image) {
         (label === 'shell_language_overlay' || label === 'shell_cc_library_overlay');
       const assembler = label === 'shell_assembler_overlay' && assemblerExtra !== undefined;
       let lba = diskEnd;
-      if (assembler) {
+      if (label === 'shell_editor_overlay' && editorExtra !== undefined) {
+        lba = editorExtra;
+        if (lba + count > netAssemblerLba) throw new Error('Invalid server editor extent');
+      } else if (assembler) {
         lba = assemblerExtra;
         if (lba + count > assemblerEnd) throw new Error('Invalid relocated assembler extent');
       } else if (label === 'shell_cc_library_overlay' && libraryExtra !== undefined) {

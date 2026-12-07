@@ -356,16 +356,26 @@ edit_query:
     jmp [U(edit_query_cancel)]
 
 edit_find_commit:
+    call edit_find_store
+    jc edit_refresh
+    jmp edit_find_next
+
+edit_find_store:
     jcxz .previous
     mov [U(edit_find_length)], cx
     mov si, U(ed_chunk)
     mov di, U(edit_find_pattern)
     rep movsb
 .previous:
-    cmp word [U(edit_find_length)], 0
-    je edit_refresh
+    cmp word [U(edit_find_length)], 1
+    ret
 
 edit_find_next:
+    mov ax, 1
+    jmp edit_find_direction
+edit_find_previous:
+    mov ax, -1
+edit_find_direction:
     mov bp, [U(edit_find_length)]
     test bp, bp
     jz edit_find_prompt
@@ -377,10 +387,21 @@ edit_find_next:
     inc cx
     mov bx, [U(edit_position)]
 .scan:
+    test ax, ax
+    js .backward
     inc bx
     cmp bx, dx
     jbe .compare
     mov bx, U(ed_buffer)
+    jmp .compare
+.backward:
+    cmp bx, U(ed_buffer)
+    jbe .wrap_backward
+    dec bx
+    cmp bx, dx
+    jbe .compare
+.wrap_backward:
+    mov bx, dx
 .compare:
     push cx
     mov cx, bp

@@ -99,6 +99,8 @@ many of the imported manuals, and selected original FreeBSD sources, including
 the ports and fewer reference files. Rename it to `286TREE.NSK` in DOS.
 The secondary IDE source disk carries the complete NASM source and all imports.
 Kernel sources and port Makefiles retain their checkout bytes, including Unix line endings.
+Packed CF source trees can use the complete sectors after the bootstrap
+records. The kernel checks the bootstrap header before reading that area.
 
 ## Assemble native programs and boot sectors
 

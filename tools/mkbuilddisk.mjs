@@ -252,11 +252,15 @@ if (companion) {
       }
       writeSync(fd, root, 0, root.length, rootLba * sectorBytes);
     }
-    if (packed.length > (sourceExtraLba - bootstrapLba) * sectorBytes) {
+    const bootstrapEnd = bootstrapLba + Math.ceil(packed.length / sectorBytes);
+    if (bootstrapEnd > sourceExtraLba) {
       throw new Error('Bootstrap records overlap the extended source data area');
     }
     writeSync(fd, packed, 0, packed.length, bootstrapLba * sectorBytes);
-    writeSourceTree(fd, { afterRoot: Math.max(rootSourceLba, rootEnd) });
+    writeSourceTree(fd, {
+      afterRoot: Math.max(rootSourceLba, rootEnd),
+      extraStart: root ? bootstrapEnd : sourceExtraLba,
+    });
     if (root) {
       const directory = Buffer.alloc(sectorBytes);
       const magic = cfWide ? spoolWideMagic : cfDirectories ? spoolDirectoryMagic : spoolMagic;
@@ -289,7 +293,9 @@ function readShellTemplate(path) {
   return { template, overlays };
 }
 
-function writeSourceTree(fd, { forDos = false, compact = false, afterRoot = rootSourceLba } = {}) {
+function writeSourceTree(fd, {
+  forDos = false, compact = false, afterRoot = rootSourceLba, extraStart = sourceExtraLba,
+} = {}) {
   const records = [];
   function file(local, guest) {
     const bytes = readFileSync(local);
@@ -371,7 +377,7 @@ function writeSourceTree(fd, { forDos = false, compact = false, afterRoot = root
   if (!forDos) {
     const tail = spoolLba + (cfWide ? wideGroupCount : groupCount) * groupSectors;
     regions.push(
-      { next: sourceExtraLba * sectorBytes, limit: sourceLba * sectorBytes, flag: 2 },
+      { next: extraStart * sectorBytes, limit: sourceLba * sectorBytes, flag: 2 },
       { next: tail * sectorBytes, limit: tailLimit * sectorBytes, flag: 4 },
     );
     if (packed) regions.push({ next: afterRoot * sectorBytes, limit: bootstrapLba * sectorBytes, flag: 16 });

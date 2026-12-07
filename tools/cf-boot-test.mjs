@@ -1111,6 +1111,8 @@ async function checkSourceExtents(command) {
   const packed = image[header + 14] === 0x32;
   const rootSectors = execFileSync(process.execPath, ['tools/rootfs.mjs', '--disk']).length / sectorBytes;
   const afterRoot = Math.max(rootSourceLba, rootLba + rootSectors);
+  const bootstrapLength = image.readUInt16LE((partitionStart + 1024) * sectorBytes + 16);
+  const afterBootstrap = 1024 + Math.ceil(bootstrapLength / sectorBytes);
   const firstTail = spoolLba + (wide ? wideGroupCount : groupCount) * groupSectors;
   const count = image.readUInt16LE(header + 20);
   const targets = [];
@@ -1127,6 +1129,12 @@ async function checkSourceExtents(command) {
     });
   }
   if (packed) {
+    if ((image[header + 26] & 2) && afterBootstrap < 1152) {
+      targets.push({
+        name: 'source files in unused sectors after the bootstrap records',
+        matches: ({ lba }) => lba >= afterBootstrap && lba < 1152,
+      });
+    }
     targets.push({
       name: 'unaligned source files spanning sectors',
       matches: ({ position, size }) => position !== 0 && size > sectorBytes,
@@ -1143,6 +1151,7 @@ async function checkSourceExtents(command) {
     if (!size) continue;
     const end = lba + Math.ceil((position + size) / sectorBytes);
     assert.ok(end <= rootLba || lba >= afterRoot, 'Source record overlaps CF root data');
+    assert.ok(end <= 1024 || lba >= afterBootstrap, 'Source record overlaps bootstrap data');
     if (size > 32767) continue;
     const name = image.toString('ascii', record + 1, image.indexOf(0, record + 1));
     const start = (partitionStart + lba) * sectorBytes + position;
@@ -2796,6 +2805,16 @@ try {
       await command('cat /spool/modal.txt', '\r\nstart-alpha-end\r\nXtarget\r\n');
       await command('rm /spool/modal.txt', prompt);
       console.log('Passed: vi inserts, removes and restores lines, searches, saves, and protects dirty files on quit.');
+      await command('write /spool/motion.txt target first', prompt);
+      await command('append /spool/motion.txt anchor', prompt);
+      await command('append /spool/motion.txt target last', prompt);
+      await command("echo '  footer' >> /spool/motion.txt", prompt);
+      await command('vi /spool/motion.txt', 'Normal  i Insert', false);
+      guest.stdin.write('GiE-\x1b0^iG-\x1b?target\riL-\x1bniF-\x1bjNiR-\x1b:wq\r');
+      await expect(prompt);
+      await command('cat /spool/motion.txt', '\r\nF-target first\r\nanchor\r\nL-R-target last\r\n  G-E-footer\r\n');
+      await command('rm /spool/motion.txt', prompt);
+      console.log('Passed: vi jumps to the last line and first nonblank byte, searches backwards, and repeats in either direction.');
     }
     await command('edit /spool/guest.bin', '? buffer full');
     await command('edit /spool/editor.txt', 'Ctrl-W Save  Ctrl-X Exit', false);

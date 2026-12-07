@@ -2008,6 +2008,19 @@ async function runTests() {
   await command('cat /tmp/edit', '\r\nfirst\r\n', games);
   await command('rm /tmp/edit', 'at286% ');
   await checkScreenEditor({ command, tcp, waitFor, guest, games, splitShell });
+  if (cfBoot && splitShell) {
+    await command('write /tmp/vi-motion target first', 'at286% ');
+    await command('append /tmp/vi-motion target last', 'at286% ');
+    await command('append /tmp/vi-motion footer', 'at286% ');
+    guest.terminal = '';
+    tcp(guest, 24, Buffer.from('vi /tmp/vi-motion\r\n'));
+    await waitFor('vi normal mode', () => guest.terminal.includes('Normal  i Insert'));
+    tcp(guest, 24, Buffer.from('G?target\riX-\x1bniY-\x1b:wq\r'));
+    await waitFor('vi saved from Telnet', () => guest.terminal.endsWith('at286% '));
+    await command('cat /tmp/vi-motion', '\r\nY-target first\r\nX-target last\r\nfooter\r\n');
+    await command('rm /tmp/vi-motion', 'at286% ');
+    console.log('Passed: vi searches backwards and saves over Telnet.');
+  }
   await command('tty', '/dev/ttyp0');
   await command('tty', '/dev/ttyp1', games);
   await command('tty', '/dev/ttyp2', operator);

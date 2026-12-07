@@ -87,20 +87,9 @@ boot_assemble:
     call ata_transfer
     jc .failure
 .validate:
-    mov si, bootstrap_magic
     xor di, di
-    mov cx, bootstrap_magic_end-bootstrap_magic
-    repe cmpsb
-    jne .failure
-    mov ax, [es:di]
-    sub ax, '2'
-    cmp ax, 3
-    ja .failure
-    mov ax, [es:BOOT_LIMIT]
-    cmp ax, 33
-    jb .failure
-    cmp ax, 0xff00
-    ja .failure
+    call boot_source_length
+    jc .failure
     mov dx, [es:BOOT_EXPECTED]
     cmp dx, CLOCK_MODULE_OFFSET+CLOCK_MODULE_BYTES
     jb .failure
@@ -120,8 +109,9 @@ boot_assemble:
     jne .failure
     jmp .prepare
 .read_disk:
-    add ax, 511
+    dec ax
     shr ax, 9
+    inc ax
     mov cx, ax
     mov dx, BOOT_SRC_LBA
     xor di, di
@@ -156,6 +146,28 @@ boot_assemble:
 .pass_error:
     pop ds
 .failure:
+    stc
+    ret
+
+; Validate the record signature and byte length in ES:DI.
+boot_source_length:
+    mov bx, di
+    mov si, bootstrap_magic
+    mov cx, bootstrap_magic_end-bootstrap_magic
+    repe cmpsb
+    jne .invalid
+    mov ax, [es:di]
+    sub ax, '2'
+    cmp ax, 3
+    ja .invalid
+    mov ax, [es:bx+BOOT_LIMIT]
+    cmp ax, 33
+    jb .invalid
+    cmp ax, 0xff00
+    ja .invalid
+    clc
+    ret
+.invalid:
     stc
     ret
 

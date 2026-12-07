@@ -71,6 +71,17 @@ proc_src_mount:
     mov [src_first], ax
     mov al, [swap_sector+26]
     mov [src_flags], al
+%ifdef CF_ROOT
+    mov word [src_extra_first], SRCFS_EXTRA_LBA
+    test al, SRC_PACKED
+    jz .publish
+    test al, SRC_EXTENDED
+    jz .publish
+    push bx
+    call src_bootstrap_end
+    pop bx
+.publish:
+%endif
     mov ax, bx
     mov [src_count], ax
     jmp sys_return
@@ -249,6 +260,25 @@ proc_src_read:
     jmp sys_return
 
 %ifdef CF_ROOT
+; A packed CF image can use complete sectors after its bootstrap records.
+; An older image or an unreadable bootstrap header keeps the legacy bound.
+src_bootstrap_end:
+    mov dx, BOOT_SRC_LBA
+    mov cx, 1
+    mov di, swap_sector
+    mov al, 0x20
+    call src_transfer
+    jc .done
+    mov di, swap_sector
+    call boot_source_length
+    jc .done
+    dec ax
+    shr ax, 9
+    add ax, BOOT_SRC_LBA+1
+    mov [src_extra_first], ax
+.done:
+    ret
+
 ; Decode ES:SI to DX first sector, DI offset within it, and CX length.
 src_extent_fields:
     mov dx, [es:si+SRC_SECTOR]
@@ -287,7 +317,7 @@ src_check_extent:
 .extra:
     cmp byte [src_from_dos], 0
     jne .invalid
-    cmp dx, SRCFS_EXTRA_LBA
+    cmp dx, [src_extra_first]
     jb .after_root
     test byte [src_flags], SRC_EXTENDED
     jz .invalid
@@ -465,6 +495,9 @@ src_magic_end:
 %macro srcfs_bss 0
 src_count resw 1
 src_first resw 1
+%ifdef CF_ROOT
+src_extra_first resw 1
+%endif
 src_cache_lba resw 1
 src_flags resb 1
 src_from_dos resb 1

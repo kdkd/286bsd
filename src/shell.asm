@@ -357,6 +357,7 @@ shell_exports:
     shell_value shell_assembler_extra_lba, CF_SHELL_AT_AS_LBA
     shell_value shell_cc_library_extra_lba, CF_SHELL_AT_CC_LIBRARY_LBA
     %else
+    shell_value shell_editor_extra_lba, CF_SHELL_NET_EDIT_LBA
     shell_value shell_assembler_extra_lba, CF_SHELL_NET_AS_LBA
     %endif
     shell_value shell_cc_library_overlay_disk, section..cclibrary.start
