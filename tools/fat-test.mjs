@@ -392,6 +392,7 @@ try {
         const odChecksum = createHash('md5').update(odRows.join('')).digest('hex');
         await command('od -An -tx1 "/dos/DOCS/KEYS.BIN" | md5', '\r\n' + odChecksum + '\r\n');
         await command('echo -n AZ | od -A n -t u1 -', '\r\n65 90 \r\n');
+        await command('head -c 514 /dos/DOCS/KEYS.BIN | tail -c 4 | od -tu1', '\r\n0 4 255 0 \r\n');
         await command('od -t x2 /dos/BIG.BIN', 'usage: od');
         await command('echo $?', '\r\n2\r\n');
         console.log('Passed: od reads exact FAT16 bytes across sectors and prints unsigned bytes from a pipe.');

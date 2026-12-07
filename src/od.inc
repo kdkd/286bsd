@@ -65,10 +65,12 @@ cmd_od:
     call stream_open
     jc .buffered
     pop si
-    xor di, di
+    call od_new_line
 .read:
     push di
+    push bp
     call [U(stream_read)]
+    pop bp
     pop di
     jc file_error
     jcxz od_finish
@@ -94,38 +96,91 @@ od_decimal db 0
 dump_bytes:
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(od_decimal)], 0    ; A clock module assembly uses hexadecimal.
-%endif
 od_buffer:
-    xor di, di
+    call od_new_line
     call od_chunk
 od_finish:
-    test di, 15
-    jz ok
-    say newline
+    cmp di, U(od_line)
+    je ok
+    call od_flush
     jmp ok
 
-; DI counts emitted bytes across input blocks, using only its low four bits.
 od_chunk:
     jcxz .done
 .next:
     lodsb
-%ifdef CF_COMMAND_OVERLAYS
     cmp byte [U(od_decimal)], 0
-    je .hex
+    jne .decimal
+    mov ah, al
+    shr al, 4
+    mov bx, U(od_hex_digits)
+    xlatb
+    stosb
+    mov al, ah
+    and al, 15
+    xlatb
+    jmp .digit
+.decimal:
     xor ah, ah
+    mov dl, 100
+    div dl
+    mov dh, al
+    test al, al
+    jz .tens
+    add al, '0'
+    stosb
+.tens:
+    mov al, ah
+    xor ah, ah
+    mov dl, 10
+    div dl
+    or dh, al
+    jz .ones
+    add al, '0'
+    stosb
+.ones:
+    mov al, ah
+    add al, '0'
+.digit:
+    stosb
+    mov al, ' '
+    stosb
+    dec bp
+    jnz .continue
+    call od_flush
+.continue:
+    loop .next
+.done:
+    ret
+
+; Write one display line in a single span and retain an input block's cursor.
+od_flush:
     push cx
-    call print_number
+    mov ax, 0x0a0d
+    stosw
+    mov dx, U(od_line)
+    mov cx, di
+    sub cx, dx
+    call write_span
     pop cx
-    jmp .space
-.hex:
-%endif
+od_new_line:
+    mov di, U(od_line)
+    mov bp, 16
+    ret
+
+od_hex_digits db "0123456789abcdef"
+od_line times 16*4+2 db 0
+%else
+    xor di, di
+    jcxz .done
+.next:
+    lodsb
     push ax
     shr al, 4
     call print_hex
     pop ax
     and al, 15
     call print_hex
-.space:
     call print_space
     inc di
     test di, 15
@@ -135,5 +190,9 @@ od_chunk:
     pop si
 .continue:
     loop .next
+    test di, 15
+    jz .done
+    say newline
 .done:
-    ret
+    jmp ok
+%endif
