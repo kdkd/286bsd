@@ -184,6 +184,13 @@ function fixture() {
     for (let file = 0; file < 16; file++) {
       execFileSync('mcopy', ['-i', dosImage, text, `::/DOCS/F${file}.DAT`]);
     }
+    if (split) {
+      const runs = join(scratch, 'runs.dat');
+      writeFileSync(runs, '\n'.repeat(70000) + 'edge\nedge\nfinal');
+      execFileSync('mcopy', ['-i', dosImage, runs, '::/DOCS/RUNS.DAT']);
+      writeFileSync(runs, 'x'.repeat(1537) + '\n');
+      execFileSync('mcopy', ['-i', dosImage, runs, '::/DOCS/LONG.DAT']);
+    }
     execFileSync('mmd', ['-i', dosImage, '::/DOCS/DEEP']);
     execFileSync('mcopy', ['-i', dosImage, text, '::/DOCS/DEEP/INDEX.TXT']);
     execFileSync('mcopy', ['-i', dosImage, text, '::/AFTER.TXT']);
@@ -470,6 +477,13 @@ try {
         await command('sort -ru < pages.txt | head -n 2', '\r\nFAT page line 90\r\nFAT page line 9\r\n');
         await command('sort < ../big.bin', 'sort: cannot read input or input exceeds 5632 bytes');
         await command('echo $?', '\r\n1\r\n');
+        await command('uniq -c < runs.dat', '\r\n70000 \r\n   2 edge\r\n   1 final\r\n');
+        await command('uniq -u runs.dat', '\r\nfinal\r\nat286% ');
+        await command('head -n 2000 runs.dat | uniq -c', '\r\n2000 \r\n');
+        await command('uniq -c "' + longPath + '"', '\r\n   1 ' + 'x'.repeat(511) + '\r\n');
+        await command('uniq long.dat', 'uniq: line exceeds 1536 bytes');
+        await command('echo $?', '\r\n2\r\n');
+        console.log('Passed: uniq counts groups over 65535 lines, reads spilled pipes, and rejects overlong lines.');
         console.log('Passed: redirected FAT16 input over 64 KiB streams through shell file commands.');
       }
       await command('cmp ../big.bin ../big.bin', 'at286% ');

@@ -63,6 +63,40 @@ cmd_uniq:
 .open:
     cmp byte [U(uniq_flags)], 4
     ja .usage
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [si], 39
+    je .quoted
+    cmp byte [si], '"'
+    jne .read
+.quoted:
+    call shell_path_word
+    jc .usage
+    cmp byte [si], 0
+    jne .usage
+    mov si, dx
+.read:
+    xor ax, ax
+    mov [U(uniq_count)], ax
+    mov [U(uniq_count)+2], ax
+    mov [U(uniq_bad_line)], al
+    mov word [U(filter_line_handler)], U(uniq_stream_line)
+    mov word [U(filter_line_limit_msg)], U(uniq_line_limit)
+    call disk_input_operand
+    call filter_read_lines
+    test ax, ax
+    jnz .done
+    cmp byte [U(uniq_bad_line)], 0
+    jne .long_line
+    mov ax, [U(uniq_count)]
+    or ax, [U(uniq_count)+2]
+    jz .done
+    call uniq_group
+    jmp ok
+.long_line:
+    mov ax, 2
+.done:
+    ret
+%else
     call open_file
     jc file_error
     call next_text_line
@@ -97,6 +131,49 @@ cmd_uniq:
 .last:
     call uniq_group
     jmp ok
+%endif
+
+%ifdef CF_COMMAND_OVERLAYS
+%define UNIQ_LINE_MAX 1536
+; Disk reads use the first 512 bytes of the root buffer.
+uniq_previous equ root_buffer_a+512
+uniq_stream_line:
+    call next_text_line
+    cmp bx, UNIQ_LINE_MAX
+    ja .long_line
+    mov dx, di
+    mov ax, [U(uniq_count)]
+    or ax, [U(uniq_count)+2]
+    jz .new
+    cmp bx, [U(last_line_size)]
+    jne .changed
+    mov si, dx
+    mov di, U(uniq_previous)
+    mov cx, bx
+    repe cmpsb
+    jne .changed
+    add word [U(uniq_count)], 1
+    adc word [U(uniq_count)+2], 0
+    clc
+    ret
+.changed:
+    call uniq_group
+.new:
+    mov [U(last_line_size)], bx
+    mov cx, bx
+    mov si, dx
+    mov di, U(uniq_previous)
+    rep movsb
+    mov word [U(uniq_count)], 1
+    mov word [U(uniq_count)+2], 0
+    clc
+    ret
+.long_line:
+    say uniq_line_limit
+    mov byte [U(uniq_bad_line)], 1
+    stc
+    ret
+%endif
 
 uniq_group:
     pusha
@@ -105,6 +182,10 @@ uniq_group:
     jz .emit
     test al, 4
     jnz .count
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(uniq_count)+2], 0
+    jne .duplicates
+%endif
     cmp word [U(uniq_count)], 1
     jne .duplicates
     test al, 1
@@ -117,6 +198,10 @@ uniq_group:
 .count:
     mov ax, [U(uniq_count)]
     push ax
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(uniq_count)+2], 0
+    jne .number
+%endif
     mov bx, 3
     cmp ax, 10
     jb .padding
@@ -131,10 +216,19 @@ uniq_group:
     call write_bytes
 .number:
     pop ax
+%ifdef CF_COMMAND_OVERLAYS
+    mov dx, [U(uniq_count)+2]
+    call print_dword
+%else
     call print_number
+%endif
     call print_space
 .emit:
+%ifdef CF_COMMAND_OVERLAYS
+    mov di, U(uniq_previous)
+%else
     mov di, [U(last_line)]
+%endif
     mov bx, [U(last_line_size)]
     call emit_text_line
 .done:
@@ -986,9 +1080,15 @@ cut_usage db "usage: cut -c FIRST[-LAST] [FILE]",13,10
           db "       cut [-s] [-d DELIM] -f FIRST[-LAST] [FILE]",13,10
 %endif
           db 0
-last_line dw 0
 last_line_size dw 0
+%ifdef CF_COMMAND_OVERLAYS
+uniq_count dd 0
+uniq_bad_line db 0
+uniq_line_limit db "uniq: line exceeds 1536 bytes",13,10,0
+%else
+last_line dw 0
 uniq_count dw 0
+%endif
 uniq_flags db 0
 uniq_spaces db "   "
 uniq_usage db "usage: uniq [-c | -du] [FILE]",13,10,0

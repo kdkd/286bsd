@@ -1,4 +1,4 @@
-# 286BSD 2.63
+# 286BSD 2.64
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -317,6 +317,8 @@ The
 text toolbox also includes `cut`, `rev`, `sed`, `sort`, `sum`, `tr`,
 `uniq`, `tee`, and POSIX `cksum`. Use `uniq -c` to count adjacent
 duplicates, `-d` to select repeated lines, or `-u` to select singletons.
+On disk-loaded shells, `uniq` streams CF files and spill-backed pipes,
+counts groups with 32-bit totals, and accepts lines up to 1,536 bytes.
 On disk-loaded shells, `sort -u` sorts and removes duplicate lines.
 Add `-r` for reverse order. The input can come from CF or a pipeline
 and fit up to 96 lines in 5,632 bytes.
