@@ -2454,31 +2454,37 @@ try {
       await command('bin', 'sh: command not found');
       const guides = await command('find /spool/projects -name guide', '\r\n/spool/projects/notes/guide\r\n');
       assert.ok(guides.includes('\r\n/spool/projects/guide\r\n') && !guides.includes('saved.txt'));
-      await command('mkdir /spool/find lab', prompt);
-      await command('echo test > "/spool/find lab/a notes.txt"', prompt);
-      await command('mkdir /spool/find lab/a directory', prompt);
-      const regular = await command('find "/spool/find lab" -type f -name "a *" -print', '\r\n/spool/find lab/a notes.txt\r\n');
-      assert.ok(!regular.includes('/spool/find lab/a directory'), regular);
-      const folders = await command('find "/spool/find lab" -name "a *" -type d', '\r\n/spool/find lab/a directory\r\n');
-      assert.ok(!folders.includes('/spool/find lab/a notes.txt'), folders);
-      const devices = await command('find /dev -type c -name "tty*"', '\r\n/dev/ttyv0\r\n');
-      assert.ok(!devices.includes('/dev/null'), devices);
-      assert.ok(devices.includes('\r\n/dev/tty\r\n'), devices);
-      await command('rm /spool/find lab/a notes.txt', prompt);
-      await command('rmdir /spool/find lab/a directory', prompt);
-      await command('rmdir /spool/find lab', prompt);
-      console.log('Passed: find combines a quoted pathname and name pattern with regular, directory, and terminal types.');
-      const formatted = await command("date '+%F %R %% %y'", prompt);
-      assert.match(formatted, /\r\n\d{2}(\d{2})-\d{2}-\d{2} \d{2}:\d{2} % \1\r\nat286% $/);
-      const emptyDate = 'date +';
-      assert.equal(await command(emptyDate, prompt), emptyDate + '\r\n\r\n' + prompt);
-      await command('date +%Q', 'usage: date [+FORMAT]');
-      await command('echo $?', '\r\n1\r\n');
-      console.log('Passed: date formats RTC fields, quoted spaces, and a literal percent sign.');
+      if (shell) {
+        await command('mkdir /spool/find lab', prompt);
+        await command('echo test > "/spool/find lab/a notes.txt"', prompt);
+        await command('mkdir /spool/find lab/a directory', prompt);
+        const regular = await command('find "/spool/find lab" -type f -name "a *" -print', '\r\n/spool/find lab/a notes.txt\r\n');
+        assert.ok(!regular.includes('/spool/find lab/a directory'), regular);
+        const folders = await command('find "/spool/find lab" -name "a *" -type d', '\r\n/spool/find lab/a directory\r\n');
+        assert.ok(!folders.includes('/spool/find lab/a notes.txt'), folders);
+        const devices = await command('find /dev -type c -name "tty*"', '\r\n/dev/ttyv0\r\n');
+        assert.ok(!devices.includes('/dev/null'), devices);
+        assert.ok(devices.includes('\r\n/dev/tty\r\n'), devices);
+        await command('rm /spool/find lab/a notes.txt', prompt);
+        await command('rmdir /spool/find lab/a directory', prompt);
+        await command('rmdir /spool/find lab', prompt);
+        console.log('Passed: find combines a quoted pathname and name pattern with regular, directory, and terminal types.');
+        const formatted = await command("date '+%F %R %% %y'", prompt);
+        assert.match(formatted, /\r\n\d{2}(\d{2})-\d{2}-\d{2} \d{2}:\d{2} % \1\r\nat286% $/);
+        const emptyDate = 'date +';
+        assert.equal(await command(emptyDate, prompt), emptyDate + '\r\n\r\n' + prompt);
+        await command('date +%Q', 'usage: date [+FORMAT]');
+        await command('echo $?', '\r\n1\r\n');
+        console.log('Passed: date formats RTC fields, quoted spaces, and a literal percent sign.');
+      }
       await command('mkdir /spool/projects/empty', prompt);
-      const children = await command('ls -l /spool/projects', ' empty\r\n');
-      assert.match(children, /\r\ndrwxr-xr-x  0 [A-Z][a-z]{2} +\d+ \d\d:\d\d empty\r\n/);
-      assert.match(children, /\r\ndrwxr-xr-x  0 [A-Z][a-z]{2} +\d+ \d\d:\d\d notes\r\n/);
+      const children = await command(shell ? 'ls -l /spool/projects' : 'ls /spool/projects', '\r\n');
+      if (shell) {
+        assert.match(children, /\r\ndrwxr-xr-x  0 [A-Z][a-z]{2} +\d+ \d\d:\d\d empty\r\n/);
+        assert.match(children, /\r\ndrwxr-xr-x  0 [A-Z][a-z]{2} +\d+ \d\d:\d\d notes\r\n/);
+      } else {
+        assert.ok(children.includes('\r\nempty\r\n') && children.includes('\r\nnotes\r\n'), children);
+      }
       assert.ok(children.includes('saved.txt'));
       await command('rmdir /spool/projects/empty', prompt);
       await command('cd /root', prompt);

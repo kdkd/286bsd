@@ -1,4 +1,4 @@
-# 286BSD 2.15
+# 286BSD 2.16
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -754,6 +754,8 @@ string, and out-of-range byte indices yield zero.
 treats Ctrl-D as EOF. It can also read a file through `<` or the previous
 command’s buffered output through `|`.
 `ar t`, `size`, `nm`, `od`, and `strings` inspect real data.
+On disk-loaded shells, `strings -fo -n 6 /dos/PROGRAM.EXE` extracts
+printable runs with filenames and decimal byte offsets.
 `objdump -d` disassembles common instructions emitted by the C compiler.
 The symbols and executable format are specific to this toolchain.
 

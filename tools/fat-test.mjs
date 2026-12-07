@@ -141,6 +141,19 @@ function fixture() {
     bytes.set([4, 255], 511);
     writeFileSync(keys, bytes);
     execFileSync('mcopy', ['-i', dosImage, keys, '::/DOCS/KEYS.BIN']);
+    const runs = join(scratch, 'runs.bin');
+    const binary = Buffer.alloc(66009);
+    binary.write('tiny');
+    binary.write('L'.repeat(520), 510);
+    binary.write('CROSSED\t64K', 65534);
+    binary.write('AFTER 64K', 66000);
+    writeFileSync(runs, binary);
+    execFileSync('mcopy', ['-i', dosImage, runs, '::/DOCS/RUNS.BIN']);
+    const pipe = join(scratch, 'pipe.bin');
+    const spill = Buffer.alloc(1800);
+    spill.write('piped text', 1022);
+    writeFileSync(pipe, spill);
+    execFileSync('mcopy', ['-i', dosImage, pipe, '::/DOCS/PIPE.BIN']);
     const script = join(scratch, 'steps.sh');
     const padding = '# ' + 'x'.repeat(130) + '\r\n';
     writeFileSync(script, padding.repeat(3) + 'wc -c /dos/BIG.BIN\n' + padding.repeat(3) +
@@ -340,6 +353,23 @@ try {
       const checksum = execFileSync('cksum', [join(scratch, 'big.bin')], { encoding: 'utf8' })
         .trim().split(/\s+/, 2).join(' ');
       await command('cksum /dos/BIG.BIN', checksum + ' /dos/BIG.BIN');
+      if (split) {
+        const runs = '/dos/DOCS/RUNS.BIN';
+        const output = await command(`strings -afo -n 5 ${runs} "/dos/DOCS/HELLO.TXT"`, '66000 AFTER 64K');
+        assert.ok(output.includes('\r\n' + runs + ': 510 ' + 'L'.repeat(520) + '\r\n'), output);
+        assert.ok(output.includes('\r\n' + runs + ': 65534 CROSSED\t64K\r\n'), output);
+        assert.ok(output.includes('\r\n' + runs + ': 66000 AFTER 64K\r\n'), output);
+        assert.ok(output.includes('\r\n/dos/DOCS/HELLO.TXT: 0 '), output);
+        assert.ok(!output.includes('tiny'), output);
+        const limited = await command('strings -n256 ' + runs, '\r\n' + 'L'.repeat(520) + '\r\n');
+        assert.ok(!limited.includes('CROSSED'), limited);
+        await command('strings -n 257 ' + runs, 'usage: strings');
+        await command('echo $?', '\r\n2\r\n');
+        await command('strings -o < /dos/DOCS/PIPE.BIN', '\r\n1022 piped text\r\n');
+        await command('cat /dos/DOCS/PIPE.BIN | strings -o -', '\r\n1022 piped text\r\n');
+        await command('echo short buffer | strings -f', '\r\nstdin: short buffer\r\n');
+        console.log('Passed: strings reads files and pipes across blocks and reports decimal offsets beyond 64 KiB.');
+      }
       await command('wc ../big.bin', '\r\n0 1 70000 ../big.bin\r\n');
       if (split) {
         const script = await command('sh steps.sh', '\r\nfat-script-finished\r\n');

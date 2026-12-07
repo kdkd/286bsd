@@ -1,3 +1,6 @@
+%ifdef CF_COMMAND_OVERLAYS
+%include "strings.inc"
+%else
 cmd_strings:
     call open_file
     jc file_error
@@ -37,6 +40,7 @@ cmd_strings:
 .reset:
     xor di, di
     ret
+%endif
 
 cmd_size:
     call select_binary
