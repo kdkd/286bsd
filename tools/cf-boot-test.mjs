@@ -2413,6 +2413,9 @@ async function checkRawAssembler(serial) {
     'sgdt [bx+di]', 'sidt [0x2345]', 'lgdt [bp]', 'lidt [bp+2]',
     'smsw [si]', 'smsw cx', 'lmsw [bp+di+128]', 'lmsw ax',
     'lar ax, si', 'lar di, word [0x3456]', 'lsl bx, dx', 'lsl sp, [si+10]',
+    'mov ax, [es:0x3456]', 'mov [cs:0x3456], ax', 'mov cx, [ss : bp-2]',
+    'xor [ds:bx+di], bl', 'test word [es:si], 0x100',
+    'lmsw [ds:bp+128]', 'imul dx, [ss:bp+2], byte -4', 'str [cs:0x4567]',
     'or bx, ax', 'adc al, bl', 'sbb bx, [bp]', 'in ax, dx', 'out dx, ax',
     'shl ax, 4', 'shr dx, 12', 'shl bl, 1', 'shr bx, 1', 'shl bh, cl', 'shr di, cl',
     'shl al, 4', 'hlt', 'jump_value equ 7', 'db jump_value', 'backward:',
@@ -2431,6 +2434,7 @@ async function checkRawAssembler(serial) {
   const badOpcodes = ['shl ss, 1', 'shr dx, al', 'shl ax, 256', 'bits 32', 'cpu 386',
     'sgdt ax', 'smsw al', 'lldt byte [si]', 'verr ds', 'lar ax, bl', 'lsl [bp], ax',
     'align 0', 'align 6', 'org 0x101\nalign 8', 'align 8, db 256', 'alignb 8, db 0',
+    'mov ax, [fs:si]', 'mov ax, [es:]', 'mov ax, [ss:es:di]',
     'jmp short distant\ntimes 128 db 0\ndistant:'];
   for (const [index, instruction] of badOpcodes.entries()) {
     writeFileSync(source, instruction + '\nret\n');

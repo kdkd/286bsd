@@ -118,6 +118,7 @@ reads source files a block at a time and accepts 3,072 bytes of code,
 `cmp`, and `xor`, along with `loop` and `int`. Register operands can be
 paired with memory addresses such as `[0x1000]`, `[bp-2]`, and
 `[bx+si+16]`. The register selects byte or word access.
+Use `[es:bx+si]` or `[cs:table]` to override the default segment.
 Immediate operands, absolute memory operands, and `db` and `dw` data
 can refer to labels with a numeric displacement, such as `[table+2]`.
 Use `org` before emitting code or data to specify the base address for

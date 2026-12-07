@@ -12,7 +12,7 @@ org 0x100
     mov dx, ax
     shl ax, 4
     shr dx, 12
-    mov [gdt_code+2], ax
+    mov [cs:gdt_code+2], ax
     mov [gdt_code+4], dl
     mov [gdt_data+2], ax
     mov [gdt_data+4], dl

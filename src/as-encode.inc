@@ -227,7 +227,26 @@ asm_dw:
     jc asm_invalid
     jmp asm_word
 
+%ifdef CF_COMMAND_OVERLAYS
+; Remove the queued prefix before emitting it so only the opcode receives it.
+asm_emit_segment:
+    push ax
+    xor al, al
+    xchg al, [U(asm_segment_override)]
+    call asm_byte
+    pop ax
+    ret
+asm_segment_override db 0
+%endif
+
 asm_word:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(asm_segment_override)], 0
+    je .opcode
+    call asm_emit_segment
+    jc asm_invalid
+.opcode:
+%endif
     mov di, [U(asm_cursor)]
 %ifdef CF_COMMAND_OVERLAYS
     cmp di, [U(asm_output_last)]
@@ -241,6 +260,13 @@ asm_word:
     stosw
     jmp asm_advance
 asm_byte:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(asm_segment_override)], 0
+    je .opcode
+    call asm_emit_segment
+    jc asm_invalid
+.opcode:
+%endif
     mov di, [U(asm_cursor)]
 %ifdef CF_COMMAND_OVERLAYS
     cmp di, [U(asm_output_last)]

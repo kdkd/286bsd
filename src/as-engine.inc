@@ -6,6 +6,7 @@ assemble_clock:
 assemble_source:
     mov [U(asm_output_base)], bx
     mov [U(asm_output_last)], dx
+    mov byte [U(asm_segment_override)], 0
 %endif
     cmp byte [si], 0
     je .file_error

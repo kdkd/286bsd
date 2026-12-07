@@ -997,6 +997,28 @@ asm_native_test:
 ; Parse a bracketed 286 address. Return the ModR/M mode and r/m in DL.
 asm_native_memory:
     inc si
+    call skip_spaces
+    mov ax, [si]
+    mov di, U(asm_segment_names)
+    mov cx, 4
+    repne scasw
+    jne .address
+    push si
+    add si, 2
+    call skip_spaces
+    cmp byte [si], ':'
+    jne .no_segment
+    add sp, 2
+    inc si
+    mov al, 3
+    sub al, cl
+    shl al, 3
+    add al, 0x26
+    mov [U(asm_segment_override)], al
+    jmp .address
+.no_segment:
+    pop si
+.address:
     call asm_native_ea_register
     jc .absolute
     mov dl, al
