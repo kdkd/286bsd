@@ -6,8 +6,9 @@
 %endif
 
 cmd_cc:
-    mov word [U(cc_output)], 0
-    mov byte [U(cc_macro_count)], 0
+    xor ax, ax
+    mov [U(cc_output)], ax
+    mov [U(cc_macro_count)], al
 %ifdef CF_COMMAND_OVERLAYS
 .options:
     cmp word [si], '-D'
@@ -45,13 +46,14 @@ cmd_cc:
     call copy_string
     pop si
     mov di, U(executable)
-    mov word [U(literal_used)], 0
-    mov byte [U(cc_function_count)], 0
+    xor ax, ax
+    mov [U(literal_used)], ax
+    mov [U(cc_function_count)], al
 %ifdef CF_COMMAND_OVERLAYS
-    mov byte [U(cc_global_count)], 0
-    mov byte [U(cc_main_seen)], 0
+    mov [U(cc_global_count)], al
+    mov [U(cc_main_seen)], al
 %else
-    mov byte [U(cc_has_args)], 0
+    mov [U(cc_has_args)], al
 %endif
 .include:
     mov bx, U(token_include)
@@ -131,18 +133,22 @@ cc_translation_unit:
 %ifdef CF_COMMAND_OVERLAYS
     call skip_spaces
     jz .end
-    mov byte [U(cc_has_args)], 0
-    mov word [U(cc_pointer_slots)], 0
-    mov byte [U(cc_return_pointer)], 0
-    mov byte [U(cc_stack_args)], 0
     mov bx, U(cc_static_token)
     call cc_token
-%endif
+    xor ax, ax
+    mov [U(cc_has_args)], al
+    mov [U(cc_pointer_slots)], ax
+    mov [U(cc_return_type)], al
+    mov [U(cc_stack_args)], al
+    mov [U(cc_symbol_count)], al
+    mov [U(cc_arrays_used)], al
+%else
     mov byte [U(cc_symbol_count)], 0
 %ifdef CF_EXTENDED_IO
     mov byte [U(cc_arrays_used)], 0
 %else
     mov byte [U(cc_array_name)], 0
+%endif
 %endif
     call cc_integer_type
     jc .main_name
@@ -170,16 +176,22 @@ cc_translation_unit:
     ret
 .main_name:
 %ifdef CF_COMMAND_OVERLAYS
+    mov bx, U(token_void)
+    call cc_token
+    mov dl, CC_FUNC_RET_VOID
+    jnc .helper_result
     mov bx, U(token_char)
     call cc_token
     jc .implicit_main
     mov bx, U(token_star)
     call cc_token
     jc .done
+    mov dl, CC_FUNC_RET_POINTER
+.helper_result:
     mov bx, U(token_main)
     call cc_token
     jnc cc_call_error
-    mov byte [U(cc_return_pointer)], CC_FUNC_RET_POINTER
+    mov [U(cc_return_type)], dl
     jmp .helper
 .implicit_main:
 %endif

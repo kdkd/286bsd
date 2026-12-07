@@ -20,7 +20,7 @@ static int emit(char *line, int size)
 }
 
 /* Keep the offset in hexadecimal so its full width fits the native int. */
-static int advance(char *offset, int count)
+static void advance(char *offset, int count)
 {
     int i = 7, value;
     while (count && i >= 0) {
@@ -30,7 +30,6 @@ static int advance(char *offset, int count)
         offset[i--] = digit(count);
         count = count >> 4;
     }
-    return 0;
 }
 
 static int show(char *row, int used, char *offset)

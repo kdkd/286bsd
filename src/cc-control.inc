@@ -26,7 +26,10 @@ cc_statement:
     jmp ax
 .return:
 %ifdef CF_COMMAND_OVERLAYS
-    cmp byte [U(cc_return_pointer)], 0
+    mov al, [U(cc_return_type)]
+    test al, CC_FUNC_RET_VOID
+    jnz .return_ready
+    test al, CC_FUNC_RET_POINTER
     je .return_int
     call cc_pointer_in_ax
     jmp .return_ready

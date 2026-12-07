@@ -294,8 +294,10 @@ cc_factor:
 %ifdef CF_COMMAND_OVERLAYS
     call cc_find_global
     jnc .global
-%endif
+    jmp cc_user_value
+%else
     jmp cc_user_call
+%endif
 .load_local:
 %ifdef CF_COMMAND_OVERLAYS
     call cc_pointer_symbol

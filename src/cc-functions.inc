@@ -10,6 +10,7 @@
 %define CC_FUNC_POINTERS (CC_IDENT_BYTES+3)
 CC_FUNC_RET_POINTER equ 0x80
 CC_FUNC_DEFINED equ 0x40
+CC_FUNC_RET_VOID equ 0x20
 %define CC_FUNCTION_ARGS 4
 
 %ifndef CF_COMMAND_OVERLAYS
@@ -123,7 +124,7 @@ cc_define_helper:
 .registered:
     mov [U(cc_defining)], bx
     xor ax, ax
-    mov ah, [U(cc_return_pointer)]
+    mov ah, [U(cc_return_type)]
     mov [U(cc_signature)], ax
     mov bx, U(token_lparen)
     call cc_token
@@ -212,6 +213,16 @@ cc_helper_parameter:
 .unnamed:
     clc
 .done:
+    ret
+%endif
+
+%ifdef CF_COMMAND_OVERLAYS
+cc_user_value:
+    call cc_find_function
+    jc cc_user_call.error
+    test byte [bx+CC_FUNC_POINTERS], CC_FUNC_RET_VOID
+    jz cc_user_call.invoke
+    stc
     ret
 %endif
 
@@ -384,7 +395,7 @@ cc_find_function:
 
 cc_function_count db 0
 %ifdef CF_COMMAND_OVERLAYS
-cc_return_pointer db 0
+cc_return_type db 0
 cc_stack_args db 0
 %endif
 cc_defining dw 0

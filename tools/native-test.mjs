@@ -298,6 +298,36 @@ export async function checkPrefixBumps(command) {
   console.log('Passed: native prefix increment and decrement update local and global integers before producing their value.');
 }
 
+export async function checkVoidHelpers(command) {
+  const prompt = 'at286% ';
+  const source = '/spool/void-func.c';
+  const lines = [
+    'static void remember(int); static void announce(char *);',
+    'int seen=0;',
+    'static void remember(int n){if(n<0) return; seen=n;}',
+    'int main(void){remember(43); remember(-1); announce("void works"); return seen;}',
+    'static void announce(char *message){puts(message);}',
+  ];
+  for (const [index, line] of lines.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out', '\r\nvoid works\r\n');
+  await command('echo $?', '\r\n43\r\n');
+  for (const invalid of [
+    'void helper(void){return 3;} int main(void){helper();return 0;}',
+    'void helper(void){} int main(void){return helper();}',
+    'void helper(void); int helper(void){return 3;} int main(void){return helper();}',
+    'void main(void){}',
+  ]) {
+    await command('write ' + source + ' ' + invalid, prompt);
+    await command('cc ' + source, 'cc: unsupported syntax');
+    await command('echo $?', '\r\n1\r\n');
+  }
+  await command('rm ' + source, prompt);
+  console.log('Passed: native void helpers use prototypes, return without a value, and reject incompatible types or expression use.');
+}
+
 export async function checkTernary(command) {
   const prompt = 'at286% ';
   const source = '/spool/ternary.c';
