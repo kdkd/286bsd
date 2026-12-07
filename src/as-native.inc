@@ -342,41 +342,23 @@ asm_equ_value:
     clc
     ret
 .number:
-    mov byte [U(asm_equ_expr)], 1
-    call asm_pp_or
-    mov byte [U(asm_equ_expr)], 0
+    call asm_absolute_expr
     jc asm_invalid
     jmp asm_end_line
 
-%macro asm_expect_byte 1
-    call skip_spaces
-    cmp byte [si], %1
-    jne asm_invalid
-    inc si
-%endmacro
+asm_absolute_expr:
+    mov byte [U(asm_equ_expr)], 1
+    call asm_pp_or
+    mov byte [U(asm_equ_expr)], 0
+    ret
 
-; Repeat one byte or word. Padding to a byte position uses N - ($ - $$).
+; Repeat one byte or word using a count fixed on the first pass.
 asm_native_times:
-    call asm_number
+    call asm_absolute_expr
     jc asm_invalid
+    test ax, ax
+    js asm_invalid
     call skip_spaces
-    cmp byte [si], '-'
-    jne .directive
-    inc si
-    asm_expect_byte '('
-    asm_expect_byte '$'
-    asm_expect_byte '-'
-    call skip_spaces
-    cmp word [si], '$$'
-    jne asm_invalid
-    add si, 2
-    asm_expect_byte ')'
-    mov dx, [U(asm_cursor)]
-    sub dx, [U(asm_output_base)]
-    sub ax, dx
-    jc asm_invalid
-    call skip_spaces
-.directive:
     push ax
     mov bp, U(asm_byte)
     mov bx, U(pattern_db)

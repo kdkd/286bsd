@@ -2487,6 +2487,8 @@ async function checkRawAssembler(serial) {
     'db 3', 'alignb 4', 'db 4', 'align (ALIGNMENT << 1), nop', 'align 1',
     'slots equ 3', 'dw storage_end', 'resb slots + 1', 'resw (slots - 1)',
     'resd 1', 'resb 0', 'storage_end:',
+    '%define ROWS 2', 'times (slots + ROWS) dw 0x286',
+    'times (1 + ($ - $$) % 3) db 0x45',
     'times 2 dw 0xa55a', 'times 3 db 0xff', 'mov ax, es',
     'sldt dx', 'str [bp+si+127]', 'lldt word [0x1234]', 'ltr di', 'verr bx', 'verw [si-129]',
     'sgdt [bx+di]', 'sidt [0x2345]', 'lgdt [bp]', 'lidt [bp+2]',
@@ -2518,7 +2520,7 @@ async function checkRawAssembler(serial) {
   const badOpcodes = ['shl ss, 1', 'shr dx, al', 'shl ax, 256', 'bits 32', 'cpu 386',
     'sgdt ax', 'smsw al', 'lldt byte [si]', 'verr ds', 'lar ax, bl', 'lsl [bp], ax',
     'align 0', 'align 6', 'org 0x101\nalign 8', 'align 8, db 256', 'alignb 8, db 0',
-    'resb -1', 'resw 16384', 'resd 16384',
+    'resb -1', 'resw 16384', 'resd 16384', 'times -1 db 0', 'times UNKNOWN db 0',
     'mov ax, [fs:si]', 'mov ax, [es:]', 'mov ax, [ss:es:di]',
     'mov byte [si], 256', 'add byte [si], -129', 'cmp word [bp], al', 'xchg byte [si], 3',
     'jmp short distant\ntimes 128 db 0\ndistant:'];
@@ -2541,7 +2543,7 @@ async function checkRawAssembler(serial) {
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'raw-oversize.s', source]);
   const streamedSource = ['org 0x400', 'dw trailer', 'times 511 - ($ - $$) db 0x5a',
     'dw 0x1234', 'align 1024, db 0x5a', 'incbin "PAYLOAD"', 'resd 1025',
-    'times ' + (maxFileBytes - 1) + ' - ($ - $$) db 0x74',
+    'times (' + (maxFileBytes - 1) + ' - ($ - $$)) db 0x74',
     'trailer:', 'db 0xa7', ''].join('\n');
   writeFileSync(source, streamedSource.replace('PAYLOAD', payload));
   execFileSync('nasm', ['-f', 'bin', '-o', expected, source]);

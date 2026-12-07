@@ -635,6 +635,8 @@ asm_pp_factor:
 asm_pp_value:
     call skip_spaces
     mov al, [si]
+    cmp al, '$'
+    je .position
     sub al, '0'
     cmp al, 9
     jbe asm_number
@@ -666,6 +668,21 @@ asm_pp_value:
 .missing:
     stc
     jmp .restore
+.position:
+    cmp byte [U(asm_equ_expr)], 0
+    je asm_invalid
+    inc si
+    mov ax, [U(asm_origin)]
+    cmp byte [si], '$'
+    jne .here
+    inc si
+    clc
+    ret
+.here:
+    add ax, [U(asm_cursor)]
+    sub ax, [U(asm_output_base)]
+    clc
+    ret
 
 asm_pp_name:
     call skip_spaces
