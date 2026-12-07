@@ -221,7 +221,7 @@ execute_line:
     jne .prepare
     cmp word [si+2], 'ho'
     jne .prepare
-    cmp byte [U(script_trace_on)], 0
+    test byte [U(script_options)], SCRIPT_XTRACE
     je .dispatch
 .prepare:
     call shell_prepare

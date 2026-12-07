@@ -14,16 +14,11 @@ cmd_shell:
     je .end_options
 .flag:
     lodsb
-    cmp al, 'x'
-    je .trace
     cmp al, 'c'
     je .command
-    cmp al, 'e'
-    jne .usage
-    mov byte [U(script_errexit)], 1
-    jmp .more_flags
-.trace:
-    mov byte [U(script_trace_on)], 1
+    call script_option_bit
+    jc .usage
+    or [U(script_options)], ah
     jmp .more_flags
 .command:
     mov bl, 1
@@ -63,8 +58,8 @@ cmd_shell:
     mov byte [U(script_case_open)], 0
     mov word [U(script_loop_next)], 0
     mov word [U(script_stream_read)], 0
-    mov byte [U(script_trace_on)], 0
-    mov byte [U(script_errexit)], 0
+    mov byte [U(script_options)], 0
+    mov byte [U(script_test_context)], 0
 %elifdef SHELL_FULL
     mov word [U(script_if)], 1
 %endif
@@ -229,7 +224,7 @@ cmd_shell:
     mov byte [U(script_active)], 0
 %ifdef CF_COMMAND_OVERLAYS
     mov word [U(script_arg_bytes)], 0
-    mov byte [U(script_errexit)], 0
+    mov byte [U(script_options)], 0
 %endif
 %ifdef SHELL_FULL
 %ifdef CF_COMMAND_OVERLAYS
@@ -507,13 +502,63 @@ script_check_failure:
     jz .done
     cmp byte [U(script_active)], 0
     je .done
-    cmp byte [U(script_errexit)], 0
-    je .done
+    test byte [U(script_options)], SCRIPT_ERREXIT
+    jz .done
+    cmp byte [U(script_test_context)], 0
+    jne .done
     mov byte [U(script_stop)], 1
 .done:
     ret
 
-script_errexit db 0
+script_option_bit:
+    mov ah, SCRIPT_XTRACE
+    cmp al, 'x'
+    je .done
+    mov ah, SCRIPT_ERREXIT
+    cmp al, 'e'
+    je .done
+    stc
+.done:
+    ret
+
+; Validate every option before updating the active script's flags.
+script_change_options:
+    mov dl, [U(script_options)]
+.next_group:
+    lodsb
+    mov dh, al
+    cmp al, '-'
+    je .begin
+    cmp al, '+'
+    jne .invalid
+.begin:
+    xor bx, bx
+.flag:
+    lodsb
+    call script_option_bit
+    jc .invalid
+    or bl, ah
+    cmp byte [si], ' '
+    ja .flag
+    cmp dh, '-'
+    je .enable
+    not bl
+    and dl, bl
+    jmp .rest
+.enable:
+    or dl, bl
+.rest:
+    call skip_spaces
+    cmp byte [si], 0
+    jne .next_group
+    mov [U(script_options)], dl
+    jmp ok
+.invalid:
+    mov ax, 2
+    ret
+
+script_options db 0
+script_test_context db 0
 %endif
 
 %ifndef CF_COMMAND_OVERLAYS

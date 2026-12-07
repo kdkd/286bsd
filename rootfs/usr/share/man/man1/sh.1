@@ -1,7 +1,6 @@
 SH(1)  286BSD General Commands
 
-Start jobs with &. Use jobs to list them, and fg, bg, stop, kill,
-or wait with a PID.
+Start jobs with &. Use jobs, fg, bg, stop, kill, and wait PID.
 
 Use | for pipes and <, >, or >> for redirection. Put spaces around them.
 
@@ -18,9 +17,9 @@ $$ is the shell PID. $! is the last background PID.
 Run sh FILE [ARGS] or use #!/bin/sh. Scripts have $0 to $9, $#, and
 "$@". Use shift [N], set -- [ARGS], and exit STATUS.
 Use if, elif, then, else, and fi.
-sh -x traces to stderr. sh -c 'CMD' takes a name and arguments.
-sh -e stops after failures. Tests in if, while, until, and before
-&& or || can fail without stopping the script.
+sh -c 'CMD' takes a name and arguments. sh -x traces to stderr.
+sh -e stops on failure except in tests. In scripts, set -e and set -x
+enable those modes, and set +e and set +x disable them.
 Use cat <<'EOF' for a literal here-document ending at EOF.
 
 Use case WORD in, pattern) CMD ;;, and esac, with *, ?, [SET], and |

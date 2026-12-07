@@ -2144,6 +2144,10 @@ async function checkScriptErrexit(serial) {
       'until true; do', 'echo missed', 'done', 'echo input | false', 'echo missed',
     ]],
     ['assign-e.sh', ['TOKEN=$(false)', 'echo missed']],
+    ['sh-mode.sh', [
+      'set -e -x', 'false || echo recovered-mode', 'set +x +e', 'false',
+      'echo continued', 'if set -e; then', 'echo enabled', 'fi', 'false', 'echo missed',
+    ]],
   ]) {
     writeFileSync(source, lines.join('\n') + '\n');
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, source]);
@@ -2172,6 +2176,13 @@ async function checkScriptErrexit(serial) {
     await command('echo $?', '\r\n1\r\n');
     const redirected = await command('cat /tmp/script-out', '\r\nfirst\r\n');
     assert.doesNotMatch(redirected, /\r\nmissed\r\n/);
+    const dynamic = await command('sh /spool/sh-mode.sh', '\r\ncontinued\r\nenabled\r\n');
+    assert.match(dynamic, /\r\n\+ echo recovered-mode\r\nrecovered-mode\r\n/);
+    assert.doesNotMatch(dynamic, /\r\n\+ echo continued|\r\nmissed\r\n/);
+    await command('echo $?', '\r\n1\r\n');
+    const invalid = await command("sh -c 'set -x -z ; echo untraced'", '\r\nuntraced\r\n');
+    assert.match(invalid, /usage in a script: set/);
+    assert.doesNotMatch(invalid, /\r\n\+ echo untraced/);
   });
   writeFileSync(disk, clean);
   console.log('Passed: sh -e stops after failed commands and substitutions while allowing tested statuses in lists, if, and loops.');

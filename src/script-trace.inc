@@ -1,8 +1,9 @@
 ; Trace each evaluated command on stderr before running it.
 script_trace_command:
     pusha
-    mov al, [U(script_active)]
-    test [U(script_trace_on)], al
+    test byte [U(script_options)], SCRIPT_XTRACE
+    jz .restored
+    cmp byte [U(script_active)], 0
     jz .restored
     mov dx, U(script_trace_prefix)
     mov cx, 2
@@ -38,5 +39,4 @@ write_stderr_span:
 .done:
     ret
 
-script_trace_on db 0
 script_trace_prefix db "+ "
