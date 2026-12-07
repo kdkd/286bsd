@@ -1,7 +1,8 @@
 buildworld: /spool/bin/dd
-all: buildworld /spool/bin/comm /spool/bin/diff /spool/bin/du /spool/bin/patch /spool/bin/pax /spool/bin/stat /spool/bin/tar /spool/bin/unexpand /spool/bin/untar
-server: /spool/bin/cron /spool/bin/diff /spool/bin/du /spool/bin/patch /spool/bin/syslogd /spool/bin/unexpand network
+all: buildworld /spool/bin/comm /spool/bin/diff /spool/bin/du /spool/bin/patch /spool/bin/pax /spool/bin/stat /spool/bin/tar /spool/bin/untar texttools
+server: /spool/bin/cron /spool/bin/diff /spool/bin/du /spool/bin/patch /spool/bin/syslogd texttools network
 network: /spool/bin/fetch /spool/bin/ftpget /spool/bin/nc /spool/bin/telnet
+texttools: /spool/bin/unexpand /spool/bin/uudecode
 /spool/bin/dd: /usr/src/ports/extra/dd.c
 /spool/bin/comm: /usr/src/ports/extra/comm.c
 /spool/bin/cron: /usr/src/ports/extra/cron.c
@@ -18,3 +19,4 @@ network: /spool/bin/fetch /spool/bin/ftpget /spool/bin/nc /spool/bin/telnet
 /spool/bin/telnet: /usr/src/ports/extra/telnet.c
 /spool/bin/unexpand: /usr/src/ports/extra/unexpand.c
 /spool/bin/untar: /usr/src/ports/extra/untar.c
+/spool/bin/uudecode: /usr/src/ports/extra/uudecode.c

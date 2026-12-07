@@ -2070,6 +2070,46 @@ async function checkUnexpand(serial) {
   console.log('Passed: native unexpand converts leading or interior whitespace across reads and preserves CRLF, backspaces, and binary bytes.');
 }
 
+async function checkUudecode(serial) {
+  const clean = readFileSync(disk);
+  const input = join(scratch, 'uudecode-input');
+  const bytes = Buffer.from(Array.from({ length: 4013 }, (_, i) => (i * 39) & 255));
+  writeFileSync(input, bytes);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'uu-binary', input]);
+  writeFileSync(input, 'preamble\nbegin 644 partial.bin\n#04)#\n!bad~\n`\nend\n');
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'uu-bad', input]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    await command('cc -o /spool/uudecode /usr/src/ports/extra/uudecode.c', 'cc: wrote /spool/uudecode');
+    await command('cd /spool', prompt);
+    await command('uuencode uu-binary ignored/decoded.bin > uu-text', prompt);
+    await command('./uudecode uu-text', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('./uudecode uu-text', 'uudecode: cannot create output');
+    await command('echo $?', '\r\n1\r\n');
+    await command('cmp -s uu-binary decoded.bin', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('cat uu-text | ./uudecode -p > uu-stdout', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('cmp -s uu-binary uu-stdout', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('./uudecode -o "explicit name" < uu-text', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('wc -c "explicit name"', '\r\n' + bytes.length + ' explicit name\r\n');
+    await command('./uudecode uu-bad', 'uudecode: invalid encoding or output error');
+    await command('echo $?', '\r\n1\r\n');
+    await command('cat partial.bin', 'No such file');
+  });
+  for (const name of ['decoded.bin', 'uu-stdout', 'explicit name']) {
+    const output = join(scratch, 'uudecode-output-' + name);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, name, output]);
+    assert.deepEqual(readFileSync(output), bytes);
+  }
+  writeFileSync(disk, clean);
+  console.log('Passed: native uudecode streams binary files and pipelines, preserves existing output, and removes a malformed partial file.');
+}
+
 async function checkWcOptions(command) {
   await command('echo alpha beta > "/spool/wc one"', prompt);
   await command('echo solo > /spool/wc-two', prompt);
@@ -2288,6 +2328,7 @@ try {
     await checkNativeLibrary(serial);
     await checkExpand(serial);
     await checkUnexpand(serial);
+    await checkUudecode(serial);
     await checkShellRead(serial);
     await checkHistory(serial);
     await checkSpoolMtime(serial);

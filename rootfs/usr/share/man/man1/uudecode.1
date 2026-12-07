@@ -1,0 +1,14 @@
+UUDECODE(1)  286BSD General Commands
+
+     uudecode [-p | -o FILE] [INPUT]
+
+     Decode a traditional uuencoded file. Read standard input if INPUT
+     is absent or is -. Use -p or -o - to write the bytes to standard
+     output. Use -o FILE to name a new output file explicitly.
+
+     By default, create a file in the current directory using the last
+     component of the name in the begin line. Existing files are
+     preserved. A malformed input removes a partial output file.
+
+     SEE ALSO
+          uuencode(1)

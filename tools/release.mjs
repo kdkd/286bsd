@@ -10,8 +10,8 @@ import { makeZStory, storyLine } from './z-story.mjs';
 const make = process.env.MAKE || 'make';
 const qemu = process.env.QEMU || 'qemu-system-i386';
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'file2c', 'fmt', 'fold', 'jot', 'mktemp', 'printf'];
-const extraPorts = ['arithmetic', 'comm', 'diff', 'du', 'fortune', 'patch', 'pax', 'stat', 'tar', 'unexpand', 'untar', 'zinfo', 'zrun'];
-const serverPorts = ['arithmetic', 'cron', 'diff', 'du', 'fetch', 'fortune', 'ftp', 'ftpget', 'mktemp', 'nc', 'patch', 'syslogd', 'telnet', 'unexpand', 'zinfo', 'zrun'];
+const extraPorts = ['arithmetic', 'comm', 'diff', 'du', 'fortune', 'patch', 'pax', 'stat', 'tar', 'unexpand', 'untar', 'uudecode', 'zinfo', 'zrun'];
+const serverPorts = ['arithmetic', 'cron', 'diff', 'du', 'fetch', 'fortune', 'ftp', 'ftpget', 'mktemp', 'nc', 'patch', 'syslogd', 'telnet', 'unexpand', 'uudecode', 'zinfo', 'zrun'];
 const longFortune = 'At midnight the operator wrote the new kernel to a spare card';
 const binaries = ['286AT.COM', '286BSD.COM', '286ATCF.COM', '286BSDCF.COM',
   '286ATVTCF.COM', '286ATCF-SPLIT.COM', '286BSDCF-SPLIT.COM', '286ATVTCF-SPLIT.COM'];

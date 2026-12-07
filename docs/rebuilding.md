@@ -223,8 +223,8 @@ sh /usr/src/ports/install-workstation.sh
 sh /usr/src/ports/install-server.sh
 ```
 
-The workstation installer builds twenty-four ports. The server installer
-builds sixteen. They also work on a fresh writable CF image with spool
+The workstation installer builds twenty-five ports. The server installer
+builds seventeen. They also work on a fresh writable CF image with spool
 subdirectories. Use `export PATH=/spool/bin` to run the tools by name.
 The `cal`
 port accepts a numeric month and a four-digit Gregorian year from 1800.
@@ -255,6 +255,9 @@ Use `untar - < ARCHIVE` to read through standard input.
 `unexpand` converts leading blanks using eight-column tab stops. In the
 CF ports, `unexpand -a` also compresses blanks within lines and accepts
 files, redirected input, or a pipe.
+Use `uudecode -o /spool/data.bin /dos/DATA.UUE` to recover a binary
+from text on the DOS card. The decoder accepts the guest's `uuencode`
+output and can write bytes to a pipeline with `-p`.
 The CF workstation includes `expand -t WIDTH [FILE ...]`, with support
 for redirected and piped input. It builds natively using `getopt` and
 `isdigit` and leaves bytes outside tab expansion unchanged.
