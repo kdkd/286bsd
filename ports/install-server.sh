@@ -6,7 +6,12 @@ else
 fi
 if make -f /usr/src/ports/extra/Makefile.cf server && make -f /usr/src/ports/Makefile.cf scripttools
 then
-    cc -o /spool/bin/ftp /usr/src/ports/extra/ftpget.c && make -f /usr/src/ports/games/Makefile.cf
+    if cc -o /spool/bin/ftp /usr/src/ports/extra/ftpget.c
+    then
+        cc -o /spool/bin/tftpput /usr/src/ports/extra/tftpput.c && make -f /usr/src/ports/games/Makefile.cf
+    else
+        false
+    fi
 else
     false
 fi

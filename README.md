@@ -1,4 +1,4 @@
-# 286BSD 3.12
+# 286BSD 3.13
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -81,6 +81,8 @@ shell server, the client can stream multi-block transfers through stdout
 or directly to `/spool`, with a 32,767-byte limit per spool file. A spool
 download starts writing after the first valid block and saves any received
 prefix if the transfer fails.
+The packaged server includes `/spool/bin/tftpput HOST LOCAL REMOTE` for
+octet-mode uploads to a TFTP server that accepts writes.
 
 With `CF_SPLIT_SHELL=1` and `CF_DIRS=1`, create `/spool/ftp` in the guest
 to publish the files directly inside it through the anonymous FTP `/cf`

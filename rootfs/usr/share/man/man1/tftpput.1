@@ -1,0 +1,22 @@
+TFTPPUT(1)                 286BSD Commands                 TFTPPUT(1)
+
+NAME
+     tftpput - upload a binary file over TFTP
+
+SYNOPSIS
+     tftpput host local remote [port]
+
+DESCRIPTION
+     tftpput sends local to the named TFTP server as remote. Use - for
+     standard input. The server must permit writing that name. The
+     initial request uses port 69 unless a port is supplied.
+
+     Data is sent in octet mode, one acknowledged block at a time.
+     The client retries unacknowledged packets and uses the transfer
+     port selected by the server.
+
+EXIT STATUS
+     0 indicates success, 1 a transfer failure, and 2 invalid arguments.
+
+SEE ALSO
+     tftp(1), ftp(1)

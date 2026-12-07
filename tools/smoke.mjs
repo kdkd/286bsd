@@ -9,7 +9,7 @@ import { checkDescriptors, checkFileStatus, checkForLoops, checkLocalArrays, che
 import { checkLoginProfile, checkNativeTerminal } from './terminal-test.mjs';
 import { checkSeek } from './seek-test.mjs';
 import { tftpClientTest } from './tftp-client-test.mjs';
-import { storyTitle, storyLine } from './z-story.mjs';
+import { makeZStory, storyTitle, storyLine } from './z-story.mjs';
 
 const [, , emulator = 'qemu-system-i386', image = 'build/boot-test.img'] = process.argv;
 const cfDisk = process.env.BSD286_CF;
@@ -18,6 +18,7 @@ const splitShell = process.env.BSD286_CF_SPLIT === '1';
 const testDhcpLease = process.env.BSD286_TEST_DHCP_LEASE === '1';
 const testNetmask = process.env.BSD286_TEST_NETMASK === '1';
 const testUdpSocket = process.env.BSD286_TEST_UDP_SOCKET === '1';
+const testTftpPut = process.env.BSD286_TEST_TFTP_PUT === '1';
 const testSyslog = process.env.BSD286_TEST_SYSLOG;
 const testTcpConnect = process.env.BSD286_TEST_TCP_CONNECT === '1';
 const testFetch = process.env.BSD286_TEST_FETCH;
@@ -63,6 +64,9 @@ const nativeUdpPort = 24000;
 const nativeUdpPeer = 40000;
 const nativeUdpOutput = [];
 let nativeUdpArp = 0;
+const tftpPutPort = 41069;
+const tftpPutData = 41070;
+const tftpPutTransfers = new Map();
 const nativeTcpPort = 49000;
 const nativeTcpClosedPort = 49001;
 const nativeTcpClosingPort = 49002;
@@ -225,6 +229,8 @@ function readFrame(frame) {
       assert.notEqual(segment.readUInt16BE(6), 0);
       assert.equal(checksum(frame.subarray(26, 34), pseudo, segment), 0);
       nativeUdpOutput.push(Buffer.from(segment.subarray(8)));
+    } else if (testTftpPut && [tftpPutPort, tftpPutData].includes(segment.readUInt16BE(2))) {
+      readTftpPut(frame, segment);
     } else if (segment.readUInt16BE(2) === 67) readDhcpQuery(frame, segment);
     else if (segment.readUInt16BE(2) === 53) readDnsQuery(frame, segment);
     else if (segment.readUInt16BE(0) >= 55000) tftpClient.receive(frame, segment);
@@ -1052,6 +1058,45 @@ function sendUdp(payload, destination, port = 32269, source = clientIp) {
   sendFrame(guestMac, 0x0800, Buffer.concat([ip, udp, payload]));
 }
 
+function readTftpPut(frame, segment) {
+  const pseudo = Buffer.from([0, 17, segment.length >> 8, segment.length & 255]);
+  assert.equal(segment.readUInt16BE(4), segment.length);
+  assert.equal(checksum(frame.subarray(26, 34), pseudo, segment), 0);
+  const from = segment.readUInt16BE(0);
+  const to = segment.readUInt16BE(2);
+  const packet = segment.subarray(8);
+  if (to === tftpPutPort) {
+    assert.equal(packet.readUInt16BE(0), 2);
+    const name = packet.subarray(2).toString('ascii');
+    if (name === 'denied.bin\0octet\0') {
+      sendUdp(Buffer.from('\0\x05\0\x02denied\0', 'ascii'), from, tftpPutData);
+      return;
+    }
+    assert.equal(name, 'upload.bin\0octet\0');
+    if (!tftpPutTransfers.has(from)) tftpPutTransfers.set(from, { blocks: [], retried: 0 });
+    sendUdp(Buffer.of(0, 4, 0, 0), from, tftpPutData);
+    return;
+  }
+  const transfer = tftpPutTransfers.get(from);
+  assert.ok(transfer);
+  assert.equal(packet.readUInt16BE(0), 3);
+  const block = packet.readUInt16BE(2);
+  const data = packet.subarray(4);
+  const acknowledgement = Buffer.of(0, 4, packet[2], packet[3]);
+  if (block === transfer.blocks.length + 1) {
+    transfer.blocks.push(Buffer.from(data));
+    if (block === 1) {
+      sendUdp(acknowledgement, from, tftpPutData + 1);
+      return;
+    }
+  } else {
+    assert.equal(block, transfer.blocks.length);
+    assert.deepEqual(data, transfer.blocks[block - 1]);
+    transfer.retried++;
+  }
+  sendUdp(acknowledgement, from, tftpPutData);
+}
+
 function readTftp(segment) {
   assert.equal(segment.readUInt16BE(0), 1069);
   assert.equal(segment.readUInt16BE(2), 32269);
@@ -1271,6 +1316,24 @@ async function checkNativeUdp() {
   await consoleCommand('echo $?', '\r\n0\r\n');
   await consoleCommand('ifconfig ne0 inet 10.0.2.16', 'inet 10.0.2.16 netmask');
   console.log('Passed: native UDP checksums, 516-byte Ethernet sends, loopback bounds, and reception while a worker was swapped out.');
+}
+
+async function checkTftpPut() {
+  assert.ok(cfBoot && splitShell, 'TFTP upload needs the packaged disk-loaded server');
+  await waitFor('local shell', () => serial.endsWith('at286% '), 9000);
+  const net = await consoleCommand('ifconfig ne0', 'ether');
+  guestMac = Buffer.from(net.match(/ether ([0-9a-f:]+)/)[1].replaceAll(':', ''), 'hex');
+  const upload = '/spool/bin/tftpput 10.0.2.2 /spool/midnight.z3 ';
+  await consoleCommand(upload + 'upload.bin ' + tftpPutPort, 'at286% ');
+  await consoleCommand('echo $?', '\r\n0\r\n');
+  assert.equal(tftpPutTransfers.size, 1);
+  const [result] = tftpPutTransfers.values();
+  assert.equal(result.retried, 1);
+  assert.deepEqual(result.blocks.map(block => block.length), [512, 512, 512, 512, 0]);
+  assert.deepEqual(Buffer.concat(result.blocks), makeZStory());
+  await consoleCommand(upload + 'denied.bin ' + tftpPutPort, 'tftpput: transfer failed');
+  await consoleCommand('echo $?', '\r\n1\r\n');
+  console.log('Passed: TFTP upload resends exact bytes after a wrong-port ACK, sends an empty final block, and handles a server refusal.');
 }
 
 async function checkSyslog() {
@@ -2716,6 +2779,7 @@ try {
   if (testDhcpLease) await checkDhcpLease();
   else if (testNetmask) await checkNetmask();
   else if (testUdpSocket) await checkNativeUdp();
+  else if (testTftpPut) await checkTftpPut();
   else if (testSyslog) await checkSyslog();
   else if (testTcpConnect) await checkNativeTcp();
   else if (testFetch) await checkFetch();
