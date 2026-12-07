@@ -1479,6 +1479,38 @@ async function checkStringMacros(serial) {
   console.log('Passed: native C reads string constants from a config header, including escaped binary bytes.');
 }
 
+async function checkStringRoutines(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'string-routines.c');
+  writeFileSync(source, [
+    '#include <string.h>',
+    'int main(void) {',
+    'char row[6];',
+    'char *hit = strstr("aaab","aab");',
+    'if (!hit || strcmp(hit,"aab")) return 1;',
+    'if (strcmp(strstr("word",""),"word") || strstr("abc","bcx")) return 2;',
+    'memcpy(row,"a\\000bc\\377x",6);',
+    'hit = memchr(row,0,6); if (!hit || hit[1]!=98) return 3;',
+    'hit = memchr(row,511,5); if (!hit || hit[1]!=120) return 4;',
+    'if (memchr(row,97,0) || memchr(row,120,5)) return 5;',
+    'if (memcmp("A\\000B","A\\000C",3)>=0) return 6;',
+    'if (memcmp("\\377","\\001",1)<=0 || memcmp("a","b",0)) return 7;',
+    'if (memcmp(row,"a\\000bc\\377x",6)) return 8;',
+    'puts(strstr("xxfound suffix","found"));',
+    'return 42;',
+    '}', '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'string-routines.c', source]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cc /spool/string-routines.c', 'bytes of 80286 code');
+    await command('./a.out', '\r\nfound suffix\r\n');
+    await command('echo $?', '\r\n42\r\n');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: native strstr, memchr, and memcmp handle overlapping matches, binary bytes, and zero lengths.');
+}
+
 async function checkPreprocessor(serial) {
   const clean = readFileSync(disk);
   const sample = join(scratch, 'preprocess.c');
@@ -3112,6 +3144,7 @@ try {
     await checkCompactArgs(serial);
     await checkSedAddresses(serial);
     await checkStringMacros(serial);
+    await checkStringRoutines(serial);
     await checkPreprocessor(serial);
     await checkMakeSyntax(serial);
     await checkMakeIncludes(serial);

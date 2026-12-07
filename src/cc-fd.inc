@@ -314,8 +314,20 @@ cc_find_character:
     jc cc_fd_error
     jmp cc_inline_call
 
+cc_strstr_expression:
+    push word U(cc_strstr_code)
+    call cc_fd_begin_pointer
+    jc cc_fd_error
+    call cc_fd_next_pointer
+    jc cc_fd_error
+    jmp cc_inline_call
+
 cc_memcpy_expression:
     push word U(cc_memcpy_code)
+    jmp cc_memory_pair
+cc_memcmp_expression:
+    push word U(cc_memcmp_code)
+cc_memory_pair:
     call cc_fd_begin_pointer
     jc cc_fd_error
     call cc_fd_next_pointer
@@ -324,6 +336,10 @@ cc_memcpy_expression:
 
 cc_memset_expression:
     push word U(cc_memset_code)
+    jmp cc_memory_byte
+cc_memchr_expression:
+    push word U(cc_memchr_code)
+cc_memory_byte:
     call cc_fd_begin_pointer
     jc cc_fd_error
     call cc_fd_next_number
@@ -402,6 +418,35 @@ cc_strrchr_code:
     inc si
     test bl, bl
     jnz .next
+.end:
+
+cc_strstr_code:
+    db .end-.first
+.first:
+    pop dx                     ; Needle.
+    pop bx                     ; Candidate within the haystack.
+.candidate:
+    mov di, dx
+    mov si, bx
+.scan:
+    mov al, [di]
+    test al, al
+    jz .found
+    cmp al, [si]
+    jne .advance
+    inc di
+    inc si
+    jmp .scan
+.advance:
+    cmp byte [si], 0
+    je .missing
+    inc bx
+    jmp .candidate
+.found:
+    mov ax, bx
+    jmp .end
+.missing:
+    xor ax, ax
 .end:
 
 cc_logwrite_code:
@@ -506,6 +551,37 @@ cc_memset_code:
     cld
     rep stosb
     mov ax, bx
+.end:
+
+cc_memchr_code:
+    db .end-.first
+.first:
+    pop cx
+    pop ax
+    pop di
+    jcxz .missing
+    cld
+    repne scasb
+    jne .missing
+    lea ax, [di-1]
+    jmp .end
+.missing:
+    xor ax, ax
+.end:
+
+cc_memcmp_code:
+    db .end-.first
+.first:
+    pop cx
+    pop di
+    pop si
+    xor ax, ax
+    jcxz .end
+    cld
+    repe cmpsb
+    je .end
+    sbb ax, ax
+    or ax, 1
 .end:
 %endif
 
@@ -709,6 +785,12 @@ cc_pointer_value:
     mov bx, U(token_strrchr_fd)
     call cc_token
     jnc .last_character
+    mov bx, U(token_strstr_fd)
+    call cc_token
+    jnc .substring
+    mov bx, U(token_memchr_fd)
+    call cc_token
+    jnc .memory_character
     mov bx, U(token_getenv_fd)
     call cc_token
     jnc .environment
@@ -819,6 +901,12 @@ cc_pointer_value:
 .last_character:
     call cc_strrchr_expression
     jmp .result_pointer
+.substring:
+    call cc_strstr_expression
+    jmp .result_pointer
+.memory_character:
+    call cc_memchr_expression
+    jmp .result_pointer
 %endif
 .bad:
     stc
@@ -903,6 +991,11 @@ token_strchr_fd:
     cc_table_entry "strchr", U(cc_strchr_expression)
 token_strrchr_fd:
     cc_table_entry "strrchr", U(cc_strrchr_expression)
+token_strstr_fd:
+    cc_table_entry "strstr", U(cc_strstr_expression)
+token_memchr_fd:
+    cc_table_entry "memchr", U(cc_memchr_expression)
+    cc_table_entry "memcmp", U(cc_memcmp_expression)
     cc_table_entry "memcpy", U(cc_memcpy_expression)
     cc_table_entry "memset", U(cc_memset_expression)
 %endif
