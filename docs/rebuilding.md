@@ -288,9 +288,10 @@ subdirectories. Use `export PATH=/spool/bin` to run the tools by name.
 The `cal`
 port accepts a numeric month and a four-digit Gregorian year from 1800.
 `dd` copies binary data with `if=FILE`, `of=FILE`, `bs=BYTES` up to 512,
-`count=BLOCKS`, and `skip=BLOCKS` to skip input before copying. Omit an
-input or output file, or use `-`, for the
-corresponding standard stream.
+`count=BLOCKS`, and `skip=BLOCKS` to skip input before copying. Use
+`seek=BLOCKS` to position the output and `conv=notrunc` to keep
+bytes outside the written region. Omit a filename or use `-` for
+the corresponding standard stream.
 On the disk-loaded shell, build `comm`, `pax`, `stat`, `tar`, or `untar` with
 `make -f /usr/src/ports/extra/Makefile.cf /spool/bin/comm`, substituting the
 target pathname. All five are installed on the workstation image. `comm` compares

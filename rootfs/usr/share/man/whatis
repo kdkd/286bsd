@@ -4,6 +4,7 @@ cat(1) - copy, number or squeeze lines from a file
 cc(1) - compile C programs for the 80286
 cmp(1) - compare two files byte by byte
 cron(1) - run scheduled native programs
+dd(1) - copy binary data in blocks
 dup(2) - duplicate an open descriptor
 dup2(2) - duplicate an open descriptor onto a chosen descriptor
 execl(3) - replace a running native program

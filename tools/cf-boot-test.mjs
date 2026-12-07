@@ -4270,6 +4270,14 @@ try {
     await command('wc -c /spool/dd.bin', '1585 /spool/dd.bin');
     await command('/spool/dd if=/spool/guest.bin of=/spool/dd.bin count=0', prompt);
     await command('wc -c /spool/dd.bin', '0 /spool/dd.bin');
+    await command('echo -n ABCDEF > /spool/dd.bin', prompt);
+    await command('echo -n xy | /spool/dd of=/spool/dd.bin bs=2 seek=1 conv=notrunc', prompt);
+    await command('cat /spool/dd.bin', '\r\nABxyEF' + prompt);
+    await command('echo -n uv | /spool/dd of=/spool/dd.bin bs=2 seek=1', prompt);
+    await command('cat /spool/dd.bin', '\r\nABuv' + prompt);
+    await command('echo -n Z | /spool/dd of=/spool/dd.bin bs=1 seek=8 conv=notrunc', prompt);
+    const extended = await command('uuencode /spool/dd.bin DD-SEEK', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(extended, 'DD-SEEK'), Buffer.from('ABuv\0\0\0\0Z'));
     if (shell) {
       await command(`echo alpha | tee '/spool/tee test' | grep alpha`, '\r\nalpha\r\n');
       await command('cat /spool/tee test', '\r\nalpha\r\n');
@@ -4285,6 +4293,7 @@ try {
     await command('rm /spool/dd.bin', prompt);
     await command('rm /spool/dd', prompt);
     console.log('Passed: native dd copies exact binary blocks, works in a pipe, and validates counts.');
+    console.log('Passed: dd seek preserves preceding bytes, truncates or preserves the tail, and fills holes with zeros.');
     await command('cc /usr/src/usr.bin/fdcp/fdcp.c', 'bytes of 80286 code');
     await command('./a.out /etc/passwd /spool/passwd', prompt);
     await command('echo $?', '\r\n0\r\n');

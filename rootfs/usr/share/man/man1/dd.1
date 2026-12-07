@@ -1,0 +1,26 @@
+DD(1)                      286BSD Commands                      DD(1)
+
+NAME
+     dd - copy binary data in blocks
+
+SYNOPSIS
+     dd [if=file] [of=file] [bs=bytes] [count=blocks]
+        [skip=blocks] [seek=blocks] [conv=notrunc]
+
+DESCRIPTION
+     The default block size is 512 bytes. bs sets the size from 1 to
+     512 bytes. count limits the copy to a number of input blocks.
+     Without count, dd copies through end of file.
+
+     if and of name the input and output. Omitted filenames and - use
+     the corresponding standard stream. skip discards input blocks
+     before copying. seek positions a seekable output before copying.
+     With of and seek, dd truncates the output at the starting offset
+     before writing. conv=notrunc keeps existing bytes outside the
+     written region.
+
+EXIT STATUS
+     0 indicates success, 1 an I/O error, and 2 invalid operands.
+
+SEE ALSO
+     cp(1), od(1)

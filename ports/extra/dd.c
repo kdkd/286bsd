@@ -4,7 +4,7 @@
 
 int usage(void)
 {
-    char *text = "usage: dd [if=FILE] [of=FILE] [bs=BYTES] [count=BLOCKS] [skip=BLOCKS]\r\n";
+    char *text = "usage: dd [if=FILE] [of=FILE] [bs=BYTES] [count=BLOCKS] [skip=BLOCKS] [seek=BLOCKS] [conv=notrunc]\r\n";
     write(2, text, strlen(text));
     return 2;
 }
@@ -28,10 +28,10 @@ static int read_block(int fd, char *buf, int size)
     return used;
 }
 
-static int skip_blocks(int fd, char *buf, int size, int count)
+static int seek_blocks(int fd, int size, int count)
 {
     int offset[2];
-    int bit, low, high, used;
+    int bit, low, high;
 
     /* Multiply the block count by its size without a 32-bit C type. */
     offset[0] = 0;
@@ -43,7 +43,14 @@ static int skip_blocks(int fd, char *buf, int size, int count)
         offset[1] = (offset[1] << 1) + (high >> 8);
         offset[0] = (high << 8) | (low & 255);
     }
-    if (!lseek32(fd, offset, SEEK_CUR)) return 0;
+    return lseek32(fd, offset, SEEK_CUR);
+}
+
+static int skip_blocks(int fd, char *buf, int size, int count)
+{
+    int used;
+
+    if (!seek_blocks(fd, size, count)) return 0;
     while (count--) {
         used = read_block(fd, buf, size);
         if (used <= 0) return used < 0;
@@ -51,18 +58,31 @@ static int skip_blocks(int fd, char *buf, int size, int count)
     return 0;
 }
 
+static int truncate_here(int fd)
+{
+    int position[2];
+
+    position[0] = 0;
+    position[1] = 0;
+    if (lseek32(fd, position, SEEK_CUR) || position[1] || position[0] < 0) return 1;
+    return ftruncate(fd, position[0]);
+}
+
 int main(int argc, char **argv)
 {
     char buf[512];
     int i, at, n, digit, from=0, to=0, block=512, count=-1, skip=0;
+    int seek=-1, preserve=0, mode, named;
 
     for (i=1; i<argc; i++) {
         if (strncmp(argv[i], "if=", 3)==0) from=i;
         else if (strncmp(argv[i], "of=", 3)==0) to=i;
+        else if (!strcmp(argv[i], "conv=notrunc")) preserve=1;
         else {
             if (strncmp(argv[i], "bs=", 3)==0) at=3;
             else if (strncmp(argv[i], "count=", 6)==0) at=6;
             else if (strncmp(argv[i], "skip=", 5)==0) at=5;
+            else if (strncmp(argv[i], "seek=", 5)==0) at=5;
             else return usage();
             if (!argv[i][at]) return usage();
             n=0;
@@ -73,7 +93,8 @@ int main(int argc, char **argv)
                 at++;
             }
             if (argv[i][0]=='b') block=n;
-            else if (argv[i][0]=='s') skip=n;
+            else if (argv[i][1]=='k') skip=n;
+            else if (argv[i][0]=='s') seek=n;
             else count=n;
         }
     }
@@ -85,10 +106,17 @@ int main(int argc, char **argv)
         if (from<0) return ioerror();
     } else from=0;
     if (skip && skip_blocks(from, buf, block, skip)) return ioerror();
-    if (to && strcmp(&argv[to][3],"-")!=0) {
-        to=open(&argv[to][3],O_WRONLY|O_CREAT|O_TRUNC);
+    named = to && strcmp(&argv[to][3],"-")!=0;
+    if (named) {
+        mode=O_WRONLY|O_CREAT;
+        if (!preserve && seek<0) mode=mode|O_TRUNC;
+        to=open(&argv[to][3],mode);
         if (to<0) return ioerror();
     } else to=1;
+    if (seek>=0) {
+        if (seek_blocks(to,block,seek)) return ioerror();
+        if (named && !preserve && truncate_here(to)) return ioerror();
+    }
 
     while (count!=0) {
         at=read_block(from,buf,block);
