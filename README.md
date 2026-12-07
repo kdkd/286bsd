@@ -1,4 +1,4 @@
-# 286BSD 3.25
+# 286BSD 3.26
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -982,13 +982,14 @@ the verified overlay on CF. A failed template or overlay check while
 parking falls back to saving the resident contents against a zeroed arena.
 `swapctl` reports template reads, overlay reads, and swap writes separately.
 
-The release archive includes 7 MiB workstation, server, and low-memory
+The release archive includes 9 MiB workstation, server, and low-memory
 images with 112 spool slots. All three load the shell template from CF.
 `ls -l` shows UTC modification times for files written to `/spool` and
 files imported with `cfspool`. The timestamp is stored with the directory
 entry and follows the file on rename.
-On disk-loaded images, `touch PATH` updates the modification time of a
-file or directory in `/spool`, or creates an empty file if it is missing.
+On disk-loaded images, `touch PATH ...` updates the modification time of
+files and directories in `/spool` and creates empty files for missing paths.
+Use `touch -c` to update only existing entries.
 The workstation and server images install native ports in `/spool/bin`
 and add it to root's search path. Both include `arithmetic`, `fortune`,
 `number`, `zinfo`, and `zrun`. The DOS partition uses 56 writable slots.

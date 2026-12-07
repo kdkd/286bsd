@@ -971,7 +971,7 @@ proc_spool_directory:
 %ifdef CF_COMMAND_OVERLAYS
     cmp ax, SPOOL_LIST_MTIME
     je .entry
-    cmp ax, SPOOL_TOUCH
+    cmp ax, SPOOL_TOUCH_EXISTING
 %elifdef CF_EXTENDED_IO
     cmp ax, SPOOL_REDIRECT
 %else
@@ -999,7 +999,15 @@ proc_spool_directory:
     jmp vfs_empty
 .file:
     call spool_select
+%ifdef CF_COMMAND_OVERLAYS
+    jnc .selected
+    cmp word [bp+F_CX], SPOOL_TOUCH_EXISTING
+    je vfs_empty
+    jmp syscall.invalid
+.selected:
+%else
     jc syscall.invalid
+%endif
 %ifdef CF_EXTENDED_IO
     cmp word [bp+F_CX], SPOOL_REDIRECT
     je spool_capture_begin
@@ -1024,6 +1032,8 @@ proc_spool_directory:
     cmp word [bp+F_CX], SPOOL_STAGE_PUBLISH_REPLACE
     je spool_stage_publish
     cmp word [bp+F_CX], SPOOL_TOUCH
+    je .touch
+    cmp word [bp+F_CX], SPOOL_TOUCH_EXISTING
     je .touch
 %endif
     cmp word [bp+F_CX], SPOOL_REPLACE
@@ -1076,6 +1086,8 @@ proc_spool_directory:
     call spool_commit_mtime
     jmp .edited
 .touch_create:
+    cmp word [bp+F_CX], SPOOL_TOUCH_EXISTING
+    je vfs_empty
     call spool_create
     jmp .edited
 %endif
