@@ -16,8 +16,8 @@ Set NAME=value and expand $NAME or ${NAME}. Use export NAME and unset NAME.
 Double quotes preserve spaces. Single quotes preserve literal text.
 Env lists exported variables.
 
-Use sh FILE [ARG ...] or start with #!/bin/sh. Scripts have $0 to $9
-and $#. Use shift [N], set -- [ARG ...], and exit STATUS.
+Use sh FILE [ARGS] or start with #!/bin/sh. Scripts have $0 to $9,
+$#, and "$@". Use shift [N], set -- [ARGS], and exit STATUS.
 Use if, elif, then, else, and fi.
 Use sh -x FILE or sh -x -c COMMAND to trace commands to stderr.
 Use cat <<'EOF' for a literal here-document ending at EOF.

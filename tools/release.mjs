@@ -118,6 +118,28 @@ async function installWorkstation(image) {
   console.log('Verified the installed ports and root PATH after reboot on ' + image + '.');
 }
 
+async function buildBootDemos(image) {
+  const makePort = 'make -f /usr/src/ports/Makefile.cf ';
+  await bootImage(image, async (command) => {
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    await command(makePort + 'dosdemo', 'as: wrote /spool/pmdemo.com');
+    await command('echo $?', '\r\n0\r\n');
+    await command(makePort + '/spool/pmboot.bin', 'as: wrote /spool/pmboot.bin');
+    await command('echo $?', '\r\n0\r\n');
+    await command('halt', 'System halted', false);
+  });
+  const disk = join(images, image);
+  const sectorPath = join(staging, 'pmboot.bin');
+  run(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'pmdemo.com', join(images, 'PMDEMO.COM')]);
+  run(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'pmboot.bin', sectorPath]);
+  const sector = readFileSync(sectorPath);
+  assert.equal(sector.length, sectorBytes);
+  assert.equal(sector.readUInt16LE(510), 0xaa55);
+  const floppy = Buffer.alloc(1440 * 1024);
+  sector.copy(floppy);
+  writeFileSync(join(images, 'pmboot.img'), floppy);
+}
+
 try {
   writeFileSync(join(images, 'MIDNIGHT.Z3'), makeZStory());
   run(make, ['all', ...binaries.map((name) => 'build/' + name)]);
@@ -168,6 +190,7 @@ try {
   copyDosPair('cf-server.img', '286BSDCF-SPLIT.COM', '286NET.COM', '286NET.IMG');
   buildImage('cf-boot', 'cf-lowmem.img', { vtSwap: 1, split: 1 });
   await installWorkstation('cf-lowmem.img');
+  await buildBootDemos('cf-lowmem.img');
   copyDosPair('cf-lowmem.img', '286ATVTCF-SPLIT.COM', '286DOS.COM', '286BSD.IMG');
   buildImage('cf-partition', 'cf-dos-partition.img', { wide: 0 });
   run(make, ['source-file', 'source-file-at', 'source-tree',

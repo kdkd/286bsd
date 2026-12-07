@@ -1,4 +1,4 @@
-# 286BSD 2.20
+# 286BSD 2.21
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -454,6 +454,8 @@ before `EOF`. The shell uses a CF spool slot for input over 1,024 bytes.
 Run `sh FILE [ARG ...]` or execute a path whose first line is `#!/bin/sh`.
 Scripts accept up to nine arguments and can read their path with `$0`,
 arguments with `$1` through `$9`, and the argument count with `$#`.
+Use `"$@"` as a quoted word to pass those arguments to another command
+with their spaces and empty words intact.
 Use `shift [COUNT]` to consume arguments and `set -- [ARG ...]` to replace
 them while keeping `$0`.
 `exit STATUS` returns a status to the calling shell. Script arguments
@@ -1029,6 +1031,8 @@ Run `make release` with NASM, Node.js, QEMU, and `zip` to build the
 versioned archive under `build/`. It installs the workstation ports and
 the server's `arithmetic`, `cron`, `diff`, `du`, `fetch`, `fortune`, `ftp`, `ftpget`, `mktemp`, `nc`, `patch`,
 `syslogd`, `telnet`, `zinfo`, and `zrun` in QEMU and verifies them after reboot.
+The release also includes the DOS and floppy protected-mode demos
+assembled by the guest as `build/PMDEMO.COM` and `build/pmboot.img`.
 The guest source volume includes this README at `/usr/src/README.md`.
 Disk source volumes hold up to 1,024 entries. CF builds can read additional
 source files from reserved sectors on either side of the bootstrap data.

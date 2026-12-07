@@ -28,6 +28,11 @@ and then `cc -o /spool/demo /spool/demo.c`.
 The release image includes native tools such as `cal`, `diff`, `patch`,
 and `tar` in `/spool/bin` on root's default search path.
 
+For a short standalone demo, copy the release's `build/PMDEMO.COM` to
+the DOS drive and run `PMDEMO`. 286BSD assembles this program in the
+guest during release packaging. It enters 286 protected mode, writes
+to VGA and COM1 at 115200 baud, 8N1, and waits for a reset.
+
 The image file must retain its original size and be writable under
 DOS. It can use up to 256 contiguous runs of FAT16 clusters. The kernel
 uses an existing marked 286BSD partition in preference to the image

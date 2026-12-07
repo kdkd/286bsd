@@ -2161,6 +2161,10 @@ try {
       'set -- 1 2 3 4 5 6 7 8 9 10', 'echo "set error $?: [$1] count=$#"',
       'shift', 'echo "set shifted $?: [$1] [$2] count=$#"',
       'set --', 'echo "cleared $?: [$1] count=$# script=$0"', '',
+      'set -- "new words" "" \'x|y;z\\w"\'',
+      '/spool/arg-probe "$@"', 'echo "forward $?: count=$#"',
+      'shift 3', '/spool/arg-probe "$@"', 'echo "forward empty $?: count=$#"',
+      "echo '$@'", '',
     ].join('\n'));
     writeFileSync(wrongScript, '#!/bin/false\necho unsupported interpreter ran\n');
   }
@@ -2214,12 +2218,18 @@ try {
       await command('echo "count=$#"', '\r\ncount=0\r\n');
       await command('"/spool/args script" 1 2 3 4 5 6 7 8 9 10', 'more than nine script arguments');
       await command('echo $?', '\r\n2\r\n');
+      await command('write /spool/arg-probe.c int main(int argc,char **argv){', prompt);
+      await command('append /spool/arg-probe.c if(argc==1) return 71;', prompt);
+      await command('append /spool/arg-probe.c if(argc!=4 || strcmp(argv[1],"new words") || argv[2][0]) return 2;', prompt);
+      await command('append /spool/arg-probe.c if(strcmp(argv[3],"x|y;z\\\\w\\\"")) return 3; return 72;}', prompt);
+      await command('cc -o /spool/arg-probe /spool/arg-probe.c', 'cc: wrote /spool/arg-probe');
       const shifted = await command('sh "/spool/shift script" "first value" "" third fourth',
-        '\r\ncleared 0: [] count=0 script=/spool/shift script\r\n');
+        '\r\n$@\r\n');
       for (const line of ['zero 0: [first value] count=4', 'range 1: [first value] count=4',
         'invalid 2: [first value] count=4', 'one 0: [] [third] count=3', 'two 0: [fourth] count=1',
         'empty 0: [] count=0 script=/spool/shift script', 'set 0: [new words] [] [-dash] count=3',
-        'set error 2: [new words] count=3', 'set shifted 0: [] [-dash] count=2']) {
+        'set error 2: [new words] count=3', 'set shifted 0: [] [-dash] count=2',
+        'cleared 0: [] count=0 script=/spool/shift script', 'forward 72: count=3', 'forward empty 71: count=0']) {
         assert.ok(shifted.includes('\r\n' + line + '\r\n'), shifted);
       }
       const refused = await command('/spool/wrong-script', 'No such file');
@@ -2229,6 +2239,7 @@ try {
     console.log('Passed: disk here-documents stream exact literal source into the native compiler, support pipes, and discard incomplete input.');
     console.log('Passed: direct shebang and sh stream a large script, preserve quoted arguments, and return its exit status.');
     console.log('Passed: shift and set preserve the script name, quoted arguments, and argument state after invalid input.');
+    console.log('Passed: quoted $@ forwards separate words with empty arguments and literal punctuation, and forwards no words when empty.');
   }
   if (shell) {
     const clean = readFileSync(disk);

@@ -49,6 +49,10 @@ shell_expand_text:
     je .open
     cmp al, '"'
     jne .literal
+    cmp word [si], '$@'
+    jne .open
+    cmp byte [si+2], '"'
+    je .arguments
 .open:
     mov dl, al
     jmp .literal
@@ -137,8 +141,53 @@ shell_expand_text:
     pop si
     jc .bad
     jmp .next
+.arguments:
+    add si, 3
+    call shell_expand_arguments
+    jc .bad
+    jmp .next
 .bad:
     stc
+    ret
+
+; Quote each positional argument, including empty words. There is no
+; output for an empty list, so it cannot create a spurious argument.
+shell_expand_arguments:
+    cmp word [U(script_arg_bytes)], 0
+    je .empty
+    mov cx, [U(script_arg_count)]
+    dec cx
+    jz .empty
+    push si
+    push dx
+    push cx
+    call script_first_arg
+    mov cx, 1
+    call script_skip_args
+    pop cx
+    mov dl, '"'
+.word:
+    mov al, dl
+    call shell_expand_byte
+    jc .done
+    push cx
+    call shell_expand_value
+    pop cx
+    jc .done
+    mov al, dl
+    call shell_expand_byte
+    jc .done
+    dec cx
+    jz .done
+    mov al, ' '
+    call shell_expand_byte
+    jnc .word
+.done:
+    pop dx
+    pop si
+    ret
+.empty:
+    clc
     ret
 
 shell_expand_value:
