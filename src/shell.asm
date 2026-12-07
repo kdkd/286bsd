@@ -335,6 +335,9 @@ shell_exports:
     shell_value shell_language_overlay_size, language_bytes
     shell_value shell_assembler_overlay_disk, section..assembler.start
     shell_value shell_assembler_overlay_size, assembler_bytes
+%ifndef NO_NIC
+    shell_value shell_assembler_extra_lba, CF_SHELL_NET_AS_LBA
+%endif
     shell_value shell_cc_library_overlay_disk, section..cclibrary.start
     shell_value shell_cc_library_overlay_size, shell_cc_library_overlay_end-shell_cc_library_overlay
     shell_value shell_extra_lba, CF_SHELL_LANGUAGE_LBA

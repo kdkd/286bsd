@@ -427,6 +427,10 @@ asm_native_pair:
     call asm_native_register
     jc .literal
     pop dx
+    cmp ah, 2
+    je .segment
+    cmp dh, 2
+    je .segment
     cmp ah, dh
     jne asm_invalid
     call asm_end_line
@@ -437,6 +441,33 @@ asm_native_pair:
     or cl, 0xc0
     mov ax, bp
     add al, dh
+    mov ah, cl
+    jmp asm_word
+.segment:
+    cmp bp, 0x88
+    jne asm_invalid
+    cmp dh, 2
+    jne .segment_right
+    cmp ah, 1
+    jne asm_invalid
+    cmp dl, 1                   ; CS changes through a far transfer.
+    je asm_invalid
+    mov bl, 0x8e
+    mov cl, dl
+    mov dl, al
+    jmp .segment_opcode
+.segment_right:
+    cmp dh, 1
+    jne asm_invalid
+    mov bl, 0x8c
+    mov cl, al
+.segment_opcode:
+    call asm_end_line
+    jc asm_invalid
+    shl cl, 3
+    or cl, dl
+    or cl, 0xc0
+    mov al, bl
     mov ah, cl
     jmp asm_word
 .bad_left:
@@ -452,6 +483,8 @@ asm_native_pair:
     call asm_native_value
     pop dx
     jc asm_invalid
+    cmp dh, 2
+    je asm_invalid
     call asm_end_line
     jc asm_invalid
     test dh, dh
@@ -510,6 +543,8 @@ asm_native_memory_left:
 
 ; AX holds the displacement, DL the address mode, and CX the register.
 asm_native_memory_emit:
+    cmp ch, 2
+    je asm_invalid
     call asm_end_line
     jc asm_invalid
     mov bx, bp
@@ -537,6 +572,7 @@ asm_native_memory_emit:
     call asm_word
     pop ax
     jc asm_invalid
+asm_memory_displacement:
     test dl, 0x40
     jnz asm_byte
     test dl, 0x80
@@ -646,7 +682,7 @@ asm_native_ea_register:
     clc
     ret
 
-; AL is the register number and AH is zero for byte, one for word.
+; AL is the register number. AH is zero for byte, one for word, or two for a segment.
 asm_native_register:
     call skip_spaces
     mov ax, [si]
@@ -657,8 +693,16 @@ asm_native_register:
     mov di, U(asm_byte_names)
     mov cx, 8
     repne scasw
-    jne .no
+    jne .segment
     xor ah, ah
+    jmp .delimiter
+.segment:
+    mov di, U(asm_segment_names)
+    mov cx, 4
+    repne scasw
+    jne .no
+    add cl, 4
+    mov ah, 2
     jmp .delimiter
 .word:
     mov ah, 1
@@ -693,6 +737,31 @@ asm_native_loop:
     jmp asm_native_branch
 
 asm_native_jmp:
+    push si
+    call asm_native_value
+    jc .near
+    call skip_spaces
+    cmp byte [si], ':'
+    jne .near
+    add sp, 2
+    inc si
+    push ax
+    call asm_native_value
+    pop dx
+    jc asm_invalid
+    call asm_end_line
+    jc asm_invalid
+    push ax
+    mov al, 0xea
+    call asm_byte
+    pop ax
+    jc asm_invalid
+    call asm_word
+    jc asm_invalid
+    mov ax, dx
+    jmp asm_word
+.near:
+    pop si
     mov dl, 0xe9
     jmp asm_native_branch
 asm_native_call:
@@ -721,13 +790,66 @@ asm_native_branch:
     sub ax, 2
     jmp asm_branch.emit
 
+asm_native_lgdt:
+    mov bp, 0x10
+    jmp asm_system_memory
+asm_native_lidt:
+    mov bp, 0x18
+asm_system_memory:
+    call skip_spaces
+    cmp byte [si], '['
+    jne asm_invalid
+    call asm_native_memory
+    jc asm_invalid
+    call asm_end_line
+    jc asm_invalid
+    push ax
+    mov ax, bp
+    or al, dl
+    call asm_system_opcode
+    pop ax
+    jc asm_invalid
+    jmp asm_memory_displacement
+
+asm_native_lmsw:
+    call asm_native_register
+    jc asm_invalid
+    cmp ah, 1
+    jne asm_invalid
+    call asm_end_line
+    jc asm_invalid
+    or al, 0xf0
+asm_system_opcode:
+    push ax
+    mov ax, 0x010f
+    call asm_word
+    pop ax
+    jc asm_invalid
+    jmp asm_byte
+
+asm_native_cld:
+    mov al, 0xfc
+    jmp asm_native_single
+asm_native_lodsb:
+    mov al, 0xac
+    jmp asm_native_single
+asm_native_stosw:
+    mov al, 0xab
+asm_native_single:
+    call asm_end_line
+    jc asm_invalid
+    jmp asm_byte
+
 asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_native_add)
                     dw U(native_sub), U(asm_native_sub), U(native_xor), U(asm_native_xor)
                     dw U(native_cmp), U(asm_native_cmp), U(native_int), U(asm_native_interrupt)
                     dw U(native_loop), U(asm_native_loop), U(native_org), U(asm_native_org)
                     dw U(pattern_jmp), U(asm_native_jmp), U(pattern_call), U(asm_native_call)
                     dw U(pattern_jz), U(asm_native_jz), U(pattern_jnz), U(asm_native_jnz)
-                    dw U(native_times), U(asm_native_times), 0
+                    dw U(native_times), U(asm_native_times), U(native_lgdt), U(asm_native_lgdt)
+                    dw U(native_lidt), U(asm_native_lidt), U(native_lmsw), U(asm_native_lmsw)
+                    dw U(native_cld), U(asm_native_cld), U(native_lodsb), U(asm_native_lodsb)
+                    dw U(native_stosw), U(asm_native_stosw), 0
 native_mov db "mov ",0
 native_add db "add ",0
 native_sub db "sub ",0
@@ -737,8 +859,15 @@ native_int db "int ",0
 native_loop db "loop ",0
 native_org db "org ",0
 native_times db "times ",0
+native_lgdt db "lgdt ",0
+native_lidt db "lidt ",0
+native_lmsw db "lmsw ",0
+native_cld db "cld",0
+native_lodsb db "lodsb",0
+native_stosw db "stosw",0
 asm_byte_names dw 'al','cl','dl','bl','ah','ch','dh','bh'
 asm_ea_names dw 'si','di','bp','bx'
+asm_segment_names dw 'es','cs','ss','ds'
 asm_origin dw 0
 asm_origin_seen db 0
 asm_raw db 0

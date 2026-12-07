@@ -1,4 +1,4 @@
-# 286BSD 1.89
+# 286BSD 1.90
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -821,6 +821,11 @@ Use `as -b -o FILE SOURCE` to write raw machine code. `times N db VALUE`
 and `times N dw VALUE` repeat a data value. `times N - ($ - $$) db 0`
 pads the output to byte position `N`. The supplied boot-sector example
 uses this form to place its signature at bytes 510 and 511.
+`/usr/src/ports/pmboot.s` is a second boot sector. It sets up a descriptor
+table, enters 286 protected mode, and writes directly to VGA text memory.
+The native assembler accepts `lgdt` and `lidt` with memory operands,
+`lmsw` with a word register, register moves to and from segment registers,
+and far jumps with a segment and offset.
 
 ```text
 as -b -o /spool/bootdemo.bin /usr/src/ports/bootdemo.s
@@ -1061,6 +1066,7 @@ clears that area on return. A damaged group reports an error and leaves
 the shell usable.
 The AT and server images store the language group and compiler library
 before the main shell template. The AT area follows virtual-console swap.
+The server stores the assembler in a separate extent before the language group.
 The language commands use the shared overlay window. The compiler
 loads library support into its read buffer as needed while building a program.
 Use this layout with `CF_NET=1` for the server or `CF_VT_SWAP=1` for the

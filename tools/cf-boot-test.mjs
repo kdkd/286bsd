@@ -1432,27 +1432,48 @@ async function checkRawAssembler(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'rawdata.s');
   const expected = join(scratch, 'boot-reference.bin');
-  execFileSync('nasm', ['-f', 'bin', '-o', expected, 'ports/bootdemo.s']);
-  writeFileSync(source, 'times 2 dw 0xa55a\ntimes 3 db 0xff\n');
+  const programs = [
+    ['bootdemo', '286'],
+    ['pmboot', '286BSD guest-built protected mode'],
+  ];
+  writeFileSync(source, 'times 2 dw 0xa55a\ntimes 3 db 0xff\nlidt [bp+2]\nmov ax, es\n');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'rawdata.s', source]);
   writeFileSync(source, 'dw 0xa55a\ntimes 1 - ($ - $$) db 0\n');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-pad.s', source]);
-  const sector = await withGuest(serial, async (_guest, expect, command) => {
+  writeFileSync(source, 'mov cs, ax\n');
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-seg.s', source]);
+  const sectors = await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     await command('srcmount', 'Mounted read-only /usr/src overlay');
-    await command('as -b -o /spool/bootdemo.bin /usr/src/ports/bootdemo.s', 'as: wrote /spool/bootdemo.bin');
-    await command('as -b -o /spool/bootdemo.bin /spool/bad-pad.s', 'invalid instruction');
-    const raw = await command('uuencode /spool/bootdemo.bin BOOTDEMO.BIN', '\r\nend\r\n');
     await command('as -b -o /root/raw.bin /spool/rawdata.s', 'as: wrote /root/raw.bin');
     const data = await command('uuencode /root/raw.bin RAW.BIN', '\r\nend\r\n');
-    assert.deepEqual(decodeUu(data, 'RAW.BIN'), Buffer.from([0x5a, 0xa5, 0x5a, 0xa5, 0xff, 0xff, 0xff]));
-    return decodeUu(raw, 'BOOTDEMO.BIN');
+    assert.deepEqual(decodeUu(data, 'RAW.BIN'), Buffer.from([
+      0x5a, 0xa5, 0x5a, 0xa5, 0xff, 0xff, 0xff, 0x0f, 0x01, 0x5e, 0x02, 0x8c, 0xc0,
+    ]));
+    const assembled = [];
+    for (const [name] of programs) {
+      await command('as -b -o /spool/boot.bin /usr/src/ports/' + name + '.s', 'as: wrote /spool/boot.bin');
+      await command('as -b -o /spool/boot.bin /spool/bad-pad.s', 'invalid instruction');
+      await command('as -b -o /spool/boot.bin /spool/bad-seg.s', 'invalid instruction');
+      const raw = await command('uuencode /spool/boot.bin BOOT.BIN', '\r\nend\r\n');
+      assembled.push(decodeUu(raw, 'BOOT.BIN'));
+    }
+    return assembled;
   });
-  assert.equal(sector.length, 512);
-  assert.equal(sector.readUInt16LE(510), 0xaa55);
-  assert.deepEqual(sector, readFileSync(expected));
+  for (const [index, [name, marker]] of programs.entries()) {
+    const sector = sectors[index];
+    assert.equal(sector.length, 512);
+    assert.equal(sector.readUInt16LE(510), 0xaa55);
+    execFileSync('nasm', ['-f', 'bin', '-o', expected, 'ports/' + name + '.s']);
+    assert.deepEqual(sector, readFileSync(expected));
+    await bootAssembledSector(sector, name, marker);
+  }
+  writeFileSync(disk, clean);
+  console.log('Passed: QEMU boots floppy sectors assembled in 286BSD, including a protected-mode VGA demo.');
+}
 
-  const boot = join(scratch, 'guest-boot-sector.img');
+async function bootAssembledSector(sector, name, marker) {
+  const boot = join(scratch, name + '.img');
   const floppy = Buffer.alloc(1440 * 1024);
   sector.copy(floppy);
   writeFileSync(boot, floppy);
@@ -1467,14 +1488,12 @@ async function checkRawAssembler(serial) {
   guest.stdout.on('data', chunk => { output += chunk; });
   try {
     const deadline = Date.now() + 10000;
-    while (!output.includes('286') && guest.exitCode === null && Date.now() < deadline) await pause(20);
-    assert.ok(output.includes('286'), 'Boot sector did not execute: ' + JSON.stringify(output));
+    while (!output.includes(marker) && guest.exitCode === null && Date.now() < deadline) await pause(20);
+    assert.ok(output.includes(marker), name + ' did not execute: ' + JSON.stringify(output));
   } finally {
     guest.kill();
     await closed;
   }
-  writeFileSync(disk, clean);
-  console.log('Passed: QEMU boots a floppy assembled in 286BSD and exported byte-identically to NASM.');
 }
 
 async function checkNativeLibrary(serial) {

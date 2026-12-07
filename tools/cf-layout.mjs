@@ -16,6 +16,7 @@ export const rootLba = define('CF_ROOT_LBA');
 export const shellMagic = Buffer.from('286BSD-SHELL-v1\0');
 export const shellExtraLba = define('CF_SHELL_EXTRA_LBA');
 const shellAtExtraLba = define('CF_SHELL_AT_EXTRA_LBA');
+const netAssemblerLba = define('CF_SHELL_NET_AS_LBA');
 export const shellLba = define('CF_SHELL_LBA');
 export const shellEnd = define('CF_SHELL_END');
 export const logLbaA = define('CF_LOG_LBA_A');
@@ -52,6 +53,7 @@ if ((groupFiles + 1) * recordBytes !== sectorBytes ||
     mtimeOffset + 4 * groupFiles > recordBytes ||
     moveLba < logLbaB + 1 + Math.ceil(logPayloadBytes / sectorBytes) ||
     moveLba + 3 > rootLba ||
+    netAssemblerLba < bootLba + 1 + bootMax || netAssemblerLba >= shellExtraLba ||
     shellExtraLba < bootLba + 1 + bootMax || shellExtraLba >= shellLba ||
     shellAtExtraLba < bootLba + 1 + bootMax || shellAtExtraLba >= shellLba ||
     spoolLba + groupSectors > legacySectors ||
@@ -135,6 +137,11 @@ export function shellBinary(image) {
         !labels.includes('shell_language_overlay'))) {
       throw new Error('Invalid shell language extent');
     }
+    const assemblerExtra = values.get('shell_assembler_extra_lba');
+    if (assemblerExtra !== undefined && (assemblerExtra !== netAssemblerLba ||
+        extra !== shellExtraLba || !labels.includes('shell_assembler_overlay'))) {
+      throw new Error('Invalid server assembler extent');
+    }
     let extraEnd = extra;
     for (const label of labels) {
       const offset = values.get(label + '_disk');
@@ -147,8 +154,13 @@ export function shellBinary(image) {
       image.copy(padded, 0, end, end + size);
       const relocated = extraEnd !== undefined &&
         (label === 'shell_language_overlay' || label === 'shell_cc_library_overlay');
-      const lba = relocated ? extraEnd : diskEnd;
-      if (relocated) {
+      const assembler = label === 'shell_assembler_overlay' && assemblerExtra !== undefined;
+      let lba = diskEnd;
+      if (assembler) {
+        lba = assemblerExtra;
+        if (lba + count > extra) throw new Error('Invalid server assembler extent');
+      } else if (relocated) {
+        lba = extraEnd;
         extraEnd += count;
         if (extraEnd > shellLba) throw new Error('Invalid extra shell extent');
       } else {

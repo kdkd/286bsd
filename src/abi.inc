@@ -1,4 +1,4 @@
-%define BSD_RELEASE "1.89"
+%define BSD_RELEASE "1.90"
 
 %define SYS_WRITE  0
 %define SYS_READ   1
@@ -34,6 +34,7 @@
     %endif
     %define CF_BOOT_LBA 128
     %define CF_BOOT_MAX 125
+    %define CF_SHELL_NET_AS_LBA 592
     %define CF_SHELL_EXTRA_LBA 608
     %define CF_SHELL_AT_EXTRA_LBA 625
     %ifdef NO_NIC

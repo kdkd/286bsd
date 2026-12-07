@@ -86,8 +86,14 @@ cf_shell_magic_end:
     %error The shell language overlay overlaps console swap
 %endif
 %endif
-%if shell_assembler_overlay_lba+shell_assembler_overlay_sectors > CF_SHELL_END
+%ifdef NO_NIC
+%if shell_assembler_overlay_lba < CF_SHELL_LBA || shell_assembler_overlay_lba+shell_assembler_overlay_sectors > CF_SHELL_END
     %error Shell overlays exceed the CF template extent
+%endif
+%else
+%if shell_assembler_overlay_lba != CF_SHELL_NET_AS_LBA || shell_assembler_overlay_lba < CF_BOOT_LBA+1+CF_BOOT_MAX || shell_assembler_overlay_lba+shell_assembler_overlay_sectors > CF_SHELL_LANGUAGE_LBA
+    %error Invalid server assembler overlay extent
+%endif
 %endif
 %if shell_cc_library_overlay_lba != shell_language_overlay_lba+shell_language_overlay_sectors || shell_cc_library_overlay_lba+shell_cc_library_overlay_sectors > CF_SHELL_LBA
     %error Invalid compiler library overlay extent
