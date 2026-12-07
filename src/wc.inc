@@ -1,3 +1,164 @@
+%ifdef CF_COMMAND_OVERLAYS
+%define WC_COUNTS 3
+
+cmd_wc:
+    mov byte [U(wc_flags)], 0
+    mov byte [U(wc_failed)], 0
+    mov byte [U(wc_stdin_seen)], 0
+    mov word [U(wc_files)], 0
+    mov di, U(wc_totals)
+    xor ax, ax
+    mov cx, 2*WC_COUNTS
+    rep stosw
+.option:
+    cmp byte [si], '-'
+    jne .operands
+    cmp byte [si+1], ' '
+    jbe .operands
+    inc si
+    cmp byte [si], '-'
+    jne .flag
+    inc si
+    cmp byte [si], ' '
+    ja .usage
+    call skip_spaces
+    jmp .operands
+.flag:
+    lodsb
+    cmp al, ' '
+    jbe .next_option
+    mov bx, U(wc_options)
+    mov dl, 1
+.match:
+    cmp al, [bx]
+    je .set
+    inc bx
+    shl dl, 1
+    cmp byte [bx], 0
+    jne .match
+    jmp .usage
+.set:
+    or [U(wc_flags)], dl
+    jmp .flag
+.next_option:
+    test al, al
+    jnz .space
+    dec si
+.space:
+    call skip_spaces
+    jmp .option
+.operands:
+    cmp byte [U(wc_flags)], 0
+    jne .first
+    mov byte [U(wc_flags)], 7
+.first:
+    cmp byte [si], 0
+    je .single
+    cmp byte [si], '"'
+    je .words
+    cmp byte [si], 39
+    je .words
+    ; Keep accepting an existing unquoted filename with spaces.
+    push si
+    call file_kind
+    pop si
+    jnc .single
+.words:
+    call shell_path_word
+    jc .usage
+    push si
+    mov si, dx
+    call wc_operand
+    pop si
+    cmp byte [si], 0
+    jne .words
+    cmp word [U(wc_files)], 1
+    jbe .status
+    mov si, U(wc_total_name)
+    mov di, U(wc_totals)
+    call wc_print_counts
+    jmp .status
+.single:
+    call wc_operand
+.status:
+    xor ax, ax
+    mov al, [U(wc_failed)]
+    ret
+.usage:
+    say wc_usage
+    mov ax, 2
+    ret
+
+wc_operand:
+    inc word [U(wc_files)]
+    push si
+    cmp byte [si], 0
+    je .stdin
+    cmp word [si], '-'
+    jne .open
+.stdin:
+    cmp byte [U(wc_stdin_seen)], 0
+    jne .empty
+    inc byte [U(wc_stdin_seen)]
+.open:
+    call disk_input_operand
+    call wc_read_file
+    jc .error
+    jmp .total
+.empty:
+    call wc_clear_counts
+.total:
+    mov si, U(wc_lines)
+    mov di, U(wc_totals)
+    mov cx, WC_COUNTS
+.add:
+    lodsw
+    add [di], ax
+    lodsw
+    adc [di+2], ax
+    add di, 4
+    loop .add
+    pop si
+    mov di, U(wc_lines)
+    jmp wc_print_counts
+.error:
+    pop si
+    mov byte [U(wc_failed)], 1
+    jmp file_error
+
+wc_print_counts:
+    push si
+    mov bl, [U(wc_flags)]
+    xor bh, bh
+.field:
+    shr bl, 1
+    jnc .advance
+    push bx
+    push di
+    test bh, bh
+    jz .count
+    call print_space
+.count:
+    call wc_print_count
+    pop di
+    pop bx
+    inc bh
+.advance:
+    add di, 4
+    test bl, bl
+    jnz .field
+    pop si
+    jmp wc_print_filename
+
+wc_options db "lwc",0
+wc_total_name db "total",0
+wc_usage db "usage: wc [-clw] [FILE ...]",13,10,0
+wc_flags db 0
+wc_failed db 0
+wc_stdin_seen db 0
+wc_files dw 0
+wc_totals times WC_COUNTS dd 0
+%else
 cmd_wc:
     mov byte [U(wc_mode)], 0
     cmp byte [si], '-'
@@ -16,14 +177,44 @@ cmd_wc:
     add si, 2
     call skip_spaces
 .open:
-%ifdef CF_COMMAND_OVERLAYS
-    call disk_input_operand
-%endif
     push si
+    call wc_read_file
+    jc .error
     mov di, U(wc_lines)
-    xor ax, ax
-    mov cx, 6
-    rep stosw
+    mov al, [U(wc_mode)]
+    test al, al
+    jz .all
+    cmp al, 'c'
+    jne .word_mode
+    mov di, U(wc_bytes)
+    jmp .single
+.word_mode:
+    cmp al, 'w'
+    jne .single
+    mov di, U(wc_words)
+.single:
+    call wc_print_count
+    jmp .name
+.all:
+    call wc_print_count
+    call print_space
+    mov di, U(wc_words)
+    call wc_print_count
+    call print_space
+    mov di, U(wc_bytes)
+    call wc_print_count
+.name:
+    pop si
+    jmp wc_print_filename
+.error:
+    pop si
+    jmp file_error
+wc_mode db 0
+%endif
+
+wc_read_file:
+    push si
+    call wc_clear_counts
     cmp byte [si], 0
     je .buffered
     cmp word [si], '-'
@@ -32,24 +223,34 @@ cmd_wc:
     jc .buffered
     call stream_open
     jc .buffered
+    pop si
     xor bx, bx
 .stream:
     push bx
     call [U(stream_read)]
     pop bx
-    jc .error
+    jc .done
     jcxz .done
-    call .count
+    call wc_count
     jmp .stream
 .buffered:
     pop si
-    push si
     call open_file
-    jc .error
+    jc .done
     xor bx, bx
-    call .count
-    jmp .done
-.count:
+    call wc_count
+    clc
+.done:
+    ret
+
+wc_clear_counts:
+    mov di, U(wc_lines)
+    xor ax, ax
+    mov cx, 6
+    rep stosw
+    ret
+
+wc_count:
     add [U(wc_bytes)], cx
     adc word [U(wc_bytes)+2], 0
     jcxz .counted
@@ -74,40 +275,8 @@ cmd_wc:
     loop .next
 .counted:
     ret
-.done:
-    mov di, U(wc_lines)
-    mov al, [U(wc_mode)]
-    test al, al
-    jz .all
-    cmp al, 'c'
-    jne .word_mode
-    mov di, U(wc_bytes)
-    jmp .single
-.word_mode:
-    cmp al, 'w'
-    jne .single
-    mov di, U(wc_words)
-.single:
-    call .print_count
-    jmp .name
-.all:
-    call .print_count
-    call print_space
-    mov di, U(wc_words)
-    call .print_count
-    call print_space
-    mov di, U(wc_bytes)
-    call .print_count
-.name:
-    pop si
-%ifdef CF_COMMAND_OVERLAYS
-    cmp si, [U(input_disk_path)]
-    je .newline
-%endif
-%ifdef CF_COMMAND_OVERLAYS
-    cmp si, [U(input_disk_path)]
-    je .newline
-%endif
+
+wc_print_filename:
     cmp byte [si], 0
     je .newline
     call print_space
@@ -115,15 +284,12 @@ cmd_wc:
 .newline:
     say newline
     jmp ok
-.error:
-    pop si
-    jmp file_error
-.print_count:
+
+wc_print_count:
     mov ax, [di]
     mov dx, [di+2]
     jmp print_dword
 
-wc_mode db 0
 wc_lines dd 0
 wc_words dd 0
 wc_bytes dd 0

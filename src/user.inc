@@ -1195,8 +1195,8 @@ unknown_msg db "sh: command not found",13,10,0
 newline db 13,10,0
 erased db 8,32,8,0
 status_arg db "$?",0
-help_text db "Commands are in /bin, /sbin and /usr/bin.",13,10
-          db "See man sh for built-ins and man cc for the compiler.",13,10,0
+help_text db "See /bin, /sbin and /usr/bin.",13,10
+          db "Try man sh and man cc.",13,10,0
 one_char db 0
 after_cr db 0
 last_status dw 0

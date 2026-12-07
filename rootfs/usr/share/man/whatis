@@ -35,6 +35,7 @@ traceroute(8) - show the hops to an IPv4 host
 unexpand(1) - compress spaces into tabs
 vi(1) - edit a text file with modal commands
 waitpid(2) - collect a native child process
+wc(1) - count lines, words, and bytes
 whatis(1) - look up a manual page description by exact name
 zinfo(1) - inspect and verify a version 3 Z-machine story
 zrun(1) - execute version 3 Z-machine text demonstrations

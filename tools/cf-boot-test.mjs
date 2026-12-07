@@ -2070,6 +2070,25 @@ async function checkUnexpand(serial) {
   console.log('Passed: native unexpand converts leading or interior whitespace across reads and preserves CRLF, backspaces, and binary bytes.');
 }
 
+async function checkWcOptions(command) {
+  await command('echo alpha beta > "/spool/wc one"', prompt);
+  await command('echo solo > /spool/wc-two', prompt);
+  const different = await command('wc -clw "/spool/wc one" /spool/wc-two', '\r\n2 3 18 total\r\n');
+  assert.ok(different.includes('\r\n1 2 12 /spool/wc one\r\n1 1 6 /spool/wc-two\r\n'), different);
+  await command('wc -c /spool/wc one', '\r\n12 /spool/wc one\r\n');
+  await command('wc -- /spool/wc-two', '\r\n1 1 6 /spool/wc-two\r\n');
+  const input = await command('echo pipe words | wc -lc - /spool/wc-two -', '\r\n2 18 total\r\n');
+  assert.ok(input.includes('\r\n1 12 -\r\n1 6 /spool/wc-two\r\n0 0 -\r\n'), input);
+  const missing = await command('wc -wc /spool/nonexistent /spool/wc-two', '\r\n1 6 total\r\n');
+  assert.ok(missing.includes('No such file') && missing.includes('\r\n1 6 /spool/wc-two\r\n'), missing);
+  await command('echo $?', '\r\n1\r\n');
+  await command('wc -q /spool/wc-two', 'usage: wc');
+  await command('echo $?', '\r\n2\r\n');
+  await command('rm "/spool/wc one"', prompt);
+  await command('rm /spool/wc-two', prompt);
+  console.log('Passed: wc combines count flags, prints per-file totals, and handles quoted names, stdin, and missing operands.');
+}
+
 async function checkHistory(serial) {
   function entries(output) {
     return output.split('\r\n').flatMap(line => {
@@ -2479,6 +2498,7 @@ try {
       await checkWorkerEnvironment(command);
       await checkNativePipe(command);
       await checkStdioRedirect(command);
+      await checkWcOptions(command);
     }
     await checkForLoops(command);
     if (shell) {
