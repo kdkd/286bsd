@@ -125,13 +125,14 @@ make_recipe_automatic_value:
     sub cx, si
     ret
 
-; Resolve a simple NAME = value assignment. A later assignment wins.
+; Start with exported variables and defaults, then read assignments in order.
 ; The manifest and value spans stay intact until the recipe completes.
 make_recipe_variable:
     push di
     push dx
     mov [U(make_variable_name)], si
     mov [U(make_variable_size)], cx
+    mov word [U(make_value)], 0
     mov word [U(make_value_size)], 0
     test cx, cx
     jz .result
@@ -146,6 +147,7 @@ make_recipe_variable:
     mov word [U(make_value)], U(make_default_cc)
     mov word [U(make_value_size)], 2
 .manifest:
+    call make_environment_value
     mov si, U(make_manifest_buffer)
     mov cx, [U(make_manifest_size)]
 .line:
@@ -165,6 +167,13 @@ make_recipe_variable:
     sub bx, dx
     call .spaces
     jz .restore
+    cmp word [di], '?='
+    jne .assign
+    cmp word [U(make_value)], 0
+    jne .restore
+    inc di
+    dec bx
+.assign:
     cmp byte [di], '='
     jne .restore
     inc di
@@ -216,6 +225,39 @@ make_recipe_variable:
 .special:
     call make_recipe_automatic_value
     jmp .return
+
+; Shell records hold the byte count, export flag, NAME and value.
+make_environment_value:
+    mov bx, U(shell_vars)
+.record:
+    xor ax, ax
+    mov al, [bx]
+    test al, al
+    jz .done
+    cmp byte [bx+1], 0
+    je .skip
+    mov cx, [U(make_variable_size)]
+    cmp cx, ax
+    jae .skip
+    mov si, [U(make_variable_name)]
+    lea di, [bx+2]
+    repe cmpsb
+    jne .skip
+    cmp byte [di], 0
+    jne .skip
+    inc di
+    mov [U(make_value)], di
+    mov cx, -1
+    xor al, al
+    repne scasb
+    not cx
+    dec cx
+    mov [U(make_value_size)], cx
+.done:
+    ret
+.skip:
+    add bx, ax
+    jmp .record
 
 make_default_cc db "cc"
 make_target_var db ".TARGET"

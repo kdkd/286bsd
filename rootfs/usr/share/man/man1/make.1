@@ -21,6 +21,9 @@ DESCRIPTION
     directory. Absolute paths also work.
 
     CC defaults to cc. $(NAME) and ${NAME} expand recipe variables.
+    make imports exported shell variables. A Makefile assignment
+    NAME = VALUE takes precedence. NAME ?= VALUE applies only when
+    the variable has no value assigned. An empty value is still set.
     $@ and ${.TARGET} name the target. $< is its first prerequisite.
     $> and ${.ALLSRC} list all prerequisites. $$ emits a dollar sign.
     Prefix a recipe command with @ to suppress the command echo.

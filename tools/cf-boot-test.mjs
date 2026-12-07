@@ -1699,6 +1699,12 @@ async function checkMakeSyntax(serial) {
       '\t@echo ${.TARGET} $(.ALLSRC)', '\t@echo $>',
       '/spool/make-plain: /spool/source.c # implicit rule',
     ].join('\r\n')],
+    ['make-defaults.mk', [
+      'CC ?= should-not-replace-cc', 'PUBLIC ?= no', 'PRIVATE ?= local-default',
+      'EMPTY ?= should-not-fill', 'FLAG ?= first', 'FLAG ?= ignored',
+      'OVERRIDE ?= ignored', 'OVERRIDE = manifest', 'default:',
+      '\t@echo "$(CC) [$(PUBLIC)] [$(PRIVATE)] [$(EMPTY)] [$(FLAG)] [$(OVERRIDE)]"', '',
+    ].join('\n')],
   ]) {
     writeFileSync(input, contents);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, input]);
@@ -1718,9 +1724,17 @@ async function checkMakeSyntax(serial) {
     await command('make -f /spool/make-lex.mk', '\r\nbuild#check\r\n');
     await command('/spool/make-lex', prompt);
     await command('echo $?', '\r\n43\r\n');
+    await command('export PUBLIC="user supplied"', prompt);
+    await command('PRIVATE=not-exported', prompt);
+    await command('export EMPTY=""', prompt);
+    await command('export OVERRIDE=environment', prompt);
+    const defaults = 'cc [user supplied] [local-default] [] [first] [manifest]';
+    await command('make -n -f /spool/make-defaults.mk', '\r\necho "' + defaults + '"\r\n');
+    await command('make -f /spool/make-defaults.mk', '\r\n' + defaults + '\r\n');
   });
   writeFileSync(disk, clean);
   console.log('Passed: make skips .PHONY for default selection, expands BSD target and prerequisite variables, and previews recipes.');
+  console.log('Passed: make imports exported values, honors empty settings and conditional defaults, and applies explicit overrides.');
 }
 
 async function checkMakeIncludes(serial) {
