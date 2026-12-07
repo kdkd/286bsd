@@ -29,6 +29,8 @@ overlay_prepare:
 ; inserted by expansion cannot add quoting syntax or pipeline operators.
 shell_expand:
     mov di, U(shell_expanded)
+    mov word [U(shell_expand_limit)], U(shell_expanded)+LINE_MAX
+    mov word [U(shell_trim_slot)], U(root_buffer_a)
     xor dx, dx
 shell_expand_text:
 .next:
@@ -274,7 +276,18 @@ shell_expand_modifier:
     cmp al, '-'
     je .operand
     cmp al, '+'
+    je .alternate
+    test bp, bp
+    jnz .invalid
+    cmp al, '#'
+    je .trim
+    cmp al, '%'
     jne .invalid
+.trim:
+    call shell_trim_pattern
+    pop bp
+    ret
+.alternate:
     or bp, 2
 .operand:
     push si
@@ -392,7 +405,7 @@ shell_modifier_end:
     ret
 
 shell_expand_byte:
-    cmp di, U(shell_expanded)+LINE_MAX
+    cmp di, [U(shell_expand_limit)]
     jae .full
     stosb
     clc
@@ -400,6 +413,8 @@ shell_expand_byte:
 .full:
     stc
     ret
+
+%include "shell-trim.inc"
 
 ; Consume an identifier and leave SI on its first delimiter.
 shell_name:

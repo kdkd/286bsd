@@ -1,6 +1,6 @@
 ; Compare the whole string in SI with the pattern in DI. Each overlay
 ; gets its own copy so matching does not need a resident helper.
-%macro shell_glob 1
+%macro shell_glob 1-2 0
 %1:
     xor bx, bx
 .next:
@@ -12,6 +12,18 @@
     mov dx, si
     jmp .next
 .other:
+%if %2
+    cmp al, 92
+    jne .class_check
+    cmp byte [di+1], 0
+    je .class_check
+    inc di
+    mov al, [di]
+    cmp al, [si]
+    jne .backtrack
+    jmp .advance
+.class_check:
+%endif
 %ifdef CF_COMMAND_OVERLAYS
     cmp al, '['
     jne .check

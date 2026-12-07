@@ -235,5 +235,5 @@ case_at_end:
 case_matched db 0
 
 %include "glob.inc"
-shell_glob case_glob_match
+shell_glob case_glob_match, 1
 %unmacro shell_glob 1

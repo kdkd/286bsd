@@ -4691,6 +4691,16 @@ try {
       await command('echo ${MISSING:-"quoted } brace"}', '\r\nquoted } brace\r\n');
       await command('echo "${MISSING:-no closing brace"', 'sh: invalid or long parameter expansion');
       await command('echo $?', '\r\n2\r\n');
+      await command('VALUE=/usr/local/bin/cc', prompt);
+      await command('echo "${VALUE#*/}|${VALUE##*/}|${VALUE%/*}|${VALUE%%/*}"',
+        '\r\nusr/local/bin/cc|cc|/usr/local/bin|\r\n');
+      await command('MASK=/\'*/\'', prompt);
+      await command('echo "${VALUE##${MASK#/}}|${VALUE##${MISSING:-*/}}|${VALUE#nomatch}"', '\r\ncc|cc|/usr/local/bin/cc\r\n');
+      await command('VALUE=\'*abc*\'', prompt);
+      await command('echo "${VALUE#\\*}|${VALUE%"*"}|${VALUE#[*]}|${MISSING%%*}"', '\r\nabc*|*abc|abc*|\r\n');
+      await command('VALUE=\'keep words.c\'', prompt);
+      await command('echo "[${VALUE%.?}]" "[${VALUE##*}]"', '\r\n[keep words] []\r\n');
+      for (const name of ['VALUE', 'MASK']) await command('unset ' + name, prompt);
       await command('unset EMPTY', prompt);
       for (const name of ['CC', 'COPY']) await command('unset ' + name, prompt);
       for (const [name, length] of [['A', 120], ['B', 120], ['C', 95]]) {
@@ -4702,6 +4712,7 @@ try {
       for (const name of ['A', 'B', 'C']) await command('unset ' + name, prompt);
       console.log('Passed: shell variables support command and quoted argument expansion, export, unset, and atomic updates at capacity.');
       console.log('Passed: shell parameter modifiers distinguish unset and empty values and expand nested defaults.');
+      console.log('Passed: shell parameter patterns remove shortest or longest prefixes and suffixes with nested expansion and quoted wildcards.');
       await command('./make-proof', prompt);
       await command('echo $?', '\r\n42\r\n');
       const batch = await command('make -f /spool/recipe.mk batch', '\r\nfinished report\r\n');
