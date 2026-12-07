@@ -132,6 +132,23 @@ cc_preprocess:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
+cc_include_option:
+    call skip_spaces
+    call shell_path_word
+    jc .done
+    mov bx, [U(cc_include_next)]
+    cmp bx, U(cc_include_paths_end)
+    jae .full
+    mov [bx], dx
+    add bx, 2
+    mov [U(cc_include_next)], bx
+    clc
+.done:
+    ret
+.full:
+    stc
+    ret
+
 ; Join physical lines before interpreting quotes, directives, and comments.
 cc_splice_lines:
     push si

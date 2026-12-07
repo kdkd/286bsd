@@ -552,30 +552,58 @@ cc_source_parent:
 ; A quoted header may contribute configuration macros ahead of the C code.
 cc_pp_include:
     inc si
-    mov di, U(root_buffer_a)
-    cmp byte [si], '/'
-    je .path
-    push si
-    mov si, U(cc_source_dir)
-    call copy_string
-    dec di
-    pop si
+    mov dx, si
 .path:
     lodsb
     cmp al, '"'
     je .open
     test al, al
     jz .bad
-    cmp di, U(root_buffer_a)+FILE_NAME-1
-    jae .bad
-    stosb
     jmp .path
 .open:
-    mov byte [di], 0
+    mov ax, si
+    sub ax, dx
+    cmp ax, FILE_NAME
+    ja .bad
+    mov byte [si-1], 0
     call cc_pp_end
     jc .done
+    mov si, dx
+    cmp byte [si], 0
+    je .bad
+    mov [U(cc_pp_header_name)], si
+    mov bp, U(cc_include_paths)
+    mov al, [si]
+    mov si, U(cc_source_dir)
+    cmp al, '/'
+    jne .candidate
+    mov bp, U(cc_include_paths_end)
+    mov si, U(empty_string)
+.candidate:
+    mov di, U(root_buffer_a)
+    call copy_string
+    dec di
+    cmp di, U(root_buffer_a)
+    je .append
+    cmp byte [di-1], '/'
+    je .append
+    mov al, '/'
+    stosb
+.append:
+    mov si, [U(cc_pp_header_name)]
+    call copy_string
+    cmp di, U(root_buffer_a)+FILE_NAME
+    ja .next_path
     mov si, U(root_buffer_a)
-    mov di, U(root_buffer_a)+1024
+    mov di, U(cc_pp_header_path)
+    call copy_string
+    push bp
+    mov si, U(cc_pp_header_path)
+    call file_kind
+    pop bp
+    jc .next_path
+    mov si, U(cc_pp_header_path)
+    mov di, si
     mov cx, 1023
     call read_small_file
     jc .done
@@ -596,6 +624,12 @@ cc_pp_include:
     pop word [U(cc_pp_disabled)]
 .done:
     ret
+.next_path:
+    cmp bp, [U(cc_include_next)]
+    jae .bad
+    mov si, [ds:bp]
+    add bp, 2
+    jmp .candidate
 .bad:
     stc
     ret
@@ -619,4 +653,10 @@ cc_pp_depth db 0
 cc_pp_code db 0
 cc_pp_taken db 0
 cc_pp_in_header db 0
+cc_include_next dw 0
+cc_include_paths times 4 dw 0
+cc_include_paths_end:
+cc_pp_header_name dw 0
+; The path is consumed before the header replaces it in this buffer.
+cc_pp_header_path equ root_buffer_a+1024
 cc_pp_expr_depth db 0

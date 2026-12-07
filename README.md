@@ -1,4 +1,4 @@
-# 286BSD 2.92
+# 286BSD 2.93
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -858,8 +858,10 @@ inside quoted literals and configuration headers.
 Use `#undef NAME` to remove a definition and free its slot. The command
 line accepts `-DNAME[=VALUE]` and `-UNAME` in order. An active `#error`
 prints its message and stops compilation. A quoted include can read these
-directives from a configuration header up to 1,023 bytes beside the
-source. The compiler stores eight macros with names up to 15 characters.
+directives from a configuration header up to 1,023 bytes. The compiler
+searches beside the source first, then in up to four directories named
+with `-I DIR` or `-IDIR`. The compiler stores eight macros with names
+up to 15 characters.
 
 For a small program, put a rule such as `demo: demo.c` or `demo: demo.s`
 in your `Makefile`. Tab-indented recipe lines run shell commands. Prefix

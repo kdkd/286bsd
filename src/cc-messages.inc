@@ -1,5 +1,5 @@
 %ifdef CF_COMMAND_OVERLAYS
-cc_usage db "usage: cc [-DNAME[=VALUE]] [-UNAME] [-o PATH] FILE.c",13,10,0
+cc_usage db "usage: cc [-DNAME[=VALUE]] [-UNAME] [-I DIR] [-o PATH] FILE.c",13,10,0
 %else
 cc_usage db "usage: cc [-o PATH] FILE.c",13,10,0
 %endif

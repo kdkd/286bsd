@@ -1776,10 +1776,32 @@ async function checkPreprocessor(serial) {
       await command('cc /spool/' + name, 'near source line');
       await command('echo $?', '\r\n1\r\n');
     }
+    await command('mkdir -p /spool/include/main /spool/include/first "/spool/include/second place"', prompt);
+    await command('cd /spool/include', prompt);
+    await command('write main/probe.c #include "conf.h"', prompt);
+    await command('append main/probe.c int main(void) { return LEVEL; }', prompt);
+    await command('write first/conf.h #define LEVEL 11', prompt);
+    await command(`echo '#define LEVEL 22' > 'second place/conf.h'`, prompt);
+    const source = 'main/probe.c';
+    await command(`cc -Imissing -I "second place" -Ifirst ${source}`, 'bytes of 80286 code');
+    await command('./a.out', prompt);
+    await command('echo $?', '\r\n22\r\n');
+    await command(`cc -Ifirst/ -I"second place" ${source}`, 'bytes of 80286 code');
+    await command('./a.out', prompt);
+    await command('echo $?', '\r\n11\r\n');
+    await command('write main/conf.h #define LEVEL 33', prompt);
+    await command(`cc -Ifirst ${source}`, 'bytes of 80286 code');
+    await command('./a.out', prompt);
+    await command('echo $?', '\r\n33\r\n');
+    await command('write main/conf.h #error bad local configuration', prompt);
+    await command(`cc -Ifirst ${source}`, 'cc: #error bad local configuration');
+    await command('echo $?', '\r\n1\r\n');
+    await command(`cc -Ia -Ib -Ic -Id -Ie ${source}`, 'usage: cc');
   });
   writeFileSync(disk, clean);
   console.log('Passed: native C selects #elif branches, shares -D and -U with headers, reuses macro slots, and reports #error.');
   console.log('Passed: C preprocessor integer expressions respect precedence, signed division, and short circuiting.');
+  console.log('Passed: cc -I searches configuration headers in order and gives the source directory precedence.');
 }
 
 async function checkMakeSyntax(serial) {

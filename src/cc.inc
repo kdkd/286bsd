@@ -11,14 +11,18 @@ cmd_cc:
     mov [U(cc_macro_count)], al
 %ifdef CF_COMMAND_OVERLAYS
     mov [U(literal_used)], ax
+    mov word [U(cc_include_next)], U(cc_include_paths)
 .options:
+    mov ax, U(cc_include_option)
+    cmp word [si], '-I'
+    je .value_option
     mov ax, U(cc_define_option)
     cmp word [si], '-D'
-    je .macro_option
+    je .value_option
     mov ax, U(cc_undef_option)
     cmp word [si], '-U'
     jne .output
-.macro_option:
+.value_option:
     add si, 2
     call ax
     jc .usage
