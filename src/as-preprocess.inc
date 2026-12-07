@@ -755,7 +755,8 @@ asm_pp_directives dw U(asm_pp_word_ifdef), U(asm_pp_ifdef), U(asm_pp_word_ifndef
                   dw U(asm_pp_word_undef), U(asm_pp_undef)
                   dw U(asm_pp_word_error), U(asm_pp_error)
                   dw U(asm_pp_word_rep), U(asm_repeat_open), U(asm_pp_word_endrep), U(asm_repeat_end)
-                  dw U(asm_pp_word_macro), U(asm_macro_open), U(asm_pp_word_endmacro), U(asm_macro_end), 0
+                  dw U(asm_pp_word_macro), U(asm_macro_open), U(asm_pp_word_endmacro), U(asm_macro_end)
+                  dw U(asm_pp_word_unmacro), U(asm_macro_remove), 0
 asm_pp_word_ifdef db "%ifdef",0
 asm_pp_word_ifndef db "%ifndef",0
 asm_pp_word_if db "%if",0
@@ -773,6 +774,7 @@ asm_pp_word_rep db "%rep",0
 asm_pp_word_endrep db "%endrep",0
 asm_pp_word_macro db "%macro",0
 asm_pp_word_endmacro db "%endmacro",0
+asm_pp_word_unmacro db "%unmacro",0
 asm_pp_options_error db "as: invalid -D definition",13,10,0
 asm_pp_options dw 0
 asm_custom_error db 0

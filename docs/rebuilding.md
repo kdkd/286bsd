@@ -225,7 +225,8 @@ the count. Quoted text preserves commas and percent signs. The assembler
 supports six definitions, including macros read from included source.
 Calls can nest and share the eight reader frames with includes. Use
 `%%label` for a label local to each invocation. Macro-local names can
-contain up to eight characters after the percent signs.
+contain up to eight characters after the percent signs. Use
+`%unmacro NAME COUNT` to remove a definition and reuse its slot.
 
 ```text
 srcmount

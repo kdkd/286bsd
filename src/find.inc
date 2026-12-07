@@ -429,7 +429,7 @@ find_skip:
 
 %include "glob.inc"
 shell_glob find_glob_match
-%unmacro shell_glob 1
+%unmacro shell_glob 1-2
 
 find_root dw 0
 find_pattern dw 0

@@ -3010,6 +3010,8 @@ async function checkAssemblerMacros(serial) {
       'emit_pair "a,b", 0x25', 'wrap_value 0x39',
       '%macro emit_jump 1', 'jmp short %%done', 'db %1', '%%done:', '%endmacro',
       'outside:', 'emit_jump 7', 'emit_jump 8', '.loop:', 'dw .loop, outside.loop',
+      '%unmacro emit_pair 1', 'emit_pair 6, 2', '%unmacro emit_pair 2',
+      '%unmacro absent 0', '%macro emit_trip 1', 'db %1, %1, %1', '%endmacro', 'emit_trip 3',
       'dw 0x5aad', '',
     ].join('\n')],
     ['macro.inc', [
@@ -3025,6 +3027,7 @@ async function checkAssemblerMacros(serial) {
     ['macro-long.s', '%macro one 1\ndb %1\n%endmacro\none 7, 8\n'],
     ['macro-badarg.s', '%macro one 1\ndb %2\n%endmacro\none 7\n'],
     ['macro-overflow.s', '%macro one 1\ndb %1,%1\n%endmacro\none "' + 'x'.repeat(40) + '"\n'],
+    ['macro-gone.s', '%macro gone 0\ndb 1\n%endmacro\n%unmacro gone 0\ngone\n'],
   ];
   for (const [name, contents] of sources) {
     const path = join(scratch, name);
@@ -3046,7 +3049,7 @@ async function checkAssemblerMacros(serial) {
     assert.deepEqual(decodeUu(image, 'MACROS'), readFileSync(expected));
   });
   writeFileSync(disk, clean);
-  console.log('Passed: assembler macros match NASM with positional arguments, local labels, nested calls, includes and repeats.');
+  console.log('Passed: assembler macros match NASM with positional arguments, local labels, nested calls and definition removal.');
 }
 
 async function checkAssemblerMath(serial) {

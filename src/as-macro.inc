@@ -19,15 +19,8 @@ asm_macro_open:
     mov [U(asm_macro_definition)], ax
     test byte [ds:bp], ASM_PP_SKIP
     jnz .done
-    call asm_pp_name
+    call asm_macro_signature
     jc .done
-    call asm_number
-    jc .done
-    cmp ax, 2
-    ja asm_invalid
-    call asm_end_line
-    jc .done
-    mov si, U(asm_pp_ident)
     push ax
     call asm_macro_find
     jnc .save
@@ -48,6 +41,40 @@ asm_macro_open:
 .full:
     pop ax
     jmp asm_invalid
+
+asm_macro_remove:
+    test byte [ds:bp], ASM_PP_SKIP
+    jnz .done
+    call asm_macro_signature
+    jc .done
+    push ax
+    call asm_macro_find
+    pop ax
+    jc .missing
+    cmp al, [di+ASM_MACRO_ARITY]
+    jne .missing
+    mov cx, U(asm_macros_end)-ASM_MACRO_BYTES
+    sub cx, di
+    lea si, [di+ASM_MACRO_BYTES]
+    rep movsb
+    dec byte [U(asm_macro_count)]
+.missing:
+    clc
+.done:
+    ret
+
+; Return the macro name in SI and its declared argument count in AX.
+asm_macro_signature:
+    call asm_pp_name
+    jc .done
+    call asm_number
+    jc .done
+    cmp ax, 2
+    ja asm_invalid
+    call asm_end_line
+    mov si, U(asm_pp_ident)
+.done:
+    ret
 
 ; The same end directive closes a definition or returns to the caller.
 asm_macro_end:
@@ -362,4 +389,5 @@ asm_macro_top dw 0
 asm_macro_serial dw 0
 asm_macro_calls times ASM_SOURCE_INCLUDES*ASM_MACRO_CALL_BYTES db 0
 asm_macros times ASM_MACRO_LIMIT*ASM_MACRO_BYTES db 0
+asm_macros_end:
 asm_macro_line times ASM_LINE_BYTES db 0
