@@ -386,7 +386,7 @@ find_print:
 .match:
     mov si, di
     mov di, [U(find_pattern)]
-    call shell_glob_match
+    call find_glob_match
     jc .filtered
 .show:
     pop si
@@ -400,10 +400,9 @@ find_print:
 find_skip:
     ret
 
-; Match a single component with '*' and '?'. Backtrack from the latest '*'.
-%ifndef CF_COMMAND_OVERLAYS
 %include "glob.inc"
-%endif
+shell_glob find_glob_match
+%unmacro shell_glob 1
 
 find_root dw 0
 find_pattern dw 0

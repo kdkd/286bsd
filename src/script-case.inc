@@ -79,6 +79,8 @@ case_pattern_line:
     mov di, si
 .byte:
     lodsb
+    cmp al, '['
+    je .class
     cmp al, '|'
     je .delimiter
     cmp al, ')'
@@ -91,6 +93,27 @@ case_pattern_line:
     call skip_spaces
     lodsb
     jmp .separator
+.class:
+    push di
+    push si
+    lea di, [si-1]
+    mov si, U(script_case_value)
+    call case_glob_match.class
+    mov dx, di
+    pop si
+    pop di
+    jc .byte
+    mov bx, si
+.class_byte:
+    cmp byte [bx], ' '
+    jbe .byte
+    cmp bx, dx
+    je .class_closed
+    inc bx
+    jmp .class_byte
+.class_closed:
+    lea si, [bx+1]
+    jmp .byte
 .delimiter:
     lea bx, [si-1]
 .separator:
@@ -105,7 +128,7 @@ case_pattern_line:
     push ax
     push si
     mov si, U(script_case_value)
-    call shell_glob_match
+    call case_glob_match
     pop si
     pop ax
     jc .next
@@ -210,3 +233,7 @@ case_at_end:
     ret
 
 case_matched db 0
+
+%include "glob.inc"
+shell_glob case_glob_match
+%unmacro shell_glob 1

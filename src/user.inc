@@ -732,9 +732,6 @@ cmd_exit:
     ret
 
 %include "files.inc"
-%ifdef CF_COMMAND_OVERLAYS
-%include "glob.inc"
-%endif
 %include "fat-user.inc"
 %ifdef CF_ROOT
 %include "spool-user.inc"

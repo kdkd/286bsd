@@ -1,14 +1,27 @@
-; Compare the whole string in SI with the * and ? pattern in DI.
-shell_glob_match:
+; Compare the whole string in SI with the pattern in DI. Each overlay
+; gets its own copy so matching does not need a resident helper.
+%macro shell_glob 1
+%1:
     xor bx, bx
 .next:
     mov al, [di]
     cmp al, '*'
-    jne .check
+    jne .other
     inc di
     mov bx, di
     mov dx, si
     jmp .next
+.other:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp al, '['
+    jne .check
+    cmp byte [si], 0
+    je .backtrack
+    call .class
+    jc .check
+    jz .backtrack
+    jmp .advance
+%endif
 .check:
     cmp al, [si]
     jne .question
@@ -40,3 +53,68 @@ shell_glob_match:
 .missing:
     stc
     ret
+
+%ifdef CF_COMMAND_OVERLAYS
+; DI starts on '[' and ends on ']'. ZF means the byte failed to match.
+; An unclosed set leaves DI unchanged and sets carry to use literal '['.
+.class:
+    push bx
+    push dx
+    push di
+    mov al, [si]
+    xor ah, ah
+    xor bx, bx
+    inc di
+    cmp byte [di], '!'
+    jne .first
+    inc bl
+    inc di
+.first:
+    cmp byte [di], ']'
+    jne .member
+    cmp al, ']'
+    jne .literal_close
+    inc ah
+.literal_close:
+    inc di
+.member:
+    mov dl, [di]
+    test dl, dl
+    jz .unclosed
+    cmp dl, ']'
+    je .closed
+    inc di
+    cmp byte [di], '-'
+    jne .literal
+    mov dh, [di+1]
+    test dh, dh
+    jz .literal
+    cmp dh, ']'
+    je .literal
+    add di, 2
+    cmp al, dl
+    jb .member
+    cmp al, dh
+    ja .member
+    jmp .hit
+.literal:
+    cmp al, dl
+    jne .member
+.hit:
+    mov ah, 1
+    jmp .member
+.closed:
+    add sp, 2
+    xor ah, bl
+    pop dx
+    pop bx
+    ret
+.unclosed:
+    pop di
+    pop dx
+    pop bx
+    mov al, '['
+    stc
+    ret
+%endif
+%endmacro

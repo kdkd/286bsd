@@ -469,9 +469,15 @@ try {
         const files = await command('find "/dos/docs" -name "*.TXT" -type f -print', '\r\n/dos/docs/DEEP/INDEX.TXT\r\n');
         assert.ok(files.includes('\r\n/dos/docs/HELLO.TXT\r\n'), files);
         assert.ok(!files.includes('\r\n/dos/docs/DEEP\r\n'), files);
+        const range = await command('find /dos/docs -type f -name "F1[3-5].DAT"', '\r\n/dos/docs/F15.DAT\r\n');
+        assert.match(range, /\r\n\/dos\/docs\/F13\.DAT\r\n/);
+        assert.match(range, /\r\n\/dos\/docs\/F14\.DAT\r\n/);
+        assert.doesNotMatch(range, /\r\n\/dos\/docs\/F12\.DAT\r\n/);
+        const negated = await command('find /dos/docs -name "[!H]*.TXT"', '\r\n/dos/docs/PAGES.TXT\r\n');
+        assert.doesNotMatch(negated, /\r\n\/dos\/docs\/HELLO\.TXT\r\n/);
         await command('find /dos -type zz', 'usage: find [PATH');
         await command('echo $?', '\r\n1\r\n');
-        console.log('Passed: find walks nested FAT16 directories, resumes the parent, and filters short names.');
+        console.log('Passed: find walks nested FAT16 directories, resumes the parent, and filters names with bracket patterns.');
       }
       const head = await command('head -n 2 pages.txt', 'FAT page line 1\r\nFAT page line 2\r\n');
       assert.ok(!head.includes('FAT page line 3'));

@@ -1317,6 +1317,11 @@ async function checkCaseScripts(serial) {
       'case "${MISSING:-}" in', 'fixed)', 'echo skipped', ';;', '*)', 'echo empty subject', 'esac',
       'case cf in', 'disk) echo skipped;;', 'c?) echo "inline ;; retained" ; false ;;',
       '*) echo skipped ;;', 'esac', 'echo "inline-status=$?"',
+      'case i286-machine in', 'i[3-6]86*) echo skipped ;;',
+      'i[1-2]86-[!x-z]*) echo selected range ;;', 'esac',
+      'case "file]tail" in', '*[]-]tail) echo closing bracket ;;', 'esac',
+      'case ")" in', '[()|]) echo separator in set ;;', 'esac',
+      'case "before[" in', '*[) echo literal opening bracket ;;', 'esac',
       'if false; then', 'case ignored in', '*)', 'echo skipped', ';;', 'esac', 'fi',
       'echo finished cases', '',
     ].join('\r\n')],
@@ -1333,6 +1338,7 @@ async function checkCaseScripts(serial) {
     const output = await command('sh /spool/cases.sh', '\r\nfinished cases\r\n');
     assert.match(output, /\r\nselected i286 machine\r\ncase-status=1\r\nempty subject\r\n/);
     assert.match(output, /\r\ninline ;; retained\r\ninline-status=1\r\n/);
+    assert.match(output, /\r\nselected range\r\nclosing bracket\r\nseparator in set\r\nliteral opening bracket\r\n/);
     assert.doesNotMatch(output, /\r\nskipped\r\n/);
     for (const [name] of files.slice(1)) {
       await command('sh /spool/' + name, 'invalid or incomplete if block');
@@ -1340,7 +1346,7 @@ async function checkCaseScripts(serial) {
     }
   });
   writeFileSync(disk, clean);
-  console.log('Passed: case selects multiline and inline arms, matches wildcard alternatives, and preserves status.');
+  console.log('Passed: case selects arms, matches wildcard alternatives and bracket sets, and preserves status.');
 }
 
 async function checkForScripts(serial) {

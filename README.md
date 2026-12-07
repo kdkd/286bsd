@@ -1,4 +1,4 @@
-# 286BSD 2.34
+# 286BSD 2.35
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -883,7 +883,8 @@ limited to 511 bytes. The CF test exercises the mount with 1 MiB of emulated RAM
 With the disk-loaded shell, `find /dos -type f -name '*.TXT'` walks FAT16
 directories and matches the displayed names. Use `-type d` for
 directories or `-type c` for character devices. The shell accepts quoted
-paths and name patterns.
+paths and name patterns. In `case` and `find -name`, use `[abc]` for
+a set, `[a-z]` for a range, or `[!a-z]` to invert a set or range.
 
 The partition image provides a shared `/spool` with 56 disk-backed slots.
 Each file can hold up to 32,767 bytes. Native programs can
