@@ -1,4 +1,4 @@
-# 286BSD 3.17
+# 286BSD 3.18
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -151,8 +151,8 @@ to download a file over HTTP. The host may be a numeric IPv4 address or
 a name that resolves to an IPv4 address. The client preserves the host and port
 in the HTTP `Host` header. It writes the
 body of a 200 response to standard output and reports transfer errors on
-standard error. It accepts a Content-Length of up to 32,767 bytes or a
-body delimited by the remote connection closing. [HTTP/1.0 message length](https://www.rfc-editor.org/rfc/rfc1945#section-7.2.2)
+standard error. It accepts a 32-bit unsigned Content-Length or a body
+delimited by the remote connection closing. [HTTP/1.0 message length](https://www.rfc-editor.org/rfc/rfc1945#section-7.2.2)
 
 The `ftp` client performs anonymous passive transfers in binary mode.
 It accepts an IPv4 address or a DNS name and checks the server's final
@@ -878,7 +878,9 @@ line accepts `-DNAME[=VALUE]` and `-UNAME` in order. An active `#error`
 prints its message and stops compilation. A quoted include can read these
 directives from a configuration header up to 1,023 bytes. The compiler
 searches beside the source first, then in up to four directories named
-with `-I DIR` or `-IDIR`. The compiler stores eight macros with names
+with `-I DIR` or `-IDIR`. The compiler predefines `__286BSD__` and
+`__i286__` to 1. The same definition and removal options apply to them.
+The compiler stores ten live macros including these defaults, with names
 up to 15 characters.
 
 For a small program, put a rule such as `demo: demo.c` or `demo: demo.s`

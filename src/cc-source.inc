@@ -240,7 +240,7 @@ cc_ifndef_lint db "#ifndef lint",0
 cc_endif db "#endif",0
 %endif
 
-; The preamble can define up to eight constants.
+; Create or update an integer or string definition.
 cc_define_macro:
     call cc_macro_identifier
     jc .error
@@ -360,7 +360,19 @@ cc_string_macro:
 %endif
 
 cc_macro_count db 0
-%ifndef CF_COMMAND_OVERLAYS
+%ifdef CF_COMMAND_OVERLAYS
+cc_predefined_macros:
+    db "__286BSD__"
+    times CC_MACRO_NAME_BYTES-($-cc_predefined_macros) db 0
+    dw 1
+    db 0
+.cpu:
+    db "__i286__"
+    times CC_MACRO_NAME_BYTES-($-.cpu) db 0
+    dw 1
+    db 0
+cc_predefined_macros_end:
+%else
 cc_define_token db "#define",0
 %endif
 ; Match a supported system header and open its path in the root filesystem.

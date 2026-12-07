@@ -13,13 +13,14 @@
 %endif
 %define LINE_MAX 159
 %define COMMAND_ENTRY_BYTES 4
-%define CC_MACRO_SLOTS 8
 %ifdef CF_COMMAND_OVERLAYS
+    %define CC_MACRO_SLOTS 10
     %define CC_SOURCE_MAX 5631
     %define CC_MACRO_NAME_BYTES 16
     %define CC_MACRO_KIND (CC_MACRO_NAME_BYTES+2)
     %define CC_MACRO_RECORD_BYTES (CC_MACRO_KIND+1)
 %else
+    %define CC_MACRO_SLOTS 8
     %define CC_SOURCE_MAX 3071
     %define CC_MACRO_NAME_BYTES 8
     %define CC_MACRO_RECORD_BYTES (CC_MACRO_NAME_BYTES+2)
@@ -1272,9 +1273,7 @@ native_args equ native_launch+EXEC_LAUNCH_HEADER
 cc_macros equ native_launch
 %ifdef CF_COMMAND_OVERLAYS
 cc_macro_ident equ cc_macros+CC_MACRO_SLOTS*CC_MACRO_RECORD_BYTES
-%if CC_MACRO_SLOTS*CC_MACRO_RECORD_BYTES+CC_MACRO_NAME_BYTES > EXEC_LAUNCH_BYTES
-    %error Macro table exceeds compiler launch scratch
-%endif
+cc_macro_end equ cc_macro_ident+CC_MACRO_NAME_BYTES
 ; Switch emission starts after the last header read.
 cc_switch_tables equ root_buffer_a
 %else
@@ -1286,7 +1285,11 @@ ed_buffer equ cc_source
 ed_path equ ed_buffer+ED_BUFFER_CAPACITY+1
 ed_chunk equ ed_path+FILE_NAME
 %ifdef CF_COMMAND_OVERLAYS
-build_args equ native_args+EXEC_ARG_BYTES
+; Native launch and compilation share the scratch space before make's arguments.
+build_args equ cc_macro_end
+%if CC_MACRO_SLOTS*CC_MACRO_RECORD_BYTES+CC_MACRO_NAME_BYTES < EXEC_LAUNCH_BYTES
+    %error Native launch overlaps make arguments
+%endif
 shell_expanded equ build_args+LINE_MAX+1
 shell_vars_used equ shell_expanded+LINE_MAX+1
 shell_vars equ shell_vars_used+2

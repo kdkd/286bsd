@@ -12,6 +12,13 @@ cmd_cc:
 %ifdef CF_COMMAND_OVERLAYS
     mov [U(literal_used)], ax
     mov word [U(cc_include_next)], U(cc_include_paths)
+    push si
+    mov si, U(cc_predefined_macros)
+    mov di, U(cc_macros)
+    mov cx, cc_predefined_macros_end-cc_predefined_macros
+    rep movsb
+    mov byte [U(cc_macro_count)], (cc_predefined_macros_end-cc_predefined_macros)/CC_MACRO_RECORD_BYTES
+    pop si
 .options:
     mov ax, U(cc_include_option)
     cmp word [si], '-I'

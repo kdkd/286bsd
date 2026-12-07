@@ -1721,6 +1721,13 @@ async function checkPreprocessor(serial) {
     ['pp-else.c', '#ifdef MISSING\n#else\n#else\n#endif\nint main(void) { return 8; }\n'],
     ['pp-elif.c', '#if 0\n#else\n#elif 1\n#endif\nint main(void) { return 8; }\n'],
     ['pp-options.c', '#if FEATURE_MAX\n#ifdef VERBOSE\nint main(void) { return FEATURE_MAX + VERBOSE; }\n#endif\n#endif\n'],
+    ['pp-target.c', [
+      '#if defined(__i286__) && __i286__ == 1',
+      'int main(void) { return 40 + __286BSD__ + __i286__; }',
+      '#else',
+      'int main(void) { return __286BSD__; }',
+      '#endif', '',
+    ].join('\n')],
     ['pp-missing.c', '#include "absent.h"\nint main(void) { return 8; }\n'],
     ['pp-loop.c', '#include "pp-loop.h"\nint main(void) { return 8; }\n'],
     ['pp-loop.h', '#include "pp-loop.h"\n'],
@@ -1774,6 +1781,12 @@ async function checkPreprocessor(serial) {
     await command('/spool/pp-run', prompt);
     await command('echo $?', '\r\n68\r\n');
     await command('cc -DVERBOSE=bad /spool/pp-options.c', 'usage: cc');
+    await command('cc /spool/pp-target.c', 'bytes of 80286 code');
+    await command('./a.out', prompt);
+    await command('echo $?', '\r\n42\r\n');
+    await command('cc -U__i286__ -D__286BSD__=23 /spool/pp-target.c', 'bytes of 80286 code');
+    await command('./a.out', prompt);
+    await command('echo $?', '\r\n23\r\n');
     await command('cc -DA -DOLD -DB -DC -DD -DE -DF -DG -UOLD -DNEW=40 /spool/pp-undef.c', 'bytes of 80286 code');
     await command('./a.out', '\r\nreplacement value\r\n');
     await command('echo $?', '\r\n42\r\n');
