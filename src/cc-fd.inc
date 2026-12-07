@@ -906,6 +906,9 @@ cc_fd_pointer_arg:
     ret
 
 cc_pointer_value:
+    call cc_pointer_has_choice
+    jc cc_pointer_choice
+cc_pointer_term:
 %endif
     push si
     call cc_string_arg

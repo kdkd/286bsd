@@ -1,4 +1,4 @@
-# 286BSD 3.37
+# 286BSD 3.38
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -673,6 +673,8 @@ Native `printf` statements accept literal formats with `%d`, `%u`, `%s`,
 `%c`, and `%%`, with up to eight arguments.
 Comparisons and short-circuit `&&` and `||` can appear in integer
 expressions and produce `0` or `1`.
+In a pointer initializer, assignment, return, or argument, `?:` selects
+between pointers with the same element width.
 Right shifts of negative integers preserve the sign bit.
 The known headers are `stdio.h`,
 `stdlib.h`, `string.h`, `unistd.h`, and `sys/types.h`. Programs can take up to

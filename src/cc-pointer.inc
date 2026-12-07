@@ -91,6 +91,106 @@ cc_pointer_value_local:
     stc
     ret
 
+; Look ahead for a conditional at this operand's nesting level. A question
+; mark in a literal, an index or a function argument belongs to that token.
+cc_pointer_has_choice:
+    push si
+    xor cx, cx
+.next:
+    lodsb
+    test al, al
+    jz .plain
+    cmp al, '"'
+    je .quoted
+    cmp al, 39
+    je .quoted
+    cmp al, '('
+    je .open
+    cmp al, '['
+    je .open
+    cmp al, ')'
+    je .close
+    cmp al, ']'
+    je .close
+    test cx, cx
+    jnz .next
+    cmp al, '?'
+    je .found
+    cmp al, ','
+    je .plain
+    cmp al, ':'
+    je .plain
+    cmp al, ';'
+    jne .next
+.plain:
+    pop si
+    clc
+    ret
+.found:
+    pop si
+    stc
+    ret
+.open:
+    inc cx
+    jmp .next
+.close:
+    jcxz .plain
+    dec cx
+    jmp .next
+.quoted:
+    mov ah, al
+.quote_byte:
+    lodsb
+    test al, al
+    jz .plain
+    cmp al, ah
+    je .next
+    cmp al, 92
+    jne .quote_byte
+    cmp byte [si], 0
+    je .plain
+    inc si
+    jmp .quote_byte
+
+cc_pointer_choice:
+    call cc_scalar_value
+    jc .done
+    cmp byte [si], '?'
+    jne cc_call_error
+    call cc_test_ax
+    jc .done
+    inc si
+    push bx
+    call cc_pointer_value
+    jc .discard
+    pushf
+    mov bx, U(cc_colon_token)
+    call cc_token
+    pop ax
+    pop bx
+    jc .done
+    push ax
+    call cc_else_jump
+    jc .discard
+    push dx
+    call cc_pointer_value
+    pop bx
+    pop dx
+    jc .done
+    pushf
+    pop ax
+    xor ax, dx
+    test al, 0x40
+    jnz cc_call_error
+    call cc_patch
+    xor dl, 0x40
+    test dl, 0x40
+.done:
+    ret
+.discard:
+    pop bx
+    ret
+
 ; AX is the local's BP displacement. Emit its pointer value in SI.
 cc_pointer_load_si:
     push ax
@@ -171,12 +271,12 @@ cc_read_byte:
 
 cc_deref_read:
     inc si                     ; unary '*'
-    call cc_pointer_value
+    call cc_pointer_term
     jnc cc_read_pointee
     ret
 
 cc_deref_write:
-    call cc_pointer_value
+    call cc_pointer_term
     jnc cc_write_pointee
     ret
 

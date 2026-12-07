@@ -389,13 +389,30 @@ export async function checkTernary(command) {
   await command('cc ' + source, 'bytes of 80286 code');
   await command('./a.out', prompt);
   await command('echo $?', '\r\n30\r\n');
+  const pointers = [
+    'static int seen; char *pick(int n){seen+=n; return n ? "yes" : "no";}',
+    'int main(void){int a[1]; int b[1]; int *p=0 ? a : b; char *s;',
+    'a[0]=9; b[0]=21; s=seen ? pick(99) : 1 ? pick(2) : pick(50);',
+    '*p = *s ? *p + 1 : 3;',
+    'fputs(seen==2 ? s : "wrong",stdout); puts("?");',
+    'if(*p!=22 || *s!=121 || seen!=2) return 1; return 30;}',
+  ];
+  for (const [index, line] of pointers.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out', '\r\nyes?\r\n');
+  await command('echo $?', '\r\n30\r\n');
   for (const invalid of ['1 ? 2', '1 ? : 3', '1 ? 2 :']) {
     await command(`write ${source} int main(void){return ${invalid};}`, prompt);
     await command('cc ' + source, 'cc: unsupported syntax');
     await command('echo $?', '\r\n1\r\n');
   }
+  await command('write ' + source + ' int main(void){int a[1]; char *p=1 ? a : "wrong"; return 0;}', prompt);
+  await command('cc ' + source, 'cc: unsupported syntax');
+  await command('echo $?', '\r\n1\r\n');
   await command('rm ' + source, prompt);
-  console.log('Passed: native C evaluates one ternary arm, supports nesting and precedence, and accepts ternaries in if and for.');
+  console.log('Passed: native C evaluates one integer or pointer ternary arm, supports nesting, and preserves dereference precedence.');
 }
 
 export async function checkFileStatus(command, fatFile) {

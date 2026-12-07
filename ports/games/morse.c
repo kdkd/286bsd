@@ -39,8 +39,7 @@ static void encode(int ch)
     for (bit = bit >> 1; bit; bit = bit >> 1) {
         if (symbols) putchar((code & bit) ? '-' : '.');
         else if (code & bit) fputs(" dah", stdout);
-        else if (bit == 1) fputs(" dit", stdout);
-        else fputs(" di", stdout);
+        else fputs(bit == 1 ? " dit" : " di", stdout);
     }
     putchar('\n');
 }

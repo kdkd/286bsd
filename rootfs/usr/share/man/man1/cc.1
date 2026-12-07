@@ -12,10 +12,10 @@ and --, and four local arrays totaling 512 or 768 bytes respectively.
 
 The disk-loaded compiler supports <<, >>, &, ^, |, and ~. Comparisons
 and short-circuit && and || produce 0 or 1 in integer expressions.
-Use ?: to select an integer value.
-On the disk-loaded build, char pointers can be local variables or helper
-arguments. Assign an array, an element address, a literal, an argument,
-or zero. Use p[i] or *p, and step through bytes with p++ or p--.
+Use ?: for integers or pointers with matching element widths.
+Disk-loaded builds accept char pointers as locals and parameters. Assign
+an array, element address, literal, argument, or zero. Use p[i] or *p.
+Step through bytes with p++ or p--.
 
 On disk-loaded builds, #if and #elif support defined(NAME), signed integer
 comparisons, !, &&, ||, and grouping. Conditionals nest eight deep.
