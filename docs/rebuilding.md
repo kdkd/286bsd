@@ -98,6 +98,7 @@ many of the imported manuals, and selected original FreeBSD sources, including
 `make source-tree-compact` builds `286MINI.NSK` for a single block with
 the ports and fewer reference files. Rename it to `286TREE.NSK` in DOS.
 The secondary IDE source disk carries the complete NASM source and all imports.
+The kernel source files retain their checkout bytes, including Unix line endings.
 
 ## Assemble native programs and boot sectors
 
@@ -148,6 +149,13 @@ relative to the current directory. The assembler follows up to eight
 includes during each pass. Source files may use the full file size
 supported by RAM, the spool, or the source volume. The assembler
 accepts files up to 65,535 bytes from the DOS partition.
+
+Use `%define NAME` for a flag or `%define NAME NUMBER` for a 16-bit
+integer constant. Numeric definitions work in data and immediate
+operands. `%ifdef NAME` and `%ifndef NAME` select source with an optional
+`%else` and a closing `%endif`. Definitions and conditions are shared
+with included source. The assembler supports eight definitions and
+eight levels of conditional assembly.
 
 ```text
 srcmount

@@ -1,4 +1,4 @@
-# 286BSD 2.14
+# 286BSD 2.15
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -6,8 +6,9 @@ and starts the kernel. Reset the machine to return to DOS. The CF build can
 also boot directly from a primary ATA master.
 
 The kernel schedules four shells and eight workers in protected mode.
-The DOS build gives shells 63 KiB. Workers use 4 KiB, or 6 KiB on the AT
-CF and disk-loaded shell builds. Each process has a private local descriptor
+The DOS build gives shells 63 KiB. Workers use 4 KiB on the DOS build,
+6 KiB on the embedded AT CF build, and 6.5 KiB on disk-loaded builds.
+Each process has a private local descriptor
 table. There are four interactive terminals, one
 VGA/COM1 console and three simultaneous Telnet sessions. Each session can
 run two children. At boot the loader probes BIOS extended memory and
@@ -887,6 +888,8 @@ hold up to 2,560 bytes of code with the disk-loaded shell or 2,048 bytes
 with the embedded AT shell. Both support up to 512 bytes of literals.
 On the disk-loaded shell, `as -b -o /spool/program.com source.s`
 streams raw output up to 32,767 bytes into a spool file.
+The assembler accepts numeric `%define` constants and conditional source
+with `%ifdef`, `%ifndef`, `%else`, and `%endif`.
 The disk-loaded compiler accepts source files of up to 5,631 bytes.
 Earlier native binaries still run. The loader and binary inspection commands read larger
 executables into the compiler's existing workspace. Ordinary buffered

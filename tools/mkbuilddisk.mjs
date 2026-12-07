@@ -291,7 +291,9 @@ function readShellTemplate(path) {
 function writeSourceTree(fd, forDos = false, compact = false) {
   const records = [];
   function file(local, guest) {
-    const content = Buffer.from(readFileSync(local, 'utf8').replace(/\r?\n/g, '\r\n'));
+    const bytes = readFileSync(local);
+    const content = guest.startsWith('/usr/src/sys/kern/') ? bytes :
+      Buffer.from(bytes.toString('utf8').replace(/\r?\n/g, '\r\n'));
     records.push({ path: guest, kind: 10, content });
   }
   function tree(local, guest, includes = () => true) {

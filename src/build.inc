@@ -876,6 +876,15 @@ assemble_source:
     call skip_spaces
     cmp byte [si], 0
     je .line
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(asm_output_base)], U(asm_output)
+    je .label
+    call asm_pp_line
+    jc .error
+    test ax, ax
+    jnz .line
+.label:
+%endif
     cmp byte [di-1], ':'
     jne .instruction
     mov byte [di-1], 0
@@ -916,6 +925,11 @@ assemble_source:
 .complete:
 %ifdef CF_COMMAND_OVERLAYS
     mov ax, [U(asm_output_base)]
+    cmp ax, U(asm_output)
+    je .length
+    cmp byte [U(asm_pp_depth)], 0
+    jne .error
+.length:
     cmp [U(asm_cursor)], ax
 %else
     cmp word [U(asm_cursor)], U(asm_output)

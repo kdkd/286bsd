@@ -1,5 +1,6 @@
 ; Leave room for the worker executable header before the assembled code.
 ; The source reader keeps only its current chunk and include frame states.
+%include "as-preprocess.inc"
 %define ASM_RAW_BYTES 4608
 asm_program_output equ cc_source+EXEC_HEADER
 asm_source_buffer equ asm_program_output+ASM_RAW_BYTES
@@ -342,7 +343,7 @@ asm_native_org:
     clc
     ret
 
-; A number or label, optionally followed by a numeric displacement.
+; A number, macro, or label, optionally followed by a numeric displacement.
 asm_native_value:
     call skip_spaces
     mov al, [si]
@@ -366,12 +367,14 @@ asm_native_value:
 .resolve:
     cmp si, bx
     je asm_invalid
-    cmp byte [U(asm_pass)], 1
-    je .unresolved
     mov dl, [si]
     mov byte [si], 0
     push si
     mov si, bx
+    call asm_pp_find
+    jnc .macro
+    cmp byte [U(asm_pass)], 1
+    je .defer
     call asm_symbol
     pop si
     mov [si], dl
@@ -383,7 +386,16 @@ asm_native_value:
     sub ax, [U(asm_output_base)]
     add ax, [U(asm_origin)]
     jmp .displacement
-.unresolved:
+.macro:
+    pop si
+    mov [si], dl
+    cmp byte [di+ASM_PP_HAS_NUMBER], 0
+    je asm_invalid
+    mov ax, [di+ASM_PP_NUMBER]
+    jmp .displacement
+.defer:
+    pop si
+    mov [si], dl
     xor ax, ax
     call .displacement
     jc asm_invalid

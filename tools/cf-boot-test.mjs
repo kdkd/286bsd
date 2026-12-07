@@ -1096,6 +1096,11 @@ async function checkMd5(serial, fixture) {
 }
 
 async function checkSourceExtents(command) {
+  const kernelSource = 'src/as-preprocess.inc';
+  const kernelPath = '/usr/src/sys/kern/as-preprocess.inc';
+  const kernelSum = execFileSync('cksum', [kernelSource], { encoding: 'utf8' }).trim().split(/\s+/, 2).join(' ');
+  await command('cksum ' + kernelPath, '\r\n' + kernelSum + ' ' + kernelPath + '\r\n');
+  console.log('Passed: the mounted kernel source preserves the exact checkout bytes.');
   const image = readFileSync(disk);
   const partitionStart = image.readUInt32LE(454);
   const header = (partitionStart + 1536) * sectorBytes;
@@ -1793,6 +1798,54 @@ async function checkAssemblerSourceIncludes(serial) {
   console.log('Passed: %include assembles a 16 KiB nested source, resumes split lines, and preserves the target on missing or cyclic input.');
 }
 
+async function checkAssemblerConditionals(serial) {
+  const clean = readFileSync(disk);
+  const sources = new Map([
+    ['conditional.s', [
+      '%define\tDEBUG', '%define STATUS 1', 'entry:', '%ifdef DEBUG',
+      '%include "conditional.inc"', '%else', 'invalid instruction', '%endif',
+      'mov ax, STATUS+1', 'ret', '%ifndef SKIP', 'dw STATUS', '%endif', '',
+    ].join('\n')],
+    ['conditional.inc', [
+      '%ifndef STATUS', '%define STATUS 0', '%include "nonexistent.inc"',
+      '%ifdef DEBUG', 'invalid nested branch', '%else', 'other invalid branch', '%endif',
+      '%else', '%define STATUS 142', '%endif',
+      '%ifdef status', 'case-sensitive name matched', '%endif', '',
+    ].join('\n')],
+    ['pp-unclosed.s', 'ret\n%ifndef SKIP\ndb 42\n'],
+    ['pp-double-else.s', '%ifdef SKIP\n%else\nret\n%else\n%endif\n'],
+    ['pp-bad-name.s', '%define 9oops 1\nret\n'],
+    ['pp-over-nest.s', '%ifndef SKIP\n'.repeat(9) + 'ret\n' + '%endif\n'.repeat(9)],
+    ['pp-over-def.s', Array.from({ length: 9 }, (_, i) => '%define FLAG' + i + '\n').join('') + 'ret\n'],
+    ['pp-reset.s', '%ifdef DEBUG\ninvalid instruction\n%endif\nmov ax, 7\nret\n'],
+  ]);
+  for (const [name, content] of sources) {
+    const path = join(scratch, name);
+    writeFileSync(path, content);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
+  }
+  const expected = join(scratch, 'conditional.bin');
+  execFileSync('nasm', ['-f', 'bin', '-o', expected, 'conditional.s'], { cwd: scratch });
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cd /spool', prompt);
+    await command('as -o conditional conditional.s', 'as: wrote conditional');
+    await command('./conditional', prompt);
+    await command('echo $?', '\r\n143\r\n');
+    for (const name of [...sources.keys()].slice(2, -1)) {
+      await command('as -o conditional ' + name, 'invalid instruction');
+      await command('echo $?', '\r\n1\r\n');
+    }
+    const image = await command('uuencode conditional CONDITIONAL', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(image, 'CONDITIONAL').subarray(8), readFileSync(expected));
+    await command('as -o conditional pp-reset.s', 'as: wrote conditional');
+    await command('./conditional', prompt);
+    await command('echo $?', '\r\n7\r\n');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: assembler conditionals match NASM across source includes and preserve the target on malformed directives.');
+}
+
 async function bootAssembledSector(sector, name, marker) {
   const boot = join(scratch, name + '.img');
   const floppy = Buffer.alloc(1440 * 1024);
@@ -2064,6 +2117,7 @@ try {
     await checkDosAssembler(serial);
     await checkAssemblerIncludes(serial);
     await checkAssemblerSourceIncludes(serial);
+    await checkAssemblerConditionals(serial);
     await checkNativeLibrary(serial);
     await checkExpand(serial);
     await checkHistory(serial);
