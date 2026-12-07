@@ -1,4 +1,4 @@
-# 286BSD 2.78
+# 286BSD 2.79
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -331,7 +331,7 @@ On the disk-loaded shell, `command > /spool/log 2>&1` sends both standard
 output and standard error to the file. Use `>>` to append both streams.
 Disk-loaded pipelines accept up to eight commands.
 Large files supplied with `<` stream through `cat`, `cksum`, `cmp`, `cut`, `grep`,
-`head`, `md5`, `more`, `sed`, `tee`, `tr`, and `wc`. For example, `wc -c < /dos/BIG.BIN` can count a file larger
+`head`, `md5`, `more`, `sed`, `tail`, `tee`, `tr`, and `wc`. For example, `wc -c < /dos/BIG.BIN` can count a file larger
 than 64 KiB without copying it into the shell's pipeline buffer.
 Use `md5 FILE` for a file checksum or `md5 -q FILE` for the digest alone.
 The disk-loaded shell's `tee` can copy piped or redirected input to a spool

@@ -502,6 +502,12 @@ try {
         await command('rev < ../big.bin', 'rev: input line too long');
         await command('echo $?', '\r\n2\r\n');
         console.log('Passed: rev handles quoted FAT paths, reverses lines across CF sectors, and reads spilled pipelines.');
+        await command('tail -n 3 < runs.dat', '\r\nedge\nedge\nfinalat286% ');
+        await command('tail -n 2 "cat mix.txt" | wc -c', '\r\n6002\r\n');
+        await command('head -n 1 "cat mix.txt" | wc -c', '\r\n511\r\n');
+        await command('cat pages.txt | tail -n 2', '\r\nFAT page line 89\r\nFAT page line 90\r\n');
+        await command('tail -n 0 runs.dat | wc -c', '\r\n0\r\n');
+        console.log('Passed: tail reads FAT files over 65,535 lines, preserves a final partial line, and reads spilled pipelines.');
         await command('echo line | cat -n -', '\r\n     1\tline\r\n');
         await command('head -n 2 runs.dat | cat -ns', '\r\n     1\t\nat286% ');
         await command('cat -- sized.bin | cmp -s sized.bin -', 'at286% ');

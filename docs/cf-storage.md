@@ -52,7 +52,8 @@ hits and misses, with counters that wrap at 65,536.
 On the AT and disk-loaded shell builds, `cp /dos/REPORT.TXT /spool/report`
 streams the copy directly to CF and `tail` scans spool files backward
 from the end. The disk-loaded shell can also take the tail of stock root
-and mounted source files. The guest C example can copy a DOS file to a new
+and mounted source files, FAT files, and disk-backed pipelines. The guest C
+example can copy a DOS file to a new
 spool file.
 
 ```text

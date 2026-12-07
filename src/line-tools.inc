@@ -42,6 +42,17 @@ display_line_count_ready:
 
 display_line_file:
 %ifdef CF_COMMAND_OVERLAYS
+    cmp byte [si], 39
+    je .quoted
+    cmp byte [si], '"'
+    jne .input
+.quoted:
+    call shell_path_word
+    jc .usage
+    cmp byte [si], 0
+    jne .usage
+    mov si, dx
+.input:
     call disk_input_operand
 %endif
     push si
@@ -70,6 +81,8 @@ display_line_file:
     call stream_open
     jc .ordinary
     mov bx, [U(stream_read)]
+    cmp bx, U(fat_chunk)
+    je .fat_tail
     cmp bx, U(spool_chunk)
     je .stream_tail
     cmp bx, U(source_chunk)
@@ -77,6 +90,9 @@ display_line_file:
 .stream_tail:
     add sp, 2
     jmp stream_tail
+.fat_tail:
+    add sp, 2
+    jmp cmd_tail_fat
 .stream_head:
 %elifdef CF_EXTENDED_IO
     je .stream_head

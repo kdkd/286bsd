@@ -266,6 +266,37 @@ more_finish:
 
 %include "less-search.inc"
 
+; FAT chains are read forward. Count once, then skip to the last N lines.
+tail_fat:
+    cmp word [U(line_limit)], 0
+    je ok
+    mov [U(page_file)], si
+    mov byte [U(page_stream)], 1
+    xor cx, cx
+    call less_count_lines.ready
+    jc file_error
+    sub ax, [U(line_limit)]
+    sbb bx, 0
+    jnc .position
+    xor ax, ax
+    xor bx, bx
+.position:
+    mov [U(page_skip)], ax
+    mov [U(page_skip)+2], bx
+    mov si, [U(page_file)]
+    call stream_open
+    jc file_error
+.read:
+    call [U(stream_read)]
+    jc file_error
+    test cx, cx
+    jz ok
+    call more_skip_lines
+    jcxz .read
+    mov dx, si
+    call write_span
+    jmp stream_cat
+
 ; Reopening preserves the bounded streaming buffer, including for FAT.
 more_skip_lines:
     mov ax, [U(page_skip)]
