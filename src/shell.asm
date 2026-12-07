@@ -204,6 +204,9 @@ overlay_assemble_clock_result:
 %include "as-patterns.inc"
 %include "as-command.inc"
 %include "as-native.inc"
+%define cmd_od overlay_od
+%include "od.inc"
+%undef cmd_od
 %include "make-current.inc"
 %define cmd_which overlay_which
 %include "which.inc"

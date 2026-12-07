@@ -740,34 +740,9 @@ bsd_last_slash:
 pathname_last_slash
 %endif
 
-cmd_od:
-    call open_file
-    jc file_error
-dump_bytes:
-    xor di, di
-    jcxz .done
-.next:
-    lodsb
-    push ax
-    shr al, 4
-    call print_hex
-    pop ax
-    and al, 15
-    call print_hex
-    call print_space
-    inc di
-    test di, 15
-    jnz .continue
-    push si
-    say newline
-    pop si
-.continue:
-    loop .next
-    test di, 15
-    jz .done
-    say newline
-.done:
-    jmp ok
+%ifndef CF_COMMAND_OVERLAYS
+%include "od.inc"
+%endif
 
 print_hex:
     add al, '0'

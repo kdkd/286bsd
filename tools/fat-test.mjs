@@ -382,6 +382,19 @@ try {
         await command('ls -ld /dos/DOCS', 'Jan  2 12:34 /dos/DOCS');
         await command('ls -lT /dos/BIG.BIN', '70000 Feb  3 04:05:28 2025 /dos/BIG.BIN');
         await command('ls -Tld /dos/DOCS', 'Jan  2 12:34:46 2024 /dos/DOCS');
+        const odRows = Array.from({ length: 96 }, (_, row) => {
+          const bytes = Array.from({ length: 16 }, (_, col) => {
+            const offset = row * 16 + col;
+            return offset === 511 ? '04' : offset === 512 ? 'ff' : '00';
+          });
+          return bytes.join(' ') + ' \r\n';
+        });
+        const odChecksum = createHash('md5').update(odRows.join('')).digest('hex');
+        await command('od -An -tx1 "/dos/DOCS/KEYS.BIN" | md5', '\r\n' + odChecksum + '\r\n');
+        await command('echo -n AZ | od -A n -t u1 -', '\r\n65 90 \r\n');
+        await command('od -t x2 /dos/BIG.BIN', 'usage: od');
+        await command('echo $?', '\r\n2\r\n');
+        console.log('Passed: od reads exact FAT16 bytes across sectors and prints unsigned bytes from a pipe.');
         await command('test /dos/AFTER.TXT -nt /dos/BIG.BIN && echo newer-seconds', '\r\nnewer-seconds\r\n');
         await command('[ /dos/DOCS -ot /dos/BIG.BIN ] && echo older-date', '\r\nolder-date\r\n');
         await command('test ! /dos/DOCS -nt /dos/DOCS && echo equal-date', '\r\nequal-date\r\n');
