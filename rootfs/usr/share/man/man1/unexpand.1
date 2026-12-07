@@ -1,0 +1,11 @@
+UNEXPAND(1)  286BSD General Commands
+
+     unexpand [-a] [FILE ...]
+
+     Replace leading spaces with tabs at eight-column stops. Use -a
+     to compress spaces within a line as well. Existing tabs count
+     toward the same stops. Linefeeds reset the column and backspaces
+     move it back by one.
+
+     Read standard input if no files are given, or for the operand -.
+     Output goes to standard output.

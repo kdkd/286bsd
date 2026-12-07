@@ -32,6 +32,7 @@ telnet(1) - connect to a remote Telnet server
 test(1) - evaluate a shell condition
 top(1) - display process activity
 traceroute(8) - show the hops to an IPv4 host
+unexpand(1) - compress spaces into tabs
 vi(1) - edit a text file with modal commands
 waitpid(2) - collect a native child process
 whatis(1) - look up a manual page description by exact name

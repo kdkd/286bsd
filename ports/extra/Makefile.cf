@@ -1,6 +1,7 @@
 buildworld: /spool/bin/dd
-all: buildworld /spool/bin/comm /spool/bin/diff /spool/bin/du /spool/bin/patch /spool/bin/pax /spool/bin/stat /spool/bin/tar /spool/bin/untar
-server: /spool/bin/cron /spool/bin/diff /spool/bin/du /spool/bin/fetch /spool/bin/ftpget /spool/bin/nc /spool/bin/patch /spool/bin/syslogd /spool/bin/telnet
+all: buildworld /spool/bin/comm /spool/bin/diff /spool/bin/du /spool/bin/patch /spool/bin/pax /spool/bin/stat /spool/bin/tar /spool/bin/unexpand /spool/bin/untar
+server: /spool/bin/cron /spool/bin/diff /spool/bin/du /spool/bin/patch /spool/bin/syslogd /spool/bin/unexpand network
+network: /spool/bin/fetch /spool/bin/ftpget /spool/bin/nc /spool/bin/telnet
 /spool/bin/dd: /usr/src/ports/extra/dd.c
 /spool/bin/comm: /usr/src/ports/extra/comm.c
 /spool/bin/cron: /usr/src/ports/extra/cron.c
@@ -15,4 +16,5 @@ server: /spool/bin/cron /spool/bin/diff /spool/bin/du /spool/bin/fetch /spool/bi
 /spool/bin/syslogd: /usr/src/ports/extra/syslogd.c
 /spool/bin/tar: /usr/src/ports/extra/tar.c
 /spool/bin/telnet: /usr/src/ports/extra/telnet.c
+/spool/bin/unexpand: /usr/src/ports/extra/unexpand.c
 /spool/bin/untar: /usr/src/ports/extra/untar.c

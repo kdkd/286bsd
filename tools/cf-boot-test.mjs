@@ -2041,6 +2041,35 @@ async function checkExpand(serial) {
   console.log('Passed: native expand uses getopt and ctype, converts tabs across buffered files and pipes, and preserves other bytes.');
 }
 
+async function checkUnexpand(serial) {
+  const clean = readFileSync(disk);
+  const fixture = join(scratch, 'tab-runs');
+  const prefix = '0\n' + 'x'.repeat(125);
+  const suffix = 'tail\r\nabcdefgh\b X\b\tZ\0\xff\r\n   ';
+  const input = Buffer.from(prefix + '   X\r\n        lead      ' + suffix, 'latin1');
+  const leading = Buffer.from(prefix + '   X\r\n\tlead      ' + suffix, 'latin1');
+  const all = Buffer.from(prefix + '\tX\r\n\tlead\t  ' + suffix, 'latin1');
+  writeFileSync(fixture, input);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'tab-runs', fixture]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    await command('cc -o /spool/unexpand /usr/src/ports/extra/unexpand.c', 'cc: wrote /spool/unexpand');
+    for (const [tool, expected] of [
+      ['/spool/unexpand /spool/tab-runs', leading],
+      ['cat /spool/tab-runs | /spool/unexpand -a -', all],
+    ]) {
+      await command(tool + ' > /spool/unexpanded', prompt);
+      const output = await command('uuencode /spool/unexpanded UNEXPANDED', '\r\nend\r\n');
+      assert.deepEqual(decodeUu(output, 'UNEXPANDED'), expected);
+    }
+    await command('/spool/unexpand -q', 'usage: unexpand');
+    await command('echo $?', '\r\n2\r\n');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: native unexpand converts leading or interior whitespace across reads and preserves CRLF, backspaces, and binary bytes.');
+}
+
 async function checkHistory(serial) {
   function entries(output) {
     return output.split('\r\n').flatMap(line => {
@@ -2189,6 +2218,7 @@ try {
     await checkAssemblerDefinitions(serial);
     await checkNativeLibrary(serial);
     await checkExpand(serial);
+    await checkUnexpand(serial);
     await checkHistory(serial);
     await checkSpoolMtime(serial);
     const clean = readFileSync(disk);
