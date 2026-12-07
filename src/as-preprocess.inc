@@ -27,7 +27,10 @@ asm_pp_skip_options:
     ret
 
 asm_pp_seed:
-    mov word [U(asm_pp_depth)], 0
+    xor ax, ax
+    mov [U(asm_pp_depth)], ax
+    mov [U(asm_repeat_source)], ax
+    mov [U(asm_repeat_skip)], ax
     mov si, [U(asm_pp_options)]
 .option:
     cmp word [si], '-D'
@@ -87,11 +90,33 @@ asm_pp_line:
     add bx, 4
     jmp .next
 .handle:
+    cmp word [U(asm_repeat_skip)], 0
+    je .dispatch
+    cmp word [bx+2], U(asm_repeat_open)
+    je .skip_repeat
+    cmp word [bx+2], U(asm_repeat_end)
+    jne .handled
+    dec word [U(asm_repeat_skip)]
+    jnz .handled
+    call asm_end_line
+    jc .done
+    call asm_repeat_finish
+    jmp .handled
+.skip_repeat:
+    inc word [U(asm_repeat_skip)]
+    jnz .handled
+    stc
+    jmp .done
+.dispatch:
     call [bx+2]
     jc .done
+.handled:
     mov ax, 1
+    clc
     jmp .done
 .ordinary:
+    cmp word [U(asm_repeat_skip)], 0
+    jne .handled
     xor ax, ax
     mov al, [ds:bp]
     and al, ASM_PP_SKIP
@@ -436,7 +461,8 @@ asm_pp_directives dw U(asm_pp_word_ifdef), U(asm_pp_ifdef), U(asm_pp_word_ifndef
                   dw U(asm_pp_word_if), U(asm_pp_if_number), U(asm_pp_word_elif), U(asm_pp_elif)
                   dw U(asm_pp_word_else), U(asm_pp_else), U(asm_pp_word_endif), U(asm_pp_endif)
                   dw U(asm_pp_word_define), U(asm_pp_define), U(asm_pp_word_assign), U(asm_pp_assign)
-                  dw U(asm_pp_word_undef), U(asm_pp_undef), 0
+                  dw U(asm_pp_word_undef), U(asm_pp_undef)
+                  dw U(asm_pp_word_rep), U(asm_repeat_open), U(asm_pp_word_endrep), U(asm_repeat_end), 0
 asm_pp_word_ifdef db "%ifdef",0
 asm_pp_word_ifndef db "%ifndef",0
 asm_pp_word_if db "%if",0
@@ -446,6 +472,8 @@ asm_pp_word_endif db "%endif",0
 asm_pp_word_define db "%define",0
 asm_pp_word_assign db "%assign",0
 asm_pp_word_undef db "%undef",0
+asm_pp_word_rep db "%rep",0
+asm_pp_word_endrep db "%endrep",0
 asm_pp_options_error db "as: invalid -D definition",13,10,0
 asm_pp_options dw 0
 asm_pp_depth db 0

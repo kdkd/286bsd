@@ -70,13 +70,20 @@ asm_source_next_line:
     call asm_source_advance
     jc .done
     jnz .done
-    cmp word [U(asm_source_frame)], U(asm_source_frames)
+    mov ax, [U(asm_source_frame)]
+    cmp ax, [U(asm_repeat_source)]
+    je .open_repeat
+    cmp ax, U(asm_source_frames)
     je .done
     sub word [U(asm_source_frame)], ASM_FRAME_BYTES
     call asm_source_fill
     jc .done
     jz .next
 .done:
+    ret
+.open_repeat:
+    say asm_repeat_unclosed
+    stc
     ret
 
 asm_source_advance:
@@ -148,6 +155,75 @@ asm_source_include:
 .done:
     ret
 
+; Rewind a single active repetition to the line after %rep. Includes can
+; run inside its body, but the opening and closing lines share a frame.
+asm_repeat_open:
+    test byte [ds:bp], ASM_PP_SKIP
+    jnz .done
+    cmp word [U(asm_repeat_source)], 0
+    jne asm_invalid
+    call asm_pp_sum
+    jc .done
+    call asm_end_line
+    jc .done
+    test ax, ax
+    js asm_invalid
+    mov [U(asm_repeat_left)], ax
+    mov si, [U(asm_source_frame)]
+    mov [U(asm_repeat_source)], si
+    jz .skip
+    mov di, U(asm_repeat_frame)
+    mov cx, STREAM_STATE_WORDS
+    rep movsw
+    mov ax, [U(asm_scan)]
+    sub ax, U(asm_source_buffer)
+    stosw
+    mov ax, [U(asm_lineno)]
+    mov [U(asm_repeat_line)], ax
+    mov al, [U(asm_pp_depth)]
+    mov [U(asm_repeat_level)], al
+    clc
+.done:
+    ret
+.skip:
+    mov word [U(asm_repeat_skip)], 1
+    clc
+    ret
+
+asm_repeat_end:
+    test byte [ds:bp], ASM_PP_SKIP
+    jnz .done
+    call asm_end_line
+    jc .done
+    mov di, [U(asm_source_frame)]
+    cmp di, [U(asm_repeat_source)]
+    jne asm_invalid
+    mov al, [U(asm_pp_depth)]
+    cmp al, [U(asm_repeat_level)]
+    jne asm_invalid
+    dec word [U(asm_repeat_left)]
+    jz asm_repeat_finish
+    mov ax, [U(asm_repeat_line)]
+    mov [U(asm_lineno)], ax
+    mov si, U(asm_repeat_frame)
+    mov cx, ASM_FRAME_BYTES/2
+    rep movsw
+    jmp asm_source_fill
+.done:
+    ret
+
+asm_repeat_finish:
+    mov word [U(asm_repeat_source)], 0
+    clc
+    ret
+
 asm_source_frame dw 0
 asm_include_total db 0
 asm_include_error db "as: invalid include or include limit reached",13,10,0
+asm_repeat_unclosed db "as: unclosed %rep",13,10,0
+asm_repeat_source dw 0
+asm_repeat_skip dw 0
+asm_repeat_left dw 0
+asm_repeat_line dw 0
+asm_repeat_level db 0
+asm_repeat_frame times ASM_FRAME_BYTES db 0

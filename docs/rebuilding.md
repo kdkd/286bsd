@@ -164,6 +164,9 @@ numeric definition, for example `%assign SLOT SLOT+1`. Use `%undef NAME`
 to remove a definition. Expressions add and subtract 16-bit literals and
 numeric definitions. `%if` and `%elif` can also compare two expressions
 with `=`, `==`, `!=`, `<`, `<=`, `>`, or `>=` as unsigned values.
+Use `%rep COUNT` and `%endrep` to repeat a source block. The assembler
+evaluates the count once, then reads the block again on each pass through
+the loop. One block can be active at a time. A count of zero skips the body.
 
 ```text
 srcmount

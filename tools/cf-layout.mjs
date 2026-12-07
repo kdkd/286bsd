@@ -21,7 +21,7 @@ const relocatedAtLanguageLbas = [shellAtExtraLba, 627];
 const oldShellAtExtraLba = 625;
 const atAssemblerLba = define('CF_SHELL_AT_AS_LBA');
 const atLibraryLba = define('CF_SHELL_AT_CC_LIBRARY_LBA');
-const oldAtLibraryLba = 892;
+const oldAtLibraryLbas = [892, 894];
 const netAssemblerLba = define('CF_SHELL_NET_AS_LBA');
 export const shellLba = define('CF_SHELL_LBA');
 export const shellEnd = define('CF_SHELL_END');
@@ -63,7 +63,8 @@ if ((groupFiles + 1) * recordBytes !== sectorBytes ||
     netAssemblerLba < bootLba + 1 + bootMax || netAssemblerLba >= shellExtraLba ||
     shellExtraLba < bootLba + 1 + bootMax || shellExtraLba >= shellLba ||
     shellAtExtraLba < bootLba + 1 + bootMax || shellAtExtraLba >= shellLba ||
-    atAssemblerLba < moveLba + 3 || atAssemblerLba >= atLibraryLba || atLibraryLba >= rootLba ||
+    atAssemblerLba < moveLba + 3 || atAssemblerLba >= rootLba ||
+    atLibraryLba < shellLba || atLibraryLba >= shellEnd ||
     spoolLba + groupSectors > legacySectors ||
     spoolLba + groupCount * groupSectors > volumeSectors ||
     spoolLba + wideGroupCount * groupSectors > wideVolumeSectors ||
@@ -147,13 +148,13 @@ export function shellBinary(image) {
     }
     const assemblerExtra = values.get('shell_assembler_extra_lba');
     const libraryExtra = values.get('shell_cc_library_extra_lba');
-    if (libraryExtra !== undefined && (![atLibraryLba, oldAtLibraryLba].includes(libraryExtra) ||
+    if (libraryExtra !== undefined && (![atLibraryLba, ...oldAtLibraryLbas].includes(libraryExtra) ||
         !relocatedAtLanguageLbas.includes(extra) ||
         !labels.includes('shell_cc_library_overlay'))) {
       throw new Error('Invalid AT compiler library extent');
     }
     const assemblerStart = libraryExtra === undefined ? netAssemblerLba : atAssemblerLba;
-    const assemblerEnd = libraryExtra ?? shellExtraLba;
+    const assemblerEnd = libraryExtra === atLibraryLba ? rootLba : libraryExtra ?? shellExtraLba;
     const assemblerLayout = libraryExtra === undefined ? [shellExtraLba] : relocatedAtLanguageLbas;
     if ((assemblerExtra !== undefined || libraryExtra !== undefined) &&
         (assemblerExtra !== assemblerStart || !assemblerLayout.includes(extra) || !labels.includes('shell_assembler_overlay'))) {
@@ -178,7 +179,9 @@ export function shellBinary(image) {
         if (lba + count > assemblerEnd) throw new Error('Invalid relocated assembler extent');
       } else if (label === 'shell_cc_library_overlay' && libraryExtra !== undefined) {
         lba = libraryExtra;
-        if (lba + count > rootLba) throw new Error('Invalid AT compiler library extent');
+        if (lba === atLibraryLba ? lba < diskEnd || lba + count > shellEnd : lba + count > rootLba) {
+          throw new Error('Invalid AT compiler library extent');
+        }
       } else if (relocated) {
         lba = extraEnd;
         extraEnd += count;

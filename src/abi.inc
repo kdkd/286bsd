@@ -1,4 +1,4 @@
-%define BSD_RELEASE "2.38"
+%define BSD_RELEASE "2.39"
 
 %define SYS_WRITE  0
 %define SYS_READ   1
@@ -38,7 +38,7 @@
     %define CF_SHELL_EXTRA_LBA 608
     %define CF_SHELL_AT_EXTRA_LBA 626
     %define CF_SHELL_AT_AS_LBA 883
-    %define CF_SHELL_AT_CC_LIBRARY_LBA 894
+    %define CF_SHELL_AT_CC_LIBRARY_LBA 766
     %ifdef NO_NIC
         %define CF_SHELL_LANGUAGE_LBA CF_SHELL_AT_EXTRA_LBA
     %else
