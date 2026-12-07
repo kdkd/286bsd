@@ -1,5 +1,5 @@
 ; An assignment can capture one foreground command. Probe before the
-; command list parser so punctuation inside the parentheses stays there.
+; command list parser so punctuation stays inside the substitution.
 %define SUBSTITUTION_RUNNING 1
 %define SUBSTITUTION_INVALID 2
 
@@ -22,8 +22,11 @@ probe_substitution:
     jne .open
     inc bx
 .open:
+    cmp byte [bx], 96
+    je .found
     cmp word [bx], '$('
     jne .absent
+.found:
     stc
     ret
 .absent:

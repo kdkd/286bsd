@@ -1,6 +1,10 @@
 ; Each stage runs to completion into a bounded buffer before the next starts.
 ; Operators are recognized as separate words, so C source can contain > and |.
-%define PIPE_MAX 3
+%ifdef CF_COMMAND_OVERLAYS
+    %define PIPE_MAX 7          ; Eight commands, seven connecting pipes.
+%else
+    %define PIPE_MAX 3
+%endif
 
 run_line:
     mov si, U(line)
@@ -616,7 +620,13 @@ pipeline_overflow:
     mov ax, 1
     ret
 
-pipeline_usage db "sh: up to four pipeline commands, with < FILE before and > FILE or >> FILE after",13,10,0
+pipeline_usage db "sh: up to "
+%ifdef CF_COMMAND_OVERLAYS
+    db "eight"
+%else
+    db "four"
+%endif
+    db " pipeline commands, with < FILE before and > FILE or >> FILE after",13,10,0
 pipeline_full db "sh: pipe or output file full",13,10,0
 %ifdef CF_COMMAND_OVERLAYS
 redirect_stderr db "2>&1",0

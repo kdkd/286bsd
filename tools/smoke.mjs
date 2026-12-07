@@ -2134,7 +2134,9 @@ async function runTests() {
   await command('sort < extra | uniq | wc -l > /tmp/pipe-count', 'at286% ');
   await command('cat /tmp/pipe-count', '\r\n2\r\nat286% ');
   await command('rm /tmp/pipe-count', 'at286% ');
-  await command('cat extra | cat | cat | cat | cat', 'up to four pipeline commands');
+  const pipeLimit = splitShell ? 8 : 4;
+  const pipeLimitName = splitShell ? 'eight' : 'four';
+  await command('cat extra' + ' | cat'.repeat(pipeLimit), `up to ${pipeLimitName} pipeline commands`);
   await command('echo saved | tee extra', '\r\nsaved\r\nat286% ');
   await command('cat extra', '\r\nsaved\r\nat286% ');
   await command('sum extra', '1 extra');

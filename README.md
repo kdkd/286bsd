@@ -1,4 +1,4 @@
-# 286BSD 2.53
+# 286BSD 2.54
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -64,7 +64,8 @@ and a small native C example in the guest home.
 
 The disk-loaded shell supports `if`, `case`, `for`, `while`, and `until`
 in disk scripts. Use a standalone assignment such as `ARCH=$(uname -m)`
-to capture a simple command's output. See `man sh` for the syntax and limits.
+or `` ARCH=`uname -m` `` to capture a simple command's output. See `man sh`
+for the syntax and limits.
 Use `command -v NAME` to find a tool or test whether it is available.
 Use `mkdir -p DIR ...` to create missing parent directories on CF or in RAM.
 
@@ -318,6 +319,7 @@ text toolbox also includes `cut`, `rev`, `sed`, `sort`, `sum`, `tr`,
 duplicates, `-d` to select repeated lines, or `-u` to select singletons.
 On the disk-loaded shell, `command > /spool/log 2>&1` sends both standard
 output and standard error to the file. Use `>>` to append both streams.
+Disk-loaded pipelines accept up to eight commands.
 Large files supplied with `<` stream through `cat`, `cksum`, `cmp`, `cut`, `grep`,
 `head`, `md5`, `more`, `sed`, `tee`, `tr`, and `wc`. For example, `wc -c < /dos/BIG.BIN` can count a file larger
 than 64 KiB without copying it into the shell's pipeline buffer.

@@ -412,6 +412,22 @@ async function checkCommandLists(command) {
   await command('unset ARCH ; unset LABEL ; unset PROGRAM ; unset MESSAGE ; unset FALSE_RESULT', prompt);
   await command('unset LOOKUP', prompt);
   console.log('Passed: assignment substitution captures native and quoted output, preserves status, and rejects compound or multiline input.');
+  await command('ARCH=`uname -m`', prompt);
+  await command('WORDS="`echo \'quoted ; words\'`"', prompt);
+  await command('TICK=`echo left\\`right`', prompt);
+  await command('echo "$ARCH $WORDS $TICK"', '\r\ni286 quoted ; words left`right\r\n');
+  await command('RESULT=`false`', prompt);
+  await command('echo "$? [$RESULT]"', '\r\n1 []\r\n');
+  await command('ARCH=`touch /spool/bad-tick ; true`', 'invalid command substitution');
+  await command('ARCH=`touch /spool/bad-tick', 'invalid command substitution');
+  await command('test -e /spool/bad-tick', prompt);
+  await command('echo "$? $ARCH"', '\r\n1 i286\r\n');
+  await command("echo 'HOST=`uname -m`' > /spool/backtick.sh", prompt);
+  await command("echo 'echo \"host=$HOST\"' >> /spool/backtick.sh", prompt);
+  await command('sh /spool/backtick.sh', '\r\nhost=i286\r\n');
+  await command('rm /spool/backtick.sh', prompt);
+  await command('unset ARCH ; unset WORDS ; unset TICK ; unset RESULT ; unset HOST', prompt);
+  console.log('Passed: legacy backtick assignments capture commands in scripts and preserve quoting and status.');
 }
 
 async function checkQuotedArguments(command) {
@@ -452,7 +468,7 @@ async function checkBackgroundArguments(command) {
   const output = await command(`./a.out 68 '&'`, prompt);
   assert.ok(!output.includes('started PID'), output);
   await command('echo $?', '\r\n68\r\n');
-  await command(`./a.out 69 '&' & | cat`, 'sh: up to four pipeline commands');
+  await command(`./a.out 69 '&' & | cat`, 'sh: up to eight pipeline commands');
   await command('rm /root/job.c', prompt);
   console.log('Passed: a trailing ampersand backgrounds a native command with arguments, and a quoted one stays literal.');
 }
@@ -1149,6 +1165,12 @@ async function checkMd5(serial, fixture) {
     await command('md5 -r /spool/host.bin', `\r\n${binary} /spool/host.bin\r\n`);
     await command('md5 < /spool/host.bin', `\r\n${binary}\r\n`);
     await command('echo abc | md5', '\r\n' + hash('abc\r\n') + '\r\n');
+    await command('cat /spool/host.bin' + ' | cat'.repeat(6) + ' | md5', '\r\n' + binary + '\r\n');
+    await command('touch /spool/pipe-limit' + ' | cat'.repeat(8), 'up to eight pipeline commands');
+    await command('echo $?', '\r\n2\r\n');
+    await command('test -e /spool/pipe-limit', prompt);
+    await command('echo $?', '\r\n1\r\n');
+    console.log('Passed: eight-stage pipelines carry spilled binary input and reject a ninth stage before execution.');
     await command('md5 /spool/absent', 'No such file');
     await command('echo $?', '\r\n1\r\n');
     await command('man 1 md5', 'calculate an MD5 file checksum');

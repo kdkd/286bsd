@@ -11,13 +11,28 @@ overlay_prepare_substitution:
     inc si
     inc dh
 .open:
+    mov bh, ')'
+    cmp byte [si], 96
+    jne .parentheses
+    mov bh, 96
+    inc si
+    jmp .first
+.parentheses:
     add si, 2
+.first:
     call skip_spaces
     mov bp, si
 .scan:
     lodsb
     test al, al
     jz substitute_syntax
+    cmp al, bh
+    jne .ordinary
+    test dl, dl
+    jz .closed
+    cmp bh, 96
+    je substitute_syntax
+.ordinary:
     cmp al, dl
     je .quote_close
     cmp dl, 39
@@ -38,7 +53,7 @@ overlay_prepare_substitution:
     cmp al, '"'
     je .quote_open
     cmp al, ')'
-    je .closed
+    je substitute_syntax
     cmp al, '('
     je substitute_syntax
     cmp al, ';'

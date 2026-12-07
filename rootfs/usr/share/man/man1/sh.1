@@ -31,5 +31,5 @@ until COMMAND; do. Do can start the next line. Use done to close the
 loop. Give break and continue their own lines. Use one loop at a time,
 with a 63-byte test or a 64-byte for list. Ctrl-C returns 130.
 
-NAME=$(COMMAND) captures one line from a simple foreground command.
-The assignment keeps its status.
+NAME=$(COMMAND) or NAME=`COMMAND` captures one line from a simple
+foreground command and keeps its status.
