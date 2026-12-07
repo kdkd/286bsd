@@ -17,6 +17,8 @@ DESCRIPTION
     A target on /spool is current when every prerequisite has a recorded
     modification time on /spool and the target is newer than all of them.
     List rules after .PHONY: to make them run regardless of file dates.
+    Use .include "FILE" to read a fragment from the including file's
+    directory. Absolute paths also work.
 
     CC defaults to cc. $(NAME) and ${NAME} expand recipe variables.
     $@ and ${.TARGET} name the target. $< is its first prerequisite.
@@ -39,6 +41,8 @@ EXAMPLES
 LIMITS
     The disk-loaded shell accepts a 1023-byte manifest and 159-byte
     rule and recipe lines. It follows up to six levels of prerequisites.
+    The manifest size includes all fragments. Up to eight includes can
+    be read, with at most three nested below the main Makefile.
 
 SEE ALSO
     cc(1), sh(1)

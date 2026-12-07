@@ -81,7 +81,7 @@ overlay_command script_commit_condition, 5, overlay_script_result
 overlay_command script_parse_here, 5, overlay_script_here
 overlay_command make_check_current, 5, overlay_make_current
 overlay_command make_declared_phony, 5, overlay_make_declared_phony
-overlay_command make_normalize, 2, overlay_make_normalize
+overlay_command make_load_manifest, 2, overlay_make_load_manifest
 overlay_command script_store_args, 5, overlay_script_args
 overlay_command script_check_shebang, 2, overlay_script_shebang
 overlay_command script_print_usage, 5, overlay_script_usage

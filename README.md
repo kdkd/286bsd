@@ -1,4 +1,4 @@
-# 286BSD 1.98
+# 286BSD 1.99
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -786,6 +786,8 @@ can use up to 159 bytes. Recipes expand `$(NAME)` and `${NAME}` from
 `${.TARGET}` for the target, `$<` for its first prerequisite, and `$>` or
 `${.ALLSRC}` for all prerequisites. Use `$$` for a literal dollar sign.
 List rules after `.PHONY:` to run them regardless of file timestamps.
+Use `.include "FILE"` to load a fragment relative to the including
+Makefile. The combined manifest must fit in 1,023 bytes.
 A trailing backslash joins rule or assignment lines, and `#`
 starts a comment on those lines unless escaped. Use `make -n` to preview
 the commands that would run. The 159-byte limit applies after expansion.
@@ -1061,3 +1063,26 @@ To regenerate the imports and reference pages with `mandoc`, run
 
 This product includes software developed by the University of California,
 Berkeley and its contributors.
+
+## Backlog
+
+- Prioritize CLI programs that work over Telnet. Try small FreeBSD games
+  that can run with plain text input and output, and keep adding familiar
+  workstation and server commands.
+- Port a Z-machine interpreter, starting with version 3 stories that can
+  read from CF and save progress. Check each story's distribution terms
+  before adding it. Microsoft published the Zork I source under the MIT
+  License. [Historical Source](https://github.com/historicalsource)
+  [Zork I license](https://github.com/historicalsource/zork1/blob/master/LICENSE)
+- Try a GCC IA-16 cross-build against the 286BSD worker ABI and C library.
+  Use the result to test larger ports and inform the native toolchain.
+  [GCC IA-16](https://github.com/tkchia/gcc-ia16)
+- Extend historical BSD `sh` compatibility and investigate ports of stock
+  `sh` and Bash as process and script support grows.
+- Evaluate rsync and a small OpenSSL build after the toolchain can link
+  larger programs. Measure cryptography and transfers on a physical 286.
+- Reuse conventional RAM left by DOS after the loader finishes BIOS and
+  DOS calls. The current loader bounds its conventional layout by the
+  DOS process's allocated block.
+- Revisit Poudriere and remote package builders once the workstation and
+  native build environment have the required tools.

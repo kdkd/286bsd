@@ -41,6 +41,19 @@ cmd_make:
 %endif
     jmp .load
 .find_local:
+%ifdef CF_COMMAND_OVERLAYS
+    push si
+    xor si, si
+    jmp .load_cf
+.load:
+    push si
+    mov si, di
+.load_cf:
+    call make_load_manifest
+    pop si
+    test ax, ax
+    jnz .done
+%else
     push si
     mov si, U(make_local_path)
     call open_file
@@ -68,12 +81,6 @@ cmd_make:
 .loaded:
     mov [U(make_manifest_size)], cx
     mov byte [di], 0
-%ifdef CF_COMMAND_OVERLAYS
-    call make_normalize
-    pop si
-    test ax, ax
-    jnz .done
-%else
     pop si
 %endif
     cmp byte [si], 0
@@ -103,9 +110,11 @@ cmd_make:
     say make_usage
     mov ax, 1
     ret
+%ifndef CF_COMMAND_OVERLAYS
 .bad_manifest:
     pop si
     jmp make_rule_error
+%endif
 .bootstrap:
 %ifdef CF_COMMAND_OVERLAYS
     cmp byte [U(make_dry_run)], 0

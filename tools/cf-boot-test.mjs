@@ -1189,6 +1189,50 @@ async function checkMakeSyntax(serial) {
   console.log('Passed: make skips .PHONY for default selection, expands BSD target and prerequisite variables, and previews recipes.');
 }
 
+async function checkMakeIncludes(serial) {
+  const clean = readFileSync(disk);
+  const files = [
+    ['mk-project', 'VALUE=-DMAKE_TEST=1\n.include "cfg/shared flags.mk" # local settings\n' +
+      '.include "/spool/mk-recipe"'],
+    ['mk-flags', '  .include "../defaults.mk"\r\nVALUE=-DMAKE_TEST=73'],
+    ['mk-defaults', 'EXTRA=-D SECOND_FLAG'],
+    ['mk-recipe', '.PHONY: /spool/from-fragments\n/spool/from-fragments: /spool/mk-fragment.c\n' +
+      '\t@$(CC) $(VALUE) $(EXTRA) -o ${.TARGET} $<'],
+    ['mk-fragment.c', 'int main(void){return MAKE_TEST + SECOND_FLAG;}\n'],
+    ['mk-missing', '/spool/from-fragments:\n\t@write /spool/from-fragments no\n.include "unavailable.mk"\n'],
+    ['mk-cycle', '.include "mk-cycle"\n'],
+    ['mk-long', '.include "mk-padded"\n.include "mk-padded"\n'],
+    ['mk-padded', '# 286BSD make fragment used to test the total manifest length\n'.repeat(11)],
+  ];
+  for (const [name, contents] of files) {
+    const input = join(scratch, name);
+    writeFileSync(input, contents);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, input]);
+  }
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('mkdir -p /spool/project/cfg', prompt);
+    await command('cp /spool/mk-project /spool/project/Makefile', prompt);
+    await command('cp /spool/mk-flags /spool/project/cfg/shared flags.mk', prompt);
+    await command('test -f "/spool/project/cfg/shared flags.mk"', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('cp /spool/mk-defaults /spool/project/defaults.mk', prompt);
+    await command('make -f /spool/project/Makefile -n', 'cc -DMAKE_TEST=73 -D SECOND_FLAG -o /spool/from-fragments /spool/mk-fragment.c');
+    await command('test -e /spool/from-fragments', prompt);
+    await command('echo $?', '\r\n1\r\n');
+    await command('cd /spool/project', prompt);
+    await command('make', 'cc: wrote /spool/from-fragments');
+    for (const name of ['mk-missing', 'mk-cycle', 'mk-long']) {
+      await command('make -f /spool/' + name, 'make: missing or invalid build rule');
+      await command('echo $?', '\r\n1\r\n');
+    }
+    await command('/spool/from-fragments', prompt);
+    await command('echo $?', '\r\n74\r\n');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: make reads nested relative and absolute fragments and rejects missing, cyclic, or oversized manifests before any recipe.');
+}
+
 async function checkCaseScripts(serial) {
   const clean = readFileSync(disk);
   const input = join(scratch, 'case-input');
@@ -1896,6 +1940,7 @@ try {
     await checkMd5(serial, fixture);
     await checkPreprocessor(serial);
     await checkMakeSyntax(serial);
+    await checkMakeIncludes(serial);
     await checkCaseScripts(serial);
     await checkForScripts(serial);
     await checkWideAssembler(serial);
