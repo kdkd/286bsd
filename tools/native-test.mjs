@@ -131,12 +131,14 @@ export async function checkPointerHelpers(command) {
   await command('echo $?', '\r\n68\r\n');
   const words = [
     'int word_update(int *, char *, int);',
+    'int *word_at(int *,int);',
     'int word_update(int *p,char *c,int n){p[n]=p[0]+*c; *p++=1024;',
     '*p=0x4567; return p[n-1];}',
     'int main(void){int a[4]; char b[2]; int *p=a,*q=0; a[0]=300; b[0]=7;',
     'if(word_update(p,b,2)!=307 || *a!=1024 || a[1]!=0x4567) return 51;',
-    'p++; ++p; q=&p[1]; *q=p[0]+1; if(a[3]!=308) return 52;',
+    'p++; ++p; q=word_at(p,1); *q=p[0]+1; if(a[3]!=308 || *word_at(q,0)!=308) return 52;',
     '--p; if(*p!=0x4567) return 53; p--; if(*p!=1024) return 54; return 79;}',
+    'int *word_at(int *p,int i){return &p[i];}',
   ];
   for (const [index, line] of words.entries()) {
     await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
@@ -146,13 +148,14 @@ export async function checkPointerHelpers(command) {
   await command('echo $?', '\r\n79\r\n');
   for (const invalid of [
     'int f(int *); int f(char *p){return p[0];} int main(void){return 0;}',
+    'int *f(char *); char *f(char *p){return p;} int main(void){return 0;}',
     'int main(void){int a[2]; int *p=a; return p+1;}',
   ]) {
     await command(`write ${source} ${invalid}`, prompt);
     await command('cc ' + source, 'cc: unsupported syntax');
     await command('echo $?', '\r\n1\r\n');
   }
-  console.log('Passed: int pointer locals and helper parameters scale indices and increments and preserve full words.');
+  console.log('Passed: int pointer locals, parameters and return values scale indices and increments and preserve full words.');
   const args = [
     'int add4(int a,int b,int c,int d){a++; return a+b*2+c*3+d*4;}',
     'int via(int a,int b,int c){return add4(c,b,a,a);}',

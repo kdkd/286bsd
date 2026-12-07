@@ -918,14 +918,22 @@ cc_pointer_value:
     test byte [bx+CC_FUNC_POINTERS], CC_FUNC_RET_POINTER
     jz .local_pointer
     pop ax
+    xor dx, dx
+    mov dl, [bx+CC_FUNC_WORDS]
+    push dx
     call cc_user_call.invoke
+    pop dx
+    jmp .typed_result
 .result_pointer:
+    mov dx, 0
+.typed_result:
     jc .bad
     call cc_room
     jc .bad
     mov ax, 0xc689             ; mov si, ax
     stosw
-    jmp .byte_pointer
+    test dl, CC_FUNC_WORD_RETURN
+    ret
 .local_pointer:
     pop si
 %endif

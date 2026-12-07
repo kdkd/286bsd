@@ -133,6 +133,7 @@ overlay_command cmd_route, 3, overlay_route
 overlay_command cmd_ping, 3, overlay_ping
 overlay_command cmd_host, 3, overlay_host
 overlay_command cmd_dhclient, 3, overlay_dhclient
+overlay_command cmd_tftp, 3, overlay_tftp
 overlay_command cmd_traceroute, 3, overlay_traceroute
 %endif
 

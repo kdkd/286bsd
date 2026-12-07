@@ -160,6 +160,7 @@ cc_translation_unit:
     mov [U(cc_pointer_slots)], ax
     mov [U(cc_word_slots)], ax
     mov [U(cc_return_type)], al
+    mov [U(cc_return_word)], al
     mov [U(cc_stack_args)], al
     mov [U(cc_symbol_count)], al
     mov [U(cc_arrays_used)], al
@@ -173,6 +174,15 @@ cc_translation_unit:
 %endif
     call cc_integer_type
     jc .main_name
+%ifdef CF_COMMAND_OVERLAYS
+    mov bx, U(token_star)
+    call cc_token
+    jc .integer_name
+    mov byte [U(cc_return_word)], CC_FUNC_WORD_RETURN
+    mov dl, CC_FUNC_RET_POINTER
+    jmp .helper_result
+.integer_name:
+%endif
     mov bx, U(token_main)
     call cc_token
     jnc .entry

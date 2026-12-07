@@ -7,6 +7,7 @@
 %ifdef CF_COMMAND_OVERLAYS
     %define CC_FUNC_SIZE (CC_IDENT_BYTES+5)
     %define CC_FUNC_WORDS (CC_IDENT_BYTES+4)
+    CC_FUNC_WORD_RETURN equ 0x80
 %else
     %define CC_FUNC_SIZE (CC_IDENT_BYTES+4)
 %endif
@@ -162,6 +163,7 @@ cc_define_helper:
     cmp ax, [U(cc_signature)]
     jne .error
     mov dl, [U(cc_word_slots)]
+    or dl, [U(cc_return_word)]
     cmp dl, [bx+CC_FUNC_WORDS]
     jne .error
     jmp .body
@@ -169,6 +171,7 @@ cc_define_helper:
     mov ax, [U(cc_signature)]
     mov [bx+CC_FUNC_ARGS], ax
     mov al, [U(cc_word_slots)]
+    or al, [U(cc_return_word)]
     mov [bx+CC_FUNC_WORDS], al
 .body:
     mov bx, U(token_semi)
@@ -413,6 +416,7 @@ cc_find_function:
 cc_function_count db 0
 %ifdef CF_COMMAND_OVERLAYS
 cc_return_type db 0
+cc_return_word db 0
 cc_stack_args db 0
 %endif
 cc_defining dw 0

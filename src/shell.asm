@@ -177,17 +177,20 @@ df_data
 %define cmd_ping overlay_ping
 %define cmd_host overlay_host
 %define cmd_dhclient overlay_dhclient
+%define cmd_tftp overlay_tftp
 net_config_commands
 net_ping_command
 net_lookup_commands
 %include "traceroute.inc"
 %include "netstat-user.inc"
 %include "inetd-user.inc"
+%include "tftp-user.inc"
 %undef cmd_ifconfig
 %undef cmd_route
 %undef cmd_ping
 %undef cmd_host
 %undef cmd_dhclient
+%undef cmd_tftp
 %endif
 shell_admin_overlay_end:
 
