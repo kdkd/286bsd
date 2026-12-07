@@ -173,6 +173,10 @@ test_binary:
     cmp byte [si+3], 0
     jne test_invalid
     mov ax, [si+1]
+    cmp ax, 'nt'
+    je .newer
+    cmp ax, 'ot'
+    je .older
     mov di, U(test_numbers)
     mov cx, 6
     repne scasw
@@ -204,6 +208,57 @@ test_binary:
 .bad_left:
     pop dx
     jmp test_invalid
+.newer:
+    mov si, [bx]
+    mov bx, [bx+4]
+    jmp test_newer
+.older:
+    mov si, [bx+4]
+    mov bx, [bx]
+test_newer:
+    push bx
+    call test_mtime
+    pop si
+    jc test_no
+    push dx
+    push ax
+    call test_mtime
+    pop cx
+    pop bx
+    jc test_no
+    cmp bx, dx
+    ja test_yes
+    jb test_no
+    cmp cx, ax
+    ja test_yes
+    jmp test_no
+
+; Return the packed modification date in DX and time in AX.
+test_mtime:
+    cmp byte [si], 0
+    je .missing
+    call resolve_path
+    jc .missing
+    mov cx, FAT_MTIME
+    call fat_stat_options
+    jc .spool
+    mov ax, bx
+    mov dx, di
+    jmp .dated
+.spool:
+    mov dx, si
+    mov cx, SPOOL_MTIME
+    sys SYS_SPOOL_DIRECTORY
+    cmp ax, -1
+    je .missing
+.dated:
+    test dx, dx
+    jz .missing
+    clc
+    ret
+.missing:
+    stc
+    ret
 
 test_nonempty:
     cmp byte [si], 0

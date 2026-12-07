@@ -238,6 +238,7 @@ function fixture() {
   }
   setMtime('BIG     BIN', 2025, 2, 3, 4, 5, 28);
   setMtime('DOCS       ', 2024, 1, 2, 12, 34, 46);
+  if (split) setMtime('AFTER   TXT', 2025, 2, 3, 4, 5, 30);
   const first = dos.readUInt16LE(entry + 26);
   const second = dos.readUInt16LE(fatStart + 2 * first);
   const third = dos.readUInt16LE(fatStart + 2 * second);
@@ -357,6 +358,11 @@ try {
         await command('ls -ld /dos/DOCS', 'Jan  2 12:34 /dos/DOCS');
         await command('ls -lT /dos/BIG.BIN', '70000 Feb  3 04:05:28 2025 /dos/BIG.BIN');
         await command('ls -Tld /dos/DOCS', 'Jan  2 12:34:46 2024 /dos/DOCS');
+        await command('test /dos/AFTER.TXT -nt /dos/BIG.BIN && echo newer-seconds', '\r\nnewer-seconds\r\n');
+        await command('[ /dos/DOCS -ot /dos/BIG.BIN ] && echo older-date', '\r\nolder-date\r\n');
+        await command('test ! /dos/DOCS -nt /dos/DOCS && echo equal-date', '\r\nequal-date\r\n');
+        await command('test ! /dos/BIG.BIN -nt /dos/absent && echo missing-date', '\r\nmissing-date\r\n');
+        await command('test ! /dos/BIG.BIN -nt /etc/passwd && echo no-stock-date', '\r\nno-stock-date\r\n');
         await command('ls -1fS /dos', '\r\n.\r\n..\r\nDOCS\r\nBIG.BIN\r\n');
         assert.match(await command('ls -1fA /dos', '\r\nDOCS\r\nBIG.BIN\r\n'),
           /^ls -1fA \/dos\r\nDOCS\r\nBIG\.BIN\r\n/);

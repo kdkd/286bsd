@@ -1,4 +1,4 @@
-# 286BSD 2.79
+# 286BSD 2.80
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -475,7 +475,8 @@ echo "$MESSAGE"
 
 The disk-loaded `test` and `[` accept quoted and empty operands, `!`,
 string comparisons, signed 16-bit integer comparisons, and file checks
-such as `[ -x /bin/sh ]` and `[ -s /etc/passwd ]`. See `man 1 test`.
+such as `[ -x /bin/sh ]` and `[ -s /etc/passwd ]`. Use `-nt` and `-ot` to
+compare recorded modification times on `/spool` and `/dos`. See `man 1 test`.
 In scripts, `if` and `elif` accept a condition followed by `; then`, or
 `then` on its own line. A completed block returns the status of its
 selected branch. The shell supports up to four nested blocks.

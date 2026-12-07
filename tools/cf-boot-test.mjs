@@ -82,6 +82,8 @@ async function checkSpoolMtime(serial) {
     await command('ls -lT /spool/mtime-host', 'Jul  1 01:02:04 1998 /spool/mtime-host');
     await command('write /spool/mtime first', prompt);
     await command('ls -l /spool/mtime', earliest + ' /spool/mtime');
+    await command('test /spool/mtime -nt /spool/mtime-host && echo newer-spool', '\r\nnewer-spool\r\n');
+    await command('[ /spool/mtime-host -ot /spool/mtime ] && echo older-spool', '\r\nolder-spool\r\n');
     await command('date 2402291236.00', '2024-02-29 12:36:');
     await command('write /spool/mtime other', prompt);
     await command('ls -l /spool/mtime', updated + ' /spool/mtime');
