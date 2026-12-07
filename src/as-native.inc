@@ -388,6 +388,12 @@ asm_native_times:
     call asm_native_value
     pop cx
     jc asm_invalid
+    jmp asm_repeat_data
+.bad:
+    pop ax
+    jmp asm_invalid
+
+asm_repeat_data:
     call asm_end_line
     jc asm_invalid
     cmp bp, U(asm_word)
@@ -402,9 +408,53 @@ asm_native_times:
     loop .emit
 .done:
     ret
-.bad:
-    pop ax
-    jmp asm_invalid
+
+asm_native_align:
+    mov al, 0x90
+    jmp asm_align_bytes
+asm_native_alignb:
+    xor ax, ax
+asm_align_bytes:
+    push ax
+    call asm_pp_or
+    pop dx
+    jc asm_invalid
+    test ax, ax
+    jz asm_invalid
+    mov bx, ax
+    dec bx
+    test ax, bx
+    jnz asm_invalid
+    test [U(asm_origin)], bx
+    jnz asm_invalid
+    mov cx, [U(asm_output_base)]
+    sub cx, [U(asm_cursor)]
+    and cx, bx
+    mov al, dl
+    xor ah, ah
+    mov bp, U(asm_byte)
+    call skip_spaces
+    cmp byte [si], 0
+    je asm_repeat_data
+    test dl, dl
+    jz asm_invalid
+    call asm_io_comma
+    jc asm_invalid
+    call skip_spaces
+    mov bx, U(pattern_nop)
+    call asm_prefix
+    jnc .nop
+    mov bx, U(pattern_db)
+    call asm_prefix
+    jc asm_invalid
+    push cx
+    call asm_native_value
+    pop cx
+    jc asm_invalid
+    jmp asm_repeat_data
+.nop:
+    mov ax, 0x90
+    jmp asm_repeat_data
 
 asm_native_org:
     mov ax, [U(asm_output_base)]
@@ -1604,6 +1654,7 @@ asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_na
                     dw U(pattern_jmp), U(asm_native_jmp), U(pattern_call), U(asm_native_call)
                     dw U(native_jcxz), U(asm_native_jcxz)
                     dw U(native_times), U(asm_native_times)
+                    dw U(native_align), U(asm_native_align), U(native_alignb), U(asm_native_alignb)
                     dw U(native_sldt), U(asm_native_sldt), U(native_str), U(asm_native_str)
                     dw U(native_lldt), U(asm_native_lldt), U(native_ltr), U(asm_native_ltr)
                     dw U(native_verr), U(asm_native_verr), U(native_verw), U(asm_native_verw)
@@ -1635,6 +1686,8 @@ native_int db "int ",0
 native_loop db "loop ",0
 native_org db "org ",0
 native_times db "times ",0
+native_align db "align ",0
+native_alignb db "alignb ",0
 native_sldt db "sldt ",0
 native_str db "str ",0
 native_lldt db "lldt ",0

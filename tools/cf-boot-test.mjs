@@ -2348,7 +2348,9 @@ async function checkRawAssembler(serial) {
     ['pmboot', '286BSD guest-built protected mode'],
   ];
   writeFileSync(source, [
-    'bits 16', 'cpu 286',
+    'bits 16', 'cpu 286', 'org 0x100',
+    '%define ALIGNMENT 8', 'db 1', 'align ALIGNMENT', 'db 2', 'align 4, db 0xa5',
+    'db 3', 'alignb 4', 'db 4', 'align (ALIGNMENT << 1), nop', 'align 1',
     'times 2 dw 0xa55a', 'times 3 db 0xff', 'mov ax, es',
     'sldt dx', 'str [bp+si+127]', 'lldt word [0x1234]', 'ltr di', 'verr bx', 'verw [si-129]',
     'sgdt [bx+di]', 'sidt [0x2345]', 'lgdt [bp]', 'lidt [bp+2]',
@@ -2371,6 +2373,7 @@ async function checkRawAssembler(serial) {
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-seg.s', source]);
   const badOpcodes = ['shl ss, 1', 'shr dx, al', 'shl ax, 256', 'bits 32', 'cpu 386',
     'sgdt ax', 'smsw al', 'lldt byte [si]', 'verr ds', 'lar ax, bl', 'lsl [bp], ax',
+    'align 0', 'align 6', 'org 0x101\nalign 8', 'align 8, db 256', 'alignb 8, db 0',
     'jmp short distant\ntimes 128 db 0\ndistant:'];
   for (const [index, instruction] of badOpcodes.entries()) {
     writeFileSync(source, instruction + '\nret\n');
@@ -2389,8 +2392,8 @@ async function checkRawAssembler(serial) {
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'raw-large.s', source]);
   writeFileSync(source, 'times ' + (maxFileBytes + 1) + ' db 0x5a\n');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'raw-oversize.s', source]);
-  const streamedSource = ['org 0x100', 'dw trailer', 'times 511 - ($ - $$) db 0x5a',
-    'dw 0x1234', 'incbin "PAYLOAD"', 'times ' + (maxFileBytes - 1) + ' - ($ - $$) db 0x74',
+  const streamedSource = ['org 0x400', 'dw trailer', 'times 511 - ($ - $$) db 0x5a',
+    'dw 0x1234', 'align 1024, db 0x5a', 'incbin "PAYLOAD"', 'times ' + (maxFileBytes - 1) + ' - ($ - $$) db 0x74',
     'trailer:', 'db 0xa7', ''].join('\n');
   writeFileSync(source, streamedSource.replace('PAYLOAD', payload));
   execFileSync('nasm', ['-f', 'bin', '-o', expected, source]);

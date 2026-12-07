@@ -82,6 +82,7 @@ hold:
     hlt
     jz hold
 
+align 8, db 0
 gdt:
     dw 0, 0, 0, 0
 gdt_code:

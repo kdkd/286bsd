@@ -144,6 +144,10 @@ leaves an existing destination in place. `times N db VALUE` and
 `times N dw VALUE` repeat a data value. `times N - ($ - $$) db 0`
 pads the output to byte position `N`. The supplied boot-sector example
 uses this form to place its signature at bytes 510 and 511.
+Use `align N` to pad to a power-of-two boundary with NOP bytes, or
+`align N, db VALUE` to choose a fill byte. `alignb N` pads with zeros.
+The origin must already be aligned to `N`. The DOS demo uses this to
+align its descriptor table.
 `/usr/src/ports/pmboot.s` is a second boot sector. It sets up a descriptor
 table, enters 286 protected mode, and writes to VGA text memory and COM1
 at 115200 baud, 8N1. `make test-native-boot-286` assembles it on the guest and
