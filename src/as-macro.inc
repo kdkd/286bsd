@@ -1,13 +1,18 @@
 %define ASM_MACRO_LIMIT 6
-%define ASM_MACRO_BYTES (ASM_NAME_BYTES+ASM_FRAME_BYTES)
+%define ASM_MACRO_ARITY ASM_NAME_BYTES
+%define ASM_MACRO_FRAME (ASM_MACRO_ARITY+1)
+%define ASM_MACRO_BYTES (ASM_MACRO_FRAME+ASM_FRAME_BYTES)
 %define ASM_MACRO_CALL_SOURCE 0
 %define ASM_MACRO_CALL_LINE 2
 %define ASM_MACRO_CALL_DEPTH 4
+%define ASM_MACRO_CALL_ARITY 5
 %define ASM_MACRO_CALL_REPEAT 6
-%define ASM_MACRO_CALL_BYTES 8
+%define ASM_MACRO_CALL_ARG2 8
+%define ASM_MACRO_CALL_ARGS 10
+%define ASM_MACRO_CALL_BYTES (ASM_MACRO_CALL_ARGS+ASM_LINE_BYTES)
 
-; Record the reader position after the opening line of a zero-argument
-; macro. Scan past its definition without assembling its body.
+; Record the reader position after the opening line. Scan past the
+; definition without assembling its body.
 asm_macro_open:
     mov ax, [U(asm_source_frame)]
     mov [U(asm_macro_definition)], ax
@@ -17,25 +22,31 @@ asm_macro_open:
     jc .done
     call asm_number
     jc .done
-    test ax, ax
-    jnz asm_invalid
+    cmp ax, 2
+    ja asm_invalid
     call asm_end_line
     jc .done
     mov si, U(asm_pp_ident)
+    push ax
     call asm_macro_find
     jnc .save
     cmp byte [U(asm_macro_count)], ASM_MACRO_LIMIT
-    jae asm_invalid
+    jae .full
     inc byte [U(asm_macro_count)]
     push di
     call copy_string
     pop di
 .save:
-    add di, ASM_NAME_BYTES
+    pop ax
+    mov [di+ASM_MACRO_ARITY], al
+    add di, ASM_MACRO_FRAME
     call asm_source_save_position
     clc
 .done:
     ret
+.full:
+    pop ax
+    jmp asm_invalid
 
 ; The same end directive closes a definition or returns to the caller.
 asm_macro_end:
@@ -80,12 +91,12 @@ asm_macro_call:
     push si
     call asm_pp_name
     jc .restore
-    call asm_end_line
-    jc .restore
+    push si
     mov si, U(asm_pp_ident)
     call asm_macro_find
-    jc .restore
     pop si
+    jc .restore
+    pop ax
     call asm_source_push
     jc .done
     mov ax, bx
@@ -97,8 +108,10 @@ asm_macro_call:
     mov [bx+ASM_MACRO_CALL_DEPTH], al
     mov ax, [U(asm_repeat_top)]
     mov [bx+ASM_MACRO_CALL_REPEAT], ax
+    call asm_macro_bind
+    jc .done
     add word [U(asm_macro_top)], ASM_MACRO_CALL_BYTES
-    lea si, [di+ASM_NAME_BYTES]
+    lea si, [di+ASM_MACRO_FRAME]
     mov di, [U(asm_source_frame)]
     mov cx, ASM_FRAME_BYTES/2
     rep movsw
@@ -110,6 +123,164 @@ asm_macro_call:
     pop si
 .plain:
     xor ax, ax
+    ret
+
+; Copy the caller's argument text since reading the body reuses the
+; source chunk and line buffer. Only commas outside quotes split arguments.
+asm_macro_bind:
+    mov dl, [di+ASM_MACRO_ARITY]
+    mov [bx+ASM_MACRO_CALL_ARITY], dl
+    test dl, dl
+    jz asm_end_line
+    push di
+    lea di, [bx+ASM_MACRO_CALL_ARGS]
+    xor dh, dh
+.argument:
+    call skip_spaces
+    mov cx, di
+    cmp byte [si], 0
+    je .bad
+    cmp byte [si], ','
+    je .bad
+.next:
+    lodsb
+    test al, al
+    jz .end
+    test dh, dh
+    jnz .quoted
+    cmp al, ','
+    je .separator
+    cmp al, '"'
+    je .quote
+    cmp al, 39
+    jne .copy
+.quote:
+    mov dh, al
+    jmp .copy
+.quoted:
+    cmp al, dh
+    jne .copy
+    xor dh, dh
+.copy:
+    stosb
+    jmp .next
+.separator:
+    cmp dl, 2
+    jne .bad
+    call .terminate
+    mov [bx+ASM_MACRO_CALL_ARG2], di
+    dec dl
+    jmp .argument
+.end:
+    cmp dx, 1
+    jne .bad
+    call .terminate
+    pop di
+    clc
+    ret
+.bad:
+    pop di
+    stc
+    ret
+.terminate:
+    cmp di, cx
+    je .nul
+    cmp byte [di-1], ' '
+    ja .nul
+    dec di
+    jmp .terminate
+.nul:
+    xor al, al
+    stosb
+    ret
+
+; Substitute positional tokens in the current macro body, preserving
+; quoted text and the normal source line limit.
+asm_macro_expand:
+    mov bx, [U(asm_macro_top)]
+    cmp bx, U(asm_macro_calls)
+    je .plain
+    sub bx, ASM_MACRO_CALL_BYTES
+    mov ax, [U(asm_source_frame)]
+    cmp ax, [bx+ASM_MACRO_CALL_SOURCE]
+    jne .plain
+    mov di, U(asm_macro_line)
+    xor dx, dx
+.next:
+    lodsb
+    test al, al
+    jz .finish
+    test dl, dl
+    jnz .quoted
+    cmp al, '"'
+    je .quote
+    cmp al, 39
+    je .quote
+    cmp al, '%'
+    je .percent
+.copy:
+    call .put
+    jnc .next
+    ret
+.quote:
+    mov dl, al
+    jmp .copy
+.quoted:
+    cmp al, dl
+    jne .copy
+    xor dl, dl
+    jmp .copy
+.percent:
+    mov al, [si]
+    sub al, '0'
+    cmp al, 9
+    ja .plain_percent
+    cmp al, [bx+ASM_MACRO_CALL_ARITY]
+    ja asm_invalid
+    mov ah, [si+1]
+    sub ah, '0'
+    cmp ah, 9
+    jbe asm_invalid
+    inc si
+    test al, al
+    jz .count
+    push si
+    lea si, [bx+ASM_MACRO_CALL_ARGS]
+    cmp al, 1
+    je .arg_byte
+    mov si, [bx+ASM_MACRO_CALL_ARG2]
+.arg_byte:
+    lodsb
+    test al, al
+    jz .arg_done
+    call .put
+    jnc .arg_byte
+    pop si
+    ret
+.arg_done:
+    pop si
+    jmp .next
+.count:
+    mov al, [bx+ASM_MACRO_CALL_ARITY]
+    add al, '0'
+    jmp .copy
+.plain_percent:
+    mov al, '%'
+    jmp .copy
+.finish:
+    stosb
+    mov si, U(asm_macro_line)
+    mov di, U(asm_line)
+    call copy_string
+    mov si, U(asm_line)
+.plain:
+    clc
+    ret
+.put:
+    cmp di, U(asm_macro_line)+ASM_LINE_BYTES-1
+    jae asm_invalid
+    stosb
+    clc
     ret
 
 ; SI points to a terminated name. Return its record or the next slot.
@@ -152,3 +323,4 @@ asm_macro_definition dw 0
 asm_macro_top dw 0
 asm_macro_calls times ASM_SOURCE_INCLUDES*ASM_MACRO_CALL_BYTES db 0
 asm_macros times ASM_MACRO_LIMIT*ASM_MACRO_BYTES db 0
+asm_macro_line times ASM_LINE_BYTES db 0

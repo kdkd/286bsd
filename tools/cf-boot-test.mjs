@@ -3005,6 +3005,9 @@ async function checkAssemblerMacros(serial) {
       'emit_byte', '%rep 2', 'emit_word', '%endrep', '%endmacro',
       '%rep 2', 'emit_header', '%endrep',
       '%if 0', '%macro suppressed 0', 'unexpected instruction here', '%endmacro', '%endif',
+      '%macro emit_pair 2', 'db %1, %2, %0', '%endmacro',
+      '%macro wrap_value 1', 'emit_pair "%1", %1', '%endmacro',
+      'emit_pair "a,b", 0x25', 'wrap_value 0x39',
       'dw 0x5aad', '',
     ].join('\n')],
     ['macro.inc', [
@@ -3012,10 +3015,14 @@ async function checkAssemblerMacros(serial) {
       '%macro emit_word 0', '%if 1', 'dw 0x286', '%endif', '%endmacro', '',
     ].join('\n')],
     ['macro-open.s', '%macro missing 0\ndb 1\n'],
-    ['macro-arity.s', '%macro argument 1\ndb 1\n%endmacro\n'],
+    ['macro-arity.s', '%macro argument 3\ndb 1\n%endmacro\n'],
     ['macro-close.s', '%endmacro\ndb 1\n'],
     ['macro-recur.s', '%macro recur 0\nrecur\n%endmacro\nrecur\n'],
     ['macro-if.s', '%macro unbalanced 0\n%if 0\ndb 1\n%endmacro\nunbalanced\n'],
+    ['macro-short.s', '%macro pair 2\ndb %1, %2\n%endmacro\npair 7\n'],
+    ['macro-long.s', '%macro one 1\ndb %1\n%endmacro\none 7, 8\n'],
+    ['macro-badarg.s', '%macro one 1\ndb %2\n%endmacro\none 7\n'],
+    ['macro-overflow.s', '%macro one 1\ndb %1,%1\n%endmacro\none "' + 'x'.repeat(40) + '"\n'],
   ];
   for (const [name, contents] of sources) {
     const path = join(scratch, name);
@@ -3037,7 +3044,7 @@ async function checkAssemblerMacros(serial) {
     assert.deepEqual(decodeUu(image, 'MACROS'), readFileSync(expected));
   });
   writeFileSync(disk, clean);
-  console.log('Passed: assembler macros match NASM across source blocks, nested calls, includes and repeats.');
+  console.log('Passed: assembler macros match NASM with positional arguments, nested calls, includes and repeats.');
 }
 
 async function checkAssemblerMath(serial) {

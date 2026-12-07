@@ -12,6 +12,7 @@
     %define U(x) (x-user_image)
 %endif
 %define LINE_MAX 159
+%define ASM_LINE_BYTES 80
 %define COMMAND_ENTRY_BYTES 4
 %ifdef CF_COMMAND_OVERLAYS
     %define CC_MACRO_SLOTS 10
@@ -1249,7 +1250,7 @@ tr_from equ sort_table
 tr_to equ tr_from+(128)
 crc_chunk equ sort_table
 asm_line equ sort_table
-asm_output equ asm_line+(80)
+asm_output equ asm_line+ASM_LINE_BYTES
 uu_chunk equ sort_table
 history_draft equ sort_table
 terminal_name equ sort_table

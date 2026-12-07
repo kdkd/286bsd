@@ -100,7 +100,7 @@ assemble_source:
     mov dl, al
 .line_byte:
 %endif
-    cmp di, U(asm_line)+79
+    cmp di, U(asm_line)+ASM_LINE_BYTES-1
     jae .error
     stosb
     jmp .copy
@@ -132,6 +132,8 @@ assemble_source:
 %ifdef CF_COMMAND_OVERLAYS
     cmp word [U(asm_output_base)], U(asm_output)
     je .label
+    call asm_macro_expand
+    jc .error
     call asm_pp_line
     jc .error
     test ax, ax
