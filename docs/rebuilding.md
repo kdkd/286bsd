@@ -157,6 +157,12 @@ operands. `%ifdef NAME` and `%ifndef NAME` select source with an optional
 with included source. The assembler supports eight definitions and
 eight levels of conditional assembly.
 
+Pass `-DNAME` to define a flag or `-DNAME=NUMBER` to supply a
+value from the build recipe. Leading `-D` flags can be used with either
+`-o` or `-b -o`. `%if` and `%elif` accept a literal or numeric macro,
+optionally comparing two values with `=`, `==`, `!=`, `<`, `<=`, `>`,
+or `>=`. Comparisons use unsigned 16-bit values.
+
 ```text
 srcmount
 make -f /usr/src/ports/Makefile.cf bootsectors
@@ -177,6 +183,8 @@ uuencode /spool/pmdemo.com PMDEMO.COM
 ```
 
 Decode the output, copy `PMDEMO.COM` to a DOS disk, and run `PMDEMO`.
+For white text on a red background, assemble with
+`as -DPM_ATTR=0x4f -b -o /spool/pmred.com /usr/src/ports/pmdos.s`.
 `make test-native-boot-286` also saves the verified guest-built executable
 as `build/PMDEMO.COM` on the host.
 

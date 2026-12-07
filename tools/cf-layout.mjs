@@ -20,6 +20,7 @@ const shellAtExtraLba = define('CF_SHELL_AT_EXTRA_LBA');
 const oldShellAtExtraLba = 625;
 const atAssemblerLba = define('CF_SHELL_AT_AS_LBA');
 const atLibraryLba = define('CF_SHELL_AT_CC_LIBRARY_LBA');
+const oldAtLibraryLba = 892;
 const netAssemblerLba = define('CF_SHELL_NET_AS_LBA');
 export const shellLba = define('CF_SHELL_LBA');
 export const shellEnd = define('CF_SHELL_END');
@@ -145,12 +146,12 @@ export function shellBinary(image) {
     }
     const assemblerExtra = values.get('shell_assembler_extra_lba');
     const libraryExtra = values.get('shell_cc_library_extra_lba');
-    if (libraryExtra !== undefined && (libraryExtra !== atLibraryLba || extra !== shellAtExtraLba ||
+    if (libraryExtra !== undefined && (![atLibraryLba, oldAtLibraryLba].includes(libraryExtra) || extra !== shellAtExtraLba ||
         !labels.includes('shell_cc_library_overlay'))) {
       throw new Error('Invalid AT compiler library extent');
     }
     const assemblerStart = libraryExtra === undefined ? netAssemblerLba : atAssemblerLba;
-    const assemblerEnd = libraryExtra === undefined ? shellExtraLba : atLibraryLba;
+    const assemblerEnd = libraryExtra ?? shellExtraLba;
     const assemblerLayout = libraryExtra === undefined ? shellExtraLba : shellAtExtraLba;
     if ((assemblerExtra !== undefined || libraryExtra !== undefined) &&
         (assemblerExtra !== assemblerStart || extra !== assemblerLayout || !labels.includes('shell_assembler_overlay'))) {

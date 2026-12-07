@@ -1,4 +1,4 @@
-# 286BSD 2.16
+# 286BSD 2.17
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -890,8 +890,9 @@ hold up to 2,560 bytes of code with the disk-loaded shell or 2,048 bytes
 with the embedded AT shell. Both support up to 512 bytes of literals.
 On the disk-loaded shell, `as -b -o /spool/program.com source.s`
 streams raw output up to 32,767 bytes into a spool file.
-The assembler accepts numeric `%define` constants and conditional source
-with `%ifdef`, `%ifndef`, `%else`, and `%endif`.
+The assembler accepts `-D` flags, numeric `%define` constants, and
+conditional source with `%ifdef`, `%ifndef`, `%if`, `%elif`, `%else`,
+and `%endif`.
 The disk-loaded compiler accepts source files of up to 5,631 bytes.
 Earlier native binaries still run. The loader and binary inspection commands read larger
 executables into the compiler's existing workspace. Ordinary buffered

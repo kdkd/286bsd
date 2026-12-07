@@ -6,6 +6,58 @@
 %define ASM_PP_SKIP 1
 %define ASM_PP_OUTER 2
 %define ASM_PP_ELSE 4
+%define ASM_PP_TAKEN 8
+
+; The command keeps the leading -D words intact for each assembly pass.
+asm_pp_skip_options:
+    mov [U(asm_pp_options)], si
+.option:
+    cmp word [si], '-D'
+    jne .done
+    add si, 2
+.word:
+    cmp byte [si], ' '
+    jbe .next
+    inc si
+    jmp .word
+.next:
+    call skip_spaces
+    jmp .option
+.done:
+    ret
+
+asm_pp_seed:
+    mov word [U(asm_pp_depth)], 0
+    mov si, [U(asm_pp_options)]
+.option:
+    cmp word [si], '-D'
+    jne .success
+    add si, 2
+    cmp byte [si], ' '
+    jbe asm_invalid
+    call asm_pp_name
+    jc .done
+    xor ax, ax
+    xor dx, dx
+    cmp byte [si], '='
+    jne .delimiter
+    inc si
+    cmp byte [si], ' '
+    jbe asm_invalid
+    call asm_number
+    jc .done
+    mov dx, 1
+.delimiter:
+    cmp byte [si], ' '
+    ja asm_invalid
+    call asm_pp_record
+    jc .done
+    call skip_spaces
+    jmp .option
+.success:
+    clc
+.done:
+    ret
 
 ; Return AX zero for an ordinary active line, one for a handled or
 ; skipped line, and carry for a malformed directive.
@@ -53,8 +105,6 @@ asm_pp_ifdef:
 asm_pp_ifndef:
     mov dx, 1
 asm_pp_if:
-    cmp byte [U(asm_pp_depth)], ASM_PP_DEPTH
-    jae asm_invalid
     push dx
     call asm_pp_name
     jc .error
@@ -64,8 +114,28 @@ asm_pp_if:
     call asm_pp_find
     pop dx
     sbb ax, ax
-    and al, ASM_PP_SKIP
+    not ax
+    and al, 1
     xor al, dl
+    jmp asm_pp_enter
+.error:
+    pop dx
+    jmp asm_invalid
+
+asm_pp_if_number:
+    xor ax, ax
+    test byte [ds:bp], ASM_PP_SKIP
+    jnz asm_pp_enter
+    call asm_pp_expression
+    jc .done
+    jmp asm_pp_enter
+.done:
+    ret
+
+asm_pp_enter:
+    cmp byte [U(asm_pp_depth)], ASM_PP_DEPTH
+    jae asm_invalid
+    call asm_pp_branch
     test byte [ds:bp], ASM_PP_SKIP
     jz .record
     mov al, ASM_PP_SKIP | ASM_PP_OUTER
@@ -74,19 +144,42 @@ asm_pp_if:
     mov [ds:bp+1], al
     clc
     ret
-.error:
-    pop dx
-    jmp asm_invalid
+
+asm_pp_elif:
+    cmp byte [U(asm_pp_depth)], 0
+    je asm_invalid
+    test byte [ds:bp], ASM_PP_ELSE
+    jnz asm_invalid
+    test byte [ds:bp], ASM_PP_OUTER | ASM_PP_TAKEN
+    jnz .skip
+    call asm_pp_expression
+    jc .done
+    call asm_pp_branch
+    mov [ds:bp], al
+    ret
+.skip:
+    or byte [ds:bp], ASM_PP_SKIP
+.done:
+    ret
+
+; AL is the condition value as a boolean. Return the branch state in AL.
+asm_pp_branch:
+    test al, al
+    mov al, ASM_PP_SKIP
+    jz .done
+    mov al, ASM_PP_TAKEN
+.done:
+    ret
 
 asm_pp_else:
     call asm_pp_control_end
     jc .done
     test byte [ds:bp], ASM_PP_ELSE
     jnz asm_invalid
-    or byte [ds:bp], ASM_PP_ELSE
-    test byte [ds:bp], ASM_PP_OUTER
+    or byte [ds:bp], ASM_PP_ELSE | ASM_PP_SKIP
+    test byte [ds:bp], ASM_PP_OUTER | ASM_PP_TAKEN
     jnz .done
-    xor byte [ds:bp], ASM_PP_SKIP
+    and byte [ds:bp], ~ASM_PP_SKIP
 .done:
     ret
 
@@ -107,7 +200,25 @@ asm_pp_define:
     jnz .done
     call asm_pp_name
     jc .done
+    call skip_spaces
+    jz .flag
+    call asm_number
+    jc .done
+    call asm_end_line
+    jc .done
+    mov dx, 1
+    jmp asm_pp_record
+.flag:
+    xor ax, ax
+    xor dx, dx
+    jmp asm_pp_record
+.done:
+    ret
+
+; Store the parsed name, with value in AX and a numeric flag in DL.
+asm_pp_record:
     push si
+    push ax
     mov si, U(asm_pp_ident)
     call asm_pp_find
     jnc .record
@@ -118,20 +229,93 @@ asm_pp_define:
     call copy_string
     pop di
 .record:
+    pop ax
     pop si
-    mov byte [di+ASM_PP_HAS_NUMBER], 0
-    call skip_spaces
-    jz .done
-    push di
-    call asm_number
-    pop di
-    jc .done
     mov [di+ASM_PP_NUMBER], ax
-    inc byte [di+ASM_PP_HAS_NUMBER]
-    jmp asm_end_line
+    mov [di+ASM_PP_HAS_NUMBER], dl
+    clc
+    ret
 .full:
+    pop ax
     pop si
     jmp asm_invalid
+
+; A literal or numeric macro, with an optional unsigned comparison.
+asm_pp_expression:
+    call asm_pp_value
+    jc .done
+    call skip_spaces
+    jz .truth
+    push ax
+    lodsb
+    mov cl, 2                 ; Equal.
+    cmp al, '='
+    je .optional_equal
+    mov cl, 5                 ; Less or greater.
+    cmp al, '!'
+    je .required_equal
+    mov cl, 1
+    cmp al, '<'
+    je .relation
+    mov cl, 4
+    cmp al, '>'
+    jne .bad_operator
+.relation:
+    cmp byte [si], '='
+    jne .right
+    or cl, 2
+    jmp .consume_equal
+.required_equal:
+    cmp byte [si], '='
+    jne .bad_operator
+    jmp .consume_equal
+.optional_equal:
+    cmp byte [si], '='
+    jne .right
+.consume_equal:
+    inc si
+.right:
+    push cx
+    call asm_pp_value
+    pop cx
+    pop bx
+    jc .done
+    call asm_end_line
+    jc .done
+    cmp bx, ax
+    mov al, 2
+    je .compare
+    mov al, 1
+    jb .compare
+    mov al, 4
+.compare:
+    and al, cl
+    ret
+.truth:
+    or al, ah
+.done:
+    ret
+.bad_operator:
+    pop ax
+    jmp asm_invalid
+
+asm_pp_value:
+    call skip_spaces
+    mov al, [si]
+    sub al, '0'
+    cmp al, 9
+    jbe asm_number
+    call asm_pp_name
+    jc .done
+    push si
+    mov si, U(asm_pp_ident)
+    call asm_pp_find
+    pop si
+    jc .done
+    cmp byte [di+ASM_PP_HAS_NUMBER], 0
+    je asm_invalid
+    mov ax, [di+ASM_PP_NUMBER]
+    clc
 .done:
     ret
 
@@ -176,13 +360,18 @@ asm_pp_find:
     ret
 
 asm_pp_directives dw U(asm_pp_word_ifdef), U(asm_pp_ifdef), U(asm_pp_word_ifndef), U(asm_pp_ifndef)
+                  dw U(asm_pp_word_if), U(asm_pp_if_number), U(asm_pp_word_elif), U(asm_pp_elif)
                   dw U(asm_pp_word_else), U(asm_pp_else), U(asm_pp_word_endif), U(asm_pp_endif)
                   dw U(asm_pp_word_define), U(asm_pp_define), 0
 asm_pp_word_ifdef db "%ifdef",0
 asm_pp_word_ifndef db "%ifndef",0
+asm_pp_word_if db "%if",0
+asm_pp_word_elif db "%elif",0
 asm_pp_word_else db "%else",0
 asm_pp_word_endif db "%endif",0
 asm_pp_word_define db "%define",0
+asm_pp_options_error db "as: invalid -D definition",13,10,0
+asm_pp_options dw 0
 asm_pp_depth db 0
 asm_pp_count db 0
 asm_pp_levels times ASM_PP_DEPTH+1 db 0

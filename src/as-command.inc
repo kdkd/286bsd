@@ -2,6 +2,7 @@
 overlay_as:
     mov byte [U(asm_raw)], 0
     mov byte [U(asm_raw_stage)], 0
+    call asm_pp_skip_options
     cmp word [si], '-b'
     jne .output
     cmp byte [si+2], ' '
@@ -17,6 +18,10 @@ cmd_as:
 %endif
     cmp word [si], 0x6f2d
     je .program
+%ifdef CF_COMMAND_OVERLAYS
+    cmp si, [U(asm_pp_options)]
+    jne overlay_as_program.usage
+%endif
     call assemble_clock
     jc .failed
     mov ax, [U(asm_cursor)]
@@ -56,7 +61,7 @@ cmd_as:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
-asm_usage db "usage: as [[-b] -o PATH] SOURCE",13,10,0
+asm_usage db "usage: as [-DNAME[=NUMBER] ...] [[-b] -o PATH] SOURCE",13,10,0
 %else
 asm_usage db "usage: as [-o PATH] SOURCE",13,10,0
 %endif

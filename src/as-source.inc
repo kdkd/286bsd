@@ -59,7 +59,6 @@ asm_source_ram:
     ret
 
 asm_source_rewind:
-    mov word [U(asm_pp_depth)], 0
     mov byte [U(asm_include_total)], 0
     mov word [U(asm_source_frame)], U(asm_source_frames)
     mov si, U(asm_source_initial)

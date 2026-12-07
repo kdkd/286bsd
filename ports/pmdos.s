@@ -1,6 +1,9 @@
 bits 16
 cpu 286
 org 0x100
+%ifndef PM_ATTR
+%define PM_ATTR 0x1f
+%endif
     cli
     mov al, 0x80
     out 0x70, al              ; Mask NMI until the next reset.
@@ -49,7 +52,7 @@ pm_entry:
     mov dl, 0xf9
     xor al, al
     out dx, al
-    mov ah, 0x1f
+    mov ah, PM_ATTR
     cld
 display:
     lodsb

@@ -1697,18 +1697,24 @@ async function checkRawAssembler(serial) {
 
 async function checkDosAssembler(serial) {
   const clean = readFileSync(disk);
-  const program = await withGuest(serial, async (_guest, expect, command) => {
+  const [program, red] = await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     await command('srcmount', 'Mounted read-only /usr/src overlay');
     await command('make -f /usr/src/ports/Makefile.cf dosdemo', 'as: wrote /spool/pmdemo.com');
     await command('echo $?', '\r\n0\r\n');
     const output = await command('uuencode /spool/pmdemo.com PMDEMO.COM', '\r\nend\r\n');
-    return decodeUu(output, 'PMDEMO.COM');
+    await command('as -DPM_ATTR=0x4f -b -o /spool/pmred.com /usr/src/ports/pmdos.s', 'as: wrote /spool/pmred.com');
+    await command('as -DPM_ATTR=0x100 -b -o /spool/pmred.com /usr/src/ports/pmdos.s', 'invalid instruction');
+    const alternate = await command('uuencode /spool/pmred.com PMRED.COM', '\r\nend\r\n');
+    return [decodeUu(output, 'PMDEMO.COM'), decodeUu(alternate, 'PMRED.COM')];
   });
   writeFileSync(disk, clean);
   const expected = join(scratch, 'pmdemo-reference.com');
   execFileSync('nasm', ['-f', 'bin', '-o', expected, 'ports/pmdos.s']);
   assert.deepEqual(program, readFileSync(expected));
+  execFileSync('nasm', ['-DPM_ATTR=0x4f', '-f', 'bin', '-o', expected, 'ports/pmdos.s']);
+  assert.deepEqual(red, readFileSync(expected));
+  assert.notDeepEqual(red, program);
   const dosbox = process.env.BSD286_BOOT_DOSBOX;
   if (dosbox) {
     writeFileSync(join(scratch, 'PMDEMO.COM'), program);
@@ -1844,6 +1850,50 @@ async function checkAssemblerConditionals(serial) {
   });
   writeFileSync(disk, clean);
   console.log('Passed: assembler conditionals match NASM across source includes and preserve the target on malformed directives.');
+}
+
+async function checkAssemblerDefinitions(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'configure.s');
+  const invalid = join(scratch, 'elif-after-else.s');
+  writeFileSync(source, [
+    '%ifdef FEATURE', '%if DEFAULT', 'mov ax, DEFAULT', '%endif',
+    '%if MODE = 0x8000', 'add ax, 40', '%elif MODE < 0x8000', 'add ax, 16',
+    '%else', 'add ax, 8', '%endif', '%define MODE 2',
+    '%if MODE >= 3', 'add ax, 2', '%elif MODE != 2', 'add ax, 4',
+    '%elif MODE <= 2', 'add ax, 1', '%elif MODE == 2', 'unexpected second branch',
+    '%else', 'unexpected else', '%endif', '%else', 'mov ax, 17', '%endif', 'ret', '',
+  ].join('\n'));
+  writeFileSync(invalid, '%if 0\n%else\nret\n%elif 1\nret\n%endif\n');
+  for (const path of [source, invalid]) {
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, path.split('/').at(-1), path]);
+  }
+  const options = ['-DFEATURE', '-DDEFAULT=1', '-DMODE=0x8000'];
+  const expected = join(scratch, 'configure.bin');
+  // Keep NASM's accumulator-immediate form for matching instruction bytes.
+  execFileSync('nasm', [...options, '-O0', '-f', 'bin', '-o', expected, source]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cd /spool', prompt);
+    await command('as ' + options.join(' ') + ' -o configured configure.s', 'as: wrote configured');
+    await command('./configured', prompt);
+    await command('echo $?', '\r\n42\r\n');
+    for (const option of ['-D', '-DFEATURE=', '-DDEFAULT=0x10000', '-D9bad=1']) {
+      await command('as ' + option + ' -o configured configure.s', 'as: invalid -D definition');
+      await command('echo $?', '\r\n1\r\n');
+    }
+    await command('as -o configured elif-after-else.s', 'invalid instruction');
+    const image = await command('uuencode configured CONFIGURED', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(image, 'CONFIGURED').subarray(8), readFileSync(expected));
+    await command('as -DFEATURE -DDEFAULT=1 -DMODE=2 -o configured configure.s', 'as: wrote configured');
+    await command('./configured', prompt);
+    await command('echo $?', '\r\n18\r\n');
+    await command('as -o configured configure.s', 'as: wrote configured');
+    await command('./configured', prompt);
+    await command('echo $?', '\r\n17\r\n');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: assembler -D and numeric conditionals match NASM, replay on both passes, and reject malformed definitions.');
 }
 
 async function bootAssembledSector(sector, name, marker) {
@@ -2118,6 +2168,7 @@ try {
     await checkAssemblerIncludes(serial);
     await checkAssemblerSourceIncludes(serial);
     await checkAssemblerConditionals(serial);
+    await checkAssemblerDefinitions(serial);
     await checkNativeLibrary(serial);
     await checkExpand(serial);
     await checkHistory(serial);
