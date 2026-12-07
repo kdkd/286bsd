@@ -207,47 +207,179 @@ cc_pp_branch_allowed:
     stc
     ret
 
-; Evaluate an integer or defined(NAME), optionally negated with '!'.
+; Return zero in DL when the complete condition is true.
 cc_pp_expression:
+    mov byte [U(cc_pp_expr_depth)], 0
+    call cc_pp_or
+    jc .done
+    call cc_pp_end
+    jc .done
     xor dx, dx
+    test ax, ax
+    jnz .done
+    inc dx
+.done:
+    ret
+
+cc_pp_or:
+    call cc_pp_and
+.next:
+    jc .done
+    call skip_spaces
+    cmp word [si], '||'
+    jne .end
+    add si, 2
+    push ax
+    call cc_pp_and
+    pop bx
+    jc .done
+    or ax, bx
+    call cc_pp_truth
+    jmp .next
+.end:
+    clc
+.done:
+    ret
+
+cc_pp_and:
+    call cc_pp_compare
+.next:
+    jc .done
+    call skip_spaces
+    cmp word [si], '&&'
+    jne .end
+    add si, 2
+    push ax
+    call cc_pp_compare
+    pop bx
+    jc .done
+    test bx, bx
+    jnz .normalize
+    xor ax, ax
+.normalize:
+    call cc_pp_truth
+    jmp .next
+.end:
+    clc
+.done:
+    ret
+
+; Comparisons use signed 16-bit values and return zero or one.
+cc_pp_compare:
+    call cc_pp_unary
+    jc .done
+    push ax
+    mov bx, U(cc_pp_relations)
+    call cc_find_packed_token
+    jc .plain
+    push ax
+    call cc_pp_unary
+    pop dx
+    pop bx
+    jc .done
+    cmp bx, ax
+    mov ax, 2
+    je .selected
+    mov al, 1
+    jl .selected
+    mov al, 4
+.selected:
+    and ax, dx
+    jmp cc_pp_truth
+.plain:
+    pop ax
+    clc
+.done:
+    ret
+
+cc_pp_unary:
     call skip_spaces
     cmp byte [si], '!'
-    jne .value
-    inc si
-    inc dx
-.value:
+    je .negate
+    cmp byte [si], '('
+    je .group
     mov bx, U(cc_pp_defined)
     call cc_token
     jnc .defined
-    push dx
+    push si
     call cc_number
-    pop dx
+    pop bx
+    jnc .done
+    mov si, bx
+    call cc_macro_identifier
     jc .done
-    test ax, ax
-    jnz .end
-    xor dl, 1
-    jmp .end
+    call cc_lookup_macro
+    jnc .bad                     ; A defined string is not a number.
+    xor ax, ax                   ; An undefined identifier is zero.
+    ret
+.negate:
+    mov bx, U(cc_pp_unary)
+    call cc_pp_nested
+    jc .done
+    call cc_pp_truth
+    xor ax, 1
+    ret
+.group:
+    mov bx, U(cc_pp_or)
+    call cc_pp_nested
+    jc .done
+    jmp cc_pp_close_paren
 .defined:
+    xor dx, dx
     call skip_spaces
     cmp byte [si], '('
     jne .plain_name
     inc si
     call cc_pp_macro_test
     jc .done
-    call skip_spaces
-    cmp byte [si], ')'
-    jne .bad
-    inc si
-    jmp .end
+    call cc_pp_close_paren
+    jc .done
+    jmp .is_defined
 .plain_name:
     call cc_pp_macro_test
     jc .done
-.end:
-    jmp cc_pp_end
+.is_defined:
+    mov ax, dx
+    xor ax, 1
+    ret
 .bad:
     stc
 .done:
     ret
+
+cc_pp_nested:
+    cmp byte [U(cc_pp_expr_depth)], 12
+    jae cc_pp_unary.bad
+    inc byte [U(cc_pp_expr_depth)]
+    inc si
+    call bx
+    dec byte [U(cc_pp_expr_depth)]
+    ret
+
+cc_pp_close_paren:
+    call skip_spaces
+    cmp byte [si], ')'
+    jne cc_pp_unary.bad
+    inc si
+    clc
+    ret
+
+cc_pp_truth:
+    test ax, ax
+    mov ax, 0
+    jz .done
+    inc ax
+.done:
+    ret
+
+cc_pp_relations:
+    cc_table_entry "==", 2
+    cc_table_entry "!=", 5
+    cc_table_entry "<=", 3
+    cc_table_entry ">=", 6
+    cc_table_entry "<", 1
+    cc_table_entry ">", 4
+    db 0
 
 ; Toggle the condition when the identifier is undefined. lint is supplied
 ; for the release-ID guards in the bundled historical sources.
@@ -371,3 +503,4 @@ cc_pp_depth db 0
 cc_pp_code db 0
 cc_pp_taken db 0
 cc_pp_in_header db 0
+cc_pp_expr_depth db 0

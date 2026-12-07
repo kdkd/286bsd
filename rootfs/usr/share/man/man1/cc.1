@@ -17,8 +17,8 @@ On the disk-loaded build, char pointers can be local variables or helper
 arguments. Assign an array, an element address, a literal, an argument,
 or zero. Use p[i] or *p, and step through bytes with p++ or p--.
 
-On disk-loaded builds, #if and #elif accept integers, integer macros,
-and defined(NAME), with optional !. Conditionals nest eight deep.
+On disk-loaded builds, #if and #elif support defined(NAME), signed integer
+comparisons, !, &&, ||, and grouping. Conditionals nest eight deep.
 Use #define or -DNAME[=VALUE] for up to eight integer or string macros.
 Empty definitions have value 1. Use #undef NAME or -UNAME to remove one.
 An active #error prints its message and stops compilation. A quoted

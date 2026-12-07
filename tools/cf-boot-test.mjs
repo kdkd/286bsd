@@ -1622,6 +1622,19 @@ async function checkPreprocessor(serial) {
     ['pp-error.c', '#include "pp-error.h"\nint main(void) { return 8; }\n'],
     ['pp-error.h', '#error This configuration needs a different target\n'],
     ['pp-bad-undef.c', '#undef NAME extra\nint main(void) { return 8; }\n'],
+    ['pp-logic.c', [
+      '#define API_LEVEL 3', '#define OFF 0',
+      '#if OFF || !defined(API_LEVEL) || API_LEVEL < 3', '#error Unexpected first branch',
+      '#elif UNDEFINED || (API_LEVEL >= 3 && !(!defined API_LEVEL || OFF))',
+      '#if (2 && 4) != 1 || (2 || 4) != 1', '#error Logical values need normalization', '#endif',
+      '#if !(1 || 0 && 0)', '#error Invalid precedence', '#endif',
+      '#if (1 || 0) && 0', '#error Invalid grouping', '#endif',
+      '#if -3 < 2 && API_LEVEL <= 3 && 7 > 2 && API_LEVEL == 3 && !UNDEFINED',
+      'int main(void) { return 42; }', '#else', '#error Invalid integer comparison', '#endif',
+      '#else', '#error Missing selected branch', '#endif', '',
+    ].join('\n')],
+    ['pp-bad-expr.c', '#if (1 || 0\n#endif\nint main(void) { return 8; }\n'],
+    ['pp-deep-expr.c', '#if ' + '('.repeat(13) + '1' + ')'.repeat(13) + '\n#endif\nint main(void) { return 8; }\n'],
   ];
   for (const [name, source] of files) {
     writeFileSync(sample, source);
@@ -1644,13 +1657,18 @@ async function checkPreprocessor(serial) {
     await command('echo $?', '\r\n1\r\n');
     await command('/spool/pp-run', prompt);
     await command('echo $?', '\r\n68\r\n');
-    for (const name of ['pp-open.c', 'pp-else.c', 'pp-elif.c', 'pp-missing.c', 'pp-loop.c', 'pp-bad-undef.c']) {
+    await command('cc /spool/pp-logic.c', 'bytes of 80286 code');
+    await command('./a.out', prompt);
+    await command('echo $?', '\r\n42\r\n');
+    for (const name of ['pp-open.c', 'pp-else.c', 'pp-elif.c', 'pp-missing.c', 'pp-loop.c', 'pp-bad-undef.c',
+      'pp-bad-expr.c', 'pp-deep-expr.c']) {
       await command('cc /spool/' + name, 'near source line');
       await command('echo $?', '\r\n1\r\n');
     }
   });
   writeFileSync(disk, clean);
   console.log('Passed: native C selects #elif branches, shares -D and -U with headers, reuses macro slots, and reports #error.');
+  console.log('Passed: C preprocessor comparisons and Boolean expressions respect grouping, precedence, and nesting limits.');
 }
 
 async function checkMakeSyntax(serial) {
