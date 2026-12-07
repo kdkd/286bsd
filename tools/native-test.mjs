@@ -190,12 +190,12 @@ export async function checkPrototypes(command) {
   const prompt = 'at286% ';
   const source = '/spool/prototypes.c';
   const lines = [
-    'int odd(int); int even(int); char *step(char *); int unused(void);',
+    'int odd(int); int even(int); char *step(char *); int via(char *); int unused(void);',
     'int odd(int n){if(!n) return 0; return even(n-1);}',
+    'int main(void){if(odd(11)!=1 || even(11)!=0 || via("ABC")!=67) return 1; return 72;}',
     'int even(int n){if(!n) return 1; return odd(n-1);}',
     'int via(char *s){return *step(step(s));}',
     'char *step(char *text){return &text[1];}',
-    'int main(void){if(odd(11)!=1 || even(11)!=0 || via("ABC")!=67) return 1; return 72;}',
   ];
   for (const [index, line] of lines.entries()) {
     await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
@@ -203,19 +203,25 @@ export async function checkPrototypes(command) {
   await command('cc ' + source, 'bytes of 80286 code');
   await command('./a.out', prompt);
   await command('echo $?', '\r\n72\r\n');
+  await command('write ' + source + ' int main(void){return 74;} int last(void){return 13;}', prompt);
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out', prompt);
+  await command('echo $?', '\r\n74\r\n');
   for (const invalid of [
     'int f(int); int main(void){return f(1);}',
     'int f(char *); int f(int n){return n;} int main(void){return 0;}',
     'char *f(void); int f(void){return 0;} int main(void){return 0;}',
     'int f(int){return 0;} int main(void){return 0;}',
     'int f(void){return 1;} int f(void){return 2;} int main(void){return f();}',
+    'int main(void){return 1;} int main(void){return 2;}',
+    'int f(void){return 1;}',
   ]) {
     await command('write ' + source + ' ' + invalid, prompt);
     await command('cc ' + source, 'cc: unsupported syntax');
     await command('echo $?', '\r\n1\r\n');
   }
   await command('rm ' + source, prompt);
-  console.log('Passed: native C resolves forward calls and mutual recursion, checks prototypes, and rejects unresolved calls.');
+  console.log('Passed: native C resolves prototypes and mutual recursion across main and rejects duplicate or unresolved functions.');
 }
 
 export async function checkForLoops(command) {

@@ -47,9 +47,11 @@ cmd_cc:
     mov di, U(executable)
     mov word [U(literal_used)], 0
     mov byte [U(cc_function_count)], 0
-    mov byte [U(cc_has_args)], 0
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(cc_global_count)], 0
+    mov byte [U(cc_main_seen)], 0
+%else
+    mov byte [U(cc_has_args)], 0
 %endif
 .include:
     mov bx, U(token_include)
@@ -126,14 +128,17 @@ cmd_cc:
     ret
 
 cc_translation_unit:
-    mov byte [U(cc_symbol_count)], 0
 %ifdef CF_COMMAND_OVERLAYS
+    call skip_spaces
+    jz .end
+    mov byte [U(cc_has_args)], 0
     mov word [U(cc_pointer_slots)], 0
     mov byte [U(cc_return_pointer)], 0
     mov byte [U(cc_stack_args)], 0
     mov bx, U(cc_static_token)
     call cc_token
 %endif
+    mov byte [U(cc_symbol_count)], 0
 %ifdef CF_EXTENDED_IO
     mov byte [U(cc_arrays_used)], 0
 %else
@@ -182,6 +187,11 @@ cc_translation_unit:
     call cc_token
     jc .done
 .entry:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(cc_main_seen)], 0
+    jne cc_call_error
+    inc byte [U(cc_main_seen)]
+%endif
     cmp byte [U(cc_function_count)], 0
     je .main_parameters
     mov bx, U(executable)+1
@@ -195,13 +205,18 @@ cc_translation_unit:
     call cc_frame
     jc .done
     call cc_function_body
+%ifdef CF_COMMAND_OVERLAYS
+    jnc cc_translation_unit
+    ret
+.end:
+    cmp byte [U(cc_main_seen)], 0
+    je cc_call_error
+    jmp cc_check_helpers
+%else
     jc .done
     call skip_spaces
     cmp byte [si], 0
     jne cc_call_error
-%ifdef CF_COMMAND_OVERLAYS
-    jmp cc_check_helpers
-%else
     clc
 %endif
 .done:
@@ -953,6 +968,9 @@ token_comma db ",",0
 token_lbracket db "[",0
 token_rbracket db "]",0
 cc_has_args db 0
+%ifdef CF_COMMAND_OVERLAYS
+cc_main_seen db 0
+%endif
 token_main db "main",0
 token_void db "void",0
 token_lparen db "(",0
@@ -988,7 +1006,6 @@ token_stdout db "stdout",0
 %include "cc-messages.inc"
 %endif
 compiled db "cc: a.out: ",0
-code_bytes db " bytes of 80286 code",13,10,0
 
 %include "cc-expression.inc"
 %include "cc-fd.inc"

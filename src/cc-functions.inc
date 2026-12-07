@@ -103,14 +103,23 @@ cc_define_helper:
     jnc .registered
     cmp byte [U(cc_function_count)], CC_FUNCTIONS
     jae .error
-    cmp byte [U(cc_function_count)], 0
+    cmp di, U(executable)
     jne .new
     mov al, 0xe9               ; jump to main when the worker starts
     stosb
     xor ax, ax
     stosw
 .new:
-    call cc_record_helper
+    mov word [bx+CC_FUNC_ADDRESS], 0
+    mov byte [bx+CC_FUNC_ARGS], -1
+    push si
+    push di
+    mov si, U(cc_ident)
+    mov di, bx
+    call copy_string
+    pop di
+    pop si
+    inc byte [U(cc_function_count)]
 .registered:
     mov [U(cc_defining)], bx
     xor ax, ax
@@ -161,41 +170,24 @@ cc_define_helper:
     mov bx, [U(cc_defining)]
     test byte [bx+CC_FUNC_POINTERS], CC_FUNC_DEFINED
     jnz .error
-    call cc_resolve_helper
-    call cc_frame
-    jnc cc_function_body
-.error:
-    stc
-.done:
-    ret
-
-cc_record_helper:
-    mov word [bx+CC_FUNC_ADDRESS], 0
-    mov byte [bx+CC_FUNC_ARGS], -1
-    push si
-    push di
-    mov si, U(cc_ident)
-    mov di, bx
-    call copy_string
-    pop di
-    pop si
-    inc byte [U(cc_function_count)]
-    ret
-
-; An undefined function's address field heads a list of pending calls.
-cc_resolve_helper:
+    ; An undefined function's address field heads a list of pending calls.
     or byte [bx+CC_FUNC_POINTERS], CC_FUNC_DEFINED
     mov ax, di
     add ax, W(worker_text)-U(executable)
     xchg ax, [bx+CC_FUNC_ADDRESS]
 .next:
     test ax, ax
-    jz .done
+    jz .frame
     mov bx, ax
     mov dx, [bx]
     call cc_patch
     mov ax, dx
     jmp .next
+.frame:
+    call cc_frame
+    jnc cc_function_body
+.error:
+    stc
 .done:
     ret
 
