@@ -127,16 +127,19 @@ overlay_command script_check_shebang, 2, overlay_script_shebang
 overlay_command script_print_usage, 2, overlay_script_usage
 overlay_command script_exit_status, 5, overlay_script_exit
 %ifdef CF_NATIVE_SOCKETS
-overlay_command cmd_ifconfig, 3, overlay_ifconfig
 overlay_command cmd_inetd, 3, overlay_inetd
 overlay_command cmd_netstat, 3, overlay_netstat
-overlay_command cmd_route, 3, overlay_route
-overlay_command cmd_ping, 3, overlay_ping
-overlay_command cmd_host, 3, overlay_host
-overlay_command cmd_dhclient, 3, overlay_dhclient
-overlay_command cmd_tftp, 3, overlay_tftp
 overlay_command cmd_traceroute, 3, overlay_traceroute
+%define CF_NET_CLIENT_OVERLAY 3
+%else
+%define CF_NET_CLIENT_OVERLAY CF_PAGER_OVERLAY
 %endif
+overlay_command cmd_ifconfig, CF_NET_CLIENT_OVERLAY, overlay_ifconfig
+overlay_command cmd_route, CF_NET_CLIENT_OVERLAY, overlay_route
+overlay_command cmd_ping, CF_NET_CLIENT_OVERLAY, overlay_ping
+overlay_command cmd_host, CF_NET_CLIENT_OVERLAY, overlay_host
+overlay_command cmd_dhclient, CF_NET_CLIENT_OVERLAY, overlay_dhclient
+overlay_command cmd_tftp, CF_NET_CLIENT_OVERLAY, overlay_tftp
 
 overlay_execute:
     ; The stub's return address points to its selector and entry address.

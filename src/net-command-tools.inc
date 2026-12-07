@@ -383,3 +383,22 @@ cmd_dhclient:
 
 dhcp_error db "dhclient: no lease or network in use",13,10,0
 %endmacro
+
+%macro net_client_overlay 0
+%define cmd_ifconfig overlay_ifconfig
+%define cmd_route overlay_route
+%define cmd_ping overlay_ping
+%define cmd_host overlay_host
+%define cmd_dhclient overlay_dhclient
+%define cmd_tftp overlay_tftp
+net_config_commands
+net_ping_command
+net_lookup_commands
+%include "tftp-user.inc"
+%undef cmd_ifconfig
+%undef cmd_route
+%undef cmd_ping
+%undef cmd_host
+%undef cmd_dhclient
+%undef cmd_tftp
+%endmacro

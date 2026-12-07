@@ -1,4 +1,4 @@
-# 286BSD 3.36
+# 286BSD 3.37
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -965,8 +965,8 @@ images. On the AT, the language group sits between worker swap and the
 boot kernel. The server's compiler library follows its language group.
 The `make` manifest parser, recipe expansion routines, and `cp` and `mv`
 share an extent just before the AT compiler library and main shell template.
-The command overlays share a window with up to 13,824 bytes on the server
-and 13,312 bytes on the AT. The compiler
+The command overlays share a 14,336-byte window on the current server and
+AT images. The compiler
 loads library support into its read buffer as needed while building a program.
 Use this layout with `CF_NET=1` for the server or `CF_VT_SWAP=1` for the
 low-memory AT build.

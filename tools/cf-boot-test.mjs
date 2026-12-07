@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { closeSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync, writeSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
@@ -1449,7 +1449,10 @@ async function checkSourceExtents(command) {
   if (shell) await command('cc -o /spool/read-source /usr/src/usr.bin/fdcat/fdcat.c',
     'cc: wrote /spool/read-source');
   for (const target of targets) {
-    const entry = entries.find(target.matches);
+    const matching = entries.filter(target.matches);
+    // On split images, a stock root file shadows a source volume manual.
+    const entry = matching.find(({ name }) => !shell || !existsSync(join('rootfs', name.slice(1))));
+    if (!entry && matching.length) continue;
     if (!entry && target.optional) continue;
     assert.ok(entry, 'Missing fixture for ' + target.name);
     const { start, size, name } = entry;
@@ -3968,6 +3971,12 @@ try {
   await withGuest(serial, async (guest, expect, command) => {
     await expect('rootfs: CF partition, read-only files loaded on demand');
     await command('man intro', 'INTRO(1)  286BSD General Commands');
+    if (shell) {
+      await command('ifconfig lo0', 'lo0: flags=9<UP,LOOPBACK>');
+      await command('ping -c 1 localhost', '16 bytes from localhost: icmp_seq=1');
+      await command('host', 'usage: host NAME [SERVER]');
+      await command('tftp', 'tftp: no network interface');
+    }
     if (wide) {
       await command('df', '/spool                6           106');
       for (let file = 0; file < 104; file++) await command('touch /spool/f' + file, prompt);

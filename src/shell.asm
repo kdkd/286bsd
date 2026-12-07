@@ -169,25 +169,10 @@ df_data
 %undef cmd_whoami
 %undef cmd_hostname
 %ifdef CF_NATIVE_SOCKETS
-%define cmd_ifconfig overlay_ifconfig
-%define cmd_route overlay_route
-%define cmd_ping overlay_ping
-%define cmd_host overlay_host
-%define cmd_dhclient overlay_dhclient
-%define cmd_tftp overlay_tftp
-net_config_commands
-net_ping_command
-net_lookup_commands
+net_client_overlay
 %include "traceroute.inc"
 %include "netstat-user.inc"
 %include "inetd-user.inc"
-%include "tftp-user.inc"
-%undef cmd_ifconfig
-%undef cmd_route
-%undef cmd_ping
-%undef cmd_host
-%undef cmd_dhclient
-%undef cmd_tftp
 %endif
 shell_admin_overlay_end:
 
@@ -262,6 +247,9 @@ pager_data
 %define cmd_top overlay_top
 %include "top-user.inc"
 %undef cmd_top
+%ifndef CF_NATIVE_SOCKETS
+net_client_overlay
+%endif
 shell_pager_overlay_end:
 
 section .assets follows=.pager align=1

@@ -1,6 +1,6 @@
 %include "net-command-tools.inc"
 
-%ifndef CF_NATIVE_SOCKETS
+%ifndef CF_COMMAND_OVERLAYS
 net_config_commands
 %endif
 
@@ -25,7 +25,7 @@ cmd_arp:
     sys SYS_ARP
     ret
 
-%ifndef CF_NATIVE_SOCKETS
+%ifndef CF_COMMAND_OVERLAYS
 net_ping_command
 %endif
 
@@ -88,7 +88,7 @@ read_ipv4_word:
     stc
     ret
 
-%ifndef CF_NATIVE_SOCKETS
+%ifndef CF_COMMAND_OVERLAYS
 %include "tftp-user.inc"
 %endif
 
@@ -124,7 +124,7 @@ interface_usage db "usage: ifconfig [ne0 [inet ADDRESS]] or route add default GA
 %endif
 interface_error db "ne0: check console access, address and active network sessions",13,10,0
 
-%ifndef CF_NATIVE_SOCKETS
+%ifndef CF_COMMAND_OVERLAYS
 net_lookup_commands
 %endif
 
