@@ -87,16 +87,19 @@ cf_shell_magic_end:
 %endif
 %endif
 %ifdef NO_NIC
-%if shell_assembler_overlay_lba < CF_SHELL_LBA || shell_assembler_overlay_lba+shell_assembler_overlay_sectors > CF_SHELL_END
-    %error Shell overlays exceed the CF template extent
+%if shell_assembler_overlay_lba != CF_SHELL_AT_AS_LBA || CF_SHELL_AT_AS_LBA < CF_MOVE_LBA+3 || shell_assembler_overlay_lba+shell_assembler_overlay_sectors > CF_SHELL_AT_CC_LIBRARY_LBA
+    %error Invalid AT assembler overlay extent
+%endif
+%if shell_cc_library_overlay_lba != CF_SHELL_AT_CC_LIBRARY_LBA || shell_cc_library_overlay_lba+shell_cc_library_overlay_sectors > CF_ROOT_LBA
+    %error Invalid AT compiler library overlay extent
 %endif
 %else
 %if shell_assembler_overlay_lba != CF_SHELL_NET_AS_LBA || shell_assembler_overlay_lba < CF_BOOT_LBA+1+CF_BOOT_MAX || shell_assembler_overlay_lba+shell_assembler_overlay_sectors > CF_SHELL_LANGUAGE_LBA
     %error Invalid server assembler overlay extent
 %endif
-%endif
 %if shell_cc_library_overlay_lba != shell_language_overlay_lba+shell_language_overlay_sectors || shell_cc_library_overlay_lba+shell_cc_library_overlay_sectors > CF_SHELL_LBA
     %error Invalid compiler library overlay extent
+%endif
 %endif
 
 proc_shell_overlay:

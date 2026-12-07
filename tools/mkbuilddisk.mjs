@@ -373,19 +373,31 @@ function writeSourceTree(fd, forDos = false, compact = false) {
   header.writeUInt16LE(first, 22);
   header[26] = 1; // The index is sorted by pathname bytes.
 
+  const files = records.filter(entry => entry.content?.length);
+  if (packed) {
+    // The index order is independent of placement. Put large files first
+    // so smaller ones can fill the remaining space at each extent's end.
+    files.sort((a, b) => b.content.length - a.content.length);
+  }
+
   for (const [index, entry] of records.entries()) {
     const offset = index * recordSize;
     const name = Buffer.from(entry.path);
     if (name.length > 58) throw new Error('Source pathname exceeds the disk format: ' + entry.path);
     table[offset] = entry.kind;
     name.copy(table, offset + 1);
-    if (!entry.content?.length) continue;
+    entry.recordOffset = offset;
+    entry.nameBytes = name.length;
+  }
+
+  for (const entry of files) {
+    const offset = entry.recordOffset;
     const size = entry.content.length;
     if (size > 65535) throw new Error('Source file exceeds the record size: ' + entry.path);
     let start;
     for (const region of regions) {
       // A 58-byte pathname needs the last name byte for its terminator.
-      const candidate = packed && name.length < 58 ? region.next :
+      const candidate = packed && entry.nameBytes < 58 ? region.next :
         Math.ceil(region.next / sectorBytes) * sectorBytes;
       if (candidate + size > region.limit) continue;
       start = candidate;

@@ -5,13 +5,13 @@ import { closeSync, mkdtempSync, openSync, readFileSync, readSync, rmSync, write
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
-import { sectorBytes, shellLba } from './cf-layout.mjs';
+import { sectorBytes, shellLba, vtSwapLba } from './cf-layout.mjs';
 
 const qemu = process.argv[2] ?? 'qemu-system-i386';
 const cf = process.argv[3] === 'virtual-cf';
 const splitShell = process.env.BSD286_CF_SPLIT === '1';
-const arenaSectors = splitShell ? 123 : 127;
-const arenaKiB = splitShell ? 147 : 151;
+const arenaSectors = splitShell ? 124 : 127;
+const arenaKiB = arenaSectors + 24;
 const virtual = cf || process.argv[3] === 'virtual';
 const scratch = mkdtempSync(join(tmpdir(), '286bsd-vga-'));
 const serial = join(scratch, 'serial.txt');
@@ -168,7 +168,7 @@ async function checkVirtualConsoles() {
       console.log(`Passed: ${read} CF template sectors read when parking a console.`);
     }
     console.log(`Passed: parking a console wrote ${written} of its ${arenaSectors} arena sectors.`);
-    const swapStart = (firstSector + 256) * sectorBytes;
+    const swapStart = (firstSector + vtSwapLba) * sectorBytes;
     const storedByte = diskBytes.subarray(swapStart, swapStart + arenaSectors * sectorBytes).findIndex((byte) => byte);
     assert.ok(storedByte >= 0, 'Expected a written console sector');
     await withDamagedByte(disk, swapStart + storedByte, async () => {

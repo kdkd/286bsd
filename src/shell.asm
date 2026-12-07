@@ -254,7 +254,10 @@ section .assets follows=.cclibrary align=1
     %assign overlay_bytes assembler_bytes
 %endif
 shell_overlay_base equ (shell_payload_end-user_image+511)&-512
-shell_overlay_end equ shell_overlay_base+((overlay_bytes+511)&-512)
+shell_overlay_end equ CF_CC_LIBRARY_ADDR-1024
+%if shell_overlay_base+((overlay_bytes+511)&-512) > shell_overlay_end
+    %error CF command overlays exceed their workspace
+%endif
 %endif
 store_payload:
 %ifndef CF_ROOT
@@ -302,7 +305,7 @@ shell_workspace
     %if U(cc_symbols)+CC_LOCAL_COUNT*CC_IDENT_BYTES > U(root_buffer_a)+1024
         %error Compiler symbols exceed the translation unit workspace
     %endif
-    %if CF_CC_LIBRARY_ADDR < U(root_buffer_a)+1024 || CF_CC_LIBRARY_ADDR+CF_CC_LIBRARY_BYTES > U(root_buffer_a)+root_buffer_bytes || shell_cc_library_overlay_end-shell_cc_library_overlay > CF_CC_LIBRARY_BYTES
+    %if CF_CC_LIBRARY_ADDR+CF_CC_LIBRARY_BYTES > U(root_buffer_a)+root_buffer_bytes || shell_cc_library_overlay_end-shell_cc_library_overlay > CF_CC_LIBRARY_BYTES
         %error Compiler library overlay exceeds the root read buffer
     %endif
     %if U(asm_symbols) < U(root_buffer_a)+512 || U(asm_symbols)+ASM_SYMBOL_COUNT*ASM_SYMBOL_BYTES > U(root_buffer_a)+root_buffer_bytes
@@ -346,9 +349,12 @@ shell_exports:
     shell_value shell_language_overlay_size, language_bytes
     shell_value shell_assembler_overlay_disk, section..assembler.start
     shell_value shell_assembler_overlay_size, assembler_bytes
-%ifndef NO_NIC
+    %ifdef NO_NIC
+    shell_value shell_assembler_extra_lba, CF_SHELL_AT_AS_LBA
+    shell_value shell_cc_library_extra_lba, CF_SHELL_AT_CC_LIBRARY_LBA
+    %else
     shell_value shell_assembler_extra_lba, CF_SHELL_NET_AS_LBA
-%endif
+    %endif
     shell_value shell_cc_library_overlay_disk, section..cclibrary.start
     shell_value shell_cc_library_overlay_size, shell_cc_library_overlay_end-shell_cc_library_overlay
     shell_value shell_extra_lba, CF_SHELL_LANGUAGE_LBA
