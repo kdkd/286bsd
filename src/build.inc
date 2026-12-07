@@ -10,8 +10,8 @@ cmd_make:
     cmp byte [U(make_recipe_active)], 0
     jne make_rule_error
 %ifdef CF_COMMAND_OVERLAYS
-    mov byte [U(make_dry_run)], 0
-    call make_read_preview
+    mov word [U(make_dry_run)], 0
+    call make_read_options
 %endif
     mov di, U(make_bootstrap)
     call same
@@ -37,7 +37,7 @@ cmd_make:
     mov si, bx
     call skip_spaces
 %ifdef CF_COMMAND_OVERLAYS
-    call make_read_preview
+    call make_read_options
 %endif
     jmp .load
 .find_local:
@@ -176,15 +176,33 @@ cmd_make:
     pop si
     jmp make_print_line
 
-make_read_preview:
-    cmp word [si], '-n'
+make_read_options:
+    cmp byte [si], '-'
     jne .done
-    cmp byte [si+2], ' '
-    ja .done
-    mov byte [U(make_dry_run)], 1
-    add si, 2
+    lea bx, [si+1]
+    xor ax, ax
+.flag:
+    mov dl, [bx]
+    cmp dl, ' '
+    jbe .consume
+    cmp dl, 'n'
+    jne .silent
+    mov al, 1
+    jmp .next
+.silent:
+    cmp dl, 's'
+    jne .done
+    mov ah, 1
+.next:
+    inc bx
+    jmp .flag
+.consume:
+    test ax, ax
+    jz .done
+    or [U(make_dry_run)], ax
+    mov si, bx
     call skip_spaces
-    jmp make_read_preview
+    jmp make_read_options
 .done:
     ret
 
@@ -378,6 +396,7 @@ make_recipe_active db 0
 %ifdef CF_COMMAND_OVERLAYS
 make_recipe_echo db 0
 make_dry_run db 0
+make_silent db 0
 make_rule_name dw 0
 make_dependencies dw 0
 make_build_depth db 0
@@ -422,7 +441,9 @@ make_run_recipe:
 .prefix:
     cmp byte [si], '#'
     je .skip
-    mov byte [U(make_recipe_echo)], 1
+    mov al, [U(make_silent)]
+    xor al, 1
+    mov [U(make_recipe_echo)], al
     cmp byte [si], '@'
     jne .expand
     mov byte [U(make_recipe_echo)], 0
@@ -882,7 +903,7 @@ make_buildkernel db "buildkernel",0
 make_kernel db "kernel",0
 make_kernel_space db "kernel ",0
 %ifdef CF_COMMAND_OVERLAYS
-make_usage db "usage: make [-n] [-f FILE] [TARGET | world | buildkernel | kernel SOURCE]",13,10,0
+make_usage db "usage: make [-ns] [-f FILE] [TARGET | world | buildkernel | kernel SOURCE]",13,10,0
 make_preview_cc db "cc ",0
 make_preview_as db "as ",0
 make_preview_kernel db "make kernel ",0

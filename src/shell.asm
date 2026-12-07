@@ -71,14 +71,9 @@ manual_data
 %include "uuencode.inc"
 %define cmd_rm overlay_rm
 %define cmd_rmdir overlay_rmdir
-%define cmd_cp overlay_cp
-%define cmd_mv overlay_mv
 %include "remove.inc"
-%include "copy-files.inc"
 %undef cmd_rm
 %undef cmd_rmdir
-%undef cmd_cp
-%undef cmd_mv
 grep_data
 grep_usage_data
 search_found db 0
@@ -245,6 +240,11 @@ section .build follows=.cclibrary vfollows=.text align=512 valign=512
 shell_build_overlay:
 %include "make-recipe.inc"
 %include "make-normalize.inc"
+%define cmd_cp overlay_cp
+%define cmd_mv overlay_mv
+%include "copy-files.inc"
+%undef cmd_cp
+%undef cmd_mv
 shell_build_overlay_end:
 
 section .pager follows=.build vfollows=.text align=512 valign=512

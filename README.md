@@ -1,4 +1,4 @@
-# 286BSD 2.93
+# 286BSD 2.94
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -881,7 +881,8 @@ Use `.include "FILE"` to load a fragment relative to the including
 Makefile. The combined manifest must fit in 1,271 bytes.
 A trailing backslash joins rule or assignment lines, and `#`
 starts a comment on those lines unless escaped. Use `make -n` to preview
-the commands that would run. The 159-byte limit applies after expansion.
+the commands that would run or `make -s` to run recipes without echoing
+the commands. The 159-byte limit applies after expansion.
 On the disk-loaded shell, a rule with no recipe can group other targets.
 Make builds them in the order listed and stops if a build fails.
 An implicit compile or assembly rule also expands variables in its
@@ -925,8 +926,8 @@ the shell usable.
 The assembler has a reserved extent just before the source index on both
 images. On the AT, the language group sits between worker swap and the
 boot kernel. The server's compiler library follows its language group.
-The `make` manifest parser and recipe expansion routines share an extent
-just before the AT compiler library and main shell template.
+The `make` manifest parser, recipe expansion routines, and `cp` and `mv`
+share an extent just before the AT compiler library and main shell template.
 The command overlays share a window with up to 13,824 bytes on the server
 and 13,312 bytes on the AT. The compiler
 loads library support into its read buffer as needed while building a program.

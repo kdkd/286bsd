@@ -4,7 +4,7 @@ NAME
     make - build targets from a Makefile
 
 SYNOPSIS
-    make [-n] [-f FILE] [TARGET]
+    make [-ns] [-f FILE] [TARGET]
 
 DESCRIPTION
     make reads Makefile in the current directory or the path given
@@ -26,10 +26,10 @@ DESCRIPTION
     the variable has no value assigned. An empty value is still set.
     $@ and ${.TARGET} name the target. $< is its first prerequisite.
     $> and ${.ALLSRC} list all prerequisites. $$ emits a dollar sign.
-    Prefix a recipe command with @ to suppress the command echo.
-    Use -n to show the commands without executing them. A backslash at
-    the end of a rule or assignment line continues it. An unescaped #
-    starts a comment on those lines.
+    Prefix a recipe command with @ to suppress its echo, or use -s to
+    suppress all recipe echoes. Use -n to show the commands without
+    executing them. A backslash at the end of a rule or assignment
+    line continues it. An unescaped # starts a comment on those lines.
 
 EXAMPLES
     demo: demo.c demo.h

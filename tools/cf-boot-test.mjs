@@ -1820,6 +1820,7 @@ async function checkMakeSyntax(serial) {
       '/spool/make-plain: /spool/source.c # implicit rule',
       'PORT_SRC ?= /missing', 'SOURCE=$(PORT_SRC)/source.c', 'LOOP=$(LOOP)',
       '/spool/make-expanded: $(SOURCE)', '/spool/make-recursive: $(LOOP)',
+      'quiet:', '\techo quiet-mode',
     ].join('\r\n')],
     ['make-defaults.mk', [
       'CC ?= should-not-replace-cc', 'PUBLIC ?= no', 'PRIVATE ?= local-default',
@@ -1852,6 +1853,12 @@ async function checkMakeSyntax(serial) {
     await command('echo $?', '\r\n2\r\n');
     await command('unset PORT_SRC', prompt);
     await command('make -n bootstrap /usr/src/sys/i286/clock.s', '\r\nbootstrap /usr/src/sys/i286/clock.s\r\n');
+    for (const line of ['make -s -f /spool/make-lex.mk quiet', 'make -f /spool/make-lex.mk -s quiet']) {
+      assert.equal(await command(line, prompt), line + '\r\nquiet-mode\r\n' + prompt);
+    }
+    const silentPreview = 'make -sn -f /spool/make-lex.mk quiet';
+    assert.equal(await command(silentPreview, prompt), silentPreview + '\r\necho quiet-mode\r\n' + prompt);
+    await command('make -f /spool/make-lex.mk quiet', '\r\necho quiet-mode\r\nquiet-mode\r\n');
     await command('make -f /spool/make-lex.mk', '\r\nbuild#check\r\n');
     await command('/spool/make-lex', prompt);
     await command('echo $?', '\r\n43\r\n');
