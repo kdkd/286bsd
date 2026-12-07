@@ -4,6 +4,13 @@ cmd_touch:
     call resolve_path
     jc file_error
 %ifdef CF_ROOT
+%ifdef CF_COMMAND_OVERLAYS
+    mov cx, SPOOL_TOUCH
+    call spool_directory_edit
+    jnc spool_path_result
+    call spool_stat
+    jnc ok
+%else
     call spool_stat
     jnc ok
     push si
@@ -16,6 +23,7 @@ cmd_touch:
     call spool_write_buffer
     jmp spool_path_result
 .ram:
+%endif
 %endif
     call lookup_ram
     jnc ok

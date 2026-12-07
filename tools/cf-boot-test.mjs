@@ -139,6 +139,17 @@ async function checkSpoolMtime(serial) {
     await command('echo $?', '\r\n17\r\n');
     const cycle = await command('make -f /spool/incremental.mk recipe-cycle', 'missing or invalid build rule');
     assert.doesNotMatch(cycle, /unexpected cycle recipe/);
+    await command('date 2402291243.00', '2024-02-29 12:43:');
+    await command('touch /spool/inc-data', prompt);
+    await command('make -f /spool/incremental.mk /spool/inc-many', 'cc: wrote /spool/inc-many');
+    await command('cat /spool/inc-data', '\r\nchanged\r\n');
+    await command('touch /spool/touch-empty', prompt);
+    await command('ls -l /spool/touch-empty', '0 Feb 29 12:43 /spool/touch-empty');
+    await command('mkdir /spool/touch-dir', prompt);
+    await command('ls -ld /spool/touch-dir', 'Feb 29 12:43 /spool/touch-dir');
+    await command('date 2402291244.00', '2024-02-29 12:44:');
+    await command('touch /spool/touch-dir', prompt);
+    await command('ls -ld /spool/touch-dir', 'Feb 29 12:44 /spool/touch-dir');
     await command('rm /spool/inc-data', prompt);
     const missing = await command('make -f /spool/incremental.mk /spool/inc-many', 'missing or invalid build rule');
     assert.doesNotMatch(missing, /cc: wrote/);
@@ -146,9 +157,12 @@ async function checkSpoolMtime(serial) {
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     await command('ls -l /spool/mtime-moved', overwritten + ' /spool/mtime-moved');
+    await command('ls -ld /spool/touch-dir', 'Feb 29 12:44 /spool/touch-dir');
+    await command('ls -l /spool/touch-empty', '0 Feb 29 12:43 /spool/touch-empty');
   });
   writeFileSync(disk, baseline);
   console.log('Passed: CF modification times show in ls and survive host import, same-size shell and native updates, rename, and reboot.');
+  console.log('Passed: touch creates empty CF files, updates existing timestamps, and triggers make without changing source bytes.');
   console.log('Passed: make checks each prerequisite, builds generated dependencies first, and stops on missing or cyclic input.');
   console.log('Passed: .PHONY rebuilds dated targets and satisfies or forces their prerequisites.');
 }
