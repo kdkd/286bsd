@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
+import { writeGeneratedFile } from './generated-file.mjs';
 
 const directories = new Set([
   '/', '/bin', '/sbin', '/usr', '/usr/bin', '/usr/sbin', '/usr/lib',
@@ -131,7 +132,7 @@ if (process.argv[2] === '--disk') {
   for (const node of rootFiles) node.diskBytes.copy(disk, node.diskOffset);
   process.stdout.write(disk);
 } else {
-  writeFileSync(process.argv[2], assembly());
+  writeGeneratedFile(process.argv[2], assembly());
 }
 
 function assembly() {

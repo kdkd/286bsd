@@ -1,6 +1,7 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { pack } from './pack.mjs';
 import { checksumWords, sectorBytes, shellBinary } from './cf-layout.mjs';
+import { writeGeneratedFile } from './generated-file.mjs';
 
 const [input, output] = process.argv.slice(2);
 const image = readFileSync(input);
@@ -36,4 +37,4 @@ for (const { label, lba, count, padded } of overlays) {
 payload.push('%ifndef CF_SPLIT_SHELL');
 emitBytes('shell_packed', pack(shell));
 payload.push('%endif');
-writeFileSync(output, [...values, '%macro shell_payload 0', ...payload, '%endmacro', ''].join('\n'));
+writeGeneratedFile(output, [...values, '%macro shell_payload 0', ...payload, '%endmacro', ''].join('\n'));

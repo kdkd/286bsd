@@ -87,10 +87,10 @@ test-dos-cf: $(DOS_KERNEL)
 build:
 	mkdir -p build
 
-build/rootfs.inc: tools/rootfs.mjs src/commands.def $(shell find rootfs -type f) | build
+build/rootfs.inc: tools/rootfs.mjs tools/generated-file.mjs src/commands.def $(shell find rootfs -type f) | build
 	$(NODE) tools/rootfs.mjs $@ --rom
 
-build/rootfs-cf.inc: tools/rootfs.mjs src/commands.def $(shell find rootfs -type f) | build
+build/rootfs-cf.inc: tools/rootfs.mjs tools/generated-file.mjs src/commands.def $(shell find rootfs -type f) | build
 	$(NODE) tools/rootfs.mjs $@
 
 build/shell-at.bin: SHELL_DEFINES = -DNO_NIC=1
@@ -103,7 +103,7 @@ build/shell-at-cf-split.bin: SHELL_DEFINES = -DCF_ROOT=1 -DNO_NIC=1 -DCF_SPLIT_S
 build/shell-%.bin: src/shell.asm $(wildcard src/*.inc) build/rootfs.inc build/rootfs-cf.inc | build
 	$(NASM) $(SHELL_DEFINES) -I src/ -I build/ -f bin -o $@ $<
 
-build/shell-%.inc: build/shell-%.bin tools/mkshell.mjs tools/pack.mjs tools/cf-layout.mjs | build
+build/shell-%.inc: build/shell-%.bin tools/mkshell.mjs tools/pack.mjs tools/cf-layout.mjs tools/generated-file.mjs | build
 	$(NODE) tools/mkshell.mjs $< $@
 
 build/286BSD.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-net.inc | build
