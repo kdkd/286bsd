@@ -263,8 +263,7 @@ sh /usr/src/ports/install-workstation.sh
 sh /usr/src/ports/install-server.sh
 ```
 
-The workstation installer builds twenty-six ports. The server installer
-builds nineteen. They also work on a fresh writable CF image with spool
+Both installers also work on a fresh writable CF image with spool
 subdirectories. Use `export PATH=/spool/bin` to run the tools by name.
 The `cal`
 port accepts a numeric month and a four-digit Gregorian year from 1800.
@@ -317,6 +316,12 @@ after creating `/spool/bin`. Both packaged CF images install it. Run
 `/spool/bin/arithmetic` on the console or in a Telnet session. The
 `-o` and `-r` options follow the BSD game conventions.
 [BSD arithmetic(6)](https://man.openbsd.org/arithmetic.6)
+
+The games Makefile also builds `number`. Run `number -l 286` to spell
+out a decimal value. It accepts signed decimal fractions, reads standard
+input when invoked without operands, and groups values up to 33 digits
+without storing them in a machine integer.
+[FreeBSD 2.1.5 number(6)](https://man.freebsd.org/cgi/man.cgi?apropos=0&manpath=FreeBSD+2.1.5-RELEASE&query=number&sektion=6)
 
 The same Makefile builds `zinfo`. Run `/spool/bin/zinfo /dos/STORY.Z3`
 to inspect a version 3 Z-machine story and verify its checksum directly

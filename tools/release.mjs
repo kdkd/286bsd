@@ -10,8 +10,8 @@ import { makeZStory, storyLine } from './z-story.mjs';
 const make = process.env.MAKE || 'make';
 const qemu = process.env.QEMU || 'qemu-system-i386';
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['arithmetic', 'comm', 'diff', 'du', 'fortune', 'hd', 'patch', 'pax', 'stat', 'tar', 'unexpand', 'untar', 'uudecode', 'zinfo', 'zrun'];
-const serverPorts = ['arithmetic', 'cron', 'diff', 'du', 'expr', 'fetch', 'fortune', 'ftp', 'ftpget', 'hd', 'mktemp', 'nc', 'patch', 'printf', 'split', 'syslogd', 'telnet', 'unexpand', 'uudecode', 'xargs', 'zinfo', 'zrun'];
+const extraPorts = ['arithmetic', 'comm', 'diff', 'du', 'fortune', 'hd', 'number', 'patch', 'pax', 'stat', 'tar', 'unexpand', 'untar', 'uudecode', 'zinfo', 'zrun'];
+const serverPorts = ['arithmetic', 'cron', 'diff', 'du', 'expr', 'fetch', 'fortune', 'ftp', 'ftpget', 'hd', 'mktemp', 'nc', 'number', 'patch', 'printf', 'split', 'syslogd', 'telnet', 'unexpand', 'uudecode', 'xargs', 'zinfo', 'zrun'];
 const longFortune = 'At midnight the operator wrote the new kernel to a spare card';
 const binaries = ['286AT.COM', '286BSD.COM', '286ATCF.COM', '286BSDCF.COM',
   '286ATVTCF.COM', '286ATCF-SPLIT.COM', '286BSDCF-SPLIT.COM', '286ATVTCF-SPLIT.COM'];
@@ -105,6 +105,8 @@ async function installWorkstation(image) {
     for (const name of [...ports, ...extraPorts]) await command('which ' + name, '\r\n/spool/bin/' + name + '\r\n');
     await command('arithmetic -r 0', 'usage: arithmetic');
     await command('fortune -l', longFortune);
+    await command('number 1001 286', '\r\none thousand.\r\none.\r\n...\r\ntwo hundred eighty-six.\r\n');
+    await command('number -l -- -4100.050', '\r\nminus four thousand one hundred and fifty thousandths.\r\n');
     await command('TMP=$(mktemp -d /tmp/build.XXXXXX)');
     await command('test -d "$TMP"');
     await command('echo $?', '\r\n0\r\n');
@@ -169,6 +171,10 @@ try {
     await command('echo aaabbbccc | tr -ds b ac', '\r\nac\r\n');
     await command('arithmetic -r 0', 'usage: arithmetic');
     await command('fortune -l', longFortune);
+    await command('echo .5 | number -l', '\r\nfive tenths.\r\n');
+    await command('number ' + '1' + '0'.repeat(32), '\r\none hundred nonillion.\r\n');
+    await command('number ' + '1' + '0'.repeat(33), 'number: invalid number or over 33 digits');
+    await command('echo $?', '\r\n1\r\n');
     await command('zrun /spool/midnight.z3', storyLine);
     await command('date 2402291722.00', '2024-02-29 17:22:');
     await command('write /tmp/task.c int main(int argc, char **argv){ if(argc!=2 || getchar()!=-1) return 9; puts(argv[1]); return 0; }');

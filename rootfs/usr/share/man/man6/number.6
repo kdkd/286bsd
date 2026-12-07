@@ -1,0 +1,23 @@
+NUMBER(6)                    286BSD Games Manual                    NUMBER(6)
+
+NAME
+     number - spell out decimal numbers in English
+
+SYNOPSIS
+     number [-l] [NUMBER ...]
+
+DESCRIPTION
+     number prints each group of three decimal digits on its own line.
+     Use -l to spell each number on one line. With no operands, number
+     reads one decimal number per input line.
+
+     A number may have a sign and a decimal point. Up to 33 digits are
+     allowed on each side of the decimal point. Use -- before a first
+     operand that begins with a minus sign.
+
+EXAMPLES
+     number -l 286
+     echo 0.5 | number -l
+
+SEE ALSO
+     arithmetic(6), fortune(6)
