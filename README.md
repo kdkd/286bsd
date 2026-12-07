@@ -1,4 +1,4 @@
-# 286BSD 3.15
+# 286BSD 3.16
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -902,6 +902,7 @@ A trailing backslash joins rule or assignment lines, and `#`
 starts a comment on those lines unless escaped. Use `make -n` to preview
 the commands that would run or `make -s` to run recipes without echoing
 the commands. The 159-byte limit applies after expansion.
+Use `make -C DIR` to find the manifest and run the build from DIR.
 On the disk-loaded shell, a rule with no recipe can group other targets.
 Make builds them in the order listed and stops if a build fails.
 An implicit compile or assembly rule also expands variables in its

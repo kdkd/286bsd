@@ -12,6 +12,34 @@ cmd_make:
 %ifdef CF_COMMAND_OVERLAYS
     mov word [U(make_dry_run)], 0
     call make_read_options
+    cmp word [si], '-C'
+    jne .body
+    add si, 2
+    call skip_spaces
+    call shell_path_word
+    jc .usage
+    push si
+    sub sp, FILE_NAME
+    mov di, sp
+    mov si, U(cwd_path)
+    call copy_string
+    mov si, dx
+    call cmd_cd
+    test ax, ax
+    jnz .restore_cwd
+    mov bx, sp
+    mov si, [ss:bx+FILE_NAME]
+    call make_read_options
+    call .body
+.restore_cwd:
+    mov si, sp
+    push ax
+    mov di, U(cwd_path)
+    call copy_string
+    pop ax
+    add sp, FILE_NAME+2
+    ret
+.body:
 %endif
     mov di, U(make_bootstrap)
     call same
@@ -903,7 +931,7 @@ make_buildkernel db "buildkernel",0
 make_kernel db "kernel",0
 make_kernel_space db "kernel ",0
 %ifdef CF_COMMAND_OVERLAYS
-make_usage db "usage: make [-ns] [-f FILE] [TARGET | world | buildkernel | kernel SOURCE]",13,10,0
+make_usage db "usage: make [-ns] [-C DIR] [-f FILE] [TARGET | world | buildkernel | kernel SOURCE]",13,10,0
 make_preview_cc db "cc ",0
 make_preview_as db "as ",0
 make_preview_kernel db "make kernel ",0

@@ -4,18 +4,19 @@ NAME
     make - build targets from a Makefile
 
 SYNOPSIS
-    make [-ns] [-f FILE] [TARGET]
+    make [-ns] [-C DIR] [-f FILE] [TARGET]
 
 DESCRIPTION
     make reads Makefile in the current directory or the path given
     with -f. It builds the first rule when no target is specified.
     Without a local Makefile it uses /usr/src/Makefile.
+    Use -C DIR to change the directory for this build.
 
     A rule gives a target followed by a colon and its prerequisites.
     The prerequisites are made in order before the tab-indented recipe
     runs. A failed command, missing file or dependency cycle stops make.
-    A target on /spool is current when every prerequisite has a recorded
-    modification time on /spool and the target is newer than all of them.
+    A target with a recorded modification time is current when it is
+    newer than every prerequisite with a date on /spool or /dos.
     List rules after .PHONY: to make them run regardless of file dates.
     Use .include "FILE" to read a fragment from the including file's
     directory. Absolute paths also work.

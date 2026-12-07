@@ -1842,6 +1842,7 @@ async function checkMakeSyntax(serial) {
       'OVERRIDE ?= ignored', 'OVERRIDE = manifest', 'default:',
       '\t@echo "$(CC) [$(PUBLIC)] [$(PRIVATE)] [$(EMPTY)] [$(FLAG)] [$(OVERRIDE)]"', '',
     ].join('\n')],
+    ['make-cd.mk', 'all:\n\t@pwd\n\t@echo built here > result\nfail:\n\t@false\n'],
   ]) {
     writeFileSync(input, contents);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, input]);
@@ -1883,11 +1884,25 @@ async function checkMakeSyntax(serial) {
     const defaults = 'cc [user supplied] [local-default] [] [first] [manifest]';
     await command('make -n -f /spool/make-defaults.mk', '\r\necho "' + defaults + '"\r\n');
     await command('make -f /spool/make-defaults.mk', '\r\n' + defaults + '\r\n');
+    await command('mkdir -p "/spool/make area"', prompt);
+    await command('test -d "/spool/make area"', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('cp /spool/make-cd.mk "/spool/make area/Makefile"', prompt);
+    await command('make -C "/spool/make area" -n', '\r\npwd\r\necho built here > result\r\n');
+    await command('test -e "/spool/make area/result"', prompt);
+    await command('echo $?', '\r\n1\r\n');
+    await command('make -s -C "/spool/make area"', '\r\n/spool/make area\r\n');
+    await command('cat /spool/make area/result', '\r\nbuilt here\r\n');
+    await command('pwd', '\r\n/root\r\n');
+    await command('make -C "/spool/make area" -f Makefile fail', prompt);
+    await command('echo $?', '\r\n1\r\n');
+    await command('pwd', '\r\n/root\r\n');
   });
   writeFileSync(disk, clean);
   console.log('Passed: make skips .PHONY for default selection, expands BSD target and prerequisite variables, and previews recipes.');
   console.log('Passed: make imports exported values, honors empty settings and conditional defaults, and applies explicit overrides.');
   console.log('Passed: make previews and builds an implicit source through variables and rejects recursive expansion.');
+  console.log('Passed: make -C handles a quoted directory, previews without writes, and restores the working directory after success or failure.');
 }
 
 async function checkMakeIncludes(serial) {
