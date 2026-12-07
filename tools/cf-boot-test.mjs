@@ -533,9 +533,29 @@ async function checkStderrRedirect(command) {
   }
   const discard = './a.out > /dev/null 2>&1';
   assert.equal(await command(discard, prompt), discard + '\r\n' + prompt);
+  const quiet = './a.out 2>/dev/null';
+  assert.equal(await command(quiet, prompt), quiet + '\r\nout\r\n' + prompt);
+  await command('echo $?', '\r\n37\r\n');
+  const quietFile = './a.out > /spool/io 2> "/dev/null"';
+  assert.equal(await command(quietFile, prompt), quietFile + '\r\n' + prompt);
+  await command('cat /spool/io', '\r\nout\r\n' + prompt);
+  const quietInput = './a.out < /spool/io 2>/dev/null';
+  assert.equal(await command(quietInput, prompt), quietInput + '\r\nout\r\n' + prompt);
+  await command('rm /spool/io', prompt);
+  await command('echo foo | test -t 2 2>/dev/null', prompt);
+  await command('echo $?', '\r\n1\r\n');
+  await command('test -t 2', prompt);
+  await command('echo $?', '\r\n0\r\n');
   await command('./a.out', '\r\nout\r\ntty\r\n');
   await command('rm /root/stderr.c', prompt);
-  console.log('Passed: shell redirection combines stdout and stderr for RAM and CF, supports append and discard, and restores the terminal.');
+  const quietCc = 'cc /root/bad.c 2>/dev/null';
+  for (const source of ['int main(void) { return ;', '#error configure probe']) {
+    await command(`write /root/bad.c ${source}`, prompt);
+    assert.equal(await command(quietCc, prompt), quietCc + '\r\n' + prompt);
+    await command('echo $?', '\r\n1\r\n');
+  }
+  await command('rm /root/bad.c', prompt);
+  console.log('Passed: stderr redirection combines streams or discards fd 2 independently, preserves status, and restores the terminal.');
 }
 
 async function checkNativeShifts(command) {
@@ -2235,6 +2255,10 @@ async function checkScriptTrace(serial) {
     assert.ok(traced.includes('\r\n+ echo "hello"\r\nhello\r\n'));
     assert.ok(traced.includes('\r\n+ echo ran fallback\r\nran fallback\r\n'));
     assert.ok(!traced.includes('skipped arm') && !traced.includes('after exit'));
+    await command('echo $?', '\r\n7\r\n');
+
+    const quiet = 'sh -x /spool/trace.sh hello 2>/dev/null';
+    assert.equal(await command(quiet, prompt), quiet + '\r\nhello\r\nran fallback\r\n' + prompt);
     await command('echo $?', '\r\n7\r\n');
 
     await command('sh -x -c echo redirected > /tmp/sh-stdout', '\r\n+ echo redirected\r\n');

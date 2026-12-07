@@ -1,4 +1,4 @@
-# 286BSD 2.85
+# 286BSD 2.86
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -331,6 +331,9 @@ Add `-r` for reverse order. The input can come from CF or a pipeline
 and fit up to 96 lines in 5,632 bytes.
 On the disk-loaded shell, `command > /spool/log 2>&1` sends both standard
 output and standard error to the file. Use `>>` to append both streams.
+Put `2>/dev/null` at the end of a command to discard native standard
+error, shell trace, and compiler syntax and preprocessor errors. Standard output
+still follows its own destination.
 Disk-loaded pipelines accept up to eight commands.
 Large files supplied with `<` stream through `cat`, `cksum`, `cmp`, `cut`, `grep`,
 `head`, `md5`, `more`, `sed`, `tail`, `tee`, `tr`, and `wc`. For example, `wc -c < /dos/BIG.BIN` can count a file larger

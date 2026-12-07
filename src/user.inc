@@ -67,6 +67,9 @@ user_profile_restart:
     mov byte [U(profile_pending)], 1
 %endif
 user_restart:
+%ifdef CF_COMMAND_OVERLAYS
+    mov byte [U(stderr_to_null)], 0
+%endif
     call init_home
     mov si, U(motd_path)
     call cmd_cat
@@ -957,6 +960,10 @@ start_program:
 %endif
     mov bx, U(native_launch)
 %ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(stderr_to_null)], 0
+    je .stderr_ready
+    or byte [bx+EXEC_LAUNCH_FLAGS], EXEC_LAUNCH_QUIET
+.stderr_ready:
     mov word [bx+EXEC_LAUNCH_INPUT], 0
     cmp word [U(input_disk_path)], 0
     je .input_ready
@@ -1087,7 +1094,7 @@ pack_native_args:
     xor bx, bx
     jmp .argc
 .background:
-    mov bx, 1
+    mov bx, EXEC_LAUNCH_BACKGROUND
 .argc:
     mov ax, EXEC_ARG_COUNT
     sub ax, cx

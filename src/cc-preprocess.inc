@@ -116,6 +116,8 @@ cc_pp_line:
     jc .invalid
     jmp .drop
 .error_message:
+    cmp byte [U(stderr_to_null)], 0
+    jne .invalid
     push si
     say cc_pp_error_prefix
     pop si

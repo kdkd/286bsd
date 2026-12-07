@@ -100,6 +100,10 @@ cmd_cc:
     say code_bytes
     jmp ok
 .syntax:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(stderr_to_null)], 0
+    jne .failed
+%endif
 %ifdef CF_EXTENDED_IO
     push si
 %endif
@@ -133,6 +137,10 @@ cmd_cc:
     mov ax, 1
     ret
 .usage:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(stderr_to_null)], 0
+    jne .failed
+%endif
     say cc_usage
     mov ax, 1
     ret

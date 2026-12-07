@@ -291,6 +291,30 @@ vfs_bind_input:
     stc
     jmp .restore
 
+; Give the worker a write-only null descriptor as fd 2 when requested.
+vfs_bind_stderr:
+    mov di, [current]
+    mov es, [user_alias+di]
+    mov si, [bp+F_BX]
+    test byte [es:si+EXEC_LAUNCH_FLAGS], EXEC_LAUNCH_QUIET
+    jz .unchanged
+    mov si, 2
+    call vfs_stdio_handle
+    mov [vfs_open_handle], di
+    call vfs_free_description
+    jc .done
+    mov [vfs_open_slot], di
+    mov ax, VFS_NULL
+    xor dx, dx
+    xor cx, cx
+    call vfs_save_descriptor
+    mov byte [ss:di+VFS_MODE], O_WRONLY
+    call vfs_attach_description
+.unchanged:
+    clc
+.done:
+    ret
+
 vfs_stdin_handle:
     xor si, si
 vfs_stdio_handle:
@@ -1432,8 +1456,12 @@ vfs_path resb FILE_NAME
 vfs_path equ vfs_input+FILE_NAME
 %endif
 %ifdef CF_COMMAND_OVERLAYS
-vfs_rename_path resb FILE_NAME
-vfs_rename_record resw 1
+; Rename and execv use the same syscall scratch at different times.
+%if FILE_NAME+2 > EXEC_ARG_BYTES
+    %error Rename data exceeds exec argument scratch
+%endif
+vfs_rename_path equ execl_args
+vfs_rename_record equ execl_args+FILE_NAME
 vfs_open_handle resw 1
 vfs_open_number resw 1
 %endif

@@ -26,6 +26,8 @@ script_trace_command:
     ret
 
 write_stderr_span:
+    cmp byte [U(stderr_to_null)], 0
+    jne .done
 .next:
     mov bx, 2
     sys SYS_FD_WRITE

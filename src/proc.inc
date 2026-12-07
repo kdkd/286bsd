@@ -151,8 +151,8 @@ proc_exec:
 %ifdef CF_COMMAND_OVERLAYS
     mov es, ax
     mov di, [bp+F_BX]
-    cmp byte [es:di+EXEC_LAUNCH_ARGC+1], 0
-    jne .copy
+    test byte [es:di+EXEC_LAUNCH_FLAGS], EXEC_LAUNCH_BACKGROUND
+    jnz .copy
     mov byte [vga_worker_allowed+bx], 1
 .copy:
 %endif
@@ -251,6 +251,9 @@ proc_exec:
 %ifdef CF_COMMAND_OVERLAYS
     push dx
     call vfs_bind_input
+    jc .bound
+    call vfs_bind_stderr
+.bound:
     pop dx
     jc .input_error
 %endif

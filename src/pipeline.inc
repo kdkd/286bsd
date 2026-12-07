@@ -126,6 +126,19 @@ run_pipeline:
     inc word [U(pipe_index)]
     jmp .stage
 .last:
+%ifdef CF_COMMAND_OVERLAYS
+    mov al, [U(redirect_append)]
+    test al, REDIRECT_STDERR | REDIRECT_QUIET
+    jz .last_command
+    and al, REDIRECT_QUIET
+    xchg al, [U(stderr_to_null)]
+    push ax
+    call .last_command
+    pop dx
+    mov [U(stderr_to_null)], dl
+    ret
+.last_command:
+%endif
     cmp word [U(redirect_path)], 0
     jne .redirect
     jmp execute_line
@@ -180,6 +193,9 @@ run_pipeline:
     push si
     xor ax, ax
     mov al, [U(redirect_append)]
+%ifdef CF_COMMAND_OVERLAYS
+    and al, REDIRECT_APPEND | REDIRECT_STDERR
+%endif
     mov si, ax
     mov cx, SPOOL_REDIRECT
     call spool_write_buffer
@@ -338,6 +354,8 @@ test_terminal_descriptor:
     je .output
     cmp ax, 2
     jne test_no
+    cmp byte [U(stderr_to_null)], 0
+    jne test_no
     mov ax, [U(pipe_index)]
     cmp ax, [U(pipe_count)]
     jb test_yes                 ; Only the final redirect can capture stderr.
@@ -436,6 +454,10 @@ parse_operators:
 .token:
     test cx, cx
     jz .ordinary
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [si], '2>'
+    je .stderr_operator
+%endif
     cmp al, '|'
     je .operator
     cmp al, '<'
@@ -457,6 +479,10 @@ parse_operators:
     inc di
     mov byte [di], 0
 .dispatch:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp al, '2'
+    je .stderr_suffix
+%endif
     cmp al, '<'
     je .input
     cmp al, '|'
@@ -498,13 +524,23 @@ parse_operators:
     cmp al, '|'
     je .input_next
     cmp al, '>'
-    jne .error
+    je .input_next
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [si], '2>'
+    je .stderr_suffix
+%endif
+    jmp .error
 .input_next:
     call parse_operand
     jc .error
     test dx, dx
     jz .error
     jmp .dispatch
+%ifdef CF_COMMAND_OVERLAYS
+.stderr_operator:
+    mov di, si
+    jmp .trim
+%endif
 .redirect:
     cmp byte [si+1], '>'
     jne .target
@@ -519,8 +555,24 @@ parse_operators:
     je .finish
     mov di, U(redirect_stderr)
     call same
-    jne .error
+    jne .check_stderr_suffix
     or byte [U(redirect_append)], REDIRECT_STDERR
+    jmp .finish
+.check_stderr_suffix:
+    cmp word [si], '2>'
+    jne .error
+.stderr_suffix:
+    add si, 2
+    call skip_spaces
+    call shell_path_word
+    jc .error
+    cmp byte [si], 0
+    jne .error
+    mov si, dx
+    mov di, U(null_path)
+    call same
+    jne .error
+    or byte [U(redirect_append)], REDIRECT_QUIET
     jmp .finish
 %else
 .path:
@@ -708,6 +760,7 @@ pipeline_usage db "sh: up to "
 pipeline_full db "sh: pipe or output file full",13,10,0
 %ifdef CF_COMMAND_OVERLAYS
 redirect_stderr db "2>&1",0
+stderr_to_null db 0
 %endif
 pipe_name db "-",0
 head_short db "head",0
