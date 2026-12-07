@@ -4,7 +4,8 @@
 
 int usage(void)
 {
-    write(2, "usage: dd [if=FILE] [of=FILE] [bs=BYTES] [count=BLOCKS]\r\n", 57);
+    char *text = "usage: dd [if=FILE] [of=FILE] [bs=BYTES] [count=BLOCKS] [skip=BLOCKS]\r\n";
+    write(2, text, strlen(text));
     return 2;
 }
 
@@ -14,10 +15,46 @@ int ioerror(void)
     return 1;
 }
 
+static int read_block(int fd, char *buf, int size)
+{
+    int used = 0, count;
+
+    while (used < size) {
+        count = read(fd, &buf[used], size - used);
+        if (count < 0) return -1;
+        if (!count) break;
+        used = used + count;
+    }
+    return used;
+}
+
+static int skip_blocks(int fd, char *buf, int size, int count)
+{
+    int offset[2];
+    int bit, low, high, used;
+
+    /* Multiply the block count by its size without a 32-bit C type. */
+    offset[0] = 0;
+    offset[1] = 0;
+    for (bit = 16384; bit; bit = bit >> 1) {
+        low = (offset[0] & 255) << 1;
+        if (count & bit) low = low + size;
+        high = ((offset[0] >> 8) & 255) * 2 + (low >> 8);
+        offset[1] = (offset[1] << 1) + (high >> 8);
+        offset[0] = (high << 8) | (low & 255);
+    }
+    if (!lseek32(fd, offset, SEEK_CUR)) return 0;
+    while (count--) {
+        used = read_block(fd, buf, size);
+        if (used <= 0) return used < 0;
+    }
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     char buf[512];
-    int i, at, n, digit, from=0, to=0, block=512, count=-1;
+    int i, at, n, digit, from=0, to=0, block=512, count=-1, skip=0;
 
     for (i=1; i<argc; i++) {
         if (strncmp(argv[i], "if=", 3)==0) from=i;
@@ -25,6 +62,7 @@ int main(int argc, char **argv)
         else {
             if (strncmp(argv[i], "bs=", 3)==0) at=3;
             else if (strncmp(argv[i], "count=", 6)==0) at=6;
+            else if (strncmp(argv[i], "skip=", 5)==0) at=5;
             else return usage();
             if (!argv[i][at]) return usage();
             n=0;
@@ -35,6 +73,7 @@ int main(int argc, char **argv)
                 at++;
             }
             if (argv[i][0]=='b') block=n;
+            else if (argv[i][0]=='s') skip=n;
             else count=n;
         }
     }
@@ -45,19 +84,15 @@ int main(int argc, char **argv)
         from=open(&argv[from][3],O_RDONLY);
         if (from<0) return ioerror();
     } else from=0;
+    if (skip && skip_blocks(from, buf, block, skip)) return ioerror();
     if (to && strcmp(&argv[to][3],"-")!=0) {
         to=open(&argv[to][3],O_WRONLY|O_CREAT|O_TRUNC);
         if (to<0) return ioerror();
     } else to=1;
 
     while (count!=0) {
-        at=0;
-        while (at<block) {
-            n=read(from,&buf[at],block-at);
-            if (n<0) return ioerror();
-            if (!n) break;
-            at=at+n;
-        }
+        at=read_block(from,buf,block);
+        if (at<0) return ioerror();
         if (!at) break;
         i=0;
         while (i<at) {

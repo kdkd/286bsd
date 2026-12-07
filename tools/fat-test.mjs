@@ -396,6 +396,13 @@ try {
         await command('od -t x2 /dos/BIG.BIN', 'usage: od');
         await command('echo $?', '\r\n2\r\n');
         console.log('Passed: od reads exact FAT16 bytes across sectors and prints unsigned bytes from a pipe.');
+        await command('cc -o /spool/dd /usr/src/ports/extra/dd.c', 'cc: wrote /spool/dd');
+        const from = 129 * 512;
+        const digest = createHash('md5').update(large.subarray(from, from + 1024)).digest('hex');
+        await command('/spool/dd if=/dos/BIG.BIN bs=512 skip=129 count=2 | md5', '\r\n' + digest + '\r\n');
+        await command('echo -n abcdefgh | /spool/dd bs=3 skip=1 count=1', '\r\ndefat286% ');
+        await command('rm /spool/dd', 'at286% ');
+        console.log('Passed: dd skips input blocks on pipes and seeks past 64 KiB on FAT16.');
         await command('test /dos/AFTER.TXT -nt /dos/BIG.BIN && echo newer-seconds', '\r\nnewer-seconds\r\n');
         await command('[ /dos/DOCS -ot /dos/BIG.BIN ] && echo older-date', '\r\nolder-date\r\n');
         await command('test ! /dos/DOCS -nt /dos/DOCS && echo equal-date', '\r\nequal-date\r\n');
