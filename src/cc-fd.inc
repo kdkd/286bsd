@@ -87,6 +87,21 @@ cc_fd_io:
     jmp cc_fd_finish
 
 %ifdef CF_COMMAND_OVERLAYS
+cc_fgetc_expression:
+    mov bx, U(token_lparen)
+    call cc_token
+    jc cc_call_error
+    mov bx, U(token_stdin)
+    call cc_token
+    jc cc_call_error
+    mov bx, U(token_rparen)
+    call cc_token
+    jc cc_call_error
+    mov ax, W(lib_getchar)
+    jmp cc_call_native
+
+token_stdin db "stdin",0
+
 cc_pipe_expression:
     push word U(cc_pipe_code)
     jmp cc_fd_inline_pointer
@@ -1086,6 +1101,8 @@ cc_fd_calls:
     cc_table_entry "strncmp", U(cc_strncmp_expression)
 %endif
 %ifdef CF_COMMAND_OVERLAYS
+    cc_table_entry "fgetc", U(cc_fgetc_expression)
+    cc_table_entry "getc", U(cc_fgetc_expression)
     cc_table_entry "logwrite", U(cc_logwrite_expression)
     cc_table_entry "rename", U(cc_rename_expression)
     cc_table_entry "execl", U(cc_execl_expression)

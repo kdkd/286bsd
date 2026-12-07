@@ -643,6 +643,26 @@ async function checkStderrRedirect(command) {
   console.log('Passed: native fputs streams more than 255 bytes through stderr and reports a closed descriptor.');
 }
 
+async function checkStdioInput(command) {
+  const source = '/root/stdio.c';
+  await command(`write ${source} int main(void){putchar(65); putchar(255); putchar(66); return 0;}`, prompt);
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out > /spool/stdio-input', prompt);
+  await command(`write ${source} #include <stdio.h>`, prompt);
+  await command(`append ${source} int main(void){if(getc(stdin)!=65 || fgetc(stdin)!=255) return 1;`, prompt);
+  await command(`append ${source} if(getchar()!=66 || fgetc(stdin)!=EOF || getc(stdin)!=EOF) return 2; return 0;}`, prompt);
+  await command('cc ' + source, 'bytes of 80286 code');
+  for (const line of ['./a.out < /spool/stdio-input', 'cat /spool/stdio-input | ./a.out']) {
+    await command(line, prompt);
+    await command('echo $?', '\r\n0\r\n');
+  }
+  await command(`write ${source} int main(void){return fgetc(stdout);}`, prompt);
+  await command('cc ' + source, 'unsupported syntax');
+  await command('rm ' + source, prompt);
+  await command('rm /spool/stdio-input', prompt);
+  console.log('Passed: getc and fgetc share native stdin from files and pipes and distinguish byte 255 from EOF.');
+}
+
 async function checkNativeShifts(command) {
   const lines = [
     'int main(void){int shift=3, value=-64;',
@@ -3979,6 +3999,7 @@ try {
       await checkQuotedArguments(command);
       await checkBackgroundArguments(command);
       await checkStderrRedirect(command);
+      await checkStdioInput(command);
       await checkNativeShifts(command);
       await checkRegexGrep(command);
       await checkCfCache(command);

@@ -1,4 +1,4 @@
-# 286BSD 3.31
+# 286BSD 3.32
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -696,6 +696,8 @@ and the runtime routines `puts`, `fputs`, `putchar`, `getchar`, `atoi`,
 `strlen`, `strcmp`, and `sleep` in `/lib/libc.a`. The compiler binds those
 routines directly. String routines accept literals and `argv[index]`.
 `fputs` accepts `stdout`, and disk-loaded builds also accept `stderr`.
+On disk-loaded builds, `getc(stdin)` and `fgetc(stdin)` read the same
+standard input stream as `getchar()`.
 The disk-loaded compiler can pass local arrays to `strlen`, `puts`, and `atoi`.
 The disk-loaded compiler supports `logwrite(message)` to append a message
 to the kernel log. It returns zero on success and accepts a NUL-terminated
