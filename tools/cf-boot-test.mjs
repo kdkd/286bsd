@@ -1904,6 +1904,20 @@ async function checkWideAssembler(serial) {
     writeFileSync(source, line + '\nret\n');
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-address-' + index + '.s', source]);
   }
+  writeFileSync(source, [
+    'mov ax, 7', 'mov bl, 6', 'mul bl', 'xor dx, dx', 'mov bx, 7', 'div bx',
+    'neg ax', 'imul bl', 'mov cl, 6', 'idiv cl', 'not al', 'mov ah, 0',
+    'push bp', 'mov bp, sp', 'push bx', 'mul word [bp - 2]', 'pop bx', 'pop bp', 'ret',
+    'not byte [bx + si]', 'neg word [bp]', 'imul byte [di - 129]',
+    'div word [bx + 127]', 'idiv word [0x1234]', '',
+  ].join('\n'));
+  execFileSync('nasm', ['-f', 'bin', '-o', expected, source]);
+  const unary = readFileSync(expected);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'unary.s', source]);
+  for (const [index, line] of ['not cs', 'div [bx]', 'neg word [bp + bx]', 'imul ax, bx'].entries()) {
+    writeFileSync(source, line + '\nret\n');
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-unary-' + index + '.s', source]);
+  }
   const origin = shellBinary(readFileSync(shell)).values.get('worker_text');
   assert.ok(origin > 255);
   writeFileSync(source, [
@@ -1967,6 +1981,14 @@ async function checkWideAssembler(serial) {
     }
     await command('/spool/mem-as', prompt);
     await command('echo $?', '\r\n111\r\n');
+    await command('as -o /spool/unary-as /spool/unary.s', 'as: wrote /spool/unary-as');
+    const unaryOutput = await command('uuencode /spool/unary-as UNARY.BIN', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(unaryOutput, 'UNARY.BIN').subarray(8), unary);
+    for (let index = 0; index < 4; index++) {
+      await command('as -o /spool/unary-as /spool/bad-unary-' + index + '.s', 'invalid instruction');
+    }
+    await command('/spool/unary-as', prompt);
+    await command('echo $?', '\r\n42\r\n');
     await command('as -o /spool/label-as /spool/labels.s', 'as: wrote /spool/label-as');
     const labelOutput = await command('uuencode /spool/label-as LABEL.BIN', '\r\nend\r\n');
     assert.deepEqual(decodeUu(labelOutput, 'LABEL.BIN').subarray(8), labels);
@@ -1996,6 +2018,7 @@ async function checkWideAssembler(serial) {
   console.log('Passed: the guest assembles a larger native executable byte-identically to NASM and rejects distant short jumps.');
   console.log('Passed: the native assembler matches NASM for register operands, immediate values, loop and int.');
   console.log('Passed: native memory operands match NASM, use a live stack frame, and reject invalid addresses.');
+  console.log('Passed: unary arithmetic matches NASM for byte and word operands and runs signed and unsigned multiply and divide.');
   console.log('Passed: native origins, absolute labels and displacements match NASM and read live worker data.');
   console.log('Passed: equ defines forward absolute constants, accepts them in origins and operands, and rejects duplicate names.');
   console.log('Passed: assembly writes an embedded quoted message using its computed length and matches NASM byte for byte.');

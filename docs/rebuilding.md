@@ -151,6 +151,8 @@ checks its serial output in DOSBox-X with the 286 CPU selected.
 The native assembler accepts `lgdt` and `lidt` with memory operands,
 `lmsw` with a word register, register moves to and from segment registers,
 and far jumps with a segment and offset.
+Use `not`, `neg`, `mul`, `imul`, `div`, and `idiv` with a single byte or
+word register or a sized memory operand such as `mul word [bp - 2]`.
 Use `bits 16` and `cpu 286` to declare the instruction mode. Conditional
 jumps, `loop`, `jcxz`, and `jmp short LABEL` require a target from
 128 bytes before to 127 bytes after the next instruction.

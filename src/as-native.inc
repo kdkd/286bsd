@@ -1091,6 +1091,61 @@ asm_native_shift:
     add al, dl
     jmp asm_word
 
+%macro asm_unary_handler 2
+asm_native_%1:
+    mov bp, %2
+    jmp asm_native_unary
+%endmacro
+asm_unary_handler not,  0x10
+asm_unary_handler neg,  0x18
+asm_unary_handler mul,  0x20
+asm_unary_handler imul, 0x28
+asm_unary_handler div,  0x30
+asm_unary_handler idiv, 0x38
+
+; BP holds the opcode extension and bit eight selects a word operand.
+asm_native_unary:
+    call asm_native_register
+    jc .memory
+    cmp ah, 1
+    ja asm_invalid
+    mov dl, al
+    or dl, 0xc0
+    xor al, al
+    add bp, ax
+    jmp .emit
+.memory:
+    mov bx, U(native_byte_size)
+    call asm_prefix
+    jnc .address
+    mov bx, U(native_word_size)
+    call asm_prefix
+    jc asm_invalid
+    add bp, 0x100
+.address:
+    call skip_spaces
+    cmp byte [si], '['
+    jne asm_invalid
+    call asm_native_memory
+    jc asm_invalid
+.emit:
+    call asm_end_line
+    jc asm_invalid
+    push ax
+    mov ax, bp
+    xchg al, ah
+    add al, 0xf6
+    or ah, dl
+    call asm_word
+    pop ax
+    jc asm_invalid
+    cmp dl, 0xc0
+    jae .done
+    jmp asm_memory_displacement
+.done:
+    clc
+    ret
+
 asm_io_width:
     call asm_native_register
     jc asm_invalid
@@ -1149,7 +1204,10 @@ asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_na
                     dw U(pattern_out), U(asm_native_out), U(native_incbin), U(asm_native_incbin)
                     dw U(native_shl), U(asm_native_shl), U(native_shr), U(asm_native_shr)
                     dw U(native_hlt), U(asm_native_hlt), U(native_bits), U(asm_native_bits)
-                    dw U(native_cpu), U(asm_native_cpu), U(native_include), U(asm_source_include), 0
+                    dw U(native_cpu), U(asm_native_cpu), U(native_include), U(asm_source_include)
+                    dw U(native_not), U(asm_native_not), U(native_neg), U(asm_native_neg)
+                    dw U(native_mul), U(asm_native_mul), U(native_imul), U(asm_native_imul)
+                    dw U(native_div), U(asm_native_div), U(native_idiv), U(asm_native_idiv), 0
 native_mov db "mov ",0
 native_add db "add ",0
 native_or db "or ",0
@@ -1179,6 +1237,14 @@ native_cpu db "cpu ",0
 native_include db "%include",0
 native_jcxz db "jcxz ",0
 native_short db "short ",0
+native_not db "not ",0
+native_neg db "neg ",0
+native_mul db "mul ",0
+native_imul db "imul ",0
+native_div db "div ",0
+native_idiv db "idiv ",0
+native_byte_size db "byte ",0
+native_word_size db "word ",0
 asm_condition_names dw 'o ','no','b ','ae','z ','nz','be','a ','s ','ns','p ','np','l ','ge','le','g '
                     dw 'c ','nc','e ','ne'
 asm_byte_names dw 'al','cl','dl','bl','ah','ch','dh','bh'
