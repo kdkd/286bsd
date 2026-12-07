@@ -72,13 +72,25 @@ shell_expand_text:
     mov byte [di], 0
     ret
 .parameter:
-    cmp byte [si], '?'
-    je .status
-    cmp byte [si], '#'
-    je .arg_count
-    mov bh, 0
+    xor bh, bh
     cmp byte [si], '{'
+    jne .special
+    inc si
+    inc bh
+.special:
+    mov al, [si]
+    cmp al, '?'
+    je .special_value
+    cmp al, '$'
+    je .special_value
+    cmp al, '!'
+    je .special_value
+    cmp al, '#'
     jne .name
+    test bh, bh
+    jz .special_value
+    cmp byte [si+1], '}'
+    je .special_value
     inc si
     inc bh
 .name:
@@ -104,6 +116,8 @@ shell_expand_text:
     cmp byte [si], '}'
     jne .modifier
     inc si
+    cmp bh, 2
+    je .length
 .value:
     push si
     push di
@@ -111,22 +125,54 @@ shell_expand_text:
     call shell_param_value
     jmp .copy
 .modifier:
+    cmp bh, 2
+    je .bad
     call shell_expand_modifier
     jc .bad
     jmp .next
-.status:
-    inc si
+.length:
     push si
     push di
     push dx
+    call shell_param_value
+    mov cx, si
+.length_byte:
+    lodsb
+    test al, al
+    jnz .length_byte
+    lea ax, [si-1]
+    sub ax, cx
+    jmp .count_value
+.special_value:
+    inc si
+    test bh, bh
+    jz .special_ready
+    cmp byte [si], '}'
+    jne .bad
+    inc si
+.special_ready:
+    push si
+    push di
+    push dx
+    cmp al, '$'
+    je .pid
+    cmp al, '!'
+    je .background
+    cmp al, '#'
+    je .arg_count
     mov ax, [U(last_status)]
-    call shell_number_value
-    jmp .copy
+    jmp .count_value
+.pid:
+    xor bx, bx
+    sys SYS_GETID
+    jmp .count_value
+.background:
+    mov si, U(empty_string)
+    mov ax, [U(last_background_pid)]
+    test ax, ax
+    jz .copy
+    jmp .count_value
 .arg_count:
-    inc si
-    push si
-    push di
-    push dx
     xor ax, ax
     cmp word [U(script_arg_bytes)], 0
     je .count_value

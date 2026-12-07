@@ -2151,6 +2151,30 @@ async function checkCmpPaths(command) {
   console.log('Passed: cmp opens quoted paths, reports the first differing byte and line or the shorter file, and supports silent status.');
 }
 
+async function checkShellParameters(serial) {
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    const process = await command('echo "shell=$$"', prompt);
+    const pid = process.match(/\r\nshell=([1-9][0-9]*)\r\n/)[1];
+    await command('echo "shell=${$} last=$!"', '\r\nshell=' + pid + ' last=\r\n');
+    await command('sh -c \'echo "$$ $#: ${#0} ${#1} ${#2} ${#3}"\' demo "two words" ""',
+      '\r\n' + pid + ' 2: 4 9 0 0\r\n');
+    await command('VALUE="a b c"', prompt);
+    await command('echo "${#VALUE} ${#MISSING} ${MISSING:-${#VALUE}} ${#}"', '\r\n5 0 5 0\r\n');
+    await command('false', prompt);
+    await command('echo "${?}"', '\r\n1\r\n');
+    const job = await command('sleep 1 &', 'started PID ');
+    const worker = job.match(/started PID ([1-9][0-9]*)/)[1];
+    assert.notEqual(worker, pid);
+    await command('echo "last=$! braced=${!}"', '\r\nlast=' + worker + ' braced=' + worker + '\r\n');
+    await command('wait $!', prompt);
+    await command('echo "last=$!"', '\r\nlast=' + worker + '\r\n');
+    await command('echo "${#VALUE:-bad}"', 'sh: invalid or long parameter expansion');
+    await command('echo $?', '\r\n2\r\n');
+  });
+  console.log('Passed: shell and background PIDs, braced special parameters, and lengths of variables and positional arguments.');
+}
+
 async function checkShellRead(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'read-input');
@@ -2352,6 +2376,7 @@ try {
     await checkUnexpand(serial);
     await checkUudecode(serial);
     await checkShellRead(serial);
+    await checkShellParameters(serial);
     await checkHistory(serial);
     await checkSpoolMtime(serial);
     const clean = readFileSync(disk);

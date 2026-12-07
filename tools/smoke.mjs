@@ -1974,6 +1974,12 @@ async function runTests() {
   await waitFor('pager quit', () => guest.terminal.endsWith('at286% '));
   if (cfBoot && splitShell) await checkPagerBack();
   if (cfBoot && splitShell) {
+    const pids = new Set();
+    for (const client of [guest, games, operator]) {
+      const identity = await command('echo "me=$$"', 'at286% ', client);
+      pids.add(identity.match(/\r\nme=([1-9][0-9]*)\r\n/)[1]);
+    }
+    assert.equal(pids.size, 3);
     await command('SHARED_NAME=guest-only', 'at286% ');
     await command('SHARED_NAME=operator-only', 'at286% ', operator);
     await command('echo "${SHARED_NAME}"', '\r\nguest-only\r\n');
@@ -1981,7 +1987,7 @@ async function runTests() {
     await command('echo "none=${SHARED_NAME}"', '\r\nnone=\r\n', games);
     await command('unset SHARED_NAME', 'at286% ');
     await command('unset SHARED_NAME', 'at286% ', operator);
-    console.log('Passed: shell variables stay private to simultaneous Telnet sessions.');
+    console.log('Passed: simultaneous Telnet shells have distinct PIDs and private variables.');
   }
   async function edit(line, expected, prompt = '* ') {
     guest.terminal = '';

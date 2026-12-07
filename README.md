@@ -1,4 +1,4 @@
-# 286BSD 2.29
+# 286BSD 2.30
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -435,6 +435,8 @@ using its current value, for example `PATH="$PATH:/spool/bin"`.
 `${NAME:-word}` supplies a default for an unset or empty variable, and
 `${NAME:+word}` supplies an alternate for a set, nonempty variable. Omit
 the colon to test only whether the variable is set. Defaults can nest.
+Use `${#NAME}` for a value's length, `$$` for the shell PID, and `$!`
+for the PID of the job it last started in the background.
 
 ```text
 CC=${CC:-cc}

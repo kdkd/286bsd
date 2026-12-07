@@ -678,6 +678,9 @@ foreground:
     ret
 
 announce_job:
+%ifdef CF_COMMAND_OVERLAYS
+    mov [U(last_background_pid)], bx
+%endif
     push bx
     say spin_started
     pop ax
@@ -1120,6 +1123,7 @@ home_exec_suffix db "/bin/",0
 exec_lookup_path equ man_path
 pipe_input_active db 0
 %ifdef CF_COMMAND_OVERLAYS
+last_background_pid dw 0
 exec_usage db "sh: malformed or oversized native arguments",13,10,0
 %else
 exec_usage db "sh: too many arguments or argument text too long",13,10,0
