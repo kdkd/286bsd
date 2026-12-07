@@ -57,3 +57,10 @@ overlay_script_shebang:
     ret
 
 script_interpreter db "/bin/sh"
+
+overlay_script_usage:
+    say script_usage_text
+    mov ax, 1
+    ret
+
+script_usage_text db "usage: sh [-x] FILE [ARG ...] | sh [-x] -c COMMAND",13,10,0

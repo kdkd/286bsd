@@ -1,23 +1,39 @@
+%define READ_TIMED 1
+%define READ_TOO_LONG 2
+%define READ_TICKS_PER_SECOND 100
+
 overlay_read:
     mov word [U(read_prompt)], 0
+    mov byte [U(read_flags)], 0
 .option:
-    cmp word [si], '-r'
-    je .raw
-    cmp word [si], '-p'
+    cmp byte [si], '-'
     jne .name
     cmp byte [si+2], ' '
     ja .usage
+    mov bl, [si+1]
     add si, 2
     call skip_spaces
+    cmp bl, 'r'
+    je .option
+    cmp bl, 't'
+    je .timeout
+    cmp bl, 'p'
+    jne .usage
     call shell_path_word
     jc .usage
     mov [U(read_prompt)], dx
     jmp .option
-.raw:
-    cmp byte [si+2], ' '
+.timeout:
+    call parse_line_count.number
+    jc .usage
+    test ax, ax
+    jz .usage
+    cmp ax, 32767/READ_TICKS_PER_SECOND
     ja .usage
-    add si, 2
-    call skip_spaces
+    mov bx, READ_TICKS_PER_SECOND
+    mul bx
+    mov [U(read_timer)], ax
+    or byte [U(read_flags)], READ_TIMED
     jmp .option
 .name:
     call shell_name
@@ -26,7 +42,6 @@ overlay_read:
     jnz .usage
     call shell_system_var
     jnc shell_readonly_var
-    mov byte [U(read_overflow)], 0
     mov di, U(var_value)
     mov si, [U(input_disk_path)]
     test si, si
@@ -86,7 +101,7 @@ read_chunk:
 read_terminal:
     mov si, [U(read_prompt)]
     test si, si
-    jz .key
+    jz .timer
     mov dx, si
     xor cx, cx
 .length:
@@ -97,12 +112,30 @@ read_terminal:
     jmp .length
 .prompt:
     call write_stderr_span
+.timer:
+    test byte [U(read_flags)], READ_TIMED
+    jz .key
+    sys SYS_TICKS
+    add [U(read_timer)], ax
 .key:
     sys SYS_READ
     test al, al
     jnz .received
+    test byte [U(read_flags)], READ_TIMED
+    jz .yield
+    sys SYS_TICKS
+    sub ax, [U(read_timer)]
+    jns .expired
+.yield:
     sys SYS_YIELD
     jmp .key
+.expired:
+    cmp word [U(read_prompt)], 0
+    je .timeout_status
+    call read_echo_newline
+.timeout_status:
+    mov ax, 1
+    ret
 .received:
     cmp al, 10
     jne .fresh
@@ -111,6 +144,7 @@ read_terminal:
     mov byte [U(after_cr)], 0
     jmp .key
 .fresh:
+    and byte [U(read_flags)], ~READ_TIMED
     mov byte [U(after_cr)], 0
     cmp al, 13
     je .cr
@@ -145,19 +179,20 @@ read_terminal:
 .cr:
     mov byte [U(after_cr)], 1
 .entered:
-    mov dx, U(newline)
-    mov cx, 2
-    call write_stderr_span
+    call read_echo_newline
     jmp read_complete
 .interrupt:
     mov dx, U(edit_interrupt)
     mov cx, 2
     call write_stderr_span
-    mov dx, U(newline)
-    mov cx, 2
-    call write_stderr_span
+    call read_echo_newline
     mov ax, 130
     ret
+
+read_echo_newline:
+    mov dx, U(newline)
+    mov cx, 2
+    jmp write_stderr_span
 
 read_save_byte:
     cmp di, U(var_value)+LINE_MAX
@@ -166,7 +201,7 @@ read_save_byte:
     clc
     ret
 .full:
-    mov byte [U(read_overflow)], 1
+    or byte [U(read_flags)], READ_TOO_LONG
     stc
     ret
 
@@ -176,8 +211,8 @@ read_eof:
 read_complete:
     xor ax, ax
 read_commit:
-    cmp byte [U(read_overflow)], 0
-    jne .full
+    test byte [U(read_flags)], READ_TOO_LONG
+    jnz .full
     push ax
 .trim:
     cmp di, U(var_value)
@@ -209,7 +244,8 @@ read_commit:
     ret
 
 read_prompt dw 0
-read_overflow db 0
+read_timer dw 0
+read_flags db 0
 read_erase db 8,' ',8
-read_usage db "usage: read [-r] [-p PROMPT] NAME",13,10,0
+read_usage db "usage: read [-r] [-p PROMPT] [-t SECONDS] NAME",13,10,0
 read_too_long db "read: line too long",13,10,0

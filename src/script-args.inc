@@ -147,13 +147,6 @@ set_usage db "usage in a script: set -- [ARG ...]",13,10,0
 script_shell_name db "sh",0
 script_arg_error db "sh: invalid arguments or more than nine script arguments",13,10,0
 script_arg_space db "sh: script arguments exceed available variable space",13,10,0
-script_usage_text db "usage: sh [-x] FILE [ARG ...] | sh [-x] -c COMMAND",13,10,0
-
-overlay_script_usage:
-    say script_usage_text
-    mov ax, 1
-    ret
-
 overlay_script_exit:
     mov byte [U(script_stop)], 1
     mov di, U(var_value)

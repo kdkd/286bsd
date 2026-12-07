@@ -2116,6 +2116,19 @@ async function checkShellRead(serial) {
     guest.stdin.write('\x03');
     await expect(prompt);
     await command('echo "$? [$R]"', '\r\n130 [alpha beta]\r\n');
+    await command('read -t 328 R', 'usage: read');
+    await command('echo "$? [$R]"', '\r\n2 [alpha beta]\r\n');
+    const before = performance.now();
+    await command('read -t 1 -p "Wait? " R', '\r\nWait? \r\n');
+    assert.ok(performance.now() - before >= 700, 'read timed out before its deadline');
+    await command('echo "$? [$R]"', '\r\n1 [alpha beta]\r\n');
+    await command('read -t 1 -p "Start? " R', '\r\nStart? ', false);
+    guest.stdin.write('b');
+    await expect('\r\nStart? b', false);
+    await pause(1200);
+    guest.stdin.write('eyond\r');
+    await expect(prompt);
+    await command('echo "$? [$R]"', '\r\n0 [beyond]\r\n');
     await command('read -p "EOF? " R', '\r\nEOF? ', false);
     guest.stdin.write('\x04');
     await expect(prompt);
@@ -2123,6 +2136,7 @@ async function checkShellRead(serial) {
   });
   writeFileSync(disk, clean);
   console.log('Passed: read stores a line from CF, pipes, or the console and handles EOF, line limits, and terminal interrupts.');
+  console.log('Passed: read -t bounds the initial wait for terminal input and leaves the variable unchanged on timeout.');
 }
 
 async function checkHistory(serial) {

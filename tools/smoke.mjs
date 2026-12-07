@@ -2398,8 +2398,10 @@ async function runTests() {
     tcp(guest, 24, Buffer.from('  from Telnet  \r\n'));
     await waitFor('read line over Telnet', () => guest.terminal.endsWith('at286% '));
     await command('echo "$? [$ANSWER]"', '\r\n0 [from Telnet]\r\n');
+    await command('read -t 1 -p "Wait? " ANSWER', '\r\nWait? \r\nat286% ');
+    await command('echo "$? [$ANSWER]"', '\r\n1 [from Telnet]\r\n');
     await command('unset ANSWER', 'at286% ');
-    console.log('Passed: read presents a prompt and stores a line received over Telnet.');
+    console.log('Passed: read accepts Telnet input and preserves a variable when the terminal times out.');
     await command('write /spool/loop.sh echo loop-ready', 'at286% ');
     await command('append /spool/loop.sh while true; do', 'at286% ');
     await command('append /spool/loop.sh true', 'at286% ');
@@ -2425,6 +2427,8 @@ async function runTests() {
   await command('cat notes', 'No such file');
   await command('false', 'at286% ');
   await command('echo $?', '\r\n1\r\n');
+  await command(': unused', 'at286% ');
+  await command('echo $?', '\r\n0\r\n');
   await command('true', 'at286% ');
   await command('echo $?', '\r\n0\r\n');
   await command('spin', 'started PID 6');

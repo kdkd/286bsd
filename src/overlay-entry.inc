@@ -89,7 +89,7 @@ overlay_command make_declared_phony, 4, overlay_make_declared_phony
 overlay_command make_load_manifest, 2, overlay_make_load_manifest
 overlay_command script_store_args, 5, overlay_script_args
 overlay_command script_check_shebang, 2, overlay_script_shebang
-overlay_command script_print_usage, 5, overlay_script_usage
+overlay_command script_print_usage, 2, overlay_script_usage
 overlay_command script_exit_status, 5, overlay_script_exit
 %ifdef CF_NATIVE_SOCKETS
 overlay_command cmd_ifconfig, 3, overlay_ifconfig
