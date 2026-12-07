@@ -617,6 +617,11 @@ asm_native_pair:
     call skip_spaces
     cmp byte [si], '['
     je asm_native_memory_left
+    mov ax, [si]
+    cmp ax, 'by'
+    je .sized_left
+    cmp ax, 'wo'
+    je .sized_left
     call asm_native_register
     jc asm_invalid
     push ax
@@ -763,6 +768,80 @@ asm_native_pair:
     test dh, dh
     jnz asm_word
     jmp asm_byte
+.sized_left:
+    call asm_native_sized_memory
+    jc asm_invalid
+    jmp asm_native_sized_left
+
+; BP holds operand width in the high byte and the opcode in the low byte.
+asm_native_sized_left:
+    push ax
+    push dx
+    call asm_io_comma
+    jc .bad
+    call asm_native_register
+    jc .literal
+    mov cx, ax
+    mov bx, bp
+    cmp ch, bh
+    jne .bad
+    and bp, 0xff
+    pop dx
+    pop ax
+    jmp asm_native_memory_emit
+.literal:
+    test bp, 0x100
+    jz .value
+    mov bx, U(native_strict)
+    call asm_prefix
+    call skip_spaces
+    mov bx, U(native_word_size)
+    call asm_prefix
+.value:
+    call asm_signed_value
+    jc .bad
+    call asm_end_line
+    jc .bad
+    pop dx
+    pop cx                     ; address displacement
+    mov bx, bp
+    cmp bl, 0x86
+    je asm_invalid             ; XCHG needs a register or another operand form.
+    mov dh, 0x80
+    cmp bl, 0x88
+    jne .width
+    xor bl, bl                 ; MOV uses opcode extension zero.
+    mov dh, 0xc6
+.width:
+    test bh, bh
+    jnz .word
+    cmp ax, 255
+    jbe .emit
+    cmp ax, -128
+    jb asm_invalid
+    jmp .emit
+.word:
+    inc dh
+.emit:
+    push ax
+    mov al, dh
+    mov ah, dl
+    or ah, bl
+    call asm_word
+    jc .bad_value
+    mov ax, cx
+    call asm_memory_displacement
+    pop ax
+    jc asm_invalid
+    test bh, bh
+    jnz asm_word
+    jmp asm_byte
+.bad_value:
+    pop ax
+    jmp asm_invalid
+.bad:
+    add sp, 4
+    jmp asm_invalid
 
 asm_native_memory_left:
     call asm_native_memory

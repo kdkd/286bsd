@@ -21,6 +21,7 @@ org 0x100
     adc dx, bx
     mov [gdtptr+2], ax
     mov [gdtptr+4], dx
+    mov word [cs:gdtptr], GDT_BYTES - 1
     lgdt [gdtptr]
     mov ax, 1
     lmsw ax
@@ -95,7 +96,7 @@ gdt_data:
     db 0x0b, 0x92, 0, 0
 GDT_BYTES equ $ - gdt
 gdtptr:
-    dw GDT_BYTES - 1, 0, 0
+    dw 0, 0, 0
 message:
     db "286BSD guest-built DOS protected mode", 0
     times 64 db 0

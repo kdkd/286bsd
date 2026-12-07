@@ -119,6 +119,8 @@ reads source files a block at a time and accepts 3,072 bytes of code,
 paired with memory addresses such as `[0x1000]`, `[bp-2]`, and
 `[bx+si+16]`. The register selects byte or word access.
 Use `[es:bx+si]` or `[cs:table]` to override the default segment.
+Write `mov byte [si], 1` or `add word [bp-2], 42` for an immediate
+with a memory destination. The word form emits a full 16-bit immediate.
 Immediate operands, absolute memory operands, and `db` and `dw` data
 can refer to labels with a numeric displacement, such as `[table+2]`.
 Use `org` before emitting code or data to specify the base address for

@@ -2258,6 +2258,7 @@ async function checkWideAssembler(serial) {
   writeFileSync(disk, clean);
   writeFileSync(source, [
     'bits 16', 'cpu 286', 'push bp', 'mov bp, sp', 'push strict word 42',
+    'mov word [ss:bp - 2], 40', 'add word [bp - 2], strict word 2',
     'push word [bp - 2]', 'pop cx', 'push byte -128', 'pop dx',
     'mov bx, 0xff80', 'cmp dx, bx', 'jne failed', 'xchg cx, dx', 'cmp cx, bx', 'jne failed',
     'mov ax, 97', 'xchg ax, dx', 'push dx', 'pop word [bp - 2]', 'xchg [bp - 2], ax',
@@ -2416,6 +2417,11 @@ async function checkRawAssembler(serial) {
     'mov ax, [es:0x3456]', 'mov [cs:0x3456], ax', 'mov cx, [ss : bp-2]',
     'xor [ds:bx+di], bl', 'test word [es:si], 0x100',
     'lmsw [ds:bp+128]', 'imul dx, [ss:bp+2], byte -4', 'str [cs:0x4567]',
+    'mov byte [es:0x4321], -1', 'mov word [bp-2], 0x1234', 'mov byte [bx], al',
+    'add byte [di], 250', 'or word [es:bx+si], strict word 0x3210',
+    'adc word [si], strict word 3', 'sbb byte [bp+8], -5', 'and byte [bx], 0x0f',
+    'sub word [bp+di-129], strict word 0x0f00', 'xor word [bx], strict word 0xffff',
+    'cmp word [ss:bp], strict word 7',
     'or bx, ax', 'adc al, bl', 'sbb bx, [bp]', 'in ax, dx', 'out dx, ax',
     'shl ax, 4', 'shr dx, 12', 'shl bl, 1', 'shr bx, 1', 'shl bh, cl', 'shr di, cl',
     'shl al, 4', 'hlt', 'jump_value equ 7', 'db jump_value', 'backward:',
@@ -2435,6 +2441,7 @@ async function checkRawAssembler(serial) {
     'sgdt ax', 'smsw al', 'lldt byte [si]', 'verr ds', 'lar ax, bl', 'lsl [bp], ax',
     'align 0', 'align 6', 'org 0x101\nalign 8', 'align 8, db 256', 'alignb 8, db 0',
     'mov ax, [fs:si]', 'mov ax, [es:]', 'mov ax, [ss:es:di]',
+    'mov byte [si], 256', 'add byte [si], -129', 'cmp word [bp], al', 'xchg byte [si], 3',
     'jmp short distant\ntimes 128 db 0\ndistant:'];
   for (const [index, instruction] of badOpcodes.entries()) {
     writeFileSync(source, instruction + '\nret\n');
