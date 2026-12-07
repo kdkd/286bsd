@@ -3008,6 +3008,8 @@ async function checkAssemblerMacros(serial) {
       '%macro emit_pair 2', 'db %1, %2, %0', '%endmacro',
       '%macro wrap_value 1', 'emit_pair "%1", %1', '%endmacro',
       'emit_pair "a,b", 0x25', 'wrap_value 0x39',
+      '%macro emit_jump 1', 'jmp short %%done', 'db %1', '%%done:', '%endmacro',
+      'outside:', 'emit_jump 7', 'emit_jump 8', '.loop:', 'dw .loop, outside.loop',
       'dw 0x5aad', '',
     ].join('\n')],
     ['macro.inc', [
@@ -3044,7 +3046,7 @@ async function checkAssemblerMacros(serial) {
     assert.deepEqual(decodeUu(image, 'MACROS'), readFileSync(expected));
   });
   writeFileSync(disk, clean);
-  console.log('Passed: assembler macros match NASM with positional arguments, nested calls, includes and repeats.');
+  console.log('Passed: assembler macros match NASM with positional arguments, local labels, nested calls, includes and repeats.');
 }
 
 async function checkAssemblerMath(serial) {

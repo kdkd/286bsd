@@ -223,7 +223,9 @@ one, or two arguments. Invoke it by writing `NAME` followed by any
 comma-separated arguments. Use `%1` and `%2` in the body and `%0` for
 the count. Quoted text preserves commas and percent signs. The assembler
 supports six definitions, including macros read from included source.
-Calls can nest and share the eight reader frames with includes.
+Calls can nest and share the eight reader frames with includes. Use
+`%%label` for a label local to each invocation. Macro-local names can
+contain up to eight characters after the percent signs.
 
 ```text
 srcmount

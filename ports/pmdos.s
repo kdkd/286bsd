@@ -4,6 +4,23 @@ org 0x100
 %ifndef PM_ATTR
 %define PM_ATTR 0x1f
 %endif
+
+%macro serial_put 0
+    mov bl, al
+    mov dx, 0x3fd
+    mov cx, 8192
+%%wait:
+    in al, dx
+    and al, 0x20
+    jnz %%ready
+    loop %%wait
+    jz display
+%%ready:
+    mov dl, 0xf8
+    mov al, bl
+    out dx, al
+%endmacro
+
     cli
     mov al, 0x80
     out 0x70, al              ; Mask NMI until the next reset.
@@ -65,19 +82,7 @@ display:
     cmp al, 0
     jz hold
     stosw
-    mov bl, al
-    mov dx, 0x3fd
-    mov cx, 8192
-serial_wait:
-    in al, dx
-    and al, 0x20
-    jnz serial_ready
-    loop serial_wait
-    jz display
-serial_ready:
-    mov dl, 0xf8
-    mov al, bl
-    out dx, al
+    serial_put
     jnz display
 hold:
     hlt

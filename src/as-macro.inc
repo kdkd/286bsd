@@ -8,7 +8,8 @@
 %define ASM_MACRO_CALL_ARITY 5
 %define ASM_MACRO_CALL_REPEAT 6
 %define ASM_MACRO_CALL_ARG2 8
-%define ASM_MACRO_CALL_ARGS 10
+%define ASM_MACRO_CALL_ID 10
+%define ASM_MACRO_CALL_ARGS 12
 %define ASM_MACRO_CALL_BYTES (ASM_MACRO_CALL_ARGS+ASM_LINE_BYTES)
 
 ; Record the reader position after the opening line. Scan past the
@@ -110,6 +111,10 @@ asm_macro_call:
     mov [bx+ASM_MACRO_CALL_REPEAT], ax
     call asm_macro_bind
     jc .done
+    inc word [U(asm_macro_serial)]
+    jz asm_invalid
+    mov ax, [U(asm_macro_serial)]
+    mov [bx+ASM_MACRO_CALL_ID], ax
     add word [U(asm_macro_top)], ASM_MACRO_CALL_BYTES
     lea si, [di+ASM_MACRO_FRAME]
     mov di, [U(asm_source_frame)]
@@ -232,6 +237,8 @@ asm_macro_expand:
     jmp .copy
 .percent:
     mov al, [si]
+    cmp al, '%'
+    je .local
     sub al, '0'
     cmp al, 9
     ja .plain_percent
@@ -267,6 +274,36 @@ asm_macro_expand:
 .plain_percent:
     mov al, '%'
     jmp .copy
+.local:
+    inc si
+    mov al, [si]
+    call cc_id_char
+    jc asm_invalid
+    ; The double-dot prefix leaves the caller's local label scope intact.
+    mov al, '.'
+    call .put
+    jc .done
+    call .put
+    jc .done
+    mov al, 'm'
+    call .put
+    jc .done
+    mov dx, [bx+ASM_MACRO_CALL_ID]
+    mov cx, 4
+.digit:
+    rol dx, 4
+    mov al, dl
+    and al, 15
+    add al, '0'
+    cmp al, '9'
+    jbe .hex_digit
+    add al, 'a'-'9'-1
+.hex_digit:
+    call .put
+    jc .done
+    loop .digit
+    xor dx, dx
+    jmp .next
 .finish:
     stosb
     mov si, U(asm_macro_line)
@@ -275,6 +312,7 @@ asm_macro_expand:
     mov si, U(asm_line)
 .plain:
     clc
+.done:
     ret
 .put:
     cmp di, U(asm_macro_line)+ASM_LINE_BYTES-1
@@ -321,6 +359,7 @@ asm_macro_unclosed db "as: unclosed %macro",13,10,0
 asm_macro_count db 0
 asm_macro_definition dw 0
 asm_macro_top dw 0
+asm_macro_serial dw 0
 asm_macro_calls times ASM_SOURCE_INCLUDES*ASM_MACRO_CALL_BYTES db 0
 asm_macros times ASM_MACRO_LIMIT*ASM_MACRO_BYTES db 0
 asm_macro_line times ASM_LINE_BYTES db 0
