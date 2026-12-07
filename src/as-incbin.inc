@@ -9,27 +9,8 @@ asm_native_incbin:
     cmp byte [si], 0
     jne asm_invalid
     mov si, dx
-    call resolve_path
+    call asm_source_find_include
     jc asm_invalid
-    call stream_open
-    jnc .stream
-    mov si, U(path_buf)
-    call lookup_ram
-    jc asm_invalid
-    cmp byte [di+FILE_KIND], FS_DIR
-    je asm_invalid
-    mov cx, [di+FILE_LENGTH]
-    lea si, [di+FILE_DATA]
-    call asm_include_extent
-    jc .return
-    cmp byte [U(asm_pass)], 1
-    je .return
-    jmp asm_include_copy
-.return:
-    ret
-.stream:
-    test dx, dx
-    jnz asm_invalid
     call asm_include_extent
     jc .return
     cmp byte [U(asm_pass)], 1
@@ -48,6 +29,7 @@ asm_native_incbin:
     cmp word [U(asm_include_left)], 0
     jne .read
     clc
+.return:
     ret
 .invalid:
     jmp asm_invalid

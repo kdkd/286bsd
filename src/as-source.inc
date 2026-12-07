@@ -42,8 +42,8 @@ asm_source_open:
     je .bad
     lea ax, [di+FILE_DATA]
     mov [U(src_handle)], ax
-    mov ax, [di+FILE_LENGTH]
-    mov [U(src_offset)], ax
+    mov cx, [di+FILE_LENGTH]
+    mov [U(src_offset)], cx
     mov word [U(stream_read)], U(asm_source_ram)
     clc
     ret

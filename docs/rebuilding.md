@@ -186,12 +186,11 @@ a memory operand. [NASM instruction reference](https://www.nasm.us/doc/nasmaf.ht
 Use `bits 16` and `cpu 286` to declare the instruction mode. Conditional
 jumps, `loop`, `jcxz`, and `jmp short LABEL` require a target from
 128 bytes before to 127 bytes after the next instruction.
-Use `incbin "FILE"` to insert bytes from a disk or RAM file. Paths are
-relative to the current directory. An assembly can include up to eight
-files within the overall output limit.
-Use `%include "FILE"` to assemble source from a separate file, also
-relative to the current directory. Pass up to four `-I DIR` or `-IDIR`
-options to search additional directories in order. The assembler follows
+Use `incbin "FILE"` to insert bytes from a disk or RAM file and
+`%include "FILE"` to assemble source from a separate file. Both search
+the current directory first. Pass up to four `-I DIR` or `-IDIR` options
+to search additional directories in order. An assembly can insert up to
+eight binary files within the overall output limit. The assembler follows
 up to eight includes during each pass. Source files may use the full file size
 supported by RAM, the spool, or the source volume. The assembler
 accepts files up to 65,535 bytes from the DOS partition.

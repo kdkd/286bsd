@@ -2710,7 +2710,7 @@ async function checkAssemblerSourceIncludes(serial) {
     ['missing-include.s', '%include "not-present.inc"\nret\n'],
     ['cycle.inc', '%include "cycle.inc"\n'],
     ['many-includes.s', '%include "short.inc"\n'.repeat(9) + 'ret\n'],
-    ['include-path.s', '%include "value.inc"\nmov ax, STATUS\nadd ax, OFFSET\nret\n'],
+    ['include-path.s', '%include "value.inc"\nmov ax, STATUS\nadd ax, OFFSET\nret\nincbin "value.dat"\n'],
   ];
   for (const [name, content] of sources) {
     const path = join(scratch, name);
@@ -2734,12 +2734,18 @@ async function checkAssemblerSourceIncludes(serial) {
     await command('mkdir -p "lib first" lib2', prompt);
     await command(`echo 'STATUS equ 44' > 'lib first/value.inc'`, prompt);
     await command(`echo 'STATUS equ 20' > lib2/value.inc`, prompt);
+    await command(`echo -n one > 'lib first/value.dat'`, prompt);
+    await command('echo -n two > lib2/value.dat', prompt);
     await command('as -Ilost -I "lib first/" -DOFFSET=9 -Ilib2 -o search include-path.s', 'as: wrote search');
     await command('./search', prompt);
     await command('echo $?', '\r\n53\r\n');
+    const first = await command('uuencode search SEARCH', '\r\nend\r\n');
+    assert.equal(decodeUu(first, 'SEARCH').subarray(-3).toString(), 'one');
     await command('as -DOFFSET=2 -Ilib2 -I"lib first" -o search include-path.s', 'as: wrote search');
     await command('./search', prompt);
     await command('echo $?', '\r\n22\r\n');
+    const second = await command('uuencode search SEARCH', '\r\nend\r\n');
+    assert.equal(decodeUu(second, 'SEARCH').subarray(-3).toString(), 'two');
     await command('as -DOFFSET=1 -o search include-path.s', 'as: invalid include or include limit reached');
     await command('as -Ione -Itwo -Ithree -Ifour -Ifive -o search include-path.s', 'usage: as');
     await command('write value.inc STATUS equ 100', prompt);
@@ -2749,7 +2755,7 @@ async function checkAssemblerSourceIncludes(serial) {
   });
   writeFileSync(disk, clean);
   console.log('Passed: %include assembles a 16 KiB nested source, resumes split lines, and preserves the target on missing or cyclic input.');
-  console.log('Passed: as -I searches quoted paths in order, gives the working directory precedence, and resets on each command.');
+  console.log('Passed: as -I finds source and binary includes in quoted paths, gives the working directory precedence, and resets on each command.');
 }
 
 async function checkAssemblerConditionals(serial) {
