@@ -489,8 +489,62 @@ tr_expand:
     %define cut_number decimal_argument
 %endif
 cmd_cut:
+%ifdef CF_COMMAND_OVERLAYS
+    mov word [U(cut_mode)], 0
+    mov byte [U(cut_delimiter)], 9
+.option:
+    cmp byte [si], '-'
+    jne .input
+    cmp byte [si+1], 0
+    je .input
+    mov ax, [si]
+    cmp ax, '--'
+    je .end_options
+    cmp ax, '-s'
+    je .suppress
+    cmp ax, '-d'
+    je .delimiter
+    cmp ax, '-f'
+    je .range_option
+    cmp ax, '-c'
+    jne .usage
+.range_option:
+    cmp byte [U(cut_mode)], 0
+    jne .usage
+    mov [U(cut_mode)], ah
+    jmp .argument
+.end_options:
+    cmp byte [si+2], ' '
+    ja .usage
+    add si, 2
+    call skip_spaces
+    jmp .input
+.suppress:
+    cmp byte [si+2], ' '
+    ja .usage
+    or byte [U(cut_flags)], 1
+    add si, 2
+    call skip_spaces
+    jmp .option
+.delimiter:
+    add si, 2
+    call skip_spaces
+    call shell_path_word
+    jc .usage
+    mov bx, dx
+    mov ax, [bx]
+    test al, al
+    jz .usage
+    test ah, ah
+    jnz .usage
+    mov [U(cut_delimiter)], al
+    or byte [U(cut_flags)], 2
+    jmp .option
+.argument:
+%else
     cmp word [si], 0x632d
     jne .usage
+%endif
     add si, 2
     call skip_spaces
     call split_argument
@@ -534,6 +588,23 @@ cmd_cut:
     mov si, [U(text_input_path)]
     call skip_spaces
 %ifdef CF_COMMAND_OVERLAYS
+    jmp .option
+.input:
+    cmp byte [si], 39
+    je .quoted_input
+    cmp byte [si], '"'
+    jne .start_input
+.quoted_input:
+    call shell_path_word
+    jc .usage
+    cmp byte [si], 0
+    jne .usage
+    mov si, dx
+.start_input:
+    cmp byte [U(cut_mode)], 'f'
+    je cut_field_input
+    cmp word [U(cut_mode)], 'c'
+    jne .usage
     call filter_stream
     jnc .stream
 %endif
@@ -619,6 +690,78 @@ cmd_cut:
 .skip:
     ret
 
+cut_field_input:
+    mov word [U(filter_line_handler)], U(cut_field_line)
+    mov word [U(filter_line_limit_msg)], U(cut_field_limit)
+    call disk_input_operand
+    jmp filter_read_lines
+
+; SI and CX span one input line, including its terminator when present.
+cut_field_line:
+    mov dx, si
+    mov bx, si
+    add bx, cx
+    jcxz .plain
+    cmp byte [bx-1], 10
+    jne .scan
+    dec bx
+    cmp bx, si
+    je .plain
+    cmp byte [bx-1], 13
+    jne .scan
+    dec bx
+.scan:
+    mov di, si
+    mov cx, bx
+    sub cx, di
+    jz .plain
+    mov al, [U(cut_delimiter)]
+    repne scasb
+    jne .plain
+    mov cx, [U(cut_first)]
+    jcxz .start
+.first:
+    mov si, di
+    dec cx
+    jz .start
+    push cx
+    mov cx, bx
+    sub cx, di
+    jz .missing
+    repne scasb
+    jne .missing
+    pop cx
+    jmp .first
+.missing:
+    pop cx
+    jmp .newline
+.start:
+    mov dx, si
+    mov di, si
+    mov si, [U(cut_length)]
+.last:
+    mov cx, bx
+    sub cx, di
+    jz .span
+    repne scasb
+    jne .span
+    dec si
+    jnz .last
+    lea bx, [di-1]
+    jmp .span
+.plain:
+    test byte [U(cut_flags)], 1
+    jnz .done
+.span:
+    mov cx, bx
+    sub cx, dx
+    call write_span
+.newline:
+    say newline
+.done:
+    clc
+    ret
+
 ; Try the disk reader while retaining the operand for buffered fallback.
 filter_stream:
     call disk_input_operand
@@ -641,7 +784,11 @@ filter_stream:
 sort_limit db "sort: more than 96 input lines",13,10,0
 sed_usage db "usage: sed s/OLD/NEW/[g] [FILE]",13,10,0
 tr_usage db "usage: tr SET1 SET2 [FILE]",13,10,0
-cut_usage db "usage: cut -c FIRST[-LAST] [FILE]",13,10,0
+cut_usage db "usage: cut -c FIRST[-LAST] [FILE]",13,10
+%ifdef CF_COMMAND_OVERLAYS
+          db "       cut [-s] [-d DELIM] -f FIRST[-LAST] [FILE]",13,10
+%endif
+          db 0
 last_line dw 0
 last_line_size dw 0
 uniq_count dw 0
@@ -669,5 +816,11 @@ replace_streaming db 0
 replace_carry dw 0
 cut_column dw 0
 cut_cr db 0
+cut_mode db 0
+cut_flags db 0
+cut_delimiter db 9
+%assign cut_field_max CC_SOURCE_MAX+1
+%defstr cut_field_max_text cut_field_max
+cut_field_limit db "cut: field input line exceeds ",cut_field_max_text," bytes",13,10,0
 %endif
 %undef cut_number

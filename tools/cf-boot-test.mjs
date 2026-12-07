@@ -2501,6 +2501,26 @@ async function checkNativeXargs(serial) {
   console.log('Passed: xargs batches quoted and NUL-delimited input from find, searches PATH, and keeps stdin private from children.');
 }
 
+async function checkCutFields(serial) {
+  const clean = readFileSync(disk);
+  for (const [name, data] of [['field input', 'a:b:c\r\nunbroken\r\n:a::d\r\nlast:end'], ['tab-fields', 'first\tlast\r\n']]) {
+    const input = join(scratch, name);
+    writeFileSync(input, data);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, input]);
+  }
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command(`cut -d ':' -f 2 "/spool/field input"`, '\r\nb\r\nunbroken\r\na\r\nend\r\n');
+    await command(`cat < "/spool/field input" | cut -f2-3 -d: -s`, '\r\nb:c\r\na:\r\nend\r\n');
+    await command(`cut -s -d: -f4 < "/spool/field input"`, '\r\n\r\nd\r\n\r\n');
+    await command('cut -f2 /spool/tab-fields', '\r\nlast\r\n');
+    await command('cut -s -c1 /spool/tab-fields', 'usage: cut');
+    await command('echo $?', '\r\n1\r\n');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: cut selects fields and ranges from quoted files and pipes, preserves empty fields, and handles undelimited lines.');
+}
+
 async function checkWcOptions(command) {
   await command('echo alpha beta > "/spool/wc one"', prompt);
   await command('echo solo > /spool/wc-two', prompt);
@@ -2789,6 +2809,7 @@ try {
     await checkNativePrintfCommand(serial);
     await checkNativeSplit(serial);
     await checkNativeXargs(serial);
+    await checkCutFields(serial);
     await checkShellRead(serial);
     await checkShellParameters(serial);
     await checkHistory(serial);

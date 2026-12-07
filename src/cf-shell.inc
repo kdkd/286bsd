@@ -90,7 +90,7 @@ cf_shell_magic_end:
 %if shell_assembler_overlay_lba != CF_SHELL_AT_AS_LBA || CF_SHELL_AT_AS_LBA < CF_MOVE_LBA+3 || shell_assembler_overlay_lba+shell_assembler_overlay_sectors > CF_ROOT_LBA
     %error Invalid AT assembler overlay extent
 %endif
-%if shell_cc_library_overlay_lba != CF_SHELL_AT_CC_LIBRARY_LBA || shell_cc_library_overlay_lba < shell_admin_overlay_lba+shell_admin_overlay_sectors || shell_cc_library_overlay_lba+shell_cc_library_overlay_sectors > CF_SHELL_END
+%if shell_cc_library_overlay_lba != CF_SHELL_AT_CC_LIBRARY_LBA || CF_SHELL_AT_CC_LIBRARY_LBA <= (PROC_COUNT-TTY_COUNT)*SWAP_SECTORS || shell_cc_library_overlay_lba+shell_cc_library_overlay_sectors > CF_BOOT_LBA
     %error Invalid AT compiler library overlay extent
 %endif
 %else

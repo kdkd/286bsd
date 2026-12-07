@@ -21,7 +21,8 @@ const relocatedAtLanguageLbas = [shellAtExtraLba, 627];
 const oldShellAtExtraLba = 625;
 const atAssemblerLba = define('CF_SHELL_AT_AS_LBA');
 const atLibraryLba = define('CF_SHELL_AT_CC_LIBRARY_LBA');
-const oldAtLibraryLbas = [892, 894];
+const previousAtLibraryLba = 766;
+const oldAtLibraryLbas = [previousAtLibraryLba, 892, 894];
 const netEditorLba = define('CF_SHELL_NET_EDIT_LBA');
 const netAssemblerLba = define('CF_SHELL_NET_AS_LBA');
 export const shellLba = define('CF_SHELL_LBA');
@@ -65,7 +66,7 @@ if ((groupFiles + 1) * recordBytes !== sectorBytes ||
     shellExtraLba < bootLba + 1 + bootMax || shellExtraLba >= shellLba ||
     shellAtExtraLba < bootLba + 1 + bootMax || shellAtExtraLba >= shellLba ||
     atAssemblerLba < moveLba + 3 || atAssemblerLba >= rootLba ||
-    atLibraryLba < shellLba || atLibraryLba >= shellEnd ||
+    atLibraryLba >= bootLba ||
     spoolLba + groupSectors > legacySectors ||
     spoolLba + groupCount * groupSectors > volumeSectors ||
     spoolLba + wideGroupCount * groupSectors > wideVolumeSectors ||
@@ -159,7 +160,7 @@ export function shellBinary(image) {
       throw new Error('Invalid AT compiler library extent');
     }
     const assemblerStart = libraryExtra === undefined ? netAssemblerLba : atAssemblerLba;
-    const assemblerEnd = libraryExtra === atLibraryLba ? rootLba : libraryExtra ?? shellExtraLba;
+    const assemblerEnd = [atLibraryLba, previousAtLibraryLba].includes(libraryExtra) ? rootLba : libraryExtra ?? shellExtraLba;
     const assemblerLayout = libraryExtra === undefined ? [shellExtraLba] : relocatedAtLanguageLbas;
     if ((assemblerExtra !== undefined || libraryExtra !== undefined) &&
         (assemblerExtra !== assemblerStart || !assemblerLayout.includes(extra) || !labels.includes('shell_assembler_overlay'))) {
@@ -187,7 +188,8 @@ export function shellBinary(image) {
         if (lba + count > assemblerEnd) throw new Error('Invalid relocated assembler extent');
       } else if (label === 'shell_cc_library_overlay' && libraryExtra !== undefined) {
         lba = libraryExtra;
-        if (lba === atLibraryLba ? lba < diskEnd || lba + count > shellEnd : lba + count > rootLba) {
+        const limit = lba === atLibraryLba ? bootLba : lba === previousAtLibraryLba ? shellEnd : rootLba;
+        if (lba + count > limit || (lba === previousAtLibraryLba && lba < diskEnd)) {
           throw new Error('Invalid AT compiler library extent');
         }
       } else if (relocated) {

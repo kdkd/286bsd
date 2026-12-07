@@ -1,4 +1,4 @@
-# 286BSD 2.46
+# 286BSD 2.47
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -335,7 +335,9 @@ use up to 64 matcher states, 12 bracket classes, and eight nested groups.
 Counted repetitions, backreferences, and named character classes are
 unsupported. [Extended regular expressions](https://man7.org/linux/man-pages/man7/regex.7.html)
 `sed` supports `s/old/new/[g]`. On the disk-loaded shell, `cut -c FIRST[-LAST]`
-accepts column numbers through 65,535.
+accepts column numbers through 65,535. Use `cut -d ':' -f 2-3` to select
+fields separated by colons. Field mode uses tabs by default and accepts
+`-s` to skip lines without a delimiter.
 The AT CF and disk-loaded shell builds can compare large disk files with
 `cmp`. The disk-loaded shell reports the first differing byte and line
 or names the shorter file. Quote names containing spaces and use `-` for
@@ -1012,10 +1014,10 @@ administration tools share one area. Each group is read and verified when invoke
 clears that area on return. A damaged group reports an error and leaves
 the shell usable.
 Both images store the language group before the main shell template. On
-the AT it follows virtual-console swap, and the assembler and compiler
-library sit between the move journal and the root filesystem. On the
-server the assembler precedes the language group and the compiler library
-follows it.
+the AT it follows virtual-console swap. The assembler sits between the
+move journal and the root filesystem, and the compiler library sits just
+before the boot kernel. On the server the assembler precedes the language
+group and the compiler library follows it.
 The command overlays share a window with up to 12,288 bytes on the server
 and 11,776 bytes on the AT. The compiler
 loads library support into its read buffer as needed while building a program.

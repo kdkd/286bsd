@@ -460,6 +460,8 @@ try {
         await command('sed s/old/new/g < edits.txt', '\r\n' + editText.replaceAll('old', 'new'));
         await command('sed s/old/new/ < edits.txt', '\r\nnew ' + 'x'.repeat(507) + 'old old\r\nnew old\r\n');
         await command('cut -c 1-7 < cuts.txt', '\r\nxxxxxxx\r\nleft\rri\r\n\r\nend\r\n');
+        await command('cut -d r -s -f 2 < cuts.txt', '\r\night\r\n');
+        await command('cut -f1 ../big.bin', 'cut: field input line exceeds 5632 bytes');
         const cutCommand = 'cut -c 65534-65535 < ../big.bin';
         const columns = large.subarray(65533, 65535).toString('latin1');
         assert.equal(await command(cutCommand, '\r\n' + columns + '\r\n'), cutCommand + '\r\n' + columns + '\r\nat286% ');

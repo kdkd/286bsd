@@ -1,4 +1,11 @@
 %define GREP_EXTENDED 32
+%ifdef CF_COMMAND_OVERLAYS
+    %define FILTER_READ_EOF .read_done
+    %define FILTER_READ_STOP .read_done
+%else
+    %define FILTER_READ_EOF .result
+    %define FILTER_READ_STOP .status
+%endif
 
 cmd_grep:
     mov byte [U(grep_flags)], 0
@@ -49,6 +56,15 @@ cmd_grep:
 .file:
 %endif
     mov byte [U(search_found)], 0
+%ifdef CF_COMMAND_OVERLAYS
+    mov word [U(filter_line_handler)], U(grep_line)
+    mov word [U(filter_line_limit_msg)], U(grep_long_line)
+    call .read_input
+    test ax, ax
+    jnz .done
+    jmp .result
+.read_input:
+%endif
     push si
     cmp byte [si], 0
     je .buffered
@@ -79,7 +95,7 @@ cmd_grep:
     pop cx
     pop si
 %ifdef CF_ROOT
-    jc .status
+    jc FILTER_READ_STOP
 %endif
     mov di, U(cc_source)
 .advance:
@@ -87,19 +103,23 @@ cmd_grep:
     jmp .chunk
 .last:
     cmp di, U(cc_source)
-    je .result
+    je FILTER_READ_EOF
     call .emit_buffer
-    jmp .result
+    jmp FILTER_READ_EOF
 .emit_buffer:
     mov si, U(cc_source)
     mov cx, di
     sub cx, si
+%ifdef CF_COMMAND_OVERLAYS
+    jmp word [U(filter_line_handler)]
+%else
     jmp grep_line
+%endif
 .buffered:
     pop si
     call open_file
     jc file_error
-    jcxz .result
+    jcxz FILTER_READ_EOF
 .line:
     mov di, si
     mov al, 10
@@ -108,14 +128,23 @@ cmd_grep:
     push cx
     mov cx, di
     sub cx, si
+%ifdef CF_COMMAND_OVERLAYS
+    call word [U(filter_line_handler)]
+%else
     call grep_line
+%endif
     pop cx
     pop si
 %ifdef CF_ROOT
-    jc .status
+    jc FILTER_READ_STOP
 %endif
-    jcxz .result
+    jcxz FILTER_READ_EOF
     jmp .line
+%ifdef CF_COMMAND_OVERLAYS
+.read_done:
+    xor ax, ax
+    ret
+%endif
 .result:
 %ifdef CF_ROOT
     mov al, [U(grep_flags)]
@@ -146,7 +175,12 @@ cmd_grep:
     mov ax, 2
     ret
 .long_line:
+%ifdef CF_COMMAND_OVERLAYS
+    mov si, [U(filter_line_limit_msg)]
+    call print
+%else
     say grep_long_line
+%endif
     mov ax, 2
     ret
 %ifdef CF_COMMAND_OVERLAYS
@@ -154,6 +188,13 @@ cmd_grep:
     say grep_bad_pattern
     mov ax, 2
     ret
+%endif
+%undef FILTER_READ_EOF
+%undef FILTER_READ_STOP
+%ifdef CF_COMMAND_OVERLAYS
+filter_read_lines equ overlay_grep.read_input
+filter_line_handler dw 0
+filter_line_limit_msg dw 0
 %endif
 
 ; Carry stops the input reader immediately after a quiet match.
