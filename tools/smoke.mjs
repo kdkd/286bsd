@@ -76,6 +76,7 @@ const nativeTcpOutput = [];
 const fetchPort = 48080;
 const fetchSessions = new Map();
 const fetchBody = Buffer.from(Array.from({ length: 2051 }, (_, i) => i * 71 & 255));
+const fetchLarge = Buffer.from(Array.from({ length: 65540 }, (_, i) => 33 + i % 90));
 const ftpGetPort = 46021;
 const ftpGetData = 46212;
 const ftpGetPeers = new Map();
@@ -407,6 +408,14 @@ function readFetchPeer(segment) {
         fetchBody.subarray(1535, 2047),
         fetchBody.subarray(2047),
       ];
+    } else if (path === '/large') {
+      peer.response = [Buffer.from('HTTP/1.0 200 OK\r\nContent-Length: ' + fetchLarge.length + '\r\n\r\n')];
+      for (let offset = 0; offset < fetchLarge.length; offset += 512) {
+        peer.response.push(fetchLarge.subarray(offset, offset + 512));
+      }
+    } else if (path === '/overflow') {
+      peer.response = [Buffer.from('HTTP/1.0 200 OK\r\nContent-Length: 4294967296\r\n\r\n')];
+      peer.sendFin = true;
     } else if (path === '/short') {
       peer.response = [Buffer.from('HTTP/1.0 200 OK\r\ncontent-length: 20\r\n\r\nshort')];
       peer.sendFin = true;
@@ -1585,7 +1594,10 @@ async function checkFetch() {
   await consoleCommand('echo $?', '\r\n0\r\n');
   const encoded = await consoleCommand('uuencode /spool/download downloaded', '\r\nend\r\n');
   assert.deepEqual(decodeUu(encoded, 'downloaded'), fetchBody);
-  for (const [path, count] of [['/short', 2], ['/missing', 3]]) {
+  const large = await consoleCommand(fetch + '/large', 'at286% ');
+  assert.equal(large.slice(large.indexOf('\r\n') + 2, -'at286% '.length), fetchLarge.toString('ascii'));
+  await consoleCommand('echo $?', '\r\n0\r\n');
+  for (const [path, count] of [['/short', 3], ['/missing', 4], ['/overflow', 5]]) {
     await consoleCommand(fetch + path, 'fetch: invalid or incomplete HTTP response');
     await consoleCommand('echo $?', '\r\n1\r\n');
     await waitFor('peer close handshake ' + path, () =>
@@ -1606,8 +1618,8 @@ async function checkFetch() {
   assert.equal(nativeDnsNames[0], 'archive.test');
   assert.ok(nativeDnsNames.includes('loop.test'));
   assert.equal(nativeDnsNames.at(-1), 'missing.test');
-  assert.equal(fetchSessions.size, 3);
-  console.log('Passed: fetch resolved compressed aliases, preserved Host, downloaded exact bytes, and rejected DNS loops and HTTP failures.');
+  assert.equal(fetchSessions.size, 5);
+  console.log('Passed: fetch resolved compressed aliases, downloaded exact bodies past 64 KiB, and rejected DNS loops, truncation, and length overflow.');
 }
 
 async function checkFtpGet() {

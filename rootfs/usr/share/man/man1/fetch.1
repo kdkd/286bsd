@@ -11,8 +11,8 @@ DESCRIPTION
      address or a hostname with a DNS A record. The default
      port is 80. The body of a 200 response goes to standard output.
 
-     The response can declare up to 32767 bytes of content, or
-     end its body by closing the connection. A failed request,
+     The response can declare a 32-bit content length or end its
+     body by closing the connection. A failed request,
      incomplete response, or output error produces exit status 1.
      An invalid command line produces status 2.
 

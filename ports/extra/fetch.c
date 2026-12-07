@@ -21,12 +21,38 @@ int ioerror(void)
     return 1;
 }
 
+/* Parse a 32-bit length in two words using base-256 arithmetic. */
+static int content_length(char *text, int *size)
+{
+    int digit, low, high, upper;
+
+    while (*text == ' ' || *text == 9) text++;
+    digit = *text - '0';
+    if (digit < 0 || digit > 9) return 1;
+    size[0] = 0;
+    size[1] = 0;
+    while (digit >= 0 && digit <= 9) {
+        low = (size[0] & 255) * 10 + digit;
+        high = ((size[0] >> 8) & 255) * 10 + (low >> 8);
+        upper = (size[1] & 255) * 10 + (high >> 8);
+        size[0] = (high << 8) | (low & 255);
+        high = ((size[1] >> 8) & 255) * 10 + (upper >> 8);
+        if (high > 255) return 1;
+        size[1] = (high << 8) | (upper & 255);
+        text++;
+        digit = *text - '0';
+    }
+    while (*text == ' ' || *text == 9) text++;
+    return *text != 0;
+}
+
 int main(int argc, char **argv)
 {
     char addr[16];
     char buf[256];
     char head[384];
-    int arg, fd, at, i, j, n, value, left;
+    int left[2];
+    int arg, fd, at, i, j, n, value, sized=0;
 
     arg=1;
     if (argc==4 && strcmp(argv[1],"-o")==0 && strcmp(argv[2],"-")==0) arg=3;
@@ -99,7 +125,6 @@ int main(int argc, char **argv)
 
     at=0;
     arg=0;
-    left=-1;
     while (1) {
         n=read(fd,buf,256);
         if (n<0) return ioerror();
@@ -118,26 +143,8 @@ int main(int argc, char **argv)
                 } else if (at==1) arg=2;
                 else if (!strncmp(head,"transfer-encoding:",18)) return badresp();
                 else if (!strncmp(head,"content-length:",15)) {
-                    if (left>=0) return badresp();
-                    j=15;
-                    value=head[j];
-                    while (value==' ' || value==9) {
-                        j++;
-                        value=head[j];
-                    }
-                    if (value<'0' || value>'9') return badresp();
-                    left=0;
-                    while (value>='0' && value<='9') {
-                        if (left>3276 || left==3276 && value>'7') return badresp();
-                        left=left*10+value-'0';
-                        j++;
-                        value=head[j];
-                    }
-                    while (value==' ' || value==9) {
-                        j++;
-                        value=head[j];
-                    }
-                    if (value) return badresp();
+                    if (sized || content_length(&head[15],left)) return badresp();
+                    sized=1;
                 }
                 at=0;
             } else {
@@ -148,17 +155,20 @@ int main(int argc, char **argv)
             }
         }
         if (arg==2) {
-            if (left>=0 && n-i>left) n=i+left;
+            if (sized && !left[1] && left[0]>=0 && n-i>left[0]) n=i+left[0];
             j=n-i;
             while (i<n) {
                 value=write(1,&buf[i],n-i);
                 if (value<1) return ioerror();
                 i=i+value;
             }
-            if (left>=0) left=left-j;
-            if (!left) break;
+            if (sized) {
+                if (left[0]>=0 && left[0]<j) left[1]=left[1]-1;
+                left[0]=left[0]-j;
+                if (!left[0] && !left[1]) break;
+            }
         }
     }
-    if (arg!=2 || left>0) return badresp();
+    if (arg!=2 || (sized && (left[0] || left[1]))) return badresp();
     return 0;
 }
