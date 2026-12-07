@@ -145,6 +145,10 @@ more_pause:
     je .start
     cmp al, KEY_HOME
     je .start
+    cmp al, 'G'
+    je .last_page
+    cmp al, KEY_END
+    je .last_page
     cmp al, '/'
     je .search
     cmp byte [U(page_eof)], 0
@@ -237,9 +241,18 @@ more_pause:
     mov si, [ss:bx+2]
     call less_scan
     jnc .position
+.read_failure:
     mov [U(page_missed)], al
     xor cx, cx
     jmp .retreat
+
+.last_page:
+    call less_count_lines
+    jc .read_failure
+    sub ax, [U(page_rows)]
+    sbb bx, 0
+    jc .start
+    jmp .position
 
 ; The file can end partway through a screen or exactly on its last row.
 more_finish:

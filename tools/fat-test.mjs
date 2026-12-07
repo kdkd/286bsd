@@ -277,10 +277,10 @@ async function boot(check) {
       guest.stdin.write(line + '\r');
       await expect(result, prompt);
       return output;
-    }, async (key, result) => {
+    }, async (key, result, prompt) => {
       output = '';
       guest.stdin.write(key);
-      await expect(result);
+      await expect(result, prompt);
     });
   } finally {
     guest.kill();
@@ -519,6 +519,12 @@ try {
       assert.ok(!head.includes('FAT page line 3'));
       await command('more pages.txt', 'FAT page line 23\r\n', false);
       await key('q', 'at286% ');
+      if (split) {
+        await command('less runs.dat', '\n:', false);
+        await key('G', 'final\x1b[7m(END)', false);
+        await key('q', 'at286% ');
+        console.log('Passed: less finds a last page after 70000 FAT16 lines and displays the final partial line.');
+      }
       await command('cc -o /tmp/fdcat /usr/src/usr.bin/fdcat/fdcat.c', 'cc: wrote /tmp/fdcat');
       await command('/tmp/fdcat ../big.bin', large.toString('latin1'));
       if (split) {

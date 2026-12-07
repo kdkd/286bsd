@@ -122,6 +122,55 @@ less_scan:
     stc
     ret
 
+; Reopen the file and count lines in BX:AX, including a final partial line.
+less_count_lines:
+    mov si, [U(page_file)]
+    cmp byte [U(page_stream)], 0
+    je .memory
+    call stream_open
+    jc .error
+    xor cx, cx
+    jmp .ready
+.memory:
+    call open_resolved
+    jc .error
+.ready:
+    xor dx, dx
+    mov [U(less_line)], dx
+    mov [U(less_line)+2], dx
+    xor bx, bx
+    jcxz .read
+.byte:
+    lodsb
+    mov bl, 1
+    cmp al, 10
+    jne .advance
+    xor bl, bl
+    add word [U(less_line)], 1
+    adc word [U(less_line)+2], 0
+.advance:
+    loop .byte
+.read:
+    cmp byte [U(page_stream)], 0
+    je .done
+    push bx
+    call [U(stream_read)]
+    pop bx
+    jc .error
+    jcxz .done
+    jmp .byte
+.done:
+    mov ax, [U(less_line)]
+    add ax, bx
+    mov bx, [U(less_line)+2]
+    adc bx, 0
+    clc
+    ret
+.error:
+    mov al, 2
+    stc
+    ret
+
 less_pattern times LESS_PATTERN_MAX+1 db 0
 less_prefix times LESS_PATTERN_MAX db 0
 less_line dd 0
