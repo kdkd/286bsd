@@ -1756,6 +1756,7 @@ asm_native_mode:
 %include "as-incbin.inc"
 %include "as-raw.inc"
 %include "as-source.inc"
+%include "as-macro.inc"
 
 asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_native_add)
                     dw U(native_or), U(asm_native_or), U(native_and), U(asm_native_and)

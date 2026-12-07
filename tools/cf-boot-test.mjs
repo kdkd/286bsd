@@ -2996,6 +2996,50 @@ async function checkAssemblerRepeat(serial) {
   console.log('Passed: nested assembler %rep matches NASM across source blocks and includes, skips zero-count bodies, and preserves the target on errors.');
 }
 
+async function checkAssemblerMacros(serial) {
+  const clean = readFileSync(disk);
+  const sources = [
+    ['macros.s', [
+      '%include "macro.inc"', '%macro emit_header 0',
+      ...Array(12).fill('; Resume the macro body after reading the next source block.'),
+      'emit_byte', '%rep 2', 'emit_word', '%endrep', '%endmacro',
+      '%rep 2', 'emit_header', '%endrep',
+      '%if 0', '%macro suppressed 0', 'unexpected instruction here', '%endmacro', '%endif',
+      'dw 0x5aad', '',
+    ].join('\n')],
+    ['macro.inc', [
+      '%macro emit_byte 0', 'db 0xa5', '%endmacro',
+      '%macro emit_word 0', '%if 1', 'dw 0x286', '%endif', '%endmacro', '',
+    ].join('\n')],
+    ['macro-open.s', '%macro missing 0\ndb 1\n'],
+    ['macro-arity.s', '%macro argument 1\ndb 1\n%endmacro\n'],
+    ['macro-close.s', '%endmacro\ndb 1\n'],
+    ['macro-recur.s', '%macro recur 0\nrecur\n%endmacro\nrecur\n'],
+    ['macro-if.s', '%macro unbalanced 0\n%if 0\ndb 1\n%endmacro\nunbalanced\n'],
+  ];
+  for (const [name, contents] of sources) {
+    const path = join(scratch, name);
+    writeFileSync(path, contents);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
+  }
+  const expected = join(scratch, 'macros.bin');
+  execFileSync('nasm', ['-I', scratch + '/', '-f', 'bin', '-o', expected, join(scratch, 'macros.s')]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cd /spool', prompt);
+    await command('as -b -o macros macros.s', 'as: wrote macros');
+    for (const [name] of sources.slice(2)) {
+      await command('as -b -o macros ' + name,
+        name === 'macro-open.s' ? 'as: unclosed %macro' : 'invalid instruction');
+      await command('echo $?', '\r\n1\r\n');
+    }
+    const image = await command('uuencode macros MACROS', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(image, 'MACROS'), readFileSync(expected));
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: assembler macros match NASM across source blocks, nested calls, includes and repeats.');
+}
+
 async function checkAssemblerMath(serial) {
   const clean = readFileSync(disk);
   const sources = [
@@ -3829,6 +3873,7 @@ try {
     await checkAssemblerDefinitions(serial);
     await checkAssemblerAssignments(serial);
     await checkAssemblerRepeat(serial);
+    await checkAssemblerMacros(serial);
     await checkAssemblerMath(serial);
     await checkAssemblerLocalLabels(serial);
     await checkNativeLibrary(serial);

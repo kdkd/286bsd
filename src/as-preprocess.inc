@@ -89,6 +89,9 @@ asm_pp_seed:
     mov [U(asm_pp_depth)], al
     mov word [U(asm_repeat_top)], U(asm_repeat_frames)
     mov [U(asm_repeat_skip)], ax
+    mov [U(asm_macro_definition)], ax
+    mov [U(asm_macro_count)], al
+    mov word [U(asm_macro_top)], U(asm_macro_calls)
     mov [U(asm_pp_expr_depth)], al
     mov [U(asm_scope)], al
     mov al, [U(asm_pp_saved_count)]
@@ -127,6 +130,8 @@ asm_pp_line:
     add bx, 4
     jmp .next
 .handle:
+    cmp word [U(asm_macro_definition)], 0
+    jne .definition
     cmp word [U(asm_repeat_skip)], 0
     je .dispatch
     cmp word [bx+2], U(asm_repeat_open)
@@ -144,6 +149,13 @@ asm_pp_line:
     jnz .handled
     stc
     jmp .done
+.definition:
+    cmp word [bx+2], U(asm_macro_end)
+    je .dispatch
+    cmp word [bx+2], U(asm_macro_open)
+    jne .handled
+    stc
+    jmp .done
 .dispatch:
     call [bx+2]
     jc .done
@@ -152,11 +164,15 @@ asm_pp_line:
     clc
     jmp .done
 .ordinary:
+    cmp word [U(asm_macro_definition)], 0
+    jne .handled
     cmp word [U(asm_repeat_skip)], 0
     jne .handled
     xor ax, ax
     mov al, [ds:bp]
     and al, ASM_PP_SKIP
+    jnz .done
+    call asm_macro_call
 .done:
     pop bp
     ret
@@ -737,7 +753,8 @@ asm_pp_directives dw U(asm_pp_word_ifdef), U(asm_pp_ifdef), U(asm_pp_word_ifndef
                   dw U(asm_pp_word_define), U(asm_pp_define), U(asm_pp_word_assign), U(asm_pp_assign)
                   dw U(asm_pp_word_undef), U(asm_pp_undef)
                   dw U(asm_pp_word_error), U(asm_pp_error)
-                  dw U(asm_pp_word_rep), U(asm_repeat_open), U(asm_pp_word_endrep), U(asm_repeat_end), 0
+                  dw U(asm_pp_word_rep), U(asm_repeat_open), U(asm_pp_word_endrep), U(asm_repeat_end)
+                  dw U(asm_pp_word_macro), U(asm_macro_open), U(asm_pp_word_endmacro), U(asm_macro_end), 0
 asm_pp_word_ifdef db "%ifdef",0
 asm_pp_word_ifndef db "%ifndef",0
 asm_pp_word_if db "%if",0
@@ -753,6 +770,8 @@ asm_pp_word_error db "%error",0
 asm_pp_error_text db "as: %error ",0
 asm_pp_word_rep db "%rep",0
 asm_pp_word_endrep db "%endrep",0
+asm_pp_word_macro db "%macro",0
+asm_pp_word_endmacro db "%endmacro",0
 asm_pp_options_error db "as: invalid -D definition",13,10,0
 asm_pp_options dw 0
 asm_custom_error db 0

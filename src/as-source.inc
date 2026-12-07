@@ -84,6 +84,8 @@ asm_source_next_line:
     cmp ax, [bx-ASM_REPEAT_BYTES+ASM_REPEAT_SOURCE]
     je .open_repeat
 .unwind:
+    call asm_macro_eof
+    jc .done
     cmp ax, U(asm_source_frames)
     je .done
     sub word [U(asm_source_frame)], ASM_FRAME_BYTES
@@ -151,12 +153,8 @@ asm_source_include:
     call asm_source_find_include
     jc .bad
     inc byte [U(asm_include_total)]
-    mov ax, [U(asm_scan)]
-    sub ax, U(asm_source_buffer)
-    mov bx, [U(asm_source_frame)]
-    mov [bx+ASM_FRAME_SKIP], ax
-    add bx, ASM_FRAME_BYTES
-    mov [U(asm_source_frame)], bx
+    call asm_source_push
+    jc .bad
     mov si, U(stream_state)
     call asm_source_start_chunk
     jnc .done
@@ -164,6 +162,22 @@ asm_source_include:
     say asm_include_error
     stc
 .done:
+    ret
+
+; Save the current reader's resume position and reserve the next frame.
+asm_source_push:
+    mov bx, [U(asm_source_frame)]
+    cmp bx, U(asm_source_initial)-ASM_FRAME_BYTES
+    jae .full
+    mov ax, [U(asm_scan)]
+    sub ax, U(asm_source_buffer)
+    mov [bx+ASM_FRAME_SKIP], ax
+    add bx, ASM_FRAME_BYTES
+    mov [U(asm_source_frame)], bx
+    clc
+    ret
+.full:
+    stc
     ret
 
 ; Search the working directory first, then the requested include directories.
@@ -230,11 +244,7 @@ asm_repeat_open:
     test ax, ax
     jz .skip
     lea di, [bx+ASM_REPEAT_FRAME]
-    mov cx, STREAM_STATE_WORDS
-    rep movsw
-    mov ax, [U(asm_scan)]
-    sub ax, U(asm_source_buffer)
-    stosw
+    call asm_source_save_position
     mov ax, [U(asm_lineno)]
     mov [bx+ASM_REPEAT_LINE], ax
     mov al, [U(asm_pp_depth)]
@@ -276,6 +286,16 @@ asm_repeat_end:
 asm_repeat_finish:
     sub word [U(asm_repeat_top)], ASM_REPEAT_BYTES
     clc
+    ret
+
+; Save the current chunk state and byte after the most recently read line.
+asm_source_save_position:
+    mov si, [U(asm_source_frame)]
+    mov cx, STREAM_STATE_WORDS
+    rep movsw
+    mov ax, [U(asm_scan)]
+    sub ax, U(asm_source_buffer)
+    stosw
     ret
 
 asm_source_frame dw 0
