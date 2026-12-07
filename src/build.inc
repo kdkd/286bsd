@@ -47,8 +47,32 @@ cmd_make:
     mov bx, U(make_bootstrap_space)
     call asm_prefix
     jnc .bootstrap_argument
-    mov di, U(make_manifest_path)
     mov byte [U(make_local)], 0
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [si], '-f'
+    jne .find_local
+    add si, 2
+    call skip_spaces
+    call shell_path_word
+    jc .usage
+    mov byte [U(make_local)], 1
+    mov di, dx
+    call make_read_options
+    jmp .load
+.find_local:
+    push si
+    xor si, si
+    jmp .load_cf
+.load:
+    push si
+    mov si, di
+.load_cf:
+    call make_load_manifest
+    pop si
+    test ax, ax
+    jnz .done
+%else
+    mov di, U(make_manifest_path)
     mov bx, U(make_file_option)
     call asm_prefix
     jc .find_local
@@ -64,24 +88,8 @@ cmd_make:
 .target_arg:
     mov si, bx
     call skip_spaces
-%ifdef CF_COMMAND_OVERLAYS
-    call make_read_options
-%endif
     jmp .load
 .find_local:
-%ifdef CF_COMMAND_OVERLAYS
-    push si
-    xor si, si
-    jmp .load_cf
-.load:
-    push si
-    mov si, di
-.load_cf:
-    call make_load_manifest
-    pop si
-    test ax, ax
-    jnz .done
-%else
     push si
     mov si, U(make_local_path)
     call open_file
@@ -940,7 +948,9 @@ make_usage db "usage: make [-f FILE] [TARGET | world | buildkernel | kernel SOUR
 %endif
 make_manifest_error db "make: missing or invalid build rule",13,10,0
 make_manifest_path db "/usr/src/Makefile",0
+%ifndef CF_COMMAND_OVERLAYS
 make_file_option db "-f ",0
+%endif
 built_world db "Built userland targets",13,10,0
 linked_msg db "Linked /usr/obj/286BSD.COM",13,10,0
 kernel_output db "/usr/obj/286BSD.COM",0

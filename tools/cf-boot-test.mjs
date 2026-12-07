@@ -1927,6 +1927,10 @@ async function checkMakeSyntax(serial) {
     await command('pwd', '\r\n/root\r\n');
     await command('make -C "/spool/make area" -f Makefile fail', prompt);
     await command('echo $?', '\r\n1\r\n');
+    await command('cp /spool/make-cd.mk "/spool/make area/custom rules.mk"', prompt);
+    await command('make -C "/spool/make area" -f "custom rules.mk" -n all', '\r\npwd\r\necho built here > result\r\n');
+    await command('make -f"/spool/make area/custom rules.mk" -n fail', '\r\nfalse\r\n');
+    await command('make -C "/spool/make area" -f ""', 'usage: make');
     await command('pwd', '\r\n/root\r\n');
   });
   writeFileSync(disk, clean);
@@ -1934,6 +1938,7 @@ async function checkMakeSyntax(serial) {
   console.log('Passed: make imports exported values, honors empty settings and conditional defaults, and applies explicit overrides.');
   console.log('Passed: make previews and builds an implicit source through variables and rejects recursive expansion.');
   console.log('Passed: make -C handles a quoted directory, previews without writes, and restores the working directory after success or failure.');
+  console.log('Passed: make -f reads quoted manifests with or without -C and rejects an empty filename.');
 }
 
 async function checkMakeIncludes(serial) {
