@@ -1,4 +1,4 @@
-# 286BSD 2.83
+# 286BSD 2.84
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -872,6 +872,8 @@ starts a comment on those lines unless escaped. Use `make -n` to preview
 the commands that would run. The 159-byte limit applies after expansion.
 On the disk-loaded shell, a rule with no recipe can group other targets.
 Make builds them in the order listed and stops if a build fails.
+An implicit compile or assembly rule also expands variables in its
+single source pathname.
 [FreeBSD 2.2.7 make(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.7-RELEASE&query=make&sektion=1)
 
 ```makefile

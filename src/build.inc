@@ -272,12 +272,15 @@ make_program_rule:
     jmp .scan
 .single:
     ; A single prerequisite may be another target or a bare source name.
+    push word [U(make_rule_name)]
     push word [U(make_dependencies)]
     push cx
     call make_rule
     pop cx
     pop di
+    pop bx
     jnc .group_at
+    mov [U(make_rule_name)], bx
     mov si, U(make_rule_text)
     jmp .source
 .group:
@@ -286,6 +289,29 @@ make_program_rule:
     mov si, di
     jmp make_build_targets
 .source:
+    call make_prepare_recipe
+    test ax, ax
+    jnz .result
+    mov si, U(build_args)
+    call skip_spaces
+    cmp byte [si], 0
+    je make_rule_error
+    mov di, U(make_rule_text)
+    xor cx, cx
+.source_byte:
+    lodsb
+    cmp al, ' '
+    jbe .source_end
+    stosb
+    inc cx
+    jmp .source_byte
+.source_end:
+    dec si
+    call skip_spaces
+    cmp byte [si], 0
+    jne make_rule_error
+    mov byte [di], 0
+    mov si, U(make_rule_text)
     call make_skip_current
     jc ok
 %else

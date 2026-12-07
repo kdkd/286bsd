@@ -1,23 +1,24 @@
+PORT_SRC=/usr/src/ports/extra
 buildworld: /spool/bin/dd
 all: buildworld /spool/bin/comm /spool/bin/diff /spool/bin/du /spool/bin/patch /spool/bin/pax /spool/bin/stat /spool/bin/tar /spool/bin/untar texttools
 server: /spool/bin/cron /spool/bin/diff /spool/bin/du /spool/bin/patch /spool/bin/syslogd texttools network
 network: /spool/bin/fetch /spool/bin/ftpget /spool/bin/nc /spool/bin/telnet
 texttools: /spool/bin/hd /spool/bin/unexpand /spool/bin/uudecode
-/spool/bin/dd: /usr/src/ports/extra/dd.c
-/spool/bin/comm: /usr/src/ports/extra/comm.c
-/spool/bin/cron: /usr/src/ports/extra/cron.c
-/spool/bin/diff: /usr/src/ports/extra/diff.c
-/spool/bin/du: /usr/src/ports/extra/du.c
-/spool/bin/fetch: /usr/src/ports/extra/fetch.c
-/spool/bin/ftpget: /usr/src/ports/extra/ftpget.c
-/spool/bin/hd: /usr/src/ports/extra/hd.c
-/spool/bin/nc: /usr/src/ports/extra/nc.c
-/spool/bin/patch: /usr/src/ports/extra/patch.c
-/spool/bin/pax: /usr/src/ports/extra/pax.c
-/spool/bin/stat: /usr/src/ports/extra/stat.c
-/spool/bin/syslogd: /usr/src/ports/extra/syslogd.c
-/spool/bin/tar: /usr/src/ports/extra/tar.c
-/spool/bin/telnet: /usr/src/ports/extra/telnet.c
-/spool/bin/unexpand: /usr/src/ports/extra/unexpand.c
-/spool/bin/untar: /usr/src/ports/extra/untar.c
-/spool/bin/uudecode: /usr/src/ports/extra/uudecode.c
+/spool/bin/dd: $(PORT_SRC)/dd.c
+/spool/bin/comm: $(PORT_SRC)/comm.c
+/spool/bin/cron: $(PORT_SRC)/cron.c
+/spool/bin/diff: $(PORT_SRC)/diff.c
+/spool/bin/du: $(PORT_SRC)/du.c
+/spool/bin/fetch: $(PORT_SRC)/fetch.c
+/spool/bin/ftpget: $(PORT_SRC)/ftpget.c
+/spool/bin/hd: $(PORT_SRC)/hd.c
+/spool/bin/nc: $(PORT_SRC)/nc.c
+/spool/bin/patch: $(PORT_SRC)/patch.c
+/spool/bin/pax: $(PORT_SRC)/pax.c
+/spool/bin/stat: $(PORT_SRC)/stat.c
+/spool/bin/syslogd: $(PORT_SRC)/syslogd.c
+/spool/bin/tar: $(PORT_SRC)/tar.c
+/spool/bin/telnet: $(PORT_SRC)/telnet.c
+/spool/bin/unexpand: $(PORT_SRC)/unexpand.c
+/spool/bin/untar: $(PORT_SRC)/untar.c
+/spool/bin/uudecode: $(PORT_SRC)/uudecode.c

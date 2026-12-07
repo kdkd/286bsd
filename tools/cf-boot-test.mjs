@@ -1723,6 +1723,8 @@ async function checkMakeSyntax(serial) {
       '\t@$(CC) $(FLAGS) -o $@ $<', '\t@echo $(NOTE)',
       '\t@echo ${.TARGET} $(.ALLSRC)', '\t@echo $>',
       '/spool/make-plain: /spool/source.c # implicit rule',
+      'PORT_SRC ?= /missing', 'SOURCE=$(PORT_SRC)/source.c', 'LOOP=$(LOOP)',
+      '/spool/make-expanded: $(SOURCE)', '/spool/make-recursive: $(LOOP)',
     ].join('\r\n')],
     ['make-defaults.mk', [
       'CC ?= should-not-replace-cc', 'PUBLIC ?= no', 'PRIVATE ?= local-default',
@@ -1745,6 +1747,15 @@ async function checkMakeSyntax(serial) {
     await command('make -n -f /spool/make-lex.mk /spool/make-plain', '\r\ncc -o /spool/make-plain /spool/source.c\r\n');
     await command('test -e /spool/make-plain', prompt);
     await command('echo $?', '\r\n1\r\n');
+    await command('export PORT_SRC=/spool', prompt);
+    await command('make -n -f /spool/make-lex.mk /spool/make-expanded',
+      '\r\ncc -o /spool/make-expanded /spool/source.c\r\n');
+    await command('make -f /spool/make-lex.mk /spool/make-expanded', 'cc: wrote /spool/make-expanded');
+    await command('/spool/make-expanded', prompt);
+    await command('echo $?', '\r\n53\r\n');
+    await command('make -f /spool/make-lex.mk /spool/make-recursive', 'make: invalid, recursive, or long recipe expansion');
+    await command('echo $?', '\r\n2\r\n');
+    await command('unset PORT_SRC', prompt);
     await command('make -n bootstrap /usr/src/sys/i286/clock.s', '\r\nbootstrap /usr/src/sys/i286/clock.s\r\n');
     await command('make -f /spool/make-lex.mk', '\r\nbuild#check\r\n');
     await command('/spool/make-lex', prompt);
@@ -1760,6 +1771,7 @@ async function checkMakeSyntax(serial) {
   writeFileSync(disk, clean);
   console.log('Passed: make skips .PHONY for default selection, expands BSD target and prerequisite variables, and previews recipes.');
   console.log('Passed: make imports exported values, honors empty settings and conditional defaults, and applies explicit overrides.');
+  console.log('Passed: make previews and builds an implicit source through variables and rejects recursive expansion.');
 }
 
 async function checkMakeIncludes(serial) {
