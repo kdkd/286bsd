@@ -16,6 +16,23 @@ pm_entry:
     mov es, bx
     xor di, di
     mov si, message
+    mov dx, 0x3fb
+    mov al, 0x80
+    out dx, al
+    mov dl, 0xf8
+    mov al, 1
+    out dx, al
+    inc dx
+    xor al, al
+    out dx, al
+    mov dl, 0xfb
+    mov al, 3
+    out dx, al
+    mov dl, 0xfc
+    out dx, al
+    mov dl, 0xf9
+    xor al, al
+    out dx, al
     mov ah, 0x1f
     cld
 display:
@@ -24,6 +41,19 @@ display:
     jz hold
     stosw
     out 0xe9, al
+    mov bl, al
+    mov dx, 0x3fd
+    mov cx, 8192
+serial_wait:
+    in al, dx
+    and al, 0x20
+    jnz serial_ready
+    loop serial_wait
+    jz display
+serial_ready:
+    mov dl, 0xf8
+    mov al, bl
+    out dx, al
     jnz display
 hold:
     jz hold

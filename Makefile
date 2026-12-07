@@ -165,6 +165,10 @@ ifeq ($(CF_SPLIT_SHELL),1)
 test-cf-boot test-cf-dirs: build/shell-at-cf-split.bin
 endif
 
+.PHONY: test-native-boot-286
+test-native-boot-286:
+	BSD286_BOOT_DOSBOX="$(DOSBOX)" $(MAKE) test-cf-dirs CF_SPLIT_SHELL=1 CF_WIDE=1
+
 test-cf-server:
 	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
 	    $(MAKE) cf-boot CF_NET=1 CF_VT_SWAP=0 DISK="$$scratch/disk.img" && \

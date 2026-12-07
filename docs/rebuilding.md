@@ -98,3 +98,119 @@ many of the imported manuals, and selected original FreeBSD sources, including
 `make source-tree-compact` builds `286MINI.NSK` for a single block with
 the ports and fewer reference files. Rename it to `286TREE.NSK` in DOS.
 The secondary IDE source disk carries the complete NASM source and all imports.
+
+## Assemble native programs and boot sectors
+
+`as -o demo demo.s` builds a worker executable. On disk-loaded builds it
+accepts 3,071 bytes of source, 2,560 bytes of code, 32 labels, and `db` or
+`dw` lists. It supports byte and word registers in `mov`, `add`, `sub`,
+`cmp`, and `xor`, along with `loop` and `int`. Register operands can be
+paired with memory addresses such as `[0x1000]`, `[bp-2]`, and
+`[bx+si+16]`. The register selects byte or word access.
+Immediate operands, absolute memory operands, and `db` and `dw` data
+can refer to labels with a numeric displacement, such as `[table+2]`.
+Use `org` before emitting code or data to specify the base address for
+absolute label references. The default origin is zero. Declare numeric
+constants with `NAME equ NUMBER`. Use a previously defined constant in
+`org`, or use a constant anywhere an absolute label is accepted.
+`db` also accepts quoted bytes. Use `SIZE equ $ - LABEL` to get the length
+of data starting at a label. Build and run the supplied example.
+
+```text
+srcmount
+as -o /spool/asmhello /usr/src/ports/hello.s
+/spool/asmhello
+```
+
+Use `as -b -o FILE SOURCE` to write raw machine code. `times N db VALUE`
+and `times N dw VALUE` repeat a data value. `times N - ($ - $$) db 0`
+pads the output to byte position `N`. The supplied boot-sector example
+uses this form to place its signature at bytes 510 and 511.
+`/usr/src/ports/pmboot.s` is a second boot sector. It sets up a descriptor
+table, enters 286 protected mode, and writes to VGA text memory and COM1
+at 115200 baud, 8N1. `make test-native-boot-286` assembles it on the guest and
+checks its serial output in DOSBox-X with the 286 CPU selected.
+The native assembler accepts `lgdt` and `lidt` with memory operands,
+`lmsw` with a word register, register moves to and from segment registers,
+and far jumps with a segment and offset.
+
+```text
+as -b -o /spool/bootdemo.bin /usr/src/ports/bootdemo.s
+uuencode /spool/bootdemo.bin BOOTDEMO.BIN
+```
+
+The clock module keeps its 96-byte limit. The assembler's two passes
+resolve up to eight labels for `call`, `jmp`, `jz`, and `jnz`.
+A program can use 16-bit register stack operations and simple arithmetic.
+A two-line source containing `mov ax, 37` and `ret` returns status 37
+when run.
+
+## Build and install ports
+
+The shell searches `$HOME/bin` after its system commands. With the source
+disk mounted, run the installer from your home directory to compile seven
+ports and call them by name. A full install uses all eight of the account's
+file records, including the `bin` directory.
+
+```text
+srcmount
+cd
+sh /usr/src/ports/install.sh
+jot 4 -2
+echo 123456 | colrm 2 4
+echo Hello | rot13
+```
+
+To install selected targets, create `bin` and run
+`make -f /usr/src/ports/Makefile bin/jot`, substituting the target you want.
+On the disk-loaded workstation and server images, run `srcmount` and
+the installer for your image to rebuild the ports into `/spool/bin`.
+
+```text
+sh /usr/src/ports/install-workstation.sh
+sh /usr/src/ports/install-server.sh
+```
+
+The workstation installer builds eighteen ports. The server installer
+builds ten. They also work on a fresh writable CF image with spool
+subdirectories. Use `export PATH=/spool/bin` to run the tools by name.
+The `cal`
+port accepts a numeric month and a four-digit Gregorian year from 1800.
+`dd` copies binary data with `if=FILE`, `of=FILE`, `bs=BYTES` up to 512,
+and `count=BLOCKS`. Omit an input or output file, or use `-`, for the
+corresponding standard stream.
+On the disk-loaded shell, build `comm`, `pax`, `stat`, `tar`, or `untar` with
+`make -f /usr/src/ports/extra/Makefile.cf /spool/bin/comm`, substituting the
+target pathname. All five are installed on the workstation image. `comm` compares
+two sorted text files, using `-1`, `-2`, and `-3` to suppress output columns.
+One input can be `-` for standard input. It accepts lines up to 255 bytes.
+`stat FILE` reports the type and full 32-bit length. Use `stat -f %z FILE`
+to print only the length in bytes.
+`tar -tf ARCHIVE` lists an uncompressed
+V7 or USTAR archive, and `tar -xOf ARCHIVE MEMBER` writes the first matching
+regular member to standard output. Use `-` for standard input. For binary
+members, redirect the output to a spool file.
+Use `pax -w FILE [FILE ...] > /spool/backup.tar` to write a USTAR archive
+of regular files up to 32,767 bytes each and recursively include directory
+operands. The archive uses relative member names and records fixed
+ownership, mode, and times. Paths can be up to 63 bytes and traversal
+can descend up to 18 levels below each operand.
+Run `untar ARCHIVE` from a writable destination directory to restore
+regular files and directories. It creates needed parents, preserves
+existing files, and requires relative member names within the destination.
+Use `untar - < ARCHIVE` to read through standard input.
+`jot` generates ascending integers from an optional start value, and
+`unexpand` converts leading blanks using eight-column tab stops.
+The CF workstation includes `expand -t WIDTH [FILE ...]`, with support
+for redirected and piped input. It builds natively using `getopt` and
+`isdigit` and leaves bytes outside tab expansion unchanged.
+The separate `/usr/src/ports/echo.c` port can be compiled as `bsd-echo`.
+It includes the historical `-n` option and the final `\c` suffix.
+Build `fmt.c` separately for paragraph wrapping and `catn.c` for line
+numbering. Both are filters that read standard input. `catn -b` skips
+empty lines, and `catn -n` counts every line.
+The FreeBSD `file2c.c` port emits a comma-separated list of input bytes,
+with optional opening and closing lines supplied as arguments. As with
+other native text filters, CRLF input is delivered as LF.
+The full source disk includes `/usr/src/ports/extra/printf.c`. It takes
+one format word with `%d`, `%s`, and `%%`, and understands `\n` and `\t`.
