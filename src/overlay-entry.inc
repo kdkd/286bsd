@@ -97,6 +97,8 @@ overlay_command cmd_ls, 3, overlay_ls
 overlay_command cmd_mkdir, 3, overlay_mkdir
 overlay_command cmd_rm, 2, overlay_rm
 overlay_command cmd_rmdir, 2, overlay_rmdir
+overlay_command cmd_cp, 2, overlay_cp
+overlay_command cmd_mv, 2, overlay_mv
 overlay_command cmd_top, 3, overlay_top
 overlay_command make_expand_recipe, CF_BUILD_OVERLAY, overlay_make_recipe
 overlay_command cmd_test, CF_PAGER_OVERLAY, overlay_test

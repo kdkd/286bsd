@@ -448,6 +448,16 @@ async function checkQuotedArguments(command) {
   await command('echo $?', '\r\n0\r\n');
   await command(`cat < '/spool/quoted output'`, '\r\nquoted arguments\r\n');
   await command(`cat < '/spool/quoted output' | grep arguments`, '\r\nquoted arguments\r\n');
+  await command(`cp '/spool/quoted output' "/spool/copy 'bytes'"`, prompt);
+  await command(`cat < "/spool/copy 'bytes'"`, '\r\nquoted arguments\r\n');
+  await command(`mv "/spool/copy 'bytes'" /spool/moved\\ bytes`, prompt);
+  await command(`test ! -e "/spool/copy 'bytes'"`, prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command(`cat < '/spool/moved bytes'`, '\r\nquoted arguments\r\n');
+  await command(`cp '/spool/moved bytes' "/spool/extra operand" extra`, 'usage: cp or mv');
+  await command(`test ! -e '/spool/extra operand'`, prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command(`rm '/spool/moved bytes'`, prompt);
   await command('cc -o /spool/argv-run /root/argv.c', 'cc: wrote /spool/argv-run');
   await command('mv /spool/argv-run /spool/argv with spaces', prompt);
   await command(`"/spool/argv with spaces" 'alpha beta' "" 'x | y > z' 'one two'`, '\r\nquoted arguments\r\n');

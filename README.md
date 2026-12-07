@@ -1,4 +1,4 @@
-# 286BSD 2.91
+# 286BSD 2.92
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -68,6 +68,7 @@ or `` ARCH=`uname -m` `` to capture a simple command's output. See `man sh`
 for the syntax and limits.
 Use `command -v NAME` to find a tool or test whether it is available.
 Use `mkdir -p DIR ...` to create missing parent directories on CF or in RAM.
+On disk-loaded shells, quote paths with spaces when using `cp` or `mv`.
 
 Anonymous passive FTP serves `/pub` and shared `/tmp`. Uploads to
 `/tmp` are limited to 511 bytes and commit when the data connection
@@ -924,8 +925,8 @@ images. On the AT, the language group sits between worker swap and the
 boot kernel. The server's compiler library follows its language group.
 The `make` manifest parser and recipe expansion routines share an extent
 just before the AT compiler library and main shell template.
-The command overlays share a window with up to 13,312 bytes on the server
-and 12,800 bytes on the AT. The compiler
+The command overlays share a window with up to 13,824 bytes on the server
+and 13,312 bytes on the AT. The compiler
 loads library support into its read buffer as needed while building a program.
 Use this layout with `CF_NET=1` for the server or `CF_VT_SWAP=1` for the
 low-memory AT build.
