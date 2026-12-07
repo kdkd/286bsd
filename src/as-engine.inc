@@ -1,0 +1,257 @@
+; Assemble the small NASM-compatible dialect into the guest's module buffer.
+assemble_clock:
+%ifdef CF_COMMAND_OVERLAYS
+    mov bx, U(asm_output)
+    mov dx, U(asm_output)+CLOCK_MODULE_BYTES-1
+assemble_source:
+    mov [U(asm_output_base)], bx
+    mov [U(asm_output_last)], dx
+%endif
+    cmp byte [si], 0
+    je .file_error
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(asm_output_base)], U(asm_output)
+    je .load_clock
+    call asm_source_begin
+    jc .file_error
+    jmp .first_pass
+.load_clock:
+%endif
+    mov di, U(cc_source)
+    mov cx, FILE_CAPACITY
+    call read_small_file
+    jc .file_error
+    mov si, U(cc_source)
+    mov [U(asm_start)], si
+    mov [U(asm_end)], di
+.first_pass:
+    mov word [U(asm_symbol_end)], U(asm_symbols)
+    mov byte [U(asm_pass)], 1
+.rewind:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(asm_output_base)], U(asm_output)
+    je .rewind_clock
+    call asm_pp_seed
+    jc .asm_options
+    call asm_source_rewind
+    jc .file_error
+    jmp .start_pass
+.rewind_clock:
+%endif
+    mov si, [U(asm_start)]
+    mov [U(asm_scan)], si
+.start_pass:
+%ifdef CF_COMMAND_OVERLAYS
+    mov ax, [U(asm_output_base)]
+    mov [U(asm_cursor)], ax
+%else
+    mov word [U(asm_cursor)], U(asm_output)
+%endif
+    mov word [U(asm_lineno)], 0
+.line:
+    mov si, [U(asm_scan)]
+    cmp si, [U(asm_end)]
+%ifdef CF_COMMAND_OVERLAYS
+    jb .line_ready
+    cmp word [U(asm_output_base)], U(asm_output)
+    je .complete
+    call asm_source_next_line
+    jc .file_error
+    jz .complete
+.line_ready:
+%else
+    jae .complete
+%endif
+    inc word [U(asm_lineno)]
+    mov di, U(asm_line)
+%ifdef CF_COMMAND_OVERLAYS
+    xor dl, dl
+%endif
+.copy:
+    cmp si, [U(asm_end)]
+%ifdef CF_COMMAND_OVERLAYS
+    jae .copy_boundary
+%else
+    jae .line_end
+%endif
+    lodsb
+    cmp al, 10
+    je .line_end
+    cmp al, 13
+    je .copy
+%ifdef CF_COMMAND_OVERLAYS
+    test dl, dl
+    jz .unquoted
+    cmp al, dl
+    jne .line_byte
+    xor dl, dl
+    jmp .line_byte
+.unquoted:
+%endif
+    cmp al, ';'
+    je .comment
+%ifdef CF_COMMAND_OVERLAYS
+    cmp al, '"'
+    je .quote
+    cmp al, 39
+    jne .line_byte
+.quote:
+    mov dl, al
+.line_byte:
+%endif
+    cmp di, U(asm_line)+79
+    jae .error
+    stosb
+    jmp .copy
+.comment:
+    cmp si, [U(asm_end)]
+%ifdef CF_COMMAND_OVERLAYS
+    jae .comment_boundary
+%else
+    jae .line_end
+%endif
+    lodsb
+    cmp al, 10
+    jne .comment
+.line_end:
+    mov [U(asm_scan)], si
+.trim:
+    cmp di, U(asm_line)
+    jbe .parse
+    cmp byte [di-1], ' '
+    ja .parse
+    dec di
+    jmp .trim
+.parse:
+    mov byte [di], 0
+    mov si, U(asm_line)
+    call skip_spaces
+    cmp byte [si], 0
+    je .line
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(asm_output_base)], U(asm_output)
+    je .label
+    call asm_pp_line
+    jc .error
+    test ax, ax
+    jnz .line
+    call asm_scoped_line
+    jc .error
+    cmp byte [si], 0
+    je .line
+    jmp .instruction
+.label:
+%endif
+    cmp byte [di-1], ':'
+    jne .instruction
+    mov byte [di-1], 0
+    call asm_label
+    jc .error
+    jmp .line
+.instruction:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(asm_output_base)], U(asm_output)
+    je .legacy_instruction
+    push si
+    call asm_native_instruction
+    pop si
+    jc .error
+    test ax, ax
+    jnz .line
+.legacy_instruction:
+%endif
+    mov bx, U(asm_patterns)
+.try:
+    mov di, [bx]
+    test di, di
+    jz .error
+    push si
+    push bx
+    mov bx, di
+    call asm_prefix
+    pop bx
+    jc .next
+    call [bx+2]
+    pop si
+    jc .error
+    jmp .line
+.next:
+    pop si
+    add bx, 4
+    jmp .try
+.complete:
+%ifdef CF_COMMAND_OVERLAYS
+    mov ax, [U(asm_output_base)]
+    cmp ax, U(asm_output)
+    je .length
+    cmp byte [U(asm_pp_depth)], 0
+    jne .error
+.length:
+    cmp [U(asm_cursor)], ax
+%else
+    cmp word [U(asm_cursor)], U(asm_output)
+%endif
+    je .error
+    cmp byte [U(asm_pass)], 2
+    je .done
+%ifdef CF_COMMAND_OVERLAYS
+    test ax, ax
+    jnz .next_pass
+    call asm_raw_prepare
+    jc .failed
+.next_pass:
+%endif
+    inc byte [U(asm_pass)]
+    jmp .rewind
+.done:
+%ifdef CF_COMMAND_OVERLAYS
+    test ax, ax
+    jnz .success
+    mov ax, [U(asm_output_last)]
+    inc ax
+    cmp [U(asm_cursor)], ax
+    jne .error
+.success:
+%endif
+    clc
+    ret
+.file_error:
+    say asm_file
+.failed:
+    stc
+    ret
+.error:
+    say asm_error
+    mov ax, [U(asm_lineno)]
+    call print_number
+    say newline
+    stc
+    ret
+%ifdef CF_COMMAND_OVERLAYS
+.asm_options:
+    say asm_pp_options_error
+    stc
+    ret
+.copy_boundary:
+    call .refill
+    jc .file_error
+    jnz .copy
+    jmp .line_end
+.comment_boundary:
+    call .refill
+    jc .file_error
+    jnz .comment
+    jmp .line_end
+.refill:
+    cmp word [U(asm_output_base)], U(asm_output)
+    jne .stream
+    xor ax, ax
+    ret
+.stream:
+    push di
+    push dx
+    call asm_source_advance
+    pop dx
+    pop di
+    ret
+%endif

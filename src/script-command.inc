@@ -74,7 +74,12 @@ script_command:
     mov byte [U(script_stop)], 1
     ret
 .condition:
+    xor cx, cx
+    xchg cl, [U(script_errexit)]
+    push cx
     call script_invoke
+    pop cx
+    mov [U(script_errexit)], cl
     cmp byte [U(script_stop)], 0
     jne .condition_return
     mov cx, ax

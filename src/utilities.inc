@@ -5,26 +5,52 @@ cmd_shell:
     je .usage
     call .init
 %ifdef CF_COMMAND_OVERLAYS
-    cmp word [si], '-x'
-    jne .command_option
-    cmp byte [si+2], ' '
+    xor bx, bx
+.options:
+    cmp byte [si], '-'
+    jne .operand
+    inc si
+    cmp byte [si], '-'
+    je .end_options
+.flag:
+    lodsb
+    cmp al, 'x'
+    je .trace
+    cmp al, 'c'
+    je .command
+    cmp al, 'e'
     jne .usage
-    add si, 2
+    mov byte [U(script_errexit)], 1
+    jmp .more_flags
+.trace:
+    mov byte [U(script_trace_on)], 1
+    jmp .more_flags
+.command:
+    mov bl, 1
+.more_flags:
+    cmp byte [si], ' '
+    ja .flag
     call skip_spaces
+    jmp .options
+.end_options:
+    inc si
+    cmp byte [si], ' '
+    ja .usage
+    call skip_spaces
+.operand:
     cmp byte [si], 0
     je .usage
-    inc byte [U(script_trace_on)]
-.command_option:
-%endif
+    test bl, bl
+    jz .file
+    call script_parse_command
+    test ax, ax
+    jnz .return
+%else
     cmp word [si], 0x632d
     jne .file
     cmp byte [si+2], ' '
     jne .usage
     add si, 3
-%ifdef CF_COMMAND_OVERLAYS
-    call script_parse_command
-    test ax, ax
-    jnz .return
 %endif
     mov byte [U(script_active)], 1
     mov byte [U(script_stop)], 0
@@ -38,6 +64,7 @@ cmd_shell:
     mov word [U(script_loop_next)], 0
     mov word [U(script_stream_read)], 0
     mov byte [U(script_trace_on)], 0
+    mov byte [U(script_errexit)], 0
 %elifdef SHELL_FULL
     mov word [U(script_if)], 1
 %endif
@@ -202,6 +229,7 @@ cmd_shell:
     mov byte [U(script_active)], 0
 %ifdef CF_COMMAND_OVERLAYS
     mov word [U(script_arg_bytes)], 0
+    mov byte [U(script_errexit)], 0
 %endif
 %ifdef SHELL_FULL
 %ifdef CF_COMMAND_OVERLAYS
@@ -465,9 +493,28 @@ script_invoke:
     jmp .status
 .ordinary:
     call execute_line
+%ifdef CF_COMMAND_OVERLAYS
+    call script_check_failure
+%endif
 .status:
     mov [U(last_status)], ax
     ret
+
+%ifdef CF_COMMAND_OVERLAYS
+; Called only for a command that ran outside a conditional list test.
+script_check_failure:
+    test ax, ax
+    jz .done
+    cmp byte [U(script_active)], 0
+    je .done
+    cmp byte [U(script_errexit)], 0
+    je .done
+    mov byte [U(script_stop)], 1
+.done:
+    ret
+
+script_errexit db 0
+%endif
 
 %ifndef CF_COMMAND_OVERLAYS
 %include "env.inc"

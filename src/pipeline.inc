@@ -13,10 +13,14 @@ run_line_from:
     cmp byte [U(substitution_active)], 0
     jne substitute_syntax
     cmp word [U(script_here_length)], 0
-    jne run_line_segment
+    jne .here_document
     call probe_substitution
-    jc substitute_assignment
-    jmp run_command_list
+    jnc run_command_list
+    call substitute_assignment
+    jmp script_check_failure
+.here_document:
+    call run_line_segment
+    jmp script_check_failure
 run_line_segment:
     call run_pipeline
     cmp word [U(script_here_length)], 0

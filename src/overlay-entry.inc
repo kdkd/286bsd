@@ -7,6 +7,7 @@
 
 overlay_command cmd_cc, 0, overlay_cc
 overlay_command cmd_as, 4, overlay_as
+overlay_command assemble_clock_from_disk, 4, overlay_assemble_clock_result
 overlay_command cmd_bootstrap, 4, overlay_bootstrap
 overlay_command cmd_bootstrap_argument, 4, overlay_bootstrap_argument
 overlay_command cmd_ed, 1, overlay_ed

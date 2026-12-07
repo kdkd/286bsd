@@ -39,6 +39,11 @@ run_command_list:
     call run_line_segment
     pop dx
     pop bx
+    cmp bl, '&'
+    je .result
+    cmp bl, '|'
+    je .result
+    call script_check_failure
 .result:
     mov [U(last_status)], ax
     test dx, dx
@@ -57,7 +62,7 @@ run_command_list:
     pop si
     say command_list_error
     mov ax, 2
-    ret
+    jmp script_check_failure
 
 ; BX is the operator or zero at the end, and -1 for a missing command.
 ; DX is the next command and DI is where this segment ends.

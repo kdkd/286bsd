@@ -2068,6 +2068,8 @@ async function checkWideAssembler(serial) {
     assert.deepEqual(decodeUu(helloOutput, 'HELLO.BIN').subarray(8), hello);
     await command('/spool/asmhello', '\r\nHello from assembly; running on 286BSD.\r\n');
     await command('echo $?', '\r\n0\r\n');
+    await command('make kernel /usr/src/sys/i286/clock.s', 'Linked /usr/obj/286BSD.COM');
+    await command('echo $?', '\r\n0\r\n');
   });
   writeFileSync(disk, clean);
   console.log('Passed: the guest assembles a larger native executable byte-identically to NASM and rejects distant short jumps.');
@@ -2112,6 +2114,49 @@ async function checkScriptTrace(serial) {
   });
   writeFileSync(disk, clean);
   console.log('Passed: sh -x traces evaluated commands and selected branches on stderr, preserves status, and honors 2>&1.');
+}
+
+async function checkScriptErrexit(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'errexit.sh');
+  for (const [name, lines] of [
+    ['errexit.sh', [
+      'false && echo missed', 'false || echo recovered', 'if false; then', 'echo missed',
+      'elif true; then', 'echo selected', 'fi', 'while false; do', 'echo missed', 'done',
+      'until true; do', 'echo missed', 'done', 'echo input | false', 'echo missed',
+    ]],
+    ['assign-e.sh', ['TOKEN=$(false)', 'echo missed']],
+  ]) {
+    writeFileSync(source, lines.join('\n') + '\n');
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, source]);
+  }
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    const script = await command('sh -e /spool/errexit.sh', '\r\nrecovered\r\nselected\r\n');
+    assert.doesNotMatch(script, /\r\nmissed\r\n/);
+    await command('echo $?', '\r\n1\r\n');
+    await command('sh /spool/errexit.sh', '\r\nmissed\r\n');
+    await command('echo $?', '\r\n0\r\n');
+    const inline = await command("sh -ec 'true && false ; echo missed'", prompt);
+    assert.doesNotMatch(inline, /\r\nmissed\r\n/);
+    await command('echo $?', '\r\n1\r\n');
+    await command("sh -e -c 'false && echo missed ; echo survives'", '\r\nsurvives\r\n');
+    await command('echo $?', '\r\n0\r\n');
+    await command("sh -exc 'false'", '\r\n+ false\r\n');
+    await command('echo $?', '\r\n1\r\n');
+    const assign = await command('sh -e /spool/assign-e.sh', prompt);
+    assert.doesNotMatch(assign, /\r\nmissed\r\n/);
+    await command('echo $?', '\r\n1\r\n');
+    await command('write /tmp/redirect-e echo first', prompt);
+    await command('append /tmp/redirect-e false', prompt);
+    await command('append /tmp/redirect-e echo missed', prompt);
+    await command('sh -e /tmp/redirect-e > /tmp/script-out', prompt);
+    await command('echo $?', '\r\n1\r\n');
+    const redirected = await command('cat /tmp/script-out', '\r\nfirst\r\n');
+    assert.doesNotMatch(redirected, /\r\nmissed\r\n/);
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: sh -e stops after failed commands and substitutions while allowing tested statuses in lists, if, and loops.');
 }
 
 async function checkRawAssembler(serial) {
@@ -3320,6 +3365,7 @@ try {
     await checkCaseScripts(serial);
     await checkForScripts(serial);
     await checkScriptTrace(serial);
+    await checkScriptErrexit(serial);
     await checkWideAssembler(serial);
     await checkRawAssembler(serial);
     await checkDosAssembler(serial);
@@ -4362,6 +4408,22 @@ try {
       });
       bytes[offset] ^= 1;
       console.log('Passed: a damaged compiler overlay left the shell, assembler and editor available.');
+    }
+    const assembler = overlays.find(({ label }) => label === 'shell_assembler_overlay');
+    if (assembler) {
+      const offset = (partitionLba + assembler.lba) * sectorBytes + 128;
+      bytes[offset] ^= 1;
+      writeFileSync(disk, bytes);
+      await withGuest(serial, async (_guest, expect, command) => {
+        await expect(prompt);
+        await command('make kernel /usr/src/sys/i286/clock.s', 'Command could not be loaded from CF');
+        await command('echo $?', '\r\n1\r\n');
+        await command('cc /spool/source.c', 'bytes of 80286 code');
+        await command('./a.out', prompt);
+        await command('echo $?', '\r\n53\r\n');
+      });
+      bytes[offset] ^= 1;
+      console.log('Passed: a damaged assembler overlay blocks clock assembly and leaves the native C compiler available.');
     }
     const compilerLibrary = overlays.find(({ label }) => label === 'shell_cc_library_overlay');
     if (compilerLibrary) {

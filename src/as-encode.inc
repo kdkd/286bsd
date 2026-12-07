@@ -1,0 +1,259 @@
+asm_label:
+    cmp byte [U(asm_pass)], 2
+    je .valid
+    mov bx, si
+.check:
+    mov al, [bx]
+    test al, al
+    jz .name
+    cmp al, '.'
+    je .character
+    call cc_id_char
+    jc asm_invalid
+.character:
+    inc bx
+    mov ax, bx
+    sub ax, si
+    cmp ax, ASM_NAME_BYTES-1
+    jbe .check
+    jmp asm_invalid
+.name:
+    cmp bx, si
+    je asm_invalid
+    call asm_find_symbol
+    jnc asm_invalid
+    cmp di, U(asm_symbols)+ASM_SYMBOL_COUNT*ASM_SYMBOL_BYTES
+    jae asm_invalid
+    mov ax, [U(asm_cursor)]
+    mov [di+ASM_NAME_BYTES], ax
+    add word [U(asm_symbol_end)], ASM_SYMBOL_BYTES
+    call copy_string
+.valid:
+    clc
+    ret
+
+; Find the full label name, or return the first unused symbol slot.
+asm_symbol:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [si], '.'
+    jne asm_find_symbol
+    cmp word [U(asm_output_base)], U(asm_output)
+    jne asm_scoped_symbol
+%endif
+asm_find_symbol:
+    mov di, U(asm_symbols)
+.next:
+    cmp di, [U(asm_symbol_end)]
+    je asm_invalid
+    call same
+    je .found
+    add di, ASM_SYMBOL_BYTES
+    jmp .next
+.found:
+    clc
+    ret
+
+asm_jmp:
+    mov dl, 0xe9
+    jmp asm_branch
+asm_call:
+    mov dl, 0xe8
+    jmp asm_branch
+asm_jz:
+    mov dl, 0x74
+    jmp asm_branch
+asm_jnz:
+    mov dl, 0x75
+asm_branch:
+    call skip_spaces
+    xor ax, ax
+    cmp byte [U(asm_pass)], 1
+    je .emit
+    call asm_symbol
+    jc asm_invalid
+    mov ax, [di+ASM_NAME_BYTES]
+    sub ax, [U(asm_cursor)]
+    sub ax, 2
+.emit:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp dl, 0xe9
+    je .near
+    cmp dl, 0xe8
+    je .near
+%else
+    test dl, 0x80
+    jnz .near
+%endif
+%ifdef CF_COMMAND_OVERLAYS
+    cmp ax, 127
+    jg asm_invalid
+    cmp ax, -128
+    jl asm_invalid
+%endif
+    mov ah, al
+    mov al, dl
+    jmp asm_word
+.near:
+    dec ax
+    push ax
+    mov al, dl
+    call asm_byte
+    pop ax
+    jc asm_invalid
+    jmp asm_word
+
+asm_mov_ah:
+    call asm_end_line
+    jc asm_invalid
+    mov ax, 0xe088
+    jmp asm_word
+
+asm_mov_al:
+    call asm_number
+    jc asm_invalid
+    test ah, ah
+    jnz asm_invalid
+    mov dl, al
+    call asm_end_line
+    jc asm_invalid
+    mov ah, dl
+    mov al, 0xb0
+    jmp asm_word
+
+asm_mov_ax:
+    mov al, 0xb8
+    jmp asm_ax_immediate
+asm_cmp_ax:
+    mov al, 0x3d
+    jmp asm_ax_immediate
+asm_add_ax:
+    mov al, 0x05
+    jmp asm_ax_immediate
+asm_sub_ax:
+    mov al, 0x2d
+asm_ax_immediate:
+    push ax
+    call asm_number
+    pop cx
+    jc asm_invalid
+    mov dx, ax
+    call asm_end_line
+    jc asm_invalid
+    mov al, cl
+    call asm_byte
+    jc asm_invalid
+    mov ax, dx
+    jmp asm_word
+
+asm_push:
+    mov dl, 0x50
+    jmp asm_register
+asm_pop:
+    mov dl, 0x58
+    jmp asm_register
+asm_inc:
+    mov dl, 0x40
+    jmp asm_register
+asm_dec:
+    mov dl, 0x48
+asm_register:
+    call skip_spaces
+    mov ax, [si]
+    mov di, U(asm_register_names)
+    mov cx, 8
+    repne scasw
+    jne asm_invalid
+    add si, 2
+    call asm_end_line
+    jc asm_invalid
+    mov al, dl
+    add al, 7
+    sub al, cl
+    jmp asm_byte
+
+asm_out:
+    call asm_number
+    jc asm_invalid
+    test ah, ah
+    jnz asm_invalid
+    mov dl, al
+    call skip_spaces
+    mov bx, U(asm_out_suffix)
+    call asm_prefix
+    jc asm_invalid
+    call asm_end_line
+    jc asm_invalid
+    mov ah, dl
+    mov al, 0xe6
+    jmp asm_word
+
+asm_ret:
+    mov al, 0xc3
+    jmp asm_fixed
+asm_nop:
+    mov al, 0x90
+    jmp asm_fixed
+asm_cli:
+    mov al, 0xfa
+    jmp asm_fixed
+asm_sti:
+    mov al, 0xfb
+asm_fixed:
+    call asm_end_line
+    jc asm_invalid
+    jmp asm_byte
+
+asm_db:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(asm_output_base)], U(asm_output)
+    jne overlay_asm_db
+%endif
+    call asm_number
+    jc asm_invalid
+    test ah, ah
+    jnz asm_invalid
+    call asm_end_line
+    jc asm_invalid
+    jmp asm_byte
+
+asm_dw:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(asm_output_base)], U(asm_output)
+    jne overlay_asm_dw
+%endif
+    call asm_number
+    jc asm_invalid
+    call asm_end_line
+    jc asm_invalid
+    jmp asm_word
+
+asm_word:
+    mov di, [U(asm_cursor)]
+%ifdef CF_COMMAND_OVERLAYS
+    cmp di, [U(asm_output_last)]
+    jae asm_invalid
+    cmp word [U(asm_output_base)], 0
+    je asm_raw_word
+%else
+    cmp di, U(asm_output)+CLOCK_MODULE_BYTES-2
+    ja asm_invalid
+%endif
+    stosw
+    jmp asm_advance
+asm_byte:
+    mov di, [U(asm_cursor)]
+%ifdef CF_COMMAND_OVERLAYS
+    cmp di, [U(asm_output_last)]
+%else
+    cmp di, U(asm_output)+CLOCK_MODULE_BYTES-1
+%endif
+    ja asm_invalid
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(asm_output_base)], 0
+    je asm_raw_byte
+%endif
+    stosb
+asm_advance:
+    mov [U(asm_cursor)], di
+    clc
+    ret

@@ -194,6 +194,15 @@ shell_admin_overlay_end:
 
 section .assembler follows=.admin vfollows=.text align=512 valign=512
 shell_assembler_overlay:
+overlay_assemble_clock_result:
+    call assemble_clock
+    mov ax, 0
+    adc ax, 0
+    ret
+
+%include "as-engine.inc"
+%include "as-encode.inc"
+%include "as-patterns.inc"
 %include "as-command.inc"
 %include "as-native.inc"
 %include "make-current.inc"

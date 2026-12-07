@@ -1,35 +1,35 @@
 SH(1)  286BSD General Commands
 
-Start jobs with &. List them with jobs. Use fg, bg, stop, kill, or wait
-with a PID.
+Start jobs with &. Use jobs to list them, and fg, bg, stop, kill,
+or wait with a PID.
 
 Use | for pipes and <, >, or >> for redirection. Put spaces around them.
 
-Separate commands with ;. Use && to run the next command after success
-or || after failure. Quote operators to pass them as text. Write and
-append take literal text.
+Use ; to separate commands, && to continue after success, or || after
+failure. Quote operators as text. Write and append take literal text.
 
 Pipes hold 1024 bytes in RAM or 32767 on CF.
 
-Set NAME=value. Expand $NAME, ${NAME}, or ${#NAME} for its length.
+Set NAME=value. Use $NAME, ${NAME}, or ${#NAME} for its length.
 Double quotes preserve spaces. Single quotes preserve literals.
-Use export NAME, unset NAME, and env.
-Use read NAME ... to assign fields. The last name receives the rest.
-Use $$ for the shell PID and $! for the last background job PID.
+Use export, unset, and env. In read NAME ..., the last name gets the rest.
+$$ is the shell PID. $! is the last background PID.
 
 Run sh FILE [ARGS] or use #!/bin/sh. Scripts have $0 to $9, $#, and
 "$@". Use shift [N], set -- [ARGS], and exit STATUS.
 Use if, elif, then, else, and fi.
 sh -x traces to stderr. sh -c 'CMD' takes a name and arguments.
+sh -e stops after failures. Tests in if, while, until, and before
+&& or || can fail without stopping the script.
 Use cat <<'EOF' for a literal here-document ending at EOF.
 
-Use case WORD in, pattern) CMD ;;, and esac. Patterns use *, ?, [SET],
-and | alternatives. Use one active case at a time.
+Use case WORD in, pattern) CMD ;;, and esac, with *, ?, [SET], and |
+in patterns. Only one case can be active.
 
-Disk scripts use for NAME in WORDS; do, while COMMAND; do, and
-until COMMAND; do. Do can start the next line. Use done to close the
-loop. Give break and continue their own lines. Use one loop at a time,
-with a 63-byte test or a 64-byte for list. Ctrl-C returns 130.
+Disk scripts use for NAME in WORDS; do, while COMMAND; do, and until
+COMMAND; do. Do may start the next line. Close with done. Put break and
+continue on their own lines. One loop may use a 63-byte test or a
+64-byte for list. Ctrl-C returns 130.
 
 NAME=$(COMMAND) or NAME=`COMMAND` captures one line from a simple
 foreground command and keeps its status.
