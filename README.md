@@ -1,4 +1,4 @@
-# 286BSD 3.02
+# 286BSD 3.03
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -873,8 +873,9 @@ For a small program, put a rule such as `demo: demo.c` or `demo: demo.s`
 in your `Makefile`. Tab-indented recipe lines run shell commands. Prefix
 a command with `@` to suppress its echo. The disk-loaded shell prepares
 a recipe's prerequisites from left to right, building those with their
-own rules. A spool target is current when it is strictly newer than all
-its dated spool prerequisites. Equal or unavailable timestamps trigger
+own rules. A target with a recorded modification time is current when it is
+strictly newer than all its dated prerequisites on `/spool` or `/dos`.
+Equal or unavailable timestamps trigger
 a build. Missing prerequisites and cycles stop the build.
 Disk-loaded shells accept Makefiles up to 1,271 bytes and support pipes and
 redirection in recipes when `make` runs directly. Each rule or recipe line

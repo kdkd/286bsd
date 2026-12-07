@@ -105,6 +105,38 @@ fat_chunk:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
+; Return the packed modification date in DX, time in AX and file type in CX.
+file_mtime:
+    cmp byte [si], 0
+    je .missing
+    call resolve_path
+    jc .missing
+    mov cx, FAT_MTIME
+    call fat_stat_options
+    jc .spool
+    mov cx, ax
+    cmp cx, FS_FAT
+    jne .fat_stamp
+    mov cx, FS_TEXT
+.fat_stamp:
+    mov ax, bx
+    mov dx, di
+    jmp .dated
+.spool:
+    mov dx, si
+    mov cx, SPOOL_MTIME
+    sys SYS_SPOOL_DIRECTORY
+    cmp ax, -1
+    je .missing
+.dated:
+    test dx, dx
+    jz .missing
+    clc
+    ret
+.missing:
+    stc
+    ret
+
 ; Keep this iterator resident for ls, browse, and pathname completion.
 fat_list:
     mov [U(ls_time)], bx

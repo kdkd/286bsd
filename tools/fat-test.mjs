@@ -322,7 +322,29 @@ try {
     writeSync(fd, mbr, 0, mbr.length, 0);
     writeSync(fd, bsd, 0, bsd.length, bsdStart * bytesPerSector);
     writeDos(dos);
-    if (split) await prepareFatExecutable(dos);
+    if (split) {
+      await prepareFatExecutable(dos);
+      const manifest = join(scratch, 'fat.mk');
+      writeFileSync(manifest, '/spool/fat-output: /dos/BIG.BIN\n\thead -c 7 $< > $@\n');
+      execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'fat.mk', manifest]);
+      await boot(async (command) => {
+        const prompt = 'at286% ';
+        const make = 'make -f /spool/fat.mk /spool/fat-output';
+        const recipe = 'head -c 7 /dos/BIG.BIN > /spool/fat-output';
+        await command('mount_msdos', 'Mounted primary FAT16 partition');
+        await command('date 2502030406.00', '2025-02-03 04:06:');
+        await command(make, '\r\n' + recipe + '\r\n');
+        await command(make, '/spool/fat-output is up to date.');
+        await command('date 2502030404.00', '2025-02-03 04:04:');
+        await command('touch /spool/fat-output', prompt);
+        await command('date 2502030406.00', '2025-02-03 04:06:');
+        await command(make, '\r\n' + recipe + '\r\n');
+        await command('wc -c /spool/fat-output', '\r\n7 /spool/fat-output\r\n');
+        await command('rm /spool/fat-output', prompt);
+        await command('rm /spool/fat.mk', prompt);
+      });
+      console.log('Passed: make compares FAT16 prerequisites with CF output timestamps and rebuilds only when needed.');
+    }
     await boot(async (command, key) => {
       await command('mount_msdos', 'Mounted primary FAT16 partition');
       if (split) {

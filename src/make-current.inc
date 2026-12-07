@@ -1,10 +1,10 @@
-; A file target is current when all prerequisites have older spool dates.
+; A file target is current when all prerequisites have older dates.
 ; Equal two-second stamps still rebuild.
 overlay_make_current:
     mov si, [U(make_program_target)]
     call make_name_phony
     jnc ok
-    call make_spool_mtime
+    call make_file_mtime
     jc ok
     mov [U(make_target_date)], dx
     mov [U(make_target_time)], ax
@@ -27,7 +27,7 @@ overlay_make_current:
     call make_name_phony
     cmc
     jc .restore
-    call make_spool_mtime
+    call make_file_mtime
 .restore:
     pop bx
     pop cx
@@ -125,19 +125,11 @@ make_name_phony:
     stc
     ret
 
-make_spool_mtime:
-    call resolve_path
+make_file_mtime:
+    call file_mtime
     jc .unknown
-    mov dx, si
-    mov cx, SPOOL_MTIME
-    sys SYS_SPOOL_DIRECTORY
-    cmp ax, -1
-    je .unknown
     cmp cx, FS_TEXT
     jne .unknown
-    test dx, dx
-    jz .unknown
-    clc
     ret
 .unknown:
     stc
