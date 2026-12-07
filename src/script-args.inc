@@ -69,7 +69,7 @@ script_positional_value:
 script_shell_name db "sh",0
 script_arg_error db "sh: invalid arguments or more than nine script arguments",13,10,0
 script_arg_space db "sh: script arguments exceed available variable space",13,10,0
-script_usage_text db "usage: sh FILE [ARG ...] | sh -c COMMAND",13,10,0
+script_usage_text db "usage: sh [-x] FILE [ARG ...] | sh [-x] -c COMMAND",13,10,0
 
 overlay_script_usage:
     say script_usage_text

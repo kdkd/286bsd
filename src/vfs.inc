@@ -971,7 +971,13 @@ proc_fd_read:
 
 proc_fd_write:
     cmp bx, 2*TTY_COUNT
-    jb syscall.invalid
+    jae .worker
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [bp+F_BX], 2
+    je .stdio
+%endif
+    jmp syscall.invalid
+.worker:
 %ifdef CF_COMMAND_OVERLAYS
     mov si, [bp+F_BX]
     cmp si, 1
@@ -987,6 +993,7 @@ proc_fd_write:
     cmp ax, 1
     ja .file
 %endif
+.stdio:
     call vfs_user_buffer
     jc syscall.invalid
     mov ax, cx

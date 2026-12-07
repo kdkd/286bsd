@@ -1,10 +1,10 @@
 SH(1)  286BSD General Commands
 
 Start jobs with &. Use jobs to list them and fg, bg, stop, kill, or wait
-with a PID. Use browse to open files in the editor.
+with a PID.
 
-Connect commands with |. Redirect with < FILE, > FILE or >> FILE.
-Leave spaces around operators.
+Use | for pipes and < FILE, > FILE or >> FILE for redirection. Leave
+spaces around operators.
 
 Separate commands with ;. Use && to run the next command after success
 or || after failure. Quote operators to pass them as text. Write and
@@ -19,6 +19,7 @@ Env lists exported variables.
 
 Use sh FILE [ARG ...] or put #!/bin/sh on the first line. Scripts have
 $0 to $9, $#, and exit STATUS. Use if, elif, then, else, and fi.
+Use sh -x FILE or sh -x -c COMMAND to trace evaluated commands to stderr.
 Use cat <<'EOF' for a literal here-document ending at EOF.
 
 Use case WORD in and pattern) COMMAND ;; with * and ? patterns or |
@@ -30,5 +31,5 @@ loop and break or continue on separate lines. Use one loop at a time,
 with up to 63 condition bytes or 64 bytes of for words and separators.
 Ctrl-C interrupts a running loop and returns status 130.
 
-A standalone NAME=$(COMMAND) captures one line from a simple foreground
-command. The assignment returns the command's exit status.
+NAME=$(COMMAND) captures one line from a simple foreground command.
+The assignment returns the command's status.

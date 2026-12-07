@@ -1,4 +1,4 @@
-# 286BSD 2.06
+# 286BSD 2.07
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -476,6 +476,8 @@ document the corresponding native calls. Use `apropos KEYWORD` or
 `man -k KEYWORD` to search the installed pages by description or name.
 Use `whatis NAME` or `man -f NAME` for an exact name match. Put multi-word
 keywords in quotes.
+On disk-loaded builds, `sh -x FILE` or `sh -x -c COMMAND` prints evaluated
+commands to stderr before running them.
 Use spaces around pipe and redirection operators. The pathname can follow
 `>` directly on a here-document line. A stage holds up to
 1,024 bytes in RAM. On the disk-loaded shell, larger stages can use an

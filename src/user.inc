@@ -219,15 +219,22 @@ execute_line:
     cmp word [si], 'ec'
     jne .prepare
     cmp word [si+2], 'ho'
+    jne .prepare
+    cmp byte [U(script_trace_on)], 0
     je .dispatch
 .prepare:
     call shell_prepare
     test ax, ax
     jz .dispatch
     cmp ax, 3
-    je ok
+    jne .done
+    mov si, U(shell_expanded)
+    call script_trace_command
+    jmp ok
+.done:
     ret
 .dispatch:
+    call script_trace_command
     cmp byte [si], 39
     je cmd_runfile
     cmp byte [si], '"'
@@ -347,6 +354,9 @@ command_short_name:
 %include "lineedit.inc"
 %ifdef SHELL_FULL
 %include "completion.inc"
+%endif
+%ifdef CF_COMMAND_OVERLAYS
+%include "script-trace.inc"
 %endif
 
 print_char:

@@ -4,6 +4,18 @@ cmd_shell:
     cmp byte [si], 0
     je .usage
     call .init
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [si], '-x'
+    jne .command_option
+    cmp byte [si+2], ' '
+    jne .usage
+    add si, 2
+    call skip_spaces
+    cmp byte [si], 0
+    je .usage
+    inc byte [U(script_trace_on)]
+.command_option:
+%endif
     cmp word [si], 0x632d
     jne .file
     cmp byte [si+2], ' '
@@ -20,6 +32,7 @@ cmd_shell:
     mov byte [U(script_case_open)], 0
     mov word [U(script_loop_next)], 0
     mov word [U(script_stream_read)], 0
+    mov byte [U(script_trace_on)], 0
 %elifdef SHELL_FULL
     mov word [U(script_if)], 1
 %endif
@@ -184,6 +197,7 @@ cmd_shell:
     mov byte [U(script_active)], 0
 %ifdef CF_COMMAND_OVERLAYS
     mov word [U(script_arg_bytes)], 0
+    mov byte [U(script_trace_on)], 0
 %endif
 %ifdef SHELL_FULL
 %ifdef CF_COMMAND_OVERLAYS

@@ -2134,6 +2134,13 @@ async function runTests() {
   await command('echo echo hello from sh > hello.sh', 'at286% ');
   await command('sh hello.sh', '\r\nhello from sh\r\nat286% ');
   await command('sh -c echo from sh -c', '\r\nfrom sh -c\r\nat286% ');
+  if (splitShell) {
+    await command('sh -x -c echo trace over Telnet > /tmp/trace-out', '\r\n+ echo trace over Telnet\r\n');
+    const redirected = await command('cat /tmp/trace-out', '\r\ntrace over Telnet\r\n');
+    assert.ok(!redirected.includes('+ echo'), redirected);
+    await command('rm /tmp/trace-out', 'at286% ');
+    console.log('Passed: sh -x sends its trace over Telnet separately from redirected stdout.');
+  }
   await command('rm hello.sh', 'at286% ');
   await command('write tiny.c int main(void) { return 27; }', 'at286% ');
   await command('write Makefile tinymk: tiny.c', 'at286% ');

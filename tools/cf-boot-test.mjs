@@ -1492,6 +1492,39 @@ async function checkWideAssembler(serial) {
   console.log('Passed: assembly writes an embedded quoted message using its computed length and matches NASM byte for byte.');
 }
 
+async function checkScriptTrace(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'trace.sh');
+  writeFileSync(source, [
+    'NAME=$1', 'if false; then', 'echo skipped arm', 'else', 'echo "$NAME"', 'fi',
+    'false || echo ran fallback', 'exit 7', 'echo after exit', '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'trace.sh', source]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    const traced = await command('sh -x /spool/trace.sh hello', '+ exit 7');
+    assert.ok(traced.includes('\r\n+ NAME=hello\r\n'));
+    assert.ok(traced.includes('\r\n+ false\r\n'));
+    assert.ok(traced.includes('\r\n+ echo "hello"\r\nhello\r\n'));
+    assert.ok(traced.includes('\r\n+ echo ran fallback\r\nran fallback\r\n'));
+    assert.ok(!traced.includes('skipped arm') && !traced.includes('after exit'));
+    await command('echo $?', '\r\n7\r\n');
+
+    await command('sh -x -c echo redirected > /tmp/sh-stdout', '\r\n+ echo redirected\r\n');
+    const redirected = await command('cat /tmp/sh-stdout', '\r\nredirected\r\n');
+    assert.ok(!redirected.includes('+ echo redirected'), redirected);
+    const combined = await command('sh -x -c echo joined > /tmp/sh-both 2>&1', prompt);
+    assert.ok(!combined.includes('\r\n+ echo joined\r\n'), combined);
+    await command('cat /tmp/sh-both', '\r\n+ echo joined\r\njoined\r\n');
+
+    await command('sh -x /missing-trace-file', 'No such file');
+    const next = await command('echo trace is off', '\r\ntrace is off\r\n');
+    assert.ok(!next.includes('+ echo'), next);
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: sh -x traces evaluated commands and selected branches on stderr, preserves status, and honors 2>&1.');
+}
+
 async function checkRawAssembler(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'rawdata.s');
@@ -1967,6 +2000,7 @@ try {
     await checkMakeIncludes(serial);
     await checkCaseScripts(serial);
     await checkForScripts(serial);
+    await checkScriptTrace(serial);
     await checkWideAssembler(serial);
     await checkRawAssembler(serial);
     await checkDosAssembler(serial);
