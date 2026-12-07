@@ -104,7 +104,7 @@ Kernel sources and port Makefiles retain their checkout bytes, including Unix li
 
 `as -o demo demo.s` builds a worker executable. On disk-loaded builds it
 reads source files a block at a time and accepts 2,560 bytes of code,
-64 labels, and `db` or
+84 labels, and `db` or
 `dw` lists. It supports byte and word registers in `mov`, `add`, `sub`,
 `cmp`, and `xor`, along with `loop` and `int`. Register operands can be
 paired with memory addresses such as `[0x1000]`, `[bp-2]`, and
@@ -154,8 +154,8 @@ Use `%define NAME` for a flag or `%define NAME NUMBER` for a 16-bit
 integer constant. Numeric definitions work in data and immediate
 operands. `%ifdef NAME` and `%ifndef NAME` select source with an optional
 `%else` and a closing `%endif`. Definitions and conditions are shared
-with included source. The assembler supports eight definitions and
-eight levels of conditional assembly.
+with included source. The assembler supports fifteen definitions and
+sixteen levels of conditional assembly.
 
 Pass `-DNAME` to define a flag or `-DNAME=NUMBER` to supply a
 value from the build recipe. Leading `-D` flags can be used with either

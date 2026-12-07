@@ -1751,9 +1751,9 @@ async function checkAssemblerIncludes(serial) {
   for (const file of [binary, small]) {
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, file.split('/').at(-1), file]);
   }
-  const labels = Array.from({ length: 61 }, (_, index) => 'label' + index + ':');
+  const labels = Array.from({ length: 81 }, (_, index) => 'label' + index + ':');
   const program = ['entry:', 'call finish', 'ret', 'payload:', ...labels,
-    'incbin "FIRST"', 'incbin "LAST"', 'dw label60, finish',
+    'incbin "FIRST"', 'incbin "LAST"', 'dw label80, finish',
     'finish:', 'mov ax, 81', 'ret', ''].join('\n');
   writeFileSync(source, program.replace('FIRST', binary).replace('LAST', small));
   execFileSync('nasm', ['-f', 'bin', '-o', expected, source]);
@@ -1777,7 +1777,7 @@ async function checkAssemblerIncludes(serial) {
     await command('echo $?', '\r\n81\r\n');
   });
   writeFileSync(disk, clean);
-  console.log('Passed: incbin links multi-sector CF and RAM payloads with 64 labels, preserving bytes and the target on failure.');
+  console.log('Passed: incbin links multi-sector CF and RAM payloads with 84 labels, preserving bytes and the target on failure.');
 }
 
 async function checkAssemblerSourceIncludes(serial) {
@@ -1825,7 +1825,9 @@ async function checkAssemblerConditionals(serial) {
     ['conditional.s', [
       '%define\tDEBUG', '%define STATUS 1', 'entry:', '%ifdef DEBUG',
       '%include "conditional.inc"', '%else', 'invalid instruction', '%endif',
-      'mov ax, STATUS+1', 'ret', '%ifndef SKIP', 'dw STATUS', '%endif', '',
+      ...Array(16).fill('%ifdef DEBUG'),
+      'mov ax, STATUS+1', ...Array(16).fill('%endif'),
+      'ret', '%ifndef SKIP', 'dw STATUS', '%endif', '',
     ].join('\n')],
     ['conditional.inc', [
       '%ifndef STATUS', '%define STATUS 0', '%include "nonexistent.inc"',
@@ -1836,8 +1838,8 @@ async function checkAssemblerConditionals(serial) {
     ['pp-unclosed.s', 'ret\n%ifndef SKIP\ndb 42\n'],
     ['pp-double-else.s', '%ifdef SKIP\n%else\nret\n%else\n%endif\n'],
     ['pp-bad-name.s', '%define 9oops 1\nret\n'],
-    ['pp-over-nest.s', '%ifndef SKIP\n'.repeat(9) + 'ret\n' + '%endif\n'.repeat(9)],
-    ['pp-over-def.s', Array.from({ length: 9 }, (_, i) => '%define FLAG' + i + '\n').join('') + 'ret\n'],
+    ['pp-over-nest.s', '%ifndef SKIP\n'.repeat(17) + 'ret\n' + '%endif\n'.repeat(17)],
+    ['pp-over-def.s', Array.from({ length: 16 }, (_, i) => '%define FLAG' + i + '\n').join('') + 'ret\n'],
     ['pp-reset.s', '%ifdef DEBUG\ninvalid instruction\n%endif\nmov ax, 7\nret\n'],
   ]);
   for (const [name, content] of sources) {
@@ -1917,11 +1919,11 @@ async function checkAssemblerAssignments(serial) {
   const sources = [
     ['assign.s', [
       '%ifdef TOTAL', 'unexpected macro carried between passes', '%endif',
-      ...Array.from({ length: 8 }, (_, i) => '%assign F' + i + ' ' + (i + 1)),
+      ...Array.from({ length: 15 }, (_, i) => '%assign F' + i + ' ' + (i + 1)),
       '%undef F3', '%undef ABSENT', '%assign TOTAL F7 + F0 - 1',
       '%include "assign.inc"', '%ifdef F0', 'unexpected defined name', '%endif',
       '%if TOTAL + F2 - 1 = 19', 'mov ax, TOTAL', '%else', 'wrong sum', '%endif',
-      'ret', 'dw TOTAL, INSERT, F7', '',
+      'ret', 'dw TOTAL, INSERT, F7, F14', '',
     ].join('\n')],
     ['assign.inc', [
       '%if TOTAL - F6 = 2', 'wrong branch',
