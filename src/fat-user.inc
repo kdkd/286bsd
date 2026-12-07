@@ -157,7 +157,7 @@ fat_list:
     test ax, ax
     jz ok
     cmp ax, -1
-    je file_error
+    je ls_scan_error
     mov bx, [si+FILE_NAME]
     mov [U(ls_time)], bx
     mov bx, [si+FILE_NAME+2]

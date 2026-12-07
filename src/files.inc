@@ -90,7 +90,7 @@ cmd_ls:
 .resolve:
 %endif
     call resolve_path
-    jc file_error
+    jc ls_scan_error
 %ifdef CF_ROOT
     call spool_stat
     jnc spool_ls
@@ -118,7 +118,7 @@ cmd_ls:
     pop si
     jnc .volatile_program
     call source_find
-    jc file_error
+    jc ls_scan_error
     xor dx, dx
     mov dl, [U(src_record)]
     mov cx, [U(src_record)+SRC_LENGTH]
@@ -130,7 +130,7 @@ cmd_ls:
     system_kind di
     system_size di
     call kernel_entry_size
-    jc file_error
+    jc ls_scan_error
     jmp show_entry
 .directory:
 %ifdef CF_COMMAND_OVERLAYS
@@ -209,6 +209,10 @@ cmd_ls:
     jmp ok
 
 %ifdef CF_COMMAND_OVERLAYS
+ls_scan_error:
+    mov ax, 1
+    ret
+
 ls_directory_mode:
     mov byte [U(ls_is_directory)], 1
     cmp byte [U(ls_directory_only)], 0
@@ -218,6 +222,8 @@ ls_report_directory:
     mov dx, FS_DIR
     xor cx, cx
     jmp show_entry
+%else
+ls_scan_error equ file_error
 %endif
 
 kernel_entry_size:

@@ -58,7 +58,11 @@ browse_start:
 %endif
     mov word [U(listing_consumer)], 0
     test ax, ax
+%ifdef CF_COMMAND_OVERLAYS
+    jnz .read_error
+%else
     jnz .done
+%endif
     cmp word [U(browse_count)], 0
     je .keys
     mov ax, [U(browse_index)]
@@ -371,6 +375,11 @@ browse_start:
 .usage:
     say browse_usage
     mov ax, 1
+%ifdef CF_COMMAND_OVERLAYS
+    jmp .done
+.read_error:
+    call file_error
+%endif
 .done:
 %ifdef CF_COMMAND_OVERLAYS
     call desk_leave

@@ -22,8 +22,9 @@ cmd_ls:
     jne .output
     mov bl, LS_ALL
 .output:
-    cmp word [U(pipe_stage)], 0
-    jne .flags
+    mov ax, [U(pipe_index)]
+    cmp ax, [U(pipe_count)]
+    jb .flags
     cmp word [U(redirect_path)], 0
     jne .flags
     or bl, LS_COLUMNS
@@ -108,7 +109,7 @@ cmd_ls:
     jmp .flag
 .no_sort:
     cmp al, 'f'
-    jne .usage
+    jne ls_bad_usage
     or byte [U(ls_extended_flags)], LS_NO_SORT
     or byte [U(ls_flags)], LS_ALL | LS_DOTS
     jmp .flag
@@ -121,29 +122,157 @@ cmd_ls:
     jmp .operand
 .path:
     call skip_spaces
-    cmp byte [si], 39
-    je .quoted
-    cmp byte [si], '"'
-    jne .collect
-.quoted:
-    call shell_path_word
-    jc .usage
     cmp byte [si], 0
-    jne .usage
-    mov si, dx
-.collect:
-    mov [U(ls_operand)], si
-    mov word [U(ls_head)], 0
-    mov word [U(ls_tail)], U(ls_head)
-    mov word [U(ls_count)], 0
-    mov word [U(ls_width)], 0
-    mov word [U(ls_end)], U(cc_source)
-    mov byte [U(ls_overflow)], 0
-    mov word [U(listing_consumer)], U(ls_collect)
-    call ls_list
-    mov word [U(listing_consumer)], 0
+    je ls_single
+    call shell_path_quoted
+    jc .word
+    mov di, si
+.plain:
+    mov al, [di]
+    test al, al
+    jz ls_single
+    inc di
+    cmp al, ' '
+    ja .plain
+    ; Preserve the shell's unquoted spelling of an existing path with spaces.
+    push si
+    mov al, 1
+    xchg al, [U(ls_directory_only)]
+    push ax
+    mov word [U(listing_consumer)], U(ok)
+    call ls_scan
+    pop dx
+    mov [U(ls_directory_only)], dl
+    pop si
     test ax, ax
-    jnz .done
+    jz ls_single
+.word:
+    call shell_path_word
+    jc ls_bad_usage
+    cmp byte [si], 0
+    jne ls_batch
+    mov si, dx
+    jmp ls_single
+ls_bad_usage:
+    mov si, U(ls_usage)
+    call ls_print_error
+    mov ax, 2
+    ret
+
+; Collect metadata for each operand with directory traversal disabled.
+ls_batch:
+    mov byte [U(ls_result)], 0
+    call ls_reset
+    mov al, 1
+    xchg al, [U(ls_directory_only)]
+    push ax
+.operand:
+    push si
+    mov [U(ls_operand)], dx
+    mov si, dx
+    mov word [U(listing_consumer)], U(ls_collect_operand)
+    call ls_scan
+    test ax, ax
+    jz .next
+    call ls_path_error
+    mov [U(ls_result)], al
+.next:
+    pop si
+    cmp byte [si], 0
+    je .collected
+    call shell_path_word
+    jnc .operand
+    pop ax
+    mov [U(ls_directory_only)], al
+    jmp ls_bad_usage
+.collected:
+    pop ax
+    mov [U(ls_directory_only)], al
+    test al, al
+    jnz .files
+    call ls_split_directories
+.files:
+    call ls_emit
+    cmp byte [U(ls_directory_only)], 0
+    jne .done
+    mov si, U(ls_directories)
+    cmp byte [si], 0
+    je .done
+    cmp word [U(ls_count)], 0
+    je .directory
+    say newline
+    mov si, U(ls_directories)
+.directory:
+    call print
+    push si
+    say ls_heading
+    pop si
+    push si
+    call ls_single
+    test ax, ax
+    jz .advance
+    mov [U(ls_result)], al
+.advance:
+    pop si
+.skip_name:
+    lodsb
+    test al, al
+    jnz .skip_name
+    cmp byte [si], 0
+    je .done
+    push si
+    say newline
+    pop si
+    jmp .directory
+.done:
+    xor ax, ax
+    mov al, [U(ls_result)]
+    ret
+
+; Keep sorted directory names in scratch memory while their entries are read.
+; Names plus terminators fit in the original command line's byte budget.
+ls_split_directories:
+    mov word [U(ls_width)], 0
+    mov di, U(ls_directories)
+    mov bx, U(ls_head)
+.next:
+    mov bp, [bx]
+    test bp, bp
+    jz .done
+    lea si, [bp+LSE_NAME]
+    cmp byte [bp+LSE_KIND], FS_DIR
+    jne .file
+    call copy_string
+    mov ax, [bp]
+    mov [bx], ax
+    dec word [U(ls_count)]
+    jmp .next
+.file:
+    call ls_name_length
+    cmp ax, [U(ls_width)]
+    jbe .advance
+    mov [U(ls_width)], ax
+.advance:
+    mov bx, bp
+    jmp .next
+.done:
+    mov byte [di], 0
+    ret
+
+ls_collect_operand:
+    push si
+    mov si, [U(ls_operand)]
+    call ls_collect
+    pop si
+    ret
+
+ls_single:
+    mov [U(ls_operand)], si
+    call ls_reset
+    mov word [U(listing_consumer)], U(ls_collect)
+    call ls_scan
+    test ax, ax
+    jnz ls_path_error
     mov bx, U(ls_collect)
     test byte [U(ls_extended_flags)], LS_NO_SORT
     jz .sorted_dots
@@ -160,21 +289,45 @@ cmd_ls:
     call ls_dot_entries
 .collected:
     cmp byte [U(ls_overflow)], 0
-    jne .stream
-    jmp ls_emit
-.stream:
+    je ls_emit
     mov bx, U(ls_stream)
     call ls_dot_entries
     mov word [U(listing_consumer)], U(ls_stream)
     mov si, [U(ls_operand)]
+    call ls_scan
+    test ax, ax
+    jnz ls_path_error
+    ret
+
+ls_reset:
+    mov word [U(ls_head)], 0
+    mov word [U(ls_tail)], U(ls_head)
+    mov word [U(ls_count)], 0
+    mov word [U(ls_width)], 0
+    mov word [U(ls_end)], U(cc_source)
+    mov byte [U(ls_overflow)], 0
+    ret
+
+ls_scan:
     call ls_list
     mov word [U(listing_consumer)], 0
-.done:
     ret
-.usage:
-    say ls_usage
-    mov ax, 2
+
+ls_path_error:
+    mov si, U(ls_error_prefix)
+    call ls_print_error
+    mov si, [U(ls_operand)]
+    call ls_print_error
+    mov si, U(ls_error_message)
+    call ls_print_error
+    mov ax, 1
     ret
+
+ls_print_error:
+    call ls_name_length
+    mov dx, si
+    mov cx, ax
+    jmp write_stderr_span
 
 ls_dot_entries:
     cmp byte [U(ls_is_directory)], 0
@@ -385,13 +538,17 @@ ls_padding:
     ret
 
 ls_name_length:
-    mov di, si
-    mov cx, FILE_NAME
-    xor al, al
-    repne scasb
-    mov ax, di
+    push bx
+    mov bx, si
+.next:
+    cmp byte [bx], 0
+    je .end
+    inc bx
+    jmp .next
+.end:
+    mov ax, bx
     sub ax, si
-    dec ax
+    pop bx
     ret
 
 ls_record:
@@ -542,6 +699,7 @@ ls_months db "Jan ",0,"Feb ",0,"Mar ",0,"Apr ",0,"May ",0,"Jun ",0
 ls_flags db 0
 ls_extended_flags db 0
 ls_overflow db 0
+ls_result db 0
 ls_operand dw 0
 ls_head dw 0
 ls_tail dw 0
@@ -550,4 +708,10 @@ ls_count dw 0
 ls_width dw 0
 ls_rows dw 0
 ls_dots db "..",0
-ls_usage db "usage: ls [-1ACFSTadflrt] [PATH]",13,10,0
+ls_usage db "usage: ls [-1ACFSTadflrt] [PATH ...]",13,10,0
+ls_heading db ":",13,10,0
+ls_error_prefix db "ls: ",0
+ls_error_message db ": No such file or directory",13,10,0
+
+; fat_dir_step uses the first 13 bytes of sort_table.
+ls_directories equ sort_table+16

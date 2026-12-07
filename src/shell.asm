@@ -115,13 +115,6 @@ shell_admin_overlay:
 %define cmd_stty overlay_stty
 %define cmd_swapctl overlay_swapctl
 %define cmd_diskctl overlay_diskctl
-%define cmd_w overlay_w
-%define cmd_users overlay_users
-%define cmd_last overlay_last
-%define cmd_vmstat overlay_vmstat
-%define cmd_meminfo overlay_meminfo
-%define cmd_id overlay_id
-%define cmd_whoami overlay_whoami
 %define cmd_hostname overlay_hostname
 %include "date.inc"
 %include "cksum.inc"
@@ -140,7 +133,6 @@ shell_admin_overlay:
 %include "tee.inc"
 %include "stty.inc"
 %include "storage-user.inc"
-%include "process-user.inc"
 uname_data
 df_data
 %undef cmd_date
@@ -160,13 +152,6 @@ df_data
 %undef cmd_stty
 %undef cmd_swapctl
 %undef cmd_diskctl
-%undef cmd_w
-%undef cmd_users
-%undef cmd_last
-%undef cmd_vmstat
-%undef cmd_meminfo
-%undef cmd_id
-%undef cmd_whoami
 %undef cmd_hostname
 %ifdef CF_NATIVE_SOCKETS
 net_client_overlay
@@ -244,6 +229,21 @@ shell_pager_overlay:
 pager_data
 %include "shell-test.inc"
 %include "ps-user.inc"
+%define cmd_w overlay_w
+%define cmd_users overlay_users
+%define cmd_last overlay_last
+%define cmd_vmstat overlay_vmstat
+%define cmd_meminfo overlay_meminfo
+%define cmd_id overlay_id
+%define cmd_whoami overlay_whoami
+%include "process-user.inc"
+%undef cmd_w
+%undef cmd_users
+%undef cmd_last
+%undef cmd_vmstat
+%undef cmd_meminfo
+%undef cmd_id
+%undef cmd_whoami
 %define cmd_sleep overlay_sleep
 %include "sleep-user.inc"
 sleep_data

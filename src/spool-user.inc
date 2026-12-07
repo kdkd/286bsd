@@ -70,7 +70,7 @@ spool_ls:
 %endif
     sys SYS_SPOOL_DIRECTORY
     test ax, ax
-    jnz file_error
+    jnz ls_scan_error
     cmp byte [U(src_record)], 0
     je .advance
     mov al, [U(src_record)+SPOOL_PARENT_SLOT]

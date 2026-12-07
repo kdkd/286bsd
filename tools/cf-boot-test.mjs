@@ -786,10 +786,28 @@ async function checkLsOptions(command) {
   assert.ok(!classified.includes('\r\n.\r\n') && !classified.includes('\r\n..\r\n'), classified);
   await command('ls -dF -- ' + dir, '\r\n' + dir + '/\r\n');
   await command('ls -C ' + dir, '\r\n.hidden  alpha    middle   zeta\r\n');
-  for (const name of ['zeta', '.hidden', 'middle']) await command('rm ' + dir + '/' + name, prompt);
+  await command('touch "' + dir + '/space name"', prompt);
+  await command('mkdir "' + dir + '/dir B"', prompt);
+  await command('touch "' + dir + '/dir B/gamma"', prompt);
+  await command('ls -1 ' + dir + '/space name', '\r\n' + dir + '/space name\r\n');
+  await command('ls -1 ' + dir + '/zeta "' + dir + '/space name" ' + dir + '/.hidden | cat',
+    '\r\n' + dir + '/.hidden\r\n' + dir + '/space name\r\n' + dir + '/zeta\r\n');
+  await command('ls -d1F ' + dir + '/alpha ' + dir + '/zeta "' + dir + '/dir B"',
+    '\r\n' + dir + '/alpha/\r\n' + dir + '/dir B/\r\n' + dir + '/zeta\r\n');
+  await command('ls -1 ' + dir + '/zeta "' + dir + '/dir B" ' + dir + '/alpha',
+    '\r\n' + dir + '/zeta\r\n\r\n' + dir + '/alpha:\r\n\r\n' + dir + '/dir B:\r\ngamma\r\n');
+  const missing = await command('ls -1 ' + dir + '/missing ' + dir + '/zeta', prompt);
+  assert.ok(missing.includes('ls: ' + dir + '/missing: No such file or directory\r\n'), missing);
+  assert.ok(missing.includes('\r\n' + dir + '/zeta\r\n'), missing);
+  await command('echo $?', '\r\n1\r\n');
+  await command('ls -1 ' + dir + '/missing ' + dir + '/zeta 2>/dev/null', '\r\n' + dir + '/zeta\r\n');
+  for (const name of ['zeta', '.hidden', 'middle', 'space name', 'dir B/gamma']) {
+    await command('rm "' + dir + '/' + name + '"', prompt);
+  }
+  await command('rmdir "' + dir + '/dir B"', prompt);
   await command('rmdir ' + dir + '/alpha', prompt);
   await command('rmdir ' + dir, prompt);
-  console.log('Passed: ls sorts by name and size, formats columns, and handles dot entries, directory operands and classification.');
+  console.log('Passed: ls sorts and formats entries, groups file and directory operands, and reports missing paths to stderr.');
 }
 
 async function checkBrowseRename(guest, expect, command) {
