@@ -1,13 +1,10 @@
-; A socket borrows a free RAM object and its existing 512-byte backing.
+; A socket borrows a free RAM object and its backing.
 ; The object holds a port and pending length, the backing an address and data.
 %define RAM_UDP_MARKER -2
 %define RAM_UDP_NET -3
 %define RAM_UDP_LOOP -4
 %define UDP_PORT RAM_SIZE
 %define UDP_PENDING 6
-%define UDP_PEER_BYTES 6
-%define UDP_DATA_MAX (FILE_CAPACITY+1-UDP_PEER_BYTES)
-%define UDP_WIRE_MAX (TFTP_BLOCK+4)
 %define UDP_INET_BYTES 16
 %define UDP_INET_HEADER ((2 << 8) | UDP_INET_BYTES)
 %define UDP_DONTWAIT 0x80
@@ -122,7 +119,7 @@ proc_udp_send:
     jc syscall.invalid
     cmp word [udp_arguments], UDP_INET_BYTES
     jne syscall.invalid
-    cmp word [udp_arguments+6], UDP_WIRE_MAX
+    cmp word [udp_arguments+6], UDP_DATA_MAX
     ja syscall.invalid
     mov ax, [udp_arguments+2]
     call udp_user_sockaddr
@@ -218,8 +215,6 @@ proc_udp_send:
     jmp udp_would_block
 
 udp_local_send:
-    cmp word [udp_arguments+6], UDP_DATA_MAX
-    ja syscall.invalid
     cmp word [udp_destination], 0
     je syscall.invalid
     call udp_ensure_port
@@ -454,9 +449,7 @@ udp_object_active:
 
 udp_backing_address:
     mov ax, di
-    sub ax, RAM_OBJECTS
-    shl ax, 6
-    add ax, VFS_RAM_OFFSET
+    vfs_ram_address ax
     ret
 
 ; Take only one datagram per socket and retain it until the owner reads it.

@@ -72,9 +72,7 @@ pipe_read:
     push cx
     push bx
     mov si, bx
-    sub si, RAM_OBJECTS
-    shl si, 6
-    add si, VFS_RAM_OFFSET
+    vfs_ram_address si
     mov bx, [ss:bx+RAM_PIPE_FLAGS]
     and bx, PIPE_QUEUE_MASK
     mov di, [bp+F_DX]
@@ -111,9 +109,7 @@ pipe_write:
     mov cx, ax
 .copy:
     mov di, bx
-    sub di, RAM_OBJECTS
-    shl di, 6
-    add di, VFS_RAM_OFFSET
+    vfs_ram_address di
     mov ax, [ss:bx+RAM_PIPE_FLAGS]
     add ax, [ss:bx+RAM_SIZE]
     add [ss:bx+RAM_SIZE], cx

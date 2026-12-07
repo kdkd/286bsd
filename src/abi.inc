@@ -1,4 +1,4 @@
-%define BSD_RELEASE "3.13"
+%define BSD_RELEASE "3.14"
 
 %define SYS_WRITE  0
 %define SYS_READ   1
@@ -176,7 +176,25 @@
     %define VFS_STORAGE_FDS VFS_FDS
 %endif
 %define VFS_OBJECTS ((PROC_COUNT-TTY_COUNT)*VFS_FDS)
-%define VFS_ROOT_OFFSET (VFS_RAM_OFFSET+VFS_OBJECTS*(FILE_CAPACITY+1))
+%ifdef CF_NATIVE_SOCKETS
+    %define UDP_PEER_BYTES 6
+    %define UDP_DATA_MAX (TFTP_BLOCK+4)
+    %define VFS_RAM_BYTES (UDP_PEER_BYTES+UDP_DATA_MAX)
+%else
+    %define VFS_RAM_BYTES (FILE_CAPACITY+1)
+%endif
+%define VFS_ROOT_OFFSET (VFS_RAM_OFFSET+VFS_OBJECTS*VFS_RAM_BYTES)
+
+%macro vfs_ram_address 1
+    sub %1, RAM_OBJECTS
+%ifdef CF_NATIVE_SOCKETS
+    shr %1, 3
+    imul %1, %1, VFS_RAM_BYTES
+%else
+    shl %1, 6
+%endif
+    add %1, VFS_RAM_OFFSET
+%endmacro
 %define VFS_CATALOG_OFFSET (VFS_ROOT_OFFSET+VFS_ROOT_BYTES)
 %define VFS_WORKER_IMAGE (VFS_CATALOG_OFFSET+VFS_CATALOG_BYTES)
 %define VFS_WORKER_EXT (VFS_WORKER_IMAGE+worker_image_bytes)

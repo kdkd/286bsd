@@ -58,9 +58,7 @@ ram_location:
 .detached:
     mov ax, [ss:bx+RAM_SIZE]
     mov dx, bx
-    sub dx, RAM_OBJECTS
-    shl dx, 6
-    add dx, VFS_RAM_OFFSET
+    vfs_ram_address dx
     ret
 
 vfs_close_worker:
@@ -229,9 +227,7 @@ ram_detach:
     mov [ss:si+RAM_SIZE], cx
     mov word [ss:si+RAM_FILE], -1
     mov di, si
-    sub di, RAM_OBJECTS
-    shl di, 6
-    add di, VFS_RAM_OFFSET
+    vfs_ram_address di
     lea si, [bx+FILE_DATA]
     rep movsb
     pop ds

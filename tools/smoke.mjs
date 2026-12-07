@@ -1269,8 +1269,8 @@ async function checkNativeUdp() {
     'if(fd<3 || other==fd || other<3 || bind(fd,a,16) || bind(other,a,16)!=-1) return 31;',
     'if(close(other) || recvfrom(fd,b,506,MSG_DONTWAIT,0,0)!=-2) return 32;',
     'puts("native UDP ready"); size[0]=16;',
-    'n=recvfrom(fd,b,506,0,peer,size);',
-    'if(n!=506 || size[0]!=16 || peer[0]!=16 || peer[1]!=2 || peer[2]!=156 || peer[3]!=64) return 33;',
+    'n=recvfrom(fd,b,516,0,peer,size);',
+    'if(n!=516 || size[0]!=16 || peer[0]!=16 || peer[1]!=2 || peer[2]!=156 || peer[3]!=64) return 33;',
     'if(peer[4]!=10 || peer[5]!=0 || peer[6]!=2 || peer[7]!=2) return 34;',
     'if(sendto(fd,b,n,0,peer,16)!=n) return 35;',
     'puts("native UDP echoed");',
@@ -1280,8 +1280,8 @@ async function checkNativeUdp() {
     'if(close(fd) || sendto(fd,b,1,MSG_DONTWAIT,peer,16)!=-1) return 38;',
     'fd=socket(AF_INET,SOCK_DGRAM,0); other=socket(AF_INET,SOCK_DGRAM,0);',
     'a[4]=127; a[7]=1; if(bind(other,a,16) || sendto(fd,"loop",4,0,a,16)!=4) return 39;',
-    'if(sendto(fd,b,516,0,a,16)!=-1) return 44;',
     'if(recvfrom(other,b,506,MSG_DONTWAIT,peer,size)!=4 || b[3]!=112 || peer[4]!=127) return 40;',
+    'if(sendto(fd,b,516,0,a,16)!=516 || recvfrom(other,b,516,0,peer,size)!=516 || b[515]!=90) return 44;',
     'if(sendto(other,b,4,0,peer,16)!=4 || recvfrom(fd,b,506,MSG_DONTWAIT,0,0)!=4) return 41;',
     'if(close(fd) || close(other)) return 42; return 0;}',
   ];
@@ -1299,7 +1299,7 @@ async function checkNativeUdp() {
   await consoleCommand('stop ' + pid, 'at286% ');
   await consoleCommand('swapctl out ' + pid, 'page-outs 1');
   await consoleCommand('jobs', pid + ' ttyv0 W');
-  const payload = Buffer.from(Array.from({ length: 506 }, (_, i) => i * 57 & 255));
+  const payload = Buffer.from(Array.from({ length: 516 }, (_, i) => i * 57 & 255));
   sendUdp(payload, nativeUdpPort, nativeUdpPeer);
   await consoleCommand('sleep 1', 'at286% ');
   assert.equal(nativeUdpOutput.length, 0);
@@ -1311,11 +1311,11 @@ async function checkNativeUdp() {
   sendUdp(Buffer.from('ABCDEFGH'), nativeUdpPort, nativeUdpPeer);
   await waitFor('empty and full-size UDP replies', () => nativeUdpOutput.length === 3);
   assert.equal(nativeUdpOutput[1].length, 0);
-  assert.deepEqual(nativeUdpOutput[2], Buffer.concat([Buffer.from('ABCD'), payload.subarray(4), Buffer.alloc(10, 90)]));
+  assert.deepEqual(nativeUdpOutput[2], Buffer.concat([Buffer.from('ABCD'), payload.subarray(4, 506), Buffer.alloc(10, 90)]));
   await consoleCommand('wait ' + pid, 'at286% ');
   await consoleCommand('echo $?', '\r\n0\r\n');
   await consoleCommand('ifconfig ne0 inet 10.0.2.16', 'inet 10.0.2.16 netmask');
-  console.log('Passed: native UDP checksums, 516-byte Ethernet sends, loopback bounds, and reception while a worker was swapped out.');
+  console.log('Passed: native UDP checksums and exact 516-byte datagrams over Ethernet and loopback, including reception while swapped out.');
 }
 
 async function checkTftpPut() {
