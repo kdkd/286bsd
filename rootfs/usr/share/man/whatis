@@ -27,6 +27,7 @@ mktemp(1) - create a uniquely named temporary file or directory
 nc(1) - exchange bytes over TCP
 pipe(2) - create an anonymous pipe
 poll(2) - wait for file descriptor events
+printf(1) - format arguments and binary bytes
 rename(2) - change the name of a regular file
 sh(1) - run shell commands and scripts
 syslogd(1) - receive and record UDP syslog messages

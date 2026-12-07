@@ -2209,6 +2209,34 @@ async function checkHexDump(serial) {
   console.log('Passed: native hd prints hex and ASCII rows from files and spilled pipes, elides duplicates, and bounds input.');
 }
 
+async function checkNativePrintfCommand(serial) {
+  const clean = readFileSync(disk);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    await command('cc -o /spool/printf /usr/src/ports/extra/printf.c', 'cc: wrote /spool/printf');
+    await command('/spool/printf \'<%s>\\n\' alpha "two words"', '\r\n<alpha>\r\n<two words>\r\n');
+    await command("/spool/printf '[%-4s] [%04d] [%03X]\\n' ok -9 0xff", '\r\n[ok  ] [-009] [0FF]\r\n');
+    await command("/spool/printf '%i:%u:%o:%x\\n' -32768 65535 -1 017", '\r\n-32768:65535:177777:f\r\n');
+    await command("/spool/printf '%s|%d|%c\\n'", '\r\n|0|\r\n');
+    await command("/spool/printf '%c %%\\n' zebra", '\r\nz %\r\n');
+    await command("/spool/printf 'one' ignored", '\r\none' + prompt);
+    await command("/spool/printf '%d\\n' 32768", 'printf: invalid number\r\n0\r\n');
+    await command('echo $?', '\r\n1\r\n');
+    await command("/spool/printf '%o\\n' 08", 'printf: invalid number\r\n0\r\n');
+    await command('echo $?', '\r\n1\r\n');
+    await command("/spool/printf '%s %' broken", prompt);
+    await command('echo $?', '\r\n1\r\n');
+    await command("/spool/printf 'A\\000B\\377' | cat > /spool/printf-raw", prompt);
+    await command('echo $?', '\r\n0\r\n');
+  });
+  const output = join(scratch, 'printf-raw');
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'printf-raw', output]);
+  assert.deepEqual(readFileSync(output), Buffer.from([65, 0, 66, 255]));
+  writeFileSync(disk, clean);
+  console.log('Passed: native printf repeats formats, pads signed and unsigned values, handles missing arguments, and writes exact binary escapes.');
+}
+
 async function checkWcOptions(command) {
   await command('echo alpha beta > "/spool/wc one"', prompt);
   await command('echo solo > /spool/wc-two', prompt);
@@ -2491,6 +2519,7 @@ try {
     await checkUnexpand(serial);
     await checkUudecode(serial);
     await checkHexDump(serial);
+    await checkNativePrintfCommand(serial);
     await checkShellRead(serial);
     await checkShellParameters(serial);
     await checkHistory(serial);

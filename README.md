@@ -1,4 +1,4 @@
-# 286BSD 2.36
+# 286BSD 2.37
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -1048,7 +1048,7 @@ ports in `/spool/bin` and adds them to root's search path on boot. The
 separate DOS coexistence partition uses the 56-slot format.
 Run `make release` with NASM, Node.js, QEMU, and `zip` to build the
 versioned archive under `build/`. It installs the workstation ports and
-the server's `arithmetic`, `cron`, `diff`, `du`, `fetch`, `fortune`, `ftp`, `ftpget`, `hd`, `mktemp`, `nc`, `patch`,
+the server's `arithmetic`, `cron`, `diff`, `du`, `fetch`, `fortune`, `ftp`, `ftpget`, `hd`, `mktemp`, `nc`, `patch`, `printf`,
 `syslogd`, `telnet`, `unexpand`, `uudecode`, `zinfo`, and `zrun` in QEMU and verifies them after reboot.
 The release also includes the DOS and floppy protected-mode demos
 assembled by the guest as `build/PMDEMO.COM` and `build/pmboot.img`.

@@ -226,7 +226,7 @@ sh /usr/src/ports/install-server.sh
 ```
 
 The workstation installer builds twenty-six ports. The server installer
-builds eighteen. They also work on a fresh writable CF image with spool
+builds nineteen. They also work on a fresh writable CF image with spool
 subdirectories. Use `export PATH=/spool/bin` to run the tools by name.
 The `cal`
 port accepts a numeric month and a four-digit Gregorian year from 1800.

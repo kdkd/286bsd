@@ -11,7 +11,7 @@ const make = process.env.MAKE || 'make';
 const qemu = process.env.QEMU || 'qemu-system-i386';
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'file2c', 'fmt', 'fold', 'jot', 'mktemp', 'printf'];
 const extraPorts = ['arithmetic', 'comm', 'diff', 'du', 'fortune', 'hd', 'patch', 'pax', 'stat', 'tar', 'unexpand', 'untar', 'uudecode', 'zinfo', 'zrun'];
-const serverPorts = ['arithmetic', 'cron', 'diff', 'du', 'fetch', 'fortune', 'ftp', 'ftpget', 'hd', 'mktemp', 'nc', 'patch', 'syslogd', 'telnet', 'unexpand', 'uudecode', 'zinfo', 'zrun'];
+const serverPorts = ['arithmetic', 'cron', 'diff', 'du', 'fetch', 'fortune', 'ftp', 'ftpget', 'hd', 'mktemp', 'nc', 'patch', 'printf', 'syslogd', 'telnet', 'unexpand', 'uudecode', 'zinfo', 'zrun'];
 const longFortune = 'At midnight the operator wrote the new kernel to a spare card';
 const binaries = ['286AT.COM', '286BSD.COM', '286ATCF.COM', '286BSDCF.COM',
   '286ATVTCF.COM', '286ATCF-SPLIT.COM', '286BSDCF-SPLIT.COM', '286ATVTCF-SPLIT.COM'];
@@ -161,6 +161,7 @@ try {
   await bootImage('cf-server.img', async (command) => {
     for (const name of serverPorts) await command('which ' + name, '\r\n/spool/bin/' + name + '\r\n');
     await command('echo -n abc | hd -n 2', '|ab|\r\n00000002\r\n');
+    await command("printf '%s %04x\\n' ready 0x2a", '\r\nready 002a\r\n');
     await command('arithmetic -r 0', 'usage: arithmetic');
     await command('fortune -l', longFortune);
     await command('zrun /spool/midnight.z3', storyLine);

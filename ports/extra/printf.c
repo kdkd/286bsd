@@ -1,45 +1,172 @@
 /* Format scanning from FreeBSD 2.2.8 usr.bin/printf/printf.c.
    Original and notice: /usr/src/freebsd-2.2.8/usr.bin/printf/printf.c. */
 #include <stdio.h>
-#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
 
-int number(int n)
+static int number_error;
+
+static int invalid_number(void)
 {
-    int q = n / 10;
-    int d = n % 10;
-    if (q) number(q);
-    if (d < 0) d = -d;
-    putchar('0' + d);
+    number_error = 1;
+    write(2, "printf: invalid number\r\n", 24);
     return 0;
+}
+
+static int number_argument(char *word, int decimal)
+{
+    int i = 0, negative = 0, high = 0, low = 0, base = 10, digit, c;
+    if (!word[0]) return 0;
+    if (word[0] == '\'' || word[0] == '"') return word[1] & 255;
+    if (word[0] == '-' || word[0] == '+') {
+        negative = word[0] == '-';
+        i++;
+    }
+    if (word[i] == '0') {
+        base = 8;
+        if ((word[i + 1] | 32) == 'x') {
+            base = 16;
+            i += 2;
+        }
+    }
+    if (!word[i]) return invalid_number();
+    while ((c = word[i++]) != 0) {
+        if (c >= '0' && c <= '9') digit = c - '0';
+        else {
+            digit = (c | 32) - 'a' + 10;
+            if (digit < 10) return invalid_number();
+        }
+        if (digit >= base) return invalid_number();
+        low = low * base + digit;
+        high = high * base + (low >> 8);
+        low &= 255;
+        if (high > 255) return invalid_number();
+    }
+    if (decimal && high >= 128 && (!negative || high != 128 || low)) return invalid_number();
+    if (negative) {
+        high = -high;
+        if (low) high--;
+        low = (256 - low) & 255;
+    }
+    high &= 255;
+    if (high > 127) high -= 256;
+    return high * 256 + low;
+}
+
+/* Divide two bytes separately to format the full unsigned 16-bit range. */
+static int number(int value, int base, int letter, char *digits)
+{
+    int high, low, digit, count = 0;
+    do {
+        high = (value >> 8) & 255;
+        low = (high % base) * 256 + (value & 255);
+        value = (high / base) * 256 + low / base;
+        digit = low % base;
+        digits[count++] = digit < 10 ? '0' + digit : letter + digit - 10;
+    } while (value);
+    return count;
+}
+
+static void padding(int count, int byte)
+{
+    while (count > 0) {
+        putchar(byte);
+        count--;
+    }
+}
+
+static int escape(char *format, int index)
+{
+    int c = format[index], value = 0, count = 0;
+    if (!c) {
+        putchar('\\');
+        return index;
+    }
+    if (c >= '0' && c <= '7') {
+        while (count < 3 && c >= '0' && c <= '7') {
+            value = (value << 3) + c - '0';
+            c = format[++index];
+            count++;
+        }
+        putchar(value & 255);
+        return index;
+    }
+    if (c == 'a') c = 7;
+    else if (c == 'b') c = 8;
+    else if (c == 'f') c = 12;
+    else if (c == 'n') c = 10;
+    else if (c == 'r') c = 13;
+    else if (c == 't') c = 9;
+    else if (c == 'v') c = 11;
+    putchar(c);
+    return index + 1;
 }
 
 int main(int argc, char **argv)
 {
-    int i = 0, arg = 2, c, n;
+    char *format;
+    char *value;
+    char digits[6];
+    int i = 0, arg = 2, first = 2, c, n, base, width, left, fill, sign, size, decimal;
     if (argc < 2) return 1;
+    format = argv[1];
     for (;;) {
-        c = argv[1][i];
-        i = i + 1;
-        if (!c) return 0;
-        if (c == '%') {
-            c = argv[1][i];
-            i = i + 1;
-            if (c != '%') {
-                if (c == 's') fputs(argv[arg], stdout);
-                else if (c == 'd') {
-                    n = atoi(argv[arg]);
-                    if (n < 0) putchar('-');
-                    number(n);
-                } else return 1;
-                arg = arg + 1;
-                continue;
-            }
-        } else if (c == '\\') {
-            c = argv[1][i];
-            i = i + 1;
-            if (c == 'n') c = '\n';
-            else if (c == 't') c = '\t';
+        c = format[i++];
+        if (!c) {
+            if (arg >= argc || arg == first) return number_error;
+            first = arg;
+            i = 0;
+            continue;
         }
-        if (c) putchar(c);
+        if (c == '\\') {
+            i = escape(format, i);
+            continue;
+        }
+        if (c != '%') {
+            putchar(c);
+            continue;
+        }
+        c = format[i++];
+        if (c == '%') {
+            putchar('%');
+            continue;
+        }
+        left = c == '-';
+        if (left) c = format[i++];
+        fill = !left && c == '0' ? '0' : ' ';
+        width = 0;
+        while (c >= '0' && c <= '9') {
+            width = width * 10 + c - '0';
+            if (width > 255) return 1;
+            c = format[i++];
+        }
+        value = "";
+        if (arg < argc) value = argv[arg++];
+        if (c == 's') {
+            size = strlen(value);
+            width -= size;
+            if (!left) padding(width, ' ');
+            fputs(value, stdout);
+        } else if (c == 'c') {
+            width--;
+            if (!left) padding(width, ' ');
+            if (value[0]) putchar(value[0]);
+        } else {
+            decimal = c == 'd' || c == 'i';
+            base = 10;
+            if (c == 'o') base = 8;
+            else if (c == 'x' || c == 'X') base = 16;
+            else if (!decimal && c != 'u') return 1;
+            n = number_argument(value, decimal);
+            sign = decimal && n < 0;
+            if (sign && n != -32768) n = -n;
+            size = number(n, base, c == 'X' ? 'A' : 'a', digits);
+            width -= size + sign;
+            if (!left && fill == ' ') padding(width, fill);
+            if (sign) putchar('-');
+            if (fill == '0') padding(width, fill);
+            while (size) putchar(digits[--size]);
+        }
+        if (left) padding(width, ' ');
     }
 }
