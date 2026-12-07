@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { bootLba, checksumWords, generationOffset, groupCount, groupSectors, logLbaA, logLbaB, logPayloadBytes,
-  moveChecksumOffset, moveLba, moveMagic, rootLba, rootSourceLba, sectorBytes, shellBinary, shellLba, spoolLba,
+  moveChecksumOffset, moveLba, moveMagic, rootLba, rootSourceLba, sectorBytes, shellBinary, shellEnd, shellLba, spoolLba,
   maxFileBytes, volumeSectors, wideGroupCount, wideVolumeSectors } from './cf-layout.mjs';
 import { decodeUu } from './uu.mjs';
 import { checkDoWhile, checkForLoops, checkLocalArrays, checkNameMutation, checkPointerHelpers,
@@ -1129,6 +1129,13 @@ async function checkSourceExtents(command) {
     });
   }
   if (packed) {
+    if (image[header + 26] & 32) {
+      assert.ok(!shell, 'A disk-loaded shell must keep the shell template region');
+      targets.push({
+        name: 'source files in the unused shell template region',
+        matches: ({ lba }) => lba >= shellLba && lba < shellEnd,
+      });
+    }
     if ((image[header + 26] & 2) && afterBootstrap < 1152) {
       targets.push({
         name: 'source files in unused sectors after the bootstrap records',
@@ -2013,6 +2020,43 @@ async function checkAssemblerRepeat(serial) {
   console.log('Passed: assembler %rep matches NASM across source blocks and includes, skips zero-count bodies, and preserves the target on errors.');
 }
 
+async function checkAssemblerMath(serial) {
+  const clean = readFileSync(disk);
+  const sources = [
+    ['math.s', [
+      '%assign A 3 + 4 * 5', '%assign B (A-3) / (4+1)',
+      '%assign C (B << 3 | 3) ^ 1', '%assign MASK (0x8000 >> 15) << 4 | 3',
+      '%assign D ~(C & 7) & 15',
+      '%if A % 5 = 3', '%assign Z -(-B) + !0 + +1', '%else', 'wrong remainder', '%endif',
+      '%if 1 << 3 + 1 = 16', 'dw A, B, C, D, Z, MASK', '%endif',
+      '%rep (Z/2) & 7', 'db 0x5a', '%endrep', '',
+    ].join('\n')],
+    ['math-zero.s', '%assign U 20/(4-4)\nret\n'],
+    ['math-group.s', '%if 2*(3+4\nret\n%endif\n'],
+    ['math-depth.s', '%assign V ' + '('.repeat(13) + '1' + ')'.repeat(13) + '\nret\n'],
+  ];
+  for (const [name, contents] of sources) {
+    const path = join(scratch, name);
+    writeFileSync(path, contents);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
+  }
+  const expected = join(scratch, 'math.bin');
+  execFileSync('nasm', ['-f', 'bin', '-o', expected, join(scratch, 'math.s')]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cd /spool', prompt);
+    await command('as -b -o calculated math.s', 'as: wrote calculated');
+    for (const [name] of sources.slice(1)) {
+      await command('as -b -o calculated ' + name, 'invalid instruction');
+      await command('echo $?', '\r\n1\r\n');
+    }
+    const image = await command('uuencode calculated MATH', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(image, 'MATH'), readFileSync(expected));
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: assembler constant arithmetic and bitwise operations match NASM and reject division by zero and invalid groups.');
+}
+
 async function bootAssembledSector(sector, name, marker) {
   const boot = join(scratch, name + '.img');
   const floppy = Buffer.alloc(1440 * 1024);
@@ -2571,6 +2615,7 @@ try {
     await checkAssemblerDefinitions(serial);
     await checkAssemblerAssignments(serial);
     await checkAssemblerRepeat(serial);
+    await checkAssemblerMath(serial);
     await checkNativeLibrary(serial);
     await checkExpand(serial);
     await checkUnexpand(serial);

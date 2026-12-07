@@ -311,9 +311,7 @@ src_check_extent:
     cmp dx, [src_first]
     jb .extra
     cmp ax, 4096
-    ja .invalid
-    clc
-    ret
+    jmp short .bound
 .extra:
     cmp byte [src_from_dos], 0
     jne .invalid
@@ -322,19 +320,31 @@ src_check_extent:
     test byte [src_flags], SRC_EXTENDED
     jz .invalid
     cmp ax, SRCFS_LBA
-    ja .invalid
-    clc
-    ret
+    jmp short .bound
 .after_root:
-    test byte [src_flags], SRC_AFTER_ROOT
-    jz .invalid
 %if CF_ROOT_LBA+cf_root_sectors > CF_ROOT_SOURCE_LBA
     cmp dx, CF_ROOT_LBA+cf_root_sectors
 %else
     cmp dx, CF_ROOT_SOURCE_LBA
 %endif
+%ifdef CF_COMMAND_OVERLAYS
     jb .invalid
+%else
+    jb .unused_shell
+%endif
+    test byte [src_flags], SRC_AFTER_ROOT
+    jz .invalid
     cmp ax, BOOT_SRC_LBA
+%ifndef CF_COMMAND_OVERLAYS
+    jmp short .bound
+.unused_shell:
+    test byte [src_flags], SRC_SHELL_FREE
+    jz .invalid
+    cmp dx, CF_SHELL_LBA
+    jb .invalid
+    cmp ax, CF_SHELL_END
+%endif
+.bound:
     ja .invalid
     clc
     ret
@@ -350,13 +360,11 @@ src_check_extent:
     cmp word [cf_limit], CF_SPOOL_WIDE_SECTORS
     jae .wide
     cmp dx, CF_SPOOL_LBA+SPOOL_GROUPS*SPOOL_GROUP_SECTORS
-    jb .invalid
-    clc
-    ret
+    jmp short .floor
 .wide:
     cmp dx, CF_SPOOL_LBA+SPOOL_WIDE_GROUPS*SPOOL_GROUP_SECTORS
+.floor:
     jb .invalid
-    clc
     ret
 .invalid:
     stc

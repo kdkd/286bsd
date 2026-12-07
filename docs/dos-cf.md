@@ -57,3 +57,7 @@ make test-dos-cf FREEDOS_IMG=/path/to/x86BOOT.img
 make test-dos-cf CF_NET=1 FREEDOS_IMG=/path/to/x86BOOT.img
 make test-dos-reclaim-286 FREEDOS_IMG=/path/to/x86BOOT.img
 ```
+
+Set `DOS_RELEASE_DIR` to the extracted archive's `build` directory to
+test its shipped loader and image. The test copies the pair to a
+disposable FreeDOS disk.

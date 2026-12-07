@@ -80,9 +80,9 @@ dos-cf: $(DOS_KERNEL)
 	    $(DOS_KERNEL) $(DOS_LISTING) $(DOS_SHELL)
 	cp $(DOS_KERNEL) $(DOS_LOADER)
 
-test-dos-cf: $(DOS_KERNEL)
+test-dos-cf: $(if $(DOS_RELEASE_DIR),,$(DOS_KERNEL))
 	test -n "$(FREEDOS_IMG)"
-	$(NODE) tools/dos-cf-test.mjs "$(FREEDOS_IMG)" "$(QEMU)" $(CF_NET)
+	$(NODE) tools/dos-cf-test.mjs "$(FREEDOS_IMG)" "$(QEMU)" $(CF_NET) "$(DOS_RELEASE_DIR)"
 
 test-dos-reclaim-286:
 	BSD286_BOOT_DOSBOX="$(DOSBOX)" $(MAKE) test-dos-cf CF_NET=0

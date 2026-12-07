@@ -101,6 +101,7 @@ The secondary IDE source disk carries the complete NASM source and all imports.
 Kernel sources and port Makefiles retain their checkout bytes, including Unix line endings.
 Packed CF source trees can use the complete sectors after the bootstrap
 records. The kernel checks the bootstrap header before reading that area.
+Images with an embedded shell can also use the unused shell template region.
 
 ## Assemble native programs and boot sectors
 
@@ -163,8 +164,10 @@ Pass `-DNAME` to define a flag or `-DNAME=NUMBER` to supply a
 value from the build recipe. Leading `-D` flags can be used with either
 `-o` or `-b -o`. Use `%assign NAME EXPRESSION` to evaluate and store a
 numeric definition, for example `%assign SLOT SLOT+1`. Use `%undef NAME`
-to remove a definition. Expressions add and subtract 16-bit literals and
-numeric definitions. `%if` and `%elif` can also compare two expressions
+to remove a definition. Expressions use 16-bit literals and definitions
+with `+ - * / % << >> & ^ |`, unary `+ - ~ !`, and parentheses. Division,
+remainder, and right shift use unsigned values. Parentheses and unary
+operators can nest twelve levels. `%if` and `%elif` can compare expressions
 with `=`, `==`, `!=`, `<`, `<=`, `>`, or `>=` as unsigned values.
 Use `%rep COUNT` and `%endrep` to repeat a source block. The assembler
 evaluates the count once, then reads the block again on each pass through

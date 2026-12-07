@@ -1,5 +1,6 @@
 %define ASM_PP_MACROS 15
 %define ASM_PP_DEPTH 16
+%define ASM_PP_EXPR_LIMIT 12
 %define ASM_PP_BYTES (ASM_NAME_BYTES+3)
 %define ASM_PP_NUMBER ASM_NAME_BYTES
 %define ASM_PP_HAS_NUMBER (ASM_NAME_BYTES+2)
@@ -31,6 +32,7 @@ asm_pp_seed:
     mov [U(asm_pp_depth)], ax
     mov [U(asm_repeat_source)], ax
     mov [U(asm_repeat_skip)], ax
+    mov [U(asm_pp_expr_depth)], al
     mov si, [U(asm_pp_options)]
 .option:
     cmp word [si], '-D'
@@ -246,7 +248,7 @@ asm_pp_assign:
     push si
     call asm_pp_name
     jc .bad
-    call asm_pp_sum
+    call asm_pp_or
     jc .bad
     call asm_end_line
     jc .bad
@@ -308,9 +310,9 @@ asm_pp_record:
     pop si
     jmp asm_invalid
 
-; Two sums with an unsigned comparison, or a single sum tested for truth.
+; Compare two 16-bit expressions or test one expression for truth.
 asm_pp_expression:
-    call asm_pp_sum
+    call asm_pp_or
     jc .done
     call skip_spaces
     jz .truth
@@ -344,7 +346,7 @@ asm_pp_expression:
     inc si
 .right:
     push cx
-    call asm_pp_sum
+    call asm_pp_or
     pop cx
     pop bx
     jc .done
@@ -367,9 +369,73 @@ asm_pp_expression:
     pop ax
     jmp asm_invalid
 
-; Add or subtract constants from left to right using 16-bit arithmetic.
+%macro asm_pp_bitwise 4
+%1:
+    call %2
+    jc .done
+.operator:
+    call skip_spaces
+    cmp byte [si], %3
+    jne .success
+    cmp byte [si+1], %3
+    je .success
+    inc si
+    push ax
+    call %2
+    pop bx
+    jc .done
+    %4 ax, bx
+    jmp .operator
+.success:
+    clc
+.done:
+    ret
+%endmacro
+
+asm_pp_bitwise asm_pp_or, asm_pp_xor, '|', or
+asm_pp_bitwise asm_pp_xor, asm_pp_and, '^', xor
+asm_pp_bitwise asm_pp_and, asm_pp_shift, '&', and
+%unmacro asm_pp_bitwise 4
+
+asm_pp_shift:
+    call asm_pp_sum
+    jc .done
+.operator:
+    call skip_spaces
+    mov dx, [si]
+    cmp dx, '<<'
+    je .term
+    cmp dx, '>>'
+    jne .success
+.term:
+    add si, 2
+    push ax
+    push dx
+    call asm_pp_sum
+    pop dx
+    pop bx
+    jc .done
+    mov cx, ax
+    mov ax, bx
+    cmp cx, 16
+    jae .zero
+    cmp dl, '<'
+    jne .right
+    shl ax, cl
+    jmp .operator
+.right:
+    shr ax, cl
+    jmp .operator
+.zero:
+    xor ax, ax
+    jmp .operator
+.success:
+    clc
+.done:
+    ret
+
 asm_pp_sum:
-    call asm_pp_value
+    call asm_pp_product
     jc .done
 .next:
     call skip_spaces
@@ -382,7 +448,7 @@ asm_pp_sum:
     inc si
     push ax
     push dx
-    call asm_pp_value
+    call asm_pp_product
     pop dx
     pop bx
     jc .done
@@ -392,6 +458,103 @@ asm_pp_sum:
 .add:
     add ax, bx
     jmp .next
+.success:
+    clc
+.done:
+    ret
+
+asm_pp_product:
+    call asm_pp_factor
+    jc .done
+.operator:
+    call skip_spaces
+    mov dl, [si]
+    cmp dl, '*'
+    je .term
+    cmp dl, '/'
+    je .term
+    cmp dl, '%'
+    jne .success
+.term:
+    inc si
+    push ax
+    push dx
+    call asm_pp_factor
+    pop cx
+    pop bx
+    jc .done
+    cmp cl, '*'
+    je .multiply
+    test ax, ax
+    jz asm_invalid
+    xchg ax, bx
+    xor dx, dx
+    div bx
+    cmp cl, '/'
+    je .operator
+    mov ax, dx
+    jmp .operator
+.multiply:
+    mul bx
+    jmp .operator
+.success:
+    clc
+.done:
+    ret
+
+asm_pp_factor:
+    call skip_spaces
+    mov al, [si]
+    cmp al, '('
+    je .nested
+    cmp al, '-'
+    je .nested
+    cmp al, '+'
+    je .nested
+    cmp al, '~'
+    je .nested
+    cmp al, '!'
+    jne asm_pp_value
+.nested:
+    cmp byte [U(asm_pp_expr_depth)], ASM_PP_EXPR_LIMIT
+    jae asm_invalid
+    inc byte [U(asm_pp_expr_depth)]
+    inc si
+    push ax
+    cmp al, '('
+    je .group
+    call asm_pp_factor
+    jmp .apply
+.group:
+    call asm_pp_or
+.apply:
+    pop dx
+    dec byte [U(asm_pp_expr_depth)]
+    jc .done
+    cmp dl, '('
+    je .close
+    cmp dl, '+'
+    je .success
+    cmp dl, '-'
+    je .negative
+    cmp dl, '~'
+    je .complement
+    test ax, ax
+    mov ax, 0
+    jnz .success
+    inc ax
+    jmp .success
+.close:
+    call skip_spaces
+    cmp byte [si], ')'
+    jne asm_invalid
+    inc si
+    jmp .success
+.negative:
+    neg ax
+    jmp .success
+.complement:
+    not ax
 .success:
     clc
 .done:
@@ -478,5 +641,6 @@ asm_pp_options_error db "as: invalid -D definition",13,10,0
 asm_pp_options dw 0
 asm_pp_depth db 0
 asm_pp_count db 0
+asm_pp_expr_depth db 0
 asm_pp_levels times ASM_PP_DEPTH+1 db 0
 asm_pp_ident times ASM_NAME_BYTES db 0

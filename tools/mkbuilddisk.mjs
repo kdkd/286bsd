@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import {
   bootLba, bootMagic, bootMax, checksumOffset, checksumWords, generationOffset,
   groupCount, groupSectors, rootLba, rootSourceLba, sectorBytes, spoolDirectoryMagic, spoolLba,
-  shellBinary, shellLba, shellMagic, spoolMagic, spoolWideMagic, volumeSectors,
+  shellBinary, shellEnd, shellLba, shellMagic, spoolMagic, spoolWideMagic, volumeSectors,
   wideGroupCount, wideVolumeSectors,
 } from './cf-layout.mjs';
 
@@ -260,6 +260,7 @@ if (companion) {
     writeSourceTree(fd, {
       afterRoot: Math.max(rootSourceLba, rootEnd),
       extraStart: root ? bootstrapEnd : sourceExtraLba,
+      embeddedShell: Boolean(root && !shell),
     });
     if (root) {
       const directory = Buffer.alloc(sectorBytes);
@@ -295,6 +296,7 @@ function readShellTemplate(path) {
 
 function writeSourceTree(fd, {
   forDos = false, compact = false, afterRoot = rootSourceLba, extraStart = sourceExtraLba,
+  embeddedShell = false,
 } = {}) {
   const records = [];
   function file(local, guest) {
@@ -381,6 +383,7 @@ function writeSourceTree(fd, {
       { next: tail * sectorBytes, limit: tailLimit * sectorBytes, flag: 4 },
     );
     if (packed) regions.push({ next: afterRoot * sectorBytes, limit: bootstrapLba * sectorBytes, flag: 16 });
+    if (embeddedShell) regions.push({ next: shellLba * sectorBytes, limit: shellEnd * sectorBytes, flag: 32 });
   }
   header.writeUInt16LE(first, 22);
   header[26] = 1; // The index is sorted by pathname bytes.

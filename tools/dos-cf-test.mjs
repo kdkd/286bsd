@@ -9,10 +9,10 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
-import { sectorBytes, shellLba, spoolLba } from './cf-layout.mjs';
+import { groupSectors, sectorBytes, shellLba, spoolLba, wideGroupCount } from './cf-layout.mjs';
 import { makeZStory, storyTitle, storyLine } from './z-story.mjs';
 
-const [, , freedos, qemu = 'qemu-system-i386', network = '0'] = process.argv;
+const [, , freedos, qemu = 'qemu-system-i386', network = '0', releaseDir] = process.argv;
 assert.ok(freedos, 'Pass the FreeDOS boot floppy image');
 assert.ok(network === '0' || network === '1', 'Network mode must be 0 or 1');
 const net = network === '1';
@@ -22,7 +22,8 @@ const floppy = join(scratch, 'setup.img');
 const imageName = net ? '286NET.IMG' : '286BSD.IMG';
 const loaderName = net ? '286NET.COM' : '286DOS.COM';
 const image = join(scratch, imageName);
-const loader = net ? 'build/286BSDCF-SPLIT.COM' : 'build/286ATVTCF-SPLIT.COM';
+const loader = releaseDir ? join(releaseDir, loaderName) :
+  net ? 'build/286BSDCF-SPLIT.COM' : 'build/286ATVTCF-SPLIT.COM';
 const listing = net ? 'build/kernel-cf-split.lst' : 'build/kernel-at-vt-cf-split.lst';
 const shell = net ? 'build/shell-cf-split.bin' : 'build/shell-at-cf-split.bin';
 const partitionStart = 63;
@@ -142,9 +143,15 @@ function fragmentImage() {
   assert.ok(cluster >= 0xfff8);
   assert.equal(chain.length * clusterBytes, readFileSync(image).length);
   let free = Math.floor((bytes.length - data) / clusterBytes) + 1;
-  let spoolFragment;
-  for (const lba of [shellLba + 8, spoolLba + 5]) {
-    const index = Math.floor(lba / clusterSectors);
+  const shellIndex = Math.floor((shellLba + 8) / clusterSectors);
+  const spoolIndices = new Set();
+  for (let group = 0; group < wideGroupCount; group++) {
+    const directory = spoolLba + group * groupSectors;
+    spoolIndices.add(Math.floor(directory / clusterSectors));
+    spoolIndices.add(Math.floor((directory + 1) / clusterSectors));
+  }
+  const spoolFragments = [];
+  for (const index of new Set([shellIndex, ...spoolIndices])) {
     const old = chain[index];
     while (link(free) !== 0) free--;
     assert.ok(storage(free) / sectorBytes >= 0x10000, 'Expected a high LBA');
@@ -153,11 +160,11 @@ function fragmentImage() {
     setLink(free, link(old));
     setLink(old, 0);
     chain[index] = free;
-    spoolFragment = storage(free);
+    if (spoolIndices.has(index)) spoolFragments.push(storage(free));
     free--;
   }
   writeFileSync(disk, bytes);
-  return { bytes, clusterBytes, storage, chain, spoolFragment, setLink };
+  return { bytes, clusterBytes, storage, chain, spoolFragments, setLink };
 }
 
 async function checkDosReclaim(constrained) {
@@ -221,7 +228,11 @@ try {
     await expect('System transferred.', false);
     await expect('DOS SETUP COMPLETE', false);
   });
-  run(process.execPath, ['tools/mkbuilddisk.mjs', '--cf-wide', image, loader, listing, shell]);
+  if (releaseDir) {
+    copyFileSync(join(releaseDir, imageName), image);
+  } else {
+    run(process.execPath, ['tools/mkbuilddisk.mjs', '--cf-wide', image, loader, listing, shell]);
+  }
   const startup = textFile('AUTOEXEC.BAT', [
     '@echo off', 'CTTY COM1', 'echo FREEDOS BOOTED FROM CF',
     'C:\\' + loaderName + ' /B:12345', 'C:\\' + loaderName + ' /B:9600',
@@ -288,7 +299,11 @@ try {
     await expect('rootfs: ' + imageName + ' on DOS CF');
     await commandLine('stty speed', '\r\n9600 baud (COM1, 8N1)\r\n');
     await commandLine('head -n 1 /dos/NEIGHBOR.TXT', '\r\nDOS file outside the BSD image\r\n');
-    await commandLine('df', '/spool                0           112');
+    const usage = await commandLine('df', '/spool');
+    const counts = usage.match(/\r\n\/spool +([0-9]+) +([0-9]+)\r\n/);
+    assert.ok(counts, usage);
+    assert.equal(Number(counts[1]) + Number(counts[2]), 112, usage);
+    if (!releaseDir) assert.equal(Number(counts[1]), 0, usage);
     await commandLine('write /spool/message ' + pattern, prompt);
     for (let index = 0; index < 23; index++) {
       await commandLine('append /spool/message ' + pattern.repeat(4), prompt);
@@ -342,9 +357,9 @@ try {
     await commandLine('halt', 'System halted', false);
   });
   const result = readFileSync(disk);
-  const { spoolFragment, clusterBytes } = baseline;
-  assert.notDeepEqual(result.subarray(spoolFragment, spoolFragment + clusterBytes),
-    baseline.bytes.subarray(spoolFragment, spoolFragment + clusterBytes));
+  const { spoolFragments, clusterBytes } = baseline;
+  assert.ok(spoolFragments.some(offset => !result.subarray(offset, offset + clusterBytes)
+    .equals(baseline.bytes.subarray(offset, offset + clusterBytes))), 'No fragmented spool directory was updated');
   for (const cluster of baseline.chain) {
     const offset = baseline.storage(cluster);
     baseline.bytes.copy(result, offset, offset, offset + baseline.clusterBytes);

@@ -162,7 +162,7 @@ asm_repeat_open:
     jnz .done
     cmp word [U(asm_repeat_source)], 0
     jne asm_invalid
-    call asm_pp_sum
+    call asm_pp_or
     jc .done
     call asm_end_line
     jc .done
