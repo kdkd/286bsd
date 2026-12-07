@@ -1219,7 +1219,7 @@ files equ executable_end
 tmp_files equ files+FILE_COUNT*FILE_SIZE
 files_end equ tmp_files+SHARED_SIZE
 history_data equ files_end
-capture_output equ history_data+HISTORY_COUNT*(LINE_MAX+1)
+capture_output equ history_data+HISTORY_BYTES
 pipe_input equ capture_output+(PIPE_CAPACITY)
 sort_table equ pipe_input+(PIPE_CAPACITY+1)
 ; These commands and the line editor reuse one temporary work area.

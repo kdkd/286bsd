@@ -1,4 +1,4 @@
-# 286BSD 1.87
+# 286BSD 1.88
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -344,6 +344,8 @@ to 511 bytes, and `/spool` supports larger files. Ctrl-X exits, and a second
 Ctrl-X confirms discarding unsaved changes. Use `ed` for line editing,
 with numeric and literal `/text/` addresses. The shell supports cursor
 editing and command history.
+`history [COUNT]` lists recent commands in order on disk-loaded shells.
+The history keeps up to sixteen commands per terminal as space permits.
 On disk-loaded shells, type part of a previous command and press Ctrl-R
 to find it. Press Ctrl-R again for an older match or Down to return toward
 the command you were typing.

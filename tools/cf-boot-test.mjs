@@ -1531,6 +1531,33 @@ async function checkExpand(serial) {
   console.log('Passed: native expand uses getopt and ctype, converts tabs across buffered files and pipes, and preserves other bytes.');
 }
 
+async function checkHistory(serial) {
+  function entries(output) {
+    return output.split('\r\n').flatMap(line => {
+      const match = /^(\d+) (.*)$/.exec(line);
+      return match ? [[Number(match[1]), match[2]]] : [];
+    });
+  }
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    const short = Array.from({ length: 17 }, (_, index) => 'echo short-' + (index + 1));
+    for (const line of short) await command(line, '\r\n' + line.slice(5) + '\r\n');
+    const available = entries(await command('history', '\r\n18 history\r\n'));
+    assert.deepEqual(available.map(([, line]) => line), [...short.slice(2), 'history']);
+    assert.deepEqual(available.map(([number]) => number), Array.from({ length: 16 }, (_, index) => index + 3));
+
+    const long = Array.from({ length: 7 }, (_, index) => 'echo long-' + (index + 1) + ' ' + 'x'.repeat(133));
+    for (const line of long) await command(line, '\r\n' + line.slice(5) + '\r\n');
+    const bounded = entries(await command('history', '\r\n26 history\r\n'));
+    assert.deepEqual(bounded.map(([, line]) => line), [...long.slice(2), 'history']);
+    const limited = entries(await command('history 2', '\r\n27 history 2\r\n'));
+    assert.deepEqual(limited, [[26, 'history'], [27, 'history 2']]);
+    await command('history bad', 'usage: history');
+    await command('echo $?', '\r\n2\r\n');
+  });
+  console.log('Passed: history retains sixteen short entries or the newest long entries that fit, and honors a count.');
+}
+
 try {
   const diskLayout = wide ? '--cf-wide' : directories ? '--cf-dirs' : '--cf';
   execFileSync(process.execPath, ['tools/mkbuilddisk.mjs', diskLayout, partition,
@@ -1627,6 +1654,7 @@ try {
     await checkWideAssembler(serial);
     await checkNativeLibrary(serial);
     await checkExpand(serial);
+    await checkHistory(serial);
     await checkSpoolMtime(serial);
     const clean = readFileSync(disk);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'here.sh', hereScript]);

@@ -63,6 +63,7 @@ shell_filter_overlay:
 pager_data
 %include "manual.inc"
 manual_data
+%include "history-command.inc"
 %include "tail-follow.inc"
 %include "grep.inc"
 %include "regex.inc"

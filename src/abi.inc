@@ -1,4 +1,4 @@
-%define BSD_RELEASE "1.87"
+%define BSD_RELEASE "1.88"
 
 %define SYS_WRITE  0
 %define SYS_READ   1
@@ -38,11 +38,10 @@
     %define CF_SHELL_AT_EXTRA_LBA 625
     %ifdef NO_NIC
         %define CF_SHELL_LANGUAGE_LBA CF_SHELL_AT_EXTRA_LBA
-        %define CF_CC_LIBRARY_ADDR (33*1024)
     %else
         %define CF_SHELL_LANGUAGE_LBA CF_SHELL_EXTRA_LBA
-        %define CF_CC_LIBRARY_ADDR (33*1024+512)
     %endif
+    %define CF_CC_LIBRARY_ADDR (33*1024+512)
     %define CF_CC_LIBRARY_OVERLAY 6
     %define CF_CC_LIBRARY_BYTES 1024
     %define CF_SHELL_LBA 640

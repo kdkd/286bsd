@@ -36,6 +36,7 @@ overlay_command cmd_sed, 2, overlay_sed
 overlay_command cmd_tr, 2, overlay_tr
 overlay_command cmd_cut, 2, overlay_cut
 overlay_command cmd_head, 2, overlay_head
+overlay_command cmd_history, 2, overlay_history
 overlay_command cmd_more_interactive, 2, more_interactive
 overlay_command cmd_man, 2, overlay_man
 overlay_command cmd_apropos, 2, overlay_apropos

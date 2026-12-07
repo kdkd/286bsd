@@ -1,4 +1,10 @@
+%ifdef CF_COMMAND_OVERLAYS
+%define HISTORY_COUNT 16
+%define HISTORY_BYTES 768
+%else
 %define HISTORY_COUNT 8
+%define HISTORY_BYTES (HISTORY_COUNT*(LINE_MAX+1))
+%endif
 
 ; A common key decoder for Telnet/serial VT100 input and native AT keys.
 readkey:
@@ -305,7 +311,7 @@ readline:
     jmp .install
 .recall:
 %ifdef CF_COMMAND_OVERLAYS
-    call .history_entry
+    call history_entry
 %else
     mov bx, [U(history_head)]
     sub bx, ax
@@ -349,14 +355,6 @@ readline:
 .saved:
     ret
 
-.history_entry:
-    mov bx, [U(history_head)]
-    sub bx, ax
-    and bx, HISTORY_COUNT-1
-    imul si, bx, LINE_MAX+1
-    add si, U(history_data)
-    ret
-
 .history_search:
     call .save_draft
     push word [U(search_term)]
@@ -370,7 +368,7 @@ readline:
     cmp dx, [U(history_used)]
     ja .no_match
     mov ax, dx
-    call .history_entry
+    call history_entry
     mov di, si
     mov cx, LINE_MAX+1
     xor al, al
@@ -403,6 +401,78 @@ edit_backspace:
 .done:
     ret
 
+%ifdef CF_COMMAND_OVERLAYS
+; AX is the age, starting at one for the newest command.
+history_entry:
+    mov si, U(history_data)
+    xor bx, bx
+    dec ax
+    jz .found
+.next:
+    mov bl, [si]
+    add si, bx
+    dec ax
+    jnz .next
+.found:
+    inc si
+    ret
+
+; Records contain their byte count, including the header and trailing NUL.
+; Keep as many recent records as fit after making space for the new one.
+remember_line:
+    mov si, U(line)
+    cmp byte [si], 0
+    je .done
+    mov di, U(history_data)+1
+    call same
+    je .done
+    mov di, si
+    mov cx, LINE_MAX+1
+    xor al, al
+    repne scasb
+    mov dx, di
+    sub dx, U(line)-1
+    mov bp, U(history_data)+HISTORY_BYTES
+    sub bp, dx
+    mov si, U(history_data)
+    mov cx, [U(history_used)]
+    cmp cx, HISTORY_COUNT
+    jb .count
+    dec cx
+.count:
+    mov word [U(history_used)], 1
+    xor bh, bh
+    jcxz .save
+.keep:
+    mov bl, [si]
+    add si, bx
+    cmp si, bp
+    ja .drop
+    inc word [U(history_used)]
+    loop .keep
+    jmp .move
+.drop:
+    sub si, bx
+.move:
+    mov cx, si
+    sub cx, U(history_data)
+    jcxz .save
+    dec si
+    mov di, si
+    add di, dx
+    std
+    rep movsb
+    cld
+.save:
+    mov si, U(line)
+    mov di, U(history_data)
+    mov al, dl
+    stosb
+    call copy_string
+    inc word [U(history_total)]
+.done:
+    ret
+%else
 remember_line:
     cmp byte [U(line)], 0
     je .done
@@ -426,6 +496,7 @@ remember_line:
     inc word [U(history_used)]
 .done:
     ret
+%endif
 
 cursor_keys db KEY_UP, KEY_DOWN, KEY_RIGHT, KEY_LEFT
 edit_eol db 27,"[K",0
@@ -433,6 +504,10 @@ edit_interrupt db "^C",0
 edit_size dw 0
 edit_pos dw 0
 paint_pos dw 0
+%ifdef CF_COMMAND_OVERLAYS
+history_total dw 0
+%else
 history_head dw 0
+%endif
 history_used dw 0
 history_age dw 0

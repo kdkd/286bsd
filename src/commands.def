@@ -36,6 +36,7 @@
 /usr/bin env env
 /usr/bin grep grep
 /usr/bin head head
+/usr/bin history history CF_COMMAND_OVERLAYS
 /usr/bin hexdump od
 /usr/bin id id
 /usr/bin logger logger
