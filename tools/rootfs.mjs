@@ -34,7 +34,7 @@ const splitOnlyFiles = new Set(['/usr/include/ctype.h', '/usr/include/sys/time.h
   '/usr/include/sys/vga.h', '/usr/src/usr.bin/vgademo/vgademo.c',
   '/usr/include/sys/socket.h', '/usr/include/netdb.h', '/usr/include/netinet/in.h', '/usr/include/poll.h',
   '/usr/share/man/whatis',
-  '/usr/share/man/man1/expand.1',
+  '/usr/share/man/man1/cmp.1', '/usr/share/man/man1/expand.1',
   '/usr/share/man/man1/cron.1', '/usr/share/man/man1/fetch.1', '/usr/share/man/man1/ftp.1',
   '/usr/share/man/man1/ftpget.1',
   '/usr/share/man/man1/less.1', '/usr/share/man/man1/ls.1', '/usr/share/man/man1/make.1',

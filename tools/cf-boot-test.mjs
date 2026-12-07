@@ -2129,6 +2129,28 @@ async function checkWcOptions(command) {
   console.log('Passed: wc combines count flags, prints per-file totals, and handles quoted names, stdin, and missing operands.');
 }
 
+async function checkCmpPaths(command) {
+  await command('echo x > "/spool/cmp one"', prompt);
+  await command('echo x > "/spool/cmp two"', prompt);
+  await command('echo abcdef >> "/spool/cmp one"', prompt);
+  await command('echo abXdef >> "/spool/cmp two"', prompt);
+  await command('cmp -- "/spool/cmp one" \'/spool/cmp two\'',
+    '\r\n/spool/cmp one /spool/cmp two differ: byte 6, line 2\r\n');
+  await command('echo $?', '\r\n1\r\n');
+  const quiet = await command('cmp -s "/spool/cmp one" "/spool/cmp two"', prompt);
+  assert.doesNotMatch(quiet, /differ:|EOF/);
+  await command('echo $?', '\r\n1\r\n');
+  await command('echo x > /spool/cmp-short', prompt);
+  await command('cmp "/spool/cmp one" /spool/cmp-short', '\r\ncmp: EOF on /spool/cmp-short\r\n');
+  await command('cmp /spool/cmp-short "/spool/cmp one"', '\r\ncmp: EOF on /spool/cmp-short\r\n');
+  await command('cmp -s "/spool/cmp one" "/spool/cmp one"', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('rm "/spool/cmp one"', prompt);
+  await command('rm "/spool/cmp two"', prompt);
+  await command('rm /spool/cmp-short', prompt);
+  console.log('Passed: cmp opens quoted paths, reports the first differing byte and line or the shorter file, and supports silent status.');
+}
+
 async function checkShellRead(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'read-input');
@@ -2603,6 +2625,7 @@ try {
       await checkNativePipe(command);
       await checkStdioRedirect(command);
       await checkWcOptions(command);
+      await checkCmpPaths(command);
     }
     await checkForLoops(command);
     if (shell) {

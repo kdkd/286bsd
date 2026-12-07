@@ -77,9 +77,6 @@ manual_data
 %include "remove.inc"
 %undef cmd_rm
 %undef cmd_rmdir
-%define cmd_which overlay_which
-%include "which.inc"
-%undef cmd_which
 grep_data
 grep_usage_data
 search_found db 0
@@ -202,6 +199,9 @@ shell_assembler_overlay:
 %include "as-command.inc"
 %include "as-native.inc"
 %include "make-current.inc"
+%define cmd_which overlay_which
+%include "which.inc"
+%undef cmd_which
 %define cmd_bootstrap overlay_bootstrap
 %define cmd_bootstrap_argument overlay_bootstrap_argument
 %include "bootstrap-command.inc"

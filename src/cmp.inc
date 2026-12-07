@@ -15,15 +15,52 @@ cmd_cmp:
     add si, 2
     call skip_spaces
 .paths:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [si], '--'
+    jne .first_path
+    cmp byte [si+2], ' '
+    ja .usage
+    add si, 2
+    call skip_spaces
+.first_path:
+    call shell_path_word
+    jc .usage
+    mov [U(line_target)], si
+    mov [U(cmp_first_name)], dx
+    mov si, dx
+    mov ax, 1
+    mov [U(cmp_byte)], ax
+    mov [U(cmp_line)], ax
+    dec ax
+    mov [U(cmp_byte)+2], ax
+    mov [U(cmp_line)+2], ax
+%else
     call split_argument
     jc .usage
     mov [U(line_target)], bx
+%endif
     mov bp, U(cmp_first)
     mov word [bp+CMP_BUFFER], U(cmp_first_buffer)
     call cmp_open
     jc .error
     mov si, [U(line_target)]
     call skip_spaces
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [si], 0
+    je .usage
+    cmp byte [si], '"'
+    je .second_word
+    cmp byte [si], 39
+    jne .second_path
+.second_word:
+    call shell_path_word
+    jc .usage
+    cmp byte [si], 0
+    jne .usage
+    mov si, dx
+.second_path:
+    mov [U(cmp_second_name)], si
+%endif
     mov bp, U(cmp_second)
     mov word [bp+CMP_BUFFER], U(cmp_second_buffer)
     call cmp_open
@@ -45,8 +82,26 @@ cmd_cmp:
     sub [U(cmp_second)+CMP_LEFT], cx
     mov si, [U(cmp_first)+CMP_NEXT]
     mov di, [U(cmp_second)+CMP_NEXT]
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(cmp_quiet)], 0
+    jne .fast
+.byte:
+    cmpsb
+    jne .different
+    add word [U(cmp_byte)], 1
+    adc word [U(cmp_byte)+2], 0
+    cmp byte [si-1], 10
+    jne .advance
+    add word [U(cmp_line)], 1
+    adc word [U(cmp_line)+2], 0
+.advance:
+    loop .byte
+    jmp .save
+.fast:
+%endif
     repe cmpsb
     jne .different
+.save:
     mov [U(cmp_first)+CMP_NEXT], si
     mov [U(cmp_second)+CMP_NEXT], di
     jmp .next
@@ -54,10 +109,38 @@ cmd_cmp:
     mov ax, [U(cmp_first)+CMP_LEFT]
     or ax, [U(cmp_second)+CMP_LEFT]
     jz ok
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(cmp_quiet)], 0
+    jne .different_status
+    say cmp_eof
+    mov si, [U(cmp_first_name)]
+    cmp word [U(cmp_first)+CMP_LEFT], 0
+    je .eof_name
+    mov si, [U(cmp_second_name)]
+.eof_name:
+    call print
+    say newline
+    jmp .different_status
+%endif
 .different:
     cmp byte [U(cmp_quiet)], 0
     jne .different_status
+%ifdef CF_COMMAND_OVERLAYS
+    mov si, [U(cmp_first_name)]
+    call print
+    call print_space
+    mov si, [U(cmp_second_name)]
+    call print
+    say cmp_diff_byte
+    mov si, U(cmp_byte)
+    call cmp_print_position
+    say cmp_diff_line
+    mov si, U(cmp_line)
+    call cmp_print_position
+    say newline
+%else
     say cmp_diff
+%endif
 .different_status:
     mov ax, 1
     ret
@@ -75,6 +158,9 @@ cmd_cmp:
 ; Disk streams share the ordinary reader variables. Save each input's
 ; cursor separately. RAM files keep their existing contiguous spans.
 cmp_open:
+%ifdef CF_COMMAND_OVERLAYS
+    call disk_input_operand
+%endif
     push si
     cmp word [si], '-'
     je .memory
@@ -157,6 +243,20 @@ cmp_fields dw U(stream_read), U(src_handle), U(src_offset)
     dw U(fat_block_index), U(fat_block_index)+2
 %endif
 cmp_fields_end:
+%ifdef CF_COMMAND_OVERLAYS
+cmp_print_position:
+    mov ax, [si]
+    mov dx, [si+2]
+    jmp print_dword
+
+cmp_diff_byte db " differ: byte ",0
+cmp_diff_line db ", line ",0
+cmp_eof db "cmp: EOF on ",0
+cmp_first_name dw 0
+cmp_second_name dw 0
+cmp_byte dd 0
+cmp_line dd 0
+%endif
 cmp_quiet db 0
 cmp_first equ cc_source
 cmp_second equ cmp_first+CMP_CONTEXT_BYTES

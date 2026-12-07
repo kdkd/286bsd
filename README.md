@@ -1,4 +1,4 @@
-# 286BSD 2.28
+# 286BSD 2.29
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -318,7 +318,7 @@ text toolbox also includes `cut`, `rev`, `sed`, `sort`, `sum`, `tr`,
 duplicates, `-d` to select repeated lines, or `-u` to select singletons.
 On the disk-loaded shell, `command > /spool/log 2>&1` sends both standard
 output and standard error to the file. Use `>>` to append both streams.
-Large files supplied with `<` stream through `cat`, `cksum`, `cut`, `grep`,
+Large files supplied with `<` stream through `cat`, `cksum`, `cmp`, `cut`, `grep`,
 `head`, `md5`, `more`, `sed`, `tee`, `tr`, and `wc`. For example, `wc -c < /dos/BIG.BIN` can count a file larger
 than 64 KiB without copying it into the shell's pipeline buffer.
 Use `md5 FILE` for a file checksum or `md5 -q FILE` for the digest alone.
@@ -337,7 +337,9 @@ unsupported. [Extended regular expressions](https://man7.org/linux/man-pages/man
 `sed` supports `s/old/new/[g]`. On the disk-loaded shell, `cut -c FIRST[-LAST]`
 accepts column numbers through 65,535.
 The AT CF and disk-loaded shell builds can compare large disk files with
-`cmp`. Use `cmp -s` to report the result through the exit status alone.
+`cmp`. The disk-loaded shell reports the first differing byte and line
+or names the shorter file. Quote names containing spaces and use `-` for
+standard input. Use `cmp -s` to report the result through the exit status alone.
 Run `edit FILE` for full-screen editing on VGA, serial, or Telnet. Arrow
 keys, Home, End, Backspace, and Delete work within the editing buffer.
 Ctrl-W saves the current file. Home directories and `/tmp` hold files up

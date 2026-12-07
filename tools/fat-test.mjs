@@ -136,6 +136,11 @@ function fixture() {
   execFileSync('mcopy', ['-i', dosImage, crossing, '::/DOCS/CROSS.TXT']);
   execFileSync('mcopy', ['-i', dosImage, sized, '::/DOCS/SIZED.BIN']);
   if (split) {
+    const changed = join(scratch, 'changed.bin');
+    const different = Buffer.from(large);
+    different[65540] ^= 1;
+    writeFileSync(changed, different);
+    execFileSync('mcopy', ['-i', dosImage, changed, '::/DOCS/CHANGED.BIN']);
     const keys = join(scratch, 'keys.bin');
     const bytes = Buffer.alloc(1536);
     bytes.set([4, 255], 511);
@@ -372,6 +377,13 @@ try {
       }
       await command('wc ../big.bin', '\r\n0 1 70000 ../big.bin\r\n');
       if (split) {
+        await command('cmp ../big.bin changed.bin', '\r\n../big.bin changed.bin differ: byte 65541, line 1\r\n');
+        await command('echo $?', '\r\n1\r\n');
+        await command('cmp -s - ../big.bin < ../big.bin', 'at286% ');
+        await command('echo $?', '\r\n0\r\n');
+        await command('cat sized.bin | cmp -s sized.bin -', 'at286% ');
+        await command('echo $?', '\r\n0\r\n');
+        console.log('Passed: cmp compares two FAT streams past 64 KiB and reads redirected and spilled standard input.');
         const script = await command('sh steps.sh', '\r\nfat-script-finished\r\n');
         assert.ok(script.includes('70000 /dos/BIG.BIN\r\n' + small), script.slice(-500));
         assert.match(script, /\r\nfirst\r\nsecond\r\nfat-script-finished\r\n/);
