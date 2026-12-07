@@ -12,10 +12,15 @@ cmd_cc:
 %ifdef CF_COMMAND_OVERLAYS
     mov [U(literal_used)], ax
 .options:
+    mov ax, U(cc_define_option)
     cmp word [si], '-D'
+    je .macro_option
+    mov ax, U(cc_undef_option)
+    cmp word [si], '-U'
     jne .output
+.macro_option:
     add si, 2
-    call cc_define_option
+    call ax
     jc .usage
     call skip_spaces
     jmp .options

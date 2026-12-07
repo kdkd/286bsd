@@ -71,12 +71,20 @@ cc_pp_line:
     jnc .elif
     mov bx, U(cc_pp_define)
     call cc_token
+    jnc .define
+    mov bx, U(cc_pp_undef)
+    call cc_token
     jc .other_directive
+    mov ax, U(cc_undef_directive)
+    jmp .macro
+.define:
+    mov ax, U(cc_define_macro)
+.macro:
     cmp byte [U(cc_pp_disabled)], 0
     jne .drop
     cmp byte [U(cc_pp_code)], 0
     jne .invalid
-    call cc_define_macro
+    call ax
     jc .invalid
     jmp .drop
 .ordinary:
@@ -91,6 +99,9 @@ cc_pp_line:
 .other_directive:
     cmp byte [U(cc_pp_disabled)], 0
     jne .drop
+    mov bx, U(cc_pp_error)
+    call cc_token
+    jnc .error_message
     cmp byte [U(cc_pp_in_header)], 0
     jne .invalid
     mov bx, U(cc_pp_include_token)
@@ -104,6 +115,14 @@ cc_pp_line:
     call cc_pp_include
     jc .invalid
     jmp .drop
+.error_message:
+    push si
+    say cc_pp_error_prefix
+    pop si
+    call skip_spaces
+    call print
+    say newline
+    jmp .invalid
 .keep:
     mov al, 1
     clc
@@ -341,6 +360,9 @@ cc_pp_else_token db "else",0
 cc_pp_endif db "endif",0
 cc_pp_elif db "elif",0
 cc_pp_define db "define",0
+cc_pp_undef db "undef",0
+cc_pp_error db "error",0
+cc_pp_error_prefix db "cc: #error ",0
 cc_pp_include_token db "include",0
 cc_pp_lint db "lint",0
 cc_pp_disabled db 0

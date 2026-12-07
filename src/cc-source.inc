@@ -153,6 +153,43 @@ cc_define_option:
     call cc_define_macro
     pop si
     ret
+
+cc_undef_directive:
+    call cc_macro_identifier
+    jc .done
+    call cc_pp_end
+    jnc cc_undef_macro
+.done:
+    ret
+
+cc_undef_option:
+    call cc_macro_identifier
+    jc .done
+    cmp byte [si], ' '
+    jbe cc_undef_macro
+    stc
+.done:
+    ret
+
+; Move the remaining definitions down to free one live slot.
+cc_undef_macro:
+    call cc_lookup_macro
+    jc .done
+    xor ax, ax
+    dec byte [U(cc_macro_count)]
+    mov al, [U(cc_macro_count)]
+    sub al, cl
+    imul cx, ax, CC_MACRO_RECORD_BYTES
+    push si
+    push di
+    mov di, bx
+    lea si, [bx+CC_MACRO_RECORD_BYTES]
+    rep movsb
+    pop di
+    pop si
+.done:
+    clc
+    ret
 %else
 cc_ifndef_lint db "#ifndef lint",0
 cc_endif db "#endif",0

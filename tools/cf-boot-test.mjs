@@ -1603,6 +1603,20 @@ async function checkPreprocessor(serial) {
     ['pp-missing.c', '#include "absent.h"\nint main(void) { return 8; }\n'],
     ['pp-loop.c', '#include "pp-loop.h"\nint main(void) { return 8; }\n'],
     ['pp-loop.h', '#include "pp-loop.h"\n'],
+    ['pp-undef.c', [
+      '#include "pp-undef.h"', '#include <stdio.h>',
+      '#if defined(OLD)', '#error OLD was not removed', '#endif',
+      'int main(void) { puts(MESSAGE); return A+G+NEW; }', '',
+    ].join('\n')],
+    ['pp-undef.h', [
+      '#undef B', '#define MESSAGE "first value"', '#undef MESSAGE',
+      '#define MESSAGE "replacement value"', '#undef MISSING',
+      '#if 0', '#undef NEW', '#error Disabled error', '#endif',
+      '#ifdef B', '#error B was not removed', '#endif', '',
+    ].join('\n')],
+    ['pp-error.c', '#include "pp-error.h"\nint main(void) { return 8; }\n'],
+    ['pp-error.h', '#error This configuration needs a different target\n'],
+    ['pp-bad-undef.c', '#undef NAME extra\nint main(void) { return 8; }\n'],
   ];
   for (const [name, source] of files) {
     writeFileSync(sample, source);
@@ -1617,13 +1631,21 @@ async function checkPreprocessor(serial) {
     await command('/spool/pp-run', prompt);
     await command('echo $?', '\r\n68\r\n');
     await command('cc -DVERBOSE=bad /spool/pp-options.c', 'usage: cc');
-    for (const [name] of files.slice(2).filter(([name]) => name.endsWith('.c') && name !== 'pp-options.c')) {
+    await command('cc -DA -DOLD -DB -DC -DD -DE -DF -DG -UOLD -DNEW=40 /spool/pp-undef.c', 'bytes of 80286 code');
+    await command('./a.out', '\r\nreplacement value\r\n');
+    await command('echo $?', '\r\n42\r\n');
+    await command('cc -UOLD=1 /spool/pp-undef.c', 'usage: cc');
+    await command('cc -o /spool/pp-run /spool/pp-error.c', 'cc: #error This configuration needs a different target');
+    await command('echo $?', '\r\n1\r\n');
+    await command('/spool/pp-run', prompt);
+    await command('echo $?', '\r\n68\r\n');
+    for (const name of ['pp-open.c', 'pp-else.c', 'pp-elif.c', 'pp-missing.c', 'pp-loop.c', 'pp-bad-undef.c']) {
       await command('cc /spool/' + name, 'near source line');
       await command('echo $?', '\r\n1\r\n');
     }
   });
   writeFileSync(disk, clean);
-  console.log('Passed: native C reads configuration headers and -D flags, selects #elif branches, and rejects malformed input.');
+  console.log('Passed: native C selects #elif branches, shares -D and -U with headers, reuses macro slots, and reports #error.');
 }
 
 async function checkMakeSyntax(serial) {
