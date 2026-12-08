@@ -265,11 +265,24 @@ asm_native_dd:
 asm_native_dq:
     mov bp, 4
 asm_wide_data:
+.value:
+    call asm_wide_value
+    jc asm_invalid
+    call asm_wide_write
+    jc .done
+    call skip_spaces
+    cmp byte [si], ','
+    jne asm_end_line
+    inc si
+    jmp .value
+.done:
+    ret
+
+asm_wide_value:
     mov ax, bp
     shl ax, 1
     add ax, U(asm_wide_literal)
     mov [U(asm_wide_end)], ax
-.value:
     mov di, U(asm_wide_literal)
     mov cx, bp
     xor ax, ax
@@ -285,11 +298,11 @@ asm_wide_data:
     jbe .number
     call asm_native_value
     mov [U(asm_wide_literal)], ax
-    jmp .emit
+    ret
 .number:
-    call asm_wide_number
-.emit:
-    jc asm_invalid
+    jmp asm_wide_number
+
+asm_wide_write:
     mov bx, U(asm_wide_literal)
     mov cx, bp
 .word:
@@ -298,11 +311,7 @@ asm_wide_data:
     jc .done
     add bx, 2
     loop .word
-    call skip_spaces
-    cmp byte [si], ','
-    jne asm_end_line
-    inc si
-    jmp .value
+    clc
 .done:
     ret
 
@@ -503,7 +512,7 @@ asm_absolute_expr:
     mov byte [U(asm_equ_expr)], 0
     ret
 
-; Repeat one byte or word using a count fixed on the first pass.
+; Repeat one data value using a count fixed on the first pass.
 asm_native_times:
     call asm_absolute_expr
     jc asm_invalid
@@ -518,12 +527,36 @@ asm_native_times:
     mov bp, U(asm_word)
     mov bx, U(pattern_dw)
     call asm_prefix
-    jc .bad
+    jc .try_wide
 .value:
     call asm_native_value
     pop cx
     jc asm_invalid
     jmp asm_repeat_data
+.try_wide:
+    mov bp, 2
+    mov bx, U(native_dd)
+    call asm_prefix
+    jnc .wide
+    mov bp, 4
+    mov bx, U(native_dq)
+    call asm_prefix
+    jc .bad
+.wide:
+    call asm_wide_value
+    jc .bad
+    call asm_end_line
+    pop cx
+    jc asm_invalid
+    jcxz .done
+.wide_repeat:
+    push cx
+    call asm_wide_write
+    pop cx
+    jc .done
+    loop .wide_repeat
+.done:
+    ret
 .bad:
     pop ax
     jmp asm_invalid
@@ -561,6 +594,9 @@ asm_native_resw:
     jmp asm_reserve_data
 asm_native_resd:
     mov cx, 2
+    jmp asm_reserve_data
+asm_native_resq:
+    mov cx, 3
 asm_reserve_data:
     push cx
     call asm_equ_value
@@ -2164,6 +2200,7 @@ asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_na
                     dw U(native_times), U(asm_native_times)
                     dw U(native_absolute), U(asm_native_absolute)
                     dw U(native_resb), U(asm_native_resb), U(native_resw), U(asm_native_resw), U(native_resd), U(asm_native_resd)
+                    dw U(native_resq), U(asm_native_resq)
                     dw U(native_dd), U(asm_native_dd), U(native_dq), U(asm_native_dq)
                     dw U(native_align), U(asm_native_align), U(native_alignb), U(asm_native_alignb)
                     dw U(native_sldt), U(asm_native_sldt), U(native_str), U(asm_native_str)
@@ -2192,10 +2229,10 @@ asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_na
                     dw U(pattern_push), U(asm_native_push), U(pattern_pop), U(asm_native_pop)
                     dw U(native_xchg), U(asm_native_xchg), 0
 asm_storage_directives dw U(pattern_db), U(pattern_dw), U(native_dd), U(native_dq)
-                       dw U(native_resb), U(native_resw), U(native_resd), 0
+                       dw U(native_resb), U(native_resw), U(native_resd), U(native_resq), 0
 asm_absolute_patterns dw U(native_absolute), U(asm_native_absolute), U(native_include), U(asm_source_include)
                       dw U(native_resb), U(asm_native_resb), U(native_resw), U(asm_native_resw)
-                      dw U(native_resd), U(asm_native_resd), 0
+                      dw U(native_resd), U(asm_native_resd), U(native_resq), U(asm_native_resq), 0
 native_mov db "mov ",0
 native_add db "add ",0
 native_or db "or ",0
@@ -2217,6 +2254,7 @@ native_absolute db "absolute ",0
 native_resb db "resb ",0
 native_resw db "resw ",0
 native_resd db "resd ",0
+native_resq db "resq ",0
 native_dd db "dd ",0
 native_dq db "dq ",0
 native_align db "align ",0

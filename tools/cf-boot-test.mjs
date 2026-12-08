@@ -3584,6 +3584,8 @@ async function checkAssemblerWideData(serial) {
       'words dd 0x04c11db7, +0, -0, 4294967295, -2147483648',
       'wide dq 0X0123456789abcdef, 18446744073709551615',
       'dq -9223372036854775808, -1, words, SMALL, 0',
+      'times SMALL/21 dd 0x89abcdef', 'times 3 dq -123456789012345',
+      'times 2 dq end_of_data', 'times 0 dq 31', 'zeroes resq 2',
       'dd end_of_data-1, words+4', 'end_of_data:', 'db 0xa5', '',
     ].join('\n')],
     ['wide-dd-over.s', 'dd 4294967296\n'],
@@ -3592,6 +3594,7 @@ async function checkAssemblerWideData(serial) {
     ['wide-dq-neg.s', 'dq -9223372036854775809\n'],
     ['wide-dd-empty.s', 'dd 0x, 4\n'],
     ['wide-dq-tail.s', 'dq 1,\n'],
+    ['wide-times.s', 'times 2 dd 4294967296\n'],
   ];
   for (const [name, contents] of sources) {
     const path = join(scratch, name);
@@ -3612,7 +3615,7 @@ async function checkAssemblerWideData(serial) {
     assert.deepEqual(decodeUu(output, 'DATA.BIN'), readFileSync(expected));
   });
   writeFileSync(disk, clean);
-  console.log('Passed: dd and dq match NASM for wide signed and unsigned literals, labels, and constants.');
+  console.log('Passed: dd, dq, and resq match NASM for wide data, repeated values, and flat reservations.');
 }
 
 async function checkAssemblerAbsolute(serial) {
@@ -3623,7 +3626,7 @@ async function checkAssemblerAbsolute(serial) {
       'dw globals, globals.index, end_vars, LENGTH, CAPACITY, IMAGE_BYTES',
       'FILE_POSITION equ $-entry', 'dw remote, remote.after, FILE_POSITION', 'db 0x5a', 'file_end:',
       'IMAGE_BYTES equ file_end-entry', 'absolute file_end',
-      'globals resb 1', '.index resw 2', 'scratch resd 2', 'end_vars:',
+      'globals resb 1', '.index resw 2', 'scratch resd 2', 'quad resq 2', 'end_vars:',
       'LENGTH equ end_vars-globals', 'CAPACITY equ $-globals+1',
       'absolute 0x800', 'remote resb 1', '.after:', '',
     ].join('\n')],

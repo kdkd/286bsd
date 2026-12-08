@@ -139,7 +139,7 @@ and bitwise operators used by `%assign`, plus previously defined absolute
 symbols. Use a previously defined constant in
 `org`, or use a constant anywhere an absolute label is accepted.
 Labels may share a line with an instruction. Before `db`, `dw`, `dd`,
-`dq`, `resb`, `resw`, or `resd`, the colon is optional. A label such as `.loop`
+`dq`, `resb`, `resw`, `resd`, or `resq`, the colon is optional. A label such as `.loop`
 belongs to the last nonlocal label, so routines can reuse local names.
 Use `routine.loop` to refer to it from another routine. Qualified symbol
 names fit in 31 characters, including the period.
@@ -159,14 +159,14 @@ to a spool file. Raw spool builds use a 4,032-byte symbol table.
 Output above 4,608 bytes uses a spare spool extent until assembly
 succeeds. The assembler also uses that extent when output exceeds
 512 bytes and the symbol table exceeds 1,512 bytes. A failed assembly
-preserves any existing destination. `times N db VALUE` and
-`times N dw VALUE` repeat a data value. The count accepts 16-bit arithmetic,
+preserves any existing destination. `times N dd VALUE` repeats a data value.
+Use `db`, `dw`, `dd`, or `dq` for the width. The count accepts 16-bit arithmetic,
 numeric definitions, and constants already defined with `equ`.
 `times N - ($ - $$) db 0` pads the output to byte position `N`.
 The boot-sector example uses this form to place its signature at bytes
 510 and 511.
-Use `resb`, `resw`, or `resd` with an absolute count to reserve byte,
-word, or doubleword storage. Flat output includes zeros for these bytes.
+Use `resb`, `resw`, `resd`, or `resq` with an absolute count to reserve byte,
+word, doubleword, or quadword storage. Flat output fills it with zeros.
 Use `absolute ADDRESS` after the last emitted instruction or byte to
 declare storage at a fixed address or an existing label. Reservations in
 this area advance the address without adding bytes to the output file.
