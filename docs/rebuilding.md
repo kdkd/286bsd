@@ -487,8 +487,9 @@ the text fits its 6,143-byte workspace after removing leading spaces
 and tabs. It keeps indentation after a backslash-newline splice.
 Generated functions use the 286 `ENTER` instruction for their local
 stack frames and immediate `IMUL` for constant right operands.
-Word arithmetic, bitwise operations and comparisons can read a local or
-global right operand directly from memory. Calls can push a local word
+Word arithmetic, including multiplication and signed division, can read
+a local or global right operand directly from memory. Bitwise operations
+and comparisons can use that form too. Calls can push a local word
 argument directly from its stack slot. Negation and bitwise complement
 of constant operands are folded when compiling.
 The compiler also folds arithmetic with zero or one where the result is

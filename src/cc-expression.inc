@@ -206,7 +206,7 @@ cc_term:
 cc_term_rhs:
 %ifdef CF_COMMAND_OVERLAYS
     call cc_rhs_immediate
-    jc .stack
+    jc .memory
     cmp cx, 1
     je .unit
     cmp al, '*'
@@ -228,19 +228,33 @@ cc_term_rhs:
     mov ax, 0xc069             ; imul ax, ax, imm16
     stosw
     mov ax, cx
-    stosw
-    jmp .ready
+    jmp cc_store_word
 .unit:
     cmp al, '%'
     je cc_emit_zero
     jmp .ready
 .negate:
     mov ax, 0xd8f7             ; neg ax
-    stosw
-    jmp .ready
+    jmp cc_store_word
 .restore_divisor:
     ; Keep PUSH AX / MOV AX,imm16 for ordinary division or remainder.
     lea di, [bx+4]
+    jmp .stack
+.memory:
+    call cc_rhs_word_memory
+    jc .stack
+    or ah, 0x28                ; imul [operand]
+    cmp al, '*'
+    je .memory_multiply
+    mov byte [di], 0x99        ; cwd
+    inc di
+    or ah, 0x10                ; idiv [operand]
+.memory_multiply:
+    push ax
+    mov al, 0xf7
+    call cc_emit_rhs_address
+    pop ax
+    jmp .select_result
 .stack:
 %endif
     push ax
@@ -263,8 +277,9 @@ cc_term_rhs:
     mov ax, 0xfbf7             ; idiv bx
     stosw
     pop ax
-    cmp al, '/'
-    je .ready
+.select_result:
+    cmp al, '%'
+    jne .ready
     mov ax, 0xd089             ; mov ax, dx
     stosw
 .ready:
@@ -278,6 +293,7 @@ cc_term_rhs:
 %ifdef CF_COMMAND_OVERLAYS
 cc_emit_zero:
     mov ax, 0xc031             ; xor ax, ax
+cc_store_word:
     stosw
     clc
     ret
@@ -307,9 +323,7 @@ cc_binary_rhs:
     add al, 4                   ; Use the accumulator and word immediate.
     stosb
     mov ax, cx
-    stosw
-    clc
-    ret
+    jmp cc_store_word
 .zero_operand:
     cmp al, 0x21               ; and ax, 0
     je cc_emit_zero
@@ -321,32 +335,47 @@ cc_binary_rhs:
     clc
     ret
 .memory:
-    cmp cx, di
-    jne .register
-    mov ah, 0x46
-    cmp word [bx+1], 0x468b    ; mov ax, [bp+disp8]
-    je .direct
-    cmp byte [bx+1], 0xa1      ; mov ax, [disp16]
-    jne .register
-    mov ah, 6
-.direct:
-    mov di, bx
+    call cc_rhs_word_memory
+    jc .register
     or al, 2                   ; Use AX as the destination instead.
-    stosw
-    cmp ah, 6
-    je .address
-    mov al, [bx+3]
-    stosb
-    ret
-.address:
-    mov ax, [bx+2]
-    stosw
-    ret
+    jmp cc_emit_rhs_address
 .register:
     call cc_room
     jc .done
     mov bl, al
     jmp cc_binary
+.done:
+    ret
+
+; Recognize a single word load after PUSH AX. Return the addressing bits
+; in AH and the displacement in CX before the caller overwrites the load.
+cc_rhs_word_memory:
+    cmp cx, di
+    jne .missing
+    mov ah, 0x46
+    mov cl, [bx+3]
+    cmp word [bx+1], 0x468b    ; mov ax, [bp+disp8]
+    je .found
+    cmp byte [bx+1], 0xa1      ; mov ax, [disp16]
+    jne .missing
+    mov ah, 6
+    mov cx, [bx+2]
+.found:
+    mov di, bx
+    clc
+    ret
+.missing:
+    stc
+    ret
+
+cc_emit_rhs_address:
+    stosw
+    test ah, 0x40
+    mov ax, cx
+    stosb
+    jnz .done
+    mov al, ah
+    stosb
 .done:
     ret
 %endif

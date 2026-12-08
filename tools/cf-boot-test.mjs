@@ -5761,7 +5761,7 @@ async function checkCompilerLimits(serial) {
     ['multiply.c', 'int scale(int n) { int values[2] = {6, 11};\n' +
       'return n * 7 + n * 300 + n * values[0] + values[1]; }\n' +
       'int main(void) { return scale(2) == 637 ? 78 : 1; }\n'],
-    ['long-code.c', 'int main(void){int n=1,m=3;\n' + 'n=n*m+1;\n'.repeat(240) + 'return n;}\n'],
+    ['long-code.c', 'int main(void){int n=1,m=3;\n' + 'n=n*m+1;\n'.repeat(340) + 'return n;}\n'],
   ];
   for (const [name, source] of inputs) {
     const path = join(scratch, name);
@@ -5856,6 +5856,8 @@ async function checkCompilerMemoryOperands(serial) {
     '    if((x=-15)%1!=0 || x>=0 || x!=-15) return 18;',
     '    if((x+0)-(x|0)!=0 || (x^0)!=x || (x&0)!=0) return 19;',
     '    if(x/4!=-3 || x%4!=-3) return 20;',
+    '    if(x*y!=-105 || x/y!=-2 || x%y!=-1) return 21;',
+    '    if(x*adjustment!=-165 || x/adjustment!=-1 || x%adjustment!=-4) return 22;',
     '    return 42;',
     '}',
     'int main(void) { int left=20, right=7; return check(left, right); }', '',
@@ -5885,6 +5887,9 @@ async function checkCompilerMemoryOperands(serial) {
     }
     assert.equal(text.reduce((count, opcode, offset) =>
       count + (opcode === 0xf7 && text[offset + 1] === 0xfb ? 1 : 0), 0), 2);
+    for (const operand of [0x6e, 0x7e, 0x2e, 0x3e]) {
+      assert.ok(text.includes(Buffer.from([0xf7, operand])), 'missing word operand for multiply or divide');
+    }
     for (const step of [0x40, 0x48]) {
       assert.ok(text.some((opcode, offset) =>
         opcode === 0x8b && text[offset + 1] === 0x46 && text[offset + 3] === step),

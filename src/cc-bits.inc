@@ -119,37 +119,59 @@ cc_logical_value:
 %macro cc_bitwise 4
 %1:
     call %2
-    jc .done
-.next:
-    call skip_spaces
-    cmp byte [si], %3
-    jne .end
-%if %3 = '|' || %3 = '&'
-    cmp byte [si+1], %3
-    je .end
-%endif
-    inc si
-    call cc_begin_binary
-    jc .done
-    push bx
-    call %2
-    call cc_boolean_rhs
-    pop bx
-    jc .done
-    mov al, %4
-    call cc_binary_rhs
-    jc .done
-    xor ax, ax
-    jmp .next
-.end:
-    clc
-.done:
-    ret
+    mov bx, U(%%operator)
+    jmp cc_bitwise_next
+%%operator:
+    db %3, %4
+    dw U(%2)
 %endmacro
 
 cc_bitwise cc_bitwise_or, cc_bitwise_xor, '|', 0x09
 cc_bitwise cc_bitwise_xor, cc_bitwise_and, '^', 0x31
 cc_bitwise cc_bitwise_and, cc_equality, '&', 0x21
+
+; BX names the operator and its higher-precedence parser. Save it only
+; when a right operand must be parsed, leaving the no-operator path cheap.
+cc_bitwise_next:
+    jc cc_bitwise_done
+    call skip_spaces
+    mov dl, [bx]
+    cmp [si], dl
+    jne cc_bitwise_end
+    cmp dl, '^'
+    je .consume
+    cmp [si+1], dl
+    je cc_bitwise_end
+.consume:
+    inc si
+    push bx
+    call cc_begin_binary
+    jc .discard
+    pop dx
+    push dx
+    push bx
+    mov bx, dx
+    call word [bx+2]
+    call cc_boolean_rhs
+    pop bx
+    pop dx
+    jc cc_bitwise_done
+    push bx
+    mov bx, dx
+    mov al, [bx+1]
+    pop bx
+    push dx
+    call cc_binary_rhs
+    pop bx
+    mov ax, 0
+    jmp cc_bitwise_next
+.discard:
+    pop bx
+    ret
+cc_bitwise_end:
+    clc
+cc_bitwise_done:
+    ret
 
 ; Walk either the equality table or the higher-precedence relational
 ; table. A comparison can remain a branch until another operator needs it.
