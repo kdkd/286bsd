@@ -127,15 +127,31 @@ overlay_make_load_manifest:
     sub di, U(make_manifest_buffer)
     mov [U(make_manifest_size)], di
     pop si
-    ; Select the implicit goal while this overlay is already loaded.
+    mov bp, U(make_query_names)
+    cmp bp, [U(make_query_end)]
+    jne .query
+    cmp byte [si], 0
+    jne .selected
     cmp byte [U(make_local)], 0
-    je .ready
-    push si
-    mov byte [U(make_default_name)], 0
+    je .selected
     call make_first_target
-    pop si
-.ready:
-    jmp make_select_target
+    jc make_rule_error
+.selected:
+    mov dx, U(make_select_target)
+    jmp ok
+.query:
+    mov si, [bp]
+    mov cx, [bp+2]
+    call make_recipe_variable
+    mov dx, si
+    mov bx, cx
+    call write_bytes
+    say newline
+    add bp, 4
+    cmp bp, [U(make_query_end)]
+    jb .query
+    mov dx, U(ok)
+    jmp ok
 .read_error:
     pop di
     jmp make_rule_error
@@ -194,63 +210,6 @@ make_assignment_name:
 .missing:
     stc
     ret
-
-; Return a resident handler in DX. Ordinary target lists stay with the
-; manifest because recipes and compiler commands reuse the input line.
-make_select_target:
-    mov dx, U(cmd_make.world)
-    cmp byte [si], 0
-    jne .named
-    cmp byte [U(make_local)], 0
-    je ok
-    mov si, U(make_default_name)
-    cmp byte [si], 0
-    je make_rule_error
-.named:
-    mov di, U(make_world)
-    call same
-    je ok
-    mov dx, U(build_world)
-    mov di, U(make_buildworld)
-    call same
-    je ok
-    mov dx, U(cmd_make.default_kernel)
-    mov di, U(make_buildkernel)
-    call same
-    je ok
-    mov di, U(make_kernel)
-    call same
-    je ok
-    mov dx, U(cmd_make.kernel)
-    mov bx, U(make_kernel_space)
-    call asm_prefix
-    jnc ok
-    mov dx, U(make_program_rule)
-    mov bx, si
-.scan:
-    cmp byte [bx], 0
-    je ok
-    cmp byte [bx], ' '
-    jbe .list
-    inc bx
-    jmp .scan
-.list:
-    mov di, U(make_manifest_buffer)+1
-    add di, [U(make_manifest_size)]
-    mov bx, di
-.copy:
-    cmp di, U(make_manifest_buffer)+MAKE_MANIFEST_MAX
-    jae make_rule_error
-    lodsb
-    stosb
-    test al, al
-    jnz .copy
-    mov si, bx
-    mov bx, di
-    sub bx, si
-    dec bx
-    mov dx, U(make_cli_targets)
-    jmp ok
 
 ; Each frame stores one file and the directory from which it was read.
 make_read_manifest:

@@ -2916,12 +2916,21 @@ async function checkMakeSyntax(serial) {
       '\r\n' + overrides + '\r\n');
     await command('make -f /spool/make-defaults.mk OVERRIDE="default goal"', '\r\ncc [user supplied] [local-default] [] [first] [default goal]\r\n');
     await command('make -f /spool/make-defaults.mk', '\r\n' + defaults + '\r\n');
+    const query = 'make -V CC -f /spool/make-defaults.mk -V PUBLIC -V OVERRIDE -V UNSET OVERRIDE=cmd default';
+    assert.equal(await command(query, prompt), query + '\r\ncc\r\nuser supplied\r\ncmd\r\n\r\n' + prompt);
+    await command('make -f /spool/make-lex.mk -V SOURCE -V NOTE', '\r\n$(PORT_SRC)/source.c\r\nbuild#check\r\n');
+    const noBootstrap = 'make -VCC bootstrap';
+    assert.equal(await command(noBootstrap, prompt), noBootstrap + '\r\ncc\r\n' + prompt);
+    await command('make -f /spool/make-lex.mk -V', 'usage: make');
+    await command('echo $?', '\r\n1\r\n');
     await command('make -n -f /spool/make-lex.mk PORT_SRC=/spool /spool/make-cli-expanded',
       '\r\ncc -o /spool/make-cli-expanded /spool/source.c\r\n');
     await command('mkdir -p "/spool/make area"', prompt);
     await command('test -d "/spool/make area"', prompt);
     await command('echo $?', '\r\n0\r\n');
     await command('cp /spool/make-cd.mk "/spool/make area/Makefile"', prompt);
+    const dirQuery = 'make -C "/spool/make area" -V CC';
+    assert.equal(await command(dirQuery, prompt), dirQuery + '\r\ncc\r\n' + prompt);
     await command('make -C "/spool/make area" -n', '\r\npwd\r\necho built here > result\r\n');
     await command('test -e "/spool/make area/result"', prompt);
     await command('echo $?', '\r\n1\r\n');
@@ -2939,6 +2948,7 @@ async function checkMakeSyntax(serial) {
   writeFileSync(disk, clean);
   console.log('Passed: make skips .PHONY for default selection, expands BSD target and prerequisite variables, and previews recipes.');
   console.log('Passed: make imports exported values, honors empty settings and conditional defaults, and scopes command-line overrides to one build.');
+  console.log('Passed: make -V prints raw values and blank unset values without running recipes or bootstrap targets.');
   console.log('Passed: make previews and builds an implicit source through variables and rejects recursive expansion.');
   console.log('Passed: make -C handles a quoted directory, previews without writes, and restores the working directory after success or failure.');
   console.log('Passed: make -f reads quoted manifests with or without -C and rejects an empty filename.');
@@ -3106,6 +3116,7 @@ async function checkMakeIncludes(serial) {
     await command('test -f "/spool/project/cfg/shared flags.mk"', prompt);
     await command('echo $?', '\r\n0\r\n');
     await command('cp /spool/mk-defaults /spool/project/defaults.mk', prompt);
+    await command('make -f /spool/project/Makefile -V VALUE -V EXTRA', '\r\n-DMAKE_TEST=73\r\n-D SECOND_FLAG\r\n');
     await command('make -f /spool/project/Makefile -n', 'cc -DMAKE_TEST=73 -D SECOND_FLAG -o /spool/from-fragments /spool/mk-fragment.c');
     await command('test -e /spool/from-fragments', prompt);
     await command('echo $?', '\r\n1\r\n');

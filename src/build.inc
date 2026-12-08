@@ -17,8 +17,10 @@ cmd_make:
     cmp byte [U(make_recipe_active)], 0
     jne make_rule_error
 %ifdef CF_COMMAND_OVERLAYS
+    mov word [U(make_query_end)], U(make_query_names)
     mov word [U(make_dry_run)], 0
     call make_read_options
+    jc .usage
     cmp word [si], '-C'
     jne .body
     add si, 2
@@ -37,6 +39,10 @@ cmd_make:
     mov bx, sp
     mov si, [ss:bx+FILE_NAME]
     call make_read_options
+    jnc .run_in_directory
+    call .usage
+    jmp .restore_cwd
+.run_in_directory:
     call .body
 .restore_cwd:
     mov si, sp
@@ -47,6 +53,8 @@ cmd_make:
     add sp, FILE_NAME+2
     ret
 .body:
+    cmp word [U(make_query_end)], U(make_query_names)
+    jne .manifest
 %endif
     mov di, U(make_bootstrap)
     call same
@@ -54,6 +62,7 @@ cmd_make:
     mov bx, U(make_bootstrap_space)
     call asm_prefix
     jnc .bootstrap_argument
+.manifest:
     mov byte [U(make_local)], 0
 %ifdef CF_COMMAND_OVERLAYS
     cmp word [si], '-f'
@@ -65,6 +74,7 @@ cmd_make:
     mov byte [U(make_local)], 1
     mov di, dx
     call make_read_options
+    jc .usage
     jmp .load
 .find_local:
     xor di, di
@@ -146,9 +156,13 @@ cmd_make:
     jmp make_program_rule
 %endif
 .usage:
+%ifdef CF_COMMAND_OVERLAYS
+    jmp make_usage_error
+%else
     say make_usage
     mov ax, 1
     ret
+%endif
 %ifndef CF_COMMAND_OVERLAYS
 .bad_manifest:
     pop si
@@ -217,6 +231,8 @@ make_cli_targets:
 overlay_make_options:
     cmp byte [si], '-'
     jne .done
+    cmp word [si], '-V'
+    je .query
     lea bx, [si+1]
     xor ax, ax
 .flag:
@@ -241,8 +257,35 @@ overlay_make_options:
     mov si, bx
     call skip_spaces
     jmp overlay_make_options
+.query:
+    add si, 2
+    call skip_spaces
+    cmp byte [si], '-'
+    je .invalid
+    call shell_path_word
+    jc .invalid
+    mov bx, [U(make_query_end)]
+    cmp bx, U(make_rule_text)+LINE_MAX-3
+    ja .invalid
+    mov [bx], dx
+    sub di, dx
+    mov [bx+2], di
+    add bx, 4
+    mov [U(make_query_end)], bx
+    jmp overlay_make_options
 .done:
+    xor ax, ax
     ret
+.invalid:
+    mov ax, 1
+    ret
+
+overlay_make_usage:
+    say make_usage
+    mov ax, 1
+    ret
+
+make_usage db "usage: make [-ns] [-C DIR] [-f FILE] [-V VAR] [NAME=VALUE ...] [TARGET ...]",13,10,0
 %endmacro
 
 make_print_line:
@@ -432,6 +475,9 @@ make_silent db 0
 make_rule_name dw 0
 make_dependencies dw 0
 make_build_depth db 0
+; No dependency list is active while make is reading its options.
+make_query_end equ make_program_source
+make_query_names equ make_rule_text+2
 %endif
 
 make_run_recipe:
@@ -995,7 +1041,6 @@ make_buildkernel db "buildkernel",0
 make_kernel db "kernel",0
 make_kernel_space db "kernel ",0
 %ifdef CF_COMMAND_OVERLAYS
-make_usage db "usage: make [-ns] [-C DIR] [-f FILE] [NAME=VALUE ...] [TARGET]",13,10,0
 make_preview_cc db "cc ",0
 make_preview_as db "as ",0
 make_preview_kernel db "make kernel ",0

@@ -283,6 +283,7 @@ shell_files_overlay:
 %include "mkdir-user.inc"
 %include "copy-files.inc"
 %include "ar-user.inc"
+%include "make-target.inc"
 df_data
 %undef cmd_df
 %undef cmd_file

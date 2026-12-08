@@ -353,6 +353,11 @@ Quote or escape individual characters to keep them literal, as in
 and the resulting command must fit within 159 bytes. Use `sh -f` or
 `set -o noglob` in a script to disable pathname expansion.
 
+Run `make -f Makefile -V CC -V CFLAGS` to inspect the values that make
+loaded from a manifest, its includes, the environment, and command-line
+assignments. Each query prints one line before any build can run.
+References such as `$(CC)` stay literal in this output.
+
 Use `.ifdef NAME`, `.ifndef NAME`, or `.if defined(NAME)` in a native
 Makefile. Use `.if empty(NAME)` to test whether a variable expands to
 an empty string. Both absent and explicitly empty variables pass.

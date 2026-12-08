@@ -4,7 +4,7 @@ NAME
     make - build targets from a Makefile
 
 SYNOPSIS
-    make [-ns] [-C DIR] [-f FILE] [NAME=VALUE ...] [TARGET ...]
+    make [-ns] [-C DIR] [-f FILE] [-V VAR] [NAME=VALUE ...] [TARGET ...]
 
 Quote DIR or FILE when its path contains spaces.
 
@@ -13,6 +13,9 @@ DESCRIPTION
     with -f. It builds the first rule when no target is specified.
     Without a local Makefile it uses /usr/src/Makefile.
     Use -C DIR to change the directory for this build.
+    Use -V VAR to print a variable's stored value and skip the build.
+    Repeat -V to print one value per line. An unset variable prints an
+    empty line. References in the printed value are left as written.
 
     A rule gives a target followed by a colon and its prerequisites.
     The prerequisites are made in order before the tab-indented recipe
