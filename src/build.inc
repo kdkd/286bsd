@@ -73,6 +73,7 @@ cmd_make:
     call make_load_manifest
     test ax, ax
     jnz .done
+    jmp dx
 %else
     mov di, U(make_manifest_path)
     mov bx, U(make_file_option)
@@ -120,19 +121,12 @@ cmd_make:
     mov [U(make_manifest_size)], cx
     mov byte [di], 0
     pop si
-%endif
     cmp byte [si], 0
     jne .dispatch
     cmp byte [U(make_local)], 0
     je .world
-%ifdef CF_COMMAND_OVERLAYS
-    mov si, U(make_default_name)
-    cmp byte [si], 0
-    je make_rule_error
-%else
     call make_first_target
     jc make_rule_error
-%endif
 .dispatch:
     mov di, U(make_world)
     call same
@@ -150,6 +144,7 @@ cmd_make:
     call asm_prefix
     jnc .kernel
     jmp make_program_rule
+%endif
 .usage:
     say make_usage
     mov ax, 1
@@ -213,6 +208,10 @@ cmd_make:
     say make_preview_kernel
     pop si
     jmp make_print_line
+
+make_cli_targets:
+    mov cx, bx
+    jmp make_build_targets
 
 make_read_options:
     cmp byte [si], '-'

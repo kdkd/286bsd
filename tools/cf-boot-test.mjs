@@ -2410,7 +2410,7 @@ async function checkMakeSyntax(serial) {
       'repeat: $(S)/host.bin $(INPUTS) $(S)/source.c',
       '\t@echo first $(.IMPSRC)', '\t@echo all $+', '\t@echo unique $^',
       'empty:', '\t@echo "empty [$^]"',
-      'marker:', '\t@echo marker reached', '',
+      'marker:', '\t@echo marker reached', 'stop:', '\t@false', '',
     ].join('\n')],
   ]) {
     writeFileSync(input, contents);
@@ -2444,6 +2444,13 @@ async function checkMakeSyntax(serial) {
       '\r\nfirst /spool/host.bin\r\nall /spool/host.bin /spool/source.c /spool/host.bin /spool/source.c\r\n' +
       'unique /spool/host.bin /spool/source.c\r\n');
     await command('make -f /spool/make-deps.mk empty', '\r\nempty []\r\n');
+    const multiple = await command('make -f /spool/make-lex.mk /spool/make-plain quiet', 'quiet-mode');
+    assert.ok(multiple.includes('cc: wrote /spool/make-plain\r\n'), multiple);
+    await command('make -f /spool/make-deps.mk INPUTS=/spool/source.c alias marker',
+      '\r\nreport /spool/source.c|/spool/source.c\r\nmarker reached\r\n');
+    const failed = await command('make -f /spool/make-deps.mk stop marker', prompt);
+    assert.doesNotMatch(failed, /marker reached/);
+    await command('echo $?', '\r\n1\r\n');
     await command('make -n bootstrap /usr/src/sys/i286/clock.s', '\r\nbootstrap /usr/src/sys/i286/clock.s\r\n');
     for (const line of ['make -s -f /spool/make-lex.mk quiet', 'make -f /spool/make-lex.mk -s quiet']) {
       assert.equal(await command(line, prompt), line + '\r\nquiet-mode\r\n' + prompt);
@@ -2492,6 +2499,7 @@ async function checkMakeSyntax(serial) {
   console.log('Passed: make previews and builds an implicit source through variables and rejects recursive expansion.');
   console.log('Passed: make -C handles a quoted directory, previews without writes, and restores the working directory after success or failure.');
   console.log('Passed: make -f reads quoted manifests with or without -C and rejects an empty filename.');
+  console.log('Passed: make builds several command-line targets in order, shares overrides, and stops on failure.');
 }
 
 async function checkMakeIncludes(serial) {

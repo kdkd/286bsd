@@ -43,13 +43,17 @@ EXAMPLES
     A rule like demo: demo.c can omit its recipe. make invokes cc for
     a .c prerequisite or as for a .s prerequisite.
 
+    Use make all install to run several ordinary targets in order.
+    A failed target stops the build.
+
     Use make world to build the bundled targets and clock module, or
     make bootstrap to assemble the supplied lowered kernel records.
 
 LIMITS
     The disk-loaded shell accepts a 1271-byte manifest and 159-byte
     rule and recipe lines. It follows up to six levels of prerequisites.
-    The manifest size includes fragments and command-line assignments.
+    The manifest size includes fragments, command-line assignments,
+    and the names of multiple command-line targets.
     Up to eight includes can be read, with at most three nested below
     the main Makefile.
 
