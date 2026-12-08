@@ -237,8 +237,11 @@ quoted text keep their bytes.
 Use `%define NAME(argument) REPLACEMENT` for a single-argument textual
 macro in instructions and data. For example, `%define U(x) (x-base)`
 lets `dw U(label)` refer to a label relative to `base`. Parenthesized
-operands can include forward labels and are resolved on the second
-pass. Expansion rescans its replacement, keeps quoted text literal,
+expressions can include forward labels and are resolved on the second
+pass. Immediate, branch and word data operands can use arithmetic
+without enclosing parentheses. In those expressions, `$` denotes the
+address at the start of the line and `$$` denotes the origin.
+Expansion rescans its replacement, keeps quoted text literal,
 and rejects recursion and expanded lines that exceed the line buffer.
 Up to twelve text definitions of 47 characters each can be active.
 They share the name table with numeric definitions, which work in

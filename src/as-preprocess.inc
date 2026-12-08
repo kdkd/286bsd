@@ -1003,14 +1003,7 @@ asm_pp_value:
     clc
     ret
 .here:
-    cmp byte [U(asm_absolute_mode)], 0
-    jne .absolute
-    add ax, [U(asm_cursor)]
-    sub ax, [U(asm_output_base)]
-    clc
-    ret
-.absolute:
-    mov ax, [U(asm_absolute_cursor)]
+    mov ax, [U(asm_line_address)]
     clc
     ret
 

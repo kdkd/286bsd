@@ -4827,6 +4827,43 @@ async function checkAssemblerFunctions(serial) {
   console.log('Passed: single-argument assembler macros, grouped operands, and forward references match NASM.');
 }
 
+async function checkAssemblerOperands(serial) {
+  const clean = readFileSync(disk);
+  const sources = [
+    ['operands.s', [
+      'org 511', '%define BASE 16', 'start:', 'mov ax, BASE*2 + (3 << 2) - 2',
+      'jmp short finish+1', 'db 255', 'finish: inc ax', 'ret',
+      'dw 0, $, $-$$, finish-start', 'times 2 dw $', 'dw 128/(marker-start)',
+      'marker: dw -2+3*4, (3|8)^2, ~(0xffff^7)', 'jmp short $', '',
+    ].join('\n')],
+    ['operand-undefined.s', 'mov ax, absent+4\nret\n'],
+    ['operand-divzero.s', 'db 1\nmov ax, 1/(target-target)\ntarget: ret\n'],
+    ['operand-broken.s', 'jmp short start+\nstart: ret\n'],
+  ];
+  for (const [name, content] of sources) {
+    const path = join(scratch, name);
+    writeFileSync(path, content);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
+  }
+  const expected = join(scratch, 'operands.bin');
+  execFileSync('nasm', ['-f', 'bin', '-o', expected, join(scratch, 'operands.s')]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cd /spool', prompt);
+    await command('as -o operands operands.s', 'as: wrote operands');
+    await command('./operands', prompt);
+    await command('echo $?', '\r\n42\r\n');
+    for (const [name] of sources.slice(1)) {
+      await command('as -o operands ' + name, 'invalid instruction');
+      await command('echo $?', '\r\n1\r\n');
+    }
+    const image = await command('uuencode operands OPERANDS', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(image, 'OPERANDS').subarray(8), readFileSync(expected));
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: unparenthesized immediate and branch expressions and line-relative data match NASM.');
+}
+
 async function checkAssemblerStringLengths(serial) {
   const clean = readFileSync(disk);
   const sources = [
@@ -6019,6 +6056,7 @@ try {
     await checkAssemblerExpressionMacros(serial);
     await checkAssemblerAliases(serial);
     await checkAssemblerFunctions(serial);
+    await checkAssemblerOperands(serial);
     await checkAssemblerStringLengths(serial);
     await checkAssemblerRepeat(serial);
     await checkAssemblerMacros(serial);

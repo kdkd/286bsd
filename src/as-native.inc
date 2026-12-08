@@ -700,29 +700,18 @@ asm_native_org:
     clc
     ret
 
-; An operand may start with a parenthesized expression.
+; Evaluate immediate operands with the same precedence as EQU and %if.
 asm_native_value:
-    call skip_spaces
-    cmp byte [si], '('
-    jne .atom
     mov byte [U(asm_equ_expr)], 2
     mov word [U(asm_operand_kinds)], 0
-    call asm_pp_factor
+    call asm_pp_logic_or
     mov byte [U(asm_equ_expr)], 0
+    jc .done
     mov cx, [U(asm_operand_kinds)]
-    jmp .displacement
-.atom:
-    call asm_value_atom
-.displacement:
-    jc asm_invalid
-    push cx
-    call asm_value_displacement
-    pop cx
-    jc asm_invalid
     test ch, ch
-    jz .ready
+    jz .done
     xor ax, ax                  ; Defer byte range checks until resolution.
-.ready:
+.done:
     ret
 
 ; CL marks a label, and CH marks a reference deferred to the second pass.
@@ -791,31 +780,6 @@ asm_symbol_address:
     sub ax, [U(asm_output_base)]
     add ax, [U(asm_origin)]
 .done:
-    ret
-
-asm_value_displacement:
-    call skip_spaces
-    mov bl, [si]
-    cmp bl, '+'
-    je .parse_offset
-    cmp bl, '-'
-    je .parse_offset
-    clc
-    ret
-.parse_offset:
-    inc si
-    push ax
-    push bx
-    call asm_number
-    pop bx
-    pop dx
-    jc asm_invalid
-    cmp bl, '+'
-    je .sum
-    neg ax
-.sum:
-    add ax, dx
-    clc
     ret
 
 asm_native_mov:
@@ -944,7 +908,7 @@ asm_native_pair:
     cmp bp, 0x86
     je .bad_left
     call asm_immediate_qualifier
-    call asm_signed_value
+    call asm_native_value
     pop dx
     jc asm_invalid
     cmp dh, 2
@@ -1043,7 +1007,7 @@ asm_native_sized_left:
     jmp asm_native_memory_emit
 .literal:
     call asm_immediate_qualifier
-    call asm_signed_value
+    call asm_native_value
     jc .bad
     call asm_end_line
     jc .bad
@@ -1214,7 +1178,7 @@ asm_native_stack:
 .word_immediate:
     mov bp, 0x68               ; Keep forward symbol references the same size on both passes.
 .value:
-    call asm_signed_value
+    call asm_native_value
     jc asm_invalid
     call asm_end_line
     jc asm_invalid
@@ -1244,19 +1208,6 @@ asm_emit_group_operand:
     pop ax
     jc asm_invalid
     jmp asm_memory_displacement
-
-asm_signed_value:
-    call skip_spaces
-    cmp byte [si], '-'
-    jne asm_native_value
-    inc si
-    call asm_native_value
-    jc asm_invalid
-    cmp ax, 0x8000
-    ja asm_invalid
-    neg ax
-    clc
-    ret
 
 asm_signed_byte:
     cmp ax, 127
@@ -1707,19 +1658,18 @@ asm_native_condition:
 .opcode:
     add dl, 0x70
 asm_native_branch:
-    call skip_spaces
-    xor ax, ax
-    cmp byte [U(asm_pass)], 1
-    je asm_branch.emit
-    call asm_symbol
+    push dx
+    call asm_native_value
+    pop dx
     jc asm_invalid
-    mov ax, [di+ASM_SYMBOL_VALUE]
-    test byte [di+ASM_SYMBOL_TAG], ASM_SYMBOL_ABSOLUTE
+    call asm_end_line
+    jc asm_invalid
+    cmp byte [U(asm_pass)], 2
     je .relative
-    sub ax, [U(asm_origin)]
-    add ax, [U(asm_output_base)]
+    xor ax, ax
+    jmp asm_branch.emit
 .relative:
-    sub ax, [U(asm_cursor)]
+    sub ax, [U(asm_line_address)]
     sub ax, 2
     jmp asm_branch.emit
 
@@ -1980,7 +1930,7 @@ asm_native_imul:
     call asm_prefix
     mov bp, 0x69
 .literal:
-    call asm_signed_value
+    call asm_native_value
     jc .bad_immediate
     cmp bp, 0x6b
     jne .emit
@@ -2358,6 +2308,7 @@ asm_ea_mask db 0
 asm_ea_flags db 0
 asm_segment_names dw 'es','cs','ss','ds'
 asm_origin dw 0
+asm_line_address dw 0
 asm_origin_seen db 0
 asm_raw db 0
 asm_scope times ASM_SYMBOL_NAME_BYTES db 0

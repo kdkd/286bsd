@@ -175,6 +175,14 @@ assemble_source:
 %ifdef CF_COMMAND_OVERLAYS
     cmp word [U(asm_output_base)], U(asm_output)
     je .legacy_instruction
+    mov ax, [U(asm_absolute_cursor)]
+    cmp byte [U(asm_absolute_mode)], 0
+    jne .line_address
+    mov ax, [U(asm_cursor)]
+    sub ax, [U(asm_output_base)]
+    add ax, [U(asm_origin)]
+.line_address:
+    mov [U(asm_line_address)], ax
     push si
     call asm_native_instruction
     pop si
