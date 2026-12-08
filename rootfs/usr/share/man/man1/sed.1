@@ -4,6 +4,7 @@ sed 's/OLD/NEW/[g]' [FILE]
 sed -n 'N[,M]p' [FILE]
 sed -n '$p' [FILE]
 sed 'N[,M]d' [FILE]
+sed [-nE] '/PATTERN/[pd]' [FILE]
 
 Read FILE or standard input. The substitution form replaces a literal
 string once per line. Add g to replace every occurrence.
@@ -11,4 +12,11 @@ string once per line. Add g to replace every occurrence.
 On disk-loaded shells, -n with p prints the selected line or range
 of lines. Use $p for the last line. The d form omits the selected
 lines and prints the rest. Addresses are decimal and start at one.
-The numeric forms read lines of up to 5632 bytes.
+
+A regular expression between slashes also selects lines. Use -E for
+extended expressions. Basic expressions use \( and \) for groups.
+Escape a slash inside a pattern with \/. The p command writes selected
+lines, in addition to ordinary output unless -n is given. The d
+command suppresses selected lines.
+
+Addressed forms read lines of up to 5632 bytes.

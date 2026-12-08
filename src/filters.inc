@@ -467,13 +467,26 @@ sort_usage db "usage: sort [-nru] [FILE]",13,10,0
 cmd_sed:
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(sed_print_only)], 0
-    cmp word [si], '-n'
+    mov byte [U(sed_extended)], 0
+.option:
+    cmp byte [si], '-'
     jne .script
-    cmp byte [si+2], ' '
+    inc si
+.flag:
+    lodsb
+    cmp al, 'n'
+    je .quiet
+    cmp al, 'E'
     jne .usage
-    add si, 2
+    mov byte [U(sed_extended)], 1
+    jmp .more_options
+.quiet:
+    mov byte [U(sed_print_only)], 1
+.more_options:
+    cmp byte [si], ' '
+    ja .flag
     call skip_spaces
-    inc byte [U(sed_print_only)]
+    jmp .option
 .script:
     call shell_path_word
     jc .usage
@@ -483,6 +496,8 @@ cmd_sed:
     jne sed_addressed
     cmp word [si], 's/'
     jne sed_addressed
+    cmp byte [U(sed_extended)], 0
+    jne .usage
 %else
     cmp word [si], 0x2f73
     jne .usage
@@ -622,6 +637,8 @@ cmd_sed:
 
 %ifdef CF_COMMAND_OVERLAYS
 sed_addressed:
+    cmp byte [si], '/'
+    je sed_regexp_address
     cmp word [si], '$p'
     jne .numeric
     cmp byte [si+2], 0
@@ -654,10 +671,7 @@ sed_addressed:
     jne overlay_sed.usage
     mov word [U(sed_line_number)], 0
     mov word [U(filter_line_handler)], U(sed_addressed_line)
-    mov word [U(filter_line_limit_msg)], U(sed_line_limit)
-    mov si, [U(text_input_path)]
-    call disk_input_operand
-    jmp filter_read_lines
+    jmp sed_read_addressed_lines
 .address:
     call skip_spaces
     cmp word [si], '0x'
@@ -671,6 +685,16 @@ sed_addressed:
 .invalid:
     stc
     ret
+
+sed_read_addressed_lines:
+    mov word [U(filter_line_limit_msg)], U(sed_line_limit)
+    mov si, [U(text_input_path)]
+    call shell_path_operand
+    jc overlay_sed.usage
+    call disk_input_operand
+    jmp filter_read_lines
+
+%include "sed-regexp.inc"
 
 sed_addressed_line:
     inc word [U(sed_line_number)]
@@ -1131,6 +1155,7 @@ sort_limit db "sort: more than 96 input lines",13,10,0
 sed_usage db "usage: sed s/OLD/NEW/[g] [FILE]",13,10
 %ifdef CF_COMMAND_OVERLAYS
           db "       sed -n N[,M]p [FILE] or sed N[,M]d [FILE]",13,10
+          db "       sed [-nE] /PATTERN/[pd] [FILE]",13,10
 %endif
           db 0
 tr_usage db "usage: tr SET1 SET2 [FILE]",13,10,0

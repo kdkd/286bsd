@@ -1,4 +1,4 @@
-# 286BSD 3.72
+# 286BSD 3.73
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -399,7 +399,10 @@ Use `-F` for literal matching, `-x` to match a complete line, or
 patterns and filenames that contain spaces.
 `sed` supports `s/old/new/[g]`. On the disk-loaded shell, use
 `sed -n '2,5p'` to print lines 2 through 5 and `sed '2,5d'` to omit them.
-Use `sed -n '$p'` for the last line. `cut -c FIRST[-LAST]`
+Use `sed -n '$p'` for the last line. Regular expression addresses work
+with both `p` and `d`. For example, `sed -n '/^root:/p' /etc/passwd`
+prints matching account lines. Use `-E` for extended expression syntax.
+`cut -c FIRST[-LAST]`
 accepts column numbers through 65,535. Use `cut -d ':' -f 2-3` to select
 fields separated by colons. Field mode uses tabs by default and accepts
 `-s` to skip lines without a delimiter.

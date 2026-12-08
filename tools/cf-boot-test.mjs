@@ -1836,6 +1836,9 @@ async function checkSedAddresses(serial) {
   const longLine = 'x'.repeat(730) + '\n';
   writeFileSync(source, 'first\r\n' + longLine + 'third\r\nlast\r\n');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'sed-lines', source]);
+  const patternLines = ['(root)', 'rootroot', 'usr/share', 'side', 'path+file'];
+  writeFileSync(source, patternLines.join('\r\n') + '\r\n');
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'sed pattern', source]);
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     await command("echo 'a test' | sed 's/a test/a result/'", '\r\na result\r\n');
@@ -1843,6 +1846,14 @@ async function checkSedAddresses(serial) {
       ["-n '2,3p' < /spool/sed-lines", longLine + 'third\r\n'],
       ["'2,3d' /spool/sed-lines", 'first\r\nlast\r\n'],
       ["-n '$p' /spool/sed-lines", 'last\r\n'],
+      ["-n '/^xx*$/p' < /spool/sed-lines", longLine],
+      ["-n '/^(root)$/p' \"/spool/sed pattern\"", '(root)\r\n'],
+      [String.raw`-n '/^\(root\)*$/p' "/spool/sed pattern"`, 'rootroot\r\n'],
+      [String.raw`'/^usr\/share$/d' "/spool/sed pattern"`,
+        '(root)\r\nrootroot\r\nside\r\npath+file\r\n'],
+      ["-nE '/^(rootroot|side)$/p' \"/spool/sed pattern\"", 'rootroot\r\nside\r\n'],
+      ["'/^side$/p' \"/spool/sed pattern\"",
+        '(root)\r\nrootroot\r\nusr/share\r\nside\r\nside\r\npath+file\r\n'],
     ]) {
       await command(`sed ${args} > /spool/sed-out`, prompt);
       await command('echo $?', '\r\n0\r\n');
@@ -1853,10 +1864,13 @@ async function checkSedAddresses(serial) {
     await command('echo $?', '\r\n1\r\n');
     await command("sed '5,2d' /spool/sed-lines", 'usage: sed');
     await command('echo $?', '\r\n1\r\n');
+    await command("sed -n '/[/p' /spool/sed-lines", 'sed: invalid regular expression address');
+    await command('echo $?', '\r\n1\r\n');
     await command('man 1 sed', 'SED(1)');
   });
   writeFileSync(disk, clean);
   console.log('Passed: sed prints or deletes addressed CF lines across sectors and accepts quoted substitutions.');
+  console.log('Passed: sed regular expression addresses select or delete lines across sectors, with quoted paths and basic or extended matching.');
 }
 
 async function checkStringMacros(serial) {
