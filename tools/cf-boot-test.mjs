@@ -3710,9 +3710,16 @@ async function checkArMembers(serial) {
   const cross = Buffer.concat([magic, member('first.o/', Buffer.alloc(440)),
     member('#1/' + longName.length, Buffer.concat([longName, big])),
     member('last.o/', short)]);
+  const gnuName = 's'.repeat(61) + '.o';
+  const gnuFirst = name + '/\n';
+  const gnuTable = member('//', Buffer.from(gnuFirst + gnuName + '/\n'));
+  const gnu = Buffer.concat([magic, member('/SYM64/', Buffer.alloc(8)), gnuTable,
+    member('/0', short), member('/' + gnuFirst.length, long)]);
+  const badOffset = Buffer.concat([magic, gnuTable, member('/1', short)]);
   for (const [file, content] of [['native archive.a', valid], ['ar-empty.a', magic],
     ['ar-short.a', valid.subarray(0, valid.length - 1)], ['ar-over.a', overflow],
-    ['ar-cross.a', cross], ['ar-pad.a', cross.subarray(0, cross.length - 1)]]) {
+    ['ar-cross.a', cross], ['ar-pad.a', cross.subarray(0, cross.length - 1)],
+    ['ar-gnu.a', gnu], ['ar-offset.a', badOffset]]) {
     const path = join(scratch, file);
     writeFileSync(path, content);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, file, path]);
@@ -3738,13 +3745,16 @@ async function checkArMembers(serial) {
     const multiblock = createHash('md5').update(big).digest('hex');
     await command(`ar p /spool/ar-cross.a "${name}" | md5`, `\r\n${multiblock}\r\n`);
     await command(`cat /spool/ar-cross.a | ar p - "${name}" | md5`, `\r\n${multiblock}\r\n`);
-    for (const bad of ['ar-short.a', 'ar-over.a', 'ar-pad.a']) {
+    await command('ar t /spool/ar-gnu.a', `\r\n${name}\r\n${gnuName}\r\n`);
+    const gnuDigest = createHash('md5').update(long).digest('hex');
+    await command(`ar p /spool/ar-gnu.a ${gnuName} | md5`, `\r\n${gnuDigest}\r\n`);
+    for (const bad of ['ar-short.a', 'ar-over.a', 'ar-pad.a', 'ar-offset.a']) {
       await command(`ar t /spool/${bad}`, 'ar: incomplete or invalid archive');
       await command('echo $?', '\r\n1\r\n');
     }
   });
   writeFileSync(disk, clean);
-  console.log('Passed: ar streams CF archives and pipes, preserves binary members across sectors, and detects truncation and size overflow.');
+  console.log('Passed: ar streams BSD and GNU archives, preserves binary members, and rejects truncation, size overflow, and bad name offsets.');
 }
 
 async function checkAssemblerWideData(serial) {

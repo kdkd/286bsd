@@ -466,8 +466,9 @@ regular member to standard output. Use `-` for standard input. For binary
 members, redirect the output to a spool file.
 `ar t ARCHIVE` lists library members from CF, including archives on `/dos`.
 `ar p ARCHIVE MEMBER > FILE` copies one member's exact bytes. Omit MEMBER
-to copy every member in archive order. The reader accepts short names and
-BSD extended names. [FreeBSD 2.2.6 ar(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.6-RELEASE&query=ar&sektion=1)
+to copy every member in archive order. The reader accepts short names,
+BSD extended names, and GNU archives with name tables up to 5572 bytes.
+[FreeBSD 2.2.6 ar(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.6-RELEASE&query=ar&sektion=1)
 
 Use `pax -w FILE [FILE ...] > /spool/backup.tar` to write a USTAR archive
 of regular files up to 32,767 bytes each and recursively include directory

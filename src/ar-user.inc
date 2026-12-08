@@ -1,5 +1,7 @@
 ; Reuse compiler source scratch without changing the resident a.out.
 ar_header equ U(cc_source)
+ar_table equ ar_header+60
+%define AR_TABLE_MAX (CC_SOURCE_MAX+1-60)
 
 overlay_ar:
     cmp byte [si], '-'
@@ -51,6 +53,7 @@ overlay_ar:
     jc .missing_archive
     mov word [U(stream_read)], U(ar_eof)
 .start:
+    mov word [U(ar_table_size)], 0
     mov [U(ar_buffer)], si
     mov [U(ar_available)], cx
     xor dx, dx
@@ -90,12 +93,6 @@ overlay_ar:
     mov di, [U(ar_request)]
     cmp byte [si], 0
     je .body
-    cmp byte [si], '/'
-    jne .check_symbols
-    cmp byte [si+1], 0
-    je .body
-    jmp .invalid
-.check_symbols:
     mov bx, U(ar_symbols)
     call asm_prefix
     jc .named
@@ -169,6 +166,8 @@ overlay_ar:
 ar_member_name:
     mov si, ar_header
     mov di, U(man_path)
+    cmp byte [si], '/'
+    je ar_slash_name
     cmp word [si], '#1'
     jne .short
     cmp byte [si+2], '/'
@@ -211,6 +210,66 @@ ar_member_name:
 .bad:
     stc
     ret
+
+; GNU archive headers use / for symbols, // for the name table and /N
+; for references to an entry that starts at byte N of that table.
+ar_slash_name:
+    inc si
+    cmp byte [si], ' '
+    je .metadata
+    cmp word [si], '/ '
+    je .table
+    mov bx, U(ar_symbols64)
+    call asm_prefix
+    jnc .metadata
+    mov cx, 15
+    call ar_decimal_field
+    jc ar_member_name.done
+    test dx, dx
+    jnz ar_member_name.bad
+    mov cx, [U(ar_table_size)]
+    sub cx, ax
+    jbe ar_member_name.bad
+    mov si, ar_table
+    add si, ax
+    test ax, ax
+    jz .copy
+    cmp byte [si-1], 10
+    jne ar_member_name.bad
+.copy:
+    lodsb
+    cmp al, 10
+    je .end
+    test al, al
+    jz ar_member_name.bad
+    cmp di, U(man_path)+FILE_NAME
+    jae ar_member_name.bad
+    stosb
+    loop .copy
+    jmp ar_member_name.bad
+.end:
+    cmp di, U(man_path)+2
+    jb ar_member_name.bad
+    dec di
+    cmp byte [di], '/'
+    jne ar_member_name.bad
+    jmp ar_member_name.finish
+.table:
+    mov dx, [U(ar_member_size)+2]
+    test dx, dx
+    jnz ar_member_name.bad
+    mov ax, [U(ar_member_size)]
+    cmp ax, AR_TABLE_MAX
+    ja ar_member_name.bad
+    mov [U(ar_table_size)], ax
+    mov di, ar_table
+    call ar_consume
+    jc ar_member_name.done
+    xor ax, ax
+    mov [U(ar_member_size)], ax
+    mov di, U(man_path)
+.metadata:
+    jmp ar_member_name.finish
 
 ; Consume DX:AX archive bytes, into DI, to stdout (-1) or discarded (0).
 ar_consume:
@@ -330,9 +389,11 @@ ar_available dw 0
 ar_buffer dw 0
 ar_pending dd 0
 ar_member_size dd 0
+ar_table_size dw 0
 ar_ten dw 10
 ar_usage db "usage: ar [t | p] ARCHIVE [MEMBER]",13,10,0
 ar_magic db "!<arch>",10
 ar_symbols db "__.SYMDEF",0
+ar_symbols64 db "SYM64/ ",0
 ar_missing db "ar: member not found",13,10,0
 ar_invalid db "ar: incomplete or invalid archive",13,10,0

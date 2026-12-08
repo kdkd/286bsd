@@ -13,9 +13,10 @@ DESCRIPTION
      selects the first matching name. Without it, ar processes every
      member in archive order.
 
-     Short names and BSD extended names are accepted. Symbol indexes
-     are skipped. Archive can be a file on CF or - for redirected or
-     piped input. The operation letter may be prefixed with a hyphen.
+     Short names, BSD extended names and GNU long-name tables up to
+     5572 bytes are accepted. Symbol indexes are skipped. Archive can
+     be a file on CF or - for redirected or piped input. The operation
+     letter may be prefixed with a hyphen.
 
      The exit status is zero on success and one if the archive could
      not be read or the requested member was absent.
