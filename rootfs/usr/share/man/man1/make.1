@@ -4,7 +4,7 @@ NAME
     make - build targets from a Makefile
 
 SYNOPSIS
-    make [-ns] [-C DIR] [-f FILE] [NAME=VALUE ...] [TARGET]
+    make [-ns] [-C DIR] [-f FILE] [NAME=VALUE ...] [TARGET ...]
 
 Quote DIR or FILE when its path contains spaces.
 
@@ -21,7 +21,8 @@ DESCRIPTION
     newer than every prerequisite with a date on /spool or /dos.
     List rules after .PHONY: to make them run regardless of file dates.
     Use .include "FILE" to read a fragment from the including file's
-    directory. Absolute paths also work.
+    directory. Absolute paths also work. Use .sinclude "FILE" or
+    -include FILE for one optional fragment that may be absent.
 
     CC defaults to cc. $(NAME) and ${NAME} expand recipe variables.
     make imports exported shell variables. A Makefile assignment

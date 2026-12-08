@@ -2511,6 +2511,13 @@ async function checkMakeIncludes(serial) {
       '.include "/spool/mk-recipe"'],
     ['mk-flags', '  .include "../defaults.mk"\r\nVALUE=-DMAKE_TEST=73'],
     ['mk-defaults', 'EXTRA=-D SECOND_FLAG'],
+    ['mk-opt', [
+      ...Array.from({ length: 9 }, (_, index) => '.sinclude "missing-' + index + '.mk"'),
+      '-include absent.d', '-include mk-defaults',
+      'optional:', '\t@echo optional $(EXTRA)', '',
+    ].join('\n')],
+    ['mk-opt-cycle', '.sinclude "mk-opt-cycle"\n'],
+    ['mk-opt-bad', '-include "unavailable.mk" unexpected\n'],
     ['mk-recipe', '.PHONY: /spool/from-fragments\n/spool/from-fragments: /spool/mk-fragment.c\n' +
       '\t@$(CC) $(VALUE) $(EXTRA) -o ${.TARGET} $<'],
     ['mk-fragment.c', 'int main(void){return MAKE_TEST + SECOND_FLAG;}\n'],
@@ -2544,7 +2551,8 @@ async function checkMakeIncludes(serial) {
     await command('make -f /spool/mk-cli-limit VALUE=overflow', 'make: missing or invalid build rule');
     await command('echo $?', '\r\n1\r\n');
     await command('make -f /spool/mk-cli-limit', '\r\nmanifest at limit\r\n');
-    for (const name of ['mk-missing', 'mk-cycle', 'mk-long', 'mk-over-limit']) {
+    await command('make -f /spool/mk-opt', '\r\noptional -D SECOND_FLAG\r\n');
+    for (const name of ['mk-missing', 'mk-cycle', 'mk-long', 'mk-over-limit', 'mk-opt-cycle', 'mk-opt-bad']) {
       await command('make -f /spool/' + name, 'make: missing or invalid build rule');
       await command('echo $?', '\r\n1\r\n');
     }
@@ -2553,6 +2561,7 @@ async function checkMakeIncludes(serial) {
   });
   writeFileSync(disk, clean);
   console.log('Passed: make reads nested fragments, accepts a 1,271-byte manifest, and rejects missing, cyclic, or oversized inputs.');
+  console.log('Passed: optional make fragments skip missing files and retain errors for invalid syntax and include cycles.');
 }
 
 async function checkCaseScripts(serial) {

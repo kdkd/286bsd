@@ -284,9 +284,19 @@ make_manifest_line:
     jmp .leading
 .directive:
     mov dx, bx
+    mov byte [U(make_optional_include)], 0
     mov bx, U(make_include_token)
     call asm_prefix
+    jnc .token
+    inc byte [U(make_optional_include)]
+    mov bx, U(make_sinclude_token)
+    call asm_prefix
+    jnc .token
+    inc byte [U(make_optional_include)]
+    mov bx, U(make_dash_include_token)
+    call asm_prefix
     jc .ordinary
+.token:
     cmp byte [si], ' '
     ja .ordinary
     sub dx, si
@@ -300,7 +310,10 @@ make_manifest_line:
     mov si, U(make_include_line)
     call skip_spaces
     cmp byte [si], '"'
+    je .path
+    cmp byte [U(make_optional_include)], 2
     jne .bad
+.path:
     call shell_path_word
     jc .bad
     cmp byte [si], 0
@@ -308,14 +321,9 @@ make_manifest_line:
     cmp byte [si], '#'
     jne .bad
 .include:
-    cmp byte [U(make_includes)], MAKE_INCLUDE_COUNT
-    jae .bad
-    cmp bp, U(cc_source)+MAKE_INCLUDE_DEPTH*MAKE_SOURCE_FRAME
-    jae .bad
-    inc byte [U(make_includes)]
     mov si, dx
     cmp byte [si], '/'
-    je .read
+    je .check_file
     mov di, U(make_include_path)
     lea si, [bp+MAKE_SOURCE_BYTES]
     call copy_string
@@ -329,7 +337,21 @@ make_manifest_line:
     test al, al
     jnz .join
     mov si, U(make_include_path)
+.check_file:
+    cmp byte [U(make_optional_include)], 0
+    je .read
+    push bp
+    push si
+    call file_kind
+    pop si
+    pop bp
+    jc .done
 .read:
+    cmp byte [U(make_includes)], MAKE_INCLUDE_COUNT
+    jae .bad
+    cmp bp, U(cc_source)+MAKE_INCLUDE_DEPTH*MAKE_SOURCE_FRAME
+    jae .bad
+    inc byte [U(make_includes)]
     push bp
     add bp, MAKE_SOURCE_FRAME
     call make_read_manifest
@@ -361,6 +383,9 @@ make_manifest_line:
     ret
 
 make_include_token db ".include",0
+make_sinclude_token db ".sinclude",0
+make_dash_include_token db "-include",0
 make_include_newline db 10
 make_output_end dw 0
 make_includes db 0
+make_optional_include db 0
