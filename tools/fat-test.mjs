@@ -366,6 +366,8 @@ try {
       }
       if (split) {
         await checkDirectoryEntries(command);
+        await command('test -r /dos/BIG.BIN && test ! -w /dos/BIG.BIN && test ! -w /dos && echo read-only',
+          '\r\nread-only\r\n');
         const found = await command(list + ' /dos/LONG', '\r\n' + longName + '\r\n');
         assert.ok(found.includes('\r\nDAMAGE~1.TXT\r\n') && found.includes('\r\nConference Archive\r\n'), found);
         assert.ok(!found.includes(damagedName), found);

@@ -79,6 +79,8 @@ test_unary:
     je .exists
     cmp al, 'r'
     je .exists
+    cmp al, 'w'
+    je .writable
     cmp al, 'f'
     je .regular
     cmp al, 'c'
@@ -112,6 +114,29 @@ test_unary:
     call file_kind
     jc test_no
     jmp test_yes
+.writable:
+    call resolve_path
+    jc test_no
+    call lookup_ram
+    jnc test_yes
+    call spool_stat
+    jnc test_yes
+    mov di, U(tmp_dir)
+    call same
+    je test_yes
+    push si
+    call identity
+    mov di, [di+2]
+    pop si
+    call same
+    je test_yes
+    mov di, U(null_path)
+    call same
+    je test_yes
+    mov di, U(test_tty_path)
+    call same
+    je test_yes
+    jmp test_no
 .regular:
     call file_kind
     jc test_no
@@ -250,6 +275,7 @@ test_invalid:
 test_numbers dw 'eq', 'ne', 'lt', 'le', 'gt', 'ge'
 test_relations db 6, 4, 3, 1, 5, 2
 test_usage db "test: invalid expression",13,10,0
+test_tty_path db "/dev/tty",0
 test_bracket db 0
 test_negate db 0
 test_end dw 0
