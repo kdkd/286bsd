@@ -181,7 +181,7 @@ overlay_set:
 
 shift_usage db "usage: shift [COUNT]",13,10,0
 shift_range db "shift: too many arguments to remove",13,10,0
-set_usage db "usage in a script: set -- [ARG ...] | set [-+]ex",13,10,0
+set_usage db "usage in a script: set -- [ARG ...] | set [-+]eux",13,10,0
 script_shell_name db "sh",0
 script_arg_error db "sh: invalid arguments or more than nine script arguments",13,10,0
 script_arg_space db "sh: script arguments exceed available variable space",13,10,0

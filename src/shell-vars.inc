@@ -127,7 +127,8 @@ shell_expand_text:
     push si
     push di
     push dx
-    call shell_param_value
+    call shell_checked_value
+    jc .parameter_error
     jmp .copy
 .modifier:
     cmp bh, 2
@@ -139,7 +140,8 @@ shell_expand_text:
     push si
     push di
     push dx
-    call shell_param_value
+    call shell_checked_value
+    jc .parameter_error
     mov cx, si
 .length_byte:
     lodsb
@@ -175,8 +177,11 @@ shell_expand_text:
     mov si, U(empty_string)
     mov ax, [U(last_background_pid)]
     test ax, ax
-    jz .copy
-    jmp .count_value
+    jnz .count_value
+    mov word [U(var_name)], '!'
+    call shell_check_nounset
+    jc .parameter_error
+    jmp .copy
 .arg_count:
     xor ax, ax
     cmp word [U(script_arg_bytes)], 0
@@ -216,11 +221,18 @@ shell_expand_text:
     call shell_number_value.digits
     jmp .copy
 .arithmetic_bad:
+    cmp byte [U(var_error_reported)], 0
+    jne .bad
     mov byte [U(var_error_reported)], 1
     say shell_arithmetic_message
 .bad:
     stc
     ret
+.parameter_error:
+    pop dx
+    pop di
+    pop si
+    jmp .bad
 
 ; Quote each positional argument, including empty words. There is no
 ; output for an empty list, so it cannot create a spurious argument.
@@ -522,6 +534,23 @@ shell_param_value:
 .empty:
     mov si, U(empty_string)
     ret
+
+shell_checked_value:
+    call shell_param_value
+shell_check_nounset:
+    cmp si, U(empty_string)
+    jne .ready
+    test byte [U(script_options)], SCRIPT_NOUNSET
+    jz .ready
+    cmp byte [U(script_active)], 0
+    je .ready
+    mov si, U(var_name)
+    mov bx, U(shell_unset_message)
+    jmp shell_report_parameter
+.ready:
+    clc
+    ret
+shell_unset_message db "parameter is unset",0
 
 shell_system_var:
     mov si, U(var_name)

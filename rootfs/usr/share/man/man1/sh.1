@@ -18,8 +18,8 @@ Run sh FILE [ARGS] or use #!/bin/sh. Scripts have $0 to $9, $#, and
 "$@". Use shift [N], set -- [ARGS], and exit STATUS.
 Use if, elif, then, else, and fi.
 sh -c 'CMD' takes a name and arguments. sh -x traces to stderr.
-sh -e stops on failure except in tests. In scripts, set -e and set -x
-enable those modes, and set +e and set +x disable them.
+sh -e stops on untested failures. sh -u requires set parameters.
+Use set -e, -u, or -x in scripts. Use + to disable.
 Use cat <<'EOF' for a literal here-document ending at EOF.
 
 Use case WORD in, pattern) CMD ;;, and esac, with *, ?, [SET], and |

@@ -3095,6 +3095,38 @@ async function checkScriptErrexit(serial) {
   console.log('Passed: sh -e stops after failed commands and substitutions while allowing tested statuses in lists, if, and loops.');
 }
 
+async function checkScriptNounset(serial) {
+  const clean = readFileSync(disk);
+  const path = join(scratch, 'nounset.sh');
+  writeFileSync(path, [
+    'set -u', 'EMPTY=', 'NAME=alpha', 'echo "[$EMPTY] [$NAME] argc=$#"',
+    'echo "${UNSET_NAME-fallback}"', 'echo "count=${#NAME} prefix=${NAME%ha}"',
+    'echo "calc=$((NAME_NUM+1))"', 'echo skipped',
+  ].join('\n') + '\n');
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'nounset.sh', path]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    const file = await command('sh /spool/nounset.sh', 'sh: NAME_NUM: parameter is unset');
+    assert.match(file, /\r\n\[\] \[alpha\] argc=0\r\nfallback\r\ncount=5 prefix=alp\r\n/);
+    assert.doesNotMatch(file, /skipped|invalid arithmetic expansion/);
+    await command('echo $?', '\r\n2\r\n');
+    for (const [expression, name] of [
+      ['$UNSET_NAME', 'UNSET_NAME'], ['${UNSET_NAME}', 'UNSET_NAME'], ['${#UNSET_NAME}', 'UNSET_NAME'],
+      ['${UNSET_NAME%a}', 'UNSET_NAME'], ['${UNSET_NAME:-$OTHER}', 'OTHER'], ['$1', '1'], ['$!', '!'],
+    ]) {
+      const failed = await command("sh -uc 'echo " + expression + " ; echo skipped'",
+        'sh: ' + name + ': parameter is unset');
+      assert.doesNotMatch(failed, /\r\nskipped\r\n/);
+      await command('echo $?', '\r\n2\r\n');
+    }
+    await command("sh -uc 'set +u ; echo gone=[$UNSET_NAME]'", '\r\ngone=[]\r\n');
+    await command("sh -uc 'echo $1' sh ok", '\r\nok\r\n');
+    await command('echo interactive=[$UNSET_NAME]', '\r\ninteractive=[]\r\n');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: sh nounset checks undefined names, arguments and arithmetic while respecting defaults, empty values and set +u.');
+}
+
 async function checkRawAssembler(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'rawdata.s');
@@ -4793,6 +4825,7 @@ try {
     await checkScriptTrace(serial);
     await checkRequiredParameters(serial);
     await checkScriptErrexit(serial);
+    await checkScriptNounset(serial);
     await checkWideAssembler(serial);
     await checkRawAssembler(serial);
     await checkAssemblerWideData(serial);

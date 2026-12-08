@@ -33,13 +33,15 @@ shell_trim_pattern:
     push ax
     push bx
     push si
-    call shell_param_value
+    call shell_checked_value
+    jc .parameter_error
     mov bp, [U(shell_operand_slot)]
     mov di, bp
     call copy_string
     pop bx
     pop si
     call shell_expand_operand
+.expanded:
     pop ax
     pop dx
     pop di
@@ -66,6 +68,10 @@ shell_trim_pattern:
 .overflow:
     stc
     ret
+.parameter_error:
+    pop bx
+    pop si
+    jmp .expanded
 
 ; Expand the word between SI and the closing brace at BX into this slot.
 ; Nested modifiers use the next slot and restore the caller's output bound.
@@ -151,26 +157,37 @@ shell_required_parameter:
     mov di, U(var_value)
     call shell_decode_text
     jc .restore
+    mov si, bp
+    mov bx, U(var_value)
+    cmp byte [bx], 0
+    jne .report
+    mov bx, U(shell_required_message)
+.report:
+    call shell_report_parameter
+.restore:
+    pop bx
+.failed:
+    stc
+    ret
+
+; SI names the parameter and BX points to the diagnostic.
+shell_report_parameter:
+    push bx
+    push si
     mov di, U(shell_error_prefix)
     call shell_error_string
-    mov di, bp
+    pop di
     call shell_error_string
     mov di, U(shell_error_separator)
     call shell_error_string
-    mov di, U(var_value)
-    cmp byte [di], 0
-    jne .message
-    mov di, U(shell_required_message)
-.message:
+    pop di
     call shell_error_string
     mov di, U(newline)
     call shell_error_string
     mov byte [U(var_error_reported)], 1
     cmp byte [U(script_active)], 0
-    je .restore
+    je .failed
     mov byte [U(script_stop)], 1
-.restore:
-    pop bx
 .failed:
     stc
     ret

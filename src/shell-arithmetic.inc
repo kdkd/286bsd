@@ -168,7 +168,8 @@ shell_arithmetic_unary:
     call shell_name
     jc .done
     push si
-    call shell_param_value
+    call shell_checked_value
+    jc .variable_done
     xor ax, ax
     cmp byte [si], 0
     je .variable_done

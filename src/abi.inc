@@ -1,4 +1,4 @@
-%define BSD_RELEASE "4.03"
+%define BSD_RELEASE "4.04"
 
 %define SYS_WRITE  0
 %define SYS_READ   1
@@ -73,6 +73,7 @@
 %ifdef CF_COMMAND_OVERLAYS
     %define SCRIPT_XTRACE 1
     %define SCRIPT_ERREXIT 2
+    %define SCRIPT_NOUNSET 4
     %define SHELL_VAR_BYTES 352
     %define WORKER_ENV_BYTES 512
     %define WORKER_BYTES 7168
