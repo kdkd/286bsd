@@ -8,6 +8,8 @@
 %define LS_SIZE 128
 %define LS_FULL_TIME 1
 %define LS_NO_SORT 2
+%define LS_RECURSIVE 4
+%define LS_DEPTH_LIMIT 16
 %define LSE_LOW 2
 %define LSE_HIGH 4
 %define LSE_KIND 6
@@ -32,6 +34,9 @@ cmd_ls:
     mov [U(ls_flags)], bl
     mov byte [U(ls_extended_flags)], 0
     mov byte [U(ls_directory_only)], 0
+    mov word [U(ls_arena_base)], U(cc_source)
+    mov byte [U(ls_depth)], 0
+    mov byte [U(ls_result)], 0
 .operand:
     cmp byte [si], '-'
     jne .path
@@ -109,9 +114,14 @@ cmd_ls:
     jmp .flag
 .no_sort:
     cmp al, 'f'
-    jne ls_bad_usage
+    jne .recursive
     or byte [U(ls_extended_flags)], LS_NO_SORT
     or byte [U(ls_flags)], LS_ALL | LS_DOTS
+    jmp .flag
+.recursive:
+    cmp al, 'R'
+    jne ls_bad_usage
+    or byte [U(ls_extended_flags)], LS_RECURSIVE
     jmp .flag
 .next_operand:
     test al, al
@@ -161,7 +171,6 @@ ls_bad_usage:
 
 ; Collect metadata for each operand with directory traversal disabled.
 ls_batch:
-    mov byte [U(ls_result)], 0
     call ls_reset
     mov al, 1
     xchg al, [U(ls_directory_only)]
@@ -203,10 +212,10 @@ ls_batch:
     say newline
     mov si, U(ls_directories)
 .directory:
-    call print
-    push si
-    say ls_heading
-    pop si
+    test byte [U(ls_extended_flags)], LS_RECURSIVE
+    jnz .list_directory
+    call ls_print_heading
+.list_directory:
     push si
     call ls_single
     test ax, ax
@@ -267,12 +276,25 @@ ls_collect_operand:
     ret
 
 ls_single:
+    call ls_tree
+    test ax, ax
+    jnz .done
+    mov al, [U(ls_result)]
+.done:
+    ret
+
+ls_tree:
     mov [U(ls_operand)], si
     call ls_reset
     mov word [U(listing_consumer)], U(ls_collect)
     call ls_scan
     test ax, ax
     jnz ls_path_error
+    call ls_recursive_enabled
+    jz .dots
+    mov si, [U(ls_operand)]
+    call ls_print_heading
+.dots:
     mov bx, U(ls_collect)
     test byte [U(ls_extended_flags)], LS_NO_SORT
     jz .sorted_dots
@@ -289,7 +311,12 @@ ls_single:
     call ls_dot_entries
 .collected:
     cmp byte [U(ls_overflow)], 0
-    je ls_emit
+    jne .stream
+    call ls_emit
+    call ls_recursive_enabled
+    jz ok
+    jmp ls_children
+.stream:
     mov bx, U(ls_stream)
     call ls_dot_entries
     mov word [U(listing_consumer)], U(ls_stream)
@@ -297,6 +324,111 @@ ls_single:
     call ls_scan
     test ax, ax
     jnz ls_path_error
+    call ls_recursive_enabled
+    jz ok
+    mov si, U(ls_entries_limit)
+    jmp ls_walk_error
+
+ls_recursive_enabled:
+    cmp byte [U(ls_is_directory)], 0
+    je .done
+    cmp byte [U(ls_directory_only)], 0
+    jne .disabled
+    test byte [U(ls_extended_flags)], LS_RECURSIVE
+.done:
+    ret
+.disabled:
+    xor ax, ax
+    ret
+
+ls_print_heading:
+    push si
+    call ls_default_operand
+    call print
+    say ls_heading
+    pop si
+    ret
+
+ls_default_operand:
+    cmp byte [si], 0
+    jne .done
+    mov si, U(ls_dots)+1
+.done:
+    ret
+
+; Preserve the parent's records while each child uses the rest of the arena.
+ls_children:
+    mov si, [U(ls_operand)]
+    call ls_default_operand
+    call ls_name_length
+    cmp ax, FILE_NAME
+    jb .prefix
+    mov si, U(path_buf)
+.prefix:
+    mov di, U(ls_recursive_path)
+    call copy_string
+    dec di
+    cmp byte [di-1], '/'
+    je .list
+    mov al, '/'
+    stosb
+.list:
+    push word [U(ls_arena_base)]
+    mov bp, [U(ls_end)]
+    mov bx, [U(ls_head)]
+.next:
+    test bx, bx
+    jz .done
+    cmp byte [bx+LSE_KIND], FS_DIR
+    jne .advance
+    lea si, [bx+LSE_NAME]
+    cmp byte [si], '.'
+    jne .length
+    cmp byte [si+1], 0
+    je .advance
+    cmp word [si+1], '.'
+    je .advance
+.length:
+    call ls_name_length
+    add ax, di
+    cmp ax, U(ls_recursive_path)+FILE_NAME
+    jae .limit
+    cmp byte [U(ls_depth)], LS_DEPTH_LIMIT
+    jae .limit
+    push bx
+    push di
+    push bp
+    call copy_string
+    say newline
+    mov si, U(ls_recursive_path)
+    mov [U(ls_arena_base)], bp
+    inc byte [U(ls_depth)]
+    call ls_tree
+    dec byte [U(ls_depth)]
+    test ax, ax
+    jz .listed
+    mov [U(ls_result)], al
+.listed:
+    pop bp
+    pop di
+    pop bx
+.advance:
+    mov bx, [bx]
+    jmp .next
+.limit:
+    push bx
+    mov si, U(ls_path_limit)
+    call ls_walk_error
+    pop bx
+    jmp .advance
+.done:
+    pop word [U(ls_arena_base)]
+    jmp ok
+
+ls_walk_error:
+    call ls_print_error
+    mov byte [U(ls_result)], 1
+    mov ax, 1
     ret
 
 ls_reset:
@@ -304,7 +436,8 @@ ls_reset:
     mov word [U(ls_tail)], U(ls_head)
     mov word [U(ls_count)], 0
     mov word [U(ls_width)], 0
-    mov word [U(ls_end)], U(cc_source)
+    mov ax, [U(ls_arena_base)]
+    mov [U(ls_end)], ax
     mov byte [U(ls_overflow)], 0
     ret
 
@@ -700,6 +833,8 @@ ls_flags db 0
 ls_extended_flags db 0
 ls_overflow db 0
 ls_result db 0
+ls_depth db 0
+ls_arena_base dw 0
 ls_operand dw 0
 ls_head dw 0
 ls_tail dw 0
@@ -708,10 +843,13 @@ ls_count dw 0
 ls_width dw 0
 ls_rows dw 0
 ls_dots db "..",0
-ls_usage db "usage: ls [-1ACFSTadflrt] [PATH ...]",13,10,0
+ls_usage db "usage: ls [-1ACFRSTadflrt] [PATH ...]",13,10,0
 ls_heading db ":",13,10,0
 ls_error_prefix db "ls: ",0
 ls_error_message db ": No such file or directory",13,10,0
+ls_path_limit db "ls: recursive path or depth limit",13,10,0
+ls_entries_limit db "ls: recursive listing exceeds available space",13,10,0
 
 ; fat_dir_step uses the first 13 bytes of sort_table.
 ls_directories equ sort_table+16
+ls_recursive_path equ file_target_path

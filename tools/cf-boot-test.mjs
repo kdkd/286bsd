@@ -915,13 +915,30 @@ async function checkLsOptions(command) {
   assert.ok(missing.includes('\r\n' + dir + '/zeta\r\n'), missing);
   await command('echo $?', '\r\n1\r\n');
   await command('ls -1 ' + dir + '/missing ' + dir + '/zeta 2>/dev/null', '\r\n' + dir + '/zeta\r\n');
-  for (const name of ['zeta', '.hidden', 'middle', 'space name', 'dir B/gamma']) {
+  await command('mkdir ' + dir + '/alpha/deep', prompt);
+  await command('mkdir ' + dir + '/alpha/next', prompt);
+  await command('write ' + dir + '/alpha/deep/leaf nested', prompt);
+  await command('ls -1aR "' + dir + '/dir B" ' + dir + '/alpha',
+    '\r\n' + dir + '/alpha:\r\n.\r\n..\r\ndeep\r\nnext\r\n\r\n' +
+    dir + '/alpha/deep:\r\n.\r\n..\r\nleaf\r\n\r\n' +
+    dir + '/alpha/next:\r\n.\r\n..\r\n\r\n' + dir + '/dir B:\r\n.\r\n..\r\ngamma\r\n');
+  await command('ls -1RdF ' + dir + '/alpha', '\r\n' + dir + '/alpha/\r\n');
+  for (const name of ['zeta', '.hidden', 'middle', 'space name', 'dir B/gamma', 'alpha/deep/leaf']) {
     await command('rm "' + dir + '/' + name + '"', prompt);
   }
   await command('rmdir "' + dir + '/dir B"', prompt);
+  await command('rmdir ' + dir + '/alpha/deep', prompt);
+  await command('rmdir ' + dir + '/alpha/next', prompt);
   await command('rmdir ' + dir + '/alpha', prompt);
   await command('rmdir ' + dir, prompt);
-  console.log('Passed: ls sorts and formats entries, groups file and directory operands, and reports missing paths to stderr.');
+  const depthRoot = '/spool/depth';
+  const nest = depth => depthRoot + '/d'.repeat(depth);
+  await command('mkdir -p ' + nest(17), prompt);
+  const deep = await command('ls -1R ' + depthRoot, 'ls: recursive path or depth limit');
+  assert.ok(deep.includes('\r\n' + nest(16) + ':\r\n') && !deep.includes(nest(17) + ':'), deep);
+  await command('echo $?', '\r\n1\r\n');
+  for (let depth = 17; depth >= 0; depth--) await command('rmdir ' + nest(depth), prompt);
+  console.log('Passed: ls sorts and formats entries, groups operands, walks directories in order, and reports missing paths to stderr.');
 }
 
 async function checkBrowseRename(guest, expect, command) {

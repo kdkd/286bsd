@@ -108,7 +108,6 @@ shell_admin_overlay:
 %define cmd_basename overlay_basename
 %define cmd_dirname overlay_dirname
 %define cmd_file overlay_file
-%define cmd_ls overlay_ls
 %define cmd_find overlay_find
 %define cmd_wc overlay_wc
 %define cmd_tee overlay_tee
@@ -125,7 +124,6 @@ shell_admin_overlay:
 %include "pathname-tools.inc"
 %include "log-user.inc"
 %include "file-type.inc"
-%include "ls.inc"
 %include "mkdir-user.inc"
 %include "find.inc"
 %include "wc.inc"
@@ -145,7 +143,6 @@ df_data
 %undef cmd_basename
 %undef cmd_dirname
 %undef cmd_file
-%undef cmd_ls
 %undef cmd_find
 %undef cmd_wc
 %undef cmd_tee
@@ -226,6 +223,9 @@ shell_pager_overlay:
 pager_data
 %include "shell-test.inc"
 %include "ps-user.inc"
+%define cmd_ls overlay_ls
+%include "ls.inc"
+%undef cmd_ls
 %define cmd_touch overlay_touch
 %include "touch.inc"
 %undef cmd_touch
