@@ -2716,8 +2716,15 @@ async function checkSedAddresses(serial) {
     await command('sed 1,2q /spool/sed-lines', 'usage: sed');
     await command('sed -e q -e q /spool/sed-lines', 'usage: sed');
     for (const [args, expected] of [
+      ["'2,3p' /spool/sed-lines", 'first\r\n' + longLine.repeat(2) + 'third\r\nthird\r\nlast\r\n'],
       ["-n '2,3p' < /spool/sed-lines", longLine + 'third\r\n'],
       ["'2,3d' /spool/sed-lines", 'first\r\nlast\r\n'],
+      ["-n '2,3d' /spool/sed-lines", ''],
+      ["-n '3,2p' /spool/sed-lines", 'third\r\n'],
+      ["'3,2d' /spool/sed-lines", 'first\r\n' + longLine + 'last\r\n'],
+      ['-n p /spool/sed-lines', 'first\r\n' + longLine + 'third\r\nlast\r\n'],
+      ['p /spool/sed-lines', 'first\r\nfirst\r\n' + longLine.repeat(2) + 'third\r\nthird\r\nlast\r\nlast\r\n'],
+      ['d /spool/sed-lines', ''],
       ["-n '$p' /spool/sed-lines", 'last\r\n'],
       ["-n '/^xx*$/p' < /spool/sed-lines", longLine],
       ["-n '/^(root)$/p' \"/spool/sed pattern\"", '(root)\r\n'],
@@ -2735,14 +2742,14 @@ async function checkSedAddresses(serial) {
     }
     await command("sed -n '0p' /spool/sed-lines", 'usage: sed');
     await command('echo $?', '\r\n1\r\n');
-    await command("sed '5,2d' /spool/sed-lines", 'usage: sed');
+    await command("sed '5,0d' /spool/sed-lines", 'usage: sed');
     await command('echo $?', '\r\n1\r\n');
     await command("sed -n '/[/p' /spool/sed-lines", 'sed: invalid regular expression address');
     await command('echo $?', '\r\n1\r\n');
     await command('man 1 sed | head -n 1', 'SED(1)');
   });
   writeFileSync(disk, clean);
-  console.log('Passed: sed prints or deletes addressed CF lines across sectors and accepts quoted substitutions.');
+  console.log('Passed: sed prints or deletes addressed CF lines across sectors, handles backward numeric ranges and unaddressed p and d, and accepts quoted substitutions.');
   console.log('Passed: sed regular expression addresses select or delete lines across sectors, with quoted paths and basic or extended matching.');
 }
 

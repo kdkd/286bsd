@@ -1,9 +1,9 @@
 SED(1)  286BSD General Commands
 
 sed 's/OLD/NEW/[g]' [FILE]
-sed -n 'N[,M]p' [FILE]
+sed [-n] '[N[,M]]p' [FILE]
 sed -n '$p' [FILE]
-sed 'N[,M]d' [FILE]
+sed [-n] '[N[,M]]d' [FILE]
 sed [-nE] '/PATTERN/[pd]' [FILE]
 sed [-n] '[ADDRESS]q' [FILE]
 
@@ -14,9 +14,12 @@ An ampersand in NEW repeats the matched text. A backslash quotes the
 delimiter or another backslash. Use \& to write a literal ampersand.
 Use -e SCRIPT to supply one script explicitly.
 
-On disk-loaded shells, -n with p prints the selected line or range
-of lines. Use $p for the last line. The d form omits the selected
-lines and prints the rest. Decimal addresses run from 1 to 4294967295.
+On disk-loaded shells, p prints each selected line. Without -n, it also
+prints the ordinary output, so a selected line appears twice. Use -n '$p'
+for the final line. The d command omits selected lines. With no address,
+p and d select every line. Decimal addresses run from 1 to 4294967295.
+When the second address is smaller than the first, only the first line
+of the range is selected.
 
 A regular expression between slashes also selects lines. Use -E for
 extended expressions. Basic expressions use \( and \) for groups.

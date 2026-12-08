@@ -742,16 +742,10 @@ sed_print_replacement:
     ret
 
 sed_addressed:
-    mov byte [U(sed_quit)], 0
-    cmp word [si], 'q'
-    jne .addressed
-    xor ax, ax
-    mov [U(sed_before)], ax
-    mov [U(sed_before)+2], ax
-    mov [U(sed_selected)+2], ax
-    inc ax
-    mov [U(sed_selected)], ax
-    jmp .quit
+    call sed_parse_operation
+    jc .addressed
+    mov word [U(filter_line_handler)], U(sed_match_line)
+    jmp sed_read_addressed_lines
 .addressed:
     cmp byte [si], '/'
     je sed_regexp_address
@@ -771,37 +765,29 @@ sed_addressed:
     mov [U(sed_before)], ax
     mov [U(sed_before)+2], dx
     cmp byte [si], ','
-    jne .last
+    jne .single
     inc si
     call .address
     jc overlay_sed.usage
     cmp word [si], 'q'
     je overlay_sed.usage
-.last:
     sub ax, [U(sed_before)]
     sbb dx, [U(sed_before)+2]
-    jc overlay_sed.usage
+    jnc .range
+.single:
+    xor ax, ax
+    xor dx, dx
+.range:
     add ax, 1
     adc dx, 0
     mov [U(sed_selected)], ax
     mov [U(sed_selected)+2], dx
     sub word [U(sed_before)], 1
     sbb word [U(sed_before)+2], 0
-    cmp word [si], 'q'
-    je .quit
-    mov ax, 'd'
-    cmp byte [U(sed_print_only)], 0
-    je .check
-    mov al, 'p'
-.check:
-    cmp ax, [si]
-    jne overlay_sed.usage
-.handler:
+    call sed_parse_operation
+    jc overlay_sed.usage
     mov word [U(filter_line_handler)], U(sed_addressed_line)
     jmp sed_read_addressed_lines
-.quit:
-    inc byte [U(sed_quit)]
-    jmp .handler
 .address:
     call skip_spaces
     call parse_decimal_count
@@ -813,6 +799,19 @@ sed_addressed:
     ret
 .invalid:
     stc
+    ret
+
+sed_parse_operation:
+    mov ax, [si]
+    cmp ax, 'd'
+    je .record
+    cmp ax, 'p'
+    je .record
+    cmp ax, 'q'
+    jne sed_addressed.invalid
+.record:
+    mov [U(sed_operation)], al
+    clc
     ret
 
 sed_read_addressed_lines:
@@ -831,44 +830,51 @@ sed_addressed_line:
     jz .range
     sub word [U(sed_before)], 1
     sbb word [U(sed_before)+2], 0
-    jmp .outside
+    jmp sed_default_line
 .range:
     mov ax, [U(sed_selected)]
     or ax, [U(sed_selected)+2]
-    jz .outside
+    jz sed_default_line
     sub word [U(sed_selected)], 1
     sbb word [U(sed_selected)+2], 0
-    cmp byte [U(sed_quit)], 0
-    jne sed_quit_line
+    cmp byte [U(sed_operation)], 'p'
+    jne sed_match_line
     cmp byte [U(sed_print_only)], 0
-    je .skip
-    mov dx, si
-    call write_span
+    je sed_match_line
+    call sed_write_line
     mov ax, [U(sed_selected)]
     or ax, [U(sed_selected)+2]
-    jnz .skip
+    jnz sed_line_done
     stc                         ; Stop after printing the last selected line.
     ret
-.outside:
+
+sed_match_line:
+    cmp byte [U(sed_operation)], 'd'
+    je sed_line_done
+    cmp byte [U(sed_operation)], 'q'
+    je sed_quit_line
+    push si
+    push cx
+    call sed_write_line
+    pop cx
+    pop si
+sed_default_line:
     cmp byte [U(sed_print_only)], 0
-    jne .skip
+    jne sed_line_done
+sed_write_line:
     mov dx, si
     call write_span
-.skip:
+sed_line_done:
     clc
     ret
 
 sed_quit_line:
-    cmp byte [U(sed_print_only)], 0
-    jne .done
-    mov dx, si
-    call write_span
-.done:
+    call sed_default_line
     stc
     ret
 
 sed_print_only db 0
-sed_quit db 0
+sed_operation db 0
 sed_explicit_script dw 0
 sed_before dd 0
 sed_selected dd 0

@@ -36,15 +36,8 @@ sed_regexp_address:
     cmp di, U(rx_pattern)
     je .invalid
     mov byte [di], 0
-    mov ax, [si]
-    cmp ax, 'p'
-    je .compile
-    cmp ax, 'd'
-    je .compile
-    cmp ax, 'q'
-    jne .invalid
-.compile:
-    mov [U(sed_operation)], al
+    call sed_parse_operation
+    jc .invalid
     mov byte [U(grep_flags)], 0
     mov byte [U(grep_whole_line)], 0
     call rx_compile
@@ -71,28 +64,10 @@ sed_regexp_line:
     call rx_match
     pop cx
     pop si
-    jc .default
-    cmp byte [U(sed_operation)], 'd'
-    je .done
-    cmp byte [U(sed_operation)], 'q'
-    je sed_quit_line
-    push si
-    push cx
-    mov dx, si
-    call write_span
-    pop cx
-    pop si
-.default:
-    cmp byte [U(sed_print_only)], 0
-    jne .done
-    mov dx, si
-    call write_span
-.done:
-    clc
-    ret
+    jc sed_default_line
+    jmp sed_match_line
 
 sed_basic_metacharacters db "()|+?{}"
 sed_basic_metacharacters_end:
 sed_extended db 0
-sed_operation db 0
 sed_regexp_error db "sed: invalid regular expression address",13,10,0

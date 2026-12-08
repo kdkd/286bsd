@@ -593,7 +593,7 @@ try {
         await command("sed -n '4294967295p' runs.dat", 'at286% ');
         await command('echo $?', '\r\n0\r\n');
         await command("sed -n '4294967296p' runs.dat", 'usage: sed');
-        await command("sed '70002,70001d' runs.dat", 'usage: sed');
+        await command("sed -n '70002,70001p' runs.dat", '\r\nedge\nat286% ');
         await command('sed s/old/new/ < edits.txt', '\r\nnew ' + 'x'.repeat(507) + 'old old\r\nnew old\r\n');
         await command('cut -c 1-7 < cuts.txt', '\r\nxxxxxxx\r\nleft\rri\r\n\r\nend\r\n');
         await command('cut -d r -s -f 2 < cuts.txt', '\r\night\r\n');
