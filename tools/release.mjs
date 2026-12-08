@@ -10,8 +10,8 @@ import { makeZStory, storySignal } from './z-story.mjs';
 const make = process.env.MAKE || 'make';
 const qemu = process.env.QEMU || 'qemu-system-i386';
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['arithmetic', 'awk', 'caesar', 'comm', 'diff', 'du', 'fortune', 'getconf', 'hd', 'morse', 'number', 'paste', 'patch', 'pax', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'uudecode', 'yes', 'zinfo', 'zrun'];
-const serverPorts = ['arithmetic', 'awk', 'caesar', 'cron', 'dd', 'diff', 'du', 'expr', 'fetch', 'finger', 'fortune', 'ftp', 'ftpget', 'getconf', 'hd', 'mktemp', 'morse', 'nc', 'number', 'paste', 'patch', 'printf', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'uudecode', 'whois', 'xargs', 'yes', 'zinfo', 'zrun'];
+const extraPorts = ['arithmetic', 'awk', 'caesar', 'calendar', 'comm', 'diff', 'du', 'fortune', 'getconf', 'hd', 'morse', 'number', 'paste', 'patch', 'pax', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'uudecode', 'yes', 'zinfo', 'zrun'];
+const serverPorts = ['arithmetic', 'awk', 'caesar', 'calendar', 'cron', 'dd', 'diff', 'du', 'expr', 'fetch', 'finger', 'fortune', 'ftp', 'ftpget', 'getconf', 'hd', 'mktemp', 'morse', 'nc', 'number', 'paste', 'patch', 'printf', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'uudecode', 'whois', 'xargs', 'yes', 'zinfo', 'zrun'];
 const longFortune = 'At midnight the operator wrote the new kernel to a spare card';
 const binaries = ['286AT.COM', '286BSD.COM', '286ATCF.COM', '286BSDCF.COM',
   '286ATVTCF.COM', '286ATCF-SPLIT.COM', '286BSDCF-SPLIT.COM', '286ATVTCF-SPLIT.COM'];
@@ -134,6 +134,8 @@ async function installWorkstation(image) {
     await command('echo $?', '\r\n0\r\n');
     await command('zrun /spool/midnight.z3', storySignal);
     await command('cal 2 2024', '\r\n25 26 27 28 29\r\n');
+    await command("printf '2/29\\tLeap day\\n3/1\\tMarch begins\\n' | calendar -f - -t 29.2.2024",
+      '\r\n2/29\tLeap day\r\n3/1\tMarch begins\r\n');
     await command('echo abcdef | dd bs=3 count=1', '\r\nabcat286% ');
     await command('echo -n abc | hd', '|abc|\r\n00000003\r\n');
     await command('echo alpha | paste -d , - -', '\r\nalpha,\r\n');

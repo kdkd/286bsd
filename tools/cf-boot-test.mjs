@@ -3242,6 +3242,46 @@ async function checkRawAssembler(serial) {
   console.log('Passed: QEMU boots floppy sectors assembled in 286BSD, including a protected-mode VGA demo.');
 }
 
+async function checkCalendar(serial) {
+  const clean = readFileSync(disk);
+  const path = join(scratch, 'calendar');
+  writeFileSync(path, [
+    '12/28\tThursday', '12/29\tFriday', '\tBring the spare CF card',
+    '12/30\tSaturday', '12/31\tSunday', '1/1\tMonday', '1/2\tTuesday',
+    '2/27\tToo early', '2/28\tReview', '2/29\tLeap day', '3/1\tNext month',
+    '2/29\t' + 'x'.repeat(200), '\tSkip an overlong event', '2/29\tCall home',
+  ].join('\r\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'calendar', path]);
+  await withGuest([...serial, '-rtc', 'base=2024-02-29T12:00:00,clock=vm'],
+    async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('srcmount', 'Mounted read-only /usr/src overlay');
+      const result = await command('cc -o /spool/agenda /usr/src/ports/extra/calendar.c', prompt);
+      assert.match(result, /cc: wrote \/spool\/agenda/, result);
+      const cases = [
+        ['-t 29.12.2023', ['12/29\tFriday', '\tBring the spare CF card', '12/30\tSaturday', '12/31\tSunday', '1/1\tMonday']],
+        ['-t 1.1.2024 -B1 -A0', ['12/31\tSunday', '1/1\tMonday']],
+        ['-t 28.2.2024 -A1', ['2/28\tReview', '2/29\tLeap day', '2/29\tCall home']],
+        ['-f /spool/calendar', ['2/29\tLeap day', '3/1\tNext month', '2/29\tCall home']],
+      ];
+      await command('cd /spool', prompt);
+      for (const [options, expected] of cases) {
+        const output = await command('./agenda ' + options, prompt);
+        assert.deepEqual(output.split('\r\n').slice(1, -1), expected, output);
+      }
+      const piped = await command('cat calendar | ./agenda -f - -t 1.1.2024 -A0', prompt);
+      assert.deepEqual(piped.split('\r\n').slice(1, -1), ['1/1\tMonday'], piped);
+      await command('./agenda -t 29.2.2023', 'calendar: invalid date');
+      await command('echo $?', '\r\n2\r\n');
+      await command('./agenda -A32', prompt);
+      await command('echo $?', '\r\n2\r\n');
+      await command('./agenda -f /spool/missing', 'calendar: cannot open input');
+      await command('echo $?', '\r\n1\r\n');
+    });
+  writeFileSync(disk, clean);
+  console.log('Passed: native calendar selects leap days and weekend reminders, handles rollover and continuations, and validates options.');
+}
+
 async function checkAssemblerWideData(serial) {
   const clean = readFileSync(disk);
   const sources = [
@@ -4729,6 +4769,7 @@ try {
     await checkAssemblerWideData(serial);
     await checkAssemblerAbsolute(serial);
     await checkRawAssemblerSymbols(serial);
+    await checkCalendar(serial);
     await checkDosAssembler(serial);
     await checkCfAssembler(serial);
     await checkFloppyAssembler(serial);

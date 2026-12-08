@@ -1,0 +1,28 @@
+CALENDAR(1)               286BSD Commands                CALENDAR(1)
+
+NAME
+     calendar - print upcoming reminders
+
+SYNOPSIS
+     calendar [-A days] [-B days] [-f file] [-t dd[.mm[.year]]]
+
+DESCRIPTION
+     Read the file calendar in the current directory and print reminders
+     for today and tomorrow. On Friday the default range extends through
+     Monday. The date comes from the UTC hardware clock.
+
+     Start each event with a month/day date followed by a tab and the
+     reminder text. A line starting with a tab continues the prior event.
+     Dates recur annually. The input accepts LF and DOS CRLF line endings.
+     Lines longer than 191 bytes are skipped.
+
+     -A days   Include that many days after today, from 0 through 31.
+     -B days   Include that many days before today, from 0 through 31.
+     -f file   Read a named calendar. Use - for standard input.
+     -t date   Use a test day, month, and year. Omitted fields come from
+               the hardware clock.
+
+     Example: printf '2/29\tLeap day\n' | calendar -f - -t 29.2.2024
+
+SEE ALSO
+     cron(1), date(1)

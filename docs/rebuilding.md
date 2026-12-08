@@ -334,6 +334,12 @@ fault, or stop. A resumed program can request graphics mode again.
 
 ## Build and install ports
 
+The workstation and server include `calendar` for personal reminders.
+Write a month/day date, a tab, and the event in a file named `calendar`,
+or name a file with `calendar -f FILE`. It includes today and tomorrow
+by default, or Friday through Monday at the end of the workweek.
+[FreeBSD 2.2.7 calendar(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.7-RELEASE&query=calendar&sektion=1)
+
 The CF server includes `whois`. Run `whois org` to query IANA, or use
 `whois -h HOST -p PORT QUERY` for another service. It shares the
 connection and output routines with `finger` and is built from
