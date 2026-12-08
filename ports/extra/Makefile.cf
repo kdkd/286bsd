@@ -1,26 +1,27 @@
-PORT_SRC=/usr/src/ports/extra
+S=/usr/src/ports/extra
 buildworld: /spool/bin/dd
 all: buildworld /spool/bin/comm /spool/bin/diff /spool/bin/du /spool/bin/patch /spool/bin/pax /spool/bin/stat /spool/bin/tar /spool/bin/untar texttools
 server: /spool/bin/cron /spool/bin/dd /spool/bin/diff /spool/bin/du /spool/bin/patch /spool/bin/syslogd texttools network
 network: /spool/bin/fetch /spool/bin/ftpget /spool/bin/nc /spool/bin/telnet
-texttools: /spool/bin/hd /spool/bin/tput /spool/bin/unexpand /spool/bin/uudecode /spool/bin/yes
-/spool/bin/dd: $(PORT_SRC)/dd-cf.c
-/spool/bin/comm: $(PORT_SRC)/comm.c
-/spool/bin/cron: $(PORT_SRC)/cron.c
-/spool/bin/diff: $(PORT_SRC)/diff.c
-/spool/bin/du: $(PORT_SRC)/du.c
-/spool/bin/fetch: $(PORT_SRC)/fetch.c
-/spool/bin/ftpget: $(PORT_SRC)/ftpget.c
-/spool/bin/hd: $(PORT_SRC)/hd.c
-/spool/bin/nc: $(PORT_SRC)/nc.c
-/spool/bin/patch: $(PORT_SRC)/patch.c
-/spool/bin/pax: $(PORT_SRC)/pax.c
-/spool/bin/stat: $(PORT_SRC)/stat.c
-/spool/bin/syslogd: $(PORT_SRC)/syslogd.c
-/spool/bin/tar: $(PORT_SRC)/tar.c
-/spool/bin/telnet: $(PORT_SRC)/telnet.c
-/spool/bin/tput: $(PORT_SRC)/tput.c
-/spool/bin/unexpand: $(PORT_SRC)/unexpand.c
-/spool/bin/untar: $(PORT_SRC)/untar.c
-/spool/bin/uudecode: $(PORT_SRC)/uudecode.c
+texttools: /spool/bin/getconf /spool/bin/hd /spool/bin/tput /spool/bin/unexpand /spool/bin/uudecode /spool/bin/yes
+/spool/bin/dd: $(S)/dd-cf.c
+/spool/bin/comm: $(S)/comm.c
+/spool/bin/cron: $(S)/cron.c
+/spool/bin/diff: $(S)/diff.c
+/spool/bin/du: $(S)/du.c
+/spool/bin/fetch: $(S)/fetch.c
+/spool/bin/ftpget: $(S)/ftpget.c
+/spool/bin/getconf: $(S)/getconf.c
+/spool/bin/hd: $(S)/hd.c
+/spool/bin/nc: $(S)/nc.c
+/spool/bin/patch: $(S)/patch.c
+/spool/bin/pax: $(S)/pax.c
+/spool/bin/stat: $(S)/stat.c
+/spool/bin/syslogd: $(S)/syslogd.c
+/spool/bin/tar: $(S)/tar.c
+/spool/bin/telnet: $(S)/telnet.c
+/spool/bin/tput: $(S)/tput.c
+/spool/bin/unexpand: $(S)/unexpand.c
+/spool/bin/untar: $(S)/untar.c
+/spool/bin/uudecode: $(S)/uudecode.c
 /spool/bin/yes: /usr/src/freebsd-2.2.8/usr.bin/yes/yes.c

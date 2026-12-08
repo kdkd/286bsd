@@ -10,8 +10,8 @@ import { makeZStory, storySignal } from './z-story.mjs';
 const make = process.env.MAKE || 'make';
 const qemu = process.env.QEMU || 'qemu-system-i386';
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['arithmetic', 'comm', 'diff', 'du', 'fortune', 'hd', 'morse', 'number', 'paste', 'patch', 'pax', 'stat', 'tar', 'tput', 'unexpand', 'untar', 'uudecode', 'yes', 'zinfo', 'zrun'];
-const serverPorts = ['arithmetic', 'cron', 'dd', 'diff', 'du', 'expr', 'fetch', 'finger', 'fortune', 'ftp', 'ftpget', 'hd', 'mktemp', 'morse', 'nc', 'number', 'paste', 'patch', 'printf', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'unexpand', 'uudecode', 'xargs', 'yes', 'zinfo', 'zrun'];
+const extraPorts = ['arithmetic', 'comm', 'diff', 'du', 'fortune', 'getconf', 'hd', 'morse', 'number', 'paste', 'patch', 'pax', 'stat', 'tar', 'tput', 'unexpand', 'untar', 'uudecode', 'yes', 'zinfo', 'zrun'];
+const serverPorts = ['arithmetic', 'cron', 'dd', 'diff', 'du', 'expr', 'fetch', 'finger', 'fortune', 'ftp', 'ftpget', 'getconf', 'hd', 'mktemp', 'morse', 'nc', 'number', 'paste', 'patch', 'printf', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'unexpand', 'uudecode', 'xargs', 'yes', 'zinfo', 'zrun'];
 const longFortune = 'At midnight the operator wrote the new kernel to a spare card';
 const binaries = ['286AT.COM', '286BSD.COM', '286ATCF.COM', '286BSDCF.COM',
   '286ATVTCF.COM', '286ATCF-SPLIT.COM', '286BSDCF-SPLIT.COM', '286ATVTCF-SPLIT.COM'];
@@ -122,6 +122,13 @@ async function installWorkstation(image) {
     await command('yes BSD | head -n 3', '\r\nBSD\r\nBSD\r\nBSD\r\n');
     await command('tput cols', '\r\n80\r\n');
     await command('tput li | cat', '\r\n25\r\n');
+    await command('getconf PATH', '\r\n/bin:/sbin:/usr/bin:/usr/sbin\r\n');
+    await command('getconf -a .', '\r\nPATH_MAX: 64\r\nPIPE_BUF: 512\r\n');
+    await command('getconf _POSIX_VERSION', '\r\nundefined\r\n');
+    await command('getconf PATH_MAX /no-such-path', 'getconf: cannot read /no-such-path');
+    await command('echo $?', '\r\n1\r\n');
+    await command('getconf NO_SUCH_VARIABLE', 'getconf: unknown system variable NO_SUCH_VARIABLE');
+    await command('echo $?', '\r\n1\r\n');
     await command("echo AbC | tr '[:upper:]' '[:lower:]'", '\r\nabc\r\n');
     await command('halt', 'System halted', false);
   });
@@ -185,6 +192,8 @@ try {
   });
   await bootImage('cf-server.img', async (command) => {
     for (const name of serverPorts) await command('which ' + name, '\r\n/spool/bin/' + name + '\r\n');
+    await command('getconf OPEN_MAX', '\r\n7\r\n');
+    await command('getconf PATH_MAX /spool', '\r\n64\r\n');
     await command('echo -n abc | hd -n 2', '|ab|\r\n00000002\r\n');
     const answer = Buffer.from('BSD\r\n'.repeat(308)).subarray(0, 1537);
     const checksum = createHash('md5').update(answer).digest('hex');
