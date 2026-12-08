@@ -5,6 +5,7 @@
 %define ASM_PP_NUMBER 0
 %define ASM_PP_HAS_NUMBER 2
 %define ASM_PP_NAME 3
+%define ASM_PP_NAME_BYTES 32
 ; A packed command-line definition takes at most one more byte than its
 ; -D argument and separating space. Reserve only as much as can be typed.
 %define ASM_PP_SAVED_BYTES (LINE_MAX+ASM_PP_OPTIONS)
@@ -465,7 +466,7 @@ asm_pp_define_function:
     mov ax, si
     sub ax, bx
     jz asm_invalid
-    cmp ax, ASM_SYMBOL_NAME_BYTES
+    cmp ax, ASM_PP_NAME_BYTES
     jae asm_invalid
     call skip_spaces
     cmp byte [si], ')'
@@ -1129,7 +1130,7 @@ asm_pp_value:
     sub al, '0'
     cmp al, 9
     jbe asm_number
-    call asm_pp_name
+    call asm_pp_symbol_name
     jc .done
     push si
     mov si, U(asm_pp_ident)
@@ -1494,28 +1495,38 @@ asm_pp_follow_alias:
     clc
     ret
 
+asm_pp_symbol_name:
+    push bx
+    mov bx, U(asm_pp_ident)+ASM_SYMBOL_NAME_BYTES-1
+    jmp asm_pp_read_name
 asm_pp_name:
+    push bx
+    mov bx, U(asm_pp_ident)+ASM_PP_NAME_BYTES-1
+asm_pp_read_name:
     call skip_spaces
     mov al, [si]
     sub al, '0'
     cmp al, 9
-    jbe asm_invalid
+    jbe .invalid
     mov di, U(asm_pp_ident)
 .scan:
     mov al, [si]
     call asm_pp_identifier_char
     jc .end
-    cmp di, U(asm_pp_ident)+ASM_SYMBOL_NAME_BYTES-1
-    jae asm_invalid
-.copy:
+    cmp di, bx
+    jae .invalid
     movsb
     jmp .scan
 .end:
     cmp di, U(asm_pp_ident)
-    je asm_invalid
+    je .invalid
     mov byte [di], 0
+    pop bx
     clc
     ret
+.invalid:
+    pop bx
+    jmp asm_invalid
 
 ; SI points to a terminated macro name. DI is its record or the next slot.
 asm_pp_find:

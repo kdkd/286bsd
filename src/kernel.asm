@@ -1409,6 +1409,13 @@ init_msg:
 %if ! (NE2K_BASE >= 0x200 && NE2K_BASE <= 0x3e0 && (NE2K_BASE & 31) = 0)
     %error NE2K_BASE must be a 32-byte aligned ISA port from 0x200 through 0x3e0
 %endif
+%ifdef CF_XTIDE
+    %ifndef NO_NIC
+        %if NE2K_BASE = 0x300
+            %error The NE2000 cannot share the XTIDE I/O address 0x300
+        %endif
+    %endif
+%endif
 %defstr ne2k_port_text NE2K_BASE
 net_msg db "ne0: NE2000 at ",ne2k_port_text,", IPv4 10.0.2.",IP_TEXT,", telnet port 23",13,10,0
 no_net_msg db "ne0: no NE2000 at ",ne2k_port_text,13,10,0
@@ -1498,6 +1505,9 @@ local_prefix db 24
 %endif
 template_end:
 TEMPLATE_BYTES equ template_end-entry
+%if serial_msg_end-entry > TEMPLATE_BYTES
+    %error The boot serial message must be in the saved loader prefix
+%endif
 
 %include "memory.inc"
 %include "console.inc"
@@ -1673,7 +1683,6 @@ vt_overlay_mode resb 1
 serial_divisor resb 1
 %ifdef SERIAL_BIOS_PORT
 serial_port resw 1
-serial_boot_msg resb serial_msg_end-serial_msg
 %endif
 %ifdef CF_COMMAND_OVERLAYS
 boot_serial_option resw 1

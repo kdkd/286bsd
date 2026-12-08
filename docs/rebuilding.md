@@ -144,7 +144,7 @@ Labels may share a line with an instruction. Before `db`, `dw`, `dd`,
 `dq`, `resb`, `resw`, `resd`, or `resq`, the colon is optional. A label such as `.loop`
 belongs to the last nonlocal label, so routines can reuse local names.
 Use `routine.loop` to refer to it from another routine. Qualified symbol
-names fit in 31 characters, including the period.
+names fit in 47 characters, including the period.
 `db` also accepts quoted bytes. Use `SIZE equ $ - LABEL` to get the length
 of data starting at a label. `dd` and `dq` store 32-bit and 64-bit decimal
 or hexadecimal literals in little-endian order. They also accept 16-bit
@@ -229,9 +229,10 @@ everything from the offset to end of file. Both arguments accept
 when the requested length exceeds the remaining bytes.
 [NASM INCBIN](https://www.nasm.us/doc/nasm03.html#section-3.2.3)
 The assembler follows up to eight levels of nested includes and reuses a
-frame when each included file ends. Source files may use the full file size
-supported by RAM, the spool, or the source volume. The assembler
-accepts files up to 65,535 bytes from the DOS partition.
+frame when each included file ends. It streams source files from RAM,
+the spool, the source volume, and the DOS partition. DOS source files
+and included files can exceed 64 KiB. An `incbin` range can cross that
+boundary, subject to the 16-bit offset and the output limit.
 
 Use `%define NAME` for a flag or `%define NAME NUMBER` for a 16-bit
 integer constant, including a number with a leading sign.

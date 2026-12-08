@@ -1,5 +1,5 @@
 %define ASM_SPILL_BUCKETS 32
-%define ASM_SPILL_SLOT (ASM_PP_NAME+ASM_SYMBOL_NAME_BYTES+1)
+%define ASM_SPILL_SLOT (ASM_PP_NAME+ASM_PP_NAME_BYTES+1)
 %define ASM_SPILL_SLOTS ((512-2)/ASM_SPILL_SLOT)
 
 ; Each bucket is a chain of pages with 14 numeric definition slots.

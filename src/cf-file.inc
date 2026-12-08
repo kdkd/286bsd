@@ -73,7 +73,12 @@ cf_file_transfer:
     jne .start
     cmp byte [cs:cf_root_ready], 0
     je ata_unavailable
-    mov byte [cs:fat_cache_valid], 0
+    ; DS may point at sector data. Only the data selector permits this write.
+    push ds
+    push byte KD
+    pop ds
+    mov byte [fat_cache_valid], 0
+    pop ds
 .start:
     push bp
     mov bp, sp

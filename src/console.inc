@@ -63,10 +63,7 @@ console_serial_message:
     push es
     push ds
     pop es
-    mov di, serial_boot_msg
-    mov cx, serial_msg_end-serial_msg
-    rep movsb
-    mov di, serial_boot_msg+(serial_msg_port-serial_msg)+3
+    mov di, serial_msg_port+3
     mov ax, [serial_port]
     mov cx, 3
 .hex:
@@ -85,7 +82,7 @@ console_serial_message:
     mov si, [boot_serial_option]
     test si, si
     jz .done
-    mov di, serial_boot_msg+(serial_msg_default-serial_msg)
+    mov di, serial_msg_default
     inc si
 .baud_digit:
     lodsb
@@ -99,7 +96,7 @@ console_serial_message:
     rep movsb
 .done:
 %endif
-    mov si, serial_boot_msg
+    mov si, serial_msg
     pop es
     ret
 %endif

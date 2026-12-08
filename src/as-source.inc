@@ -37,12 +37,7 @@ asm_source_open:
     call resolve_path
     jc .bad
     call stream_open
-    jc .ram
-    test dx, dx                 ; FAT files must fit in a 16-bit extent.
-    jnz .bad
-    clc
-    ret
-.ram:
+    jnc .done
     mov si, U(path_buf)
     call lookup_ram
     jc .bad
@@ -54,6 +49,7 @@ asm_source_open:
     mov [U(src_offset)], cx
     mov word [U(stream_read)], U(asm_source_ram)
     clc
+.done:
     ret
 .bad:
     stc

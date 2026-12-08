@@ -14,11 +14,23 @@
     %endif
 %endif
 %ifdef CF_ROOT
-    %define ATA_DATA 0x1f0
-    %define ATA_ALT 0x3f6
+    %ifdef CF_XTIDE
+        ; XTIDE compatibility mode. The high data latch is at ATA_DATA+8.
+        %define ATA_DATA 0x300
+        %define ATA_ALT 0x30e
+    %else
+        %define ATA_DATA 0x1f0
+        %define ATA_ALT 0x3f6
+    %endif
 %else
     %define ATA_DATA 0x170
     %define ATA_ALT 0x376
+%endif
+
+%ifdef CF_XTIDE
+    %ifndef CF_ROOT
+        %error CF_XTIDE requires a CF kernel
+    %endif
 %endif
 
 swap_init:
@@ -547,10 +559,35 @@ ata_primary_command:
 .transfer:
     cmp bh, 0x30
     je .write
+%ifdef CF_XTIDE
+.read_word:
+    ; Reading the low byte latches the high byte.
+    in al, dx
+    stosb
+    mov dl, 8
+    in al, dx
+    stosb
+    xor dl, dl
+    loop .read_word
+%else
     rep insw
+%endif
     jmp .check
 .write:
+%ifdef CF_XTIDE
+.write_word:
+    ; Load the high latch before the low-byte write commits the word.
+    lodsw
+    mov dl, 8
+    xchg al, ah
+    out dx, al
+    xor dl, dl
+    mov al, ah
+    out dx, al
+    loop .write_word
+%else
     rep outsw
+%endif
 .check:
     dec bp
     jnz .sector

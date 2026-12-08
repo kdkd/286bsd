@@ -4698,11 +4698,17 @@ async function checkRawAssemblerSymbols(serial) {
   ];
   const labels = Array.from({ length: 590 }, (_, index) => 's' + index + ': db ' + (index & 255));
   const suffix = (last) => [tail + ':', `dw s${last}, ${value}`, 'dw ' + next + ', ' + tail, 'ret'];
+  const maxRoutine = routine.padEnd(39, 'x');
+  const maxValue = value.padEnd(47, 'x');
   const variants = [
     ['symbols-native', [...prefix, ...labels.slice(0, 270), ...suffix(269)]],
     ['symbols-small', [...prefix, ...labels.slice(0, 320), ...suffix(319)]],
     ['symbols-buffered', [...prefix, ...labels, ...suffix(589)]],
     ['symbols-stage', [...prefix, ...labels, 'times ' + count + ' db 0x91', 'times 768 db 0x91', ...suffix(589)]],
+    ['symbols-max', [
+      maxValue + ' equ 0xbeef', maxRoutine + ':', 'jmp short ' + maxRoutine + '.success',
+      'db 1', '.success:', 'mov ax, ' + maxValue, 'ret',
+    ]],
   ];
   const references = new Map();
   for (const [name, lines] of variants) {
@@ -4716,7 +4722,7 @@ async function checkRawAssemblerSymbols(serial) {
       ...Array.from({ length: 136 }, (_, index) => 'f'.repeat(27) + String(index).padStart(4, '0') + ':'),
       'ret',
     ]],
-    ['symbols-name-limit', ['f'.repeat(32) + ':', 'ret']],
+    ['symbols-name-limit', ['f'.repeat(48) + ':', 'ret']],
     ['symbols-undefined', [...variants.at(-1)[1], 'dw unknown']],
   ]) {
     writeFileSync(source, lines.join('\n') + '\n');
@@ -5694,7 +5700,7 @@ async function checkAssemblerLocalLabels(serial) {
     ['scope.inc', '.loop: dw .done\n.done: jnz .loop\n.count equ $ - .loop\n'],
     ['scope-dup.s', 'first:\n.loop: ret\n.loop: ret\n'],
     ['scope-missing.s', 'first:\n.done: ret\nsecond: jmp short .done\n'],
-    ['scope-long.s', 'a'.repeat(30) + ':\n.x: ret\n'],
+    ['scope-long.s', 'a'.repeat(46) + ':\n.x: ret\n'],
   ];
   for (const [name, contents] of sources) {
     const path = join(scratch, name);

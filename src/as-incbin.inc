@@ -24,15 +24,25 @@ asm_native_incbin:
     jc .return
     call asm_source_find_include
     jc asm_invalid
+    xor dx, dx
+    cmp word [U(stream_read)], U(fat_chunk)
+    jne .skip
+    mov dx, [U(fat_length)+2]
+.skip:
     mov bp, [U(asm_include_skip)]
     sub cx, bp
-    jae .limit
+    sbb dx, 0
+    jnc .limit
     xor cx, cx
+    jmp .extent
 .limit:
     mov ax, [U(asm_include_max)]
+    test dx, dx
+    jnz .max
     cmp cx, ax
     jbe .extent
-    xchg cx, ax
+.max:
+    mov cx, ax
 .extent:
     call asm_include_extent
     jc .return

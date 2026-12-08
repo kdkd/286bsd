@@ -13,6 +13,7 @@ FTP_DATA_PORT ?= 2120
 HTTP_PORT ?=
 NE2K_BASE ?= 0x300
 NE2K_IRQ ?= 9
+XTIDE_NE2K_BASE ?= 0x320
 TFTP_PORT ?= 6969
 TFTP_DATA_PORT ?= 1069
 DISK ?=
@@ -62,7 +63,7 @@ all: build/286BSD.COM build/286AT.COM build/boot-test.img
 release:
 	MAKE="$(MAKE)" QEMU="$(QEMU)" NE2K_BASE="$(NE2K_BASE)" $(NODE) tools/release.mjs
 
-.PHONY: dos-cf test-dos-cf test-dos-reclaim-286
+.PHONY: dos-cf dos-cf-xtide rebuild-xtide-kernel test-dos-cf test-dos-reclaim-286
 ifeq ($(CF_NET),1)
 DOS_KERNEL = build/286BSDCF-SPLIT.COM
 DOS_LISTING = build/kernel-cf-split.lst
@@ -88,6 +89,20 @@ test-dos-cf: $(if $(DOS_RELEASE_DIR),,$(DOS_KERNEL))
 
 test-dos-reclaim-286:
 	BSD286_BOOT_DOSBOX="$(DOSBOX)" $(MAKE) test-dos-cf CF_NET=0
+
+dos-cf-xtide: build/xtide/286NET.COM build/shell-cf-split.bin
+	$(NODE) tools/mkbuilddisk.mjs --cf-wide "$(or $(DISK),build/xtide/286NET.IMG)" \
+	    $< build/xtide/kernel.lst build/shell-cf-split.bin
+
+build/xtide/286NET.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-cf-split.inc | build
+	@mkdir -p "$(@D)"
+	$(NASM) -DNE2K_BASE=$(XTIDE_NE2K_BASE) -DCF_ROOT=1 -DCF_SPLIT_SHELL=1 -DCF_XTIDE=1 \
+	    '-DSHELL_INCLUDE="shell-cf-split.inc"' -I src/ -I build/ -f bin -l build/xtide/kernel.lst -o $@ $<
+	@printf '%s\n' "$(XTIDE_NE2K_BASE)" > "$@.ne2k-base"
+
+ifneq ($(XTIDE_NE2K_BASE),$(shell cat build/xtide/286NET.COM.ne2k-base 2>/dev/null))
+build/xtide/286NET.COM: rebuild-xtide-kernel
+endif
 
 build:
 	mkdir -p build

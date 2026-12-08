@@ -1,7 +1,8 @@
 # Run 286BSD from a DOS CF card
 
 The DOS CF demo uses two ordinary files on a bootable primary FAT16
-partition. The CF card must be the primary ATA master in True IDE mode.
+partition. Use a primary ATA master in True IDE mode or build the XTIDE
+variant for a master drive on an XTIDE controller.
 Boot DOS in real mode, without EMM386 or JEMM.
 
 Copy `build/286DOS.COM` and `build/286BSD.IMG` to the root of the DOS
@@ -58,6 +59,17 @@ For a card jumpered to I/O port `0x320`, run
 archive whose name ends in `-ne320.zip`. The guest polls the adapter.
 For that archive's QEMU server image, run
 `make run-server NE2K_BASE=0x320 NE2K_IRQ=10`.
+
+## XTIDE at 0x300
+
+Run `make dos-cf-xtide`, then copy `build/xtide/286NET.COM` and
+`build/xtide/286NET.IMG` to the DOS drive as a pair. The build uses
+the XTIDE revision 1 register layout, also called Compatibility mode
+on newer cards, and defaults to an NE2000 at `0x320`. Set
+`XTIDE_NE2K_BASE` to match a different NE2000 address. Start the
+loader as described above. Run `srcmount` and
+`sh /usr/src/ports/install-server.sh` to install the native server tools
+from the source tree on the new image.
 
 From source, `make dos-cf` builds a fresh pair in `build/`. The output
 image must be a new file. Set `DISK=build/new/286BSD.IMG` to choose its

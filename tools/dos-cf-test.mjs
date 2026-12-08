@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { groupSectors, sectorBytes, shellLba, spoolLba, wideGroupCount } from './cf-layout.mjs';
 import { makeZStory, storyTitle, storyLine, storySignal } from './z-story.mjs';
+import { decodeUu } from './uu.mjs';
 
 const [, , freedos, qemu = 'qemu-system-i386', network = '0', releaseDir] = process.argv;
 assert.ok(freedos, 'Pass the FreeDOS boot floppy image');
@@ -243,11 +244,17 @@ try {
     'C:\\' + loaderName + ' /B:12345', 'C:\\' + loaderName + ' /B:9600',
   ]);
   const neighbor = textFile('NEIGHBOR.TXT', ['DOS file outside the BSD image']);
+  const sourcePadding = Array(2200).fill('; source on the DOS FAT16 volume');
   const asmSource = textFile('CFDEMO.S', [
-    'bits 16', ...Array(96).fill('; source on the DOS FAT16 volume'),
-    '%include "CODE.INC"', 'mov ax, STATUS', 'ret',
+    'bits 16', '%include "CODE.INC"', ...sourcePadding,
+    'status_code shell_cc_library_overlay_checksum', 'ret',
+    'incbin "POS32.DAT", 65535, 4',
+    'incbin "NEIGHBOR.TXT", 65535, 4',
   ]);
-  const asmHeader = textFile('CODE.INC', ['STATUS equ 173']);
+  const asmHeader = textFile('CODE.INC', [
+    ...sourcePadding, '%macro status_code 1', 'mov ax, %1', '%endmacro',
+    'shell_cc_library_overlay_checksum equ 173',
+  ]);
   const seekData = join(scratch, 'POS32.DAT');
   writeFileSync(seekData, Buffer.from(Array.from({ length: 131123 },
     (_, index) => (index ^ (index >> 8) ^ (index >> 16)) & 255)));
@@ -339,6 +346,9 @@ try {
     await commandLine('echo $?', '\r\n1\r\n');
     await commandLine('cd /dos', prompt);
     await commandLine('as -o /spool/demo/cfasm CFDEMO.S', 'as: wrote /spool/demo/cfasm');
+    await commandLine('as -b -o /spool/demo/cfraw CFDEMO.S', 'as: wrote /spool/demo/cfraw');
+    const raw = await commandLine('uuencode /spool/demo/cfraw CFRAW', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(raw, 'CFRAW'), Buffer.from([0xb8, 173, 0, 0xc3, 0, 1, 0, 3]));
     await commandLine('cd /root', prompt);
     const loaderChecksum = execFileSync('cksum', [loader], { encoding: 'utf8' })
       .trim().split(/\s+/, 2).join(' ');
@@ -376,7 +386,7 @@ try {
   assert.ok(result.equals(baseline.bytes), 'Boot or write modified DOS sectors outside ' + imageName);
   console.log('Passed: FreeDOS boots from CF alone, mounts DOS files, and preserves writes in a fragmented ' + imageName + ' across reboot.');
   console.log('Passed: serial input, output, and speed changes work with the only UART at 0x2f8.');
-  console.log('Passed: the native assembler follows FAT16 source includes and keeps the executable on the BSD filesystem after reboot.');
+  console.log('Passed: the native assembler reads FAT16 source and includes over 64 KiB, copies a binary range across the boundary, and keeps the executable after reboot.');
   console.log('Passed: native 32-bit seek crosses 64 KiB on FAT16, shares offsets through dup, and preserves the offset on failure.');
   console.log('Passed: zinfo verifies a 90,144-byte version 3 story on DOS CF and detects damage or truncation.');
     console.log('Passed: zrun executes jumps and conditional branches, ZSCII escapes, and packed text and abbreviations beyond 64 KiB.');
