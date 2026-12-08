@@ -107,12 +107,9 @@ shell_admin_overlay:
 %define cmd_cksum overlay_cksum
 %define cmd_uname overlay_uname
 %define cmd_sysctl overlay_sysctl
-%define cmd_df overlay_df
 %define cmd_logger overlay_logger
 %define cmd_wall overlay_wall
-%define cmd_file overlay_file
 %define cmd_find overlay_find
-%define cmd_wc overlay_wc
 %define cmd_tee overlay_tee
 %define cmd_stty overlay_stty
 %define cmd_swapctl overlay_swapctl
@@ -122,13 +119,9 @@ shell_admin_overlay:
 %include "md5.inc"
 %include "uname.inc"
 %include "sysctl-user.inc"
-%include "df-user.inc"
 %include "log-user.inc"
-%include "file-type.inc"
 %include "mkdir-user.inc"
 %include "find.inc"
-%include "wc.inc"
-%include "history-command.inc"
 %include "tee.inc"
 %include "stty.inc"
 swapctl_user_code
@@ -136,23 +129,19 @@ swapctl_user_code
 %include "top-user.inc"
 %undef cmd_top
 uname_data
-df_data
 %undef cmd_date
 %undef cmd_cksum
 %undef cmd_uname
 %undef cmd_sysctl
-%undef cmd_df
 %undef cmd_logger
 %undef cmd_wall
-%undef cmd_file
 %undef cmd_find
-%undef cmd_wc
 %undef cmd_tee
 %undef cmd_stty
 %undef cmd_swapctl
 %undef cmd_hostname
-%ifdef CF_NATIVE_SOCKETS
 net_client_overlay
+%ifdef CF_NATIVE_SOCKETS
 %include "traceroute.inc"
 %include "netstat-user.inc"
 %include "inetd-user.inc"
@@ -261,6 +250,17 @@ shell_pager_overlay:
 pager_data
 %include "shell-test.inc"
 %include "ps-user.inc"
+%include "history-command.inc"
+%define cmd_df overlay_df
+%define cmd_file overlay_file
+%define cmd_wc overlay_wc
+%include "df-user.inc"
+%include "file-type.inc"
+%include "wc.inc"
+df_data
+%undef cmd_df
+%undef cmd_file
+%undef cmd_wc
 %define cmd_ls overlay_ls
 %include "ls.inc"
 %undef cmd_ls
@@ -286,9 +286,6 @@ pager_data
 %include "sleep-user.inc"
 sleep_data
 %undef cmd_sleep
-%ifndef CF_NATIVE_SOCKETS
-net_client_overlay
-%endif
 shell_pager_overlay_end:
 
 section .assets follows=.pager align=1

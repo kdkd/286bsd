@@ -395,6 +395,7 @@ net_config_commands
 net_ping_command
 net_lookup_commands
 %include "tftp-user.inc"
+net_client_data
 %undef cmd_ifconfig
 %undef cmd_route
 %undef cmd_ping

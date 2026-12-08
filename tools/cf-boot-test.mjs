@@ -6655,6 +6655,8 @@ try {
         await expect(prompt);
         await command('md5 /etc/passwd', 'Command could not be loaded from CF');
         await command('echo $?', '\r\n1\r\n');
+        await command('ifconfig lo0', 'Command could not be loaded from CF');
+        await command('file /etc/passwd', '\r\n/etc/passwd: text\r\n');
         await command('sort /etc/passwd', 'root:');
       });
       bytes[offset] ^= 1;

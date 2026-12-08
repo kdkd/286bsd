@@ -31,7 +31,7 @@ overlay_command cmd_meminfo, CF_PAGER_OVERLAY, overlay_meminfo
 overlay_command cmd_id, CF_PAGER_OVERLAY, overlay_id
 overlay_command cmd_whoami, CF_PAGER_OVERLAY, overlay_whoami
 overlay_command cmd_hostname, 3, overlay_hostname
-overlay_command cmd_wc, 3, overlay_wc
+overlay_command cmd_wc, CF_PAGER_OVERLAY, overlay_wc
 overlay_command cmd_cat_format, 2, overlay_cat_format
 overlay_command cmd_rev, 2, overlay_rev
 overlay_command cmd_uniq, 2, overlay_uniq
@@ -66,7 +66,7 @@ cmd_tr:
 tr_native_name db "tr",0
 overlay_command cmd_cut, 2, overlay_cut
 overlay_command cmd_head, 2, overlay_head
-overlay_command cmd_history, 3, overlay_history
+overlay_command cmd_history, CF_PAGER_OVERLAY, overlay_history
 overlay_command cmd_more_interactive, CF_PAGER_OVERLAY, more_interactive
 overlay_command cmd_man, 2, overlay_man
 overlay_command cmd_apropos, 2, overlay_apropos
@@ -86,7 +86,7 @@ overlay_command cmd_cksum, 3, overlay_cksum
 overlay_command cmd_md5, 3, overlay_md5
 overlay_command cmd_uname, 3, overlay_uname
 overlay_command cmd_sysctl, 3, overlay_sysctl
-overlay_command cmd_df, 3, overlay_df
+overlay_command cmd_df, CF_PAGER_OVERLAY, overlay_df
 overlay_command cmd_logger, 3, overlay_logger
 overlay_command cmd_wall, 3, overlay_wall
 overlay_command cmd_basename, 5, overlay_basename
@@ -95,7 +95,7 @@ overlay_command cmd_env, 5, overlay_env
 overlay_command cmd_which, 5, overlay_which
 overlay_command cmd_command, 5, overlay_command_builtin
 overlay_command cmd_eval, 5, overlay_eval
-overlay_command cmd_file, 3, overlay_file
+overlay_command cmd_file, CF_PAGER_OVERLAY, overlay_file
 overlay_command cmd_ls, CF_PAGER_OVERLAY, overlay_ls
 overlay_command cmd_mkdir, 3, overlay_mkdir
 overlay_command cmd_rm, 2, overlay_rm
@@ -152,16 +152,13 @@ overlay_command script_exit_status, 5, overlay_script_exit
 overlay_command cmd_inetd, 3, overlay_inetd
 overlay_command cmd_netstat, 3, overlay_netstat
 overlay_command cmd_traceroute, 3, overlay_traceroute
-%define CF_NET_CLIENT_OVERLAY 3
-%else
-%define CF_NET_CLIENT_OVERLAY CF_PAGER_OVERLAY
 %endif
-overlay_command cmd_ifconfig, CF_NET_CLIENT_OVERLAY, overlay_ifconfig
-overlay_command cmd_route, CF_NET_CLIENT_OVERLAY, overlay_route
-overlay_command cmd_ping, CF_NET_CLIENT_OVERLAY, overlay_ping
-overlay_command cmd_host, CF_NET_CLIENT_OVERLAY, overlay_host
-overlay_command cmd_dhclient, CF_NET_CLIENT_OVERLAY, overlay_dhclient
-overlay_command cmd_tftp, CF_NET_CLIENT_OVERLAY, overlay_tftp
+overlay_command cmd_ifconfig, 3, overlay_ifconfig
+overlay_command cmd_route, 3, overlay_route
+overlay_command cmd_ping, 3, overlay_ping
+overlay_command cmd_host, 3, overlay_host
+overlay_command cmd_dhclient, 3, overlay_dhclient
+overlay_command cmd_tftp, 3, overlay_tftp
 
 overlay_execute:
     ; The stub's return address points to its selector and entry address.

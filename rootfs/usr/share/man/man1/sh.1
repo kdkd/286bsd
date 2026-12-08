@@ -11,15 +11,16 @@ Pipes hold 1024 bytes in RAM or 32767 on CF.
 
 Set NAME=value. Use $NAME, ${NAME}, or ${#NAME} for its length.
 Double quotes preserve spaces. Single quotes preserve literals.
-Use export, unset, and env. In read NAME ..., the last name gets the rest.
+Use export, unset, env. In read NAME ..., the last name gets the rest.
 $$ is the shell PID. $! is the last background PID.
+eval WORD ... runs shell text.
 
 Run sh FILE [ARGS] or use #!/bin/sh. Scripts have $0 to $9, $#, and
 "$@". Use shift [N], set -- [ARGS], and exit STATUS.
-Use if, elif, then, else, and fi.
+Use if, elif, then, else, fi.
 sh -c 'CMD' takes a name and arguments. sh -x traces to stderr.
 sh -e stops on untested failures. sh -u requires set parameters.
-Use set [-+]efux or set [-+]o [OPTION] in scripts.
+Use set [-+]efux or set [-+]o [OPTION].
 Use cat <<'EOF' for a literal here-document ending at EOF.
 
 Use case WORD in, pattern) CMD ;;, and esac, with *, ?, [SET], and |

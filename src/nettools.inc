@@ -2,8 +2,16 @@
 
 %ifndef CF_COMMAND_OVERLAYS
 net_config_commands
+net_ping_command
+net_lookup_commands
+%include "tftp-user.inc"
 %endif
 
+cmd_arp:
+    sys SYS_ARP
+    ret
+
+%macro net_client_data 0
 net_prefix:
     mov ah, [di]
     test ah, ah
@@ -20,14 +28,6 @@ net_prefix:
 .invalid:
     stc
     ret
-
-cmd_arp:
-    sys SYS_ARP
-    ret
-
-%ifndef CF_COMMAND_OVERLAYS
-net_ping_command
-%endif
 
 read_ipv4:
 %ifdef CF_NETMASK
@@ -88,10 +88,6 @@ read_ipv4_word:
     stc
     ret
 
-%ifndef CF_COMMAND_OVERLAYS
-%include "tftp-user.inc"
-%endif
-
 ping_localhost db "localhost",0
 ping_gateway db "gateway",0
 ping_our_host db "at286",0
@@ -123,8 +119,9 @@ interface_usage db "usage: ifconfig [ne0 [inet ADDRESS [netmask MASK]]] or route
 interface_usage db "usage: ifconfig [ne0 [inet ADDRESS]] or route add default GATEWAY",13,10,0
 %endif
 interface_error db "ne0: check console access, address and active network sessions",13,10,0
+%endmacro
 
 %ifndef CF_COMMAND_OVERLAYS
-net_lookup_commands
+net_client_data
 %endif
 
