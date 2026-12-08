@@ -129,6 +129,8 @@ async function installWorkstation(image) {
 }
 
 async function buildBootDemos(image) {
+  const systemFloppy = readFileSync('build/boot-at-test.img');
+  const floppyEnd = 1 + Math.ceil(readFileSync('build/286AT.COM').length / sectorBytes);
   const makePort = 'make -f /usr/src/ports/Makefile.cf ';
   await bootImage(image, async (command) => {
     await command('srcmount', 'Mounted read-only /usr/src overlay');
@@ -137,6 +139,9 @@ async function buildBootDemos(image) {
     await command(makePort + '/spool/pmboot.bin', 'as: wrote /spool/pmboot.bin');
     await command('echo $?', '\r\n0\r\n');
     await command(makePort + 'cfloader', 'as: wrote /spool/cfmbr.bin');
+    await command('echo $?', '\r\n0\r\n');
+    await command('as -DFLOPPY_END=' + floppyEnd + ' -b -o /spool/floppy.bin /usr/src/sys/kern/boot-test.asm',
+      'as: wrote /spool/floppy.bin');
     await command('echo $?', '\r\n0\r\n');
     await command('halt', 'System halted', false);
   });
@@ -153,11 +158,17 @@ async function buildBootDemos(image) {
   const floppy = Buffer.alloc(1440 * 1024);
   sector.copy(floppy);
   writeFileSync(join(images, 'pmboot.img'), floppy);
+  const floppySectorPath = join(staging, 'floppy.bin');
+  run(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'floppy.bin', floppySectorPath]);
+  const floppySector = readFileSync(floppySectorPath);
+  assert.deepEqual(floppySector, systemFloppy.subarray(0, sectorBytes));
+  floppySector.copy(systemFloppy);
+  writeFileSync(join(images, '286AT144.IMG'), systemFloppy);
 }
 
 try {
   writeFileSync(join(images, 'MIDNIGHT.Z3'), makeZStory());
-  run(make, ['all', ...binaries.map((name) => 'build/' + name)]);
+  run(make, ['all', 'build/boot-at-test.img', ...binaries.map((name) => 'build/' + name)]);
   for (const name of binaries) cpSync('build/' + name, join(images, name));
   buildImage('cf-boot', 'cf-boot.img', { split: 1 });
   await installWorkstation('cf-boot.img');

@@ -40,7 +40,20 @@ start:
     jc .failed
     add bx, 512
     inc si
+%ifdef FLOPPY_END
+    ; A guest build emits just the boot sector. FLOPPY_END is the first
+    ; sector beyond the padded COM payload, which begins at LBA 1.
+    %if FLOPPY_END < 2 || FLOPPY_END > 128
+        %error FLOPPY_END must be between 2 and 128
+    %endif
+    %if FLOPPY_END < 128
+        cmp si, byte FLOPPY_END
+    %else
+        cmp si, strict word FLOPPY_END
+    %endif
+%else
     cmp si, 1+(payload_end-payload+511)/512
+%endif
     jb .read
 
     cli
@@ -57,11 +70,13 @@ start:
     int 0x10
     cli
     hlt
-    jmp $
+.hang:
+    jmp short .hang
 
-drive db 0
+drive: db 0
 times 510-($-$$) db 0
 dw 0xaa55
+%ifndef FLOPPY_END
 payload:
 %ifndef COM_PAYLOAD
     %define COM_PAYLOAD "build/286BSD.COM"
@@ -69,3 +84,4 @@ payload:
 incbin COM_PAYLOAD
 payload_end:
 times FLOPPY_SECTORS*512-($-$$) db 0
+%endif

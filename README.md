@@ -1,4 +1,4 @@
-# 286BSD 3.54
+# 286BSD 3.55
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -1020,6 +1020,8 @@ versioned archive under `build/`. It compiles the ports in QEMU and
 verifies the installations after reboot.
 The release also includes the DOS and floppy protected-mode demos
 assembled by the guest as `build/PMDEMO.COM` and `build/pmboot.img`.
+`build/286AT144.IMG` boots the full AT kernel from a 1.44 MB floppy
+using the system boot sector assembled inside 286BSD.
 The guest source volume includes this README at `/usr/src/README.md`.
 Disk source volumes hold up to 1,024 entries. CF builds can read additional
 source files from reserved sectors on either side of the bootstrap data.

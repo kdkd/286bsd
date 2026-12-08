@@ -2582,6 +2582,7 @@ async function checkRawAssembler(serial) {
     'sub word [bp+di-129], strict word 0x0f00', 'xor word [bx], strict word 0xffff',
     'cmp word [ss:bp], strict word 7',
     'or bx, ax', 'adc al, bl', 'sbb bx, [bp]', 'in ax, dx', 'out dx, ax',
+    'inc cl', 'dec dh', 'inc si', 'dec bp', 'inc byte [bx+di]', 'dec word [es:bp-4]',
     'shl ax, 4', 'shr dx, 12', 'shl bl, 1', 'shr bx, 1', 'shl bh, cl', 'shr di, cl',
     'shl al, 4', 'hlt', 'jump_value equ 7', 'db jump_value', 'backward:',
     ...['jo', 'jno', 'jb', 'jae', 'jz', 'jnz', 'jbe', 'ja', 'js', 'jns',
@@ -2602,6 +2603,7 @@ async function checkRawAssembler(serial) {
     'resb -1', 'resw 16384', 'resd 16384', 'times -1 db 0', 'times UNKNOWN db 0',
     'mov ax, [fs:si]', 'mov ax, [es:]', 'mov ax, [ss:es:di]',
     'mov byte [si], 256', 'add byte [si], -129', 'cmp word [bp], al', 'xchg byte [si], 3',
+    'inc cs', 'dec [bp]',
     'jmp short distant\ntimes 128 db 0\ndistant:'];
   for (const [index, instruction] of badOpcodes.entries()) {
     writeFileSync(source, instruction + '\nret\n');
@@ -2795,6 +2797,49 @@ async function checkCfAssembler(serial) {
   });
   writeFileSync(disk, clean);
   console.log('Passed: the native assembler rebuilds the CF boot sector byte for byte and QEMU boots it.');
+}
+
+async function checkFloppyAssembler(serial) {
+  const clean = readFileSync(disk);
+  const kernel = readFileSync('build/286AT.COM');
+  const floppy = readFileSync('build/boot-at-test.img');
+  const floppyEnd = 1 + Math.ceil(kernel.length / sectorBytes);
+  const largestKernel = join(scratch, 'floppy-largest.com');
+  const largestFloppy = join(scratch, 'floppy-largest.img');
+  const padded = Buffer.alloc(127 * sectorBytes);
+  assert.ok(kernel.length <= padded.length);
+  kernel.copy(padded);
+  writeFileSync(largestKernel, padded);
+  execFileSync('nasm', ['-f', 'bin', '-DCOM_PAYLOAD="' + largestKernel + '"',
+    '-o', largestFloppy, 'src/boot-test.asm']);
+  const rebuilt = await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    const assemble = end => 'as -DFLOPPY_END=' + end + ' -b -o /spool/floppy.bin /usr/src/sys/kern/boot-test.asm';
+    await command(assemble(128), 'as: wrote /spool/floppy.bin');
+    const large = await command('uuencode /spool/floppy.bin FLOPPY', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(large, 'FLOPPY'), readFileSync(largestFloppy).subarray(0, sectorBytes));
+    await command(assemble(floppyEnd), 'as: wrote /spool/floppy.bin');
+    await command(assemble(129), 'FLOPPY_END must be between 2 and 128');
+    const output = await command('uuencode /spool/floppy.bin FLOPPY', '\r\nend\r\n');
+    return decodeUu(output, 'FLOPPY');
+  });
+  assert.deepEqual(rebuilt, floppy.subarray(0, sectorBytes));
+  rebuilt.copy(floppy);
+  const boot = join(scratch, 'guest-floppy.img');
+  writeFileSync(boot, floppy);
+  await withGuest([...serial, '-boot', 'a', '-drive',
+    'file=' + boot + ',if=floppy,format=raw,readonly=on'], async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('uname -m', '\r\ni286\r\n');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: the native assembler rebuilds the system floppy boot sector and QEMU boots the AT kernel from it.');
+  const dosbox = process.env.BSD286_BOOT_DOSBOX;
+  if (dosbox) {
+    expectDosBox286(dosbox, 'guest-floppy', ['imgmount a "' + boot + '" -t floppy', 'boot -l a'], prompt);
+    console.log('Passed: the guest-built system floppy reaches the shell on the DOSBox-X 286 CPU.');
+  }
 }
 
 async function checkAssemblerIncludes(serial) {
@@ -4042,6 +4087,7 @@ try {
     await checkRawAssemblerSymbols(serial);
     await checkDosAssembler(serial);
     await checkCfAssembler(serial);
+    await checkFloppyAssembler(serial);
     await checkAssemblerIncludes(serial);
     await checkV5Executable(serial);
     await checkAssemblerSourceIncludes(serial);

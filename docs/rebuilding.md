@@ -175,6 +175,7 @@ memory source. The assembler also accepts register moves to and from
 segment registers and far jumps with a segment and offset.
 Use `not`, `neg`, `mul`, `imul`, `div`, and `idiv` with a single byte or
 word register or a sized memory operand such as `mul word [bp - 2]`.
+The same operand sizes apply to `inc` and `dec`.
 Use `imul ax, 7` to multiply a word register by a signed immediate, or
 `imul dx, [bp - 2], byte -3` to multiply a separate source. The assembler
 emits a word immediate unless you request `byte`.
@@ -262,6 +263,12 @@ The release includes the guest-built `build/PMDEMO.COM` and a bootable
 1.44 MB floppy image at `build/pmboot.img`.
 `make test-native-boot-286` also saves the verified guest-built executable
 as `build/PMDEMO.COM` on the host.
+
+To rebuild the system floppy's boot sector, mount the source volume and
+assemble `/usr/src/sys/kern/boot-test.asm` with `as -DFLOPPY_END=N -b -o /spool/floppy.bin`.
+Set `N` to one plus the kernel COM size rounded up to 512-byte sectors.
+The assembler produces a single 512-byte sector. The release places that
+sector before `286AT.COM` in `build/286AT144.IMG`.
 
 The standalone CF boot sector also builds from canonical source inside
 286BSD. Mount the source volume and export the assembled sector.

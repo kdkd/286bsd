@@ -1544,6 +1544,7 @@ asm_native_shift:
     add al, dl
     jmp asm_word
 
+%define ASM_UNARY_COUNTER 0x200
 %macro asm_unary_handler 2
 asm_native_%1:
     mov bp, %2
@@ -1554,6 +1555,8 @@ asm_unary_handler neg,  0x18
 asm_unary_handler mul,  0x20
 asm_unary_handler div,  0x30
 asm_unary_handler idiv, 0x38
+asm_unary_handler inc, ASM_UNARY_COUNTER
+asm_unary_handler dec, ASM_UNARY_COUNTER+8
 
 ; IMUL on the 286 permits a word destination with a signed immediate.
 ; With two operands, the destination is also the source.
@@ -1653,6 +1656,10 @@ asm_native_unary:
     jc .memory
     cmp ah, 1
     ja asm_invalid
+    jne .register
+    test bp, ASM_UNARY_COUNTER
+    jnz .word_counter
+.register:
     mov dl, al
     or dl, 0xc0
     xor al, al
@@ -1667,12 +1674,26 @@ asm_native_unary:
     push ax
     mov ax, bp
     xchg al, ah
+    test al, ASM_UNARY_COUNTER >> 8
+    jz .arithmetic
+    and al, 1
+    add al, 0xfe
+    jmp .modrm
+.arithmetic:
     add al, 0xf6
+.modrm:
     or ah, dl
     call asm_word
     pop ax
     jc asm_invalid
     jmp asm_memory_displacement
+.word_counter:
+    call asm_end_line
+    jc asm_invalid
+    mov cx, bp
+    add al, cl
+    add al, 0x40
+    jmp asm_byte
 
 ; Parse byte or word followed by a bracketed address. Bit eight of BP
 ; marks a word, leaving the low byte available for its opcode extension.
@@ -1814,6 +1835,7 @@ asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_na
                     dw U(native_not), U(asm_native_not), U(native_neg), U(asm_native_neg)
                     dw U(native_mul), U(asm_native_mul), U(native_imul), U(asm_native_imul)
                     dw U(native_div), U(asm_native_div), U(native_idiv), U(asm_native_idiv)
+                    dw U(pattern_inc), U(asm_native_inc), U(pattern_dec), U(asm_native_dec)
                     dw U(native_lea), U(asm_native_lea), U(native_test), U(asm_native_test)
                     dw U(pattern_push), U(asm_native_push), U(pattern_pop), U(asm_native_pop)
                     dw U(native_xchg), U(asm_native_xchg), 0

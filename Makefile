@@ -165,7 +165,7 @@ test-cf-boot test-cf-dirs: build/286ATCF$(CF_SUFFIX).COM build/cf-mbr.bin
 	    $(if $(filter 1,$(CF_SPLIT_SHELL)),build/shell-at-cf-split.bin)
 
 ifeq ($(CF_SPLIT_SHELL),1)
-test-cf-boot test-cf-dirs: build/shell-at-cf-split.bin
+test-cf-boot test-cf-dirs: build/shell-at-cf-split.bin build/boot-at-test.img
 endif
 
 .PHONY: test-native-boot-286
