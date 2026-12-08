@@ -1,4 +1,4 @@
-# 286BSD 4.71
+# 286BSD 4.72
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -1057,6 +1057,7 @@ entry and follows the file on rename.
 On disk-loaded images, `touch PATH ...` updates the modification time of
 files and directories in `/spool` and creates empty files for missing paths.
 Use `touch -c` to update only existing entries.
+Use `touch -t [[CC]YY]MMDDhhmm[.SS]` to set an explicit UTC modification time.
 The workstation and server images install native ports in `/spool/bin`
 and add it to root's search path. Both include `arithmetic`, `caesar`,
 `fortune`, `hangman`, `morse`, `number`, `zinfo`, and `zrun`. Try

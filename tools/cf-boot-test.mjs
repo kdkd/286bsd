@@ -177,6 +177,26 @@ async function checkSpoolMtime(serial) {
     await command('echo $?', '\r\n1\r\n');
     await command('test ! -e /spool/ref-invalid', prompt);
     await command('echo $?', '\r\n0\r\n');
+    await command('touch -t 200002291318.59 /spool/time-content /spool/explicit-stamp', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('ls -lT /spool/time-content', 'Feb 29 13:18:58 2000 /spool/time-content');
+    await command('cat /spool/time-content', '\r\nbytes stay put\r\n');
+    await command('touch -c -t 9912312359 /spool/touch-dir /spool/ref-absent', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('ls -ldT /spool/touch-dir', 'Dec 31 23:59:00 1999 /spool/touch-dir');
+    await command('test ! -e /spool/ref-absent', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('touch -t 07070809.02 /spool/time-current-year', prompt);
+    await command('ls -lT /spool/time-current-year', 'Jul  7 08:09:02 2024 /spool/time-current-year');
+    await command('touch -t 210712312359.58 /spool/time-max', prompt);
+    await command('ls -lT /spool/time-max', 'Dec 31 23:59:58 2107 /spool/time-max');
+    for (const invalid of ['210002291212', '197912311200', '210801011200', '202404311626', '07072409', '07070809.7']) {
+      await command('touch -t ' + invalid + ' /spool/time-invalid', 'touch: invalid timestamp');
+      await command('echo $?', '\r\n1\r\n');
+    }
+    await command('test ! -e /spool/time-invalid', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('date', '2024-02-29 12:44:');
     await command('rm /spool/inc-data', prompt);
     const missing = await command('make -f /spool/incremental.mk /spool/inc-many', 'missing or invalid build rule');
     assert.doesNotMatch(missing, /cc: wrote/);
@@ -184,14 +204,16 @@ async function checkSpoolMtime(serial) {
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     await command('ls -l /spool/mtime-moved', overwritten + ' /spool/mtime-moved');
-    await command('ls -ld /spool/touch-dir', 'Feb 29 12:43 /spool/touch-dir');
+    await command('ls -ldT /spool/touch-dir', 'Dec 31 23:59:00 1999 /spool/touch-dir');
     await command('ls -l /spool/copied-stamp', '0 Feb 29 12:44 /spool/copied-stamp');
     await command('ls -l /spool/touch-empty', '0 Feb 29 12:43 /spool/touch-empty');
+    await command('ls -lT /spool/explicit-stamp', 'Feb 29 13:18:58 2000 /spool/explicit-stamp');
   });
   writeFileSync(disk, baseline);
   console.log('Passed: CF modification times show in ls and survive host import, same-size shell and native updates, rename, and reboot.');
   console.log('Passed: touch creates multiple files, updates quoted names and directories, and skips missing paths with -c.');
   console.log('Passed: touch -r copies a timestamp to files and directories, including new files, with reboot persistence.');
+  console.log('Passed: touch -t validates BSD timestamp forms, preserves file data and the RTC, and persists across reboot.');
   console.log('Passed: touch creates empty CF files, updates existing timestamps, and triggers make without changing source bytes.');
   console.log('Passed: make checks each prerequisite, builds generated dependencies first, and stops on missing or cyclic input.');
   console.log('Passed: .PHONY rebuilds dated targets and satisfies or forces their prerequisites.');

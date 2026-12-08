@@ -384,6 +384,10 @@ An identical file keeps its modification time.
 Use `touch -r REFERENCE PATH ...` to copy a stored modification
 time onto spool files or directories. The reference can be a dated
 file on `/dos`. Add `-c` to skip absent destinations.
+Use `touch -t [[CC]YY]MMDDhhmm[.SS] PATH ...` to set a UTC modification
+time between 1980 and 2107. Without a year, it uses the RTC year. Use
+`00` through `68` for 2000 through 2068 or `80` through `99` for 1980
+through 1999. The disk stores modification times in two-second increments.
 
 Use `.ifdef NAME`, `.ifndef NAME`, or `.if defined(NAME)` in a native
 Makefile. Use `.if empty(NAME)` to test whether a variable expands to
