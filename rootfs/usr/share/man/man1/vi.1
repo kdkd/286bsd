@@ -32,6 +32,9 @@ DESCRIPTION
      Use :w /spool/copy to write a new file and keep editing the
      original buffer. Use :wq /spool/copy to write a new file and quit.
      Existing destinations are preserved.
+     Use :r FILE or :read FILE to insert a file below the current line.
+     The insertion, including any added line endings, must fit in
+     1024 bytes and in the edit buffer. Quote paths with spaces.
 
      vi uses the same buffer and file limits as edit. It preserves LF
      or CRLF when editing an existing file. Run it on an interactive

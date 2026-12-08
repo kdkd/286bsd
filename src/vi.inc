@@ -407,16 +407,23 @@ vi_put_before:
     jmp vi_put_line
 
 vi_put_after:
+    call vi_after_line
+    jmp vi_put_line
+
+; Return the insertion point and any separator needed after the current line.
+vi_after_line:
     mov bx, [U(edit_next)]
     xor dx, dx
     cmp bx, [U(edit_end)]
-    jne vi_put_line
+    jne .ready
     cmp bx, U(ed_buffer)
-    je vi_put_line
+    je .ready
     cmp byte [bx-1], 10
-    je vi_put_line
+    je .ready
     ; Separate the pasted line from a current line without a terminator.
-    call vi_line_ending
+    jmp vi_line_ending
+.ready:
+    ret
 
 vi_put_line:
     mov cx, [U(vi_yank_length)]
@@ -433,6 +440,61 @@ vi_put_line:
     call vi_store_ending
     mov si, U(pipe_input)
     rep movsb
+    jmp vi_insert_capture
+.empty:
+    mov word [U(edit_status)], U(vi_nothing_yanked)
+    jmp edit_refresh
+
+; Read into the unused tail first, keeping the yank and undo buffers intact
+; until the entire insertion is known to fit.
+vi_read_file:
+    mov di, U(ed_buffer)
+    add di, [U(ed_size)]
+    mov cx, [U(edit_limit)]
+    sub cx, [U(ed_size)]
+    cmp cx, PIPE_CAPACITY
+    jbe .read
+    mov cx, PIPE_CAPACITY
+.read:
+    call read_small_file
+    jc .failed
+    jcxz .empty
+    xor bp, bp
+    cmp byte [di-1], 10
+    je .prefix
+    call vi_line_ending
+    mov bp, dx
+.prefix:
+    mov si, di
+    sub si, cx
+    call vi_after_line
+    mov di, cx
+    add di, dx
+    add di, bp
+    cmp di, PIPE_CAPACITY
+    ja edit_insert_full
+    add di, [U(ed_size)]
+    cmp di, [U(edit_limit)]
+    ja edit_insert_full
+    mov di, bx
+    add di, dx
+    push di
+    mov di, U(capture_output)
+    call vi_store_ending
+    rep movsb
+    mov dx, bp
+    mov ax, [U(edit_newline)]
+    call vi_store_ending
+    jmp vi_insert_capture
+.failed:
+    jnz edit_insert_full
+    mov ax, U(vi_read_failed)
+    jmp edit_write.status
+.empty:
+    mov ax, U(vi_read_empty)
+    jmp edit_write.status
+
+vi_insert_capture:
     mov cx, di
     sub cx, U(capture_output)
     mov ax, [U(capture_output)]
@@ -442,9 +504,6 @@ vi_put_line:
     mov [U(edit_position)], dx
     mov word [U(edit_goal)], -1
     jmp edit_changed
-.empty:
-    mov word [U(edit_status)], U(vi_nothing_yanked)
-    jmp edit_refresh
 
 vi_search:
     xor bx, bx
@@ -485,6 +544,8 @@ vi_command_run:
     mov ax, [U(ed_chunk)]
     cmp al, 'w'
     je .write
+    cmp al, 'r'
+    je .read
     cmp cx, 2
     jne .single
     cmp ax, 'q!'
@@ -530,6 +591,23 @@ vi_command_run:
     jnz edit_quit.done
     mov ax, U(vi_copy_saved)
     jmp edit_write.status
+.read:
+    mov bx, cx
+    mov si, U(ed_chunk)
+    mov byte [si+bx], 0
+    inc si
+    cmp byte [si], ' '
+    jbe .read_path
+    mov bx, U(vi_read_tail)
+    call asm_prefix
+    jc .bad_command
+    cmp byte [si], ' '
+    ja .bad_command
+.read_path:
+    call skip_spaces
+    call shell_path_operand
+    jc .bad_command
+    jmp vi_read_file
 .quit:
     cmp byte [U(ed_dirty)], 0
     je edit_quit.done
@@ -539,6 +617,7 @@ vi_command_run:
     sub al, '0'
     cmp al, 9
     jbe edit_line_commit
+.bad_command:
     mov word [U(edit_status)], U(vi_bad_command)
     jmp edit_refresh
 
@@ -559,3 +638,6 @@ vi_copy_saved db "Wrote copy",0
 vi_yanked db "Line yanked",0
 vi_yank_failed db "Cannot yank this line",0
 vi_nothing_yanked db "No yanked line",0
+vi_read_tail db "ead",0
+vi_read_failed db "Cannot read file",0
+vi_read_empty db "Empty file",0

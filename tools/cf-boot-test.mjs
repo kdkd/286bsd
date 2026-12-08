@@ -2418,6 +2418,45 @@ async function checkCompactArgs(serial) {
   console.log('Passed: native C pushes signed byte and word arguments and pushes pointer arguments from SI.');
 }
 
+async function checkViRead(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'read-text');
+  const undo = Buffer.from('alpha\nbeta\ngamma\n');
+  for (const [name, text] of [
+    ['read-base', 'first\r\nlast'],
+    ['insert text', 'insert LF\nend'],
+    ['read-undo', undo],
+    ['read-empty', ''],
+    ['read-large', 'x'.repeat(1025)],
+  ]) {
+    writeFileSync(source, text);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, source]);
+  }
+  await withGuest(serial, async (guest, expect, command) => {
+    await expect(prompt);
+    await command('vi /spool/read-base', 'Normal  i Insert', false);
+    guest.stdin.write('yy:read "/spool/insert text"\r');
+    await expect('insert LF', false);
+    guest.stdin.write('upG:r "/spool/insert text"\r:wq\r');
+    await expect(prompt);
+    const saved = await command('uuencode /spool/read-base INSERT', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(saved, 'INSERT'), Buffer.from('first\r\nfirst\r\nlast\r\ninsert LF\nend\r\n'));
+    await command('vi /spool/read-undo', 'Normal  i Insert', false);
+    guest.stdin.write('dd:r /spool/missing\r');
+    await expect('Cannot read file', false);
+    guest.stdin.write(':r /spool/read-empty\r');
+    await expect('Empty file', false);
+    guest.stdin.write(':r /spool/read-large\r');
+    await expect('Buffer full', false);
+    guest.stdin.write('u:wq\r');
+    await expect(prompt);
+    const restored = await command('uuencode /spool/read-undo RESTORED', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(restored, 'RESTORED'), undo);
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: vi reads a named file after the current line and preserves yank and undo state across rejected reads.');
+}
+
 async function checkSedAddresses(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'sed-lines');
@@ -5756,6 +5795,7 @@ try {
     await checkMd5(serial, fixture);
     await checkCEscapes(serial);
     await checkViYank(serial);
+    await checkViRead(serial);
     await checkCompactArgs(serial);
     await checkSedAddresses(serial);
     await checkStringMacros(serial);
