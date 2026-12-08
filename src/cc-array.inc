@@ -63,7 +63,7 @@ cc_array_declared:
     push bx
 %endif
 %ifdef CF_COMMAND_OVERLAYS
-    call cc_pp_array_size
+    call cc_array_size
 %else
     call cc_number
 %endif
@@ -121,6 +121,97 @@ cc_array_declared:
 %endif
 
 %ifdef CF_COMMAND_OVERLAYS
+; Keep SI on the closing bracket for either an explicit or inferred bound.
+cc_array_size:
+    call skip_spaces
+    cmp byte [si], ']'
+    jne cc_pp_array_size
+    push si
+    inc si
+    call cc_local_equals
+    jc .done
+    call skip_spaces
+    cmp byte [si], '"'
+    jne .list
+    cmp byte [U(cc_array_type)], 0
+    jne .error
+    call cc_sizeof_value.string
+    jmp .done
+.list:
+    mov bx, U(token_open)
+    call cc_token
+    jc .done
+    call cc_array_count_items
+    jmp .done
+.error:
+    stc
+.done:
+    pop si
+    ret
+
+; Count top-level items, leaving expression validation and code generation
+; to the normal initializer. Calls and subscripts may contain commas.
+cc_array_count_items:
+    xor cx, cx
+.item:
+    call skip_spaces
+    cmp byte [si], '}'
+    je .count
+    inc cx
+    xor dx, dx
+.byte:
+    lodsb
+    test al, al
+    jz .error
+    cmp al, '"'
+    je .literal
+    cmp al, 39
+    je .literal
+    cmp al, '('
+    je .open
+    cmp al, '['
+    je .open
+    cmp al, ')'
+    je .close
+    cmp al, ']'
+    je .close
+    test dx, dx
+    jnz .byte
+    cmp al, ','
+    je .item
+    cmp al, '}'
+    jne .byte
+.count:
+    mov ax, cx
+    test ax, ax
+    jz .error
+    ret
+.open:
+    inc dx
+    jmp .byte
+.close:
+    test dx, dx
+    jz .error
+    dec dx
+    jmp .byte
+.literal:
+    dec si
+    push cx
+    push dx
+    cmp al, '"'
+    jne .character
+    call cc_sizeof_value.string
+    jmp .decoded
+.character:
+    call cc_character
+.decoded:
+    pop dx
+    pop cx
+    jnc .byte
+.error:
+    stc
+    ret
+
 ; Initialize an automatic byte or word array in declaration order.
 cc_array_initialize:
     mov al, ARRAY_TYPE

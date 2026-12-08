@@ -522,8 +522,35 @@ async function checkArrayInitializers(command) {
   }
   await command('/spool/array-init', prompt);
   await command('echo $?', '\r\n74\r\n');
-  await command('rm ' + source + ' /spool/array-init', prompt);
   console.log('Passed: C declarations combine arrays, pointers, scalar locals and initializers without losing their base type.');
+  const inferred = [
+    'int bump(int *n, int step) { n[0]=n[0]+step; return n[0]; }',
+    'int main(void) {',
+    'int n[]={2}, words[]={bump(n,3), 1+(2*3), bump(n,4),};',
+    `unsigned char bytes[]="B\\0" "SD", chars[]={',', '}'};`,
+    'if (sizeof words!=6 || words[0]!=5 || words[1]!=7 || words[2]!=9) return 1;',
+    'if (sizeof bytes!=5 || bytes[1] || bytes[3]!=68 || bytes[4]) return 2;',
+    'if (sizeof chars!=2 || chars[0]!=44 || chars[1]!=125 || n[0]!=9) return 3;',
+    'return 75; }',
+  ];
+  for (const [index, line] of inferred.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc -o /spool/array-init ' + source, 'cc: wrote /spool/array-init');
+  for (const invalid of [
+    'int main(void){int list[];return 0;}',
+    'int main(void){int list[]={};return 0;}',
+    'int main(void){char list[]={1,,};return 0;}',
+    'int main(void){int list[]="bad";return 0;}',
+  ]) {
+    await command('write ' + source + ' ' + invalid, prompt);
+    await command('cc -o /spool/array-init ' + source, 'unsupported syntax');
+    await command('echo $?', '\r\n1\r\n');
+  }
+  await command('/spool/array-init', prompt);
+  await command('echo $?', '\r\n75\r\n');
+  await command('rm ' + source + ' /spool/array-init', prompt);
+  console.log('Passed: automatic array bounds are inferred from string and brace initializers, including calls and quoted delimiters.');
 }
 
 async function checkLongIdentifiers(command) {

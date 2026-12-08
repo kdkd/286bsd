@@ -406,6 +406,8 @@ Local integer and character arrays accept brace initializers. Elements
 take their values when the declaration runs, and unused elements are zero.
 Local character arrays also accept quoted strings, including adjacent
 literals. A string that exactly fills the array leaves off its final NUL.
+Omit the bound in `int values[] = {1, 2}` or `char msg[] = "hello"` to
+let the compiler count the elements. An inferred string size includes its NUL.
 File-scope enums supply signed word constants for expressions, array bounds,
 initializers, and cases. Declare `enum Mode { Quiet, Verbose };` and use
 `enum Mode` as a word type. Typedefs accept named or anonymous enum types.
