@@ -50,6 +50,36 @@ cmd_cd:
 %ifdef CF_COMMAND_OVERLAYS
     call shell_path_operand
     jc file_error
+    xor dx, dx
+    cmp word [si], '-'
+    jne .save
+    mov si, U(previous_cwd)
+    cmp byte [si], 0
+    je .unset
+    inc dx
+.save:
+    push dx
+    push si
+    mov si, U(cwd_path)
+    mov di, U(var_input)
+    call copy_string
+    pop si
+    call cd_path
+    pop dx
+    test ax, ax
+    jnz .done
+    mov si, U(var_input)
+    mov di, U(previous_cwd)
+    call copy_string
+    test dx, dx
+    jnz cmd_pwd
+    jmp ok
+.unset:
+    say cd_oldpwd_error
+    mov ax, 1
+.done:
+    ret
+cd_oldpwd_error db "cd: OLDPWD is unset",13,10,0
 %endif
 cd_path:
     cmp byte [si], 0
@@ -976,6 +1006,9 @@ mode_text db "-rw-r--r--  ",0
 mode_dir db "drwxr-xr-x  ",0
 mode_command db "-r-xr-xr-x  ",0
 cwd_path times FILE_NAME db 0
+%ifdef CF_COMMAND_OVERLAYS
+previous_cwd times FILE_NAME db 0
+%endif
 path_buf times FILE_NAME db 0
 executable_directory times FILE_NAME db 0
 file_append dw 0

@@ -72,6 +72,7 @@ user_profile_restart:
 user_restart:
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(stderr_to_null)], 0
+    mov byte [U(previous_cwd)], 0
 %endif
     call init_home
     mov si, U(motd_path)

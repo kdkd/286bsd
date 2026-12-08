@@ -718,6 +718,22 @@ async function checkShellEval(command) {
   console.log('Passed: eval changes current shell variables, runs lists and pipelines, and honors tested failures under errexit.');
 }
 
+async function checkPreviousDirectory(command) {
+  await command('cd -', 'cd: OLDPWD is unset');
+  await command('echo $?', '\r\n1\r\n');
+  await command('cd /spool', prompt);
+  await command('echo "$PWD:$OLDPWD"', '\r\n/spool:/root\r\n');
+  await command('cd /etc/passwd', 'Not a directory');
+  await command('make -C /tmp -f /spool/no-manifest', prompt);
+  await command('echo "$PWD:$OLDPWD"', '\r\n/spool:/root\r\n');
+  await command('cd -', '\r\n/root\r\n');
+  await command('env', '\r\nPWD=/root\r\nOLDPWD=/spool\r\n');
+  await command('cd -', '\r\n/spool\r\n');
+  await command('cd', prompt);
+  await command('echo "$PWD:$OLDPWD"', '\r\n/root:/spool\r\n');
+  console.log('Passed: cd swaps the current and previous paths and preserves both across a failed cd or temporary make directory.');
+}
+
 async function checkCommandLists(command) {
   const list = await command('echo first ; false && echo skipped || echo second ; true || echo skipped',
     '\r\nfirst\r\nsecond\r\n');
@@ -5664,6 +5680,7 @@ try {
       await command('ping -c 1 localhost', '16 bytes from localhost: icmp_seq=1');
       await command('host', 'usage: host NAME [SERVER]');
       await command('tftp', 'tftp: no network interface');
+      await checkPreviousDirectory(command);
     }
     if (wide) {
       await command('df', '/spool                6           106');

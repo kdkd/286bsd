@@ -5,6 +5,13 @@ cmd_env:
     call print
     say env_pwd
     say cwd_path
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(previous_cwd)], 0
+    je .path
+    say env_oldpwd
+    say previous_cwd
+.path:
+%endif
     say env_path
 %ifdef SHELL_FULL
     cmp byte [U(exec_path_set)], 0
@@ -33,6 +40,9 @@ cmd_env:
 
 env_home db "HOME=",0
 env_pwd db 13,10,"PWD=",0
+%ifdef CF_COMMAND_OVERLAYS
+env_oldpwd db 13,10,"OLDPWD=",0
+%endif
 env_path db 13,10,"PATH="
 %ifdef SHELL_FULL
          db 0

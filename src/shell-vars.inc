@@ -583,6 +583,13 @@ shell_home_value:
 shell_pwd_value:
     mov si, U(cwd_path)
     ret
+shell_oldpwd_value:
+    mov si, U(previous_cwd)
+    cmp byte [si], 0
+    jne .done
+    mov si, U(empty_string)
+.done:
+    ret
 shell_path_value:
     mov si, U(exec_path)
     cmp byte [U(exec_path_set)], 0
@@ -891,9 +898,11 @@ shell_readonly_var:
     ret
 
 var_system_names dw var_home, shell_home_value, var_pwd, shell_pwd_value
+                 dw var_oldpwd, shell_oldpwd_value
                  dw var_path, shell_path_value, var_term, shell_term_value, 0
 var_home db "HOME",0
 var_pwd db "PWD",0
+var_oldpwd db "OLDPWD",0
 var_path db "PATH",0
 var_term db "TERM",0
 var_expansion_error db "sh: invalid or long parameter expansion",13,10,0
