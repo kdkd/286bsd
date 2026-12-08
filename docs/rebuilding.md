@@ -227,7 +227,10 @@ supported by RAM, the spool, or the source volume. The assembler
 accepts files up to 65,535 bytes from the DOS partition.
 
 Use `%define NAME` for a flag or `%define NAME NUMBER` for a 16-bit
-integer constant. Numeric definitions work in data and immediate
+integer constant. `%define NAME (EXPRESSION)` stores a parenthesized
+numeric expression and resolves its definitions at each use. Up to eight
+expressions of 47 characters each can be active. They share the same name
+table as the numeric definitions. Numeric definitions work in data and immediate
 operands. `%ifdef NAME` and `%ifndef NAME` select source, with optional
 `%elifdef NAME`, `%elifndef NAME`, or `%else` branches and a closing
 `%endif`. Definitions and conditions are shared with included source.

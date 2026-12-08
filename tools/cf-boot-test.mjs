@@ -4498,6 +4498,45 @@ async function checkAssemblerAssignments(serial) {
   console.log('Passed: assembler %assign and %undef update constants across includes, reuse a full table, and match NASM.');
 }
 
+async function checkAssemblerExpressionMacros(serial) {
+  const clean = readFileSync(disk);
+  const definitions = Array.from({ length: 8 }, (_, i) => `%define E${i} (BASE + ${i})`);
+  const sources = [
+    ['macro-expr.s', [
+      ...definitions, '%define BASE 11', '%assign FIRST E0',
+      '%undef E3', '%define FILL (E7 + 1)', '%define E4 (BASE + 40)',
+      '%assign E5 6', '%define NEXT (E6)', '%define BASE 22',
+      '%if FILL = 30', 'mov ax, FILL+1', '%else', 'bad expression', '%endif',
+      'ret', 'dw FIRST, E0, E4, E5, NEXT', '',
+    ].join('\n')],
+    ['macro-full.s', [...definitions, '%define OTHER (55)', 'ret', ''].join('\n')],
+    ['macro-bad.s', '%define A (4\nret\n'],
+    ['macro-cycle.s', '%define A (B)\n%define B (A)\nmov ax, A\nret\n'],
+  ];
+  for (const [name, content] of sources) {
+    const path = join(scratch, name);
+    writeFileSync(path, content);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
+  }
+  const expected = join(scratch, 'macro-expr.bin');
+  execFileSync('nasm', ['-f', 'bin', '-o', expected, join(scratch, 'macro-expr.s')]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cd /spool', prompt);
+    await command('as -o macro-expr macro-expr.s', 'as: wrote macro-expr');
+    await command('./macro-expr', prompt);
+    await command('echo $?', '\r\n31\r\n');
+    for (const [name] of sources.slice(1)) {
+      await command('as -o macro-expr ' + name, 'invalid instruction');
+      await command('echo $?', '\r\n1\r\n');
+    }
+    const image = await command('uuencode macro-expr MACROEXPR', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(image, 'MACROEXPR').subarray(8), readFileSync(expected));
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: assembler expression macros resolve at use, reuse slots on replacement or removal, and match NASM.');
+}
+
 async function checkAssemblerRepeat(serial) {
   const clean = readFileSync(disk);
   const sources = [
@@ -5556,6 +5595,7 @@ try {
     await checkAssemblerConditionals(serial);
     await checkAssemblerDefinitions(serial);
     await checkAssemblerAssignments(serial);
+    await checkAssemblerExpressionMacros(serial);
     await checkAssemblerRepeat(serial);
     await checkAssemblerMacros(serial);
     await checkAssemblerShifts(serial);

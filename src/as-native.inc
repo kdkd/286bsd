@@ -757,9 +757,8 @@ asm_value_atom:
 .macro:
     pop si
     mov [si], dl
-    cmp byte [di+ASM_PP_HAS_NUMBER], 0
-    je asm_invalid
-    mov ax, [di+ASM_PP_NUMBER]
+    call asm_pp_macro_value
+    jc asm_invalid
 .constant:
     xor cx, cx
     ret

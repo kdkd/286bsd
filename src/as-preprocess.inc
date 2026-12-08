@@ -4,6 +4,9 @@
 %define ASM_PP_BYTES (ASM_NAME_BYTES+3)
 %define ASM_PP_NUMBER ASM_NAME_BYTES
 %define ASM_PP_HAS_NUMBER (ASM_NAME_BYTES+2)
+%define ASM_PP_EXPRESSION 2
+%define ASM_PP_EXPRESSION_BYTES 48
+%define ASM_PP_EXPRESSION_SLOTS 8
 %define ASM_PP_SKIP 1
 %define ASM_PP_OUTER 2
 %define ASM_PP_ELSE 4
@@ -95,6 +98,9 @@ asm_pp_seed:
     mov word [U(asm_macro_top)], U(asm_macro_calls)
     mov [U(asm_pp_expr_depth)], al
     mov [U(asm_scope)], al
+    mov di, U(asm_pp_expressions)
+    mov cx, ASM_PP_EXPRESSION_BYTES*ASM_PP_EXPRESSION_SLOTS/2
+    rep stosw
     mov al, [U(asm_pp_saved_count)]
     mov [U(asm_pp_count)], al
     imul cx, ax, ASM_PP_BYTES
@@ -298,6 +304,8 @@ asm_pp_define:
     jc .done
     call skip_spaces
     jz .flag
+    cmp byte [si], '('
+    je asm_pp_define_expression
     call asm_number
     jc .done
     call asm_end_line
@@ -307,6 +315,66 @@ asm_pp_define:
 .flag:
     xor ax, ax
     xor dx, dx
+    jmp asm_pp_record
+.done:
+    ret
+
+; Keep a parenthesized expression intact so its names resolve at each use.
+asm_pp_define_expression:
+    push si
+    xor cx, cx
+.scan:
+    lodsb
+    cmp al, '('
+    je .open
+    cmp al, ')'
+    je .close
+    test al, al
+    jz .bad_scan
+    cmp al, ';'
+    jne .scan
+.bad_scan:
+    pop si
+    jmp asm_invalid
+.open:
+    inc cx
+    jmp .scan
+.close:
+    dec cx
+    jnz .scan
+    mov bx, si
+    call asm_end_line
+    pop si
+    jc .done
+    sub bx, si
+    cmp bx, ASM_PP_EXPRESSION_BYTES
+    jae asm_invalid
+    push bx
+    push si
+    mov si, U(asm_pp_ident)
+    call asm_pp_find
+    jc .free_slot
+    cmp byte [di+ASM_PP_HAS_NUMBER], ASM_PP_EXPRESSION
+    jne .free_slot
+    mov di, [di+ASM_PP_NUMBER]
+    jmp .copy
+.free_slot:
+    mov di, U(asm_pp_expressions)
+.slot:
+    cmp byte [di], 0
+    je .copy
+    add di, ASM_PP_EXPRESSION_BYTES
+    cmp di, U(asm_pp_expressions_end)
+    jb .slot
+    add sp, 4
+    jmp asm_invalid
+.copy:
+    mov ax, di
+    pop si
+    pop cx
+    rep movsb
+    mov byte [di], 0
+    mov dx, ASM_PP_EXPRESSION
     jmp asm_pp_record
 .done:
     ret
@@ -348,6 +416,7 @@ asm_pp_remove:
     mov si, U(asm_pp_ident)
     call asm_pp_find
     jc .success
+    call asm_pp_drop_expression
     dec byte [U(asm_pp_count)]
     lea si, [di+ASM_PP_BYTES]
     dec cx
@@ -358,6 +427,16 @@ asm_pp_remove:
 .success:
     pop si
     clc
+    ret
+
+asm_pp_drop_expression:
+    cmp byte [di+ASM_PP_HAS_NUMBER], ASM_PP_EXPRESSION
+    jne .done
+    push bx
+    mov bx, [di+ASM_PP_NUMBER]
+    mov byte [bx], 0
+    pop bx
+.done:
     ret
 
 asm_pp_error:
@@ -380,13 +459,18 @@ asm_pp_record:
     push ax
     mov si, U(asm_pp_ident)
     call asm_pp_find
-    jnc .record
+    jnc .replace
     cmp byte [U(asm_pp_count)], ASM_PP_MACROS
     jae .full
     inc byte [U(asm_pp_count)]
     push di
     call copy_string
     pop di
+    jmp .record
+.replace:
+    cmp dl, ASM_PP_EXPRESSION
+    je .record
+    call asm_pp_drop_expression
 .record:
     pop ax
     pop si
@@ -721,9 +805,8 @@ asm_pp_value:
     call asm_symbol_address
     jmp .found
 .macro:
-    cmp byte [di+ASM_PP_HAS_NUMBER], 0
-    je .missing
-    mov ax, [di+ASM_PP_NUMBER]
+    call asm_pp_macro_value
+    jmp .restore
 .found:
     clc
 .restore:
@@ -754,6 +837,21 @@ asm_pp_value:
     ret
 .absolute:
     mov ax, [U(asm_absolute_cursor)]
+    clc
+    ret
+
+asm_pp_macro_value:
+    cmp byte [di+ASM_PP_HAS_NUMBER], 0
+    je asm_invalid
+    mov ax, [di+ASM_PP_NUMBER]
+    cmp byte [di+ASM_PP_HAS_NUMBER], ASM_PP_EXPRESSION
+    jne .number
+    push si
+    mov si, ax
+    call asm_pp_factor
+    pop si
+    ret
+.number:
     clc
     ret
 
@@ -848,5 +946,7 @@ asm_pp_expr_depth db 0
 asm_equ_expr db 0
 asm_pp_levels times ASM_PP_DEPTH+1 db 0
 asm_pp_ident times ASM_SYMBOL_NAME_BYTES db 0
+asm_pp_expressions times ASM_PP_EXPRESSION_BYTES*ASM_PP_EXPRESSION_SLOTS db 0
+asm_pp_expressions_end:
 asm_pp_saved_count db 0
 asm_pp_saved equ asm_repeat_frames-ASM_PP_MACROS*ASM_PP_BYTES
