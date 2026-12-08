@@ -721,6 +721,19 @@ shell_word_spaces:
 .done:
     ret
 
+; A command with one pathname accepts a literal unquoted remainder.
+; Explicit quoting or escaping requires exactly one decoded operand.
+shell_path_operand:
+    call shell_path_quoted
+    jnc .done
+    call shell_path_word
+    jc .done
+    mov si, dx
+    je .done
+    stc
+.done:
+    ret
+
 ; Consume just the delimiter after the path, preserving any further whitespace.
 ; On success ZF is set when the path ends at NUL without a delimiter.
 shell_path_raw:

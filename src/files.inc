@@ -47,14 +47,8 @@ cmd_pwd:
 
 cmd_cd:
 %ifdef CF_COMMAND_OVERLAYS
-    call shell_path_quoted
-    jnc cd_path
-    call shell_path_word
-    jc .bad_path
-    mov si, dx
-    je cd_path
-.bad_path:
-    jmp file_error
+    call shell_path_operand
+    jc file_error
 %endif
 cd_path:
     cmp byte [si], 0
@@ -328,12 +322,8 @@ cmd_cat:
     cmp byte [si+1], ' '
     ja cmd_cat_format
 .path:
-    call shell_path_quoted
-    jnc cmd_cat_raw
-    call shell_path_word
+    call shell_path_operand
     jc file_error
-    mov si, dx
-    jne file_error
 cmd_cat_raw:
     call disk_input_operand
 %endif

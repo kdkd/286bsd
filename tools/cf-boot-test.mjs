@@ -322,6 +322,38 @@ async function checkTypedefs(command) {
   console.log('Passed: native integer typedefs apply to declarations, pointers, globals and sizeof, with per-file scope and name and table limits.');
 }
 
+async function checkBuildPaths(command) {
+  await command('mkdir "/spool/build work"', prompt);
+  await command('write "/spool/build work/config values.h" #define RESULT 61', prompt);
+  await command('write "/spool/build work/c source.c" #include "config values.h"', prompt);
+  await command('append "/spool/build work/c source.c" int main(void) { return RESULT; }', prompt);
+  await command('cc -o "/spool/build work/c output" "/spool/build work/c source.c"',
+    'cc: wrote /spool/build work/c output');
+  await command('"/spool/build work/c output"', prompt);
+  await command('echo $?', '\r\n61\r\n');
+  await command('cc -o "/spool/build work/c output" "/spool/build work/c source.c" extra', 'usage: cc');
+  await command('"/spool/build work/c output"', prompt);
+  await command('echo $?', '\r\n61\r\n');
+  await command('cc -o /spool/build\\ work/other /spool/build work/c source.c', 'cc: wrote /spool/build work/other');
+  await command('write "/spool/build work/asm source.s" mov ax, 62', prompt);
+  await command('append "/spool/build work/asm source.s" ret', prompt);
+  await command('as -o "/spool/build work/asm output" "/spool/build work/asm source.s"',
+    'as: wrote /spool/build work/asm output');
+  await command('"/spool/build work/asm output"', prompt);
+  await command('echo $?', '\r\n62\r\n');
+  await command('write "/spool/build work/raw source.s" db "raw output",13,10', prompt);
+  await command('as -b -o "/spool/build work/raw output" "/spool/build work/raw source.s"',
+    'as: wrote /spool/build work/raw output');
+  await command('cat "/spool/build work/raw output"', '\r\nraw output\r\n');
+  for (const name of [
+    'config values.h', 'c source.c', 'c output', 'other', 'asm source.s', 'asm output', 'raw source.s', 'raw output',
+  ]) {
+    await command('rm "/spool/build work/' + name + '"', prompt);
+  }
+  await command('rmdir "/spool/build work"', prompt);
+  console.log('Passed: cc and as read quoted sources and headers, write quoted outputs, and preserve them on bad arguments.');
+}
+
 async function checkSizeof(command) {
   const source = '/spool/sizeof.c';
   const lines = [
@@ -4517,6 +4549,7 @@ try {
       await checkSizeof(command);
       await checkSignedTypes(command);
       await checkTypedefs(command);
+      if (directories) await checkBuildPaths(command);
       await checkLongIdentifiers(command);
       await checkCompoundAssignments(command);
       await checkAssignmentValues(command);

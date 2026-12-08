@@ -14,11 +14,12 @@ overlay_as_program:
     jne .usage
     add si, 2
     call skip_spaces
-    call split_argument
+    call shell_path_word
     jc .usage
-    mov [U(cc_output)], si
-    mov si, bx
-    call skip_spaces
+    jz .usage
+    mov [U(cc_output)], dx
+    call shell_path_operand
+    jc .usage
     mov bx, U(asm_program_output)
     mov dx, U(asm_program_output)+CC_TEXT_BYTES-1
     cmp byte [U(asm_raw)], 0

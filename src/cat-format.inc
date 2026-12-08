@@ -35,14 +35,8 @@ overlay_cat_format:
     call skip_spaces
     jmp .option
 .operand:
-    call shell_path_quoted
-    jnc .open
-    call shell_path_word
+    call shell_path_operand
     jc .usage
-    cmp byte [si], 0
-    jne .usage
-    mov si, dx
-.open:
     cmp byte [U(cat_flags)], 0
     je cmd_cat_raw
     xor ax, ax

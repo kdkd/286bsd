@@ -22,6 +22,8 @@ cmd_as:
 %ifdef CF_COMMAND_OVERLAYS
     cmp si, [U(asm_pp_options)]
     jne overlay_as_program.usage
+    call shell_path_operand
+    jc overlay_as_program.usage
 %endif
     call assemble_clock
     jc .failed

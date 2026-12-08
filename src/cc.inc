@@ -43,15 +43,23 @@ cmd_cc:
     jne .usage
     add si, 2
     call skip_spaces
+%ifdef CF_COMMAND_OVERLAYS
+    call shell_path_word
+    jc .usage
+    mov [U(cc_output)], dx
+    jmp .options
+%else
     call split_argument
     jc .usage
     mov [U(cc_output)], si
     mov si, bx
     call skip_spaces
-%ifdef CF_COMMAND_OVERLAYS
-    jmp .options
 %endif
 .source:
+%ifdef CF_COMMAND_OVERLAYS
+    call shell_path_operand
+    jc .usage
+%endif
     cmp byte [si], 0
     je .usage
     call cc_open_source
