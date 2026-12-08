@@ -178,9 +178,6 @@ overlay_assemble_clock_result:
 %include "od.inc"
 %undef cmd_od
 %include "make-current.inc"
-%define cmd_which overlay_which
-%include "which.inc"
-%undef cmd_which
 %define cmd_bootstrap overlay_bootstrap
 %define cmd_bootstrap_argument overlay_bootstrap_argument
 %include "bootstrap-command.inc"
@@ -203,6 +200,9 @@ shell_language_overlay:
 %define cmd_env overlay_env
 %include "env.inc"
 %undef cmd_env
+%define cmd_which overlay_which
+%include "which.inc"
+%undef cmd_which
 shell_language_overlay_end:
 
 section .cclibrary follows=.language vstart=CF_CC_LIBRARY_ADDR align=512

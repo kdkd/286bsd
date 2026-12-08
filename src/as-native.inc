@@ -258,6 +258,142 @@ asm_data_list:
     stc
     jmp .done
 
+asm_native_dd:
+    mov bp, 2
+    jmp asm_wide_data
+
+asm_native_dq:
+    mov bp, 4
+asm_wide_data:
+    mov ax, bp
+    shl ax, 1
+    add ax, U(asm_wide_literal)
+    mov [U(asm_wide_end)], ax
+.value:
+    mov di, U(asm_wide_literal)
+    mov cx, bp
+    xor ax, ax
+    rep stosw
+    call skip_spaces
+    mov al, [si]
+    cmp al, '-'
+    je .number
+    cmp al, '+'
+    je .number
+    sub al, '0'
+    cmp al, 9
+    jbe .number
+    call asm_native_value
+    mov [U(asm_wide_literal)], ax
+    jmp .emit
+.number:
+    call asm_wide_number
+.emit:
+    jc asm_invalid
+    mov bx, U(asm_wide_literal)
+    mov cx, bp
+.word:
+    mov ax, [bx]
+    call asm_word
+    jc .done
+    add bx, 2
+    loop .word
+    call skip_spaces
+    cmp byte [si], ','
+    jne asm_end_line
+    inc si
+    jmp .value
+.done:
+    ret
+
+; Accumulate one unsigned magnitude in little-endian 16-bit limbs.
+asm_wide_number:
+    mov byte [U(asm_wide_negative)], 0
+    cmp byte [si], '-'
+    jne .plus
+    inc byte [U(asm_wide_negative)]
+    inc si
+    jmp .radix
+.plus:
+    cmp byte [si], '+'
+    jne .radix
+    inc si
+.radix:
+    mov cx, 10
+    cmp word [si], 0x7830
+    je .hex
+    cmp word [si], 0x5830
+    jne .start
+.hex:
+    add si, 2
+    mov cx, 16
+.start:
+    push si
+.digit:
+    mov bl, [si]
+    cmp bl, '0'
+    jb .end
+    sub bl, '0'
+    cmp bl, 9
+    jbe .check
+    mov bl, [si]
+    or bl, 0x20
+    sub bl, 'a'
+    cmp bl, 5
+    ja .end
+    add bl, 10
+.check:
+    xor bh, bh
+    cmp bx, cx
+    jae .end
+    mov di, U(asm_wide_literal)
+.limb:
+    mov ax, [di]
+    mul cx
+    add ax, bx
+    adc dx, 0
+    stosw
+    mov bx, dx
+    cmp di, [U(asm_wide_end)]
+    jb .limb
+    test bx, bx
+    jnz .overflow
+    inc si
+    jmp .digit
+.overflow:
+    pop bx
+    jmp asm_invalid
+.end:
+    pop bx
+    cmp si, bx
+    je asm_invalid
+    cmp byte [U(asm_wide_negative)], 0
+    je .valid
+    cmp word [di-2], 0x8000
+    ja asm_invalid
+    jb .negate
+    mov bx, U(asm_wide_literal)
+.lower:
+    add bx, 2
+    cmp bx, di
+    je .negate
+    cmp word [bx-2], 0
+    jne asm_invalid
+    jmp .lower
+.negate:
+    mov di, U(asm_wide_literal)
+    mov cx, bp
+    stc
+.complement:
+    not word [di]
+    adc word [di], 0
+    inc di
+    inc di
+    loop .complement
+.valid:
+    clc
+    ret
+
 ; Try the native-only operand forms before the clock instruction table.
 asm_native_instruction:
     mov bx, U(asm_native_patterns)
@@ -2028,6 +2164,7 @@ asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_na
                     dw U(native_times), U(asm_native_times)
                     dw U(native_absolute), U(asm_native_absolute)
                     dw U(native_resb), U(asm_native_resb), U(native_resw), U(asm_native_resw), U(native_resd), U(asm_native_resd)
+                    dw U(native_dd), U(asm_native_dd), U(native_dq), U(asm_native_dq)
                     dw U(native_align), U(asm_native_align), U(native_alignb), U(asm_native_alignb)
                     dw U(native_sldt), U(asm_native_sldt), U(native_str), U(asm_native_str)
                     dw U(native_lldt), U(asm_native_lldt), U(native_ltr), U(asm_native_ltr)
@@ -2054,7 +2191,8 @@ asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_na
                     dw U(native_ret), U(asm_native_ret), U(native_retf), U(asm_native_retf)
                     dw U(pattern_push), U(asm_native_push), U(pattern_pop), U(asm_native_pop)
                     dw U(native_xchg), U(asm_native_xchg), 0
-asm_storage_directives dw U(pattern_db), U(pattern_dw), U(native_resb), U(native_resw), U(native_resd), 0
+asm_storage_directives dw U(pattern_db), U(pattern_dw), U(native_dd), U(native_dq)
+                       dw U(native_resb), U(native_resw), U(native_resd), 0
 asm_absolute_patterns dw U(native_absolute), U(asm_native_absolute), U(native_include), U(asm_source_include)
                       dw U(native_resb), U(asm_native_resb), U(native_resw), U(asm_native_resw)
                       dw U(native_resd), U(asm_native_resd), 0
@@ -2079,6 +2217,8 @@ native_absolute db "absolute ",0
 native_resb db "resb ",0
 native_resw db "resw ",0
 native_resd db "resd ",0
+native_dd db "dd ",0
+native_dq db "dq ",0
 native_align db "align ",0
 native_alignb db "alignb ",0
 native_sldt db "sldt ",0
@@ -2132,6 +2272,9 @@ native_strict db "strict ",0
 asm_immediate_size db 0
 asm_absolute_mode db 0
 asm_absolute_cursor dw 0
+asm_wide_literal times 4 dw 0
+asm_wide_end dw 0
+asm_wide_negative db 0
 asm_repeat_opcodes:
     db "rep",0,0xf3, "repe",0,0xf3, "repz",0,0xf3
     db "repne",0,0xf2, "repnz",0,0xf2, 0

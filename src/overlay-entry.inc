@@ -92,8 +92,8 @@ overlay_command cmd_wall, 3, overlay_wall
 overlay_command cmd_basename, 3, overlay_basename
 overlay_command cmd_dirname, 3, overlay_dirname
 overlay_command cmd_env, 5, overlay_env
-overlay_command cmd_which, 4, overlay_which
-overlay_command cmd_command, 4, overlay_command_builtin
+overlay_command cmd_which, 5, overlay_which
+overlay_command cmd_command, 5, overlay_command_builtin
 overlay_command cmd_file, 3, overlay_file
 overlay_command cmd_ls, CF_PAGER_OVERLAY, overlay_ls
 overlay_command cmd_mkdir, 3, overlay_mkdir

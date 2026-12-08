@@ -3242,6 +3242,45 @@ async function checkRawAssembler(serial) {
   console.log('Passed: QEMU boots floppy sectors assembled in 286BSD, including a protected-mode VGA demo.');
 }
 
+async function checkAssemblerWideData(serial) {
+  const clean = readFileSync(disk);
+  const sources = [
+    ['wide-data.s', [
+      'bits 16', 'org 0x100', '%define SMALL 42',
+      'words dd 0x04c11db7, +0, -0, 4294967295, -2147483648',
+      'wide dq 0X0123456789abcdef, 18446744073709551615',
+      'dq -9223372036854775808, -1, words, SMALL, 0',
+      'dd end_of_data-1, words+4', 'end_of_data:', 'db 0xa5', '',
+    ].join('\n')],
+    ['wide-dd-over.s', 'dd 4294967296\n'],
+    ['wide-dd-neg.s', 'dd -2147483649\n'],
+    ['wide-dq-over.s', 'dq 0x10000000000000000\n'],
+    ['wide-dq-neg.s', 'dq -9223372036854775809\n'],
+    ['wide-dd-empty.s', 'dd 0x, 4\n'],
+    ['wide-dq-tail.s', 'dq 1,\n'],
+  ];
+  for (const [name, contents] of sources) {
+    const path = join(scratch, name);
+    writeFileSync(path, contents);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
+  }
+  const expected = join(scratch, 'wide-data-reference.bin');
+  execFileSync('nasm', ['-f', 'bin', '-o', expected, join(scratch, 'wide-data.s')]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cd /spool', prompt);
+    await command('as -b -o wide-data.bin wide-data.s', 'as: wrote wide-data.bin');
+    for (const [name] of sources.slice(1)) {
+      await command('as -b -o wide-data.bin ' + name, 'invalid instruction');
+      await command('echo $?', '\r\n1\r\n');
+    }
+    const output = await command('uuencode wide-data.bin DATA.BIN', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(output, 'DATA.BIN'), readFileSync(expected));
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: dd and dq match NASM for wide signed and unsigned literals, labels, and constants.');
+}
+
 async function checkAssemblerAbsolute(serial) {
   const clean = readFileSync(disk);
   const sources = [
@@ -4687,6 +4726,7 @@ try {
     await checkScriptErrexit(serial);
     await checkWideAssembler(serial);
     await checkRawAssembler(serial);
+    await checkAssemblerWideData(serial);
     await checkAssemblerAbsolute(serial);
     await checkRawAssemblerSymbols(serial);
     await checkDosAssembler(serial);
