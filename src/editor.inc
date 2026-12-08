@@ -1,7 +1,7 @@
 ; A small ed-style editor for one file. Commands without an
 ; address act on the current line. Appends end at a line containing ".".
 %ifdef CF_COMMAND_OVERLAYS
-    %define ED_BUFFER_CAPACITY 5439
+    %define ED_BUFFER_CAPACITY 5951
 %elifdef CF_EXTENDED_IO
     %define ED_BUFFER_CAPACITY 2815
 %else

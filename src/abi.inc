@@ -1,4 +1,4 @@
-%define BSD_RELEASE "4.99"
+%define BSD_RELEASE "5.00"
 %define BSD_MACHINE "i286"
 
 %define SYS_WRITE  0
@@ -23,9 +23,9 @@
         %define CF_COMMAND_OVERLAYS 1
         %define CF_EXTENDED_IO 1
         %ifdef NO_NIC
-            %define USER_BYTES (63*1024)
+            %define USER_BYTES (63*1024+512)
         %else
-            %define USER_BYTES (63*1024+256)
+            %define USER_BYTES (63*1024+768)
             %define CF_NATIVE_SOCKETS 1
         %endif
     %elifdef NO_NIC

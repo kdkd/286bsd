@@ -43,6 +43,9 @@ const libraryLimits = new Map([
   [894, rootLba],
 ]);
 export const vtSwapLba = define('CF_VT_SWAP_LBA');
+export const vtSwapGeometryOffset = volumeMagic.length + 4;
+export const vtSwapMagic = Buffer.from('VTv1');
+export const terminalCount = define('TTY_COUNT');
 export const logLbaA = define('CF_LOG_LBA_A');
 export const logLbaB = define('CF_LOG_LBA_B');
 export const logPayloadBytes = define('LOG_COUNT') * define('LOG_RECORD_BYTES');

@@ -584,14 +584,14 @@ try {
         await command('sed s/old/new/ < edits.txt', '\r\nnew ' + 'x'.repeat(507) + 'old old\r\nnew old\r\n');
         await command('cut -c 1-7 < cuts.txt', '\r\nxxxxxxx\r\nleft\rri\r\n\r\nend\r\n');
         await command('cut -d r -s -f 2 < cuts.txt', '\r\night\r\n');
-        await command('cut -f1 ../big.bin', 'cut: field input line exceeds 5632 bytes');
+        await command('cut -f1 ../big.bin', 'cut: field input line exceeds 6144 bytes');
         const cutCommand = 'cut -c 65534-65535 < ../big.bin';
         const columns = large.subarray(65533, 65535).toString('latin1');
         assert.equal(await command(cutCommand, '\r\n' + columns + '\r\n'), cutCommand + '\r\n' + columns + '\r\nat286% ');
         await command('cat pages.txt | sed s/line/row/g | cut -c 5-9 | grep -c page', '\r\n90\r\n');
         console.log('Passed: sed matches across FAT16 sectors and cut streams long lines and CRLF input.');
         await command('sort -ru < pages.txt | head -n 2', '\r\nFAT page line 90\r\nFAT page line 9\r\n');
-        await command('sort < ../big.bin', 'sort: cannot read input or input exceeds 5632 bytes');
+        await command('sort < ../big.bin', 'sort: cannot read input or input exceeds 6144 bytes');
         await command('echo $?', '\r\n1\r\n');
         await command('uniq -c < runs.dat', '\r\n70000 \r\n   2 edge\r\n   1 final\r\n');
         await command('uniq -u runs.dat', '\r\nfinal\r\nat286% ');
@@ -674,7 +674,7 @@ try {
       await command('echo $?', '\r\n0\r\n');
       await command('grep -in needle cross.txt', '\r\n1:' + crossingLine);
       await command('grep -vn NeeDle cross.txt', '\r\n2:another line\r\n');
-      await command('grep needle ../big.bin', `grep: line exceeds ${split ? 5632 : 3072} bytes`);
+      await command('grep needle ../big.bin', `grep: line exceeds ${split ? 6144 : 3072} bytes`);
       await command('echo $?', '\r\n2\r\n');
       if (split) {
         const found = await command("find /dos -name '*.TXT'", '\r\n/dos/AFTER.TXT\r\n');

@@ -79,14 +79,14 @@ streams raw output up to 32,767 bytes into a spool file.
 The assembler accepts `-D` flags, numeric `%define` constants, and
 conditional source with `%ifdef`, `%ifndef`, `%if`, `%elif`, `%else`,
 and `%endif`.
-The disk-loaded compiler accepts source files of up to 5,631 bytes.
+The disk-loaded compiler accepts source files of up to 6,143 bytes.
 Earlier native binaries still run. The loader and binary inspection commands read larger
 executables into the compiler's existing workspace. Ordinary buffered
 commands accept spool files up to 1528 bytes.
 `write` and `append` work with spool paths on all CF builds. On the AT and
 disk-loaded shell builds, `>` and `>>` stream to spool files up to the file
 size limit. The `ed` and `edit` editors reuse the compiler workspace to
-open and save spool files. Their limit is 5,439 bytes with the disk-loaded
+open and save spool files. Their limit is 5,951 bytes with the disk-loaded
 shell and 2,815 bytes with the embedded AT shell.
 `sh /spool/script.sh` reads a script incrementally, with up to 159 bytes
 per command line. The disk-loaded shell also streams scripts from `/dos`

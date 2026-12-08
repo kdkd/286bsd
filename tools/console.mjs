@@ -5,12 +5,12 @@ import { closeSync, mkdtempSync, openSync, readFileSync, readSync, rmSync, write
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
-import { sectorBytes, shellLba, vtSwapLba } from './cf-layout.mjs';
+import { sectorBytes, shellLba, terminalCount, vtSwapGeometryOffset, vtSwapLba } from './cf-layout.mjs';
 
 const qemu = process.argv[2] ?? 'qemu-system-i386';
 const cf = process.argv[3] === 'virtual-cf';
 const splitShell = process.env.BSD286_CF_SPLIT === '1';
-const arenaSectors = splitShell ? 126 : 127;
+const arenaSectors = 127;
 const arenaKiB = arenaSectors + (splitShell ? 28 : 24);
 const virtual = cf || process.argv[3] === 'virtual';
 const scratch = mkdtempSync(join(tmpdir(), '286bsd-vga-'));
@@ -169,6 +169,7 @@ async function checkVirtualConsoles() {
     }
     console.log(`Passed: parking a console wrote ${written} of its ${arenaSectors} arena sectors.`);
     const swapStart = (firstSector + vtSwapLba) * sectorBytes;
+    const swapEnd = swapStart + (terminalCount - 1) * arenaSectors * sectorBytes;
     const storedByte = diskBytes.subarray(swapStart, swapStart + arenaSectors * sectorBytes).findIndex((byte) => byte);
     assert.ok(storedByte >= 0, 'Expected a written console sector');
     await withDamagedByte(disk, swapStart + storedByte, async () => {
@@ -178,6 +179,17 @@ async function checkVirtualConsoles() {
       await readWhen(serial, (bytes) => bytes.includes('\r\nrecovered\r\n'));
     });
     if (splitShell) {
+      await key('alt-f4');
+      const swapBefore = readFileSync(disk).subarray(swapStart, swapEnd);
+      await withDamagedByte(disk, firstSector * sectorBytes + vtSwapGeometryOffset, async () => {
+        await key('alt-f2');
+        await type('echo parked');
+        await key('ret');
+        await waitForPage(3, (cells) => cells.split('parked').length === 3);
+        assert.deepEqual(readFileSync(disk).subarray(swapStart, swapEnd), swapBefore);
+      });
+      await key('alt-f1');
+      console.log('Passed: console swapping needs the expected disk geometry before writing any sector.');
       await withDamagedByte(disk, (firstSector + shellLba + 1) * sectorBytes, async () => {
         await key('alt-f2');
         await key('alt-f4');

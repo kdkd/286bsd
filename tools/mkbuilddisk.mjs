@@ -5,7 +5,8 @@ import {
   bootLba, bootMagic, bootMax, checksumOffset, checksumWords, generationOffset,
   groupCount, groupSectors, rootLba, rootSourceLba, sectorBytes, spoolDirectoryMagic, spoolLba,
   shellBinary, shellEnd, shellLba, shellMagic, spoolMagic, spoolWideMagic, volumeSectors, sourceVolumeSectors,
-  wideGroupCount, wideVolumeSectors, maxVolumeSectors,
+  wideGroupCount, wideVolumeSectors, maxVolumeSectors, terminalCount, volumeMagic,
+  vtSwapGeometryOffset, vtSwapLba, vtSwapMagic,
 } from './cf-layout.mjs';
 
 const args = process.argv.slice(2);
@@ -242,6 +243,19 @@ if (companion) {
       const sectors = Math.ceil(image.length / sectorBytes);
       if (!sectors || sectors > bootMax || bootLba + 1 + sectors > 768) {
         throw new Error('Invalid CF boot image extent');
+      }
+      const marker = image.indexOf(volumeMagic);
+      const vtStart = marker + vtSwapGeometryOffset;
+      if (marker >= 0 && image.subarray(vtStart, vtStart + vtSwapMagic.length).equals(vtSwapMagic)) {
+        const countAt = vtStart + vtSwapMagic.length;
+        const arenaSectors = image.readUInt16LE(countAt);
+        const vtEnd = vtSwapLba + (terminalCount - 1) * arenaSectors;
+        if (!arenaSectors || vtEnd > shellLba || bootLba + 1 + sectors > vtSwapLba ||
+            shell?.overlays.some(({ lba, count }) => lba < vtEnd && lba + count > vtSwapLba)) {
+          throw new Error('Invalid CF console swap extent');
+        }
+        const geometry = image.subarray(vtStart, countAt + 2);
+        writeSync(fd, geometry, 0, geometry.length, vtSwapGeometryOffset);
       }
       const boot = Buffer.alloc((1 + sectors) * sectorBytes);
       bootMagic.copy(boot);

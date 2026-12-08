@@ -2524,7 +2524,7 @@ return 0;
 async function checkViYank(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'yank-text');
-  const large = Buffer.from('a'.repeat(100) + '\n' + 'B' + 'x'.repeat(5260) + '\n');
+  const large = Buffer.from('a'.repeat(100) + '\n' + 'B' + 'x'.repeat(5772) + '\n');
   for (const [name, text] of [
     ['yank-lf', 'alpha\nbeta'],
     ['yank-large', large],
@@ -5663,8 +5663,11 @@ async function checkHexDump(serial) {
 
 async function checkCompilerLimits(serial) {
   const clean = readFileSync(disk);
+  const body = '*/\nint main(void){return 77;}\n';
+  const sourceAtLimit = '/*'.padEnd(6143 - body.length) + body;
   const inputs = [
-    ['long-source.c', '/*' + ' '.repeat(6000) + '*/\nint main(void){return 0;}\n'],
+    ['full-source.c', sourceAtLimit],
+    ['long-source.c', sourceAtLimit.replace('*/', ' */')],
     ['padded-source.c', ['#include <string.h>', '#define TOTAL (6+\\', '  9)', 'int main(void) {',
       ...Array.from({ length: 50 }, () => '\t' + ' '.repeat(120) + '/* padding */'),
       '  return TOTAL + (strcmp("one\\', '  two", "one  two") == 0);', '}', ''].join('\r\n')],
@@ -5691,6 +5694,9 @@ async function checkCompilerLimits(serial) {
     }
     await command('/spool/limit-out', prompt);
     await command('echo $?', '\r\n76\r\n');
+    await command('cc -o /spool/limit-out /spool/full-source.c', 'cc: wrote /spool/limit-out');
+    await command('/spool/limit-out', prompt);
+    await command('echo $?', '\r\n77\r\n');
     await command('cc -o /spool/limit-out /spool/padded-source.c', 'cc: wrote /spool/limit-out');
     await command('/spool/limit-out', prompt);
     await command('echo $?', '\r\n16\r\n');
@@ -5705,7 +5711,7 @@ async function checkCompilerLimits(serial) {
   assert.ok(image.includes(Buffer.from([0x69, 0xc0, 0x2c, 1])));
   assert.ok(image.includes(Buffer.from([0xf7, 0xeb])));
   writeFileSync(disk, clean);
-  console.log('Passed: cc identifies source and generated code limits and preserves a previously built executable.');
+  console.log('Passed: cc compiles 6143 source bytes, identifies source and code limits, and preserves a previously built executable.');
   console.log('Passed: cc reads a larger indented source and preserves whitespace after spliced newlines.');
   console.log('Passed: cc uses immediate multiply for constants and runs variable multiplies and array access in a helper frame.');
 }
@@ -6339,8 +6345,8 @@ try {
   const editorLines = shell ? 122 : 62;
   let editorText = Array.from({ length: editorLines }, (_, line) =>
     `Line ${line + 1} from a file on the CF partition.\r\n`).join('');
-  if (shell) editorText = editorText.slice(0, -2).padEnd(5423, 'x') + '\r\n';
-  assert.ok(editorText.length > 1288 && editorText.length + 14 <= (shell ? 5439 : 2815));
+  if (shell) editorText = editorText.slice(0, -2).padEnd(5935, 'x') + '\r\n';
+  assert.ok(editorText.length > 1288 && editorText.length + 14 <= (shell ? 5951 : 2815));
   writeFileSync(fromHost, fixture);
   writeFileSync(editorInput, editorText);
   writeFileSync(sourceFile, '/* ' + 'comment '.repeat(200) + '*/\r\nint main(void){return 53;}\r\n');

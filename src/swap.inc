@@ -726,6 +726,11 @@ media_verify_disk:
 
 swap_verify_disk:
     mov ah, 1
+%ifdef CF_VT_SWAP
+    jmp verify_disk
+vt_verify_disk:
+    mov ah, 2
+%endif
 verify_disk:
     pusha
     push es
@@ -747,6 +752,12 @@ verify_disk:
     test ah, ah
     jz .verified
     mov cx, 2
+%ifdef CF_VT_SWAP
+    cmp ah, 2
+    jne .geometry
+    add cx, (swap_signature_end-vt_swap_geometry)/2
+.geometry:
+%endif
     repe cmpsw
     jne .failure
 .verified:
@@ -765,6 +776,12 @@ swap_geometry:
     ; The historical marker identifies the reserved area. Swap images
     ; are valid only within one boot, and all CF slots end before LBA 128.
     dw SWAP_MARKER_SECTORS, PROC_COUNT-TTY_COUNT
+%ifdef CF_VT_SWAP
+vt_swap_geometry:
+    ; Disk builders copy this extension only for kernels that park consoles.
+    db "VTv1"
+    dw CF_VT_SWAP_SECTORS
+%endif
 swap_signature_end:
 swap_off_text db "swap: disabled",13,10,0
 %ifdef CF_ROOT

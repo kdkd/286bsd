@@ -459,7 +459,9 @@ cmd_sort:
     say sort_input_limit
     mov ax, 1
     ret
-sort_input_limit db "sort: cannot read input or input exceeds 5632 bytes",13,10,0
+%assign sort_input_bytes CC_SOURCE_MAX+1
+%defstr sort_input_text sort_input_bytes
+sort_input_limit db "sort: cannot read input or input exceeds ",sort_input_text," bytes",13,10,0
 sort_usage db "usage: sort [-nru] [FILE]",13,10,0
 %include "sort-number.inc"
 %endif

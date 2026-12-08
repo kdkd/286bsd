@@ -28,7 +28,7 @@ vt_reserve:
     jne .fail
     cmp byte [swap_enabled], 0
     je .fail
-    call swap_verify_disk
+    call vt_verify_disk
     jc .fail
     call vt_save
     jc .fail
@@ -38,7 +38,7 @@ vt_reserve:
     jne .activate
     test si, si
     jnz .read
-    call swap_verify_disk
+    call vt_verify_disk
     jc .fail
 .read:
     call vt_restore

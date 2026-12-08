@@ -1,4 +1,4 @@
-# 286BSD 4.99
+# 286BSD 5.00
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -386,7 +386,7 @@ Use `sort -n` to compare leading decimal numbers exactly, including
 fractions and values wider than a machine word. With `-nu`, lines with
 the same numeric value count as duplicates. [FreeBSD 4.9 sort(1)](https://man.freebsd.org/cgi/man.cgi?apropos=0&manpath=FreeBSD+4.9-RELEASE&query=sort&sektion=1)
 Add `-r` for reverse order. The input can come from CF or a pipeline
-and fit up to 96 lines in 5,632 bytes.
+and fit up to 96 lines in 6,144 bytes.
 On the disk-loaded shell, `command > /spool/log 2>&1` sends both standard
 output and standard error to the file. Use `>>` to append both streams.
 Put `2>/dev/null` at the end of a command to discard native standard
@@ -400,7 +400,7 @@ Use `md5 FILE` for a file checksum or `md5 -q FILE` for the digest alone.
 The disk-loaded shell's `tee` can copy piped or redirected input to a spool
 file while passing it on to the next pipeline stage. Use `-a` to append.
 `grep` defaults to literal patterns and accepts lines up to 3,072 bytes from disk,
-or 5,632 bytes with the disk-loaded shell. On CF builds, use `grep -c` to
+or 6,144 bytes with the disk-loaded shell. On CF builds, use `grep -c` to
 count selected lines and `grep -q` to stop at the first match with a status
 and no output.
 On the disk-loaded shell, `grep -E '^(foo|bar)-[0-9]+$' FILE` uses extended
@@ -1046,7 +1046,10 @@ consoles share one shell arena. Switching between those three saves or
 reloads the shell on the marked CF partition and keeps each VGA page
 in memory. Switches skip sectors filled with zeros. `swapctl` reports
 console I/O separately from worker I/O. The process arenas use 151 KiB
-with the embedded shell and 154 KiB with the disk-loaded shell.
+with the embedded shell and 155 KiB with the disk-loaded shell.
+The kernel checks the console swap geometry on the partition before
+switching two auxiliary sessions. Older boot and swap images should be
+used with their matching kernels.
 Combining this variant with `CF_SPLIT_SHELL=1` lets console swap read the
 verified shell template and write only sectors that differ from it. A
 parked console also reloads unchanged sectors of its active command from
