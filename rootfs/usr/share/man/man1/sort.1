@@ -1,11 +1,15 @@
 SORT(1)  286BSD General Commands
 
-sort [-nru] [FILE]
+sort [-bfnru] [FILE]
 
 Read FILE or standard input and print lines in byte order. Use -r
 for reverse order. On disk-loaded shells, -u prints one copy of
 each distinct line. Options can be grouped. Use -- before a
 filename beginning with a dash.
+
+Use -b to ignore leading spaces and tabs in sort keys. Use -f to
+compare ASCII letters without regard to case. Equal keys sort by
+the original lines. With -u, the first line for each key is kept.
 
 Use -n to compare the decimal number at the start of each line.
 Leading spaces, tabs, and a minus sign are allowed. A line without

@@ -264,6 +264,9 @@ uniq_group:
 %define SORT_REVERSE 1
 %define SORT_UNIQUE 2
 %define SORT_NUMERIC 4
+%define SORT_FOLD 8
+%define SORT_BLANKS 16
+%define SORT_TEXT_KEY (SORT_FOLD | SORT_BLANKS)
 
 cmd_sort:
     mov byte [U(sort_flags)], 0
@@ -287,12 +290,22 @@ cmd_sort:
     je .reverse
     cmp al, 'u'
     je .unique
+    cmp al, 'f'
+    je .fold
+    cmp al, 'b'
+    je .blanks
     cmp al, 'n'
     jne .usage
     or byte [U(sort_flags)], SORT_NUMERIC
     jmp .more
 .unique:
     or byte [U(sort_flags)], SORT_UNIQUE
+    jmp .more
+.fold:
+    or byte [U(sort_flags)], SORT_FOLD
+    jmp .more
+.blanks:
+    or byte [U(sort_flags)], SORT_BLANKS
     jmp .more
 .reverse:
     or byte [U(sort_flags)], SORT_REVERSE
@@ -365,7 +378,7 @@ cmd_sort:
     jbe .inserted
 %ifdef CF_COMMAND_OVERLAYS
     test byte [U(sort_flags)], SORT_NUMERIC
-    jz .text_order
+    jz .key_order
     call sort_numeric_compare
     test ax, ax
     je .numeric_tie
@@ -377,6 +390,14 @@ cmd_sort:
     jle .inserted
     jmp .swap
 .numeric_tie:
+    test byte [U(sort_flags)], SORT_UNIQUE
+    jnz .inserted
+    jmp .text_order
+.key_order:
+    test byte [U(sort_flags)], SORT_TEXT_KEY
+    jz .text_order
+    call sort_text_key_compare
+    jne .swap_if
     test byte [U(sort_flags)], SORT_UNIQUE
     jnz .inserted
 .text_order:
@@ -432,6 +453,12 @@ cmd_sort:
     jz .skip_line
     jmp .emit
 .same_text:
+    test byte [U(sort_flags)], SORT_TEXT_KEY
+    jz .exact_text
+    call sort_text_key_compare
+    je .skip_line
+    jmp .emit
+.exact_text:
     mov cx, [bp+2]
     cmp cx, [bp-2]
     jne .emit
@@ -462,8 +489,77 @@ cmd_sort:
 %assign sort_input_bytes CC_SOURCE_MAX+1
 %defstr sort_input_text sort_input_bytes
 sort_input_limit db "sort: cannot read input or input exceeds ",sort_input_text," bytes",13,10,0
-sort_usage db "usage: sort [-nru] [FILE]",13,10,0
+sort_usage db "usage: sort [-bfnru] [FILE]",13,10,0
 %include "sort-number.inc"
+
+; Compare the transformed keys from the two line records at BP.
+; The flags have the same meaning as after comparing the original bytes.
+sort_text_key_compare:
+    mov si, [bp-4]
+    mov cx, [bp-2]
+    call .key
+    push si
+    push cx
+    mov si, [bp]
+    mov cx, [bp+2]
+    call .key
+    mov di, si
+    mov bx, cx
+    pop cx
+    pop si
+    test byte [U(sort_flags)], SORT_REVERSE
+    jz .order
+    xchg si, di
+    xchg cx, bx
+.order:
+    push cx
+    push bx
+    cmp cx, bx
+    jbe .shorter
+    mov cx, bx
+.shorter:
+    jcxz .length
+    test byte [U(sort_flags)], SORT_FOLD
+    jnz .fold
+    repe cmpsb
+    jne .different
+    jmp .length
+.fold:
+    lodsb
+    call .upper
+    mov ah, al
+    mov al, [di]
+    inc di
+    call .upper
+    cmp ah, al
+    jne .different
+    loop .fold
+.length:
+    pop bx
+    pop ax
+    cmp ax, bx
+    ret
+.different:
+    pop bx
+    pop cx
+    ret
+.key:
+    test byte [U(sort_flags)], SORT_BLANKS
+    jz .done
+    mov bx, si
+    add bx, cx
+    call sort_leading_blanks
+    mov cx, bx
+    sub cx, si
+.done:
+    ret
+.upper:
+    cmp al, 'a'
+    jb .done
+    cmp al, 'z'
+    ja .done
+    sub al, 'a'-'A'
+    ret
 %endif
 
 %define SED_REPLACE_ALL 1

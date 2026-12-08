@@ -2942,6 +2942,7 @@ async function checkSortUnique(serial) {
     ['sort input', row.join('\n').concat('\n').repeat(10)],
     ['sort-repeat', (word + '\r\n').repeat(70)],
     ['sort-numbers', numbers.join('\r\n')],
+    ['sort-folded', ['Zoo', 'alpha', 'Alpha', '[bracket', '  alpha', '', 'BETA', 'beta', '\tbeta', '!', '\t'].join('\n')],
   ];
   for (const [name, text] of cases) {
     writeFileSync(path, text);
@@ -2957,6 +2958,9 @@ async function checkSortUnique(serial) {
       ['cat < "/spool/sort input" | sort -ru', sorted.slice().reverse()],
       ['sort -n /spool/sort-numbers', numericOrder.map(index => numbers[index])],
       ['cat /spool/sort-numbers | sort -nru', distinctNumbers.map(index => numbers[index])],
+      ['sort -f /spool/sort-folded', ['', '\t', '\tbeta', '  alpha', '!', 'Alpha', 'alpha', 'BETA', 'beta', 'Zoo', '[bracket']],
+      ['sort -bf /spool/sort-folded', ['', '\t', '!', '  alpha', 'Alpha', 'alpha', '\tbeta', 'BETA', 'beta', 'Zoo', '[bracket']],
+      ['sort -rbfu /spool/sort-folded', ['[bracket', 'Zoo', 'BETA', 'alpha', '!', '']],
     ]) {
       await command(line + ' > /spool/sort-out', prompt);
       await command('echo $?', '\r\n0\r\n');
@@ -2972,6 +2976,7 @@ async function checkSortUnique(serial) {
   writeFileSync(disk, clean);
   console.log('Passed: sort -ru deduplicates spilled input and keeps quoted filenames and assignment substitution intact.');
   console.log('Passed: sort -n compares signed decimals and wide values exactly and deduplicates equal numeric keys.');
+  console.log('Passed: sort -bf folds ASCII letters, ignores leading blanks, and applies raw ties or keeps the first unique key.');
 }
 
 async function checkUnsignedBytes(serial) {

@@ -64,21 +64,26 @@ sort_numeric_compare:
 
 ; Strip leading integer zeros and trailing fractional zeros. Equal keys
 ; compare bytewise only after matching integer digit counts.
+sort_leading_blanks:
+    cmp si, bx
+    jae .done
+    cmp byte [si], ' '
+    je .skip
+    cmp byte [si], 9
+    jne .done
+.skip:
+    inc si
+    jmp sort_leading_blanks
+.done:
+    ret
+
 sort_numeric_key:
     mov bx, si
     add bx, cx
     mov dx, 1
-.blank:
+    call sort_leading_blanks
     cmp si, bx
     jae .integer
-    cmp byte [si], ' '
-    je .skip_blank
-    cmp byte [si], 9
-    jne .sign
-.skip_blank:
-    inc si
-    jmp .blank
-.sign:
     cmp byte [si], '-'
     jne .leading_zero
     mov dx, -1
