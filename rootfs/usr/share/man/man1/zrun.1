@@ -9,12 +9,13 @@ SYNOPSIS
 DESCRIPTION
     The current runner executes print, print_addr, print_paddr,
     jz, je, jl, jg, new_line, jump, nop, quit, push, store, add, sub, mul,
-    print_char and print_num. The long encodings of je, jl and jg take two
-    operands. The jl and jg branches compare signed words.
+    print_char and print_num. Comparisons, arithmetic and store accept
+    both long and variable forms with two operands. The jl and jg
+    branches compare signed words.
     Arithmetic uses 16-bit words and stores a result in a
     global or pushes it onto the stack.
     Operands can come from literals, the 32-word evaluation stack,
-    or the story's globals. The long encoding of store updates an
+    or the story's globals. The store instruction updates an
     evaluation stack word or a global. The story file remains read-only.
     zrun decodes the version 3 alphabets, abbreviations and printable
     ASCII ZSCII escapes.

@@ -162,7 +162,7 @@ static int print_at(int low, int high)
 int main(int argc, char **argv)
 {
     unsigned char header[64];
-    int memory[GLOBAL_WORDS + EVAL_WORDS], opcode, kind, operand, high;
+    int memory[GLOBAL_WORDS + EVAL_WORDS], opcode, kind, operand, high, types;
 
     if (argc != 2) {
         puts("usage: zrun STORY");
@@ -208,9 +208,18 @@ int main(int argc, char **argv)
             continue;
         }
         kind = opcode & 0x9f;
+        if ((opcode & 0xe0) == 0xc0) kind = opcode & 31;
         if ((kind > 0 && kind <= 3) || kind == 13 || (kind >= 20 && kind <= 22)) {
-            high = read_operand(opcode & 64 ? 2 : 1, memory);
-            operand = read_operand(opcode & 32 ? 2 : 1, memory);
+            if (opcode >= 0xc0) {
+                types = read_byte();
+                if (types >= 192 || (types & 48) == 48 || (types & 15) != 15) break;
+            } else {
+                types = 0x5f;
+                if (opcode & 64) types = types + 64;
+                if (opcode & 32) types = types + 16;
+            }
+            high = read_operand(types >> 6, memory);
+            operand = read_operand((types >> 4) & 3, memory);
             if (read_error) break;
             if (kind <= 3) {
                 if (kind == 1) kind = high == operand;
