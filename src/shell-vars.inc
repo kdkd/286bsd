@@ -75,6 +75,8 @@ shell_expand_text:
     mov byte [di], 0
     ret
 .parameter:
+    cmp word [si], '(('
+    je .arithmetic
     xor bh, bh
     cmp byte [si], '{'
     jne .special
@@ -195,6 +197,27 @@ shell_expand_text:
     call shell_expand_arguments
     jc .bad
     jmp .next
+.arithmetic:
+    add si, 2
+    push di
+    push dx
+    call shell_arithmetic
+    pop dx
+    pop di
+    jc .arithmetic_bad
+    push si
+    push di
+    push dx
+    test ax, ax
+    jns .count_value
+    neg ax
+    mov byte [U(var_value)], '-'
+    mov di, U(var_value)+1
+    call shell_number_value.digits
+    jmp .copy
+.arithmetic_bad:
+    mov byte [U(var_error_reported)], 1
+    say shell_arithmetic_message
 .bad:
     stc
     ret
@@ -552,6 +575,8 @@ shell_term_value:
     ret
 
 shell_number_value:
+    mov di, U(var_value)
+.digits:
     mov bx, 10
     xor cx, cx
 .divide:
@@ -561,7 +586,6 @@ shell_number_value:
     inc cx
     test ax, ax
     jnz .divide
-    mov di, U(var_value)
 .digit:
     pop ax
     add al, '0'
@@ -570,6 +594,8 @@ shell_number_value:
     mov byte [di], 0
     mov si, U(var_value)
     ret
+
+%include "shell-arithmetic.inc"
 
 overlay_export:
     mov byte [U(var_export)], 1

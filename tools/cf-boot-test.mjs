@@ -1003,6 +1003,32 @@ async function checkLoadAverages(serial) {
   console.log('Passed: uptime, w, and top display fixed-point load that rises with a runnable worker and decays after stop.');
 }
 
+async function checkShellArithmetic(serial) {
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('echo $((2+3*4))', '\r\n14\r\n');
+    await command('unset COUNT', prompt);
+    await command('COUNT=$(( COUNT + 7 ))', prompt);
+    await command('COUNT="$(( $COUNT * (3 + 4) ))"', prompt);
+    await command('echo "$COUNT $(($COUNT % 5))"', '\r\n49 4\r\n');
+    await command('echo $((-32768)) $((-7 / 3)) $((-7 % 3))', '\r\n-32768 -2 -1\r\n');
+    await command('echo $((-32768 % -1))', '\r\n0\r\n');
+    await command('false', prompt);
+    await command('echo $(( $? + 41 ))', '\r\n42\r\n');
+    await command("echo '$((1+2))'", '\r\n$((1+2))\r\n');
+    await command('COUNT=word', prompt);
+    for (const expression of ['COUNT', '1/0', '-32768/-1', '32767+1', '200*200', '(1+2',
+      '1+2z', '('.repeat(13) + '1' + ')'.repeat(13)]) {
+      await command('COUNT=$((' + expression + '))', 'sh: invalid arithmetic expansion');
+      await command('echo $?', '\r\n2\r\n');
+    }
+    await command('echo "$COUNT"', '\r\nword\r\n');
+    await command('COUNT=$(echo preserved)', prompt);
+    await command('echo "$COUNT"', '\r\npreserved\r\n');
+  });
+  console.log('Passed: shell arithmetic expands through assignments, quotes, and command arguments and rejects overflow, invalid variables, and malformed expressions.');
+}
+
 async function checkBrowseRename(guest, expect, command) {
   await command('mkdir /spool/rename-dir', prompt);
   await command('write /spool/rename-dir/original original contents', prompt);
@@ -4384,6 +4410,7 @@ try {
     await checkSpoolMtime(serial);
     await checkLsHumanSizes(serial);
     await checkLoadAverages(serial);
+    await checkShellArithmetic(serial);
     const clean = readFileSync(disk);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'here.sh', hereScript]);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'here-bad.sh', hereBad]);

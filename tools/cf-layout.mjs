@@ -18,7 +18,8 @@ export const rootSourceLba = define('CF_ROOT_SOURCE_LBA');
 export const shellMagic = Buffer.from('286BSD-SHELL-v1\0');
 export const shellExtraLba = define('CF_SHELL_EXTRA_LBA');
 const shellAtExtraLba = define('CF_SHELL_AT_EXTRA_LBA');
-const relocatedAtLanguageLbas = [shellAtExtraLba, 626, 627];
+const preKernelAtLanguageLbas = [shellAtExtraLba, 114];
+const relocatedAtLanguageLbas = [...preKernelAtLanguageLbas, 626, 627];
 const oldShellAtExtraLba = 625;
 const legacyAtAssemblerLba = 883;
 const atLibraryLba = define('CF_SHELL_AT_CC_LIBRARY_LBA');
@@ -184,7 +185,7 @@ export function shellBinary(image) {
     }
     const assemblerExtra = values.get('shell_assembler_extra_lba');
     const libraryExtra = values.get('shell_cc_library_extra_lba');
-    if ((extra === shellAtExtraLba) !== (libraryExtra === atLibraryLba)) {
+    if (preKernelAtLanguageLbas.includes(extra) !== (libraryExtra === atLibraryLba)) {
       throw new Error('AT language and compiler library placements do not match');
     }
     if (libraryExtra !== undefined && (!atLibraryLimits.has(libraryExtra) ||
@@ -237,7 +238,7 @@ export function shellBinary(image) {
       } else if (relocated) {
         lba = extraEnd;
         extraEnd += count;
-        const limit = extra === shellAtExtraLba ? bootLba : shellLba;
+        const limit = preKernelAtLanguageLbas.includes(extra) ? bootLba : shellLba;
         if (extraEnd > limit) throw new Error('Invalid extra shell extent');
       } else {
         diskEnd += count;

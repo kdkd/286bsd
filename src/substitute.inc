@@ -26,6 +26,8 @@ probe_substitution:
     je .found
     cmp word [bx], '$('
     jne .absent
+    cmp byte [bx+2], '('
+    je .absent
 .found:
     stc
     ret

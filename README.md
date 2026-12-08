@@ -1,4 +1,4 @@
-# 286BSD 3.70
+# 286BSD 3.71
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -516,6 +516,9 @@ prefix or suffix. Double the operator for the longest match. For example,
 `${FILE##*/}` keeps the filename and `${FILE%.*}` removes the extension.
 Use `${#NAME}` for a value's length, `$$` for the shell PID, and `$!`
 for the PID of the job it last started in the background.
+Use `COUNT=$((COUNT + 1))` for signed 16-bit arithmetic. Expressions
+accept decimal integers, variable names, parentheses, unary signs,
+and `+ - * / %`. Empty and unset variables read as zero.
 The `read` command uses the characters in `IFS` to split input into fields.
 Consecutive non-whitespace separators produce empty fields. Set `IFS=''`
 to keep spaces and tabs, or `unset IFS` to return to default splitting.
