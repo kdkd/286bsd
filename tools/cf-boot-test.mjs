@@ -2707,6 +2707,14 @@ async function checkSedAddresses(serial) {
     await command(String.raw`echo 'a|b' | sed 's|a\|b|\||'`, '\r\n|\r\n');
     await command(String.raw`sed 's|foo|dangling\' /spool/sed-lines`, 'usage: sed');
     await command('echo $?', '\r\n1\r\n');
+    await command('sed q /spool/sed-lines', '\r\nfirst\r\nat286% ');
+    await command('sed -e 3q /spool/sed-lines', '\nthird\r\nat286% ');
+    const quiet = 'sed -e 3q -n -- /spool/sed-lines';
+    assert.equal(await command(quiet, prompt), quiet + '\r\n' + prompt);
+    await command("echo one | sed -e's|one|two|'", '\r\ntwo\r\n');
+    await command("sed -e '/^third$/q' /spool/sed-lines", '\nthird\r\nat286% ');
+    await command('sed 1,2q /spool/sed-lines', 'usage: sed');
+    await command('sed -e q -e q /spool/sed-lines', 'usage: sed');
     for (const [args, expected] of [
       ["-n '2,3p' < /spool/sed-lines", longLine + 'third\r\n'],
       ["'2,3d' /spool/sed-lines", 'first\r\nlast\r\n'],

@@ -1,4 +1,4 @@
-%define BSD_RELEASE "5.10"
+%define BSD_RELEASE "5.11"
 %define BSD_MACHINE "i286"
 
 %define SYS_WRITE  0

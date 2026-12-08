@@ -470,14 +470,19 @@ cmd_sed:
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(sed_print_only)], 0
     mov byte [U(sed_extended)], 0
+    mov word [U(sed_explicit_script)], 0
 .option:
     cmp byte [si], '-'
     jne .script
+    cmp word [si], '--'
+    je .end_options
     inc si
 .flag:
     lodsb
     cmp al, 'n'
     je .quiet
+    cmp al, 'e'
+    je .explicit
     cmp al, 'E'
     jne .usage
     mov byte [U(sed_extended)], 1
@@ -489,9 +494,26 @@ cmd_sed:
     ja .flag
     call skip_spaces
     jmp .option
-.script:
+.explicit:
+    cmp word [U(sed_explicit_script)], 0
+    jne .usage
+    call skip_spaces
     call shell_path_word
     jc .usage
+    mov [U(sed_explicit_script)], dx
+    jmp .option
+.end_options:
+    cmp byte [si+2], ' '
+    ja .usage
+    add si, 2
+    call skip_spaces
+.script:
+    mov dx, [U(sed_explicit_script)]
+    test dx, dx
+    jnz .input
+    call shell_path_word
+    jc .usage
+.input:
     mov [U(text_input_path)], si
     mov si, dx
     cmp byte [U(sed_print_only)], 0
@@ -720,6 +742,17 @@ sed_print_replacement:
     ret
 
 sed_addressed:
+    mov byte [U(sed_quit)], 0
+    cmp word [si], 'q'
+    jne .addressed
+    xor ax, ax
+    mov [U(sed_before)], ax
+    mov [U(sed_before)+2], ax
+    mov [U(sed_selected)+2], ax
+    inc ax
+    mov [U(sed_selected)], ax
+    jmp .quit
+.addressed:
     cmp byte [si], '/'
     je sed_regexp_address
     cmp word [si], '$p'
@@ -742,6 +775,8 @@ sed_addressed:
     inc si
     call .address
     jc overlay_sed.usage
+    cmp word [si], 'q'
+    je overlay_sed.usage
 .last:
     sub ax, [U(sed_before)]
     sbb dx, [U(sed_before)+2]
@@ -752,6 +787,8 @@ sed_addressed:
     mov [U(sed_selected)+2], dx
     sub word [U(sed_before)], 1
     sbb word [U(sed_before)+2], 0
+    cmp word [si], 'q'
+    je .quit
     mov ax, 'd'
     cmp byte [U(sed_print_only)], 0
     je .check
@@ -759,8 +796,12 @@ sed_addressed:
 .check:
     cmp ax, [si]
     jne overlay_sed.usage
+.handler:
     mov word [U(filter_line_handler)], U(sed_addressed_line)
     jmp sed_read_addressed_lines
+.quit:
+    inc byte [U(sed_quit)]
+    jmp .handler
 .address:
     call skip_spaces
     call parse_decimal_count
@@ -797,6 +838,8 @@ sed_addressed_line:
     jz .outside
     sub word [U(sed_selected)], 1
     sbb word [U(sed_selected)+2], 0
+    cmp byte [U(sed_quit)], 0
+    jne sed_quit_line
     cmp byte [U(sed_print_only)], 0
     je .skip
     mov dx, si
@@ -815,7 +858,18 @@ sed_addressed_line:
     clc
     ret
 
+sed_quit_line:
+    cmp byte [U(sed_print_only)], 0
+    jne .done
+    mov dx, si
+    call write_span
+.done:
+    stc
+    ret
+
 sed_print_only db 0
+sed_quit db 0
+sed_explicit_script dw 0
 sed_before dd 0
 sed_selected dd 0
 sed_line_limit db "sed: input line too long",13,10,0
