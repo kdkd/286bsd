@@ -111,8 +111,6 @@ shell_admin_overlay:
 %define cmd_df overlay_df
 %define cmd_logger overlay_logger
 %define cmd_wall overlay_wall
-%define cmd_basename overlay_basename
-%define cmd_dirname overlay_dirname
 %define cmd_file overlay_file
 %define cmd_find overlay_find
 %define cmd_wc overlay_wc
@@ -126,7 +124,6 @@ shell_admin_overlay:
 %include "uname.inc"
 %include "sysctl-user.inc"
 %include "df-user.inc"
-%include "pathname-tools.inc"
 %include "log-user.inc"
 %include "file-type.inc"
 %include "mkdir-user.inc"
@@ -148,8 +145,6 @@ df_data
 %undef cmd_df
 %undef cmd_logger
 %undef cmd_wall
-%undef cmd_basename
-%undef cmd_dirname
 %undef cmd_file
 %undef cmd_find
 %undef cmd_wc
@@ -223,6 +218,11 @@ line_write_code
 %define cmd_srcmount overlay_srcmount
 srcmount_code
 %undef cmd_srcmount
+%define cmd_basename overlay_basename
+%define cmd_dirname overlay_dirname
+%include "pathname-tools.inc"
+%undef cmd_basename
+%undef cmd_dirname
 shell_language_overlay_end:
 
 section .cclibrary follows=.language vstart=CF_CC_LIBRARY_ADDR align=512

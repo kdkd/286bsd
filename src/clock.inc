@@ -45,16 +45,23 @@
 %endmacro
 
 proc_clock:
-    mov di, [bp+F_DX]
-    mov ax, [user_sizes+bx]
-    sub ax, 20
-    cmp di, ax
-    ja syscall.invalid
-    mov es, [user_alias+bx]
 %ifdef CF_COMMAND_OVERLAYS
+    mov cx, DATE_TEXT_BYTES
+    cmp word [bp+F_AX], SYS_DATEINFO
+    jne .check_span
+    mov cx, DATE_INFO_BYTES
+.check_span:
+    call vfs_user_span
+    jc syscall.invalid
     call rtc_snapshot
     jc sys_return
 %else
+    mov di, [bp+F_DX]
+    mov ax, [user_sizes+bx]
+    sub ax, DATE_TEXT_BYTES
+    cmp di, ax
+    ja syscall.invalid
+    mov es, [user_alias+bx]
     mov cx, 5
 .retry:
     mov al, 0x0a
@@ -114,6 +121,36 @@ proc_clock:
     call rtc_component
     xor ax, ax
     stosb
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [bp+F_AX], SYS_DATEINFO
+    jne .done
+    push di
+    push bp
+    call rtc_days
+    jc proc_gettimeofday.failed
+    push di
+    call rtc_epoch_days
+    pop cx
+    jc proc_gettimeofday.failed
+    pop bp
+    pop di
+    stosw
+    mov ax, dx
+    stosw
+    mov ax, cx
+    add ax, 4                  ; January 1, 1970 was Thursday.
+    xor dx, dx
+    mov cx, 7
+    div cx
+    mov al, dl
+    stosb
+    mov al, [rtc_month]
+    call rtc_decode
+    dec al
+    stosb
+    xor ax, ax
+.done:
+%endif
     jmp sys_return
 
 %ifdef CF_COMMAND_OVERLAYS
@@ -287,7 +324,8 @@ proc_rtcget:
 ; Convert 1980 through 2079 to unsigned seconds since 1970 in DX:AX.
 rtc_epoch:
     call rtc_days
-    jc .invalid
+    jc rtc_epoch_days.invalid
+rtc_epoch_days:
     call rtc_hour
     cmp al, 23
     ja .invalid

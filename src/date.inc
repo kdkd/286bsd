@@ -33,7 +33,7 @@ cmd_date:
 %endif
     mov dx, U(date_buffer)
 %ifdef CF_COMMAND_OVERLAYS
-    rtc_read_retry SYS_CLOCK
+    rtc_read_retry SYS_DATEINFO
 %else
     sys SYS_CLOCK
 %endif
@@ -74,6 +74,17 @@ cmd_date:
     lodsb
     cmp al, '%'
     je .literal
+    cmp al, 's'
+    je .epoch
+    mov ah, al
+    or al, 0x20
+    cmp al, 'a'
+    je .weekday
+    cmp al, 'b'
+    je .month
+    cmp ah, 'h'
+    je .month
+    mov al, ah
     mov bx, U(date_fields)
 .field:
     cmp byte [bx], 0
@@ -101,6 +112,64 @@ cmd_date:
 .literal:
     stosb
     jmp .next_byte
+.weekday:
+    push si
+    mov si, U(date_weekdays)
+    mov cl, [U(date_buffer)+DATE_WEEKDAY]
+    jmp .name
+.month:
+    push si
+    mov si, U(date_months)
+    mov cl, [U(date_buffer)+DATE_MONTH]
+.name:
+    xor ch, ch
+    jcxz .selected
+.skip_name:
+    lodsb
+    test al, al
+    jnz .skip_name
+    loop .skip_name
+.selected:
+    test ah, 0x20
+    jz .full_name
+    mov cx, 3
+    rep movsb
+    jmp .name_done
+.full_name:
+    lodsb
+    test al, al
+    jz .name_done
+    stosb
+    jmp .full_name
+.name_done:
+    pop si
+    jmp .next_byte
+.epoch:
+    push si
+    mov ax, [U(date_buffer)+DATE_EPOCH]
+    mov dx, [U(date_buffer)+DATE_EPOCH+2]
+    xor cx, cx
+    mov bx, 10
+.divide:
+    mov si, ax
+    mov ax, dx
+    xor dx, dx
+    div bx
+    push ax
+    mov ax, si
+    div bx
+    pop si
+    push dx
+    inc cx
+    mov dx, si
+    or si, ax
+    jnz .divide
+.digit:
+    pop ax
+    add al, '0'
+    stosb
+    loop .digit
+    jmp .name_done
 .show:
     mov dx, U(cc_source)
     mov cx, di
@@ -140,6 +209,9 @@ date_short db "00/00/00"
 date_space_day db " 0"
 date_timezone db "UTC+0000"
 date_newline db 13,10,9
+date_weekdays db "Sunday",0,"Monday",0,"Tuesday",0,"Wednesday",0,"Thursday",0,"Friday",0,"Saturday",0
+date_months db "January",0,"February",0,"March",0,"April",0,"May",0,"June",0
+            db "July",0,"August",0,"September",0,"October",0,"November",0,"December",0
 %else
 date_usage db "usage: date",13,10,0
 %endif

@@ -1317,6 +1317,7 @@ sysvec:
     dw proc_fd_seek32
     dw proc_getenv
     dw proc_execv, proc_execv
+    dw proc_clock
 %endif
 %if ($-sysvec)/2 != SYS_LAST_CALL+1
     %error Syscall table and dispatch limit do not agree

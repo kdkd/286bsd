@@ -3675,11 +3675,19 @@ async function checkDateFormatting(serial) {
     await command('date -u', '\r\n2024-02-09 05:06:');
     await command("date -u '+%F|%D|%x|%C|%d|%e|%R|%Z|%z%nleft%tright'",
       '\r\n2024-02-09|02/09/24|02/09/24|20|09| 9|05:06|UTC|+0000\r\nleft\tright\r\n');
+    await command("date -u '+%a %A %b %B %h'", '\r\nFri Friday Feb February Feb\r\n');
     await command('man date | cat', 'date - display or set the hardware clock');
     await command('date -u -invalid', 'date: could not set RTC');
     await command('echo $?', '\r\n1\r\n');
+    await command('date -u 4402290123.45', '\r\n2044-02-29 01:23:');
+    const stamped = await command("date -u '+%F %T %s'", prompt);
+    const fields = stamped.match(/\r\n(2044-02-29) (\d{2}:\d{2}:\d{2}) (\d+)\r\n/);
+    assert.ok(fields, stamped);
+    const seconds = Number(fields[3]);
+    assert.ok(seconds > 0x7fffffff, stamped);
+    assert.equal(seconds, Date.parse(`${fields[1]}T${fields[2]}Z`) / 1000);
   });
-  console.log('Passed: date accepts -u and formats UTC, numeric dates, padded days, and control characters.');
+  console.log('Passed: date formats UTC, calendar names and unsigned post-2038 seconds from one RTC sample.');
 }
 
 async function checkAssemblerWideData(serial) {

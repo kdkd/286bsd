@@ -88,8 +88,8 @@ overlay_command cmd_sysctl, 3, overlay_sysctl
 overlay_command cmd_df, 3, overlay_df
 overlay_command cmd_logger, 3, overlay_logger
 overlay_command cmd_wall, 3, overlay_wall
-overlay_command cmd_basename, 3, overlay_basename
-overlay_command cmd_dirname, 3, overlay_dirname
+overlay_command cmd_basename, 5, overlay_basename
+overlay_command cmd_dirname, 5, overlay_dirname
 overlay_command cmd_env, 5, overlay_env
 overlay_command cmd_which, 5, overlay_which
 overlay_command cmd_command, 5, overlay_command_builtin

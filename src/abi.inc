@@ -1,4 +1,4 @@
-%define BSD_RELEASE "4.26"
+%define BSD_RELEASE "4.27"
 
 %define SYS_WRITE  0
 %define SYS_READ   1
@@ -447,6 +447,12 @@
 %define SYS_GETENV    111
 %define SYS_EXECV     112
 %define SYS_EXECVP    113
+%define SYS_DATEINFO  114
+%define DATE_TEXT_BYTES 20
+%define DATE_EPOCH DATE_TEXT_BYTES
+%define DATE_WEEKDAY (DATE_EPOCH+4)
+%define DATE_MONTH (DATE_WEEKDAY+1)
+%define DATE_INFO_BYTES (DATE_MONTH+1)
 %define VGA_ENTER 0
 %define VGA_LEAVE 1
 %define VGA_PALETTE 2
@@ -496,7 +502,7 @@
 %%done:
 %endmacro
 %ifdef CF_COMMAND_OVERLAYS
-    %define SYS_LAST_CALL SYS_EXECVP
+    %define SYS_LAST_CALL SYS_DATEINFO
 %elifdef CF_EXTENDED_IO
     %define SYS_LAST_CALL SYS_RMDIR
 %elifdef CF_ROOT
