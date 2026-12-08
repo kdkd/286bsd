@@ -2325,7 +2325,8 @@ async function runTests() {
   for (let index = 0; index < 9; index++) await command('rm /tmp/slot' + index, 'at286% ');
   if (process.env.BSD286_SWAP || cfDisk) await checkSwap(command, consoleCommand, guest, games, operator, cfDisk);
   await command('netstat -rn', '10.0.2.0/24');
-  await command('netstat -i', 'Ipkts');
+  const interfaces = await command('netstat -i', 'Ipkts');
+  assert.match(interfaces, /\r\nne0 +\d+ +\d+\r\n/);
   await command('ifconfig', 'ether 52:54:00:12:34:56');
   await command('arp -a', '10.0.2.2 at 52:54:00:aa:bb:cc');
   await command('ping -c 1 gateway', '16 bytes from gateway');

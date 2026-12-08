@@ -280,8 +280,13 @@ record_worker_command:
 status_uptime:
     mov si, up_prefix
     call tty_puts
+%ifdef CF_COMMAND_OVERLAYS
+    mov si, uptime_seconds
+    call kdecimal32
+%else
     mov ax, [uptime_seconds]
     call kdecimal
+%endif
     mov si, up_suffix
     call tty_puts
     call count_users

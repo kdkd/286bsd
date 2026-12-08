@@ -693,9 +693,7 @@ proc_who:
     mov di, bx
     and di, 2*TTY_COUNT-2
 .slot:
-    cmp di, 2*TTY_COUNT-2
-    ja syscall.invalid
-    test di, 1
+    test di, ~(2*TTY_COUNT-2)   ; Require an even offset in the terminal table.
     jnz syscall.invalid
     mov [bp+F_DI], di
     mov ax, [session_stamp_date+di]
@@ -1145,10 +1143,11 @@ kdecimal_digits:
     popa
     ret
 
-%ifdef CF_NATIVE_SOCKETS
+%ifdef CF_COMMAND_OVERLAYS
 ; Print the unsigned doubleword at DS:SI using two 16-bit divisions.
 kdecimal32:
     pusha
+    mov di, dx                  ; Keep the tty while DX holds the quotient.
     mov ax, [si]
     mov dx, [si+2]
     xor cx, cx
@@ -1165,6 +1164,7 @@ kdecimal32:
     mov dx, si
     or si, ax
     jnz .divide
+    mov dx, di
     jmp kdecimal_digits.digit
 %endif
 
@@ -1200,7 +1200,9 @@ ps_exec db "./a.out",13,10,0
 ps_named db "exec",13,10,0
 ps_sleep db "sleep",13,10,0
 who_space db 9,0
+%ifndef CF_COMMAND_OVERLAYS
 who_since db "s after boot",13,10,0
+%endif
 kernel_newline db 13,10,0
 loopback_info db "lo0: flags=9<UP,LOOPBACK>",13,10,"        inet 127.0.0.1 netmask 0xff000000",13,10,0
 ne_info db "ne0: flags=43<UP,BROADCAST,RUNNING>",13,10,"        inet ",0

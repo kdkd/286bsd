@@ -868,6 +868,11 @@ timer:
     jb .poll
     mov word [subseconds], 0
     inc word [uptime_seconds]
+%ifdef CF_COMMAND_OVERLAYS
+    jnz .sample
+    inc word [uptime_high]
+.sample:
+%endif
     call sample_cpu
 %ifdef CF_ROOT
     call disk_tick
@@ -1116,6 +1121,10 @@ syscall:
     jmp schedule
 .uptime:
     mov ax, [uptime_seconds]
+%ifdef CF_COMMAND_OVERLAYS
+    mov dx, [uptime_high]
+    mov [bp+F_DX], dx
+%endif
     jmp sys_return
 .fault:
     cmp bx, 2*TTY_COUNT
@@ -1587,6 +1596,7 @@ switch_count resw 1
 subseconds resw 1
 uptime_seconds resw 1
 %ifdef CF_COMMAND_OVERLAYS
+uptime_high resw 1
 load_sample_seconds resb 1
 load_averages resw 3
 %endif
