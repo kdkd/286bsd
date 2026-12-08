@@ -336,6 +336,13 @@ fault, or stop. A resumed program can request graphics mode again.
 
 ## Build and install ports
 
+The disk-loaded shell expands unquoted `*`, `?`, and bracket patterns in
+the final component of a pathname argument. For example, `ls *.c` lists
+matching C files and `cc -o probe probe?.c` can select one source. Matches
+are sorted by name. Start the pattern with `.` to include hidden names.
+Quote or escape a word to keep it literal. Unmatched words keep their
+original spelling, and the resulting command must fit within 159 bytes.
+
 Shell scripts can set options by name with `set -o errexit`,
 `set -o nounset`, or `set -o xtrace`. Use `set +o NAME` to turn an
 option off. Without a name, `set -o` shows the state and `set +o` prints

@@ -625,7 +625,7 @@ try {
       await command('grep needle ../big.bin', `grep: line exceeds ${split ? 5632 : 3072} bytes`);
       await command('echo $?', '\r\n2\r\n');
       if (split) {
-        const found = await command('find /dos -name *.TXT', '\r\n/dos/AFTER.TXT\r\n');
+        const found = await command("find /dos -name '*.TXT'", '\r\n/dos/AFTER.TXT\r\n');
         assert.ok(found.includes('\r\n/dos/DOCS/DEEP/INDEX.TXT\r\n'), found);
         assert.ok(found.includes('\r\n/dos/DOCS/HELLO.TXT\r\n'), found);
         assert.ok(!found.includes('/dos/BIG.BIN'), found);

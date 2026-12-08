@@ -1580,6 +1580,37 @@ async function checkShellSearchPath(command) {
   console.log('Passed: the shell searches relative, empty, and space-containing PATH components in order.');
 }
 
+async function checkShellGlobs(command) {
+  const directory = '/spool/glob-lab';
+  await command(`mkdir ${directory}`, prompt);
+  await command(`cd ${directory}`, prompt);
+  for (const [name, text] of [['b.c', 'beta'], ['a.c', 'alpha'], ['a b.c', 'with space'], ['.hidden.c', 'hidden']]) {
+    await command(`write "${name}" ${text}`, prompt);
+  }
+  await command('echo *.c', '\r\na b.c a.c b.c\r\n');
+  await command('echo [ba].c', '\r\na.c b.c\r\n');
+  await command('echo .*.c', '\r\n.hidden.c\r\n');
+  await command('echo ' + directory + '/?.c', '\r\n' + directory + '/a.c ' + directory + '/b.c\r\n');
+  await command('cat a*b.c', '\r\nwith space\r\n');
+  await command("echo '*.c' \\*.c no-match*", '\r\n*.c *.c no-match*\r\n');
+  await command('write raw body *.c [ab]', prompt);
+  await command('cat raw', '\r\nbody *.c [ab]\r\n');
+  await command('write zero-probe.c int main(void){return 61;}', prompt);
+  await command('cc -o program zero-*.c', 'cc: wrote program');
+  await command('./program', prompt);
+  await command('echo $?', '\r\n61\r\n');
+  const names = ['a', 'b', 'c', 'd'].map(letter => 'long-' + letter.repeat(38));
+  for (const name of names) await command(`write ${name} long`, prompt);
+  await command('echo long-*', 'sh: pathname expansion too long');
+  await command('echo $?', '\r\n2\r\n');
+  for (const name of [...names, 'a b.c', 'a.c', 'b.c', '.hidden.c', 'raw', 'zero-probe.c', 'program']) {
+    await command(`rm "${name}"`, prompt);
+  }
+  await command('cd /root', prompt);
+  await command(`rmdir ${directory}`, prompt);
+  console.log('Passed: native shell pathname expansion sorts matches, preserves literal arguments, and reports oversized expansions.');
+}
+
 async function checkV5Executable(serial) {
   const clean = readFileSync(disk);
   const { values } = shellBinary(readFileSync(shell));
@@ -5361,7 +5392,10 @@ try {
       await checkRamRename(command);
       await checkExecl(command);
       await checkExecv(command);
-      if (directories) await checkShellSearchPath(command);
+      if (directories) {
+        await checkShellSearchPath(command);
+        await checkShellGlobs(command);
+      }
       await checkDup(command);
       await checkFork(guest, expect, command);
       await checkWorkerEnvironment(command);

@@ -206,6 +206,12 @@ execute_line:
     inc bx
     cmp al, '$'
     je .parameter
+    cmp al, '*'
+    je .prepare
+    cmp al, '?'
+    je .prepare
+    cmp al, '['
+    je .prepare
     cmp al, ' '
     ja .assignment
     inc ah

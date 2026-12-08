@@ -69,18 +69,8 @@ run_command_list:
 command_list_split:
     call skip_spaces
     mov cx, si
-    mov bx, U(command_list_usrbin)
-    call asm_prefix
-    mov bx, U(command_list_write)
-    call asm_prefix
-    jnc .raw
-    mov bx, U(command_list_append)
-    call asm_prefix
-    jc .ordinary
-.raw:
-    cmp byte [si], ' '
-    jbe .end
-.ordinary:
+    call command_list_raw
+    jnc .end
     mov si, cx
 .word:
     mov di, si
@@ -130,6 +120,22 @@ command_list_split:
     ret
 .bad:
     mov bx, -1
+    ret
+
+; Carry is clear for the literal-input write and append commands.
+command_list_raw:
+    mov bx, U(command_list_usrbin)
+    call asm_prefix
+    mov bx, U(command_list_write)
+    call asm_prefix
+    jnc .matched
+    mov bx, U(command_list_append)
+    call asm_prefix
+    jc .done
+.matched:
+    cmp byte [si], ' '+1
+    cmc
+.done:
     ret
 
 command_list_usrbin db "/usr/bin/",0

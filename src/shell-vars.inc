@@ -22,8 +22,7 @@ overlay_prepare:
 .done:
     ret
 .command:
-    mov si, U(shell_expanded)
-    jmp ok
+    jmp expand_pathnames
 
 ; Preserve quoting for commands that parse individual arguments. Values
 ; inserted by expansion cannot add quoting syntax or pipeline operators.

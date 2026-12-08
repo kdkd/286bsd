@@ -2241,7 +2241,8 @@ async function runTests() {
   }
   await command('vmstat', 'bios(K)');
   await command('file /bin/ls', '286BSD system utility');
-  const finds = await command('find /usr/bin -name c*', '\r\n/usr/bin/cksum\r\n', guest, 10000);
+  const finds = await command(splitShell ? "find /usr/bin -name 'c*'" : 'find /usr/bin -name c*',
+    '\r\n/usr/bin/cksum\r\n', guest, 10000);
   assert.ok(finds.includes('\r\n/usr/bin/cc\r\n'));
   assert.ok(!finds.includes('\r\n/usr/bin/who\r\n'));
   await command('basename ../folder/hello.c .c', '\r\nhello\r\n');
@@ -2738,7 +2739,8 @@ async function runTests() {
     tcp(builder, 24, Buffer.from('q'));
     await waitFor('quit FreeBSD reference manual', () => builder.terminal.endsWith('at286% '));
     await command('ls /usr/src/sys/kern', 'kernel.asm', builder);
-    await command('find /usr/src/sys/kern -name mem*.inc', '\r\n/usr/src/sys/kern/memory.inc\r\n', builder);
+    await command(splitShell ? "find /usr/src/sys/kern -name 'mem*.inc'" : 'find /usr/src/sys/kern -name mem*.inc',
+      '\r\n/usr/src/sys/kern/memory.inc\r\n', builder);
     await command('cd /usr/src/sys/kern', 'at286% ', builder);
     await command('head -n 3 kernel.asm', 'cpu 286', builder);
     builder.terminal = '';

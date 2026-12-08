@@ -188,6 +188,7 @@ shell_assembler_overlay_end:
 section .language follows=.assembler vfollows=.text align=512 valign=512
 shell_language_overlay:
 %include "shell-vars.inc"
+%include "shell-glob.inc"
 %include "substitute-parse.inc"
 %include "shell-export.inc"
 %include "script-control.inc"
