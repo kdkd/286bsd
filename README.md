@@ -1,4 +1,4 @@
-# 286BSD 3.86
+# 286BSD 3.87
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -552,6 +552,9 @@ Use `"$@"` as a quoted word to pass those arguments to another command
 with their spaces and empty words intact.
 Use `shift [COUNT]` to consume arguments and `set -- [ARG ...]` to replace
 them while keeping `$0`.
+Use `while getopts ab: OPT; do` to parse short options from those arguments.
+A colon after an option requires a value in `OPTARG`. `OPTIND` identifies
+the next argument and can be reset to 1 before starting a new scan.
 Use `read NAME [NAME ...]` to store a line from the terminal, a pipe, or
 a redirected file. With several names, whitespace separates fields and
 the last variable receives the rest of the line. Missing fields are empty.

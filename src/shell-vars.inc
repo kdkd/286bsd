@@ -750,6 +750,7 @@ shell_store_var:
     mov si, U(var_value)
     call copy_string
     mov byte [di], 0
+    call getopts_reset_name
     jmp ok
 
 shell_string_bytes:

@@ -805,6 +805,7 @@ script_chunk_skip dw 0
 script_cr db 0
 script_arg_bytes dw 0
 script_arg_count dw 0
+getopts_offset db 1
 %else
 script_record dw 0
 script_cookie dw 0

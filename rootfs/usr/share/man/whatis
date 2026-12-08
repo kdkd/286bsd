@@ -19,6 +19,7 @@ fortune(6) - print a random message from a text file
 ftp(1) - retrieve or upload a file over FTP
 ftpget(1) - retrieve a file over FTP
 getconf(1) - query system configuration limits
+getopts(1) - scan shell command options
 getdirentries(2) - read directory records
 getenv(3) - look up an exported variable in a native program
 getopt(3) - parse command-line options in native C

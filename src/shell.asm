@@ -198,6 +198,7 @@ shell_language_overlay:
 %include "script-for.inc"
 %include "script-here-parse.inc"
 %include "script-args.inc"
+%include "getopts.inc"
 %include "read.inc"
 %define cmd_env overlay_env
 %include "env.inc"

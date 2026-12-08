@@ -83,7 +83,7 @@ substitute_syntax:
     ret
 
 substitute_restricted dw U(cmd_cd), U(cmd_export), U(cmd_unset), U(cmd_shift), U(cmd_set), U(cmd_read)
-                      dw U(cmd_shell), U(cmd_exit), U(cmd_make)
+                      dw U(cmd_shell), U(cmd_exit), U(cmd_make), U(cmd_getopts)
 substitute_restricted_end:
 substitution_error db "sh: invalid command substitution or long output",13,10,0
 substitution_active db 0

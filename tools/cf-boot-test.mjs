@@ -1121,6 +1121,57 @@ async function checkLoadAverages(serial) {
   console.log('Passed: uptime, w, and top display fixed-point load that rises with a runnable worker and decays after stop.');
 }
 
+async function checkShellGetopts(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'getopts.sh');
+  writeFileSync(source, ['OPTIND=1', 'while getopts a:b OPTION; do',
+    'echo "$OPTION=${OPTARG-unset}"', 'done',
+    'shift $((OPTIND - 1))', 'echo "rest=$1"', ''].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'getopts.sh', source]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    const set = 'getopts ab: OPTION -ab "two words" file';
+    await command('man 1 getopts | head -n 5', 'scan shell command options');
+    await command(set, prompt);
+    await command('echo "$OPTION:$OPTIND:${OPTARG-unset}"', '\r\na:1:unset\r\n');
+    await command('OPTIND=1', prompt);
+    await command(set, prompt);
+    await command('echo "$OPTION:$OPTIND"', '\r\na:1\r\n');
+    await command(set, prompt);
+    await command('echo "$OPTION:$OPTIND:$OPTARG"', '\r\nb:3:two words\r\n');
+    await command(set, prompt);
+    await command('echo "$?:$OPTION:$OPTIND:${OPTARG-unset}"', '\r\n1:?:3:unset\r\n');
+    await command('OPTIND=1', prompt);
+    const quiet = await command('getopts :b: OPTION -x -b', prompt);
+    assert.doesNotMatch(quiet, /illegal option/);
+    await command('echo "$?:$OPTION:$OPTIND:$OPTARG"', '\r\n0:?:2:x\r\n');
+    await command('getopts :b: OPTION -x -b', prompt);
+    await command('echo "$?:$OPTION:$OPTIND:$OPTARG"', '\r\n0:::3:b\r\n');
+    await command('OPTIND=1', prompt);
+    await command('getopts b: OPTION -b "" -- -b', prompt);
+    await command('echo "$OPTION:$OPTIND:${OPTARG-unset}"', '\r\nb:3:\r\n');
+    await command('getopts b: OPTION -b "" -- -b', prompt);
+    await command('echo "$?:$OPTIND"', '\r\n1:4\r\n');
+    const script = await command('sh /spool/getopts.sh -ahello -b tail', prompt);
+    assert.match(script, /\r\na=hello\r\nb=unset\r\nrest=tail\r\n/);
+    await command('OPTIND=1', prompt);
+    await command('getopts a OPTION -x', 'getopts: illegal option');
+    await command('echo "$?:$OPTION:$OPTIND:${OPTARG-unset}"', '\r\n0:?:2:unset\r\n');
+    await command('getopts a 2INVALID -a', 'usage: getopts');
+    await command('echo "$?:$OPTION:$OPTIND"', '\r\n2:?:2\r\n');
+    await command('unset OPTIND OPTARG OPTION', prompt);
+    await command('A=' + 'a'.repeat(145), prompt);
+    await command('B=' + 'b'.repeat(145), prompt);
+    await command('C=' + 'c'.repeat(14), prompt);
+    await command('OPTION=prev', prompt);
+    await command('OPTARG=old', prompt);
+    await command('getopts a: OPTION -a word', 'sh: variable table is full');
+    await command('echo "$?:$OPTION:$OPTARG:${OPTIND-unset}"', '\r\n1:prev:old:unset\r\n');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: getopts scans groups, positional and explicit arguments, and reports both quiet errors and the first operand.');
+}
+
 async function checkShellArithmetic(serial) {
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
@@ -4575,6 +4626,7 @@ try {
       await checkRemoveOperands(command);
       await checkCompoundTest(command);
     });
+    await checkShellGetopts(serial);
     await checkLoadAverages(serial);
     await checkShellArithmetic(serial);
     const clean = readFileSync(disk);

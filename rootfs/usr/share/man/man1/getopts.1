@@ -1,0 +1,28 @@
+GETOPTS(1)                   286BSD Commands                  GETOPTS(1)
+
+NAME
+     getopts - scan shell command options
+
+SYNOPSIS
+     getopts optstring name [arg ...]
+
+DESCRIPTION
+     Scan the script arguments or the words supplied after name.
+     Each call stores an option letter in the variable name. A colon
+     after a letter in optstring requires a value and stores it in
+     OPTARG, which is unset for an option with no value.
+
+     OPTIND gives the next argument index. While reading a group such
+     as -ab, it holds the index of that word until the group is exhausted.
+     Set OPTIND=1 before starting a new scan.
+
+     A leading colon in optstring suppresses option diagnostics. In
+     this mode an unknown option sets name to ?, and a missing argument
+     sets name to :. OPTARG holds the corresponding option letter.
+
+EXIT STATUS
+     0 indicates an option or an option error, 1 the end of options,
+     and 2 invalid getopts arguments.
+
+SEE ALSO
+     sh(1), getopt(3)
