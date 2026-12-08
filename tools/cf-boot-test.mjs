@@ -2958,8 +2958,13 @@ async function checkMakeRecipePrefixes(serial) {
     '\t    # Ignore $(LOOP) in a comment.', '\t@write /spool/make-prefix-data complete',
     'stop:', '\t@-false', '\t@false', '\t@echo unexpected continuation',
     'invalid:', '\t-@echo $(LOOP)', '\t@echo unexpected continuation', '',
+    'global:', '\tfalse', '\techo global continuation',
+    'implicit: broken.s', 'missing: /spool/absent-input', '\t@echo unexpected continuation', '',
   ].join('\n'));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'prefix.mk', source]);
+  const brokenSource = join(scratch, 'broken.s');
+  writeFileSync(brokenSource, 'unsupported instruction\n');
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'broken.s', brokenSource]);
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     const dry = await command('make -n -f /spool/prefix.mk continue', prompt);
@@ -2980,9 +2985,22 @@ async function checkMakeRecipePrefixes(serial) {
     assert.match(invalid, /invalid or oversized recipe expansion/);
     assert.doesNotMatch(invalid, /\(ignored\)|unexpected continuation/);
     await command('echo $?', '\r\n2\r\n');
+    const global = await command('make -si -f /spool/prefix.mk global', prompt);
+    assert.match(global, /Error code 1 \(ignored\)\r\nglobal continuation\r\n/);
+    assert.doesNotMatch(global, /\r\n(?:false|echo global continuation)\r\n/);
+    await command('echo $?', '\r\n0\r\n');
+    await command('cd /spool', prompt);
+    await command('make -i -f prefix.mk implicit', 'Error code 1 (ignored)');
+    await command('echo $?', '\r\n0\r\n');
+    await command('test ! -e implicit', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('make -i -f prefix.mk missing', 'missing or invalid build rule');
+    await command('echo $?', '\r\n1\r\n');
+    await command('make -i -f prefix.mk invalid', 'invalid or oversized recipe expansion');
+    await command('echo $?', '\r\n2\r\n');
   });
   writeFileSync(disk, clean);
-  console.log('Passed: make recipe prefixes combine silence with ignored command failures and preserve dry runs and expansion errors.');
+  console.log('Passed: make recipe prefixes and -i ignore command failures, including implicit rules, while preserving build errors.');
 }
 
 async function checkMakeSyntax(serial) {

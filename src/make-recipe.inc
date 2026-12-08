@@ -1,7 +1,7 @@
 ; Expand one bounded recipe line into the resident command buffer.
 overlay_make_recipe:
     mov di, U(build_args)
-    mov ah, [U(make_silent)]
+    mov ah, [U(make_mode)]
 .prefix:
     jcxz .empty
     mov al, [si]

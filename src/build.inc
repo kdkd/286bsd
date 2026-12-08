@@ -247,8 +247,13 @@ overlay_make_options:
     jmp .next
 .silent:
     cmp dl, 's'
+    jne .ignore
+    or ah, MAKE_RECIPE_SILENT
+    jmp .next
+.ignore:
+    cmp dl, 'i'
     jne .done
-    mov ah, 1
+    or ah, MAKE_RECIPE_IGNORE
 .next:
     inc bx
     jmp .flag
@@ -287,7 +292,7 @@ overlay_make_usage:
     mov ax, 1
     ret
 
-make_usage db "usage: make [-ns] [-C DIR] [-f FILE] [-V VAR] [NAME=VALUE ...] [TARGET ...]",13,10,0
+make_usage db "usage: make [-ins] [-C DIR] [-f FILE] [-V VAR] [NAME=VALUE ...] [TARGET ...]",13,10,0
 %endmacro
 
 make_print_line:
@@ -445,10 +450,22 @@ make_program_rule:
 %ifdef CF_COMMAND_OVERLAYS
     cmp byte [U(make_dry_run)], 0
     jne .preview
-%endif
+    mov bx, U(cmd_cc)
+    cmp word [di-3], '.s'
+    jne .implicit
+    mov bx, U(cmd_as)
+.implicit:
+    test byte [U(make_mode)], MAKE_RECIPE_IGNORE
+    jnz .implicit_ignore
+    jmp bx
+.implicit_ignore:
+    call bx
+    jmp make_ignore_status
+%else
     cmp word [di-3], '.s'
     je cmd_as
     jmp cmd_cc
+%endif
 %ifdef CF_COMMAND_OVERLAYS
 .preview:
     push si
@@ -473,7 +490,7 @@ make_recipe_active db 0
 %ifdef CF_COMMAND_OVERLAYS
 make_recipe_flags db 0
 make_dry_run db 0
-make_silent db 0
+make_mode db 0
 make_rule_name dw 0
 make_dependencies dw 0
 make_build_depth db 0
@@ -559,13 +576,9 @@ make_run_recipe:
     call execute_line
 %ifdef CF_COMMAND_OVERLAYS
 .status:
-    test ax, ax
-    jz .result
     test byte [U(make_recipe_flags)], MAKE_RECIPE_IGNORE
     jz .result
-    mov cx, ax
-    call make_report_ignored
-    xor ax, ax
+    call make_ignore_status
 %endif
     jmp .result
 .skip:
@@ -586,6 +599,15 @@ make_run_recipe:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
+make_ignore_status:
+    test ax, ax
+    jz .done
+    mov cx, ax
+    call make_report_ignored
+    xor ax, ax
+.done:
+    ret
+
 make_skip_current:
     push bx
     push cx
