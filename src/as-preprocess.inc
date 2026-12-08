@@ -1,4 +1,5 @@
-%define ASM_PP_MACROS 15
+%define ASM_PP_MACROS 32
+%define ASM_PP_OPTIONS 15
 %define ASM_PP_DEPTH 16
 %define ASM_PP_EXPR_LIMIT 12
 %define ASM_PP_BYTES (ASM_NAME_BYTES+3)
@@ -7,7 +8,7 @@
 %define ASM_PP_EXPRESSION 2
 %define ASM_PP_ALIAS 3
 %define ASM_PP_TEXT_BYTES 48
-%define ASM_PP_TEXT_SLOTS 8
+%define ASM_PP_TEXT_SLOTS 12
 %define ASM_PP_SKIP 1
 %define ASM_PP_OUTER 2
 %define ASM_PP_ELSE 4
@@ -68,6 +69,8 @@ asm_pp_read_options:
     add word [U(asm_include_path_end)], 2
     jmp .option
 .save:
+    cmp byte [U(asm_pp_count)], ASM_PP_OPTIONS
+    ja .bad_define
     push si
     mov al, [U(asm_pp_count)]
     mov [U(asm_pp_saved_count)], al
@@ -1085,7 +1088,8 @@ asm_pp_has_alias db 0
 asm_equ_expr db 0
 asm_pp_levels times ASM_PP_DEPTH+1 db 0
 asm_pp_ident times ASM_SYMBOL_NAME_BYTES db 0
+asm_pp_store times ASM_PP_MACROS*ASM_PP_BYTES db 0
 asm_pp_text_slots times ASM_PP_TEXT_BYTES*ASM_PP_TEXT_SLOTS db 0
 asm_pp_text_slots_end:
 asm_pp_saved_count db 0
-asm_pp_saved equ asm_repeat_frames-ASM_PP_MACROS*ASM_PP_BYTES
+asm_pp_saved equ asm_repeat_frames-ASM_PP_OPTIONS*ASM_PP_BYTES

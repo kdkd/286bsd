@@ -231,15 +231,16 @@ integer constant. `%define NAME (EXPRESSION)` stores a parenthesized
 numeric expression and resolves its definitions at each use.
 `%define NAME IDENTIFIER` replaces an identifier in active assembly text,
 including label definitions and macro calls. Quoted text keeps its bytes.
-Up to eight expressions or aliases of 47 characters each can be active.
-They share the same name table as the numeric definitions, which work in data and immediate
-operands. `%ifdef NAME` and `%ifndef NAME` select source, with optional
+Up to twelve expressions or aliases of 47 characters each can be active.
+They share the same name table as the numeric definitions, which work in
+data and immediate operands. `%ifdef NAME` and `%ifndef NAME` select source, with optional
 `%elifdef NAME`, `%elifndef NAME`, or `%else` branches and a closing
 `%endif`. Definitions and conditions are shared with included source.
-The assembler supports fifteen definitions and sixteen levels of nesting.
+The assembler supports 32 definitions and sixteen levels of nesting.
 
-Pass `-DNAME` to define a flag or `-DNAME=NUMBER` to supply a
-value from the build recipe. Leading `-D` flags can be used with either
+Pass `-DNAME` to define a flag or `-DNAME=NUMBER` to supply a value from
+the build recipe. Up to fifteen definitions can come from the command line.
+Leading `-D` flags can be used with either
 `-o` or `-b -o`. Use `%assign NAME EXPRESSION` to evaluate and store a
 numeric definition, for example `%assign SLOT SLOT+1`. Use `%undef NAME`
 or `-UNAME` to remove a definition. Command-line definitions and removals
@@ -262,7 +263,7 @@ comma-separated arguments. Use `%1` through `%9` in the body and `%0` for
 the count. Braces in `%{1}_end` separate a parameter number from adjacent
 text. Use `%1 %+ _end` to join tokens across whitespace. Quoted text
 preserves commas and percent signs. The assembler
-supports six definitions, including macros read from included source.
+supports eight definitions, including macros read from included source.
 Calls can nest and share the eight reader frames with includes. Use
 `%%label` for a label local to each invocation. Macro-local names can
 contain up to eight characters after the percent signs. Use

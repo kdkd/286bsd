@@ -4364,7 +4364,7 @@ async function checkAssemblerConditionals(serial) {
     ['pp-bad-elif.s', '%ifdef SKIP\n%else\nret\n%elifdef SKIP\n%endif\n'],
     ['pp-bad-name.s', '%define 9oops 1\nret\n'],
     ['pp-over-nest.s', '%ifndef SKIP\n'.repeat(17) + 'ret\n' + '%endif\n'.repeat(17)],
-    ['pp-over-def.s', Array.from({ length: 16 }, (_, i) => '%define FLAG' + i + '\n').join('') + 'ret\n'],
+    ['pp-over-def.s', Array.from({ length: 33 }, (_, i) => '%define FLAG' + i + '\n').join('') + 'ret\n'],
     ['pp-reset.s', '%ifdef DEBUG\ninvalid instruction\n%endif\nmov ax, 7\nret\n'],
   ]);
   for (const [name, content] of sources) {
@@ -4455,14 +4455,15 @@ async function checkAssemblerDefinitions(serial) {
 async function checkAssemblerAssignments(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'assign.s');
+  const definitions = Array.from({ length: 32 }, (_, i) => '%assign F' + i + ' ' + (i + 1));
   const sources = [
     ['assign.s', [
       '%ifdef TOTAL', 'unexpected macro carried between passes', '%endif',
-      ...Array.from({ length: 15 }, (_, i) => '%assign F' + i + ' ' + (i + 1)),
+      ...definitions,
       '%undef F3', '%undef ABSENT', '%assign TOTAL F7 + F0 - 1',
       '%include "assign.inc"', '%ifdef F0', 'unexpected defined name', '%endif',
       '%if TOTAL + F2 - 1 = 19', 'mov ax, TOTAL', '%else', 'wrong sum', '%endif',
-      'ret', 'dw TOTAL, INSERT, F7, F14', '',
+      'ret', 'dw TOTAL, INSERT, F7, F31', '',
     ].join('\n')],
     ['assign.inc', [
       '%if TOTAL - F6 = 2', 'wrong branch',
@@ -4473,6 +4474,7 @@ async function checkAssemblerAssignments(serial) {
     ['undefined-rhs.s', '%assign TOTAL TOTAL + 1\nret\n'],
     ['invalid-undef.s', '%undef NAME extra\nret\n'],
     ['bad-sum.s', '%assign NAME 2 +\nret\n'],
+    ['assign-full.s', [...definitions, '%assign OVERFLOW 0', 'ret', ''].join('\n')],
   ];
   for (const [name, content] of sources) {
     const path = join(scratch, name);
@@ -4495,19 +4497,19 @@ async function checkAssemblerAssignments(serial) {
     assert.deepEqual(decodeUu(image, 'TOTALS').subarray(8), readFileSync(expected));
   });
   writeFileSync(disk, clean);
-  console.log('Passed: assembler %assign and %undef update constants across includes, reuse a full table, and match NASM.');
+  console.log('Passed: assembler %assign and %undef update constants across includes and reuse the full 32-name table.');
 }
 
 async function checkAssemblerExpressionMacros(serial) {
   const clean = readFileSync(disk);
-  const definitions = Array.from({ length: 8 }, (_, i) => `%define E${i} (BASE + ${i})`);
+  const definitions = Array.from({ length: 12 }, (_, i) => `%define E${i} (BASE + ${i})`);
   const sources = [
     ['macro-expr.s', [
       ...definitions, '%define BASE 11', '%assign FIRST E0',
       '%undef E3', '%define FILL (E7 + 1)', '%define E4 (BASE + 40)',
       '%assign E5 6', '%define NEXT (E6)', '%define BASE 22',
       '%if FILL = 30', 'mov ax, FILL+1', '%else', 'bad expression', '%endif',
-      'ret', 'dw FIRST, E0, E4, E5, NEXT', '',
+      'ret', 'dw FIRST, E0, E4, E5, NEXT, E11', '',
     ].join('\n')],
     ['macro-full.s', [...definitions, '%define OTHER (55)', 'ret', ''].join('\n')],
     ['macro-bad.s', '%define A (4\nret\n'],
@@ -4640,6 +4642,8 @@ async function checkAssemblerMacros(serial) {
       'emit_pair "a,b", 0x25', 'wrap_value 0x39',
       '%macro emit_jump 1', 'jmp short %%done', 'db %1', '%%done:', '%endmacro',
       'outside:', 'emit_jump 7', 'emit_jump 8', '.loop:', 'dw .loop, outside.loop',
+      '%macro temp_a 0', 'db 0x13', '%endmacro', '%macro temp_b 0', 'db 0x57', '%endmacro',
+      'temp_a', 'temp_b', '%unmacro temp_a 0', '%unmacro temp_b 0',
       '%unmacro emit_pair 1', 'emit_pair 6, 2', '%unmacro emit_pair 2',
       '%unmacro absent 0', '%macro emit_trip 1', 'db %1, %1, %1', '%endmacro', 'emit_trip 3',
       '%unmacro emit_trip 1', '%macro emit_nine 9', 'db %9,%1,%5,%0,%3',
@@ -4664,6 +4668,7 @@ async function checkAssemblerMacros(serial) {
     ['macro-long.s', '%macro one 1\ndb %1\n%endmacro\none 7, 8\n'],
     ['macro-badarg.s', '%macro one 1\ndb %2\n%endmacro\none 7\n'],
     ['macro-multidigit.s', '%macro nine 9\ndb %10\n%endmacro\nnine 1,2,3,4,5,6,7,8,9\n'],
+    ['macro-capacity.s', Array.from({ length: 9 }, (_, i) => `%macro G${i} 0\ndb ${i}\n%endmacro\n`).join('')],
     ['macro-brace.s', '%macro one 1\ndb %{1\n%endmacro\none 7\n'],
     ['macro-join.s', '%macro one 1\ndb %1 %+\n%endmacro\none 7\n'],
     ['macro-overflow.s', '%macro one 1\ndb %1,%1\n%endmacro\none "' + 'x'.repeat(40) + '"\n'],

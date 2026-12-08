@@ -16,8 +16,7 @@
 asm_source_frames equ asm_source_buffer+ASM_SOURCE_CHUNK
 asm_source_initial equ asm_source_frames+(ASM_SOURCE_INCLUDES+1)*ASM_FRAME_BYTES
 asm_source_next_state equ asm_source_initial+ASM_STREAM_BYTES
-asm_pp_store equ asm_source_next_state+ASM_STREAM_BYTES
-%if EXEC_HEADER+ASM_RAW_BYTES+ASM_SOURCE_CHUNK+(ASM_SOURCE_INCLUDES+1)*ASM_FRAME_BYTES+2*ASM_STREAM_BYTES+ASM_PP_MACROS*ASM_PP_BYTES > CC_SOURCE_MAX+1
+%if EXEC_HEADER+ASM_RAW_BYTES+ASM_SOURCE_CHUNK+(ASM_SOURCE_INCLUDES+1)*ASM_FRAME_BYTES+2*ASM_STREAM_BYTES > CC_SOURCE_MAX+1
     %error Assembler source frames exceed the compiler workspace
 %endif
 
