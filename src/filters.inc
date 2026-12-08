@@ -516,18 +516,16 @@ cmd_sed:
 .input:
     mov [U(text_input_path)], si
     mov si, dx
+    cmp byte [si], 'y'
+    je sed_translate
     cmp byte [U(sed_print_only)], 0
     jne sed_addressed
     cmp byte [si], 's'
     jne sed_addressed
     cmp byte [U(sed_extended)], 0
     jne .usage
-    mov al, [si+1]
-    cmp al, ' '
-    jbe .usage
-    cmp al, 92
-    je .usage
-    mov [U(replace_delimiter)], al
+    call sed_delimiter
+    jc .usage
 %else
     cmp word [si], 0x2f73
     jne .usage
@@ -709,6 +707,97 @@ cmd_sed:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
+sed_delimiter:
+    mov al, [si+1]
+    cmp al, ' '
+    jbe .invalid
+    cmp al, 92
+    je .invalid
+    mov [U(replace_delimiter)], al
+    clc
+    ret
+.invalid:
+    stc
+    ret
+
+sed_translate:
+    call sed_delimiter
+    jc overlay_sed.usage
+    add si, 2
+    mov di, U(tr_from)
+    mov dx, U(tr_to)
+    call sed_translation_set
+    jc overlay_sed.usage
+    mov cx, di
+    sub cx, U(tr_from)
+    mov di, dx
+    add dx, cx
+    call sed_translation_set
+    jc overlay_sed.usage
+    cmp di, dx
+    jne overlay_sed.usage
+    cmp byte [si], 0
+    jne overlay_sed.usage
+    mov di, U(cc_source)
+    xor ax, ax
+.identity:
+    stosb
+    inc al
+    jnz .identity
+    mov si, U(tr_from)
+    mov di, U(tr_to)
+    xor bx, bx
+.map:
+    jcxz .input
+    lodsb
+    cmp al, 10                 ; A line terminator is outside the pattern space.
+    je .next
+    mov bl, al
+    mov al, [di]
+    mov [U(cc_source)+bx], al
+.next:
+    inc di
+    dec cx
+    jmp .map
+.input:
+    mov si, [U(text_input_path)]
+    call shell_path_operand
+    jc overlay_sed.usage
+    mov [U(text_input_path)], si
+    mov al, [U(sed_print_only)]
+    inc al
+    mov [U(tr_mode)], al
+    jmp overlay_tr.open
+
+; Read one literal set. DI is its output pointer and DX its end limit.
+sed_translation_set:
+    lodsb
+    cmp al, [U(replace_delimiter)]
+    je .done
+    cmp al, 92
+    jne .store
+    lodsb
+    cmp al, [U(replace_delimiter)]
+    je .store
+    cmp al, 92
+    je .store
+    cmp al, 'n'
+    jne .bad
+    mov al, 10
+.store:
+    test al, al
+    jz .bad
+    cmp di, dx
+    jae .bad
+    stosb
+    jmp sed_translation_set
+.done:
+    clc
+    ret
+.bad:
+    stc
+    ret
+
 sed_print_replacement:
 .next:
     lodsb
@@ -883,7 +972,7 @@ sed_line_limit db "sed: input line too long",13,10,0
 
 cmd_tr:
 %ifdef CF_COMMAND_OVERLAYS
-    mov byte [U(tr_streaming)], 0
+    mov byte [U(tr_mode)], 0
 %endif
     call split_argument
     jc .usage
@@ -906,9 +995,11 @@ cmd_tr:
     call tr_expand
     jc .usage
     mov [U(tr_from_end)], di
+.open:
     mov si, [U(text_input_path)]
     call skip_spaces
 %ifdef CF_COMMAND_OVERLAYS
+    mov byte [U(tr_streaming)], 0
     call filter_stream
     jc .buffered
     mov byte [U(tr_streaming)], 1
@@ -916,6 +1007,8 @@ cmd_tr:
     call [U(stream_read)]
     jc file_error
     jcxz .done
+    cmp byte [U(tr_mode)], 2
+    je .chunk
     push si
     push cx
     call .translate
@@ -929,12 +1022,22 @@ cmd_tr:
     jc file_error
     jcxz .done
 %ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(tr_mode)], 2
+    je .done
     call .translate
 .done:
     jmp ok
 %endif
 .translate:
     lodsb
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(tr_mode)], 0
+    je .sets
+    mov bx, U(cc_source)
+    xlat
+    jmp .emit
+.sets:
+%endif
     mov di, U(tr_from)
     mov bp, U(tr_to)
 .find:
@@ -1302,12 +1405,11 @@ filter_stream:
 %endif
 
 sort_limit db "sort: more than 96 input lines",13,10,0
-sed_usage db "usage: sed s/OLD/NEW/[g] [FILE]",13,10
 %ifdef CF_COMMAND_OVERLAYS
-          db "       sed -n N[,M]p [FILE] or sed N[,M]d [FILE]",13,10
-          db "       sed [-nE] /PATTERN/[pd] [FILE]",13,10
+sed_usage db "usage: sed [-nE] [-e] SCRIPT [FILE]",13,10,0
+%else
+sed_usage db "usage: sed s/OLD/NEW/[g] [FILE]",13,10,0
 %endif
-          db 0
 tr_usage db "usage: tr SET1 SET2 [FILE]",13,10,0
 cut_usage db "usage: cut -c FIRST[-LAST] [FILE]",13,10
 %ifdef CF_COMMAND_OVERLAYS
@@ -1339,6 +1441,7 @@ tr_from_end dw 0
 tr_to_end dw 0
 %ifdef CF_COMMAND_OVERLAYS
 tr_streaming db 0
+tr_mode db 0
 %endif
 cut_first dw 0
 cut_length dw 0

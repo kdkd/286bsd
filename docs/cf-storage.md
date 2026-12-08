@@ -57,8 +57,9 @@ files share sectors so small files consume only their own bytes.
 
 ## DOS files and CF spool
 
-From the local console, run `mount_msdos` to mount the card's primary
-FAT16 partition read-only at `/dos`. The disk-loaded shell displays ASCII
+The DOS loader mounts the card's primary FAT16 partition read-only at
+`/dos`. After a direct CF boot, run `mount_msdos` from the local console to
+mount it. The disk-loaded shell displays ASCII
 VFAT long names and accepts either case through the long name or 8.3
 alias. An invalid or non-ASCII long name falls back to its short alias.
 The total path limit is 63 bytes. The embedded shell uses 8.3 names.

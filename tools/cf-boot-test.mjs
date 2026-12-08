@@ -2789,6 +2789,9 @@ async function checkSedAddresses(serial) {
       ['-n p /spool/sed-lines', 'first\r\n' + longLine + 'third\r\nlast\r\n'],
       ['p /spool/sed-lines', 'first\r\nfirst\r\n' + longLine.repeat(2) + 'third\r\nthird\r\nlast\r\nlast\r\n'],
       ['d /spool/sed-lines', ''],
+      ["'y/xi/XI/' /spool/sed-lines", 'fIrst\r\n' + longLine.toUpperCase() + 'thIrd\r\nlast\r\n'],
+      ["-n -e 'y/a/A/' \"/spool/sed pattern\"", ''],
+      [String.raw`'y/\nx/n\n/' /spool/sed-lines`, 'first\r\n' + '\n'.repeat(731) + 'third\r\nlast\r\n'],
       ["-n '$p' /spool/sed-lines", 'last\r\n'],
       ["-n '/^xx*$/p' < /spool/sed-lines", longLine],
       ["-n '/^(root)$/p' \"/spool/sed pattern\"", '(root)\r\n'],
@@ -2810,11 +2813,19 @@ async function checkSedAddresses(serial) {
     await command('echo $?', '\r\n1\r\n');
     await command("sed -n '/[/p' /spool/sed-lines", 'sed: invalid regular expression address');
     await command('echo $?', '\r\n1\r\n');
+    await command(String.raw`echo 'a|b' | sed 'y|a\|b|ABX|'`, '\r\nABX\r\n');
+    await command("echo a | sed 'y/aa/bc/'", '\r\nc\r\n');
+    await command("echo a | sed 'y///'", '\r\na\r\n');
+    for (const script of ['y/ab/c/', 'y/a/bc/', 'y/a/b/g', String.raw`y/a/\x/`]) {
+      await command(`echo a | sed '${script}'`, 'usage: sed');
+      await command('echo $?', '\r\n1\r\n');
+    }
     await command('man 1 sed | head -n 1', 'SED(1)');
   });
   writeFileSync(disk, clean);
   console.log('Passed: sed prints or deletes addressed CF lines across sectors, handles backward numeric ranges and unaddressed p and d, and accepts quoted substitutions.');
   console.log('Passed: sed regular expression addresses select or delete lines across sectors, with quoted paths and basic or extended matching.');
+  console.log('Passed: sed y transliterates literal bytes across CF sectors, preserves line terminators, and rejects malformed sets.');
 }
 
 async function checkStringMacros(serial) {

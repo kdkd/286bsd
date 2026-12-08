@@ -1,6 +1,7 @@
 SED(1)  286BSD General Commands
 
 sed 's/OLD/NEW/[g]' [FILE]
+sed [-n] 'y/FROM/TO/' [FILE]
 sed [-n] '[N[,M]]p' [FILE]
 sed -n '$p' [FILE]
 sed [-n] '[N[,M]]d' [FILE]
@@ -13,6 +14,12 @@ On disk-loaded shells the first character after s chooses the delimiter.
 An ampersand in NEW repeats the matched text. A backslash quotes the
 delimiter or another backslash. Use \& to write a literal ampersand.
 Use -e SCRIPT to supply one script explicitly.
+
+On disk-loaded shells, the y command maps each byte in FROM to the byte
+in the same position in TO. The sets must have equal lengths. Use a
+different delimiter after y, or escape the delimiter and backslash.
+Use \n to write a newline in translated text. Each input line keeps its
+terminator. With -n, this form produces no output.
 
 On disk-loaded shells, p prints each selected line. Without -n, it also
 prints the ordinary output, so a selected line appears twice. Use -n '$p'
