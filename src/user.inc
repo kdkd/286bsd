@@ -360,7 +360,9 @@ command_short_name:
 
 %include "lineedit.inc"
 %ifdef SHELL_FULL
+%ifndef CF_COMMAND_OVERLAYS
 %include "completion.inc"
+%endif
 %endif
 %ifdef CF_COMMAND_OVERLAYS
 %include "script-trace.inc"

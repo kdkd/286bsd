@@ -203,6 +203,10 @@ shell_language_overlay:
 %define cmd_which overlay_which
 %include "which.inc"
 %undef cmd_which
+%include "completion.inc"
+%define cmd_mount_msdos overlay_mount_msdos
+%include "fat-mount.inc"
+%undef cmd_mount_msdos
 shell_language_overlay_end:
 
 section .cclibrary follows=.language vstart=CF_CC_LIBRARY_ADDR align=512

@@ -206,6 +206,10 @@ readline:
     jmp .next
 %ifdef SHELL_FULL
 .complete:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(completion_enabled)], 0
+    je .next
+%endif
     call complete_line
     jmp .next
 %endif
@@ -402,6 +406,8 @@ edit_backspace:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
+completion_enabled db 0
+
 ; AX is the age, starting at one for the newest command.
 history_entry:
     mov si, U(history_data)

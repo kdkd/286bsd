@@ -114,6 +114,8 @@ overlay_command cmd_shift, 5, overlay_shift
 overlay_command cmd_set, 5, overlay_set
 overlay_command cmd_read, 5, overlay_read
 overlay_command cmd_getopts, 5, overlay_getopts
+overlay_command complete_line, 5, overlay_complete
+overlay_command cmd_mount_msdos, 5, overlay_mount_msdos
 overlay_command shell_prepare, 5, overlay_prepare
 overlay_command shell_prepare_substitution, 5, overlay_prepare_substitution
 overlay_command shell_store_substitution, 5, overlay_store_substitution

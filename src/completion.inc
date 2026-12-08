@@ -1,7 +1,12 @@
 ; Complete the final unquoted token at the interactive shell prompt.
+%ifdef CF_COMMAND_OVERLAYS
+overlay_complete:
+    mov bx, [U(edit_pos)]
+%else
 complete_line:
     cmp byte [U(completion_enabled)], 0
     je .done
+%endif
     cmp bx, [U(edit_size)]
     jne .done
     lea di, [bx+U(line)]
@@ -146,7 +151,9 @@ completion_entry:
     xor ax, ax
     ret
 
+%ifndef CF_COMMAND_OVERLAYS
 completion_enabled db 0
+%endif
 completion_prefix dw 0
 completion_length dw 0
 completion_matches dw 0
