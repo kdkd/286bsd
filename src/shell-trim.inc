@@ -135,6 +135,56 @@ shell_assign_default:
     stc
     ret
 
+; Expand and report the diagnostic word without executing its command.
+shell_required_parameter:
+    mov bp, [U(shell_operand_slot)]
+    cmp bp, U(root_buffer_a)+SHELL_OPERAND_LEVELS*SHELL_OPERAND_BYTES
+    jae .failed
+    push bx
+    mov si, U(var_name)
+    mov di, bp
+    call copy_string
+    mov si, cx
+    call shell_expand_operand
+    jc .restore
+    lea si, [bp+SHELL_OPERAND_TEXT]
+    mov di, U(var_value)
+    call shell_decode_text
+    jc .restore
+    mov di, U(shell_error_prefix)
+    call shell_error_string
+    mov di, bp
+    call shell_error_string
+    mov di, U(shell_error_separator)
+    call shell_error_string
+    mov di, U(var_value)
+    cmp byte [di], 0
+    jne .message
+    mov di, U(shell_required_message)
+.message:
+    call shell_error_string
+    mov di, U(newline)
+    call shell_error_string
+    mov byte [U(var_error_reported)], 1
+    cmp byte [U(script_active)], 0
+    je .restore
+    mov byte [U(script_stop)], 1
+.restore:
+    pop bx
+.failed:
+    stc
+    ret
+
+shell_error_string:
+    mov dx, di
+    call shell_string_bytes
+    dec cx
+    jmp write_stderr_span
+
+shell_error_prefix db "sh: ",0
+shell_error_separator db ": ",0
+shell_required_message db "parameter is unset or empty",0
+
 ; Remove the pattern operand's own quotes. Escape quoted wildcard bytes
 ; so the matcher distinguishes them from active pattern syntax.
 shell_trim_quote:

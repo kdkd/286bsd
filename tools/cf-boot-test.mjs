@@ -2578,6 +2578,43 @@ async function checkScriptTrace(serial) {
   console.log('Passed: sh -x traces evaluated commands and selected branches on stderr, preserves status, and honors 2>&1.');
 }
 
+async function checkRequiredParameters(serial) {
+  const clean = readFileSync(disk);
+  for (const [name, script] of [
+    ['required-command.sh', 'echo start\necho "${REQUIRED:?missing configuration}" ; echo unreachable\necho unreachable\n'],
+    ['required-pipe.sh', 'echo start\necho "${REQUIRED:?missing configuration}" | echo unreachable\necho unreachable\n'],
+    ['required-case.sh', 'echo start\ncase "${REQUIRED:?missing configuration}" in\n*) echo unreachable ;;\nesac\n'],
+    ['required-for.sh', 'echo start\nfor item in "${REQUIRED:?missing configuration}"\ndo\necho unreachable\ndone\n'],
+  ]) {
+    const source = join(scratch, name);
+    writeFileSync(source, script);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, source]);
+  }
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('REQUIRED=present', prompt);
+    await command('echo "${REQUIRED:?${NEVER:?should remain unused}}"', '\r\npresent\r\n');
+    await command('REQUIRED=', prompt);
+    await command('echo "x${REQUIRED?must exist}y"', '\r\nxy\r\n');
+    const empty = await command('echo "${REQUIRED:?}"', 'sh: REQUIRED: parameter is unset or empty');
+    assert.ok(!empty.includes('invalid or long parameter expansion'), empty);
+    await command('echo $?', '\r\n2\r\n');
+    await command('unset REQUIRED', prompt);
+    await command('echo "${REQUIRED?${CAPTION:-configure first}}"', 'sh: REQUIRED: configure first');
+    const quiet = await command('echo "${REQUIRED:?message}" 2>/dev/null', prompt);
+    assert.ok(!quiet.includes('sh: REQUIRED'), quiet);
+    await command('echo $?', '\r\n2\r\n');
+    for (const kind of ['command', 'pipe', 'case', 'for']) {
+      const output = await command('sh /spool/required-' + kind + '.sh', 'sh: REQUIRED: missing configuration');
+      assert.ok(output.includes('\r\nstart\r\n') && !output.includes('unreachable'), output);
+      assert.ok(!output.includes('invalid or long parameter expansion'), output);
+      await command('echo $?', '\r\n2\r\n');
+    }
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: required shell parameters expand diagnostic words, write to stderr and terminate scripts before later commands.');
+}
+
 async function checkScriptErrexit(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'errexit.sh');
@@ -4161,6 +4198,7 @@ try {
     await checkCaseScripts(serial);
     await checkForScripts(serial);
     await checkScriptTrace(serial);
+    await checkRequiredParameters(serial);
     await checkScriptErrexit(serial);
     await checkWideAssembler(serial);
     await checkRawAssembler(serial);

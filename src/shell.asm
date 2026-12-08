@@ -295,6 +295,9 @@ shell_overlay_end equ CF_CC_LIBRARY_ADDR-1024
 %if shell_overlay_base+((assembler_bytes+511)&-512) > asm_pp_saved
     %error Assembler overlay overlaps its temporary tables
 %endif
+%if shell_overlay_base+((language_bytes+511)&-512) > var_input
+    %error Language overlay overlaps its input buffer
+%endif
 %endif
 store_payload:
 %ifndef CF_ROOT

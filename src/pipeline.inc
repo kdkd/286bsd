@@ -104,6 +104,13 @@ run_pipeline:
     call capture_pipeline
 %ifdef CF_COMMAND_OVERLAYS
     mov word [U(input_disk_path)], 0
+    cmp byte [U(script_active)], 0
+    je .captured
+    cmp byte [U(script_stop)], 0
+    je .captured
+    mov ax, dx
+    ret
+.captured:
 %endif
     cmp ax, -1
     je pipeline_overflow

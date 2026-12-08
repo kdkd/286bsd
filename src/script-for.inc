@@ -64,7 +64,7 @@ loop_open:
     test al, IF_OUTER
     jnz .ready
     call shell_expand
-    jc .bad
+    jc .expand_failed
     mov si, U(shell_expanded)
     mov bx, U(script_loop_words)
 .word:
@@ -107,6 +107,11 @@ loop_open:
 .bad:
     pop ax
     jmp script_conditional_error
+.expand_failed:
+    cmp byte [U(var_error_reported)], 0
+    je .bad
+    pop ax
+    jmp shell_bad_expansion
 
 conditional_loop_open:
     call loop_push

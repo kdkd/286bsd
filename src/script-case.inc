@@ -30,6 +30,8 @@ case_open:
     jmp control_handled
 .failed:
     pop ax
+    cmp byte [U(var_error_reported)], 0
+    jne shell_bad_expansion
     jmp script_conditional_error
 
 ; Decode a case subject, including a quoted empty argument.

@@ -31,6 +31,7 @@ shell_expand:
     mov di, U(shell_expanded)
     mov word [U(shell_expand_limit)], U(shell_expanded)+LINE_MAX
     mov word [U(shell_operand_slot)], U(root_buffer_a)
+    mov byte [U(var_error_reported)], 0
     xor dx, dx
 shell_expand_text:
 .next:
@@ -279,6 +280,8 @@ shell_expand_modifier:
     je .alternate
     cmp al, '='
     je .assign
+    cmp al, '?'
+    je .required
     test bp, bp
     jnz .invalid
     cmp al, '#'
@@ -294,6 +297,9 @@ shell_expand_modifier:
     jmp .operand
 .assign:
     or bp, 4
+    jmp .operand
+.required:
+    or bp, 8
 .operand:
     push si
     call shell_modifier_end
@@ -323,6 +329,11 @@ shell_expand_modifier:
     call shell_expand_value
     jmp .done
 .replace:
+    test bp, 8
+    jz .assignment_or_default
+    call shell_required_parameter
+    jmp .done
+.assignment_or_default:
     test bp, 4
     jz .default
     call shell_assign_default
@@ -798,7 +809,10 @@ shell_decode_text:
     ret
 
 shell_bad_expansion:
+    cmp byte [U(var_error_reported)], 0
+    jne .status
     say var_expansion_error
+.status:
     mov ax, 2
     ret
 shell_bad_assignment:
@@ -821,10 +835,12 @@ var_pwd db "PWD",0
 var_path db "PATH",0
 var_term db "TERM",0
 var_expansion_error db "sh: invalid or long parameter expansion",13,10,0
+var_error_reported db 0
 var_assignment_error db "sh: expected NAME or NAME=value",13,10,0
 var_capacity_error db "sh: variable table is full",13,10,0
 var_readonly_error db "sh: read-only variable",13,10,0
 var_export db 0
-var_input times LINE_MAX+1 db 0
+; Every user fills this buffer before reading it.
+var_input equ shell_overlay_end-(LINE_MAX+1)
 var_name times LINE_MAX+1 db 0
 var_value times LINE_MAX+1 db 0
