@@ -7,11 +7,16 @@ cc_open_source:
     mov cx, [U(cc_macro_top)]
     sub cx, di
     dec cx
+    push si
 %else
     mov cx, CC_SOURCE_MAX
 %endif
     call read_small_file
 %ifdef CF_COMMAND_OVERLAYS
+    pop si
+    jnc .loaded
+    jz .error
+    call cc_read_indented_source
     jnc .loaded
     jz .error
     mov word [U(cc_diagnostic)], U(cc_source_large)
@@ -38,6 +43,74 @@ cc_open_source:
 .error:
     stc
     ret
+
+%ifdef CF_COMMAND_OVERLAYS
+; Retry a large source as a stream. Ignore leading horizontal whitespace
+; after a physical newline unless it follows a backslash. A spliced line
+; can begin inside a literal or need its spaces to separate tokens.
+cc_read_indented_source:
+    call resolve_path
+    jc .error
+    call stream_open
+    jc .error
+    test dx, dx
+    jnz .full
+    cmp cx, 8192
+    ja .full
+    mov di, U(cc_source)
+    mov bp, [U(cc_macro_top)]
+    dec bp
+    mov dx, 1
+.chunk:
+    push bp
+    push di
+    push dx
+    call [U(stream_read)]
+    pop dx
+    pop di
+    pop bp
+    jc .error
+    jcxz .done
+.byte:
+    lodsb
+    cmp al, 10
+    je .newline
+    test dl, dl
+    jz .previous
+    cmp al, ' '
+    je .next
+    cmp al, 9
+    je .next
+    xor dl, dl
+.previous:
+    cmp al, 13
+    je .put
+    mov dh, al
+.put:
+    cmp di, bp
+    jae .full
+    stosb
+.next:
+    loop .byte
+    jmp .chunk
+.newline:
+    xor dl, dl
+    cmp dh, 92
+    je .previous
+    inc dl
+    jmp .previous
+.done:
+    clc
+    ret
+.full:
+    or ax, 1
+    stc
+    ret
+.error:
+    xor ax, ax
+    stc
+    ret
+%endif
 
 ; Strip comments in place while leaving string and character literals intact.
 cc_preprocess:

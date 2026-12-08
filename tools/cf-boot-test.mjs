@@ -5111,6 +5111,10 @@ async function checkCompilerLimits(serial) {
   const clean = readFileSync(disk);
   const inputs = [
     ['long-source.c', '/*' + ' '.repeat(6000) + '*/\nint main(void){return 0;}\n'],
+    ['padded-source.c', ['#include <string.h>', '#define TOTAL (6+\\', '  9)', 'int main(void) {',
+      ...Array.from({ length: 50 }, () => '\t' + ' '.repeat(120) + '/* padding */'),
+      '  return TOTAL + (strcmp("one\\', '  two", "one  two") == 0);', '}', ''].join('\r\n')],
+    ['oversized-source.c', (' '.repeat(150) + '\n').repeat(55) + 'int main(void){return 0;}\n'],
     ['long-code.c', 'int main(void){int n=1;\n' + 'n=n*3+1;\n'.repeat(240) + 'return n;}\n'],
   ];
   for (const [name, source] of inputs) {
@@ -5123,15 +5127,20 @@ async function checkCompilerLimits(serial) {
     await command('write /spool/limit-good.c int main(void) { return 76; }', prompt);
     await command('cc -o /spool/limit-out /spool/limit-good.c', 'cc: wrote /spool/limit-out');
     for (const [name, message] of [['long-source.c', 'cc: source too large'],
+      ['oversized-source.c', 'cc: source too large'],
       ['long-code.c', 'cc: code too large'], ['missing.c', 'cc: unsupported syntax']]) {
       await command('cc -o /spool/limit-out /spool/' + name, message);
       await command('echo $?', '\r\n1\r\n');
     }
     await command('/spool/limit-out', prompt);
     await command('echo $?', '\r\n76\r\n');
+    await command('cc -o /spool/limit-out /spool/padded-source.c', 'cc: wrote /spool/limit-out');
+    await command('/spool/limit-out', prompt);
+    await command('echo $?', '\r\n16\r\n');
   });
   writeFileSync(disk, clean);
   console.log('Passed: cc identifies source and generated code limits and preserves a previously built executable.');
+  console.log('Passed: cc reads a larger indented source and preserves whitespace after spliced newlines.');
 }
 
 async function checkNativePrintfCommand(serial) {
