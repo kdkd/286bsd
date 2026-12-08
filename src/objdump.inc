@@ -161,6 +161,12 @@ dis_opcodes:
     DIS_OP 0x0b, 0x46, 3, DIS_BYTE, dis_or_local
     DIS_OP 0x23, 0x46, 3, DIS_BYTE, dis_and_local
     DIS_OP 0x33, 0x46, 3, DIS_BYTE, dis_xor_local
+    DIS_OP 0x03, 0x06, 4, DIS_WORD, dis_add_global
+    DIS_OP 0x2b, 0x06, 4, DIS_WORD, dis_sub_global
+    DIS_OP 0x3b, 0x06, 4, DIS_WORD, dis_cmp_global
+    DIS_OP 0x0b, 0x06, 4, DIS_WORD, dis_or_global
+    DIS_OP 0x23, 0x06, 4, DIS_WORD, dis_and_global
+    DIS_OP 0x33, 0x06, 4, DIS_WORD, dis_xor_global
 %endif
     DIS_OP 0x05, DIS_MATCH_ANY, 3, DIS_WORD, dis_add_imm
     DIS_OP 0x2d, DIS_MATCH_ANY, 3, DIS_WORD, dis_sub_imm
@@ -207,6 +213,12 @@ dis_cmp_local db "cmp ax, [bp+disp8]  disp8=0x",0
 dis_or_local db "or ax, [bp+disp8]  disp8=0x",0
 dis_and_local db "and ax, [bp+disp8]  disp8=0x",0
 dis_xor_local db "xor ax, [bp+disp8]  disp8=0x",0
+dis_add_global db "add ax, [addr]  addr=0x",0
+dis_sub_global db "sub ax, [addr]  addr=0x",0
+dis_cmp_global db "cmp ax, [addr]  addr=0x",0
+dis_or_global db "or ax, [addr]  addr=0x",0
+dis_and_global db "and ax, [addr]  addr=0x",0
+dis_xor_global db "xor ax, [addr]  addr=0x",0
 %endif
 dis_move_frame db "mov bp, sp",0
 dis_move_ax db "mov ax, 0x",0

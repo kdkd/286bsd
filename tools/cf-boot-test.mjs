@@ -5456,6 +5456,7 @@ async function checkCompilerMemoryOperands(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'local-rhs.c');
   writeFileSync(source, [
+    'static int adjustment=11;',
     'int check(int x, int y) {',
     '    int answer=x+y; if(answer!=27) return 1;',
     '    answer=x-y; if(answer!=13 || x<y) return 2;',
@@ -5464,6 +5465,9 @@ async function checkCompilerMemoryOperands(serial) {
     '    answer=x&y; if(answer!=4) return 5;',
     '    answer=(x=23)-x; if(answer) return 6;',
     '    answer=y-(x=8); if(answer!=-1 || x!=8) return 7;',
+    '    answer=x+adjustment; if(answer!=19) return 8;',
+    '    answer=-19; if(answer+~4!=-24) return 9;',
+    '    answer=-(x=6); if(answer!=-6 || x!=6) return 10;',
     '    return 42;',
     '}',
     'int main(void) { int left=20, right=7; return check(left, right); }', '',
@@ -5483,12 +5487,16 @@ async function checkCompilerMemoryOperands(serial) {
         'missing local memory operand for opcode 0x' + opcode.toString(16));
     }
     assert.ok(text.includes(Buffer.from([0xff, 0x76])), 'missing push from a local stack slot');
+    assert.ok(text.includes(Buffer.from([0x03, 0x06])), 'missing global memory operand');
+    assert.ok(text.includes(Buffer.from([0xb8, 0xed, 0xff])), 'missing folded negative constant');
+    assert.ok(text.includes(Buffer.from([0x05, 0xfb, 0xff])), 'missing folded complement in addition');
     const disassembly = await command('objdump -d local-rhs', prompt);
     assert.match(disassembly, /sub ax, \[bp\+disp8\]/);
     assert.match(disassembly, /push word \[bp\+disp8\]/);
+    assert.match(disassembly, /add ax, \[addr\]/);
   });
   writeFileSync(disk, clean);
-  console.log('Passed: native C uses local memory operands for word operations and call arguments, preserving expression side effects.');
+  console.log('Passed: native C uses direct memory operands and folds unary constants while preserving expression side effects.');
 }
 
 async function checkNativeM4(serial) {

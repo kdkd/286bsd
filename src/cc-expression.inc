@@ -267,13 +267,24 @@ cc_binary_rhs:
     cmp cx, di
     jne .register
     cmp word [bx+1], 0x468b    ; mov ax, [bp+disp8]
-    jne .register
+    jne .global
     mov di, bx
     or al, 2                   ; Use AX as the destination instead.
     mov ah, 0x46
     stosw
     mov al, [bx+3]
     stosb
+    clc
+    ret
+.global:
+    cmp byte [bx+1], 0xa1      ; mov ax, [disp16]
+    jne .register
+    mov di, bx
+    or al, 2
+    mov ah, 6
+    stosw
+    mov ax, [bx+2]
+    stosw
     clc
     ret
 .register:
@@ -471,13 +482,30 @@ cc_factor:
     mov ax, 0xd0f7             ; not ax
 .unary:
     push ax
+    push di
 %endif
     inc si
     call cc_factor
 %ifdef CF_COMMAND_OVERLAYS
+    pop bx
     pop ax
 %endif
     jc .done
+%ifdef CF_COMMAND_OVERLAYS
+    lea cx, [bx+3]
+    cmp cx, di
+    jne .unary_instruction
+    cmp byte [bx], 0xb8
+    jne .unary_instruction
+    cmp ah, 0xd8               ; Two's complement is the inverse of x-1.
+    jne .unary_complement
+    dec word [bx+1]
+.unary_complement:
+    not word [bx+1]
+    clc
+    ret
+.unary_instruction:
+%endif
     call cc_room
     jc .done
 %ifndef CF_COMMAND_OVERLAYS
