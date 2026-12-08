@@ -1024,6 +1024,44 @@ async function checkFindDepth(command) {
   console.log('Passed: find depth limits count from the starting path across root files and the CF spool.');
 }
 
+async function checkRemoveOperands(command) {
+  await command('mkdir -p "/spool/remove dir/child" /spool/remove-empty', prompt);
+  await command('write "/spool/remove dir/keep me" first file', prompt);
+  await command('write /spool/remove-other second file', prompt);
+  await command('rm /spool/remove-other ""', 'usage: rm');
+  await command('test -f /spool/remove-other', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('rm /spool/remove-missing /spool/remove-other', 'No such file');
+  await command('echo $?', '\r\n1\r\n');
+  await command('test -f /spool/remove-other', prompt);
+  await command('echo $?', '\r\n1\r\n');
+  await command('rm -f /spool/remove-missing "/spool/remove dir/keep me"', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('rm -f /etc/fstab', 'Read-only filesystem');
+  await command('echo $?', '\r\n1\r\n');
+  await command('rm -f "/spool/remove dir"', 'Read-only filesystem');
+  await command('echo $?', '\r\n1\r\n');
+  await command('rmdir "/spool/remove dir" /spool/remove-empty', 'Read-only filesystem');
+  await command('echo $?', '\r\n1\r\n');
+  await command('test -d /spool/remove-empty', prompt);
+  await command('echo $?', '\r\n1\r\n');
+  await command('rmdir "/spool/remove dir/child" "/spool/remove dir"', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('cd /spool', prompt);
+  await command('write -remove-now sample', prompt);
+  await command('rm -f -- -remove-now', prompt);
+  await command('test -e ./-remove-now', prompt);
+  await command('echo $?', '\r\n1\r\n');
+  await command('write /spool/whole remove old spelling', prompt);
+  await command('mv /spool/whole "/spool/whole name"', prompt);
+  await command('rm /spool/whole name', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('rm -f', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('cd /root', prompt);
+  console.log('Passed: rm and rmdir handle several paths, preserve literal names, and keep errors for directories and read-only files.');
+}
+
 async function checkLoadAverages(serial) {
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
@@ -1102,7 +1140,7 @@ async function checkBrowseRename(guest, expect, command) {
   await command('cat /spool/rename-dir/keep', '\r\nkeeper contents\r\n');
   await command('cat /spool/rename-dir/new file', '\r\noriginal contents\r\n');
   await command('cat /spool/rename-dir/original', 'No such file');
-  await command('rm "/spool/rename-dir/new file" extra', 'No such file');
+  await command('rm "/spool/rename-dir/new file" ""', 'usage: rm');
   await command('cat /spool/rename-dir/new file', '\r\noriginal contents\r\n');
   await command('rm "/spool/rename-dir/new file"', prompt);
   await command('echo $?', '\r\n0\r\n');
@@ -4494,6 +4532,7 @@ try {
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
       await checkFindDepth(command);
+      await checkRemoveOperands(command);
     });
     await checkLoadAverages(serial);
     await checkShellArithmetic(serial);
