@@ -110,7 +110,6 @@ shell_admin_overlay:
 %define cmd_logger overlay_logger
 %define cmd_wall overlay_wall
 %define cmd_find overlay_find
-%define cmd_tee overlay_tee
 %define cmd_stty overlay_stty
 %define cmd_swapctl overlay_swapctl
 %define cmd_hostname overlay_hostname
@@ -120,9 +119,7 @@ shell_admin_overlay:
 %include "uname.inc"
 %include "sysctl-user.inc"
 %include "log-user.inc"
-%include "mkdir-user.inc"
 %include "find.inc"
-%include "tee.inc"
 %include "stty.inc"
 swapctl_user_code
 %define cmd_top overlay_top
@@ -136,7 +133,6 @@ uname_data
 %undef cmd_logger
 %undef cmd_wall
 %undef cmd_find
-%undef cmd_tee
 %undef cmd_stty
 %undef cmd_swapctl
 %undef cmd_hostname
@@ -216,11 +212,6 @@ srcmount_code
 %include "pathname-tools.inc"
 %undef cmd_basename
 %undef cmd_dirname
-%define cmd_cp overlay_cp
-%define cmd_mv overlay_mv
-%include "copy-files.inc"
-%undef cmd_cp
-%undef cmd_mv
 %define cmd_pwd overlay_pwd
 %define cmd_cd overlay_cd
 %define cd_path overlay_cd_path
@@ -251,16 +242,6 @@ pager_data
 %include "shell-test.inc"
 %include "ps-user.inc"
 %include "history-command.inc"
-%define cmd_df overlay_df
-%define cmd_file overlay_file
-%define cmd_wc overlay_wc
-%include "df-user.inc"
-%include "file-type.inc"
-%include "wc.inc"
-df_data
-%undef cmd_df
-%undef cmd_file
-%undef cmd_wc
 %define cmd_ls overlay_ls
 %include "ls.inc"
 %undef cmd_ls
@@ -288,7 +269,30 @@ sleep_data
 %undef cmd_sleep
 shell_pager_overlay_end:
 
-section .assets follows=.pager align=1
+section .files follows=.pager vfollows=.text align=512 valign=512
+shell_files_overlay:
+%define cmd_df overlay_df
+%define cmd_file overlay_file
+%define cmd_wc overlay_wc
+%define cmd_tee overlay_tee
+%define cmd_cp overlay_cp
+%define cmd_mv overlay_mv
+%include "df-user.inc"
+%include "file-type.inc"
+%include "wc.inc"
+%include "tee.inc"
+%include "mkdir-user.inc"
+%include "copy-files.inc"
+df_data
+%undef cmd_df
+%undef cmd_file
+%undef cmd_wc
+%undef cmd_tee
+%undef cmd_cp
+%undef cmd_mv
+shell_files_overlay_end:
+
+section .assets follows=.files align=1
 %assign compiler_bytes shell_cc_overlay_end-shell_cc_overlay
 %assign editor_bytes shell_editor_overlay_end-shell_editor_overlay
 %assign filter_bytes shell_filter_overlay_end-shell_filter_overlay
@@ -297,6 +301,7 @@ section .assets follows=.pager align=1
 %assign assembler_bytes shell_assembler_overlay_end-shell_assembler_overlay
 %assign build_bytes shell_build_overlay_end-shell_build_overlay
 %assign pager_bytes shell_pager_overlay_end-shell_pager_overlay
+%assign files_bytes shell_files_overlay_end-shell_files_overlay
 %assign overlay_bytes compiler_bytes
 %if editor_bytes > compiler_bytes
     %assign overlay_bytes editor_bytes
@@ -318,6 +323,9 @@ section .assets follows=.pager align=1
 %endif
 %if pager_bytes > overlay_bytes
     %assign overlay_bytes pager_bytes
+%endif
+%if files_bytes > overlay_bytes
+    %assign overlay_bytes files_bytes
 %endif
 shell_overlay_base equ (shell_payload_end-user_image+511)&-512
 shell_overlay_end equ CF_CC_LIBRARY_ADDR-1024
@@ -444,6 +452,9 @@ shell_exports:
     shell_value shell_pager_overlay_disk, section..pager.start
     shell_value shell_pager_overlay_size, pager_bytes
     shell_value shell_pager_lba, CF_SHELL_PAGER_LBA
+    shell_value shell_files_overlay_disk, section..files.start
+    shell_value shell_files_overlay_size, files_bytes
+    shell_value shell_files_lba, CF_SHELL_FILES_LBA
     shell_value shell_extra_lba, CF_SHELL_LANGUAGE_LBA
     shell_value shell_vars, U(shell_vars)
     shell_value exec_path, U(exec_path)

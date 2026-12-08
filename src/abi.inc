@@ -1,4 +1,4 @@
-%define BSD_RELEASE "4.43"
+%define BSD_RELEASE "4.44"
 
 %define SYS_WRITE  0
 %define SYS_READ   1
@@ -34,6 +34,7 @@
         %define USER_BYTES (59*1024+256)
     %endif
     %include "cf-boot-defs.inc"
+    %define CF_SHELL_FILES_LBA 113
     %define CF_SHELL_NET_EDIT_LBA 254
     %define CF_SHELL_EXTRA_LBA 608
     %define CF_SHELL_LANGUAGE_LBA 1484
@@ -43,6 +44,7 @@
     %define CF_CC_LIBRARY_OVERLAY 6
     %define CF_BUILD_OVERLAY 7
     %define CF_PAGER_OVERLAY 8
+    %define CF_FILES_OVERLAY 9
     %define CF_CC_LIBRARY_BYTES 1024
     %define CF_SHELL_LBA 640
     %define CF_SHELL_END 768

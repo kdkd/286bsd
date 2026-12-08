@@ -47,6 +47,7 @@ export const logLbaB = define('CF_LOG_LBA_B');
 export const logPayloadBytes = define('LOG_COUNT') * define('LOG_RECORD_BYTES');
 export const moveLba = define('CF_MOVE_LBA');
 const pagerLba = define('CF_SHELL_PAGER_LBA');
+const filesOverlayLba = define('CF_SHELL_FILES_LBA');
 export const moveMagic = Buffer.from('286BSD-MOVE-v1\0');
 export const moveChecksumOffset = 16;
 
@@ -79,7 +80,7 @@ if ((groupFiles + 1) * recordBytes !== sectorBytes ||
     mtimeOffset + 4 * groupFiles > recordBytes ||
     moveLba < logLbaB + 1 + Math.ceil(logPayloadBytes / sectorBytes) ||
     moveLba + 3 > rootLba ||
-    pagerLba < moveLba + 3 || pagerLba >= rootLba ||
+    pagerLba < moveLba + 3 || pagerLba >= rootLba || filesOverlayLba >= bootLba ||
     netEditorLba < bootLba + 1 + bootMax || netEditorLba >= shellExtraLba ||
     shellExtraLba < bootLba + 1 + bootMax || shellExtraLba >= shellLba ||
     languageLba < rootSourceLba || languageLba >= assemblerLba ||
@@ -180,6 +181,13 @@ export function shellBinary(image) {
       }
       labels.push('shell_pager_overlay');
     }
+    const files = values.get('shell_files_lba');
+    if (files !== undefined || values.has('shell_files_overlay_disk') || values.has('shell_files_overlay_size')) {
+      if (files !== filesOverlayLba || pager === undefined) {
+        throw new Error('Invalid file command overlay location');
+      }
+      labels.push('shell_files_overlay');
+    }
     if (extra !== undefined && (![shellExtraLba, ...relocatedLanguageLbas, oldShellAtExtraLba].includes(extra) ||
         !labels.includes('shell_language_overlay'))) {
       throw new Error('Invalid shell language extent');
@@ -241,6 +249,9 @@ export function shellBinary(image) {
       } else if (label === 'shell_pager_overlay') {
         lba = pager;
         if (lba + count > rootLba) throw new Error('Invalid pager overlay extent');
+      } else if (label === 'shell_files_overlay') {
+        lba = files;
+        if (lba + count > bootLba) throw new Error('Invalid file command overlay extent');
       } else if (relocated) {
         lba = extraEnd;
         extraEnd += count;

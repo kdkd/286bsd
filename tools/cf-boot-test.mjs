@@ -6685,6 +6685,23 @@ try {
       bytes[offset] ^= 1;
       console.log('Passed: a damaged make overlay leaves the native compiler available.');
     }
+    const fileCommands = overlays.find(({ label }) => label === 'shell_files_overlay');
+    if (fileCommands) {
+      const offset = (partitionLba + fileCommands.lba) * sectorBytes + 128;
+      bytes[offset] ^= 1;
+      writeFileSync(disk, bytes);
+      await withGuest(serial, async (_guest, expect, command) => {
+        await expect(prompt);
+        await command('cp /etc/passwd /tmp/failed-copy', 'Command could not be loaded from CF');
+        await command('echo $?', '\r\n1\r\n');
+        await command('test -e /tmp/failed-copy', prompt);
+        await command('echo $?', '\r\n1\r\n');
+        await command('grep root /etc/passwd', '\r\nroot:');
+        await command('ifconfig lo0', 'lo0: flags=9<UP,LOOPBACK>');
+      });
+      bytes[offset] ^= 1;
+      console.log('Passed: a damaged file command overlay leaves the source file, pager, and network commands available.');
+    }
     const language = overlays.find(({ label }) => label === 'shell_language_overlay');
     if (language) {
       const offset = (partitionLba + language.lba) * sectorBytes + 128;

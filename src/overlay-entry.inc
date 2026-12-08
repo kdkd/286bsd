@@ -19,7 +19,7 @@ overlay_command cmd_viewbmp, 1, overlay_viewbmp
 overlay_command cmd_desk, 1, overlay_desk
 overlay_command cmd_browse, 1, overlay_browse
 overlay_command cmd_find, 3, overlay_find
-overlay_command cmd_tee, 3, overlay_tee
+overlay_command cmd_tee, CF_FILES_OVERLAY, overlay_tee
 overlay_command cmd_stty, 3, overlay_stty
 overlay_command cmd_ps, CF_PAGER_OVERLAY, overlay_ps
 overlay_command cmd_swapctl, 3, overlay_swapctl
@@ -31,7 +31,7 @@ overlay_command cmd_meminfo, CF_PAGER_OVERLAY, overlay_meminfo
 overlay_command cmd_id, CF_PAGER_OVERLAY, overlay_id
 overlay_command cmd_whoami, CF_PAGER_OVERLAY, overlay_whoami
 overlay_command cmd_hostname, 3, overlay_hostname
-overlay_command cmd_wc, CF_PAGER_OVERLAY, overlay_wc
+overlay_command cmd_wc, CF_FILES_OVERLAY, overlay_wc
 overlay_command cmd_cat_format, 2, overlay_cat_format
 overlay_command cmd_rev, 2, overlay_rev
 overlay_command cmd_uniq, 2, overlay_uniq
@@ -86,7 +86,7 @@ overlay_command cmd_cksum, 3, overlay_cksum
 overlay_command cmd_md5, 3, overlay_md5
 overlay_command cmd_uname, 3, overlay_uname
 overlay_command cmd_sysctl, 3, overlay_sysctl
-overlay_command cmd_df, CF_PAGER_OVERLAY, overlay_df
+overlay_command cmd_df, CF_FILES_OVERLAY, overlay_df
 overlay_command cmd_logger, 3, overlay_logger
 overlay_command cmd_wall, 3, overlay_wall
 overlay_command cmd_basename, 5, overlay_basename
@@ -95,13 +95,13 @@ overlay_command cmd_env, 5, overlay_env
 overlay_command cmd_which, 5, overlay_which
 overlay_command cmd_command, 5, overlay_command_builtin
 overlay_command cmd_eval, 5, overlay_eval
-overlay_command cmd_file, CF_PAGER_OVERLAY, overlay_file
+overlay_command cmd_file, CF_FILES_OVERLAY, overlay_file
 overlay_command cmd_ls, CF_PAGER_OVERLAY, overlay_ls
-overlay_command cmd_mkdir, 3, overlay_mkdir
+overlay_command cmd_mkdir, CF_FILES_OVERLAY, overlay_mkdir
 overlay_command cmd_rm, 2, overlay_rm
 overlay_command cmd_rmdir, 2, overlay_rmdir
-overlay_command cmd_cp, 5, overlay_cp
-overlay_command cmd_mv, 5, overlay_mv
+overlay_command cmd_cp, CF_FILES_OVERLAY, overlay_cp
+overlay_command cmd_mv, CF_FILES_OVERLAY, overlay_mv
 overlay_command cmd_kill, 5, overlay_kill
 overlay_command cmd_write, 5, overlay_write
 overlay_command cmd_append, 5, overlay_append
