@@ -3669,6 +3669,19 @@ async function checkCalendar(serial) {
   console.log('Passed: native calendar selects leap days and weekend reminders, handles rollover and continuations, and validates options.');
 }
 
+async function checkDateFormatting(serial) {
+  await withGuest([...serial, '-rtc', 'base=2024-02-09T05:06:07,clock=vm'], async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('date -u', '\r\n2024-02-09 05:06:');
+    await command("date -u '+%F|%D|%x|%C|%d|%e|%R|%Z|%z%nleft%tright'",
+      '\r\n2024-02-09|02/09/24|02/09/24|20|09| 9|05:06|UTC|+0000\r\nleft\tright\r\n');
+    await command('man date | cat', 'date - display or set the hardware clock');
+    await command('date -u -invalid', 'date: could not set RTC');
+    await command('echo $?', '\r\n1\r\n');
+  });
+  console.log('Passed: date accepts -u and formats UTC, numeric dates, padded days, and control characters.');
+}
+
 async function checkAssemblerWideData(serial) {
   const clean = readFileSync(disk);
   const sources = [
@@ -5648,7 +5661,7 @@ try {
         assert.match(formatted, /\r\n\d{2}(\d{2})-\d{2}-\d{2} \d{2}:\d{2} % \1\r\nat286% $/);
         const emptyDate = 'date +';
         assert.equal(await command(emptyDate, prompt), emptyDate + '\r\n\r\n' + prompt);
-        await command('date +%Q', 'usage: date [+FORMAT]');
+        await command('date +%Q', 'usage: date [-u]');
         await command('echo $?', '\r\n1\r\n');
         console.log('Passed: date formats RTC fields, quoted spaces, and a literal percent sign.');
       }
@@ -6270,9 +6283,10 @@ try {
       });
     }
     console.log('Passed: native gettimeofday and rtcget read leap-day and post-2038 RTC dates.');
+    await checkDateFormatting(serial);
     await withGuest([...serial, '-rtc', 'base=2000-01-01T00:00:00,clock=vm'], async (_guest, expect, command) => {
       await expect(prompt);
-      await command('date 4402290123.45', '2044-02-29 01:23:');
+      await command('date -u 4402290123.45', '2044-02-29 01:23:');
       await command('echo $?', '\r\n0\r\n');
       for (const date of ['4302290123.45', '4402292523.45', '4402290123.60', '4402290123.4']) {
         await command('date ' + date, 'date: could not set RTC');

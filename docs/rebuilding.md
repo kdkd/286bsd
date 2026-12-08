@@ -364,6 +364,10 @@ or name a file with `calendar -f FILE`. It includes today and tomorrow
 by default, or Friday through Monday at the end of the workweek.
 [FreeBSD 2.2.7 calendar(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.7-RELEASE&query=calendar&sektion=1)
 
+Use `date -u '+%F %T %Z'` to print the hardware clock in UTC. The format
+also supports numeric dates, the UTC offset, tabs and newlines.
+[FreeBSD 2.2.6 date(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.6-RELEASE&query=date&sektion=1)
+
 The CF server includes `whois`. Run `whois org` to query IANA, or use
 `whois -h HOST -p PORT QUERY` for another service. It shares the
 connection and output routines with `finger` and is built from

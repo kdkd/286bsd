@@ -1,0 +1,29 @@
+DATE(1)                      286BSD Commands                     DATE(1)
+
+NAME
+     date - display or set the hardware clock
+
+SYNOPSIS
+     date [-u] [+format | YYMMDDHHMM[.SS]]
+
+DESCRIPTION
+     Display the hardware clock. Time is in UTC with or without -u.
+     The root console can set the clock using the numeric date operand.
+     Years 80 through 99 mean 1980 through 1999. Years 00 through 79
+     mean 2000 through 2079.
+
+     A format starts with + and may contain the following conversions.
+
+     %Y %y %C          Year, two-digit year, century
+     %m %d %e          Month, day, space-padded day
+     %H %M %S          Hour, minute, second
+     %F %D %x          YYYY-MM-DD, MM/DD/YY, MM/DD/YY
+     %R %T             HH:MM, HH:MM:SS
+     %Z %z             UTC, +0000
+     %n %t %%          Newline, tab, percent sign
+
+     Quote a format with spaces, for example date -u '+%F %T %Z'.
+     A newline follows the output.
+
+SEE ALSO
+     calendar(1), gettimeofday(2)
