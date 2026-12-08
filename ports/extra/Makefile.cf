@@ -1,9 +1,9 @@
 S=/usr/src/ports/extra
 buildworld: /spool/bin/dd
-all: buildworld /spool/bin/comm /spool/bin/diff /spool/bin/du /spool/bin/patch /spool/bin/pax /spool/bin/stat /spool/bin/tar /spool/bin/untar texttools
+all: buildworld /spool/bin/diff /spool/bin/du /spool/bin/patch /spool/bin/pax /spool/bin/stat /spool/bin/tar /spool/bin/untar texttools
 server: /spool/bin/cron /spool/bin/dd /spool/bin/diff /spool/bin/du /spool/bin/patch /spool/bin/syslogd texttools network
 network: /spool/bin/fetch /spool/bin/ftpget /spool/bin/nc /spool/bin/telnet
-texttools: /spool/bin/awk /spool/bin/getconf /spool/bin/hd /spool/bin/tsort /spool/bin/tput /spool/bin/unexpand /spool/bin/uudecode /spool/bin/yes
+texttools: /spool/bin/awk /spool/bin/comm /spool/bin/getconf /spool/bin/hd /spool/bin/tsort /spool/bin/tput /spool/bin/unexpand /spool/bin/uudecode /spool/bin/yes
 /spool/bin/awk: $(S)/awk.c
 /spool/bin/dd: $(S)/dd-cf.c
 /spool/bin/comm: $(S)/comm.c

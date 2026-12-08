@@ -1,3 +1,4 @@
+#include <ctype.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
@@ -5,39 +6,57 @@
 
 int usage(void)
 {
-    write(2, "usage: comm [-123] LEFT RIGHT\r\n", 31);
+    fputs("usage: comm [-123i] LEFT RIGHT\n", stderr);
     return 2;
 }
 
 int failure(void)
 {
-    write(2, "comm: I/O error or invalid line\r\n", 33);
+    fputs("comm: I/O error or invalid line\n", stderr);
     return 2;
+}
+
+static int compare_folded(char *left, char *right)
+{
+    int diff;
+    while (*left && *right) {
+        diff = tolower(*left & 255) - tolower(*right & 255);
+        if (diff) return diff;
+        left++;
+        right++;
+    }
+    return (*left & 255) - (*right & 255);
 }
 
 int main(int argc, char **argv)
 {
     char line[512];
     int leftfd=0, rightfd=0, left=0, right=0, base, i, n, mask=0;
+    int arg, fold=0;
 
-    if (argc!=3 && argc!=4) return usage();
-    if (argc==4) {
-        if (argv[1][0]!='-' || !argv[1][1]) return usage();
-        for (i=1;argv[1][i];i++) {
-            n=argv[1][i]-'1';
-            if (n<0 || n>2) return usage();
-            mask=mask|(1<<n);
+    for (arg=1;arg<argc;arg++) {
+        if (argv[arg][0]!='-' || !argv[arg][1]) break;
+        if (!strcmp(argv[arg], "--")) {
+            arg++;
+            break;
+        }
+        for (i=1;argv[arg][i];i++) {
+            n=argv[arg][i];
+            if (n=='i') fold=1;
+            else if (n>='1' && n<='3') mask=mask|(1<<(n-'1'));
+            else return usage();
         }
     }
-    if (strcmp(argv[argc-2], "-")) leftfd=open(argv[argc-2], O_RDONLY);
-    if (strcmp(argv[argc-1], "-")) rightfd=open(argv[argc-1], O_RDONLY);
+    if (argc-arg!=2) return usage();
+    if (strcmp(argv[arg], "-")) leftfd=open(argv[arg], O_RDONLY);
+    if (strcmp(argv[arg+1], "-")) rightfd=open(argv[arg+1], O_RDONLY);
     if (leftfd<0 || rightfd<0) return failure();
     if (!leftfd && !rightfd) return usage();
 
     /* A side holds zero before reading, -1 at EOF, or its length plus one. */
     for (;;) {
         for (base=0;base<512;base=base+256) {
-            if (!base && left || base && right) continue;
+            if ((!base && left) || (base && right)) continue;
             i=base;
             while (i<base+256) {
                 if (base) n=read(rightfd, &line[i], 1);
@@ -66,6 +85,7 @@ int main(int argc, char **argv)
         if (left<0 && right<0) return 0;
         if (left<0) n=1;
         else if (right<0) n=-1;
+        else if (fold) n=compare_folded(&line[0], &line[256]);
         else n=strncmp(&line[0], &line[256], 256);
         i=0;
         base=0;

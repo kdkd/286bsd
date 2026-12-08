@@ -6,6 +6,7 @@ calendar(1) - print upcoming reminders
 cat(1) - copy, number or squeeze lines from a file
 cc(1) - compile C programs for the 80286
 cmp(1) - compare two files byte by byte
+comm(1) - compare two sorted files line by line
 cron(1) - run scheduled native programs
 dd(1) - copy binary data in blocks
 dup(2) - duplicate an open descriptor

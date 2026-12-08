@@ -957,13 +957,18 @@ async function checkComm(command) {
     '\r\n\t\talpha\r\n\tbeta\r\nonly-left\r\n\t\tsame\r\n\ty\r\nzebra\r\n');
   await command('/spool/comm -12 /spool/comm-left /spool/comm-right', '\r\nalpha\r\nsame\r\n');
   await command('echo alpha | /spool/comm -12 - /spool/comm-right', '\r\nalpha\r\n');
+  await command('echo ALPHA | /spool/comm -i -1 -2 -- - /spool/comm-right', '\r\nALPHA\r\n');
+  await command('echo ALPHA | /spool/comm -12i /spool/comm-left -', '\r\nalpha\r\n');
+  const sensitive = await command('echo ALPHA | /spool/comm -12 - /spool/comm-right', prompt);
+  assert.doesNotMatch(sensitive, /\r\n(?:ALPHA|alpha)\r\n/);
+  await command('man comm | cat', 'comm - compare two sorted files line by line');
   const edge = await command('/spool/comm -23 /spool/comm-edge /spool/comm-right', 'comm: I/O error or invalid line');
   assert.ok(edge.includes('\r\n' + 'a'.repeat(255) + '\r\n'), edge);
   await command('echo $?', '\r\n2\r\n');
   for (const name of ['comm', 'comm-left', 'comm-right', 'comm-edge']) {
     await command('rm /spool/' + name, prompt);
   }
-  console.log('Passed: native comm merges sorted CF files, suppresses columns, and validates line lengths.');
+  console.log('Passed: native comm merges sorted CF files, folds case on request, suppresses columns, and validates line lengths.');
 }
 
 async function checkPathnameTools(command) {

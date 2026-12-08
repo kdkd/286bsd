@@ -1,0 +1,24 @@
+COMM(1)                      286BSD Commands                     COMM(1)
+
+NAME
+     comm - compare two sorted files line by line
+
+SYNOPSIS
+     comm [-123i] file1 file2
+
+DESCRIPTION
+     Compare two sorted text files and print three columns. The first
+     lists lines unique to file1, the second lists lines unique to file2,
+     and the third lists lines found in both files. Use - for one input
+     to read it from standard input.
+
+     Options -1, -2, and -3 suppress the corresponding columns. Each
+     line starts with one tab for each visible column to its left.
+     Option -i ignores ASCII case. Sort both inputs by the same order
+     before comparing them. Common lines keep the spelling from file1.
+
+     Input lines may contain up to 255 bytes before their LF or CRLF.
+     Status 0 indicates completion and status 2 indicates an error.
+
+SEE ALSO
+     cmp(1), diff(1), sort(1), uniq(1)
