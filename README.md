@@ -1,4 +1,4 @@
-# 286BSD 3.60
+# 286BSD 3.61
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -931,8 +931,10 @@ Disk-loaded shells accept Makefiles up to 1,271 bytes and support pipes and
 redirection in recipes when `make` runs directly. Each rule or recipe line
 can use up to 159 bytes. Recipes expand `$(NAME)` and `${NAME}` from
 `NAME = value` assignments, with `CC` set to `cc` by default. Use `$@` or
-`${.TARGET}` for the target, `$<` for its first prerequisite, and `$>` or
-`${.ALLSRC}` for all prerequisites. Use `$$` for a literal dollar sign.
+`${.TARGET}` for the target and `$<` or `${.IMPSRC}` for its first
+prerequisite. `$>`, `${.ALLSRC}`, and `$+` list all prerequisites.
+`$^` lists each prerequisite once in its original order. Use `$$` for a
+literal dollar sign.
 List rules after `.PHONY:` to run them regardless of file timestamps.
 Use `.include "FILE"` to load a fragment relative to the including
 Makefile. The combined manifest must fit in 1,271 bytes.

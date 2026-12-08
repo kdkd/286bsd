@@ -2070,6 +2070,9 @@ async function checkMakeSyntax(serial) {
       'S=/spool', 'INPUTS=$(S)/source.c $(S)/host.bin', 'GROUP=$(S)/report marker',
       'all: $(GROUP)', 'alias: $(S)/report',
       '/spool/report: $(INPUTS)', '\t@echo "report $<|$>"',
+      'repeat: $(S)/host.bin $(INPUTS) $(S)/source.c',
+      '\t@echo first $(.IMPSRC)', '\t@echo all $+', '\t@echo unique $^',
+      'empty:', '\t@echo "empty [$^]"',
       'marker:', '\t@echo marker reached', '',
     ].join('\n')],
   ]) {
@@ -2100,6 +2103,10 @@ async function checkMakeSyntax(serial) {
       '\r\nreport /spool/source.c|/spool/source.c /spool/host.bin\r\nmarker reached\r\n');
     await command('make -f /spool/make-deps.mk alias',
       '\r\nreport /spool/source.c|/spool/source.c /spool/host.bin\r\n');
+    await command('make -f /spool/make-deps.mk repeat',
+      '\r\nfirst /spool/host.bin\r\nall /spool/host.bin /spool/source.c /spool/host.bin /spool/source.c\r\n' +
+      'unique /spool/host.bin /spool/source.c\r\n');
+    await command('make -f /spool/make-deps.mk empty', '\r\nempty []\r\n');
     await command('make -n bootstrap /usr/src/sys/i286/clock.s', '\r\nbootstrap /usr/src/sys/i286/clock.s\r\n');
     for (const line of ['make -s -f /spool/make-lex.mk quiet', 'make -f /spool/make-lex.mk -s quiet']) {
       assert.equal(await command(line, prompt), line + '\r\nquiet-mode\r\n' + prompt);

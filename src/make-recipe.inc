@@ -84,6 +84,10 @@ make_recipe_text:
     je .automatic
     cmp ah, '>'
     je .automatic
+    cmp ah, '+'
+    je .automatic
+    cmp ah, '^'
+    je .automatic
     cmp ah, '('
     je .paren
     cmp ah, '{'
@@ -142,6 +146,8 @@ make_recipe_text:
     dec cx
     push si
     push cx
+    cmp ah, '^'
+    je .unique
     call make_recipe_automatic_value
     mov ax, di
     add ax, cx
@@ -149,6 +155,9 @@ make_recipe_text:
     ja .depth
     rep movsb
     clc
+    jmp .rest
+.unique:
+    call make_recipe_unique_sources
     jmp .rest
 
 ; AH selects the target, first prerequisite, or entire prerequisite span.
@@ -165,6 +174,8 @@ make_recipe_automatic_value:
     jz .done
     cmp ah, '>'
     je .next
+    cmp ah, '+'
+    je .next
     cmp al, ' '
     jbe .done
     cmp ah, '@'
@@ -177,6 +188,87 @@ make_recipe_automatic_value:
 .done:
     mov cx, bx
     sub cx, si
+    ret
+
+; Emit the first occurrence of each prerequisite in its original order.
+make_recipe_unique_sources:
+    push dx
+    mov dx, di
+    mov si, U(make_rule_text)
+.next:
+    call skip_spaces
+    cmp byte [si], 0
+    je .done
+    mov bx, si
+.word:
+    inc bx
+    cmp byte [bx], ' '
+    ja .word
+    mov cx, bx
+    sub cx, si
+    call make_prerequisite_seen
+    jc .advance
+    mov ax, di
+    add ax, cx
+    cmp di, dx
+    je .check
+    inc ax
+.check:
+    cmp ax, U(build_args)+LINE_MAX
+    ja .overflow
+    cmp di, dx
+    je .copy
+    mov al, ' '
+    stosb
+.copy:
+    rep movsb
+.advance:
+    mov si, bx
+    jmp .next
+.done:
+    clc
+    jmp .restore
+.overflow:
+    stc
+.restore:
+    pop dx
+    ret
+
+; Compare the current word against the preceding words in the source list.
+make_prerequisite_seen:
+    pusha
+    mov bp, si
+    mov di, U(make_rule_text)
+.next:
+    cmp di, bp
+    jae .missing
+    cmp byte [di], ' '
+    jbe .space
+    push di
+    push cx
+    mov si, bp
+    repe cmpsb
+    jne .different
+    cmp byte [di], ' '
+    jbe .found
+.different:
+    pop cx
+    pop di
+.skip:
+    inc di
+    cmp byte [di], ' '
+    ja .skip
+.space:
+    inc di
+    jmp .next
+.found:
+    add sp, 4
+    stc
+    jmp .restore
+.missing:
+    clc
+.restore:
+    popa
     ret
 
 ; Start with exported variables and defaults, then read assignments in order.
@@ -269,6 +361,11 @@ make_recipe_variable:
     mov cx, 7
     repe cmpsb
     je .sources
+    mov si, [U(make_variable_name)]
+    mov di, U(make_implicit_var)
+    mov cx, 7
+    repe cmpsb
+    je .first
     mov cx, 7
     jmp .ordinary
 .target:
@@ -276,6 +373,9 @@ make_recipe_variable:
     jmp .special
 .sources:
     mov ah, '>'
+    jmp .special
+.first:
+    mov ah, '<'
 .special:
     call make_recipe_automatic_value
     jmp .return
@@ -316,6 +416,7 @@ make_environment_value:
 make_default_cc db "cc"
 make_target_var db ".TARGET"
 make_sources_var db ".ALLSRC"
+make_implicit_var db ".IMPSRC"
 make_expansion_error db "make: invalid, recursive, or long recipe expansion",13,10,0
 make_variable_name dw 0
 make_variable_size dw 0
