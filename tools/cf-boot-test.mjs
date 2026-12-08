@@ -4589,17 +4589,21 @@ async function checkAssemblerIncludes(serial) {
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, file.split('/').at(-1), file]);
   }
   const labels = Array.from({ length: 81 }, (_, index) => 'label' + index + ':');
-  const program = ['entry:', 'call finish', 'ret', 'payload:', ...labels,
-    'incbin "FIRST"', 'incbin "LAST"', 'dw label80, finish',
+  const program = ['START equ 1047', 'entry:', 'call finish', 'ret', 'payload:', ...labels,
+    'incbin "FIRST", START - 24, 1201', 'incbin "LAST"',
+    'incbin "FIRST", 2798', 'incbin "FIRST", 2801, 8',
+    'incbin "LAST", 1, 99', 'incbin "LAST", 0, 0', 'dw label80, finish',
     'finish:', 'mov ax, 81', 'ret', ''].join('\n');
-  writeFileSync(source, program.replace('FIRST', binary).replace('LAST', small));
+  writeFileSync(source, program.replaceAll('FIRST', binary).replaceAll('LAST', small));
   execFileSync('nasm', ['-f', 'bin', '-o', expected, source]);
-  writeFileSync(source, program.replace('FIRST', '/spool/binary piece.bin').replace('LAST', '/root/part-last.bin'));
+  writeFileSync(source, program.replaceAll('FIRST', '/spool/binary piece.bin').replaceAll('LAST', '/root/part-last.bin'));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'compose.s', source]);
   writeFileSync(binary, Buffer.alloc(3073));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'oversize.bin', binary]);
   writeFileSync(source, 'incbin "/spool/oversize.bin"\n');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-incbin.s', source]);
+  writeFileSync(source, 'incbin "/spool/binary piece.bin", 512,\n');
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-extent.s', source]);
   const longLabels = Array.from({ length: 85 }, (_, index) => 'cap_label_' + String(index).padStart(5, '0') + ':');
   writeFileSync(source, longLabels.concat('ret', '').join('\n'));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'many-labels.s', source]);
@@ -4608,14 +4612,18 @@ async function checkAssemblerIncludes(serial) {
     await command('cp /spool/part-last.bin /root/part-last.bin', prompt);
     await command('as -o /spool/composed /spool/compose.s', 'as: wrote /spool/composed');
     await command('as -o /spool/composed /spool/bad-incbin.s', 'invalid instruction');
+    await command('as -o /spool/composed /spool/bad-extent.s', 'invalid instruction');
     await command('as -o /spool/composed /spool/many-labels.s', 'invalid instruction');
     const image = await command('uuencode /spool/composed COMPOSE', '\r\nend\r\n');
     assert.deepEqual(decodeUu(image, 'COMPOSE').subarray(8), readFileSync(expected));
+    await command('as -b -o /spool/composed.bin /spool/compose.s', 'as: wrote /spool/composed.bin');
+    const raw = await command('uuencode /spool/composed.bin RAW', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(raw, 'RAW'), readFileSync(expected));
     await command('/spool/composed', prompt);
     await command('echo $?', '\r\n81\r\n');
   });
   writeFileSync(disk, clean);
-  console.log('Passed: incbin links multi-sector CF and RAM payloads with 84 labels, preserving bytes and the target on failure.');
+  console.log('Passed: incbin links whole files and slices from CF and RAM, matching NASM and preserving the target on failure.');
 }
 
 async function checkAssemblerSourceIncludes(serial) {

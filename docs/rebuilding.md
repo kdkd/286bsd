@@ -221,7 +221,13 @@ Use `incbin "FILE"` to insert bytes from a disk or RAM file and
 `%include "FILE"` to assemble source from a separate file. Both search
 the current directory first. Pass up to four `-I DIR` or `-IDIR` options
 to search additional directories in order. An assembly can insert up to
-eight binary files within the overall output limit. The assembler follows
+eight binary ranges within the overall output limit. Use
+`incbin "FILE", OFFSET, LENGTH` for a range. Omit `LENGTH` to include
+everything from the offset to end of file. Both arguments accept
+16-bit expressions resolved on the first pass. A range ends at EOF
+when the requested length exceeds the remaining bytes.
+[NASM INCBIN](https://www.nasm.us/doc/nasm03.html#section-3.2.3)
+The assembler follows
 up to eight includes during each pass. Source files may use the full file size
 supported by RAM, the spool, or the source volume. The assembler
 accepts files up to 65,535 bytes from the DOS partition.
