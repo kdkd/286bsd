@@ -1986,6 +1986,22 @@ async function checkPreprocessor(serial) {
     ['pp-missing.c', '#include "absent.h"\nint main(void) { return 8; }\n'],
     ['pp-loop.c', '#include "pp-loop.h"\nint main(void) { return 8; }\n'],
     ['pp-loop.h', '#include "pp-loop.h"\n'],
+    ['pp-types.c', [
+      '#include "pp-type-a.h"', '#include "pp-type-b.h"', '#include "pp-type-a.h"',
+      '#include <stdio.h>', 'typedef Count Total;',
+      'int main(void) { Index first=-2; Total next=44; return first+next; }', '',
+    ].join('\n')],
+    ['pp-type-a.h', [
+      '#ifndef FIRST_TYPE', '#define FIRST_TYPE',
+      'typedef short Index;', '#endif', '',
+    ].join('\n')],
+    ['pp-type-b.h', [
+      '/*' + 'x'.repeat(880) + '*/', '#if 0', 'typedef int Index;', '#endif',
+      'typedef Index Count;', '',
+    ].join('\n')],
+    ['pp-type-bad.c', '#include "pp-type-bad.h"\nint main(void) { return 8; }\n'],
+    ['pp-type-bad.h', 'typedef int Bad; trailing\n'],
+    ['pp-type-scope.c', 'int main(void) { Index first=8; return first; }\n'],
     ['pp-undef.c', [
       '#include "pp-undef.h"', '#include <stdio.h>',
       '#if defined(OLD)', '#error OLD was not removed', '#endif',
@@ -2032,6 +2048,9 @@ async function checkPreprocessor(serial) {
     await command('cc /spool/pp.c', 'bytes of 80286 code');
     await command('./a.out', '\r\nliteral #endif\r\n');
     await command('echo $?', '\r\n53\r\n');
+    await command('cc /spool/pp-types.c', 'bytes of 80286 code');
+    await command('./a.out', prompt);
+    await command('echo $?', '\r\n42\r\n');
     await command('cc -DFEATURE_MAX=67 -o /spool/pp-run -D VERBOSE /spool/pp-options.c', 'cc: wrote /spool/pp-run');
     await command('/spool/pp-run', prompt);
     await command('echo $?', '\r\n68\r\n');
@@ -2054,6 +2073,7 @@ async function checkPreprocessor(serial) {
     await command('./a.out', prompt);
     await command('echo $?', '\r\n42\r\n');
     for (const name of ['pp-open.c', 'pp-else.c', 'pp-elif.c', 'pp-missing.c', 'pp-loop.c', 'pp-bad-undef.c',
+      'pp-type-bad.c', 'pp-type-scope.c',
       'pp-bad-expr.c', 'pp-deep-expr.c', 'pp-zero.c', 'pp-overflow.c', 'pp-shift.c']) {
       await command('cc /spool/' + name, 'near source line');
       await command('echo $?', '\r\n1\r\n');
@@ -2084,6 +2104,7 @@ async function checkPreprocessor(serial) {
   console.log('Passed: native C selects #elif branches, shares -D and -U with headers, reuses macro slots, and reports #error.');
   console.log('Passed: C preprocessor integer expressions respect precedence, signed division, and short circuiting.');
   console.log('Passed: cc -I searches configuration headers in order and gives the source directory precedence.');
+  console.log('Passed: quoted headers define integer aliases that survive subsequent reads and stay local to the translation unit.');
 }
 
 async function checkMakeSyntax(serial) {

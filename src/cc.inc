@@ -11,6 +11,9 @@ cmd_cc:
     mov [U(cc_macro_count)], al
 %ifdef CF_COMMAND_OVERLAYS
     mov [U(literal_used)], ax
+    mov [U(cc_global_count)], al
+    mov [U(cc_function_count)], al
+    mov word [U(cc_alias_end)], U(cc_aliases)
     mov word [U(cc_include_next)], U(cc_include_paths)
     push si
     mov si, U(cc_predefined_macros)
@@ -75,12 +78,10 @@ cmd_cc:
 %ifndef CF_COMMAND_OVERLAYS
     mov [U(literal_used)], ax
 %endif
-    mov [U(cc_function_count)], al
 %ifdef CF_COMMAND_OVERLAYS
-    mov [U(cc_global_count)], al
     mov [U(cc_main_seen)], al
-    mov word [U(cc_alias_end)], U(cc_aliases)
 %else
+    mov [U(cc_function_count)], al
     mov [U(cc_has_args)], al
 %endif
 .include:

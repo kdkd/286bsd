@@ -1,4 +1,4 @@
-# 286BSD 3.65
+# 286BSD 3.66
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -685,7 +685,8 @@ It returns 80286 byte counts, including the terminating NUL of a string literal.
 On disk-loaded builds, `short`, `short int`, `ssize_t`, and `pid_t`
 use the same signed 16-bit representation as `int`.
 File-scope `typedef` can give these types up to eight aliases.
-An alias name is reserved throughout its translation unit.
+An alias name is reserved throughout its translation unit. A quoted
+header can supply these declarations, one per line.
 Quote source and output paths with spaces when invoking `cc` or `as`.
 On disk-loaded builds, adjacent literals form one string, including in
 `sizeof`, literal `printf` formats, and string macro definitions.

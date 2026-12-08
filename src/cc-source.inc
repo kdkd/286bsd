@@ -409,7 +409,11 @@ cc_open_header:
     call copy_string
     mov byte [di-2], 0
     mov si, U(root_buffer_a)
+%ifdef CF_COMMAND_OVERLAYS
+    call file_kind
+%else
     call open_file
+%endif
     pop si
     pop di
     ret

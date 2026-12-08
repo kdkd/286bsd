@@ -52,31 +52,12 @@ cc_pp_line:
     cmp byte [si], '#'
     jne .ordinary
     inc si
-    xor dx, dx
-    mov bx, U(cc_pp_ifdef)
-    call cc_token
-    jnc .guard
-    mov bx, U(cc_pp_ifndef)
-    call cc_token
-    jnc .negative_guard
-    mov bx, U(cc_pp_if)
-    call cc_token
-    jnc .number_guard
-    mov bx, U(cc_pp_else_token)
-    call cc_token
-    jnc .else
-    mov bx, U(cc_pp_endif)
-    call cc_token
-    jnc .endif
-    mov bx, U(cc_pp_elif)
-    call cc_token
-    jnc .elif
-    mov bx, U(cc_pp_define)
-    call cc_token
-    jnc .define
-    mov bx, U(cc_pp_undef)
-    call cc_token
+    mov bx, U(cc_pp_directives)
+    call cc_find_packed_token
     jc .other_directive
+    xor dx, dx
+    jmp ax
+.undef:
     mov ax, U(cc_undef_directive)
     jmp .macro
 .define:
@@ -95,9 +76,16 @@ cc_pp_line:
     cmp byte [si], 0
     je .keep
     cmp byte [U(cc_pp_in_header)], 0
-    jne .invalid
+    jne .alias
     mov byte [U(cc_pp_code)], 1
     jmp .keep
+.alias:
+    mov bx, U(token_typedef)
+    call cc_token
+    jc .invalid
+    call cc_define_alias
+    jc .invalid
+    jmp .drop_checked
 .other_directive:
     cmp byte [U(cc_pp_disabled)], 0
     jne .drop
@@ -196,6 +184,9 @@ cc_pp_line:
 .drop:
     xor ax, ax
     ret
+.drop_checked:
+    call cc_pp_end
+    jnc .drop
 .invalid:
     stc
     ret
@@ -547,7 +538,7 @@ cc_source_parent:
 .done:
     ret
 
-; A quoted header may contribute configuration macros ahead of the C code.
+; A quoted header may contribute configuration macros and integer aliases.
 cc_pp_include:
     inc si
     mov dx, si
@@ -603,7 +594,28 @@ cc_pp_include:
     mov si, U(cc_pp_header_path)
     mov di, si
     mov cx, 1023
+    ; Buffered reads can cover the first KiB that holds previous aliases.
+    mov bx, [U(cc_alias_end)]
+.save_aliases:
+    cmp bx, U(cc_aliases)
+    je .read
+    sub bx, 2
+    push word [bx]
+    jmp .save_aliases
+.read:
     call read_small_file
+    pushf
+    pop dx
+    mov bx, U(cc_aliases)
+.restore_aliases:
+    cmp bx, [U(cc_alias_end)]
+    je .read_status
+    pop word [bx]
+    add bx, 2
+    jmp .restore_aliases
+.read_status:
+    push dx
+    popf
     jc .done
     mov byte [di], 0
     mov si, U(root_buffer_a)+1024
@@ -632,15 +644,17 @@ cc_pp_include:
     stc
     ret
 
-cc_pp_ifdef db "ifdef",0
-cc_pp_ifndef db "ifndef",0
-cc_pp_if db "if",0
+cc_pp_directives:
+    cc_table_entry "ifdef", U(cc_pp_line.guard)
+    cc_table_entry "ifndef", U(cc_pp_line.negative_guard)
+    cc_table_entry "if", U(cc_pp_line.number_guard)
+    cc_table_entry "else", U(cc_pp_line.else)
+    cc_table_entry "endif", U(cc_pp_line.endif)
+    cc_table_entry "elif", U(cc_pp_line.elif)
+    cc_table_entry "define", U(cc_pp_line.define)
+    cc_table_entry "undef", U(cc_pp_line.undef)
+    db 0
 cc_pp_defined db "defined",0
-cc_pp_else_token db "else",0
-cc_pp_endif db "endif",0
-cc_pp_elif db "elif",0
-cc_pp_define db "define",0
-cc_pp_undef db "undef",0
 cc_pp_error db "error",0
 cc_pp_error_prefix db "cc: #error ",0
 cc_pp_include_token db "include",0
