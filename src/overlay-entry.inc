@@ -76,9 +76,9 @@ overlay_command cmd_tail_fat, CF_PAGER_OVERLAY, tail_fat
 overlay_command cmd_grep, 2, overlay_grep
 overlay_command cmd_cmp, 2, overlay_cmp
 overlay_command cmd_strings, 2, overlay_strings
-overlay_command cmd_size, 2, overlay_size
-overlay_command cmd_nm, 2, overlay_nm
-overlay_command cmd_objdump, 2, overlay_objdump
+overlay_command cmd_size, CF_FILES_OVERLAY, overlay_size
+overlay_command cmd_nm, CF_FILES_OVERLAY, overlay_nm
+overlay_command cmd_objdump, CF_FILES_OVERLAY, overlay_objdump
 overlay_command cmd_ar, CF_FILES_OVERLAY, overlay_ar
 overlay_command cmd_uuencode, 2, overlay_uuencode
 overlay_command cmd_date, 3, overlay_date

@@ -1,6 +1,4 @@
-%ifdef CF_COMMAND_OVERLAYS
-%include "strings.inc"
-%else
+%ifndef CF_COMMAND_OVERLAYS
 cmd_strings:
     call open_file
     jc file_error

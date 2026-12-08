@@ -2528,11 +2528,12 @@ async function runTests() {
   }
   await command('cc demo.c', 'bytes of 80286 code');
   await command('nm a.out', 'T puts');
-  const disassembly = await command('objdump -d a.out', 'mov bp, sp');
+  const disassembly = await command('objdump -d a.out', splitShell ? 'enter 0x0010, 0x0000' : 'mov bp, sp');
   assert.match(disassembly, /mov ax, 0x0006/);
   assert.match(disassembly, /call 0x[0-9a-f]{4}/);
+  if (splitShell) assert.match(disassembly, /imul ax, ax, 0x0007/);
   await command('size a.out', 'text data');
-  await command('od a.out', '55 89 e5 81 ec 10 00');
+  await command('od a.out', splitShell ? 'c8 10 00 00' : '55 89 e5 81 ec 10 00');
   await command('./a.out', 'Hello from i286');
   await command('echo $?', '\r\n42\r\n');
   await command('cc -o /tmp/hello demo.c', 'cc: wrote /tmp/hello');

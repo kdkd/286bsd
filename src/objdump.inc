@@ -4,6 +4,8 @@
 %define DIS_WORD 2
 %define DIS_SHORT_JUMP 3
 %define DIS_NEAR_JUMP 4
+%define DIS_FRAME 5
+%define DIS_SIGNED_BYTE 6
 
 cmd_objdump:
     cmp word [si], '-d'
@@ -64,11 +66,32 @@ cmd_objdump:
     je .word
     cmp al, DIS_NEAR_JUMP
     je .long_jump
+%ifdef CF_COMMAND_OVERLAYS
+    cmp al, DIS_FRAME
+    je .frame
+%endif
     mov al, [si-1]
     cmp byte [di+3], DIS_SHORT_JUMP
     je .short_jump
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [di+3], DIS_SIGNED_BYTE
+    je .signed_byte
+%endif
     xor ah, ah
     jmp .value
+%ifdef CF_COMMAND_OVERLAYS
+.signed_byte:
+    cbw
+    jmp .value
+.frame:
+    mov ax, [si-3]
+    call print_hex_word
+    say dis_comma
+    mov si, [U(dis_bytes)]
+    xor ax, ax
+    mov al, [si-1]
+    jmp .value
+%endif
 .word:
     mov ax, [si-2]
     jmp .value
@@ -100,6 +123,9 @@ dis_opcodes:
     DIS_OP 0x56, DIS_MATCH_ANY, 1, 0, dis_push_si
     DIS_OP 0x58, DIS_MATCH_ANY, 1, 0, dis_pop_ax
     DIS_OP 0x5e, DIS_MATCH_ANY, 1, 0, dis_pop_si
+%ifdef CF_COMMAND_OVERLAYS
+    DIS_OP 0xc8, DIS_MATCH_ANY, 4, DIS_FRAME, dis_enter
+%endif
     DIS_OP 0xc9, DIS_MATCH_ANY, 1, 0, dis_leave
     DIS_OP 0xc3, DIS_MATCH_ANY, 1, 0, dis_ret
     DIS_OP 0x99, DIS_MATCH_ANY, 1, 0, dis_cwd
@@ -131,6 +157,10 @@ dis_opcodes:
     DIS_OP 0x2d, DIS_MATCH_ANY, 3, DIS_WORD, dis_sub_imm
     DIS_OP 0x3d, DIS_MATCH_ANY, 3, DIS_WORD, dis_cmp_imm
     DIS_OP 0xf7, 0xeb, 2, 0, dis_mul
+%ifdef CF_COMMAND_OVERLAYS
+    DIS_OP 0x69, 0xc0, 4, DIS_WORD, dis_mul_ax
+    DIS_OP 0x6b, 0xc0, 3, DIS_SIGNED_BYTE, dis_mul_ax
+%endif
     DIS_OP 0xf7, 0xfb, 2, 0, dis_div
     DIS_OP 0xe8, DIS_MATCH_ANY, 3, DIS_NEAR_JUMP, dis_call
     DIS_OP 0xe9, DIS_MATCH_ANY, 3, DIS_NEAR_JUMP, dis_jmp
@@ -158,6 +188,10 @@ dis_pop_si db "pop si",0
 dis_leave db "leave",0
 dis_ret db "ret",0
 dis_cwd db "cwd",0
+%ifdef CF_COMMAND_OVERLAYS
+dis_enter db "enter 0x",0
+dis_comma db ", 0x",0
+%endif
 dis_move_frame db "mov bp, sp",0
 dis_move_ax db "mov ax, 0x",0
 dis_move_bx db "mov bx, ax",0
@@ -184,6 +218,9 @@ dis_add_imm db "add ax, 0x",0
 dis_sub_imm db "sub ax, 0x",0
 dis_cmp_imm db "cmp ax, 0x",0
 dis_mul db "imul bx",0
+%ifdef CF_COMMAND_OVERLAYS
+dis_mul_ax db "imul ax, ax, 0x",0
+%endif
 dis_div db "idiv bx",0
 dis_call db "call 0x",0
 dis_jmp db "jmp 0x",0

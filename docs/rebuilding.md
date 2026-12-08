@@ -427,6 +427,8 @@ separately. A generated-code failure includes the current source line.
 The disk-loaded compiler can read a main source file up to 8 KiB when
 the text fits its 5,631-byte workspace after removing leading spaces
 and tabs. It keeps indentation after a backslash-newline splice.
+Generated functions use the 286 `ENTER` instruction for their local
+stack frames and immediate `IMUL` for constant right operands.
 Local integer and character arrays accept brace initializers. Elements
 take their values when the declaration runs, and unused elements are zero.
 Local character arrays also accept quoted strings, including adjacent

@@ -343,15 +343,24 @@ cc_function_body:
 cc_frame:
     call cc_room
     jc .done
+%ifdef CF_COMMAND_OVERLAYS
+    mov al, 0xc8               ; enter imm16, 0
+    stosb
+%else
     mov al, 0x55               ; push bp
     stosb
     mov ax, 0xe589             ; mov bp, sp
     stosw
     mov ax, 0xec81             ; sub sp, imm16
     stosw
+%endif
     mov [U(cc_frame_patch)], di
     mov ax, CC_FRAME_BYTES
     stosw
+%ifdef CF_COMMAND_OVERLAYS
+    xor al, al
+    stosb
+%endif
     clc
 .done:
     ret

@@ -52,9 +52,6 @@ shell_filter_overlay:
 %define cmd_grep overlay_grep
 %define cmd_cmp overlay_cmp
 %define cmd_strings overlay_strings
-%define cmd_size overlay_size
-%define cmd_nm overlay_nm
-%define cmd_objdump overlay_objdump
 %define cmd_uuencode overlay_uuencode
 %include "filters.inc"
 %include "cat-format.inc"
@@ -65,7 +62,7 @@ manual_data
 %include "grep.inc"
 %include "regex.inc"
 %include "cmp.inc"
-%include "binary-tools.inc"
+%include "strings.inc"
 %include "make-current.inc"
 %include "script-shebang.inc"
 %include "uuencode.inc"
@@ -83,7 +80,6 @@ diskctl_user_code
 grep_data
 grep_usage_data
 search_found db 0
-binary_tool_data
 %undef cmd_rev
 %undef cmd_uniq
 %undef cmd_sort
@@ -95,9 +91,6 @@ binary_tool_data
 %undef cmd_grep
 %undef cmd_cmp
 %undef cmd_strings
-%undef cmd_size
-%undef cmd_nm
-%undef cmd_objdump
 %undef cmd_uuencode
 shell_filter_overlay_end:
 
@@ -284,6 +277,14 @@ shell_files_overlay:
 %include "copy-files.inc"
 %include "ar-user.inc"
 %include "make-target.inc"
+%define cmd_size overlay_size
+%define cmd_nm overlay_nm
+%define cmd_objdump overlay_objdump
+%include "binary-tools.inc"
+binary_tool_data
+%undef cmd_size
+%undef cmd_nm
+%undef cmd_objdump
 df_data
 %undef cmd_df
 %undef cmd_file

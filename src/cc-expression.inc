@@ -172,10 +172,40 @@ cc_term:
     inc si
     call cc_room
     jc .pop_error
+%ifdef CF_COMMAND_OVERLAYS
+    push di
+%endif
     mov al, 0x50
     stosb
     call cc_factor
+%ifdef CF_COMMAND_OVERLAYS
+    pop bx
+    pop ax
+    jc .done
+    cmp al, '*'
+    jne .stack
+    call cc_rhs_immediate
+    jc .stack
+    mov ax, cx
+    cbw
+    cmp ax, cx
+    jne .multiply_word
+    mov ax, 0xc06b             ; imul ax, ax, imm8
+    stosw
+    mov al, cl
+    stosb
+    jmp .next
+.multiply_word:
+    mov ax, 0xc069             ; imul ax, ax, imm16
+    stosw
+    mov ax, cx
+    stosw
+    jmp .next
+.stack:
+    push ax
+%else
     jc .pop_error
+%endif
     call cc_room
     jc .pop_error
     mov ax, 0xc389             ; mov bx, ax

@@ -5115,7 +5115,10 @@ async function checkCompilerLimits(serial) {
       ...Array.from({ length: 50 }, () => '\t' + ' '.repeat(120) + '/* padding */'),
       '  return TOTAL + (strcmp("one\\', '  two", "one  two") == 0);', '}', ''].join('\r\n')],
     ['oversized-source.c', (' '.repeat(150) + '\n').repeat(55) + 'int main(void){return 0;}\n'],
-    ['long-code.c', 'int main(void){int n=1;\n' + 'n=n*3+1;\n'.repeat(240) + 'return n;}\n'],
+    ['multiply.c', 'int scale(int n) { int values[2] = {6, 11};\n' +
+      'return n * 7 + n * 300 + n * values[0] + values[1]; }\n' +
+      'int main(void) { return scale(2) == 637 ? 78 : 1; }\n'],
+    ['long-code.c', 'int main(void){int n=1,m=3;\n' + 'n=n*m+1;\n'.repeat(240) + 'return n;}\n'],
   ];
   for (const [name, source] of inputs) {
     const path = join(scratch, name);
@@ -5137,10 +5140,20 @@ async function checkCompilerLimits(serial) {
     await command('cc -o /spool/limit-out /spool/padded-source.c', 'cc: wrote /spool/limit-out');
     await command('/spool/limit-out', prompt);
     await command('echo $?', '\r\n16\r\n');
+    await command('cc -o /spool/multiply /spool/multiply.c', 'cc: wrote /spool/multiply');
+    await command('/spool/multiply', prompt);
+    await command('echo $?', '\r\n78\r\n');
   });
+  const output = join(scratch, 'multiply');
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'multiply', output]);
+  const image = readFileSync(output);
+  assert.ok(image.includes(Buffer.from([0x6b, 0xc0, 7])));
+  assert.ok(image.includes(Buffer.from([0x69, 0xc0, 0x2c, 1])));
+  assert.ok(image.includes(Buffer.from([0xf7, 0xeb])));
   writeFileSync(disk, clean);
   console.log('Passed: cc identifies source and generated code limits and preserves a previously built executable.');
   console.log('Passed: cc reads a larger indented source and preserves whitespace after spliced newlines.');
+  console.log('Passed: cc uses immediate multiply for constants and runs variable multiplies and array access in a helper frame.');
 }
 
 async function checkNativePrintfCommand(serial) {
