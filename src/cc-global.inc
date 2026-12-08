@@ -11,14 +11,11 @@ cc_aliases_end equ cc_aliases+8*CC_IDENT_BYTES
 
 ; File-scope aliases share the signed word representation.
 cc_define_alias:
-    call cc_integer_type
-    jnc .alias
-    cmp word [U(cc_enum_end)], 0
-    je cc_call_error
-    mov bx, U(token_enum)
-    call cc_token
+    call cc_enum_definition
     jc cc_call_error
-    call cc_enum_body
+    test ax, ax
+    jnz .alias
+    call cc_integer_type
     jc cc_call_error
 .alias:
     push si

@@ -343,8 +343,13 @@ async function checkEnums(command) {
     '#define EXTRA (Count+2)',
     'enum { Start=-3, Next, Count=(Next+5)*2, Last, Max=32767, Reset=0, };',
     'typedef enum { First=Count, Second } Mode;',
+    'enum State { State=4, Ready }; typedef enum State StateType;',
+    'static enum State stateval=Ready;',
+    'static enum State identity(enum State state) {return state;}',
     'static int value=EXTRA;',
     'int main(void){ Mode n=Second; int items[Count]; items[Last-2]=value;',
+    'enum State current=identity(stateval); StateType other=State;',
+    'if(current!=5 || other!=4 || sizeof(enum State)!=2) return 3;',
     'if (n!=7 || sizeof(Mode)!=2 || items[5]!=8 || Reset!=0 || Max!=32767) return 1;',
     'switch(n){case Count+1: return 79; default: return 2;}}',
   ].entries()) {
@@ -355,7 +360,7 @@ async function checkEnums(command) {
   await command('echo $?', '\r\n79\r\n');
   for (const declaration of ['enum { E=1, E=2 };', 'enum { E=E };', 'enum { E=32767, More };',
     'enum { E }; int E;', 'enum { E }; typedef int E;', 'enum { E }; int E(void){return 1;}',
-    'enum { main };']) {
+    'enum { main };', 'enum State { Value }; enum State { Another };', 'enum Unknown state;']) {
     await command(`write ${path} ${declaration} int main(void){return 0;}`, prompt);
     await command(`cc -o ${program} ${path}`, 'cc: unsupported syntax or size');
   }
@@ -369,7 +374,7 @@ async function checkEnums(command) {
   await command(program, prompt);
   await command('echo $?', '\r\n79\r\n');
   await command(`rm ${path} ${program}`, prompt);
-  console.log('Passed: native C enumerators initialize globals, size arrays and select cases, and enum typedefs use word storage.');
+  console.log('Passed: C enumerators initialize globals, size arrays and select cases, and enum types work in declarations and calls.');
 }
 
 async function checkBuildPaths(command) {

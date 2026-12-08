@@ -372,11 +372,11 @@ Local integer and character arrays accept brace initializers. Elements
 take their values when the declaration runs, and unused elements are zero.
 Local character arrays also accept quoted strings, including adjacent
 literals. A string that exactly fills the array leaves off its final NUL.
-File-scope anonymous enums supply signed word constants for expressions,
-array bounds, initializers, and cases. Use `typedef enum { Quiet, Verbose }
-Mode;` to give the word representation a type name. Explicit enumerator
-values can refer to earlier constants. The first implicit value is zero,
-and each subsequent implicit value is one higher than the preceding value.
+File-scope enums supply signed word constants for expressions, array bounds,
+initializers, and cases. Declare `enum Mode { Quiet, Verbose };` and use
+`enum Mode` as a word type. Typedefs accept named or anonymous enum types.
+Explicit enumerator values can refer to earlier constants. The first implicit
+value is zero, and each subsequent value is one higher than the preceding one.
 
 On disk-loaded builds, `puts()` can be used in an expression. It returns
 zero after writing its text and line ending, or -1 if the write fails.

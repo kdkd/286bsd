@@ -184,9 +184,10 @@ cc_translation_unit:
     jnc cc_translation_unit
     ret
 .declaration:
-    mov bx, U(token_enum)
-    call cc_token
-    jnc .enum
+    call cc_enum_definition
+    jc .enum_done
+    test ax, ax
+    jnz .enum
     mov bx, U(cc_static_token)
     call cc_token
     xor ax, ax
@@ -235,8 +236,6 @@ cc_translation_unit:
     pop si
     jmp cc_call_error
 .enum:
-    call cc_enum_body
-    jc .enum_done
     call cc_end_statement
     jnc cc_translation_unit
 .enum_done:
@@ -990,7 +989,7 @@ cc_integer_type:
     jnc .done
     mov bx, U(token_short)
     call cc_token
-    jc cc_alias_type
+    jc .enum
     mov bx, U(token_int)
     call cc_token
     clc
@@ -999,6 +998,20 @@ cc_integer_type:
 %endif
 .done:
     ret
+%ifdef CF_COMMAND_OVERLAYS
+.enum:
+    push si
+    mov bx, U(token_enum)
+    call cc_token
+    jc .alias
+    call cc_find_enum_tag
+    jc .alias
+    pop ax
+    ret
+.alias:
+    pop si
+    jmp cc_alias_type
+%endif
 
 cc_number:
     mov bx, U(cc_predefined_ints)
