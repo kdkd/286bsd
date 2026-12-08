@@ -1732,6 +1732,24 @@ async function checkFetch() {
       fetchSessions.size === count && [...fetchSessions.values()].every((peer) => peer.finished));
     await consoleCommand('sleep 1', 'at286% ');
   }
+  const named = '/spool/bin/fetch -o "/spool/copy old" http://10.0.2.2:' + fetchPort;
+  await consoleCommand('write "/spool/copy old" original file', 'at286% ');
+  await consoleCommand(named.replace('10.0.2.2', 'Archive.Test') + '/body?q=286', 'at286% ');
+  await consoleCommand('echo $?', '\r\n0\r\n');
+  await waitFor('named download close handshake', () =>
+    fetchSessions.size === 9 && [...fetchSessions.values()].every((peer) => peer.finished));
+  await consoleCommand('sleep 1', 'at286% ');
+  await consoleCommand('cp "/spool/copy old" /spool/named-copy', 'at286% ');
+  const namedImage = await consoleCommand('uuencode /spool/named-copy named', '\r\nend\r\n');
+  assert.deepEqual(decodeUu(namedImage, 'named'), fetchBody);
+  await consoleCommand(named + '/short', 'fetch: invalid or incomplete HTTP response');
+  await consoleCommand('echo $?', '\r\n1\r\n');
+  await consoleCommand('cp "/spool/copy old" /spool/named-copy', 'at286% ');
+  const kept = await consoleCommand('uuencode /spool/named-copy named', '\r\nend\r\n');
+  assert.deepEqual(decodeUu(kept, 'named'), fetchBody);
+  assert.doesNotMatch(await consoleCommand('ls -a /spool', 'at286% '), /\.f[a-p]\b/);
+  await waitFor('incomplete named download close handshake', () =>
+    fetchSessions.size === 10 && [...fetchSessions.values()].every((peer) => peer.finished));
   await consoleCommand('/spool/bin/fetch http://10.0.2.2:65536/', 'usage: fetch');
   await consoleCommand('echo $?', '\r\n2\r\n');
   const background = await consoleCommand('/spool/bin/fetch http://waiting.test/ &', 'started PID');
@@ -1746,9 +1764,10 @@ async function checkFetch() {
   assert.equal(nativeDnsNames[0], 'archive.test');
   assert.ok(nativeDnsNames.includes('loop.test'));
   assert.equal(nativeDnsNames.at(-1), 'missing.test');
-  assert.equal(fetchSessions.size, 8);
+  assert.equal(fetchSessions.size, 10);
   console.log('Passed: fetch resolved compressed aliases, downloaded exact bodies past 64 KiB, and rejected DNS loops, truncation, and length overflow.');
   console.log('Passed: fetch -s sends HTTP HEAD and prints zero and maximum 32-bit sizes before the connection closes.');
+  console.log('Passed: fetch -o publishes exact bytes to a quoted pathname and preserves the earlier file on a short response.');
 }
 
 async function checkFinger() {

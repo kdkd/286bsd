@@ -7024,14 +7024,14 @@ try {
         await command('rm /spool/du', prompt);
         console.log('Passed: native du walks nested directories and reports exact rounded sizes in both block units.');
       }
-      await command('edit /usr/src/ports/extra/fetch.c', 'Ctrl-W Save  Ctrl-X Exit', false);
+      await command('edit /usr/src/ports/extra/tar.c', 'Ctrl-W Save  Ctrl-X Exit', false);
       guest.stdin.write('\x0f/spool/editor.txt\r');
       await expect('Cannot save file\x1b[K', false);
       guest.stdin.write('\x0f/spool/source-copy.c\r');
       await expect('Saved\x1b[K', false);
       guest.stdin.write(' \x17\x18');
       await expect(prompt);
-      const source = ' ' + readFileSync('ports/extra/fetch.c', 'utf8');
+      const source = ' ' + readFileSync('ports/extra/tar.c', 'utf8');
       const copied = await command('uuencode /spool/source-copy.c SOURCE.C', '\r\nend\r\n');
       assert.deepEqual(decodeUu(copied, 'SOURCE.C'), Buffer.from(source));
       await command('rm /spool/source-copy.c', prompt);

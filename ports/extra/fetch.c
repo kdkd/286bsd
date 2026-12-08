@@ -1,12 +1,14 @@
+#include <ctype.h>
+#include <fcntl.h>
 #include <netdb.h>
 #include <netinet/in.h>
+#include <stdio.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
 int usage(void)
 {
-    char *message = "usage: fetch [-s | -o -] http://HOST[:PORT][/PATH]\r\n";
-    write(2, message, strlen(message));
+    write(2, "usage: fetch [-s | -o FILE] http://HOST[:PORT][/PATH]\r\n", 55);
     return 2;
 }
 
@@ -22,53 +24,82 @@ int ioerror(void)
     return 1;
 }
 
+static int send_all(int fd, char *data, int size)
+{
+    int sent, offset = 0;
+
+    while (offset < size) {
+        sent = write(fd, &data[offset], size - offset);
+        if (sent < 1) return 1;
+        offset += sent;
+    }
+    return 0;
+}
+
+/* Stage a named download in the destination directory for rename. */
+static int open_output(char *temp, char *destination)
+{
+    int prefix = strlen(destination);
+
+    while (prefix && destination[prefix - 1] != '/') prefix--;
+    if (prefix > 60) return -1;
+    memcpy(temp, destination, prefix);
+    memcpy(&temp[prefix], ".f0", 4);
+    temp[prefix + 2] = 'a' + (getpid() & 15);
+    if (!strcmp(temp, destination)) return -1;
+    return open(temp, O_WRONLY | O_CREAT | O_EXCL, 0644);
+}
+
 /* Parse a 32-bit length in two words using base-256 arithmetic. */
 static int content_length(char *text, int *size, char *digits)
 {
-    int digit, low, high, upper;
+    int digit, low, high, upper, lower_word = 0, upper_word = 0;
 
-    while (*text == ' ' || *text == 9) text++;
-    while (*text == '0' && text[1] >= '0' && text[1] <= '9') text++;
+    while ((digit = *text) == ' ' || digit == 9) text++;
+    while (*text == '0' && isdigit(text[1])) text++;
     digit = *text - '0';
     if (digit < 0 || digit > 9) return 1;
-    size[0] = 0;
-    size[1] = 0;
     while (digit >= 0 && digit <= 9) {
-        low = (size[0] & 255) * 10 + digit;
-        high = ((size[0] >> 8) & 255) * 10 + (low >> 8);
-        upper = (size[1] & 255) * 10 + (high >> 8);
-        size[0] = (high << 8) | (low & 255);
-        high = ((size[1] >> 8) & 255) * 10 + (upper >> 8);
+        low = (lower_word & 255) * 10 + digit;
+        high = ((lower_word >> 8) & 255) * 10 + (low >> 8);
+        upper = (upper_word & 255) * 10 + (high >> 8);
+        lower_word = (high << 8) | (low & 255);
+        high = ((upper_word >> 8) & 255) * 10 + (upper >> 8);
         if (high > 255) return 1;
-        size[1] = (high << 8) | (upper & 255);
+        upper_word = (high << 8) | (upper & 255);
         *digits++ = *text++;
         digit = *text - '0';
     }
+    size[0] = lower_word;
+    size[1] = upper_word;
     *digits = 0;
-    while (*text == ' ' || *text == 9) text++;
-    return *text != 0;
+    while ((digit = *text) == ' ' || digit == 9) text++;
+    return digit != 0;
 }
 
 int main(int argc, char **argv)
 {
-    char addr[16];
+    char addr[16] = "\020\002\000\120"; /* length, AF_INET, port 80 */
     char buf[256];
     char head[384];
     int left[2];
-    int arg, fd, at, i, j, n, value, sized=0;
+    char *destination = 0;
+    int arg, fd, at, i, j, n, value, sized=0, out=1, low=0, high=0;
 
     arg=1;
     if (argc==3 && !strcmp(argv[1],"-s")) arg=2;
-    else if (argc==4 && strcmp(argv[1],"-o")==0 && strcmp(argv[2],"-")==0) arg=3;
+    else if (argc==4 && !strcmp(argv[1],"-o")) {
+        arg=3;
+        if (strcmp(argv[2],"-")) {
+            destination=argv[2];
+            out=-1;
+        }
+    }
     else if (argc!=2) return usage();
     n=strlen(argv[arg]);
     if (n>255) return usage();
     memcpy(buf,argv[arg],n+1);
     if (strncmp(buf,"http://",7)) return usage();
-    memset(addr,0,16);
-    addr[0]=16;
-    addr[1]=AF_INET;
-    addr[3]=80;
     at=7;
     while (buf[at] && buf[at]!=':' && buf[at]!='/') at++;
     if (at==7) return usage();
@@ -96,48 +127,25 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    if (argc==3) {
-        memcpy(head,"HEAD ",5);
-        i=5;
-    } else {
-        memcpy(head,"GET ",4);
-        i=4;
-    }
     j=at;
-    if (!value) {
-        head[i]='/';
-        i++;
-    }
     while (value) {
         if (value<33 || value>126 || value=='#') return usage();
-        head[i]=value;
-        i++;
-        j++;
-        value=buf[j];
+        value=buf[++j];
     }
-    memcpy(&head[i]," HTTP/1.0\r\nHost: ",17);
-    i=i+17;
-    for (j=7; j<at; j++) {
-        head[i]=buf[j];
-        i++;
-    }
-    memcpy(&head[i],"\r\n\r\n",4);
-    at=i+4;
     fd=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);
     if (fd<0 || connect(fd,addr,16)) return ioerror();
-    i=0;
-    while (i<at) {
-        n=write(fd,&head[i],at-i);
-        if (n<1) return ioerror();
-        i=i+n;
-    }
+    if (send_all(fd,argc==3 ? "HEAD " : "GET ",argc==3 ? 5 : 4)) return ioerror();
+    if (j==at) {
+        if (send_all(fd,"/",1)) return ioerror();
+    } else if (send_all(fd,&buf[at],j-at)) return ioerror();
+    if (send_all(fd," HTTP/1.0\r\nHost: ",17) ||
+        send_all(fd,&buf[7],at-7) || send_all(fd,"\r\n\r\n",4)) return ioerror();
 
     at=0;
     arg=0;
     while (1) {
         n=read(fd,buf,256);
-        if (n<0) return ioerror();
-        if (!n) break;
+        if (n<=0) break;
         i=0;
         while (i<n && arg<2) {
             value=buf[i];
@@ -154,36 +162,46 @@ int main(int argc, char **argv)
                 else if (!strncmp(head,"content-length:",15)) {
                     if (sized || content_length(&head[15],left,addr)) return badresp();
                     sized=1;
+                    low=left[0];
+                    high=left[1];
                 }
                 at=0;
             } else {
                 if (at==383 || !value) return badresp();
-                if (value>='A' && value<='Z') value=value+32;
-                head[at]=value;
+                head[at]=tolower(value);
                 at++;
             }
         }
         if (arg==2) {
             if (argc==3) {
                 if (!sized) return badresp();
-                j=strlen(addr);
-                if (write(1,addr,j)!=j || write(1,"\r\n",2)!=2) return ioerror();
+                if (puts(addr)) return ioerror();
                 return 0;
             }
-            if (sized && !left[1] && left[0]>=0 && n-i>left[0]) n=i+left[0];
+            if (out<0) {
+                out=open_output(head,destination);
+                if (out<0) return ioerror();
+            }
             j=n-i;
-            while (i<n) {
-                value=write(1,&buf[i],n-i);
-                if (value<1) return ioerror();
-                i=i+value;
+            if (sized && !high && low>=0 && j>low) j=low;
+            if (send_all(out,&buf[i],j)) {
+                n=-1;
+                break;
             }
             if (sized) {
-                if (left[0]>=0 && left[0]<j) left[1]=left[1]-1;
-                left[0]=left[0]-j;
-                if (!left[0] && !left[1]) break;
+                if (low>=0 && low<j) high--;
+                low-=j;
+                if (!(low | high)) break;
             }
         }
     }
-    if (arg!=2 || (sized && (left[0] || left[1]))) return badresp();
-    return 0;
+    value=0;
+    if (n<0) value=ioerror();
+    else if (arg!=2 || (low | high)) value=badresp();
+    if (out<=1) return value;
+    n=close(out);
+    if (!value && !n && !rename(head,destination)) return 0;
+    unlink(head);
+    if (value) return value;
+    return ioerror();
 }

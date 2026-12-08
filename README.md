@@ -1,4 +1,4 @@
-# 286BSD 4.96
+# 286BSD 4.97
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -153,7 +153,7 @@ Add `cron /spool/crontab &` to `/root/rc` to start it at boot. The daemon
 reopens the file each minute and runs jobs sequentially. See `man 1 cron`
 for the accepted fields and argument syntax.
 
-Use `/spool/bin/fetch -o - http://192.0.2.1:8000/demo.c > /spool/demo.c`
+Use `/spool/bin/fetch -o /spool/demo.c http://192.0.2.1:8000/demo.c`
 to download a file over HTTP. The host may be a numeric IPv4 address or
 a name that resolves to an IPv4 address. The client preserves the host and port
 in the HTTP `Host` header. It writes the

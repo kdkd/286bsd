@@ -4,12 +4,15 @@ NAME
      fetch - retrieve a file over HTTP
 
 SYNOPSIS
-     fetch [-s | -o -] http://host[:port][/path]
+     fetch [-s | -o file] http://host[:port][/path]
 
 DESCRIPTION
      fetch uses HTTP/1.0 to request a resource at a numeric IPv4
      address or a hostname with a DNS A record. The default
      port is 80. The body of a 200 response goes to standard output.
+     Use -o file to replace a local file after the full response
+     arrives. An incomplete response preserves the previous file.
+     Use -o - to select standard output explicitly.
      Use -s to send HEAD and print the advertised size in bytes.
      A response without a content length produces status 1 in this mode.
 
@@ -19,7 +22,7 @@ DESCRIPTION
      An invalid command line produces status 2.
 
 EXAMPLE
-     fetch -o - http://192.0.2.1:8000/demo.c > /spool/demo.c
+     fetch -o /spool/demo.c http://192.0.2.1:8000/demo.c
 
 SEE ALSO
      nc(1)
