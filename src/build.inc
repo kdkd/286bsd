@@ -67,15 +67,10 @@ cmd_make:
     call make_read_options
     jmp .load
 .find_local:
-    push si
-    xor si, si
-    jmp .load_cf
+    xor di, di
 .load:
-    push si
-    mov si, di
-.load_cf:
+    xchg si, di
     call make_load_manifest
-    pop si
     test ax, ax
     jnz .done
 %else
@@ -999,7 +994,7 @@ make_buildkernel db "buildkernel",0
 make_kernel db "kernel",0
 make_kernel_space db "kernel ",0
 %ifdef CF_COMMAND_OVERLAYS
-make_usage db "usage: make [-ns] [-C DIR] [-f FILE] [TARGET | world | buildkernel | kernel SOURCE]",13,10,0
+make_usage db "usage: make [-ns] [-C DIR] [-f FILE] [NAME=VALUE ...] [TARGET]",13,10,0
 make_preview_cc db "cc ",0
 make_preview_as db "as ",0
 make_preview_kernel db "make kernel ",0

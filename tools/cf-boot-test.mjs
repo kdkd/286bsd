@@ -2122,7 +2122,7 @@ async function checkMakeSyntax(serial) {
       '\t@echo ${.TARGET} $(.ALLSRC)', '\t@echo $>',
       '/spool/make-plain: /spool/source.c # implicit rule',
       'PORT_SRC ?= /missing', 'SOURCE=$(PORT_SRC)/source.c', 'LOOP=$(LOOP)',
-      '/spool/make-expanded: $(SOURCE)', '/spool/make-recursive: $(LOOP)',
+      '/spool/make-expanded: $(SOURCE)', '/spool/make-cli-expanded: $(SOURCE)', '/spool/make-recursive: $(LOOP)',
       'quiet:', '\techo quiet-mode',
     ].join('\r\n')],
     ['make-defaults.mk', [
@@ -2190,6 +2190,13 @@ async function checkMakeSyntax(serial) {
     const defaults = 'cc [user supplied] [local-default] [] [first] [manifest]';
     await command('make -n -f /spool/make-defaults.mk', '\r\necho "' + defaults + '"\r\n');
     await command('make -f /spool/make-defaults.mk', '\r\n' + defaults + '\r\n');
+    const overrides = 'cc [command # line] [local-default] [] [] [last]';
+    await command('make -f /spool/make-defaults.mk PUBLIC="command # line" FLAG= OVERRIDE=first OVERRIDE=last default',
+      '\r\n' + overrides + '\r\n');
+    await command('make -f /spool/make-defaults.mk OVERRIDE="default goal"', '\r\ncc [user supplied] [local-default] [] [first] [default goal]\r\n');
+    await command('make -f /spool/make-defaults.mk', '\r\n' + defaults + '\r\n');
+    await command('make -n -f /spool/make-lex.mk PORT_SRC=/spool /spool/make-cli-expanded',
+      '\r\ncc -o /spool/make-cli-expanded /spool/source.c\r\n');
     await command('mkdir -p "/spool/make area"', prompt);
     await command('test -d "/spool/make area"', prompt);
     await command('echo $?', '\r\n0\r\n');
@@ -2210,7 +2217,7 @@ async function checkMakeSyntax(serial) {
   });
   writeFileSync(disk, clean);
   console.log('Passed: make skips .PHONY for default selection, expands BSD target and prerequisite variables, and previews recipes.');
-  console.log('Passed: make imports exported values, honors empty settings and conditional defaults, and applies explicit overrides.');
+  console.log('Passed: make imports exported values, honors empty settings and conditional defaults, and scopes command-line overrides to one build.');
   console.log('Passed: make previews and builds an implicit source through variables and rejects recursive expansion.');
   console.log('Passed: make -C handles a quoted directory, previews without writes, and restores the working directory after success or failure.');
   console.log('Passed: make -f reads quoted manifests with or without -C and rejects an empty filename.');
@@ -2233,6 +2240,7 @@ async function checkMakeIncludes(serial) {
     ['mk-long', '.include "mk-padded"\n.include "mk-padded"\n'],
     ['mk-padded', '# 286BSD make fragment used to test the total manifest length\n'.repeat(13)],
     ['mk-at-limit', atLimit],
+    ['mk-cli-limit', 'SPARE='.padEnd(1271 - recipe.length, 'x') + recipe],
     ['mk-over-limit', atLimit + '\n'],
   ];
   for (const [name, contents] of files) {
@@ -2254,6 +2262,9 @@ async function checkMakeIncludes(serial) {
     await command('cd /spool/project', prompt);
     await command('make', 'cc: wrote /spool/from-fragments');
     await command('make -f /spool/mk-at-limit', '\r\nmanifest at limit\r\n');
+    await command('make -f /spool/mk-cli-limit VALUE=overflow', 'make: missing or invalid build rule');
+    await command('echo $?', '\r\n1\r\n');
+    await command('make -f /spool/mk-cli-limit', '\r\nmanifest at limit\r\n');
     for (const name of ['mk-missing', 'mk-cycle', 'mk-long', 'mk-over-limit']) {
       await command('make -f /spool/' + name, 'make: missing or invalid build rule');
       await command('echo $?', '\r\n1\r\n');

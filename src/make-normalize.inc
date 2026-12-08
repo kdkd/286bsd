@@ -11,7 +11,9 @@ make_include_path equ make_include_line+LINE_MAX+1
 %endif
 
 ; SI is an explicit filename or zero for the default lookup.
+; DI points to command-line assignments and the requested target.
 overlay_make_load_manifest:
+    push di
     test si, si
     jnz .local
     mov si, U(make_local_path)
@@ -27,7 +29,7 @@ overlay_make_load_manifest:
     mov word [U(make_output_end)], U(make_manifest_buffer)
     mov byte [U(make_includes)], 0
     call make_read_manifest
-    jc make_rule_error
+    jc .read_error
 
 ; Fold continued rules and assignments in place after the includes.
 ; Recipe text stays intact for the shell.
@@ -102,18 +104,69 @@ overlay_make_load_manifest:
     jcxz .done
     jmp .recipe
 .done:
+    pop si
+    call make_cli_assignments
+    jc make_rule_error
     mov byte [di], 0
     sub di, U(make_manifest_buffer)
     mov [U(make_manifest_size)], di
     ; Select the implicit goal while this overlay is already loaded.
     cmp byte [U(make_local)], 0
     je .ready
+    push si
     mov byte [U(make_default_name)], 0
     call make_first_target
+    pop si
 .ready:
     jmp ok
+.read_error:
+    pop di
+    jmp make_rule_error
 
 %include "make-first.inc"
+
+; Appending command-line assignments after normalization gives them
+; precedence while preserving quoted spaces and literal comment bytes.
+make_cli_assignments:
+.word:
+    mov bx, si
+    mov al, [bx]
+    sub al, '0'
+    cmp al, 9
+    jbe .done
+.name:
+    mov al, [bx]
+    call cc_id_char
+    jc .equals
+    inc bx
+    jmp .name
+.equals:
+    cmp bx, si
+    je .done
+    cmp byte [bx], '='
+    jne .done
+    push di
+    call shell_path_word
+    pop di
+    jc .full
+    mov bx, si
+    mov si, dx
+    mov al, 10
+.append:
+    cmp di, U(make_manifest_buffer)+MAKE_MANIFEST_MAX
+    jae .full
+    stosb
+    lodsb
+    test al, al
+    jnz .append
+    mov si, bx
+    jmp .word
+.done:
+    clc
+    ret
+.full:
+    stc
+    ret
 
 ; Each frame stores one file and the directory from which it was read.
 make_read_manifest:

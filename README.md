@@ -1,4 +1,4 @@
-# 286BSD 3.67
+# 286BSD 3.68
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -943,7 +943,10 @@ prerequisite. `$>`, `${.ALLSRC}`, and `$+` list all prerequisites.
 literal dollar sign.
 List rules after `.PHONY:` to run them regardless of file timestamps.
 Use `.include "FILE"` to load a fragment relative to the including
-Makefile. The combined manifest must fit in 1,271 bytes.
+Makefile. A command-line assignment such as `make CC=cc all` overrides
+manifest and environment values. Put assignments before the target and
+quote values containing spaces. The manifest, fragments and assignments
+must fit in 1,271 bytes together.
 A trailing backslash joins rule or assignment lines, and `#`
 starts a comment on those lines unless escaped. Use `make -n` to preview
 the commands that would run or `make -s` to run recipes without echoing

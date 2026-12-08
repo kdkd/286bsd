@@ -4,7 +4,7 @@ NAME
     make - build targets from a Makefile
 
 SYNOPSIS
-    make [-ns] [-C DIR] [-f FILE] [TARGET]
+    make [-ns] [-C DIR] [-f FILE] [NAME=VALUE ...] [TARGET]
 
 Quote DIR or FILE when its path contains spaces.
 
@@ -27,6 +27,8 @@ DESCRIPTION
     make imports exported shell variables. A Makefile assignment
     NAME = VALUE takes precedence. NAME ?= VALUE applies only when
     the variable has no value assigned. An empty value is still set.
+    Assignments on the command line override both. Put them before
+    the target and quote values containing spaces.
     $@ and ${.TARGET} name the target. $< is its first prerequisite.
     $> and ${.ALLSRC} list all prerequisites. $$ emits a dollar sign.
     Prefix a recipe command with @ to suppress its echo, or use -s to
@@ -47,8 +49,9 @@ EXAMPLES
 LIMITS
     The disk-loaded shell accepts a 1271-byte manifest and 159-byte
     rule and recipe lines. It follows up to six levels of prerequisites.
-    The manifest size includes all fragments. Up to eight includes can
-    be read, with at most three nested below the main Makefile.
+    The manifest size includes fragments and command-line assignments.
+    Up to eight includes can be read, with at most three nested below
+    the main Makefile.
 
 SEE ALSO
     cc(1), sh(1)
