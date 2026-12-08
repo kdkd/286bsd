@@ -3,12 +3,12 @@
 #include <unistd.h>
 
 #define EVAL_WORDS 32
-#define GLOBAL_BYTES 480
+#define GLOBAL_WORDS 240
 
 static int story;
 static int read_error;
 static int abbreviations;
-static int globals;
+static int globals_present;
 static int stack_depth;
 
 static int read_byte(void)
@@ -26,47 +26,53 @@ static int read_word(void)
     return (high << 8) | read_byte();
 }
 
-static int enter_at(int low, int high, int *resume)
+static int seek_story(int low, int high, int origin)
 {
-    int target[2];
+    int position[2];
 
-    resume[0] = 0;
-    resume[1] = 0;
-    target[0] = low;
-    target[1] = high;
-    return lseek32(story, resume, SEEK_CUR) || lseek32(story, target, SEEK_SET);
+    position[0] = low;
+    position[1] = high;
+    return lseek32(story, position, origin);
 }
 
-static int read_operand(int type, int *stack)
+static int enter_at(int low, int high, int *resume)
 {
-    int number, value, resume[2];
+    resume[0] = 0;
+    resume[1] = 0;
+    return lseek32(story, resume, SEEK_CUR) || seek_story(low, high, SEEK_SET);
+}
+
+static int load_globals(int *memory, int at)
+{
+    if (seek_story(at, 0, SEEK_SET)) return 1;
+    for (at = 0; at < GLOBAL_WORDS && !read_error; at++) memory[at] = read_word();
+    return read_error;
+}
+
+static int variable_slot(int number)
+{
+    if (!number && stack_depth) return GLOBAL_WORDS + stack_depth - 1;
+    if (number >= 16 && number < 256 && globals_present) return number - 16;
+    read_error = 1;
+    return -1;
+}
+
+static int read_operand(int type, int *memory)
+{
+    int number, offset;
 
     if (!type) return read_word();
     number = read_byte();
-    if (type == 1) return number;
-    if (read_error) return 0;
-    if (type != 2) {
-        read_error = 1;
-        return 0;
-    }
-    if (number >= 16 && globals) {
-        if (!enter_at(globals + 2 * (number - 16), 0, resume)) {
-            value = read_word();
-            if (lseek32(story, resume, SEEK_SET)) read_error = 1;
-            return value;
-        }
-    } else if (!number && stack_depth) return stack[--stack_depth];
-    read_error = 1;
-    return 0;
+    if (type == 1 || read_error) return number;
+    offset = variable_slot(number);
+    if (offset < 0) return 0;
+    if (!number) stack_depth--;
+    return memory[offset];
 }
 
 static int jump_relative(int offset)
 {
-    int target[2];
-
-    target[0] = offset - 2;
-    target[1] = offset < 2 ? -1 : 0;
-    return lseek32(story, target, SEEK_CUR);
+    return seek_story(offset - 2, offset < 2 ? -1 : 0, SEEK_CUR);
 }
 
 static int branch(int condition)
@@ -96,7 +102,6 @@ static int print_text(int allow_abbrev)
     char *punctuation = " \n0123456789.,!?_#'\"/\\-:()";
     int word, bit, symbol, shift = 0, abbreviation = -1, value = 0;
     int resume[2];
-    int target[2];
 
     for (;;) {
         word = read_word();
@@ -112,13 +117,10 @@ static int print_text(int allow_abbrev)
                 continue;
             }
             if (abbreviation >= 0) {
-                target[0] = abbreviations + 2 * (abbreviation + symbol);
-                target[1] = (target[0] ^ 0x8000) < (abbreviations ^ 0x8000);
-                if (enter_at(target[0], target[1], resume)) return 1;
+                value = abbreviations + 2 * (abbreviation + symbol);
+                if (enter_at(value, (value ^ 0x8000) < (abbreviations ^ 0x8000), resume)) return 1;
                 value = read_word();
-                target[0] = value << 1;
-                target[1] = (value >> 15) & 1;
-                if (read_error || lseek32(story, target, SEEK_SET) || print_text(0)) return 1;
+                if (read_error || seek_story(value << 1, (value >> 15) & 1, SEEK_SET) || print_text(0)) return 1;
                 if (lseek32(story, resume, SEEK_SET)) return 1;
                 abbreviation = -1;
                 shift = 0;
@@ -138,8 +140,7 @@ static int print_text(int allow_abbrev)
                     shift = 3;
                     continue;
                 } else putchar(punctuation[symbol - 6]);
-            } else if (shift) putchar('A' + symbol - 6);
-            else putchar('a' + symbol - 6);
+            } else putchar((shift ? 'A' : 'a') + symbol - 6);
             shift = 0;
         }
         if (word < 0) return shift >= 3 || abbreviation >= 0;
@@ -158,8 +159,7 @@ static int print_at(int low, int high)
 int main(int argc, char **argv)
 {
     unsigned char header[64];
-    int target[2], stack[EVAL_WORDS];
-    int opcode, kind, operand, high;
+    int memory[GLOBAL_WORDS + EVAL_WORDS], opcode, kind, operand, high;
 
     if (argc != 2) {
         puts("usage: zrun STORY");
@@ -170,15 +170,14 @@ int main(int argc, char **argv)
         puts("zrun: expected a version 3 story");
         return 1;
     }
-    target[0] = (header[6] << 8) | header[7];
-    target[1] = 0;
     abbreviations = (header[24] << 8) | header[25];
     operand = (header[12] << 8) | header[13];
     high = (header[14] << 8) | header[15];
     if ((operand ^ 0x8000) >= (64 ^ 0x8000) &&
-        (high ^ 0x8000) >= ((64 + GLOBAL_BYTES) ^ 0x8000) &&
-        (operand ^ 0x8000) <= ((high - GLOBAL_BYTES) ^ 0x8000)) globals = operand;
-    if (lseek32(story, target, SEEK_SET)) return 1;
+        (high ^ 0x8000) >= ((64 + 2 * GLOBAL_WORDS) ^ 0x8000) &&
+        (operand ^ 0x8000) <= ((high - 2 * GLOBAL_WORDS) ^ 0x8000))
+        globals_present = !load_globals(memory, operand);
+    if (seek_story((header[6] << 8) | header[7], 0, SEEK_SET)) return 1;
     for (;;) {
         opcode = read_byte();
         if (read_error) break;
@@ -195,19 +194,28 @@ int main(int argc, char **argv)
         if (opcode == 0xe5 || opcode == 0xe6 || opcode == 0xe8) {
             kind = read_byte();
             if ((kind & 63) != 63 || kind == 255) break;
-            operand = read_operand(kind >> 6, stack);
+            operand = read_operand(kind >> 6, memory);
             if (read_error) break;
             if (opcode == 0xe5) zscii(operand);
             else if (opcode == 0xe6) printf("%d", operand);
             else {
                 if (stack_depth == EVAL_WORDS) break;
-                stack[stack_depth++] = operand;
+                memory[GLOBAL_WORDS + stack_depth++] = operand;
             }
+            continue;
+        }
+        if ((opcode & 0x9f) == 13) {
+            high = read_operand(opcode & 64 ? 2 : 1, memory);
+            operand = read_operand(opcode & 32 ? 2 : 1, memory);
+            if (read_error) break;
+            kind = variable_slot(high);
+            if (kind < 0) break;
+            memory[kind] = operand;
             continue;
         }
         kind = opcode & 0xcf;
         if (opcode < 0xb0 && (kind == 0x80 || kind == 0x8c || kind == 0x8d || kind == 0x87)) {
-            operand = read_operand((opcode >> 4) & 3, stack);
+            operand = read_operand((opcode >> 4) & 3, memory);
             if (read_error) break;
             if (kind == 0x80) {
                 if (branch(!operand)) break;

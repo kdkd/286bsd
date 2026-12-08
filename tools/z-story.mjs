@@ -43,12 +43,14 @@ export function makeZStory(large = false) {
     Buffer.of(0x90, 7, 0x44, 0xb0, 0xb0),  // Taken short branch on false.
     Buffer.of(0x8c, 0, 6, 0x8c, 0, 7, 0xb0, 0x90, 0, 0xbf, 0xfa),  // Backward branch to the second jump.
     Buffer.of(0xad, 16, 0xbb),  // The first global holds the packed text address.
-    Buffer.of(0xe8, 0x3f, 0xff, 0xd6, 0xe8, 0x7f, 7),
+    Buffer.of(0xe8, 0x3f, 0xff, 0xd6, 0xe8, 0x7f, 8),
+    Buffer.of(0x0d, 0, 7),  // Store indirectly to the top word without pushing.
     Buffer.of(0xb2), zText(zCharacters('Channel ')),
     Buffer.of(0xe6, 0xbf, 0),
     Buffer.of(0xb2), zText(zCharacters('. Outside temperature ')),
-    Buffer.of(0xe6, 0xbf, 0),
-    Buffer.of(0xe5, 0x7f, 32, 0xe5, 0x3f, 0, 70, 0xe5, 0x7f, 46, 0xe5, 0x7f, 13, 0xba),
+    Buffer.of(0x2d, 17, 0, 0xe6, 0xbf, 17),  // Move the popped value into a global.
+    Buffer.of(0xe5, 0x7f, 32, 0x0d, 18, 70, 0xe5, 0xbf, 18,
+      0xe5, 0x7f, 46, 0xe5, 0x7f, 13, 0xba),
   ]).copy(story, entry);
   zText([1, 0, 0, ...zCharacters('A signal arrives @ 00:00.')]).copy(story, textAddress);
   zText(zCharacters('The relay clicks.')).copy(story, abbreviationAddress);

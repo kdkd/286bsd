@@ -5869,9 +5869,12 @@ async function checkZRunStack(serial) {
   }
   const invalid = Buffer.from(original);
   invalid.writeUInt16BE(invalid.readUInt16BE(14) - 1, 12);
+  const local = Buffer.from(original);
+  Buffer.of(0x0d, 1, 7).copy(local, entry);
   const path = join(scratch, 'fixture.z3');
   for (const [name, contents] of [
-    ['signals.z3', original], ['under.z3', underflow], ['over.z3', overflow], ['global.z3', invalid],
+    ['signals.z3', original], ['under.z3', underflow], ['over.z3', overflow],
+    ['global.z3', invalid], ['local.z3', local],
   ]) {
     writeFileSync(path, contents);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
@@ -5881,9 +5884,11 @@ async function checkZRunStack(serial) {
       await expect(prompt);
       await command('srcmount', 'Mounted read-only /usr/src overlay');
       await command('cc -o /spool/zrun /usr/src/ports/games/zrun.c', 'cc: wrote /spool/zrun');
+      const checksum = await command('cksum /spool/signals.z3', ' /spool/signals.z3');
       await command('/spool/zrun /spool/signals.z3', storySignal);
       await command('echo $?', '\r\n0\r\n');
-      for (const name of ['under.z3', 'over.z3', 'global.z3']) {
+      assert.equal(await command('cksum /spool/signals.z3', ' /spool/signals.z3'), checksum);
+      for (const name of ['under.z3', 'over.z3', 'global.z3', 'local.z3']) {
         await command('/spool/zrun /spool/' + name, 'zrun: incomplete or invalid story data');
         await command('echo $?', '\r\n1\r\n');
       }
@@ -5891,7 +5896,7 @@ async function checkZRunStack(serial) {
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: zrun reads initialized global and stack operands and catches malformed operands and stack limits.');
+  console.log('Passed: zrun reads and writes globals and stack operands in memory, leaves the file intact, and rejects invalid variables.');
 }
 
 async function checkNativeInstall(serial) {
