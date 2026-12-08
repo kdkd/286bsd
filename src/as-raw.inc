@@ -11,11 +11,11 @@ asm_raw_prepare:
     mov si, U(asm_raw_symbols)
     mov cx, [U(asm_symbol_end)]
     sub cx, si
-    cmp cx, ASM_SYMBOL_COUNT*ASM_SYMBOL_BYTES
+    cmp cx, ASM_SYMBOL_SPACE
     ja .stage
     mov di, U(asm_symbols)
     mov [U(asm_symbol_table)], di
-    mov word [U(asm_symbol_limit)], U(asm_symbols)+ASM_SYMBOL_COUNT*ASM_SYMBOL_BYTES
+    mov word [U(asm_symbol_limit)], U(asm_symbols)+ASM_SYMBOL_SPACE
     rep movsb
     mov [U(asm_symbol_end)], di
     jmp .ready

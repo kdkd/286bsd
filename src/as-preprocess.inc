@@ -718,9 +718,9 @@ asm_pp_value:
     je .missing
     call asm_symbol
     jc .restore
-    test byte [di], ASM_SYMBOL_ABSOLUTE
+    test byte [di+ASM_SYMBOL_TAG], ASM_SYMBOL_ABSOLUTE
     je .missing
-    mov ax, [di+ASM_NAME_BYTES]
+    mov ax, [di+ASM_SYMBOL_VALUE]
     jmp .found
 .macro:
     cmp byte [di+ASM_PP_HAS_NUMBER], 0
@@ -769,7 +769,12 @@ asm_pp_name:
     jc .end
 .append:
     cmp di, U(asm_pp_ident)+ASM_NAME_BYTES-1
+    jb .copy
+    cmp byte [U(asm_equ_expr)], 0
+    je asm_invalid
+    cmp di, U(asm_pp_ident)+ASM_SYMBOL_NAME_BYTES-1
     jae asm_invalid
+.copy:
     movsb
     jmp .scan
 .end:
@@ -836,6 +841,6 @@ asm_pp_count db 0
 asm_pp_expr_depth db 0
 asm_equ_expr db 0
 asm_pp_levels times ASM_PP_DEPTH+1 db 0
-asm_pp_ident times ASM_NAME_BYTES db 0
+asm_pp_ident times ASM_SYMBOL_NAME_BYTES db 0
 asm_pp_saved_count db 0
 asm_pp_saved equ asm_repeat_frames-ASM_PP_MACROS*ASM_PP_BYTES

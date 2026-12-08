@@ -354,7 +354,7 @@ shell_workspace
     %if SHELL_OPERAND_LEVELS*SHELL_OPERAND_BYTES > root_buffer_bytes
         %error Shell pattern scratch exceeds the root read buffer
     %endif
-    %if U(asm_symbols) < U(root_buffer_a)+512 || U(asm_symbols)+ASM_SYMBOL_COUNT*ASM_SYMBOL_BYTES > U(root_buffer_a)+root_buffer_bytes
+    %if U(asm_symbols) < U(root_buffer_a)+512 || U(asm_symbols)+ASM_SYMBOL_SPACE > U(root_buffer_a)+root_buffer_bytes
         %error Assembler symbols overlap the disk stream or exceed the root read buffer
     %endif
     %if shell_payload_end-rootfs_files > SYSTEM_PATH_MASK+1

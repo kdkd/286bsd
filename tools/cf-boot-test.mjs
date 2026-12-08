@@ -2688,12 +2688,23 @@ async function checkRawAssemblerSymbols(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'raw-symbols.s');
   const output = join(scratch, 'raw-symbols.bin');
-  const prefix = ['base equ 0x100', 'org base', 'value equ 0xbeef', 'entry:', 'jmp tail'];
-  const labels = Array.from({ length: 220 }, (_, index) => 'label' + index + ': db ' + index);
-  const suffix = ['tail:', 'dw label219, value, tail', 'ret'];
+  const routine = 'entry_point_for_machine';
+  const tail = 'final_instruction_after_data';
+  const origin = 'starting_address_of_the_program';
+  const value = 'long_signature_for_the_program';
+  const next = value + '2';
+  const count = 'repeat_count_for_the_program';
+  const prefix = [
+    origin + ' equ 0x100', 'org ' + origin, value + ' equ 0xbeef',
+    next + ' equ ' + value + ' + 1', count + ' equ 3',
+    routine + ':', 'jmp short ' + routine + '.success', 'db 1',
+    '.success:', 'jmp ' + tail,
+  ];
+  const labels = Array.from({ length: 320 }, (_, index) => 's' + index + ': db ' + (index & 255));
+  const suffix = [tail + ':', 'dw s319, ' + value, 'dw ' + next + ', ' + tail, 'ret'];
   const variants = [
     ['symbols-small', [...prefix, ...labels, ...suffix]],
-    ['symbols-stage', [...prefix, ...labels, 'times 768 db 0x91', ...suffix]],
+    ['symbols-stage', [...prefix, ...labels, 'times ' + count + ' db 0x91', 'times 768 db 0x91', ...suffix]],
   ];
   const references = new Map();
   for (const [name, lines] of variants) {
@@ -2703,7 +2714,11 @@ async function checkRawAssemblerSymbols(serial) {
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name + '.s', source]);
   }
   for (const [name, lines] of [
-    ['symbols-overflow', [...prefix, ...labels, 'extra:', ...suffix]],
+    ['symbols-overflow', [
+      ...Array.from({ length: 119 }, (_, index) => 'f'.repeat(27) + String(index).padStart(4, '0') + ':'),
+      'ret',
+    ]],
+    ['symbols-name-limit', ['f'.repeat(32) + ':', 'ret']],
     ['symbols-undefined', [...variants[1][1], 'dw unknown']],
   ]) {
     writeFileSync(source, lines.join('\n') + '\n');
@@ -2716,6 +2731,7 @@ async function checkRawAssemblerSymbols(serial) {
         'as: wrote /spool/' + name + '.bin');
     }
     await command('as -b -o /spool/symbols-stage.bin /spool/symbols-overflow.s', 'invalid instruction');
+    await command('as -b -o /spool/symbols-stage.bin /spool/symbols-name-limit.s', 'invalid instruction');
     await command('as -b -o /spool/symbols-stage.bin /spool/symbols-undefined.s', 'invalid instruction');
   });
   for (const [name, reference] of references) {
@@ -2724,7 +2740,7 @@ async function checkRawAssemblerSymbols(serial) {
     assert.deepEqual(readFileSync(exported), reference);
   }
   writeFileSync(disk, clean);
-  console.log('Passed: 224 raw assembler symbols match NASM in memory and with staged output, and failure preserves the target.');
+  console.log('Passed: over 320 packed raw assembler symbols with names up to 31 bytes match NASM, and failures preserve the target.');
 }
 
 async function checkDosAssembler(serial) {
@@ -2804,7 +2820,8 @@ async function checkAssemblerIncludes(serial) {
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'oversize.bin', binary]);
   writeFileSync(source, 'incbin "/spool/oversize.bin"\n');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-incbin.s', source]);
-  writeFileSync(source, labels.concat('one:', 'two:', 'three:', 'four:', 'ret', '').join('\n'));
+  const longLabels = Array.from({ length: 85 }, (_, index) => 'cap_label_' + String(index).padStart(5, '0') + ':');
+  writeFileSync(source, longLabels.concat('ret', '').join('\n'));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'many-labels.s', source]);
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
@@ -3250,7 +3267,7 @@ async function checkAssemblerLocalLabels(serial) {
     ['scope.inc', '.loop: dw .done\n.done: jnz .loop\n.count equ $ - .loop\n'],
     ['scope-dup.s', 'first:\n.loop: ret\n.loop: ret\n'],
     ['scope-missing.s', 'first:\n.done: ret\nsecond: jmp short .done\n'],
-    ['scope-long.s', 'abcdefghijklmn:\n.xx: ret\n'],
+    ['scope-long.s', 'a'.repeat(30) + ':\n.x: ret\n'],
   ];
   for (const [name, contents] of sources) {
     const path = join(scratch, name);

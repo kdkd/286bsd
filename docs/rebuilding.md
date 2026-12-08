@@ -113,8 +113,9 @@ kernel checks the boot header before reading a source file in that area.
 
 `as -o demo demo.s` builds a worker executable. On disk-loaded builds it
 reads source files a block at a time and accepts 3,072 bytes of code,
-84 labels, and `db` or
-`dw` lists. It supports byte and word registers in `mov`, `add`, `sub`,
+`db` or `dw` lists, and a 1,512-byte symbol table. Each symbol uses
+three bytes plus the length of its name. It supports byte and word
+registers in `mov`, `add`, `sub`,
 `cmp`, and `xor`, along with `loop` and `int`. Register operands can be
 paired with memory addresses such as `[0x1000]`, `[bp-2]`, and
 `[bx+si+16]`. The register selects byte or word access.
@@ -135,7 +136,7 @@ symbols. Use a previously defined constant in
 Labels may share a line with an instruction. A label such as `.loop`
 belongs to the last nonlocal label, so routines can reuse local names.
 Use `routine.loop` to refer to it from another routine. Qualified symbol
-names fit in 15 characters, including the period.
+names fit in 31 characters, including the period.
 `db` also accepts quoted bytes. Use `SIZE equ $ - LABEL` to get the length
 of data starting at a label. Build and run the supplied example.
 
@@ -146,10 +147,11 @@ as -o /spool/asmhello /usr/src/ports/hello.s
 ```
 
 Use `as -b -o FILE SOURCE` to write up to 32,767 bytes of raw machine code
-to a spool file. Raw spool builds accept up to 224 labels and absolute
-symbols. Output above 4,608 bytes, or output above 512 bytes with more
-than 84 symbols, uses a spare spool extent until assembly succeeds.
-A failed assembly leaves an existing destination in place. `times N db VALUE` and
+to a spool file. Raw spool builds use a 4,032-byte symbol table.
+Output above 4,608 bytes uses a spare spool extent until assembly
+succeeds. The assembler also uses that extent when output exceeds
+512 bytes and the symbol table exceeds 1,512 bytes. A failed assembly
+preserves any existing destination. `times N db VALUE` and
 `times N dw VALUE` repeat a data value. The count accepts 16-bit arithmetic,
 numeric definitions, and constants already defined with `equ`.
 `times N - ($ - $$) db 0` pads the output to byte position `N`.

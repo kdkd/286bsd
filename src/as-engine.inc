@@ -29,11 +29,11 @@ assemble_source:
 .first_pass:
 %ifdef CF_COMMAND_OVERLAYS
     mov ax, U(asm_symbols)
-    mov dx, U(asm_symbols)+ASM_SYMBOL_COUNT*ASM_SYMBOL_BYTES
+    mov dx, U(asm_symbols)+ASM_SYMBOL_SPACE
     cmp word [U(asm_output_base)], 0
     jne .symbols_ready
     mov ax, U(asm_raw_symbols)
-    mov dx, U(asm_raw_symbols)+ASM_RAW_SYMBOL_COUNT*ASM_SYMBOL_BYTES
+    mov dx, U(asm_raw_symbols)+ASM_RAW_SYMBOL_SPACE
 .symbols_ready:
     mov [U(asm_symbol_table)], ax
     mov [U(asm_symbol_limit)], dx

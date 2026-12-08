@@ -14,7 +14,11 @@ asm_label:
     inc bx
     mov ax, bx
     sub ax, si
+%ifdef CF_COMMAND_OVERLAYS
+    cmp ax, ASM_SYMBOL_NAME_BYTES-1
+%else
     cmp ax, ASM_NAME_BYTES-1
+%endif
     jbe .check
     jmp asm_invalid
 .name:
@@ -23,15 +27,29 @@ asm_label:
     call asm_find_symbol
     jnc asm_invalid
 %ifdef CF_COMMAND_OVERLAYS
-    cmp di, [U(asm_symbol_limit)]
+    sub bx, si
+    lea ax, [bx+di+ASM_SYMBOL_NAME]
+    cmp ax, [U(asm_symbol_limit)]
+    ja asm_invalid
+    mov [U(asm_symbol_end)], ax
+    mov ax, [U(asm_cursor)]
+    mov [di+ASM_SYMBOL_VALUE], ax
+    mov [di+ASM_SYMBOL_TAG], bl
+    push di
+    push cx
+    add di, ASM_SYMBOL_NAME
+    mov cx, bx
+    rep movsb
+    pop cx
+    pop di
 %else
     cmp di, U(asm_symbols)+ASM_SYMBOL_COUNT*ASM_SYMBOL_BYTES
-%endif
     jae asm_invalid
     mov ax, [U(asm_cursor)]
-    mov [di+ASM_NAME_BYTES], ax
+    mov [di+ASM_SYMBOL_VALUE], ax
     add word [U(asm_symbol_end)], ASM_SYMBOL_BYTES
     call copy_string
+%endif
 .valid:
     clc
     ret
@@ -54,24 +72,30 @@ asm_find_symbol:
     cmp di, [U(asm_symbol_end)]
     je asm_invalid
 %ifdef CF_COMMAND_OVERLAYS
-    ; A name starts with ASCII. Its high bit marks an absolute EQU value.
-    mov al, [di]
+    ; The tag stores the name length and marks absolute EQU values.
+    xor ax, ax
+    mov al, [di+ASM_SYMBOL_TAG]
     and al, 0xff ^ ASM_SYMBOL_ABSOLUTE
-    cmp al, [si]
-    jne .advance
+    push cx
     push si
     push di
-    inc si
-    inc di
-    call same
+    mov cx, ax
+    add di, ASM_SYMBOL_NAME
+    repe cmpsb
+    jne .compared
+    cmp byte [si], 0
+.compared:
     pop di
     pop si
+    pop cx
+    je .found
+    add di, ax
+    add di, ASM_SYMBOL_NAME
 %else
     call same
-%endif
     je .found
-.advance:
     add di, ASM_SYMBOL_BYTES
+%endif
     jmp .next
 .found:
     clc
@@ -95,7 +119,7 @@ asm_branch:
     je .emit
     call asm_symbol
     jc asm_invalid
-    mov ax, [di+ASM_NAME_BYTES]
+    mov ax, [di+ASM_SYMBOL_VALUE]
     sub ax, [U(asm_cursor)]
     sub ax, 2
 .emit:

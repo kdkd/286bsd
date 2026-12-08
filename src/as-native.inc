@@ -5,7 +5,7 @@
 asm_program_output equ cc_source+EXEC_HEADER
 asm_source_buffer equ asm_program_output+ASM_RAW_BYTES
 asm_raw_symbols equ asm_program_output+512
-%if asm_raw_symbols+ASM_RAW_SYMBOL_COUNT*ASM_SYMBOL_BYTES > asm_source_buffer
+%if asm_raw_symbols+ASM_RAW_SYMBOL_SPACE > asm_source_buffer
     %error Raw assembler symbols overlap its source buffer
 %endif
 
@@ -154,7 +154,7 @@ asm_qualify:
     call copy_string
     dec di
     pop si
-    mov cx, U(asm_qualified)+ASM_NAME_BYTES
+    mov cx, U(asm_qualified)+ASM_SYMBOL_NAME_BYTES
     sub cx, di
 .letter:
     lodsb
@@ -309,10 +309,8 @@ asm_native_equ:
     call asm_label
     pop ax
     jc asm_invalid
-    mov di, [U(asm_symbol_end)]
-    sub di, ASM_SYMBOL_BYTES
-    mov [di+ASM_NAME_BYTES], ax
-    or byte [di], ASM_SYMBOL_ABSOLUTE
+    mov [di+ASM_SYMBOL_VALUE], ax
+    or byte [di+ASM_SYMBOL_TAG], ASM_SYMBOL_ABSOLUTE
 .done:
     mov ax, 1
     clc
@@ -333,10 +331,10 @@ asm_equ_value:
     call skip_spaces
     call asm_symbol
     jc asm_invalid
-    test byte [di], ASM_SYMBOL_ABSOLUTE
+    test byte [di+ASM_SYMBOL_TAG], ASM_SYMBOL_ABSOLUTE
     jne asm_invalid
     mov ax, [U(asm_cursor)]
-    sub ax, [di+ASM_NAME_BYTES]
+    sub ax, [di+ASM_SYMBOL_VALUE]
     clc
     ret
 .number:
@@ -481,9 +479,9 @@ asm_native_org:
     call skip_spaces
     call asm_symbol
     jc asm_invalid
-    test byte [di], ASM_SYMBOL_ABSOLUTE
+    test byte [di+ASM_SYMBOL_TAG], ASM_SYMBOL_ABSOLUTE
     je asm_invalid
-    mov ax, [di+ASM_NAME_BYTES]
+    mov ax, [di+ASM_SYMBOL_VALUE]
 .resolved:
     cmp byte [U(asm_pass)], 2
     je .done
@@ -531,8 +529,8 @@ asm_native_value:
     pop si
     mov [si], dl
     jc asm_invalid
-    mov ax, [di+ASM_NAME_BYTES]
-    test byte [di], ASM_SYMBOL_ABSOLUTE
+    mov ax, [di+ASM_SYMBOL_VALUE]
+    test byte [di+ASM_SYMBOL_TAG], ASM_SYMBOL_ABSOLUTE
     jne .displacement
     sub ax, [U(asm_output_base)]
     add ax, [U(asm_origin)]
@@ -1358,8 +1356,8 @@ asm_native_branch:
     je asm_branch.emit
     call asm_symbol
     jc asm_invalid
-    mov ax, [di+ASM_NAME_BYTES]
-    test byte [di], ASM_SYMBOL_ABSOLUTE
+    mov ax, [di+ASM_SYMBOL_VALUE]
+    test byte [di+ASM_SYMBOL_TAG], ASM_SYMBOL_ABSOLUTE
     je .relative
     sub ax, [U(asm_origin)]
     add ax, [U(asm_output_base)]
@@ -1900,5 +1898,5 @@ asm_segment_names dw 'es','cs','ss','ds'
 asm_origin dw 0
 asm_origin_seen db 0
 asm_raw db 0
-asm_scope times ASM_NAME_BYTES db 0
-asm_qualified times ASM_NAME_BYTES db 0
+asm_scope times ASM_SYMBOL_NAME_BYTES db 0
+asm_qualified times ASM_SYMBOL_NAME_BYTES db 0
