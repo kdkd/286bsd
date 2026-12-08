@@ -783,6 +783,38 @@ login_history_close:
     ret
 
 proc_last:
+%ifdef CF_COMMAND_OVERLAYS
+    mov si, [bp+F_BX]           ; Zero is the newest row.
+    xor ax, ax
+    cmp si, [login_used]
+    jae .return
+    mov di, [bp+F_DX]
+    cmp di, USER_BYTES-LOGIN_HISTORY_BYTES
+    ja syscall.invalid
+    mov es, [user_alias+bx]
+    inc si
+    shl si, 3
+    neg si
+    add si, [login_head]
+    jns .slot
+    add si, LOGIN_HISTORY_BYTES*LOGIN_HISTORY_COUNT
+.slot:
+    mov ax, LOGIN_HISTORY_CLOSED
+    cmp word [ss:LOGIN_HISTORY_OFFSET+si+6], -1
+    jne .copy
+    dec ax
+    mov bx, [ss:LOGIN_HISTORY_OFFSET+si+2]
+    lea cx, [si+1]
+    cmp cx, [login_current+bx]
+    jne .copy
+    dec ax
+.copy:
+    add si, LOGIN_HISTORY_OFFSET
+    mov cx, LOGIN_HISTORY_BYTES/2
+    ss rep movsw
+.return:
+    jmp sys_return
+%else
     call get_tty
     mov si, last_header
     call tty_puts
@@ -817,19 +849,7 @@ proc_last:
     mov si, kernel_newline
     jmp .print
 .online:
-%ifdef CF_COMMAND_OVERLAYS
-    mov si, [ss:LOGIN_HISTORY_OFFSET+di+2]
-    mov ax, di
-    inc ax
-    cmp ax, [login_current+si]
-    jne .previous_boot
-%endif
     mov si, last_online
-%ifdef CF_COMMAND_OVERLAYS
-    jmp .print
-.previous_boot:
-    mov si, last_previous_boot
-%endif
 .print:
     call tty_puts
     loop .next
@@ -840,6 +860,4 @@ proc_last:
 last_header db "USER    TTY     LOGIN - LOGOUT (seconds since boot)",13,10,0
 last_separator db " - ",0
 last_online db "still logged in",13,10,0
-%ifdef CF_COMMAND_OVERLAYS
-last_previous_boot db "previous boot",13,10,0
 %endif

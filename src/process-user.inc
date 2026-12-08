@@ -41,6 +41,7 @@ cmd_users:
     sys SYS_USERS
     ret
 
+%ifndef CF_COMMAND_OVERLAYS
 cmd_last:
     cmp byte [si], 0
     jne .usage
@@ -52,6 +53,7 @@ cmd_last:
     ret
 
 last_usage db "usage: last",13,10,0
+%endif
 %ifdef CF_COMMAND_OVERLAYS
 w_usage db "usage: w [-h] [USER]",13,10,0
 %else

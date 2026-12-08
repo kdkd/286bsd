@@ -32,8 +32,10 @@ shell_editor_overlay:
 %include "browse.inc"
 %include "desk.inc"
 %define cmd_who overlay_who
+%define cmd_last overlay_last
 %include "who.inc"
 %undef cmd_who
+%undef cmd_last
 %undef cmd_ed
 %undef cmd_edit
 %undef cmd_vi
@@ -240,7 +242,6 @@ pager_data
 %undef cmd_ls
 %define cmd_w overlay_w
 %define cmd_users overlay_users
-%define cmd_last overlay_last
 %define cmd_vmstat overlay_vmstat
 %define cmd_meminfo overlay_meminfo
 %define cmd_id overlay_id
@@ -249,7 +250,6 @@ pager_data
 %include "process-user.inc"
 %undef cmd_w
 %undef cmd_users
-%undef cmd_last
 %undef cmd_vmstat
 %undef cmd_meminfo
 %undef cmd_id

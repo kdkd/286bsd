@@ -1,4 +1,4 @@
-%define BSD_RELEASE "4.86"
+%define BSD_RELEASE "4.87"
 %define BSD_MACHINE "i286"
 
 %define SYS_WRITE  0
@@ -589,6 +589,9 @@
 %define DHCP_WIRE (68 << 8)
 %define LOGIN_HISTORY_COUNT 12
 %define LOGIN_HISTORY_BYTES 8
+%define LOGIN_HISTORY_ACTIVE 1
+%define LOGIN_HISTORY_REBOOTED 2
+%define LOGIN_HISTORY_CLOSED 3
 %ifdef CF_ROOT
     %define BOOT_MESSAGE_COUNT 13
 %else

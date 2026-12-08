@@ -73,6 +73,11 @@ async function checkWhoStamp(serial) {
     await command('echo $?', '\r\n0\r\n');
     await command('w -h unknown', 'usage: w [-h] [USER]');
     await command('echo $?', '\r\n1\r\n');
+    await command('last -n 1', 'root\tttyv0\t0 - still logged in');
+    const empty = await command('last -n 0', 'LOGIN - LOGOUT');
+    assert.doesNotMatch(empty, /\ttty/);
+    await command('last -n 65536', 'usage: last [-n NUMBER]');
+    await command('echo $?', '\r\n1\r\n');
   });
   console.log('Passed: who displays the saved UTC login time after the console changes the RTC.');
 }
@@ -6391,6 +6396,8 @@ try {
         [2, 3, 4, 5, 6, 7, 8, 9]);
       const history = await command('last', 'root\tttyv0\t0 - still logged in');
       assert.equal([...history.matchAll(/root\tttyv0\t0 - previous boot/g)].length, 2, history);
+      const limited = await command('last -n 2', 'root\tttyv0\t0 - still logged in');
+      assert.equal([...limited.matchAll(/root\tttyv0\t0 - previous boot/g)].length, 1, limited);
     });
     const saved = readFileSync(disk);
     const start = saved.readUInt32LE(454);

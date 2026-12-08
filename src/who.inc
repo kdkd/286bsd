@@ -58,18 +58,8 @@ cmd_who:
     mov [U(who_date)], cx
     mov [U(who_time)], dx
     mov [U(who_uptime)], si
-    push di
-    mov bx, ax
-    shl bx, 3
-    mov si, [U(account_table)+bx]
-    call print
-    mov al, 9
-    call print_char
-    pop ax
-    shr ax, 1
-    call print_tty_name
-    mov al, 9
-    call print_char
+    mov dx, di
+    call who_print_terminal
     call who_print_stamp
 .next:
     pop di
@@ -91,6 +81,21 @@ who_since db "s after boot",13,10,0
 who_date dw 0
 who_time dw 0
 who_uptime dw 0
+
+; AX is the account index, DX the byte offset in the terminal table.
+who_print_terminal:
+    push dx
+    shl ax, 3
+    mov bx, ax
+    mov si, [U(account_table)+bx]
+    call print
+    mov al, 9
+    call print_char
+    pop ax
+    shr ax, 1
+    call print_tty_name
+    mov al, 9
+    jmp print_char
 
 who_print_stamp:
     mov ax, [U(who_date)]
@@ -137,3 +142,69 @@ who_pair:
 .number:
     pop ax
     jmp print_number
+
+cmd_last:
+    mov cx, LOGIN_HISTORY_COUNT
+    cmp byte [si], 0
+    je .print
+    cmp word [si], '-n'
+    jne .usage
+    cmp byte [si+2], ' '
+    ja .usage
+    add si, 2
+    call asm_number
+    jc .usage
+    push ax
+    call skip_spaces
+    pop cx
+    cmp byte [si], 0
+    jne .usage
+.print:
+    push cx
+    say last_header
+    pop cx
+    xor di, di
+.next:
+    cmp di, cx
+    jae .done
+    mov bx, di
+    mov dx, U(last_record)
+    sys SYS_LAST
+    test ax, ax
+    jle .done
+    push cx
+    push ax
+    mov ax, [U(last_record)]
+    mov dx, [U(last_record)+2]
+    call who_print_terminal
+    mov ax, [U(last_record)+4]
+    call print_number
+    say last_separator
+    pop ax
+    mov si, U(last_online)
+    cmp ax, LOGIN_HISTORY_ACTIVE
+    je .finish
+    mov si, U(last_previous_boot)
+    cmp ax, LOGIN_HISTORY_REBOOTED
+    je .finish
+    mov ax, [U(last_record)+6]
+    call print_number
+    mov si, U(newline)
+.finish:
+    call print
+    pop cx
+    inc di
+    jmp .next
+.done:
+    jmp ok
+.usage:
+    say last_usage
+    mov ax, 1
+    ret
+
+last_usage db "usage: last [-n NUMBER]",13,10,0
+last_header db "USER    TTY     LOGIN - LOGOUT (seconds since boot)",13,10,0
+last_separator db " - ",0
+last_online db "still logged in",13,10,0
+last_previous_boot db "previous boot",13,10,0
+last_record times LOGIN_HISTORY_BYTES db 0

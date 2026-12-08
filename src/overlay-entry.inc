@@ -26,7 +26,7 @@ overlay_command cmd_ps, CF_PAGER_OVERLAY, overlay_ps
 overlay_command cmd_swapctl, 3, overlay_swapctl
 overlay_command cmd_w, CF_PAGER_OVERLAY, overlay_w
 overlay_command cmd_users, CF_PAGER_OVERLAY, overlay_users
-overlay_command cmd_last, CF_PAGER_OVERLAY, overlay_last
+overlay_command cmd_last, 1, overlay_last
 overlay_command cmd_vmstat, CF_PAGER_OVERLAY, overlay_vmstat
 overlay_command cmd_meminfo, CF_PAGER_OVERLAY, overlay_meminfo
 overlay_command cmd_id, CF_PAGER_OVERLAY, overlay_id
