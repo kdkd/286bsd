@@ -312,12 +312,14 @@ cc_factor:
     call cc_has_prefix_bump
     jnz cc_call_error
 .scalar:
-%endif
+    call cc_emit_local_load
+%else
     push ax
     mov ax, 0x468b             ; mov ax, [bp+disp8]
     stosw
     pop ax
     stosb
+%endif
 %ifdef CF_COMMAND_OVERLAYS
     call skip_spaces
     cmp word [si], '++'
@@ -432,6 +434,21 @@ cc_has_prefix_bump:
 .done:
     ret
 
+; Byte locals share the word-sized stack slots but promote through AL.
+cc_emit_local_load:
+    push ax
+    call cc_byte_symbol
+    mov ax, 0x468b             ; mov ax, [bp+disp8]
+    jz .load
+    mov ax, 0xe430             ; xor ah, ah
+    stosw
+    mov ax, 0x468a             ; mov al, [bp+disp8]
+.load:
+    stosw
+    pop ax
+    stosb
+    ret
+
 ; Leave the incremented or decremented scalar in AX and store it back.
 cc_prefix_bump:
     call cc_room
@@ -447,18 +464,15 @@ cc_prefix_bump:
     jc .bad
     call cc_lookup
     jc .global
-    mov dx, ax
-    mov ax, 0x468b             ; mov ax, [bp+disp8]
-    stosw
-    mov al, dl
-    stosb
+    mov bx, ax
+    call cc_emit_local_load
     pop ax
     stosb
     call cc_word_symbol
     jz .save_local
     stosb
 .save_local:
-    mov ax, dx
+    mov ax, bx
     jmp cc_store_local
 .global:
     call cc_find_global
@@ -566,11 +580,15 @@ cc_sizeof_value:
 .local:
     call skip_spaces
     cmp byte [si], '['
-    jne .word
+    jne .local_size
     call cc_pointer_symbol
     jz cc_call_error
     call cc_word_symbol
     jmp .index
+.local_size:
+    call cc_byte_symbol
+    jz .word
+    jmp .byte_size
 .array_value:
     call skip_spaces
     cmp byte [si], '['
@@ -615,6 +633,7 @@ cc_sizeof_value:
     cmp ARRAY_TYPE, 0
 .width:
     jnz .word
+.byte_size:
     mov ax, 1
     clc
     ret
@@ -804,6 +823,9 @@ cc_declare:
     jnc cc_declare_int_array
     call cc_register_local
     jc .done
+%ifdef CF_COMMAND_OVERLAYS
+cc_declare_scalar equ $
+%endif
     call cc_local_equals
     jc .separator
     call cc_local_value
@@ -906,6 +928,10 @@ cc_local_bump equ cc_update_local.increment
 %ifdef CF_COMMAND_OVERLAYS
     call cc_word_symbol
     jnz .word_pointer
+    call cc_byte_symbol
+    jz .emit_local
+    dec dl                      ; Byte inc or dec uses opcode FE.
+.emit_local:
 %endif
     xchg ax, dx
     stosw
@@ -941,11 +967,7 @@ cc_compound_local:
     call cc_room
     jc .done
     push ax
-    mov dx, ax
-    mov ax, 0x468b              ; mov ax, [bp+disp8]
-    stosw
-    mov al, dl
-    stosb
+    call cc_emit_local_load
     call cc_compound_rhs
     pop ax
     jc .done
@@ -1045,7 +1067,27 @@ cc_local_value:
 
 cc_store_local:
     push ax
+%ifdef CF_COMMAND_OVERLAYS
+    test al, al
+    jns .word
+    push cx
+    mov cl, al
+    neg cl
+    shr cl, 1
+    dec cl
+    call cc_byte_symbol
+    pop cx
+    jz .word
+    mov ax, 0xe430             ; Truncate the assignment's resulting value.
+    stosw
+    mov ax, 0x4688             ; mov [bp+disp8], al
+    jmp .store
+.word:
+%endif
     mov ax, 0x4689             ; mov [bp+disp8], ax
+%ifdef CF_COMMAND_OVERLAYS
+.store:
+%endif
     stosw
     pop ax
     stosb

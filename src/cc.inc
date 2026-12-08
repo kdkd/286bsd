@@ -200,6 +200,7 @@ cc_translation_unit:
     mov [U(cc_has_args)], al
     mov [U(cc_pointer_slots)], ax
     mov [U(cc_word_slots)], ax
+    mov [U(cc_byte_slots)], ax
     mov [U(cc_return_type)], al
     mov [U(cc_return_word)], al
     mov [U(cc_stack_args)], al

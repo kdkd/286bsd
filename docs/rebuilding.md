@@ -400,6 +400,8 @@ with a constant-expression subscript. The operand generates no code.
 Use `signed`, `signed int`, or `signed short` for signed word declarations.
 `auto` and `register` local declarations use the normal stack layout.
 `register` is also accepted on parameters.
+Local `char` and `unsigned char` scalars store one byte. Reads promote
+that byte to a nonnegative `int`, and `sizeof` returns one for either type.
 The compiler reports source and generated-code capacity failures
 separately. A generated-code failure includes the current source line.
 Local integer and character arrays accept brace initializers. Elements

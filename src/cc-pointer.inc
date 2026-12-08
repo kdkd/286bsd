@@ -12,6 +12,7 @@
 
 cc_slot_type cc_pointer_symbol, cc_pointer_slots
 cc_slot_type cc_word_symbol, cc_word_slots
+cc_slot_type cc_byte_symbol, cc_byte_slots
 
 cc_char_type:
     push si
@@ -37,8 +38,21 @@ cc_declare_char:
 cc_declare_next_char:
     mov bx, U(token_star)
     call cc_token
-    jc cc_declare_array
-    jmp cc_declare_pointer
+    jnc cc_declare_pointer
+    call cc_identifier
+    jc cc_call_error
+    mov bx, U(token_lbracket)
+    call cc_token
+    jnc .array
+    call cc_register_local
+    jc cc_call_error
+    mov dx, 1
+    shl dx, cl
+    or [U(cc_byte_slots)], dx
+    jmp cc_declare_scalar
+.array:
+    mov byte [U(cc_array_type)], 0
+    jmp cc_array_declared
 
 cc_declare_pointer:
     call cc_identifier
@@ -344,4 +358,5 @@ cc_write_pointee:
 
 cc_pointer_slots dw 0
 cc_word_slots dw 0
+cc_byte_slots dw 0
 cc_declare_word db 0

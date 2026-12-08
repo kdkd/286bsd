@@ -452,8 +452,27 @@ async function checkSizeof(command) {
   await command('append ' + source + ' #endif', prompt);
   await command('append ' + source + ' int main(void){return 0;}', prompt);
   await command('cc ' + source, 'unsupported syntax');
-  await command('rm ' + source, prompt);
   console.log('Passed: native sizeof folds byte counts and handles unevaluated pointer and array elements.');
+  const byteLocals = [
+    'int main(void) {',
+    'unsigned char b=255, bytes[]={6}; char ch=300; int count=0, value;',
+    'if (sizeof(b)!=1 || sizeof ch!=1 || sizeof bytes!=1 || ch!=44) return 1;',
+    'if (b++!=255 || b!=0) return 2;',
+    'if (--b!=255 || ++b!=0) return 3;',
+    'ch-=45; if (ch!=255) return 4;',
+    'value=(ch=257); if (value!=1 || ch!=1) return 5;',
+    'for (b=254; b!=0; b++) count++;',
+    'if (count!=2 || bytes[0]!=6) return 6;',
+    'return 76; }',
+  ];
+  for (const [index, line] of byteLocals.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out', prompt);
+  await command('echo $?', '\r\n76\r\n');
+  await command('rm ' + source, prompt);
+  console.log('Passed: byte locals promote when read and wrap on assignments, increments, and loop updates.');
 }
 
 async function checkArrayInitializers(command) {

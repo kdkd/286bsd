@@ -15,6 +15,7 @@
 %endif
 %define CC_ARRAY_POINTER 2
 
+%ifndef CF_COMMAND_OVERLAYS
 cc_declare_array:
     mov byte [U(cc_array_type)], 0
     call cc_identifier
@@ -23,6 +24,7 @@ cc_declare_array:
     call cc_token
     jc cc_array_error
     jmp cc_array_declared
+%endif
 
 %ifdef CF_COMMAND_OVERLAYS
 cc_declare_pointer_array:
