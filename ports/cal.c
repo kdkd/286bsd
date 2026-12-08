@@ -1,93 +1,167 @@
 #include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
+#include <sys/time.h>
+#include <unistd.h>
 
-int days(int month, int year)
+static int month_length(int month, int year)
 {
     if (month == 2) {
-        if (year % 400 == 0) return 29;
-        if (year % 4 == 0 && year % 100 != 0) return 29;
-        return 28;
+        return 28 + (!(year % 4) && (year < 1752 || year % 100 || !(year % 400)));
     }
     if (month == 4 || month == 6 || month == 9 || month == 11) return 30;
     return 31;
 }
 
-int early(int month)
+static int preceding_days(int month, int year)
 {
-    switch (month) {
-    case 1: return fputs("January", stdout);
-    case 2: return fputs("February", stdout);
-    case 3: return fputs("March", stdout);
-    case 4: return fputs("April", stdout);
-    case 5: return fputs("May", stdout);
-    }
-    return fputs("June", stdout);
+    int m, days = 0;
+    for (m = 1; m < month; m++) days += month_length(m, year);
+    return days;
 }
 
-int late(int month)
+static int first_weekday(int month, int year)
 {
-    switch (month) {
-    case 7: return fputs("July", stdout);
-    case 8: return fputs("August", stdout);
-    case 9: return fputs("September", stdout);
-    case 10: return fputs("October", stdout);
-    case 11: return fputs("November", stdout);
+    int prior = year - 1, first;
+    if (year < 1752 || (year == 1752 && month <= 9)) first = 6 + prior + prior / 4;
+    else first = 1 + prior + prior / 4 - prior / 100 + prior / 400;
+    return (first + preceding_days(month, year)) % 7;
+}
+
+static int spaces(int count)
+{
+    while (count > 0) {
+        putchar(' ');
+        count--;
     }
-    return fputs("December", stdout);
+    return 0;
+}
+
+static int numeric(int value, int width)
+{
+    if (value >= 1000) putchar('0' + value / 1000);
+    if (value >= 100) putchar('0' + value / 100 % 10);
+    if (width >= 2 || value >= 10)
+        putchar(value >= 10 ? '0' + value / 10 % 10 : ' ');
+    return putchar('0' + value % 10);
+}
+
+static int caption(int month, int year, int pad)
+{
+    char *names = "January  February March    April    May      June     July     August   SeptemberOctober  November December ";
+    int offset = (month - 1) * 9, name_length = 9, len, left, i;
+    while (names[offset + name_length - 1] == ' ') name_length--;
+    len = name_length;
+    if (year) {
+        len += 2 + (year >= 10) + (year >= 100) + (year >= 1000);
+    }
+    left = (20 - len) / 2;
+    spaces(left);
+    for (i = 0; i < name_length; i++) putchar(names[offset + i]);
+    if (year) {
+        putchar(' ');
+        numeric(year, 0);
+    }
+    if (pad) spaces(20 - left - len);
+    return 0;
+}
+
+static int week_row(int month, int year, int week, int pad)
+{
+    int start, days, first, last, cell, day, skipped;
+    start = first_weekday(month, year);
+    days = month_length(month, year);
+    skipped = year == 1752 && month == 9;
+    if (skipped) days -= 11;
+    first = week * 7 - start + 1;
+    last = days - first + 1;
+    if (last > 7 || pad) last = 7;
+    for (cell = 0; cell < last; cell++) {
+        if (cell) putchar(' ');
+        day = first + cell;
+        if (day < 1 || day > days) spaces(2);
+        else {
+            if (skipped && day >= 3) day += 11;
+            numeric(day, 2);
+        }
+    }
+    return 0;
+}
+
+static int show(int month, int year)
+{
+    int cols = 3, first, limit, col, row, weeks = 6;
+    first = 1;
+    limit = 12;
+    if (month) {
+        cols = 1;
+        first = month;
+        limit = month;
+        weeks = first_weekday(month, year) + month_length(month, year);
+        if (year == 1752 && month == 9) weeks -= 11;
+        weeks = (weeks + 6) / 7;
+    } else {
+        spaces(30);
+        numeric(year, 0);
+        puts("");
+    }
+    while (first <= limit) {
+        for (col = 0; col < cols; col++) {
+            caption(first + col, month ? year : 0, col + 1 != cols);
+            if (col + 1 != cols) spaces(2);
+        }
+        putchar('\n');
+        for (col = 0; col < cols; col++) {
+            if (col) spaces(2);
+            fputs("Su Mo Tu We Th Fr Sa", stdout);
+        }
+        putchar('\n');
+        for (row = 0; row < weeks; row++) {
+            for (col = 0; col < cols; col++) {
+                if (col) spaces(2);
+                week_row(first + col, year, row, col + 1 != cols);
+            }
+            putchar('\n');
+        }
+        first += cols;
+        if (first <= limit) putchar('\n');
+    }
+    return 0;
+}
+
+static int number(char *text, int maximum)
+{
+    int i = 0, value = 0;
+    while (text[i] >= '0' && text[i] <= '9' && i < 4) {
+        value = value * 10 + text[i] - '0';
+        i++;
+    }
+    if (text[i] || value < 1 || value > maximum) return 0;
+    return value;
 }
 
 int main(int argc, char **argv)
 {
-    int month, year, prior, weekday, day, i, ch;
-    if (argc != 3) return 1;
-    if (strlen(argv[1]) < 1 || strlen(argv[1]) > 2 || strlen(argv[2]) != 4) return 1;
-    i = 0;
-    while (i < strlen(argv[1])) {
-        ch = argv[1][i];
-        if (ch < '0' || ch > '9') return 1;
-        i = i + 1;
+    unsigned char clock[7];
+    int full = 0, option, month = 0, year, count;
+    while ((option = getopt(argc, argv, "y")) != -1) {
+        if (option == 'y') full = 1;
+        else return 2;
     }
-    i = 0;
-    while (i < 4) {
-        ch = argv[2][i];
-        if (ch < '0' || ch > '9') return 1;
-        i = i + 1;
+    count = argc - optind;
+    if (!count) {
+        if (rtcget(clock)) {
+            fputs("cal: cannot read clock\n", stderr);
+            return 1;
+        }
+        if (!full) month = clock[4];
+        year = 1900 + clock[6];
+    } else {
+        if (count > 2) return 2;
+        year = number(argv[argc-1], 9999);
+        if (!year) return 2;
+        if (count == 2) {
+            month = number(argv[optind], 12);
+            if (!month || full) return 2;
+        }
     }
-    month = atoi(argv[1]);
-    year = atoi(argv[2]);
-    if (month < 1 || month > 12 || year < 1800) return 1;
-    fputs("    ", stdout);
-    if (month < 7) early(month);
-    else late(month);
-    putchar(' ');
-    puts(argv[2]);
-    puts("Su Mo Tu We Th Fr Sa");
-
-    prior = year - 1;
-    weekday = (1 + prior + prior / 4 - prior / 100 + prior / 400) % 7;
-    i = 1;
-    while (i < month) {
-        weekday = (weekday + days(i, year)) % 7;
-        i = i + 1;
-    }
-    i = 0;
-    while (i < weekday) {
-        fputs("   ", stdout);
-        i = i + 1;
-    }
-    day = 1;
-    prior = days(month, year);
-    while (day <= prior) {
-        if (day < 10) putchar(' ');
-        else putchar('0' + day / 10);
-        putchar('0' + day % 10);
-        weekday = weekday + 1;
-        if (weekday == 7 || day == prior) {
-            putchar('\n');
-            weekday = 0;
-        } else putchar(' ');
-        day = day + 1;
-    }
-    return 0;
+    return show(month, year);
 }

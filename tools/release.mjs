@@ -11,7 +11,7 @@ const make = process.env.MAKE || 'make';
 const qemu = process.env.QEMU || 'qemu-system-i386';
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
 const extraPorts = ['arithmetic', 'awk', 'caesar', 'calendar', 'comm', 'diff', 'du', 'fortune', 'getconf', 'hd', 'morse', 'number', 'paste', 'patch', 'pax', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'uudecode', 'yes', 'zinfo', 'zrun'];
-const serverPorts = ['arithmetic', 'awk', 'caesar', 'calendar', 'cron', 'dd', 'diff', 'du', 'expr', 'fetch', 'finger', 'fortune', 'ftp', 'ftpget', 'getconf', 'hd', 'mktemp', 'morse', 'nc', 'number', 'paste', 'patch', 'printf', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'uudecode', 'whois', 'xargs', 'yes', 'zinfo', 'zrun'];
+const serverPorts = ['arithmetic', 'awk', 'caesar', 'cal', 'calendar', 'cron', 'dd', 'diff', 'du', 'expr', 'fetch', 'finger', 'fortune', 'ftp', 'ftpget', 'getconf', 'hd', 'mktemp', 'morse', 'nc', 'number', 'paste', 'patch', 'printf', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'uudecode', 'whois', 'xargs', 'yes', 'zinfo', 'zrun'];
 const longFortune = 'At midnight the operator wrote the new kernel to a spare card';
 const binaries = ['286AT.COM', '286BSD.COM', '286ATCF.COM', '286BSDCF.COM',
   '286ATVTCF.COM', '286ATCF-SPLIT.COM', '286BSDCF-SPLIT.COM', '286ATVTCF-SPLIT.COM'];

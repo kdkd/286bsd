@@ -3242,6 +3242,35 @@ async function checkRawAssembler(serial) {
   console.log('Passed: QEMU boots floppy sectors assembled in 286BSD, including a protected-mode VGA demo.');
 }
 
+async function checkCal(serial) {
+  const clean = readFileSync(disk);
+  await withGuest([...serial, '-rtc', 'base=2024-02-29T12:00:00,clock=vm'],
+    async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('srcmount', 'Mounted read-only /usr/src overlay');
+      await command('cc -o /spool/cal /usr/src/ports/cal.c', 'cc: wrote /spool/cal');
+      const current = await command('/spool/cal', '\r\n25 26 27 28 29\r\n');
+      assert.match(current, /February 2024/);
+      const year = await command('/spool/cal 2024', prompt);
+      const yearLines = year.split('\r\n').slice(1, -1);
+      assert.equal(yearLines[0].trim(), '2024');
+      const weekdays = 'Su Mo Tu We Th Fr Sa';
+      assert.equal(yearLines.filter(line => line === [weekdays, weekdays, weekdays].join('  ')).length, 4);
+      assert.match(year, /October\s+November\s+December/);
+      const thisYear = await command('/spool/cal -y', prompt);
+      assert.deepEqual(thisYear.split('\r\n').slice(1, -1), yearLines);
+      const reform = await command('/spool/cal 9 1752', '\r\n       1  2 14 15 16\r\n');
+      assert.match(reform, /September 1752/);
+      await command('/spool/cal 2 1700', '\r\n25 26 27 28 29\r\n');
+      const gregorian = await command('/spool/cal 2 1900', prompt);
+      assert.doesNotMatch(gregorian, /(?:^|[ ])29[ \r]/m);
+      await command('/spool/cal 13 2024', prompt);
+      await command('echo $?', '\r\n2\r\n');
+    });
+  writeFileSync(disk, clean);
+  console.log('Passed: cal reads the RTC, prints year columns, and renders Julian, Gregorian and September 1752 dates.');
+}
+
 async function checkCalendar(serial) {
   const clean = readFileSync(disk);
   const path = join(scratch, 'calendar');
@@ -4769,6 +4798,7 @@ try {
     await checkAssemblerWideData(serial);
     await checkAssemblerAbsolute(serial);
     await checkRawAssemblerSymbols(serial);
+    await checkCal(serial);
     await checkCalendar(serial);
     await checkDosAssembler(serial);
     await checkCfAssembler(serial);

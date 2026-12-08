@@ -10,7 +10,7 @@ then
     then
         if cc -o /spool/bin/finger /usr/src/ports/extra/finger.c && cc -DWHOIS_CLIENT=1 -o /spool/bin/whois /usr/src/ports/extra/finger.c
         then
-            cc -o /spool/bin/calendar /usr/src/ports/extra/calendar.c && make -f /usr/src/ports/games/Makefile.cf
+            cc -o /spool/bin/cal /usr/src/ports/cal.c && cc -o /spool/bin/calendar /usr/src/ports/extra/calendar.c && make -f /usr/src/ports/games/Makefile.cf
         else
             false
         fi

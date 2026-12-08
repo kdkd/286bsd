@@ -386,8 +386,12 @@ sh /usr/src/ports/install-server.sh
 
 Both installers also work on a fresh writable CF image with spool
 subdirectories. Use `export PATH=/spool/bin` to run the tools by name.
-The `cal`
-port accepts a numeric month and a four-digit Gregorian year from 1800.
+Use `cal` to print the month from the hardware clock, or `cal -y` for
+the current year. `cal YEAR` prints all twelve months in columns, and
+`cal MONTH YEAR` shows one month. It accepts years 1 through 9999 and
+uses the British calendar cutover in September 1752.
+[FreeBSD 2.2.6 cal(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.6-RELEASE&query=cal&sektion=1)
+
 `dd` copies binary data with `if=FILE`, `of=FILE`, `bs=BYTES` up to 512,
 `count=BLOCKS`, and `skip=BLOCKS` to skip input before copying. Use
 `seek=BLOCKS` to position the output and `conv=notrunc` to keep
