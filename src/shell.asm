@@ -131,6 +131,9 @@ shell_admin_overlay:
 %include "tee.inc"
 %include "stty.inc"
 %include "storage-user.inc"
+%define cmd_top overlay_top
+%include "top-user.inc"
+%undef cmd_top
 uname_data
 df_data
 %undef cmd_date
@@ -248,9 +251,6 @@ pager_data
 %include "sleep-user.inc"
 sleep_data
 %undef cmd_sleep
-%define cmd_top overlay_top
-%include "top-user.inc"
-%undef cmd_top
 %ifndef CF_NATIVE_SOCKETS
 net_client_overlay
 %endif

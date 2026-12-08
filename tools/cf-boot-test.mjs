@@ -1062,6 +1062,31 @@ async function checkRemoveOperands(command) {
   console.log('Passed: rm and rmdir handle several paths, preserve literal names, and keep errors for directories and read-only files.');
 }
 
+async function checkCompoundTest(command) {
+  const cases = [
+    ['test yes -o "" -a ""', 0],
+    ['test \\( yes -o "" \\) -a ""', 1],
+    ['[ -r /etc/fstab -a 8 -gt 7 ]', 0],
+    ['test ! \\( yes -a "" \\) -a -n ok', 0],
+    ['test ! yes -a "" -o -z ""', 0],
+    ['test ! yes -a ! ""', 1],
+    ['test ! = !', 0],
+    ['test -n -a', 0],
+    ['test ! ")"', 1],
+    ['test x -o 32768 -eq 0', 2],
+    ['test yes -a', 2],
+    ['test \\( yes -o ""', 2],
+    ['test \\( \\)', 2],
+    ['[ yes -a no', 2],
+    ['echo input | test -t 0 -o 7 -eq 7', 0],
+  ];
+  for (const [line, status] of cases) {
+    await command(line, status === 2 ? 'test: invalid expression' : prompt);
+    await command('echo $?', '\r\n' + status + '\r\n');
+  }
+  console.log('Passed: test and brackets combine predicates with precedence, grouping, and syntax checks.');
+}
+
 async function checkLoadAverages(serial) {
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
@@ -4533,6 +4558,7 @@ try {
       await expect(prompt);
       await checkFindDepth(command);
       await checkRemoveOperands(command);
+      await checkCompoundTest(command);
     });
     await checkLoadAverages(serial);
     await checkShellArithmetic(serial);
@@ -5664,6 +5690,7 @@ try {
         await command('man 1 sh', 'Command could not be loaded from CF');
         await command('test -f /etc/passwd', 'Command could not be loaded from CF');
         await command('man 1 sh | head -n 1', 'SH(1)  286BSD General Commands');
+        await command('top -b', 'PID USERNAME STATE');
         await command('echo abc | rev', '\r\ncba\r\n');
       });
       bytes[offset] ^= 1;

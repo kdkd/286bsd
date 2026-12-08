@@ -1,4 +1,4 @@
-%define TEST_WORDS 6
+%define TEST_WORDS 20
 
 overlay_bracket:
     mov al, 1
@@ -15,13 +15,13 @@ test_parse:
     cmp byte [si], 0
     je .evaluate
     cmp bp, TEST_WORDS
-    jae test_invalid
+    jae test_bad_syntax
     mov [bx], si
     mov di, si
     xor dx, dx
 .byte:
     call shell_arg_byte
-    jc test_invalid
+    jc test_bad_syntax
     jz .end_word
     stosb
     jmp .byte
@@ -33,33 +33,30 @@ test_parse:
     jmp .word
 .evaluate:
     cmp byte [U(test_bracket)], 0
-    je .unary
+    je .expression
     test bp, bp
-    jz test_invalid
+    jz test_bad_syntax
     mov si, [bx-2]
     cmp word [si], ']'
-    jne test_invalid
-    dec bp
-.unary:
-    mov bx, U(test_arguments)
-.not:
-    test bp, bp
+    jne test_bad_syntax
+    sub bx, 2
+.expression:
+    mov bp, U(test_arguments)
+    cmp bx, bp
     jz test_no
-    mov si, [bx]
-    cmp bp, 1
+    mov si, [ds:bp]
+    cmp bx, U(test_arguments)+2
     je test_nonempty
-    cmp word [si], '!'
-    jne .operands
-    xor byte [U(test_negate)], 1
-    dec bp
-    add bx, 2
-    jmp .not
-.operands:
-    cmp bp, 2
-    je test_unary
-    cmp bp, 3
-    jne test_invalid
-    jmp test_binary
+    mov [U(test_end)], bx
+    mov word [U(test_depth)], 0
+    call test_or
+    cmp ax, 2
+    je test_bad_syntax
+    cmp bp, [U(test_end)]
+    jne test_bad_syntax
+    ret
+
+%include "test-expression.inc"
 
 test_unary:
     cmp byte [si], '-'
@@ -244,8 +241,9 @@ test_no:
 test_result:
     xor al, [U(test_negate)]
     ret
-test_invalid:
+test_bad_syntax:
     say test_usage
+test_invalid:
     mov ax, 2
     ret
 
@@ -254,4 +252,7 @@ test_relations db 6, 4, 3, 1, 5, 2
 test_usage db "test: invalid expression",13,10,0
 test_bracket db 0
 test_negate db 0
+test_end dw 0
+test_depth db 0
+test_groups db 0
 test_arguments times TEST_WORDS dw 0

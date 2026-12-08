@@ -102,7 +102,7 @@ overlay_command cmd_rmdir, 2, overlay_rmdir
 overlay_command cmd_cp, CF_BUILD_OVERLAY, overlay_cp
 overlay_command cmd_mv, CF_BUILD_OVERLAY, overlay_mv
 overlay_command cmd_touch, CF_PAGER_OVERLAY, overlay_touch
-overlay_command cmd_top, CF_PAGER_OVERLAY, overlay_top
+overlay_command cmd_top, 3, overlay_top
 overlay_command cmd_sleep, CF_PAGER_OVERLAY, overlay_sleep
 overlay_command make_expand_recipe, CF_BUILD_OVERLAY, overlay_make_recipe
 overlay_command make_next_dependency, CF_BUILD_OVERLAY, overlay_make_next_dependency

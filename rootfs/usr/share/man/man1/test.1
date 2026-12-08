@@ -20,5 +20,9 @@ DESCRIPTION
      Use FILE1 -nt FILE2 or FILE1 -ot FILE2 to test whether a path is
      newer or older. Both paths must have a recorded modification time.
 
+     Use expression -a expression for AND and -o for OR. Negation with
+     ! binds first, followed by -a and then -o. Quote or escape
+     parentheses to group expressions. Both sides must be valid.
+
      Quote operands containing spaces. Leave a space before the closing
      bracket. Exit status is 0 for true, 1 for false and 2 for syntax errors.
