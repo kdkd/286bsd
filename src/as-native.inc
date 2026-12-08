@@ -1859,15 +1859,20 @@ asm_io_width:
 ; REP prefixes apply to string operations. F2 repeats comparisons only.
 asm_native_fixed:
     xor dx, dx
+    call .segment
     mov bx, U(asm_repeat_opcodes)
     call asm_fixed_opcode
     jc .string
     mov dl, al
     call skip_spaces
+    test dh, dh
+    jnz .string
+    call .segment
 .string:
     mov bx, U(asm_string_opcodes)
     call asm_fixed_opcode
     jc .no_string
+    mov [U(asm_segment_override)], dh
     test dl, dl
     jz asm_native_single
     cmp dl, 0xf2
@@ -1883,13 +1888,45 @@ asm_native_fixed:
     mov al, dl
     jmp asm_word
 .no_string:
-    test dl, dl
+    test dx, dx
     jnz asm_invalid
     mov bx, U(asm_fixed_opcodes)
     call asm_fixed_opcode
     jnc asm_native_single
+    mov bx, U(asm_decimal_opcodes)
+    call asm_fixed_opcode
+    jnc asm_native_decimal
     xor ax, ax
     ret
+.segment:
+    mov bx, U(asm_string_segments)
+    call asm_fixed_opcode
+    jc .no_segment
+    mov dh, al
+    call skip_spaces
+.no_segment:
+    ret
+
+asm_native_decimal:
+    push ax
+    call skip_spaces
+    mov ax, 10
+    cmp byte [si], 0
+    je .emit
+    call asm_native_value
+    jc .invalid
+    test ah, ah
+    jnz .invalid
+    call asm_end_line
+    jc .invalid
+.emit:
+    pop dx
+    mov ah, al
+    mov al, dl
+    jmp asm_word
+.invalid:
+    pop ax
+    jmp asm_invalid
 
 ; Each mnemonic is followed by its opcode. Leave SI intact on a miss.
 asm_fixed_opcode:
@@ -2051,6 +2088,10 @@ asm_immediate_size db 0
 asm_repeat_opcodes:
     db "rep",0,0xf3, "repe",0,0xf3, "repz",0,0xf3
     db "repne",0,0xf2, "repnz",0,0xf2, 0
+asm_string_segments:
+    db "es",0,0x26, "cs",0,0x2e, "ss",0,0x36, "ds",0,0x3e, 0
+asm_decimal_opcodes:
+    db "aam",0,0xd4, "aad",0,0xd5, 0
 asm_string_opcodes:
     db "movsb",0,0xa4, "movsw",0,0xa5, "cmpsb",0,0xa6, "cmpsw",0,0xa7
     db "stosb",0,0xaa, "stosw",0,0xab, "lodsb",0,0xac, "lodsw",0,0xad

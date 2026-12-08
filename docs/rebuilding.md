@@ -186,8 +186,10 @@ Use `imul ax, 7` to multiply a word register by a signed immediate, or
 `imul dx, [bp - 2], byte -3` to multiply a separate source. The assembler
 emits a word immediate unless you request `byte`.
 String instructions accept repeat prefixes, such as `rep movsb` and
-`repne scasb`. The assembler also accepts `cbw`, `cwd`, `pusha`, `popa`,
-`pushf`, `popf`, `cld`, `std`, and `iret`.
+`repne scasb`, and segment overrides, such as `ss rep movsw` and
+`es lodsb`. The assembler also accepts `cbw`, `cwd`, `pusha`, `popa`,
+`pushf`, `popf`, `cld`, `std`, and `iret`. The decimal adjust
+instructions `aam` and `aad` default to base 10 and accept a byte operand.
 Use `lea` with a word register and a bracketed address. `test` accepts
 registers, memory, and immediate masks, with a size on memory when paired
 with an immediate, as in `test byte [si], 128`.

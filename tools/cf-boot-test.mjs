@@ -2779,19 +2779,23 @@ async function checkWideAssembler(serial) {
   }
   writeFileSync(source, [
     'cpu 286', 'org ' + origin, 'mov si, input', 'mov di, output', 'mov cx, 3',
-    'cld', 'rep movsb', 'mov al, 33', 'mov di, output', 'mov cx, 3',
-    'repne scasb', 'jne failed', 'mov ax, [output]', 'cmp ax, 0x6261',
-    'jne failed', 'mov ax, 42', 'ret', 'failed:', 'mov ax, 1', 'ret',
+    'cld', 'ds rep movsb', 'mov al, 33', 'mov di, output', 'mov cx, 3',
+    'repne es scasb', 'jne failed', 'mov ax, [output]', 'cmp ax, 0x6261', 'jne failed',
+    'mov ax, 42', 'aam', 'cmp ax, 0x0402', 'jne failed', 'aad', 'cmp ax, strict word 42', 'jne failed',
+    'aam 16', 'cmp ax, 0x020a', 'jne failed', 'aad 16', 'ret', 'failed:', 'mov ax, 1', 'ret',
     'input:', 'db "ab!"', 'output:', 'db 0, 0, 0',
     'std', 'repe cmpsw', 'repz cmpsb', 'repnz scasw', 'rep movsw', 'rep stosb',
     'rep stosw', 'rep lodsb', 'rep lodsw', 'rep insb', 'rep insw', 'rep outsb', 'rep outsw',
+    'es lodsb', 'cs rep movsb', 'ss movsw', 'aam 255', 'aad 0',
     'cbw', 'cwd', 'wait', 'pushf', 'popf', 'sahf', 'lahf', 'pusha', 'popa',
     'iret', 'clc', 'stc', 'cmc', 'hlt', '',
   ].join('\n'));
   execFileSync('nasm', ['-f', 'bin', '-o', expected, source]);
   const stringOps = readFileSync(expected);
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'string-ops.s', source]);
-  for (const [index, line] of ['rep nop', 'repne movsb', 'repz lodsb ax', 'repne'].entries()) {
+  const badStringOps = ['rep nop', 'repne movsb', 'repz lodsb ax', 'repne',
+    'cs cs movsw', 'ds repne movsb', 'ss nop', 'aam 256', 'aad 16, 10'];
+  for (const [index, line] of badStringOps.entries()) {
     writeFileSync(source, line + '\nret\n');
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-string-' + index + '.s', source]);
   }
@@ -2867,7 +2871,7 @@ async function checkWideAssembler(serial) {
     await command('as -o /spool/string-as /spool/string-ops.s', 'as: wrote /spool/string-as');
     const stringOutput = await command('uuencode /spool/string-as STRING.BIN', '\r\nend\r\n');
     assert.deepEqual(decodeUu(stringOutput, 'STRING.BIN').subarray(8), stringOps);
-    for (let index = 0; index < 4; index++) {
+    for (let index = 0; index < badStringOps.length; index++) {
       await command('as -o /spool/string-as /spool/bad-string-' + index + '.s', 'invalid instruction');
     }
     await command('/spool/string-as', prompt);
@@ -2950,7 +2954,7 @@ async function checkWideAssembler(serial) {
   console.log('Passed: the native assembler matches NASM for register operands, immediate values, loop and int.');
   console.log('Passed: native memory operands match NASM, use a live stack frame, and reject invalid addresses.');
   console.log('Passed: unary arithmetic matches NASM for byte and word operands and runs signed and unsigned multiply and divide.');
-  console.log('Passed: the guest assembles and runs repeated string instructions, matches NASM opcodes, and rejects invalid prefixes.');
+  console.log('Passed: string prefixes and decimal adjustments match NASM, run in the guest, and reject invalid operands.');
   console.log('Passed: native lea and test match NASM for register, immediate, and memory forms and reject invalid operand sizes.');
   console.log('Passed: native push, pop, xchg and immediate imul match NASM and operate on live stack locations.');
   console.log('Passed: native origins, absolute labels and displacements match NASM and read live worker data.');
