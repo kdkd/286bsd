@@ -1,6 +1,25 @@
 more_interactive:
     call more_setup
 %ifdef CF_COMMAND_OVERLAYS
+    cmp byte [si], '+'
+    jne .file
+    mov al, [si+1]
+    sub al, '0'
+    cmp al, 9
+    ja .file
+    inc si
+    call parse_line_count.number
+    jc .usage
+    test ax, ax
+    jz .usage
+    dec ax
+    mov [U(page_skip)], ax
+    mov [U(page_index)], ax
+.file:
+    call shell_path_operand
+    jc file_error
+    cmp byte [si], 0
+    je .usage
     call resolve_path
     jc file_error
     mov [U(page_file)], si
@@ -64,6 +83,10 @@ more_interactive:
 .eof:
     mov ax, [U(page_left)]
     jmp more_finish
+.usage:
+    say page_usage
+    mov ax, 2
+    ret
 %endif
 
 more_setup:
@@ -354,6 +377,7 @@ less_end db 27,"[7m(END)",27,"[0m",0
 less_clear db 27,"[H",27,"[J",0
 less_miss_msg db "Pattern not found",13,10,0
 less_read_error db "less: read error",13,10,0
+page_usage db "usage: more or less [+LINE] FILE",13,10,0
 page_file dw 0
 page_index dd 0
 page_skip dd 0

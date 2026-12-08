@@ -734,6 +734,28 @@ async function checkPreviousDirectory(command) {
   console.log('Passed: cd swaps the current and previous paths and preserves both across a failed cd or temporary make directory.');
 }
 
+async function checkPagerStart(serial) {
+  await withGuest(serial, async (guest, expect, command) => {
+    await expect(prompt);
+    const path = '"/spool/pager words"';
+    await command('write ' + path + ' first marker', prompt);
+    await command('append ' + path + ' second marker', prompt);
+    await command('append ' + path + ' third marker', prompt);
+    const more = await command('more +2 ' + path, '\r\nsecond marker\r\nthird marker\r\n');
+    assert.doesNotMatch(more, /\r\nfirst marker\r\n/);
+    const less = await command('less +3 ' + path, '(END)', false);
+    assert.match(less, /\r\nthird marker\r\n/);
+    assert.doesNotMatch(less, /\r\n(?:first|second) marker\r\n/);
+    guest.stdin.write('g');
+    await expect('\x1b[Jfirst marker\r\n', false);
+    guest.stdin.write('q');
+    await expect(prompt);
+    await command('less +0 ' + path, 'usage: more or less');
+    await command('rm ' + path, prompt);
+  });
+  console.log('Passed: more and less start at a selected CF line, accept quoted paths, and preserve the return to the first page.');
+}
+
 async function checkCommandLists(command) {
   const list = await command('echo first ; false && echo skipped || echo second ; true || echo skipped',
     '\r\nfirst\r\nsecond\r\n');
@@ -5554,6 +5576,7 @@ try {
     await checkShellRead(serial);
     await checkShellParameters(serial);
     await checkHistory(serial);
+    await checkPagerStart(serial);
     await checkSpoolMtime(serial);
     await checkLsHumanSizes(serial);
     await withGuest(serial, async (_guest, expect, command) => {
