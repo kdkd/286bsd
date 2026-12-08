@@ -130,6 +130,9 @@ cc_array_initialize:
     mov ax, ARRAY_LENGTH
     mov [U(cc_init_remaining)], ax
     inc si
+    call skip_spaces
+    cmp byte [si], '"'
+    je .string
     mov bx, U(token_open)
     call cc_token
     jc cc_array_error
@@ -161,22 +164,16 @@ cc_array_initialize:
     cmp byte [si], '}'
     jne cc_array_error
     inc si
-    mov cx, [U(cc_init_remaining)]
-    jcxz .finish
-    call cc_room
-    jc cc_array_error
-    mov ax, 0xbe8d             ; lea di, [bp+disp16]
-    stosw
-    mov ax, [U(cc_init_offset)]
-    stosw
-    mov al, 0xb9               ; mov cx, byte count
-    stosb
-    mov ax, cx
+.zero_rest:
+    mov ax, [U(cc_init_remaining)]
+    test ax, ax
+    jz .finish
     cmp byte [U(cc_init_width)], 0
-    je .count
+    je .zero_bytes
     shl ax, 1
-.count:
-    stosw
+.zero_bytes:
+    call cc_init_array_span
+    jc cc_array_error
     call cc_room
     jc cc_array_error
     mov ax, 0xc031             ; xor ax, ax
@@ -187,6 +184,52 @@ cc_array_initialize:
     stosw
 .finish:
     jmp cc_end_statement
+.string:
+    cmp byte [U(cc_init_width)], 0
+    jne cc_array_error
+    inc si
+    call cc_literal
+    jc cc_array_error
+    add ax, U(literal_buffer)
+    sub ax, dx
+    cmp ax, [U(cc_init_remaining)]
+    jbe .copy
+    dec ax                    ; A character array may omit the final NUL.
+    cmp ax, [U(cc_init_remaining)]
+    jne cc_array_error
+.copy:
+    mov cx, ax
+    sub [U(cc_init_remaining)], ax
+    call cc_room
+    jc cc_array_error
+    call cc_emit_string_address
+    mov ax, cx
+    call cc_init_array_span
+    jc cc_array_error
+    add [U(cc_init_offset)], ax
+    call cc_room
+    jc cc_array_error
+    mov al, 0xfc               ; cld
+    stosb
+    mov ax, 0xa4f3             ; rep movsb
+    stosw
+    jmp .zero_rest
+
+; Set the runtime destination and the byte count for a string operation.
+cc_init_array_span:
+    call cc_room
+    jc .done
+    push ax
+    mov ax, 0xbe8d             ; lea di, [bp+disp16]
+    stosw
+    mov ax, [U(cc_init_offset)]
+    stosw
+    mov al, 0xb9               ; mov cx, byte count
+    stosb
+    pop ax
+    stosw
+.done:
+    ret
 
 cc_init_offset dw 0
 cc_init_remaining dw 0

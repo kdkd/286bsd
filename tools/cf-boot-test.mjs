@@ -425,8 +425,23 @@ async function checkArrayInitializers(command) {
   }
   await command('/spool/array-init', prompt);
   await command('echo $?', '\r\n72\r\n');
-  await command('rm ' + source + ' /spool/array-init', prompt);
   console.log('Passed: automatic array initializers evaluate in order, zero-fill unused bytes and words, and reject excess or malformed lists.');
+  await command('write ' + source + ' int main(void) { unsigned char bytes[6]="B\\0" "\\xff"; char exact[3]="BSD";', prompt);
+  await command('append ' + source + ' if (bytes[0]!=66 || bytes[1] || bytes[2]!=255 || bytes[3] || bytes[4] || bytes[5]) return 1;', prompt);
+  await command('append ' + source + ' if (exact[0]!=66 || exact[1]!=83 || exact[2]!=68) return 2; return 73; }', prompt);
+  await command('cc -o /spool/array-init ' + source, 'cc: wrote /spool/array-init');
+  for (const invalid of [
+    'int main(void){ char list[2]="BSD"; return 0; }',
+    'int main(void){ int list[4]="BSD"; return 0; }',
+  ]) {
+    await command('write ' + source + ' ' + invalid, prompt);
+    await command('cc -o /spool/array-init ' + source, 'unsupported syntax');
+    await command('echo $?', '\r\n1\r\n');
+  }
+  await command('/spool/array-init', prompt);
+  await command('echo $?', '\r\n73\r\n');
+  await command('rm ' + source + ' /spool/array-init', prompt);
+  console.log('Passed: string array initializers preserve embedded bytes, zero-fill the tail and accept a string without room for its terminator.');
 }
 
 async function checkLongIdentifiers(command) {

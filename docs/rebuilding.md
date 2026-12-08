@@ -361,6 +361,8 @@ also accept constant expressions. Arrays, initializers, and `case` labels
 can use `sizeof` on the same types, arrays, and literals as ordinary code.
 Local integer and character arrays accept brace initializers. Elements
 take their values when the declaration runs, and unused elements are zero.
+Local character arrays also accept quoted strings, including adjacent
+literals. A string that exactly fills the array leaves off its final NUL.
 
 On disk-loaded builds, `puts()` can be used in an expression. It returns
 zero after writing its text and line ending, or -1 if the write fails.
