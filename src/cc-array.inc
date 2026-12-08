@@ -115,8 +115,10 @@ cc_array_declared:
     call skip_spaces
     cmp byte [si], '='
     je cc_array_initialize
-%endif
+    jmp cc_declare_end
+%else
     jmp cc_end_statement
+%endif
 
 %ifdef CF_COMMAND_OVERLAYS
 ; Initialize an automatic byte or word array in declaration order.
@@ -183,7 +185,7 @@ cc_array_initialize:
     mov ax, 0xaaf3             ; rep stosb
     stosw
 .finish:
-    jmp cc_end_statement
+    jmp cc_declare_end
 .string:
     cmp byte [U(cc_init_width)], 0
     jne cc_array_error

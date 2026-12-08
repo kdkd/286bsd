@@ -1,4 +1,4 @@
-# 286BSD 4.33
+# 286BSD 4.34
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -693,6 +693,7 @@ disk-loaded builds and 512 bytes on the other builds. On disk-loaded
 builds, use constant expressions such as `char data[ROWS * COLS]` for
 array lengths. The AT CF and
 disk-loaded CF builds accept up to four arrays per function.
+Disk-loaded C accepts mixed declarations such as `int a[2], *p=a, n=2;`.
 Disk-loaded builds accept `void` helpers with bare `return;` or an
 implicit return at the end of the body.
 The other builds accept one. The compiler handles assignments,

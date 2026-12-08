@@ -732,9 +732,10 @@ cc_lookup:
 
 cc_declare:
 %ifdef CF_COMMAND_OVERLAYS
+    mov byte [U(cc_declare_word)], 1
     mov bx, U(token_star)
     call cc_token
-    jnc cc_declare_word_pointer
+    jnc cc_declare_pointer
 %endif
     call cc_identifier
     jc .done
@@ -748,12 +749,28 @@ cc_declare:
     call cc_local_value
     jc .done
 .separator:
+%ifdef CF_COMMAND_OVERLAYS
+    jmp cc_declare_end
+.done:
+    ret
+
+; A comma continues the original base type, regardless of the last
+; declarator's array or pointer modifiers.
+cc_declare_end:
+    mov bx, U(token_comma)
+    call cc_token
+    jc cc_end_statement
+    cmp byte [U(cc_declare_word)], 0
+    je cc_declare_next_char
+    jmp cc_declare
+%else
     mov bx, U(token_comma)
     call cc_token
     jnc cc_declare
     jmp cc_end_statement
 .done:
     ret
+%endif
 
 cc_register_local:
 %ifdef CF_COMMAND_OVERLAYS

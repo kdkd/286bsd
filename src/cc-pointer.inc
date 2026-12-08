@@ -34,15 +34,13 @@ cc_declare_unsigned_char:
 
 cc_declare_char:
     mov byte [U(cc_declare_word)], 0
+cc_declare_next_char:
     mov bx, U(token_star)
     call cc_token
     jc cc_declare_array
     jmp cc_declare_pointer
 
-cc_declare_word_pointer:
-    mov byte [U(cc_declare_word)], 1
 cc_declare_pointer:
-.pointer:
     call cc_identifier
     jc cc_call_error
     mov bx, U(token_lbracket)
@@ -66,13 +64,7 @@ cc_declare_pointer:
     call cc_pointer_value_local
     jc cc_call_error
 .separator:
-    mov bx, U(token_comma)
-    call cc_token
-    jc cc_end_statement
-    mov bx, U(token_star)
-    call cc_token
-    jnc .pointer
-    jmp cc_call_error
+    jmp cc_declare_end
 
 ; AX is the BP displacement. Emit an assignment of a pointer value.
 cc_pointer_value_local:

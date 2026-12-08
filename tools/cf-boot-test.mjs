@@ -481,8 +481,33 @@ async function checkArrayInitializers(command) {
   }
   await command('/spool/array-init', prompt);
   await command('echo $?', '\r\n73\r\n');
-  await command('rm ' + source + ' /spool/array-init', prompt);
   console.log('Passed: string array initializers preserve embedded bytes, zero-fill the tail and accept a string without room for its terminator.');
+  const mixed = [
+    'int main(void) {',
+    'int a[2]={3}, value=a[0]+4, *q=a, b[2]={value,8};',
+    'unsigned char title[4]="CF", *p=title, tag[2]={88};',
+    'q[1]=5;',
+    'if (a[0]!=3 || a[1]!=5 || b[0]!=7 || b[1]!=8) return 1;',
+    'if (p[1]!=70 || tag[0]!=88 || tag[1] || title[2]) return 2;',
+    'return 74; }',
+  ];
+  for (const [index, line] of mixed.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc -o /spool/array-init ' + source, 'cc: wrote /spool/array-init');
+  for (const invalid of [
+    'int main(void){ int a[1], a[2]; return 0; }',
+    'int main(void){ int a[1], b[1], c[1], d[1], e[1]; return 0; }',
+    'int main(void){ char a[1], ; return 0; }',
+  ]) {
+    await command('write ' + source + ' ' + invalid, prompt);
+    await command('cc -o /spool/array-init ' + source, 'unsupported syntax');
+    await command('echo $?', '\r\n1\r\n');
+  }
+  await command('/spool/array-init', prompt);
+  await command('echo $?', '\r\n74\r\n');
+  await command('rm ' + source + ' /spool/array-init', prompt);
+  console.log('Passed: C declarations combine arrays, pointers, scalar locals and initializers without losing their base type.');
 }
 
 async function checkLongIdentifiers(command) {
