@@ -5064,19 +5064,19 @@ async function checkAssemblerDefinitions(serial) {
 
 async function checkAssemblerDefinitionCapacity(serial) {
   const clean = readFileSync(disk);
-  const numbers = Array.from({ length: 68 }, (_, index) => `%define N${index} ${index + 7}`);
+  const numbers = Array.from({ length: 130 }, (_, index) => `%define N${index} ${index + 7}`);
   const strings = Array.from({ length: 16 }, (_, index) => `%define T${index} "word${index}"`);
   const entries = numbers.concat(strings);
   const longName = 'DEFINITION_' + 'X'.repeat(20);
   const longOption = 'OPTION_' + 'Y'.repeat(24);
-  const full = Array.from({ length: 21 }, (_, index) => '%define ' +
+  const full = Array.from({ length: 36 }, (_, index) => '%define ' +
     ('A' + index).padEnd(31, '_') + ' ' + index);
-  full.push('%define ' + 'B'.repeat(21) + ' 21');
+  full.push('%define ' + 'B'.repeat(16) + ' 21', '%define ' + 'C'.repeat(12) + ' 41');
   const sources = [
     ['definitions.s', [...entries, '%define ' + longName + ' 19', '%include "def-data.inc"',
       '%undef N31', '%assign ' + longName + ' 20', '%assign BIGNUM ' + longName + '+' + longOption,
       '%ifdef N31', '%error removed definition is still present', '%endif',
-      '%define N42 159', 'dw N0, N42, N67, BIGNUM', 'db T0, T15']],
+      '%define N42 159', 'dw N0, N42, N129, BIGNUM', 'db T0, T15']],
     ['def-data.inc', ['dw N6, N19, ' + longName, 'db T7']],
     ['exact-defs.s', [...full, '%undef ' + 'A1'.padEnd(31, '_'),
       '%define ' + 'B'.repeat(31) + ' 34', 'db ' + 'B'.repeat(31)]],
@@ -5317,7 +5317,7 @@ async function checkAssemblerFunctions(serial) {
     ['function-args.s', '%define F(x) x\ndb F(1,2)\n'],
     ['function-many.s', '%define F(x,y) x\nret\n'],
     ['function-open.s', '%define F(x) x\ndb F((1+2)\n'],
-    ['function-long.s', '%define F(x) x, x\ndb F("' + 'a'.repeat(40) + '")\n'],
+    ['function-long.s', '%define F(x) x, x\ndb F("' + 'a'.repeat(60) + '")\n'],
     ['function-undefined.s', '%define ADDRESS(x) (x)\ndw ADDRESS(unknown)\n'],
   ];
   for (const [name, content] of sources) {
@@ -5474,6 +5474,7 @@ async function checkAssemblerMacros(serial) {
       '%endmacro', 'zero_opt', 'zero_opt 0x71', '%unmacro zero_opt 0-1',
       '%macro emit_a_long_header_field_123456 1-2 8', 'db %1,%2', '%endmacro',
       'emit_a_long_header_field_123456 5', '%unmacro emit_a_long_header_field_123456 1-2',
+      'db "' + 'x'.repeat(106) + '"',
       'dw 0x5aad', '',
     ].join('\n')],
     ['macro.inc', [
@@ -5497,7 +5498,7 @@ async function checkAssemblerMacros(serial) {
     ['macro-capacity.s', Array.from({ length: 9 }, (_, i) => `%macro G${i} 0\ndb ${i}\n%endmacro\n`).join('')],
     ['macro-brace.s', '%macro one 1\ndb %{1\n%endmacro\none 7\n'],
     ['macro-join.s', '%macro one 1\ndb %1 %+\n%endmacro\none 7\n'],
-    ['macro-overflow.s', '%macro one 1\ndb %1,%1\n%endmacro\none "' + 'x'.repeat(40) + '"\n'],
+    ['macro-overflow.s', '%macro one 1\ndb %1,%1\n%endmacro\none "' + 'x'.repeat(60) + '"\n'],
     ['macro-gone.s', '%macro gone 0\ndb 1\n%endmacro\n%unmacro gone 0\ngone\n'],
   ];
   for (const [name, contents] of sources) {

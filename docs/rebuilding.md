@@ -246,8 +246,9 @@ expressions can include forward labels and are resolved on the second
 pass. Immediate, branch and word data operands can use arithmetic
 without enclosing parentheses. In those expressions, `$` denotes the
 address at the start of the line and `$$` denotes the origin.
-Expansion rescans its replacement, keeps quoted text literal,
-and rejects recursion and expanded lines that exceed the line buffer.
+Expansion rescans its replacement and keeps quoted text literal.
+The disk-loaded assembler accepts lines up to 111 bytes, including
+after macro expansion. Recursion and longer expansions report an error.
 Up to sixteen text definitions of 47 characters each can be active.
 They share the name table with numeric definitions, which work in
 data and immediate operands. Use `%strlen NAME "TEXT"` to store the
@@ -263,7 +264,7 @@ leave either single or double quotes available to delimit the string.
 `%endif`. Definitions and conditions are shared with included source.
 The assembler allows sixteen levels of conditional nesting. Macro names
 can use up to 31 characters. The table packs shared definition names
-into 760 bytes, using four bytes plus the name length per definition.
+into 1,296 bytes, using four bytes plus the name length per definition.
 
 Pass `-DNAME` to define a flag or `-DNAME=NUMBER` to supply a value from
 the build recipe. Up to fifteen definitions can come from the command line.

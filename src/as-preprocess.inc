@@ -1,17 +1,21 @@
-%define ASM_PP_STORE_BYTES 760
+%define ASM_PP_STORE_BYTES 1296
 %define ASM_PP_OPTIONS 15
 %define ASM_PP_DEPTH 16
 %define ASM_PP_EXPR_LIMIT 12
 %define ASM_PP_NUMBER 0
 %define ASM_PP_HAS_NUMBER 2
 %define ASM_PP_NAME 3
-%define ASM_PP_SAVED_BYTES (ASM_PP_OPTIONS*(ASM_SYMBOL_NAME_BYTES+ASM_PP_NAME))
+; A packed command-line definition takes at most one more byte than its
+; -D argument and separating space. Reserve only as much as can be typed.
+%define ASM_PP_SAVED_BYTES (LINE_MAX+ASM_PP_OPTIONS)
 %define ASM_PP_EXPRESSION 2
 %define ASM_PP_ALIAS 3
 %define ASM_PP_STRING 4
 %define ASM_PP_FUNCTION 5
 %define ASM_PP_TEXT_BYTES 48
 %define ASM_PP_TEXT_SLOTS 16
+%define ASM_PP_ROOT_SLOTS 5
+%define ASM_PP_TAIL_SLOTS (ASM_PP_TEXT_SLOTS-ASM_PP_ROOT_SLOTS)
 %define ASM_PP_SKIP 1
 %define ASM_PP_OUTER 2
 %define ASM_PP_ELSE 4
@@ -75,12 +79,14 @@ asm_pp_read_options:
 .save:
     cmp byte [U(asm_pp_count)], ASM_PP_OPTIONS
     ja .bad_define
+    mov cx, [U(asm_pp_end)]
+    sub cx, U(asm_pp_store)
+    cmp cx, ASM_PP_SAVED_BYTES
+    ja .bad_define
     push si
     mov al, [U(asm_pp_count)]
     mov [U(asm_pp_saved_count)], al
     mov si, U(asm_pp_store)
-    mov cx, [U(asm_pp_end)]
-    sub cx, si
     mov [U(asm_pp_saved_size)], cx
     mov di, U(asm_pp_saved)
     rep movsb
@@ -109,7 +115,10 @@ asm_pp_seed:
     mov [U(asm_pp_has_alias)], al
     mov [U(asm_scope)], al
     mov di, U(asm_pp_text_slots)
-    mov cx, ASM_PP_TEXT_BYTES*ASM_PP_TEXT_SLOTS/2
+    mov cx, ASM_PP_TEXT_BYTES*ASM_PP_ROOT_SLOTS/2
+    rep stosw
+    mov di, U(asm_pp_tail_text)
+    mov cx, ASM_PP_TEXT_BYTES*ASM_PP_TAIL_SLOTS/2
     rep stosw
     mov al, [U(asm_pp_saved_count)]
     mov [U(asm_pp_count)], al
@@ -464,7 +473,7 @@ asm_pp_identifier_end:
 .done:
     ret
 
-; All text forms occupy one bounded slot in the same pool.
+; Text values share two pools on either side of the source reader.
 asm_pp_save_text:
     mov bx, si
     call asm_end_line
@@ -485,12 +494,19 @@ asm_pp_save_text:
     jmp .copy
 .free_slot:
     mov di, U(asm_pp_text_slots)
+    mov bx, U(asm_pp_text_slots_end)
 .slot:
     cmp byte [di], 0
     je .copy
     add di, ASM_PP_TEXT_BYTES
-    cmp di, U(asm_pp_text_slots_end)
+    cmp di, bx
     jb .slot
+    cmp bx, U(asm_pp_tail_text_end)
+    je .full
+    mov di, U(asm_pp_tail_text)
+    mov bx, U(asm_pp_tail_text_end)
+    jmp .slot
+.full:
     add sp, 4
     jmp asm_invalid
 .copy:
@@ -1376,7 +1392,7 @@ asm_pp_identifier_char:
 ; The final spelling may name an ordinary assembler symbol. Bounding the
 ; walk by the name table also detects a cycle without recursive calls.
 asm_pp_follow_alias:
-    mov dh, ASM_PP_STORE_BYTES/5-1
+    mov dh, ASM_PP_TEXT_SLOTS+1
 .next:
     call asm_pp_find
     jc .end
@@ -1509,7 +1525,7 @@ asm_pp_ident times ASM_SYMBOL_NAME_BYTES db 0
 ; Leave the first sector available for source I/O and include path search.
 asm_pp_store equ root_buffer_a+512
 asm_pp_text_slots equ asm_pp_store+ASM_PP_STORE_BYTES
-asm_pp_text_slots_end equ asm_pp_text_slots+ASM_PP_TEXT_BYTES*ASM_PP_TEXT_SLOTS
+asm_pp_text_slots_end equ asm_pp_text_slots+ASM_PP_TEXT_BYTES*ASM_PP_ROOT_SLOTS
 asm_pp_saved_count db 0
 asm_pp_saved_size dw 0
 asm_pp_saved equ asm_repeat_frames-ASM_PP_SAVED_BYTES

@@ -12,9 +12,9 @@
     %define U(x) (x-user_image)
 %endif
 %define LINE_MAX 159
-%define ASM_LINE_BYTES 80
 %define COMMAND_ENTRY_BYTES 4
 %ifdef CF_COMMAND_OVERLAYS
+    %define ASM_LINE_BYTES 112
     %define CC_MACRO_SLOTS 10
     %define CC_SOURCE_MAX 6383
     %define CC_MACRO_NAME_BYTES 16
@@ -22,6 +22,7 @@
     %define CC_MACRO_RECORD_BYTES (CC_MACRO_KIND+1)
     %define CC_MACRO_EXPRESSION 2
 %else
+    %define ASM_LINE_BYTES 80
     %define CC_MACRO_SLOTS 8
     %define CC_SOURCE_MAX 3071
     %define CC_MACRO_NAME_BYTES 8
