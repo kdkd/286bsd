@@ -233,9 +233,15 @@ numeric expression and resolves its definitions at each use.
 `%define NAME IDENTIFIER` replaces an identifier in active assembly text,
 including label definitions and macro calls. Use `%define NAME "TEXT"`
 to substitute a quoted string in a data directive. Identifiers inside
-quoted text keep their bytes. Up to twelve expressions, aliases, or
-quoted strings of 47 characters each can be active.
-They share the same name table as the numeric definitions, which work in
+quoted text keep their bytes.
+Use `%define NAME(argument) REPLACEMENT` for a single-argument textual
+macro in instructions and data. For example, `%define U(x) (x-base)`
+lets `dw U(label)` refer to a label relative to `base`. Parenthesized
+operands can include forward labels and are resolved on the second
+pass. Expansion rescans its replacement, keeps quoted text literal,
+and rejects recursion and expanded lines that exceed the line buffer.
+Up to twelve text definitions of 47 characters each can be active.
+They share the name table with numeric definitions, which work in
 data and immediate operands. `%ifdef NAME` and `%ifndef NAME` select source, with optional
 `%elifdef NAME`, `%elifndef NAME`, or `%else` branches and a closing
 `%endif`. Definitions and conditions are shared with included source.

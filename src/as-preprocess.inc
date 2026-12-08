@@ -8,6 +8,7 @@
 %define ASM_PP_EXPRESSION 2
 %define ASM_PP_ALIAS 3
 %define ASM_PP_STRING 4
+%define ASM_PP_FUNCTION 5
 %define ASM_PP_TEXT_BYTES 48
 %define ASM_PP_TEXT_SLOTS 12
 %define ASM_PP_SKIP 1
@@ -306,6 +307,8 @@ asm_pp_define:
     jnz .done
     call asm_pp_name
     jc .done
+    cmp byte [si], '('
+    je asm_pp_define_function
     call skip_spaces
     jz .flag
     cmp byte [si], '('
@@ -379,6 +382,7 @@ asm_pp_define_expression:
 .close:
     dec cx
     jnz .scan
+    mov dx, ASM_PP_EXPRESSION
     jmp asm_pp_save_text
 asm_pp_define_string:
     push si
@@ -390,6 +394,7 @@ asm_pp_define_string:
     jz .unclosed
     cmp al, ah
     jne .scan
+    mov dx, ASM_PP_STRING
     jmp asm_pp_save_text
 .unclosed:
     pop si
@@ -397,12 +402,47 @@ asm_pp_define_string:
 
 asm_pp_define_alias:
     push si
+    mov dx, ASM_PP_ALIAS
 .scan:
     mov al, [si]
     call asm_pp_identifier_char
     jc asm_pp_save_text
     inc si
     jmp .scan
+
+asm_pp_define_function:
+    inc si
+    call skip_spaces
+    mov bx, si
+    mov al, [si]
+    sub al, '0'
+    cmp al, 9
+    jbe asm_invalid
+    call asm_pp_identifier_end
+    mov ax, si
+    sub ax, bx
+    jz asm_invalid
+    cmp ax, ASM_NAME_BYTES
+    jae asm_invalid
+    call skip_spaces
+    cmp byte [si], ')'
+    jne asm_invalid
+    push bx
+.body:
+    inc si
+    cmp byte [si], 0
+    jne .body
+    mov dx, ASM_PP_FUNCTION
+    jmp asm_pp_save_text
+
+asm_pp_identifier_end:
+    mov al, [si]
+    call asm_pp_identifier_char
+    jc .done
+    inc si
+    jmp asm_pp_identifier_end
+.done:
+    ret
 
 ; All text forms occupy one bounded slot in the same pool.
 asm_pp_save_text:
@@ -437,17 +477,8 @@ asm_pp_save_text:
     mov ax, di
     pop si
     pop cx
-    mov dx, ASM_PP_EXPRESSION
-    cmp byte [si], '('
-    je .store
-    mov dl, ASM_PP_ALIAS
-    cmp byte [si], '"'
-    je .string
-    cmp byte [si], 39
-    jne .replace_text
-.string:
-    mov dl, ASM_PP_STRING
-.replace_text:
+    cmp dl, ASM_PP_ALIAS
+    jb .store
     mov byte [U(asm_pp_has_alias)], 1
 .store:
     rep movsb
@@ -787,7 +818,13 @@ asm_pp_product:
     cmp cl, '*'
     je .multiply
     test ax, ax
-    jz asm_invalid
+    jnz .divide
+    cmp byte [U(asm_equ_expr)], 2
+    jne asm_invalid
+    cmp byte [U(asm_operand_kinds)+1], 0
+    jne .operator
+    jmp asm_invalid
+.divide:
     xchg ax, bx
     xor dx, dx
     div bx
@@ -874,16 +911,30 @@ asm_pp_value:
     push si
     mov si, U(asm_pp_ident)
     call asm_pp_find
-    jnc .macro
+    jc .symbol
+    cmp byte [di+ASM_PP_HAS_NUMBER], ASM_PP_FUNCTION
+    jne .macro
+.symbol:
     cmp byte [U(asm_equ_expr)], 0
     je .missing
     call asm_symbol
-    jc .restore
+    jc .undefined
     call asm_symbol_address
-    jmp .found
+    jmp .label
 .macro:
     call asm_pp_macro_value
     jmp .restore
+.undefined:
+    cmp byte [U(asm_equ_expr)], 2
+    jne .missing
+    cmp byte [U(asm_pass)], 1
+    jne .missing
+    mov byte [U(asm_operand_kinds)+1], 1
+    xor ax, ax
+.label:
+    cmp byte [U(asm_equ_expr)], 2
+    jne .found
+    mov byte [U(asm_operand_kinds)], 1
 .found:
     clc
 .restore:
@@ -896,6 +947,10 @@ asm_pp_value:
 .position:
     cmp byte [U(asm_equ_expr)], 0
     je asm_invalid
+    cmp byte [U(asm_equ_expr)], 2
+    jne .position_ready
+    mov byte [U(asm_operand_kinds)], 1
+.position_ready:
     inc si
     mov ax, [U(asm_origin)]
     cmp byte [si], '$'
@@ -932,7 +987,7 @@ asm_pp_macro_value:
     cmp byte [di+ASM_PP_HAS_NUMBER], 0
     je asm_invalid
     cmp byte [di+ASM_PP_HAS_NUMBER], ASM_PP_STRING
-    je asm_invalid
+    jae asm_invalid
     mov ax, [di+ASM_PP_NUMBER]
     cmp byte [di+ASM_PP_HAS_NUMBER], ASM_PP_EXPRESSION
     jne .number
@@ -950,6 +1005,9 @@ asm_pp_macro_value:
 asm_pp_expand_aliases:
     cmp byte [U(asm_pp_has_alias)], 0
     je .ready
+    mov byte [U(asm_pp_expansion_left)], ASM_PP_EXPR_LIMIT
+.restart:
+    mov byte [U(asm_pp_rescan)], 0
     mov di, U(asm_macro_line)
     xor dx, dx
 .scan:
@@ -980,11 +1038,7 @@ asm_pp_expand_aliases:
 .identifier:
     push di
     mov bx, si
-.name:
-    inc si
-    mov al, [si]
-    call asm_pp_identifier_char
-    jnc .name
+    call asm_pp_identifier_end
     push si
     mov dl, [si]
     mov byte [si], 0
@@ -994,6 +1048,8 @@ asm_pp_expand_aliases:
     pop di
     push bx
     jc .restore
+    cmp ch, ASM_PP_FUNCTION
+    je .function
 .byte:
     lodsb
     test al, al
@@ -1006,12 +1062,34 @@ asm_pp_expand_aliases:
     jc .done
     xor dl, dl
     jmp .scan
+.function:
+    push si
+    mov si, bx
+    mov [si], dl
+    call skip_spaces
+    cmp byte [si], '('
+    je .call
+    pop si
+    mov byte [bx], 0
+    jmp .byte
+.call:
+    add sp, 4
+    call asm_pp_function_call
+    jc .done
+    mov byte [U(asm_pp_rescan)], 1
+    xor dx, dx
+    jmp .scan
 .finish:
     mov byte [di], 0
     mov si, U(asm_macro_line)
     mov di, U(asm_line)
     call copy_string
     mov si, U(asm_line)
+    cmp byte [U(asm_pp_rescan)], 0
+    je .ready
+    dec byte [U(asm_pp_expansion_left)]
+    jnz .restart
+    jmp asm_invalid
 .ready:
     clc
 .done:
@@ -1020,6 +1098,144 @@ asm_pp_expand_aliases:
     cmp di, U(asm_macro_line)+ASM_LINE_BYTES-1
     jae asm_invalid
     stosb
+    clc
+    ret
+
+; SI points to the call's opening parenthesis, AX to the saved definition.
+; Parse one argument, then copy the replacement with whole-token substitution.
+asm_pp_function_call:
+    push bp
+    push ax
+    inc si
+    call skip_spaces
+    mov bx, si
+    xor cx, cx
+.argument:
+    lodsb
+    test al, al
+    jz .argument_error
+    cmp al, '"'
+    je .argument_quote
+    cmp al, 39
+    je .argument_quote
+    cmp al, '('
+    je .argument_open
+    cmp al, ')'
+    je .argument_close
+    cmp al, ','
+    jne .argument
+    jcxz .argument_error
+    jmp .argument
+.argument_quote:
+    mov ah, al
+.argument_char:
+    lodsb
+    test al, al
+    jz .argument_error
+    cmp al, ah
+    jne .argument_char
+    jmp .argument
+.argument_open:
+    inc cx
+    jmp .argument
+.argument_close:
+    jcxz .argument_ready
+    dec cx
+    jmp .argument
+.argument_error:
+    pop ax
+    pop bp
+    jmp asm_invalid
+.argument_ready:
+    mov ax, si
+    dec ax
+    sub ax, bx
+    pop dx
+    push si                     ; resume pointer
+    push bx                     ; argument start
+    push ax                     ; argument length
+    push dx                     ; formal parameter start
+    mov si, dx
+    call asm_pp_identifier_end
+    mov ax, si
+    sub ax, dx
+    push ax                     ; formal parameter length
+    mov bp, sp
+    call skip_spaces
+    inc si
+    call skip_spaces
+.body:
+    mov al, [si]
+    test al, al
+    jz .return
+    cmp al, '"'
+    je .body_quote
+    cmp al, 39
+    je .body_quote
+    call asm_pp_identifier_char
+    jnc .token
+    lodsb
+    call asm_pp_expand_aliases.put
+    jnc .body
+    jmp .body_error
+.body_quote:
+    mov dl, al
+    inc si
+.body_char:
+    call asm_pp_expand_aliases.put
+    jc .body_error
+    lodsb
+    test al, al
+    jz .body_error
+    cmp al, dl
+    jne .body_char
+    call asm_pp_expand_aliases.put
+    jnc .body
+    jmp .body_error
+.token:
+    mov bx, si
+    call asm_pp_identifier_end
+    mov cx, si
+    sub cx, bx
+    cmp cx, [ss:bp]
+    jne .literal
+    push si
+    push di
+    mov si, bx
+    mov di, [ss:bp+2]
+    repe cmpsb
+    pop di
+    pop si
+    jne .literal
+    push si
+    mov si, [ss:bp+6]
+    mov cx, [ss:bp+4]
+    call .span
+    pop si
+    jnc .body
+    jmp .body_error
+.literal:
+    mov cx, si
+    sub cx, bx
+    mov si, bx
+    call .span
+    jnc .body
+.body_error:
+    add sp, 10
+    pop bp
+    jmp asm_invalid
+.return:
+    mov si, [ss:bp+8]
+    add sp, 10
+    pop bp
+    clc
+    ret
+.span:
+    mov ax, di
+    add ax, cx
+    cmp ax, U(asm_macro_line)+ASM_LINE_BYTES-1
+    ja asm_invalid
+    rep movsb
     clc
     ret
 
@@ -1042,6 +1258,8 @@ asm_pp_follow_alias:
     jc .end
     cmp byte [di+ASM_PP_HAS_NUMBER], ASM_PP_STRING
     je .string
+    cmp byte [di+ASM_PP_HAS_NUMBER], ASM_PP_FUNCTION
+    je .function
     cmp byte [di+ASM_PP_HAS_NUMBER], ASM_PP_ALIAS
     jne .end
     mov si, [di+ASM_PP_NUMBER]
@@ -1051,6 +1269,11 @@ asm_pp_follow_alias:
 .string:
     mov si, [di+ASM_PP_NUMBER]
 .end:
+    xor ch, ch
+    ret
+.function:
+    mov ax, [di+ASM_PP_NUMBER]
+    mov ch, ASM_PP_FUNCTION
     clc
     ret
 
@@ -1143,7 +1366,10 @@ asm_pp_depth db 0
 asm_pp_count db 0
 asm_pp_expr_depth db 0
 asm_pp_has_alias db 0
+asm_pp_expansion_left db 0
+asm_pp_rescan db 0
 asm_equ_expr db 0
+asm_operand_kinds dw 0
 asm_pp_levels times ASM_PP_DEPTH+1 db 0
 asm_pp_ident times ASM_SYMBOL_NAME_BYTES db 0
 asm_pp_store times ASM_PP_MACROS*ASM_PP_BYTES db 0

@@ -4657,6 +4657,48 @@ async function checkAssemblerRepeat(serial) {
   console.log('Passed: nested assembler %rep matches NASM across source blocks and includes, skips zero-count bodies, and preserves the target on errors.');
 }
 
+async function checkAssemblerFunctions(serial) {
+  const clean = readFileSync(disk);
+  const sources = [
+    ['functions.s', [
+      '%define CHANGE(x) EVAL(x)', '%define EVAL(value) (value+4)', '%define CALL_CHANGE(x) CHANGE(x)',
+      '%define INNER(value) (value+4)',
+      '%define TEXT(value) "value", value', '%define OFFSET(location) (location-entry)',
+      '%define RAW(value) value', 'entry:', 'mov ax, CALL_CHANGE (INNER(1))', 'ret',
+      'dw OFFSET(marker), (16/(marker-entry))', 'db TEXT(7), RAW("a,b"), EVAL((3+1))',
+      'EVAL: dw 22', 'dw EVAL', 'marker: db 0', '',
+    ].join('\n')],
+    ['function-loop.s', '%define LOOP(x) LOOP(x)\nmov ax, LOOP(1)\nret\n'],
+    ['function-args.s', '%define F(x) x\ndb F(1,2)\n'],
+    ['function-many.s', '%define F(x,y) x\nret\n'],
+    ['function-open.s', '%define F(x) x\ndb F((1+2)\n'],
+    ['function-long.s', '%define F(x) x, x\ndb F("' + 'a'.repeat(40) + '")\n'],
+    ['function-undefined.s', '%define ADDRESS(x) (x)\ndw ADDRESS(unknown)\n'],
+  ];
+  for (const [name, content] of sources) {
+    const path = join(scratch, name);
+    writeFileSync(path, content);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
+  }
+  const expected = join(scratch, 'functions.bin');
+  execFileSync('nasm', ['-f', 'bin', '-o', expected, join(scratch, 'functions.s')]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cd /spool', prompt);
+    await command('as -o functions functions.s', 'as: wrote functions');
+    await command('./functions', prompt);
+    await command('echo $?', '\r\n9\r\n');
+    for (const [name] of sources.slice(1)) {
+      await command('as -o functions ' + name, 'invalid instruction');
+      await command('echo $?', '\r\n1\r\n');
+    }
+    const image = await command('uuencode functions FUNCTIONS', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(image, 'FUNCTIONS').subarray(8), readFileSync(expected));
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: single-argument assembler macros, grouped operands, and forward references match NASM.');
+}
+
 async function checkAssemblerMacros(serial) {
   const clean = readFileSync(disk);
   const sources = [
@@ -5751,6 +5793,7 @@ try {
     await checkAssemblerAssignments(serial);
     await checkAssemblerExpressionMacros(serial);
     await checkAssemblerAliases(serial);
+    await checkAssemblerFunctions(serial);
     await checkAssemblerRepeat(serial);
     await checkAssemblerMacros(serial);
     await checkAssemblerShifts(serial);

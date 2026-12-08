@@ -700,9 +700,20 @@ asm_native_org:
     clc
     ret
 
-; A number, macro, or label, optionally followed by a numeric displacement.
+; An operand may start with a parenthesized expression.
 asm_native_value:
+    call skip_spaces
+    cmp byte [si], '('
+    jne .atom
+    mov byte [U(asm_equ_expr)], 2
+    mov word [U(asm_operand_kinds)], 0
+    call asm_pp_factor
+    mov byte [U(asm_equ_expr)], 0
+    mov cx, [U(asm_operand_kinds)]
+    jmp .displacement
+.atom:
     call asm_value_atom
+.displacement:
     jc asm_invalid
     push cx
     call asm_value_displacement
@@ -743,7 +754,10 @@ asm_value_atom:
     push si
     mov si, bx
     call asm_pp_find
-    jnc .macro
+    jc .label
+    cmp byte [di+ASM_PP_HAS_NUMBER], ASM_PP_FUNCTION
+    jne .macro
+.label:
     cmp byte [U(asm_pass)], 1
     je .defer
     call asm_symbol
