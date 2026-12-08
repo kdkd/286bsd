@@ -55,8 +55,6 @@ cc_read_indented_source:
     jc .error
     test dx, dx
     jnz .full
-    cmp cx, 8192
-    ja .full
     mov di, U(cc_source)
     mov bp, [U(cc_macro_top)]
     dec bp

@@ -1,4 +1,4 @@
-# 286BSD 5.17
+# 286BSD 5.18
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -390,7 +390,7 @@ Use `sort -n` to compare leading decimal numbers exactly, including
 fractions and values wider than a machine word. With `-nu`, lines with
 the same numeric value count as duplicates. [FreeBSD 4.9 sort(1)](https://man.freebsd.org/cgi/man.cgi?apropos=0&manpath=FreeBSD+4.9-RELEASE&query=sort&sektion=1)
 Add `-r` for reverse order. The input can come from CF or a pipeline
-and fit up to 96 lines in 6,144 bytes.
+and fit up to 96 lines in 6,384 bytes.
 Use `look PREFIX [FILE]` to find matching lines in sorted text. Without a
 file, it searches `/usr/share/dict/words` and ignores case and punctuation.
 Use `-f` or `-d` to apply those rules to a supplied file.
@@ -408,7 +408,7 @@ Use `md5 FILE` for a file checksum or `md5 -q FILE` for the digest alone.
 The disk-loaded shell's `tee` can copy piped or redirected input to a spool
 file while passing it on to the next pipeline stage. Use `-a` to append.
 `grep` defaults to literal patterns and accepts lines up to 3,072 bytes from disk,
-or 6,144 bytes with the disk-loaded shell. On CF builds, use `grep -c` to
+or 6,384 bytes with the disk-loaded shell. On CF builds, use `grep -c` to
 count selected lines and `grep -q` to stop at the first match with a status
 and no output.
 On the disk-loaded shell, `grep -E '^(foo|bar)-[0-9]+$' FILE` uses extended

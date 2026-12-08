@@ -106,7 +106,7 @@ streams raw output up to 32,767 bytes into a spool file.
 The assembler accepts `-D` flags, numeric `%define` constants, and
 conditional source with `%ifdef`, `%ifndef`, `%if`, `%elif`, `%else`,
 and `%endif`.
-The disk-loaded compiler accepts source files of up to 6,143 bytes.
+The disk-loaded compiler accepts up to 6,383 bytes after stripping indentation.
 Earlier native binaries still run. The loader and binary inspection commands read larger
 executables into the compiler's existing workspace. Ordinary buffered
 commands accept spool files up to 1528 bytes.

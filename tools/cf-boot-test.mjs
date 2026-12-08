@@ -5818,14 +5818,13 @@ async function checkHexDump(serial) {
 async function checkCompilerLimits(serial) {
   const clean = readFileSync(disk);
   const body = '*/\nint main(void){return 77;}\n';
-  const sourceAtLimit = '/*'.padEnd(6143 - body.length) + body;
+  const sourceAtLimit = '/*'.padEnd(6383 - body.length) + body;
   const inputs = [
     ['full-source.c', sourceAtLimit],
     ['long-source.c', sourceAtLimit.replace('*/', ' */')],
     ['padded-source.c', ['#include <string.h>', '#define TOTAL (6+\\', '  9)', 'int main(void) {',
-      ...Array.from({ length: 50 }, () => '\t' + ' '.repeat(120) + '/* padding */'),
+      ...Array.from({ length: 80 }, () => '\t' + ' '.repeat(120) + '/* padding */'),
       '  return TOTAL + (strcmp("one\\', '  two", "one  two") == 0);', '}', ''].join('\r\n')],
-    ['oversized-source.c', (' '.repeat(150) + '\n').repeat(55) + 'int main(void){return 0;}\n'],
     ['multiply.c', 'int scale(int n) { int values[2] = {6, 11};\n' +
       'return n * 7 + n * 300 + n * values[0] + values[1]; }\n' +
       'int main(void) { return scale(2) == 637 ? 78 : 1; }\n'],
@@ -5841,7 +5840,6 @@ async function checkCompilerLimits(serial) {
     await command('write /spool/limit-good.c int main(void) { return 76; }', prompt);
     await command('cc -o /spool/limit-out /spool/limit-good.c', 'cc: wrote /spool/limit-out');
     for (const [name, message] of [['long-source.c', 'cc: source too large'],
-      ['oversized-source.c', 'cc: source too large'],
       ['long-code.c', 'cc: code too large'], ['missing.c', 'cc: unsupported syntax']]) {
       await command('cc -o /spool/limit-out /spool/' + name, message);
       await command('echo $?', '\r\n1\r\n');
@@ -5865,8 +5863,8 @@ async function checkCompilerLimits(serial) {
   assert.ok(image.includes(Buffer.from([0x69, 0xc0, 0x2c, 1])));
   assert.ok(image.includes(Buffer.from([0xf7, 0xeb])));
   writeFileSync(disk, clean);
-  console.log('Passed: cc compiles 6143 source bytes, identifies source and code limits, and preserves a previously built executable.');
-  console.log('Passed: cc reads a larger indented source and preserves whitespace after spliced newlines.');
+  console.log('Passed: cc compiles 6383 source bytes, identifies source and code limits, and preserves a previously built executable.');
+  console.log('Passed: cc reads more than 8 KiB of indented source and preserves whitespace after spliced newlines.');
   console.log('Passed: cc uses immediate multiply for constants and runs variable multiplies and array access in a helper frame.');
 }
 

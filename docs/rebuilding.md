@@ -482,9 +482,10 @@ Local `char` and `unsigned char` scalars store one byte. Reads promote
 that byte to a nonnegative `int`, and `sizeof` returns one for either type.
 The compiler reports source and generated-code capacity failures
 separately. A generated-code failure includes the current source line.
-The disk-loaded compiler can read a main source file up to 8 KiB when
-the text fits its 6,143-byte workspace after removing leading spaces
-and tabs. It keeps indentation after a backslash-newline splice.
+The disk-loaded compiler streams an oversized main source file and removes
+leading spaces and tabs to fit it into a 6,383-byte workspace. CF inputs
+can be up to 32,767 bytes. It keeps indentation after a backslash-newline
+splice.
 Generated functions use the 286 `ENTER` instruction for their local
 stack frames and immediate `IMUL` for constant right operands.
 Word arithmetic, including multiplication and signed division, can read

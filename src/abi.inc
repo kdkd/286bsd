@@ -1,4 +1,4 @@
-%define BSD_RELEASE "5.17"
+%define BSD_RELEASE "5.18"
 %define BSD_MACHINE "i286"
 
 %define SYS_WRITE  0
@@ -22,7 +22,7 @@
     %ifdef CF_SPLIT_SHELL
         %define CF_COMMAND_OVERLAYS 1
         %define CF_EXTENDED_IO 1
-        %define USER_BYTES (63*1024+768)
+        %define USER_BYTES 65520
         %ifndef NO_NIC
             %define CF_NATIVE_SOCKETS 1
         %endif
