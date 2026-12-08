@@ -1,9 +1,10 @@
-%define BSD_RELEASE "3.63"
+%define BSD_RELEASE "3.64"
 
 %define SYS_WRITE  0
 %define SYS_READ   1
 %define SYS_YIELD  2
 %define SYS_PS     3
+%define PS_USER_VIEW 1
 %define SYS_TTY    4
 %define SYS_SPIN   5
 %define SYS_KILL   6

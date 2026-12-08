@@ -208,6 +208,11 @@ async function checkTextSwap(command) {
     const selected = await command('ps -p 5', '5 ttyv0 W    ' + name);
     assert.doesNotMatch(selected, /\r\n\s+1 ttyv0/);
     await command('ps', '5 ttyv0 W    ' + name);
+    const owners = await command('ps aux', 'USER     PID TTY   STAT    TIME COMMAND');
+    assert.match(owners, /\r\nroot +5 ttyv0 W +\d+:\d\d /);
+    const selectedOwner = await command('ps -p 5 -u', 'USER     PID TTY   STAT    TIME COMMAND');
+    assert.match(selectedOwner, /\r\nroot +5 ttyv0 W +\d+:\d\d /);
+    assert.doesNotMatch(selectedOwner, /\r\nroot +1 ttyv0/);
     if (executable === '/spool/swap-test') {
       const fd = openSync(disk, 'r+');
       try {
@@ -226,10 +231,12 @@ async function checkTextSwap(command) {
     await command('echo $?', '\r\n1\r\n');
   }
   assert.equal(written[0] - written[1], 6, written);
+  await command('ps -z', 'usage: ps [-aux] [-p PID]');
+  await command('echo $?', '\r\n1\r\n');
   await command('rm /spool/swap-test', prompt);
   await command('rm /spool/swap.c', prompt);
   console.log(`Passed: CF-backed worker wrote ${written[1]} sectors instead of ${written[0]}, kept a changed global, and resumed after text repair.`);
-  console.log('Passed: ps selects one PID and lists native names alongside jobs while their workers are swapped out.');
+  console.log('Passed: ps selects one PID and shows account names, CPU time, and executable names for swapped workers.');
 }
 
 async function checkGlobalState(command) {

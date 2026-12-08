@@ -1,4 +1,4 @@
-# 286BSD 3.63
+# 286BSD 3.64
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -312,7 +312,8 @@ sessions, login and idle times, and the
 most recent command. `last` lists the twelve most recent login records.
 On disk-loaded CF builds, these records survive reboot. An unfinished
 session from an earlier boot is marked `previous boot`.
-On the disk-loaded shell, `ps -p PID` selects one process. Both `ps`
+On the disk-loaded shell, `ps -p PID` selects one process, and
+`ps aux` adds the account name and accumulated CPU time. Both `ps`
 and `jobs` show the executable name of native programs, including
 swapped-out workers.
 `top` refreshes on VGA and Telnet until you press `q`. Use `top -b` for

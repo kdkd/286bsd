@@ -457,6 +457,12 @@ proc_exit:
 proc_ps:
     call get_tty
     mov si, ps_header
+%ifdef CF_COMMAND_OVERLAYS
+    test word [bp+F_CX], PS_USER_VIEW
+    jz .header
+    mov si, ps_user_header
+.header:
+%endif
     call tty_puts
 %ifdef CF_COMMAND_OVERLAYS
     mov di, [bp+F_BX]
@@ -495,9 +501,18 @@ proc_ps:
     jmp sys_return
 %ifdef CF_COMMAND_OVERLAYS
 .show:
+    test word [bp+F_CX], PS_USER_VIEW
+    jnz .user
     mov si, ps_indent
     call tty_puts
     jmp show_proc
+.user:
+    call proc_user_column
+    call show_proc_details
+    call top_cpu_time
+    mov al, ' '
+    call tty_putchar
+    jmp proc_command_name
 %endif
 
 proc_jobs:
@@ -518,6 +533,12 @@ proc_jobs:
     jmp sys_return
 
 show_proc:
+%ifdef CF_COMMAND_OVERLAYS
+    call show_proc_details
+    jmp proc_command_name
+
+show_proc_details:
+%endif
     mov ax, di
     shr ax, 1
     inc ax
@@ -548,7 +569,11 @@ show_proc:
     je .state
     mov si, ps_done
 .state:
+%ifdef CF_COMMAND_OVERLAYS
+    jmp tty_puts
+%else
     call tty_puts
+%endif
 proc_command_name:
     mov si, ps_shell
     cmp di, 2*TTY_COUNT
@@ -1082,6 +1107,9 @@ login_guest db "guest",0
 login_games db "games",0
 login_operator db "operator",0
 ps_header db "PID TTY   STAT COMMAND",13,10,0
+%ifdef CF_COMMAND_OVERLAYS
+ps_user_header db "USER     PID TTY   STAT    TIME COMMAND",13,10,0
+%endif
 ps_indent db "  ",0
 ps_running db " R    ",0
 ps_stopped db " T    ",0

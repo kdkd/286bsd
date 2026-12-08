@@ -339,6 +339,33 @@ get_current_tty:
     shr dx, 1
     ret
 
+proc_user_name:
+    mov si, di
+    and si, 2*TTY_COUNT-2
+    mov si, [session_user+si]
+    test si, si
+    jz .unknown
+    shl si, 1
+    mov si, [login_names+si]
+    ret
+.unknown:
+    mov si, top_unknown
+    ret
+
+%ifdef CF_COMMAND_OVERLAYS
+proc_user_column:
+    call proc_user_name
+    mov cx, si
+    call tty_puts
+    sub cx, si
+    add cx, 10                  ; eight-character username and one blank
+    mov al, ' '
+.pad:
+    call tty_putchar
+    loop .pad
+    ret
+%endif
+
 show_top_proc:
     mov ax, di
     shr ax, 1
@@ -353,26 +380,8 @@ show_top_proc:
     mov si, who_space
     call tty_puts
 %endif
-    mov si, di
-    and si, 2*TTY_COUNT-2
-    mov si, [session_user+si]
-    test si, si
-    jz .unknown
-    shl si, 1
-    mov si, [login_names+si]
-    jmp .user
-.unknown:
-    mov si, top_unknown
-.user:
 %ifdef CF_COMMAND_OVERLAYS
-    mov cx, si
-    call tty_puts
-    sub cx, si
-    add cx, 10                  ; eight-character username and one blank
-    mov al, ' '
-.user_pad:
-    call tty_putchar
-    loop .user_pad
+    call proc_user_column
     mov si, [active+di]
     shl si, 1
     mov si, [top_state_names+si-2]
@@ -455,6 +464,7 @@ top_cpu_time:
     mov al, 'H'
     jmp tty_putchar
 %else
+    call proc_user_name
     call tty_puts
     mov si, who_space
     call tty_puts
