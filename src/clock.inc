@@ -155,12 +155,13 @@ proc_clock:
 
 %ifdef CF_COMMAND_OVERLAYS
 ; Wait briefly for a safe read window and reject a sample that spans an update.
-; The poll limit keeps a missing or stuck clock from holding ring 0 indefinitely.
+; Allow the RTC to finish an update on fast hosts as well as on ISA hardware.
+; Keep the poll count bounded in case update-in-progress stays set.
 rtc_snapshot:
     mov cx, 5
 .retry:
     push cx
-    mov cx, 128
+    mov cx, 8192
 .wait:
     mov al, 0x0a
     call cmos_read
