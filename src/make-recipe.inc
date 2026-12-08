@@ -1,9 +1,32 @@
 ; Expand one bounded recipe line into the resident command buffer.
 overlay_make_recipe:
     mov di, U(build_args)
+    mov ah, [U(make_silent)]
+.prefix:
+    jcxz .empty
+    mov al, [si]
+    cmp al, ' '
+    jbe .consume
+    cmp al, '#'
+    je .empty
+    cmp al, '@'
+    je .silent
+    cmp al, '-'
+    jne .expand
+    or ah, MAKE_RECIPE_IGNORE
+    jmp .consume
+.silent:
+    or ah, MAKE_RECIPE_SILENT
+.consume:
+    inc si
+    dec cx
+    jmp .prefix
+.expand:
+    mov [U(make_recipe_flags)], ah
     mov dx, 8
     call make_recipe_text
     jc .invalid
+.empty:
     mov byte [di], 0
     jmp ok
 .invalid:
@@ -468,7 +491,7 @@ make_default_machine db BSD_MACHINE,0
 make_target_var db ".TARGET"
 make_sources_var db ".ALLSRC"
 make_implicit_var db ".IMPSRC"
-make_expansion_error db "make: invalid, recursive, or long recipe expansion",13,10,0
+make_expansion_error db "make: invalid or oversized recipe expansion",13,10,0
 make_variable_name dw 0
 make_variable_size dw 0
 make_value dw 0

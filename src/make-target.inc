@@ -49,3 +49,14 @@ overlay_make_select_target:
     mov dx, U(make_cli_targets)
 .execute:
     jmp dx
+
+overlay_make_ignored:
+    push cx
+    say make_ignored_prefix
+    pop ax
+    call print_number
+    say make_ignored_suffix
+    jmp ok
+
+make_ignored_prefix db "*** Error code ",0
+make_ignored_suffix db " (ignored)",13,10,0

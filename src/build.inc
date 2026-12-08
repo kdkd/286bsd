@@ -1,5 +1,7 @@
 %define ASM_NAME_BYTES 16
 %ifdef CF_COMMAND_OVERLAYS
+%define MAKE_RECIPE_SILENT 1
+%define MAKE_RECIPE_IGNORE 2
 %define ASM_SYMBOL_SPACE 1512
 %define ASM_RAW_SYMBOL_SPACE 4032
 %define ASM_SYMBOL_NAME_BYTES 32
@@ -469,7 +471,7 @@ make_recipe_next dw 0
 make_recipe_left dw 0
 make_recipe_active db 0
 %ifdef CF_COMMAND_OVERLAYS
-make_recipe_echo db 0
+make_recipe_flags db 0
 make_dry_run db 0
 make_silent db 0
 make_rule_name dw 0
@@ -509,33 +511,16 @@ make_run_recipe:
     push cx
     lea si, [di+1]
     lea cx, [bx-1]
-.trim:
-    jcxz .skip
-    cmp byte [si], ' '
-    ja .prefix
-    inc si
-    dec cx
-    jmp .trim
-.prefix:
-    cmp byte [si], '#'
-    je .skip
-    mov al, [U(make_silent)]
-    xor al, 1
-    mov [U(make_recipe_echo)], al
-    cmp byte [si], '@'
-    jne .expand
-    mov byte [U(make_recipe_echo)], 0
-    inc si
-    dec cx
-.expand:
-    call make_prepare_recipe
+    call make_expand_recipe
     test ax, ax
     jnz .result
     mov si, U(build_args)
+    cmp byte [si], 0
+    je .skip
     cmp byte [U(make_dry_run)], 0
     jne .show
-    cmp byte [U(make_recipe_echo)], 0
-    je .run
+    test byte [U(make_recipe_flags)], MAKE_RECIPE_SILENT
+    jnz .run
 .show:
     push si
     call print
@@ -568,10 +553,20 @@ make_run_recipe:
     cmp byte [U(make_recipe_active)], 2
     jne .inherited_io
     call run_line_from
-    jmp .result
+    jmp .status
 .inherited_io:
 %endif
     call execute_line
+%ifdef CF_COMMAND_OVERLAYS
+.status:
+    test ax, ax
+    jz .result
+    test byte [U(make_recipe_flags)], MAKE_RECIPE_IGNORE
+    jz .result
+    mov cx, ax
+    call make_report_ignored
+    xor ax, ax
+%endif
     jmp .result
 .skip:
     xor ax, ax
@@ -606,17 +601,6 @@ make_skip_current:
 .build:
     clc
     ret
-
-; Keep recipes in the manifest intact, including a bare LF terminator.
-make_prepare_recipe:
-    jcxz .literal
-    call make_contains_dollar
-    je make_expand_recipe
-.literal:
-    mov di, U(build_args)
-    rep movsb
-    mov byte [di], 0
-    jmp ok
 
 make_contains_dollar:
     mov di, si

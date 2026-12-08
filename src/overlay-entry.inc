@@ -118,6 +118,7 @@ overlay_command cmd_touch, CF_FILES_OVERLAY, overlay_touch
 overlay_command cmd_top, 3, overlay_top
 overlay_command cmd_sleep, CF_PAGER_OVERLAY, overlay_sleep
 overlay_command make_expand_recipe, CF_BUILD_OVERLAY, overlay_make_recipe
+overlay_command make_report_ignored, CF_FILES_OVERLAY, overlay_make_ignored
 overlay_command make_next_dependency, CF_BUILD_OVERLAY, overlay_make_next_dependency
 overlay_command cmd_test, CF_PAGER_OVERLAY, overlay_test
 overlay_command cmd_bracket, CF_PAGER_OVERLAY, overlay_bracket

@@ -2949,6 +2949,42 @@ async function checkMacroExpressions(serial) {
   console.log('Passed: C expression macros resolve at use, respect short-circuit conditions, and work in array bounds and native code.');
 }
 
+async function checkMakeRecipePrefixes(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'prefix.mk');
+  writeFileSync(source, [
+    'FAIL=false', 'LOOP=$(LOOP)',
+    'continue:', '\t-false', "\t@-sh -c 'exit 7'", '\t-@$(FAIL)',
+    '\t    # Ignore $(LOOP) in a comment.', '\t@write /spool/make-prefix-data complete',
+    'stop:', '\t@-false', '\t@false', '\t@echo unexpected continuation',
+    'invalid:', '\t-@echo $(LOOP)', '\t@echo unexpected continuation', '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'prefix.mk', source]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    const dry = await command('make -n -f /spool/prefix.mk continue', prompt);
+    assert.match(dry, /\r\nfalse\r\nsh -c 'exit 7'\r\nfalse\r\nwrite /);
+    assert.doesNotMatch(dry, /\(ignored\)|LOOP/);
+    await command('test ! -e /spool/make-prefix-data', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    const result = await command('make -f /spool/prefix.mk continue', prompt);
+    assert.match(result, /\r\nfalse\r\n\*\*\* Error code 1 \(ignored\)/);
+    assert.match(result, /\r\n\*\*\* Error code 7 \(ignored\)/);
+    assert.doesNotMatch(result, /\r\nsh -c|\r\nwrite /);
+    await command('echo $?', '\r\n0\r\n');
+    await command('cat /spool/make-prefix-data', '\r\ncomplete\r\n');
+    const failed = await command('make -f /spool/prefix.mk stop', prompt);
+    assert.doesNotMatch(failed, /unexpected continuation/);
+    await command('echo $?', '\r\n1\r\n');
+    const invalid = await command('make -f /spool/prefix.mk invalid', prompt);
+    assert.match(invalid, /invalid or oversized recipe expansion/);
+    assert.doesNotMatch(invalid, /\(ignored\)|unexpected continuation/);
+    await command('echo $?', '\r\n2\r\n');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: make recipe prefixes combine silence with ignored command failures and preserve dry runs and expansion errors.');
+}
+
 async function checkMakeSyntax(serial) {
   const clean = readFileSync(disk);
   const input = join(scratch, 'make-input');
@@ -3005,7 +3041,7 @@ async function checkMakeSyntax(serial) {
     await command('make -f /spool/make-lex.mk /spool/make-expanded', 'cc: wrote /spool/make-expanded');
     await command('/spool/make-expanded', prompt);
     await command('echo $?', '\r\n53\r\n');
-    await command('make -f /spool/make-lex.mk /spool/make-recursive', 'make: invalid, recursive, or long recipe expansion');
+    await command('make -f /spool/make-lex.mk /spool/make-recursive', 'make: invalid or oversized recipe expansion');
     await command('echo $?', '\r\n2\r\n');
     await command('unset PORT_SRC', prompt);
     await command('make -f /spool/make-deps.mk',
@@ -6086,6 +6122,7 @@ try {
     await checkUnsignedBytes(serial);
     await checkPreprocessor(serial);
     await checkMacroExpressions(serial);
+    await checkMakeRecipePrefixes(serial);
     await checkMakeSyntax(serial);
     await checkMakeIncludes(serial);
     await checkMakeConditionals(serial);
@@ -7009,9 +7046,9 @@ try {
       const failedBatch = await command('make -f /spool/recipe.mk failed-batch', 'missing or invalid build rule');
       assert.doesNotMatch(failedBatch, /finished report/);
       await command('echo $?', '\r\n1\r\n');
-      await command('make -f /spool/recipe.mk cycle', 'make: invalid, recursive, or long recipe expansion');
+      await command('make -f /spool/recipe.mk cycle', 'make: invalid or oversized recipe expansion');
       await command('echo $?', '\r\n2\r\n');
-      await command('make -f /spool/recipe.mk overflow', 'make: invalid, recursive, or long recipe expansion');
+      await command('make -f /spool/recipe.mk overflow', 'make: invalid or oversized recipe expansion');
       await command('echo $?', '\r\n2\r\n');
       await command('rm make-proof.c', prompt);
       await command('rm unused.c', prompt);

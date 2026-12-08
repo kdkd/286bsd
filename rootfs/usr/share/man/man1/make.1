@@ -49,7 +49,9 @@ DESCRIPTION
     $@ and ${.TARGET} name the target. $< is its first prerequisite.
     $> and ${.ALLSRC} list all prerequisites. $$ emits a dollar sign.
     Prefix a recipe command with @ to suppress its echo, or use -s to
-    suppress all recipe echoes. Use -n to show the commands without
+    suppress all recipe echoes. Prefix a recipe command with - to continue
+    after a failed command. Combine the prefixes as @- or -@.
+    Use -n to show the commands without
     executing them. A backslash at the end of a rule or assignment
     line continues it. An unescaped # starts a comment on those lines.
 
