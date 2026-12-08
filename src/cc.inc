@@ -937,7 +937,24 @@ cc_integer_type:
     call cc_token
     jnc .done
     mov bx, U(token_off_t)
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_token
+    jnc .done
+    mov bx, U(token_ssize_t)
+    call cc_token
+    jnc .done
+    mov bx, U(token_pid_t)
+    call cc_token
+    jnc .done
+    mov bx, U(token_short)
+    call cc_token
+    jc .done
+    mov bx, U(token_int)
+    call cc_token
+    clc
+%else
     jmp cc_token
+%endif
 .done:
     ret
 
@@ -1138,6 +1155,11 @@ cc_headers:
 %endif
 token_int db "int",0
 token_off_t db "off_t",0
+%ifdef CF_COMMAND_OVERLAYS
+token_ssize_t db "ssize_t",0
+token_pid_t db "pid_t",0
+token_short db "short",0
+%endif
 token_char db "char",0
 %ifdef CF_COMMAND_OVERLAYS
 token_unsigned db "unsigned",0

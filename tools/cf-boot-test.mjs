@@ -260,6 +260,32 @@ async function checkGlobalState(command) {
   console.log('Passed: native globals initialize per execution, share values with helpers, and honor local shadowing.');
 }
 
+async function checkSignedTypes(command) {
+  const path = '/spool/signed-types.c';
+  await command('write ' + path + ' #include <sys/types.h>', prompt);
+  for (const line of [
+    '#include <unistd.h>',
+    'static ssize_t count;',
+    'static short twice(short int value) { return value * 2; }',
+    'static pid_t current(pid_t value) { return value; }',
+    'int main(void) {',
+    'short words[2]; short int *p; char bytes[1]; pid_t pid; ssize_t n;',
+    'words[1]=-123; p=words; pid=getpid();',
+    'if (pid<=0 || current(pid)!=pid || twice(p[1])!=-246) return 1;',
+    'if (sizeof(short int)!=2 || sizeof(ssize_t)!=2 || sizeof(pid_t)!=2) return 2;',
+    'n=read(-1,bytes,1); if (n>=0) return 3;',
+    'count=write(1,"signed native types",19); if (count!=19) return 4;',
+    'return 0; }',
+  ]) {
+    await command('append ' + path + ' ' + line, prompt);
+  }
+  await command('cc ' + path, 'bytes of 80286 code');
+  await command('./a.out', '\r\nsigned native types');
+  await command('echo $?', '\r\n0\r\n');
+  await command('rm ' + path, prompt);
+  console.log('Passed: short, ssize_t and pid_t work in declarations, calls, arrays, sizeof and signed system call results.');
+}
+
 async function checkSizeof(command) {
   const source = '/spool/sizeof.c';
   const lines = [
@@ -4415,6 +4441,7 @@ try {
       await checkPrototypes(command);
       await checkGlobalState(command);
       await checkSizeof(command);
+      await checkSignedTypes(command);
       await checkLongIdentifiers(command);
       await checkCompoundAssignments(command);
       await checkAssignmentValues(command);
