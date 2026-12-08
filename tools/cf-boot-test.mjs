@@ -4783,12 +4783,16 @@ async function checkAssemblerSourceIncludes(serial) {
     ['wide include.inc', '; padding after the source line\n'.repeat(512) +
       '\t%include "constants.inc"\nhelper:\nmov ax, STATUS\nret\n'],
     ['constants.inc', 'STATUS equ 143'],
-    ['short.inc', '; short\n'],
+    ['short.inc', 'db 0x2a\n'],
     ['missing-include.s', '%include "not-present.inc"\nret\n'],
     ['cycle.inc', '%include "cycle.inc"\n'],
-    ['many-includes.s', '%include "short.inc"\n'.repeat(9) + 'ret\n'],
+    ['many-includes.s', '%define BODY "short.inc"\n' + '%include BODY\n'.repeat(260) + 'ret\n'],
     ['include-path.s', '%include "value.inc"\nmov ax, STATUS\nadd ax, OFFSET\nret\nincbin "value.dat"\n'],
   ];
+  for (let level = 0; level <= 9; level++) {
+    const content = level === 9 ? 'mov ax, 144\nret\n' : `%include "level${level + 1}.s"\n`;
+    sources.push([`level${level}.s`, content]);
+  }
   for (const [name, content] of sources) {
     const path = join(scratch, name);
     writeFileSync(path, content);
@@ -4800,7 +4804,7 @@ async function checkAssemblerSourceIncludes(serial) {
     await expect(prompt);
     await command('cd /spool', prompt);
     await command('as -o included include.s', 'as: wrote included');
-    for (const name of ['missing-include.s', 'cycle.inc', 'many-includes.s']) {
+    for (const name of ['missing-include.s', 'cycle.inc', 'level0.s']) {
       await command('as -o included ' + name, 'as: invalid include or include limit reached');
       await command('echo $?', '\r\n1\r\n');
     }
@@ -4808,6 +4812,12 @@ async function checkAssemblerSourceIncludes(serial) {
     assert.deepEqual(decodeUu(image, 'INCLUDED').subarray(8), readFileSync(expected));
     await command('./included', prompt);
     await command('echo $?', '\r\n143\r\n');
+    await command('as -o included level1.s', 'as: wrote included');
+    await command('./included', prompt);
+    await command('echo $?', '\r\n144\r\n');
+    await command('as -b -o /spool/many.bin many-includes.s', 'as: wrote /spool/many.bin');
+    const repeated = await command('uuencode many.bin MANY', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(repeated, 'MANY'), Buffer.concat([Buffer.alloc(260, 0x2a), Buffer.of(0xc3)]));
     await command('mkdir -p "lib first" lib2', prompt);
     await command(`echo 'STATUS equ 44' > 'lib first/value.inc'`, prompt);
     await command(`echo 'STATUS equ 20' > lib2/value.inc`, prompt);
@@ -4831,7 +4841,7 @@ async function checkAssemblerSourceIncludes(serial) {
     await command('echo $?', '\r\n102\r\n');
   });
   writeFileSync(disk, clean);
-  console.log('Passed: %include assembles a 16 KiB nested source, resumes split lines, and preserves the target on missing or cyclic input.');
+  console.log('Passed: %include handles 260 sequential includes and eight nested levels, resumes split lines, and preserves the target on missing or cyclic input.');
   console.log('Passed: as -I finds source and binary includes in quoted paths, gives the working directory precedence, and resets on each command.');
 }
 

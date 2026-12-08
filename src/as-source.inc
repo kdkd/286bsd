@@ -1,4 +1,4 @@
-%define ASM_SOURCE_INCLUDES 8
+%define ASM_SOURCE_FRAME_DEPTH 8
 %define ASM_SOURCE_CHUNK 512
 %define ASM_STREAM_BYTES (STREAM_STATE_WORDS*2)
 %define ASM_FRAME_SKIP ASM_STREAM_BYTES
@@ -14,9 +14,9 @@
 ; Keep the current chunk outside the root buffer, which INCBIN can reuse.
 ; Each frame saves the reader state before its chunk and the resume byte.
 asm_source_frames equ asm_source_buffer+ASM_SOURCE_CHUNK
-asm_source_initial equ asm_source_frames+(ASM_SOURCE_INCLUDES+1)*ASM_FRAME_BYTES
+asm_source_initial equ asm_source_frames+(ASM_SOURCE_FRAME_DEPTH+1)*ASM_FRAME_BYTES
 asm_source_next_state equ asm_source_initial+ASM_STREAM_BYTES
-%if EXEC_HEADER+ASM_RAW_BYTES+ASM_SOURCE_CHUNK+(ASM_SOURCE_INCLUDES+1)*ASM_FRAME_BYTES+2*ASM_STREAM_BYTES > CC_SOURCE_MAX+1
+%if EXEC_HEADER+ASM_RAW_BYTES+ASM_SOURCE_CHUNK+(ASM_SOURCE_FRAME_DEPTH+1)*ASM_FRAME_BYTES+2*ASM_STREAM_BYTES > CC_SOURCE_MAX+1
     %error Assembler source frames exceed the compiler workspace
 %endif
 
@@ -65,7 +65,6 @@ asm_source_ram:
     ret
 
 asm_source_rewind:
-    mov byte [U(asm_include_total)], 0
     mov word [U(asm_source_frame)], U(asm_source_frames)
     mov si, U(asm_source_initial)
     jmp asm_source_start_chunk
@@ -146,12 +145,9 @@ asm_source_include:
     jc .bad
     call asm_end_line
     jc .bad
-    cmp byte [U(asm_include_total)], ASM_SOURCE_INCLUDES
-    jae .bad
     mov si, dx
     call asm_source_find_include
     jc .bad
-    inc byte [U(asm_include_total)]
     call asm_source_push
     jc .bad
     mov si, U(stream_state)
@@ -298,7 +294,6 @@ asm_source_save_position:
     ret
 
 asm_source_frame dw 0
-asm_include_total db 0
 asm_include_error db "as: invalid include or include limit reached",13,10,0
 asm_repeat_unclosed db "as: unclosed %rep",13,10,0
 asm_repeat_top dw 0

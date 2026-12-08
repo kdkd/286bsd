@@ -428,4 +428,4 @@ asm_macro_serial dw 0
 asm_macro_line equ shell_overlay_end-ASM_LINE_BYTES
 asm_macros_end equ asm_macro_line
 asm_macros equ asm_macros_end-ASM_MACRO_LIMIT*ASM_MACRO_BYTES
-asm_macro_calls equ asm_macros-ASM_SOURCE_INCLUDES*ASM_MACRO_CALL_BYTES
+asm_macro_calls equ asm_macros-ASM_SOURCE_FRAME_DEPTH*ASM_MACRO_CALL_BYTES
