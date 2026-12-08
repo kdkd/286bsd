@@ -8,7 +8,6 @@
 cmd_cc:
     xor ax, ax
     mov [U(cc_output)], ax
-    mov [U(cc_macro_count)], al
 %ifdef CF_COMMAND_OVERLAYS
     mov [U(literal_used)], ax
     mov [U(cc_global_count)], al
@@ -41,6 +40,8 @@ cmd_cc:
     call skip_spaces
     jmp .options
 .output:
+%else
+    mov [U(cc_macro_count)], al
 %endif
     cmp word [si], 0x6f2d
     jne .source
@@ -155,8 +156,8 @@ cmd_cc:
     pop ax
     call print_number
     say newline
-.failed:
 %endif
+.failed:
     mov ax, 1
     ret
 .usage:
@@ -165,8 +166,7 @@ cmd_cc:
     jne .failed
 %endif
     say cc_usage
-    mov ax, 1
-    ret
+    jmp .failed
 
 cc_translation_unit:
 %ifdef CF_COMMAND_OVERLAYS

@@ -1,4 +1,4 @@
-# 286BSD 4.13
+# 286BSD 4.14
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -669,15 +669,14 @@ and `__builtin_mul_overflow` for signed `int`. Each stores the low word
 through its third argument and returns 1 on overflow or 0 otherwise.
 On a disk-loaded build, `execl(path, arg0, ..., 0)` starts a native
 executable in the current process. Use `execv(path, argv)` to forward
-the argument vector, or `execv(path, argv + 1)` to drop its first entry.
-A local array such as `char *arguments[9]` can hold up to eight arguments
-and a null terminator for `execv`.
-Both preserve open descriptors, file positions, the working directory,
-and pending standard input.
+all or part of its argument vector. `execvp(file, argv)` searches `PATH`
+for a native executable. A custom vector holds up to eight arguments and
+a null terminator. These calls preserve descriptors, file offsets, the
+working directory, and pending standard input.
 Native C can use `getenv(NAME)` to read a snapshot of exported shell
 variables, the login's `HOME` and `PATH`, and the terminal's `TERM`. The
-snapshot follows `fork()`, `execl()`, and `execv()` and stays with a background job
-when the shell changes.
+snapshot survives `fork()` and program replacement and stays with a
+background job when the shell changes.
 See `man 3 execl` for the path and argument rules. [FreeBSD 2.2.7 exec(3)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.7-RELEASE&query=exec&sektion=3)
 `fork()` copies a native worker into the other worker slot on its
 terminal, when that slot and a resident arena are available. Parent

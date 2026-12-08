@@ -186,12 +186,13 @@ execl_ready:
     test si, si
     jz syscall.invalid
     mov bx, [current]
-    call vfs_copy_path_from_si
-    jc syscall.invalid
-    call execl_stage_file
-    jc syscall.invalid
-    mov si, SRC_CACHE_STORE
-    call exec_validate
+    cmp word [bp+F_AX], SYS_EXECVP
+    je .search
+    call exec_stage_path
+    jmp .staged
+.search:
+    call execvp_stage
+.staged:
     jc syscall.invalid
 
     ; Validation and disk I/O are complete. Keep the PID, cwd, and file
@@ -240,6 +241,121 @@ execl_ready:
     mov word [bp+F_SP], WORKER_BYTES-2
     mov word [bp+F_FLAGS], 0x202
     jmp vfs_empty
+
+exec_stage_path:
+    call vfs_copy_path_from_si
+    jmp exec_stage_folded
+
+exec_stage_input:
+    call vfs_copy_path_from_si.fold_input
+exec_stage_folded:
+    jc .done
+    call execl_stage_file
+    jc .done
+    mov si, SRC_CACHE_STORE
+    jmp exec_validate
+.done:
+    ret
+
+; Search the worker's inherited PATH for a bare name. Scan each component
+; in the caller's arena, since the candidate buffer is reused for disk I/O.
+execvp_stage:
+    mov es, [user_alias+bx]
+    mov di, vfs_input
+    mov dx, WORKER_BYTES
+    call copy_user_path
+    jc .missing
+    mov di, vfs_input
+    cmp byte [di], 0
+    je .missing
+.name_byte:
+    mov al, [di]
+    inc di
+    cmp al, '/'
+    je .direct
+    test al, al
+    jnz .name_byte
+
+    ; HOME and PATH are the first two environment records. Verify the
+    ; second record's name and bounds before reading its value.
+    xor ax, ax
+    mov al, [es:worker_environment]
+    cmp al, 8
+    jb .direct
+    mov si, ax
+    add si, worker_environment
+    mov al, [es:si]
+    cmp al, 8
+    jb .direct
+    add ax, si
+    cmp ax, worker_environment+WORKER_ENV_BYTES
+    jae .direct
+    mov di, ax
+    cmp byte [es:di-1], 0
+    jne .direct
+    cmp word [es:si+2], 'PA'
+    jne .direct
+    cmp word [es:si+4], 'TH'
+    jne .direct
+    cmp byte [es:si+6], 0
+    jne .direct
+    add si, 7
+.component:
+    mov di, vfs_input
+.path_byte:
+    es lodsb
+    test al, al
+    jz .candidate
+    cmp al, ':'
+    je .candidate
+    cmp di, vfs_input+FILE_NAME-1
+    jae .skip_component
+    mov [di], al
+    inc di
+    jmp .path_byte
+.candidate:
+    dec si
+    push si
+    cmp di, vfs_input
+    je .basename
+    cmp byte [di-1], '/'
+    je .basename
+    mov byte [di], '/'
+    inc di
+.basename:
+    mov cx, vfs_input+FILE_NAME
+    sub cx, di
+    jz .next
+    mov si, [bp+F_SI]
+    mov dx, WORKER_BYTES
+    call copy_user_path_bounded
+    jc .next
+    call exec_stage_input
+    pop si
+    jnc .found
+    mov bx, [current]
+    mov es, [user_alias+bx]
+    jmp .separator
+.next:
+    pop si
+.separator:
+    es lodsb
+    test al, al
+    jnz .component
+.missing:
+    stc
+.found:
+    ret
+.skip_component:
+    es lodsb
+    cmp al, ':'
+    je .component
+    test al, al
+    jnz .skip_component
+    jmp .missing
+.direct:
+    mov si, [bp+F_SI]
+    jmp exec_stage_path
 
 ; Stage a native file in the shared executable cache. Only pin a spool
 ; record if it is already pinned for text or lacks other open references.

@@ -218,8 +218,13 @@ cc_execl_expression:
     pop ax
     jmp cc_call_error
 
+cc_execvp_expression:
+    push word U(cc_execvp_code)
+    jmp cc_execv_expression.arguments
+
 cc_execv_expression:
     push word U(cc_execv_code)
+.arguments:
     call cc_fd_begin_pointer
     jc cc_fd_error
     mov bx, U(token_comma)
@@ -505,6 +510,14 @@ cc_execv_code:
     pop dx
     pop si
     sys SYS_EXECV
+.end:
+
+cc_execvp_code:
+    db .end-.first
+.first:
+    pop dx
+    pop si
+    sys SYS_EXECVP
 .end:
 
 ; Store the low word and return the processor's signed overflow flag.
@@ -1117,6 +1130,7 @@ cc_fd_calls:
     cc_table_entry "rename", U(cc_rename_expression)
     cc_table_entry "execl", U(cc_execl_expression)
     cc_table_entry "execv", U(cc_execv_expression)
+    cc_table_entry "execvp", U(cc_execvp_expression)
     cc_table_entry "__builtin_add_overflow", U(cc_checked_add)
     cc_table_entry "__builtin_sub_overflow", U(cc_checked_sub)
     cc_table_entry "__builtin_mul_overflow", U(cc_checked_mul)

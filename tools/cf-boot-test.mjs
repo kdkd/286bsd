@@ -1481,6 +1481,7 @@ async function checkExecv(command) {
   const parent = '/spool/exec-vector';
   const child = '/spool/exec-vector-child';
   const custom = '/spool/exec-vector-custom';
+  const search = '/spool/exec-search';
   for (const [path, lines] of [
     [parent, [
       'int main(int argc,char **argv){int zero[1]; int cut=argc-3;',
@@ -1505,6 +1506,13 @@ async function checkExecv(command) {
       'int main(int argc,char **argv){if(getchar()!=88 || chdir("/tmp")) return 32;',
       'return launch(argv[1]);}',
     ]],
+    [search, [
+      '#include <unistd.h>',
+      'int main(int argc,char **argv){',
+      'if(execvp("",argv)!=-1 || execvp("missing",argv)!=-1) return 31;',
+      'if(getchar()!=88 || chdir("/tmp")) return 32;',
+      'if(execvp(argv[1],argv+1)==-1) return 35; return 36;}',
+    ]],
   ]) {
     for (const [index, line] of lines.entries()) {
       await command((index ? 'append ' : 'write ') + path + '.c ' + line, prompt);
@@ -1518,11 +1526,26 @@ async function checkExecv(command) {
   }
   await command(`echo XYZ | ${custom} ${child}`, '\r\nexecv replaced process\r\n');
   await command('echo $?', '\r\n43\r\n');
+  const local = '/tmp/exec-vector-child';
+  await command(`write ${local} invalid executable`, prompt);
+  await command(`export PATH=/tmp:/spool/${'x'.repeat(55)}:/spool/`, prompt);
+  await command(`echo XYZ | ${search} exec-vector-child payload ''`, '\r\nexecv replaced process\r\n');
+  await command('echo $?', '\r\n43\r\n');
+  await command(`rm ${local}`, prompt);
+  await command(`cc -o ${local} ${child}.c`, 'cc: wrote ' + local);
+  await command("export PATH=''", prompt);
+  for (const name of ['exec-vector-child', './exec-vector-child', child]) {
+    await command(`echo XYZ | ${search} ${name} payload ''`, '\r\nexecv replaced process\r\n');
+    await command('echo $?', '\r\n43\r\n');
+  }
+  await command(`echo XYZ | ${search} ./missing payload ''`, prompt);
+  await command('echo $?', '\r\n35\r\n');
+  await command('unset PATH', prompt);
   await command('man 3 execv | cat', 'execv - replace a process from an argument vector');
-  for (const path of [parent, child, custom, parent + '.c', child + '.c', custom + '.c', '/tmp/vector-data']) {
+  for (const path of [parent, child, custom, search, parent + '.c', child + '.c', custom + '.c', search + '.c', local, '/tmp/vector-data']) {
     await command('rm ' + path, prompt);
   }
-  console.log('Passed: execv forwards argv or a custom pointer array, preserves cwd and stdin, and rejects invalid vectors.');
+  console.log('Passed: execv preserves argv, cwd and stdin. execvp searches PATH, skips invalid files and accepts explicit paths.');
 }
 
 async function checkV5Executable(serial) {

@@ -421,9 +421,11 @@ On the embedded CF shell, compile `/usr/src/ports/extra/dd.c` for
 `dd-cf.c`, which also supports `skip`, `seek`, and `conv=notrunc`.
 On the disk-loaded shell, build `comm`, `pax`, `stat`, `tar`, or `untar` with
 `make -f /usr/src/ports/extra/Makefile.cf /spool/bin/comm`, substituting the
-target pathname. All five are installed on the workstation image. `comm` compares
-two sorted text files, using `-1`, `-2`, and `-3` to suppress output columns.
-One input can be `-` for standard input. It accepts lines up to 255 bytes.
+target pathname. All five are installed on the workstation image. The server
+image also installs `comm`. It compares two sorted text files, using `-1`,
+`-2`, and `-3` to suppress columns and `-i` to ignore ASCII case. One input
+can be `-` for standard input. It accepts lines up to 255 bytes.
+[FreeBSD comm(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+6.2-RELEASE&query=comm&sektion=1)
 The workstation and server images include `paste` to join matching lines
 from up to four named files. Use `paste -d , LEFT RIGHT` for comma-separated
 columns, or `paste -s -d , FILE` to join the lines within one file.

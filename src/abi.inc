@@ -1,4 +1,4 @@
-%define BSD_RELEASE "4.13"
+%define BSD_RELEASE "4.14"
 
 %define SYS_WRITE  0
 %define SYS_READ   1
@@ -445,6 +445,7 @@
 %define SYS_LSEEK32   110
 %define SYS_GETENV    111
 %define SYS_EXECV     112
+%define SYS_EXECVP    113
 %define VGA_ENTER 0
 %define VGA_LEAVE 1
 %define VGA_PALETTE 2
@@ -494,7 +495,7 @@
 %%done:
 %endmacro
 %ifdef CF_COMMAND_OVERLAYS
-    %define SYS_LAST_CALL SYS_EXECV
+    %define SYS_LAST_CALL SYS_EXECVP
 %elifdef CF_EXTENDED_IO
     %define SYS_LAST_CALL SYS_RMDIR
 %elifdef CF_ROOT

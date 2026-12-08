@@ -5,6 +5,7 @@ NAME
 
 SYNOPSIS
      int execv(const char *path, char *const argv[]);
+     int execvp(const char *file, char *const argv[]);
 
 DESCRIPTION
      Run a native executable at path in the current process. Pass a
@@ -13,8 +14,12 @@ DESCRIPTION
      it, such as argv + 1. The argument limits and inherited process
      state are the same as for execl(3).
 
+     execvp searches the inherited PATH for native executables when
+     file contains no slash. Empty PATH components mean the working
+     directory. A name with a slash is used directly.
+
 RETURN VALUES
-     A successful call starts the new program. On failure, execv
+     A successful call starts the new program. On failure, either call
      returns -1 and the original program continues.
 
 SEE ALSO

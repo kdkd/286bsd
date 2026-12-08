@@ -483,6 +483,7 @@ vfs_copy_path_from_si:
     mov dx, WORKER_BYTES
     call copy_user_path
     jc .bad
+.fold_input:
     mov ax, KD
     mov es, ax
     mov si, vfs_input
@@ -521,6 +522,7 @@ vfs_copy_path_from_si:
 ; Copy a NUL-terminated pathname from ES:SI below DX into DS:DI.
 copy_user_path:
     mov cx, FILE_NAME
+copy_user_path_bounded:
 .byte:
     cmp si, dx
     jae .bad
