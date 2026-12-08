@@ -2701,6 +2701,12 @@ async function checkSedAddresses(serial) {
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     await command("echo 'a test' | sed 's/a test/a result/'", '\r\na result\r\n');
+    await command("echo 'one/one' | sed 's|one|<&>|g'", '\r\n<one>/<one>\r\n');
+    await command(String.raw`echo 'a/b a/b' | sed 's/a\/b/\&-&/'`, '\r\n&-a/b a/b\r\n');
+    await command(String.raw`echo 'before\after' | sed 's|\\|/|'`, '\r\nbefore/after\r\n');
+    await command(String.raw`echo 'a|b' | sed 's|a\|b|\||'`, '\r\n|\r\n');
+    await command(String.raw`sed 's|foo|dangling\' /spool/sed-lines`, 'usage: sed');
+    await command('echo $?', '\r\n1\r\n');
     for (const [args, expected] of [
       ["-n '2,3p' < /spool/sed-lines", longLine + 'third\r\n'],
       ["'2,3d' /spool/sed-lines", 'first\r\nlast\r\n'],
@@ -2725,7 +2731,7 @@ async function checkSedAddresses(serial) {
     await command('echo $?', '\r\n1\r\n');
     await command("sed -n '/[/p' /spool/sed-lines", 'sed: invalid regular expression address');
     await command('echo $?', '\r\n1\r\n');
-    await command('man 1 sed', 'SED(1)');
+    await command('man 1 sed | head -n 1', 'SED(1)');
   });
   writeFileSync(disk, clean);
   console.log('Passed: sed prints or deletes addressed CF lines across sectors and accepts quoted substitutions.');

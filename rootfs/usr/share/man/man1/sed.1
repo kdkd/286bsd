@@ -8,6 +8,9 @@ sed [-nE] '/PATTERN/[pd]' [FILE]
 
 Read FILE or standard input. The substitution form replaces a literal
 string once per line. Add g to replace every occurrence.
+On disk-loaded shells the first character after s chooses the delimiter.
+An ampersand in NEW repeats the matched text. A backslash quotes the
+delimiter or another backslash. Use \& to write a literal ampersand.
 
 On disk-loaded shells, -n with p prints the selected line or range
 of lines. Use $p for the last line. The d form omits the selected

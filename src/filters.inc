@@ -496,10 +496,16 @@ cmd_sed:
     mov si, dx
     cmp byte [U(sed_print_only)], 0
     jne sed_addressed
-    cmp word [si], 's/'
+    cmp byte [si], 's'
     jne sed_addressed
     cmp byte [U(sed_extended)], 0
     jne .usage
+    mov al, [si+1]
+    cmp al, ' '
+    jbe .usage
+    cmp al, 92
+    je .usage
+    mov [U(replace_delimiter)], al
 %else
     cmp word [si], 0x2f73
     jne .usage
@@ -511,25 +517,64 @@ cmd_sed:
 %endif
     add si, 2
     mov [U(search_literal)], si
+%ifdef CF_COMMAND_OVERLAYS
+    mov di, si
+%else
     xor cx, cx
+%endif
 .pattern:
     lodsb
+%ifdef CF_COMMAND_OVERLAYS
+    cmp al, [U(replace_delimiter)]
+    je .replacement
+    test al, al
+    jz .usage
+    cmp al, 92
+    jne .pattern_byte
+    mov al, [si]
+    cmp al, [U(replace_delimiter)]
+    je .pattern_escape
+    cmp al, 92
+    je .pattern_escape
+    mov al, 92
+    jmp .pattern_byte
+.pattern_escape:
+    inc si
+.pattern_byte:
+    stosb
+%else
     cmp al, '/'
     je .replacement
     test al, al
     jz .usage
     inc cx
+%endif
     jmp .pattern
 .replacement:
+%ifdef CF_COMMAND_OVERLAYS
+    mov cx, di
+    sub cx, [U(search_literal)]
+    mov byte [di], 0
+%else
+    mov byte [si-1], 0
+%endif
     test cx, cx
     jz .usage
     mov [U(search_size)], cx
-    mov byte [si-1], 0
     mov [U(replace_literal)], si
 .scan_replacement:
     lodsb
+%ifdef CF_COMMAND_OVERLAYS
+    cmp al, [U(replace_delimiter)]
+    je .flags
+    cmp al, 92
+    jne .replacement_byte
+    lodsb
+.replacement_byte:
+%else
     cmp al, '/'
     je .flags
+%endif
     test al, al
     jz .usage
     jmp .scan_replacement
@@ -609,7 +654,11 @@ cmd_sed:
     sub cx, [U(search_size)]
     push si
     mov si, [U(replace_literal)]
+%ifdef CF_COMMAND_OVERLAYS
+    call sed_print_replacement
+%else
     call print
+%endif
     pop si
     cmp byte [U(replace_global)], 0
     jne .continue
@@ -638,6 +687,38 @@ cmd_sed:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
+sed_print_replacement:
+.next:
+    lodsb
+    test al, al
+    jz .done
+    cmp al, '&'
+    je .match
+    cmp al, 92
+    jne .byte
+    mov al, [si]
+    cmp al, [U(replace_delimiter)]
+    je .escaped
+    cmp al, '&'
+    je .escaped
+    cmp al, 92
+    je .escaped
+    mov al, 92
+    jmp .byte
+.escaped:
+    inc si
+.byte:
+    call print_char
+    jmp .next
+.match:
+    push si
+    mov si, [U(search_literal)]
+    call print
+    pop si
+    jmp .next
+.done:
+    ret
+
 sed_addressed:
     cmp byte [si], '/'
     je sed_regexp_address
@@ -1196,6 +1277,7 @@ cut_first dw 0
 cut_length dw 0
 %ifdef CF_COMMAND_OVERLAYS
 replace_streaming db 0
+replace_delimiter db 0
 replace_carry dw 0
 cut_column dw 0
 cut_cr db 0

@@ -587,6 +587,7 @@ try {
         await command('rm /spool/tee-root', 'at286% ');
         console.log('Passed: tr and tee stream exact output through multiple CF pipe stages.');
         await command('sed s/old/new/g < edits.txt', '\r\n' + editText.replaceAll('old', 'new'));
+        await command("sed 's|old|<&>|g' < edits.txt", '\r\n' + editText.replaceAll('old', '<old>'));
         await command('sed s/old/new/ < edits.txt', '\r\nnew ' + 'x'.repeat(507) + 'old old\r\nnew old\r\n');
         await command('cut -c 1-7 < cuts.txt', '\r\nxxxxxxx\r\nleft\rri\r\n\r\nend\r\n');
         await command('cut -d r -s -f 2 < cuts.txt', '\r\night\r\n');
