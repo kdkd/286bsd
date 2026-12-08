@@ -325,6 +325,9 @@ fault, or stop. A resumed program can request graphics mode again.
 
 ## Build and install ports
 
+On disk-loaded builds, `puts()` can be used in an expression. It returns
+zero after writing its text and line ending, or -1 if the write fails.
+
 On CF releases, `split -b 24k /dos/LARGE.BIN /spool/part-` divides a DOS
 file into pieces named `/spool/part-aa`, `/spool/part-ab`, and so on.
 `split -l 100 FILE PREFIX` divides text by line count. Run `man 1 split`

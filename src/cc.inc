@@ -403,9 +403,13 @@ cc_parameters:
 
 cc_puts:
     mov ax, W(lib_puts)
+%ifdef CF_COMMAND_OVERLAYS
+    jmp cc_string_function
+%else
     call cc_string_function
     jc cc_call_error
     jmp cc_end_statement
+%endif
 
 cc_fputs:
     call cc_fputs_expression

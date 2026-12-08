@@ -1587,12 +1587,14 @@ async function checkNativePipe(command) {
 async function checkStdioRedirect(command) {
   const sources = [
     ['/spool/stdio-child.c', [
-      'int main(void){char b[1];',
+      'int main(void){char b[1]; int fd;',
       'if(isatty(0) || isatty(1) || isatty(2)) return 30;',
       'if(getchar()!=81 || read(0,b,1)!=1 || b[0]!=82 || getchar()!=-1) return 31;',
       'if(close(0) || read(0,b,1)!=-1) return 32;',
-      'puts("OK"); if(write(2,"!",1)!=1) return 33; putchar(90);',
-      'if(close(2) || write(2,"bad",3)!=-1) return 34; return 73;}',
+      'if(puts("OK")<0 || write(2,"!",1)!=1) return 33; putchar(90);',
+      'if(close(2) || write(2,"bad",3)!=-1) return 34;',
+      'fd=open("/etc/passwd",O_RDONLY); if(fd<0 || dup2(fd,1)!=1) return 35;',
+      'if(puts("invisible")!=-1 || puts("")!=-1) return 36; return 73;}',
     ]],
     ['/spool/stdio-parent.c', [
       'int main(void){int in[2]; int out[2]; int st[1]; char b[32]; int p,n,at;',
@@ -1622,7 +1624,7 @@ async function checkStdioRedirect(command) {
   for (const file of [...sources.map(([path]) => path), '/spool/stdio-child']) {
     await command('rm ' + file, prompt);
   }
-  console.log('Passed: dup2 redirects all three standard descriptors through fork and execl, including puts and getchar.');
+  console.log('Passed: dup2 redirects all three standard descriptors through fork and execl. Native puts returns a status on successful and failed writes.');
 }
 
 async function checkMd5(serial, fixture) {

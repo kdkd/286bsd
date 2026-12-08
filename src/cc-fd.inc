@@ -1104,6 +1104,7 @@ cc_fd_calls:
     cc_table_entry "strncmp", U(cc_strncmp_expression)
 %endif
 %ifdef CF_COMMAND_OVERLAYS
+    cc_table_entry "puts", U(cc_puts)
     cc_table_entry "fgetc", U(cc_fgetc_expression)
     cc_table_entry "getc", U(cc_fgetc_expression)
     cc_table_entry "logwrite", U(cc_logwrite_expression)

@@ -42,30 +42,32 @@ run_image_end:
     push word 0x0a0d
     mov dx, si
 %%next:
-    cmp byte [si], 0
+    lodsb
+    test al, al
     je %%newline
     call %%write_byte
-    inc si
     jmp %%next
 %%newline:
     lea dx, [bp-2]
     call %%write_byte
     call %%write_byte
-    mov sp, bp
-    pop bp
     xor ax, ax
+%%done:
+    leave
     ret
 %%write_byte:
     mov bx, 1
 %%retry:
     sys SYS_WRITE
     test ax, ax
+    js %%done
     jnz %%written
     sys SYS_YIELD
     jmp %%retry
 %%written:
     inc dx
     ret
+    db 0x90                     ; Retain the next native entry point.
 %endmacro
 
 %macro PUTCHAR_BODY 0
