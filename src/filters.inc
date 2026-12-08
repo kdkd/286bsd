@@ -466,6 +466,9 @@ sort_usage db "usage: sort [-nru] [FILE]",13,10,0
 %include "sort-number.inc"
 %endif
 
+%define SED_REPLACE_ALL 1
+%define SED_REPLACE_PRINT 2
+
 cmd_sed:
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(sed_print_only)], 0
@@ -518,8 +521,6 @@ cmd_sed:
     mov si, dx
     cmp byte [si], 'y'
     je sed_translate
-    cmp byte [U(sed_print_only)], 0
-    jne sed_addressed
     cmp byte [si], 's'
     jne sed_addressed
     cmp byte [U(sed_extended)], 0
@@ -600,13 +601,35 @@ cmd_sed:
     jmp .scan_replacement
 .flags:
     mov byte [si-1], 0
-    mov byte [U(replace_global)], 0
+    mov byte [U(replace_flags)], 0
+%ifdef CF_COMMAND_OVERLAYS
+.flag_byte:
+    lodsb
+    test al, al
+    jz .open
+    cmp al, 'p'
+    jne .global_flag
+    or byte [U(replace_flags)], SED_REPLACE_PRINT
+    jmp .flag_byte
+.global_flag:
+    cmp al, 'g'
+    jne .usage
+    or byte [U(replace_flags)], SED_REPLACE_ALL
+    jmp .flag_byte
+%else
     cmp byte [si], 0
     je .open
     cmp word [si], 'g'
     jne .usage
-    mov byte [U(replace_global)], 1
+    mov byte [U(replace_flags)], SED_REPLACE_ALL
+%endif
 .open:
+%ifdef CF_COMMAND_OVERLAYS
+    test byte [U(replace_flags)], SED_REPLACE_PRINT
+    jnz sed_print_substitutions
+    cmp byte [U(sed_print_only)], 0
+    jne sed_quiet_stream
+%endif
     mov si, [U(text_input_path)]
     call skip_spaces
 %ifdef CF_COMMAND_OVERLAYS
@@ -680,7 +703,7 @@ cmd_sed:
     call print
 %endif
     pop si
-    cmp byte [U(replace_global)], 0
+    test byte [U(replace_flags)], SED_REPLACE_ALL
     jne .continue
     mov byte [U(replace_done)], 1
     jmp .continue
@@ -747,8 +770,8 @@ sed_translate:
     mov si, U(tr_from)
     mov di, U(tr_to)
     xor bx, bx
-.map:
     jcxz .input
+.map:
     lodsb
     cmp al, 10                 ; A line terminator is outside the pattern space.
     je .next
@@ -757,15 +780,21 @@ sed_translate:
     mov [U(cc_source)+bx], al
 .next:
     inc di
-    dec cx
-    jmp .map
+    loop .map
 .input:
-    mov si, [U(text_input_path)]
-    call shell_path_operand
-    jc overlay_sed.usage
-    mov [U(text_input_path)], si
     mov al, [U(sed_print_only)]
     inc al
+    jmp sed_translate_input
+
+sed_quiet_stream:
+    mov al, 2
+sed_translate_input:
+    push ax
+    mov si, [U(text_input_path)]
+    call shell_path_operand
+    pop ax
+    jc overlay_sed.usage
+    mov [U(text_input_path)], si
     mov [U(tr_mode)], al
     jmp overlay_tr.open
 
@@ -797,6 +826,33 @@ sed_translation_set:
 .bad:
     stc
     ret
+
+sed_print_substitutions:
+    mov ax, [U(search_literal)]
+    mov [U(search_term)], ax
+    mov byte [U(grep_flags)], 0
+    mov byte [U(replace_streaming)], 0
+    mov word [U(filter_line_handler)], U(sed_substituted_line)
+    jmp sed_read_addressed_lines
+
+sed_substituted_line:
+    pusha
+    call contains_text
+    popa
+    jc .ordinary
+    push si
+    push cx
+    call .write
+    pop cx
+    pop si
+.ordinary:
+    cmp byte [U(sed_print_only)], 0
+    jne sed_line_done
+    call .write
+    jmp sed_line_done
+.write:
+    mov byte [U(replace_done)], 0
+    jmp overlay_sed.filter
 
 sed_print_replacement:
 .next:
@@ -1433,7 +1489,7 @@ sort_flags db 0
 search_literal dw 0
 search_size dw 0
 replace_literal dw 0
-replace_global db 0
+replace_flags db 0
 replace_done db 0
 text_input_path dw 0
 tr_first dw 0

@@ -1,6 +1,6 @@
 SED(1)  286BSD General Commands
 
-sed 's/OLD/NEW/[g]' [FILE]
+sed [-n] 's/OLD/NEW/[gp]' [FILE]
 sed [-n] 'y/FROM/TO/' [FILE]
 sed [-n] '[N[,M]]p' [FILE]
 sed -n '$p' [FILE]
@@ -13,7 +13,9 @@ string once per line. Add g to replace every occurrence.
 On disk-loaded shells the first character after s chooses the delimiter.
 An ampersand in NEW repeats the matched text. A backslash quotes the
 delimiter or another backslash. Use \& to write a literal ampersand.
-Use -e SCRIPT to supply one script explicitly.
+The p flag prints a line when a substitution matches. With -n,
+it prints each matching line once. Use -e SCRIPT to supply one script
+explicitly. Substitution with p reads lines of up to 6384 bytes.
 
 On disk-loaded shells, the y command maps each byte in FROM to the byte
 in the same position in TO. The sets must have equal lengths. Use a

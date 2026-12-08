@@ -2792,6 +2792,11 @@ async function checkSedAddresses(serial) {
       ["'y/xi/XI/' /spool/sed-lines", 'fIrst\r\n' + longLine.toUpperCase() + 'thIrd\r\nlast\r\n'],
       ["-n -e 'y/a/A/' \"/spool/sed pattern\"", ''],
       [String.raw`'y/\nx/n\n/' /spool/sed-lines`, 'first\r\n' + '\n'.repeat(731) + 'third\r\nlast\r\n'],
+      ["-n 's/x/Z/gp' /spool/sed-lines", 'Z'.repeat(730) + '\n'],
+      ["'s/third/third-row/p' /spool/sed-lines", 'first\r\n' + longLine + 'third-row\r\nthird-row\r\nlast\r\n'],
+      ["-n -e 's/x/Z/pg' /spool/sed-lines", 'Z'.repeat(730) + '\n'],
+      ["-n 's/third/third-row/' /spool/sed-lines", ''],
+      ["-n 's/absent/present/p' /spool/sed-lines", ''],
       ["-n '$p' /spool/sed-lines", 'last\r\n'],
       ["-n '/^xx*$/p' < /spool/sed-lines", longLine],
       ["-n '/^(root)$/p' \"/spool/sed pattern\"", '(root)\r\n'],
@@ -2826,6 +2831,7 @@ async function checkSedAddresses(serial) {
   console.log('Passed: sed prints or deletes addressed CF lines across sectors, handles backward numeric ranges and unaddressed p and d, and accepts quoted substitutions.');
   console.log('Passed: sed regular expression addresses select or delete lines across sectors, with quoted paths and basic or extended matching.');
   console.log('Passed: sed y transliterates literal bytes across CF sectors, preserves line terminators, and rejects malformed sets.');
+  console.log('Passed: sed s accepts the p flag and combines it with -n and g, preserving line endings.');
 }
 
 async function checkStringMacros(serial) {
