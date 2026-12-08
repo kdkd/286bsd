@@ -10,10 +10,12 @@ sort_numeric_compare:
     push dx
     mov si, [bp-4]
     mov cx, [bp-2]
+    call sort_select_key
     mov di, U(sort_key_left)
     call sort_numeric_key
     mov si, [bp]
     mov cx, [bp+2]
+    call sort_select_key
     mov di, U(sort_key_right)
     call sort_numeric_key
     mov dx, [U(sort_key_left)+SORT_KEY_SIGN]

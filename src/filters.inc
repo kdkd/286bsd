@@ -266,11 +266,15 @@ uniq_group:
 %define SORT_NUMERIC 4
 %define SORT_FOLD 8
 %define SORT_BLANKS 16
-%define SORT_TEXT_KEY (SORT_FOLD | SORT_BLANKS)
+%define SORT_FIELD 32
+%define SORT_TEXT_KEY (SORT_FOLD | SORT_BLANKS | SORT_FIELD)
 
 cmd_sort:
     mov byte [U(sort_flags)], 0
 %ifdef CF_COMMAND_OVERLAYS
+    mov byte [U(sort_separator)], 0
+    mov word [U(sort_first_field)], 0
+    mov word [U(sort_last_field)], 0
 .option:
     cmp byte [si], '-'
     jne .operand
@@ -294,6 +298,10 @@ cmd_sort:
     je .fold
     cmp al, 'b'
     je .blanks
+    cmp al, 'k'
+    je .field
+    cmp al, 't'
+    je .separator
     cmp al, 'n'
     jne .usage
     or byte [U(sort_flags)], SORT_NUMERIC
@@ -314,6 +322,44 @@ cmd_sort:
     ja .flag
     call skip_spaces
     jmp .option
+.separator:
+    call skip_spaces
+    call shell_path_word
+    jc .usage
+    mov bx, dx
+    mov ax, [bx]
+    test al, al
+    jz .usage
+    test ah, ah
+    jnz .usage
+    mov [U(sort_separator)], al
+    jmp .option
+.field:
+    test byte [U(sort_flags)], SORT_FIELD
+    jnz .usage
+    call skip_spaces
+    call shell_path_word
+    jc .usage
+    push si
+    mov si, dx
+    call sort_field_number
+    jc .field_error
+    mov [U(sort_first_field)], ax
+    cmp byte [si], ','
+    jne .field_end
+    inc si
+    call sort_field_number
+    jc .field_error
+    mov [U(sort_last_field)], ax
+.field_end:
+    cmp byte [si], 0
+    jne .field_error
+    pop si
+    or byte [U(sort_flags)], SORT_FIELD
+    jmp .option
+.field_error:
+    pop si
+    jmp .usage
 .operand:
     cmp byte [si], 39
     je .quoted
@@ -489,7 +535,8 @@ cmd_sort:
 %assign sort_input_bytes CC_SOURCE_MAX+1
 %defstr sort_input_text sort_input_bytes
 sort_input_limit db "sort: cannot read input or input exceeds ",sort_input_text," bytes",13,10,0
-sort_usage db "usage: sort [-bfnru] [FILE]",13,10,0
+sort_usage db "usage: sort [-bfnru] [-k FIRST[,LAST]] [-t SEP] [FILE]",13,10,0
+%include "sort-field.inc"
 %include "sort-number.inc"
 
 ; Compare the transformed keys from the two line records at BP.
@@ -544,6 +591,7 @@ sort_text_key_compare:
     pop cx
     ret
 .key:
+    call sort_select_key
     test byte [U(sort_flags)], SORT_BLANKS
     jz .done
     mov bx, si

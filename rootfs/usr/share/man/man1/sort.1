@@ -1,6 +1,6 @@
 SORT(1)  286BSD General Commands
 
-sort [-bfnru] [FILE]
+sort [-bfnru] [-k FIRST[,LAST]] [-t SEP] [FILE]
 
 Read FILE or standard input and print lines in byte order. Use -r
 for reverse order. On disk-loaded shells, -u prints one copy of
@@ -10,6 +10,13 @@ filename beginning with a dash.
 Use -b to ignore leading spaces and tabs in sort keys. Use -f to
 compare ASCII letters without regard to case. Equal keys sort by
 the original lines. With -u, the first line for each key is kept.
+
+Use -k FIRST[,LAST] to compare one range of whole fields, numbered
+from 1. With LAST omitted, the key runs through the end of the line.
+By default each space or tab run between words starts the next field.
+Use -t SEP for a single separator byte, including adjacent separators
+that enclose an empty field. For example, sort -n -t : -k 3,3 sorts
+account lines by the numeric user ID field.
 
 Use -n to compare the decimal number at the start of each line.
 Leading spaces, tabs, and a minus sign are allowed. A line without
