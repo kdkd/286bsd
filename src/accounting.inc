@@ -12,8 +12,89 @@ sample_cpu:
     add di, 2
     cmp di, 2*PROC_COUNT
     jb .next
+%ifdef CF_COMMAND_OVERLAYS
+    inc byte [load_sample_seconds]
+    cmp byte [load_sample_seconds], 5
+    jb .done
+    mov byte [load_sample_seconds], 0
+    call sample_load
+.done:
+%endif
     popa
     ret
+
+%ifdef CF_COMMAND_OVERLAYS
+%define LOAD_SHIFT 11
+%define LOAD_SCALE (1 << LOAD_SHIFT)
+
+; The polling shells stay runnable even while waiting for a key. Count
+; runnable workers, whose process states distinguish sleep and stop.
+sample_load:
+    xor cx, cx
+    mov di, 2*TTY_COUNT
+.count:
+    cmp word [active+di], PROC_RUN
+    jne .next
+    inc cx
+.next:
+    add di, 2
+    cmp di, 2*PROC_COUNT
+    jb .count
+    xor di, di
+.decay:
+    mov ax, [load_averages+di]
+    mul word [load_decay+di]
+    shr ax, LOAD_SHIFT
+    shl dx, 16-LOAD_SHIFT
+    or ax, dx
+    mov bx, ax
+    mov ax, LOAD_SCALE
+    sub ax, [load_decay+di]
+    mul cx
+    add ax, bx
+    mov [load_averages+di], ax
+    add di, 2
+    cmp di, 6
+    jb .decay
+    ret
+
+; Five-second decay factors for 1, 5, and 15 minutes at scale 2048.
+load_decay dw 1884, 2014, 2036
+
+print_load_averages:
+    xor di, di
+.next:
+    mov al, ' '
+    call tty_putchar
+    push dx
+    mov ax, [load_averages+di]
+    mov bx, 100
+    mul bx
+    add ax, LOAD_SCALE/2
+    adc dx, 0
+    shr ax, LOAD_SHIFT
+    shl dx, 16-LOAD_SHIFT
+    or ax, dx
+    xor dx, dx
+    div bx
+    mov cx, dx
+    pop dx
+    call kdecimal
+    mov al, '.'
+    call tty_putchar
+    mov ax, cx
+    aam
+    add ax, 0x3030
+    xchg al, ah
+    call tty_putchar
+    mov al, ah
+    call tty_putchar
+    add di, 2
+    cmp di, 6
+    jb .next
+    mov si, kernel_newline
+    jmp tty_puts
+%endif
 
 proc_ticks:
     mov ax, [ticks]
@@ -206,7 +287,12 @@ status_uptime:
     call count_users
     call kdecimal
     mov si, up_users
+%ifdef CF_COMMAND_OVERLAYS
+    call tty_puts
+    jmp print_load_averages
+%else
     jmp tty_puts
+%endif
 
 proc_top:
     call get_tty
@@ -506,8 +592,8 @@ w_header db "USER",9,"TTY",9,"LOGIN(s)",9,"IDLE(s)",9,"WHAT",13,10,0
 w_shell db "/bin/sh",0
 up_prefix db "up ",0
 up_suffix db " seconds, ",0
-up_users db " users",13,10,0
 %ifdef CF_COMMAND_OVERLAYS
+up_users db " users, load averages:",0
 top_total db " processes: ",0
 top_running db " running",0
 top_comma db ", ",0
@@ -534,6 +620,7 @@ top_park db "PARK ",0
 top_kib db "K ",0
 top_percent db "% ",0
 %else
+up_users db " users",13,10,0
 top_processes db "Processes: ",0
 top_total db " total, ",0
 top_running db " runnable",13,10,0

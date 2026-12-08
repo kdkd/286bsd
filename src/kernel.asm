@@ -1581,6 +1581,10 @@ syscall_count resw 1
 switch_count resw 1
 subseconds resw 1
 uptime_seconds resw 1
+%ifdef CF_COMMAND_OVERLAYS
+load_sample_seconds resb 1
+load_averages resw 3
+%endif
 vga_state:
 vga_pos resw 1
 vga_saved resw 1

@@ -969,6 +969,40 @@ async function checkLsHumanSizes(serial) {
   console.log('Passed: ls -lh rounds CF sizes across byte and decimal boundaries.');
 }
 
+async function checkLoadAverages(serial) {
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    const averages = async (name) => {
+      const output = await command(name, 'load averages:');
+      const values = output.match(/load averages: (\d+\.\d\d) (\d+\.\d\d) (\d+\.\d\d)/);
+      assert.ok(values, output);
+      return values.slice(1).map(Number);
+    };
+    assert.deepEqual(await averages('uptime'), [0, 0, 0]);
+    const job = await command('spin', 'started PID ');
+    const pid = job.match(/started PID (\d+)/)[1];
+    let active;
+    for (let sample = 0; sample < 16; sample++) {
+      await pause(400);
+      active = await averages('uptime');
+      if (active[0]) break;
+    }
+    assert.deepEqual(active, [0.08, 0.02, 0.01]);
+    assert.deepEqual(await averages('w'), active);
+    assert.deepEqual(await averages('top -b'), active);
+    await command('stop ' + pid, prompt);
+    let stopped;
+    for (let sample = 0; sample < 16; sample++) {
+      await pause(400);
+      stopped = await averages('uptime');
+      if (stopped[0] < active[0]) break;
+    }
+    assert.deepEqual(stopped, [0.07, 0.02, 0.01]);
+    await command('kill ' + pid, prompt);
+  });
+  console.log('Passed: uptime, w, and top display fixed-point load that rises with a runnable worker and decays after stop.');
+}
+
 async function checkBrowseRename(guest, expect, command) {
   await command('mkdir /spool/rename-dir', prompt);
   await command('write /spool/rename-dir/original original contents', prompt);
@@ -4349,6 +4383,7 @@ try {
     await checkHistory(serial);
     await checkSpoolMtime(serial);
     await checkLsHumanSizes(serial);
+    await checkLoadAverages(serial);
     const clean = readFileSync(disk);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'here.sh', hereScript]);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'here-bad.sh', hereBad]);

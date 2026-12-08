@@ -1,4 +1,4 @@
-# 286BSD 3.68
+# 286BSD 3.69
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -326,6 +326,10 @@ arena size and residency, accumulated CPU time, and executable names.
 The memory line gives the resident user arenas, the total arena pool,
 and the memory reported by the BIOS. CPU percentages come from the
 last completed 100-tick sample. [FreeBSD 4.6 top(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+4.6-RELEASE&query=top&sektion=1)
+On disk-loaded images, `uptime`, `w`, and `top` show 1-, 5-, and
+15-minute load averages. The kernel samples runnable workers every
+five seconds. Console and Telnet shells poll for input outside this
+worker count. [FreeBSD load-average calculation](https://cgit.freebsd.org/src/tree/sys/kern/kern_synch.c?id=057f1760a8171825b260dad27502f74ed5f69faf)
 `date` reads the AT clock. On the disk-loaded shell, use `date '+%F %R'`
 for an ISO date and time through the minute. Formats accept `%Y`, `%y`, `%m`,
 `%d`, `%H`, `%M`, `%S`, `%F`, `%R`, `%T`, and `%%`.
