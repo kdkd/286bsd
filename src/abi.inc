@@ -1,4 +1,4 @@
-%define BSD_RELEASE "4.92"
+%define BSD_RELEASE "4.93"
 %define BSD_MACHINE "i286"
 
 %define SYS_WRITE  0
@@ -38,8 +38,8 @@
     %define CF_SHELL_FILES_LBA 113
     %define CF_SHELL_NET_EDIT_LBA 254
     %define CF_SHELL_EXTRA_LBA 608
+    %define CF_SHELL_BUILD_LBA 1472
     %define CF_SHELL_LANGUAGE_LBA 1484
-    %define CF_SHELL_BUILD_LBA 632
     %define CF_SHELL_CC_LIBRARY_LBA 638
     %define CF_CC_LIBRARY_ADDR (35*1024)
     %define CF_CC_LIBRARY_OVERLAY 6

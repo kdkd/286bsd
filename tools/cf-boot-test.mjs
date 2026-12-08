@@ -3290,6 +3290,35 @@ async function checkMakeSyntax(serial) {
   console.log('Passed: make builds several command-line targets in order, shares overrides, and stops on failure.');
 }
 
+async function checkMakeModifiers(serial) {
+  const clean = readFileSync(disk);
+  const input = join(scratch, 'make-modifiers.mk');
+  writeFileSync(input, [
+    'FALLBACK=/etc/passwd', 'PRESENT=ready', 'EMPTY=',
+    'all: ${UNSET:U$(FALLBACK)}',
+    '\t@echo "$<|${PRESENT:Uwrong}|${EMPTY:Uwrong}|${UNSET:Dwrong}"',
+    '\t@echo "${PRESENT:D${EMPTY:Dkept}}|$(UNSET:U${PRESENT})|${UNSET:U}"',
+    'bad:', '\t@echo ${PRESENT:Zwrong}',
+    'unclosed:', '\t@echo ${UNSET:U${FALLBACK}',
+    '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'modifiers.mk', input]);
+  try {
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('make -f /spool/modifiers.mk all', '\r\n/etc/passwd|ready||\r\nkept|ready|\r\n');
+      await command('make -f /spool/modifiers.mk PRESENT=override all', '\r\n/etc/passwd|override||\r\nkept|override|\r\n');
+      for (const target of ['bad', 'unclosed']) {
+        await command('make -f /spool/modifiers.mk ' + target, 'make: invalid or oversized recipe expansion');
+        await command('echo $?', '\r\n2\r\n');
+      }
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: make :U and :D handle defined, empty, and unset values, nested references, and prerequisites.');
+}
+
 async function checkMakeConditionals(serial) {
   const clean = readFileSync(disk);
   const files = [
@@ -6310,6 +6339,7 @@ try {
     await checkMacroExpressions(serial);
     await checkMakeRecipePrefixes(serial);
     await checkMakeSyntax(serial);
+    await checkMakeModifiers(serial);
     await checkMakeIncludes(serial);
     await checkMakeConditionals(serial);
     await checkCaseScripts(serial);

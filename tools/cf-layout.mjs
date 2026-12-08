@@ -27,6 +27,7 @@ const oldShellAtExtraLba = 625;
 const legacyAtAssemblerLba = 883;
 const libraryLba = define('CF_SHELL_CC_LIBRARY_LBA');
 const shellBuildLba = define('CF_SHELL_BUILD_LBA');
+const buildLimits = new Map([[632, libraryLba], [shellBuildLba, languageLba]]);
 const netEditorLba = define('CF_SHELL_NET_EDIT_LBA');
 const legacyNetAssemblerLba = 592;
 const assemblerLimit = define('CF_SHELL_AS_END');
@@ -86,7 +87,7 @@ if ((groupFiles + 1) * recordBytes !== sectorBytes ||
     languageLba < rootSourceLba || languageLba >= assemblerLba ||
     assemblerLba < rootSourceLba || assemblerLba >= assemblerLimit || assemblerLimit >= spoolLba ||
     libraryLba < bootLba + 1 + bootMax || libraryLba >= shellLba ||
-    shellBuildLba < bootLba + 1 + bootMax || shellBuildLba >= libraryLba ||
+    shellBuildLba < rootSourceLba || shellBuildLba >= languageLba ||
     spoolLba + groupSectors > legacySectors ||
     spoolLba + groupCount * groupSectors > volumeSectors ||
     sourceVolumeSectors <= volumeSectors || sourceVolumeSectors >= wideVolumeSectors ||
@@ -167,7 +168,7 @@ export function shellBinary(image) {
     }
     const build = values.get('shell_build_lba');
     if (build !== undefined || values.has('shell_build_overlay_disk') || values.has('shell_build_overlay_size')) {
-      if (build !== shellBuildLba) throw new Error('Invalid make overlay location');
+      if (!buildLimits.has(build)) throw new Error('Invalid make overlay location');
       labels.push('shell_build_overlay');
     }
     const extra = values.get('shell_extra_lba');
@@ -243,7 +244,7 @@ export function shellBinary(image) {
         }
       } else if (label === 'shell_build_overlay') {
         lba = build;
-        if ((!separateAssembler && extraEnd > lba) || lba + count > libraryLba) {
+        if ((!separateAssembler && extraEnd > lba) || lba + count > buildLimits.get(lba)) {
           throw new Error('Invalid make overlay extent');
         }
       } else if (label === 'shell_pager_overlay') {

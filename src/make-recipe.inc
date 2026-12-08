@@ -123,19 +123,16 @@ make_recipe_text:
     inc si
     dec cx
     mov bx, si
-.closer:
-    jcxz .bad
-    lodsb
-    dec cx
-    cmp al, ah
-    jne .closer
+    call make_reference_end
+    jc .bad
     push si
     push cx
     mov cx, si
     sub cx, bx
     dec cx
     mov si, bx
-    call make_recipe_variable
+    call make_reference_value
+    jc .rest
     dec dx
     jz .depth
     call make_recipe_text
@@ -182,6 +179,107 @@ make_recipe_text:
 .unique:
     call make_recipe_unique_sources
     jmp .rest
+
+; Skip nested references when looking for the closing byte in AH.
+make_reference_end:
+    jcxz .bad
+    lodsb
+    dec cx
+    cmp al, ah
+    je .done
+    cmp al, '$'
+    jne make_reference_end
+    jcxz .bad
+    mov al, [si]
+    cmp al, '$'
+    je .skip_dollar
+    cmp al, '('
+    je .paren
+    cmp al, '{'
+    jne make_reference_end
+    mov al, '}'
+    jmp .nested
+.paren:
+    mov al, ')'
+.nested:
+    dec dx
+    jz .depth
+    push ax
+    mov ah, al
+    inc si
+    dec cx
+    call make_reference_end
+    pop ax
+    inc dx
+    jnc make_reference_end
+    ret
+.skip_dollar:
+    inc si
+    dec cx
+    jmp make_reference_end
+.depth:
+    inc dx
+.bad:
+    stc
+    ret
+.done:
+    clc
+    ret
+
+; Resolve one :U or :D modifier. Leave its selected text for the same
+; recursive expansion used by ordinary values.
+make_reference_value:
+    mov bx, si
+    mov ax, cx
+.name:
+    jcxz .plain
+    cmp byte [bx], ':'
+    je .modifier
+    inc bx
+    dec cx
+    jmp .name
+.plain:
+    mov cx, ax
+    call make_recipe_variable
+    clc
+    ret
+.modifier:
+    sub cx, 2
+    jc .bad
+    mov al, [bx+1]
+    cmp al, 'U'
+    je .lookup
+    cmp al, 'D'
+    jne .bad
+.lookup:
+    push dx
+    mov dh, al
+    push cx
+    lea ax, [bx+2]
+    push ax
+    mov cx, bx
+    sub cx, si
+    call make_recipe_variable
+    pop bx
+    pop ax
+    test si, si
+    jz .undefined
+    cmp dh, 'U'
+    je .ready
+    jmp .alternate
+.undefined:
+    cmp dh, 'D'
+    je .ready
+.alternate:
+    mov si, bx
+    mov cx, ax
+.ready:
+    pop dx
+    clc
+    ret
+.bad:
+    stc
+    ret
 
 ; AH selects the target, first prerequisite, or entire prerequisite span.
 make_recipe_automatic_value:

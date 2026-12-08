@@ -104,8 +104,8 @@ the ports and fewer reference files. Rename it to `286TREE.NSK` in DOS.
 The secondary IDE source disk carries the complete NASM source and all imports.
 Kernel sources and port Makefiles retain their checkout bytes, including Unix line endings.
 Packed CF source trees can use the complete sectors after the bootstrap
-records up to the shell language overlay. The workstation and server
-reserve the same space for that overlay. The kernel checks the bootstrap
+records up to the make command overlay. The workstation and server
+reserve the same space for their make and language overlays. The kernel checks the bootstrap
 header before reading that area.
 Images with an embedded shell can also use the unused shell template region.
 Disk-loaded shells can use complete sectors after the boot kernel. The
@@ -380,6 +380,11 @@ assignments. Make prints one line per query and exits. References
 such as `$(CC)` stay literal in this output. The default machine
 and architecture are both `i286`. `.CURDIR` and `.OBJDIR` report
 make's working directory, including when set with `-C`.
+In recipes and prerequisites, `${NAME:Udefault}` supplies a default for
+an undefined variable, and `${NAME:Dtext}` supplies text only when the
+variable is defined. Each reference supports one modifier. Its value
+can contain another reference, such as `${CC:U${FALLBACK_CC}}`.
+[FreeBSD make(1)](https://man.freebsd.org/cgi/man.cgi?query=make&sektion=1)
 
 `make -f /usr/src/ports/Makefile.cf /spool/bin/m4` builds the native
 macro processor. It provides the BSD quote syntax, `define`, `ifdef`,

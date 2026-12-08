@@ -17,6 +17,8 @@ The split shell loads its IP parser and network command data on demand.
 This leaves a 15.5 KiB command overlay window, including the native C compiler.
 The split shell also loads file commands such as `cp`, `mv`, and `tee` from
 an extent between the worker swap area and the boot image.
+The make command overlay starts at partition sector 1472, before the
+language overlay at 1484. Both the workstation and server use this layout.
 The console shell can still open saved homes and `/spool` when the
 installed root files are from an earlier build. The partition
 also provides the source overlay, snapshots, and swap. `srcmount` reads

@@ -81,7 +81,7 @@ cf_shell_magic_end:
 %if shell_language_overlay_lba != CF_SHELL_LANGUAGE_LBA || shell_language_overlay_lba+shell_language_overlay_sectors > CF_SHELL_AS_LBA
     %error Invalid shell language extent
 %endif
-%if shell_build_overlay_lba != CF_SHELL_BUILD_LBA || shell_build_overlay_lba < CF_BOOT_LBA+1+CF_BOOT_MAX || shell_build_overlay_lba+shell_build_overlay_sectors > CF_SHELL_CC_LIBRARY_LBA
+%if shell_build_overlay_lba != CF_SHELL_BUILD_LBA || shell_build_overlay_lba+shell_build_overlay_sectors > CF_SHELL_LANGUAGE_LBA
     %error Invalid make overlay extent
 %endif
 %if shell_assembler_overlay_lba != CF_SHELL_AS_LBA || shell_assembler_overlay_lba+shell_assembler_overlay_sectors > CF_SHELL_AS_END
