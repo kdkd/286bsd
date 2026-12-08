@@ -941,6 +941,27 @@ async function checkLsOptions(command) {
   console.log('Passed: ls sorts and formats entries, groups operands, walks directories in order, and reports missing paths to stderr.');
 }
 
+async function checkLsHumanSizes(serial) {
+  const clean = readFileSync(disk);
+  const content = join(scratch, 'ls-size');
+  const cases = [[1023, '1023'], [1024, '1.0K'], [1536, '1.5K'], [10235, '10K'], [32767, '32K']];
+  for (const [size] of cases) {
+    writeFileSync(content, Buffer.alloc(size));
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'size-' + size, content]);
+  }
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    for (const [size, label] of cases) {
+      const output = await command('ls -lh /spool/size-' + size, prompt);
+      const listing = output.split('\r\n').find(line => /^-rw/.test(line));
+      assert.equal(listing?.split(/\s+/)[1], label, output);
+    }
+    await command('ls -h1 /spool/size-1024', '\r\n/spool/size-1024\r\n');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: ls -lh rounds CF sizes across byte and decimal boundaries.');
+}
+
 async function checkBrowseRename(guest, expect, command) {
   await command('mkdir /spool/rename-dir', prompt);
   await command('write /spool/rename-dir/original original contents', prompt);
@@ -4288,6 +4309,7 @@ try {
     await checkShellParameters(serial);
     await checkHistory(serial);
     await checkSpoolMtime(serial);
+    await checkLsHumanSizes(serial);
     const clean = readFileSync(disk);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'here.sh', hereScript]);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'here-bad.sh', hereBad]);

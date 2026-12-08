@@ -9,6 +9,7 @@
 %define LS_FULL_TIME 1
 %define LS_NO_SORT 2
 %define LS_RECURSIVE 4
+%define LS_HUMAN_SIZE 8
 %define LS_DEPTH_LIMIT 16
 %define LSE_LOW 2
 %define LSE_HIGH 4
@@ -120,8 +121,13 @@ cmd_ls:
     jmp .flag
 .recursive:
     cmp al, 'R'
-    jne ls_bad_usage
+    jne .human_size
     or byte [U(ls_extended_flags)], LS_RECURSIVE
+    jmp .flag
+.human_size:
+    cmp al, 'h'
+    jne ls_bad_usage
+    or byte [U(ls_extended_flags)], LS_HUMAN_SIZE
     jmp .flag
 .next_operand:
     test al, al
@@ -737,7 +743,7 @@ ls_print_item:
     call print
     pop ax
     pop dx
-    call print_dword
+    call ls_print_size
     call print_space
     call ls_print_mtime
 .name:
@@ -750,6 +756,71 @@ ls_print_item:
     test al, al
     jnz print_char
     ret
+
+; Print a 32-bit size in bytes or rounded binary units.
+ls_print_size:
+    test byte [U(ls_extended_flags)], LS_HUMAN_SIZE
+    jz .bytes
+    test dx, dx
+    jnz .human
+    cmp ax, 1024
+    jb .bytes
+.human:
+    push bp
+    xor bp, bp
+.scale:
+    mov bx, ax
+    and bx, 1023
+    mov cx, 10
+.divide:
+    shr dx, 1
+    rcr ax, 1
+    loop .divide
+    inc bp
+    test dx, dx
+    jnz .scale
+    cmp ax, 1024
+    jae .scale
+    cmp ax, 10
+    jae .round_integer
+    mov si, ax
+    imul ax, bx, 10
+    add ax, 512
+    mov cl, 10
+    shr ax, cl
+    cmp ax, 10
+    jb .decimal
+    inc si
+    xor ax, ax
+    cmp si, 10
+    jb .decimal
+    mov ax, si
+    jmp .integer
+.decimal:
+    push ax
+    mov ax, si
+    call print_number
+    mov al, '.'
+    call print_char
+    pop ax
+    add al, '0'
+    call print_char
+    jmp .unit
+.round_integer:
+    cmp bx, 512
+    jb .integer
+    inc ax
+    cmp ax, 1024
+    jae .scale
+.integer:
+    call print_number
+.unit:
+    mov al, [U(ls_size_units)+bp-1]
+    call print_char
+    pop bp
+    ret
+.bytes:
+    jmp print_dword
 
 ls_suffix:
     xor al, al
@@ -843,7 +914,8 @@ ls_count dw 0
 ls_width dw 0
 ls_rows dw 0
 ls_dots db "..",0
-ls_usage db "usage: ls [-1ACFRSTadflrt] [PATH ...]",13,10,0
+ls_size_units db "KMG"
+ls_usage db "usage: ls [-1ACFRSTadfhlrt] [PATH ...]",13,10,0
 ls_heading db ":",13,10,0
 ls_error_prefix db "ls: ",0
 ls_error_message db ": No such file or directory",13,10,0

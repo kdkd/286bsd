@@ -1,4 +1,4 @@
-# 286BSD 3.62
+# 286BSD 3.63
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -337,7 +337,8 @@ list the directory itself, `-F` for types, and `-r` for reverse order.
 Use `-l` for modes, byte sizes, and available modification times, `-t`
 to sort newest first, and `-S` to sort largest first. `-r` reverses the
 selected order. Use `-lT` for seconds and the year on CF and DOS files,
-or `-f` to show entries in storage order, including dotfiles.
+`-lh` for rounded sizes in KiB, MiB, or GiB, or `-f` to show entries in
+storage order, including dotfiles.
 Give `ls` several paths to list files together, followed by the contents of
 each directory under its own heading. Quote paths with spaces in the list.
 Use `ls -R` to list subdirectories in order, up to 16 levels deep.

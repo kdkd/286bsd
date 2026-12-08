@@ -379,6 +379,7 @@ try {
       if (split) {
         await command('ls -l /dos', '70000 Feb  3 04:05 BIG.BIN');
         await command('ls -l /dos/BIG.BIN', '70000 Feb  3 04:05 /dos/BIG.BIN');
+        await command('ls -lh /dos/BIG.BIN', '68K Feb  3 04:05 /dos/BIG.BIN');
         await command('ls -ld /dos/DOCS', 'Jan  2 12:34 /dos/DOCS');
         await command('ls -lT /dos/BIG.BIN', '70000 Feb  3 04:05:28 2025 /dos/BIG.BIN');
         await command('ls -Tld /dos/DOCS', 'Jan  2 12:34:46 2024 /dos/DOCS');
