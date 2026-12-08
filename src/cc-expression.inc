@@ -205,10 +205,16 @@ cc_term:
 ; the compiler can inspect and replace its emitted instructions.
 cc_term_rhs:
 %ifdef CF_COMMAND_OVERLAYS
-    cmp al, '*'
-    jne .stack
     call cc_rhs_immediate
     jc .stack
+    cmp cx, 1
+    je .unit
+    cmp al, '*'
+    jne .restore_divisor
+    test cx, cx
+    jz cc_emit_zero
+    cmp cx, -1
+    je .negate
     mov ax, cx
     cbw
     cmp ax, cx
@@ -224,6 +230,17 @@ cc_term_rhs:
     mov ax, cx
     stosw
     jmp .ready
+.unit:
+    cmp al, '%'
+    je cc_emit_zero
+    jmp .ready
+.negate:
+    mov ax, 0xd8f7             ; neg ax
+    stosw
+    jmp .ready
+.restore_divisor:
+    ; Keep PUSH AX / MOV AX,imm16 for ordinary division or remainder.
+    lea di, [bx+4]
 .stack:
 %endif
     push ax
@@ -259,12 +276,20 @@ cc_term_rhs:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
+cc_emit_zero:
+    mov ax, 0xc031             ; xor ax, ax
+    stosw
+    clc
+    ret
+
 ; BX points to PUSH AX followed by the generated right operand. A constant
 ; or plain word load can become an operand with the left value still in AX.
 ; AL is the register form's opcode, with bit one clear for r/m destination.
 cc_binary_rhs:
     call cc_rhs_immediate
     jc .memory
+    test cx, cx
+    jz .zero_operand
     cmp cx, 1
     jne .constant
     cmp al, 1
@@ -283,6 +308,16 @@ cc_binary_rhs:
     stosb
     mov ax, cx
     stosw
+    clc
+    ret
+.zero_operand:
+    cmp al, 0x21               ; and ax, 0
+    je cc_emit_zero
+    cmp al, 0x39               ; cmp ax, 0
+    jne .keep
+    mov ax, 0xc085             ; test ax, ax sets the comparison flags
+    stosw
+.keep:
     clc
     ret
 .memory:

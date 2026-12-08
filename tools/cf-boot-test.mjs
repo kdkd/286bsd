@@ -5850,6 +5850,12 @@ async function checkCompilerMemoryOperands(serial) {
     '    answer=x-1; if(answer!=5) return 12;',
     '    answer+=adjustment; if(answer!=16) return 13;',
     '    answer-=1; if(answer!=15) return 14;',
+    '    answer=(x=12)*0; if(answer!=0 || x!=12) return 15;',
+    '    if((x=13)*1!=13 || x!=13) return 16;',
+    '    if(x*-1!=-13 || (x=-14)/1!=-14 || x!=-14) return 17;',
+    '    if((x=-15)%1!=0 || x>=0 || x!=-15) return 18;',
+    '    if((x+0)-(x|0)!=0 || (x^0)!=x || (x&0)!=0) return 19;',
+    '    if(x/4!=-3 || x%4!=-3) return 20;',
     '    return 42;',
     '}',
     'int main(void) { int left=20, right=7; return check(left, right); }', '',
@@ -5872,6 +5878,13 @@ async function checkCompilerMemoryOperands(serial) {
     assert.ok(text.includes(Buffer.from([0x03, 0x06])), 'missing global memory operand');
     assert.ok(text.includes(Buffer.from([0xb8, 0xed, 0xff])), 'missing folded negative constant');
     assert.ok(text.includes(Buffer.from([0x05, 0xfb, 0xff])), 'missing folded complement in addition');
+    assert.ok(text.includes(Buffer.from([0x85, 0xc0])), 'missing test against zero');
+    assert.ok(!text.includes(Buffer.from([0x3d, 0, 0])), 'unexpected compare with immediate zero');
+    for (const factor of [0, 1, 255]) {
+      assert.ok(!text.includes(Buffer.from([0x6b, 0xc0, factor])), 'unfolded trivial multiply');
+    }
+    assert.equal(text.reduce((count, opcode, offset) =>
+      count + (opcode === 0xf7 && text[offset + 1] === 0xfb ? 1 : 0), 0), 2);
     for (const step of [0x40, 0x48]) {
       assert.ok(text.some((opcode, offset) =>
         opcode === 0x8b && text[offset + 1] === 0x46 && text[offset + 3] === step),
@@ -5884,6 +5897,7 @@ async function checkCompilerMemoryOperands(serial) {
   });
   writeFileSync(disk, clean);
   console.log('Passed: native C uses direct memory operands and folds unary constants while preserving expression side effects.');
+  console.log('Passed: native C folds trivial arithmetic, uses TEST to compare with zero, and preserves assignments and signed division.');
 }
 
 async function checkNativeM4(serial) {

@@ -491,6 +491,9 @@ Word arithmetic, bitwise operations and comparisons can read a local or
 global right operand directly from memory. Calls can push a local word
 argument directly from its stack slot. Negation and bitwise complement
 of constant operands are folded when compiling.
+The compiler also folds arithmetic with zero or one where the result is
+known, while keeping side effects in the other operand. Comparisons with
+zero use the 286 `TEST` instruction.
 Local integer and character arrays accept brace initializers. Elements
 take their values when the declaration runs, and unused elements are zero.
 Local character arrays also accept quoted strings, including adjacent

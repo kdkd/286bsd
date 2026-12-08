@@ -129,17 +129,11 @@ cc_logical_value:
     je .end
 %endif
     inc si
-    call cc_boolean
+    call cc_begin_binary
     jc .done
-    call cc_room
-    jc .done
-    push di
-    mov al, 0x50              ; push ax
-    stosb
+    push bx
     call %2
-    jc .rhs
-    call cc_boolean
-.rhs:
+    call cc_boolean_rhs
     pop bx
     jc .done
     mov al, %4
@@ -164,34 +158,15 @@ cc_bitwise cc_bitwise_and, cc_equality, '&', 0x21
     call %2
     jc .done
 .next:
-    call skip_spaces
-    push ax
     mov bx, U(%3)
-.choose:
-    mov dx, [bx]
-    test dx, dx
-    jz .end
-    push bx
-    mov bx, dx
-    call asm_prefix
-    pop bx
-    jnc .matched
-    add bx, 4
-    jmp .choose
-.matched:
-    pop ax
+    call cc_find_relation
+    jc .end
     push word [bx+2]
-    call cc_boolean
+    call cc_begin_binary
     jc .comparison
-    call cc_room
-    jc .comparison
-    push di
-    mov al, 0x50
-    stosb
+    push bx
     call %2
-    jc .rhs
-    call cc_boolean
-.rhs:
+    call cc_boolean_rhs
     pop bx
     jc .comparison
     call cc_emit_cmp
@@ -201,7 +176,6 @@ cc_bitwise cc_bitwise_and, cc_equality, '&', 0x21
     mov al, dl
     jmp .next
 .end:
-    pop ax
     clc
 .done:
     ret
@@ -209,6 +183,42 @@ cc_bitwise cc_bitwise_and, cc_equality, '&', 0x21
 
 cc_compare_level cc_equality, cc_relational, cc_equalities
 cc_compare_level cc_relational, cc_shift_value, cc_relations
+
+cc_find_relation:
+    call skip_spaces
+    push ax
+.next:
+    mov dx, [bx]
+    test dx, dx
+    jz .missing
+    push bx
+    mov bx, dx
+    call asm_prefix
+    pop bx
+    jnc .found
+    add bx, 4
+    jmp .next
+.missing:
+    stc
+.found:
+    pop ax
+    ret
+
+; Materialize the left operand and remember the generated push at BX.
+cc_begin_binary:
+    call cc_boolean
+    jc .done
+    call cc_room
+    jc .done
+    mov bx, di
+    mov al, 0x50
+    stosb
+.done:
+    ret
+
+cc_boolean_rhs:
+    jnc cc_boolean
+    ret
 
 cc_shift_value:
     call cc_shift
