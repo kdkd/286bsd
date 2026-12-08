@@ -386,6 +386,9 @@ expression can appear in a preprocessor condition, array bound, or
 ordinary C expression. File-scope integer initializers and `case` labels
 also accept constant expressions. Arrays, initializers, and `case` labels
 can use `sizeof` on the same types, arrays, and literals as ordinary code.
+Use `signed`, `signed int`, or `signed short` for signed word declarations.
+`auto` and `register` local declarations use the normal stack layout.
+`register` is also accepted on parameters.
 Local integer and character arrays accept brace initializers. Elements
 take their values when the declaration runs, and unused elements are zero.
 Local character arrays also accept quoted strings, including adjacent

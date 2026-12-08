@@ -362,8 +362,7 @@ cc_parameters:
     mov bx, U(token_rparen)
     call cc_token
     jnc .done
-    mov bx, U(token_int)
-    call cc_token
+    call .integer
     jc .traditional
     mov bx, U(token_argc)
     call cc_token
@@ -389,8 +388,7 @@ cc_parameters:
     jc .done
     call .close
     jc .done
-    mov bx, U(token_int)
-    call cc_token
+    call .integer
     jc .done
     mov bx, U(token_argc)
     call cc_token
@@ -403,7 +401,18 @@ cc_parameters:
     mov byte [U(cc_has_args)], 1
     mov bx, U(token_semi)
     jmp cc_token
+.integer:
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_register_hint
+    jmp cc_integer_type
+%else
+    mov bx, U(token_int)
+    jmp cc_token
+%endif
 .argv_decl:
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_register_hint
+%endif
     mov bx, U(token_char)
     call cc_token
     jc .done
@@ -973,6 +982,15 @@ cc_token:
     stc
     ret
 
+%ifdef CF_COMMAND_OVERLAYS
+cc_register_hint:
+    mov bx, U(token_register)
+    jmp cc_token
+token_register db "register",0
+token_auto db "auto",0
+token_signed db "signed",0
+%endif
+
 cc_integer_type:
     mov bx, U(token_int)
     call cc_token
@@ -989,7 +1007,13 @@ cc_integer_type:
     jnc .done
     mov bx, U(token_short)
     call cc_token
+    jnc .optional_int
+    mov bx, U(token_signed)
+    call cc_token
     jc .enum
+    mov bx, U(token_short)
+    call cc_token
+.optional_int:
     mov bx, U(token_int)
     call cc_token
     clc

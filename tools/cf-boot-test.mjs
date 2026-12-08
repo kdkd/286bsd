@@ -280,13 +280,14 @@ async function checkSignedTypes(command) {
   for (const line of [
     '#include <unistd.h>',
     'static ssize_t count;',
-    'static short twice(short int value) { return value * 2; }',
+    'static signed short twice(register signed value) { return value * 2; }',
     'static pid_t current(pid_t value) { return value; }',
-    'int main(void) {',
-    'short words[2]; short int *p; char bytes[1]; pid_t pid; ssize_t n;',
+    'signed int main(register signed argc, register char **argv) {',
+    'auto signed short words[2]; register signed int *p; char bytes[1]; register pid_t pid; ssize_t n;',
+    'if (argc!=2 || strcmp(argv[1],"types")) return 5;',
     'words[1]=-123; p=words; pid=getpid();',
     'if (pid<=0 || current(pid)!=pid || twice(p[1])!=-246) return 1;',
-    'if (sizeof(short int)!=2 || sizeof(ssize_t)!=2 || sizeof(pid_t)!=2) return 2;',
+    'if (sizeof(short int)!=2 || sizeof(ssize_t)!=2 || sizeof(pid_t)!=2 || sizeof(signed)!=2) return 2;',
     'n=read(-1,bytes,1); if (n>=0) return 3;',
     'count=write(1,"signed native types",19); if (count!=19) return 4;',
     'return 0; }',
@@ -294,10 +295,18 @@ async function checkSignedTypes(command) {
     await command('append ' + path + ' ' + line, prompt);
   }
   await command('cc ' + path, 'bytes of 80286 code');
-  await command('./a.out', '\r\nsigned native types');
+  await command('./a.out types', '\r\nsigned native types');
   await command('echo $?', '\r\n0\r\n');
+  await command('write ' + path + ' main(argc,argv) register signed argc; register char **argv;', prompt);
+  await command('append ' + path + ' { register signed n=argc; return n+argv[1][0]; }', prompt);
+  await command('cc ' + path, 'bytes of 80286 code');
+  await command('./a.out A', prompt);
+  await command('echo $?', '\r\n67\r\n');
+  await command('write ' + path + ' int main(void) { register return 1; }', prompt);
+  await command('cc ' + path, 'unsupported syntax');
+  await command('echo $?', '\r\n1\r\n');
   await command('rm ' + path, prompt);
-  console.log('Passed: short, ssize_t and pid_t work in declarations, calls, arrays, sizeof and signed system call results.');
+  console.log('Passed: signed types and storage hints work with local declarations, ANSI and K&R parameters, and signed system call results.');
 }
 
 async function checkTypedefs(command) {

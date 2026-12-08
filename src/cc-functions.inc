@@ -210,6 +210,7 @@ cc_define_helper:
     ret
 
 cc_helper_parameter:
+    call cc_register_hint
     call cc_integer_type
     jc .character
     mov bx, U(token_star)

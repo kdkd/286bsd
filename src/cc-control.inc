@@ -18,6 +18,20 @@ cc_block:
     ret
 
 cc_statement:
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_register_hint
+    jnc .storage
+    mov bx, U(token_auto)
+    call cc_token
+    jc .ordinary_type
+.storage:
+    call cc_integer_type
+    jnc cc_declare
+    call cc_char_type
+    jnc cc_declare_char
+    ret
+.ordinary_type:
+%endif
     call cc_integer_type
     jnc cc_declare
     mov bx, U(cc_statement_words)
