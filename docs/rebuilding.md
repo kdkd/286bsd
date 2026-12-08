@@ -136,7 +136,8 @@ constants with `NAME equ EXPRESSION`. Expressions accept the arithmetic
 and bitwise operators used by `%assign`, plus previously defined absolute
 symbols. Use a previously defined constant in
 `org`, or use a constant anywhere an absolute label is accepted.
-Labels may share a line with an instruction. A label such as `.loop`
+Labels may share a line with an instruction. Before `db`, `dw`, `resb`,
+`resw`, or `resd`, the colon is optional. A label such as `.loop`
 belongs to the last nonlocal label, so routines can reuse local names.
 Use `routine.loop` to refer to it from another routine. Qualified symbol
 names fit in 31 characters, including the period.

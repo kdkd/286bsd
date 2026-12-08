@@ -89,7 +89,7 @@ asm_save_raw:
     mov si, U(asm_written)
     jmp save_native_program.written
 
-; Consume a leading label, with or without an instruction after the colon.
+; Consume a leading label. Storage declarations also allow a bare name.
 asm_scoped_line:
     mov bx, si
 .scan:
@@ -97,9 +97,24 @@ asm_scoped_line:
     cmp al, ':'
     je .found
     cmp al, ' '
-    jbe .none
+    jbe .storage
     inc bx
     jmp .scan
+.storage:
+    test al, al
+    jz .none
+    push bx
+    push si
+    lea si, [bx+1]
+    call skip_spaces
+    call asm_named_storage
+    pop si
+    pop bx
+    jc .none
+    mov al, [si]
+    sub al, '0'
+    cmp al, 9
+    jbe asm_invalid
 .found:
     mov byte [bx], 0
     inc bx
@@ -111,6 +126,19 @@ asm_scoped_line:
 .none:
     clc
 .done:
+    ret
+
+asm_named_storage:
+    mov di, U(asm_storage_directives)
+.next:
+    mov bx, [di]
+    test bx, bx
+    jz asm_invalid
+    call asm_prefix
+    jnc .found
+    add di, 2
+    jmp .next
+.found:
     ret
 
 ; A nonlocal label sets the scope even on the second pass. EQU keeps it.
@@ -2014,6 +2042,7 @@ asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_na
                     dw U(native_ret), U(asm_native_ret), U(native_retf), U(asm_native_retf)
                     dw U(pattern_push), U(asm_native_push), U(pattern_pop), U(asm_native_pop)
                     dw U(native_xchg), U(asm_native_xchg), 0
+asm_storage_directives dw U(pattern_db), U(pattern_dw), U(native_resb), U(native_resw), U(native_resd), 0
 native_mov db "mov ",0
 native_add db "add ",0
 native_or db "or ",0

@@ -2802,11 +2802,12 @@ async function checkWideAssembler(serial) {
   writeFileSync(source, [
     'TEXT_BASE equ ' + origin, 'org TEXT_BASE', 'entry:', 'mov ax, [sider]', 'mov bx, sider', 'cmp ax, [bx]', 'jnz bad',
     'mov dx, [table + 2]', 'cmp dx, entry + 2', 'jnz bad', 'ret',
-    'bad:', 'mov ax, 1', 'ret', 'sider:', 'dw SCORE',
-    'table:', 'dw sider, entry + 2, sider - 1', 'db entry - ' + origin + ', BYTE_VALUE + 2',
+    'bad:', 'mov ax, 1', 'ret', 'sider dw SCORE',
+    'table dw sider, entry + 2, sider - 1', 'db entry - ' + origin + ', BYTE_VALUE + 2',
+    'space resb 3', '.words resw 2', '.pairs resd 2', 'dw space.words, space.pairs',
     'SCORE equ 137', 'BYTE_VALUE equ 13', '',
   ].join('\n'));
-  execFileSync('nasm', ['-f', 'bin', '-o', expected, source]);
+  execFileSync('nasm', ['-w-zeroing', '-f', 'bin', '-o', expected, source]);
   const labels = readFileSync(expected);
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'labels.s', source]);
   writeFileSync(source, 'first:\nmov ax, first + 43\nret\n');
@@ -2823,11 +2824,13 @@ async function checkWideAssembler(serial) {
   assert.equal(origin, 511);
   execFileSync('nasm', ['-f', 'bin', '-o', expected, 'ports/hello.s']);
   const hello = readFileSync(expected);
-  for (const [index, sample] of [
+  const badLabels = [
     'mov ax, missing\nret\n', 'nop\norg 511\nret\n', 'org 1\norg 2\nret\n',
     'a equ 1\na:\nret\n', 'a:\na equ 1\nret\n', 'a equ 65536\nret\n',
     'db "unterminated\nret\n', 'SIZE equ $ - future\nfuture:\nret\n',
-  ].entries()) {
+    '9bad dw 1\n', 'repeat dw 1\nrepeat resw 1\n',
+  ];
+  for (const [index, sample] of badLabels.entries()) {
     writeFileSync(source, sample);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-label-' + index + '.s', source]);
   }
@@ -2887,8 +2890,10 @@ async function checkWideAssembler(serial) {
     await command('as -o /spool/label-as /spool/labels.s', 'as: wrote /spool/label-as');
     const labelOutput = await command('uuencode /spool/label-as LABEL.BIN', '\r\nend\r\n');
     assert.deepEqual(decodeUu(labelOutput, 'LABEL.BIN').subarray(8), labels);
-    for (let index = 0; index < 8; index++) {
-      await command('as -o /spool/label-as /spool/bad-label-' + index + '.s', 'invalid instruction');
+    for (let index = 0; index < badLabels.length; index++) {
+      const path = '/spool/bad-label-' + index + '.s';
+      await command('as -o /spool/label-as ' + path, 'invalid instruction');
+      await command('rm ' + path, prompt);
     }
     await command('/spool/label-as', prompt);
     await command('echo $?', '\r\n137\r\n');
@@ -2957,7 +2962,7 @@ async function checkWideAssembler(serial) {
   console.log('Passed: string prefixes and decimal adjustments match NASM, run in the guest, and reject invalid operands.');
   console.log('Passed: native lea and test match NASM for register, immediate, and memory forms and reject invalid operand sizes.');
   console.log('Passed: native push, pop, xchg and immediate imul match NASM and operate on live stack locations.');
-  console.log('Passed: native origins, absolute labels and displacements match NASM and read live worker data.');
+  console.log('Passed: origins, displacements, and named storage without a colon match NASM and read live worker data.');
   console.log('Passed: equ defines forward absolute constants, accepts them in origins and operands, and rejects duplicate names.');
   console.log('Passed: assembly writes an embedded quoted message using its computed length and matches NASM byte for byte.');
 }
