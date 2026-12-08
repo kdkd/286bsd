@@ -496,6 +496,20 @@ asm_native_org:
 
 ; A number, macro, or label, optionally followed by a numeric displacement.
 asm_native_value:
+    call asm_value_atom
+    jc asm_invalid
+    push cx
+    call asm_value_displacement
+    pop cx
+    jc asm_invalid
+    test ch, ch
+    jz .ready
+    xor ax, ax                  ; Defer byte range checks until resolution.
+.ready:
+    ret
+
+; CL marks a label, and CH marks a reference deferred to the second pass.
+asm_value_atom:
     call skip_spaces
     mov al, [si]
     sub al, '0'
@@ -503,7 +517,7 @@ asm_native_value:
     ja .symbol
     call asm_number
     jc asm_invalid
-    jmp .displacement
+    jmp .constant
 .symbol:
     mov bx, si
 .name:
@@ -532,26 +546,30 @@ asm_native_value:
     jc asm_invalid
     mov ax, [di+ASM_SYMBOL_VALUE]
     test byte [di+ASM_SYMBOL_TAG], ASM_SYMBOL_ABSOLUTE
-    jne .displacement
+    jne .label
     sub ax, [U(asm_output_base)]
     add ax, [U(asm_origin)]
-    jmp .displacement
+.label:
+    mov cx, 1
+    clc
+    ret
 .macro:
     pop si
     mov [si], dl
     cmp byte [di+ASM_PP_HAS_NUMBER], 0
     je asm_invalid
     mov ax, [di+ASM_PP_NUMBER]
-    jmp .displacement
+.constant:
+    xor cx, cx
+    ret
 .defer:
     pop si
     mov [si], dl
     xor ax, ax
-    call .displacement
-    jc asm_invalid
-    xor ax, ax                  ; Defer byte range checks until resolution.
+    mov cx, 0x101
     ret
-.displacement:
+
+asm_value_displacement:
     call skip_spaces
     mov bl, [si]
     cmp bl, '+'
@@ -1118,6 +1136,9 @@ asm_native_test:
 .done:
     ret
 
+%define ASM_EA_LABEL 1
+%define ASM_EA_NEGATIVE 2
+
 ; Parse a bracketed 286 address. Return the ModR/M mode and r/m in DL.
 asm_native_memory:
     inc si
@@ -1143,52 +1164,60 @@ asm_native_memory:
 .no_segment:
     pop si
 .address:
-    call asm_native_ea_register
-    jc .absolute
-    mov dl, al
+    mov word [U(asm_ea_displacement)], 0
+    mov word [U(asm_ea_mask)], 0
     call skip_spaces
-    cmp byte [si], '+'
-    jne .offset
-    inc si
+    cmp byte [si], '-'
+    jne .term
+    jmp .negative
+.term:
     call asm_native_ea_register
-    jc .positive
-    cmp dl, 6
-    jae .pair
-    xchg dl, al
-.pair:
-    cmp dl, 6
-    jb asm_invalid
-    cmp al, 6
-    jae asm_invalid
-    neg dl
-    add dl, 7
-    shl dl, 1
-    add dl, al
-    sub dl, 4
+    jc .offset
+    test byte [U(asm_ea_flags)], ASM_EA_NEGATIVE
+    jnz asm_invalid
+    mov cl, al
+    sub cl, 4
+    mov al, 1
+    shl al, cl
+    test [U(asm_ea_mask)], al
+    jnz asm_invalid
+    or [U(asm_ea_mask)], al
+    jmp .next
 .offset:
+    call asm_value_atom
+    jc asm_invalid
+    or [U(asm_ea_flags)], cl
+    test byte [U(asm_ea_flags)], ASM_EA_NEGATIVE
+    jz .accumulate
+    neg ax
+.accumulate:
+    add [U(asm_ea_displacement)], ax
+.next:
     call skip_spaces
-    xor ax, ax
-    mov dh, [si]
-    cmp dh, ']'
-    je .size
-    cmp dh, '+'
+    mov al, [si]
+    cmp al, ']'
+    je .mode
+    and byte [U(asm_ea_flags)], ~ASM_EA_NEGATIVE
+    cmp al, '+'
     je .consume
-    cmp dh, '-'
+    cmp al, '-'
     jne asm_invalid
+.negative:
+    or byte [U(asm_ea_flags)], ASM_EA_NEGATIVE
 .consume:
     inc si
-    jmp .offset_number
-.positive:
-    mov dh, '+'
-.offset_number:
-    push dx
-    call asm_number
-    pop dx
-    jc asm_invalid
-    cmp dh, '-'
-    jne .size
-    neg ax
-.size:
+    jmp .term
+.mode:
+    xor bx, bx
+    mov bl, [U(asm_ea_mask)]
+    mov dl, [U(asm_ea_modes)+bx]
+    cmp dl, 0xff
+    je asm_invalid
+    mov ax, [U(asm_ea_displacement)]
+    test bl, bl
+    jz .close
+    test byte [U(asm_ea_flags)], ASM_EA_LABEL
+    jnz .word
     test ax, ax
     jnz .displacement
     cmp dl, 6                    ; The bare BP encoding needs disp8=0.
@@ -1203,15 +1232,7 @@ asm_native_memory:
     jmp .close
 .word:
     or dl, 0x80
-    jmp .close
-.absolute:
-    call asm_native_value
-    jc asm_invalid
-    mov dl, 6
 .close:
-    call skip_spaces
-    cmp byte [si], ']'
-    jne asm_invalid
     inc si
     clc
     ret
@@ -2048,6 +2069,11 @@ asm_condition_names dw 'o ','no','b ','ae','z ','nz','be','a ','s ','ns','p ','n
                     dw 'c ','nc','e ','ne'
 asm_byte_names dw 'al','cl','dl','bl','ah','ch','dh','bh'
 asm_ea_names dw 'si','di','bp','bx'
+; Index by a mask of SI, DI, BP and BX. FF marks an invalid pairing.
+asm_ea_modes db 6,4,5,0xff,6,2,3,0xff,7,0,1,0xff,0xff,0xff,0xff,0xff
+asm_ea_displacement dw 0
+asm_ea_mask db 0
+asm_ea_flags db 0
 asm_segment_names dw 'es','cs','ss','ds'
 asm_origin dw 0
 asm_origin_seen db 0

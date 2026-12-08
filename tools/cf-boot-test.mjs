@@ -3016,6 +3016,9 @@ async function checkRawAssembler(serial) {
     'daa', 'das', 'aaa', 'aas', 'xlat', 'xlatb', 'int3', 'into',
     'call bx', 'jmp si', 'call [es:bp-2]', 'jmp word [0x1234]',
     'call far [bp]', 'jmp far [cs:forward]', 'call 0x1234:0x4321', 'jmp 0x2345:0x5432',
+    'lea di, [bx+forward+si]', 'mov dx, [cs:forward+di-2]',
+    'mov word [bp+forward-8], 0x1234', 'jmp [cs:forward+bx-2]',
+    'mov cx, [5+bx+di-2]', 'mov bx, [bp+4-4]', 'mov ax, [forward+7-4]',
     'mov ax, [es:0x3456]', 'mov [cs:0x3456], ax', 'mov cx, [ss : bp-2]',
     'xor [ds:bx+di], bl', 'test word [es:si], 0x100',
     'lmsw [ds:bp+128]', 'imul dx, [ss:bp+2], byte -4', 'str [cs:0x4567]',
@@ -3051,6 +3054,8 @@ async function checkRawAssembler(serial) {
     'inc cs', 'dec [bp]',
     'lds al, [bp]', 'les ax, bx', 'bound ax, ax', 'enter 2, 256', 'retf ax',
     'call bx trailing', 'jmp al', 'call far ax', 'jmp word target\ntarget: ret',
+    'mov ax, [bx+bx]', 'mov ax, [bx+bp]', 'mov ax, [si+di]',
+    'mov ax, [bp-si]', 'mov ax, [bp+missing]', 'mov ax, [bx+]',
     'jmp short distant\ntimes 128 db 0\ndistant:'];
   const payload = join(scratch, 'raw-payload.bin');
   writeFileSync(payload, Buffer.from(Array.from({ length: 4097 }, (_, index) => (index * 109) & 255)));

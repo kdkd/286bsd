@@ -127,6 +127,9 @@ For word arithmetic, use an explicit byte immediate, such as
 operand from -128 through 127.
 Immediate operands, absolute memory operands, and `db` and `dw` data
 can refer to labels with a numeric displacement, such as `[table+2]`.
+Indexed addresses also accept labels in either order, as in
+`[cs:table+bx-2]` and `[bx+si+table]`. Indexed label references use a
+word displacement in both passes, including references to later labels.
 Use `org` before emitting code or data to specify the base address for
 absolute label references. The default origin is zero. Declare numeric
 constants with `NAME equ EXPRESSION`. Expressions accept the arithmetic
