@@ -17,8 +17,8 @@ asm_source_frames equ asm_source_buffer+ASM_SOURCE_CHUNK
 asm_source_initial equ asm_source_frames+(ASM_SOURCE_FRAME_DEPTH+1)*ASM_FRAME_BYTES
 asm_source_next_state equ asm_source_initial+ASM_STREAM_BYTES
 asm_pp_tail_text equ asm_source_next_state+ASM_STREAM_BYTES
-asm_pp_tail_text_end equ asm_pp_tail_text+ASM_PP_TEXT_BYTES*ASM_PP_TAIL_SLOTS
-%if EXEC_HEADER+ASM_RAW_BYTES+ASM_SOURCE_CHUNK+(ASM_SOURCE_FRAME_DEPTH+1)*ASM_FRAME_BYTES+2*ASM_STREAM_BYTES+ASM_PP_TEXT_BYTES*ASM_PP_TAIL_SLOTS > CC_SOURCE_MAX+1
+asm_pp_tail_text_end equ asm_pp_tail_text+ASM_PP_TAIL_TEXT_BYTES
+%if EXEC_HEADER+ASM_RAW_BYTES+ASM_SOURCE_CHUNK+(ASM_SOURCE_FRAME_DEPTH+1)*ASM_FRAME_BYTES+2*ASM_STREAM_BYTES+ASM_PP_TAIL_TEXT_BYTES > CC_SOURCE_MAX+1
     %error Assembler source frames and text definitions exceed the compiler workspace
 %endif
 

@@ -249,8 +249,10 @@ address at the start of the line and `$$` denotes the origin.
 Expansion rescans its replacement and keeps quoted text literal.
 The disk-loaded assembler accepts lines up to 111 bytes, including
 after macro expansion. Recursion and longer expansions report an error.
-Up to sixteen text definitions of 47 characters each can be active.
-They share the name table with numeric definitions, which work in
+Text definitions share two banks totaling 768 bytes. Each value takes
+the bytes in its text plus a terminator. The source line limit
+determines each value's maximum length. Text names share the name
+table with numeric definitions, which work in
 data and immediate operands. Use `%strlen NAME "TEXT"` to store the
 length of a quoted string or a definition that expands to one. A
 multiline macro can store the result in a `%%` local name.

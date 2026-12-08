@@ -5065,7 +5065,9 @@ async function checkAssemblerDefinitions(serial) {
 async function checkAssemblerDefinitionCapacity(serial) {
   const clean = readFileSync(disk);
   const numbers = Array.from({ length: 130 }, (_, index) => `%define N${index} ${index + 7}`);
-  const strings = Array.from({ length: 16 }, (_, index) => `%define T${index} "word${index}"`);
+  const strings = Array.from({ length: 42 }, (_, index) => `%define T${index} "word${index}"`);
+  const fullText = Array.from({ length: 16 }, (_, index) => '%define L' + index +
+    ' "' + 'x'.repeat(45) + '"');
   const entries = numbers.concat(strings);
   const longName = 'DEFINITION_' + 'X'.repeat(20);
   const longOption = 'OPTION_' + 'Y'.repeat(24);
@@ -5076,13 +5078,14 @@ async function checkAssemblerDefinitionCapacity(serial) {
     ['definitions.s', [...entries, '%define ' + longName + ' 19', '%include "def-data.inc"',
       '%undef N31', '%assign ' + longName + ' 20', '%assign BIGNUM ' + longName + '+' + longOption,
       '%ifdef N31', '%error removed definition is still present', '%endif',
-      '%define N42 159', 'dw N0, N42, N129, BIGNUM', 'db T0, T15']],
+      '%define N42 159', '%undef T12', '%define T5 "' + 'y'.repeat(75) + '"',
+      '%define T17 49', 'dw N0, N42, N129, BIGNUM', 'db T5', 'db T0, T6, T17, T41']],
     ['def-data.inc', ['dw N6, N19, ' + longName, 'db T7']],
     ['exact-defs.s', [...full, '%undef ' + 'A1'.padEnd(31, '_'),
       '%define ' + 'B'.repeat(31) + ' 34', 'db ' + 'B'.repeat(31)]],
     ['definition-full.s', [...full, '%define EXTRA_BYTE 1', 'ret']],
     ['definition-long.s', ['%define ' + longName + 'Z 1', 'ret']],
-    ['text-full.s', [...strings, '%define TOO_MANY "extra"', 'ret']],
+    ['text-full.s', [...fullText, '%define TOO_MANY "extra"', 'ret']],
   ];
   for (const [name, lines] of sources) {
     const path = join(scratch, name);
@@ -5102,8 +5105,11 @@ async function checkAssemblerDefinitionCapacity(serial) {
       await command('as -b -o exact-defs.bin exact-defs.s', 'as: wrote exact-defs.bin');
       const exact = await command('uuencode exact-defs.bin EXACT', '\r\nend\r\n');
       assert.deepEqual(decodeUu(exact, 'EXACT'), Buffer.from([34]));
-      for (const name of ['definition-full.s', 'definition-long.s', 'text-full.s']) {
-        const message = name === 'definition-full.s' ? 'as: definition table full' : 'invalid instruction';
+      for (const [name, message] of [
+        ['definition-full.s', 'as: definition table full'],
+        ['definition-long.s', 'invalid instruction'],
+        ['text-full.s', 'as: definition text full'],
+      ]) {
         const result = await command('as -b -o definitions.bin ' + name, message);
         if (name === 'definition-full.s') assert.ok(result.includes('\r\n%define EXTRA_BYTE 1\r\n'), result);
         await command('echo $?', '\r\n1\r\n');
@@ -5116,7 +5122,7 @@ async function checkAssemblerDefinitionCapacity(serial) {
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: packed assembler definitions preserve 31-character names, space reuse after undef, and 16 active text definitions.');
+  console.log('Passed: packed assembler definitions preserve 31-character names and 42 short text definitions, including after values move.');
   console.log('Passed: a full definition table and an overlong name preserve existing output and the previous C executable.');
 }
 
@@ -5175,10 +5181,10 @@ async function checkAssemblerExpressionMacros(serial) {
       ...definitions, '%define BASE 11', '%assign FIRST E0',
       '%undef E3', '%define FILL (E7 + 1)', '%define E4 (BASE + 40)',
       '%assign E5 6', '%define NEXT (E6)', '%define BASE 22',
+      '%define LONG_SUM (E0+E1+E2+E4+E5+E6+E7+E8+E9+E10+E11+E12+E13+E14+E15)',
       '%if FILL = 30', 'mov ax, FILL+1', '%else', 'bad expression', '%endif',
-      'ret', 'dw FIRST, E0, E4, E5, NEXT, E11', '',
+      'ret', 'dw FIRST, E0, E4, E5, NEXT, E11, LONG_SUM', '',
     ].join('\n')],
-    ['macro-full.s', [...definitions, '%define OTHER (55)', 'ret', ''].join('\n')],
     ['macro-bad.s', '%define A (4\nret\n'],
     ['macro-cycle.s', '%define A (B)\n%define B (A)\nmov ax, A\nret\n'],
   ];

@@ -12,10 +12,9 @@
 %define ASM_PP_ALIAS 3
 %define ASM_PP_STRING 4
 %define ASM_PP_FUNCTION 5
-%define ASM_PP_TEXT_BYTES 48
-%define ASM_PP_TEXT_SLOTS 16
-%define ASM_PP_ROOT_SLOTS 5
-%define ASM_PP_TAIL_SLOTS (ASM_PP_TEXT_SLOTS-ASM_PP_ROOT_SLOTS)
+%define ASM_PP_ROOT_TEXT_BYTES 240
+%define ASM_PP_TAIL_TEXT_BYTES 528
+%define ASM_PP_STRINGIFY_MAX 45
 %define ASM_PP_SKIP 1
 %define ASM_PP_OUTER 2
 %define ASM_PP_ELSE 4
@@ -114,12 +113,8 @@ asm_pp_seed:
     mov [U(asm_pp_expr_depth)], al
     mov [U(asm_pp_has_alias)], al
     mov [U(asm_scope)], al
-    mov di, U(asm_pp_text_slots)
-    mov cx, ASM_PP_TEXT_BYTES*ASM_PP_ROOT_SLOTS/2
-    rep stosw
-    mov di, U(asm_pp_tail_text)
-    mov cx, ASM_PP_TEXT_BYTES*ASM_PP_TAIL_SLOTS/2
-    rep stosw
+    mov word [U(asm_pp_text_next)], U(asm_pp_text_slots)
+    mov word [U(asm_pp_tail_next)], U(asm_pp_tail_text)
     mov al, [U(asm_pp_saved_count)]
     mov [U(asm_pp_count)], al
     mov cx, [U(asm_pp_saved_size)]
@@ -481,34 +476,31 @@ asm_pp_save_text:
     jc .done
     sub bx, si
     jz asm_invalid
-    cmp bx, ASM_PP_TEXT_BYTES
+    cmp bx, ASM_LINE_BYTES
     jae asm_invalid
     push bx
     push si
     mov si, U(asm_pp_ident)
     call asm_pp_find
     jc .free_slot
-    cmp byte [di+ASM_PP_HAS_NUMBER], ASM_PP_EXPRESSION
-    jb .free_slot
-    mov di, [di+ASM_PP_NUMBER]
-    jmp .copy
+    call asm_pp_drop_text
 .free_slot:
-    mov di, U(asm_pp_text_slots)
-    mov bx, U(asm_pp_text_slots_end)
-.slot:
-    cmp byte [di], 0
-    je .copy
-    add di, ASM_PP_TEXT_BYTES
-    cmp di, bx
-    jb .slot
-    cmp bx, U(asm_pp_tail_text_end)
-    je .full
-    mov di, U(asm_pp_tail_text)
-    mov bx, U(asm_pp_tail_text_end)
-    jmp .slot
-.full:
+    mov di, [U(asm_pp_text_next)]
+    lea ax, [bx+di+1]
+    cmp ax, U(asm_pp_text_slots_end)
+    jbe .root
+    mov di, [U(asm_pp_tail_next)]
+    lea ax, [bx+di+1]
+    cmp ax, U(asm_pp_tail_text_end)
+    jbe .tail
     add sp, 4
+    mov word [U(asm_error_text)], U(asm_pp_text_error)
     jmp asm_invalid
+.root:
+    mov [U(asm_pp_text_next)], ax
+    jmp .copy
+.tail:
+    mov [U(asm_pp_tail_next)], ax
 .copy:
     mov ax, di
     pop si
@@ -596,7 +588,7 @@ asm_pp_defstr:
     lodsb
     test al, al
     jz .choose_quote
-    cmp di, U(asm_macro_line)+ASM_PP_TEXT_BYTES-2
+    cmp di, U(asm_macro_line)+1+ASM_PP_STRINGIFY_MAX
     jae asm_invalid
     cmp al, '"'
     jne .single_quote
@@ -679,10 +671,47 @@ asm_pp_remove:
 asm_pp_drop_text:
     cmp byte [di+ASM_PP_HAS_NUMBER], ASM_PP_EXPRESSION
     jb .done
-    push bx
+    pusha
     mov bx, [di+ASM_PP_NUMBER]
-    mov byte [bx], 0
-    pop bx
+    mov bp, U(asm_pp_text_next)
+    cmp bx, U(asm_pp_text_slots_end)
+    jb .bank
+    mov bp, U(asm_pp_tail_next)
+.bank:
+    mov si, bx
+.length:
+    lodsb
+    test al, al
+    jnz .length
+    mov dx, si
+    sub dx, bx
+    mov di, bx
+    mov cx, [ds:bp]
+    sub cx, si
+    rep movsb
+    mov [ds:bp], di
+    jz .restore
+    ; SI holds the old bank end. Adjust references to the strings moved
+    ; down within that bank. Leave the replaced record for the caller.
+    mov bp, bx
+    mov di, U(asm_pp_store)
+.entry:
+    cmp di, [U(asm_pp_end)]
+    jae .restore
+    cmp byte [di+ASM_PP_HAS_NUMBER], ASM_PP_EXPRESSION
+    jb .next
+    mov ax, [di+ASM_PP_NUMBER]
+    cmp ax, bp
+    jbe .next
+    cmp ax, si
+    jae .next
+    sub [di+ASM_PP_NUMBER], dx
+.next:
+    call asm_pp_next
+    mov di, bx
+    jmp .entry
+.restore:
+    popa
 .done:
     ret
 
@@ -1392,7 +1421,8 @@ asm_pp_identifier_char:
 ; The final spelling may name an ordinary assembler symbol. Bounding the
 ; walk by the name table also detects a cycle without recursive calls.
 asm_pp_follow_alias:
-    mov dh, ASM_PP_TEXT_SLOTS+1
+    mov dh, [U(asm_pp_count)]
+    inc dh
 .next:
     call asm_pp_find
     jc .end
@@ -1505,6 +1535,7 @@ asm_pp_word_endmacro db "%endmacro",0
 asm_pp_word_unmacro db "%unmacro",0
 asm_pp_options_error db "as: invalid -D definition",13,10,0
 asm_pp_store_error db "as: definition table full at line ",0
+asm_pp_text_error db "as: definition text full at line ",0
 asm_pp_options dw 0
 asm_custom_error db 0
 asm_error_text dw 0
@@ -1514,6 +1545,8 @@ asm_include_paths_end:
 asm_pp_depth db 0
 asm_pp_count db 0
 asm_pp_end dw 0
+asm_pp_text_next dw 0
+asm_pp_tail_next dw 0
 asm_pp_expr_depth db 0
 asm_pp_has_alias db 0
 asm_pp_expansion_left db 0
@@ -1525,7 +1558,7 @@ asm_pp_ident times ASM_SYMBOL_NAME_BYTES db 0
 ; Leave the first sector available for source I/O and include path search.
 asm_pp_store equ root_buffer_a+512
 asm_pp_text_slots equ asm_pp_store+ASM_PP_STORE_BYTES
-asm_pp_text_slots_end equ asm_pp_text_slots+ASM_PP_TEXT_BYTES*ASM_PP_ROOT_SLOTS
+asm_pp_text_slots_end equ asm_pp_text_slots+ASM_PP_ROOT_TEXT_BYTES
 asm_pp_saved_count db 0
 asm_pp_saved_size dw 0
 asm_pp_saved equ asm_repeat_frames-ASM_PP_SAVED_BYTES
