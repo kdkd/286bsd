@@ -1,4 +1,5 @@
 %define ASM_MACRO_LIMIT 6
+%define ASM_MACRO_MAX_ARGS 9
 %define ASM_MACRO_ARITY ASM_NAME_BYTES
 %define ASM_MACRO_FRAME (ASM_MACRO_ARITY+1)
 %define ASM_MACRO_BYTES (ASM_MACRO_FRAME+ASM_FRAME_BYTES)
@@ -7,9 +8,8 @@
 %define ASM_MACRO_CALL_DEPTH 4
 %define ASM_MACRO_CALL_ARITY 5
 %define ASM_MACRO_CALL_REPEAT 6
-%define ASM_MACRO_CALL_ARG2 8
-%define ASM_MACRO_CALL_ID 10
-%define ASM_MACRO_CALL_ARGS 12
+%define ASM_MACRO_CALL_ID 8
+%define ASM_MACRO_CALL_ARGS 10
 %define ASM_MACRO_CALL_BYTES (ASM_MACRO_CALL_ARGS+ASM_LINE_BYTES)
 
 ; Record the reader position after the opening line. Scan past the
@@ -69,7 +69,7 @@ asm_macro_signature:
     jc .done
     call asm_number
     jc .done
-    cmp ax, 2
+    cmp ax, ASM_MACRO_MAX_ARGS
     ja asm_invalid
     call asm_end_line
     mov si, U(asm_pp_ident)
@@ -197,10 +197,9 @@ asm_macro_bind:
     stosb
     jmp .next
 .separator:
-    cmp dl, 2
-    jne .bad
+    cmp dl, 1
+    jbe .bad
     call .terminate
-    mov [bx+ASM_MACRO_CALL_ARG2], di
     dec dl
     jmp .argument
 .end:
@@ -280,9 +279,15 @@ asm_macro_expand:
     jz .count
     push si
     lea si, [bx+ASM_MACRO_CALL_ARGS]
-    cmp al, 1
-    je .arg_byte
-    mov si, [bx+ASM_MACRO_CALL_ARG2]
+    mov ah, al
+.argument:
+    dec ah
+    jz .arg_byte
+.skip_arg:
+    lodsb
+    test al, al
+    jnz .skip_arg
+    jmp .argument
 .arg_byte:
     lodsb
     test al, al

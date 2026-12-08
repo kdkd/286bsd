@@ -242,9 +242,9 @@ evaluates the count when it enters the block, then rereads the source for
 each iteration. Repeat blocks can nest four levels deep. A count of zero
 skips the body.
 
-Use `%macro NAME COUNT` and `%endmacro` to define a block with zero,
-one, or two arguments. Invoke it by writing `NAME` followed by any
-comma-separated arguments. Use `%1` and `%2` in the body and `%0` for
+Use `%macro NAME COUNT` and `%endmacro` to define a block with up to
+nine arguments. Invoke it by writing `NAME` followed by any
+comma-separated arguments. Use `%1` through `%9` in the body and `%0` for
 the count. Quoted text preserves commas and percent signs. The assembler
 supports six definitions, including macros read from included source.
 Calls can nest and share the eight reader frames with includes. Use
