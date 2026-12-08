@@ -5304,7 +5304,7 @@ async function checkAssemblerOperands(serial) {
   console.log('Passed: unparenthesized immediate and branch expressions and line-relative data match NASM.');
 }
 
-async function checkAssemblerStringLengths(serial) {
+async function checkAssemblerStrings(serial) {
   const clean = readFileSync(disk);
   const sources = [
     ['strlen.s', [
@@ -5319,6 +5319,7 @@ async function checkAssemblerStringLengths(serial) {
     ['strlen-number.s', '%define VALUE 12\n%strlen SIZE VALUE\nret\n'],
     ['strlen-open.s', '%strlen SIZE "unclosed\nret\n'],
     ['strlen-extra.s', '%strlen SIZE "ok" other\nret\n'],
+    ['defstr-long.s', '%defstr TOO_LONG ' + 'x'.repeat(46) + '\nret\n'],
   ];
   for (const [name, content] of sources) {
     const path = join(scratch, name);
@@ -5327,6 +5328,23 @@ async function checkAssemblerStringLengths(serial) {
   }
   const expected = join(scratch, 'strlen.bin');
   execFileSync('nasm', ['-f', 'bin', '-o', expected, join(scratch, 'strlen.s')]);
+  const stringified = join(scratch, 'defstr.s');
+  const expectedStringified = join(scratch, 'defstr.bin');
+  writeFileSync(stringified, [
+    '%define PORT 23', '%define ALIAS PORT', '%assign MINIMUM -32768',
+    '%defstr TCP_PORT ALIAS', '%defstr MIN_WORD MINIMUM', '%define USER root',
+    '%defstr OWNER USER shell', '%defstr QUOTED "a; b"', '%defstr EMPTY',
+    '%if 0', '%defstr deliberately-invalid', '%endif',
+    '%defstr OWNER USER ttyv0', '%defstr INCLUDED extra.inc', '%include INCLUDED',
+    'db TCP_PORT, 0, MIN_WORD, 0, OWNER, 0, QUOTED, 0, EMPTY, 0',
+    '%macro name_field 1', '%defstr %%text %1', '%strlen %%size %%text',
+    'db %%size, %%text', '%endmacro', 'name_field ttyv0', 'name_field at286', '',
+  ].join('\n'));
+  const extra = join(scratch, 'extra.inc');
+  writeFileSync(extra, 'db "extra source", 0\n');
+  execFileSync('nasm', ['-f', 'bin', '-o', expectedStringified, 'defstr.s'], { cwd: scratch });
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'defstr.s', stringified]);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'extra.inc', extra]);
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     await command('cd /spool', prompt);
@@ -5339,9 +5357,13 @@ async function checkAssemblerStringLengths(serial) {
     }
     const image = await command('uuencode strlen STRLEN', '\r\nend\r\n');
     assert.deepEqual(decodeUu(image, 'STRLEN').subarray(8), readFileSync(expected));
+    await command('as -b -o defstr.bin defstr.s', 'as: wrote defstr.bin');
+    const raw = await command('uuencode defstr.bin DEFSTR', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(raw, 'DEFSTR'), readFileSync(expectedStringified));
   });
   writeFileSync(disk, clean);
   console.log('Passed: assembler %strlen matches NASM for quoted and aliased strings and independent macro-local lengths.');
+  console.log('Passed: assembler %defstr matches NASM for token text, decimal values, quoted text, macro-local names and generated include names.');
 }
 
 async function checkAssemblerMacros(serial) {
@@ -6697,7 +6719,7 @@ try {
     await checkAssemblerAliases(serial);
     await checkAssemblerFunctions(serial);
     await checkAssemblerOperands(serial);
-    await checkAssemblerStringLengths(serial);
+    await checkAssemblerStrings(serial);
     await checkAssemblerRepeat(serial);
     await checkAssemblerMacros(serial);
     await checkAssemblerShifts(serial);

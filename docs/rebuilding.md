@@ -253,6 +253,11 @@ They share the name table with numeric definitions, which work in
 data and immediate operands. Use `%strlen NAME "TEXT"` to store the
 length of a quoted string or a definition that expands to one. A
 multiline macro can store the result in a `%%` local name.
+Use `%defstr NAME TEXT` to make a quoted string from tokens, with
+expansion of aliases and single-argument macros. A standalone numeric
+macro becomes signed decimal. The text can use up to 45 bytes and must
+leave either single or double quotes available to delimit the string.
+[NASM string definitions](https://www.nasm.us/doc/nasm05.html#section-5.3.9)
 `%ifdef NAME` and `%ifndef NAME` select source, with optional
 `%elifdef NAME`, `%elifndef NAME`, or `%else` branches and a closing
 `%endif`. Definitions and conditions are shared with included source.

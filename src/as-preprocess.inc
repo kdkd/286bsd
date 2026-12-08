@@ -550,6 +550,81 @@ asm_pp_strlen:
     jnc asm_pp_assign.record
     jmp asm_pp_assign.bad
 
+; Turn expanded text into a string definition. A standalone numeric macro
+; uses its signed word value because the number table stores values.
+asm_pp_defstr:
+    test byte [ds:bp], ASM_PP_SKIP
+    jnz .done
+    call asm_pp_name
+    jc .done
+    call skip_spaces
+    call asm_pp_expand_aliases
+    jc .done
+    call asm_pp_find
+    jc .text
+    cmp byte [di+ASM_PP_HAS_NUMBER], 1
+    jne .text
+    mov ax, [di+ASM_PP_NUMBER]
+    mov di, U(asm_macro_line)+1
+    call .decimal
+    mov al, '"'
+    jmp .quote
+.text:
+    mov di, U(asm_macro_line)+1
+    xor bx, bx
+.next:
+    lodsb
+    test al, al
+    jz .choose_quote
+    cmp di, U(asm_macro_line)+ASM_PP_TEXT_BYTES-2
+    jae asm_invalid
+    cmp al, '"'
+    jne .single_quote
+    or bl, 1
+.single_quote:
+    cmp al, 39
+    jne .store
+    or bl, 2
+.store:
+    stosb
+    jmp .next
+.choose_quote:
+    mov al, '"'
+    test bl, 1
+    jz .quote
+    test bl, 2
+    jnz asm_invalid
+    mov al, 39
+.quote:
+    mov si, U(asm_macro_line)
+    mov [si], al
+    stosb
+    mov byte [di], 0
+    jmp asm_pp_define_string
+.decimal:
+    test ax, ax
+    jns .digits
+    mov byte [di], '-'
+    inc di
+    neg ax
+.digits:
+    xor cx, cx
+    mov bx, 10
+.divide:
+    xor dx, dx
+    div bx
+    push dx
+    inc cx
+    test ax, ax
+    jnz .divide
+.digit:
+    pop ax
+    add al, '0'
+    stosb
+    loop .digit
+.done:
+    ret
+
 asm_pp_undef:
     test byte [ds:bp], ASM_PP_SKIP
     jnz .done
@@ -1362,7 +1437,7 @@ asm_pp_directives dw U(asm_pp_word_ifdef), U(asm_pp_ifdef), U(asm_pp_word_ifndef
                   dw U(asm_pp_word_elifdef), U(asm_pp_elifdef), U(asm_pp_word_elifndef), U(asm_pp_elifndef)
                   dw U(asm_pp_word_else), U(asm_pp_else), U(asm_pp_word_endif), U(asm_pp_endif)
                   dw U(asm_pp_word_define), U(asm_pp_define), U(asm_pp_word_assign), U(asm_pp_assign)
-                  dw U(asm_pp_word_strlen), U(asm_pp_strlen)
+                  dw U(asm_pp_word_strlen), U(asm_pp_strlen), U(asm_pp_word_defstr), U(asm_pp_defstr)
                   dw U(asm_pp_word_undef), U(asm_pp_undef)
                   dw U(asm_pp_word_error), U(asm_pp_error)
                   dw U(asm_pp_word_rep), U(asm_repeat_open), U(asm_pp_word_endrep), U(asm_repeat_end)
@@ -1379,6 +1454,7 @@ asm_pp_word_endif db "%endif",0
 asm_pp_word_define db "%define",0
 asm_pp_word_assign db "%assign",0
 asm_pp_word_strlen db "%strlen",0
+asm_pp_word_defstr db "%defstr",0
 asm_pp_word_undef db "%undef",0
 asm_pp_word_error db "%error",0
 asm_pp_error_text db "as: %error ",0
