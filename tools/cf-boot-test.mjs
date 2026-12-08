@@ -2457,6 +2457,35 @@ async function checkViRead(serial) {
   console.log('Passed: vi reads a named file after the current line and preserves yank and undo state across rejected reads.');
 }
 
+async function checkViNumbers(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'numbered-text');
+  const original = 'head\n' + '0123456789'.repeat(12) + '\nlast\n';
+  writeFileSync(source, original);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'numbered-text', source]);
+  await withGuest(serial, async (guest, expect, command) => {
+    await expect(prompt);
+    await command('vi /spool/numbered-text', 'Normal  i Insert', false);
+    guest.stdin.write(':set number\r');
+    await expect('     3  last', false);
+    guest.stdin.write('j');
+    await expect('\x1b[2;9H', false);
+    guest.stdin.write('$');
+    await expect('\x1b[2;79H', false);
+    guest.stdin.write(':set nonu\r0');
+    await expect('\x1b[2;1H', false);
+    guest.stdin.write(':q\r');
+    await expect(prompt);
+    await command('vi /spool/numbered-text', 'Normal  i Insert', false);
+    guest.stdin.write(':q\r');
+    await expect(prompt);
+    const saved = await command('uuencode /spool/numbered-text NUMBERS', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(saved, 'NUMBERS'), Buffer.from(original));
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: vi toggles line numbers and keeps the cursor aligned through horizontal scrolling.');
+}
+
 async function checkSedAddresses(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'sed-lines');
@@ -5796,6 +5825,7 @@ try {
     await checkCEscapes(serial);
     await checkViYank(serial);
     await checkViRead(serial);
+    await checkViNumbers(serial);
     await checkCompactArgs(serial);
     await checkSedAddresses(serial);
     await checkStringMacros(serial);

@@ -81,6 +81,9 @@ edit_refresh:
     inc ax
     mov di, [U(edit_column)]
     sub di, [U(edit_left)]
+%ifdef CF_COMMAND_OVERLAYS
+    add di, [U(edit_gutter)]
+%endif
     inc di
     call edit_goto
 .ready:
@@ -802,6 +805,16 @@ edit_viewport:
 .height:
     dec ax                      ; Avoid automatic wrap in the last column.
     mov [U(edit_width)], ax
+%ifdef CF_COMMAND_OVERLAYS
+    xor bx, bx
+    cmp byte [U(vi_numbers)], 0
+    je .gutter
+    cmp ax, EDIT_NUMBER_COLUMNS
+    jbe .gutter
+    mov bx, EDIT_NUMBER_COLUMNS
+.gutter:
+    mov [U(edit_gutter)], bx
+%endif
     cmp dx, 2
     jae .max_height
     mov dx, 2
@@ -821,6 +834,9 @@ edit_viewport:
     mov di, U(edit_left)
     mov ax, [U(edit_column)]
     mov dx, [U(edit_width)]
+%ifdef CF_COMMAND_OVERLAYS
+    sub dx, [U(edit_gutter)]
+%endif
 .axis:
     cmp ax, [di]
     jb .shift
@@ -849,6 +865,9 @@ edit_render:
     jmp .skip
 .body:
     mov ax, [U(edit_height)]
+%ifdef CF_COMMAND_OVERLAYS
+    mov bp, [U(edit_top)]
+%endif
 .line:
     call edit_line
     jc .done
@@ -856,6 +875,9 @@ edit_render:
     push si
     push cx
     call edit_write_row
+%ifdef CF_COMMAND_OVERLAYS
+    inc bp
+%endif
     say edit_line_finish
     pop cx
     pop si
@@ -876,6 +898,9 @@ edit_render_row:
     mov di, [U(edit_start)]
     mov bx, [U(edit_end)]
     sub bx, di
+%ifdef CF_COMMAND_OVERLAYS
+    mov bp, [U(edit_row)]
+%endif
     call edit_write_row
     say edit_erase_line
     ret
@@ -883,6 +908,12 @@ edit_render_row:
 ; Show the visible part of DI/BX. Render tabs and control bytes without
 ; letting file content move the terminal cursor.
 edit_write_row:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(edit_gutter)], 0
+    je .text
+    call edit_write_number
+.text:
+%endif
     call edit_build_row
     test bx, bx
     jz .done
@@ -891,6 +922,33 @@ edit_write_row:
 .done:
     ret
 
+%ifdef CF_COMMAND_OVERLAYS
+; BP is the zero-based file row for both full and single-line redraws.
+edit_write_number:
+    pusha
+    mov di, U(edit_number_text)
+    mov ax, '  '
+    mov cx, EDIT_NUMBER_COLUMNS/2
+    rep stosw
+    sub di, 3
+    mov ax, bp
+    inc ax
+    mov bx, 10
+.digit:
+    xor dx, dx
+    div bx
+    add dl, '0'
+    mov [di], dl
+    dec di
+    test ax, ax
+    jnz .digit
+    mov dx, U(edit_number_text)
+    mov bx, EDIT_NUMBER_COLUMNS
+    call write_bytes
+    popa
+    ret
+%endif
+
 edit_build_row:
     mov si, di
     mov ax, [U(edit_left)]
@@ -898,9 +956,13 @@ edit_build_row:
     jbe .done
     add si, ax
     sub bx, ax
-    cmp bx, [U(edit_width)]
+    mov cx, [U(edit_width)]
+%ifdef CF_COMMAND_OVERLAYS
+    sub cx, [U(edit_gutter)]
+%endif
+    cmp bx, cx
     jbe .copy
-    mov bx, [U(edit_width)]
+    mov bx, cx
 .copy:
     mov cx, bx
     mov di, U(ed_chunk)
@@ -972,6 +1034,8 @@ edit_usage db "usage: edit FILE",13,10,0
 edit_keys db "Ctrl-W Save  Ctrl-X Exit"
 %ifdef CF_COMMAND_OVERLAYS
           db "  Ctrl-F Find  Ctrl-N Next  Ctrl-G Line  Ctrl-O Save as",0
+EDIT_NUMBER_COLUMNS equ 8
+edit_number_text times EDIT_NUMBER_COLUMNS db 0
 edit_save_label db "Save: ",0
 edit_find_label db "Find: ",0
 edit_find_found db "Found",0
@@ -1034,7 +1098,9 @@ edit_undo_kind equ edit_restore_caret+2
 edit_undo_dirty equ edit_undo_kind+1
 edit_restore_dirty equ edit_undo_dirty+1
 edit_replaying equ edit_restore_dirty+1
-edit_state_bytes equ edit_replaying+1-edit_state
+edit_gutter equ edit_replaying+1
+vi_numbers equ edit_gutter+2
+edit_state_bytes equ vi_numbers+1-edit_state
 %else
 edit_state_bytes equ edit_line_dirty+1-edit_state
 %endif

@@ -546,6 +546,8 @@ vi_command_run:
     je .write
     cmp al, 'r'
     je .read
+    cmp al, 's'
+    je .set
     cmp cx, 2
     jne .single
     cmp ax, 'q!'
@@ -608,6 +610,37 @@ vi_command_run:
     call shell_path_operand
     jc .bad_command
     jmp vi_read_file
+.set:
+    mov bx, cx
+    mov si, U(ed_chunk)
+    mov byte [si+bx], 0
+    mov bx, U(vi_set_command)
+    call asm_prefix
+    jc .bad_command
+    cmp byte [si], ' '
+    ja .bad_command
+    call skip_spaces
+    mov di, U(vi_set_number)
+    call same
+    je .number_on
+    mov di, U(vi_set_nu)
+    call same
+    je .number_on
+    mov di, U(vi_set_nonumber)
+    call same
+    je .number_off
+    mov di, U(vi_set_nonu)
+    call same
+    jne .bad_command
+.number_off:
+    xor al, al
+    jmp .number_state
+.number_on:
+    mov al, 1
+.number_state:
+    mov [U(vi_numbers)], al
+    mov word [U(edit_term_width)], -1
+    jmp edit_refresh
 .quit:
     cmp byte [U(ed_dirty)], 0
     je edit_quit.done
@@ -641,3 +674,8 @@ vi_nothing_yanked db "No yanked line",0
 vi_read_tail db "ead",0
 vi_read_failed db "Cannot read file",0
 vi_read_empty db "Empty file",0
+vi_set_command db "set",0
+vi_set_number db "number",0
+vi_set_nu db "nu",0
+vi_set_nonumber db "nonumber",0
+vi_set_nonu db "nonu",0
