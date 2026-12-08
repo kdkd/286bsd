@@ -151,7 +151,11 @@ more_pause:
     je .last_page
     cmp al, '/'
     je .search
+    cmp al, '?'
+    je .search
     cmp al, 'n'
+    je .repeat_search
+    cmp al, 'N'
     je .repeat_search
     cmp byte [U(page_eof)], 0
     jne .yield
@@ -235,18 +239,32 @@ more_pause:
     jmp .page
 
 .search:
+    push ax
     call less_read_pattern
+    pop dx
     jc .less
+    mov byte [U(less_direction)], 0
+    cmp dl, '?'
+    je .backward_pattern
     ; Search the unused bytes of this chunk before asking for another.
     mov bx, sp
     mov cx, [ss:bx]
     mov si, [ss:bx+2]
     call less_scan
     jmp .search_result
+.backward_pattern:
+    mov byte [U(less_direction)], 0x20
+    jmp .reverse_search
 .repeat_search:
     cmp byte [U(less_pattern)], 0
     je .key
+    xor al, [U(less_direction)]
+    test al, 0x20
+    jz .reverse_search
     call less_repeat
+    jmp .search_result
+.reverse_search:
+    call less_reverse
 .search_result:
     jnc .position
 .read_failure:

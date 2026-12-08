@@ -1,8 +1,9 @@
 %define LESS_PATTERN_MAX 40
 
 less_read_pattern:
+    push ax
     say more_erase
-    mov al, '/'
+    pop ax
     call print_char
     mov di, U(less_draft)
 .key:
@@ -86,6 +87,7 @@ less_match_byte:
     ret
 
 less_scan:
+    mov byte [U(less_reverse_active)], 0
     mov ax, [U(page_index)]
     mov [U(less_line)], ax
     mov ax, [U(page_index)+2]
@@ -114,15 +116,40 @@ less_scan:
 .newline:
     xor bx, bx
     inc word [U(less_line)]
-    jnz .advance
+    jnz .line_ready
     inc word [U(less_line)+2]
+.line_ready:
+    cmp byte [U(less_reverse_active)], 0
+    je .advance
+    mov ax, [U(less_line)]
+    cmp ax, [U(page_skip)]
+    jne .advance
+    mov ax, [U(less_line)+2]
+    cmp ax, [U(page_skip)+2]
+    je .missing
     jmp .advance
 .found:
     mov ax, [U(less_line)]
+    cmp byte [U(less_reverse_active)], 0
+    jne .remember
     mov bx, [U(less_line)+2]
     clc
     ret
+.remember:
+    mov [U(less_last_match)], ax
+    mov ax, [U(less_line)+2]
+    mov [U(less_last_match)+2], ax
+    mov byte [U(less_reverse_active)], 2
+    xor bx, bx
+    jmp .advance
 .missing:
+    cmp byte [U(less_reverse_active)], 2
+    jne .not_found
+    mov ax, [U(less_last_match)]
+    mov bx, [U(less_last_match)+2]
+    clc
+    ret
+.not_found:
     mov al, 1
     stc
     ret
@@ -131,12 +158,17 @@ less_scan:
     stc
     ret
 
-; Repeat from the line immediately below the top of the current page.
-less_repeat:
+less_page_top:
     mov ax, [U(page_index)]
     mov bx, [U(page_index)+2]
     sub ax, [U(page_amount)]
     sbb bx, 0
+    ret
+
+; Repeat from the line immediately below the top of the current page.
+less_repeat:
+    mov byte [U(less_reverse_active)], 0
+    call less_page_top
     add ax, 1
     adc bx, 0
     mov [U(less_line)], ax
@@ -156,6 +188,21 @@ less_repeat:
     jc less_scan.error
     jcxz less_scan.missing
     jmp .skip
+
+; Scan from the beginning and retain the last hit before the displayed page.
+less_reverse:
+    call less_page_top
+    mov [U(page_skip)], ax
+    mov [U(page_skip)+2], bx
+    or ax, bx
+    jz less_scan.not_found
+    call less_reopen
+    jc less_scan.error
+    xor ax, ax
+    mov [U(less_line)], ax
+    mov [U(less_line)+2], ax
+    mov byte [U(less_reverse_active)], 1
+    jmp less_scan.begin
 
 less_reopen:
     mov si, [U(page_file)]
@@ -211,6 +258,9 @@ less_count_lines:
     ret
 
 less_pattern times LESS_PATTERN_MAX+1 db 0
-less_draft times LESS_PATTERN_MAX+1 db 0
+less_draft equ cc_source
 less_prefix times LESS_PATTERN_MAX db 0
 less_line dd 0
+less_last_match dd 0
+less_direction db 0
+less_reverse_active db 0

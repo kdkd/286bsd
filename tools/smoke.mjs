@@ -907,6 +907,13 @@ async function checkPagerBack() {
   await lessPage('n', 18, 18, true);
   await lessPage('n', 18, 18, true);
   assert.ok(guest.terminal.includes('Pattern not found'), guest.terminal);
+  await lessPage('?line-1\r\n', 17, 18, true);
+  await lessPage('n', 16, 18, true);
+  await lessPage('N', 17, 18, true);
+  await lessPage('g', 1, 3);
+  await lessPage('n', 1, 3);
+  assert.ok(guest.terminal.includes('Pattern not found'), guest.terminal);
+  await lessPage('N', 10, 12);
   tcp(guest, 24, Buffer.from('q'));
   await waitFor('less quit', () => guest.terminal.endsWith('at286% '));
   await command('less /spool/pages | wc -l', '\r\n18\r\n');
@@ -917,7 +924,7 @@ async function checkPagerBack() {
   tcp(guest, 24, Buffer.from('q'));
   await waitFor('less quit on a short file', () => guest.terminal.endsWith('at286% '));
   await command('rm /tmp/less-short', 'at286% ');
-  console.log('Passed: less seeks pages, repeats a search within the current page, and streams CF input into pipes.');
+  console.log('Passed: less seeks pages, repeats searches in both directions, and streams CF input into pipes.');
   await command('rm /spool/pages', 'at286% ');
   await consoleCommand('srcmount', 'Mounted read-only /usr/src overlay');
   for (const [keys, fragment] of [
