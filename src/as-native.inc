@@ -4,6 +4,10 @@
 %define ASM_RAW_BYTES 4608
 asm_program_output equ cc_source+EXEC_HEADER
 asm_source_buffer equ asm_program_output+ASM_RAW_BYTES
+asm_raw_symbols equ asm_program_output+512
+%if asm_raw_symbols+ASM_RAW_SYMBOL_COUNT*ASM_SYMBOL_BYTES > asm_source_buffer
+    %error Raw assembler symbols overlap its source buffer
+%endif
 
 overlay_as_program:
     cmp byte [si+2], ' '
@@ -15,10 +19,6 @@ overlay_as_program:
     mov [U(cc_output)], si
     mov si, bx
     call skip_spaces
-    xor ax, ax
-    mov di, U(asm_constant_kinds)
-    mov cx, ASM_SYMBOL_COUNT/2
-    rep stosw
     mov bx, U(asm_program_output)
     mov dx, U(asm_program_output)+CC_TEXT_BYTES-1
     cmp byte [U(asm_raw)], 0
@@ -312,8 +312,7 @@ asm_native_equ:
     mov di, [U(asm_symbol_end)]
     sub di, ASM_SYMBOL_BYTES
     mov [di+ASM_NAME_BYTES], ax
-    call asm_kind_index
-    mov byte [U(asm_constant_kinds)+bx], 1
+    or byte [di], ASM_SYMBOL_ABSOLUTE
 .done:
     mov ax, 1
     clc
@@ -334,8 +333,7 @@ asm_equ_value:
     call skip_spaces
     call asm_symbol
     jc asm_invalid
-    call asm_kind_index
-    cmp byte [U(asm_constant_kinds)+bx], 0
+    test byte [di], ASM_SYMBOL_ABSOLUTE
     jne asm_invalid
     mov ax, [U(asm_cursor)]
     sub ax, [di+ASM_NAME_BYTES]
@@ -483,8 +481,7 @@ asm_native_org:
     call skip_spaces
     call asm_symbol
     jc asm_invalid
-    call asm_kind_index
-    cmp byte [U(asm_constant_kinds)+bx], 0
+    test byte [di], ASM_SYMBOL_ABSOLUTE
     je asm_invalid
     mov ax, [di+ASM_NAME_BYTES]
 .resolved:
@@ -535,8 +532,7 @@ asm_native_value:
     mov [si], dl
     jc asm_invalid
     mov ax, [di+ASM_NAME_BYTES]
-    call asm_kind_index
-    cmp byte [U(asm_constant_kinds)+bx], 0
+    test byte [di], ASM_SYMBOL_ABSOLUTE
     jne .displacement
     sub ax, [U(asm_output_base)]
     add ax, [U(asm_origin)]
@@ -579,20 +575,6 @@ asm_native_value:
 .sum:
     add ax, dx
     clc
-    ret
-
-; Translate the symbol-record pointer in DI to the separate kind table.
-asm_kind_index:
-    push ax
-    push dx
-    mov ax, di
-    sub ax, U(asm_symbols)
-    xor dx, dx
-    mov bx, ASM_SYMBOL_BYTES
-    div bx
-    mov bx, ax
-    pop dx
-    pop ax
     ret
 
 asm_native_mov:
@@ -1377,8 +1359,7 @@ asm_native_branch:
     call asm_symbol
     jc asm_invalid
     mov ax, [di+ASM_NAME_BYTES]
-    call asm_kind_index
-    cmp byte [U(asm_constant_kinds)+bx], 0
+    test byte [di], ASM_SYMBOL_ABSOLUTE
     je .relative
     sub ax, [U(asm_origin)]
     add ax, [U(asm_output_base)]
@@ -1919,6 +1900,5 @@ asm_segment_names dw 'es','cs','ss','ds'
 asm_origin dw 0
 asm_origin_seen db 0
 asm_raw db 0
-asm_constant_kinds times ASM_SYMBOL_COUNT db 0
 asm_scope times ASM_NAME_BYTES db 0
 asm_qualified times ASM_NAME_BYTES db 0

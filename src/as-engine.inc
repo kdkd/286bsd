@@ -27,7 +27,20 @@ assemble_source:
     mov [U(asm_start)], si
     mov [U(asm_end)], di
 .first_pass:
+%ifdef CF_COMMAND_OVERLAYS
+    mov ax, U(asm_symbols)
+    mov dx, U(asm_symbols)+ASM_SYMBOL_COUNT*ASM_SYMBOL_BYTES
+    cmp word [U(asm_output_base)], 0
+    jne .symbols_ready
+    mov ax, U(asm_raw_symbols)
+    mov dx, U(asm_raw_symbols)+ASM_RAW_SYMBOL_COUNT*ASM_SYMBOL_BYTES
+.symbols_ready:
+    mov [U(asm_symbol_table)], ax
+    mov [U(asm_symbol_limit)], dx
+    mov [U(asm_symbol_end)], ax
+%else
     mov word [U(asm_symbol_end)], U(asm_symbols)
+%endif
     mov byte [U(asm_pass)], 1
 .rewind:
 %ifdef CF_COMMAND_OVERLAYS

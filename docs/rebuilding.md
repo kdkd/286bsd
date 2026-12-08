@@ -146,9 +146,10 @@ as -o /spool/asmhello /usr/src/ports/hello.s
 ```
 
 Use `as -b -o FILE SOURCE` to write up to 32,767 bytes of raw machine code
-to a spool file. Output above 4,608 bytes uses a spare spool extent and
-takes the destination name after assembly succeeds. A failed assembly
-leaves an existing destination in place. `times N db VALUE` and
+to a spool file. Raw spool builds accept up to 224 labels and absolute
+symbols. Output above 4,608 bytes, or output above 512 bytes with more
+than 84 symbols, uses a spare spool extent until assembly succeeds.
+A failed assembly leaves an existing destination in place. `times N db VALUE` and
 `times N dw VALUE` repeat a data value. The count accepts 16-bit arithmetic,
 numeric definitions, and constants already defined with `equ`.
 `times N - ($ - $$) db 0` pads the output to byte position `N`.

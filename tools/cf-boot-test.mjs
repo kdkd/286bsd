@@ -2684,6 +2684,49 @@ async function checkRawAssembler(serial) {
   console.log('Passed: QEMU boots floppy sectors assembled in 286BSD, including a protected-mode VGA demo.');
 }
 
+async function checkRawAssemblerSymbols(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'raw-symbols.s');
+  const output = join(scratch, 'raw-symbols.bin');
+  const prefix = ['base equ 0x100', 'org base', 'value equ 0xbeef', 'entry:', 'jmp tail'];
+  const labels = Array.from({ length: 220 }, (_, index) => 'label' + index + ': db ' + index);
+  const suffix = ['tail:', 'dw label219, value, tail', 'ret'];
+  const variants = [
+    ['symbols-small', [...prefix, ...labels, ...suffix]],
+    ['symbols-stage', [...prefix, ...labels, 'times 768 db 0x91', ...suffix]],
+  ];
+  const references = new Map();
+  for (const [name, lines] of variants) {
+    writeFileSync(source, lines.join('\n') + '\n');
+    execFileSync('nasm', ['-f', 'bin', '-o', output, source]);
+    references.set(name, readFileSync(output));
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name + '.s', source]);
+  }
+  for (const [name, lines] of [
+    ['symbols-overflow', [...prefix, ...labels, 'extra:', ...suffix]],
+    ['symbols-undefined', [...variants[1][1], 'dw unknown']],
+  ]) {
+    writeFileSync(source, lines.join('\n') + '\n');
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name + '.s', source]);
+  }
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    for (const name of references.keys()) {
+      await command('as -b -o /spool/' + name + '.bin /spool/' + name + '.s',
+        'as: wrote /spool/' + name + '.bin');
+    }
+    await command('as -b -o /spool/symbols-stage.bin /spool/symbols-overflow.s', 'invalid instruction');
+    await command('as -b -o /spool/symbols-stage.bin /spool/symbols-undefined.s', 'invalid instruction');
+  });
+  for (const [name, reference] of references) {
+    const exported = join(scratch, name + '.bin');
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, name + '.bin', exported]);
+    assert.deepEqual(readFileSync(exported), reference);
+  }
+  writeFileSync(disk, clean);
+  console.log('Passed: 224 raw assembler symbols match NASM in memory and with staged output, and failure preserves the target.');
+}
+
 async function checkDosAssembler(serial) {
   const clean = readFileSync(disk);
   const [program, red] = await withGuest(serial, async (_guest, expect, command) => {
@@ -3979,6 +4022,7 @@ try {
     await checkScriptErrexit(serial);
     await checkWideAssembler(serial);
     await checkRawAssembler(serial);
+    await checkRawAssemblerSymbols(serial);
     await checkDosAssembler(serial);
     await checkCfAssembler(serial);
     await checkAssemblerIncludes(serial);

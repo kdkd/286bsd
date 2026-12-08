@@ -22,7 +22,11 @@ asm_label:
     je asm_invalid
     call asm_find_symbol
     jnc asm_invalid
+%ifdef CF_COMMAND_OVERLAYS
+    cmp di, [U(asm_symbol_limit)]
+%else
     cmp di, U(asm_symbols)+ASM_SYMBOL_COUNT*ASM_SYMBOL_BYTES
+%endif
     jae asm_invalid
     mov ax, [U(asm_cursor)]
     mov [di+ASM_NAME_BYTES], ax
@@ -41,12 +45,32 @@ asm_symbol:
     jne asm_scoped_symbol
 %endif
 asm_find_symbol:
+%ifdef CF_COMMAND_OVERLAYS
+    mov di, [U(asm_symbol_table)]
+%else
     mov di, U(asm_symbols)
+%endif
 .next:
     cmp di, [U(asm_symbol_end)]
     je asm_invalid
+%ifdef CF_COMMAND_OVERLAYS
+    ; A name starts with ASCII. Its high bit marks an absolute EQU value.
+    mov al, [di]
+    and al, 0xff ^ ASM_SYMBOL_ABSOLUTE
+    cmp al, [si]
+    jne .advance
+    push si
+    push di
+    inc si
+    inc di
     call same
+    pop di
+    pop si
+%else
+    call same
+%endif
     je .found
+.advance:
     add di, ASM_SYMBOL_BYTES
     jmp .next
 .found:

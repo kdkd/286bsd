@@ -1,11 +1,25 @@
-; For a spool target the cursor is a file offset. Keep small results in
-; the existing buffer and stage larger files one sector at a time.
+; The raw spool symbol table starts after the first output sector. Move
+; a small table aside when possible, or stage output one sector at a time.
 asm_raw_prepare:
     mov ax, [U(asm_cursor)]
     dec ax
     mov [U(asm_output_last)], ax
-    cmp ax, ASM_RAW_BYTES
+    cmp ax, 512
     jb .ready
+    cmp ax, ASM_RAW_BYTES
+    jae .stage
+    mov si, U(asm_raw_symbols)
+    mov cx, [U(asm_symbol_end)]
+    sub cx, si
+    cmp cx, ASM_SYMBOL_COUNT*ASM_SYMBOL_BYTES
+    ja .stage
+    mov di, U(asm_symbols)
+    mov [U(asm_symbol_table)], di
+    mov word [U(asm_symbol_limit)], U(asm_symbols)+ASM_SYMBOL_COUNT*ASM_SYMBOL_BYTES
+    rep movsb
+    mov [U(asm_symbol_end)], di
+    jmp .ready
+.stage:
     call asm_raw_target
     jc .failed
     mov cx, SPOOL_STAGE_OPEN_REPLACE

@@ -2,6 +2,8 @@
 %define ASM_SYMBOL_BYTES (ASM_NAME_BYTES+2)
 %ifdef CF_COMMAND_OVERLAYS
 %define ASM_SYMBOL_COUNT 84
+%define ASM_RAW_SYMBOL_COUNT 224
+%define ASM_SYMBOL_ABSOLUTE 0x80
 %else
 %define ASM_SYMBOL_COUNT 8
 %endif
@@ -1017,6 +1019,8 @@ asm_cursor dw 0
 %ifdef CF_COMMAND_OVERLAYS
 asm_output_base dw 0
 asm_output_last dw 0
+asm_symbol_table dw 0
+asm_symbol_limit dw 0
 %endif
 %ifndef CF_COMMAND_OVERLAYS
 build_args db "-o ",0

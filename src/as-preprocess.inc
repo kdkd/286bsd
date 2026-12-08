@@ -718,8 +718,7 @@ asm_pp_value:
     je .missing
     call asm_symbol
     jc .restore
-    call asm_kind_index
-    cmp byte [U(asm_constant_kinds)+bx], 0
+    test byte [di], ASM_SYMBOL_ABSOLUTE
     je .missing
     mov ax, [di+ASM_NAME_BYTES]
     jmp .found
