@@ -823,6 +823,29 @@ async function checkArithmetic() {
   console.log('Passed: the games account builds arithmetic and plays all four operations over Telnet.');
 }
 
+async function checkHangman() {
+  const game = '/spool/telnet-hangman';
+  const words = '/spool/telnet-words';
+  await command('cc -o ' + game + ' /usr/src/ports/games/hangman.c', 'cc: wrote ' + game, games);
+  await command('whatis hangman', 'hangman(6) - guess a word one letter at a time', games);
+  await command('write ' + words + ' KERNEL', 'at286% ', games);
+  await command('append ' + words + ' too short', 'at286% ', games);
+  await command('append ' + words + ' abc', 'at286% ', games);
+  const guesses = [
+    [game + ' -d ' + words, 'Word: ------   Misses: 0/6'],
+    ['kk', 'Enter one letter.'], ['x', 'Misses: 1/6'], ['X', 'Already tried.'],
+    ['K', 'Word: k-----'], ['e', 'Word: ke--e-'], ['r', 'Word: ker-e-'], ['n', 'Word: kerne-'],
+  ];
+  for (const [input, expected] of guesses) {
+    games.terminal = '';
+    tcp(games, 24, Buffer.from(input + '\r\n'));
+    await waitFor('hangman ' + expected, () => games.terminal.includes(expected) && games.terminal.endsWith('Guess: '));
+  }
+  await command('l', 'You guessed kernel.', games);
+  await command('rm ' + game + ' ' + words, 'at286% ', games);
+  console.log('Passed: the games account builds hangman, filters its word list, and plays over Telnet.');
+}
+
 async function checkTailFollow() {
   await command('logger follow-older', 'at286% ', operator);
   await command('logger follow-initial', 'at286% ', operator);
@@ -2028,6 +2051,7 @@ async function runTests() {
     console.log('Passed: all Telnet accounts have home notes and guest compiles its bundled example.');
     if (cfBoot && process.env.BSD286_CF_DIRS === '1') {
       await checkArithmetic();
+      await checkHangman();
       await command('test -f /spool/midnight.z3', 'at286% ', games);
       const hasStory = await command('echo $?', 'at286% ', games);
       if (hasStory.includes('\r\n0\r\n')) {

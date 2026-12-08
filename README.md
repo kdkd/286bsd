@@ -1,4 +1,4 @@
-# 286BSD 4.46
+# 286BSD 4.47
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -1059,7 +1059,7 @@ files and directories in `/spool` and creates empty files for missing paths.
 Use `touch -c` to update only existing entries.
 The workstation and server images install native ports in `/spool/bin`
 and add it to root's search path. Both include `arithmetic`, `caesar`,
-`fortune`, `morse`, `number`, `zinfo`, and `zrun`. Try
+`fortune`, `hangman`, `morse`, `number`, `zinfo`, and `zrun`. Try
 `echo 'SOS 286' | morse -s | morse -r` from a console or Telnet session.
 `caesar 13` rotates text by 13 positions. With no argument, `caesar`
 guesses the rotation of an English passage using integer letter scores.

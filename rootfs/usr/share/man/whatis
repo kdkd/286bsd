@@ -28,6 +28,7 @@ getdirentries(2) - read directory records
 getenv(3) - look up an exported variable in a native program
 getopt(3) - parse command-line options in native C
 grep(1) - select lines that match a pattern
+hangman(6) - guess a word one letter at a time
 hd(1) - display hexadecimal and ASCII bytes
 hexdump(1) - display canonical hexadecimal and ASCII bytes
 intro(1) - introduction to 286BSD commands

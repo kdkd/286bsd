@@ -1,0 +1,23 @@
+HANGMAN(6)  286BSD Games
+
+NAME
+    hangman - guess a word one letter at a time
+
+SYNOPSIS
+    hangman [-d WORDLIST] [-m MINIMUM]
+
+DESCRIPTION
+    Enter one letter and press Return. Each correct guess reveals
+    every occurrence of that letter. The round ends after six wrong
+    letters or when the word is complete. Type ! or send end of input
+    to quit. Uppercase and lowercase letters are equivalent.
+
+    -d selects a text file with one ASCII word per line. Words may
+    have up to 31 letters. -m sets the minimum length, from 1 to 31.
+    The default is six letters.
+
+FILES
+    /usr/share/dict/words
+
+    In the packaged CF image, run /spool/bin/hangman over Telnet or
+    at the system console.

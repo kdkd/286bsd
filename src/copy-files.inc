@@ -200,3 +200,57 @@ copy_into_directory:
 
 cross_device_msg db "mv: cross-device move requires cp and rm",13,10,0
 copy_usage db "usage: cp or mv SOURCE DESTINATION",13,10,0
+
+%ifdef CF_EXTENDED_IO
+; The destination is canonical. Read the source through its usual backend.
+spool_copy_file:
+    call resolve_path
+    jc file_error
+    mov di, U(file_target_path)
+    call same
+    je .same_file
+    call stream_open
+    jnc .stream
+    call open_resolved
+    jc file_error
+    mov bx, cx
+    mov cx, SPOOL_REPLACE
+    mov dx, U(file_target_path)
+    call spool_write_path
+    jnz write_error
+    jmp ok
+.same_file:
+    call spool_stat
+    jc file_error
+    jmp ok
+.stream:
+    test dx, dx
+    jnz .too_large
+    cmp cx, SPOOL_MAX
+    ja .too_large
+    mov bp, SPOOL_REPLACE
+.next:
+    call [U(stream_read)]
+    jc file_error
+    jcxz .end
+.write:
+    mov bx, cx
+    mov cx, bp
+    mov dx, U(file_target_path)
+    call spool_write_path
+    jnz write_error
+    test bx, bx
+    jz ok
+    mov bp, SPOOL_APPEND
+    jmp .next
+.end:
+    cmp bp, SPOOL_REPLACE
+    je .write
+    jmp ok
+.too_large:
+    say spool_copy_limit
+    mov ax, 1
+    ret
+
+spool_copy_limit db "cp: spool limit 32767",13,10,0
+%endif
