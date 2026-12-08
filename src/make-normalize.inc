@@ -266,11 +266,11 @@ make_read_manifest:
     mov byte [bx], 0
     push word [U(make_condition_depth)]
     push word [U(make_condition_disabled)]
-    push word [U(make_condition_else)]
+    push word [U(make_condition_arms)]
     xor ax, ax
     mov [U(make_condition_depth)], ax
     mov [U(make_condition_disabled)], ax
-    mov [U(make_condition_else)], ax
+    mov [U(make_condition_arms)], ax
     mov si, bp
 .next:
     call next_text_line
@@ -289,7 +289,7 @@ make_read_manifest:
     cmp word [U(make_condition_depth)], 1
     cmc
 .restore_conditions:
-    pop word [U(make_condition_else)]
+    pop word [U(make_condition_arms)]
     pop word [U(make_condition_disabled)]
     pop word [U(make_condition_depth)]
     ret

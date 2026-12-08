@@ -2788,8 +2788,15 @@ async function checkMakeConditionals(serial) {
       '.ifndef NEVER', '.ifdef KNOWN', 'VALUE=chosen', '.else', 'VALUE=wrong', '.endif',
       '.else', '.include "missing.mk"', '.endif',
     ].join('\n')],
+    ['condition-chain.mk', [
+      '.if defined(FIRST)', 'ARM=first', '.elif defined(SECOND)', 'ARM=second',
+      '.elifdef THIRD', 'ARM=third', '.elifndef FALLBACK', 'ARM=implicit', '.else', 'ARM=last', '.endif',
+      '.if !defined(ABSENT)', '.ifdef !ABSENT', 'GUARD=yes', '.endif', '.endif',
+      'all:', '\t@echo ${ARM}:${GUARD}', '',
+    ].join('\n')],
     ['condition-bad.mk', '.ifdef NEVER\n.else\n.else\n.endif\nall:\n\t@echo unexpected\n'],
     ['condition-open.mk', '.ifndef NEVER\nall:\n\t@echo unexpected\n'],
+    ['condition-elif.mk', '.ifdef NEVER\n.else\n.elifdef NEVER\n.endif\nall:\n\t@echo unexpected\n'],
   ];
   for (const [name, content] of files) {
     const path = join(scratch, name);
@@ -2804,7 +2811,12 @@ async function checkMakeConditionals(serial) {
     await command(`${make} CHOICE=`, '\r\nbase:chosen:export\r\n');
     await command('unset EXPORTED', prompt);
     await command(`${make} NOTE="value with spaces" CHOICE=1`, '\r\nbase:chosen:none\r\n');
-    for (const name of ['condition-bad.mk', 'condition-open.mk']) {
+    const chain = 'make -f /spool/condition-chain.mk';
+    for (const [args, arm] of [['FIRST= SECOND= THIRD=', 'first'], ['SECOND= THIRD=', 'second'],
+      ['THIRD=', 'third'], ['', 'implicit'], ['FALLBACK=1', 'last']]) {
+      await command(args ? `${chain} ${args}` : chain, `\r\n${arm}:yes\r\n`);
+    }
+    for (const name of ['condition-bad.mk', 'condition-open.mk', 'condition-elif.mk']) {
       const result = await command(`make -f /spool/${name}`, 'make: missing or invalid build rule');
       assert.doesNotMatch(result, /\r\nunexpected\r\n/);
       await command('echo $?', '\r\n1\r\n');

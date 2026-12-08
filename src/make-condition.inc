@@ -1,5 +1,11 @@
+%define MAKE_TEST_INVERT 1
+%define MAKE_TEST_DEFINED 2
+%define MAKE_TEST_ALTERNATE 4
+%define MAKE_ARM_TAKEN 1
+%define MAKE_ARM_ELSE 2
+
 ; CF means bad syntax. ZF means this was an ordinary manifest line.
-; One bit per level records omitted branches and previously seen .else.
+; Track disabled branches and the two arm flags at each nesting level.
 make_condition_line:
     mov bx, U(make_ifdef_token)
     call asm_prefix
@@ -7,6 +13,18 @@ make_condition_line:
     mov bx, U(make_ifndef_token)
     call asm_prefix
     jnc .ifndef
+    mov bx, U(make_if_token)
+    call asm_prefix
+    jnc .if
+    mov bx, U(make_elifdef_token)
+    call asm_prefix
+    jnc .elifdef
+    mov bx, U(make_elifndef_token)
+    call asm_prefix
+    jnc .elifndef
+    mov bx, U(make_elif_token)
+    call asm_prefix
+    jnc .elif
     mov bx, U(make_else_token)
     call asm_prefix
     jnc .else
@@ -19,14 +37,50 @@ make_condition_line:
     xor ax, ax
     jmp .compare
 .ifndef:
-    mov ax, 1
+    mov ax, MAKE_TEST_INVERT
+    jmp .compare
+.if:
+    mov ax, MAKE_TEST_DEFINED
+    jmp .compare
+.elifdef:
+    mov ax, MAKE_TEST_ALTERNATE
+    jmp .compare
+.elifndef:
+    mov ax, MAKE_TEST_ALTERNATE | MAKE_TEST_INVERT
+    jmp .compare
+.elif:
+    mov ax, MAKE_TEST_ALTERNATE | MAKE_TEST_DEFINED
 .compare:
     cmp byte [si], ' '
     ja .bad
+    mov dx, ax
+    test dl, MAKE_TEST_ALTERNATE
+    jz .level
+    call .alternate_allowed
+    jc .bad
+    jmp .argument
+.level:
     cmp word [U(make_condition_depth)], 8
     jae .bad
-    push ax
+.argument:
     call skip_spaces
+    cmp byte [si], '!'
+    jne .function
+    xor dl, MAKE_TEST_INVERT
+    inc si
+    call skip_spaces
+.function:
+    test dl, MAKE_TEST_DEFINED
+    jz .name_start
+    mov bx, U(make_defined_token)
+    call asm_prefix
+    jc .bad
+    call skip_spaces
+    cmp byte [si], '('
+    jne .bad
+    inc si
+    call skip_spaces
+.name_start:
     mov di, si
 .name:
     mov al, [si]
@@ -37,40 +91,55 @@ make_condition_line:
 .named:
     mov cx, si
     sub cx, di
-    jz .bad_name
+    jz .bad
+    test dl, MAKE_TEST_DEFINED
+    jz .end_argument
+    call skip_spaces
+    cmp byte [si], ')'
+    jne .bad
+    inc si
+.end_argument:
     call make_condition_end
-    jc .bad_name
+    jc .bad
+    push dx
     mov si, di
     call make_condition_defined
     pop dx
+    mov ah, dl
+    and dl, MAKE_TEST_INVERT
     xor al, dl
     xor al, 1
-    xor ah, ah
-    shl word [U(make_condition_else)], 1
+    test ah, MAKE_TEST_ALTERNATE
+    jnz .choose
+    shl word [U(make_condition_arms)], 2
     shl word [U(make_condition_disabled)], 1
-    or [U(make_condition_disabled)], ax
     inc word [U(make_condition_depth)]
+.choose:
+    test byte [U(make_condition_arms)], MAKE_ARM_TAKEN
+    jnz .disable
+    test al, al
+    jnz .disable
+    or byte [U(make_condition_arms)], MAKE_ARM_TAKEN
+    and byte [U(make_condition_disabled)], ~1
     jmp .handled
-.bad_name:
-    pop ax
-    jmp .bad
+.disable:
+    or byte [U(make_condition_disabled)], 1
+    jmp .handled
 .else:
     call make_condition_end
     jc .bad
-    cmp word [U(make_condition_depth)], 0
-    je .bad
-    test byte [U(make_condition_else)], 1
-    jnz .bad
-    or byte [U(make_condition_else)], 1
-    xor byte [U(make_condition_disabled)], 1
-    jmp .handled
+    call .alternate_allowed
+    jc .bad
+    or byte [U(make_condition_arms)], MAKE_ARM_ELSE
+    xor ax, ax
+    jmp .choose
 .endif:
     call make_condition_end
     jc .bad
     cmp word [U(make_condition_depth)], 0
     je .bad
     dec word [U(make_condition_depth)]
-    shr word [U(make_condition_else)], 1
+    shr word [U(make_condition_arms)], 2
     shr word [U(make_condition_disabled)], 1
 .handled:
     xor ax, ax
@@ -78,6 +147,13 @@ make_condition_line:
     ret
 .bad:
     stc
+    ret
+.alternate_allowed:
+    cmp word [U(make_condition_depth)], 0
+    je .bad
+    test byte [U(make_condition_arms)], MAKE_ARM_ELSE
+    jnz .bad
+    clc
     ret
 
 make_condition_end:
@@ -133,11 +209,16 @@ make_condition_defined:
 
 make_ifdef_token db ".ifdef",0
 make_ifndef_token db ".ifndef",0
+make_if_token db ".if",0
+make_elifdef_token db ".elifdef",0
+make_elifndef_token db ".elifndef",0
+make_elif_token db ".elif",0
 make_else_token db ".else",0
 make_endif_token db ".endif",0
+make_defined_token db "defined",0
 make_condition_cli dw 0
 make_condition_name dw 0
 make_condition_name_size dw 0
 make_condition_depth dw 0
 make_condition_disabled dw 0
-make_condition_else dw 0
+make_condition_arms dw 0
