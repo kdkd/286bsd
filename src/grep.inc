@@ -1,5 +1,8 @@
 %define GREP_EXTENDED 32
 %ifdef CF_COMMAND_OVERLAYS
+    %define GREP_SHOW_PATH 1
+    %define GREP_HIDE_PATH 2
+    %define GREP_LIST_PATH 4
     %define FILTER_READ_EOF .read_done
     %define FILTER_READ_STOP .read_done
 %else
@@ -9,10 +12,12 @@
 
 cmd_grep:
     mov byte [U(grep_flags)], 0
-    mov word [U(grep_lineno)], 0
-    mov word [U(grep_lineno)+2], 0
 %ifdef CF_COMMAND_OVERLAYS
     mov word [U(grep_pattern_ready)], 0
+    mov byte [U(grep_output_flags)], 0
+%else
+    mov word [U(grep_lineno)], 0
+    mov word [U(grep_lineno)+2], 0
 %endif
 .options:
     cmp byte [si], '-'
@@ -45,6 +50,10 @@ cmd_grep:
     je .whole
     cmp al, 'e'
     je .named_pattern
+    cmp al, 'h'
+    je .hide_path
+    cmp al, 'l'
+    je .list_path
 %endif
     mov di, U(grep_options)
     mov cx, grep_options_end-grep_options
@@ -63,6 +72,12 @@ cmd_grep:
     jmp .flag
 .whole:
     mov byte [U(grep_whole_line)], 1
+    jmp .flag
+.hide_path:
+    or byte [U(grep_output_flags)], GREP_HIDE_PATH
+    jmp .flag
+.list_path:
+    or byte [U(grep_output_flags)], GREP_LIST_PATH
     jmp .flag
 .named_pattern:
     cmp byte [U(grep_pattern_ready)], 0
@@ -89,16 +104,57 @@ cmd_grep:
     jc .bad_pattern
 .input:
     call skip_spaces
+    xor dx, dx
     cmp byte [si], 0
     je .select_input
     call shell_path_word
     jc .usage
     cmp byte [si], 0
-    jne .usage
-    mov si, dx
+    je .select_input
+    or byte [U(grep_output_flags)], GREP_SHOW_PATH
+    mov byte [U(grep_file_status)], 1
+.multiple:
+    push si
+    call .select_input
+    pop si
+    test ax, ax
+    jnz .failed_file
+    test byte [U(grep_flags)], GREP_QUIET
+    jnz .done
+    cmp byte [U(grep_file_status)], 2
+    je .next_file
+    mov byte [U(grep_file_status)], 0
+    jmp .next_file
+.failed_file:
+    cmp ax, 2
+    jne .next_file
+    mov byte [U(grep_file_status)], 2
+.next_file:
+    cmp byte [si], 0
+    je .file_status
+    call shell_path_word
+    jnc .multiple
+    jmp .usage
+.file_status:
+    xor ax, ax
+    mov al, [U(grep_file_status)]
+    ret
 .select_input:
+    mov si, dx
+    mov [U(grep_input_name)], dx
+    test si, si
+    jz .implicit_input
+    cmp word [si], '-'
+    jne .ready
+    mov word [U(grep_input_name)], U(grep_standard_input)
+    jmp .ready
+.implicit_input:
+    mov si, U(empty_string)
+.ready:
     call disk_input_operand
 .file:
+    mov word [U(grep_lineno)], 0
+    mov word [U(grep_lineno)+2], 0
 %else
     cmp byte [si], 0
     je .usage
@@ -135,7 +191,11 @@ cmd_grep:
     push di
     call [U(stream_read)]
     pop di
+%ifdef CF_COMMAND_OVERLAYS
+    jc .read_error
+%else
     jc file_error
+%endif
     jcxz .last
 .byte:
     cmp di, U(cc_source)+CC_SOURCE_MAX+1
@@ -173,7 +233,11 @@ cmd_grep:
 .buffered:
     pop si
     call open_file
+%ifdef CF_COMMAND_OVERLAYS
+    jc .read_error
+%else
     jc file_error
+%endif
     jcxz FILTER_READ_EOF
 .line:
     mov di, si
@@ -199,17 +263,54 @@ cmd_grep:
 .read_done:
     xor ax, ax
     ret
+.read_error:
+    cmp word [U(filter_line_handler)], U(grep_line)
+    jne file_error
+    cmp word [U(grep_input_name)], 0
+    je .input_error
+    say grep_read_error
+    mov si, [U(grep_input_name)]
+    call print
+    say newline
+    mov ax, 2
+    ret
+.input_error:
+    call file_error
+    mov ax, 2
+    ret
 %endif
 .result:
 %ifdef CF_ROOT
+%ifdef CF_COMMAND_OVERLAYS
+    test byte [U(grep_flags)], GREP_QUIET
+    jnz .status
+    test byte [U(grep_output_flags)], GREP_LIST_PATH
+    jnz .report_path
+%endif
     mov al, [U(grep_flags)]
     and al, GREP_QUIET | GREP_COUNT
     cmp al, GREP_COUNT
     jne .status
+%ifdef CF_COMMAND_OVERLAYS
+    call grep_print_prefix
+%endif
     mov ax, [U(grep_lineno)]
     mov dx, [U(grep_lineno)+2]
     call print_dword
     say newline
+%ifdef CF_COMMAND_OVERLAYS
+    jmp .status
+.report_path:
+    cmp byte [U(search_found)], 0
+    je .status
+    mov si, [U(grep_input_name)]
+    test si, si
+    jnz .print_path
+    mov si, U(grep_standard_input)
+.print_path:
+    call print
+    say newline
+%endif
 .status:
 %endif
     xor ax, ax
@@ -250,6 +351,23 @@ cmd_grep:
 filter_read_lines equ overlay_grep.read_input
 filter_line_handler dw 0
 filter_line_limit_msg dw 0
+grep_input_name dw 0
+grep_output_flags db 0
+grep_file_status db 0
+grep_read_error db "grep: cannot read ",0
+grep_standard_input db "(standard input)",0
+
+grep_print_prefix:
+    mov al, [U(grep_output_flags)]
+    and al, GREP_SHOW_PATH | GREP_HIDE_PATH
+    cmp al, GREP_SHOW_PATH
+    jne .done
+    mov si, [U(grep_input_name)]
+    call print
+    mov al, ':'
+    call print_char
+.done:
+    ret
 %endif
 
 ; Carry stops the input reader immediately after a quiet match.
@@ -296,8 +414,15 @@ grep_line:
 %ifdef CF_ROOT
     test byte [U(grep_flags)], GREP_QUIET
     jnz .quiet_match
+%ifdef CF_COMMAND_OVERLAYS
+    test byte [U(grep_output_flags)], GREP_LIST_PATH
+    jnz .quiet_match
+%endif
     test byte [U(grep_flags)], GREP_COUNT
     jnz .count_match
+%endif
+%ifdef CF_COMMAND_OVERLAYS
+    call grep_print_prefix
 %endif
     test byte [U(grep_flags)], GREP_NUMBER
     jz .output
@@ -450,8 +575,8 @@ grep_long_line db "grep: line exceeds ",grep_max_text," bytes",13,10,0
 
 %macro grep_usage_data 0
 %ifdef CF_COMMAND_OVERLAYS
-grep_usage db "usage: grep [-EFcinqvx] PATTERN [FILE]",13,10
-           db "       grep [-EFcinqvx] -e PATTERN [FILE]",13,10,0
+grep_usage db "usage: grep [-EFchilnqvx] PATTERN [FILE ...]",13,10
+           db "       grep [-EFchilnqvx] -e PATTERN [FILE ...]",13,10,0
 grep_bad_pattern db "grep: invalid or too complex expression",13,10,0
 %elifdef CF_ROOT
 grep_usage db "usage: grep [-cinqv] WORD [FILE]",13,10,0

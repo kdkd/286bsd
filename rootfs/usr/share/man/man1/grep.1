@@ -4,22 +4,26 @@ NAME
      grep - select lines that match a pattern
 
 SYNOPSIS
-     grep [-EFcinqvx] pattern [file]
-     grep [-EFcinqvx] -e pattern [file]
+     grep [-EFchilnqvx] pattern [file ...]
+     grep [-EFchilnqvx] -e pattern [file ...]
 
 DESCRIPTION
-     grep prints selected lines from file or from standard input.
+     grep prints selected lines from files or from standard input.
      Quote patterns and paths that contain spaces. Use -e or the
      end-of-options marker before a pattern beginning with a dash.
+     With several files, grep prefixes matches and counts with the
+     input name. A file operand of - reads standard input.
 
      -E   Use an extended regular expression.
      -F   Match the pattern literally. This is the default.
      -c   Print the number of selected lines.
+     -h   Suppress filename prefixes.
      -i   Ignore ASCII letter case.
+     -l   List input names with matches.
      -n   Prefix each selected line with its line number.
      -q   Stop at the first selected line and print nothing.
      -v   Select nonmatching lines.
      -x   Match the complete line, excluding its LF or CRLF ending.
 
      The exit status is 0 if grep selects a line and 1 if there
-     are no matches. Usage errors return 2.
+     are no matches. Usage and input errors return 2.

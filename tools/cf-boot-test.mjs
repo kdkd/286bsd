@@ -685,7 +685,33 @@ async function checkRegexGrep(command) {
   await command('echo $?', '\r\n0\r\n');
   await command(`rm ${path}`, prompt);
   await command('rm /root/re-long.c', prompt);
+  const first = '/spool/grep first';
+  const second = '/spool/grep-second';
+  const third = '/spool/grep-third';
+  const missing = '/spool/grep-missing';
+  await command(`write "${first}" hit one`, prompt);
+  await command(`append "${first}" hit two`, prompt);
+  await command(`write ${second} skip`, prompt);
+  await command(`append ${second} hit three`, prompt);
+  await command(`touch ${third}`, prompt);
+  const operands = `"${first}" ${second} ${third}`;
+  await command(`grep -n hit ${operands}`,
+    '\r\n' + first + ':1:hit one\r\n' + first + ':2:hit two\r\n' + second + ':2:hit three\r\n');
+  await command(`grep -h hit ${operands}`, '\r\nhit one\r\nhit two\r\nhit three\r\n');
+  await command(`grep -c hit ${operands}`, '\r\n' + first + ':2\r\n' + second + ':1\r\n' + third + ':0\r\n');
+  await command(`grep -l hit ${operands}`, '\r\n' + first + '\r\n' + second + '\r\n');
+  await command(`echo hit piped | grep hit - ${second}`,
+    '\r\n(standard input):hit piped\r\n' + second + ':hit three\r\n');
+  const partial = await command(`grep hit ${missing} ${second}`, second + ':hit three');
+  assert.match(partial, /\r\ngrep: cannot read \/spool\/grep-missing\r\n/);
+  await command('echo $?', '\r\n2\r\n');
+  await command(`grep -q hit ${missing} ${second}`, prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command(`grep -l absent ${operands}`, prompt);
+  await command('echo $?', '\r\n1\r\n');
+  for (const name of [first, second, third]) await command(`rm "${name}"`, prompt);
   console.log('Passed: grep handles literal and extended patterns, quoted files, dash-prefixed patterns, and whole-line matching.');
+  console.log('Passed: grep searches several inputs, prefixes matches and counts, and returns a combined status.');
 }
 
 async function checkStderrRedirect(command) {

@@ -1,4 +1,4 @@
-# 286BSD 3.73
+# 286BSD 3.74
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -397,6 +397,8 @@ unsupported. [Extended regular expressions](https://man7.org/linux/man-pages/man
 Use `-F` for literal matching, `-x` to match a complete line, or
 `-e PATTERN` to search for a pattern that begins with a dash. Quote
 patterns and filenames that contain spaces.
+When given several files, `grep` prefixes matches and counts with
+their filenames. Use `-h` for plain output or `-l` to list matching files.
 `sed` supports `s/old/new/[g]`. On the disk-loaded shell, use
 `sed -n '2,5p'` to print lines 2 through 5 and `sed '2,5d'` to omit them.
 Use `sed -n '$p'` for the last line. Regular expression addresses work
