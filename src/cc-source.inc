@@ -11,7 +11,15 @@ cc_open_source:
     mov cx, CC_SOURCE_MAX
 %endif
     call read_small_file
+%ifdef CF_COMMAND_OVERLAYS
+    jnc .loaded
+    jz .error
+    mov word [U(cc_diagnostic)], U(cc_source_large)
+    ret
+.loaded:
+%else
     jc .error
+%endif
     mov byte [di], 0
     mov si, U(cc_source)
     mov di, si

@@ -39,7 +39,7 @@ source_entry:
     ret
 
 ; Copy a file into ES:DI with capacity CX. Return the end in DI and size in
-; CX. Larger disk files use the same bounded reads as cat.
+; CX. On error CF is set, with ZF clear when the file exceeds capacity.
 read_small_file:
     push si
     push di
@@ -73,7 +73,7 @@ read_small_file:
     pop dx
     pop di
     pop ax
-    jc .bad
+    jc .read_error
     jcxz .stream_done
     sub dx, cx
     jb .bad
@@ -90,6 +90,8 @@ read_small_file:
     ret
 .bad_path:
     add sp, 4
+.read_error:
+    xor cx, cx
 .bad:
     stc
     ret

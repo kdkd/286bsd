@@ -4,6 +4,11 @@ cc_usage db "usage: cc [-DNAME[=VALUE]] [-UNAME] [-I DIR] [-o PATH] FILE.c",13,1
 cc_usage db "usage: cc [-o PATH] FILE.c",13,10,0
 %endif
 syntax_msg db 'cc: unsupported syntax or size; see man cc',13,10,0
+%ifdef CF_COMMAND_OVERLAYS
+cc_source_large db "cc: source too large",13,10,0
+cc_code_large db "cc: code too large",13,10,0
+cc_diagnostic dw 0
+%endif
 %ifdef CF_EXTENDED_IO
 cc_near_line db "cc: near source line ",0
 %endif

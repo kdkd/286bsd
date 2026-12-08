@@ -13,6 +13,7 @@ cmd_cc:
     mov [U(cc_global_count)], al
     mov [U(cc_function_count)], al
     mov [U(cc_enum_end)], ax
+    mov word [U(cc_diagnostic)], U(syntax_msg)
     mov word [U(cc_alias_end)], U(cc_aliases)
     mov word [U(cc_macro_floor)], U(cc_source)
     mov word [U(cc_macro_top)], U(cc_source)+CC_SOURCE_MAX+1
@@ -136,7 +137,12 @@ cmd_cc:
 %ifdef CF_EXTENDED_IO
     push si
 %endif
+%ifdef CF_COMMAND_OVERLAYS
+    mov si, [U(cc_diagnostic)]
+    call print
+%else
     say syntax_msg
+%endif
 %ifdef CF_EXTENDED_IO
     pop di
     mov si, U(cc_source)

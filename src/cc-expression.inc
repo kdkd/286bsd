@@ -636,6 +636,9 @@ cc_room:
     clc
     ret
 .full:
+%ifdef CF_COMMAND_OVERLAYS
+    mov word [U(cc_diagnostic)], U(cc_code_large)
+%endif
     stc
     ret
 

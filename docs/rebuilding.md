@@ -389,6 +389,8 @@ can use `sizeof` on the same types, arrays, and literals as ordinary code.
 Use `signed`, `signed int`, or `signed short` for signed word declarations.
 `auto` and `register` local declarations use the normal stack layout.
 `register` is also accepted on parameters.
+The compiler reports source and generated-code capacity failures
+separately. A generated-code failure includes the current source line.
 Local integer and character arrays accept brace initializers. Elements
 take their values when the declaration runs, and unused elements are zero.
 Local character arrays also accept quoted strings, including adjacent

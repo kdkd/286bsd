@@ -3745,7 +3745,7 @@ async function checkDateFormatting(serial) {
     await command("date -u '+%F|%D|%x|%C|%d|%e|%R|%Z|%z%nleft%tright'",
       '\r\n2024-02-09|02/09/24|02/09/24|20|09| 9|05:06|UTC|+0000\r\nleft\tright\r\n');
     await command("date -u '+%a %A %b %B %h'", '\r\nFri Friday Feb February Feb\r\n');
-    await command('man date | cat', 'date - display or set the hardware clock');
+    await command('man date | head -n 5', 'date - display or set the hardware clock');
     await command('date -u -invalid', 'date: could not set RTC');
     await command('echo $?', '\r\n1\r\n');
     await command('date -u 4402290123.45', '\r\n2044-02-29 01:23:');
@@ -4827,6 +4827,33 @@ async function checkHexDump(serial) {
   console.log('Passed: hd and hexdump -C display exact rows, skip regular or piped bytes and validate 32-bit offsets.');
 }
 
+async function checkCompilerLimits(serial) {
+  const clean = readFileSync(disk);
+  const inputs = [
+    ['long-source.c', '/*' + ' '.repeat(6000) + '*/\nint main(void){return 0;}\n'],
+    ['long-code.c', 'int main(void){int n=1;\n' + 'n=n*3+1;\n'.repeat(240) + 'return n;}\n'],
+  ];
+  for (const [name, source] of inputs) {
+    const path = join(scratch, name);
+    writeFileSync(path, source);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
+  }
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('write /spool/limit-good.c int main(void) { return 76; }', prompt);
+    await command('cc -o /spool/limit-out /spool/limit-good.c', 'cc: wrote /spool/limit-out');
+    for (const [name, message] of [['long-source.c', 'cc: source too large'],
+      ['long-code.c', 'cc: code too large'], ['missing.c', 'cc: unsupported syntax']]) {
+      await command('cc -o /spool/limit-out /spool/' + name, message);
+      await command('echo $?', '\r\n1\r\n');
+    }
+    await command('/spool/limit-out', prompt);
+    await command('echo $?', '\r\n76\r\n');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: cc identifies source and generated code limits and preserves a previously built executable.');
+}
+
 async function checkNativePrintfCommand(serial) {
   const clean = readFileSync(disk);
   await withGuest(serial, async (_guest, expect, command) => {
@@ -5368,6 +5395,7 @@ try {
     await checkUnexpand(serial);
     await checkUudecode(serial);
     await checkHexDump(serial);
+    await checkCompilerLimits(serial);
     await checkNativePrintfCommand(serial);
     await checkNativeSplit(serial);
     await checkNativeXargs(serial);
