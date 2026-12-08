@@ -390,6 +390,9 @@ Path modifiers operate on the words in the expanded value. Use
 `${FILES:H}` for the directory parts, `${FILES:T}` for the last path
 components, `${FILES:R}` to remove each suffix, and `${FILES:E}` to
 keep only suffixes. These follow the FreeBSD 2.2.6 word rules.
+Use `${FILES:M*.c}` to select matching words or `${FILES:N*.c}` to
+select the rest. Patterns accept `*`, `?`, bracket sets and ranges,
+and a backslash to quote a special character.
 [FreeBSD 2.2.6 make(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.6-RELEASE&query=make&sektion=1)
 
 `make -f /usr/src/ports/Makefile.cf /spool/bin/m4` builds the native

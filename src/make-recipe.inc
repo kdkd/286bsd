@@ -91,13 +91,15 @@ overlay_make_next_dependency:
 ; SI:CX is an input span, DI is the moving output pointer and DX is the
 ; remaining nesting limit. Recursive expansion handles variable aliases.
 make_recipe_text:
-    jcxz .done
+    test cx, cx
+    jz .done
 .next:
     lodsb
     dec cx
     cmp al, '$'
     jne .literal
-    jcxz .literal
+    test cx, cx
+    jz .literal
     mov ah, [si]
     cmp ah, '$'
     je .dollar
@@ -127,12 +129,15 @@ make_recipe_text:
     jc .bad
     push si
     push cx
+    push bp
+    lea bp, [si-1]
     mov cx, si
     sub cx, bx
     dec cx
     mov si, bx
     call make_reference_value
-    jc .rest
+    jc .reference_restore
+    push bx
     push di
     push ax
     dec dx
@@ -145,11 +150,21 @@ make_recipe_text:
     inc dx
     pop ax
     pop bx
-    jc .rest
+    pop si
+    jc .reference_restore
     test al, al
-    jz .rest
+    jz .reference_restore
+    cmp al, 'M'
+    je .filter
+    cmp al, 'N'
+    je .filter
     call make_path_words
+.reference_restore:
+    pop bp
     jmp .rest
+.filter:
+    call make_filter_words
+    jmp .reference_restore
 .depth:
     stc
 .rest:
@@ -290,6 +305,10 @@ make_reference_value:
     xor al, al
     ret
 .path:
+    cmp al, 'M'
+    je .filter
+    cmp al, 'N'
+    je .filter
     jcxz .path_flag
     jmp .bad
 .path_flag:
@@ -302,10 +321,14 @@ make_reference_value:
     cmp al, 'E'
     jne .bad
 .path_value:
+.filter:
+    push ax
+    lea ax, [bx+2]
     push ax
     mov cx, bx
     sub cx, si
     call make_recipe_variable
+    pop bx
     pop ax
     clc
     ret
@@ -314,10 +337,15 @@ make_reference_value:
     ret
 
 ; Edit the expanded span BX:DI in place. All replacements fit within
-; their source words. Only :E skips words without a delimiter.
+; their source words. Filters use a NUL delimiter to leave matches intact.
 make_path_words:
     push dx
     push bp
+    xor ah, ah
+    cmp al, 'M'
+    je .start
+    cmp al, 'N'
+    je .start
     mov ah, '/'
     cmp al, 'R'
     je .dot
@@ -352,6 +380,12 @@ make_path_words:
     inc si
     jmp .scan
 .found:
+    test ah, ah
+    jnz .suffix
+    call make_filter_match
+    jc .skip
+    jmp .prefix
+.suffix:
     cmp al, 'E'
     jne .prefix
     test bx, bx
@@ -394,6 +428,50 @@ make_path_words:
     pop dx
     clc
     ret
+
+; BP is the closing delimiter and SI the beginning of the pattern text.
+make_filter_words:
+    mov ah, [bp]
+    push ax
+    mov [U(make_filter_pattern)], si
+    mov byte [bp], 0
+    call make_path_words
+    pop ax
+    mov [bp], ah
+    ret
+
+; CX:SI is one nonempty word. The expansion buffer has a spare byte at
+; the end, so a separator at SI can be replaced for the match and restored.
+make_filter_match:
+    push ax
+    mov ah, [si]
+    mov byte [si], 0
+    pusha
+    mov di, [U(make_filter_pattern)]
+    mov si, cx
+    call make_glob_match
+    popa
+    mov [si], ah
+    pop ax
+    jc .different
+    cmp al, 'M'
+    je .keep
+    stc
+    ret
+.different:
+    cmp al, 'N'
+    jne .discard
+.keep:
+    clc
+    ret
+.discard:
+    stc
+    ret
+
+%include "glob.inc"
+shell_glob make_glob_match, 1
+%unmacro shell_glob 1-2
+make_filter_pattern dw 0
 
 ; AH selects the target, first prerequisite, or entire prerequisite span.
 make_recipe_automatic_value:

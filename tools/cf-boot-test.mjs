@@ -3330,6 +3330,11 @@ async function checkMakePathModifiers(serial) {
     '\t@echo "${FILES:R}|${FILES:E}|${MISSING:H}"',
     'edges:',
     '\t@echo "${EDGE:T}|${EDGE:H}"',
+    'FILTERS=alpha.c beta.h gamma.c delta literal[1].c',
+    'filter: ${SYSTEM:M/etc/*}',
+    '\t@echo "$<|${FILTERS:M*.c}|${FILTERS:N*.c}"',
+    '\t@echo "${FILTERS:M[a-c]*}|${FILTERS:Mliteral\\[?\\].c}|${FILTERS:Mnone*}"',
+    '\t@echo "${FILTERS:N}|${FILTERS:M}"',
     'bad:', '\t@echo ${FILES:TH}',
     '',
   ].join('\n'));
@@ -3341,13 +3346,16 @@ async function checkMakePathModifiers(serial) {
         '\r\n/etc|/usr/src port . . dir.with.dot|main.c util.h plain .profile name\r\n' +
         '/usr/src/main port/util plain  dir.with|c h profile dot/name|\r\n');
       await command('make -f /spool/paths.mk EDGE="/file folder/" edges', '\r\nfile | folder\r\n');
+      await command('make -f /spool/paths.mk filter',
+        '\r\n/etc/passwd|alpha.c gamma.c literal[1].c|beta.h delta\r\n' +
+        'alpha.c beta.h|literal[1].c|\r\nalpha.c beta.h gamma.c delta literal[1].c|\r\n');
       await command('make -f /spool/paths.mk bad', 'make: invalid or oversized recipe expansion');
       await command('echo $?', '\r\n2\r\n');
     });
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: make :H, :T, :R, and :E transform expanded word lists in prerequisites and recipes.');
+  console.log('Passed: make path modifiers and glob filters operate on expanded word lists in prerequisites and recipes.');
 }
 
 async function checkMakeConditionals(serial) {
