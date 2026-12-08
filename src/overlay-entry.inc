@@ -7,7 +7,8 @@
 
 overlay_command cmd_cc, 0, overlay_cc
 overlay_command cmd_as, 4, overlay_as
-overlay_command cmd_od, 4, overlay_od
+overlay_command cmd_od, CF_FILES_OVERLAY, overlay_od
+overlay_command dump_bytes, CF_FILES_OVERLAY, overlay_dump_bytes
 overlay_command cmd_spin, 4, overlay_spin
 overlay_command assemble_clock_from_disk, 4, overlay_assemble_clock_result
 overlay_command cmd_bootstrap, 4, overlay_bootstrap

@@ -1,0 +1,24 @@
+OD(1)  286BSD General Commands
+
+NAME
+    od - display bytes in octal, decimal, hex, or ASCII
+
+SYNOPSIS
+    od [-An] [-b | -c | -t x1|u1|o1|c] [-v] [file]
+
+DESCRIPTION
+    od reads file, or standard input if file is omitted or is a dash.
+    Rows contain up to sixteen bytes. Output defaults to hexadecimal
+    with no offsets. -An explicitly selects output without offsets.
+    Repeated rows are displayed, including when -v is specified.
+
+    -t x1 selects hex bytes and -t u1 selects unsigned decimal bytes.
+    -b and -t o1 select three-digit octal bytes.
+    -c and -t c select printable characters, C escapes for common
+    control characters, and three-digit octal for other bytes.
+
+    Use hexdump -C for offsets and a character gutter when hd is
+    installed.
+
+SEE ALSO
+    hexdump(1), strings(1)

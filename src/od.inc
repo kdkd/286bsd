@@ -1,6 +1,6 @@
 cmd_od:
 %ifdef CF_COMMAND_OVERLAYS
-    mov byte [U(od_decimal)], 0
+    mov byte [U(od_format)], 0
     mov [U(od_arguments)], si
 .option:
     cmp byte [si], '-'
@@ -19,6 +19,10 @@ cmd_od:
     je .address
     cmp ax, '-t'
     je .format
+    cmp ax, '-b'
+    je .octal
+    cmp ax, '-c'
+    je .characters
     cmp byte [si], ' '
     ja .usage
     call skip_spaces
@@ -35,15 +39,29 @@ cmd_od:
     jmp .option_end
 .format:
     call skip_spaces
+    cmp byte [si], 'c'
+    je .char_type
     mov ax, [si]
-    mov byte [U(od_decimal)], 0
+    mov byte [U(od_format)], 0
     cmp ax, 'x1'
     je .format_end
+    cmp ax, 'o1'
+    je .octal_type
     cmp ax, 'u1'
     jne .usage
-    inc byte [U(od_decimal)]
+    inc byte [U(od_format)]
 .format_end:
     add si, 2
+    jmp .option_end
+.octal_type:
+    add si, 2
+.octal:
+    mov byte [U(od_format)], 2
+    jmp .option_end
+.char_type:
+    inc si
+.characters:
+    mov byte [U(od_format)], 3
 .option_end:
     cmp byte [si], ' '
     ja .usage
@@ -106,11 +124,11 @@ cmd_od:
     mov ax, 2
     ret
 
-od_usage db "usage: od [-An] [-t x1|u1] [-v] [FILE]",13,10,0
+od_usage db "usage: od [-An] [-b | -c | -t x1|u1|o1|c] [-v] [FILE]",13,10,0
 od_need_hd db "hexdump: install hd for canonical display",13,10,0
 od_hd db "hd",0
 od_arguments dw 0
-od_decimal db 0
+od_format db 0
 %else
     call open_file
     jc file_error
@@ -118,7 +136,7 @@ od_decimal db 0
 
 dump_bytes:
 %ifdef CF_COMMAND_OVERLAYS
-    mov byte [U(od_decimal)], 0    ; A clock module assembly uses hexadecimal.
+    mov byte [U(od_format)], 0    ; A clock module assembly uses hexadecimal.
 od_buffer:
     call od_new_line
     call od_chunk
@@ -132,7 +150,12 @@ od_chunk:
     jcxz .done
 .next:
     lodsb
-    cmp byte [U(od_decimal)], 0
+    cmp byte [U(od_format)], 2
+    jb .numeric
+    call od_special_byte
+    jmp .digit
+.numeric:
+    cmp byte [U(od_format)], 0
     jne .decimal
     mov ah, al
     shr al, 4
@@ -176,6 +199,56 @@ od_chunk:
 .done:
     ret
 
+; Write the first two columns and return the last character in AL.
+od_special_byte:
+    cmp byte [U(od_format)], 2
+    je .octal
+    cmp al, 32
+    jb .control
+    cmp al, 126
+    ja .octal
+    mov ah, al
+    mov al, ' '
+    stosb
+    stosb
+    mov al, ah
+    ret
+.control:
+    test al, al
+    jz .nul
+    cmp al, 7
+    jb .octal
+    cmp al, 13
+    ja .octal
+    sub al, 7
+    mov bx, U(od_control_letters)
+    xlatb
+    jmp .escape
+.nul:
+    mov al, '0'
+.escape:
+    mov ah, al
+    mov al, ' '
+    stosb
+    mov al, 92
+    stosb
+    mov al, ah
+    ret
+.octal:
+    mov ah, al
+    shr al, 6
+    add al, '0'
+    stosb
+    mov al, ah
+    shr al, 3
+    and al, 7
+    add al, '0'
+    stosb
+    mov al, ah
+    and al, 7
+    add al, '0'
+    ret
+
 ; Write one display line in a single span and retain an input block's cursor.
 od_flush:
     push cx
@@ -192,6 +265,7 @@ od_new_line:
     ret
 
 od_hex_digits db "0123456789abcdef"
+od_control_letters db "abtnvfr"
 od_line times 16*4+2 db 0
 %else
     xor di, di

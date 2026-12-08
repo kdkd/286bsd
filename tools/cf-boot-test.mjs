@@ -5066,6 +5066,12 @@ async function checkHexDump(serial) {
   bytes[1536] = 90;
   writeFileSync(input, bytes);
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'hd-input', input]);
+  const octets = [0, 7, 8, 9, 10, 11, 12, 13, 27, 92, 127, 128, 255, 65, 122];
+  writeFileSync(input, Buffer.from(octets));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'od-input', input]);
+  const octal = octets.map(byte => byte.toString(8).padStart(3, '0')).join(' ');
+  const characters = ['\\0', '\\a', '\\b', '\\t', '\\n', '\\v', '\\f', '\\r', '033',
+    '\\', '177', '200', '377', 'A', 'z'].map(value => value.padStart(3)).join(' ');
   const expected = [
     '00000000  00 7f 80 ff 20 41 00 00  00 00 00 00 00 00 00 00  |.... A..........|',
     '00000010  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  |................|',
@@ -5083,6 +5089,13 @@ async function checkHexDump(serial) {
     await command('cc -o /spool/hd /usr/src/ports/extra/hd.c', 'cc: wrote /spool/hd');
     await command('/spool/hd /spool/hd-input', expected);
     await command('cat /spool/hd-input | /spool/hd', expected);
+    await command('od -b /spool/od-input', '\r\n' + octal + ' \r\n');
+    await command('cat /spool/od-input | od -An -to1', '\r\n' + octal + ' \r\n');
+    await command('od -c /spool/od-input', '\r\n' + characters + ' \r\n');
+    await command('cat /spool/od-input | od -An -t c', '\r\n' + characters + ' \r\n');
+    await command('write /spool/od-asm.s mov ax, 4660', prompt);
+    await command('append /spool/od-asm.s ret', prompt);
+    await command('as /spool/od-asm.s', '\r\n4 bytes assembled\r\nb8 34 12 c3 \r\n');
     const all = await command('/spool/hd -vn48 /spool/hd-input', '\r\n00000030\r\n');
     assert.match(all, /\r\n00000010 .+\r\n00000020 .+\r\n/);
     assert.ok(!all.includes('\r\n*\r\n'), all);
@@ -5105,6 +5118,7 @@ async function checkHexDump(serial) {
   });
   writeFileSync(disk, clean);
   console.log('Passed: hd and hexdump -C display exact rows, skip regular or piped bytes and validate 32-bit offsets.');
+  console.log('Passed: od displays octal and escaped ASCII bytes from a file or pipe.');
 }
 
 async function checkCompilerLimits(serial) {

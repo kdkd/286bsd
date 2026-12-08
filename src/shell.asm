@@ -150,9 +150,6 @@ overlay_assemble_clock_result:
 %include "as-patterns.inc"
 %include "as-command.inc"
 %include "as-native.inc"
-%define cmd_od overlay_od
-%include "od.inc"
-%undef cmd_od
 %define cmd_spin overlay_spin
 spin_command_code
 %undef cmd_spin
@@ -285,6 +282,11 @@ binary_tool_data
 %undef cmd_size
 %undef cmd_nm
 %undef cmd_objdump
+%define cmd_od overlay_od
+%define dump_bytes overlay_dump_bytes
+%include "od.inc"
+%undef cmd_od
+%undef dump_bytes
 df_data
 %undef cmd_df
 %undef cmd_file

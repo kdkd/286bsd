@@ -43,6 +43,7 @@ md5(1) - calculate an MD5 file checksum
 mktemp(1) - create a uniquely named temporary file or directory
 morse(6) - translate text and International Morse code
 nc(1) - exchange bytes over TCP
+od(1) - display bytes in octal, decimal, hex, or ASCII
 paste(1) - join matching lines into columns
 pipe(2) - create an anonymous pipe
 poll(2) - wait for file descriptor events
