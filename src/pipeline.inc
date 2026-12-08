@@ -701,6 +701,13 @@ parse_operators:
 ; On success ZF is set when the remainder is empty.
 shell_path_word:
     call shell_path_raw
+    jmp shell_word_spaces
+
+; The pathname tools also accept an explicitly empty operand.
+shell_string_word:
+    xor ah, ah
+    call shell_decode_in_place
+shell_word_spaces:
     jc .done
     call skip_spaces
     clc
@@ -710,18 +717,19 @@ shell_path_word:
 ; Consume just the delimiter after the path, preserving any further whitespace.
 ; On success ZF is set when the path ends at NUL without a delimiter.
 shell_path_raw:
+    mov ah, 1
+shell_decode_in_place:
     push si
     mov di, si
-    xor dx, dx
-.pathname_byte:
-    call shell_arg_byte
-    jc .invalid_path
-    jz .end_path
-    stosb
-    jmp .pathname_byte
-.end_path:
+    call shell_decode_word
     pop dx
+    jc .empty_path
+    test ah, ah
+    jz .nonempty_token
     cmp di, dx
+    je .empty_path
+.nonempty_token:
+    cmp si, dx
     je .empty_path
     cmp byte [si], 0
     je .terminate
@@ -730,10 +738,20 @@ shell_path_raw:
     mov byte [di], 0
     clc
     ret
-.invalid_path:
-    pop dx
 .empty_path:
     stc
+    ret
+
+; Decode a word into ES:DI, stopping before the source delimiter.
+shell_decode_word:
+    xor dx, dx
+.read:
+    call shell_arg_byte
+    jc .done
+    jz .done
+    stosb
+    jmp .read
+.done:
     ret
 
 ; Ordinary single-path commands also accept an unquoted path with spaces.

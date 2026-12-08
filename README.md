@@ -1,4 +1,4 @@
-# 286BSD 3.55
+# 286BSD 3.56
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -343,6 +343,8 @@ each directory under its own heading. Quote paths with spaces in the list.
 The disk-loaded shell accepts quoted paths and escapes in `cat`,
 `write`, and `append`. The two writing commands preserve leading
 spaces in the text after the first separator.
+Both `basename` and `dirname` accept quoted paths, including empty
+strings. Quote any spaces in the optional `basename` suffix.
 On disk-loaded shells, `cat` accepts `-n` to number all lines, `-b` to number
 nonblank lines, and `-s` to squeeze runs of blank lines. It preserves input
 line endings, including a last line without a newline.

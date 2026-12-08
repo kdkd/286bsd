@@ -768,6 +768,24 @@ async function checkComm(command) {
   console.log('Passed: native comm merges sorted CF files, suppresses columns, and validates line lengths.');
 }
 
+async function checkPathnameTools(command) {
+  await command('basename "/spool/final report.log" .log', '\r\nfinal report\r\n');
+  await command("basename '/spool/build old files' ' old files'", '\r\nbuild\r\n');
+  await command("basename /spool/.profile .profile", '\r\n.profile\r\n');
+  await command("basename /spool/current ''", '\r\ncurrent\r\n');
+  await command("basename ''", '\r\n\r\n');
+  await command('basename -- -flag', '\r\n-flag\r\n');
+  await command('dirname "/spool/dir B/gamma///"', '\r\n/spool/dir B\r\n');
+  await command('dirname /spool/dir\\ B/gamma', '\r\n/spool/dir B\r\n');
+  await command("dirname ''", '\r\n.\r\n');
+  await command('dirname ///', '\r\n/\r\n');
+  await command('basename one two three', 'usage: basename PATH [SUFFIX]');
+  await command('echo $?', '\r\n1\r\n');
+  await command('dirname "one" two', 'usage: dirname PATH');
+  await command('echo $?', '\r\n1\r\n');
+  console.log('Passed: basename and dirname decode quoted paths and suffixes, handle empty operands and roots, and validate operands.');
+}
+
 async function checkLsOptions(command) {
   const dir = '/spool/Ls';
   await command('mkdir ' + dir, prompt);
@@ -4403,7 +4421,10 @@ try {
       await checkNativePrintf(command);
       await checkMakeParents(command);
       await checkCommandLists(command);
-      if (directories) await checkLsOptions(command);
+      if (directories) {
+        await checkPathnameTools(command);
+        await checkLsOptions(command);
+      }
       await checkRamRename(command);
       await checkExecl(command);
       await checkExecv(command);

@@ -1,5 +1,21 @@
 ; Lexical pathname rules from FreeBSD 2.2.8 basename and dirname.
 cmd_basename:
+%ifdef CF_COMMAND_OVERLAYS
+    call bsd_path_options
+    call shell_string_word
+    jc .usage
+    mov word [U(bsd_suffix)], U(empty_string)
+    je .basename_path
+    push dx
+    call shell_string_word
+    mov bx, dx
+    pop dx
+    jc .usage
+    jne .usage
+    mov [U(bsd_suffix)], bx
+.basename_path:
+    mov si, dx
+%else
     call split_argument
     jnc .suffix
     mov bx, U(empty_string)
@@ -9,6 +25,7 @@ cmd_basename:
     call skip_spaces
     mov [U(bsd_suffix)], si
     pop si
+%endif
     call bsd_trim_slashes
     jc .special
     mov di, bx
@@ -56,8 +73,26 @@ cmd_basename:
 .newline:
     say newline
     jmp ok
+%ifdef CF_COMMAND_OVERLAYS
+.usage:
+    say bsd_basename_usage
+    mov ax, 1
+    ret
+%endif
 
 cmd_dirname:
+%ifdef CF_COMMAND_OVERLAYS
+    call bsd_path_options
+    cmp byte [si], 0
+    je .usage
+    call shell_path_quoted
+    jnc .dirname_path
+    call shell_string_word
+    jc .usage
+    jne .usage
+    mov si, dx
+.dirname_path:
+%endif
     call bsd_trim_slashes
     jc .special
     mov di, bx
@@ -86,6 +121,25 @@ cmd_dirname:
     call print_char
     say newline
     jmp ok
+%ifdef CF_COMMAND_OVERLAYS
+.usage:
+    say bsd_dirname_usage
+    mov ax, 1
+    ret
+
+bsd_path_options:
+    cmp word [si], '--'
+    jne .done
+    cmp byte [si+2], ' '
+    ja .done
+    add si, 2
+    jmp skip_spaces
+.done:
+    ret
+
+bsd_basename_usage db "usage: basename PATH [SUFFIX]",13,10,0
+bsd_dirname_usage db "usage: dirname PATH",13,10,0
+%endif
 
 ; Return the trimmed end in BX. Empty strings and all-slash paths carry.
 bsd_trim_slashes:

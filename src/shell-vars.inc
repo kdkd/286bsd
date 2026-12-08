@@ -797,17 +797,6 @@ shell_decode_text:
 .done:
     ret
 
-shell_decode_word:
-    xor dx, dx
-.read:
-    call shell_arg_byte
-    jc .done
-    jz .done
-    stosb
-    jmp .read
-.done:
-    ret
-
 shell_bad_expansion:
     say var_expansion_error
     mov ax, 2
