@@ -1548,6 +1548,38 @@ async function checkExecv(command) {
   console.log('Passed: execv preserves argv, cwd and stdin. execvp searches PATH, skips invalid files and accepts explicit paths.');
 }
 
+async function checkShellSearchPath(command) {
+  await command('mkdir -p "/spool/path-lab/tools dir"', prompt);
+  await command('write /spool/path-lab/probe.c int main(void){return 57;}', prompt);
+  await command('cc -o "/spool/path-lab/tools dir/probe" /spool/path-lab/probe.c', 'cc: wrote /spool/path-lab/tools dir/probe');
+  await command('cd /spool/path-lab', prompt);
+  await command('export PATH="missing::tools dir"', prompt);
+  await command('which probe', '\r\ntools dir/probe\r\n');
+  await command('probe', prompt);
+  await command('echo $?', '\r\n57\r\n');
+  await command('write probe.c int main(void){return 58;}', prompt);
+  await command('cc -o probe probe.c', 'cc: wrote probe');
+  for (const path of ['', ':tools dir', 'missing:']) {
+    await command(`PATH="${path}"`, prompt);
+    await command('which probe', '\r\nprobe\r\n');
+    await command('probe', prompt);
+    await command('echo $?', '\r\n58\r\n');
+  }
+  await command('PATH="tools dir:"', prompt);
+  await command('probe', prompt);
+  await command('echo $?', '\r\n57\r\n');
+  await command('PATH=' + 'x'.repeat(64), 'usage: export PATH=');
+  await command('probe', prompt);
+  await command('echo $?', '\r\n57\r\n');
+  await command('unset PATH', prompt);
+  await command('probe', 'sh: command not found');
+  await command('rm "tools dir/probe" probe probe.c', prompt);
+  await command('rmdir "tools dir"', prompt);
+  await command('cd /root', prompt);
+  await command('rmdir /spool/path-lab', prompt);
+  console.log('Passed: the shell searches relative, empty, and space-containing PATH components in order.');
+}
+
 async function checkV5Executable(serial) {
   const clean = readFileSync(disk);
   const { values } = shellBinary(readFileSync(shell));
@@ -5329,6 +5361,7 @@ try {
       await checkRamRename(command);
       await checkExecl(command);
       await checkExecv(command);
+      if (directories) await checkShellSearchPath(command);
       await checkDup(command);
       await checkFork(guest, expect, command);
       await checkWorkerEnvironment(command);
@@ -5422,7 +5455,7 @@ try {
       await command('/spool/projects/bin', prompt);
       await command('echo $?', '\r\n53\r\n');
       await command('write /spool/projects/notes/bin plain text', prompt);
-      await command('export PATH=relative', 'usage: export PATH=');
+      if (!shell) await command('export PATH=relative', 'usage: export PATH=');
       await command('export PATH=/spool/projects/notes:/spool/projects', prompt);
       await command('env', '\r\nPATH=/spool/projects/notes:/spool/projects\r\n');
       await command('which bin', '\r\n/spool/projects/bin\r\n');

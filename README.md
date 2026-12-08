@@ -1,4 +1,4 @@
-# 286BSD 4.14
+# 286BSD 4.15
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -501,9 +501,9 @@ destination names are preserved. Press `m` to create a directory in the
 current location.
 On the AT CF and disk-loaded CF builds, press `x` to run the selected
 native executable without arguments.
-These builds also support `export PATH=/dir:/other` to search absolute
-directories for native commands in the current session. `which` reports
-the selected command. `export PATH=` clears the external command search.
+Use `export PATH=/dir:/other` to search directories for native commands.
+The disk-loaded shell accepts relative paths and uses the current directory
+for empty entries. `which` reports the selected command.
 The disk-loaded shell also accepts `NAME=value`, `$NAME`, `${NAME}`,
 `export NAME`, and `unset [-v] NAME ...`. The variable table is private to each
 terminal session and holds 352 bytes of names, values, and record data.

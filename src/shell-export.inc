@@ -16,8 +16,10 @@ cmd_export:
     cmp byte [si], 0
     je .store
 .directory:
+%ifndef CF_COMMAND_OVERLAYS
     cmp byte [si], '/'
     jne .usage
+%endif
     xor bx, bx
 .scan:
     cmp si, di
@@ -27,8 +29,10 @@ cmd_export:
     jz .store
     cmp al, ':'
     je .directory
+%ifndef CF_COMMAND_OVERLAYS
     cmp al, ' '
     jbe .usage
+%endif
     inc bx
     cmp bx, FILE_NAME-1
     jb .scan
@@ -43,4 +47,8 @@ cmd_export:
     mov byte [U(exec_path_set)], 1
     jmp ok
 
+%ifdef CF_COMMAND_OVERLAYS
+export_usage db "usage: export PATH=dir[:dir]",13,10,0
+%else
 export_usage db "usage: export PATH=/directory[:/directory]",13,10,0
+%endif

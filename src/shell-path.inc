@@ -20,8 +20,10 @@ path_exec_lookup:
     mov [U(exec_path_name_size)], cx
     mov si, U(exec_path)
 .directory:
+%ifndef CF_COMMAND_OVERLAYS
     cmp byte [si], 0
     je .missing
+%endif
     mov di, U(exec_lookup_path)
 .copy_directory:
     lodsb
@@ -32,9 +34,17 @@ path_exec_lookup:
     stosb
     jmp .copy_directory
 .path_end:
+%ifdef CF_COMMAND_OVERLAYS
+    xor si, si
+%else
     dec si
+%endif
 .candidate:
     mov [U(exec_path_next)], si
+%ifdef CF_COMMAND_OVERLAYS
+    cmp di, U(exec_lookup_path)
+    je .basename
+%endif
     cmp byte [di-1], '/'
     je .basename
     mov al, '/'
@@ -58,6 +68,10 @@ path_exec_lookup:
     jnc .found
 .next:
     mov si, [U(exec_path_next)]
+%ifdef CF_COMMAND_OVERLAYS
+    test si, si
+    jz .missing
+%endif
     jmp .directory
 .found:
     ret
