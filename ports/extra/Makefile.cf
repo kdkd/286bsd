@@ -1,9 +1,11 @@
 S=/usr/src/ports/extra
-buildworld: /spool/bin/dd
-all: buildworld /spool/bin/diff /spool/bin/du /spool/bin/patch /spool/bin/pax /spool/bin/stat /spool/bin/tar /spool/bin/untar texttools
-server: /spool/bin/cron /spool/bin/dd /spool/bin/diff /spool/bin/du /spool/bin/patch /spool/bin/syslogd texttools network
-network: /spool/bin/fetch /spool/bin/ftpget /spool/bin/nc /spool/bin/telnet
-texttools: /spool/bin/awk /spool/bin/comm /spool/bin/getconf /spool/bin/hd /spool/bin/tsort /spool/bin/tput /spool/bin/unexpand /spool/bin/uudecode /spool/bin/yes
+BIN=/spool/bin
+buildworld: $(BIN)/dd
+all: buildworld $(BIN)/diff $(BIN)/du $(BIN)/patch $(BIN)/pax $(BIN)/stat $(BIN)/tar $(BIN)/untar texttools
+server: $(BIN)/cron $(BIN)/dd $(BIN)/diff $(BIN)/du $(BIN)/patch $(BIN)/syslogd texttools network
+network: $(BIN)/fetch $(BIN)/ftpget $(BIN)/nc $(BIN)/telnet
+texttools: $(BIN)/awk $(BIN)/comm $(BIN)/getconf $(BIN)/hd $(BIN)/install $(BIN)/tsort $(BIN)/tput $(BIN)/yes encoding
+encoding: $(BIN)/unexpand $(BIN)/uudecode
 /spool/bin/awk: $(S)/awk.c
 /spool/bin/dd: $(S)/dd-cf.c
 /spool/bin/comm: $(S)/comm.c
@@ -14,6 +16,7 @@ texttools: /spool/bin/awk /spool/bin/comm /spool/bin/getconf /spool/bin/hd /spoo
 /spool/bin/ftpget: $(S)/ftpget.c
 /spool/bin/getconf: $(S)/getconf.c
 /spool/bin/hd: $(S)/hd.c
+/spool/bin/install: $(S)/install.c
 /spool/bin/nc: $(S)/nc.c
 /spool/bin/patch: $(S)/patch.c
 /spool/bin/pax: $(S)/pax.c

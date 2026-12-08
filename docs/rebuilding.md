@@ -374,6 +374,12 @@ macro processor. It provides the BSD quote syntax, `define`, `ifdef`,
 and `dnl` for parameterless text macros. Run `man m4` for limits and
 an example.
 
+Use `install -d DIR ...` to create an installation tree and
+`install -c SOURCE ... DIRECTORY` to copy programs or data into it.
+`install -c SOURCE DEST` can replace a single file. The destination
+name is updated after the copy completes, and installed files use the
+filesystem's standard access rules. Add `-v` to print each path.
+
 Use `.ifdef NAME`, `.ifndef NAME`, or `.if defined(NAME)` in a native
 Makefile. Use `.if empty(NAME)` to test whether a variable expands to
 an empty string. Both absent and explicitly empty variables pass.

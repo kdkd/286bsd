@@ -5375,6 +5375,44 @@ async function checkNativeM4(serial) {
   console.log('Passed: native m4 expands text from a file and pipe, preserves nested quotes and comments, and bounds recursive expansion.');
 }
 
+async function checkNativeInstall(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'install-input');
+  const bytes = Buffer.from(Array.from({ length: 1409 }, (_, pos) => pos & 255));
+  writeFileSync(source, bytes);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'payload', source]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    await command('cc -o /spool/install /usr/src/ports/extra/install.c', 'cc: wrote /spool/install');
+    await command('/spool/install -d /spool/stage/bin "/spool/stage/share docs"', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('/spool/install -d /spool/stage/bin', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('write /spool/probe.c int main(void) { return 41; }', prompt);
+    await command('cc -o /spool/probe /spool/probe.c', 'cc: wrote /spool/probe');
+    await command('/spool/install -cv /spool/probe /spool/stage/bin', '\r\n/spool/stage/bin/probe\r\n');
+    await command('/spool/stage/bin/probe', prompt);
+    await command('echo $?', '\r\n41\r\n');
+    await command('/spool/install -c /spool/payload /dev/null "/spool/stage/share docs"', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('wc -c "/spool/stage/share docs/null"', '\r\n0 /spool/stage/share docs/null\r\n');
+    await command('write /spool/stage/result old contents', prompt);
+    await command('/spool/install -c /spool/payload /spool/stage/result', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('/spool/install -c /usr/src/sys/kern/kernel.asm /spool/stage/result', 'install: cannot install /spool/stage/result');
+    await command('echo $?', '\r\n1\r\n');
+    const saved = await command('uuencode /spool/stage/result RESULT', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(saved, 'RESULT'), bytes);
+    const entries = await command('ls -1a /spool/stage', prompt);
+    assert.doesNotMatch(entries, /\r\n\.i[0-9a-f]{5}\r\n/);
+    await command('/spool/install -d /spool/stage/result/child', 'install: cannot create directory');
+    await command('echo $?', '\r\n1\r\n');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: install builds directories, copies native programs and files, and preserves the destination on a failed copy.');
+}
+
 async function checkNativeSplit(serial) {
   const clean = readFileSync(disk);
   const first = Buffer.from('x'.repeat(511) + '\r\nsecond\r\n');
@@ -5897,6 +5935,7 @@ try {
     await checkCompilerLimits(serial);
     await checkNativePrintfCommand(serial);
     await checkNativeM4(serial);
+    await checkNativeInstall(serial);
     await checkNativeSplit(serial);
     await checkNativeXargs(serial);
     await checkCutFields(serial);
