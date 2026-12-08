@@ -522,6 +522,8 @@ cc_sizeof_type:
 
 cc_sizeof_value:
     call skip_spaces
+    cmp byte [si], '*'
+    je .pointee
     cmp byte [si], '"'
     je .string
     cmp byte [si], 39
@@ -534,9 +536,9 @@ cc_sizeof_value:
     call cc_identifier
     jc cc_call_error
     call cc_lookup
-    jnc .word
+    jnc .local
     call cc_array_symbol
-    je .array
+    je .array_value
     call cc_find_global
     jnc .word
     cmp byte [U(cc_has_args)], 0
@@ -560,6 +562,61 @@ cc_sizeof_value:
 .char_constant:
     call cc_character
     jnc .word
+    ret
+.local:
+    call skip_spaces
+    cmp byte [si], '['
+    jne .word
+    call cc_pointer_symbol
+    jz cc_call_error
+    call cc_word_symbol
+    jmp .index
+.array_value:
+    call skip_spaces
+    cmp byte [si], '['
+    jne .array
+    cmp ARRAY_TYPE, 0
+.index:
+    ; Check the index grammar without evaluating arithmetic or emitting code.
+    pushf
+    push di
+    inc si
+    mov cx, 0x100
+    mov di, U(cc_pp_binary)
+    call cc_pp_descend
+    pop di
+    jc .index_error
+    mov bx, U(token_rbracket)
+    call cc_token
+    jc .index_error
+    popf
+    jmp .width
+.index_error:
+    pop ax
+    jmp cc_call_error
+.pointee:
+    inc si
+    call cc_identifier
+    jc cc_call_error
+    call cc_lookup
+    jc .array_pointee
+    call cc_pointer_symbol
+    jz cc_call_error
+    call skip_spaces
+    call cc_has_prefix_bump
+    jne .pointer_width
+    add si, 2
+.pointer_width:
+    call cc_word_symbol
+    jmp .width
+.array_pointee:
+    call cc_array_symbol
+    jne cc_call_error
+    cmp ARRAY_TYPE, 0
+.width:
+    jnz .word
+    mov ax, 1
+    clc
     ret
 .array:
     mov ax, ARRAY_LENGTH

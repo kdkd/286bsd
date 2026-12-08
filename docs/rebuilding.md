@@ -395,6 +395,8 @@ expression can appear in a preprocessor condition, array bound, or
 ordinary C expression. File-scope integer initializers and `case` labels
 also accept constant expressions. Arrays, initializers, and `case` labels
 can use `sizeof` on the same types, arrays, and literals as ordinary code.
+Use `sizeof *p` for a local pointer or array element, or `sizeof a[0]`
+with a constant-expression subscript. The operand generates no code.
 Use `signed`, `signed int`, or `signed short` for signed word declarations.
 `auto` and `register` local declarations use the normal stack layout.
 `register` is also accepted on parameters.

@@ -425,10 +425,13 @@ async function checkSizeof(command) {
     'int global=sizeof("ok");',
     'int main(int argc, char **argv) {',
     'int words[PARTS+1]; char bytes[sizeof(words)-3]; char *p = "abc"; int value=12;',
+    'int *q=words;',
     'if (sizeof(int)!=2 || sizeof(char)!=1 || sizeof(void *)!=2 || sizeof(char **)!=2) return 1;',
     'if (sizeof(words)!=10 || sizeof bytes!=7 || sizeof p!=2 || sizeof global!=2 || global!=3) return 2;',
     'if (sizeof(argc)!=2 || sizeof argv!=2 || sizeof value!=2 || sizeof(42)!=2) return 3;',
     'if (sizeof("a\\nb\\0c")!=6 || sizeof(\'a\')!=2) return 4;',
+    'if (sizeof *p++!=1 || p[0]!=\'a\' || sizeof(*q)!=2 || sizeof(*bytes)!=1) return 6;',
+    'if (sizeof(words[sizeof(*q)-1])!=2 || sizeof(p[1/0])!=1 || sizeof bytes[9]!=1) return 7;',
     'switch (sizeof words) { case sizeof(int)*5: break; default: return 5; }',
     'return sizeof words + sizeof bytes + value;',
     '}',
@@ -441,12 +444,16 @@ async function checkSizeof(command) {
   await command('echo $?', '\r\n29\r\n');
   await command('write ' + source + ' int main(void){return sizeof(void);}', prompt);
   await command('cc ' + source, 'unsupported syntax');
+  await command('write ' + source + ' int main(void){int n;return sizeof(*n);}', prompt);
+  await command('cc ' + source, 'unsupported syntax');
+  await command('write ' + source + ' int main(void){int n;return sizeof(n[0]);}', prompt);
+  await command('cc ' + source, 'unsupported syntax');
   await command('write ' + source + ' #if sizeof(int)', prompt);
   await command('append ' + source + ' #endif', prompt);
   await command('append ' + source + ' int main(void){return 0;}', prompt);
   await command('cc ' + source, 'unsupported syntax');
   await command('rm ' + source, prompt);
-  console.log('Passed: native sizeof folds byte counts in expressions, array bounds, global initializers and case labels.');
+  console.log('Passed: native sizeof folds byte counts and handles unevaluated pointer and array elements.');
 }
 
 async function checkArrayInitializers(command) {
