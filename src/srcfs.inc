@@ -7,6 +7,9 @@
 %if CF_SHELL_AS_LBA < SRCFS_EXTRA_LBA || CF_SHELL_AS_END > SRCFS_LBA || CF_SHELL_AS_LBA >= CF_SHELL_AS_END
     %error The assembler overlay overlaps the source index or bootstrap records
 %endif
+%if CF_SHELL_AT_EXTRA_LBA < SRCFS_EXTRA_LBA || CF_SHELL_AT_EXTRA_LBA >= CF_SHELL_AS_LBA
+    %error The AT language overlay overlaps source or assembler data
+%endif
 %endif
 
 proc_src_mount:
@@ -371,7 +374,11 @@ src_check_extent:
 %ifdef CF_COMMAND_OVERLAYS
     test byte [src_flags], SRC_PACKED
     jz .old_extra
+%ifdef NO_NIC
+    cmp ax, CF_SHELL_AT_EXTRA_LBA
+%else
     cmp ax, CF_SHELL_AS_LBA
+%endif
     jmp short .bound
 .old_extra:
 %endif

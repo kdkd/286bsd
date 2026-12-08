@@ -1,4 +1,4 @@
-%define BSD_RELEASE "3.85"
+%define BSD_RELEASE "3.86"
 
 %define SYS_WRITE  0
 %define SYS_READ   1
@@ -36,7 +36,7 @@
     %include "cf-boot-defs.inc"
     %define CF_SHELL_NET_EDIT_LBA 254
     %define CF_SHELL_EXTRA_LBA 608
-    %define CF_SHELL_AT_EXTRA_LBA 113
+    %define CF_SHELL_AT_EXTRA_LBA 1488
     %define CF_SHELL_BUILD_LBA 632
     %define CF_SHELL_AT_CC_LIBRARY_LBA 638
     %ifdef NO_NIC

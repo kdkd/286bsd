@@ -96,7 +96,7 @@ cf_shell_magic_end:
 %endif
 %endif
 %ifdef NO_NIC
-%if shell_language_overlay_lba <= (PROC_COUNT-TTY_COUNT)*SWAP_SECTORS || shell_language_overlay_lba+shell_language_overlay_sectors > CF_BOOT_LBA
+%if shell_language_overlay_lba != CF_SHELL_AT_EXTRA_LBA || shell_language_overlay_lba+shell_language_overlay_sectors > CF_SHELL_AS_LBA
     %error Invalid AT shell language extent
 %endif
 %if shell_cc_library_overlay_lba != CF_SHELL_AT_CC_LIBRARY_LBA || shell_cc_library_overlay_lba < CF_BOOT_LBA+1+CF_BOOT_MAX || shell_cc_library_overlay_lba+shell_cc_library_overlay_sectors > CF_SHELL_LBA

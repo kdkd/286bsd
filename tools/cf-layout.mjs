@@ -18,8 +18,9 @@ export const rootSourceLba = define('CF_ROOT_SOURCE_LBA');
 export const shellMagic = Buffer.from('286BSD-SHELL-v1\0');
 export const shellExtraLba = define('CF_SHELL_EXTRA_LBA');
 const shellAtExtraLba = define('CF_SHELL_AT_EXTRA_LBA');
-const preKernelAtLanguageLbas = [shellAtExtraLba, 114];
-const relocatedAtLanguageLbas = [...preKernelAtLanguageLbas, 626, 627];
+const preKernelAtLanguageLbas = [113, 114];
+const atLanguageWithLibrary = [shellAtExtraLba, ...preKernelAtLanguageLbas];
+const relocatedAtLanguageLbas = [...atLanguageWithLibrary, 626, 627];
 const oldShellAtExtraLba = 625;
 const legacyAtAssemblerLba = 883;
 const atLibraryLba = define('CF_SHELL_AT_CC_LIBRARY_LBA');
@@ -80,7 +81,7 @@ if ((groupFiles + 1) * recordBytes !== sectorBytes ||
     pagerLba < moveLba + 3 || pagerLba >= rootLba ||
     netEditorLba < bootLba + 1 + bootMax || netEditorLba >= shellExtraLba ||
     shellExtraLba < bootLba + 1 + bootMax || shellExtraLba >= shellLba ||
-    shellAtExtraLba >= bootLba ||
+    shellAtExtraLba < rootSourceLba || shellAtExtraLba >= assemblerLba ||
     assemblerLba < rootSourceLba || assemblerLba >= assemblerLimit || assemblerLimit >= spoolLba ||
     atLibraryLba < bootLba + 1 + bootMax || atLibraryLba >= shellLba ||
     shellBuildLba < bootLba + 1 + bootMax || shellBuildLba >= atLibraryLba ||
@@ -185,7 +186,7 @@ export function shellBinary(image) {
     }
     const assemblerExtra = values.get('shell_assembler_extra_lba');
     const libraryExtra = values.get('shell_cc_library_extra_lba');
-    if (preKernelAtLanguageLbas.includes(extra) !== (libraryExtra === atLibraryLba)) {
+    if (atLanguageWithLibrary.includes(extra) !== (libraryExtra === atLibraryLba)) {
       throw new Error('AT language and compiler library placements do not match');
     }
     if (libraryExtra !== undefined && (!atLibraryLimits.has(libraryExtra) ||
@@ -231,14 +232,17 @@ export function shellBinary(image) {
         }
       } else if (label === 'shell_build_overlay') {
         lba = build;
-        if (extraEnd > lba || lba + count > atLibraryLba) throw new Error('Invalid make overlay extent');
+        if ((extra !== shellAtExtraLba && extraEnd > lba) || lba + count > atLibraryLba) {
+          throw new Error('Invalid make overlay extent');
+        }
       } else if (label === 'shell_pager_overlay') {
         lba = pager;
         if (lba + count > rootLba) throw new Error('Invalid pager overlay extent');
       } else if (relocated) {
         lba = extraEnd;
         extraEnd += count;
-        const limit = preKernelAtLanguageLbas.includes(extra) ? bootLba : shellLba;
+        const limit = extra === shellAtExtraLba ? assemblerLba :
+          preKernelAtLanguageLbas.includes(extra) ? bootLba : shellLba;
         if (extraEnd > limit) throw new Error('Invalid extra shell extent');
       } else {
         diskEnd += count;
