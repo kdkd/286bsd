@@ -261,6 +261,9 @@ asm_data_list:
 ; Try the native-only operand forms before the clock instruction table.
 asm_native_instruction:
     mov bx, U(asm_native_patterns)
+    cmp byte [U(asm_absolute_mode)], 0
+    je .try
+    mov bx, U(asm_absolute_patterns)
 .try:
     mov dx, [bx]
     test dx, dx
@@ -282,16 +285,21 @@ asm_native_instruction:
 .done:
     ret
 .unknown:
+    cmp byte [U(asm_absolute_mode)], 0
+    jne .equ
     call asm_native_fixed
     jc .done
     test ax, ax
     jnz .handled
+.equ:
     push si
     call asm_native_equ
     pop si
     jc .done
     test ax, ax
     jnz .done
+    cmp byte [U(asm_absolute_mode)], 0
+    jne asm_invalid
     cmp byte [si], 'j'
     jne .other
     inc si
@@ -349,24 +357,6 @@ asm_native_equ:
     ret
 
 asm_equ_value:
-    call skip_spaces
-    cmp byte [si], '$'
-    jne .number
-    inc si
-    call skip_spaces
-    cmp byte [si], '-'
-    jne asm_invalid
-    inc si
-    call skip_spaces
-    call asm_symbol
-    jc asm_invalid
-    test byte [di+ASM_SYMBOL_TAG], ASM_SYMBOL_ABSOLUTE
-    jne asm_invalid
-    mov ax, [U(asm_cursor)]
-    sub ax, [di+ASM_SYMBOL_VALUE]
-    clc
-    ret
-.number:
     call asm_absolute_expr
     jc asm_invalid
     jmp asm_end_line
@@ -418,7 +408,15 @@ asm_repeat_data:
 .done:
     ret
 
-; Flat output includes zero bytes for reserved storage in the current section.
+; Absolute storage advances its address without writing to the output.
+asm_native_absolute:
+    call asm_equ_value
+    jc asm_invalid
+    mov [U(asm_absolute_cursor)], ax
+    mov byte [U(asm_absolute_mode)], 1
+    ret
+
+; Reservations in flat output emit zeros.
 asm_native_resb:
     xor cx, cx
     jmp asm_reserve_data
@@ -440,10 +438,18 @@ asm_reserve_data:
 .count:
     test ax, ax
     js asm_invalid
+    cmp byte [U(asm_absolute_mode)], 0
+    jne .absolute
     mov cx, ax
     xor ax, ax
     mov bp, U(asm_byte)
     jmp asm_repeat_data
+.absolute:
+    add ax, [U(asm_absolute_cursor)]
+    jc asm_invalid
+    mov [U(asm_absolute_cursor)], ax
+    clc
+    ret
 
 asm_native_align:
     mov al, 0x90
@@ -572,12 +578,7 @@ asm_value_atom:
     pop si
     mov [si], dl
     jc asm_invalid
-    mov ax, [di+ASM_SYMBOL_VALUE]
-    test byte [di+ASM_SYMBOL_TAG], ASM_SYMBOL_ABSOLUTE
-    jne .label
-    sub ax, [U(asm_output_base)]
-    add ax, [U(asm_origin)]
-.label:
+    call asm_symbol_address
     mov cx, 1
     clc
     ret
@@ -595,6 +596,16 @@ asm_value_atom:
     mov [si], dl
     xor ax, ax
     mov cx, 0x101
+    ret
+
+; Convert a stored symbol to its address in the guest program.
+asm_symbol_address:
+    mov ax, [di+ASM_SYMBOL_VALUE]
+    test byte [di+ASM_SYMBOL_TAG], ASM_SYMBOL_ABSOLUTE
+    jnz .done
+    sub ax, [U(asm_output_base)]
+    add ax, [U(asm_origin)]
+.done:
     ret
 
 asm_value_displacement:
@@ -2015,6 +2026,7 @@ asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_na
                     dw U(pattern_jmp), U(asm_native_jmp), U(pattern_call), U(asm_native_call)
                     dw U(native_jcxz), U(asm_native_jcxz)
                     dw U(native_times), U(asm_native_times)
+                    dw U(native_absolute), U(asm_native_absolute)
                     dw U(native_resb), U(asm_native_resb), U(native_resw), U(asm_native_resw), U(native_resd), U(asm_native_resd)
                     dw U(native_align), U(asm_native_align), U(native_alignb), U(asm_native_alignb)
                     dw U(native_sldt), U(asm_native_sldt), U(native_str), U(asm_native_str)
@@ -2043,6 +2055,9 @@ asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_na
                     dw U(pattern_push), U(asm_native_push), U(pattern_pop), U(asm_native_pop)
                     dw U(native_xchg), U(asm_native_xchg), 0
 asm_storage_directives dw U(pattern_db), U(pattern_dw), U(native_resb), U(native_resw), U(native_resd), 0
+asm_absolute_patterns dw U(native_absolute), U(asm_native_absolute), U(native_include), U(asm_source_include)
+                      dw U(native_resb), U(asm_native_resb), U(native_resw), U(asm_native_resw)
+                      dw U(native_resd), U(asm_native_resd), 0
 native_mov db "mov ",0
 native_add db "add ",0
 native_or db "or ",0
@@ -2060,6 +2075,7 @@ native_loopne db "loopne ",0
 native_loopnz db "loopnz ",0
 native_org db "org ",0
 native_times db "times ",0
+native_absolute db "absolute ",0
 native_resb db "resb ",0
 native_resw db "resw ",0
 native_resd db "resd ",0
@@ -2114,6 +2130,8 @@ native_test db "test ",0
 native_xchg db "xchg ",0
 native_strict db "strict ",0
 asm_immediate_size db 0
+asm_absolute_mode db 0
+asm_absolute_cursor dw 0
 asm_repeat_opcodes:
     db "rep",0,0xf3, "repe",0,0xf3, "repz",0,0xf3
     db "repne",0,0xf2, "repnz",0,0xf2, 0

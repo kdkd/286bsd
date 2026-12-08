@@ -58,6 +58,7 @@ assemble_source:
 %ifdef CF_COMMAND_OVERLAYS
     mov ax, [U(asm_output_base)]
     mov [U(asm_cursor)], ax
+    mov byte [U(asm_absolute_mode)], 0
 %else
     mov word [U(asm_cursor)], U(asm_output)
 %endif

@@ -163,6 +163,10 @@ The boot-sector example uses this form to place its signature at bytes
 510 and 511.
 Use `resb`, `resw`, or `resd` with an absolute count to reserve byte,
 word, or doubleword storage. Flat output includes zeros for these bytes.
+Use `absolute ADDRESS` after the last emitted instruction or byte to
+declare storage at a fixed address or an existing label. Reservations in
+this area advance the address without adding bytes to the output file.
+Use `equ` with `$` and known labels to calculate offsets and sizes.
 Use `align N` to pad to a power-of-two boundary with NOP bytes, or
 `align N, db VALUE` to choose a fill byte. `alignb N` pads with zeros.
 The origin must already be aligned to `N`. The DOS demo uses this to

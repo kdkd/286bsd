@@ -32,9 +32,14 @@ asm_label:
     cmp ax, [U(asm_symbol_limit)]
     ja asm_invalid
     mov [U(asm_symbol_end)], ax
-    mov ax, [U(asm_cursor)]
-    mov [di+ASM_SYMBOL_VALUE], ax
     mov [di+ASM_SYMBOL_TAG], bl
+    mov ax, [U(asm_cursor)]
+    cmp byte [U(asm_absolute_mode)], 0
+    je .value
+    mov ax, [U(asm_absolute_cursor)]
+    or byte [di+ASM_SYMBOL_TAG], ASM_SYMBOL_ABSOLUTE
+.value:
+    mov [di+ASM_SYMBOL_VALUE], ax
     push di
     push cx
     add di, ASM_SYMBOL_NAME

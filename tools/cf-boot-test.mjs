@@ -3242,6 +3242,47 @@ async function checkRawAssembler(serial) {
   console.log('Passed: QEMU boots floppy sectors assembled in 286BSD, including a protected-mode VGA demo.');
 }
 
+async function checkAssemblerAbsolute(serial) {
+  const clean = readFileSync(disk);
+  const sources = [
+    ['absolute.s', [
+      'bits 16', 'org 0x100', 'entry:',
+      'dw globals, globals.index, end_vars, LENGTH, CAPACITY, IMAGE_BYTES',
+      'FILE_POSITION equ $-entry', 'dw remote, remote.after, FILE_POSITION', 'db 0x5a', 'file_end:',
+      'IMAGE_BYTES equ file_end-entry', 'absolute file_end',
+      'globals resb 1', '.index resw 2', 'scratch resd 2', 'end_vars:',
+      'LENGTH equ end_vars-globals', 'CAPACITY equ $-globals+1',
+      'absolute 0x800', 'remote resb 1', '.after:', '',
+    ].join('\n')],
+    ['abs-data.s', 'ret\nabsolute 0x200\ndb 1\n'],
+    ['abs-code.s', 'ret\nabsolute 0x200\nnop\n'],
+    ['abs-overflow.s', 'ret\nabsolute 0xffff\nspace resw 1\n'],
+    ['abs-unknown.s', 'ret\nabsolute missing\nspace resw 1\n'],
+  ];
+  for (const [name, contents] of sources) {
+    const path = join(scratch, name);
+    writeFileSync(path, contents);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
+  }
+  const expected = join(scratch, 'absolute-reference.bin');
+  execFileSync('nasm', ['-f', 'bin', '-o', expected, join(scratch, 'absolute.s')]);
+  const image = readFileSync(expected);
+  assert.equal(image.length, 19);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cd /spool', prompt);
+    await command('as -b -o absolute.bin absolute.s', 'as: wrote absolute.bin');
+    for (const [name] of sources.slice(1)) {
+      await command('as -b -o absolute.bin ' + name, 'invalid instruction');
+      await command('echo $?', '\r\n1\r\n');
+    }
+    const output = await command('uuencode absolute.bin ABSOLUTE.BIN', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(output, 'ABSOLUTE.BIN'), image);
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: absolute reservations match NASM addresses without writing file bytes and preserve the target on failure.');
+}
+
 async function checkRawAssemblerSymbols(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'raw-symbols.s');
@@ -4646,6 +4687,7 @@ try {
     await checkScriptErrexit(serial);
     await checkWideAssembler(serial);
     await checkRawAssembler(serial);
+    await checkAssemblerAbsolute(serial);
     await checkRawAssemblerSymbols(serial);
     await checkDosAssembler(serial);
     await checkCfAssembler(serial);

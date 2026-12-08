@@ -718,9 +718,7 @@ asm_pp_value:
     je .missing
     call asm_symbol
     jc .restore
-    test byte [di+ASM_SYMBOL_TAG], ASM_SYMBOL_ABSOLUTE
-    je .missing
-    mov ax, [di+ASM_SYMBOL_VALUE]
+    call asm_symbol_address
     jmp .found
 .macro:
     cmp byte [di+ASM_PP_HAS_NUMBER], 0
@@ -742,12 +740,20 @@ asm_pp_value:
     mov ax, [U(asm_origin)]
     cmp byte [si], '$'
     jne .here
+    cmp byte [U(asm_absolute_mode)], 0
+    jne asm_invalid
     inc si
     clc
     ret
 .here:
+    cmp byte [U(asm_absolute_mode)], 0
+    jne .absolute
     add ax, [U(asm_cursor)]
     sub ax, [U(asm_output_base)]
+    clc
+    ret
+.absolute:
+    mov ax, [U(asm_absolute_cursor)]
     clc
     ret
 
