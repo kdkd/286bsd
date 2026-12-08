@@ -250,6 +250,7 @@ cc_factor:
     call cc_number
     jnc .constant
     pop si
+%ifndef CF_COMMAND_OVERLAYS
     mov bx, U(token_atoi)
     call cc_token
     jnc .atoi
@@ -259,7 +260,6 @@ cc_factor:
     mov bx, U(token_strcmp)
     call cc_token
     jnc cc_strcmp
-%ifndef CF_COMMAND_OVERLAYS
     mov bx, U(token_fputs)
     call cc_token
     jnc cc_fputs_expression

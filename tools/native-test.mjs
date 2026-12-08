@@ -44,12 +44,13 @@ export async function checkLocalArrays(command) {
   const prompt = 'at286% ';
   const source = '/spool/arrays.c';
   const lines = [
-    'int helper(int n){int words[2]; words[0]=70; words[1]=n; return words[0]+words[1];}',
-    'int main(void){char bytes[6]; int words[379]; char flags[2]; int refs[1];',
+    '#define WIDTH 380',
+    'int helper(int n){int words[1+1]; words[0]=70; words[1]=n; return words[0]+words[1];}',
+    'int main(void){char bytes[(2*5)-4]; int words[WIDTH-1]; char flags[1<<1]; int refs[3/2];',
     'memset(bytes,0,6); memcpy(&bytes[2],"XY",2); if(bytes[4]) return 2;',
     'flags[0]=1; words[0]=1; words[words[0]]=helper(8)+flags[0]; refs[0]=1;',
     'bytes[words[0]]=words[flags[0]]+1; words[378]=-123;',
-    'write(1,&bytes[refs[0]],3); if(words[378]!=-123 || flags[0]!=1) return 1; return 76;}',
+    'write(1,&bytes[refs[0]],3); if(sizeof(words)!=758 || words[378]!=-123 || flags[0]!=1) return 1; return 76;}',
   ];
   for (const [index, line] of lines.entries()) {
     await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
@@ -75,6 +76,11 @@ export async function checkLocalArrays(command) {
     'char big[767]; int wide[1];',
     'char same[2]; int same[3];',
     'char a[1]; char b[1]; char c[1]; char d[1]; char e[1];',
+    'char a[0*2];',
+    'char a[32767*32767];',
+    'char a[1/0];',
+    'int n=1; char a[n+1];',
+    'char a[defined(MISSING)+1];',
     'char a[2]; a[1]=;',
     'int a[2]; a[1]=2',
   ]) {
@@ -87,7 +93,7 @@ export async function checkLocalArrays(command) {
   await command('./a.out', prompt);
   await command('echo $?', '\r\n126\r\n');
   await command('rm ' + source, prompt);
-  console.log('Passed: four native local arrays in one frame, nested indices, and independent array bounds.');
+  console.log('Passed: native local arrays accept constant bounds, fit four arrays in one frame, and reject invalid lengths and indices.');
 }
 
 export async function checkPointerHelpers(command) {

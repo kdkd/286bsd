@@ -1228,9 +1228,11 @@ cc_nullary_table:
     dw U(token_getgid), WX(lib_getgid)
     dw U(token_sync), WX(lib_sync)
     dw 0
+%ifndef CF_COMMAND_OVERLAYS
 token_atoi db "atoi",0
 token_strlen db "strlen",0
 token_strcmp db "strcmp",0
+%endif
 token_stdout db "stdout",0
 %ifdef CF_COMMAND_OVERLAYS
 token_stderr db "stderr",0

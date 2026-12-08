@@ -217,6 +217,16 @@ cc_pp_expression:
 .done:
     ret
 
+; Array bounds use the same grammar without preprocessor-only identifiers.
+cc_pp_array_size:
+    push di
+    inc byte [U(cc_pp_array)]
+    xor cx, cx
+    call cc_pp_binary
+    dec byte [U(cc_pp_array)]
+    pop di
+    ret
+
 ; CL is the minimum precedence. CH suppresses evaluation when a logical
 ; operator has already determined its result. The RHS is still parsed.
 cc_pp_binary:
@@ -302,13 +312,17 @@ cc_pp_binary:
     jmp .next
 .add:
     add ax, bx
-    jmp .applied
+    jmp .overflow
 .subtract:
     sub bx, ax
     mov ax, bx
-    jmp .applied
+    jmp .overflow
 .multiply:
     imul bx
+.overflow:
+    jno .applied
+    cmp byte [U(cc_pp_array)], 0
+    jne cc_pp_unary.bad
     jmp .applied
 .divide:
     test ax, ax
@@ -370,6 +384,8 @@ cc_pp_unary:
     jc .done
     call cc_lookup_macro
     jnc .bad                     ; A defined string is not a number.
+    cmp byte [U(cc_pp_array)], 0
+    jne .bad
     xor ax, ax                   ; An undefined identifier is zero.
     ret
 .nested:
@@ -404,6 +420,8 @@ cc_pp_unary:
     not ax
     jmp .complement_done
 .defined:
+    cmp byte [U(cc_pp_array)], 0
+    jne .bad
     xor dx, dx
     call skip_spaces
     cmp byte [si], '('
@@ -672,3 +690,4 @@ cc_pp_header_name dw 0
 ; The path is consumed before the header replaces it in this buffer.
 cc_pp_header_path equ root_buffer_a+1024
 cc_pp_expr_depth db 0
+cc_pp_array db 0

@@ -1,4 +1,4 @@
-# 286BSD 3.84
+# 286BSD 3.85
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -680,7 +680,9 @@ through a 512-byte queue. Readers see EOF after the last writer closes
 and the queue drains.
 Local variables use stack frames, so helpers can recurse. A function can
 use fixed arrays with checked indices, up to 768 bytes in total on the
-disk-loaded builds and 512 bytes on the other builds. The AT CF and
+disk-loaded builds and 512 bytes on the other builds. On disk-loaded
+builds, use constant expressions such as `char data[ROWS * COLS]` for
+array lengths. The AT CF and
 disk-loaded CF builds accept up to four arrays per function.
 Disk-loaded builds accept `void` helpers with bare `return;` or an
 implicit return at the end of the body.

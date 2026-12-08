@@ -129,8 +129,8 @@ static int sort_graph(char *names, char *edges, char *degree, int quiet)
 
 int main(int argc, char **argv)
 {
-    char names[512];             /* NODES * NAME_BYTES */
-    char edges[192];             /* Two bytes per arc. */
+    char names[NODES * NAME_BYTES];
+    char edges[2 * ARCS];
     char degree[NODES];
     int arg = 1, quiet = 0, fd = 0, status;
 

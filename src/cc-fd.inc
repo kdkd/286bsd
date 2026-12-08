@@ -1104,6 +1104,9 @@ cc_fd_calls:
     cc_table_entry "strncmp", U(cc_strncmp_expression)
 %endif
 %ifdef CF_COMMAND_OVERLAYS
+    cc_table_entry "atoi", U(cc_factor.atoi)
+    cc_table_entry "strlen", U(cc_factor.strlen)
+    cc_table_entry "strcmp", U(cc_strcmp)
     cc_table_entry "puts", U(cc_puts)
     cc_table_entry "fputs", U(cc_fputs_expression)
     cc_table_entry "putchar", U(cc_putchar_expression)

@@ -62,7 +62,11 @@ cc_array_declared:
 %ifdef CF_EXTENDED_IO
     push bx
 %endif
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_pp_array_size
+%else
     call cc_number
+%endif
 %ifdef CF_EXTENDED_IO
     pop bx
 %endif
