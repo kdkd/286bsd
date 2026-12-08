@@ -4570,10 +4570,16 @@ async function checkAssemblerAliases(serial) {
       '%macro LOAD 1', 'INS RESULT, %1', '%endmacro', '%define CALL_LOAD LOAD',
       '%if ADDEND = 12', 'mov bx, SLOT', 'CALL_LOAD ADDEND', '%else', 'bad branch', '%endif',
       'ret', 'SLOT: dw ADDEND', 'db "SLOT INS"',
-      '%undef SLOT', '%define SLOT second', 'SLOT: dw 15', '',
+      '%undef SLOT', '%define SLOT second', 'SLOT: dw 15',
+      '%define BANNER "AT ; CF"', '%define BANNER_ALIAS BANNER',
+      'db BANNER_ALIAS, 0', "%define BANNER 'second'", 'db BANNER_ALIAS, 0',
+      '%undef BANNER', '%define BANNER "last"', 'db BANNER_ALIAS, 0',
+      '%define NEGATIVE -2', '%define POSITIVE +7', 'dw NEGATIVE, POSITIVE, CLI_VALUE', '',
     ].join('\n')],
     ['alias-cycle.s', '%define A B\n%define B A\nA ax, 7\nret\n'],
     ['alias-bad.s', '%define A bx cx\nret\n'],
+    ['string-open.s', '%define A "unclosed\nret\n'],
+    ['string-number.s', '%define A "words"\n%if A\nret\n%endif\n'],
   ];
   for (const [name, content] of sources) {
     const path = join(scratch, name);
@@ -4581,11 +4587,11 @@ async function checkAssemblerAliases(serial) {
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
   }
   const expected = join(scratch, 'aliases.bin');
-  execFileSync('nasm', ['-f', 'bin', '-o', expected, join(scratch, 'aliases.s')]);
+  execFileSync('nasm', ['-DCLI_VALUE=-4', '-f', 'bin', '-o', expected, join(scratch, 'aliases.s')]);
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     await command('cd /spool', prompt);
-    await command('as -o aliases aliases.s', 'as: wrote aliases');
+    await command('as -DCLI_VALUE=-4 -o aliases aliases.s', 'as: wrote aliases');
     await command('./aliases', prompt);
     await command('echo $?', '\r\n12\r\n');
     for (const [name] of sources.slice(1)) {
@@ -4597,6 +4603,7 @@ async function checkAssemblerAliases(serial) {
   });
   writeFileSync(disk, clean);
   console.log('Passed: assembler aliases match NASM for labels, macro calls, and operands, and preserve quoted bytes.');
+  console.log('Passed: quoted macro values and signed source and command-line definitions match NASM.');
 }
 
 async function checkAssemblerRepeat(serial) {

@@ -227,11 +227,14 @@ supported by RAM, the spool, or the source volume. The assembler
 accepts files up to 65,535 bytes from the DOS partition.
 
 Use `%define NAME` for a flag or `%define NAME NUMBER` for a 16-bit
-integer constant. `%define NAME (EXPRESSION)` stores a parenthesized
+integer constant, including a number with a leading sign.
+`%define NAME (EXPRESSION)` stores a parenthesized
 numeric expression and resolves its definitions at each use.
 `%define NAME IDENTIFIER` replaces an identifier in active assembly text,
-including label definitions and macro calls. Quoted text keeps its bytes.
-Up to twelve expressions or aliases of 47 characters each can be active.
+including label definitions and macro calls. Use `%define NAME "TEXT"`
+to substitute a quoted string in a data directive. Identifiers inside
+quoted text keep their bytes. Up to twelve expressions, aliases, or
+quoted strings of 47 characters each can be active.
 They share the same name table as the numeric definitions, which work in
 data and immediate operands. `%ifdef NAME` and `%ifndef NAME` select source, with optional
 `%elifdef NAME`, `%elifndef NAME`, or `%else` branches and a closing

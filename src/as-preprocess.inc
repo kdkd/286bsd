@@ -7,6 +7,7 @@
 %define ASM_PP_HAS_NUMBER (ASM_NAME_BYTES+2)
 %define ASM_PP_EXPRESSION 2
 %define ASM_PP_ALIAS 3
+%define ASM_PP_STRING 4
 %define ASM_PP_TEXT_BYTES 48
 %define ASM_PP_TEXT_SLOTS 12
 %define ASM_PP_SKIP 1
@@ -34,7 +35,7 @@ asm_pp_read_options:
     inc si
     cmp byte [si], ' '
     jbe .bad_define
-    call asm_number
+    call asm_pp_signed_number
     jc .bad_define
     mov dx, 1
 .delimiter:
@@ -310,10 +311,19 @@ asm_pp_define:
     cmp byte [si], '('
     je asm_pp_define_expression
     mov al, [si]
+    cmp al, '"'
+    je asm_pp_define_string
+    cmp al, 39
+    je asm_pp_define_string
+    cmp al, '-'
+    je .number
+    cmp al, '+'
+    je .number
     sub al, '0'
     cmp al, 9
     ja asm_pp_define_alias
-    call asm_number
+.number:
+    call asm_pp_signed_number
     jc .done
     call asm_end_line
     jc .done
@@ -323,6 +333,26 @@ asm_pp_define:
     xor ax, ax
     xor dx, dx
     jmp asm_pp_record
+.done:
+    ret
+
+asm_pp_signed_number:
+    mov al, [si]
+    cmp al, '-'
+    je .sign
+    cmp al, '+'
+    jne asm_number
+.sign:
+    inc si
+    push ax
+    call asm_number
+    pop dx
+    jc .done
+    cmp dl, '-'
+    jne .ready
+    neg ax
+.ready:
+    clc
 .done:
     ret
 
@@ -350,6 +380,21 @@ asm_pp_define_expression:
     dec cx
     jnz .scan
     jmp asm_pp_save_text
+asm_pp_define_string:
+    push si
+    lodsb
+    mov ah, al
+.scan:
+    lodsb
+    test al, al
+    jz .unclosed
+    cmp al, ah
+    jne .scan
+    jmp asm_pp_save_text
+.unclosed:
+    pop si
+    jmp asm_invalid
+
 asm_pp_define_alias:
     push si
 .scan:
@@ -359,7 +404,7 @@ asm_pp_define_alias:
     inc si
     jmp .scan
 
-; Both text forms occupy one bounded slot in the same pool.
+; All text forms occupy one bounded slot in the same pool.
 asm_pp_save_text:
     mov bx, si
     call asm_end_line
@@ -396,6 +441,13 @@ asm_pp_save_text:
     cmp byte [si], '('
     je .store
     mov dl, ASM_PP_ALIAS
+    cmp byte [si], '"'
+    je .string
+    cmp byte [si], 39
+    jne .replace_text
+.string:
+    mov dl, ASM_PP_STRING
+.replace_text:
     mov byte [U(asm_pp_has_alias)], 1
 .store:
     rep movsb
@@ -879,6 +931,8 @@ asm_pp_macro_value:
 .direct:
     cmp byte [di+ASM_PP_HAS_NUMBER], 0
     je asm_invalid
+    cmp byte [di+ASM_PP_HAS_NUMBER], ASM_PP_STRING
+    je asm_invalid
     mov ax, [di+ASM_PP_NUMBER]
     cmp byte [di+ASM_PP_HAS_NUMBER], ASM_PP_EXPRESSION
     jne .number
@@ -986,12 +1040,16 @@ asm_pp_follow_alias:
 .next:
     call asm_pp_find
     jc .end
+    cmp byte [di+ASM_PP_HAS_NUMBER], ASM_PP_STRING
+    je .string
     cmp byte [di+ASM_PP_HAS_NUMBER], ASM_PP_ALIAS
     jne .end
     mov si, [di+ASM_PP_NUMBER]
     dec dh
     jns .next
     jmp asm_invalid
+.string:
+    mov si, [di+ASM_PP_NUMBER]
 .end:
     clc
     ret
