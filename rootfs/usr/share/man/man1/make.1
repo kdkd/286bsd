@@ -37,7 +37,10 @@ DESCRIPTION
     Leave spaces around the comparison operator.
     Use .elif or .else for alternatives, and close with .endif.
 
-    CC defaults to cc. $(NAME) and ${NAME} expand recipe variables.
+    CC defaults to cc. MAKE and .MAKE default to make. MACHINE and
+    MACHINE_ARCH default to i286. .CURDIR and .OBJDIR both default to
+    the working directory, including any change made by -C.
+    $(NAME) and ${NAME} expand recipe variables.
     make imports exported shell variables. A Makefile assignment
     NAME = VALUE takes precedence. NAME ?= VALUE applies only when
     the variable has no value assigned. An empty value is still set.

@@ -355,8 +355,10 @@ and the resulting command must fit within 159 bytes. Use `sh -f` or
 
 Run `make -f Makefile -V CC -V CFLAGS` to inspect the values that make
 loaded from a manifest, its includes, the environment, and command-line
-assignments. Each query prints one line before any build can run.
-References such as `$(CC)` stay literal in this output.
+assignments. Make prints one line per query and exits. References
+such as `$(CC)` stay literal in this output. The default machine
+and architecture are both `i286`. `.CURDIR` and `.OBJDIR` report
+make's working directory, including when set with `-C`.
 
 Use `.ifdef NAME`, `.ifndef NAME`, or `.if defined(NAME)` in a native
 Makefile. Use `.if empty(NAME)` to test whether a variable expands to

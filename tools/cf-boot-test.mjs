@@ -2845,7 +2845,8 @@ async function checkMakeSyntax(serial) {
       'OVERRIDE ?= ignored', 'OVERRIDE = manifest', 'default:',
       '\t@echo "$(CC) [$(PUBLIC)] [$(PRIVATE)] [$(EMPTY)] [$(FLAG)] [$(OVERRIDE)]"', '',
     ].join('\n')],
-    ['make-cd.mk', 'all:\n\t@pwd\n\t@echo built here > result\nfail:\n\t@false\n'],
+    ['make-cd.mk', 'all:\n\t@pwd\n\t@echo built here > result\nfail:\n\t@false\n' +
+      'show:\n\t@echo "$(MACHINE_ARCH)|$(.CURDIR)|$(.OBJDIR)"\n'],
     ['make-deps.mk', [
       'S=/spool', 'INPUTS=$(S)/source.c $(S)/host.bin', 'GROUP=$(S)/report marker',
       'all: $(GROUP)', 'alias: $(S)/report',
@@ -2921,6 +2922,13 @@ async function checkMakeSyntax(serial) {
     await command('make -f /spool/make-lex.mk -V SOURCE -V NOTE', '\r\n$(PORT_SRC)/source.c\r\nbuild#check\r\n');
     const noBootstrap = 'make -VCC bootstrap';
     assert.equal(await command(noBootstrap, prompt), noBootstrap + '\r\ncc\r\n' + prompt);
+    const defaultsQuery = 'make -V MACHINE -V MACHINE_ARCH -V MAKE -V .MAKE -V .CURDIR -V .OBJDIR';
+    assert.equal(await command(defaultsQuery, prompt),
+      defaultsQuery + '\r\ni286\r\ni286\r\nmake\r\nmake\r\n/root\r\n/root\r\n' + prompt);
+    await command('export MACHINE=at286', prompt);
+    await command('make -V MACHINE -V MACHINE_ARCH', '\r\nat286\r\ni286\r\n');
+    await command('make -V MACHINE MACHINE=custom', '\r\ncustom\r\n');
+    await command('unset MACHINE', prompt);
     await command('make -f /spool/make-lex.mk -V', 'usage: make');
     await command('echo $?', '\r\n1\r\n');
     await command('make -n -f /spool/make-lex.mk PORT_SRC=/spool /spool/make-cli-expanded',
@@ -2931,6 +2939,9 @@ async function checkMakeSyntax(serial) {
     await command('cp /spool/make-cd.mk "/spool/make area/Makefile"', prompt);
     const dirQuery = 'make -C "/spool/make area" -V CC';
     assert.equal(await command(dirQuery, prompt), dirQuery + '\r\ncc\r\n' + prompt);
+    await command('make -V .CURDIR -C "/spool/make area" -V .OBJDIR',
+      '\r\n/spool/make area\r\n/spool/make area\r\n');
+    await command('make -C "/spool/make area" show', '\r\ni286|/spool/make area|/spool/make area\r\n');
     await command('make -C "/spool/make area" -n', '\r\npwd\r\necho built here > result\r\n');
     await command('test -e "/spool/make area/result"', prompt);
     await command('echo $?', '\r\n1\r\n');

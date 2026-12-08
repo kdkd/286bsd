@@ -79,7 +79,7 @@ cmd_hostname:
 %macro uname_data 0
 uname_release db BSD_RELEASE,0
 uname_version db "286BSD ",BSD_RELEASE," #0: AT GENERIC",0
-machine db "i286",0
+machine db BSD_MACHINE,0
 system_name db "286BSD",0
 hostname db "at286",0
 uname_flags db "snrvmi",0

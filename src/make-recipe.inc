@@ -286,13 +286,7 @@ make_recipe_variable:
     je .check_special
 .ordinary:
     mov si, [U(make_variable_name)]
-    cmp cx, 2
-    jne .manifest
-    cmp word [si], 'CC'
-    jne .manifest
-    mov word [U(make_value)], U(make_default_cc)
-    mov word [U(make_value_size)], 2
-.manifest:
+    call make_default_value
     call make_environment_value
     mov si, U(make_manifest_buffer)
     mov cx, [U(make_manifest_size)]
@@ -387,6 +381,35 @@ make_recipe_variable:
     call make_recipe_automatic_value
     jmp .return
 
+; Defaults contain a counted name followed by a pointer to its value.
+make_default_value:
+    mov bx, U(make_defaults)
+.next:
+    xor ax, ax
+    mov al, [bx]
+    test al, al
+    jz .done
+    inc bx
+    cmp ax, cx
+    jne .skip
+    push si
+    push cx
+    mov di, bx
+    repe cmpsb
+    pop cx
+    pop si
+    je .found
+.skip:
+    add bx, ax
+    add bx, 2
+    jmp .next
+.found:
+    add bx, ax
+    mov di, [bx]
+    jmp make_string_value
+.done:
+    ret
+
 ; Shell records hold the byte count, export flag, NAME and value.
 make_environment_value:
     mov bx, U(shell_vars)
@@ -407,6 +430,14 @@ make_environment_value:
     cmp byte [di], 0
     jne .skip
     inc di
+    jmp make_string_value
+.done:
+    ret
+.skip:
+    add bx, ax
+    jmp .record
+
+make_string_value:
     mov [U(make_value)], di
     mov cx, -1
     xor al, al
@@ -414,13 +445,26 @@ make_environment_value:
     not cx
     dec cx
     mov [U(make_value_size)], cx
-.done:
     ret
-.skip:
-    add bx, ax
-    jmp .record
 
-make_default_cc db "cc"
+%macro make_default 2
+    %strlen %%length %1
+    db %%length, %1
+    dw U(%2)
+%endmacro
+
+make_defaults:
+    make_default "CC", make_default_cc
+    make_default "MAKE", make_default_command
+    make_default ".MAKE", make_default_command
+    make_default ".CURDIR", cwd_path
+    make_default ".OBJDIR", cwd_path
+    make_default "MACHINE", make_default_machine
+    make_default "MACHINE_ARCH", make_default_machine
+    db 0
+make_default_cc db "cc",0
+make_default_command db "make",0
+make_default_machine db BSD_MACHINE,0
 make_target_var db ".TARGET"
 make_sources_var db ".ALLSRC"
 make_implicit_var db ".IMPSRC"
