@@ -140,6 +140,8 @@ async function installWorkstation(image) {
     await command('echo -n abc | hd', '|abc|\r\n00000003\r\n');
     await command('echo alpha | paste -d , - -', '\r\nalpha,\r\n');
     await command('yes BSD | head -n 3', '\r\nBSD\r\nBSD\r\nBSD\r\n');
+    await command('yes BSD | command head -n 2', '\r\nBSD\r\nBSD\r\n');
+    await command('yes BSD | command -- command /usr/bin/head -n 2', '\r\nBSD\r\nBSD\r\n');
     await command('tput cols', '\r\n80\r\n');
     await command('tput li | cat', '\r\n25\r\n');
     await command('getconf PATH', '\r\n/bin:/sbin:/usr/bin:/usr/sbin\r\n');

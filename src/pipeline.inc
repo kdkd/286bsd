@@ -419,6 +419,21 @@ capture_pipeline:
 ; Keep only the prefix requested by a head consumer that reads stdin.
 pipe_line_limit:
     mov si, [U(pipe_stage)]
+%ifdef CF_COMMAND_OVERLAYS
+.wrapper:
+    mov bx, U(pipe_command_wrapper)
+    call asm_prefix
+    jc .unwrapped
+    call skip_spaces
+    cmp word [si], 0x2d2d
+    jne .wrapper
+    cmp byte [si+2], ' '
+    jne .wrapper
+    add si, 2
+    call skip_spaces
+    jmp .wrapper
+.unwrapped:
+%endif
     mov bx, U(head_short)
     call asm_prefix
     jnc .delimiter
@@ -908,11 +923,10 @@ pipeline_overflow:
 
 pipeline_usage db "sh: up to "
 %ifdef CF_COMMAND_OVERLAYS
-    db "eight"
+    db "eight pipeline commands. Put spaces around operators.",13,10,0
 %else
-    db "four"
+    db "four pipeline commands, with < FILE before and > FILE or >> FILE after",13,10,0
 %endif
-    db " pipeline commands, with < FILE before and > FILE or >> FILE after",13,10,0
 pipeline_full db "sh: pipe or output file full",13,10,0
 %ifdef CF_COMMAND_OVERLAYS
 redirect_stderr db "2>&1",0
@@ -921,6 +935,9 @@ stderr_to_null db 0
 pipe_name db "-",0
 head_short db "head",0
 head_full db "/usr/bin/head",0
+%ifdef CF_COMMAND_OVERLAYS
+pipe_command_wrapper db "command ",0
+%endif
 pipe_length dw 0
 pipeline_origin dw 0
 pipe_stage dw 0
