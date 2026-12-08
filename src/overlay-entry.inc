@@ -1,8 +1,11 @@
+%macro overlay_call 2
+    call overlay_execute_%1
+    dw U(%2)
+%endmacro
+
 %macro overlay_command 3
 %1:
-    call overlay_execute
-    db %2
-    dw U(%3)
+    overlay_call %2, %3
 %endmacro
 
 overlay_command cmd_cc, 0, overlay_cc
@@ -63,9 +66,7 @@ cmd_tr:
 .unavailable:
     pop si
 .builtin:
-    call overlay_execute
-    db 2
-    dw U(overlay_tr)
+    overlay_call 2, overlay_tr
 tr_native_name db "tr",0
 overlay_command cmd_cut, 2, overlay_cut
 overlay_command cmd_head, 2, overlay_head
@@ -168,12 +169,34 @@ overlay_command cmd_host, 3, overlay_host
 overlay_command cmd_dhclient, 3, overlay_dhclient
 overlay_command cmd_tftp, 3, overlay_tftp
 
+; Each disk overlay shares a dispatcher. Individual command stubs only
+; need to carry their entry address.
+%macro overlay_dispatch 1-2
+overlay_execute_%1:
+%if %1 = 0
+    xor ax, ax
+%else
+    mov ax, %1
+%endif
+%if %0 = 1
+    jmp overlay_execute
+%endif
+%endmacro
+
+overlay_dispatch 0
+overlay_dispatch 1
+overlay_dispatch 2
+overlay_dispatch 3
+overlay_dispatch 4
+overlay_dispatch 5
+overlay_dispatch CF_BUILD_OVERLAY
+overlay_dispatch CF_PAGER_OVERLAY
+overlay_dispatch CF_FILES_OVERLAY, fall_through
 overlay_execute:
-    ; The stub's return address points to its selector and entry address.
+    ; The stub's return address points to the command entry address.
     pop bx
-    mov dx, [bx+1]
-    mov bl, [bx]
-    xor bh, bh
+    mov dx, [bx]
+    xchg ax, bx
     sys SYS_SHELL_OVERLAY
     test ax, ax
     js .unavailable
