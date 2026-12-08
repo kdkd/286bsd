@@ -9,6 +9,10 @@ import { makeZStory, storySignal } from './z-story.mjs';
 
 const make = process.env.MAKE || 'make';
 const qemu = process.env.QEMU || 'qemu-system-i386';
+const args = process.argv.slice(2);
+assert.ok(!args.length || (args.length === 2 && args[0] === '--server'),
+  'Usage: node tools/release.mjs [--server NEW-IMAGE]');
+const serverOutput = args.length ? resolve(args[1]) : null;
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
 const extraPorts = ['arithmetic', 'awk', 'caesar', 'calendar', 'comm', 'diff', 'du', 'fortune', 'getconf', 'hangman', 'hd', 'install', 'look', 'm4', 'morse', 'number', 'paste', 'patch', 'pax', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'uudecode', 'yes', 'zinfo', 'zrun'];
 const serverPorts = ['arithmetic', 'awk', 'caesar', 'cal', 'calendar', 'comm', 'cron', 'dd', 'diff', 'du', 'expr', 'fetch', 'finger', 'fortune', 'ftp', 'ftpget', 'getconf', 'hangman', 'hd', 'install', 'look', 'm4', 'mktemp', 'morse', 'nc', 'number', 'paste', 'patch', 'printf', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'uudecode', 'whois', 'xargs', 'yes', 'zinfo', 'zrun'];
@@ -19,8 +23,8 @@ const sources = ['Makefile', 'README.md', 'docs', 'manuals', 'ports', 'rootfs', 
 const version = readFileSync('src/abi.inc', 'utf8').match(/^%define BSD_RELEASE "(\d+\.\d+)"$/m)?.[1];
 assert.ok(version, 'Could not read the release version from src/abi.inc');
 assert.equal(readFileSync('README.md', 'utf8').split('\n')[0], '# 286BSD ' + version);
-const archive = resolve('build', `286BSD-${version}.zip`);
-assert.ok(!existsSync(archive), `Release already exists at ${archive}`);
+const output = serverOutput ?? resolve('build', `286BSD-${version}.zip`);
+assert.ok(!existsSync(output), `Output already exists at ${output}`);
 mkdirSync('build', { recursive: true });
 const staging = mkdtempSync(resolve('build', `release-${version}.`));
 const images = join(staging, 'build');
@@ -205,10 +209,12 @@ async function buildBootDemos(image) {
 
 try {
   writeFileSync(join(images, 'MIDNIGHT.Z3'), makeZStory());
-  run(make, ['all', 'build/boot-at-test.img', ...binaries.map((name) => 'build/' + name)]);
-  for (const name of binaries) cpSync('build/' + name, join(images, name));
-  buildImage('cf-boot', 'cf-boot.img', { split: 1 });
-  await installWorkstation('cf-boot.img');
+  if (!serverOutput) {
+    run(make, ['all', 'build/boot-at-test.img', ...binaries.map((name) => 'build/' + name)]);
+    for (const name of binaries) cpSync('build/' + name, join(images, name));
+    buildImage('cf-boot', 'cf-boot.img', { split: 1 });
+    await installWorkstation('cf-boot.img');
+  }
   buildImage('cf-boot', 'cf-server.img', { net: 1, split: 1 });
   await bootImage('cf-server.img', async (command) => {
     await command('srcmount', 'Mounted read-only /usr/src overlay');
@@ -217,11 +223,16 @@ try {
       assert.ok(installed.includes('cc: wrote /spool/bin/' + name + '\r\n'), installed);
     }
     await command('echo $?', '\r\n0\r\n');
+    await command('sh /usr/src/ports/install-workstation.sh');
+    await command('echo $?', '\r\n0\r\n');
     await command('write /root/rc export PATH=/root/bin:/spool/bin');
     await command('halt', 'System halted', false);
   });
   await bootImage('cf-server.img', async (command) => {
-    for (const name of serverPorts) await command('which ' + name, '\r\n/spool/bin/' + name + '\r\n');
+    const installed = await command('ls -1 /spool/bin');
+    for (const name of new Set([...ports, ...extraPorts, ...serverPorts, 'tr'])) {
+      assert.ok(installed.includes(`\r\n${name}\r\n`), `Server image is missing ${name}`);
+    }
     await command('getconf OPEN_MAX', '\r\n7\r\n');
     await command("awk -F: '/root/ {print $1, NF}' /etc/passwd", '\r\nroot 7\r\n');
     await command("printf 'build link\\nlink install' | tsort", '\r\nbuild\r\nlink\r\ninstall\r\n');
@@ -277,27 +288,31 @@ try {
     await command('syslogd -h', '\r\nusage: syslogd\r\n');
     await command('halt', 'System halted', false);
   });
-  copyDosPair('cf-server.img', '286BSDCF-SPLIT.COM', '286NET.COM', '286NET.IMG');
-  buildImage('cf-boot', 'cf-lowmem.img', { vtSwap: 1, split: 1 });
-  await installWorkstation('cf-lowmem.img');
-  await buildBootDemos('cf-lowmem.img');
-  copyDosPair('cf-lowmem.img', '286ATVTCF-SPLIT.COM', '286DOS.COM', '286BSD.IMG');
-  buildImage('cf-partition', 'cf-dos-partition.img', { wide: 0 });
-  run(make, ['source-file', 'source-file-at', 'source-tree',
-    'SOURCE_FILE=' + join(images, '286SRC.NSK'), 'AT_SOURCE_FILE=' + join(images, 'AT286SRC.NSK'),
-    'TREE_FILE=' + join(images, '286TREE.NSK')]);
-  for (const name of sources) cpSync(name, join(staging, name), { recursive: true });
-  const checksums = readdirSync(images).sort().map((name) => {
-    const data = readFileSync(join(images, name));
-    return createHash('sha256').update(data).digest('hex') + '  build/' + name;
-  });
-  writeFileSync(join(staging, 'SHA256SUMS'), checksums.join('\n') + '\n');
-  const temporaryZip = join(staging, 'release.zip');
-  run('zip', ['-q', '-r', temporaryZip, 'build', 'SHA256SUMS', ...sources], staging);
-  run('zip', ['-T', temporaryZip]);
-  linkSync(temporaryZip, archive);
+  if (serverOutput) {
+    linkSync(join(images, 'cf-server.img'), output);
+  } else {
+    copyDosPair('cf-server.img', '286BSDCF-SPLIT.COM', '286NET.COM', '286NET.IMG');
+    buildImage('cf-boot', 'cf-lowmem.img', { vtSwap: 1, split: 1 });
+    await installWorkstation('cf-lowmem.img');
+    await buildBootDemos('cf-lowmem.img');
+    copyDosPair('cf-lowmem.img', '286ATVTCF-SPLIT.COM', '286DOS.COM', '286BSD.IMG');
+    buildImage('cf-partition', 'cf-dos-partition.img', { wide: 0 });
+    run(make, ['source-file', 'source-file-at', 'source-tree',
+      'SOURCE_FILE=' + join(images, '286SRC.NSK'), 'AT_SOURCE_FILE=' + join(images, 'AT286SRC.NSK'),
+      'TREE_FILE=' + join(images, '286TREE.NSK')]);
+    for (const name of sources) cpSync(name, join(staging, name), { recursive: true });
+    const checksums = readdirSync(images).sort().map((name) => {
+      const data = readFileSync(join(images, name));
+      return createHash('sha256').update(data).digest('hex') + '  build/' + name;
+    });
+    writeFileSync(join(staging, 'SHA256SUMS'), checksums.join('\n') + '\n');
+    const temporaryZip = join(staging, 'release.zip');
+    run('zip', ['-q', '-r', temporaryZip, 'build', 'SHA256SUMS', ...sources], staging);
+    run('zip', ['-T', temporaryZip]);
+    linkSync(temporaryZip, output);
+  }
   rmSync(staging, { recursive: true });
-  console.log(archive);
+  console.log(output);
 } catch (error) {
   console.error(`Release staging retained in ${staging}`);
   throw error;

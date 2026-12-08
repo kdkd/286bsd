@@ -143,8 +143,11 @@ run-cf:
 	    -drive "file=$(or $(DISK),build/cf-boot.img),if=ide,format=raw" -serial stdio
 
 .PHONY: run-server
-run-server:
+run-server: $(if $(DISK),,build/cf-server.img)
 	$(MAKE) run-cf CF_NET=1 DISK="$(or $(DISK),build/cf-server.img)" HTTP_PORT="$(or $(HTTP_PORT),8080)"
+
+build/cf-server.img: | build
+	MAKE="$(MAKE)" QEMU="$(QEMU)" $(NODE) tools/release.mjs --server "$@"
 
 build/286BSDCF.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-cf.inc | build
 	$(NASM) -DCF_ROOT=1 '-DSHELL_INCLUDE="shell-cf.inc"' -I src/ -I build/ -f bin -l build/kernel-cf.lst -o $@ $<

@@ -29,6 +29,33 @@ sectors and use free sectors beyond the spool groups when needed.
 Earlier source images still mount. The kernel enables
 swap automatically when the partition has the expected swap layout.
 
+## Boot and memory layout
+
+The kernel schedules four shells and eight workers in protected mode.
+The standalone DOS build gives shells 63 KiB. Workers use 4 KiB in that
+build, 6 KiB in the embedded AT CF build, and 7 KiB in disk-loaded builds.
+Each process has a private local descriptor table. The server provides four
+interactive terminals, one VGA/COM1 console and three Telnet sessions.
+Each session can run two children. At boot the loader probes BIOS extended
+memory and checks the A20 gate. With sufficient extended memory it moves
+process arenas and TCP buffers above 1 MiB. It can also run in conventional
+memory. `meminfo` reports the detected memory and arena placement. The
+physical address range ends at 16 MiB. The loader uses the documented
+286 instruction set.
+
+The build assembles the shell separately and packs it with its root file
+catalog into the COM or the CF template. When a console or Telnet session
+starts, the kernel loads the shell into its arena. The CF build fetches
+stock file contents from disk as needed. The disk-loaded shell stores
+common directory prefixes once in its catalog. The kernel unpacks the
+worker startup and libc archive into a shared store at boot. Each shell
+reads its copy of a small file into scratch space when it opens the file.
+The disk-loaded shell streams larger stock files through that same space.
+Native file descriptors also read stock files in bounded chunks. Stock
+files share sectors so small files consume only their own bytes.
+
+## DOS files and CF spool
+
 From the local console, run `mount_msdos` to mount the card's primary
 FAT16 partition read-only at `/dos`. The disk-loaded shell displays ASCII
 VFAT long names and accepts either case through the long name or 8.3

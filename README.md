@@ -1,51 +1,56 @@
-# 286BSD 5.11
+# 286BSD 5.12
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
 and starts the kernel. Reset the machine to return to DOS. The CF build can
 also boot directly from a primary ATA master.
 
-The kernel schedules four shells and eight workers in protected mode.
-The DOS build gives shells 63 KiB. Workers use 4 KiB on the DOS build,
-6 KiB on the embedded AT CF build, and 6.5 KiB on disk-loaded builds.
-Each process has a private local descriptor
-table. There are four interactive terminals, one
-VGA/COM1 console and three simultaneous Telnet sessions. Each session can
-run two children. At boot the loader probes BIOS extended memory and
-checks the A20 gate. With sufficient extended memory it moves process
-arenas and TCP buffers above 1 MiB. It can also run in conventional
-memory. `meminfo` reports the detected memory and arena placement. The
-physical address range ends at 16 MiB. The loader uses the documented
-286 instruction set and does not require LOADALL.
+## Quickstart
+
+Install GNU Make, NASM, Node.js, and QEMU. From a checkout or an extracted
+release archive, run this on the host.
+
+```sh
+make run-server
+```
+
+The first run from a checkout builds `build/cf-server.img` and installs the
+workstation and server tools. Later runs use the same writable disk. The
+release archive already contains the populated image.
+
+At the `at286%` prompt, try these commands.
+
+```sh
+uname -a
+ls -1 /spool/bin
+look CON
+zrun /spool/midnight.z3
+```
+
+Run `desk` in the QEMU VGA window to use the desktop. For a remote shell,
+run `telnet 127.0.0.1 2323` in another host terminal and log in as `guest`.
+In that session, run `export PATH=/spool/bin:$PATH` to find the installed
+tools by name. Set `PORT=2324` on the `make run-server` command to choose a
+different Telnet port.
+
+Use `make release` to build a ZIP with the server, workstation, DOS, and
+floppy images. See [the DOS CF guide](docs/dos-cf.md) for the real AT setup.
 
 ## Build and boot
 
 NASM and Node.js build the system image. GNU Make drives the build.
 QEMU and DOSBox-X run the demos, and mtools adds the loader to a FreeDOS
-floppy image.
+floppy image. See the [boot and memory layout](docs/cf-storage.md#boot-and-memory-layout)
+for process sizes and how the kernel loads files from CF.
 
-The build assembles the shell separately and packs it with its root file
-catalog into the COM. When a console or Telnet session starts, the kernel
-expands the packed image directly into that shell's arena. The CF build
-still fetches stock file contents from disk as needed. The disk-loaded
-shell stores common directory prefixes once in its catalog. The kernel unpacks
-the worker startup and libc archive into a shared store at boot. Each
-shell reads its copy of a small file into scratch space only when it opens
-it. The disk-loaded shell streams larger stock files through that same
-space. Native file descriptors also read stock files in bounded chunks.
-Stock files share sectors so small files consume only their own bytes.
-
-From an extracted release archive, boot the disk-loaded workstation or server.
+The workstation image from the archive boots with `run-cf`.
 
 ```sh
 make run-cf DISK=build/cf-boot.img
-make run-server
 ```
 
-`make run-server` boots `build/cf-server.img` and forwards Telnet to
-`127.0.0.1:2323` and HTTP to `127.0.0.1:8080`. Set `DISK` to boot a
-different server image. The commands below
-build and boot the smaller floppy demo.
+`make run-server` also forwards HTTP to `127.0.0.1:8080`. Set `DISK` to boot
+a different server image. Use these commands for the smaller floppy demo.
 
 ```sh
 make
@@ -55,9 +60,8 @@ telnet 127.0.0.1 2323
 ```
 
 The QEMU test boot image uses an ISA NE2000 at I/O port `0x300`. QEMU
-forwards the loopback port to guest `10.0.2.15:23`. Set `PORT=...` to
-change the host port. Remote accounts are `guest`, `games`, and
-`operator`, all passwordless. The console starts as `root`. Keep the
+forwards the loopback port to guest `10.0.2.15:23`. Remote accounts are
+`guest`, `games`, and `operator`, all passwordless. The console starts as `root`. Keep the
 Telnet demo on loopback or an isolated retro network.
 The disk-loaded image includes a README in each account's home directory
 and a small native C example in the guest home.
