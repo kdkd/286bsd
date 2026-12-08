@@ -6177,6 +6177,11 @@ async function checkZRunStack(serial) {
     0xc1, 0x0f, 0x80, 0, 0x80, 0, 0xc3, 0xb0,        // Equal large operands.
     0xc2, 0x1f, 0xff, 0xff, 0, 0xc3, 0xb0,           // Large -1 < small 0.
     0xc3, 0x8f, 16, 0xff, 0xff, 0xc3, 0xb0,          // Global 7 > large -1.
+    0xe8, 0x7f, 41, 0xe8, 0x7f, 8,                  // Leave 41 below two comparisons' operands.
+    0xc1, 0x6b, 7, 16, 0, 0xc3, 0xb0,               // Match the second operand and still pop the third.
+    0xe8, 0x7f, 7, 0xe8, 0x7f, 8,
+    0xc1, 0x6a, 7, 18, 0, 0, 0xc3, 0xb0,            // Match the fourth operand.
+    0xe6, 0xbf, 0, 0xbb,                            // Both comparisons leave 41 on top.
     0xcd, 0x4f, 17, 0xff, 0xff,                     // Store -1 in global 17.
     0xd4, 0x8f, 17, 0, 43, 0,                       // Add 43 and push 42.
     0xe6, 0xbf, 0, 0xbb, 0xba,
@@ -6185,12 +6190,19 @@ async function checkZRunStack(serial) {
   Buffer.of(0x43, 16).copy(truncated, entry);
   const missingOperand = Buffer.from(original);
   Buffer.of(0xc1, 0x7f, 7, 0xc3).copy(missingOperand, entry);
+  const operandGap = Buffer.from(original);
+  Buffer.of(0xc1, 0x5d, 7, 7, 8, 0xc3, 0xba).copy(operandGap, entry);
+  const excessOperands = Buffer.from(original);
+  Buffer.of(0xd4, 0x55, 1, 2, 3, 4, 16, 0xba).copy(excessOperands, entry);
+  const shortExtra = Buffer.from(original.subarray(0, entry + 4));
+  Buffer.of(0xc1, 0x57, 7, 7).copy(shortExtra, entry);
   const path = join(scratch, 'fixture.z3');
   for (const [name, contents] of [
     ['signals.z3', original], ['under.z3', underflow], ['over.z3', overflow],
     ['global.z3', invalid], ['local.z3', local], ['wrapped.z3', wrapped],
     ['compare.z3', comparisons], ['short-cmp.z3', truncated],
-    ['missing-op.z3', missingOperand],
+    ['missing-op.z3', missingOperand], ['operand-gap.z3', operandGap],
+    ['excess-op.z3', excessOperands], ['short-extra.z3', shortExtra],
   ]) {
     writeFileSync(path, contents);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
@@ -6206,9 +6218,10 @@ async function checkZRunStack(serial) {
       assert.equal(await command('cksum /spool/signals.z3', ' /spool/signals.z3'), checksum);
       await command('/spool/zrun /spool/wrapped.z3', '\r\n-32768\r\n');
       await command('echo $?', '\r\n0\r\n');
-      await command('/spool/zrun /spool/compare.z3', '\r\n42\r\n');
+      await command('/spool/zrun /spool/compare.z3', '\r\n41\r\n42\r\n');
       await command('echo $?', '\r\n0\r\n');
-      for (const name of ['under.z3', 'over.z3', 'global.z3', 'local.z3', 'short-cmp.z3', 'missing-op.z3']) {
+      for (const name of ['under.z3', 'over.z3', 'global.z3', 'local.z3', 'short-cmp.z3',
+        'missing-op.z3', 'operand-gap.z3', 'excess-op.z3', 'short-extra.z3']) {
         await command('/spool/zrun /spool/' + name, 'zrun: incomplete or invalid story data');
         await command('echo $?', '\r\n1\r\n');
       }
@@ -6216,7 +6229,7 @@ async function checkZRunStack(serial) {
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: zrun handles both encodings of two-operand arithmetic and branches, updates globals and stack operands, and leaves the story file intact.');
+  console.log('Passed: zrun handles both encodings of two-operand operations and all four equality operands, consumes stack operands, and rejects malformed encodings.');
 }
 
 async function checkNativeLook(serial) {

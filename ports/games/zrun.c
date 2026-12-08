@@ -86,7 +86,6 @@ static int branch(int condition)
     }
     if (read_error) return 1;
     if ((flags >> 7) != condition) return 0;
-    /* The entry cannot return to a caller. */
     if (offset == 0 || offset == 1) return 1;
     return jump_relative(offset);
 }
@@ -150,18 +149,10 @@ static int print_text(int allow_abbrev)
     }
 }
 
-static int print_at(int low, int high)
-{
-    int resume[2];
-
-    if (enter_at(low, high, resume)) return 1;
-    if (print_text(1)) return 1;
-    return lseek32(story, resume, SEEK_SET);
-}
-
 int main(int argc, char **argv)
 {
     unsigned char header[64];
+    int resume[2];
     int memory[GLOBAL_WORDS + EVAL_WORDS], opcode, kind, operand, high, types;
 
     if (argc != 2) {
@@ -176,7 +167,7 @@ int main(int argc, char **argv)
     abbreviations = (header[24] << 8) | header[25];
     operand = (header[12] << 8) | header[13];
     high = (header[14] << 8) | header[15];
-    if ((operand ^ 0x8000) >= (64 ^ 0x8000) &&
+    if ((header[12] || header[13] >= 64) &&
         (operand ^ 0x8000) <= (high ^ 0x8000) &&
         ((high - operand) ^ 0x8000) >= ((2 * GLOBAL_WORDS) ^ 0x8000) &&
         !seek_story(operand, 0, SEEK_SET)) {
@@ -209,21 +200,23 @@ int main(int argc, char **argv)
         }
         kind = opcode & 0x9f;
         if ((opcode & 0xe0) == 0xc0) kind = opcode & 31;
-        if ((kind > 0 && kind <= 3) || kind == 13 || (kind >= 20 && kind <= 22)) {
-            if (opcode >= 0xc0) {
-                types = read_byte();
-                if (types >= 192 || (types & 48) == 48 || (types & 15) != 15) break;
-            } else {
-                types = 0x5f;
-                if (opcode & 64) types = types + 64;
-                if (opcode & 32) types = types + 16;
-            }
+        if ((kind && kind <= 3) || kind == 13 || (kind >= 20 && kind <= 22)) {
+            types = opcode >= 0xc0 ? read_byte() : 0x5f + (opcode & 64) + ((opcode & 32) >> 1);
+            if (types >= 192 || (types & 48) == 48) break;
+            if ((types & 15) != 15 && (kind != 1 || (types & 12) == 12)) break;
             high = read_operand(types >> 6, memory);
             operand = read_operand((types >> 4) & 3, memory);
+            if (kind == 1) {
+                kind = high == operand;
+                types &= 15;
+                for (; types < 12; types = (types * 4 + 3) & 15)
+                    kind |= high == read_operand(types >> 2, memory);
+                if (read_error || branch(kind)) break;
+                continue;
+            }
             if (read_error) break;
             if (kind <= 3) {
-                if (kind == 1) kind = high == operand;
-                else if (kind == 2) kind = high < operand;
+                if (kind == 2) kind = high < operand;
                 else kind = high > operand;
                 if (branch(kind)) break;
                 continue;
@@ -258,7 +251,8 @@ int main(int argc, char **argv)
                     high = (operand >> 15) & 1;
                     operand = operand << 1;
                 }
-                if (print_at(operand, high)) break;
+                if (enter_at(operand, high, resume) || print_text(1) ||
+                    lseek32(story, resume, SEEK_SET)) break;
             }
             continue;
         }

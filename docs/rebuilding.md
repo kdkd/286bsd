@@ -654,6 +654,8 @@ from the CF card. Both packaged CF images install it.
 `midnight.z3` demonstration, including forward and backward branches
 on a zero test. The demonstration reads a packed address from a global,
 uses the evaluation stack, and runs word arithmetic and `store` in memory.
+The variable encoding of `je` can compare its first operand with up to
+three other operands.
 On a packaged image, run
 `/spool/bin/zrun /spool/midnight.z3`. The archive also includes
 `build/MIDNIGHT.Z3` for copying to a DOS disk.
@@ -661,3 +663,4 @@ On a packaged image, run
 [Z-machine branch encoding](https://www.inform-fiction.org/zmachine/standards/z1point1/sect04.html)
 [Z-machine globals and evaluation stack](https://www.inform-fiction.org/zmachine/standards/z1point1/sect06.html)
 [Z-machine instructions](https://inform-fiction.org/zmachine/standards/z1point1/sect15.html#print_char)
+[Z-machine equality branch](https://inform-fiction.org/zmachine/standards/z1point1/sect15.html#je)
