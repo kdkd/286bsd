@@ -5723,13 +5723,18 @@ async function checkNativeM4(serial) {
     '# greeting remains inside a comment',
     "ifdef(`OS', `(i286, shell)', `missing')",
     "ifdef(`unknown', `missing', `kept')",
+    "ifelse(`abc', `abc', `OS', `wrong')",
+    "ifelse(`abc', `def', `wrong', `x,y')",
+    "ifelse(`abc', `def', `wrong')dnl",
+    "ifelse(`', `', `empty equal')",
     "define(`OS', `AT')dnl",
     'greeting',
     "`inner `OS' stays quoted'",
-    "define(`tuple', ``$0'($#:$1/$2/$3/$9)')dnl",
+    "define(`tuple', ``$0'($#:$1/$2/$3/$4/$9)')dnl",
     'tuple',
     'tuple()',
     "tuple(`a,b', `(nested)', `third')",
+    "tuple(`a', `b', `c', `d')",
     "define(`money', `$$1/$x')dnl",
     "money(`7')",
     "define(`show', `[$1]')dnl",
@@ -5739,6 +5744,8 @@ async function checkNativeM4(serial) {
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'template.m4', source]);
   writeFileSync(source, "define(`loop', `loop')dnl\nloop\n");
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'loop.m4', source]);
+  writeFileSync(source, "define(`tuple', `$4')dnl\ntuple(a,b,c,d,e)\n");
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'arity.m4', source]);
   writeFileSync(source, "define(`repeat_text', `$1$1$1')dnl\nrepeat_text(`" + 'x'.repeat(100) + "')\n");
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'oversized.m4', source]);
   await withGuest(serial, async (_guest, expect, command) => {
@@ -5751,19 +5758,21 @@ async function checkNativeM4(serial) {
     await command('echo $?', '\r\n0\r\n');
     await command('/spool/m4 /spool/loop.m4', 'm4: input, expansion or output error');
     await command('echo $?', '\r\n1\r\n');
+    await command('/spool/m4 /spool/arity.m4', 'm4: input, expansion or output error');
+    await command('echo $?', '\r\n1\r\n');
     await command('/spool/m4 /spool/oversized.m4', 'm4: input, expansion or output error');
     await command('echo $?', '\r\n1\r\n');
   });
   const expected = "Welcome to 286BSD\ngreeting\n# greeting remains inside a comment\n" +
-    "(i286, shell)\nkept\nWelcome to AT\ninner `OS' stays quoted\n" +
-    'tuple(0:///)\ntuple(1:///)\ntuple(3:a,b/(nested)/third/)\n$7/$x\n[AT]\n';
+    "(i286, shell)\nkept\n286BSD\nx,y\nempty equal\nWelcome to AT\ninner `OS' stays quoted\n" +
+    'tuple(0:////)\ntuple(1:////)\ntuple(3:a,b/(nested)/third//)\ntuple(4:a/b/c/d/)\n$7/$x\n[AT]\n';
   for (const name of ['m4-output', 'm4-pipe']) {
     const output = join(scratch, name);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, name, output]);
     assert.equal(readFileSync(output, 'utf8'), expected);
   }
   writeFileSync(disk, clean);
-  console.log('Passed: native m4 expands positional arguments from a file and pipe, preserves quotes and comments, and bounds expansion.');
+  console.log('Passed: native m4 compares text, expands up to four positional arguments from files and pipes, and rejects excessive expansion.');
 }
 
 async function checkNativeInstall(serial) {

@@ -1,3 +1,4 @@
+#include <ctype.h>
 #include <fcntl.h>
 #include <string.h>
 #include <unistd.h>
@@ -52,7 +53,7 @@ static int emit(char *area, int c)
 
 static int letter(int c)
 {
-    return c == '_' || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+    return c == '_' || isalpha(c);
 }
 
 /* Each record contains a NUL-terminated name and replacement. */
@@ -107,7 +108,7 @@ static int collect(char *area, char *args, int *offset)
 
     for (;;) {
         offset[count] = at;
-        do { c = take(area); } while (c == ' ' || c == 9 || c == 10 || c == 13);
+        do { c = take(area); } while (isspace(c));
         while (c > 0) {
             if (c == 96) {
                 at = quote(area, args, at);
@@ -115,7 +116,7 @@ static int collect(char *area, char *args, int *offset)
             } else if (!depth && (c == ',' || c == ')')) {
                 args[at++] = 0;
                 if (c == ')') return count;
-                if (++count == 4 || at == ARGS) return -1;
+                if (++count == 5 || at == ARGS) return -1;
                 break;
             } else {
                 if (c == '(') depth++;
@@ -175,7 +176,7 @@ static int line(char *area, int keep)
 static int word(char *area, int c)
 {
     char args[ARGS];
-    int offset[4], at, i = 0, kind = 0, n = 0;
+    int offset[5], at, i = 0, kind = 0, n = 0;
 
     offset[0] = 0;
 
@@ -183,17 +184,20 @@ static int word(char *area, int c)
         if (i == NAME_BYTES - 1) return -1;
         args[i++] = c;
         c = take(area);
-    } while (letter(c) || (c >= '0' && c <= '9'));
+    } while (c == '_' || isalnum(c));
     args[i] = 0;
     at = lookup(area, args);
     if (at < 0) {
         if (!strcmp(args, "dnl")) kind = 1;
-        if (c == '(' && !strcmp(args, "define")) kind = 2;
-        if (c == '(' && !strcmp(args, "ifdef")) kind = 3;
-    }
-    if (at < 0 && !kind) {
-        for (n = 0; n < i; n++) if (emit(area, args[n])) return -1;
-        return push(area, c);
+        else if (c == '(') {
+            if (!strcmp(args, "define")) kind = 2;
+            else if (!strcmp(args, "ifdef")) kind = 3;
+            else if (!strcmp(args, "ifelse")) kind = 4;
+        }
+        if (!kind) {
+            for (n = 0; n < i; n++) if (emit(area, args[n])) return -1;
+            return push(area, c);
+        }
     }
     if (c == '(') {
         n = collect(area, args, offset);
@@ -203,7 +207,8 @@ static int word(char *area, int c)
     if (at >= 0) return expand(area, &area[at + i + 1], args, offset, n);
     if (kind == 1) return line(area, 0);
     if (kind == 2) return define(area, &args[NAME_BYTES], n > 1 ? &args[offset[2]] : "");
-    i = lookup(area, &args[NAME_BYTES]) >= 0 ? 2 : 3;
+    if (kind == 3) i = lookup(area, &args[NAME_BYTES]) >= 0 ? 2 : 3;
+    else i = n > 1 && !strcmp(&args[NAME_BYTES], &args[offset[2]]) ? 3 : 4;
     if (i <= n) return replay(area, &args[offset[i]]);
     return 0;
 }

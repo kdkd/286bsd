@@ -16,10 +16,12 @@ DESCRIPTION
 
     define(name, value) assigns replacement text to a name.
     ifdef(name, yes, no) selects text based on a user definition.
+    ifelse(left, right, equal, different) compares two text arguments.
+    The fourth argument is optional.
     dnl skips input through the next newline. An expanded name or
     selected branch is scanned again before it is printed.
 
-    In replacement text, $0 is the macro name, $1 through $3 select
+    In replacement text, $0 is the macro name, $1 through $4 select
     arguments, and $# counts them. A missing argument expands to
     an empty string. A bare macro has zero arguments. Empty parentheses
     supply one empty argument.
@@ -31,10 +33,10 @@ EXAMPLE
     pair(`DOS', `286BSD')
 
 LIMITS
-    Quote names, replacement text, and branches in calls to define and
-    ifdef. Arguments are collected as text. Substituted text is expanded
-    when the replacement is scanned again.
-    Names are at most 31 bytes. A call can supply up to three arguments
+    Quote names, replacement text, and branches in calls to define,
+    ifdef, and ifelse. Arguments are collected as text. Substituted
+    text is expanded when the replacement is scanned again.
+    Names are at most 31 bytes. A call can supply up to four arguments
     using 120 bytes in total. Definitions use a 320-byte table.
 
 SEE ALSO
