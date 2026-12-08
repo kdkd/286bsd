@@ -1,6 +1,13 @@
+%ifdef CF_COMMAND_OVERLAYS
+%define DF_TMP 1
+%define DF_HOME 2
+%define DF_SPOOL 4
+%endif
+
 cmd_df:
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(df_options)], 0
+    mov byte [U(df_selection)], DF_TMP | DF_HOME | DF_SPOOL
 .options:
     call skip_spaces
     cmp byte [si], 0
@@ -30,12 +37,42 @@ cmd_df:
     jnz .usage
     mov si, dx
     call resolve_path
-    jc .usage
+    jc file_error
     mov di, U(fat_root_path)
     call same
-    jne .usage
+    je .dos
+    push si
+    call file_kind
+    pop si
+    jc file_error
+    mov di, U(fat_root_path)
+    call df_contains_path
+    jnc .dos
+    mov di, U(spool_root_path)
+    call df_contains_path
+    mov al, DF_SPOOL
+    jnc .select
+    mov di, U(tmp_dir)
+    call df_contains_path
+    mov al, DF_TMP
+    jnc .select
+    push si
+    call identity
+    mov di, [di+2]
+    pop si
+    call df_contains_path
+    mov al, DF_HOME
+    jc .unavailable
+.select:
+    mov [U(df_selection)], al
+    jmp df_blocks
+.dos:
     mov cl, [U(df_options)]
     jmp df_dos
+.unavailable:
+    say df_no_statistics
+    mov ax, 1
+    ret
 .usage:
     say df_usage
     mov ax, 2
@@ -85,6 +122,18 @@ count_slots:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
+; Test the directory itself and then its children, leaving SI intact.
+df_contains_path:
+    call same
+    je .exact
+    push si
+    call match_child
+    pop si
+    ret
+.exact:
+    clc
+    ret
+
 df_blocks:
     say df_filesystem_label
     test byte [U(df_options)], DF_KILOBYTES
@@ -100,14 +149,22 @@ df_blocks:
     say df_inode_labels
 .header_end:
     say newline
+    test byte [U(df_selection)], DF_TMP
+    jz .home
     mov si, U(df_tmp)
     mov di, U(tmp_files)
     mov cx, SHARED_COUNT
     call .ram
+.home:
+    test byte [U(df_selection)], DF_HOME
+    jz .spool
     mov si, U(df_home)
     mov di, U(files)
     mov cx, FILE_COUNT
     call .ram
+.spool:
+    test byte [U(df_selection)], DF_SPOOL
+    jz ok
     mov bx, DISKCTL_SPOOL_COUNTS
     sys SYS_DISKCTL
     test ax, ax
@@ -213,8 +270,10 @@ df_kilobyte_label db "1K-blocks",0
 df_block_labels db "     Used    Avail Capacity",0
 df_inode_labels db "    iused    ifree %iused",0
 df_spool db "/spool                ",0
-df_usage db "usage: df [-ik] [/dos]",13,10,0
+df_usage db "usage: df [-ik] [PATH]",13,10,0
+df_no_statistics db "df: no allocation statistics for this path",13,10,0
 df_options db 0
+df_selection db 0
 df_iused dw 0
 df_ifree dw 0
 %endif

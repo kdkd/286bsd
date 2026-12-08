@@ -138,6 +138,10 @@ async function checkFatDf(command, dos, fatStart) {
   assert.ok(inodes, blocks);
   assert.deepEqual(inodes.slice(1).map(Number),
     [clusters, used, free].map(count => Math.floor(count * sectorsPerCluster / 2)).concat(capacity));
+  const byFile = await command('df -ki /dos/BIG.BIN', '1K-blocks');
+  assert.ok(byFile.includes(inodes[0]), byFile);
+  await command('df /dos/ABSENT', 'No such file');
+  await command('echo $?', '\r\n1\r\n');
   console.log('Passed: df on /dos counts actual FAT16 allocation in 512-byte and 1 KiB blocks.');
 }
 

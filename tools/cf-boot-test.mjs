@@ -76,6 +76,21 @@ async function checkDfInodes(serial) {
     await command('touch /spool/df-entry/file', prompt);
     const after = row(await command('df -ik', prompt));
     assert.deepEqual(after.slice(4, 6), [before[4] + 2, before[5] - 2]);
+    await command('cd /spool/df-entry', prompt);
+    const byFile = await command('df -ik file', prompt);
+    assert.deepEqual(row(byFile), after);
+    assert.doesNotMatch(byFile, /\r\n(?:\/tmp|session home) /);
+    const temporary = await command('df /tmp', prompt);
+    assert.match(temporary, /\r\n\/tmp +12 /);
+    assert.doesNotMatch(temporary, /\r\n(?:\/spool|session home) /);
+    const home = await command('df -k /root', prompt);
+    assert.match(home, /\r\nsession home +\d+ /);
+    assert.doesNotMatch(home, /\r\n(?:\/tmp|\/spool) /);
+    await command('df /spool/df-entry/absent', 'No such file');
+    await command('echo $?', '\r\n1\r\n');
+    await command('df /etc/passwd', 'no allocation statistics for this path');
+    await command('echo $?', '\r\n1\r\n');
+    await command('cd /root', prompt);
     await command('rm /spool/df-entry/file', prompt);
     await command('rmdir /spool/df-entry', prompt);
     assert.deepEqual(row(await command('df -i', prompt)), before);
@@ -83,7 +98,7 @@ async function checkDfInodes(serial) {
     await command('echo $?', '\r\n2\r\n');
   });
   writeFileSync(disk, clean);
-  console.log('Passed: df -i reports used and free slots in both block units and tracks filesystem changes.');
+  console.log('Passed: df -i tracks used and free slots in both block units, with selection by file or directory.');
 }
 
 async function checkSpoolMtime(serial) {

@@ -4,7 +4,7 @@ NAME
     df - display free filesystem space
 
 SYNOPSIS
-    df [-ik] [/dos]
+    df [-ik] [path]
 
 DESCRIPTION
     With no arguments, df displays used and free file slots for /tmp,
@@ -17,7 +17,11 @@ DESCRIPTION
     With -i alone, the block counts use 512-byte units. Combine -i
     and -k to show slots alongside 1 KiB blocks.
 
-    Give /dos to report allocated and available data blocks on the
+    Give a file or directory to display only the volume containing it.
+    Relative paths start in the current directory. Use /tmp, /spool,
+    or the current user's home directory to select their allocation.
+
+    Give /dos or a DOS pathname to report data blocks on the
     mounted DOS volume. Metadata blocks do not count toward this space.
     The default unit is 512 bytes. Use -k for whole 1 KiB blocks.
     With -i, FAT16 inode columns show dashes.
