@@ -427,10 +427,11 @@ try {
       await command('mount', 'msdosfs on /dos (read-only)');
       await command(list + ' /', '\r\ndos\r\n');
       if (split) {
+        await command('date 2503010000.00', '2025-03-01 00:00:');
         await command('ls -l /dos', '70000 Feb  3 04:05 BIG.BIN');
         await command('ls -l /dos/BIG.BIN', '70000 Feb  3 04:05 /dos/BIG.BIN');
         await command('ls -lh /dos/BIG.BIN', '68K Feb  3 04:05 /dos/BIG.BIN');
-        await command('ls -ld /dos/DOCS', 'Jan  2 12:34 /dos/DOCS');
+        await command('ls -ld /dos/DOCS', 'Jan  2  2024 /dos/DOCS');
         await command('ls -lT /dos/BIG.BIN', '70000 Feb  3 04:05:28 2025 /dos/BIG.BIN');
         await command('ls -Tld /dos/DOCS', 'Jan  2 12:34:46 2024 /dos/DOCS');
         await command('touch -r /dos/BIG.BIN /spool/dos-stamp', 'at286% ');

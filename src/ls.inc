@@ -13,6 +13,7 @@
 %define LS_DEPTH_LIMIT 16
 %define LS_DIR_SUFFIX 32
 %define LS_ACROSS 64
+%define LS_RECENT_DAYS 182
 %define LSE_LOW 2
 %define LSE_HIGH 4
 %define LSE_KIND 6
@@ -153,6 +154,9 @@ cmd_ls:
     call skip_spaces
     jmp .operand
 .path:
+%ifdef CF_COMMAND_OVERLAYS
+    call ls_clock_snapshot
+%endif
     call skip_spaces
     cmp byte [si], 0
     je ls_single
@@ -908,6 +912,15 @@ ls_print_mtime:
 .day:
     call print_number
     call print_space
+%ifdef CF_COMMAND_OVERLAYS
+    test byte [U(ls_extended_flags)], LS_FULL_TIME
+    jnz .time
+    call ls_recent_time
+    jnc .time
+    call print_space
+    jmp .year
+.time:
+%endif
     mov ax, [U(ls_time)]
     shr ax, 11
     call ls_two_digits
@@ -926,6 +939,7 @@ ls_print_mtime:
     shl ax, 1
     call ls_two_digits
     call print_space
+.year:
     mov ax, [U(ls_date)]
     shr ax, 9
     add ax, 1980
@@ -934,6 +948,119 @@ ls_print_mtime:
     jmp print_space
 .done:
     ret
+
+%ifdef CF_COMMAND_OVERLAYS
+; Sample the clock once per long listing. The packed time orders times
+; within a day, and the day number handles different month lengths.
+ls_clock_snapshot:
+    test byte [U(ls_flags)], LS_LONG
+    jz .done
+    test byte [U(ls_extended_flags)], LS_FULL_TIME
+    jnz .done
+    mov word [U(ls_today)], -1
+    push si
+    mov dx, U(ls_rtc)
+    rtc_read_retry SYS_RTCGET
+    pop si
+    test ax, ax
+    jnz .done
+    mov al, [U(ls_rtc)+6]
+    sub al, 80
+    shl ax, 9
+    xor bx, bx
+    mov bl, [U(ls_rtc)+4]
+    shl bx, 5
+    or ax, bx
+    or al, [U(ls_rtc)+3]
+    call ls_day_number
+    mov [U(ls_today)], ax
+    mov ax, [U(ls_rtc)+1]
+    xor bx, bx
+    mov bl, al
+    shl bx, 5
+    mov al, ah
+    xor ah, ah
+    shl ax, 11
+    or bx, ax
+    mov al, [U(ls_rtc)]
+    shr al, 1
+    or bl, al
+    mov [U(ls_now_time)], bx
+.done:
+    ret
+
+; AX contains a FAT date with a valid month. Return days since 1980-01-01.
+ls_day_number:
+    mov dx, ax
+    and dx, 31
+    dec dx
+    mov bx, ax
+    shr bx, 5
+    and bx, 15
+    shr ax, 9
+    imul cx, ax, 365
+    add dx, cx
+    mov cx, ax
+    add cx, 3
+    shr cx, 2
+    add dx, cx
+    cmp ax, 2100-1980
+    jbe .month
+    dec dx
+.month:
+    shl bx, 1
+    add dx, [U(ls_month_starts)-2+bx]
+    cmp bx, 6
+    jb .day
+    cmp ax, 2100-1980
+    je .day
+    test al, 3
+    jnz .day
+    inc dx
+.day:
+    mov ax, dx
+    ret
+
+; Files strictly within 182 days of the RTC use the hour and minute.
+ls_recent_time:
+    cmp word [U(ls_today)], -1
+    je .recent
+    mov ax, [U(ls_date)]
+    call ls_day_number
+    mov bx, [U(ls_today)]
+    cmp ax, bx
+    jae .future
+    sub bx, ax
+    cmp bx, LS_RECENT_DAYS
+    ja .year
+    jb .recent
+    mov ax, [U(ls_time)]
+    cmp ax, [U(ls_now_time)]
+    ja .recent
+    jmp .year
+.future:
+    sub ax, bx
+    cmp ax, LS_RECENT_DAYS
+    ja .year
+    jb .recent
+    mov ax, [U(ls_time)]
+    cmp ax, [U(ls_now_time)]
+    jb .recent
+    jne .year
+    test byte [U(ls_rtc)], 1
+    jnz .recent
+.year:
+    stc
+    ret
+.recent:
+    clc
+    ret
+
+ls_month_starts dw 0,31,59,90,120,151,181,212,243,273,304,334
+ls_rtc times 7 db 0
+ls_today dw 0
+ls_now_time dw 0
+%endif
 
 ls_two_digits:
     aam

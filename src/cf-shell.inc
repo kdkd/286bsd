@@ -87,7 +87,7 @@ cf_shell_magic_end:
 %if shell_assembler_overlay_lba != CF_SHELL_AS_LBA || shell_assembler_overlay_lba+shell_assembler_overlay_sectors > CF_SHELL_AS_END
     %error Invalid assembler overlay extent
 %endif
-%if shell_pager_overlay_lba != CF_SHELL_PAGER_LBA || shell_pager_overlay_lba < CF_MOVE_LBA+3 || shell_pager_overlay_lba+shell_pager_overlay_sectors > CF_ROOT_LBA
+%if shell_pager_overlay_lba != CF_SHELL_PAGER_LBA || shell_pager_overlay_lba+shell_pager_overlay_sectors > CF_SHELL_FILES_LBA
     %error Invalid pager overlay extent
 %endif
 %if shell_files_overlay_lba != CF_SHELL_FILES_LBA || shell_files_overlay_lba+shell_files_overlay_sectors > CF_SHELL_BUILD_LBA

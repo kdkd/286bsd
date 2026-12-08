@@ -198,7 +198,7 @@ async function checkSpoolMtime(serial) {
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'incremental.mk', manifest]);
   await withGuest(timed, async (_guest, expect, command) => {
     await expect(prompt);
-    await command('ls -l /spool/mtime-host', 'Jul  1 01:02 /spool/mtime-host');
+    await command('ls -l /spool/mtime-host', 'Jul  1  1998 /spool/mtime-host');
     await command('ls -lT /spool/mtime-host', 'Jul  1 01:02:04 1998 /spool/mtime-host');
     await command('write /spool/mtime first', prompt);
     await command('ls -l /spool/mtime', earliest + ' /spool/mtime');
@@ -321,7 +321,7 @@ async function checkSpoolMtime(serial) {
     const missing = await command('make -f /spool/incremental.mk /spool/inc-many', 'missing or invalid build rule');
     assert.doesNotMatch(missing, /cc: wrote/);
   });
-  await withGuest(serial, async (_guest, expect, command) => {
+  await withGuest(timed, async (_guest, expect, command) => {
     await expect(prompt);
     await command('ls -l /spool/mtime-moved', overwritten + ' /spool/mtime-moved');
     await command('ls -ldT /spool/touch-dir', 'Dec 31 23:59:00 1999 /spool/touch-dir');
@@ -1432,6 +1432,33 @@ async function checkLsHumanSizes(serial) {
   });
   writeFileSync(disk, clean);
   console.log('Passed: ls -lh rounds CF sizes across byte and decimal boundaries.');
+}
+
+async function checkLsTimestampAge(serial) {
+  const clean = readFileSync(disk);
+  const timed = [...serial, '-rtc', 'base=2024-07-07T12:00:00,clock=vm'];
+  const cases = [
+    ['past', '202401071020', 'Jan  7  2024'],
+    ['recent-past', '202401071320', 'Jan  7 13:20'],
+    ['recent-future', '202501051020', 'Jan  5 10:20'],
+    ['future', '202501051320', 'Jan  5  2025'],
+    ['far-future', '210712312359.58', 'Dec 31  2107'],
+  ];
+  try {
+    await withGuest(timed, async (_guest, expect, command) => {
+      await expect(prompt);
+      for (const [name, stamp, expected] of cases) {
+        await command(`touch -t ${stamp} /spool/${name}`, prompt);
+        await command(`ls -l /spool/${name}`, `${expected} /spool/${name}`);
+      }
+      await command('ls -lT /spool/past', 'Jan  7 10:20:00 2024 /spool/past');
+      await command('date 8001010000.00', '1980-01-01 00:00:');
+      await command('ls -l /spool/far-future', 'Dec 31  2107 /spool/far-future');
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: ls shows the year outside its 182-day window and preserves full timestamps with -T.');
 }
 
 async function checkFindDepth(command) {
@@ -6751,6 +6778,7 @@ try {
     await checkWhoStamp(serial);
     await checkLastStamps(serial);
     await checkLsHumanSizes(serial);
+    await checkLsTimestampAge(serial);
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
       await checkFindDepth(command);

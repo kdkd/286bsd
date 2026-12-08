@@ -52,6 +52,7 @@ export const logPayloadBytes = define('LOG_COUNT') * define('LOG_RECORD_BYTES');
 export const moveLba = define('CF_MOVE_LBA');
 const pagerLba = define('CF_SHELL_PAGER_LBA');
 const filesOverlayLba = define('CF_SHELL_FILES_LBA');
+const pagerLimits = new Map([[883, rootLba], [pagerLba, filesOverlayLba]]);
 const filesLimits = new Map([[113, bootLba], [filesOverlayLba, shellBuildLba]]);
 export const moveMagic = Buffer.from('286BSD-MOVE-v1\0');
 export const moveChecksumOffset = 16;
@@ -85,13 +86,13 @@ if ((groupFiles + 1) * recordBytes !== sectorBytes ||
     mtimeOffset + 4 * groupFiles > recordBytes ||
     moveLba < logLbaB + 1 + Math.ceil(logPayloadBytes / sectorBytes) ||
     moveLba + 3 > rootLba ||
-    pagerLba < moveLba + 3 || pagerLba >= rootLba ||
     netEditorLba < bootLba + 1 + bootMax || netEditorLba >= shellExtraLba ||
     shellExtraLba < bootLba + 1 + bootMax || shellExtraLba >= shellLba ||
     languageLba < rootSourceLba || languageLba >= assemblerLba ||
     assemblerLba < rootSourceLba || assemblerLba >= assemblerLimit || assemblerLimit >= spoolLba ||
     libraryLba < bootLba + 1 + bootMax || libraryLba >= shellLba ||
-    filesOverlayLba < rootSourceLba || filesOverlayLba >= shellBuildLba || shellBuildLba >= languageLba ||
+    pagerLba < rootSourceLba || pagerLba >= filesOverlayLba ||
+    filesOverlayLba >= shellBuildLba || shellBuildLba >= languageLba ||
     spoolLba + groupSectors > legacySectors ||
     spoolLba + groupCount * groupSectors > volumeSectors ||
     sourceVolumeSectors <= volumeSectors || sourceVolumeSectors >= wideVolumeSectors ||
@@ -181,7 +182,7 @@ export function shellBinary(image) {
     const separateAssembler = languageLimit !== undefined && assemblerExtra === languageLimit;
     const pager = values.get('shell_pager_lba');
     if (pager !== undefined || values.has('shell_pager_overlay_disk') || values.has('shell_pager_overlay_size')) {
-      if (pager !== pagerLba || !separateAssembler) {
+      if (!pagerLimits.has(pager) || !separateAssembler) {
         throw new Error('Invalid pager overlay location');
       }
       labels.push('shell_pager_overlay');
@@ -253,7 +254,7 @@ export function shellBinary(image) {
         }
       } else if (label === 'shell_pager_overlay') {
         lba = pager;
-        if (lba + count > rootLba) throw new Error('Invalid pager overlay extent');
+        if (lba + count > pagerLimits.get(lba)) throw new Error('Invalid pager overlay extent');
       } else if (label === 'shell_files_overlay') {
         lba = files;
         if (lba + count > filesLimits.get(lba)) throw new Error('Invalid file command overlay extent');

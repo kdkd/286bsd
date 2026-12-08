@@ -1,4 +1,4 @@
-%define BSD_RELEASE "5.20"
+%define BSD_RELEASE "5.21"
 %define BSD_MACHINE "i286"
 
 %define SYS_WRITE  0
@@ -35,6 +35,7 @@
     %include "cf-boot-defs.inc"
     %define CF_SHELL_NET_EDIT_LBA 254
     %define CF_SHELL_EXTRA_LBA 608
+    %define CF_SHELL_PAGER_LBA 1440
     %define CF_SHELL_FILES_LBA 1456
     %define CF_SHELL_BUILD_LBA 1472
     %define CF_SHELL_LANGUAGE_LBA 1484
@@ -50,7 +51,6 @@
     %define CF_LOG_LBA_A 837
     %define CF_LOG_LBA_B 877
     %define CF_MOVE_LBA 880
-    %define CF_SHELL_PAGER_LBA 883
     %define CF_ROOT_LBA 896
     %define CF_ROOT_SOURCE_LBA 1008
     %define CF_SHELL_AS_LBA 1508
