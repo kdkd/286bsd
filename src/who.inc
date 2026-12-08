@@ -61,6 +61,7 @@ cmd_who:
     mov dx, di
     call who_print_terminal
     call who_print_stamp
+    say newline
 .next:
     pop di
     test di, di
@@ -77,7 +78,7 @@ cmd_who:
 
 who_usage db "usage: who [-Hm] [am i]",13,10,0
 who_header db "USER",9,"TTY",9,"LOGIN (UTC)",13,10,0
-who_since db "s after boot",13,10,0
+who_since db "s after boot",0
 who_date dw 0
 who_time dw 0
 who_uptime dw 0
@@ -124,9 +125,7 @@ who_print_stamp:
     mov ax, [U(who_time)]
     shr ax, 5
     and ax, 63
-    call who_pair
-    mov si, U(newline)
-    jmp print
+    jmp who_pair
 .uptime:
     mov ax, [U(who_uptime)]
     call print_number
@@ -178,7 +177,8 @@ cmd_last:
     mov dx, [U(last_record)+2]
     call who_print_terminal
     mov ax, [U(last_record)+4]
-    call print_number
+    mov si, U(last_record)+LOGIN_HISTORY_BYTES
+    call last_print_stamp
     say last_separator
     pop ax
     mov si, U(last_online)
@@ -188,7 +188,8 @@ cmd_last:
     cmp ax, LOGIN_HISTORY_REBOOTED
     je .finish
     mov ax, [U(last_record)+6]
-    call print_number
+    mov si, U(last_record)+LOGIN_HISTORY_BYTES+4
+    call last_print_stamp
     mov si, U(newline)
 .finish:
     call print
@@ -202,9 +203,17 @@ cmd_last:
     mov ax, 1
     ret
 
+last_print_stamp:
+    mov [U(who_uptime)], ax
+    lodsw
+    mov [U(who_date)], ax
+    lodsw
+    mov [U(who_time)], ax
+    jmp who_print_stamp
+
 last_usage db "usage: last [-n NUMBER]",13,10,0
-last_header db "USER    TTY     LOGIN - LOGOUT (seconds since boot)",13,10,0
+last_header db "USER",9,"TTY",9,"LOGIN - LOGOUT (UTC)",13,10,0
 last_separator db " - ",0
 last_online db "still logged in",13,10,0
 last_previous_boot db "previous boot",13,10,0
-last_record times LOGIN_HISTORY_BYTES db 0
+last_record times LOGIN_HISTORY_BYTES+LOGIN_STAMP_BYTES db 0

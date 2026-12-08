@@ -10,10 +10,12 @@
 %define LOG_LOGIN_USED 30
 %define LOG_LOGIN_DATA_SUM 32
 %define LOG_LOGIN_HEADER_SUM 34
+%define LOG_STAMPS_SUM 36
 %define LOG_LOGIN_PRESENT 0x4c48
 %define LOG_LOGIN_BYTES (LOGIN_HISTORY_COUNT*LOGIN_HISTORY_BYTES)
+%define LOG_STAMP_BYTES (LOGIN_HISTORY_COUNT*LOGIN_STAMP_BYTES)
 
-%if LOG_BYTES+LOG_LOGIN_BYTES > LOG_DISK_SECTORS*512
+%if LOG_BYTES+LOG_LOGIN_BYTES+LOG_STAMP_BYTES > LOG_DISK_SECTORS*512
     %error Login history exceeds the log snapshot payload
 %endif
 
@@ -208,6 +210,18 @@ disk_login_validate:
     add di, LOGIN_HISTORY_BYTES
     loop .record
 .done:
+    ; Older banks leave both the stamp payload and its checksum zero.
+    ; A bad stamp checksum preserves the validated seconds-since-boot records.
+    mov si, LOG_BYTES+LOG_LOGIN_BYTES
+    mov cx, LOG_STAMP_BYTES
+    call disk_checksum_at
+    cmp ax, [swap_sector+LOG_STAMPS_SUM]
+    je .return
+    xor ax, ax
+    mov di, si
+    shr cx, 1
+    rep stosw
+.return:
     ret
 .absent:
     mov word [swap_sector+LOG_LOGIN_TAG], 0
@@ -240,7 +254,7 @@ disk_login_restore:
     mov ds, ax
     mov si, LOG_BYTES
     mov di, LOGIN_HISTORY_OFFSET
-    mov cx, LOG_LOGIN_BYTES/2
+    mov cx, (LOG_LOGIN_BYTES+LOG_STAMP_BYTES)/2
     rep movsw
     pop ds
     pop es
@@ -268,7 +282,7 @@ disk_log_sync:
     xor di, di
     rep movsw
     pop ds
-    imul cx, [login_used], LOGIN_HISTORY_BYTES/2
+    mov cx, (LOG_LOGIN_BYTES+LOG_STAMP_BYTES)/2
     push ds
     push ss
     pop ds
@@ -280,6 +294,10 @@ disk_log_sync:
     mov cx, LOG_LOGIN_BYTES
     call disk_checksum_at
     mov [disk_login_sum], ax
+    add si, LOG_LOGIN_BYTES
+    mov cx, LOG_STAMP_BYTES
+    call disk_checksum_at
+    mov [disk_stamp_sum], ax
     mov cx, LOG_BYTES
     call disk_checksum
 
@@ -336,6 +354,8 @@ disk_log_sync:
     mov cx, LOG_LOGIN_HEADER_SUM-LOG_LOGIN_TAG
     call disk_checksum_at
     mov [swap_sector+LOG_LOGIN_HEADER_SUM], ax
+    mov ax, [disk_stamp_sum]
+    mov [swap_sector+LOG_STAMPS_SUM], ax
     mov dx, [disk_log_lbas+bx]
     mov si, swap_sector
     mov cx, 1
@@ -373,4 +393,5 @@ disk_log_dirty resb 1
 disk_login_valid resb 1
 disk_login_generation resw 1
 disk_login_sum resw 1
+disk_stamp_sum resw 1
 %endmacro

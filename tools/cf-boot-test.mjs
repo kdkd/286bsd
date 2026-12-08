@@ -73,13 +73,48 @@ async function checkWhoStamp(serial) {
     await command('echo $?', '\r\n0\r\n');
     await command('w -h unknown', 'usage: w [-h] [USER]');
     await command('echo $?', '\r\n1\r\n');
-    await command('last -n 1', 'root\tttyv0\t0 - still logged in');
+    await command('last -n 1', 'root\tttyv0\t2024-02-29 12:34 - still logged in');
     const empty = await command('last -n 0', 'LOGIN - LOGOUT');
     assert.doesNotMatch(empty, /\ttty/);
     await command('last -n 65536', 'usage: last [-n NUMBER]');
     await command('echo $?', '\r\n1\r\n');
   });
   console.log('Passed: who displays the saved UTC login time after the console changes the RTC.');
+}
+
+async function checkLastStamps(serial) {
+  const clean = readFileSync(disk);
+  const first = [...serial, '-rtc', 'base=2024-02-29T12:34:00,clock=vm'];
+  const second = [...serial, '-rtc', 'base=2025-01-02T03:04:00,clock=vm'];
+  try {
+    await withGuest(first, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('date 2403010102.00', '2024-03-01 01:02:');
+      await command('last', 'root\tttyv0\t2024-02-29 12:34 - still logged in');
+      await command('sync', prompt);
+      await command('echo $?', '\r\n0\r\n');
+    });
+    await withGuest(second, async (_guest, expect, command) => {
+      await expect(prompt);
+      const both = await command('last', 'root\tttyv0\t2024-02-29 12:34 - previous boot');
+      assert.match(both, /root\tttyv0\t2025-01-02 03:04 - still logged in/);
+    });
+
+    const damaged = readFileSync(disk);
+    const start = damaged.readUInt32LE(454);
+    const firstBank = (start + logLbaA) * sectorBytes;
+    assert.equal(damaged.readUInt16LE(firstBank + 16), 1);
+    const historyStamps = sectorBytes + logPayloadBytes + 12 * 8;
+    damaged[firstBank + historyStamps] ^= 1;
+    writeFileSync(disk, damaged);
+    await withGuest(second, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('last', 'root\tttyv0\t0s after boot - previous boot');
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: last preserves UTC login times across clock changes and reboot, with a fallback for damaged timestamp data.');
 }
 
 async function checkDfInodes(serial) {
@@ -6302,6 +6337,7 @@ try {
     await checkSpoolMtime(serial);
     await checkDfInodes(serial);
     await checkWhoStamp(serial);
+    await checkLastStamps(serial);
     await checkLsHumanSizes(serial);
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
@@ -6384,7 +6420,8 @@ try {
     });
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
-      await command('last', 'root\tttyv0\t0 - previous boot');
+      const history = await command('last', 'previous boot');
+      assert.match(history, /root\tttyv0\t\d{4}-\d{2}-\d{2} \d{2}:\d{2} - previous boot/);
       for (let index = 2; index <= 9; index++) await command('logger saved log ' + index, prompt);
       await command('halt', 'System halted', false);
     });
@@ -6394,10 +6431,10 @@ try {
       assert.doesNotMatch(log, /first saved log/);
       assert.deepEqual([...log.matchAll(/saved log (\d+)\r\n/g)].map((match) => Number(match[1])),
         [2, 3, 4, 5, 6, 7, 8, 9]);
-      const history = await command('last', 'root\tttyv0\t0 - still logged in');
-      assert.equal([...history.matchAll(/root\tttyv0\t0 - previous boot/g)].length, 2, history);
-      const limited = await command('last -n 2', 'root\tttyv0\t0 - still logged in');
-      assert.equal([...limited.matchAll(/root\tttyv0\t0 - previous boot/g)].length, 1, limited);
+      const history = await command('last', 'still logged in');
+      assert.equal([...history.matchAll(/root\tttyv0\t[^\r\n]+ - previous boot/g)].length, 2, history);
+      const limited = await command('last -n 2', 'still logged in');
+      assert.equal([...limited.matchAll(/root\tttyv0\t[^\r\n]+ - previous boot/g)].length, 1, limited);
     });
     const saved = readFileSync(disk);
     const start = saved.readUInt32LE(454);
@@ -6409,8 +6446,8 @@ try {
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
       await command('cat /var/log/messages', 'saved log 9\r\n');
-      const history = await command('last', 'root\tttyv0\t0 - still logged in');
-      assert.equal([...history.matchAll(/root\tttyv0\t0 - previous boot/g)].length, 1, history);
+      const history = await command('last', 'still logged in');
+      assert.equal([...history.matchAll(/root\tttyv0\t[^\r\n]+ - previous boot/g)].length, 1, history);
     });
     console.log('Passed: login history survives reboot and falls back independently of the local log.');
     saved[(start + logLbaB + 1) * sectorBytes + 6] ^= 1;

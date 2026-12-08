@@ -2261,7 +2261,14 @@ async function runTests() {
     assert.match(self, /operator\tttyp2\t\d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
     assert.doesNotMatch(self, /(?:root|guest|games)\ttty/);
   }
-  assert.match(await command('last', 'root\tttyv0\t0 - still logged in'), /guest\tttyp0\t\d+ - still logged in/);
+  const liveHistory = await command('last', 'still logged in');
+  if (splitShell) {
+    const loginRow = /(?:root\tttyv0|guest\tttyp0)\t\d{4}-\d{2}-\d{2} \d{2}:\d{2} - still logged in/g;
+    assert.equal([...liveHistory.matchAll(loginRow)].length, 2, liveHistory);
+  } else {
+    assert.match(liveHistory, /root\tttyv0\t0 - still logged in/);
+    assert.match(liveHistory, /guest\tttyp0\t\d+ - still logged in/);
+  }
   await command('users', 'root guest games operator');
   await command('w', 'WHAT');
   await command('w -h', 'operator\tttyp2');
@@ -2785,7 +2792,10 @@ async function runTests() {
   await command('cat second.txt', 'from a parallel login', reconnected);
   await command('rm second.txt', 'at286% ', reconnected);
   await command('rm reconnect.txt', 'at286% ', reconnected);
-  assert.match(await command('last', 'guest\tttyp0', operator), /guest\tttyp0\t\d+ - \d+\r\n/);
+  const pastHistory = await command('last', 'guest\tttyp0', operator);
+  assert.match(pastHistory, splitShell
+    ? /guest\tttyp0\t\d{4}-\d{2}-\d{2} \d{2}:\d{2} - \d{4}-\d{2}-\d{2} \d{2}:\d{2}\r\n/
+    : /guest\tttyp0\t\d+ - \d+\r\n/);
   await command('whoami', 'operator', operator);
   if (process.env.BSD286_DOS_SOURCE) {
     await command('srcmount', 'Mounted read-only /usr/src overlay', operator);

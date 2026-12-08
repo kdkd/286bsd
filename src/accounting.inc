@@ -727,15 +727,17 @@ clear_escape db 27,"[H",27,"[J",0
 ; A tty's active-entry pointer is cleared if the ring overwrites its entry.
 login_history_open:
     pusha
+    mov di, [login_head]
 %ifdef CF_COMMAND_OVERLAYS
-    call spool_clock_stamp
-    jnc .stamp
-    xor dx, dx
-.stamp:
+    call login_history_stamp
     mov [session_stamp_date+bx], dx
     mov [session_stamp_time+bx], ax
+    mov [ss:LOGIN_STAMP_OFFSET+di], dx
+    mov [ss:LOGIN_STAMP_OFFSET+di+2], ax
+    xor ax, ax
+    mov [ss:LOGIN_STAMP_OFFSET+di+4], ax
+    mov [ss:LOGIN_STAMP_OFFSET+di+6], ax
 %endif
-    mov di, [login_head]
     mov si, [ss:LOGIN_HISTORY_OFFSET+di+2]
     mov ax, di
     inc ax
@@ -773,14 +775,33 @@ login_history_close:
     jz .done
     dec di
     mov ax, [uptime_seconds]
+%ifdef CF_COMMAND_OVERLAYS
+    cmp ax, -1                  ; Preserve the open-record marker at rollover.
+    jne .elapsed
+    dec ax
+.elapsed:
+%endif
     mov [ss:LOGIN_HISTORY_OFFSET+di+6], ax
     mov word [login_current+bx], 0
 %ifdef CF_COMMAND_OVERLAYS
+    call login_history_stamp
+    mov [ss:LOGIN_STAMP_OFFSET+di+4], dx
+    mov [ss:LOGIN_STAMP_OFFSET+di+6], ax
     mov byte [disk_log_dirty], 1
 %endif
 .done:
     popa
     ret
+
+%ifdef CF_COMMAND_OVERLAYS
+login_history_stamp:
+    call spool_clock_stamp
+    jnc .done
+    xor ax, ax
+    xor dx, dx
+.done:
+    ret
+%endif
 
 proc_last:
 %ifdef CF_COMMAND_OVERLAYS
@@ -789,7 +810,7 @@ proc_last:
     cmp si, [login_used]
     jae .return
     mov di, [bp+F_DX]
-    cmp di, USER_BYTES-LOGIN_HISTORY_BYTES
+    cmp di, USER_BYTES-LOGIN_HISTORY_BYTES-LOGIN_STAMP_BYTES
     ja syscall.invalid
     mov es, [user_alias+bx]
     inc si
@@ -811,6 +832,9 @@ proc_last:
 .copy:
     add si, LOGIN_HISTORY_OFFSET
     mov cx, LOGIN_HISTORY_BYTES/2
+    ss rep movsw
+    add si, LOGIN_STAMP_OFFSET-LOGIN_HISTORY_OFFSET-LOGIN_HISTORY_BYTES
+    mov cx, LOGIN_STAMP_BYTES/2
     ss rep movsw
 .return:
     jmp sys_return
