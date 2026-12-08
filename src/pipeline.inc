@@ -503,6 +503,20 @@ line_flag:
 
 ; Parse a complete unsigned decimal count into DX:AX.
 line_byte_count:
+    call parse_decimal_count
+    jc .done
+    cmp byte [si], ' '
+    ja .bad
+    call skip_spaces
+    clc
+.done:
+    ret
+.bad:
+    stc
+    ret
+
+; Parse the digits, leaving SI on the first following byte.
+parse_decimal_count:
     mov cl, [si]
     sub cl, '0'
     cmp cl, 9
@@ -531,9 +545,6 @@ line_byte_count:
     sub cl, '0'
     cmp cl, 9
     jbe .digit
-    cmp byte [si], ' '
-    ja .error
-    call skip_spaces
     mov dx, bp
     pop bp
     clc

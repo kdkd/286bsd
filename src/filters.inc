@@ -735,16 +735,23 @@ sed_addressed:
 .numeric:
     call .address
     jc overlay_sed.usage
-    mov [U(sed_first)], ax
+    mov [U(sed_before)], ax
+    mov [U(sed_before)+2], dx
     cmp byte [si], ','
     jne .last
     inc si
     call .address
     jc overlay_sed.usage
-    cmp ax, [U(sed_first)]
-    jb overlay_sed.usage
 .last:
-    mov [U(sed_last)], ax
+    sub ax, [U(sed_before)]
+    sbb dx, [U(sed_before)+2]
+    jc overlay_sed.usage
+    add ax, 1
+    adc dx, 0
+    mov [U(sed_selected)], ax
+    mov [U(sed_selected)+2], dx
+    sub word [U(sed_before)], 1
+    sbb word [U(sed_before)+2], 0
     mov ax, 'd'
     cmp byte [U(sed_print_only)], 0
     je .check
@@ -752,16 +759,14 @@ sed_addressed:
 .check:
     cmp ax, [si]
     jne overlay_sed.usage
-    mov word [U(sed_line_number)], 0
     mov word [U(filter_line_handler)], U(sed_addressed_line)
     jmp sed_read_addressed_lines
 .address:
     call skip_spaces
-    cmp word [si], '0x'
-    je .invalid
-    call asm_number
+    call parse_decimal_count
     jc .done
-    test ax, ax
+    mov bx, ax
+    or bx, dx
     jz .invalid
 .done:
     ret
@@ -780,23 +785,26 @@ sed_read_addressed_lines:
 %include "sed-regexp.inc"
 
 sed_addressed_line:
-    inc word [U(sed_line_number)]
-    jnz .measure
-    dec word [U(sed_line_number)]
+    mov ax, [U(sed_before)]
+    or ax, [U(sed_before)+2]
+    jz .range
+    sub word [U(sed_before)], 1
+    sbb word [U(sed_before)+2], 0
     jmp .outside
-.measure:
-    mov ax, [U(sed_line_number)]
-    cmp ax, [U(sed_first)]
-    jb .outside
-    cmp ax, [U(sed_last)]
-    ja .outside
+.range:
+    mov ax, [U(sed_selected)]
+    or ax, [U(sed_selected)+2]
+    jz .outside
+    sub word [U(sed_selected)], 1
+    sbb word [U(sed_selected)+2], 0
     cmp byte [U(sed_print_only)], 0
     je .skip
     mov dx, si
     call write_span
-    mov ax, [U(sed_line_number)]
-    cmp ax, [U(sed_last)]
-    cmc                         ; Printing can stop at the last selected line.
+    mov ax, [U(sed_selected)]
+    or ax, [U(sed_selected)+2]
+    jnz .skip
+    stc                         ; Stop after printing the last selected line.
     ret
 .outside:
     cmp byte [U(sed_print_only)], 0
@@ -808,9 +816,8 @@ sed_addressed_line:
     ret
 
 sed_print_only db 0
-sed_first dw 0
-sed_last dw 0
-sed_line_number dw 0
+sed_before dd 0
+sed_selected dd 0
 sed_line_limit db "sed: input line too long",13,10,0
 %endif
 
