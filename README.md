@@ -1,4 +1,4 @@
-# 286BSD 3.66
+# 286BSD 3.67
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -1029,9 +1029,11 @@ On disk-loaded images, `touch PATH ...` updates the modification time of
 files and directories in `/spool` and creates empty files for missing paths.
 Use `touch -c` to update only existing entries.
 The workstation and server images install native ports in `/spool/bin`
-and add it to root's search path. Both include `arithmetic`, `fortune`,
-`morse`, `number`, `zinfo`, and `zrun`. Try
+and add it to root's search path. Both include `arithmetic`, `caesar`,
+`fortune`, `morse`, `number`, `zinfo`, and `zrun`. Try
 `echo 'SOS 286' | morse -s | morse -r` from a console or Telnet session.
+`caesar 13` rotates text by 13 positions. With no argument, `caesar`
+guesses the rotation of an English passage using integer letter scores.
 The DOS partition uses 56 writable slots.
 Run `make release` with NASM, Node.js, QEMU, and `zip` to build the
 versioned archive under `build/`. It compiles the ports in QEMU and
@@ -1095,7 +1097,8 @@ the original `yes.c` with its K&R-style parameters, and `bin/sync/sync.c`.
 `/etc/protocols` include selected entries from the historical files.
 The `uniq` group selection follows the original `show()` routine.
 The guest-buildable `rot13` adapts the fixed-rotation path of Berkeley
-`caesar`. The AT reset follows the keyboard-controller path of
+`caesar`. The packaged `caesar` adds the frequency guess with fixed-point
+arithmetic. The AT reset follows the keyboard-controller path of
 FreeBSD's `cpu_reset()`.
 The `strlen` and `strcmp` routines follow the original FreeBSD pointer walks.
 The unmodified source and the notices are in `vendor/freebsd-2.2.8`.

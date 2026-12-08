@@ -13,7 +13,7 @@ const commands = [];
 const systemKinds = ['FS_COMMAND', 'FS_DIR', 'FS_DEVICE', 'FS_SYSLOG',
   'FS_KERNEL', 'FS_BOOTSTRAP', 'FS_ROOT_TEXT', 'FS_BINARY'];
 const systemPrefixes = ['/usr/share/man/man1/', '/usr/share/man/man2/',
-  '/usr/share/man/man3/', '/usr/share/man/man8/', '/usr/share/', '/usr/src/usr.bin/', '/usr/include/sys/',
+  '/usr/share/man/man3/', '/usr/share/man/man6/', '/usr/share/man/man8/', '/usr/share/', '/usr/src/usr.bin/', '/usr/include/sys/',
   '/bin/', '/sbin/', '/usr/bin/', '/usr/sbin/', '/usr/include/', '/usr/src/', '/usr/', '/etc/', '/home/', '/dev/'];
 const clockSource = '/usr/src/sys/i286/clock.s';
 const assets = [

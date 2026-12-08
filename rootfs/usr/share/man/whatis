@@ -1,5 +1,6 @@
 apropos(1) - search manual page descriptions by keyword
 arithmetic(6) - practice mental arithmetic at the terminal
+caesar(6) - rotate letters or recover a Caesar-shifted message
 cat(1) - copy, number or squeeze lines from a file
 cc(1) - compile C programs for the 80286
 cmp(1) - compare two files byte by byte

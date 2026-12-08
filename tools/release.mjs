@@ -10,8 +10,8 @@ import { makeZStory, storySignal } from './z-story.mjs';
 const make = process.env.MAKE || 'make';
 const qemu = process.env.QEMU || 'qemu-system-i386';
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['arithmetic', 'comm', 'diff', 'du', 'fortune', 'getconf', 'hd', 'morse', 'number', 'paste', 'patch', 'pax', 'stat', 'tar', 'tput', 'unexpand', 'untar', 'uudecode', 'yes', 'zinfo', 'zrun'];
-const serverPorts = ['arithmetic', 'cron', 'dd', 'diff', 'du', 'expr', 'fetch', 'finger', 'fortune', 'ftp', 'ftpget', 'getconf', 'hd', 'mktemp', 'morse', 'nc', 'number', 'paste', 'patch', 'printf', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'unexpand', 'uudecode', 'xargs', 'yes', 'zinfo', 'zrun'];
+const extraPorts = ['arithmetic', 'caesar', 'comm', 'diff', 'du', 'fortune', 'getconf', 'hd', 'morse', 'number', 'paste', 'patch', 'pax', 'stat', 'tar', 'tput', 'unexpand', 'untar', 'uudecode', 'yes', 'zinfo', 'zrun'];
+const serverPorts = ['arithmetic', 'caesar', 'cron', 'dd', 'diff', 'du', 'expr', 'fetch', 'finger', 'fortune', 'ftp', 'ftpget', 'getconf', 'hd', 'mktemp', 'morse', 'nc', 'number', 'paste', 'patch', 'printf', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'unexpand', 'uudecode', 'xargs', 'yes', 'zinfo', 'zrun'];
 const longFortune = 'At midnight the operator wrote the new kernel to a spare card';
 const binaries = ['286AT.COM', '286BSD.COM', '286ATCF.COM', '286BSDCF.COM',
   '286ATVTCF.COM', '286ATCF-SPLIT.COM', '286BSDCF-SPLIT.COM', '286ATVTCF-SPLIT.COM'];
@@ -104,6 +104,11 @@ async function installWorkstation(image) {
   await bootImage(image, async (command) => {
     for (const name of [...ports, ...extraPorts]) await command('which ' + name, '\r\n/spool/bin/' + name + '\r\n');
     await command('arithmetic -r 0', 'usage: arithmetic');
+    await command("echo 'Az 286!' | caesar 13", '\r\nNm 286!\r\n');
+    const passage = 'The quick brown fox jumps over the lazy dog. We were waiting for the train and watched the evening light fade.';
+    await command("echo '" + passage + "' | caesar 7 | caesar", '\r\n' + passage + '\r\n');
+    await command('caesar 26x', 'usage: caesar');
+    await command('echo $?', '\r\n2\r\n');
     await command('fortune -l', longFortune);
     await command('morse SOS', '\r\n di di dit\r\n dah dah dah\r\n di di dit\r\n');
     await command('morse -r "... --- ... / ..--- ---.. -...."', '\r\nsos 286\r\n');
@@ -194,6 +199,9 @@ try {
     for (const name of serverPorts) await command('which ' + name, '\r\n/spool/bin/' + name + '\r\n');
     await command('getconf OPEN_MAX', '\r\n7\r\n');
     await command('getconf PATH_MAX /spool', '\r\n64\r\n');
+    const rotated = Buffer.from('Nm\r\n'.repeat(385)).subarray(0, 1537);
+    const rotatedChecksum = createHash('md5').update(rotated).digest('hex');
+    await command('yes Az | head -c 1537 | caesar 13 | md5', '\r\n' + rotatedChecksum + '\r\n');
     await command('echo -n abc | hd -n 2', '|ab|\r\n00000002\r\n');
     const answer = Buffer.from('BSD\r\n'.repeat(308)).subarray(0, 1537);
     const checksum = createHash('md5').update(answer).digest('hex');

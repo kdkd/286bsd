@@ -1,0 +1,21 @@
+CAESAR(6)                     286BSD Games                     CAESAR(6)
+
+NAME
+     caesar - rotate letters or recover a Caesar-shifted message
+
+SYNOPSIS
+     caesar [rotation]
+
+DESCRIPTION
+     Caesar reads standard input and writes standard output. A decimal
+     rotation advances each ASCII letter by that many positions, wrapping
+     at the end of the alphabet. Case and other bytes are preserved.
+
+     Without an argument, caesar samples up to 512 bytes and estimates
+     the shift from English letter frequencies. It applies that shift
+     to the entire input. A longer English passage improves the guess.
+
+     For example, echo 'Uryyb' | caesar 13 prints Hello.
+
+EXIT STATUS
+     0 indicates success, 1 an I/O error, and 2 an invalid argument.
