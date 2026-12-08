@@ -386,6 +386,12 @@ variable is defined. Each reference supports one modifier. Its value
 can contain another reference, such as `${CC:U${FALLBACK_CC}}`.
 [FreeBSD make(1)](https://man.freebsd.org/cgi/man.cgi?query=make&sektion=1)
 
+Path modifiers operate on the words in the expanded value. Use
+`${FILES:H}` for the directory parts, `${FILES:T}` for the last path
+components, `${FILES:R}` to remove each suffix, and `${FILES:E}` to
+keep only suffixes. These follow the FreeBSD 2.2.6 word rules.
+[FreeBSD 2.2.6 make(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.6-RELEASE&query=make&sektion=1)
+
 `make -f /usr/src/ports/Makefile.cf /spool/bin/m4` builds the native
 macro processor. It provides the BSD quote syntax, `define`, `ifdef`,
 `ifelse`, and `dnl`. Use `$0` for the macro name, `$1` through `$4` for

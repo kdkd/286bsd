@@ -133,10 +133,22 @@ make_recipe_text:
     mov si, bx
     call make_reference_value
     jc .rest
+    push di
+    push ax
     dec dx
-    jz .depth
+    jz .reference_depth
     call make_recipe_text
+    jmp .reference_done
+.reference_depth:
+    stc
+.reference_done:
     inc dx
+    pop ax
+    pop bx
+    jc .rest
+    test al, al
+    jz .rest
+    call make_path_words
     jmp .rest
 .depth:
     stc
@@ -226,8 +238,8 @@ make_reference_end:
     clc
     ret
 
-; Resolve one :U or :D modifier. Leave its selected text for the same
-; recursive expansion used by ordinary values.
+; Resolve one modifier. AL selects a transformation after expansion,
+; or zero when the chosen text only needs recursive expansion.
 make_reference_value:
     mov bx, si
     mov ax, cx
@@ -241,7 +253,7 @@ make_reference_value:
 .plain:
     mov cx, ax
     call make_recipe_variable
-    clc
+    xor al, al
     ret
 .modifier:
     sub cx, 2
@@ -250,7 +262,7 @@ make_reference_value:
     cmp al, 'U'
     je .lookup
     cmp al, 'D'
-    jne .bad
+    jne .path
 .lookup:
     push dx
     mov dh, al
@@ -275,10 +287,112 @@ make_reference_value:
     mov cx, ax
 .ready:
     pop dx
+    xor al, al
+    ret
+.path:
+    jcxz .path_flag
+    jmp .bad
+.path_flag:
+    cmp al, 'H'
+    je .path_value
+    cmp al, 'T'
+    je .path_value
+    cmp al, 'R'
+    je .path_value
+    cmp al, 'E'
+    jne .bad
+.path_value:
+    push ax
+    mov cx, bx
+    sub cx, si
+    call make_recipe_variable
+    pop ax
     clc
     ret
 .bad:
     stc
+    ret
+
+; Edit the expanded span BX:DI in place. All replacements fit within
+; their source words. Only :E skips words without a delimiter.
+make_path_words:
+    push dx
+    push bp
+    mov ah, '/'
+    cmp al, 'R'
+    je .dot
+    cmp al, 'E'
+    jne .start
+.dot:
+    mov ah, '.'
+.start:
+    mov dx, di
+    mov si, bx
+    mov di, bx
+    xor bp, bp
+.skip:
+    cmp si, dx
+    jae .done
+    cmp byte [si], ' '
+    ja .word
+    inc si
+    jmp .skip
+.word:
+    mov cx, si
+    xor bx, bx
+.scan:
+    cmp si, dx
+    jae .found
+    cmp byte [si], ' '
+    jbe .found
+    cmp [si], ah
+    jne .advance
+    mov bx, si
+.advance:
+    inc si
+    jmp .scan
+.found:
+    cmp al, 'E'
+    jne .prefix
+    test bx, bx
+    jz .skip
+.prefix:
+    test bp, bp
+    jz .first
+    mov byte [di], ' '
+    inc di
+.first:
+    mov bp, 1
+    push si
+    cmp al, 'H'
+    je .head
+    cmp al, 'R'
+    je .root
+    test bx, bx
+    jz .copy
+    lea cx, [bx+1]
+    jmp .copy
+.head:
+    test bx, bx
+    jnz .root
+    mov byte [di], '.'
+    inc di
+    jmp .next_word
+.root:
+    test bx, bx
+    jz .copy
+    mov si, bx
+.copy:
+    xchg si, cx
+    sub cx, si
+    rep movsb
+.next_word:
+    pop si
+    jmp .skip
+.done:
+    pop bp
+    pop dx
+    clc
     ret
 
 ; AH selects the target, first prerequisite, or entire prerequisite span.

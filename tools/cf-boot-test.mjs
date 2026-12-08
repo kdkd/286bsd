@@ -3319,6 +3319,37 @@ async function checkMakeModifiers(serial) {
   console.log('Passed: make :U and :D handle defined, empty, and unset values, nested references, and prerequisites.');
 }
 
+async function checkMakePathModifiers(serial) {
+  const clean = readFileSync(disk);
+  const input = join(scratch, 'make-paths.mk');
+  writeFileSync(input, [
+    'MAIN=/usr/src/main.c', 'REST=port/util.h   plain .profile dir.with.dot/name',
+    'FILES=$(MAIN) $(REST)', 'SYSTEM=/etc/passwd',
+    'all: ${SYSTEM:H}',
+    '\t@echo "$<|${FILES:H}|${FILES:T}"',
+    '\t@echo "${FILES:R}|${FILES:E}|${MISSING:H}"',
+    'edges:',
+    '\t@echo "${EDGE:T}|${EDGE:H}"',
+    'bad:', '\t@echo ${FILES:TH}',
+    '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'paths.mk', input]);
+  try {
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('make -f /spool/paths.mk all',
+        '\r\n/etc|/usr/src port . . dir.with.dot|main.c util.h plain .profile name\r\n' +
+        '/usr/src/main port/util plain  dir.with|c h profile dot/name|\r\n');
+      await command('make -f /spool/paths.mk EDGE="/file folder/" edges', '\r\nfile | folder\r\n');
+      await command('make -f /spool/paths.mk bad', 'make: invalid or oversized recipe expansion');
+      await command('echo $?', '\r\n2\r\n');
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: make :H, :T, :R, and :E transform expanded word lists in prerequisites and recipes.');
+}
+
 async function checkMakeConditionals(serial) {
   const clean = readFileSync(disk);
   const files = [
@@ -6340,6 +6371,7 @@ try {
     await checkMakeRecipePrefixes(serial);
     await checkMakeSyntax(serial);
     await checkMakeModifiers(serial);
+    await checkMakePathModifiers(serial);
     await checkMakeIncludes(serial);
     await checkMakeConditionals(serial);
     await checkCaseScripts(serial);
