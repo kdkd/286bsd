@@ -16,6 +16,44 @@ spool_read_mtime:
     mov dx, [es:di+2]
     ret
 
+; Reference timestamps are packed time in F_SI and date in F_DI.
+spool_validate_reference:
+    mov ax, [bp+F_DI]
+    test al, 31
+    jz .invalid
+    shr ax, 5
+    and al, 15
+    dec al
+    cmp al, 11
+    ja .invalid
+    mov ax, [bp+F_SI]
+    mov dx, ax
+    and al, 31
+    cmp al, 29
+    ja .invalid
+    shr ax, 5
+    and al, 63
+    cmp al, 59
+    ja .invalid
+    shr dx, 11
+    cmp dx, 23
+    ja .invalid
+    clc
+    ret
+.invalid:
+    stc
+    ret
+
+; AX and DX contain a validated timestamp.
+spool_commit_reference_mtime:
+    pusha
+    push ax
+    call spool_mtime_address
+    pop ax
+    push word [es:di]
+    push word [es:di+2]
+    jmp spool_commit_mtime.compare
+
 ; SI is zero for an optional commit, one for a changed length, or two
 ; for a new record. A failed bank write restores its live timestamp.
 spool_commit_mtime:

@@ -401,13 +401,22 @@ spool_name_size:
 spool_create:
     xor dx, dx
 .typed:
+%ifdef CF_SPLIT_SHELL
+    call spool_prepare_empty
+    jc .bad
+    jmp spool_publish
+.bad:
+    ret
+
+spool_prepare_empty:
+%endif
     call spool_name_size
     jc .bad
 %ifdef CF_SPLIT_SHELL
     call spool_free_slot
     jc .bad
     mov word [es:di+SPOOL_LENGTH], 0
-    jmp spool_publish
+    ret
 .bad:
     stc
     ret
@@ -436,6 +445,14 @@ spool_free_slot:
 ; Publish an initialized record with a validated basename in DS:SI, CX
 ; bytes including its terminator, and the directory bit in DH.
 spool_publish:
+    call spool_initialize_record
+    push si
+    mov si, 2
+    call spool_commit_mtime
+    pop si
+    jmp spool_publish_result
+
+spool_initialize_record:
 %else
     mov word [es:di+SPOOL_LENGTH], 0
 %endif
@@ -452,10 +469,9 @@ spool_publish:
     rep movsb
     pop di
 %ifdef CF_COMMAND_OVERLAYS
-    push si
-    mov si, 2
-    call spool_commit_mtime
-    pop si
+    ret
+
+spool_publish_result:
 %else
     call spool_commit
 %endif
@@ -971,7 +987,7 @@ proc_spool_directory:
 %ifdef CF_COMMAND_OVERLAYS
     cmp ax, SPOOL_LIST_MTIME
     je .entry
-    cmp ax, SPOOL_TOUCH_EXISTING
+    cmp ax, SPOOL_TOUCH_REFERENCE_EXISTING
 %elifdef CF_EXTENDED_IO
     cmp ax, SPOOL_REDIRECT
 %else
@@ -1002,6 +1018,8 @@ proc_spool_directory:
 %ifdef CF_COMMAND_OVERLAYS
     jnc .selected
     cmp word [bp+F_CX], SPOOL_TOUCH_EXISTING
+    je vfs_empty
+    cmp word [bp+F_CX], SPOOL_TOUCH_REFERENCE_EXISTING
     je vfs_empty
     jmp syscall.invalid
 .selected:
@@ -1035,6 +1053,8 @@ proc_spool_directory:
     je .touch
     cmp word [bp+F_CX], SPOOL_TOUCH_EXISTING
     je .touch
+    cmp word [bp+F_CX], SPOOL_TOUCH_REFERENCE
+    jae .touch_reference
 %endif
     cmp word [bp+F_CX], SPOOL_REPLACE
 %ifdef CF_COMMAND_OVERLAYS
@@ -1090,6 +1110,29 @@ proc_spool_directory:
     je vfs_empty
     call spool_create
     jmp .edited
+.touch_reference:
+    call spool_validate_reference
+    jc syscall.invalid
+    call spool_find
+    jc .reference_create
+    xor si, si
+    call .stamp_reference
+    jmp .edited
+.reference_create:
+    cmp word [bp+F_CX], SPOOL_TOUCH_REFERENCE_EXISTING
+    je vfs_empty
+    xor dx, dx
+    call spool_prepare_empty
+    jc .edited
+    call spool_initialize_record
+    mov si, 2
+    call .stamp_reference
+    call spool_publish_result
+    jmp .edited
+.stamp_reference:
+    mov ax, [bp+F_SI]
+    mov dx, [bp+F_DI]
+    jmp spool_commit_reference_mtime
 %endif
 .rmdir:
     call spool_find

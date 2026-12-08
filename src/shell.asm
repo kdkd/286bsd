@@ -234,9 +234,6 @@ pager_data
 %define cmd_ls overlay_ls
 %include "ls.inc"
 %undef cmd_ls
-%define cmd_touch overlay_touch
-%include "touch.inc"
-%undef cmd_touch
 %define cmd_w overlay_w
 %define cmd_users overlay_users
 %define cmd_last overlay_last
@@ -275,6 +272,9 @@ shell_files_overlay:
 %include "mkdir-user.inc"
 %include "copy-files.inc"
 %include "ar-user.inc"
+%define cmd_touch overlay_touch
+%include "touch.inc"
+%undef cmd_touch
 %include "make-target.inc"
 %define cmd_size overlay_size
 %define cmd_nm overlay_nm

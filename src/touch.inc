@@ -1,6 +1,7 @@
 cmd_touch:
 %ifdef CF_COMMAND_OVERLAYS
     mov word [U(touch_operation)], SPOOL_TOUCH
+    mov word [U(touch_reference_date)], 0
     mov byte [U(touch_status)], 0
 .options:
     cmp byte [si], '-'
@@ -9,12 +10,31 @@ cmd_touch:
     ja touch_one.usage
     cmp word [si], '--'
     je .end_options
+    cmp word [si], '-r'
+    je .reference
     cmp word [si], '-c'
     jne touch_one.usage
     mov word [U(touch_operation)], SPOOL_TOUCH_EXISTING
     add si, 2
     call skip_spaces
     jmp .options
+.reference:
+    add si, 2
+    call skip_spaces
+    call shell_path_word
+    jc touch_one.usage
+    push si
+    mov si, dx
+    call file_mtime
+    pop si
+    jc .reference_error
+    mov [U(touch_reference_date)], dx
+    mov [U(touch_reference_time)], ax
+    jmp .options
+.reference_error:
+    say touch_no_mtime
+    mov ax, 1
+    ret
 .end_options:
     add si, 2
     call skip_spaces
@@ -42,6 +62,8 @@ touch_one:
     jc file_error
 %ifdef CF_ROOT
 %ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(touch_reference_date)], 0
+    jne touch_reference
     mov cx, [U(touch_operation)]
     call spool_directory_edit
     jnc spool_path_result
@@ -81,7 +103,32 @@ touch_one:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
-touch_usage db "usage: touch [-c] PATH ...",13,10,0
+touch_reference:
+    push si
+    call spool_child_path
+    pop si
+    jc .outside
+    mov cx, SPOOL_TOUCH_REFERENCE
+    cmp word [U(touch_operation)], SPOOL_TOUCH_EXISTING
+    jne .update
+    inc cx
+.update:
+    mov dx, si
+    mov si, [U(touch_reference_time)]
+    mov di, [U(touch_reference_date)]
+    sys SYS_SPOOL_DIRECTORY
+    jmp spool_path_result
+.outside:
+    cmp word [U(touch_operation)], SPOOL_TOUCH_EXISTING
+    jne write_error
+    call file_kind
+    jc ok
+    jmp write_error
+
+touch_usage db "usage: touch [-c] [-r FILE] PATH ...",13,10,0
+touch_no_mtime db "touch: reference file has no modification time",13,10,0
+touch_reference_date dw 0
+touch_reference_time dw 0
 touch_operation dw 0
 touch_status db 0
 %else

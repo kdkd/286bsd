@@ -394,6 +394,9 @@ try {
         await command('ls -ld /dos/DOCS', 'Jan  2 12:34 /dos/DOCS');
         await command('ls -lT /dos/BIG.BIN', '70000 Feb  3 04:05:28 2025 /dos/BIG.BIN');
         await command('ls -Tld /dos/DOCS', 'Jan  2 12:34:46 2024 /dos/DOCS');
+        await command('touch -r /dos/BIG.BIN /spool/dos-stamp', 'at286% ');
+        await command('ls -lT /spool/dos-stamp', '0 Feb  3 04:05:28 2025 /spool/dos-stamp');
+        await command('rm /spool/dos-stamp', 'at286% ');
         const odRows = Array.from({ length: 96 }, (_, row) => {
           const bytes = Array.from({ length: 16 }, (_, col) => {
             const offset = row * 16 + col;
