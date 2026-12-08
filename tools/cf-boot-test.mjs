@@ -4773,13 +4773,24 @@ async function checkHexDump(serial) {
     assert.match(all, /\r\n00000010 .+\r\n00000020 .+\r\n/);
     assert.ok(!all.includes('\r\n*\r\n'), all);
     await command('/spool/hd -n1 /spool/hd-input', '|.|\r\n00000001\r\n');
+    await command('/spool/hd -s 0x3ff -n 2 /spool/hd-input', '000003ff  42 00');
+    await command('cat /spool/hd-input | /spool/hd -s1023 -n 2', '|B.|\r\n00000401\r\n');
+    await command('echo -n abcdef | /spool/hd -s 2 -n 2', '|cd|\r\n00000004\r\n');
+    await command('echo -n abc | /spool/hd -s 60000', '\r\n00000003\r\n');
+    await command('/spool/hd -s 2147483647 /spool/hd-input', '\r\n00000601\r\n');
+    await command('export PATH=/spool', prompt);
+    await command('hexdump -C -s 0x3ff -n 2 /spool/hd-input', '|B.|\r\n00000401\r\n');
+    await command('cat /spool/hd-input | hexdump -C -s1023 -n 2', '|B.|\r\n00000401\r\n');
+    await command('man hexdump | head -n 5', 'hexdump -C');
     const empty = await command('/spool/hd -n0 /spool/hd-input', prompt);
     assert.doesNotMatch(empty, /\r\n[0-9a-f]{8}/);
     await command('/spool/hd -n32768 /spool/hd-input', 'usage: hd');
     await command('echo $?', '\r\n2\r\n');
+    await command('/spool/hd -s0x80000000 /spool/hd-input', 'usage: hd');
+    await command('echo $?', '\r\n2\r\n');
   });
   writeFileSync(disk, clean);
-  console.log('Passed: native hd prints hex and ASCII rows from files and spilled pipes, elides duplicates, and bounds input.');
+  console.log('Passed: hd and hexdump -C display exact rows, skip regular or piped bytes and validate 32-bit offsets.');
 }
 
 async function checkNativePrintfCommand(serial) {

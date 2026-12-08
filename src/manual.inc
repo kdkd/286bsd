@@ -58,9 +58,15 @@ cmd_man:
     je .man_alias
     mov di, U(man_topic_whatis)
     call same
-    jne .dup_section
+    jne .hexdump_alias
 .man_alias:
     mov si, U(man_topic_man)
+    jmp .build_path
+.hexdump_alias:
+    mov di, U(man_topic_hexdump)
+    call same
+    jne .dup_section
+    mov si, U(man_topic_hd)
     jmp .build_path
 .dup_section:
     cmp byte [U(man_explicit)], 0
@@ -200,6 +206,8 @@ man_index db "/usr/share/man/whatis",0
 man_topic_man db "man",0
 man_topic_apropos db "apropos",0
 man_topic_whatis db "whatis",0
+man_topic_hexdump db "hexdump",0
+man_topic_hd db "hd",0
 man_topic_dup db "dup",0
 man_topic_dup2 db "dup2",0
 man_no_match db "No matching manual entries",13,10,0

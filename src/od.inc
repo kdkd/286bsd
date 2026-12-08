@@ -1,6 +1,7 @@
 cmd_od:
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(od_decimal)], 0
+    mov [U(od_arguments)], si
 .option:
     cmp byte [si], '-'
     jne .operand
@@ -8,6 +9,12 @@ cmd_od:
     jbe .operand
     mov ax, [si]
     add si, 2
+    cmp ax, '-C'
+    je .canonical
+    cmp ax, '-n'
+    je .canonical
+    cmp ax, '-s'
+    je .canonical
     cmp ax, '-A'
     je .address
     cmp ax, '-t'
@@ -73,7 +80,8 @@ cmd_od:
     pop bp
     pop di
     jc file_error
-    jcxz od_finish
+    test cx, cx
+    jz od_finish
     call od_chunk
     jmp .read
 .buffered:
@@ -81,12 +89,27 @@ cmd_od:
     call open_file
     jc file_error
     jmp od_buffer
+.canonical:
+    mov si, U(od_hd)
+    call exec_lookup
+    jc .need_hd
+    mov dx, si
+    mov word [U(native_name)], U(exec_lookup_path)
+    mov si, [U(od_arguments)]
+    jmp start_program
+.need_hd:
+    say od_need_hd
+    mov ax, 1
+    ret
 .usage:
     say od_usage
     mov ax, 2
     ret
 
 od_usage db "usage: od [-An] [-t x1|u1] [-v] [FILE]",13,10,0
+od_need_hd db "hexdump: install hd for canonical display",13,10,0
+od_hd db "hd",0
+od_arguments dw 0
 od_decimal db 0
 %else
     call open_file

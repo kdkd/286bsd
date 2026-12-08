@@ -1,4 +1,4 @@
-# 286BSD 4.32
+# 286BSD 4.33
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -425,9 +425,9 @@ The AT CF and disk-loaded shell builds can compare large disk files with
 or names the shorter file. Quote names containing spaces and use `-` for
 standard input. Use `cmp -l` to list differing bytes in octal or `cmp -s`
 for the exit status alone.
-Use `hd FILE` on the released CF systems to inspect binary data in
-hexadecimal and ASCII. It reads standard input when given no file, and
-`-n COUNT` limits the input bytes shown.
+Use `hexdump -C FILE` or `hd FILE` on the released CF systems for
+hexadecimal and ASCII. Use `-s OFFSET` to skip bytes and `-n COUNT`
+to limit the bytes shown. Omit FILE to read standard input.
 Run `edit FILE` for full-screen editing on VGA, serial, or Telnet. Arrow
 keys, Home, End, Backspace, and Delete work within the editing buffer.
 Ctrl-W saves the current file. Home directories and `/tmp` hold files up

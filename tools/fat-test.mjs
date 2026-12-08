@@ -473,6 +473,7 @@ try {
         await command('cc -o /spool/hd /usr/src/ports/extra/hd.c', 'cc: wrote /spool/hd');
         const hex = await command('/spool/hd hex.bin', '\r\n00011170\r\n');
         assert.match(hex, /\r\n\*\r\n00011000  a5 /);
+        await command('/spool/hd -s 69632 -n 1 hex.bin', '|.|\r\n00011001\r\n');
         await command('echo $?', '\r\n0\r\n');
         await command('rm /spool/hd', 'at286% ');
         console.log('Passed: native hd reads FAT16 binary bytes and carries its hexadecimal offset past 64 KiB.');

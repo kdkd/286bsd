@@ -19,46 +19,34 @@ static int emit(char *line, int size)
     return 0;
 }
 
-/* Keep the offset in hexadecimal so its full width fits the native int. */
-static void advance(char *offset, int count)
+/* Compare low words as unsigned. */
+static int below(int a, int b)
 {
-    int i = 7, value;
-    while (count && i >= 0) {
-        value = offset[i];
-        value = value <= '9' ? value - '0' : value - 'a' + 10;
-        count += value;
-        offset[i--] = digit(count);
-        count = count >> 4;
-    }
+    return (a ^ 0x8000) < (b ^ 0x8000);
 }
 
-static int show(char *row, int used, char *offset)
+static int show(char *row, int used, int *position)
 {
     char line[80];
     int col, i, byte;
-    memcpy(line, offset, 8);
+    byte = position[0];
+    for (i = 7; i >= 0; i--) {
+        line[i] = digit(byte);
+        byte = byte >> 4;
+        if (i == 4) byte = position[1];
+    }
     col = 8;
     if (used) {
-        line[col++] = ' ';
-        for (i = 0; i < 16; i++) {
-            if (i == 8) line[col++] = ' ';
-            line[col++] = ' ';
-            if (i < used) {
-                byte = row[i] & 255;
-                line[col++] = digit(byte >> 4);
-                line[col++] = digit(byte);
-            } else {
-                line[col++] = ' ';
-                line[col++] = ' ';
-            }
-        }
-        line[col++] = ' ';
-        line[col++] = ' ';
-        line[col++] = '|';
+        memset(&line[8], ' ', 52);
+        line[60] = '|';
         for (i = 0; i < used; i++) {
             byte = row[i] & 255;
-            line[col++] = byte >= ' ' && byte <= '~' ? byte : '.';
+            col = 10 + 3 * i + (i >= 8);
+            line[col] = digit(byte >> 4);
+            line[col + 1] = digit(byte);
+            line[61 + i] = byte >= ' ' && byte <= '~' ? byte : '.';
         }
+        col = 61 + used;
         line[col++] = '|';
     }
     line[col++] = '\r';
@@ -66,13 +54,12 @@ static int show(char *row, int used, char *offset)
     return emit(line, col);
 }
 
-static int dump(int fd, int left, int verbose)
+static int dump(int fd, int left, int verbose, int *position)
 {
     char row[16];
     char prior[16];
-    char offset[8];
-    int used, count, limit, same, i, seen = 0, repeated = 0;
-    memset(offset, '0', 8);
+    int used, count, limit, same, seen = 0, repeated = 0;
+    if (!left) return 0;
     while (left) {
         limit = 16;
         if (left > 0 && left < 16) limit = left;
@@ -84,60 +71,104 @@ static int dump(int fd, int left, int verbose)
             used += count;
         }
         if (!used) break;
-        same = !verbose && seen && used == 16;
-        for (i = 0; same && i < 16; i++) {
-            if (row[i] != prior[i]) same = 0;
-        }
+        same = !verbose && seen && used == 16 && !memcmp(row, prior, 16);
         if (same) {
             if (!repeated && emit("*\r\n", 3)) return 1;
         } else {
-            if (show(row, used, offset)) return 1;
+            if (show(row, used, position)) return 1;
             if (used == 16) memcpy(prior, row, 16);
         }
         seen = 1;
         repeated = same;
-        advance(offset, used);
+        count = position[0] + used;
+        if (below(count, used)) position[1]++;
+        position[0] = count;
         if (left > 0) left -= used;
     }
-    if (seen) return show(row, 0, offset);
+    if (position[0] || position[1]) return show(row, 0, position);
     return 0;
 }
 
-static int length(char *text)
+static int getoffset(char *text, int *position)
 {
-    int value = 0, ch, i = 0;
-    if (!text[0]) return -1;
-    while (text[i]) {
-        ch = text[i++] - '0';
-        if (ch < 0 || ch > 9 || value > 3276 || (value == 3276 && ch > 7)) return -1;
-        value = value * 10 + ch;
+    int bytes[4];
+    int base = 10, i = 0, j, n, carry;
+    if (text[0] == '0' && (text[1] == 'x' || text[1] == 'X')) {
+        base = 16;
+        i = 2;
     }
-    return value;
+    if (!text[i]) return 1;
+    memset(bytes, 0, 8);
+    while (text[i]) {
+        n = text[i++];
+        if (n >= '0' && n <= '9') carry = n - '0';
+        else {
+            n |= 32;
+            if (n < 'a' || n > 'f') return 1;
+            carry = n - 'a' + 10;
+        }
+        if (carry >= base) return 1;
+        for (j = 0; j < 4; j++) {
+            n = bytes[j] * base + carry;
+            bytes[j] = n & 255;
+            carry = n >> 8;
+        }
+        if (carry || bytes[3] >= 128) return 1;
+    }
+    position[0] = (bytes[1] << 8) | bytes[0];
+    position[1] = (bytes[3] << 8) | bytes[2];
+    return 0;
+}
+
+static int skipbytes(int fd, int *position)
+{
+    char discard[1];
+    int size[2];
+    int count;
+    if (!position[0] && !position[1]) return 0;
+    memset(size, 0, 4);
+    if (!lseek32(fd, size, SEEK_END)) {
+        if (size[1] < position[1] ||
+            (size[1] == position[1] && below(size[0], position[0]))) memcpy(position, size, 4);
+        return lseek32(fd, position, SEEK_SET);
+    }
+    while (size[0] != position[0] || size[1] != position[1]) {
+        count = read(fd, discard, 1);
+        if (count < 0) return 1;
+        if (!count) break;
+        size[0]++;
+        if (!size[0]) size[1]++;
+    }
+    memcpy(position, size, 4);
+    return 0;
 }
 
 static int usage(void)
 {
-    write(2, "usage: hd [-v] [-n COUNT] [FILE]\r\n", 34);
+    write(2, "usage: hd [-Cv] [-n COUNT] [-s OFFSET] [FILE]\r\n", 47);
     return 2;
 }
 
 int main(int argc, char **argv)
 {
-    int option, verbose = 0, left = -1, fd = 0, result;
-    while ((option = getopt(argc, argv, "n:v")) != -1) {
+    int option, verbose = 0, left = -1, fd = 0;
+    int position[2];
+    int count[2];
+    memset(position, 0, 4);
+    while ((option = getopt(argc, argv, "Cn:s:v")) != -1) {
         if (option == 'n') {
-            left = length(optarg);
-            if (left < 0) return usage();
+            if (getoffset(optarg, count) || count[1] || count[0] < 0) return usage();
+            left = count[0];
+        } else if (option == 's') {
+            if (getoffset(optarg, position)) return usage();
         } else if (option == 'v') verbose = 1;
-        else return usage();
+        else if (option != 'C') return usage();
     }
     if (optind + 1 < argc) return usage();
     if (optind < argc && strcmp(argv[optind], "-")) fd = open(argv[optind], O_RDONLY);
-    result = 1;
-    if (fd >= 0) {
-        result = dump(fd, left, verbose);
-        if (fd) close(fd);
+    if (fd < 0 || skipbytes(fd, position) || dump(fd, left, verbose, position)) {
+        write(2, "hd: input or output error\r\n", 27);
+        return 1;
     }
-    if (result) write(2, "hd: input or output error\r\n", 27);
-    return result;
+    return 0;
 }
