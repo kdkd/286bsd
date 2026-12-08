@@ -4,7 +4,7 @@ NAME
     df - display free filesystem space
 
 SYNOPSIS
-    df [-k]
+    df [-ik]
 
 DESCRIPTION
     With no arguments, df displays used and free file slots for /tmp,
@@ -13,5 +13,8 @@ DESCRIPTION
     On disk-loaded shells, -k displays the same allocation in 1 KiB
     blocks. A spool slot reserves 32 blocks even for a small file or
     a directory. Two RAM slots fit in one block. RAM usage rounds up.
+    Use -i to include used and free file slots and their utilization.
+    With -i alone, the block counts use 512-byte units. Combine -i
+    and -k to show slots alongside 1 KiB blocks.
 
     See mount for the read-only filesystems.

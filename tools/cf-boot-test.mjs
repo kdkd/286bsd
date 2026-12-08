@@ -52,6 +52,40 @@ async function withGuest(io, check) {
   }
 }
 
+async function checkDfInodes(serial) {
+  const clean = readFileSync(disk);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    const row = output => {
+      assert.match(output, /iused +ifree +%iused/);
+      const match = output.match(/\r\n\/spool +(\d+) +(\d+) +(\d+) +(\d+)% +(\d+) +(\d+) +(\d+)%\r\n/);
+      assert.ok(match, output);
+      return match.slice(1).map(Number);
+    };
+    const normal = await command('df -i', prompt);
+    assert.match(normal, /512-blocks/);
+    const before = row(normal);
+    assert.equal(before[0], (before[4] + before[5]) * 64);
+    assert.equal(before[1], before[4] * 64);
+    assert.equal(before[2], before[5] * 64);
+    assert.equal(before[6], Math.ceil(before[4] * 100 / (before[4] + before[5])));
+    const kilo = await command('df -k -i', prompt);
+    assert.match(kilo, /1K-blocks/);
+    assert.deepEqual(row(kilo), before.map((value, index) => index < 3 ? value / 2 : value));
+    await command('mkdir /spool/df-entry', prompt);
+    await command('touch /spool/df-entry/file', prompt);
+    const after = row(await command('df -ik', prompt));
+    assert.deepEqual(after.slice(4, 6), [before[4] + 2, before[5] - 2]);
+    await command('rm /spool/df-entry/file', prompt);
+    await command('rmdir /spool/df-entry', prompt);
+    assert.deepEqual(row(await command('df -i', prompt)), before);
+    await command('df -x', 'usage: df [-ik]');
+    await command('echo $?', '\r\n2\r\n');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: df -i reports used and free slots in both block units and tracks filesystem changes.');
+}
+
 async function checkSpoolMtime(serial) {
   const baseline = readFileSync(disk);
   const timed = [...serial, '-rtc', 'base=2024-02-29T12:34:00,clock=vm'];
@@ -6198,6 +6232,7 @@ try {
     await checkHistory(serial);
     await checkPagerStart(serial);
     await checkSpoolMtime(serial);
+    await checkDfInodes(serial);
     await checkLsHumanSizes(serial);
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);

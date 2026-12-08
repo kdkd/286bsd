@@ -1,15 +1,41 @@
+%ifdef CF_COMMAND_OVERLAYS
+%define DF_KILOBYTES 1
+%define DF_INODES 2
+%endif
+
 cmd_df:
 %ifdef CF_COMMAND_OVERLAYS
-    cmp word [si], '-k'
-    jne .slots
-    add si, 2
+    mov byte [U(df_options)], 0
+.options:
     call skip_spaces
     cmp byte [si], 0
-    je df_blocks
+    je .ready
+    lodsb
+    cmp al, '-'
+    jne .usage
+    cmp byte [si], ' '
+    jbe .usage
+.option:
+    mov al, [si]
+    cmp al, ' '
+    jbe .options
+    inc si
+    cmp al, 'k'
+    jne .inodes
+    or byte [U(df_options)], DF_KILOBYTES
+    jmp .option
+.inodes:
+    cmp al, 'i'
+    jne .usage
+    or byte [U(df_options)], DF_INODES
+    jmp .option
+.usage:
     say df_usage
     mov ax, 2
     ret
-.slots:
+.ready:
+    cmp byte [U(df_options)], 0
+    jne df_blocks
 %endif
     say df_labels
     say df_tmp
@@ -53,7 +79,20 @@ count_slots:
 
 %ifdef CF_COMMAND_OVERLAYS
 df_blocks:
+    say df_filesystem_label
+    test byte [U(df_options)], DF_KILOBYTES
+    jnz .kilobytes
+    say df_sector_label
+    jmp .headings
+.kilobytes:
+    say df_kilobyte_label
+.headings:
     say df_block_labels
+    test byte [U(df_options)], DF_INODES
+    jz .header_end
+    say df_inode_labels
+.header_end:
+    say newline
     mov si, U(df_tmp)
     mov di, U(tmp_files)
     mov cx, SHARED_COUNT
@@ -66,12 +105,19 @@ df_blocks:
     sys SYS_DISKCTL
     test ax, ax
     js ok
-    imul ax, ax, (SPOOL_MAX+1)/1024
-    imul dx, cx, (SPOOL_MAX+1)/1024
+    mov [U(df_iused)], ax
+    mov [U(df_ifree)], cx
+    imul ax, ax, (SPOOL_MAX+1)/512
+    imul dx, cx, (SPOOL_MAX+1)/512
     mov si, U(df_spool)
-    jmp .row
+    jmp .units
 .ram:
     call count_slots
+    mov [U(df_iused)], ax
+    mov [U(df_ifree)], dx
+.units:
+    test byte [U(df_options)], DF_KILOBYTES
+    jz .row
     ; Each RAM slot has 512 bytes of payload space including its NUL.
     inc ax
     shr ax, 1
@@ -96,6 +142,24 @@ df_blocks:
     call df_block_number
     pop ax
     pop cx
+    call df_print_capacity
+    test byte [U(df_options)], DF_INODES
+    jz .done
+    mov ax, [U(df_iused)]
+    call df_block_number
+    mov ax, [U(df_ifree)]
+    call df_block_number
+    mov cx, [U(df_ifree)]
+    mov ax, [U(df_iused)]
+    add cx, ax
+    call df_print_capacity
+.done:
+    say newline
+    jmp ok
+
+; AX is the used count, CX the total. Round the percentage up.
+df_print_capacity:
+    jcxz .print
     mov bx, 100
     mul bx
     dec cx
@@ -103,9 +167,10 @@ df_blocks:
     adc dx, 0
     inc cx
     div cx
+.print:
     call df_block_number
-    say df_percent
-    jmp ok
+    mov al, '%'
+    jmp print_char
 
 df_block_number:
     mov cx, 8
@@ -116,6 +181,9 @@ df_block_number:
     jb .padding
     dec cx
     cmp ax, 1000
+    jb .padding
+    dec cx
+    cmp ax, 10000
     jb .padding
     dec cx
 .padding:
@@ -132,9 +200,15 @@ df_tmp db "/tmp                  ",0
 df_home db "session home          ",0
 df_separator db "           ",0
 %ifdef CF_COMMAND_OVERLAYS
-df_block_labels db "Filesystem            1K-blocks     Used    Avail Capacity",13,10,0
+df_filesystem_label db "Filesystem            ",0
+df_sector_label db "512-blocks",0
+df_kilobyte_label db "1K-blocks",0
+df_block_labels db "     Used    Avail Capacity",0
+df_inode_labels db "    iused    ifree %iused",0
 df_spool db "/spool                ",0
-df_percent db "%",13,10,0
-df_usage db "usage: df [-k]",13,10,0
+df_usage db "usage: df [-ik]",13,10,0
+df_options db 0
+df_iused dw 0
+df_ifree dw 0
 %endif
 %endmacro
