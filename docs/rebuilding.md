@@ -359,6 +359,8 @@ expression can appear in a preprocessor condition, array bound, or
 ordinary C expression. File-scope integer initializers and `case` labels
 also accept constant expressions. Arrays, initializers, and `case` labels
 can use `sizeof` on the same types, arrays, and literals as ordinary code.
+Local integer and character arrays accept brace initializers. Elements
+take their values when the declaration runs, and unused elements are zero.
 
 On disk-loaded builds, `puts()` can be used in an expression. It returns
 zero after writing its text and line ending, or -1 if the write fails.

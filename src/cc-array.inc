@@ -102,10 +102,96 @@ cc_array_declared:
 %endif
     neg ax
     mov ARRAY_OFFSET, ax
+%ifdef CF_COMMAND_OVERLAYS
+    push bx
+%endif
     mov bx, U(token_rbracket)
     call cc_token
+%ifdef CF_COMMAND_OVERLAYS
+    pop bx
+%endif
     jc cc_array_error
+%ifdef CF_COMMAND_OVERLAYS
+    call skip_spaces
+    cmp byte [si], '='
+    je cc_array_initialize
+%endif
     jmp cc_end_statement
+
+%ifdef CF_COMMAND_OVERLAYS
+; Initialize an automatic byte or word array in declaration order.
+cc_array_initialize:
+    mov al, ARRAY_TYPE
+    cmp al, 1
+    ja cc_array_error
+    mov [U(cc_init_width)], al
+    mov ax, ARRAY_OFFSET
+    mov [U(cc_init_offset)], ax
+    mov ax, ARRAY_LENGTH
+    mov [U(cc_init_remaining)], ax
+    inc si
+    mov bx, U(token_open)
+    call cc_token
+    jc cc_array_error
+.element:
+    cmp word [U(cc_init_remaining)], 0
+    je cc_array_error
+    call cc_expression
+    jc cc_array_error
+    call cc_room
+    jc cc_array_error
+    mov ax, 0x8688             ; mov [bp+disp16], al or ax
+    add al, [U(cc_init_width)]
+    stosw
+    mov ax, [U(cc_init_offset)]
+    stosw
+    xor bx, bx
+    mov bl, [U(cc_init_width)]
+    lea ax, [bx+1]
+    add [U(cc_init_offset)], ax
+    dec word [U(cc_init_remaining)]
+    call skip_spaces
+    cmp byte [si], ','
+    jne .close
+    inc si
+    call skip_spaces
+    cmp byte [si], '}'
+    jne .element
+.close:
+    cmp byte [si], '}'
+    jne cc_array_error
+    inc si
+    mov cx, [U(cc_init_remaining)]
+    jcxz .finish
+    call cc_room
+    jc cc_array_error
+    mov ax, 0xbe8d             ; lea di, [bp+disp16]
+    stosw
+    mov ax, [U(cc_init_offset)]
+    stosw
+    mov al, 0xb9               ; mov cx, byte count
+    stosb
+    mov ax, cx
+    cmp byte [U(cc_init_width)], 0
+    je .count
+    shl ax, 1
+.count:
+    stosw
+    call cc_room
+    jc cc_array_error
+    mov ax, 0xc031             ; xor ax, ax
+    stosw
+    mov al, 0xfc               ; cld
+    stosb
+    mov ax, 0xaaf3             ; rep stosb
+    stosw
+.finish:
+    jmp cc_end_statement
+
+cc_init_offset dw 0
+cc_init_remaining dw 0
+cc_init_width db 0
+%endif
 
 cc_array_symbol:
     push si

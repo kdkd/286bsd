@@ -399,6 +399,36 @@ async function checkSizeof(command) {
   console.log('Passed: native sizeof folds byte counts in expressions, array bounds, global initializers and case labels.');
 }
 
+async function checkArrayInitializers(command) {
+  const source = '/spool/array-init.c';
+  const lines = [
+    'int step(int *n) { n[0]=n[0]+1; return n[0]; }',
+    'int main(void) {',
+    'int counter[1]={5}; int words[5]={step(counter), step(counter), -3,};',
+    "unsigned char bytes[4]={'A', 255};",
+    'if (counter[0]!=7 || words[0]!=6 || words[1]!=7 || words[2]!=-3) return 1;',
+    'if (words[3] || words[4] || bytes[1]!=255 || bytes[2] || bytes[3]) return 2;',
+    'return words[1]+bytes[0]; }',
+  ];
+  for (const [index, line] of lines.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc -o /spool/array-init ' + source, 'cc: wrote /spool/array-init');
+  for (const invalid of [
+    'int main(void){ int list[1]={1,2}; return 0; }',
+    'int main(void){ char list[2]={1,,}; return 0; }',
+    'int main(void){ int list[2]={}; return 0; }',
+  ]) {
+    await command('write ' + source + ' ' + invalid, prompt);
+    await command('cc -o /spool/array-init ' + source, 'unsupported syntax');
+    await command('echo $?', '\r\n1\r\n');
+  }
+  await command('/spool/array-init', prompt);
+  await command('echo $?', '\r\n72\r\n');
+  await command('rm ' + source + ' /spool/array-init', prompt);
+  console.log('Passed: automatic array initializers evaluate in order, zero-fill unused bytes and words, and reject excess or malformed lists.');
+}
+
 async function checkLongIdentifiers(command) {
   const source = '/spool/ident.c';
   const lines = [
@@ -5239,6 +5269,7 @@ try {
       await checkPrototypes(command);
       await checkGlobalState(command);
       await checkSizeof(command);
+      await checkArrayInitializers(command);
       await checkSignedTypes(command);
       await checkTypedefs(command);
       if (directories) await checkBuildPaths(command);
