@@ -1,4 +1,4 @@
-%define BSD_RELEASE "4.49"
+%define BSD_RELEASE "4.50"
 
 %define SYS_WRITE  0
 %define SYS_READ   1
@@ -318,6 +318,7 @@
 %define SYS_SLEEP_POLL  29
 
 %define SYS_TOP         30
+%define TOP_HIDE_IDLE 1
 %define SYS_W           31
 %define SYS_ACTIVITY    32
 %define SYS_USERS       33

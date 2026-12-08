@@ -387,7 +387,16 @@ proc_top:
 %endif
     mov si, top_header
     call tty_puts
+%ifdef CF_COMMAND_OVERLAYS
+    push word [bp+F_CX]
+%endif
 .pick:
+%ifdef CF_COMMAND_OVERLAYS
+    pop ax
+    dec ax
+    jz .return
+    push ax
+%endif
     xor di, di
     mov bx, -1
     xor dx, dx
@@ -398,6 +407,15 @@ proc_top:
     je .next
     cmp word [ss:TOP_SEEN_OFFSET+di], 0
     jne .next
+%ifdef CF_COMMAND_OVERLAYS
+    test word [bp+F_BX], TOP_HIDE_IDLE
+    jz .eligible
+    cmp word [active+di], PROC_RUN
+    je .eligible
+    cmp word [ss:PROCESS_PERCENT_OFFSET+di], 0
+    je .next
+.eligible:
+%endif
     cmp bx, -1
     je .choose
     cmp ax, [ss:PROCESS_PERCENT_OFFSET+di]
@@ -416,6 +434,10 @@ proc_top:
     call show_top_proc
     jmp .pick
 .done:
+%ifdef CF_COMMAND_OVERLAYS
+    add sp, 2
+.return:
+%endif
     xor ax, ax
     jmp sys_return
 

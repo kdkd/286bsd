@@ -2268,9 +2268,19 @@ async function runTests() {
     const batch = await command('top -b -d2 -s 1', 'at286% ');
     assert.equal((batch.match(/ processes: /g) || []).length, 2);
     assert.doesNotMatch(batch, /\x1b/);
+    const rows = /\r\n +\d+ \w+ +\w+ +\d+K/g;
+    assert.equal((await command('top -b 1', 'USERNAME STATE')).match(rows)?.length, 1);
+    assert.doesNotMatch(await command('top -b 0', '4 processes:'), rows);
+    const started = await command('sleep 30 &', 'started PID ');
+    const [, pid] = started.match(/started PID (\d+)/);
+    const asleep = /\r\n +\d+ guest +SLEEP +[^\r\n]* sleep\r\n/;
+    assert.match(await command('top -b', '1 sleeping'), asleep);
+    assert.doesNotMatch(await command('top -b -I', '1 sleeping'), asleep);
+    await command('kill ' + pid, 'at286% ');
+    await command('wait ' + pid, 'at286% ');
     await command('top -d 0', 'usage: top');
     await command('echo $?', '\r\n1\r\n');
-    console.log('Passed: top prints one snapshot through a pipe and honors a fixed batch count and interval.');
+    console.log('Passed: top honors batch intervals, row limits, and idle filtering without changing the summary.');
   } else {
     await command('top -b', 'TICKS');
   }
@@ -2284,8 +2294,13 @@ async function runTests() {
   await command('dirname folder/hello.c', '\r\nfolder\r\n');
   await command(splitShell ? 'ca\t/etc/prot\t' : 'cat /etc/protocols', 'transmission control protocol');
   operator.terminal = '';
-  tcp(operator, 24, Buffer.from('top\r\n'));
-  await waitFor('interactive top', () => operator.terminal.includes('286BSD top (q to quit)'));
+  tcp(operator, 24, Buffer.from(splitShell ? 'top -s 10\r\n' : 'top\r\n'));
+  await waitFor('interactive top', () => operator.terminal.includes(splitShell ? 'USERNAME STATE' : 'TICKS'));
+  if (splitShell) {
+    operator.terminal = '';
+    tcp(operator, 24, Buffer.from('i'));
+    await waitFor('top idle toggle refresh', () => operator.terminal.includes('USERNAME STATE'), 1000);
+  }
   tcp(operator, 24, Buffer.from('q'));
   await waitFor('quit top', () => operator.terminal.endsWith('at286% '));
   await command('netstat', '10.0.2.2.32002');

@@ -3,17 +3,21 @@ cmd_top:
     mov byte [U(top_batch_mode)], 0
     mov word [U(top_remaining)], 0
     mov word [U(top_delay)], 100
+    mov word [U(top_flags)], 0
+    mov word [U(top_rows)], 0
 .options:
     cmp byte [si], 0
     je .configure
     cmp word [si], '-b'
     je .batch
+    cmp word [si], '-I'
+    je .idle
     mov dx, U(top_remaining)
     cmp word [si], '-d'
     je .number
     mov dx, U(top_delay)
     cmp word [si], '-s'
-    jne .usage
+    jne .rows
 .number:
     push dx
     add si, 2
@@ -31,10 +35,25 @@ cmd_top:
 .value:
     mov [bx], ax
     jmp .options
+.rows:
+    cmp word [U(top_rows)], 0
+    jne .usage
+    call parse_line_count.number
+    jc .usage
+    inc ax                      ; Encode zero rows while leaving 0 as unlimited.
+    jz .usage
+    mov [U(top_rows)], ax
+    jmp .options
+.idle:
+    cmp byte [si+2], ' '
+    ja .usage
+    or word [U(top_flags)], TOP_HIDE_IDLE
+    jmp .advance_option
 .batch:
     cmp byte [si+2], ' '
     ja .usage
     mov byte [U(top_batch_mode)], 1
+.advance_option:
     add si, 2
     call skip_spaces
     jmp .options
@@ -58,6 +77,8 @@ cmd_top:
     say top_clear
     say top_interactive
 .snapshot:
+    mov bx, [U(top_flags)]
+    mov cx, [U(top_rows)]
     sys SYS_TOP
     cmp word [U(top_remaining)], 0
     je .poll
@@ -73,6 +94,10 @@ cmd_top:
     je ok
     cmp al, 3
     je ok
+    cmp al, 'i'
+    je .toggle_idle
+    cmp al, 'I'
+    je .toggle_idle
 .time:
     sys SYS_TICKS
     sub ax, di
@@ -80,6 +105,9 @@ cmd_top:
     jae .refresh
     sys SYS_YIELD
     jmp .poll
+.toggle_idle:
+    xor word [U(top_flags)], TOP_HIDE_IDLE
+    jmp .refresh
 .usage:
     say top_usage
     mov ax, 1
@@ -88,8 +116,10 @@ cmd_top:
 top_batch_mode db 0
 top_remaining dw 0
 top_delay dw 0
-top_usage db "usage: top [-b] [-d COUNT] [-s SECONDS]",13,10,0
-top_interactive db "286BSD top (q to quit)",13,10,0
+top_flags dw 0
+top_rows dw 0
+top_usage db "usage: top [-b] [-I] [-d COUNT] [-s SECONDS] [ROWS]",13,10,0
+top_interactive db "286BSD top (i toggles idle, q quits)",13,10,0
 top_clear db 27,"[H",27,"[J",0
 %else
 cmd_top:

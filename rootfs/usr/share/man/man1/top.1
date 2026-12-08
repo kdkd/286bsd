@@ -4,7 +4,7 @@ NAME
      top - display process activity
 
 SYNOPSIS
-     top [-b] [-d COUNT] [-s SECONDS]
+     top [-b] [-I] [-d COUNT] [-s SECONDS] [ROWS]
 
 DESCRIPTION
      Top lists processes by CPU use during the last completed second.
@@ -12,6 +12,10 @@ DESCRIPTION
      systems, set the interval with -s SECONDS or the count with -d COUNT.
      The -b option and redirected commands print plain text and take one
      snapshot unless -d sets a different count.
+
+     Use -I to hide non-runnable processes that used no CPU in the last
+     sample. Press i to toggle the filter during an interactive display.
+     ROWS limits the process table, with 0 showing just the summary.
 
      On disk-loaded systems, the header shows 1-, 5-, and 15-minute load
      averages from a five-second sample of runnable worker processes.
