@@ -1,5 +1,22 @@
 %ifdef CF_COMMAND_OVERLAYS
-overlay_command_query:
+overlay_command_builtin:
+    cmp byte [si], 0
+    je ok
+    cmp byte [si], '-'
+    jne execute_line.prepared
+    cmp word [si], 0x2d2d
+    jne .query
+    cmp byte [si+2], 0
+    je .end_options
+    cmp byte [si+2], ' '
+    jne .usage
+.end_options:
+    add si, 2
+    call skip_spaces
+    cmp byte [si], 0
+    je ok
+    jmp execute_line.prepared
+.query:
     cmp word [si], '-v'
     jne .usage
     cmp byte [si+2], ' '
@@ -85,5 +102,5 @@ which_builtin db ": shell built-in",13,10,0
 which_missing db "Command not found",13,10,0
 %ifdef CF_COMMAND_OVERLAYS
 which_query db 0
-command_query_usage db "usage: command -v NAME",13,10,0
+command_query_usage db "usage: command [-v] NAME [ARG ...]",13,10,0
 %endif

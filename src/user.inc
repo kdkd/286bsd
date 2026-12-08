@@ -241,6 +241,7 @@ execute_line:
     ret
 .dispatch:
     call script_trace_command
+.prepared:
     cmp byte [si], 39
     je cmd_runfile
     cmp byte [si], '"'

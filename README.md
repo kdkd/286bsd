@@ -1,4 +1,4 @@
-# 286BSD 3.93
+# 286BSD 3.94
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -66,7 +66,7 @@ The disk-loaded shell supports `if`, `case`, `for`, `while`, and `until`
 in disk scripts. Use a standalone assignment such as `ARCH=$(uname -m)`
 or `` ARCH=`uname -m` `` to capture a simple command's output. See `man sh`
 for the syntax and limits.
-Use `command -v NAME` to find a tool or test whether it is available.
+Use `command NAME [ARG ...]` to run a tool or `command -v NAME` to find it.
 Use `mkdir -p DIR ...` to create missing parent directories on CF or in RAM.
 On disk-loaded shells, quote paths with spaces when using `cd`, `mkdir`,
 `cp`, or `mv`.
