@@ -104,6 +104,8 @@ cc_define_helper:
 cc_define_helper:
     call cc_identifier
     jc .error
+    call cc_enum_name
+    jnc .error
     call cc_alias_name
     jnc .error
     call cc_find_global

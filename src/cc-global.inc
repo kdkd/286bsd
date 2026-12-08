@@ -12,7 +12,15 @@ cc_aliases_end equ cc_aliases+8*CC_IDENT_BYTES
 ; File-scope aliases share the signed word representation.
 cc_define_alias:
     call cc_integer_type
+    jnc .alias
+    cmp word [U(cc_enum_end)], 0
+    je cc_call_error
+    mov bx, U(token_enum)
+    call cc_token
     jc cc_call_error
+    call cc_enum_body
+    jc cc_call_error
+.alias:
     push si
     call cc_integer_type
     jnc .used
@@ -23,6 +31,8 @@ cc_define_alias:
     jnc cc_call_error
     call cc_identifier
     jc cc_call_error
+    call cc_enum_name
+    jnc cc_call_error
     call cc_find_function
     jnc cc_call_error
     call cc_find_global
@@ -69,6 +79,8 @@ cc_alias_reserved dw U(token_main),0, U(token_void),0, U(token_typedef),0, 0
 cc_define_global:
     call cc_identifier
     jc .done
+    call cc_enum_name
+    jnc .invalid
     call cc_alias_name
     jnc .invalid
     call cc_find_function

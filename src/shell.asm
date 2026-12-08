@@ -113,7 +113,6 @@ shell_admin_overlay:
 %define cmd_tee overlay_tee
 %define cmd_stty overlay_stty
 %define cmd_swapctl overlay_swapctl
-%define cmd_diskctl overlay_diskctl
 %define cmd_hostname overlay_hostname
 %include "date.inc"
 %include "cksum.inc"
@@ -130,9 +129,6 @@ shell_admin_overlay:
 %include "history-command.inc"
 %include "tee.inc"
 %include "stty.inc"
-%define cmd_sync overlay_sync
-disk_sync_code
-%undef cmd_sync
 %include "storage-user.inc"
 %define cmd_top overlay_top
 %include "top-user.inc"
@@ -154,7 +150,6 @@ df_data
 %undef cmd_tee
 %undef cmd_stty
 %undef cmd_swapctl
-%undef cmd_diskctl
 %undef cmd_hostname
 %ifdef CF_NATIVE_SOCKETS
 net_client_overlay
@@ -243,6 +238,12 @@ cwd_command_code
 %define cmd_help overlay_help
 help_code
 %undef cmd_help
+%define cmd_sync overlay_sync
+%define cmd_diskctl overlay_diskctl
+disk_sync_code
+diskctl_user_code
+%undef cmd_sync
+%undef cmd_diskctl
 %define cmd_cp overlay_cp
 %define cmd_mv overlay_mv
 %include "copy-files.inc"

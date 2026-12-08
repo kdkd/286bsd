@@ -336,6 +336,42 @@ async function checkTypedefs(command) {
   console.log('Passed: native integer typedefs apply to declarations, pointers, globals and sizeof, with per-file scope and name and table limits.');
 }
 
+async function checkEnums(command) {
+  const path = '/spool/native-enum.c';
+  const program = '/spool/native-enum';
+  for (const [index, line] of [
+    '#define EXTRA (Count+2)',
+    'enum { Start=-3, Next, Count=(Next+5)*2, Last, Max=32767, Reset=0, };',
+    'typedef enum { First=Count, Second } Mode;',
+    'static int value=EXTRA;',
+    'int main(void){ Mode n=Second; int items[Count]; items[Last-2]=value;',
+    'if (n!=7 || sizeof(Mode)!=2 || items[5]!=8 || Reset!=0 || Max!=32767) return 1;',
+    'switch(n){case Count+1: return 79; default: return 2;}}',
+  ].entries()) {
+    await command((index ? 'append ' : 'write ') + path + ' ' + line, prompt);
+  }
+  await command(`cc -o ${program} ${path}`, 'cc: wrote ' + program);
+  await command(program, prompt);
+  await command('echo $?', '\r\n79\r\n');
+  for (const declaration of ['enum { E=1, E=2 };', 'enum { E=E };', 'enum { E=32767, More };',
+    'enum { E }; int E;', 'enum { E }; typedef int E;', 'enum { E }; int E(void){return 1;}',
+    'enum { main };']) {
+    await command(`write ${path} ${declaration} int main(void){return 0;}`, prompt);
+    await command(`cc -o ${program} ${path}`, 'cc: unsupported syntax or size');
+  }
+  await command(`write ${path} #if Count`, prompt);
+  await command(`append ${path} #error enumerator leaked across translation units`, prompt);
+  await command(`append ${path} #endif`, prompt);
+  await command(`append ${path} int main(void){return 80;}`, prompt);
+  await command(`cc ${path}`, 'bytes of 80286 code');
+  await command('./a.out', prompt);
+  await command('echo $?', '\r\n80\r\n');
+  await command(program, prompt);
+  await command('echo $?', '\r\n79\r\n');
+  await command(`rm ${path} ${program}`, prompt);
+  console.log('Passed: native C enumerators initialize globals, size arrays and select cases, and enum typedefs use word storage.');
+}
+
 async function checkBuildPaths(command) {
   await command('mkdir "/spool/build work"', prompt);
   await command('write "/spool/build work/config values.h" #define RESULT 61', prompt);
@@ -5411,6 +5447,7 @@ try {
       await checkArrayInitializers(command);
       await checkSignedTypes(command);
       await checkTypedefs(command);
+      await checkEnums(command);
       if (directories) await checkBuildPaths(command);
       await checkLongIdentifiers(command);
       await checkCompoundAssignments(command);

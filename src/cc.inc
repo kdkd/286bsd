@@ -12,6 +12,7 @@ cmd_cc:
     mov [U(literal_used)], ax
     mov [U(cc_global_count)], al
     mov [U(cc_function_count)], al
+    mov [U(cc_enum_end)], ax
     mov word [U(cc_alias_end)], U(cc_aliases)
     mov word [U(cc_macro_floor)], U(cc_source)
     mov word [U(cc_macro_top)], U(cc_source)+CC_SOURCE_MAX+1
@@ -104,6 +105,10 @@ cmd_cc:
     jmp .include
 %endif
 .main:
+%ifdef CF_COMMAND_OVERLAYS
+    mov ax, [U(cc_macro_top)]
+    mov [U(cc_enum_end)], ax
+%endif
     call cc_translation_unit
     jc .syntax
     mov ax, di
@@ -179,6 +184,9 @@ cc_translation_unit:
     jnc cc_translation_unit
     ret
 .declaration:
+    mov bx, U(token_enum)
+    call cc_token
+    jnc .enum
     mov bx, U(cc_static_token)
     call cc_token
     xor ax, ax
@@ -226,6 +234,13 @@ cc_translation_unit:
 .invalid_declaration:
     pop si
     jmp cc_call_error
+.enum:
+    call cc_enum_body
+    jc .enum_done
+    call cc_end_statement
+    jnc cc_translation_unit
+.enum_done:
+    ret
 %endif
 .helper:
     call cc_define_helper
@@ -1052,6 +1067,10 @@ cc_number:
     pop bx
     jmp .bad
 .macro:
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_find_enum_value
+    jnc .sign
+%endif
     call cc_macro_identifier
     jc .bad
     call cc_lookup_macro
@@ -1273,6 +1292,7 @@ compiled db "cc: a.out: ",0
 %include "cc-control.inc"
 %ifdef CF_COMMAND_OVERLAYS
 %include "cc-global.inc"
+%include "cc-enum.inc"
 %endif
 
 %include "cc-source.inc"
