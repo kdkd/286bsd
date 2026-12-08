@@ -525,10 +525,8 @@ cc_pp_end:
     ret
 
 ; The array table is idle until the translation unit is emitted.
-cc_source_dir equ cc_array_table
-%if CC_ARRAY_COUNT*CC_ARRAY_RECORD < FILE_NAME
-    %error Compiler source directory exceeds the array table
-%endif
+; Include lookup finishes before the executable output path is used.
+cc_source_dir equ file_target_path
 cc_source_parent:
     mov byte [U(cc_source_dir)], 0
     cmp word [si], '-'

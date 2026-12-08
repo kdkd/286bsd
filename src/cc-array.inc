@@ -32,6 +32,10 @@ cc_declare_pointer_array:
 cc_declare_int_array:
     mov byte [U(cc_array_type)], 1
 cc_array_declared:
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_alias_name
+    jnc cc_array_error
+%endif
 %ifndef CF_EXTENDED_IO
     cmp byte [U(cc_array_name)], 0
     jne cc_array_error
@@ -382,7 +386,12 @@ cc_array_error:
 
 %ifdef CF_EXTENDED_IO
 cc_arrays_used db 0
+%ifdef CF_COMMAND_OVERLAYS
+cc_array_table equ cc_aliases_end
+cc_array_table_end equ cc_array_table+CC_ARRAY_COUNT*CC_ARRAY_RECORD
+%else
 cc_array_table times CC_ARRAY_COUNT*CC_ARRAY_RECORD db 0
+%endif
 cc_array_type db 0
 %else
 cc_array_name times CC_IDENT_BYTES db 0

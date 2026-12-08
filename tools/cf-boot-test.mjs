@@ -286,6 +286,42 @@ async function checkSignedTypes(command) {
   console.log('Passed: short, ssize_t and pid_t work in declarations, calls, arrays, sizeof and signed system call results.');
 }
 
+async function checkTypedefs(command) {
+  const path = '/spool/type-alias.c';
+  await command('write ' + path + ' typedef short int Word;', prompt);
+  for (const line of [
+    'typedef Word Value;',
+    'typedef ssize_t Count;',
+    'static Value total;',
+    'static Word first(Value *words) { return words[0]; }',
+    'int main(void) { Word words[2]; Value *cursor; Count n;',
+    'words[0]=-19; cursor=words; total=first(cursor); n=sizeof(Value);',
+    'if (total!=-19 || n!=2) return 1; return 72; }',
+  ]) {
+    await command('append ' + path + ' ' + line, prompt);
+  }
+  await command('cc ' + path, 'bytes of 80286 code');
+  await command('./a.out', prompt);
+  await command('echo $?', '\r\n72\r\n');
+  for (const source of [
+    'int main(void) { Word missing; return 0; }',
+    'typedef int main; int main(void) { return 0; }',
+    'typedef int Dup; typedef short Dup; int main(void) { return 0; }',
+    'typedef int Dup; int Dup; int main(void) { return 0; }',
+    'typedef int Dup; int main(void) { int Dup; return 0; }',
+  ]) {
+    await command('write ' + path + ' ' + source, prompt);
+    await command('cc ' + path, 'cc: unsupported syntax or size');
+  }
+  for (let index = 0; index < 9; index++) {
+    await command((index ? 'append ' : 'write ') + path + ' typedef int Type' + index + ';', prompt);
+  }
+  await command('append ' + path + ' int main(void) { return 0; }', prompt);
+  await command('cc ' + path, 'cc: unsupported syntax or size');
+  await command('rm ' + path, prompt);
+  console.log('Passed: native integer typedefs apply to declarations, pointers, globals and sizeof, with per-file scope and name and table limits.');
+}
+
 async function checkSizeof(command) {
   const source = '/spool/sizeof.c';
   const lines = [
@@ -4442,6 +4478,7 @@ try {
       await checkGlobalState(command);
       await checkSizeof(command);
       await checkSignedTypes(command);
+      await checkTypedefs(command);
       await checkLongIdentifiers(command);
       await checkCompoundAssignments(command);
       await checkAssignmentValues(command);

@@ -6,10 +6,71 @@
 cc_globals equ cc_switch_tables+2*SWITCH_BYTES
 cc_functions equ cc_globals+CC_GLOBAL_LIMIT*CC_GLOBAL_BYTES
 cc_symbols equ cc_functions+CC_FUNCTIONS*CC_FUNC_SIZE
+cc_aliases equ cc_symbols+CC_LOCAL_COUNT*CC_IDENT_BYTES
+cc_aliases_end equ cc_aliases+8*CC_IDENT_BYTES
+
+; File-scope aliases share the signed word representation.
+cc_define_alias:
+    call cc_integer_type
+    jc cc_call_error
+    push si
+    call cc_integer_type
+    jnc .used
+    mov bx, U(cc_alias_reserved)
+    call cc_find_token
+.used:
+    pop si
+    jnc cc_call_error
+    call cc_identifier
+    jc cc_call_error
+    call cc_find_function
+    jnc cc_call_error
+    call cc_find_global
+    jnc cc_call_error
+    call cc_end_statement
+    jc cc_call_error
+    mov bx, [U(cc_alias_end)]
+    cmp bx, U(cc_aliases_end)
+    jae cc_call_error
+    push si
+    push di
+    mov si, U(cc_ident)
+    mov di, bx
+    call copy_string
+    pop di
+    pop si
+    add word [U(cc_alias_end)], CC_IDENT_BYTES
+    clc
+    ret
+
+cc_alias_name:
+    push si
+    mov si, U(cc_ident)
+    call cc_alias_type
+    pop si
+    ret
+
+cc_alias_type:
+    mov bx, U(cc_aliases)
+.next:
+    cmp bx, [U(cc_alias_end)]
+    jae cc_call_error
+    call cc_token
+    jnc .done
+    add bx, CC_IDENT_BYTES
+    jmp .next
+.done:
+    ret
+
+cc_alias_end dw 0
+token_typedef db "typedef",0
+cc_alias_reserved dw U(token_main),0, U(token_void),0, U(token_typedef),0, 0
 
 cc_define_global:
     call cc_identifier
     jc .done
+    call cc_alias_name
+    jnc .invalid
     call cc_find_function
     jnc .invalid
     call cc_find_global

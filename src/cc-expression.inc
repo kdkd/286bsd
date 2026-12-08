@@ -754,6 +754,10 @@ cc_declare:
     ret
 
 cc_register_local:
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_alias_name
+    jnc .duplicate
+%endif
     call cc_array_symbol
     je .duplicate
     call cc_lookup

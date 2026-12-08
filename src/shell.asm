@@ -342,7 +342,7 @@ shell_workspace
     %if W(worker_environment)+WORKER_ENV_BYTES > WORKER_BYTES-CC_ARRAY_MAX-CC_FRAME_BYTES-128 || WORKER_ENV_BYTES < SHELL_VAR_BYTES+EXEC_PATH_BYTES+HOME_PATH_BYTES+TERM_NAME_MAX+1+3*7
         %error Native environment or worker stack exceeds its workspace
     %endif
-    %if U(cc_symbols)+CC_LOCAL_COUNT*CC_IDENT_BYTES > U(root_buffer_a)+1024
+    %if U(cc_array_table_end) > U(root_buffer_a)+1024
         %error Compiler symbols exceed the translation unit workspace
     %endif
     %if CF_CC_LIBRARY_ADDR+CF_CC_LIBRARY_BYTES > U(root_buffer_a)+root_buffer_bytes || shell_cc_library_overlay_end-shell_cc_library_overlay > CF_CC_LIBRARY_BYTES

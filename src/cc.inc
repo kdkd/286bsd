@@ -71,6 +71,7 @@ cmd_cc:
 %ifdef CF_COMMAND_OVERLAYS
     mov [U(cc_global_count)], al
     mov [U(cc_main_seen)], al
+    mov word [U(cc_alias_end)], U(cc_aliases)
 %else
     mov [U(cc_has_args)], al
 %endif
@@ -160,6 +161,13 @@ cc_translation_unit:
 %ifdef CF_COMMAND_OVERLAYS
     call skip_spaces
     jz .end
+    mov bx, U(token_typedef)
+    call cc_token
+    jc .declaration
+    call cc_define_alias
+    jnc cc_translation_unit
+    ret
+.declaration:
     mov bx, U(cc_static_token)
     call cc_token
     xor ax, ax
@@ -948,7 +956,7 @@ cc_integer_type:
     jnc .done
     mov bx, U(token_short)
     call cc_token
-    jc .done
+    jc cc_alias_type
     mov bx, U(token_int)
     call cc_token
     clc
