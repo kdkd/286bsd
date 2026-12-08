@@ -158,12 +158,17 @@ make_recipe_text:
     je .filter
     cmp al, 'N'
     je .filter
+    cmp al, '='
+    je .suffix
     call make_path_words
 .reference_restore:
     pop bp
     jmp .rest
 .filter:
     call make_filter_words
+    jmp .reference_restore
+.suffix:
+    call make_suffix_words
     jmp .reference_restore
 .depth:
     stc
@@ -310,7 +315,7 @@ make_reference_value:
     cmp al, 'N'
     je .filter
     jcxz .path_flag
-    jmp .bad
+    jmp .suffix
 .path_flag:
     cmp al, 'H'
     je .path_value
@@ -319,11 +324,17 @@ make_reference_value:
     cmp al, 'R'
     je .path_value
     cmp al, 'E'
-    jne .bad
+    je .path_value
+.suffix:
+    mov al, '='
 .path_value:
 .filter:
+    cmp al, '='
     push ax
     lea ax, [bx+2]
+    jne .pattern
+    dec ax
+.pattern:
     push ax
     mov cx, bx
     sub cx, si
@@ -337,7 +348,7 @@ make_reference_value:
     ret
 
 ; Edit the expanded span BX:DI in place. All replacements fit within
-; their source words. Filters use a NUL delimiter to leave matches intact.
+; their source words except suffix substitutions, which copy input first.
 make_path_words:
     push dx
     push bp
@@ -345,6 +356,8 @@ make_path_words:
     cmp al, 'M'
     je .start
     cmp al, 'N'
+    je .start
+    cmp al, '='
     je .start
     mov ah, '/'
     cmp al, 'R'
@@ -358,6 +371,15 @@ make_path_words:
     mov si, bx
     mov di, bx
     xor bp, bp
+    cmp al, '='
+    jne .skip
+    mov cx, dx
+    sub cx, si
+    mov di, U(root_buffer_a)
+    rep movsb
+    mov dx, di
+    mov si, U(root_buffer_a)
+    mov di, bx
 .skip:
     cmp si, dx
     jae .done
@@ -380,6 +402,8 @@ make_path_words:
     inc si
     jmp .scan
 .found:
+    cmp al, '='
+    je .prefix
     test ah, ah
     jnz .suffix
     call make_filter_match
@@ -393,11 +417,15 @@ make_path_words:
 .prefix:
     test bp, bp
     jz .first
+    cmp di, U(build_args)+LINE_MAX
+    jae .overflow
     mov byte [di], ' '
     inc di
 .first:
     mov bp, 1
     push si
+    cmp al, '='
+    je .replace_suffix
     cmp al, 'H'
     je .head
     cmp al, 'R'
@@ -423,11 +451,112 @@ make_path_words:
 .next_word:
     pop si
     jmp .skip
+.replace_suffix:
+    call make_suffix_copy
+    jnc .next_word
+    pop si
+.overflow:
+    stc
+    jmp .return
+.done:
+    clc
+.return:
+    pop bp
+    pop dx
+    ret
+
+; The System V form has two literal suffixes divided by the first '='.
+make_suffix_words:
+    push di
+    push bx
+    mov di, si
+    xor bx, bx
+.scan:
+    cmp di, bp
+    jae .ready
+    cmp byte [di], '%'
+    je .bad
+    cmp byte [di], '='
+    jne .advance
+    test bx, bx
+    jnz .advance
+    mov bx, di
+.advance:
+    inc di
+    jmp .scan
+.ready:
+    test bx, bx
+    jz .bad
+    mov [U(make_suffix_old)], si
+    mov ax, bx
+    sub ax, si
+    mov [U(make_suffix_old_size)], ax
+    inc bx
+    mov [U(make_suffix_new)], bx
+    sub di, bx
+    mov [U(make_suffix_new_size)], di
+    pop bx
+    pop di
+    mov al, '='
+    jmp make_path_words
+.bad:
+    pop bx
+    pop di
+    stc
+    ret
+
+; Copy the word at CX:SI to DI, substituting the last bytes on a match.
+make_suffix_copy:
+    push ax
+    push dx
+    push bp
+    mov dx, si
+    xor bp, bp
+    mov bx, si
+    sub bx, [U(make_suffix_old_size)]
+    cmp bx, cx
+    jb .copy
+    push cx
+    push di
+    mov si, bx
+    mov di, [U(make_suffix_old)]
+    mov cx, [U(make_suffix_old_size)]
+    test cx, cx
+    jz .compared
+    repe cmpsb
+.compared:
+    pop di
+    pop cx
+    jne .copy
+    mov dx, bx
+    mov bp, [U(make_suffix_new_size)]
+.copy:
+    mov si, cx
+    mov cx, dx
+    sub cx, si
+    mov ax, di
+    add ax, cx
+    add ax, bp
+    cmp ax, U(build_args)+LINE_MAX
+    ja .overflow
+    rep movsb
+    mov cx, bp
+    mov si, [U(make_suffix_new)]
+    rep movsb
+    clc
+    jmp .done
+.overflow:
+    stc
 .done:
     pop bp
     pop dx
-    clc
+    pop ax
     ret
+
+make_suffix_old dw 0
+make_suffix_old_size dw 0
+make_suffix_new dw 0
+make_suffix_new_size dw 0
 
 ; BP is the closing delimiter and SI the beginning of the pattern text.
 make_filter_words:

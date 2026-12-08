@@ -3335,6 +3335,12 @@ async function checkMakePathModifiers(serial) {
     '\t@echo "$<|${FILTERS:M*.c}|${FILTERS:N*.c}"',
     '\t@echo "${FILTERS:M[a-c]*}|${FILTERS:Mliteral\\[?\\].c}|${FILTERS:Mnone*}"',
     '\t@echo "${FILTERS:N}|${FILTERS:M}"',
+    'FILESRC=/etc/passwd.txt',
+    'suffix: ${FILESRC:.txt=}',
+    '\t@echo "$<|${FILTERS:.c=.object}|${FILTERS:.c=}"',
+    '\t@echo "${SMALL:=.extra}|${MISSING:.c=.o}"',
+    'overflow:', '\t@echo ${FILTERS:=' + 'x'.repeat(64) + '}',
+    'pattern:', '\t@echo ${FILTERS:%.c=%.o}',
     'bad:', '\t@echo ${FILES:TH}',
     '',
   ].join('\n'));
@@ -3349,13 +3355,20 @@ async function checkMakePathModifiers(serial) {
       await command('make -f /spool/paths.mk filter',
         '\r\n/etc/passwd|alpha.c gamma.c literal[1].c|beta.h delta\r\n' +
         'alpha.c beta.h|literal[1].c|\r\nalpha.c beta.h gamma.c delta literal[1].c|\r\n');
+      await command('make -f /spool/paths.mk SMALL=abc suffix',
+        '\r\n/etc/passwd|alpha.object beta.h gamma.object delta literal[1].object|' +
+        'alpha beta.h gamma delta literal[1]\r\nabc.extra|\r\n');
+      for (const target of ['overflow', 'pattern']) {
+        await command('make -f /spool/paths.mk ' + target, 'make: invalid or oversized recipe expansion');
+        await command('echo $?', '\r\n2\r\n');
+      }
       await command('make -f /spool/paths.mk bad', 'make: invalid or oversized recipe expansion');
       await command('echo $?', '\r\n2\r\n');
     });
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: make path modifiers and glob filters operate on expanded word lists in prerequisites and recipes.');
+  console.log('Passed: make path modifiers, glob filters, and literal suffix replacement handle expanded word lists and size limits.');
 }
 
 async function checkMakeConditionals(serial) {

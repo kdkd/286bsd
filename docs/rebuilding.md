@@ -393,6 +393,8 @@ keep only suffixes. These follow the FreeBSD 2.2.6 word rules.
 Use `${FILES:M*.c}` to select matching words or `${FILES:N*.c}` to
 select the rest. Patterns accept `*`, `?`, bracket sets and ranges,
 and a backslash to quote a special character.
+Use `${SOURCES:.c=.o}` to substitute a literal suffix in every matching
+word. A missing replacement removes the suffix.
 [FreeBSD 2.2.6 make(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.6-RELEASE&query=make&sektion=1)
 
 `make -f /usr/src/ports/Makefile.cf /spool/bin/m4` builds the native
