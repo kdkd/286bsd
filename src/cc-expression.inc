@@ -178,10 +178,10 @@ cc_term:
     cmp al, '%'
     jne .end
 .operator:
-    push ax
     inc si
     call cc_room
-    jc .pop_error
+    jc .done
+    push ax
 %ifdef CF_COMMAND_OVERLAYS
     push di
 %endif
@@ -190,8 +190,21 @@ cc_term:
     call cc_factor
 %ifdef CF_COMMAND_OVERLAYS
     pop bx
+%endif
     pop ax
     jc .done
+    call cc_term_rhs
+    jnc .next
+    ret
+.end:
+    clc
+.done:
+    ret
+
+; AL holds the operator. The right operand follows PUSH AX at BX when
+; the compiler can inspect and replace its emitted instructions.
+cc_term_rhs:
+%ifdef CF_COMMAND_OVERLAYS
     cmp al, '*'
     jne .stack
     call cc_rhs_immediate
@@ -204,18 +217,16 @@ cc_term:
     stosw
     mov al, cl
     stosb
-    jmp .next
+    jmp .ready
 .multiply_word:
     mov ax, 0xc069             ; imul ax, ax, imm16
     stosw
     mov ax, cx
     stosw
-    jmp .next
+    jmp .ready
 .stack:
-    push ax
-%else
-    jc .pop_error
 %endif
+    push ax
     call cc_room
     jc .pop_error
     mov ax, 0xc389             ; mov bx, ax
@@ -227,7 +238,7 @@ cc_term:
     jne .division
     mov ax, 0xebf7             ; imul bx
     stosw
-    jmp .next
+    ret
 .division:
     push ax
     mov al, 0x99               ; cwd
@@ -236,17 +247,15 @@ cc_term:
     stosw
     pop ax
     cmp al, '/'
-    je .next
+    je .ready
     mov ax, 0xd089             ; mov ax, dx
     stosw
-    jmp .next
+.ready:
+    clc
+    ret
 .pop_error:
     pop ax
     stc
-    ret
-.end:
-    clc
-.done:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
@@ -256,6 +265,20 @@ cc_term:
 cc_binary_rhs:
     call cc_rhs_immediate
     jc .memory
+    cmp cx, 1
+    jne .constant
+    cmp al, 1
+    je .increment
+    cmp al, 0x29
+    jne .constant
+    mov al, 0x48               ; dec ax
+    jmp .step
+.increment:
+    mov al, 0x40               ; inc ax
+.step:
+    stosb
+    ret
+.constant:
     add al, 4                   ; Use the accumulator and word immediate.
     stosb
     mov ax, cx
@@ -263,29 +286,26 @@ cc_binary_rhs:
     clc
     ret
 .memory:
-    lea cx, [bx+4]
     cmp cx, di
     jne .register
-    cmp word [bx+1], 0x468b    ; mov ax, [bp+disp8]
-    jne .global
-    mov di, bx
-    or al, 2                   ; Use AX as the destination instead.
     mov ah, 0x46
-    stosw
-    mov al, [bx+3]
-    stosb
-    clc
-    ret
-.global:
+    cmp word [bx+1], 0x468b    ; mov ax, [bp+disp8]
+    je .direct
     cmp byte [bx+1], 0xa1      ; mov ax, [disp16]
     jne .register
-    mov di, bx
-    or al, 2
     mov ah, 6
+.direct:
+    mov di, bx
+    or al, 2                   ; Use AX as the destination instead.
     stosw
+    cmp ah, 6
+    je .address
+    mov al, [bx+3]
+    stosb
+    ret
+.address:
     mov ax, [bx+2]
     stosw
-    clc
     ret
 .register:
     call cc_room
@@ -1083,8 +1103,7 @@ cc_compound_local:
 
 ; The caller emitted the current value in AX. Keep it on the worker stack
 ; while evaluating the right operand, then leave the new value in AX.
-%define CC_COMPOUND_DIVIDE 1
-%define CC_COMPOUND_MODULO 2
+%define CC_COMPOUND_TERM 0x80
 cc_compound_rhs:
     lodsw
     mov bx, U(cc_compound_ops)
@@ -1093,59 +1112,36 @@ cc_compound_rhs:
     je cc_call_error
     cmp al, [bx]
     je .found
-    add bx, 3
+    add bx, 2
     jmp .lookup
 .found:
     call cc_room
     jc .done
-    push word [bx+1]
+    mov al, [bx+1]
+    push ax
+    push di
     mov al, 0x50                ; push ax
     stosb
     call cc_expression
     pop bx
+    pop ax
     jc .done
-    call cc_room
-    jc .done
-    mov ax, 0xc389              ; mov bx, ax
-    stosw
-    mov al, 0x58                ; pop ax
-    stosb
-    cmp bx, CC_COMPOUND_MODULO
-    jbe .divide
-    mov ax, bx
-    stosw
-    jmp .ready
-.divide:
-    mov al, 0x99                ; cwd
-    stosb
-    mov ax, 0xfbf7              ; idiv bx
-    stosw
-    cmp bx, CC_COMPOUND_MODULO
-    jne .ready
-    mov ax, 0xd089              ; mov ax, dx
-    stosw
-.ready:
-    clc
+    test al, CC_COMPOUND_TERM
+    jz cc_binary_rhs
+    and al, ~CC_COMPOUND_TERM
+    jmp cc_term_rhs
 .done:
     ret
 
 cc_compound_ops:
-    db '+'
-    dw 0xd801
-    db '-'
-    dw 0xd829
-    db '*'
-    dw 0xebf7
-    db '/'
-    dw CC_COMPOUND_DIVIDE
-    db '%'
-    dw CC_COMPOUND_MODULO
-    db '&'
-    dw 0xd821
-    db '^'
-    dw 0xd831
-    db '|'
-    dw 0xd809
+    db '+', 0x01
+    db '-', 0x29
+    db '*', '*' | CC_COMPOUND_TERM
+    db '/', '/' | CC_COMPOUND_TERM
+    db '%', '%' | CC_COMPOUND_TERM
+    db '&', 0x21
+    db '^', 0x31
+    db '|', 0x09
     db 0
 %endif
 

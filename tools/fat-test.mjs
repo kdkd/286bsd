@@ -96,7 +96,9 @@ async function prepareFatExecutable(dos) {
   const program = await boot(async (command) => {
     await command('write ' + source + ' int main(int argc,char **argv){if(argc!=2 || strcmp(argv[1],"fat")) return 33;', 'at286% ');
     await command('append ' + source + ' puts("FAT replacement"); return 0', 'at286% ');
-    for (let line = 0; line < 10; line++) await command('append ' + source + ' ' + '+1'.repeat(59), 'at286% ');
+    for (let term = 0; term < 590; term += 24) {
+      await command('append ' + source + ' ' + '+257'.repeat(Math.min(24, 590 - term)), 'at286% ');
+    }
     await command('append ' + source + ' ;}', 'at286% ');
     await command(`cc -o ${target} ${source}`, 'cc: wrote ' + target);
     const encoded = await command('uuencode ' + target + ' FATEXEC', '\r\nend\r\n');
@@ -909,8 +911,8 @@ try {
       await command('rm /spool/disktext', 'at286% ');
 
       await command('write /spool/long.c int main(void){sleep(4); return 0', 'at286% ');
-      for (let line = 0; line < 10; line++) {
-        await command('append /spool/long.c ' + '+1'.repeat(60), 'at286% ');
+      for (let term = 0; term < 600; term += 24) {
+        await command('append /spool/long.c ' + '+257'.repeat(Math.min(24, 600 - term)), 'at286% ');
       }
       await command('append /spool/long.c ; }', 'at286% ');
       await command('cc -o /spool/longtext /spool/long.c', 'cc: wrote /spool/longtext');

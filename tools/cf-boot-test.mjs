@@ -341,8 +341,8 @@ async function checkSpoolMtime(serial) {
 async function checkTextSwap(command) {
   await command('write /spool/swap.c static int state=40;', prompt);
   await command('append /spool/swap.c int main(void){state=state+2; sleep(4); puts("CF worker resumed"); return state-42', prompt);
-  for (let line = 0; line < 15; line++) {
-    await command('append /spool/swap.c ' + '+1'.repeat(59), prompt);
+  for (let term = 0; term < 885; term += 24) {
+    await command('append /spool/swap.c ' + '+257'.repeat(Math.min(24, 885 - term)), prompt);
   }
   await command('append /spool/swap.c ;}', prompt);
   await command('cc /spool/swap.c', 'bytes of 80286 code');
@@ -5672,6 +5672,10 @@ async function checkCompilerMemoryOperands(serial) {
     '    answer=x+adjustment; if(answer!=19) return 8;',
     '    answer=-19; if(answer+~4!=-24) return 9;',
     '    answer=-(x=6); if(answer!=-6 || x!=6) return 10;',
+    '    answer=x+1; if(answer!=7) return 11;',
+    '    answer=x-1; if(answer!=5) return 12;',
+    '    answer+=adjustment; if(answer!=16) return 13;',
+    '    answer-=1; if(answer!=15) return 14;',
     '    return 42;',
     '}',
     'int main(void) { int left=20, right=7; return check(left, right); }', '',
@@ -5694,6 +5698,11 @@ async function checkCompilerMemoryOperands(serial) {
     assert.ok(text.includes(Buffer.from([0x03, 0x06])), 'missing global memory operand');
     assert.ok(text.includes(Buffer.from([0xb8, 0xed, 0xff])), 'missing folded negative constant');
     assert.ok(text.includes(Buffer.from([0x05, 0xfb, 0xff])), 'missing folded complement in addition');
+    for (const step of [0x40, 0x48]) {
+      assert.ok(text.some((opcode, offset) =>
+        opcode === 0x8b && text[offset + 1] === 0x46 && text[offset + 3] === step),
+      'missing accumulator step after a local load');
+    }
     const disassembly = await command('objdump -d local-rhs', prompt);
     assert.match(disassembly, /sub ax, \[bp\+disp8\]/);
     assert.match(disassembly, /push word \[bp\+disp8\]/);
@@ -7003,8 +7012,8 @@ try {
     if (directories) await command('append /root/rc export PATH=/spool/projects', prompt);
     assert.match(await command('sync', 'Disk generation '), /Disk generation [1-9]\d*/);
     await command('write /spool/calc.c int main(void){puts("large native program"); return 0', prompt);
-    for (let line = 0; line < 10; line++) {
-      await command('append /spool/calc.c ' + '+1'.repeat(59), prompt);
+    for (let term = 0; term < 590; term += 24) {
+      await command('append /spool/calc.c ' + '+257'.repeat(Math.min(24, 590 - term)), prompt);
     }
     await command('append /spool/calc.c ; }', prompt);
     await command('cc /spool/calc.c', 'bytes of 80286 code');
