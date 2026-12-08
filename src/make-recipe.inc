@@ -160,6 +160,8 @@ make_recipe_text:
     je .filter
     cmp al, '='
     je .suffix
+    cmp al, 'S'
+    je .substitute
     call make_path_words
 .reference_restore:
     pop bp
@@ -169,6 +171,9 @@ make_recipe_text:
     jmp .reference_restore
 .suffix:
     call make_suffix_words
+    jmp .reference_restore
+.substitute:
+    call make_substitute_words
     jmp .reference_restore
 .depth:
     stc
@@ -314,6 +319,8 @@ make_reference_value:
     je .filter
     cmp al, 'N'
     je .filter
+    cmp al, 'S'
+    je .path_value
     jcxz .path_flag
     jmp .suffix
 .path_flag:

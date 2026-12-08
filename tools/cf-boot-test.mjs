@@ -3372,6 +3372,42 @@ async function checkMakePathModifiers(serial) {
   console.log('Passed: make path modifiers, glob filters, and literal suffix replacement handle expanded word lists and size limits.');
 }
 
+async function checkMakeSubstitution(serial) {
+  const clean = readFileSync(disk);
+  const input = join(scratch, 'make-substitute.mk');
+  writeFileSync(input, [
+    'WORDS=ark arkark barc xark ark/ark ARK',
+    'PATHSOURCE=/etc/wd', 'REPEATED=aaaa', 'PART=ark/ark',
+    'all: ${PATHSOURCE:S/wd/passwd/}',
+    `\t@echo '$<|\${WORDS:S/ark/x/}|\${WORDS:S/ark/x/g}'`,
+    `\t@echo '\${WORDS:S/^ark/y/}|\${WORDS:S/ark$/z/}'`,
+    `\t@echo '\${WORDS:S/^ark$//}|\${MISSING:S/w/x/}'`,
+    `\t@echo '\${PART:S/ark\\/ark/<&>/}|\${PART:S|/|\\&|}|\${PART:S|$|.o|g}'`,
+    `\t@echo '\${REPEATED:S/aa/aaa/g}|\${REPEATED:S/^/start-/g}'`,
+    'overflow:', '\t@echo ${REPEATED:S/a/' + 'q'.repeat(45) + '/g}',
+    'truncated:', '\t@echo ${PART:S/ark/x}',
+    'badflag:', '\t@echo ${PART:S/ark/x/z}',
+    '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'subst.mk', input]);
+  try {
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('make -f /spool/subst.mk all',
+        '\r\n/etc/passwd|x xark barc xx x/ark ARK|x xx barc xx x/x ARK\r\n' +
+        'y yark barc xark y/ark ARK|z arkz barc xz ark/z ARK\r\n' +
+        'arkark barc xark ark/ark ARK|\r\n<ark/ark>|ark&ark|ark/ark.o\r\naaaaaa|start-aaaa\r\n');
+      for (const target of ['overflow', 'truncated', 'badflag']) {
+        await command('make -f /spool/subst.mk ' + target, 'make: invalid or oversized recipe expansion');
+        await command('echo $?', '\r\n2\r\n');
+      }
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: make :S replaces literal text in each word, handles anchors and escapes, and rejects malformed or oversized substitutions.');
+}
+
 async function checkMakeConditionals(serial) {
   const clean = readFileSync(disk);
   const files = [
@@ -6442,6 +6478,7 @@ try {
     await checkMakeSyntax(serial);
     await checkMakeModifiers(serial);
     await checkMakePathModifiers(serial);
+    await checkMakeSubstitution(serial);
     await checkMakeIncludes(serial);
     await checkMakeConditionals(serial);
     await checkCaseScripts(serial);

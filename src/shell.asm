@@ -226,6 +226,7 @@ shell_cc_library_overlay_end:
 section .build follows=.cclibrary vfollows=.text align=512 valign=512
 shell_build_overlay:
 %include "make-recipe.inc"
+%include "make-substitute.inc"
 %include "make-normalize.inc"
 shell_build_overlay_end:
 

@@ -395,6 +395,11 @@ select the rest. Patterns accept `*`, `?`, bracket sets and ranges,
 and a backslash to quote a special character.
 Use `${SOURCES:.c=.o}` to substitute a literal suffix in every matching
 word. A missing replacement removes the suffix.
+Use `${SOURCES:S/.c$/.o/}` for literal search and replacement within
+each word. Anchor a match with `^` or `$`, add `g` after the last
+delimiter to replace all matches, and use `&` for the matched text.
+You can choose a different delimiter and escape special characters.
+Patterns and replacements are literal text.
 [FreeBSD 2.2.6 make(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.6-RELEASE&query=make&sektion=1)
 
 `make -f /usr/src/ports/Makefile.cf /spool/bin/m4` builds the native
