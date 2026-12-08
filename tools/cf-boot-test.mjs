@@ -4625,6 +4625,8 @@ async function checkShellRead(serial) {
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'read-input', source]);
   writeFileSync(source, 'x'.repeat(160) + '\n');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'read-long', source]);
+  writeFileSync(source, 'left\\\r\nright\\ word\r\n' + 'ignored\n'.repeat(200));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'read-escaped', source]);
   await withGuest(serial, async (guest, expect, command) => {
     await expect(prompt);
     const redirected = await command('read -p "unused prompt" R < /spool/read-input', prompt);
@@ -4644,6 +4646,12 @@ async function checkShellRead(serial) {
     await command('echo "$? [$R]"', '\r\n1 [first input line]\r\n');
     await command("echo '   literal \\backslash  ' | read -r R", prompt);
     await command('echo "$? [$R]"', '\r\n0 [literal \\backslash]\r\n');
+    await command("echo '\\ left\\ space\\ ' | read R", prompt);
+    await command('echo "$? [$R]"', '\r\n0 [ left space ]\r\n');
+    await command('read R < /spool/read-escaped', prompt);
+    await command('echo "$? [$R]"', '\r\n0 [leftright word]\r\n');
+    await command('read -r R < /spool/read-escaped', prompt);
+    await command('echo "$? [$R]"', '\r\n0 [left\\]\r\n');
     await command('IFS=" :"', prompt);
     await command("echo '  first : : tail  : more : ' | read FIRST SECOND TAIL", prompt);
     await command('echo "$? [$FIRST] [$SECOND] [$TAIL]"', '\r\n0 [first] [] [tail  : more :]\r\n');
@@ -4653,6 +4661,8 @@ async function checkShellRead(serial) {
     await command("echo ' left : right  ' | read FIRST SECOND", prompt);
     await command('echo "$? [$FIRST] [$SECOND]"', '\r\n0 [ left : right  ] []\r\n');
     await command('IFS=:', prompt);
+    await command("echo 'first\\:second:third\\:' | read FIRST TAIL", prompt);
+    await command('echo "$? [$FIRST] [$TAIL]"', '\r\n0 [first:second] [third:]\r\n');
     await command("echo 'left:next:tail' | read IFS SECOND TAIL", prompt);
     await command('echo "$? [$IFS] [$SECOND] [$TAIL]"', '\r\n0 [left] [next] [tail]\r\n');
     await command('unset IFS', prompt);
@@ -4663,16 +4673,20 @@ async function checkShellRead(serial) {
     guest.stdin.write('  alpha betz\x08a \r');
     await expect(prompt);
     await command('echo "$? [$R]"', '\r\n0 [alpha beta]\r\n');
+    await command('read -p "Join? " R', '\r\nJoin? ', false);
+    guest.stdin.write('part\\\r\nrest\r');
+    await expect(prompt);
+    await command('echo "$? [$R]"', '\r\n0 [partrest]\r\n');
     await command('read -p "Cancel? " R', '\r\nCancel? ', false);
     guest.stdin.write('\x03');
     await expect(prompt);
-    await command('echo "$? [$R]"', '\r\n130 [alpha beta]\r\n');
+    await command('echo "$? [$R]"', '\r\n130 [partrest]\r\n');
     await command('read -t 328 R', 'usage: read');
-    await command('echo "$? [$R]"', '\r\n2 [alpha beta]\r\n');
+    await command('echo "$? [$R]"', '\r\n2 [partrest]\r\n');
     const before = performance.now();
     await command('read -t 1 -p "Wait? " R', '\r\nWait? \r\n');
     assert.ok(performance.now() - before >= 700, 'read timed out before its deadline');
-    await command('echo "$? [$R]"', '\r\n1 [alpha beta]\r\n');
+    await command('echo "$? [$R]"', '\r\n1 [partrest]\r\n');
     await command('read -t 1 -p "Start? " R', '\r\nStart? ', false);
     guest.stdin.write('b');
     await expect('\r\nStart? b', false);
@@ -4688,6 +4702,7 @@ async function checkShellRead(serial) {
   writeFileSync(disk, clean);
   console.log('Passed: read assigns lines or fields from CF, pipes, and the console and handles EOF, limits, and interrupts.');
   console.log('Passed: read honors custom and empty IFS, preserves empty fields and the final remainder, and can assign IFS itself.');
+  console.log('Passed: read protects escaped separators and joins continued DOS and terminal lines, while read -r keeps backslashes.');
   console.log('Passed: read -t bounds the initial wait for terminal input and leaves the variable unchanged on timeout.');
 }
 

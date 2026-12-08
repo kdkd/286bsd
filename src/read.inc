@@ -1,5 +1,6 @@
 %define READ_TIMED 1
 %define READ_TOO_LONG 2
+%define READ_RAW 4
 %define READ_TICKS_PER_SECOND 100
 
 overlay_read:
@@ -14,7 +15,7 @@ overlay_read:
     add si, 2
     call skip_spaces
     cmp bl, 'r'
-    je .option
+    je .raw
     cmp bl, 't'
     je .timeout
     cmp bl, 'p'
@@ -22,6 +23,9 @@ overlay_read:
     call shell_path_word
     jc .usage
     mov [U(read_prompt)], dx
+    jmp .option
+.raw:
+    or byte [U(read_flags)], READ_RAW
     jmp .option
 .timeout:
     call parse_line_count.number
@@ -101,7 +105,8 @@ read_chunk:
     clc
     ret
 .newline:
-    stc
+    call read_line_end
+    jnc .next
     ret
 
 read_terminal:
@@ -186,6 +191,8 @@ read_terminal:
     mov byte [U(after_cr)], 1
 .entered:
     call read_echo_newline
+    call read_line_end
+    jnc .key
     jmp read_complete
 .interrupt:
     mov dx, U(edit_interrupt)
@@ -199,6 +206,38 @@ read_echo_newline:
     mov dx, U(newline)
     mov cx, 2
     jmp write_stderr_span
+
+; An odd run of backslashes before LF or CRLF quotes that line ending.
+read_line_end:
+    test byte [U(read_flags)], READ_RAW | READ_TOO_LONG
+    jnz .done
+    mov bx, di
+    cmp bx, U(var_value)
+    je .done
+    cmp byte [bx-1], 13
+    jne .trailing
+    dec bx
+.trailing:
+    mov dx, bx
+.scan:
+    cmp bx, U(var_value)
+    je .count
+    cmp byte [bx-1], 92
+    jne .count
+    dec bx
+    jmp .scan
+.count:
+    mov ax, dx
+    sub ax, bx
+    test al, 1
+    jz .done
+    mov di, dx
+    dec di
+    clc
+    ret
+.done:
+    stc
+    ret
 
 read_save_byte:
     cmp di, U(var_value)+LINE_MAX
@@ -224,14 +263,18 @@ read_commit:
     call read_load_ifs
     pop di
     cmp di, U(var_value)
-    je .terminate
+    je .prepare
     cmp byte [di-1], 13
-    jne .trim
+    jne .prepare
     dec di                     ; CRLF is one line ending.
+.prepare:
+    mov byte [di], 0
+    call read_unescape
 .trim:
     cmp di, U(var_value)
     je .terminate
-    mov al, [di-1]
+    lea si, [di-1]
+    mov al, [si]
     call read_ifs_kind
     cmp ah, 1
     jne .terminate
@@ -252,16 +295,16 @@ read_commit:
     jz .last_name
     ; Reuse the start of var_value while the unassigned fields stay ahead.
 .field_byte:
-    lodsb
+    mov al, [si]
     test al, al
     jz .field_end
     call read_ifs_kind
     test ah, ah
     jnz .field_end
+    inc si
     stosb
     jmp .field_byte
 .field_end:
-    dec si
     call read_skip_separator
     mov [U(read_fields)], si
     mov byte [di], 0
@@ -304,6 +347,33 @@ read_commit:
     mov ax, 1
     ret
 
+; Once the final input chunk has been read, its buffer can mark quoted
+; bytes in the compacted line so escaped IFS characters remain literal.
+read_unescape:
+    test byte [U(read_flags)], READ_RAW
+    jnz .done
+    mov si, U(var_value)
+    mov di, si
+.next:
+    lodsb
+    test al, al
+    jz .finish
+    xor dl, dl
+    cmp al, 92
+    jne .copy
+    inc dl
+    lodsb
+    test al, al
+    jz .finish
+.copy:
+    mov [di+U(root_buffer_a)-U(var_value)], dl
+    stosb
+    jmp .next
+.finish:
+    mov byte [di], 0
+.done:
+    ret
+
 ; Copy IFS before assigning any names, since assignments move variable records.
 ; var_input is the previous expansion's scratch and is idle during read.
 read_load_ifs:
@@ -321,6 +391,11 @@ read_load_ifs:
 ; any other IFS separator. Each nonwhitespace separator can end an empty field.
 read_ifs_kind:
     xor ah, ah
+    test byte [U(read_flags)], READ_RAW
+    jnz .lookup
+    cmp byte [si+U(root_buffer_a)-U(var_value)], 0
+    jne .return
+.lookup:
     push di
     mov di, U(var_input)
 .next:
@@ -339,6 +414,7 @@ read_ifs_kind:
     inc ah
 .done:
     pop di
+.return:
     ret
 
 read_skip_separator:
