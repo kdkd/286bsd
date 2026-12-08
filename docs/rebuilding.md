@@ -377,8 +377,9 @@ make's working directory, including when set with `-C`.
 
 `make -f /usr/src/ports/Makefile.cf /spool/bin/m4` builds the native
 macro processor. It provides the BSD quote syntax, `define`, `ifdef`,
-and `dnl` for parameterless text macros. Run `man m4` for limits and
-an example.
+and `dnl`. Use `$0` for the macro name, `$1` through `$3` for positional
+arguments, and `$#` for the argument count. Run `man m4` for examples
+and input limits.
 
 Use `install -d DIR ...` to create an installation tree and
 `install -c SOURCE ... DIRECTORY` to copy programs or data into it.

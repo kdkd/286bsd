@@ -5513,11 +5513,21 @@ async function checkNativeM4(serial) {
     "define(`OS', `AT')dnl",
     'greeting',
     "`inner `OS' stays quoted'",
+    "define(`tuple', ``$0'($#:$1/$2/$3/$9)')dnl",
+    'tuple',
+    'tuple()',
+    "tuple(`a,b', `(nested)', `third')",
+    "define(`money', `$$1/$x')dnl",
+    "money(`7')",
+    "define(`show', `[$1]')dnl",
+    "show(`OS')",
     '',
   ].join('\n'));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'template.m4', source]);
   writeFileSync(source, "define(`loop', `loop')dnl\nloop\n");
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'loop.m4', source]);
+  writeFileSync(source, "define(`repeat_text', `$1$1$1')dnl\nrepeat_text(`" + 'x'.repeat(100) + "')\n");
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'oversized.m4', source]);
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     await command('srcmount', 'Mounted read-only /usr/src overlay');
@@ -5528,16 +5538,19 @@ async function checkNativeM4(serial) {
     await command('echo $?', '\r\n0\r\n');
     await command('/spool/m4 /spool/loop.m4', 'm4: input, expansion or output error');
     await command('echo $?', '\r\n1\r\n');
+    await command('/spool/m4 /spool/oversized.m4', 'm4: input, expansion or output error');
+    await command('echo $?', '\r\n1\r\n');
   });
   const expected = "Welcome to 286BSD\ngreeting\n# greeting remains inside a comment\n" +
-    "(i286, shell)\nkept\nWelcome to AT\ninner `OS' stays quoted\n";
+    "(i286, shell)\nkept\nWelcome to AT\ninner `OS' stays quoted\n" +
+    'tuple(0:///)\ntuple(1:///)\ntuple(3:a,b/(nested)/third/)\n$7/$x\n[AT]\n';
   for (const name of ['m4-output', 'm4-pipe']) {
     const output = join(scratch, name);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, name, output]);
     assert.equal(readFileSync(output, 'utf8'), expected);
   }
   writeFileSync(disk, clean);
-  console.log('Passed: native m4 expands text from a file and pipe, preserves nested quotes and comments, and bounds recursive expansion.');
+  console.log('Passed: native m4 expands positional arguments from a file and pipe, preserves quotes and comments, and bounds expansion.');
 }
 
 async function checkNativeInstall(serial) {

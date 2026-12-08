@@ -4,7 +4,8 @@
 
 #define DEFS 320
 #define OUTPUT 576
-#define ARGS 120
+#define NAME_BYTES 32
+#define ARGS 152  /* The name followed by up to 120 argument bytes. */
 
 static int fd, pending, definitions, output, expansions;
 
@@ -102,7 +103,7 @@ static int quote(char *area, char *args, int at)
 
 static int collect(char *area, char *args, int *offset)
 {
-    int count = 0, depth = 0, at = 0, c;
+    int count = 1, depth = 0, at = NAME_BYTES, c;
 
     for (;;) {
         offset[count] = at;
@@ -113,8 +114,8 @@ static int collect(char *area, char *args, int *offset)
                 if (at < 0) return -1;
             } else if (!depth && (c == ',' || c == ')')) {
                 args[at++] = 0;
-                if (c == ')') return count + 1;
-                if (++count == 3 || at == ARGS) return -1;
+                if (c == ')') return count;
+                if (++count == 4 || at == ARGS) return -1;
                 break;
             } else {
                 if (c == '(') depth++;
@@ -136,6 +137,30 @@ static int replay(char *area, char *text)
     return 0;
 }
 
+/* Substitute the arguments while pushing replacement text in reverse. */
+static int expand(char *area, char *text, char *args, int *offset, int count)
+{
+    int at = strlen(text), c, arg;
+
+    while (at) {
+        c = text[--at];
+        if (at && text[at - 1] == '$') {
+            if (c == '#') {
+                at--;
+                c = '0' + count;
+            } else if (c >= '0' && c <= '9') {
+                at--;
+                arg = c - '0';
+                if (arg <= count && replay(area, &args[offset[arg]]))
+                    return -1;
+                continue;
+            }
+        }
+        if (push(area, c)) return -1;
+    }
+    return 0;
+}
+
 static int line(char *area, int keep)
 {
     int c;
@@ -149,23 +174,25 @@ static int line(char *area, int keep)
 
 static int word(char *area, int c)
 {
-    char name[32], args[ARGS];
-    int offset[3], at, i = 0, kind = 0, n = 0;
+    char args[ARGS];
+    int offset[4], at, i = 0, kind = 0, n = 0;
+
+    offset[0] = 0;
 
     do {
-        if (i == 31) return -1;
-        name[i++] = c;
+        if (i == NAME_BYTES - 1) return -1;
+        args[i++] = c;
         c = take(area);
     } while (letter(c) || (c >= '0' && c <= '9'));
-    name[i] = 0;
-    at = lookup(area, name);
+    args[i] = 0;
+    at = lookup(area, args);
     if (at < 0) {
-        if (!strcmp(name, "dnl")) kind = 1;
-        if (c == '(' && !strcmp(name, "define")) kind = 2;
-        if (c == '(' && !strcmp(name, "ifdef")) kind = 3;
+        if (!strcmp(args, "dnl")) kind = 1;
+        if (c == '(' && !strcmp(args, "define")) kind = 2;
+        if (c == '(' && !strcmp(args, "ifdef")) kind = 3;
     }
     if (at < 0 && !kind) {
-        for (n = 0; n < i; n++) if (emit(area, name[n])) return -1;
+        for (n = 0; n < i; n++) if (emit(area, args[n])) return -1;
         return push(area, c);
     }
     if (c == '(') {
@@ -173,11 +200,11 @@ static int word(char *area, int c)
         if (n < 0) return -1;
     } else if (push(area, c)) return -1;
     if (++expansions > 128) return -1;
-    if (at >= 0) return replay(area, &area[at + i + 1]);
+    if (at >= 0) return expand(area, &area[at + i + 1], args, offset, n);
     if (kind == 1) return line(area, 0);
-    if (kind == 2) return define(area, args, n > 1 ? &args[offset[1]] : "");
-    i = lookup(area, args) >= 0 ? 1 : 2;
-    if (i < n) return replay(area, &args[offset[i]]);
+    if (kind == 2) return define(area, &args[NAME_BYTES], n > 1 ? &args[offset[2]] : "");
+    i = lookup(area, &args[NAME_BYTES]) >= 0 ? 2 : 3;
+    if (i <= n) return replay(area, &args[offset[i]]);
     return 0;
 }
 
