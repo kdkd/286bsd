@@ -38,20 +38,7 @@ remove_arguments:
     jne ok
     jmp .usage
 .spelling:
-    ; Keep the existing whole-path spelling when an unquoted name has spaces.
-    call shell_path_quoted
-    jc .words
-    mov di, si
-.scan:
-    mov al, [di]
-    test al, al
-    jz .one
-    inc di
-    cmp al, ' '
-    ja .scan
-    push si
-    call file_kind
-    pop si
+    call shell_one_path
     jnc .one
 .words:
     push si
@@ -93,6 +80,24 @@ remove_arguments:
 .usage:
     say remove_usage
     mov ax, 1
+    ret
+
+; Keep the existing whole-path spelling when an unquoted name has spaces.
+shell_one_path:
+    call shell_path_quoted
+    jc .done
+    mov di, si
+.scan:
+    mov al, [di]
+    test al, al
+    jz .done
+    inc di
+    cmp al, ' '
+    ja .scan
+    push si
+    call file_kind
+    pop si
+.done:
     ret
 
 remove_action dw 0

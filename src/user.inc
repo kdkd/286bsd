@@ -543,43 +543,9 @@ cmd_jobs:
     sys SYS_JOBS
     ret
 
-cmd_kill:
-    xor dx, dx
-    cmp byte [si], '-'
-    jne do_jobctl
-    mov di, U(kill_stop)
-    call job_option
-    je cmd_stop
-    mov di, U(kill_cont)
-    call job_option
-    je cmd_bg
-    mov di, U(kill_term)
-    call job_option
-    je cmd_kill
-    jmp worker_error
-
-job_option:
-    push si
-.match:
-    mov al, [di]
-    test al, al
-    jz .end
-    inc di
-    cmp al, [si]
-    jne .miss
-    inc si
-    jmp .match
-.end:
-    cmp byte [si], ' '
-    jne .miss
-    call skip_spaces
-    add sp, 2
-    cmp si, si
-    ret
-.miss:
-    pop si
-    or al, 1
-    ret
+%ifndef CF_COMMAND_OVERLAYS
+%include "kill-user.inc"
+%endif
 
 cmd_stop:
     mov dx, JOB_STOP
@@ -1210,9 +1176,6 @@ account_games db "games",0
 home_operator db "/home/"
 account_operator db "operator",0
 job_stopped db "^Z",13,10,"Stopped",13,10,0
-kill_stop db "-STOP",0
-kill_cont db "-CONT",0
-kill_term db "-TERM",0
 flag_background db "&",0
 seconds db " seconds",13,10,0
 spin_started db "started PID ",0

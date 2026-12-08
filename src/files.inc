@@ -322,8 +322,19 @@ cmd_cat:
     cmp byte [si+1], ' '
     ja cmd_cat_format
 .path:
+    push si
+.scan:
+    lodsb
+    test al, al
+    jz .single
+    cmp al, ' '
+    ja .scan
+    pop si
+    jmp cmd_cat_format
+.single:
+    pop si
     call shell_path_operand
-    jc file_error
+    jc cat_file_error
 cmd_cat_raw:
     call disk_input_operand
 %endif
@@ -333,7 +344,7 @@ cmd_cat_raw:
     call same
     je .ordinary_path
     call resolve_path
-    jc file_error
+    jc cat_file_error
     mov di, U(syslog_path)
     call same
     jne .ordinary
@@ -349,15 +360,26 @@ cmd_cat_raw:
     jnc .local
     pop si
     call stream_open
-    jc file_error
+    jc cat_file_error
     jmp stream_cat
 .local:
     add sp, 2
 .output:
-    jc file_error
+    jc cat_file_error
     mov dx, si
     call write_span
     jmp ok
+
+%ifdef CF_COMMAND_OVERLAYS
+cat_file_error:
+    mov dx, U(no_file)
+    mov cx, no_file_end-no_file-1
+    call write_stderr_span
+    mov ax, 1
+    ret
+%else
+cat_file_error equ file_error
+%endif
 
 ; DS:SI data and CX length. Includes zeros for binaries.
 open_file:
@@ -933,6 +955,7 @@ null_path db "/dev/null",0
 motd_path db "/etc/motd",0
 syslog_path db "/var/log/messages",0
 no_file db "No such file",13,10,0
+no_file_end:
 not_dir db "Not a directory",13,10,0
 not_writable db "Read-only filesystem, invalid path, or RAM filesystem full",13,10,0
 dir_nonempty db "Directory not empty",13,10,0

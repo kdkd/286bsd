@@ -35,14 +35,50 @@ overlay_cat_format:
     call skip_spaces
     jmp .option
 .operand:
-    call shell_path_operand
-    jc .usage
-    cmp byte [U(cat_flags)], 0
-    je cmd_cat_raw
     xor ax, ax
     mov [U(cat_lineno)], ax
     mov [U(cat_lineno)+2], ax
     mov [U(cat_position)], ax
+    mov [U(cat_result)], ax
+    mov [U(cat_stdin_seen)], al
+    call shell_one_path
+    jnc .one
+.word:
+    call shell_path_word
+    jc .usage
+    push si
+    mov si, dx
+    call .file
+    pop si
+    or [U(cat_result)], ax
+    cmp byte [si], 0
+    jne .word
+    jmp .finish
+.one:
+    call .file
+    mov [U(cat_result)], ax
+.finish:
+    cmp byte [U(cat_position)], CAT_CR
+    jne .result
+    call .nonblank
+    mov al, 13
+    call print_char
+.result:
+    mov ax, [U(cat_result)]
+    ret
+.file:
+    cmp byte [si], 0
+    je .stdin
+    cmp word [si], '-'
+    jne .copy
+.stdin:
+    mov al, 1
+    xchg al, [U(cat_stdin_seen)]
+    test al, al
+    jnz ok
+.copy:
+    cmp byte [U(cat_flags)], 0
+    je cmd_cat_raw
     call disk_input_operand
     push si
     cmp byte [si], 0
@@ -56,21 +92,16 @@ overlay_cat_format:
     pop si
 .chunk:
     call [U(stream_read)]
-    jc file_error
-    jcxz .finish
+    jc cat_file_error
+    test cx, cx
+    jz ok
     call .scan
     jmp .chunk
 .buffered:
     pop si
     call open_file
-    jc file_error
+    jc cat_file_error
     call .scan
-.finish:
-    cmp byte [U(cat_position)], CAT_CR
-    jne ok
-    call .nonblank
-    mov al, 13
-    call print_char
     jmp ok
 .usage:
     say cat_usage
@@ -171,8 +202,10 @@ overlay_cat_format:
     ret
 
 cat_options db "nbs"
-cat_usage db "usage: cat [-bns] [FILE]",13,10,0
+cat_usage db "usage: cat [-bns] [FILE ...]",13,10,0
 cat_flags db 0
 cat_position db 0
 cat_was_blank db 0
+cat_stdin_seen db 0
+cat_result dw 0
 cat_lineno dd 0

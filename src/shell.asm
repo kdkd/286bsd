@@ -219,6 +219,9 @@ section .build follows=.cclibrary vfollows=.text align=512 valign=512
 shell_build_overlay:
 %include "make-recipe.inc"
 %include "make-normalize.inc"
+%define cmd_kill overlay_kill
+%include "kill-user.inc"
+%undef cmd_kill
 %define cmd_cp overlay_cp
 %define cmd_mv overlay_mv
 %include "copy-files.inc"

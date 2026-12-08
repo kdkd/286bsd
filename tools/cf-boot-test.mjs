@@ -1623,6 +1623,24 @@ async function checkShellGlobs(command) {
   console.log('Passed: native shell pathname expansion sorts matches, preserves literal arguments, and reports oversized expansions.');
 }
 
+async function checkCatOperands(command) {
+  const first = '/spool/cat-one';
+  const second = '/spool/cat two';
+  const output = '/spool/cat-out';
+  await command(`write ${first} first`, prompt);
+  await command(`write "${second}" second`, prompt);
+  await command(`cat ${first} "${second}"`, '\r\nfirst\r\nsecond\r\n');
+  await command(`cat ${second}`, '\r\nsecond\r\n');
+  await command(`cat -n ${first} "${second}"`, '\r\n     1\tfirst\r\n     2\tsecond\r\n');
+  await command(`echo inside | cat ${first} - - "${second}"`, '\r\nfirst\r\ninside\r\nsecond\r\n');
+  await command('cat /spool/cat*', '\r\nsecond\r\nfirst\r\n');
+  await command(`cat /spool/absent-cat ${first} > ${output}`, '\r\nNo such file\r\n');
+  await command('echo $?', '\r\n1\r\n');
+  await command(`cat ${output}`, '\r\nfirst\r\n');
+  await command(`rm ${first} "${second}" ${output}`, prompt);
+  console.log('Passed: cat concatenates paths and stdin in order, keeps numbering across files, and continues after a missing operand.');
+}
+
 async function checkV5Executable(serial) {
   const clean = readFileSync(disk);
   const { values } = shellBinary(readFileSync(shell));
@@ -1921,7 +1939,7 @@ async function checkMd5(serial, fixture) {
     await command('cat ' + extraPath + ' | md5', extraDigest);
     await command('md5 -q ' + extraPath, extraDigest);
     await command('/spool/read-root ' + extraPath + ' | md5', extraDigest);
-    await command('man cat | head -n 5', 'cat [-bns] [--] [FILE]');
+    await command('man cat | head -n 5', 'cat [-bns] [--] [FILE ...]');
     await command('whatis cat', 'cat(1) - copy, number or squeeze lines from a file');
     console.log('Passed: shell and native reads agree on the extra root extent, and man finds the new cat page.');
   });
@@ -5407,6 +5425,7 @@ try {
       if (directories) {
         await checkShellSearchPath(command);
         await checkShellGlobs(command);
+        await checkCatOperands(command);
       }
       await checkDup(command);
       await checkFork(guest, expect, command);

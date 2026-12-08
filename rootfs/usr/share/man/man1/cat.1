@@ -1,9 +1,10 @@
 CAT(1)  286BSD General Commands
 
-     cat [-bns] [--] [FILE]
+     cat [-bns] [--] [FILE ...]
 
-     Copy FILE to standard output. Omit FILE or use - to read
-     redirected or piped input.
+     Copy files to standard output in operand order. Omit FILE or use
+     - to read redirected or piped input. Quote paths containing spaces
+     when giving more than one file.
 
      -b   Number nonblank lines.
      -n   Number all lines. -b takes precedence.
