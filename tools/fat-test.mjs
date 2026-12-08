@@ -635,6 +635,11 @@ try {
         const directories = await command('find /dos -type d -name "DE*"', '\r\n/dos/DOCS/DEEP\r\n');
         assert.doesNotMatch(directories, /\.TXT\r\n/);
         const files = await command('find "/dos/docs" -name "*.TXT" -type f -print', '\r\n/dos/docs/DEEP/INDEX.TXT\r\n');
+        const top = await command('find /dos/docs -maxdepth 0', '\r\n/dos/docs\r\n');
+        assert.equal(top, 'find /dos/docs -maxdepth 0\r\n/dos/docs\r\nat286% ');
+        const direct = await command('find /dos/docs -mindepth 1 -maxdepth 1 -name "*.TXT"', '\r\n/dos/docs/PAGES.TXT\r\n');
+        assert.ok(!direct.includes('/dos/docs/DEEP/INDEX.TXT'), direct);
+        await command('find /dos/docs -mindepth 2 -maxdepth 2 -name INDEX.TXT', '\r\n/dos/docs/DEEP/INDEX.TXT\r\n');
         assert.ok(files.includes('\r\n/dos/docs/HELLO.TXT\r\n'), files);
         assert.ok(!files.includes('\r\n/dos/docs/DEEP\r\n'), files);
         const range = await command('find /dos/docs -type f -name "F1[3-5].DAT"', '\r\n/dos/docs/F15.DAT\r\n');

@@ -37,6 +37,9 @@ directories and matches the displayed names. Use `-type d` for
 directories or `-type c` for character devices. The shell accepts quoted
 paths and name patterns. In `case` and `find -name`, use `[abc]` for
 a set, `[a-z]` for a range, or `[!a-z]` to invert a set or range.
+Use `find PATH -mindepth 1 -maxdepth 1` to list immediate children.
+The starting path has depth zero, and FAT directory walks stop
+descending at the requested maximum depth.
 
 CF root files are read on demand from two extents that can hold up to
 64 KiB each. Extra root space is allocated from the end of the source

@@ -995,6 +995,35 @@ async function checkLsHumanSizes(serial) {
   console.log('Passed: ls -lh rounds CF sizes across byte and decimal boundaries.');
 }
 
+async function checkFindDepth(command) {
+  const root = '/spool/find depth';
+  await command(`mkdir -p "${root}/one/two"`, prompt);
+  await command(`write "${root}/one/local" direct child of one`, prompt);
+  await command(`write "${root}/one/two/leaf" depth three`, prompt);
+  const find = async (args, expected) => {
+    const output = await command('find ' + args, prompt);
+    const paths = output.split('\r\n').slice(1, -1);
+    assert.deepEqual(paths.sort(), expected.sort(), output);
+  };
+  await find('/ -maxdepth 0', ['/']);
+  await find('/etc -mindepth 1 -maxdepth 1 -name fstab', ['/etc/fstab']);
+  await find('/etc/fstab -mindepth 1', []);
+  await find(`"${root}" -maxdepth 0`, [root]);
+  await find(`"${root}" -mindepth 1 -maxdepth 1`, [root + '/one']);
+  await find(`"${root}" -mindepth 2 -maxdepth 2`, [root + '/one/local', root + '/one/two']);
+  await find(`"${root}" -mindepth 2 -maxdepth 1`, []);
+  for (const depth of ['-1', '"1 2"', '65536']) {
+    await command(`find "${root}" -maxdepth ${depth}`, 'usage: find');
+    await command('echo $?', '\r\n1\r\n');
+  }
+  await command(`rm "${root}/one/local"`, prompt);
+  await command(`rm "${root}/one/two/leaf"`, prompt);
+  for (const name of [root + '/one/two', root + '/one', root]) {
+    await command(`rmdir "${name}"`, prompt);
+  }
+  console.log('Passed: find depth limits count from the starting path across root files and the CF spool.');
+}
+
 async function checkLoadAverages(serial) {
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
@@ -4462,6 +4491,10 @@ try {
     await checkHistory(serial);
     await checkSpoolMtime(serial);
     await checkLsHumanSizes(serial);
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await checkFindDepth(command);
+    });
     await checkLoadAverages(serial);
     await checkShellArithmetic(serial);
     const clean = readFileSync(disk);

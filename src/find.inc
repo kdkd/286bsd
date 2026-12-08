@@ -10,6 +10,8 @@ cmd_find:
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(find_type)], 0
     mov byte [U(find_print_action)], 0
+    mov word [U(find_min_depth)], 0
+    mov word [U(find_max_depth)], -1
     cmp byte [si], 0
     je .path
     call shell_path_word
@@ -28,6 +30,12 @@ cmd_find:
     mov di, U(find_type_option)
     call same
     je .type_option
+    mov di, U(find_min_option)
+    call same
+    je .min_option
+    mov di, U(find_max_option)
+    call same
+    je .max_option
     mov di, U(find_print_option)
     call same
     je .text_option
@@ -76,6 +84,29 @@ cmd_find:
 .type:
     mov [U(find_type)], dl
     jmp .options
+.min_option:
+    mov di, U(find_min_depth)
+    jmp .depth_option
+.max_option:
+    mov di, U(find_max_depth)
+.depth_option:
+    pop si
+    push di
+    call shell_path_word
+    pop di
+    jc .bad_option
+    push si
+    mov si, dx
+    call parse_line_count.number
+    jc .bad_depth
+    cmp byte [si], 0
+    jne .bad_depth
+    pop si
+    mov [di], ax
+    jmp .options
+.bad_depth:
+    pop si
+    jmp .bad_option
 %else
     call split_argument
     jc .path
@@ -102,6 +133,17 @@ cmd_find:
     call resolve_path
     jc file_error
     mov [U(find_root)], si
+%ifdef CF_COMMAND_OVERLAYS
+    mov di, si
+.root_length:
+    cmp byte [di], 0
+    je .root_ready
+    inc di
+    jmp .root_length
+.root_ready:
+    sub di, si
+    mov [U(find_root_length)], di
+%endif
 %ifdef CF_ROOT
     call spool_stat
     jc .ordinary
@@ -142,6 +184,10 @@ cmd_find:
 .directory:
     find_kind FS_DIR
     call find_print
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(find_max_depth)], 0
+    je ok
+%endif
     mov bx, U(system_files)
 .rom:
     mov si, [bx]
@@ -193,6 +239,10 @@ cmd_find:
 find_spool_walk:
     find_kind FS_DIR
     call find_print
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(find_max_depth)], 0
+    je ok
+%endif
     xor bx, bx
 .next:
     call find_spool_entry
@@ -296,6 +346,8 @@ find_fat_walk:
     call find_print
     cmp ax, FS_DIR
     jne ok
+    cmp word [U(find_max_depth)], 0
+    je ok
     mov bp, si
 .end:
     cmp byte [ds:bp], 0
@@ -337,6 +389,12 @@ find_fat_children:
     call find_print
     cmp dl, FS_DIR
     jne .parent
+    cmp word [U(find_max_depth)], -1
+    je .descend
+    call find_depth
+    cmp ax, [U(find_max_depth)]
+    jae .parent
+.descend:
     cmp bx, 2
     jb .error
     push bp
@@ -363,6 +421,31 @@ find_fat_children:
     ret
 
 find_fat_error db "find: FAT directory read failed or path too long",13,10,0
+
+; Count the components after the starting path. Its length stays fixed
+; when the FAT reader extends the pathname in place.
+find_depth:
+    push di
+    mov di, si
+    add di, [U(find_root_length)]
+    xor ax, ax
+    cmp byte [di], 0
+    je .done
+    cmp byte [di], '/'
+    jne .component
+    inc di
+.component:
+    inc ax
+.scan:
+    cmp byte [di], 0
+    je .done
+    inc di
+    cmp byte [di-1], '/'
+    je .component
+    jmp .scan
+.done:
+    pop di
+    ret
 %endif
 
 find_child:
@@ -376,6 +459,17 @@ find_print:
     pusha
     push si
 %ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(find_min_depth)], 0
+    jne .depth
+    cmp word [U(find_max_depth)], -1
+    je .type
+.depth:
+    call find_depth
+    cmp ax, [U(find_min_depth)]
+    jb .filtered
+    cmp ax, [U(find_max_depth)]
+    ja .filtered
+.type:
     cmp byte [U(find_type)], 0
     je .name
     cmp dl, FS_DIR
@@ -436,11 +530,17 @@ find_pattern dw 0
 %ifdef CF_COMMAND_OVERLAYS
 find_type db 0
 find_print_action db 0
+find_root_length dw 0
+find_min_depth dw 0
+find_max_depth dw 0
 find_name_option db "-name",0
 find_type_option db "-type",0
+find_min_option db "-mindepth",0
+find_max_option db "-maxdepth",0
 find_print_option db "-print",0
 find_print0_option db "-print0",0
-find_usage db "usage: find [PATH [-name PATTERN] [-type f|d|c] [-print|-print0]]",13,10,0
+find_usage db "usage: find [PATH [-name PATTERN] [-type f|d|c] [-print|-print0]]",13,10
+           db "       Depth options: -mindepth N, -maxdepth N",13,10,0
 %else
 find_name_option db "-name ",0
 find_usage db "usage: find [PATH [-name PATTERN]]",13,10,0
