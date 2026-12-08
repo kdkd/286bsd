@@ -115,6 +115,32 @@ async function prepareFatExecutable(dos) {
   writeDos(dos);
 }
 
+async function checkFatDf(command, dos, fatStart) {
+  const totalSectors = dos.readUInt16LE(19) || dos.readUInt32LE(32);
+  const rootSectors = dos.readUInt16LE(17) * 32 / bytesPerSector;
+  const firstDataSector = fatStart / bytesPerSector + dos[16] * dos.readUInt16LE(22) + rootSectors;
+  const sectorsPerCluster = dos[13];
+  const clusters = Math.floor((totalSectors - firstDataSector) / sectorsPerCluster);
+  let free = 0;
+  for (let index = 2; index < clusters + 2; index++) {
+    if (dos.readUInt16LE(fatStart + 2 * index) === 0) free++;
+  }
+  const used = clusters - free;
+  const capacity = Math.ceil(used * 100 / clusters);
+  const sectors = await command('df /dos', '512-blocks');
+  const fields = sectors.match(/\r\n\/dos +(\d+) +(\d+) +(\d+) +(\d+)%\r\n/);
+  assert.ok(fields, sectors);
+  assert.deepEqual(fields.slice(1).map(Number),
+    [clusters * sectorsPerCluster, used * sectorsPerCluster, free * sectorsPerCluster, capacity]);
+  const blocks = await command('df -ki /dos', '1K-blocks');
+  assert.match(blocks, /iused +ifree +%iused/);
+  const inodes = blocks.match(/\r\n\/dos +(\d+) +(\d+) +(\d+) +(\d+)% +- +- +-\r\n/);
+  assert.ok(inodes, blocks);
+  assert.deepEqual(inodes.slice(1).map(Number),
+    [clusters, used, free].map(count => Math.floor(count * sectorsPerCluster / 2)).concat(capacity));
+  console.log('Passed: df on /dos counts actual FAT16 allocation in 512-byte and 1 KiB blocks.');
+}
+
 function fixture() {
   const fd = openSync(dosImage, 'wx');
   ftruncateSync(fd, dosSectors * bytesPerSector);
@@ -357,6 +383,7 @@ try {
     await boot(async (command, key) => {
       await command('mount_msdos', 'Mounted primary FAT16 partition');
       if (split) {
+        await checkFatDf(command, dos, fatStart);
         await command('write /root/dos-exe.c int main(void){return execl("/dos/DOCS/EXEC.BIN","exec","fat",0);}', 'at286% ');
         await command('cc /root/dos-exe.c', 'bytes of 80286 code');
         await command('./a.out', '\r\nFAT replacement\r\n');
@@ -1006,7 +1033,13 @@ try {
     invalid.writeUInt16LE(0, 19);
     invalid.writeUInt32LE(dosSectors + 1, 32);
     writeDos(invalid);
-    await boot((command) => command('mount_msdos', 'mount_msdos: requires'));
+    await boot(async (command) => {
+      await command('mount_msdos', 'mount_msdos: requires');
+      if (split) {
+        await command('df /dos', 'df: /dos is not mounted');
+        await command('echo $?', '\r\n1\r\n');
+      }
+    });
 
     const cycle = Buffer.from(dos);
     cycle.writeUInt16LE(first, fatStart + 2 * first);

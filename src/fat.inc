@@ -687,6 +687,58 @@ proc_fat_sector:
     rep movsw
     jmp sys_return
 
+%ifdef CF_COMMAND_OVERLAYS
+; Return the number of data clusters and the sectors per cluster.
+proc_fat_geometry:
+    cmp byte [fat_mounted], 0
+    je syscall.invalid
+    mov ax, [fat_last_cluster]
+    dec ax
+    mov cx, [fat_cluster_sectors]
+    mov [bp+F_CX], cx
+    jmp sys_return
+
+; Count free data clusters in one sector of the first FAT. The caller
+; can reschedule between sectors on a large volume.
+proc_fat_free:
+    cmp byte [fat_mounted], 0
+    je syscall.invalid
+    mov ax, [bp+F_CX]
+    cmp ax, 255
+    ja syscall.invalid
+    mov bx, ax
+    shl bx, 8
+    mov cx, [fat_last_cluster]
+    sub cx, bx
+    jc syscall.invalid
+    inc cx
+    cmp cx, 256
+    jbe .range
+    mov cx, 256
+.range:
+    mov si, fat_buffer
+    test bx, bx
+    jnz .read
+    add si, 4
+    sub cx, 2
+.read:
+    xor dx, dx
+    add ax, [fat_reserved]
+    adc dx, 0
+    call fat_read_sector
+    jc syscall.invalid
+    xor bx, bx
+.entry:
+    lodsw
+    test ax, ax
+    jnz .next
+    inc bx
+.next:
+    loop .entry
+    mov ax, bx
+    jmp sys_return
+%endif
+
 ; Native file read, using the descriptor's 32-bit byte position.
 fat_fd_read:
     mov ax, [ss:di+VFS_SIZE]

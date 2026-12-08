@@ -1,8 +1,3 @@
-%ifdef CF_COMMAND_OVERLAYS
-%define DF_KILOBYTES 1
-%define DF_INODES 2
-%endif
-
 cmd_df:
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(df_options)], 0
@@ -10,9 +5,9 @@ cmd_df:
     call skip_spaces
     cmp byte [si], 0
     je .ready
-    lodsb
-    cmp al, '-'
-    jne .usage
+    cmp byte [si], '-'
+    jne .path
+    inc si
     cmp byte [si], ' '
     jbe .usage
 .option:
@@ -29,6 +24,18 @@ cmd_df:
     jne .usage
     or byte [U(df_options)], DF_INODES
     jmp .option
+.path:
+    call shell_path_word
+    jc .usage
+    jnz .usage
+    mov si, dx
+    call resolve_path
+    jc .usage
+    mov di, U(fat_root_path)
+    call same
+    jne .usage
+    mov cl, [U(df_options)]
+    jmp df_dos
 .usage:
     say df_usage
     mov ax, 2
@@ -206,7 +213,7 @@ df_kilobyte_label db "1K-blocks",0
 df_block_labels db "     Used    Avail Capacity",0
 df_inode_labels db "    iused    ifree %iused",0
 df_spool db "/spool                ",0
-df_usage db "usage: df [-ik]",13,10,0
+df_usage db "usage: df [-ik] [/dos]",13,10,0
 df_options db 0
 df_iused dw 0
 df_ifree dw 0

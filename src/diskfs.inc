@@ -116,6 +116,10 @@ proc_diskctl:
     je proc_cf_cache
     cmp ax, DISKCTL_SPOOL_COUNTS
     je proc_spool_usage
+    cmp ax, DISKCTL_FAT_GEOMETRY
+    je proc_fat_geometry
+    cmp ax, DISKCTL_FAT_FREE
+    je proc_fat_free
 %endif
     cmp bx, 0
     jne syscall.invalid

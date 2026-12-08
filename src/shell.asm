@@ -226,6 +226,7 @@ shell_build_overlay_end:
 
 section .pager follows=.build vfollows=.text align=512 valign=512
 shell_pager_overlay:
+%include "df-dos.inc"
 %include "pager.inc"
 pager_data
 %include "shell-test.inc"
