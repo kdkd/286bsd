@@ -28,8 +28,8 @@ assemble_source:
     mov [U(asm_end)], di
 .first_pass:
 %ifdef CF_COMMAND_OVERLAYS
-    mov ax, U(asm_symbols)
-    mov dx, U(asm_symbols)+ASM_SYMBOL_SPACE
+    mov ax, U(asm_native_symbols)
+    mov dx, U(asm_native_symbols)+ASM_NATIVE_SYMBOL_SPACE
     cmp word [U(asm_output_base)], 0
     jne .symbols_ready
     mov ax, U(asm_raw_symbols)

@@ -115,7 +115,7 @@ kernel checks the boot header before reading a source file in that area.
 
 `as -o demo demo.s` builds a worker executable. On disk-loaded builds it
 reads source files a block at a time and accepts 3,072 bytes of code,
-`db` or `dw` lists, and a 1,512-byte symbol table. Each symbol uses
+`db` or `dw` lists, and a 2,048-byte symbol table. Each symbol uses
 three bytes plus the length of its name. It supports byte and word
 registers in `mov`, `add`, `sub`,
 `cmp`, and `xor`, along with `loop` and `int`. Register operands can be
@@ -155,8 +155,8 @@ as -o /spool/asmhello /usr/src/ports/hello.s
 ```
 
 Use `as -b -o FILE SOURCE` to write up to 32,767 bytes of raw machine code
-to a spool file. Raw spool builds use a 4,032-byte symbol table.
-Output above 4,608 bytes uses a spare spool extent until assembly
+to a spool file. Raw spool builds use a 4,608-byte symbol table.
+Output above 5,120 bytes uses a spare spool extent until assembly
 succeeds. The assembler also uses that extent when output exceeds
 512 bytes and the symbol table exceeds 1,512 bytes. A failed assembly
 preserves any existing destination. `times N dd VALUE` repeats a data value.

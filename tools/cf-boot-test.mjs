@@ -4560,11 +4560,12 @@ async function checkRawAssemblerSymbols(serial) {
     routine + ':', 'jmp short ' + routine + '.success', 'db 1',
     '.success:', 'jmp ' + tail,
   ];
-  const labels = Array.from({ length: 320 }, (_, index) => 's' + index + ': db ' + (index & 255));
-  const suffix = [tail + ':', 'dw s319, ' + value, 'dw ' + next + ', ' + tail, 'ret'];
+  const labels = Array.from({ length: 590 }, (_, index) => 's' + index + ': db ' + (index & 255));
+  const suffix = (last) => [tail + ':', `dw s${last}, ${value}`, 'dw ' + next + ', ' + tail, 'ret'];
   const variants = [
-    ['symbols-small', [...prefix, ...labels, ...suffix]],
-    ['symbols-stage', [...prefix, ...labels, 'times ' + count + ' db 0x91', 'times 768 db 0x91', ...suffix]],
+    ['symbols-native', [...prefix, ...labels.slice(0, 270), ...suffix(269)]],
+    ['symbols-small', [...prefix, ...labels.slice(0, 320), ...suffix(319)]],
+    ['symbols-stage', [...prefix, ...labels, 'times ' + count + ' db 0x91', 'times 768 db 0x91', ...suffix(589)]],
   ];
   const references = new Map();
   for (const [name, lines] of variants) {
@@ -4575,11 +4576,11 @@ async function checkRawAssemblerSymbols(serial) {
   }
   for (const [name, lines] of [
     ['symbols-overflow', [
-      ...Array.from({ length: 119 }, (_, index) => 'f'.repeat(27) + String(index).padStart(4, '0') + ':'),
+      ...Array.from({ length: 136 }, (_, index) => 'f'.repeat(27) + String(index).padStart(4, '0') + ':'),
       'ret',
     ]],
     ['symbols-name-limit', ['f'.repeat(32) + ':', 'ret']],
-    ['symbols-undefined', [...variants[1][1], 'dw unknown']],
+    ['symbols-undefined', [...variants[2][1], 'dw unknown']],
   ]) {
     writeFileSync(source, lines.join('\n') + '\n');
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name + '.s', source]);
@@ -4587,7 +4588,8 @@ async function checkRawAssemblerSymbols(serial) {
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     for (const name of references.keys()) {
-      await command('as -b -o /spool/' + name + '.bin /spool/' + name + '.s',
+      const raw = name === 'symbols-native' ? '' : ' -b';
+      await command('as' + raw + ' -o /spool/' + name + '.bin /spool/' + name + '.s',
         'as: wrote /spool/' + name + '.bin');
     }
     await command('as -b -o /spool/symbols-stage.bin /spool/symbols-overflow.s', 'invalid instruction');
@@ -4597,10 +4599,17 @@ async function checkRawAssemblerSymbols(serial) {
   for (const [name, reference] of references) {
     const exported = join(scratch, name + '.bin');
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, name + '.bin', exported]);
-    assert.deepEqual(readFileSync(exported), reference);
+    const binary = readFileSync(exported);
+    if (name === 'symbols-native') {
+      assert.equal(binary.readUInt16LE(0), 0x286c);
+      assert.equal(binary.readUInt16LE(2), reference.length);
+      assert.deepEqual(binary.subarray(8), reference);
+    } else {
+      assert.deepEqual(binary, reference);
+    }
   }
   writeFileSync(disk, clean);
-  console.log('Passed: over 320 packed raw assembler symbols with names up to 31 bytes match NASM, and failures preserve the target.');
+  console.log('Passed: native and raw assembler symbol tables with over 270 and 590 entries match NASM, and failures preserve the target.');
 }
 
 async function checkDosAssembler(serial) {
@@ -4727,7 +4736,7 @@ async function checkAssemblerIncludes(serial) {
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-incbin.s', source]);
   writeFileSync(source, 'incbin "/spool/binary piece.bin", 512,\n');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-extent.s', source]);
-  const longLabels = Array.from({ length: 85 }, (_, index) => 'cap_label_' + String(index).padStart(5, '0') + ':');
+  const longLabels = Array.from({ length: 114 }, (_, index) => 'cap_label_' + String(index).padStart(5, '0') + ':');
   writeFileSync(source, longLabels.concat('ret', '').join('\n'));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'many-labels.s', source]);
   await withGuest(serial, async (_guest, expect, command) => {
