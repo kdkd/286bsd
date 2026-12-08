@@ -2794,9 +2794,21 @@ async function checkMakeConditionals(serial) {
       '.if !defined(ABSENT)', '.ifdef !ABSENT', 'GUARD=yes', '.endif', '.endif',
       'all:', '\t@echo ${ARM}:${GUARD}', '',
     ].join('\n')],
+    ['condition-values.mk', [
+      'MODE?=stock', 'ALIAS=${MODE}', 'RECURSE=${RECURSE}',
+      '.if "${ALIAS}" == "from CF"', 'ARM=cf',
+      '.elif ${MODE} != stock', 'ARM=custom',
+      '.else', 'ARM=stock', '.endif',
+      '.if "${UNSET}" == ""', '.if "a!=b" == "a!=b" # quoted operator',
+      'EMPTY=yes', '.elif "${RECURSE}" == no', 'EMPTY=no', '.endif', '.endif',
+      '.if "${MODE}" == never', '.if "${RECURSE}" == no', '.endif', '.endif',
+      '.if "${.TARGET}" == ""', 'TARGET_UNSET=yes', '.endif',
+      'all:', '\t@echo ${ARM}:${MODE}:${EMPTY}:${TARGET_UNSET}', '',
+    ].join('\n')],
     ['condition-bad.mk', '.ifdef NEVER\n.else\n.else\n.endif\nall:\n\t@echo unexpected\n'],
     ['condition-open.mk', '.ifndef NEVER\nall:\n\t@echo unexpected\n'],
     ['condition-elif.mk', '.ifdef NEVER\n.else\n.elifdef NEVER\n.endif\nall:\n\t@echo unexpected\n'],
+    ['condition-operator.mk', '.if a <> b\n.endif\nall:\n\t@echo unexpected\n'],
   ];
   for (const [name, content] of files) {
     const path = join(scratch, name);
@@ -2816,14 +2828,20 @@ async function checkMakeConditionals(serial) {
       ['THIRD=', 'third'], ['', 'implicit'], ['FALLBACK=1', 'last']]) {
       await command(args ? `${chain} ${args}` : chain, `\r\n${arm}:yes\r\n`);
     }
-    for (const name of ['condition-bad.mk', 'condition-open.mk', 'condition-elif.mk']) {
+    const values = 'make -f /spool/condition-values.mk';
+    await command(values, '\r\nstock:stock:yes:yes\r\n');
+    await command('export MODE=environment', prompt);
+    await command(values, '\r\ncustom:environment:yes:yes\r\n');
+    await command(`${values} MODE=earlier MODE="from CF"`, '\r\ncf:from CF:yes:yes\r\n');
+    await command('unset MODE', prompt);
+    for (const name of ['condition-bad.mk', 'condition-open.mk', 'condition-elif.mk', 'condition-operator.mk']) {
       const result = await command(`make -f /spool/${name}`, 'make: missing or invalid build rule');
       assert.doesNotMatch(result, /\r\nunexpected\r\n/);
       await command('echo $?', '\r\n1\r\n');
     }
   });
   writeFileSync(disk, clean);
-  console.log('Passed: make selects nested conditional rules and includes using earlier, exported and command-line definitions.');
+  console.log('Passed: make selects nested conditions, includes and string comparisons using file, exported and command-line values.');
 }
 
 async function checkMakeIncludes(serial) {

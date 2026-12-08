@@ -24,6 +24,11 @@ DESCRIPTION
     directory. Absolute paths also work. Use .sinclude "FILE" or
     -include FILE for one optional fragment that may be absent.
 
+    Use .ifdef NAME or .if defined(NAME) to test a variable.
+    .if "${MODE}" == "debug" compares two expanded strings.
+    Use != to test inequality, leaving spaces around the operator.
+    Use .elif or .else for alternatives, and close with .endif.
+
     CC defaults to cc. $(NAME) and ${NAME} expand recipe variables.
     make imports exported shell variables. A Makefile assignment
     NAME = VALUE takes precedence. NAME ?= VALUE applies only when

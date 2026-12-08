@@ -222,6 +222,11 @@ srcmount_code
 %include "pathname-tools.inc"
 %undef cmd_basename
 %undef cmd_dirname
+%define cmd_cp overlay_cp
+%define cmd_mv overlay_mv
+%include "copy-files.inc"
+%undef cmd_cp
+%undef cmd_mv
 shell_language_overlay_end:
 
 section .cclibrary follows=.language vstart=CF_CC_LIBRARY_ADDR align=512
@@ -243,11 +248,6 @@ cwd_command_code
 %define cmd_help overlay_help
 help_code
 %undef cmd_help
-%define cmd_cp overlay_cp
-%define cmd_mv overlay_mv
-%include "copy-files.inc"
-%undef cmd_cp
-%undef cmd_mv
 shell_build_overlay_end:
 
 section .pager follows=.build vfollows=.text align=512 valign=512

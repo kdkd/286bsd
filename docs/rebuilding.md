@@ -346,11 +346,14 @@ and the resulting command must fit within 159 bytes. Use `sh -f` or
 `set -o noglob` in a script to disable pathname expansion.
 
 Use `.ifdef NAME`, `.ifndef NAME`, or `.if defined(NAME)` in a native
-Makefile. Use `!` to invert the test. Chain alternatives with `.elifdef`,
-`.elifndef`, or `.elif defined(NAME)`, add an optional `.else`, and close
-with `.endif`. Conditions see preceding assignments,
-exported variables, and command-line assignments, including empty values.
-Skipped branches do not open their include files. An included Makefile
+Makefile. Use `.if "${MODE}" == "debug"` or `.elif "${MODE}" != "release"`
+to compare expanded strings. Separate each operand and its operator
+with spaces. Use `!` before a test to invert it. Chain alternatives with
+`.elif`, `.elifdef`, or `.elifndef`, add an optional `.else`, and close
+with `.endif`. Conditions see preceding assignments, exported variables,
+and command-line assignments, including empty values.
+Skipped branches leave their include files unopened and comparison
+operands unexpanded. An included Makefile
 closes its own conditional blocks. [FreeBSD 2.2.6 make(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.6-RELEASE&query=make&sektion=1)
 
 Shell scripts can set options by name with `set -o errexit`,

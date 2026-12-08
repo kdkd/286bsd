@@ -296,9 +296,21 @@ make_recipe_variable:
     call make_environment_value
     mov si, U(make_manifest_buffer)
     mov cx, [U(make_manifest_size)]
+    call .scan
+    mov si, U(world_queue)
+    mov cx, [U(make_cli_size)]
+    call .scan
+.result:
+    mov si, [U(make_value)]
+    mov cx, [U(make_value_size)]
+.return:
+    pop dx
+    pop di
+    ret
+.scan:
 .line:
     call next_text_line
-    jc .result
+    jc .scanned
     mov dx, [U(make_variable_size)]
     cmp bx, dx
     jbe .line
@@ -345,12 +357,7 @@ make_recipe_variable:
 .nonspace:
     test bx, bx
     ret
-.result:
-    mov si, [U(make_value)]
-    mov cx, [U(make_value_size)]
-.return:
-    pop dx
-    pop di
+.scanned:
     ret
 .check_special:
     mov di, U(make_target_var)
@@ -422,3 +429,4 @@ make_variable_name dw 0
 make_variable_size dw 0
 make_value dw 0
 make_value_size dw 0
+make_cli_size dw 0

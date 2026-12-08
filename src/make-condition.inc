@@ -64,6 +64,9 @@ make_condition_line:
     jae .bad
 .argument:
     call skip_spaces
+    mov cx, [U(make_output_end)]
+    sub cx, U(make_manifest_buffer)
+    mov [U(make_manifest_size)], cx
     cmp byte [si], '!'
     jne .function
     xor dl, MAKE_TEST_INVERT
@@ -72,12 +75,14 @@ make_condition_line:
 .function:
     test dl, MAKE_TEST_DEFINED
     jz .name_start
+    push si
     mov bx, U(make_defined_token)
     call asm_prefix
-    jc .bad
+    jc .strings
     call skip_spaces
     cmp byte [si], '('
-    jne .bad
+    jne .strings
+    add sp, 2
     inc si
     call skip_spaces
 .name_start:
@@ -103,8 +108,14 @@ make_condition_line:
     jc .bad
     push dx
     mov si, di
-    call make_condition_defined
+    call make_recipe_variable
+    xor ax, ax
+    test si, si
+    jz .value
+    inc ax
+.value:
     pop dx
+.select:
     mov ah, dl
     and dl, MAKE_TEST_INVERT
     xor al, dl
@@ -122,6 +133,21 @@ make_condition_line:
     or byte [U(make_condition_arms)], MAKE_ARM_TAKEN
     and byte [U(make_condition_disabled)], ~1
     jmp .handled
+.strings:
+    pop si
+    push dx
+    mov al, [U(make_condition_disabled)]
+    test dl, MAKE_TEST_ALTERNATE
+    jz .compare_values
+    shr al, 1
+    test byte [U(make_condition_arms)], MAKE_ARM_TAKEN
+    jz .compare_values
+    or al, 1
+.compare_values:
+    call make_condition_compare
+    pop dx
+    jc .bad
+    jmp .select
 .disable:
     or byte [U(make_condition_disabled)], 1
     jmp .handled
@@ -168,44 +194,76 @@ make_condition_end:
     clc
     ret
 
-; Only preceding selected lines, exported variables, and command-line
-; assignments can define a variable at a conditional directive.
-make_condition_defined:
-    mov [U(make_condition_name)], si
-    mov [U(make_condition_name_size)], cx
-    mov ax, [U(make_output_end)]
-    sub ax, U(make_manifest_buffer)
-    mov [U(make_manifest_size)], ax
-    call make_recipe_variable
-    test si, si
-    jnz .defined
-    mov si, [U(make_condition_cli)]
-.argument:
-    call make_assignment_name
-    jc .undefined
-    sub bx, si
-    cmp bx, [U(make_condition_name_size)]
-    jne .skip
-    push si
-    mov di, [U(make_condition_name)]
-    mov cx, bx
-    repe cmpsb
-    pop si
-    je .defined
-.skip:
-    xor dx, dx
-.byte:
-    call shell_arg_byte
-    jc .undefined
-    jnz .byte
+; Expand two operands in a live branch. AL is nonzero in a skipped arm.
+make_condition_compare:
+    mov [U(make_condition_inactive)], al
+    call shell_string_word
+    jc .bad
+    push dx
+    mov ax, [si]
+    cmp ax, '=='
+    je .operator
+    cmp ax, '!='
+    jne .discard
+.operator:
+    mov [U(make_condition_operator)], al
+    add si, 2
+    cmp byte [si], ' '
+    ja .discard
     call skip_spaces
-    jmp .argument
-.defined:
-    mov al, 1
+    call shell_string_word
+    jc .discard
+    call make_condition_end
+    jc .discard
+    cmp byte [U(make_condition_inactive)], 0
+    jne .inactive
+    pop si
+    push dx
+    mov di, U(build_args)
+    call make_condition_expand
+    pop si
+    jc .bad
+    xor ax, ax
+    stosb
+    push di
+    call make_condition_expand
+    pop si
+    jc .bad
+    mov byte [di], 0
+    mov di, U(build_args)
+    call same
+    mov al, 0
+    jne .polarity
+    inc al
+.polarity:
+    cmp byte [U(make_condition_operator)], '!'
+    jne .done
+    xor al, 1
+.done:
+    clc
     ret
-.undefined:
+.inactive:
+    pop dx
     xor ax, ax
     ret
+.discard:
+    pop dx
+.bad:
+    stc
+    ret
+
+make_condition_expand:
+    mov bx, si
+.byte:
+    cmp byte [bx], 0
+    je .length
+    inc bx
+    jmp .byte
+.length:
+    sub bx, si
+    mov cx, bx
+    mov dx, 8
+    jmp make_recipe_text
 
 make_ifdef_token db ".ifdef",0
 make_ifndef_token db ".ifndef",0
@@ -216,9 +274,8 @@ make_elif_token db ".elif",0
 make_else_token db ".else",0
 make_endif_token db ".endif",0
 make_defined_token db "defined",0
-make_condition_cli dw 0
-make_condition_name dw 0
-make_condition_name_size dw 0
+make_condition_operator db 0
+make_condition_inactive db 0
 make_condition_depth dw 0
 make_condition_disabled dw 0
 make_condition_arms dw 0

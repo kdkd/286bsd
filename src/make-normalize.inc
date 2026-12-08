@@ -13,8 +13,16 @@ make_include_path equ make_include_line+LINE_MAX+1
 ; SI is an explicit filename or zero for the default lookup.
 ; DI points to command-line assignments and the requested target.
 overlay_make_load_manifest:
-    push di
-    mov [U(make_condition_cli)], di
+    push si
+    mov si, di
+    mov di, U(world_queue)
+    call make_cli_assignments
+    pop ax
+    jc make_rule_error
+    sub di, U(world_queue)
+    mov [U(make_cli_size)], di
+    push si
+    mov si, ax
     test si, si
     jnz .local
     mov si, U(make_local_path)
@@ -27,6 +35,8 @@ overlay_make_load_manifest:
     mov byte [U(make_local)], 1
 .load:
     mov bp, U(cc_source)
+    mov word [U(make_rule_name)], U(empty_string)
+    mov byte [U(make_rule_text)], 0
     mov word [U(make_output_end)], U(make_manifest_buffer)
     mov byte [U(make_includes)], 0
     call make_read_manifest
@@ -105,12 +115,18 @@ overlay_make_load_manifest:
     jcxz .done
     jmp .recipe
 .done:
-    pop si
-    call make_cli_assignments
-    jc make_rule_error
+    mov cx, [U(make_cli_size)]
+    mov ax, di
+    add ax, cx
+    cmp ax, U(make_manifest_buffer)+MAKE_MANIFEST_MAX
+    ja .read_error
+    mov si, U(world_queue)
+    rep movsb
+    mov word [U(make_cli_size)], 0
     mov byte [di], 0
     sub di, U(make_manifest_buffer)
     mov [U(make_manifest_size)], di
+    pop si
     ; Select the implicit goal while this overlay is already loaded.
     cmp byte [U(make_local)], 0
     je .ready
@@ -126,8 +142,8 @@ overlay_make_load_manifest:
 
 %include "make-first.inc"
 
-; Appending command-line assignments after normalization gives them
-; precedence while preserving quoted spaces and literal comment bytes.
+; Decode command-line assignments once into the idle dependency buffer.
+; Lookups read them after file assignments, including inside conditionals.
 make_cli_assignments:
 .word:
     call make_assignment_name
@@ -140,7 +156,7 @@ make_cli_assignments:
     mov si, dx
     mov al, 10
 .append:
-    cmp di, U(make_manifest_buffer)+MAKE_MANIFEST_MAX
+    cmp di, U(world_queue)+LINE_MAX
     jae .full
     stosb
     lodsb
