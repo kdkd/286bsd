@@ -259,6 +259,7 @@ cc_factor:
     mov bx, U(token_strcmp)
     call cc_token
     jnc cc_strcmp
+%ifndef CF_COMMAND_OVERLAYS
     mov bx, U(token_fputs)
     call cc_token
     jnc cc_fputs_expression
@@ -268,6 +269,7 @@ cc_factor:
     mov bx, U(token_sleep)
     call cc_token
     jnc cc_sleep_expression
+%endif
     call cc_find_fd_call
     jc .nullary
     jmp ax

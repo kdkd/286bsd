@@ -251,6 +251,15 @@ cc_pointer_index:
 cc_pointer_read:
     call cc_pointer_index
     jc cc_read_byte.done
+    pushf
+    call cc_read_pointee
+    pop dx
+    jc cc_read_byte.done
+    call skip_spaces
+    call cc_has_prefix_bump
+    je cc_bump_pointee
+    clc
+    ret
 cc_read_pointee:
     jz cc_read_byte
     call cc_room
@@ -283,6 +292,38 @@ cc_deref_write:
 cc_pointer_write:
     call cc_pointer_index
     jc cc_call_error
+    pushf
+    call skip_spaces
+    call cc_has_prefix_bump
+    je .bump
+    popf
+    jmp cc_write_pointee
+.bump:
+    pop dx
+    call cc_bump_pointee
+    jc cc_call_error
+    jmp cc_end_statement
+
+; DX contains the width flags from cc_pointer_index. Preserve the old AX
+; value in the emitted worker code by applying INC or DEC to memory.
+cc_bump_pointee:
+    call cc_room
+    jc .done
+    mov ax, 0x04fe              ; inc byte [si]
+    test dl, 0x40
+    jnz .operation
+    inc ax                      ; inc word [si]
+.operation:
+    cmp byte [si], '-'
+    jne .emit
+    or ah, 8
+.emit:
+    add si, 2
+    stosw
+    clc
+.done:
+    ret
+
 cc_write_pointee:
     mov ax, 0x0488             ; mov [si], al
     jz .width

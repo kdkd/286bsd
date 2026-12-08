@@ -160,6 +160,21 @@ export async function checkPointerHelpers(command) {
   await command('cc ' + source, 'bytes of 80286 code');
   await command('./a.out', prompt);
   await command('echo $?', '\r\n79\r\n');
+  const edits = [
+    'int main(void){char b[4]; int a[4]; char *p=b; int *q=a; int i=0, old;',
+    'b[0]=70; b[1]=71; a[0]=700; a[1]=-70;',
+    'old=p[i++]++; if(old!=70 || i!=1 || b[0]!=71 || b[1]!=71) return 51;',
+    'p[1]--; if(b[1]!=70) return 52;',
+    'old=q[i]--; if(old!=-70 || a[1]!=-71 || a[0]!=700) return 53;',
+    'q[i--]++; if(i || a[1]!=-70 || a[0]!=700) return 54;',
+    'return p[i]-- + q[0]++ == 771 && b[0]==70 && a[0]==701 ? 80 : 55;}',
+  ];
+  for (const [index, line] of edits.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out', prompt);
+  await command('echo $?', '\r\n80\r\n');
   for (const invalid of [
     'int f(int *); int f(char *p){return p[0];} int main(void){return 0;}',
     'int *f(char *); char *f(char *p){return p;} int main(void){return 0;}',

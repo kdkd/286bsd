@@ -411,10 +411,12 @@ cc_puts:
     jmp cc_end_statement
 %endif
 
+%ifndef CF_COMMAND_OVERLAYS
 cc_fputs:
     call cc_fputs_expression
     jc cc_call_error
     jmp cc_end_statement
+%endif
 
 cc_fputs_expression:
     call cc_string_start
@@ -502,6 +504,7 @@ cc_strcmp:
     mov ax, WX(lib_strcmp)
     jmp cc_call_native
 
+%ifndef CF_COMMAND_OVERLAYS
 cc_putchar:
     call cc_putchar_expression
     jc cc_call_error
@@ -510,6 +513,7 @@ cc_putchar:
 cc_sleep:
     call cc_sleep_expression
     jc cc_call_error
+%endif
 cc_end_statement:
     mov bx, U(token_semi)
     jmp cc_token
@@ -1201,12 +1205,15 @@ token_lparen db "(",0
 token_rparen db ")",0
 token_open db "{",0
 token_close db "}",0
+%ifndef CF_COMMAND_OVERLAYS
 token_puts db "puts",0
+token_putchar db "putchar",0
+token_sleep db "sleep",0
+token_fputs db "fputs",0
+%endif
 token_return db "return",0
 token_semi db ";",0
 token_quote db '"',0
-token_putchar db "putchar",0
-token_sleep db "sleep",0
 token_getchar db "getchar",0
 token_getpid db "getpid",0
 token_getppid db "getppid",0
@@ -1224,7 +1231,6 @@ cc_nullary_table:
 token_atoi db "atoi",0
 token_strlen db "strlen",0
 token_strcmp db "strcmp",0
-token_fputs db "fputs",0
 token_stdout db "stdout",0
 %ifdef CF_COMMAND_OVERLAYS
 token_stderr db "stderr",0

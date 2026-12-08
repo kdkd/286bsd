@@ -161,10 +161,10 @@ cc_statement_words:
 %endif
 %ifndef CF_COMMAND_OVERLAYS
     dw U(token_puts), U(cc_puts)
-%endif
     dw U(token_fputs), U(cc_fputs)
     dw U(token_putchar), U(cc_putchar)
     dw U(token_sleep), U(cc_sleep)
+%endif
     dw U(token_while), U(cc_statement.while)
 %ifdef CF_COMMAND_OVERLAYS
     dw U(token_do), U(cc_do_statement)
