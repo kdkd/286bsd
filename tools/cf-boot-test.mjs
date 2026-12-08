@@ -74,10 +74,15 @@ async function checkWhoStamp(serial) {
     await command('w -h unknown', 'usage: w [-h] [USER]');
     await command('echo $?', '\r\n1\r\n');
     await command('last -n 1', 'root\tttyv0\t2024-02-29 12:34 - still logged in');
+    await command('last -n 1 root', 'root\tttyv0\t2024-02-29 12:34 - still logged in');
+    const noHistory = await command('last games noaccount', 'LOGIN - LOGOUT');
+    assert.doesNotMatch(noHistory, /\ttty/);
+    await command('echo $?', '\r\n0\r\n');
     const empty = await command('last -n 0', 'LOGIN - LOGOUT');
     assert.doesNotMatch(empty, /\ttty/);
     await command('last -n 65536', 'usage: last [-n NUMBER]');
     await command('echo $?', '\r\n1\r\n');
+    await command('man last', 'LAST(1)  286BSD General Commands');
   });
   console.log('Passed: who displays the saved UTC login time after the console changes the RTC.');
 }

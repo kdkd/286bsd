@@ -1,4 +1,4 @@
-# 286BSD 4.89
+# 286BSD 4.90
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -325,7 +325,8 @@ the console and every logged-in Telnet session. `w` reports live
 sessions, login and idle times, and the
 most recent command. Use `w USER` to select one account and `w -h` to
 omit headings. `last` lists the twelve most recent login records.
-`last -n NUMBER` limits the report on disk-loaded CF builds.
+On disk-loaded CF builds, `last USER ...` selects accounts.
+Use `last -n NUMBER` to limit the number of matching rows.
 On disk-loaded CF builds, these records survive reboot. An unfinished
 session from an earlier boot is marked `previous boot`. Times are UTC.
 Older records and records made without a working clock show seconds after

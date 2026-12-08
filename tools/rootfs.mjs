@@ -41,7 +41,7 @@ const splitOnlyFiles = new Set(['/usr/include/ctype.h', '/usr/include/sys/time.h
   '/usr/share/man/man1/ar.1', '/usr/share/man/man1/cron.1', '/usr/share/man/man1/date.1', '/usr/share/man/man1/dd.1', '/usr/share/man/man1/df.1',
   '/usr/share/man/man1/fetch.1', '/usr/share/man/man1/ftp.1',
   '/usr/share/man/man1/ftpget.1', '/usr/share/man/man1/getconf.1', '/usr/share/man/man1/getopts.1', '/usr/share/man/man1/grep.1', '/usr/share/man/man1/hd.1',
-  '/usr/share/man/man1/id.1', '/usr/share/man/man1/less.1', '/usr/share/man/man1/ls.1', '/usr/share/man/man1/m4.1', '/usr/share/man/man1/make.1',
+  '/usr/share/man/man1/id.1', '/usr/share/man/man1/last.1', '/usr/share/man/man1/less.1', '/usr/share/man/man1/ls.1', '/usr/share/man/man1/m4.1', '/usr/share/man/man1/make.1',
   '/usr/share/man/man1/man.1',
   '/usr/share/man/man1/md5.1', '/usr/share/man/man1/mktemp.1', '/usr/share/man/man1/nc.1',
   '/usr/share/man/man1/od.1', '/usr/share/man/man1/paste.1', '/usr/share/man/man1/printf.1', '/usr/share/man/man1/sed.1', '/usr/share/man/man1/sort.1', '/usr/share/man/man1/split.1',

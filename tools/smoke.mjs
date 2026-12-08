@@ -2265,6 +2265,11 @@ async function runTests() {
   if (splitShell) {
     const loginRow = /(?:root\tttyv0|guest\tttyp0)\t\d{4}-\d{2}-\d{2} \d{2}:\d{2} - still logged in/g;
     assert.equal([...liveHistory.matchAll(loginRow)].length, 2, liveHistory);
+    const selected = await command('last root games', 'games\tttyp1');
+    assert.match(selected, /root\tttyv0/);
+    assert.doesNotMatch(selected, /(?:guest|operator)\ttty/);
+    const limited = await command('last -n 1 root games', 'games\tttyp1');
+    assert.doesNotMatch(limited, /(?:root|guest|operator)\ttty/);
   } else {
     assert.match(liveHistory, /root\tttyv0\t0 - still logged in/);
     assert.match(liveHistory, /guest\tttyp0\t\d+ - still logged in/);

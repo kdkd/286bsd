@@ -35,6 +35,7 @@ hd(1) - display hexadecimal and ASCII bytes
 hexdump(1) - display canonical hexadecimal and ASCII bytes
 id(1) - display user and group identity
 intro(1) - introduction to 286BSD commands
+last(1) - display recent login sessions
 less(1) - display a file one screen at a time
 ls(1) - list directory contents
 lseek32(2) - reposition a file with a two-word offset

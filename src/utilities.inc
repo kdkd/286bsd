@@ -52,18 +52,18 @@ cmd_shell:
     call script_command
     jmp .return
 .init:
+    xor ax, ax
 %ifdef CF_COMMAND_OVERLAYS
-    mov word [U(script_depth)], 0
-    mov byte [U(script_cr)], 0
-    mov byte [U(script_case_open)], 0
-    mov word [U(script_loop_next)], 0
-    mov word [U(script_stream_read)], 0
-    mov byte [U(script_options)], 0
-    mov byte [U(script_test_context)], 0
+    mov [U(script_depth)], ax
+    mov [U(script_cr)], al
+    mov [U(script_case_open)], al
+    mov [U(script_loop_next)], ax
+    mov [U(script_stream_read)], ax
+    mov [U(script_options)], al
+    mov [U(script_test_context)], al
 %elifdef SHELL_FULL
     mov word [U(script_if)], 1
 %endif
-    xor ax, ax
     mov [U(last_status)], ax
     mov [U(script_parse)], al
     mov ax, [U(pipe_stage)]

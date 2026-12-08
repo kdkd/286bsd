@@ -144,10 +144,8 @@ who_pair:
 
 cmd_last:
     mov cx, LOGIN_HISTORY_COUNT
-    cmp byte [si], 0
-    je .print
     cmp word [si], '-n'
-    jne .usage
+    jne .users
     cmp byte [si+2], ' '
     ja .usage
     add si, 2
@@ -156,24 +154,35 @@ cmd_last:
     push ax
     call skip_spaces
     pop cx
+.users:
+    mov byte [U(last_users)], -1
     cmp byte [si], 0
-    jne .usage
+    je .print
+    push cx
+    call last_select_users
+    pop cx
+    jc .usage
 .print:
     push cx
     say last_header
     pop cx
     xor di, di
 .next:
-    cmp di, cx
-    jae .done
+    jcxz .done
     mov bx, di
     mov dx, U(last_record)
     sys SYS_LAST
     test ax, ax
     jle .done
+    inc di
     push cx
+    mov cx, [U(last_record)]
+    mov bl, 1
+    shl bl, cl
+    test [U(last_users)], bl
+    jz .skip
     push ax
-    mov ax, [U(last_record)]
+    mov ax, cx
     mov dx, [U(last_record)+2]
     call who_print_terminal
     mov ax, [U(last_record)+4]
@@ -194,13 +203,47 @@ cmd_last:
 .finish:
     call print
     pop cx
-    inc di
+    dec cx
+    jmp .next
+.skip:
+    pop cx
     jmp .next
 .done:
     jmp ok
 .usage:
     say last_usage
     mov ax, 1
+    ret
+
+last_select_users:
+    mov byte [U(last_users)], 0
+.operand:
+    cmp byte [si], '-'
+    je asm_invalid
+    call shell_path_word
+    jc .done
+    push si
+    mov si, dx
+    mov bx, U(account_table)+8
+    mov cl, 1
+.account:
+    mov di, [bx]
+    call same
+    je .found
+    add bx, 8
+    inc cl
+    cmp bx, U(account_table_end)
+    jb .account
+    jmp .next
+.found:
+    mov al, 1
+    shl al, cl
+    or [U(last_users)], al
+.next:
+    pop si
+    cmp byte [si], 0
+    jne .operand
+.done:
     ret
 
 last_print_stamp:
@@ -211,9 +254,10 @@ last_print_stamp:
     mov [U(who_time)], ax
     jmp who_print_stamp
 
-last_usage db "usage: last [-n NUMBER]",13,10,0
+last_usage db "usage: last [-n NUMBER] [USER ...]",13,10,0
 last_header db "USER",9,"TTY",9,"LOGIN - LOGOUT (UTC)",13,10,0
 last_separator db " - ",0
 last_online db "still logged in",13,10,0
 last_previous_boot db "previous boot",13,10,0
+last_users db 0
 last_record times LOGIN_HISTORY_BYTES+LOGIN_STAMP_BYTES db 0

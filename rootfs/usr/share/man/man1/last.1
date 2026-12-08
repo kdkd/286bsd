@@ -1,0 +1,20 @@
+LAST(1)  286BSD General Commands
+
+NAME
+    last - display recent login sessions
+
+SYNOPSIS
+    last [-n number] [user ...]
+
+DESCRIPTION
+    last displays the twelve most recent login records, newest first.
+    Specify one or more account names to select matching records.
+    Use -n to limit the number of displayed records.
+
+    Login and logout times are shown in UTC. Records from older
+    releases or made without a working clock show seconds since boot.
+    A session open at the last reboot is marked previous boot.
+    On disk-loaded CF builds, sync and halt save the login history.
+
+SEE ALSO
+    who(1), w(1)
