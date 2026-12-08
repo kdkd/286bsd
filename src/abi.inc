@@ -1,4 +1,4 @@
-%define BSD_RELEASE "5.15"
+%define BSD_RELEASE "5.16"
 %define BSD_MACHINE "i286"
 
 %define SYS_WRITE  0
@@ -35,9 +35,9 @@
         %define USER_BYTES (59*1024+256)
     %endif
     %include "cf-boot-defs.inc"
-    %define CF_SHELL_FILES_LBA 113
     %define CF_SHELL_NET_EDIT_LBA 254
     %define CF_SHELL_EXTRA_LBA 608
+    %define CF_SHELL_FILES_LBA 1456
     %define CF_SHELL_BUILD_LBA 1472
     %define CF_SHELL_LANGUAGE_LBA 1484
     %define CF_SHELL_CC_LIBRARY_LBA 638

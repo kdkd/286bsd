@@ -90,8 +90,8 @@ cf_shell_magic_end:
 %if shell_pager_overlay_lba != CF_SHELL_PAGER_LBA || shell_pager_overlay_lba < CF_MOVE_LBA+3 || shell_pager_overlay_lba+shell_pager_overlay_sectors > CF_ROOT_LBA
     %error Invalid pager overlay extent
 %endif
-%if shell_files_overlay_lba != CF_SHELL_FILES_LBA || shell_files_overlay_lba <= (PROC_COUNT-TTY_COUNT)*SWAP_SECTORS || shell_files_overlay_lba+shell_files_overlay_sectors > CF_BOOT_LBA
-    %error The file command overlay overlaps worker swap or the boot image
+%if shell_files_overlay_lba != CF_SHELL_FILES_LBA || shell_files_overlay_lba+shell_files_overlay_sectors > CF_SHELL_BUILD_LBA
+    %error Invalid file command overlay extent
 %endif
 %ifdef CF_VT_SWAP
 %if shell_build_overlay_lba < CF_VT_SWAP_LBA+(TTY_COUNT-1)*CF_VT_SWAP_SECTORS
