@@ -43,7 +43,7 @@ export function makeZStory(large = false) {
     Buffer.of(0x90, 7, 0x44, 0xb0, 0xb0),  // Taken short branch on false.
     Buffer.of(0x8c, 0, 6, 0x8c, 0, 7, 0xb0, 0x90, 0, 0xbf, 0xfa),  // Backward branch to the second jump.
     Buffer.of(0xad, 16, 0xbb),  // The first global holds the packed text address.
-    Buffer.of(0xe8, 0x3f, 0xff, 0xd6, 0xe8, 0x7f, 8),
+    Buffer.of(0x16, 7, 6, 19, 0x35, 0, 19, 0, 0x14, 5, 3, 0),  // Compute -42 and 8.
     Buffer.of(0x0d, 0, 7),  // Store indirectly to the top word without pushing.
     Buffer.of(0xb2), zText(zCharacters('Channel ')),
     Buffer.of(0xe6, 0xbf, 0),

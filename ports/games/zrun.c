@@ -204,10 +204,23 @@ int main(int argc, char **argv)
             }
             continue;
         }
-        if ((opcode & 0x9f) == 13) {
+        kind = opcode & 0x9f;
+        if (kind == 13 || (kind >= 20 && kind <= 22)) {
             high = read_operand(opcode & 64 ? 2 : 1, memory);
             operand = read_operand(opcode & 32 ? 2 : 1, memory);
             if (read_error) break;
+            if (kind != 13) {
+                if (kind == 20) operand = high + operand;
+                else if (kind == 21) operand = high - operand;
+                else operand = high * operand;
+                high = read_byte();
+                if (read_error) break;
+                if (!high) {
+                    if (stack_depth == EVAL_WORDS) break;
+                    memory[GLOBAL_WORDS + stack_depth++] = operand;
+                    continue;
+                }
+            }
             kind = variable_slot(high);
             if (kind < 0) break;
             memory[kind] = operand;

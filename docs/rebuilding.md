@@ -633,7 +633,7 @@ from the CF card. Both packaged CF images install it.
 `zrun` executes the text and control instructions used by the bundled
 `midnight.z3` demonstration, including forward and backward branches
 on a zero test. The demonstration reads a packed address from a global,
-uses the evaluation stack, and updates variables in memory with `store`.
+uses the evaluation stack, and runs word arithmetic and `store` in memory.
 On a packaged image, run
 `/spool/bin/zrun /spool/midnight.z3`. The archive also includes
 `build/MIDNIGHT.Z3` for copying to a DOS disk.
