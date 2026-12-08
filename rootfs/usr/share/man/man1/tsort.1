@@ -1,0 +1,26 @@
+TSORT(1)                     286BSD Commands                    TSORT(1)
+
+NAME
+     tsort - order a graph of dependencies
+
+SYNOPSIS
+     tsort [-q] [file]
+
+DESCRIPTION
+     Read pairs of names separated by whitespace. The first name
+     in each pair precedes the second in the output. Give a pair
+     with the same name twice to add an independent node.
+
+     Standard input is used when file is omitted or is -. Output
+     contains one name per line. The graph can hold 32 names of
+     up to 15 bytes each and 96 unique dependency pairs.
+
+     When a cycle blocks progress, tsort ignores one edge in a
+     cycle and continues. Use -q to suppress cycle diagnostics.
+
+EXIT STATUS
+     0 indicates completion, 1 an input or output error, and
+     2 invalid arguments. Cycles alone do not affect the status.
+
+SEE ALSO
+     ar(1), make(1), sort(1)

@@ -1,4 +1,4 @@
-# 286BSD 3.81
+# 286BSD 3.82
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -310,6 +310,9 @@ Use `getconf PATH`, `getconf PATH_MAX .`, or `getconf -a .` in build
 scripts to query the default command path and the native ABI limits.
 The native `awk` supports a literal pattern and a field-printing rule.
 Try `awk -F: '{print NR, $1, NF}' /etc/passwd` from the CF shell.
+`tsort` orders dependency pairs from a file or pipeline. For example,
+`printf 'cc lib\nlib app\n' | tsort` prints `cc`, `lib`, and `app`
+in build order. [FreeBSD tsort(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.7-RELEASE&query=tsort&sektion=1)
 Use `od -An -tx1 FILE` for a hexadecimal byte dump or `od -An -tu1`
 for decimal bytes from a pipe. Both formats omit address columns.
 `wall MESSAGE` broadcasts up to 72 characters to
@@ -478,21 +481,8 @@ cc -o /spool/vgademo /usr/src/usr.bin/vgademo/vgademo.c
 /spool/vgademo
 ```
 
-`VGA_ENTER` opens a blank 320 by 200 indexed display and `VGA_PRESENT` shows
-it. `VGA_PALETTE` loads 768 RGB bytes starting at palette index zero.
-`VGA_WRITE` copies up to 512 pixel bytes from the buffer to a linear screen
-offset. `VGA_TEXT` draws up to 40 eight-pixel VGA font cells at the offset,
-with the foreground index in the high byte of `color` and the background in
-the low byte. Calls return zero on success and -1 when unavailable or invalid.
-`VGA_KEY` returns a queued keyboard byte or -1 if the queue is empty.
-
-Use `VGA_MOUSE_OPEN` with the cursor's palette index in `color` to enable a
-PS/2 mouse when present. `VGA_MOUSE_READ` fills a six-byte buffer with the X
-and Y coordinates and button flags as three little-endian words. Bits 0 to 2
-hold the current buttons and bit 8 reports a new left click, with X and Y
-giving its position. Use `VGA_MOUSE_HIDE` before repainting under the pointer.
-`VGA_LEAVE` restores text. The kernel also restores text on exit, interrupt,
-fault, or stop. A resumed program can request graphics mode again.
+See the [VGA programming reference](docs/rebuilding.md#program-the-vga-console)
+for the display, keyboard, and mouse calls.
 
 Run `browse [DIRECTORY]` on the AT, disk-loaded shell, or non-CF builds
 to navigate mounted directories on VGA, serial, or Telnet. Up and Down

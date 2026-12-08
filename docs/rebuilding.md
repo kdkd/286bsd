@@ -302,6 +302,27 @@ A program can use 16-bit register stack operations and simple arithmetic.
 A two-line source containing `mov ax, 37` and `ret` returns status 37
 when run.
 
+## Program the VGA console
+
+Native C programs can call `vga()` from `<sys/vga.h>` in the foreground
+on `ttyv0` on disk-loaded builds.
+
+`VGA_ENTER` opens a blank 320 by 200 indexed display and `VGA_PRESENT` shows
+it. `VGA_PALETTE` loads 768 RGB bytes starting at palette index zero.
+`VGA_WRITE` copies up to 512 pixel bytes from the buffer to a linear screen
+offset. `VGA_TEXT` draws up to 40 eight-pixel VGA font cells at the offset,
+with the foreground index in the high byte of `color` and the background in
+the low byte. Calls return zero on success and -1 when unavailable or invalid.
+`VGA_KEY` returns a queued keyboard byte or -1 if the queue is empty.
+
+Use `VGA_MOUSE_OPEN` with the cursor's palette index in `color` to enable a
+PS/2 mouse when present. `VGA_MOUSE_READ` fills a six-byte buffer with the X
+and Y coordinates and button flags as three little-endian words. Bits 0 to 2
+hold the current buttons and bit 8 reports a new left click, with X and Y
+giving its position. Use `VGA_MOUSE_HIDE` before repainting under the pointer.
+`VGA_LEAVE` restores text. The kernel also restores text on exit, interrupt,
+fault, or stop. A resumed program can request graphics mode again.
+
 ## Build and install ports
 
 On CF releases, `split -b 24k /dos/LARGE.BIN /spool/part-` divides a DOS
