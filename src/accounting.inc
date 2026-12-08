@@ -707,6 +707,14 @@ clear_escape db 27,"[H",27,"[J",0
 ; A tty's active-entry pointer is cleared if the ring overwrites its entry.
 login_history_open:
     pusha
+%ifdef CF_COMMAND_OVERLAYS
+    call spool_clock_stamp
+    jnc .stamp
+    xor dx, dx
+.stamp:
+    mov [session_stamp_date+bx], dx
+    mov [session_stamp_time+bx], ax
+%endif
     mov di, [login_head]
     mov si, [ss:LOGIN_HISTORY_OFFSET+di+2]
     mov ax, di

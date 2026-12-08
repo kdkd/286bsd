@@ -686,6 +686,27 @@ proc_getid:
 process_ids dw 0,0, 0,0, GUEST_UID,GUEST_GID, GAMES_UID,GAMES_GID, OPERATOR_UID,OPERATOR_GID
 
 proc_who:
+%ifdef CF_COMMAND_OVERLAYS
+    mov di, [bp+F_BX]
+    cmp di, -1
+    jne .slot
+    mov di, bx
+    and di, 2*TTY_COUNT-2
+.slot:
+    cmp di, 2*TTY_COUNT-2
+    ja syscall.invalid
+    test di, 1
+    jnz syscall.invalid
+    mov [bp+F_DI], di
+    mov ax, [session_stamp_date+di]
+    mov [bp+F_CX], ax
+    mov ax, [session_stamp_time+di]
+    mov [bp+F_DX], ax
+    mov ax, [session_login+di]
+    mov [bp+F_SI], ax
+    mov ax, [session_user+di]
+    jmp sys_return
+%else
     call get_tty
     xor di, di
 .next:
@@ -711,6 +732,8 @@ proc_who:
     jb .next
     xor ax, ax
     jmp sys_return
+
+%endif
 
 boot_memory:
     mov ax, [boot_kib]

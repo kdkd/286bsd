@@ -1,0 +1,18 @@
+WHO(1)  286BSD General Commands
+
+NAME
+    who - display active login sessions
+
+SYNOPSIS
+    who [-Hm] [am i]
+
+DESCRIPTION
+    who lists each active user's name, terminal, and login time in UTC.
+    If the AT clock could not be read at login, who shows the number of
+    seconds from boot to login.
+
+    Use -H to print column headings. Use -m or am i to display only
+    the calling session.
+
+SEE ALSO
+    id(1), last(1), users(1), w(1)

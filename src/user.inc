@@ -508,6 +508,12 @@ cmd_ps:
 cmd_tty:
     say tty_prefix
     sys SYS_TTY
+    call print_tty_name
+    say newline
+    jmp ok
+
+; AX is the terminal number, with zero for the first console.
+print_tty_name:
 %ifdef NO_NIC
     push ax
     say tty_virtual
@@ -518,15 +524,13 @@ cmd_tty:
     cmp al, '0'
     jae .remote
     say tty_console
-    jmp ok
+    ret
 .remote:
     push ax
     say tty_network
     pop ax
 %endif
-    call print_char
-    say newline
-    jmp ok
+    jmp print_char
 
 identity:
     sys SYS_IDENTITY
@@ -692,9 +696,11 @@ worker_error:
     mov ax, 1
     ret
 
+%ifndef CF_COMMAND_OVERLAYS
 cmd_who:
     sys SYS_WHO
     ret
+%endif
 cmd_dmesg:
     sys SYS_DMESG
     ret
@@ -1172,7 +1178,7 @@ tty_prefix db "/dev/",0
 %ifdef NO_NIC
 tty_virtual db "ttyv",0
 %else
-tty_console db "ttyv0",13,10,0
+tty_console db "ttyv0",0
 tty_network db "ttyp",0
 %endif
 account_table:

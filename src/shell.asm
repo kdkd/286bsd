@@ -31,6 +31,9 @@ shell_editor_overlay:
 %include "bmp-view.inc"
 %include "browse.inc"
 %include "desk.inc"
+%define cmd_who overlay_who
+%include "who.inc"
+%undef cmd_who
 %undef cmd_ed
 %undef cmd_edit
 %undef cmd_vi

@@ -2255,6 +2255,12 @@ async function runTests() {
     await command('groups', '\r\ngames\r\n', games);
   }
   await command('who', 'operator\tttyp2');
+  if (splitShell) {
+    const self = await command('who -H am i', 'operator\tttyp2', operator);
+    assert.match(self, /USER\tTTY\tLOGIN \(UTC\)/);
+    assert.match(self, /operator\tttyp2\t\d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
+    assert.doesNotMatch(self, /(?:root|guest|games)\ttty/);
+  }
   assert.match(await command('last', 'root\tttyv0\t0 - still logged in'), /guest\tttyp0\t\d+ - still logged in/);
   await command('users', 'root guest games operator');
   await command('w', 'WHAT');

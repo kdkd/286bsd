@@ -1,4 +1,4 @@
-%define BSD_RELEASE "4.82"
+%define BSD_RELEASE "4.83"
 %define BSD_MACHINE "i286"
 
 %define SYS_WRITE  0
@@ -320,6 +320,8 @@
 
 %define SYS_TOP         30
 %define TOP_HIDE_IDLE 1
+%define WHO_HEADER 1
+%define WHO_CURRENT 2
 %define SYS_W           31
 %define SYS_ACTIVITY    32
 %define SYS_USERS       33

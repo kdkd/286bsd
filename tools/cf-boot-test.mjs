@@ -52,6 +52,22 @@ async function withGuest(io, check) {
   }
 }
 
+async function checkWhoStamp(serial) {
+  const timed = [...serial, '-rtc', 'base=2024-02-29T12:34:00,clock=vm'];
+  await withGuest(timed, async (_guest, expect, command) => {
+    await expect(prompt);
+    const initial = await command('who -Hm', 'root\tttyv0\t2024-02-29 12:34');
+    assert.match(initial, /USER\tTTY\tLOGIN \(UTC\)/);
+    await command('date 2403010102.00', '2024-03-01 01:02:');
+    const current = await command('who am I', 'root\tttyv0\t2024-02-29 12:34');
+    assert.doesNotMatch(current, /LOGIN \(UTC\)|2024-03-01/);
+    await command('who am somebody', 'usage: who [-Hm] [am i]');
+    await command('echo $?', '\r\n1\r\n');
+    await command('man who', 'WHO(1)  286BSD General Commands');
+  });
+  console.log('Passed: who displays the saved UTC login time after the console changes the RTC.');
+}
+
 async function checkDfInodes(serial) {
   const clean = readFileSync(disk);
   await withGuest(serial, async (_guest, expect, command) => {
@@ -6248,6 +6264,7 @@ try {
     await checkPagerStart(serial);
     await checkSpoolMtime(serial);
     await checkDfInodes(serial);
+    await checkWhoStamp(serial);
     await checkLsHumanSizes(serial);
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);

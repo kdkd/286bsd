@@ -1552,6 +1552,10 @@ worker_termsig resw PROC_COUNT
 tty_feed_state resw PROC_COUNT
 session_user resw TTY_COUNT
 session_login resw TTY_COUNT
+%ifdef CF_COMMAND_OVERLAYS
+session_stamp_date resw TTY_COUNT
+session_stamp_time resw TTY_COUNT
+%endif
 session_input resw TTY_COUNT
 login_head resw 1
 login_used resw 1

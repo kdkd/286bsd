@@ -31,6 +31,7 @@ overlay_command cmd_vmstat, CF_PAGER_OVERLAY, overlay_vmstat
 overlay_command cmd_meminfo, CF_PAGER_OVERLAY, overlay_meminfo
 overlay_command cmd_id, CF_PAGER_OVERLAY, overlay_id
 overlay_command cmd_groups, CF_PAGER_OVERLAY, overlay_groups
+overlay_command cmd_who, 1, overlay_who
 overlay_command cmd_whoami, CF_PAGER_OVERLAY, overlay_whoami
 overlay_command cmd_hostname, 3, overlay_hostname
 overlay_command cmd_wc, CF_FILES_OVERLAY, overlay_wc
