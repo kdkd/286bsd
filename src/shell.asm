@@ -130,6 +130,9 @@ shell_admin_overlay:
 %include "history-command.inc"
 %include "tee.inc"
 %include "stty.inc"
+%define cmd_sync overlay_sync
+disk_sync_code
+%undef cmd_sync
 %include "storage-user.inc"
 %define cmd_top overlay_top
 %include "top-user.inc"
@@ -222,6 +225,24 @@ shell_build_overlay:
 %define cmd_kill overlay_kill
 %include "kill-user.inc"
 %undef cmd_kill
+%define cmd_write overlay_write
+%define cmd_append overlay_append
+line_write_code
+%undef cmd_write
+%undef cmd_append
+%define cmd_srcmount overlay_srcmount
+srcmount_code
+%undef cmd_srcmount
+%define cmd_pwd overlay_pwd
+%define cmd_cd overlay_cd
+%define cd_path overlay_cd_path
+cwd_command_code
+%undef cmd_pwd
+%undef cmd_cd
+%undef cd_path
+%define cmd_help overlay_help
+help_code
+%undef cmd_help
 %define cmd_cp overlay_cp
 %define cmd_mv overlay_mv
 %include "copy-files.inc"

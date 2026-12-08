@@ -1,3 +1,4 @@
+%macro srcmount_code 0
 cmd_srcmount:
     sys SYS_SRC_MOUNT
     cmp ax, -1
@@ -12,6 +13,14 @@ cmd_srcmount:
     say src_error
     mov ax, 1
     ret
+
+src_mounted db "Mounted read-only /usr/src overlay, ",0
+src_entries db " entries",13,10,0
+src_error db "srcmount: no usable DOS source or marked disk",13,10,0
+%endmacro
+%ifndef CF_COMMAND_OVERLAYS
+srcmount_code
+%endif
 
 ; SI is an absolute path. Return the cached record in the shell buffer and
 ; its ordinal in BX. Shell callers can choose listing or streaming reads.
@@ -256,9 +265,6 @@ source_stream:
 %endif
     jmp ok
 
-src_mounted db "Mounted read-only /usr/src overlay, ",0
-src_entries db " entries",13,10,0
-src_error db "srcmount: no usable DOS source or marked disk",13,10,0
 stream_state:
 src_handle dw 0
 src_offset dw 0

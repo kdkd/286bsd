@@ -40,6 +40,7 @@ init_home:
     mov di, U(cwd_path)
     jmp copy_string
 
+%macro cwd_command_code 0
 cmd_pwd:
     say cwd_path
     say newline
@@ -66,6 +67,10 @@ cd_path:
     mov di, U(cwd_path)
     call copy_string
     jmp ok
+%endmacro
+%ifndef CF_COMMAND_OVERLAYS
+cwd_command_code
+%endif
 
 %ifdef CF_COMMAND_OVERLAYS
 ls_list:
@@ -505,6 +510,7 @@ write_span:
 %include "wc.inc"
 %endif
 
+%macro line_write_code 0
 cmd_append:
     mov dx, 1
     jmp store_line
@@ -586,6 +592,12 @@ store_line:
     say write_usage
     mov ax, 1
     ret
+
+write_usage db "usage: write or append PATH text",13,10,0
+%endmacro
+%ifndef CF_COMMAND_OVERLAYS
+line_write_code
+%endif
 
 %ifndef CF_COMMAND_OVERLAYS
 cmd_mkdir:
@@ -959,7 +971,6 @@ no_file_end:
 not_dir db "Not a directory",13,10,0
 not_writable db "Read-only filesystem, invalid path, or RAM filesystem full",13,10,0
 dir_nonempty db "Directory not empty",13,10,0
-write_usage db "usage: write or append PATH text",13,10,0
 mode_readonly db "-r--r--r--  ",0
 mode_text db "-rw-r--r--  ",0
 mode_dir db "drwxr-xr-x  ",0

@@ -15,6 +15,7 @@ cmd_clear:
 %include "storage-user.inc"
 %endif
 
+%macro disk_sync_code 0
 cmd_sync:
     mov bx, 2
     sys SYS_DISKCTL
@@ -27,6 +28,10 @@ diskctl_result:
     ret
 
 diskctl_error db "diskctl: check console privileges, disk label or snapshot",13,10,0
+%endmacro
+%ifndef CF_COMMAND_OVERLAYS
+disk_sync_code
+%endif
 
 cmd_reboot:
     xor bx, bx

@@ -23,6 +23,7 @@ overlay_command cmd_stty, 3, overlay_stty
 overlay_command cmd_ps, CF_PAGER_OVERLAY, overlay_ps
 overlay_command cmd_swapctl, 3, overlay_swapctl
 overlay_command cmd_diskctl, 3, overlay_diskctl
+overlay_command cmd_sync, 3, overlay_sync
 overlay_command cmd_w, CF_PAGER_OVERLAY, overlay_w
 overlay_command cmd_users, CF_PAGER_OVERLAY, overlay_users
 overlay_command cmd_last, CF_PAGER_OVERLAY, overlay_last
@@ -102,6 +103,13 @@ overlay_command cmd_rmdir, 2, overlay_rmdir
 overlay_command cmd_cp, CF_BUILD_OVERLAY, overlay_cp
 overlay_command cmd_mv, CF_BUILD_OVERLAY, overlay_mv
 overlay_command cmd_kill, CF_BUILD_OVERLAY, overlay_kill
+overlay_command cmd_write, CF_BUILD_OVERLAY, overlay_write
+overlay_command cmd_append, CF_BUILD_OVERLAY, overlay_append
+overlay_command cmd_srcmount, CF_BUILD_OVERLAY, overlay_srcmount
+overlay_command cmd_pwd, CF_BUILD_OVERLAY, overlay_pwd
+overlay_command cmd_cd, CF_BUILD_OVERLAY, overlay_cd
+overlay_command cd_path, CF_BUILD_OVERLAY, overlay_cd_path
+overlay_command cmd_help, CF_BUILD_OVERLAY, overlay_help
 overlay_command cmd_touch, CF_PAGER_OVERLAY, overlay_touch
 overlay_command cmd_top, 3, overlay_top
 overlay_command cmd_sleep, CF_PAGER_OVERLAY, overlay_sleep

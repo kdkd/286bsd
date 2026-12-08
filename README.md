@@ -1,4 +1,4 @@
-# 286BSD 4.19
+# 286BSD 4.20
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -1018,14 +1018,11 @@ assembler, the editors and file browser, the pager, the text filters, and the
 administration tools share one area. Each group is read and verified when invoked, and the shell
 clears that area on return. A damaged group reports an error and leaves
 the shell usable.
-The assembler has a reserved extent just before the source index on both
-images. The AT shell's language group is stored immediately before the
-assembler extent. The server's compiler library follows its language group.
-The `make` manifest parser, recipe expansion routines, and `cp` and `mv`
-share an extent just before the AT compiler library and main shell template.
-The command overlays share a 14,336-byte window on the current server and
-AT images. The compiler
-loads library support into its read buffer as needed while building a program.
+The assembler and shell language groups sit before the source index.
+The build commands and compiler library have separate extents before the
+shell template. All command overlays share a 15,360-byte window on the
+server and AT images. The compiler also loads library support into its
+read buffer while building a program.
 Use this layout with `CF_NET=1` for the server or `CF_VT_SWAP=1` for the
 low-memory AT build.
 
