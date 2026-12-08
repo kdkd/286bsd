@@ -3011,6 +3011,9 @@ async function checkRawAssembler(serial) {
     'sgdt [bx+di]', 'sidt [0x2345]', 'lgdt [bp]', 'lidt [bp+2]',
     'smsw [si]', 'smsw cx', 'lmsw [bp+di+128]', 'lmsw ax',
     'lar ax, si', 'lar di, word [0x3456]', 'lsl bx, dx', 'lsl sp, [si+10]',
+    'lds ax, [es:0x1234]', 'les di, [bp]', 'bound dx, [bx+si-129]',
+    'enter 0x1234, 31', 'enter 0, 0', 'leave', 'ret 0x1234', 'retf 4', 'retf',
+    'daa', 'das', 'aaa', 'aas', 'xlat', 'xlatb', 'int3', 'into',
     'mov ax, [es:0x3456]', 'mov [cs:0x3456], ax', 'mov cx, [ss : bp-2]',
     'xor [ds:bx+di], bl', 'test word [es:si], 0x100',
     'lmsw [ds:bp+128]', 'imul dx, [ss:bp+2], byte -4', 'str [cs:0x4567]',
@@ -3042,6 +3045,7 @@ async function checkRawAssembler(serial) {
     'mov ax, [fs:si]', 'mov ax, [es:]', 'mov ax, [ss:es:di]',
     'mov byte [si], 256', 'add byte [si], -129', 'cmp word [bp], al', 'xchg byte [si], 3',
     'inc cs', 'dec [bp]',
+    'lds al, [bp]', 'les ax, bx', 'bound ax, ax', 'enter 2, 256', 'retf ax',
     'jmp short distant\ntimes 128 db 0\ndistant:'];
   for (const [index, instruction] of badOpcodes.entries()) {
     writeFileSync(source, instruction + '\nret\n');

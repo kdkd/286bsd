@@ -1043,6 +1043,18 @@ asm_immediate_qualifier:
     ret
 
 asm_native_lea:
+    mov bp, 0x8c
+    jmp asm_native_register_memory
+asm_native_bound:
+    mov bp, 0x61
+    jmp asm_native_register_memory
+asm_native_les:
+    mov bp, 0xc3
+    jmp asm_native_register_memory
+asm_native_lds:
+    mov bp, 0xc4
+asm_native_register_memory:
+    ; The shared emitter adds one for a word register.
     call asm_native_register
     jc asm_invalid
     cmp ah, 1
@@ -1056,7 +1068,6 @@ asm_native_lea:
     call asm_native_memory
     pop cx
     jc asm_invalid
-    mov bp, 0x8c
     jmp asm_native_memory_emit
 .missing_address:
     pop ax
@@ -1277,6 +1288,54 @@ asm_native_interrupt:
     mov ah, al
     mov al, 0xcd
     jmp asm_word
+
+asm_native_enter:
+    call asm_native_value
+    jc asm_invalid
+    push ax
+    call asm_io_comma
+    jc .bad_operand
+    call asm_native_value
+    jc .bad_operand
+    test ah, ah
+    jnz .bad_operand
+    call asm_end_line
+    jc .bad_operand
+    mov bp, ax
+    mov al, 0xc8
+    call asm_byte
+    pop ax
+    jc asm_invalid
+    call asm_word
+    jc asm_invalid
+    mov ax, bp
+    jmp asm_byte
+.bad_operand:
+    pop ax
+    jmp asm_invalid
+
+asm_native_ret:
+    mov bp, 0xc2
+    jmp asm_native_return
+asm_native_retf:
+    mov bp, 0xca
+asm_native_return:
+    call skip_spaces
+    cmp byte [si], 0
+    je .plain
+    call asm_native_value
+    jc asm_invalid
+    call asm_end_line
+    jc asm_invalid
+    push ax
+    mov ax, bp
+    call asm_byte
+    pop ax
+    jc asm_invalid
+    jmp asm_word
+.plain:
+    lea ax, [bp+1]
+    jmp asm_byte
 
 asm_native_loop:
     mov dl, 0xe2
@@ -1838,6 +1897,9 @@ asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_na
                     dw U(native_div), U(asm_native_div), U(native_idiv), U(asm_native_idiv)
                     dw U(pattern_inc), U(asm_native_inc), U(pattern_dec), U(asm_native_dec)
                     dw U(native_lea), U(asm_native_lea), U(native_test), U(asm_native_test)
+                    dw U(native_lds), U(asm_native_lds), U(native_les), U(asm_native_les)
+                    dw U(native_bound), U(asm_native_bound), U(native_enter), U(asm_native_enter)
+                    dw U(native_ret), U(asm_native_ret), U(native_retf), U(asm_native_retf)
                     dw U(pattern_push), U(asm_native_push), U(pattern_pop), U(asm_native_pop)
                     dw U(native_xchg), U(asm_native_xchg), 0
 native_mov db "mov ",0
@@ -1895,6 +1957,12 @@ native_idiv db "idiv ",0
 native_byte_size db "byte ",0
 native_word_size db "word ",0
 native_lea db "lea ",0
+native_lds db "lds ",0
+native_les db "les ",0
+native_bound db "bound ",0
+native_enter db "enter ",0
+native_ret db "ret ",0
+native_retf db "retf ",0
 native_test db "test ",0
 native_xchg db "xchg ",0
 native_strict db "strict ",0
@@ -1912,7 +1980,10 @@ asm_fixed_opcodes:
     db "pushf",0,0x9c, "popf",0,0x9d, "sahf",0,0x9e, "lahf",0,0x9f
     db "pusha",0,0x60, "popa",0,0x61, "iret",0,0xcf
     db "clc",0,0xf8, "stc",0,0xf9, "cmc",0,0xf5
-    db "cld",0,0xfc, "std",0,0xfd, "hlt",0,0xf4, 0
+    db "cld",0,0xfc, "std",0,0xfd, "hlt",0,0xf4
+    db "daa",0,0x27, "das",0,0x2f, "aaa",0,0x37, "aas",0,0x3f
+    db "xlat",0,0xd7, "xlatb",0,0xd7, "int3",0,0xcc, "into",0,0xce
+    db "leave",0,0xc9, "retf",0,0xcb, 0
 asm_condition_names dw 'o ','no','b ','ae','z ','nz','be','a ','s ','ns','p ','np','l ','ge','le','g '
                     dw 'c ','nc','e ','ne'
 asm_byte_names dw 'al','cl','dl','bl','ah','ch','dh','bh'

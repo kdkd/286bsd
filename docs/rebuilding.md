@@ -185,6 +185,12 @@ String instructions accept repeat prefixes, such as `rep movsb` and
 Use `lea` with a word register and a bracketed address. `test` accepts
 registers, memory, and immediate masks, with a size on memory when paired
 with an immediate, as in `test byte [si], 128`.
+Use `lds`, `les`, and `bound` with a word register and a bracketed
+address. Stack frame instructions include `enter SIZE, LEVEL` and `leave`.
+Both `ret` and `retf` accept an optional word count of bytes to discard
+from the caller's stack. The assembler also accepts `int3`, `into`,
+`xlat` and `xlatb`, and the decimal adjustments `daa`, `das`, `aaa`,
+and `aas`.
 Use `push` and `pop` with word registers, segment registers, or
 bracketed memory. `push` also accepts immediate values and labels.
 It emits a word immediate by default or a signed byte immediate with
