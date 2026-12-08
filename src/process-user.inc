@@ -1,11 +1,34 @@
 cmd_w:
     xor bx, bx
+%ifdef CF_COMMAND_OVERLAYS
+    xor cx, cx
+    cmp word [si], '-h'
+    jne .user
+    cmp byte [si+2], ' '
+    ja .usage
+    inc bx
+    add si, 2
+    call skip_spaces
+.user:
+    cmp byte [si], 0
+    je .print
+    push bx
+    call id_account
+    pop bx
+    jc .usage
+    mov cx, di
+    sub cx, U(account_table)
+    shr cx, 3
+    jnz .print
+    inc cx                      ; The first two table entries both name root.
+%else
     cmp byte [si], 0
     je .print
     mov di, U(w_no_header)
     call same
     jne .usage
     inc bx
+%endif
 .print:
     sys SYS_W
     ret
@@ -28,9 +51,13 @@ cmd_last:
     mov ax, 1
     ret
 
-w_no_header db "-h",0
 last_usage db "usage: last",13,10,0
+%ifdef CF_COMMAND_OVERLAYS
+w_usage db "usage: w [-h] [USER]",13,10,0
+%else
+w_no_header db "-h",0
 w_usage db "usage: w [-h]",13,10,0
+%endif
 cmd_vmstat:
     cmp byte [si], 0
     jne .usage

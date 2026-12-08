@@ -2265,6 +2265,12 @@ async function runTests() {
   await command('users', 'root guest games operator');
   await command('w', 'WHAT');
   await command('w -h', 'operator\tttyp2');
+  if (splitShell) {
+    const byOperator = await command('w -h operator', 'operator\tttyp2');
+    assert.doesNotMatch(byOperator, /WHAT|\r\nup |(?:root|guest|games)\ttty/);
+    const byRoot = await command('w -h root', 'root\tttyv0');
+    assert.doesNotMatch(byRoot, /WHAT|\r\nup |(?:operator|guest|games)\ttty/);
+  }
   assert.match(await command('date', 'at286% '), /\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/);
   if (splitShell) {
     const snapshot = await command('top -b', 'USERNAME STATE');

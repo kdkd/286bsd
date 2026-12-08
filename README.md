@@ -1,4 +1,4 @@
-# 286BSD 4.85
+# 286BSD 4.86
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -323,7 +323,8 @@ for decimal bytes from a pipe. Both formats omit address columns.
 `wall MESSAGE` broadcasts up to 72 characters to
 the console and every logged-in Telnet session. `w` reports live
 sessions, login and idle times, and the
-most recent command. `last` lists the twelve most recent login records.
+most recent command. Use `w USER` to select one account and `w -h` to
+omit headings. `last` lists the twelve most recent login records.
 On disk-loaded CF builds, these records survive reboot. An unfinished
 session from an earlier boot is marked `previous boot`.
 On the disk-loaded shell, `ps -p PID` selects one process, and
@@ -1116,24 +1117,10 @@ The emulator commands and coverage are in [the verification guide](docs/verifica
 
 ## FreeBSD source
 
-The bundled `true` and `false` are translations of FreeBSD 2.2.8
-utilities. The guest C compiler can also compile their original source,
-the original `yes.c` with its K&R-style parameters, and `bin/sync/sync.c`.
 `uname -a` uses the BSD field order. `uname -m` and `uname -p` report
 `i286`, `uname -o` reports `286BSD`, and `uname -i` reports `GENERIC`.
 `uname -r` prints the release number.
-`basename` and `dirname` follow the original lexical algorithms.
-`cksum` uses the imported CRC table, and `/etc/services` and
-`/etc/protocols` include selected entries from the historical files.
-The `uniq` group selection follows the original `show()` routine.
-The guest-buildable `rot13` adapts the fixed-rotation path of Berkeley
-`caesar`. The packaged `caesar` adds the frequency guess with fixed-point
-arithmetic. The AT reset follows the keyboard-controller path of
-FreeBSD's `cpu_reset()`.
-The `strlen` and `strcmp` routines follow the original FreeBSD pointer walks.
-The unmodified source and the notices are in `vendor/freebsd-2.2.8`.
-To regenerate the imports and reference pages with `mandoc`, run
-`make import-base FREEBSD_SRC=../freebsd-src-official`.
+See [FreeBSD imports](docs/freebsd-imports.md) for source and build details.
 
 This product includes software developed by the University of California,
 Berkeley and its contributors.

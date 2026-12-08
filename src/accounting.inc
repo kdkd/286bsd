@@ -166,16 +166,31 @@ proc_w:
     cmp word [bp+F_BX], 2
     je .uptime
     cmp word [bp+F_BX], 0
+%ifdef CF_COMMAND_OVERLAYS
+    jne .begin_rows
+%else
     jne .rows
+%endif
     call status_uptime
 .rows:
     mov si, w_header
     call tty_puts
+%ifdef CF_COMMAND_OVERLAYS
+.begin_rows:
+%endif
     xor di, di
 .next:
     mov si, [session_user+di]
     test si, si
     jz .skip
+%ifdef CF_COMMAND_OVERLAYS
+    mov ax, [bp+F_CX]
+    test ax, ax
+    jz .user
+    cmp si, ax
+    jne .skip
+.user:
+%endif
     shl si, 1
     mov si, [login_names+si]
     call tty_puts

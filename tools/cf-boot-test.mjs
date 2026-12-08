@@ -64,6 +64,15 @@ async function checkWhoStamp(serial) {
     await command('who am somebody', 'usage: who [-Hm] [am i]');
     await command('echo $?', '\r\n1\r\n');
     await command('man who', 'WHO(1)  286BSD General Commands');
+    const named = await command('w root', 'root\tttyv0');
+    assert.match(named, /WHAT/);
+    const quiet = await command('w -h 0', 'root\tttyv0');
+    assert.doesNotMatch(quiet, /WHAT|\r\nup /);
+    const absent = await command('w -h games', prompt);
+    assert.doesNotMatch(absent, /\ttty|WHAT/);
+    await command('echo $?', '\r\n0\r\n');
+    await command('w -h unknown', 'usage: w [-h] [USER]');
+    await command('echo $?', '\r\n1\r\n');
   });
   console.log('Passed: who displays the saved UTC login time after the console changes the RTC.');
 }
