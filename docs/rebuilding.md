@@ -634,4 +634,5 @@ On a packaged image, run
 `build/MIDNIGHT.Z3` for copying to a DOS disk.
 [Z-machine text encoding](https://www.inform-fiction.org/zmachine/standards/z1point1/sect03.html)
 [Z-machine branch encoding](https://www.inform-fiction.org/zmachine/standards/z1point1/sect04.html)
+[Z-machine globals and evaluation stack](https://www.inform-fiction.org/zmachine/standards/z1point1/sect06.html)
 [Z-machine instructions](https://inform-fiction.org/zmachine/standards/z1point1/sect15.html#print_char)

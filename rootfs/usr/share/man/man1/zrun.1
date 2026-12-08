@@ -8,8 +8,9 @@ SYNOPSIS
 
 DESCRIPTION
     The current runner executes print, print_addr, print_paddr,
-    jz, new_line, jump, nop and quit, plus print_char and print_num
-    with constant operands. It decodes the version 3 alphabets,
+    jz, new_line, jump, nop, quit, push, print_char and print_num.
+    Operands can come from literals, the 32-word evaluation stack,
+    or the story's initial global variables. It decodes the version 3 alphabets,
     abbreviations and printable ASCII ZSCII escapes.
 
     The bundled midnight.z3 demonstration runs on the console and

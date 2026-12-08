@@ -10,6 +10,7 @@ import { bootLba, bootMax, checksumWords, generationOffset, groupCount, groupSec
   moveChecksumOffset, moveLba, moveMagic, rootLba, rootSourceLba, sectorBytes, shellBinary, shellEnd, shellLba, spoolLba,
   maxFileBytes, volumeSectors, wideGroupCount, wideVolumeSectors } from './cf-layout.mjs';
 import { decodeUu } from './uu.mjs';
+import { makeZStory, storySignal } from './z-story.mjs';
 import { checkDoWhile, checkForLoops, checkLocalArrays, checkNameMutation, checkPointerHelpers,
   checkPrefixBumps, checkPrototypes, checkTernary, checkVoidHelpers } from './native-test.mjs';
 
@@ -5856,6 +5857,43 @@ async function checkNativeM4(serial) {
   console.log('Passed: native m4 compares text, expands up to four positional arguments from files and pipes, and rejects excessive expansion.');
 }
 
+async function checkZRunStack(serial) {
+  const clean = readFileSync(disk);
+  const original = makeZStory();
+  const entry = original.readUInt16BE(6);
+  const underflow = Buffer.from(original);
+  Buffer.of(0xe6, 0xbf, 0).copy(underflow, entry);
+  const overflow = Buffer.from(original);
+  for (let index = 0; index < 33; index++) {
+    Buffer.of(0xe8, 0x7f, index).copy(overflow, entry + 3 * index);
+  }
+  const invalid = Buffer.from(original);
+  invalid.writeUInt16BE(invalid.readUInt16BE(14) - 1, 12);
+  const path = join(scratch, 'fixture.z3');
+  for (const [name, contents] of [
+    ['signals.z3', original], ['under.z3', underflow], ['over.z3', overflow], ['global.z3', invalid],
+  ]) {
+    writeFileSync(path, contents);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
+  }
+  try {
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('srcmount', 'Mounted read-only /usr/src overlay');
+      await command('cc -o /spool/zrun /usr/src/ports/games/zrun.c', 'cc: wrote /spool/zrun');
+      await command('/spool/zrun /spool/signals.z3', storySignal);
+      await command('echo $?', '\r\n0\r\n');
+      for (const name of ['under.z3', 'over.z3', 'global.z3']) {
+        await command('/spool/zrun /spool/' + name, 'zrun: incomplete or invalid story data');
+        await command('echo $?', '\r\n1\r\n');
+      }
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: zrun reads initialized global and stack operands and catches malformed operands and stack limits.');
+}
+
 async function checkNativeInstall(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'install-input');
@@ -6437,6 +6475,7 @@ try {
     await checkCompilerLimits(serial);
     await checkNativePrintfCommand(serial);
     await checkNativeM4(serial);
+    await checkZRunStack(serial);
     await checkCompilerMemoryOperands(serial);
     await checkNativeInstall(serial);
     await checkNativeSplit(serial);
