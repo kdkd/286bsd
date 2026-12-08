@@ -4645,6 +4645,9 @@ async function checkAssemblerMacros(serial) {
       '%unmacro emit_trip 1', '%macro emit_nine 9', 'db %9,%1,%5,%0,%3',
       'emit_byte', 'db %4,%8,%2,%7,%6,%9', '%endmacro',
       'emit_nine 1,   2, "a,b", 4, 5, 6, 7, 8, "z"',
+      '%unmacro emit_nine 9', '%macro record 2',
+      '%{1}_start equ %2', '%1 %+ _size equ 2', 'db %{0}, "%{1}"',
+      '%endmacro', 'record demo, 0x34', 'dw demo_start, demo_size',
       'dw 0x5aad', '',
     ].join('\n')],
     ['macro.inc', [
@@ -4661,6 +4664,8 @@ async function checkAssemblerMacros(serial) {
     ['macro-long.s', '%macro one 1\ndb %1\n%endmacro\none 7, 8\n'],
     ['macro-badarg.s', '%macro one 1\ndb %2\n%endmacro\none 7\n'],
     ['macro-multidigit.s', '%macro nine 9\ndb %10\n%endmacro\nnine 1,2,3,4,5,6,7,8,9\n'],
+    ['macro-brace.s', '%macro one 1\ndb %{1\n%endmacro\none 7\n'],
+    ['macro-join.s', '%macro one 1\ndb %1 %+\n%endmacro\none 7\n'],
     ['macro-overflow.s', '%macro one 1\ndb %1,%1\n%endmacro\none "' + 'x'.repeat(40) + '"\n'],
     ['macro-gone.s', '%macro gone 0\ndb 1\n%endmacro\n%unmacro gone 0\ngone\n'],
   ];
@@ -4684,7 +4689,7 @@ async function checkAssemblerMacros(serial) {
     assert.deepEqual(decodeUu(image, 'MACROS'), readFileSync(expected));
   });
   writeFileSync(disk, clean);
-  console.log('Passed: assembler macros match NASM with positional arguments, local labels, nested calls and definition removal.');
+  console.log('Passed: assembler macros match NASM with joined tokens, positional arguments, local labels, and nested calls.');
 }
 
 async function checkAssemblerShifts(serial) {

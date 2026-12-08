@@ -265,16 +265,30 @@ asm_macro_expand:
     mov al, [si]
     cmp al, '%'
     je .local
+    cmp al, '+'
+    je .join
+    cmp al, '{'
+    je .braced
     sub al, '0'
     cmp al, 9
     ja .plain_percent
-    cmp al, [bx+ASM_MACRO_CALL_ARITY]
-    ja asm_invalid
     mov ah, [si+1]
     sub ah, '0'
     cmp ah, 9
     jbe asm_invalid
     inc si
+    jmp .value
+.braced:
+    mov al, [si+1]
+    sub al, '0'
+    cmp al, 9
+    ja asm_invalid
+    cmp byte [si+2], '}'
+    jne asm_invalid
+    add si, 3
+.value:
+    cmp al, [bx+ASM_MACRO_CALL_ARITY]
+    ja asm_invalid
     test al, al
     jz .count
     push si
@@ -306,6 +320,22 @@ asm_macro_expand:
 .plain_percent:
     mov al, '%'
     jmp .copy
+.join:
+    mov al, [si+1]
+    sub al, '0'
+    cmp al, 9                 ; A digit here denotes a condition parameter.
+    jbe asm_invalid
+    inc si
+    call skip_spaces
+    cmp byte [si], 0
+    je asm_invalid
+.trim_join:
+    cmp di, U(asm_macro_line)
+    jbe asm_invalid
+    cmp byte [di-1], ' '
+    ja .next
+    dec di
+    jmp .trim_join
 .local:
     inc si
     mov al, [si]

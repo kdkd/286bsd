@@ -259,7 +259,9 @@ skips the body.
 Use `%macro NAME COUNT` and `%endmacro` to define a block with up to
 nine arguments. Invoke it by writing `NAME` followed by any
 comma-separated arguments. Use `%1` through `%9` in the body and `%0` for
-the count. Quoted text preserves commas and percent signs. The assembler
+the count. Braces in `%{1}_end` separate a parameter number from adjacent
+text. Use `%1 %+ _end` to join tokens across whitespace. Quoted text
+preserves commas and percent signs. The assembler
 supports six definitions, including macros read from included source.
 Calls can nest and share the eight reader frames with includes. Use
 `%%label` for a label local to each invocation. Macro-local names can
