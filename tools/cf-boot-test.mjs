@@ -2858,12 +2858,22 @@ async function checkMakeConditionals(serial) {
       'LIMITS=yes', '.endif', '.endif', '.endif', '.endif', '.endif', '.endif',
       'all:', '\t@echo ${ARM}:${LIMITS}', '',
     ].join('\n')],
+    ['condition-empty.mk', [
+      'VALUE?=', 'ALIAS=${VALUE}', 'RECURSE=${RECURSE}',
+      '.if !empty(ALIAS)', 'ARM=value',
+      '.elif empty(LATE)', 'ARM=empty',
+      '.else', 'ARM=late', '.endif',
+      '.if empty(UNDEFINED)', 'ABSENT=yes',
+      '.elif empty(RECURSE)', 'ABSENT=no', '.endif',
+      'all:', '\t@echo ${ARM}:${ABSENT}', '',
+    ].join('\n')],
     ['condition-bad.mk', '.ifdef NEVER\n.else\n.else\n.endif\nall:\n\t@echo unexpected\n'],
     ['condition-open.mk', '.ifndef NEVER\nall:\n\t@echo unexpected\n'],
     ['condition-elif.mk', '.ifdef NEVER\n.else\n.elifdef NEVER\n.endif\nall:\n\t@echo unexpected\n'],
     ['condition-operator.mk', '.if a <> b\n.endif\nall:\n\t@echo unexpected\n'],
     ['condition-overflow.mk', '.if 2147483648 > 0\n.endif\nall:\n\t@echo unexpected\n'],
     ['condition-relational.mk', '.if word <= 0\n.endif\nall:\n\t@echo unexpected\n'],
+    ['condition-empty-invalid.mk', '.if empty()\n.endif\nall:\n\t@echo unexpected\n'],
   ];
   for (const [name, content] of files) {
     const path = join(scratch, name);
@@ -2892,15 +2902,23 @@ async function checkMakeConditionals(serial) {
     const numbers = 'make -f /spool/condition-numbers.mk';
     await command(numbers, '\r\nnew:yes\r\n');
     await command(`${numbers} VERSION=219999`, '\r\nold:yes\r\n');
+    const emptiness = 'make -f /spool/condition-empty.mk';
+    await command(emptiness, '\r\nempty:yes\r\n');
+    await command(`${emptiness} VALUE="from command line"`, '\r\nvalue:yes\r\n');
+    await command(`${emptiness} LATE=1`, '\r\nlate:yes\r\n');
+    await command('export VALUE=environment', prompt);
+    await command(emptiness, '\r\nvalue:yes\r\n');
+    await command(`${emptiness} VALUE=`, '\r\nempty:yes\r\n');
+    await command('unset VALUE', prompt);
     for (const name of ['condition-bad.mk', 'condition-open.mk', 'condition-elif.mk',
-      'condition-operator.mk', 'condition-overflow.mk', 'condition-relational.mk']) {
+      'condition-operator.mk', 'condition-overflow.mk', 'condition-relational.mk', 'condition-empty-invalid.mk']) {
       const result = await command(`make -f /spool/${name}`, 'make: missing or invalid build rule');
       assert.doesNotMatch(result, /\r\nunexpected\r\n/);
       await command('echo $?', '\r\n1\r\n');
     }
   });
   writeFileSync(disk, clean);
-  console.log('Passed: make selects nested branches using string and signed 32-bit comparisons and rejects invalid relational operands.');
+  console.log('Passed: make selects nested branches using empty tests, string and 32-bit comparisons, and command-line overrides.');
 }
 
 async function checkMakeIncludes(serial) {

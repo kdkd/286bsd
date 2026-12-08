@@ -25,6 +25,7 @@ DESCRIPTION
     -include FILE for one optional fragment that may be absent.
 
     Use .ifdef NAME or .if defined(NAME) to test a variable.
+    .if empty(NAME) tests whether its expanded value is empty.
     .if "${MODE}" == "debug" compares two expanded strings.
     Use != to test inequality. For unquoted signed 32-bit decimal
     or hexadecimal numbers, use ==, !=, <, <=, >, or >=.

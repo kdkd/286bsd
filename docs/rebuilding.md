@@ -346,7 +346,9 @@ and the resulting command must fit within 159 bytes. Use `sh -f` or
 `set -o noglob` in a script to disable pathname expansion.
 
 Use `.ifdef NAME`, `.ifndef NAME`, or `.if defined(NAME)` in a native
-Makefile. Use `.if "${MODE}" == "debug"` or `.elif "${MODE}" != "release"`
+Makefile. Use `.if empty(NAME)` to test whether a variable expands to
+an empty string. Both absent and explicitly empty variables pass.
+Use `.if "${MODE}" == "debug"` or `.elif "${MODE}" != "release"`
 to compare expanded strings. Unquoted signed 32-bit decimal and
 hexadecimal operands also support `<`, `<=`, `>`, and `>=`.
 Separate operands and operators with spaces.

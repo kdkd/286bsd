@@ -1,6 +1,7 @@
 %define MAKE_TEST_INVERT 1
-%define MAKE_TEST_DEFINED 2
+%define MAKE_TEST_FUNCTION 2
 %define MAKE_TEST_ALTERNATE 4
+%define MAKE_TEST_EMPTY 8
 %define MAKE_ARM_TAKEN 1
 %define MAKE_ARM_ELSE 2
 %define MAKE_LESS 1
@@ -43,7 +44,7 @@ make_condition_line:
     mov ax, MAKE_TEST_INVERT
     jmp .compare
 .if:
-    mov ax, MAKE_TEST_DEFINED
+    mov ax, MAKE_TEST_FUNCTION
     jmp .compare
 .elifdef:
     mov ax, MAKE_TEST_ALTERNATE
@@ -52,7 +53,7 @@ make_condition_line:
     mov ax, MAKE_TEST_ALTERNATE | MAKE_TEST_INVERT
     jmp .compare
 .elif:
-    mov ax, MAKE_TEST_ALTERNATE | MAKE_TEST_DEFINED
+    mov ax, MAKE_TEST_ALTERNATE | MAKE_TEST_FUNCTION
 .compare:
     cmp byte [si], ' '
     ja .bad
@@ -76,12 +77,17 @@ make_condition_line:
     inc si
     call skip_spaces
 .function:
-    test dl, MAKE_TEST_DEFINED
+    test dl, MAKE_TEST_FUNCTION
     jz .name_start
     push si
     mov bx, U(make_defined_token)
     call asm_prefix
+    jnc .function_argument
+    mov bx, U(make_empty_token)
+    call asm_prefix
     jc .strings
+    or dl, MAKE_TEST_EMPTY
+.function_argument:
     call skip_spaces
     cmp byte [si], '('
     jne .strings
@@ -100,7 +106,7 @@ make_condition_line:
     mov cx, si
     sub cx, di
     jz .bad
-    test dl, MAKE_TEST_DEFINED
+    test dl, MAKE_TEST_FUNCTION
     jz .end_argument
     call skip_spaces
     cmp byte [si], ')'
@@ -111,12 +117,32 @@ make_condition_line:
     jc .bad
     push dx
     mov si, di
+    test dl, MAKE_TEST_EMPTY
+    jnz .empty
     call make_recipe_variable
     xor ax, ax
     test si, si
     jz .value
     inc ax
 .value:
+    pop dx
+    jmp .select
+.empty:
+    call make_condition_skipped
+    jnz .nonempty
+    call make_recipe_variable
+    mov di, U(build_args)
+    mov dx, 8
+    call make_recipe_text
+    pop dx
+    jc .bad
+    xor ax, ax
+    cmp di, U(build_args)
+    jne .select
+    inc ax
+    jmp .select
+.nonempty:
+    xor ax, ax
     pop dx
 .select:
     mov ah, dl
@@ -139,14 +165,7 @@ make_condition_line:
 .strings:
     pop si
     push dx
-    mov al, [U(make_condition_disabled)]
-    test dl, MAKE_TEST_ALTERNATE
-    jz .compare_values
-    shr al, 1
-    test byte [U(make_condition_arms)], MAKE_ARM_TAKEN
-    jz .compare_values
-    or al, 1
-.compare_values:
+    call make_condition_skipped
     call make_condition_compare
     pop dx
     jc .bad
@@ -183,6 +202,19 @@ make_condition_line:
     test byte [U(make_condition_arms)], MAKE_ARM_ELSE
     jnz .bad
     clc
+    ret
+
+; An alternate ignores its own disabled bit until an earlier arm wins.
+make_condition_skipped:
+    mov al, [U(make_condition_disabled)]
+    test dl, MAKE_TEST_ALTERNATE
+    jz .result
+    shr al, 1
+    test byte [U(make_condition_arms)], MAKE_ARM_TAKEN
+    jz .result
+    or al, 1
+.result:
+    test al, al
     ret
 
 make_condition_end:
@@ -429,6 +461,7 @@ make_elif_token db ".elif",0
 make_else_token db ".else",0
 make_endif_token db ".endif",0
 make_defined_token db "defined",0
+make_empty_token db "empty",0
 make_condition_operator db 0
 make_condition_inactive db 0
 make_condition_quoted db 0
