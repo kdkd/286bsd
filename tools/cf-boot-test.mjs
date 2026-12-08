@@ -3127,6 +3127,21 @@ async function checkScriptNounset(serial) {
   console.log('Passed: sh nounset checks undefined names, arguments and arithmetic while respecting defaults, empty values and set +u.');
 }
 
+async function checkNamedScriptOptions(serial) {
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    const types = await command("sh -c 'set -uo errexit ; echo modes=$- ; set -o ; set +o'", prompt);
+    assert.match(types, /\r\nmodes=eu\r\nerrexit on\r\nnounset on\r\nxtrace off\r\n/);
+    assert.match(types, /\r\nset -o errexit\r\nset -o nounset\r\nset \+o xtrace\r\n/);
+    const valid = await command("sh -c 'set -o nounset ; set +o nounset ; echo modes=[$-]'", prompt);
+    assert.match(valid, /\r\nmodes=\[\]\r\n/);
+    const rejected = await command("sh -c 'set -u -o unrecognized || echo rejected ; echo modes=[$-]'", prompt);
+    assert.match(rejected, /\r\nrejected\r\nmodes=\[\]\r\n/);
+    await command('echo modes=[$-]', '\r\nmodes=[]\r\n');
+  });
+  console.log('Passed: named shell options share short flags, show both formats, and preserve the previous state on an invalid name.');
+}
+
 async function checkRawAssembler(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'rawdata.s');
@@ -4826,6 +4841,7 @@ try {
     await checkRequiredParameters(serial);
     await checkScriptErrexit(serial);
     await checkScriptNounset(serial);
+    await checkNamedScriptOptions(serial);
     await checkWideAssembler(serial);
     await checkRawAssembler(serial);
     await checkAssemblerWideData(serial);

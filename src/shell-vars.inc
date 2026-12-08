@@ -90,6 +90,8 @@ shell_expand_text:
     je .special_value
     cmp al, '!'
     je .special_value
+    cmp al, '-'
+    je .special_value
     cmp al, '#'
     jne .name
     test bh, bh
@@ -165,6 +167,8 @@ shell_expand_text:
     je .pid
     cmp al, '!'
     je .background
+    cmp al, '-'
+    je .flags
     cmp al, '#'
     je .arg_count
     mov ax, [U(last_status)]
@@ -173,6 +177,9 @@ shell_expand_text:
     xor bx, bx
     sys SYS_GETID
     jmp .count_value
+.flags:
+    call shell_flags_value
+    jmp .copy
 .background:
     mov si, U(empty_string)
     mov ax, [U(last_background_pid)]

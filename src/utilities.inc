@@ -524,42 +524,6 @@ script_option_bit:
 .done:
     ret
 
-; Validate every option before updating the active script's flags.
-script_change_options:
-    mov dl, [U(script_options)]
-.next_group:
-    lodsb
-    mov dh, al
-    cmp al, '-'
-    je .begin
-    cmp al, '+'
-    jne .invalid
-.begin:
-    xor bx, bx
-.flag:
-    lodsb
-    call script_option_bit
-    jc .invalid
-    or bl, ah
-    cmp byte [si], ' '
-    ja .flag
-    cmp dh, '-'
-    je .enable
-    not bl
-    and dl, bl
-    jmp .rest
-.enable:
-    or dl, bl
-.rest:
-    call skip_spaces
-    cmp byte [si], 0
-    jne .next_group
-    mov [U(script_options)], dl
-    jmp ok
-.invalid:
-    mov ax, 2
-    ret
-
 script_options db 0
 script_test_context db 0
 %endif

@@ -179,9 +179,154 @@ overlay_set:
 .done:
     ret
 
+; Validate every option before updating the active script's flags.
+script_change_options:
+    mov dl, [U(script_options)]
+.next_group:
+    lodsb
+    mov dh, al
+    cmp al, '-'
+    je .flag
+    cmp al, '+'
+    jne .invalid
+.flag:
+    lodsb
+    cmp al, 'o'
+    je .named
+    call script_option_bit
+    jc .invalid
+    call .apply
+    cmp byte [si], ' '
+    ja .flag
+    jmp .rest
+.named:
+    cmp byte [si], ' '
+    ja .invalid
+    call skip_spaces
+    cmp byte [si], 0
+    je .show
+    call script_named_mask
+    jc .invalid
+    call .apply
+.rest:
+    call skip_spaces
+    cmp byte [si], 0
+    jne .next_group
+    mov [U(script_options)], dl
+    jmp ok
+.show:
+    mov [U(script_options)], dl
+    jmp script_list_options
+.apply:
+    cmp dh, '-'
+    je .enable
+    not ah
+    and dl, ah
+    ret
+.enable:
+    or dl, ah
+    ret
+.invalid:
+    mov ax, 2
+    ret
+
+script_named_mask:
+    mov di, U(script_named_options)
+.next:
+    mov bx, [di]
+    test bx, bx
+    jz .not_found
+    push si
+    call asm_prefix
+    jc .miss
+    cmp byte [si], ' '
+    jbe .found
+.miss:
+    pop si
+    add di, 4
+    jmp .next
+.found:
+    pop ax
+    mov ah, [di+2]
+    clc
+    ret
+.not_found:
+    stc
+    ret
+
+; DH chooses the report format and DL holds the active flags.
+script_list_options:
+    push bp
+    mov bp, U(script_named_options)
+.next:
+    cmp word [ds:bp], 0
+    je .done
+    push dx
+    cmp dh, '+'
+    jne .name
+    mov si, U(script_option_disable)
+    test dl, [ds:bp+2]
+    jz .prefix
+    mov si, U(script_option_enable)
+.prefix:
+    call print
+.name:
+    mov si, [ds:bp]
+    call print
+    pop dx
+    push dx
+    mov si, U(newline)
+    cmp dh, '+'
+    je .suffix
+    mov si, U(script_option_off)
+    test dl, [ds:bp+2]
+    jz .suffix
+    mov si, U(script_option_on)
+.suffix:
+    call print
+    pop dx
+    add bp, 4
+    jmp .next
+.done:
+    pop bp
+    jmp ok
+
+shell_flags_value:
+    mov di, U(var_value)
+    cmp byte [U(script_active)], 0
+    je .done
+    mov al, [U(script_options)]
+    mov bx, U(script_named_options)
+.next:
+    cmp word [bx], 0
+    je .done
+    test al, [bx+2]
+    jz .skip
+    mov ah, [bx+3]
+    mov [di], ah
+    inc di
+.skip:
+    add bx, 4
+    jmp .next
+.done:
+    mov byte [di], 0
+    mov si, U(var_value)
+    ret
+
+script_named_options dw U(script_option_errexit), SCRIPT_ERREXIT | ('e' << 8)
+                     dw U(script_option_nounset), SCRIPT_NOUNSET | ('u' << 8)
+                     dw U(script_option_xtrace), SCRIPT_XTRACE | ('x' << 8), 0
+script_option_errexit db "errexit",0
+script_option_nounset db "nounset",0
+script_option_xtrace db "xtrace",0
+script_option_on db " on",13,10,0
+script_option_off db " off",13,10,0
+script_option_enable db "set -o ",0
+script_option_disable db "set +o ",0
+
 shift_usage db "usage: shift [COUNT]",13,10,0
 shift_range db "shift: too many arguments to remove",13,10,0
-set_usage db "usage in a script: set -- [ARG ...] | set [-+]eux",13,10,0
+set_usage db "usage in a script: set -- [ARG ...] | set [-+]eux | set [-+]o [OPTION]",13,10,0
 script_shell_name db "sh",0
 script_arg_error db "sh: invalid arguments or more than nine script arguments",13,10,0
 script_arg_space db "sh: script arguments exceed available variable space",13,10,0

@@ -336,6 +336,11 @@ fault, or stop. A resumed program can request graphics mode again.
 
 ## Build and install ports
 
+Shell scripts can set options by name with `set -o errexit`,
+`set -o nounset`, or `set -o xtrace`. Use `set +o NAME` to turn an
+option off. Without a name, `set -o` shows the state and `set +o` prints
+the commands needed to restore it. Expand `$-` for the active letters.
+
 The workstation and server include `calendar` for personal reminders.
 Write a month/day date, a tab, and the event in a file named `calendar`,
 or name a file with `calendar -f FILE`. It includes today and tomorrow
