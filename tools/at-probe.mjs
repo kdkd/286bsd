@@ -58,7 +58,7 @@ let emulator;
 let closed;
 let serial;
 let priorSerialMode;
-const sttyFlags = process.platform === 'darwin' ? '-f' : '-F';
+const sttyFlags = process.platform === 'linux' ? '-F' : '-f';
 const incoming = Buffer.alloc(8192);
 
 function readSerial() {
@@ -146,9 +146,10 @@ async function retrieve(path, output) {
 
 try {
   if (values.serial) {
-    priorSerialMode = execFileSync('stty', [sttyFlags, values.serial, '-g'], { encoding: 'utf8' }).trim();
-    execFileSync('stty', [sttyFlags, values.serial, values.baud, 'raw', '-echo', 'clocal', '-hupcl', '-crtscts']);
     serial = openSync(values.serial, constants.O_RDWR | constants.O_NOCTTY | constants.O_NONBLOCK);
+    priorSerialMode = execFileSync('stty', [sttyFlags, values.serial, '-g'], { encoding: 'utf8' }).trim();
+    execFileSync('stty', [sttyFlags, values.serial, values.baud, 'raw', 'cs8', '-parenb', '-cstopb',
+      '-echo', 'clocal', '-hupcl', '-crtscts']);
   } else {
     const drives = cfImage ? ['-drive', `file=${cfImage},if=ide,format=raw,snapshot=on`] : [
       '-drive', `file=${values.image},if=floppy,format=raw,readonly=on`,
@@ -181,6 +182,9 @@ try {
     emulator.kill();
     await closed;
   }
-  if (serial !== undefined) closeSync(serial);
-  if (priorSerialMode) execFileSync('stty', [sttyFlags, values.serial, priorSerialMode]);
+  try {
+    if (priorSerialMode) execFileSync('stty', [sttyFlags, values.serial, priorSerialMode]);
+  } finally {
+    if (serial !== undefined) closeSync(serial);
+  }
 }

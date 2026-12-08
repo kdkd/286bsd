@@ -16,6 +16,8 @@ const [, , freedos, qemu = 'qemu-system-i386', network = '0', releaseDir] = proc
 assert.ok(freedos, 'Pass the FreeDOS boot floppy image');
 assert.ok(network === '0' || network === '1', 'Network mode must be 0 or 1');
 const net = network === '1';
+const ne2kBase = process.env.NE2K_BASE || '0x300';
+const ne2kIrq = process.env.NE2K_IRQ || '9';
 const scratch = mkdtempSync(join(tmpdir(), '286bsd-dos-cf-'));
 const disk = join(scratch, 'disk.img');
 const floppy = join(scratch, 'setup.img');
@@ -60,14 +62,15 @@ async function checkHttp() {
   assert.equal(await response.text(), '286BSD HTTP on DOS CompactFlash\r\n');
 }
 
-async function boot(stage, check, ram = '1M', driveImage = disk) {
+async function boot(stage, check, ram = '1M', driveImage = disk, alternateSerial = false) {
   const args = [
     '-machine', 'isapc', '-cpu', '486', '-m', ram, '-no-reboot',
-    '-display', 'none', '-monitor', 'none', '-serial', 'stdio',
+    '-display', 'none', '-monitor', 'none',
+    ...(alternateSerial ? ['-serial', 'none'] : []), '-serial', 'stdio',
     '-drive', 'file=' + driveImage + ',if=ide,format=raw', '-boot', stage ? 'a' : 'c',
   ];
   if (stage) args.push('-drive', 'file=' + floppy + ',if=floppy,format=raw');
-  else if (net) args.push('-device', 'ne2k_isa,netdev=lan', '-netdev',
+  else if (net) args.push('-device', `ne2k_isa,netdev=lan,iobase=${ne2kBase},irq=${ne2kIrq}`, '-netdev',
     'user,id=lan,hostfwd=tcp:127.0.0.1:' + httpPort + '-:80');
   const child = spawn(qemu, args, { stdio: ['pipe', 'pipe', 'inherit'] });
   const closed = once(child, 'close');
@@ -349,7 +352,11 @@ try {
     await commandLine('halt', 'System halted', false);
   }, '2M');
   await boot(false, async (expect, commandLine) => {
+    await expect('FREEDOS BOOTED FROM CF');
+    await expect('sio0: COM1 at 0x2f8, 9600 baud, 8N1');
     await expect('rootfs: ' + imageName + ' on DOS CF');
+    await commandLine('stty speed 19200', '\r\n19200 baud (COM1, 8N1)\r\n');
+    await commandLine('stty speed 9600', '\r\n9600 baud (COM1, 8N1)\r\n');
     await commandLine('head -n 1 /spool/message', '\r\n' + pattern + '\r\n');
     await commandLine('tail -n 1 /spool/message', '\r\n' + pattern.repeat(4) + '\r\n');
     await commandLine('/spool/demo/hello', '\r\nHello from the 80286.\r\n');
@@ -357,7 +364,7 @@ try {
     await commandLine('echo $?', '\r\n173\r\n');
     if (net) await checkHttp();
     await commandLine('halt', 'System halted', false);
-  });
+  }, '1M', disk, true);
   const result = readFileSync(disk);
   const { spoolFragments, clusterBytes } = baseline;
   assert.ok(spoolFragments.some(offset => !result.subarray(offset, offset + clusterBytes)
@@ -368,6 +375,7 @@ try {
   }
   assert.ok(result.equals(baseline.bytes), 'Boot or write modified DOS sectors outside ' + imageName);
   console.log('Passed: FreeDOS boots from CF alone, mounts DOS files, and preserves writes in a fragmented ' + imageName + ' across reboot.');
+  console.log('Passed: serial input, output, and speed changes work with the only UART at 0x2f8.');
   console.log('Passed: the native assembler follows FAT16 source includes and keeps the executable on the BSD filesystem after reboot.');
   console.log('Passed: native 32-bit seek crosses 64 KiB on FAT16, shares offsets through dup, and preserves the offset on failure.');
   console.log('Passed: zinfo verifies a 90,144-byte version 3 story on DOS CF and detects damage or truncation.');

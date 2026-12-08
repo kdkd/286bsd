@@ -9,6 +9,8 @@ import { makeZStory, storySignal } from './z-story.mjs';
 
 const make = process.env.MAKE || 'make';
 const qemu = process.env.QEMU || 'qemu-system-i386';
+const ne2kBase = process.env.NE2K_BASE || '0x300';
+assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const args = process.argv.slice(2);
 assert.ok(!args.length || (args.length === 2 && args[0] === '--server'),
   'Usage: node tools/release.mjs [--server NEW-IMAGE]');
@@ -23,7 +25,9 @@ const sources = ['Makefile', 'README.md', 'docs', 'manuals', 'ports', 'rootfs', 
 const version = readFileSync('src/abi.inc', 'utf8').match(/^%define BSD_RELEASE "(\d+\.\d+)"$/m)?.[1];
 assert.ok(version, 'Could not read the release version from src/abi.inc');
 assert.equal(readFileSync('README.md', 'utf8').split('\n')[0], '# 286BSD ' + version);
-const output = serverOutput ?? resolve('build', `286BSD-${version}.zip`);
+const nicSuffix = ne2kBase === '0x300' ? '' : '-ne' + ne2kBase.slice(2);
+const serverImage = ne2kBase === '0x300' ? 'cf-server.img' : 'cf-server-ne' + ne2kBase + '.img';
+const output = serverOutput ?? resolve('build', `286BSD-${version}${nicSuffix}.zip`);
 assert.ok(!existsSync(output), `Output already exists at ${output}`);
 mkdirSync('build', { recursive: true });
 const staging = mkdtempSync(resolve('build', `release-${version}.`));
@@ -215,8 +219,8 @@ try {
     buildImage('cf-boot', 'cf-boot.img', { split: 1 });
     await installWorkstation('cf-boot.img');
   }
-  buildImage('cf-boot', 'cf-server.img', { net: 1, split: 1 });
-  await bootImage('cf-server.img', async (command) => {
+  buildImage('cf-boot', serverImage, { net: 1, split: 1 });
+  await bootImage(serverImage, async (command) => {
     await command('srcmount', 'Mounted read-only /usr/src overlay');
     const installed = await command('sh /usr/src/ports/install-server.sh');
     for (const name of [...serverPorts, 'tr']) {
@@ -228,7 +232,7 @@ try {
     await command('write /root/rc export PATH=/root/bin:/spool/bin');
     await command('halt', 'System halted', false);
   });
-  await bootImage('cf-server.img', async (command) => {
+  await bootImage(serverImage, async (command) => {
     const installed = await command('ls -1 /spool/bin');
     for (const name of new Set([...ports, ...extraPorts, ...serverPorts, 'tr'])) {
       assert.ok(installed.includes(`\r\n${name}\r\n`), `Server image is missing ${name}`);
@@ -289,9 +293,9 @@ try {
     await command('halt', 'System halted', false);
   });
   if (serverOutput) {
-    linkSync(join(images, 'cf-server.img'), output);
+    linkSync(join(images, serverImage), output);
   } else {
-    copyDosPair('cf-server.img', '286BSDCF-SPLIT.COM', '286NET.COM', '286NET.IMG');
+    copyDosPair(serverImage, '286BSDCF-SPLIT.COM', '286NET.COM', '286NET.IMG');
     buildImage('cf-boot', 'cf-lowmem.img', { vtSwap: 1, split: 1 });
     await installWorkstation('cf-lowmem.img');
     await buildBootDemos('cf-lowmem.img');

@@ -8,10 +8,17 @@ Copy `build/286DOS.COM` and `build/286BSD.IMG` to the root of the DOS
 drive. At the DOS prompt, run `C:\286DOS.COM`. The kernel takes over the
 machine and mirrors ttyv0 to COM1 at 115200 baud, 8N1. `reboot` saves
 dirty snapshots and returns to the machine's boot sequence.
+The release loaders look up COM1 in the BIOS serial-port table, with
+`0x3f8` as the fallback. Run `dmesg` to see the port the kernel selected.
 If the DOS serial console uses a different rate, pass it at launch.
 For example, `C:\286DOS.COM /B:9600` keeps a 9600 baud terminal usable
 through the handoff. The supported rates are 1200, 2400, 4800, 9600,
 19200, 38400, 57600, and 115200.
+
+After 286BSD starts, use `node tools/at-probe.mjs --serial DEVICE --baud 9600`
+on the host to read the boot messages, memory report, and serial settings.
+Use the host's call-out device, such as `/dev/cuaU0` on FreeBSD, and match
+the baud rate passed to the DOS loader.
 
 If the DOS program block cannot hold the process arenas and extended
 RAM is unavailable, 286BSD can place the arenas in conventional RAM
@@ -45,6 +52,12 @@ volume. Each image holds its own writable files and settings.
 The network image includes the server ports and the built-in HTTP,
 Telnet, FTP, and TFTP services. Configure the network at the console
 with `ifconfig` and `route`, or use `dhclient`.
+
+For a card jumpered to I/O port `0x320`, run
+`make release NE2K_BASE=0x320` and use the two `286NET` files from the
+archive whose name ends in `-ne320.zip`. The guest polls the adapter.
+For that archive's QEMU server image, run
+`make run-server NE2K_BASE=0x320 NE2K_IRQ=10`.
 
 From source, `make dos-cf` builds a fresh pair in `build/`. The output
 image must be a new file. Set `DISK=build/new/286BSD.IMG` to choose its

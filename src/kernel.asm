@@ -12,6 +12,11 @@ org 0x100
 %else
     %define CF_ROOT_EXTRA 0
 %endif
+%ifdef CF_COMMAND_OVERLAYS
+    %define SERIAL_BIOS_PORT 1
+%elifdef NO_NIC
+    %define SERIAL_BIOS_PORT 1
+%endif
 
 %define KC 0x08
 %define KD 0x10
@@ -262,6 +267,9 @@ start:
     mov di, bss_start
     mov cx, memory_end-bss_start
     rep stosb
+%ifdef SERIAL_BIOS_PORT
+    call console_bios_port
+%endif
 %ifdef CF_COMMAND_OVERLAYS
     cmp word [0], 0x20cd        ; A real DOS PSP is present.
     jne .stage
@@ -709,9 +717,7 @@ protected:
     cmp byte [serial_divisor], 0
     je .serial_log
     mov si, serial_msg
-%ifdef CF_COMMAND_OVERLAYS
-    cmp word [boot_serial_option], 0
-    je .serial_log
+%ifdef SERIAL_BIOS_PORT
     call console_serial_message
 %endif
 .serial_log:
@@ -1358,11 +1364,13 @@ boot_msg db "286BSD ",BSD_RELEASE," (AT) #0",13,10
          db "cpu0: 80286 instruction set, protected mode",13,10
          db "kernel: 16-bit interrupt gates, PIT scheduler, ring-3 processes",13,10
          db "vt0: VGA text console",13,10,0
-serial_msg db "sio0: COM1 at 0x3f8, "
+serial_msg db "sio0: COM1 at 0x"
+serial_msg_port db "3f8"
+                db ", "
 serial_msg_default db "115200"
 serial_msg_suffix db " baud, 8N1",13,10,0
 serial_msg_end:
-no_serial_msg db "sio0: no UART at 0x3f8",13,10,0
+no_serial_msg db "sio0: no UART for COM1",13,10,0
 dos_stage_msg db "dos0: preloaded 286SRC.NSK",13,10,0
 probe_msg db "isa0: ISA bus",13,10
           db "atpic0: cascaded 8259 PIC at 0x20 and 0xa0",13,10
@@ -1395,8 +1403,15 @@ init_msg:
     %define IP_LAST 15
 %endif
 %defstr IP_TEXT IP_LAST
-net_msg db "ne0: NE2000 at 0x300, IPv4 10.0.2.",IP_TEXT,", telnet port 23",13,10,0
-no_net_msg db "ne0: no NE2000 at 0x300",13,10,0
+%ifndef NE2K_BASE
+    %define NE2K_BASE 0x300
+%endif
+%if ! (NE2K_BASE >= 0x200 && NE2K_BASE <= 0x3e0 && (NE2K_BASE & 31) = 0)
+    %error NE2K_BASE must be a 32-byte aligned ISA port from 0x200 through 0x3e0
+%endif
+%defstr ne2k_port_text NE2K_BASE
+net_msg db "ne0: NE2000 at ",ne2k_port_text,", IPv4 10.0.2.",IP_TEXT,", telnet port 23",13,10,0
+no_net_msg db "ne0: no NE2000 at ",ne2k_port_text,13,10,0
 disabled_net_msg db "ne0: disabled for this build",13,10,0
 dos_source_name db "286SRC.NSK",0
 dos_tree_name db "286TREE.NSK",0
@@ -1656,9 +1671,12 @@ vt_overlay_mode resb 1
 %endif
 %endif
 serial_divisor resb 1
+%ifdef SERIAL_BIOS_PORT
+serial_port resw 1
+serial_boot_msg resb serial_msg_end-serial_msg
+%endif
 %ifdef CF_COMMAND_OVERLAYS
 boot_serial_option resw 1
-serial_boot_msg resb serial_msg_end-serial_msg
 %endif
 shift_state resb 1
 net_bss

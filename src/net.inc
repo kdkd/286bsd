@@ -26,7 +26,7 @@
 %else
 %define TCP_SERVICE_END (tcp_sessions+TCP_SLOTS*TCP_SESSION_SIZE)
 %endif
-%define NIC 0x300
+%define NIC NE2K_BASE
 %define TX_PAGE 0x40
 %define RX_START 0x46
 %define RX_STOP 0x80

@@ -6,9 +6,41 @@
     %define VGA_STATE(x) x
 %endif
 
+%macro uart_dx 1
+    %ifdef SERIAL_BIOS_PORT
+        mov dx, [serial_port]
+        add dx, %1
+    %else
+        mov dx, 0x3f8+%1
+    %endif
+%endmacro
+
+%ifdef SERIAL_BIOS_PORT
+; The first BIOS data area slot identifies DOS COM1, including an ISA card
+; addressed at a different port.
+console_bios_port:
+    push es
+    push byte 0x40
+    pop es
+    mov ax, [es:0]
+    pop es
+    cmp ax, 0x100
+    jb .default
+    cmp ax, 0x3f8
+    ja .default
+    test al, 7
+    jnz .default
+.store:
+    mov [serial_port], ax
+    ret
+.default:
+    mov ax, 0x3f8
+    jmp .store
+%endif
+
 console_init:
     mov byte [vga_attr], 7
-    mov dx, 0x3fd
+    uart_dx 5
     in al, dx
     cmp al, 0xff
     je .done
@@ -21,31 +53,52 @@ console_init:
 .speed:
 %endif
     call console_speed
-    mov dx, 0x3fc
+    inc dx
     out dx, al                  ; DTR and RTS
 .done:
     ret
 
-%ifdef CF_COMMAND_OVERLAYS
+%ifdef SERIAL_BIOS_PORT
 console_serial_message:
     push es
     push ds
     pop es
     mov di, serial_boot_msg
-    mov cx, serial_msg_default-serial_msg
+    mov cx, serial_msg_end-serial_msg
     rep movsb
-    mov si, [boot_serial_option]
-    inc si
+    mov di, serial_boot_msg+(serial_msg_port-serial_msg)+3
+    mov ax, [serial_port]
+    mov cx, 3
+.hex:
+    mov bl, al
+    and bl, 15
+    add bl, '0'
+    cmp bl, '9'
+    jbe .digit
+    add bl, 'a'-'9'-1
 .digit:
+    dec di
+    mov [di], bl
+    shr ax, 4
+    loop .hex
+%ifdef CF_COMMAND_OVERLAYS
+    mov si, [boot_serial_option]
+    test si, si
+    jz .done
+    mov di, serial_boot_msg+(serial_msg_default-serial_msg)
+    inc si
+.baud_digit:
     lodsb
     test al, al
     jz .suffix
     stosb
-    jmp .digit
+    jmp .baud_digit
 .suffix:
     mov si, serial_msg_suffix
     mov cx, serial_msg_end-serial_msg_suffix
     rep movsb
+.done:
+%endif
     mov si, serial_boot_msg
     pop es
     ret
@@ -55,16 +108,16 @@ console_serial_message:
 console_speed:
     mov [serial_divisor], al
     mov bl, al
-    mov dx, 0x3fb
+    uart_dx 3
     mov al, 0x80
     out dx, al
-    mov dx, 0x3f8
+    sub dx, 3
     mov al, bl
     out dx, al
     inc dx
     xor al, al
     out dx, al
-    mov dx, 0x3fb
+    add dx, 2
     mov al, 3
     out dx, al
     ret
@@ -80,7 +133,7 @@ proc_serial:
     cmp ax, 96
     ja syscall.invalid
     push ax
-    mov dx, 0x3fd
+    uart_dx 5
     mov cx, 0xffff
 .drain:
     in al, dx
@@ -123,7 +176,7 @@ console_tty_putchar:
     mov al, [serial_divisor]
     mul cx
     mov cx, ax
-    mov dx, 0x3fd
+    uart_dx 5
 .serial_wait:
     in al, dx
     test al, 0x20
@@ -131,7 +184,7 @@ console_tty_putchar:
     loop .serial_wait
     jmp .video
 .serial_send:
-    mov dx, 0x3f8
+    sub dx, 5
     mov al, bl
     out dx, al
 .video:
@@ -258,11 +311,11 @@ console_getchar:
 %endif
     cmp byte [serial_divisor], 0
     je .keyboard
-    mov dx, 0x3fd
+    uart_dx 5
     in al, dx
     test al, 1
     jz .keyboard
-    mov dx, 0x3f8
+    sub dx, 5
     in al, dx
     jmp .done
 .keyboard:

@@ -11,6 +11,8 @@ PORT ?= 2323
 FTP_PORT ?= 2121
 FTP_DATA_PORT ?= 2120
 HTTP_PORT ?=
+NE2K_BASE ?= 0x300
+NE2K_IRQ ?= 9
 TFTP_PORT ?= 6969
 TFTP_DATA_PORT ?= 1069
 DISK ?=
@@ -52,13 +54,13 @@ CF_CYLINDERS = $(if $(filter 1,$(CF_WIDE)),$(if $(filter 1,$(CF_SPLIT_SHELL)),36
 
 QEMU_AT = -machine isapc -cpu 486 -m 9M -boot a -no-reboot -monitor none
 QEMU_CF = -machine isapc -cpu 486 -m 1M -boot c -no-reboot -monitor none
-QEMU_NET = -device ne2k_isa,netdev=lan -netdev user,id=lan,hostfwd=tcp:127.0.0.1:$(PORT)-:23,hostfwd=tcp:127.0.0.1:$(FTP_PORT)-:21,hostfwd=tcp:127.0.0.1:$(FTP_DATA_PORT)-:2120,hostfwd=udp:127.0.0.1:$(TFTP_PORT)-:69,hostfwd=udp:127.0.0.1:$(TFTP_DATA_PORT)-:1069$(if $(HTTP_PORT),$(comma)hostfwd=tcp:127.0.0.1:$(HTTP_PORT)-:80)
+QEMU_NET = -device ne2k_isa,netdev=lan,iobase=$(NE2K_BASE),irq=$(NE2K_IRQ) -netdev user,id=lan,hostfwd=tcp:127.0.0.1:$(PORT)-:23,hostfwd=tcp:127.0.0.1:$(FTP_PORT)-:21,hostfwd=tcp:127.0.0.1:$(FTP_DATA_PORT)-:2120,hostfwd=udp:127.0.0.1:$(TFTP_PORT)-:69,hostfwd=udp:127.0.0.1:$(TFTP_DATA_PORT)-:1069$(if $(HTTP_PORT),$(comma)hostfwd=tcp:127.0.0.1:$(HTTP_PORT)-:80)
 
 .PHONY: all release cf-partition cf-boot run-cf test-cf test-cf-boot test-cf-dirs test-cf-286 test-cf-server test-vt-swap source-disk source-file source-file-at source-tree source-tree-compact test-deep run run-freedos run-286 test test-console test-286 test-build test-guest-freedos test-freedos test-freedos-286 test-freedos-286-build test-freedos-source freedos-image freedos-test-image import-base
 all: build/286BSD.COM build/286AT.COM build/boot-test.img
 
 release:
-	MAKE="$(MAKE)" QEMU="$(QEMU)" $(NODE) tools/release.mjs
+	MAKE="$(MAKE)" QEMU="$(QEMU)" NE2K_BASE="$(NE2K_BASE)" $(NODE) tools/release.mjs
 
 .PHONY: dos-cf test-dos-cf test-dos-reclaim-286
 ifeq ($(CF_NET),1)
@@ -82,7 +84,7 @@ dos-cf: $(DOS_KERNEL)
 
 test-dos-cf: $(if $(DOS_RELEASE_DIR),,$(DOS_KERNEL))
 	test -n "$(FREEDOS_IMG)"
-	$(NODE) tools/dos-cf-test.mjs "$(FREEDOS_IMG)" "$(QEMU)" $(CF_NET) "$(DOS_RELEASE_DIR)"
+	NE2K_BASE="$(NE2K_BASE)" NE2K_IRQ="$(NE2K_IRQ)" $(NODE) tools/dos-cf-test.mjs "$(FREEDOS_IMG)" "$(QEMU)" $(CF_NET) "$(DOS_RELEASE_DIR)"
 
 test-dos-reclaim-286:
 	BSD286_BOOT_DOSBOX="$(DOSBOX)" $(MAKE) test-dos-cf CF_NET=0
@@ -110,7 +112,8 @@ build/shell-%.inc: build/shell-%.bin tools/mkshell.mjs tools/pack.mjs tools/cf-l
 	$(NODE) tools/mkshell.mjs $< $@
 
 build/286BSD.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-net.inc | build
-	$(NASM) -I src/ -I build/ -f bin -l build/kernel.lst -o $@ $<
+	$(NASM) -DNE2K_BASE=$(NE2K_BASE) -I src/ -I build/ -f bin -l build/kernel.lst -o $@ $<
+	@printf '%s\n' "$(NE2K_BASE)" > "$@.ne2k-base"
 
 build/286AT.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-at.inc | build
 	$(NASM) -DNO_NIC=1 '-DSHELL_INCLUDE="shell-at.inc"' -I src/ -I build/ -f bin -l build/kernel-at.lst -o $@ $<
@@ -143,17 +146,24 @@ run-cf:
 	    -drive "file=$(or $(DISK),build/cf-boot.img),if=ide,format=raw" -serial stdio
 
 .PHONY: run-server
-run-server: $(if $(DISK),,build/cf-server.img)
-	$(MAKE) run-cf CF_NET=1 DISK="$(or $(DISK),build/cf-server.img)" HTTP_PORT="$(or $(HTTP_PORT),8080)"
+SERVER_IMAGE = build/cf-server$(if $(filter-out 0x300,$(NE2K_BASE)),-ne$(NE2K_BASE)).img
+run-server: $(if $(DISK),,$(SERVER_IMAGE))
+	$(MAKE) run-cf CF_NET=1 DISK="$(or $(DISK),$(SERVER_IMAGE))" HTTP_PORT="$(or $(HTTP_PORT),8080)"
 
-build/cf-server.img: | build
-	MAKE="$(MAKE)" QEMU="$(QEMU)" $(NODE) tools/release.mjs --server "$@"
+$(SERVER_IMAGE): | build
+	MAKE="$(MAKE)" QEMU="$(QEMU)" NE2K_BASE="$(NE2K_BASE)" $(NODE) tools/release.mjs --server "$@"
 
 build/286BSDCF.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-cf.inc | build
-	$(NASM) -DCF_ROOT=1 '-DSHELL_INCLUDE="shell-cf.inc"' -I src/ -I build/ -f bin -l build/kernel-cf.lst -o $@ $<
+	$(NASM) -DNE2K_BASE=$(NE2K_BASE) -DCF_ROOT=1 '-DSHELL_INCLUDE="shell-cf.inc"' -I src/ -I build/ -f bin -l build/kernel-cf.lst -o $@ $<
+	@printf '%s\n' "$(NE2K_BASE)" > "$@.ne2k-base"
 
 build/286BSDCF-SPLIT.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-cf-split.inc | build
-	$(NASM) -DCF_ROOT=1 -DCF_SPLIT_SHELL=1 '-DSHELL_INCLUDE="shell-cf-split.inc"' -I src/ -I build/ -f bin -l build/kernel-cf-split.lst -o $@ $<
+	$(NASM) -DNE2K_BASE=$(NE2K_BASE) -DCF_ROOT=1 -DCF_SPLIT_SHELL=1 '-DSHELL_INCLUDE="shell-cf-split.inc"' -I src/ -I build/ -f bin -l build/kernel-cf-split.lst -o $@ $<
+	@printf '%s\n' "$(NE2K_BASE)" > "$@.ne2k-base"
+
+NE2K_KERNELS = build/286BSD.COM build/286BSDCF.COM build/286BSDCF-SPLIT.COM
+.PHONY: rebuild-ne2k-kernel
+$(foreach kernel,$(NE2K_KERNELS),$(if $(filter $(NE2K_BASE),$(shell cat "$(kernel).ne2k-base" 2>/dev/null)),,$(eval $(kernel): rebuild-ne2k-kernel)))
 
 build/boot-cf.img: src/boot-test.asm build/286BSDCF.COM
 	$(NASM) -f bin '-DCOM_PAYLOAD="build/286BSDCF.COM"' -o $@ $<

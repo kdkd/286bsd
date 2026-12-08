@@ -986,10 +986,30 @@ asm_invalid:
 asm_number:
     call skip_spaces
     mov cx, 10
-    cmp word [si], 0x7830
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [si], '0'
+    jne .first
+    mov al, [si+1]
+    or al, 0x20
+    mov bx, U(asm_number_radices)
+.prefix:
+    cmp byte [bx], 0
+    je .first
+    cmp al, [bx]
+    je .radix
+    add bx, 2
+    jmp .prefix
+.radix:
+    mov cl, [bx+1]
+    add si, 2
+%else
+    mov ax, [si]
+    or ah, 0x20
+    cmp ax, '0x'
     jne .first
     add si, 2
     mov cx, 16
+%endif
 .first:
     xor ax, ax
     xor di, di
@@ -1024,6 +1044,10 @@ asm_number:
     jz asm_invalid
     clc
     ret
+
+%ifdef CF_COMMAND_OVERLAYS
+asm_number_radices db "x",16,"o",8,"q",8,"b",2,"d",10,0
+%endif
 
 %ifndef CF_COMMAND_OVERLAYS
 %include "bootstrap-command.inc"

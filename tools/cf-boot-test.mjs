@@ -5198,7 +5198,8 @@ async function checkAssemblerAssignments(serial) {
       '%undef F3', '%undef ABSENT', '%assign TOTAL F7 + F0 - 1',
       '%include "assign.inc"', '%ifdef F0', 'unexpected defined name', '%endif',
       '%if TOTAL + F2 - 1 = 19', 'mov ax, TOTAL', '%else', 'wrong sum', '%endif',
-      'ret', 'dw TOTAL, INSERT, F7, F31', '',
+      '%assign RADIX 0o17+0b11+0x11+0D5',
+      'ret', 'dw TOTAL, INSERT, F7, F31, RADIX, 0Q377, 0B1010', '',
     ].join('\n')],
     ['assign.inc', [
       '%if TOTAL - F6 = 2', 'wrong branch',
@@ -5209,6 +5210,7 @@ async function checkAssemblerAssignments(serial) {
     ['undefined-rhs.s', '%assign TOTAL TOTAL + 1\nret\n'],
     ['invalid-undef.s', '%undef NAME extra\nret\n'],
     ['bad-sum.s', '%assign NAME 2 +\nret\n'],
+    ['bad-radix.s', '%assign NAME 0o8\nret\n'],
   ];
   for (const [name, content] of sources) {
     const path = join(scratch, name);

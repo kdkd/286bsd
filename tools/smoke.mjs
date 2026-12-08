@@ -36,7 +36,8 @@ const qemu = spawn(emulator, [
   '-machine', 'isapc', '-cpu', '486', '-m', process.env.BSD286_RAM || '9M', '-boot', cfBoot ? 'c' : 'a',
   ...(cfBoot ? [] : ['-drive', `file=${image},if=floppy,format=raw,readonly=on`]),
   '-display', 'none', '-monitor', 'none', '-serial', 'stdio', '-no-reboot',
-  '-device', 'ne2k_isa,netdev=lan', '-netdev', 'socket,id=lan,fd=3',
+  '-device', `ne2k_isa,netdev=lan,iobase=${process.env.NE2K_BASE || '0x300'},irq=${process.env.NE2K_IRQ || '9'}`,
+  '-netdev', 'socket,id=lan,fd=3',
   ...(process.env.BSD286_SWAP ? ['-drive', 'file=' + process.env.BSD286_SWAP + ',if=ide,index=2,format=raw'] : []),
   ...(cfDisk ? ['-drive', 'file=' + cfDisk + ',if=ide,index=0,format=raw'] : []),
 ], { stdio: ['pipe', 'pipe', 'inherit', 'pipe'] });

@@ -138,6 +138,8 @@ constants with `NAME equ EXPRESSION`. Expressions accept the arithmetic
 and bitwise operators used by `%assign`, plus previously defined absolute
 symbols. Use a previously defined constant in
 `org`, or use a constant anywhere an absolute label is accepted.
+On disk-loaded shells, word constants accept NASM's `0x`, `0o` or
+`0q`, `0b`, and `0d` prefixes, with either case.
 Labels may share a line with an instruction. Before `db`, `dw`, `dd`,
 `dq`, `resb`, `resw`, `resd`, or `resq`, the colon is optional. A label such as `.loop`
 belongs to the last nonlocal label, so routines can reuse local names.
