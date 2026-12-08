@@ -4975,7 +4975,6 @@ async function checkAssemblerConditionals(serial) {
     ['pp-bad-elif.s', '%ifdef SKIP\n%else\nret\n%elifdef SKIP\n%endif\n'],
     ['pp-bad-name.s', '%define 9oops 1\nret\n'],
     ['pp-over-nest.s', '%ifndef SKIP\n'.repeat(17) + 'ret\n' + '%endif\n'.repeat(17)],
-    ['pp-over-def.s', Array.from({ length: 41 }, (_, i) => '%define FLAG' + i + '\n').join('') + 'ret\n'],
     ['pp-reset.s', '%ifdef DEBUG\ninvalid instruction\n%endif\nmov ax, 7\nret\n'],
   ]);
   for (const [name, content] of sources) {
@@ -5065,13 +5064,24 @@ async function checkAssemblerDefinitions(serial) {
 
 async function checkAssemblerDefinitionCapacity(serial) {
   const clean = readFileSync(disk);
-  const numbers = Array.from({ length: 24 }, (_, index) => `%define N${index} ${index + 7}`);
+  const numbers = Array.from({ length: 68 }, (_, index) => `%define N${index} ${index + 7}`);
   const strings = Array.from({ length: 16 }, (_, index) => `%define T${index} "word${index}"`);
   const entries = numbers.concat(strings);
+  const longName = 'DEFINITION_' + 'X'.repeat(20);
+  const longOption = 'OPTION_' + 'Y'.repeat(24);
+  const full = Array.from({ length: 21 }, (_, index) => '%define ' +
+    ('A' + index).padEnd(31, '_') + ' ' + index);
+  full.push('%define ' + 'B'.repeat(21) + ' 21');
   const sources = [
-    ['definitions.s', [...entries, '%include "def-data.inc"', 'dw N0, N23', 'db T0, T15']],
-    ['def-data.inc', ['dw N6, N19', 'db T7']],
-    ['definition-full.s', [...entries, '%define TOO_MANY 1', 'ret']],
+    ['definitions.s', [...entries, '%define ' + longName + ' 19', '%include "def-data.inc"',
+      '%undef N31', '%assign ' + longName + ' 20', '%assign BIGNUM ' + longName + '+' + longOption,
+      '%ifdef N31', '%error removed definition is still present', '%endif',
+      '%define N42 159', 'dw N0, N42, N67, BIGNUM', 'db T0, T15']],
+    ['def-data.inc', ['dw N6, N19, ' + longName, 'db T7']],
+    ['exact-defs.s', [...full, '%undef ' + 'A1'.padEnd(31, '_'),
+      '%define ' + 'B'.repeat(31) + ' 34', 'db ' + 'B'.repeat(31)]],
+    ['definition-full.s', [...full, '%define EXTRA_BYTE 1', 'ret']],
+    ['definition-long.s', ['%define ' + longName + 'Z 1', 'ret']],
     ['text-full.s', [...strings, '%define TOO_MANY "extra"', 'ret']],
   ];
   for (const [name, lines] of sources) {
@@ -5080,16 +5090,22 @@ async function checkAssemblerDefinitionCapacity(serial) {
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
   }
   const expected = join(scratch, 'definitions.bin');
-  execFileSync('nasm', ['-I', scratch + '/', '-f', 'bin', '-o', expected, join(scratch, 'definitions.s')]);
+  execFileSync('nasm', ['-D' + longOption + '=23', '-I', scratch + '/',
+    '-f', 'bin', '-o', expected, join(scratch, 'definitions.s')]);
   try {
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
       await command('cd /spool', prompt);
       await command('write keep-cc.c int main(void){return 38;}', prompt);
       await command('cc keep-cc.c', 'bytes of 80286 code');
-      await command('as -b -o definitions.bin definitions.s', 'as: wrote definitions.bin');
-      for (const name of ['definition-full.s', 'text-full.s']) {
-        await command('as -b -o definitions.bin ' + name, 'invalid instruction');
+      await command('as -D' + longOption + '=23 -b -o definitions.bin definitions.s', 'as: wrote definitions.bin');
+      await command('as -b -o exact-defs.bin exact-defs.s', 'as: wrote exact-defs.bin');
+      const exact = await command('uuencode exact-defs.bin EXACT', '\r\nend\r\n');
+      assert.deepEqual(decodeUu(exact, 'EXACT'), Buffer.from([34]));
+      for (const name of ['definition-full.s', 'definition-long.s', 'text-full.s']) {
+        const message = name === 'definition-full.s' ? 'as: definition table full' : 'invalid instruction';
+        const result = await command('as -b -o definitions.bin ' + name, message);
+        if (name === 'definition-full.s') assert.ok(result.includes('\r\n%define EXTRA_BYTE 1\r\n'), result);
         await command('echo $?', '\r\n1\r\n');
       }
       const output = await command('uuencode definitions.bin DEFS', '\r\nend\r\n');
@@ -5100,7 +5116,8 @@ async function checkAssemblerDefinitionCapacity(serial) {
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: 40 assembler definitions, including 16 text definitions, survive source refills and include reads.');
+  console.log('Passed: packed assembler definitions preserve 31-character names, space reuse after undef, and 16 active text definitions.');
+  console.log('Passed: a full definition table and an overlong name preserve existing output and the previous C executable.');
 }
 
 async function checkAssemblerAssignments(serial) {
@@ -5125,7 +5142,6 @@ async function checkAssemblerAssignments(serial) {
     ['undefined-rhs.s', '%assign TOTAL TOTAL + 1\nret\n'],
     ['invalid-undef.s', '%undef NAME extra\nret\n'],
     ['bad-sum.s', '%assign NAME 2 +\nret\n'],
-    ['assign-full.s', [...definitions, '%assign OVERFLOW 0', 'ret', ''].join('\n')],
   ];
   for (const [name, content] of sources) {
     const path = join(scratch, name);
@@ -5148,7 +5164,7 @@ async function checkAssemblerAssignments(serial) {
     assert.deepEqual(decodeUu(image, 'TOTALS').subarray(8), readFileSync(expected));
   });
   writeFileSync(disk, clean);
-  console.log('Passed: assembler %assign and %undef update constants across includes and reuse the full 40-name table.');
+  console.log('Passed: assembler %assign and %undef update constants across includes and reuse space in the name table.');
 }
 
 async function checkAssemblerExpressionMacros(serial) {
@@ -5456,6 +5472,8 @@ async function checkAssemblerMacros(serial) {
       'emit_opt 4, 5, 6', '%unmacro emit_opt 1-3',
       '%macro zero_opt 0-1', 'db %0', '%if %0', 'db %1', '%endif',
       '%endmacro', 'zero_opt', 'zero_opt 0x71', '%unmacro zero_opt 0-1',
+      '%macro emit_a_long_header_field_123456 1-2 8', 'db %1,%2', '%endmacro',
+      'emit_a_long_header_field_123456 5', '%unmacro emit_a_long_header_field_123456 1-2',
       'dw 0x5aad', '',
     ].join('\n')],
     ['macro.inc', [

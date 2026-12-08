@@ -261,7 +261,9 @@ leave either single or double quotes available to delimit the string.
 `%ifdef NAME` and `%ifndef NAME` select source, with optional
 `%elifdef NAME`, `%elifndef NAME`, or `%else` branches and a closing
 `%endif`. Definitions and conditions are shared with included source.
-The assembler supports 40 definitions and sixteen levels of nesting.
+The assembler allows sixteen levels of conditional nesting. Macro names
+can use up to 31 characters. The table packs shared definition names
+into 760 bytes, using four bytes plus the name length per definition.
 
 Pass `-DNAME` to define a flag or `-DNAME=NUMBER` to supply a value from
 the build recipe. Up to fifteen definitions can come from the command line.

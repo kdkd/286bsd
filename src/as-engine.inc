@@ -8,6 +8,7 @@ assemble_source:
     mov [U(asm_output_last)], dx
     mov byte [U(asm_segment_override)], 0
     mov byte [U(asm_custom_error)], 0
+    mov word [U(asm_error_text)], U(asm_error)
 %endif
     cmp byte [si], 0
     je .file_error
@@ -255,11 +256,22 @@ assemble_source:
 %ifdef CF_COMMAND_OVERLAYS
     cmp byte [U(asm_custom_error)], 0
     jne .failed
-%endif
+    mov si, [U(asm_error_text)]
+    call print
+%else
     say asm_error
+%endif
     mov ax, [U(asm_lineno)]
     call print_number
     say newline
+%ifdef CF_COMMAND_OVERLAYS
+    mov byte [U(asm_line)+ASM_LINE_BYTES-1], 0
+    mov si, U(asm_line)
+    call skip_spaces
+    jz .failed
+    call print
+    say newline
+%endif
     stc
     ret
 %ifdef CF_COMMAND_OVERLAYS

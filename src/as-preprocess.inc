@@ -1,10 +1,11 @@
-%define ASM_PP_MACROS 40
+%define ASM_PP_STORE_BYTES 760
 %define ASM_PP_OPTIONS 15
 %define ASM_PP_DEPTH 16
 %define ASM_PP_EXPR_LIMIT 12
-%define ASM_PP_BYTES (ASM_NAME_BYTES+3)
-%define ASM_PP_NUMBER ASM_NAME_BYTES
-%define ASM_PP_HAS_NUMBER (ASM_NAME_BYTES+2)
+%define ASM_PP_NUMBER 0
+%define ASM_PP_HAS_NUMBER 2
+%define ASM_PP_NAME 3
+%define ASM_PP_SAVED_BYTES (ASM_PP_OPTIONS*(ASM_SYMBOL_NAME_BYTES+ASM_PP_NAME))
 %define ASM_PP_EXPRESSION 2
 %define ASM_PP_ALIAS 3
 %define ASM_PP_STRING 4
@@ -20,6 +21,7 @@
 asm_pp_read_options:
     mov [U(asm_pp_options)], si
     mov byte [U(asm_pp_count)], 0
+    mov word [U(asm_pp_end)], U(asm_pp_store)
     mov word [U(asm_include_path_end)], U(asm_include_paths)
 .option:
     cmp word [si], '-D'
@@ -76,9 +78,10 @@ asm_pp_read_options:
     push si
     mov al, [U(asm_pp_count)]
     mov [U(asm_pp_saved_count)], al
-    xor ah, ah
-    imul cx, ax, ASM_PP_BYTES
     mov si, U(asm_pp_store)
+    mov cx, [U(asm_pp_end)]
+    sub cx, si
+    mov [U(asm_pp_saved_size)], cx
     mov di, U(asm_pp_saved)
     rep movsb
     pop si
@@ -110,10 +113,11 @@ asm_pp_seed:
     rep stosw
     mov al, [U(asm_pp_saved_count)]
     mov [U(asm_pp_count)], al
-    imul cx, ax, ASM_PP_BYTES
+    mov cx, [U(asm_pp_saved_size)]
     mov si, U(asm_pp_saved)
     mov di, U(asm_pp_store)
     rep movsb
+    mov [U(asm_pp_end)], di
     ret
 
 ; Return AX zero for an ordinary active line, one for a handled or
@@ -438,7 +442,7 @@ asm_pp_define_function:
     mov ax, si
     sub ax, bx
     jz asm_invalid
-    cmp ax, ASM_NAME_BYTES
+    cmp ax, ASM_SYMBOL_NAME_BYTES
     jae asm_invalid
     call skip_spaces
     cmp byte [si], ')'
@@ -643,12 +647,14 @@ asm_pp_remove:
     jc .success
     call asm_pp_drop_text
     dec byte [U(asm_pp_count)]
-    lea si, [di+ASM_PP_BYTES]
-    dec cx
-    mov ax, ASM_PP_BYTES
-    mul cx
-    mov cx, ax
+    push bx
+    call asm_pp_next
+    mov si, bx
+    pop bx
+    mov cx, [U(asm_pp_end)]
+    sub cx, si
     rep movsb
+    mov [U(asm_pp_end)], di
 .success:
     pop si
     clc
@@ -685,11 +691,17 @@ asm_pp_record:
     mov si, U(asm_pp_ident)
     call asm_pp_find
     jnc .replace
-    cmp byte [U(asm_pp_count)], ASM_PP_MACROS
-    jae .full
-    inc byte [U(asm_pp_count)]
     push di
-    call copy_string
+    add di, ASM_PP_NAME
+.name_byte:
+    cmp di, U(asm_pp_text_slots)
+    jae .full
+    lodsb
+    stosb
+    test al, al
+    jnz .name_byte
+    mov [U(asm_pp_end)], di
+    inc byte [U(asm_pp_count)]
     pop di
     jmp .record
 .replace:
@@ -704,8 +716,10 @@ asm_pp_record:
     clc
     ret
 .full:
+    pop di
     pop ax
     pop si
+    mov word [U(asm_error_text)], U(asm_pp_store_error)
     jmp asm_invalid
 
 asm_pp_expression:
@@ -1362,7 +1376,7 @@ asm_pp_identifier_char:
 ; The final spelling may name an ordinary assembler symbol. Bounding the
 ; walk by the name table also detects a cycle without recursive calls.
 asm_pp_follow_alias:
-    mov dh, ASM_PP_MACROS
+    mov dh, ASM_PP_STORE_BYTES/5-1
 .next:
     call asm_pp_find
     jc .end
@@ -1374,7 +1388,7 @@ asm_pp_follow_alias:
     jne .end
     mov si, [di+ASM_PP_NUMBER]
     dec dh
-    jns .next
+    jnz .next
     jmp asm_invalid
 .string:
     mov si, [di+ASM_PP_NUMBER]
@@ -1398,10 +1412,6 @@ asm_pp_name:
     mov al, [si]
     call asm_pp_identifier_char
     jc .end
-    cmp di, U(asm_pp_ident)+ASM_NAME_BYTES-1
-    jb .copy
-    cmp byte [U(asm_equ_expr)], 0
-    je asm_invalid
     cmp di, U(asm_pp_ident)+ASM_SYMBOL_NAME_BYTES-1
     jae asm_invalid
 .copy:
@@ -1416,20 +1426,34 @@ asm_pp_name:
 
 ; SI points to a terminated macro name. DI is its record or the next slot.
 asm_pp_find:
+    push bx
     mov di, U(asm_pp_store)
-    xor cx, cx
-    mov cl, [U(asm_pp_count)]
-    jcxz .missing
 .next:
+    cmp di, [U(asm_pp_end)]
+    jae .missing
+    add di, ASM_PP_NAME
     call same
+    lea di, [di-ASM_PP_NAME]
     je .found
-    add di, ASM_PP_BYTES
-    loop .next
+    call asm_pp_next
+    mov di, bx
+    jmp .next
 .missing:
+    pop bx
     stc
     ret
 .found:
+    pop bx
     clc
+    ret
+
+; Find the next packed entry without changing the current value pointer.
+asm_pp_next:
+    lea bx, [di+ASM_PP_NAME]
+.byte:
+    cmp byte [bx], 0
+    lea bx, [bx+1]
+    jne .byte
     ret
 
 asm_pp_directives dw U(asm_pp_word_ifdef), U(asm_pp_ifdef), U(asm_pp_word_ifndef), U(asm_pp_ifndef)
@@ -1464,13 +1488,16 @@ asm_pp_word_macro db "%macro",0
 asm_pp_word_endmacro db "%endmacro",0
 asm_pp_word_unmacro db "%unmacro",0
 asm_pp_options_error db "as: invalid -D definition",13,10,0
+asm_pp_store_error db "as: definition table full at line ",0
 asm_pp_options dw 0
 asm_custom_error db 0
+asm_error_text dw 0
 asm_include_path_end dw 0
 asm_include_paths times 4 dw 0
 asm_include_paths_end:
 asm_pp_depth db 0
 asm_pp_count db 0
+asm_pp_end dw 0
 asm_pp_expr_depth db 0
 asm_pp_has_alias db 0
 asm_pp_expansion_left db 0
@@ -1481,7 +1508,8 @@ asm_pp_levels times ASM_PP_DEPTH+1 db 0
 asm_pp_ident times ASM_SYMBOL_NAME_BYTES db 0
 ; Leave the first sector available for source I/O and include path search.
 asm_pp_store equ root_buffer_a+512
-asm_pp_text_slots equ asm_pp_store+ASM_PP_MACROS*ASM_PP_BYTES
+asm_pp_text_slots equ asm_pp_store+ASM_PP_STORE_BYTES
 asm_pp_text_slots_end equ asm_pp_text_slots+ASM_PP_TEXT_BYTES*ASM_PP_TEXT_SLOTS
 asm_pp_saved_count db 0
-asm_pp_saved equ asm_repeat_frames-ASM_PP_OPTIONS*ASM_PP_BYTES
+asm_pp_saved_size dw 0
+asm_pp_saved equ asm_repeat_frames-ASM_PP_SAVED_BYTES
