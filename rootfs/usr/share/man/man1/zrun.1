@@ -8,8 +8,10 @@ SYNOPSIS
 
 DESCRIPTION
     The current runner executes print, print_addr, print_paddr,
-    jz, new_line, jump, nop, quit, push, store, add, sub, mul, print_char
-    and print_num. Arithmetic uses 16-bit words and stores a result in a
+    jz, je, jl, jg, new_line, jump, nop, quit, push, store, add, sub, mul,
+    print_char and print_num. The long encodings of je, jl and jg take two
+    operands. The jl and jg branches compare signed words.
+    Arithmetic uses 16-bit words and stores a result in a
     global or pushes it onto the stack.
     Operands can come from literals, the 32-word evaluation stack,
     or the story's globals. The long encoding of store updates an

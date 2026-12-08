@@ -42,13 +42,6 @@ static int enter_at(int low, int high, int *resume)
     return lseek32(story, resume, SEEK_CUR) || seek_story(low, high, SEEK_SET);
 }
 
-static int load_globals(int *memory, int at)
-{
-    if (seek_story(at, 0, SEEK_SET)) return 1;
-    for (at = 0; at < GLOBAL_WORDS && !read_error; at++) memory[at] = read_word();
-    return read_error;
-}
-
 static int variable_slot(int number)
 {
     if (!number && stack_depth) return GLOBAL_WORDS + stack_depth - 1;
@@ -68,6 +61,13 @@ static int read_operand(int type, int *memory)
     if (offset < 0) return 0;
     if (!number) stack_depth--;
     return memory[offset];
+}
+
+static int push_word(int *memory, int value)
+{
+    if (stack_depth == EVAL_WORDS) return 1;
+    memory[GLOBAL_WORDS + stack_depth++] = value;
+    return 0;
 }
 
 static int jump_relative(int offset)
@@ -93,8 +93,10 @@ static int branch(int condition)
 
 static void zscii(int value)
 {
-    if (value == 13) putchar('\n');
-    else if (value) putchar(value >= 32 && value <= 126 ? value : '?');
+    if (!value) return;
+    if (value == 13) value = '\n';
+    else if (value < 32 || value > 126) value = '?';
+    putchar(value);
 }
 
 static int print_text(int allow_abbrev)
@@ -109,11 +111,13 @@ static int print_text(int allow_abbrev)
         for (bit = 10; bit >= 0; bit = bit - 5) {
             symbol = (word >> bit) & 31;
             if (shift >= 3) {
-                value = (value << 5) | symbol;
                 if (shift == 4) {
-                    zscii(value);
+                    zscii(value | symbol);
                     shift = 0;
-                } else shift = 4;
+                } else {
+                    value = symbol << 5;
+                    shift = 4;
+                }
                 continue;
             }
             if (abbreviation >= 0) {
@@ -136,7 +140,6 @@ static int print_text(int allow_abbrev)
                 continue;
             } else if (shift == 2) {
                 if (symbol == 6) {
-                    value = 0;
                     shift = 3;
                     continue;
                 } else putchar(punctuation[symbol - 6]);
@@ -174,9 +177,12 @@ int main(int argc, char **argv)
     operand = (header[12] << 8) | header[13];
     high = (header[14] << 8) | header[15];
     if ((operand ^ 0x8000) >= (64 ^ 0x8000) &&
-        (high ^ 0x8000) >= ((64 + 2 * GLOBAL_WORDS) ^ 0x8000) &&
-        (operand ^ 0x8000) <= ((high - 2 * GLOBAL_WORDS) ^ 0x8000))
-        globals_present = !load_globals(memory, operand);
+        (operand ^ 0x8000) <= (high ^ 0x8000) &&
+        ((high - operand) ^ 0x8000) >= ((2 * GLOBAL_WORDS) ^ 0x8000) &&
+        !seek_story(operand, 0, SEEK_SET)) {
+        for (kind = 0; kind < GLOBAL_WORDS && !read_error; kind++) memory[kind] = read_word();
+        globals_present = !read_error;
+    }
     if (seek_story((header[6] << 8) | header[7], 0, SEEK_SET)) return 1;
     for (;;) {
         opcode = read_byte();
@@ -198,17 +204,21 @@ int main(int argc, char **argv)
             if (read_error) break;
             if (opcode == 0xe5) zscii(operand);
             else if (opcode == 0xe6) printf("%d", operand);
-            else {
-                if (stack_depth == EVAL_WORDS) break;
-                memory[GLOBAL_WORDS + stack_depth++] = operand;
-            }
+            else if (push_word(memory, operand)) break;
             continue;
         }
         kind = opcode & 0x9f;
-        if (kind == 13 || (kind >= 20 && kind <= 22)) {
+        if ((kind > 0 && kind <= 3) || kind == 13 || (kind >= 20 && kind <= 22)) {
             high = read_operand(opcode & 64 ? 2 : 1, memory);
             operand = read_operand(opcode & 32 ? 2 : 1, memory);
             if (read_error) break;
+            if (kind <= 3) {
+                if (kind == 1) kind = high == operand;
+                else if (kind == 2) kind = high < operand;
+                else kind = high > operand;
+                if (branch(kind)) break;
+                continue;
+            }
             if (kind != 13) {
                 if (kind == 20) operand = high + operand;
                 else if (kind == 21) operand = high - operand;
@@ -216,8 +226,7 @@ int main(int argc, char **argv)
                 high = read_byte();
                 if (read_error) break;
                 if (!high) {
-                    if (stack_depth == EVAL_WORDS) break;
-                    memory[GLOBAL_WORDS + stack_depth++] = operand;
+                    if (push_word(memory, operand)) break;
                     continue;
                 }
             }

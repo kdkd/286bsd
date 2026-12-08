@@ -6009,10 +6009,21 @@ async function checkZRunStack(serial) {
   const wrapped = Buffer.from(original);
   Buffer.of(0xe8, 0x3f, 0x7f, 0xff, 0xe8, 0x7f, 1, 0x74, 0, 0, 0,
     0xe6, 0xbf, 0, 0xbb, 0xba).copy(wrapped, entry);
+  const comparisons = Buffer.from(original);
+  Buffer.of(
+    0x01, 7, 8, 0x43, 0xb0,              // Branch on unequal small constants.
+    0x0d, 16, 7, 0x41, 16, 7, 0xc3, 0xb0, // Branch when a global equals 7.
+    0xe8, 0x3f, 0xff, 0xfb, 0x42, 0, 1, 0xc3, 0xb0, // Signed -5 < 1.
+    0xe8, 0x3f, 0x80, 0, 0x23, 5, 0, 0xc3, 0xb0,    // Signed 5 > -32768.
+    0xe6, 0x7f, 42, 0xbb, 0xba,
+  ).copy(comparisons, entry);
+  const truncated = Buffer.from(original.subarray(0, entry + 2));
+  Buffer.of(0x43, 16).copy(truncated, entry);
   const path = join(scratch, 'fixture.z3');
   for (const [name, contents] of [
     ['signals.z3', original], ['under.z3', underflow], ['over.z3', overflow],
     ['global.z3', invalid], ['local.z3', local], ['wrapped.z3', wrapped],
+    ['compare.z3', comparisons], ['short-cmp.z3', truncated],
   ]) {
     writeFileSync(path, contents);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
@@ -6028,7 +6039,9 @@ async function checkZRunStack(serial) {
       assert.equal(await command('cksum /spool/signals.z3', ' /spool/signals.z3'), checksum);
       await command('/spool/zrun /spool/wrapped.z3', '\r\n-32768\r\n');
       await command('echo $?', '\r\n0\r\n');
-      for (const name of ['under.z3', 'over.z3', 'global.z3', 'local.z3']) {
+      await command('/spool/zrun /spool/compare.z3', '\r\n42\r\n');
+      await command('echo $?', '\r\n0\r\n');
+      for (const name of ['under.z3', 'over.z3', 'global.z3', 'local.z3', 'short-cmp.z3']) {
         await command('/spool/zrun /spool/' + name, 'zrun: incomplete or invalid story data');
         await command('echo $?', '\r\n1\r\n');
       }
@@ -6036,7 +6049,7 @@ async function checkZRunStack(serial) {
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: zrun runs wrapping word arithmetic, updates globals and stack operands in memory, and leaves the story file intact.');
+  console.log('Passed: zrun runs wrapping word arithmetic and signed comparison branches, updates globals and stack operands in memory, and leaves the story file intact.');
 }
 
 async function checkNativeLook(serial) {
