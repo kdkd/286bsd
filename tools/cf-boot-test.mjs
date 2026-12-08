@@ -2805,10 +2805,23 @@ async function checkMakeConditionals(serial) {
       '.if "${.TARGET}" == ""', 'TARGET_UNSET=yes', '.endif',
       'all:', '\t@echo ${ARM}:${MODE}:${EMPTY}:${TARGET_UNSET}', '',
     ].join('\n')],
+    ['condition-numbers.mk', [
+      'VERSION?=220000',
+      '.if ${VERSION} < 220000', 'ARM=old',
+      '.elif ${VERSION} >= 0x35b60', 'ARM=new',
+      '.else', 'ARM=wrong', '.endif',
+      '.if 65536 > 65535', '.if -0X80000000 <= -2147483648',
+      '.if 0x7fffffff >= 2147483647', '.if +016 == 16',
+      '.if -65535 != -65536', '.if "016" != 16',
+      'LIMITS=yes', '.endif', '.endif', '.endif', '.endif', '.endif', '.endif',
+      'all:', '\t@echo ${ARM}:${LIMITS}', '',
+    ].join('\n')],
     ['condition-bad.mk', '.ifdef NEVER\n.else\n.else\n.endif\nall:\n\t@echo unexpected\n'],
     ['condition-open.mk', '.ifndef NEVER\nall:\n\t@echo unexpected\n'],
     ['condition-elif.mk', '.ifdef NEVER\n.else\n.elifdef NEVER\n.endif\nall:\n\t@echo unexpected\n'],
     ['condition-operator.mk', '.if a <> b\n.endif\nall:\n\t@echo unexpected\n'],
+    ['condition-overflow.mk', '.if 2147483648 > 0\n.endif\nall:\n\t@echo unexpected\n'],
+    ['condition-relational.mk', '.if word <= 0\n.endif\nall:\n\t@echo unexpected\n'],
   ];
   for (const [name, content] of files) {
     const path = join(scratch, name);
@@ -2834,14 +2847,18 @@ async function checkMakeConditionals(serial) {
     await command(values, '\r\ncustom:environment:yes:yes\r\n');
     await command(`${values} MODE=earlier MODE="from CF"`, '\r\ncf:from CF:yes:yes\r\n');
     await command('unset MODE', prompt);
-    for (const name of ['condition-bad.mk', 'condition-open.mk', 'condition-elif.mk', 'condition-operator.mk']) {
+    const numbers = 'make -f /spool/condition-numbers.mk';
+    await command(numbers, '\r\nnew:yes\r\n');
+    await command(`${numbers} VERSION=219999`, '\r\nold:yes\r\n');
+    for (const name of ['condition-bad.mk', 'condition-open.mk', 'condition-elif.mk',
+      'condition-operator.mk', 'condition-overflow.mk', 'condition-relational.mk']) {
       const result = await command(`make -f /spool/${name}`, 'make: missing or invalid build rule');
       assert.doesNotMatch(result, /\r\nunexpected\r\n/);
       await command('echo $?', '\r\n1\r\n');
     }
   });
   writeFileSync(disk, clean);
-  console.log('Passed: make selects nested conditions, includes and string comparisons using file, exported and command-line values.');
+  console.log('Passed: make selects nested branches using string and signed 32-bit comparisons and rejects invalid relational operands.');
 }
 
 async function checkMakeIncludes(serial) {

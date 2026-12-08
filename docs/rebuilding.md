@@ -347,8 +347,10 @@ and the resulting command must fit within 159 bytes. Use `sh -f` or
 
 Use `.ifdef NAME`, `.ifndef NAME`, or `.if defined(NAME)` in a native
 Makefile. Use `.if "${MODE}" == "debug"` or `.elif "${MODE}" != "release"`
-to compare expanded strings. Separate each operand and its operator
-with spaces. Use `!` before a test to invert it. Chain alternatives with
+to compare expanded strings. Unquoted signed 32-bit decimal and
+hexadecimal operands also support `<`, `<=`, `>`, and `>=`.
+Separate operands and operators with spaces.
+Use `!` before a test to invert it. Chain alternatives with
 `.elif`, `.elifdef`, or `.elifndef`, add an optional `.else`, and close
 with `.endif`. Conditions see preceding assignments, exported variables,
 and command-line assignments, including empty values.

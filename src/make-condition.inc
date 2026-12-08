@@ -3,6 +3,9 @@
 %define MAKE_TEST_ALTERNATE 4
 %define MAKE_ARM_TAKEN 1
 %define MAKE_ARM_ELSE 2
+%define MAKE_LESS 1
+%define MAKE_EQUAL 2
+%define MAKE_GREATER 4
 
 ; CF means bad syntax. ZF means this was an ordinary manifest line.
 ; Track disabled branches and the two arm flags at each nesting level.
@@ -197,21 +200,44 @@ make_condition_end:
 ; Expand two operands in a live branch. AL is nonzero in a skipped arm.
 make_condition_compare:
     mov [U(make_condition_inactive)], al
-    call shell_string_word
+    mov byte [U(make_condition_quoted)], 0
+    call make_condition_word
     jc .bad
     push dx
-    mov ax, [si]
-    cmp ax, '=='
-    je .operator
-    cmp ax, '!='
+    lodsb
+    cmp al, '<'
+    je .op_less
+    cmp al, '>'
+    je .op_greater
+    cmp al, '='
+    je .op_equal
+    cmp al, '!'
     jne .discard
+    mov al, MAKE_LESS | MAKE_GREATER
+    jmp .require_equals
+.op_equal:
+    mov al, MAKE_EQUAL
+.require_equals:
+    cmp byte [si], '='
+    jne .discard
+    inc si
+    jmp .operator
+.op_less:
+    mov al, MAKE_LESS
+    jmp .allow_equals
+.op_greater:
+    mov al, MAKE_GREATER
+.allow_equals:
+    cmp byte [si], '='
+    jne .operator
+    or al, MAKE_EQUAL
+    inc si
 .operator:
     mov [U(make_condition_operator)], al
-    add si, 2
     cmp byte [si], ' '
     ja .discard
     call skip_spaces
-    call shell_string_word
+    call make_condition_word
     jc .discard
     call make_condition_end
     jc .discard
@@ -230,15 +256,52 @@ make_condition_compare:
     pop si
     jc .bad
     mov byte [di], 0
+    cmp byte [U(make_condition_quoted)], 0
+    jne .string
+    push si
+    call make_condition_number
+    pop si
+    jc .string
+    push si
+    push dx
+    push ax
+    mov si, U(build_args)
+    call make_condition_number
+    pop bx
+    pop cx
+    pop si
+    jc .string
+    cmp dx, cx
+    jl .less
+    jg .greater
+    cmp ax, bx
+    jb .less
+    ja .greater
+    jmp .equal
+.less:
+    mov al, MAKE_LESS
+    jmp .result
+.greater:
+    mov al, MAKE_GREATER
+    jmp .result
+.string:
+    mov al, [U(make_condition_operator)]
+    cmp al, MAKE_EQUAL
+    je .string_compare
+    cmp al, MAKE_LESS | MAKE_GREATER
+    jne .bad
+.string_compare:
     mov di, U(build_args)
     call same
-    mov al, 0
-    jne .polarity
-    inc al
-.polarity:
-    cmp byte [U(make_condition_operator)], '!'
-    jne .done
-    xor al, 1
+    je .equal
+    mov al, MAKE_LESS | MAKE_GREATER
+    jmp .result
+.equal:
+    mov al, MAKE_EQUAL
+.result:
+    and al, [U(make_condition_operator)]
+    jz .done
+    mov al, 1
 .done:
     clc
     ret
@@ -249,6 +312,98 @@ make_condition_compare:
 .discard:
     pop dx
 .bad:
+    stc
+    ret
+
+make_condition_word:
+    cmp byte [si], '"'
+    je .quoted
+    cmp byte [si], 39
+    jne shell_string_word
+.quoted:
+    mov byte [U(make_condition_quoted)], 1
+    jmp shell_string_word
+
+; Parse an unquoted signed 32-bit decimal or hexadecimal operand.
+make_condition_number:
+    push bp
+    xor bp, bp
+    cmp byte [si], '-'
+    jne .plus
+    inc bp
+    inc si
+    jmp .base
+.plus:
+    cmp byte [si], '+'
+    jne .base
+    inc si
+.base:
+    mov cx, 10
+    cmp byte [si], '0'
+    jne .start
+    mov al, [si+1]
+    or al, 32
+    cmp al, 'x'
+    jne .start
+    add si, 2
+    mov cl, 16
+.start:
+    xor bx, bx
+    xor di, di
+.digit:
+    lodsb
+    sub al, '0'
+    cmp al, 9
+    jbe .value
+    sub al, 'A'-'0'
+    and al, ~32
+    cmp al, 5
+    ja .bad
+    add al, 10
+.value:
+    cmp al, cl
+    jae .bad
+    xor ah, ah
+    push ax
+    mov ax, di
+    mul cx
+    mov di, ax
+    mov ax, bx
+    mov bx, dx
+    mul cx
+    add di, dx
+    adc bx, 0
+    pop dx
+    add ax, dx
+    adc di, 0
+    adc bx, 0
+    test bx, bx
+    jnz .bad
+    mov bx, ax
+    cmp byte [si], 0
+    jne .digit
+    mov dx, di
+    test bp, bp
+    jz .positive
+    cmp dx, 0x8000
+    ja .bad
+    jb .negative
+    test ax, ax
+    jnz .bad
+.negative:
+    neg ax
+    adc dx, 0
+    neg dx
+    jmp .ready
+.positive:
+    test dx, dx
+    js .bad
+.ready:
+    pop bp
+    clc
+    ret
+.bad:
+    pop bp
     stc
     ret
 
@@ -276,6 +431,7 @@ make_endif_token db ".endif",0
 make_defined_token db "defined",0
 make_condition_operator db 0
 make_condition_inactive db 0
+make_condition_quoted db 0
 make_condition_depth dw 0
 make_condition_disabled dw 0
 make_condition_arms dw 0
