@@ -11,9 +11,7 @@ cmd_clear:
 %include "sysctl-user.inc"
 %endif
 
-%ifndef CF_COMMAND_OVERLAYS
 %include "storage-user.inc"
-%endif
 
 %macro disk_sync_code 0
 cmd_sync:

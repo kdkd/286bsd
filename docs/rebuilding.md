@@ -345,6 +345,12 @@ Quote or escape individual characters to keep them literal, as in
 and the resulting command must fit within 159 bytes. Use `sh -f` or
 `set -o noglob` in a script to disable pathname expansion.
 
+Use `.ifdef NAME` or `.ifndef NAME` in a native Makefile, with an optional
+`.else` and a matching `.endif`. Conditions see preceding assignments,
+exported variables, and command-line assignments, including empty values.
+Skipped branches do not open their include files. An included Makefile
+closes its own conditional blocks. [FreeBSD 2.2.6 make(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.6-RELEASE&query=make&sektion=1)
+
 Shell scripts can set options by name with `set -o errexit`,
 `set -o nounset`, or `set -o xtrace`. Use `set +o NAME` to turn an
 option off. Without a name, `set -o` shows the state and `set +o` prints

@@ -2774,6 +2774,46 @@ async function checkMakeSyntax(serial) {
   console.log('Passed: make builds several command-line targets in order, shares overrides, and stops on failure.');
 }
 
+async function checkMakeConditionals(serial) {
+  const clean = readFileSync(disk);
+  const files = [
+    ['conditional.mk', [
+      'KNOWN=', '.ifdef KNOWN', 'BASE=base', '.else', '.include "missing.mk"', '.endif',
+      '.ifdef CHOICE', '.include "condition-child.mk"', '.else', 'VALUE=default', '.endif',
+      '.ifndef EXPORTED', 'ENV=none', '.else', 'ENV=export', '.endif',
+      '.ifdef LATE', '.include "missing.mk"', '.endif', 'LATE=1',
+      'all:', '\t@echo ${BASE}:${VALUE}:${ENV}', '',
+    ].join('\r\n')],
+    ['condition-child.mk', [
+      '.ifndef NEVER', '.ifdef KNOWN', 'VALUE=chosen', '.else', 'VALUE=wrong', '.endif',
+      '.else', '.include "missing.mk"', '.endif',
+    ].join('\n')],
+    ['condition-bad.mk', '.ifdef NEVER\n.else\n.else\n.endif\nall:\n\t@echo unexpected\n'],
+    ['condition-open.mk', '.ifndef NEVER\nall:\n\t@echo unexpected\n'],
+  ];
+  for (const [name, content] of files) {
+    const path = join(scratch, name);
+    writeFileSync(path, content);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
+  }
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    const make = 'make -f /spool/conditional.mk';
+    await command(make, '\r\nbase:default:none\r\n');
+    await command('export EXPORTED=', prompt);
+    await command(`${make} CHOICE=`, '\r\nbase:chosen:export\r\n');
+    await command('unset EXPORTED', prompt);
+    await command(`${make} NOTE="value with spaces" CHOICE=1`, '\r\nbase:chosen:none\r\n');
+    for (const name of ['condition-bad.mk', 'condition-open.mk']) {
+      const result = await command(`make -f /spool/${name}`, 'make: missing or invalid build rule');
+      assert.doesNotMatch(result, /\r\nunexpected\r\n/);
+      await command('echo $?', '\r\n1\r\n');
+    }
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: make selects nested conditional rules and includes using earlier, exported and command-line definitions.');
+}
+
 async function checkMakeIncludes(serial) {
   const clean = readFileSync(disk);
   const recipe = '\nboundary:\n\t@echo manifest at limit\n';
@@ -5113,6 +5153,7 @@ try {
     await checkMacroExpressions(serial);
     await checkMakeSyntax(serial);
     await checkMakeIncludes(serial);
+    await checkMakeConditionals(serial);
     await checkCaseScripts(serial);
     await checkForScripts(serial);
     await checkScriptTrace(serial);

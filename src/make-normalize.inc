@@ -14,6 +14,7 @@ make_include_path equ make_include_line+LINE_MAX+1
 ; DI points to command-line assignments and the requested target.
 overlay_make_load_manifest:
     push di
+    mov [U(make_condition_cli)], di
     test si, si
     jnz .local
     mov si, U(make_local_path)
@@ -129,22 +130,8 @@ overlay_make_load_manifest:
 ; precedence while preserving quoted spaces and literal comment bytes.
 make_cli_assignments:
 .word:
-    mov bx, si
-    mov al, [bx]
-    sub al, '0'
-    cmp al, 9
-    jbe .done
-.name:
-    mov al, [bx]
-    call cc_id_char
-    jc .equals
-    inc bx
-    jmp .name
-.equals:
-    cmp bx, si
-    je .done
-    cmp byte [bx], '='
-    jne .done
+    call make_assignment_name
+    jc .done
     push di
     call shell_path_word
     pop di
@@ -165,6 +152,30 @@ make_cli_assignments:
     clc
     ret
 .full:
+    stc
+    ret
+
+; Return the equals sign in BX if the command word begins an assignment.
+make_assignment_name:
+    mov bx, si
+    mov al, [bx]
+    sub al, '0'
+    cmp al, 9
+    jbe .missing
+.name:
+    mov al, [bx]
+    call cc_id_char
+    jc .equals
+    inc bx
+    jmp .name
+.equals:
+    cmp bx, si
+    je .missing
+    cmp byte [bx], '='
+    jne .missing
+    clc
+    ret
+.missing:
     stc
     ret
 
@@ -253,6 +264,13 @@ make_read_manifest:
     jmp .directory
 .ready:
     mov byte [bx], 0
+    push word [U(make_condition_depth)]
+    push word [U(make_condition_disabled)]
+    push word [U(make_condition_else)]
+    xor ax, ax
+    mov [U(make_condition_depth)], ax
+    mov [U(make_condition_disabled)], ax
+    mov [U(make_condition_else)], ax
     mov si, bp
 .next:
     call next_text_line
@@ -263,11 +281,17 @@ make_read_manifest:
     pop cx
     pop si
     jnc .next
+    jmp .restore_conditions
 .bad:
     stc
     ret
 .done:
-    clc
+    cmp word [U(make_condition_depth)], 1
+    cmc
+.restore_conditions:
+    pop word [U(make_condition_else)]
+    pop word [U(make_condition_disabled)]
+    pop word [U(make_condition_depth)]
     ret
 
 ; Include directives are expanded before any recipe is run.
@@ -276,13 +300,27 @@ make_manifest_line:
     sub cx, di
     mov si, di
     cmp byte [si], 9
-    je .append
+    je .ordinary
 .leading:
     cmp byte [si], ' '
     jne .directive
     inc si
     jmp .leading
 .directive:
+    pusha
+    add bx, di
+    push word [bx]
+    push bx
+    mov byte [bx], 0
+    call make_condition_line
+    pop bx
+    pop dx
+    mov [bx], dl
+    popa
+    jc .bad
+    jnz .done
+    cmp word [U(make_condition_disabled)], 0
+    jne .done
     mov dx, bx
     mov byte [U(make_optional_include)], 0
     mov bx, U(make_include_token)
@@ -366,6 +404,8 @@ make_manifest_line:
     mov cx, 1
     jmp .append
 .ordinary:
+    cmp word [U(make_condition_disabled)], 0
+    jne .done
     mov si, di
 .append:
     mov di, [U(make_output_end)]
@@ -389,3 +429,5 @@ make_include_newline db 10
 make_output_end dw 0
 make_includes db 0
 make_optional_include db 0
+
+%include "make-condition.inc"

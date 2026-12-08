@@ -1,3 +1,4 @@
+%macro swapctl_user_code 0
 cmd_swapctl:
     xor dx, dx
     cmp byte [si], 0
@@ -38,6 +39,7 @@ swap_off_arg db "off",0
 swap_out_arg db "out ",0
 swapctl_usage db "usage: swapctl [on | off | out PID]",13,10,0
 swapctl_error db "swapctl: check console privileges, device label or job state",13,10,0
+%endmacro
 
 %macro diskctl_user_code 0
 cmd_diskctl:
@@ -82,5 +84,6 @@ disk_usage db "usage: diskctl [mount | off]",13,10,0
 %endif
 %endmacro
 %ifndef CF_COMMAND_OVERLAYS
+swapctl_user_code
 diskctl_user_code
 %endif

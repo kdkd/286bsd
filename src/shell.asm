@@ -74,6 +74,12 @@ manual_data
 %include "remove.inc"
 %undef cmd_rm
 %undef cmd_rmdir
+%define cmd_sync overlay_sync
+%define cmd_diskctl overlay_diskctl
+disk_sync_code
+diskctl_user_code
+%undef cmd_sync
+%undef cmd_diskctl
 grep_data
 grep_usage_data
 search_found db 0
@@ -129,7 +135,7 @@ shell_admin_overlay:
 %include "history-command.inc"
 %include "tee.inc"
 %include "stty.inc"
-%include "storage-user.inc"
+swapctl_user_code
 %define cmd_top overlay_top
 %include "top-user.inc"
 %undef cmd_top
@@ -206,17 +212,6 @@ shell_language_overlay:
 %define cmd_mount_msdos overlay_mount_msdos
 %include "fat-mount.inc"
 %undef cmd_mount_msdos
-shell_language_overlay_end:
-
-section .cclibrary follows=.language vstart=CF_CC_LIBRARY_ADDR align=512
-shell_cc_library_overlay:
-%include "cc-library.inc"
-shell_cc_library_overlay_end:
-
-section .build follows=.cclibrary vfollows=.text align=512 valign=512
-shell_build_overlay:
-%include "make-recipe.inc"
-%include "make-normalize.inc"
 %define cmd_kill overlay_kill
 %include "kill-user.inc"
 %undef cmd_kill
@@ -228,6 +223,17 @@ line_write_code
 %define cmd_srcmount overlay_srcmount
 srcmount_code
 %undef cmd_srcmount
+shell_language_overlay_end:
+
+section .cclibrary follows=.language vstart=CF_CC_LIBRARY_ADDR align=512
+shell_cc_library_overlay:
+%include "cc-library.inc"
+shell_cc_library_overlay_end:
+
+section .build follows=.cclibrary vfollows=.text align=512 valign=512
+shell_build_overlay:
+%include "make-recipe.inc"
+%include "make-normalize.inc"
 %define cmd_pwd overlay_pwd
 %define cmd_cd overlay_cd
 %define cd_path overlay_cd_path
@@ -238,12 +244,6 @@ cwd_command_code
 %define cmd_help overlay_help
 help_code
 %undef cmd_help
-%define cmd_sync overlay_sync
-%define cmd_diskctl overlay_diskctl
-disk_sync_code
-diskctl_user_code
-%undef cmd_sync
-%undef cmd_diskctl
 %define cmd_cp overlay_cp
 %define cmd_mv overlay_mv
 %include "copy-files.inc"
