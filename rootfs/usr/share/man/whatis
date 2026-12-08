@@ -36,6 +36,7 @@ intro(1) - introduction to 286BSD commands
 less(1) - display a file one screen at a time
 ls(1) - list directory contents
 lseek32(2) - reposition a file with a two-word offset
+m4(1) - expand text macros
 make(1) - build targets from a Makefile
 man(1) - display and search manual pages
 md5(1) - calculate an MD5 file checksum

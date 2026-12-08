@@ -10,8 +10,8 @@ import { makeZStory, storySignal } from './z-story.mjs';
 const make = process.env.MAKE || 'make';
 const qemu = process.env.QEMU || 'qemu-system-i386';
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['arithmetic', 'awk', 'caesar', 'calendar', 'comm', 'diff', 'du', 'fortune', 'getconf', 'hangman', 'hd', 'morse', 'number', 'paste', 'patch', 'pax', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'uudecode', 'yes', 'zinfo', 'zrun'];
-const serverPorts = ['arithmetic', 'awk', 'caesar', 'cal', 'calendar', 'comm', 'cron', 'dd', 'diff', 'du', 'expr', 'fetch', 'finger', 'fortune', 'ftp', 'ftpget', 'getconf', 'hangman', 'hd', 'mktemp', 'morse', 'nc', 'number', 'paste', 'patch', 'printf', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'uudecode', 'whois', 'xargs', 'yes', 'zinfo', 'zrun'];
+const extraPorts = ['arithmetic', 'awk', 'caesar', 'calendar', 'comm', 'diff', 'du', 'fortune', 'getconf', 'hangman', 'hd', 'm4', 'morse', 'number', 'paste', 'patch', 'pax', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'uudecode', 'yes', 'zinfo', 'zrun'];
+const serverPorts = ['arithmetic', 'awk', 'caesar', 'cal', 'calendar', 'comm', 'cron', 'dd', 'diff', 'du', 'expr', 'fetch', 'finger', 'fortune', 'ftp', 'ftpget', 'getconf', 'hangman', 'hd', 'm4', 'mktemp', 'morse', 'nc', 'number', 'paste', 'patch', 'printf', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'uudecode', 'whois', 'xargs', 'yes', 'zinfo', 'zrun'];
 const longFortune = 'At midnight the operator wrote the new kernel to a spare card';
 const binaries = ['286AT.COM', '286BSD.COM', '286ATCF.COM', '286BSDCF.COM',
   '286ATVTCF.COM', '286ATCF-SPLIT.COM', '286BSDCF-SPLIT.COM', '286ATVTCF-SPLIT.COM'];
@@ -151,6 +151,7 @@ async function installWorkstation(image) {
     await command('tput cols', '\r\n80\r\n');
     await command('tput li | cat', '\r\n25\r\n');
     await command('getconf PATH', '\r\n/bin:/sbin:/usr/bin:/usr/sbin\r\n');
+    await command("printf 'define(\\140OS\\047, \\140i286\\047)dnl\\nOS\\n' | m4", '\r\ni286\r\n');
     await command('getconf -a .', '\r\nPATH_MAX: 64\r\nPIPE_BUF: 512\r\n');
     await command('getconf _POSIX_VERSION', '\r\nundefined\r\n');
     await command('getconf PATH_MAX /no-such-path', 'getconf: cannot read /no-such-path');

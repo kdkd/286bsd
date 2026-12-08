@@ -1,0 +1,33 @@
+M4(1)  286BSD General Commands
+
+NAME
+    m4 - expand text macros
+
+SYNOPSIS
+    m4 [file]
+
+DESCRIPTION
+    m4 reads file, or standard input if file is omitted or is a dash.
+    It writes expanded text on standard output.
+
+    Enclose literal text in a backtick and an apostrophe. Quotes
+    nest, and each scan removes one enclosing pair. A line comment
+    starts at # and is passed through without expansion.
+
+    define(name, value) assigns replacement text to a name.
+    ifdef(name, yes, no) selects text based on a user definition.
+    dnl skips input through the next newline. An expanded name or
+    selected branch is scanned again before it is printed.
+
+EXAMPLE
+    define(`SYSTEM', `286BSD')dnl
+    Hello from SYSTEM.
+
+LIMITS
+    This version supports text macros without parameters. Quote
+    names, values, and branches in calls to define and ifdef.
+    Names are at most 31 bytes, a call has up to 3 arguments using
+    120 bytes in total, and definitions use a 320-byte table.
+
+SEE ALSO
+    cc(1), make(1)

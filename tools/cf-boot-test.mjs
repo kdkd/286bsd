@@ -5171,6 +5171,47 @@ async function checkNativePrintfCommand(serial) {
   console.log('Passed: native printf repeats formats, pads signed and unsigned values, handles missing arguments, and writes exact binary escapes.');
 }
 
+async function checkNativeM4(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'template.m4');
+  writeFileSync(source, [
+    "define(`OS', `286BSD')dnl",
+    "define(`greeting', `Welcome to OS')dnl",
+    'greeting',
+    "`greeting'",
+    '# greeting remains inside a comment',
+    "ifdef(`OS', `(i286, shell)', `missing')",
+    "ifdef(`unknown', `missing', `kept')",
+    "define(`OS', `AT')dnl",
+    'greeting',
+    "`inner `OS' stays quoted'",
+    '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'template.m4', source]);
+  writeFileSync(source, "define(`loop', `loop')dnl\nloop\n");
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'loop.m4', source]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    await command('cc -o /spool/m4 /usr/src/ports/extra/m4.c', 'cc: wrote /spool/m4');
+    await command('/spool/m4 /spool/template.m4 > /spool/m4-output', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('cat /spool/template.m4 | /spool/m4 > /spool/m4-pipe', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('/spool/m4 /spool/loop.m4', 'm4: input, expansion or output error');
+    await command('echo $?', '\r\n1\r\n');
+  });
+  const expected = "Welcome to 286BSD\ngreeting\n# greeting remains inside a comment\n" +
+    "(i286, shell)\nkept\nWelcome to AT\ninner `OS' stays quoted\n";
+  for (const name of ['m4-output', 'm4-pipe']) {
+    const output = join(scratch, name);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, name, output]);
+    assert.equal(readFileSync(output, 'utf8'), expected);
+  }
+  writeFileSync(disk, clean);
+  console.log('Passed: native m4 expands text from a file and pipe, preserves nested quotes and comments, and bounds recursive expansion.');
+}
+
 async function checkNativeSplit(serial) {
   const clean = readFileSync(disk);
   const first = Buffer.from('x'.repeat(511) + '\r\nsecond\r\n');
@@ -5688,6 +5729,7 @@ try {
     await checkHexDump(serial);
     await checkCompilerLimits(serial);
     await checkNativePrintfCommand(serial);
+    await checkNativeM4(serial);
     await checkNativeSplit(serial);
     await checkNativeXargs(serial);
     await checkCutFields(serial);

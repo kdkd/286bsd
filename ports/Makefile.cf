@@ -1,9 +1,11 @@
 SRC=/usr/src/ports
+EXTRA=$(SRC)/extra
 KERN=/usr/src/sys/kern
+BIN=/spool/bin
 
-buildworld: /spool/bin/cal /spool/bin/catn textfilters /spool/bin/file2c /spool/bin/fmt /spool/bin/fold /spool/bin/jot scripttools
-textfilters: /spool/bin/colrm /spool/bin/expand
-scripttools: /spool/bin/expr /spool/bin/mktemp /spool/bin/paste /spool/bin/printf /spool/bin/split /spool/bin/tr /spool/bin/xargs
+buildworld: $(BIN)/cal $(BIN)/catn textfilters $(BIN)/file2c $(BIN)/fmt $(BIN)/fold $(BIN)/jot scripttools
+textfilters: $(BIN)/colrm $(BIN)/expand
+scripttools: $(BIN)/expr $(BIN)/m4 $(BIN)/mktemp $(BIN)/paste $(BIN)/printf $(BIN)/split $(BIN)/tr $(BIN)/xargs
 bootsectors: /spool/bootdemo.bin /spool/pmboot.bin
 dosdemo: /spool/pmdemo.com
 cfloader: /spool/cfmbr.bin
@@ -18,15 +20,16 @@ cfloader: /spool/cfmbr.bin
 /spool/bin/cal: $(SRC)/cal.c
 /spool/bin/catn: $(SRC)/catn.c
 /spool/bin/colrm: $(SRC)/colrm.c
-/spool/bin/expand: $(SRC)/extra/expand.c
+/spool/bin/expand: $(EXTRA)/expand.c
 /spool/bin/file2c: $(SRC)/file2c.c
 /spool/bin/fmt: $(SRC)/fmt.c
 /spool/bin/fold: /usr/src/usr.bin/fold/fold.c
 /spool/bin/jot: $(SRC)/jot.c
-/spool/bin/mktemp: $(SRC)/extra/mktemp.c
-/spool/bin/paste: $(SRC)/extra/paste.c
-/spool/bin/printf: $(SRC)/extra/printf.c
-/spool/bin/expr: $(SRC)/extra/expr.c
-/spool/bin/split: $(SRC)/extra/split.c
-/spool/bin/tr: $(SRC)/extra/tr.c
-/spool/bin/xargs: $(SRC)/extra/xargs.c
+/spool/bin/m4: $(EXTRA)/m4.c
+/spool/bin/mktemp: $(EXTRA)/mktemp.c
+/spool/bin/paste: $(EXTRA)/paste.c
+/spool/bin/printf: $(EXTRA)/printf.c
+/spool/bin/expr: $(EXTRA)/expr.c
+/spool/bin/split: $(EXTRA)/split.c
+/spool/bin/tr: $(EXTRA)/tr.c
+/spool/bin/xargs: $(EXTRA)/xargs.c

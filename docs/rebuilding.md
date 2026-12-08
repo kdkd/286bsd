@@ -360,6 +360,11 @@ such as `$(CC)` stay literal in this output. The default machine
 and architecture are both `i286`. `.CURDIR` and `.OBJDIR` report
 make's working directory, including when set with `-C`.
 
+`make -f /usr/src/ports/Makefile.cf /spool/bin/m4` builds the native
+macro processor. It provides the BSD quote syntax, `define`, `ifdef`,
+and `dnl` for parameterless text macros. Run `man m4` for limits and
+an example.
+
 Use `.ifdef NAME`, `.ifndef NAME`, or `.if defined(NAME)` in a native
 Makefile. Use `.if empty(NAME)` to test whether a variable expands to
 an empty string. Both absent and explicitly empty variables pass.
