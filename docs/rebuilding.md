@@ -104,7 +104,9 @@ the ports and fewer reference files. Rename it to `286TREE.NSK` in DOS.
 The secondary IDE source disk carries the complete NASM source and all imports.
 Kernel sources and port Makefiles retain their checkout bytes, including Unix line endings.
 Packed CF source trees can use the complete sectors after the bootstrap
-records. The kernel checks the bootstrap header before reading that area.
+records up to the shell language overlay. The workstation and server
+reserve the same space for that overlay. The kernel checks the bootstrap
+header before reading that area.
 Images with an embedded shell can also use the unused shell template region.
 Disk-loaded shells can use complete sectors after the boot kernel. The
 kernel checks the boot header before reading a source file in that area.

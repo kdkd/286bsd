@@ -78,10 +78,10 @@ cf_shell_magic_end:
 %if shell_overlay_base != shell_image_sectors*512 || shell_overlay_end > USER_BYTES
     %error Invalid shell overlay window
 %endif
-%if shell_language_overlay_lba != CF_SHELL_LANGUAGE_LBA
+%if shell_language_overlay_lba != CF_SHELL_LANGUAGE_LBA || shell_language_overlay_lba+shell_language_overlay_sectors > CF_SHELL_AS_LBA
     %error Invalid shell language extent
 %endif
-%if shell_build_overlay_lba != CF_SHELL_BUILD_LBA || shell_build_overlay_lba < CF_BOOT_LBA+1+CF_BOOT_MAX || shell_build_overlay_lba+shell_build_overlay_sectors > CF_SHELL_AT_CC_LIBRARY_LBA
+%if shell_build_overlay_lba != CF_SHELL_BUILD_LBA || shell_build_overlay_lba < CF_BOOT_LBA+1+CF_BOOT_MAX || shell_build_overlay_lba+shell_build_overlay_sectors > CF_SHELL_CC_LIBRARY_LBA
     %error Invalid make overlay extent
 %endif
 %if shell_assembler_overlay_lba != CF_SHELL_AS_LBA || shell_assembler_overlay_lba+shell_assembler_overlay_sectors > CF_SHELL_AS_END
@@ -95,32 +95,22 @@ cf_shell_magic_end:
     %error The make overlay overlaps console swap
 %endif
 %endif
-%ifdef NO_NIC
-%if shell_language_overlay_lba != CF_SHELL_AT_EXTRA_LBA || shell_language_overlay_lba+shell_language_overlay_sectors > CF_SHELL_AS_LBA
-    %error Invalid AT shell language extent
-%endif
-%if shell_cc_library_overlay_lba != CF_SHELL_AT_CC_LIBRARY_LBA || shell_cc_library_overlay_lba < CF_BOOT_LBA+1+CF_BOOT_MAX || shell_cc_library_overlay_lba+shell_cc_library_overlay_sectors > CF_SHELL_LBA
-    %error Invalid AT compiler library overlay extent
+%if shell_cc_library_overlay_lba != CF_SHELL_CC_LIBRARY_LBA || shell_cc_library_overlay_lba < CF_BOOT_LBA+1+CF_BOOT_MAX || shell_cc_library_overlay_lba+shell_cc_library_overlay_sectors > CF_SHELL_LBA
+    %error Invalid compiler library overlay extent
 %endif
 %ifdef CF_VT_SWAP
 %if shell_cc_library_overlay_lba < CF_VT_SWAP_LBA+(TTY_COUNT-1)*CF_VT_SWAP_SECTORS
-    %error The AT compiler library overlay overlaps console swap
+    %error The compiler library overlay overlaps console swap
 %endif
 %endif
-%else
-%if shell_language_overlay_lba < CF_BOOT_LBA+1+CF_BOOT_MAX || shell_language_overlay_lba+shell_language_overlay_sectors > CF_SHELL_LBA
-    %error Invalid server shell language extent
-%endif
-%if shell_editor_overlay_lba != CF_SHELL_NET_EDIT_LBA || shell_editor_overlay_lba < CF_BOOT_LBA+1+CF_BOOT_MAX || shell_editor_overlay_lba+shell_editor_overlay_sectors > CF_SHELL_LANGUAGE_LBA
+%ifndef NO_NIC
+%if shell_editor_overlay_lba != CF_SHELL_NET_EDIT_LBA || shell_editor_overlay_lba < CF_BOOT_LBA+1+CF_BOOT_MAX || shell_editor_overlay_lba+shell_editor_overlay_sectors > CF_SHELL_EXTRA_LBA
     %error Invalid server editor overlay extent
 %endif
 %ifdef CF_VT_SWAP
 %if shell_editor_overlay_lba < CF_VT_SWAP_LBA+(TTY_COUNT-1)*CF_VT_SWAP_SECTORS
     %error The server editor overlay overlaps console swap
 %endif
-%endif
-%if shell_cc_library_overlay_lba != shell_language_overlay_lba+shell_language_overlay_sectors || shell_cc_library_overlay_lba+shell_cc_library_overlay_sectors > CF_SHELL_BUILD_LBA
-    %error Invalid compiler library overlay extent
 %endif
 %endif
 
