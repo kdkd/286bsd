@@ -1,0 +1,31 @@
+AWK(1)                      286BSD Commands                      AWK(1)
+
+NAME
+     awk - select text records and print their fields
+
+SYNOPSIS
+     awk [-F separator] program [file ...]
+
+DESCRIPTION
+     This 286BSD awk accepts one rule such as '{print $1, $3}' or
+     '/root/ {print NR, $1, NF}'. A pattern enclosed in slashes
+     matches a literal substring. With a pattern alone, awk prints
+     each matching line. An omitted pattern selects every line.
+
+     $0 is the whole line. $1 through $512 select fields. NF counts the
+     fields and NR counts input lines across files. An absent field
+     prints as an empty value. Print accepts up to eight operands
+     and separates them with spaces.
+
+     Spaces and tabs separate fields by default. Use -F with one
+     separator byte, such as -F:, to preserve empty fields between
+     adjacent separators. Standard input is used when there is no
+     file operand or when the file operand is -.
+
+     Input records may contain up to 510 text bytes before the line ending.
+
+EXIT STATUS
+     0 indicates success, 1 an input or output failure, and 2 invalid syntax.
+
+SEE ALSO
+     cut(1), grep(1)

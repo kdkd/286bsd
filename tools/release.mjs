@@ -10,8 +10,8 @@ import { makeZStory, storySignal } from './z-story.mjs';
 const make = process.env.MAKE || 'make';
 const qemu = process.env.QEMU || 'qemu-system-i386';
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['arithmetic', 'caesar', 'comm', 'diff', 'du', 'fortune', 'getconf', 'hd', 'morse', 'number', 'paste', 'patch', 'pax', 'stat', 'tar', 'tput', 'unexpand', 'untar', 'uudecode', 'yes', 'zinfo', 'zrun'];
-const serverPorts = ['arithmetic', 'caesar', 'cron', 'dd', 'diff', 'du', 'expr', 'fetch', 'finger', 'fortune', 'ftp', 'ftpget', 'getconf', 'hd', 'mktemp', 'morse', 'nc', 'number', 'paste', 'patch', 'printf', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'unexpand', 'uudecode', 'xargs', 'yes', 'zinfo', 'zrun'];
+const extraPorts = ['arithmetic', 'awk', 'caesar', 'comm', 'diff', 'du', 'fortune', 'getconf', 'hd', 'morse', 'number', 'paste', 'patch', 'pax', 'stat', 'tar', 'tput', 'unexpand', 'untar', 'uudecode', 'yes', 'zinfo', 'zrun'];
+const serverPorts = ['arithmetic', 'awk', 'caesar', 'cron', 'dd', 'diff', 'du', 'expr', 'fetch', 'finger', 'fortune', 'ftp', 'ftpget', 'getconf', 'hd', 'mktemp', 'morse', 'nc', 'number', 'paste', 'patch', 'printf', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'unexpand', 'uudecode', 'xargs', 'yes', 'zinfo', 'zrun'];
 const longFortune = 'At midnight the operator wrote the new kernel to a spare card';
 const binaries = ['286AT.COM', '286BSD.COM', '286ATCF.COM', '286BSDCF.COM',
   '286ATVTCF.COM', '286ATCF-SPLIT.COM', '286BSDCF-SPLIT.COM', '286ATVTCF-SPLIT.COM'];
@@ -104,6 +104,10 @@ async function installWorkstation(image) {
   await bootImage(image, async (command) => {
     for (const name of [...ports, ...extraPorts]) await command('which ' + name, '\r\n/spool/bin/' + name + '\r\n');
     await command('arithmetic -r 0', 'usage: arithmetic');
+    await command("printf 'one:two\\n:x:\\nlast:z' | awk -F : '{print NR, $1, $2, NF}'",
+      '\r\n1 one two 2\r\n2  x 3\r\n3 last z 2\r\n');
+    await command("awk '/.*/'", 'awk: use a literal pattern');
+    await command('echo $?', '\r\n2\r\n');
     await command("echo 'Az 286!' | caesar 13", '\r\nNm 286!\r\n');
     const passage = 'The quick brown fox jumps over the lazy dog. We were waiting for the train and watched the evening light fade.';
     await command("echo '" + passage + "' | caesar 7 | caesar", '\r\n' + passage + '\r\n');
@@ -198,6 +202,7 @@ try {
   await bootImage('cf-server.img', async (command) => {
     for (const name of serverPorts) await command('which ' + name, '\r\n/spool/bin/' + name + '\r\n');
     await command('getconf OPEN_MAX', '\r\n7\r\n');
+    await command("awk -F: '/root/ {print $1, NF}' /etc/passwd", '\r\nroot 7\r\n');
     await command('getconf PATH_MAX /spool', '\r\n64\r\n');
     const rotated = Buffer.from('Nm\r\n'.repeat(385)).subarray(0, 1537);
     const rotatedChecksum = createHash('md5').update(rotated).digest('hex');

@@ -1,4 +1,4 @@
-# 286BSD 3.69
+# 286BSD 3.70
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -306,6 +306,8 @@ Run `/spool/bin/tput cols` or `/spool/bin/tput lines` to get the live
 terminal size in a script. `man tput` lists the supported terminal controls.
 Use `getconf PATH`, `getconf PATH_MAX .`, or `getconf -a .` in build
 scripts to query the default command path and the native ABI limits.
+The native `awk` supports a literal pattern and a field-printing rule.
+Try `awk -F: '{print NR, $1, NF}' /etc/passwd` from the CF shell.
 Use `od -An -tx1 FILE` for a hexadecimal byte dump or `od -An -tu1`
 for decimal bytes from a pipe. Both formats omit address columns.
 `wall MESSAGE` broadcasts up to 72 characters to
