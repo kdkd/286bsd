@@ -1,23 +1,31 @@
 ; The raw spool symbol table starts after the first output sector. Move
-; a small table aside when possible, or stage output one sector at a time.
+; it behind the output if both fit, or stage output one sector at a time.
 asm_raw_prepare:
     mov ax, [U(asm_cursor)]
     dec ax
     mov [U(asm_output_last)], ax
     cmp ax, 512
     jb .ready
-    cmp ax, ASM_RAW_BYTES
-    jae .stage
     mov si, U(asm_raw_symbols)
     mov cx, [U(asm_symbol_end)]
     sub cx, si
-    cmp cx, ASM_SYMBOL_SPACE
+    inc ax
+    add ax, cx
+    cmp ax, ASM_RAW_BYTES
     ja .stage
-    mov di, U(asm_symbols)
-    mov [U(asm_symbol_table)], di
-    mov word [U(asm_symbol_limit)], U(asm_symbols)+ASM_SYMBOL_SPACE
+    add ax, U(asm_program_output)
+    mov [U(asm_symbol_end)], ax
+    mov [U(asm_symbol_limit)], ax
+    mov di, ax
+    sub ax, cx
+    mov [U(asm_symbol_table)], ax
+    ; The destination may overlap the original table at its higher end.
+    add si, cx
+    dec si
+    dec di
+    std
     rep movsb
-    mov [U(asm_symbol_end)], di
+    cld
     jmp .ready
 .stage:
     call asm_raw_target

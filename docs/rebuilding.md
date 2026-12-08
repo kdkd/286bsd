@@ -156,9 +156,8 @@ as -o /spool/asmhello /usr/src/ports/hello.s
 
 Use `as -b -o FILE SOURCE` to write up to 32,767 bytes of raw machine code
 to a spool file. Raw spool builds use a 4,608-byte symbol table.
-Output above 5,120 bytes uses a spare spool extent until assembly
-succeeds. The assembler also uses that extent when output exceeds
-512 bytes and the symbol table exceeds 1,512 bytes. A failed assembly
+If output and symbols together exceed 5,120 bytes, the assembler
+uses a spare spool extent until assembly succeeds. A failed assembly
 preserves any existing destination. `times N dd VALUE` repeats a data value.
 Use `db`, `dw`, `dd`, or `dq` for the width. The count accepts 16-bit arithmetic,
 numeric definitions, and constants already defined with `equ`.
@@ -249,7 +248,7 @@ without enclosing parentheses. In those expressions, `$` denotes the
 address at the start of the line and `$$` denotes the origin.
 Expansion rescans its replacement, keeps quoted text literal,
 and rejects recursion and expanded lines that exceed the line buffer.
-Up to twelve text definitions of 47 characters each can be active.
+Up to sixteen text definitions of 47 characters each can be active.
 They share the name table with numeric definitions, which work in
 data and immediate operands. Use `%strlen NAME "TEXT"` to store the
 length of a quoted string or a definition that expands to one. A
@@ -257,7 +256,7 @@ multiline macro can store the result in a `%%` local name.
 `%ifdef NAME` and `%ifndef NAME` select source, with optional
 `%elifdef NAME`, `%elifndef NAME`, or `%else` branches and a closing
 `%endif`. Definitions and conditions are shared with included source.
-The assembler supports 32 definitions and sixteen levels of nesting.
+The assembler supports 40 definitions and sixteen levels of nesting.
 
 Pass `-DNAME` to define a flag or `-DNAME=NUMBER` to supply a value from
 the build recipe. Up to fifteen definitions can come from the command line.

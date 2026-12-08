@@ -1260,11 +1260,7 @@ script_body equ src_record+SRC_RECORD
 make_manifest_buffer equ script_body+(FILE_CAPACITY+1)
 line equ make_manifest_buffer+(MAKE_MANIFEST_MAX+1)
 cc_source equ line+(LINE_MAX+1)
-%ifdef CF_COMMAND_OVERLAYS
-; A disk stream uses the first 512 bytes of the root read buffer.
-; The assembler's symbol table can share the idle compiler library space.
-asm_symbols equ root_buffer_a+512
-%else
+%ifndef CF_COMMAND_OVERLAYS
 asm_symbols equ cc_source+FILE_CAPACITY+1
 %endif
 tftp_request_area equ cc_source+FILE_CAPACITY+1

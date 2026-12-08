@@ -4565,6 +4565,7 @@ async function checkRawAssemblerSymbols(serial) {
   const variants = [
     ['symbols-native', [...prefix, ...labels.slice(0, 270), ...suffix(269)]],
     ['symbols-small', [...prefix, ...labels.slice(0, 320), ...suffix(319)]],
+    ['symbols-buffered', [...prefix, ...labels, ...suffix(589)]],
     ['symbols-stage', [...prefix, ...labels, 'times ' + count + ' db 0x91', 'times 768 db 0x91', ...suffix(589)]],
   ];
   const references = new Map();
@@ -4580,7 +4581,7 @@ async function checkRawAssemblerSymbols(serial) {
       'ret',
     ]],
     ['symbols-name-limit', ['f'.repeat(32) + ':', 'ret']],
-    ['symbols-undefined', [...variants[2][1], 'dw unknown']],
+    ['symbols-undefined', [...variants.at(-1)[1], 'dw unknown']],
   ]) {
     writeFileSync(source, lines.join('\n') + '\n');
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name + '.s', source]);
@@ -4845,7 +4846,7 @@ async function checkAssemblerConditionals(serial) {
     ['pp-bad-elif.s', '%ifdef SKIP\n%else\nret\n%elifdef SKIP\n%endif\n'],
     ['pp-bad-name.s', '%define 9oops 1\nret\n'],
     ['pp-over-nest.s', '%ifndef SKIP\n'.repeat(17) + 'ret\n' + '%endif\n'.repeat(17)],
-    ['pp-over-def.s', Array.from({ length: 33 }, (_, i) => '%define FLAG' + i + '\n').join('') + 'ret\n'],
+    ['pp-over-def.s', Array.from({ length: 41 }, (_, i) => '%define FLAG' + i + '\n').join('') + 'ret\n'],
     ['pp-reset.s', '%ifdef DEBUG\ninvalid instruction\n%endif\nmov ax, 7\nret\n'],
   ]);
   for (const [name, content] of sources) {
@@ -4933,10 +4934,50 @@ async function checkAssemblerDefinitions(serial) {
   console.log('Passed: assembler -U removes definitions in command order, and active %error preserves an existing output.');
 }
 
+async function checkAssemblerDefinitionCapacity(serial) {
+  const clean = readFileSync(disk);
+  const numbers = Array.from({ length: 24 }, (_, index) => `%define N${index} ${index + 7}`);
+  const strings = Array.from({ length: 16 }, (_, index) => `%define T${index} "word${index}"`);
+  const entries = numbers.concat(strings);
+  const sources = [
+    ['definitions.s', [...entries, '%include "def-data.inc"', 'dw N0, N23', 'db T0, T15']],
+    ['def-data.inc', ['dw N6, N19', 'db T7']],
+    ['definition-full.s', [...entries, '%define TOO_MANY 1', 'ret']],
+    ['text-full.s', [...strings, '%define TOO_MANY "extra"', 'ret']],
+  ];
+  for (const [name, lines] of sources) {
+    const path = join(scratch, name);
+    writeFileSync(path, lines.join('\n') + '\n');
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
+  }
+  const expected = join(scratch, 'definitions.bin');
+  execFileSync('nasm', ['-I', scratch + '/', '-f', 'bin', '-o', expected, join(scratch, 'definitions.s')]);
+  try {
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('cd /spool', prompt);
+      await command('write keep-cc.c int main(void){return 38;}', prompt);
+      await command('cc keep-cc.c', 'bytes of 80286 code');
+      await command('as -b -o definitions.bin definitions.s', 'as: wrote definitions.bin');
+      for (const name of ['definition-full.s', 'text-full.s']) {
+        await command('as -b -o definitions.bin ' + name, 'invalid instruction');
+        await command('echo $?', '\r\n1\r\n');
+      }
+      const output = await command('uuencode definitions.bin DEFS', '\r\nend\r\n');
+      assert.deepEqual(decodeUu(output, 'DEFS'), readFileSync(expected));
+      await command('./a.out', prompt);
+      await command('echo $?', '\r\n38\r\n');
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: 40 assembler definitions, including 16 text definitions, survive source refills and include reads.');
+}
+
 async function checkAssemblerAssignments(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'assign.s');
-  const definitions = Array.from({ length: 32 }, (_, i) => '%assign F' + i + ' ' + (i + 1));
+  const definitions = Array.from({ length: 40 }, (_, i) => '%assign F' + i + ' ' + (i + 1));
   const sources = [
     ['assign.s', [
       '%ifdef TOTAL', 'unexpected macro carried between passes', '%endif',
@@ -4978,12 +5019,12 @@ async function checkAssemblerAssignments(serial) {
     assert.deepEqual(decodeUu(image, 'TOTALS').subarray(8), readFileSync(expected));
   });
   writeFileSync(disk, clean);
-  console.log('Passed: assembler %assign and %undef update constants across includes and reuse the full 32-name table.');
+  console.log('Passed: assembler %assign and %undef update constants across includes and reuse the full 40-name table.');
 }
 
 async function checkAssemblerExpressionMacros(serial) {
   const clean = readFileSync(disk);
-  const definitions = Array.from({ length: 12 }, (_, i) => `%define E${i} (BASE + ${i})`);
+  const definitions = Array.from({ length: 16 }, (_, i) => `%define E${i} (BASE + ${i})`);
   const sources = [
     ['macro-expr.s', [
       ...definitions, '%define BASE 11', '%assign FIRST E0',
@@ -6513,6 +6554,7 @@ try {
     await checkAssemblerSourceIncludes(serial);
     await checkAssemblerConditionals(serial);
     await checkAssemblerDefinitions(serial);
+    await checkAssemblerDefinitionCapacity(serial);
     await checkAssemblerAssignments(serial);
     await checkAssemblerExpressionMacros(serial);
     await checkAssemblerAliases(serial);
