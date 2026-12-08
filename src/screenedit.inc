@@ -259,19 +259,29 @@ edit_save_commit:
     mov bx, cx
     mov si, U(ed_chunk)
     mov byte [si+bx], 0
-    call spool_target_path
+    call edit_write_copy
     jc edit_write.failed
-    mov bx, [U(ed_size)]
-    mov cx, SPOOL_CREATE
-    mov si, U(ed_buffer)
-    call spool_write_buffer
-    jnz edit_write.failed
     mov si, U(path_buf)
     mov di, U(ed_path)
     call copy_string
     mov word [U(edit_limit)], ED_BUFFER_CAPACITY
     mov byte [U(ed_dirty)], 0
     jmp edit_write.saved
+
+; Write the buffer to a new spool pathname without changing the editor.
+edit_write_copy:
+    call spool_target_path
+    jc .failed
+    mov bx, [U(ed_size)]
+    mov cx, SPOOL_CREATE
+    mov si, U(ed_buffer)
+    call spool_write_buffer
+    jnz .failed
+    clc
+    ret
+.failed:
+    stc
+    ret
 
 edit_find_prompt:
     mov ax, U(edit_find_label)

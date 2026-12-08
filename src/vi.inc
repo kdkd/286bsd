@@ -483,17 +483,15 @@ vi_command_run:
     test cx, cx
     jz edit_refresh
     mov ax, [U(ed_chunk)]
+    cmp al, 'w'
+    je .write
     cmp cx, 2
     jne .single
     cmp ax, 'q!'
     je edit_quit.done
-    cmp ax, 'wq'
-    je .save_quit
 .single:
     cmp cx, 1
     jne .number
-    cmp al, 'w'
-    je edit_write
     cmp al, 'q'
     je .quit
     cmp al, 'x'
@@ -504,6 +502,34 @@ vi_command_run:
     call editor_save
     jc edit_write.failed
     jmp edit_quit.done
+.write:
+    mov bx, cx
+    mov si, U(ed_chunk)
+    mov byte [si+bx], 0
+    inc si
+    xor dx, dx
+    cmp byte [si], 'q'
+    jne .target
+    inc dx
+    inc si
+.target:
+    cmp byte [si], ' '
+    ja .number
+    call skip_spaces
+    cmp byte [si], 0
+    jne .copy
+    test dx, dx
+    jnz .save_quit
+    jmp edit_write
+.copy:
+    push dx
+    call edit_write_copy
+    pop dx
+    jc edit_write.failed
+    test dx, dx
+    jnz edit_quit.done
+    mov ax, U(vi_copy_saved)
+    jmp edit_write.status
 .quit:
     cmp byte [U(ed_dirty)], 0
     je edit_quit.done
@@ -529,6 +555,7 @@ vi_search_label db "/",0
 vi_search_reverse_label db "?",0
 vi_unsaved db "Unsaved changes  :wq Save  :q! Discard",0
 vi_bad_command db "Unknown command",0
+vi_copy_saved db "Wrote copy",0
 vi_yanked db "Line yanked",0
 vi_yank_failed db "Cannot yank this line",0
 vi_nothing_yanked db "No yanked line",0

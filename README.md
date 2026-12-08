@@ -1,4 +1,4 @@
-# 286BSD 3.87
+# 286BSD 3.88
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -448,7 +448,9 @@ On disk-loaded shells, `vi FILE` opens the same buffer in normal mode.
 Use `i` or `a` to insert text and Escape to return to normal mode.
 Use `yy` to copy a line, `dd` to cut it, and `p` or `P` to put it
 below or above the cursor. Press `u` to undo. Use `:wq` to save and quit or `:q!` to discard
-changes. `man 1 vi` lists the supported motion and editing commands.
+changes. Use `:w /spool/copy` to write a copy and keep editing. `:wq`
+with a new pathname writes the copy and quits. `man 1 vi` lists the
+supported motion and editing commands.
 On the local color VGA console, `viewbmp FILE` displays uncompressed
 8-bit indexed BMP images up to 320 by 200 pixels. It reads the image from
 CF or FAT16 a row at a time. Press a key to restore the text display.

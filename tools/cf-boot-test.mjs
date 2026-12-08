@@ -1969,9 +1969,22 @@ async function checkViYank(serial) {
     await expect(prompt);
     const restored = await command('uuencode /spool/yank-large LARGE', '\r\nend\r\n');
     assert.deepEqual(decodeUu(restored, 'LARGE'), large);
+    await command('vi /spool/yank-crlf', 'Normal  i Insert', false);
+    guest.stdin.write('rF:w /spool/edit copy\r');
+    await expect('Wrote copy', false);
+    guest.stdin.write(':q\r');
+    await expect('Unsaved changes', false);
+    guest.stdin.write(':wq /spool/edit copy\r');
+    await expect('Cannot save file', false);
+    guest.stdin.write('rZ:wq /spool/exit copy\r');
+    await expect(prompt);
+    await command('cat /spool/edit copy', '\r\nFirst\r\nfirst\r\nthird\r\nsecond\r\n');
+    await command('cat /spool/exit copy', '\r\nZirst\r\nfirst\r\nthird\r\nsecond\r\n');
+    await command('cat /spool/yank-crlf', '\r\nfirst\r\nfirst\r\nthird\r\nsecond\r\n');
   });
   writeFileSync(disk, clean);
   console.log('Passed: vi yanks and puts lines, puts deleted text, and preserves undo after a full-buffer failure.');
+  console.log('Passed: vi writes named copies, keeps the original buffer dirty, and quits only after a successful write.');
 }
 
 async function checkCompactArgs(serial) {
