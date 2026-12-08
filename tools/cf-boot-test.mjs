@@ -1174,6 +1174,17 @@ async function checkLsOptions(command) {
   assert.ok(!classified.includes('\r\n.\r\n') && !classified.includes('\r\n..\r\n'), classified);
   await command('ls -dF -- ' + dir, '\r\n' + dir + '/\r\n');
   await command('ls -C ' + dir, '\r\n.hidden  alpha    middle   zeta\r\n');
+  await command('ls -d1Fp /etc /bin/ls', '\r\n/bin/ls\r\n/etc/\r\n');
+  await command('ls -d1pF /etc /bin/ls', '\r\n/bin/ls*\r\n/etc/\r\n');
+  const columns = dir + '/columns';
+  const names = ['a', 'b', 'c', 'd', 'e'].map(letter => letter.repeat(27));
+  const [a, b, c, d, e] = names;
+  await command('mkdir ' + columns, prompt);
+  for (const name of names) await command('touch ' + columns + '/' + name, prompt);
+  await command('ls -x ' + columns, `\r\n${a}  ${b}\r\n${c}  ${d}\r\n${e}\r\n`);
+  await command('ls -xC ' + columns, `\r\n${a}  ${d}\r\n${b}  ${e}\r\n${c}\r\n`);
+  for (const name of names) await command('rm ' + columns + '/' + name, prompt);
+  await command('rmdir ' + columns, prompt);
   await command('touch "' + dir + '/space name"', prompt);
   await command('mkdir "' + dir + '/dir B"', prompt);
   await command('write "' + dir + '/dir B/gamma"  leading text', prompt);

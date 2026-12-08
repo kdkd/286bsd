@@ -11,6 +11,8 @@
 %define LS_RECURSIVE 4
 %define LS_HUMAN_SIZE 8
 %define LS_DEPTH_LIMIT 16
+%define LS_DIR_SUFFIX 32
+%define LS_ACROSS 64
 %define LSE_LOW 2
 %define LSE_HIGH 4
 %define LSE_KIND 6
@@ -71,7 +73,14 @@ cmd_ls:
     jmp .flag
 .classify:
     cmp al, 'F'
+    jne .dir_suffix
+    and byte [U(ls_extended_flags)], ~LS_DIR_SUFFIX
+    jmp .mark
+.dir_suffix:
+    cmp al, 'p'
     jne .long
+    or byte [U(ls_extended_flags)], LS_DIR_SUFFIX
+.mark:
     or byte [U(ls_flags)], LS_MARK
     jmp .flag
 .long:
@@ -82,7 +91,14 @@ cmd_ls:
     jmp .flag
 .columns:
     cmp al, 'C'
+    jne .across
+    and byte [U(ls_extended_flags)], ~LS_ACROSS
+    jmp .enable_columns
+.across:
+    cmp al, 'x'
     jne .one
+    or byte [U(ls_extended_flags)], LS_ACROSS
+.enable_columns:
     and byte [U(ls_flags)], ~LS_LONG
     or byte [U(ls_flags)], LS_COLUMNS
     jmp .flag
@@ -612,6 +628,8 @@ ls_emit:
     div word [U(ls_width)]
     cmp ax, 2
     jb .single
+    test byte [U(ls_extended_flags)], LS_ACROSS
+    jnz .across
     mov bx, ax
     mov ax, [U(ls_count)]
     add ax, bx
@@ -645,6 +663,34 @@ ls_emit:
     pop dx
     dec dx
     jnz .row
+    jmp ok
+.across:
+    mov [U(ls_rows)], ax
+    mov bx, [U(ls_head)]
+.across_row:
+    mov cx, [U(ls_rows)]
+.across_item:
+    push cx
+    call ls_record
+    pop cx
+    mov si, [bx]
+    test si, si
+    jz .across_end
+    dec cx
+    jz .across_next
+    push cx
+    push si
+    call ls_padding
+    pop bx
+    pop cx
+    jmp .across_item
+.across_next:
+    push si
+    say newline
+    pop bx
+    jmp .across_row
+.across_end:
+    say newline
     jmp ok
 .single:
     mov bx, [U(ls_head)]
@@ -828,6 +874,8 @@ ls_suffix:
     jz .done
     cmp dx, FS_DIR
     je .slash
+    test byte [U(ls_extended_flags)], LS_DIR_SUFFIX
+    jnz .done
     cmp dx, FS_COMMAND
     je .star
     cmp dx, FS_EXECUTABLE
@@ -915,7 +963,7 @@ ls_width dw 0
 ls_rows dw 0
 ls_dots db "..",0
 ls_size_units db "KMG"
-ls_usage db "usage: ls [-1ACFRSTadfhlrt] [PATH ...]",13,10,0
+ls_usage db "usage: ls [-1ACFRSTadfhlprtx] [PATH ...]",13,10,0
 ls_heading db ":",13,10,0
 ls_error_prefix db "ls: ",0
 ls_error_message db ": No such file or directory",13,10,0
