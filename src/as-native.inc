@@ -992,6 +992,7 @@ asm_native_stack:
 .memory:
     call asm_native_memory
     jc asm_invalid
+asm_emit_group_operand:
     call asm_end_line
     jc asm_invalid
     push ax
@@ -1341,6 +1342,14 @@ asm_native_loop:
     mov dl, 0xe2
     jmp asm_native_branch
 
+asm_native_loope:
+    mov dl, 0xe1
+    jmp asm_native_branch
+
+asm_native_loopne:
+    mov dl, 0xe0
+    jmp asm_native_branch
+
 asm_native_jcxz:
     mov dl, 0xe3
     jmp asm_native_branch
@@ -1349,16 +1358,55 @@ asm_native_jmp:
     call skip_spaces
     mov bx, U(native_short)
     call asm_prefix
-    jc .direct
+    jc .long
     mov dl, 0xeb
     jmp asm_native_branch
+.long:
+    mov bp, 0x20ff             ; FF /4, near indirect jump.
+    jmp asm_native_transfer
+asm_native_call:
+    mov bp, 0x10ff             ; FF /2, near indirect call.
+asm_native_transfer:
+    call skip_spaces
+    mov bx, U(native_far)
+    call asm_prefix
+    jc .near
+    or bp, 0x0800              ; Far indirect uses FF /5 or /3.
+    jmp .sized_memory
+.near:
+    mov bx, U(native_near)
+    call asm_prefix
+    call skip_spaces
+    mov bx, U(native_word_size)
+    call asm_prefix
+    jnc .memory
+    cmp byte [si], '['
+    je .memory
+    call asm_native_register
+    jc .direct
+    cmp ah, 1
+    jne asm_invalid
+    mov dl, al
+    or dl, 0xc0
+    jmp asm_emit_group_operand
+.sized_memory:
+    call skip_spaces
+    mov bx, U(native_word_size)
+    call asm_prefix
+.memory:
+    call skip_spaces
+    cmp byte [si], '['
+    jne asm_invalid
+    call asm_native_memory
+    jc asm_invalid
+    jmp asm_emit_group_operand
 .direct:
     push si
     call asm_native_value
-    jc .near
+    jc .relative
     call skip_spaces
     cmp byte [si], ':'
-    jne .near
+    jne .relative
     add sp, 2
     inc si
     push ax
@@ -1368,7 +1416,11 @@ asm_native_jmp:
     call asm_end_line
     jc asm_invalid
     push ax
+    mov al, 0x9a
+    test bp, 0x2000
+    jz .emit_far
     mov al, 0xea
+.emit_far:
     call asm_byte
     pop ax
     jc asm_invalid
@@ -1376,12 +1428,12 @@ asm_native_jmp:
     jc asm_invalid
     mov ax, dx
     jmp asm_word
-.near:
+.relative:
     pop si
-    mov dl, 0xe9
-    jmp asm_native_branch
-asm_native_call:
     mov dl, 0xe8
+    test bp, 0x2000
+    jz asm_native_branch
+    inc dl
     jmp asm_native_branch
 
 ; The main table gives opcodes 70h through 7Fh in order. Four common
@@ -1872,6 +1924,8 @@ asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_na
                     dw U(native_sub), U(asm_native_sub), U(native_xor), U(asm_native_xor)
                     dw U(native_cmp), U(asm_native_cmp), U(native_int), U(asm_native_interrupt)
                     dw U(native_loop), U(asm_native_loop), U(native_org), U(asm_native_org)
+                    dw U(native_loope), U(asm_native_loope), U(native_loopz), U(asm_native_loope)
+                    dw U(native_loopne), U(asm_native_loopne), U(native_loopnz), U(asm_native_loopne)
                     dw U(pattern_jmp), U(asm_native_jmp), U(pattern_call), U(asm_native_call)
                     dw U(native_jcxz), U(asm_native_jcxz)
                     dw U(native_times), U(asm_native_times)
@@ -1913,6 +1967,10 @@ native_xor db "xor ",0
 native_cmp db "cmp ",0
 native_int db "int ",0
 native_loop db "loop ",0
+native_loope db "loope ",0
+native_loopz db "loopz ",0
+native_loopne db "loopne ",0
+native_loopnz db "loopnz ",0
 native_org db "org ",0
 native_times db "times ",0
 native_resb db "resb ",0
@@ -1948,6 +2006,8 @@ native_cpu db "cpu ",0
 native_include db "%include",0
 native_jcxz db "jcxz ",0
 native_short db "short ",0
+native_near db "near ",0
+native_far db "far ",0
 native_not db "not ",0
 native_neg db "neg ",0
 native_mul db "mul ",0

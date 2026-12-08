@@ -3014,6 +3014,8 @@ async function checkRawAssembler(serial) {
     'lds ax, [es:0x1234]', 'les di, [bp]', 'bound dx, [bx+si-129]',
     'enter 0x1234, 31', 'enter 0, 0', 'leave', 'ret 0x1234', 'retf 4', 'retf',
     'daa', 'das', 'aaa', 'aas', 'xlat', 'xlatb', 'int3', 'into',
+    'call bx', 'jmp si', 'call [es:bp-2]', 'jmp word [0x1234]',
+    'call far [bp]', 'jmp far [cs:forward]', 'call 0x1234:0x4321', 'jmp 0x2345:0x5432',
     'mov ax, [es:0x3456]', 'mov [cs:0x3456], ax', 'mov cx, [ss : bp-2]',
     'xor [ds:bx+di], bl', 'test word [es:si], 0x100',
     'lmsw [ds:bp+128]', 'imul dx, [ss:bp+2], byte -4', 'str [cs:0x4567]',
@@ -3030,6 +3032,8 @@ async function checkRawAssembler(serial) {
       'jp', 'jnp', 'jl', 'jge', 'jle', 'jg', 'jc', 'jnc', 'je', 'jne', 'jcxz']
       .map((instruction, index) => instruction + (index % 2 ? ' backward' : ' forward')),
     'jmp short forward', 'jmp short backward', 'forward:', 'ret', '',
+    'up: jmp near down', 'call near up', 'loope down', 'loopz up',
+    'loopne down', 'loopnz up', 'down: ret', '',
   ].join('\n'));
   execFileSync('nasm', ['-f', 'bin', '-o', expected, source]);
   const dataReference = readFileSync(expected);
@@ -3046,11 +3050,8 @@ async function checkRawAssembler(serial) {
     'mov byte [si], 256', 'add byte [si], -129', 'cmp word [bp], al', 'xchg byte [si], 3',
     'inc cs', 'dec [bp]',
     'lds al, [bp]', 'les ax, bx', 'bound ax, ax', 'enter 2, 256', 'retf ax',
+    'call bx trailing', 'jmp al', 'call far ax', 'jmp word target\ntarget: ret',
     'jmp short distant\ntimes 128 db 0\ndistant:'];
-  for (const [index, instruction] of badOpcodes.entries()) {
-    writeFileSync(source, instruction + '\nret\n');
-    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-opcode-' + index + '.s', source]);
-  }
   const payload = join(scratch, 'raw-payload.bin');
   writeFileSync(payload, Buffer.from(Array.from({ length: 4097 }, (_, index) => (index * 109) & 255)));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'raw-payload.bin', payload]);
@@ -3101,8 +3102,11 @@ async function checkRawAssembler(serial) {
       const path = '/spool/' + name + '.bin';
       await command('as -b -o ' + path + ' /spool/bad-pad.s', 'invalid instruction');
       await command('as -b -o ' + path + ' /spool/bad-seg.s', 'invalid instruction');
-      for (const index of badOpcodes.keys()) {
-        await command('as -b -o ' + path + ' /spool/bad-opcode-' + index + '.s', 'invalid instruction');
+      for (const instruction of badOpcodes) {
+        for (const [index, line] of instruction.split('\n').entries()) {
+          await command((index ? 'append' : 'write') + ' /root/bad-opcode.s ' + line, prompt);
+        }
+        await command('as -b -o ' + path + ' /root/bad-opcode.s', 'invalid instruction');
       }
       const raw = await command('uuencode ' + path + ' BOOT.BIN', '\r\nend\r\n');
       assembled.push(decodeUu(raw, 'BOOT.BIN'));

@@ -172,7 +172,10 @@ memory operands. Use `sldt`, `str`, `lldt`, `ltr`, `smsw`, `lmsw`,
 `verr`, and `verw` with a word register or memory operand.
 `lar` and `lsl` take a word register destination and a word register or
 memory source. The assembler also accepts register moves to and from
-segment registers and far jumps with a segment and offset.
+segment registers. Use `call` and `jmp` with a word register or a
+bracketed pointer for near indirect transfers. For a far transfer, use
+`call far [si]` or `jmp far [si]` to read an offset and segment from
+memory, or supply both words directly as in `jmp 0x1234:0x5678`.
 Use `not`, `neg`, `mul`, `imul`, `div`, and `idiv` with a single byte or
 word register or a sized memory operand such as `mul word [bp - 2]`.
 The same operand sizes apply to `inc` and `dec`.
@@ -197,8 +200,9 @@ It emits a word immediate by default or a signed byte immediate with
 `push byte`. Use `xchg` with two same-size registers or a register and
 a memory operand. [NASM instruction reference](https://www.nasm.us/doc/nasmaf.html)
 Use `bits 16` and `cpu 286` to declare the instruction mode. Conditional
-jumps, `loop`, `jcxz`, and `jmp short LABEL` require a target from
-128 bytes before to 127 bytes after the next instruction.
+jumps, `loop`, `loope` (`loopz`), `loopne` (`loopnz`), `jcxz`, and
+`jmp short LABEL` require a target from 128 bytes before to 127 bytes
+after the next instruction.
 Use `incbin "FILE"` to insert bytes from a disk or RAM file and
 `%include "FILE"` to assemble source from a separate file. Both search
 the current directory first. Pass up to four `-I DIR` or `-IDIR` options
