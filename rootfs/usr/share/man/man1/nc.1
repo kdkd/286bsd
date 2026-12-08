@@ -4,12 +4,14 @@ NAME
      nc - exchange bytes over TCP
 
 SYNOPSIS
-     nc address port
-     nc -l port
+     nc host port
+     nc -l [address] port
 
 DESCRIPTION
-     With an IPv4 address and port, nc connects to a peer. With -l,
-     it listens on all local addresses and accepts one connection.
+     Give a hostname or IPv4 address and port to connect to a peer.
+     With -l, nc accepts one connection. It listens on all local
+     addresses by default. Supply the configured IPv4 address to
+     listen on that address alone.
      Use netstat to see listening ports. A port below 1024 requires
      root.
 

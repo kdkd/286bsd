@@ -30,6 +30,7 @@ const testTelnetClient = process.env.BSD286_TEST_TELNET_CLIENT;
 const testTraceroute = process.env.BSD286_TEST_TRACEROUTE === '1';
 const testTcpListen = process.env.BSD286_TEST_TCP_LISTEN === '1';
 const testInetd = process.env.BSD286_TEST_INETD;
+const useNativeDns = testFetch || testFtpGet || testFinger || testTelnetClient || testTraceroute || testNc;
 if (cfBoot && !cfDisk) throw new Error('BSD286_CF_BOOT requires a CF disk image');
 const qemu = spawn(emulator, [
   '-machine', 'isapc', '-cpu', '486', '-m', process.env.BSD286_RAM || '9M', '-boot', cfBoot ? 'c' : 'a',
@@ -191,7 +192,7 @@ function readFrame(frame) {
       const source = Buffer.from(packet.subarray(24, 28));
       const target = Buffer.from(packet.subarray(14, 18));
       assert.ok(source.equals(clientIp) || (testDhcpLease && source.equals(secondDhcpServer)) ||
-        ((testFetch || testFtpGet || testFinger || testTelnetClient || testTraceroute) && source.equals(resolverIp)) ||
+        (useNativeDns && source.equals(resolverIp)) ||
         (testNetmask && source.equals(subnetPeer)), 'unexpected ARP destination: ' + [...source].join('.'));
       if (testNetmask) subnetArp.push(source);
       if (testUdpSocket) nativeUdpArp++;
@@ -689,7 +690,7 @@ function readDnsQuery(frame, udp) {
   const wanted = Buffer.from([4, ...Buffer.from('host'), 4, ...Buffer.from('test'), 0, 0, 1, 0, 1]);
   const isKnown = query.subarray(12).equals(wanted);
   let nativeName;
-  if (testFetch || testFtpGet || testFinger || testTelnetClient || testTraceroute) {
+  if (useNativeDns) {
     for (const label of ['archive', 'mirror', 'loop', 'missing', 'waiting']) {
       const wireName = Buffer.from([label.length, ...Buffer.from(label), 4, ...Buffer.from('test'), 0, 0, 1, 0, 1]);
       if (query.subarray(12).equals(wireName)) nativeName = label + '.test';
@@ -1939,32 +1940,42 @@ async function checkNc() {
   const first = [...ncSessions.values()][0];
   assert.deepEqual(Buffer.concat(first.input), ncBody);
   await waitFor('binary connection shutdown', () => first.finished);
-  qemu.stdin.write(nc + '\r');
+  qemu.stdin.write('/spool/bin/nc Archive.Test ' + ncPort + '\r');
   await waitFor('interactive nc connects', () => serial.includes('nc peer ready\r\n'));
   qemu.stdin.write('AZ\x04');
   await waitFor('interactive nc reply after EOF', () => serial.includes('peer: AZ\r\n') &&
     serial.endsWith('at286% '));
   await consoleCommand('echo $?', '\r\n0\r\n');
   assert.equal(ncSessions.size, 2);
+  await consoleCommand('/spool/bin/nc missing.test ' + ncPort, 'nc: unknown host');
+  await consoleCommand('echo $?', '\r\n1\r\n');
+  assert.deepEqual(nativeDnsNames, ['archive.test', 'missing.test']);
+  await consoleCommand('/spool/bin/nc -l 192.0.2.99 26003', 'nc: connection or I/O failed');
+  await consoleCommand('echo $?', '\r\n1\r\n');
   await login(guest, 'guest');
-  qemu.stdin.write('/spool/bin/nc -l 26003 < /spool/nc-input > /spool/nc-listened\r');
-  let listeners;
-  for (let attempt = 0; attempt < 20; attempt++) {
-    listeners = await command('netstat', 'at286% ');
-    if (listeners.includes('tcp   *.26003')) break;
+  for (const [address, endpoint, port, peerPort] of [
+    ['', '*', 26003, 42000], ['10.0.2.15 ', '10.0.2.15', 26004, 42001],
+  ]) {
+    qemu.stdin.write(`/spool/bin/nc -l ${address}${port} < /spool/nc-input > /spool/nc-listened\r`);
+    const local = `tcp   ${endpoint}.${port}`;
+    let listeners;
+    for (let attempt = 0; attempt < 20; attempt++) {
+      listeners = await command('netstat', 'at286% ');
+      if (listeners.includes(local)) break;
+    }
+    assert.ok(listeners.includes(local), listeners);
+    const incoming = newClient(peerPort, port);
+    tcp(incoming, 2);
+    await waitFor('nc welcomes an inbound connection', () => incoming.guestSequence);
+    await waitFor('nc sends CF input to the inbound peer', () => incoming.finished);
+    assert.deepEqual(Buffer.from(incoming.terminal, 'latin1'), ncBody);
+    tcp(incoming, 25, ncGreeting);
+    await waitFor('nc finishes the inbound transfer', () => serial.endsWith('at286% '));
+    await consoleCommand('echo $?', '\r\n0\r\n');
+    const fromPeer = await consoleCommand('uuencode /spool/nc-listened NC.BIN', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(fromPeer, 'NC.BIN'), ncGreeting);
   }
-  assert.ok(listeners.includes('tcp   *.26003'), serial.slice(-600));
-  const incoming = newClient(42000, 26003);
-  tcp(incoming, 2);
-  await waitFor('nc welcomes an inbound connection', () => incoming.guestSequence);
-  await waitFor('nc sends CF input to the inbound peer', () => incoming.finished);
-  assert.deepEqual(Buffer.from(incoming.terminal, 'latin1'), ncBody);
-  tcp(incoming, 25, ncGreeting);
-  await waitFor('nc finishes the inbound transfer', () => serial.endsWith('at286% '));
-  await consoleCommand('echo $?', '\r\n0\r\n');
-  const fromPeer = await consoleCommand('uuencode /spool/nc-listened NC.BIN', '\r\nend\r\n');
-  assert.deepEqual(decodeUu(fromPeer, 'NC.BIN'), ncGreeting);
-  console.log('Passed: nc exchanges binary CF data on outbound and inbound connections and receives terminal replies after EOF.');
+  console.log('Passed: nc resolves hostnames, binds wildcard and specific addresses, and exchanges binary data in both directions.');
 }
 
 async function runTests() {

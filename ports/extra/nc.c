@@ -1,17 +1,19 @@
+#include <netdb.h>
 #include <netinet/in.h>
 #include <poll.h>
+#include <stdio.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
 int usage(void)
 {
-    write(2,"usage: nc ADDRESS PORT | nc -l PORT\r\n",37);
+    fputs("usage: nc HOST PORT | nc -l [ADDRESS] PORT\n", stderr);
     return 2;
 }
 
 int ioerror(void)
 {
-    write(2,"nc: connection or I/O failed\r\n",30);
+    fputs("nc: connection or I/O failed\n", stderr);
     return 1;
 }
 
@@ -21,47 +23,31 @@ int main(int argc, char **argv)
     char sendbuf[128];
     char recvbuf[128];
     int p[14];
-    int i, at, n, value, fd, digits;
+    int at, n, value, fd, listening;
 
-    if (argc!=3) return usage();
+    if (argc<3 || argc>4) return usage();
+    listening=!strcmp(argv[1],"-l");
+    if (!listening && (argc!=3 || argv[1][0]=='-')) return usage();
     memset(addr,0,16);
     addr[0]=16;
     addr[1]=AF_INET;
-    if (strcmp(argv[1],"-l")) {
-        at=0;
-        for (i=4; i<8; i++) {
-            value=0;
-            digits=0;
-            n=argv[1][at]-'0';
-            while (n>=0 && n<=9) {
-                if (digits==3) return usage();
-                value=value*10+n;
-                at++;
-                digits++;
-                n=argv[1][at]-'0';
-            }
-            if (!digits || value>255) return usage();
-            addr[i]=value;
-            if (i<7) {
-                if (argv[1][at]!='.') return usage();
-                at++;
-            }
-        }
-        if (argv[1][at]) return usage();
-    }
     value=0;
-    for (at=0; argv[2][at]; at++) {
-        n=argv[2][at]-'0';
+    for (at=0; argv[argc-1][at]; at++) {
+        n=argv[argc-1][at]-'0';
         if (n<0 || n>9 || value<0 || value>6553 ||
-            value==6553 && n>5) return usage();
+            (value==6553 && n>5)) return usage();
         value=value*10+n;
     }
     if (!value) return usage();
+    if ((!listening || argc==4) && resolve(argv[argc-2],&addr[4])) {
+        fputs("nc: unknown host\n", stderr);
+        return 1;
+    }
     addr[2]=value>>8;
     addr[3]=value;
     fd=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);
     if (fd<0) return ioerror();
-    if (!strcmp(argv[1],"-l")) {
+    if (listening) {
         if (bind(fd,addr,16) || listen(fd,1)) return ioerror();
         at=accept(fd,0,0);
         if (at<0 || close(fd)) return ioerror();
