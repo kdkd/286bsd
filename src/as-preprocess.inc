@@ -5,8 +5,9 @@
 %define ASM_PP_NUMBER ASM_NAME_BYTES
 %define ASM_PP_HAS_NUMBER (ASM_NAME_BYTES+2)
 %define ASM_PP_EXPRESSION 2
-%define ASM_PP_EXPRESSION_BYTES 48
-%define ASM_PP_EXPRESSION_SLOTS 8
+%define ASM_PP_ALIAS 3
+%define ASM_PP_TEXT_BYTES 48
+%define ASM_PP_TEXT_SLOTS 8
 %define ASM_PP_SKIP 1
 %define ASM_PP_OUTER 2
 %define ASM_PP_ELSE 4
@@ -97,9 +98,10 @@ asm_pp_seed:
     mov [U(asm_macro_count)], al
     mov word [U(asm_macro_top)], U(asm_macro_calls)
     mov [U(asm_pp_expr_depth)], al
+    mov [U(asm_pp_has_alias)], al
     mov [U(asm_scope)], al
-    mov di, U(asm_pp_expressions)
-    mov cx, ASM_PP_EXPRESSION_BYTES*ASM_PP_EXPRESSION_SLOTS/2
+    mov di, U(asm_pp_text_slots)
+    mov cx, ASM_PP_TEXT_BYTES*ASM_PP_TEXT_SLOTS/2
     rep stosw
     mov al, [U(asm_pp_saved_count)]
     mov [U(asm_pp_count)], al
@@ -178,8 +180,6 @@ asm_pp_line:
     xor ax, ax
     mov al, [ds:bp]
     and al, ASM_PP_SKIP
-    jnz .done
-    call asm_macro_call
 .done:
     pop bp
     ret
@@ -306,6 +306,10 @@ asm_pp_define:
     jz .flag
     cmp byte [si], '('
     je asm_pp_define_expression
+    mov al, [si]
+    sub al, '0'
+    cmp al, 9
+    ja asm_pp_define_alias
     call asm_number
     jc .done
     call asm_end_line
@@ -342,12 +346,25 @@ asm_pp_define_expression:
 .close:
     dec cx
     jnz .scan
+    jmp asm_pp_save_text
+asm_pp_define_alias:
+    push si
+.scan:
+    mov al, [si]
+    call asm_pp_identifier_char
+    jc asm_pp_save_text
+    inc si
+    jmp .scan
+
+; Both text forms occupy one bounded slot in the same pool.
+asm_pp_save_text:
     mov bx, si
     call asm_end_line
     pop si
     jc .done
     sub bx, si
-    cmp bx, ASM_PP_EXPRESSION_BYTES
+    jz asm_invalid
+    cmp bx, ASM_PP_TEXT_BYTES
     jae asm_invalid
     push bx
     push si
@@ -355,16 +372,16 @@ asm_pp_define_expression:
     call asm_pp_find
     jc .free_slot
     cmp byte [di+ASM_PP_HAS_NUMBER], ASM_PP_EXPRESSION
-    jne .free_slot
+    jb .free_slot
     mov di, [di+ASM_PP_NUMBER]
     jmp .copy
 .free_slot:
-    mov di, U(asm_pp_expressions)
+    mov di, U(asm_pp_text_slots)
 .slot:
     cmp byte [di], 0
     je .copy
-    add di, ASM_PP_EXPRESSION_BYTES
-    cmp di, U(asm_pp_expressions_end)
+    add di, ASM_PP_TEXT_BYTES
+    cmp di, U(asm_pp_text_slots_end)
     jb .slot
     add sp, 4
     jmp asm_invalid
@@ -372,9 +389,14 @@ asm_pp_define_expression:
     mov ax, di
     pop si
     pop cx
+    mov dx, ASM_PP_EXPRESSION
+    cmp byte [si], '('
+    je .store
+    mov dl, ASM_PP_ALIAS
+    mov byte [U(asm_pp_has_alias)], 1
+.store:
     rep movsb
     mov byte [di], 0
-    mov dx, ASM_PP_EXPRESSION
     jmp asm_pp_record
 .done:
     ret
@@ -416,7 +438,7 @@ asm_pp_remove:
     mov si, U(asm_pp_ident)
     call asm_pp_find
     jc .success
-    call asm_pp_drop_expression
+    call asm_pp_drop_text
     dec byte [U(asm_pp_count)]
     lea si, [di+ASM_PP_BYTES]
     dec cx
@@ -429,9 +451,9 @@ asm_pp_remove:
     clc
     ret
 
-asm_pp_drop_expression:
+asm_pp_drop_text:
     cmp byte [di+ASM_PP_HAS_NUMBER], ASM_PP_EXPRESSION
-    jne .done
+    jb .done
     push bx
     mov bx, [di+ASM_PP_NUMBER]
     mov byte [bx], 0
@@ -469,8 +491,8 @@ asm_pp_record:
     jmp .record
 .replace:
     cmp dl, ASM_PP_EXPRESSION
-    je .record
-    call asm_pp_drop_expression
+    jae .record
+    call asm_pp_drop_text
 .record:
     pop ax
     pop si
@@ -841,6 +863,17 @@ asm_pp_value:
     ret
 
 asm_pp_macro_value:
+    cmp byte [di+ASM_PP_HAS_NUMBER], ASM_PP_ALIAS
+    jne .direct
+    push si
+    mov si, [di+ASM_PP_NUMBER]
+    call asm_pp_follow_alias
+    jc .restore_name
+    call asm_pp_find
+.restore_name:
+    pop si
+    jc asm_invalid
+.direct:
     cmp byte [di+ASM_PP_HAS_NUMBER], 0
     je asm_invalid
     mov ax, [di+ASM_PP_NUMBER]
@@ -852,6 +885,111 @@ asm_pp_macro_value:
     pop si
     ret
 .number:
+    clc
+    ret
+
+; Expand identifier aliases in an active line before it is parsed as a
+; macro call, label, or instruction. Leave quoted data as written.
+asm_pp_expand_aliases:
+    cmp byte [U(asm_pp_has_alias)], 0
+    je .ready
+    mov di, U(asm_macro_line)
+    xor dx, dx
+.scan:
+    mov al, [si]
+    test al, al
+    jz .finish
+    test dl, dl
+    jnz .quoted
+    cmp al, '"'
+    je .open_quote
+    cmp al, 39
+    je .open_quote
+    call asm_pp_identifier_char
+    jnc .identifier
+.copy:
+    lodsb
+    call .put
+    jnc .scan
+    ret
+.open_quote:
+    mov dl, al
+    jmp .copy
+.quoted:
+    cmp al, dl
+    jne .copy
+    xor dl, dl
+    jmp .copy
+.identifier:
+    push di
+    mov bx, si
+.name:
+    inc si
+    mov al, [si]
+    call asm_pp_identifier_char
+    jnc .name
+    push si
+    mov dl, [si]
+    mov byte [si], 0
+    mov si, bx
+    call asm_pp_follow_alias
+    pop bx
+    pop di
+    push bx
+    jc .restore
+.byte:
+    lodsb
+    test al, al
+    jz .restore
+    call .put
+    jnc .byte
+.restore:
+    pop si
+    mov [si], dl
+    jc .done
+    xor dl, dl
+    jmp .scan
+.finish:
+    mov byte [di], 0
+    mov si, U(asm_macro_line)
+    mov di, U(asm_line)
+    call copy_string
+    mov si, U(asm_line)
+.ready:
+    clc
+.done:
+    ret
+.put:
+    cmp di, U(asm_macro_line)+ASM_LINE_BYTES-1
+    jae asm_invalid
+    stosb
+    clc
+    ret
+
+asm_pp_identifier_char:
+    cmp al, '.'
+    je .yes
+    cmp al, '$'
+    je .yes
+    jmp cc_id_char
+.yes:
+    clc
+    ret
+
+; The final spelling may name an ordinary assembler symbol. Bounding the
+; walk by the name table also detects a cycle without recursive calls.
+asm_pp_follow_alias:
+    mov dh, ASM_PP_MACROS
+.next:
+    call asm_pp_find
+    jc .end
+    cmp byte [di+ASM_PP_HAS_NUMBER], ASM_PP_ALIAS
+    jne .end
+    mov si, [di+ASM_PP_NUMBER]
+    dec dh
+    jns .next
+    jmp asm_invalid
+.end:
     clc
     ret
 
@@ -943,10 +1081,11 @@ asm_include_paths_end:
 asm_pp_depth db 0
 asm_pp_count db 0
 asm_pp_expr_depth db 0
+asm_pp_has_alias db 0
 asm_equ_expr db 0
 asm_pp_levels times ASM_PP_DEPTH+1 db 0
 asm_pp_ident times ASM_SYMBOL_NAME_BYTES db 0
-asm_pp_expressions times ASM_PP_EXPRESSION_BYTES*ASM_PP_EXPRESSION_SLOTS db 0
-asm_pp_expressions_end:
+asm_pp_text_slots times ASM_PP_TEXT_BYTES*ASM_PP_TEXT_SLOTS db 0
+asm_pp_text_slots_end:
 asm_pp_saved_count db 0
 asm_pp_saved equ asm_repeat_frames-ASM_PP_MACROS*ASM_PP_BYTES

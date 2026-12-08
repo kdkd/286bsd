@@ -228,9 +228,11 @@ accepts files up to 65,535 bytes from the DOS partition.
 
 Use `%define NAME` for a flag or `%define NAME NUMBER` for a 16-bit
 integer constant. `%define NAME (EXPRESSION)` stores a parenthesized
-numeric expression and resolves its definitions at each use. Up to eight
-expressions of 47 characters each can be active. They share the same name
-table as the numeric definitions. Numeric definitions work in data and immediate
+numeric expression and resolves its definitions at each use.
+`%define NAME IDENTIFIER` replaces an identifier in active assembly text,
+including label definitions and macro calls. Quoted text keeps its bytes.
+Up to eight expressions or aliases of 47 characters each can be active.
+They share the same name table as the numeric definitions, which work in data and immediate
 operands. `%ifdef NAME` and `%ifndef NAME` select source, with optional
 `%elifdef NAME`, `%elifndef NAME`, or `%else` branches and a closing
 `%endif`. Definitions and conditions are shared with included source.

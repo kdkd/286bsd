@@ -157,7 +157,6 @@ overlay_assemble_clock_result:
 %include "as-patterns.inc"
 %include "as-command.inc"
 %include "as-native.inc"
-%include "ar-user.inc"
 %define cmd_od overlay_od
 %include "od.inc"
 %undef cmd_od
@@ -283,6 +282,7 @@ shell_files_overlay:
 %include "tee.inc"
 %include "mkdir-user.inc"
 %include "copy-files.inc"
+%include "ar-user.inc"
 df_data
 %undef cmd_df
 %undef cmd_file

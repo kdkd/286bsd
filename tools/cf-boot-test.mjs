@@ -4537,6 +4537,44 @@ async function checkAssemblerExpressionMacros(serial) {
   console.log('Passed: assembler expression macros resolve at use, reuse slots on replacement or removal, and match NASM.');
 }
 
+async function checkAssemblerAliases(serial) {
+  const clean = readFileSync(disk);
+  const sources = [
+    ['aliases.s', [
+      '%define RESULT ax', '%define INS mov', '%define SLOT saved',
+      '%define ADDEND VALUE', '%define VALUE 12',
+      '%macro LOAD 1', 'INS RESULT, %1', '%endmacro', '%define CALL_LOAD LOAD',
+      '%if ADDEND = 12', 'mov bx, SLOT', 'CALL_LOAD ADDEND', '%else', 'bad branch', '%endif',
+      'ret', 'SLOT: dw ADDEND', 'db "SLOT INS"',
+      '%undef SLOT', '%define SLOT second', 'SLOT: dw 15', '',
+    ].join('\n')],
+    ['alias-cycle.s', '%define A B\n%define B A\nA ax, 7\nret\n'],
+    ['alias-bad.s', '%define A bx cx\nret\n'],
+  ];
+  for (const [name, content] of sources) {
+    const path = join(scratch, name);
+    writeFileSync(path, content);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
+  }
+  const expected = join(scratch, 'aliases.bin');
+  execFileSync('nasm', ['-f', 'bin', '-o', expected, join(scratch, 'aliases.s')]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cd /spool', prompt);
+    await command('as -o aliases aliases.s', 'as: wrote aliases');
+    await command('./aliases', prompt);
+    await command('echo $?', '\r\n12\r\n');
+    for (const [name] of sources.slice(1)) {
+      await command('as -o aliases ' + name, 'invalid instruction');
+      await command('echo $?', '\r\n1\r\n');
+    }
+    const image = await command('uuencode aliases ALIASES', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(image, 'ALIASES').subarray(8), readFileSync(expected));
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: assembler aliases match NASM for labels, macro calls, and operands, and preserve quoted bytes.');
+}
+
 async function checkAssemblerRepeat(serial) {
   const clean = readFileSync(disk);
   const sources = [
@@ -5596,6 +5634,7 @@ try {
     await checkAssemblerDefinitions(serial);
     await checkAssemblerAssignments(serial);
     await checkAssemblerExpressionMacros(serial);
+    await checkAssemblerAliases(serial);
     await checkAssemblerRepeat(serial);
     await checkAssemblerMacros(serial);
     await checkAssemblerShifts(serial);

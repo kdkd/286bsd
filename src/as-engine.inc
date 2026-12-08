@@ -152,6 +152,12 @@ assemble_source:
     jc .error
     test ax, ax
     jnz .line
+    call asm_pp_expand_aliases
+    jc .error
+    call asm_macro_call
+    jc .error
+    test ax, ax
+    jnz .line
     call asm_scoped_line
     jc .error
     cmp byte [si], 0
