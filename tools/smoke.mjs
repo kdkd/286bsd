@@ -2307,7 +2307,7 @@ async function runTests() {
     const snapshot = await command('top -b', 'USERNAME STATE');
     assert.match(snapshot, /4 processes: 4 running/);
     const [, resident, arenas] = snapshot.match(/Mem: (\d+)K resident, (\d+)K process arenas, \d+K BIOS/);
-    assert.equal(Number(arenas) - Number(resident), 28);
+    assert.equal(Number(arenas) - Number(resident), 30);
     assert.match(snapshot, /\r\n\s+1 root\s+RUN\s+\d+K\s+\d+K\s+\d+:\d{2}\s+\d+% \/bin\/sh/);
     const piped = await command("top | grep 'processes:'", 'at286% ');
     assert.match(piped, /\r\n4 processes: 4 running/);

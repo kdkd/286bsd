@@ -140,7 +140,7 @@ org 0x100
 %else
     %define STACK_REGION LDT_END
 %endif
-%define PROCESS_PARAS (SHELL_BANKS*(USER_BYTES/16)+WORKER_BANKS*(WORKER_BYTES/16))
+%define PROCESS_PARAS (SHELL_BANKS*(SHELL_ARENA_BYTES/16)+WORKER_BANKS*(WORKER_BYTES/16))
 %define PROCESS_KIB (PROCESS_PARAS/64)
 
 %define F_DI 0
@@ -366,8 +366,13 @@ start:
     jne .carry
 .advance_shell:
 %endif
-    add ax, USER_BYTES
+%if SHELL_ARENA_BYTES = 65536
+    inc dx
+    jmp .next_base
+%else
+    add ax, SHELL_ARENA_BYTES
     jmp .carry
+%endif
 .worker_base:
 %ifdef CF_ROOT
     cmp cx, PROC_COUNT-TTY_COUNT-WORKER_BANKS
@@ -376,6 +381,7 @@ start:
     add ax, WORKER_BYTES
 .carry:
     adc dx, 0
+.next_base:
     loop .user_bases
 %if NETBUF_BYTES
     cmp word [boot_high], 0
@@ -827,6 +833,13 @@ clear_process_memory:
     xor ax, ax
     mov cx, [user_sizes+bx]
     shr cx, 1
+%if SHELL_ARENA_BYTES != USER_BYTES
+    cmp bx, 2*TTY_COUNT
+    jae .clear
+    ; The ring-0 alias includes the padding in the final swap sector.
+    mov cx, SHELL_ARENA_BYTES/2
+.clear:
+%endif
     rep stosw
     xor di, di
     ret
@@ -1400,7 +1413,7 @@ gdt:
     dw 23,0,0x8200,0
 %endrep
 %rep TTY_COUNT
-    dw USER_BYTES-1,0,0x9200,0
+    dw SHELL_ARENA_BYTES-1,0,0x9200,0
 %endrep
 %rep PROC_COUNT-TTY_COUNT
     dw WORKER_BYTES-1,0,0x9200,0

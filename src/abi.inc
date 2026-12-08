@@ -1,4 +1,4 @@
-%define BSD_RELEASE "5.16"
+%define BSD_RELEASE "5.17"
 %define BSD_MACHINE "i286"
 
 %define SYS_WRITE  0
@@ -22,10 +22,8 @@
     %ifdef CF_SPLIT_SHELL
         %define CF_COMMAND_OVERLAYS 1
         %define CF_EXTENDED_IO 1
-        %ifdef NO_NIC
-            %define USER_BYTES (63*1024+512)
-        %else
-            %define USER_BYTES (63*1024+768)
+        %define USER_BYTES (63*1024+768)
+        %ifndef NO_NIC
             %define CF_NATIVE_SOCKETS 1
         %endif
     %elifdef NO_NIC
@@ -80,8 +78,8 @@
     %define SCRIPT_NOGLOB 8
     %define SHELL_VAR_BYTES 352
     %define WORKER_ENV_BYTES 512
-    %define WORKER_BYTES 7168
-    %define WORKER_EXT 3584
+    %define WORKER_BYTES 7680
+    %define WORKER_EXT 4096
 %elifdef CF_EXTENDED_IO
     %define WORKER_BYTES 6144
     %define WORKER_EXT 3072
@@ -114,8 +112,10 @@
     %define SHELL_BANKS 2
     %define CF_VT_SWAP_LBA 254
     %define CF_VT_SWAP_SECTORS ((USER_BYTES+511)/512)
+    %define SHELL_ARENA_BYTES (CF_VT_SWAP_SECTORS*512)
 %else
     %define SHELL_BANKS TTY_COUNT
+    %define SHELL_ARENA_BYTES USER_BYTES
 %endif
 %define PROC_RUN 1
 %define PROC_STOP 2
@@ -278,6 +278,7 @@
 %define EXEC_LEGACY_TAG (EXEC_TAG ^ EXEC_ABI ^ 3)
 %define EXEC_PREVIOUS_TAG (EXEC_TAG ^ EXEC_ABI ^ 4)
 %define EXEC_CF_V5_TAG (EXEC_TAG ^ EXEC_ABI ^ 5)
+%define EXEC_CF_V6_TAG (EXEC_TAG ^ EXEC_ABI ^ 6)
 %define EXEC_ARG_BYTES 160
 %define EXEC_ARG_COUNT 8
 %define EXEC_PATH_BYTES 96
@@ -287,9 +288,11 @@
 %define EXEC_PREVIOUS_TEXT_BYTES 1008
 %define EXEC_CF_V5_TEXT_BYTES 2560
 %define EXEC_CF_V5_EXT 3072
+%define EXEC_CF_V6_TEXT_BYTES 3072
+%define EXEC_CF_V6_EXT 3584
 %ifdef CF_COMMAND_OVERLAYS
-    %define EXEC_ABI 6
-    %define EXEC_TEXT_BYTES 3072
+    %define EXEC_ABI 7
+    %define EXEC_TEXT_BYTES 3328
     %define CC_TEXT_BYTES EXEC_TEXT_BYTES
 %elifdef CF_EXTENDED_IO
     %define EXEC_ABI 5

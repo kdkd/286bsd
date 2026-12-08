@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { checkHttpCf } from './http-test.mjs';
 
 export async function checkRoot(consoleCommand, serial, hostsText = 'CF test host') {
-  const arenaKiB = process.env.BSD286_CF_SPLIT === '1' ? 283 : 253;
+  const arenaKiB = process.env.BSD286_CF_SPLIT === '1' ? 285 : 253;
   await consoleCommand('meminfo', `Process arenas:      ${arenaKiB} KiB`);
   if (process.env.BSD286_CF_REJECT) {
     assert.match(serial, /rootfs: matching CF root data unavailable/);
@@ -294,7 +294,7 @@ export async function checkSwap(command, consoleCommand, guest, games, operator,
   const transfers = changed.match(/sectors written (\d+), sectors read (\d+)/);
   assert.ok(transfers, changed);
   const written = Number(transfers[1]);
-  const sectors = process.env.BSD286_CF_SPLIT === '1' ? 14 : 8;
+  const sectors = process.env.BSD286_CF_SPLIT === '1' ? 15 : 8;
   assert.ok(written >= 2 && written < sectors, changed);
   assert.equal(Number(transfers[2]), written, changed);
   for (const [client, pid] of [[guest, 10], [games, 7], [operator, 8]]) {

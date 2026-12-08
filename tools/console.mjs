@@ -10,8 +10,8 @@ import { sectorBytes, shellLba, terminalCount, vtSwapGeometryOffset, vtSwapLba }
 const qemu = process.argv[2] ?? 'qemu-system-i386';
 const cf = process.argv[3] === 'virtual-cf';
 const splitShell = process.env.BSD286_CF_SPLIT === '1';
-const arenaSectors = 127;
-const arenaKiB = arenaSectors + (splitShell ? 28 : 24);
+const arenaSectors = splitShell ? 128 : 127;
+const arenaKiB = arenaSectors + (splitShell ? 30 : 24);
 const virtual = cf || process.argv[3] === 'virtual';
 const scratch = mkdtempSync(join(tmpdir(), '286bsd-vga-'));
 const serial = join(scratch, 'serial.txt');

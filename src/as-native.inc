@@ -1,10 +1,11 @@
 ; Leave room for the worker executable header before the assembled code.
 ; The source reader keeps only its current chunk and include frame states.
 %include "as-preprocess.inc"
+%define ASM_TEXT_BYTES 3072
 %define ASM_RAW_BYTES 5120
 asm_program_output equ cc_source+EXEC_HEADER
 asm_source_buffer equ asm_program_output+ASM_RAW_BYTES
-asm_native_symbols equ asm_program_output+CC_TEXT_BYTES
+asm_native_symbols equ asm_program_output+ASM_TEXT_BYTES
 asm_raw_symbols equ asm_program_output+512
 %if asm_native_symbols+ASM_NATIVE_SYMBOL_SPACE > asm_source_buffer
     %error Native assembler symbols overlap its source buffer
@@ -25,7 +26,7 @@ overlay_as_program:
     call shell_path_operand
     jc .usage
     mov bx, U(asm_program_output)
-    mov dx, U(asm_program_output)+CC_TEXT_BYTES-1
+    mov dx, U(asm_program_output)+ASM_TEXT_BYTES-1
     cmp byte [U(asm_raw)], 0
     je .assemble
     mov dx, U(asm_program_output)+FILE_CAPACITY-1

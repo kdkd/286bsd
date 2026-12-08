@@ -6,9 +6,6 @@
 %ifndef NO_NIC
     %error Virtual-console swap requires the AT build
 %endif
-%if USER_BYTES % 512
-    %error Virtual-console arenas must be sector aligned
-%endif
 
 ; AL requests a nonzero console. Keep the current resident console on error.
 vt_reserve:
@@ -253,8 +250,13 @@ vt_scan_bitmap:
     xor dl, dl
     inc bx
 .advance:
-    cmp si, USER_BYTES
+%if SHELL_ARENA_BYTES = 65536
+    test si, si
+    jnz .sector
+%else
+    cmp si, SHELL_ARENA_BYTES
     jb .sector
+%endif
 %if CF_VT_SWAP_SECTORS % 8
     shr dl, 8-(CF_VT_SWAP_SECTORS % 8)
     mov [ss:bx], dl

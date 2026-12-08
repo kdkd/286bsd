@@ -33,7 +33,7 @@ swap automatically when the partition has the expected swap layout.
 
 The kernel schedules four shells and eight workers in protected mode.
 The standalone DOS build gives shells 63 KiB. Workers use 4 KiB in that
-build, 6 KiB in the embedded AT CF build, and 7 KiB in disk-loaded builds.
+build, 6 KiB in the embedded AT CF build, and 7.5 KiB in disk-loaded builds.
 Each process has a private local descriptor table. The server provides four
 interactive terminals, one VGA/COM1 console and three Telnet sessions.
 Each session can run two children. At boot the loader probes BIOS extended
@@ -99,7 +99,7 @@ cc -o /tmp/fdcp /usr/src/usr.bin/fdcp/fdcp.c
 
 On the AT and disk-loaded shell builds, `cc -o /spool/prog source.c` saves a program directly
 to CF. Run it by pathname, including after reboot. Executables on CF can
-hold up to 3,072 bytes of code with the disk-loaded shell or 2,048 bytes
+hold up to 3,328 bytes of C code with the disk-loaded shell or 2,048 bytes
 with the embedded AT shell. Both support up to 512 bytes of literals.
 On the disk-loaded shell, `as -b -o /spool/program.com source.s`
 streams raw output up to 32,767 bytes into a spool file.
@@ -166,19 +166,19 @@ shell starts with a RAM-only `/tmp` and home directories.
 On boot the root console runs `/root/rc` once if the restored home contains
 that file. Save it with `sync` to use it on the next boot.
 
-The AT CF build reserves 278 KiB for process arenas with the embedded
-shell and 270 KiB with the disk-loaded shell. The network CF build uses
-253 KiB or 271 KiB, respectively. All CF builds have four worker banks shared by eight
-worker slots. Swap writes only sectors
+The embedded AT and network CF builds reserve 278 KiB and 253 KiB for
+process arenas. Disk-loaded CF builds reserve 285 KiB, or 158 KiB with
+console swap. All CF builds have four worker banks shared by eight worker
+slots. Swap writes only sectors
 that differ from the shared worker startup image, including any changed
 code, data, and stack. Reloading starts with the startup image and restores
 the changed sectors in a single ATA transfer.
 
 A worker started from `/spool` can reload clean code sectors from its
-executable during swap-in. The disk-loaded shell build can omit up to six
+executable during swap-in. The disk-loaded shell build can omit up to seven
 sectors, and the embedded AT build can omit up to four. The kernel compares
 the resident bytes before omitting a sector from the swap write and verifies
 the executable checksum before resume. It reads the executable into a
-shared 3 KiB cache in one ATA request. The file stays pinned against writes
+shared 4 KiB cache in one ATA request. The file stays pinned against writes
 while used by the worker, even if its original name is removed. `swapctl`
 counts transfers to and from the swap extent.
