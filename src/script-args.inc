@@ -314,9 +314,11 @@ shell_flags_value:
     ret
 
 script_named_options dw U(script_option_errexit), SCRIPT_ERREXIT | ('e' << 8)
+                     dw U(script_option_noglob), SCRIPT_NOGLOB | ('f' << 8)
                      dw U(script_option_nounset), SCRIPT_NOUNSET | ('u' << 8)
                      dw U(script_option_xtrace), SCRIPT_XTRACE | ('x' << 8), 0
 script_option_errexit db "errexit",0
+script_option_noglob db "noglob",0
 script_option_nounset db "nounset",0
 script_option_xtrace db "xtrace",0
 script_option_on db " on",13,10,0
@@ -326,7 +328,7 @@ script_option_disable db "set +o ",0
 
 shift_usage db "usage: shift [COUNT]",13,10,0
 shift_range db "shift: too many arguments to remove",13,10,0
-set_usage db "usage in a script: set -- [ARG ...] | set [-+]eux | set [-+]o [OPTION]",13,10,0
+set_usage db "usage in a script: set -- [ARG ...] | set [-+]efux | set [-+]o [OPTION]",13,10,0
 script_shell_name db "sh",0
 script_arg_error db "sh: invalid arguments or more than nine script arguments",13,10,0
 script_arg_space db "sh: script arguments exceed available variable space",13,10,0

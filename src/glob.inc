@@ -96,6 +96,15 @@
     cmp dl, ']'
     je .closed
     inc di
+%if %2
+    cmp dl, 92
+    jne .range
+    mov dl, [di]
+    test dl, dl
+    jz .unclosed
+    inc di
+.range:
+%endif
     cmp byte [di], '-'
     jne .literal
     mov dh, [di+1]
@@ -103,6 +112,15 @@
     jz .literal
     cmp dh, ']'
     je .literal
+%if %2
+    cmp dh, 92
+    jne .range_end
+    mov dh, [di+2]
+    test dh, dh
+    jz .unclosed
+    inc di
+.range_end:
+%endif
     add di, 2
     cmp al, dl
     jb .member

@@ -2,6 +2,8 @@
 ; survives loading the selected command's overlay.
 expand_pathnames:
     mov si, U(shell_expanded)
+    test byte [U(script_options)], SCRIPT_NOGLOB
+    jnz ok
     call command_list_raw
     mov si, U(shell_expanded)
     jnc ok
@@ -56,53 +58,63 @@ expand_pathnames:
     mov ax, 2
     ret
 
-; An unquoted pattern can match the final pathname component. Keep the
-; original spelling, including any directory prefix, when no name matches.
+; Only unprotected wildcard bytes can match the final path component.
+; Any directory prefix is decoded and copied verbatim into the result.
 glob_expand_word:
     mov si, [U(glob_word)]
-    mov bx, si
+    push di
+    mov bp, U(var_name)
+    mov [U(glob_prefix)], bp
+    mov di, U(glob_pattern)
+    xor bx, bx
     xor dx, dx
 .scan:
-    cmp si, [U(glob_word_end)]
-    je .scanned
-    lodsb
-    cmp al, 39
-    je .literal
-    cmp al, '"'
-    je .literal
-    cmp al, 92
-    je .literal
+    call shell_arg_byte
+    jc .no_match
+    jz .scanned
+    mov [ds:bp], al
+    inc bp
     cmp al, '/'
     jne .pattern
-    test dl, dl
-    jnz .literal
-    mov bx, si
+    test bl, bl
+    jnz .no_match
+    mov [U(glob_prefix)], bp
+    mov di, U(glob_pattern)
     jmp .scan
 .pattern:
     cmp al, '*'
-    je .wild
+    je .metachar
     cmp al, '?'
-    je .wild
+    je .metachar
     cmp al, '['
-    jne .scan
-.wild:
-    inc dl
+    je .metachar
+    cmp al, 92
+    je .escape
+    test dx, dx
+    jz .pattern_byte
+    cmp al, ']'
+    je .escape
+    cmp al, '-'
+    je .escape
+    cmp al, '!'
+    jne .pattern_byte
+    jmp .escape
+.metachar:
+    test dx, dx
+    jnz .escape
+    mov bl, 1
+.pattern_byte:
+    stosb
     jmp .scan
+.escape:
+    mov byte [di], 92
+    inc di
+    jmp .pattern_byte
 .scanned:
-    test dl, dl
-    jz .literal
-    push di
-    mov si, [U(glob_word)]
-    mov cx, bx
-    sub cx, si
-    mov [U(glob_prefix)], cx
-    mov di, U(var_name)
-    rep movsb
+    test bl, bl
+    jz .no_match
     mov byte [di], 0
-    mov cx, [U(glob_word_end)]
-    sub cx, si
-    mov di, U(var_value)
-    rep movsb
+    mov di, [U(glob_prefix)]
     mov byte [di], 0
     mov si, U(var_name)
     call resolve_path
@@ -110,7 +122,7 @@ glob_expand_word:
     call lookup_directory
     jc .no_match
     mov word [U(glob_head)], 0
-    mov word [U(glob_next)], U(cc_source)
+    mov word [U(glob_next)], U(glob_records)
     mov byte [U(ls_directory_only)], 0
     mov word [U(listing_consumer)], U(glob_match_entry)
     mov si, U(var_name)
@@ -124,35 +136,12 @@ glob_expand_word:
     mov al, '"'
     call glob_output_byte
     jc .error
-    mov si, [U(glob_word)]
-    mov cx, [U(glob_prefix)]
-    jcxz .basename
-.prefix_byte:
-    lodsb
-    call glob_output_byte
+    mov si, U(var_name)
+    call glob_quote_text
     jc .error
-    loop .prefix_byte
-.basename:
     lea si, [bx+2]
-.name_byte:
-    lodsb
-    test al, al
-    jz .end_name
-    cmp al, '"'
-    je .escape
-    cmp al, 92
-    jne .name_literal
-.escape:
-    push ax
-    mov al, 92
-    call glob_output_byte
-    pop ax
+    call glob_quote_text
     jc .error
-.name_literal:
-    call glob_output_byte
-    jc .error
-    jmp .name_byte
-.end_name:
     mov al, '"'
     call glob_output_byte
     jc .error
@@ -175,22 +164,42 @@ glob_expand_word:
     mov si, [U(glob_word_end)]
     jmp ok
 
+glob_quote_text:
+    lodsb
+    test al, al
+    jz .done
+    cmp al, '"'
+    je .escape
+    cmp al, 92
+    jne .literal
+.escape:
+    push ax
+    mov al, 92
+    call glob_output_byte
+    pop ax
+    jc .done
+.literal:
+    call glob_output_byte
+    jnc glob_quote_text
+.done:
+    ret
+
 ; Each quoted result needs at least three bytes. The fixed-size records
 ; fit in the source buffer up to the number that could fit on a line.
 glob_match_entry:
     pusha
     cmp byte [si], '.'
     jne .pattern
-    cmp byte [U(var_value)], '.'
+    cmp byte [U(glob_pattern)], '.'
     jne .done
 .pattern:
     push si
-    mov di, U(var_value)
+    mov di, U(glob_pattern)
     call glob_path_match
     pop si
     jc .done
     mov bp, [U(glob_next)]
-    cmp bp, U(cc_source)+(LINE_MAX/3+1)*(FILE_NAME+2)
+    cmp bp, U(glob_records)+(LINE_MAX/3+1)*(FILE_NAME+2)
     jae .done
     lea di, [bp+2]
     call copy_string
@@ -235,8 +244,10 @@ glob_output_byte:
     ret
 
 %include "glob.inc"
-shell_glob glob_path_match
+shell_glob glob_path_match, 1
 %unmacro shell_glob 1-2
+glob_pattern equ cc_source
+glob_records equ glob_pattern+2*LINE_MAX+1
 glob_word dw 0
 glob_word_end dw 0
 glob_prefix dw 0

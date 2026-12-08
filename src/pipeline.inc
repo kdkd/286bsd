@@ -815,9 +815,10 @@ shell_path_quoted:
 %endif
 
 %ifdef CF_COMMAND_OVERLAYS
-; Read a literal byte from an argument. DL is the active quote or zero.
+; Read a literal byte. DL is the active quote and DH marks escaped bytes.
 ; ZF marks the ending delimiter, CF marks an unfinished quote or escape.
 shell_arg_byte:
+    xor dh, dh
 .next:
     mov al, [si]
     test al, al
@@ -834,6 +835,7 @@ shell_arg_byte:
     cmp al, 92
     jne .literal
     inc si
+    inc dh
     mov al, [si]
     test al, al
     jz .bad

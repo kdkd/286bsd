@@ -520,6 +520,9 @@ script_option_bit:
     mov ah, SCRIPT_NOUNSET
     cmp al, 'u'
     je .done
+    mov ah, SCRIPT_NOGLOB
+    cmp al, 'f'
+    je .done
     stc
 .done:
     ret

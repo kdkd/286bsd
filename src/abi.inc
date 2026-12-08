@@ -1,4 +1,4 @@
-%define BSD_RELEASE "4.16"
+%define BSD_RELEASE "4.17"
 
 %define SYS_WRITE  0
 %define SYS_READ   1
@@ -74,6 +74,7 @@
     %define SCRIPT_XTRACE 1
     %define SCRIPT_ERREXIT 2
     %define SCRIPT_NOUNSET 4
+    %define SCRIPT_NOGLOB 8
     %define SHELL_VAR_BYTES 352
     %define WORKER_ENV_BYTES 512
     %define WORKER_BYTES 7168

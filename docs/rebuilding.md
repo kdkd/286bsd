@@ -340,8 +340,10 @@ The disk-loaded shell expands unquoted `*`, `?`, and bracket patterns in
 the final component of a pathname argument. For example, `ls *.c` lists
 matching C files and `cc -o probe probe?.c` can select one source. Matches
 are sorted by name. Start the pattern with `.` to include hidden names.
-Quote or escape a word to keep it literal. Unmatched words keep their
-original spelling, and the resulting command must fit within 159 bytes.
+Quote or escape individual characters to keep them literal, as in
+`ls "source files"/*.c`. Unmatched words keep their original spelling,
+and the resulting command must fit within 159 bytes. Use `sh -f` or
+`set -o noglob` in a script to disable pathname expansion.
 
 Shell scripts can set options by name with `set -o errexit`,
 `set -o nounset`, or `set -o xtrace`. Use `set +o NAME` to turn an

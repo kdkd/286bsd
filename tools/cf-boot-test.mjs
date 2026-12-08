@@ -1593,6 +1593,16 @@ async function checkShellGlobs(command) {
   await command('echo ' + directory + '/?.c', '\r\n' + directory + '/a.c ' + directory + '/b.c\r\n');
   await command('cat a*b.c', '\r\nwith space\r\n');
   await command("echo '*.c' \\*.c no-match*", '\r\n*.c *.c no-match*\r\n');
+  await command("sh -fc 'echo *.c ; echo modes=$-'", '\r\n*.c\r\nmodes=f\r\n');
+  await command("sh -c 'set -o noglob ; echo *.c ; set +f ; echo [ba].c'", '\r\n*.c\r\na.c b.c\r\n');
+  await command('mkdir "tool dir"', prompt);
+  await command('write "tool dir/note.c" prefix', prompt);
+  await command('echo "tool dir"/*.c', '\r\ntool dir/note.c\r\n');
+  await command('echo "tool dir/"*.c', '\r\ntool dir/note.c\r\n');
+  await command('write "star*.c" literal', prompt);
+  await command('echo "star*"*.c', '\r\nstar*.c\r\n');
+  await command('write "bracket].c" literal', prompt);
+  await command('echo bracket[\\]].c', '\r\nbracket].c\r\n');
   await command('write raw body *.c [ab]', prompt);
   await command('cat raw', '\r\nbody *.c [ab]\r\n');
   await command('write zero-probe.c int main(void){return 61;}', prompt);
@@ -1603,9 +1613,11 @@ async function checkShellGlobs(command) {
   for (const name of names) await command(`write ${name} long`, prompt);
   await command('echo long-*', 'sh: pathname expansion too long');
   await command('echo $?', '\r\n2\r\n');
-  for (const name of [...names, 'a b.c', 'a.c', 'b.c', '.hidden.c', 'raw', 'zero-probe.c', 'program']) {
+  for (const name of [...names, 'a b.c', 'a.c', 'b.c', '.hidden.c', 'raw', 'star*.c', 'bracket].c',
+    'zero-probe.c', 'program', 'tool dir/note.c']) {
     await command(`rm "${name}"`, prompt);
   }
+  await command('rmdir "tool dir"', prompt);
   await command('cd /root', prompt);
   await command(`rmdir ${directory}`, prompt);
   console.log('Passed: native shell pathname expansion sorts matches, preserves literal arguments, and reports oversized expansions.');
@@ -3319,8 +3331,8 @@ async function checkNamedScriptOptions(serial) {
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     const types = await command("sh -c 'set -uo errexit ; echo modes=$- ; set -o ; set +o'", prompt);
-    assert.match(types, /\r\nmodes=eu\r\nerrexit on\r\nnounset on\r\nxtrace off\r\n/);
-    assert.match(types, /\r\nset -o errexit\r\nset -o nounset\r\nset \+o xtrace\r\n/);
+    assert.match(types, /\r\nmodes=eu\r\nerrexit on\r\nnoglob off\r\nnounset on\r\nxtrace off\r\n/);
+    assert.match(types, /\r\nset -o errexit\r\nset \+o noglob\r\nset -o nounset\r\nset \+o xtrace\r\n/);
     const valid = await command("sh -c 'set -o nounset ; set +o nounset ; echo modes=[$-]'", prompt);
     assert.match(valid, /\r\nmodes=\[\]\r\n/);
     const rejected = await command("sh -c 'set -u -o unrecognized || echo rejected ; echo modes=[$-]'", prompt);
