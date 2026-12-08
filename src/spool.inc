@@ -1525,7 +1525,15 @@ proc_spool_read:
 
 proc_spool_usage:
     cmp byte [spool_ready], 0
+%ifdef CF_COMMAND_OVERLAYS
+    jne .count
+    cmp word [bp+F_BX], DISKCTL_SPOOL_COUNTS
+    je syscall.invalid
+    jmp vfs_empty
+.count:
+%else
     je vfs_empty
+%endif
     mov ax, STORE_SEG
     mov es, ax
     xor ax, ax
@@ -1545,6 +1553,13 @@ proc_spool_usage:
     inc ax
     jmp .next
 .report:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [bp+F_BX], DISKCTL_SPOOL_COUNTS
+    jne .text
+    mov [bp+F_CX], cx
+    jmp sys_return
+.text:
+%endif
     call get_current_tty
     mov si, spool_usage_name
     call tty_puts

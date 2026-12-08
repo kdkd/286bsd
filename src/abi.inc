@@ -1,4 +1,4 @@
-%define BSD_RELEASE "4.48"
+%define BSD_RELEASE "4.49"
 
 %define SYS_WRITE  0
 %define SYS_READ   1
@@ -381,6 +381,7 @@
 %define DOS_TREE_BANK_SECTORS 127
 %define DOS_TREE_BANK_BYTES (DOS_TREE_BANK_SECTORS*512)
 %define SYS_DISKCTL 51
+%define DISKCTL_SPOOL_COUNTS 7
 %define SYS_DNS 52
 %define DNS_NAME_BYTES 64
 %define FTP_LINE 120

@@ -114,6 +114,8 @@ proc_diskctl:
 %ifdef CF_COMMAND_OVERLAYS
     cmp ax, 6
     je proc_cf_cache
+    cmp ax, DISKCTL_SPOOL_COUNTS
+    je proc_spool_usage
 %endif
     cmp bx, 0
     jne syscall.invalid

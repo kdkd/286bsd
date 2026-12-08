@@ -5681,6 +5681,10 @@ try {
       await command('host', 'usage: host NAME [SERVER]');
       await command('tftp', 'tftp: no network interface');
       await checkPreviousDirectory(command);
+      const blocks = await command('df -k', '1K-blocks');
+      assert.match(blocks, /\r\n\/tmp +6 +0 +6 +0%\r\n/);
+      assert.match(blocks, wide ? /\r\n\/spool +3584 +192 +3392 +6%\r\n/ :
+        /\r\n\/spool +1792 +192 +1600 +11%\r\n/);
     }
     if (wide) {
       await command('df', '/spool                6           106');

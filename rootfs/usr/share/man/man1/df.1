@@ -1,0 +1,17 @@
+DF(1)  286BSD General Commands
+
+NAME
+    df - display free filesystem space
+
+SYNOPSIS
+    df [-k]
+
+DESCRIPTION
+    With no arguments, df displays used and free file slots for /tmp,
+    the current session's home, and /spool when mounted.
+
+    On disk-loaded shells, -k displays the same allocation in 1 KiB
+    blocks. A spool slot reserves 32 blocks even for a small file or
+    a directory. Two RAM slots fit in one block. RAM usage rounds up.
+
+    See mount for the read-only filesystems.
