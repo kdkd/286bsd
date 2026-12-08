@@ -36,7 +36,18 @@ run_command_list:
 .execute:
     push bx
     push dx
+    ; A tested segment may evaluate another list in the same shell.
+    push word [U(script_test_context)]
+    cmp bl, '&'
+    je .test
+    cmp bl, '|'
+    jne .run
+.test:
+    mov byte [U(script_test_context)], 1
+.run:
     call run_line_segment
+    pop cx
+    mov [U(script_test_context)], cl
     pop dx
     pop bx
     cmp bl, '&'

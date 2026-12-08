@@ -540,12 +540,17 @@ cmd_uptime:
     sys SYS_W
     ret
 
+%macro spin_command_code 0
 cmd_spin:
     sys SYS_SPIN
     cmp ax, -1
     je worker_error
     mov bx, ax
     jmp announce_job
+%endmacro
+%ifndef CF_COMMAND_OVERLAYS
+spin_command_code
+%endif
 
 cmd_jobs:
     sys SYS_JOBS
@@ -1221,7 +1226,12 @@ files equ executable_end
 tmp_files equ files+FILE_COUNT*FILE_SIZE
 files_end equ tmp_files+SHARED_SIZE
 history_data equ files_end
+%ifdef CF_COMMAND_OVERLAYS
+eval_buffer equ history_data+HISTORY_BYTES
+capture_output equ eval_buffer+LINE_MAX+1
+%else
 capture_output equ history_data+HISTORY_BYTES
+%endif
 pipe_input equ capture_output+(PIPE_CAPACITY)
 sort_table equ pipe_input+(PIPE_CAPACITY+1)
 ; These commands and the line editor reuse one temporary work area.

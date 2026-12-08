@@ -642,6 +642,29 @@ async function checkMakeParents(command) {
   console.log('Passed: mkdir and cd accept quoted paths, and cd keeps its directory after a malformed operand.');
 }
 
+async function checkShellEval(command) {
+  await command(`eval 'NAME="from eval"'`, prompt);
+  await command('echo "$NAME"', '\r\nfrom eval\r\n');
+  await command(`eval echo '"$NAME"'`, '\r\nfrom eval\r\n');
+  await command("eval 'echo first ; echo second | cat' ; echo outer", '\r\nfirst\r\nsecond\r\nouter\r\n');
+  await command("eval 'echo saved > /spool/eval-out'", prompt);
+  await command('cat /spool/eval-out', '\r\nsaved\r\n');
+  await command("eval 'cat < /spool/eval-out | rev'", '\r\ndevas\r\n');
+  await command('write /spool/eval.c int main(void){return puts("built during eval")<0;}', prompt);
+  await command("eval 'cc /spool/eval.c && ./a.out'", '\r\nbuilt during eval\r\n');
+  await command('eval false', prompt);
+  await command('echo $?', '\r\n1\r\n');
+  await command("eval 'eval echo skipped'", 'eval: nested evaluation');
+  await command('echo $?', '\r\n2\r\n');
+  await command('eval echo bad | cat', 'eval: place pipelines and redirections inside one evaluation');
+  await command('write /spool/eval.sh eval false || echo recovered', prompt);
+  await command("append /spool/eval.sh eval 'true && echo continued'", prompt);
+  await command('sh -e /spool/eval.sh', '\r\nrecovered\r\ncontinued\r\n');
+  await command('unset NAME', prompt);
+  await command('rm /spool/eval-out /spool/eval.c /spool/eval.sh', prompt);
+  console.log('Passed: eval changes current shell variables, runs lists and pipelines, and honors tested failures under errexit.');
+}
+
 async function checkCommandLists(command) {
   const list = await command('echo first ; false && echo skipped || echo second ; true || echo skipped',
     '\r\nfirst\r\nsecond\r\n');
@@ -5275,7 +5298,7 @@ async function checkHistory(serial) {
     const long = Array.from({ length: 7 }, (_, index) => 'echo long-' + (index + 1) + ' ' + 'x'.repeat(133));
     for (const line of long) await command(line, '\r\n' + line.slice(5) + '\r\n');
     const bounded = entries(await command('history', '\r\n26 history\r\n'));
-    assert.deepEqual(bounded.map(([, line]) => line), [...long.slice(2), 'history']);
+    assert.deepEqual(bounded.map(([, line]) => line), [...long.slice(3), 'history']);
     const limited = entries(await command('history 2', '\r\n27 history 2\r\n'));
     assert.deepEqual(limited, [[26, 'history'], [27, 'history 2']]);
     await command('history bad', 'usage: history');
@@ -5751,6 +5774,7 @@ try {
       await checkAssignmentValues(command);
       await checkNativePrintf(command);
       await checkMakeParents(command);
+      await checkShellEval(command);
       await checkCommandLists(command);
       if (directories) {
         await checkPathnameTools(command);

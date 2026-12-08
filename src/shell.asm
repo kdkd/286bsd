@@ -176,6 +176,9 @@ overlay_assemble_clock_result:
 %define cmd_od overlay_od
 %include "od.inc"
 %undef cmd_od
+%define cmd_spin overlay_spin
+spin_command_code
+%undef cmd_spin
 %define cmd_bootstrap overlay_bootstrap
 %define cmd_bootstrap_argument overlay_bootstrap_argument
 %include "bootstrap-command.inc"
@@ -202,6 +205,8 @@ shell_language_overlay:
 %define cmd_which overlay_which
 %include "which.inc"
 %undef cmd_which
+%include "eval.inc"
+make_options_code
 %include "completion.inc"
 %define cmd_mount_msdos overlay_mount_msdos
 %include "fat-mount.inc"

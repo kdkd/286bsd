@@ -8,6 +8,7 @@
 overlay_command cmd_cc, 0, overlay_cc
 overlay_command cmd_as, 4, overlay_as
 overlay_command cmd_od, 4, overlay_od
+overlay_command cmd_spin, 4, overlay_spin
 overlay_command assemble_clock_from_disk, 4, overlay_assemble_clock_result
 overlay_command cmd_bootstrap, 4, overlay_bootstrap
 overlay_command cmd_bootstrap_argument, 4, overlay_bootstrap_argument
@@ -93,6 +94,7 @@ overlay_command cmd_dirname, 5, overlay_dirname
 overlay_command cmd_env, 5, overlay_env
 overlay_command cmd_which, 5, overlay_which
 overlay_command cmd_command, 5, overlay_command_builtin
+overlay_command cmd_eval, 5, overlay_eval
 overlay_command cmd_file, 3, overlay_file
 overlay_command cmd_ls, CF_PAGER_OVERLAY, overlay_ls
 overlay_command cmd_mkdir, 3, overlay_mkdir
@@ -135,6 +137,12 @@ overlay_command script_parse_here, 5, overlay_script_here
 overlay_command make_check_current, 2, overlay_make_current
 overlay_command make_declared_phony, 2, overlay_make_declared_phony
 overlay_command make_load_manifest, CF_BUILD_OVERLAY, overlay_make_load_manifest
+make_read_options:
+    push di
+    call .load
+    pop di
+    ret
+    overlay_command .load, 5, overlay_make_options
 overlay_command script_store_args, 5, overlay_script_args
 overlay_command script_parse_command, 5, overlay_script_command
 overlay_command script_check_shebang, 2, overlay_script_shebang

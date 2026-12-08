@@ -213,7 +213,8 @@ make_cli_targets:
     mov cx, bx
     jmp make_build_targets
 
-make_read_options:
+%macro make_options_code 0
+overlay_make_options:
     cmp byte [si], '-'
     jne .done
     lea bx, [si+1]
@@ -239,9 +240,10 @@ make_read_options:
     or [U(make_dry_run)], ax
     mov si, bx
     call skip_spaces
-    jmp make_read_options
+    jmp overlay_make_options
 .done:
     ret
+%endmacro
 
 make_print_line:
     call print

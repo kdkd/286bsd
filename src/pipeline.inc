@@ -32,6 +32,14 @@ run_line_segment:
 .done:
     ret
 
+eval_run:
+    mov byte [U(eval_active)], 1
+    call run_line_from
+    mov byte [U(eval_active)], 0
+    ret
+
+eval_active db 0
+
 run_pipeline:
 %endif
     mov [U(pipeline_origin)], si

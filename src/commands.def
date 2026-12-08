@@ -25,6 +25,7 @@
 /bin: help help
 /bin: : true
 /bin: command command CF_COMMAND_OVERLAYS
+/bin: eval eval CF_COMMAND_OVERLAYS
 /bin: stop stop
 /bin: fault fault
 /sbin dmesg dmesg

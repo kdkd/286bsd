@@ -362,6 +362,11 @@ Skipped branches leave their include files unopened and comparison
 operands unexpanded. An included Makefile
 closes its own conditional blocks. [FreeBSD 2.2.6 make(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.6-RELEASE&query=make&sektion=1)
 
+`eval WORD ...` joins and evaluates the words in the current shell.
+Put any pipelines and file redirections inside the evaluated text.
+One evaluation can run at a time. Disk-loaded shells reserve 160 bytes
+for that text and keep 608 bytes of command history.
+
 Shell scripts can set options by name with `set -o errexit`,
 `set -o nounset`, or `set -o xtrace`. Use `set +o NAME` to turn an
 option off. Without a name, `set -o` shows the state and `set +o` prints
