@@ -2254,11 +2254,30 @@ async function runTests() {
   await command('ifconfig', 'ether 52:54:00:12:34:56');
   await command('arp -a', '10.0.2.2 at 52:54:00:aa:bb:cc');
   await command('ping -c 1 gateway', '16 bytes from gateway');
+  const counter = (report, label) => {
+    const line = report.split('\r\n').find((text) => text.endsWith(' ' + label));
+    assert.match(line ?? '', /^\s+\d+ /, report);
+    return Number.parseInt(line.trimStart(), 10);
+  };
+  let previousIcmp;
+  if (splitShell) {
+    const stats = await consoleCommand('netstat -s', 'IPv4 packets for ICMP');
+    previousIcmp = counter(stats, 'IPv4 packets for ICMP');
+    assert.ok(counter(stats, 'Ethernet frames received') >= counter(stats, 'IPv4 packets accepted'));
+    assert.ok(counter(stats, 'Ethernet frames queued') > 0);
+    assert.ok(counter(stats, 'IPv4 packets for TCP') > 0);
+    assert.ok(counter(stats, 'IPv4 packets for UDP') > 0);
+  }
   const echo = Buffer.alloc(16);
   echo[0] = 8;
   echo.writeUInt16BE(0x1234, 4);
   sendIcmp(echo);
   await waitFor('ICMP echo reply', () => echoReply);
+  if (splitShell) {
+    const stats = await consoleCommand('netstat -s', 'IPv4 packets for ICMP');
+    assert.ok(counter(stats, 'IPv4 packets for ICMP') > previousIcmp);
+    console.log('Passed: netstat reports interface and protocol counters that advance with live server traffic.');
+  }
   await command('dmesg', 'atkbdc0: AT keyboard controller');
   await command('logger an operator was here', 'at286% ', operator);
   await command('cat /var/log/messages', 'operator: an operator was here');

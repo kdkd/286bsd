@@ -161,7 +161,12 @@ nic_send:
     nic_out 5, cl
     nic_out 6, ch
     nic_out 0, 0x26
+%ifdef CF_NATIVE_SOCKETS
+    add word [nic_output_packets], 1
+    adc word [nic_output_packets+2], 0
+%else
     inc word [nic_output_packets]
+%endif
     clc
     ret
 .busy:
@@ -263,7 +268,12 @@ receive_packet:
     out dx, al
     cmp word [rx_length], 0
     je .handled
+%ifdef CF_NATIVE_SOCKETS
+    add word [nic_input_packets], 1
+    adc word [nic_input_packets+2], 0
+%else
     inc word [nic_input_packets]
+%endif
     call ethernet_input
     mov word [rx_length], 0
 .handled:
@@ -300,6 +310,10 @@ arp_input:
     mov ax, [local_ip+2]
     cmp word [rx_packet+40], ax
     jne .done
+%ifdef CF_NATIVE_SOCKETS
+    add word [arp_input_packets], 1
+    adc word [arp_input_packets+2], 0
+%endif
     cmp word [rx_packet+20], 0x0200
     je icmp_arp_reply
     cmp word [rx_packet+20], 0x0100
@@ -404,12 +418,25 @@ ipv4_input:
     call checksum
     cmp ax, 0xffff
     jne .done
+%ifdef CF_NATIVE_SOCKETS
+    add word [ipv4_input_packets], 1
+    adc word [ipv4_input_packets+2], 0
+    cmp byte [rx_packet+IP+9], 1
+    je .icmp
+    cmp byte [rx_packet+IP+9], 17
+    je .udp
+%else
     cmp byte [rx_packet+IP+9], 1
     je icmp_input
     cmp byte [rx_packet+IP+9], 17
     je udp_input
+%endif
     cmp byte [rx_packet+IP+9], 6
     jne .done
+%ifdef CF_NATIVE_SOCKETS
+    add word [tcp_input_packets], 1
+    adc word [tcp_input_packets+2], 0
+%endif
     cmp word [segment_length], 20
     jb .done
     mov di, rx_packet
@@ -436,6 +463,16 @@ ipv4_input:
     mov [incoming_seq], ax
     mov [incoming_seq+2], dx
     jmp tcp_dispatch
+%ifdef CF_NATIVE_SOCKETS
+.icmp:
+    add word [icmp_input_packets], 1
+    adc word [icmp_input_packets+2], 0
+    jmp icmp_input
+.udp:
+    add word [udp_input_packets], 1
+    adc word [udp_input_packets+2], 0
+    jmp udp_input
+%endif
 .done:
     ret
 
@@ -1220,8 +1257,18 @@ net_getchar:
 
 %macro net_bss 0
 nic_present resb 1
+%ifdef CF_NATIVE_SOCKETS
+nic_input_packets resd 1
+nic_output_packets resd 1
+arp_input_packets resd 1
+ipv4_input_packets resd 1
+icmp_input_packets resd 1
+udp_input_packets resd 1
+tcp_input_packets resd 1
+%else
 nic_input_packets resw 1
 nic_output_packets resw 1
+%endif
 rx_next resb 1
 rx_header resb 4
 rx_length resw 1

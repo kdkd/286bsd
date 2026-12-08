@@ -1,4 +1,4 @@
-# 286BSD 3.89
+# 286BSD 3.90
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -284,6 +284,10 @@ sysctl -a
 meminfo
 stty -a
 ```
+
+On the disk-loaded server, `netstat -s` shows NE2000 frame totals,
+ARP packets addressed to this host, and accepted IPv4 packets by
+protocol. `netstat -i` shows the interface's 32-bit frame totals.
 
 The system tree includes `/etc` and `/usr/include`, a read-only
 boot filesystem, private volatile session homes, and a shared

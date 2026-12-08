@@ -930,6 +930,10 @@ proc_netstat:
     je .interfaces
     cmp word [bp+F_BX], 2
     je .routes
+%ifdef CF_NATIVE_SOCKETS
+    cmp word [bp+F_BX], 3
+    je .statistics
+%endif
     mov si, netstat_header
     call tty_puts
 %ifdef CF_NATIVE_SOCKETS
@@ -988,15 +992,43 @@ proc_netstat:
     je .done
     mov si, interface_row
     call tty_puts
+%ifdef CF_NATIVE_SOCKETS
+    mov si, nic_input_packets
+    call kdecimal32
+%else
     mov ax, [nic_input_packets]
     call kdecimal
+%endif
     mov si, interface_space
     call tty_puts
+%ifdef CF_NATIVE_SOCKETS
+    mov si, nic_output_packets
+    call kdecimal32
+%else
     mov ax, [nic_output_packets]
     call kdecimal
+%endif
     mov si, kernel_newline
     call tty_puts
     jmp .done
+%ifdef CF_NATIVE_SOCKETS
+.statistics:
+    mov si, netstat_stats_header
+    call tty_puts
+    mov di, netstat_stats_table
+.counter:
+    mov si, [di]
+    test si, si
+    jz .done
+    mov si, interface_space
+    call tty_puts
+    mov si, [di]
+    call kdecimal32
+    mov si, [di+2]
+    call tty_puts
+    add di, 4
+    jmp .counter
+%endif
 .routes:
     mov si, routes_header
     call tty_puts
@@ -1090,6 +1122,29 @@ kdecimal_digits:
     popa
     ret
 
+%ifdef CF_NATIVE_SOCKETS
+; Print the unsigned doubleword at DS:SI using two 16-bit divisions.
+kdecimal32:
+    pusha
+    mov ax, [si]
+    mov dx, [si+2]
+    xor cx, cx
+    mov bx, 10
+.divide:
+    mov si, ax
+    mov ax, dx
+    xor dx, dx
+    div bx
+    xchg ax, si
+    div bx
+    push dx
+    inc cx
+    mov dx, si
+    or si, ax
+    jnz .divide
+    jmp kdecimal_digits.digit
+%endif
+
 tty_names dw tty_v0,tty_p0,tty_p1,tty_p2
 tty_v0 db "ttyv0",0
 %ifdef NO_NIC
@@ -1133,6 +1188,25 @@ ne_ether db 13,10,"        ether ",0
 ne_mask db " netmask 0xffffff00",13,10,"        ether ",0
 %endif
 netstat_header db "Proto Local Address       Foreign Address      (state)",13,10,0
+%ifdef CF_NATIVE_SOCKETS
+netstat_stats_header db "ne0:",13,10,0
+netstat_stats_table:
+    dw nic_input_packets, netstat_frames_in
+    dw nic_output_packets, netstat_frames_out
+    dw arp_input_packets, netstat_arp_in
+    dw ipv4_input_packets, netstat_ip_in
+    dw tcp_input_packets, netstat_tcp_in
+    dw udp_input_packets, netstat_udp_in
+    dw icmp_input_packets, netstat_icmp_in
+    dw 0
+netstat_frames_in db " Ethernet frames received",13,10,0
+netstat_frames_out db " Ethernet frames queued",13,10,0
+netstat_arp_in db " ARP packets addressed here",13,10,0
+netstat_ip_in db " IPv4 packets accepted",13,10,0
+netstat_tcp_in db " IPv4 packets for TCP",13,10,0
+netstat_udp_in db " IPv4 packets for UDP",13,10,0
+netstat_icmp_in db " IPv4 packets for ICMP",13,10,0
+%endif
 %ifndef CF_NATIVE_SOCKETS
 netstat_listener db "tcp   *.23                *.*                  LISTEN",13,10
 %ifdef CF_HTTP
