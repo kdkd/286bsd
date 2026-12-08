@@ -57,6 +57,7 @@ vi(1) - edit a text file with modal commands
 waitpid(2) - collect a native child process
 wc(1) - count lines, words, and bytes
 whatis(1) - look up a manual page description by exact name
+whois(1) - query a WHOIS server
 xargs(1) - construct argument lists and execute commands
 yes(1) - repeat a line until interrupted
 zinfo(1) - inspect and verify a version 3 Z-machine story

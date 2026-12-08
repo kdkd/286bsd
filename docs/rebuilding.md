@@ -325,6 +325,11 @@ fault, or stop. A resumed program can request graphics mode again.
 
 ## Build and install ports
 
+The CF server includes `whois`. Run `whois org` to query IANA, or use
+`whois -h HOST -p PORT QUERY` for another service. It shares the
+connection and output routines with `finger` and is built from
+`/usr/src/ports/extra/finger.c` with `-DWHOIS_CLIENT=1`. [RFC 3912](https://www.rfc-editor.org/rfc/rfc3912.html)
+
 On disk-loaded builds, `puts()` can be used in an expression. It returns
 zero after writing its text and line ending, or -1 if the write fails.
 

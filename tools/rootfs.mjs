@@ -45,7 +45,7 @@ const splitOnlyFiles = new Set(['/usr/include/ctype.h', '/usr/include/sys/time.h
   '/usr/share/man/man1/paste.1', '/usr/share/man/man1/printf.1', '/usr/share/man/man1/sed.1', '/usr/share/man/man1/sort.1', '/usr/share/man/man1/split.1',
   '/usr/share/man/man1/strings.1', '/usr/share/man/man1/syslogd.1', '/usr/share/man/man1/telnet.1', '/usr/share/man/man1/test.1', '/usr/share/man/man1/tr.1',
   '/usr/share/man/man1/tftpput.1', '/usr/share/man/man1/tput.1', '/usr/share/man/man1/tsort.1', '/usr/share/man/man1/unexpand.1', '/usr/share/man/man1/uudecode.1',
-  '/usr/share/man/man1/vi.1', '/usr/share/man/man1/wc.1', '/usr/share/man/man1/xargs.1', '/usr/share/man/man1/yes.1',
+  '/usr/share/man/man1/vi.1', '/usr/share/man/man1/wc.1', '/usr/share/man/man1/whois.1', '/usr/share/man/man1/xargs.1', '/usr/share/man/man1/yes.1',
   '/usr/share/man/man1/zinfo.1', '/usr/share/man/man1/zrun.1']);
 
 function readTree(diskPath, guestPath) {

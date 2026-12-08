@@ -86,6 +86,8 @@ const ftpGetPort = 46021;
 const ftpGetData = 46212;
 const fingerServicePort = 79;
 const fingerTestPort = 49079;
+const whoisServicePort = 43;
+const whoisTestPort = 49043;
 const outboundPeers = new Map();
 const outboundConnections = new Map();
 const ncPort = 47000;
@@ -252,7 +254,7 @@ function readFrame(frame) {
     return;
   }
   if ((testFtpGet && (port === ftpGetPort || port === ftpGetData)) ||
-      (testFinger && (port === fingerServicePort || port === fingerTestPort))) {
+      (testFinger && [fingerServicePort, fingerTestPort, whoisServicePort, whoisTestPort].includes(port))) {
     readOutboundPeer(segment, port);
     return;
   }
@@ -693,6 +695,10 @@ function readDnsQuery(frame, udp) {
       if (query.subarray(12).equals(wireName)) nativeName = label + '.test';
     }
   }
+  if (testFinger && query.subarray(12).equals(Buffer.concat([
+    Buffer.from([5]), Buffer.from('whois'), Buffer.from([4]), Buffer.from('iana'),
+    Buffer.from([3]), Buffer.from('org'), Buffer.from([0, 0, 1, 0, 1]),
+  ]))) nativeName = 'whois.iana.org';
   if (nativeName) {
     assert.deepEqual(frame.subarray(30, 34), resolverIp);
     nativeDnsNames.push(nativeName);
@@ -718,7 +724,7 @@ function readDnsQuery(frame, udp) {
       const alias = dnsRecord(question, 5, dnsPointer(query.length + address.length));
       answers.push(address, canonical, alias);
     }
-  } else if (nativeName === 'mirror.test') {
+  } else if (nativeName === 'mirror.test' || nativeName === 'whois.iana.org') {
     answers.push(dnsRecord(question, 1, clientIp));
   } else if (nativeName === 'loop.test') {
     answers.push(dnsRecord(question, 5, question));
@@ -1726,19 +1732,19 @@ async function checkFinger() {
   await waitFor('local shell', () => serial.endsWith('at286% '), 9000);
   const net = await consoleCommand('ifconfig ne0', 'ether');
   guestMac = Buffer.from(net.match(/ether ([0-9a-f:]+)/)[1].replaceAll(':', ''), 'hex');
-  async function query(args, port, request, chunks, answer) {
+  async function query(line, port, request, chunks, answer) {
     const start = serial.length;
-    qemu.stdin.write('finger ' + args + ' > /spool/finger-reply\r');
-    await waitFor('Finger request', () => outboundPeers.get(port)?.terminal.endsWith('\r\n'));
+    qemu.stdin.write(line + ' > /spool/finger-reply\r');
+    await waitFor('text query request', () => outboundPeers.get(port)?.terminal.endsWith('\r\n'));
     const peer = outboundPeers.get(port);
     assert.equal(peer.terminal, request);
     for (const [index, chunk] of chunks.entries()) {
-      await waitFor('Finger receive window', () => peer.window >= chunk.length && peer.acknowledged === peer.sequence);
+      await waitFor('text query receive window', () => peer.window >= chunk.length && peer.acknowledged === peer.sequence);
       const final = index === chunks.length - 1;
       peer.sentFin = final;
       tcp(peer, final ? 25 : 24, chunk);
     }
-    await waitFor('Finger query completion', () => peer.finished && serial.slice(start).endsWith('at286% '));
+    await waitFor('text query completion', () => peer.finished && serial.slice(start).endsWith('at286% '));
     await consoleCommand('echo $?', '\r\n0\r\n');
     const encoded = await consoleCommand('uuencode /spool/finger-reply FINGER', '\r\nend\r\n');
     assert.deepEqual(decodeUu(encoded, 'FINGER'), answer);
@@ -1746,15 +1752,23 @@ async function checkFinger() {
 
   const header = Buffer.from('Login: games\tName: Games Account\r\n');
   const body = Buffer.from('Playing at the console.\r\n'.repeat(20));
-  await query('-l games@10.0.2.2', fingerServicePort, '/W games\r\n',
+  await query('finger -l games@10.0.2.2', fingerServicePort, '/W games\r\n',
     [header, body, Buffer.from([27, 155, 13, 10])],
     Buffer.concat([header, body, Buffer.from('??\r\n')]));
   const users = Buffer.from('games\r\nguest\r\n');
-  await query('-ls @Archive.Test:' + fingerTestPort, fingerTestPort, '\r\n', [users], users);
+  await query('finger -ls @Archive.Test:' + fingerTestPort, fingerTestPort, '\r\n', [users], users);
   assert.ok(nativeDnsNames.includes('archive.test'));
   await consoleCommand('finger guest@10.0.2.2:65536', 'usage: finger');
   await consoleCommand('echo $?', '\r\n2\r\n');
   console.log('Passed: finger sends exact named and empty requests, resolves IPv4 names, and streams printable replies.');
+  const registry = [Buffer.from('domain: org\r\n'), Buffer.from('source: demo\r\n')];
+  await query('whois org', whoisServicePort, 'org\r\n', registry, Buffer.concat(registry));
+  await query('whois -h Archive.Test -p ' + whoisTestPort + ' "example test"',
+    whoisTestPort, 'example test\r\n', registry, Buffer.concat(registry));
+  assert.ok(nativeDnsNames.includes('whois.iana.org'));
+  await consoleCommand('whois -p 65536 org', 'usage: whois');
+  await consoleCommand('echo $?', '\r\n2\r\n');
+  console.log('Passed: whois resolves its default host, sends exact requests to default and selected ports, and streams replies until EOF.');
 }
 
 async function checkFtpGet() {

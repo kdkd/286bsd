@@ -4,6 +4,12 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#ifdef WHOIS_CLIENT
+#define CLIENT "whois: "
+#else
+#define CLIENT "finger: "
+#endif
+
 static int report(char *text, int status)
 {
     write(2,text,strlen(text));
@@ -12,7 +18,11 @@ static int report(char *text, int status)
 
 static int usage(void)
 {
+#ifdef WHOIS_CLIENT
+    return report("usage: whois [-h HOST] [-p PORT] QUERY\r\n",2);
+#else
     return report("usage: finger [-ls] [USER]@HOST[:PORT]\r\n",2);
+#endif
 }
 
 static int write_all(int fd, char *text, int length)
@@ -57,13 +67,64 @@ static int copy_reply(int fd)
     return length<0;
 }
 
+static int failure(char *message)
+{
+    write(2,CLIENT,strlen(CLIENT));
+    return report(message,1);
+}
+
+static int query_server(char *host, int port, char *query, int length)
+{
+    char addr[16];
+    int fd, status;
+
+    memset(addr,0,16);
+    addr[0]=16;
+    addr[1]=AF_INET;
+    addr[2]=port>>8;
+    addr[3]=port;
+    if (resolve(host,&addr[4])) return failure("unknown host\r\n");
+    fd=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);
+    if (fd<0) return failure("cannot open socket\r\n");
+    if (connect(fd,addr,16)) {
+        close(fd);
+        return failure("connection failed\r\n");
+    }
+    status=write_all(fd,query,length) || copy_reply(fd);
+    if (close(fd) || status) return failure("I/O failed\r\n");
+    return 0;
+}
+
+#ifdef WHOIS_CLIENT
+int main(int argc, char **argv)
+{
+    char query[128];
+    char *host="whois.iana.org", *text;
+    int port=43, opt, length=0;
+
+    while ((opt=getopt(argc,argv,"h:p:"))!=-1) {
+        if (opt=='h') host=optarg;
+        else if (opt=='p') port=port_number(optarg);
+        else return usage();
+    }
+    if (optind+1!=argc || !port || !*host) return usage();
+    text=argv[optind];
+    if (!*text) return usage();
+    while (*text) {
+        if (*text<32 || *text>126 || length>=126) return usage();
+        query[length++]=*text++;
+    }
+    query[length++]=13;
+    query[length++]=10;
+    return query_server(host,port,query,length);
+}
+#else
 int main(int argc, char **argv)
 {
     char query[128];
     char host[128];
-    char addr[16];
     char *target;
-    int opt, detailed=0, port=79, ix=0, qlen=0, hlen=0, fd, status;
+    int opt, detailed=0, port=79, ix=0, qlen=0, hlen=0;
 
     while ((opt=getopt(argc,argv,"ls"))!=-1) {
         if (opt=='l') detailed=1;
@@ -95,19 +156,6 @@ int main(int argc, char **argv)
     if (target[ix]==':') port=port_number(&target[ix+1]);
     if (!port) return usage();
 
-    memset(addr,0,16);
-    addr[0]=16;
-    addr[1]=AF_INET;
-    addr[2]=port>>8;
-    addr[3]=port;
-    if (resolve(host,&addr[4])) return report("finger: unknown host\r\n",1);
-    fd=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);
-    if (fd<0) return report("finger: cannot open socket\r\n",1);
-    if (connect(fd,addr,16)) {
-        close(fd);
-        return report("finger: connection failed\r\n",1);
-    }
-    status=write_all(fd,query,qlen) || copy_reply(fd);
-    if (close(fd) || status) return report("finger: I/O failed\r\n",1);
-    return 0;
+    return query_server(host,port,query,qlen);
 }
+#endif

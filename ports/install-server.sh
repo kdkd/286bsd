@@ -8,7 +8,12 @@ if make -f /usr/src/ports/extra/Makefile.cf server && make -f /usr/src/ports/Mak
 then
     if cc -o /spool/bin/ftp /usr/src/ports/extra/ftpget.c && cc -o /spool/bin/tftpput /usr/src/ports/extra/tftpput.c
     then
-        cc -o /spool/bin/finger /usr/src/ports/extra/finger.c && make -f /usr/src/ports/games/Makefile.cf
+        if cc -o /spool/bin/finger /usr/src/ports/extra/finger.c && cc -DWHOIS_CLIENT=1 -o /spool/bin/whois /usr/src/ports/extra/finger.c
+        then
+            make -f /usr/src/ports/games/Makefile.cf
+        else
+            false
+        fi
     else
         false
     fi

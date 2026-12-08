@@ -1,0 +1,27 @@
+WHOIS(1)                     286BSD Commands                    WHOIS(1)
+
+NAME
+     whois - query a WHOIS server
+
+SYNOPSIS
+     whois [-h host] [-p port] query
+
+DESCRIPTION
+     Connect over IPv4, send a single query ending in CRLF, and print
+     the reply until the server closes the connection. The default
+     server is whois.iana.org on TCP port 43.
+
+     Quote a query with spaces. Use -h for another server and -p for
+     a different port. Responses can be redirected to a file or piped
+     to another command.
+
+     The query can contain up to 126 printable ASCII bytes.
+     The reply replaces nonprintable bytes other than tabs and line
+     endings with question marks.
+
+EXIT STATUS
+     0 indicates success, 1 a lookup or connection error, and
+     2 invalid arguments.
+
+SEE ALSO
+     finger(1), host(1), RFC 3912
