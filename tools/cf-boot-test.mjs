@@ -2486,6 +2486,25 @@ async function checkViNumbers(serial) {
   console.log('Passed: vi toggles line numbers and keeps the cursor aligned through horizontal scrolling.');
 }
 
+async function checkIdentity(serial) {
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('id', '\r\nuid=0(root) gid=0(wheel) groups=0(wheel)\r\n');
+    await command('id 2', '\r\nuid=2(operator) gid=5(operator) groups=5(operator)\r\n');
+    await command('id -G games', '\r\n13\r\n');
+    await command('id -g -n 1000', '\r\nguest\r\n');
+    await command('id -ru', '\r\n0\r\n');
+    await command('id -un -- operator', '\r\noperator\r\n');
+    await command('groups', '\r\nwheel\r\n');
+    await command('groups guest', '\r\nguest\r\n');
+    await command('id -ug', 'usage: id');
+    await command('echo $?', '\r\n1\r\n');
+    await command('id absent', 'id: unknown user');
+    await command('echo $?', '\r\n1\r\n');
+  });
+  console.log('Passed: id and groups report the current or a named account with its correct group.');
+}
+
 async function checkSedAddresses(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'sed-lines');
@@ -5826,6 +5845,7 @@ try {
     await checkViYank(serial);
     await checkViRead(serial);
     await checkViNumbers(serial);
+    await checkIdentity(serial);
     await checkCompactArgs(serial);
     await checkSedAddresses(serial);
     await checkStringMacros(serial);

@@ -41,6 +41,7 @@
 /usr/bin history history CF_COMMAND_OVERLAYS
 /usr/bin hexdump od
 /usr/bin id id
+/usr/bin groups groups CF_COMMAND_OVERLAYS
 /usr/bin logger logger
 /usr/bin wall wall
 /usr/bin man man

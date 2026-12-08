@@ -1,0 +1,26 @@
+ID(1)  286BSD General Commands
+
+NAME
+    id, groups - display user and group identity
+
+SYNOPSIS
+    id [user]
+    id -G [-n] [user]
+    id -g [-nr] [user]
+    id -u [-nr] [user]
+    groups [user]
+
+DESCRIPTION
+    id prints the user ID, group ID, and their names. With no operand,
+    it reports the current session. Specify a login name or numeric
+    user ID to query another built-in account.
+
+    -u prints the user ID. -g and -G print the primary group ID.
+    Use -n with any of these options to print a name.
+    Each session has one user ID and one group ID. -r selects the
+    same ID when used with -u or -g.
+
+    groups prints the group name, the same as id -Gn.
+
+SEE ALSO
+    who(1), whoami(1)

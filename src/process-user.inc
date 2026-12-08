@@ -54,6 +54,185 @@ cmd_whoami:
     say newline
     jmp ok
 
+%ifdef CF_COMMAND_OVERLAYS
+ID_NAME equ 0x100
+ID_REAL equ 0x200
+ID_USER equ 4
+ID_GROUP equ 6
+ID_GROUPS equ 8
+
+cmd_groups:
+    mov bp, ID_GROUPS|ID_NAME
+    jmp overlay_id.select
+
+cmd_id:
+    xor bp, bp
+.option:
+    cmp byte [si], '-'
+    jne .select
+    inc si
+    cmp byte [si], ' '
+    jbe .usage
+    cmp byte [si], '-'
+    jne .flag
+    inc si
+    cmp byte [si], ' '
+    ja .usage
+    call skip_spaces
+    jmp .select
+.flag:
+    lodsb
+    cmp al, ' '
+    jbe .break
+    cmp al, 'n'
+    je .name_flag
+    cmp al, 'r'
+    je .real_flag
+    mov dx, ID_USER
+    cmp al, 'u'
+    je .format
+    mov dx, ID_GROUP
+    cmp al, 'g'
+    je .format
+    mov dx, ID_GROUPS
+    cmp al, 'G'
+    jne .usage
+.format:
+    test bp, 0xff
+    jnz .usage
+    or bp, dx
+    jmp .flag
+.name_flag:
+    or bp, ID_NAME
+    jmp .flag
+.real_flag:
+    or bp, ID_REAL
+    jmp .flag
+.break:
+    dec si
+    call skip_spaces
+    jmp .option
+.select:
+    mov bx, bp
+    xor bh, bh
+    test bx, bx
+    jnz .specific
+    test bp, bp
+    jnz .usage
+    call id_account
+    jc .unknown
+    say uid_label
+    mov ax, [di+4]
+    call print_number
+    say gid_open
+    mov si, [di]
+    call print
+    say gid_label
+    call id_print_group
+    say groups_label
+    call id_print_group
+    jmp .done
+.specific:
+    cmp bx, ID_GROUPS
+    jne .account
+    test bp, ID_REAL
+    jnz .usage
+.account:
+    call id_account
+    jc .unknown
+    mov bx, bp
+    xor bh, bh
+    cmp bx, ID_USER
+    je .numeric
+    mov bx, ID_GROUP
+.numeric:
+    test bp, ID_NAME
+    jnz .name
+    mov ax, [bx+di]
+    call print_number
+    jmp .done
+.name:
+    mov si, [di]
+    cmp bx, ID_USER
+    je .show
+    call id_group_name
+.show:
+    call print
+.done:
+    say newline
+    jmp ok
+.usage:
+    say id_usage
+    mov ax, 1
+    ret
+.unknown:
+    say id_unknown
+    mov ax, 1
+    ret
+
+; The fixed account table is shared with the kernel's session identity.
+id_account:
+    cmp byte [si], 0
+    jne .operand
+    call identity
+    clc
+    ret
+.operand:
+    call shell_path_word
+    jc .missing
+    cmp byte [si], 0
+    jne .missing
+    mov si, dx
+    mov di, U(account_table)
+.name:
+    push di
+    mov di, [di]
+    call same
+    pop di
+    je .found
+    add di, 8
+    cmp di, U(account_table_end)
+    jb .name
+    call asm_number
+    jc .missing
+    cmp byte [si], 0
+    jne .missing
+    mov di, U(account_table)
+.uid:
+    cmp ax, [di+4]
+    je .found
+    add di, 8
+    cmp di, U(account_table_end)
+    jb .uid
+.missing:
+    stc
+    ret
+.found:
+    clc
+    ret
+
+id_group_name:
+    mov si, [di]
+    cmp word [di+6], 0
+    jne .done
+    mov si, U(id_wheel)
+.done:
+    ret
+
+id_print_group:
+    mov ax, [di+6]
+    call print_number
+    say gid_open
+    call id_group_name
+    call print
+    mov al, ')'
+    jmp print_char
+
+id_wheel db "wheel",0
+id_usage db "usage: id [-G[n] | -g[nr] | -u[nr]] [USER]",13,10,0
+id_unknown db "id: unknown user",13,10,0
+groups_label db " groups=",0
+%else
 cmd_id:
     say uid_label
     call identity
@@ -73,6 +252,7 @@ cmd_id:
     call print_char
     say newline
     jmp ok
+%endif
 
 uid_label db "uid=",0
 gid_label db ") gid=",0

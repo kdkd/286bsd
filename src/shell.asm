@@ -243,6 +243,7 @@ pager_data
 %define cmd_vmstat overlay_vmstat
 %define cmd_meminfo overlay_meminfo
 %define cmd_id overlay_id
+%define cmd_groups overlay_groups
 %define cmd_whoami overlay_whoami
 %include "process-user.inc"
 %undef cmd_w
@@ -251,6 +252,7 @@ pager_data
 %undef cmd_vmstat
 %undef cmd_meminfo
 %undef cmd_id
+%undef cmd_groups
 %undef cmd_whoami
 %define cmd_sleep overlay_sleep
 %include "sleep-user.inc"

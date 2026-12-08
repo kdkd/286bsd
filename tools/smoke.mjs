@@ -2250,6 +2250,10 @@ async function runTests() {
   await command('tty', '/dev/ttyp1', games);
   await command('tty', '/dev/ttyp2', operator);
   await command('id', 'uid=7(games) gid=13(games)', games);
+  if (splitShell) {
+    await command('id -un', '\r\ngames\r\n', games);
+    await command('groups', '\r\ngames\r\n', games);
+  }
   await command('who', 'operator\tttyp2');
   assert.match(await command('last', 'root\tttyv0\t0 - still logged in'), /guest\tttyp0\t\d+ - still logged in/);
   await command('users', 'root guest games operator');

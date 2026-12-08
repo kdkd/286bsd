@@ -1181,6 +1181,7 @@ account_table:
     dw U(account_guest),U(home_guest),GUEST_UID,GUEST_GID
     dw U(account_games),U(home_games),GAMES_UID,GAMES_GID
     dw U(account_operator),U(home_operator),OPERATOR_UID,OPERATOR_GID
+account_table_end:
 home_root db '/'
 account_root db "root",0
 home_guest db "/home/"
