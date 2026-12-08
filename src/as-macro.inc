@@ -1,7 +1,10 @@
 %define ASM_MACRO_LIMIT 8
 %define ASM_MACRO_MAX_ARGS 9
-%define ASM_MACRO_ARITY ASM_NAME_BYTES
-%define ASM_MACRO_FRAME (ASM_MACRO_ARITY+1)
+%define ASM_MACRO_MIN ASM_NAME_BYTES
+%define ASM_MACRO_MAX (ASM_MACRO_MIN+1)
+%define ASM_MACRO_DEFAULT (ASM_MACRO_MAX+1)
+%define ASM_MACRO_DEFAULT_BYTES 16
+%define ASM_MACRO_FRAME (ASM_MACRO_DEFAULT+ASM_MACRO_DEFAULT_BYTES)
 %define ASM_MACRO_BYTES (ASM_MACRO_FRAME+ASM_FRAME_BYTES)
 %define ASM_MACRO_CALL_SOURCE 0
 %define ASM_MACRO_CALL_LINE 2
@@ -9,7 +12,8 @@
 %define ASM_MACRO_CALL_ARITY 5
 %define ASM_MACRO_CALL_REPEAT 6
 %define ASM_MACRO_CALL_ID 8
-%define ASM_MACRO_CALL_ARGS 10
+%define ASM_MACRO_CALL_MAX 10
+%define ASM_MACRO_CALL_ARGS 11
 %define ASM_MACRO_CALL_BYTES (ASM_MACRO_CALL_ARGS+ASM_LINE_BYTES)
 
 ; Record the reader position after the opening line. Scan past the
@@ -22,6 +26,8 @@ asm_macro_open:
     call asm_macro_signature
     jc .done
     push ax
+    push si
+    mov si, U(asm_pp_ident)
     call asm_macro_find
     jnc .save
     cmp byte [U(asm_macro_count)], ASM_MACRO_LIMIT
@@ -31,15 +37,20 @@ asm_macro_open:
     call copy_string
     pop di
 .save:
+    pop si
     pop ax
-    mov [di+ASM_MACRO_ARITY], al
+    mov [di+ASM_MACRO_MIN], ax
+    push di
+    add di, ASM_MACRO_DEFAULT
+    call copy_string
+    pop di
     add di, ASM_MACRO_FRAME
     call asm_source_save_position
     clc
 .done:
     ret
 .full:
-    pop ax
+    add sp, 4
     jmp asm_invalid
 
 asm_macro_remove:
@@ -47,11 +58,14 @@ asm_macro_remove:
     jnz .done
     call asm_macro_signature
     jc .done
+    cmp byte [si], 0
+    jne asm_invalid
     push ax
+    mov si, U(asm_pp_ident)
     call asm_macro_find
     pop ax
     jc .missing
-    cmp al, [di+ASM_MACRO_ARITY]
+    cmp ax, [di+ASM_MACRO_MIN]
     jne .missing
     mov cx, U(asm_macros_end)-ASM_MACRO_BYTES
     sub cx, di
@@ -63,7 +77,8 @@ asm_macro_remove:
 .done:
     ret
 
-; Return the macro name in SI and its declared argument count in AX.
+; Return the minimum and maximum arities in AL and AH, and the optional
+; default in SI. The parsed name remains in asm_pp_ident.
 asm_macro_signature:
     call asm_pp_name
     jc .done
@@ -71,8 +86,62 @@ asm_macro_signature:
     jc .done
     cmp ax, ASM_MACRO_MAX_ARGS
     ja asm_invalid
-    call asm_end_line
-    mov si, U(asm_pp_ident)
+    mov ah, al
+    cmp byte [si], '-'
+    jne .default
+    inc si
+    push ax
+    call asm_number
+    pop dx
+    jc .done
+    cmp ax, ASM_MACRO_MAX_ARGS
+    ja asm_invalid
+    cmp al, dl
+    jb asm_invalid
+    mov ah, al
+    mov al, dl
+.default:
+    call skip_spaces
+    cmp byte [si], 0
+    je .valid
+    cmp al, ah
+    je asm_invalid
+    push si
+    push ax
+    mov cx, ASM_MACRO_DEFAULT_BYTES
+    xor dh, dh
+.byte:
+    lodsb
+    test al, al
+    jz .end
+    test dh, dh
+    jnz .quoted
+    cmp al, ','
+    je .bad
+    cmp al, '"'
+    je .open_quote
+    cmp al, 39
+    jne .next
+.open_quote:
+    mov dh, al
+    jmp .next
+.quoted:
+    cmp al, dh
+    jne .next
+    xor dh, dh
+.next:
+    loop .byte
+.bad:
+    pop ax
+    pop si
+    jmp asm_invalid
+.end:
+    test dh, dh
+    jnz .bad
+    pop ax
+    pop si
+.valid:
+    clc
 .done:
     ret
 
@@ -160,13 +229,15 @@ asm_macro_call:
 ; Copy the caller's argument text since reading the body reuses the
 ; source chunk and line buffer. Only commas outside quotes split arguments.
 asm_macro_bind:
-    mov dl, [di+ASM_MACRO_ARITY]
-    mov [bx+ASM_MACRO_CALL_ARITY], dl
-    test dl, dl
-    jz asm_end_line
+    mov dl, [di+ASM_MACRO_MAX]
     push di
     lea di, [bx+ASM_MACRO_CALL_ARGS]
     xor dh, dh
+    call skip_spaces
+    cmp byte [si], 0
+    je .count
+    test dl, dl
+    jz .bad
 .argument:
     call skip_spaces
     mov cx, di
@@ -203,10 +274,36 @@ asm_macro_bind:
     dec dl
     jmp .argument
 .end:
-    cmp dx, 1
-    jne .bad
+    test dh, dh
+    jnz .bad
     call .terminate
+    dec dl
+.count:
+    mov cx, di
     pop di
+    mov al, [di+ASM_MACRO_MAX]
+    mov [bx+ASM_MACRO_CALL_MAX], al
+    sub al, dl
+    cmp al, [di+ASM_MACRO_MIN]
+    jb asm_invalid
+    mov [bx+ASM_MACRO_CALL_ARITY], al
+    jne .done
+    cmp byte [di+ASM_MACRO_DEFAULT], 0
+    je .done
+    lea si, [di+ASM_MACRO_DEFAULT]
+    push di
+    mov di, cx
+    lea cx, [bx+ASM_MACRO_CALL_BYTES]
+.append:
+    cmp di, cx
+    jae .bad
+    lodsb
+    stosb
+    test al, al
+    jnz .append
+    pop di
+    inc byte [bx+ASM_MACRO_CALL_ARITY]
+.done:
     clc
     ret
 .bad:
@@ -288,7 +385,11 @@ asm_macro_expand:
     add si, 3
 .value:
     cmp al, [bx+ASM_MACRO_CALL_ARITY]
-    ja asm_invalid
+    jbe .provided
+    cmp al, [bx+ASM_MACRO_CALL_MAX]
+    jbe .next
+    jmp asm_invalid
+.provided:
     test al, al
     jz .count
     push si

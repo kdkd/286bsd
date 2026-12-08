@@ -5417,6 +5417,11 @@ async function checkAssemblerMacros(serial) {
       '%unmacro emit_nine 9', '%macro record 2',
       '%{1}_start equ %2', '%1 %+ _size equ 2', 'db %{0}, "%{1}"',
       '%endmacro', 'record demo, 0x34', 'dw demo_start, demo_size',
+      '%macro emit_opt 1-3 "a,b"', 'db %0, %1, %2', '%if %0 = 3',
+      'db %3', '%endif', '%endmacro', 'emit_opt 1', 'emit_opt 2, 3',
+      'emit_opt 4, 5, 6', '%unmacro emit_opt 1-3',
+      '%macro zero_opt 0-1', 'db %0', '%if %0', 'db %1', '%endif',
+      '%endmacro', 'zero_opt', 'zero_opt 0x71', '%unmacro zero_opt 0-1',
       'dw 0x5aad', '',
     ].join('\n')],
     ['macro.inc', [
@@ -5425,6 +5430,10 @@ async function checkAssemblerMacros(serial) {
     ].join('\n')],
     ['macro-open.s', '%macro missing 0\ndb 1\n'],
     ['macro-arity.s', '%macro argument 10\ndb 1\n%endmacro\n'],
+    ['macro-range.s', '%macro argument 3-2\ndb 1\n%endmacro\n'],
+    ['macro-defaults.s', '%macro argument 1-3 2,3\ndb 1\n%endmacro\n'],
+    ['macro-default-long.s', '%macro argument 1-2 "0123456789abcdef"\ndb 1\n%endmacro\n'],
+    ['macro-range-short.s', '%macro argument 2-3 3\ndb %1\n%endmacro\nargument 1\n'],
     ['macro-close.s', '%endmacro\ndb 1\n'],
     ['macro-recur.s', '%macro recur 0\nrecur\n%endmacro\nrecur\n'],
     ['macro-if.s', '%macro unbalanced 0\n%if 0\ndb 1\n%endmacro\nunbalanced\n'],
@@ -5459,7 +5468,7 @@ async function checkAssemblerMacros(serial) {
     assert.deepEqual(decodeUu(image, 'MACROS'), readFileSync(expected));
   });
   writeFileSync(disk, clean);
-  console.log('Passed: assembler macros match NASM with joined tokens, positional arguments, local labels, and nested calls.');
+  console.log('Passed: assembler macros match NASM with joined tokens, positional and optional arguments, local labels, and nested calls.');
 }
 
 async function checkAssemblerShifts(serial) {
