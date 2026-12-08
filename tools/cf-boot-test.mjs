@@ -5143,6 +5143,50 @@ async function checkAssemblerDefinitionCapacity(serial) {
   console.log('Passed: a full definition table and an overlong name preserve existing output and the previous C executable.');
 }
 
+async function checkAssemblerDiskDefinitions(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'as-large.s');
+  const tooLarge = join(scratch, 'as-too-large.s');
+  const expected = join(scratch, 'as-large.bin');
+  const guard = join(scratch, 'as-guard.bin');
+  const definitions = Array.from({ length: 700 }, (_, index) =>
+    `%define ITEM_${String(index).padStart(3, '0')} ${index}`);
+  writeFileSync(source, [...definitions.slice(0, 510), '%assign ITEM_297 ITEM_297 + SEED',
+    '%undef ITEM_288', '%ifdef ITEM_288', '%error stale value', '%endif',
+    '%assign ITEM_288 42', '%undef ITEM_003', '%define ITEM_267 "disk and RAM"',
+    '%if ITEM_301 != 301', '%error wrong value', '%endif',
+    'dw ITEM_002, ITEM_071, ITEM_297, ITEM_288, ITEM_509', 'db ITEM_267',
+    'times 6000 db 90', ''].join('\n'));
+  writeFileSync(tooLarge, [...definitions, 'ret', ''].join('\n'));
+  writeFileSync(guard, Buffer.alloc(2048, 0xa5));
+  execFileSync('nasm', ['-DSEED=19', '-f', 'bin', '-o', expected, source]);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'guard.bin', guard]);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'as-large.s', source]);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'as-too-large.s', tooLarge]);
+  try {
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('cd /spool', prompt);
+      await command('write output.bin previous version', prompt);
+      const baseline = await command('df /spool', prompt);
+      const checksum = await command('cksum guard.bin', prompt);
+      await command('as -DSEED=19 -L -b -o output.bin as-large.s', 'as: wrote output.bin');
+      const assembled = await command('uuencode output.bin SPILL', '\r\nend\r\n');
+      assert.deepEqual(decodeUu(assembled, 'SPILL'), readFileSync(expected));
+      assert.equal(await command('df /spool', prompt), baseline);
+      await command('as -L -b -o output.bin as-too-large.s', 'as: definition table full');
+      assert.equal(await command('df /spool', prompt), baseline);
+      await command('as -DSEED=19 -b -o output.bin as-large.s', 'as: definition table full');
+      const previous = await command('uuencode output.bin SPILL', '\r\nend\r\n');
+      assert.deepEqual(decodeUu(previous, 'SPILL'), readFileSync(expected));
+      assert.equal(await command('cksum guard.bin', prompt), checksum);
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: as -L reads and changes 510 definitions across chained CF pages, stages output separately, and releases both extents on success and failure.');
+}
+
 async function checkAssemblerAssignments(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'assign.s');
@@ -6839,6 +6883,7 @@ try {
     await checkAssemblerConditionals(serial);
     await checkAssemblerDefinitions(serial);
     await checkAssemblerDefinitionCapacity(serial);
+    await checkAssemblerDiskDefinitions(serial);
     await checkAssemblerAssignments(serial);
     await checkAssemblerExpressionMacros(serial);
     await checkAssemblerAliases(serial);

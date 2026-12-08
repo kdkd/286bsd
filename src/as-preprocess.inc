@@ -23,6 +23,10 @@
 ; Save the command-line definitions so each assembly pass starts the same way.
 asm_pp_read_options:
     mov [U(asm_pp_options)], si
+%ifdef CF_AS_STORAGE
+    mov byte [U(asm_spill_option)], 0
+    mov word [U(asm_pp_base)], U(asm_pp_store)
+%endif
     mov byte [U(asm_pp_count)], 0
     mov word [U(asm_pp_end)], U(asm_pp_store)
     mov word [U(asm_include_path_end)], U(asm_include_paths)
@@ -64,7 +68,7 @@ asm_pp_read_options:
     jmp .option
 .include:
     cmp word [si], '-I'
-    jne .save
+    jne .large
     add si, 2
     call skip_spaces
     call shell_path_word
@@ -75,6 +79,17 @@ asm_pp_read_options:
     mov [bx], dx
     add word [U(asm_include_path_end)], 2
     jmp .option
+.large:
+%ifdef CF_AS_STORAGE
+    cmp word [si], '-L'
+    jne .save
+    cmp byte [si+2], ' '
+    ja .bad_option
+    mov byte [U(asm_spill_option)], 1
+    add si, 2
+    call skip_spaces
+    jmp .option
+%endif
 .save:
     cmp byte [U(asm_pp_count)], ASM_PP_OPTIONS
     ja .bad_define
@@ -119,9 +134,13 @@ asm_pp_seed:
     mov [U(asm_pp_count)], al
     mov cx, [U(asm_pp_saved_size)]
     mov si, U(asm_pp_saved)
-    mov di, U(asm_pp_store)
+    mov di, [U(asm_pp_base)]
     rep movsb
     mov [U(asm_pp_end)], di
+%ifdef CF_AS_STORAGE
+    cmp byte [U(asm_spill_option)], 0
+    jne asm_spill_reset
+%endif
     ret
 
 ; Return AX zero for an ordinary active line, one for a handled or
@@ -653,6 +672,10 @@ asm_pp_remove:
     mov si, U(asm_pp_ident)
     call asm_pp_find
     jc .success
+%ifdef CF_AS_STORAGE
+    cmp di, U(asm_pp_store)
+    jb .spilled
+%endif
     call asm_pp_drop_text
     dec byte [U(asm_pp_count)]
     push bx
@@ -667,6 +690,11 @@ asm_pp_remove:
     pop si
     clc
     ret
+%ifdef CF_AS_STORAGE
+.spilled:
+    pop si
+    jmp asm_spill_remove
+%endif
 
 asm_pp_drop_text:
     cmp byte [di+ASM_PP_HAS_NUMBER], ASM_PP_EXPRESSION
@@ -694,7 +722,7 @@ asm_pp_drop_text:
     ; SI holds the old bank end. Adjust references to the strings moved
     ; down within that bank. Leave the replaced record for the caller.
     mov bp, bx
-    mov di, U(asm_pp_store)
+    mov di, [U(asm_pp_base)]
 .entry:
     cmp di, [U(asm_pp_end)]
     jae .restore
@@ -736,6 +764,16 @@ asm_pp_record:
     mov si, U(asm_pp_ident)
     call asm_pp_find
     jnc .replace
+%ifdef CF_AS_STORAGE
+    cmp dl, ASM_PP_EXPRESSION
+    jae .append
+    cmp word [U(asm_pp_base)], U(asm_pp_store)
+    je .append
+    pop ax
+    pop si
+    jmp asm_spill_fallback
+.append:
+%endif
     push di
     add di, ASM_PP_NAME
 .name_byte:
@@ -750,6 +788,10 @@ asm_pp_record:
     pop di
     jmp .record
 .replace:
+%ifdef CF_AS_STORAGE
+    cmp di, U(asm_pp_store)
+    jb asm_spill_replace
+%endif
     cmp dl, ASM_PP_EXPRESSION
     jae .record
     call asm_pp_drop_text
@@ -764,6 +806,11 @@ asm_pp_record:
     pop di
     pop ax
     pop si
+%ifdef CF_AS_STORAGE
+    cmp byte [U(asm_spill_option)], 0
+    jne asm_spill_fallback
+%endif
+asm_pp_full:
     mov word [U(asm_error_text)], U(asm_pp_store_error)
     jmp asm_invalid
 
@@ -1473,7 +1520,7 @@ asm_pp_name:
 ; SI points to a terminated macro name. DI is its record or the next slot.
 asm_pp_find:
     push bx
-    mov di, U(asm_pp_store)
+    mov di, [U(asm_pp_base)]
 .next:
     cmp di, [U(asm_pp_end)]
     jae .missing
@@ -1486,6 +1533,10 @@ asm_pp_find:
     jmp .next
 .missing:
     pop bx
+%ifdef CF_AS_STORAGE
+    cmp word [U(asm_pp_base)], U(asm_pp_store)
+    jne asm_spill_lookup
+%endif
     stc
     ret
 .found:
@@ -1545,6 +1596,10 @@ asm_include_paths_end:
 asm_pp_depth db 0
 asm_pp_count db 0
 asm_pp_end dw 0
+asm_pp_base dw U(asm_pp_store)
+%ifdef CF_AS_STORAGE
+asm_spill_option db 0
+%endif
 asm_pp_text_next dw 0
 asm_pp_tail_next dw 0
 asm_pp_expr_depth db 0
@@ -1561,4 +1616,6 @@ asm_pp_text_slots equ asm_pp_store+ASM_PP_STORE_BYTES
 asm_pp_text_slots_end equ asm_pp_text_slots+ASM_PP_ROOT_TEXT_BYTES
 asm_pp_saved_count db 0
 asm_pp_saved_size dw 0
-asm_pp_saved equ asm_repeat_frames-ASM_PP_SAVED_BYTES
+; Clock assembly uses this buffer for output. Streamed assembly uses it
+; to seed command-line definitions on both passes.
+asm_pp_saved equ asm_output

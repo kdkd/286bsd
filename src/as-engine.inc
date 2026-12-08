@@ -17,6 +17,15 @@ assemble_source:
     je .load_clock
     call asm_source_begin
     jc .file_error
+%ifdef CF_AS_STORAGE
+    cmp byte [U(asm_spill_option)], 0
+    je .first_pass
+    mov bx, CF_AS_STORAGE_OVERLAY
+    sys SYS_SHELL_OVERLAY
+    test ax, ax
+    jnz .file_error
+    mov word [U(asm_pp_base)], CF_AS_STORAGE_ADDR+512
+%endif
     jmp .first_pass
 .load_clock:
 %endif
@@ -65,6 +74,13 @@ assemble_source:
 %endif
     mov word [U(asm_lineno)], 0
 .line:
+%ifdef CF_AS_STORAGE
+    cmp byte [U(asm_spill_option)], 0
+    je .scan_line
+    cmp byte [U(asm_spill_failed)], 0
+    jne .file_error
+.scan_line:
+%endif
     mov si, [U(asm_scan)]
     cmp si, [U(asm_end)]
 %ifdef CF_COMMAND_OVERLAYS

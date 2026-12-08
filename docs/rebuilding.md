@@ -268,6 +268,13 @@ The assembler allows sixteen levels of conditional nesting. Macro names
 can use up to 31 characters. The table packs shared definition names
 into 1,296 bytes, using four bytes plus the name length per definition.
 
+On the disk-loaded AT workstation, use `as -L -b -o FILE SOURCE` for
+larger definition tables. The assembler uses an unnamed CF extent for
+additional flags and numeric values. Macro text fits in the shell's
+RAM tables. A large output can use a second extent while both passes
+run. The assembler releases its workspace when the command finishes
+and preserves the previous output if assembly fails.
+
 Pass `-DNAME` to define a flag or `-DNAME=NUMBER` to supply a value from
 the build recipe. Up to fifteen definitions can come from the command line.
 Leading `-D` flags can be used with either

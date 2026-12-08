@@ -25,6 +25,9 @@ drop_session:
 %ifdef CF_COMMAND_OVERLAYS
     call spool_pipe_drop_input
     call spool_stage_release
+%ifdef CF_AS_STORAGE
+    call spool_work_release
+%endif
 %endif
     mov word [capture_on+bx], 0
     mov di, bx

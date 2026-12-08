@@ -200,6 +200,9 @@ export function shellBinary(image) {
       }
       labels.push('shell_files_overlay');
     }
+    if (values.has('shell_as_storage_overlay_disk') || values.has('shell_as_storage_overlay_size')) {
+      labels.push('shell_as_storage_overlay');
+    }
     if (extra !== undefined && (![shellExtraLba, ...relocatedLanguageLbas, oldShellAtExtraLba].includes(extra) ||
         !labels.includes('shell_language_overlay'))) {
       throw new Error('Invalid shell language extent');
@@ -267,6 +270,9 @@ export function shellBinary(image) {
       } else if (label === 'shell_files_overlay') {
         lba = files;
         if (lba + count > filesLimits.get(lba)) throw new Error('Invalid file command overlay extent');
+      } else if (label === 'shell_as_storage_overlay') {
+        if (count !== 1) throw new Error('Invalid assembler storage overlay extent');
+        diskEnd++;
       } else if (relocated) {
         lba = extraEnd;
         extraEnd += count;

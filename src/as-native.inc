@@ -43,6 +43,15 @@ overlay_as_program:
     mov word [U(asm_include_count)], 0
     mov word [U(asm_include_next)], 0
     call assemble_source
+%ifdef CF_AS_STORAGE
+    pushf
+    cmp byte [U(asm_spill_option)], 0
+    je .assembled
+    mov cx, SPOOL_WORK_CLOSE
+    sys SYS_SPOOL_DIRECTORY
+.assembled:
+    popf
+%endif
     jc .failed
     mov bx, U(asm_program_output)
     mov ax, [U(asm_cursor)]

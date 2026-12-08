@@ -137,8 +137,14 @@ cf_shell_overlay_load:
     imul si, si, 6
     mov di, shell_overlay_base
     cmp si, CF_CC_LIBRARY_OVERLAY*6
-    jne .read
+    jne .separate
     mov di, CF_CC_LIBRARY_ADDR
+.separate:
+%ifdef CF_AS_STORAGE
+    cmp si, CF_AS_STORAGE_OVERLAY*6
+    jne .read
+    mov di, CF_AS_STORAGE_ADDR
+%endif
 .read:
     mov dx, [shell_overlay_table+si]
     mov cx, [shell_overlay_table+si+2]
@@ -176,6 +182,9 @@ shell_overlay_table:
     dw shell_build_overlay_lba, shell_build_overlay_sectors, shell_build_overlay_checksum
     dw shell_pager_overlay_lba, shell_pager_overlay_sectors, shell_pager_overlay_checksum
     dw shell_files_overlay_lba, shell_files_overlay_sectors, shell_files_overlay_checksum
+%ifdef CF_AS_STORAGE
+    dw shell_as_storage_overlay_lba, shell_as_storage_overlay_sectors, shell_as_storage_overlay_checksum
+%endif
 shell_overlay_table_end:
 shell_overlay_count equ (shell_overlay_table_end-shell_overlay_table)/6
 %endif

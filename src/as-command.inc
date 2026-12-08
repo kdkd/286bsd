@@ -64,7 +64,11 @@ cmd_as:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
+%ifdef CF_AS_STORAGE
+asm_usage db "usage: as [-L] [-DNAME[=NUMBER]] [-UNAME] [-I DIR] [[-b] -o PATH] SOURCE",13,10,0
+%else
 asm_usage db "usage: as [-DNAME[=NUMBER]] [-UNAME] [-I DIR] [[-b] -o PATH] SOURCE",13,10,0
+%endif
 %else
 asm_usage db "usage: as [-o PATH] SOURCE",13,10,0
 %endif

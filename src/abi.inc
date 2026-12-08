@@ -1,4 +1,4 @@
-%define BSD_RELEASE "5.31"
+%define BSD_RELEASE "5.32"
 %define BSD_MACHINE "i286"
 
 %define SYS_WRITE  0
@@ -23,7 +23,9 @@
         %define CF_COMMAND_OVERLAYS 1
         %define CF_EXTENDED_IO 1
         %define USER_BYTES 65520
-        %ifndef NO_NIC
+        %ifdef NO_NIC
+            %define CF_AS_STORAGE 1
+        %else
             %define CF_NATIVE_SOCKETS 1
         %endif
     %elifdef NO_NIC
@@ -47,6 +49,10 @@
     %define CF_PAGER_OVERLAY 8
     %define CF_FILES_OVERLAY 9
     %define CF_CC_LIBRARY_BYTES 1024
+    %ifdef CF_AS_STORAGE
+        %define CF_AS_STORAGE_ADDR 35328
+        %define CF_AS_STORAGE_OVERLAY 10
+    %endif
     %define CF_SHELL_LBA 640
     %define CF_SHELL_END 768
     %define CF_LOG_LBA_A 837
@@ -580,6 +586,12 @@
 %define SPOOL_TOUCH_EXISTING 21
 %define SPOOL_TOUCH_REFERENCE 22
 %define SPOOL_TOUCH_REFERENCE_EXISTING 23
+%ifdef CF_AS_STORAGE
+    %define SPOOL_WORK_OPEN 24
+    %define SPOOL_WORK_READ 25
+    %define SPOOL_WORK_WRITE 26
+    %define SPOOL_WORK_CLOSE 27
+%endif
 %define SPOOL_HEADER_MTIME 20
 %define CAPTURE_SPOOL 4
 %define CAPTURE_PIPE_SPOOL 5

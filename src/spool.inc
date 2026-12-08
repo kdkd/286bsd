@@ -978,6 +978,10 @@ proc_spool_directory:
 %ifdef CF_COMMAND_OVERLAYS
     cmp word [bp+F_CX], SPOOL_STAGE_ABORT
     je spool_stage_abort
+%ifdef CF_AS_STORAGE
+    cmp word [bp+F_CX], SPOOL_WORK_CLOSE
+    je spool_work_close
+%endif
 %endif
     cmp byte [spool_ready], 0
     je syscall.invalid
@@ -987,6 +991,14 @@ proc_spool_directory:
 %ifdef CF_COMMAND_OVERLAYS
     cmp ax, SPOOL_LIST_MTIME
     je .entry
+%ifdef CF_AS_STORAGE
+    cmp ax, SPOOL_WORK_OPEN
+    je spool_work_open
+    cmp ax, SPOOL_WORK_READ
+    je spool_work_read
+    cmp ax, SPOOL_WORK_WRITE
+    je spool_work_write
+%endif
     cmp ax, SPOOL_TOUCH_REFERENCE_EXISTING
 %elifdef CF_EXTENDED_IO
     cmp ax, SPOOL_REDIRECT
@@ -1367,6 +1379,9 @@ spool_rename:
 
 %ifdef CF_COMMAND_OVERLAYS
 %include "spool-stage.inc"
+%ifdef CF_AS_STORAGE
+%include "spool-work.inc"
+%endif
 
 ; Copy data into a free extent and publish its name only after the writes.
 ; AX is the source record and SI/CX the checked destination basename.
@@ -1636,5 +1651,8 @@ cf_cache_next resw 1
 cf_cache_hits resw 1
 cf_cache_misses resw 1
 spool_stage_bss
+%ifdef CF_AS_STORAGE
+spool_work_bss
+%endif
 %endif
 %endmacro

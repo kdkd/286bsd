@@ -155,9 +155,6 @@ overlay_assemble_clock_result:
 %include "as-patterns.inc"
 %include "as-command.inc"
 %include "as-native.inc"
-%define cmd_spin overlay_spin
-spin_command_code
-%undef cmd_spin
 %define cmd_bootstrap overlay_bootstrap
 %define cmd_bootstrap_argument overlay_bootstrap_argument
 %include "bootstrap-command.inc"
@@ -232,6 +229,9 @@ shell_build_overlay_end:
 
 section .pager follows=.build vfollows=.text align=512 valign=512
 shell_pager_overlay:
+%define cmd_spin overlay_spin
+spin_command_code
+%undef cmd_spin
 %include "df-dos.inc"
 %include "pager.inc"
 pager_data
@@ -303,7 +303,18 @@ df_data
 %undef cmd_mv
 shell_files_overlay_end:
 
+%ifdef CF_AS_STORAGE
+section .asstorage follows=.files vstart=CF_AS_STORAGE_ADDR align=512
+shell_as_storage_overlay:
+%include "as-storage.inc"
+shell_as_storage_overlay_end:
+    %if shell_as_storage_overlay_end-shell_as_storage_overlay > 512
+        %error Assembler storage overlay exceeds its workspace
+    %endif
+section .assets follows=.asstorage align=1
+%else
 section .assets follows=.files align=1
+%endif
 %assign compiler_bytes shell_cc_overlay_end-shell_cc_overlay
 %assign editor_bytes shell_editor_overlay_end-shell_editor_overlay
 %assign filter_bytes shell_filter_overlay_end-shell_filter_overlay
@@ -343,7 +354,9 @@ shell_overlay_end equ CF_CC_LIBRARY_ADDR-1024
 %if shell_overlay_base+((overlay_bytes+511)&-512) > shell_overlay_end
     %error CF command overlays exceed their workspace
 %endif
-%if shell_overlay_base+((assembler_bytes+511)&-512) > asm_pp_saved
+; The loader installs any padding before the assembler initializes its
+; tables. VT swap saves a sector whose table bytes differ from padding.
+%if shell_overlay_base+assembler_bytes > asm_repeat_frames
     %error Assembler overlay overlaps its temporary tables
 %endif
 %if shell_overlay_base+((language_bytes+511)&-512) > var_input
@@ -411,6 +424,14 @@ shell_workspace
     %if U(asm_pp_text_slots_end) > U(root_buffer_a)+root_buffer_bytes
         %error Assembler preprocessor tables exceed the root read buffer
     %endif
+    %if U(asm_pp_saved)+ASM_PP_SAVED_BYTES > U(src_record)
+        %error Assembler options overlap the source catalog scratch
+    %endif
+    %ifdef CF_AS_STORAGE
+        %if CF_AS_STORAGE_ADDR != U(root_buffer_a)+512
+            %error Assembler storage overlay overlaps source I/O
+        %endif
+    %endif
     %if shell_payload_end-rootfs_files > SYSTEM_PATH_MASK+1
         %error Shell pathname offsets exceed the root table field
     %endif
@@ -467,6 +488,10 @@ shell_exports:
     shell_value shell_files_overlay_disk, section..files.start
     shell_value shell_files_overlay_size, files_bytes
     shell_value shell_files_lba, CF_SHELL_FILES_LBA
+    %ifdef CF_AS_STORAGE
+    shell_value shell_as_storage_overlay_disk, section..asstorage.start
+    shell_value shell_as_storage_overlay_size, shell_as_storage_overlay_end-shell_as_storage_overlay
+    %endif
     shell_value shell_extra_lba, CF_SHELL_LANGUAGE_LBA
     shell_value shell_vars, U(shell_vars)
     shell_value exec_path, U(exec_path)
