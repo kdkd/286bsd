@@ -227,6 +227,16 @@ srcmount_code
 %include "copy-files.inc"
 %undef cmd_cp
 %undef cmd_mv
+%define cmd_pwd overlay_pwd
+%define cmd_cd overlay_cd
+%define cd_path overlay_cd_path
+cwd_command_code
+%undef cmd_pwd
+%undef cmd_cd
+%undef cd_path
+%define cmd_help overlay_help
+help_code
+%undef cmd_help
 shell_language_overlay_end:
 
 section .cclibrary follows=.language vstart=CF_CC_LIBRARY_ADDR align=512
@@ -238,16 +248,6 @@ section .build follows=.cclibrary vfollows=.text align=512 valign=512
 shell_build_overlay:
 %include "make-recipe.inc"
 %include "make-normalize.inc"
-%define cmd_pwd overlay_pwd
-%define cmd_cd overlay_cd
-%define cd_path overlay_cd_path
-cwd_command_code
-%undef cmd_pwd
-%undef cmd_cd
-%undef cd_path
-%define cmd_help overlay_help
-help_code
-%undef cmd_help
 shell_build_overlay_end:
 
 section .pager follows=.build vfollows=.text align=512 valign=512

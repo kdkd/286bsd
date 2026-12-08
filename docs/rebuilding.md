@@ -348,6 +348,8 @@ and the resulting command must fit within 159 bytes. Use `sh -f` or
 Use `.ifdef NAME`, `.ifndef NAME`, or `.if defined(NAME)` in a native
 Makefile. Use `.if empty(NAME)` to test whether a variable expands to
 an empty string. Both absent and explicitly empty variables pass.
+Use `.if exists(PATH)` to test for a file or directory. Quoted paths can
+contain spaces, and relative paths start in make's working directory.
 Use `.if "${MODE}" == "debug"` or `.elif "${MODE}" != "release"`
 to compare expanded strings. Unquoted signed 32-bit decimal and
 hexadecimal operands also support `<`, `<=`, `>`, and `>=`.

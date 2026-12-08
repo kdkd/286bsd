@@ -2,6 +2,7 @@
 %define MAKE_TEST_FUNCTION 2
 %define MAKE_TEST_ALTERNATE 4
 %define MAKE_TEST_EMPTY 8
+%define MAKE_TEST_EXISTS 16
 %define MAKE_ARM_TAKEN 1
 %define MAKE_ARM_ELSE 2
 %define MAKE_LESS 1
@@ -85,8 +86,14 @@ make_condition_line:
     jnc .function_argument
     mov bx, U(make_empty_token)
     call asm_prefix
-    jc .strings
+    jc .try_exists
     or dl, MAKE_TEST_EMPTY
+    jmp .function_argument
+.try_exists:
+    mov bx, U(make_exists_token)
+    call asm_prefix
+    jc .strings
+    or dl, MAKE_TEST_EXISTS
 .function_argument:
     call skip_spaces
     cmp byte [si], '('
@@ -94,6 +101,8 @@ make_condition_line:
     add sp, 2
     inc si
     call skip_spaces
+    test dl, MAKE_TEST_EXISTS
+    jnz .exists
 .name_start:
     mov di, si
 .name:
@@ -162,11 +171,17 @@ make_condition_line:
     or byte [U(make_condition_arms)], MAKE_ARM_TAKEN
     and byte [U(make_condition_disabled)], ~1
     jmp .handled
+.exists:
+    push dx
+    call make_condition_skipped
+    call make_condition_exists
+    jmp .predicate
 .strings:
     pop si
     push dx
     call make_condition_skipped
     call make_condition_compare
+.predicate:
     pop dx
     jc .bad
     jmp .select
@@ -227,6 +242,70 @@ make_condition_end:
     ret
 .done:
     clc
+    ret
+
+; A path may be quoted or expanded, and is relative to make's directory.
+make_condition_exists:
+    mov [U(make_condition_inactive)], al
+    mov bx, si
+    xor dx, dx
+.scan:
+    lodsb
+    test al, al
+    jz .bad
+    cmp dl, 39
+    je .quoted
+    cmp al, 92
+    je .escape
+    test dl, dl
+    jnz .quoted
+    cmp al, ')'
+    je .close
+    cmp al, 39
+    je .quote
+    cmp al, '"'
+    jne .scan
+.quote:
+    mov dl, al
+    jmp .scan
+.quoted:
+    cmp al, dl
+    jne .scan
+    xor dl, dl
+    jmp .scan
+.escape:
+    cmp byte [si], 0
+    je .bad
+    inc si
+    jmp .scan
+.close:
+    mov byte [si-1], 0
+    call make_condition_end
+    jc .bad
+    mov si, bx
+    call shell_path_word
+    jc .bad
+    jnz .bad
+    cmp byte [U(make_condition_inactive)], 0
+    jne .absent
+    mov si, dx
+    mov di, U(build_args)
+    call make_condition_expand
+    jc .bad
+    cmp di, U(build_args)
+    je .absent
+    mov byte [di], 0
+    mov si, U(build_args)
+    call file_kind
+    jc .absent
+    mov al, 1
+    clc
+    ret
+.absent:
+    xor ax, ax
+    ret
+.bad:
+    stc
     ret
 
 ; Expand two operands in a live branch. AL is nonzero in a skipped arm.
@@ -462,6 +541,7 @@ make_else_token db ".else",0
 make_endif_token db ".endif",0
 make_defined_token db "defined",0
 make_empty_token db "empty",0
+make_exists_token db "exists",0
 make_condition_operator db 0
 make_condition_inactive db 0
 make_condition_quoted db 0

@@ -26,6 +26,8 @@ DESCRIPTION
 
     Use .ifdef NAME or .if defined(NAME) to test a variable.
     .if empty(NAME) tests whether its expanded value is empty.
+    .if exists(PATH) checks a file or directory in make's working
+    directory. Quoted, expanded, and absolute paths are accepted.
     .if "${MODE}" == "debug" compares two expanded strings.
     Use != to test inequality. For unquoted signed 32-bit decimal
     or hexadecimal numbers, use ==, !=, <, <=, >, or >=.
