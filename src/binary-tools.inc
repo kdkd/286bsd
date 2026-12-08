@@ -147,6 +147,7 @@ select_binary:
     stc
     ret
 
+%ifndef CF_COMMAND_OVERLAYS
 cmd_ar:
     cmp byte [si], 't'
     jne .usage
@@ -224,6 +225,7 @@ cmd_ar:
     ret
 .ok:
     jmp ok
+%endif
 
 %macro binary_tool_data 0
 size_labels db "text data bss file",13,10,0
@@ -238,6 +240,8 @@ nm_putchar db " T putchar",13,10,0
 nm_strlen db " T strlen",13,10,0
 nm_atoi db " T atoi",13,10,0
 nm_getchar db " T getchar",13,10,0
+%ifndef CF_COMMAND_OVERLAYS
 ar_usage db "usage: ar t ARCHIVE",13,10,0
 ar_magic db "!<arch>",10
+%endif
 %endmacro

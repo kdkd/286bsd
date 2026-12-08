@@ -55,7 +55,6 @@ shell_filter_overlay:
 %define cmd_size overlay_size
 %define cmd_nm overlay_nm
 %define cmd_objdump overlay_objdump
-%define cmd_ar overlay_ar
 %define cmd_uuencode overlay_uuencode
 %include "filters.inc"
 %include "cat-format.inc"
@@ -98,7 +97,6 @@ binary_tool_data
 %undef cmd_size
 %undef cmd_nm
 %undef cmd_objdump
-%undef cmd_ar
 %undef cmd_uuencode
 shell_filter_overlay_end:
 
@@ -173,6 +171,7 @@ overlay_assemble_clock_result:
 %include "as-patterns.inc"
 %include "as-command.inc"
 %include "as-native.inc"
+%include "ar-user.inc"
 %define cmd_od overlay_od
 %include "od.inc"
 %undef cmd_od

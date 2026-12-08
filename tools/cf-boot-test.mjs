@@ -3690,6 +3690,50 @@ async function checkDateFormatting(serial) {
   console.log('Passed: date formats UTC, calendar names and unsigned post-2038 seconds from one RTC sample.');
 }
 
+async function checkArMembers(serial) {
+  const clean = readFileSync(disk);
+  const magic = Buffer.from('!<arch>\n');
+  function member(name, content) {
+    const header = Buffer.from(name.padEnd(16) + '0'.padEnd(12) + '0'.padEnd(6) + '0'.padEnd(6) +
+      '644'.padEnd(8) + String(content.length).padEnd(10) + '`\n');
+    return Buffer.concat([header, content, content.length % 2 ? Buffer.from('\n') : Buffer.alloc(0)]);
+  }
+  const short = Buffer.from([0, 1, 255, 10, 13]);
+  const long = Buffer.from([22, 0, 99, 128]);
+  const name = 'native object with spaces.o';
+  const longName = Buffer.from(name + '\0');
+  const valid = Buffer.concat([magic, member('/', Buffer.alloc(4)), member('odd.o/', short),
+    member('#1/' + longName.length, Buffer.concat([longName, long])), member('empty.o/', Buffer.alloc(0))]);
+  const overflow = Buffer.from(valid);
+  overflow.write('65536     ', 8 + 48, 'ascii');
+  for (const [file, content] of [['native archive.a', valid], ['ar-empty.a', magic],
+    ['ar-short.a', valid.subarray(0, valid.length - 1)], ['ar-over.a', overflow]]) {
+    const path = join(scratch, file);
+    writeFileSync(path, content);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, file, path]);
+  }
+  const archive = '"/spool/native archive.a"';
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command(`ar t ${archive}`, `\r\nodd.o\r\n${name}\r\nempty.o\r\n`);
+    await command(`ar -t ${archive} "${name}"`, `\r\n${name}\r\n`);
+    const empty = await command('ar t /spool/ar-empty.a', prompt);
+    assert.equal(empty, 'ar t /spool/ar-empty.a\r\n' + prompt);
+    for (const [selection, data] of [['', Buffer.concat([short, long])], ['"obj/odd.o"', short], [`"${name}"`, long]]) {
+      const md5 = createHash('md5').update(data).digest('hex');
+      await command(`ar p ${archive} ${selection} | md5`, `\r\n${md5}\r\n`);
+    }
+    await command(`ar p ${archive} missing.o`, 'ar: member not found');
+    await command('echo $?', '\r\n1\r\n');
+    for (const bad of ['ar-short.a', 'ar-over.a']) {
+      await command(`ar t /spool/${bad}`, 'ar: incomplete or invalid archive');
+      await command('echo $?', '\r\n1\r\n');
+    }
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: ar lists and prints short and BSD long-name members, preserves binary bytes, and rejects malformed headers.');
+}
+
 async function checkAssemblerWideData(serial) {
   const clean = readFileSync(disk);
   const sources = [
@@ -5197,6 +5241,7 @@ try {
     await checkWideAssembler(serial);
     await checkRawAssembler(serial);
     await checkAssemblerWideData(serial);
+    await checkArMembers(serial);
     await checkAssemblerAbsolute(serial);
     await checkRawAssemblerSymbols(serial);
     await checkCal(serial);
