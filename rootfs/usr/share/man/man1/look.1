@@ -1,0 +1,25 @@
+LOOK(1)                 286BSD General Commands Manual                LOOK(1)
+
+NAME
+    look - find lines beginning with a prefix
+
+SYNOPSIS
+    look [-df] [-t char] prefix [file]
+
+DESCRIPTION
+    Print lines starting with prefix. The file must already be sorted
+    under the selected options. Without a file, search the system word
+    list with -d and -f enabled.
+
+    -d    Compare only ASCII letters and digits.
+    -f    Ignore ASCII letter case.
+    -t    Stop the prefix at the first occurrence of char, including char.
+
+    Input lines may contain up to 223 bytes before LF, including any CR.
+    The exit status is 0 for a match, 1 for no match, or 2 for an error.
+
+FILES
+    /usr/share/dict/words    System word list
+
+SEE ALSO
+    grep(1), sort(1)

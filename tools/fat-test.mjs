@@ -169,6 +169,12 @@ function fixture() {
   execFileSync('mcopy', ['-i', dosImage, paged, '::/DOCS/PAGES.TXT']);
   execFileSync('mcopy', ['-i', dosImage, crossing, '::/DOCS/CROSS.TXT']);
   execFileSync('mcopy', ['-i', dosImage, sized, '::/DOCS/SIZED.BIN']);
+    if (split) {
+      const words = join(scratch, 'look-fat.txt');
+      writeFileSync(words, Array.from({ length: 4352 }, (_, index) =>
+        `key${String(index).padStart(5, '0')}xxxxxxx\n`).join(''));
+      execFileSync('mcopy', ['-i', dosImage, words, '::/LOOK.TXT']);
+    }
   if (split) {
     const library = join(scratch, 'large.a');
     function arHeader(name, size) {
@@ -781,6 +787,11 @@ try {
       await checkWorkingDirectory(command, '/dos/DOCS HELLO.TXT');
       await checkFileStatus(command, '/dos/BIG.BIN');
       if (split) {
+        await command('cc -o /spool/look /usr/src/ports/extra/look.c', 'cc: wrote /spool/look');
+        await command('/spool/look key04096 /dos/LOOK.TXT', '\r\nkey04096xxxxxxx\r\n');
+        await command('/spool/look key04351 /dos/LOOK.TXT', '\r\nkey04351xxxxxxx\r\n');
+        await command('rm /spool/look', 'at286% ');
+        console.log('Passed: native look finds FAT16 words at and beyond the 64 KiB boundary.');
         await command('cc -o /spool/stat /usr/src/ports/extra/stat.c', 'cc: wrote /spool/stat');
         await command('/spool/stat -f %z /dos/BIG.BIN /dos/DOCS', '\r\n70000\r\n0\r\n');
         await command('/spool/stat /dos/BIG.BIN', '/dos/BIG.BIN: regular file, 70000 bytes');

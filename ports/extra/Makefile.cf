@@ -1,10 +1,11 @@
 S=/usr/src/ports/extra
 BIN=/spool/bin
 buildworld: $(BIN)/dd
-all: buildworld $(BIN)/diff $(BIN)/du $(BIN)/patch $(BIN)/pax $(BIN)/stat $(BIN)/tar $(BIN)/untar texttools
-server: $(BIN)/cron $(BIN)/dd $(BIN)/diff $(BIN)/du $(BIN)/patch $(BIN)/syslogd texttools network
+all: shared $(BIN)/pax $(BIN)/stat $(BIN)/tar $(BIN)/untar
+server: shared $(BIN)/cron $(BIN)/syslogd network
+shared: buildworld $(BIN)/diff $(BIN)/du $(BIN)/patch texttools
 network: $(BIN)/fetch $(BIN)/ftpget $(BIN)/nc $(BIN)/telnet
-texttools: $(BIN)/awk $(BIN)/comm $(BIN)/getconf $(BIN)/hd $(BIN)/install $(BIN)/tsort $(BIN)/tput $(BIN)/yes encoding
+texttools: $(BIN)/awk $(BIN)/comm $(BIN)/getconf $(BIN)/hd $(BIN)/install $(BIN)/look $(BIN)/tsort $(BIN)/tput $(BIN)/yes encoding
 encoding: $(BIN)/unexpand $(BIN)/uudecode
 /spool/bin/awk: $(S)/awk.c
 /spool/bin/dd: $(S)/dd-cf.c
@@ -17,6 +18,7 @@ encoding: $(BIN)/unexpand $(BIN)/uudecode
 /spool/bin/getconf: $(S)/getconf.c
 /spool/bin/hd: $(S)/hd.c
 /spool/bin/install: $(S)/install.c
+/spool/bin/look: $(S)/look.c
 /spool/bin/nc: $(S)/nc.c
 /spool/bin/patch: $(S)/patch.c
 /spool/bin/pax: $(S)/pax.c

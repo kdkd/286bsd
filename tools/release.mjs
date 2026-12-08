@@ -10,8 +10,8 @@ import { makeZStory, storySignal } from './z-story.mjs';
 const make = process.env.MAKE || 'make';
 const qemu = process.env.QEMU || 'qemu-system-i386';
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['arithmetic', 'awk', 'caesar', 'calendar', 'comm', 'diff', 'du', 'fortune', 'getconf', 'hangman', 'hd', 'install', 'm4', 'morse', 'number', 'paste', 'patch', 'pax', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'uudecode', 'yes', 'zinfo', 'zrun'];
-const serverPorts = ['arithmetic', 'awk', 'caesar', 'cal', 'calendar', 'comm', 'cron', 'dd', 'diff', 'du', 'expr', 'fetch', 'finger', 'fortune', 'ftp', 'ftpget', 'getconf', 'hangman', 'hd', 'install', 'm4', 'mktemp', 'morse', 'nc', 'number', 'paste', 'patch', 'printf', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'uudecode', 'whois', 'xargs', 'yes', 'zinfo', 'zrun'];
+const extraPorts = ['arithmetic', 'awk', 'caesar', 'calendar', 'comm', 'diff', 'du', 'fortune', 'getconf', 'hangman', 'hd', 'install', 'look', 'm4', 'morse', 'number', 'paste', 'patch', 'pax', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'uudecode', 'yes', 'zinfo', 'zrun'];
+const serverPorts = ['arithmetic', 'awk', 'caesar', 'cal', 'calendar', 'comm', 'cron', 'dd', 'diff', 'du', 'expr', 'fetch', 'finger', 'fortune', 'ftp', 'ftpget', 'getconf', 'hangman', 'hd', 'install', 'look', 'm4', 'mktemp', 'morse', 'nc', 'number', 'paste', 'patch', 'printf', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'uudecode', 'whois', 'xargs', 'yes', 'zinfo', 'zrun'];
 const longFortune = 'At midnight the operator wrote the new kernel to a spare card';
 const binaries = ['286AT.COM', '286BSD.COM', '286ATCF.COM', '286BSDCF.COM',
   '286ATVTCF.COM', '286ATCF-SPLIT.COM', '286BSDCF-SPLIT.COM', '286ATVTCF-SPLIT.COM'];
@@ -129,6 +129,7 @@ async function installWorkstation(image) {
     await command('caesar 26x', 'usage: caesar');
     await command('echo $?', '\r\n2\r\n');
     await command('fortune -l', longFortune);
+    await command('look CON', '\r\nconsole\r\n');
     await command('morse SOS', '\r\n di di dit\r\n dah dah dah\r\n di di dit\r\n');
     await command('morse -r "... --- ... / ..--- ---.. -...."', '\r\nsos 286\r\n');
     await command('number 1001 286', '\r\none thousand.\r\none.\r\n...\r\ntwo hundred eighty-six.\r\n');

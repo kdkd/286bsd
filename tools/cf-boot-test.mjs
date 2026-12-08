@@ -6015,6 +6015,31 @@ async function checkZRunStack(serial) {
   console.log('Passed: zrun runs wrapping word arithmetic, updates globals and stack operands in memory, and leaves the story file intact.');
 }
 
+async function checkNativeLook(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'look-words');
+  const words = Array.from({ length: 2400 }, (_, index) => `word${String(index).padStart(4, '0')}\r\n`);
+  writeFileSync(source, words.join('') + 'Z-app\nZAPPLE');
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'look-words', source]);
+  try {
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('srcmount', 'Mounted read-only /usr/src overlay');
+      await command('cc -o /spool/look /usr/src/ports/extra/look.c', 'cc: wrote /spool/look');
+      await command('/spool/look CON', '\r\nconsole\r\n');
+      await command('/spool/look -t 2 word1942tail /spool/look-words', '\r\nword1942\r\n');
+      await command('/spool/look -df "z-app" /spool/look-words', '\r\nZ-app\r\nZAPPLE\r\n');
+      await command('/spool/look -df word2400 /spool/look-words', prompt);
+      await command('echo $?', '\r\n1\r\n');
+      await command('/spool/look x /spool/missing-dictionary', 'cannot read file');
+      await command('echo $?', '\r\n2\r\n');
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: native look finds prefixes across CF blocks, honors dictionary flags, and handles a final line without LF.');
+}
+
 async function checkNativeInstall(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'install-input');
@@ -6599,6 +6624,7 @@ try {
     await checkNativePrintfCommand(serial);
     await checkNativeM4(serial);
     await checkZRunStack(serial);
+    await checkNativeLook(serial);
     await checkCompilerMemoryOperands(serial);
     await checkNativeInstall(serial);
     await checkNativeSplit(serial);

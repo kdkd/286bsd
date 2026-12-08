@@ -1,4 +1,4 @@
-# 286BSD 5.06
+# 286BSD 5.07
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -387,6 +387,10 @@ fractions and values wider than a machine word. With `-nu`, lines with
 the same numeric value count as duplicates. [FreeBSD 4.9 sort(1)](https://man.freebsd.org/cgi/man.cgi?apropos=0&manpath=FreeBSD+4.9-RELEASE&query=sort&sektion=1)
 Add `-r` for reverse order. The input can come from CF or a pipeline
 and fit up to 96 lines in 6,144 bytes.
+Use `look PREFIX [FILE]` to find matching lines in sorted text. Without a
+file, it searches `/usr/share/dict/words` and ignores case and punctuation.
+Use `-f` or `-d` to apply those rules to a supplied file.
+[FreeBSD look(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.5-RELEASE&query=look&sektion=1)
 On the disk-loaded shell, `command > /spool/log 2>&1` sends both standard
 output and standard error to the file. Use `>>` to append both streams.
 Put `2>/dev/null` at the end of a command to discard native standard

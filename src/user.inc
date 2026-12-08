@@ -191,7 +191,7 @@ commit_tmp:
 
 home_copy_revision dw 0
 home_dirty db 0
-home_conflict db "home changed in another login, please retry",13,10,0
+home_conflict db "home changed in another login, retry",13,10,0
 
 execute_line:
     call skip_spaces
