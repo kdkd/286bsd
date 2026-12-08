@@ -380,6 +380,9 @@ cc_pp_unary:
     je .nested
     cmp al, '~'
     je .nested
+    mov bx, U(token_sizeof)
+    call cc_token
+    jnc .sizeof
     mov bx, U(cc_pp_defined)
     call cc_token
     jnc .defined
@@ -432,6 +435,10 @@ cc_pp_unary:
 .complement:
     not ax
     jmp .complement_done
+.sizeof:
+    cmp byte [U(cc_pp_condition)], 0
+    jne .bad
+    jmp cc_sizeof
 .defined:
     cmp byte [U(cc_pp_condition)], 0
     je .bad
