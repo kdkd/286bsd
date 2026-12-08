@@ -4,12 +4,14 @@ NAME
      fetch - retrieve a file over HTTP
 
 SYNOPSIS
-     fetch [-o -] http://host[:port][/path]
+     fetch [-s | -o -] http://host[:port][/path]
 
 DESCRIPTION
      fetch uses HTTP/1.0 to request a resource at a numeric IPv4
      address or a hostname with a DNS A record. The default
      port is 80. The body of a 200 response goes to standard output.
+     Use -s to send HEAD and print the advertised size in bytes.
+     A response without a content length produces status 1 in this mode.
 
      The response can declare a 32-bit content length or end its
      body by closing the connection. A failed request,

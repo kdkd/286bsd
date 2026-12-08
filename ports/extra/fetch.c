@@ -5,7 +5,8 @@
 
 int usage(void)
 {
-    write(2,"usage: fetch [-o -] http://HOST[:PORT][/PATH]\r\n",47);
+    char *message = "usage: fetch [-s | -o -] http://HOST[:PORT][/PATH]\r\n";
+    write(2, message, strlen(message));
     return 2;
 }
 
@@ -22,11 +23,12 @@ int ioerror(void)
 }
 
 /* Parse a 32-bit length in two words using base-256 arithmetic. */
-static int content_length(char *text, int *size)
+static int content_length(char *text, int *size, char *digits)
 {
     int digit, low, high, upper;
 
     while (*text == ' ' || *text == 9) text++;
+    while (*text == '0' && text[1] >= '0' && text[1] <= '9') text++;
     digit = *text - '0';
     if (digit < 0 || digit > 9) return 1;
     size[0] = 0;
@@ -39,9 +41,10 @@ static int content_length(char *text, int *size)
         high = ((size[1] >> 8) & 255) * 10 + (upper >> 8);
         if (high > 255) return 1;
         size[1] = (high << 8) | (upper & 255);
-        text++;
+        *digits++ = *text++;
         digit = *text - '0';
     }
+    *digits = 0;
     while (*text == ' ' || *text == 9) text++;
     return *text != 0;
 }
@@ -55,7 +58,8 @@ int main(int argc, char **argv)
     int arg, fd, at, i, j, n, value, sized=0;
 
     arg=1;
-    if (argc==4 && strcmp(argv[1],"-o")==0 && strcmp(argv[2],"-")==0) arg=3;
+    if (argc==3 && !strcmp(argv[1],"-s")) arg=2;
+    else if (argc==4 && strcmp(argv[1],"-o")==0 && strcmp(argv[2],"-")==0) arg=3;
     else if (argc!=2) return usage();
     n=strlen(argv[arg]);
     if (n>255) return usage();
@@ -92,8 +96,13 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    memcpy(head,"GET ",4);
-    i=4;
+    if (argc==3) {
+        memcpy(head,"HEAD ",5);
+        i=5;
+    } else {
+        memcpy(head,"GET ",4);
+        i=4;
+    }
     j=at;
     if (!value) {
         head[i]='/';
@@ -143,7 +152,7 @@ int main(int argc, char **argv)
                 } else if (at==1) arg=2;
                 else if (!strncmp(head,"transfer-encoding:",18)) return badresp();
                 else if (!strncmp(head,"content-length:",15)) {
-                    if (sized || content_length(&head[15],left)) return badresp();
+                    if (sized || content_length(&head[15],left,addr)) return badresp();
                     sized=1;
                 }
                 at=0;
@@ -155,6 +164,12 @@ int main(int argc, char **argv)
             }
         }
         if (arg==2) {
+            if (argc==3) {
+                if (!sized) return badresp();
+                j=strlen(addr);
+                if (write(1,addr,j)!=j || write(1,"\r\n",2)!=2) return ioerror();
+                return 0;
+            }
             if (sized && !left[1] && left[0]>=0 && n-i>left[0]) n=i+left[0];
             j=n-i;
             while (i<n) {

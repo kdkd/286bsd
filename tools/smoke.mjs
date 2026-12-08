@@ -405,9 +405,12 @@ function readFetchPeer(segment) {
     peer.request += payload.toString('ascii');
   }
   if (!peer.response && peer.request.endsWith('\r\n\r\n')) {
-    const path = peer.request.match(/^GET (\S+) HTTP\/1\.0/)[1];
+    const request = peer.request.match(/^(GET|HEAD) (\S+) HTTP\/1\.0/);
+    assert.ok(request, peer.request);
+    const [, method, path] = request;
     const host = path === '/body?q=286' ? 'Archive.Test' : '10.0.2.2';
-    assert.equal(peer.request, 'GET ' + path + ' HTTP/1.0\r\nHost: ' + host + ':' + fetchPort + '\r\n\r\n');
+    assert.equal(method, path.startsWith('/size') ? 'HEAD' : 'GET');
+    assert.equal(peer.request, method + ' ' + path + ' HTTP/1.0\r\nHost: ' + host + ':' + fetchPort + '\r\n\r\n');
     if (path === '/body?q=286') {
       peer.response = [
         Buffer.from('HTTP/1.0 200 OK\r\nContent-Len'),
@@ -429,6 +432,12 @@ function readFetchPeer(segment) {
     } else if (path === '/short') {
       peer.response = [Buffer.from('HTTP/1.0 200 OK\r\ncontent-length: 20\r\n\r\nshort')];
       peer.sendFin = true;
+    } else if (path === '/size-max') {
+      peer.response = [Buffer.from('HTTP/1.0 200 OK\r\nContent-Length: \t00004294967295\t\r\n\r\n')];
+    } else if (path === '/size-zero') {
+      peer.response = [Buffer.from('HTTP/1.0 200 OK\r\nContent-Length: 000\r\n\r\n')];
+    } else if (path === '/size-unknown') {
+      peer.response = [Buffer.from('HTTP/1.0 200 OK\r\n\r\n')];
     } else {
       assert.equal(path, '/missing');
       peer.response = [Buffer.from('HTTP/1.0 404 File not found\r\n\r\nmissing')];
@@ -1674,6 +1683,18 @@ async function checkFetch() {
       fetchSessions.size === count && [...fetchSessions.values()].every((peer) => peer.finished));
     await consoleCommand('sleep 1', 'at286% ');
   }
+  const query = '/spool/bin/fetch -s http://10.0.2.2:' + fetchPort;
+  for (const [path, expected, status, count] of [
+    ['/size-max', '\r\n4294967295\r\n', 0, 6],
+    ['/size-zero', '\r\n0\r\n', 0, 7],
+    ['/size-unknown', 'fetch: invalid or incomplete HTTP response', 1, 8],
+  ]) {
+    await consoleCommand(query + path, expected);
+    await consoleCommand('echo $?', '\r\n' + status + '\r\n');
+    await waitFor('peer close handshake ' + path, () =>
+      fetchSessions.size === count && [...fetchSessions.values()].every((peer) => peer.finished));
+    await consoleCommand('sleep 1', 'at286% ');
+  }
   await consoleCommand('/spool/bin/fetch http://10.0.2.2:65536/', 'usage: fetch');
   await consoleCommand('echo $?', '\r\n2\r\n');
   const background = await consoleCommand('/spool/bin/fetch http://waiting.test/ &', 'started PID');
@@ -1688,8 +1709,9 @@ async function checkFetch() {
   assert.equal(nativeDnsNames[0], 'archive.test');
   assert.ok(nativeDnsNames.includes('loop.test'));
   assert.equal(nativeDnsNames.at(-1), 'missing.test');
-  assert.equal(fetchSessions.size, 5);
+  assert.equal(fetchSessions.size, 8);
   console.log('Passed: fetch resolved compressed aliases, downloaded exact bodies past 64 KiB, and rejected DNS loops, truncation, and length overflow.');
+  console.log('Passed: fetch -s sends HTTP HEAD and prints zero and maximum 32-bit sizes before the connection closes.');
 }
 
 async function checkFinger() {

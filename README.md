@@ -1,4 +1,4 @@
-# 286BSD 3.76
+# 286BSD 3.77
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -159,6 +159,8 @@ in the HTTP `Host` header. It writes the
 body of a 200 response to standard output and reports transfer errors on
 standard error. It accepts a 32-bit unsigned Content-Length or a body
 delimited by the remote connection closing. [HTTP/1.0 message length](https://www.rfc-editor.org/rfc/rfc1945#section-7.2.2)
+Use `fetch -s URL` to request the size with HTTP HEAD and print the
+advertised byte count. [FreeBSD fetch(1)](https://man.freebsd.org/cgi/man.cgi?apropos=0&manpath=FreeBSD+9.2-RELEASE+and+Ports&query=fetch&sektion=1)
 
 The `ftp` client performs anonymous passive transfers in binary mode.
 It accepts an IPv4 address or a DNS name and checks the server's final
