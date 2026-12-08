@@ -403,37 +403,16 @@ rx_match:
     call grep_lower
 .folded:
     mov [U(rx_folded)], al
-    mov si, [U(rx_queue)]
-    mov ax, [U(rx_tail)]
-    mov [U(rx_scan_end)], ax
-    mov ax, [U(rx_other)]
-    mov [U(rx_tail)], ax
-    xchg ax, [U(rx_queue)]
-    mov [U(rx_other)], ax
-    call rx_advance_generation
+    call rx_swap_queues
 .transition:
     cmp si, [U(rx_scan_end)]
     je .advance
     lodsw
     mov bx, ax
-    mov al, [bx+RX_KIND]
-    cmp al, RX_ANY
-    je .move
-    cmp al, RX_CLASS
-    je .class
-    cmp al, RX_CHAR
+    call rx_byte_match
     jne .transition
-    mov al, [U(rx_folded)]
-    cmp al, [bx+RX_BYTE]
-    jne .transition
-.move:
     mov ax, [bx+RX_NEXT]
     call rx_add_state
-    jmp .transition
-.class:
-    call rx_match_class
-    test al, al
-    jnz .move
     jmp .transition
 .advance:
     inc word [U(rx_pos)]
@@ -451,6 +430,34 @@ rx_match:
     ret
 .reject:
     stc
+    ret
+
+rx_swap_queues:
+    mov si, [U(rx_queue)]
+    mov ax, [U(rx_tail)]
+    mov [U(rx_scan_end)], ax
+    mov ax, [U(rx_other)]
+    mov [U(rx_tail)], ax
+    xchg ax, [U(rx_queue)]
+    mov [U(rx_other)], ax
+    jmp rx_advance_generation
+
+; Report whether the current byte takes a transition from BX in ZF.
+rx_byte_match:
+    mov al, [bx+RX_KIND]
+    cmp al, RX_ANY
+    je .done
+    cmp al, RX_CLASS
+    je .class
+    cmp al, RX_CHAR
+    jne .done
+    mov al, [U(rx_folded)]
+    cmp al, [bx+RX_BYTE]
+.done:
+    ret
+.class:
+    call rx_match_class
+    cmp al, 1
     ret
 
 rx_add_state:
@@ -531,6 +538,8 @@ rx_input db 0
 rx_folded db 0
 rx_pattern times LINE_MAX+1 db 0
 rx_nodes times RX_MAX*RX_BYTES db 0
-rx_list_a times RX_MAX dw 0
-rx_list_b times RX_MAX dw 0
+rx_list_a times 2*RX_MAX dw 0
+rx_list_b times 2*RX_MAX dw 0
 rx_classes times RX_CLASS_MAX*32 db 0
+
+%include "regexp-span.inc"

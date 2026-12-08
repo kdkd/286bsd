@@ -444,6 +444,7 @@ shell_exports:
     shell_value shell_editor_overlay_size, editor_bytes
     shell_value shell_filter_overlay_disk, section..filters.start
     shell_value shell_filter_overlay_size, filter_bytes
+    shell_value shell_filter_lba, CF_SHELL_FILTER_LBA
     shell_value shell_admin_overlay_disk, section..admin.start
     shell_value shell_admin_overlay_size, admin_bytes
     shell_value shell_language_overlay_disk, section..language.start

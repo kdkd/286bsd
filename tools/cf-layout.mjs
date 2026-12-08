@@ -50,6 +50,7 @@ export const logLbaA = define('CF_LOG_LBA_A');
 export const logLbaB = define('CF_LOG_LBA_B');
 export const logPayloadBytes = define('LOG_COUNT') * define('LOG_RECORD_BYTES');
 export const moveLba = define('CF_MOVE_LBA');
+const filterLba = define('CF_SHELL_FILTER_LBA');
 const pagerLba = define('CF_SHELL_PAGER_LBA');
 const filesOverlayLba = define('CF_SHELL_FILES_LBA');
 const pagerLimits = new Map([[883, rootLba], [pagerLba, filesOverlayLba]]);
@@ -91,7 +92,7 @@ if ((groupFiles + 1) * recordBytes !== sectorBytes ||
     languageLba < rootSourceLba || languageLba >= assemblerLba ||
     assemblerLba < rootSourceLba || assemblerLba >= assemblerLimit || assemblerLimit >= spoolLba ||
     libraryLba < bootLba + 1 + bootMax || libraryLba >= shellLba ||
-    pagerLba < rootSourceLba || pagerLba >= filesOverlayLba ||
+    filterLba < rootSourceLba || filterLba >= pagerLba || pagerLba >= filesOverlayLba ||
     filesOverlayLba >= shellBuildLba || shellBuildLba >= languageLba ||
     spoolLba + groupSectors > legacySectors ||
     spoolLba + groupCount * groupSectors > volumeSectors ||
@@ -187,6 +188,11 @@ export function shellBinary(image) {
       }
       labels.push('shell_pager_overlay');
     }
+    const filters = values.get('shell_filter_lba');
+    if (filters !== undefined && (filters !== filterLba || pager !== pagerLba ||
+        !labels.includes('shell_filter_overlay'))) {
+      throw new Error('Invalid filter overlay location');
+    }
     const files = values.get('shell_files_lba');
     if (files !== undefined || values.has('shell_files_overlay_disk') || values.has('shell_files_overlay_size')) {
       if (!filesLimits.has(files) || pager === undefined) {
@@ -239,6 +245,9 @@ export function shellBinary(image) {
         lba = editorExtra;
         const editorEnd = separateAssembler ? shellExtraLba : legacyNetAssemblerLba;
         if (lba + count > editorEnd) throw new Error('Invalid server editor extent');
+      } else if (label === 'shell_filter_overlay' && filters !== undefined) {
+        lba = filters;
+        if (lba + count > pager) throw new Error('Invalid filter overlay extent');
       } else if (assembler) {
         lba = assemblerExtra;
         if (lba + count > assemblerEnd) throw new Error('Invalid relocated assembler extent');

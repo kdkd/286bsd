@@ -10,6 +10,9 @@
 %if CF_SHELL_LANGUAGE_LBA < SRCFS_EXTRA_LBA || CF_SHELL_LANGUAGE_LBA >= CF_SHELL_AS_LBA
     %error The language overlay overlaps source or assembler data
 %endif
+%if CF_SHELL_FILTER_LBA < SRCFS_EXTRA_LBA || CF_SHELL_FILTER_LBA >= CF_SHELL_PAGER_LBA
+    %error The filter overlay overlaps bootstrap records or the pager overlay
+%endif
 %if CF_SHELL_PAGER_LBA < SRCFS_EXTRA_LBA || CF_SHELL_PAGER_LBA >= CF_SHELL_FILES_LBA
     %error The pager overlay overlaps bootstrap records or the file command overlay
 %endif

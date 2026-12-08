@@ -523,8 +523,6 @@ cmd_sed:
     je sed_translate
     cmp byte [si], 's'
     jne sed_addressed
-    cmp byte [U(sed_extended)], 0
-    jne .usage
     call sed_delimiter
     jc .usage
 %else
@@ -539,49 +537,24 @@ cmd_sed:
     add si, 2
     mov [U(search_literal)], si
 %ifdef CF_COMMAND_OVERLAYS
-    mov di, si
+    call sed_regexp_pattern
+    jc sed_regexp_invalid
 %else
     xor cx, cx
-%endif
 .pattern:
     lodsb
-%ifdef CF_COMMAND_OVERLAYS
-    cmp al, [U(replace_delimiter)]
-    je .replacement
-    test al, al
-    jz .usage
-    cmp al, 92
-    jne .pattern_byte
-    mov al, [si]
-    cmp al, [U(replace_delimiter)]
-    je .pattern_escape
-    cmp al, 92
-    je .pattern_escape
-    mov al, 92
-    jmp .pattern_byte
-.pattern_escape:
-    inc si
-.pattern_byte:
-    stosb
-%else
     cmp al, '/'
     je .replacement
     test al, al
     jz .usage
     inc cx
-%endif
     jmp .pattern
 .replacement:
-%ifdef CF_COMMAND_OVERLAYS
-    mov cx, di
-    sub cx, [U(search_literal)]
-    mov byte [di], 0
-%else
     mov byte [si-1], 0
-%endif
     test cx, cx
     jz .usage
     mov [U(search_size)], cx
+%endif
     mov [U(replace_literal)], si
 .scan_replacement:
     lodsb
@@ -625,6 +598,8 @@ cmd_sed:
 %endif
 .open:
 %ifdef CF_COMMAND_OVERLAYS
+    call sed_literal_pattern
+    jc sed_regexp_substitute
     test byte [U(replace_flags)], SED_REPLACE_PRINT
     jnz sed_print_substitutions
     cmp byte [U(sed_print_only)], 0
@@ -693,11 +668,16 @@ cmd_sed:
     pop cx
     pop si
     jne .ordinary
+%ifdef CF_COMMAND_OVERLAYS
+    mov [U(sed_match_start)], si
+%endif
     add si, [U(search_size)]
     sub cx, [U(search_size)]
     push si
     mov si, [U(replace_literal)]
 %ifdef CF_COMMAND_OVERLAYS
+    mov ax, [U(search_size)]
+    mov [U(sed_match_length)], ax
     call sed_print_replacement
 %else
     call print
@@ -879,8 +859,11 @@ sed_print_replacement:
     jmp .next
 .match:
     push si
-    mov si, [U(search_literal)]
-    call print
+    push cx
+    mov dx, [U(sed_match_start)]
+    mov cx, [U(sed_match_length)]
+    call write_span
+    pop cx
     pop si
     jmp .next
 .done:

@@ -103,10 +103,10 @@ many of the imported manuals, and selected original FreeBSD sources, including
 the ports and fewer reference files. Rename it to `286TREE.NSK` in DOS.
 The secondary IDE source disk carries the complete NASM source and all imports.
 Kernel sources and port Makefiles retain their checkout bytes, including Unix line endings.
-Packed CF source trees can use the complete sectors after the bootstrap
-records up to the make command overlay. The workstation and server
-reserve the same space for their make and language overlays. The kernel checks the bootstrap
-header before reading that area.
+Packed CF source trees can use the complete sectors between the
+bootstrap records and the first disk-loaded command overlay.
+The workstation and server use the same limits for that area.
+The kernel checks the bootstrap header before reading it.
 Images with an embedded shell can also use the unused shell template region.
 Disk-loaded shells can use complete sectors after the boot kernel. The
 kernel checks the boot header before reading a source file in that area.
