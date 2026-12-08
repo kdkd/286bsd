@@ -1630,10 +1630,18 @@ async function checkShellSearchPath(command) {
   await command('cd /spool/path-lab', prompt);
   await command('export PATH="missing::tools dir"', prompt);
   await command('which probe', '\r\ntools dir/probe\r\n');
+  await command('which echo "tools dir/probe"', '\r\n/bin/echo\r\ntools dir/probe\r\n');
+  await command('command -V jobs probe', '\r\njobs: shell built-in\r\nprobe is tools dir/probe\r\n');
+  const missing = await command('command -v absent /bin/echo', '\r\n/bin/echo\r\n');
+  assert.doesNotMatch(missing, /\r\n(?:absent|Command not found)\r\n/);
+  await command('echo $?', '\r\n1\r\n');
+  await command('which /spool/path-lab/probe.c probe', '\r\nCommand not found\r\ntools dir/probe\r\n');
+  await command('echo $?', '\r\n1\r\n');
   await command('probe', prompt);
   await command('echo $?', '\r\n57\r\n');
   await command('write probe.c int main(void){return 58;}', prompt);
   await command('cc -o probe probe.c', 'cc: wrote probe');
+  await command('command -v ./probe', '\r\n./probe\r\n');
   for (const path of ['', ':tools dir', 'missing:']) {
     await command(`PATH="${path}"`, prompt);
     await command('which probe', '\r\nprobe\r\n');
@@ -1652,7 +1660,7 @@ async function checkShellSearchPath(command) {
   await command('rmdir "tools dir"', prompt);
   await command('cd /root', prompt);
   await command('rmdir /spool/path-lab', prompt);
-  console.log('Passed: the shell searches relative, empty, and space-containing PATH components in order.');
+  console.log('Passed: which and command query explicit and searched programs, handle several operands, and preserve lookup status.');
 }
 
 async function checkShellGlobs(command) {
