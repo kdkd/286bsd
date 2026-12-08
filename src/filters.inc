@@ -263,6 +263,7 @@ uniq_group:
 
 %define SORT_REVERSE 1
 %define SORT_UNIQUE 2
+%define SORT_NUMERIC 4
 
 cmd_sort:
     mov byte [U(sort_flags)], 0
@@ -285,7 +286,12 @@ cmd_sort:
     cmp al, 'r'
     je .reverse
     cmp al, 'u'
+    je .unique
+    cmp al, 'n'
     jne .usage
+    or byte [U(sort_flags)], SORT_NUMERIC
+    jmp .more
+.unique:
     or byte [U(sort_flags)], SORT_UNIQUE
     jmp .more
 .reverse:
@@ -357,6 +363,24 @@ cmd_sort:
 .insert:
     cmp bp, U(sort_table)
     jbe .inserted
+%ifdef CF_COMMAND_OVERLAYS
+    test byte [U(sort_flags)], SORT_NUMERIC
+    jz .text_order
+    call sort_numeric_compare
+    test ax, ax
+    je .numeric_tie
+    test byte [U(sort_flags)], SORT_REVERSE
+    jz .numeric_order
+    neg ax
+.numeric_order:
+    test ax, ax
+    jle .inserted
+    jmp .swap
+.numeric_tie:
+    test byte [U(sort_flags)], SORT_UNIQUE
+    jnz .inserted
+.text_order:
+%endif
     mov si, [bp-4]
     mov di, [bp]
     test byte [U(sort_flags)], SORT_REVERSE
@@ -381,6 +405,7 @@ cmd_sort:
     cmp ax, bx
 .swap_if:
     jbe .inserted
+.swap:
     mov ax, [bp-4]
     xchg ax, [bp]
     mov [bp-4], ax
@@ -400,6 +425,13 @@ cmd_sort:
     jz .emit
     cmp bp, U(sort_table)
     je .emit
+    test byte [U(sort_flags)], SORT_NUMERIC
+    jz .same_text
+    call sort_numeric_compare
+    test ax, ax
+    jz .skip_line
+    jmp .emit
+.same_text:
     mov cx, [bp+2]
     cmp cx, [bp-2]
     jne .emit
@@ -428,7 +460,8 @@ cmd_sort:
     mov ax, 1
     ret
 sort_input_limit db "sort: cannot read input or input exceeds 5632 bytes",13,10,0
-sort_usage db "usage: sort [-ru] [FILE]",13,10,0
+sort_usage db "usage: sort [-nru] [FILE]",13,10,0
+%include "sort-number.inc"
 %endif
 
 cmd_sed:

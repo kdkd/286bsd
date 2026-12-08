@@ -1939,9 +1939,17 @@ async function checkSortUnique(serial) {
   const path = join(scratch, 'sort-input');
   const row = ['banana'.repeat(20), '', 'pear'.repeat(25), 'apple'.repeat(22)];
   const word = 'one repeated line';
+  const numbers = [
+    '10 ten', '2 first', '02.000 duplicate', '2.001 fraction', 'non-number',
+    '-0.000 zero', '-.5 negative fraction', '-900719925474099312345 negative',
+    '.125 first', '  .1250 duplicate', '900719925474099312346 high',
+    '900719925474099312345 low', '-2.10 first', '-2.1 duplicate',
+    '2.0000000000000000001 precise',
+  ];
   const cases = [
     ['sort input', row.join('\n').concat('\n').repeat(10)],
     ['sort-repeat', (word + '\r\n').repeat(70)],
+    ['sort-numbers', numbers.join('\r\n')],
   ];
   for (const [name, text] of cases) {
     writeFileSync(path, text);
@@ -1950,9 +1958,13 @@ async function checkSortUnique(serial) {
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     const sorted = row.slice().sort();
+    const numericOrder = [7, 13, 12, 6, 5, 4, 9, 8, 2, 1, 14, 3, 0, 11, 10];
+    const distinctNumbers = [10, 11, 0, 3, 14, 1, 8, 4, 6, 12, 7];
     for (const [line, expected] of [
       ['sort -u -- "/spool/sort input"', sorted],
       ['cat < "/spool/sort input" | sort -ru', sorted.slice().reverse()],
+      ['sort -n /spool/sort-numbers', numericOrder.map(index => numbers[index])],
+      ['cat /spool/sort-numbers | sort -nru', distinctNumbers.map(index => numbers[index])],
     ]) {
       await command(line + ' > /spool/sort-out', prompt);
       await command('echo $?', '\r\n0\r\n');
@@ -1967,6 +1979,7 @@ async function checkSortUnique(serial) {
   });
   writeFileSync(disk, clean);
   console.log('Passed: sort -ru deduplicates spilled input and keeps quoted filenames and assignment substitution intact.');
+  console.log('Passed: sort -n compares signed decimals and wide values exactly and deduplicates equal numeric keys.');
 }
 
 async function checkUnsignedBytes(serial) {
