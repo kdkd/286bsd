@@ -1462,12 +1462,8 @@ vfs_path resb FILE_NAME
 vfs_path equ vfs_input+FILE_NAME
 %endif
 %ifdef CF_COMMAND_OVERLAYS
-; Rename and execv use the same syscall scratch at different times.
-%if FILE_NAME+2 > EXEC_ARG_BYTES
-    %error Rename data exceeds exec argument scratch
-%endif
-vfs_rename_path equ execl_args
-vfs_rename_record equ execl_args+FILE_NAME
+vfs_rename_path resb FILE_NAME
+vfs_rename_record resw 1
 vfs_open_handle resw 1
 vfs_open_number resw 1
 %endif

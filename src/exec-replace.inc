@@ -101,7 +101,7 @@ proc_execl:
     cmp ax, WORKER_BYTES-2
     ja syscall.invalid
     mov bx, ax
-    mov di, execl_args
+    mov di, EXEC_ARGS_OFFSET
 .argument:
     sub bx, 2
     mov si, [es:bx]
@@ -137,7 +137,7 @@ proc_execv:
     jbe syscall.invalid
 .prepare:
     xor cx, cx
-    mov di, execl_args
+    mov di, EXEC_ARGS_OFFSET
 .argument:
     cmp bx, WORKER_BYTES-2
     ja syscall.invalid
@@ -167,10 +167,10 @@ execl_copy_arg:
 .byte:
     cmp si, WORKER_BYTES
     jae .invalid
-    cmp di, execl_args+EXEC_ARG_BYTES
+    cmp di, EXEC_ARGS_OFFSET+EXEC_ARG_BYTES
     jae .invalid
     mov al, [es:si]
-    mov [di], al
+    mov [ss:di], al
     inc si
     inc di
     test al, al
@@ -181,7 +181,7 @@ execl_copy_arg:
     ret
 
 execl_ready:
-    sub di, execl_args
+    sub di, EXEC_ARGS_OFFSET
     mov [execl_arg_bytes], di
     test si, si
     jz syscall.invalid
@@ -231,10 +231,14 @@ execl_ready:
     pop ds
     mov ax, [execl_argc]
     mov [es:worker_argc], ax
-    mov si, execl_args
+    mov si, EXEC_ARGS_OFFSET
     mov di, worker_args
     mov cx, [execl_arg_bytes]
+    push ds
+    push ss
+    pop ds
     rep movsb
+    pop ds
     call record_worker_command
     mov word [worker_kind+bx], 3
     mov word [bp+F_IP], run_entry
@@ -479,5 +483,4 @@ execl_argc resw 1
 execl_arg_bytes resw 1
 execl_record resw 1
 execl_text_sum resw 1
-execl_args resb EXEC_ARG_BYTES
 %endmacro
