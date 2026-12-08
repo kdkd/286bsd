@@ -379,6 +379,8 @@ Use `install -d DIR ...` to create an installation tree and
 `install -c SOURCE DEST` can replace a single file. The destination
 name is updated after the copy completes, and installed files use the
 filesystem's standard access rules. Add `-v` to print each path.
+Use `install -C` to compare the contents before replacing a file.
+An identical file keeps its modification time.
 
 Use `.ifdef NAME`, `.ifndef NAME`, or `.if defined(NAME)` in a native
 Makefile. Use `.if empty(NAME)` to test whether a variable expands to

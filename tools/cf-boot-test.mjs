@@ -5381,6 +5381,10 @@ async function checkNativeInstall(serial) {
   const bytes = Buffer.from(Array.from({ length: 1409 }, (_, pos) => pos & 255));
   writeFileSync(source, bytes);
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'payload', source]);
+  const changed = Buffer.from(bytes);
+  changed[changed.length - 1] ^= 255;
+  writeFileSync(source, changed);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'altered', source]);
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     await command('srcmount', 'Mounted read-only /usr/src overlay');
@@ -5398,12 +5402,23 @@ async function checkNativeInstall(serial) {
     await command('echo $?', '\r\n0\r\n');
     await command('wc -c "/spool/stage/share docs/null"', '\r\n0 /spool/stage/share docs/null\r\n');
     await command('write /spool/stage/result old contents', prompt);
+    await command('date 2402291234.00', '2024-02-29 12:34:');
     await command('/spool/install -c /spool/payload /spool/stage/result', prompt);
     await command('echo $?', '\r\n0\r\n');
+    await command('date 2402291240.00', '2024-02-29 12:40:');
+    const compared = await command('/spool/install -Cv /spool/payload /spool/stage/result', prompt);
+    assert.doesNotMatch(compared, /\r\n\/spool\/stage\/result\r\n/);
+    await command('echo $?', '\r\n0\r\n');
+    await command('ls -lT /spool/stage/result', 'Feb 29 12:34:');
     await command('/spool/install -c /usr/src/sys/kern/kernel.asm /spool/stage/result', 'install: cannot install /spool/stage/result');
     await command('echo $?', '\r\n1\r\n');
     const saved = await command('uuencode /spool/stage/result RESULT', '\r\nend\r\n');
     assert.deepEqual(decodeUu(saved, 'RESULT'), bytes);
+    await command('/spool/install -Cv /spool/altered /spool/stage/result', '\r\n/spool/stage/result\r\n');
+    const replaced = await command('uuencode /spool/stage/result REPLACED', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(replaced, 'REPLACED'), changed);
+    await command('/spool/install -Cv /dev/null /spool/stage/result', '\r\n/spool/stage/result\r\n');
+    await command('wc -c /spool/stage/result', '\r\n0 /spool/stage/result\r\n');
     const entries = await command('ls -1a /spool/stage', prompt);
     assert.doesNotMatch(entries, /\r\n\.i[0-9a-f]{5}\r\n/);
     await command('/spool/install -d /spool/stage/result/child', 'install: cannot create directory');
@@ -5411,6 +5426,7 @@ async function checkNativeInstall(serial) {
   });
   writeFileSync(disk, clean);
   console.log('Passed: install builds directories, copies native programs and files, and preserves the destination on a failed copy.');
+  console.log('Passed: install -C preserves the time of identical files and replaces changed files from byte zero.');
 }
 
 async function checkNativeSplit(serial) {

@@ -5,6 +5,8 @@
 #include <unistd.h>
 
 #define PATH_BYTES 64
+#define COMPARE_BYTES 128
+#define UNCHANGED 2
 
 static int failure(char *message, char *path)
 {
@@ -106,16 +108,59 @@ static int transfer(int in, int out)
     return got < 0;
 }
 
-static int install_file(char *source, char *path)
+/* A regular-file read may stop at a disk buffer boundary. */
+static int compare_block(int fd, unsigned char *buffer)
+{
+    int used = 0, got;
+
+    while (used < COMPARE_BYTES) {
+        got = read(fd, &buffer[used], COMPARE_BYTES - used);
+        if (got < 0) return -1;
+        if (!got) break;
+        used += got;
+    }
+    return used;
+}
+
+static int same_file(int in, int other)
+{
+    unsigned char source[COMPARE_BYTES], target[COMPARE_BYTES];
+    int n;
+
+    for (;;) {
+        n = compare_block(in, source);
+        if (n < 0) return -1;
+        if (compare_block(other, target) != n) return 0;
+        if (!n) return 1;
+        if (memcmp(source, target, n)) return 0;
+    }
+}
+
+static int install_file(char *source, char *path, int compare)
 {
     char temp[PATH_BYTES];
-    int info[3], in, out, bad;
+    int info[3], in, out, bad, equal;
 
     if (stat(source, info) ||
         ((info[0] & S_IFMT) != S_IFREG && strcmp(source, "/dev/null")))
         return failure("cannot read ", source);
     in = open(source, O_RDONLY);
     if (in < 0) return failure("cannot read ", source);
+    if (compare) {
+        out = open(path, O_RDONLY);
+        if (out >= 0) {
+            equal = same_file(in, out);
+            close(out);
+            if (equal > 0) {
+                close(in);
+                return UNCHANGED;
+            }
+            if (equal < 0 || (strcmp(source, "/dev/null") && lseek(in, 0, SEEK_SET) != 0)) {
+                close(in);
+                return failure("cannot read ", source);
+            }
+        }
+    }
     out = open_temp(temp, path);
     if (out < 0) {
         close(in);
@@ -131,7 +176,7 @@ static int install_file(char *source, char *path)
 
 static int install_usage(void)
 {
-    char *usage = "usage: install [-cv] SRC ... DEST | install -d [-v] DIR ...\r\n";
+    char *usage = "usage: install [-Ccv] SRC ... DEST | install -d [-v] DIR ...\r\n";
 
     write(2, usage, strlen(usage));
     return 2;
@@ -140,14 +185,16 @@ static int install_usage(void)
 int main(int argc, char **argv)
 {
     char path[PATH_BYTES], *destination;
-    int ch, i, tree = 0, directory, verbose = 0;
+    int ch, i, tree = 0, directory, verbose = 0, compare = 0;
 
-    while ((ch = getopt(argc, argv, "cdv")) != -1) {
+    while ((ch = getopt(argc, argv, "Ccdv")) != -1) {
         if (ch == 'd') tree = 1;
+        else if (ch == 'C') compare = 1;
         else if (ch == 'v') verbose = 1;
         else if (ch != 'c') return install_usage();
     }
     if (tree && optind < argc) {
+        if (compare) return install_usage();
         for (i = optind; i < argc; i++) {
             if (make_tree(argv[i])) return failure("cannot create directory ", argv[i]);
             if (verbose) puts(argv[i]);
@@ -160,8 +207,9 @@ int main(int argc, char **argv)
     if (!directory && argc - optind > 2) return failure("not a directory: ", destination);
     for (i = optind; i < argc - 1; i++) {
         if (target_path(path, destination, argv[i], directory)) return failure("invalid destination ", destination);
-        if (install_file(argv[i], path)) return 1;
-        if (verbose) puts(path);
+        ch = install_file(argv[i], path, compare);
+        if (ch == 1) return 1;
+        if (!ch && verbose) puts(path);
     }
     return 0;
 }
