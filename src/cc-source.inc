@@ -3,7 +3,13 @@ cc_open_source:
     call cc_source_parent
 %endif
     mov di, U(cc_source)
+%ifdef CF_COMMAND_OVERLAYS
+    mov cx, [U(cc_macro_top)]
+    sub cx, di
+    dec cx
+%else
     mov cx, CC_SOURCE_MAX
+%endif
     call read_small_file
     jc .error
     mov byte [di], 0
@@ -13,6 +19,7 @@ cc_open_source:
     jc .error
     mov si, U(cc_source)
 %ifdef CF_COMMAND_OVERLAYS
+    mov [U(cc_macro_floor)], di
     mov di, si
     call cc_preprocess_lines
     jc .error
@@ -180,12 +187,16 @@ cc_splice_lines:
 cc_define_option:
     call skip_spaces
     mov di, U(root_buffer_a)
+    xor dx, dx
 .byte:
     lodsb
     cmp al, ' '
     jbe .end
     cmp al, '='
     jne .put
+    test dx, dx
+    jnz .put
+    inc dx
     mov al, ' '
 .put:
     stosb
@@ -276,6 +287,15 @@ cc_define_macro:
     mov dl, 1
     jmp .end
 .number:
+    cmp byte [si], '('
+    jne .literal_number
+    push bx
+    call cc_copy_macro_expression
+    pop bx
+    jc .discard
+    mov dl, CC_MACRO_EXPRESSION
+    jmp .store
+.literal_number:
 %endif
     push bx
     call cc_number
@@ -315,6 +335,57 @@ cc_define_macro:
 .error:
     stc
     ret
+
+%ifdef CF_COMMAND_OVERLAYS
+; Keep the replacement list above the source text, where header reads
+; and in-place preprocessing cannot overwrite it.
+cc_copy_macro_expression:
+    mov bx, si
+    xor dx, dx
+.scan:
+    lodsb
+    cmp al, '('
+    je .open
+    cmp al, ')'
+    je .close
+    test al, al
+    jnz .scan
+    stc
+    ret
+.open:
+    inc dx
+    jmp .scan
+.close:
+    dec dx
+    jnz .scan
+    mov cx, si
+    sub cx, bx
+    call cc_pp_end
+    jc .done
+    mov ax, [U(cc_macro_top)]
+    sub ax, cx
+    dec ax
+    cmp ax, [U(cc_macro_floor)]
+    jb .full
+    mov [U(cc_macro_top)], ax
+    push si
+    push di
+    mov si, bx
+    mov di, ax
+    rep movsb
+    mov byte [di], 0
+    pop di
+    pop si
+    clc
+.done:
+    ret
+.full:
+    stc
+    ret
+
+cc_macro_floor dw 0
+cc_macro_top dw 0
+%endif
 
 ; BX is the matching entry or the next unoccupied slot.
 cc_lookup_macro:

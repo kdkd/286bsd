@@ -352,6 +352,12 @@ The CF server includes `whois`. Run `whois org` to query IANA, or use
 connection and output routines with `finger` and is built from
 `/usr/src/ports/extra/finger.c` with `-DWHOIS_CLIENT=1`. [RFC 3912](https://www.rfc-editor.org/rfc/rfc3912.html)
 
+The native C compiler accepts parenthesized integer expressions in
+object-like macros, such as `#define PAGES ((SIZE + 511) / 512)`.
+It resolves the referenced definitions when the macro is used. The
+expression can appear in a preprocessor condition, array bound, or
+ordinary C expression.
+
 On disk-loaded builds, `puts()` can be used in an expression. It returns
 zero after writing its text and line ending, or -1 if the write fails.
 

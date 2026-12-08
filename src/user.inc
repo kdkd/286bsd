@@ -20,6 +20,7 @@
     %define CC_MACRO_NAME_BYTES 16
     %define CC_MACRO_KIND (CC_MACRO_NAME_BYTES+2)
     %define CC_MACRO_RECORD_BYTES (CC_MACRO_KIND+1)
+    %define CC_MACRO_EXPRESSION 2
 %else
     %define CC_MACRO_SLOTS 8
     %define CC_SOURCE_MAX 3071

@@ -205,6 +205,7 @@ cc_pp_branch_allowed:
 ; Return zero in DL when the complete condition is true.
 cc_pp_expression:
     mov byte [U(cc_pp_expr_depth)], 0
+    mov byte [U(cc_pp_condition)], 1
     xor cx, cx
     call cc_pp_binary
     jc .done
@@ -215,6 +216,7 @@ cc_pp_expression:
     jnz .done
     inc dx
 .done:
+    mov byte [U(cc_pp_condition)], 0
     ret
 
 ; Array bounds use the same grammar without preprocessor-only identifiers.
@@ -376,7 +378,12 @@ cc_pp_unary:
     call cc_token
     jnc .defined
     push si
+    mov al, [U(cc_pp_skip_value)]
+    push ax
+    mov [U(cc_pp_skip_value)], ch
     call cc_number
+    pop dx
+    mov [U(cc_pp_skip_value)], dl
     pop bx
     jnc .done
     mov si, bx
@@ -384,8 +391,8 @@ cc_pp_unary:
     jc .done
     call cc_lookup_macro
     jnc .bad                     ; A defined string is not a number.
-    cmp byte [U(cc_pp_array)], 0
-    jne .bad
+    cmp byte [U(cc_pp_condition)], 0
+    je .bad
     xor ax, ax                   ; An undefined identifier is zero.
     ret
 .nested:
@@ -420,8 +427,8 @@ cc_pp_unary:
     not ax
     jmp .complement_done
 .defined:
-    cmp byte [U(cc_pp_array)], 0
-    jne .bad
+    cmp byte [U(cc_pp_condition)], 0
+    je .bad
     xor dx, dx
     call skip_spaces
     cmp byte [si], '('
@@ -691,3 +698,5 @@ cc_pp_header_name dw 0
 cc_pp_header_path equ root_buffer_a+1024
 cc_pp_expr_depth db 0
 cc_pp_array db 0
+cc_pp_condition db 0
+cc_pp_skip_value db 0

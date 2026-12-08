@@ -14,6 +14,8 @@ cmd_cc:
     mov [U(cc_global_count)], al
     mov [U(cc_function_count)], al
     mov word [U(cc_alias_end)], U(cc_aliases)
+    mov word [U(cc_macro_floor)], U(cc_source)
+    mov word [U(cc_macro_top)], U(cc_source)+CC_SOURCE_MAX+1
     mov word [U(cc_include_next)], U(cc_include_paths)
     push si
     mov si, U(cc_predefined_macros)
@@ -1055,11 +1057,32 @@ cc_number:
     call cc_lookup_macro
     jc .bad
 %ifdef CF_COMMAND_OVERLAYS
+    cmp byte [bx+CC_MACRO_KIND], CC_MACRO_EXPRESSION
+    je .expression
     cmp byte [bx+CC_MACRO_KIND], 0
     jne .bad
 %endif
     mov ax, [bx+CC_MACRO_NAME_BYTES]
     jmp .sign
+%ifdef CF_COMMAND_OVERLAYS
+.expression:
+    push si
+    push bp
+    push di
+    mov si, [bx+CC_MACRO_NAME_BYTES]
+    xor cl, cl
+    mov ch, [U(cc_pp_skip_value)]
+    mov di, U(cc_pp_binary)
+    call cc_pp_descend
+    jc .expression_done
+    call cc_pp_end
+.expression_done:
+    pop di
+    pop bp
+    pop si
+    jc .bad
+    jmp .sign
+%endif
 .bad:
     stc
     ret

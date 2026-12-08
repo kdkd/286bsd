@@ -2391,6 +2391,45 @@ async function checkPreprocessor(serial) {
   console.log('Passed: quoted headers define integer aliases that survive subsequent reads and stay local to the translation unit.');
 }
 
+async function checkMacroExpressions(serial) {
+  const clean = readFileSync(disk);
+  const sources = [
+    ['macro-math.h', [
+      '#define ROWS ((BASE << 1) + 1)', '#define TOTAL (ROWS * 3)',
+      '#define BAD_DIV (1 / ZERO)', '',
+    ].join('\n')],
+    ['macro-math.c', [
+      '#include "macro-math.h"', '#define BASE 2', '#undef BASE', '#define BASE 4',
+      '#if TOTAL != 27', '#error followed the original definition', '#endif',
+      '#if 0 && BAD_DIV', '#error a skipped macro was evaluated', '#endif',
+      'int main(void) { int items[TOTAL]; return sizeof(items) + ROWS + BIAS; }', '',
+    ].join('\n')],
+    ['macro-bad.c', '#define V (MISSING + 1)\nint main(void) { return V; }\n'],
+    ['macro-cycle.c', '#define A (B)\n#define B (A)\nint main(void) { return A; }\n'],
+    ['macro-open.c', '#define V (1 + 2\nint main(void) { return 0; }\n'],
+  ];
+  for (const [name, contents] of sources) {
+    const path = join(scratch, name);
+    writeFileSync(path, contents);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
+  }
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cd /spool', prompt);
+    await command('cc -DBIAS=(2*3) -o macro-test macro-math.c', 'cc: wrote macro-test');
+    await command('./macro-test', prompt);
+    await command('echo $?', '\r\n69\r\n');
+    for (const [name] of sources.slice(2)) {
+      await command('cc -o macro-test ' + name, 'unsupported syntax or size');
+      await command('echo $?', '\r\n1\r\n');
+    }
+    await command('./macro-test', prompt);
+    await command('echo $?', '\r\n69\r\n');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: C expression macros resolve at use, respect short-circuit conditions, and work in array bounds and native code.');
+}
+
 async function checkMakeSyntax(serial) {
   const clean = readFileSync(disk);
   const input = join(scratch, 'make-input');
@@ -4848,6 +4887,7 @@ try {
     await checkSortUnique(serial);
     await checkUnsignedBytes(serial);
     await checkPreprocessor(serial);
+    await checkMacroExpressions(serial);
     await checkMakeSyntax(serial);
     await checkMakeIncludes(serial);
     await checkCaseScripts(serial);
