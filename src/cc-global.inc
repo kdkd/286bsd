@@ -87,7 +87,7 @@ cc_define_global:
     push bx
     call cc_local_equals
     jc .zero
-    call cc_number
+    call cc_constant_expression
     pop bx
     jc .done
     jmp .allocate

@@ -241,13 +241,13 @@ async function checkTextSwap(command) {
 
 async function checkGlobalState(command) {
   const lines = [
-    'static int tally=7, spare;', 'int extra=-2;',
+    'static int tally=(2 << 2) - 1, spare;', 'int extra=3 - 5;',
     'int bump(int delta){tally=tally+delta; return tally;}',
     'int shadow(void){int tally=99; tally++; return tally;}',
     'int main(void){int i=0; if(tally!=7 || spare!=0 || extra!=-2) return 1;',
     'if(bump(3)!=10 || shadow()!=100 || tally!=10) return 2;',
     'for(i=0;i<3;tally++) i++; spare=tally; spare--;',
-    'switch(tally){case 13: break; default: return 3;}',
+    "switch(tally){case '\\t' + 4: break; default: return 3;}",
     'puts("global and string data"); return spare+100;}',
   ];
   for (const [index, line] of lines.entries()) {
@@ -262,8 +262,15 @@ async function checkGlobalState(command) {
   await command('write /spool/globals.c int a; int a; int main(void) { return a; }', prompt);
   await command('cc /spool/globals.c', 'near source line');
   await command('echo $?', '\r\n1\r\n');
+  await command('write /spool/globals.c int a=1, b=a+1; int main(void) { return b; }', prompt);
+  await command('cc /spool/globals.c', 'near source line');
+  await command('echo $?', '\r\n1\r\n');
+  await command('write /spool/globals.c int main(void) { switch(7) {case 3+4: break; case 7: break;} return 0; }', prompt);
+  await command('cc /spool/globals.c', 'near source line');
+  await command('echo $?', '\r\n1\r\n');
   await command('rm /spool/globals.c', prompt);
   await command('rm /spool/global-test', prompt);
+  console.log('Passed: global initializers and case labels accept constant expressions and reject invalid values.');
   console.log('Passed: native globals initialize per execution, share values with helpers, and honor local shadowing.');
 }
 

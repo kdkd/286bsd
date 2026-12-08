@@ -221,11 +221,15 @@ cc_pp_expression:
 
 ; Array bounds use the same grammar without preprocessor-only identifiers.
 cc_pp_array_size:
-    push di
     inc byte [U(cc_pp_array)]
+    call cc_constant_expression
+    dec byte [U(cc_pp_array)]
+    ret
+
+cc_constant_expression:
+    push di
     xor cx, cx
     call cc_pp_binary
-    dec byte [U(cc_pp_array)]
     pop di
     ret
 
@@ -364,6 +368,8 @@ cc_pp_binary:
 cc_pp_unary:
     call skip_spaces
     mov al, [si]
+    cmp al, 39
+    je cc_character
     cmp al, '!'
     je .nested
     cmp al, '('

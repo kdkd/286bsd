@@ -356,7 +356,8 @@ The native C compiler accepts parenthesized integer expressions in
 object-like macros, such as `#define PAGES ((SIZE + 511) / 512)`.
 It resolves the referenced definitions when the macro is used. The
 expression can appear in a preprocessor condition, array bound, or
-ordinary C expression.
+ordinary C expression. File-scope integer initializers and `case` labels
+also accept constant expressions, including character constants.
 
 On disk-loaded builds, `puts()` can be used in an expression. It returns
 zero after writing its text and line ending, or -1 if the write fails.

@@ -48,7 +48,11 @@ cc_switch:
     jc .bad
     jmp .body
 .case:
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_constant_expression
+%else
     call switch_case_value
+%endif
     jc .bad
     push ax
     mov bx, U(cc_colon_token)
@@ -135,11 +139,13 @@ cc_switch:
     pop word [U(cc_breaks)]
     ret
 
+%ifndef CF_COMMAND_OVERLAYS
 switch_case_value:
     call skip_spaces
     cmp byte [si], 39
     jne cc_number
     jmp cc_character
+%endif
 
 switch_jump_to_ax:
     push ax
