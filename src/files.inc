@@ -324,9 +324,16 @@ show_entry:
 cmd_cat:
 %ifdef CF_COMMAND_OVERLAYS
     cmp byte [si], '-'
-    jne cmd_cat_raw
+    jne .path
     cmp byte [si+1], ' '
     ja cmd_cat_format
+.path:
+    call shell_path_quoted
+    jnc cmd_cat_raw
+    call shell_path_word
+    jc file_error
+    mov si, dx
+    jne file_error
 cmd_cat_raw:
     call disk_input_operand
 %endif
@@ -492,10 +499,20 @@ cmd_append:
 cmd_write:
     xor dx, dx
 store_line:
+%ifdef CF_COMMAND_OVERLAYS
+    mov [U(file_append)], dx
+    call shell_path_raw
+    jc .usage
+    jz .usage
+    mov bx, si
+    mov si, dx
+    mov [U(file_source)], bx
+%else
     call split_argument
     jc .usage
     mov [U(file_source)], bx
     mov [U(file_append)], dx
+%endif
 %ifdef CF_ROOT
     push si
     call spool_target_path

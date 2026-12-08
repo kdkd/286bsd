@@ -788,7 +788,9 @@ async function checkLsOptions(command) {
   await command('ls -C ' + dir, '\r\n.hidden  alpha    middle   zeta\r\n');
   await command('touch "' + dir + '/space name"', prompt);
   await command('mkdir "' + dir + '/dir B"', prompt);
-  await command('touch "' + dir + '/dir B/gamma"', prompt);
+  await command('write "' + dir + '/dir B/gamma"  leading text', prompt);
+  await command('append ' + dir + '/dir\\ B/gamma  more text', prompt);
+  await command('cat "' + dir + '/dir B/gamma"', '\r\n leading text\r\n more text\r\n');
   await command('ls -1 ' + dir + '/space name', '\r\n' + dir + '/space name\r\n');
   await command('ls -1 ' + dir + '/zeta "' + dir + '/space name" ' + dir + '/.hidden | cat',
     '\r\n' + dir + '/.hidden\r\n' + dir + '/space name\r\n' + dir + '/zeta\r\n');

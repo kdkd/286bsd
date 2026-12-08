@@ -1,4 +1,4 @@
-# 286BSD 3.51
+# 286BSD 3.52
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -340,6 +340,9 @@ selected order. Use `-lT` for seconds and the year on CF and DOS files,
 or `-f` to show entries in storage order, including dotfiles.
 Give `ls` several paths to list files together, followed by the contents of
 each directory under its own heading. Quote paths with spaces in the list.
+The disk-loaded shell accepts quoted paths and escapes in `cat`,
+`write`, and `append`. The two writing commands preserve leading
+spaces in the text after the first separator.
 On disk-loaded shells, `cat` accepts `-n` to number all lines, `-b` to number
 nonblank lines, and `-s` to squeeze runs of blank lines. It preserves input
 line endings, including a last line without a newline.

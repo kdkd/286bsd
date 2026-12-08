@@ -700,6 +700,16 @@ parse_operators:
 ; Decode a pathname in place. Return the path in DX and the remainder in SI.
 ; On success ZF is set when the remainder is empty.
 shell_path_word:
+    call shell_path_raw
+    jc .done
+    call skip_spaces
+    clc
+.done:
+    ret
+
+; Consume just the delimiter after the path, preserving any further whitespace.
+; On success ZF is set when the path ends at NUL without a delimiter.
+shell_path_raw:
     push si
     mov di, si
     xor dx, dx
@@ -713,7 +723,10 @@ shell_path_word:
     pop dx
     cmp di, dx
     je .empty_path
-    call skip_spaces
+    cmp byte [si], 0
+    je .terminate
+    lea si, [si+1]
+.terminate:
     mov byte [di], 0
     clc
     ret
