@@ -5452,6 +5452,45 @@ async function checkNativePrintfCommand(serial) {
   console.log('Passed: native printf repeats formats, pads signed and unsigned values, handles missing arguments, and writes exact binary escapes.');
 }
 
+async function checkCompilerMemoryOperands(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'local-rhs.c');
+  writeFileSync(source, [
+    'int check(int x, int y) {',
+    '    int answer=x+y; if(answer!=27) return 1;',
+    '    answer=x-y; if(answer!=13 || x<y) return 2;',
+    '    answer=x|y; if(answer!=23) return 3;',
+    '    answer=x^y; if(answer!=19) return 4;',
+    '    answer=x&y; if(answer!=4) return 5;',
+    '    answer=(x=23)-x; if(answer) return 6;',
+    '    answer=y-(x=8); if(answer!=-1 || x!=8) return 7;',
+    '    return 42;',
+    '}',
+    'int main(void) { int left=20, right=7; return check(left, right); }', '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'local-rhs.c', source]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cd /spool', prompt);
+    await command('cc -o local-rhs local-rhs.c', 'cc: wrote local-rhs');
+    await command('./local-rhs', prompt);
+    await command('echo $?', '\r\n42\r\n');
+    const output = await command('uuencode local-rhs LOCAL', '\r\nend\r\n');
+    const image = decodeUu(output, 'LOCAL');
+    const text = image.subarray(8, 8 + image.readUInt16LE(2));
+    for (const opcode of [0x03, 0x2b, 0x0b, 0x33, 0x23, 0x3b]) {
+      assert.ok(text.includes(Buffer.from([opcode, 0x46])),
+        'missing local memory operand for opcode 0x' + opcode.toString(16));
+    }
+    assert.ok(text.includes(Buffer.from([0xff, 0x76])), 'missing push from a local stack slot');
+    const disassembly = await command('objdump -d local-rhs', prompt);
+    assert.match(disassembly, /sub ax, \[bp\+disp8\]/);
+    assert.match(disassembly, /push word \[bp\+disp8\]/);
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: native C uses local memory operands for word operations and call arguments, preserving expression side effects.');
+}
+
 async function checkNativeM4(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'template.m4');
@@ -6071,6 +6110,7 @@ try {
     await checkCompilerLimits(serial);
     await checkNativePrintfCommand(serial);
     await checkNativeM4(serial);
+    await checkCompilerMemoryOperands(serial);
     await checkNativeInstall(serial);
     await checkNativeSplit(serial);
     await checkNativeXargs(serial);

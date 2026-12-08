@@ -116,7 +116,7 @@ cc_logical_value:
 .done:
     ret
 
-%macro cc_bitwise 5
+%macro cc_bitwise 4
 %1:
     call %2
     jc .done
@@ -142,19 +142,9 @@ cc_logical_value:
 .rhs:
     pop bx
     jc .done
-    call cc_rhs_immediate
-    jc .register
     mov al, %4
-    stosb
-    mov ax, cx
-    stosw
-    jmp .value
-.register:
-    call cc_room
+    call cc_binary_rhs
     jc .done
-    mov bl, %5
-    call cc_binary
-.value:
     xor ax, ax
     jmp .next
 .end:
@@ -163,9 +153,9 @@ cc_logical_value:
     ret
 %endmacro
 
-cc_bitwise cc_bitwise_or, cc_bitwise_xor, '|', 0x0d, 0x09
-cc_bitwise cc_bitwise_xor, cc_bitwise_and, '^', 0x35, 0x31
-cc_bitwise cc_bitwise_and, cc_equality, '&', 0x25, 0x21
+cc_bitwise cc_bitwise_or, cc_bitwise_xor, '|', 0x09
+cc_bitwise cc_bitwise_xor, cc_bitwise_and, '^', 0x31
+cc_bitwise cc_bitwise_and, cc_equality, '&', 0x21
 
 ; Walk either the equality table or the higher-precedence relational
 ; table. A comparison can remain a branch until another operator needs it.
@@ -228,19 +218,5 @@ cc_shift_value:
     ret
 
 cc_emit_cmp:
-    call cc_rhs_immediate
-    jc .register
-    mov al, 0x3d              ; cmp ax, imm16
-    stosb
-    mov ax, cx
-    stosw
-    clc
-    ret
-.register:
-    call cc_room
-    jc .done
-    mov bl, 0x39              ; cmp ax, bx
-    call cc_binary
-    clc
-.done:
-    ret
+    mov al, 0x39              ; cmp ax, bx
+    jmp cc_binary_rhs

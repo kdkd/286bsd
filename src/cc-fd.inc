@@ -887,7 +887,11 @@ cc_fd_number_arg:
     cmp ax, di
     jne .register
     cmp byte [bx], 0xb8
+%ifdef CF_COMMAND_OVERLAYS
+    jne .memory
+%else
     jne .register
+%endif
     mov al, [bx+1]
     cbw
     cmp ax, [bx+1]
@@ -898,6 +902,14 @@ cc_fd_number_arg:
 .immediate:
     clc
     ret
+%ifdef CF_COMMAND_OVERLAYS
+.memory:
+    cmp word [bx], 0x468b       ; mov ax, [bp+disp8]
+    jne .register
+    mov word [bx], 0x76ff      ; push word [bp+disp8]
+    clc
+    ret
+%endif
 .register:
     call cc_room
     jc .done

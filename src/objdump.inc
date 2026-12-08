@@ -125,6 +125,7 @@ dis_opcodes:
     DIS_OP 0x5e, DIS_MATCH_ANY, 1, 0, dis_pop_si
 %ifdef CF_COMMAND_OVERLAYS
     DIS_OP 0xc8, DIS_MATCH_ANY, 4, DIS_FRAME, dis_enter
+    DIS_OP 0xff, 0x76, 3, DIS_BYTE, dis_push_local
 %endif
     DIS_OP 0xc9, DIS_MATCH_ANY, 1, 0, dis_leave
     DIS_OP 0xc3, DIS_MATCH_ANY, 1, 0, dis_ret
@@ -153,6 +154,14 @@ dis_opcodes:
     DIS_OP 0x01, 0xd8, 2, 0, dis_add
     DIS_OP 0x29, 0xd8, 2, 0, dis_sub
     DIS_OP 0x39, 0xd8, 2, 0, dis_cmp
+%ifdef CF_COMMAND_OVERLAYS
+    DIS_OP 0x03, 0x46, 3, DIS_BYTE, dis_add_local
+    DIS_OP 0x2b, 0x46, 3, DIS_BYTE, dis_sub_local
+    DIS_OP 0x3b, 0x46, 3, DIS_BYTE, dis_cmp_local
+    DIS_OP 0x0b, 0x46, 3, DIS_BYTE, dis_or_local
+    DIS_OP 0x23, 0x46, 3, DIS_BYTE, dis_and_local
+    DIS_OP 0x33, 0x46, 3, DIS_BYTE, dis_xor_local
+%endif
     DIS_OP 0x05, DIS_MATCH_ANY, 3, DIS_WORD, dis_add_imm
     DIS_OP 0x2d, DIS_MATCH_ANY, 3, DIS_WORD, dis_sub_imm
     DIS_OP 0x3d, DIS_MATCH_ANY, 3, DIS_WORD, dis_cmp_imm
@@ -191,6 +200,13 @@ dis_cwd db "cwd",0
 %ifdef CF_COMMAND_OVERLAYS
 dis_enter db "enter 0x",0
 dis_comma db ", 0x",0
+dis_push_local db "push word [bp+disp8]  disp8=0x",0
+dis_add_local db "add ax, [bp+disp8]  disp8=0x",0
+dis_sub_local db "sub ax, [bp+disp8]  disp8=0x",0
+dis_cmp_local db "cmp ax, [bp+disp8]  disp8=0x",0
+dis_or_local db "or ax, [bp+disp8]  disp8=0x",0
+dis_and_local db "and ax, [bp+disp8]  disp8=0x",0
+dis_xor_local db "xor ax, [bp+disp8]  disp8=0x",0
 %endif
 dis_move_frame db "mov bp, sp",0
 dis_move_ax db "mov ax, 0x",0

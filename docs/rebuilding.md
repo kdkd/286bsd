@@ -459,6 +459,9 @@ the text fits its 5,631-byte workspace after removing leading spaces
 and tabs. It keeps indentation after a backslash-newline splice.
 Generated functions use the 286 `ENTER` instruction for their local
 stack frames and immediate `IMUL` for constant right operands.
+Word arithmetic, bitwise operations and comparisons can read a local
+right operand directly from its stack slot. Calls can push a local word
+argument directly from its slot.
 Local integer and character arrays accept brace initializers. Elements
 take their values when the declaration runs, and unused elements are zero.
 Local character arrays also accept quoted strings, including adjacent

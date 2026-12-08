@@ -113,6 +113,15 @@ cc_sum:
     pop bx
     pop ax
     jc .done
+%ifdef CF_COMMAND_OVERLAYS
+    cmp al, '+'
+    mov al, 0x01               ; add ax, bx
+    je .emit
+    mov al, 0x29               ; sub ax, bx
+.emit:
+    call cc_binary_rhs
+    jc .done
+%else
     call cc_rhs_immediate
     jc .register
     cmp al, '+'
@@ -133,6 +142,7 @@ cc_sum:
     mov bl, 0x29               ; sub ax, bx
 .emit:
     call cc_binary
+%endif
     jmp .next
 .end:
     clc
@@ -238,6 +248,42 @@ cc_term:
     clc
 .done:
     ret
+
+%ifdef CF_COMMAND_OVERLAYS
+; BX points to PUSH AX followed by the generated right operand. A constant
+; or plain word load can become an operand with the left value still in AX.
+; AL is the register form's opcode, with bit one clear for r/m destination.
+cc_binary_rhs:
+    call cc_rhs_immediate
+    jc .memory
+    add al, 4                   ; Use the accumulator and word immediate.
+    stosb
+    mov ax, cx
+    stosw
+    clc
+    ret
+.memory:
+    lea cx, [bx+4]
+    cmp cx, di
+    jne .register
+    cmp word [bx+1], 0x468b    ; mov ax, [bp+disp8]
+    jne .register
+    mov di, bx
+    or al, 2                   ; Use AX as the destination instead.
+    mov ah, 0x46
+    stosw
+    mov al, [bx+3]
+    stosb
+    clc
+    ret
+.register:
+    call cc_room
+    jc .done
+    mov bl, al
+    jmp cc_binary
+.done:
+    ret
+%endif
 
 cc_binary:
     mov ax, 0xc389             ; mov bx, ax
