@@ -242,7 +242,10 @@ pass. Expansion rescans its replacement, keeps quoted text literal,
 and rejects recursion and expanded lines that exceed the line buffer.
 Up to twelve text definitions of 47 characters each can be active.
 They share the name table with numeric definitions, which work in
-data and immediate operands. `%ifdef NAME` and `%ifndef NAME` select source, with optional
+data and immediate operands. Use `%strlen NAME "TEXT"` to store the
+length of a quoted string or a definition that expands to one. A
+multiline macro can store the result in a `%%` local name.
+`%ifdef NAME` and `%ifndef NAME` select source, with optional
 `%elifdef NAME`, `%elifndef NAME`, or `%else` branches and a closing
 `%endif`. Definitions and conditions are shared with included source.
 The assembler supports 32 definitions and sixteen levels of nesting.

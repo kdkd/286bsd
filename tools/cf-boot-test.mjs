@@ -4827,6 +4827,46 @@ async function checkAssemblerFunctions(serial) {
   console.log('Passed: single-argument assembler macros, grouped operands, and forward references match NASM.');
 }
 
+async function checkAssemblerStringLengths(serial) {
+  const clean = readFileSync(disk);
+  const sources = [
+    ['strlen.s', [
+      '%define TEXT "a; b"', '%define ALIAS TEXT', '%strlen TEXT_SIZE ALIAS',
+      '%strlen EMPTY_SIZE ""', '%if TEXT_SIZE != 4 || EMPTY_SIZE', '%error wrong length', '%endif',
+      '%if 0', '%strlen deliberately-invalid', '%endif',
+      'mov ax, (TEXT_SIZE+EMPTY_SIZE)', 'ret',
+      '%macro string_field 1', '%strlen %%length %1', 'db %%length, %1', '%endmacro',
+      "string_field 'three'", 'string_field "a,b"', 'string_field ""', '',
+    ].join('\n')],
+    ['strlen-missing.s', '%strlen SIZE MISSING\nret\n'],
+    ['strlen-number.s', '%define VALUE 12\n%strlen SIZE VALUE\nret\n'],
+    ['strlen-open.s', '%strlen SIZE "unclosed\nret\n'],
+    ['strlen-extra.s', '%strlen SIZE "ok" other\nret\n'],
+  ];
+  for (const [name, content] of sources) {
+    const path = join(scratch, name);
+    writeFileSync(path, content);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
+  }
+  const expected = join(scratch, 'strlen.bin');
+  execFileSync('nasm', ['-f', 'bin', '-o', expected, join(scratch, 'strlen.s')]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cd /spool', prompt);
+    await command('as -o strlen strlen.s', 'as: wrote strlen');
+    await command('./strlen', prompt);
+    await command('echo $?', '\r\n4\r\n');
+    for (const [name] of sources.slice(1)) {
+      await command('as -o strlen ' + name, 'invalid instruction');
+      await command('echo $?', '\r\n1\r\n');
+    }
+    const image = await command('uuencode strlen STRLEN', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(image, 'STRLEN').subarray(8), readFileSync(expected));
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: assembler %strlen matches NASM for quoted and aliased strings and independent macro-local lengths.');
+}
+
 async function checkAssemblerMacros(serial) {
   const clean = readFileSync(disk);
   const sources = [
@@ -5979,6 +6019,7 @@ try {
     await checkAssemblerExpressionMacros(serial);
     await checkAssemblerAliases(serial);
     await checkAssemblerFunctions(serial);
+    await checkAssemblerStringLengths(serial);
     await checkAssemblerRepeat(serial);
     await checkAssemblerMacros(serial);
     await checkAssemblerShifts(serial);

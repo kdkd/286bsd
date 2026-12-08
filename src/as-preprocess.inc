@@ -386,19 +386,35 @@ asm_pp_define_expression:
     jmp asm_pp_save_text
 asm_pp_define_string:
     push si
-    lodsb
-    mov ah, al
-.scan:
-    lodsb
-    test al, al
-    jz .unclosed
-    cmp al, ah
-    jne .scan
+    call asm_pp_quote_end
+    jc .unclosed
     mov dx, ASM_PP_STRING
     jmp asm_pp_save_text
 .unclosed:
     pop si
-    jmp asm_invalid
+    ret
+
+; Consume a single- or double-quoted string and return its byte count.
+asm_pp_quote_end:
+    lodsb
+    mov ah, al
+    cmp al, '"'
+    je .start
+    cmp al, 39
+    jne asm_invalid
+.start:
+    mov cx, si
+.scan:
+    lodsb
+    test al, al
+    jz asm_invalid
+    cmp al, ah
+    jne .scan
+    mov ax, si
+    sub ax, cx
+    dec ax
+    clc
+    ret
 
 asm_pp_define_alias:
     push si
@@ -497,6 +513,7 @@ asm_pp_assign:
     jc .bad
     call asm_end_line
     jc .bad
+.record:
     pop si
     push ax
     call asm_pp_name
@@ -507,6 +524,31 @@ asm_pp_assign:
     pop si
 .done:
     ret
+
+asm_pp_strlen:
+    test byte [ds:bp], ASM_PP_SKIP
+    jnz asm_pp_assign.done
+    push si
+    call asm_pp_name
+    jc asm_pp_assign.bad
+    call skip_spaces
+    cmp byte [si], '"'
+    je .literal
+    cmp byte [si], 39
+    je .literal
+    call asm_pp_name
+    jc asm_pp_assign.bad
+    call asm_end_line
+    jc asm_pp_assign.bad
+    mov si, U(asm_pp_ident)
+    call asm_pp_follow_alias
+    jc asm_pp_assign.bad
+.literal:
+    call asm_pp_quote_end
+    jc asm_pp_assign.bad
+    call asm_end_line
+    jnc asm_pp_assign.record
+    jmp asm_pp_assign.bad
 
 asm_pp_undef:
     test byte [ds:bp], ASM_PP_SKIP
@@ -1286,14 +1328,8 @@ asm_pp_name:
     mov di, U(asm_pp_ident)
 .scan:
     mov al, [si]
-    cmp al, '.'
-    jne .identifier
-    cmp byte [U(asm_equ_expr)], 0
-    jne .append
-.identifier:
-    call cc_id_char
+    call asm_pp_identifier_char
     jc .end
-.append:
     cmp di, U(asm_pp_ident)+ASM_NAME_BYTES-1
     jb .copy
     cmp byte [U(asm_equ_expr)], 0
@@ -1333,6 +1369,7 @@ asm_pp_directives dw U(asm_pp_word_ifdef), U(asm_pp_ifdef), U(asm_pp_word_ifndef
                   dw U(asm_pp_word_elifdef), U(asm_pp_elifdef), U(asm_pp_word_elifndef), U(asm_pp_elifndef)
                   dw U(asm_pp_word_else), U(asm_pp_else), U(asm_pp_word_endif), U(asm_pp_endif)
                   dw U(asm_pp_word_define), U(asm_pp_define), U(asm_pp_word_assign), U(asm_pp_assign)
+                  dw U(asm_pp_word_strlen), U(asm_pp_strlen)
                   dw U(asm_pp_word_undef), U(asm_pp_undef)
                   dw U(asm_pp_word_error), U(asm_pp_error)
                   dw U(asm_pp_word_rep), U(asm_repeat_open), U(asm_pp_word_endrep), U(asm_repeat_end)
@@ -1348,6 +1385,7 @@ asm_pp_word_else db "%else",0
 asm_pp_word_endif db "%endif",0
 asm_pp_word_define db "%define",0
 asm_pp_word_assign db "%assign",0
+asm_pp_word_strlen db "%strlen",0
 asm_pp_word_undef db "%undef",0
 asm_pp_word_error db "%error",0
 asm_pp_error_text db "as: %error ",0
