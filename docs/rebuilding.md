@@ -464,7 +464,7 @@ to print only the length in bytes.
 V7 or USTAR archive, and `tar -xOf ARCHIVE MEMBER` writes the first matching
 regular member to standard output. Use `-` for standard input. For binary
 members, redirect the output to a spool file.
-For small library archives, `ar t ARCHIVE` lists the member names.
+`ar t ARCHIVE` lists library members from CF, including archives on `/dos`.
 `ar p ARCHIVE MEMBER > FILE` copies one member's exact bytes. Omit MEMBER
 to copy every member in archive order. The reader accepts short names and
 BSD extended names. [FreeBSD 2.2.6 ar(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.6-RELEASE&query=ar&sektion=1)

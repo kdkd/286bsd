@@ -1,0 +1,24 @@
+AR(1)                        286BSD Commands                       AR(1)
+
+NAME
+     ar - list or print library archive members
+
+SYNOPSIS
+     ar t archive [member]
+     ar p archive [member]
+
+DESCRIPTION
+     The t operation lists member names. The p operation copies member
+     data to standard output, without separators. An optional member
+     selects the first matching name. Without it, ar processes every
+     member in archive order.
+
+     Short names and BSD extended names are accepted. Symbol indexes
+     are skipped. Archive can be a file on CF or - for redirected or
+     piped input. The operation letter may be prefixed with a hyphen.
+
+     The exit status is zero on success and one if the archive could
+     not be read or the requested member was absent.
+
+SEE ALSO
+     nm(1), od(1), tar(1)

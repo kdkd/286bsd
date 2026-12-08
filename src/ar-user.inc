@@ -1,3 +1,6 @@
+; Reuse compiler source scratch without changing the resident a.out.
+ar_header equ U(cc_source)
+
 overlay_ar:
     cmp byte [si], '-'
     jne .mode
@@ -31,89 +34,107 @@ overlay_ar:
     mov [U(ar_request)], di
 .archive:
     pop si
+    call disk_input_operand
+    push si
+    cmp word [si], '-'
+    je .buffered
+    call resolve_path
+    jc .buffered
+    call stream_open
+    jc .buffered
+    pop si
+    xor cx, cx
+    jmp .start
+.buffered:
+    pop si
     call open_file
     jc .missing_archive
-    cmp cx, 8
-    jb .invalid
+    mov word [U(stream_read)], U(ar_eof)
+.start:
+    mov [U(ar_buffer)], si
+    mov [U(ar_available)], cx
+    xor dx, dx
+    mov ax, 8
+    mov di, ar_header
+    call ar_consume
+    jc .invalid
+    mov si, ar_header
     mov di, U(ar_magic)
-    push cx
     mov cx, 8
     repe cmpsb
-    pop cx
     jne .invalid
-    sub cx, 8
 .member:
-    test cx, cx
+    call ar_refill
+    jc .invalid
     jz .end
-    cmp cx, 60
-    jb .invalid
+    xor dx, dx
+    mov ax, 60
+    mov di, ar_header
+    call ar_consume
+    jc .invalid
+    mov si, ar_header
     cmp word [si+58], 0x0a60
     jne .invalid
-    push cx
-    push si
     add si, 48
     mov cx, 10
     call ar_decimal_field
-    pop si
-    pop cx
     jc .invalid
     mov [U(ar_member_size)], ax
-    mov bx, ax
-    add bx, 1
-    jc .invalid
-    and bx, ~1
-    add bx, 60
-    jc .invalid
-    sub cx, bx
-    jc .invalid
-    mov [U(ar_left)], cx
-    add bx, si
-    mov [U(ar_next)], bx
+    mov [U(ar_member_size)+2], dx
+    and al, 1
+    mov [U(ar_pad)], al
     call ar_member_name
     jc .invalid
-    push si
     mov si, U(man_path)
+    mov byte [U(ar_selected)], 0
     mov di, [U(ar_request)]
     cmp byte [si], 0
-    je .skip
+    je .body
     cmp byte [si], '/'
     jne .check_symbols
     cmp byte [si+1], 0
-    je .skip
-    pop si
+    je .body
     jmp .invalid
 .check_symbols:
     mov bx, U(ar_symbols)
     call asm_prefix
     jc .named
     cmp byte [si], ' '
-    jbe .skip
+    jbe .body
 .named:
     mov si, U(man_path)
     test di, di
     jz .selected
     call same
-    jne .skip
+    jne .body
 .selected:
+    inc byte [U(ar_selected)]
     cmp byte [U(ar_mode)], 'p'
-    je .print
+    je .body
     call print
     say newline
-    pop si
-    jmp .check_request
-.print:
-    pop dx
-    mov cx, [U(ar_member_size)]
-    call write_span
-.check_request:
+.body:
+    xor di, di
+    cmp byte [U(ar_selected)], 0
+    jz .consume_body
+    cmp byte [U(ar_mode)], 'p'
+    jne .consume_body
+    dec di
+.consume_body:
+    mov ax, [U(ar_member_size)]
+    mov dx, [U(ar_member_size)+2]
+    call ar_consume
+    jc .invalid
+    xor ax, ax
+    mov al, [U(ar_pad)]
+    xor dx, dx
+    xor di, di
+    call ar_consume
+    jc .invalid
+    cmp byte [U(ar_selected)], 0
+    jz .member
     cmp word [U(ar_request)], 0
     jne ok
-    jmp .next
-.skip:
-    pop si
-.next:
-    mov si, [U(ar_next)]
-    mov cx, [U(ar_left)]
     jmp .member
 .end:
     cmp word [U(ar_request)], 0
@@ -144,35 +165,33 @@ overlay_ar:
     mov ax, 1
     ret
 
-; Decode a name into man_path, leaving SI and size at the actual data.
+; Decode a name into man_path and consume any BSD extended-name prefix.
 ar_member_name:
+    mov si, ar_header
     mov di, U(man_path)
     cmp word [si], '#1'
     jne .short
     cmp byte [si+2], '/'
     jne .short
-    push si
     add si, 3
     mov cx, 13
     call ar_decimal_field
-    pop si
     jc .done
+    test dx, dx
+    jnz .bad
     test ax, ax
     jz .bad
     cmp ax, FILE_NAME
     jae .bad
     sub [U(ar_member_size)], ax
+    sbb word [U(ar_member_size)+2], 0
     jc .done
-    add si, 60
-    mov cx, ax
-    rep movsb
+    call ar_consume
+    jc .done
     jmp .finish
 .short:
-    push si
     mov cx, 16
     rep movsb
-    pop si
-    add si, 60
 .trim:
     cmp di, U(man_path)
     je .finish
@@ -193,9 +212,67 @@ ar_member_name:
     stc
     ret
 
-; Read a padded decimal field with at least one digit and a word result.
+; Consume DX:AX archive bytes, into DI, to stdout (-1) or discarded (0).
+ar_consume:
+    mov [U(ar_pending)], ax
+    mov [U(ar_pending)+2], dx
+.next:
+    mov ax, [U(ar_pending)]
+    or ax, [U(ar_pending)+2]
+    jz .done
+    call ar_refill
+    jc .bad
+    jz .bad
+    cmp word [U(ar_pending)+2], 0
+    jne .take
+    cmp cx, [U(ar_pending)]
+    jbe .take
+    mov cx, [U(ar_pending)]
+.take:
+    sub [U(ar_pending)], cx
+    sbb word [U(ar_pending)+2], 0
+    sub [U(ar_available)], cx
+    add [U(ar_buffer)], cx
+    test di, di
+    jz .next
+    cmp di, -1
+    je .print
+    rep movsb
+    jmp .next
+.print:
+    mov dx, si
+    call write_span
+    jmp .next
+.done:
+    ret
+.bad:
+    stc
+    ret
+
+; Return the current span and ZF at EOF. Preserve DI.
+ar_refill:
+    mov cx, [U(ar_available)]
+    mov si, [U(ar_buffer)]
+    test cx, cx
+    jnz .done
+    push di
+    call [U(stream_read)]
+    pop di
+    jc .done
+    mov [U(ar_available)], cx
+    mov [U(ar_buffer)], si
+    test cx, cx
+.done:
+    ret
+ar_eof:
+    xor cx, cx
+    ret
+
+; Read a padded decimal field with at least one digit and a DX:AX result.
 ar_decimal_field:
-    xor dx, dx
+    xor bx, bx
+    push di
+    xor di, di
 .leading:
     cmp byte [si], ' '
     jne .digit
@@ -209,15 +286,23 @@ ar_decimal_field:
     sub al, '0'
     cmp al, 9
     ja .bad
-    cmp dx, 6553
-    ja .bad
-    jb .add
-    cmp al, 5
-    ja .bad
-.add:
-    imul dx, dx, 10
     xor ah, ah
-    add dx, ax
+    push ax
+    mov ax, di
+    mul word [U(ar_ten)]
+    mov di, ax
+    mov ax, bx
+    mov bx, dx
+    mul word [U(ar_ten)]
+    add di, dx
+    adc bx, 0
+    pop dx
+    add ax, dx
+    adc di, 0
+    adc bx, 0
+    test bx, bx
+    jnz .bad
+    mov bx, ax
     loop .digit
     jmp .done
 .padding:
@@ -227,18 +312,25 @@ ar_decimal_field:
     cmp al, ' '
     je .padding
 .bad:
+    pop di
     stc
     ret
 .done:
-    mov ax, dx
+    mov ax, bx
+    mov dx, di
+    pop di
     clc
     ret
 
 ar_mode db 0
+ar_pad db 0
+ar_selected db 0
 ar_request dw 0
-ar_left dw 0
-ar_next dw 0
-ar_member_size dw 0
+ar_available dw 0
+ar_buffer dw 0
+ar_pending dd 0
+ar_member_size dd 0
+ar_ten dw 10
 ar_usage db "usage: ar [t | p] ARCHIVE [MEMBER]",13,10,0
 ar_magic db "!<arch>",10
 ar_symbols db "__.SYMDEF",0

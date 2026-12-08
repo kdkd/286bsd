@@ -66,6 +66,7 @@ manual_data
 %include "regex.inc"
 %include "cmp.inc"
 %include "binary-tools.inc"
+%include "make-current.inc"
 %include "script-shebang.inc"
 %include "uuencode.inc"
 %define cmd_rm overlay_rm
@@ -175,7 +176,6 @@ overlay_assemble_clock_result:
 %define cmd_od overlay_od
 %include "od.inc"
 %undef cmd_od
-%include "make-current.inc"
 %define cmd_bootstrap overlay_bootstrap
 %define cmd_bootstrap_argument overlay_bootstrap_argument
 %include "bootstrap-command.inc"

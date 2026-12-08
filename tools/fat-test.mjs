@@ -33,6 +33,7 @@ const longDirectory = '/dos/LONG/Conference Archive';
 const wideName = 'x'.repeat(48) + ' wide.txt';
 const large = Buffer.from(Array.from({ length: 70000 }, (_, i) =>
   33 + (Math.floor(i / 71) + i * 57) % 87));
+const arTail = Buffer.from([0, 255, 32, 10, 13]);
 const cmpPositions = [65540, 69632];
 const boundary = large.subarray(0, 32767);
 const edited = boundary.subarray(0, 513).toString('latin1') + '\0'.repeat(1026) + 'Z';
@@ -137,6 +138,13 @@ function fixture() {
   execFileSync('mcopy', ['-i', dosImage, crossing, '::/DOCS/CROSS.TXT']);
   execFileSync('mcopy', ['-i', dosImage, sized, '::/DOCS/SIZED.BIN']);
   if (split) {
+    const library = join(scratch, 'large.a');
+    function arHeader(name, size) {
+      return Buffer.from(name.padEnd(16) + ' '.repeat(32) + String(size).padEnd(10) + '`\n');
+    }
+    writeFileSync(library, Buffer.concat([Buffer.from('!<arch>\n'),
+      arHeader('large.o/', large.length), large,
+      arHeader('tail.o/', arTail.length), arTail, Buffer.from('\n')]));
     const changed = join(scratch, 'changed.bin');
     const different = Buffer.from(large);
     different[cmpPositions[0]] = 0;
@@ -202,6 +210,7 @@ function fixture() {
     }
     execFileSync('mmd', ['-i', dosImage, '::/DOCS/DEEP']);
     execFileSync('mcopy', ['-i', dosImage, text, '::/DOCS/DEEP/INDEX.TXT']);
+    execFileSync('mcopy', ['-i', dosImage, library, '::/DOCS/DEEP/LIBRARY.A']);
     execFileSync('mcopy', ['-i', dosImage, text, '::/AFTER.TXT']);
     execFileSync('mmd', ['-i', dosImage, '::/LONG']);
     for (let index = 0; index < 13; index++) {
@@ -441,6 +450,10 @@ try {
         .trim().split(/\s+/, 2).join(' ');
       await command('cksum /dos/BIG.BIN', checksum + ' /dos/BIG.BIN');
       if (split) {
+        await command('ar t deep/library.a', '\r\nlarge.o\r\ntail.o\r\n');
+        const arDigest = createHash('md5').update(arTail).digest('hex');
+        await command('ar p deep/library.a tail.o | md5', '\r\n' + arDigest + '\r\n');
+        console.log('Passed: ar reads a FAT16 archive member beyond a single preceding 70000-byte member.');
         const runs = '/dos/DOCS/RUNS.BIN';
         const output = await command(`strings -afo -n 5 ${runs} "/dos/DOCS/HELLO.TXT"`, '66000 AFTER 64K');
         assert.ok(output.includes('\r\n' + runs + ': 510 ' + 'L'.repeat(520) + '\r\n'), output);

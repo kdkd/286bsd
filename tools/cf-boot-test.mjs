@@ -3705,9 +3705,14 @@ async function checkArMembers(serial) {
   const valid = Buffer.concat([magic, member('/', Buffer.alloc(4)), member('odd.o/', short),
     member('#1/' + longName.length, Buffer.concat([longName, long])), member('empty.o/', Buffer.alloc(0))]);
   const overflow = Buffer.from(valid);
-  overflow.write('65536     ', 8 + 48, 'ascii');
+  overflow.write('4294967296', 8 + 48, 'ascii');
+  const big = Buffer.from(Array.from({ length: 4097 }, (_, i) => (i * 17 + (i >> 6)) & 255));
+  const cross = Buffer.concat([magic, member('first.o/', Buffer.alloc(440)),
+    member('#1/' + longName.length, Buffer.concat([longName, big])),
+    member('last.o/', short)]);
   for (const [file, content] of [['native archive.a', valid], ['ar-empty.a', magic],
-    ['ar-short.a', valid.subarray(0, valid.length - 1)], ['ar-over.a', overflow]]) {
+    ['ar-short.a', valid.subarray(0, valid.length - 1)], ['ar-over.a', overflow],
+    ['ar-cross.a', cross], ['ar-pad.a', cross.subarray(0, cross.length - 1)]]) {
     const path = join(scratch, file);
     writeFileSync(path, content);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, file, path]);
@@ -3715,7 +3720,11 @@ async function checkArMembers(serial) {
   const archive = '"/spool/native archive.a"';
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
+    await command('write /spool/ar-hello.c int main(void) { puts("a.out still runs"); return 0; }', prompt);
+    await command('cc /spool/ar-hello.c', 'bytes of 80286 code');
+    await command('man ar | head -n 5', 'ar - list or print library archive members');
     await command(`ar t ${archive}`, `\r\nodd.o\r\n${name}\r\nempty.o\r\n`);
+    await command('./a.out', '\r\na.out still runs\r\n');
     await command(`ar -t ${archive} "${name}"`, `\r\n${name}\r\n`);
     const empty = await command('ar t /spool/ar-empty.a', prompt);
     assert.equal(empty, 'ar t /spool/ar-empty.a\r\n' + prompt);
@@ -3725,13 +3734,17 @@ async function checkArMembers(serial) {
     }
     await command(`ar p ${archive} missing.o`, 'ar: member not found');
     await command('echo $?', '\r\n1\r\n');
-    for (const bad of ['ar-short.a', 'ar-over.a']) {
+    await command('ar t /spool/ar-cross.a', `\r\nfirst.o\r\n${name}\r\nlast.o\r\n`);
+    const multiblock = createHash('md5').update(big).digest('hex');
+    await command(`ar p /spool/ar-cross.a "${name}" | md5`, `\r\n${multiblock}\r\n`);
+    await command(`cat /spool/ar-cross.a | ar p - "${name}" | md5`, `\r\n${multiblock}\r\n`);
+    for (const bad of ['ar-short.a', 'ar-over.a', 'ar-pad.a']) {
       await command(`ar t /spool/${bad}`, 'ar: incomplete or invalid archive');
       await command('echo $?', '\r\n1\r\n');
     }
   });
   writeFileSync(disk, clean);
-  console.log('Passed: ar lists and prints short and BSD long-name members, preserves binary bytes, and rejects malformed headers.');
+  console.log('Passed: ar streams CF archives and pipes, preserves binary members across sectors, and detects truncation and size overflow.');
 }
 
 async function checkAssemblerWideData(serial) {
