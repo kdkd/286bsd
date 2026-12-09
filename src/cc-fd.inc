@@ -1180,6 +1180,8 @@ cc_fd_calls:
 %ifdef CF_COMMAND_OVERLAYS
 cc_pointer_calls:
     cc_builtin_target "malloc", CC_MALLOC_TARGET, CC_ARGS_N
+    cc_builtin_target "calloc", CC_CALLOC_TARGET, CC_ARGS_NN
+    cc_builtin_target "realloc", CC_REALLOC_TARGET, CC_ARGS_PN
     cc_builtin_inline "getenv", cc_getenv_code, CC_ARGS_P
     cc_builtin_inline "sbrk", cc_sbrk_code, CC_ARGS_N
     cc_builtin_inline "strchr", cc_strchr_code, CC_ARGS_PN

@@ -72,13 +72,32 @@ cmd_man:
     cmp byte [U(man_explicit)], 0
     je .alias
     cmp byte [U(man_section)], '2'
-    jne .build_path
+    jne .allocator_section
 .alias:
     mov di, U(man_topic_dup2)
     call same
-    jne .build_path
+    jne .allocator_section
     mov si, U(man_topic_dup)
     mov byte [U(man_section)], '2'
+    jmp .build_path
+.allocator_section:
+    cmp byte [U(man_explicit)], 0
+    je .allocator_alias
+    cmp byte [U(man_section)], '3'
+    jne .build_path
+.allocator_alias:
+    mov di, U(man_topic_free)
+    call same
+    je .allocator_page
+    mov di, U(man_topic_calloc)
+    call same
+    je .allocator_page
+    mov di, U(man_topic_realloc)
+    call same
+    jne .build_path
+.allocator_page:
+    mov si, U(man_topic_malloc)
+    mov byte [U(man_section)], '3'
 .build_path:
 %endif
     push si
@@ -210,6 +229,10 @@ man_topic_hexdump db "hexdump",0
 man_topic_hd db "hd",0
 man_topic_dup db "dup",0
 man_topic_dup2 db "dup2",0
+man_topic_malloc db "malloc",0
+man_topic_free db "free",0
+man_topic_calloc db "calloc",0
+man_topic_realloc db "realloc",0
 man_no_match db "No matching manual entries",13,10,0
 man_query_usage db "usage: man [-f NAME | -k KEYWORD | [SECTION] PAGE]",13,10
                 db "       apropos KEYWORD | whatis NAME",13,10,0

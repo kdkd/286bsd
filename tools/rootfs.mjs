@@ -69,7 +69,8 @@ function readTree(diskPath, guestPath) {
     if (entry.isDirectory()) {
       readTree(diskEntry, guestEntry);
     } else if (entry.isFile() && (!rom || !diskOnly)) {
-      const text = readFileSync(diskEntry, 'utf8').replace(/\r?\n/g, '\r\n');
+      const file = rom && guestEntry === '/usr/include/stdlib.h' ? 'src/stdlib-rom.h' : diskEntry;
+      const text = readFileSync(file, 'utf8').replace(/\r?\n/g, '\r\n');
       nodes.push({ name: guestEntry, kind: 'FS_TEXT', bytes: Buffer.from(text, 'utf8'), splitOnly });
     }
   }

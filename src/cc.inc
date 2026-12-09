@@ -13,6 +13,8 @@ cmd_cc:
     mov [U(literal_used)], ax
     mov [U(cc_allocator_calls)], ax
     mov [U(cc_allocator_calls)+2], ax
+    mov [U(cc_allocator_calls)+4], ax
+    mov [U(cc_allocator_calls)+6], ax
     mov [U(cc_global_count)], al
     mov [U(cc_function_count)], al
     mov [U(cc_enum_end)], ax

@@ -218,9 +218,9 @@ node tools/cfspool.mjs pack-net build/286BSD.IMG build/286NET.IMG build/NEWNET.I
 
 ## Rebuild the native allocator
 
-The CF compiler links `/lib/libheap.o` into programs that call `malloc`
-or `free`. Rebuild the object on the disk-loaded workstation and compare
-it with the installed copy.
+The CF compiler links routines from `/lib/libheap.o` into programs
+that call `malloc`, `free`, `calloc`, or `realloc`. Rebuild the object on
+the disk-loaded workstation and compare it with the installed copy.
 
 ```sh
 srcmount

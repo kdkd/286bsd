@@ -3,14 +3,27 @@ MALLOC(3)  286BSD Library Functions
 #include <stdlib.h>
 
 void *malloc(size_t size);
+void *calloc(size_t count, size_t size);
+void *realloc(void *ptr, size_t size);
 void free(void *ptr);
 
 malloc reserves size bytes and returns a word-aligned pointer. It
 returns NULL for a zero request or when space is unavailable. The
 contents of an allocated block are unspecified.
 
-free releases a block returned by malloc. Adjacent free blocks are
-joined and can satisfy larger requests. free(NULL) has no effect.
+free releases an allocated block. Adjacent free blocks are joined
+and can satisfy larger requests. free(NULL) has no effect.
+
+calloc allocates count elements of size bytes each and clears every
+byte. It returns NULL when either argument is zero, the product
+overflows size_t, or the heap has insufficient space.
+
+realloc changes the size of an allocation and preserves its contents
+up to the smaller of the old and new sizes. A block can grow in place
+into adjacent free space or at the program break. Additional bytes
+have unspecified contents. realloc(NULL, size) acts as malloc. A zero
+size frees the block and returns NULL. A failed nonzero request
+returns NULL and leaves the original block allocated.
 
 The native CF compiler links the allocator into executables that call
 it. The heap requires extended RAM as described in sbrk(2). A worker

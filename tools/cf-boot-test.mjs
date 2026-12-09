@@ -148,6 +148,54 @@ async function checkAllocator(serial) {
   console.log('Passed: native malloc reuses and extends free blocks, survives fork and exec, and rebuilds its library object.');
 }
 
+async function checkResize(serial) {
+  const source = join(scratch, 'resize.c');
+  writeFileSync(source, [
+    '#include <stdlib.h>', '#include <stdio.h>', '#include <string.h>', '#include <unistd.h>',
+    'int main(int argc, char **argv){',
+    'char *a, *b, *c, *d, *p; int i, old;',
+    'if(calloc(0,16) || calloc(257,256)) return 1;',
+    'if(argc>1 && strcmp(argv[1],"low")==0){',
+    'if(calloc(1,16) || realloc(NULL,16) || (int)sbrk(0)!=7680) return 2;',
+    'puts("calloc and realloc report low memory"); return 0;}',
+    'if(argc>1){a=realloc(NULL,1); b=malloc(5); if(!a || !b) return 3; a[0]=81; free(b);',
+    'p=realloc(a,16894);',
+    'if((int)p!=(int)a || a[0]!=81 || (int)sbrk(0)!=24576) return 4;',
+    'a[16893]=84; if(realloc(a,0)) return 5;',
+    'puts("calloc and realloc preserved allocations"); return 0;}',
+    'a=malloc(16); b=malloc(48); if(!a || !b) return 6;',
+    'for(i=0;i<16;i++) a[i]=88; b[0]=66; b[47]=90; free(a);',
+    'c=calloc(4,4); if((int)c!=(int)a) return 7;',
+    'for(i=0;i<16;i++) if(c[i]) return 8;',
+    'c[0]=97; c[15]=98; p=realloc(b,63);',
+    'if((int)p!=(int)b || b[0]!=66 || b[47]!=90) return 9;',
+    'd=realloc(c,64); if(!d || (int)d==(int)c || d[0]!=97 || d[15]!=98) return 10;',
+    'old=(int)sbrk(0);',
+    'if(realloc(d,0x8000) || realloc(d,16894) || (int)sbrk(0)!=old || d[15]!=98) return 11;',
+    'p=realloc(d,5); if((int)p!=(int)d || d[0]!=97) return 12;',
+    'p=malloc(50); if((int)p!=(int)(d+8) || (int)sbrk(0)!=old) return 13;',
+    'free(p); free(d); if(realloc(b,0)) return 14;',
+    'a=malloc(16); b=malloc(32); c=malloc(16); if(!a || !b || !c) return 15;',
+    'a[0]=65; c[0]=67; old=(int)sbrk(0); free(b); p=realloc(a,40);',
+    'if((int)p!=(int)a || a[0]!=65 || c[0]!=67 || (int)sbrk(0)!=old) return 16;',
+    'return execl("/spool/resize","resize","fresh",0);}', '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'resize.c', source]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cc -o /spool/resize /spool/resize.c', 'cc: wrote /spool/resize');
+    await command('/spool/resize low', '\r\ncalloc and realloc report low memory\r\n');
+    await command('echo $?', '\r\n0\r\n');
+  });
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('/spool/resize', '\r\ncalloc and realloc preserved allocations\r\n');
+    await command('echo $?', '\r\n0\r\n');
+    await command('rm /spool/resize /spool/resize.c', prompt);
+  }, 10000, '4M');
+  console.log('Passed: calloc clears reused memory and realloc grows, moves, shrinks, and preserves allocations on failure.');
+}
+
 async function checkAwkHeap(serial) {
   const fixture = join(scratch, 'awk-long.txt');
   writeFileSync(fixture, 'x:'.repeat(1400) + 'tail\nshort:last\n');
@@ -7713,6 +7761,7 @@ try {
   if (shell) {
     await checkWorkerHeap(serial);
     await checkAllocator(serial);
+    await checkResize(serial);
     await checkAwkHeap(serial);
     await checkTimePipeline(serial);
     await checkCrossGroupMove(serial);

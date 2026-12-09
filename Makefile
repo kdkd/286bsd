@@ -156,7 +156,7 @@ endif
 build:
 	mkdir -p build
 
-build/rootfs.inc: tools/rootfs.mjs tools/generated-file.mjs src/commands.def $(shell find rootfs -type f) | build
+build/rootfs.inc: tools/rootfs.mjs tools/generated-file.mjs src/commands.def src/stdlib-rom.h $(shell find rootfs -type f) | build
 	$(NODE) tools/rootfs.mjs $@ --rom
 
 build/libheap.o: src/worker-alloc.asm src/abi.inc src/user-asm.inc | build

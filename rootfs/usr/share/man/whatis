@@ -56,6 +56,8 @@ printf(1) - format arguments and binary bytes
 rename(2) - change the name of a regular file
 free(3) - release worker heap memory
 malloc(3) - allocate worker heap memory
+calloc(3) - allocate and clear worker heap memory
+realloc(3) - resize a worker heap allocation
 sbrk(2) - change a native worker's program break
 sh(1) - run shell commands and scripts
 sh-cf(1) - disk-loaded shell features

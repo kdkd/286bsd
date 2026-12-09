@@ -75,39 +75,71 @@ encode_native_program:
 cc_output dw 0
 
 %ifdef CF_COMMAND_OVERLAYS
-; Append the allocator once, then resolve its two chains of near calls.
+; Append the library through the last routine called by this program.
 cc_link_allocator:
+    mov bx, WORKER_ALLOC_EXT_BYTES
+    cmp word [U(cc_allocator_calls)+6], 0
+    jne .load
+    mov bx, WORKER_ALLOC_CALLOC_BYTES
+    cmp word [U(cc_allocator_calls)+4], 0
+    jne .load
+    mov bx, WORKER_ALLOC_BYTES
     mov ax, [U(cc_allocator_calls)]
     or ax, [U(cc_allocator_calls)+2]
     jz .done
+.load:
+    push bx
     push di
     mov si, U(cc_allocator_file)
-    mov cx, U(literal_buffer)
-    sub cx, di
-    call read_small_file
-    pop dx
+    call open_file
+    pop di
+    pop bx
     jc .bad
-    cmp cx, WORKER_ALLOC_BYTES
+    cmp cx, WORKER_ALLOC_EXT_BYTES
     jne .bad
-    mov ax, [U(cc_allocator_calls)]
+    mov ax, U(literal_buffer)
+    sub ax, di
+    cmp ax, bx
+    jb .bad
+    mov dx, di
+    mov cx, bx
+    rep movsb
+    mov si, U(cc_allocator_entries)
+    mov cx, 4
+.entry:
+    lodsw
+    mov bx, ax
+    lodsw
+    add ax, dx
+    push dx
+    mov dx, ax
+    mov ax, [bx]
     call .patch
-    add dx, WORKER_ALLOC_FREE
-    mov ax, [U(cc_allocator_calls)+2]
+    pop dx
+    loop .entry
+.done:
+    clc
+    ret
+.bad:
+    stc
+    ret
 .patch:
     test ax, ax
-    jz .done
+    jz .return
     mov bx, ax
     mov ax, dx
     sub ax, bx
     sub ax, 2
     xchg ax, [bx]
     jmp .patch
-.done:
-    ret
-.bad:
-    stc
+.return:
     ret
 
-cc_allocator_calls dw 0,0
+cc_allocator_calls dw 0,0,0,0
+cc_allocator_entries:
+    dw U(cc_allocator_calls), 0
+    dw U(cc_allocator_calls)+2, WORKER_ALLOC_FREE
+    dw U(cc_allocator_calls)+4, WORKER_ALLOC_CALLOC
+    dw U(cc_allocator_calls)+6, WORKER_ALLOC_REALLOC
 cc_allocator_file db "/lib/libheap.o",0
 %endif
