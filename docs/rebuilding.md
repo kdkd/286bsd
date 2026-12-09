@@ -124,12 +124,13 @@ these bytes from the same assembly sources used by the host toolchain.
 The `native-pack-runtime` target builds the runtime and encodes it as
 `/spool/runtime.pak` using the CF boot packet format.
 
-The `native-make-overlay` and `native-as-storage` targets rebuild the
-shell's make overlay and the assembler's disk symbol and branch relaxation
-overlay. They write `/spool/make.ovl` and `/spool/as-storage.ovl`.
+The `native-make-overlay`, `native-as`, and `native-as-storage` targets
+rebuild the make overlay, the main assembler overlay, and its disk symbol
+and branch relaxation overlay. They write `/spool/make.ovl`,
+`/spool/as.ovl`, and `/spool/as-storage.ovl`.
 The workstation image provides addresses from the installed shell and
-assembler. The CF test compares both outputs with the installed bytes,
-then uses the rebuilt overlays to assemble the worker runtime after reboot.
+other overlays. The CF test compares the outputs with the installed bytes,
+then uses the three rebuilt overlays to assemble the worker runtime after reboot.
 
 ## Assemble using the DOS CF card
 

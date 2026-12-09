@@ -77,7 +77,7 @@ asm_macro_remove:
     xor cx, cx
     mov cl, [U(asm_macro_count)]
     dec cx
-    imul cx, ASM_MACRO_BYTES
+    imul cx, byte ASM_MACRO_BYTES
     add cx, [U(asm_macro_base)]
     sub cx, di
     lea si, [di+ASM_MACRO_BYTES]
@@ -250,7 +250,8 @@ asm_macro_bind:
     cmp byte [si], 0
     je .count
     test dl, dl
-    jz .bad
+    jnz .argument
+    jmp near .bad
 .argument:
     call skip_spaces
     mov cx, di

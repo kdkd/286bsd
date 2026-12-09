@@ -23,7 +23,7 @@ const partition = join(scratch, 'partition.img');
 const disk = join(scratch, 'disk.img');
 const prompt = 'at286% ';
 
-async function withGuest(io, check) {
+async function withGuest(io, check, commandTimeout = 10000) {
   const guest = spawn(qemu, [
     '-machine', 'isapc', '-cpu', '486', '-m', '1M', '-boot', 'c', '-no-reboot',
     '-drive', 'file=' + disk + ',if=ide,format=raw', '-display', 'none', ...io,
@@ -33,7 +33,7 @@ async function withGuest(io, check) {
   guest.stdout.setEncoding('latin1');
   guest.stdout.on('data', (bytes) => { output += bytes; });
   async function expect(fragment, waitForPrompt = true) {
-    const deadline = Date.now() + 10000;
+    const deadline = Date.now() + commandTimeout;
     while (guest.exitCode === null && Date.now() < deadline) {
       if (output.includes(fragment) && (!waitForPrompt || output.endsWith(prompt))) return;
       await pause(20);
@@ -5337,6 +5337,7 @@ async function checkNativeShellOverlays(serial) {
   const targets = [
     ['native-make-overlay', 'make.ovl', 'shell_build_overlay'],
     ['native-as-storage', 'as-storage.ovl', 'shell_as_storage_overlay'],
+    ['native-as', 'as.ovl', 'shell_assembler_overlay'],
   ];
   try {
     await withGuest(serial, async (_guest, expect, command) => {
@@ -5346,7 +5347,7 @@ async function checkNativeShellOverlays(serial) {
         await command('make -f /usr/src/sys/kern/Makefile.at ' + target, 'as: wrote /spool/' + file);
         await command('echo $?', '\r\n0\r\n');
       }
-    });
+    }, 90000);
 
     const image = readFileSync(disk);
     for (const [, file, name] of targets) {
@@ -5371,7 +5372,7 @@ async function checkNativeShellOverlays(serial) {
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: the guest-built make and assembler storage overlays match NASM and run a native build after installation and reboot.');
+  console.log('Passed: the guest-built make and both assembler overlays match NASM and run a native build after installation and reboot.');
 }
 
 async function checkAssemblerRuntime(serial) {
