@@ -543,10 +543,16 @@ async function checkSpoolRepack(saved, input) {
   const bytes = readFileSync(saved);
   const damaged = Buffer.from(bytes);
   const overlay = readFileSync(editor);
-  const offset = damaged.indexOf(overlay, spoolLba * sectorBytes);
-  assert.ok(offset > 0 && offset % sectorBytes === 0);
-  damaged[offset] ^= 1;
+  // A symbol file may start with the exact same overlay bytes.
+  for (let at = bytes.indexOf(overlay, spoolLba * sectorBytes); at >= 0;
+      at = bytes.indexOf(overlay, at + 1)) {
+    if (at % sectorBytes === 0) damaged[at] ^= 1;
+  }
   writeFileSync(bad, damaged);
+  const badEditor = join(scratch, 'bad-editor.ovl');
+  run(process.execPath, [spool, 'get', bad, 'editor.ovl', badEditor]);
+  overlay[0] ^= 1;
+  assert.deepEqual(readFileSync(badEditor), overlay);
   const startup = textFile('AUTOEXEC.BAT', [
     '@echo off', 'CTTY COM1',
     'SPOOLGET /P ' + imageName + ' HALF.IMG INPUT.BIN',
