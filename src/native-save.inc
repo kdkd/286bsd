@@ -91,7 +91,11 @@ cc_link_runtime:
     pop di
     jc .bad
     cmp cx, WORKER_ALLOC_EXT_BYTES+WORKER_STDIO_BYTES
-    jne .bad
+    je .object
+.bad:
+    stc
+    ret
+.object:
     mov bp, si
 
     ; Keep the small allocator prefix in programs that only call malloc/free.
@@ -106,7 +110,7 @@ cc_link_runtime:
     jz .streams
     mov ax, WORKER_ALLOC_BYTES
 .heap:
-    mov bx, U(cc_allocator_entries)
+    mov bx, U(cc_allocator_calls)
     mov cx, WORKER_ALLOC_CALLS
     call .append
     jc .return
@@ -130,10 +134,10 @@ cc_link_runtime:
     mov ax, WORKER_STDIO_OUTPUT_BYTES
 .stdio_size:
     lea si, [bp+WORKER_ALLOC_EXT_BYTES]
-    mov bx, U(cc_stdio_entries)
+    mov bx, U(cc_stdio_calls)
     mov cx, WORKER_STDIO_CALLS
 
-; Append AX bytes from SI, then use the CX entry offsets at BX.
+; Append AX bytes from SI. BX points to the call chains for CX near jumps.
 .append:
     mov dx, U(literal_buffer)
     sub dx, di
@@ -146,21 +150,13 @@ cc_link_runtime:
     mov si, bx
     pop cx
 .entry:
-    lea bx, [si-WORKER_LIBRARY_CALLS*2]
     lodsw
-    add ax, dx
-    push dx
-    mov dx, ax
-    mov ax, [bx]
     call .patch
-    pop dx
+    add dx, 3
     loop .entry
 .done:
     clc
 .return:
-    ret
-.bad:
-    stc
     ret
 .patch:
     test ax, ax
@@ -179,10 +175,5 @@ cc_stdio_calls times 6 dw 0
 cc_stdio_file_calls times 3 dw 0
 cc_stdio_output_calls times 2 dw 0
 cc_allocator_calls times WORKER_ALLOC_CALLS dw 0
-; These offsets follow the same order as the call-site heads above.
-cc_stdio_entries:
-    dw 0, 3, 6, 9, 12, 15, 18, 21, 24, 27, 30
-cc_allocator_entries:
-    dw 0, WORKER_ALLOC_FREE, WORKER_ALLOC_CALLOC, WORKER_ALLOC_REALLOC
 cc_worker_file db "/lib/libworker.o",0
 %endif

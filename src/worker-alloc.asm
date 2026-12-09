@@ -10,11 +10,9 @@ cpu 286
 ; The low bit marks allocated blocks. The break lives outside text.
 allocator:
     jmp near .allocate
-.free_entry:
     jmp near .release
-%if .free_entry-allocator != WORKER_ALLOC_FREE
-    %error The free entry must match the native C linker
-%endif
+    jmp near .calloc_entry
+    jmp near .reallocate
 .allocate:
     push bp
     mov bp, sp

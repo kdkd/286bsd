@@ -93,11 +93,8 @@
     %define WORKER_HEAP_BANK 0x1a
     %define WORKER_EXT 4096
     %define WORKER_ALLOC_END (WORKER_EXT-2)
-    %define WORKER_ALLOC_BYTES 272
-    %define WORKER_ALLOC_FREE 3
-    %define WORKER_ALLOC_CALLOC WORKER_ALLOC_BYTES
+    %define WORKER_ALLOC_BYTES 280
     %define WORKER_ALLOC_CALLOC_BYTES 320
-    %define WORKER_ALLOC_REALLOC WORKER_ALLOC_CALLOC_BYTES
     %define WORKER_ALLOC_EXT_BYTES 608
     %define WORKER_GETCHAR 227
     ; The environment is followed by one byte per native stream.
