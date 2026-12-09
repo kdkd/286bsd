@@ -98,6 +98,8 @@ cmd_shell:
     call stream_open
     jc .buffered
     add sp, 2
+    mov byte [U(script_active)], 1
+.stream:
     call script_save_stream
     mov word [U(script_chunk_skip)], 0
 %else
@@ -113,7 +115,9 @@ cmd_shell:
     xor ax, ax
     mov [U(script_next)], ax
     mov [U(script_end)], ax
+%ifndef CF_COMMAND_OVERLAYS
     mov byte [U(script_active)], 1
+%endif
     mov [U(script_stop)], al
 .spool_step:
     push ax
@@ -155,7 +159,11 @@ cmd_shell:
     jmp .spool_step
 .spool_error:
     pop ax
+%ifdef CF_COMMAND_OVERLAYS
+    call script_read_error
+%else
     say spool_script_error
+%endif
     mov ax, 1
     mov byte [U(script_stop)], 1
     jmp .return
@@ -223,10 +231,16 @@ cmd_shell:
 .done:
     pop ax
 .return:
-    mov byte [U(script_active)], 0
 %ifdef CF_COMMAND_OVERLAYS
+    xor dl, dl
+    xchg dl, [U(script_active)]
+    cmp dl, 2
+    je .check_control
     mov word [U(script_arg_bytes)], 0
     mov byte [U(script_options)], 0
+.check_control:
+%else
+    mov byte [U(script_active)], 0
 %endif
 %ifdef SHELL_FULL
 %ifdef CF_COMMAND_OVERLAYS
@@ -241,9 +255,13 @@ cmd_shell:
 %endif
     ret
 .recursive:
+%ifdef CF_COMMAND_OVERLAYS
+    jmp script_recursive_error
+%else
     say script_recursive
     mov ax, 1
     ret
+%endif
 .usage:
 %ifdef CF_COMMAND_OVERLAYS
     jmp script_print_usage
@@ -257,6 +275,14 @@ cmd_shell:
     mov word [U(script_arg_bytes)], 0
     jmp file_error
 cmd_shell_exec equ cmd_shell.exec_file
+script_dot_start equ cmd_shell.stream
+
+script_ram_chunk:
+    mov si, [U(src_handle)]
+    xor cx, cx
+    xchg cx, [U(src_offset)]
+    clc
+    ret
 %endif
 
 %ifdef CF_ROOT
@@ -755,7 +781,9 @@ decimal_argument:
 %ifndef CF_COMMAND_OVERLAYS
 shell_usage db "usage: sh FILE or sh -c COMMAND",13,10,0
 %endif
+%ifndef CF_COMMAND_OVERLAYS
 script_recursive db "sh: nested scripts are unsupported",13,10,0
+%endif
 script_active db 0
 script_stop db 0
 script_parse db 0
@@ -785,7 +813,9 @@ script_offset dw 0
 %endif
 script_next dw 0
 script_end dw 0
+%ifndef CF_COMMAND_OVERLAYS
 spool_script_error db "sh: bad script line or disk read",13,10,0
+%endif
 %endif
 %ifndef CF_COMMAND_OVERLAYS
 manual_data

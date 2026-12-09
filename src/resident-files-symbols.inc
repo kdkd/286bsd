@@ -1,6 +1,7 @@
 resident_symbol "overlay_ar", overlay_ar
 resident_symbol "overlay_command_builtin", overlay_command_builtin
 resident_symbol "overlay_cp", overlay_cp
+resident_symbol "overlay_dot", overlay_dot
 resident_symbol "overlay_dump_bytes", overlay_dump_bytes
 resident_symbol "overlay_file", overlay_file
 resident_symbol "overlay_make_ignored", overlay_make_ignored
@@ -10,6 +11,8 @@ resident_symbol "overlay_mv", overlay_mv
 resident_symbol "overlay_nm", overlay_nm
 resident_symbol "overlay_objdump", overlay_objdump
 resident_symbol "overlay_od", overlay_od
+resident_symbol "overlay_script_read_error", overlay_script_read_error
+resident_symbol "overlay_script_recursive_error", overlay_script_recursive_error
 resident_symbol "overlay_size", overlay_size
 resident_symbol "overlay_tee", overlay_tee
 resident_symbol "overlay_touch", overlay_touch

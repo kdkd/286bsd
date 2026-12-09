@@ -2067,6 +2067,45 @@ async function checkConfigureProbe(serial) {
   console.log('Passed: a configure script finds and runs the standard compiler with a restricted PATH.');
 }
 
+async function checkDotCommand(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'settings');
+  writeFileSync(source, [
+    'set -- argument',
+    'false',
+    'if test "$1" = argument; then',
+    'CONFIG=loaded',
+    'else',
+    'return 4',
+    'fi',
+    'cd /spool',
+    'set -u',
+    'return 7',
+    'echo unreachable',
+    '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'settings conf', source]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('set -e', prompt);
+    await command('PATH=/spool', prompt);
+    const result = await command('. "settings conf" || echo "source=$?"', '\r\nsource=7\r\n');
+    assert.doesNotMatch(result, /unreachable/);
+    await command('echo "$CONFIG $1 $PWD"', '\r\nloaded argument /spool\r\n');
+    await command('echo "$-"', '\r\neu\r\n');
+    await command('set +eu', prompt);
+    await command('write /tmp/settings LOCAL=ram', prompt);
+    await command('cd /tmp', prompt);
+    await command('PATH=/missing', prompt);
+    await command('. settings ; echo "$LOCAL"', '\r\nram\r\n');
+    await command('. ./settings', prompt);
+    await command('return', 'return: outside a script');
+    await command('echo $?', '\r\n1\r\n');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: dot reads scripts from PATH and RAM, shares shell state, and returns the requested status.');
+}
+
 async function checkShellGlobs(command) {
   const directory = '/spool/glob-lab';
   await command(`mkdir ${directory}`, prompt);
@@ -4301,7 +4340,7 @@ async function checkScriptErrexit(serial) {
     assert.doesNotMatch(dynamic, /\r\n\+ echo continued|\r\nmissed\r\n/);
     await command('echo $?', '\r\n1\r\n');
     const invalid = await command("sh -c 'set -x -z ; echo untraced'", '\r\nuntraced\r\n');
-    assert.match(invalid, /usage in a script: set/);
+    assert.match(invalid, /usage: set/);
     assert.doesNotMatch(invalid, /\r\n\+ echo untraced/);
   });
   writeFileSync(disk, clean);
@@ -7274,6 +7313,7 @@ try {
     await checkMakeIncludes(serial);
     await checkMakeConditionals(serial);
     await checkConfigureProbe(serial);
+    await checkDotCommand(serial);
     await checkCaseScripts(serial);
     await checkForScripts(serial);
     await checkScriptTrace(serial);

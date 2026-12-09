@@ -16,6 +16,13 @@ list exported variables. Use unset to remove a variable. In read NAME ...,
 the last name gets the rest.
 $$ is the shell PID. $! is the last background PID.
 eval WORD ... runs shell text.
+At the shell prompt, use . FILE to run a file in the current shell.
+Pathnames without a slash are sought on PATH and then in the current
+directory. Variable, option, and directory changes stay in effect.
+Use return [STATUS] to finish a script or sourced file early.
+On disk-loaded CF, sourcing accepts a standalone command or a command
+list segment. Nested scripts, pipes to or from dot, and redirection
+on dot are unsupported.
 Use command -v NAME for a command's name or path, or -V for a description.
 Use command -p to look up a tool using the standard system directories,
 regardless of PATH. Explicit paths are also accepted. For example,

@@ -18,6 +18,7 @@ resident_symbol "overlay_prepare", overlay_prepare
 resident_symbol "overlay_prepare_substitution", overlay_prepare_substitution
 resident_symbol "overlay_pwd", overlay_pwd
 resident_symbol "overlay_read", overlay_read
+resident_symbol "overlay_return", overlay_return
 resident_symbol "overlay_script_args", overlay_script_args
 resident_symbol "overlay_script_command", overlay_script_command
 resident_symbol "overlay_script_control", overlay_script_control

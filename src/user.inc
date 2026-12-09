@@ -740,8 +740,14 @@ cmd_fault:
     ret
 
 cmd_exit:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(script_active)], 1
+    jne cmd_exit_session
+script_return:
+%else
     cmp byte [U(script_active)], 0
-    je .session
+    je cmd_exit_session
+%endif
 %ifdef CF_COMMAND_OVERLAYS
     cmp byte [si], 0
     jne script_exit_status
@@ -752,7 +758,7 @@ cmd_exit:
     mov byte [U(script_stop)], 1
     jmp ok
 %endif
-.session:
+cmd_exit_session:
     sys SYS_TTY
     or ax, ax
     jz .console

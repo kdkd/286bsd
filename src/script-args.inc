@@ -157,10 +157,10 @@ overlay_shift:
     ret
 
 overlay_set:
-    cmp byte [U(script_active)], 0
-    je .usage
     cmp word [si], '--'
     jne .options
+    cmp byte [U(script_active)], 0
+    je .usage
     cmp byte [si+2], ' '
     ja .usage
     add si, 2
@@ -293,8 +293,6 @@ script_list_options:
 
 shell_flags_value:
     mov di, U(var_value)
-    cmp byte [U(script_active)], 0
-    je .done
     mov al, [U(script_options)]
     mov bx, U(script_named_options)
 .next:
@@ -328,10 +326,19 @@ script_option_disable db "set +o ",0
 
 shift_usage db "usage: shift [COUNT]",13,10,0
 shift_range db "shift: too many arguments to remove",13,10,0
-set_usage db "usage in a script: set -- [ARG ...] | set [-+]efux | set [-+]o [OPTION]",13,10,0
+set_usage db "usage: set -- [ARG ...] | set [-+]efux | set [-+]o [OPTION]",13,10,0
 script_shell_name db "sh",0
 script_arg_error db "sh: invalid arguments or more than nine script arguments",13,10,0
 script_arg_space db "sh: script arguments exceed available variable space",13,10,0
+
+overlay_return:
+    cmp byte [U(script_active)], 0
+    jne script_return
+    say script_no_return
+    mov ax, 1
+    ret
+script_no_return db "return: outside a script",13,10,0
+
 overlay_script_exit:
     mov byte [U(script_stop)], 1
     mov di, U(var_value)

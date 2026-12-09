@@ -34,3 +34,4 @@ binary_tool_data
 %define cmd_which overlay_which
 %include "which.inc"
 %undef cmd_which
+%include "dot.inc"

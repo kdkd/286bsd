@@ -85,6 +85,7 @@ shell_import "language_root_buffer_a", root_buffer_a
 shell_import "language_same", same
 shell_import "language_script_active", script_active
 shell_import "language_script_arg_bytes", script_arg_bytes
+shell_import "language_script_active", script_active
 shell_import "language_script_arg_count", script_arg_count
 shell_import "language_script_arms", script_arms
 shell_import "language_script_body", script_body
@@ -113,6 +114,7 @@ shell_import "language_script_next", script_next
 shell_import "language_script_option_bit", script_option_bit
 shell_import "language_script_options", script_options
 shell_import "language_script_results", script_results
+shell_import "language_script_return", script_return
 shell_import "language_script_stop", script_stop
 shell_import "language_script_stream", script_stream
 shell_import "language_script_stream_read", script_stream_read
