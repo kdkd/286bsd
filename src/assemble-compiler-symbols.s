@@ -4,6 +4,9 @@
 %elifdef CC_LINK_LIBRARY
 %include "assemble-cc-library.s"
 %define CC_SYMBOLS "compiler-library-symbols.inc"
+%elifdef CC_LINK_COMPILER
+%include "assemble-cc.s"
+%define CC_SYMBOLS "cc-library-imports.inc"
 %else
 %include "assemble-resident.s"
 shell_cc_workspace
@@ -14,6 +17,9 @@ shell_cc_workspace
 %macro compiler_import 2
     db %1, 0
     dw %2
+%endmacro
+%macro cc_library_import 2
+    compiler_import %1, %2
 %endmacro
 compiler_symbol_table:
 %include CC_SYMBOLS

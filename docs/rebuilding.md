@@ -95,9 +95,9 @@ write the COM to `/spool/kernel.com`.
 Export it with `uuencode /spool/kernel.com NATIVE.COM`, decode it on the
 host, and copy `NATIVE.COM` to the CF card beside the matching
 `286BSD.IMG`. From DOS, run `NATIVE.COM /B:9600` to use the serial console.
-The assembled loader can differ from NASM's output and uses the same
-disk-loaded shell. Assembling the shell itself still requires the host
-toolchain.
+The assembled loader can differ from NASM's output. It uses the
+disk-loaded shell from the companion image. Packaging rebuilt components
+into a new CF image still requires the host tools.
 
 From the same AT workstation, build the NE2000 server kernel with
 `make -f /usr/src/sys/kern/Makefile.at native-kernel-net`.
@@ -137,12 +137,15 @@ and branch relaxation overlay. They write `/spool/make.ovl`,
 The `native-cc` and `native-cc-library` targets assemble the C compiler
 and its library overlay into `/spool/cc.ovl` and `/spool/cc-lib.ovl`.
 On the CF workstation, `make -f /usr/src/sys/kern/Makefile.cc native-link-cc`
-builds `/spool/cc.ovl` using definitions emitted by the guest assembler
-from the resident shell, worker runtime, and compiler library sources.
-The resident shell and compiler library builds still use the seed maps
-from the workstation image. The symbol-bearing intermediates end in a
-16-bit table offset and a magic word. `symdefs` reads their records and
-writes `/spool/cc-link.inc` for the compiler assembly.
+builds both overlays using definitions emitted by the guest assembler.
+The first compiler pass lays out its code using the library's base
+address for cross-overlay branches. The library build reads the symbols
+from that pass, and the final compiler build uses the resulting library
+addresses along with the resident shell and worker runtime symbols.
+The resident shell build still uses its seed map from the workstation
+image. The symbol-bearing intermediates end in a 16-bit table offset
+and a magic word. `symdefs` writes their definitions to
+`/spool/cc-link.inc` and `/spool/cc-library-link.inc`.
 
 The `native-files` target assembles the file commands, including `cp`,
 `touch`, `wc`, and `ar`, into `/spool/files.ovl`.

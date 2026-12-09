@@ -5340,7 +5340,7 @@ async function checkNativeShell(serial) {
     ['native-as-storage', 'as-storage.ovl', 'shell_as_storage_overlay'],
     ['native-as', 'as.ovl', 'shell_assembler_overlay'],
     ['native-link-cc', 'cc.ovl', 'shell_cc_overlay', 'Makefile.cc'],
-    ['native-cc-library', 'cc-lib.ovl', 'shell_cc_library_overlay'],
+    [null, 'cc-lib.ovl', 'shell_cc_library_overlay'],
     ['native-files', 'files.ovl', 'shell_files_overlay'],
     ['native-editor', 'editor.ovl', 'shell_editor_overlay'],
   ].map(([target, file, name, makefile = 'Makefile.at']) => {
@@ -5355,27 +5355,32 @@ async function checkNativeShell(serial) {
       await expect(prompt);
       await command('srcmount', 'Mounted read-only /usr/src overlay');
       for (const { target, file, makefile } of targets) {
+        if (!target) continue;
         await command(`make -f /usr/src/sys/kern/${makefile} ${target}`, 'as: wrote /spool/' + file);
         await command('echo $?', '\r\n0\r\n');
       }
       await command('/spool/symdefs /spool/shell.bin', 'symdefs: cannot read symbol table');
       await command('echo $?', '\r\n1\r\n');
-    }, 180000);
+    }, 270000);
 
-    const definitions = join(scratch, 'cc-link.inc');
-    execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'cc-link.inc', definitions]);
-    const actual = readFileSync(definitions, 'ascii').trim().split(/\r?\n/).map(line => {
-      const match = line.match(/^(?:%define (\w+) |(\w+) equ )(-?\d+)$/);
-      assert.ok(match, line);
-      return `${match[1] ?? match[2]} ${Number(match[3]) & 0xffff}`;
-    }).sort();
-    const runtimeOrigin = info.imports.get('compiler_worker_image');
-    const expected = [...info.imports].filter(([name]) => name.startsWith('compiler_')).map(([label, address]) => {
-      const name = label.slice('compiler_'.length);
-      const origin = /^(lib|worker)_/.test(name) ? runtimeOrigin : 0;
-      return `${name} ${(address - origin) & 0xffff}`;
-    }).sort();
-    assert.deepEqual(actual, expected);
+    function checkLinkMap(file, prefix) {
+      const definitions = join(scratch, file);
+      execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, file, definitions]);
+      const actual = readFileSync(definitions, 'ascii').trim().split(/\r?\n/).map(line => {
+        const match = line.match(/^(?:%define (\w+) |(\w+) equ )(-?\d+)$/);
+        assert.ok(match, line);
+        return `${match[1] ?? match[2]} ${Number(match[3]) & 0xffff}`;
+      }).sort();
+      const runtimeOrigin = info.imports.get(prefix + 'worker_image');
+      const expected = [...info.imports].filter(([name]) => name.startsWith(prefix)).map(([label, address]) => {
+        const name = label.slice(prefix.length);
+        const origin = /^(lib|worker)_/.test(name) ? runtimeOrigin : 0;
+        return `${name} ${(address - origin) & 0xffff}`;
+      }).sort();
+      assert.deepEqual(actual, expected, file);
+    }
+    checkLinkMap('cc-link.inc', 'compiler_');
+    checkLinkMap('cc-library-link.inc', 'cc-library_');
 
     const image = readFileSync(disk);
     for (const { file, lba, bytes } of targets) {

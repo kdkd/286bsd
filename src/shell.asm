@@ -437,7 +437,12 @@ shell_exports:
     %include "assembler-imports.inc"
     %include "resident-imports.inc"
     %include "compiler-imports.inc"
+    %macro cc_library_import 2
+        db 4, "cc-library_", %1, 0
+        dw %2
+    %endmacro
     %include "cc-library-imports.inc"
+    %unmacro cc_library_import 2
     %include "files-imports.inc"
     %include "editor-imports.inc"
     %unmacro shell_import 2
