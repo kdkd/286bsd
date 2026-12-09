@@ -33,9 +33,10 @@
     Implemented for the floppy and CF shells.
 11. Add timed demos of tasks that are trivial on a modern machine.
     The disk-loaded shell can time a compile or pipeline with `time`.
-    `npxbench` compares x87 and software square roots. The 80287 path
-    still needs a run on the physical AT. Investigate enough of OpenSSL
-    to run `openssl speed` and demonstrate an SSH client.
+    `npxbench` compares x87 and software square roots. The hardware and
+    software runs produced the same checksum on an IBM AT with an
+    80287-compatible coprocessor. Investigate enough of OpenSSL to run
+    `openssl speed` and demonstrate an SSH client.
 12. Extend the familiar CLI tools. Investigate nano or Pico, JOE,
     rsync, and BSD `fetch`, Wget, or curl.
 13. Show a compact Fastfetch-style summary at login, with the host,
