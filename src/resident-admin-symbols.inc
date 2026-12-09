@@ -20,3 +20,7 @@ resident_symbol "overlay_tftp", overlay_tftp
 resident_symbol "overlay_top", overlay_top
 resident_symbol "overlay_uname", overlay_uname
 resident_symbol "overlay_wall", overlay_wall
+%ifdef CF_NATIVE_SOCKETS
+resident_symbol "overlay_inetd", overlay_inetd
+resident_symbol "overlay_traceroute", overlay_traceroute
+%endif

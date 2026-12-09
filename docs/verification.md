@@ -21,6 +21,8 @@ BSD286_BOOT_DOSBOX=dosbox-x make test-native-kernel FREEDOS_IMG=/path/to/x86BOOT
 make test-native-server FREEDOS_IMG=/path/to/x86BOOT.img
 make test-native-server-runtime FREEDOS_IMG=/path/to/x86BOOT.img
 make test-native-xtide-runtime FREEDOS_IMG=/path/to/x86BOOT.img
+make test-native-server-admin FREEDOS_IMG=/path/to/x86BOOT.img
+make test-native-xtide-admin FREEDOS_IMG=/path/to/x86BOOT.img
 make test-httpd
 ```
 
@@ -52,6 +54,11 @@ The native server runtime test builds a DOS loader and an edited worker
 runtime, checks recovery for a missing or truncated runtime file, then
 boots and checks the archive and NE2000 HTTP. The XTIDE variant checks
 the guest-assembled loader and its size against the CF boot area.
+
+The administration overlay test rejects a change that moves a command
+entry point, then boots the server with an edited `uname` and verifies
+that missing or damaged overlay files leave the rest of the shell usable.
+The XTIDE variant checks the native artifacts and loader size.
 
 The on-link network supports ARP, ICMP echo, Telnet, FTP, and TFTP.
 The disk-loaded shell server also supports static HTTP.

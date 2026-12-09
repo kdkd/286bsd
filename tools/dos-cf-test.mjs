@@ -22,7 +22,8 @@ assert.ok(network === '0' || network === '1', 'Network mode must be 0 or 1');
 const net = network === '1';
 const nativeServer = process.env.BSD286_TEST_NATIVE_SERVER === '1';
 const nativeXtide = process.env.BSD286_TEST_NATIVE_XTIDE === '1';
-const nativeNetStore = process.env.BSD286_TEST_NATIVE_NET_STORE === '1';
+const nativeNetAdmin = process.env.BSD286_TEST_NATIVE_NET_ADMIN === '1';
+const nativeNetStore = nativeNetAdmin || process.env.BSD286_TEST_NATIVE_NET_STORE === '1';
 const spoolPack = process.env.BSD286_TEST_SPOOLPACK === '1';
 const ne2kBase = process.env.NE2K_BASE || '0x300';
 const ne2kIrq = process.env.NE2K_IRQ || '9';
@@ -278,7 +279,7 @@ async function checkNativeKernel() {
   const flags = nativeNetStore && nativeXtide ? ' NET_FLAGS="-DCF_XTIDE=1 -DNE2K_BASE=0x320"' : '';
   if (nativeNetStore) {
     assert.ok(nativeServer || nativeXtide, 'Network runtime requires a server kernel target');
-    target = 'native-kernel';
+    target = nativeNetAdmin ? 'native-kernel-admin' : 'native-kernel';
     outputName = '286net.com';
   }
   await boot(false, async (expect, commandLine) => {
@@ -288,6 +289,15 @@ async function checkNativeKernel() {
       await commandLine('mkdir /spool/net-build', prompt);
       await commandLine('cd /spool/net-build', prompt);
       await commandLine("sed 's/0x0a0d/0x0a21/' /usr/src/sys/kern/runtime.inc > runtime.inc", prompt);
+      await commandLine('echo $?', '\r\n0\r\n');
+    }
+    if (nativeNetAdmin) {
+      await commandLine('echo nop > uname.inc', prompt);
+      await commandLine('cat /usr/src/sys/kern/uname.inc >> uname.inc', prompt);
+      await commandLine('make -f /usr/src/sys/kern/Makefile.net native-admin',
+        'differ: byte ', true, 120000);
+      await commandLine('echo $?', '\r\n1\r\n');
+      await commandLine("sed 's/AT GENERIC/AT CUSTOM!/' /usr/src/sys/kern/uname.inc > uname.inc", prompt);
       await commandLine('echo $?', '\r\n0\r\n');
     }
     const result = await commandLine('make -f /usr/src/sys/kern/' + makefile + flags + ' ' + target,
@@ -305,11 +315,16 @@ async function checkNativeKernel() {
   const size = binary.length;
   assert.ok(size > 32767 && size <= 0xff00, 'Invalid DOS COM size: ' + size);
   const netStore = join(scratch, '286NET.RT');
+  const netAdmin = join(scratch, '286NET.OVL');
   let archiveSum;
   if (nativeNetStore) {
     run(process.execPath, ['tools/cfspool.mjs', 'get', rawVolume, '286net.rt', netStore]);
     archiveSum = rebuiltArchiveSum(netStore);
     assert.ok(size <= bootMax * sectorBytes, 'Rebuilt server kernel exceeds the CF boot area');
+  }
+  if (nativeNetAdmin) {
+    run(process.execPath, ['tools/cfspool.mjs', 'get', rawVolume, '286net.ovl', netAdmin]);
+    assert.ok(readFileSync(netAdmin).includes('AT CUSTOM!'), 'Server administration overlay is missing the edit');
   }
   if (nativeXtide) {
     assert.ok(binary.includes('wdc0: XTIDE PIO at 0x300, '), 'XTIDE disk report is missing');
@@ -342,11 +357,28 @@ async function checkNativeKernel() {
     await checkRecovery();
     run('mcopy', ['-o', '-i', fatImage, netStore, '::286NET.RT']);
   }
+  if (nativeNetAdmin) {
+    const checkRejected = () => boot(false, async (expect, commandLine) => {
+      await expect(mounted);
+      await commandLine('uname -v', 'Command could not be loaded from CF');
+      await commandLine('echo $?', '\r\n1\r\n');
+      await commandLine('echo shell-ok', '\r\nshell-ok\r\n');
+    }, '1M', disk, false, true);
+    await checkRejected();
+    const damaged = join(scratch, 'bad.ovl');
+    const overlay = readFileSync(netAdmin);
+    overlay[0] ^= 1;
+    writeFileSync(damaged, overlay);
+    run('mcopy', ['-i', fatImage, damaged, '::286NET.OVL']);
+    await checkRejected();
+    run('mcopy', ['-o', '-i', fatImage, netAdmin, '::286NET.OVL']);
+  }
   await boot(false, async (expect, commandLine) => {
     await expect('LAUNCHING NATIVE KERNEL');
     await expect(mounted);
     await commandLine('dmesg', diskReport);
     await commandLine('meminfo', 'Process arenas:');
+    if (nativeNetAdmin) await commandLine('uname -v', '#0: AT CUSTOM!\r\n');
     await commandLine('cc -o /spool/check hello.c', 'cc: wrote /spool/check');
     const hello = nativeNetStore ? '\r\nHello from the 80286.!' : '\r\nHello from the 80286.\r\n';
     await commandLine('/spool/check', hello);
@@ -361,6 +393,7 @@ async function checkNativeKernel() {
   console.log('Passed: FreeDOS launched the ' + size + '-byte guest-assembled kernel, which compiled and ran a C program.');
   if (nativeServer) console.log('Passed: the guest-built server served its CF page through NE2000 HTTP.');
   if (nativeNetStore) console.log('Passed: the server ran the edited runtime and exposed the matching libc archive.');
+  if (nativeNetAdmin) console.log('Passed: the server loaded its edited administration overlay and rejected missing or damaged copies.');
   if (process.env.BSD286_BOOT_DOSBOX) {
     bootDos286(disk, ['LAUNCHING NATIVE KERNEL', mounted]);
     console.log('Passed: DOSBox-X boots the guest-assembled kernel with the 286 CPU selected.');

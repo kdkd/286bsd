@@ -248,6 +248,7 @@ if (companion) {
     const netSource = shellSource(image, info, '/usr/src/sys/kern/' + prefixFile);
     shellIncludes.push(['shell-cf-split.inc', Buffer.from(netSource)]);
     shellIncludes.push(...shellImportFiles(info.imports, ['admin-net']));
+    shellIncludes.push(...netAdminLayout(info));
     const store = shellStoreLayout(image, info);
     if (!store.tail.equals(shell.store.tail)) {
       throw new Error('The server and workstation use different worker runtimes');
@@ -407,6 +408,24 @@ function shellStoreFiles({ catalog, clock }, { values, imports }) {
   return [
     ['store-static.bin', Buffer.concat([catalog, clock])],
     ['store-layout.inc', Buffer.from(layout.join('\n'))],
+  ];
+}
+
+function netAdminLayout({ overlays, values, imports }) {
+  const base = values.get('shell_overlay_base');
+  const overlay = overlays.find(({ label }) => label === 'shell_admin_overlay');
+  const entries = [...imports].filter(([name]) => name.startsWith('admin-entry_'));
+  if (!Number.isInteger(base) || !overlay || !entries.length) {
+    throw new Error('Missing server administration overlay layout');
+  }
+  const limit = base + overlay.count * sectorBytes;
+  const lines = entries.map(([name, address]) => {
+    if (address < base || address >= limit) throw new Error('Invalid server administration entry: ' + name);
+    return `${name.slice('admin-entry_'.length)} equ ${(address << 16) >> 16}\r\n`;
+  });
+  return [
+    ['admin-net-entries.inc', Buffer.from(lines.join(''))],
+    ['admin-net-sector.inc', Buffer.from(`%define NET_ADMIN_BYTES ${overlay.count * sectorBytes}\n`)],
   ];
 }
 

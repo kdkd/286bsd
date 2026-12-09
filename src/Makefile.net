@@ -1,9 +1,22 @@
 KERN=/usr/src/sys/kern
 NET_FLAGS=
 
-.PHONY: native-kernel native-runtime
+.PHONY: native-kernel native-kernel-admin native-runtime native-admin
 native-kernel: native-runtime
 	as -O -DREBUILT_NET_STORE=1 $(NET_FLAGS) -I $(KERN) -b -o /spool/286net.com $(KERN)/assemble-net.s
 
+native-kernel-admin: native-runtime native-admin
+	as -O -DREBUILT_NET_STORE=1 -DREBUILT_NET_ADMIN=1 $(NET_FLAGS) -I $(KERN) -b -o /spool/286net.com $(KERN)/assemble-net.s
+
 native-runtime:
 	as -O -DSTORE_TAIL=1 -I $(KERN) -b -o /spool/286net.rt $(KERN)/assemble-store.s
+
+native-admin:
+	as -O -DNATIVE_SHELL_NET=1 -DRESIDENT_SYMBOLS=1 -I $(KERN) -b -o /spool/admin-net.sym $(KERN)/assemble-admin.s
+	cc -o /spool/symdefs /usr/src/ports/extra/symdefs.c
+	/spool/symdefs /spool/admin-net.sym > /spool/admin-net.def
+	cmp $(KERN)/admin-net-entries.inc /spool/admin-net.def
+	/spool/symdefs -x /spool/admin-net.sym > /spool/admin-net.bin
+	as -I $(KERN) -b -o /spool/286net.ovl $(KERN)/assemble-net-admin.s
+	cc -o /spool/shellcfg /usr/src/ports/extra/shellcfg.c
+	/spool/shellcfg -a $(KERN)/shell-cf-split.inc > /spool/admin-net.inc

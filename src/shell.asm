@@ -306,6 +306,14 @@ shell_exports:
     %endmacro
     %include "admin-imports.inc"
     %unmacro admin_import 2
+    %ifdef CF_NATIVE_SOCKETS
+        %macro resident_symbol 2
+            db 4, "admin-entry_", %1, 0
+            dw %2
+        %endmacro
+        %include "resident-admin-symbols.inc"
+        %unmacro resident_symbol 2
+    %endif
     shell_value shell_extra_lba, CF_SHELL_LANGUAGE_LBA
     shell_value shell_vars, U(shell_vars)
     shell_value exec_path, U(exec_path)

@@ -145,6 +145,28 @@ SPOOLGET C:\286BSD.IMG 286net.rt C:\286NET.RT
 C:\NEWNET.COM /B:9600
 ```
 
+Use `native-kernel-admin` when you also want to rebuild server commands
+such as `uname`, `ifconfig`, or `traceroute`. Put the edited assembly
+includes in your working directory. The build checks the overlay's size
+and command entry points against the installed server shell.
+
+```sh
+make -f /usr/src/sys/kern/Makefile.net native-kernel-admin
+```
+
+Pass the same `NET_FLAGS` when targeting XTIDE. In FreeDOS, export the
+updated loader and runtime as above. Export the overlay before running
+the rebuilt loader.
+
+```dos
+SPOOLGET C:\286BSD.IMG 286net.ovl C:\286NET.OVL
+```
+
+The loader uses the matching `286NET.IMG`. It reads `286NET.OVL` from the
+DOS drive when a command in the administration overlay runs and checks
+its checksum before executing it. If the file is missing or damaged,
+those commands fail and the rest of the shell remains available.
+
 On the disk-loaded AT, `make -f /usr/src/sys/kern/Makefile.at native-runtime`
 writes `/spool/runtime.bin`. It contains the process startup image,
 worker extensions, and libc archive. The native assembler reproduces

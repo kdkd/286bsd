@@ -10,6 +10,7 @@
 #define IMAGE_BYTES 0
 #define BODY_SECTORS 1
 #define SUMS_WRITTEN 2
+#define ADMIN_ONLY 3
 #define CHECKSUM_COUNT 12
 
 static int add_word(int sum, int word)
@@ -114,7 +115,15 @@ static int patch_line(char *line, int *layout)
         len=strlen(line);
         if (!strcmp(line,"shell_image_bytes")) layout[IMAGE_BYTES]=atoi(&tail[5]);
         if (len>=8 && !strcmp(&line[len-8],"_sectors")) layout[BODY_SECTORS]=atoi(&tail[5]);
-        if (body_path(line,path)) {
+        if (layout[ADMIN_ONLY] && !strcmp(line,"shell_admin_overlay_checksum")) {
+            size=layout[BODY_SECTORS]*SECTOR_BYTES;
+            if (body_sum("/spool/286net.ovl",layout[BODY_SECTORS],size,result)) {
+                fputs("shellcfg: missing or wrong-sized /spool/286net.ovl\r\n",stderr);
+                return 1;
+            }
+            printf("net_admin_checksum equ %d\n",result[0]);
+            layout[SUMS_WRITTEN]++;
+        } else if (!layout[ADMIN_ONLY] && body_path(line,path)) {
             size=-1;
             if (!strcmp(line,"shell_image_checksum")) {
                 size=layout[IMAGE_BYTES];
@@ -133,21 +142,22 @@ static int patch_line(char *line, int *layout)
         }
         *tail=' ';
     }
-    puts(line);
+    if (!layout[ADMIN_ONLY]) puts(line);
     return 0;
 }
 
 int main(int argc, char **argv)
 {
     int fd, count, i, used, status;
-    int layout[3];
+    int layout[4];
     char block[BODY_BYTES], line[LINE_BYTES];
 
-    if (argc!=2) {
-        fputs("usage: shellcfg SHELL-INC\r\n",stderr);
+    layout[ADMIN_ONLY]=argc==3 && !strcmp(argv[1],"-a");
+    if (argc!=2 && !layout[ADMIN_ONLY]) {
+        fputs("usage: shellcfg [-a] SHELL-INC\r\n",stderr);
         return 1;
     }
-    fd=open(argv[1],O_RDONLY);
+    fd=open(argv[argc-1],O_RDONLY);
     if (fd<0) return 1;
     used=0;
     status=0;
@@ -174,7 +184,9 @@ int main(int argc, char **argv)
         }
     }
     close(fd);
-    if (status || count<0 || used || layout[SUMS_WRITTEN]!=CHECKSUM_COUNT) {
+    i=CHECKSUM_COUNT;
+    if (layout[ADMIN_ONLY]) i=1;
+    if (status || count<0 || used || layout[SUMS_WRITTEN]!=i) {
         fputs("shellcfg: incomplete shell layout\r\n",stderr);
         return 1;
     }

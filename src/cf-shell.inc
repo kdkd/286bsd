@@ -171,6 +171,10 @@ cf_shell_overlay_load:
     pusha
     imul si, si, 6
     mov di, shell_overlay_base
+%ifdef REBUILT_NET_ADMIN
+    cmp si, shell_overlay_admin-shell_overlay_table
+    je .admin
+%endif
     cmp si, CF_CC_LIBRARY_OVERLAY*6
     jne .separate
     mov di, CF_CC_LIBRARY_ADDR
@@ -195,6 +199,7 @@ cf_shell_overlay_load:
     mov bx, [shell_overlay_table+si+4]
     mov si, di
     shl cx, 9
+.checksum:
     call disk_checksum_at
     cmp ax, bx
     jne .bad
@@ -205,11 +210,29 @@ cf_shell_overlay_load:
     popa
     stc
     ret
+%ifdef REBUILT_NET_ADMIN
+.admin:
+    push di
+    mov si, net_admin_path
+    mov cx, shell_admin_overlay_sectors*512
+    call net_file_cluster
+    jc .admin_done
+    call net_file_read
+.admin_done:
+    pop si
+    jc .bad
+    mov cx, shell_admin_overlay_sectors*512
+    mov bx, net_admin_checksum
+    jmp .checksum
+
+net_admin_path db "/dos/286NET.OVL",0
+%endif
 
 shell_overlay_table:
     dw shell_cc_overlay_lba, shell_cc_overlay_sectors, shell_cc_overlay_checksum
     dw shell_editor_overlay_lba, shell_editor_overlay_sectors, shell_editor_overlay_checksum
     dw shell_filter_overlay_lba, shell_filter_overlay_sectors, shell_filter_overlay_checksum
+shell_overlay_admin:
     dw shell_admin_overlay_lba, shell_admin_overlay_sectors, shell_admin_overlay_checksum
     dw shell_assembler_overlay_lba, shell_assembler_overlay_sectors, shell_assembler_overlay_checksum
     dw shell_language_overlay_lba, shell_language_overlay_sectors, shell_language_overlay_checksum
