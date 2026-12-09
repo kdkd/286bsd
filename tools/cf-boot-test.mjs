@@ -956,6 +956,38 @@ async function checkNativePrintf(command) {
   console.log('Passed: native printf evaluates arguments first and the original FreeBSD 2.2.8 file2c builds and runs.');
 }
 
+async function checkHistoricalStrcmp(command) {
+  const original = '/usr/src/freebsd-2.2.8/lib/libc/string/strcmp.c';
+  const driver = '/spool/strcmp-main.c';
+  const source = '/spool/strcmp-test.c';
+  const binary = '/spool/bsd-strcmp';
+  const lines = [
+    'static int mark;',
+    'int putchar(int n){mark=n+1;return n;}',
+    'char *getenv(const char *key){return "local";}',
+    'int puts(const char *);',
+    'int main(void){',
+    'int words[4]={0x1234,0x5678,0x4321,0x3456};',
+    'const unsigned char *v=(const unsigned char *)(words+1);',
+    'int *w=(int *)(v+2); char *z=(char *)0;',
+    'char *p=getenv("HOME"); putchar(4);',
+    'if (*p!=108 || mark!=5 || *v!=0x78 || *w!=0x4321 || z) return 17;',
+    'if (*(const unsigned char *)(v-1)!=0x12) return 18;',
+    'if (strcmp("abcd","abx")!=-21 || strcmp("ab","ab")) return 20;',
+    'if (strcmp("\\377A","\\200A")!=127 || strcmp("a","z")!=-25) return 21;',
+    'puts("stock BSD strcmp ran"); return 0;}',
+  ];
+  for (const [index, line] of lines.entries()) {
+    await command((index ? 'append ' : 'write ') + driver + ' ' + line, prompt);
+  }
+  await command('cat ' + original + ' ' + driver + ' > ' + source, prompt);
+  await command('cc -o ' + binary + ' ' + source, 'cc: wrote ' + binary);
+  await command(binary, '\r\nstock BSD strcmp ran\r\n');
+  await command('echo $?', '\r\n0\r\n');
+  await command('rm ' + driver + ' ' + source + ' ' + binary, prompt);
+  console.log('Passed: the original FreeBSD 2.2.8 strcmp builds and runs with pointer casts and local definitions.');
+}
+
 async function checkMakeParents(command) {
   await command('mkdir -p /spool/install/lib /spool/install/man "/spool/install/share/doc set"', prompt);
   await command('mkdir -p /spool/install/lib /tmp/install/child', prompt);
@@ -7957,6 +7989,7 @@ try {
       await checkCompoundAssignments(command);
       await checkAssignmentValues(command);
       await checkNativePrintf(command);
+      await checkHistoricalStrcmp(command);
       await checkMakeParents(command);
       await checkShellEval(command);
       await checkCommandLists(command);

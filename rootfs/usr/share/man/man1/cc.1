@@ -2,35 +2,31 @@ CC(1)  286BSD General Commands
 
 cc [-o PATH] FILE.c builds native i286 code. Without -o, run ./a.out.
 
-Disk-loaded builds allow 16 scalar slots per function, 16 helpers, and
-five arguments per helper. Other builds allow 8, 4, and 2.
-Disk-loaded builds accept prototypes, void helpers, and helpers after main.
-Old-style function definitions can declare parameter types after the list
-of names. Names without a following type declaration default to int.
-Use if, while, for (;;), switch, and return. Disk-loaded builds add
-do-while and prefix ++ and -- for integer variables.
-AT CF and disk-loaded builds support for-loop assignments, postfix ++
-and --, and four local arrays totaling 512 or 768 bytes respectively.
+Disk-loaded limits are 16 scalar slots, 16 helpers, and 5 arguments
+per helper. Other builds allow 8, 4, and 2. Disk-loaded builds allow
+prototypes, void helpers, and helpers after main. In old-style
+definitions, parameters without a type declaration default to int.
+Use if, while, for, switch, and return. Disk-loaded builds add do-while
+and prefix ++ and --. AT CF and disk-loaded builds support for-loop
+assignments, postfix ++ and --, and four local arrays (512 or 768 bytes).
 
-The disk-loaded compiler supports <<, >>, &, ^, |, and ~. Comparisons
-and short-circuit && and || produce 0 or 1 in integer expressions.
-Use ?: for integers or pointers with matching element widths.
-Disk-loaded builds accept char pointers as locals and parameters. Assign
-an array, element address, literal, argument, or zero. Use p[i] or *p.
-Step through bytes with p++ or p--.
-In pointer assignments, arguments, and returns, p + n and p - n count
-elements. Use *(p + n) or *(p - n) to access the element at an offset.
-Use const with supported arithmetic and pointer declarations. Qualified
-objects use the ordinary ABI and the compiler permits writes to them.
-Cast to supported scalar types in expressions and constant initializers.
-A cast to char or unsigned char retains the low byte.
+Disk-loaded builds support <<, >>, &, ^, |, and ~. Comparisons and
+short-circuit && and || yield 0 or 1. Use ?: on integers or pointers
+of matching element widths. Pointer values include array names,
+element addresses, literals, arguments, and zero. Use p[i], *p, p++
+or p--. In pointer assignments, arguments, and returns, p + n and
+p - n count elements. Use *(p + n) or *(p - n) to dereference an offset.
+Declarations accept const and still permit writes to qualified objects.
+Scalar casts work in expressions and constant initializers. A cast to
+char or unsigned char keeps the low byte. Near pointer casts keep the
+address and set the element width. A preceding function definition
+takes precedence over a builtin of the same name.
 
-On disk-loaded builds, #if and #elif support defined(NAME), signed integer
-comparisons, !, &&, ||, and grouping. Conditionals nest eight deep.
-Use #define or -DNAME[=VALUE] for integer and string macros.
-Up to ten macros. __286BSD__ and __i286__ default to 1.
-Empty definitions have value 1. Use #undef NAME or -UNAME to remove one.
-An active #error prints its message and stops compilation. Quoted
-#include reads a local configuration header up to 1023 bytes.
+On disk-loaded builds, #if and #elif accept defined(NAME), signed
+comparisons, !, &&, ||, and grouping, with eight levels of nesting.
+Use #define or -DNAME[=VALUE] for up to ten integer and string macros.
+__286BSD__, __i286__, and empty definitions have value 1. Use #undef
+NAME or -UNAME to remove a macro. An active #error stops compilation.
+Quoted #include reads a local header up to 1023 bytes.
 
 AT CF and disk-loaded compilers decode octal and hexadecimal escapes.

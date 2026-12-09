@@ -124,6 +124,8 @@ cc_statement:
 %ifdef CF_COMMAND_OVERLAYS
     call cc_has_prefix_bump
     jz .prefix_bump
+    call cc_defined_call
+    jnc .defined
 %endif
     call cc_find_fd_call
     jc .nullary
@@ -155,6 +157,10 @@ cc_statement:
     jc .error
     jmp cc_end_statement
 %ifdef CF_COMMAND_OVERLAYS
+.defined:
+    call cc_user_call.invoke
+    jc .error
+    jmp cc_end_statement
 .prefix_bump:
     call cc_prefix_bump
     jc .error

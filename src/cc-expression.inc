@@ -441,6 +441,10 @@ cc_factor:
     call cc_token
     jnc cc_sleep_expression
 %endif
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_defined_call
+    jnc cc_user_value.known
+%endif
     call cc_find_fd_call
     jc .nullary
     jmp ax
@@ -557,8 +561,10 @@ cc_factor:
 .group:
     inc si
 %ifdef CF_COMMAND_OVERLAYS
-    call cc_scalar_cast
+    call cc_cast_type
     jc .group_expression
+    test dl, 4
+    jnz .pointer_cast
     push dx
     call cc_factor
     pop dx
@@ -572,6 +578,14 @@ cc_factor:
 .word_cast:
     clc
     ret
+.pointer_cast:
+    call cc_pointer_cast_operand
+    jc .done
+    call cc_room
+    jc .done
+    mov ax, 0xf089             ; mov ax, si
+    stosw
+    jmp .word_cast
 .group_expression:
 %endif
     call cc_expression
@@ -701,10 +715,9 @@ cc_prefix_bump:
 .done:
     ret
 
-; These forms have a compile-time size and generate no operand code.
-; Try a scalar type and its closing parenthesis. DL is the width on
-; success. On failure the input still points after the opening parenthesis.
-cc_scalar_cast:
+; Try a type and its closing parenthesis. DL holds the element width
+; and bit 2 marks a pointer. Failure leaves SI at the start of the type.
+cc_cast_type:
     push si
     call cc_integer_type
     mov dl, 2
@@ -713,6 +726,10 @@ cc_scalar_cast:
     jc .restore
     mov dl, 1
 .close:
+    call cc_declarator_star
+    jc .parenthesis
+    or dl, 4
+.parenthesis:
     mov bx, U(token_rparen)
     call cc_token
     jc .restore
@@ -722,6 +739,7 @@ cc_scalar_cast:
     pop si
     ret
 
+; These forms have a compile-time size and generate no operand code.
 cc_sizeof:
     mov bx, U(token_lparen)
     call cc_token

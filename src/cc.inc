@@ -1320,7 +1320,7 @@ cc_headers:
     db "sys/stat.h>",0
 %endif
 %ifdef CF_COMMAND_OVERLAYS
-    db "ctype.h>",0,"sys/dirent.h>",0,"sys/time.h>",0,"sys/wait.h>",0,"sys/vga.h>",0
+    db "ctype.h>",0,"sys/dirent.h>",0,"sys/time.h>",0,"sys/wait.h>",0,"sys/vga.h>",0,"sys/cdefs.h>",0
 %endif
 %ifdef CF_NATIVE_SOCKETS
     db "netdb.h>",0,"sys/socket.h>",0,"netinet/in.h>",0,"poll.h>",0

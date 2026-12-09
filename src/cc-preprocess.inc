@@ -411,9 +411,11 @@ cc_pp_unary:
     cmp byte [U(cc_pp_condition)], 0
     jne .group
     push cx
-    call cc_scalar_cast
+    call cc_cast_type
     pop cx
     jc .group
+    test dl, 4
+    jnz .bad
     mov al, dl
     jmp .operator
 .group:

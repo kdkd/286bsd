@@ -889,6 +889,12 @@ cc_pointer_term:
     pop bx
     jnc .number
     mov si, bx
+    call cc_defined_call
+    jc .builtin_pointer
+    test byte [bx+CC_FUNC_POINTERS], CC_FUNC_RET_POINTER
+    jz .bad
+    jmp .call_pointer
+.builtin_pointer:
     mov bx, U(cc_pointer_calls)
     call cc_find_builtin
     jnc .library_function
@@ -905,6 +911,7 @@ cc_pointer_term:
     test byte [bx+CC_FUNC_POINTERS], CC_FUNC_RET_POINTER
     jz .local_pointer
     pop ax
+.call_pointer:
     xor dx, dx
     mov dl, [bx+CC_FUNC_WORDS]
     push dx
@@ -1021,6 +1028,13 @@ cc_pointer_term:
 %ifdef CF_COMMAND_OVERLAYS
 cc_pointer_parenthesized:
     inc si
+    call cc_cast_type
+    jc .group
+    test dl, 4
+    jnz cc_pointer_cast_operand
+    stc
+    ret
+.group:
     call cc_pointer_value
     jc .done
     pushf
@@ -1034,6 +1048,15 @@ cc_pointer_parenthesized:
     ret
 .bad:
     stc
+    ret
+; A pointer cast keeps the address and changes its element width.
+cc_pointer_cast_operand:
+    push dx
+    call cc_pointer_term
+    pop dx
+    jc .done
+    test dl, 2
+.done:
     ret
 %endif
 

@@ -332,9 +332,32 @@ cc_knr_width db 0
 %endif
 
 %ifdef CF_COMMAND_OVERLAYS
+; Prefer a definition already read before choosing a library builtin.
+cc_defined_call:
+    cmp byte [U(cc_function_count)], 0
+    je .missing
+    push si
+    call cc_identifier
+    jc .restore
+    call skip_spaces
+    cmp byte [si], '('
+    jne .restore
+    call cc_find_function
+    jc .restore
+    test byte [bx+CC_FUNC_POINTERS], CC_FUNC_DEFINED
+    jz .restore
+    pop ax
+    ret
+.restore:
+    pop si
+.missing:
+    stc
+    ret
+
 cc_user_value:
     call cc_find_function
     jc cc_user_call.error
+.known:
     test byte [bx+CC_FUNC_POINTERS], CC_FUNC_RET_VOID
     jz cc_user_call.invoke
     stc
