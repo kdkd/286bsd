@@ -1,0 +1,15 @@
+FMT(1)  286BSD General Commands
+
+     fmt [-c] [goal [maximum]] [file ...]
+
+     Reflow text paragraphs while preserving blank lines and paragraph
+     indentation. The goal and maximum widths default to 65 and 75
+     columns. Words longer than the maximum stay on their own line.
+     Lines starting with a period after indentation stay separate.
+
+     Use -c to center each input line within the goal width. Tabs in
+     the input expand to eight-column stops. Input lines can be up to
+     512 columns in conventional memory or 4096 with a worker heap.
+
+     Read standard input when no file is named, or for the operand -.
+     Output goes to standard output.

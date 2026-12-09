@@ -19,6 +19,7 @@ execv(3) - replace a process from an argument vector
 expr(1) - evaluate expressions
 expand(1) - convert tabs to spaces
 fetch(1) - retrieve a file over HTTP
+fmt(1) - reflow text paragraphs
 fork(2) - create a child of a native process
 fortune(6) - print a random message from a text file
 ftp(1) - retrieve or upload a file over FTP

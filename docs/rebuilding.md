@@ -941,9 +941,10 @@ for redirected and piped input. It builds natively using `getopt` and
 `isdigit` and leaves bytes outside tab expansion unchanged.
 The separate `/usr/src/ports/echo.c` port can be compiled as `bsd-echo`.
 It includes the historical `-n` option and the final `\c` suffix.
-Build `fmt.c` separately for paragraph wrapping and `catn.c` for line
-numbering. Both are filters that read standard input. `catn -b` skips
-empty lines, and `catn -n` counts every line.
+The CF ports build `fmt` for paragraph wrapping and `catn` for line
+numbering. Both can read standard input. `fmt` also accepts files and
+optional goal and maximum widths. `catn -b` skips empty lines, and
+`catn -n` counts every line.
 The FreeBSD `file2c.c` port emits a comma-separated list of input bytes,
 with optional opening and closing lines supplied as arguments. As with
 other native text filters, CRLF input is delivered as LF.

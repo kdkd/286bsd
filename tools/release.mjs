@@ -182,6 +182,11 @@ async function installWorkstation(image) {
     for (const name of [...ports, ...extraPorts]) await command('which ' + name, '\r\n/spool/bin/' + name + '\r\n');
     await command('npxbench 4096', '\r\nx87: 4096 roots, checksum 8966\r\n');
     await command('npxbench -s 4096', '\r\nsoftware: 4096 roots, checksum 8966\r\n');
+    await command('man fmt', 'Reflow text paragraphs');
+    await command("printf 'a bb ccc dddd\\nnext line\\n' | fmt 8 12 > /spool/wrapped");
+    await command("printf 'a bb ccc\\ndddd next\\nline\\n' | tr -d '\\r' > /spool/wrap-ok");
+    await command('cmp /spool/wrapped /spool/wrap-ok && echo fmt-ok', '\r\nfmt-ok\r\n');
+    await command('rm /spool/wrapped /spool/wrap-ok');
     await command('arithmetic -r 0', 'usage: arithmetic');
     await command("printf '!\\n' | hangman", 'Word: ');
     await command('write /spool/hang-words kernel');

@@ -22,7 +22,7 @@ cfloader: /spool/cfmbr.bin
 /spool/bin/colrm: $(SRC)/colrm.c
 /spool/bin/expand: $(EXTRA)/expand.c
 /spool/bin/file2c: $(SRC)/file2c.c
-/spool/bin/fmt: $(SRC)/fmt.c
+/spool/bin/fmt: $(EXTRA)/fmt.c
 /spool/bin/fold: /usr/src/usr.bin/fold/fold.c
 /spool/bin/jot: $(SRC)/jot.c
 /spool/bin/m4: $(EXTRA)/m4.c
