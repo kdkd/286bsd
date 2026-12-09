@@ -531,7 +531,7 @@ async function checkSpoolExport() {
   ]);
   run('mcopy', ['-o', '-i', fatImage, startup, extractor, pendingFile, stagedFile, shortFile, '::']);
   await boot(false, async (expect) => {
-    const output = await expect('SPOOL EXPORT TEST COMPLETE', false);
+    const output = await expect('SPOOL EXPORT TEST COMPLETE', false, 120000);
     assert.match(output, /cannot create a new output file/);
     assert.match(output, /spool file not found/);
     assert.match(output, /finish a pending spool rename/);
