@@ -213,8 +213,7 @@ cc_helper_parameter:
     call cc_register_hint
     call cc_integer_type
     jc .character
-    mov bx, U(token_star)
-    call cc_token
+    call cc_declarator_star
     jc .name
     mov cl, [U(cc_signature)]
     mov ax, 1
@@ -224,8 +223,7 @@ cc_helper_parameter:
 .character:
     call cc_char_type
     jc .done
-    mov bx, U(token_star)
-    call cc_token
+    call cc_declarator_star
     jc .done
     mov cl, [U(cc_signature)]
     mov ax, 1

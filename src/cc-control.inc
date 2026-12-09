@@ -34,6 +34,10 @@ cc_statement:
 %endif
     call cc_integer_type
     jnc cc_declare
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_char_type
+    jnc cc_declare_char
+%endif
     mov bx, U(cc_statement_words)
     call cc_find_token
     jc .assignment
@@ -168,8 +172,6 @@ cc_statement_words:
     dw U(token_return), U(cc_statement.return)
     dw U(token_exit), U(cc_statement.exit_call)
 %ifdef CF_COMMAND_OVERLAYS
-    dw U(token_char), U(cc_declare_char)
-    dw U(token_unsigned), U(cc_declare_unsigned_char)
     dw U(token_star), U(cc_deref_write)
     dw U(token_printf), U(cc_printf)
 %else

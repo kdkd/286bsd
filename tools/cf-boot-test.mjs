@@ -511,11 +511,32 @@ async function checkSignedTypes(command) {
   await command('cc ' + path, 'bytes of 80286 code');
   await command('./a.out A', prompt);
   await command('echo $?', '\r\n67\r\n');
+  await command('write ' + path + ' typedef const short int Word;', prompt);
+  for (const line of [
+    'static const int base=7;',
+    'int classify(char const * const p, const Word n);',
+    'const char * same_text(const char *x) {return x;}',
+    'int main(int const argc, char * const *argv) {',
+    'const Word offset=2; unsigned const char high=255; const unsigned char top=254;',
+    'int constant=3; int const data[2]={1,8}; const int * const ref=data;',
+    'if (classify(same_text("abc"),offset)!=106) return 11;',
+    'if (sizeof(char const * const)!=2 || sizeof(const char)!=1) return 12;',
+    'if (sizeof(short const int)!=2 || ref[1]!=8) return 13;',
+    'if (high!=255 || top!=254 || constant!=3 || argc!=1) return 14;',
+    'puts("qualified native types"); return 0;}',
+    'int classify(char const *p, const Word n){return p[n]+base;}',
+  ]) {
+    await command('append ' + path + ' ' + line, prompt);
+  }
+  await command('cc ' + path, 'bytes of 80286 code');
+  await command('./a.out', '\r\nqualified native types\r\n');
+  await command('echo $?', '\r\n0\r\n');
   await command('write ' + path + ' int main(void) { register return 1; }', prompt);
   await command('cc ' + path, 'unsupported syntax');
   await command('echo $?', '\r\n1\r\n');
   await command('rm ' + path, prompt);
   console.log('Passed: signed types and storage hints work with local declarations, ANSI and K&R parameters, and signed system call results.');
+  console.log('Passed: const-qualified declarations, typedefs, prototypes, and sizeof compile and run.');
 }
 
 async function checkTypedefs(command) {

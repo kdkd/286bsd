@@ -713,11 +713,11 @@ cc_sizeof_type:
 .character:
     mov ax, 1
 .pointer:
-    call skip_spaces
-    cmp byte [si], '*'
-    jne .sized
-    inc si
-    jmp .word_type
+    push ax
+    call cc_declarator_star
+    pop ax
+    jc .sized
+    mov ax, 2
 .sized:
     test ax, ax
     jz cc_call_error
@@ -1002,8 +1002,7 @@ cc_lookup:
 cc_declare:
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(cc_declare_word)], 1
-    mov bx, U(token_star)
-    call cc_token
+    call cc_declarator_star
     jnc cc_declare_pointer
 %endif
     call cc_identifier

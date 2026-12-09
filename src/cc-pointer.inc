@@ -16,28 +16,18 @@ cc_slot_type cc_byte_symbol, cc_byte_slots
 
 cc_char_type:
     push si
+    call cc_type_qualifiers
     mov bx, U(token_unsigned)
     call cc_token
-    call cc_char_keyword
-    pop bx
-    jnc .done
-    mov si, bx
-.done:
-    ret
-
-cc_char_keyword:
+    call cc_type_qualifiers
     mov bx, U(token_char)
-    jmp cc_token
-
-cc_declare_unsigned_char:
-    call cc_char_keyword
-    jc cc_call_error
+    call cc_token
+    jmp cc_type_end
 
 cc_declare_char:
     mov byte [U(cc_declare_word)], 0
 cc_declare_next_char:
-    mov bx, U(token_star)
-    call cc_token
+    call cc_declarator_star
     jnc cc_declare_pointer
     call cc_identifier
     jc cc_call_error

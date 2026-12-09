@@ -16,6 +16,8 @@ Use ?: for integers or pointers with matching element widths.
 Disk-loaded builds accept char pointers as locals and parameters. Assign
 an array, element address, literal, argument, or zero. Use p[i] or *p.
 Step through bytes with p++ or p--.
+Use const with supported arithmetic and pointer declarations. Qualified
+objects use the ordinary ABI and the compiler permits writes to them.
 
 On disk-loaded builds, #if and #elif support defined(NAME), signed integer
 comparisons, !, &&, ||, and grouping. Conditionals nest eight deep.

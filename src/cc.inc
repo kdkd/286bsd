@@ -218,8 +218,7 @@ cc_translation_unit:
     call cc_integer_type
     jc .main_name
 %ifdef CF_COMMAND_OVERLAYS
-    mov bx, U(token_star)
-    call cc_token
+    call cc_declarator_star
     jc .integer_name
     mov byte [U(cc_return_word)], CC_FUNC_WORD_RETURN
     mov dl, CC_FUNC_RET_POINTER
@@ -261,8 +260,7 @@ cc_translation_unit:
     jnc .helper_result
     call cc_char_type
     jc .implicit_main
-    mov bx, U(token_star)
-    call cc_token
+    call cc_declarator_star
     jc .done
     mov dl, CC_FUNC_RET_POINTER
 .helper_result:
@@ -429,7 +427,12 @@ cc_parameters:
 .argv_decl:
 %ifdef CF_COMMAND_OVERLAYS
     call cc_register_hint
-%endif
+    call cc_char_type
+    jc .done
+    call cc_declarator_star
+    jc .done
+    call cc_declarator_star
+%else
     mov bx, U(token_char)
     call cc_token
     jc .done
@@ -437,6 +440,7 @@ cc_parameters:
     call cc_token
     jc .done
     call cc_token
+%endif
     jc .done
     mov bx, U(token_argv)
     jmp cc_token
@@ -1009,9 +1013,41 @@ cc_register_hint:
 token_register db "register",0
 token_auto db "auto",0
 token_signed db "signed",0
+token_const db "const",0
+
+cc_type_qualifiers:
+    call skip_spaces
+    cmp word [si], 'co'
+    jne .done
+    mov bx, U(token_const)
+    call cc_token
+    jnc cc_type_qualifiers
+.done:
+    clc
+    ret
+
+cc_type_end:
+    ; Recover the original position when the base type did not match.
+    pop bx
+    jnc cc_type_qualifiers
+    mov si, bx
+    ret
+
+cc_declarator_star:
+    mov bx, U(token_star)
+    call cc_token
+    jnc cc_type_qualifiers
+    ret
 %endif
 
 cc_integer_type:
+%ifdef CF_COMMAND_OVERLAYS
+    push si
+    call cc_type_qualifiers
+    call .word
+    jmp cc_type_end
+.word:
+%endif
     mov bx, U(token_int)
     call cc_token
     jnc .done
@@ -1031,9 +1067,11 @@ cc_integer_type:
     mov bx, U(token_signed)
     call cc_token
     jc .enum
+    call cc_type_qualifiers
     mov bx, U(token_short)
     call cc_token
 .optional_int:
+    call cc_type_qualifiers
     mov bx, U(token_int)
     call cc_token
     clc
