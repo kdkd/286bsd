@@ -1,0 +1,16 @@
+resident_symbol "overlay_ar", overlay_ar
+resident_symbol "overlay_cp", overlay_cp
+resident_symbol "overlay_df", overlay_df
+resident_symbol "overlay_dump_bytes", overlay_dump_bytes
+resident_symbol "overlay_file", overlay_file
+resident_symbol "overlay_make_ignored", overlay_make_ignored
+resident_symbol "overlay_make_select_target", overlay_make_select_target
+resident_symbol "overlay_mkdir", overlay_mkdir
+resident_symbol "overlay_mv", overlay_mv
+resident_symbol "overlay_nm", overlay_nm
+resident_symbol "overlay_objdump", overlay_objdump
+resident_symbol "overlay_od", overlay_od
+resident_symbol "overlay_size", overlay_size
+resident_symbol "overlay_tee", overlay_tee
+resident_symbol "overlay_touch", overlay_touch
+resident_symbol "overlay_wc", overlay_wc

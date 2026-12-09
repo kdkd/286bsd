@@ -1,8 +1,10 @@
 #include <fcntl.h>
 #include <stdio.h>
+#include <string.h>
 #include <unistd.h>
 
 #define NAME_BYTES 48
+#define COPY_BYTES 256
 
 static int name_start(int ch)
 {
@@ -31,21 +33,55 @@ static int read_record(int fd, unsigned char *bytes, int count)
     return 1;
 }
 
+static int table_start(int fd, int end)
+{
+    int pos;
+    unsigned char word[4];
+
+    if (end<5 || end>32767) return -1;
+    if (lseek(fd,end-4,SEEK_SET)!=end-4) return -1;
+    if (!read_record(fd,word,4)) return -1;
+    if (word[2]!=0x53 || word[3]!=0x4d) return -1;
+    pos=symbol_word(word);
+    if (pos<0 || pos>=end-4) return -1;
+    return pos;
+}
+
+static int copy_payload(int fd)
+{
+    int end, left, count, taken, sent, wrote;
+    char payload[COPY_BYTES];
+
+    end=lseek(fd,0,SEEK_END);
+    left=table_start(fd,end);
+    if (left<0 || lseek(fd,0,SEEK_SET)!=0) return 1;
+    while (left) {
+        count=left;
+        if (count>COPY_BYTES) count=COPY_BYTES;
+        taken=read(fd,payload,count);
+        if (taken<=0) return 1;
+        sent=0;
+        while (sent<taken) {
+            wrote=write(1,&payload[sent],taken-sent);
+            if (wrote<=0) return 1;
+            sent+=wrote;
+        }
+        left-=taken;
+    }
+    return 0;
+}
+
 static int emit_table(int fd)
 {
     int end, pos, used, c, constant, value;
-    unsigned char word[4];
+    unsigned char word[2];
     unsigned char ch[1];
     char name[NAME_BYTES];
 
     end=lseek(fd,0,SEEK_END);
-    if (end<5 || end>32767) return 1;
+    pos=table_start(fd,end);
+    if (pos<0) return 1;
     end-=4;
-    if (lseek(fd,end,SEEK_SET)!=end) return 1;
-    if (!read_record(fd,word,4)) return 1;
-    if (word[2]!=0x53 || word[3]!=0x4d) return 1;
-    pos=symbol_word(word);
-    if (pos<0 || pos>=end) return 1;
     if (lseek(fd,pos,SEEK_SET)!=pos) return 1;
     while (pos<end) {
         used=0;
@@ -73,17 +109,27 @@ static int emit_table(int fd)
 
 int main(int argc, char **argv)
 {
-    int i, fd, status;
+    int i, fd, status, extract;
 
     if (argc<2) {
-        fputs("usage: symdefs FILE ...\r\n",stderr);
+        fputs("usage: symdefs FILE ... | symdefs -x FILE\r\n",stderr);
         return 1;
     }
-    for (i=1; i<argc; i++) {
+    i=1;
+    extract=strcmp(argv[i],"-x")==0;
+    if (extract) {
+        if (argc!=3) {
+            fputs("usage: symdefs -x FILE\r\n",stderr);
+            return 1;
+        }
+        i++;
+    }
+    for (; i<argc; i++) {
         fd=open(argv[i],O_RDONLY);
         if (fd<0) status=1;
         else {
-            status=emit_table(fd);
+            if (extract) status=copy_payload(fd);
+            else status=emit_table(fd);
             close(fd);
         }
         if (status) {

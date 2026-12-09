@@ -5372,7 +5372,7 @@ async function checkNativeShell(serial) {
       await expect(prompt);
       await command('srcmount', 'Mounted read-only /usr/src overlay');
       const result = await command('sh /usr/src/sys/kern/rebuild-shell.sh', prompt);
-      assert.match(result, /as: wrote \/spool\/pager\.ovl/);
+      assert.match(result, /as: wrote \/spool\/shell\.bin/);
       await command('echo $?', '\r\n0\r\n');
       if (serverShell) {
         await command('make -f /usr/src/sys/kern/Makefile.sh native-admin-net', 'as: wrote /spool/admin-net.ovl');
@@ -5390,11 +5390,11 @@ async function checkNativeShell(serial) {
       const definitions = join(scratch, file);
       execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, file, definitions]);
       const actual = readFileSync(definitions, 'ascii').trim().split(/\r?\n/).map(line => {
-        const match = line.match(/^(?:%define (\w+) |(\w+) equ )(-?\d+)$/);
+        const match = line.match(/^(?:%define (\w+) |([\w.]+) equ )(-?\d+)$/);
         assert.ok(match, line);
         return `${match[1] ?? match[2]} ${Number(match[3]) & 0xffff}`;
       }).sort();
-      const runtimeOrigin = info.imports.get(prefix + 'worker_image');
+      const runtimeOrigin = info.imports.get(prefix + 'worker_image') ?? 0;
       const expected = [...info.imports].filter(([name]) => name.startsWith(prefix)).map(([label, address]) => {
         const name = label.slice(prefix.length);
         const origin = /^(lib|worker)_/.test(name) ? runtimeOrigin : 0;
@@ -5404,6 +5404,7 @@ async function checkNativeShell(serial) {
     }
     checkLinkMap('cc-link.inc', 'compiler_');
     checkLinkMap('cc-library-link.inc', 'cc-library_');
+    checkLinkMap('resident-link.inc', 'resident_');
 
     if (serverShell) {
       const server = shellBinary(readFileSync(serverShell));

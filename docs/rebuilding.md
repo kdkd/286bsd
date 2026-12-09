@@ -125,7 +125,9 @@ The `native-pack-runtime` target builds the runtime and encodes it as
 `/spool/runtime.pak` using the CF boot packet format.
 
 On the disk-loaded workstation, rebuild the resident shell and all 11
-overlays in one run. The outputs go to `/spool`.
+overlays in one run. The build emits the overlay entry points into
+`/spool/resident-link.inc` and uses them to link `/spool/shell.bin`.
+The raw overlays and their symbol tables also go to `/spool`.
 
 ```text
 srcmount
@@ -134,8 +136,10 @@ sh /usr/src/sys/kern/rebuild-shell.sh
 
 The `native-resident` target assembles the resident shell from the same
 sources as the host build and writes `/spool/shell.bin`. The workstation
-image supplies the packed root pathname source and a map of addresses
-for the installed shell, overlays, and assets.
+image supplies the packed root pathname source and the installed address
+map for standalone builds. The one-command build replaces the overlay
+entries in the final link with guest-generated addresses. It still uses
+the installed workspace, runtime, and asset addresses.
 
 The `native-make-overlay`, `native-as`, and `native-as-storage` targets
 rebuild the make overlay, the main assembler overlay, and its disk symbol

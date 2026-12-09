@@ -10,3 +10,8 @@ org shell_overlay_base
 %include "storage-user.inc"
 %include "net-command-tools.inc"
 %include "admin-overlay.inc"
+
+%ifdef RESIDENT_SYMBOLS
+%define RESIDENT_EXPORTS "resident-admin-symbols.inc"
+%include "resident-symbol-table.inc"
+%endif

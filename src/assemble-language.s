@@ -7,3 +7,8 @@ org shell_overlay_base
 %include "shell-basic.inc"
 %include "source-mount.inc"
 %include "language-overlay.inc"
+
+%ifdef RESIDENT_SYMBOLS
+%define RESIDENT_EXPORTS "resident-language-symbols.inc"
+%include "resident-symbol-table.inc"
+%endif

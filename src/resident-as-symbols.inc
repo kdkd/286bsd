@@ -1,0 +1,4 @@
+resident_symbol "overlay_as", overlay_as
+resident_symbol "overlay_assemble_clock_result", overlay_assemble_clock_result
+resident_symbol "overlay_bootstrap", overlay_bootstrap
+resident_symbol "overlay_bootstrap_argument", overlay_bootstrap_argument

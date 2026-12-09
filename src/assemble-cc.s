@@ -16,3 +16,8 @@
 org shell_overlay_base
 %define cmd_cc overlay_cc
 %include "cc.inc"
+
+%ifdef RESIDENT_SYMBOLS
+%define RESIDENT_EXPORTS "resident-cc-symbols.inc"
+%include "resident-symbol-table.inc"
+%endif

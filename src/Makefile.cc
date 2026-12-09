@@ -12,4 +12,5 @@ native-link-cc:
 	as -O -DCC_LINK_LIBRARY=1 -DCC_LIBRARY_FROM_GUEST=1 $(FLAGS) -o /spool/cc-library.sym $(SYMS)
 	/spool/symdefs /spool/resident.sym /spool/runtime.sym /spool/cc-library.sym > /spool/cc-link.inc
 	as -O -DCC_LIBRARY_FROM_GUEST=1 $(FLAGS) -o /spool/cc-lib.ovl $(KERN)/assemble-cc-library.s
-	as -O -DCC_FROM_GUEST=1 $(FLAGS) -o /spool/cc.ovl $(KERN)/assemble-cc.s
+	as -O -DCC_FROM_GUEST=1 -DRESIDENT_SYMBOLS=1 $(FLAGS) -o /spool/cc.sym $(KERN)/assemble-cc.s
+	/spool/symdefs -x /spool/cc.sym > /spool/cc.ovl

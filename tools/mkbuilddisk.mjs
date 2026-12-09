@@ -336,7 +336,7 @@ function readShellTemplate(path) {
   const atSource = values.has('shell_as_storage_overlay_disk') ? Buffer.from(shellSource(image, info)) : null;
   const overlayImports = shellImportFiles(imports, [
     'make', 'as-storage', 'assembler', 'resident', 'compiler', 'cc-library', 'files', 'editor', 'filters',
-    'admin', 'admin-net', 'language', 'pager',
+    'admin', 'admin-net', 'language', 'pager', 'resident-layout',
   ]);
   return { template, overlays, atSource, overlayImports, sourceBootGap: values.get('source_boot_gap') === 1 };
 }
@@ -347,8 +347,9 @@ function shellImportFiles(imports, overlays) {
     const prefix = overlay + '_';
     const lines = [];
     for (const [label, value] of imports) {
-      if (!label.startsWith(prefix)) continue;
-      const name = label.slice(prefix.length);
+      const seed = overlay === 'resident' && label.startsWith('resident-layout_');
+      if (!seed && !label.startsWith(prefix)) continue;
+      const name = label.slice(seed ? 'resident-layout_'.length : prefix.length);
       // Keep constant operands eligible for short encodings in as -O.
       lines.push(/^[A-Z_0-9]+$/.test(name) ? `%define ${name} ${value}\n` : `${name} equ ${value}\n`);
     }
