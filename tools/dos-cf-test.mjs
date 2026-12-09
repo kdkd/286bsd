@@ -193,6 +193,7 @@ function fragmentImage() {
 }
 
 async function checkDosReclaim(constrained) {
+  const testCompilerOn286 = Boolean(process.env.BSD286_BOOT_DOSBOX);
   const resident = join(scratch, 'HOLDMEM.COM');
   const startup = textFile('AUTOEXEC.BAT', [
     '@echo off', 'CTTY COM1', 'C:\\HOLDMEM.COM', 'echo DOS RESERVED 360 KIB',
@@ -200,7 +201,21 @@ async function checkDosReclaim(constrained) {
   ]);
   // mov dx, 5a00h; mov ax, 3100h; int 21h: keep 360 KiB resident in DOS.
   writeFileSync(resident, Buffer.of(0xba, 0x00, 0x5a, 0xb8, 0, 0x31, 0xcd, 0x21));
-  run('mcopy', ['-o', '-i', constrained + '@@' + dosOffset, startup, resident, '::']);
+  const files = [startup, resident];
+  if (testCompilerOn286) {
+    files.push(textFile('KNR.C', [
+      'static int add(s,n)',
+      '    register const char *s;',
+      '    short int n;',
+      '{return (unsigned char)s[0]+n;}',
+      'int main(void){',
+      '    if (add("B",(unsigned char)257)!=67) return 1;',
+      '    puts("native K&R program ran on the 286");',
+      '    return 0;',
+      '}',
+    ]));
+  }
+  run('mcopy', ['-o', '-i', constrained + '@@' + dosOffset, ...files, '::']);
   const marker = 'vm0: process arenas in reclaimed DOS memory';
   await boot(false, async (expect, commandLine) => {
     await expect('DOS RESERVED 360 KIB');
@@ -215,13 +230,17 @@ async function checkDosReclaim(constrained) {
   await boot(false, async (expect, commandLine) => {
     await expect(marker);
     await commandLine('cat /root/reclaimed', '\r\nsaved in reclaimed DOS memory\r\n');
+    if (testCompilerOn286) {
+      await commandLine('write /root/rc.local cc -o /spool/knr286 /dos/KNR.C', prompt);
+      await commandLine('append /root/rc.local /spool/knr286', prompt);
+    }
     await commandLine('halt', 'System halted', false);
   }, '1M', constrained);
   console.log('Passed: after DOS reserves 360 KiB, 286BSD runs native programs and saves home files across reboot.');
 
-  if (process.env.BSD286_BOOT_DOSBOX) {
-    bootDos286(constrained, ['DOS RESERVED 360 KIB', marker]);
-    console.log('Passed: DOSBox-X boots FreeDOS and reaches the 286BSD prompt with reclaimed memory on the 286 CPU.');
+  if (testCompilerOn286) {
+    bootDos286(constrained, ['DOS RESERVED 360 KIB', marker, 'cc: wrote /spool/knr286', 'native K&R program ran on the 286']);
+    console.log('Passed: DOSBox-X boots FreeDOS and builds and runs a K&R program on the 286 CPU with reclaimed DOS memory.');
   }
 }
 
