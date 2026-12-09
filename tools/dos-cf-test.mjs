@@ -351,16 +351,33 @@ async function checkSpoolExport() {
     await commandLine('cp /dos/INPUT.BIN "/spool/export/Nested data.bin"', prompt);
     await commandLine('echo $?', '\r\n0\r\n');
     if (spoolPack) {
+      await commandLine('sh /usr/src/sys/kern/rebuild-shell.sh language', 'run a full shell rebuild first');
+      await commandLine('echo $?', '\r\n1\r\n');
       console.log('Rebuilding the workstation shell and kernel in 286BSD.');
       const rebuild = await commandLine('sh /usr/src/sys/kern/rebuild-shell.sh', prompt, true, 900000);
       assert.match(rebuild, /as: wrote \/spool\/shell\.bin/);
       await commandLine('echo $?', '\r\n0\r\n');
+      const editor = await commandLine('cksum /spool/editor.ovl', prompt);
+      const language = await commandLine('cksum /spool/language.ovl', prompt);
+      await commandLine('mkdir /spool/local', prompt);
+      await commandLine('cd /spool/local', prompt);
+      await commandLine("sed 's/Files: ls, cd/Files: cd, ls/' /usr/src/sys/kern/shell-basic.inc > shell-basic.inc", prompt);
+      await commandLine('echo $?', '\r\n0\r\n');
+      await commandLine("sed 's/instruction set, protected mode/protected mode, local build/' /usr/src/sys/kern/kernel.asm > kernel.asm", prompt);
+      await commandLine('echo $?', '\r\n0\r\n');
+      const local = await commandLine('sh /usr/src/sys/kern/rebuild-shell.sh language', prompt, true, 360000);
+      assert.match(local, /as: wrote \/spool\/language\.sym/);
+      assert.match(local, /as: wrote \/spool\/shell\.bin/);
+      assert.doesNotMatch(local, /as: wrote \/spool\/editor\.sym/);
+      await commandLine('echo $?', '\r\n0\r\n');
+      assert.equal(await commandLine('cksum /spool/editor.ovl', prompt), editor);
+      assert.notEqual(await commandLine('cksum /spool/language.ovl', prompt), language);
       await commandLine('make -f /usr/src/sys/kern/Makefile.sh native-linked-kernel-vt',
         'as: wrote /spool/linked-kernel.com', true, 600000);
       await commandLine('echo $?', '\r\n0\r\n');
     }
     await commandLine('halt', 'System halted', false);
-  });
+  }, spoolPack ? '8M' : '1M');
 
   const saved = join(scratch, 'after-build.img');
   const extractor = join(scratch, 'SPOOLGET.COM');
@@ -469,12 +486,14 @@ async function checkSpoolRepack(saved, input) {
   run('mcopy', ['-o', '-i', fatImage, startup, '::']);
   await boot(false, async (expect, commandLine) => {
     await expect('rootfs: ' + imageName + ' on DOS CF');
+    await commandLine('dmesg', '\r\ncpu0: 80286 protected mode, local build\r\n');
+    await commandLine('help', '\r\nFiles: cd, ls, pwd, cat, less, cp, mv, rm\r\n');
     await commandLine('/spool/hello', '\r\nHello from the 80286.\r\n');
     await commandLine('cc -o /spool/repacked hello.c', 'cc: wrote /spool/repacked');
     await commandLine('/spool/repacked', '\r\nHello from the 80286.\r\n');
     await commandLine('halt', 'System halted', false);
   });
-  console.log('Passed: FreeDOS repacked the guest-built system, matched the host packer byte for byte, and booted the result.');
+  console.log('Passed: FreeDOS repacked the guest-edited system, matched the host packer byte for byte, and booted both edits.');
 }
 
 async function checkDosCf() {

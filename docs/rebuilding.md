@@ -139,9 +139,32 @@ srcmount
 sh /usr/src/sys/kern/rebuild-shell.sh
 ```
 
+To edit sources, create a working directory under `/spool` and run the
+build from there. The DOS workstation image supports spool directories.
+For a standalone CF build, use `CF_DIRS=1` or `CF_WIDE=1`.
+The native assembler reads matching files in the working directory first
+and finds the other includes in `/usr/src/sys/kern`. The following edits
+the command list printed by `help`.
+
+```sh
+mkdir /spool/work
+cd /spool/work
+cp /usr/src/sys/kern/shell-basic.inc shell-basic.inc
+vi shell-basic.inc
+sh /usr/src/sys/kern/rebuild-shell.sh language
+```
+
+After the first full build, give the script one overlay name to rebuild
+that overlay and relink the resident shell using the saved symbol files.
+The names are `cc`, `make`, `as`, `files`, `editor`, `filters`,
+`admin`, `language`, and `pager`. Run a full build for changes to shared
+includes or the assembler storage overlay.
+
 After the shell rebuild, run
 `make -f /usr/src/sys/kern/Makefile.sh native-linked-kernel` to calculate
 the checksums and assemble `/spool/linked-kernel.com` in the guest.
+Run make from the same directory to use local edits to `kernel.asm` and
+its includes. For a kernel-only edit, reuse the existing shell payloads.
 Use `native-linked-kernel-vt` for the DOS workstation profile with
 console swap. The kernel retains the source image's layout.
 The resident shell must keep its recorded size, and each overlay must
