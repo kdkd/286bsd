@@ -1360,7 +1360,7 @@ async function checkLsOptions(command) {
   await command('ls -1Sr ' + dir, '\r\nalpha\r\n.hidden\r\nzeta\r\nmiddle\r\n');
   await command('ls -1a ' + dir, '\r\n.\r\n..\r\n.hidden\r\n');
   const classified = await command('ls -AlF ' + dir, ' alpha/\r\n');
-  assert.match(classified, /\r\ndrwxr-xr-x  0 [A-Z][a-z]{2} +\d+ \d\d:\d\d alpha\/\r\n/);
+  assert.match(classified, /\r\ndrwxr-xr-x +0 [A-Z][a-z]{2} +\d+ \d\d:\d\d alpha\/\r\n/);
   assert.ok(!classified.includes('\r\n.\r\n') && !classified.includes('\r\n..\r\n'), classified);
   await command('ls -dF -- ' + dir, '\r\n' + dir + '/\r\n');
   await command('ls -C ' + dir, '\r\n.hidden  alpha    middle   zeta\r\n');
@@ -7744,8 +7744,8 @@ try {
       await command('mkdir /spool/projects/empty', prompt);
       const children = await command(shell ? 'ls -l /spool/projects' : 'ls /spool/projects', '\r\n');
       if (shell) {
-        assert.match(children, /\r\ndrwxr-xr-x  0 [A-Z][a-z]{2} +\d+ \d\d:\d\d empty\r\n/);
-        assert.match(children, /\r\ndrwxr-xr-x  0 [A-Z][a-z]{2} +\d+ \d\d:\d\d notes\r\n/);
+        assert.match(children, /\r\ndrwxr-xr-x +0 [A-Z][a-z]{2} +\d+ \d\d:\d\d empty\r\n/);
+        assert.match(children, /\r\ndrwxr-xr-x +0 [A-Z][a-z]{2} +\d+ \d\d:\d\d notes\r\n/);
       } else {
         assert.ok(children.includes('\r\nempty\r\n') && children.includes('\r\nnotes\r\n'), children);
       }

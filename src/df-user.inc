@@ -268,24 +268,18 @@ df_blocks:
     rcr ax, 1
 .print:
     mov cx, 10
-    jmp df_number
+    jmp pager_dword_field
 
 df_inode_count:
     mov cx, 6
     xor dx, dx
-    jmp df_number
+    jmp pager_dword_field
 
 df_percent:
     xor dx, dx
-    call df_number
+    call pager_dword_field
     mov al, '%'
     jmp print_char
-
-; The resident formatter restores BP.
-df_number:
-    push bp
-    mov bp, cx
-    jmp print_dword_width
 
 %include "df-dos.inc"
 %else

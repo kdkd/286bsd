@@ -10,6 +10,12 @@ pager_data
 %include "shell-test.inc"
 %include "ps-user.inc"
 %include "history-command.inc"
+; DX:AX holds the unsigned value and CX the minimum field width.
+pager_dword_field:
+    push bp
+    mov bp, cx
+    jmp print_dword_width
+
 %define cmd_ls overlay_ls
 %include "ls.inc"
 %undef cmd_ls

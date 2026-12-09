@@ -812,12 +812,17 @@ ls_print_item:
 ; Print a 32-bit size in bytes or rounded binary units.
 ls_print_size:
     test byte [U(ls_extended_flags)], LS_HUMAN_SIZE
-    jz .bytes
-    test dx, dx
     jnz .human
-    cmp ax, 1024
-    jb .bytes
+    mov cx, 10
+    jmp pager_dword_field
 .human:
+    test dx, dx
+    jnz .scaled
+    cmp ax, 1024
+    jae .scaled
+    mov cx, 4
+    jmp pager_dword_field
+.scaled:
     push bp
     xor bp, bp
 .scale:
@@ -865,14 +870,14 @@ ls_print_size:
     cmp ax, 1024
     jae .scale
 .integer:
-    call print_number
+    xor dx, dx
+    mov cx, 3
+    call pager_dword_field
 .unit:
     mov al, [U(ls_size_units)+bp-1]
     call print_char
     pop bp
     ret
-.bytes:
-    jmp print_dword
 
 ls_suffix:
     xor al, al
@@ -900,7 +905,7 @@ ls_print_mtime:
     and ax, 15
     dec ax
     cmp ax, 11
-    ja .done
+    ja .undated
     imul si, ax, byte 5
     add si, U(ls_months)
     call print
@@ -948,8 +953,13 @@ ls_print_mtime:
     call print_number
 .spaced:
     jmp print_space
-.done:
-    ret
+.undated:
+    mov si, U(ls_date_gap)
+    test byte [U(ls_extended_flags)], LS_FULL_TIME
+    jz .gap
+    mov si, U(ls_date_gap_full)
+.gap:
+    jmp print
 
 %ifdef CF_COMMAND_OVERLAYS
 ; Sample the clock once per long listing. The packed time orders times
@@ -1076,6 +1086,9 @@ ls_two_digits:
 
 ls_months db "Jan ",0,"Feb ",0,"Mar ",0,"Apr ",0,"May ",0,"Jun ",0
           db "Jul ",0,"Aug ",0,"Sep ",0,"Oct ",0,"Nov ",0,"Dec ",0
+ls_date_gap_full times 8 db ' '
+ls_date_gap times 13 db ' '
+    db 0
 
 ls_flags db 0
 ls_extended_flags db 0

@@ -22,7 +22,7 @@
    the active address and when the configured static address applies.
    Documented in the CF image.
 8. Align the columns in `ls -l` so filenames start at a consistent
-   position across the listing.
+   position across the listing. Implemented in the split-shell CF build.
 9. Make a bare `export` list the exported environment variables.
    Implemented for the floppy and CF shells.
 10. Make `help` list useful commands as promised by the login message.

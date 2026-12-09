@@ -451,6 +451,16 @@ try {
         await command('ls -l /dos/BIG.BIN', '70000 Feb  3 04:05 /dos/BIG.BIN');
         await command('ls -lh /dos/BIG.BIN', '68K Feb  3 04:05 /dos/BIG.BIN');
         await command('ls -ld /dos/DOCS', 'Jan  2  2024 /dos/DOCS');
+        const paths = ['/bin/ls', '/dos/BIG.BIN', '/dos/DOCS'];
+        for (const flags of ['-ld', '-ldh', '-ldT']) {
+          const listing = await command('ls ' + flags + ' ' + paths.join(' '), 'at286% ');
+          const columns = paths.map(path => {
+            const entry = listing.split('\r\n').find(line => /^[d-]/.test(line) && line.endsWith(' ' + path));
+            assert.ok(entry, listing);
+            return entry.length - path.length;
+          });
+          assert.equal(new Set(columns).size, 1, listing);
+        }
         await command('ls -lT /dos/BIG.BIN', '70000 Feb  3 04:05:28 2025 /dos/BIG.BIN');
         await command('ls -Tld /dos/DOCS', 'Jan  2 12:34:46 2024 /dos/DOCS');
         await command('touch -r /dos/BIG.BIN /spool/dos-stamp', 'at286% ');
@@ -867,7 +877,7 @@ try {
       await command('cd /dos/docs', 'at286% ');
       await command('cp sized.bin    /spool/shellcopy', 'at286% ');
       assert.match(await command('ls -l /spool', 'at286% '),
-        / 32767(?: [A-Z][a-z]{2} [ \d]\d \d{2}:\d{2})? shellcopy\r\n/);
+        / 32767(?: [A-Z][a-z]{2} [ \d]\d \d{2}:\d{2})? +shellcopy\r\n/);
       await command('cp /spool/shellcopy /spool/shellcopy', 'at286% ');
       await command('cp ../big.bin /spool/shellcopy', 'cp: spool limit 65535');
       if (split) {
@@ -901,7 +911,7 @@ try {
       await command('/tmp/fdcp sized.bin /spool/bound', 'at286% ');
       await command('echo $?', '\r\n0\r\n');
       assert.match(await command('ls -l /spool', 'at286% '),
-        / 32767(?: [A-Z][a-z]{2} [ \d]\d \d{2}:\d{2})? bound\r\n/);
+        / 32767(?: [A-Z][a-z]{2} [ \d]\d \d{2}:\d{2})? +bound\r\n/);
       await command('cd /spool', 'at286% ');
       await command('pwd', '\r\n/spool\r\n');
       await command('/tmp/fdcat bound', boundary.toString('latin1'));
