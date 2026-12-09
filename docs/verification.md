@@ -16,6 +16,7 @@ make test-freedos-source FREEDOS_IMG=/path/to/x86BOOT.img
 make test-guest-freedos test-freedos-286 FREEDOS_IMG=/path/to/x86BOOT.img
 make test-freedos-286-build FREEDOS_IMG=/path/to/x86BOOT.img
 BSD286_BOOT_DOSBOX=dosbox-x make test-native-kernel FREEDOS_IMG=/path/to/x86BOOT.img
+make test-native-server FREEDOS_IMG=/path/to/x86BOOT.img
 ```
 
 The QEMU tests use Ethernet frames over an inherited socket, so host

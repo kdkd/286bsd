@@ -5298,12 +5298,17 @@ async function checkAssemblerRelaxation(serial) {
   const bad = join(scratch, 'relax-short.s');
   const prefix = ['bits 16', 'cpu 286', 'org 0x100', 'start:'];
   const body = ['times 125 db 144', 'target: ret', 'times 769 db 144', 'distant:'];
+  const tail = ['je short nearby', 'nearby: jcxz nearby', 'ret'];
+  const arithmetic = ['mov word [bx], 5', 'add bx, 7', 'cmp word [bx-4], -128',
+    'sub cx, strict word 3', 'limit equ 4'];
   writeFileSync(source, [...prefix, 'jne target', 'jz distant', ...body, 'loop start',
-    'je short nearby', 'nearby: jcxz nearby', 'ret', ''].join('\n'));
+    ...tail, 'jmp close', 'jmp near close', 'close: jmp start', ...arithmetic,
+    'add bx, limit', 'ret', ''].join('\n'));
   writeFileSync(reference, [...prefix, 'je short first', 'jmp near target', 'first:',
     'jne short second', 'jmp near distant', 'second:', ...body,
     'loop taken', 'jmp short done', 'taken: jmp near start', 'done:',
-    'je short nearby', 'nearby: jcxz nearby', 'ret', ''].join('\n'));
+    ...tail, 'jmp short close', 'jmp near close', 'close: jmp near start', ...arithmetic,
+    'add bx, strict word limit', 'ret', ''].join('\n'));
   writeFileSync(bad, 'jne short target\ntimes 256 db 0\ntarget: ret\n');
   execFileSync('nasm', ['-f', 'bin', '-o', expected, reference]);
   try {
@@ -5323,7 +5328,7 @@ async function checkAssemblerRelaxation(serial) {
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: as -O widens cascading branches, retains short forms that fit, and preserves output on failure.');
+  console.log('Passed: as -O relaxes branches, compacts constant immediates, and preserves output on failure.');
 }
 
 async function checkAssemblerAssignments(serial) {
@@ -5671,6 +5676,9 @@ async function checkAssemblerStrings(serial) {
 
 async function checkAssemblerMacros(serial) {
   const clean = readFileSync(disk);
+  const nested = count => [...Array.from({ length: count }, (_, index) =>
+    ['%macro D' + index + ' 0', index + 1 < count ? 'D' + (index + 1) : 'db 37',
+      '%endmacro']).flat(), 'D0', ''].join('\n');
   const sources = [
     ['macros.s', [
       '%include "macro.inc"', '%macro emit_header 0',
@@ -5726,6 +5734,8 @@ async function checkAssemblerMacros(serial) {
     ['macro-join.s', '%macro one 1\ndb %1 %+\n%endmacro\none 7\n'],
     ['macro-overflow.s', '%macro one 1\ndb %1,%1\n%endmacro\none "' + 'x'.repeat(60) + '"\n'],
     ['macro-gone.s', '%macro gone 0\ndb 1\n%endmacro\n%unmacro gone 0\ngone\n'],
+    ['macro-depth.s', nested(7)],
+    ['macro-deep.s', nested(8)],
   ];
   for (const [name, contents] of sources) {
     const path = join(scratch, name);
@@ -5739,12 +5749,16 @@ async function checkAssemblerMacros(serial) {
     await command('cd /spool', prompt);
     await command('as -b -o macros macros.s', 'as: wrote macros');
     for (const [name] of sources.slice(2)) {
+      if (name === 'macro-depth.s') continue;
       await command('as -b -o macros ' + name,
         name === 'macro-open.s' ? 'as: unclosed %macro' : 'invalid instruction');
       await command('echo $?', '\r\n1\r\n');
     }
     const image = await command('uuencode macros MACROS', '\r\nend\r\n');
     assert.deepEqual(decodeUu(image, 'MACROS'), readFileSync(expected));
+    await command('as -b -o depth.bin macro-depth.s', 'as: wrote depth.bin');
+    const depth = await command('uuencode depth.bin DEPTH', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(depth, 'DEPTH'), Buffer.from([37]));
   });
   writeFileSync(disk, clean);
   console.log('Passed: assembler macros match NASM with joined tokens, positional and optional arguments, local labels, and nested calls.');

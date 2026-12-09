@@ -17,6 +17,7 @@ const [, , freedos, qemu = 'qemu-system-i386', network = '0', releaseDir] = proc
 assert.ok(freedos, 'Pass the FreeDOS boot floppy image');
 assert.ok(network === '0' || network === '1', 'Network mode must be 0 or 1');
 const net = network === '1';
+const nativeServer = process.env.BSD286_TEST_NATIVE_SERVER === '1';
 const ne2kBase = process.env.NE2K_BASE || '0x300';
 const ne2kIrq = process.env.NE2K_IRQ || '9';
 const scratch = mkdtempSync(join(tmpdir(), '286bsd-dos-cf-'));
@@ -63,7 +64,8 @@ async function checkHttp() {
   assert.equal(await response.text(), '286BSD HTTP on DOS CompactFlash\r\n');
 }
 
-async function boot(stage, check, ram = '1M', driveImage = disk, alternateSerial = false) {
+async function boot(stage, check, ram = '1M', driveImage = disk, alternateSerial = false,
+  networked = net) {
   const args = [
     '-machine', 'isapc', '-cpu', '486', '-m', ram, '-no-reboot',
     '-display', 'none', '-monitor', 'none',
@@ -71,7 +73,7 @@ async function boot(stage, check, ram = '1M', driveImage = disk, alternateSerial
     '-drive', 'file=' + driveImage + ',if=ide,format=raw', '-boot', stage ? 'a' : 'c',
   ];
   if (stage) args.push('-drive', 'file=' + floppy + ',if=floppy,format=raw');
-  else if (net) args.push('-device', `ne2k_isa,netdev=lan,iobase=${ne2kBase},irq=${ne2kIrq}`, '-netdev',
+  else if (networked) args.push('-device', `ne2k_isa,netdev=lan,iobase=${ne2kBase},irq=${ne2kIrq}`, '-netdev',
     'user,id=lan,hostfwd=tcp:127.0.0.1:' + httpPort + '-:80');
   const child = spawn(qemu, args, { stdio: ['pipe', 'pipe', 'inherit'] });
   const closed = once(child, 'close');
@@ -241,7 +243,8 @@ async function setupDos() {
   if (releaseDir) {
     copyFileSync(join(releaseDir, imageName), image);
   } else {
-    run(process.execPath, ['tools/mkbuilddisk.mjs', '--cf-wide', image, loader, listing, shell]);
+    run(process.execPath, ['tools/mkbuilddisk.mjs', '--cf-wide', image, loader, listing, shell,
+      ...(net ? [] : ['build/shell-cf-split.bin'])]);
   }
 }
 
@@ -252,12 +255,14 @@ async function checkNativeKernel() {
   ]);
   run('mcopy', ['-i', fatImage, loader, '::' + loaderName]);
   run('mcopy', ['-i', fatImage, startup, image, '::']);
+  const target = nativeServer ? 'native-kernel-net' : 'native-kernel-vt';
+  const outputName = nativeServer ? '286net.com' : 'kernel.com';
   await boot(false, async (expect, commandLine) => {
     await expect('rootfs: ' + imageName + ' on DOS CF');
     await commandLine('srcmount', 'Mounted read-only /usr/src overlay');
-    const result = await commandLine('make -f /usr/src/sys/kern/Makefile.at native-kernel-vt',
-      prompt, true, 120000);
-    assert.ok(result.includes('as: wrote /spool/kernel.com'), result);
+    const result = await commandLine('make -f /usr/src/sys/kern/Makefile.at ' + target,
+      prompt, true, nativeServer ? 420000 : 120000);
+    assert.ok(result.includes('as: wrote /spool/' + outputName), result);
     await commandLine('echo $?', '\r\n0\r\n');
     await commandLine('halt', 'System halted', false);
   });
@@ -265,24 +270,40 @@ async function checkNativeKernel() {
   const rawVolume = join(scratch, 'native-volume.img');
   const native = join(scratch, 'NATIVE.COM');
   run('mcopy', ['-i', fatImage, '::' + imageName, rawVolume]);
-  run(process.execPath, ['tools/cfspool.mjs', 'get', rawVolume, 'kernel.com', native]);
+  run(process.execPath, ['tools/cfspool.mjs', 'get', rawVolume, outputName, native]);
   const size = readFileSync(native).length;
   assert.ok(size > 32767 && size <= 0xff00, 'Invalid DOS COM size: ' + size);
   textFile('AUTOEXEC.BAT', [
     '@echo off', 'CTTY COM1', 'echo LAUNCHING NATIVE KERNEL', 'C:\\NATIVE.COM /B:9600',
   ]);
   run('mcopy', ['-o', '-i', fatImage, native, startup, '::']);
+  const bootImage = nativeServer ? '286NET.IMG' : imageName;
+  if (nativeServer) {
+    const serverImage = releaseDir ? join(releaseDir, bootImage) : join(scratch, bootImage);
+    if (!releaseDir) {
+      run(process.execPath, ['tools/mkbuilddisk.mjs', '--cf-wide', serverImage,
+        'build/286BSDCF-SPLIT.COM', 'build/kernel-cf-split.lst', 'build/shell-cf-split.bin']);
+    }
+    run('mcopy', ['-i', fatImage, serverImage, '::']);
+  }
+  const mounted = 'rootfs: ' + bootImage + ' on DOS CF';
   await boot(false, async (expect, commandLine) => {
     await expect('LAUNCHING NATIVE KERNEL');
-    await expect('rootfs: ' + imageName + ' on DOS CF');
+    await expect(mounted);
     await commandLine('meminfo', 'Process arenas:');
     await commandLine('cc -o /spool/check hello.c', 'cc: wrote /spool/check');
     await commandLine('/spool/check', '\r\nHello from the 80286.\r\n');
+    if (nativeServer) {
+      await commandLine('mkdir /spool/www', prompt);
+      await commandLine('write /spool/www/index.html 286BSD HTTP on DOS CompactFlash', prompt);
+      await checkHttp();
+    }
     await commandLine('halt', 'System halted', false);
-  });
+  }, '1M', disk, false, nativeServer);
   console.log('Passed: FreeDOS launched the ' + size + '-byte guest-assembled kernel, which compiled and ran a C program.');
+  if (nativeServer) console.log('Passed: the guest-built server served its CF page through NE2000 HTTP.');
   if (process.env.BSD286_BOOT_DOSBOX) {
-    bootDos286(disk, ['LAUNCHING NATIVE KERNEL', 'rootfs: ' + imageName + ' on DOS CF']);
+    bootDos286(disk, ['LAUNCHING NATIVE KERNEL', mounted]);
     console.log('Passed: DOSBox-X boots the guest-assembled kernel with the 286 CPU selected.');
   }
 }
@@ -453,7 +474,7 @@ async function checkDosCf() {
 }
 
 try {
-  if (net) httpPort = await availablePort();
+  if (net || nativeServer) httpPort = await availablePort();
   await setupDos();
   if (process.env.BSD286_TEST_NATIVE_KERNEL === '1') await checkNativeKernel();
   else await checkDosCf();

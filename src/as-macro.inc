@@ -1,6 +1,9 @@
 ASM_MACRO_LIMIT equ 8
 %ifdef CF_AS_STORAGE
     %define ASM_MACRO_DISK_LIMIT 39
+    %define ASM_MACRO_CALL_LIMIT 7
+%else
+    %define ASM_MACRO_CALL_LIMIT ASM_SOURCE_FRAME_DEPTH
 %endif
 %define ASM_MACRO_MAX_ARGS 9
 %define ASM_MACRO_MIN ASM_PP_NAME_BYTES
@@ -206,6 +209,8 @@ asm_macro_call:
     jc .done
     mov ax, bx
     mov bx, [U(asm_macro_top)]
+    cmp bx, U(asm_macros)
+    jae asm_invalid
     mov [bx+ASM_MACRO_CALL_SOURCE], ax
     mov ax, [U(asm_lineno)]
     mov [bx+ASM_MACRO_CALL_LINE], ax
@@ -539,4 +544,4 @@ asm_macro_serial dw 0
 asm_macro_line equ shell_overlay_end-ASM_LINE_BYTES
 asm_macros_end equ asm_macro_line
 asm_macros equ asm_macros_end-ASM_MACRO_LIMIT*ASM_MACRO_BYTES
-asm_macro_calls equ asm_macros-ASM_SOURCE_FRAME_DEPTH*ASM_MACRO_CALL_BYTES
+asm_macro_calls equ asm_macros-ASM_MACRO_CALL_LIMIT*ASM_MACRO_CALL_BYTES

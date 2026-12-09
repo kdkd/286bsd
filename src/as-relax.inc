@@ -19,8 +19,14 @@ asm_disk_branch:
     je .wide
     call asm_relax_branch
     jc asm_invalid
-    jz asm_branch.emit
+    jnz .wide
+    cmp dl, 0xe9
+    jne asm_branch.emit
+    mov dl, 0xeb
+    jmp asm_branch.emit
 .wide:
+    cmp dl, 0xe9
+    je asm_branch.emit
     cmp dl, 0xe0
     jae .loop
     sub ax, 3
@@ -113,7 +119,7 @@ asm_relax_rewind:
 asm_relax_branch:
     mov bx, [U(asm_relax_at)]
     cmp bx, ASM_RELAX_BITS
-    jae asm_invalid
+    jae .untracked
     inc word [U(asm_relax_at)]
     mov cx, bx
     and cl, 7
@@ -135,6 +141,9 @@ asm_relax_branch:
 .short:
     xor cx, cx
 .done:
+    ret
+.untracked:
+    or bx, bx
     ret
 
 asm_relax_byte:

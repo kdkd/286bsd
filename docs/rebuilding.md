@@ -95,14 +95,27 @@ write the COM to `/spool/kernel.com`.
 Export it with `uuencode /spool/kernel.com NATIVE.COM`, decode it on the
 host, and copy `NATIVE.COM` to the CF card beside the matching
 `286BSD.IMG`. From DOS, run `NATIVE.COM /B:9600` to use the serial console.
-The assembler emits 286 instructions with fixed-width branch sequences.
 The assembled loader can differ from NASM's output and uses the same
-disk-loaded shell. The shell build and the raw XTIDE port still need
-the host toolchain.
+disk-loaded shell. Assembling the shell itself still requires the host
+toolchain.
+
+From the same AT workstation, build the NE2000 server kernel with
+`make -f /usr/src/sys/kern/Makefile.at native-kernel-net`.
+Export `/spool/286net.com` and run it from FreeDOS beside the matching
+`286NET.IMG`. This native build targets an NE2000 at `0x300`
+and standard ATA at `0x1f0`. The workstation image includes the server
+shell assets required for the build.
+For an XTIDE revision 1 layout at `0x300` and an NE2000 at `0x320`,
+use `native-kernel-xtide` instead. That target writes
+`/spool/xtide.com` for use with the matching XTIDE server image.
+The native XTIDE COM has been assembled in the guest. Its hardware
+boot is pending.
 
 Run `make test-native-kernel FREEDOS_IMG=build/freedos-test.img` to
 assemble the COM in QEMU, then boot FreeDOS again with the result.
 Set `BSD286_BOOT_DOSBOX=dosbox-x` to also boot it with a 286 CPU model.
+`make test-native-server FREEDOS_IMG=build/freedos-test.img` runs the
+server build and verifies that it serves HTTP over the emulated NE2000.
 
 ## Assemble using the DOS CF card
 
@@ -317,11 +330,14 @@ sequences with a near jump. Add `short` before the target to require an
 8-bit displacement.
 
 Use `as -O -b -o /spool/FILE SOURCE` on the disk-loaded AT to shrink
-conditional and CX-dependent branches. The assembler lays out the program
+conditional branches, CX-dependent branches, and unqualified direct
+jumps. The assembler lays out the program
 with short branches, then widens branches that need the extra range.
 It repeats the layout until the addresses settle and writes the result
 to CF. Explicit `short` operands still require an 8-bit displacement.
-The optimizer tracks up to 4,096 branches per program.
+The first 4,096 candidates can shrink. Later branches use the long form.
+This mode also uses sign-extended byte immediates for word arithmetic
+when the value fits and the expression contains only constants.
 
 Use `%if` and `%elif` with `$` and previously defined labels to
 check layout during assembly. For example, `%if $-table != 32`
@@ -357,7 +373,8 @@ At the minimum arity, the default becomes the next argument and counts
 toward `%0`. An omitted optional argument expands to empty text. The
 assembler supports eight definitions, including macros read from included
 source.
-Calls can nest and share the eight reader frames with includes. Use
+Calls and includes share eight reader frames. The disk-loaded AT allows
+up to seven nested macro calls. Use
 `%%label` for a label local to each invocation. Macro-local names can
 contain up to eight characters after the percent signs. Use
 `%unmacro NAME COUNT` or `%unmacro NAME MIN-MAX` to remove a definition

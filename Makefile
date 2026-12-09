@@ -47,6 +47,7 @@ CF_LISTING = build/kernel-at-cf$(CF_LISTING_SUFFIX).lst
 CF_SHELL_PROFILE = at-cf
 endif
 CF_SHELL = $(if $(filter 1,$(CF_SPLIT_SHELL)),build/shell-$(CF_SHELL_PROFILE)-split.bin)
+CF_SERVER_SOURCE = $(if $(filter 0,$(CF_NET)),$(if $(CF_SHELL),build/shell-cf-split.bin))
 comma := ,
 QEMU_DISK = $(if $(DISK),-drive file=$(DISK)$(comma)if=ide$(comma)index=2$(comma)format=raw)
 CF_LAYOUT = $(if $(filter 1,$(CF_WIDE)),--cf-wide,$(if $(filter 1,$(CF_DIRS)),--cf-dirs,--cf))
@@ -63,7 +64,7 @@ all: build/286BSD.COM build/286AT.COM build/boot-test.img
 release:
 	MAKE="$(MAKE)" QEMU="$(QEMU)" NE2K_BASE="$(NE2K_BASE)" $(NODE) tools/release.mjs
 
-.PHONY: dos-cf dos-cf-xtide rebuild-xtide-kernel test-dos-cf test-dos-reclaim-286 test-native-kernel
+.PHONY: dos-cf dos-cf-xtide rebuild-xtide-kernel test-dos-cf test-dos-reclaim-286 test-native-kernel test-native-server
 ifeq ($(CF_NET),1)
 DOS_KERNEL = build/286BSDCF-SPLIT.COM
 DOS_LISTING = build/kernel-cf-split.lst
@@ -74,16 +75,17 @@ else
 DOS_KERNEL = build/286ATVTCF-SPLIT.COM
 DOS_LISTING = build/kernel-at-vt-cf-split.lst
 DOS_SHELL = build/shell-at-cf-split.bin
+DOS_SERVER_SOURCE = build/shell-cf-split.bin
 DOS_LOADER = build/286DOS.COM
 DOS_IMAGE = build/286BSD.IMG
 endif
 
-dos-cf: $(DOS_KERNEL)
+dos-cf: $(DOS_KERNEL) $(DOS_SERVER_SOURCE)
 	$(NODE) tools/mkbuilddisk.mjs --cf-wide "$(or $(DISK),$(DOS_IMAGE))" \
-	    $(DOS_KERNEL) $(DOS_LISTING) $(DOS_SHELL)
+	    $(DOS_KERNEL) $(DOS_LISTING) $(DOS_SHELL) $(DOS_SERVER_SOURCE)
 	cp $(DOS_KERNEL) $(DOS_LOADER)
 
-test-dos-cf: $(if $(DOS_RELEASE_DIR),,$(DOS_KERNEL))
+test-dos-cf: $(if $(DOS_RELEASE_DIR),,$(DOS_KERNEL) $(DOS_SERVER_SOURCE))
 	test -n "$(FREEDOS_IMG)"
 	NE2K_BASE="$(NE2K_BASE)" NE2K_IRQ="$(NE2K_IRQ)" $(NODE) tools/dos-cf-test.mjs "$(FREEDOS_IMG)" "$(QEMU)" $(CF_NET) "$(DOS_RELEASE_DIR)"
 
@@ -92,6 +94,9 @@ test-dos-reclaim-286:
 
 test-native-kernel:
 	BSD286_TEST_NATIVE_KERNEL=1 $(MAKE) test-dos-cf CF_NET=0
+
+test-native-server: $(if $(DOS_RELEASE_DIR),,build/286BSDCF-SPLIT.COM)
+	BSD286_TEST_NATIVE_KERNEL=1 BSD286_TEST_NATIVE_SERVER=1 $(MAKE) test-dos-cf CF_NET=0
 
 dos-cf-xtide: build/xtide/286NET.COM build/shell-cf-split.bin
 	$(NODE) tools/mkbuilddisk.mjs --cf-wide "$(or $(DISK),build/xtide/286NET.IMG)" \
@@ -148,15 +153,15 @@ build/286ATCF-SPLIT.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-at-cf-
 build/286ATVTCF-SPLIT.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-at-cf-split.inc | build
 	$(NASM) -DCF_ROOT=1 -DNO_NIC=1 -DCF_VT_SWAP=1 -DCF_SPLIT_SHELL=1 '-DSHELL_INCLUDE="shell-at-cf-split.inc"' -I src/ -I build/ -f bin -l build/kernel-at-vt-cf-split.lst -o $@ $<
 
-cf-partition: $(CF_COM) $(CF_SHELL)
-	$(NODE) tools/mkbuilddisk.mjs $(CF_LAYOUT) "$(or $(DISK),build/cf-partition.img)" $(CF_COM) $(CF_LISTING) $(CF_SHELL)
+cf-partition: $(CF_COM) $(CF_SHELL) $(CF_SERVER_SOURCE)
+	$(NODE) tools/mkbuilddisk.mjs $(CF_LAYOUT) "$(or $(DISK),build/cf-partition.img)" $(CF_COM) $(CF_LISTING) $(CF_SHELL) $(CF_SERVER_SOURCE)
 
 build/cf-mbr.bin: src/boot-cf.asm src/cf-boot-defs.inc | build
 	$(NASM) -I src/ -f bin -o $@ $<
 
-cf-boot: $(CF_COM) $(CF_SHELL) build/cf-mbr.bin
+cf-boot: $(CF_COM) $(CF_SHELL) $(CF_SERVER_SOURCE) build/cf-mbr.bin
 	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
-	    $(NODE) tools/mkbuilddisk.mjs $(CF_LAYOUT) "$$scratch/partition.img" $(CF_COM) $(CF_LISTING) $(CF_SHELL) && \
+	    $(NODE) tools/mkbuilddisk.mjs $(CF_LAYOUT) "$$scratch/partition.img" $(CF_COM) $(CF_LISTING) $(CF_SHELL) $(CF_SERVER_SOURCE) && \
 	    $(NODE) tools/mkcfboot.mjs "$(or $(DISK),build/cf-boot.img)" build/cf-mbr.bin "$$scratch/partition.img"
 
 run-cf:

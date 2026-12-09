@@ -21,9 +21,9 @@ const cfPartition = args[0] === '--cf' || cfDirectories || cfWide;
 const compactTree = args[0] === '--tree-compact';
 const treeOnly = compactTree || args[0] === '--tree';
 if (companion || cfPartition || treeOnly) args.shift();
-const [output, binaryPath = 'build/286BSD.COM', listingPath = 'build/kernel.lst', shellPath] = args;
-if (!output || args.length > 4 || (shellPath && !cfPartition)) {
-  throw new Error('Usage: node tools/mkbuilddisk.mjs [--cf | --cf-dirs | --cf-wide | --companion | --tree | --tree-compact] NEW-IMAGE [COM LISTING [CF-SHELL]]');
+const [output, binaryPath = 'build/286BSD.COM', listingPath = 'build/kernel.lst', shellPath, serverShellPath] = args;
+if (!output || args.length > 5 || (shellPath && !cfPartition)) {
+  throw new Error('Usage: node tools/mkbuilddisk.mjs [--cf | --cf-dirs | --cf-wide | --companion | --tree | --tree-compact] NEW-IMAGE [COM LISTING [CF-SHELL [CF-SERVER-SHELL]]]');
 }
 if (treeOnly) {
   const fd = openSync(output, 'wx');
@@ -234,6 +234,16 @@ if (companion) {
     throw new Error('CF root data overlaps the bootstrap records');
   }
   const shell = shellPath ? readShellTemplate(shellPath) : null;
+  const shellIncludes = [];
+  if (shell?.atSource) shellIncludes.push(['shell-at-cf-split.inc', shell.atSource]);
+  if (serverShellPath) {
+    const image = readFileSync(serverShellPath);
+    const info = shellBinary(image);
+    if (!shell?.atSource || !info.values.has('shell_editor_extra_lba')) {
+      throw new Error('Server source requires matching workstation and server shell templates');
+    }
+    shellIncludes.push(['shell-cf-split.inc', Buffer.from(shellSource(image, info))]);
+  }
   let partitionSectors = sourceVolumeSectors;
   if (cfWide) partitionSectors = shell ? maxVolumeSectors : wideVolumeSectors;
   execFileSync(process.execPath, [new URL('mkswap.mjs', import.meta.url).pathname, output]);
@@ -287,7 +297,7 @@ if (companion) {
       extraLimit: sourceExtraLimit,
       embeddedShell: Boolean(root && !shell),
       kernelEnd,
-      atShellSource: shell?.atSource,
+      shellIncludes,
       mainLimit: sourceEnd,
       tailLimit: partitionSectors,
     });
@@ -327,7 +337,7 @@ function readShellTemplate(path) {
 
 function writeSourceTree(fd, {
   forDos = false, compact = false, afterRoot = rootSourceLba, extraStart = sourceExtraLba,
-  extraLimit = sourceLba, embeddedShell = false, kernelEnd, atShellSource,
+  extraLimit = sourceLba, embeddedShell = false, kernelEnd, shellIncludes = [],
   mainLimit = spoolLba, tailLimit = volumeSectors,
 } = {}) {
   const records = [];
@@ -386,9 +396,9 @@ function writeSourceTree(fd, {
     file('README.md', '/usr/src/README.md');
     tree('docs', '/usr/src/docs');
     tree('src', '/usr/src/sys/kern');
-    if (atShellSource) {
+    for (const [name, content] of shellIncludes) {
       records.push({
-        path: '/usr/src/sys/kern/shell-at-cf-split.inc', kind: 10, content: atShellSource,
+        path: '/usr/src/sys/kern/' + name, kind: 10, content,
       });
     }
     if (cfWide) {

@@ -1,4 +1,4 @@
-%define BSD_RELEASE "5.39"
+%define BSD_RELEASE "5.40"
 %define BSD_MACHINE "i286"
 
 %define SYS_WRITE  0
@@ -51,7 +51,7 @@
     %define CF_CC_LIBRARY_BYTES 1024
     %ifdef CF_AS_STORAGE
         %define CF_AS_STORAGE_ADDR 60800
-        %define CF_AS_STORAGE_BYTES 1280
+        %define CF_AS_STORAGE_BYTES 1300
         %define CF_AS_STORAGE_OVERLAY 10
         %define ASM_RELAX_PLAN 1
     %endif
@@ -405,6 +405,7 @@
 %define DISKCTL_FAT_FREE 9
 %define SYS_DNS 52
 %define DNS_NAME_BYTES 64
+%define DNS_WIRE_NAME_MAX 255
 %define FTP_LINE 120
 %define DNS_PORT 53000
 %assign DNS_WIRE (DNS_PORT >> 8) | ((DNS_PORT & 255) << 8)

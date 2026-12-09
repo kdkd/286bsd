@@ -1,5 +1,4 @@
 %define DNS_ALIAS_MAX 4
-%define DNS_WIRE_NAME_MAX 255
 
 ; The question already matched the active lookup. Walk answer records by
 ; owner name, restarting the scan for a CNAME so record order is irrelevant.
@@ -13,15 +12,11 @@ dns_answer_scan:
     mov cx, [dns_length]
     mov [dns_target_len], cx
     push es
-    push ds
-    pop es
-    push ds
     push ss
-    pop ds
+    pop es
     mov si, DNS_NAME_OFFSET
-    mov di, dns_target
-    rep movsb
-    pop ds
+    mov di, DNS_TARGET_OFFSET
+    ss rep movsb
     pop es
 .rescan:
     mov ax, [dns_answer_count]
@@ -55,11 +50,11 @@ dns_answer_scan:
     jne .next
     push si
     push es
-    push ds
+    push ss
     pop es
-    mov si, dns_name_work
-    mov di, dns_target
-    repe cmpsb
+    mov si, DNS_DECODED_OFFSET
+    mov di, DNS_TARGET_OFFSET
+    ss repe cmpsb
     pop es
     pop si
     jne .next
@@ -100,11 +95,11 @@ dns_answer_scan:
     ja .empty
     mov [dns_target_len], cx
     push es
-    push ds
+    push ss
     pop es
-    mov si, dns_name_work
-    mov di, dns_target
-    rep movsb
+    mov si, DNS_DECODED_OFFSET
+    mov di, DNS_TARGET_OFFSET
+    ss rep movsb
     pop es
     jmp .rescan
 .no_address:
@@ -119,9 +114,9 @@ dns_answer_scan:
     push es
     push ss
     pop es
-    mov si, dns_target
+    mov si, DNS_TARGET_OFFSET
     mov di, DNS_NAME_OFFSET
-    rep movsb
+    ss rep movsb
     pop es
     inc word [dns_id]
     mov word [dns_retry_at], 0
@@ -133,7 +128,7 @@ dns_answer_scan:
 ; Decode a wire name starting at SI, bounded by BX. Output a lowercase
 ; wire name and the end of the original encoding, before any pointer hop.
 dns_unpack_name:
-    mov di, dns_name_work
+    mov di, DNS_DECODED_OFFSET
     mov word [dns_encoded_end], 0
     mov byte [dns_pointer_budget], 16
 .label:
@@ -154,9 +149,9 @@ dns_unpack_name:
     mov dx, di
     add dx, cx
     jc .bad
-    cmp dx, dns_name_work+DNS_WIRE_NAME_MAX-2
+    cmp dx, DNS_DECODED_OFFSET+DNS_WIRE_NAME_MAX-2
     ja .bad
-    mov [di], al
+    mov [ss:di], al
     inc di
 .letter:
     lodsb
@@ -166,7 +161,7 @@ dns_unpack_name:
     ja .store
     or al, 0x20
 .store:
-    mov [di], al
+    mov [ss:di], al
     inc di
     loop .letter
     jmp .label
@@ -195,8 +190,8 @@ dns_unpack_name:
     mov si, ax
     jmp .label
 .finish:
-    mov [di], al
-    lea ax, [di+1-dns_name_work]
+    mov [ss:di], al
+    lea ax, [di+1-DNS_DECODED_OFFSET]
     mov [dns_decoded_len], ax
     cmp word [dns_encoded_end], 0
     je .done
@@ -222,6 +217,4 @@ dns_rdlen resw 1
 dns_encoded_end resw 1
 dns_decoded_len resw 1
 dns_target_len resw 1
-dns_name_work resb DNS_WIRE_NAME_MAX
-dns_target resb DNS_NAME_BYTES
 %endmacro

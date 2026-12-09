@@ -10,6 +10,7 @@ asm_raw_symbols equ asm_program_output+512
 %ifdef CF_AS_STORAGE
 asm_disk_symbols db 0
 asm_relax_phase db 0
+asm_explicit_near db 0
 %endif
 %if asm_native_symbols+ASM_NATIVE_SYMBOL_SPACE > asm_source_buffer
     %error Native assembler symbols overlap its source buffer
@@ -881,6 +882,12 @@ asm_native_pair:
     jb asm_invalid
     jmp .opcode
 .word_immediate:
+%ifdef CF_AS_STORAGE
+    cmp bp, 0x40
+    jae .check_size
+    call asm_compact_immediate
+.check_size:
+%endif
     cmp byte [U(asm_immediate_size)], 1
     jne .opcode
     cmp bp, 0x40
@@ -993,6 +1000,12 @@ asm_native_sized_left:
     jmp .emit
 .word:
     inc dh
+%ifdef CF_AS_STORAGE
+    cmp dh, 0x81
+    jne .check_size
+    call asm_compact_immediate
+.check_size:
+%endif
     cmp byte [U(asm_immediate_size)], 1
     jne .emit
     cmp dh, 0x81
@@ -1189,6 +1202,21 @@ asm_signed_byte:
     jl asm_invalid
     clc
     ret
+
+%ifdef CF_AS_STORAGE
+asm_compact_immediate:
+    cmp byte [U(asm_relax_phase)], 0
+    je .done
+    cmp byte [U(asm_immediate_size)], 0
+    jne .done
+    cmp word [U(asm_operand_kinds)], 0
+    jne .done
+    call asm_signed_byte
+    jc .done
+    inc byte [U(asm_immediate_size)]
+.done:
+    ret
+%endif
 
 asm_immediate_qualifier:
     mov byte [U(asm_immediate_size)], 0
@@ -1541,6 +1569,9 @@ asm_native_jmp:
     mov dl, 0xeb
     jmp asm_native_branch
 .long:
+%ifdef CF_AS_STORAGE
+    mov byte [U(asm_explicit_near)], 0
+%endif
     mov bp, 0x20ff             ; FF /4, near indirect jump.
     jmp asm_native_transfer
 asm_native_call:
@@ -1555,6 +1586,11 @@ asm_native_transfer:
 .near:
     mov bx, U(native_near)
     call asm_prefix
+%ifdef CF_AS_STORAGE
+    jc .unqualified
+    mov byte [U(asm_explicit_near)], 1
+.unqualified:
+%endif
     call skip_spaces
     mov bx, U(native_word_size)
     call asm_prefix
@@ -1613,6 +1649,12 @@ asm_native_transfer:
     test bp, 0x2000
     jz asm_native_branch
     inc dl
+%ifdef CF_AS_STORAGE
+    cmp byte [U(asm_relax_phase)], 0
+    je asm_native_branch
+    cmp byte [U(asm_explicit_near)], 0
+    je asm_disk_branch
+%endif
     jmp asm_native_branch
 
 ; The main table gives opcodes 70h through 7Fh in order. Four common
