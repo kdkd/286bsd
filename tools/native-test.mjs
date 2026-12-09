@@ -181,16 +181,39 @@ export async function checkPointerHelpers(command) {
   await command('cc ' + source, 'bytes of 80286 code');
   await command('./a.out', prompt);
   await command('echo $?', '\r\n80\r\n');
+  const offsets = [
+    'int offset(int n){return n+1;}',
+    'int at(int *p,int n){return *(p+n);}',
+    'char *skip(char *p,int n){return (p+n);}',
+    'int main(void){',
+    'int words[4]={2,4,8,16}; int *p=words+1; int *q=p+offset(1);',
+    'char *s="abcd"; char *t=skip(s,2);',
+    'if (*q!=16 || at(p+1,1)!=16 || *(q-2)!=4) return 1;',
+    'if (*(s+2*1)!=99 || *((t-1))!=98 || *(t-2)!=97) return 2;',
+    'if (*p+1!=5 || *t-1!=98) return 3;',
+    'q=(p+2)-offset(0); if (*q!=8) return 4;',
+    '*(q-1)=71; if(words[1]!=71 || *(q-1)!=71) return 5;',
+    't=s+1+offset(1); if (*t!=100) return 6;',
+    'return 81;}',
+  ];
+  for (const [index, line] of offsets.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out', prompt);
+  await command('echo $?', '\r\n81\r\n');
   for (const invalid of [
     'int f(int *); int f(char *p){return p[0];} int main(void){return 0;}',
     'int *f(char *); char *f(char *p){return p;} int main(void){return 0;}',
     'int main(void){int a[2]; int *p=a; return p+1;}',
+    'int main(void){int a[2]; int *p=a; p=p+; return *p;}',
   ]) {
     await command(`write ${source} ${invalid}`, prompt);
     await command('cc ' + source, 'cc: unsupported syntax');
     await command('echo $?', '\r\n1\r\n');
   }
   console.log('Passed: int pointer locals, parameters and return values scale indices and increments and preserve full words.');
+  console.log('Passed: pointer offsets scale byte and word elements and preserve grouped dereference precedence.');
   const args = [
     'int add4(int a,int b,int c,int d){a++; return a+b*2+c*3+d*4;}',
     'int via(int a,int b,int c){return add4(c,b,a,a);}',

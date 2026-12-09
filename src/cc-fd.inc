@@ -824,7 +824,60 @@ cc_fd_pointer_arg:
 cc_pointer_value:
     call cc_pointer_has_choice
     jc cc_pointer_choice
+    call cc_pointer_term
+    jc .done
+; A pointer term returns its element width in ZF. Preserve it through the
+; integer operand so each offset uses the original pointer's element size.
+.offset:
+    pushf
+    call skip_spaces
+    mov al, [si]
+    cmp al, '+'
+    je .operator
+    cmp al, '-'
+    jne .finish
+.operator:
+    push ax
+    call cc_room
+    jc .bad_offset
+    mov al, 0x56               ; push si
+    stosb
+    inc si
+    call cc_term
+    jc .bad_offset
+    call cc_room
+    jc .bad_offset
+    pop bx
+    pop dx
+    test dl, 0x40
+    jnz .byte
+    mov ax, 0xe0d1             ; shl ax, 1
+    stosw
+.byte:
+    mov al, 0x5e               ; pop si
+    stosb
+    mov ax, 0xc601             ; add si, ax
+    cmp bl, '+'
+    je .emit
+    mov ax, 0xc629             ; sub si, ax
+.emit:
+    stosw
+    push dx
+    popf
+    jmp .offset
+.finish:
+    popf
+.done:
+    ret
+.bad_offset:
+    add sp, 4
+    stc
+    ret
+
 cc_pointer_term:
+    call skip_spaces
+    cmp byte [si], '('
+    je cc_pointer_parenthesized
 %endif
     push si
     call cc_string_arg
@@ -964,6 +1017,25 @@ cc_pointer_term:
 .bad:
     stc
     ret
+
+%ifdef CF_COMMAND_OVERLAYS
+cc_pointer_parenthesized:
+    inc si
+    call cc_pointer_value
+    jc .done
+    pushf
+    mov bx, U(token_rparen)
+    call cc_token
+    pop ax
+    jc .bad
+    push ax
+    popf
+.done:
+    ret
+.bad:
+    stc
+    ret
+%endif
 
 cc_fd_object_name:
     call cc_identifier
