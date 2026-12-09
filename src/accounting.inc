@@ -216,7 +216,7 @@ proc_w:
     mov si, di
     cmp byte [ss:si], 0
     jne .command
-    mov si, w_shell
+    mov si, w_idle
     call tty_puts
     jmp .command_end
 .command:
@@ -631,7 +631,11 @@ top_cpu_time:
 %endif
 
 w_header db "USER",9,"TTY",9,"LOGIN(s)",9,"IDLE(s)",9,"WHAT",13,10,0
-w_shell db "/bin/sh",0
+%ifdef CF_COMMAND_OVERLAYS
+w_idle db "idle",0
+%else
+w_idle db "/bin/sh",0
+%endif
 up_prefix db "up ",0
 up_suffix db " seconds, ",0
 %ifdef CF_COMMAND_OVERLAYS

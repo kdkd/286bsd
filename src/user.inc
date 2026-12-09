@@ -104,6 +104,10 @@ user_restart:
     call selftest_boot
 %endif
 prompt:
+%ifdef CF_COMMAND_OVERLAYS
+    mov dx, U(empty_string)
+    sys SYS_ACTIVITY
+%endif
     say prompt_text
 %ifdef SHELL_FULL
     mov byte [U(completion_enabled)], 1

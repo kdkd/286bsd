@@ -26,7 +26,7 @@ const rom = process.argv[3] === '--rom';
 const bufferedRootLimit = 2048;
 const diskBankBytes = 65536;
 const systemPathLimit = 63;
-const diskOnlyFiles = new Set(['/usr/include/sys/stat.h']);
+const diskOnlyFiles = new Set(['/etc/rc.conf', '/usr/include/sys/stat.h']);
 const inetDirectory = '/usr/include/netinet';
 const splitOnlyDirectories = new Set(['/usr/share/man/man2', '/usr/share/man/man3',
   '/usr/share/man/man6', '/usr/share/man/man8', '/usr/share/dict',

@@ -2296,8 +2296,10 @@ async function runTests() {
   }
   await command('users', 'root guest games operator');
   await command('w', 'WHAT');
-  await command('w -h', 'operator\tttyp2');
+  const sessions = await command('w -h', 'operator\tttyp2');
   if (splitShell) {
+    assert.match(sessions, /\r\noperator\tttyp2\t\d+\t\d+\tidle\r\n/);
+    assert.match(sessions, /\r\nguest\tttyp0\t\d+\t\d+\tw -h\r\n/);
     const byOperator = await command('w -h operator', 'operator\tttyp2');
     assert.doesNotMatch(byOperator, /WHAT|\r\nup |(?:root|guest|games)\ttty/);
     const byRoot = await command('w -h root', 'root\tttyv0');
@@ -2392,7 +2394,9 @@ async function runTests() {
     assert.ok(counter(stats, 'IPv4 packets for ICMP') > previousIcmp);
     console.log('Passed: netstat reports interface and protocol counters that advance with live server traffic.');
   }
-  await command('dmesg', 'atkbdc0: AT keyboard controller');
+  const bootLog = await command('dmesg', 'atkbdc0: AT keyboard controller');
+  if (splitShell) assert.match(bootLog,
+    /\r\nnpx0: (?:80287-compatible math coprocessor \(BIOS\)|no math coprocessor reported by BIOS)\r\n/);
   await command('logger an operator was here', 'at286% ', operator);
   await command('cat /var/log/messages', 'operator: an operator was here');
   const lastLog = await command('tail -n 1 /var/log/messages', 'operator: an operator was here');

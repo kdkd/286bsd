@@ -3,11 +3,14 @@
 ## Console, server, and workstation polish
 
 1. Expand `dmesg` with serial, IDE or XTIDE, and other hardware detected
-   at boot. Identify hardware for which a driver is still pending.
+   at boot. Identify hardware for which a driver is still pending. The
+   CF build now reports whether the BIOS found an x87 coprocessor.
 2. Make `w` show when a session is idle at the shell prompt. Show the
-   current foreground command while it is running.
+   current foreground command while it is running. Implemented in
+   the split-shell CF build.
 3. Mirror the system console on VGA and the serial terminal, with input
-   accepted from both the keyboard and the serial port.
+   accepted from both the keyboard and the serial port. The boot console
+   already supports both. Verify mixed input on the physical AT.
 4. Add a CGI-style interface to the HTTP server and an example that
    reports detected hardware and available and used resources.
 5. Bring `df` headings and columns closer to modern BSD output and show
@@ -16,13 +19,15 @@
    that can set the system clock from an NTP pool server.
 7. Clarify the `ne0` settings in `rc.conf`. Explain when DHCP supplies
    the active address and when the configured static address applies.
+   Documented in the CF image.
 8. Align the columns in `ls -l` so filenames start at a consistent
    position across the listing.
 9. Make a bare `export` list the exported environment variables.
 10. Make `help` list useful commands as promised by the login message.
 11. Add timed demos of tasks that are trivial on a modern machine.
     Investigate enough of OpenSSL to run `openssl speed` and an SSH
-    client as a novelty and performance demonstration.
+    client as a novelty and performance demonstration. Try an 80287
+    arithmetic demo with a software fallback.
 12. Extend the familiar CLI tools. Investigate nano or Pico, JOE,
     rsync, and BSD `fetch`, Wget, or curl.
 13. Show a compact Fastfetch-style summary at login, with the host,

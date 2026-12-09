@@ -270,6 +270,10 @@ start:
 
     int 0x12
     mov [cs:boot_kib], ax
+%ifdef CF_COMMAND_OVERLAYS
+    int 0x11                   ; Bit 1 in the BIOS equipment word reports an x87.
+    mov [cs:boot_equipment], al
+%endif
     mov ax, 3
     int 0x10
     push cs
@@ -736,6 +740,14 @@ protected:
 %endif
 .serial_log:
     call boot_log
+%ifdef CF_COMMAND_OVERLAYS
+    mov si, no_npx_msg
+    test byte [boot_equipment], 2
+    jz .npx_log
+    mov si, npx_msg
+.npx_log:
+    call boot_log
+%endif
     call boot_memory
     call memory_boot
     mov si, probe_msg
@@ -1393,6 +1405,11 @@ probe_msg db "isa0: ISA bus",13,10
 keyboard_msg db "atkbdc0: AT keyboard controller at 0x60 and 0x64",13,10,0
 no_keyboard_msg db "atkbdc0: no response at 0x64",13,10,0
 boot_kib dw 0
+%ifdef CF_COMMAND_OVERLAYS
+boot_equipment db 0
+npx_msg db "npx0: 80287-compatible math coprocessor (BIOS)",13,10,0
+no_npx_msg db "npx0: no math coprocessor reported by BIOS",13,10,0
+%endif
 boot_extended dw 0
 boot_high dw 0
 %ifdef CF_COMMAND_OVERLAYS
