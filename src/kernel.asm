@@ -1595,6 +1595,15 @@ TEMPLATE_BYTES equ template_end-entry
 %endif
 shell_payload
 
+%ifdef REBUILT_SHELL
+; The disk packer uses these offsets to read the kernel's actual layout.
+    db "286BSD-CF-LINK1",0
+    dw shell_image_bytes, shell_image_checksum
+    dw shell_overlay_table-$$, shell_overlay_count
+    dw swap_signature-$$, swap_signature_end-swap_signature
+    dw cf_root_signature-$$, cf_root_signature_end-cf_root_signature
+%endif
+
 bss_start:
 IMAGE_BYTES equ bss_start-entry
 absolute bss_start

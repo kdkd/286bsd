@@ -6,7 +6,7 @@ import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, r
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
-import { bootLba, bootMagic, bootMax, checksumWords, extentSectors, generationOffset, groupCount, groupSectors, logLbaA, logLbaB, logPayloadBytes,
+import { bootLba, bootMax, checksumWords, extentSectors, generationOffset, groupCount, groupSectors, logLbaA, logLbaB, logPayloadBytes,
   moveChecksumOffset, moveLba, moveMagic, rootLba, rootSourceLba, sectorBytes, shellBinary, shellEnd, shellLba, spoolLba,
   maxFileBytes, volumeSectors, wideGroupCount, wideVolumeSectors } from './cf-layout.mjs';
 import { decodeUu } from './uu.mjs';
@@ -5425,21 +5425,11 @@ async function checkNativeShell(serial) {
       assert.deepEqual(rebuilt, bytes, file);
       const start = (image.readUInt32LE(454) + lba) * sectorBytes;
       assert.deepEqual(image.subarray(start, start + bytes.length), bytes, file);
-      rebuilt.copy(image, start);
     }
-    const linkedKernel = join(scratch, 'linked-kernel.com');
-    execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'linked-kernel.com', linkedKernel]);
-    const kernelBytes = readFileSync(linkedKernel);
-    const count = Math.ceil(kernelBytes.length / sectorBytes);
-    assert.ok(count > 0 && count <= bootMax);
-    const header = (image.readUInt32LE(454) + bootLba) * sectorBytes;
-    assert.deepEqual(image.subarray(header, header + bootMagic.length), bootMagic);
-    const boot = image.subarray(header + sectorBytes, header + (1 + count) * sectorBytes);
-    boot.fill(0);
-    kernelBytes.copy(boot);
-    image.writeUInt16LE(count, header + 16);
-    image.writeUInt16LE(checksumWords(boot), header + 18);
-    writeFileSync(disk, image);
+    const packed = join(scratch, 'rebuilt.img');
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'pack', disk, packed]);
+    assert.deepEqual(readFileSync(disk), image);
+    writeFileSync(disk, readFileSync(packed));
     const input = join(scratch, 'native-cc-input');
     writeFileSync(input, 'a\tb\n');
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'native-cc-input', input]);

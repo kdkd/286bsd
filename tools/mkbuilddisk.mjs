@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import {
   bootLba, bootMagic, bootMax, checksumOffset, checksumWords, generationOffset,
   groupCount, groupSectors, rootLba, rootSourceLba, sectorBytes, spoolDirectoryMagic, spoolLba,
-  shellBinary, shellEnd, shellLba, shellMagic, spoolMagic, spoolWideMagic, volumeSectors, sourceVolumeSectors,
+  shellBinary, shellEnd, shellLayoutMagic, shellLayoutOffset, shellLba, shellMagic, sourceLba,
+  spoolMagic, spoolWideMagic, volumeSectors, sourceVolumeSectors,
   wideGroupCount, wideVolumeSectors, maxVolumeSectors, terminalCount, volumeMagic,
   vtSwapGeometryOffset, vtSwapLba, vtSwapMagic,
 } from './cf-layout.mjs';
@@ -13,7 +14,6 @@ import { shellSource } from './mkshell.mjs';
 const args = process.argv.slice(2);
 const bootstrapLba = 1024;
 const sourceExtraLba = 1152;
-const sourceLba = 1536;
 const companion = args[0] === '--companion';
 const cfDirectories = args[0] === '--cf-dirs';
 const cfWide = args[0] === '--cf-wide';
@@ -334,6 +334,13 @@ function readShellTemplate(path) {
     template.writeUInt16LE(overlay.count, 20 + 2 * index);
   }
   const atSource = values.has('shell_as_storage_overlay_disk') ? Buffer.from(shellSource(image, info)) : null;
+  if (atSource) {
+    shellLayoutMagic.copy(template, shellLayoutOffset);
+    const layout = shellLayoutOffset + shellLayoutMagic.length;
+    for (const [index, overlay] of overlays.entries()) {
+      template.writeUInt16LE(overlay.lba, layout + 2 * index);
+    }
+  }
   const overlayImports = shellImportFiles(imports, [
     'make', 'as-storage', 'assembler', 'resident', 'compiler', 'cc-library', 'files', 'editor', 'filters',
     'admin', 'admin-net', 'language', 'pager', 'resident-layout',

@@ -28,6 +28,7 @@ const loaderName = net ? '286NET.COM' : '286DOS.COM';
 const image = join(scratch, imageName);
 const loader = releaseDir ? join(releaseDir, loaderName) :
   net ? 'build/286BSDCF-SPLIT.COM' : 'build/286ATVTCF-SPLIT.COM';
+const bootstrapKernel = process.env.BSD286_DOS_BOOTSTRAP_KERNEL || loader;
 const listing = net ? 'build/kernel-cf-split.lst' : 'build/kernel-at-vt-cf-split.lst';
 const shell = net ? 'build/shell-cf-split.bin' : 'build/shell-at-cf-split.bin';
 const partitionStart = 63;
@@ -420,10 +421,10 @@ async function checkDosCf() {
     const raw = await commandLine('uuencode /spool/demo/cfraw CFRAW', '\r\nend\r\n');
     assert.deepEqual(decodeUu(raw, 'CFRAW'), Buffer.from([0xb8, 173, 0, 0xc3, 0, 1, 0, 3]));
     await commandLine('cd /root', prompt);
-    const loaderChecksum = execFileSync('cksum', [loader], { encoding: 'utf8' })
+    const bootstrapChecksum = execFileSync('cksum', [bootstrapKernel], { encoding: 'utf8' })
       .trim().split(/\s+/, 2).join(' ');
     await commandLine('make bootstrap', 'Assembled /usr/obj/FULL286.COM');
-    await commandLine('cksum /usr/obj/FULL286.COM', '\r\n' + loaderChecksum + ' /usr/obj/FULL286.COM\r\n');
+    await commandLine('cksum /usr/obj/FULL286.COM', '\r\n' + bootstrapChecksum + ' /usr/obj/FULL286.COM\r\n');
     if (net) {
       await commandLine('mkdir /spool/www', prompt);
       await commandLine('write /spool/www/index.html 286BSD HTTP on DOS CompactFlash', prompt);

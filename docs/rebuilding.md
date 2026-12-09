@@ -140,7 +140,35 @@ the checksums and assemble `/spool/linked-kernel.com` in the guest.
 Use `native-linked-kernel-vt` for the DOS workstation profile with
 console swap. The kernel retains the source image's layout.
 The resident shell must keep its recorded size, and each overlay must
-fit its allotted sectors. CF image packaging still runs on the host.
+fit its allotted sectors.
+
+Halt the guest before packaging the result on the host. Use the
+workstation image that contains the build outputs in its spool.
+
+```sh
+node tools/cfspool.mjs pack build/cf-boot.img build/rebuilt.img
+make run-cf DISK=build/rebuilt.img
+```
+
+The packer writes a new image after checking the kernel's expected shell
+layout and checksums. Start with a wide workstation image if the linked
+kernel needs to grow. Some smaller images use the spare boot sectors for
+source files.
+
+For the DOS workstation profile, package the raw `286BSD.IMG` file
+and extract the matching loader.
+
+```sh
+mkdir -p build/rebuilt-dos
+node tools/cfspool.mjs pack build/286BSD.IMG build/rebuilt-dos/286BSD.IMG
+node tools/cfspool.mjs get build/286BSD.IMG linked-kernel.com build/rebuilt-dos/286DOS.COM
+```
+
+`make bootstrap` continues to assemble the seed kernel from the
+lowered records on the source volume. Use `native-linked-kernel` or its
+DOS variant to rebuild the kernel with the new shell. To run
+`make test-dos-cf` on a repacked pair, set `BSD286_DOS_BOOTSTRAP_KERNEL`
+to the original seed loader and `DOS_RELEASE_DIR` to the repacked files.
 
 The `native-resident` target assembles the resident shell from the same
 sources as the host build and writes `/spool/shell.bin`. The workstation

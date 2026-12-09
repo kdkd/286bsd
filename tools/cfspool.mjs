@@ -1,6 +1,8 @@
 import {
-  closeSync, fstatSync, fsyncSync, openSync, readSync, writeFileSync, writeSync,
+  closeSync, fstatSync, fsyncSync, openSync, writeFileSync,
 } from 'node:fs';
+import { readBytes, writeBytes } from './cf-image-io.mjs';
+import { packRebuild } from './cf-repack.mjs';
 import {
   checksumOffset, checksumWords, directoryFlag, generationOffset, groupCount, groupFiles,
   extentSectors, groupSectors, idOffset, minSpoolSectors, lengthOffset, maxFileBytes, mtimeOffset, recordBytes,
@@ -11,24 +13,6 @@ import {
 } from './cf-layout.mjs';
 
 const spoolFormats = [spoolMagic, spoolDirectoryMagic, spoolWideMagic];
-
-function readBytes(fd, position, length) {
-  const bytes = Buffer.alloc(length);
-  for (let offset = 0; offset < length;) {
-    const count = readSync(fd, bytes, offset, length - offset, position + offset);
-    if (!count) throw new Error('Unexpected end of file');
-    offset += count;
-  }
-  return bytes;
-}
-
-function writeBytes(fd, bytes, position) {
-  for (let offset = 0; offset < bytes.length;) {
-    const count = writeSync(fd, bytes, offset, bytes.length - offset, position + offset);
-    if (!count) throw new Error('Could not finish writing the image');
-    offset += count;
-  }
-}
 
 function findVolume(fd, sectors) {
   const first = readBytes(fd, 0, sectorBytes);
@@ -146,6 +130,11 @@ function findChild(entries, parent, name) {
   return matches[0];
 }
 
+function readFileEntry(fd, entry, path) {
+  if (!entry || entry.directory) throw new Error(`Expected a file named ${path}`);
+  return readBytes(fd, entry.data, entry.length);
+}
+
 function importFile(fd, local, name, entry, parent) {
   const source = openSync(local, 'r');
   let bytes;
@@ -194,11 +183,12 @@ function main(args) {
   const [command, path, guestPath, local] = args;
   const list = command === 'ls';
   const put = command === 'put';
-  if (!(list || put || command === 'get') || args.length !== (list ? 2 : 4)) {
-    throw new Error('Usage: node tools/cfspool.mjs ls IMAGE | get IMAGE PATH NEW-FILE | put IMAGE PATH FILE');
+  const pack = command === 'pack';
+  if (!(list || put || pack || command === 'get') || args.length !== (list ? 2 : pack ? 3 : 4)) {
+    throw new Error('Usage: node tools/cfspool.mjs ls IMAGE | get IMAGE PATH NEW-FILE | put IMAGE PATH FILE | pack IMAGE NEW-IMAGE');
   }
-  const parts = list ? [] : guestPath.split('/');
-  if (!list && (guestPath.length > 56 || parts.some((part) =>
+  const parts = list || pack ? [] : guestPath.split('/');
+  if (!list && !pack && (guestPath.length > 56 || parts.some((part) =>
     !part || /[^\x20-\x7e]/.test(part) || part === '.' || part === '..'))) {
     throw new Error('Use a relative spool path of up to 56 ASCII bytes');
   }
@@ -211,6 +201,12 @@ function main(args) {
     const volume = findVolume(fd, stat.size / sectorBytes);
     if (volume.length < minSpoolSectors) throw new Error('This volume has no spool directory');
     const { entries, directories } = readDirectory(fd, volume);
+    const root = { slot: 0, id: 0 };
+    if (pack) {
+      packRebuild(fd, stat.size, volume, guestPath,
+        name => readFileEntry(fd, findChild(entries, root, name), name));
+      return;
+    }
     if (list) {
       for (const entry of entries) {
         if (!entry.name) continue;
@@ -221,7 +217,7 @@ function main(args) {
     }
     if (!directories && parts.length > 1) throw new Error('This image uses a flat spool directory');
     const name = parts.pop();
-    let parent = { slot: 0, id: 0 };
+    let parent = root;
     for (const directory of parts) {
       parent = findChild(entries, parent, directory);
       if (!parent?.directory) throw new Error(`Spool directory missing: ${directory}`);
@@ -233,8 +229,7 @@ function main(args) {
       if (!entry) throw new Error('The spool directory is full');
       importFile(fd, local, name, entry, parent);
     } else {
-      if (!match || match.directory) throw new Error(`Expected a file named ${guestPath}`);
-      writeFileSync(local, readBytes(fd, match.data, match.length), { flag: 'wx' });
+      writeFileSync(local, readFileEntry(fd, match, guestPath), { flag: 'wx' });
     }
   } finally {
     closeSync(fd);
