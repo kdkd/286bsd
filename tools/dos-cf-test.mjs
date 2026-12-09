@@ -27,6 +27,7 @@ const nativeServerShell = process.env.BSD286_TEST_NATIVE_SERVER_SHELL === '1';
 const relocateResident = process.env.BSD286_TEST_RESIDENT_RELOCATION === '1';
 const nativeNetStore = nativeNetAdmin || process.env.BSD286_TEST_NATIVE_NET_STORE === '1';
 const spoolPack = process.env.BSD286_TEST_SPOOLPACK === '1';
+const trace = process.env.BSD286_DOS_TRACE === '1';
 const ne2kBase = process.env.NE2K_BASE || '0x300';
 const ne2kIrq = process.env.NE2K_IRQ || '9';
 const scratch = mkdtempSync(join(tmpdir(), '286bsd-dos-cf-'));
@@ -92,7 +93,10 @@ async function boot(stage, check, ram = '1M', driveImage = disk, alternateSerial
   const closed = once(child, 'close');
   let output = '';
   child.stdout.setEncoding('latin1');
-  child.stdout.on('data', (chunk) => { output += chunk; });
+  child.stdout.on('data', (chunk) => {
+    output += chunk;
+    if (trace) process.stdout.write(chunk);
+  });
   async function expect(fragment, waitForPrompt = true, timeout = 12000) {
     const deadline = Date.now() + timeout;
     while (Date.now() < deadline && child.exitCode === null) {
@@ -886,13 +890,17 @@ async function checkDosCf() {
   console.log('Passed: a cyclic DOS image chain is rejected without a write.');
 }
 
+let passed = false;
 try {
+  if (trace) console.log('FreeDOS test files in ' + scratch);
   if (net || nativeServer || nativeServerShell) httpPort = await availablePort();
   await setupDos();
   if (nativeServerShell) await checkNativeServerShell();
   else if (spoolPack || process.env.BSD286_TEST_SPOOLGET === '1') await checkSpoolExport();
   else if (process.env.BSD286_TEST_NATIVE_KERNEL === '1') await checkNativeKernel();
   else await checkDosCf();
+  passed = true;
 } finally {
-  rmSync(scratch, { recursive: true });
+  if (trace && !passed) console.error('FreeDOS test files saved in ' + scratch);
+  else rmSync(scratch, { recursive: true });
 }

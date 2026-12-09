@@ -36,6 +36,8 @@ clock divisor, and a full emulator run from the exported COM.
 The console test sends AT keyboard scancodes and checks VGA text memory
 for boot probes, command-line editing, and history recall.
 The FreeDOS test uses a disposable copy of the 1.4 boot floppy.
+Set `BSD286_DOS_TRACE=1` to stream the guest serial output and keep the
+working images if a FreeDOS test fails.
 DOSBox-X checks that the COM reaches the shell from a FreeDOS floppy
 with a 286 CPU selected. The build test adds a test-only autorun that
 compiles and runs C, assembles the stock AT COM from the DOS companion,
