@@ -6,6 +6,10 @@ asm_raw_prepare:
     mov [U(asm_output_last)], ax
     cmp ax, 512
     jb .ready
+%ifdef CF_AS_STORAGE
+    cmp byte [U(asm_disk_symbols)], 0
+    jne .stage                 ; The expanded macro table occupies this buffer.
+%endif
     mov si, U(asm_raw_symbols)
     mov cx, [U(asm_symbol_end)]
     sub cx, si

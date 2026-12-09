@@ -9,6 +9,11 @@ assemble_source:
     mov byte [U(asm_segment_override)], 0
     mov byte [U(asm_custom_error)], 0
     mov word [U(asm_error_text)], U(asm_error)
+    mov word [U(asm_macro_base)], U(asm_macros)
+    mov byte [U(asm_macro_limit)], ASM_MACRO_LIMIT
+%ifdef CF_AS_STORAGE
+    mov byte [U(asm_disk_symbols)], 0
+%endif
 %endif
     cmp byte [si], 0
     je .file_error
@@ -24,7 +29,8 @@ assemble_source:
     sys SYS_SHELL_OVERLAY
     test ax, ax
     jnz .file_error
-    mov word [U(asm_pp_base)], CF_AS_STORAGE_ADDR+512
+    call asm_disk_symbols_begin
+    mov word [U(asm_pp_base)], U(asm_pp_store)+512
 %endif
     jmp .first_pass
 .load_clock:
@@ -163,6 +169,14 @@ assemble_source:
 %ifdef CF_COMMAND_OVERLAYS
     cmp word [U(asm_output_base)], U(asm_output)
     je .label
+    mov ax, [U(asm_absolute_cursor)]
+    cmp byte [U(asm_absolute_mode)], 0
+    jne .line_address
+    mov ax, [U(asm_cursor)]
+    sub ax, [U(asm_output_base)]
+    add ax, [U(asm_origin)]
+.line_address:
+    mov [U(asm_line_address)], ax
     call asm_macro_expand
     jc .error
     call asm_pp_line
@@ -192,14 +206,6 @@ assemble_source:
 %ifdef CF_COMMAND_OVERLAYS
     cmp word [U(asm_output_base)], U(asm_output)
     je .legacy_instruction
-    mov ax, [U(asm_absolute_cursor)]
-    cmp byte [U(asm_absolute_mode)], 0
-    jne .line_address
-    mov ax, [U(asm_cursor)]
-    sub ax, [U(asm_output_base)]
-    add ax, [U(asm_origin)]
-.line_address:
-    mov [U(asm_line_address)], ax
     push si
     call asm_native_instruction
     pop si

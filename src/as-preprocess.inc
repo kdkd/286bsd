@@ -131,6 +131,9 @@ asm_pp_seed:
     mov [U(asm_scope)], al
     mov word [U(asm_pp_text_next)], U(asm_pp_text_slots)
     mov word [U(asm_pp_tail_next)], U(asm_pp_tail_text)
+%ifdef CF_AS_STORAGE
+    mov word [U(asm_pp_large_next)], U(asm_pp_store)
+%endif
     mov al, [U(asm_pp_saved_count)]
     mov [U(asm_pp_count)], al
     mov cx, [U(asm_pp_saved_size)]
@@ -488,7 +491,7 @@ asm_pp_identifier_end:
 .done:
     ret
 
-; Text values share two pools on either side of the source reader.
+; Keep text values in RAM because the expander follows their addresses.
 asm_pp_save_text:
     mov bx, si
     call asm_end_line
@@ -513,6 +516,15 @@ asm_pp_save_text:
     lea ax, [bx+di+1]
     cmp ax, U(asm_pp_tail_text_end)
     jbe .tail
+%ifdef CF_AS_STORAGE
+    cmp byte [U(asm_disk_symbols)], 0
+    je .full
+    mov di, [U(asm_pp_large_next)]
+    lea ax, [bx+di+1]
+    cmp ax, U(asm_pp_store)+512
+    jbe .large
+.full:
+%endif
     add sp, 4
     mov word [U(asm_error_text)], U(asm_pp_text_error)
     jmp asm_invalid
@@ -521,6 +533,11 @@ asm_pp_save_text:
     jmp .copy
 .tail:
     mov [U(asm_pp_tail_next)], ax
+%ifdef CF_AS_STORAGE
+    jmp .copy
+.large:
+    mov [U(asm_pp_large_next)], ax
+%endif
 .copy:
     mov ax, di
     pop si
@@ -702,6 +719,11 @@ asm_pp_drop_text:
     jb .done
     pusha
     mov bx, [di+ASM_PP_NUMBER]
+%ifdef CF_AS_STORAGE
+    mov bp, U(asm_pp_large_next)
+    cmp bx, U(asm_pp_store)+512
+    jb .bank
+%endif
     mov bp, U(asm_pp_text_next)
     cmp bx, U(asm_pp_text_slots_end)
     jb .bank
@@ -816,7 +838,7 @@ asm_pp_full:
     jmp asm_invalid
 
 asm_pp_expression:
-    call asm_pp_logic_or
+    call asm_absolute_expr
     jc .done
     call asm_end_line
     jc .done
@@ -1633,6 +1655,7 @@ asm_pp_end dw 0
 asm_pp_base dw U(asm_pp_store)
 %ifdef CF_AS_STORAGE
 asm_spill_option db 0
+asm_pp_large_next dw 0
 %endif
 asm_pp_text_next dw 0
 asm_pp_tail_next dw 0

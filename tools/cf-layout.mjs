@@ -271,8 +271,8 @@ export function shellBinary(image) {
         lba = files;
         if (lba + count > filesLimits.get(lba)) throw new Error('Invalid file command overlay extent');
       } else if (label === 'shell_as_storage_overlay') {
-        if (count !== 1) throw new Error('Invalid assembler storage overlay extent');
-        diskEnd++;
+        if (count > 2) throw new Error('Invalid assembler storage overlay extent');
+        diskEnd += count;
       } else if (relocated) {
         lba = extraEnd;
         extraEnd += count;

@@ -5193,6 +5193,64 @@ async function checkAssemblerDiskDefinitions(serial) {
   console.log('Passed: as -L reads and changes 510 definitions across chained CF pages, stages output separately, and releases both extents on success and failure.');
 }
 
+async function checkAssemblerDiskLabels(serial) {
+  const clean = readFileSync(disk);
+  const names = Array.from({ length: 1850 }, (_, index) =>
+    'a_global_test_identifier_' + String(index).padStart(4, '0'));
+  const text = Array.from({ length: 17 }, (_, index) =>
+    '%define TEXT_' + index + ' "' + String.fromCharCode(65 + index).repeat(70) + '"');
+  const macros = Array.from({ length: 20 }, (_, index) =>
+    ['%macro emit_' + index + ' 1', 'dw %1+' + index, '%endmacro']).flat();
+  const sources = [
+    ['labels.s', [
+      ...text, '%define TEXT_12 "replacement"', '%undef TEXT_13', '%define TEXT_13 "new text"',
+      ...macros, '%unmacro emit_5 1',
+      '%macro emit_5 1', 'dw %1*2', '%endmacro',
+      'org 256', 'dw ' + names.at(-1), 'dw ' + names[500],
+      'dw sample.local, sample_value', '%include "a-labels.s"',
+      '%include "b-labels.s"', '%include "c-labels.s"', 'sample:', '.local: db 73',
+      '%if $-sample != 1', '%error wrong label distance', '%endif',
+      'sample_value equ 12345', 'dw sample_value',
+      'db TEXT_15', 'db TEXT_12', 'db TEXT_13', 'db TEXT_16',
+      'emit_19 sample_value', 'emit_5 sample_value', 'emit_6 sample_value',
+      'times 4096 db 0x90', '',
+    ].join('\n')],
+    ...[names.slice(0, 617), names.slice(617, 1234), names.slice(1234)].map((part, group) => [
+      ['a-labels.s', 'b-labels.s', 'c-labels.s'][group],
+      part.map((name, index) => name + ': db ' + (index % 256)).join('\n') + '\n',
+    ]),
+    ['dupe-labels.s', '%include "labels.s"\n' + names[500] + ': db 55\n'],
+    ['label-forward-if.s', '%if $-later\n%endif\nlater: ret\n'],
+  ];
+  const expected = join(scratch, 'labels.bin');
+  try {
+    for (const [name, content] of sources) {
+      const source = join(scratch, name);
+      writeFileSync(source, content);
+      execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, source]);
+    }
+    execFileSync('nasm', ['-I', scratch + '/', '-f', 'bin', '-o', expected, join(scratch, 'labels.s')]);
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('cd /spool', prompt);
+      await command('write labels.bin guard', prompt);
+      const before = await command('df /spool', prompt);
+      await command('as -L -b -o labels.bin labels.s', 'as: wrote labels.bin');
+      const assembled = await command('uuencode labels.bin LABELS', '\r\nend\r\n');
+      assert.deepEqual(decodeUu(assembled, 'LABELS'), readFileSync(expected));
+      assert.equal(await command('df /spool', prompt), before);
+      await command('as -L -b -o labels.bin dupe-labels.s', 'invalid instruction');
+      await command('as -L -b -o labels.bin label-forward-if.s', 'invalid instruction');
+      assert.equal(await command('df /spool', prompt), before);
+      const previous = await command('uuencode labels.bin LABELS', '\r\nend\r\n');
+      assert.deepEqual(decodeUu(previous, 'LABELS'), readFileSync(expected));
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: 1,850 CF-backed labels and expanded macro text match NASM, with workspace released after errors.');
+}
+
 async function checkAssemblerAssignments(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'assign.s');
@@ -6910,6 +6968,7 @@ try {
     await checkAssemblerDefinitions(serial);
     await checkAssemblerDefinitionCapacity(serial);
     await checkAssemblerDiskDefinitions(serial);
+    await checkAssemblerDiskLabels(serial);
     await checkAssemblerAssignments(serial);
     await checkAssemblerExpressionMacros(serial);
     await checkAssemblerAliases(serial);

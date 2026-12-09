@@ -7,6 +7,9 @@ asm_program_output equ cc_source+EXEC_HEADER
 asm_source_buffer equ asm_program_output+ASM_RAW_BYTES
 asm_native_symbols equ asm_program_output+ASM_TEXT_BYTES
 asm_raw_symbols equ asm_program_output+512
+%ifdef CF_AS_STORAGE
+asm_disk_symbols db 0
+%endif
 %if asm_native_symbols+ASM_NATIVE_SYMBOL_SPACE > asm_source_buffer
     %error Native assembler symbols overlap its source buffer
 %endif
@@ -45,10 +48,9 @@ overlay_as_program:
     call assemble_source
 %ifdef CF_AS_STORAGE
     pushf
-    cmp byte [U(asm_spill_option)], 0
+    cmp byte [U(asm_disk_symbols)], 0
     je .assembled
-    mov cx, SPOOL_WORK_CLOSE
-    sys SYS_SPOOL_DIRECTORY
+    call asm_disk_symbols_end
 .assembled:
     popf
 %endif
@@ -501,12 +503,9 @@ asm_native_equ:
     mov si, bx
     call asm_qualify
     jc asm_invalid
-    push ax
-    call asm_label
-    pop ax
+    mov dl, ASM_SYMBOL_ABSOLUTE
+    call asm_label_define
     jc asm_invalid
-    mov [di+ASM_SYMBOL_VALUE], ax
-    or byte [di+ASM_SYMBOL_TAG], ASM_SYMBOL_ABSOLUTE
 .done:
     mov ax, 1
     clc

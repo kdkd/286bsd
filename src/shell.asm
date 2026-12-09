@@ -307,8 +307,9 @@ shell_files_overlay_end:
 section .asstorage follows=.files vstart=CF_AS_STORAGE_ADDR align=512
 shell_as_storage_overlay:
 %include "as-storage.inc"
+%include "as-symbol-storage.inc"
 shell_as_storage_overlay_end:
-    %if shell_as_storage_overlay_end-shell_as_storage_overlay > 512
+    %if shell_as_storage_overlay_end-shell_as_storage_overlay > CF_AS_STORAGE_BYTES
         %error Assembler storage overlay exceeds its workspace
     %endif
 section .assets follows=.asstorage align=1
@@ -428,8 +429,11 @@ shell_workspace
         %error Assembler options overlap the source catalog scratch
     %endif
     %ifdef CF_AS_STORAGE
-        %if CF_AS_STORAGE_ADDR != U(root_buffer_a)+512
-            %error Assembler storage overlay overlaps source I/O
+        %if U(asm_raw_symbols)+ASM_MACRO_DISK_LIMIT*ASM_MACRO_BYTES > CF_AS_STORAGE_ADDR
+            %error Multiline macro records exceed their CF assembly workspace
+        %endif
+        %if CF_AS_STORAGE_ADDR < U(asm_native_symbols) || CF_AS_STORAGE_ADDR+CF_AS_STORAGE_BYTES+512 > U(asm_source_buffer)
+            %error Assembler storage overlay exceeds the native symbol workspace
         %endif
     %endif
     %if shell_payload_end-rootfs_files > SYSTEM_PATH_MASK+1

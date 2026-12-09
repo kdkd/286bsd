@@ -1,6 +1,17 @@
 asm_label:
     cmp byte [U(asm_pass)], 2
-    je .valid
+    je asm_label_valid
+%ifdef CF_COMMAND_OVERLAYS
+    mov ax, [U(asm_cursor)]
+    xor dx, dx
+    cmp byte [U(asm_absolute_mode)], 0
+    je asm_label_define
+    mov ax, [U(asm_absolute_cursor)]
+    mov dl, ASM_SYMBOL_ABSOLUTE
+asm_label_define:
+    push ax
+    push dx
+%endif
     mov bx, si
 .check:
     mov al, [bx]
@@ -9,7 +20,7 @@ asm_label:
     cmp al, '.'
     je .character
     call cc_id_char
-    jc asm_invalid
+    jc asm_label_invalid
 .character:
     inc bx
     mov ax, bx
@@ -20,25 +31,29 @@ asm_label:
     cmp ax, ASM_NAME_BYTES-1
 %endif
     jbe .check
-    jmp asm_invalid
+    jmp asm_label_invalid
 .name:
     cmp bx, si
-    je asm_invalid
+    je asm_label_invalid
     call asm_find_symbol
-    jnc asm_invalid
+    jnc asm_label_invalid
 %ifdef CF_COMMAND_OVERLAYS
     sub bx, si
+    pop dx
+    pop ax
+%ifdef CF_AS_STORAGE
+    cmp byte [U(asm_disk_symbols)], 0
+    jne asm_disk_symbol_add
+%endif
+    push ax
     lea ax, [bx+di+ASM_SYMBOL_NAME]
     cmp ax, [U(asm_symbol_limit)]
-    ja asm_invalid
+    ja asm_label_full
     mov [U(asm_symbol_end)], ax
+    pop ax
+    or bl, dl
     mov [di+ASM_SYMBOL_TAG], bl
-    mov ax, [U(asm_cursor)]
-    cmp byte [U(asm_absolute_mode)], 0
-    je .value
-    mov ax, [U(asm_absolute_cursor)]
-    or byte [di+ASM_SYMBOL_TAG], ASM_SYMBOL_ABSOLUTE
-.value:
+    and bl, 0xff ^ ASM_SYMBOL_ABSOLUTE
     mov [di+ASM_SYMBOL_VALUE], ax
     push di
     push cx
@@ -55,9 +70,20 @@ asm_label:
     add word [U(asm_symbol_end)], ASM_SYMBOL_BYTES
     call copy_string
 %endif
-.valid:
+asm_label_valid:
     clc
     ret
+%ifdef CF_COMMAND_OVERLAYS
+asm_label_full:
+    pop ax
+    jmp asm_invalid
+%endif
+
+asm_label_invalid:
+%ifdef CF_COMMAND_OVERLAYS
+    add sp, 4
+%endif
+    jmp asm_invalid
 
 ; Find the full label name, or return the first unused symbol slot.
 asm_symbol:
@@ -68,13 +94,29 @@ asm_symbol:
     jne asm_scoped_symbol
 %endif
 asm_find_symbol:
+%ifdef CF_AS_STORAGE
+    cmp byte [U(asm_disk_symbols)], 0
+    jne asm_disk_symbol_find
+%endif
 %ifdef CF_COMMAND_OVERLAYS
     mov di, [U(asm_symbol_table)]
+    push dx
+    mov dx, [U(asm_symbol_end)]
+    call asm_match_symbols
+    pop dx
+    ret
+
+; Search packed symbols in ES:DI up to the address in DX.
+asm_match_symbols:
 %else
     mov di, U(asm_symbols)
 %endif
 .next:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp di, dx
+%else
     cmp di, [U(asm_symbol_end)]
+%endif
     je asm_invalid
 %ifdef CF_COMMAND_OVERLAYS
     ; The tag stores the name length and marks absolute EQU values.

@@ -1,4 +1,4 @@
-%define BSD_RELEASE "5.35"
+%define BSD_RELEASE "5.36"
 %define BSD_MACHINE "i286"
 
 %define SYS_WRITE  0
@@ -50,7 +50,8 @@
     %define CF_FILES_OVERLAY 9
     %define CF_CC_LIBRARY_BYTES 1024
     %ifdef CF_AS_STORAGE
-        %define CF_AS_STORAGE_ADDR 35328
+        %define CF_AS_STORAGE_ADDR 60928
+        %define CF_AS_STORAGE_BYTES 1024
         %define CF_AS_STORAGE_OVERLAY 10
     %endif
     %define CF_SHELL_LBA 640
@@ -593,6 +594,7 @@
     %define SPOOL_WORK_READ 25
     %define SPOOL_WORK_WRITE 26
     %define SPOOL_WORK_CLOSE 27
+    %define SPOOL_WORK_EXTENTS 4
 %endif
 %define SPOOL_HEADER_MTIME 20
 %define CAPTURE_SPOOL 4

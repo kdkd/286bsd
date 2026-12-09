@@ -6,6 +6,7 @@
 ; Its pointer is one greater than the page number, with zero for no page.
 asm_spill_reset:
     pusha
+    xor bx, bx
     mov cx, SPOOL_WORK_CLOSE
     sys SYS_SPOOL_DIRECTORY
     xor ax, ax
@@ -116,6 +117,7 @@ asm_spill_add:
     jae .full
     test bx, bx
     jnz .initialize
+    xor bx, bx
     mov cx, SPOOL_WORK_OPEN
     sys SYS_SPOOL_DIRECTORY
     test ax, ax

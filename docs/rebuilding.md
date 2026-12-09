@@ -161,7 +161,7 @@ as -o /spool/asmhello /usr/src/ports/hello.s
 ```
 
 Use `as -b -o FILE SOURCE` to write up to 32,767 bytes of raw machine code
-to a spool file. Raw spool builds use a 4,608-byte symbol table.
+to a spool file. Raw spool builds normally use a 4,608-byte symbol table.
 If output and symbols together exceed 5,120 bytes, the assembler
 uses a spare spool extent until assembly succeeds. A failed assembly
 preserves any existing destination. `times N dd VALUE` repeats a data value.
@@ -278,11 +278,16 @@ can use up to 31 characters. The table packs shared definition names
 into 1,296 bytes, using four bytes plus the name length per definition.
 
 On the disk-loaded AT workstation, use `as -L -b -o FILE SOURCE` for
-larger definition tables. The assembler uses an unnamed CF extent for
-additional flags and numeric values. Macro text fits in the shell's
-RAM tables. A large output can use a second extent while both passes
-run. The assembler releases its workspace when the command finishes
-and preserves the previous output if assembly fails.
+larger sources. The assembler stores preprocessor flags, numeric values,
+and labels in unnamed CF extents. The label table can use up to 96 KiB
+of disk space. The assembler holds 1,280 bytes of macro text and up to
+32 multiline macros, and it stages output beyond 512 bytes in a separate
+extent. It releases its workspace when the command finishes and
+preserves the previous output if assembly fails.
+
+Use `%if` and `%elif` with `$` and previously defined labels to
+check layout during assembly. For example, `%if $-table != 32`
+checks whether 32 bytes have been emitted since `table`.
 
 Pass `-DNAME` to define a flag or `-DNAME=NUMBER` to supply a value from
 the build recipe. Up to fifteen definitions can come from the command line.

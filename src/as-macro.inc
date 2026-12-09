@@ -1,4 +1,7 @@
-%define ASM_MACRO_LIMIT 8
+ASM_MACRO_LIMIT equ 8
+%ifdef CF_AS_STORAGE
+    %define ASM_MACRO_DISK_LIMIT 32
+%endif
 %define ASM_MACRO_MAX_ARGS 9
 %define ASM_MACRO_MIN ASM_PP_NAME_BYTES
 %define ASM_MACRO_MAX (ASM_MACRO_MIN+1)
@@ -30,7 +33,8 @@ asm_macro_open:
     mov si, U(asm_pp_ident)
     call asm_macro_find
     jnc .save
-    cmp byte [U(asm_macro_count)], ASM_MACRO_LIMIT
+    mov al, [U(asm_macro_count)]
+    cmp al, [U(asm_macro_limit)]
     jae .full
     inc byte [U(asm_macro_count)]
     push di
@@ -67,7 +71,11 @@ asm_macro_remove:
     jc .missing
     cmp ax, [di+ASM_MACRO_MIN]
     jne .missing
-    mov cx, U(asm_macros_end)-ASM_MACRO_BYTES
+    xor cx, cx
+    mov cl, [U(asm_macro_count)]
+    dec cx
+    imul cx, ASM_MACRO_BYTES
+    add cx, [U(asm_macro_base)]
     sub cx, di
     lea si, [di+ASM_MACRO_BYTES]
     rep movsb
@@ -486,7 +494,7 @@ asm_macro_expand:
 
 ; SI points to a terminated name. Return its record or the next slot.
 asm_macro_find:
-    mov di, U(asm_macros)
+    mov di, [U(asm_macro_base)]
     xor cx, cx
     mov cl, [U(asm_macro_count)]
     jcxz .missing
@@ -520,6 +528,8 @@ asm_macro_eof:
 
 asm_macro_unclosed db "as: unclosed %macro",13,10,0
 asm_macro_count db 0
+asm_macro_base dw 0
+asm_macro_limit db 0
 asm_macro_definition dw 0
 asm_macro_top dw 0
 asm_macro_serial dw 0
