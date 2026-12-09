@@ -34,9 +34,13 @@ overlay_script_here:
     je .command
     mov bx, CAPTURE_PIPE_NEXT
     sys SYS_CAPTURE
+    test cx, cx
+    jnz .length
     test ax, ax
     js .failed
+.length:
     inc ax
+    jz .too_large
     mov [U(script_here_length)], ax
 .command:
     mov si, U(line)
@@ -46,6 +50,7 @@ overlay_script_here:
     je .failed
     mov bx, CAPTURE_PIPE_NEXT
     sys SYS_CAPTURE
+.too_large:
     call drop_script_input
 .failed:
     say script_here_error

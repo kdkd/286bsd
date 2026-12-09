@@ -51,7 +51,7 @@ comma := ,
 QEMU_DISK = $(if $(DISK),-drive file=$(DISK)$(comma)if=ide$(comma)index=2$(comma)format=raw)
 CF_LAYOUT = $(if $(filter 1,$(CF_WIDE)),--cf-wide,$(if $(filter 1,$(CF_DIRS)),--cf-dirs,--cf))
 CF_TEST_LAYOUT = $(if $(filter 1,$(CF_WIDE)),wide,$(if $(filter test-cf-dirs,$@),directories,flat))
-CF_CYLINDERS = $(if $(filter 1,$(CF_WIDE)),$(if $(filter 1,$(CF_SPLIT_SHELL)),36,28),$(if $(filter 1,$(CF_SPLIT_SHELL)),24,20))
+CF_CYLINDERS = $(if $(filter 1,$(CF_WIDE)),$(if $(filter 1,$(CF_SPLIT_SHELL)),52,42),32)
 
 QEMU_AT = -machine isapc -cpu 486 -m 9M -boot a -no-reboot -monitor none
 QEMU_CF = -machine isapc -cpu 486 -m 1M -boot c -no-reboot -monitor none

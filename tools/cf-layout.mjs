@@ -58,11 +58,11 @@ const filesLimits = new Map([[113, bootLba], [filesOverlayLba, shellBuildLba]]);
 export const moveMagic = Buffer.from('286BSD-MOVE-v1\0');
 export const moveChecksumOffset = 16;
 
-export const spoolMagic = Buffer.from('286BSD-SPOOL-v1\0');
-export const spoolDirectoryMagic = Buffer.from('286BSD-SPOOL-v2\0');
-export const spoolWideMagic = Buffer.from('286BSD-SPOOL-v3\0');
+export const spoolMagic = Buffer.from('286BSD-SPOOL-v4\0');
+export const spoolDirectoryMagic = Buffer.from('286BSD-SPOOL-v5\0');
+export const spoolWideMagic = Buffer.from('286BSD-SPOOL-v6\0');
 export const spoolLba = define('CF_SPOOL_LBA');
-export const legacySectors = define('CF_SPOOL_V1_SECTORS');
+export const minSpoolSectors = define('CF_SPOOL_MIN_SECTORS');
 export const volumeSectors = define('CF_SPOOL_SECTORS');
 export const sourceVolumeSectors = define('CF_SPOOL_SOURCE_SECTORS');
 export const wideVolumeSectors = define('CF_SPOOL_WIDE_SECTORS');
@@ -71,6 +71,7 @@ export const groupCount = define('SPOOL_GROUPS');
 export const wideGroupCount = define('SPOOL_WIDE_GROUPS');
 export const groupFiles = define('SPOOL_GROUP_FILES');
 export const recordBytes = define('SPOOL_RECORD');
+export const extentSectors = define('SPOOL_EXTENT_SECTORS');
 export const lengthOffset = define('SPOOL_LENGTH');
 export const idOffset = define('SPOOL_ID');
 export const maxFileBytes = define('SPOOL_MAX');
@@ -81,7 +82,7 @@ export const parentSlotMask = define('SPOOL_SLOT_MASK');
 export const generationOffset = 16;
 export const checksumOffset = 18;
 export const mtimeOffset = define('SPOOL_HEADER_MTIME');
-export const groupSectors = 2 + groupFiles * recordBytes;
+export const groupSectors = 2 + groupFiles * extentSectors;
 
 if ((groupFiles + 1) * recordBytes !== sectorBytes ||
     mtimeOffset + 4 * groupFiles > recordBytes ||
@@ -94,7 +95,8 @@ if ((groupFiles + 1) * recordBytes !== sectorBytes ||
     libraryLba < bootLba + 1 + bootMax || libraryLba >= shellLba ||
     filterLba < rootSourceLba || filterLba >= pagerLba || pagerLba >= filesOverlayLba ||
     filesOverlayLba >= shellBuildLba || shellBuildLba >= languageLba ||
-    spoolLba + groupSectors > legacySectors ||
+    maxFileBytes !== extentSectors * sectorBytes - 1 ||
+    spoolLba + groupSectors > minSpoolSectors ||
     spoolLba + groupCount * groupSectors > volumeSectors ||
     sourceVolumeSectors <= volumeSectors || sourceVolumeSectors >= wideVolumeSectors ||
     wideVolumeSectors >= maxVolumeSectors || maxVolumeSectors > 0x8000 ||

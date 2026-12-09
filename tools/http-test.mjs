@@ -54,5 +54,5 @@ export async function checkHttpCf({ consoleCommand, httpExchange }, binary) {
   await consoleCommand('rmdir /spool/www/private', prompt);
   await consoleCommand('rmdir /spool/www', prompt);
   assert.equal(response(await httpExchange(32212, home), 404, 0).length, 0);
-  console.log('Passed: HTTP served 32,767 CF bytes, handled HEAD and fragmented requests, and confined access to the public directory.');
+  console.log('Passed: HTTP served the full CF file, handled HEAD and fragmented requests, and confined access to the public directory.');
 }

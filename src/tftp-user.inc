@@ -199,7 +199,7 @@ tftp_received db " bytes received",13,10,0
 tftp_local_path dw 0
 %ifdef CF_SPLIT_SHELL
 tftp_stream_error db "tftp: transfer failed or busy",13,10,0
-tftp_spool_limit db "tftp: spool limit 32767",13,10,0
+tftp_spool_limit db "tftp: spool limit 65535",13,10,0
 tftp_streaming db 0
 tftp_spool db 0
 tftp_total dw 0

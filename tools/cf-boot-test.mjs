@@ -4371,11 +4371,11 @@ async function checkRawAssembler(serial) {
   assert.equal(bigReference.length, 4608);
   writeFileSync(source, bigSource.replace('PAYLOAD', '/spool/raw-payload.bin'));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'raw-large.s', source]);
-  writeFileSync(source, 'times ' + (maxFileBytes + 1) + ' db 0x5a\n');
+  writeFileSync(source, 'times 32767 db 0x5a\ntimes 32767 db 0x5a\ndw 0\n');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'raw-oversize.s', source]);
-  const streamedSource = ['org 0x400', 'dw trailer', 'times 511 - ($ - $$) db 0x5a',
+  const streamedSource = ['org 0', 'dw trailer', 'times 511 - ($ - $$) db 0x5a',
     'dw 0x1234', 'align 1024, db 0x5a', 'incbin "PAYLOAD"', 'resd 1025',
-    'times (' + (maxFileBytes - 1) + ' - ($ - $$)) db 0x74',
+    'times 32767 - ($ - $$) db 0x74', 'times 32767 db 0x6d',
     'trailer:', 'db 0xa7', ''].join('\n');
   writeFileSync(source, streamedSource.replace('PAYLOAD', payload));
   execFileSync('nasm', ['-f', 'bin', '-o', expected, source]);
@@ -4436,7 +4436,7 @@ async function checkRawAssembler(serial) {
   }
   writeFileSync(disk, clean);
   console.log('Passed: the raw assembler writes 4,608 exact bytes and preserves its output on native or raw overflow.');
-  console.log('Passed: the raw assembler streams 32,767 bytes matching NASM and publishes a replacement only after a successful second pass.');
+  console.log('Passed: the raw assembler streams 65,535 bytes matching NASM and publishes a replacement only after a successful second pass.');
   console.log('Passed: QEMU boots floppy sectors assembled in 286BSD, including a protected-mode VGA demo.');
 }
 
@@ -6437,7 +6437,12 @@ async function checkNativeInstall(serial) {
     assert.doesNotMatch(compared, /\r\n\/spool\/stage\/result\r\n/);
     await command('echo $?', '\r\n0\r\n');
     await command('ls -lT /spool/stage/result', 'Feb 29 12:34:');
-    await command('/spool/install -c /usr/src/sys/kern/kernel.asm /spool/stage/result', 'install: cannot install /spool/stage/result');
+    await command('/spool/install -c /usr/src/sys/kern/kernel.asm /spool/stage/kernel.copy', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('cmp -s /usr/src/sys/kern/kernel.asm /spool/stage/kernel.copy', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('rm /spool/stage/kernel.copy', prompt);
+    await command('/spool/install -c /spool/absent /spool/stage/result', 'install: cannot read /spool/absent');
     await command('echo $?', '\r\n1\r\n');
     const saved = await command('uuencode /spool/stage/result RESULT', '\r\nend\r\n');
     assert.deepEqual(decodeUu(saved, 'RESULT'), bytes);
@@ -6838,7 +6843,7 @@ try {
     ...Array.from({ length: 17 }, () => 'Source text carried in a here-document. '.repeat(3)),
     '', '*/', 'int main(void) { puts("literal $VALUE"); return 54; }',
   ];
-  const fixture = Buffer.from(Array.from({ length: 32767 }, (_, offset) => (offset * 23) & 255));
+  const fixture = Buffer.from(Array.from({ length: maxFileBytes }, (_, offset) => (offset * 23) & 255));
   const editorLines = shell ? 122 : 62;
   let editorText = Array.from({ length: editorLines }, (_, line) =>
     `Line ${line + 1} from a file on the CF partition.\r\n`).join('');
@@ -6874,7 +6879,7 @@ try {
   execFileSync(process.execPath, ['tools/mkcfboot.mjs', disk,
     'build/cf-mbr.bin', partition], { stdio: 'inherit' });
   const names = execFileSync(process.execPath, ['tools/cfspool.mjs', 'ls', disk], { encoding: 'utf8' });
-  assert.equal(names, '32767\thost.bin\n');
+  assert.equal(names, maxFileBytes + '\thost.bin\n');
   const duplicate = spawnSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'host.bin', fromHost]);
   assert.equal(duplicate.status, 1);
   assert.match(duplicate.stderr.toString(), /File exists: host\.bin/);
@@ -7152,8 +7157,8 @@ try {
       await checkPreviousDirectory(command);
       const blocks = await command('df -k', '1K-blocks');
       assert.match(blocks, /\r\n\/tmp +6 +0 +6 +0%\r\n/);
-      assert.match(blocks, wide ? /\r\n\/spool +3584 +192 +3392 +6%\r\n/ :
-        /\r\n\/spool +1792 +192 +1600 +11%\r\n/);
+      assert.match(blocks, wide ? /\r\n\/spool +7168 +384 +6784 +6%\r\n/ :
+        /\r\n\/spool +3584 +384 +3200 +11%\r\n/);
     }
     if (wide) {
       await command('df', '/spool                6           106');

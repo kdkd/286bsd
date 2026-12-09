@@ -28,6 +28,12 @@ mode. The first 64 KiB and the loader's own program block stay outside
 the reclaimed range. Any remaining space in the range can hold the CF
 snapshot buffer. On this path, `meminfo` reports `reclaimed DOS`.
 
+If the BIOS reports zero extended memory with an XMS driver loaded,
+try a FreeDOS boot menu entry that skips that driver. On an IBM AT,
+booting without FDXMS286 exposed 6,016 KiB to the loader and 286BSD
+placed its 285 KiB of process arenas above 1 MiB. The loader queries
+the BIOS for memory and checks the A20 gate before using it.
+
 286BSD keeps its writable filesystem, snapshots, and swap inside
 `286BSD.IMG`. The image has 112 file slots under `/spool`. The DOS
 filesystem mounts read-only at `/dos` and retains its own files and

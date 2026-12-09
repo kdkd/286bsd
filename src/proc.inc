@@ -1674,7 +1674,14 @@ proc_capture:
     mov word [capture_on+bx], 1
     mov ax, [bp+F_CX]
     cmp ax, -1
+%ifdef CF_COMMAND_OVERLAYS
+    jne .count
+    test byte [capture_spill+bx], CAPTURE_BYTE_FLAG >> 8
+    jz .no_limit
+.count:
+%else
     je .no_limit
+%endif
     mov [capture_lines+bx], ax
     test ax, ax
     jnz .reset
@@ -1702,6 +1709,7 @@ proc_capture:
     jmp vfs_empty
 .next_stage:
     call spool_pipe_drop_input
+    mov word [bp+F_CX], 0
     cmp word [capture_on+bx], CAPTURE_PIPE_SPOOL
     je spool_pipe_end
     cmp word [capture_on+bx], CAPTURE_PIPE_CLOSED

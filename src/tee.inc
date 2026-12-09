@@ -99,8 +99,6 @@ cmd_tee:
     jc .root_input
     test dx, dx
     jnz .too_large
-    cmp cx, SPOOL_MAX
-    ja .too_large
     mov bp, SPOOL_REPLACE
     cmp word [U(file_append)], 0
     je .first
@@ -113,8 +111,7 @@ cmd_tee:
     test ax, ax
     jz write_error
     add cx, dx
-    cmp cx, SPOOL_MAX
-    ja .too_large
+    jc .too_large
 .first:
     call [U(stream_read)]
     jc file_error
@@ -168,7 +165,7 @@ cmd_tee:
 %ifdef CF_COMMAND_OVERLAYS
 tee_usage db "usage: tee [-a] PATH with piped or redirected input",13,10,0
 tee_same_file db "tee: input and output are the same file",13,10,0
-tee_limit db "tee: output exceeds the 32767-byte spool limit",13,10,0
+tee_limit db "tee: output exceeds the 65535-byte spool limit",13,10,0
 %else
 tee_usage db "usage: COMMAND | tee PATH",13,10,0
 %endif

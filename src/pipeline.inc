@@ -119,13 +119,11 @@ run_pipeline:
     mov ax, dx
     ret
 .captured:
+    test cx, cx
+    jnz .spilled
 %endif
     cmp ax, -1
     je pipeline_overflow
-%ifdef CF_COMMAND_OVERLAYS
-    cmp ax, PIPE_CAPACITY
-    ja .spilled
-%endif
     mov cx, ax
     mov si, U(capture_output)
     call load_pipe_input
@@ -460,8 +458,6 @@ pipe_line_limit:
     jc .unlimited
     test dx, dx
     jnz .unlimited
-    cmp ax, SPOOL_MAX
-    ja .unlimited
     mov dx, CAPTURE_BYTE_FLAG
     jmp .input
 .line_count:

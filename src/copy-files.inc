@@ -226,8 +226,6 @@ spool_copy_file:
 .stream:
     test dx, dx
     jnz .too_large
-    cmp cx, SPOOL_MAX
-    ja .too_large
     mov bp, SPOOL_REPLACE
 .next:
     call [U(stream_read)]
@@ -252,5 +250,5 @@ spool_copy_file:
     mov ax, 1
     ret
 
-spool_copy_limit db "cp: spool limit 32767",13,10,0
+spool_copy_limit db "cp: spool limit 65535",13,10,0
 %endif

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
+import { maxFileBytes, sectorBytes } from './cf-layout.mjs';
 import { decodeUu } from './uu.mjs';
 
 export function tftpClientTest(sendUdp, clientIp, waitFor) {
   const serverIp = Buffer.from([192, 0, 2, 81]);
   const serverPort = 32270;
   const small = Buffer.from('fetched over TFTP\r\n');
-  const large = Buffer.from(Array.from({ length: 32767 }, (_, index) => (index * 23 + Math.floor(index / 257)) & 255));
+  const large = Buffer.from(Array.from({ length: maxFileBytes }, (_, index) => (index * 23 + Math.floor(index / 257)) & 255));
   const overflow = Buffer.concat([large, Buffer.from([0])]);
   const files = new Map([['large', large], ['exact', large.subarray(0, 1024)], ['broken', large.subarray(0, 512)]]);
   let requests = 0;
@@ -97,7 +98,7 @@ export function tftpClientTest(sendUdp, clientIp, waitFor) {
     for (const [file, fixture] of files) {
       const destination = file === 'exact' ? '- > /spool/download' : '/spool/download';
       let expected = prompt;
-      if (file === 'large') expected = '32767 bytes received';
+      if (file === 'large') expected = maxFileBytes + ' bytes received';
       if (file === 'broken') expected = 'tftp: transfer failed or busy';
       await command(`tftp 192.0.2.81 get ${file} ${destination}`, expected, guest, 15000);
       await command('echo $?', `\r\n${file === 'broken' ? 1 : 0}\r\n`);
@@ -109,14 +110,14 @@ export function tftpClientTest(sendUdp, clientIp, waitFor) {
     await command('echo $?', '\r\n1\r\n');
     const kept = await command('uuencode /spool/download DOWNLOAD.BIN', '\r\nend\r\n', guest, 15000);
     assert.deepEqual(decodeUu(kept, 'DOWNLOAD.BIN'), files.get('broken'));
-    await command('tftp 192.0.2.81 get overflow /spool/download', 'tftp: spool limit 32767', guest, 15000);
+    await command('tftp 192.0.2.81 get overflow /spool/download', 'tftp: spool limit 65535', guest, 15000);
     await command('echo $?', '\r\n1\r\n');
-    assert.equal(active.block, 64);
+    assert.equal(active.block, Math.ceil(overflow.length / sectorBytes));
     assert.ok(!active.finished);
     const clipped = await command('uuencode /spool/download DOWNLOAD.BIN', '\r\nend\r\n', guest, 15000);
     assert.deepEqual(decodeUu(clipped, 'DOWNLOAD.BIN'), large);
     await command('rm /spool/download', prompt);
-    console.log('Passed: TFTP streamed a 32,767-byte file to CF, handled duplicate and empty final blocks, and retained an exact prefix after a server error.');
+    console.log('Passed: TFTP streamed a 65,535-byte file to CF, handled duplicate and empty final blocks, and retained an exact prefix after a server error.');
   }
 
   return { receive, check };

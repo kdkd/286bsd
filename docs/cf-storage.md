@@ -1,9 +1,9 @@
 # CF storage and swap
 
-`make cf-partition` builds `build/286ATCF.COM` and a 5 MiB
+`make cf-partition` builds `build/286ATCF.COM` and a 6.5 MiB
 `build/cf-partition.img`. Set `DISK` to a new image path for subsequent
 builds. Use an inactive primary MBR partition of type
-`0xda`, at least 10240 sectors long, separate from the DOS partition.
+`0xda`, at least 13,312 sectors long, separate from the DOS partition.
 The default layout has 56 writable spool entries.
 Write the image at the start of that partition and launch `286ATCF.COM`
 from DOS. The loader expects a CF card in True IDE mode as primary ATA
@@ -80,7 +80,7 @@ CF root files are read on demand from two extents that can hold up to
 64 KiB each. Extra root space is allocated from the end of the source
 area, before the spool. The partition image provides a shared `/spool`
 with 56 disk-backed slots.
-Each file can hold up to 32,767 bytes. Native programs can
+Each file can hold up to 65,535 bytes. Native programs can
 create, read, overwrite, append, seek, and truncate its files. The shell
 can list and remove them. `cat`, `head`, `more`, `cksum`, `wc`, and `grep` stream
 their contents. The disk-loaded shell build caches four CF root or spool
@@ -104,7 +104,7 @@ to CF. Run it by pathname, including after reboot. Executables on CF can
 hold up to 3,328 bytes of C code with the disk-loaded shell or 2,048 bytes
 with the embedded AT shell. Both support up to 512 bytes of literals.
 On the disk-loaded shell, `as -b -o /spool/program.com source.s`
-streams raw output up to 32,767 bytes into a spool file.
+streams raw output up to 65,535 bytes into a spool file.
 The assembler accepts `-D` flags, numeric `%define` constants, and
 conditional source with `%ifdef`, `%ifndef`, `%if`, `%elif`, `%else`,
 and `%endif`.
@@ -127,25 +127,23 @@ conditionals. `$?` reports the previous command's exit status inside a script.
 File data is written directly to CF. Each group of seven files commits name
 and length updates to its own pair of checksummed directory sectors.
 `mv` renames spool files in place. The disk-loaded kernel can replace a file
-in another directory group using a three-sector redo journal. Boot the disk
-with 286BSD 1.05 or later to recover an interrupted replacement before editing
-it offline or booting an earlier kernel. Embedded shells require both files
+in another directory group using a three-sector redo journal. Boot the
+matching kernel to recover an interrupted replacement before editing the
+image offline. Embedded shells require both files
 to share a directory group for replacement.
 `df` reports occupied and available file slots on `/spool`.
-Older 4608-sector partitions retain their seven spool files. Older
-4096-sector partitions can boot with their RAM filesystems and snapshots.
-Older 8192-sector partitions still support their original spool and source files.
+Use a fresh image with the matching kernel for the 64 KiB extent layout.
+A 5,120-sector partition supports one group of seven files.
 
 Build a new image with `CF_DIRS=1` to enable subdirectories in `/spool`.
 Directories use one slot each. The shell supports `mkdir`, `cd`, `ls`,
 `find`, `rmdir` for empty directories, and `mv` of a directory to a new name.
 Use `cfspool` with a relative path such as `notes/today.txt` to transfer
-a file in a subdirectory. Earlier images use their flat directory format.
-Build with `CF_WIDE=1` for 112 slots with subdirectories. Every file can
-still hold 32,767 bytes. Wide disk-loaded images use an 8 MiB partition,
-or a 9 MiB whole disk with `make cf-boot`. The added space holds the
-mounted source tree. Embedded builds still use 6 MiB wide partitions,
-which the disk-loaded kernel can also mount.
+a file in a subdirectory.
+Build with `CF_WIDE=1` for 112 slots with subdirectories. Wide disk-loaded
+images use an 11.75 MiB partition, or a 12.75 MiB whole disk with
+`make cf-boot`. Wide embedded builds use a 9.125 MiB partition. The
+space after the spool groups holds mounted source files.
 
 With the guest stopped, `cfspool` can list, import, and export files in a
 raw partition or whole-disk image. Import uses a new spool name and export

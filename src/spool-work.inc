@@ -66,7 +66,7 @@ spool_work_read:
 spool_work_write:
     call spool_work_select
     jc syscall.invalid
-    cmp si, SPOOL_RECORD
+    cmp si, SPOOL_WORK_PAGES
     jae syscall.invalid
     cmp si, [spool_work_pages+bx]
     ja syscall.invalid

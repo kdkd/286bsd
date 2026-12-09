@@ -1,4 +1,4 @@
-# 286BSD 5.36
+# 286BSD 5.37
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -84,7 +84,7 @@ in octet mode on host ports 6969 for requests and 1069 for transfers.
 The TFTP client uses the configured route. RAM destinations hold up to
 511 bytes. Pass `-` to send the file to standard output. On the disk-loaded
 shell server, the client can stream multi-block transfers through stdout
-or directly to `/spool`, with a 32,767-byte limit per spool file. A spool
+or directly to `/spool`, with a 65,535-byte limit per spool file. A spool
 download starts writing after the first valid block and saves any received
 prefix if the transfer fails.
 The packaged server includes `/spool/bin/tftpput HOST LOCAL REMOTE` for
@@ -92,7 +92,7 @@ octet-mode uploads to a TFTP server that accepts writes.
 
 With `CF_SPLIT_SHELL=1` and `CF_DIRS=1`, create `/spool/ftp` in the guest
 to publish the files directly inside it through the anonymous FTP `/cf`
-directory. The server lists them and streams downloads up to 32,767 bytes.
+directory. The server lists them and streams downloads up to 65,535 bytes.
 Subdirectories of `/spool/ftp` stay outside the FTP view.
 The disk-loaded server accepts a `REST` byte offset for a resumed download.
 Use `curl -C - -u anonymous:guest ftp://127.0.0.1:2121/cf/demo.bin -o demo.bin`
@@ -100,7 +100,7 @@ to continue a partial local download. [RFC 3659, section 5](https://datatracker.
 
 Create `/spool/incoming` to enable anonymous FTP uploads to `/incoming`.
 The server lists completed uploads there. Uploads can create files up to
-32,767 bytes and become visible when the data connection closes cleanly.
+65,535 bytes and become visible when the data connection closes cleanly.
 Existing files are protected from replacement. Move completed files out
 of `/spool/incoming` from the shell to make room for more uploads.
 
@@ -491,7 +491,7 @@ then press a key to return to the file browser.
 Use Ctrl-C to copy a file from `/spool`, `/dos`, or another readable volume.
 Use Ctrl-X to cut a file or directory in `/spool`. Browse to a destination
 in `/spool` and press Ctrl-V to paste. Existing names are preserved, and a
-copied file appears after its data is written. A copy can hold up to 32,767 bytes.
+copied file appears after its data is written. A copy can hold up to 65,535 bytes.
 Run `make test-bmp` to check the viewer, browser, mouse, and restored console in QEMU.
 [VGA mode 13h register settings](https://wiki.osdev.org/VGA_Hardware#Sample_Register_Settings)
 [PS/2 mouse packet format](https://wiki.osdev.org/PS/2_Mouse)
@@ -618,7 +618,7 @@ Both commands accept several paths on disk-loaded systems. Use
 Use spaces around pipe and redirection operators. The pathname can follow
 `>` directly on a here-document line. A stage holds up to
 1,024 bytes in RAM. On the disk-loaded shell, larger stages can use an
-available spool slot and hold up to 32,767 bytes. Native programs and
+available spool slot and hold up to 65,535 bytes. Native programs and
 the streaming filters can read those stages. An overflowing foreground
 producer stops and the shell reports that the pipe is full. `head` closes
 the pipe when it has enough lines, so `yes | head -n 3` works with the
@@ -887,7 +887,7 @@ zero-extends writable files within the 511-byte limit and preserves
 the offsets of all open descriptors.
 
 Use `lseek32(fd, offset, whence)` on disk-loaded builds for positions
-past 32,767 in FAT16 files. Pass the signed displacement in an
+past 32,767 in spool and FAT16 files. Pass the signed displacement in an
 `int[2]` array, low word first. The call returns zero and replaces
 the array with the absolute position. See `man 2 lseek32`.
 
@@ -1068,7 +1068,7 @@ the verified overlay on CF. A failed template or overlay check while
 parking falls back to saving the resident contents against a zeroed arena.
 `swapctl` reports template reads, overlay reads, and swap writes separately.
 
-The release archive includes 9 MiB workstation, server, and low-memory
+The release archive includes 12.75 MiB workstation, server, and low-memory
 images with 112 spool slots. All three load the shell template from CF.
 `ls -l` shows UTC modification times for files written to `/spool` and
 files imported with `cfspool`. The timestamp is stored with the directory

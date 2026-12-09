@@ -171,8 +171,8 @@ df_blocks:
     js ok
     mov [U(df_iused)], ax
     mov [U(df_ifree)], cx
-    imul ax, ax, (SPOOL_MAX+1)/512
-    imul dx, cx, (SPOOL_MAX+1)/512
+    imul ax, ax, SPOOL_EXTENT_SECTORS
+    imul dx, cx, SPOOL_EXTENT_SECTORS
     mov si, U(df_spool)
     jmp .units
 .ram:

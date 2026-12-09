@@ -160,7 +160,7 @@ as -o /spool/asmhello /usr/src/ports/hello.s
 /spool/asmhello
 ```
 
-Use `as -b -o FILE SOURCE` to write up to 32,767 bytes of raw machine code
+Use `as -b -o FILE SOURCE` to write up to 65,535 bytes of raw machine code
 to a spool file. Raw spool builds normally use a 4,608-byte symbol table.
 If output and symbols together exceed 5,120 bytes, the assembler
 uses a spare spool extent until assembly succeeds. A failed assembly

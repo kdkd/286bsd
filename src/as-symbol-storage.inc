@@ -81,7 +81,7 @@ asm_disk_symbol_add:
     jbe .append
 .allocate:
     mov al, [U(asm_disk_symbol_count)]
-    cmp al, (SPOOL_WORK_EXTENTS-1)*SPOOL_RECORD
+    cmp al, (SPOOL_WORK_EXTENTS-1)*SPOOL_WORK_PAGES
     jae .failed
     mov [U(asm_disk_symbol_page)], al
     call asm_disk_symbol_sector
@@ -182,7 +182,7 @@ asm_disk_symbol_sector:
     mov bh, bl
     shr bh, 6
     add bh, ASM_DISK_SYMBOL_FIRST/256
-    and bl, SPOOL_RECORD-1
+    and bl, SPOOL_WORK_PAGES-1
     ret
 
 asm_disk_symbol_count db 0

@@ -12,9 +12,10 @@ DESCRIPTION
     On success, the call returns zero and stores the absolute position
     back in offset. Duplicated descriptors share the new position.
 
-    FAT16 files accept positions from zero through 2147483647. Other
-    regular files keep the 32767-byte seek limit. Terminals, sockets,
-    pipes and directories reject this call.
+    FAT16 files accept positions from zero through 2147483647. Spool
+    files accept positions through 65535. Other regular files accept
+    positions through 32767. Terminals, sockets, pipes and directories
+    reject this call.
 
     On failure, the call returns -1 and leaves the descriptor
     position and both offset words intact.

@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { checkFileStatus, checkWorkingDirectory } from './native-test.mjs';
 import { decodeUu } from './uu.mjs';
+import { extentSectors, maxFileBytes, minSpoolSectors, recordBytes, spoolLba } from './cf-layout.mjs';
 
 const [, , qemu = 'qemu-system-i386', nasm = 'nasm'] = process.argv;
 const split = process.env.BSD286_CF_SPLIT === '1';
@@ -575,7 +576,7 @@ try {
         await command('tr a-z A-Z < sized.bin | tee "/spool/upper file" | cksum', '\r\n' + upperSum + '\r\n');
         await command('cksum /spool/upper file', upperSum + ' /spool/upper file');
         await command('tee "/spool/upper file" < "/spool/upper file"', 'tee: input and output are the same file');
-        await command('tee -a "/spool/upper file" < sized.bin', 'tee: output exceeds the 32767-byte spool limit');
+        await command('tee -a "/spool/upper file" < ../big.bin', 'tee: output exceeds the 65535-byte spool limit');
         await command('cksum /spool/upper file', upperSum + ' /spool/upper file');
         await command('rm /spool/upper file', 'at286% ');
         await command('tee /spool/tee-pages < pages.txt > /dev/null', 'at286% ');
@@ -734,11 +735,26 @@ try {
         await command('/tmp/fdcat < ../big.bin', large.toString('latin1'));
         await command('echo $?', '\r\n0\r\n');
         await command('cat sized.bin | wc -c', '\r\n32767\r\n');
+        const largestPrefix = createHash('md5').update(large.subarray(0, maxFileBytes)).digest('hex');
+        await command('cat ../big.bin | head -c ' + maxFileBytes + ' | md5', '\r\n' + largestPrefix + '\r\n');
         await command('cat sized.bin | /tmp/fdcat | cat > /spool/native-pipe', 'at286% ');
         await command('echo $?', '\r\n0\r\n');
         await command('cmp -s sized.bin /spool/native-pipe', 'at286% ');
         await command('echo $?', '\r\n0\r\n');
         await command('rm /spool/native-pipe', 'at286% ');
+        await command('write /root/seekcf.c int main(void){int f,p[2]; char bytes[2];', 'at286% ');
+        await command('append /root/seekcf.c f=open("/spool/high-offset",O_CREAT|O_RDWR); p[0]=-2; p[1]=0;', 'at286% ');
+        await command('append /root/seekcf.c if(f<0 || lseek32(f,p,SEEK_SET) || write(f,"Z",1)!=1) return 1;', 'at286% ');
+        await command('append /root/seekcf.c if(lseek(f,0,SEEK_CUR)!=-1 || write(f,"!",1)!=-1 || read(f,bytes,1)!=0) return 2;', 'at286% ');
+        await command('append /root/seekcf.c p[0]=-2; p[1]=-1; if(lseek32(f,p,SEEK_END) || read(f,bytes,2)!=2) return 3;', 'at286% ');
+        await command('append /root/seekcf.c if(bytes[0] || bytes[1]!=90) return 4; return close(f); }', 'at286% ');
+        await command('cc /root/seekcf.c', 'bytes of 80286 code');
+        await command('./a.out', 'at286% ');
+        await command('echo $?', '\r\n0\r\n');
+        const largeListing = await command('ls -l /spool', 'at286% ');
+        assert.match(largeListing, new RegExp(' ' + maxFileBytes + '(?: [^\\r\\n]+)? high-offset\\r\\n'));
+        await command('rm /spool/high-offset', 'at286% ');
+        await command('rm /root/seekcf.c', 'at286% ');
         await command('cat pages.txt | head -n 70 | wc -l', '\r\n70\r\n');
         await command('cat ../big.bin | wc -c', 'sh: pipe or output file full');
         await command('echo $?', '\r\n1\r\n');
@@ -835,7 +851,15 @@ try {
       assert.match(await command('ls -l /spool', 'at286% '),
         / 32767(?: [A-Z][a-z]{2} [ \d]\d \d{2}:\d{2})? shellcopy\r\n/);
       await command('cp /spool/shellcopy /spool/shellcopy', 'at286% ');
-      await command('cp ../big.bin /spool/shellcopy', 'cp: spool limit 32767');
+      await command('cp ../big.bin /spool/shellcopy', 'cp: spool limit 65535');
+      if (split) {
+        await command('cc -o /spool/inst-test /usr/src/ports/extra/install.c', 'cc: wrote /spool/inst-test');
+        await command('/spool/inst-test -c ../big.bin /spool/shellcopy', 'install: cannot install /spool/shellcopy');
+        await command('echo $?', '\r\n1\r\n');
+        await command('cmp -s sized.bin /spool/shellcopy', 'at286% ');
+        await command('echo $?', '\r\n0\r\n');
+        await command('rm /spool/inst-test', 'at286% ');
+      }
       await command('mv /spool/shellcopy /spool/renamed', 'at286% ');
       await command('mv /spool/renamed /spool/renamed', 'at286% ');
       await command('cat /spool/shellcopy', 'No such file');
@@ -960,14 +984,14 @@ try {
       assert.equal(await sectorsOut() - longPlain, pinnedSectors);
       await command('stop 5', 'at286% ');
       const banks = Buffer.alloc(2 * bytesPerSector);
-      const group = bsdStart + 4096;
+      const group = bsdStart + spoolLba;
       assert.equal(readSync(fd, banks, 0, banks.length, group * bytesPerSector), banks.length);
       const entry = banks.indexOf('longtext\0');
-      assert.ok(entry >= 64 && (entry % 64) === 0);
-      const slot = (entry % bytesPerSector) / 64 - 1;
+      assert.ok(entry >= recordBytes && (entry % recordBytes) === 0);
+      const slot = (entry % bytesPerSector) / recordBytes - 1;
       // This byte is in the fourth disk sector and the third discarded
       // worker code sector. The reload checksum must cover it too.
-      const offset = (group + 2 + slot * 64 + 3) * bytesPerSector;
+      const offset = (group + 2 + slot * extentSectors + 3) * bytesPerSector;
       const original = Buffer.alloc(1);
       assert.equal(readSync(fd, original, 0, 1, offset), 1);
       const damaged = Buffer.from([original[0] ^ 1]);
@@ -1040,7 +1064,6 @@ try {
       await command('rm /spool/pages', 'at286% ');
       await command('cat /spool/pages', 'No such file');
     });
-    const spoolLba = 4096;
     const banks = Buffer.alloc(1024);
     const bankOffset = (bsdStart + spoolLba) * bytesPerSector;
     assert.equal(readSync(fd, banks, 0, banks.length, bankOffset), banks.length);
@@ -1052,7 +1075,7 @@ try {
       await command('cat /spool/pages', pages);
       await command('cat /spool/file52', split ? small : pages);
     });
-    console.log('Passed: 56 CF files, 32767-byte capacity, seek, truncate, unlink, reboot and directory recovery.');
+    console.log('Passed: 56 CF files, seek, truncate, unlink, reboot and directory recovery.');
 
     const invalid = Buffer.from(dos);
     invalid.writeUInt16LE(0, 19);
@@ -1075,10 +1098,9 @@ try {
     });
     console.log('Passed: FAT16 rejects a volume past the partition boundary and detects a cyclic cluster chain.');
 
-    const legacySectors = 4608;
-    mbr.writeUInt32LE(legacySectors, 474);
+    mbr.writeUInt32LE(minSpoolSectors, 474);
     assert.equal(writeSync(fd, mbr, 0, mbr.length, 0), mbr.length);
-    ftruncateSync(fd, (bsdStart + legacySectors) * bytesPerSector);
+    ftruncateSync(fd, (bsdStart + minSpoolSectors) * bytesPerSector);
     const sourceHeader = Buffer.alloc(bytesPerSector);
     const sourceOffset = (bsdStart + 1536) * bytesPerSector;
     const legacyTree = join(scratch, 'legacy-tree.nsk');
@@ -1110,7 +1132,7 @@ try {
       await command('./a.out', 'at286% ');
       await command('echo $?', '\r\n0\r\n');
     });
-    console.log('Passed: earlier 4608-sector partitions still write their first spool group and load unsorted version 1 source indexes.');
+    console.log('Passed: the minimum CF partition supports its first spool group and unsorted version 1 source indexes.');
   } finally {
     closeSync(fd);
   }

@@ -221,6 +221,7 @@ spool_pipe_end:
     xchg ax, [ss:SPOOL_CAPTURE_RECORD+bx]
     mov [pipe_record+bx], ax
     mov word [capture_on+bx], 0
+    mov word [bp+F_CX], 1       ; A spill can use every value in the length word.
     mov ax, [ss:SPOOL_CAPTURE_POS+bx]
     jmp sys_return
 .failed:

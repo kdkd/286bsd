@@ -15,6 +15,7 @@ asm_raw_prepare:
     sub cx, si
     inc ax
     add ax, cx
+    jc .stage
     cmp ax, ASM_RAW_BYTES
     ja .stage
     add ax, U(asm_program_output)

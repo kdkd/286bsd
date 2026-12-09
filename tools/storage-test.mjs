@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { checkHttpCf } from './http-test.mjs';
+import { maxFileBytes } from './cf-layout.mjs';
 
 export async function checkRoot(consoleCommand, serial, hostsText = 'CF test host') {
   const arenaKiB = process.env.BSD286_CF_SPLIT === '1' ? 285 : 253;
@@ -176,7 +177,7 @@ export async function checkFtpCf({ command, consoleCommand, control, ftpCommand,
 
 async function checkFtpIncoming({ consoleCommand, control, ftpCommand, ftpDownload, ftpUpload }) {
   const prompt = 'at286% ';
-  const binary = Buffer.alloc(32767);
+  const binary = Buffer.alloc(maxFileBytes);
   for (let i = 0; i < binary.length; i++) binary[i] = (i * 73 + (i >> 7)) & 255;
   await consoleCommand('mkdir /spool/incoming', prompt);
   await ftpCommand(control, 'CWD /', '250 Directory changed');
@@ -193,7 +194,7 @@ async function checkFtpIncoming({ consoleCommand, control, ftpCommand, ftpDownlo
   await ftpCommand(control, 'STOR ../escape', '550 File or directory unavailable');
   await consoleCommand('mv /spool/incoming/binary /spool/ftp/binary', prompt);
   assert.deepEqual(await ftpDownload(control, 32176, 'RETR /cf/binary'), binary);
-  await ftpUpload(control, 32177, '/incoming/oversize', Buffer.concat([binary, Buffer.from([1])]), '552 Upload exceeds 32767 bytes');
+  await ftpUpload(control, 32177, '/incoming/oversize', Buffer.concat([binary, Buffer.from([1])]), '552 Upload exceeds 65535 bytes');
   await ftpUpload(control, 32178, 'aborted', binary.subarray(0, 1000), '426 Data connection closed', () => true);
   await ftpUpload(control, 32179, 'collision', binary.subarray(0, 1000), '450 Incoming directory changed', async () => {
     await consoleCommand('write /spool/incoming/collision keeper', prompt);
@@ -209,7 +210,7 @@ async function checkFtpIncoming({ consoleCommand, control, ftpCommand, ftpDownlo
   assert.equal((await ftpDownload(control, 32183, 'NLST')).toString(), 'empty\r\n');
   await consoleCommand('rm /spool/incoming/empty', prompt);
   await consoleCommand('rmdir /spool/incoming', prompt);
-  console.log('Passed: FTP uploads to CF preserve a 32,767-byte binary, publish only after FIN, and discard failed uploads.');
+  console.log('Passed: FTP uploads to CF preserve a 65,535-byte binary, publish only after FIN, and discard failed uploads.');
   return binary;
 }
 

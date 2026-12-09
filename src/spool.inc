@@ -2,12 +2,18 @@
 ; Each length or name change commits to the other bank of that group.
 %define SPOOL_HEADER_GEN 16
 %define SPOOL_HEADER_SUM 18
-%define SPOOL_DATA (CF_SPOOL_LBA+2-SPOOL_RECORD)
+%assign SPOOL_DATA CF_SPOOL_LBA+2-SPOOL_EXTENT_SECTORS
 %if SPOOL_HEADER_MTIME+4*SPOOL_GROUP_FILES > SPOOL_RECORD
     %error Spool directory timestamps exceed the header
 %endif
 %if CF_SPOOL_LBA != CF_VOLUME_SECTORS || CF_SPOOL_LBA+SPOOL_GROUPS*SPOOL_GROUP_SECTORS > CF_SPOOL_SECTORS || (SPOOL_GROUP_FILES+1)*SPOOL_RECORD != 512
     %error Invalid CF spool layout
+%endif
+%if CF_SPOOL_LBA+SPOOL_GROUP_SECTORS > CF_SPOOL_MIN_SECTORS || SPOOL_EXTENT_SECTORS*512-1 != SPOOL_MAX
+    %error Spool extent does not match the maximum file size
+%endif
+%if SPOOL_EXTENT_SECTORS != 2*SPOOL_RECORD
+    %error Update spool_data_lba for this record to extent ratio
 %endif
 %if CF_SPOOL_LBA+SPOOL_WIDE_GROUPS*SPOOL_GROUP_SECTORS > CF_SPOOL_WIDE_SECTORS || SPOOL_WIDE_GROUPS*8-1 > SPOOL_SLOT_MASK
     %error Invalid wide CF spool layout
@@ -15,7 +21,7 @@
 
 spool_boot:
     mov ax, [cf_limit]
-    cmp ax, CF_SPOOL_V1_SECTORS
+    cmp ax, CF_SPOOL_MIN_SECTORS
     jb .done
     pusha
     push es
@@ -114,8 +120,6 @@ spool_header:
     jne .bad
     mov bx, swap_sector+SPOOL_RECORD
 .record:
-    cmp word [bx+SPOOL_LENGTH], SPOOL_MAX
-    ja .bad
     mov di, bx
     mov cx, SPOOL_LENGTH
     cmp bp, SPOOL_FORMAT_DIRS
@@ -695,11 +699,12 @@ spool_patch:
     pop di
     ret
 
-; Remove the directory padding from the logical record offset.
+; Translate a directory byte offset to the first sector of its extent.
 spool_data_lba:
     mov dx, bx
     shr dx, 9
-    imul dx, dx, SPOOL_GROUP_SECTORS-512
+    imul dx, dx, SPOOL_GROUP_SECTORS-1024
+    add dx, bx
     add dx, bx
     add dx, SPOOL_DATA
     ret
@@ -1457,8 +1462,6 @@ spool_duplicate_data:
 spool_put_buffer:
     mov di, [current]
     mov cx, [bp+F_BX]
-    cmp cx, SPOOL_MAX
-    ja syscall.invalid
     mov ax, [bp+F_SI]
     add ax, cx
     jc syscall.invalid
@@ -1631,7 +1634,7 @@ proc_spool_usage:
     jmp vfs_empty
 
 spool_usage_name db "/spool                ",0
-spool_magic db "286BSD-SPOOL-v1",0
+spool_magic db "286BSD-SPOOL-v4",0
 spool_magic_end:
 
 %ifdef CF_COMMAND_OVERLAYS

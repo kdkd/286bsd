@@ -550,8 +550,6 @@ desk_import_file:
 .sized_stream:
     test dx, dx
     jnz .abort
-    cmp cx, SPOOL_MAX
-    ja .abort
 .stream:
     call [U(stream_read)]
     jc .abort

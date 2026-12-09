@@ -377,6 +377,6 @@ ftp_incoming_root_list db "pub",13,10,"tmp",13,10,"incoming",13,10
 ftp_incoming_root_list_end:
 ftp_all_root_list db "pub",13,10,"tmp",13,10,"cf",13,10,"incoming",13,10
 ftp_all_root_list_end:
-ftp_incoming_full db "552 Upload exceeds 32767 bytes",13,10,0
+ftp_incoming_full db "552 Upload exceeds 65535 bytes",13,10,0
 ftp_incoming_conflict db "450 Incoming directory changed during transfer",13,10,0
 ftp_incoming_error db "451 Could not write to CF",13,10,0

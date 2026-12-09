@@ -893,9 +893,10 @@ proc_fd_seek32:
     js syscall.invalid
     cmp byte [ss:di], VFS_FAT
     je .store
-    ; Current writable files and non-FAT backend offsets remain bounded.
     test dx, dx
     jnz syscall.invalid
+    cmp byte [ss:di], VFS_SPOOL
+    je .store
     test cx, cx
     js syscall.invalid
 .store:

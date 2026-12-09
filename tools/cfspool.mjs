@@ -3,7 +3,7 @@ import {
 } from 'node:fs';
 import {
   checksumOffset, checksumWords, directoryFlag, generationOffset, groupCount, groupFiles,
-  groupSectors, idOffset, legacySectors, lengthOffset, maxFileBytes, mtimeOffset, recordBytes,
+  extentSectors, groupSectors, idOffset, minSpoolSectors, lengthOffset, maxFileBytes, mtimeOffset, recordBytes,
   moveChecksumOffset, moveLba, moveMagic, parentIdOffset, parentSlotMask, parentSlotOffset,
   sectorBytes, spoolDirectoryMagic,
   spoolLba, spoolMagic, spoolWideMagic, volumeMagic, volumeSectors,
@@ -72,8 +72,7 @@ function readBank(fd, lba, maximumVersion) {
   for (let slot = 1; slot <= groupFiles; slot++) {
     const offset = slot * recordBytes;
     const zero = bytes.indexOf(0, offset);
-    if (bytes.readUInt16LE(offset + lengthOffset) > maxFileBytes ||
-        zero < 0 || zero >= offset + (directories ? parentSlotOffset : lengthOffset)) return null;
+    if (zero < 0 || zero >= offset + (directories ? parentSlotOffset : lengthOffset)) return null;
   }
   return { bytes, version, directories, generation: bytes.readUInt16LE(generationOffset) };
 }
@@ -85,7 +84,7 @@ function readDirectory(fd, volume) {
       const checksum = intent.readUInt16LE(moveChecksumOffset);
       intent.writeUInt16LE(0, moveChecksumOffset);
       if (checksumWords(intent) === checksum) {
-        throw new Error('Boot disk-loaded 286BSD 1.05 or later to recover a pending spool rename');
+        throw new Error('Boot the matching disk-loaded 286BSD kernel to recover a pending spool rename');
       }
     }
   }
@@ -116,7 +115,7 @@ function readDirectory(fd, volume) {
         parentSlot: type & parentSlotMask,
         parentId: active.directories ? active.bytes.readUInt16LE(offset + parentIdOffset) : 0,
         directory: Boolean(type & directoryFlag),
-        data: (base + 2 + (slot - 1) * recordBytes) * sectorBytes,
+        data: (base + 2 + (slot - 1) * extentSectors) * sectorBytes,
         nextBank: (base + Number(active === first)) * sectorBytes, active,
       });
     }
@@ -210,7 +209,7 @@ function main(args) {
       throw new Error('Expected a sector-aligned regular image file');
     }
     const volume = findVolume(fd, stat.size / sectorBytes);
-    if (volume.length < legacySectors) throw new Error('This volume has no spool directory');
+    if (volume.length < minSpoolSectors) throw new Error('This volume has no spool directory');
     const { entries, directories } = readDirectory(fd, volume);
     if (list) {
       for (const entry of entries) {
