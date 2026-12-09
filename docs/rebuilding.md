@@ -136,6 +136,14 @@ and branch relaxation overlay. They write `/spool/make.ovl`,
 
 The `native-cc` and `native-cc-library` targets assemble the C compiler
 and its library overlay into `/spool/cc.ovl` and `/spool/cc-lib.ovl`.
+On the CF workstation, `make -f /usr/src/sys/kern/Makefile.cc native-link-cc`
+builds `/spool/cc.ovl` using definitions emitted by the guest assembler
+from the resident shell, worker runtime, and compiler library sources.
+The resident shell and compiler library builds still use the seed maps
+from the workstation image. The symbol-bearing intermediates end in a
+16-bit table offset and a magic word. `symdefs` reads their records and
+writes `/spool/cc-link.inc` for the compiler assembly.
+
 The `native-files` target assembles the file commands, including `cp`,
 `touch`, `wc`, and `ar`, into `/spool/files.ovl`.
 The `native-editor` target assembles the editors and file browser into

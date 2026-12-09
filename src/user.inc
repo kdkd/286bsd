@@ -1229,6 +1229,19 @@ root_buffer_a equ shell_overlay_end
 %else
 root_buffer_a equ rootfs_files+ROOTFS_BYTES
 %endif
+%macro shell_cc_workspace 0
+cc_macros equ native_launch
+%ifdef CF_COMMAND_OVERLAYS
+cc_macro_ident equ cc_macros+CC_MACRO_SLOTS*CC_MACRO_RECORD_BYTES
+cc_macro_end equ cc_macro_ident+CC_MACRO_NAME_BYTES
+; Switch emission starts after the last header read.
+cc_switch_tables equ root_buffer_a
+%else
+cc_macro_ident equ cc_ident
+cc_switch_tables equ cc_macros+CC_MACRO_SLOTS*CC_MACRO_RECORD_BYTES
+%endif
+%endmacro
+
 %macro shell_workspace 0
 executable equ root_buffer_a+root_buffer_bytes
 literal_buffer equ executable+CC_TEXT_BYTES
@@ -1269,16 +1282,7 @@ asm_symbols equ cc_source+FILE_CAPACITY+1
 tftp_request_area equ cc_source+FILE_CAPACITY+1
 native_launch equ cc_source+CC_SOURCE_MAX+1
 native_args equ native_launch+EXEC_LAUNCH_HEADER
-cc_macros equ native_launch
-%ifdef CF_COMMAND_OVERLAYS
-cc_macro_ident equ cc_macros+CC_MACRO_SLOTS*CC_MACRO_RECORD_BYTES
-cc_macro_end equ cc_macro_ident+CC_MACRO_NAME_BYTES
-; Switch emission starts after the last header read.
-cc_switch_tables equ root_buffer_a
-%else
-cc_macro_ident equ cc_ident
-cc_switch_tables equ cc_macros+CC_MACRO_SLOTS*CC_MACRO_RECORD_BYTES
-%endif
+shell_cc_workspace
 ; The editor and the C compiler cannot run at the same time in one shell.
 ed_buffer equ cc_source
 ed_path equ ed_buffer+ED_BUFFER_CAPACITY+1

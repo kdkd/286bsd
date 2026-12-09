@@ -5339,25 +5339,43 @@ async function checkNativeShell(serial) {
     ['native-make-overlay', 'make.ovl', 'shell_build_overlay'],
     ['native-as-storage', 'as-storage.ovl', 'shell_as_storage_overlay'],
     ['native-as', 'as.ovl', 'shell_assembler_overlay'],
-    ['native-cc', 'cc.ovl', 'shell_cc_overlay'],
+    ['native-link-cc', 'cc.ovl', 'shell_cc_overlay', 'Makefile.cc'],
     ['native-cc-library', 'cc-lib.ovl', 'shell_cc_library_overlay'],
     ['native-files', 'files.ovl', 'shell_files_overlay'],
     ['native-editor', 'editor.ovl', 'shell_editor_overlay'],
-  ].map(([target, file, name]) => {
+  ].map(([target, file, name, makefile = 'Makefile.at']) => {
     const overlay = info.overlays.find(({ label }) => label === name);
     assert.ok(overlay, name);
-    return { target, file, lba: overlay.lba, bytes: overlay.padded.subarray(0, info.values.get(name + '_size')) };
+    return { target, file, makefile, lba: overlay.lba, bytes: overlay.padded.subarray(0, info.values.get(name + '_size')) };
   });
-  targets.unshift({ target: 'native-resident', file: 'shell.bin', lba: shellLba + 1, bytes: stock.subarray(0, info.bytes) });
+  targets.unshift({ target: 'native-resident', file: 'shell.bin', makefile: 'Makefile.at',
+    lba: shellLba + 1, bytes: stock.subarray(0, info.bytes) });
   try {
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
       await command('srcmount', 'Mounted read-only /usr/src overlay');
-      for (const { target, file } of targets) {
-        await command('make -f /usr/src/sys/kern/Makefile.at ' + target, 'as: wrote /spool/' + file);
+      for (const { target, file, makefile } of targets) {
+        await command(`make -f /usr/src/sys/kern/${makefile} ${target}`, 'as: wrote /spool/' + file);
         await command('echo $?', '\r\n0\r\n');
       }
-    }, 120000);
+      await command('/spool/symdefs /spool/shell.bin', 'symdefs: cannot read symbol table');
+      await command('echo $?', '\r\n1\r\n');
+    }, 180000);
+
+    const definitions = join(scratch, 'cc-link.inc');
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'cc-link.inc', definitions]);
+    const actual = readFileSync(definitions, 'ascii').trim().split(/\r?\n/).map(line => {
+      const match = line.match(/^(?:%define (\w+) |(\w+) equ )(-?\d+)$/);
+      assert.ok(match, line);
+      return `${match[1] ?? match[2]} ${Number(match[3]) & 0xffff}`;
+    }).sort();
+    const runtimeOrigin = info.imports.get('compiler_worker_image');
+    const expected = [...info.imports].filter(([name]) => name.startsWith('compiler_')).map(([label, address]) => {
+      const name = label.slice('compiler_'.length);
+      const origin = /^(lib|worker)_/.test(name) ? runtimeOrigin : 0;
+      return `${name} ${(address - origin) & 0xffff}`;
+    }).sort();
+    assert.deepEqual(actual, expected);
 
     const image = readFileSync(disk);
     for (const { file, lba, bytes } of targets) {
@@ -5396,7 +5414,7 @@ async function checkNativeShell(serial) {
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: the guest-built shell and overlays match NASM and run native builds, file commands, and ed after reboot.');
+  console.log('Passed: guest-linked cc and the other rebuilt shell overlays match NASM and run builds, file commands, and ed after reboot.');
 }
 
 async function checkAssemblerRuntime(serial) {

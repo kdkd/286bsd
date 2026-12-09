@@ -8,7 +8,7 @@ native-kernel-vt:
 native-kernel-net:
 	$(ASM) -o /spool/286net.com $(KERN)/assemble-net.s
 native-kernel-xtide:
-	$(ASM) -DCF_XTIDE=1 -DNE2K_BASE=0x320 -o /spool/xtide.com $(KERN)/assemble-net.s
+	as -O -DCF_XTIDE=1 -DNE2K_BASE=0x320 -I $(KERN) -b -o /spool/xtide.com $(KERN)/assemble-net.s
 native-runtime:
 	$(ASM) -o /spool/runtime.bin $(KERN)/assemble-runtime.s
 native-pack-runtime: native-runtime

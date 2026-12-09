@@ -1,0 +1,4 @@
+compiler_import "cc_find_library_call", cc_find_library_call
+compiler_import "cc_getopt_find_global", cc_getopt_find_global
+compiler_import "cc_getopt_index_argument", cc_getopt_index_argument
+compiler_import "cc_getopt_load_argument", cc_getopt_load_argument
