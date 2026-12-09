@@ -563,6 +563,41 @@ async function checkSignedTypes(command) {
   console.log('Passed: native scalar casts preserve precedence and work in constant expressions.');
 }
 
+async function checkLegacyParameters(command) {
+  const path = '/spool/legacy-params.c';
+  const program = '/spool/legacy-params';
+  await command('write ' + path + ' int legacy(const char *a, int b, const char *c);', prompt);
+  for (const line of [
+    'int sum(a,b) int b; {return a+b;}',
+    'int step(v,n) int n; signed *v; {return v[n];}',
+    'const char *label(s) const char *s; {return s;}',
+    'int main(void){int sample[2]={4,8};',
+    'if (legacy(label("abc"),1,"ABC")!=164) return 11;',
+    'if (sum(4,9)!=13 || step(sample,1)!=8) return 12;',
+    'puts("old-style helper parameters"); return 0;}',
+    'int legacy(a,b,c)',
+    'register const char *a, *c;',
+    'signed short b;',
+    '{return a[b]+c[b];}',
+  ]) {
+    await command('append ' + path + ' ' + line, prompt);
+  }
+  await command('cc -o ' + program + ' ' + path, 'cc: wrote ' + program);
+  await command(program, '\r\nold-style helper parameters\r\n');
+  await command('echo $?', '\r\n0\r\n');
+  for (const invalid of [
+    'int f(a) int a,a; {return a;}',
+    'int f(a) int b; {return a;}',
+    'int f(a,a) int a; {return a;}',
+  ]) {
+    await command('write ' + path + ' ' + invalid + ' int main(void){return 0;}', prompt);
+    await command('cc ' + path, 'cc: unsupported syntax or size');
+    await command('echo $?', '\r\n1\r\n');
+  }
+  await command('rm ' + path + ' ' + program, prompt);
+  console.log('Passed: K&R parameter declarations match ANSI prototypes and reject duplicate or unknown names.');
+}
+
 async function checkTypedefs(command) {
   const path = '/spool/type-alias.c';
   await command('write ' + path + ' typedef short int Word;', prompt);
@@ -7913,6 +7948,7 @@ try {
       await checkSizeof(command);
       await checkArrayInitializers(command);
       await checkSignedTypes(command);
+      await checkLegacyParameters(command);
       await checkTypedefs(command);
       await checkEnums(command);
       if (directories) await checkBuildPaths(command);

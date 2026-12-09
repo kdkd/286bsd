@@ -145,10 +145,18 @@ cc_define_helper:
     mov bx, U(token_void)
     call cc_token
     jnc .finish_parameters
+    push si
+    call cc_parameter_base
+    jc .identifier_list
+    pop bx
+    jmp .typed
 .parameter:
     cmp byte [U(cc_signature)], CC_FUNCTION_ARGS
     jae .error
-    call cc_helper_parameter
+    call cc_parameter_base
+    jc .error
+.typed:
+    call cc_typed_parameter
     jc .error
     inc byte [U(cc_signature)]
     mov bx, U(token_comma)
@@ -157,6 +165,11 @@ cc_define_helper:
 .finish_parameters:
     mov bx, U(token_rparen)
     call cc_token
+    jc .error
+    jmp .signature
+.identifier_list:
+    pop si
+    call cc_knr_parameters
     jc .error
 .signature:
     mov bx, [U(cc_defining)]
@@ -209,29 +222,48 @@ cc_define_helper:
 .done:
     ret
 
-cc_helper_parameter:
+; Parse the parameter's base type or declarator without assigning a slot.
+cc_parameter_base:
     call cc_register_hint
     call cc_integer_type
-    jc .character
-    call cc_declarator_star
-    jc .name
-    mov cl, [U(cc_signature)]
-    mov ax, 1
-    shl ax, cl
-    or [U(cc_word_slots)], ax
-    jmp .pointer
-.character:
+    mov al, 2
+    jnc .done
     call cc_char_type
-    jc .done
+    mov al, 1
+.done:
+    ret
+
+cc_parameter_declarator:
+    push ax
     call cc_declarator_star
+    pop ax
+    jc .scalar
+    or al, 4
+    ret
+.scalar:
+    cmp al, 2                  ; Byte parameters require a pointer.
+    ret
+
+; AL describes its type and DX selects the argument slot.
+cc_mark_parameter:
+    cmp al, 4
+    jb .done
+    or [U(cc_signature)+1], dl
+    or [U(cc_pointer_slots)], dx
+    cmp al, 6
+    jne .done
+    or [U(cc_word_slots)], dx
+.done:
+    clc
+    ret
+
+cc_typed_parameter:
+    call cc_parameter_declarator
     jc .done
     mov cl, [U(cc_signature)]
-    mov ax, 1
-    shl ax, cl
-.pointer:
-    or [U(cc_signature)+1], al
-    or [U(cc_pointer_slots)], ax
-.name:
+    mov dx, 1
+    shl dx, cl
+    call cc_mark_parameter
     call cc_identifier
     jc .unnamed
     jmp cc_register_local
@@ -239,6 +271,64 @@ cc_helper_parameter:
     clc
 .done:
     ret
+
+; Identifier lists allocate stack slots in calling order. The declarations
+; that follow may describe them in another order. Remaining slots are int.
+cc_knr_parameters:
+.name:
+    cmp byte [U(cc_symbol_count)], CC_FUNCTION_ARGS
+    jae cc_call_error
+    call cc_identifier
+    jc cc_call_error
+    call cc_register_local
+    jc cc_call_error
+    mov bx, U(token_comma)
+    call cc_token
+    jnc .name
+    mov bx, U(token_rparen)
+    call cc_token
+    jc cc_call_error
+    mov al, [U(cc_symbol_count)]
+    mov [U(cc_signature)], al
+    mov byte [U(cc_knr_seen)], 0
+.group:
+    call skip_spaces
+    cmp byte [si], '{'
+    je .body
+    call cc_parameter_base
+    jc cc_call_error
+    mov [U(cc_knr_width)], al
+.declaration:
+    mov al, [U(cc_knr_width)]
+    call cc_parameter_declarator
+    jc cc_call_error
+    push ax
+    call cc_identifier
+    jc .bad_name
+    call cc_lookup
+    pop ax
+    jc cc_call_error
+    mov dx, 1
+    shl dx, cl
+    test [U(cc_knr_seen)], dl
+    jnz cc_call_error
+    or [U(cc_knr_seen)], dl
+    call cc_mark_parameter
+    mov bx, U(token_comma)
+    call cc_token
+    jnc .declaration
+    call cc_end_statement
+    jnc .group
+    ret
+.bad_name:
+    pop ax
+    jmp cc_call_error
+.body:
+    clc
+    ret
+
+cc_knr_seen db 0
+cc_knr_width db 0
 %endif
 
 %ifdef CF_COMMAND_OVERLAYS

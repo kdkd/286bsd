@@ -5,6 +5,8 @@ cc [-o PATH] FILE.c builds native i286 code. Without -o, run ./a.out.
 Disk-loaded builds allow 16 scalar slots per function, 16 helpers, and
 five arguments per helper. Other builds allow 8, 4, and 2.
 Disk-loaded builds accept prototypes, void helpers, and helpers after main.
+Old-style function definitions can declare parameter types after the list
+of names. Names without a following type declaration default to int.
 Use if, while, for (;;), switch, and return. Disk-loaded builds add
 do-while and prefix ++ and -- for integer variables.
 AT CF and disk-loaded builds support for-loop assignments, postfix ++
