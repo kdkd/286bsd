@@ -755,7 +755,7 @@ cc_sizeof_type:
     call cc_declarator_star
     pop ax
     jc .sized
-    mov ax, 2
+    jmp .word_type
 .sized:
     test ax, ax
     jz cc_call_error

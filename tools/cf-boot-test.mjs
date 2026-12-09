@@ -716,6 +716,7 @@ async function checkSizeof(command) {
     'int words[PARTS+1]; char bytes[sizeof(words)-3]; char *p = "abc"; int value=12;',
     'int *q=words;',
     'if (sizeof(int)!=2 || sizeof(char)!=1 || sizeof(void *)!=2 || sizeof(char **)!=2) return 1;',
+    'if (sizeof(char const * const **)!=2) return 10;',
     'if (sizeof(words)!=10 || sizeof bytes!=7 || sizeof p!=2 || sizeof global!=2 || global!=3) return 2;',
     'if (sizeof(argc)!=2 || sizeof argv!=2 || sizeof value!=2 || sizeof(42)!=2) return 3;',
     'if (sizeof("a\\nb\\0c")!=6 || sizeof(\'a\')!=2) return 4;',
