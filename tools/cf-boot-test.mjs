@@ -566,9 +566,9 @@ async function checkSignedTypes(command) {
 async function checkLegacyParameters(command) {
   const path = '/spool/legacy-params.c';
   const program = '/spool/legacy-params';
-  await command('write ' + path + ' int legacy(const char *a, int b, const char *c);', prompt);
+  await command('write ' + path + ' legacy(const char *a, int b, const char *c);', prompt);
   for (const line of [
-    'int sum(a,b) int b; {return a+b;}',
+    'static sum(a,b) int b; {return a+b;}',
     'int step(v,n) int n; signed *v; {return v[n];}',
     'const char *label(s) const char *s; {return s;}',
     'int main(void){int sample[2]={4,8};',
@@ -586,6 +586,7 @@ async function checkLegacyParameters(command) {
   await command(program, '\r\nold-style helper parameters\r\n');
   await command('echo $?', '\r\n0\r\n');
   for (const invalid of [
+    'garbage;',
     'int f(a) int a,a; {return a;}',
     'int f(a) int b; {return a;}',
     'int f(a,a) int a; {return a;}',
@@ -595,7 +596,7 @@ async function checkLegacyParameters(command) {
     await command('echo $?', '\r\n1\r\n');
   }
   await command('rm ' + path + ' ' + program, prompt);
-  console.log('Passed: K&R parameter declarations match ANSI prototypes and reject duplicate or unknown names.');
+  console.log('Passed: K&R declarations and implicit int returns match ANSI prototypes and reject malformed declarations.');
 }
 
 async function checkTypedefs(command) {

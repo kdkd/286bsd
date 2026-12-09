@@ -25,17 +25,20 @@
 %define CC_ARGS_NPNNPN 0x52
 %define CC_ARGS_NPNNPP 0x72
 
+%macro cc_builtin_target 3
+    cc_table_entry %1, %2
+    db %3
+%endmacro
+
 %macro cc_builtin_inline 3
-    cc_table_entry %1, U(%2)
-    db %3 | 0x80
+    cc_builtin_target %1, U(%2), %3 | 0x80
 %endmacro
 
 %endif
 
 %macro cc_builtin_native 4
 %ifdef CF_COMMAND_OVERLAYS
-    cc_table_entry %1, WX(%2)
-    db %3
+    cc_builtin_target %1, WX(%2), %3
 %else
     cc_table_entry %1, U(%4)
 %endif

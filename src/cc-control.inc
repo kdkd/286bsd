@@ -128,16 +128,22 @@ cc_statement:
     jnc .defined
 %endif
     call cc_find_fd_call
+%ifdef CF_COMMAND_OVERLAYS
+    jc .name
+%else
     jc .nullary
+%endif
     call ax
     jc .error
     jmp cc_end_statement
+%ifndef CF_COMMAND_OVERLAYS
 .nullary:
     call cc_find_nullary
     jc .name
     call cc_nullary_function
     jc .error
     jmp cc_end_statement
+%endif
 .name:
     call cc_identifier
     jc .error

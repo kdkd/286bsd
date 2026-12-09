@@ -71,6 +71,7 @@ cc_open_expression:
     jc cc_fd_error
     jmp cc_fd_finish
 
+%ifndef CF_COMMAND_OVERLAYS
 cc_read_expression:
     mov ax, WX(lib_read)
     jmp cc_fd_io
@@ -85,6 +86,7 @@ cc_fd_io:
     call cc_fd_next_number
     jc cc_fd_error
     jmp cc_fd_finish
+%endif
 
 %ifdef CF_COMMAND_OVERLAYS
 cc_fgetc_expression:
@@ -1099,8 +1101,8 @@ token_address db "&",0
 %endif
 cc_fd_calls:
     cc_builtin_special "open", U(cc_open_expression)
-    cc_builtin_special "read", U(cc_read_expression)
-    cc_builtin_special "write", U(cc_write_expression)
+    cc_builtin_native "read", lib_read, CC_ARGS_NPN, cc_read_expression
+    cc_builtin_native "write", lib_write, CC_ARGS_NPN, cc_write_expression
     cc_builtin_special "close", U(cc_close_expression)
     cc_builtin_special "isatty", U(cc_isatty_expression)
     cc_builtin_native "ioctl", lib_ioctl, CC_ARGS_NNP, cc_ioctl_expression
@@ -1117,6 +1119,12 @@ cc_fd_calls:
     cc_builtin_native "strncmp", lib_strncmp, CC_ARGS_PPN, cc_strncmp_expression
 %endif
 %ifdef CF_COMMAND_OVERLAYS
+    cc_builtin_target "getpid", WX(lib_getpid), CC_ARGS_NONE
+    cc_builtin_target "getppid", WX(lib_getppid), CC_ARGS_NONE
+    cc_builtin_target "getuid", WX(lib_getuid), CC_ARGS_NONE
+    cc_builtin_target "getgid", WX(lib_getgid), CC_ARGS_NONE
+    cc_builtin_target "sync", WX(lib_sync), CC_ARGS_NONE
+    cc_builtin_target "getchar", W(lib_getchar), CC_ARGS_NONE
     cc_builtin_special "atoi", U(cc_factor.atoi)
     cc_builtin_special "strlen", U(cc_factor.strlen)
     cc_builtin_special "strcmp", U(cc_strcmp)

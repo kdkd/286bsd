@@ -259,7 +259,7 @@ cc_translation_unit:
     mov dl, CC_FUNC_RET_VOID
     jnc .helper_result
     call cc_char_type
-    jc .implicit_main
+    jc .implicit_int
     call cc_declarator_star
     jc .done
     mov dl, CC_FUNC_RET_POINTER
@@ -269,11 +269,15 @@ cc_translation_unit:
     jnc cc_call_error
     mov [U(cc_return_type)], dl
     jmp .helper
-.implicit_main:
+.implicit_int:
 %endif
     mov bx, U(token_main)
     call cc_token
+%ifdef CF_COMMAND_OVERLAYS
+    jc .helper
+%else
     jc .done
+%endif
 .entry:
 %ifdef CF_COMMAND_OVERLAYS
     cmp byte [U(cc_main_seen)], 0
@@ -564,6 +568,7 @@ cc_end_statement:
     mov bx, U(token_semi)
     jmp cc_token
 
+%ifndef CF_COMMAND_OVERLAYS
 cc_find_nullary:
     mov bx, U(cc_nullary_table)
     jmp cc_find_token
@@ -581,6 +586,7 @@ cc_nullary_function:
 .error:
     pop ax
     jmp cc_call_error
+%endif
 
 cc_putchar_expression:
     mov ax, W(lib_putchar)
@@ -1374,6 +1380,7 @@ token_fputs db "fputs",0
 token_return db "return",0
 token_semi db ";",0
 token_quote db '"',0
+%ifndef CF_COMMAND_OVERLAYS
 token_getchar db "getchar",0
 token_getpid db "getpid",0
 token_getppid db "getppid",0
@@ -1388,7 +1395,6 @@ cc_nullary_table:
     dw U(token_getgid), WX(lib_getgid)
     dw U(token_sync), WX(lib_sync)
     dw 0
-%ifndef CF_COMMAND_OVERLAYS
 token_atoi db "atoi",0
 token_strlen db "strlen",0
 token_strcmp db "strcmp",0

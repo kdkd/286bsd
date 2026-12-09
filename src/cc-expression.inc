@@ -449,8 +449,10 @@ cc_factor:
     jc .nullary
     jmp ax
 .nullary:
+%ifndef CF_COMMAND_OVERLAYS
     call cc_find_nullary
     jnc cc_nullary_function
+%endif
     cmp byte [U(cc_has_args)], 0
     je .local
     mov bx, U(token_argv)
