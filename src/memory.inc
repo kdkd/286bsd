@@ -199,6 +199,17 @@ proc_meminfo:
     mov si, memory_where_high
 .where:
     call tty_puts
+%ifdef CF_AS_STORAGE
+    call spool_work_ram_available
+    jc .total_only
+    mov si, memory_work_label
+    call tty_puts
+    mov ax, SPOOL_WORK_RAM_KIB
+    call kdecimal
+    mov si, memory_where_high
+    call tty_puts
+.total_only:
+%endif
     xor ax, ax
     jmp sys_return
 .total:
@@ -213,4 +224,7 @@ memory_where_low db " KiB conventional",13,10,0
 memory_where_high db " KiB extended",13,10,0
 %ifdef CF_COMMAND_OVERLAYS
 memory_where_reclaimed db " KiB conventional (reclaimed DOS)",13,10,0
+%endif
+%ifdef CF_AS_STORAGE
+memory_work_label db "Assembler scratch:   ",0
 %endif

@@ -1,10 +1,20 @@
 ; BH selects a work extent, and BL selects a sector within that extent.
 ; These anonymous slots belong to the calling shell.
+%define SPOOL_WORK_RAM_RECORD 1
+%if SPOOL_EXTENT_SECTORS != 128
+    %error Each RAM work extent uses one 64 KiB segment
+%endif
+
 spool_work_open:
     call spool_work_select
     jc syscall.invalid
     cmp word [spool_work_record+bx], 0
     jne .reset
+    call spool_work_ram_available
+    jc .disk
+    mov word [spool_work_record+bx], SPOOL_WORK_RAM_RECORD
+    jmp .reset
+.disk:
     push bx
     mov ax, STORE_SEG
     mov es, ax
@@ -41,8 +51,8 @@ spool_work_release_extent:
     push di
     xor di, di
     xchg di, [spool_work_record+bx]
-    test di, di
-    jz .done
+    cmp di, SPOOL_WORK_RAM_RECORD
+    jbe .done
     shr di, 6
     dec byte [ss:SPOOL_REFS+di-1]
 .done:
@@ -58,6 +68,15 @@ spool_work_read:
     jae syscall.invalid
     call spool_work_address
     jc syscall.invalid
+    cmp ax, SPOOL_WORK_RAM_RECORD
+    jne .disk
+    call spool_work_ram_span
+    push ds
+    mov ds, ax
+    rep movsw
+    pop ds
+    jmp vfs_empty
+.disk:
     xor si, si
     mov cx, 512
     call cf_read_cached
@@ -71,9 +90,20 @@ spool_work_write:
     jae syscall.invalid
     cmp si, [spool_work_pages+bx]
     ja syscall.invalid
-    mov ax, 0x30
     call spool_work_address
     jc syscall.invalid
+    cmp ax, SPOOL_WORK_RAM_RECORD
+    jne .disk
+    call spool_work_ram_span
+    push ds
+    push es
+    pop ds
+    mov es, ax
+    xchg si, di
+    rep movsw
+    pop ds
+    jmp .count
+.disk:
     call cf_cache_lookup
     jc .transfer
     mov word [cf_cache_lba+bx], 0
@@ -86,6 +116,7 @@ spool_work_write:
     call ata_transfer
     pop ds
     jc syscall.invalid
+.count:
     mov bx, [current]
     call spool_work_select
     cmp si, [spool_work_pages+bx]
@@ -95,26 +126,49 @@ spool_work_write:
     jmp vfs_empty
 
 spool_work_address:
-    push ax
     push bx
     mov bx, [current]
     mov cx, 512
     call vfs_user_span
     pop bx
     jc .done
-    mov bx, [spool_work_record+bx]
-    test bx, bx
+    mov ax, [spool_work_record+bx]
+    test ax, ax
     jz .missing
+    cmp ax, SPOOL_WORK_RAM_RECORD
+    je .ready
+    mov bx, ax
     call spool_data_lba
     add dx, si
     mov cx, 1
+.ready:
     clc
 .done:
-    pop ax
     ret
 .missing:
     stc
     jmp .done
+
+; Use a kernel-only selector for the calling shell's 64 KiB work extent.
+; The window base is reloaded on each synchronous 512-byte transfer.
+spool_work_ram_span:
+    mov ax, bx
+    shr ax, 1
+    add al, SPOOL_WORK_RAM_BANK
+    mov [gdt+SPOOL_WORK_SEG+4], al
+    mov ax, SPOOL_WORK_SEG
+    shl si, 9
+    mov cx, 256
+    ret
+
+spool_work_ram_available:
+    cmp word [boot_high], 0
+    je .unavailable
+    cmp word [boot_extended], SPOOL_WORK_RAM_REQUIRED
+    ret
+.unavailable:
+    stc
+    ret
 
 ; Select the calling shell's record and return the local sector in SI.
 spool_work_select:

@@ -92,6 +92,10 @@ For the DOS pair `286DOS.COM` and `286BSD.IMG`, or a CF image built
 with `CF_VT_SWAP=1`, use the `native-kernel-vt` target. Both targets
 write the COM to `/spool/kernel.com`.
 
+With A20 enabled and at least 2 MiB of extended memory, the CF workstation
+reserves 1 MiB for temporary assembler pages. `meminfo` reports the
+reservation. Smaller configurations store the same pages on CF.
+
 Export it with `uuencode /spool/kernel.com NATIVE.COM`, decode it on the
 host, and copy `NATIVE.COM` to the CF card beside the matching
 `286BSD.IMG`. From DOS, run `NATIVE.COM /B:9600` to use the serial console.

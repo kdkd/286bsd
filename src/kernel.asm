@@ -47,6 +47,12 @@ org 0x100
         %assign VIDEO_PIXELS VIDEO_OTHER
     %endif
 %endif
+%ifdef CF_AS_STORAGE
+    %assign SPOOL_WORK_SEG (VIDEO_PIXELS+8)
+    %assign SPOOL_WORK_RAM_BANK 0x20
+    %assign SPOOL_WORK_RAM_KIB (TTY_COUNT*SPOOL_WORK_EXTENTS*64)
+    %assign SPOOL_WORK_RAM_REQUIRED ((SPOOL_WORK_RAM_BANK-0x10)*64+SPOOL_WORK_RAM_KIB)
+%endif
 %assign DOS_STAGE_BYTES 0xff00
 %assign DOS_RECLAIM_SEG 0x1000
 %assign KSTACK_SIZE 384
@@ -200,6 +206,14 @@ org 0x100
 %endif
 %assign PROCESS_PARAS (SHELL_BANKS*SHELL_ARENA_PARAGRAPHS+WORKER_BANKS*(WORKER_BYTES/16))
 %assign PROCESS_KIB (PROCESS_PARAS/64)
+%ifdef CF_AS_STORAGE
+    %if SPOOL_WORK_RAM_BANK < 0x1a || PROCESS_KIB >= (SPOOL_WORK_RAM_BANK-0x10)*64
+        %error Assembler work extents overlap the existing high-memory arenas
+    %endif
+    %if SPOOL_WORK_RAM_BANK+TTY_COUNT*SPOOL_WORK_EXTENTS > 0x100
+        %error Assembler work extents exceed the 286 segment layout
+    %endif
+%endif
 
 %assign F_DI 0
 %assign F_SI 2
@@ -1553,6 +1567,9 @@ gdt:
 %endif
 %ifdef CF_COMMAND_OVERLAYS
     dw 0xffff,0,0x920a,0        ; VGA graphics aperture at 0xa0000
+%endif
+%ifdef CF_AS_STORAGE
+    dw 0xffff,0,0x9200,0        ; transient assembler workspace window
 %endif
 gdt_end:
 shell_ldt:

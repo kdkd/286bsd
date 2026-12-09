@@ -383,7 +383,7 @@ async function checkNativeKernel() {
     await expect('LAUNCHING NATIVE KERNEL');
     await expect(mounted);
     await commandLine('dmesg', diskReport);
-    await commandLine('meminfo', 'Process arenas:');
+    await commandLine('meminfo', nativeServer ? 'Process arenas:' : 'Assembler scratch:   1024 KiB extended');
     if (nativeNetAdmin) await commandLine('uname -v', '#0: AT CUSTOM!\r\n');
     await commandLine('cc -o /spool/check hello.c', 'cc: wrote /spool/check');
     const hello = nativeNetStore ? '\r\nHello from the 80286.!' : '\r\nHello from the 80286.\r\n';
@@ -395,7 +395,7 @@ async function checkNativeKernel() {
       await checkHttp();
     }
     await commandLine('halt', 'System halted', false);
-  }, '1M', disk, false, nativeServer);
+  }, nativeServer ? '1M' : '3M', disk, false, nativeServer);
   console.log('Passed: FreeDOS launched the ' + size + '-byte guest-assembled kernel, which compiled and ran a C program.');
   if (nativeServer) console.log('Passed: the guest-built server served its CF page through NE2000 HTTP.');
   if (nativeNetStore) console.log('Passed: the server ran the edited runtime and exposed the matching libc archive.');
