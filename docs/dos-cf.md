@@ -98,6 +98,24 @@ srcmount
 as -O -I /usr/src/sys/kern -I /usr/src/ports -b -o /spool/spoolget.com /usr/src/ports/spoolget.s
 ```
 
+## Preserve files when updating a CF image
+
+After rebooting to FreeDOS, unpack the replacement image and its loader
+under spare names. Use the replacement release's `SPOOLGET.COM` to copy
+the current image's files, home and `/tmp` snapshots, and saved logs into
+the staged image.
+
+```dos
+SPOOLGET /U C:\286NET.IMG C:\NEXTNET.IMG
+```
+
+Both images must use the wide CF spool format and have the same size.
+After `SPOOLGET` verifies the copy, move the original loader and image
+to backup names and rename the staged pair to the original names. The
+copy includes `/spool/bin`. Build newer ports from the replacement image's
+source tree when you want to replace those executables. If the copy fails,
+extract a fresh staging image before retrying.
+
 ## Rebuild the workstation from its CF card
 
 From the workstation console, rebuild the resident shell, overlays, and

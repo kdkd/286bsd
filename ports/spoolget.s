@@ -38,6 +38,8 @@ start:
     je pack_image
     cmp al, 'n'
     je pack_net_image
+    cmp al, 'u'
+    je update_image
 .extract:
     mov [image_name], dx
     call argument
@@ -172,8 +174,9 @@ next_component:
     ret
 
 open_image:
-    mov dx, [image_name]
     mov ax, 0x3d00
+open_image_mode:
+    mov dx, [image_name]
     int 0x21
     jc image_open_error
     mov [image_handle], ax
@@ -533,10 +536,12 @@ failed:
     int 0x21
 
 %include "spool-pack.inc"
+%include "spool-update.inc"
 
 usage_msg db "Usage: SPOOLGET IMAGE SPOOL-PATH NEW-FILE",13,10
           db "       SPOOLGET /P IMAGE NEW-IMAGE NEW-LOADER",13,10
-          db "       SPOOLGET /N WORKSTATION SERVER NEW-IMAGE NEW-LOADER",13,10,'$'
+          db "       SPOOLGET /N WORKSTATION SERVER NEW-IMAGE NEW-LOADER",13,10
+          db "       SPOOLGET /U CURRENT-IMAGE STAGED-IMAGE",13,10,'$'
 memory_msg db "SPOOLGET: insufficient DOS memory",13,10,'$'
 path_msg db "SPOOLGET: use a relative spool path",13,10,'$'
 invalid_msg db "SPOOLGET: invalid 286BSD CF image or spool directory",13,10,'$'

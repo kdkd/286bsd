@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import {
   bootMax, checksumWords, groupSectors, moveChecksumOffset, moveLba, moveMagic, sectorBytes,
-  shellBinary, shellLba, spoolLba, wideGroupCount,
+  rootLba, shellBinary, shellEnd, shellLba, spoolLba, wideGroupCount,
 } from './cf-layout.mjs';
 import { makeZStory, storyTitle, storyLine, storySignal } from './z-story.mjs';
 import { decodeUu } from './uu.mjs';
@@ -494,6 +494,13 @@ async function checkSpoolExport() {
   journal.writeUInt16LE(checksumWords(journal), moveChecksumOffset);
   const pendingFile = join(scratch, 'PENDING.IMG');
   writeFileSync(pendingFile, pending);
+  const stagedFile = join(scratch, 'STAGED.IMG');
+  const staged = readFileSync(image);
+  staged[staged.length - 1] ^= 1;
+  writeFileSync(stagedFile, staged);
+  const shortFile = join(scratch, 'SHORT.IMG');
+  const short = staged.subarray(0, staged.length - sectorBytes);
+  writeFileSync(shortFile, short);
   textFile('AUTOEXEC.BAT', [
     '@echo off', 'CTTY COM1',
     'SPOOLGET ' + imageName + ' hello HELLO.BIN',
@@ -506,6 +513,14 @@ async function checkSpoolExport() {
     'if not errorlevel 1 goto failed',
     'SPOOLGET PENDING.IMG hello BUSY.BIN',
     'if not errorlevel 1 goto failed',
+    'SPOOLGET /U PENDING.IMG STAGED.IMG',
+    'if not errorlevel 1 goto failed',
+    'SPOOLGET /U ' + imageName + ' PENDING.IMG',
+    'if not errorlevel 1 goto failed',
+    'SPOOLGET /U ' + imageName + ' SHORT.IMG',
+    'if not errorlevel 1 goto failed',
+    'SPOOLGET /U ' + imageName + ' STAGED.IMG',
+    'if errorlevel 1 goto failed',
     'if exist ABSENT.BIN goto failed',
     'if exist BUSY.BIN goto failed',
     'echo SPOOL EXPORT TEST COMPLETE',
@@ -514,27 +529,37 @@ async function checkSpoolExport() {
     'echo SPOOL EXPORT TEST FAILED',
     ':end',
   ]);
-  run('mcopy', ['-o', '-i', fatImage, startup, extractor, pendingFile, '::']);
+  run('mcopy', ['-o', '-i', fatImage, startup, extractor, pendingFile, stagedFile, shortFile, '::']);
   await boot(false, async (expect) => {
     const output = await expect('SPOOL EXPORT TEST COMPLETE', false);
     assert.match(output, /cannot create a new output file/);
     assert.match(output, /spool file not found/);
     assert.match(output, /finish a pending spool rename/);
+    assert.match(output, /invalid 286BSD CF image or spool directory/);
+    assert.match(output, /copied and verified writable CF state/);
   });
 
   const actual = join(scratch, 'from-dos');
+  const original = readFileSync(saved);
+  for (const [first, last] of [[shellEnd, rootLba], [spoolLba, spoolLba + wideGroupCount * groupSectors]]) {
+    original.copy(staged, first * sectorBytes, first * sectorBytes, last * sectorBytes);
+  }
   for (const [name, bytes] of [
     ['HELLO.BIN', readFileSync(program)],
     ['OUT.BIN', input],
     ['INPUT.BIN', input],
-    [imageName, readFileSync(saved)],
+    [imageName, original],
     ['PENDING.IMG', pending],
+    ['STAGED.IMG', staged],
+    ['SHORT.IMG', readFileSync(shortFile)],
   ]) {
     run('mcopy', ['-o', '-i', fatImage, '::' + name, actual]);
     assert.deepEqual(readFileSync(actual), bytes, name);
   }
   console.log('Passed: FreeDOS exported a guest-built program and a 65,535-byte nested file with the guest-built SPOOLGET.');
   console.log('Passed: SPOOLGET preserved both images and existing output, and rejected a missing file and pending rename.');
+  console.log('Passed: SPOOLGET /U copied exactly the writable CF ranges and refused mismatched sizes and pending renames.');
+  run('mdel', ['-i', fatImage, '::STAGED.IMG', '::SHORT.IMG']);
   if (spoolPack) await checkSpoolRepack(saved, input);
 }
 
