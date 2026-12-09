@@ -16,6 +16,7 @@ export async function checkNativeTerminal({ command, consoleCommand, tcp, waitFo
   await command('/tmp/ttysize', '\r\n24 80\r\n', games);
   await command('/tmp/ttysize | cat', '\r\n31 111\r\n');
   if (splitShell) {
+    await consoleCommand('srcmount', 'Mounted read-only /usr/src overlay');
     await command('cc -o /spool/tput-test /usr/src/ports/extra/tput.c', 'cc: wrote /spool/tput-test');
     await command('/spool/tput-test lines', '\r\n31\r\n');
     await command('/spool/tput-test cm 2 5', '\r\n\x1b[3;6Hat286% ');
