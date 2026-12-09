@@ -6,6 +6,22 @@ cmd_mv:
 copy_file:
     mov [U(file_append)], dx
 %ifdef CF_COMMAND_OVERLAYS
+.options:
+    cmp byte [si], '-'
+    jne .source_word
+    cmp byte [si+2], ' '
+    ja .source_word
+    cmp word [si], '--'
+    je .end_options
+    cmp word [si], '-f'
+    jne .source_word
+    add si, 2
+    call skip_spaces
+    jmp .options
+.end_options:
+    add si, 2
+    call skip_spaces
+.source_word:
     call shell_path_word
     jc .usage
     cmp byte [si], 0
@@ -199,7 +215,11 @@ copy_into_directory:
     ret
 
 cross_device_msg db "mv: cross-device move requires cp and rm",13,10,0
+%ifdef CF_COMMAND_OVERLAYS
+copy_usage db "usage: cp or mv [-f] SOURCE DESTINATION",13,10,0
+%else
 copy_usage db "usage: cp or mv SOURCE DESTINATION",13,10,0
+%endif
 
 %ifdef CF_EXTENDED_IO
 ; The destination is canonical. Read the source through its usual backend.

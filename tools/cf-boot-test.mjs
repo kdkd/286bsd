@@ -1888,6 +1888,13 @@ async function checkRemoveOperands(command) {
   await command('rm -f -- -remove-now', prompt);
   await command('test -e ./-remove-now', prompt);
   await command('echo $?', '\r\n1\r\n');
+  await command('write -f source bytes', prompt);
+  await command('write force-target original bytes', prompt);
+  await command('cp -f -- -f force-copy', prompt);
+  await command('mv -f force-copy force-target', prompt);
+  await command('cat force-target', '\r\nsource bytes\r\n');
+  await command('cat force-copy', 'No such file');
+  await command('rm -- -f force-target', prompt);
   await command('write /spool/whole remove old spelling', prompt);
   await command('mv /spool/whole "/spool/whole name"', prompt);
   await command('rm /spool/whole name', prompt);

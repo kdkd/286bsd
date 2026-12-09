@@ -340,6 +340,8 @@ image. The symbol-bearing intermediates end in a 16-bit table offset
 and a magic word. `symdefs` writes their definitions to
 `/spool/cc-link.inc` and `/spool/cc-library-link.inc`.
 
+On CF, `cp` and `mv` accept `-f` for replacing a destination. Use `--`
+before a source name that starts with a dash.
 The `native-files` target assembles the file commands, including `cp`,
 `touch`, `wc`, and `ar`, into `/spool/files.ovl`.
 The `native-editor` target assembles the editors and file browser into
