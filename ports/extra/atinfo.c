@@ -7,14 +7,15 @@
 int main(int argc, char **argv)
 {
     char message[192];
+    char *usage = "usage: atinfo [-g]\n";
     int record, length, slots;
 
     if (argc != 1) {
         if ((argc != 2 && argc != 4) || strcmp(argv[1], "-g")) {
-            fputs("usage: atinfo [-g]\n", stderr);
+            write(2, usage, strlen(usage));
             return 2;
         }
-        fputs("Content-Type: text/plain\n\n", stdout);
+        if (puts("Content-Type: text/plain\r\n")) return 1;
     }
     for (record = 0; ; record++) {
         length = atinfo(record, message, sizeof(message));
