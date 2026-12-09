@@ -22,6 +22,7 @@ assert.ok(network === '0' || network === '1', 'Network mode must be 0 or 1');
 const net = network === '1';
 const nativeServer = process.env.BSD286_TEST_NATIVE_SERVER === '1';
 const nativeXtide = process.env.BSD286_TEST_NATIVE_XTIDE === '1';
+const spoolPack = process.env.BSD286_TEST_SPOOLPACK === '1';
 const ne2kBase = process.env.NE2K_BASE || '0x300';
 const ne2kIrq = process.env.NE2K_IRQ || '9';
 const scratch = mkdtempSync(join(tmpdir(), '286bsd-dos-cf-'));
@@ -342,13 +343,22 @@ async function checkSpoolExport() {
   await boot(false, async (expect, commandLine) => {
     await expect('rootfs: ' + imageName + ' on DOS CF');
     await commandLine('srcmount', 'Mounted read-only /usr/src overlay');
-    await commandLine('as -O -I /usr/src/sys/kern -b -o /spool/spoolget.com /usr/src/ports/spoolget.s',
+    await commandLine('as -O -I /usr/src/sys/kern -I /usr/src/ports -b -o /spool/spoolget.com /usr/src/ports/spoolget.s',
       'as: wrote /spool/spoolget.com', true, 90000);
     await commandLine('cc -o /spool/hello hello.c', 'cc: wrote /spool/hello');
     await commandLine('/spool/hello', '\r\nHello from the 80286.\r\n');
     await commandLine('mkdir /spool/export', prompt);
     await commandLine('cp /dos/INPUT.BIN "/spool/export/Nested data.bin"', prompt);
     await commandLine('echo $?', '\r\n0\r\n');
+    if (spoolPack) {
+      console.log('Rebuilding the workstation shell and kernel in 286BSD.');
+      const rebuild = await commandLine('sh /usr/src/sys/kern/rebuild-shell.sh', prompt, true, 900000);
+      assert.match(rebuild, /as: wrote \/spool\/shell\.bin/);
+      await commandLine('echo $?', '\r\n0\r\n');
+      await commandLine('make -f /usr/src/sys/kern/Makefile.sh native-linked-kernel-vt',
+        'as: wrote /spool/linked-kernel.com', true, 600000);
+      await commandLine('echo $?', '\r\n0\r\n');
+    }
     await commandLine('halt', 'System halted', false);
   });
 
@@ -407,6 +417,64 @@ async function checkSpoolExport() {
   }
   console.log('Passed: FreeDOS exported a guest-built program and a 65,535-byte nested file with the guest-built SPOOLGET.');
   console.log('Passed: SPOOLGET preserved both images and existing output, and rejected a missing file and pending rename.');
+  if (spoolPack) await checkSpoolRepack(saved, input);
+}
+
+async function checkSpoolRepack(saved, input) {
+  const expected = join(scratch, 'packed.img');
+  const kernel = join(scratch, 'linked.com');
+  const bad = join(scratch, 'BAD.IMG');
+  const editor = join(scratch, 'editor.ovl');
+  const spool = 'tools/cfspool.mjs';
+  run(process.execPath, [spool, 'pack', saved, expected]);
+  run(process.execPath, [spool, 'get', saved, 'linked-kernel.com', kernel]);
+  run(process.execPath, [spool, 'get', saved, 'editor.ovl', editor]);
+  const bytes = readFileSync(saved);
+  const damaged = Buffer.from(bytes);
+  const overlay = readFileSync(editor);
+  const offset = damaged.indexOf(overlay, spoolLba * sectorBytes);
+  assert.ok(offset > 0 && offset % sectorBytes === 0);
+  damaged[offset] ^= 1;
+  writeFileSync(bad, damaged);
+  const startup = textFile('AUTOEXEC.BAT', [
+    '@echo off', 'CTTY COM1',
+    'SPOOLGET /P ' + imageName + ' HALF.IMG INPUT.BIN',
+    'if not errorlevel 1 goto failed', 'if exist HALF.IMG goto failed',
+    'SPOOLGET /P BAD.IMG BADOUT.IMG BADOUT.COM',
+    'if not errorlevel 1 goto failed', 'if exist BADOUT.IMG goto failed', 'if exist BADOUT.COM goto failed',
+    'SPOOLGET /p ' + imageName + ' NEW.IMG NEW.COM',
+    'if errorlevel 1 goto failed',
+    'echo SPOOL PACK TEST COMPLETE', 'goto end',
+    ':failed', 'echo SPOOL PACK TEST FAILED', ':end',
+  ]);
+  run('mcopy', ['-o', '-i', fatImage, startup, bad, '::']);
+  await boot(false, async (expect) => {
+    const output = await expect('SPOOL PACK TEST COMPLETE', false, 120000);
+    assert.match(output, /cannot create a new output file/);
+    assert.match(output, /invalid size or checksum/);
+  });
+  const rebuiltImage = join(scratch, 'from-dos.img');
+  const rebuiltKernel = join(scratch, 'from-dos.com');
+  const actual = join(scratch, 'from-dos');
+  for (const [name, path, reference] of [
+    [imageName, actual, bytes], ['INPUT.BIN', actual, input], ['BAD.IMG', actual, damaged],
+    ['NEW.IMG', rebuiltImage, readFileSync(expected)], ['NEW.COM', rebuiltKernel, readFileSync(kernel)],
+  ]) {
+    run('mcopy', ['-o', '-i', fatImage, '::' + name, path]);
+    assert.ok(readFileSync(path).equals(reference), name);
+  }
+  textFile('AUTOEXEC.BAT', ['@echo off', 'CTTY COM1', 'C:\\' + loaderName + ' /B:9600']);
+  run('mcopy', ['-o', '-i', fatImage, rebuiltImage, '::' + imageName]);
+  run('mcopy', ['-o', '-i', fatImage, rebuiltKernel, '::' + loaderName]);
+  run('mcopy', ['-o', '-i', fatImage, startup, '::']);
+  await boot(false, async (expect, commandLine) => {
+    await expect('rootfs: ' + imageName + ' on DOS CF');
+    await commandLine('/spool/hello', '\r\nHello from the 80286.\r\n');
+    await commandLine('cc -o /spool/repacked hello.c', 'cc: wrote /spool/repacked');
+    await commandLine('/spool/repacked', '\r\nHello from the 80286.\r\n');
+    await commandLine('halt', 'System halted', false);
+  });
+  console.log('Passed: FreeDOS repacked the guest-built system, matched the host packer byte for byte, and booted the result.');
 }
 
 async function checkDosCf() {
@@ -585,7 +653,7 @@ async function checkDosCf() {
 try {
   if (net || nativeServer) httpPort = await availablePort();
   await setupDos();
-  if (process.env.BSD286_TEST_SPOOLGET === '1') await checkSpoolExport();
+  if (spoolPack || process.env.BSD286_TEST_SPOOLGET === '1') await checkSpoolExport();
   else if (process.env.BSD286_TEST_NATIVE_KERNEL === '1') await checkNativeKernel();
   else await checkDosCf();
 } finally {

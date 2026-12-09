@@ -283,7 +283,7 @@ async function buildBootDemos(image) {
 async function buildSpoolExport(image) {
   await bootImage(image, async (command) => {
     await command('srcmount', 'Mounted read-only /usr/src overlay');
-    await command('as -O -I /usr/src/sys/kern -b -o /spool/spoolget.com /usr/src/ports/spoolget.s',
+    await command('as -O -I /usr/src/sys/kern -I /usr/src/ports -b -o /spool/spoolget.com /usr/src/ports/spoolget.s',
       'as: wrote /spool/spoolget.com');
     await command('echo $?', '\r\n0\r\n');
     await command('halt', 'System halted', false);

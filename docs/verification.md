@@ -15,6 +15,7 @@ make test-vt-swap
 make test-freedos-source FREEDOS_IMG=/path/to/x86BOOT.img
 make test-guest-freedos test-freedos-286 FREEDOS_IMG=/path/to/x86BOOT.img
 make test-dos-spoolget FREEDOS_IMG=/path/to/x86BOOT.img
+make test-dos-spoolpack FREEDOS_IMG=/path/to/x86BOOT.img
 make test-freedos-286-build FREEDOS_IMG=/path/to/x86BOOT.img
 BSD286_BOOT_DOSBOX=dosbox-x make test-native-kernel FREEDOS_IMG=/path/to/x86BOOT.img
 make test-native-server FREEDOS_IMG=/path/to/x86BOOT.img
@@ -38,6 +39,10 @@ The native kernel test assembles the AT workstation kernel from its
 original assembly sources using the matching generated shell include.
 It boots the guest-assembled COM from FreeDOS, compiles and runs a C
 program, and can check the same COM with the DOSBox-X 286 CPU.
+
+The DOS repack test rebuilds the workstation shell and kernel in 286BSD.
+It repacks the CF volume in FreeDOS, compares the image and loader with
+the host packer, then boots the new pair and compiles another C program.
 
 The on-link network supports ARP, ICMP echo, Telnet, FTP, and TFTP.
 The disk-loaded shell server also supports static HTTP.

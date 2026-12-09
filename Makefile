@@ -69,7 +69,7 @@ release:
 release-xtide:
 	MAKE="$(MAKE)" QEMU="$(QEMU)" NE2K_BASE="$(XTIDE_NE2K_BASE)" $(NODE) tools/release.mjs --xtide
 
-.PHONY: dos-cf dos-cf-xtide dos-cf-xtide-workstation rebuild-xtide-kernel test-dos-cf test-dos-reclaim-286 test-dos-spoolget test-native-kernel test-native-server test-native-xtide
+.PHONY: dos-cf dos-cf-xtide dos-cf-xtide-workstation rebuild-xtide-kernel test-dos-cf test-dos-reclaim-286 test-dos-spoolget test-dos-spoolpack test-native-kernel test-native-server test-native-xtide
 ifeq ($(CF_NET),1)
 DOS_KERNEL = build/286BSDCF-SPLIT.COM
 DOS_LISTING = build/kernel-cf-split.lst
@@ -99,6 +99,9 @@ test-dos-reclaim-286:
 
 test-dos-spoolget:
 	BSD286_TEST_SPOOLGET=1 $(MAKE) test-dos-cf CF_NET=0
+
+test-dos-spoolpack:
+	BSD286_TEST_SPOOLPACK=1 $(MAKE) test-dos-cf CF_NET=0
 
 test-native-kernel:
 	BSD286_TEST_NATIVE_KERNEL=1 $(MAKE) test-dos-cf CF_NET=0

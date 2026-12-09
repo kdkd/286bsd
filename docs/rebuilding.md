@@ -147,6 +147,9 @@ console swap. The kernel retains the source image's layout.
 The resident shell must keep its recorded size, and each overlay must
 fit its allotted sectors.
 
+The DOS workstation can [package the result on its own CF card](dos-cf.md#rebuild-the-workstation-from-its-cf-card).
+The host command below also supports a partitioned CF disk image.
+
 Halt the guest before packaging the result on the host. Use the
 workstation image that contains the build outputs in its spool.
 

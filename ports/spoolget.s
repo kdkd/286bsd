@@ -3,6 +3,7 @@ cpu 286
 org 0x100
 
 %define CF_ROOT 1
+%define CF_VT_SWAP 1
 %include "abi.inc"
 
 %define SECTOR_SIZE 512
@@ -27,6 +28,15 @@ start:
     ja usage
     mov byte [si+bx], 0
     call argument
+    cmp byte [bx], '/'
+    jne .extract
+    mov al, [bx+1]
+    or al, 0x20
+    cmp al, 'p'
+    jne .extract
+    cmp byte [bx+2], 0
+    je pack_image
+.extract:
     mov [image_name], dx
     call argument
     mov [path_next], dx
@@ -186,6 +196,7 @@ open_image:
     jb invalid_image
     cmp ax, CF_SPOOL_MAX_SECTORS
     ja invalid_image
+    mov [volume_sectors], ax
     mov dx, 1
     cmp ax, CF_SPOOL_SECTORS
     jb .geometry
@@ -511,12 +522,18 @@ output_open_error:
 output_error:
     mov dx, output_msg
 failed:
+    push dx
+    call pack_cleanup
+    pop dx
     mov ah, 9
     int 0x21
     mov ax, 0x4c01
     int 0x21
 
-usage_msg db "Usage: SPOOLGET IMAGE SPOOL-PATH NEW-FILE",13,10,'$'
+%include "spool-pack.inc"
+
+usage_msg db "Usage: SPOOLGET IMAGE SPOOL-PATH NEW-FILE",13,10
+          db "       SPOOLGET /P IMAGE NEW-IMAGE NEW-LOADER",13,10,'$'
 memory_msg db "SPOOLGET: insufficient DOS memory",13,10,'$'
 path_msg db "SPOOLGET: use a relative spool path",13,10,'$'
 invalid_msg db "SPOOLGET: invalid 286BSD CF image or spool directory",13,10,'$'
@@ -541,6 +558,7 @@ output_name dw 0
 image_handle dw 0
 output_handle dw 0
 past_groups dw 0
+volume_sectors dw 0
 path_next dw 0
 component dw 0
 component_bytes dw 0
@@ -559,4 +577,9 @@ file_bytes dw 0
 first_bank equ $
 second_bank equ first_bank+SECTOR_SIZE
 data_buffer equ second_bank+SECTOR_SIZE
-buffer_end equ data_buffer+COPY_SIZE
+boot_header equ data_buffer+COPY_SIZE
+shell_header equ boot_header+SECTOR_SIZE
+kernel_footer equ shell_header+SECTOR_SIZE
+linked_overlays equ kernel_footer+LINK_FOOTER_BYTES
+patches equ linked_overlays+PACK_OVERLAYS*LINK_OVERLAY_BYTES
+buffer_end equ patches+PACK_PATCHES*PATCH_BYTES

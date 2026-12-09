@@ -94,8 +94,35 @@ the following commands.
 
 ```sh
 srcmount
-as -O -I /usr/src/sys/kern -b -o /spool/spoolget.com /usr/src/ports/spoolget.s
+as -O -I /usr/src/sys/kern -I /usr/src/ports -b -o /spool/spoolget.com /usr/src/ports/spoolget.s
 ```
+
+## Rebuild the workstation from its CF card
+
+From the workstation console, rebuild the resident shell, overlays, and
+matching kernel. On XTIDE, pass `AT_FLAGS=-DCF_XTIDE=1` to the make target.
+
+```sh
+srcmount
+sh /usr/src/sys/kern/rebuild-shell.sh
+make -f /usr/src/sys/kern/Makefile.sh native-linked-kernel-vt
+reboot
+```
+
+In FreeDOS, run the repacker with two unused filenames.
+
+```dos
+SPOOLGET /P C:\286BSD.IMG C:\NEW286.IMG C:\NEW286.COM
+```
+
+It checks the rebuilt shell and overlays against the linked kernel and
+checks the patch locations against the CF source index. The new image
+retains the current spool, snapshots, and source tree. Allow enough
+DOS disk space for a second copy of the image.
+
+After a successful run, save the old `286BSD.IMG` and `286DOS.COM` under
+backup names and rename the new files to `286BSD.IMG` and `286DOS.COM`.
+Use the same launch command and serial speed as before.
 
 ## CGI status page
 

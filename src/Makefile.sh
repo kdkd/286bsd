@@ -1,5 +1,6 @@
 KERN=/usr/src/sys/kern
 ASM=as -O -I $(KERN) -b
+AT_FLAGS=
 
 native-filters:
 	$(ASM) -o /spool/filters.ovl $(KERN)/assemble-filters.s
@@ -17,6 +18,6 @@ linked-shell-config:
 	/spool/shellcfg $(KERN)/shell-at-cf-split.inc > /spool/linked-shell.inc
 
 native-linked-kernel: linked-shell-config
-	as -L -DREBUILT_SHELL=1 -I $(KERN) -b -o /spool/linked-kernel.com $(KERN)/assemble-at.s
+	as -L -DREBUILT_SHELL=1 $(AT_FLAGS) -I $(KERN) -b -o /spool/linked-kernel.com $(KERN)/assemble-at.s
 native-linked-kernel-vt: linked-shell-config
-	as -L -DREBUILT_SHELL=1 -DCF_VT_SWAP=1 -I $(KERN) -b -o /spool/linked-kernel.com $(KERN)/assemble-at.s
+	as -L -DREBUILT_SHELL=1 -DCF_VT_SWAP=1 $(AT_FLAGS) -I $(KERN) -b -o /spool/linked-kernel.com $(KERN)/assemble-at.s
