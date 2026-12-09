@@ -18,6 +18,8 @@ an array, element address, literal, argument, or zero. Use p[i] or *p.
 Step through bytes with p++ or p--.
 Use const with supported arithmetic and pointer declarations. Qualified
 objects use the ordinary ABI and the compiler permits writes to them.
+Cast to supported scalar types in expressions and constant initializers.
+A cast to char or unsigned char retains the low byte.
 
 On disk-loaded builds, #if and #elif support defined(NAME), signed integer
 comparisons, !, &&, ||, and grouping. Conditionals nest eight deep.

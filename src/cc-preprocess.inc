@@ -406,6 +406,19 @@ cc_pp_unary:
     ret
 .nested:
     inc si
+    cmp al, '('
+    jne .operator
+    cmp byte [U(cc_pp_condition)], 0
+    jne .group
+    push cx
+    call cc_scalar_cast
+    pop cx
+    jc .group
+    mov al, dl
+    jmp .operator
+.group:
+    mov al, '('
+.operator:
     push ax
     mov di, U(cc_pp_unary)
     cmp al, '('
@@ -416,6 +429,10 @@ cc_pp_unary:
     call cc_pp_descend
     pop dx
     jc .done
+    cmp dl, 1
+    je .byte_cast
+    cmp dl, 2
+    je .done
     cmp dl, '('
     je cc_pp_close_paren
     cmp dl, '+'
@@ -426,6 +443,9 @@ cc_pp_unary:
     je .complement
     call cc_pp_truth
     xor ax, 1
+    ret
+.byte_cast:
+    xor ah, ah
     ret
 .negative:
     neg ax

@@ -531,12 +531,36 @@ async function checkSignedTypes(command) {
   await command('cc ' + path, 'bytes of 80286 code');
   await command('./a.out', '\r\nqualified native types\r\n');
   await command('echo $?', '\r\n0\r\n');
+  await command('write ' + path + ' #define BYTE_CODE ((unsigned char)511)', prompt);
+  for (const line of [
+    '#if (2+1)==3',
+    'int v=(unsigned char)-2;',
+    '#endif',
+    'enum Key { CODE=(unsigned char)258, UNDER=(signed short)-4 };',
+    'int pass(int v){return v;}',
+    'int main(void){int x=-1; char data[(unsigned char)257];',
+    'if ((unsigned char)x++!=255 || x!=0) return 11;',
+    'if ((int)(-3+2)!=-1 || (short)pass(10)!=10) return 12;',
+    'if ((const unsigned char)0x0108!=8 || sizeof(data)!=1) return 13;',
+    'if (BYTE_CODE!=255 || v!=254 || CODE!=2 || UNDER!=-4) return 14;',
+    'if ((unsigned char)255+3!=258 || (unsigned char)(255+3)!=2) return 15;',
+    'puts("native cast results"); return 0;}',
+  ]) {
+    await command('append ' + path + ' ' + line, prompt);
+  }
+  await command('cc ' + path, 'bytes of 80286 code');
+  await command('./a.out', '\r\nnative cast results\r\n');
+  await command('echo $?', '\r\n0\r\n');
+  await command('write ' + path + ' int main(void) {return (int);}', prompt);
+  await command('cc ' + path, 'unsupported syntax');
+  await command('echo $?', '\r\n1\r\n');
   await command('write ' + path + ' int main(void) { register return 1; }', prompt);
   await command('cc ' + path, 'unsupported syntax');
   await command('echo $?', '\r\n1\r\n');
   await command('rm ' + path, prompt);
   console.log('Passed: signed types and storage hints work with local declarations, ANSI and K&R parameters, and signed system call results.');
   console.log('Passed: const-qualified declarations, typedefs, prototypes, and sizeof compile and run.');
+  console.log('Passed: native scalar casts preserve precedence and work in constant expressions.');
 }
 
 async function checkTypedefs(command) {

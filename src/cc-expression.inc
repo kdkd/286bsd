@@ -556,6 +556,24 @@ cc_factor:
     jmp cc_string_function
 .group:
     inc si
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_scalar_cast
+    jc .group_expression
+    push dx
+    call cc_factor
+    pop dx
+    jc .done
+    cmp dl, 1
+    jne .word_cast
+    call cc_room
+    jc .done
+    mov ax, 0xe430             ; xor ah, ah
+    stosw
+.word_cast:
+    clc
+    ret
+.group_expression:
+%endif
     call cc_expression
     jc .done
     mov bx, U(token_rparen)
@@ -684,6 +702,26 @@ cc_prefix_bump:
     ret
 
 ; These forms have a compile-time size and generate no operand code.
+; Try a scalar type and its closing parenthesis. DL is the width on
+; success. On failure the input still points after the opening parenthesis.
+cc_scalar_cast:
+    push si
+    call cc_integer_type
+    mov dl, 2
+    jnc .close
+    call cc_char_type
+    jc .restore
+    mov dl, 1
+.close:
+    mov bx, U(token_rparen)
+    call cc_token
+    jc .restore
+    pop bx
+    ret
+.restore:
+    pop si
+    ret
+
 cc_sizeof:
     mov bx, U(token_lparen)
     call cc_token
