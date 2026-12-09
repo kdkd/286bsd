@@ -1,8 +1,9 @@
+env_list_exports:
+    call print_env_home
+    jmp env_path_values
+
 cmd_env:
-    say env_home
-    call identity
-    mov si, [di+2]
-    call print
+    call print_env_home
     say env_pwd
     say cwd_path
 %ifdef CF_COMMAND_OVERLAYS
@@ -12,6 +13,7 @@ cmd_env:
     say previous_cwd
 .path:
 %endif
+env_path_values:
     say env_path
 %ifdef SHELL_FULL
     cmp byte [U(exec_path_set)], 0
@@ -37,6 +39,12 @@ cmd_env:
 %else
     jmp ok
 %endif
+
+print_env_home:
+    say env_home
+    call identity
+    mov si, [di+2]
+    jmp print
 
 env_home db "HOME=",0
 env_pwd db 13,10,"PWD=",0

@@ -642,7 +642,7 @@ shell_number_value:
 overlay_export:
     mov byte [U(var_export)], 1
     cmp byte [si], 0
-    je shell_print_exported
+    je env_list_exports
     call shell_name
     jc shell_bad_assignment
     cmp byte [si], '='

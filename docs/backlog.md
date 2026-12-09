@@ -9,8 +9,8 @@
    current foreground command while it is running. Implemented in
    the split-shell CF build.
 3. Mirror the system console on VGA and the serial terminal, with input
-   accepted from both the keyboard and the serial port. The boot console
-   already supports both. Verify mixed input on the physical AT.
+   accepted from both the keyboard and the serial port. Mixed input and
+   mirrored output work in QEMU. Verify mixed input on the physical AT.
 4. Add a CGI-style interface to the HTTP server and an example that
    reports detected hardware and available and used resources.
 5. Bring `df` headings and columns closer to modern BSD output and show
@@ -23,7 +23,9 @@
 8. Align the columns in `ls -l` so filenames start at a consistent
    position across the listing.
 9. Make a bare `export` list the exported environment variables.
+   Implemented for the floppy and CF shells.
 10. Make `help` list useful commands as promised by the login message.
+    Implemented for the floppy and CF shells.
 11. Add timed demos of tasks that are trivial on a modern machine.
     Investigate enough of OpenSSL to run `openssl speed` and an SSH
     client as a novelty and performance demonstration. Try an 80287

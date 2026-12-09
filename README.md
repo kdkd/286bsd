@@ -328,8 +328,9 @@ Use `od -An -tx1 FILE` for a hexadecimal byte dump or `od -An -tu1`
 for decimal bytes from a pipe. Both formats omit address columns.
 `wall MESSAGE` broadcasts up to 72 characters to
 the console and every logged-in Telnet session. `w` reports live
-sessions, login and idle times, and the
-most recent command. Use `w USER` to select one account and `w -h` to
+sessions and their login and idle times. On disk-loaded CF builds it
+shows the foreground command, or `idle` at the prompt.
+Use `w USER` to select one account and `w -h` to
 omit headings. `last` lists the twelve most recent login records.
 On disk-loaded CF builds, `last USER ...` selects accounts.
 Use `last -n NUMBER` to limit the number of matching rows.

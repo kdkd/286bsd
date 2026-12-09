@@ -3,6 +3,8 @@
 shell_export_path_value:
 %else
 cmd_export:
+    cmp byte [si], 0
+    je env_list_exports
     cmp word [si], 'PA'
     jne .usage
     cmp word [si+2], 'TH'

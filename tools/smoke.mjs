@@ -2221,6 +2221,14 @@ async function runTests() {
     assert.equal(pids.size, 3);
     await command('SHARED_NAME=guest-only', 'at286% ');
     await command('SHARED_NAME=operator-only', 'at286% ', operator);
+    const help = await command('help', 'Files: ls, cd, pwd, cat, less');
+    assert.match(help, /\r\nEditors: vi, edit, ed\r\n/);
+    assert.match(help, /\r\nManuals: man command, apropos topic\r\n/);
+    await command('export PUBLIC_NAME="visible value"', 'at286% ');
+    const exports = await command('export', '\r\nPUBLIC_NAME=visible value\r\n');
+    assert.match(exports, /\r\nHOME=\/home\/guest\r\nPATH=[^\r\n]+\r\nTERM=[^\r\n]+\r\n/);
+    assert.doesNotMatch(exports, /\r\n(?:PWD|SHARED_NAME)=/);
+    await command('unset PUBLIC_NAME', 'at286% ');
     await command('echo "${SHARED_NAME}"', '\r\nguest-only\r\n');
     await command('echo "${SHARED_NAME}"', '\r\noperator-only\r\n', operator);
     await command('echo "none=${SHARED_NAME}"', '\r\nnone=\r\n', games);
