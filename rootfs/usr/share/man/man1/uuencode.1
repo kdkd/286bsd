@@ -1,0 +1,21 @@
+UUENCODE(1)  286BSD General Commands
+
+NAME
+    uuencode - represent binary data as text
+
+SYNOPSIS
+    uuencode FILE NAME
+    uuencode -m [FILE] NAME
+
+DESCRIPTION
+    Write FILE to standard output as encoded text. NAME is the filename
+    placed in the header. The encoder uses mode 0644 in the header.
+    With -m, use Base64 and read standard input when FILE is omitted or
+    given as a single hyphen. The CF release includes the native encoder
+    used by -m.
+
+EXAMPLE
+    uuencode -m /dos/PHOTO.BIN photo.bin > /spool/photo.uue
+
+SEE ALSO
+    uudecode(1)

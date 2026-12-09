@@ -10,7 +10,7 @@ cc_getopt_global:
     stc
     ret
 
-; Keep the linker's library code in the idle half of the root read buffer.
+; Keep the compiler library above the translation unit tables.
 cc_load_library:
     cmp word [U(cc_getopt_vars)], 0
     jne .ready

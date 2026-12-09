@@ -1,8 +1,8 @@
 %define CC_GLOBAL_LIMIT 8
-%define CC_GLOBAL_BYTES (CC_IDENT_BYTES+2)
+%define CC_GLOBAL_BYTES CC_ARRAY_RECORD
 
-; The translation unit reuses the first KiB after header reads. The
-; second KiB can still load the compiler's library code.
+; After the header reads, translation unit tables share the root
+; read buffer with the compiler's library code.
 cc_globals equ cc_switch_tables+2*SWITCH_BYTES
 cc_functions equ cc_globals+CC_GLOBAL_LIMIT*CC_GLOBAL_BYTES
 cc_symbols equ cc_functions+CC_FUNCTIONS*CC_FUNC_SIZE
@@ -95,40 +95,171 @@ cc_define_global:
     call copy_string
     pop di
     pop si
+    mov al, [U(cc_declare_word)]
+    mov ARRAY_TYPE(bx), al
+    mov [U(cc_array_type)], al
+    xor ax, ax
+    mov ARRAY_LENGTH(bx), ax
+    push bx
+    mov bx, U(token_lbracket)
+    call cc_token
+    pop bx
+    jnc .array
+    cmp byte ARRAY_TYPE(bx), 0
+    je .invalid
+    mov cx, 2
+    call cc_reserve_global
+    jc .done
+    push di
+    mov di, U(literal_buffer)
+    add di, [U(literal_used)]
     push bx
     call cc_local_equals
     jc .zero
     call cc_constant_expression
-    pop bx
-    jc .done
-    jmp .allocate
+    jc .scalar_error
+    jmp .scalar_ready
 .zero:
-    pop bx
     xor ax, ax
-.allocate:
-    push di
-    mov di, [U(literal_used)]
-    cmp di, FILE_CAPACITY-1
-    ja .full
-    mov [U(literal_buffer)+di], ax
-    lea ax, [di+W(worker_literals)]
-    mov [bx+CC_IDENT_BYTES], ax
+.scalar_ready:
+    pop bx
+    mov [di], ax
     pop di
-    add word [U(literal_used)], 2
+    jmp .allocated
+.scalar_error:
+    pop bx
+    pop di
+    stc
+    ret
+.array:
+    call cc_define_global_array
+    jc .done
+.allocated:
+    mov ax, [U(cc_global_end)]
+    mov [U(literal_used)], ax
     inc byte [U(cc_global_count)]
     mov bx, U(token_comma)
     call cc_token
     jnc cc_define_global
     jmp cc_end_statement
-.full:
-    pop di
 .invalid:
     stc
 .done:
     ret
 
+; Reserve CX bytes at the end of the current worker literal data.
+cc_reserve_global:
+    mov ax, [U(literal_used)]
+    add cx, ax
+    cmp cx, FILE_CAPACITY+1
+    ja cc_call_error
+    mov [U(cc_global_end)], cx
+    add ax, W(worker_literals)
+    mov ARRAY_OFFSET(bx), ax
+    clc
+    ret
+
+cc_define_global_array:
+    push bx
+    call cc_array_size
+    pop bx
+    jc .done
+    test ax, ax
+    jz cc_call_error
+    cmp ax, FILE_CAPACITY+1
+    ja cc_call_error
+    mov ARRAY_LENGTH(bx), ax
+    mov [U(cc_init_remaining)], ax
+    mov cx, ax
+    cmp byte ARRAY_TYPE(bx), 0
+    je .reserve
+    shl cx, 1
+.reserve:
+    call cc_reserve_global
+    jc .done
+    push di
+    mov di, U(literal_buffer)
+    add di, [U(literal_used)]
+    sub cx, [U(literal_used)]
+    push di
+    xor ax, ax
+    rep stosb
+    pop di
+    mov bx, U(token_rbracket)
+    call cc_token
+    jc .error
+    call cc_local_equals
+    jc .ready
+    call skip_spaces
+    cmp byte [si], '"'
+    je .string
+    mov bx, U(token_open)
+    call cc_token
+    jc .error
+.element:
+    cmp word [U(cc_init_remaining)], 0
+    je .error
+    call cc_constant_expression
+    jc .error
+    cmp byte [U(cc_array_type)], 0
+    jne .word
+    stosb
+    jmp .next
+.word:
+    stosw
+.next:
+    dec word [U(cc_init_remaining)]
+    call skip_spaces
+    cmp byte [si], ','
+    jne .close
+    inc si
+    call skip_spaces
+    cmp byte [si], '}'
+    jne .element
+.close:
+    cmp byte [si], '}'
+    jne .error
+    inc si
+    jmp .ready
+.string:
+    cmp byte [U(cc_array_type)], 0
+    jne .error
+    inc si
+    call cc_literal
+    jc .error
+    dec ax                   ; A full byte array can omit the final NUL.
+    cmp ax, [U(cc_global_end)]
+    ja .error
+.ready:
+    pop di
+    clc
+.done:
+    ret
+.error:
+    pop di
+    stc
+    ret
+
 ; Return the worker address in AX or the next vacant record in BX.
 cc_find_global:
+    call cc_global_record
+    jnc .done
+.library:
+    push si
+    mov si, U(cc_ident)
+    call cc_getopt_global
+    pop si
+.done:
+    ret
+
+cc_find_scalar_global:
+    call cc_global_record
+    jc cc_find_global.library
+    cmp word ARRAY_LENGTH(bx), 0
+    jne cc_call_error
+    ret
+
+cc_global_record:
     push si
     push di
     mov si, U(cc_ident)
@@ -144,14 +275,29 @@ cc_find_global:
     inc cx
     jmp .next
 .found:
-    mov ax, [bx+CC_IDENT_BYTES]
+    mov ax, ARRAY_OFFSET(bx)
     clc
     jmp .done
 .missing:
-    call cc_getopt_global
+    stc
 .done:
     pop di
     pop si
+    ret
+
+cc_find_array:
+    call cc_array_symbol
+    je cc_find_file_array.done
+cc_find_file_array:
+    call cc_global_record
+    jc .missing
+    cmp word ARRAY_LENGTH(bx), 0
+    je .missing
+    cmp bx, bx
+    ret
+.missing:
+    test bx, bx
+.done:
     ret
 
 cc_update_global:
@@ -212,3 +358,4 @@ cc_global_value equ cc_update_global.value
 
 cc_static_token db "static",0
 cc_global_count db 0
+cc_global_end dw 0

@@ -11,7 +11,7 @@ import { bootLba, bootMax, checksumWords, extentSectors, generationOffset, group
   legacySourceVolumeSectors, maxFileBytes, volumeSectors, wideGroupCount, wideVolumeSectors } from './cf-layout.mjs';
 import { decodeUu } from './uu.mjs';
 import { makeZStory, storySignal } from './z-story.mjs';
-import { checkDoWhile, checkForLoops, checkLocalArrays, checkNameMutation, checkPointerHelpers,
+import { checkDoWhile, checkFileArrays, checkForLoops, checkLocalArrays, checkNameMutation, checkPointerHelpers,
   checkPrefixBumps, checkPrototypes, checkTernary, checkVoidHelpers } from './native-test.mjs';
 
 const [qemu = 'qemu-system-i386', layout, kernel = 'build/286ATCF.COM',
@@ -1832,8 +1832,11 @@ async function checkStdioInput(command) {
     await command(line, prompt);
     await command('echo $?', '\r\n0\r\n');
   }
-  await command(`write ${source} int main(void){return fgetc(stdout);}`, prompt);
-  await command('cc ' + source, 'unsupported syntax');
+  await command(`write ${source} #include <stdio.h>`, prompt);
+  await command(`append ${source} int main(void){if(fgetc(stdout)!=EOF || !ferror(stdout) || feof(stdout)) return 1; return 0;}`, prompt);
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out', prompt);
+  await command('echo $?', '\r\n0\r\n');
   await command('rm ' + source, prompt);
   await command('rm /spool/stdio-input', prompt);
   console.log('Passed: getc and fgetc share native stdin from files and pipes and distinguish byte 255 from EOF.');
@@ -8489,6 +8492,7 @@ try {
     await command('rm /root/array.c', prompt);
     if (shell) {
       await checkLocalArrays(command);
+      await checkFileArrays(command);
       await checkPointerHelpers(command);
       await checkPrototypes(command);
       await checkGlobalState(command);

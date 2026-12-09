@@ -699,14 +699,26 @@ system_decode_path:
     xor bx, bx
     lodsb
     mov bl, al
+    and bl, 0x7f
     shl bx, 1
+    mov di, U(system_path_buf)
+    cmp bl, 0xfe               ; An encoded absolute path has no prefix.
+    je .suffix
+    push ax
     push si
     mov si, [U(system_prefixes)+bx]
-    mov di, U(system_path_buf)
     call copy_string
     dec di
     pop si
+    pop ax
+.suffix:
+    test al, 0x80
+    jz .plain
+    call system_unpack_name
+    jmp .manual_suffix
+.plain:
     call copy_string
+.manual_suffix:
     cmp bl, (system_manual_suffixes_end-system_manual_suffixes)*2
     jae .decoded
     dec di
@@ -714,6 +726,7 @@ system_decode_path:
     stosb
     shr bx, 1
     mov al, [U(system_manual_suffixes)+bx]
+    mov [U(system_path_buf)+system_manual_section], al
     stosb
     mov byte [di], 0
 .decoded:
@@ -722,6 +735,47 @@ system_decode_path:
     pop si
 .done:
     pop bx
+    ret
+
+; Five-bit codes are packed low bits first. Code 31 introduces one
+; extended code. Zero in the primary alphabet terminates the name.
+system_unpack_name:
+    push bx
+    push cx
+    push dx
+    xor cx, cx
+    xor dx, dx
+.decode:
+    call .code
+    cmp al, 31
+    je .extended
+    mov bx, U(system_path_alphabet)
+    jmp .emit
+.extended:
+    call .code
+    mov bx, U(system_path_extension)
+.emit:
+    xlatb
+    stosb
+    test al, al
+    jnz .decode
+    pop dx
+    pop cx
+    pop bx
+    ret
+.code:
+    cmp cl, 5
+    jae .available
+    lodsb
+    xor ah, ah
+    shl ax, cl
+    or dx, ax
+    add cl, 8
+.available:
+    mov ax, dx
+    and al, 31
+    shr dx, 5
+    sub cl, 5
     ret
 
 system_decode_kind:

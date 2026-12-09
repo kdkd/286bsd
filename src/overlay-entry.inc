@@ -96,7 +96,16 @@ overlay_command cmd_size, CF_FILES_OVERLAY, overlay_size
 overlay_command cmd_nm, CF_FILES_OVERLAY, overlay_nm
 overlay_command cmd_objdump, CF_FILES_OVERLAY, overlay_objdump
 overlay_command cmd_ar, CF_FILES_OVERLAY, overlay_ar
-overlay_command cmd_uuencode, 2, overlay_uuencode
+cmd_uuencode:
+    cmp word [si], '-m'
+    jne .traditional
+    cmp byte [si+2], ' '
+    jne .traditional
+    mov di, U(uuencode_native_name)
+    call native_filter_lookup
+.traditional:
+    overlay_call 2, overlay_uuencode
+uuencode_native_name db "uuencode",0
 overlay_command cmd_date, 3, overlay_date
 overlay_command cmd_cksum, 3, overlay_cksum
 overlay_command cmd_md5, 3, overlay_md5

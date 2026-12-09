@@ -78,7 +78,7 @@ cc_assignment_or_value:
     je .other
     call cc_lookup
     jnc .local
-    call cc_find_global
+    call cc_find_scalar_global
     jc .other
     add sp, 2
     inc si

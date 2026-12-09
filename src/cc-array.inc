@@ -365,13 +365,14 @@ cc_array_read:
 cc_array_load:
     call cc_room
     jc cc_array_error
-    mov ch, 0x86               ; [bp+disp16]
     test dx, dx
-    jnz .load
+    jnz .direct
     mov ax, 0xc689             ; mov si, ax
     stosw
-    mov dx, ARRAY_OFFSET(bx)
-    mov ch, 0x82               ; [bp+si+disp16]
+    call cc_array_index_mode
+    jmp .load
+.direct:
+    call cc_array_direct_mode
 .load:
     mov al, 0x8b               ; mov ax, [element]
     cmp byte ARRAY_TYPE(bx), 0
@@ -481,24 +482,16 @@ cc_array_write:
 %endif
     mov al, 0x5e                ; pop si
     stosb
-    mov ax, 0x8288              ; mov [bp+si+disp16], al
 %ifdef CF_COMMAND_OVERLAYS
-    cmp byte ARRAY_TYPE(bx), 0
-    je .indexed_store
-    inc ax                     ; opcode 0x89 stores AX
-.indexed_store:
-%else
-    add al, ARRAY_TYPE(bx)
-%endif
-    stosw
-%ifdef CF_COMMAND_OVERLAYS
-    jmp cc_array_displacement
+    call cc_array_index_mode
+    jmp .store
 .direct:
-    mov ax, 0x8688              ; mov [bp+disp16], al
-    cmp byte ARRAY_TYPE(bx), 0
-    je .direct_store
-    inc ax
-.direct_store:
+    call cc_array_direct_mode
+.store:
+    mov al, ARRAY_TYPE(bx)
+    and al, 1
+    or al, 0x88               ; mov [element], al or ax
+    mov ah, ch
     stosw
     mov ax, dx
     stosw
@@ -512,8 +505,34 @@ cc_array_write:
     call cc_array_load
     jc cc_array_error
     jmp cc_end_statement
+%else
+    mov ax, 0x8288              ; mov [bp+si+disp16], al
+    add al, ARRAY_TYPE(bx)
+    stosw
+    jmp cc_array_displacement
 %endif
 %undef CC_STORE_ERROR
+
+%ifdef CF_COMMAND_OVERLAYS
+; Negative offsets are in the stack frame. File-scope arrays use DS.
+cc_array_direct_mode:
+    mov ch, 0x86               ; [bp+disp16]
+    test dx, dx
+    js .done
+    mov ch, 0x06               ; [disp16]
+.done:
+    ret
+
+cc_array_index_mode:
+    mov dx, ARRAY_OFFSET(bx)
+    mov ch, 0x82               ; [bp+si+disp16]
+    test dx, dx
+    js .done
+    mov ch, 0x84               ; [si+disp16]
+.done:
+    ret
+%endif
+
 cc_array_displacement:
     mov ax, ARRAY_OFFSET(bx)
     stosw

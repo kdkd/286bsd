@@ -7,6 +7,7 @@ fi
 cc -o /spool/bin/atinfo /usr/src/ports/extra/atinfo.c || exit 1
 cc -o /spool/bin/npxbench /usr/src/ports/extra/npxbench.c || exit 1
 cc -o /spool/bin/rev /usr/src/ports/extra/rev.c || exit 1
+cc -o /spool/bin/uuencode /usr/src/ports/extra/uuencode.c || exit 1
 if make -f /usr/src/ports/Makefile.cf
 then
     make -f /usr/src/ports/extra/Makefile.cf all && cc -o /spool/bin/calendar /usr/src/ports/extra/calendar.c && make -f /usr/src/ports/games/Makefile.cf

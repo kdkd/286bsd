@@ -14,10 +14,13 @@ const systemKinds = ['FS_COMMAND', 'FS_DIR', 'FS_DEVICE', 'FS_SYSLOG',
   'FS_KERNEL', 'FS_BOOTSTRAP', 'FS_ROOT_TEXT', 'FS_BINARY'];
 const rootRecordBytes = 4 * 2;
 const manualSuffixes = "12368";
+const manualPrefix = '/usr/share/man/man0/';
 const systemPrefixes = [
   ...Array.from(manualSuffixes, section => `/usr/share/man/man${section}/`),
   '/usr/share/', '/usr/src/usr.bin/', '/usr/include/sys/',
   '/bin/', '/sbin/', '/usr/bin/', '/usr/sbin/', '/usr/include/', '/usr/src/', '/usr/', '/etc/', '/home/', '/dev/'];
+const pathAlphabet = 'abcdefghijklmnopqrstuvwxyz./-_';
+const pathExtension = '0123456789ABCDEFLMORSU[]';
 const clockSource = '/usr/src/sys/i286/clock.s';
 const assets = [
   [clockSource, 'root_clock_source'],
@@ -56,6 +59,7 @@ const splitOnlyFiles = new Set(['/etc/rc.local', '/usr/include/ctype.h', '/usr/i
   '/usr/share/man/man1/od.1', '/usr/share/man/man1/paste.1', '/usr/share/man/man1/printf.1', '/usr/share/man/man1/rev.1', '/usr/share/man/man1/sed.1', '/usr/share/man/man1/sh-cf.1', '/usr/share/man/man1/sort.1', '/usr/share/man/man1/split.1',
   '/usr/share/man/man1/strings.1', '/usr/share/man/man1/syslogd.1', '/usr/share/man/man1/telnet.1', '/usr/share/man/man1/test.1', '/usr/share/man/man1/tr.1',
   '/usr/share/man/man1/tftpput.1', '/usr/share/man/man1/tput.1', '/usr/share/man/man1/tsort.1', '/usr/share/man/man1/unexpand.1', '/usr/share/man/man1/uudecode.1',
+  '/usr/share/man/man1/uuencode.1',
   '/usr/share/man/man1/vi.1', '/usr/share/man/man1/wc.1', '/usr/share/man/man1/who.1', '/usr/share/man/man1/whois.1',
   '/usr/share/man/man1/xargs.1', '/usr/share/man/man1/yes.1',
   '/usr/share/man/man1/zinfo.1', '/usr/share/man/man1/zrun.1']);
@@ -186,19 +190,61 @@ function assembly(resident = false) {
     if (resident) return residentFeatures.has(feature) ? body : otherwise;
     return [`%ifdef ${feature}`, ...body, ...(otherwise.length ? ['%else', ...otherwise] : []), '%endif'];
   }
+  function packedName(path, prefix) {
+    const name = prefix < 0 ? path : path.slice(systemPrefixes[prefix].length);
+    const suffix = prefix >= 0 && prefix < manualSuffixes.length ? '.' + manualSuffixes[prefix] : '';
+    if (suffix && !name.endsWith(suffix)) throw new Error('Unexpected manual suffix: ' + path);
+    const tail = suffix ? name.slice(0, -suffix.length) : name;
+    const raw = prefix < 0 ? [JSON.stringify(tail), 0] : [prefix, JSON.stringify(tail), 0];
+    const bytes = [];
+    let bits = 0;
+    let available = 0;
+    function code(value) {
+      bits |= value << available;
+      available += 5;
+      if (available >= 8) {
+        bytes.push(bits & 255);
+        bits >>>= 8;
+        available -= 8;
+      }
+    }
+    for (const char of tail) {
+      const short = pathAlphabet.indexOf(char);
+      if (short >= 0) {
+        code(short + 1);
+      } else {
+        const extended = pathExtension.indexOf(char);
+        if (extended < 0) return { values: raw, prefixed: prefix >= 0 };
+        code(31);
+        code(extended);
+      }
+    }
+    code(0);
+    if (available) bytes.push(bits);
+    if (bytes.length + 1 >= tail.length + 1 + Number(prefix >= 0)) {
+      return { values: raw, prefixed: prefix >= 0 };
+    }
+    return { values: [0x80 | (prefix < 0 ? 0x7f : prefix), ...bytes], prefixed: true };
+  }
+  const paths = nodes.map(({ name, atPath, prefix }) => {
+    const normal = packedName(name, prefix);
+    const at = atPath && packedName(atPath, prefix);
+    if (at && at.prefixed !== normal.prefixed) throw new Error('AT pathname changes the encoding class');
+    return { normal, at };
+  });
   function packedPath(index, kind) {
     const code = systemKinds.indexOf(kind);
     if (code < 0) throw new Error('Unsupported system file type: ' + kind);
-    const prefixFlag = nodes[index].prefix < 0 ? '' : '+SYSTEM_PATH_PREFIX';
+    const prefixFlag = paths[index].normal.prefixed ? '+SYSTEM_PATH_PREFIX' : '';
     return `(fs_path_${index}-rootfs_files)+(${code} << SYSTEM_PATH_BITS)${prefixFlag}`;
   }
   const out = [
     'commands:',
     ...commands.flatMap(({ handler, path, feature }, index) => {
       const label = path ? pathLabel(path) : `command_${index}`;
-      const node = path && nodes.find(candidate => candidate.name === path);
+      const node = path && paths[nodes.findIndex(candidate => candidate.name === path)];
       const plain = `    dw U(${label}), U(cmd_${handler})`;
-      const entry = node && node.prefix >= 0 ? variant('CF_COMMAND_OVERLAYS', [
+      const entry = node && node.normal.prefixed ? variant('CF_COMMAND_OVERLAYS', [
         `    dw (${label}-rootfs_files)+SYSTEM_PATH_PREFIX+COMMAND_PACKED_PATH, U(cmd_${handler})`,
       ], [plain]) : [plain];
       return variant(feature, entry);
@@ -239,12 +285,23 @@ function assembly(resident = false) {
       [`    dw U(fs_path_${index}), ${kind}, 0, 0`])));
   }
   out.push('    dw 0', ...variant('CF_COMMAND_OVERLAYS', [
+    `system_path_alphabet db 0,"${pathAlphabet}"`,
+    `system_path_extension db "${pathExtension}"`,
     `system_manual_suffixes db "${manualSuffixes}"`,
     'system_manual_suffixes_end:',
     'system_kinds: dw ' + systemKinds.join(', '),
     'system_prefixes:',
-    ...systemPrefixes.map((_, index) => `    dw U(system_prefix_${index})`),
-    ...systemPrefixes.map((prefix, index) => `system_prefix_${index}: db ${JSON.stringify(prefix)},0`),
+    ...systemPrefixes.map((prefix, index) => {
+      if (index < manualSuffixes.length) return '    dw U(system_manual_prefix)';
+      const owner = systemPrefixes.findIndex(other => other.length > prefix.length && other.endsWith(prefix));
+      return owner < 0 ? `    dw U(system_prefix_${index})` :
+        `    dw U(system_prefix_${owner})+${systemPrefixes[owner].length - prefix.length}`;
+    }),
+    `system_manual_prefix db ${JSON.stringify(manualPrefix)},0`,
+    `system_manual_section equ ${manualPrefix.length - 2}`,
+    ...systemPrefixes.flatMap((prefix, index) =>
+      index >= manualSuffixes.length && !systemPrefixes.some(other => other.length > prefix.length && other.endsWith(prefix)) ?
+        [`system_prefix_${index}: db ${JSON.stringify(prefix)},0`] : []),
   ]));
   function pathLabel(path) {
     return 'fs_path_' + nodes.findIndex((node) => node.name === path);
@@ -258,19 +315,11 @@ function assembly(resident = false) {
 
   function packedPaths() {
     out.push('%macro rootfs_data 0');
-    for (const [index, { name, atPath, feature, prefix }] of nodes.entries()) {
-      function packedPath(path) {
-        if (prefix < 0) return JSON.stringify(path);
-        let name = path.slice(systemPrefixes[prefix].length);
-        if (prefix < manualSuffixes.length) {
-          if (!name.endsWith('.' + manualSuffixes[prefix])) throw new Error('Unexpected manual suffix: ' + path);
-          name = name.slice(0, -2);
-        }
-        return prefix + ',' + JSON.stringify(name);
-      }
-      const entry = `fs_path_${index}: db ${packedPath(name)},0`;
-      const paths = atPath ? variant('NO_NIC', [`fs_path_${index}: db ${packedPath(atPath)},0`], [entry]) : [entry];
-      out.push(...variant(feature === 'CF_NATIVE_SOCKETS' ? feature : null, paths));
+    for (const [index, { feature }] of nodes.entries()) {
+      const { normal, at } = paths[index];
+      const entry = `fs_path_${index}: db ${normal.values.join(',')}`;
+      const variants = at ? variant('NO_NIC', [`fs_path_${index}: db ${at.values.join(',')}`], [entry]) : [entry];
+      out.push(...variant(feature === 'CF_NATIVE_SOCKETS' ? feature : null, variants));
     }
     out.push('%endmacro');
   }

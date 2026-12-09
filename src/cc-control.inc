@@ -149,10 +149,14 @@ cc_statement:
     jc .error
     call cc_lookup
     jnc cc_assign
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_find_array
+%else
     call cc_array_symbol
+%endif
     je cc_array_write
 %ifdef CF_COMMAND_OVERLAYS
-    call cc_find_global
+    call cc_find_scalar_global
     jc .helper
     call cc_update_global
     jc .error
@@ -331,7 +335,7 @@ cc_for_action:
     jnc .local
     call cc_array_symbol
     je .invalid
-    call cc_find_global
+    call cc_find_scalar_global
     jc .restore
     call cc_update_global
     jmp .finish

@@ -385,7 +385,13 @@ command_short_name:
 %ifdef CF_COMMAND_OVERLAYS
     jns .plain
     and di, SYSTEM_PATH_MASK
-    add di, U(rootfs_files)+1
+    add di, U(rootfs_files)
+    cmp byte [di], 0
+    js .encoded
+    inc di
+    jmp .scan
+.encoded:
+    call command_full_name
     jmp .scan
 .plain:
 %endif

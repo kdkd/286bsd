@@ -956,9 +956,12 @@ cc_pointer_term:
     cmp byte [si], '['
     je .array_pointer
 .array_base:
-%endif
+    mov dx, ARRAY_OFFSET(bx)
+    jmp .constant_index
+%else
     mov ax, 0xb68d             ; lea si, [bp+disp16]
     jmp .address
+%endif
 %ifdef CF_COMMAND_OVERLAYS
 .array_pointer:
     call cc_array_read
@@ -983,24 +986,39 @@ cc_pointer_term:
 %ifdef CF_COMMAND_OVERLAYS
     test dx, dx
     jz .dynamic_index
+.constant_index:
+    test dx, dx
+    js .stack_index
+    mov al, 0xbe               ; mov si, absolute address
+    stosb
+    jmp .emit_index
+.stack_index:
     mov ax, 0xb68d             ; lea si, [bp+disp16]
     stosw
+    jmp .emit_index
+.dynamic_index:
+    mov ax, 0xc689             ; mov si, ax
+    stosw
+    mov dx, ARRAY_OFFSET(bx)
+    mov ax, 0xb28d             ; lea si, [bp+si+disp16]
+    test dx, dx
+    js .indexed_lea
+    mov ah, 0xb4               ; lea si, [si+disp16]
+.indexed_lea:
+    stosw
+.emit_index:
     mov ax, dx
     stosw
-    jmp .array_width
-.dynamic_index:
-%endif
+.array_width:
+    test byte ARRAY_TYPE(bx), 1
+    ret
+%else
     mov ax, 0xc689             ; mov si, ax
     stosw
     mov ax, 0xb28d             ; lea si, [bp+si+disp16]
 .address:
     stosw
     call cc_array_displacement
-%ifdef CF_COMMAND_OVERLAYS
-.array_width:
-    test byte ARRAY_TYPE(bx), 1
-    ret
-%else
     jmp .push
 %endif
 .string:
@@ -1088,6 +1106,8 @@ cc_fd_object_name:
     clc
     ret
 .library_pointer:
+    call cc_find_file_array
+    je .array
     call cc_find_global
     jc .done
     call cc_getopt_pointer

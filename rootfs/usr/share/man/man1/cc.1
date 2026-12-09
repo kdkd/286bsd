@@ -17,6 +17,8 @@ element addresses, literals, arguments, and zero. Use p[i], *p, p++
 or p--. In pointer assignments, arguments, and returns, p + n and
 p - n count elements. Use *(p + n) or *(p - n) to dereference an offset.
 Declarations accept const and still permit writes to qualified objects.
+Disk-loaded builds accept file-scope char and int arrays with constant
+initializers. Arrays share the eight global slots with int scalars.
 Scalar casts work in expressions and constant initializers. A cast to
 char or unsigned char keeps the low byte. Near pointer casts keep the
 address and set the element width. A preceding function definition

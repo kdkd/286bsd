@@ -13,7 +13,7 @@ shell_payload_end:
 %ifdef CF_COMMAND_OVERLAYS
 %ifndef NO_NIC
     ; Keep room for native edits without changing the overlay addresses.
-    %assign resident_reserve 37*512
+    %assign resident_reserve 36*512
     %if shell_payload_end-$$ < resident_reserve
         times resident_reserve-(shell_payload_end-$$) db 0
     %endif
@@ -122,7 +122,7 @@ section .assets follows=.files align=1
     %assign overlay_bytes files_bytes
 %endif
 shell_overlay_base equ (shell_resident_end-user_image+511)&-512
-shell_overlay_end equ CF_CC_LIBRARY_ADDR-1024
+shell_overlay_end equ CF_CC_LIBRARY_ADDR-CF_CC_SYMBOL_BYTES
 %if shell_overlay_base+((overlay_bytes+511)&-512) > shell_overlay_end
     %error CF command overlays exceed their workspace
 %endif
@@ -198,7 +198,7 @@ shell_workspace
     %if WORKER_STDIO_PUSHBACK+VFS_STORAGE_FDS > WORKER_BYTES-CC_ARRAY_MAX-CC_FRAME_BYTES-128 || WORKER_ENV_BYTES < SHELL_VAR_BYTES+EXEC_PATH_BYTES+HOME_PATH_BYTES+TERM_NAME_MAX+1+3*7
         %error Native environment, streams or worker stack exceed their workspace
     %endif
-    %if U(cc_array_table_end) > U(root_buffer_a)+1024
+    %if U(cc_array_table_end) > CF_CC_LIBRARY_ADDR
         %error Compiler symbols exceed the translation unit workspace
     %endif
     %if CF_CC_LIBRARY_ADDR+CF_CC_LIBRARY_BYTES > U(root_buffer_a)+root_buffer_bytes || shell_cc_library_overlay_end-shell_cc_library_overlay > CF_CC_LIBRARY_BYTES

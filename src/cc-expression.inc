@@ -470,10 +470,14 @@ cc_factor:
 .have_name:
     call cc_lookup
     jnc .load_local
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_find_array
+%else
     call cc_array_symbol
+%endif
     je cc_array_read
 %ifdef CF_COMMAND_OVERLAYS
-    call cc_find_global
+    call cc_find_scalar_global
     jnc .global
     jmp cc_user_value
 %else
@@ -699,7 +703,7 @@ cc_prefix_bump:
     mov ax, bx
     jmp cc_store_local
 .global:
-    call cc_find_global
+    call cc_find_scalar_global
     jc .bad
     mov dx, ax
     mov al, 0xa1               ; mov ax, [disp16]
@@ -799,7 +803,7 @@ cc_sizeof_value:
     jc cc_call_error
     call cc_lookup
     jnc .local
-    call cc_array_symbol
+    call cc_find_array
     je .array_value
     call cc_find_global
     jnc .word
@@ -876,7 +880,7 @@ cc_sizeof_value:
     call cc_word_symbol
     jmp .width
 .array_pointee:
-    call cc_array_symbol
+    call cc_find_array
     jne cc_call_error
     cmp byte ARRAY_TYPE(bx), 0
 .width:

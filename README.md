@@ -957,8 +957,8 @@ removed text against the original. It writes the result to standard output.
 
 The disk-loaded compiler accepts up to five arguments per C helper.
 Each argument can be an integer or a near character pointer.
-It supports up to eight file-scope `int` variables, including `static int`,
-with integer constant initializers and private storage for each process.
+Each process has private storage for up to eight file-scope `int`
+scalars or arrays of `char` or `int`, with constant initializers.
 It accepts up to eight nested `#ifdef`, `#ifndef`, and `#if` conditions,
 with `#elif`, `#else`, and `#endif`. `#if` and `#elif` accept `defined(NAME)`
 and signed 16-bit expressions with C precedence, including arithmetic,

@@ -243,9 +243,8 @@ cc_translation_unit:
     cmp byte [si], '('
     pop si
     je .helper
-    call cc_define_global
-    jnc cc_translation_unit
-    ret
+    mov byte [U(cc_declare_word)], 1
+    jmp .global
 .invalid_declaration:
     pop si
     jmp cc_call_error
@@ -268,7 +267,7 @@ cc_translation_unit:
     call cc_char_type
     jc .implicit_int
     call cc_declarator_star
-    jc .done
+    jc .char_global
     mov dl, CC_FUNC_RET_POINTER
 .helper_result:
     mov bx, U(token_main)
@@ -276,6 +275,12 @@ cc_translation_unit:
     jnc cc_call_error
     mov [U(cc_return_type)], dl
     jmp .helper
+.char_global:
+    mov byte [U(cc_declare_word)], 0
+.global:
+    call cc_define_global
+    jnc cc_translation_unit
+    ret
 .implicit_int:
 %endif
     mov bx, U(token_main)
@@ -641,6 +646,8 @@ cc_string_arg:
     call cc_next_literal
     jnc .copy
 %endif
+    cmp di, U(literal_buffer)+FILE_CAPACITY
+    ja .bad_string
     xor al, al
     stosb
     mov ax, di

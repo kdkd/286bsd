@@ -96,6 +96,52 @@ export async function checkLocalArrays(command) {
   console.log('Passed: native local arrays accept constant bounds, fit four arrays in one frame, and reject invalid lengths and indices.');
 }
 
+export async function checkFileArrays(command) {
+  const prompt = 'at286% ';
+  const source = '/spool/file-arrays.c';
+  const lines = [
+    'static const char banner[] = "IB" "M";',
+    'static char mark[6] = "AT", exact[2] = "OK";',
+    'int words[] = {513, -14, 7 + 9,};',
+    'int blank[2], delta = 5;',
+    'static int shadow(void){int words[1]={99}; return words[0];}',
+    'static int probe(int i){char *p=mark; int *q=&words[i];',
+    'if(sizeof banner!=4 || sizeof words!=6 || sizeof *mark!=1) return 11;',
+    "if(banner[i]!='B' || banner[2]!='M' || exact[1]!='K') return 12;",
+    'if(words[i]!=-14 || words[2]!=16 || shadow()!=99) return 13;',
+    'if(mark[3] || blank[i]) return 14;',
+    "mark[i]='B'; words[0]++; words[i]=*q+delta;",
+    "if(mark[1]!='B' || *p!='A' || *q!=-9 || words[0]!=514) return 15;",
+    'return 0;}',
+    'int main(void){return probe(1);}',
+  ];
+  for (const [index, line] of lines.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc -o /spool/array-probe ' + source, 'cc: wrote /spool/array-probe');
+  for (let run = 0; run < 2; run++) {
+    await command('/spool/array-probe', prompt);
+    await command('echo $?', '\r\n0\r\n');
+  }
+  await command('write ' + source + ' int table[256]; int main(void){return sizeof table!=512;}', prompt);
+  await command('cc -o /spool/array-probe ' + source, 'cc: wrote /spool/array-probe');
+  await command('/spool/array-probe', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  for (const invalid of [
+    'char table[1]="AB"; int main(void){return 0;}',
+    'int table[1]={1,2}; int main(void){return 0;}',
+    'int table[257]; int main(void){return 0;}',
+    'int table[256]; int main(void){puts(""); return 0;}',
+  ]) {
+    await command('write ' + source + ' ' + invalid, prompt);
+    await command('cc ' + source, 'cc: unsupported syntax or size');
+    await command('echo $?', '\r\n1\r\n');
+  }
+  await command('rm ' + source, prompt);
+  await command('rm /spool/array-probe', prompt);
+  console.log('Passed: file-scope arrays initialize, decay, update, and keep private data for each execution.');
+}
+
 export async function checkPointerHelpers(command) {
   const prompt = 'at286% ';
   const source = '/spool/ptr-test.c';
