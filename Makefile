@@ -23,6 +23,7 @@ CF_VT_SWAP ?= 0
 CF_DIRS ?= 0
 CF_WIDE ?= 0
 CF_SPLIT_SHELL ?= 0
+CF_RAM ?= 1M
 SOURCE_FILE ?= build/286SRC.NSK
 AT_SOURCE_FILE ?= build/AT286SRC.NSK
 TREE_FILE ?= build/286TREE.NSK
@@ -56,7 +57,7 @@ CF_TEST_LAYOUT = $(if $(filter 1,$(CF_WIDE)),wide,$(if $(filter test-cf-dirs,$@)
 CF_CYLINDERS = $(if $(filter 1,$(CF_WIDE)),$(if $(filter 1,$(CF_SPLIT_SHELL)),52,42),32)
 
 QEMU_AT = -machine isapc -cpu 486 -m 9M -boot a -no-reboot -monitor none
-QEMU_CF = -machine isapc -cpu 486 -m 1M -boot c -no-reboot -monitor none
+QEMU_CF = -machine isapc -cpu 486 -m $(CF_RAM) -boot c -no-reboot -monitor none
 QEMU_NET = -device ne2k_isa,netdev=lan,iobase=$(NE2K_BASE),irq=$(NE2K_IRQ) -netdev user,id=lan,hostfwd=tcp:127.0.0.1:$(PORT)-:23,hostfwd=tcp:127.0.0.1:$(FTP_PORT)-:21,hostfwd=tcp:127.0.0.1:$(FTP_DATA_PORT)-:2120,hostfwd=udp:127.0.0.1:$(TFTP_PORT)-:69,hostfwd=udp:127.0.0.1:$(TFTP_DATA_PORT)-:1069$(if $(HTTP_PORT),$(comma)hostfwd=tcp:127.0.0.1:$(HTTP_PORT)-:80)$(if $(CGI_PORT),$(comma)hostfwd=tcp:127.0.0.1:$(CGI_PORT)-:8080)
 
 .PHONY: all release cf-partition cf-boot run-cf test-cf test-cf-boot test-cf-dirs test-cf-286 test-cf-server test-vt-swap source-disk source-file source-file-at source-tree source-tree-compact test-deep run run-freedos run-286 test test-console test-286 test-build test-guest-freedos test-freedos test-freedos-286 test-freedos-286-build test-freedos-source freedos-image freedos-test-image import-base

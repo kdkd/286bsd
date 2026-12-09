@@ -94,7 +94,8 @@ write the COM to `/spool/kernel.com`.
 
 With A20 enabled and at least 2 MiB of extended memory, the CF workstation
 reserves 1 MiB for temporary assembler pages. `meminfo` reports the
-reservation. Smaller configurations store the same pages on CF.
+reservation. Smaller configurations store the same pages on CF. In QEMU,
+run `make run-cf DISK=build/cf-boot.img CF_RAM=3M` to use the RAM workspace.
 
 Export it with `uuencode /spool/kernel.com NATIVE.COM`, decode it on the
 host, and copy `NATIVE.COM` to the CF card beside the matching
