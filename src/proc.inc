@@ -373,15 +373,15 @@ proc_jobctl:
     cmp word [active+bx], PROC_STOP
     jne syscall.invalid
 .runnable:
-    cmp word [worker_sleeping+bx], 0
+    cmp word [ss:WORKER_SLEEPING_OFFSET+bx], 0
     je .run
     mov ax, [ticks]
-    sub ax, [worker_deadline+bx]
+    sub ax, [ss:WORKER_DEADLINE_OFFSET+bx]
     jns .run
     mov word [active+bx], PROC_SLEEP_WAIT
     jmp .ok
 .run:
-    mov word [worker_sleeping+bx], 0
+    mov word [ss:WORKER_SLEEPING_OFFSET+bx], 0
     mov word [active+bx], PROC_RUN
 .ok:
     xor ax, ax
@@ -1822,7 +1822,7 @@ proc_sleep_spawn:
     jc syscall.invalid
     imul ax, ax, 100
     add ax, [ticks]
-    mov [worker_deadline+bx], ax
+    mov [ss:WORKER_DEADLINE_OFFSET+bx], ax
     mov word [worker_kind+bx], 4
     mov dx, sleep_entry
     call init_process
@@ -1832,7 +1832,7 @@ proc_sleep_poll:
     cmp word [worker_kind+bx], 4
     jne syscall.invalid
     mov ax, [ticks]
-    sub ax, [worker_deadline+bx]
+    sub ax, [ss:WORKER_DEADLINE_OFFSET+bx]
     js sleep_suspend
     xor ax, ax
     jmp sys_return
@@ -1847,11 +1847,11 @@ proc_sleep_block:
     jz sys_return
     imul ax, ax, 100
     add ax, [ticks]
-    mov [worker_deadline+bx], ax
+    mov [ss:WORKER_DEADLINE_OFFSET+bx], ax
 sleep_suspend:
     mov word [bp+F_AX], 0
 worker_suspend:
-    mov word [worker_sleeping+bx], 1
+    mov word [ss:WORKER_SLEEPING_OFFSET+bx], 1
     mov word [active+bx], PROC_SLEEP_WAIT
     jmp schedule
 
@@ -1864,14 +1864,14 @@ wake_sleepers:
     jne .advance
 .deadline:
     mov ax, [ticks]
-    sub ax, [worker_deadline+bx]
+    sub ax, [ss:WORKER_DEADLINE_OFFSET+bx]
     js .advance
     cmp word [active+bx], PROC_SLEEP_WAIT
     je .wake
     call swap_in
     jc .advance
 .wake:
-    mov word [worker_sleeping+bx], 0
+    mov word [ss:WORKER_SLEEPING_OFFSET+bx], 0
     mov word [active+bx], PROC_RUN
 .advance:
     add bx, 2
@@ -1886,7 +1886,7 @@ proc_tty_feed:
     call select_child
     jc syscall.invalid
 %ifdef CF_COMMAND_OVERLAYS
-    mov si, [worker_wait_for+bx]
+    mov si, [ss:WORKER_WAIT_OFFSET+bx]
     test si, si
     jz .deliver
     cmp [worker_parent+si], bx

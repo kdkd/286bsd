@@ -17,9 +17,9 @@
 5. Bring `df` headings and columns closer to modern BSD output and show
    the root filesystem and `/dos` when mounted. Implemented in the
    split-shell CF build.
-6. Provide a one-shot `ntpdate`-style command that can set the system clock
-   from an NTP pool server. The split-shell CF build runs `rc.local` once
-   at boot.
+6. Run `rc.local` once at boot on split-shell CF builds. The server
+   includes `ntpdate` for one-shot clock updates, including from
+   `/root/rc.local` after network setup.
 7. Clarify the `ne0` settings in `rc.conf`. Explain when DHCP supplies
    the active address and when the configured static address applies.
    Documented in the CF image.

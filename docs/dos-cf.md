@@ -81,6 +81,12 @@ default script on an installed system with a read-only root filesystem.
 The local script can set up networking, disable services with `inetd`,
 or start a daemon such as `syslogd &`.
 
+For a one-shot clock update on the server build, put `dhclient` followed by
+`ntpdate pool.ntp.org` in `/root/rc.local`. Use `ntpdate -q pool.ntp.org`
+to check the server time. The clock uses UTC and whole seconds.
+The command uses one unauthenticated NTP reply.
+[NTP client protocol](https://www.rfc-editor.org/rfc/rfc5905.html)
+
 ## XTIDE at 0x300
 
 Run `make release-xtide` to build the XTIDE server ZIP with the native

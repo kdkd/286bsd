@@ -244,6 +244,12 @@ test-bmp:
 	    $(MAKE) cf-boot CF_NET=0 CF_SPLIT_SHELL=1 CF_WIDE=1 DISK="$$scratch/disk.img" && \
 	    $(NODE) tools/bmp-test.mjs "$$scratch/disk.img" $(QEMU)
 
+.PHONY: test-ntpdate
+test-ntpdate:
+	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
+	    $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 NE2K_BASE=0x300 DISK="$$scratch/disk.img" && \
+	    $(NODE) tools/ntpdate-test.mjs "$$scratch/disk.img" "$(QEMU)"
+
 build/boot-test.img: src/boot-test.asm build/286BSD.COM
 	$(NASM) -f bin -o $@ $<
 

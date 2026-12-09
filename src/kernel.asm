@@ -83,7 +83,14 @@ org 0x100
     %assign PROCESS_SAMPLE_OFFSET (PROCESS_TICKS_OFFSET+2*PROC_COUNT)
 %endif
 %assign PROCESS_PERCENT_OFFSET (PROCESS_SAMPLE_OFFSET+2*PROC_COUNT)
-%assign TFTPC_NAME_OFFSET (PROCESS_PERCENT_OFFSET+2*PROC_COUNT)
+%assign WORKER_DEADLINE_OFFSET (PROCESS_PERCENT_OFFSET+2*PROC_COUNT)
+%assign WORKER_SLEEPING_OFFSET (WORKER_DEADLINE_OFFSET+2*PROC_COUNT)
+%ifdef CF_COMMAND_OVERLAYS
+    %assign WORKER_WAIT_OFFSET (WORKER_SLEEPING_OFFSET+2*PROC_COUNT)
+    %assign TFTPC_NAME_OFFSET (WORKER_WAIT_OFFSET+2*PROC_COUNT)
+%else
+    %assign TFTPC_NAME_OFFSET (WORKER_SLEEPING_OFFSET+2*PROC_COUNT)
+%endif
 %ifdef NO_NIC
     %assign VFS_STATE_OFFSET TFTPC_NAME_OFFSET
 %else
@@ -881,10 +888,10 @@ init_process:
     mov word [ss:PROCESS_SAMPLE_OFFSET+bx], 0
     mov word [ss:PROCESS_PERCENT_OFFSET+bx], 0
     mov word [tty_feed_state+bx], 0
-    mov word [worker_sleeping+bx], 0
+    mov word [ss:WORKER_SLEEPING_OFFSET+bx], 0
 %ifdef CF_COMMAND_OVERLAYS
     mov word [worker_parent+bx], 0
-    mov word [worker_wait_for+bx], 0
+    mov word [ss:WORKER_WAIT_OFFSET+bx], 0
     mov word [worker_termsig+bx], 0
     mov byte [ss:VGA_WORKER_ALLOWED+bx], 0
 %endif
@@ -1060,7 +1067,7 @@ syscall:
     mov bx, [current]
     mov ax, [ticks]
     inc ax
-    mov [worker_deadline+bx], ax
+    mov [ss:WORKER_DEADLINE_OFFSET+bx], ax
     jmp worker_suspend
 %endif
 .write:
@@ -1667,11 +1674,8 @@ saved_sp resw PROC_COUNT
 active resw PROC_COUNT
 worker_kind resw PROC_COUNT
 worker_status resw PROC_COUNT
-worker_deadline resw PROC_COUNT
-worker_sleeping resw PROC_COUNT
 %ifdef CF_COMMAND_OVERLAYS
 worker_parent resw PROC_COUNT
-worker_wait_for resw PROC_COUNT
 worker_termsig resw PROC_COUNT
 %endif
 tty_feed_state resw PROC_COUNT

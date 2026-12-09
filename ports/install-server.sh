@@ -4,6 +4,7 @@ then
 else
     mkdir /spool/bin
 fi
+cc -o /spool/bin/ntpdate /usr/src/ports/extra/ntpdate.c || exit 1
 if make -f /usr/src/ports/extra/Makefile.cf server && make -f /usr/src/ports/Makefile.cf scripttools
 then
     if cc -o /spool/bin/ftp /usr/src/ports/extra/ftpget.c && cc -o /spool/bin/tftpput /usr/src/ports/extra/tftpput.c

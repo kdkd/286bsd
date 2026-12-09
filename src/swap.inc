@@ -73,7 +73,7 @@ swap_claim:
     jne .next
     push ax
     mov ax, [ticks]
-    sub ax, [worker_deadline+bx]
+    sub ax, [ss:WORKER_DEADLINE_OFFSET+bx]
     pop ax
     jns .next
 .candidate:

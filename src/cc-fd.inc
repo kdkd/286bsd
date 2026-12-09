@@ -274,29 +274,32 @@ cc_execv_expression:
 
 cc_rename_expression:
     push word U(cc_rename_code)
-    call cc_fd_begin_pointer
-    jc cc_fd_error
-    call cc_fd_next_pointer
-    jc cc_fd_error
-    jmp cc_inline_call
+    jmp cc_string_pair
 
 cc_logwrite_expression:
     push word U(cc_logwrite_code)
-    call cc_fd_begin_pointer
-    jc cc_fd_error
-    jmp cc_inline_call
+    jmp cc_fd_inline_pointer
 
 cc_rtcget_expression:
     push word U(cc_rtcget_code)
-    call cc_fd_begin_pointer
-    jc cc_fd_error
-    jmp cc_inline_call
+    jmp cc_fd_inline_pointer
 
 cc_rtcget_code:
     db .end-.first
 .first:
     pop dx
     rtc_read_retry SYS_RTCGET
+.end:
+
+cc_rtcset_expression:
+    push word U(cc_rtcset_code)
+    jmp cc_fd_inline_pointer
+
+cc_rtcset_code:
+    db .end-.first
+.first:
+    pop dx
+    sys SYS_SETCLOCK
 .end:
 
 cc_getdirentries_expression:
@@ -1161,6 +1164,7 @@ cc_fd_calls:
     cc_table_entry "pipe", U(cc_pipe_expression)
     cc_table_entry "gettimeofday", U(cc_gettimeofday_expression)
     cc_table_entry "rtcget", U(cc_rtcget_expression)
+    cc_table_entry "rtcset", U(cc_rtcset_expression)
     cc_table_entry "getdirentries", U(cc_getdirentries_expression)
     cc_table_entry "vga", U(cc_vga_expression)
     cc_table_entry "memcmp", U(cc_memcmp_expression)

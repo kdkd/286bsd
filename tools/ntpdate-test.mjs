@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {createSocket} from 'node:dgram';
+import {once} from 'node:events';
+import {createConnection, createServer} from 'node:net';
+import {setTimeout as delay} from 'node:timers/promises';
+
+const [, , disk, emulator = 'qemu-system-i386'] = process.argv;
+assert.ok(disk, 'Pass a server CF image');
+
+const timeService = createSocket('udp4');
+timeService.bind(0, '127.0.0.1');
+await once(timeService, 'listening');
+const sourcePort = timeService.address().port;
+const tcpAllocator = createServer().listen(0, '127.0.0.1');
+await once(tcpAllocator, 'listening');
+const telnetPort = tcpAllocator.address().port;
+const closedAllocator = once(tcpAllocator, 'close');
+tcpAllocator.close();
+await closedAllocator;
+let time = '2037-04-05T06:07:08Z';
+let mismatch = false;
+let queries = 0;
+let fixtureError;
+timeService.on('message', (request, origin) => {
+  try {
+    assert.equal(request.length, 48);
+    assert.equal(request[0], 0x23);
+    assert.ok(request.subarray(40).some(Boolean));
+    const reply = Buffer.alloc(48);
+    reply[0] = 0x24;
+    reply[1] = 2;
+    request.copy(reply, 24, 40);
+    if (mismatch) reply[31] ^= 1;
+    const stamp = Math.floor(Date.parse(time) / 1000) + 2208988800;
+    reply.writeUInt32BE(stamp >>> 0, 32);
+    reply.writeUInt32BE(stamp >>> 0, 40);
+    reply[47] = 1;
+    ++queries;
+    timeService.send(reply, origin.port, origin.address);
+  } catch (error) { fixtureError = error; }
+});
+const qemu = spawn(emulator, [
+  '-machine', 'isapc', '-cpu', '486', '-m', '1M', '-boot', 'c', '-display', 'none',
+  '-monitor', 'none', '-serial', 'stdio', '-drive', `file=${disk},if=ide,format=raw,snapshot=on`,
+  '-device', 'ne2k_isa,netdev=lan,iobase=0x300,irq=9',
+  '-netdev', `user,id=lan,hostfwd=tcp:127.0.0.1:${telnetPort}-:23`,
+], { stdio: ['pipe', 'pipe', 'inherit'] });
+const closedQemu = once(qemu, 'close');
+let serial = '';
+let remote = '';
+let socket;
+let socketError;
+qemu.stdout.on('data', bytes => { serial += bytes.toString('latin1'); });
+
+async function until(read, mark, timeout = 18000) {
+  const start = Date.now();
+  while (!read().includes(mark)) {
+    if (fixtureError) throw fixtureError;
+    if (socketError) throw socketError;
+    assert.ok(Date.now() - start < timeout && qemu.exitCode === null, 'Missing ' + JSON.stringify(mark) + ' in ' + read().slice(-2700));
+    await delay(25);
+  }
+}
+async function local(line, expected, timeout) {
+  serial = '';
+  qemu.stdin.write(line + '\r');
+  await until(() => serial, expected, timeout);
+  await until(() => serial, 'at286% ');
+}
+try {
+  await until(() => serial, 'at286% ');
+  await local('srcmount', 'Mounted read-only /usr/src overlay');
+  await local('cc -o /spool/ntpdate /usr/src/ports/extra/ntpdate.c', 'cc: wrote /spool/ntpdate');
+  const query = ' 10.0.2.2 ' + sourcePort;
+  await local('date -u 2401010000.00', '2024');
+  await local('/spool/ntpdate -q' + query, '2037-04-05 06:07:08 UTC');
+  await local('date -u +%Y', '\r\n2024\r\n');
+  await local('/spool/ntpdate' + query, '2037-04-05 06:07:08 UTC');
+  await local('date -u +%Y-%m-%d', '\r\n2037-04-05\r\n');
+  mismatch = true;
+  time = '2000-02-29T03:04:05Z';
+  await local('/spool/ntpdate' + query, 'ntpdate: no valid reply');
+  await local('date -u +%Y-%m-%d', '\r\n2037-04-05\r\n');
+  mismatch = false;
+  for (const outside of ['1979-12-31T23:59:59Z', '2080-01-01T00:00:00Z']) {
+    time = outside;
+    await local('/spool/ntpdate' + query, 'ntpdate: time outside the RTC range');
+    await local('date -u +%Y-%m-%d', '\r\n2037-04-05\r\n');
+  }
+  time = '2000-02-29T03:04:05Z';
+  await local('/spool/ntpdate -q' + query, '2000-02-29 03:04:05 UTC');
+  socket = createConnection({ host: '127.0.0.1', port: telnetPort });
+  socket.on('data', bytes => { remote += bytes.toString('latin1'); });
+  socket.on('error', error => { socketError = error; });
+  await until(() => remote, 'login: ');
+  socket.write('guest\r\n');
+  await until(() => remote, 'at286% ');
+  remote = '';
+  socket.write('/spool/ntpdate' + query + '\r\n');
+  await until(() => remote, 'ntpdate: cannot set the clock');
+  await local('date -u +%Y-%m-%d', '\r\n2037-04-05\r\n');
+  assert.equal(queries, 7);
+  console.log('Passed: the native SNTP client queries and sets the RTC, handles the 2036 rollover and leap dates, checks replies, and denies a guest setter.');
+  socket.destroy();
+  await local('write /root/rc.local /spool/ntpdate' + query, 'at286% ');
+  await local('reboot', '2000-02-29 03:04:05 UTC', 30000);
+  await local('date -u +%Y-%m-%d', '\r\n2000-02-29\r\n');
+  assert.equal(queries, 8);
+  console.log('Passed: rc.local runs ntpdate once after reboot and sets the RTC before the login prompt.');
+} finally {
+  socket?.destroy();
+  timeService.close();
+  qemu.kill();
+  await closedQemu;
+}

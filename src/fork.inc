@@ -59,9 +59,9 @@ proc_fork:
 .files:
     call fork_copy_files
     xor ax, ax
-    mov [worker_wait_for+bx], ax
+    mov [ss:WORKER_WAIT_OFFSET+bx], ax
     mov [worker_termsig+bx], ax
-    mov [worker_sleeping+bx], ax
+    mov [ss:WORKER_SLEEPING_OFFSET+bx], ax
     mov [ss:VGA_WORKER_ALLOWED+bx], al
     mov [tty_feed_state+bx], ax
     mov [ss:PROCESS_TICKS_OFFSET+bx], ax
@@ -105,7 +105,7 @@ fork_copy_files:
 proc_waitpid:
     cmp bx, 2*TTY_COUNT
     jb syscall.invalid
-    mov word [worker_wait_for+bx], 0
+    mov word [ss:WORKER_WAIT_OFFSET+bx], 0
     cmp word [bp+F_CX], 1
     ja syscall.invalid
     call worker_sibling
@@ -143,7 +143,7 @@ proc_waitpid:
 .running:
     test word [bp+F_CX], 1
     jnz vfs_empty
-    mov [worker_wait_for+bx], si
+    mov [ss:WORKER_WAIT_OFFSET+bx], si
     jmp syscall.retry
 
 ; A terminal owns two worker slots. SI is the other slot on BX's terminal.
@@ -164,5 +164,5 @@ worker_reparent:
     jne .done
     mov word [worker_parent+si], 0
 .done:
-    mov word [worker_wait_for+bx], 0
+    mov word [ss:WORKER_WAIT_OFFSET+bx], 0
     ret

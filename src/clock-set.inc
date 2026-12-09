@@ -1,16 +1,15 @@
 ; The root console supplies YYMMDDHHMM[.SS] in the same UTC convention
 ; used by gettimeofday. Validate the whole date before writing the RTC.
 proc_setclock:
-    test bx, bx
+    call get_tty
+    test dx, dx
     jnz syscall.invalid
     cmp word [session_user], 1
     jne syscall.invalid
-    mov si, [bp+F_DX]
-    mov ax, [user_sizes]
-    sub ax, 14
-    cmp si, ax
-    ja syscall.invalid
-    mov es, [user_alias]
+    mov cx, 14
+    call vfs_user_span
+    jc syscall.invalid
+    mov si, di
     mov di, rtc_year
     mov cx, 5
 .next:
