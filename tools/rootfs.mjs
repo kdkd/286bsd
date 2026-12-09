@@ -76,6 +76,10 @@ function readTree(diskPath, guestPath) {
 }
 
 readTree('rootfs', '/');
+if (!rom) nodes.push({
+  name: '/lib/libheap.o', kind: 'FS_BINARY',
+  bytes: readFileSync('build/libheap.o'), splitOnly: true,
+});
 for (const line of readFileSync('src/commands.def', 'utf8').trim().split('\n')) {
   const [directory, name, handler, feature] = line.trim().split(/\s+/);
   const builtin = directory.endsWith(':');

@@ -1152,6 +1152,7 @@ cc_fd_calls:
     cc_builtin_inline "dup", cc_dup_code, CC_ARGS_N
     cc_builtin_inline "dup2", cc_dup2_code, CC_ARGS_NN
     cc_builtin_inline "fork", cc_fork_code, CC_ARGS_NONE
+    cc_builtin_target "free", CC_FREE_TARGET, CC_ARGS_P
     cc_builtin_inline "waitpid", cc_waitpid_code, CC_ARGS_NPN
     cc_builtin_inline "pipe", cc_pipe_code, CC_ARGS_P
     cc_builtin_native "gettimeofday", lib_gettimeofday, CC_ARGS_PN, cc_gettimeofday_expression
@@ -1178,6 +1179,7 @@ cc_fd_calls:
 
 %ifdef CF_COMMAND_OVERLAYS
 cc_pointer_calls:
+    cc_builtin_target "malloc", CC_MALLOC_TARGET, CC_ARGS_N
     cc_builtin_inline "getenv", cc_getenv_code, CC_ARGS_P
     cc_builtin_inline "sbrk", cc_sbrk_code, CC_ARGS_N
     cc_builtin_inline "strchr", cc_strchr_code, CC_ARGS_PN

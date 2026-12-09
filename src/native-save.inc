@@ -73,3 +73,41 @@ encode_native_program:
     ret
 
 cc_output dw 0
+
+%ifdef CF_COMMAND_OVERLAYS
+; Append the allocator once, then resolve its two chains of near calls.
+cc_link_allocator:
+    mov ax, [U(cc_allocator_calls)]
+    or ax, [U(cc_allocator_calls)+2]
+    jz .done
+    push di
+    mov si, U(cc_allocator_file)
+    mov cx, U(literal_buffer)
+    sub cx, di
+    call read_small_file
+    pop dx
+    jc .bad
+    cmp cx, WORKER_ALLOC_BYTES
+    jne .bad
+    mov ax, [U(cc_allocator_calls)]
+    call .patch
+    add dx, WORKER_ALLOC_FREE
+    mov ax, [U(cc_allocator_calls)+2]
+.patch:
+    test ax, ax
+    jz .done
+    mov bx, ax
+    mov ax, dx
+    sub ax, bx
+    sub ax, 2
+    xchg ax, [bx]
+    jmp .patch
+.done:
+    ret
+.bad:
+    stc
+    ret
+
+cc_allocator_calls dw 0,0
+cc_allocator_file db "/lib/libheap.o",0
+%endif

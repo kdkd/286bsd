@@ -5,6 +5,9 @@
 %endmacro
 
 %ifdef CF_COMMAND_OVERLAYS
+%define CC_MALLOC_TARGET 0xfffe
+%define CC_FREE_TARGET 0xffff
+
 ; Argument types use low bits in source order, with a final 1 bit.
 ; N is an integer and P is a pointer. Bit 7 selects inline code.
 %define CC_ARGS_NONE 1

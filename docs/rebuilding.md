@@ -216,6 +216,18 @@ The host packer can produce the same image for comparison or testing.
 node tools/cfspool.mjs pack-net build/286BSD.IMG build/286NET.IMG build/NEWNET.IMG
 ```
 
+## Rebuild the native allocator
+
+The CF compiler links `/lib/libheap.o` into programs that call `malloc`
+or `free`. Rebuild the object on the disk-loaded workstation and compare
+it with the installed copy.
+
+```sh
+srcmount
+as -O -I /usr/src/sys/kern -b -o /spool/libheap.o /usr/src/sys/kern/worker-alloc.asm
+cmp /spool/libheap.o /lib/libheap.o
+```
+
 ## Rebuild the workstation shell
 
 On the disk-loaded AT, `make -f /usr/src/sys/kern/Makefile.at native-runtime`

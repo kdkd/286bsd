@@ -92,6 +92,9 @@
     %define WORKER_HEAP_BYTES 24576
     %define WORKER_HEAP_BANK 0x1a
     %define WORKER_EXT 4096
+    %define WORKER_ALLOC_END (WORKER_EXT-2)
+    %define WORKER_ALLOC_BYTES 272
+    %define WORKER_ALLOC_FREE 3
 %elifdef CF_EXTENDED_IO
     %define WORKER_BYTES 6144
     %define WORKER_EXT 3072

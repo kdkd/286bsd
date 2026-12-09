@@ -189,6 +189,9 @@ shell_workspace
     %error Shell image too large
 %endif
 %ifdef CF_COMMAND_OVERLAYS
+    %if W(worker_text)+EXEC_TEXT_BYTES > WORKER_ALLOC_END
+        %error Native program text overlaps the allocator break
+    %endif
     %if W(worker_environment)+WORKER_ENV_BYTES > WORKER_BYTES-CC_ARRAY_MAX-CC_FRAME_BYTES-128 || WORKER_ENV_BYTES < SHELL_VAR_BYTES+EXEC_PATH_BYTES+HOME_PATH_BYTES+TERM_NAME_MAX+1+3*7
         %error Native environment or worker stack exceeds its workspace
     %endif

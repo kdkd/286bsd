@@ -11,6 +11,8 @@ cmd_cc:
     mov [U(cc_output)], ax
 %ifdef CF_COMMAND_OVERLAYS
     mov [U(literal_used)], ax
+    mov [U(cc_allocator_calls)], ax
+    mov [U(cc_allocator_calls)+2], ax
     mov [U(cc_global_count)], al
     mov [U(cc_function_count)], al
     mov [U(cc_enum_end)], ax
@@ -113,6 +115,10 @@ cmd_cc:
 %endif
     call cc_translation_unit
     jc .syntax
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_link_allocator
+    jc .syntax
+%endif
     mov ax, di
     sub ax, U(executable)
     mov [U(executable_length)], ax
@@ -879,11 +885,26 @@ cc_call_native:
     mov al, 0xe8               ; call rel16
     stosb
     pop ax
+%ifdef CF_COMMAND_OVERLAYS
+    cmp ax, CC_MALLOC_TARGET
+    jae .allocator
+%endif
     add ax, U(executable)-W(worker_text)-2
     sub ax, di
     stosw
     clc
     ret
+%ifdef CF_COMMAND_OVERLAYS
+.allocator:
+    sub ax, CC_MALLOC_TARGET
+    shl ax, 1
+    mov bx, ax
+    mov ax, di
+    xchg ax, [U(cc_allocator_calls)+bx]
+    stosw
+    clc
+    ret
+%endif
 
 cc_escape:
     lodsb
@@ -1262,6 +1283,9 @@ token_include db "#include",0
 cc_predefined_ints:
     cc_table_entry "EXIT_SUCCESS", 0
     cc_table_entry "EXIT_FAILURE", 1
+%ifdef CF_COMMAND_OVERLAYS
+    cc_table_entry "NULL", 0
+%endif
     cc_table_entry "EOF", -1
     cc_table_entry "O_RDONLY", 0
     cc_table_entry "O_WRONLY", O_WRONLY

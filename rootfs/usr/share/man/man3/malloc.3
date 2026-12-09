@@ -1,0 +1,20 @@
+MALLOC(3)  286BSD Library Functions
+
+#include <stdlib.h>
+
+void *malloc(size_t size);
+void free(void *ptr);
+
+malloc reserves size bytes and returns a word-aligned pointer. It
+returns NULL for a zero request or when space is unavailable. The
+contents of an allocated block are unspecified.
+
+free releases a block returned by malloc. Adjacent free blocks are
+joined and can satisfy larger requests. free(NULL) has no effect.
+
+The native CF compiler links the allocator into executables that call
+it. The heap requires extended RAM as described in sbrk(2). A worker
+can allocate at most 16894 bytes in one call from an empty heap.
+The heap is private after fork and starts empty after exec. Use
+either the allocator or direct changes to the program break in a
+process.

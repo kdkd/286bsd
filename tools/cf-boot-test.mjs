@@ -104,6 +104,50 @@ async function checkWorkerHeap(serial) {
   console.log('Passed: sbrk checks memory limits and clears new bytes, fork copies the heap, and exec resets it.');
 }
 
+async function checkAllocator(serial) {
+  const source = join(scratch, 'alloc-smoke.c');
+  writeFileSync(source, [
+    '#include <stdlib.h>', '#include <stdio.h>', '#include <string.h>',
+    '#include <unistd.h>', '#include <sys/wait.h>',
+    'int main(int argc, char **argv){',
+    'char *a, *b, *c, *d; int child, status[1]; a=malloc(5);',
+    'if(argc>1 && strcmp(argv[1],"low")==0){',
+    'if(a || (int)sbrk(0)!=7680) return 1;',
+    'free(NULL); puts("low memory returned NULL"); return 0;}',
+    'if((int)a!=7682) return 2;',
+    'if(argc>1){if(a[0]) return 3; free(a); puts("exec reset the allocator"); return 0;}',
+    'b=malloc(1); c=malloc(13);',
+    'if((int)b!=7690 || (int)c!=7694 || malloc(0) || malloc(16895)) return 4;',
+    "c[12]='C'; free(b); free(a); d=malloc(7);",
+    "if((int)d!=(int)a || c[12]!='C') return 5;",
+    'child=fork(); if(child<0) return 6;',
+    "if(!child){free(d); a=malloc(5); if((int)a!=(int)d) return 7; c[12]='D'; return 0;}",
+    "if(waitpid(child,status,0)!=child || status[0] || c[12]!='C') return 8;",
+    'free(c); free(d); a=malloc(16894);',
+    'if((int)a!=7682 || (int)sbrk(0)!=24576 || malloc(1)) return 9;',
+    'a[16893]=18; return execl("/spool/alloc-smoke","alloc-smoke","fresh",0);}', '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'alloc-smoke.c', source]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cc -o /spool/alloc-smoke /spool/alloc-smoke.c', 'cc: wrote /spool/alloc-smoke');
+    await command('/spool/alloc-smoke low', '\r\nlow memory returned NULL\r\n');
+    await command('echo $?', '\r\n0\r\n');
+  });
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('/spool/alloc-smoke', '\r\nexec reset the allocator\r\n');
+    await command('echo $?', '\r\n0\r\n');
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    await command('as -O -I /usr/src/sys/kern -b -o /spool/libheap.o /usr/src/sys/kern/worker-alloc.asm',
+      'as: wrote /spool/libheap.o');
+    await command('cmp /spool/libheap.o /lib/libheap.o', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('rm /spool/alloc-smoke /spool/alloc-smoke.c /spool/libheap.o', prompt);
+  }, 10000, '4M');
+  console.log('Passed: native malloc reuses and extends free blocks, survives fork and exec, and rebuilds its library object.');
+}
+
 async function checkWhoStamp(serial) {
   const timed = [...serial, '-rtc', 'base=2024-02-29T12:34:00,clock=vm'];
   await withGuest(timed, async (_guest, expect, command) => {
@@ -7647,6 +7691,7 @@ try {
   const serial = ['-monitor', 'none', '-serial', 'stdio'];
   if (shell) {
     await checkWorkerHeap(serial);
+    await checkAllocator(serial);
     await checkTimePipeline(serial);
     await checkCrossGroupMove(serial);
     await checkMd5(serial, fixture);
