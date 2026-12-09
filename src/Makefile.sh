@@ -11,3 +11,12 @@ native-language:
 	$(ASM) -o /spool/language.ovl $(KERN)/assemble-language.s
 native-pager:
 	$(ASM) -o /spool/pager.ovl $(KERN)/assemble-pager.s
+
+linked-shell-config:
+	cc -o /spool/shellcfg /usr/src/ports/extra/shellcfg.c
+	/spool/shellcfg $(KERN)/shell-at-cf-split.inc > /spool/linked-shell.inc
+
+native-linked-kernel: linked-shell-config
+	as -L -DREBUILT_SHELL=1 -I $(KERN) -b -o /spool/linked-kernel.com $(KERN)/assemble-at.s
+native-linked-kernel-vt: linked-shell-config
+	as -L -DREBUILT_SHELL=1 -DCF_VT_SWAP=1 -I $(KERN) -b -o /spool/linked-kernel.com $(KERN)/assemble-at.s

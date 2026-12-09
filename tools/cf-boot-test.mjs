@@ -6,7 +6,7 @@ import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, r
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
-import { bootLba, bootMax, checksumWords, extentSectors, generationOffset, groupCount, groupSectors, logLbaA, logLbaB, logPayloadBytes,
+import { bootLba, bootMagic, bootMax, checksumWords, extentSectors, generationOffset, groupCount, groupSectors, logLbaA, logLbaB, logPayloadBytes,
   moveChecksumOffset, moveLba, moveMagic, rootLba, rootSourceLba, sectorBytes, shellBinary, shellEnd, shellLba, spoolLba,
   maxFileBytes, volumeSectors, wideGroupCount, wideVolumeSectors } from './cf-layout.mjs';
 import { decodeUu } from './uu.mjs';
@@ -5374,6 +5374,8 @@ async function checkNativeShell(serial) {
       const result = await command('sh /usr/src/sys/kern/rebuild-shell.sh', prompt);
       assert.match(result, /as: wrote \/spool\/shell\.bin/);
       await command('echo $?', '\r\n0\r\n');
+      await command('make -f /usr/src/sys/kern/Makefile.sh native-linked-kernel', 'as: wrote /spool/linked-kernel.com');
+      await command('echo $?', '\r\n0\r\n');
       if (serverShell) {
         await command('make -f /usr/src/sys/kern/Makefile.sh native-admin-net', 'as: wrote /spool/admin-net.ovl');
         await command('echo $?', '\r\n0\r\n');
@@ -5425,6 +5427,18 @@ async function checkNativeShell(serial) {
       assert.deepEqual(image.subarray(start, start + bytes.length), bytes, file);
       rebuilt.copy(image, start);
     }
+    const linkedKernel = join(scratch, 'linked-kernel.com');
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'linked-kernel.com', linkedKernel]);
+    const kernelBytes = readFileSync(linkedKernel);
+    const count = Math.ceil(kernelBytes.length / sectorBytes);
+    assert.ok(count > 0 && count <= bootMax);
+    const header = (image.readUInt32LE(454) + bootLba) * sectorBytes;
+    assert.deepEqual(image.subarray(header, header + bootMagic.length), bootMagic);
+    const boot = image.subarray(header + sectorBytes, header + (1 + count) * sectorBytes);
+    boot.fill(0);
+    kernelBytes.copy(boot);
+    image.writeUInt16LE(count, header + 16);
+    image.writeUInt16LE(checksumWords(boot), header + 18);
     writeFileSync(disk, image);
     const input = join(scratch, 'native-cc-input');
     writeFileSync(input, 'a\tb\n');
@@ -5456,7 +5470,7 @@ async function checkNativeShell(serial) {
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: the guest rebuilds every workstation shell overlay, matches NASM, and runs the rebuilt commands after reboot.');
+  console.log('Passed: the guest rebuilds every workstation shell overlay, matches NASM, and boots them through the guest-built kernel.');
 }
 
 async function checkAssemblerRuntime(serial) {

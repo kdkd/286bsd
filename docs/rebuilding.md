@@ -134,6 +134,14 @@ srcmount
 sh /usr/src/sys/kern/rebuild-shell.sh
 ```
 
+After the shell rebuild, run
+`make -f /usr/src/sys/kern/Makefile.sh native-linked-kernel` to calculate
+the checksums and assemble `/spool/linked-kernel.com` in the guest.
+Use `native-linked-kernel-vt` for the DOS workstation profile with
+console swap. The kernel retains the source image's layout.
+The resident shell must keep its recorded size, and each overlay must
+fit its allotted sectors. CF image packaging still runs on the host.
+
 The `native-resident` target assembles the resident shell from the same
 sources as the host build and writes `/spool/shell.bin`. The workstation
 image supplies the packed root pathname source and the installed address
