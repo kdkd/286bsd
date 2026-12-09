@@ -65,6 +65,12 @@ asm_source_ram:
     ret
 
 asm_source_rewind:
+    xor ax, ax
+    mov [U(asm_include_next)], ax
+    cmp byte [U(asm_pass)], 1
+    jne .rewind
+    mov [U(asm_include_count)], ax
+.rewind:
     mov word [U(asm_source_frame)], U(asm_source_frames)
     mov si, U(asm_source_initial)
     jmp asm_source_start_chunk

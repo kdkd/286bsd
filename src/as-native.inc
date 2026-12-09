@@ -45,8 +45,6 @@ overlay_as_program:
 .assemble:
     mov word [U(asm_origin)], 0
     mov byte [U(asm_origin_seen)], 0
-    mov word [U(asm_include_count)], 0
-    mov word [U(asm_include_next)], 0
     call assemble_source
 %ifdef CF_AS_STORAGE
     pushf

@@ -533,6 +533,15 @@ make_run_recipe:
 .done:
     xor ax, ax
 .return:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(make_recipe_active)], 2
+    jne .clear_active
+    ; Keep the final recipe's redirections out of the next target.
+    push ax
+    call reset_pipeline
+    pop ax
+.clear_active:
+%endif
     mov byte [U(make_recipe_active)], 0
     ret
 

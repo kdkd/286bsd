@@ -3484,6 +3484,13 @@ async function checkMakeSyntax(serial) {
   const clean = readFileSync(disk);
   const input = join(scratch, 'make-input');
   for (const [name, contents] of [
+    ['make-redirect.data', 'streamed first line\n' + 'remaining input\n'.repeat(100)],
+    ['make-redirect.mk', [
+      'result: extract',
+      '\t@echo next recipe',
+      'extract:',
+      '\t@head -n 1 < /spool/make-redirect.data > /spool/make-redirect.out', '',
+    ].join('\n')],
     ['make-lex.c', 'int main(void){return MAKE_TEST + SECOND_FLAG;}\n'],
     ['make-lex.mk', [
       '# test comments and continued assignments',
@@ -3521,6 +3528,8 @@ async function checkMakeSyntax(serial) {
   }
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
+    await command('make -f /spool/make-redirect.mk', '\r\nnext recipe\r\n');
+    await command('cat /spool/make-redirect.out', 'streamed first line');
     const preview = await command('make -f /spool/make-lex.mk -n', '\r\necho build#check\r\n');
     assert.match(preview, /\r\ncc -DMAKE_TEST=42 -D SECOND_FLAG -o \/spool\/make-lex \/spool\/make-lex\.c\r\n/);
     assert.match(preview, /\r\necho \/spool\/make-lex \/spool\/make-lex\.c +\/spool\/host\.bin\r\n/);
@@ -5067,7 +5076,7 @@ async function checkAssemblerIncludes(serial) {
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, file.split('/').at(-1), file]);
   }
   const labels = Array.from({ length: 81 }, (_, index) => 'label' + index + ':');
-  const program = ['START equ 1047', 'entry:', 'call finish', 'ret', 'payload:', ...labels,
+  const program = ['START equ 1047', 'entry:', 'jmp finish', 'payload:', ...labels,
     'incbin "FIRST", START - 24, 1201', 'incbin "LAST"',
     'incbin "FIRST", 2798', 'incbin "FIRST", 2801, 8',
     'incbin "LAST", 1, 99', 'incbin "LAST", 0, 0', 'dw label80, finish',
@@ -5097,6 +5106,9 @@ async function checkAssemblerIncludes(serial) {
     await command('as -b -o /spool/composed.bin /spool/compose.s', 'as: wrote /spool/composed.bin');
     const raw = await command('uuencode /spool/composed.bin RAW', '\r\nend\r\n');
     assert.deepEqual(decodeUu(raw, 'RAW'), readFileSync(expected));
+    await command('as -O -b -o /spool/composed.bin /spool/compose.s', 'as: wrote /spool/composed.bin');
+    const relaxed = await command('uuencode /spool/composed.bin RELAXED', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(relaxed, 'RELAXED'), readFileSync(expected));
     await command('/spool/composed', prompt);
     await command('echo $?', '\r\n81\r\n');
   });
