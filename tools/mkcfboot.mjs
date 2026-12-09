@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { bootLba, bootMagic, sectorBytes, volumeMagic, volumeSectors, sourceVolumeSectors,
+import { bootLba, bootMagic, sectorBytes, volumeMagic, volumeSectors, legacySourceVolumeSectors, sourceVolumeSectors,
   wideVolumeSectors, maxVolumeSectors } from './cf-layout.mjs';
 
 const [output, mbrPath, partitionPath] = process.argv.slice(2);
@@ -11,11 +11,12 @@ const mbr = readFileSync(mbrPath);
 const partition = readFileSync(partitionPath);
 const partitionStart = 2048;
 const partitionSectors = partition.length / sectorBytes;
+const supportedSectors = [volumeSectors, legacySourceVolumeSectors, sourceVolumeSectors, wideVolumeSectors, maxVolumeSectors];
 const bootStart = bootLba * sectorBytes;
 if (mbr.length !== sectorBytes || mbr.readUInt16LE(510) !== 0xaa55) {
   throw new Error('Invalid CF boot sector');
 }
-if (![volumeSectors, sourceVolumeSectors, wideVolumeSectors, maxVolumeSectors].includes(partitionSectors) ||
+if (!supportedSectors.includes(partitionSectors) ||
     !partition.subarray(0, volumeMagic.length).equals(volumeMagic) ||
     !partition.subarray(bootStart, bootStart + bootMagic.length).equals(bootMagic)) {
   throw new Error('Invalid bootable 286BSD partition');

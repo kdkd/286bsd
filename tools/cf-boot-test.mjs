@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { bootLba, bootMax, checksumWords, extentSectors, generationOffset, groupCount, groupSectors, logLbaA, logLbaB, logPayloadBytes,
   moveChecksumOffset, moveLba, moveMagic, rootLba, rootSourceLba, sectorBytes, shellBinary, shellEnd, shellLba, spoolLba,
-  maxFileBytes, volumeSectors, wideGroupCount, wideVolumeSectors } from './cf-layout.mjs';
+  legacySourceVolumeSectors, maxFileBytes, volumeSectors, wideGroupCount, wideVolumeSectors } from './cf-layout.mjs';
 import { decodeUu } from './uu.mjs';
 import { makeZStory, storySignal } from './z-story.mjs';
 import { checkDoWhile, checkForLoops, checkLocalArrays, checkNameMutation, checkPointerHelpers,
@@ -2635,10 +2635,11 @@ async function checkSourceExtents(command) {
       matches: ({ lba, size }) => lba >= firstTail && size > sectorBytes,
     });
     if (!wide && partitionSectors > volumeSectors) {
+      const previousLimit = partitionSectors > legacySourceVolumeSectors ? legacySourceVolumeSectors : volumeSectors;
       targets.push({
         name: 'source files in the additional narrow partition space',
         optional: true,
-        matches: ({ lba, position, size }) => lba * sectorBytes + position + size > volumeSectors * sectorBytes,
+        matches: ({ lba, position, size }) => lba * sectorBytes + position + size > previousLimit * sectorBytes,
       });
     }
     if (wide && partitionSectors > wideVolumeSectors) {

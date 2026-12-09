@@ -68,6 +68,7 @@ export const spoolWideMagic = Buffer.from('286BSD-SPOOL-v6\0');
 export const spoolLba = define('CF_SPOOL_LBA');
 export const minSpoolSectors = define('CF_SPOOL_MIN_SECTORS');
 export const volumeSectors = define('CF_SPOOL_SECTORS');
+export const legacySourceVolumeSectors = define('CF_SPOOL_LEGACY_SOURCE_SECTORS');
 export const sourceVolumeSectors = define('CF_SPOOL_SOURCE_SECTORS');
 export const wideVolumeSectors = define('CF_SPOOL_WIDE_SECTORS');
 export const maxVolumeSectors = define('CF_SPOOL_MAX_SECTORS');
@@ -102,7 +103,8 @@ if ((groupFiles + 1) * recordBytes !== sectorBytes ||
     maxFileBytes !== extentSectors * sectorBytes - 1 ||
     spoolLba + groupSectors > minSpoolSectors ||
     spoolLba + groupCount * groupSectors > volumeSectors ||
-    sourceVolumeSectors <= volumeSectors || sourceVolumeSectors >= wideVolumeSectors ||
+    legacySourceVolumeSectors <= volumeSectors || sourceVolumeSectors <= legacySourceVolumeSectors ||
+    sourceVolumeSectors >= wideVolumeSectors ||
     wideVolumeSectors >= maxVolumeSectors || maxVolumeSectors > 0x8000 ||
     spoolLba + wideGroupCount * groupSectors > wideVolumeSectors ||
     wideGroupCount * (groupFiles + 1) - 1 > parentSlotMask) {

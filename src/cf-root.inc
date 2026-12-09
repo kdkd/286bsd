@@ -6,6 +6,9 @@
 %if (CF_SPOOL_SOURCE_SECTORS | CF_SPOOL_WIDE_SECTORS | CF_SPOOL_MAX_SECTORS) & 255
     %error CF partition thresholds must be multiples of 256 sectors
 %endif
+%if CF_SPOOL_LEGACY_SOURCE_SECTORS & 255
+    %error CF partition thresholds must be multiples of 256 sectors
+%endif
 cf_root_boot:
     mov dx, ATA_ALT
     mov al, 2
@@ -58,6 +61,9 @@ cf_root_boot:
     jae .size_ok
 %endif
     mov ch, CF_SPOOL_SOURCE_SECTORS/256
+    cmp al, ch
+    jae .size_ok
+    mov ch, CF_SPOOL_LEGACY_SOURCE_SECTORS/256
     cmp al, ch
     jae .size_ok
     mov ch, CF_SPOOL_SECTORS/256
