@@ -25,3 +25,5 @@ native-cc:
 	as -O -I $(KERN) -b -o /spool/cc.ovl $(KERN)/assemble-cc.s
 native-cc-library:
 	as -O -I $(KERN) -b -o /spool/cc-lib.ovl $(KERN)/assemble-cc-library.s
+native-files:
+	as -O -I $(KERN) -b -o /spool/files.ovl $(KERN)/assemble-files.s

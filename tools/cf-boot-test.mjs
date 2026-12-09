@@ -5341,6 +5341,7 @@ async function checkNativeShell(serial) {
     ['native-as', 'as.ovl', 'shell_assembler_overlay'],
     ['native-cc', 'cc.ovl', 'shell_cc_overlay'],
     ['native-cc-library', 'cc-lib.ovl', 'shell_cc_library_overlay'],
+    ['native-files', 'files.ovl', 'shell_files_overlay'],
   ].map(([target, file, name]) => {
     const overlay = info.overlays.find(({ label }) => label === name);
     assert.ok(overlay, name);
@@ -5380,13 +5381,17 @@ async function checkNativeShell(serial) {
       await command('cc -o /spool/expand /usr/src/ports/extra/expand.c', 'cc: wrote /spool/expand');
       await command('/spool/expand -t 4 /spool/native-cc-input > /spool/expanded', prompt);
       await command('echo $?', '\r\n0\r\n');
-      const output = await command('uuencode /spool/expanded EXPANDED', '\r\nend\r\n');
+      await command('cp /spool/expanded /spool/expanded-copy', prompt);
+      await command('touch -t 200002291318.58 /spool/expanded-copy', prompt);
+      await command('ls -lT /spool/expanded-copy', 'Feb 29 13:18:58 2000 /spool/expanded-copy');
+      await command('wc -c /spool/expanded-copy', '\r\n6 /spool/expanded-copy\r\n');
+      const output = await command('uuencode /spool/expanded-copy EXPANDED', '\r\nend\r\n');
       assert.deepEqual(decodeUu(output, 'EXPANDED'), Buffer.from('a   b\n'));
     });
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: the guest-built shell and tool overlays match NASM, assemble the runtime, and compile and run expand after reboot.');
+  console.log('Passed: the guest-built shell and overlays match NASM and run native builds and file commands after reboot.');
 }
 
 async function checkAssemblerRuntime(serial) {

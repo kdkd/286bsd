@@ -160,7 +160,7 @@ touch_parse_time:
     cmp di, 12
     jne .bad
     call touch_time_pair
-    imul bx, ax, 100
+    imul bx, ax, byte 100
     call touch_time_pair
     add bx, ax
     jmp .year
@@ -181,7 +181,7 @@ touch_parse_time:
     jnz .no_year
     mov si, U(root_buffer_a)
     call touch_time_pair
-    imul bx, ax, 100
+    imul bx, ax, byte 100
     call touch_time_pair
     add bx, ax
     pop si

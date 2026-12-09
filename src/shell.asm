@@ -249,43 +249,7 @@ shell_pager_overlay_end:
 
 section .files follows=.pager vfollows=.text align=512 valign=512
 shell_files_overlay:
-%define cmd_df overlay_df
-%define cmd_file overlay_file
-%define cmd_wc overlay_wc
-%define cmd_tee overlay_tee
-%define cmd_cp overlay_cp
-%define cmd_mv overlay_mv
-%include "df-user.inc"
-%include "file-type.inc"
-%include "wc.inc"
-%include "tee.inc"
-%include "mkdir-user.inc"
-%include "copy-files.inc"
-%include "ar-user.inc"
-%define cmd_touch overlay_touch
-%include "touch.inc"
-%undef cmd_touch
-%include "make-target.inc"
-%define cmd_size overlay_size
-%define cmd_nm overlay_nm
-%define cmd_objdump overlay_objdump
-%include "binary-tools.inc"
-binary_tool_data
-%undef cmd_size
-%undef cmd_nm
-%undef cmd_objdump
-%define cmd_od overlay_od
-%define dump_bytes overlay_dump_bytes
-%include "od.inc"
-%undef cmd_od
-%undef dump_bytes
-df_data
-%undef cmd_df
-%undef cmd_file
-%undef cmd_wc
-%undef cmd_tee
-%undef cmd_cp
-%undef cmd_mv
+%include "files-overlay.inc"
 shell_files_overlay_end:
 
 %ifdef CF_AS_STORAGE
@@ -495,6 +459,7 @@ shell_exports:
     %include "resident-imports.inc"
     %include "compiler-imports.inc"
     %include "cc-library-imports.inc"
+    %include "files-imports.inc"
     %unmacro shell_import 2
     %endif
     shell_value shell_extra_lba, CF_SHELL_LANGUAGE_LBA
