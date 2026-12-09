@@ -50,6 +50,12 @@ reported `npx0`, 6016 KiB of extended memory, and the InnoDisk iCF4000
 `0x320` on IRQ 10 obtained a DHCP lease and has served HTTP. The 3Com
 card is pending hardware verification.
 
+The XTIDE workstation image also booted from FreeDOS in 86Box 6.0
+with an IBM AT, 512 KiB of conventional memory, and a PC/XT XTIDE at
+`0x300`. The guest compiled and ran a C program from `/spool`. The
+executable was still in the CF image after halt. The emulated disk
+reported an uncached write path without ATA `FLUSH CACHE` support.
+
 The AT ran `ntpdate -q` against a local NTP test responder and printed
 the expected UTC timestamp while leaving the guest clock unchanged.
 

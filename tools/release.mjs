@@ -72,17 +72,13 @@ function copyDosPair(diskName, kernelName, loaderName, imageName) {
   cpSync(join(images, kernelName), join(images, loaderName));
 }
 
-function writeXtideRelease(ataSeed, ataInstalled) {
-  const bundle = join(staging, 'xtide');
-  mkdirSync(bundle);
-  const disk = join(bundle, '286NET.IMG');
-  run(make, ['dos-cf-xtide', 'DISK=' + disk, 'XTIDE_NE2K_BASE=' + ne2kBase]);
+function transferXtideState(disk, ataSeed, ataInstalled, shellPath) {
   const xtide = readFileSync(disk);
   assert.equal(ataInstalled.length, ataSeed.length);
   assert.equal(xtide.length, ataSeed.length);
   assert.ok(xtide.subarray(0, volumeMagic.length).equals(volumeMagic));
 
-  const shell = shellBinary(readFileSync('build/shell-cf-split.bin'));
+  const shell = shellBinary(readFileSync(shellPath));
   const shared = [{ lba: rootLba, count: 1 }, { lba: shellLba, count: shell.sectors + 1 }, ...shell.overlays];
   for (const { lba, count } of shared) {
     const start = lba * sectorBytes;
@@ -104,9 +100,21 @@ function writeXtideRelease(ataSeed, ataInstalled) {
     after.copy(xtide, start);
   }
   writeFileSync(disk, xtide);
+}
+
+function writeXtideRelease(serverSeed, serverInstalled, workstationSeed, workstationInstalled) {
+  const bundle = join(staging, 'xtide');
+  mkdirSync(bundle);
+  const disk = join(bundle, '286NET.IMG');
+  run(make, ['dos-cf-xtide', 'DISK=' + disk, 'XTIDE_NE2K_BASE=' + ne2kBase]);
+  transferXtideState(disk, serverSeed, serverInstalled, 'build/shell-cf-split.bin');
   cpSync('build/xtide/286NET.COM', join(bundle, '286NET.COM'));
+  const workstationDisk = join(bundle, '286BSD.IMG');
+  run(make, ['dos-cf-xtide-workstation', 'DISK=' + workstationDisk]);
+  transferXtideState(workstationDisk, workstationSeed, workstationInstalled, 'build/shell-at-cf-split.bin');
+  cpSync('build/xtide/286DOS.COM', join(bundle, '286DOS.COM'));
   cpSync(join(images, 'SPOOLGET.COM'), join(bundle, 'SPOOLGET.COM'));
-  const names = ['286NET.COM', '286NET.IMG', 'SPOOLGET.COM'];
+  const names = ['286NET.COM', '286NET.IMG', '286DOS.COM', '286BSD.IMG', 'SPOOLGET.COM'];
   const checksums = names.map(name => createHash('sha256').update(readFileSync(join(bundle, name))).digest('hex') + '  ' + name);
   writeFileSync(join(bundle, 'SHA256.TXT'), checksums.join('\n') + '\n');
   const zip = join(staging, 'xtide.zip');
@@ -379,11 +387,13 @@ try {
   if (serverOutput) {
     linkSync(join(images, serverImage), output);
   } else if (xtideRelease) {
-    const toolsImage = 'spool-tools.img';
-    buildImage('cf-boot', toolsImage, { split: 1 });
-    await buildSpoolExport(toolsImage);
-    rmSync(join(images, toolsImage));
-    writeXtideRelease(ataSeed, ataInstalled);
+    const workstation = 'xtide-workstation.img';
+    const workstationDisk = buildImage('cf-boot', workstation, { vtSwap: 1, split: 1 });
+    const workstationSeed = readDosPartition(workstationDisk);
+    seedStory(workstationDisk);
+    await installWorkstation(workstation);
+    await buildSpoolExport(workstation);
+    writeXtideRelease(ataSeed, ataInstalled, workstationSeed, readDosPartition(workstationDisk));
   } else {
     copyDosPair(serverImage, '286BSDCF-SPLIT.COM', '286NET.COM', '286NET.IMG');
     seedStory(buildImage('cf-boot', 'cf-lowmem.img', { vtSwap: 1, split: 1 }));

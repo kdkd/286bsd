@@ -69,7 +69,7 @@ release:
 release-xtide:
 	MAKE="$(MAKE)" QEMU="$(QEMU)" NE2K_BASE="$(XTIDE_NE2K_BASE)" $(NODE) tools/release.mjs --xtide
 
-.PHONY: dos-cf dos-cf-xtide rebuild-xtide-kernel test-dos-cf test-dos-reclaim-286 test-dos-spoolget test-native-kernel test-native-server test-native-xtide
+.PHONY: dos-cf dos-cf-xtide dos-cf-xtide-workstation rebuild-xtide-kernel test-dos-cf test-dos-reclaim-286 test-dos-spoolget test-native-kernel test-native-server test-native-xtide
 ifeq ($(CF_NET),1)
 DOS_KERNEL = build/286BSDCF-SPLIT.COM
 DOS_LISTING = build/kernel-cf-split.lst
@@ -113,11 +113,20 @@ dos-cf-xtide: build/xtide/286NET.COM build/shell-cf-split.bin
 	$(NODE) tools/mkbuilddisk.mjs --cf-wide "$(or $(DISK),build/xtide/286NET.IMG)" \
 	    $< build/xtide/kernel.lst build/shell-cf-split.bin
 
+dos-cf-xtide-workstation: build/xtide/286DOS.COM build/shell-cf-split.bin
+	$(NODE) tools/mkbuilddisk.mjs --cf-wide "$(or $(DISK),build/xtide/286BSD.IMG)" \
+	    $< build/xtide/kernel-at.lst build/shell-at-cf-split.bin build/shell-cf-split.bin
+
 build/xtide/286NET.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-cf-split.inc | build
 	@mkdir -p "$(@D)"
 	$(NASM) -DNE2K_BASE=$(XTIDE_NE2K_BASE) -DCF_ROOT=1 -DCF_SPLIT_SHELL=1 -DCF_XTIDE=1 \
 	    '-DSHELL_INCLUDE="shell-cf-split.inc"' -I src/ -I build/ -f bin -l build/xtide/kernel.lst -o $@ $<
 	@printf '%s\n' "$(XTIDE_NE2K_BASE)" > "$@.ne2k-base"
+
+build/xtide/286DOS.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-at-cf-split.inc | build
+	@mkdir -p "$(@D)"
+	$(NASM) -DCF_ROOT=1 -DNO_NIC=1 -DCF_SPLIT_SHELL=1 -DCF_VT_SWAP=1 -DCF_XTIDE=1 \
+	    '-DSHELL_INCLUDE="shell-at-cf-split.inc"' -I src/ -I build/ -f bin -l build/xtide/kernel-at.lst -o $@ $<
 
 ifneq ($(XTIDE_NE2K_BASE),$(shell cat build/xtide/286NET.COM.ne2k-base 2>/dev/null))
 build/xtide/286NET.COM: rebuild-xtide-kernel

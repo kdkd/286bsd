@@ -1,10 +1,11 @@
 KERN=/usr/src/sys/kern
 ASM=as -O -I $(KERN) -b
+AT_FLAGS=
 
 native-kernel:
 	as -L -I $(KERN) -b -o /spool/kernel.com $(KERN)/assemble-at.s
 native-kernel-vt:
-	as -L -DCF_VT_SWAP=1 -I $(KERN) -b -o /spool/kernel.com $(KERN)/assemble-at.s
+	as -L -DCF_VT_SWAP=1 $(AT_FLAGS) -I $(KERN) -b -o /spool/kernel.com $(KERN)/assemble-at.s
 native-kernel-net:
 	$(ASM) -o /spool/286net.com $(KERN)/assemble-net.s
 native-kernel-xtide:

@@ -140,6 +140,23 @@ workstation and server tools installed. Copy `286NET.COM` and
 `C:\286NET.COM /B:9600` for a 9600 baud serial console. The archive
 includes SHA-256 checksums in `SHA256.TXT`.
 
+For local development on the XTIDE card, the same archive includes
+`286DOS.COM` and `286BSD.IMG`. Run `C:\286DOS.COM /B:9600` for the
+workstation console with the full native assembler. Both pairs can
+share the DOS partition. Each image has its own files and settings.
+
+At the workstation console, use `srcmount` and the following command
+to rebuild the XTIDE workstation loader as `/spool/kernel.com`.
+
+```sh
+make -f /usr/src/sys/kern/Makefile.at AT_FLAGS=-DCF_XTIDE=1 native-kernel-vt
+```
+
+After a reboot, use `SPOOLGET C:\286BSD.IMG kernel.com C:\NEW286.COM`
+in DOS to export it. The rebuilt loader uses the corresponding
+workstation image. Run `make dos-cf-xtide-workstation` on the host to
+build a fresh workstation pair without preinstalled tools.
+
 The build uses the XTIDE revision 1 register layout, also called
 Compatibility mode on newer cards, and defaults to an NE2000 at
 `0x320`. Set `XTIDE_NE2K_BASE` to match a different NE2000 address.
