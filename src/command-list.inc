@@ -50,11 +50,6 @@ run_command_list:
     mov [U(script_test_context)], cl
     pop dx
     pop bx
-    cmp bl, '&'
-    je .result
-    cmp bl, '|'
-    je .result
-    call script_check_failure
 .result:
     mov [U(last_status)], ax
     test dx, dx

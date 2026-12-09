@@ -13,13 +13,10 @@ run_line_from:
     cmp byte [U(substitution_active)], 0
     jne substitute_syntax
     cmp word [U(script_here_length)], 0
-    jne .here_document
+    jne run_line_segment
     call probe_substitution
     jnc run_command_list
     call substitute_assignment
-    jmp script_check_failure
-.here_document:
-    call run_line_segment
     jmp script_check_failure
 run_line_segment:
     call run_time_pipeline
@@ -40,15 +37,18 @@ eval_run:
 
 eval_active db 0
 
+; AX is the exit status. Carry denotes invalid pipeline syntax.
 ; Keep the samples on the stack so timed shell code can itself use time.
 run_time_pipeline:
     call skip_spaces
+    call pipeline_bang
+    jc .negate
     cmp word [si], 'ti'
-    jne run_pipeline
+    jne .ordinary
     cmp word [si+2], 'me'
-    jne run_pipeline
+    jne .ordinary
     cmp byte [si+4], ' '
-    ja run_pipeline
+    ja .ordinary
     add si, 4
     call skip_spaces
     cmp byte [si], 0
@@ -58,6 +58,7 @@ run_time_pipeline:
     push ax
     push cx
     call run_time_pipeline
+    pushf
     push ax
     sys SYS_MONOTONIC
     push dx
@@ -67,11 +68,58 @@ run_time_pipeline:
     call time_report
     add sp, 6
     pop ax
+    pop dx
     add sp, 6
+    push dx
+    popf
     ret
 .usage:
     mov cx, -1
-    jmp time_report
+    call time_report
+    stc
+    jmp .checked
+.ordinary:
+    call run_pipeline
+.checked:
+    pushf
+    call script_check_failure
+    popf
+    ret
+.negate:
+    inc si
+    call skip_spaces
+    cmp byte [si], 0
+    je .bad_prefix
+    cmp byte [si], '|'
+    je .bad_prefix
+    call pipeline_bang
+    jc .bad_prefix
+    ; Tested pipelines bypass errexit, including in commands they source.
+    mov al, 1
+    xchg al, [U(script_test_context)]
+    push ax
+    call run_time_pipeline
+    pop dx
+    mov [U(script_test_context)], dl
+    jc .checked
+    neg ax
+    sbb ax, ax
+    inc ax
+    clc
+    ret
+.bad_prefix:
+    call pipeline_syntax
+    jmp .checked
+
+; Carry is set for an unquoted ! token at a command boundary.
+pipeline_bang:
+    cmp byte [si], '!'
+    jne .ordinary
+    cmp byte [si+1], ' '+1
+    ret
+.ordinary:
+    clc
+    ret
 
 run_pipeline:
 %endif
@@ -83,11 +131,19 @@ run_pipeline:
     xor ax, ax
     xchg ax, [U(script_here_length)]
     test ax, ax
+    jz .valid
+    cmp word [U(input_redirect_path)], 0
+    jne pipeline_syntax
+.valid:
+    ; Commands in the pipeline use their own flags. Report parse success.
+    call .perform
+    clc
+    ret
+.perform:
+    test ax, ax
     jz .input_file
     dec ax
     mov [U(pipe_length)], ax
-    cmp word [U(input_redirect_path)], 0
-    jne pipeline_syntax
     mov word [U(input_redirect_path)], U(pipe_disk_name)
     cmp ax, PIPE_CAPACITY
     ja .here_disk
@@ -651,6 +707,10 @@ parse_operators:
     inc word [U(pipe_count)]
     mov bx, dx
     mov si, dx
+%ifdef CF_COMMAND_OVERLAYS
+    call pipeline_bang
+    jc .error
+%endif
     xor cx, cx
     jmp .scan
 .input:
@@ -967,6 +1027,9 @@ parse_operand:
 pipeline_syntax:
     say pipeline_usage
     mov ax, 2
+%ifdef CF_COMMAND_OVERLAYS
+    stc
+%endif
     ret
 pipeline_overflow:
     say pipeline_full

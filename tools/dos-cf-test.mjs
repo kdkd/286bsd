@@ -600,6 +600,9 @@ async function checkSpoolRepack(saved, input) {
 
 async function checkNativeServerShell() {
   assert.ok(!net, 'Native server shell build requires the workstation');
+  const stock = readFileSync('build/shell-cf-split.bin');
+  const { bytes, sectors, overlays, values } = shellBinary(stock);
+  const stockEnd = Math.ceil(bytes / sectorBytes) * sectorBytes;
   const files = ['cc', 'editor', 'filters', 'admin', 'as', 'language', 'cc-lib', 'make', 'pager', 'files'];
   const startup = textFile('AUTOEXEC.BAT', ['@echo off', 'CTTY COM1', 'C:\\' + loaderName + ' /B:9600']);
   run('mcopy', ['-i', fatImage, loader, '::' + loaderName]);
@@ -626,7 +629,11 @@ async function checkNativeServerShell() {
     assert.match(await command('echo $?', prompt), /\r\n0\r\n/, local);
     console.log('Native language overlay rebuilt and relinked.');
     if (relocateResident) {
-      await command("sed 's/login, retry/login, retry now from a fresh shell prompt/' /usr/src/sys/kern/user.inc > user.inc", prompt);
+      await command("sed 's/login, retry/login, retry now/' /usr/src/sys/kern/user.inc > user.inc", prompt);
+      if (stockEnd < sectors * sectorBytes) {
+        await command('append user.inc times ' + (stockEnd - bytes + 8) + ' db 0', prompt);
+        await command('echo $?', '\r\n0\r\n');
+      }
       const stale = await command('sh /usr/src/sys/kern/rebuild-shell.sh -n language', prompt, true, 480000);
       assert.match(stale, /resident addresses changed, rebuild all server overlays/);
       await command('echo $?', '\r\n1\r\n');
@@ -660,8 +667,6 @@ async function checkNativeServerShell() {
     run(process.execPath, [spool, 'get', work, path, dest]);
     return dest;
   }
-  const stock = readFileSync('build/shell-cf-split.bin');
-  const { bytes, sectors, overlays, values } = shellBinary(stock);
   assert.ok(readFileSync(extract('net-obj/shell.stock')).equals(stock.subarray(0, bytes)));
   for (const [index, { label, padded }] of overlays.entries()) {
     const suffix = relocateResident || label === 'shell_language_overlay' ? '.stock' : '.ovl';
@@ -671,7 +676,8 @@ async function checkNativeServerShell() {
   }
   if (relocateResident) {
     const moved = readFileSync(extract('net-obj/shell.bin'));
-    assert.ok(moved.length > Math.ceil(bytes / sectorBytes) * sectorBytes);
+    assert.ok(moved.length > bytes);
+    if (stockEnd < sectors * sectorBytes) assert.ok(moved.length > stockEnd);
     assert.ok(moved.length <= sectors * sectorBytes);
     assert.ok(moved.includes('home changed in another login, retry now'));
     assert.ok(!readFileSync(extract('net-obj/pager.ovl')).equals(readFileSync(extract('net-obj/pager.stock', 'old-pager'))));
@@ -729,6 +735,10 @@ async function checkDosCf() {
   ]);
   const neighbor = textFile('NEIGHBOR.TXT', ['DOS file outside the BSD image']);
   const longName = textFile(fatLongName, [fatLongText]);
+  const negateScript = textFile('NEGATE.SH', [
+    'set -e', 'if ! false; then', 'echo negated-condition', 'fi',
+    '! true', '! false && echo continued-after-negation',
+  ]);
   const sourcePadding = Array(2200).fill('; source on the DOS FAT16 volume');
   const asmSource = textFile('CFDEMO.S', [
     'bits 16', '%include "CODE.INC"', ...sourcePadding,
@@ -783,7 +793,7 @@ async function checkDosCf() {
       return path;
     });
   run('mcopy', ['-i', fatImage, loader, '::' + loaderName]);
-  run('mcopy', ['-i', fatImage, startup, neighbor, longName, asmSource, asmHeader, seekData, seekSource,
+  run('mcopy', ['-i', fatImage, startup, neighbor, longName, negateScript, asmSource, asmHeader, seekData, seekSource,
     ...stories, image, '::']);
   const constrained = join(scratch, 'constrained.img');
   if (!net) copyFileSync(disk, constrained);
@@ -808,6 +818,14 @@ async function checkDosCf() {
     const checksumSize = manualChecksum.match(/\r\n\d+ (\d+) \/usr\/share\/man\/man3\/getenv\.3\r\n/);
     assert.ok(listingSize && checksumSize, manualListing + manualChecksum);
     assert.equal(listingSize[1], checksumSize[1]);
+    await commandLine('sh /dos/NEGATE.SH', '\r\nnegated-condition\r\ncontinued-after-negation\r\n');
+    await commandLine('! false | true', prompt);
+    await commandLine('echo $?', '\r\n1\r\n');
+    const timed = await commandLine('time ! false', '\r\nreal ');
+    assert.match(timed, /\r\nreal 0\.\d{2}\r\n/);
+    await commandLine('echo $?', '\r\n0\r\n');
+    await commandLine('! true |', 'sh: up to eight pipeline commands');
+    await commandLine('echo $?', '\r\n2\r\n');
     const usage = await commandLine('df -i', '/dos');
     assert.match(usage, /\r\ncfroot +(\d+) +\1 +0 +100% +- +- +- {2}\/\r\n/);
     assert.match(usage, /\r\nmsdosfs +\d+ +\d+ +\d+ +\d+% +- +- +- {2}\/dos\r\n/);

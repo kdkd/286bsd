@@ -71,7 +71,8 @@ a page over the emulated NE2000. Set `BSD286_BOOT_DOSBOX=dosbox-x`
 to also boot the rebuilt server with a 286 CPU model.
 Set `BSD286_TEST_RESIDENT_RELOCATION=1` to also edit the resident shell,
 check that a selective rebuild rejects moved addresses, and boot the
-edited resident after it grows into the next reserved sector.
+edited resident within the same allocation. The edit crosses a sector
+boundary when the stock image has a spare sector.
 
 The on-link network supports ARP, ICMP echo, Telnet, FTP, and TFTP.
 The disk-loaded shell server also supports static HTTP.

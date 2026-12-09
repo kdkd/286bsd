@@ -1,14 +1,14 @@
-; SS:SI points at the ending sample, the command status, and the initial
-; sample. Each sample has hundredths, seconds low, and seconds high.
+; SS:SI points at the ending sample, the command status and flags, and
+; the initial sample. Each sample has hundredths, seconds low and high.
 ; A negative CX requests usage instead.
 overlay_time_report:
     test cx, cx
     js .usage
     mov ax, [ss:si+2]
     mov dx, [ss:si+4]
-    sub cx, [ss:si+8]
-    sbb ax, [ss:si+10]
-    sbb dx, [ss:si+12]
+    sub cx, [ss:si+10]
+    sbb ax, [ss:si+12]
+    sbb dx, [ss:si+14]
     test cx, cx
     jns .fraction
     add cx, 100
