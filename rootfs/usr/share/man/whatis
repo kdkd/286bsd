@@ -32,6 +32,8 @@ fortune(6) - print a random message from a text file
 fputc(3) - write a byte to a file stream
 fputs(3) - write a string to a file stream
 fread(3) - read items from a file stream
+fseek(3) - set the position of a file stream
+ftell(3) - report the position of a file stream
 ftp(1) - retrieve or upload a file over FTP
 ftpget(1) - retrieve a file over FTP
 fwrite(3) - write items to a file stream
@@ -67,6 +69,7 @@ pipe(2) - create an anonymous pipe
 poll(2) - wait for file descriptor events
 printf(1) - format arguments and binary bytes
 rev(1) - reverse the bytes in each input line
+rewind(3) - reposition a file stream to the beginning
 putc(3) - write a byte to a file stream
 rename(2) - change the name of a regular file
 free(3) - release worker heap memory

@@ -7,6 +7,8 @@ cc_find_fd_call:
     call cc_find_builtin
     jnc .done
     mov ax, [si]
+    cmp al, 'f'
+    je .library
     cmp ax, 'is'
     je .library
     cmp ax, 'to'
@@ -1145,6 +1147,7 @@ cc_fd_calls:
     cc_builtin_target "fgetc", CC_FGETC_TARGET, CC_ARGS_P
     cc_builtin_target "getc", CC_FGETC_TARGET, CC_ARGS_P
     cc_builtin_target "ungetc", CC_UNGETC_TARGET, CC_ARGS_NP
+    cc_builtin_target "rewind", CC_REWIND_TARGET, CC_ARGS_P
     cc_builtin_target "fclose", CC_FCLOSE_TARGET, CC_ARGS_P
     cc_builtin_target "fputc", CC_FPUTC_TARGET, CC_ARGS_NP
     cc_builtin_target "putc", CC_FPUTC_TARGET, CC_ARGS_NP

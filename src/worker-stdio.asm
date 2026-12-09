@@ -8,6 +8,9 @@ cpu 286
 ; cc links the position-independent streams required by each program.
 ; A FILE pointer is an opaque descriptor number plus one. Zero is NULL.
 stdio:
+    jmp near .seek
+    jmp near .tell
+    jmp near .rewind
     jmp near .unget
     jmp near .feof
     jmp near .ferror
@@ -356,6 +359,88 @@ stdio:
     and cl, ~STDIO_EOF & 255
     or cl, STDIO_PUSHED
     mov [bx+WORKER_STDIO_FLAGS], cl
+    ret
+
+    times WORKER_STDIO_BLOCK_BYTES-($-stdio) db 0
+
+.seek:
+    push bp
+    mov bp, sp
+    mov bx, [bp+8]
+    dec bx
+    mov ax, [bp+6]
+    mov cx, [bp+4]
+    call .seek_stream
+    pop bp
+    ret 6
+
+.seek_stream:
+    cmp bx, VFS_STORAGE_FDS
+    jae .error
+    cwd
+    cmp cx, SEEK_CUR
+    jne .offset
+    test byte [bx+WORKER_STDIO_FLAGS], STDIO_PUSHED
+    jz .offset
+    ; Relative seeks start from the stream's logical position.
+    sub ax, 1
+    sbb dx, 0
+.offset:
+    push dx
+    push ax
+    mov dx, sp
+    sys SYS_LSEEK32
+    add sp, 4
+    test ax, ax
+    js .seek_done
+    and byte [bx+WORKER_STDIO_FLAGS], ~(STDIO_EOF | STDIO_PUSHED) & 255
+.seek_done:
+    ret
+
+.tell:
+    pop dx
+    pop bx
+    push dx
+    dec bx
+    cmp bx, VFS_STORAGE_FDS
+    jae .error
+    push byte 0
+    push byte 0
+    mov dx, sp
+    mov cx, SEEK_CUR
+    sys SYS_LSEEK32
+    mov si, ax
+    pop ax
+    pop dx
+    test si, si
+    js .error
+    test byte [bx+WORKER_STDIO_FLAGS], STDIO_PUSHED
+    jz .position
+    test dx, dx
+    jnz .subtract
+    test ax, ax
+    jz .position
+.subtract:
+    sub ax, 1
+    sbb dx, 0
+.position:
+    test dx, dx
+    jnz .error
+    test ax, ax
+    js .error
+    ret
+
+.rewind:
+    pop dx
+    pop bx
+    push dx
+    dec bx
+    cmp bx, VFS_STORAGE_FDS
+    jae .error
+    xor cx, cx
+    xor ax, ax
+    call .seek_stream
+    and byte [bx+WORKER_STDIO_FLAGS], ~STDIO_ERROR & 255
     ret
 
     times WORKER_STDIO_BYTES-($-stdio) db 0

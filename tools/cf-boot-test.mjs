@@ -376,6 +376,43 @@ async function checkNativePushback(serial) {
   console.log('Passed: ungetc preserves one byte per stream and shares pushback with getchar, fgets, and fread.');
 }
 
+async function checkNativeStreamSeek(serial) {
+  const source = join(scratch, 'stream-seek.c');
+  writeFileSync(source, [
+    '#include <stdio.h>',
+    'int main(int argc, char **argv){',
+    'FILE *file; int where;',
+    'if(argc>1){',
+    'if(getchar()!=65 || ungetc(90,stdin)!=90 || ftell(stdin)!=-1) return 1;',
+    'if(fseek(stdin,0,SEEK_CUR)!=-1 || getchar()!=90 || getchar()!=66) return 2;',
+    'puts("nonseekable stream passed"); return 0;}',
+    'file=fopen("/spool/seek-data","w+"); if(!file || fputs("ABC",file)) return 3;',
+    'if(ftell(file)!=3 || fseek(file,0,SEEK_SET) || ftell(file)) return 4;',
+    'if(fgetc(file)!=65 || ftell(file)!=1 || ungetc(90,file)!=90 || ftell(file)) return 5;',
+    'if(fseek(file,1,SEEK_CUR) || ftell(file)!=1 || fgetc(file)!=66) return 6;',
+    'if(fseek(file,-1,SEEK_END) || fgetc(file)!=67 || fgetc(file)!=EOF || !feof(file)) return 7;',
+    'if(fseek(file,0,SEEK_SET) || feof(file) || fgetc(file)!=65) return 8;',
+    'if(ungetc(90,file)!=90 || fseek(file,0,9)!=-1 || fgetc(file)!=90) return 9;',
+    'if(fseek(file,32767,SEEK_SET) || ftell(file)!=32767 || fseek(file,1,SEEK_CUR)) return 10;',
+    'if(ftell(file)!=-1 || fgetc(file)!=EOF || !feof(file)) return 11;',
+    'rewind(file); where=ftell(file); if(where || fgetc(file)!=65 || feof(file) || fclose(file)) return 12;',
+    'file=fopen("/spool/seek-data","r");',
+    'if(!file || fputc(88,file)!=EOF || !ferror(file) || fseek(file,1,SEEK_SET) || !ferror(file)) return 13;',
+    'rewind(file); if(ferror(file) || fgetc(file)!=65 || fclose(file)) return 14;',
+    'puts("native stream seek passed"); return 0;}', '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'stream-seek.c', source]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('man 3 fseek | head -n 1', '\r\nFOPEN(3)  286BSD Library Functions\r\n');
+    await command('cc -o /spool/stream-seek /spool/stream-seek.c', 'cc: wrote /spool/stream-seek');
+    await command('/spool/stream-seek; echo $?', '\r\nnative stream seek passed\r\n0\r\n');
+    await command('echo AB | /spool/stream-seek stdin; echo $?', '\r\nnonseekable stream passed\r\n0\r\n');
+    await command('rm /spool/seek-data /spool/stream-seek.c /spool/stream-seek', prompt);
+  });
+  console.log('Passed: fseek, ftell, and rewind handle pushback, indicator state, and nonseekable streams.');
+}
+
 async function checkNativeRev(serial) {
   const small = Buffer.from(Array.from({ length: 512 }, (_, i) => i & 1 ? 255 : 0));
   const large = Buffer.from(Array.from({ length: 16384 }, (_, i) => 65 + (i % 21)));
@@ -7992,6 +8029,7 @@ try {
     await checkNativeBlockIO(serial);
     await checkNativeStreamStatus(serial);
     await checkNativePushback(serial);
+    await checkNativeStreamSeek(serial);
     await checkNativeRev(serial);
     await checkAwkHeap(serial);
     await checkTimePipeline(serial);

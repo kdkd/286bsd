@@ -5,6 +5,9 @@
 %endmacro
 
 %ifdef CF_COMMAND_OVERLAYS
+%define CC_FSEEK_TARGET 0xffed
+%define CC_FTELL_TARGET 0xffee
+%define CC_REWIND_TARGET 0xffef
 %define CC_UNGETC_TARGET 0xfff0
 %define CC_FEOF_TARGET 0xfff1
 %define CC_FERROR_TARGET 0xfff2

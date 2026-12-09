@@ -844,7 +844,7 @@ cc_call_native:
     stosb
     pop ax
 %ifdef CF_COMMAND_OVERLAYS
-    cmp ax, CC_UNGETC_TARGET
+    cmp ax, CC_FSEEK_TARGET
     jae .linked
 %endif
     add ax, U(executable)-W(worker_text)-2
@@ -854,7 +854,7 @@ cc_call_native:
     ret
 %ifdef CF_COMMAND_OVERLAYS
 .linked:
-    sub ax, CC_UNGETC_TARGET
+    sub ax, CC_FSEEK_TARGET
     shl ax, 1
     mov bx, ax
     mov ax, di

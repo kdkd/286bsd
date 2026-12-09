@@ -13,6 +13,9 @@ int fputs(const char *text, FILE *stream);
 char *fgets(char *text, int size, FILE *stream);
 size_t fread(void *buf, size_t size, size_t count, FILE *stream);
 size_t fwrite(const void *buf, size_t size, size_t count, FILE *stream);
+int fseek(FILE *stream, off_t offset, int whence);
+off_t ftell(FILE *stream);
+void rewind(FILE *stream);
 int feof(FILE *stream);
 int ferror(FILE *stream);
 void clearerr(FILE *stream);
@@ -38,6 +41,14 @@ With size one, it returns an empty string without reading.
 
 fread and fwrite transfer raw bytes and return the number of whole
 items transferred. They return zero if size times count overflows.
+
+fseek moves to a byte offset relative to SEEK_SET (start), SEEK_CUR
+(current position), or SEEK_END (end). It returns zero on success,
+clearing end-of-file and discarding any saved pushback byte. ftell
+returns the current byte position, accounting for pushback. The
+native off_t is signed and 16 bits wide. ftell returns -1 for positions
+beyond 32767. Both calls return -1 on nonseekable streams. rewind seeks
+to the beginning and clears the error indicator.
 
 feof and ferror test the stream's end-of-file and error indicators.
 An attempted read past the last byte sets the end-of-file indicator.

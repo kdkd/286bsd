@@ -3,6 +3,8 @@ cc_find_library_call:
     jmp cc_find_builtin
 
 cc_library_calls:
+    cc_builtin_target "fseek", CC_FSEEK_TARGET, CC_ARGS_PNN
+    cc_builtin_target "ftell", CC_FTELL_TARGET, CC_ARGS_P
     cc_builtin_special "getopt", U(cc_getopt_compile)
     cc_builtin_special "isalnum", U(cc_isalnum)
     cc_builtin_special "isalpha", U(cc_isalpha)
@@ -266,14 +268,12 @@ cc_getopt_code:
     pop dx
     mov bx, 2
     sys SYS_FD_WRITE
-    push word 0xa0d
-    push word [di+OPT_OPTION]
+    mov ax, [di+OPT_OPTION]
+    mov ah, 13
+    push byte 10
+    push ax
     mov dx, sp
-    mov cx, 1
-    sys SYS_FD_WRITE
-    inc dx
-    inc dx
-    mov cx, 2
+    mov cx, 3
     sys SYS_FD_WRITE
     mov ax, '?'
 .return:
