@@ -5331,6 +5331,49 @@ async function checkAssemblerRelaxation(serial) {
   console.log('Passed: as -O relaxes branches, compacts constant immediates, and preserves output on failure.');
 }
 
+async function checkNativeShellOverlays(serial) {
+  const clean = readFileSync(disk);
+  const info = shellBinary(readFileSync(shell));
+  const targets = [
+    ['native-make-overlay', 'make.ovl', 'shell_build_overlay'],
+    ['native-as-storage', 'as-storage.ovl', 'shell_as_storage_overlay'],
+  ];
+  try {
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('srcmount', 'Mounted read-only /usr/src overlay');
+      for (const [target, file] of targets) {
+        await command('make -f /usr/src/sys/kern/Makefile.at ' + target, 'as: wrote /spool/' + file);
+        await command('echo $?', '\r\n0\r\n');
+      }
+    });
+
+    const image = readFileSync(disk);
+    for (const [, file, name] of targets) {
+      const overlay = info.overlays.find(({ label }) => label === name);
+      assert.ok(overlay, name);
+      const rebuiltFile = join(scratch, file);
+      execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, file, rebuiltFile]);
+      const rebuilt = readFileSync(rebuiltFile);
+      assert.deepEqual(rebuilt, overlay.padded.subarray(0, info.values.get(name + '_size')), file);
+      const start = (image.readUInt32LE(454) + overlay.lba) * sectorBytes;
+      assert.deepEqual(image.subarray(start, start + overlay.padded.length), overlay.padded, file);
+      rebuilt.copy(image, start);
+    }
+    writeFileSync(disk, image);
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('srcmount', 'Mounted read-only /usr/src overlay');
+      await command('make -f /usr/src/sys/kern/Makefile.at native-runtime',
+        'as: wrote /spool/runtime.bin');
+      await command('echo $?', '\r\n0\r\n');
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: the guest-built make and assembler storage overlays match NASM and run a native build after installation and reboot.');
+}
+
 async function checkAssemblerRuntime(serial) {
   const clean = readFileSync(disk);
   const expected = join(scratch, 'runtime-reference.bin');
@@ -7107,6 +7150,7 @@ try {
     await checkAssemblerDiskDefinitions(serial);
     await checkAssemblerLongBranches(serial);
     await checkAssemblerRelaxation(serial);
+    await checkNativeShellOverlays(serial);
     await checkAssemblerRuntime(serial);
     await checkAssemblerDiskLabels(serial);
     await checkAssemblerAssignments(serial);

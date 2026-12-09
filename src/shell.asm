@@ -499,6 +499,14 @@ shell_exports:
     %ifdef CF_AS_STORAGE
     shell_value shell_as_storage_overlay_disk, section..asstorage.start
     shell_value shell_as_storage_overlay_size, shell_as_storage_overlay_end-shell_as_storage_overlay
+    ; Type 4 records generate the symbol maps for guest overlay builds.
+    %macro shell_import 2
+        db 4, %1, 0
+        dw %2
+    %endmacro
+    %include "make-overlay-imports.inc"
+    %include "as-storage-imports.inc"
+    %unmacro shell_import 2
     %endif
     shell_value shell_extra_lba, CF_SHELL_LANGUAGE_LBA
     shell_value shell_vars, U(shell_vars)

@@ -13,3 +13,7 @@ native-runtime:
 native-pack-runtime: native-runtime
 	cc -o /spool/cfpack /usr/src/ports/extra/cfpack.c
 	/spool/cfpack < /spool/runtime.bin > /spool/runtime.pak
+native-make-overlay:
+	as -O -I $(KERN) -b -o /spool/make.ovl $(KERN)/assemble-make.s
+native-as-storage:
+	as -O -I $(KERN) -b -o /spool/as-storage.ovl $(KERN)/assemble-as-storage.s

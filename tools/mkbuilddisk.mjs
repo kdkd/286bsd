@@ -236,6 +236,7 @@ if (companion) {
   const shell = shellPath ? readShellTemplate(shellPath) : null;
   const shellIncludes = [];
   if (shell?.atSource) shellIncludes.push(['shell-at-cf-split.inc', shell.atSource]);
+  if (shell) shellIncludes.push(...shell.overlayImports);
   if (serverShellPath) {
     const image = readFileSync(serverShellPath);
     const info = shellBinary(image);
@@ -322,7 +323,7 @@ console.log(`Bootstrap source: ${symbols.size} labels, ${metrics.instructions} i
 function readShellTemplate(path) {
   const image = readFileSync(path);
   const info = shellBinary(image);
-  const { bytes, sectors, overlays, values } = info;
+  const { bytes, sectors, overlays, values, imports } = info;
   const template = Buffer.alloc((1 + sectors) * sectorBytes);
   shellMagic.copy(template);
   template.writeUInt16LE(bytes, 16);
@@ -332,7 +333,19 @@ function readShellTemplate(path) {
     template.writeUInt16LE(overlay.count, 20 + 2 * index);
   }
   const atSource = values.has('shell_as_storage_overlay_disk') ? Buffer.from(shellSource(image, info)) : null;
-  return { template, overlays, atSource, sourceBootGap: values.get('source_boot_gap') === 1 };
+  const overlayImports = [];
+  for (const overlay of ['make', 'as-storage']) {
+    const prefix = overlay + '_';
+    const lines = [];
+    for (const [label, value] of imports) {
+      if (!label.startsWith(prefix)) continue;
+      const name = label.slice(prefix.length);
+      // Keep constant operands eligible for short encodings in as -O.
+      lines.push(/^[A-Z_0-9]+$/.test(name) ? `%define ${name} ${value}\n` : `${name} equ ${value}\n`);
+    }
+    if (lines.length) overlayImports.push([`shell-${overlay}-imports.inc`, Buffer.from(lines.join(''))]);
+  }
+  return { template, overlays, atSource, overlayImports, sourceBootGap: values.get('source_boot_gap') === 1 };
 }
 
 function writeSourceTree(fd, {

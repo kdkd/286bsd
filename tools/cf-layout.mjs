@@ -125,20 +125,23 @@ export function shellBinary(image) {
   if (!bytes || bytes > exportsStart) throw new Error('Invalid shell image boundary');
 
   const values = new Map();
+  const imports = new Map();
   const payloads = [];
   let cursor = exportsStart + 2;
   while (cursor < footer && image[cursor] !== 0) {
     const type = image[cursor++];
-    if (type < 1 || type > 3) throw new Error('Unknown shell export type');
+    if (type < 1 || type > 4) throw new Error('Unknown shell export type');
     const nameEnd = image.indexOf(0, cursor);
     const label = image.toString('ascii', cursor, nameEnd);
     cursor = nameEnd + 1;
-    if (nameEnd < 0 || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(label) ||
-        cursor + (type === 1 ? 2 : 2 * offsetBytes) > footer) {
+    const labelPattern = type === 4 ? /^[A-Za-z_][A-Za-z0-9_.-]*$/ : /^[A-Za-z_][A-Za-z0-9_]*$/;
+    const word = type === 1 || type === 4;
+    if (nameEnd < 0 || !labelPattern.test(label) || cursor + (word ? 2 : 2 * offsetBytes) > footer) {
       throw new Error('Invalid shell export');
     }
-    if (type === 1) {
-      values.set(label, image.readUInt16LE(cursor));
+    if (word) {
+      const table = type === 4 ? imports : values;
+      table.set(label, image.readUInt16LE(cursor));
       cursor += 2;
     } else {
       const value = readOffset(cursor);
@@ -289,5 +292,5 @@ export function shellBinary(image) {
     }
   }
   if (diskEnd > shellEnd) throw new Error('Invalid CF shell template extent');
-  return { bytes, sectors, values, payloads, overlays };
+  return { bytes, sectors, values, imports, payloads, overlays };
 }
