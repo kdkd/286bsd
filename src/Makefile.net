@@ -1,0 +1,9 @@
+KERN=/usr/src/sys/kern
+NET_FLAGS=
+
+.PHONY: native-kernel native-runtime
+native-kernel: native-runtime
+	as -O -DREBUILT_NET_STORE=1 $(NET_FLAGS) -I $(KERN) -b -o /spool/286net.com $(KERN)/assemble-net.s
+
+native-runtime:
+	as -O -DSTORE_TAIL=1 -I $(KERN) -b -o /spool/286net.rt $(KERN)/assemble-store.s

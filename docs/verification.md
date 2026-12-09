@@ -19,6 +19,8 @@ make test-dos-spoolpack FREEDOS_IMG=/path/to/x86BOOT.img
 make test-freedos-286-build FREEDOS_IMG=/path/to/x86BOOT.img
 BSD286_BOOT_DOSBOX=dosbox-x make test-native-kernel FREEDOS_IMG=/path/to/x86BOOT.img
 make test-native-server FREEDOS_IMG=/path/to/x86BOOT.img
+make test-native-server-runtime FREEDOS_IMG=/path/to/x86BOOT.img
+make test-native-xtide-runtime FREEDOS_IMG=/path/to/x86BOOT.img
 make test-httpd
 ```
 
@@ -45,6 +47,11 @@ It edits a shell include, kernel source, and worker runtime in a writable
 directory, checks a selective rebuild, then repacks the CF volume in FreeDOS.
 It compares the image and loader with the host packer and boots the
 new pair to check the edits, verify libc, and compile another C program.
+
+The native server runtime test builds a DOS loader and an edited worker
+runtime, checks recovery for a missing or truncated runtime file, then
+boots and checks the archive and NE2000 HTTP. The XTIDE variant checks
+the guest-assembled loader and its size against the CF boot area.
 
 The on-link network supports ARP, ICMP echo, Telnet, FTP, and TFTP.
 The disk-loaded shell server also supports static HTTP.

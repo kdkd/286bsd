@@ -2,7 +2,9 @@
 %include "store-layout.inc"
 
 ; Preserve the installed catalog and clock source when replacing the runtime.
+%ifndef STORE_TAIL
 incbin "/usr/src/sys/kern/store-static.bin", 0, STORE_CATALOG_BYTES
+%endif
 %include "runtime.inc"
 incbin "/usr/src/sys/kern/store-static.bin", STORE_CATALOG_BYTES, STORE_CLOCK_BYTES
 lib_archive_data

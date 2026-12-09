@@ -122,6 +122,29 @@ Set `BSD286_BOOT_DOSBOX=dosbox-x` to also boot it with a 286 CPU model.
 `make test-native-server FREEDOS_IMG=build/freedos-test.img` runs the
 server build and verifies that it serves HTTP over the emulated NE2000.
 
+Use `Makefile.net` to also rebuild the server's worker runtime and libc.
+Run it from your working directory to include edits to `runtime.inc`.
+
+```sh
+make -f /usr/src/sys/kern/Makefile.net native-kernel
+```
+
+Select XTIDE at `0x300` and an NE2000 at `0x320` with `NET_FLAGS`.
+
+```sh
+make -f /usr/src/sys/kern/Makefile.net NET_FLAGS="-DCF_XTIDE=1 -DNE2K_BASE=0x320" native-kernel
+```
+
+Both builds write `/spool/286net.com` and `/spool/286net.rt`. Reboot to
+FreeDOS and export both files to the root of the DOS drive beside the
+matching `286NET.IMG`. The rebuilt loader reads `286NET.RT` at boot.
+
+```dos
+SPOOLGET C:\286BSD.IMG 286net.com C:\NEWNET.COM
+SPOOLGET C:\286BSD.IMG 286net.rt C:\286NET.RT
+C:\NEWNET.COM /B:9600
+```
+
 On the disk-loaded AT, `make -f /usr/src/sys/kern/Makefile.at native-runtime`
 writes `/spool/runtime.bin`. It contains the process startup image,
 worker extensions, and libc archive. The native assembler reproduces

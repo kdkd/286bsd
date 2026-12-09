@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import {
-  checksumWords, groupSectors, moveChecksumOffset, moveLba, moveMagic, sectorBytes,
+  bootMax, checksumWords, groupSectors, moveChecksumOffset, moveLba, moveMagic, sectorBytes,
   shellLba, spoolLba, wideGroupCount,
 } from './cf-layout.mjs';
 import { makeZStory, storyTitle, storyLine, storySignal } from './z-story.mjs';
@@ -22,6 +22,7 @@ assert.ok(network === '0' || network === '1', 'Network mode must be 0 or 1');
 const net = network === '1';
 const nativeServer = process.env.BSD286_TEST_NATIVE_SERVER === '1';
 const nativeXtide = process.env.BSD286_TEST_NATIVE_XTIDE === '1';
+const nativeNetStore = process.env.BSD286_TEST_NATIVE_NET_STORE === '1';
 const spoolPack = process.env.BSD286_TEST_SPOOLPACK === '1';
 const ne2kBase = process.env.NE2K_BASE || '0x300';
 const ne2kIrq = process.env.NE2K_IRQ || '9';
@@ -273,15 +274,28 @@ async function checkNativeKernel() {
     target = 'native-kernel-net';
     outputName = '286net.com';
   }
+  const makefile = nativeNetStore ? 'Makefile.net' : 'Makefile.at';
+  const flags = nativeNetStore && nativeXtide ? ' NET_FLAGS="-DCF_XTIDE=1 -DNE2K_BASE=0x320"' : '';
+  if (nativeNetStore) {
+    assert.ok(nativeServer || nativeXtide, 'Network runtime requires a server kernel target');
+    target = 'native-kernel';
+    outputName = '286net.com';
+  }
   await boot(false, async (expect, commandLine) => {
     await expect('rootfs: ' + imageName + ' on DOS CF');
     await commandLine('srcmount', 'Mounted read-only /usr/src overlay');
-    const result = await commandLine('make -f /usr/src/sys/kern/Makefile.at ' + target,
+    if (nativeNetStore) {
+      await commandLine('mkdir /spool/net-build', prompt);
+      await commandLine('cd /spool/net-build', prompt);
+      await commandLine("sed 's/0x0a0d/0x0a21/' /usr/src/sys/kern/runtime.inc > runtime.inc", prompt);
+      await commandLine('echo $?', '\r\n0\r\n');
+    }
+    const result = await commandLine('make -f /usr/src/sys/kern/' + makefile + flags + ' ' + target,
       prompt, true, nativeServer || nativeXtide ? 900000 : 120000);
     assert.ok(result.includes('as: wrote /spool/' + outputName), result);
     await commandLine('echo $?', '\r\n0\r\n');
     await commandLine('halt', 'System halted', false);
-  });
+  }, nativeNetStore ? '8M' : '1M');
 
   const rawVolume = join(scratch, 'native-volume.img');
   const native = join(scratch, 'NATIVE.COM');
@@ -290,6 +304,13 @@ async function checkNativeKernel() {
   const binary = readFileSync(native);
   const size = binary.length;
   assert.ok(size > 32767 && size <= 0xff00, 'Invalid DOS COM size: ' + size);
+  const netStore = join(scratch, '286NET.RT');
+  let archiveSum;
+  if (nativeNetStore) {
+    run(process.execPath, ['tools/cfspool.mjs', 'get', rawVolume, '286net.rt', netStore]);
+    archiveSum = rebuiltArchiveSum(netStore);
+    assert.ok(size <= bootMax * sectorBytes, 'Rebuilt server kernel exceeds the CF boot area');
+  }
   if (nativeXtide) {
     assert.ok(binary.includes('wdc0: XTIDE PIO at 0x300, '), 'XTIDE disk report is missing');
     console.log('Passed: the guest assembled a ' + size + '-byte XTIDE loader for DOS.');
@@ -309,13 +330,27 @@ async function checkNativeKernel() {
     run('mcopy', ['-i', fatImage, serverImage, '::']);
   }
   const mounted = 'rootfs: ' + bootImage + ' on DOS CF';
+  if (nativeNetStore) {
+    const checkRecovery = () => boot(false, async (expect) => {
+      const report = await expect('CF shell unavailable.', false);
+      assert.match(report, /286NET\.RT missing or unreadable/);
+    });
+    await checkRecovery();
+    const shortStore = join(scratch, 'short.rt');
+    writeFileSync(shortStore, readFileSync(netStore).subarray(0, 128));
+    run('mcopy', ['-i', fatImage, shortStore, '::286NET.RT']);
+    await checkRecovery();
+    run('mcopy', ['-o', '-i', fatImage, netStore, '::286NET.RT']);
+  }
   await boot(false, async (expect, commandLine) => {
     await expect('LAUNCHING NATIVE KERNEL');
     await expect(mounted);
     await commandLine('dmesg', diskReport);
     await commandLine('meminfo', 'Process arenas:');
     await commandLine('cc -o /spool/check hello.c', 'cc: wrote /spool/check');
-    await commandLine('/spool/check', '\r\nHello from the 80286.\r\n');
+    const hello = nativeNetStore ? '\r\nHello from the 80286.!' : '\r\nHello from the 80286.\r\n';
+    await commandLine('/spool/check', hello);
+    if (archiveSum) await commandLine('cksum /lib/libc.a', '\r\n' + archiveSum + ' /lib/libc.a\r\n');
     if (nativeServer) {
       await commandLine('mkdir /spool/www', prompt);
       await commandLine('write /spool/www/index.html 286BSD HTTP on DOS CompactFlash', prompt);
@@ -325,6 +360,7 @@ async function checkNativeKernel() {
   }, '1M', disk, false, nativeServer);
   console.log('Passed: FreeDOS launched the ' + size + '-byte guest-assembled kernel, which compiled and ran a C program.');
   if (nativeServer) console.log('Passed: the guest-built server served its CF page through NE2000 HTTP.');
+  if (nativeNetStore) console.log('Passed: the server ran the edited runtime and exposed the matching libc archive.');
   if (process.env.BSD286_BOOT_DOSBOX) {
     bootDos286(disk, ['LAUNCHING NATIVE KERNEL', mounted]);
     console.log('Passed: DOSBox-X boots the guest-assembled kernel with the 286 CPU selected.');
@@ -444,6 +480,15 @@ async function checkSpoolExport() {
   if (spoolPack) await checkSpoolRepack(saved, input);
 }
 
+function rebuiltArchiveSum(store) {
+  const storeData = readFileSync(store);
+  const archiveAt = storeData.lastIndexOf('!<arch>\n');
+  assert.ok(archiveAt > 0);
+  const archive = storeData.subarray(archiveAt);
+  assert.ok(archive.includes(Buffer.of(0x68, 0x21, 0x0a)));
+  return execFileSync('cksum', [], { input: archive, encoding: 'utf8' }).trim();
+}
+
 async function checkSpoolRepack(saved, input) {
   const expected = join(scratch, 'packed.img');
   const kernel = join(scratch, 'linked.com');
@@ -455,12 +500,7 @@ async function checkSpoolRepack(saved, input) {
   run(process.execPath, [spool, 'get', saved, 'linked-kernel.com', kernel]);
   run(process.execPath, [spool, 'get', saved, 'editor.ovl', editor]);
   run(process.execPath, [spool, 'get', saved, 'store.bin', store]);
-  const storeData = readFileSync(store);
-  const archiveAt = storeData.lastIndexOf('!<arch>\n');
-  assert.ok(archiveAt > 0);
-  const archive = storeData.subarray(archiveAt);
-  assert.ok(archive.includes(Buffer.of(0x68, 0x21, 0x0a)));
-  const archiveSum = execFileSync('cksum', [], { input: archive, encoding: 'utf8' }).trim();
+  const archiveSum = rebuiltArchiveSum(store);
   const bytes = readFileSync(saved);
   const damaged = Buffer.from(bytes);
   const overlay = readFileSync(editor);

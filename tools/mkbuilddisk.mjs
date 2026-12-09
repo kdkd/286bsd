@@ -10,6 +10,7 @@ import {
   vtSwapGeometryOffset, vtSwapLba, vtSwapMagic,
 } from './cf-layout.mjs';
 import { shellSource } from './mkshell.mjs';
+import { pack } from './pack.mjs';
 
 const args = process.argv.slice(2);
 const bootstrapLba = 1024;
@@ -243,8 +244,15 @@ if (companion) {
     if (!shell?.atSource || !info.values.has('shell_editor_extra_lba')) {
       throw new Error('Server source requires matching workstation and server shell templates');
     }
-    shellIncludes.push(['shell-cf-split.inc', Buffer.from(shellSource(image, info))]);
+    const prefixFile = 'store-net-prefix.bin';
+    const netSource = shellSource(image, info, '/usr/src/sys/kern/' + prefixFile);
+    shellIncludes.push(['shell-cf-split.inc', Buffer.from(netSource)]);
     shellIncludes.push(...shellImportFiles(info.imports, ['admin-net']));
+    const store = shellStoreLayout(image, info);
+    if (!store.tail.equals(shell.store.tail)) {
+      throw new Error('The server and workstation use different worker runtimes');
+    }
+    shellIncludes.push([prefixFile, pack(store.catalog)]);
   }
   let partitionSectors = sourceVolumeSectors;
   if (cfWide) partitionSectors = shell ? maxVolumeSectors : wideVolumeSectors;
@@ -334,7 +342,8 @@ function readShellTemplate(path) {
     template.writeUInt16LE(overlay.count, 20 + 2 * index);
   }
   const atSource = values.has('shell_as_storage_overlay_disk') ? Buffer.from(shellSource(image, info)) : null;
-  const storeFiles = atSource ? shellStoreFiles(image, info) : [];
+  const store = atSource ? shellStoreLayout(image, info) : null;
+  const storeFiles = store ? shellStoreFiles(store, info) : [];
   if (atSource) {
     shellLayoutMagic.copy(template, shellLayoutOffset);
     const layout = shellLayoutOffset + shellLayoutMagic.length;
@@ -346,22 +355,26 @@ function readShellTemplate(path) {
     'make', 'as-storage', 'assembler', 'resident', 'compiler', 'cc-library', 'files', 'editor', 'filters',
     'admin', 'admin-net', 'language', 'pager', 'resident-layout',
   ]);
-  return { template, overlays, atSource, overlayImports, storeFiles, sourceBootGap: values.get('source_boot_gap') === 1 };
+  return { template, overlays, atSource, overlayImports, store, storeFiles, sourceBootGap: values.get('source_boot_gap') === 1 };
 }
 
-function shellStoreFiles(image, { values, payloads, imports }) {
+function shellStoreLayout(image, { values, payloads }) {
   const store = payloads.find(({ label }) => label === 'store_payload');
   const catalog = values.get('VFS_ROOT_BYTES') + values.get('VFS_CATALOG_BYTES');
   const clock = values.get('root_clock_source_bytes');
   const clockAt = catalog + values.get('worker_image_bytes') + values.get('worker_extensions_bytes');
   if (store?.type !== 3 || !(catalog > 0 && clock > 0) ||
       store.end - store.value !== clockAt + clock + values.get('lib_archive_bytes')) {
-    throw new Error('Invalid workstation store layout');
+    throw new Error('Invalid CF store layout');
   }
-  const staticBytes = Buffer.concat([
-    image.subarray(store.value, store.value + catalog),
-    image.subarray(store.value + clockAt, store.value + clockAt + clock),
-  ]);
+  return {
+    catalog: image.subarray(store.value, store.value + catalog),
+    clock: image.subarray(store.value + clockAt, store.value + clockAt + clock),
+    tail: image.subarray(store.value + catalog, store.end),
+  };
+}
+
+function shellStoreFiles({ catalog, clock }, { values, imports }) {
   const abi = [
     ['worker_image_end-worker_image', values.get('worker_image_bytes')],
     ['worker_extensions_end-worker_extensions', values.get('worker_extensions_bytes')],
@@ -385,14 +398,14 @@ function shellStoreFiles(image, { values, payloads, imports }) {
     throw new Error('Missing workstation runtime offsets');
   }
   const layout = [
-    `%define STORE_CATALOG_BYTES ${catalog}`,
-    `%define STORE_CLOCK_BYTES ${clock}`,
+    `%define STORE_CATALOG_BYTES ${catalog.length}`,
+    `%define STORE_CLOCK_BYTES ${clock.length}`,
     '%macro check_runtime_abi 0',
     ...abi.map(([expression, value]) => `    check_runtime_offset ${expression}, ${value}`),
     '%endmacro', '',
   ];
   return [
-    ['store-static.bin', staticBytes],
+    ['store-static.bin', Buffer.concat([catalog, clock])],
     ['store-layout.inc', Buffer.from(layout.join('\n'))],
   ];
 }

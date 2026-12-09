@@ -13,8 +13,13 @@
 
 ; ES is the cleared shell arena, BX the process slot and DX its entry point.
 cf_shell_restore:
+%ifdef REBUILT_NET_STORE
+    cmp byte [net_store_ready], 0
+    je .recovery
+%endif
     call cf_shell_load
     jnc .done
+.recovery:
     call clear_process_memory
     mov si, cf_recovery_shell
     mov cx, cf_recovery_end-cf_recovery_shell

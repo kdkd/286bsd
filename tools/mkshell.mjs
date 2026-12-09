@@ -4,7 +4,7 @@ import { pack } from './pack.mjs';
 import { checksumWords, sectorBytes, shellBinary } from './cf-layout.mjs';
 import { writeGeneratedFile } from './generated-file.mjs';
 
-export function shellSource(image, info = shellBinary(image)) {
+export function shellSource(image, info = shellBinary(image), storePrefixPath) {
   const { bytes: shellBytes, sectors, values: exports, payloads, overlays } = info;
 
   const values = [];
@@ -22,8 +22,8 @@ export function shellSource(image, info = shellBinary(image)) {
   for (const { type, label, value, end } of payloads) {
     const bytes = image.subarray(value, end);
     if (label === 'store_payload' && overlays.length) {
-      payload.push('%ifdef REBUILT_STORE', 'store_payload:', '    incbin "/spool/store.pak"',
-        'store_payload_end:', '%else');
+      payload.push(storePrefixPath ? '%ifdef REBUILT_NET_STORE' : '%ifdef REBUILT_STORE', 'store_payload:');
+      payload.push(`    incbin "${storePrefixPath || '/spool/store.pak'}"`, 'store_payload_end:', '%else');
       emitBytes(label, pack(bytes));
       payload.push('%endif');
       continue;

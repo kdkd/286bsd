@@ -838,6 +838,9 @@ protected:
     mov si, mount_fat
     call boot_log
 .snapshots:
+%ifdef REBUILT_NET_STORE
+    call net_store_load
+%endif
     call disk_boot
     call spool_boot
 %endif
@@ -1662,6 +1665,9 @@ TEMPLATE_BYTES equ template_end-entry
 %include "cf-shell.inc"
 %endif
 %include "fat.inc"
+%ifdef REBUILT_NET_STORE
+%include "cf-net-store.inc"
+%endif
 %include "spool.inc"
 %ifdef CF_EXTENDED_IO
 %include "spool-capture.inc"
@@ -1819,6 +1825,9 @@ cf_file_backed resb 1
 %endif
 fat_bss
 spool_bss
+%ifdef REBUILT_NET_STORE
+net_store_ready resb 1
+%endif
 %endif
 memory_end:
 MEMORY_END equ memory_end-entry+0x100
