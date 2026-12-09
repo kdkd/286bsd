@@ -16,7 +16,9 @@ cmd_strings:
     jne .flag
     inc si
     cmp byte [si], ' '
-    ja .usage
+    jbe .end_options
+    jmp near .usage
+.end_options:
     call skip_spaces
     jmp .operands
 .flag:

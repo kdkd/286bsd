@@ -11,22 +11,9 @@ cmd_clear:
 %include "sysctl-user.inc"
 %endif
 
+%include "disk-commands.inc"
 %include "storage-user.inc"
 
-%macro disk_sync_code 0
-cmd_sync:
-    mov bx, 2
-    sys SYS_DISKCTL
-diskctl_result:
-    test ax, ax
-    jz .done
-    say diskctl_error
-    mov ax, 1
-.done:
-    ret
-
-diskctl_error db "diskctl: check console privileges, disk label or snapshot",13,10,0
-%endmacro
 %ifndef CF_COMMAND_OVERLAYS
 disk_sync_code
 %endif

@@ -5343,6 +5343,7 @@ async function checkNativeShell(serial) {
     [null, 'cc-lib.ovl', 'shell_cc_library_overlay'],
     ['native-files', 'files.ovl', 'shell_files_overlay'],
     ['native-editor', 'editor.ovl', 'shell_editor_overlay'],
+    ['native-filters', 'filters.ovl', 'shell_filter_overlay', 'Makefile.sh'],
   ].map(([target, file, name, makefile = 'Makefile.at']) => {
     const overlay = info.overlays.find(({ label }) => label === name);
     assert.ok(overlay, name);
@@ -5415,11 +5416,12 @@ async function checkNativeShell(serial) {
       guest.stdin.write('$a\rnative editor\r.\rwq\r');
       await expect(prompt);
       await command('tail -n 1 /spool/expanded-copy', '\r\nnative editor\r\n');
+      await command('strings -n 4 -- /spool/expanded-copy', '\r\nnative editor\r\n');
     });
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: guest-linked cc and the other rebuilt shell overlays match NASM and run builds, file commands, and ed after reboot.');
+  console.log('Passed: guest-linked cc and the other rebuilt shell overlays match NASM and run builds, filters, file commands, and ed after reboot.');
 }
 
 async function checkAssemblerRuntime(serial) {

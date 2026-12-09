@@ -151,6 +151,9 @@ The `native-files` target assembles the file commands, including `cp`,
 `touch`, `wc`, and `ar`, into `/spool/files.ovl`.
 The `native-editor` target assembles the editors and file browser into
 `/spool/editor.ovl`.
+Use `make -f /usr/src/sys/kern/Makefile.sh native-filters` to rebuild
+`/spool/filters.ovl`, which contains commands such as `grep`, `sed`,
+`sort`, `strings`, and `man`.
 The CF test compares the rebuilt shell and overlays byte for byte,
 installs them on a test disk, and uses them to assemble the worker
 runtime, compile and run `expand`, and copy, timestamp, and edit its
