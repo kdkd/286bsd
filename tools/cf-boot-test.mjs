@@ -5290,6 +5290,42 @@ async function checkAssemblerLongBranches(serial) {
   console.log('Passed: as -L encodes forward and backward 286 branches and honors explicit short operands.');
 }
 
+async function checkAssemblerRelaxation(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'relax.s');
+  const reference = join(scratch, 'relax-reference.s');
+  const expected = join(scratch, 'relax-reference.bin');
+  const bad = join(scratch, 'relax-short.s');
+  const prefix = ['bits 16', 'cpu 286', 'org 0x100', 'start:'];
+  const body = ['times 125 db 144', 'target: ret', 'times 769 db 144', 'distant:'];
+  writeFileSync(source, [...prefix, 'jne target', 'jz distant', ...body, 'loop start',
+    'je short nearby', 'nearby: jcxz nearby', 'ret', ''].join('\n'));
+  writeFileSync(reference, [...prefix, 'je short first', 'jmp near target', 'first:',
+    'jne short second', 'jmp near distant', 'second:', ...body,
+    'loop taken', 'jmp short done', 'taken: jmp near start', 'done:',
+    'je short nearby', 'nearby: jcxz nearby', 'ret', ''].join('\n'));
+  writeFileSync(bad, 'jne short target\ntimes 256 db 0\ntarget: ret\n');
+  execFileSync('nasm', ['-f', 'bin', '-o', expected, reference]);
+  try {
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'relax.s', source]);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'relax-short.s', bad]);
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('cd /spool', prompt);
+      await command('as -O -b -o relax.bin relax.s', 'as: wrote relax.bin');
+      const usage = await command('df /spool', prompt);
+      await command('as -O -b -o relax.bin relax-short.s', 'invalid instruction');
+      await command('as -O -o relax.bin relax.s', 'usage: as ');
+      assert.equal(await command('df /spool', prompt), usage);
+      const result = await command('uuencode relax.bin RELAX', '\r\nend\r\n');
+      assert.deepEqual(decodeUu(result, 'RELAX'), readFileSync(expected));
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: as -O widens cascading branches, retains short forms that fit, and preserves output on failure.');
+}
+
 async function checkAssemblerAssignments(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'assign.s');
@@ -7013,6 +7049,7 @@ try {
     await checkAssemblerDefinitionCapacity(serial);
     await checkAssemblerDiskDefinitions(serial);
     await checkAssemblerLongBranches(serial);
+    await checkAssemblerRelaxation(serial);
     await checkAssemblerDiskLabels(serial);
     await checkAssemblerAssignments(serial);
     await checkAssemblerExpressionMacros(serial);

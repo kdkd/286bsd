@@ -31,6 +31,7 @@ const buildLimits = new Map([[632, libraryLba], [shellBuildLba, languageLba]]);
 const netEditorLba = define('CF_SHELL_NET_EDIT_LBA');
 const legacyNetAssemblerLba = 592;
 const assemblerLimit = define('CF_SHELL_AS_END');
+const storageOverlaySectors = Math.ceil(define('CF_AS_STORAGE_BYTES') / sectorBytes);
 export const shellLba = define('CF_SHELL_LBA');
 export const shellEnd = define('CF_SHELL_END');
 const preBootAtLibraryLba = 126;
@@ -273,7 +274,7 @@ export function shellBinary(image) {
         lba = files;
         if (lba + count > filesLimits.get(lba)) throw new Error('Invalid file command overlay extent');
       } else if (label === 'shell_as_storage_overlay') {
-        if (count > 2) throw new Error('Invalid assembler storage overlay extent');
+        if (count > storageOverlaySectors) throw new Error('Invalid assembler storage overlay extent');
         diskEnd += count;
       } else if (relocated) {
         lba = extraEnd;

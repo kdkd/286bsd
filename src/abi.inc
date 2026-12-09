@@ -50,9 +50,10 @@
     %define CF_FILES_OVERLAY 9
     %define CF_CC_LIBRARY_BYTES 1024
     %ifdef CF_AS_STORAGE
-        %define CF_AS_STORAGE_ADDR 60928
-        %define CF_AS_STORAGE_BYTES 1024
+        %define CF_AS_STORAGE_ADDR 60800
+        %define CF_AS_STORAGE_BYTES 1280
         %define CF_AS_STORAGE_OVERLAY 10
+        %define ASM_RELAX_PLAN 1
     %endif
     %define CF_SHELL_LBA 640
     %define CF_SHELL_END 768

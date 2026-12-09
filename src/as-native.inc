@@ -9,6 +9,7 @@ asm_native_symbols equ asm_program_output+ASM_TEXT_BYTES
 asm_raw_symbols equ asm_program_output+512
 %ifdef CF_AS_STORAGE
 asm_disk_symbols db 0
+asm_relax_phase db 0
 %endif
 %if asm_native_symbols+ASM_NATIVE_SYMBOL_SPACE > asm_source_buffer
     %error Native assembler symbols overlap its source buffer
@@ -1528,7 +1529,7 @@ asm_native_jcxz:
 asm_native_count_branch:
 %ifdef CF_AS_STORAGE
     cmp byte [U(asm_disk_symbols)], 0
-    jne asm_disk_long_loop
+    jne asm_disk_branch
 %endif
     jmp asm_native_branch
 
@@ -1641,7 +1642,7 @@ asm_native_condition:
     add dl, 0x70
 %ifdef CF_AS_STORAGE
     cmp byte [U(asm_disk_symbols)], 0
-    jne asm_disk_long_condition
+    jne asm_disk_branch
 %endif
 asm_native_branch:
     push dx

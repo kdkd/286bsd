@@ -25,7 +25,7 @@
 asm_pp_read_options:
     mov [U(asm_pp_options)], si
 %ifdef CF_AS_STORAGE
-    mov byte [U(asm_spill_option)], 0
+    mov word [U(asm_spill_option)], 0
     mov word [U(asm_pp_base)], U(asm_pp_store)
 %endif
     mov byte [U(asm_pp_count)], 0
@@ -83,7 +83,11 @@ asm_pp_read_options:
 .large:
 %ifdef CF_AS_STORAGE
     cmp word [si], '-L'
+    je .enable_large
+    cmp word [si], '-O'
     jne .save
+    mov byte [U(asm_relax_option)], 1
+.enable_large:
     cmp byte [si+2], ' '
     ja .bad_option
     mov byte [U(asm_spill_option)], 1
@@ -1661,6 +1665,7 @@ asm_pp_end dw 0
 asm_pp_base dw U(asm_pp_store)
 %ifdef CF_AS_STORAGE
 asm_spill_option db 0
+asm_relax_option db 0
 asm_pp_large_next dw 0
 asm_pp_large_text dw 0
 asm_pp_large_limit dw 0

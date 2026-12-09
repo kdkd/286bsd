@@ -1,3 +1,11 @@
+%ifdef CF_AS_STORAGE
+; A relaxed build keeps its branch bitmap in the ordinary output buffer.
+; Stream its output through the space after the macro table.
+%define ASM_RELAX_CHUNK 64
+%define ASM_RELAX_OUTPUT (CF_AS_STORAGE_ADDR-ASM_RELAX_CHUNK)
+%define ASM_RELAX_BITS (512*8)
+%endif
+
 ; The raw spool symbol table starts after the first output sector. Move
 ; it behind the output if both fit, or stage output one sector at a time.
 asm_raw_prepare:
@@ -61,6 +69,10 @@ asm_raw_byte:
     inc word [U(asm_cursor)]
     cmp byte [U(asm_pass)], 1
     je .ready
+%ifdef CF_AS_STORAGE
+    cmp byte [U(asm_relax_phase)], 0
+    jne asm_relax_byte
+%endif
     cmp byte [U(asm_raw_stage)], 0
     je .store
     and di, 511
@@ -81,6 +93,7 @@ asm_raw_byte:
 
 asm_raw_flush:
     mov dx, U(asm_program_output)
+asm_raw_flush_from:
     mov cx, SPOOL_STAGE_WRITE
     sys SYS_SPOOL_DIRECTORY
     test ax, ax
@@ -88,6 +101,10 @@ asm_raw_flush:
     ret
 
 asm_raw_publish:
+%ifdef CF_AS_STORAGE
+    cmp byte [U(asm_relax_phase)], 0
+    jne asm_relax_publish
+%endif
     mov bx, ax
     and bx, 511
     jz .name

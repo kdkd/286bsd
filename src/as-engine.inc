@@ -12,7 +12,8 @@ assemble_source:
     mov word [U(asm_macro_base)], U(asm_macros)
     mov byte [U(asm_macro_limit)], ASM_MACRO_LIMIT
 %ifdef CF_AS_STORAGE
-    mov byte [U(asm_disk_symbols)], 0
+    ; Clear the adjacent disk-symbol and relaxation state bytes together.
+    mov word [U(asm_disk_symbols)], 0
 %endif
 %endif
     cmp byte [si], 0
@@ -30,6 +31,10 @@ assemble_source:
     test ax, ax
     jnz .file_error
     call asm_disk_symbols_begin
+    cmp byte [U(asm_relax_option)], 0
+    je .first_pass
+    call asm_relax_begin
+    jc .failed
 %endif
     jmp .first_pass
 .load_clock:
@@ -245,6 +250,14 @@ assemble_source:
     cmp word [U(asm_cursor)], U(asm_output)
 %endif
     je .error
+%ifdef CF_AS_STORAGE
+    cmp byte [U(asm_relax_phase)], ASM_RELAX_PLAN
+    jne .ordinary_end
+    call asm_relax_next
+    jc .error
+    jmp .rewind
+.ordinary_end:
+%endif
     cmp byte [U(asm_pass)], 2
     je .done
 %ifdef CF_COMMAND_OVERLAYS

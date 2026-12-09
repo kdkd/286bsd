@@ -308,6 +308,7 @@ section .asstorage follows=.files vstart=CF_AS_STORAGE_ADDR align=512
 shell_as_storage_overlay:
 %include "as-storage.inc"
 %include "as-symbol-storage.inc"
+%include "as-relax.inc"
 shell_as_storage_overlay_end:
     %if shell_as_storage_overlay_end-shell_as_storage_overlay > CF_AS_STORAGE_BYTES
         %error Assembler storage overlay exceeds its workspace
@@ -432,7 +433,7 @@ shell_workspace
         %if U(asm_macros)+512 > U(asm_macros_end)
             %error Expanded definition text overlaps the multiline macro reader
         %endif
-        %if U(asm_raw_symbols)+ASM_MACRO_DISK_LIMIT*ASM_MACRO_BYTES > CF_AS_STORAGE_ADDR
+        %if U(asm_raw_symbols)+ASM_MACRO_DISK_LIMIT*ASM_MACRO_BYTES > ASM_RELAX_OUTPUT
             %error Multiline macro records exceed their CF assembly workspace
         %endif
         %if CF_AS_STORAGE_ADDR < U(asm_native_symbols) || CF_AS_STORAGE_ADDR+CF_AS_STORAGE_BYTES+512 > U(asm_source_buffer)

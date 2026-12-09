@@ -309,12 +309,19 @@ On the disk-loaded AT workstation, use `as -L -b -o FILE SOURCE` for
 larger sources. The assembler stores preprocessor flags, numeric values,
 and labels in unnamed CF extents. The label table can use up to 96 KiB
 of disk space. Raw builds hold 1,280 bytes of macro text and up to
-38 multiline macros and stage output beyond 512 bytes in a separate
+39 multiline macros and stage output beyond 512 bytes in a separate
 extent. The assembler releases its workspace when the command finishes
 and preserves the previous output if assembly fails. In `-L` mode,
 conditional branches and CX-dependent branches use fixed-width 286
 sequences with a near jump. Add `short` before the target to require an
 8-bit displacement.
+
+Use `as -O -b -o /spool/FILE SOURCE` on the disk-loaded AT to shrink
+conditional and CX-dependent branches. The assembler lays out the program
+with short branches, then widens branches that need the extra range.
+It repeats the layout until the addresses settle and writes the result
+to CF. Explicit `short` operands still require an 8-bit displacement.
+The optimizer tracks up to 4,096 branches per program.
 
 Use `%if` and `%elif` with `$` and previously defined labels to
 check layout during assembly. For example, `%if $-table != 32`
