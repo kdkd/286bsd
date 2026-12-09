@@ -54,6 +54,7 @@ poll(2) - wait for file descriptor events
 printf(1) - format arguments and binary bytes
 rename(2) - change the name of a regular file
 sh(1) - run shell commands and scripts
+sh-cf(1) - disk-loaded shell features
 split(1) - divide a file into pieces by byte or line count
 syslogd(1) - receive and record UDP syslog messages
 telnet(1) - connect to a remote Telnet server

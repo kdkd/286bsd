@@ -16,17 +16,7 @@ list exported variables. Use unset to remove a variable. In read NAME ...,
 the last name gets the rest.
 $$ is the shell PID. $! is the last background PID.
 eval WORD ... runs shell text.
-Use . FILE to run a file in the current shell.
-Pathnames without a slash are sought on PATH and then in the current
-directory. Variable, option, and directory changes stay in effect.
-Use return [STATUS] to finish a script or sourced file early.
-On disk-loaded CF, sourcing accepts a standalone command or a command
-list segment, with up to three nested sourced files. Put pipelines and
-redirections inside the file.
-Use command -v NAME for a command's name or path, or -V for a description.
-Use command -p to look up a tool using the standard system directories,
-regardless of PATH. Explicit paths are also accepted. For example,
-command -pv cc finds the bundled compiler even with an empty PATH.
+For more shell features on disk-loaded CF, see sh-cf(1).
 
 Run sh FILE [ARGS] or use #!/bin/sh. Scripts have $0 to $9, $#, and
 "$@". Use shift [N], set -- [ARGS], and exit STATUS.
