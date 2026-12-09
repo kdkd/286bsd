@@ -1219,6 +1219,11 @@ syscall:
     call init_process
 %endif
     jmp schedule
+%ifdef CF_COMMAND_OVERLAYS
+.monotonic:
+    mov cx, [subseconds]
+    mov [bp+F_CX], cx
+%endif
 .uptime:
     mov ax, [uptime_seconds]
 %ifdef CF_COMMAND_OVERLAYS
@@ -1429,6 +1434,7 @@ sysvec:
     dw proc_clock
     dw proc_atinfo
     dw proc_script_frame
+    dw syscall.monotonic
 %endif
 %if ($-sysvec)/2 != SYS_LAST_CALL+1
     %error Syscall table and dispatch limit do not agree

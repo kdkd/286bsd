@@ -88,6 +88,33 @@ async function checkWhoStamp(serial) {
   console.log('Passed: who displays the saved UTC login time after the console changes the RTC.');
 }
 
+async function checkTimePipeline(serial) {
+  const report = /\r\nreal (\d+)\.(\d{2})\r\n/;
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    const elapsed = await command('time sleep 1', '\r\nreal ');
+    const interval = elapsed.match(report);
+    assert.ok(interval, elapsed);
+    assert.ok(Number(interval[1]) >= 1, elapsed);
+    await command('echo $?', '\r\n0\r\n');
+
+    const pipeline = await command('time echo cf-pipeline | grep cf > /tmp/timed', '\r\nreal ');
+    assert.match(pipeline, report);
+    assert.doesNotMatch(pipeline, /\r\ncf-pipeline\r\n/);
+    const redirected = await command('cat /tmp/timed', '\r\ncf-pipeline\r\n');
+    assert.doesNotMatch(redirected, report);
+    await command('rm /tmp/timed', prompt);
+    await command('time false || echo "failed=$?"', '\r\nfailed=1\r\n');
+
+    const nested = await command("time sh -c 'time false'", '\r\nreal ');
+    assert.equal(nested.split('\r\nreal ').length - 1, 2, nested);
+    await command('echo $?', '\r\n1\r\n');
+    await command('time', 'usage: time command');
+    await command('echo $?', '\r\n2\r\n');
+  });
+  console.log('Passed: time reports PIT elapsed time on stderr and preserves nested pipelines and exit statuses.');
+}
+
 async function checkLastStamps(serial) {
   const clean = readFileSync(disk);
   const first = [...serial, '-rtc', 'base=2024-02-29T12:34:00,clock=vm'];
@@ -7377,6 +7404,7 @@ try {
     .trim().split(/\s+/, 2).join(' ');
   const serial = ['-monitor', 'none', '-serial', 'stdio'];
   if (shell) {
+    await checkTimePipeline(serial);
     await checkCrossGroupMove(serial);
     await checkMd5(serial, fixture);
     await checkCEscapes(serial);

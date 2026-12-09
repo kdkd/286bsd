@@ -111,7 +111,6 @@ shell_import "language_script_loop_skip", script_loop_skip
 shell_import "language_script_loop_stream", script_loop_stream
 shell_import "language_script_loop_words", script_loop_words
 shell_import "language_script_next", script_next
-shell_import "language_script_option_bit", script_option_bit
 shell_import "language_script_options", script_options
 shell_import "language_script_results", script_results
 shell_import "language_dot_exit", dot_exit

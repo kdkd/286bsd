@@ -16,6 +16,7 @@ resident_symbol "overlay_script_read_error", overlay_script_read_error
 resident_symbol "overlay_script_recursive_error", overlay_script_recursive_error
 resident_symbol "overlay_size", overlay_size
 resident_symbol "overlay_tee", overlay_tee
+resident_symbol "overlay_time_report", overlay_time_report
 resident_symbol "overlay_touch", overlay_touch
 resident_symbol "overlay_wc", overlay_wc
 resident_symbol "overlay_which", overlay_which

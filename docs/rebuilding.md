@@ -434,7 +434,7 @@ jumps. The assembler lays out the program
 with short branches, then widens branches that need the extra range.
 It repeats the layout until the addresses settle and writes the result
 to CF. Explicit `short` operands still require an 8-bit displacement.
-The first 4,096 candidates can shrink. Later branches use the long form.
+The first 4,736 candidates can shrink. Later branches use the long form.
 This mode also uses sign-extended byte immediates for word arithmetic
 when the value fits and the expression contains only constants.
 

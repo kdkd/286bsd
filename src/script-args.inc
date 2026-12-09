@@ -43,10 +43,54 @@ overlay_script_args:
     mov ax, 1
     ret
 
+; Return zero for a file, -2 for command text, -1 for usage, or a
+; positive status on error. SI points at the decoded or literal operand.
+overlay_script_operand:
+    xor bx, bx
+.options:
+    cmp byte [si], '-'
+    jne .operand
+    inc si
+    cmp byte [si], '-'
+    je .end_options
+.flag:
+    lodsb
+    cmp al, 'c'
+    je .command
+    call script_option_bit
+    jc .usage
+    or [U(script_options)], ah
+    jmp .more_flags
+.command:
+    mov bl, 1
+.more_flags:
+    cmp byte [si], ' '
+    ja .flag
+    call skip_spaces
+    jmp .options
+.end_options:
+    inc si
+    cmp byte [si], ' '
+    ja .usage
+    call skip_spaces
+.operand:
+    cmp byte [si], 0
+    je .usage
+    test bl, bl
+    jz ok
+    call script_command_operand
+    test ax, ax
+    jnz .done
+    mov ax, -2
+.done:
+    ret
+.usage:
+    mov ax, -1
+    ret
+
 ; A quoted sh -c command can be followed by a name for $0 and its arguments.
 ; Keep the older unquoted form as a literal command line.
-overlay_script_command:
-    call skip_spaces
+script_command_operand:
     cmp byte [si], 39
     je .quoted
     cmp byte [si], '"'
@@ -74,6 +118,23 @@ overlay_script_command:
 .store:
     call overlay_script_args
     mov si, U(script_body)
+    ret
+
+script_option_bit:
+    mov ah, SCRIPT_XTRACE
+    cmp al, 'x'
+    je .done
+    mov ah, SCRIPT_ERREXIT
+    cmp al, 'e'
+    je .done
+    mov ah, SCRIPT_NOUNSET
+    cmp al, 'u'
+    je .done
+    mov ah, SCRIPT_NOGLOB
+    cmp al, 'f'
+    je .done
+    stc
+.done:
     ret
 
 ; AX is a positional parameter index.

@@ -123,6 +123,9 @@ and the mounted `/usr/src` source volume. On the AT and disk-loaded shell
 builds, scripts support
 `if COMMAND`, `then`, `else`, and `fi` on separate lines, with up to four nested
 conditionals. `$?` reports the previous command's exit status inside a script.
+On the disk-loaded shell, use `time cc -o hello hello.c` to time a
+compile or `time dmesg | wc -l` to time a pipeline. The shell reports
+elapsed time in hundredths of a second on stderr.
 
 File data is written directly to CF. Each group of seven files commits name
 and length updates to its own pair of checksummed directory sectors.

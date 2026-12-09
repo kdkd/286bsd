@@ -98,6 +98,7 @@ overlay_command cmd_dirname, 5, overlay_dirname
 overlay_command cmd_env, 5, overlay_env
 overlay_command cmd_which, CF_FILES_OVERLAY, overlay_which
 overlay_command cmd_command, CF_FILES_OVERLAY, overlay_command_builtin
+overlay_command time_report, CF_FILES_OVERLAY, overlay_time_report
 overlay_command cmd_dot, CF_FILES_OVERLAY, overlay_dot
 overlay_command script_dot_finish, CF_FILES_OVERLAY, overlay_dot_finish
 overlay_command script_read_error, CF_FILES_OVERLAY, overlay_script_read_error
@@ -157,7 +158,7 @@ make_read_options:
     ret
     overlay_command .load, 5, overlay_make_options
 overlay_command script_store_args, 5, overlay_script_args
-overlay_command script_parse_command, 5, overlay_script_command
+overlay_command script_parse_operand, 5, overlay_script_operand
 overlay_command script_check_shebang, 2, overlay_script_shebang
 overlay_command script_print_usage, 2, overlay_script_usage
 overlay_command script_exit_status, 5, overlay_script_exit

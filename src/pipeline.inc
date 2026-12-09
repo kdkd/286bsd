@@ -22,7 +22,7 @@ run_line_from:
     call run_line_segment
     jmp script_check_failure
 run_line_segment:
-    call run_pipeline
+    call run_time_pipeline
     cmp word [U(script_here_length)], 0
     jne .drop
     cmp word [U(pipe_length)], PIPE_CAPACITY
@@ -39,6 +39,39 @@ eval_run:
     ret
 
 eval_active db 0
+
+; Keep the samples on the stack so timed shell code can itself use time.
+run_time_pipeline:
+    call skip_spaces
+    cmp word [si], 'ti'
+    jne run_pipeline
+    cmp word [si+2], 'me'
+    jne run_pipeline
+    cmp byte [si+4], ' '
+    ja run_pipeline
+    add si, 4
+    call skip_spaces
+    cmp byte [si], 0
+    je .usage
+    sys SYS_MONOTONIC
+    push dx
+    push ax
+    push cx
+    call run_time_pipeline
+    push ax
+    sys SYS_MONOTONIC
+    push dx
+    push ax
+    push cx
+    mov si, sp
+    call time_report
+    add sp, 6
+    pop ax
+    add sp, 6
+    ret
+.usage:
+    mov cx, -1
+    jmp time_report
 
 run_pipeline:
 %endif

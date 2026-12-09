@@ -5,41 +5,12 @@ cmd_shell:
     je .usage
     call .init
 %ifdef CF_COMMAND_OVERLAYS
-    xor bx, bx
-.options:
-    cmp byte [si], '-'
-    jne .operand
-    inc si
-    cmp byte [si], '-'
-    je .end_options
-.flag:
-    lodsb
-    cmp al, 'c'
-    je .command
-    call script_option_bit
-    jc .usage
-    or [U(script_options)], ah
-    jmp .more_flags
-.command:
-    mov bl, 1
-.more_flags:
-    cmp byte [si], ' '
-    ja .flag
-    call skip_spaces
-    jmp .options
-.end_options:
-    inc si
-    cmp byte [si], ' '
-    ja .usage
-    call skip_spaces
-.operand:
-    cmp byte [si], 0
-    je .usage
-    test bl, bl
-    jz .file
-    call script_parse_command
+    call script_parse_operand
     test ax, ax
-    jnz .return
+    jz .file
+    jns .return
+    cmp ax, -1
+    je .usage
 %else
     cmp word [si], 0x632d
     jne .file
@@ -542,23 +513,6 @@ script_check_failure:
     cmp byte [U(script_test_context)], 0
     jne .done
     mov byte [U(script_stop)], 1
-.done:
-    ret
-
-script_option_bit:
-    mov ah, SCRIPT_XTRACE
-    cmp al, 'x'
-    je .done
-    mov ah, SCRIPT_ERREXIT
-    cmp al, 'e'
-    je .done
-    mov ah, SCRIPT_NOUNSET
-    cmp al, 'u'
-    je .done
-    mov ah, SCRIPT_NOGLOB
-    cmp al, 'f'
-    je .done
-    stc
 .done:
     ret
 

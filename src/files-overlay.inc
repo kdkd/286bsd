@@ -35,3 +35,4 @@ binary_tool_data
 %include "which.inc"
 %undef cmd_which
 %include "dot.inc"
+%include "time-pipeline.inc"

@@ -32,6 +32,7 @@
 10. Make `help` list useful commands as promised by the login message.
     Implemented for the floppy and CF shells.
 11. Add timed demos of tasks that are trivial on a modern machine.
+    The disk-loaded shell can time a compile or pipeline with `time`.
     Investigate enough of OpenSSL to run `openssl speed` and an SSH
     client as a novelty and performance demonstration. Try an 80287
     arithmetic demo with a software fallback.
