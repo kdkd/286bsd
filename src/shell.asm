@@ -357,7 +357,7 @@ shell_overlay_end equ CF_CC_LIBRARY_ADDR-1024
 %endif
 ; The loader installs any padding before the assembler initializes its
 ; tables. VT swap saves a sector whose table bytes differ from padding.
-%if shell_overlay_base+assembler_bytes > asm_repeat_frames
+%if shell_overlay_base+assembler_bytes > asm_macro_calls
     %error Assembler overlay overlaps its temporary tables
 %endif
 %if shell_overlay_base+((language_bytes+511)&-512) > var_input
@@ -429,6 +429,9 @@ shell_workspace
         %error Assembler options overlap the source catalog scratch
     %endif
     %ifdef CF_AS_STORAGE
+        %if U(asm_macros)+512 > U(asm_macros_end)
+            %error Expanded definition text overlaps the multiline macro reader
+        %endif
         %if U(asm_raw_symbols)+ASM_MACRO_DISK_LIMIT*ASM_MACRO_BYTES > CF_AS_STORAGE_ADDR
             %error Multiline macro records exceed their CF assembly workspace
         %endif

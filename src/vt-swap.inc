@@ -250,7 +250,7 @@ vt_scan_bitmap:
     xor dl, dl
     inc bx
 .advance:
-%if SHELL_ARENA_BYTES = 65536
+%if CF_VT_SWAP_SECTORS = 128
     test si, si
     jnz .sector
 %else

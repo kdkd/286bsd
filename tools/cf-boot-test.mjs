@@ -4333,6 +4333,8 @@ async function checkRawAssembler(serial) {
     'or bx, ax', 'adc al, bl', 'sbb bx, [bp]', 'in ax, dx', 'out dx, ax',
     'inc cl', 'dec dh', 'inc si', 'dec bp', 'inc byte [bx+di]', 'dec word [es:bp-4]',
     'shl ax, 4', 'shr dx, 12', 'shl bl, 1', 'shr bx, 1', 'shl bh, cl', 'shr di, cl',
+    'shl byte [bx+si], 1', 'shr word [es:bp-4], 1+2',
+    'rcl word [0xabcd], cl', 'ror byte [di+128], 0',
     'shl al, 4', 'hlt', 'jump_value equ 7', 'db jump_value', 'backward:',
     ...['jo', 'jno', 'jb', 'jae', 'jz', 'jnz', 'jbe', 'ja', 'js', 'jns',
       'jp', 'jnp', 'jl', 'jge', 'jle', 'jg', 'jc', 'jnc', 'je', 'jne', 'jcxz']
@@ -4348,7 +4350,8 @@ async function checkRawAssembler(serial) {
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-pad.s', source]);
   writeFileSync(source, 'mov cs, ax\n');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-seg.s', source]);
-  const badOpcodes = ['shl ss, 1', 'shr dx, al', 'shl ax, 256', 'bits 32', 'cpu 386',
+  const badOpcodes = ['shl ss, 1', 'shr dx, al', 'shl ax, 256', 'shl [bx], 1',
+    'shr word [bp], 256', 'bits 32', 'cpu 386',
     'sgdt ax', 'smsw al', 'lldt byte [si]', 'verr ds', 'lar ax, bl', 'lsl [bp], ax',
     'align 0', 'align 6', 'org 0x101\nalign 8', 'align 8, db 256', 'alignb 8, db 0',
     'resb -1', 'resw 16384', 'resd 16384', 'times -1 db 0', 'times UNKNOWN db 0',
@@ -5155,7 +5158,7 @@ async function checkAssemblerDiskDefinitions(serial) {
   const tooLarge = join(scratch, 'as-too-large.s');
   const expected = join(scratch, 'as-large.bin');
   const guard = join(scratch, 'as-guard.bin');
-  const definitions = Array.from({ length: 700 }, (_, index) =>
+  const definitions = Array.from({ length: 2000 }, (_, index) =>
     `%define ITEM_${String(index).padStart(3, '0')} ${index}`);
   writeFileSync(source, [...definitions.slice(0, 510), '%assign ITEM_297 ITEM_297 + SEED',
     '%undef ITEM_288', '%ifdef ITEM_288', '%error stale value', '%endif',
@@ -5199,7 +5202,7 @@ async function checkAssemblerDiskLabels(serial) {
     'a_global_test_identifier_' + String(index).padStart(4, '0'));
   const text = Array.from({ length: 17 }, (_, index) =>
     '%define TEXT_' + index + ' "' + String.fromCharCode(65 + index).repeat(70) + '"');
-  const macros = Array.from({ length: 20 }, (_, index) =>
+  const macros = Array.from({ length: 38 }, (_, index) =>
     ['%macro emit_' + index + ' 1', 'dw %1+' + index, '%endmacro']).flat();
   const sources = [
     ['labels.s', [
@@ -5212,7 +5215,7 @@ async function checkAssemblerDiskLabels(serial) {
       '%if $-sample != 1', '%error wrong label distance', '%endif',
       'sample_value equ 12345', 'dw sample_value',
       'db TEXT_15', 'db TEXT_12', 'db TEXT_13', 'db TEXT_16',
-      'emit_19 sample_value', 'emit_5 sample_value', 'emit_6 sample_value',
+      'emit_37 sample_value', 'emit_5 sample_value', 'emit_6 sample_value',
       'times 4096 db 0x90', '',
     ].join('\n')],
     ...[names.slice(0, 617), names.slice(617, 1234), names.slice(1234)].map((part, group) => [
@@ -5249,6 +5252,40 @@ async function checkAssemblerDiskLabels(serial) {
     writeFileSync(disk, clean);
   }
   console.log('Passed: 1,850 CF-backed labels and expanded macro text match NASM, with workspace released after errors.');
+}
+
+async function checkAssemblerLongBranches(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'branches.s');
+  const reference = join(scratch, 'branches-reference.s');
+  const expected = join(scratch, 'branches-reference.bin');
+  const branches = ['loop', 'loope', 'loopne', 'jcxz'];
+  const prefix = ['bits 16', 'cpu 286', 'org 0x100', 'start: nop'];
+  const suffix = ['close: times 160 db 0x90', 'distant:'];
+  writeFileSync(source, [...prefix, 'jne distant',
+    ...branches.map(name => name + ' distant'), 'je short close', 'jcxz short close',
+    ...suffix, 'jne start', 'loop start', ''].join('\n'));
+  writeFileSync(reference, [...prefix, 'je short first', 'jmp near distant', 'first:',
+    ...branches.flatMap((name, index) => [
+      name + ' taken_' + index, 'jmp short next_' + index, 'taken_' + index + ':',
+      'jmp near distant', 'next_' + index + ':',
+    ]), 'je short close', 'jcxz close', ...suffix,
+    'je short last', 'jmp near start', 'last:', 'loop taken_back', 'jmp short done',
+    'taken_back: jmp near start', 'done:', ''].join('\n'));
+  execFileSync('nasm', ['-f', 'bin', '-o', expected, reference]);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'branches.s', source]);
+  try {
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('cd /spool', prompt);
+      await command('as -L -b -o branches.bin branches.s', 'as: wrote branches.bin');
+      const result = await command('uuencode branches.bin BRANCHES', '\r\nend\r\n');
+      assert.deepEqual(decodeUu(result, 'BRANCHES'), readFileSync(expected));
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: as -L encodes forward and backward 286 branches and honors explicit short operands.');
 }
 
 async function checkAssemblerAssignments(serial) {
@@ -6973,6 +7010,7 @@ try {
     await checkAssemblerDefinitions(serial);
     await checkAssemblerDefinitionCapacity(serial);
     await checkAssemblerDiskDefinitions(serial);
+    await checkAssemblerLongBranches(serial);
     await checkAssemblerDiskLabels(serial);
     await checkAssemblerAssignments(serial);
     await checkAssemblerExpressionMacros(serial);

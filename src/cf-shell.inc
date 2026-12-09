@@ -78,22 +78,40 @@ cf_shell_magic_end:
 %if shell_overlay_base != shell_image_sectors*512 || shell_overlay_end > USER_BYTES
     %error Invalid shell overlay window
 %endif
-%if shell_language_overlay_lba != CF_SHELL_LANGUAGE_LBA || shell_language_overlay_lba+shell_language_overlay_sectors > CF_SHELL_AS_LBA
+%if shell_language_overlay_lba != CF_SHELL_LANGUAGE_LBA
     %error Invalid shell language extent
 %endif
-%if shell_build_overlay_lba != CF_SHELL_BUILD_LBA || shell_build_overlay_lba+shell_build_overlay_sectors > CF_SHELL_LANGUAGE_LBA
+%if shell_language_overlay_lba+shell_language_overlay_sectors > CF_SHELL_AS_LBA
+    %error Invalid shell language extent
+%endif
+%if shell_build_overlay_lba != CF_SHELL_BUILD_LBA
     %error Invalid make overlay extent
 %endif
-%if shell_assembler_overlay_lba != CF_SHELL_AS_LBA || shell_assembler_overlay_lba+shell_assembler_overlay_sectors > CF_SHELL_AS_END
+%if shell_build_overlay_lba+shell_build_overlay_sectors > CF_SHELL_LANGUAGE_LBA
+    %error Invalid make overlay extent
+%endif
+%if shell_assembler_overlay_lba != CF_SHELL_AS_LBA
     %error Invalid assembler overlay extent
 %endif
-%if shell_filter_overlay_lba != CF_SHELL_FILTER_LBA || shell_filter_overlay_lba+shell_filter_overlay_sectors > CF_SHELL_PAGER_LBA
+%if shell_assembler_overlay_lba+shell_assembler_overlay_sectors > CF_SHELL_AS_END
+    %error Invalid assembler overlay extent
+%endif
+%if shell_filter_overlay_lba != CF_SHELL_FILTER_LBA
     %error Invalid filter overlay extent
 %endif
-%if shell_pager_overlay_lba != CF_SHELL_PAGER_LBA || shell_pager_overlay_lba+shell_pager_overlay_sectors > CF_SHELL_FILES_LBA
+%if shell_filter_overlay_lba+shell_filter_overlay_sectors > CF_SHELL_PAGER_LBA
+    %error Invalid filter overlay extent
+%endif
+%if shell_pager_overlay_lba != CF_SHELL_PAGER_LBA
     %error Invalid pager overlay extent
 %endif
-%if shell_files_overlay_lba != CF_SHELL_FILES_LBA || shell_files_overlay_lba+shell_files_overlay_sectors > CF_SHELL_BUILD_LBA
+%if shell_pager_overlay_lba+shell_pager_overlay_sectors > CF_SHELL_FILES_LBA
+    %error Invalid pager overlay extent
+%endif
+%if shell_files_overlay_lba != CF_SHELL_FILES_LBA
+    %error Invalid file command overlay extent
+%endif
+%if shell_files_overlay_lba+shell_files_overlay_sectors > CF_SHELL_BUILD_LBA
     %error Invalid file command overlay extent
 %endif
 %ifdef CF_VT_SWAP
@@ -101,7 +119,13 @@ cf_shell_magic_end:
     %error The make overlay overlaps console swap
 %endif
 %endif
-%if shell_cc_library_overlay_lba != CF_SHELL_CC_LIBRARY_LBA || shell_cc_library_overlay_lba < CF_BOOT_LBA+1+CF_BOOT_MAX || shell_cc_library_overlay_lba+shell_cc_library_overlay_sectors > CF_SHELL_LBA
+%if shell_cc_library_overlay_lba != CF_SHELL_CC_LIBRARY_LBA
+    %error Invalid compiler library overlay extent
+%endif
+%if shell_cc_library_overlay_lba < CF_BOOT_LBA+1+CF_BOOT_MAX
+    %error Invalid compiler library overlay extent
+%endif
+%if shell_cc_library_overlay_lba+shell_cc_library_overlay_sectors > CF_SHELL_LBA
     %error Invalid compiler library overlay extent
 %endif
 %ifdef CF_VT_SWAP
@@ -110,7 +134,13 @@ cf_shell_magic_end:
 %endif
 %endif
 %ifndef NO_NIC
-%if shell_editor_overlay_lba != CF_SHELL_NET_EDIT_LBA || shell_editor_overlay_lba < CF_BOOT_LBA+1+CF_BOOT_MAX || shell_editor_overlay_lba+shell_editor_overlay_sectors > CF_SHELL_EXTRA_LBA
+%if shell_editor_overlay_lba != CF_SHELL_NET_EDIT_LBA
+    %error Invalid server editor overlay extent
+%endif
+%if shell_editor_overlay_lba < CF_BOOT_LBA+1+CF_BOOT_MAX
+    %error Invalid server editor overlay extent
+%endif
+%if shell_editor_overlay_lba+shell_editor_overlay_sectors > CF_SHELL_EXTRA_LBA
     %error Invalid server editor overlay extent
 %endif
 %ifdef CF_VT_SWAP

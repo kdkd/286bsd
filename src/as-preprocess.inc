@@ -132,7 +132,8 @@ asm_pp_seed:
     mov word [U(asm_pp_text_next)], U(asm_pp_text_slots)
     mov word [U(asm_pp_tail_next)], U(asm_pp_tail_text)
 %ifdef CF_AS_STORAGE
-    mov word [U(asm_pp_large_next)], U(asm_pp_store)
+    mov ax, [U(asm_pp_large_text)]
+    mov [U(asm_pp_large_next)], ax
 %endif
     mov al, [U(asm_pp_saved_count)]
     mov [U(asm_pp_count)], al
@@ -521,7 +522,7 @@ asm_pp_save_text:
     je .full
     mov di, [U(asm_pp_large_next)]
     lea ax, [bx+di+1]
-    cmp ax, U(asm_pp_store)+512
+    cmp ax, [U(asm_pp_large_limit)]
     jbe .large
 .full:
 %endif
@@ -721,8 +722,11 @@ asm_pp_drop_text:
     mov bx, [di+ASM_PP_NUMBER]
 %ifdef CF_AS_STORAGE
     mov bp, U(asm_pp_large_next)
-    cmp bx, U(asm_pp_store)+512
+    cmp bx, [U(asm_pp_large_text)]
+    jb .regular
+    cmp bx, [U(asm_pp_large_limit)]
     jb .bank
+.regular:
 %endif
     mov bp, U(asm_pp_text_next)
     cmp bx, U(asm_pp_text_slots_end)
@@ -790,7 +794,7 @@ asm_pp_record:
 %ifdef CF_AS_STORAGE
     cmp dl, ASM_PP_EXPRESSION
     jae .append
-    cmp word [U(asm_pp_base)], U(asm_pp_store)
+    cmp byte [U(asm_disk_symbols)], 0
     je .append
     pop ax
     pop si
@@ -1590,7 +1594,7 @@ asm_pp_find:
 .missing:
     pop bx
 %ifdef CF_AS_STORAGE
-    cmp word [U(asm_pp_base)], U(asm_pp_store)
+    cmp byte [U(asm_disk_symbols)], 0
     jne asm_spill_lookup
 %endif
     stc
@@ -1656,6 +1660,8 @@ asm_pp_base dw U(asm_pp_store)
 %ifdef CF_AS_STORAGE
 asm_spill_option db 0
 asm_pp_large_next dw 0
+asm_pp_large_text dw 0
+asm_pp_large_limit dw 0
 %endif
 asm_pp_text_next dw 0
 asm_pp_tail_next dw 0

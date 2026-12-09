@@ -26,8 +26,7 @@ For the kernel stage, the guest assembler reads
 8259 PIC and 8254 PIT initialization routine. The guest linker
 combines that routine with the current boot image's immutable core and saved loader prefix
 and exposes a complete COM at `/usr/obj/286BSD.COM`. The stock result
-is byte-for-byte identical to the input. Full source-only builds of
-the rest of the kernel still use the host NASM toolchain.
+is byte-for-byte identical to the input.
 
 The guest can rebuild the kernel image with a modified clock module.
 
@@ -77,6 +76,33 @@ before assembly. `make bootstrap clock.s` assembles a guest-edited
 clock source and places the module into the newly assembled image.
 `uuencode /usr/obj/FULL286.COM FULL286.COM` exports the result.
 The host still preprocesses the other canonical NASM sources.
+
+## Assemble the AT kernel from source
+
+Build the disk-loaded AT workstation with `make dos-cf`. Copy
+`build/286DOS.COM` and `build/286BSD.IMG` to the DOS CF card. Also copy
+`build/shell-at-cf-split.inc` to the card as `SHELLAT.INC`. The release
+archive includes all three files. The include contains shell assets
+and disk layout checksums generated during the host build.
+
+Boot 286BSD and assemble the COM.
+
+```text
+srcmount
+make -f /usr/src/sys/kern/Makefile.at native-kernel
+```
+
+Export it with `uuencode /spool/kernel.com NATIVE.COM`, decode it on the
+host, and copy `NATIVE.COM` to the CF card beside the matching
+`286BSD.IMG`. From DOS, run `NATIVE.COM /B:9600` to use the serial console.
+The assembler emits 286 instructions with fixed-width branch sequences.
+The assembled loader can differ from NASM's output and uses the same
+disk-loaded shell. The shell build and the raw XTIDE port still need
+the host toolchain.
+
+Run `make test-native-kernel FREEDOS_IMG=build/freedos-test.img` to
+assemble the COM in QEMU, then boot FreeDOS again with the result.
+Set `BSD286_BOOT_DOSBOX=dosbox-x` to also boot it with a 286 CPU model.
 
 ## Assemble using the DOS CF card
 
@@ -280,10 +306,13 @@ into 1,296 bytes, using four bytes plus the name length per definition.
 On the disk-loaded AT workstation, use `as -L -b -o FILE SOURCE` for
 larger sources. The assembler stores preprocessor flags, numeric values,
 and labels in unnamed CF extents. The label table can use up to 96 KiB
-of disk space. The assembler holds 1,280 bytes of macro text and up to
-32 multiline macros, and it stages output beyond 512 bytes in a separate
-extent. It releases its workspace when the command finishes and
-preserves the previous output if assembly fails.
+of disk space. Raw builds hold 1,280 bytes of macro text and up to
+38 multiline macros and stage output beyond 512 bytes in a separate
+extent. The assembler releases its workspace when the command finishes
+and preserves the previous output if assembly fails. In `-L` mode,
+conditional branches and CX-dependent branches use fixed-width 286
+sequences with a near jump. Add `short` before the target to require an
+8-bit displacement.
 
 Use `%if` and `%elif` with `$` and previously defined labels to
 check layout during assembly. For example, `%if $-table != 32`

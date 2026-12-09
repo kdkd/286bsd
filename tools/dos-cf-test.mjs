@@ -78,8 +78,8 @@ async function boot(stage, check, ram = '1M', driveImage = disk, alternateSerial
   let output = '';
   child.stdout.setEncoding('latin1');
   child.stdout.on('data', (chunk) => { output += chunk; });
-  async function expect(fragment, waitForPrompt = true) {
-    const deadline = Date.now() + 12000;
+  async function expect(fragment, waitForPrompt = true, timeout = 12000) {
+    const deadline = Date.now() + timeout;
     while (Date.now() < deadline && child.exitCode === null) {
       if (output.includes(fragment) && (!waitForPrompt || output.endsWith(prompt))) return output;
       await pause(20);
@@ -87,10 +87,10 @@ async function boot(stage, check, ram = '1M', driveImage = disk, alternateSerial
     throw new Error('Waiting for ' + JSON.stringify(fragment) + ': ' + output.slice(-1600));
   }
   try {
-    await check(expect, async (line, result, waitForPrompt = true) => {
+    await check(expect, async (line, result, waitForPrompt = true, timeout) => {
       output = '';
       child.stdin.write(line + '\r');
-      return expect(result, waitForPrompt);
+      return expect(result, waitForPrompt, timeout);
     });
   } finally {
     child.kill();
@@ -200,24 +200,28 @@ async function checkDosReclaim(constrained) {
   }, '1M', constrained);
   console.log('Passed: after DOS reserves 360 KiB, 286BSD runs native programs and saves home files across reboot.');
 
+  if (process.env.BSD286_BOOT_DOSBOX) {
+    bootDos286(constrained, ['DOS RESERVED 360 KIB', marker]);
+    console.log('Passed: DOSBox-X boots FreeDOS and reaches the 286BSD prompt with reclaimed memory on the 286 CPU.');
+  }
+}
+
+function bootDos286(driveImage, markers) {
   const dosbox = process.env.BSD286_BOOT_DOSBOX;
-  if (!dosbox) return;
-  const output = join(scratch, 'dos-reclaim-286.log');
+  const output = join(scratch, 'dosbox-serial.log');
   const trial = spawnSync(dosbox, [
     '-defaultconf', '-nogui', '-nomenu', '-fastlaunch', '-set', 'cputype=286',
     '-set', 'core=normal', '-set', 'memsize=1', '-set', 'cycles=fixed 18000',
     '-set', 'sbtype=none', '-set', 'mididevice=none', '-set', 'serial1=file file:' + output,
-    '-c', 'imgmount 2 "' + constrained + '" -t hdd -fs none -size 512,63,16,128 -ide 1m',
+    '-c', 'imgmount 2 "' + driveImage + '" -t hdd -fs none -size 512,63,16,128 -ide 1m',
     '-c', 'boot -l c', '-time-limit', '20',
   ], { encoding: 'utf8', timeout: 35000, env: { ...process.env, SDL_VIDEODRIVER: 'dummy', SDL_AUDIODRIVER: 'dummy' } });
   assert.equal(trial.status, 0, trial.error?.message ?? trial.stderr);
   const serial = readFileSync(output, 'ascii');
-  assert.ok(serial.includes('DOS RESERVED 360 KIB') && serial.includes(marker) && serial.includes(prompt), serial);
-  console.log('Passed: DOSBox-X boots FreeDOS and reaches the 286BSD prompt with reclaimed memory on the 286 CPU.');
+  for (const marker of [...markers, prompt]) assert.ok(serial.includes(marker), serial);
 }
 
-try {
-  if (net) httpPort = await availablePort();
+async function setupDos() {
   formatDisk();
   copyFileSync(freedos, floppy);
   const command = join(scratch, 'COMMAND.COM');
@@ -239,6 +243,53 @@ try {
   } else {
     run(process.execPath, ['tools/mkbuilddisk.mjs', '--cf-wide', image, loader, listing, shell]);
   }
+}
+
+async function checkNativeKernel() {
+  assert.ok(!net, 'Native kernel test requires the AT workstation');
+  const startup = textFile('AUTOEXEC.BAT', [
+    '@echo off', 'CTTY COM1', 'C:\\' + loaderName + ' /B:9600',
+  ]);
+  run('mcopy', ['-i', fatImage, loader, '::' + loaderName]);
+  const shellInclude = releaseDir ? join(releaseDir, 'SHELLAT.INC') : shell.replace(/\.bin$/, '.inc');
+  run('mcopy', ['-i', fatImage, shellInclude, '::SHELLAT.INC']);
+  run('mcopy', ['-i', fatImage, startup, image, '::']);
+  await boot(false, async (expect, commandLine) => {
+    await expect('rootfs: ' + imageName + ' on DOS CF');
+    await commandLine('srcmount', 'Mounted read-only /usr/src overlay');
+    const result = await commandLine('make -f /usr/src/sys/kern/Makefile.at native-kernel',
+      prompt, true, 120000);
+    assert.ok(result.includes('as: wrote /spool/kernel.com'), result);
+    await commandLine('echo $?', '\r\n0\r\n');
+    await commandLine('halt', 'System halted', false);
+  });
+
+  const rawVolume = join(scratch, 'native-volume.img');
+  const native = join(scratch, 'NATIVE.COM');
+  run('mcopy', ['-i', fatImage, '::' + imageName, rawVolume]);
+  run(process.execPath, ['tools/cfspool.mjs', 'get', rawVolume, 'kernel.com', native]);
+  const size = readFileSync(native).length;
+  assert.ok(size > 32767 && size <= 0xff00, 'Invalid DOS COM size: ' + size);
+  textFile('AUTOEXEC.BAT', [
+    '@echo off', 'CTTY COM1', 'echo LAUNCHING NATIVE KERNEL', 'C:\\NATIVE.COM /B:9600',
+  ]);
+  run('mcopy', ['-o', '-i', fatImage, native, startup, '::']);
+  await boot(false, async (expect, commandLine) => {
+    await expect('LAUNCHING NATIVE KERNEL');
+    await expect('rootfs: ' + imageName + ' on DOS CF');
+    await commandLine('meminfo', 'Process arenas:');
+    await commandLine('cc -o /spool/check hello.c', 'cc: wrote /spool/check');
+    await commandLine('/spool/check', '\r\nHello from the 80286.\r\n');
+    await commandLine('halt', 'System halted', false);
+  });
+  console.log('Passed: FreeDOS launched the ' + size + '-byte guest-assembled kernel, which compiled and ran a C program.');
+  if (process.env.BSD286_BOOT_DOSBOX) {
+    bootDos286(disk, ['LAUNCHING NATIVE KERNEL', 'rootfs: ' + imageName + ' on DOS CF']);
+    console.log('Passed: DOSBox-X boots the guest-assembled kernel with the 286 CPU selected.');
+  }
+}
+
+async function checkDosCf() {
   const startup = textFile('AUTOEXEC.BAT', [
     '@echo off', 'CTTY COM1', 'echo FREEDOS BOOTED FROM CF',
     'C:\\' + loaderName + ' /B:12345', 'C:\\' + loaderName + ' /B:9600',
@@ -401,6 +452,13 @@ try {
   });
   assert.ok(readFileSync(disk).equals(baseline.bytes), 'Rejected image caused a write');
   console.log('Passed: a cyclic DOS image chain is rejected without a write.');
+}
+
+try {
+  if (net) httpPort = await availablePort();
+  await setupDos();
+  if (process.env.BSD286_TEST_NATIVE_KERNEL === '1') await checkNativeKernel();
+  else await checkDosCf();
 } finally {
   rmSync(scratch, { recursive: true });
 }

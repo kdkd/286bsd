@@ -30,7 +30,6 @@ assemble_source:
     test ax, ax
     jnz .file_error
     call asm_disk_symbols_begin
-    mov word [U(asm_pp_base)], U(asm_pp_store)+512
 %endif
     jmp .first_pass
 .load_clock:

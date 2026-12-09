@@ -1,12 +1,10 @@
 ; A cross-group replacement prepares both directory banks in a fixed redo
 ; journal. ata_transfer flushes every write before the next phase begins.
-%define MOVE_SUM    (swap_sector+16)
-%define MOVE_FROM   (swap_sector+18)
-%define MOVE_TO     (swap_sector+20)
-%define MOVE_SUM_A  (swap_sector+22)
-%define MOVE_SUM_B  (swap_sector+24)
-%define MOVE_BANK_A CF_DATA_CACHE
-%define MOVE_BANK_B (CF_DATA_CACHE+512)
+%define MOVE_SUM 16
+%define MOVE_FROM 18
+%define MOVE_TO 20
+%define MOVE_SUM_A 22
+%define MOVE_SUM_B 24
 %if CF_MOVE_LBA < CF_LOG_LBA_B+1+LOG_DISK_SECTORS || CF_MOVE_LBA+3 > CF_ROOT_LBA || CF_DATA_CACHE_SLOTS < 2
     %error Invalid CF move journal layout
 %endif
@@ -19,7 +17,7 @@ spool_move:
     call spool_move_stage
     call spool_move_zero
     xchg bx, bp
-    mov di, MOVE_BANK_A
+    mov di, CF_DATA_CACHE
     call spool_move_copy
     cmp byte [spool_ready], SPOOL_FORMAT_DIRS
     jb .name
@@ -29,20 +27,20 @@ spool_move:
     mov [es:di+SPOOL_PARENT_ID], ax
 .name:
     rep movsb
-    mov si, MOVE_BANK_A
+    mov si, CF_DATA_CACHE
     call spool_move_prepare
-    mov [MOVE_FROM], dx
-    mov [MOVE_SUM_A], ax
+    mov [swap_sector+MOVE_FROM], dx
+    mov [swap_sector+MOVE_SUM_A], ax
     xchg bx, bp
-    mov di, MOVE_BANK_B
+    mov di, CF_DATA_CACHE+512
     call spool_move_copy
     mov byte [es:di], 0
-    mov si, MOVE_BANK_B
+    mov si, CF_DATA_CACHE+512
     call spool_move_prepare
-    mov [MOVE_TO], dx
-    mov [MOVE_SUM_B], ax
+    mov [swap_sector+MOVE_TO], dx
+    mov [swap_sector+MOVE_SUM_B], ax
     mov dx, CF_MOVE_LBA+1
-    mov si, MOVE_BANK_A
+    mov si, CF_DATA_CACHE
     mov cx, 2
     call spool_move_write
     jc .done
@@ -54,17 +52,17 @@ spool_move:
     mov cx, spool_move_magic_end-spool_move_magic
     rep movsb
     call spool_move_header_sum
-    mov [MOVE_SUM], ax
+    mov [swap_sector+MOVE_SUM], ax
     mov dx, CF_MOVE_LBA
     call spool_move_write_header
     pop es
     jc .freeze
     call spool_move_publish
     jc .freeze
-    mov si, MOVE_BANK_B
+    mov si, CF_DATA_CACHE+512
     call spool_move_install
     mov bx, bp
-    mov si, MOVE_BANK_A
+    mov si, CF_DATA_CACHE
     call spool_move_install
     clc
 .done:
@@ -147,34 +145,34 @@ spool_move_recover:
     repe cmpsb
     jne .clean
     xor bx, bx
-    xchg bx, [MOVE_SUM]
+    xchg bx, [swap_sector+MOVE_SUM]
     call spool_move_header_sum
     cmp ax, bx
     jne .clean
-    mov dx, [MOVE_FROM]
+    mov dx, [swap_sector+MOVE_FROM]
     call spool_move_group
     jc .error
     mov bp, ax
-    mov dx, [MOVE_TO]
+    mov dx, [swap_sector+MOVE_TO]
     call spool_move_group
     jc .error
     cmp ax, bp
     je .error
     call spool_move_stage
-    mov di, MOVE_BANK_A
+    mov di, CF_DATA_CACHE
     mov dx, CF_MOVE_LBA+1
     mov cx, 2
     mov al, 0x20
     call ata_transfer
     jc .error
     mov cx, 512
-    mov si, MOVE_BANK_A
+    mov si, CF_DATA_CACHE
     call disk_checksum_at
-    cmp ax, [MOVE_SUM_A]
+    cmp ax, [swap_sector+MOVE_SUM_A]
     jne .error
-    mov si, MOVE_BANK_B
+    mov si, CF_DATA_CACHE+512
     call disk_checksum_at
-    cmp ax, [MOVE_SUM_B]
+    cmp ax, [swap_sector+MOVE_SUM_B]
     jne .error
     jmp spool_move_publish
 .clean:
@@ -203,13 +201,13 @@ spool_move_group:
     ret
 
 spool_move_publish:
-    mov dx, [MOVE_FROM]
-    mov si, MOVE_BANK_A
+    mov dx, [swap_sector+MOVE_FROM]
+    mov si, CF_DATA_CACHE
     mov cx, 1
     call spool_move_write
     jc .done
-    mov dx, [MOVE_TO]
-    mov si, MOVE_BANK_B
+    mov dx, [swap_sector+MOVE_TO]
+    mov si, CF_DATA_CACHE+512
     call spool_move_write
     jc .done
     call spool_move_zero

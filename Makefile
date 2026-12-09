@@ -63,7 +63,7 @@ all: build/286BSD.COM build/286AT.COM build/boot-test.img
 release:
 	MAKE="$(MAKE)" QEMU="$(QEMU)" NE2K_BASE="$(NE2K_BASE)" $(NODE) tools/release.mjs
 
-.PHONY: dos-cf dos-cf-xtide rebuild-xtide-kernel test-dos-cf test-dos-reclaim-286
+.PHONY: dos-cf dos-cf-xtide rebuild-xtide-kernel test-dos-cf test-dos-reclaim-286 test-native-kernel
 ifeq ($(CF_NET),1)
 DOS_KERNEL = build/286BSDCF-SPLIT.COM
 DOS_LISTING = build/kernel-cf-split.lst
@@ -89,6 +89,9 @@ test-dos-cf: $(if $(DOS_RELEASE_DIR),,$(DOS_KERNEL))
 
 test-dos-reclaim-286:
 	BSD286_BOOT_DOSBOX="$(DOSBOX)" $(MAKE) test-dos-cf CF_NET=0
+
+test-native-kernel:
+	BSD286_TEST_NATIVE_KERNEL=1 $(MAKE) test-dos-cf CF_NET=0
 
 dos-cf-xtide: build/xtide/286NET.COM build/shell-cf-split.bin
 	$(NODE) tools/mkbuilddisk.mjs --cf-wide "$(or $(DISK),build/xtide/286NET.IMG)" \

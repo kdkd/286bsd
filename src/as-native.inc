@@ -39,7 +39,7 @@ overlay_as_program:
     popa
     jc .assemble
     xor bx, bx
-    mov dx, SPOOL_MAX-1
+    mov dx, SPOOL_MAX-1         ; Probe the first pass beyond the spool limit.
 .assemble:
     mov word [U(asm_origin)], 0
     mov byte [U(asm_origin_seen)], 0
@@ -1513,18 +1513,23 @@ asm_native_return:
 
 asm_native_loop:
     mov dl, 0xe2
-    jmp asm_native_branch
+    jmp asm_native_count_branch
 
 asm_native_loope:
     mov dl, 0xe1
-    jmp asm_native_branch
+    jmp asm_native_count_branch
 
 asm_native_loopne:
     mov dl, 0xe0
-    jmp asm_native_branch
+    jmp asm_native_count_branch
 
 asm_native_jcxz:
     mov dl, 0xe3
+asm_native_count_branch:
+%ifdef CF_AS_STORAGE
+    cmp byte [U(asm_disk_symbols)], 0
+    jne asm_disk_long_loop
+%endif
     jmp asm_native_branch
 
 asm_native_jmp:
@@ -1634,6 +1639,10 @@ asm_native_condition:
     sub dl, 14
 .opcode:
     add dl, 0x70
+%ifdef CF_AS_STORAGE
+    cmp byte [U(asm_disk_symbols)], 0
+    jne asm_disk_long_condition
+%endif
 asm_native_branch:
     push dx
     call asm_native_value
@@ -1815,43 +1824,65 @@ asm_shift_handler shl, 0xe0
 asm_shift_handler shr, 0xe8
 asm_shift_handler sar, 0xf8
 asm_native_shift:
+    and bp, 0x38
     call asm_native_register
-    jc asm_invalid
+    jc .memory
     cmp ah, 1
     ja asm_invalid
-    add bp, ax                  ; ModR/M in low byte, operand width in high byte.
-    call asm_io_comma
+    mov dl, al
+    or dl, 0xc0
+    xor al, al
+    add bp, ax
+    jmp .count
+.memory:
+    call asm_native_sized_memory
     jc asm_invalid
+.count:
+    push ax
+    push dx
+    call asm_io_comma
+    jc .bad
     call asm_native_register
     jc .immediate
     cmp ax, 1                   ; CL
-    jne asm_invalid
-    mov dl, 0xd2
-    jmp .short
+    jne .bad
+    mov cl, 0xd2
+    jmp .emit
 .immediate:
-    call asm_number
-    jc asm_invalid
+    call asm_absolute_expr
+    jc .bad
     test ah, ah
-    jnz asm_invalid
-    mov dl, 0xd0
+    jnz .bad
+    mov cl, 0xd0
     cmp al, 1
-    je .short
+    je .emit
+    mov cl, 0xc0
+.emit:
     call asm_end_line
-    jc asm_invalid
+    jc .bad
+    pop dx
+    pop bx
     push ax
-    mov dl, 0xc0
-    call .opcode
+    mov ax, bp
+    or al, dl
+    xchg al, ah
+    add al, cl
+    call asm_word
+    jc .restore
+    mov ax, bx
+    call asm_memory_displacement
+.restore:
     pop ax
     jc asm_invalid
+    cmp cl, 0xc0
+    jne .done
     jmp asm_byte
-.short:
-    call asm_end_line
-    jc asm_invalid
-.opcode:
-    mov ax, bp
-    xchg al, ah
-    add al, dl
-    jmp asm_word
+.done:
+    clc
+    ret
+.bad:
+    add sp, 4
+    jmp asm_invalid
 
 %define ASM_UNARY_COUNTER 0x200
 %macro asm_unary_handler 2
@@ -2194,7 +2225,8 @@ asm_native_patterns dw U(native_mov), U(asm_native_mov), U(native_add), U(asm_na
                     dw U(pattern_push), U(asm_native_push), U(pattern_pop), U(asm_native_pop)
                     dw U(native_xchg), U(asm_native_xchg), 0
 asm_storage_directives dw U(pattern_db), U(pattern_dw), U(native_dd), U(native_dq)
-                       dw U(native_resb), U(native_resw), U(native_resd), U(native_resq), 0
+                       dw U(native_resb), U(native_resw), U(native_resd), U(native_resq)
+                       dw U(native_times), 0
 asm_absolute_patterns dw U(native_absolute), U(asm_native_absolute), U(native_include), U(asm_source_include)
                       dw U(native_resb), U(asm_native_resb), U(native_resw), U(asm_native_resw)
                       dw U(native_resd), U(asm_native_resd), U(native_resq), U(asm_native_resq), 0

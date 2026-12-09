@@ -113,7 +113,7 @@ asm_spill_add:
     jmp .page
 .new:
     mov bx, [U(asm_spill_pages)]
-    cmp bx, SPOOL_WORK_PAGES-1
+    cmp bx, SPOOL_EXTENT_SECTORS
     jae .full
     test bx, bx
     jnz .initialize

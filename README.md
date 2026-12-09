@@ -1,4 +1,4 @@
-# 286BSD 5.37
+# 286BSD 5.38
 
 286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
 launch its COM loader, which switches the machine into protected mode
@@ -42,6 +42,8 @@ NASM and Node.js build the system image. GNU Make drives the build.
 QEMU and DOSBox-X run the demos, and mtools adds the loader to a FreeDOS
 floppy image. See the [boot and memory layout](docs/cf-storage.md#boot-and-memory-layout)
 for process sizes and how the kernel loads files from CF.
+The disk-loaded AT workstation can also assemble its kernel from the
+original sources inside 286BSD. See the [native build instructions](docs/rebuilding.md#assemble-the-at-kernel-from-source).
 
 The workstation image from the archive boots with `run-cf`.
 

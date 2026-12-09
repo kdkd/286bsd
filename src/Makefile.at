@@ -1,0 +1,4 @@
+KERN=/usr/src/sys/kern
+
+native-kernel:
+	as -L -I $(KERN) -b -o /spool/kernel.com $(KERN)/assemble-at.s

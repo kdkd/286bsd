@@ -2,19 +2,25 @@
 ; Each slot is written data-first and committed with a checksummed header.
 %define SAVE_LBA_A 768
 %define SAVE_LBA_B 784
-%define SAVE_SECTORS ((SHARED_SIZE+511)/512)
-%define SAVE_LEGACY_SIZE (6*FILE_SIZE)
+%assign SAVE_SECTORS ((SHARED_SIZE+511)/512)
+%assign SAVE_LEGACY_SIZE (6*FILE_SIZE)
 %define SAVE_HOME_LBA_A 800
 %define SAVE_HOME_LBA_B 840
-%define SAVE_HOME_SIZE (HOME_ACCOUNTS*HOME_SIZE)
-%define SAVE_HOME_SECTORS ((SAVE_HOME_SIZE+511)/512)
-%define SAVE_HOME_OFFSET (SAVE_SECTORS*512)
+%assign SAVE_HOME_SIZE (HOME_ACCOUNTS*HOME_SIZE)
+%assign SAVE_HOME_SECTORS ((SAVE_HOME_SIZE+511)/512)
+%assign SAVE_HOME_OFFSET (SAVE_SECTORS*512)
 %define SAVE_HOME_TAG 0x4d48
 %define SAVE_INTERVAL 30
 %if SAVE_LBA_A+SAVE_SECTORS >= SAVE_LBA_B
     %error Shared filesystem snapshot does not fit its slot
 %endif
-%if SAVE_LBA_B+SAVE_SECTORS >= SAVE_HOME_LBA_A || SAVE_HOME_LBA_A+SAVE_HOME_SECTORS > SAVE_HOME_LBA_B || SAVE_HOME_LBA_B+SAVE_HOME_SECTORS > 1024
+%if SAVE_LBA_B+SAVE_SECTORS >= SAVE_HOME_LBA_A
+    %error Home filesystem snapshot overlaps another disk region
+%endif
+%if SAVE_HOME_LBA_A+SAVE_HOME_SECTORS > SAVE_HOME_LBA_B
+    %error Home filesystem snapshot overlaps another disk region
+%endif
+%if SAVE_HOME_LBA_B+SAVE_HOME_SECTORS > 1024
     %error Home filesystem snapshot overlaps another disk region
 %endif
 
@@ -23,7 +29,10 @@
     %error The CF boot image overlaps swap or snapshots
 %endif
 %ifdef CF_VT_SWAP
-%if CF_VT_SWAP_LBA < CF_BOOT_LBA+1+CF_BOOT_MAX || CF_VT_SWAP_LBA+(TTY_COUNT-1)*CF_VT_SWAP_SECTORS > SAVE_LBA_A
+%if CF_VT_SWAP_LBA < CF_BOOT_LBA+1+CF_BOOT_MAX
+    %error Virtual-console swap overlaps the CF boot image or snapshots
+%endif
+%if CF_VT_SWAP_LBA+(TTY_COUNT-1)*CF_VT_SWAP_SECTORS > SAVE_LBA_A
     %error Virtual-console swap overlaps the CF boot image or snapshots
 %endif
 %endif

@@ -15,6 +15,7 @@ make test-vt-swap
 make test-freedos-source FREEDOS_IMG=/path/to/x86BOOT.img
 make test-guest-freedos test-freedos-286 FREEDOS_IMG=/path/to/x86BOOT.img
 make test-freedos-286-build FREEDOS_IMG=/path/to/x86BOOT.img
+BSD286_BOOT_DOSBOX=dosbox-x make test-native-kernel FREEDOS_IMG=/path/to/x86BOOT.img
 ```
 
 The QEMU tests use Ethernet frames over an inherited socket, so host
@@ -30,8 +31,13 @@ DOSBox-X checks that the COM reaches the shell from a FreeDOS floppy
 with a 286 CPU selected. The build test adds a test-only autorun that
 compiles and runs C, assembles the stock AT COM from the DOS companion,
 and verifies the exported bytes. QEMU uses its 486 model.
+The native kernel test assembles the AT workstation kernel from its
+original assembly sources using the matching generated shell include.
+It boots the guest-assembled COM from FreeDOS, compiles and runs a C
+program, and can check the same COM with the DOSBox-X 286 CPU.
 
 The on-link network supports ARP, ICMP echo, Telnet, FTP, and TFTP.
 The disk-loaded shell server also supports static HTTP.
 Userland implements BSD commands and a project-specific ABI.
-The physical AT and its 3Com card are still pending hardware verification.
+The IBM AT has booted from a FreeDOS CF card and served HTTP over an
+NE2000. The 3Com card is pending hardware verification.

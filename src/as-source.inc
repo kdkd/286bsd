@@ -296,5 +296,9 @@ asm_include_error db "as: invalid include or include limit reached",13,10,0
 asm_repeat_unclosed db "as: unclosed %rep",13,10,0
 asm_repeat_top dw 0
 asm_repeat_skip dw 0
-asm_repeat_frames_end equ asm_macro_calls
-asm_repeat_frames equ asm_repeat_frames_end-ASM_REPEAT_DEPTH*ASM_REPEAT_BYTES
+; Assembly and native program launch share this per-shell workspace.
+asm_repeat_frames equ native_launch
+asm_repeat_frames_end equ asm_repeat_frames+ASM_REPEAT_DEPTH*ASM_REPEAT_BYTES
+%if ASM_REPEAT_DEPTH*ASM_REPEAT_BYTES > EXEC_LAUNCH_BYTES
+    %error Assembler repeat frames exceed the native launch workspace
+%endif

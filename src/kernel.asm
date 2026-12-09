@@ -1740,10 +1740,10 @@ spool_bss
 %endif
 memory_end:
 MEMORY_END equ memory_end-entry+0x100
-CORE_PARAS equ (MEMORY_END+15)/16
+CORE_PARAS equ ((MEMORY_END-1)/16)+1
 ; The stack is outside this segment. Code and BSS can fill the segment
 ; through byte 0xffff; the process base adds the rounded size in 24 bits.
-%if MEMORY_END > 0x10000
+%if MEMORY_END-1 > 0xffff
     %error DOS segment overflow
 %endif
 %if STORE_BYTES > 0xffff

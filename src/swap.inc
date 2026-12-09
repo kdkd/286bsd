@@ -8,7 +8,7 @@
 %endif
 %ifdef CF_EXTENDED_IO
     %define SWAP_TEXT_START 512
-    %define SWAP_TEXT_MASK ((1<<(WORKER_EXT/512))-2)
+    %assign SWAP_TEXT_MASK ((1<<(WORKER_EXT/512))-2)
     %if worker_text > SWAP_TEXT_START || worker_literals < WORKER_EXT || SWAP_TEXT_MASK > 255
         %error Native worker layout does not fit the clean text sector map
     %endif

@@ -6,7 +6,13 @@
 %if SPOOL_HEADER_MTIME+4*SPOOL_GROUP_FILES > SPOOL_RECORD
     %error Spool directory timestamps exceed the header
 %endif
-%if CF_SPOOL_LBA != CF_VOLUME_SECTORS || CF_SPOOL_LBA+SPOOL_GROUPS*SPOOL_GROUP_SECTORS > CF_SPOOL_SECTORS || (SPOOL_GROUP_FILES+1)*SPOOL_RECORD != 512
+%if CF_SPOOL_LBA != CF_VOLUME_SECTORS
+    %error Invalid CF spool layout
+%endif
+%if CF_SPOOL_LBA+SPOOL_GROUPS*SPOOL_GROUP_SECTORS > CF_SPOOL_SECTORS
+    %error Invalid CF spool layout
+%endif
+%if (SPOOL_GROUP_FILES+1)*SPOOL_RECORD != 512
     %error Invalid CF spool layout
 %endif
 %if CF_SPOOL_LBA+SPOOL_GROUP_SECTORS > CF_SPOOL_MIN_SECTORS || SPOOL_EXTENT_SECTORS*512-1 != SPOOL_MAX
@@ -15,7 +21,10 @@
 %if SPOOL_EXTENT_SECTORS != 2*SPOOL_RECORD
     %error Update spool_data_lba for this record to extent ratio
 %endif
-%if CF_SPOOL_LBA+SPOOL_WIDE_GROUPS*SPOOL_GROUP_SECTORS > CF_SPOOL_WIDE_SECTORS || SPOOL_WIDE_GROUPS*8-1 > SPOOL_SLOT_MASK
+%if CF_SPOOL_LBA+SPOOL_WIDE_GROUPS*SPOOL_GROUP_SECTORS > CF_SPOOL_WIDE_SECTORS
+    %error Invalid wide CF spool layout
+%endif
+%if SPOOL_WIDE_GROUPS*8-1 > SPOOL_SLOT_MASK
     %error Invalid wide CF spool layout
 %endif
 

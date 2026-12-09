@@ -122,9 +122,9 @@ cf_file_transfer:
     ret
 
 %ifdef NO_NIC
-    %define CF_DOS_IMAGE "286BSD.IMG"
+cf_file_name db "/dos/286BSD.IMG",0
+cf_root_file_mounted db "rootfs: 286BSD.IMG on DOS CF, read-only files loaded on demand",13,10,0
 %else
-    %define CF_DOS_IMAGE "286NET.IMG"
+cf_file_name db "/dos/286NET.IMG",0
+cf_root_file_mounted db "rootfs: 286NET.IMG on DOS CF, read-only files loaded on demand",13,10,0
 %endif
-cf_file_name db "/dos/",CF_DOS_IMAGE,0
-cf_root_file_mounted db "rootfs: ",CF_DOS_IMAGE," on DOS CF, read-only files loaded on demand",13,10,0
