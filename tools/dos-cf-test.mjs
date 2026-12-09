@@ -372,6 +372,13 @@ async function checkSpoolExport() {
       await commandLine('echo $?', '\r\n0\r\n');
       assert.equal(await commandLine('cksum /spool/editor.ovl', prompt), editor);
       assert.notEqual(await commandLine('cksum /spool/language.ovl', prompt), language);
+      await commandLine("sed 's/times 4 db/times 5 db/' /usr/src/sys/kern/runtime.inc > runtime.inc", prompt);
+      await commandLine('echo $?', '\r\n0\r\n');
+      await commandLine('make -f /usr/src/sys/kern/Makefile.sh linked-store',
+        'Runtime layout differs from the installed image', true, 120000);
+      await commandLine('echo $?', '\r\n1\r\n');
+      await commandLine("sed 's/0x0a0d/0x0a21/' /usr/src/sys/kern/runtime.inc > runtime.inc", prompt);
+      await commandLine('echo $?', '\r\n0\r\n');
       await commandLine('make -f /usr/src/sys/kern/Makefile.sh native-linked-kernel-vt',
         'as: wrote /spool/linked-kernel.com', true, 600000);
       await commandLine('echo $?', '\r\n0\r\n');
@@ -442,10 +449,18 @@ async function checkSpoolRepack(saved, input) {
   const kernel = join(scratch, 'linked.com');
   const bad = join(scratch, 'BAD.IMG');
   const editor = join(scratch, 'editor.ovl');
+  const store = join(scratch, 'store.bin');
   const spool = 'tools/cfspool.mjs';
   run(process.execPath, [spool, 'pack', saved, expected]);
   run(process.execPath, [spool, 'get', saved, 'linked-kernel.com', kernel]);
   run(process.execPath, [spool, 'get', saved, 'editor.ovl', editor]);
+  run(process.execPath, [spool, 'get', saved, 'store.bin', store]);
+  const storeData = readFileSync(store);
+  const archiveAt = storeData.lastIndexOf('!<arch>\n');
+  assert.ok(archiveAt > 0);
+  const archive = storeData.subarray(archiveAt);
+  assert.ok(archive.includes(Buffer.of(0x68, 0x21, 0x0a)));
+  const archiveSum = execFileSync('cksum', [], { input: archive, encoding: 'utf8' }).trim();
   const bytes = readFileSync(saved);
   const damaged = Buffer.from(bytes);
   const overlay = readFileSync(editor);
@@ -488,12 +503,14 @@ async function checkSpoolRepack(saved, input) {
     await expect('rootfs: ' + imageName + ' on DOS CF');
     await commandLine('dmesg', '\r\ncpu0: 80286 protected mode, local build\r\n');
     await commandLine('help', '\r\nFiles: cd, ls, pwd, cat, less, cp, mv, rm\r\n');
-    await commandLine('/spool/hello', '\r\nHello from the 80286.\r\n');
+    await commandLine('/spool/hello', '\r\nHello from the 80286.!');
+    await commandLine('cksum /lib/libc.a', '\r\n' + archiveSum + ' /lib/libc.a\r\n');
     await commandLine('cc -o /spool/repacked hello.c', 'cc: wrote /spool/repacked');
-    await commandLine('/spool/repacked', '\r\nHello from the 80286.\r\n');
+    await commandLine('/spool/repacked', '\r\nHello from the 80286.!');
     await commandLine('halt', 'System halted', false);
   });
-  console.log('Passed: FreeDOS repacked the guest-edited system, matched the host packer byte for byte, and booted both edits.');
+  console.log('Passed: FreeDOS repacked the guest-edited kernel, shell, and runtime and matched the host packer byte for byte.');
+  console.log('Passed: the repacked system boots the edits and provides the rebuilt libc to existing and newly built programs.');
 }
 
 async function checkDosCf() {

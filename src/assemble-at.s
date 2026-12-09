@@ -3,6 +3,7 @@
 %define NO_NIC 1
 %ifdef REBUILT_SHELL
 %define SHELL_INCLUDE "/spool/linked-shell.inc"
+%define REBUILT_STORE 1
 %else
 %define SHELL_INCLUDE "/usr/src/sys/kern/shell-at-cf-split.inc"
 %endif

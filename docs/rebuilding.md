@@ -98,9 +98,9 @@ host, and copy `NATIVE.COM` to the CF card beside the matching
 The assembled loader can differ from NASM's output. It uses the
 disk-loaded shell from the companion image. Use `SPOOLGET.COM` under
 FreeDOS to copy a rebuilt loader out of a DOS CF image.
-[Export a guest-built file](dos-cf.md#export-a-guest-built-file-from-freedos)
-Repacking the full CF image with a rebuilt shell uses the host tools
-described below.
+[Export a guest-built file](dos-cf.md#export-a-guest-built-file-from-freedos).
+Use the linked kernel targets below to repack the full CF image with
+rebuilt shell and runtime code.
 
 From the same AT workstation, build the NE2000 server kernel with
 `make -f /usr/src/sys/kern/Makefile.at native-kernel-net`.
@@ -128,6 +128,12 @@ worker extensions, and libc archive. The native assembler reproduces
 these bytes from the same assembly sources used by the host toolchain.
 The `native-pack-runtime` target builds the runtime and encodes it as
 `/spool/runtime.pak` using the CF boot packet format.
+The linked kernel targets assemble the runtime into the boot store and
+compress it with the native packer. The store also includes the installed
+root catalog and clock source. To try a runtime change, put an edited
+`runtime.inc` in the same working directory as your other local sources.
+The build checks that the existing native entry points and data offsets
+match the installed image so installed programs can still run.
 
 On the disk-loaded workstation, rebuild the resident shell and all 11
 overlays in one run. The build emits the overlay entry points into

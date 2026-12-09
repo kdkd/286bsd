@@ -21,6 +21,13 @@ export function shellSource(image, info = shellBinary(image)) {
   for (const [label, value] of exports) values.push(label + ' equ ' + value);
   for (const { type, label, value, end } of payloads) {
     const bytes = image.subarray(value, end);
+    if (label === 'store_payload' && overlays.length) {
+      payload.push('%ifdef REBUILT_STORE', 'store_payload:', '    incbin "/spool/store.pak"',
+        'store_payload_end:', '%else');
+      emitBytes(label, pack(bytes));
+      payload.push('%endif');
+      continue;
+    }
     emitBytes(label, type === 3 ? pack(bytes) : bytes);
   }
 

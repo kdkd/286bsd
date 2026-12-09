@@ -235,7 +235,7 @@ if (companion) {
   }
   const shell = shellPath ? readShellTemplate(shellPath) : null;
   const shellIncludes = [];
-  if (shell?.atSource) shellIncludes.push(['shell-at-cf-split.inc', shell.atSource]);
+  if (shell?.atSource) shellIncludes.push(['shell-at-cf-split.inc', shell.atSource], ...shell.storeFiles);
   if (shell) shellIncludes.push(...shell.overlayImports);
   if (serverShellPath) {
     const image = readFileSync(serverShellPath);
@@ -334,6 +334,7 @@ function readShellTemplate(path) {
     template.writeUInt16LE(overlay.count, 20 + 2 * index);
   }
   const atSource = values.has('shell_as_storage_overlay_disk') ? Buffer.from(shellSource(image, info)) : null;
+  const storeFiles = atSource ? shellStoreFiles(image, info) : [];
   if (atSource) {
     shellLayoutMagic.copy(template, shellLayoutOffset);
     const layout = shellLayoutOffset + shellLayoutMagic.length;
@@ -345,7 +346,55 @@ function readShellTemplate(path) {
     'make', 'as-storage', 'assembler', 'resident', 'compiler', 'cc-library', 'files', 'editor', 'filters',
     'admin', 'admin-net', 'language', 'pager', 'resident-layout',
   ]);
-  return { template, overlays, atSource, overlayImports, sourceBootGap: values.get('source_boot_gap') === 1 };
+  return { template, overlays, atSource, overlayImports, storeFiles, sourceBootGap: values.get('source_boot_gap') === 1 };
+}
+
+function shellStoreFiles(image, { values, payloads, imports }) {
+  const store = payloads.find(({ label }) => label === 'store_payload');
+  const catalog = values.get('VFS_ROOT_BYTES') + values.get('VFS_CATALOG_BYTES');
+  const clock = values.get('root_clock_source_bytes');
+  const clockAt = catalog + values.get('worker_image_bytes') + values.get('worker_extensions_bytes');
+  if (store?.type !== 3 || !(catalog > 0 && clock > 0) ||
+      store.end - store.value !== clockAt + clock + values.get('lib_archive_bytes')) {
+    throw new Error('Invalid workstation store layout');
+  }
+  const staticBytes = Buffer.concat([
+    image.subarray(store.value, store.value + catalog),
+    image.subarray(store.value + clockAt, store.value + clockAt + clock),
+  ]);
+  const abi = [
+    ['worker_image_end-worker_image', values.get('worker_image_bytes')],
+    ['worker_extensions_end-worker_extensions', values.get('worker_extensions_bytes')],
+    ['lib_archive_end-lib_archive', values.get('lib_archive_bytes')],
+    ['spin_image-worker_image', values.get('spin_entry')],
+    ['sleep_image-worker_image', values.get('sleep_entry')],
+    ['run_image-worker_image', values.get('run_entry')],
+    ['worker_input-worker_image', values.get('worker_input')],
+    ['worker_input_size-worker_image', values.get('worker_input_size')],
+    ['worker_input_next-worker_image', values.get('worker_input_next')],
+    ['worker_environment-worker_image', values.get('worker_environment')],
+    ['lib_getchar_dispatch-worker_extensions', values.get('worker_getchar_dispatch_offset')],
+  ];
+  const worker = imports.get('compiler_worker_image');
+  for (const [name, offset] of imports) {
+    if (/^compiler_(lib_|worker_)/.test(name)) {
+      abi.push([name.slice('compiler_'.length) + '-worker_image', offset - worker]);
+    }
+  }
+  if (!Number.isInteger(worker) || abi.some(([, value]) => !Number.isInteger(value))) {
+    throw new Error('Missing workstation runtime offsets');
+  }
+  const layout = [
+    `%define STORE_CATALOG_BYTES ${catalog}`,
+    `%define STORE_CLOCK_BYTES ${clock}`,
+    '%macro check_runtime_abi 0',
+    ...abi.map(([expression, value]) => `    check_runtime_offset ${expression}, ${value}`),
+    '%endmacro', '',
+  ];
+  return [
+    ['store-static.bin', staticBytes],
+    ['store-layout.inc', Buffer.from(layout.join('\n'))],
+  ];
 }
 
 function shellImportFiles(imports, overlays) {

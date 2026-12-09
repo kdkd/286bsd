@@ -41,10 +41,10 @@ It boots the guest-assembled COM from FreeDOS, compiles and runs a C
 program, and can check the same COM with the DOSBox-X 286 CPU.
 
 The DOS repack test rebuilds the workstation shell and kernel in 286BSD.
-It edits a shell include and kernel source in a writable directory,
-checks a selective rebuild, then repacks the CF volume in FreeDOS.
+It edits a shell include, kernel source, and worker runtime in a writable
+directory, checks a selective rebuild, then repacks the CF volume in FreeDOS.
 It compares the image and loader with the host packer and boots the
-new pair to check both edits and compile another C program.
+new pair to check the edits, verify libc, and compile another C program.
 
 The on-link network supports ARP, ICMP echo, Telnet, FTP, and TFTP.
 The disk-loaded shell server also supports static HTTP.
