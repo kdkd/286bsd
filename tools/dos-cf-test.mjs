@@ -9,7 +9,10 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
-import { groupSectors, sectorBytes, shellLba, spoolLba, wideGroupCount } from './cf-layout.mjs';
+import {
+  checksumWords, groupSectors, moveChecksumOffset, moveLba, moveMagic, sectorBytes,
+  shellLba, spoolLba, wideGroupCount,
+} from './cf-layout.mjs';
 import { makeZStory, storyTitle, storyLine, storySignal } from './z-story.mjs';
 import { decodeUu } from './uu.mjs';
 
@@ -327,6 +330,85 @@ async function checkNativeKernel() {
   }
 }
 
+async function checkSpoolExport() {
+  const startup = textFile('AUTOEXEC.BAT', [
+    '@echo off', 'CTTY COM1', 'C:\\' + loaderName + ' /B:9600',
+  ]);
+  const input = Buffer.from(Array.from({ length: 65535 }, (_, index) => (index * 17 + (index >>> 8)) & 255));
+  const inputFile = join(scratch, 'INPUT.BIN');
+  writeFileSync(inputFile, input);
+  run('mcopy', ['-i', fatImage, loader, '::' + loaderName]);
+  run('mcopy', ['-i', fatImage, image, startup, inputFile, '::']);
+  await boot(false, async (expect, commandLine) => {
+    await expect('rootfs: ' + imageName + ' on DOS CF');
+    await commandLine('srcmount', 'Mounted read-only /usr/src overlay');
+    await commandLine('as -O -I /usr/src/sys/kern -b -o /spool/spoolget.com /usr/src/ports/spoolget.s',
+      'as: wrote /spool/spoolget.com', true, 90000);
+    await commandLine('cc -o /spool/hello hello.c', 'cc: wrote /spool/hello');
+    await commandLine('/spool/hello', '\r\nHello from the 80286.\r\n');
+    await commandLine('mkdir /spool/export', prompt);
+    await commandLine('cp /dos/INPUT.BIN "/spool/export/Nested data.bin"', prompt);
+    await commandLine('echo $?', '\r\n0\r\n');
+    await commandLine('halt', 'System halted', false);
+  });
+
+  const saved = join(scratch, 'after-build.img');
+  const extractor = join(scratch, 'SPOOLGET.COM');
+  const program = join(scratch, 'before-export.bin');
+  run('mcopy', ['-i', fatImage, '::' + imageName, saved]);
+  run(process.execPath, ['tools/cfspool.mjs', 'get', saved, 'spoolget.com', extractor]);
+  run(process.execPath, ['tools/cfspool.mjs', 'get', saved, 'hello', program]);
+
+  const pending = readFileSync(saved);
+  const journal = pending.subarray(moveLba * sectorBytes, (moveLba + 1) * sectorBytes);
+  journal.fill(0);
+  moveMagic.copy(journal);
+  journal.writeUInt16LE(checksumWords(journal), moveChecksumOffset);
+  const pendingFile = join(scratch, 'PENDING.IMG');
+  writeFileSync(pendingFile, pending);
+  textFile('AUTOEXEC.BAT', [
+    '@echo off', 'CTTY COM1',
+    'SPOOLGET ' + imageName + ' hello HELLO.BIN',
+    'if errorlevel 1 goto failed',
+    'SPOOLGET ' + imageName + ' "export/Nested data.bin" OUT.BIN',
+    'if errorlevel 1 goto failed',
+    'SPOOLGET ' + imageName + ' hello INPUT.BIN',
+    'if not errorlevel 1 goto failed',
+    'SPOOLGET ' + imageName + ' missing ABSENT.BIN',
+    'if not errorlevel 1 goto failed',
+    'SPOOLGET PENDING.IMG hello BUSY.BIN',
+    'if not errorlevel 1 goto failed',
+    'if exist ABSENT.BIN goto failed',
+    'if exist BUSY.BIN goto failed',
+    'echo SPOOL EXPORT TEST COMPLETE',
+    'goto end',
+    ':failed',
+    'echo SPOOL EXPORT TEST FAILED',
+    ':end',
+  ]);
+  run('mcopy', ['-o', '-i', fatImage, startup, extractor, pendingFile, '::']);
+  await boot(false, async (expect) => {
+    const output = await expect('SPOOL EXPORT TEST COMPLETE', false);
+    assert.match(output, /cannot create a new output file/);
+    assert.match(output, /spool file not found/);
+    assert.match(output, /finish a pending spool rename/);
+  });
+
+  const actual = join(scratch, 'from-dos');
+  for (const [name, bytes] of [
+    ['HELLO.BIN', readFileSync(program)],
+    ['OUT.BIN', input],
+    ['INPUT.BIN', input],
+    [imageName, readFileSync(saved)],
+    ['PENDING.IMG', pending],
+  ]) {
+    run('mcopy', ['-o', '-i', fatImage, '::' + name, actual]);
+    assert.deepEqual(readFileSync(actual), bytes, name);
+  }
+  console.log('Passed: FreeDOS exported a guest-built program and a 65,535-byte nested file with the guest-built SPOOLGET.');
+  console.log('Passed: SPOOLGET preserved both images and existing output, and rejected a missing file and pending rename.');
+}
+
 async function checkDosCf() {
   const startup = textFile('AUTOEXEC.BAT', [
     '@echo off', 'CTTY COM1', 'echo FREEDOS BOOTED FROM CF',
@@ -503,7 +585,8 @@ async function checkDosCf() {
 try {
   if (net || nativeServer) httpPort = await availablePort();
   await setupDos();
-  if (process.env.BSD286_TEST_NATIVE_KERNEL === '1') await checkNativeKernel();
+  if (process.env.BSD286_TEST_SPOOLGET === '1') await checkSpoolExport();
+  else if (process.env.BSD286_TEST_NATIVE_KERNEL === '1') await checkNativeKernel();
   else await checkDosCf();
 } finally {
   rmSync(scratch, { recursive: true });

@@ -96,8 +96,11 @@ Export it with `uuencode /spool/kernel.com NATIVE.COM`, decode it on the
 host, and copy `NATIVE.COM` to the CF card beside the matching
 `286BSD.IMG`. From DOS, run `NATIVE.COM /B:9600` to use the serial console.
 The assembled loader can differ from NASM's output. It uses the
-disk-loaded shell from the companion image. Packaging rebuilt components
-into a new CF image still requires the host tools.
+disk-loaded shell from the companion image. Use `SPOOLGET.COM` under
+FreeDOS to copy a rebuilt loader out of a DOS CF image.
+[Export a guest-built file](dos-cf.md#export-a-guest-built-file-from-freedos)
+Repacking the full CF image with a rebuilt shell uses the host tools
+described below.
 
 From the same AT workstation, build the NE2000 server kernel with
 `make -f /usr/src/sys/kern/Makefile.at native-kernel-net`.

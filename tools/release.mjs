@@ -105,7 +105,8 @@ function writeXtideRelease(ataSeed, ataInstalled) {
   }
   writeFileSync(disk, xtide);
   cpSync('build/xtide/286NET.COM', join(bundle, '286NET.COM'));
-  const names = ['286NET.COM', '286NET.IMG'];
+  cpSync(join(images, 'SPOOLGET.COM'), join(bundle, 'SPOOLGET.COM'));
+  const names = ['286NET.COM', '286NET.IMG', 'SPOOLGET.COM'];
   const checksums = names.map(name => createHash('sha256').update(readFileSync(join(bundle, name))).digest('hex') + '  ' + name);
   writeFileSync(join(bundle, 'SHA256.TXT'), checksums.join('\n') + '\n');
   const zip = join(staging, 'xtide.zip');
@@ -271,6 +272,18 @@ async function buildBootDemos(image) {
   writeFileSync(join(images, '286AT144.IMG'), systemFloppy);
 }
 
+async function buildSpoolExport(image) {
+  await bootImage(image, async (command) => {
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    await command('as -O -I /usr/src/sys/kern -b -o /spool/spoolget.com /usr/src/ports/spoolget.s',
+      'as: wrote /spool/spoolget.com');
+    await command('echo $?', '\r\n0\r\n');
+    await command('halt', 'System halted', false);
+  });
+  run(process.execPath, ['tools/cfspool.mjs', 'get', join(images, image), 'spoolget.com',
+    join(images, 'SPOOLGET.COM')]);
+}
+
 try {
   writeFileSync(join(images, 'MIDNIGHT.Z3'), makeZStory());
   if (!serverOnly) {
@@ -366,12 +379,17 @@ try {
   if (serverOutput) {
     linkSync(join(images, serverImage), output);
   } else if (xtideRelease) {
+    const toolsImage = 'spool-tools.img';
+    buildImage('cf-boot', toolsImage, { split: 1 });
+    await buildSpoolExport(toolsImage);
+    rmSync(join(images, toolsImage));
     writeXtideRelease(ataSeed, ataInstalled);
   } else {
     copyDosPair(serverImage, '286BSDCF-SPLIT.COM', '286NET.COM', '286NET.IMG');
     seedStory(buildImage('cf-boot', 'cf-lowmem.img', { vtSwap: 1, split: 1 }));
     await installWorkstation('cf-lowmem.img');
     await buildBootDemos('cf-lowmem.img');
+    await buildSpoolExport('cf-lowmem.img');
     copyDosPair('cf-lowmem.img', '286ATVTCF-SPLIT.COM', '286DOS.COM', '286BSD.IMG');
     buildImage('cf-partition', 'cf-dos-partition.img', { wide: 0 });
     run(make, ['source-file', 'source-file-at', 'source-tree',

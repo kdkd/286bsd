@@ -73,6 +73,30 @@ archive whose name ends in `-ne320.zip`. The guest polls the adapter.
 For that archive's QEMU server image, run
 `make run-server NE2K_BASE=0x320 NE2K_IRQ=10`.
 
+## Export a guest-built file from FreeDOS
+
+The release includes `SPOOLGET.COM`. After saving a build artifact in
+`/spool`, reboot to DOS and pass the image, a path relative to `/spool`,
+and a new DOS filename.
+
+```dos
+SPOOLGET C:\286BSD.IMG xtide.com C:\NEWNET.COM
+SPOOLGET C:\286BSD.IMG "bin/tool with spaces" C:\TOOL.BIN
+```
+
+Use the exact case of the spool path. The utility reads the CF image
+without changing it and creates the destination only if it is new.
+If it reports a pending spool rename, boot the matching 286BSD loader
+to finish that rename before exporting.
+
+To build the utility on the disk-loaded 286BSD AT workstation, run
+the following commands.
+
+```sh
+srcmount
+as -O -I /usr/src/sys/kern -b -o /spool/spoolget.com /usr/src/ports/spoolget.s
+```
+
 ## CGI status page
 
 The server image includes `httpd`, an optional CGI server. For QEMU, use
