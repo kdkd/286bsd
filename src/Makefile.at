@@ -8,3 +8,8 @@ native-kernel-net:
 	as -O -I $(KERN) -b -o /spool/286net.com $(KERN)/assemble-net.s
 native-kernel-xtide:
 	as -O -DCF_XTIDE=1 -DNE2K_BASE=0x320 -I $(KERN) -b -o /spool/xtide.com $(KERN)/assemble-net.s
+native-runtime:
+	as -O -I $(KERN) -b -o /spool/runtime.bin $(KERN)/assemble-runtime.s
+native-pack-runtime: native-runtime
+	cc -o /spool/cfpack /usr/src/ports/extra/cfpack.c
+	/spool/cfpack < /spool/runtime.bin > /spool/runtime.pak

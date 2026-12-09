@@ -42,10 +42,7 @@
     mov si, U(%1)
     call print
 %endmacro
-%macro sys 1
-    mov ax, %1
-    int SYSCALL
-%endmacro
+%include "user-asm.inc"
 
 user_image:
     sys SYS_TTY

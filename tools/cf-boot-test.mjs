@@ -5331,6 +5331,49 @@ async function checkAssemblerRelaxation(serial) {
   console.log('Passed: as -O relaxes branches, compacts constant immediates, and preserves output on failure.');
 }
 
+async function checkAssemblerRuntime(serial) {
+  const clean = readFileSync(disk);
+  const expected = join(scratch, 'runtime-reference.bin');
+  execFileSync('nasm', ['-f', 'bin', '-I', 'src/', '-o', expected, 'src/assemble-runtime.s']);
+  try {
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('srcmount', 'Mounted read-only /usr/src overlay');
+      await command('make -f /usr/src/sys/kern/Makefile.at native-pack-runtime',
+        'cc: wrote /spool/cfpack');
+      await command('echo $?', '\r\n0\r\n');
+      const result = await command('uuencode /spool/runtime.bin RUNTIME', '\r\nend\r\n');
+      const runtime = decodeUu(result, 'RUNTIME');
+      assert.deepEqual(runtime, readFileSync(expected));
+      const archive = await command('uuencode /spool/runtime.pak PACKED', '\r\nend\r\n');
+      const packed = decodeUu(archive, 'PACKED');
+      const decoded = [];
+      let offset = 0;
+      assert.equal(packed.at(-1), 0);
+      while (offset < packed.length - 1) {
+        const control = packed[offset++];
+        if (control > 0 && control < 32) {
+          assert.ok(offset + control <= packed.length - 1);
+          decoded.push(...packed.subarray(offset, offset + control));
+          offset += control;
+        } else {
+          assert.ok(control >= 32 && control <= 63 && offset < packed.length - 1);
+          const distance = packed[offset++] + 1;
+          assert.ok(distance <= decoded.length);
+          for (let length = control - 32 + 3; length > 0; length--) {
+            decoded.push(decoded[decoded.length - distance]);
+          }
+        }
+      }
+      assert.ok(packed.length < runtime.length);
+      assert.deepEqual(Buffer.from(decoded), runtime);
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: native assembly and CF packet packing reproduce the worker startup image, extensions, and libc archive.');
+}
+
 async function checkAssemblerAssignments(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'assign.s');
@@ -7064,6 +7107,7 @@ try {
     await checkAssemblerDiskDefinitions(serial);
     await checkAssemblerLongBranches(serial);
     await checkAssemblerRelaxation(serial);
+    await checkAssemblerRuntime(serial);
     await checkAssemblerDiskLabels(serial);
     await checkAssemblerAssignments(serial);
     await checkAssemblerExpressionMacros(serial);

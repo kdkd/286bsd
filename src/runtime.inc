@@ -141,7 +141,7 @@ run_image_end:
     sub bl, '0'
     cmp bl, 9
     ja %%finish
-    imul ax, ax, 10
+    imul ax, ax, byte 10
     add ax, bx
     inc si
     jmp %%digit
@@ -156,7 +156,7 @@ run_image_end:
 %ifdef CF_COMMAND_OVERLAYS
     mov ax, WX(lib_getchar_dispatch)
     jmp ax
-    times 2 nop
+    times 2 db 0x90
 %if %0
 lib_getchar_buffer:
 %endif
@@ -542,11 +542,11 @@ lib_getchar_dispatch:
 .dispatch:
     jmp ax
 .stream:
-    push word 0
+    push byte 0
     mov dx, sp
-    push word 0
+    push byte 0
     push dx
-    push word 1
+    push byte 1
     call lib_read
     test ax, ax
     pop ax
@@ -554,7 +554,7 @@ lib_getchar_dispatch:
     mov ax, -1
 .done:
     ret
-    times 2 nop                ; preserve the following libc entry offsets
+    times 2 db 0x90            ; Preserve the following libc entry offsets.
 
 %macro GETTIMEOFDAY_BODY 0
     push bp
@@ -583,20 +583,21 @@ lib_gettimeofday_end:
 %endif
 worker_extensions_end:
 
-%macro lib_archive_data 0
-lib_archive:
-    db "!<arch>",10
 %macro LIB_MEMBER 3
     %%name db %1
     times 16-($-%%name) db ' '
     db "0           0     0     100644  "
-    db '0'+((%2)/100), '0'+(((%2)/10) % 10)
-    db '0'+((%2) % 10), "       ", 96, 10
+    db 48+((%2)/100), 48+(((%2)/10) % 10)
+    db 48+((%2) % 10), "       ", 96, 10
     %3
 %if (%2) & 1
     db 10
 %endif
 %endmacro
+
+%macro lib_archive_data 0
+lib_archive:
+    db "!<arch>",10
     LIB_MEMBER "puts.o/", lib_puts_end-lib_puts, PUTS_BODY
     LIB_MEMBER "putchar.o/", lib_putchar_end-lib_putchar, PUTCHAR_BODY
     LIB_MEMBER "strlen.o/", lib_strlen_end-lib_strlen, STRLEN_BODY

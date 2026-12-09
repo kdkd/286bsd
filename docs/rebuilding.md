@@ -117,6 +117,13 @@ Set `BSD286_BOOT_DOSBOX=dosbox-x` to also boot it with a 286 CPU model.
 `make test-native-server FREEDOS_IMG=build/freedos-test.img` runs the
 server build and verifies that it serves HTTP over the emulated NE2000.
 
+On the disk-loaded AT, `make -f /usr/src/sys/kern/Makefile.at native-runtime`
+writes `/spool/runtime.bin`. It contains the process startup image,
+worker extensions, and libc archive. The native assembler reproduces
+these bytes from the same assembly sources used by the host toolchain.
+The `native-pack-runtime` target builds the runtime and encodes it as
+`/spool/runtime.pak` using the CF boot packet format.
+
 ## Assemble using the DOS CF card
 
 When no secondary IDE disk is available, build a DOS companion with
