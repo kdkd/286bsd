@@ -12,7 +12,7 @@ DESCRIPTION
      matches a literal substring. With a pattern alone, awk prints
      each matching line. An omitted pattern selects every line.
 
-     $0 is the whole line. $1 through $512 select fields. NF counts the
+     $0 is the whole line. $1 through $4096 select fields. NF counts the
      fields and NR counts input lines across files. An absent field
      prints as an empty value. Print accepts up to eight operands
      and separates them with spaces.
@@ -22,7 +22,10 @@ DESCRIPTION
      adjacent separators. Standard input is used when there is no
      file operand or when the file operand is -.
 
-     Input records may contain up to 510 text bytes before the line ending.
+     Input records may contain up to 4094 text bytes before a CRLF line
+     ending when an extended-memory heap is available. On systems
+     without a heap the limit is 510 bytes. With LF alone the limit is
+     one byte higher.
 
 EXIT STATUS
      0 indicates success, 1 an input or output failure, and 2 invalid syntax.

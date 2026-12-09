@@ -148,6 +148,27 @@ async function checkAllocator(serial) {
   console.log('Passed: native malloc reuses and extends free blocks, survives fork and exec, and rebuilds its library object.');
 }
 
+async function checkAwkHeap(serial) {
+  const fixture = join(scratch, 'awk-long.txt');
+  writeFileSync(fixture, 'x:'.repeat(1400) + 'tail\nshort:last\n');
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'awk-long', fixture]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    await command('cc -o /spool/awk-test /usr/src/ports/extra/awk.c', 'cc: wrote /spool/awk-test');
+    await command("echo a:b | /spool/awk-test -F: '{print NF, $2}'", '\r\n2 b\r\n');
+    await command("/spool/awk-test '{print NF}' /spool/awk-long", 'awk: invalid or long record');
+    await command('echo $?', '\r\n1\r\n');
+  });
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command("/spool/awk-test -F: '{print NF, $1401}' /spool/awk-long", '\r\n1401 tail\r\n2 \r\n');
+    await command('echo $?', '\r\n0\r\n');
+    await command('rm /spool/awk-test /spool/awk-long', prompt);
+  }, 10000, '4M');
+  console.log('Passed: awk grows long records with extended RAM and preserves its conventional-memory limit.');
+}
+
 async function checkWhoStamp(serial) {
   const timed = [...serial, '-rtc', 'base=2024-02-29T12:34:00,clock=vm'];
   await withGuest(timed, async (_guest, expect, command) => {
@@ -7692,6 +7713,7 @@ try {
   if (shell) {
     await checkWorkerHeap(serial);
     await checkAllocator(serial);
+    await checkAwkHeap(serial);
     await checkTimePipeline(serial);
     await checkCrossGroupMove(serial);
     await checkMd5(serial, fixture);

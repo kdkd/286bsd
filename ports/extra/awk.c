@@ -1,9 +1,11 @@
 #include <fcntl.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
 #define RECORD_NUMBER -1
 #define FIELD_COUNT -2
+#define RECORD_MAX 4095
 
 static int separator = 32;
 static int arguments;
@@ -80,11 +82,13 @@ static int parse(char *text, int *items)
             if (ch < 0 || ch > 9) return -1;
             value = 0;
             while (ch >= 0 && ch <= 9) {
+                /* Bound the value before multiplying on the 16-bit target. */
+                if (value > 409) return -1;
                 value = value * 10 + ch;
-                if (value > 512) return -1;
                 text++;
                 ch = *text - '0';
             }
+            if (value > RECORD_MAX + 1) return -1;
         } else if (text[0] == 'N' && (text[1] == 'R' || text[1] == 'F')) {
             value = text[1] == 'R' ? RECORD_NUMBER : FIELD_COUNT;
             text = &text[2];
@@ -102,13 +106,13 @@ static int parse(char *text, int *items)
 
 static int print_count(int value)
 {
-    char digits[3];
-    int pos = 3;
+    char digits[4];
+    int pos = 4;
     do {
         digits[--pos] = '0' + value % 10;
         value /= 10;
     } while (value);
-    return emit(&digits[pos], 3 - pos);
+    return emit(&digits[pos], 4 - pos);
 }
 
 static int print_record(char *line, int *items, char *pattern, char *nr)
@@ -135,9 +139,9 @@ static int print_record(char *line, int *items, char *pattern, char *nr)
 
 static int process(int fd, int *items, char *pattern, char *nr)
 {
-    char line[512];
-    char block[128];
-    int used = 0, size, at, ch;
+    char small[512], block[128];
+    char *line = small;
+    int limit = sizeof(small) - 1, used = 0, size, at, ch, result = 0;
 
     while ((size = read(fd, block, sizeof(block))) > 0) {
         for (at = 0; at < size; at++) {
@@ -148,15 +152,24 @@ static int process(int fd, int *items, char *pattern, char *nr)
                 if (print_record(line, items, pattern, nr)) return 1;
                 used = 0;
             } else {
-                if (!ch || used == 511) return error("awk: invalid or long record", 1);
+                if (!ch || used == RECORD_MAX) return error("awk: invalid or long record", 1);
+                if (used == limit) {
+                    line = malloc(RECORD_MAX + 1);
+                    if (!line) return error("awk: invalid or long record", 1);
+                    memcpy(line, small, used);
+                    limit = RECORD_MAX;
+                }
                 line[used++] = ch;
             }
         }
     }
     if (size < 0) return 1;
-    if (!used) return 0;
-    line[used] = 0;
-    return print_record(line, items, pattern, nr);
+    if (used) {
+        line[used] = 0;
+        result = print_record(line, items, pattern, nr);
+    }
+    if (limit == RECORD_MAX) free(line);
+    return result;
 }
 
 int main(int argc, char **argv)
