@@ -12,6 +12,7 @@ const nodes = [];
 const commands = [];
 const systemKinds = ['FS_COMMAND', 'FS_DIR', 'FS_DEVICE', 'FS_SYSLOG',
   'FS_KERNEL', 'FS_BOOTSTRAP', 'FS_ROOT_TEXT', 'FS_BINARY'];
+const rootRecordBytes = 4 * 2;
 const systemPrefixes = ['/usr/share/man/man1/', '/usr/share/man/man2/',
   '/usr/share/man/man3/', '/usr/share/man/man6/', '/usr/share/man/man8/', '/usr/share/', '/usr/src/usr.bin/', '/usr/include/sys/',
   '/bin/', '/sbin/', '/usr/bin/', '/usr/sbin/', '/usr/include/', '/usr/src/', '/usr/', '/etc/', '/home/', '/dev/'];
@@ -154,11 +155,19 @@ if (diskMode === '--disk' || diskMode === '--disk-extra') {
     if (node.diskBank === bank) node.diskBytes.copy(disk, node.diskOffset);
   }
   process.stdout.write(disk);
+} else if (diskMode === '--resident') {
+  process.stdout.write(assembly(true));
 } else {
   writeGeneratedFile(process.argv[2], assembly());
 }
 
-function assembly() {
+function assembly(resident = false) {
+  const residentFeatures = new Set(['CF_COMMAND_OVERLAYS', 'CF_EXTENDED_IO', 'CF_ROOT', 'NO_NIC', 'SHELL_FULL']);
+  function variant(feature, body, otherwise = []) {
+    if (!feature) return body;
+    if (resident) return residentFeatures.has(feature) ? body : otherwise;
+    return [`%ifdef ${feature}`, ...body, ...(otherwise.length ? ['%else', ...otherwise] : []), '%endif'];
+  }
   function packedPath(index, kind) {
     const code = systemKinds.indexOf(kind);
     if (code < 0) throw new Error('Unsupported system file type: ' + kind);
@@ -171,55 +180,51 @@ function assembly() {
       const label = path ? pathLabel(path) : `command_${index}`;
       const node = path && nodes.find(candidate => candidate.name === path);
       const plain = `    dw U(${label}), U(cmd_${handler})`;
-      const entry = node && node.prefix >= 0 ? [
-        '%ifdef CF_COMMAND_OVERLAYS',
+      const entry = node && node.prefix >= 0 ? variant('CF_COMMAND_OVERLAYS', [
         `    dw (${label}-rootfs_files)+SYSTEM_PATH_PREFIX+COMMAND_PACKED_PATH, U(cmd_${handler})`,
-        '%else', plain, '%endif',
-      ] : [plain];
-      return feature ? [`%ifdef ${feature}`, ...entry, '%endif'] : entry;
+      ], [plain]) : [plain];
+      return variant(feature, entry);
     }),
     '    dw 0',
     ...commands.flatMap(({ name, path, feature }, index) => {
       if (path) return [];
       const label = `command_${index}: db ${JSON.stringify(name)},0`;
-      return feature ? [`%ifdef ${feature}`, label, '%endif'] : [label];
+      return variant(feature, [label]);
     }),
     'system_files:',
   ];
   for (const [index, { name, kind, bytes, catalogIndex, diskBytes, feature, splitOnly }] of nodes.entries()) {
     if (diskBytes) {
-      if (splitOnly) out.push('%ifdef CF_COMMAND_OVERLAYS');
-      const offset = `root_meta_${catalogIndex}-root_catalog`;
-      out.push('%ifdef CF_COMMAND_OVERLAYS',
+      // The packed CF catalog has four words per record and includes every file.
+      const offset = resident ? catalogIndex * rootRecordBytes : `root_meta_${catalogIndex}-root_catalog`;
+      const entry = variant('CF_COMMAND_OVERLAYS', [
         `    dw ${packedPath(index, 'FS_ROOT_TEXT')}, ${offset}, ${diskBytes.length}`,
-        '%elifdef CF_ROOT',
-        `    dw U(fs_path_${index}), FS_ROOT_TEXT, ${offset}, ${diskBytes.length}`,
-        '%else',
-        `    dw U(fs_path_${index}), FS_ROOT_TEXT, ${offset}, ${bytes.length}`,
-        '%endif');
-      if (splitOnly) out.push('%endif');
+      ], variant('CF_ROOT', [`    dw U(fs_path_${index}), FS_ROOT_TEXT, ${offset}, ${diskBytes.length}`],
+        [`    dw U(fs_path_${index}), FS_ROOT_TEXT, ${offset}, ${bytes.length}`]));
+      out.push(...variant(splitOnly ? 'CF_COMMAND_OVERLAYS' : null, entry));
       continue;
     }
     const assetIndex = assets.findIndex(([path]) => path === name);
     if (assetIndex !== -1) {
       const [, label] = assets[assetIndex];
       const type = kind === 'FS_TEXT' ? 'FS_ROOT_TEXT' : kind;
-      const metadata = `root_meta_${label}-root_catalog, ${label}_end-${label}`;
-      out.push('%ifdef CF_COMMAND_OVERLAYS',
-        `    dw ${packedPath(index, type)}, ${metadata}`, '%else',
-        `    dw U(fs_path_${index}), ${type}, ${metadata}`, '%endif');
+      const offset = resident ? (rootFiles.length + assetIndex) * rootRecordBytes : `root_meta_${label}-root_catalog`;
+      const length = `${label}_end-${label}`;
+      out.push(...variant('CF_COMMAND_OVERLAYS', [
+        `    dw ${packedPath(index, type)}, ${offset}`,
+        `    dw ${length}`,
+      ], [`    dw U(fs_path_${index}), ${type}, ${offset}, ${length}`]));
       continue;
     }
-    if (feature) out.push(`%ifdef ${feature}`);
-    out.push('%ifdef CF_COMMAND_OVERLAYS', `    dw ${packedPath(index, kind)}`, '%else',
-      `    dw U(fs_path_${index}), ${kind}, 0, 0`, '%endif');
-    if (feature) out.push('%endif');
+    out.push(...variant(feature, variant('CF_COMMAND_OVERLAYS', [`    dw ${packedPath(index, kind)}`],
+      [`    dw U(fs_path_${index}), ${kind}, 0, 0`])));
   }
-  out.push('    dw 0', '%ifdef CF_COMMAND_OVERLAYS',
+  out.push('    dw 0', ...variant('CF_COMMAND_OVERLAYS', [
     'system_kinds: dw ' + systemKinds.join(', '),
-    'system_prefixes: dw ' + systemPrefixes.map((_, index) => `U(system_prefix_${index})`).join(', '),
+    'system_prefixes:',
+    ...systemPrefixes.map((_, index) => `    dw U(system_prefix_${index})`),
     ...systemPrefixes.map((prefix, index) => `system_prefix_${index}: db ${JSON.stringify(prefix)},0`),
-    '%endif');
+  ]));
   function pathLabel(path) {
     return 'fs_path_' + nodes.findIndex((node) => node.name === path);
   }
@@ -233,13 +238,11 @@ function assembly() {
   function packedPaths() {
     out.push('%macro rootfs_data 0');
     for (const [index, { name, atPath, feature, prefix }] of nodes.entries()) {
-      if (feature === 'CF_NATIVE_SOCKETS') out.push('%ifdef CF_NATIVE_SOCKETS');
       const packedPath = path => prefix < 0 ? JSON.stringify(path) :
         `${prefix},${JSON.stringify(path.slice(systemPrefixes[prefix].length))}`;
-      if (atPath) out.push('%ifdef NO_NIC', `fs_path_${index}: db ${packedPath(atPath)},0`, '%else');
-      out.push(`fs_path_${index}: db ${packedPath(name)},0`);
-      if (atPath) out.push('%endif');
-      if (feature === 'CF_NATIVE_SOCKETS') out.push('%endif');
+      const entry = `fs_path_${index}: db ${packedPath(name)},0`;
+      const paths = atPath ? variant('NO_NIC', [`fs_path_${index}: db ${packedPath(atPath)},0`], [entry]) : [entry];
+      out.push(...variant(feature === 'CF_NATIVE_SOCKETS' ? feature : null, paths));
     }
     out.push('%endmacro');
   }
@@ -277,14 +280,19 @@ function assembly() {
     out.push('%endmacro');
   }
 
-  const clock = nodes.find(({ name }) => name === clockSource);
-  out.push('%macro clock_source_data 0', 'root_clock_source:');
-  emitBytes(clock.bytes);
-  out.push('root_clock_source_end:', '%endmacro');
   function rootBufferSize(files) {
     const maxLength = Math.max(...files.map(node => Math.max(node.bytes.length, node.diskBytes.length)));
     return Math.ceil((maxLength + 1) / 512) * 512;
   }
+  if (resident) {
+    out.push('%define ROOT_BUFFER_BYTES ' + Math.min(rootBufferSize(rootFiles), bufferedRootLimit));
+    packedPaths();
+    return out.join('\n') + '\n';
+  }
+  const clock = nodes.find(({ name }) => name === clockSource);
+  out.push('%macro clock_source_data 0', 'root_clock_source:');
+  emitBytes(clock.bytes);
+  out.push('root_clock_source_end:', '%endmacro');
   out.push('%ifdef CF_COMMAND_OVERLAYS',
     '%define ROOT_BUFFER_BYTES ' + Math.min(rootBufferSize(rootFiles), bufferedRootLimit), '%else',
     '%define ROOT_BUFFER_BYTES ' + rootBufferSize(rootFiles.filter(node => !node.splitOnly)), '%endif',

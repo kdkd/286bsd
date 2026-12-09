@@ -603,7 +603,7 @@ job_pid:
     sub al, '0'
     cmp al, 9
     ja .bad
-    imul bx, bx, 10
+    imul bx, bx, byte 10
     xor ah, ah
     add bx, ax
     cmp bx, PROC_COUNT
@@ -926,11 +926,11 @@ start_program:
     cmp word [U(redirect_path)], 0
     jne pipeline_syntax
     mov si, U(empty_string)
-    push word 1
+    push byte 1
     jmp .spawn
 %endif
 .foreground:
-    push word 0
+    push byte 0
 .spawn:
     ; Native programs see file edits from earlier commands in a script.
     pusha
@@ -953,7 +953,7 @@ start_program:
     cmp word [U(redirect_path)], 0
     jne .background_syntax
     pop ax
-    push word 1
+    push byte 1
 .launch:
 %endif
     mov bx, U(native_launch)
@@ -1159,7 +1159,9 @@ fault_image:
 %include "cc.inc"
 %endif
 
-%ifdef CF_ROOT
+%ifdef NATIVE_RESIDENT
+%include "rootfs-resident.inc"
+%elifdef CF_ROOT
 %include "rootfs-cf.inc"
 %else
 %include "rootfs.inc"
@@ -1219,7 +1221,8 @@ user_image_end:
 
 ; The loader zeroes these per-process arenas. They occupy address-space
 ; offsets without putting thousands of zero bytes in the DOS load image.
-EXEC_TAG equ (EXEC_ABI ^ (W(worker_text)*13) ^ (W(lib_puts)*29) ^ W(worker_argc)) & 0xffff
+exec_tag_code equ (W(worker_text)*13) ^ (W(lib_puts)*29)
+EXEC_TAG equ (EXEC_ABI ^ exec_tag_code ^ W(worker_argc)) & 0xffff
 rootfs_files equ user_image_end
 %ifdef CF_COMMAND_OVERLAYS
 root_buffer_a equ shell_overlay_end

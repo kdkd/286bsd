@@ -492,6 +492,7 @@ shell_exports:
     %include "make-overlay-imports.inc"
     %include "as-storage-imports.inc"
     %include "assembler-imports.inc"
+    %include "resident-imports.inc"
     %unmacro shell_import 2
     %endif
     shell_value shell_extra_lba, CF_SHELL_LANGUAGE_LBA

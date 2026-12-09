@@ -19,3 +19,5 @@ native-as-storage:
 	as -O -I $(KERN) -b -o /spool/as-storage.ovl $(KERN)/assemble-as-storage.s
 native-as:
 	as -O -I $(KERN) -b -o /spool/as.ovl $(KERN)/assemble-as.s
+native-resident:
+	as -O -I $(KERN) -b -o /spool/shell.bin $(KERN)/assemble-resident.s

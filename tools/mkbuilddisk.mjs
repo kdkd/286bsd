@@ -334,7 +334,7 @@ function readShellTemplate(path) {
   }
   const atSource = values.has('shell_as_storage_overlay_disk') ? Buffer.from(shellSource(image, info)) : null;
   const overlayImports = [];
-  for (const overlay of ['make', 'as-storage', 'assembler']) {
+  for (const overlay of ['make', 'as-storage', 'assembler', 'resident']) {
     const prefix = overlay + '_';
     const lines = [];
     for (const [label, value] of imports) {
@@ -343,7 +343,12 @@ function readShellTemplate(path) {
       // Keep constant operands eligible for short encodings in as -O.
       lines.push(/^[A-Z_0-9]+$/.test(name) ? `%define ${name} ${value}\n` : `${name} equ ${value}\n`);
     }
-    if (lines.length) overlayImports.push([`shell-${overlay}-imports.inc`, Buffer.from(lines.join(''))]);
+    if (!lines.length) continue;
+    overlayImports.push([`shell-${overlay}-imports.inc`, Buffer.from(lines.join(''))]);
+    if (overlay === 'resident') {
+      const rootSource = execFileSync(process.execPath, ['tools/rootfs.mjs', '--resident']);
+      overlayImports.push(['rootfs-resident.inc', rootSource]);
+    }
   }
   return { template, overlays, atSource, overlayImports, sourceBootGap: values.get('source_boot_gap') === 1 };
 }

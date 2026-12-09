@@ -337,7 +337,7 @@ shell_signed_integer:
     cmp bx, 3276
     ja .bad
     xor ah, ah
-    imul bx, bx, 10
+    imul bx, bx, byte 10
     add bx, ax
     cmp bx, 0x7fff
     jbe .next
@@ -395,9 +395,11 @@ disk_input_error:
     mov ax, 1
     ret
 
-disk_input_commands dw U(cmd_cat), U(cmd_cksum), U(cmd_cmp), U(cmd_cut), U(cmd_grep), U(cmd_head), U(cmd_md5), U(cmd_more), U(cmd_less)
+disk_input_commands dw U(cmd_cat), U(cmd_cksum), U(cmd_cmp), U(cmd_cut), U(cmd_grep)
+                    dw U(cmd_head), U(cmd_md5), U(cmd_more), U(cmd_less)
                     dw U(cmd_ar), U(cmd_command), U(cmd_od)
-                    dw U(cmd_read), U(cmd_rev), U(cmd_run), U(cmd_sed), U(cmd_sort), U(cmd_strings), U(cmd_tail), U(cmd_tee), U(cmd_tr), U(cmd_uniq), U(cmd_wc)
+                    dw U(cmd_read), U(cmd_rev), U(cmd_run), U(cmd_sed), U(cmd_sort), U(cmd_strings)
+                    dw U(cmd_tail), U(cmd_tee), U(cmd_tr), U(cmd_uniq), U(cmd_wc)
                     dw U(cmd_test), U(cmd_bracket), 0
 disk_input_message db "sh: input needs a stream reader",13,10,0
 input_disk_path dw 0

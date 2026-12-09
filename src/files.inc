@@ -1,3 +1,5 @@
+%define file_target_path man_path
+
 ; Only entries for files with payloads have the extra root key and size.
 %ifdef CF_COMMAND_OVERLAYS
     %define SYSTEM_FILE_KEY 2
@@ -1013,7 +1015,6 @@ path_buf times FILE_NAME db 0
 executable_directory times FILE_NAME db 0
 file_append dw 0
 file_source dw 0
-file_target_path equ man_path
 file_original dw 0
 file_bytes dw 0
 long_listing db 0

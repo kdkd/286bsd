@@ -28,7 +28,9 @@ cmd_make:
     add si, 2
     call skip_spaces
     call shell_path_word
-    jc .usage
+    jnc short .directory_path
+    jmp near .usage
+.directory_path:
     push si
     sub sp, FILE_NAME
     mov di, sp
@@ -180,7 +182,7 @@ cmd_make:
 %ifdef CF_COMMAND_OVERLAYS
     cmp byte [U(make_dry_run)], 0
     je .run_bootstrap
-    sub si, make_bootstrap_space_end-make_bootstrap_space-1
+    sub si, byte make_bootstrap_space_end-make_bootstrap_space-1
     jmp make_print_line
 .run_bootstrap:
 %endif

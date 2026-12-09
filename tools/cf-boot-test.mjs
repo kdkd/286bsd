@@ -5331,34 +5331,38 @@ async function checkAssemblerRelaxation(serial) {
   console.log('Passed: as -O relaxes branches, compacts constant immediates, and preserves output on failure.');
 }
 
-async function checkNativeShellOverlays(serial) {
+async function checkNativeShell(serial) {
   const clean = readFileSync(disk);
-  const info = shellBinary(readFileSync(shell));
+  const stock = readFileSync(shell);
+  const info = shellBinary(stock);
   const targets = [
     ['native-make-overlay', 'make.ovl', 'shell_build_overlay'],
     ['native-as-storage', 'as-storage.ovl', 'shell_as_storage_overlay'],
     ['native-as', 'as.ovl', 'shell_assembler_overlay'],
-  ];
+  ].map(([target, file, name]) => {
+    const overlay = info.overlays.find(({ label }) => label === name);
+    assert.ok(overlay, name);
+    return { target, file, lba: overlay.lba, bytes: overlay.padded.subarray(0, info.values.get(name + '_size')) };
+  });
+  targets.unshift({ target: 'native-resident', file: 'shell.bin', lba: shellLba + 1, bytes: stock.subarray(0, info.bytes) });
   try {
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
       await command('srcmount', 'Mounted read-only /usr/src overlay');
-      for (const [target, file] of targets) {
+      for (const { target, file } of targets) {
         await command('make -f /usr/src/sys/kern/Makefile.at ' + target, 'as: wrote /spool/' + file);
         await command('echo $?', '\r\n0\r\n');
       }
-    }, 90000);
+    }, 120000);
 
     const image = readFileSync(disk);
-    for (const [, file, name] of targets) {
-      const overlay = info.overlays.find(({ label }) => label === name);
-      assert.ok(overlay, name);
+    for (const { file, lba, bytes } of targets) {
       const rebuiltFile = join(scratch, file);
       execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, file, rebuiltFile]);
       const rebuilt = readFileSync(rebuiltFile);
-      assert.deepEqual(rebuilt, overlay.padded.subarray(0, info.values.get(name + '_size')), file);
-      const start = (image.readUInt32LE(454) + overlay.lba) * sectorBytes;
-      assert.deepEqual(image.subarray(start, start + overlay.padded.length), overlay.padded, file);
+      assert.deepEqual(rebuilt, bytes, file);
+      const start = (image.readUInt32LE(454) + lba) * sectorBytes;
+      assert.deepEqual(image.subarray(start, start + bytes.length), bytes, file);
       rebuilt.copy(image, start);
     }
     writeFileSync(disk, image);
@@ -5372,7 +5376,7 @@ async function checkNativeShellOverlays(serial) {
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: the guest-built make and both assembler overlays match NASM and run a native build after installation and reboot.');
+  console.log('Passed: the guest-built resident shell, make, and assembler overlays match NASM and build the runtime after reboot.');
 }
 
 async function checkAssemblerRuntime(serial) {
@@ -7151,7 +7155,7 @@ try {
     await checkAssemblerDiskDefinitions(serial);
     await checkAssemblerLongBranches(serial);
     await checkAssemblerRelaxation(serial);
-    await checkNativeShellOverlays(serial);
+    await checkNativeShell(serial);
     await checkAssemblerRuntime(serial);
     await checkAssemblerDiskLabels(serial);
     await checkAssemblerAssignments(serial);

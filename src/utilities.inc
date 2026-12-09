@@ -175,7 +175,9 @@ cmd_shell:
     mov cx, FILE_CAPACITY
     call read_small_file
 %ifdef CF_COMMAND_OVERLAYS
-    jc .file_error
+    jnc short .file_read
+    jmp near .file_error
+.file_read:
 %else
     jc file_error
 %endif
@@ -736,7 +738,7 @@ decimal_argument:
     sub bl, '0'
     cmp bl, 9
     ja .bad
-    imul ax, ax, 10
+    imul ax, ax, byte 10
     xor bh, bh
     add ax, bx
     cmp ax, 999
