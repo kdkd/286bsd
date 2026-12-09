@@ -333,14 +333,20 @@ script_arg_space db "sh: script arguments exceed available variable space",13,10
 
 overlay_return:
     cmp byte [U(script_active)], 0
-    jne script_return
+    jne script_unwind
     say script_no_return
     mov ax, 1
     ret
 script_no_return db "return: outside a script",13,10,0
 
 overlay_script_exit:
+    cmp byte [U(script_active)], 3
+    jne script_unwind
+    mov byte [U(dot_exit)], 1
+script_unwind:
     mov byte [U(script_stop)], 1
+    cmp byte [si], 0
+    je .status
     mov di, U(var_value)
     call shell_decode_word
     jc .invalid
@@ -352,6 +358,9 @@ overlay_script_exit:
     call shell_signed_integer
     jc .invalid
     xor ah, ah
+    ret
+.status:
+    mov ax, [U(last_status)]
     ret
 .invalid:
     say script_bad_exit

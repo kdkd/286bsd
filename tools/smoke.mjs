@@ -2240,6 +2240,16 @@ async function runTests() {
     await command('unset SHARED_NAME', 'at286% ');
     await command('unset SHARED_NAME', 'at286% ', operator);
     console.log('Passed: simultaneous Telnet shells have distinct PIDs and private variables.');
+
+    await command('write /tmp/dot-guest . /tmp/dot-leaf ; echo guest-resumed', 'at286% ');
+    await command('write /tmp/dot-games . /tmp/dot-leaf ; echo games-resumed', 'at286% ');
+    await command('write /tmp/dot-leaf sleep 1', 'at286% ');
+    await Promise.all([
+      command('sh /tmp/dot-guest', '\r\nguest-resumed\r\n', guest),
+      command('sh /tmp/dot-games', '\r\ngames-resumed\r\n', games),
+    ]);
+    await command('rm /tmp/dot-guest /tmp/dot-games /tmp/dot-leaf', 'at286% ');
+    console.log('Passed: concurrent Telnet scripts resume their own frames after sourcing a shared file.');
   }
   async function edit(line, expected, prompt = '* ') {
     guest.terminal = '';

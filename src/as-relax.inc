@@ -65,8 +65,11 @@ asm_relax_begin:
     jne .usage
     mov byte [U(asm_relax_phase)], ASM_RELAX_PLAN
     mov di, U(asm_program_output)
-    mov cx, 256
+    mov cx, ASM_RELAX_HEAD_BYTES/2
     xor ax, ax
+    rep stosw
+    mov di, U(asm_repeat_frames_end)
+    mov cl, ASM_RELAX_TAIL_BYTES/2
     rep stosw
     jmp asm_relax_rewind
 .usage:
@@ -126,7 +129,8 @@ asm_relax_branch:
     mov ch, 1
     shl ch, cl
     shr bx, 3
-    test [U(asm_program_output)+bx], ch
+    call asm_relax_map
+    test [bx], ch
     jnz .done
     cmp byte [U(asm_pass)], 1
     je .zero
@@ -134,7 +138,7 @@ asm_relax_branch:
     jnc .short
     cmp byte [U(asm_relax_phase)], ASM_RELAX_PLAN
     jne asm_invalid
-    or [U(asm_program_output)+bx], ch
+    or [bx], ch
     mov byte [U(asm_relax_changed)], 1
 .zero:
     xor ax, ax

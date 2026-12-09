@@ -99,6 +99,7 @@ overlay_command cmd_env, 5, overlay_env
 overlay_command cmd_which, CF_FILES_OVERLAY, overlay_which
 overlay_command cmd_command, CF_FILES_OVERLAY, overlay_command_builtin
 overlay_command cmd_dot, CF_FILES_OVERLAY, overlay_dot
+overlay_command script_dot_finish, CF_FILES_OVERLAY, overlay_dot_finish
 overlay_command script_read_error, CF_FILES_OVERLAY, overlay_script_read_error
 overlay_command script_recursive_error, CF_FILES_OVERLAY, overlay_script_recursive_error
 overlay_command cmd_return, 5, overlay_return

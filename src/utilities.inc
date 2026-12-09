@@ -235,7 +235,7 @@ cmd_shell:
     xor dl, dl
     xchg dl, [U(script_active)]
     cmp dl, 2
-    je .check_control
+    jae .check_control
     mov word [U(script_arg_bytes)], 0
     mov byte [U(script_options)], 0
 .check_control:
@@ -275,7 +275,14 @@ cmd_shell:
     mov word [U(script_arg_bytes)], 0
     jmp file_error
 cmd_shell_exec equ cmd_shell.exec_file
-script_dot_start equ cmd_shell.stream
+
+script_dot_start:
+    call cmd_shell.stream
+    mov cx, ax
+    jmp script_dot_finish
+
+dot_depth db 0
+dot_exit db 0
 
 script_ram_chunk:
     mov si, [U(src_handle)]

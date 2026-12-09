@@ -1,3 +1,8 @@
+%ifdef CF_COMMAND_OVERLAYS
+%define RAM_SCRIPT_MARKER -6
+%include "script-frame-kernel.inc"
+%endif
+
 ; A RAM file object points to its live directory record. If the name is
 ; removed, one shared copy backs all the remaining open descriptors.
 ram_open:
@@ -12,6 +17,8 @@ ram_open:
 %endif
 %ifdef CF_COMMAND_OVERLAYS
     cmp dx, RAM_PIPE_MARKER
+    je .next
+    cmp dx, RAM_SCRIPT_MARKER
     je .next
 %endif
     cmp [ss:di+RAM_FILE], dx

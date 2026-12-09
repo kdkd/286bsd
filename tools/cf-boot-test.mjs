@@ -2037,14 +2037,16 @@ async function checkShellSearchPath(command) {
 async function checkConfigureProbe(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'configure');
+  const site = join(scratch, 'config.site');
+  writeFileSync(site, 'CC=cc\nPATH=/missing\n');
   writeFileSync(source, [
     '#!/bin/sh',
-    'PATH=/missing',
-    'if command -p -v cc > compiler; then',
+    '. /spool/config.site || exit 5',
+    'if command -p -v "$CC" > compiler; then',
     "cat >conftest.c <<'EOF'",
     'int main(void) { return 0; }',
     'EOF',
-    'command -p cc -o conftest conftest.c || exit 1',
+    'command -p "$CC" -o conftest conftest.c || exit 1',
     './conftest || exit 2',
     'command -p echo HAVE_CC=1 > config.mk',
     'else',
@@ -2053,6 +2055,7 @@ async function checkConfigureProbe(serial) {
     'test "$PATH" = /missing',
     '',
   ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'config.site', site]);
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'configure', source]);
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
@@ -2064,7 +2067,7 @@ async function checkConfigureProbe(serial) {
     await command('cat config.mk', '\r\nHAVE_CC=1\r\n');
   });
   writeFileSync(disk, clean);
-  console.log('Passed: a configure script finds and runs the standard compiler with a restricted PATH.');
+  console.log('Passed: a configure script reads config.site and runs the standard compiler with a restricted PATH.');
 }
 
 async function checkDotCommand(serial) {
@@ -2104,6 +2107,65 @@ async function checkDotCommand(serial) {
   });
   writeFileSync(disk, clean);
   console.log('Passed: dot reads scripts from PATH and RAM, shares shell state, and returns the requested status.');
+}
+
+async function checkNestedDot(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'source-frame');
+  for (const [name, lines] of [
+    ['outer.sh', [
+      'set -- parent',
+      'for value in one two; do',
+      'if true; then',
+      'case "$value" in',
+      '*) . /spool/middle.sh || echo "ret=$? value=$value arg=$1" ;;',
+      'esac',
+      'else',
+      'echo unreachable',
+      'fi',
+      'done',
+      ...Array.from({length: 12}, () => '# padding crosses a source block'),
+      'echo "outside=$NESTED"',
+    ]],
+    ['middle.sh', [
+      'LOCAL=middle',
+      '. /spool/leaf.sh',
+      'return 23',
+      'echo unreachable',
+    ]],
+    ['leaf.sh', [
+      'NESTED=$LOCAL',
+      'echo leaf | cat',
+    ]],
+    ['stop.sh', ['. /spool/stop-inner.sh', 'echo unreachable']],
+    ['stop-inner.sh', ['. /spool/stop-leaf.sh', 'echo unreachable']],
+    ['stop-leaf.sh', ['exit 9']],
+    ['fault-outer.sh', ['. /spool/fault-leaf.sh']],
+    ['fault-leaf.sh', ['fault']],
+    ['self.sh', ['echo level', '. /spool/self.sh']],
+  ]) {
+    writeFileSync(source, lines.join('\r\n') + '\r\n');
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, source]);
+  }
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    const work = await command('sh /spool/outer.sh', '\r\noutside=middle\r\n');
+    assert.match(work, /\r\nleaf\r\nret=23 value=one arg=parent\r\nleaf\r\nret=23 value=two arg=parent\r\n/);
+    assert.doesNotMatch(work, /unreachable/);
+    const halted = await command('sh /spool/stop.sh', prompt);
+    assert.doesNotMatch(halted, /unreachable/);
+    await command('echo $?', '\r\n9\r\n');
+    await command('write /tmp/outer . /spool/leaf.sh ; echo resumed', prompt);
+    await command('sh /tmp/outer', '\r\nleaf\r\nresumed\r\n');
+    await command('sh /spool/fault-outer.sh', 'kernel: user task faulted; restarting session shell');
+    for (let index = 0; index < 2; index++) {
+      const recursive = await command('. /spool/self.sh', 'sh: no space for another sourced file');
+      assert.equal(recursive.match(/\r\nlevel(?=\r\n)/g)?.length, 4, recursive);
+      await command('echo $?', '\r\n1\r\n');
+    }
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: nested dot resumes the caller, unwinds exit, and releases frames on faults or exhaustion.');
 }
 
 async function checkShellGlobs(command) {
@@ -5432,6 +5494,31 @@ async function checkAssemblerRelaxation(serial) {
   console.log('Passed: as -O relaxes branches, compacts constant immediates, and preserves output on failure.');
 }
 
+async function checkAssemblerBranchCapacity(serial) {
+  const clean = readFileSync(disk);
+  const input = join(scratch, 'many-branches.s');
+  const output = join(scratch, 'many-branches.bin');
+  const expected = join(scratch, 'many-branches-nasm.bin');
+  const macros = Array.from({length: 39}, (_, index) =>
+    '%macro marker' + index + ' 0\nnop\n%endmacro');
+  writeFileSync(input, ['bits 16', 'cpu 286', ...macros,
+    '%rep 4224', 'jmp $+2', '%endrep', 'marker38', ''].join('\n'));
+  execFileSync('nasm', ['-f', 'bin', '-o', expected, input]);
+  try {
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'many-branches.s', input]);
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('as -O -b -o /spool/many-branches.bin /spool/many-branches.s',
+        'as: wrote /spool/many-branches.bin');
+    });
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'many-branches.bin', output]);
+    assert.deepEqual(readFileSync(output), readFileSync(expected));
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: as -O keeps short branches compact beyond the first 4,096 candidates.');
+}
+
 async function checkNativeShell(serial) {
   const clean = readFileSync(disk);
   const stock = readFileSync(shell);
@@ -7314,6 +7401,7 @@ try {
     await checkMakeConditionals(serial);
     await checkConfigureProbe(serial);
     await checkDotCommand(serial);
+    await checkNestedDot(serial);
     await checkCaseScripts(serial);
     await checkForScripts(serial);
     await checkScriptTrace(serial);
@@ -7342,6 +7430,7 @@ try {
     await checkAssemblerDiskDefinitions(serial);
     await checkAssemblerLongBranches(serial);
     await checkAssemblerRelaxation(serial);
+    await checkAssemblerBranchCapacity(serial);
     await checkNativeShell(serial);
     await checkAssemblerRuntime(serial);
     await checkAssemblerDiskLabels(serial);

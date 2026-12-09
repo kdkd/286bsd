@@ -57,8 +57,7 @@
   [GCC IA-16](https://github.com/tkchia/gcc-ia16)
 - Extend historical BSD `sh` compatibility and investigate ports of stock
   `sh` and Bash as process and script support grows. The CF shell can
-  source a file at the prompt with `. FILE`. Save and restore the calling
-  script's parser and stream position to support nested sourcing.
+  source files from the prompt and from scripts with `. FILE`.
 - Evaluate rsync and a small OpenSSL build after the toolchain can link
   larger programs. Measure cryptography and transfers on a physical 286.
 - Test DOS memory reclamation on physical AT systems with resident

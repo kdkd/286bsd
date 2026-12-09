@@ -161,6 +161,16 @@ cf_root_marker
 %endif
 %endif
 shell_workspace
+%ifdef CF_AS_STORAGE
+%if ASM_RELAX_TAIL_BYTES > cc_macro_end-asm_repeat_frames_end
+    %error Branch bitmap overlaps the assembler repeat frames or make arguments
+%endif
+%endif
+%ifdef CF_COMMAND_OVERLAYS
+%if DOT_FIELD_BYTES > FILE_CAPACITY+1 || DOT_FIELD_BYTES > root_buffer_bytes
+    %error Script frame fields exceed their scratch buffer
+%endif
+%endif
 %ifdef CF_EXTENDED_IO
 ; While cmp runs, the adjacent native launch scratch is also available.
 %if CMP_HELD_OFFSET+root_buffer_bytes > CC_SOURCE_MAX+1+EXEC_LAUNCH_BYTES || KERNEL_COPY_LIMIT > 512

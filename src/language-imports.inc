@@ -114,7 +114,7 @@ shell_import "language_script_next", script_next
 shell_import "language_script_option_bit", script_option_bit
 shell_import "language_script_options", script_options
 shell_import "language_script_results", script_results
-shell_import "language_script_return", script_return
+shell_import "language_dot_exit", dot_exit
 shell_import "language_script_stop", script_stop
 shell_import "language_script_stream", script_stream
 shell_import "language_script_stream_read", script_stream_read

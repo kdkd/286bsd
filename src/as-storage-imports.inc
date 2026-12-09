@@ -6,6 +6,8 @@ shell_import "as-storage_ASM_PP_NAME", ASM_PP_NAME
 shell_import "as-storage_ASM_PP_NAME_BYTES", ASM_PP_NAME_BYTES
 shell_import "as-storage_ASM_PP_NUMBER", ASM_PP_NUMBER
 shell_import "as-storage_ASM_RELAX_BITS", ASM_RELAX_BITS
+shell_import "as-storage_ASM_RELAX_HEAD_BYTES", ASM_RELAX_HEAD_BYTES
+shell_import "as-storage_ASM_RELAX_TAIL_BYTES", ASM_RELAX_TAIL_BYTES
 shell_import "as-storage_ASM_RELAX_CHUNK", ASM_RELAX_CHUNK
 shell_import "as-storage_ASM_RELAX_OUTPUT", ASM_RELAX_OUTPUT
 shell_import "as-storage_ASM_SYMBOL_NAME", ASM_SYMBOL_NAME
@@ -42,7 +44,9 @@ shell_import "as-storage_asm_raw_prepare.stage", asm_raw_prepare.stage
 shell_import "as-storage_asm_raw_publish.bad", asm_raw_publish.bad
 shell_import "as-storage_asm_raw_publish.name", asm_raw_publish.name
 shell_import "as-storage_asm_raw_symbols", asm_raw_symbols
+shell_import "as-storage_asm_relax_map", asm_relax_map
 shell_import "as-storage_asm_relax_phase", asm_relax_phase
+shell_import "as-storage_asm_repeat_frames_end", asm_repeat_frames_end
 shell_import "as-storage_asm_signed_byte", asm_signed_byte
 shell_import "as-storage_asm_usage", asm_usage
 shell_import "as-storage_asm_word", asm_word

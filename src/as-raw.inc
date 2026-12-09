@@ -1,9 +1,21 @@
 %ifdef CF_AS_STORAGE
-; A relaxed build keeps its branch bitmap in the ordinary output buffer.
-; Stream its output through the space after the macro table.
+; Keep the branch bitmap in the output buffer and after the repeat frames.
+; Stream emitted bytes through the space after the macro table.
 %define ASM_RELAX_CHUNK 64
 %define ASM_RELAX_OUTPUT (CF_AS_STORAGE_ADDR-ASM_RELAX_CHUNK)
-%define ASM_RELAX_BITS (512*8)
+%define ASM_RELAX_HEAD_BYTES 512
+%define ASM_RELAX_TAIL_BYTES 80
+%define ASM_RELAX_BITS ((ASM_RELAX_HEAD_BYTES+ASM_RELAX_TAIL_BYTES)*8)
+
+; BX is the bitmap byte index. This part fits in the main assembler overlay.
+asm_relax_map:
+    cmp bh, ASM_RELAX_HEAD_BYTES/256
+    jae .tail
+    add bx, U(asm_program_output)
+    ret
+.tail:
+    add bx, U(asm_repeat_frames_end)-ASM_RELAX_HEAD_BYTES
+    ret
 %endif
 
 ; The raw spool symbol table starts after the first output sector. Move

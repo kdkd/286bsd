@@ -741,20 +741,12 @@ cmd_fault:
 
 cmd_exit:
 %ifdef CF_COMMAND_OVERLAYS
-    cmp byte [U(script_active)], 1
-    jne cmd_exit_session
-script_return:
+    test byte [U(script_active)], 1
+    jz cmd_exit_session
+    jmp script_exit_status
 %else
     cmp byte [U(script_active)], 0
     je cmd_exit_session
-%endif
-%ifdef CF_COMMAND_OVERLAYS
-    cmp byte [si], 0
-    jne script_exit_status
-    mov byte [U(script_stop)], 1
-    mov ax, [U(last_status)]
-    ret
-%else
     mov byte [U(script_stop)], 1
     jmp ok
 %endif

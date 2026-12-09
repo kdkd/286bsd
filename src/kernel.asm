@@ -1024,6 +1024,7 @@ exception:
 %ifdef CF_COMMAND_OVERLAYS
     call spool_pipe_drop_input
     call spool_stage_release
+    call script_frames_release
 %endif
     mov word [capture_on+bx], 0
 .capture_ready:
@@ -1427,6 +1428,7 @@ sysvec:
     dw proc_execv, proc_execv
     dw proc_clock
     dw proc_atinfo
+    dw proc_script_frame
 %endif
 %if ($-sysvec)/2 != SYS_LAST_CALL+1
     %error Syscall table and dispatch limit do not agree

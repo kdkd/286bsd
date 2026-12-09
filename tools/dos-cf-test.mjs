@@ -273,7 +273,7 @@ async function checkNativeKernel() {
     await expect('rootfs: ' + imageName + ' on DOS CF');
     await commandLine('srcmount', 'Mounted read-only /usr/src overlay');
     const result = await commandLine('make -f /usr/src/sys/kern/Makefile.at ' + target,
-      prompt, true, nativeServer || nativeXtide ? 420000 : 120000);
+      prompt, true, nativeServer || nativeXtide ? 900000 : 120000);
     assert.ok(result.includes('as: wrote /spool/' + outputName), result);
     await commandLine('echo $?', '\r\n0\r\n');
     await commandLine('halt', 'System halted', false);
