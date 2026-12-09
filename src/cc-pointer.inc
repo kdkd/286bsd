@@ -22,6 +22,11 @@ cc_char_type:
     call cc_type_qualifiers
     mov bx, U(token_char)
     call cc_token
+    jnc .done
+    ; FILE has no exposed members. A FILE pointer uses the scalar pointer ABI.
+    mov bx, U(token_FILE)
+    call cc_token
+.done:
     jmp cc_type_end
 
 cc_declare_char:

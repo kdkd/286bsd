@@ -1,6 +1,10 @@
 #ifndef _STDIO_H_
 #define _STDIO_H_
+#include <sys/types.h>
 #define EOF (-1)
+#ifndef NULL
+#define NULL 0
+#endif
 #define SEEK_SET 0
 #define SEEK_CUR 1
 #define SEEK_END 2
@@ -8,10 +12,17 @@ typedef struct _file FILE;
 extern FILE *stdin;
 extern FILE *stdout;
 extern FILE *stderr;
+FILE *fopen(const char *, const char *);
+int fclose(FILE *);
 int puts(const char *);
 int fputs(const char *, FILE *);
+int fputc(int, FILE *);
+int putc(int, FILE *);
 int putchar(int);
 int getchar(void);
 int fgetc(FILE *);
 int getc(FILE *);
+char *fgets(char *, int, FILE *);
+size_t fread(void *, size_t, size_t, FILE *);
+size_t fwrite(const void *, size_t, size_t, FILE *);
 #endif

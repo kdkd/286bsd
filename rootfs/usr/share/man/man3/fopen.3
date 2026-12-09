@@ -1,0 +1,37 @@
+FOPEN(3)  286BSD Library Functions
+
+#include <stdio.h>
+
+FILE *fopen(const char *path, const char *mode);
+int fclose(FILE *stream);
+int fgetc(FILE *stream);
+int getc(FILE *stream);
+int fputc(int byte, FILE *stream);
+int putc(int byte, FILE *stream);
+int fputs(const char *text, FILE *stream);
+char *fgets(char *text, int size, FILE *stream);
+size_t fread(void *buf, size_t size, size_t count, FILE *stream);
+size_t fwrite(const void *buf, size_t size, size_t count, FILE *stream);
+
+fopen opens a file and returns a stream, or NULL on failure. Use r
+to read, w to create or truncate, or a to create or append. Add +
+for reading and writing. A b suffix is accepted for binary files.
+
+fgetc and getc return the next unsigned byte, or EOF at end of file
+or on error. fputc and putc write a byte and return its value on
+success. fputs writes a string and returns zero on success. Output
+errors return EOF. fclose closes a stream and returns zero on success.
+
+fgets reads up to size minus one bytes, stopping at a newline or
+end of file. It keeps the newline and terminates the string. It
+returns NULL if no bytes can be read or size is nonpositive.
+With size one, it returns an empty string without reading.
+
+fread and fwrite transfer raw bytes and return the number of whole
+items transferred. They return zero if size times count overflows.
+
+Use stdin, stdout, and stderr for the standard streams. Regular
+file streams are unbuffered and share the worker's descriptor limit.
+Standard output retains the native console's line endings.
+
+Available on split-shell CF builds.

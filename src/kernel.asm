@@ -362,13 +362,8 @@ start:
 %endif
 
     ; Build the 24-bit linear base of this DOS segment.
-    xor dx, dx
     mov ax, cs
-    mov cx, 4
-.base:
-    shl ax, 1
-    rcl dx, 1
-    loop .base
+    call segment_base
     mov [load_base], ax
     mov [load_base+2], dx
 
@@ -475,12 +470,7 @@ start:
 .template_ptr:
 %endif
     mov ax, [template_real]
-    xor dx, dx
-    mov cx, 4
-.template_base:
-    shl ax, 1
-    rcl dx, 1
-    loop .template_base
+    call segment_base
     mov [si+2], ax
     mov [si+4], dl
     add ax, ((TEMPLATE_BYTES+15)/16)*16
@@ -517,12 +507,7 @@ start:
     mov [gdtr+2], ax
     mov [gdtr+4], dx
     mov ax, ss
-    xor dx, dx
-    mov cx, 4
-.interrupt_base:
-    shl ax, 1
-    rcl dx, 1
-    loop .interrupt_base
+    call segment_base
     add ax, STACK_TOP
     adc dx, 0
     mov [idtr+2], ax
@@ -744,14 +729,16 @@ stage_close:
     pop ax
     ret
 
+; Convert a real-mode segment in AX to a linear address in DX:AX.
+segment_base:
+    mov dx, ax
+    shr dx, 12
+    shl ax, 4
+    ret
+
 ; Populate a selector base from a real-mode segment in AX.
 stage_base:
-    xor dx, dx
-    mov cx, 4
-.shift:
-    shl ax, 1
-    rcl dx, 1
-    loop .shift
+    call segment_base
     mov [di+2], ax
     mov [di+4], dl
     ret

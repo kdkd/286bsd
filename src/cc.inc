@@ -11,10 +11,9 @@ cmd_cc:
     mov [U(cc_output)], ax
 %ifdef CF_COMMAND_OVERLAYS
     mov [U(literal_used)], ax
-    mov [U(cc_allocator_calls)], ax
-    mov [U(cc_allocator_calls)+2], ax
-    mov [U(cc_allocator_calls)+4], ax
-    mov [U(cc_allocator_calls)+6], ax
+    mov di, U(cc_link_references)
+    mov cx, WORKER_LIBRARY_CALLS
+    rep stosw
     mov [U(cc_global_count)], al
     mov [U(cc_function_count)], al
     mov [U(cc_enum_end)], ax
@@ -118,7 +117,7 @@ cmd_cc:
     call cc_translation_unit
     jc .syntax
 %ifdef CF_COMMAND_OVERLAYS
-    call cc_link_allocator
+    call cc_link_runtime
     jc .syntax
 %endif
     mov ax, di
@@ -474,7 +473,6 @@ cc_fputs:
     call cc_fputs_expression
     jc cc_call_error
     jmp cc_end_statement
-%endif
 
 cc_fputs_expression:
     call cc_string_start
@@ -484,54 +482,12 @@ cc_fputs_expression:
     jc cc_call_error
     mov bx, U(token_stdout)
     call cc_token
-%ifdef CF_COMMAND_OVERLAYS
-    jc .stderr
-%else
     jc cc_call_error
-%endif
     mov bx, U(token_rparen)
     call cc_token
     jc cc_call_error
     mov ax, WX(lib_fputs)
     jmp cc_call_native
-%ifdef CF_COMMAND_OVERLAYS
-.stderr:
-    mov bx, U(token_stderr)
-    call cc_token
-    jc cc_call_error
-    mov bx, U(token_rparen)
-    call cc_token
-    jc cc_call_error
-    mov bx, U(cc_fputs_stderr)
-    mov cx, cc_fputs_stderr_end-cc_fputs_stderr
-    jmp cc_emit_template
-
-; SI is the native string address. FD writes may accept only its prefix.
-cc_fputs_stderr:
-    mov dx, si
-    xor cx, cx
-.length:
-    lodsb
-    test al, al
-    jz .ready
-    inc cx
-    jmp .length
-.ready:
-    mov bx, 2
-.write:
-    jcxz .done
-    sys SYS_FD_WRITE
-    test ax, ax
-    jle .failed
-    add dx, ax
-    sub cx, ax
-    jmp .write
-.failed:
-    mov ax, -1
-    jmp cc_fputs_stderr_end
-.done:
-    xor ax, ax
-cc_fputs_stderr_end:
 %endif
 
 cc_strcmp:
@@ -888,8 +844,8 @@ cc_call_native:
     stosb
     pop ax
 %ifdef CF_COMMAND_OVERLAYS
-    cmp ax, CC_MALLOC_TARGET
-    jae .allocator
+    cmp ax, CC_FGETS_TARGET
+    jae .linked
 %endif
     add ax, U(executable)-W(worker_text)-2
     sub ax, di
@@ -897,12 +853,12 @@ cc_call_native:
     clc
     ret
 %ifdef CF_COMMAND_OVERLAYS
-.allocator:
-    sub ax, CC_MALLOC_TARGET
+.linked:
+    sub ax, CC_FGETS_TARGET
     shl ax, 1
     mov bx, ax
     mov ax, di
-    xchg ax, [U(cc_allocator_calls)+bx]
+    xchg ax, [U(cc_link_references)+bx]
     stosw
     clc
     ret
@@ -1087,6 +1043,9 @@ cc_integer_type:
     mov bx, U(token_ssize_t)
     call cc_token
     jnc .done
+    mov bx, U(token_size_t)
+    call cc_token
+    jnc .done
     mov bx, U(token_pid_t)
     call cc_token
     jnc .done
@@ -1125,6 +1084,11 @@ cc_integer_type:
 %endif
 
 cc_number:
+%ifdef CF_COMMAND_OVERLAYS
+    mov bx, U(cc_stream_constants)
+    call cc_find_packed_token
+    jnc .done
+%endif
     mov bx, U(cc_predefined_ints)
     call cc_find_packed_token
     jnc .done
@@ -1345,6 +1309,9 @@ cc_predefined_ints:
     cc_table_entry "SHUT_RDWR", SHUT_RDWR
 %endif
     db 0
+%ifdef CF_COMMAND_OVERLAYS
+token_FILE db "FILE",0
+%endif
 cc_headers:
     db "stdio.h>",0,"stdlib.h>",0,"sys/types.h>",0,"string.h>",0
     db "unistd.h>",0,"fcntl.h>",0,"sys/ioctl.h>",0
@@ -1375,6 +1342,7 @@ token_int db "int",0
 token_off_t db "off_t",0
 %ifdef CF_COMMAND_OVERLAYS
 token_ssize_t db "ssize_t",0
+token_size_t db "size_t",0
 token_pid_t db "pid_t",0
 token_short db "short",0
 %endif
@@ -1426,9 +1394,8 @@ token_atoi db "atoi",0
 token_strlen db "strlen",0
 token_strcmp db "strcmp",0
 %endif
+%ifndef CF_COMMAND_OVERLAYS
 token_stdout db "stdout",0
-%ifdef CF_COMMAND_OVERLAYS
-token_stderr db "stderr",0
 %endif
 %include "cc-messages.inc"
 compiled db "cc: a.out: ",0

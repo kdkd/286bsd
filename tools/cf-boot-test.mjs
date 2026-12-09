@@ -138,14 +138,9 @@ async function checkAllocator(serial) {
     await expect(prompt);
     await command('/spool/alloc-smoke', '\r\nexec reset the allocator\r\n');
     await command('echo $?', '\r\n0\r\n');
-    await command('srcmount', 'Mounted read-only /usr/src overlay');
-    await command('as -O -I /usr/src/sys/kern -b -o /spool/libheap.o /usr/src/sys/kern/worker-alloc.asm',
-      'as: wrote /spool/libheap.o');
-    await command('cmp /spool/libheap.o /lib/libheap.o', prompt);
-    await command('echo $?', '\r\n0\r\n');
-    await command('rm /spool/alloc-smoke /spool/alloc-smoke.c /spool/libheap.o', prompt);
+    await command('rm /spool/alloc-smoke /spool/alloc-smoke.c', prompt);
   }, 10000, '4M');
-  console.log('Passed: native malloc reuses and extends free blocks, survives fork and exec, and rebuilds its library object.');
+  console.log('Passed: native malloc reuses and extends free blocks and survives fork and exec.');
 }
 
 async function checkResize(serial) {
@@ -194,6 +189,101 @@ async function checkResize(serial) {
     await command('rm /spool/resize /spool/resize.c', prompt);
   }, 10000, '4M');
   console.log('Passed: calloc clears reused memory and realloc grows, moves, shrinks, and preserves allocations on failure.');
+}
+
+async function checkNativeStreams(serial) {
+  const source = join(scratch, 'streams.c');
+  writeFileSync(source, [
+    '#include <stdio.h>', '#include <stdlib.h>',
+    'static FILE *reader(char *name){return fopen(name,"r");}',
+    'int main(int argc, char **argv){',
+    'FILE *file, *other; char *bytes;',
+    'if(argc>1){file=stdin; if(fgetc(stdin)!=65 || getc(file)!=66) return 1;',
+    'file=stdout; if(fputs("native stdin and stdout",file) || putc(10,file)!=10) return 2;',
+    'if(fclose(file) || putc(65,file)!=EOF || fputs("closed",file)!=EOF) return 12; return 0;}',
+    'if(fopen("/spool/stream-data","w++") || reader("/spool/stream-data")) return 3;',
+    'file=fopen("/spool/stream-data","wb+"); if(!file) return 4;',
+    'if(fputs("A\\n",file) || fputc(255,file)!=255 || fclose(file)) return 5;',
+    'file=fopen("/spool/stream-data","ab"); if(!file) return 6;',
+    'if(putc(90,file)!=90 || fclose(file)) return 7;',
+    'file=fopen("/spool/stream-data","rb+"); other=reader("/spool/stream-data");',
+    'if(!file || !other || getc(file)!=65 || getc(other)!=65) return 8;',
+    'if(getc(file)!=10 || getc(file)!=255 || getc(file)!=90 || getc(file)!=EOF) return 9;',
+    'if(fclose(other) || fclose(file)) return 10;',
+    'bytes=calloc(8,2); if(bytes){if(bytes[15]) return 11; free(bytes);}',
+    'puts("native file streams passed"); return 0;}', '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'streams.c', source]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('man 3 fgetc | head -n 1', '\r\nFOPEN(3)  286BSD Library Functions\r\n');
+    await command('whatis fclose', '\r\nfclose(3) - close a native file stream\r\n');
+    await command('cc -o /spool/streams /spool/streams.c', 'cc: wrote /spool/streams');
+    await command('/spool/streams', '\r\nnative file streams passed\r\n');
+    await command('echo AB | /spool/streams stdio', '\r\nnative stdin and stdout\r\n');
+    await command('echo $?', '\r\n0\r\n');
+    await command('rm /spool/stream-data', prompt);
+  });
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('/spool/streams', '\r\nnative file streams passed\r\n');
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    await command('as -O -I /usr/src/sys/kern -b -o /spool/libheap.o /usr/src/sys/kern/worker-alloc.asm',
+      'as: wrote /spool/libheap.o');
+    await command('as -O -I /usr/src/sys/kern -b -o /spool/libstdio.o /usr/src/sys/kern/worker-stdio.asm',
+      'as: wrote /spool/libstdio.o');
+    await command('cat /spool/libheap.o /spool/libstdio.o > /spool/libworker.o', prompt);
+    await command('cmp /spool/libworker.o /lib/libworker.o', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('rm /spool/stream-data /spool/streams /spool/streams.c', prompt);
+    await command('rm /spool/libheap.o /spool/libstdio.o /spool/libworker.o', prompt);
+  }, 10000, '4M');
+  console.log('Passed: native FILE pointers support two open files, append, binary reads, EOF, and redirected standard streams.');
+}
+
+async function checkNativeBlockIO(serial) {
+  const source = join(scratch, 'blocks.c');
+  const input = join(scratch, 'block-input');
+  writeFileSync(input, Buffer.from(Array.from({ length: 600 }, (_, i) => i & 255)));
+  writeFileSync(source, [
+    '#include <stdio.h>',
+    'int main(int argc, char **argv){',
+    'FILE *file; char data[700]; char *line; size_t items;',
+    'if(argc>1){if(fread(data,1,2,stdin)!=2 || fwrite(data,2,1,stdout)!=1) return 1;',
+    'return fputs("\\n",stdout);}',
+    'file=fopen("/spool/block-text","wb"); if(!file) return 2;',
+    'if(fwrite("abcd\\nend",4,2,file)!=2 || fputc(255,file)!=255) return 3;',
+    'if(fwrite(data,256,256,file) || fwrite(data,0,1,file) || fclose(file)) return 4;',
+    'file=fopen("/spool/block-text","rb"); if(!file) return 5;',
+    'items=fread(data,2,6,file);',
+    'if(items!=4 || data[4]!=10 || (unsigned char)data[8]!=255) return 6;',
+    'if(fread(data,1,6,file) || fclose(file)) return 7;',
+    'file=fopen("/spool/block-text","r"); if(!file) return 8; data[0]=88;',
+    'if(fgets(data,0,file) || data[0]!=88 || !fgets(data,1,file) || data[0]) return 9;',
+    'line=fgets(data,4,file); if(!line || data[0]!=97 || data[2]!=99 || data[3]) return 10;',
+    'if(!fgets(data,5,file) || data[0]!=100 || data[1]!=10 || data[2]) return 11;',
+    'if(!fgets(data,15,file) || data[0]!=101 || (unsigned char)data[3]!=255 || data[4]) return 12;',
+    'if(fgets(data,15,file) || data[0]!=101 || fclose(file)) return 13;',
+    'file=fopen("/spool/block-input","r");',
+    'if(!file || fread(data,300,2,file)!=2 || fclose(file)) return 14;',
+    'file=fopen("/spool/block-copy","w");',
+    'if(!file || fwrite(data,300,2,file)!=2 || fclose(file)) return 15;',
+    'puts("native block and line I/O passed"); return 0;}', '',
+  ].join('\n'));
+  for (const [name, file] of [['blocks.c', source], ['block-input', input]]) {
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, file]);
+  }
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cc -o /spool/blocks /spool/blocks.c', 'cc: wrote /spool/blocks');
+    await command('/spool/blocks', '\r\nnative block and line I/O passed\r\n');
+    await command('cmp /spool/block-copy /spool/block-input', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('echo AB | /spool/blocks stdin', '\r\nAB\r\n');
+    await command('echo $?', '\r\n0\r\n');
+    await command('rm /spool/blocks /spool/blocks.c /spool/block-text /spool/block-input /spool/block-copy', prompt);
+  });
+  console.log('Passed: fgets handles bounded and unfinished lines; fread and fwrite transfer whole items across sectors and pipes.');
 }
 
 async function checkAwkHeap(serial) {
@@ -7769,6 +7859,8 @@ try {
     await checkWorkerHeap(serial);
     await checkAllocator(serial);
     await checkResize(serial);
+    await checkNativeStreams(serial);
+    await checkNativeBlockIO(serial);
     await checkAwkHeap(serial);
     await checkTimePipeline(serial);
     await checkCrossGroupMove(serial);

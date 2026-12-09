@@ -25,6 +25,10 @@ const assets = [
   ['/lib/crt0.o', 'run_image'],
 ];
 const rom = process.argv[3] === '--rom';
+const romHeaders = new Map([
+  ['/usr/include/stdio.h', 'src/stdio-rom.h'],
+  ['/usr/include/stdlib.h', 'src/stdlib-rom.h'],
+]);
 const bufferedRootLimit = 2048;
 const diskBankBytes = 65536;
 const systemPathLimit = 63;
@@ -69,7 +73,7 @@ function readTree(diskPath, guestPath) {
     if (entry.isDirectory()) {
       readTree(diskEntry, guestEntry);
     } else if (entry.isFile() && (!rom || !diskOnly)) {
-      const file = rom && guestEntry === '/usr/include/stdlib.h' ? 'src/stdlib-rom.h' : diskEntry;
+      const file = (rom && romHeaders.get(guestEntry)) || diskEntry;
       const text = readFileSync(file, 'utf8').replace(/\r?\n/g, '\r\n');
       nodes.push({ name: guestEntry, kind: 'FS_TEXT', bytes: Buffer.from(text, 'utf8'), splitOnly });
     }
@@ -77,10 +81,10 @@ function readTree(diskPath, guestPath) {
 }
 
 readTree('rootfs', '/');
-if (!rom) nodes.push({
-  name: '/lib/libheap.o', kind: 'FS_BINARY',
-  bytes: readFileSync('build/libheap.o'), splitOnly: true,
-});
+if (!rom) {
+  const bytes = Buffer.concat(['libheap.o', 'libstdio.o'].map(name => readFileSync('build/' + name)));
+  nodes.push({ name: '/lib/libworker.o', kind: 'FS_BINARY', bytes, splitOnly: true });
+}
 for (const line of readFileSync('src/commands.def', 'utf8').trim().split('\n')) {
   const [directory, name, handler, feature] = line.trim().split(/\s+/);
   const builtin = directory.endsWith(':');

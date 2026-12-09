@@ -75,40 +75,79 @@ encode_native_program:
 cc_output dw 0
 
 %ifdef CF_COMMAND_OVERLAYS
-; Append the library through the last routine called by this program.
-cc_link_allocator:
-    mov bx, WORKER_ALLOC_EXT_BYTES
-    cmp word [U(cc_allocator_calls)+6], 0
+cc_link_runtime:
+    mov si, U(cc_link_references)
+    mov cx, WORKER_LIBRARY_CALLS
+.referenced:
+    cmp word [si], 0
     jne .load
-    mov bx, WORKER_ALLOC_CALLOC_BYTES
-    cmp word [U(cc_allocator_calls)+4], 0
-    jne .load
-    mov bx, WORKER_ALLOC_BYTES
-    mov ax, [U(cc_allocator_calls)]
-    or ax, [U(cc_allocator_calls)+2]
-    jz .done
+    add si, 2
+    loop .referenced
+    clc
+    ret
 .load:
-    push bx
     push di
-    mov si, U(cc_allocator_file)
+    mov si, U(cc_worker_file)
     call open_file
     pop di
-    pop bx
     jc .bad
-    cmp cx, WORKER_ALLOC_EXT_BYTES
+    cmp cx, WORKER_ALLOC_EXT_BYTES+WORKER_STDIO_BYTES
     jne .bad
-    mov ax, U(literal_buffer)
-    sub ax, di
-    cmp ax, bx
+    mov bp, si
+
+    ; Keep the small allocator prefix in programs that only call malloc/free.
+    mov ax, WORKER_ALLOC_EXT_BYTES
+    cmp word [U(cc_allocator_calls)+6], 0
+    jne .heap
+    mov ax, WORKER_ALLOC_CALLOC_BYTES
+    cmp word [U(cc_allocator_calls)+4], 0
+    jne .heap
+    mov ax, [U(cc_allocator_calls)]
+    or ax, [U(cc_allocator_calls)+2]
+    jz .streams
+    mov ax, WORKER_ALLOC_BYTES
+.heap:
+    mov bx, U(cc_allocator_entries)
+    mov cx, WORKER_ALLOC_CALLS
+    call .append
+    jc .return
+
+.streams:
+    mov si, U(cc_stdio_calls)
+    mov cx, WORKER_STDIO_CALLS
+.stream_call:
+    cmp word [si], 0
+    jne .stdio
+    add si, 2
+    loop .stream_call
+    jmp short .done
+.stdio:
+    mov ax, WORKER_STDIO_BYTES
+    cmp si, U(cc_stdio_calls)+6
+    jb .stdio_size
+    mov ax, WORKER_STDIO_FILE_BYTES
+    cmp si, U(cc_stdio_calls)+12
+    jb .stdio_size
+    mov ax, WORKER_STDIO_OUTPUT_BYTES
+.stdio_size:
+    lea si, [bp+WORKER_ALLOC_EXT_BYTES]
+    mov bx, U(cc_stdio_entries)
+    mov cx, WORKER_STDIO_CALLS
+
+; Append AX bytes from SI, then use the CX entry offsets at BX.
+.append:
+    mov dx, U(literal_buffer)
+    sub dx, di
+    cmp dx, ax
     jb .bad
+    push cx
     mov dx, di
-    mov cx, bx
+    mov cx, ax
     rep movsb
-    mov si, U(cc_allocator_entries)
-    mov cx, 4
+    mov si, bx
+    pop cx
 .entry:
-    lodsw
-    mov bx, ax
+    lea bx, [si-WORKER_LIBRARY_CALLS*2]
     lodsw
     add ax, dx
     push dx
@@ -119,27 +158,30 @@ cc_link_allocator:
     loop .entry
 .done:
     clc
+.return:
     ret
 .bad:
     stc
     ret
 .patch:
     test ax, ax
-    jz .return
+    jz .patched
     mov bx, ax
     mov ax, dx
     sub ax, bx
     sub ax, 2
     xchg ax, [bx]
     jmp .patch
-.return:
+.patched:
     ret
 
-cc_allocator_calls dw 0,0,0,0
+cc_link_references:
+cc_stdio_calls times WORKER_STDIO_CALLS dw 0
+cc_allocator_calls times WORKER_ALLOC_CALLS dw 0
+; These offsets follow the same order as the call-site heads above.
+cc_stdio_entries:
+    dw 0, 3, 6, 9, 12, 15, 18, 21
 cc_allocator_entries:
-    dw U(cc_allocator_calls), 0
-    dw U(cc_allocator_calls)+2, WORKER_ALLOC_FREE
-    dw U(cc_allocator_calls)+4, WORKER_ALLOC_CALLOC
-    dw U(cc_allocator_calls)+6, WORKER_ALLOC_REALLOC
-cc_allocator_file db "/lib/libheap.o",0
+    dw 0, WORKER_ALLOC_FREE, WORKER_ALLOC_CALLOC, WORKER_ALLOC_REALLOC
+cc_worker_file db "/lib/libworker.o",0
 %endif

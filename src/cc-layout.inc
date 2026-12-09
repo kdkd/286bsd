@@ -5,6 +5,14 @@
 %endmacro
 
 %ifdef CF_COMMAND_OVERLAYS
+%define CC_FGETS_TARGET 0xfff4
+%define CC_FREAD_TARGET 0xfff5
+%define CC_FWRITE_TARGET 0xfff6
+%define CC_FOPEN_TARGET 0xfff7
+%define CC_FCLOSE_TARGET 0xfff8
+%define CC_FGETC_TARGET 0xfff9
+%define CC_FPUTC_TARGET 0xfffa
+%define CC_FPUTS_TARGET 0xfffb
 %define CC_MALLOC_TARGET 0xfffc
 %define CC_FREE_TARGET 0xfffd
 %define CC_CALLOC_TARGET 0xfffe
@@ -23,9 +31,11 @@
 %define CC_ARGS_NNP 0x0c
 %define CC_ARGS_NPN 0x0a
 %define CC_ARGS_NPP 0x0e
+%define CC_ARGS_PNP 0x0d
 %define CC_ARGS_PNN 0x09
 %define CC_ARGS_PPN 0x0b
 %define CC_ARGS_NPNP 0x1a
+%define CC_ARGS_PNNP 0x19
 %define CC_ARGS_NPNNN 0x22
 %define CC_ARGS_NPNNPN 0x52
 %define CC_ARGS_NPNNPP 0x72

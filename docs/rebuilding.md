@@ -216,16 +216,24 @@ The host packer can produce the same image for comparison or testing.
 node tools/cfspool.mjs pack-net build/286BSD.IMG build/286NET.IMG build/NEWNET.IMG
 ```
 
-## Rebuild the native allocator
+## Rebuild the native worker library
 
-The CF compiler links routines from `/lib/libheap.o` into programs
-that call `malloc`, `free`, `calloc`, or `realloc`. Rebuild the object on
-the disk-loaded workstation and compare it with the installed copy.
+The split-shell CF compiler links `malloc`, `free`, `calloc`, and
+`realloc` from `/lib/libworker.o` when a program uses them.
+On the split-shell CF builds, `<stdio.h>` supports `FILE *`,
+`fopen`, `fclose`, `fgetc`, `getc`, `fputc`, `putc`, and `fputs`.
+Use `fgets` for bounded lines and `fread` and `fwrite` for raw items.
+Use modes `r`, `w`, or `a` with optional `+` and `b`. File streams
+use the worker's existing descriptor limit and write bytes directly.
+Use `stdin`, `stdout`, and `stderr` with shell redirection as usual.
+The compiler links these routines from the same library.
 
 ```sh
 srcmount
 as -O -I /usr/src/sys/kern -b -o /spool/libheap.o /usr/src/sys/kern/worker-alloc.asm
-cmp /spool/libheap.o /lib/libheap.o
+as -O -I /usr/src/sys/kern -b -o /spool/libstdio.o /usr/src/sys/kern/worker-stdio.asm
+cat /spool/libheap.o /spool/libstdio.o > /spool/libworker.o
+cmp /spool/libworker.o /lib/libworker.o
 ```
 
 ## Rebuild the workstation shell

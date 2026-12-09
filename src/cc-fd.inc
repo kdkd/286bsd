@@ -89,20 +89,11 @@ cc_fd_io:
 %endif
 
 %ifdef CF_COMMAND_OVERLAYS
-cc_fgetc_expression:
-    mov bx, U(token_lparen)
-    call cc_token
-    jc cc_call_error
-    mov bx, U(token_stdin)
-    call cc_token
-    jc cc_call_error
-    mov bx, U(token_rparen)
-    call cc_token
-    jc cc_call_error
-    mov ax, W(lib_getchar)
-    jmp cc_call_native
-
-token_stdin db "stdin",0
+cc_stream_constants:
+    cc_table_entry "stdin", 1
+    cc_table_entry "stdout", 2
+    cc_table_entry "stderr", 3
+    db 0
 
 cc_execl_expression:
     call cc_fd_begin_pointer
@@ -893,6 +884,9 @@ cc_pointer_term:
     jnc .string
     pop si
 %ifdef CF_COMMAND_OVERLAYS
+    mov bx, U(cc_stream_constants)
+    call cc_find_packed_token
+    jnc .stream_constant
     push si
     call cc_number
     pop bx
@@ -1029,6 +1023,15 @@ cc_pointer_term:
     mov ax, 0xf631             ; xor si, si
     stosw
     jmp .byte_pointer
+.stream_constant:
+    call cc_room
+    jc .bad
+    push ax
+    mov al, 0xbe               ; mov si, opaque stream handle
+    stosb
+    pop ax
+    stosw
+    jmp .byte_pointer
 %endif
 .bad:
     stc
@@ -1136,11 +1139,16 @@ cc_fd_calls:
     cc_builtin_special "strlen", U(cc_factor.strlen)
     cc_builtin_special "strcmp", U(cc_strcmp)
     cc_builtin_special "puts", U(cc_puts)
-    cc_builtin_special "fputs", U(cc_fputs_expression)
+    cc_builtin_target "fputs", CC_FPUTS_TARGET, CC_ARGS_PP
     cc_builtin_special "putchar", U(cc_putchar_expression)
     cc_builtin_special "sleep", U(cc_sleep_expression)
-    cc_builtin_special "fgetc", U(cc_fgetc_expression)
-    cc_builtin_special "getc", U(cc_fgetc_expression)
+    cc_builtin_target "fgetc", CC_FGETC_TARGET, CC_ARGS_P
+    cc_builtin_target "getc", CC_FGETC_TARGET, CC_ARGS_P
+    cc_builtin_target "fclose", CC_FCLOSE_TARGET, CC_ARGS_P
+    cc_builtin_target "fputc", CC_FPUTC_TARGET, CC_ARGS_NP
+    cc_builtin_target "putc", CC_FPUTC_TARGET, CC_ARGS_NP
+    cc_builtin_target "fread", CC_FREAD_TARGET, CC_ARGS_PNNP
+    cc_builtin_target "fwrite", CC_FWRITE_TARGET, CC_ARGS_PNNP
     cc_builtin_inline "logwrite", cc_logwrite_code, CC_ARGS_P
     cc_builtin_inline "rename", cc_rename_code, CC_ARGS_PP
     cc_builtin_special "execl", U(cc_execl_expression)
@@ -1179,6 +1187,8 @@ cc_fd_calls:
 
 %ifdef CF_COMMAND_OVERLAYS
 cc_pointer_calls:
+    cc_builtin_target "fgets", CC_FGETS_TARGET, CC_ARGS_PNP
+    cc_builtin_target "fopen", CC_FOPEN_TARGET, CC_ARGS_PP
     cc_builtin_target "malloc", CC_MALLOC_TARGET, CC_ARGS_N
     cc_builtin_target "calloc", CC_CALLOC_TARGET, CC_ARGS_NN
     cc_builtin_target "realloc", CC_REALLOC_TARGET, CC_ARGS_PN

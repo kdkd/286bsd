@@ -219,6 +219,9 @@ lib_strlen_end:
 lib_atoi:
     ATOI_BODY
 lib_atoi_end:
+%ifdef CF_COMMAND_OVERLAYS
+    times WORKER_GETCHAR-($-worker_image) db 0x90
+%endif
 lib_getchar:
     GETCHAR_BODY 1
 lib_getchar_end:

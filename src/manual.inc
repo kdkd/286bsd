@@ -72,31 +72,31 @@ cmd_man:
     cmp byte [U(man_explicit)], 0
     je .alias
     cmp byte [U(man_section)], '2'
-    jne .allocator_section
+    jne .library_section
 .alias:
     mov di, U(man_topic_dup2)
     call same
-    jne .allocator_section
+    jne .library_section
     mov si, U(man_topic_dup)
     mov byte [U(man_section)], '2'
     jmp .build_path
-.allocator_section:
+.library_section:
     cmp byte [U(man_explicit)], 0
-    je .allocator_alias
+    je .library_alias
     cmp byte [U(man_section)], '3'
     jne .build_path
-.allocator_alias:
-    mov di, U(man_topic_free)
+.library_alias:
+    mov bx, U(man_lib_aliases)
+.library_next:
+    mov di, [bx]
+    test di, di
+    jz .build_path
     call same
-    je .allocator_page
-    mov di, U(man_topic_calloc)
-    call same
-    je .allocator_page
-    mov di, U(man_topic_realloc)
-    call same
-    jne .build_path
-.allocator_page:
-    mov si, U(man_topic_malloc)
+    je .library_page
+    add bx, 4
+    jmp .library_next
+.library_page:
+    mov si, [bx+2]
     mov byte [U(man_section)], '3'
 .build_path:
 %endif
@@ -233,6 +233,30 @@ man_topic_malloc db "malloc",0
 man_topic_free db "free",0
 man_topic_calloc db "calloc",0
 man_topic_realloc db "realloc",0
+man_topic_fopen db "fopen",0
+man_topic_fclose db "fclose",0
+man_topic_fgetc db "fgetc",0
+man_topic_fgets db "fgets",0
+man_topic_getc db "getc",0
+man_topic_fputc db "fputc",0
+man_topic_putc db "putc",0
+man_topic_fputs db "fputs",0
+man_topic_fread db "fread",0
+man_topic_fwrite db "fwrite",0
+man_lib_aliases:
+    dw U(man_topic_free), U(man_topic_malloc)
+    dw U(man_topic_calloc), U(man_topic_malloc)
+    dw U(man_topic_realloc), U(man_topic_malloc)
+    dw U(man_topic_fclose), U(man_topic_fopen)
+    dw U(man_topic_fgetc), U(man_topic_fopen)
+    dw U(man_topic_fgets), U(man_topic_fopen)
+    dw U(man_topic_getc), U(man_topic_fopen)
+    dw U(man_topic_fputc), U(man_topic_fopen)
+    dw U(man_topic_putc), U(man_topic_fopen)
+    dw U(man_topic_fputs), U(man_topic_fopen)
+    dw U(man_topic_fread), U(man_topic_fopen)
+    dw U(man_topic_fwrite), U(man_topic_fopen)
+    dw 0
 man_no_match db "No matching manual entries",13,10,0
 man_query_usage db "usage: man [-f NAME | -k KEYWORD | [SECTION] PAGE]",13,10
                 db "       apropos KEYWORD | whatis NAME",13,10,0
