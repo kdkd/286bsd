@@ -40,5 +40,13 @@ program, and can check the same COM with the DOSBox-X 286 CPU.
 The on-link network supports ARP, ICMP echo, Telnet, FTP, and TFTP.
 The disk-loaded shell server also supports static HTTP.
 Userland implements BSD commands and a project-specific ABI.
-The IBM AT has booted from a FreeDOS CF card and served HTTP over an
-NE2000. The 3Com card is pending hardware verification.
+
+The IBM AT booted the XTIDE server build from a FreeDOS CF card. BIOS
+COM1 was at `0x2f8` and carried the 9600 baud serial console. `dmesg`
+reported `npx0`, 6016 KiB of extended memory, and the InnoDisk iCF4000
+512 MB card at `0x300` with 1,009,008 LBA28 sectors. The NE2000 at
+`0x320` on IRQ 10 obtained a DHCP lease and has served HTTP. The 3Com
+card is pending hardware verification.
+
+The AT ran `ntpdate -q` against a local NTP test responder and printed
+the expected UTC timestamp while leaving the guest clock unchanged.
