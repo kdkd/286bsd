@@ -17,9 +17,13 @@ asm_label_define:
     mov al, [bx]
     test al, al
     jz .name
+%ifdef CF_COMMAND_OVERLAYS
+    call asm_pp_identifier_char
+%else
     cmp al, '.'
     je .character
     call cc_id_char
+%endif
     jc asm_label_invalid
 .character:
     inc bx

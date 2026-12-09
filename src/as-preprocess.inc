@@ -1510,6 +1510,8 @@ asm_pp_identifier_char:
     je .yes
     cmp al, '$'
     je .yes
+    cmp al, '@'
+    je .yes
     jmp cc_id_char
 .yes:
     clc

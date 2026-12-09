@@ -175,6 +175,8 @@ Labels may share a line with an instruction. Before `db`, `dw`, `dd`,
 belongs to the last nonlocal label, so routines can reuse local names.
 Use `routine.loop` to refer to it from another routine. Qualified symbol
 names fit in 47 characters, including the period.
+Names beginning with `..@` are visible from any scope and leave the
+current local label scope in effect.
 `db` also accepts quoted bytes. Use `SIZE equ $ - LABEL` to get the length
 of data starting at a label. `dd` and `dq` store 32-bit and 64-bit decimal
 or hexadecimal literals in little-endian order. They also accept 16-bit

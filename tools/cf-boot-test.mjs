@@ -4342,6 +4342,8 @@ async function checkRawAssembler(serial) {
     'jmp short forward', 'jmp short backward', 'forward:', 'ret', '',
     'up: jmp near down', 'call near up', 'loope down', 'loopz up',
     'loopne down', 'loopnz up', 'down: ret', '',
+    'special_scope:', 'call ..@shared', 'jmp short .resume',
+    '..@shared: ret', '.resume: ret', '',
   ].join('\n'));
   execFileSync('nasm', ['-f', 'bin', '-o', expected, source]);
   const dataReference = readFileSync(expected);
