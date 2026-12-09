@@ -24,9 +24,9 @@ const closed = once(guest, 'close');
 let serial = '';
 guest.stdout.on('data', bytes => { serial += bytes.toString('latin1'); });
 
-async function expect(mark, prompt = true) {
+async function expect(mark) {
   const deadline = Date.now() + 18000;
-  while (!(serial.includes(mark) && (!prompt || serial.endsWith('at286% ')))) {
+  while (!(serial.includes(mark) && serial.endsWith('at286% '))) {
     assert.ok(Date.now() < deadline && guest.exitCode === null &&
       !(serial.endsWith('at286% ') && /\r\ncc: (?!wrote)/.test(serial)),
       'Missing ' + JSON.stringify(mark) + ': ' + serial.slice(-2400));
@@ -35,10 +35,10 @@ async function expect(mark, prompt = true) {
   return serial;
 }
 
-async function command(line, mark, prompt) {
+async function command(line, mark) {
   serial = '';
   guest.stdin.write(line + '\r');
-  return expect(mark, prompt);
+  return expect(mark);
 }
 
 function request(path, method = 'GET') {
@@ -51,7 +51,13 @@ try {
   await command('srcmount', 'Mounted read-only /usr/src overlay');
   await command('cc -o /root/atinfo /usr/src/ports/extra/atinfo.c', 'cc: wrote /root/atinfo');
   await command('cc -o /spool/httpd /usr/src/ports/extra/httpd.c', 'cc: wrote /spool/httpd');
-  await command('/spool/httpd 8080 /root/atinfo &', 'httpd: listening', false);
+  await command('/spool/httpd 8080 /root/atinfo &', 'started PID');
+  const ready = /\*\.8080[^\r\n]*LISTEN/;
+  for (let attempt = 0; attempt < 20; attempt++) {
+    if (ready.test(await command('netstat', 'at286% '))) break;
+    await pause(50);
+  }
+  assert.match(serial, ready);
   const info = await request('/cgi-bin/status');
   assert.equal(info.status, 200);
   assert.equal(info.headers.get('content-type'), 'text/plain');

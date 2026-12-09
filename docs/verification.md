@@ -56,3 +56,8 @@ On the split-shell builds, `atinfo -g` writes a plain-text CGI document
 with the boot records and live `/spool` usage. The server release checks
 the boot records against `dmesg`. The HTTP test checks GET, HEAD, and
 resource counts before and after a CF write.
+
+The IBM AT compiled `atinfo` on the CF image and served the report over
+NE2000. A LAN client received the report in about 1.6 seconds. HEAD
+returned an empty body, and the reported slot counts matched `df -i` on
+the serial console.

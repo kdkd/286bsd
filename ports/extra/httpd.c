@@ -197,7 +197,6 @@ int main(int argc, char **argv)
         fputs("httpd: cannot listen\n", stderr);
         return 1;
     }
-    puts("httpd: listening");
     for (;;) {
         client = accept(listener, 0, 0);
         if (client < 0) return 1;
