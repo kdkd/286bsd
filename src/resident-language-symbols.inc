@@ -11,6 +11,7 @@ resident_symbol "overlay_export", overlay_export
 resident_symbol "overlay_getopts", overlay_getopts
 resident_symbol "overlay_help", overlay_help
 resident_symbol "overlay_kill", overlay_kill
+resident_symbol "overlay_list_error", overlay_list_error
 resident_symbol "overlay_make_options", overlay_make_options
 resident_symbol "overlay_make_usage", overlay_make_usage
 resident_symbol "overlay_mount_msdos", overlay_mount_msdos

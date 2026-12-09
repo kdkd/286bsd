@@ -969,6 +969,13 @@ async function checkCommandLists(command) {
   const list = await command('echo first ; false && echo skipped || echo second ; true || echo skipped',
     '\r\nfirst\r\nsecond\r\n');
   assert.doesNotMatch(list, /\r\nskipped\r\n/);
+  const adjacent = await command('echo first;false&&echo skipped||echo second;true||echo skipped',
+    '\r\nfirst\r\nsecond\r\n');
+  assert.doesNotMatch(adjacent, /\r\nskipped\r\n/);
+  await command('echo "one;two&&three||four";echo end', '\r\none;two&&three||four\r\nend\r\n');
+  await command('echo one\\;two;echo end', '\r\none;two\r\nend\r\n');
+  await command('echo ${OUTER:-${INNER:-left;right}};echo end', '\r\nleft;right\r\nend\r\n');
+  await command('touch /spool/list-bad&&;echo skipped', 'sh: missing command in a list');
   await command('false ; echo status=$?', '\r\nstatus=1\r\n');
   await command('echo alpha | grep alpha && echo pipe-ok', '\r\nalpha\r\npipe-ok\r\n');
   await command('echo "one ; two && three || four" ;', '\r\none ; two && three || four\r\n');

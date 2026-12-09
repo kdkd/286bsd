@@ -1,4 +1,4 @@
-; A list uses standalone ;, && or || tokens outside quotes. Validate the
+; Lists use ;, && and || outside quotes and parameter expansions. Validate the
 ; whole list before executing a segment that might change files.
 run_command_list:
     push si
@@ -71,7 +71,7 @@ run_command_list:
     ret
 .syntax:
     pop si
-    say command_list_error
+    call command_list_error
     mov ax, 2
     jmp script_check_failure
 
@@ -79,33 +79,50 @@ run_command_list:
 ; DX is the next command and DI is where this segment ends.
 command_list_split:
     call skip_spaces
-    mov cx, si
+    push si
     call command_list_raw
+    pop si
     jnc .end
-    mov si, cx
-.word:
+    push si
+    xor bx, bx
+    xor cx, cx
+    xor dx, dx
+.byte:
+    call shell_arg_byte
+    jc .scan_end
+    jz .delimiter
+    test dx, dx
+    jnz .byte
+    cmp al, '$'
+    je .dollar
+    jcxz .outside
+    cmp al, '}'
+    jne .byte
+    dec cx
+    jmp .byte
+.outside:
+    ; Keep the start of a real whitespace run. Quoted or escaped
+    ; spaces never reach .delimiter.
+    dec si
+    cmp si, bx
+    je .candidate
     mov di, si
-    call skip_spaces
-    cmp byte [si], 0
-    je .end
-    mov bl, [si]
-    xor bh, bh
-    cmp bl, ';'
-    je .semicolon
-    cmp word [si], '&&'
-    je .pair
-    cmp word [si], '||'
-    jne .skip_word
-.pair:
-    cmp byte [si+2], ' '
-    ja .skip_word
-    add si, 2
-    jmp .operator
-.semicolon:
-    cmp byte [si+1], ' '
-    ja .skip_word
+.candidate:
     inc si
-.operator:
+    cmp al, ';'
+    je .found
+    cmp al, '&'
+    je .pair
+    cmp al, '|'
+    jne .byte
+.pair:
+    cmp al, [si]
+    jne .byte
+    inc si
+.found:
+    pop cx
+    xor ah, ah
+    xchg ax, bx
     cmp di, cx
     je .bad
     call skip_spaces
@@ -118,13 +135,21 @@ command_list_split:
 .next:
     mov dx, si
     ret
-.skip_word:
-    xor dx, dx
-.byte:
-    call shell_arg_byte
-    jc .end
-    jnz .byte
-    jmp .word
+.dollar:
+    cmp byte [si], '{'
+    jne .byte
+    inc cx
+    inc si
+    jmp .byte
+.delimiter:
+    cmp byte [si], 0
+    je .scan_end
+    mov di, si
+    call skip_spaces
+    mov bx, si
+    jmp .byte
+.scan_end:
+    pop cx
 .end:
     xor bx, bx
     xor dx, dx
@@ -152,4 +177,3 @@ command_list_raw:
 command_list_usrbin db "/usr/bin/",0
 command_list_write db "write",0
 command_list_append db "append",0
-command_list_error db "sh: missing command in a list",13,10,0

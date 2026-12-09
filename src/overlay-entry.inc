@@ -159,6 +159,7 @@ make_read_options:
     overlay_command .load, 5, overlay_make_options
 overlay_command script_store_args, 5, overlay_script_args
 overlay_command script_parse_operand, 5, overlay_script_operand
+overlay_command command_list_error, 5, overlay_list_error
 overlay_command script_check_shebang, 2, overlay_script_shebang
 overlay_command script_print_usage, 2, overlay_script_usage
 overlay_command script_exit_status, 5, overlay_script_exit

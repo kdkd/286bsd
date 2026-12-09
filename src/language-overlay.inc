@@ -44,3 +44,9 @@ cwd_command_code
 %define cmd_help overlay_help
 help_code
 %undef cmd_help
+
+overlay_list_error:
+    say list_error_text
+    ret
+
+list_error_text db "sh: missing command in a list",13,10,0
