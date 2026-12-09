@@ -326,6 +326,56 @@ async function checkNativeStreamStatus(serial) {
   console.log('Passed: native stream indicators distinguish EOF from errors, survive fork, and reset on clearerr and exec.');
 }
 
+async function checkNativePushback(serial) {
+  const source = join(scratch, 'pushback.c');
+  const input = join(scratch, 'pushback-data');
+  writeFileSync(input, Buffer.from([65, 255]));
+  writeFileSync(source, [
+    '#include <stdio.h>',
+    'int main(int argc, char **argv){',
+    'FILE *input, *other; char data[4];',
+    'if(argc==3){',
+    'puts("native terminal ready");',
+    'if(getchar()!=EOF || !feof(stdin) || ferror(stdin)) return 12;',
+    'if(ungetc(81,stdin)!=81 || feof(stdin) || getchar()!=81) return 13;',
+    'puts("native terminal pushback passed"); return 0;}',
+    'if(argc>1){',
+    'if(getchar()!=65 || ungetc(90,stdin)!=90 || getchar()!=90 || getc(stdin)!=66) return 1;',
+    'while(getchar()!=EOF){}',
+    'if(!feof(stdin) || ferror(stdin) || ungetc(0,stdin) || feof(stdin) || getchar()) return 2;',
+    'if(fclose(stdin) || getchar()!=EOF || !ferror(stdin) || feof(stdin)) return 14;',
+    'puts("native stdin pushback passed"); return 0;}',
+    'input=fopen("/spool/pushback-data","rb"); other=fopen("/spool/pushback-data","rb");',
+    'if(!input || !other || ungetc(255,input)!=255) return 3;',
+    'if(ungetc(EOF,input)!=EOF || ungetc(90,input)!=EOF || ferror(input)) return 4;',
+    'clearerr(input);',
+    'if(fread(data,1,2,input)!=2 || (unsigned char)data[0]!=255 || data[1]!=65) return 5;',
+    'if(getc(other)!=65 || fgetc(input)!=255 || fgetc(input)!=EOF || !feof(input)) return 6;',
+    'if(ungetc(10,input)!=10 || feof(input) || !fgets(data,4,input) || data[0]!=10 || data[1]) return 7;',
+    'if(ungetc(0,input) || getc(input)) return 8;',
+    'if(ungetc(90,input)!=90 || fclose(input) || ungetc(90,input)!=EOF) return 9;',
+    'input=fopen("/spool/pushback-data","r"); if(!input || getc(input)!=65 || fclose(input)) return 10;',
+    'input=fopen("/spool/pushback-data","a");',
+    'if(!input || ungetc(90,input)!=EOF || ferror(input) || fclose(input) || fclose(other)) return 11;',
+    'puts("native file pushback passed"); return 0;}', '',
+  ].join('\n'));
+  for (const [name, file] of [['pushback.c', source], ['pushback-data', input]]) {
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, file]);
+  }
+  await withGuest(serial, async (guest, expect, command) => {
+    await expect(prompt);
+    await command('man 3 ungetc | head -n 1', '\r\nFOPEN(3)  286BSD Library Functions\r\n');
+    await command('cc -o /spool/pushback /spool/pushback.c', 'cc: wrote /spool/pushback');
+    await command('/spool/pushback; echo $?', '\r\nnative file pushback passed\r\n0\r\n');
+    await command('echo AB | /spool/pushback stdin; echo $?', '\r\nnative stdin pushback passed\r\n0\r\n');
+    await command('/spool/pushback stdin terminal; echo $?', '\r\nnative terminal ready\r\n', false);
+    guest.stdin.write('\x04');
+    await expect('\r\nnative terminal pushback passed\r\n0\r\n');
+    await command('rm /spool/pushback-data /spool/pushback.c /spool/pushback', prompt);
+  });
+  console.log('Passed: ungetc preserves one byte per stream and shares pushback with getchar, fgets, and fread.');
+}
+
 async function checkNativeRev(serial) {
   const small = Buffer.from(Array.from({ length: 512 }, (_, i) => i & 1 ? 255 : 0));
   const large = Buffer.from(Array.from({ length: 16384 }, (_, i) => 65 + (i % 21)));
@@ -7941,6 +7991,7 @@ try {
     await checkNativeStreams(serial);
     await checkNativeBlockIO(serial);
     await checkNativeStreamStatus(serial);
+    await checkNativePushback(serial);
     await checkNativeRev(serial);
     await checkAwkHeap(serial);
     await checkTimePipeline(serial);

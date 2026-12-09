@@ -171,7 +171,7 @@ cc_link_runtime:
     ret
 
 cc_link_references:
-cc_stdio_calls times 6 dw 0
+cc_stdio_calls times 7 dw 0
 cc_stdio_file_calls times 3 dw 0
 cc_stdio_output_calls times 2 dw 0
 cc_allocator_calls times WORKER_ALLOC_CALLS dw 0

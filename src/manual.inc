@@ -241,6 +241,7 @@ man_topic_fclose db "fclose",0
 man_topic_fgetc db "fgetc",0
 man_topic_fgets db "fgets",0
 man_topic_getc db "getc",0
+man_topic_ungetc db "ungetc",0
 man_topic_fputc db "fputc",0
 man_topic_putc db "putc",0
 man_topic_fputs db "fputs",0
@@ -257,6 +258,7 @@ man_lib_aliases:
     dw U(man_topic_fgetc), U(man_topic_fopen)
     dw U(man_topic_fgets), U(man_topic_fopen)
     dw U(man_topic_getc), U(man_topic_fopen)
+    dw U(man_topic_ungetc), U(man_topic_fopen)
     dw U(man_topic_fputc), U(man_topic_fopen)
     dw U(man_topic_putc), U(man_topic_fopen)
     dw U(man_topic_fputs), U(man_topic_fopen)

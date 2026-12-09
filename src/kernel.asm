@@ -1524,10 +1524,13 @@ init_msg:
         %endif
     %endif
 %endif
+%ifdef NO_NIC
+disabled_net_msg db "ne0: disabled for this build",13,10,0
+%else
 %defstr ne2k_port_text NE2K_BASE
 net_msg db "ne0: NE2000 at ",ne2k_port_text,", polled ISA Ethernet",13,10,0
 no_net_msg db "ne0: no NE2000 at ",ne2k_port_text,13,10,0
-disabled_net_msg db "ne0: disabled for this build",13,10,0
+%endif
 dos_source_name db "286SRC.NSK",0
 dos_tree_name db "286TREE.NSK",0
 inetd_msg db "inetd: ftp/tcp 21, telnet/tcp 23, tftp/udp 69",13,10,0

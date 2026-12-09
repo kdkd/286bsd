@@ -87,6 +87,7 @@ tftpput(1) - upload a binary file over TFTP
 tput(1) - query terminal size and write terminal control sequences
 tsort(1) - order a graph of dependencies
 unexpand(1) - compress spaces into tabs
+ungetc(3) - return a byte to an input stream
 uudecode(1) - recover a binary file from uuencoded text
 vi(1) - edit a text file with modal commands
 waitpid(2) - collect a native child process

@@ -50,7 +50,7 @@
     %define CF_FILES_OVERLAY 9
     %define CF_CC_LIBRARY_BYTES 1024
     %ifdef CF_AS_STORAGE
-        %define CF_AS_STORAGE_ADDR 60800
+        %define CF_AS_STORAGE_ADDR 60794
         %define CF_AS_STORAGE_BYTES 1300
         %define CF_AS_STORAGE_OVERLAY 10
         %define ASM_RELAX_PLAN 1
@@ -97,14 +97,18 @@
     %define WORKER_ALLOC_CALLOC_BYTES 320
     %define WORKER_ALLOC_EXT_BYTES 608
     %define WORKER_GETCHAR 227
-    ; The environment is followed by one byte per native stream.
+    ; The environment is followed by the native stream indicators and bytes.
     %define WORKER_STDIO_FLAGS (WORKER_EXT+512+FILE_CAPACITY+1+PIPE_CAPACITY+WORKER_ENV_BYTES)
+    %define WORKER_STDIO_PUSHBACK (WORKER_STDIO_FLAGS+VFS_STORAGE_FDS)
+    %define STDIO_EOF 1
+    %define STDIO_ERROR 2
+    %define STDIO_PUSHED 4
     %define WORKER_ALLOC_CALLS 4
-    %define WORKER_STDIO_CALLS 11
+    %define WORKER_STDIO_CALLS 12
     %define WORKER_LIBRARY_CALLS (WORKER_ALLOC_CALLS+WORKER_STDIO_CALLS)
-    %define WORKER_STDIO_OUTPUT_BYTES 160
-    %define WORKER_STDIO_FILE_BYTES 352
-    %define WORKER_STDIO_BYTES 544
+    %define WORKER_STDIO_OUTPUT_BYTES 164
+    %define WORKER_STDIO_FILE_BYTES 392
+    %define WORKER_STDIO_BYTES 648
 %elifdef CF_EXTENDED_IO
     %define WORKER_BYTES 6144
     %define WORKER_EXT 3072

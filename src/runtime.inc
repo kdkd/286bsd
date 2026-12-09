@@ -153,6 +153,7 @@ run_image_end:
 %endmacro
 
 %macro GETCHAR_BODY 0-1
+%%start:
 %ifdef CF_COMMAND_OVERLAYS
     mov ax, WX(lib_getchar_dispatch)
     jmp ax
@@ -167,26 +168,41 @@ lib_getchar_buffer:
     mov si, [W(worker_input_next)]
     cmp si, [W(worker_input_size)]
     jae %%end
-    inc word [W(worker_input_next)]
     xor ax, ax
     mov al, [si+W(worker_input)]
-    cmp al, 13
-    jne %%return
     inc si
+    cmp al, 13
+    jne %%store
     cmp si, [W(worker_input_size)]
-    jae %%return
+    jae %%store
     cmp byte [si+W(worker_input)], 10
-    jne %%return
-    inc word [W(worker_input_next)]
+    jne %%store
+    inc si
     mov al, 10
-%%return:
+%%store:
+    mov [W(worker_input_next)], si
     ret
-%%terminal:
 %ifdef CF_COMMAND_OVERLAYS
+%%end:
+    mov al, STDIO_EOF
 %if %0
-lib_getchar_terminal:
+lib_getchar_status:
 %endif
+    or [WORKER_STDIO_FLAGS], al
+%%no_data:
+    mov ax, -1
+    ret
+%if %0
+lib_getchar_saved:
 %endif
+    test byte [WORKER_STDIO_FLAGS], STDIO_PUSHED
+    jz %%no_data
+    and byte [WORKER_STDIO_FLAGS], ~STDIO_PUSHED & 255
+    xor ax, ax
+    mov al, [WORKER_STDIO_PUSHBACK]
+    ret
+%else
+%%terminal:
     sys SYS_READ
     cmp ax, -1
     jne %%character
@@ -199,6 +215,8 @@ lib_getchar_terminal:
     mov ax, -1
 %%done:
     ret
+%endif
+    times 77-($-%%start) db 0x90
 %endmacro
 
 %macro SLEEP_BODY 0
@@ -516,16 +534,25 @@ lib_file_status_end:
     cmp al, ah
     jne %%different
     test al, al
+%ifdef CF_COMMAND_OVERLAYS
+    loopnz %%next
+%else
     jz %%equal
     loop %%next
+%endif
 %%equal:
     xor ax, ax
     jmp %%return
 %%different:
+%ifdef CF_COMMAND_OVERLAYS
+    sbb ax, ax
+    or al, 1
+%else
     mov dl, ah
     xor dh, dh
     xor ah, ah
     sub ax, dx
+%endif
 %%return:
     pop bp
     ret 6
@@ -536,28 +563,30 @@ lib_strncmp_end:
 %endif
 %ifdef CF_COMMAND_OVERLAYS
 lib_getchar_dispatch:
-    cmp word [W(worker_input_size)], WORKER_INPUT_STREAM
-    je .stream
-    mov ax, W(lib_getchar_buffer)
-    cmp word [W(worker_input_size)], -1
-    jne .dispatch
-    mov ax, W(lib_getchar_terminal)
+    mov dx, W(lib_getchar_saved)
+    test byte [WORKER_STDIO_FLAGS], STDIO_EOF | STDIO_PUSHED
+    jnz .dispatch
+    mov dx, W(lib_getchar_buffer)
+    cmp byte [W(worker_input_size)+1], 0
+    js .stream
 .dispatch:
-    jmp ax
+    jmp dx
 .stream:
     push byte 0
-    mov dx, sp
-    push byte 0
-    push dx
+    push word WORKER_STDIO_PUSHBACK
     push byte 1
     call lib_read
     test ax, ax
-    pop ax
-    jg .done
-    mov ax, -1
-.done:
+    jg .byte
+    mov dx, W(lib_getchar_status)
+    mov al, STDIO_EOF
+    jz .dispatch
+    inc ax                      ; STDIO_ERROR
+    jmp short .dispatch
+.byte:
+    mov al, [WORKER_STDIO_PUSHBACK]
     ret
-    times 2 db 0x90            ; Preserve the following libc entry offsets.
+    times 456-($-worker_extensions) db 0x90  ; Keep the gettimeofday entry.
 
 %macro GETTIMEOFDAY_BODY 0
     push bp

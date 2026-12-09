@@ -5,6 +5,7 @@
 %endmacro
 
 %ifdef CF_COMMAND_OVERLAYS
+%define CC_UNGETC_TARGET 0xfff0
 %define CC_FEOF_TARGET 0xfff1
 %define CC_FERROR_TARGET 0xfff2
 %define CC_CLEARERR_TARGET 0xfff3

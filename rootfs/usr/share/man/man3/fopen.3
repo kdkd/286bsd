@@ -6,6 +6,7 @@ FILE *fopen(const char *path, const char *mode);
 int fclose(FILE *stream);
 int fgetc(FILE *stream);
 int getc(FILE *stream);
+int ungetc(int byte, FILE *stream);
 int fputc(int byte, FILE *stream);
 int putc(int byte, FILE *stream);
 int fputs(const char *text, FILE *stream);
@@ -24,6 +25,11 @@ fgetc and getc return the next unsigned byte, or EOF at end of file
 or on error. fputc and putc write a byte and return its value on
 success. fputs writes a string and returns zero on success. Output
 errors return EOF. fclose closes a stream and returns zero on success.
+
+ungetc saves one byte for the next read from that stream and clears its
+end-of-file indicator. It returns the byte as an unsigned value, or EOF
+if the byte is EOF, the stream cannot be read, or a byte is already saved.
+clearerr leaves the saved byte available.
 
 fgets reads up to size minus one bytes, stopping at a newline or
 end of file. It keeps the newline and terminates the string. It

@@ -5,12 +5,10 @@ cpu 286
 %include "abi.inc"
 %include "user-asm.inc"
 
-%define STDIO_EOF 1
-%define STDIO_ERROR 2
-
 ; cc links the position-independent streams required by each program.
 ; A FILE pointer is an opaque descriptor number plus one. Zero is NULL.
 stdio:
+    jmp near .unget
     jmp near .feof
     jmp near .ferror
     jmp near .clearerr
@@ -121,6 +119,8 @@ stdio:
     jg .return
     jmp .error
 .read:
+    test byte [bx+WORKER_STDIO_FLAGS], STDIO_PUSHED
+    jnz .read_pushed
     test byte [bx+WORKER_STDIO_FLAGS], STDIO_EOF
     jnz .written
 .retry_read:
@@ -138,6 +138,24 @@ stdio:
 .read_error:
     or byte [bx+WORKER_STDIO_FLAGS], STDIO_ERROR
     ret
+.read_pushed:
+    ; The descriptor read checks its destination in the kernel. The saved
+    ; byte stays in user space, so check its destination before copying it.
+    push bx
+    xor bx, bx
+    sys SYS_SBRK
+    pop bx
+    cmp dx, ax
+    jae .read_bad_buffer
+    mov si, dx
+    mov al, [bx+WORKER_STDIO_PUSHBACK]
+    mov [si], al
+    and byte [bx+WORKER_STDIO_FLAGS], ~STDIO_PUSHED & 255
+    mov ax, 1
+    ret
+.read_bad_buffer:
+    mov ax, -1
+    jmp short .read_error
 
 .close:
     pop dx
@@ -307,8 +325,37 @@ stdio:
     and al, cl
     ret
 .reset:
-    mov [bx+WORKER_STDIO_FLAGS], cl
+    and byte [bx+WORKER_STDIO_FLAGS], ~(STDIO_EOF | STDIO_ERROR) & 255
 .status_done:
+    ret
+
+.unget:
+    pop dx
+    pop bx
+    pop ax
+    push dx
+    dec bx
+    cmp bx, VFS_STORAGE_FDS
+    jae .error
+    cmp ax, -1
+    je .error
+    test byte [bx+WORKER_STDIO_FLAGS], STDIO_PUSHED
+    jnz .error
+    ; A zero-length read checks the handle without consuming input.
+    push ax
+    mov dx, sp
+    xor cx, cx
+    sys SYS_FD_READ
+    pop dx
+    test ax, ax
+    js .error
+    xor ax, ax
+    mov al, dl
+    mov [bx+WORKER_STDIO_PUSHBACK], al
+    mov cl, [bx+WORKER_STDIO_FLAGS]
+    and cl, ~STDIO_EOF & 255
+    or cl, STDIO_PUSHED
+    mov [bx+WORKER_STDIO_FLAGS], cl
     ret
 
     times WORKER_STDIO_BYTES-($-stdio) db 0

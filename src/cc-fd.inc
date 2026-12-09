@@ -1144,6 +1144,7 @@ cc_fd_calls:
     cc_builtin_special "sleep", U(cc_sleep_expression)
     cc_builtin_target "fgetc", CC_FGETC_TARGET, CC_ARGS_P
     cc_builtin_target "getc", CC_FGETC_TARGET, CC_ARGS_P
+    cc_builtin_target "ungetc", CC_UNGETC_TARGET, CC_ARGS_NP
     cc_builtin_target "fclose", CC_FCLOSE_TARGET, CC_ARGS_P
     cc_builtin_target "fputc", CC_FPUTC_TARGET, CC_ARGS_NP
     cc_builtin_target "putc", CC_FPUTC_TARGET, CC_ARGS_NP

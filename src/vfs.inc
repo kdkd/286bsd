@@ -771,7 +771,7 @@ proc_fd_close:
     jne vfs_empty
     mov bx, [current]
     mov es, [user_alias+bx]
-    mov word [es:worker_input_size], 0
+    mov word [es:worker_input_size], WORKER_INPUT_STREAM
     jmp vfs_empty
 %else
     call vfs_descriptor

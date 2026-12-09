@@ -22,6 +22,7 @@ int putchar(int);
 int getchar(void);
 int fgetc(FILE *);
 int getc(FILE *);
+int ungetc(int, FILE *);
 char *fgets(char *, int, FILE *);
 size_t fread(void *, size_t, size_t, FILE *);
 size_t fwrite(const void *, size_t, size_t, FILE *);
