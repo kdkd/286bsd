@@ -2,3 +2,5 @@ KERN=/usr/src/sys/kern
 
 native-kernel:
 	as -L -I $(KERN) -b -o /spool/kernel.com $(KERN)/assemble-at.s
+native-kernel-vt:
+	as -L -DCF_VT_SWAP=1 -I $(KERN) -b -o /spool/kernel.com $(KERN)/assemble-at.s

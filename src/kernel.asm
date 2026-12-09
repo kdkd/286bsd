@@ -7,6 +7,7 @@ org 0x100
     %define SHELL_INCLUDE "shell-net.inc"
 %endif
 %include SHELL_INCLUDE
+%undef SHELL_INCLUDE
 %ifdef CF_COMMAND_OVERLAYS
     %define CF_ROOT_EXTRA (cf_root_extra_sectors > 0)
 %else
@@ -172,6 +173,7 @@ entry:
     %define CLOCK_INCLUDE "rootfs/usr/src/sys/i286/clock.s"
 %endif
 %include CLOCK_INCLUDE
+%undef CLOCK_INCLUDE
     times CLOCK_MODULE_BYTES-($-clock_module) db 0x90
 
 start:

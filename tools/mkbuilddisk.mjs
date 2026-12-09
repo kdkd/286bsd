@@ -8,6 +8,7 @@ import {
   wideGroupCount, wideVolumeSectors, maxVolumeSectors, terminalCount, volumeMagic,
   vtSwapGeometryOffset, vtSwapLba, vtSwapMagic,
 } from './cf-layout.mjs';
+import { shellSource } from './mkshell.mjs';
 
 const args = process.argv.slice(2);
 const bootstrapLba = 1024;
@@ -286,6 +287,7 @@ if (companion) {
       extraLimit: sourceExtraLimit,
       embeddedShell: Boolean(root && !shell),
       kernelEnd,
+      atShellSource: shell?.atSource,
       mainLimit: sourceEnd,
       tailLimit: partitionSectors,
     });
@@ -309,7 +311,8 @@ console.log(`Bootstrap source: ${symbols.size} labels, ${metrics.instructions} i
 
 function readShellTemplate(path) {
   const image = readFileSync(path);
-  const { bytes, sectors, overlays, values } = shellBinary(image);
+  const info = shellBinary(image);
+  const { bytes, sectors, overlays, values } = info;
   const template = Buffer.alloc((1 + sectors) * sectorBytes);
   shellMagic.copy(template);
   template.writeUInt16LE(bytes, 16);
@@ -318,12 +321,14 @@ function readShellTemplate(path) {
   for (const [index, overlay] of overlays.entries()) {
     template.writeUInt16LE(overlay.count, 20 + 2 * index);
   }
-  return { template, overlays, sourceBootGap: values.get('source_boot_gap') === 1 };
+  const atSource = values.has('shell_as_storage_overlay_disk') ? Buffer.from(shellSource(image, info)) : null;
+  return { template, overlays, atSource, sourceBootGap: values.get('source_boot_gap') === 1 };
 }
 
 function writeSourceTree(fd, {
   forDos = false, compact = false, afterRoot = rootSourceLba, extraStart = sourceExtraLba,
-  extraLimit = sourceLba, embeddedShell = false, kernelEnd, mainLimit = spoolLba, tailLimit = volumeSectors,
+  extraLimit = sourceLba, embeddedShell = false, kernelEnd, atShellSource,
+  mainLimit = spoolLba, tailLimit = volumeSectors,
 } = {}) {
   const records = [];
   function file(local, guest) {
@@ -381,6 +386,11 @@ function writeSourceTree(fd, {
     file('README.md', '/usr/src/README.md');
     tree('docs', '/usr/src/docs');
     tree('src', '/usr/src/sys/kern');
+    if (atShellSource) {
+      records.push({
+        path: '/usr/src/sys/kern/shell-at-cf-split.inc', kind: 10, content: atShellSource,
+      });
+    }
     if (cfWide) {
       const hostTools = new Set(['console.mjs', 'deep.mjs', 'release.mjs', 'smoke.mjs']);
       tree('tools', '/usr/src/tools', (path) =>

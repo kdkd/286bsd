@@ -300,7 +300,6 @@ try {
     await installWorkstation('cf-lowmem.img');
     await buildBootDemos('cf-lowmem.img');
     copyDosPair('cf-lowmem.img', '286ATVTCF-SPLIT.COM', '286DOS.COM', '286BSD.IMG');
-    cpSync('build/shell-at-cf-split.inc', join(images, 'SHELLAT.INC'));
     buildImage('cf-partition', 'cf-dos-partition.img', { wide: 0 });
     run(make, ['source-file', 'source-file-at', 'source-tree',
       'SOURCE_FILE=' + join(images, '286SRC.NSK'), 'AT_SOURCE_FILE=' + join(images, 'AT286SRC.NSK'),

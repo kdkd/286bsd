@@ -25,7 +25,7 @@ sample_cpu:
 
 %ifdef CF_COMMAND_OVERLAYS
 %define LOAD_SHIFT 11
-%define LOAD_SCALE (1 << LOAD_SHIFT)
+%assign LOAD_SCALE (1 << LOAD_SHIFT)
 
 ; The polling shells stay runnable even while waiting for a key. Count
 ; runnable workers, whose process states distinguish sleep and stop.

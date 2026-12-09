@@ -79,18 +79,18 @@ The host still preprocesses the other canonical NASM sources.
 
 ## Assemble the AT kernel from source
 
-Build the disk-loaded AT workstation with `make dos-cf`. Copy
-`build/286DOS.COM` and `build/286BSD.IMG` to the DOS CF card. Also copy
-`build/shell-at-cf-split.inc` to the card as `SHELLAT.INC`. The release
-archive includes all three files. The include contains shell assets
-and disk layout checksums generated during the host build.
-
-Boot 286BSD and assemble the COM.
+Boot the disk-loaded AT workstation from the release's `cf-boot.img`.
+The CF source volume includes the matching shell assets and layout
+checksums generated during the host build. Assemble the COM in 286BSD.
 
 ```text
 srcmount
 make -f /usr/src/sys/kern/Makefile.at native-kernel
 ```
+
+For the DOS pair `286DOS.COM` and `286BSD.IMG`, or a CF image built
+with `CF_VT_SWAP=1`, use the `native-kernel-vt` target. Both targets
+write the COM to `/spool/kernel.com`.
 
 Export it with `uuencode /spool/kernel.com NATIVE.COM`, decode it on the
 host, and copy `NATIVE.COM` to the CF card beside the matching

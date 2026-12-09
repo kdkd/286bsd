@@ -251,13 +251,11 @@ async function checkNativeKernel() {
     '@echo off', 'CTTY COM1', 'C:\\' + loaderName + ' /B:9600',
   ]);
   run('mcopy', ['-i', fatImage, loader, '::' + loaderName]);
-  const shellInclude = releaseDir ? join(releaseDir, 'SHELLAT.INC') : shell.replace(/\.bin$/, '.inc');
-  run('mcopy', ['-i', fatImage, shellInclude, '::SHELLAT.INC']);
   run('mcopy', ['-i', fatImage, startup, image, '::']);
   await boot(false, async (expect, commandLine) => {
     await expect('rootfs: ' + imageName + ' on DOS CF');
     await commandLine('srcmount', 'Mounted read-only /usr/src overlay');
-    const result = await commandLine('make -f /usr/src/sys/kern/Makefile.at native-kernel',
+    const result = await commandLine('make -f /usr/src/sys/kern/Makefile.at native-kernel-vt',
       prompt, true, 120000);
     assert.ok(result.includes('as: wrote /spool/kernel.com'), result);
     await commandLine('echo $?', '\r\n0\r\n');
