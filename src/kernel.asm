@@ -140,16 +140,22 @@ org 0x100
 %endif
 %ifdef CF_COMMAND_OVERLAYS
     %assign VGA_WORKER_ALLOWED TEXT_STATE_END
-    %assign GRAPHICS_STATE_END (VGA_WORKER_ALLOWED+2*PROC_COUNT)
+    %assign SPOOL_STAGE_RECORD (VGA_WORKER_ALLOWED+2*PROC_COUNT)
+    %assign SPOOL_STAGE_SIZE (SPOOL_STAGE_RECORD+2*TTY_COUNT)
+    %assign SPOOL_STAGE_PARENT (SPOOL_STAGE_SIZE+2*TTY_COUNT)
+    %assign SPOOL_STAGE_PARENT_ID (SPOOL_STAGE_PARENT+2*TTY_COUNT)
+    %assign WORKER_PARENT_OFFSET (SPOOL_STAGE_PARENT_ID+2*TTY_COUNT)
+    %assign WORKER_TERMSIG_OFFSET (WORKER_PARENT_OFFSET+2*PROC_COUNT)
+    %assign STACK_STATE_END (WORKER_TERMSIG_OFFSET+2*PROC_COUNT)
 %else
-    %assign GRAPHICS_STATE_END TEXT_STATE_END
+    %assign STACK_STATE_END TEXT_STATE_END
 %endif
 %ifdef CF_VT_SWAP
     %assign VT_BITMAP_BYTES ((CF_VT_SWAP_SECTORS+7)/8)
-    %assign VT_BITMAPS GRAPHICS_STATE_END
+    %assign VT_BITMAPS STACK_STATE_END
     %assign STACK_CLEAR_END (VT_BITMAPS+(TTY_COUNT-1)*VT_BITMAP_BYTES)
 %else
-    %assign STACK_CLEAR_END GRAPHICS_STATE_END
+    %assign STACK_CLEAR_END STACK_STATE_END
 %endif
 %ifdef CF_COMMAND_OVERLAYS
     %assign CF_FILE_EXTENT_BYTES 6
@@ -890,9 +896,9 @@ init_process:
     mov word [tty_feed_state+bx], 0
     mov word [ss:WORKER_SLEEPING_OFFSET+bx], 0
 %ifdef CF_COMMAND_OVERLAYS
-    mov word [worker_parent+bx], 0
+    mov word [ss:WORKER_PARENT_OFFSET+bx], 0
     mov word [ss:WORKER_WAIT_OFFSET+bx], 0
-    mov word [worker_termsig+bx], 0
+    mov word [ss:WORKER_TERMSIG_OFFSET+bx], 0
     mov byte [ss:VGA_WORKER_ALLOWED+bx], 0
 %endif
     pop es
@@ -1417,6 +1423,7 @@ sysvec:
     dw proc_getenv
     dw proc_execv, proc_execv
     dw proc_clock
+    dw proc_bootlog
 %endif
 %if ($-sysvec)/2 != SYS_LAST_CALL+1
     %error Syscall table and dispatch limit do not agree
@@ -1674,10 +1681,6 @@ saved_sp resw PROC_COUNT
 active resw PROC_COUNT
 worker_kind resw PROC_COUNT
 worker_status resw PROC_COUNT
-%ifdef CF_COMMAND_OVERLAYS
-worker_parent resw PROC_COUNT
-worker_termsig resw PROC_COUNT
-%endif
 tty_feed_state resw PROC_COUNT
 session_user resw TTY_COUNT
 session_login resw TTY_COUNT

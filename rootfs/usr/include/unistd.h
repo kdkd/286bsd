@@ -28,6 +28,9 @@ uid_t getuid(void);
 gid_t getgid(void);
 void sync(void);
 int getopt(int, char * const [], const char *);
+/* Copy a NUL-terminated boot message. Return its length, zero at EOF,
+ * or -1 if the buffer is invalid or too small. */
+int bootlog(unsigned int, char *, size_t);
 extern char *optarg;
 extern int optind, opterr, optopt, optreset;
 #endif

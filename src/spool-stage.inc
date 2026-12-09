@@ -1,7 +1,7 @@
 ; Each shell can fill one unnamed CF extent before publishing its filename.
 spool_stage_open:
     mov bx, [current]
-    cmp word [spool_stage_record+bx], 0
+    cmp word [ss:SPOOL_STAGE_RECORD+bx], 0
     jne syscall.invalid
     call spool_name_size
     jc syscall.invalid
@@ -15,12 +15,12 @@ spool_stage_open:
     call spool_free_slot
     jc syscall.invalid
     mov si, [current]
-    mov [spool_stage_record+si], bx
-    mov word [spool_stage_size+si], 0
+    mov [ss:SPOOL_STAGE_RECORD+si], bx
+    mov word [ss:SPOOL_STAGE_SIZE+si], 0
     mov al, [spool_parent_slot]
-    mov [spool_stage_parent+si], al
+    mov [ss:SPOOL_STAGE_PARENT+si], al
     mov ax, [spool_parent_id]
-    mov [spool_stage_parent_id+si], ax
+    mov [ss:SPOOL_STAGE_PARENT_ID+si], ax
     shr bx, 6
     inc byte [ss:SPOOL_REFS+bx-1]
     jmp vfs_empty
@@ -31,28 +31,28 @@ spool_stage_write:
     ja spool_stage_failed
     call vfs_user_span
     jc spool_stage_failed
-    mov ax, [spool_stage_size+bx]
+    mov ax, [ss:SPOOL_STAGE_SIZE+bx]
     mov dx, SPOOL_MAX
     sub dx, ax
     cmp cx, dx
     ja spool_stage_failed
-    mov bx, [spool_stage_record+bx]
+    mov bx, [ss:SPOOL_STAGE_RECORD+bx]
     test bx, bx
     jz syscall.invalid
     mov si, di
     call spool_write_span
     jc spool_stage_failed
     mov bx, [current]
-    mov [spool_stage_size+bx], ax
+    mov [ss:SPOOL_STAGE_SIZE+bx], ax
     jmp vfs_empty
 
 spool_stage_publish:
     mov bx, [current]
     mov al, [spool_parent_slot]
-    cmp al, [spool_stage_parent+bx]
+    cmp al, [ss:SPOOL_STAGE_PARENT+bx]
     jne spool_stage_failed
     mov ax, [spool_parent_id]
-    cmp ax, [spool_stage_parent_id+bx]
+    cmp ax, [ss:SPOOL_STAGE_PARENT_ID+bx]
     jne spool_stage_failed
     call spool_name_size
     jc spool_stage_failed
@@ -68,10 +68,10 @@ spool_stage_publish:
 .extent:
     mov dx, bx
     mov di, [current]
-    mov bx, [spool_stage_record+di]
+    mov bx, [ss:SPOOL_STAGE_RECORD+di]
     test bx, bx
     jz syscall.invalid
-    mov ax, [spool_stage_size+di]
+    mov ax, [ss:SPOOL_STAGE_SIZE+di]
     call spool_record_address
     jc spool_stage_failed
     mov [es:di+SPOOL_LENGTH], ax
@@ -140,7 +140,7 @@ spool_stage_failed:
 spool_stage_release:
     push di
     xor di, di
-    xchg di, [spool_stage_record+bx]
+    xchg di, [ss:SPOOL_STAGE_RECORD+bx]
     test di, di
     jz .done
     shr di, 6
@@ -148,10 +148,3 @@ spool_stage_release:
 .done:
     pop di
     ret
-
-%macro spool_stage_bss 0
-spool_stage_record resw TTY_COUNT
-spool_stage_size resw TTY_COUNT
-spool_stage_parent resw TTY_COUNT
-spool_stage_parent_id resw TTY_COUNT
-%endmacro

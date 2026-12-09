@@ -50,3 +50,8 @@ card is pending hardware verification.
 
 The AT ran `ntpdate -q` against a local NTP test responder and printed
 the expected UTC timestamp while leaving the guest clock unchanged.
+
+On the split-shell builds, the native `atinfo` program can read the boot
+records without a terminal. `atinfo -g` writes a plain text CGI document
+to stdout. The server release check compares the document body with
+`dmesg`.

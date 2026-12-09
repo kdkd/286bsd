@@ -473,6 +473,7 @@
 %define SYS_EXECV     112
 %define SYS_EXECVP    113
 %define SYS_DATEINFO  114
+%define SYS_BOOTLOG   115
 %define DATE_TEXT_BYTES 20
 %assign DATE_EPOCH DATE_TEXT_BYTES
 %assign DATE_WEEKDAY DATE_EPOCH+4
@@ -527,7 +528,7 @@
 %%done:
 %endmacro
 %ifdef CF_COMMAND_OVERLAYS
-    %assign SYS_LAST_CALL SYS_DATEINFO
+    %assign SYS_LAST_CALL SYS_BOOTLOG
 %elifdef CF_EXTENDED_IO
     %assign SYS_LAST_CALL SYS_RMDIR
 %elifdef CF_ROOT

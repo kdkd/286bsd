@@ -24,14 +24,10 @@ cc_resolve_code:
 
 cc_bind_expression:
     push word U(cc_bind_code)
-    jmp cc_socket_address
+    jmp cc_fd_inline_npn
 cc_connect_expression:
     push word U(cc_connect_code)
-cc_socket_address:
-    call cc_fd_begin_number
-    jc cc_fd_error
-    call cc_fd_next_pointer
-    jc cc_fd_error
+    jmp cc_fd_inline_npn
 cc_socket_number:
     call cc_fd_next_number
     jc cc_fd_error

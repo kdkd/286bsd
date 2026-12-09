@@ -339,7 +339,7 @@ proc_jobctl:
     mov [worker_status+bx], ax
 %ifdef CF_COMMAND_OVERLAYS
     sub ax, 128
-    mov [worker_termsig+bx], ax
+    mov [ss:WORKER_TERMSIG_OFFSET+bx], ax
 %endif
     call vfs_close_worker
     call swap_release
@@ -391,7 +391,7 @@ proc_wait:
     call select_child
     jc .missing
 %ifdef CF_COMMAND_OVERLAYS
-    cmp word [worker_parent+bx], 0
+    cmp word [ss:WORKER_PARENT_OFFSET+bx], 0
     je .owned
     cmp word [bp+F_BX], 0
     jne .missing
@@ -399,7 +399,7 @@ proc_wait:
     mov bx, si
     cmp word [active+bx], 0
     je .missing
-    cmp word [worker_parent+bx], 0
+    cmp word [ss:WORKER_PARENT_OFFSET+bx], 0
     jne .missing
 .owned:
 %endif
@@ -786,6 +786,41 @@ proc_dmesg:
     jmp sys_return
 
 %ifdef CF_COMMAND_OVERLAYS
+; Copy one dmesg record to a native buffer, including its terminating NUL.
+proc_bootlog:
+    mov si, [bp+F_BX]
+    cmp si, BOOT_MESSAGE_COUNT
+    jae vfs_empty
+    shl si, 1
+    cmp si, [boot_count]
+    jae vfs_empty
+    cmp word [bp+F_DX], 0
+    je .short
+    call vfs_user_buffer
+    jc syscall.invalid
+    jcxz .short
+    mov si, [ss:BOOT_MESSAGES_OFFSET+si]
+    push ds
+    test si, si
+    jnz .byte
+    mov si, ATA_LOG_OFFSET
+    push ss
+    pop ds
+.byte:
+    lodsb
+    stosb
+    test al, al
+    jz .done
+    loop .byte
+    pop ds
+.short:
+    jmp syscall.invalid
+.done:
+    pop ds
+    lea ax, [di-1]
+    sub ax, [bp+F_DX]
+    jmp sys_return
+
 ; Zero in the boot message table denotes the ATA string in SS.
 boot_print:
     test si, si
@@ -1889,7 +1924,7 @@ proc_tty_feed:
     mov si, [ss:WORKER_WAIT_OFFSET+bx]
     test si, si
     jz .deliver
-    cmp [worker_parent+si], bx
+    cmp [ss:WORKER_PARENT_OFFSET+si], bx
     jne .deliver
     cmp word [active+si], PROC_DONE
     je .deliver

@@ -9,7 +9,7 @@ proc_fork:
     call swap_claim
     jc syscall.invalid
     mov dx, [current]
-    mov [worker_parent+bx], dx
+    mov [ss:WORKER_PARENT_OFFSET+bx], dx
     mov si, dx
     mov ax, [worker_kind+si]
     mov [worker_kind+bx], ax
@@ -60,7 +60,7 @@ proc_fork:
     call fork_copy_files
     xor ax, ax
     mov [ss:WORKER_WAIT_OFFSET+bx], ax
-    mov [worker_termsig+bx], ax
+    mov [ss:WORKER_TERMSIG_OFFSET+bx], ax
     mov [ss:WORKER_SLEEPING_OFFSET+bx], ax
     mov [ss:VGA_WORKER_ALLOWED+bx], al
     mov [tty_feed_state+bx], ax
@@ -109,7 +109,7 @@ proc_waitpid:
     cmp word [bp+F_CX], 1
     ja syscall.invalid
     call worker_sibling
-    cmp [worker_parent+si], bx
+    cmp [ss:WORKER_PARENT_OFFSET+si], bx
     jne syscall.invalid
     cmp word [active+si], 0
     je syscall.invalid
@@ -128,7 +128,7 @@ proc_waitpid:
     jne .running
     test di, di
     jz .reap
-    mov dx, [worker_termsig+si]
+    mov dx, [ss:WORKER_TERMSIG_OFFSET+si]
     test dx, dx
     jnz .save_status
     mov dx, [worker_status+si]
@@ -138,7 +138,7 @@ proc_waitpid:
     mov [es:di], dx
 .reap:
     mov word [active+si], 0
-    mov word [worker_parent+si], 0
+    mov word [ss:WORKER_PARENT_OFFSET+si], 0
     jmp sys_return
 .running:
     test word [bp+F_CX], 1
@@ -160,9 +160,9 @@ worker_sibling:
 ; On parent exit, the terminal shell can reap any remaining child.
 worker_reparent:
     call worker_sibling
-    cmp [worker_parent+si], bx
+    cmp [ss:WORKER_PARENT_OFFSET+si], bx
     jne .done
-    mov word [worker_parent+si], 0
+    mov word [ss:WORKER_PARENT_OFFSET+si], 0
 .done:
     mov word [ss:WORKER_WAIT_OFFSET+bx], 0
     ret
