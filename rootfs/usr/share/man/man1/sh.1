@@ -35,5 +35,6 @@ continue on their own lines. One loop may use a 63-byte test or a
 64-byte for list. Ctrl-C returns 130.
 
 NAME=$(PIPELINE) or NAME=`PIPELINE` captures one line of output and
-returns the last command's status.
+returns the last command's status. The assignment can be an element
+of a command list.
 Disk-loaded CF supports arithmetic with $((EXPR)).

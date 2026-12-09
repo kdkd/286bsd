@@ -9,6 +9,19 @@ overlay_prepare_substitution:
     cmp byte [si], '='
     jne substitute_syntax
     inc si
+    call overlay_scan_substitution
+    test ax, ax
+    jnz substitute_syntax
+    call skip_spaces
+    cmp byte [si], 0
+    jne substitute_syntax
+    mov byte [di], 0
+    mov si, bp
+    jmp ok
+
+; SI starts after the equals sign. AX is the parse status. On success
+; SI points past the closing quotes, and BP and DI delimit the pipeline.
+overlay_scan_substitution:
     xor dx, dx
     cmp byte [si], '"'
     jne .open
@@ -29,13 +42,13 @@ overlay_prepare_substitution:
 .scan:
     lodsb
     test al, al
-    jz substitute_syntax
+    jz .invalid
     cmp al, bh
     jne .ordinary
     test dl, dl
     jz .closed
     cmp bh, 96
-    je substitute_syntax
+    je .invalid
 .ordinary:
     cmp al, dl
     je .quote_close
@@ -44,11 +57,11 @@ overlay_prepare_substitution:
     cmp al, 92
     je .escaped
     cmp al, 96
-    je substitute_syntax
+    je .invalid
     cmp al, '$'
     jne .unquoted
     cmp byte [si], '('
-    je substitute_syntax
+    je .invalid
 .unquoted:
     test dl, dl
     jnz .scan
@@ -57,23 +70,23 @@ overlay_prepare_substitution:
     cmp al, '"'
     je .quote_open
     cmp al, ')'
-    je substitute_syntax
+    je .invalid
     cmp al, '('
-    je substitute_syntax
+    je .invalid
     cmp al, ';'
-    je substitute_syntax
+    je .invalid
     cmp al, '&'
-    je substitute_syntax
+    je .invalid
     cmp al, '<'
-    je substitute_syntax
+    je .invalid
     cmp al, '>'
-    je substitute_syntax
+    je .invalid
     jmp .scan
 .escaped:
     lodsb
     test al, al
     jnz .scan
-    jmp substitute_syntax
+    jmp .invalid
 .quote_open:
     mov dl, al
     jmp .scan
@@ -83,19 +96,18 @@ overlay_prepare_substitution:
 .closed:
     lea di, [si-1]
     cmp di, bp
-    je substitute_syntax
+    je .invalid
     test dh, dh
     jz .tail
     cmp byte [si], '"'
-    jne substitute_syntax
+    jne .invalid
     inc si
 .tail:
-    call skip_spaces
-    cmp byte [si], 0
-    jne substitute_syntax
-    mov byte [di], 0
-    mov si, bp
-    jmp ok
+    xor ax, ax
+    ret
+.invalid:
+    mov ax, 2
+    ret
 
 overlay_store_substitution:
     mov bx, cx

@@ -140,6 +140,7 @@ overlay_command complete_line, 5, overlay_complete
 overlay_command cmd_mount_msdos, 5, overlay_mount_msdos
 overlay_command shell_prepare, 5, overlay_prepare
 overlay_command shell_prepare_substitution, 5, overlay_prepare_substitution
+overlay_command shell_scan_substitution, 5, overlay_scan_substitution
 overlay_command shell_store_substitution, 5, overlay_store_substitution
 overlay_command shell_echo_words, 5, overlay_echo_words
 overlay_command script_prepare_control, 5, overlay_script_control

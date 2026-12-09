@@ -1024,6 +1024,12 @@ async function checkCommandLists(command) {
   await command('echo "$? [${FALSE_RESULT}]"', '\r\n1 []\r\n');
   await command('REVERSED=$(echo i286 | rev)', prompt);
   await command('echo "$REVERSED"', '\r\n682i\r\n');
+  await command('true&&REVERSED=$(echo alpha | rev)&&echo "$REVERSED"', '\r\nahpla\r\n');
+  await command('false && REVERSED=$(echo skipped) ; echo "$REVERSED"', '\r\nahpla\r\n');
+  await command("sh -ec 'REVERSED=$(echo ignored | false) || echo recovered'", '\r\nrecovered\r\n');
+  await command('touch /spool/bad-list-subst ; REVERSED=$(echo bad ; true)', 'invalid command substitution');
+  await command('test -e /spool/bad-list-subst', prompt);
+  await command('echo $?', '\r\n1\r\n');
   await command('ARCH=$(echo skipped ; echo again)', 'invalid command substitution');
   await command('ARCH=$(cd /tmp)', prompt);
   await command('echo $?', '\r\n2\r\n');
@@ -2571,6 +2577,9 @@ async function checkMd5(serial, fixture) {
     const notes = readFileSync('rootfs' + rootNotes, 'utf8').replace(/\r?\n/g, '\r\n');
     assert.ok(notes.length > 2560);
     const notesDigest = '\r\n' + hash(notes) + '\r\n';
+    const lastLine = notes.trimEnd().split('\r\n').at(-1);
+    await command('LASTLINE=$(cat /root/README | tail -n 1) && echo "$LASTLINE"', '\r\n' + lastLine + '\r\n');
+    await command('unset LASTLINE', prompt);
     await command('head -n 1 ' + rootNotes, '\r\n286BSD console home\r\n');
     const lastLines = notes.trimEnd().split('\r\n').slice(-5).join('\r\n');
     await command('tail -n 5 ' + rootNotes, '\r\n' + lastLines + '\r\n');

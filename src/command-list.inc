@@ -1,11 +1,11 @@
-; Lists use ;, && and || outside quotes and parameter expansions. Validate the
-; whole list before executing a segment that might change files.
+; Lists use ;, && and || outside quotes and expansions. Validate the whole
+; list before executing a segment that might change files.
 run_command_list:
     push si
 .validate:
     call command_list_split
-    cmp bx, -1
-    je .syntax
+    test bx, bx
+    js .invalid_list
     mov si, dx
     test si, si
     jnz .validate
@@ -21,6 +21,7 @@ run_command_list:
     pop ax
     pop si
     test bx, bx
+    js .syntax
     jz .condition
     mov byte [di], 0
 .condition:
@@ -64,13 +65,20 @@ run_command_list:
     jmp .segment
 .done:
     ret
-.syntax:
+.invalid_list:
     pop si
+.syntax:
+    cmp bl, -2
+    jne .missing_command
+    call substitute_syntax
+    jmp script_check_failure
+.missing_command:
     call command_list_error
     mov ax, 2
     jmp script_check_failure
 
-; BX is the operator or zero at the end, and -1 for a missing command.
+; BX is the operator, zero at the end, -1 for a missing command,
+; or -2 for an invalid substitution.
 ; DX is the next command and DI is where this segment ends.
 command_list_split:
     call skip_spaces
@@ -79,6 +87,15 @@ command_list_split:
     pop si
     jnc .end
     push si
+    call probe_substitution
+    jnc .scan_tail
+    push bp
+    mov si, bx
+    call shell_scan_substitution
+    pop bp
+    test ax, ax
+    jnz .bad_substitution
+.scan_tail:
     xor bx, bx
     xor cx, cx
     xor dx, dx
@@ -151,6 +168,10 @@ command_list_split:
     ret
 .bad:
     mov bx, -1
+    ret
+.bad_substitution:
+    pop si
+    mov bx, -2
     ret
 
 ; Carry is clear for the literal-input write and append commands.

@@ -17,6 +17,7 @@ resident_symbol "overlay_make_usage", overlay_make_usage
 resident_symbol "overlay_mount_msdos", overlay_mount_msdos
 resident_symbol "overlay_prepare", overlay_prepare
 resident_symbol "overlay_prepare_substitution", overlay_prepare_substitution
+resident_symbol "overlay_scan_substitution", overlay_scan_substitution
 resident_symbol "overlay_pwd", overlay_pwd
 resident_symbol "overlay_read", overlay_read
 resident_symbol "overlay_return", overlay_return

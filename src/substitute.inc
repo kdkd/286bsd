@@ -1,5 +1,4 @@
-; An assignment can capture a foreground pipeline. Probe before the
-; command list parser so punctuation stays inside the substitution.
+; Carry identifies an assignment substitution. BX points past the equals sign.
 
 probe_substitution:
     push si
@@ -16,15 +15,16 @@ probe_substitution:
     jmp .next
 .assign:
     inc bx
-    cmp byte [bx], '"'
+    mov di, bx
+    cmp byte [di], '"'
     jne .open
-    inc bx
+    inc di
 .open:
-    cmp byte [bx], 96
+    cmp byte [di], 96
     je .found
-    cmp word [bx], '$('
+    cmp word [di], '$('
     jne .absent
-    cmp byte [bx+2], '('
+    cmp byte [di+2], '('
     je .absent
 .found:
     stc
