@@ -156,7 +156,7 @@ proc_exec:
     mov di, [bp+F_BX]
     test byte [es:di+EXEC_LAUNCH_FLAGS], EXEC_LAUNCH_BACKGROUND
     jnz .copy
-    mov byte [vga_worker_allowed+bx], 1
+    mov byte [ss:VGA_WORKER_ALLOWED+bx], 1
 .copy:
 %endif
     mov dx, [user_alias+bx]
@@ -421,7 +421,7 @@ proc_wait:
 %ifdef CF_COMMAND_OVERLAYS
     cmp word [bp+F_BX], 0
     je .capture
-    mov byte [vga_worker_allowed+bx], 1
+    mov byte [ss:VGA_WORKER_ALLOWED+bx], 1
 .capture:
 %endif
     mov di, bx
@@ -594,7 +594,7 @@ proc_command_name:
     add si, WORKER_COMMAND_OFFSET-TTY_COUNT*WORKER_COMMAND_BYTES
     cmp byte [ss:si], 0
     je .unnamed
-    call tty_puts_command
+    call tty_puts_stack
     mov si, kernel_newline
     jmp .name
 .unnamed:
@@ -754,10 +754,18 @@ boot_memory:
 boot_log:
     mov di, [boot_count]
     cmp di, 2*BOOT_MESSAGE_COUNT
-    jae kputs
+    jae .emit
     mov [ss:BOOT_MESSAGES_OFFSET+di], si
     add word [boot_count], 2
+.emit:
+%ifdef CF_COMMAND_OVERLAYS
+    test si, si
+    jnz kputs
+    xor dx, dx
+    jmp ata_put_log
+%else
     jmp kputs
+%endif
 
 proc_dmesg:
     call get_tty
@@ -766,12 +774,26 @@ proc_dmesg:
     cmp di, [boot_count]
     jae .done
     mov si, [ss:BOOT_MESSAGES_OFFSET+di]
+%ifdef CF_COMMAND_OVERLAYS
+    call boot_print
+%else
     call tty_puts
+%endif
     add di, 2
     jmp .next
 .done:
     xor ax, ax
     jmp sys_return
+
+%ifdef CF_COMMAND_OVERLAYS
+; Zero in the boot message table denotes the ATA string in SS.
+boot_print:
+    test si, si
+    jnz tty_puts
+ata_put_log:
+    mov si, ATA_LOG_OFFSET
+    jmp tty_puts_stack
+%endif
 
 proc_ifconfig:
     mov cx, [bp+F_CX]

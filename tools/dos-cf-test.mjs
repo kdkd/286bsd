@@ -18,6 +18,7 @@ assert.ok(freedos, 'Pass the FreeDOS boot floppy image');
 assert.ok(network === '0' || network === '1', 'Network mode must be 0 or 1');
 const net = network === '1';
 const nativeServer = process.env.BSD286_TEST_NATIVE_SERVER === '1';
+const nativeXtide = process.env.BSD286_TEST_NATIVE_XTIDE === '1';
 const ne2kBase = process.env.NE2K_BASE || '0x300';
 const ne2kIrq = process.env.NE2K_IRQ || '9';
 const scratch = mkdtempSync(join(tmpdir(), '286bsd-dos-cf-'));
@@ -36,6 +37,9 @@ const sectors = 128 * 16 * 63;
 const dosOffset = partitionStart * sectorBytes;
 const fatImage = disk + '@@' + dosOffset;
 const prompt = 'at286% ';
+const diskReport = 'wdc0: ATA PIO at 0x1f0, <QEMU HARDDISK>, ' + sectors + ' sectors (LBA28)';
+const fatLongName = 'FreeDOS CF build notes.txt';
+const fatLongText = 'Read through the FAT16 long name';
 let httpPort;
 
 function run(program, args) {
@@ -256,13 +260,20 @@ async function checkNativeKernel() {
   ]);
   run('mcopy', ['-i', fatImage, loader, '::' + loaderName]);
   run('mcopy', ['-i', fatImage, startup, image, '::']);
-  const target = nativeServer ? 'native-kernel-net' : 'native-kernel-vt';
-  const outputName = nativeServer ? '286net.com' : 'kernel.com';
+  let target = 'native-kernel-vt';
+  let outputName = 'kernel.com';
+  if (nativeXtide) {
+    target = 'native-kernel-xtide';
+    outputName = 'xtide.com';
+  } else if (nativeServer) {
+    target = 'native-kernel-net';
+    outputName = '286net.com';
+  }
   await boot(false, async (expect, commandLine) => {
     await expect('rootfs: ' + imageName + ' on DOS CF');
     await commandLine('srcmount', 'Mounted read-only /usr/src overlay');
     const result = await commandLine('make -f /usr/src/sys/kern/Makefile.at ' + target,
-      prompt, true, nativeServer ? 420000 : 120000);
+      prompt, true, nativeServer || nativeXtide ? 420000 : 120000);
     assert.ok(result.includes('as: wrote /spool/' + outputName), result);
     await commandLine('echo $?', '\r\n0\r\n');
     await commandLine('halt', 'System halted', false);
@@ -272,8 +283,14 @@ async function checkNativeKernel() {
   const native = join(scratch, 'NATIVE.COM');
   run('mcopy', ['-i', fatImage, '::' + imageName, rawVolume]);
   run(process.execPath, ['tools/cfspool.mjs', 'get', rawVolume, outputName, native]);
-  const size = readFileSync(native).length;
+  const binary = readFileSync(native);
+  const size = binary.length;
   assert.ok(size > 32767 && size <= 0xff00, 'Invalid DOS COM size: ' + size);
+  if (nativeXtide) {
+    assert.ok(binary.includes('wdc0: XTIDE PIO at 0x300, '), 'XTIDE disk report is missing');
+    console.log('Passed: the guest assembled a ' + size + '-byte XTIDE loader for DOS.');
+    return;
+  }
   textFile('AUTOEXEC.BAT', [
     '@echo off', 'CTTY COM1', 'echo LAUNCHING NATIVE KERNEL', 'C:\\NATIVE.COM /B:9600',
   ]);
@@ -291,6 +308,7 @@ async function checkNativeKernel() {
   await boot(false, async (expect, commandLine) => {
     await expect('LAUNCHING NATIVE KERNEL');
     await expect(mounted);
+    await commandLine('dmesg', diskReport);
     await commandLine('meminfo', 'Process arenas:');
     await commandLine('cc -o /spool/check hello.c', 'cc: wrote /spool/check');
     await commandLine('/spool/check', '\r\nHello from the 80286.\r\n');
@@ -315,6 +333,7 @@ async function checkDosCf() {
     'C:\\' + loaderName + ' /B:12345', 'C:\\' + loaderName + ' /B:9600',
   ]);
   const neighbor = textFile('NEIGHBOR.TXT', ['DOS file outside the BSD image']);
+  const longName = textFile(fatLongName, [fatLongText]);
   const sourcePadding = Array(2200).fill('; source on the DOS FAT16 volume');
   const asmSource = textFile('CFDEMO.S', [
     'bits 16', '%include "CODE.INC"', ...sourcePadding,
@@ -369,7 +388,7 @@ async function checkDosCf() {
       return path;
     });
   run('mcopy', ['-i', fatImage, loader, '::' + loaderName]);
-  run('mcopy', ['-i', fatImage, startup, neighbor, asmSource, asmHeader, seekData, seekSource,
+  run('mcopy', ['-i', fatImage, startup, neighbor, longName, asmSource, asmHeader, seekData, seekSource,
     ...stories, image, '::']);
   const constrained = join(scratch, 'constrained.img');
   if (!net) copyFileSync(disk, constrained);
@@ -380,8 +399,10 @@ async function checkDosCf() {
     await expect('Use /B:RATE');
     await expect('sio0: COM1 at 0x3f8, 9600 baud, 8N1');
     await expect('rootfs: ' + imageName + ' on DOS CF');
+    await commandLine('dmesg', diskReport);
     await commandLine('stty speed', '\r\n9600 baud (COM1, 8N1)\r\n');
     await commandLine('head -n 1 /dos/NEIGHBOR.TXT', '\r\nDOS file outside the BSD image\r\n');
+    await commandLine('head -n 1 "/dos/' + fatLongName + '"', '\r\n' + fatLongText + '\r\n');
     const usage = await commandLine('df -i', '/dos');
     assert.match(usage, /\r\ncfroot +(\d+) +\1 +0 +100% +- +- +- {2}\/\r\n/);
     assert.match(usage, /\r\nmsdosfs +\d+ +\d+ +\d+ +\d+% +- +- +- {2}\/dos\r\n/);

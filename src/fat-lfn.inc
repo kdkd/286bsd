@@ -131,5 +131,10 @@ fat_lfn_offsets db 1,3,5,7,9,14,16,18,20,22,24,28,30
 fat_lfn_left resb 1
 fat_lfn_ready resb 1
 fat_lfn_checksum resb 1
+%ifdef CF_NATIVE_SOCKETS
+; Keep the long entry beyond the two VFS paths while disk I/O uses rx_packet.
+fat_lfn_name equ vfs_rename_path+FILE_NAME
+%else
 fat_lfn_name resb FILE_NAME
+%endif
 %endmacro

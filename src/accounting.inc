@@ -220,7 +220,7 @@ proc_w:
     call tty_puts
     jmp .command_end
 .command:
-    call tty_puts_command
+    call tty_puts_stack
 .command_end:
     pop di
     pop bx
@@ -238,7 +238,7 @@ proc_w:
     call status_uptime
     jmp .done
 
-tty_puts_command:
+tty_puts_stack:
     push ax
 .next:
     ss lodsb

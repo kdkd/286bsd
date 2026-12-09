@@ -16,6 +16,9 @@ cf_root_boot:
     mov al, 0x20
     call ata_raw
     jc .missing
+%ifdef CF_COMMAND_OVERLAYS
+    mov byte [ata_readable], 1
+%endif
     cmp word [swap_sector+510], 0xaa55
     jne .missing
     mov si, swap_sector+446
@@ -136,6 +139,7 @@ cf_root_boot:
     jc .missing
     jmp .verify
 %include "cf-file.inc"
+%include "ata-identify.inc"
 %endif
 
 ; DI selects the partition entry in swap_sector and DX:AX is its last LBA.

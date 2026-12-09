@@ -4,7 +4,6 @@
 %define HTTP_HEADERS 1
 %define HTTP_BODY 2
 %define HTTP_DONE 3
-%define HTTP_LINE_SIZE 96
 
 http_connected:
     mov ax, [ticks]
@@ -66,7 +65,7 @@ http_poll:
     mov bx, [http_used]
     cmp bx, HTTP_LINE_SIZE
     jae http_bad_request
-    mov [http_line+bx], al
+    mov [ss:HTTP_LINE_OFFSET+bx], al
 .count:
     inc word [http_used]
 .again:
@@ -88,7 +87,7 @@ http_poll:
     xchg bx, [http_used]
     cmp byte [http_stage], HTTP_REQUEST
     jne .header
-    mov byte [http_line+bx], 0
+    mov byte [ss:HTTP_LINE_OFFSET+bx], 0
     mov byte [http_stage], HTTP_HEADERS
     jmp .again
 .header:
@@ -123,7 +122,17 @@ http_input_byte:
     ret
 
 http_request:
-    mov si, http_line
+    ; The stored line spans receive polls. Parse a copy in the transmit
+    ; buffer, which the directory lookup leaves alone until the reply.
+    push es
+    push ds
+    pop es
+    mov si, HTTP_LINE_OFFSET
+    mov di, http_request_line
+    mov cx, HTTP_LINE_BYTES
+    ss rep movsb
+    pop es
+    mov si, http_request_line
     cmp word [si], 'GE'
     jne .head
     cmp word [si+2], 'T '
@@ -325,6 +334,15 @@ http_png db "image/png",0
 http_binary db "application/octet-stream",0
 
 %macro http_bss 0
+%ifdef CF_NATIVE_SOCKETS
+; Leave the VFS and FAT names at the beginning of the transmit buffer.
+http_request_line equ tx_packet+3*FILE_NAME
+%if 3*FILE_NAME+HTTP_LINE_BYTES > TX_FRAME_BYTES
+    %error Request line and filesystem names exceed transmit scratch
+%endif
+%else
+http_request_line equ tx_packet
+%endif
 http_stage resb 1
 http_cr resb 1
 http_fin resb 1
@@ -335,5 +353,4 @@ http_started resw 1
 http_record resw 1
 http_length resw 1
 http_offset resw 1
-http_line resb HTTP_LINE_SIZE+9
 %endmacro

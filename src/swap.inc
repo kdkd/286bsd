@@ -17,9 +17,11 @@
     %ifdef CF_XTIDE
         ; XTIDE compatibility mode. The high data latch is at ATA_DATA+8.
         %define ATA_DATA 0x300
+        %define ATA_DATA_TEXT "0x300"
         %define ATA_ALT 0x30e
     %else
         %define ATA_DATA 0x1f0
+        %define ATA_DATA_TEXT "0x1f0"
         %define ATA_ALT 0x3f6
     %endif
 %else
@@ -166,7 +168,7 @@ swap_out:
     call swap_text_check
 %endif
     pop es
-    mov [swap_masks+bx-2*TTY_COUNT], dx
+    mov [ss:SWAP_MASKS+bx-2*TTY_COUNT], dx
     mov cx, dx
     call swap_lba
     push ds
@@ -209,7 +211,7 @@ swap_in:
     jc .no_text
 .saved:
 %endif
-    mov cx, [swap_masks+bx-2*TTY_COUNT]
+    mov cx, [ss:SWAP_MASKS+bx-2*TTY_COUNT]
     call swap_lba
     mov al, 0x20
     call swap_transfer
@@ -482,14 +484,7 @@ ata_primary_command:
 %else
     mov al, 0xe0
 %endif
-    mov dx, ATA_DATA+6
-    out dx, al
-    mov dx, ATA_ALT
-    in al, dx
-    in al, dx
-    in al, dx
-    in al, dx
-    call ata_wait_idle
+    call ata_select
     jc .discard
 %ifdef CF_ROOT
     pop cx
@@ -513,6 +508,7 @@ ata_primary_command:
     inc dx
     inc dx
     pop ax
+.issue:
     mov bh, al
     out dx, al
 .sector:
@@ -614,6 +610,16 @@ ata_primary_command:
 ata_unavailable:
     stc
     ret
+
+ata_select:
+    mov dx, ATA_DATA+6
+    out dx, al
+    mov dx, ATA_ALT
+    in al, dx
+    in al, dx
+    in al, dx
+    in al, dx
+    jmp ata_wait_idle
 
 ata_ready:
     mov ah, 0x21
@@ -846,7 +852,6 @@ swap_writes resw 1
 swap_reads resw 1
 swap_sectors_out resw 1
 swap_sectors_in resw 1
-swap_masks resw PROC_COUNT-TTY_COUNT
 ; IDE scratch and NIC receive run with interrupts masked on the only CPU.
 ; No sector operation is started from the NIC poller.
 swap_sector equ rx_packet

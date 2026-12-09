@@ -260,7 +260,7 @@ vga_mouse_show:
     mov dx, 8
 .height:
     mov [vga_mouse_height], dx
-    mov si, vga_mouse_pixels
+    mov si, VGA_MOUSE_PIXELS_OFFSET
     mov bx, vga_mouse_shape
 .row:
     mov cx, [vga_mouse_width]
@@ -268,7 +268,7 @@ vga_mouse_show:
     inc bx
 .pixel:
     mov al, [es:di]
-    mov [si], al
+    mov [ss:si], al
     inc si
     shl ah, 1
     jnc .transparent
@@ -291,10 +291,10 @@ vga_mouse_hide:
     mov es, ax
     mov di, [vga_mouse_offset]
     mov dx, [vga_mouse_height]
-    mov si, vga_mouse_pixels
+    mov si, VGA_MOUSE_PIXELS_OFFSET
 .row:
     mov cx, [vga_mouse_width]
-    rep movsb
+    ss rep movsb
     add di, VGA_WIDTH
     sub di, [vga_mouse_width]
     dec dx

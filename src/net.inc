@@ -40,6 +40,7 @@
 %define ETH_TYPE 12
 %define IP 14
 %define TCP 34
+%define TX_FRAME_BYTES (TCP+8+4+512+2)
 %define TCP_FIN 1
 %define TCP_SYN 2
 %define TCP_RST 4
@@ -1286,6 +1287,6 @@ rx_packet resb 512
 tx_packet equ rx_packet
 %else
 rx_packet resb RX_FRAME_BYTES+2
-tx_packet resb TCP+8+4+512+2
+tx_packet resb TX_FRAME_BYTES
 %endif
 %endmacro

@@ -84,6 +84,9 @@ includes SHA-256 checksums in `SHA256.TXT`.
 The build uses the XTIDE revision 1 register layout, also called
 Compatibility mode on newer cards, and defaults to an NE2000 at
 `0x320`. Set `XTIDE_NE2K_BASE` to match a different NE2000 address.
+The `wdc0` line in `dmesg` reports the PIO layout and port, and includes
+the primary master's model and LBA28 sector count when the drive
+provides them.
 
 For a fresh image without preinstalled tools, run `make dos-cf-xtide`
 and copy the pair from `build/xtide/`. After boot, run `srcmount` and

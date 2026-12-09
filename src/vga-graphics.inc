@@ -1,23 +1,17 @@
 ; Local-console 320x200 indexed graphics. Save the text pages and font
-; data in unused VGA plane space. The glyph and palette snapshots live
-; after the descriptor tables in the kernel stack segment.
+; data in unused VGA plane space. The glyph and palette snapshots and
+; drawing scratch live after the tables in the kernel stack segment.
 %define VGA_FRAME_BYTES (VGA_WIDTH*VGA_HEIGHT)
 %define VGA_SAVED_PLANE 0x8000
 %define VGA_PLANE_BYTES 0x4000
-%define VGA_SEQ_REGS 5
-%define VGA_CRTC_REGS 25
-%define VGA_GC_REGS 9
-%define VGA_ATTR_REGS 21
-%define VGA_REG_BYTES (1+VGA_SEQ_REGS+VGA_CRTC_REGS+VGA_GC_REGS+VGA_ATTR_REGS)
 %define VGA_ATTR_MODE (1+VGA_SEQ_REGS+VGA_CRTC_REGS+VGA_GC_REGS+16)
-%define VGA_TEXT_COLUMNS (VGA_WIDTH/8)
 
 proc_vga:
     test bx, 2*TTY_COUNT-2
     jnz syscall.invalid
     test bx, bx
     jz .operation
-    cmp byte [vga_worker_allowed+bx], 0
+    cmp byte [ss:VGA_WORKER_ALLOWED+bx], 0
     je syscall.invalid
     cmp word [capture_on], 0
     jne syscall.invalid
@@ -122,7 +116,7 @@ proc_vga:
     jmp vfs_empty
 
 vga_release_worker:
-    mov byte [vga_worker_allowed+bx], 0
+    mov byte [ss:VGA_WORKER_ALLOWED+bx], 0
 vga_drop_owner:
     cmp bl, [vga_owner]
     je vga_restore
@@ -137,12 +131,12 @@ vga_enter_graphics:
     je .bad
     test al, 1                  ; this console uses the color VGA ports
     jz .bad
-    push ds
+    push ss
     pop es
-    mov di, vga_saved_regs
+    mov di, VGA_REG_SNAPSHOT_OFFSET
     stosb
     call vga_read_registers
-    test byte [vga_saved_regs+VGA_ATTR_MODE], 1
+    test byte [ss:VGA_REG_SNAPSHOT_OFFSET+VGA_ATTR_MODE], 1
     jz .text_mode
     call vga_enable_display
     jmp .bad
@@ -194,8 +188,12 @@ vga_restore:
     mov si, VGA_SAVED_PLANE
     xor di, di
     call vga_copy_planes
-    mov si, vga_saved_regs
+    push ds
+    push ss
+    pop ds
+    mov si, VGA_REG_SNAPSHOT_OFFSET
     call vga_write_registers
+    pop ds
     mov dx, 0x3c6
     mov al, [vga_saved_mask]
     out dx, al
@@ -271,7 +269,7 @@ vga_copy_font:
     mov dx, 0x3ce
     mov ax, 0x0204             ; read text font plane 2
     out dx, ax
-    mov bl, [vga_saved_regs+4] ; sequencer character map select
+    mov bl, [ss:VGA_REG_SNAPSHOT_OFFSET+4] ; sequencer character map select
     mov al, bl
     and al, 3
     and bl, 0x10
@@ -280,7 +278,7 @@ vga_copy_font:
     xor bh, bh
     shl bx, 1
     mov si, [vga_font_banks+bx]
-    mov dl, [vga_saved_regs+1+VGA_SEQ_REGS+9]
+    mov dl, [ss:VGA_REG_SNAPSHOT_OFFSET+1+VGA_SEQ_REGS+9]
     and dl, 31
     push ss
     pop es
@@ -336,10 +334,10 @@ vga_draw_text:
     mov si, di
     push ds
     push es
-    push ds
+    push ss
     pop es
     pop ds
-    mov di, vga_text_run
+    mov di, VGA_TEXT_RUN_OFFSET
     push cx
     rep movsb
     pop cx
@@ -348,9 +346,9 @@ vga_draw_text:
     mov es, ax
     mov di, [bp+F_SI]
     mov dx, [bp+F_DI]
-    mov si, vga_text_run
+    mov si, VGA_TEXT_RUN_OFFSET
 .char:
-    lodsb
+    ss lodsb
     and ax, 0x7f
     shl ax, 3
     mov bx, ax
@@ -419,7 +417,7 @@ vga_read_indexed:
     loop .index
     ret
 
-; SI points to a register stream. Leave the display blank until the
+; DS:SI points to a register stream. Leave the display blank until the
 ; palette and frame (or text pages) are ready to present.
 vga_write_registers:
     mov dx, 0x3c2
@@ -515,13 +513,9 @@ vga_graphics resb 1
 vga_owner resb 1
 vga_desk_refresh resb 1
 vga_desk_palette resb 1
-vga_worker_allowed resb 2*PROC_COUNT
 vga_saved_mask resb 1
-vga_saved_regs resb VGA_REG_BYTES
-vga_text_run resb VGA_TEXT_COLUMNS
 vga_mouse_visible resb 1
 vga_mouse_offset resw 1
 vga_mouse_width resw 1
 vga_mouse_height resw 1
-vga_mouse_pixels resb 64
 %endmacro

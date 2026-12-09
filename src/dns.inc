@@ -542,7 +542,8 @@ dns_started resw 1
 dns_retry_at resw 1
 dns_status resb 1
 %ifdef CF_NATIVE_SOCKETS
-dns_native_name resb DNS_NAME_BYTES
+; The resolver copies this syscall's name to SS before it can poll the NIC.
+dns_native_name equ rx_packet
 dns_native_addr resd 1
 dns_answer_bss
 %endif

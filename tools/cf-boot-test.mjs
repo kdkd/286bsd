@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync, writeSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
@@ -7423,6 +7423,8 @@ try {
     await expect('rootfs: CF partition, read-only files loaded on demand');
     await command('man intro', 'INTRO(1)  286BSD General Commands');
     if (shell) {
+      const sectors = statSync(disk).size / sectorBytes;
+      await command('dmesg', 'wdc0: ATA PIO at 0x1f0, <QEMU HARDDISK>, ' + sectors + ' sectors (LBA28)');
       await command('ifconfig lo0', 'lo0: flags=9<UP,LOOPBACK>');
       await command('ping -c 1 localhost', '16 bytes from localhost: icmp_seq=1');
       await command('host', 'usage: host NAME [SERVER]');

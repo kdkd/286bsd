@@ -110,6 +110,8 @@ use `native-kernel-xtide` instead. That target writes
 `/spool/xtide.com` for use with the matching XTIDE server image.
 The native XTIDE COM has been assembled in the guest. Its hardware
 boot is pending.
+Use `make test-native-xtide FREEDOS_IMG=build/freedos-test.img` to repeat
+the native assembly and check the resulting loader.
 
 Run `make test-native-kernel FREEDOS_IMG=build/freedos-test.img` to
 assemble the COM in QEMU, then boot FreeDOS again with the result.

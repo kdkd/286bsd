@@ -62,7 +62,7 @@ proc_fork:
     mov [worker_wait_for+bx], ax
     mov [worker_termsig+bx], ax
     mov [worker_sleeping+bx], ax
-    mov [vga_worker_allowed+bx], al
+    mov [ss:VGA_WORKER_ALLOWED+bx], al
     mov [tty_feed_state+bx], ax
     mov [ss:PROCESS_TICKS_OFFSET+bx], ax
     mov [ss:PROCESS_TICKS_HIGH+bx], ax

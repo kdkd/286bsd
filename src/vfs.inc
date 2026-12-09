@@ -1458,12 +1458,21 @@ vfs_tty db "/dev/tty",0
 vfs_input equ swap_sector
 %ifdef CF_EXTENDED_IO
 ; Keep the folded path across FAT lookup, which reuses the sector buffer.
+%ifdef CF_NATIVE_SOCKETS
+; Filesystem path operations finish before the next packet is sent.
+vfs_path equ tx_packet
+%else
 vfs_path resb FILE_NAME
+%endif
 %else
 vfs_path equ vfs_input+FILE_NAME
 %endif
 %ifdef CF_COMMAND_OVERLAYS
+%ifdef CF_NATIVE_SOCKETS
+vfs_rename_path equ vfs_path+FILE_NAME
+%else
 vfs_rename_path resb FILE_NAME
+%endif
 vfs_rename_record resw 1
 vfs_open_handle resw 1
 vfs_open_number resw 1

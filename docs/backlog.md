@@ -2,9 +2,10 @@
 
 ## Console, server, and workstation polish
 
-1. Expand `dmesg` with serial, IDE or XTIDE, and other hardware detected
-   at boot. Identify hardware for which a driver is still pending. The
-   CF build now reports whether the BIOS found an x87 coprocessor.
+1. Expand `dmesg` with more hardware detected at boot, including
+   hardware for which a driver is still pending. The split-shell CF
+   build reports the serial port, BIOS x87 flag, and primary ATA or
+   XTIDE controller and disk.
 2. Make `w` show when a session is idle at the shell prompt. Show the
    current foreground command while it is running. Implemented in
    the split-shell CF build.

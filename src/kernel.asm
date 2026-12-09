@@ -111,12 +111,14 @@ org 0x100
     %assign RAM_OBJECTS (VFS_STATE_OFFSET+(PROC_COUNT-TTY_COUNT)*VFS_STATE_BYTES)
 %endif
 %assign SWAP_TRANSFER_MASK (RAM_OBJECTS+VFS_OBJECTS*RAM_OBJECT_BYTES)
+%assign SWAP_MASKS (SWAP_TRANSFER_MASK+2)
+%assign SWAP_STATE_END (SWAP_MASKS+2*(PROC_COUNT-TTY_COUNT))
 %ifdef CF_ROOT
-    %assign SPOOL_REFS (SWAP_TRANSFER_MASK+2)
+    %assign SPOOL_REFS SWAP_STATE_END
     %assign FAT_PATH (SPOOL_REFS+SPOOL_WIDE_GROUPS*8-1)
     %assign SPOOL_STATE_END (FAT_PATH+FILE_NAME)
 %else
-    %assign SPOOL_STATE_END (SWAP_TRANSFER_MASK+2)
+    %assign SPOOL_STATE_END SWAP_STATE_END
 %endif
 %ifdef CF_EXTENDED_IO
     %assign TEXT_STATE_BYTES (2*(PROC_COUNT-TTY_COUNT))
@@ -129,12 +131,18 @@ org 0x100
 %else
     %assign TEXT_STATE_END SPOOL_STATE_END
 %endif
+%ifdef CF_COMMAND_OVERLAYS
+    %assign VGA_WORKER_ALLOWED TEXT_STATE_END
+    %assign GRAPHICS_STATE_END (VGA_WORKER_ALLOWED+2*PROC_COUNT)
+%else
+    %assign GRAPHICS_STATE_END TEXT_STATE_END
+%endif
 %ifdef CF_VT_SWAP
     %assign VT_BITMAP_BYTES ((CF_VT_SWAP_SECTORS+7)/8)
-    %assign VT_BITMAPS TEXT_STATE_END
+    %assign VT_BITMAPS GRAPHICS_STATE_END
     %assign STACK_CLEAR_END (VT_BITMAPS+(TTY_COUNT-1)*VT_BITMAP_BYTES)
 %else
-    %assign STACK_CLEAR_END TEXT_STATE_END
+    %assign STACK_CLEAR_END GRAPHICS_STATE_END
 %endif
 %ifdef CF_COMMAND_OVERLAYS
     %assign CF_FILE_EXTENT_BYTES 6
@@ -151,7 +159,26 @@ org 0x100
     %assign VGA_PALETTE_BYTES (256*3)
     %assign VGA_FONT_OFFSET LDT_END
     %assign VGA_DAC_OFFSET (VGA_FONT_OFFSET+VGA_FONT_GLYPHS*8)
-    %assign STACK_REGION (VGA_DAC_OFFSET+VGA_PALETTE_BYTES)
+    %assign VGA_TEXT_COLUMNS (VGA_WIDTH/8)
+    %assign VGA_TEXT_RUN_OFFSET (VGA_DAC_OFFSET+VGA_PALETTE_BYTES)
+    %assign VGA_MOUSE_PIXELS_OFFSET (VGA_TEXT_RUN_OFFSET+VGA_TEXT_COLUMNS)
+    %assign VGA_SEQ_REGS 5
+    %assign VGA_CRTC_REGS 25
+    %assign VGA_GC_REGS 9
+    %assign VGA_ATTR_REGS 21
+    %assign VGA_REG_BYTES (1+VGA_SEQ_REGS+VGA_CRTC_REGS+VGA_GC_REGS+VGA_ATTR_REGS)
+    %assign VGA_REG_SNAPSHOT_OFFSET (VGA_MOUSE_PIXELS_OFFSET+64)
+    %assign ATA_LOG_OFFSET (VGA_REG_SNAPSHOT_OFFSET+VGA_REG_BYTES)
+    %assign ATA_LOG_BYTES 128
+    %assign ATA_LOG_END (ATA_LOG_OFFSET+ATA_LOG_BYTES)
+%ifdef CF_HTTP
+    %assign HTTP_LINE_SIZE 96
+    %assign HTTP_LINE_BYTES (HTTP_LINE_SIZE+9)
+    %assign HTTP_LINE_OFFSET ATA_LOG_END
+    %assign STACK_REGION (HTTP_LINE_OFFSET+HTTP_LINE_BYTES)
+%else
+    %assign STACK_REGION ATA_LOG_END
+%endif
 %else
     %assign STACK_REGION LDT_END
 %endif
@@ -782,6 +809,11 @@ protected:
 .init:
 %ifdef CF_ROOT
     call cf_root_boot
+%ifdef CF_COMMAND_OVERLAYS
+    push si
+    call ata_boot_log
+    pop si
+%endif
     call boot_log
     cmp word [0], 0x20cd
     jne .snapshots
@@ -854,7 +886,7 @@ init_process:
     mov word [worker_parent+bx], 0
     mov word [worker_wait_for+bx], 0
     mov word [worker_termsig+bx], 0
-    mov byte [vga_worker_allowed+bx], 0
+    mov byte [ss:VGA_WORKER_ALLOWED+bx], 0
 %endif
     pop es
     popa
