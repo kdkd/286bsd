@@ -1,5 +1,36 @@
 # 286BSD backlog
 
+## Console, server, and workstation polish
+
+1. Expand `dmesg` with serial, IDE or XTIDE, and other hardware detected
+   at boot. Identify hardware for which a driver is still pending.
+2. Make `w` show when a session is idle at the shell prompt. Show the
+   current foreground command while it is running.
+3. Mirror the system console on VGA and the serial terminal, with input
+   accepted from both the keyboard and the serial port.
+4. Add a CGI-style interface to the HTTP server and an example that
+   reports detected hardware and available and used resources.
+5. Bring `df` headings and columns closer to modern BSD output and show
+   the root filesystem and `/dos` when mounted.
+6. Run `rc.local` at boot and provide a one-shot `ntpdate`-style command
+   that can set the system clock from an NTP pool server.
+7. Clarify the `ne0` settings in `rc.conf`. Explain when DHCP supplies
+   the active address and when the configured static address applies.
+8. Align the columns in `ls -l` so filenames start at a consistent
+   position across the listing.
+9. Make a bare `export` list the exported environment variables.
+10. Make `help` list useful commands as promised by the login message.
+11. Add timed demos of tasks that are trivial on a modern machine.
+    Investigate enough of OpenSSL to run `openssl speed` and an SSH
+    client as a novelty and performance demonstration.
+12. Extend the familiar CLI tools. Investigate nano or Pico, JOE,
+    rsync, and BSD `fetch`, Wget, or curl.
+13. Show a compact Fastfetch-style summary at login, with the host,
+    kernel, CPU, memory, disk, shell, and terminal information available
+    on the 286.
+
+## Ports and build infrastructure
+
 - Prioritize CLI programs that work over Telnet. Try small FreeBSD games
   that can run with plain text input and output, and keep adding familiar
   workstation and server commands.
