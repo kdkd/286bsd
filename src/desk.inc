@@ -379,7 +379,7 @@ desk_edit_poll:
     jz edit_wait
     shr cx, 3
     dec cx
-    cmp cx, DESK_EDIT_ROWS
+    cmp cx, byte DESK_EDIT_ROWS
     jae edit_wait
     shr dx, 3
     add dx, [U(edit_left)]

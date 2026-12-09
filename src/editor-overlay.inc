@@ -1,0 +1,22 @@
+%define cmd_ed overlay_ed
+%define cmd_edit overlay_edit
+%define cmd_vi overlay_vi
+%define cmd_viewbmp overlay_viewbmp
+%define cmd_desk overlay_desk
+%define cmd_browse overlay_browse
+%include "editor.inc"
+%include "screenedit.inc"
+%include "bmp-view.inc"
+%include "browse.inc"
+%include "desk.inc"
+%define cmd_who overlay_who
+%define cmd_last overlay_last
+%include "who.inc"
+%undef cmd_who
+%undef cmd_last
+%undef cmd_ed
+%undef cmd_edit
+%undef cmd_vi
+%undef cmd_viewbmp
+%undef cmd_desk
+%undef cmd_browse

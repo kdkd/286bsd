@@ -154,7 +154,7 @@ ed_prompt:
     ja .action
     xor ax, ax
 .digit:
-    imul ax, ax, 10
+    imul ax, ax, byte 10
     xor dh, dh
     add ax, dx
     cmp ax, [U(edit_limit)]

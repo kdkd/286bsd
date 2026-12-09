@@ -138,10 +138,12 @@ The `native-cc` and `native-cc-library` targets assemble the C compiler
 and its library overlay into `/spool/cc.ovl` and `/spool/cc-lib.ovl`.
 The `native-files` target assembles the file commands, including `cp`,
 `touch`, `wc`, and `ar`, into `/spool/files.ovl`.
+The `native-editor` target assembles the editors and file browser into
+`/spool/editor.ovl`.
 The CF test compares the rebuilt shell and overlays byte for byte,
 installs them on a test disk, and uses them to assemble the worker
-runtime, compile and run `expand`, and copy and timestamp its output
-after reboot.
+runtime, compile and run `expand`, and copy, timestamp, and edit its
+output after reboot.
 
 ## Assemble using the DOS CF card
 

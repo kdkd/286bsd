@@ -5342,6 +5342,7 @@ async function checkNativeShell(serial) {
     ['native-cc', 'cc.ovl', 'shell_cc_overlay'],
     ['native-cc-library', 'cc-lib.ovl', 'shell_cc_library_overlay'],
     ['native-files', 'files.ovl', 'shell_files_overlay'],
+    ['native-editor', 'editor.ovl', 'shell_editor_overlay'],
   ].map(([target, file, name]) => {
     const overlay = info.overlays.find(({ label }) => label === name);
     assert.ok(overlay, name);
@@ -5372,7 +5373,7 @@ async function checkNativeShell(serial) {
     const input = join(scratch, 'native-cc-input');
     writeFileSync(input, 'a\tb\n');
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'native-cc-input', input]);
-    await withGuest(serial, async (_guest, expect, command) => {
+    await withGuest(serial, async (guest, expect, command) => {
       await expect(prompt);
       await command('srcmount', 'Mounted read-only /usr/src overlay');
       await command('make -f /usr/src/sys/kern/Makefile.at native-runtime',
@@ -5387,11 +5388,15 @@ async function checkNativeShell(serial) {
       await command('wc -c /spool/expanded-copy', '\r\n6 /spool/expanded-copy\r\n');
       const output = await command('uuencode /spool/expanded-copy EXPANDED', '\r\nend\r\n');
       assert.deepEqual(decodeUu(output, 'EXPANDED'), Buffer.from('a   b\n'));
+      await command('ed /spool/expanded-copy', '* ', false);
+      guest.stdin.write('$a\rnative editor\r.\rwq\r');
+      await expect(prompt);
+      await command('tail -n 1 /spool/expanded-copy', '\r\nnative editor\r\n');
     });
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: the guest-built shell and overlays match NASM and run native builds and file commands after reboot.');
+  console.log('Passed: the guest-built shell and overlays match NASM and run native builds, file commands, and ed after reboot.');
 }
 
 async function checkAssemblerRuntime(serial) {

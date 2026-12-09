@@ -346,7 +346,7 @@ edit_query:
     jb .read
     cmp al, 126
     ja .read
-    cmp bx, EDIT_FIND_MAX
+    cmp bx, byte EDIT_FIND_MAX
     jae .read
     cmp byte [U(desk_editing)], 0
     jne .append
@@ -444,7 +444,7 @@ edit_line_commit:
     ja .missing
     cmp dx, (ED_BUFFER_CAPACITY+1)/10
     ja .missing
-    imul dx, dx, 10
+    imul dx, dx, byte 10
     xor ah, ah
     add dx, ax
     loop .digit
@@ -809,7 +809,7 @@ edit_viewport:
     xor bx, bx
     cmp byte [U(vi_numbers)], 0
     je .gutter
-    cmp ax, EDIT_NUMBER_COLUMNS
+    cmp ax, byte EDIT_NUMBER_COLUMNS
     jbe .gutter
     mov bx, EDIT_NUMBER_COLUMNS
 .gutter:

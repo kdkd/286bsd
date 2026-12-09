@@ -1,29 +1,32 @@
 KERN=/usr/src/sys/kern
+ASM=as -O -I $(KERN) -b
 
 native-kernel:
 	as -L -I $(KERN) -b -o /spool/kernel.com $(KERN)/assemble-at.s
 native-kernel-vt:
 	as -L -DCF_VT_SWAP=1 -I $(KERN) -b -o /spool/kernel.com $(KERN)/assemble-at.s
 native-kernel-net:
-	as -O -I $(KERN) -b -o /spool/286net.com $(KERN)/assemble-net.s
+	$(ASM) -o /spool/286net.com $(KERN)/assemble-net.s
 native-kernel-xtide:
-	as -O -DCF_XTIDE=1 -DNE2K_BASE=0x320 -I $(KERN) -b -o /spool/xtide.com $(KERN)/assemble-net.s
+	$(ASM) -DCF_XTIDE=1 -DNE2K_BASE=0x320 -o /spool/xtide.com $(KERN)/assemble-net.s
 native-runtime:
-	as -O -I $(KERN) -b -o /spool/runtime.bin $(KERN)/assemble-runtime.s
+	$(ASM) -o /spool/runtime.bin $(KERN)/assemble-runtime.s
 native-pack-runtime: native-runtime
 	cc -o /spool/cfpack /usr/src/ports/extra/cfpack.c
 	/spool/cfpack < /spool/runtime.bin > /spool/runtime.pak
 native-make-overlay:
-	as -O -I $(KERN) -b -o /spool/make.ovl $(KERN)/assemble-make.s
+	$(ASM) -o /spool/make.ovl $(KERN)/assemble-make.s
 native-as-storage:
-	as -O -I $(KERN) -b -o /spool/as-storage.ovl $(KERN)/assemble-as-storage.s
+	$(ASM) -o /spool/as-storage.ovl $(KERN)/assemble-as-storage.s
 native-as:
-	as -O -I $(KERN) -b -o /spool/as.ovl $(KERN)/assemble-as.s
+	$(ASM) -o /spool/as.ovl $(KERN)/assemble-as.s
 native-resident:
-	as -O -I $(KERN) -b -o /spool/shell.bin $(KERN)/assemble-resident.s
+	$(ASM) -o /spool/shell.bin $(KERN)/assemble-resident.s
 native-cc:
-	as -O -I $(KERN) -b -o /spool/cc.ovl $(KERN)/assemble-cc.s
+	$(ASM) -o /spool/cc.ovl $(KERN)/assemble-cc.s
 native-cc-library:
-	as -O -I $(KERN) -b -o /spool/cc-lib.ovl $(KERN)/assemble-cc-library.s
+	$(ASM) -o /spool/cc-lib.ovl $(KERN)/assemble-cc-library.s
 native-files:
-	as -O -I $(KERN) -b -o /spool/files.ovl $(KERN)/assemble-files.s
+	$(ASM) -o /spool/files.ovl $(KERN)/assemble-files.s
+native-editor:
+	$(ASM) -o /spool/editor.ovl $(KERN)/assemble-editor.s
