@@ -1701,9 +1701,15 @@ shell_payload
 
 %ifdef REBUILT_SHELL
 ; The disk packer uses these offsets to read the kernel's actual layout.
+%ifdef REBUILT_NET_STORE
+    db "286BSD-CF-LINK2",0
+    dw shell_image_bytes, shell_image_checksum
+    dw shell_overlay_table-$$, shell_overlay_count+1
+%else
     db "286BSD-CF-LINK1",0
     dw shell_image_bytes, shell_image_checksum
     dw shell_overlay_table-$$, shell_overlay_count
+%endif
     dw swap_signature-$$, swap_signature_end-swap_signature
     dw cf_root_signature-$$, cf_root_signature_end-cf_root_signature
 %endif

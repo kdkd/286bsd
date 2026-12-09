@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import {
-  bootMax, checksumWords, groupSectors, moveChecksumOffset, moveLba, moveMagic, sectorBytes,
+  bootMax, checksumWords, groupSectors, moveChecksumOffset, moveLba, moveMagic, netRuntimeLba, sectorBytes,
   rootLba, shellBinary, shellEnd, shellLba, spoolLba, wideGroupCount,
 } from './cf-layout.mjs';
 import { makeZStory, storyTitle, storyLine, storySignal } from './z-story.mjs';
@@ -736,8 +736,6 @@ async function checkNativeServerShell() {
     'if not errorlevel 1 goto failed', 'if exist BAD.IMG goto failed', 'if exist BAD.COM goto failed',
     'SPOOLGET /N WORK.IMG SERVER.IMG 286NET.IMG NEWNET.COM',
     'if errorlevel 1 goto failed',
-    'SPOOLGET WORK.IMG 286net.rt 286NET.RT',
-    'if errorlevel 1 goto failed',
     'echo SERVER REPACKED', 'goto end', ':failed', 'echo REPACK FAILED', ':end',
   ]);
   run('mcopy', ['-o', '-i', fatImage, tool, work, base, startup, '::']);
@@ -770,6 +768,26 @@ async function checkNativeServerShell() {
     bootDos286(disk, ['rootfs: 286NET.IMG on DOS CF']);
     console.log('Passed: the repacked server booted from FreeDOS with the DOSBox-X 286 CPU selected.');
   }
+
+  const rawDisk = join(scratch, 'server-raw.img');
+  run(process.execPath, ['tools/mkcfboot.mjs', rawDisk, 'build/cf-mbr.bin', expected]);
+  await boot(false, async (expect, command) => {
+    await expect('rootfs: CF partition, read-only files loaded on demand');
+    await command('cc -o /spool/raw-hello hello.c', 'cc: wrote /spool/raw-hello');
+    await command('/spool/raw-hello', '\r\nHello from the 80286.\r\n');
+    await command('halt', 'System halted', false);
+  }, '1M', rawDisk);
+  const damaged = readFileSync(expected);
+  damaged[netRuntimeLba * sectorBytes] ^= 1;
+  const damagedVolume = join(scratch, 'server-damaged-volume.img');
+  const damagedDisk = join(scratch, 'server-damaged.img');
+  writeFileSync(damagedVolume, damaged);
+  run(process.execPath, ['tools/mkcfboot.mjs', damagedDisk, 'build/cf-mbr.bin', damagedVolume]);
+  await boot(false, async (expect) => {
+    await expect('CF server runtime unreadable or damaged', false);
+    await expect('CF shell unavailable.', false);
+  }, '1M', damagedDisk);
+  console.log('Passed: the linked runtime boots from DOS CF and a raw CF partition. Recovery starts after runtime corruption.');
 }
 
 async function checkDosCf() {

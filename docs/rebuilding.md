@@ -199,16 +199,17 @@ build stops before linking the shell. Pass
 
 Reboot to FreeDOS and run `SPOOLGET` with the workstation and server
 images from the same release. The utility copies the rebuilt shell,
-overlays, and kernel to a new server image and preserves both inputs.
+overlays, kernel, and worker runtime to a new server image and preserves
+both inputs.
 
 ```dos
 SPOOLGET /N C:\286BSD.IMG C:\286NET.IMG C:\NEWNET.IMG C:\NEWNET.COM
-SPOOLGET C:\286BSD.IMG 286net.rt C:\286NET.RT
 ```
 
 Save the original `286NET.IMG` under an unused backup name, rename
 `NEWNET.IMG` to `286NET.IMG`, and run `C:\NEWNET.COM /B:9600`. The DOS
-loader uses `286NET.IMG` and `286NET.RT` from the root of the drive.
+loader reads the worker runtime and libc from `286NET.IMG` and checks
+their checksum before starting the shell.
 
 The host packer can produce the same image for comparison or testing.
 

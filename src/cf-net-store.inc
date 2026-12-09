@@ -1,7 +1,44 @@
-; The catalog is unpacked from the COM image. Read the remaining store
-; from a DOS file so the worker and libc data leave room for kernel BSS.
+; The catalog is unpacked from the COM image. Load the remaining store
+; from disk to leave room for the kernel's BSS.
 %define NET_STORE_BYTES (SRC_CACHE_STORE-VFS_WORKER_IMAGE)
 
+%ifdef REBUILT_SHELL
+net_runtime_sectors equ (net_runtime_bytes+511)/512
+%if net_runtime_bytes != NET_STORE_BYTES
+    %error The rebuilt server runtime does not match the store layout
+%endif
+%if CF_NET_RUNTIME_LBA+net_runtime_sectors > CF_SHELL_EXTRA_LBA
+    %error The rebuilt server runtime overlaps other CF extents
+%endif
+
+net_store_load:
+    cmp byte [cf_root_ready], 0
+    je .bad
+    push es
+    push word STORE_SEG
+    pop es
+    mov di, VFS_WORKER_IMAGE
+    mov dx, CF_NET_RUNTIME_LBA
+    mov cx, net_runtime_sectors
+    mov al, 0x20
+    call ata_transfer
+    jc .restore
+    mov si, VFS_WORKER_IMAGE
+    mov cx, net_runtime_sectors*512
+    call disk_checksum_at
+    cmp ax, net_runtime_checksum
+    jne .restore
+    pop es
+    inc byte [net_store_ready]
+    ret
+.restore:
+    pop es
+.bad:
+    mov si, net_store_error
+    jmp boot_log
+
+net_store_error db "CF server runtime unreadable or damaged",13,10,0
+%else
 net_store_load:
     call fat_mount_primary
     jc .bad
@@ -78,3 +115,4 @@ net_file_read:
 
 net_store_path db "/dos/286NET.RT",0
 net_store_error db "286NET.RT missing or unreadable",13,10,0
+%endif

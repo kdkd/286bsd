@@ -1,12 +1,13 @@
 import { closeSync, fsyncSync, openSync, unlinkSync } from 'node:fs';
 import { readBytes, writeBytes } from './cf-image-io.mjs';
 import {
-  bootLba, bootMagic, bootMax, checksumWords, filterLba, rootLba, sectorBytes,
-  shellEnd, shellLayoutMagic, shellLayoutOffset, shellLba, shellMagic, sourceLba,
+  bootLba, bootMagic, bootMax, checksumWords, filterLba, netRuntimeLba, rootLba, sectorBytes,
+  shellEnd, shellExtraLba, shellLayoutMagic, shellLayoutOffset, shellLba, shellMagic, sourceLba,
   terminalCount, volumeMagic, vtSwapGeometryOffset, vtSwapLba, vtSwapMagic,
 } from './cf-layout.mjs';
 
-const linkMagic = Buffer.from('286BSD-CF-LINK1\0');
+const workstationMagic = Buffer.from('286BSD-CF-LINK1\0');
+const serverMagic = Buffer.from('286BSD-CF-LINK2\0');
 const rootMagic = Buffer.from('286BSD-ROOT-v3\0');
 const sourceMagic = Buffer.from('286BSD-SRCFS-v2\0');
 const overlayFiles = [
@@ -20,6 +21,7 @@ function startsWith(bytes, magic, offset = 0) {
 }
 
 function linkedKernelLayout(kernel, server) {
+  const linkMagic = server ? serverMagic : workstationMagic;
   const footer = kernel.length - (linkMagic.length + 16);
   if (footer < 0 || !startsWith(kernel, linkMagic, footer)) {
     throw new Error('Expected a loader built by a native-linked-kernel target');
@@ -36,7 +38,7 @@ function linkedKernelLayout(kernel, server) {
   }
 
   const count = word(6);
-  if (count !== overlayFiles.length - Number(server)) {
+  if (count !== overlayFiles.length) {
     throw new Error(server ? 'Expected a linked server kernel' : 'Expected a linked workstation kernel');
   }
   const layout = field(4, count * 6);
@@ -48,12 +50,21 @@ function linkedKernelLayout(kernel, server) {
     throw new Error('Invalid linked kernel media signatures');
   }
 
-  const overlays = overlayFiles.slice(0, count).map((file, index) => {
+  const overlays = overlayFiles.slice(0, count - Number(server)).map((file, index) => {
     const offset = index * 6;
     return { file, lba: layout.readUInt16LE(offset), count: layout.readUInt16LE(offset + 2),
       checksum: layout.readUInt16LE(offset + 4) };
   });
-  return { shellBytes: word(0), shellChecksum: word(2), swap, root, vt, overlays };
+  let runtime;
+  if (server) {
+    const offset = overlays.length * 6;
+    runtime = {
+      lba: layout.readUInt16LE(offset),
+      length: layout.readUInt16LE(offset + 2),
+      checksum: layout.readUInt16LE(offset + 4),
+    };
+  }
+  return { shellBytes: word(0), shellChecksum: word(2), swap, root, vt, overlays, runtime };
 }
 
 function paddedPayload(bytes, count, checksum, name) {
@@ -160,6 +171,18 @@ export function packRebuild(fd, size, volume, output, readArtifact, server = fal
       throw new Error(`${file} does not match the recorded CF layout`);
     }
     const bytes = paddedPayload(readArtifact(file), count, checksum, file);
+    writes.push({ name: file, start: lba * sectorBytes, bytes });
+  }
+  if (built.runtime) {
+    const { lba, length, checksum } = built.runtime;
+    const count = Math.ceil(length / sectorBytes);
+    if (!length || lba !== netRuntimeLba || lba < lowLimit || lba + count > shellExtraLba) {
+      throw new Error('Invalid linked server runtime extent');
+    }
+    const file = '286net.rt';
+    const runtime = readArtifact(file);
+    if (runtime.length !== length) throw new Error(`${file} does not match the linked kernel size`);
+    const bytes = paddedPayload(runtime, count, checksum, file);
     writes.push({ name: file, start: lba * sectorBytes, bytes });
   }
   writes.sort((a, b) => a.start - b.start);

@@ -45,6 +45,10 @@ pack_image:
     call pack_link_info
     call pack_boot
     call pack_shell
+    cmp byte [pack_net_mode], 0
+    je .sources
+    call pack_runtime
+.sources:
     call pack_check_sources
 
     mov dx, [output_name]
@@ -133,12 +137,14 @@ pack_link_info:
     mov dx, kernel_footer
     mov cx, LINK_FOOTER_BYTES
     call pack_read_kernel
+    mov al, [pack_net_mode]
+    add [pack_link_magic+14], al
     mov si, pack_link_magic
     mov di, kernel_footer
     mov cx, 16
     repe cmpsb
     jne pack_bad_link
-    mov cx, [pack_overlay_count]
+    mov cx, PACK_OVERLAYS
     cmp [kernel_footer+LINK_LAYOUT_COUNT], cx
     jne pack_bad_link
     mov ax, [kernel_footer+LINK_LAYOUT_AT]
@@ -347,6 +353,31 @@ pack_shell:
     shl ax, 1
     cmp [overlay_index], ax
     jb .overlay
+    ret
+
+; The last server record is a runtime LBA, exact size, and padded checksum.
+%assign LINK_RUNTIME_AT (PACK_OVERLAYS-1)*LINK_OVERLAY_BYTES
+pack_runtime:
+    mov si, pack_runtime_name
+    call pack_artifact
+    cmp ax, [linked_overlays+LINK_RUNTIME_AT+2]
+    jne pack_bad_payload
+    mov bx, ax
+    call pack_sectors
+    mov cx, ax
+    mov ax, [linked_overlays+LINK_RUNTIME_AT]
+    cmp ax, CF_NET_RUNTIME_LBA
+    jne pack_bad_link
+    cmp ax, [low_overlay_lba]
+    jb pack_bad_link
+    mov si, ax
+    add si, cx
+    cmp si, CF_SHELL_EXTRA_LBA
+    ja pack_bad_link
+    call pack_record
+    call pack_checksum
+    cmp ax, [linked_overlays+LINK_RUNTIME_AT+4]
+    jne pack_bad_payload
     ret
 
 ; Return ceil(AX/512), without overflowing on a 65535-byte artifact.
@@ -695,6 +726,7 @@ pack_make_name db "make.ovl",0
 pack_pager_name db "pager.ovl",0
 pack_files_name db "files.ovl",0
 pack_storage_name db "as-storage.ovl",0
+pack_runtime_name db "286net.rt",0
 pack_overlay_names dw pack_cc_name, pack_editor_name, pack_filters_name, pack_admin_name
                    dw pack_as_name, pack_language_name, pack_library_name, pack_make_name
                    dw pack_pager_name, pack_files_name, pack_storage_name

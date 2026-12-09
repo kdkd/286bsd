@@ -145,6 +145,25 @@ static int patch_line(char *line, int *layout)
     return 0;
 }
 
+static int runtime_layout(void)
+{
+    char *path;
+    int fd, size, sectors;
+    int result[1];
+
+    path="/spool/net-obj/286net.rt";
+    fd=open(path,O_RDONLY);
+    if (fd<0) return 1;
+    size=lseek(fd,0,SEEK_END);
+    close(fd);
+    if (size<=0 || size>8192) return 1;
+    sectors=(size+SECTOR_BYTES-1)/SECTOR_BYTES;
+    if (body_sum(path,sectors,size,result)) return 1;
+    printf("net_runtime_bytes equ %d\n",size);
+    printf("net_runtime_checksum equ %d\n",result[0]);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     int fd, count, i, used, status;
@@ -194,5 +213,6 @@ int main(int argc, char **argv)
         fputs("shellcfg: incomplete shell layout\r\n",stderr);
         return 1;
     }
+    if (layout[PROFILE]=='n') return runtime_layout();
     return 0;
 }

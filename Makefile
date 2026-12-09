@@ -127,7 +127,7 @@ test-native-server-admin:
 test-native-xtide-admin:
 	BSD286_TEST_NATIVE_NET_ADMIN=1 $(MAKE) test-native-xtide
 
-test-native-server-shell: build/shell-cf-split.bin $(if $(DOS_RELEASE_DIR),,build/286BSDCF-SPLIT.COM)
+test-native-server-shell: build/cf-mbr.bin build/shell-cf-split.bin $(if $(DOS_RELEASE_DIR),,build/286BSDCF-SPLIT.COM)
 	BSD286_TEST_NATIVE_SERVER_SHELL=1 $(MAKE) test-dos-cf CF_NET=0
 
 dos-cf-xtide: build/xtide/286NET.COM build/shell-cf-split.bin

@@ -36,6 +36,7 @@
     %endif
     %include "cf-boot-defs.inc"
     %define CF_SHELL_NET_EDIT_LBA 254
+    %define CF_NET_RUNTIME_LBA 592
     %define CF_SHELL_EXTRA_LBA 608
     %define CF_SHELL_FILTER_LBA 1409
     %define CF_SHELL_PAGER_LBA 1440

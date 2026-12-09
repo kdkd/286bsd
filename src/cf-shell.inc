@@ -245,6 +245,14 @@ shell_overlay_admin:
 %endif
 shell_overlay_table_end:
 shell_overlay_count equ (shell_overlay_table_end-shell_overlay_table)/6
+%ifdef REBUILT_NET_STORE
+%ifdef REBUILT_SHELL
+%if shell_editor_overlay_lba+shell_editor_overlay_sectors > CF_NET_RUNTIME_LBA
+    %error The rebuilt server runtime overlaps the editor overlay
+%endif
+    dw CF_NET_RUNTIME_LBA, net_runtime_bytes, net_runtime_checksum
+%endif
+%endif
 %endif
 
 ; Relocatable ring 3 image. Only ttyv0 can halt or reboot the machine.

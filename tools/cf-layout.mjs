@@ -20,6 +20,7 @@ export const shellMagic = Buffer.from('286BSD-SHELL-v1\0');
 export const shellLayoutOffset = 64;
 export const shellLayoutMagic = Buffer.from('286BSD-LAYOUT-v1\0');
 export const shellExtraLba = define('CF_SHELL_EXTRA_LBA');
+export const netRuntimeLba = define('CF_NET_RUNTIME_LBA');
 const languageLba = define('CF_SHELL_LANGUAGE_LBA');
 const assemblerLba = define('CF_SHELL_AS_LBA');
 const separateLanguageLimits = new Map([[1488, 1510], [languageLba, assemblerLba]]);
