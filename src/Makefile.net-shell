@@ -1,10 +1,16 @@
 KERN=/usr/src/sys/kern
 OBJ=/spool/net-obj
 NET_FLAGS=
+RESIDENT_FLAGS=
 
-.PHONY: native-linked-kernel
+.PHONY: native-linked-kernel native-resident-map
 native-linked-kernel:
+	test -f $(OBJ)/ready
+	sed -n '/^kernel_/p' $(OBJ)/resident-relocs.inc > $(OBJ)/kernel-relocs.inc
 	as -O -DSTORE_TAIL=1 -I $(KERN) -b -o /spool/286net.rt $(KERN)/assemble-store.s
 	cc -o /spool/shellcfg /usr/src/ports/extra/shellcfg.c
 	/spool/shellcfg -n $(KERN)/shell-cf-split.inc > $(OBJ)/linked-shell.inc
 	as -O -DREBUILT_SHELL=1 $(NET_FLAGS) -I $(KERN) -b -o $(OBJ)/linked-kernel.com $(KERN)/assemble-net.s
+
+native-resident-map:
+	as -O -DNATIVE_SHELL_NET=2 $(RESIDENT_FLAGS) -I $(KERN) -b -o $(OBJ)/resident-map.sym $(KERN)/assemble-resident.s

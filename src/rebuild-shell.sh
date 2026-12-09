@@ -3,6 +3,7 @@ set -e
 
 obj=/spool
 flags='-I /usr/src/sys/kern -b'
+overlay_flags='-I /usr/src/sys/kern -b'
 if [ "${1:-}" = -n ]; then
     shift
     if cat /usr/src/sys/kern/net/shell-resident-imports.inc > /dev/null; then
@@ -12,6 +13,7 @@ if [ "${1:-}" = -n ]; then
         exit 1
     fi
     flags='-DNATIVE_SHELL_NET=1 -I /usr/src/sys/kern -b'
+    overlay_flags='-DNATIVE_SHELL_NET=2 -I /usr/src/sys/kern -b'
 fi
 
 if [ "$#" -gt 1 ]; then
@@ -32,6 +34,10 @@ case "$part" in
             echo "rebuild-shell: run a full shell rebuild first"
             exit 1
         fi
+        if [ "$obj" != /spool ] && [ ! -f "$obj/ready" ]; then
+            echo "rebuild-shell: run a full server shell rebuild first"
+            exit 1
+        fi
         ;;
     *)
         echo "rebuild-shell: unknown overlay $part"
@@ -39,15 +45,22 @@ case "$part" in
         ;;
 esac
 
+if [ "$obj" != /spool ]; then
+    rm -f "$obj/ready"
+fi
 if [ "$part" = all ] || [ "$part" = cc ]; then
     make -f /usr/src/sys/kern/Makefile.cc OBJ="$obj" FLAGS="$flags" native-link-cc
+fi
+if [ "$obj" != /spool ] && [ "$part" = all ]; then
+    make -f /usr/src/sys/kern/Makefile.net-shell native-resident-map
+    eval "/spool/symdefs $obj/resident-map.sym > $obj/resident-relocs.inc"
 fi
 eval "/spool/symdefs $obj/cc.sym > $obj/resident-link.new"
 
 for name in make as files editor filters admin language pager
 do
     if [ "$part" = all ] || [ "$part" = "$name" ]; then
-        eval "as -O -DRESIDENT_SYMBOLS=1 $flags -o $obj/$name.sym /usr/src/sys/kern/assemble-$name.s"
+        eval "as -O -DRESIDENT_SYMBOLS=1 $overlay_flags -o $obj/$name.sym /usr/src/sys/kern/assemble-$name.s"
         # Expand the output paths before the shell parses the redirections.
         eval "/spool/symdefs -x $obj/$name.sym > $obj/$name.ovl"
     fi
@@ -55,4 +68,17 @@ do
 done
 
 mv "$obj/resident-link.new" "$obj/resident-link.inc"
-eval "as -O -DRESIDENT_FROM_GUEST=1 $flags -o $obj/shell.bin /usr/src/sys/kern/assemble-resident.s"
+if [ "$obj" = /spool ]; then
+    eval "as -O -DRESIDENT_FROM_GUEST=1 $flags -o $obj/shell.bin /usr/src/sys/kern/assemble-resident.s"
+else
+    make -f /usr/src/sys/kern/Makefile.net-shell RESIDENT_FLAGS=-DRESIDENT_FROM_GUEST=1 native-resident-map
+    eval "/spool/symdefs $obj/resident-map.sym > $obj/resident-check.inc"
+    if cmp "$obj/resident-relocs.inc" "$obj/resident-check.inc"; then
+        eval "/spool/symdefs -x $obj/resident-map.sym > $obj/shell.bin"
+        rm "$obj/resident-map.sym" "$obj/resident-check.inc"
+        touch "$obj/ready"
+    else
+        echo "rebuild-shell: resident addresses changed, rebuild all server overlays"
+        exit 1
+    fi
+fi

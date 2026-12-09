@@ -24,6 +24,7 @@ const nativeServer = process.env.BSD286_TEST_NATIVE_SERVER === '1';
 const nativeXtide = process.env.BSD286_TEST_NATIVE_XTIDE === '1';
 const nativeNetAdmin = process.env.BSD286_TEST_NATIVE_NET_ADMIN === '1';
 const nativeServerShell = process.env.BSD286_TEST_NATIVE_SERVER_SHELL === '1';
+const relocateResident = process.env.BSD286_TEST_RESIDENT_RELOCATION === '1';
 const nativeNetStore = nativeNetAdmin || process.env.BSD286_TEST_NATIVE_NET_STORE === '1';
 const spoolPack = process.env.BSD286_TEST_SPOOLPACK === '1';
 const ne2kBase = process.env.NE2K_BASE || '0x300';
@@ -589,6 +590,7 @@ async function checkSpoolRepack(saved, input) {
 
 async function checkNativeServerShell() {
   assert.ok(!net, 'Native server shell build requires the workstation');
+  const files = ['cc', 'editor', 'filters', 'admin', 'as', 'language', 'cc-lib', 'make', 'pager', 'files'];
   const startup = textFile('AUTOEXEC.BAT', ['@echo off', 'CTTY COM1', 'C:\\' + loaderName + ' /B:9600']);
   run('mcopy', ['-i', fatImage, loader, '::' + loaderName]);
   run('mcopy', ['-i', fatImage, image, startup, '::']);
@@ -596,22 +598,38 @@ async function checkNativeServerShell() {
     await expect('rootfs: ' + imageName + ' on DOS CF');
     await command('srcmount', 'Mounted read-only /usr/src overlay');
     const build = await command('sh /usr/src/sys/kern/rebuild-shell.sh -n', prompt, true, 1200000);
-    assert.match(build, /as: wrote \/spool\/net-obj\/shell\.bin/);
-    await command('echo $?', '\r\n0\r\n');
+    assert.match(build, /as: wrote \/spool\/net-obj\/resident-map\.sym/);
+    assert.match(await command('echo $?', prompt), /\r\n0\r\n/, build);
+    console.log('Native stock server shell rebuilt.');
     await command('cp /spool/net-obj/shell.bin /spool/net-obj/shell.stock', prompt);
-    await command('cp /spool/net-obj/language.ovl /spool/net-obj/language.stock', prompt);
+    for (const file of relocateResident ? files : ['language']) {
+      await command('cp /spool/net-obj/' + file + '.ovl /spool/net-obj/' + file + '.stock', prompt);
+      await command('echo $?', '\r\n0\r\n');
+    }
     await command('mkdir /spool/net-work', prompt);
     await command('cd /spool/net-work', prompt);
     await command("sed 's/Files: ls, cd/Local files: cd, ls/' /usr/src/sys/kern/shell-basic.inc > shell-basic.inc", prompt);
     const local = await command('sh /usr/src/sys/kern/rebuild-shell.sh -n language', prompt, true, 480000);
     assert.match(local, /as: wrote \/spool\/net-obj\/language\.sym/);
-    assert.match(local, /as: wrote \/spool\/net-obj\/shell\.bin/);
+    assert.match(local, /as: wrote \/spool\/net-obj\/resident-map\.sym/);
     assert.doesNotMatch(local, /as: wrote \/spool\/net-obj\/editor\.sym/);
-    await command('echo $?', '\r\n0\r\n');
+    assert.match(await command('echo $?', prompt), /\r\n0\r\n/, local);
+    console.log('Native language overlay rebuilt and relinked.');
+    if (relocateResident) {
+      await command("sed 's/login, retry/login, retry now/' /usr/src/sys/kern/user.inc > user.inc", prompt);
+      const stale = await command('sh /usr/src/sys/kern/rebuild-shell.sh -n language', prompt, true, 480000);
+      assert.match(stale, /resident addresses changed, rebuild all server overlays/);
+      await command('echo $?', '\r\n1\r\n');
+      const rebuilt = await command('sh /usr/src/sys/kern/rebuild-shell.sh -n', prompt, true, 1200000);
+      assert.match(rebuilt, /as: wrote \/spool\/net-obj\/editor\.sym/);
+      assert.match(await command('echo $?', prompt), /\r\n0\r\n/, rebuilt);
+      console.log('Native server shell rebuilt after moving resident addresses.');
+    }
     const link = await command('make -f /usr/src/sys/kern/Makefile.net-shell NET_FLAGS=-DNE2K_BASE=' + ne2kBase +
       ' native-linked-kernel', prompt, true, 900000);
     assert.match(link, /as: wrote \/spool\/net-obj\/linked-kernel\.com/);
     await command('echo $?', '\r\n0\r\n');
+    console.log('Native server loader linked.');
     const exporter = await command('as -O -I /usr/src/sys/kern -I /usr/src/ports -b -o /spool/spoolget.com ' +
       '/usr/src/ports/spoolget.s', prompt, true, 120000);
     assert.match(exporter, /as: wrote \/spool\/spoolget\.com/);
@@ -635,11 +653,18 @@ async function checkNativeServerShell() {
   const stock = readFileSync('build/shell-cf-split.bin');
   const { bytes, overlays, values } = shellBinary(stock);
   assert.ok(readFileSync(extract('net-obj/shell.stock')).equals(stock.subarray(0, bytes)));
-  const files = ['cc', 'editor', 'filters', 'admin', 'as', 'language', 'cc-lib', 'make', 'pager', 'files'];
   for (const [index, { label, padded }] of overlays.entries()) {
-    const name = files[index] + (label === 'shell_language_overlay' ? '.stock' : '.ovl');
+    const suffix = relocateResident || label === 'shell_language_overlay' ? '.stock' : '.ovl';
+    const name = files[index] + suffix;
     const rebuilt = readFileSync(extract('net-obj/' + name));
     assert.ok(rebuilt.equals(padded.subarray(0, values.get(label + '_size'))), name);
+  }
+  if (relocateResident) {
+    const moved = readFileSync(extract('net-obj/shell.bin'));
+    assert.ok(moved.length > bytes);
+    assert.equal(Math.ceil(moved.length / sectorBytes), Math.ceil(bytes / sectorBytes));
+    assert.ok(moved.includes('home changed in another login, retry now'));
+    assert.ok(!readFileSync(extract('net-obj/pager.ovl')).equals(readFileSync(extract('net-obj/pager.stock', 'old-pager'))));
   }
   assert.ok(readFileSync(extract('net-obj/language.ovl')).includes('Local files: cd, ls'));
   run(process.execPath, [spool, 'pack-net', work, base, expected]);
@@ -669,6 +694,7 @@ async function checkNativeServerShell() {
   run('mcopy', ['-o', '-i', fatImage, startup, '::']);
   await boot(false, async (expect, command) => {
     await expect('rootfs: 286NET.IMG on DOS CF');
+    if (relocateResident) await command('fault', 'user task faulted');
     await command('help', 'Local files: cd, ls');
     await command('export', 'PATH=');
     await command('cc -o /spool/rebuilt hello.c', 'cc: wrote /spool/rebuilt');

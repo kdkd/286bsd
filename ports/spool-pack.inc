@@ -281,10 +281,23 @@ pack_shell:
     call pack_artifact
     cmp ax, [kernel_footer+LINK_RESIDENT_BYTES]
     jne pack_bad_link
+    mov bx, ax
+    cmp byte [pack_net_mode], 0
+    jne .server
     cmp ax, [shell_header+16]
     jne pack_bad_link
-    mov bx, ax
     call pack_sectors
+    jmp short .resident
+.server:
+    mov ax, [shell_header+16]
+    call pack_sectors
+    mov cx, ax
+    mov ax, bx
+    call pack_sectors
+    cmp ax, cx
+    jne pack_bad_link
+.resident:
+    mov [shell_header+16], bx
     mov cx, ax
     add ax, CF_SHELL_LBA+1
     cmp ax, CF_SHELL_END

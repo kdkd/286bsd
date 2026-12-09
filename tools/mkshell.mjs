@@ -4,7 +4,7 @@ import { pack } from './pack.mjs';
 import { checksumWords, sectorBytes, shellBinary } from './cf-layout.mjs';
 import { writeGeneratedFile } from './generated-file.mjs';
 
-export function shellSource(image, info = shellBinary(image), storePrefixPath) {
+export function shellSource(image, info = shellBinary(image), storePrefixPath, residentRelinks = []) {
   const { bytes: shellBytes, sectors, values: exports, payloads, overlays } = info;
 
   const values = [];
@@ -18,7 +18,13 @@ export function shellSource(image, info = shellBinary(image), storePrefixPath) {
     payload.push(label + '_end:');
   }
 
-  for (const [label, value] of exports) values.push(label + ' equ ' + value);
+  function value(label, original, relocated) {
+    if (relocated) values.push('%ifdef RELOCATE_RESIDENT', `${label} equ kernel_${relocated}`, '%else');
+    values.push(`${label} equ ${original}`);
+    if (relocated) values.push('%endif');
+  }
+
+  for (const [label, original] of exports) value(label, original, residentRelinks.includes(label) ? label : null);
   for (const { type, label, value, end } of payloads) {
     const bytes = image.subarray(value, end);
     if (label === 'store_payload' && overlays.length) {
@@ -34,7 +40,7 @@ export function shellSource(image, info = shellBinary(image), storePrefixPath) {
   const shell = image.subarray(0, shellBytes);
   const padded = Buffer.alloc(sectors * sectorBytes);
   shell.copy(padded);
-  values.push(`shell_image_bytes equ ${shellBytes}`);
+  value('shell_image_bytes', shellBytes, residentRelinks.length ? 'image_bytes' : null);
   values.push(`shell_image_sectors equ ${sectors}`);
   values.push(`shell_image_checksum equ ${checksumWords(padded)}`);
   for (const { label, lba, count, padded } of overlays) {

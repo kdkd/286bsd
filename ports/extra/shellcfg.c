@@ -124,7 +124,7 @@ static int patch_line(char *line, int *layout)
             if (layout[PROFILE]=='a') {
                 size=layout[BODY_SECTORS]*SECTOR_BYTES;
                 line="net_admin_checksum";
-            } else if (!strcmp(line,"shell_image_checksum")) {
+            } else if (layout[PROFILE]!='n' && !strcmp(line,"shell_image_checksum")) {
                 size=layout[IMAGE_BYTES];
                 if (size<=0) return 1;
             }

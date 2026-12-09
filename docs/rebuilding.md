@@ -181,10 +181,14 @@ make -f /usr/src/sys/kern/Makefile.net-shell native-linked-kernel
 ```
 
 Run the rebuild from a writable directory to pick up edited includes.
+The full build regenerates resident addresses used by the overlays and
+kernel. The resident shell must still fit its allocated sector count,
+and each overlay must fit its recorded sectors. Keep the shell workspaces
+and worker ABI in their installed locations.
 After the first build, pass an overlay name, such as `-n language`, to
-rebuild it and relink the resident shell. Keep the resident shell size
-and the interfaces imported by the overlays at their installed addresses.
-Each overlay must fit its recorded sectors. Pass
+rebuild it and relink the shell. Run a full build after editing resident
+code that changes exported addresses or the resident size, or after a
+build stops before linking the shell. Pass
 `NET_FLAGS="-DCF_XTIDE=1 -DNE2K_BASE=0x320"` to make for the XTIDE server.
 
 Reboot to FreeDOS and run `SPOOLGET` with the workstation and server

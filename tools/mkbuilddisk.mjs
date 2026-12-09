@@ -19,6 +19,10 @@ const shellOverlays = [
   'make', 'assembler', 'resident', 'compiler', 'cc-library', 'files', 'editor', 'filters',
   'language', 'pager', 'resident-layout',
 ];
+const serverOverlayRelinks = ['make', 'assembler', 'files', 'editor', 'filters', 'language', 'pager', 'admin-net'];
+const residentKernelRelinks = [
+  'overlay_current', 'exec_path', 'exec_path_set', 'user_restart', 'fault_image', 'executable_ready', 'cwd_path',
+];
 const companion = args[0] === '--companion';
 const cfDirectories = args[0] === '--cf-dirs';
 const cfWide = args[0] === '--cf-wide';
@@ -249,10 +253,16 @@ if (companion) {
       throw new Error('Server source requires matching workstation and server shell templates');
     }
     const prefixFile = 'store-net-prefix.bin';
-    const netSource = shellSource(image, info, '/usr/src/sys/kern/' + prefixFile);
+    const netSource = shellSource(image, info, '/usr/src/sys/kern/' + prefixFile, residentKernelRelinks);
     shellIncludes.push(['shell-cf-split.inc', Buffer.from(netSource)]);
-    shellIncludes.push(...shellImportFiles(info.imports, ['admin-net']));
-    shellIncludes.push(...shellImportFiles(info.imports, shellOverlays, 'net/'));
+    const relinks = residentRelinks(info);
+    shellIncludes.push(...shellImportFiles(info.imports, ['admin-net'], '', relinks));
+    shellIncludes.push(...shellImportFiles(info.imports, shellOverlays, 'net/', relinks));
+    const symbols = [...new Set(relinks.values())].sort();
+    const records = residentKernelRelinks.map(name => `    db "kernel_${name}",0\n    dw ${name}`);
+    records.push('    db "kernel_image_bytes",0', '    dw resident_image_end-$$');
+    records.push(...symbols.map(name => `    db "resident_${name}",0\n    dw ${name}`), '');
+    shellIncludes.push(['net/resident-exports.inc', Buffer.from(records.join('\n'))]);
     shellIncludes.push(...netAdminLayout(info));
     const store = shellStoreLayout(image, info);
     if (!store.tail.equals(shell.store.tail)) {
@@ -431,18 +441,40 @@ function netAdminLayout({ overlays, values, imports }) {
   ];
 }
 
-function shellImportFiles(imports, overlays, directory = '') {
+function residentRelinks(info) {
+  const relinks = new Map();
+  for (const [label, value] of info.imports) {
+    const split = label.indexOf('_');
+    const group = label.slice(0, split);
+    const name = label.slice(split + 1);
+    // Constants, workspaces and fixed overlay entry points use their installed addresses.
+    if (value < info.bytes && serverOverlayRelinks.includes(group) && /^[a-z_]/.test(name)) {
+      relinks.set(label, name);
+    }
+  }
+  return relinks;
+}
+
+function shellImportFiles(imports, overlays, directory = '', relinks = new Map()) {
   const overlayImports = [];
   for (const overlay of overlays) {
     const prefix = overlay + '_';
     const lines = [];
+    const fixed = [];
+    const relocated = [];
     for (const [label, value] of imports) {
       const seed = overlay === 'resident' && label.startsWith('resident-layout_');
       if (!seed && !label.startsWith(prefix)) continue;
       const name = label.slice(seed ? 'resident-layout_'.length : prefix.length);
       // Keep constant operands eligible for short encodings in as -O.
-      lines.push(/^[A-Z_0-9]+$/.test(name) ? `%define ${name} ${value}\n` : `${name} equ ${value}\n`);
+      if (relinks.has(label)) {
+        fixed.push(`${name} equ ${value}\n`);
+        relocated.push(`${name} equ resident_${name}\n`);
+      } else {
+        lines.push(/^[A-Z_0-9]+$/.test(name) ? `%define ${name} ${value}\n` : `${name} equ ${value}\n`);
+      }
     }
+    if (relocated.length) lines.push('%ifdef RELOCATE_RESIDENT\n', ...relocated, '%else\n', ...fixed, '%endif\n');
     if (!lines.length) continue;
     overlayImports.push([`${directory}shell-${overlay}-imports.inc`, Buffer.from(lines.join(''))]);
     if (overlay === 'resident') {
