@@ -88,7 +88,12 @@ user_restart:
 .root_startup:
 %endif
     jcxz .startup_done
+%ifdef CF_COMMAND_OVERLAYS
+    call root_startup
+    jmp prompt.commit
+%else
     mov si, U(startup_path)
+%endif
 .startup_file:
     call lookup_ram
     jc .startup_done
@@ -138,6 +143,34 @@ refresh_files:
 
 %ifdef SHELL_STARTUP
 startup_path db "/root/rc",0
+%endif
+%ifdef CF_COMMAND_OVERLAYS
+startup_local_path db "/root/rc.local",0
+startup_default_path db "/etc/rc.local",0
+
+root_startup:
+    mov si, U(startup_path)
+    call .private_script
+    jc .local
+    call commit_files
+.local:
+    mov si, U(startup_local_path)
+    call .private_script
+    jnc .done
+    mov si, U(startup_default_path)
+    jmp cmd_shell
+.private_script:
+    call lookup_ram
+    jc .done
+    cmp byte [di+FILE_KIND], FS_DIR
+    je .missing
+    call cmd_shell
+    clc
+.done:
+    ret
+.missing:
+    stc
+    ret
 %endif
 %ifdef SHELL_FULL
 profile_path db ".profile",0
@@ -693,7 +726,7 @@ cmd_who:
 cmd_dmesg:
     sys SYS_DMESG
     ret
-%ifndef CF_NATIVE_SOCKETS
+%ifndef CF_COMMAND_OVERLAYS
 %include "netstat-user.inc"
 %endif
 

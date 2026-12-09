@@ -32,8 +32,11 @@ uname_data
 %undef cmd_swapctl
 %undef cmd_hostname
 net_client_overlay
+%include "netstat-user.inc"
+%define shutdown_failure overlay_shutdown_failure
+%include "shutdown-error.inc"
+%undef shutdown_failure
 %ifdef CF_NATIVE_SOCKETS
 %include "traceroute.inc"
-%include "netstat-user.inc"
 %include "inetd-user.inc"
 %endif

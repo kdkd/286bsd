@@ -158,9 +158,10 @@ overlay_command script_print_usage, 2, overlay_script_usage
 overlay_command script_exit_status, 5, overlay_script_exit
 %ifdef CF_NATIVE_SOCKETS
 overlay_command cmd_inetd, 3, overlay_inetd
-overlay_command cmd_netstat, 3, overlay_netstat
 overlay_command cmd_traceroute, 3, overlay_traceroute
 %endif
+overlay_command cmd_netstat, 3, overlay_netstat
+overlay_command shutdown_failure, 3, overlay_shutdown_failure
 overlay_command cmd_ifconfig, 3, overlay_ifconfig
 overlay_command cmd_route, 3, overlay_route
 overlay_command cmd_ping, 3, overlay_ping

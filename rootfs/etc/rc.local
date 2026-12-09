@@ -1,0 +1,2 @@
+# Local startup commands run on the root console after /root/rc.
+# Create /root/rc.local to override this file on the read-only root.

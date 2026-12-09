@@ -1,4 +1,4 @@
-%ifdef CF_NATIVE_SOCKETS
+%ifdef CF_COMMAND_OVERLAYS
 overlay_netstat:
 %else
 cmd_netstat:

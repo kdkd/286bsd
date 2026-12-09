@@ -34,8 +34,8 @@ shutdown_command:
     jnz .error
     sys SYS_REBOOT
 .error:
-    say shutdown_error
-    mov ax, 1
-    ret
-
-shutdown_error db "halt/reboot: check console, disk or keyboard",13,10,0
+%ifdef CF_COMMAND_OVERLAYS
+    jmp shutdown_failure
+%else
+%include "shutdown-error.inc"
+%endif

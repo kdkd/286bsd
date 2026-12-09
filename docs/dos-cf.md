@@ -73,6 +73,14 @@ archive whose name ends in `-ne320.zip`. The guest polls the adapter.
 For that archive's QEMU server image, run
 `make run-server NE2K_BASE=0x320 NE2K_IRQ=10`.
 
+## Local startup commands
+
+The root console runs `/root/rc` once at boot. The split-shell CF build
+then runs `/etc/rc.local`. Create `/root/rc.local` to replace the site's
+default script on an installed system with a read-only root filesystem.
+The local script can set up networking, disable services with `inetd`,
+or start a daemon such as `syslogd &`.
+
 ## XTIDE at 0x300
 
 Run `make release-xtide` to build the XTIDE server ZIP with the native

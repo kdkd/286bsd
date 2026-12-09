@@ -7940,6 +7940,7 @@ try {
     await command('write /root/boot-proof native CF boot', prompt);
     await command('write /root/rc append /spool/startup boot-script', prompt);
     if (directories) await command('append /root/rc export PATH=/spool/projects', prompt);
+    if (shell) await command('write /root/rc.local append /spool/startup local-script', prompt);
     assert.match(await command('sync', 'Disk generation '), /Disk generation [1-9]\d*/);
     await command('write /spool/calc.c int main(void){puts("large native program"); return 0', prompt);
     for (let term = 0; term < 590; term += 24) {
@@ -8058,6 +8059,7 @@ try {
     await command('cat /root/halt-proof', 'save on halt');
     await command('cat /spool/passwd', 'guest:*:1000:1000');
     await command('cat /spool/startup', '\r\nboot-script\r\n');
+    if (shell) await command('cat /spool/startup', '\r\nboot-script\r\nlocal-script\r\n');
     if (shell && directories) {
       await command('write make-proof.c int main(void) { return 42; }', prompt);
       await command('write unused.c /* checked as a prerequisite */', prompt);
@@ -8272,8 +8274,13 @@ try {
       console.log('Passed: native command search handles multiple directories and the boot script restores PATH.');
     }
     await command('fault', 'kernel: user task faulted; restarting session shell');
-    const startup = await command('cat /spool/startup', '\r\nboot-script\r\n');
+    const startupOrder = shell ? '\r\nboot-script\r\nlocal-script\r\n' : '\r\nboot-script\r\n';
+    const startup = await command('cat /spool/startup', startupOrder);
     assert.equal(startup.split('\r\nboot-script\r\n').length, 2);
+    if (shell) {
+      assert.equal(startup.split('\r\nlocal-script\r\n').length, 2);
+      console.log('Passed: rc.local runs after /root/rc at boot and does not repeat on shell restart.');
+    }
     await command('cat /spool/proof', '\r\none\r\ntwo\r\nthree\r\n');
     await command('echo short > /spool/proof', prompt);
     const replaced = await command('cat /spool/proof', '\r\nshort\r\n');
