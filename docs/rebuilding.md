@@ -124,6 +124,14 @@ these bytes from the same assembly sources used by the host toolchain.
 The `native-pack-runtime` target builds the runtime and encodes it as
 `/spool/runtime.pak` using the CF boot packet format.
 
+On the disk-loaded workstation, rebuild the resident shell and all 11
+overlays in one run. The outputs go to `/spool`.
+
+```text
+srcmount
+sh /usr/src/sys/kern/rebuild-shell.sh
+```
+
 The `native-resident` target assembles the resident shell from the same
 sources as the host build and writes `/spool/shell.bin`. The workstation
 image supplies the packed root pathname source and a map of addresses

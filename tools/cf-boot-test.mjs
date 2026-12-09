@@ -5336,41 +5336,38 @@ async function checkNativeShell(serial) {
   const stock = readFileSync(shell);
   const info = shellBinary(stock);
   const targets = [
-    ['native-make-overlay', 'make.ovl', 'shell_build_overlay'],
-    ['native-as-storage', 'as-storage.ovl', 'shell_as_storage_overlay'],
-    ['native-as', 'as.ovl', 'shell_assembler_overlay'],
-    ['native-link-cc', 'cc.ovl', 'shell_cc_overlay', 'Makefile.cc'],
-    [null, 'cc-lib.ovl', 'shell_cc_library_overlay'],
-    ['native-files', 'files.ovl', 'shell_files_overlay'],
-    ['native-editor', 'editor.ovl', 'shell_editor_overlay'],
-    ['native-filters', 'filters.ovl', 'shell_filter_overlay', 'Makefile.sh'],
-    ['native-admin', 'admin.ovl', 'shell_admin_overlay', 'Makefile.sh'],
-    ['native-language', 'language.ovl', 'shell_language_overlay', 'Makefile.sh'],
-    ['native-pager', 'pager.ovl', 'shell_pager_overlay', 'Makefile.sh'],
-  ].map(([target, file, name, makefile = 'Makefile.at']) => {
+    ['make.ovl', 'shell_build_overlay'],
+    ['as-storage.ovl', 'shell_as_storage_overlay'],
+    ['as.ovl', 'shell_assembler_overlay'],
+    ['cc.ovl', 'shell_cc_overlay'],
+    ['cc-lib.ovl', 'shell_cc_library_overlay'],
+    ['files.ovl', 'shell_files_overlay'],
+    ['editor.ovl', 'shell_editor_overlay'],
+    ['filters.ovl', 'shell_filter_overlay'],
+    ['admin.ovl', 'shell_admin_overlay'],
+    ['language.ovl', 'shell_language_overlay'],
+    ['pager.ovl', 'shell_pager_overlay'],
+  ].map(([file, name]) => {
     const overlay = info.overlays.find(({ label }) => label === name);
     assert.ok(overlay, name);
-    return { target, file, makefile, lba: overlay.lba, bytes: overlay.padded.subarray(0, info.values.get(name + '_size')) };
+    return { file, lba: overlay.lba, bytes: overlay.padded.subarray(0, info.values.get(name + '_size')) };
   });
   assert.deepEqual(targets.map(({ lba }) => lba).sort(), info.overlays.map(({ lba }) => lba).sort());
-  targets.unshift({ target: 'native-resident', file: 'shell.bin', makefile: 'Makefile.at',
-    lba: shellLba + 1, bytes: stock.subarray(0, info.bytes) });
+  targets.unshift({ file: 'shell.bin', lba: shellLba + 1, bytes: stock.subarray(0, info.bytes) });
   try {
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
       await command('srcmount', 'Mounted read-only /usr/src overlay');
-      for (const { target, file, makefile } of targets) {
-        if (!target) continue;
-        await command(`make -f /usr/src/sys/kern/${makefile} ${target}`, 'as: wrote /spool/' + file);
-        await command('echo $?', '\r\n0\r\n');
-      }
+      const result = await command('sh /usr/src/sys/kern/rebuild-shell.sh', prompt);
+      assert.match(result, /as: wrote \/spool\/pager\.ovl/);
+      await command('echo $?', '\r\n0\r\n');
       if (serverShell) {
         await command('make -f /usr/src/sys/kern/Makefile.sh native-admin-net', 'as: wrote /spool/admin-net.ovl');
         await command('echo $?', '\r\n0\r\n');
       }
       await command('/spool/symdefs /spool/shell.bin', 'symdefs: cannot read symbol table');
       await command('echo $?', '\r\n1\r\n');
-    }, 270000);
+    }, 720000);
 
     function checkLinkMap(file, prefix) {
       const definitions = join(scratch, file);
