@@ -1,6 +1,5 @@
 resident_symbol "overlay_ar", overlay_ar
 resident_symbol "overlay_cp", overlay_cp
-resident_symbol "overlay_df", overlay_df
 resident_symbol "overlay_dump_bytes", overlay_dump_bytes
 resident_symbol "overlay_file", overlay_file
 resident_symbol "overlay_make_ignored", overlay_make_ignored

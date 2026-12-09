@@ -131,21 +131,39 @@ async function checkFatDf(command, dos, fatStart) {
   const used = clusters - free;
   const capacity = Math.ceil(used * 100 / clusters);
   const sectors = await command('df /dos', '512-blocks');
-  const fields = sectors.match(/\r\n\/dos +(\d+) +(\d+) +(\d+) +(\d+)%\r\n/);
+  const fields = sectors.match(/\r\nmsdosfs +(\d+) +(\d+) +(\d+) +(\d+)% {2}\/dos\r\n/);
   assert.ok(fields, sectors);
   assert.deepEqual(fields.slice(1).map(Number),
     [clusters * sectorsPerCluster, used * sectorsPerCluster, free * sectorsPerCluster, capacity]);
   const blocks = await command('df -ki /dos', '1K-blocks');
   assert.match(blocks, /iused +ifree +%iused/);
-  const inodes = blocks.match(/\r\n\/dos +(\d+) +(\d+) +(\d+) +(\d+)% +- +- +-\r\n/);
+  const inodes = blocks.match(/\r\nmsdosfs +(\d+) +(\d+) +(\d+) +(\d+)% +- +- +- {2}\/dos\r\n/);
   assert.ok(inodes, blocks);
   assert.deepEqual(inodes.slice(1).map(Number),
     [clusters, used, free].map(count => Math.floor(count * sectorsPerCluster / 2)).concat(capacity));
+  const all = await command('df -ki', 'Mounted on');
+  assert.equal(all.split('Mounted on').length, 2, all);
+  assert.match(all, /\r\ncfroot [^\r\n]+ {2}\/\r\n/);
+  assert.ok(all.includes(inodes[0]), all);
   const byFile = await command('df -ki /dos/BIG.BIN', '1K-blocks');
   assert.ok(byFile.includes(inodes[0]), byFile);
   await command('df /dos/ABSENT', 'No such file');
   await command('echo $?', '\r\n1\r\n');
   console.log('Passed: df on /dos counts actual FAT16 allocation in 512-byte and 1 KiB blocks.');
+}
+
+async function checkSpoolUsage(command, used, available) {
+  if (!split) {
+    await command('df', '/spool                ' + used + '           ' + available);
+    return;
+  }
+  const result = await command('df -i /spool', 'Mounted on');
+  const fields = result.match(/\r\nspoolfs +(\d+) +(\d+) +(\d+) +(\d+)% +(\d+) +(\d+) +(\d+)% {2}\/spool\r\n/);
+  assert.ok(fields, result);
+  const capacity = Math.ceil(used * 100 / (used + available));
+  assert.deepEqual(fields.slice(1).map(Number),
+    [(used + available) * extentSectors, used * extentSectors, available * extentSectors,
+      capacity, used, available, capacity]);
 }
 
 function fixture() {
@@ -759,7 +777,7 @@ try {
         await command('cat ../big.bin | wc -c', 'sh: pipe or output file full');
         await command('echo $?', '\r\n1\r\n');
         await command('cat sized.bin | wc -c', '\r\n32767\r\n');
-        await command('df', '/spool                0           56');
+        await checkSpoolUsage(command, 0, 56);
         await command('write /root/pipe.c int main(void){int s[3]; char b[1];', 'at286% ');
         await command('append /root/pipe.c if(fstat(0,s) || s[0]!=4096 || lseek(0,0,0)!=-1) return 1;', 'at286% ');
         await command('append /root/pipe.c if(read(0,b,1)!=1 || close(0) || read(0,b,1)!=-1) return 2; return 0;}', 'at286% ');
@@ -807,7 +825,7 @@ try {
 
       await command('mount', 'spoolfs on /spool');
       await command(list + ' /', '\r\nspool\r\n');
-      await command('df', '/spool                0           56');
+      await checkSpoolUsage(command, 0, 56);
       await checkWorkingDirectory(command, '/dos/DOCS HELLO.TXT');
       await checkFileStatus(command, '/dos/BIG.BIN');
       if (split) {
@@ -845,7 +863,7 @@ try {
       await command('rm /spool/output', 'at286% ');
       await command('fault > /spool/fault-output', 'kernel: user task faulted; restarting session shell');
       await command('rm /spool/fault-output', 'at286% ');
-      await command('df', '/spool                0           56');
+      await checkSpoolUsage(command, 0, 56);
       await command('cd /dos/docs', 'at286% ');
       await command('cp sized.bin    /spool/shellcopy', 'at286% ');
       assert.match(await command('ls -l /spool', 'at286% '),
@@ -1023,7 +1041,7 @@ try {
       }
       await command('/tmp/fdcp /dos/DOCS/HELLO.TXT /spool/overflow', 'at286% ');
       await command('echo $?', '\r\n1\r\n');
-      await command('df', '/spool                56           0');
+      await checkSpoolUsage(command, 56, 0);
       if (split) {
         await command('cat /spool/pages | wc -c', 'sh: pipe or output file full');
         await command('echo small | wc -c', '\r\n7\r\n');
@@ -1031,7 +1049,7 @@ try {
         await command('cat /spool/pages | wc -c', '\r\n' + pages.length + '\r\n');
         await command('cat /spool/pages | wc -c', '\r\n' + pages.length + '\r\n');
         await command('cp /dos/DOCS/HELLO.TXT /spool/file51', 'at286% ');
-        await command('df', '/spool                56           0');
+        await checkSpoolUsage(command, 56, 0);
         console.log('Passed: each disk-backed pipe releases its slot for later use.');
       }
       if (split) {
@@ -1039,7 +1057,7 @@ try {
         await command('echo $?', '\r\n0\r\n');
         await command('cat /spool/file0', 'No such file');
         await command('cat /spool/file52', small);
-        await command('df', '/spool                55           1');
+        await checkSpoolUsage(command, 55, 1);
       } else {
         await command('mv /spool/file0 /spool/file52', 'Read-only filesystem');
         await command('cat /spool/file0', small);

@@ -129,12 +129,15 @@ async function checkDfInodes(serial) {
     await expect(prompt);
     const row = output => {
       assert.match(output, /iused +ifree +%iused/);
-      const match = output.match(/\r\n\/spool +(\d+) +(\d+) +(\d+) +(\d+)% +(\d+) +(\d+) +(\d+)%\r\n/);
+      const match = output.match(/\r\nspoolfs +(\d+) +(\d+) +(\d+) +(\d+)% +(\d+) +(\d+) +(\d+)% {2}\/spool\r\n/);
       assert.ok(match, output);
       return match.slice(1).map(Number);
     };
     const normal = await command('df -i', prompt);
-    assert.match(normal, /512-blocks/);
+    assert.match(normal, /Filesystem +512-blocks +Used +Avail +Capacity +iused +ifree +%iused {2}Mounted on/);
+    const root = normal.match(/\r\ncfroot +(\d+) +\1 +0 +100% +- +- +- {2}\/\r\n/);
+    assert.ok(root && Number(root[1]) > 0, normal);
+    assert.doesNotMatch(normal, /\r\nmsdosfs /);
     const before = row(normal);
     assert.equal(before[0], (before[4] + before[5]) * extentSectors);
     assert.equal(before[1], before[4] * extentSectors);
@@ -150,22 +153,24 @@ async function checkDfInodes(serial) {
     await command('cd /spool/df-entry', prompt);
     const byFile = await command('df -ik file', prompt);
     assert.deepEqual(row(byFile), after);
-    assert.doesNotMatch(byFile, /\r\n(?:\/tmp|session home) /);
+    assert.doesNotMatch(byFile, /\r\n(?:ramfs|cfroot|msdosfs) /);
     const temporary = await command('df /tmp', prompt);
-    assert.match(temporary, /\r\n\/tmp +12 /);
-    assert.doesNotMatch(temporary, /\r\n(?:\/spool|session home) /);
+    assert.match(temporary, /\r\nramfs +12 [^\r\n]+ {2}\/tmp\r\n/);
+    assert.doesNotMatch(temporary, / {2}\/(?:spool|root)\r\n/);
     const home = await command('df -k /root', prompt);
-    assert.match(home, /\r\nsession home +\d+ /);
-    assert.doesNotMatch(home, /\r\n(?:\/tmp|\/spool) /);
+    assert.match(home, /\r\nramfs +4 [^\r\n]+ {2}\/root\r\n/);
+    assert.doesNotMatch(home, / {2}\/(?:tmp|spool)\r\n/);
     await command('df /spool/df-entry/absent', 'No such file');
     await command('echo $?', '\r\n1\r\n');
-    await command('df /etc/passwd', 'no allocation statistics for this path');
+    assert.ok((await command('df /etc/passwd', prompt)).includes(' 100%  /\r\n'));
+    assert.match(await command('df -kb /', prompt), /Filesystem +512-blocks/);
+    await command('df /dos', 'df: /dos is not mounted');
     await command('echo $?', '\r\n1\r\n');
     await command('cd /root', prompt);
     await command('rm /spool/df-entry/file', prompt);
     await command('rmdir /spool/df-entry', prompt);
     assert.deepEqual(row(await command('df -i', prompt)), before);
-    await command('df -x', 'usage: df [-ik]');
+    await command('df -x', 'usage: df [-bik]');
     await command('echo $?', '\r\n2\r\n');
   });
   writeFileSync(disk, clean);
@@ -7424,12 +7429,14 @@ try {
       await command('tftp', 'tftp: no network interface');
       await checkPreviousDirectory(command);
       const blocks = await command('df -k', '1K-blocks');
-      assert.match(blocks, /\r\n\/tmp +6 +0 +6 +0%\r\n/);
-      assert.match(blocks, wide ? /\r\n\/spool +7168 +384 +6784 +6%\r\n/ :
-        /\r\n\/spool +3584 +384 +3200 +11%\r\n/);
+      assert.match(blocks, /\r\nramfs +6 +0 +6 +0% {2}\/tmp\r\n/);
+      assert.match(blocks, wide ? /\r\nspoolfs +7168 +384 +6784 +6% {2}\/spool\r\n/ :
+        /\r\nspoolfs +3584 +384 +3200 +11% {2}\/spool\r\n/);
     }
     if (wide) {
-      await command('df', '/spool                6           106');
+      if (shell) {
+        assert.match(await command('df -i', prompt), /\r\nspoolfs +14336 +768 +13568 +6% +6 +106 +6% {2}\/spool\r\n/);
+      } else await command('df', '/spool                6           106');
       for (let file = 0; file < 104; file++) await command('touch /spool/f' + file, prompt);
       if (shell) {
         await command('browse /spool', 'Enter Open', false);
@@ -7444,7 +7451,9 @@ try {
       await command('mkdir /spool/high', prompt);
       await command('echo last sector range > /spool/high/payload', prompt);
       await command('cat /spool/high/payload', '\r\nlast sector range\r\n');
-      await command('df', '/spool                112           0');
+      if (shell) {
+        assert.match(await command('df -i', prompt), /\r\nspoolfs +14336 +14336 +0 +100% +112 +0 +100% {2}\/spool\r\n/);
+      } else await command('df', '/spool                112           0');
       await command('touch /spool/full', 'Read-only filesystem');
       await command('mv /spool/high /spool/renamed-high', prompt);
       for (let file = 0; file < 25; file++) await command('rm /spool/f' + file, prompt);

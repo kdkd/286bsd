@@ -4,26 +4,26 @@ NAME
     df - display free filesystem space
 
 SYNOPSIS
-    df [-ik] [path]
+    df [-bik] [path]
 
 DESCRIPTION
-    With no arguments, df displays used and free file slots for /tmp,
-    the current session's home, and /spool when mounted.
+    On disk-loaded shells, df displays the filesystem, total, used and
+    available blocks, capacity, and mount point. With no path it lists
+    the CF root, /tmp, the current user's home, /spool if mounted, and
+    /dos if mounted. Give a file or directory to select its filesystem.
+    Relative paths start in the current directory.
 
-    On disk-loaded shells, -k displays the same allocation in 1 KiB
-    blocks. A spool slot reserves 32 blocks even for a small file or
-    a directory. Two RAM slots fit in one block. RAM usage rounds up.
-    Use -i to include used and free file slots and their utilization.
-    With -i alone, the block counts use 512-byte units. Combine -i
-    and -k to show slots alongside 1 KiB blocks.
+    The default unit is 512 bytes. Use -k for 1 KiB blocks or -b for
+    512-byte blocks. Use -i for inode or file slot counts. Capacity is
+    calculated from the original allocation before unit conversion.
 
-    Give a file or directory to display only the volume containing it.
-    Relative paths start in the current directory. Use /tmp, /spool,
-    or the current user's home directory to select their allocation.
+    The read-only CF root reports its reserved sectors, including both
+    root data banks. The RAM filesystems reserve one sector per slot and
+    round used 1 KiB blocks up. A spool slot reserves 64 KiB even for a
+    small file or a directory.
 
-    Give /dos or a DOS pathname to report data blocks on the
-    mounted DOS volume. Metadata blocks do not count toward this space.
-    The default unit is 512 bytes. Use -k for whole 1 KiB blocks.
-    With -i, FAT16 inode columns show dashes.
+    DOS statistics count FAT16 data clusters. The available blocks are
+    free on the DOS side since 286BSD mounts /dos read-only. The CF root
+    and FAT16 rows show dashes for inode statistics.
 
-    See mount for the other read-only filesystems.
+    Older shells report used and free slots in writable filesystems.

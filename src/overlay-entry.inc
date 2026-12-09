@@ -90,8 +90,7 @@ overlay_command cmd_cksum, 3, overlay_cksum
 overlay_command cmd_md5, 3, overlay_md5
 overlay_command cmd_uname, 3, overlay_uname
 overlay_command cmd_sysctl, 3, overlay_sysctl
-overlay_command cmd_df, CF_FILES_OVERLAY, overlay_df
-overlay_command df_dos, CF_PAGER_OVERLAY, overlay_df_dos
+overlay_command cmd_df, CF_PAGER_OVERLAY, overlay_df
 overlay_command cmd_logger, 3, overlay_logger
 overlay_command cmd_wall, 3, overlay_wall
 overlay_command cmd_basename, 5, overlay_basename

@@ -18,6 +18,7 @@ shell_import "pager_file_error", file_error
 shell_import "pager_file_kind", file_kind
 shell_import "pager_file_mtime", file_mtime
 shell_import "pager_file_target_path", file_target_path
+shell_import "pager_files", files
 shell_import "pager_flag_background", flag_background
 shell_import "pager_foreground", foreground
 shell_import "pager_history_entry", history_entry
@@ -29,6 +30,7 @@ shell_import "pager_line_limit", line_limit
 shell_import "pager_listing_consumer", listing_consumer
 shell_import "pager_lookup_directory", lookup_directory
 shell_import "pager_lookup_ram", lookup_ram
+shell_import "pager_match_child", match_child
 shell_import "pager_ls_date", ls_date
 shell_import "pager_ls_directory_only", ls_directory_only
 shell_import "pager_ls_is_directory", ls_is_directory
@@ -55,7 +57,7 @@ shell_import "pager_pipeline_syntax", pipeline_syntax
 shell_import "pager_print", print
 shell_import "pager_print_char", print_char
 shell_import "pager_print_dword", print_dword
-shell_import "pager_print_dword_six", print_dword_six
+shell_import "pager_print_dword_width", print_dword_width
 shell_import "pager_print_number", print_number
 shell_import "pager_print_space", print_space
 shell_import "pager_readkey", readkey
@@ -70,6 +72,7 @@ shell_import "pager_shell_path_word", shell_path_word
 shell_import "pager_shell_signed_integer", shell_signed_integer
 shell_import "pager_skip_spaces", skip_spaces
 shell_import "pager_sort_table", sort_table
+shell_import "pager_spool_root_path", spool_root_path
 shell_import "pager_split_argument", split_argument
 shell_import "pager_spool_stat", spool_stat
 shell_import "pager_stream_cat", stream_cat
@@ -78,6 +81,7 @@ shell_import "pager_stream_open", stream_open
 shell_import "pager_stream_read", stream_read
 shell_import "pager_test_terminal_descriptor", test_terminal_descriptor
 shell_import "pager_tmp_dir", tmp_dir
+shell_import "pager_tmp_files", tmp_files
 shell_import "pager_worker_error", worker_error
 shell_import "pager_write_span", write_span
 shell_import "pager_write_stderr_span", write_stderr_span

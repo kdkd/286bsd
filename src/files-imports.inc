@@ -1,7 +1,5 @@
 ; References from the file commands to the resident shell and runtime.
 shell_import "files_CC_SOURCE_MAX", CC_SOURCE_MAX
-shell_import "files_DF_INODES", DF_INODES
-shell_import "files_DF_KILOBYTES", DF_KILOBYTES
 shell_import "files_LINE_MAX", LINE_MAX
 shell_import "files_MAKE_MANIFEST_MAX", MAKE_MANIFEST_MAX
 shell_import "files_asm_prefix", asm_prefix
@@ -14,13 +12,11 @@ shell_import "files_cmd_make.default_kernel", cmd_make.default_kernel
 shell_import "files_cmd_make.kernel", cmd_make.kernel
 shell_import "files_cmd_make.world", cmd_make.world
 shell_import "files_copy_string", copy_string
-shell_import "files_df_dos", df_dos
 shell_import "files_disk_input_operand", disk_input_operand
 shell_import "files_exec_lookup", exec_lookup
 shell_import "files_exec_lookup_path", exec_lookup_path
 shell_import "files_executable", executable
 shell_import "files_executable_length", executable_length
-shell_import "files_fat_root_path", fat_root_path
 shell_import "files_file_append", file_append
 shell_import "files_file_bytes", file_bytes
 shell_import "files_file_error", file_error
@@ -29,8 +25,6 @@ shell_import "files_file_mtime", file_mtime
 shell_import "files_file_original", file_original
 shell_import "files_file_source", file_source
 shell_import "files_file_target_path", file_target_path
-shell_import "files_files", files
-shell_import "files_identity", identity
 shell_import "files_input_disk_path", input_disk_path
 shell_import "files_lib_atoi", lib_atoi
 shell_import "files_lib_getchar", lib_getchar

@@ -162,7 +162,8 @@ cf_root_marker
 %endif
 shell_workspace
 %ifdef CF_EXTENDED_IO
-%if CMP_HELD_OFFSET+root_buffer_bytes > CC_SOURCE_MAX+1 || KERNEL_COPY_LIMIT > 512
+; While cmp runs, the adjacent native launch scratch is also available.
+%if CMP_HELD_OFFSET+root_buffer_bytes > CC_SOURCE_MAX+1+EXEC_LAUNCH_BYTES || KERNEL_COPY_LIMIT > 512
     %error Comparison buffers exceed their workspace
 %endif
 %endif

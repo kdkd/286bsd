@@ -129,6 +129,8 @@ proc_diskctl:
     je proc_fat_geometry
     cmp ax, DISKCTL_FAT_FREE
     je proc_fat_free
+    cmp ax, DISKCTL_ROOT_BLOCKS
+    je .root_blocks
 %endif
     cmp bx, 0
     jne syscall.invalid
@@ -182,6 +184,13 @@ proc_diskctl:
     xor ax, ax
     jmp sys_return
 %ifdef CF_ROOT
+%ifdef CF_COMMAND_OVERLAYS
+.root_blocks:
+    cmp byte [cf_root_ready], 0
+    je syscall.invalid
+    mov ax, cf_root_sectors+cf_root_extra_sectors
+    jmp sys_return
+%endif
 .mounts:
     call get_current_tty
     mov si, mount_root_missing

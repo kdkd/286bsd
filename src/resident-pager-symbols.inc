@@ -4,7 +4,7 @@ resident_symbol "more_interactive.reload", more_interactive.reload
 resident_symbol "more_pause", more_pause
 resident_symbol "more_skip_lines", more_skip_lines
 resident_symbol "overlay_bracket", overlay_bracket
-resident_symbol "overlay_df_dos", overlay_df_dos
+resident_symbol "overlay_df", overlay_df
 resident_symbol "overlay_groups", overlay_groups
 resident_symbol "overlay_history", overlay_history
 resident_symbol "overlay_id", overlay_id

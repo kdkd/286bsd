@@ -12,6 +12,8 @@ help_text:
     db "Network: ifconfig, ping, netstat, tftp",13,10
 %endif
     db "Manuals: man command, apropos topic",13,10,0
+%elifdef CF_ROOT
+    db "ls cd cat more man",13,10,0
 %else
     db "Files: ls, cd, cat, more, edit. Manual: man command.",13,10,0
 %endif

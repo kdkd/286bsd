@@ -207,7 +207,7 @@ print_dword_width:
 %endif
     ret
 %ifdef CF_COMMAND_OVERLAYS
-dword_padding times 5 db ' '
+dword_padding times 9 db ' '
 %endif
 
 file_kind:

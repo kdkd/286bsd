@@ -382,8 +382,10 @@ async function checkDosCf() {
     await expect('rootfs: ' + imageName + ' on DOS CF');
     await commandLine('stty speed', '\r\n9600 baud (COM1, 8N1)\r\n');
     await commandLine('head -n 1 /dos/NEIGHBOR.TXT', '\r\nDOS file outside the BSD image\r\n');
-    const usage = await commandLine('df', '/spool');
-    const counts = usage.match(/\r\n\/spool +([0-9]+) +([0-9]+)\r\n/);
+    const usage = await commandLine('df -i', '/dos');
+    assert.match(usage, /\r\ncfroot +(\d+) +\1 +0 +100% +- +- +- {2}\/\r\n/);
+    assert.match(usage, /\r\nmsdosfs +\d+ +\d+ +\d+ +\d+% +- +- +- {2}\/dos\r\n/);
+    const counts = usage.match(/\r\nspoolfs +\d+ +\d+ +\d+ +\d+% +(\d+) +(\d+) +\d+% {2}\/spool\r\n/);
     assert.ok(counts, usage);
     assert.equal(Number(counts[1]) + Number(counts[2]), 112, usage);
     if (!releaseDir) assert.equal(Number(counts[1]), 0, usage);

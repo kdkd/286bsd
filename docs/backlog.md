@@ -14,7 +14,8 @@
 4. Add a CGI-style interface to the HTTP server and an example that
    reports detected hardware and available and used resources.
 5. Bring `df` headings and columns closer to modern BSD output and show
-   the root filesystem and `/dos` when mounted.
+   the root filesystem and `/dos` when mounted. Implemented in the
+   split-shell CF build.
 6. Run `rc.local` at boot and provide a one-shot `ntpdate`-style command
    that can set the system clock from an NTP pool server.
 7. Clarify the `ne0` settings in `rc.conf`. Explain when DHCP supplies

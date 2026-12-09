@@ -1,10 +1,8 @@
-%define cmd_df overlay_df
 %define cmd_file overlay_file
 %define cmd_wc overlay_wc
 %define cmd_tee overlay_tee
 %define cmd_cp overlay_cp
 %define cmd_mv overlay_mv
-%include "df-user.inc"
 %include "file-type.inc"
 %include "wc.inc"
 %include "tee.inc"
@@ -28,8 +26,6 @@ binary_tool_data
 %include "od.inc"
 %undef cmd_od
 %undef dump_bytes
-df_data
-%undef cmd_df
 %undef cmd_file
 %undef cmd_wc
 %undef cmd_tee

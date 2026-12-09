@@ -1,7 +1,10 @@
 %define cmd_spin overlay_spin
 spin_command_code
 %undef cmd_spin
-%include "df-dos.inc"
+%define cmd_df overlay_df
+%include "df-user.inc"
+df_data
+%undef cmd_df
 %include "pager.inc"
 pager_data
 %include "shell-test.inc"
