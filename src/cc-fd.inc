@@ -102,65 +102,15 @@ cc_fgetc_expression:
 
 token_stdin db "stdin",0
 
-cc_pipe_expression:
-    push word U(cc_pipe_code)
-    jmp cc_fd_inline_pointer
-
-cc_getenv_expression:
-    push word U(cc_getenv_code)
-cc_fd_inline_pointer:
-    call cc_fd_begin_pointer
-    jc cc_fd_error
-    jmp cc_inline_call
-
-cc_fork_expression:
-    push word U(cc_fork_code)
-    mov bx, U(token_lparen)
-    call cc_token
-    jc cc_fd_error
-    jmp cc_inline_call
-
-cc_waitpid_expression:
-    push word U(cc_waitpid_code)
-cc_fd_inline_npn:
-    call cc_fd_begin_number
-    jc cc_fd_error
-    call cc_fd_next_pointer
-    jc cc_fd_error
-    call cc_fd_next_number
-    jc cc_fd_error
-    jmp cc_inline_call
-
-cc_dup_expression:
-    push word U(cc_dup_code)
-    call cc_fd_begin_number
-    jc cc_fd_error
-    jmp cc_inline_call
-
-cc_dup2_expression:
-    push word U(cc_dup2_code)
-    call cc_fd_begin_number
-    jc cc_fd_error
-    call cc_fd_next_number
-    jc cc_fd_error
-    jmp cc_inline_call
-
-cc_checked_add:
-    push word U(cc_checked_add_code)
-    jmp cc_checked_operands
-cc_checked_sub:
-    push word U(cc_checked_sub_code)
-    jmp cc_checked_operands
-cc_checked_mul:
-    push word U(cc_checked_mul_code)
-cc_checked_operands:
-    call cc_fd_begin_number
-    jc cc_fd_error
-    call cc_fd_next_number
-    jc cc_fd_error
-    call cc_fd_next_pointer
-    jc cc_fd_error
-    jmp cc_inline_call
+cc_inline_builtin cc_pipe_expression, cc_pipe_code, CC_ARGS_P
+cc_inline_builtin cc_getenv_expression, cc_getenv_code, CC_ARGS_P
+cc_inline_builtin cc_fork_expression, cc_fork_code, CC_ARGS_NONE
+cc_inline_builtin cc_waitpid_expression, cc_waitpid_code, CC_ARGS_NPN
+cc_inline_builtin cc_dup_expression, cc_dup_code, CC_ARGS_N
+cc_inline_builtin cc_dup2_expression, cc_dup2_code, CC_ARGS_NN
+cc_inline_builtin cc_checked_add, cc_checked_add_code, CC_ARGS_NNP
+cc_inline_builtin cc_checked_sub, cc_checked_sub_code, CC_ARGS_NNP
+cc_inline_builtin cc_checked_mul, cc_checked_mul_code, CC_ARGS_NNP
 
 cc_execl_expression:
     call cc_fd_begin_pointer
@@ -272,17 +222,9 @@ cc_execv_expression:
     jc cc_fd_error
     jmp cc_inline_call
 
-cc_rename_expression:
-    push word U(cc_rename_code)
-    jmp cc_string_pair
-
-cc_logwrite_expression:
-    push word U(cc_logwrite_code)
-    jmp cc_fd_inline_pointer
-
-cc_rtcget_expression:
-    push word U(cc_rtcget_code)
-    jmp cc_fd_inline_pointer
+cc_inline_builtin cc_rename_expression, cc_rename_code, CC_ARGS_PP
+cc_inline_builtin cc_logwrite_expression, cc_logwrite_code, CC_ARGS_P
+cc_inline_builtin cc_rtcget_expression, cc_rtcget_code, CC_ARGS_P
 
 cc_rtcget_code:
     db .end-.first
@@ -291,9 +233,7 @@ cc_rtcget_code:
     rtc_read_retry SYS_RTCGET
 .end:
 
-cc_rtcset_expression:
-    push word U(cc_rtcset_code)
-    jmp cc_fd_inline_pointer
+cc_inline_builtin cc_rtcset_expression, cc_rtcset_code, CC_ARGS_P
 
 cc_rtcset_code:
     db .end-.first
@@ -302,21 +242,8 @@ cc_rtcset_code:
     sys SYS_SETCLOCK
 .end:
 
-cc_getdirentries_expression:
-    push word U(cc_getdirentries_code)
-    call cc_fd_begin_number
-    jc cc_fd_error
-    call cc_fd_next_pointer
-    jc cc_fd_error
-    call cc_fd_next_number
-    jc cc_fd_error
-    call cc_fd_next_pointer
-    jc cc_fd_error
-    jmp cc_inline_call
-
-cc_atinfo_expression:
-    push word U(cc_atinfo_code)
-    jmp cc_fd_inline_npn
+cc_inline_builtin cc_getdirentries_expression, cc_getdirentries_code, CC_ARGS_NPNP
+cc_inline_builtin cc_atinfo_expression, cc_atinfo_code, CC_ARGS_NPN
 
 cc_atinfo_code:
     db .end-.first
@@ -327,81 +254,59 @@ cc_atinfo_code:
     sys SYS_ATINFO
 .end:
 
-cc_vga_expression:
-    push word U(cc_vga_code)
-    call cc_fd_begin_number
-    jc cc_fd_error
-    call cc_fd_next_pointer
-    jc cc_fd_error
-    call cc_fd_next_number
-    jc cc_fd_error
-    call cc_fd_next_number
-    jc cc_fd_error
-    call cc_fd_next_number
-    jc cc_fd_error
-    jmp cc_inline_call
+cc_inline_builtin cc_vga_expression, cc_vga_code, CC_ARGS_NPNNN
+cc_inline_builtin cc_strchr_expression, cc_strchr_code, CC_ARGS_PN
+cc_inline_builtin cc_strrchr_expression, cc_strrchr_code, CC_ARGS_PN
+cc_inline_builtin cc_strstr_expression, cc_strstr_code, CC_ARGS_PP
+cc_inline_builtin cc_strcpy_expression, cc_strcpy_code, CC_ARGS_PP
+cc_inline_builtin cc_strcat_expression, cc_strcat_code, CC_ARGS_PP
+cc_inline_builtin cc_memcpy_expression, cc_memcpy_code, CC_ARGS_PPN
+cc_inline_builtin cc_memmove_expression, cc_memmove_code, CC_ARGS_PPN
+cc_inline_builtin cc_strncpy_expression, cc_strncpy_code, CC_ARGS_PPN
+cc_inline_builtin cc_strncat_expression, cc_strncat_code, CC_ARGS_PPN
+cc_inline_builtin cc_memcmp_expression, cc_memcmp_code, CC_ARGS_PPN
+cc_inline_builtin cc_memset_expression, cc_memset_code, CC_ARGS_PNN
+cc_inline_builtin cc_memchr_expression, cc_memchr_code, CC_ARGS_PNN
 
-cc_strchr_expression:
-    push word U(cc_strchr_code)
-    jmp cc_find_character
-cc_strrchr_expression:
-    push word U(cc_strrchr_code)
-cc_find_character:
-    call cc_fd_begin_pointer
-    jc cc_fd_error
-    call cc_fd_next_number
-    jc cc_fd_error
-    jmp cc_inline_call
-
-cc_strstr_expression:
-    push word U(cc_strstr_code)
-    jmp cc_string_pair
-cc_strcpy_expression:
-    push word U(cc_strcpy_code)
-    jmp cc_string_pair
-cc_strcat_expression:
-    push word U(cc_strcat_code)
-cc_string_pair:
-    call cc_fd_begin_pointer
-    jc cc_fd_error
-    call cc_fd_next_pointer
-    jc cc_fd_error
-    jmp cc_inline_call
-
-cc_memcpy_expression:
-    push word U(cc_memcpy_code)
-    jmp cc_memory_pair
-cc_memmove_expression:
-    push word U(cc_memmove_code)
-    jmp cc_memory_pair
-cc_strncpy_expression:
-    push word U(cc_strncpy_code)
-    jmp cc_memory_pair
-cc_strncat_expression:
-    push word U(cc_strncat_code)
-    jmp cc_memory_pair
-cc_memcmp_expression:
-    push word U(cc_memcmp_code)
-cc_memory_pair:
-    call cc_fd_begin_pointer
-    jc cc_fd_error
-    call cc_fd_next_pointer
-    jc cc_fd_error
-    jmp cc_memory_count
-
-cc_memset_expression:
-    push word U(cc_memset_code)
-    jmp cc_memory_byte
-cc_memchr_expression:
-    push word U(cc_memchr_code)
-cc_memory_byte:
-    call cc_fd_begin_pointer
-    jc cc_fd_error
-    call cc_fd_next_number
-    jc cc_fd_error
-cc_memory_count:
-    call cc_fd_next_number
-    jc cc_fd_error
+; A descriptor follows CALL. Keep the target under the signature so
+; both existing call emitters can finish the operation and pop it.
+cc_fixed_arguments:
+    pop bx
+    push word [bx]
+    xor cx, cx
+    mov cl, [bx+2]
+    shl cx, 1
+    shr cl, 1
+    mov bx, U(token_lparen)
+    jmp .delimiter
+.next:
+    shr cl, 1
+    push cx
+    jc .pointer
+    call cc_fd_number_arg
+    jmp .argument_done
+.pointer:
+    call cc_fd_pointer_arg
+.argument_done:
+    jc .fail
+    pop cx
+    mov bx, U(token_comma)
+    cmp cl, 1
+    je .finish
+.delimiter:
+    push cx
+    call cc_token
+    jc .fail
+    pop cx
+    cmp cl, 1
+    jne .next
+.finish:
+    test ch, ch
+    jnz cc_inline_call
+    jmp cc_fd_finish
+.fail:
+    pop cx
+    jmp cc_fd_error
 
 cc_inline_call:
     mov bx, U(token_rparen)
@@ -760,6 +665,20 @@ cc_memcmp_code:
 %include "cc-socket.inc"
 %endif
 
+%ifdef CF_COMMAND_OVERLAYS
+cc_native_builtin cc_ioctl_expression, lib_ioctl, CC_ARGS_NNP
+cc_native_builtin cc_lseek_expression, lib_lseek, CC_ARGS_NNN
+cc_native_builtin cc_ftruncate_expression, lib_ftruncate, CC_ARGS_NN
+cc_native_builtin cc_strncmp_expression, lib_strncmp, CC_ARGS_PPN
+cc_native_builtin cc_unlink_expression, lib_unlink, CC_ARGS_P
+cc_native_builtin cc_rmdir_expression, lib_rmdir, CC_ARGS_P
+cc_native_builtin cc_chdir_expression, lib_chdir, CC_ARGS_P
+cc_native_builtin cc_mkdir_expression, lib_mkdir, CC_ARGS_PN
+cc_native_builtin cc_getcwd_expression, lib_getcwd, CC_ARGS_PN
+cc_native_builtin cc_stat_expression, lib_stat, CC_ARGS_PP
+cc_native_builtin cc_fstat_expression, lib_fstat, CC_ARGS_NP
+cc_native_builtin cc_gettimeofday_expression, lib_gettimeofday, CC_ARGS_PN
+%else
 cc_ioctl_expression:
     mov ax, WX(lib_ioctl)
     push ax
@@ -846,13 +765,10 @@ cc_fd_finish_pointer:
     call cc_fd_next_pointer
     jc cc_fd_error
     jmp cc_fd_finish
-
-%ifdef CF_COMMAND_OVERLAYS
-cc_gettimeofday_expression:
-    mov ax, WX(lib_gettimeofday)
-    jmp cc_path_number_operation
+%endif
 %endif
 
+%ifdef CF_EXTENDED_IO
 cc_fd_begin_pointer:
     mov bx, U(token_lparen)
     call cc_token

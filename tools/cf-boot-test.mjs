@@ -6428,10 +6428,25 @@ async function checkNativeLibrary(serial) {
     await command('cc -o /spool/ctype /spool/ctype.c', 'cc: wrote /spool/ctype');
     await command('/spool/ctype', '\r\nASCII ctype verified: Ok\r\n');
     await command('echo $?', '\r\n0\r\n');
+    await command('write /spool/call.c int main(void){char buf[4]; int off[2];', prompt);
+    await command('append /spool/call.c if(lseek32(-1,off,0)!=-1) return 41;', prompt);
+    await command('append /spool/call.c return strncmp(memcpy(buf,"286",4),"286",4);}', prompt);
+    await command('cc -o /spool/fixed-call /spool/call.c', 'cc: wrote /spool/fixed-call');
+    await command('/spool/fixed-call', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('write /spool/call.c int main(void){char buf[4]; return memcmp(buf,"x");}', prompt);
+    await command('cc -o /spool/fixed-call /spool/call.c', 'cc: unsupported syntax or size');
+    await command('echo $?', '\r\n1\r\n');
+    await command('write /spool/call.c int main(void){char buf[4]; return strncmp(buf,"x",1,1);}', prompt);
+    await command('cc -o /spool/fixed-call /spool/call.c', 'cc: unsupported syntax or size');
+    await command('echo $?', '\r\n1\r\n');
+    await command('/spool/fixed-call', prompt);
+    await command('echo $?', '\r\n0\r\n');
   });
   writeFileSync(disk, baseline);
   console.log('Passed: native getopt parses grouped options, arguments, terminators and errors with per-run state.');
   console.log('Passed: native ctype classifications and case conversion cover every unsigned byte and EOF.');
+  console.log('Passed: native builtin calls nest and reject missing or extra arguments without replacing output.');
 }
 
 async function checkExpand(serial) {

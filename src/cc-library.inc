@@ -16,9 +16,7 @@ cc_library_calls:
     cc_table_entry "toupper", U(cc_toupper)
     db 0
 
-cc_lseek32_expression:
-    push word U(cc_lseek32_code)
-    jmp cc_fd_inline_npn
+cc_inline_builtin cc_lseek32_expression, cc_lseek32_code, CC_ARGS_NPN
 
 cc_lseek32_code:
     db .end-.first

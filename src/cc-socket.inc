@@ -1,19 +1,13 @@
-cc_socket_expression:
-    push word U(cc_socket_code)
-    call cc_fd_begin_number
-    jc cc_fd_error
-    call cc_fd_next_number
-    jc cc_fd_error
-    jmp cc_socket_number
-
-cc_resolve_expression:
-    push word U(cc_resolve_code)
-    call cc_fd_begin_pointer
-    jc cc_fd_error
-    call cc_fd_next_pointer
-    jc cc_fd_error
-    jmp cc_inline_call
-
+cc_inline_builtin cc_socket_expression, cc_socket_code, CC_ARGS_NNN
+cc_inline_builtin cc_resolve_expression, cc_resolve_code, CC_ARGS_PP
+cc_inline_builtin cc_bind_expression, cc_bind_code, CC_ARGS_NPN
+cc_inline_builtin cc_connect_expression, cc_connect_code, CC_ARGS_NPN
+cc_inline_builtin cc_poll_expression, cc_poll_code, CC_ARGS_PNN
+cc_inline_builtin cc_shutdown_expression, cc_shutdown_code, CC_ARGS_NN
+cc_inline_builtin cc_listen_expression, cc_listen_code, CC_ARGS_NN
+cc_inline_builtin cc_accept_expression, cc_accept_code, CC_ARGS_NPP
+cc_inline_builtin cc_sendto_expression, cc_sendto_code, CC_ARGS_NPNNPN
+cc_inline_builtin cc_recvfrom_expression, cc_recvfrom_code, CC_ARGS_NPNNPP
 cc_resolve_code:
     db .end-.first
 .first:
@@ -21,71 +15,6 @@ cc_resolve_code:
     pop si
     sys SYS_RESOLVE
 .end:
-
-cc_bind_expression:
-    push word U(cc_bind_code)
-    jmp cc_fd_inline_npn
-cc_connect_expression:
-    push word U(cc_connect_code)
-    jmp cc_fd_inline_npn
-cc_socket_number:
-    call cc_fd_next_number
-    jc cc_fd_error
-    jmp cc_inline_call
-
-cc_poll_expression:
-    push word U(cc_poll_code)
-    mov bx, U(token_lparen)
-    call cc_token
-    jc cc_fd_error
-    call cc_fd_pointer_arg
-    jc cc_fd_error
-    call cc_fd_next_number
-    jc cc_fd_error
-    jmp cc_socket_number
-
-cc_shutdown_expression:
-    push word U(cc_shutdown_code)
-    jmp cc_socket_value
-cc_listen_expression:
-    push word U(cc_listen_code)
-cc_socket_value:
-    call cc_fd_begin_number
-    jc cc_fd_error
-    jmp cc_socket_number
-
-cc_accept_expression:
-    push word U(cc_accept_code)
-    call cc_fd_begin_number
-    jc cc_fd_error
-    call cc_fd_next_pointer
-    jc cc_fd_error
-    jmp cc_socket_peer_length
-
-cc_sendto_expression:
-    mov ax, U(cc_sendto_code)
-    jmp cc_udp_expression
-cc_recvfrom_expression:
-    mov ax, U(cc_recvfrom_code)
-cc_udp_expression:
-    push ax
-    call cc_fd_begin_number
-    jc cc_fd_error
-    call cc_fd_next_pointer
-    jc cc_fd_error
-    call cc_fd_next_number
-    jc cc_fd_error
-    call cc_fd_next_number
-    jc cc_fd_error
-    call cc_fd_next_pointer
-    jc cc_fd_error
-    mov bx, sp
-    cmp word [ss:bx], U(cc_recvfrom_code)
-    jne cc_socket_number
-cc_socket_peer_length:
-    call cc_fd_next_pointer
-    jc cc_fd_error
-    jmp cc_inline_call
 
 %macro cc_udp_syscall 3
 %1:
