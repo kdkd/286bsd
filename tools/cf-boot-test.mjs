@@ -23,9 +23,9 @@ const partition = join(scratch, 'partition.img');
 const disk = join(scratch, 'disk.img');
 const prompt = 'at286% ';
 
-async function withGuest(io, check, commandTimeout = 10000) {
+async function withGuest(io, check, commandTimeout = 10000, ram = '1M') {
   const guest = spawn(qemu, [
-    '-machine', 'isapc', '-cpu', '486', '-m', '1M', '-boot', 'c', '-no-reboot',
+    '-machine', 'isapc', '-cpu', '486', '-m', ram, '-boot', 'c', '-no-reboot',
     '-drive', 'file=' + disk + ',if=ide,format=raw', '-display', 'none', ...io,
   ], { stdio: ['pipe', 'pipe', 'inherit'] });
   const closed = once(guest, 'close');
@@ -51,6 +51,57 @@ async function withGuest(io, check, commandTimeout = 10000) {
     guest.kill();
     await closed;
   }
+}
+
+async function checkWorkerHeap(serial) {
+  const source = join(scratch, 'heap-smoke.c');
+  writeFileSync(source, [
+    '#include <unistd.h>', '#include <stdio.h>', '#include <string.h>', '#include <fcntl.h>',
+    'int main(int argc, char **argv){',
+    'int local[2]={1221,204}; int status[1], child, fd, old;',
+    'char *p, *q; old=(int)sbrk(0); if(old!=7680) return 1;',
+    'if(argc>1 && strcmp(argv[1],"exec-ok")==0){',
+    'p=sbrk(8001); if((int)p!=old || p[0] || p[8000]) return 2;',
+    'puts("exec reset and cleared the heap");return 0;}',
+    'p=sbrk(8001);',
+    'if(argc>1 && strcmp(argv[1],"low")==0){',
+    'if((int)p!=-1 || (int)sbrk(0)!=old) return 3;',
+    'puts("low memory keeps the original break");return 0;}',
+    'if((int)p!=old || (int)sbrk(0)!=old+8001) return 4;',
+    'if(local[0]!=1221 || local[1]!=204 || p[0] || p[8000]) return 5;',
+    'p[0]=8; p[8000]=91; strcpy(p+100,"/spool/heap-output");',
+    'fd=open(p+100,O_CREAT|O_TRUNC|O_RDWR,0600);',
+    'if(fd<0 || write(fd,p+8000,1)!=1) return 6;',
+    'if(write(fd,p+8000,2)!=-1 || close(fd)) return 7;',
+    'child=fork(); if(child<0) return 8;',
+    'if(child==0){',
+    'if((int)sbrk(0)!=old+8001 || p[0]!=8 || p[8000]!=91) return 9;',
+    'p[0]=77; p[8000]=89; return 0;}',
+    'if(waitpid(child,status,0)!=child || status[0]!=0) return 10;',
+    'if(p[0]!=8 || p[8000]!=91) return 11;',
+    'q=sbrk(-7999); if((int)q!=old+8001 || (int)sbrk(0)!=old+2) return 12;',
+    'q=sbrk(7999); if((int)q!=old+2 || p[8000] || p[0]!=8) return 13;',
+    'if((int)sbrk(32767)!=-1 || (int)sbrk(-32768)!=-1) return 14;',
+    'if((int)sbrk(8895)!=old+8001 || (int)sbrk(0)!=24576) return 15;',
+    'if((int)sbrk(1)!=-1 || (int)sbrk(-16897)!=-1) return 16;',
+    'strcpy(p+100,"/spool/heap-smoke");',
+    'execl(p+100,"heap-smoke","exec-ok",0); return 17;}', '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'heap-smoke.c', source]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cc -o /spool/heap-smoke /spool/heap-smoke.c', 'cc: wrote /spool/heap-smoke');
+    await command('/spool/heap-smoke low', '\r\nlow memory keeps the original break\r\n');
+    await command('echo $?', '\r\n0\r\n');
+  });
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('/spool/heap-smoke', '\r\nexec reset and cleared the heap\r\n');
+    await command('echo $?', '\r\n0\r\n');
+    await command('cat /spool/heap-output', '\r\n[at286% ');
+    await command('rm /spool/heap-smoke /spool/heap-smoke.c /spool/heap-output', prompt);
+  }, 10000, '4M');
+  console.log('Passed: sbrk checks memory limits and clears new bytes, fork copies the heap, and exec resets it.');
 }
 
 async function checkWhoStamp(serial) {
@@ -7595,6 +7646,7 @@ try {
     .trim().split(/\s+/, 2).join(' ');
   const serial = ['-monitor', 'none', '-serial', 'stdio'];
   if (shell) {
+    await checkWorkerHeap(serial);
     await checkTimePipeline(serial);
     await checkCrossGroupMove(serial);
     await checkMd5(serial, fixture);

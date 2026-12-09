@@ -121,6 +121,7 @@ proc_getenv:
     test dx, dx
     jz vfs_empty
     mov es, [user_alias+bx]
+    mov cx, [user_sizes+bx]
     mov di, worker_environment
 .record:
     xor bx, bx
@@ -133,7 +134,7 @@ proc_getenv:
     add di, 2
     mov si, dx
 .name:
-    cmp si, WORKER_BYTES
+    cmp si, cx
     jae vfs_empty
     cmp di, bx
     jae .next

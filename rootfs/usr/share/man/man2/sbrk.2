@@ -1,0 +1,17 @@
+SBRK(2)  286BSD System Calls
+
+void *sbrk(int increment);
+
+Change the calling program's break by increment bytes and return the
+previous break. An increment of zero queries the break. A negative
+increment releases space. Newly allocated bytes are cleared.
+
+In the split-shell CF build the break starts at byte 7680. With an open
+A20 line and at least 832 KiB of extended memory, a worker can grow its
+break to byte 24576 without changing existing addresses. Its larger
+arena stays in RAM.
+fork copies the heap and exec resets the break.
+
+The call returns (void *)-1 if the new break is out of range or extended
+memory cannot hold the larger arena. The native C compiler accepts
+(int)p == -1 to check a pointer result p.

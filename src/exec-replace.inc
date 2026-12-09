@@ -104,11 +104,14 @@ proc_execl:
     inc cx
     mov [execl_argc], cx
     mov es, [user_alias+bx]
+    mov dx, [user_sizes+bx]
+    mov [execl_limit], dx
     mov ax, cx
     shl ax, 1
     add ax, [bp+F_DX]
     jc syscall.invalid
-    cmp ax, WORKER_BYTES-2
+    sub dx, 2
+    cmp ax, dx
     ja syscall.invalid
     mov bx, ax
     mov di, EXEC_ARGS_OFFSET
@@ -129,6 +132,8 @@ proc_execv:
     cmp bx, 2*TTY_COUNT
     jb syscall.invalid
     mov es, [user_alias+bx]
+    mov ax, [user_sizes+bx]
+    mov [execl_limit], ax
     mov bx, [bp+F_DX]
     test bx, bx
     jz syscall.invalid
@@ -149,7 +154,9 @@ proc_execv:
     xor cx, cx
     mov di, EXEC_ARGS_OFFSET
 .argument:
-    cmp bx, WORKER_BYTES-2
+    mov ax, [execl_limit]
+    sub ax, 2
+    cmp bx, ax
     ja syscall.invalid
     mov si, [es:bx]
     test si, si
@@ -175,7 +182,7 @@ execl_copy_arg:
     test si, si
     jz .invalid
 .byte:
-    cmp si, WORKER_BYTES
+    cmp si, [execl_limit]
     jae .invalid
     cmp di, EXEC_ARGS_OFFSET+EXEC_ARG_BYTES
     jae .invalid
@@ -219,6 +226,14 @@ execl_ready:
     shr si, 6
     inc byte [ss:SPOOL_REFS+si-1]
 .arena:
+    cmp word [ss:WORKER_BREAKS+bx-2*TTY_COUNT], 0
+    je .load_template
+    push ds
+    pop es
+    mov dx, WORKER_BYTES
+    mov [ss:WORKER_BREAKS+bx-2*TTY_COUNT], dx
+    call worker_data_limit
+.load_template:
     mov es, [user_alias+bx]
     push word [es:worker_input_size]
     push word [es:worker_input_next]
@@ -276,7 +291,7 @@ exec_stage_folded:
 execvp_stage:
     mov es, [user_alias+bx]
     mov di, vfs_input
-    mov dx, WORKER_BYTES
+    mov dx, [user_sizes+bx]
     call copy_user_path
     jc .missing
     mov di, vfs_input
@@ -341,7 +356,8 @@ execvp_stage:
     sub cx, di
     jz .next
     mov si, [bp+F_SI]
-    mov dx, WORKER_BYTES
+    mov bx, [current]
+    mov dx, [user_sizes+bx]
     call copy_user_path_bounded
     jc .next
     call exec_stage_input
@@ -490,6 +506,7 @@ execl_stage_fat:
 
 %macro execl_bss 0
 execl_argc resw 1
+execl_limit resw 1
 execl_arg_bytes resw 1
 execl_record resw 1
 execl_text_sum resw 1

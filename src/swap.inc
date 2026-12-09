@@ -112,12 +112,20 @@ swap_map:
     mov [di], ax
     mov dl, [si+2]
     mov [di+2], dl
+%ifdef CF_COMMAND_OVERLAYS
+    mov word [di-2], WORKER_BYTES-1
+%endif
     imul di, bx, 12
     add di, LDT_STORAGE+8+2
     mov [ss:di], ax
     mov [ss:di+2], dl
     mov [ss:di+8], ax
     mov [ss:di+10], dl
+%ifdef CF_COMMAND_OVERLAYS
+    mov word [ss:di+6], WORKER_BYTES-1
+    mov word [user_sizes+bx], WORKER_BYTES
+    mov word [ss:WORKER_BREAKS+bx-2*TTY_COUNT], 0
+%endif
     ret
 
 swap_release:
@@ -152,6 +160,11 @@ swap_lba:
 swap_out:
     cmp byte [swap_enabled], 0
     je .error
+%ifdef CF_COMMAND_OVERLAYS
+    ; Large workers occupy private extended RAM outside the CF swap banks.
+    cmp word [ss:WORKER_BREAKS+bx-2*TTY_COUNT], 0
+    jne .error
+%endif
     cmp word [active+bx], PROC_STOP
     je .save
     cmp word [active+bx], PROC_SLEEP_WAIT

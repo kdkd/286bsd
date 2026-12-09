@@ -54,6 +54,7 @@ pipe(2) - create an anonymous pipe
 poll(2) - wait for file descriptor events
 printf(1) - format arguments and binary bytes
 rename(2) - change the name of a regular file
+sbrk(2) - change a native worker's program break
 sh(1) - run shell commands and scripts
 sh-cf(1) - disk-loaded shell features
 split(1) - divide a file into pieces by byte or line count

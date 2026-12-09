@@ -490,7 +490,11 @@ vfs_copy_path:
 vfs_copy_path_from_si:
     mov es, [user_alias+bx]
     mov di, vfs_input
+%ifdef CF_COMMAND_OVERLAYS
+    mov dx, [user_sizes+bx]
+%else
     mov dx, WORKER_BYTES
+%endif
     call copy_user_path
     jc .bad
 .fold_input:

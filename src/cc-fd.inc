@@ -314,6 +314,13 @@ cc_getenv_code:
     sys SYS_GETENV
 .end:
 
+cc_sbrk_code:
+    db .end-.first
+.first:
+    pop bx
+    sys SYS_SBRK
+.end:
+
 cc_strchr_code:
     db .end-.first
 .first:
@@ -1172,6 +1179,7 @@ cc_fd_calls:
 %ifdef CF_COMMAND_OVERLAYS
 cc_pointer_calls:
     cc_builtin_inline "getenv", cc_getenv_code, CC_ARGS_P
+    cc_builtin_inline "sbrk", cc_sbrk_code, CC_ARGS_N
     cc_builtin_inline "strchr", cc_strchr_code, CC_ARGS_PN
     cc_builtin_inline "strrchr", cc_strrchr_code, CC_ARGS_PN
     cc_builtin_inline "strstr", cc_strstr_code, CC_ARGS_PP

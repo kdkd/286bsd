@@ -55,7 +55,9 @@ proc_getdirentries:
     mov si, [bp+F_SI]
     test si, si
     jz syscall.invalid
-    cmp si, WORKER_BYTES-4
+    mov ax, [user_sizes+bx]
+    sub ax, 4
+    cmp si, ax
     ja syscall.invalid
     cmp word [bp+F_DX], 0
     je syscall.invalid

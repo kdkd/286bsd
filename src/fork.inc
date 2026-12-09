@@ -6,20 +6,37 @@ proc_fork:
     and bx, 2*TTY_COUNT-2
     call alloc_child
     jc syscall.invalid
+    mov si, [current]
+    mov ax, [ss:WORKER_BREAKS+si-2*TTY_COUNT]
+    test ax, ax
+    jnz .large
     call swap_claim
     jc syscall.invalid
+    jmp .child
+.large:
+    push ax
+    push ds
+    pop es
+    call worker_heap_map
+    pop dx
+    call worker_data_limit
+    mov [ss:WORKER_BREAKS+bx-2*TTY_COUNT], dx
+.child:
     mov dx, [current]
     mov [ss:WORKER_PARENT_OFFSET+bx], dx
     mov si, dx
     mov ax, [ss:WORKER_KIND_OFFSET+si]
     mov [ss:WORKER_KIND_OFFSET+bx], ax
     mov es, [user_alias+bx]
+    mov cx, [user_sizes+bx]
     push ds
     mov ds, [user_alias+si]
     xor si, si
     xor di, di
-    mov cx, WORKER_BYTES/2
+    shr cx, 1
     rep movsw
+    adc cx, cx
+    rep movsb
     pop ds
 
     mov si, dx
@@ -122,7 +139,9 @@ proc_waitpid:
     jne syscall.invalid
 .status:
     mov di, [bp+F_DX]
-    cmp di, WORKER_BYTES-2
+    mov cx, [user_sizes+bx]
+    sub cx, 2
+    cmp di, cx
     ja syscall.invalid
     cmp word [active+si], PROC_DONE
     jne .running

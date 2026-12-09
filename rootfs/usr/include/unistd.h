@@ -33,6 +33,7 @@ int getopt(int, char * const [], const char *);
  * byte. Errors return -1. Boot records include a trailing NUL. */
 #define ATINFO_SPOOL 0xffff
 int atinfo(unsigned int, void *, size_t);
+void *sbrk(int);
 extern char *optarg;
 extern int optind, opterr, optopt, optreset;
 #endif

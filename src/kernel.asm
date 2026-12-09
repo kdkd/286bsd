@@ -155,7 +155,8 @@ org 0x100
     %assign SPOOL_STAGE_PARENT_ID (SPOOL_STAGE_PARENT+2*TTY_COUNT)
     %assign WORKER_PARENT_OFFSET (SPOOL_STAGE_PARENT_ID+2*TTY_COUNT)
     %assign WORKER_TERMSIG_OFFSET (WORKER_PARENT_OFFSET+2*PROC_COUNT)
-    %assign STACK_STATE_END (WORKER_TERMSIG_OFFSET+2*PROC_COUNT)
+    %assign WORKER_BREAKS (WORKER_TERMSIG_OFFSET+2*PROC_COUNT)
+    %assign STACK_STATE_END (WORKER_BREAKS+2*(PROC_COUNT-TTY_COUNT))
 %else
     %assign STACK_STATE_END TEXT_STATE_END
 %endif
@@ -1467,6 +1468,7 @@ sysvec:
     dw proc_atinfo
     dw proc_script_frame
     dw syscall.monotonic
+    dw proc_sbrk
 %endif
 %if ($-sysvec)/2 != SYS_LAST_CALL+1
     %error Syscall table and dispatch limit do not agree
@@ -1665,6 +1667,7 @@ TEMPLATE_BYTES equ template_end-entry
 %include "proc.inc"
 %ifdef CF_COMMAND_OVERLAYS
 %include "exec-replace.inc"
+%include "worker-heap.inc"
 %include "worker-env.inc"
 %include "fork.inc"
 %include "pipe.inc"

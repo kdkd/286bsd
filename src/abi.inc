@@ -89,6 +89,8 @@
     %define SHELL_VAR_BYTES 352
     %define WORKER_ENV_BYTES 512
     %define WORKER_BYTES 7680
+    %define WORKER_HEAP_BYTES 24576
+    %define WORKER_HEAP_BANK 0x1a
     %define WORKER_EXT 4096
 %elifdef CF_EXTENDED_IO
     %define WORKER_BYTES 6144
@@ -477,6 +479,7 @@
 %define SYS_ATINFO    115
 %define SYS_SCRIPT_FRAME 116
 %define SYS_MONOTONIC 117
+%define SYS_SBRK 118
 %define SCRIPT_FRAME_SAVE 0
 %define SCRIPT_FRAME_RESTORE 1
 %define DATE_TEXT_BYTES 20
@@ -533,7 +536,7 @@
 %%done:
 %endmacro
 %ifdef CF_COMMAND_OVERLAYS
-    %assign SYS_LAST_CALL SYS_MONOTONIC
+    %assign SYS_LAST_CALL SYS_SBRK
 %elifdef CF_EXTENDED_IO
     %assign SYS_LAST_CALL SYS_RMDIR
 %elifdef CF_ROOT
