@@ -1,7 +1,7 @@
 ; DHCP for ISA Ethernet. The current address stays in effect during
 ; discovery until the selected server acknowledges the request.
-%define DHCP_PAYLOAD (UDP+8)
-%define DHCP_SERVER_WIRE (67 << 8)
+%assign DHCP_PAYLOAD UDP+8
+%assign DHCP_SERVER_WIRE 67 << 8
 %define DHCP_BYTES 300
 %define DHCP_OPTIONS 240
 %define DHCP_DISCOVER 1

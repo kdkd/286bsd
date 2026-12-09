@@ -612,10 +612,12 @@ cmd_fg:
     sys SYS_JOBCTL
     jmp foreground
 
+%ifndef CF_COMMAND_OVERLAYS
 cmd_wait:
     call job_pid
     jc worker_error
     jmp foreground
+%endif
 
 job_pid:
     cmp byte [si], '%'
@@ -647,6 +649,9 @@ job_pid:
     ret
 
 foreground:
+%ifdef CF_COMMAND_OVERLAYS
+    xor cx, cx
+%endif
     sys SYS_WAIT
     cmp ax, -3
     je worker_error
@@ -690,6 +695,7 @@ foreground:
     say job_stopped
     mov ax, 148
 .done:
+wait_refresh:
     ; A worker may have changed either pool before a later pipeline stage
     ; or redirection uses it. Keep any edits this shell has not committed.
     push ax

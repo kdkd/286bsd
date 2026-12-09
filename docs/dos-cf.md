@@ -164,6 +164,10 @@ live `/spool` slot counts. On the AT, use its IP address and port 8080.
 `httpd` runs the configured native program from `/root` or `/dos`.
 It accepts GET and HEAD at `/cgi-bin/status`, passes `-g`, the method,
 and the query string as arguments, and reads the CGI response on stdout.
+
+For a restart from the shell that started it, run `kill PID` followed
+by `wait PID` before launching the replacement. This frees the worker
+slot that the replacement needs to run its CGI program.
 The program writes a `Content-Type` line for `text/plain` or `text/html`,
 then a blank line and the document body. The query string arrives with
 its original URL encoding.

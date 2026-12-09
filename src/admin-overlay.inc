@@ -17,6 +17,7 @@
 %include "log-user.inc"
 %include "find.inc"
 %include "stty.inc"
+%include "wait-user.inc"
 swapctl_user_code
 %define cmd_top overlay_top
 %include "top-user.inc"

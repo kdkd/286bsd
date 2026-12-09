@@ -420,6 +420,8 @@ proc_wait:
     jmp sys_return
 .running:
 %ifdef CF_COMMAND_OVERLAYS
+    cmp word [bp+F_CX], WAIT_BACKGROUND
+    je syscall.invalid
     cmp word [bp+F_BX], 0
     je .capture
     mov byte [ss:VGA_WORKER_ALLOWED+bx], 1

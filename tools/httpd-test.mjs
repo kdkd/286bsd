@@ -46,18 +46,24 @@ function request(path, method = 'GET') {
     { method, signal: AbortSignal.timeout(9000), headers: { Connection: 'close', 'User-Agent': 'Test browser '.repeat(13) } });
 }
 
-try {
-  await expect('at286% ');
-  await command('srcmount', 'Mounted read-only /usr/src overlay');
-  await command('cc -o /root/atinfo /usr/src/ports/extra/atinfo.c', 'cc: wrote /root/atinfo');
-  await command('cc -o /spool/httpd /usr/src/ports/extra/httpd.c', 'cc: wrote /spool/httpd');
-  await command('/spool/httpd 8080 /root/atinfo &', 'started PID');
+async function startHttpd() {
+  const start = await command('/spool/httpd 8080 /root/atinfo &', 'started PID');
+  const pid = start.match(/started PID (\d+)/)[1];
   const ready = /\*\.8080[^\r\n]*LISTEN/;
   for (let attempt = 0; attempt < 20; attempt++) {
     if (ready.test(await command('netstat', 'at286% '))) break;
     await pause(50);
   }
   assert.match(serial, ready);
+  return pid;
+}
+
+try {
+  await expect('at286% ');
+  await command('srcmount', 'Mounted read-only /usr/src overlay');
+  await command('cc -o /root/atinfo /usr/src/ports/extra/atinfo.c', 'cc: wrote /root/atinfo');
+  await command('cc -o /spool/httpd /usr/src/ports/extra/httpd.c', 'cc: wrote /spool/httpd');
+  const first = await startHttpd();
   const info = await request('/cgi-bin/status');
   assert.equal(info.status, 200);
   assert.equal(info.headers.get('content-type'), 'text/plain');
@@ -78,6 +84,13 @@ try {
   assert.equal((await request('/missing')).status, 404);
   assert.equal((await request('/cgi-bin/status', 'POST')).status, 501);
 
+  await command('kill ' + first, 'at286% ');
+  await command('wait ' + first + '; echo $?', '\r\n143\r\n');
+  await startHttpd();
+  const restarted = await request('/cgi-bin/status');
+  assert.equal(restarted.status, 200);
+  assert.match(await restarted.text(), /cpu0: 80286 instruction set/);
+
   await command('write /root/gateway.c int main(void) { puts("Invalid CGI header"); return 0; }', 'at286% ');
   await command('cc -o /root/atinfo /root/gateway.c', 'cc: wrote /root/atinfo');
   assert.equal((await request('/cgi-bin/status')).status, 502);
@@ -88,7 +101,7 @@ try {
   const params = await request('/cgi-bin/status?test=again%20now');
   assert.equal(params.status, 200);
   assert.equal(await params.text(), '-g\r\nGET\r\ntest=again%20now\r\n');
-  console.log('Passed: HTTP runs the native status program, reports live spool usage, and handles handler failures.');
+  console.log('Passed: HTTP runs the native status program, survives a daemon restart, and handles handler failures.');
 } finally {
   guest.kill();
   await closed;

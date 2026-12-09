@@ -1,6 +1,6 @@
 ; NE2000 with programmed I/O, polled at 100 Hz. One unacknowledged
 ; outgoing TCP segment per terminal. Packet fields use network order.
-%define TCP_COUNT (TTY_COUNT-1)
+%assign TCP_COUNT TTY_COUNT-1
 %define TCP_SLOTS TCP_BUFFER_SLOTS
 %define tcp_sessions STACK_BOOKKEEPING
 %define FTP_CONTROL_PORT 21
@@ -36,11 +36,11 @@
 %define RX_FRAME_BYTES 640
 %define NETBUF_INPUT 0
 %define NETBUF_OUTPUT INPUT_SIZE
-%define NETBUF_PENDING (INPUT_SIZE+OUTPUT_SIZE)
+%assign NETBUF_PENDING INPUT_SIZE+OUTPUT_SIZE
 %define ETH_TYPE 12
 %define IP 14
 %define TCP 34
-%define TX_FRAME_BYTES (TCP+8+4+512+2)
+%assign TX_FRAME_BYTES TCP+8+4+512+2
 %define TCP_FIN 1
 %define TCP_SYN 2
 %define TCP_RST 4

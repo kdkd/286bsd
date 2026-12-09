@@ -25,6 +25,7 @@ overlay_command cmd_browse, 1, overlay_browse
 overlay_command cmd_find, 3, overlay_find
 overlay_command cmd_tee, CF_FILES_OVERLAY, overlay_tee
 overlay_command cmd_stty, 3, overlay_stty
+overlay_command cmd_wait, 3, overlay_wait
 overlay_command cmd_ps, CF_PAGER_OVERLAY, overlay_ps
 overlay_command cmd_swapctl, 3, overlay_swapctl
 overlay_command cmd_w, CF_PAGER_OVERLAY, overlay_w

@@ -2988,7 +2988,8 @@ async function checkFork(guest, expect, command) {
   await command('./a.out', prompt);
   await command('echo $?', '\r\n22\r\n');
   await command('wait', prompt);
-  await command('echo $?', '\r\n34\r\n');
+  await command('echo $?', '\r\n0\r\n');
+  assert.doesNotMatch(await command('jobs', prompt), /\r\n\d+ ttyv0 /);
   for (const file of [...sources.map(([path]) => path), '/tmp/fork-data', '/spool/fork-child', '/root/fork-in.c']) {
     await command('rm ' + file, prompt);
   }
@@ -7737,6 +7738,55 @@ async function checkCmpPaths(command) {
   console.log('Passed: cmp opens quoted paths, reports first or all differences, names the shorter file, and supports silent status.');
 }
 
+async function checkShellWait(serial) {
+  await withGuest(serial, async (guest, expect, command) => {
+    await expect(prompt);
+    async function sleeper(duration) {
+      const started = await command('sleep ' + duration + ' &', 'started PID ');
+      return started.match(/started PID (\d+)/)[1];
+    }
+    const first = await sleeper(1);
+    const second = await sleeper(2);
+    assert.notEqual(first, second);
+    await command('wait; echo $?', '\r\n0\r\n');
+    assert.doesNotMatch(await command('jobs', prompt), /\r\n\d+ ttyv0 /);
+    await command('wait ' + first + '; echo $?', '\r\n127\r\n');
+    await command('write /tmp/wait-fork.c int main(void){int p,s[1]; sleep(2); p=fork();', prompt);
+    await command('append /tmp/wait-fork.c if(p==-1){puts("worker slot still occupied"); return 1;}', prompt);
+    await command('append /tmp/wait-fork.c if(!p) return 0;', prompt);
+    await command('append /tmp/wait-fork.c if(waitpid(p,s,0)!=p || s[0]) return 2;', prompt);
+    await command('append /tmp/wait-fork.c puts("reused completed job slot"); return 0;}', prompt);
+    await command('cc -o /tmp/wait-fork /tmp/wait-fork.c', 'cc: wrote /tmp/wait-fork');
+    await command('/tmp/wait-fork &', 'started PID ');
+    await sleeper(1);
+    await command('wait', '\r\nreused completed job slot\r\n');
+    await command('rm /tmp/wait-fork.c /tmp/wait-fork', prompt);
+    const stopped = await sleeper(30);
+    await command('stop ' + stopped, prompt);
+    await sleeper(1);
+    await command('wait; echo $?', '\r\n148\r\n');
+    const jobs = await command('jobs', prompt);
+    assert.match(jobs, new RegExp('\\r\\n' + stopped + ' ttyv0 [TSW] '));
+    assert.equal((jobs.match(/\r\n\d+ ttyv0 /g) ?? []).length, 1);
+    await command('kill ' + stopped, prompt);
+    await command('wait ' + stopped + '; echo $?', '\r\n143\r\n');
+    const continuing = await sleeper(30);
+    await command('wait ' + continuing, 'wait ' + continuing, false);
+    guest.stdin.write('\x03');
+    await expect(prompt);
+    await command('echo $?', '\r\n130\r\n');
+    assert.match(await command('jobs', prompt), new RegExp('\\r\\n' + continuing + ' ttyv0 [RSW] '));
+    await command('kill ' + continuing, prompt);
+    await command('wait ' + continuing, prompt);
+    assert.doesNotMatch(await command('jobs', prompt), /\r\n\d+ ttyv0 /);
+    const buffered = await sleeper(2);
+    await command('wait ' + buffered, 'wait ' + buffered, false);
+    guest.stdin.write('echo buffered input\r');
+    await expect('\r\nbuffered input\r\n');
+  });
+  console.log('Passed: wait collects both jobs, preserves stopped jobs, and handles Ctrl-C without killing a child.');
+}
+
 async function checkShellParameters(serial) {
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
@@ -8120,6 +8170,7 @@ try {
     await checkNativeTr(serial);
     await checkShellRead(serial);
     await checkShellParameters(serial);
+    await checkShellWait(serial);
     await checkHistory(serial);
     await checkPagerStart(serial);
     await checkSpoolMtime(serial);

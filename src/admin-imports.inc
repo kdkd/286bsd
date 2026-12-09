@@ -42,6 +42,7 @@ admin_import "redirect_path", redirect_path
 admin_import "resolve_path", resolve_path
 admin_import "root_buffer_a", root_buffer_a
 admin_import "same", same
+admin_import "script_stop", script_stop
 admin_import "shell_overlay_base", shell_overlay_base
 admin_import "shell_path_word", shell_path_word
 admin_import "skip_spaces", skip_spaces
@@ -56,6 +57,7 @@ admin_import "stream_read", stream_read
 admin_import "system_decode_kind", system_decode_kind
 admin_import "system_decode_path", system_decode_path
 admin_import "system_files", system_files
+admin_import "wait_refresh", wait_refresh
 admin_import "write_span", write_span
 %ifdef CF_NATIVE_SOCKETS
 admin_import "mark_file_changed", mark_file_changed

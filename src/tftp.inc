@@ -1,9 +1,9 @@
 ; Read-only TFTP with RFC 1350's default 512-byte blocks. The service sends
 ; one block at a time and retains the offset until the matching ACK arrives.
 %define UDP 34
-%define TFTP (UDP+8)
+%assign TFTP UDP+8
 %define TFTP_TID 1069
-%define TFTP_WIRE ((TFTP_TID >> 8) | ((TFTP_TID & 255) << 8))
+%assign TFTP_WIRE (TFTP_TID >> 8) | ((TFTP_TID & 255) << 8)
 
 %ifdef NO_NIC
 udp_input:

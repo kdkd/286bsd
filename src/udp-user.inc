@@ -6,7 +6,7 @@
 %define UDP_PORT RAM_SIZE
 %define UDP_PENDING 6
 %define UDP_INET_BYTES 16
-%define UDP_INET_HEADER ((2 << 8) | UDP_INET_BYTES)
+%assign UDP_INET_HEADER (2 << 8) | UDP_INET_BYTES
 %define UDP_DONTWAIT 0x80
 
 proc_udp_socket:

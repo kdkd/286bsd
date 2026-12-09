@@ -1,7 +1,7 @@
 ; One IPv4 A lookup at a time over UDP. The matching question and source
 ; identify a reply. Only records for the queried owner supply an address.
-%define DNS_PACKET (UDP+8)
-%define DNS_SERVER_WIRE (53 << 8)
+%assign DNS_PACKET UDP+8
+%assign DNS_SERVER_WIRE 53 << 8
 %define DNS_PENDING 1
 %define DNS_ANSWER 2
 %define DNS_EMPTY 3

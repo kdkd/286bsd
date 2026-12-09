@@ -553,7 +553,6 @@ start:
     lmsw ax
     jmp KC:protected
 
-dos_entry_end:
 wrong_mode:
     mov dx, mode_error
     jmp loader_error
@@ -729,6 +728,7 @@ stage_close:
     pop ax
     ret
 
+dos_entry_end:
 ; Convert a real-mode segment in AX to a linear address in DX:AX.
 segment_base:
     mov dx, ax
