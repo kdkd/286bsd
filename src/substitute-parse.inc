@@ -1,5 +1,9 @@
 overlay_prepare_substitution:
     call skip_spaces
+    ; eval cannot run within a substitution. Its buffer also survives pipes.
+    mov di, U(eval_buffer)
+    call copy_string
+    mov si, U(eval_buffer)
     call shell_name
     jc substitute_syntax
     cmp byte [si], '='
@@ -58,8 +62,6 @@ overlay_prepare_substitution:
     je substitute_syntax
     cmp al, ';'
     je substitute_syntax
-    cmp al, '|'
-    je substitute_syntax
     cmp al, '&'
     je substitute_syntax
     cmp al, '<'
@@ -79,9 +81,9 @@ overlay_prepare_substitution:
     xor dl, dl
     jmp .scan
 .closed:
-    lea cx, [si-1]
-    sub cx, bp
-    jz substitute_syntax
+    lea di, [si-1]
+    cmp di, bp
+    je substitute_syntax
     test dh, dh
     jz .tail
     cmp byte [si], '"'
@@ -91,14 +93,8 @@ overlay_prepare_substitution:
     call skip_spaces
     cmp byte [si], 0
     jne substitute_syntax
-    mov si, bp
-    mov di, U(substitution_line)
-    rep movsb
     mov byte [di], 0
-    mov si, U(var_name)
-    mov di, U(substitution_name)
-    call copy_string
-    mov si, U(substitution_line)
+    mov si, bp
     jmp ok
 
 overlay_store_substitution:
@@ -115,14 +111,14 @@ overlay_store_substitution:
     dec bx
     jmp .trim
 .length:
-    mov di, U(substitution_name)
+    mov si, U(eval_buffer)
+    call shell_name
+    jc substitute_syntax
+    mov di, U(var_name)
     call shell_string_bytes
     add cx, bx
     cmp cx, LINE_MAX
     ja substitute_syntax
-    mov si, U(substitution_name)
-    mov di, U(var_name)
-    call copy_string
     mov si, U(capture_output)
     mov di, U(var_value)
     mov cx, bx

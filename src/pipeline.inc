@@ -2,6 +2,9 @@
 ; Operators are recognized as separate words, so C source can contain > and |.
 %ifdef CF_COMMAND_OVERLAYS
     %define PIPE_MAX 7          ; Eight commands, seven connecting pipes.
+    %define SUBSTITUTION_RUNNING 1
+    %define SUBSTITUTION_INVALID 2
+    %define SUBSTITUTION_CAPTURED 3
 %else
     %define PIPE_MAX 3
 %endif
@@ -201,6 +204,8 @@ run_pipeline:
     call capture_pipeline
 %ifdef CF_COMMAND_OVERLAYS
     mov word [U(input_disk_path)], 0
+    cmp byte [U(substitution_active)], SUBSTITUTION_INVALID
+    je substitute_syntax
     cmp byte [U(script_active)], 0
     je .captured
     cmp byte [U(script_stop)], 0
@@ -240,6 +245,8 @@ run_pipeline:
     mov [U(stderr_to_null)], dl
     ret
 .last_command:
+    cmp byte [U(substitution_active)], 0
+    jne capture_substitution
 %endif
     cmp word [U(redirect_path)], 0
     jne .redirect

@@ -1344,12 +1344,6 @@ script_loop_index equ script_loop_skip+2
 script_loop_cr equ script_loop_index+2
 script_loop_next equ script_loop_cr+1
 script_loop_end equ script_loop_next+2
-; Assignment substitution runs a single command with its pipeline reset.
-substitution_name equ pipe_input
-substitution_line equ substitution_name+LINE_MAX+1
-%if 2*(LINE_MAX+1) > PIPE_CAPACITY
-    %error Substitutions exceed the idle pipe buffer
-%endif
 shell_end equ script_loop_end+2
 %else
 shell_end equ native_args+EXEC_ARG_BYTES

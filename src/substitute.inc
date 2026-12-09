@@ -1,7 +1,5 @@
-; An assignment can capture one foreground command. Probe before the
+; An assignment can capture a foreground pipeline. Probe before the
 ; command list parser so punctuation stays inside the substitution.
-%define SUBSTITUTION_RUNNING 1
-%define SUBSTITUTION_INVALID 2
 
 probe_substitution:
     push si
@@ -39,13 +37,20 @@ substitute_assignment:
     call shell_prepare_substitution
     test ax, ax
     jnz .done
-    call reset_pipeline
     mov byte [U(substitution_active)], SUBSTITUTION_RUNNING
-    call capture_command
+    call run_pipeline
     mov bl, [U(substitution_active)]
     mov byte [U(substitution_active)], 0
+    ; Release spilled input without losing the capture length or status.
+    push bx
+    push dx
+    call drop_script_input
+    pop dx
+    pop bx
     cmp bl, SUBSTITUTION_INVALID
     je substitute_syntax
+    cmp bl, SUBSTITUTION_CAPTURED
+    jne .done
     cmp ax, PIPE_CAPACITY
     ja substitute_syntax
     push dx
@@ -55,6 +60,14 @@ substitute_assignment:
     test ax, ax
     jnz .done
     mov ax, dx
+.done:
+    ret
+
+capture_substitution:
+    call capture_command
+    cmp byte [U(substitution_active)], SUBSTITUTION_INVALID
+    je .done
+    mov byte [U(substitution_active)], SUBSTITUTION_CAPTURED
 .done:
     ret
 

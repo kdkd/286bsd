@@ -138,8 +138,6 @@ shell_import "language_stream_open", stream_open
 shell_import "language_stream_read", stream_read
 shell_import "language_substitute_syntax", substitute_syntax
 shell_import "language_substitution_active", substitution_active
-shell_import "language_substitution_line", substitution_line
-shell_import "language_substitution_name", substitution_name
 shell_import "language_update_file", update_file
 shell_import "language_worker_error", worker_error
 shell_import "language_write_bytes", write_bytes
