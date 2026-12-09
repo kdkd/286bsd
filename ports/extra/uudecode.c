@@ -3,6 +3,10 @@
 #include <unistd.h>
 
 #define TARGET_BYTES 64
+#define LINE_BYTES 96
+#define UU_BASE64 512
+#define CLASSIC_PREFIX 6
+#define BASE64_PREFIX 13
 
 static int next_byte;
 static int input_size;
@@ -32,23 +36,31 @@ static int read_line(int fd, char *input, char *line)
             line[used] = 0;
             return used;
         }
-        if (used == 95 || !ch) return -1;
+        if (used == LINE_BYTES - 1 || !ch) return -1;
         line[used++] = ch;
     }
 }
 
 static int read_header(int fd, char *input, char *line)
 {
-    int length, i, digit, mode = 0;
+    int length, i, digit, prefix = 0, mode = 0;
     while ((length = read_line(fd, input, line)) >= 0) {
-        if (length >= 6 && !strncmp(line, "begin ", 6)) break;
+        if (length >= CLASSIC_PREFIX && !strncmp(line, "begin ", CLASSIC_PREFIX)) {
+            prefix = CLASSIC_PREFIX;
+            break;
+        }
+        if (length >= BASE64_PREFIX && !strncmp(line, "begin-base64 ", BASE64_PREFIX)) {
+            prefix = BASE64_PREFIX;
+            break;
+        }
     }
-    if (length < 11 || line[9] != ' ') return -1;
-    for (i = 6; i < 9; i++) {
+    if (length < prefix + 5 || line[prefix + 3] != ' ') return -1;
+    for (i = prefix; i < prefix + 3; i++) {
         digit = line[i] - '0';
         if (digit < 0 || digit > 7) return -1;
         mode = (mode << 3) | digit;
     }
+    if (prefix == BASE64_PREFIX) mode |= UU_BASE64;
     return mode;
 }
 
@@ -77,15 +89,59 @@ static int decode_row(char *line, int length, char *output)
     return count;
 }
 
-static int decode_data(int fd, int out, char *input, char *line)
+static int base64_digit(int ch)
 {
-    char output[45];
-    int length, count, written, chunk;
+    if (ch >= 'A' && ch <= 'Z') return ch - 'A';
+    if (ch >= 'a' && ch <= 'z') return ch - 'a' + 26;
+    if (ch >= '0' && ch <= '9') return ch - '0' + 52;
+    if (ch == '+') return 62;
+    if (ch == '/') return 63;
+    return -1;
+}
+
+static int base64_row(char *line, int length, char *output, int *padded)
+{
+    int i, bytes = 0, a, b, c, d;
+    if (*padded || length < 4 || (length & 3)) return -1;
+    for (i = 0; i < length; i += 4) {
+        a = base64_digit(line[i]);
+        b = base64_digit(line[i + 1]);
+        if (a < 0 || b < 0) return -1;
+        output[bytes++] = (a << 2) | (b >> 4);
+        if (line[i + 2] == '=') {
+            if (i + 4 != length || line[i + 3] != '=' || (b & 15)) return -1;
+            *padded = 1;
+            return bytes;
+        }
+        c = base64_digit(line[i + 2]);
+        if (c < 0) return -1;
+        output[bytes++] = (b << 4) | (c >> 2);
+        if (line[i + 3] == '=') {
+            if (i + 4 != length || (c & 3)) return -1;
+            *padded = 1;
+            return bytes;
+        }
+        d = base64_digit(line[i + 3]);
+        if (d < 0) return -1;
+        output[bytes++] = (c << 6) | d;
+    }
+    return bytes;
+}
+
+static int decode_data(int fd, int out, char *input, char *line, int mode)
+{
+    char output[(LINE_BYTES - 1) / 4 * 3];
+    int length, count, written, chunk, padded[1] = {0};
     for (;;) {
         length = read_line(fd, input, line);
-        count = decode_row(line, length, output);
+        if (mode & UU_BASE64) {
+            if (length == 4 && !strcmp(line, "====")) return 0;
+            count = base64_row(line, length, output, padded);
+        } else {
+            count = decode_row(line, length, output);
+            if (!count) return read_line(fd, input, line) != 3 || strcmp(line, "end");
+        }
         if (count < 0) return 1;
-        if (!count) return read_line(fd, input, line) != 3 || strcmp(line, "end");
         written = 0;
         while (written < count) {
             chunk = write(out, &output[written], count - written);
@@ -98,18 +154,19 @@ static int decode_data(int fd, int out, char *input, char *line)
 static int decode_file(int fd, char *name, int to_stdout)
 {
     char input[128];
-    char line[96];
+    char line[LINE_BYTES];
     char target[TARGET_BYTES];
     char *leaf;
-    int mode, out = 1, length, result;
+    int mode, out = 1, length, result, name_offset;
 
     mode = read_header(fd, input, line);
     if (mode < 0) return fail("uudecode: missing or invalid header", 1);
     if (!to_stdout) {
         if (!name) {
-            leaf = strrchr(&line[10], '/');
+            name_offset = (mode & UU_BASE64) ? BASE64_PREFIX + 4 : CLASSIC_PREFIX + 4;
+            leaf = strrchr(&line[name_offset], '/');
             if (leaf) leaf++;
-            else leaf = &line[10];
+            else leaf = &line[name_offset];
             length = strlen(leaf);
             if (!length || length >= TARGET_BYTES) return fail("uudecode: invalid file name", 1);
             memcpy(target, leaf, length + 1);
@@ -118,7 +175,7 @@ static int decode_file(int fd, char *name, int to_stdout)
         out = open(name, O_WRONLY | O_CREAT | O_EXCL, mode & 0x1b6);
         if (out < 0) return fail("uudecode: cannot create output", 1);
     }
-    result = decode_data(fd, out, input, line);
+    result = decode_data(fd, out, input, line, mode);
     if (!to_stdout) {
         if (close(out)) result = 1;
         if (result) unlink(name);

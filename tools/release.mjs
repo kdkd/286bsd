@@ -190,6 +190,14 @@ async function installWorkstation(image) {
     await command('man rev | head -n 1', '\r\nREV(1)  286BSD General Commands\r\n');
     await command('man uuencode | head -n 1', '\r\nUUENCODE(1)  286BSD General Commands\r\n');
     await command("printf 'x' | uuencode -m sample", 'begin-base64 644 sample\neA==\n====');
+    await command("printf 'x' > /spool/base64.src");
+    await command('uuencode -m /spool/base64.src sample > /spool/base64.uue');
+    await command('uudecode -o /spool/base64.out /spool/base64.uue');
+    await command('cmp /spool/base64.src /spool/base64.out && echo base64-ok', '\r\nbase64-ok\r\n');
+    await command("printf 'begin-base64 644 sample\\neB==\\n====\\n' > /spool/base64.bad");
+    await command('uudecode -o /spool/base64.err /spool/base64.bad', 'uudecode: invalid encoding');
+    await command('test ! -e /spool/base64.err && echo incomplete-file-removed', '\r\nincomplete-file-removed\r\n');
+    await command('rm /spool/base64.src /spool/base64.uue /spool/base64.out /spool/base64.bad');
     await command('write /spool/rev-first Alpha');
     await command("printf 'Beta' | rev /spool/rev-first -", '\r\nahplA\r\nateB\r\n');
     await command('rm /spool/rev-first');
