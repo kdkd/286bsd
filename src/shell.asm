@@ -40,55 +40,7 @@ shell_assembler_overlay_end:
 
 section .language follows=.assembler vfollows=.text align=512 valign=512
 shell_language_overlay:
-%include "shell-vars.inc"
-%include "shell-glob.inc"
-%include "substitute-parse.inc"
-%include "shell-export.inc"
-%include "script-control.inc"
-%include "script-case.inc"
-%include "script-for.inc"
-%include "script-here-parse.inc"
-%include "script-args.inc"
-%include "getopts.inc"
-%include "read.inc"
-%define cmd_env overlay_env
-%include "env.inc"
-%undef cmd_env
-%define cmd_which overlay_which
-%include "which.inc"
-%undef cmd_which
-%include "eval.inc"
-make_options_code
-%include "completion.inc"
-%define cmd_mount_msdos overlay_mount_msdos
-%include "fat-mount.inc"
-%undef cmd_mount_msdos
-%define cmd_kill overlay_kill
-%include "kill-user.inc"
-%undef cmd_kill
-%define cmd_write overlay_write
-%define cmd_append overlay_append
-line_write_code
-%undef cmd_write
-%undef cmd_append
-%define cmd_srcmount overlay_srcmount
-srcmount_code
-%undef cmd_srcmount
-%define cmd_basename overlay_basename
-%define cmd_dirname overlay_dirname
-%include "pathname-tools.inc"
-%undef cmd_basename
-%undef cmd_dirname
-%define cmd_pwd overlay_pwd
-%define cmd_cd overlay_cd
-%define cd_path overlay_cd_path
-cwd_command_code
-%undef cmd_pwd
-%undef cmd_cd
-%undef cd_path
-%define cmd_help overlay_help
-help_code
-%undef cmd_help
+%include "language-overlay.inc"
 shell_language_overlay_end:
 
 section .cclibrary follows=.language vstart=CF_CC_LIBRARY_ADDR align=512
@@ -105,37 +57,7 @@ shell_build_overlay_end:
 
 section .pager follows=.build vfollows=.text align=512 valign=512
 shell_pager_overlay:
-%define cmd_spin overlay_spin
-spin_command_code
-%undef cmd_spin
-%include "df-dos.inc"
-%include "pager.inc"
-pager_data
-%include "shell-test.inc"
-%include "ps-user.inc"
-%include "history-command.inc"
-%define cmd_ls overlay_ls
-%include "ls.inc"
-%undef cmd_ls
-%define cmd_w overlay_w
-%define cmd_users overlay_users
-%define cmd_vmstat overlay_vmstat
-%define cmd_meminfo overlay_meminfo
-%define cmd_id overlay_id
-%define cmd_groups overlay_groups
-%define cmd_whoami overlay_whoami
-%include "process-user.inc"
-%undef cmd_w
-%undef cmd_users
-%undef cmd_vmstat
-%undef cmd_meminfo
-%undef cmd_id
-%undef cmd_groups
-%undef cmd_whoami
-%define cmd_sleep overlay_sleep
-%include "sleep-user.inc"
-sleep_data
-%undef cmd_sleep
+%include "pager-overlay.inc"
 shell_pager_overlay_end:
 
 section .files follows=.pager vfollows=.text align=512 valign=512
@@ -358,6 +280,8 @@ shell_exports:
     %include "files-imports.inc"
     %include "editor-imports.inc"
     %include "filters-imports.inc"
+    %include "language-imports.inc"
+    %include "pager-imports.inc"
     %unmacro shell_import 2
     %endif
     %ifdef NO_NIC

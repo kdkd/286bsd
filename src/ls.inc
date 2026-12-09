@@ -64,7 +64,7 @@ cmd_ls:
 .almost_all:
     cmp al, 'A'
     jne .directory
-    and byte [U(ls_flags)], ~LS_DOTS
+    and byte [U(ls_flags)], 0xff-LS_DOTS
     or byte [U(ls_flags)], LS_ALL
     jmp .flag
 .directory:
@@ -75,7 +75,7 @@ cmd_ls:
 .classify:
     cmp al, 'F'
     jne .dir_suffix
-    and byte [U(ls_extended_flags)], ~LS_DIR_SUFFIX
+    and byte [U(ls_extended_flags)], 0xff-LS_DIR_SUFFIX
     jmp .mark
 .dir_suffix:
     cmp al, 'p'
@@ -87,20 +87,20 @@ cmd_ls:
 .long:
     cmp al, 'l'
     jne .columns
-    and byte [U(ls_flags)], ~LS_COLUMNS
+    and byte [U(ls_flags)], 0xff-LS_COLUMNS
     or byte [U(ls_flags)], LS_LONG
     jmp .flag
 .columns:
     cmp al, 'C'
     jne .across
-    and byte [U(ls_extended_flags)], ~LS_ACROSS
+    and byte [U(ls_extended_flags)], 0xff-LS_ACROSS
     jmp .enable_columns
 .across:
     cmp al, 'x'
     jne .one
     or byte [U(ls_extended_flags)], LS_ACROSS
 .enable_columns:
-    and byte [U(ls_flags)], ~LS_LONG
+    and byte [U(ls_flags)], 0xff-LS_LONG
     or byte [U(ls_flags)], LS_COLUMNS
     jmp .flag
 .one:
@@ -116,13 +116,13 @@ cmd_ls:
 .time:
     cmp al, 't'
     jne .size
-    and byte [U(ls_flags)], ~LS_SIZE
+    and byte [U(ls_flags)], 0xff-LS_SIZE
     or byte [U(ls_flags)], LS_MTIME
     jmp .flag
 .size:
     cmp al, 'S'
     jne .full_time
-    and byte [U(ls_flags)], ~LS_MTIME
+    and byte [U(ls_flags)], 0xff-LS_MTIME
     or byte [U(ls_flags)], LS_SIZE
     jmp .flag
 .full_time:
@@ -631,7 +631,9 @@ ls_emit:
     xor dx, dx
     div word [U(ls_width)]
     cmp ax, 2
-    jb .single
+    jae .multiple
+    jmp near .single
+.multiple:
     test byte [U(ls_extended_flags)], LS_ACROSS
     jnz .across
     mov bx, ax
@@ -834,7 +836,7 @@ ls_print_size:
     cmp ax, 10
     jae .round_integer
     mov si, ax
-    imul ax, bx, 10
+    imul ax, bx, byte 10
     add ax, 512
     mov cl, 10
     shr ax, cl
@@ -899,7 +901,7 @@ ls_print_mtime:
     dec ax
     cmp ax, 11
     ja .done
-    imul si, ax, 5
+    imul si, ax, byte 5
     add si, U(ls_months)
     call print
     mov ax, [U(ls_date)]

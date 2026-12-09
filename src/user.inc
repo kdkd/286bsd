@@ -446,12 +446,7 @@ same:
     pop si
     ret
 
-%macro help_code 0
-cmd_help:
-    say help_text
-    jmp ok
-help_text db "See man sh.",13,10,0
-%endmacro
+%include "shell-basic.inc"
 %ifndef CF_COMMAND_OVERLAYS
 help_code
 %endif
@@ -543,14 +538,6 @@ cmd_uptime:
     sys SYS_W
     ret
 
-%macro spin_command_code 0
-cmd_spin:
-    sys SYS_SPIN
-    cmp ax, -1
-    je worker_error
-    mov bx, ax
-    jmp announce_job
-%endmacro
 %ifndef CF_COMMAND_OVERLAYS
 spin_command_code
 %endif

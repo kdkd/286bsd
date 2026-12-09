@@ -162,7 +162,7 @@ cmd_id:
     call id_print_group
     jmp .done
 .specific:
-    cmp bx, ID_GROUPS
+    cmp bx, byte ID_GROUPS
     jne .account
     test bp, ID_REAL
     jnz .usage
@@ -171,7 +171,7 @@ cmd_id:
     jc .unknown
     mov bx, bp
     xor bh, bh
-    cmp bx, ID_USER
+    cmp bx, byte ID_USER
     je .numeric
     mov bx, ID_GROUP
 .numeric:
@@ -182,7 +182,7 @@ cmd_id:
     jmp .done
 .name:
     mov si, [di]
-    cmp bx, ID_USER
+    cmp bx, byte ID_USER
     je .show
     call id_group_name
 .show:

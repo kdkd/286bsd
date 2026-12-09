@@ -231,71 +231,7 @@ make_cli_targets:
     mov cx, bx
     jmp make_build_targets
 
-%macro make_options_code 0
-overlay_make_options:
-    cmp byte [si], '-'
-    jne .done
-    cmp word [si], '-V'
-    je .query
-    lea bx, [si+1]
-    xor ax, ax
-.flag:
-    mov dl, [bx]
-    cmp dl, ' '
-    jbe .consume
-    cmp dl, 'n'
-    jne .silent
-    mov al, 1
-    jmp .next
-.silent:
-    cmp dl, 's'
-    jne .ignore
-    or ah, MAKE_RECIPE_SILENT
-    jmp .next
-.ignore:
-    cmp dl, 'i'
-    jne .done
-    or ah, MAKE_RECIPE_IGNORE
-.next:
-    inc bx
-    jmp .flag
-.consume:
-    test ax, ax
-    jz .done
-    or [U(make_dry_run)], ax
-    mov si, bx
-    call skip_spaces
-    jmp overlay_make_options
-.query:
-    add si, 2
-    call skip_spaces
-    cmp byte [si], '-'
-    je .invalid
-    call shell_path_word
-    jc .invalid
-    mov bx, [U(make_query_end)]
-    cmp bx, U(make_rule_text)+LINE_MAX-3
-    ja .invalid
-    mov [bx], dx
-    sub di, dx
-    mov [bx+2], di
-    add bx, 4
-    mov [U(make_query_end)], bx
-    jmp overlay_make_options
-.done:
-    xor ax, ax
-    ret
-.invalid:
-    mov ax, 1
-    ret
-
-overlay_make_usage:
-    say make_usage
-    mov ax, 1
-    ret
-
-make_usage db "usage: make [-ins] [-C DIR] [-f FILE] [-V VAR] [NAME=VALUE ...] [TARGET ...]",13,10,0
-%endmacro
+%include "make-options.inc"
 
 make_print_line:
     call print

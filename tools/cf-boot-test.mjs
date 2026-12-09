@@ -5345,11 +5345,14 @@ async function checkNativeShell(serial) {
     ['native-editor', 'editor.ovl', 'shell_editor_overlay'],
     ['native-filters', 'filters.ovl', 'shell_filter_overlay', 'Makefile.sh'],
     ['native-admin', 'admin.ovl', 'shell_admin_overlay', 'Makefile.sh'],
+    ['native-language', 'language.ovl', 'shell_language_overlay', 'Makefile.sh'],
+    ['native-pager', 'pager.ovl', 'shell_pager_overlay', 'Makefile.sh'],
   ].map(([target, file, name, makefile = 'Makefile.at']) => {
     const overlay = info.overlays.find(({ label }) => label === name);
     assert.ok(overlay, name);
     return { target, file, makefile, lba: overlay.lba, bytes: overlay.padded.subarray(0, info.values.get(name + '_size')) };
   });
+  assert.deepEqual(targets.map(({ lba }) => lba).sort(), info.overlays.map(({ lba }) => lba).sort());
   targets.unshift({ target: 'native-resident', file: 'shell.bin', makefile: 'Makefile.at',
     lba: shellLba + 1, bytes: stock.subarray(0, info.bytes) });
   try {
@@ -5433,11 +5436,12 @@ async function checkNativeShell(serial) {
       await command('strings -n 4 -- /spool/expanded-copy', '\r\nnative editor\r\n');
       const hash = createHash('md5').update('a\tb\n').digest('hex');
       await command('md5 -q /spool/native-cc-input', `\r\n${hash}\r\n`);
+      await command('sh -c \'echo "${UNSET:-native shell}"\'', '\r\nnative shell\r\n');
     });
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: guest-linked cc and the other rebuilt shell overlays match NASM and run builds, filters, file commands, ed, and md5 after reboot.');
+  console.log('Passed: the guest rebuilds every workstation shell overlay, matches NASM, and runs the rebuilt commands after reboot.');
 }
 
 async function checkAssemblerRuntime(serial) {

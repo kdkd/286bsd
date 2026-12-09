@@ -336,7 +336,7 @@ function readShellTemplate(path) {
   const atSource = values.has('shell_as_storage_overlay_disk') ? Buffer.from(shellSource(image, info)) : null;
   const overlayImports = shellImportFiles(imports, [
     'make', 'as-storage', 'assembler', 'resident', 'compiler', 'cc-library', 'files', 'editor', 'filters',
-    'admin', 'admin-net',
+    'admin', 'admin-net', 'language', 'pager',
   ]);
   return { template, overlays, atSource, overlayImports, sourceBootGap: values.get('source_boot_gap') === 1 };
 }

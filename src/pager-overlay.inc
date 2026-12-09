@@ -1,0 +1,31 @@
+%define cmd_spin overlay_spin
+spin_command_code
+%undef cmd_spin
+%include "df-dos.inc"
+%include "pager.inc"
+pager_data
+%include "shell-test.inc"
+%include "ps-user.inc"
+%include "history-command.inc"
+%define cmd_ls overlay_ls
+%include "ls.inc"
+%undef cmd_ls
+%define cmd_w overlay_w
+%define cmd_users overlay_users
+%define cmd_vmstat overlay_vmstat
+%define cmd_meminfo overlay_meminfo
+%define cmd_id overlay_id
+%define cmd_groups overlay_groups
+%define cmd_whoami overlay_whoami
+%include "process-user.inc"
+%undef cmd_w
+%undef cmd_users
+%undef cmd_vmstat
+%undef cmd_meminfo
+%undef cmd_id
+%undef cmd_groups
+%undef cmd_whoami
+%define cmd_sleep overlay_sleep
+%include "sleep-user.inc"
+sleep_data
+%undef cmd_sleep

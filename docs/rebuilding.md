@@ -158,6 +158,9 @@ The same makefile's `native-admin` target builds `/spool/admin.ovl`,
 which contains `top`, `find`, `md5`, and system administration tools.
 From the workstation, `native-admin-net` builds `/spool/admin-net.ovl`
 for the server image, including its network clients and service commands.
+The `native-language` and `native-pager` targets rebuild shell parsing
+and script execution, and the overlay for `less`, `ls`, and process
+reports. They write `/spool/language.ovl` and `/spool/pager.ovl`.
 The CF test compares the rebuilt shell and overlays byte for byte,
 installs them on a test disk, and uses them to assemble the worker
 runtime, compile and run `expand`, and copy, timestamp, and edit its
