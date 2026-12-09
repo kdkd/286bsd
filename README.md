@@ -389,7 +389,7 @@ The
 text toolbox also includes `cut`, `rev`, `sed`, `sort`, `sum`, `tr`,
 `uniq`, `tee`, and POSIX `cksum`. Use `uniq -c` to count adjacent
 duplicates, `-d` to select repeated lines, or `-u` to select singletons.
-`rev` reverses each line and accepts CF files and pipelines.
+`rev` reverses lines from files and pipelines. See `man rev`.
 On disk-loaded shells, `uniq` streams CF files and spill-backed pipes,
 counts groups with 32-bit totals, and accepts lines up to 1,536 bytes.
 On disk-loaded shells, `sort -u` sorts and removes duplicate lines.

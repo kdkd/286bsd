@@ -39,7 +39,11 @@ overlay_command cmd_whoami, CF_PAGER_OVERLAY, overlay_whoami
 overlay_command cmd_hostname, 3, overlay_hostname
 overlay_command cmd_wc, CF_FILES_OVERLAY, overlay_wc
 overlay_command cmd_cat_format, 2, overlay_cat_format
-overlay_command cmd_rev, 2, overlay_rev
+cmd_rev:
+    mov di, U(rev_native_name)
+    call native_filter_lookup
+    overlay_call 2, overlay_rev
+rev_native_name db "rev",0
 overlay_command cmd_uniq, 2, overlay_uniq
 overlay_command cmd_sort, 2, overlay_sort
 overlay_command cmd_sed, 2, overlay_sed
@@ -55,19 +59,26 @@ cmd_tr:
     cmp byte [si], '-'
     jne .builtin
 .load:
+    mov di, U(tr_native_name)
+    call native_filter_lookup
+.builtin:
+    overlay_call 2, overlay_tr
+tr_native_name db "tr",0
+
+; Enter the native program on a hit. Return to the overlay on a miss.
+native_filter_lookup:
     push si
-    mov si, U(tr_native_name)
+    mov si, di
     call exec_lookup
     jc .unavailable
     mov dx, si
     mov word [U(native_name)], U(exec_lookup_path)
     pop si
+    add sp, 2
     jmp start_program
 .unavailable:
     pop si
-.builtin:
-    overlay_call 2, overlay_tr
-tr_native_name db "tr",0
+    ret
 overlay_command cmd_cut, 2, overlay_cut
 overlay_command cmd_head, 2, overlay_head
 overlay_command cmd_history, CF_PAGER_OVERLAY, overlay_history

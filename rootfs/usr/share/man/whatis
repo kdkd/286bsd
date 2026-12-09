@@ -66,6 +66,7 @@ paste(1) - join matching lines into columns
 pipe(2) - create an anonymous pipe
 poll(2) - wait for file descriptor events
 printf(1) - format arguments and binary bytes
+rev(1) - reverse the bytes in each input line
 putc(3) - write a byte to a file stream
 rename(2) - change the name of a regular file
 free(3) - release worker heap memory

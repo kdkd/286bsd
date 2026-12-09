@@ -1,0 +1,15 @@
+REV(1)  286BSD General Commands
+
+     rev [file ...]
+
+     Reverse the bytes in each line of each file, in operand order.
+     With no operands, or for an operand of -, read standard input.
+     Use -- before an initial filename that begins with a hyphen.
+
+     A CR immediately before a newline is part of the line ending.
+     rev supplies a newline after the final line of an unfinished file.
+     Output files and pipes use LF. Terminals receive CRLF.
+
+     The packaged CF command reads lines up to 512 bytes in
+     conventional memory and up to 16,384 bytes with a worker heap.
+     It reports input errors and continues with the next file.

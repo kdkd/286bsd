@@ -326,6 +326,45 @@ async function checkNativeStreamStatus(serial) {
   console.log('Passed: native stream indicators distinguish EOF from errors, survive fork, and reset on clearerr and exec.');
 }
 
+async function checkNativeRev(serial) {
+  const small = Buffer.from(Array.from({ length: 512 }, (_, i) => i & 1 ? 255 : 0));
+  const large = Buffer.from(Array.from({ length: 16384 }, (_, i) => 65 + (i % 21)));
+  const fixtures = [
+    ['rev small', Buffer.concat([small, Buffer.from('\r\n\nEND')])],
+    ['-rev', Buffer.from('ABC')],
+    ['rev-small-ok', Buffer.concat([Buffer.from(small).reverse(), Buffer.from('\n\nDNE\nCBA\n')])],
+    ['rev-large', Buffer.concat([large, Buffer.from('\r\n')])],
+    ['rev-large-ok', Buffer.concat([Buffer.from(large).reverse(), Buffer.from('\n')])],
+  ];
+  for (const [name, bytes] of fixtures) {
+    const source = join(scratch, name);
+    writeFileSync(source, bytes);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, source]);
+  }
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    await command('cc -o /spool/native-rev /usr/src/ports/extra/rev.c', 'cc: wrote /spool/native-rev');
+    await command('cd /spool', prompt);
+    await command('/spool/native-rev -- missing "rev small" -rev > /spool/rev-result',
+      'rev: missing: cannot open');
+    await command('echo $?', '\r\n1\r\n');
+    await command('cmp /spool/rev-result /spool/rev-small-ok && echo rev-ok', '\r\nrev-ok\r\n');
+    await command('/spool/native-rev /spool/rev-large > /spool/rev-result',
+      'input line too long for available memory');
+    await command('echo $?', '\r\n1\r\n');
+  });
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('/spool/native-rev /spool/rev-large > /spool/rev-result', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('cmp /spool/rev-result /spool/rev-large-ok && echo rev-ok', '\r\nrev-ok\r\n');
+    for (const [name] of fixtures) await command('rm "/spool/' + name + '"', prompt);
+    await command('rm /spool/rev-result /spool/native-rev', prompt);
+  }, 20000, '4M');
+  console.log('Passed: native rev handles binary lines, multiple files, conventional memory, and 16 KiB lines.');
+}
+
 async function checkAwkHeap(serial) {
   const fixture = join(scratch, 'awk-long.txt');
   writeFileSync(fixture, 'x:'.repeat(1400) + 'tail\nshort:last\n');
@@ -7902,6 +7941,7 @@ try {
     await checkNativeStreams(serial);
     await checkNativeBlockIO(serial);
     await checkNativeStreamStatus(serial);
+    await checkNativeRev(serial);
     await checkAwkHeap(serial);
     await checkTimePipeline(serial);
     await checkCrossGroupMove(serial);
