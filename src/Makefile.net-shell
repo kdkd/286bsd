@@ -1,0 +1,10 @@
+KERN=/usr/src/sys/kern
+OBJ=/spool/net-obj
+NET_FLAGS=
+
+.PHONY: native-linked-kernel
+native-linked-kernel:
+	as -O -DSTORE_TAIL=1 -I $(KERN) -b -o /spool/286net.rt $(KERN)/assemble-store.s
+	cc -o /spool/shellcfg /usr/src/ports/extra/shellcfg.c
+	/spool/shellcfg -n $(KERN)/shell-cf-split.inc > $(OBJ)/linked-shell.inc
+	as -O -DREBUILT_SHELL=1 $(NET_FLAGS) -I $(KERN) -b -o $(OBJ)/linked-kernel.com $(KERN)/assemble-net.s

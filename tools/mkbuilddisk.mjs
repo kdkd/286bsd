@@ -15,6 +15,10 @@ import { pack } from './pack.mjs';
 const args = process.argv.slice(2);
 const bootstrapLba = 1024;
 const sourceExtraLba = 1152;
+const shellOverlays = [
+  'make', 'assembler', 'resident', 'compiler', 'cc-library', 'files', 'editor', 'filters',
+  'language', 'pager', 'resident-layout',
+];
 const companion = args[0] === '--companion';
 const cfDirectories = args[0] === '--cf-dirs';
 const cfWide = args[0] === '--cf-wide';
@@ -248,6 +252,7 @@ if (companion) {
     const netSource = shellSource(image, info, '/usr/src/sys/kern/' + prefixFile);
     shellIncludes.push(['shell-cf-split.inc', Buffer.from(netSource)]);
     shellIncludes.push(...shellImportFiles(info.imports, ['admin-net']));
+    shellIncludes.push(...shellImportFiles(info.imports, shellOverlays, 'net/'));
     shellIncludes.push(...netAdminLayout(info));
     const store = shellStoreLayout(image, info);
     if (!store.tail.equals(shell.store.tail)) {
@@ -345,17 +350,14 @@ function readShellTemplate(path) {
   const atSource = values.has('shell_as_storage_overlay_disk') ? Buffer.from(shellSource(image, info)) : null;
   const store = atSource ? shellStoreLayout(image, info) : null;
   const storeFiles = store ? shellStoreFiles(store, info) : [];
-  if (atSource) {
+  if (overlays.length) {
     shellLayoutMagic.copy(template, shellLayoutOffset);
     const layout = shellLayoutOffset + shellLayoutMagic.length;
     for (const [index, overlay] of overlays.entries()) {
       template.writeUInt16LE(overlay.lba, layout + 2 * index);
     }
   }
-  const overlayImports = shellImportFiles(imports, [
-    'make', 'as-storage', 'assembler', 'resident', 'compiler', 'cc-library', 'files', 'editor', 'filters',
-    'admin', 'admin-net', 'language', 'pager', 'resident-layout',
-  ]);
+  const overlayImports = shellImportFiles(imports, atSource ? [...shellOverlays, 'as-storage', 'admin'] : ['admin-net']);
   return { template, overlays, atSource, overlayImports, store, storeFiles, sourceBootGap: values.get('source_boot_gap') === 1 };
 }
 
@@ -429,7 +431,7 @@ function netAdminLayout({ overlays, values, imports }) {
   ];
 }
 
-function shellImportFiles(imports, overlays) {
+function shellImportFiles(imports, overlays, directory = '') {
   const overlayImports = [];
   for (const overlay of overlays) {
     const prefix = overlay + '_';
@@ -442,10 +444,10 @@ function shellImportFiles(imports, overlays) {
       lines.push(/^[A-Z_0-9]+$/.test(name) ? `%define ${name} ${value}\n` : `${name} equ ${value}\n`);
     }
     if (!lines.length) continue;
-    overlayImports.push([`shell-${overlay}-imports.inc`, Buffer.from(lines.join(''))]);
+    overlayImports.push([`${directory}shell-${overlay}-imports.inc`, Buffer.from(lines.join(''))]);
     if (overlay === 'resident') {
-      const rootSource = execFileSync(process.execPath, ['tools/rootfs.mjs', '--resident']);
-      overlayImports.push(['rootfs-resident.inc', rootSource]);
+      const rootSource = execFileSync(process.execPath, ['tools/rootfs.mjs', directory ? '--resident-net' : '--resident']);
+      overlayImports.push([`${directory}rootfs-resident.inc`, rootSource]);
     }
   }
   return overlayImports;
@@ -512,6 +514,9 @@ function writeSourceTree(fd, {
     file('README.md', '/usr/src/README.md');
     tree('docs', '/usr/src/docs');
     tree('src', '/usr/src/sys/kern');
+    if (shellIncludes.some(([name]) => name.startsWith('net/'))) {
+      records.push({ path: '/usr/src/sys/kern/net', kind: 1 });
+    }
     for (const [name, content] of shellIncludes) {
       records.push({
         path: '/usr/src/sys/kern/' + name, kind: 10, content,

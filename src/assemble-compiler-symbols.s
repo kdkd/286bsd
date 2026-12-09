@@ -2,9 +2,12 @@
 %include "assemble-runtime.s"
 %define CC_SYMBOLS "compiler-runtime-symbols.inc"
 %elifdef CC_LINK_LIBRARY
+%define CC_LIBRARY_FROM_GUEST 1
 %include "assemble-cc-library.s"
 %define CC_SYMBOLS "compiler-library-symbols.inc"
 %elifdef CC_LINK_COMPILER
+%define CC_FROM_GUEST 1
+%define CC_LAYOUT_ONLY 1
 %include "assemble-cc.s"
 %define CC_SYMBOLS "cc-library-imports.inc"
 %else

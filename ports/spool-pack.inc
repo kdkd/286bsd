@@ -18,9 +18,16 @@
 %define PATCH_LENGTH 6
 %define PATCH_BYTES 8
 
+pack_net_image:
+    mov byte [pack_net_mode], 1
 pack_image:
     call argument
     mov [image_name], dx
+    cmp byte [pack_net_mode], 0
+    je .output
+    call argument
+    mov [pack_target_name], dx
+.output:
     call argument
     mov [output_name], dx
     call argument
@@ -29,6 +36,12 @@ pack_image:
     cmp byte [si], 0
     jne usage
     call open_image
+    mov ax, [image_handle]
+    mov [pack_target_handle], ax
+    cmp byte [pack_net_mode], 0
+    je .link
+    call pack_net_open
+.link:
     call pack_link_info
     call pack_boot
     call pack_shell
@@ -57,6 +70,38 @@ pack_image:
     int 0x21
     mov ax, 0x4c00
     int 0x21
+
+; Keep the workstation as the artifact source and the server as the base
+; image. find_entry always walks the workstation's net-obj directory.
+pack_net_open:
+    mov word [component], pack_net_dir
+    mov word [component_bytes], pack_net_dir_end-pack_net_dir
+    call find_entry
+    test byte [found_type], SPOOL_DIR
+    jz missing_entry
+    mov al, [found_slot]
+    mov [parent_slot], al
+    mov ax, [found_id]
+    mov [parent_id], ax
+    push word [image_handle]
+    push word [past_groups]
+    push word [pack_target_name]
+    pop word [image_name]
+    call open_image
+    push word [image_handle]
+    pop word [pack_target_handle]
+    pop word [past_groups]
+    pop word [image_handle]
+    dec word [pack_overlay_count]
+    ret
+
+pack_read_target:
+    push word [image_handle]
+    push word [pack_target_handle]
+    pop word [image_handle]
+    call read_sector
+    pop word [image_handle]
+    ret
 
 ; SI names a regular file in the spool root. Return its length and LBA.
 pack_artifact:
@@ -93,16 +138,17 @@ pack_link_info:
     mov cx, 16
     repe cmpsb
     jne pack_bad_link
-    cmp word [kernel_footer+LINK_LAYOUT_COUNT], PACK_OVERLAYS
+    mov cx, [pack_overlay_count]
+    cmp [kernel_footer+LINK_LAYOUT_COUNT], cx
     jne pack_bad_link
     mov ax, [kernel_footer+LINK_LAYOUT_AT]
-    mov cx, PACK_OVERLAYS*LINK_OVERLAY_BYTES
+    imul cx, cx, LINK_OVERLAY_BYTES
     mov dx, linked_overlays
     call pack_read_field
 
     xor ax, ax
     mov dx, data_buffer
-    call read_sector
+    call pack_read_target
     mov bp, volume_magic_end-volume_magic+4
     mov si, pack_vt_magic
     lea di, [data_buffer+bp]
@@ -135,7 +181,7 @@ pack_link_info:
 
     mov ax, CF_ROOT_LBA
     mov dx, data_buffer
-    call read_sector
+    call pack_read_target
     cmp word [kernel_footer+LINK_ROOT_BYTES], pack_root_magic_end-pack_root_magic+32
     jne pack_bad_link
     mov ax, [kernel_footer+LINK_ROOT_AT]
@@ -186,7 +232,7 @@ pack_read_kernel:
 pack_boot:
     mov ax, CF_BOOT_LBA
     mov dx, boot_header
-    call read_sector
+    call pack_read_target
     mov si, pack_boot_magic
     mov di, boot_header
     mov cx, pack_boot_magic_end-pack_boot_magic
@@ -214,7 +260,7 @@ pack_boot:
 pack_shell:
     mov ax, CF_SHELL_LBA
     mov dx, shell_header
-    call read_sector
+    call pack_read_target
     mov si, pack_shell_magic
     mov di, shell_header
     mov cx, pack_shell_magic_end-pack_shell_magic
@@ -286,7 +332,9 @@ pack_shell:
     cmp ax, [linked_overlays+si+4]
     jne pack_bad_payload
     add word [overlay_index], 2
-    cmp word [overlay_index], PACK_OVERLAYS*2
+    mov ax, [pack_overlay_count]
+    shl ax, 1
+    cmp [overlay_index], ax
     jb .overlay
     ret
 
@@ -345,7 +393,7 @@ pack_unoccupied:
 pack_check_sources:
     mov ax, SOURCE_LBA
     mov dx, data_buffer
-    call read_sector
+    call pack_read_target
     mov si, pack_source_magic
     mov di, data_buffer
     mov cx, pack_source_magic_end-pack_source_magic
@@ -367,7 +415,7 @@ pack_check_sources:
 .sector:
     mov ax, [source_sector]
     mov dx, data_buffer
-    call read_sector
+    call pack_read_target
     mov bx, data_buffer
 .record:
     mov ax, [bx+60]
@@ -473,6 +521,9 @@ pack_fill:
     ret
 
 pack_clone:
+    push word [image_handle]
+    push word [pack_target_handle]
+    pop word [image_handle]
     xor ax, ax
     call seek_sector
     mov ax, [volume_sectors]
@@ -486,6 +537,7 @@ pack_clone:
     call pack_write
     cmp word [sectors_left], 0
     jne .next
+    pop word [image_handle]
     ret
 
 pack_write_patches:
@@ -618,6 +670,8 @@ pack_source_msg db "SPOOLGET: invalid CF source index",13,10,'$'
 pack_ok_msg db "SPOOLGET: wrote the rebuilt image and loader",13,10,'$'
 
 pack_kernel_name db "linked-kernel.com",0
+pack_net_dir db "net-obj",0
+pack_net_dir_end:
 pack_resident_name db "shell.bin",0
 pack_cc_name db "cc.ovl",0
 pack_editor_name db "editor.ovl",0
@@ -648,6 +702,10 @@ pack_source_magic db "286BSD-SRCFS-v2",0
 pack_source_magic_end:
 
 loader_name dw 0
+pack_net_mode db 0
+pack_target_name dw 0
+pack_target_handle dw 0
+pack_overlay_count dw PACK_OVERLAYS
 loader_handle dw -1
 pack_handle dw -1
 loader_created db 0

@@ -1,5 +1,9 @@
 %include "assemble-shell.inc"
-%include "/usr/src/sys/kern/shell-assembler-imports.inc"
+%ifdef NATIVE_SHELL_NET
+%include "net/shell-assembler-imports.inc"
+%else
+%include "shell-assembler-imports.inc"
+%endif
 org shell_overlay_base
 %include "assembler-overlay.inc"
 

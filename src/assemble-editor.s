@@ -1,5 +1,9 @@
 %include "assemble-shell.inc"
+%ifdef NATIVE_SHELL_NET
+%include "net/shell-editor-imports.inc"
+%else
 %include "shell-editor-imports.inc"
+%endif
 org shell_overlay_base
 %include "path.inc"
 %include "editor-overlay.inc"

@@ -1187,7 +1187,11 @@ fault_image:
 %endif
 
 %ifdef NATIVE_RESIDENT
+%ifdef NATIVE_SHELL_NET
+%include "net/rootfs-resident.inc"
+%else
 %include "rootfs-resident.inc"
+%endif
 %elifdef CF_ROOT
 %include "rootfs-cf.inc"
 %else

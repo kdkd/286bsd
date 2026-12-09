@@ -179,31 +179,51 @@ function importFile(fd, local, name, entry, parent) {
   fsyncSync(fd);
 }
 
+function readVolume(fd) {
+  const stat = fstatSync(fd);
+  const { size } = stat;
+  if (!stat.isFile() || !size || size % sectorBytes) {
+    throw new Error('Expected a sector-aligned regular image file');
+  }
+  return { size, volume: findVolume(fd, size / sectorBytes) };
+}
+
 function main(args) {
   const [command, path, guestPath, local] = args;
   const list = command === 'ls';
   const put = command === 'put';
   const pack = command === 'pack';
-  if (!(list || put || pack || command === 'get') || args.length !== (list ? 2 : pack ? 3 : 4)) {
-    throw new Error('Usage: node tools/cfspool.mjs ls IMAGE | get IMAGE PATH NEW-FILE | put IMAGE PATH FILE | pack IMAGE NEW-IMAGE');
+  const packNet = command === 'pack-net';
+  if (!(list || put || pack || packNet || command === 'get') || args.length !== (list ? 2 : pack ? 3 : 4)) {
+    throw new Error('Usage: node tools/cfspool.mjs ls IMAGE | get IMAGE PATH NEW-FILE | put IMAGE PATH FILE | pack IMAGE NEW-IMAGE | pack-net WORKSTATION SERVER NEW-IMAGE');
   }
-  const parts = list || pack ? [] : guestPath.split('/');
-  if (!list && !pack && (guestPath.length > 56 || parts.some((part) =>
+  const parts = list || pack || packNet ? [] : guestPath.split('/');
+  if (parts.length && (guestPath.length > 56 || parts.some((part) =>
     !part || /[^\x20-\x7e]/.test(part) || part === '.' || part === '..'))) {
     throw new Error('Use a relative spool path of up to 56 ASCII bytes');
   }
   const fd = openSync(path, put ? 'r+' : 'r');
   try {
-    const stat = fstatSync(fd);
-    if (!stat.isFile() || !stat.size || stat.size % sectorBytes) {
-      throw new Error('Expected a sector-aligned regular image file');
-    }
-    const volume = findVolume(fd, stat.size / sectorBytes);
+    const { size, volume } = readVolume(fd);
     if (volume.length < minSpoolSectors) throw new Error('This volume has no spool directory');
     const { entries, directories } = readDirectory(fd, volume);
     const root = { slot: 0, id: 0 };
+    if (packNet) {
+      const parent = findChild(entries, root, 'net-obj');
+      if (!parent?.directory) throw new Error('Build the server shell in /spool/net-obj first');
+      const target = openSync(guestPath, 'r');
+      try {
+        const server = readVolume(target);
+        readDirectory(target, server.volume);
+        packRebuild(target, server.size, server.volume, local,
+          name => readFileEntry(fd, findChild(entries, parent, name), `net-obj/${name}`), true);
+      } finally {
+        closeSync(target);
+      }
+      return;
+    }
     if (pack) {
-      packRebuild(fd, stat.size, volume, guestPath,
+      packRebuild(fd, size, volume, guestPath,
         name => readFileEntry(fd, findChild(entries, root, name), name));
       return;
     }

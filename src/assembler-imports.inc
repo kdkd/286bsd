@@ -12,11 +12,13 @@ shell_import "assembler_CC_SOURCE_MAX", CC_SOURCE_MAX
 shell_import "assembler_LINE_MAX", LINE_MAX
 shell_import "assembler_STREAM_STATE_WORDS", STREAM_STATE_WORDS
 shell_import "assembler_asm_cursor", asm_cursor
+%ifdef CF_AS_STORAGE
 shell_import "assembler_asm_disk_branch", asm_disk_branch
 shell_import "assembler_asm_disk_symbol_add", asm_disk_symbol_add
 shell_import "assembler_asm_disk_symbol_find", asm_disk_symbol_find
 shell_import "assembler_asm_disk_symbols_begin", asm_disk_symbols_begin
 shell_import "assembler_asm_disk_symbols_end", asm_disk_symbols_end
+%endif
 shell_import "assembler_asm_end", asm_end
 shell_import "assembler_asm_end_line", asm_end_line
 shell_import "assembler_asm_invalid", asm_invalid
@@ -28,17 +30,21 @@ shell_import "assembler_asm_output_base", asm_output_base
 shell_import "assembler_asm_output_last", asm_output_last
 shell_import "assembler_asm_pass", asm_pass
 shell_import "assembler_asm_prefix", asm_prefix
+%ifdef CF_AS_STORAGE
 shell_import "assembler_asm_relax_begin", asm_relax_begin
 shell_import "assembler_asm_relax_byte", asm_relax_byte
 shell_import "assembler_asm_relax_next", asm_relax_next
 shell_import "assembler_asm_relax_publish", asm_relax_publish
+%endif
 shell_import "assembler_asm_scan", asm_scan
+%ifdef CF_AS_STORAGE
 shell_import "assembler_asm_spill_failed", asm_spill_failed
 shell_import "assembler_asm_spill_fallback", asm_spill_fallback
 shell_import "assembler_asm_spill_lookup", asm_spill_lookup
 shell_import "assembler_asm_spill_remove", asm_spill_remove
 shell_import "assembler_asm_spill_replace", asm_spill_replace
 shell_import "assembler_asm_spill_reset", asm_spill_reset
+%endif
 shell_import "assembler_asm_start", asm_start
 shell_import "assembler_asm_symbol_end", asm_symbol_end
 shell_import "assembler_asm_symbol_limit", asm_symbol_limit

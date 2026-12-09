@@ -1,5 +1,9 @@
 %include "assemble-shell.inc"
-%include "/usr/src/sys/kern/shell-make-imports.inc"
+%ifdef NATIVE_SHELL_NET
+%include "net/shell-make-imports.inc"
+%else
+%include "shell-make-imports.inc"
+%endif
 org shell_overlay_base
 %include "make-recipe.inc"
 %include "make-substitute.inc"

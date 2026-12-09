@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import {
   bootMax, checksumWords, groupSectors, moveChecksumOffset, moveLba, moveMagic, sectorBytes,
-  shellLba, spoolLba, wideGroupCount,
+  shellBinary, shellLba, spoolLba, wideGroupCount,
 } from './cf-layout.mjs';
 import { makeZStory, storyTitle, storyLine, storySignal } from './z-story.mjs';
 import { decodeUu } from './uu.mjs';
@@ -23,6 +23,7 @@ const net = network === '1';
 const nativeServer = process.env.BSD286_TEST_NATIVE_SERVER === '1';
 const nativeXtide = process.env.BSD286_TEST_NATIVE_XTIDE === '1';
 const nativeNetAdmin = process.env.BSD286_TEST_NATIVE_NET_ADMIN === '1';
+const nativeServerShell = process.env.BSD286_TEST_NATIVE_SERVER_SHELL === '1';
 const nativeNetStore = nativeNetAdmin || process.env.BSD286_TEST_NATIVE_NET_STORE === '1';
 const spoolPack = process.env.BSD286_TEST_SPOOLPACK === '1';
 const ne2kBase = process.env.NE2K_BASE || '0x300';
@@ -586,6 +587,105 @@ async function checkSpoolRepack(saved, input) {
   console.log('Passed: the repacked system boots the edits and provides the rebuilt libc to existing and newly built programs.');
 }
 
+async function checkNativeServerShell() {
+  assert.ok(!net, 'Native server shell build requires the workstation');
+  const startup = textFile('AUTOEXEC.BAT', ['@echo off', 'CTTY COM1', 'C:\\' + loaderName + ' /B:9600']);
+  run('mcopy', ['-i', fatImage, loader, '::' + loaderName]);
+  run('mcopy', ['-i', fatImage, image, startup, '::']);
+  await boot(false, async (expect, command) => {
+    await expect('rootfs: ' + imageName + ' on DOS CF');
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    const build = await command('sh /usr/src/sys/kern/rebuild-shell.sh -n', prompt, true, 1200000);
+    assert.match(build, /as: wrote \/spool\/net-obj\/shell\.bin/);
+    await command('echo $?', '\r\n0\r\n');
+    await command('cp /spool/net-obj/shell.bin /spool/net-obj/shell.stock', prompt);
+    await command('cp /spool/net-obj/language.ovl /spool/net-obj/language.stock', prompt);
+    await command('mkdir /spool/net-work', prompt);
+    await command('cd /spool/net-work', prompt);
+    await command("sed 's/Files: ls, cd/Local files: cd, ls/' /usr/src/sys/kern/shell-basic.inc > shell-basic.inc", prompt);
+    const local = await command('sh /usr/src/sys/kern/rebuild-shell.sh -n language', prompt, true, 480000);
+    assert.match(local, /as: wrote \/spool\/net-obj\/language\.sym/);
+    assert.match(local, /as: wrote \/spool\/net-obj\/shell\.bin/);
+    assert.doesNotMatch(local, /as: wrote \/spool\/net-obj\/editor\.sym/);
+    await command('echo $?', '\r\n0\r\n');
+    const link = await command('make -f /usr/src/sys/kern/Makefile.net-shell NET_FLAGS=-DNE2K_BASE=' + ne2kBase +
+      ' native-linked-kernel', prompt, true, 900000);
+    assert.match(link, /as: wrote \/spool\/net-obj\/linked-kernel\.com/);
+    await command('echo $?', '\r\n0\r\n');
+    const exporter = await command('as -O -I /usr/src/sys/kern -I /usr/src/ports -b -o /spool/spoolget.com ' +
+      '/usr/src/ports/spoolget.s', prompt, true, 120000);
+    assert.match(exporter, /as: wrote \/spool\/spoolget\.com/);
+    await command('halt', 'System halted', false);
+  }, '8M');
+
+  const work = join(scratch, 'WORK.IMG');
+  const base = join(scratch, 'SERVER.IMG');
+  const expected = join(scratch, 'server-packed.img');
+  run('mcopy', ['-i', fatImage, '::' + imageName, work]);
+  if (releaseDir) copyFileSync(join(releaseDir, '286NET.IMG'), base);
+  else run(process.execPath, ['tools/mkbuilddisk.mjs', '--cf-wide', base,
+    'build/286BSDCF-SPLIT.COM', 'build/kernel-cf-split.lst', 'build/shell-cf-split.bin']);
+  const spool = 'tools/cfspool.mjs';
+  function extract(path, name = 'artifact.bin') {
+    const dest = join(scratch, name);
+    rmSync(dest, { force: true });
+    run(process.execPath, [spool, 'get', work, path, dest]);
+    return dest;
+  }
+  const stock = readFileSync('build/shell-cf-split.bin');
+  const { bytes, overlays, values } = shellBinary(stock);
+  assert.ok(readFileSync(extract('net-obj/shell.stock')).equals(stock.subarray(0, bytes)));
+  const files = ['cc', 'editor', 'filters', 'admin', 'as', 'language', 'cc-lib', 'make', 'pager', 'files'];
+  for (const [index, { label, padded }] of overlays.entries()) {
+    const name = files[index] + (label === 'shell_language_overlay' ? '.stock' : '.ovl');
+    const rebuilt = readFileSync(extract('net-obj/' + name));
+    assert.ok(rebuilt.equals(padded.subarray(0, values.get(label + '_size'))), name);
+  }
+  assert.ok(readFileSync(extract('net-obj/language.ovl')).includes('Local files: cd, ls'));
+  run(process.execPath, [spool, 'pack-net', work, base, expected]);
+  const kernel = extract('net-obj/linked-kernel.com', 'expected.com');
+  const tool = extract('spoolget.com', 'SPOOLGET.COM');
+  textFile('AUTOEXEC.BAT', [
+    '@echo off', 'CTTY COM1',
+    'SPOOLGET /N WORK.IMG WORK.IMG BAD.IMG BAD.COM',
+    'if not errorlevel 1 goto failed', 'if exist BAD.IMG goto failed', 'if exist BAD.COM goto failed',
+    'SPOOLGET /N WORK.IMG SERVER.IMG 286NET.IMG NEWNET.COM',
+    'if errorlevel 1 goto failed',
+    'SPOOLGET WORK.IMG 286net.rt 286NET.RT',
+    'if errorlevel 1 goto failed',
+    'echo SERVER REPACKED', 'goto end', ':failed', 'echo REPACK FAILED', ':end',
+  ]);
+  run('mcopy', ['-o', '-i', fatImage, tool, work, base, startup, '::']);
+  await boot(false, async (expect) => {
+    const output = await expect('SERVER REPACKED', false, 120000);
+    assert.match(output, /incompatible layouts/);
+  });
+  for (const [name, ref] of [['WORK.IMG', work], ['SERVER.IMG', base], ['NEWNET.COM', kernel], ['286NET.IMG', expected]]) {
+    const recovered = join(scratch, 'result.bin');
+    run('mcopy', ['-o', '-i', fatImage, '::' + name, recovered]);
+    assert.ok(readFileSync(recovered).equals(readFileSync(ref)), name);
+  }
+  textFile('AUTOEXEC.BAT', ['@echo off', 'CTTY COM1', 'C:\\NEWNET.COM /B:9600']);
+  run('mcopy', ['-o', '-i', fatImage, startup, '::']);
+  await boot(false, async (expect, command) => {
+    await expect('rootfs: 286NET.IMG on DOS CF');
+    await command('help', 'Local files: cd, ls');
+    await command('export', 'PATH=');
+    await command('cc -o /spool/rebuilt hello.c', 'cc: wrote /spool/rebuilt');
+    await command('/spool/rebuilt', '\r\nHello from the 80286.\r\n');
+    await command('mkdir /spool/www', prompt);
+    await command('write /spool/www/index.html 286BSD HTTP on DOS CompactFlash', prompt);
+    await checkHttp();
+    await command('halt', 'System halted', false);
+  }, '1M', disk, false, true);
+  console.log('Passed: the workstation rebuilt the server shell and overlays, and FreeDOS repacked the edited shell and kernel.');
+  console.log('Passed: both input images were preserved, the host and DOS output images match, and the server compiled C and served HTTP.');
+  if (process.env.BSD286_BOOT_DOSBOX) {
+    bootDos286(disk, ['rootfs: 286NET.IMG on DOS CF']);
+    console.log('Passed: the repacked server booted from FreeDOS with the DOSBox-X 286 CPU selected.');
+  }
+}
+
 async function checkDosCf() {
   const startup = textFile('AUTOEXEC.BAT', [
     '@echo off', 'CTTY COM1', 'echo FREEDOS BOOTED FROM CF',
@@ -761,9 +861,10 @@ async function checkDosCf() {
 }
 
 try {
-  if (net || nativeServer) httpPort = await availablePort();
+  if (net || nativeServer || nativeServerShell) httpPort = await availablePort();
   await setupDos();
-  if (spoolPack || process.env.BSD286_TEST_SPOOLGET === '1') await checkSpoolExport();
+  if (nativeServerShell) await checkNativeServerShell();
+  else if (spoolPack || process.env.BSD286_TEST_SPOOLGET === '1') await checkSpoolExport();
   else if (process.env.BSD286_TEST_NATIVE_KERNEL === '1') await checkNativeKernel();
   else await checkDosCf();
 } finally {

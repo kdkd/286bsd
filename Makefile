@@ -71,6 +71,7 @@ release-xtide:
 
 .PHONY: dos-cf dos-cf-xtide dos-cf-xtide-workstation rebuild-xtide-kernel test-dos-cf test-dos-reclaim-286 test-dos-spoolget test-dos-spoolpack test-native-kernel test-native-server test-native-xtide
 .PHONY: test-native-server-runtime test-native-xtide-runtime test-native-server-admin test-native-xtide-admin
+.PHONY: test-native-server-shell
 ifeq ($(CF_NET),1)
 DOS_KERNEL = build/286BSDCF-SPLIT.COM
 DOS_LISTING = build/kernel-cf-split.lst
@@ -124,6 +125,9 @@ test-native-server-admin:
 
 test-native-xtide-admin:
 	BSD286_TEST_NATIVE_NET_ADMIN=1 $(MAKE) test-native-xtide
+
+test-native-server-shell: build/shell-cf-split.bin $(if $(DOS_RELEASE_DIR),,build/286BSDCF-SPLIT.COM)
+	BSD286_TEST_NATIVE_SERVER_SHELL=1 $(MAKE) test-dos-cf CF_NET=0
 
 dos-cf-xtide: build/xtide/286NET.COM build/shell-cf-split.bin
 	$(NODE) tools/mkbuilddisk.mjs --cf-wide "$(or $(DISK),build/xtide/286NET.IMG)" \

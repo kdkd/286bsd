@@ -23,6 +23,7 @@ make test-native-server-runtime FREEDOS_IMG=/path/to/x86BOOT.img
 make test-native-xtide-runtime FREEDOS_IMG=/path/to/x86BOOT.img
 make test-native-server-admin FREEDOS_IMG=/path/to/x86BOOT.img
 make test-native-xtide-admin FREEDOS_IMG=/path/to/x86BOOT.img
+make test-native-server-shell FREEDOS_IMG=/path/to/x86BOOT.img
 make test-httpd
 ```
 
@@ -59,6 +60,13 @@ The administration overlay test rejects a change that moves a command
 entry point, then boots the server with an edited `uname` and verifies
 that missing or damaged overlay files leave the rest of the shell usable.
 The XTIDE variant checks the native artifacts and loader size.
+
+The complete server shell test compares the guest-built resident shell
+and ten overlays with the stock image, then relinks a local language
+overlay edit. FreeDOS and the host packer produce identical images.
+The rebuilt server displays its new help text, compiles C, and serves
+a page over the emulated NE2000. Set `BSD286_BOOT_DOSBOX=dosbox-x`
+to also boot the rebuilt server with a 286 CPU model.
 
 The on-link network supports ARP, ICMP echo, Telnet, FTP, and TFTP.
 The disk-loaded shell server also supports static HTTP.

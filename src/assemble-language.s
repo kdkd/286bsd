@@ -1,5 +1,9 @@
 %include "assemble-shell.inc"
+%ifdef NATIVE_SHELL_NET
+%include "net/shell-language-imports.inc"
+%else
 %include "shell-language-imports.inc"
+%endif
 org shell_overlay_base
 %include "path.inc"
 %include "file-shell-commands.inc"

@@ -30,12 +30,14 @@ start:
     call argument
     cmp byte [bx], '/'
     jne .extract
+    cmp byte [bx+2], 0
+    jne .extract
     mov al, [bx+1]
     or al, 0x20
     cmp al, 'p'
-    jne .extract
-    cmp byte [bx+2], 0
     je pack_image
+    cmp al, 'n'
+    je pack_net_image
 .extract:
     mov [image_name], dx
     call argument
@@ -533,7 +535,8 @@ failed:
 %include "spool-pack.inc"
 
 usage_msg db "Usage: SPOOLGET IMAGE SPOOL-PATH NEW-FILE",13,10
-          db "       SPOOLGET /P IMAGE NEW-IMAGE NEW-LOADER",13,10,'$'
+          db "       SPOOLGET /P IMAGE NEW-IMAGE NEW-LOADER",13,10
+          db "       SPOOLGET /N WORKSTATION SERVER NEW-IMAGE NEW-LOADER",13,10,'$'
 memory_msg db "SPOOLGET: insufficient DOS memory",13,10,'$'
 path_msg db "SPOOLGET: use a relative spool path",13,10,'$'
 invalid_msg db "SPOOLGET: invalid 286BSD CF image or spool directory",13,10,'$'

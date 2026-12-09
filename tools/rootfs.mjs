@@ -156,14 +156,18 @@ if (diskMode === '--disk' || diskMode === '--disk-extra') {
     if (node.diskBank === bank) node.diskBytes.copy(disk, node.diskOffset);
   }
   process.stdout.write(disk);
-} else if (diskMode === '--resident') {
-  process.stdout.write(assembly(true));
+} else if (diskMode === '--resident' || diskMode === '--resident-net') {
+  process.stdout.write(assembly(diskMode));
 } else {
   writeGeneratedFile(process.argv[2], assembly());
 }
 
 function assembly(resident = false) {
   const residentFeatures = new Set(['CF_COMMAND_OVERLAYS', 'CF_EXTENDED_IO', 'CF_ROOT', 'NO_NIC', 'SHELL_FULL']);
+  if (resident === '--resident-net') {
+    residentFeatures.delete('NO_NIC');
+    residentFeatures.add('CF_NATIVE_SOCKETS');
+  }
   function variant(feature, body, otherwise = []) {
     if (!feature) return body;
     if (resident) return residentFeatures.has(feature) ? body : otherwise;

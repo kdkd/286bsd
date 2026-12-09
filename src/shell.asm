@@ -272,13 +272,16 @@ shell_exports:
     %ifdef CF_AS_STORAGE
     shell_value shell_as_storage_overlay_disk, section..asstorage.start
     shell_value shell_as_storage_overlay_size, shell_as_storage_overlay_end-shell_as_storage_overlay
+    %endif
     ; Type 4 records generate the symbol maps for guest overlay builds.
     %macro shell_import 2
         db 4, %1, 0
         dw %2
     %endmacro
     %include "make-overlay-imports.inc"
+    %ifdef CF_AS_STORAGE
     %include "as-storage-imports.inc"
+    %endif
     %include "assembler-imports.inc"
     %include "resident-imports.inc"
     %include "compiler-imports.inc"
@@ -294,7 +297,6 @@ shell_exports:
     %include "language-imports.inc"
     %include "pager-imports.inc"
     %unmacro shell_import 2
-    %endif
     %ifdef NO_NIC
     %define ADMIN_PREFIX "admin_"
     %else

@@ -10,8 +10,7 @@
 #define IMAGE_BYTES 0
 #define BODY_SECTORS 1
 #define SUMS_WRITTEN 2
-#define ADMIN_ONLY 3
-#define CHECKSUM_COUNT 12
+#define PROFILE 3
 
 static int add_word(int sum, int word)
 {
@@ -74,14 +73,20 @@ static int body_sum(char *path, int sectors, int size, int *result)
     return 0;
 }
 
-static int body_path(char *name, char *path)
+static int body_path(char *name, char *path, int profile)
 {
     int len, i;
     char base[20];
     char *part;
 
+    if (profile=='a') {
+        strcpy(path,"/spool/286net.ovl");
+        return !strcmp(name,"shell_admin_overlay_checksum");
+    }
+    if (profile=='n') strcpy(path,"/spool/net-obj/");
+    else strcpy(path,"/spool/");
     if (!strcmp(name,"shell_image_checksum")) {
-        strcpy(path,"/spool/shell.bin");
+        strcat(path,"shell.bin");
         return 1;
     }
     len=strlen(name);
@@ -96,7 +101,6 @@ static int body_path(char *name, char *path)
     if (!strcmp(base,"build")) part="make";
     if (!strcmp(base,"cc_library")) part="cc-lib";
     if (!strcmp(base,"as_storage")) part="as-storage";
-    strcpy(path,"/spool/");
     strcat(path,part);
     strcat(path,".ovl");
     return 1;
@@ -107,7 +111,7 @@ static int patch_line(char *line, int *layout)
     int len, size;
     int result[1];
     char *tail;
-    char path[32];
+    char path[40];
 
     tail=strchr(line,' ');
     if (tail && !strncmp(line,"shell_",6) && !strncmp(tail," equ ",5)) {
@@ -115,17 +119,12 @@ static int patch_line(char *line, int *layout)
         len=strlen(line);
         if (!strcmp(line,"shell_image_bytes")) layout[IMAGE_BYTES]=atoi(&tail[5]);
         if (len>=8 && !strcmp(&line[len-8],"_sectors")) layout[BODY_SECTORS]=atoi(&tail[5]);
-        if (layout[ADMIN_ONLY] && !strcmp(line,"shell_admin_overlay_checksum")) {
-            size=layout[BODY_SECTORS]*SECTOR_BYTES;
-            if (body_sum("/spool/286net.ovl",layout[BODY_SECTORS],size,result)) {
-                fputs("shellcfg: missing or wrong-sized /spool/286net.ovl\r\n",stderr);
-                return 1;
-            }
-            printf("net_admin_checksum equ %d\n",result[0]);
-            layout[SUMS_WRITTEN]++;
-        } else if (!layout[ADMIN_ONLY] && body_path(line,path)) {
+        if (body_path(line,path,layout[PROFILE])) {
             size=-1;
-            if (!strcmp(line,"shell_image_checksum")) {
+            if (layout[PROFILE]=='a') {
+                size=layout[BODY_SECTORS]*SECTOR_BYTES;
+                line="net_admin_checksum";
+            } else if (!strcmp(line,"shell_image_checksum")) {
                 size=layout[IMAGE_BYTES];
                 if (size<=0) return 1;
             }
@@ -142,7 +141,7 @@ static int patch_line(char *line, int *layout)
         }
         *tail=' ';
     }
-    if (!layout[ADMIN_ONLY]) puts(line);
+    if (layout[PROFILE]!='a') puts(line);
     return 0;
 }
 
@@ -152,9 +151,13 @@ int main(int argc, char **argv)
     int layout[4];
     char block[BODY_BYTES], line[LINE_BYTES];
 
-    layout[ADMIN_ONLY]=argc==3 && !strcmp(argv[1],"-a");
-    if (argc!=2 && !layout[ADMIN_ONLY]) {
-        fputs("usage: shellcfg [-a] SHELL-INC\r\n",stderr);
+    layout[PROFILE]=0;
+    if (argc==3) {
+        if (!strcmp(argv[1],"-a")) layout[PROFILE]='a';
+        if (!strcmp(argv[1],"-n")) layout[PROFILE]='n';
+    }
+    if (argc!=2 && layout[PROFILE]==0) {
+        fputs("usage: shellcfg [-a|-n] SHELL-INC\r\n",stderr);
         return 1;
     }
     fd=open(argv[argc-1],O_RDONLY);
@@ -184,8 +187,9 @@ int main(int argc, char **argv)
         }
     }
     close(fd);
-    i=CHECKSUM_COUNT;
-    if (layout[ADMIN_ONLY]) i=1;
+    i=12;
+    if (layout[PROFILE]=='n') i=11;
+    if (layout[PROFILE]=='a') i=1;
     if (status || count<0 || used || layout[SUMS_WRITTEN]!=i) {
         fputs("shellcfg: incomplete shell layout\r\n",stderr);
         return 1;

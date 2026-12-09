@@ -19,10 +19,10 @@ function startsWith(bytes, magic, offset = 0) {
   return bytes.subarray(offset, offset + magic.length).equals(magic);
 }
 
-function linkedKernelLayout(kernel) {
+function linkedKernelLayout(kernel, server) {
   const footer = kernel.length - (linkMagic.length + 16);
   if (footer < 0 || !startsWith(kernel, linkMagic, footer)) {
-    throw new Error('Expected a linked kernel built by native-linked-kernel or native-linked-kernel-vt');
+    throw new Error('Expected a loader built by a native-linked-kernel target');
   }
 
   const info = kernel.subarray(footer + linkMagic.length);
@@ -36,7 +36,9 @@ function linkedKernelLayout(kernel) {
   }
 
   const count = word(6);
-  if (count !== overlayFiles.length) throw new Error('Expected a linked workstation kernel');
+  if (count !== overlayFiles.length - Number(server)) {
+    throw new Error(server ? 'Expected a linked server kernel' : 'Expected a linked workstation kernel');
+  }
   const layout = field(4, count * 6);
   const swap = field(8, word(10));
   const root = field(12, word(14));
@@ -46,7 +48,7 @@ function linkedKernelLayout(kernel) {
     throw new Error('Invalid linked kernel media signatures');
   }
 
-  const overlays = overlayFiles.map((file, index) => {
+  const overlays = overlayFiles.slice(0, count).map((file, index) => {
     const offset = index * 6;
     return { file, lba: layout.readUInt16LE(offset), count: layout.readUInt16LE(offset + 2),
       checksum: layout.readUInt16LE(offset + 4) };
@@ -92,9 +94,9 @@ function checkSourceRanges(read, volumeBytes, writes) {
   }
 }
 
-export function packRebuild(fd, size, volume, output, readArtifact) {
+export function packRebuild(fd, size, volume, output, readArtifact, server = false) {
   const kernel = readArtifact('linked-kernel.com');
-  const built = linkedKernelLayout(kernel);
+  const built = linkedKernelLayout(kernel, server);
   const volumeAt = volume.start * sectorBytes;
   const volumeBytes = volume.length * sectorBytes;
   function read(position, length) {
@@ -123,7 +125,7 @@ export function packRebuild(fd, size, volume, output, readArtifact) {
 
   const shell = read(shellLba * sectorBytes, sectorBytes);
   if (!startsWith(shell, shellMagic) || !startsWith(shell, shellLayoutMagic, shellLayoutOffset)) {
-    throw new Error('Expected a workstation CF image with a recorded shell layout');
+    throw new Error('Expected a CF image with a recorded shell layout');
   }
   const resident = readArtifact('shell.bin');
   if (resident.length !== built.shellBytes || shell.readUInt16LE(16) !== built.shellBytes) {

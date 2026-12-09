@@ -1,6 +1,10 @@
 %include "assemble-shell.inc"
 %ifdef CC_FROM_GUEST
+%ifdef NATIVE_SHELL_NET
+%include "/spool/net-obj/cc-link.inc"
+%else
 %include "/spool/cc-link.inc"
+%endif
 %else
 %include "shell-compiler-imports.inc"
 %endif

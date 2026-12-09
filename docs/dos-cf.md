@@ -125,6 +125,10 @@ After a successful run, save the old `286BSD.IMG` and `286DOS.COM` under
 backup names and rename the new files to `286BSD.IMG` and `286DOS.COM`.
 Use the same launch command and serial speed as before.
 
+The [server shell rebuild](rebuilding.md#rebuild-the-complete-server-shell)
+uses `SPOOLGET /N` with the workstation build image and the matching
+server image.
+
 ## CGI status page
 
 The server image includes `httpd`, an optional CGI server. For QEMU, use

@@ -167,6 +167,47 @@ DOS drive when a command in the administration overlay runs and checks
 its checksum before executing it. If the file is missing or damaged,
 those commands fail and the rest of the shell remains available.
 
+## Rebuild the complete server shell
+
+Boot the CF workstation with directories enabled. `rebuild-shell.sh -n`
+assembles the resident server shell, the compiler and its library, and
+the other server overlays in `/spool/net-obj`. It links the resident
+shell to the command entry points emitted by the guest assembler.
+
+```sh
+srcmount
+sh /usr/src/sys/kern/rebuild-shell.sh -n
+make -f /usr/src/sys/kern/Makefile.net-shell native-linked-kernel
+```
+
+Run the rebuild from a writable directory to pick up edited includes.
+After the first build, pass an overlay name, such as `-n language`, to
+rebuild it and relink the resident shell. Keep the resident shell size
+and the interfaces imported by the overlays at their installed addresses.
+Each overlay must fit its recorded sectors. Pass
+`NET_FLAGS="-DCF_XTIDE=1 -DNE2K_BASE=0x320"` to make for the XTIDE server.
+
+Reboot to FreeDOS and run `SPOOLGET` with the workstation and server
+images from the same release. The utility copies the rebuilt shell,
+overlays, and kernel to a new server image and preserves both inputs.
+
+```dos
+SPOOLGET /N C:\286BSD.IMG C:\286NET.IMG C:\NEWNET.IMG C:\NEWNET.COM
+SPOOLGET C:\286BSD.IMG 286net.rt C:\286NET.RT
+```
+
+Save the original `286NET.IMG` under an unused backup name, rename
+`NEWNET.IMG` to `286NET.IMG`, and run `C:\NEWNET.COM /B:9600`. The DOS
+loader uses `286NET.IMG` and `286NET.RT` from the root of the drive.
+
+The host packer can produce the same image for comparison or testing.
+
+```sh
+node tools/cfspool.mjs pack-net build/286BSD.IMG build/286NET.IMG build/NEWNET.IMG
+```
+
+## Rebuild the workstation shell
+
 On the disk-loaded AT, `make -f /usr/src/sys/kern/Makefile.at native-runtime`
 writes `/spool/runtime.bin`. It contains the process startup image,
 worker extensions, and libc archive. The native assembler reproduces
