@@ -1085,7 +1085,7 @@ Use `touch -c` to update only existing entries.
 Use `touch -t [[CC]YY]MMDDhhmm[.SS]` to set an explicit UTC modification time.
 The workstation and server images install native ports in `/spool/bin`
 and add it to root's search path. Both include `arithmetic`, `caesar`,
-`fortune`, `hangman`, `morse`, `number`, `zinfo`, and `zrun`. Try
+`factor`, `fortune`, `hangman`, `morse`, `number`, `zinfo`, and `zrun`. Try
 `echo 'SOS 286' | morse -s | morse -r` from a console or Telnet session.
 `caesar 13` rotates text by 13 positions. With no argument, `caesar`
 guesses the rotation of an English passage using integer letter scores.

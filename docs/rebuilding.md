@@ -944,6 +944,11 @@ input when invoked without operands, and groups values up to 33 digits
 without storing them in a machine integer.
 [FreeBSD 2.1.5 number(6)](https://man.freebsd.org/cgi/man.cgi?apropos=0&manpath=FreeBSD+2.1.5-RELEASE&query=number&sektion=6)
 
+`factor` accepts decimal integers through 4294967295 from its arguments
+or standard input. A zero ends the run. The native build stores each
+integer in four base-256 digits and performs trial division using 16-bit
+arithmetic. Try `factor 4294967295` or `time factor 4294967291`.
+
 The same Makefile builds `zinfo`. Run `/spool/bin/zinfo /dos/STORY.Z3`
 to inspect a version 3 Z-machine story and verify its checksum directly
 from the CF card. Both packaged CF images install it.

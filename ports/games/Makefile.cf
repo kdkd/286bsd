@@ -1,6 +1,10 @@
-games: /spool/bin/arithmetic /spool/bin/caesar /spool/bin/fortune /spool/bin/hangman /spool/bin/morse /spool/bin/number /spool/bin/zinfo /spool/bin/zrun
+games: text-games stories
+.PHONY: games text-games stories
+text-games: /spool/bin/arithmetic /spool/bin/caesar /spool/bin/factor /spool/bin/fortune /spool/bin/hangman /spool/bin/morse /spool/bin/number
+stories: /spool/bin/zinfo /spool/bin/zrun
 /spool/bin/arithmetic: /usr/src/ports/games/arithmetic.c
 /spool/bin/caesar: /usr/src/ports/games/caesar.c
+/spool/bin/factor: /usr/src/ports/games/factor.c
 /spool/bin/fortune: /usr/src/ports/games/fortune.c
 /spool/bin/hangman: /usr/src/ports/games/hangman.c
 /spool/bin/morse: /usr/src/ports/games/morse.c
