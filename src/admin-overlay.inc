@@ -13,6 +13,7 @@
 %include "md5.inc"
 %include "uname.inc"
 %include "sysctl-user.inc"
+%include "meminfo-user.inc"
 %include "log-user.inc"
 %include "find.inc"
 %include "stty.inc"

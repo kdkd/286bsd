@@ -75,6 +75,10 @@ user_restart:
     call init_home
     mov si, U(motd_path)
     call cmd_cat
+%ifdef CF_COMMAND_OVERLAYS
+    mov si, U(meminfo_summary_option)
+    call cmd_meminfo
+%endif
 %ifdef SHELL_STARTUP
     call refresh_files
 %ifdef SHELL_FULL
@@ -1194,7 +1198,12 @@ fault_image:
 
 %include "base.inc"
 
+%ifdef CF_COMMAND_OVERLAYS
+login_banner db 13,10,"286BSD/i286 ",0
+meminfo_summary_option db "-s",0
+%else
 login_banner db 13,10,"286BSD/i286 (at286) ",0
+%endif
 login_prompt db "login: ",0
 login_failed db "Login incorrect",13,10,0
 prompt_text db "at286% ",0

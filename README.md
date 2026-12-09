@@ -22,6 +22,7 @@ At the `at286%` prompt, try these commands.
 
 ```sh
 uname -a
+meminfo -s
 ls -1 /spool/bin
 look CON
 zrun /spool/midnight.z3

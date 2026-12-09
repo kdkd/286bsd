@@ -39,7 +39,8 @@
     rsync, and BSD `fetch`, Wget, or curl.
 13. Show a compact Fastfetch-style summary at login, with the host,
     kernel, CPU, memory, disk, shell, and terminal information available
-    on the 286.
+    on the 286. The disk-loaded shell shows the summary on serial, VGA,
+    and Telnet logins. Run `meminfo -s` to see it again.
 
 ## Ports and build infrastructure
 

@@ -22,7 +22,6 @@ pager_dword_field:
 %define cmd_w overlay_w
 %define cmd_users overlay_users
 %define cmd_vmstat overlay_vmstat
-%define cmd_meminfo overlay_meminfo
 %define cmd_id overlay_id
 %define cmd_groups overlay_groups
 %define cmd_whoami overlay_whoami
@@ -30,7 +29,6 @@ pager_dword_field:
 %undef cmd_w
 %undef cmd_users
 %undef cmd_vmstat
-%undef cmd_meminfo
 %undef cmd_id
 %undef cmd_groups
 %undef cmd_whoami

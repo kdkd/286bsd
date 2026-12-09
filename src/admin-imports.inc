@@ -3,6 +3,7 @@ admin_import "asm_number", asm_number
 admin_import "asm_prefix", asm_prefix
 admin_import "bootstrap_output", bootstrap_output
 admin_import "cc_source", cc_source
+admin_import "cmd_tty", cmd_tty
 admin_import "copy_string", copy_string
 admin_import "crc_chunk", crc_chunk
 admin_import "disk_input_operand", disk_input_operand
@@ -15,6 +16,7 @@ admin_import "fat_stat", fat_stat
 admin_import "file_error", file_error
 admin_import "files", files
 admin_import "files_end", files_end
+admin_import "identity", identity
 admin_import "input_disk_path", input_disk_path
 admin_import "input_redirect_path", input_redirect_path
 admin_import "job_pid", job_pid

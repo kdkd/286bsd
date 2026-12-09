@@ -399,6 +399,7 @@ async function checkDosCf() {
     await expect('Use /B:RATE');
     await expect('sio0: COM1 at 0x3f8, 9600 baud, 8N1');
     await expect('rootfs: ' + imageName + ' on DOS CF');
+    await expect('Storage:  cfroot at /, msdosfs at /dos');
     await commandLine('dmesg', diskReport);
     await commandLine('stty speed', '\r\n9600 baud (COM1, 8N1)\r\n');
     await commandLine('head -n 1 /dos/NEIGHBOR.TXT', '\r\nDOS file outside the BSD image\r\n');

@@ -985,7 +985,12 @@ async function login(client, name) {
     tcp(client, 24, Buffer.from([255, 250, 31, 0, 111, 0, 31, 255, 240]));
     tcp(client, 24, Buffer.from([255, 250, 24, 0, ...Buffer.from('xterm-256color'), 255, 240]));
   }
-  await command(name, 'Welcome to 286BSD/i286', client);
+  const banner = await command(name, 'Welcome to 286BSD/i286', client);
+  if (splitShell) {
+    assert.ok(banner.includes(name + '@at286\r\n'), banner);
+    assert.match(banner, /Memory: +\d+ KiB\r\n/);
+    assert.match(banner, /Terminal: \/dev\/ttyp\d/);
+  }
 }
 
 async function ftpCommand(client, line, expected) {

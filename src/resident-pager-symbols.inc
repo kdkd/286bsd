@@ -9,7 +9,6 @@ resident_symbol "overlay_groups", overlay_groups
 resident_symbol "overlay_history", overlay_history
 resident_symbol "overlay_id", overlay_id
 resident_symbol "overlay_ls", overlay_ls
-resident_symbol "overlay_meminfo", overlay_meminfo
 resident_symbol "overlay_ps", overlay_ps
 resident_symbol "overlay_sleep", overlay_sleep
 resident_symbol "overlay_spin", overlay_spin

@@ -72,10 +72,12 @@ cmd_vmstat:
 
 vmstat_usage db "usage: vmstat",13,10,0
 
+%ifndef CF_COMMAND_OVERLAYS
 cmd_meminfo:
     xor bx, bx
     sys SYS_MEMINFO
     ret
+%endif
 
 cmd_whoami:
     call identity

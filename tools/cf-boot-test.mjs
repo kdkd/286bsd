@@ -7479,6 +7479,14 @@ try {
   }
   await withGuest(serial, async (guest, expect, command) => {
     await expect('rootfs: CF partition, read-only files loaded on demand');
+    if (shell) {
+      await expect('Terminal: /dev/ttyv0');
+      const summary = await command('meminfo -s  ', 'Memory:');
+      assert.match(summary, /\r\nroot@at286\r\nOS: +286BSD \d+\.\d+\r\n/);
+      assert.match(summary, /Storage: +cfroot at \/\r\n/);
+      await command('meminfo -s extra', 'usage: meminfo');
+      await command('meminfo', 'Conventional memory:');
+    }
     await command('man intro', 'INTRO(1)  286BSD General Commands');
     if (shell) {
       const sectors = statSync(disk).size / sectorBytes;

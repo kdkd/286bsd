@@ -133,7 +133,8 @@ async function checkVirtualConsoles() {
   await waitForPage(1, (cells) => cells.includes('/dev/ttyv1') && cells.includes('login: '));
   await type('guest');
   await key('ret');
-  await waitForPage(1, (cells) => cells.includes('at286% '));
+  await waitForPage(1, (cells) => cells.includes('at286% ') &&
+    (!splitShell || (cells.includes('guest@at286') && cells.includes('Terminal: /dev/ttyv1'))));
   await type('echo page');
   await key('alt-f4');
   await waitForPage(3, (cells) => cells.includes('/dev/ttyv3') && cells.includes('login: '));
@@ -309,7 +310,8 @@ async function checkVirtualConsoles() {
   await key('alt-f4');
   await type('whoami');
   await key('ret');
-  await waitForPage(3, (cells) => cells.split('games').length === 3);
+  const identity = 'at286% whoami'.padEnd(80) + 'games'.padEnd(80) + 'at286% ';
+  await waitForPage(3, (cells) => cells.includes(identity));
   console.log('Passed: AT virtual consoles, independent VGA pages and edit state, login and logout, and the ttyv0 serial mirror.');
   if (cf) console.log(`Passed: CF console swap with ${arenaKiB} KiB of resident arenas and recovery from a damaged swap image.`);
 }
