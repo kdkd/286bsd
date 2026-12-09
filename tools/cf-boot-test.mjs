@@ -5354,7 +5354,20 @@ async function checkNativeShell(serial) {
   });
   assert.deepEqual(targets.map(({ lba }) => lba).sort(), info.overlays.map(({ lba }) => lba).sort());
   targets.unshift({ file: 'shell.bin', lba: shellLba + 1, bytes: stock.subarray(0, info.bytes) });
+  const shortReads = [
+    ['sym-cross-word.bin', sectorBytes - 7],
+    ['sym-cross-footer.bin', sectorBytes - 10],
+  ];
   try {
+    for (const [file, offset] of shortReads) {
+      const record = Buffer.from('entry\0\x34\x12', 'latin1');
+      const footer = Buffer.alloc(4);
+      footer.writeUInt16LE(offset);
+      footer.writeUInt16LE(0x4d53, 2);
+      const path = join(scratch, file);
+      writeFileSync(path, Buffer.concat([Buffer.alloc(offset), record, footer]));
+      execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, file, path]);
+    }
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
       await command('srcmount', 'Mounted read-only /usr/src overlay');
@@ -5363,6 +5376,10 @@ async function checkNativeShell(serial) {
       await command('echo $?', '\r\n0\r\n');
       if (serverShell) {
         await command('make -f /usr/src/sys/kern/Makefile.sh native-admin-net', 'as: wrote /spool/admin-net.ovl');
+        await command('echo $?', '\r\n0\r\n');
+      }
+      for (const [file] of shortReads) {
+        await command(`/spool/symdefs /spool/${file}`, 'entry equ 4660');
         await command('echo $?', '\r\n0\r\n');
       }
       await command('/spool/symdefs /spool/shell.bin', 'symdefs: cannot read symbol table');

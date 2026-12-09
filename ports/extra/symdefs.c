@@ -19,6 +19,18 @@ static int symbol_word(unsigned char *bytes)
     return bytes[0]+(bytes[1]<<8);
 }
 
+static int read_record(int fd, unsigned char *bytes, int count)
+{
+    int i;
+    unsigned char ch[1];
+
+    for (i=0; i<count; i++) {
+        if (read(fd,ch,1)!=1) return 0;
+        bytes[i]=ch[0];
+    }
+    return 1;
+}
+
 static int emit_table(int fd)
 {
     int end, pos, used, c, constant, value;
@@ -30,7 +42,7 @@ static int emit_table(int fd)
     if (end<5 || end>32767) return 1;
     end-=4;
     if (lseek(fd,end,SEEK_SET)!=end) return 1;
-    if (read(fd,word,4)!=4) return 1;
+    if (!read_record(fd,word,4)) return 1;
     if (word[2]!=0x53 || word[3]!=0x4d) return 1;
     pos=symbol_word(word);
     if (pos<0 || pos>=end) return 1;
@@ -49,7 +61,7 @@ static int emit_table(int fd)
             name[used++]=c;
         }
         if (!used || pos+2>end) return 1;
-        if (read(fd,word,2)!=2) return 1;
+        if (!read_record(fd,word,2)) return 1;
         pos+=2;
         name[used]=0;
         value=symbol_word(word);
