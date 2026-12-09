@@ -56,10 +56,11 @@ spool_work_read:
     jc syscall.invalid
     cmp si, [spool_work_pages+bx]
     jae syscall.invalid
-    mov ax, 0x20
     call spool_work_address
     jc syscall.invalid
-    call ata_transfer
+    xor si, si
+    mov cx, 512
+    call cf_read_cached
     jc syscall.invalid
     jmp vfs_empty
 
