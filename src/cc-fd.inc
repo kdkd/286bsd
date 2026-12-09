@@ -165,7 +165,7 @@ cc_checked_operands:
 cc_execl_expression:
     call cc_fd_begin_pointer
     jc cc_call_error
-    push word 0
+    push byte 0
 .argument:
     mov bx, U(token_comma)
     call cc_token
@@ -521,24 +521,28 @@ cc_execvp_code:
 .end:
 
 ; Store the low word and return the processor's signed overflow flag.
-%macro cc_checked_template 2+
+%macro cc_checked_template 3-4
 %1:
     db %%end-%%first
 %%first:
     pop si
     pop dx
     pop ax
-    %2
+%if %0 = 3
+    %2 %3
+%else
+    %2 %3, %4
+%endif
     mov [si], ax
     mov ax, 0
     jno %%end
     inc ax
 %%end:
 %endmacro
-cc_checked_template cc_checked_add_code, add ax, dx
-cc_checked_template cc_checked_sub_code, sub ax, dx
-cc_checked_template cc_checked_mul_code, imul dx
-%unmacro cc_checked_template 2+
+cc_checked_template cc_checked_add_code, add, ax, dx
+cc_checked_template cc_checked_sub_code, sub, ax, dx
+cc_checked_template cc_checked_mul_code, imul, dx
+%unmacro cc_checked_template 3-4
 
 cc_dup_code:
     db .end-.first
@@ -777,7 +781,9 @@ cc_strncmp_expression:
     call cc_fd_begin_pointer
     jc cc_fd_error
     call cc_fd_next_pointer
-    jc cc_fd_error
+    jnc short .have_pointer
+    jmp near cc_fd_error
+.have_pointer:
     jmp cc_fd_finish_number
 
 cc_unlink_expression:
@@ -981,7 +987,9 @@ cc_pointer_term:
     pop si
 %endif
     call cc_fd_object_name
-    jc .bad
+    jnc short .have_object
+    jmp near .bad
+.have_object:
     call cc_room
     jc .bad
 %ifdef CF_COMMAND_OVERLAYS
@@ -992,7 +1000,7 @@ cc_pointer_term:
 .local_object:
     test dx, dx
     jnz cc_pointer_operand
-    test ARRAY_TYPE, CC_ARRAY_POINTER
+    test byte ARRAY_TYPE(bx), CC_ARRAY_POINTER
     jz .array_base
     call skip_spaces
     cmp byte [si], '['
@@ -1040,7 +1048,7 @@ cc_pointer_term:
     call cc_array_displacement
 %ifdef CF_COMMAND_OVERLAYS
 .array_width:
-    test ARRAY_TYPE, 1
+    test byte ARRAY_TYPE(bx), 1
     ret
 %else
     jmp .push

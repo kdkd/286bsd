@@ -459,7 +459,9 @@ cc_factor:
     jmp .read
 .local:
     call cc_identifier
-    jc .done
+    jnc short .have_name
+    jmp near .done
+.have_name:
     call cc_lookup
     jnc .load_local
     call cc_array_symbol
@@ -781,7 +783,7 @@ cc_sizeof_value:
     call skip_spaces
     cmp byte [si], '['
     jne .array
-    cmp ARRAY_TYPE, 0
+    cmp byte ARRAY_TYPE(bx), 0
 .index:
     ; Check the index grammar without evaluating arithmetic or emitting code.
     pushf
@@ -818,7 +820,7 @@ cc_sizeof_value:
 .array_pointee:
     call cc_array_symbol
     jne cc_call_error
-    cmp ARRAY_TYPE, 0
+    cmp byte ARRAY_TYPE(bx), 0
 .width:
     jnz .word
 .byte_size:
@@ -826,8 +828,8 @@ cc_sizeof_value:
     clc
     ret
 .array:
-    mov ax, ARRAY_LENGTH
-    mov cl, ARRAY_TYPE
+    mov ax, ARRAY_LENGTH(bx)
+    mov cl, ARRAY_TYPE(bx)
 %ifdef CF_COMMAND_OVERLAYS
     and cl, 1
 %endif
@@ -1101,7 +1103,6 @@ cc_update_local:
     cmp byte [si+1], '='
     je cc_compound_local
 %endif
-cc_local_bump equ cc_update_local.increment
 .increment:
     mov dx, 0x46ff              ; inc word [bp+disp8]
     cmp word [si], '++'
@@ -1146,6 +1147,7 @@ cc_local_bump equ cc_update_local.increment
 .bad:
     stc
     ret
+cc_local_bump equ cc_update_local.increment
 %endif
 
 %ifdef CF_COMMAND_OVERLAYS
@@ -1192,7 +1194,7 @@ cc_compound_rhs:
     jc .done
     test al, CC_COMPOUND_TERM
     jz cc_binary_rhs
-    and al, ~CC_COMPOUND_TERM
+    and al, ~CC_COMPOUND_TERM & 0xff
     jmp cc_term_rhs
 .done:
     ret
@@ -1200,9 +1202,9 @@ cc_compound_rhs:
 cc_compound_ops:
     db '+', 0x01
     db '-', 0x29
-    db '*', '*' | CC_COMPOUND_TERM
-    db '/', '/' | CC_COMPOUND_TERM
-    db '%', '%' | CC_COMPOUND_TERM
+    db '*', ('*' | CC_COMPOUND_TERM)
+    db '/', ('/' | CC_COMPOUND_TERM)
+    db '%', ('%' | CC_COMPOUND_TERM)
     db '&', 0x21
     db '^', 0x31
     db '|', 0x09

@@ -3,14 +3,14 @@
 %ifdef CF_EXTENDED_IO
     %define CC_ARRAY_COUNT 4
     %define CC_ARRAY_RECORD (CC_IDENT_BYTES+5)
-    %define ARRAY_TYPE byte [bx+CC_IDENT_BYTES]
-    %define ARRAY_LENGTH word [bx+CC_IDENT_BYTES+1]
-    %define ARRAY_OFFSET word [bx+CC_IDENT_BYTES+3]
+    %define ARRAY_TYPE(record) [record+CC_IDENT_BYTES]
+    %define ARRAY_LENGTH(record) [record+CC_IDENT_BYTES+1]
+    %define ARRAY_OFFSET(record) [record+CC_IDENT_BYTES+3]
     %define CC_ARRAY_VALUE_ERROR cc_array_value_error
 %else
-    %define ARRAY_TYPE byte [U(cc_array_type)]
-    %define ARRAY_LENGTH word [U(cc_array_size)]
-    %define ARRAY_OFFSET word [U(cc_array_disp)]
+    %define ARRAY_TYPE(record) [U(cc_array_type)]
+    %define ARRAY_LENGTH(record) [U(cc_array_size)]
+    %define ARRAY_OFFSET(record) [U(cc_array_disp)]
     %define CC_ARRAY_VALUE_ERROR cc_array_error
 %endif
 %define CC_ARRAY_POINTER 2
@@ -77,10 +77,10 @@ cc_array_declared:
     cmp ax, CC_ARRAY_MAX-1
     ja cc_array_error
     inc ax
-    mov ARRAY_LENGTH, ax
+    mov ARRAY_LENGTH(bx), ax
     mov cl, [U(cc_array_type)]
 %ifdef CF_EXTENDED_IO
-    mov ARRAY_TYPE, cl
+    mov ARRAY_TYPE(bx), cl
 %ifdef CF_COMMAND_OVERLAYS
     and cl, 1
 %endif
@@ -103,7 +103,7 @@ cc_array_declared:
     mov [bx], ax
 %endif
     neg ax
-    mov ARRAY_OFFSET, ax
+    mov ARRAY_OFFSET(bx), ax
 %ifdef CF_COMMAND_OVERLAYS
     push bx
 %endif
@@ -216,13 +216,13 @@ cc_array_count_items:
 
 ; Initialize an automatic byte or word array in declaration order.
 cc_array_initialize:
-    mov al, ARRAY_TYPE
+    mov al, ARRAY_TYPE(bx)
     cmp al, 1
     ja cc_array_error
     mov [U(cc_init_width)], al
-    mov ax, ARRAY_OFFSET
+    mov ax, ARRAY_OFFSET(bx)
     mov [U(cc_init_offset)], ax
-    mov ax, ARRAY_LENGTH
+    mov ax, ARRAY_LENGTH(bx)
     mov [U(cc_init_remaining)], ax
     inc si
     call skip_spaces
@@ -370,11 +370,11 @@ cc_array_load:
     jnz .load
     mov ax, 0xc689             ; mov si, ax
     stosw
-    mov dx, ARRAY_OFFSET
+    mov dx, ARRAY_OFFSET(bx)
     mov ch, 0x82               ; [bp+si+disp16]
 .load:
     mov al, 0x8b               ; mov ax, [element]
-    cmp ARRAY_TYPE, 0
+    cmp byte ARRAY_TYPE(bx), 0
     jne .emit_load
     mov ax, 0xc031             ; xor ax, ax
     stosw
@@ -395,7 +395,7 @@ cc_array_load:
     call cc_room
     jc cc_array_error
     mov al, 0xfe
-    cmp ARRAY_TYPE, 0
+    cmp byte ARRAY_TYPE(bx), 0
     je .emit_update
     inc al
 .emit_update:
@@ -412,7 +412,7 @@ cc_array_load:
     mov ax, 0xc689              ; mov si, ax
     stosw
     mov ax, 0x828b              ; mov ax, [bp+si+disp16]
-    cmp ARRAY_TYPE, 0
+    cmp byte ARRAY_TYPE(bx), 0
     jne .load
     mov ax, 0xc031              ; xor ax, ax
     stosw
@@ -452,7 +452,7 @@ cc_array_write:
 %ifdef CF_COMMAND_OVERLAYS
     pop bx
     push bx
-    test ARRAY_TYPE, CC_ARRAY_POINTER
+    test byte ARRAY_TYPE(bx), CC_ARRAY_POINTER
     jz .scalar
     call cc_pointer_value
     jc CC_STORE_ERROR
@@ -483,19 +483,19 @@ cc_array_write:
     stosb
     mov ax, 0x8288              ; mov [bp+si+disp16], al
 %ifdef CF_COMMAND_OVERLAYS
-    cmp ARRAY_TYPE, 0
+    cmp byte ARRAY_TYPE(bx), 0
     je .indexed_store
     inc ax                     ; opcode 0x89 stores AX
 .indexed_store:
 %else
-    add al, ARRAY_TYPE
+    add al, ARRAY_TYPE(bx)
 %endif
     stosw
 %ifdef CF_COMMAND_OVERLAYS
     jmp cc_array_displacement
 .direct:
     mov ax, 0x8688              ; mov [bp+disp16], al
-    cmp ARRAY_TYPE, 0
+    cmp byte ARRAY_TYPE(bx), 0
     je .direct_store
     inc ax
 .direct_store:
@@ -515,7 +515,7 @@ cc_array_write:
 %endif
 %undef CC_STORE_ERROR
 cc_array_displacement:
-    mov ax, ARRAY_OFFSET
+    mov ax, ARRAY_OFFSET(bx)
     stosw
     clc
     ret
@@ -555,8 +555,8 @@ cc_array_index:
     sub ax, dx
     cmp ax, 3
     jne .dynamic
-    mov cx, ARRAY_LENGTH
-    mov al, ARRAY_TYPE
+    mov cx, ARRAY_LENGTH(bx)
+    mov al, ARRAY_TYPE(bx)
     push bx
     mov bx, dx
     cmp byte [bx], 0xb8
@@ -570,7 +570,7 @@ cc_array_index:
 .constant:
     mov di, bx
     pop bx
-    add dx, ARRAY_OFFSET
+    add dx, ARRAY_OFFSET(bx)
     clc
     ret
 .restore:
@@ -579,13 +579,13 @@ cc_array_index:
 %endif
     mov al, 0x3d                ; cmp ax, imm16
     stosb
-    mov ax, ARRAY_LENGTH
+    mov ax, ARRAY_LENGTH(bx)
     stosw
     mov ax, 0x0272              ; jb in_bounds
     stosw
     mov ax, 0x06cd              ; entries outside the array fault this worker
     stosw
-    cmp ARRAY_TYPE, 0
+    cmp byte ARRAY_TYPE(bx), 0
     je .done
     cmp di, U(literal_buffer)-2
     ja cc_array_error
@@ -614,10 +614,7 @@ cc_array_error:
 
 %ifdef CF_EXTENDED_IO
 cc_arrays_used db 0
-%ifdef CF_COMMAND_OVERLAYS
-cc_array_table equ cc_aliases_end
-cc_array_table_end equ cc_array_table+CC_ARRAY_COUNT*CC_ARRAY_RECORD
-%else
+%ifndef CF_COMMAND_OVERLAYS
 cc_array_table times CC_ARRAY_COUNT*CC_ARRAY_RECORD db 0
 %endif
 cc_array_type db 0

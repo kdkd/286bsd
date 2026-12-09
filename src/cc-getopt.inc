@@ -1,11 +1,3 @@
-%define OPT_INDEX 0
-%define OPT_ERROR 2
-%define OPT_OPTION 4
-%define OPT_ARGUMENT 6
-%define OPT_RESET 8
-%define OPT_SCAN 10
-%define OPT_BYTES 12
-
 cc_getopt_global:
     cmp word [si], 'op'
     jne .missing

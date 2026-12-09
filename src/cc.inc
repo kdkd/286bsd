@@ -1,4 +1,5 @@
 ; Compile the small C dialect to a flat 80286 program.
+%include "cc-layout.inc"
 %ifdef CF_COMMAND_OVERLAYS
     %define CC_IDENT_BYTES 16
 %else
@@ -640,7 +641,6 @@ cc_string_arg:
     call cc_literal
     jc .bad
     jmp .emit_address
-cc_literal equ cc_string_arg.decode
 .decode:
 %endif
     push di
@@ -678,7 +678,6 @@ cc_literal equ cc_string_arg.decode
     clc
     ret
 %endif
-cc_emit_string_address equ cc_string_arg.emit_address
 .emit_address:
     mov al, 0xbe                ; mov si, literal_buffer
     stosb
@@ -727,6 +726,11 @@ cc_emit_string_address equ cc_string_arg.emit_address
 .bad:
     stc
     ret
+
+%ifdef CF_COMMAND_OVERLAYS
+cc_literal equ cc_string_arg.decode
+%endif
+cc_emit_string_address equ cc_string_arg.emit_address
 
 ; Parse argv[expression]. Unused and out-of-range entries point at a NUL.
 cc_argv_pointer:
@@ -1184,10 +1188,6 @@ cc_find_packed_token:
 
 literal_used dw 0
 token_include db "#include",0
-%macro cc_table_entry 2
-    db %1,0
-    dw %2
-%endmacro
 cc_predefined_ints:
     cc_table_entry "EXIT_SUCCESS", 0
     cc_table_entry "EXIT_FAILURE", 1

@@ -314,7 +314,7 @@ cc_undef_macro:
     dec byte [U(cc_macro_count)]
     mov al, [U(cc_macro_count)]
     sub al, cl
-    imul cx, ax, CC_MACRO_RECORD_BYTES
+    imul cx, ax, byte CC_MACRO_RECORD_BYTES
     push si
     push di
     mov di, bx

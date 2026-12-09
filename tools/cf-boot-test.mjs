@@ -5339,6 +5339,8 @@ async function checkNativeShell(serial) {
     ['native-make-overlay', 'make.ovl', 'shell_build_overlay'],
     ['native-as-storage', 'as-storage.ovl', 'shell_as_storage_overlay'],
     ['native-as', 'as.ovl', 'shell_assembler_overlay'],
+    ['native-cc', 'cc.ovl', 'shell_cc_overlay'],
+    ['native-cc-library', 'cc-lib.ovl', 'shell_cc_library_overlay'],
   ].map(([target, file, name]) => {
     const overlay = info.overlays.find(({ label }) => label === name);
     assert.ok(overlay, name);
@@ -5366,17 +5368,25 @@ async function checkNativeShell(serial) {
       rebuilt.copy(image, start);
     }
     writeFileSync(disk, image);
+    const input = join(scratch, 'native-cc-input');
+    writeFileSync(input, 'a\tb\n');
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'native-cc-input', input]);
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
       await command('srcmount', 'Mounted read-only /usr/src overlay');
       await command('make -f /usr/src/sys/kern/Makefile.at native-runtime',
         'as: wrote /spool/runtime.bin');
       await command('echo $?', '\r\n0\r\n');
+      await command('cc -o /spool/expand /usr/src/ports/extra/expand.c', 'cc: wrote /spool/expand');
+      await command('/spool/expand -t 4 /spool/native-cc-input > /spool/expanded', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      const output = await command('uuencode /spool/expanded EXPANDED', '\r\nend\r\n');
+      assert.deepEqual(decodeUu(output, 'EXPANDED'), Buffer.from('a   b\n'));
     });
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: the guest-built resident shell, make, and assembler overlays match NASM and build the runtime after reboot.');
+  console.log('Passed: the guest-built shell and tool overlays match NASM, assemble the runtime, and compile and run expand after reboot.');
 }
 
 async function checkAssemblerRuntime(serial) {

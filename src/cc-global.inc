@@ -8,6 +8,8 @@ cc_functions equ cc_globals+CC_GLOBAL_LIMIT*CC_GLOBAL_BYTES
 cc_symbols equ cc_functions+CC_FUNCTIONS*CC_FUNC_SIZE
 cc_aliases equ cc_symbols+CC_LOCAL_COUNT*CC_IDENT_BYTES
 cc_aliases_end equ cc_aliases+8*CC_IDENT_BYTES
+cc_array_table equ cc_aliases_end
+cc_array_table_end equ cc_array_table+CC_ARRAY_COUNT*CC_ARRAY_RECORD
 
 ; File-scope aliases share the signed word representation.
 cc_define_alias:
@@ -155,7 +157,6 @@ cc_find_global:
 cc_update_global:
     call cc_local_equals
     jc .bump
-cc_global_value equ cc_update_global.value
 .value:
     push ax
     call cc_expression
@@ -206,6 +207,8 @@ cc_global_value equ cc_update_global.value
     pop ax
     jc .done
     jmp .store
+
+cc_global_value equ cc_update_global.value
 
 cc_static_token db "static",0
 cc_global_count db 0

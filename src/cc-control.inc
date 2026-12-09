@@ -75,7 +75,9 @@ cc_statement:
 .for:
     mov bx, U(token_lparen)
     call cc_token
-    jc .error
+    jnc short .for_ready
+    jmp near .error
+.for_ready:
 %ifdef CF_EXTENDED_IO
     jmp cc_for_clauses
 %else

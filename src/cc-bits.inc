@@ -18,7 +18,9 @@ cc_scalar_value:
     call cc_assignment_or_value
     jc cc_boolean.done
     cmp word [si], '&&'
-    je cc_logical_value
+    jne short .try_or
+    jmp near cc_logical_value
+.try_or:
     cmp word [si], '||'
     je cc_logical_value
 

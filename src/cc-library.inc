@@ -289,21 +289,21 @@ cc_getopt_code:
     ret
 cc_getopt_end:
 
-%macro cc_ctype 1
-cc_%1:
-    push word U(cc_%1 %+ _code)
+%macro cc_ctype 2
+%1:
+    push word U(%2)
     jmp cc_ctype_expression
 %endmacro
 
-cc_ctype isalnum
-cc_ctype isalpha
-cc_ctype isdigit
-cc_ctype islower
-cc_ctype isspace
-cc_ctype isupper
-cc_ctype isxdigit
-cc_ctype tolower
-cc_ctype toupper
+cc_ctype cc_isalnum, cc_isalnum_code
+cc_ctype cc_isalpha, cc_isalpha_code
+cc_ctype cc_isdigit, cc_isdigit_code
+cc_ctype cc_islower, cc_islower_code
+cc_ctype cc_isspace, cc_isspace_code
+cc_ctype cc_isupper, cc_isupper_code
+cc_ctype cc_isxdigit, cc_isxdigit_code
+cc_ctype cc_tolower, cc_tolower_code
+cc_ctype cc_toupper, cc_toupper_code
 
 cc_ctype_expression:
     mov bx, U(token_lparen)

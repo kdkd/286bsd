@@ -334,7 +334,7 @@ function readShellTemplate(path) {
   }
   const atSource = values.has('shell_as_storage_overlay_disk') ? Buffer.from(shellSource(image, info)) : null;
   const overlayImports = [];
-  for (const overlay of ['make', 'as-storage', 'assembler', 'resident']) {
+  for (const overlay of ['make', 'as-storage', 'assembler', 'resident', 'compiler', 'cc-library']) {
     const prefix = overlay + '_';
     const lines = [];
     for (const [label, value] of imports) {

@@ -21,3 +21,7 @@ native-as:
 	as -O -I $(KERN) -b -o /spool/as.ovl $(KERN)/assemble-as.s
 native-resident:
 	as -O -I $(KERN) -b -o /spool/shell.bin $(KERN)/assemble-resident.s
+native-cc:
+	as -O -I $(KERN) -b -o /spool/cc.ovl $(KERN)/assemble-cc.s
+native-cc-library:
+	as -O -I $(KERN) -b -o /spool/cc-lib.ovl $(KERN)/assemble-cc-library.s

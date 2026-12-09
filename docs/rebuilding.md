@@ -132,9 +132,13 @@ for the installed shell, overlays, and assets.
 The `native-make-overlay`, `native-as`, and `native-as-storage` targets
 rebuild the make overlay, the main assembler overlay, and its disk symbol
 and branch relaxation overlay. They write `/spool/make.ovl`,
-`/spool/as.ovl`, and `/spool/as-storage.ovl`. The CF test compares all four
-outputs byte for byte, installs them on a test disk, and uses the rebuilt
-shell to assemble the worker runtime after reboot.
+`/spool/as.ovl`, and `/spool/as-storage.ovl`.
+
+The `native-cc` and `native-cc-library` targets assemble the C compiler
+and its library overlay into `/spool/cc.ovl` and `/spool/cc-lib.ovl`.
+The CF test compares the rebuilt shell and overlays byte for byte,
+installs them on a test disk, and uses them to assemble the worker
+runtime, then compile and run `expand` after reboot.
 
 ## Assemble using the DOS CF card
 
