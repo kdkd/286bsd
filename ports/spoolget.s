@@ -239,7 +239,14 @@ open_image_mode:
     ret
 
 find_entry:
+    call lookup_entry
+    jz missing_entry
+    ret
+
+; Locate a given name and record the first vacant slot encountered.
+lookup_entry:
     mov byte [found_slot], 0
+    mov byte [vacant_slot], 0
     mov byte [group_slot], 0
     mov word [group_lba], CF_SPOOL_LBA
 .group:
@@ -254,27 +261,7 @@ find_entry:
     cmp al, '0'+SPOOL_FORMAT_WIDE
     jb .done
 .banks:
-    mov ax, [group_lba]
-    mov dx, first_bank
-    call read_bank
-    mov [active_bank], ax
-    mov ax, [group_lba]
-    inc ax
-    mov dx, second_bank
-    call read_bank
-    mov bx, [active_bank]
-    test ax, ax
-    jz .active
-    test bx, bx
-    jz .second
-    mov si, ax
-    mov dx, [si+GENERATION]
-    sub dx, [bx+GENERATION]
-    test dx, dx
-    jle .active
-.second:
-    mov bx, ax
-.active:
+    call active_spool_bank
     test bx, bx
     jz .advance
     add bx, SPOOL_RECORD
@@ -284,7 +271,7 @@ find_entry:
 .record:
     inc dl
     cmp byte [bx], 0
-    je .skip
+    je .vacant
     xor ax, ax
     cmp byte [spool_format], '0'+SPOOL_FORMAT_FLAT
     je .parent
@@ -310,12 +297,17 @@ find_entry:
     mov [found_id], ax
     mov ax, [bx+SPOOL_LENGTH]
     mov [file_bytes], ax
-    mov ax, SPOOL_GROUP_FILES
-    sub al, dh
-    imul ax, ax, SPOOL_EXTENT_SECTORS
-    add ax, [group_lba]
-    add ax, 2
+    call slot_lba
     mov [found_lba], ax
+    jmp .skip
+.vacant:
+    cmp byte [vacant_slot], 0
+    jne .skip
+    mov [vacant_slot], dl
+    mov ax, [group_lba]
+    mov [vacant_group], ax
+    call slot_lba
+    mov [vacant_lba], ax
 .skip:
     add bx, SPOOL_RECORD
     dec dh
@@ -328,7 +320,40 @@ find_entry:
     cmp byte [spool_format], 0
     je invalid_image
     cmp byte [found_slot], 0
-    je missing_entry
+    ret
+
+; DH counts the slots remaining in this group, including this slot.
+slot_lba:
+    mov ax, SPOOL_GROUP_FILES
+    sub al, dh
+    imul ax, ax, SPOOL_EXTENT_SECTORS
+    add ax, [group_lba]
+    add ax, 2
+    ret
+
+; Return BX pointing at the newer valid bank of group_lba, or zero.
+active_spool_bank:
+    mov ax, [group_lba]
+    mov dx, first_bank
+    call read_bank
+    mov [active_bank], ax
+    mov ax, [group_lba]
+    inc ax
+    mov dx, second_bank
+    call read_bank
+    mov bx, [active_bank]
+    test ax, ax
+    jz .active
+    test bx, bx
+    jz .second
+    mov si, ax
+    mov dx, [si+GENERATION]
+    sub dx, [bx+GENERATION]
+    test dx, dx
+    jle .active
+.second:
+    mov bx, ax
+.active:
     ret
 
 ; Return the buffer address in AX if this directory bank is usable.
@@ -390,6 +415,11 @@ read_bank:
 
 ; Compare the word checksum with the stored value, excluding its field.
 sector_checksum:
+    call calculate_checksum
+    cmp bx, dx
+    ret
+
+calculate_checksum:
     mov dx, [si+bx]
     mov word [si+bx], 0
     mov cx, SECTOR_SIZE/2
@@ -399,7 +429,6 @@ sector_checksum:
     rol bx, 1
     add bx, ax
     loop .word
-    cmp bx, dx
     ret
 
 read_sector:
@@ -541,7 +570,7 @@ failed:
 usage_msg db "Usage: SPOOLGET IMAGE SPOOL-PATH NEW-FILE",13,10
           db "       SPOOLGET /P IMAGE NEW-IMAGE NEW-LOADER",13,10
           db "       SPOOLGET /N WORKSTATION SERVER NEW-IMAGE NEW-LOADER",13,10
-          db "       SPOOLGET /U CURRENT-IMAGE STAGED-IMAGE",13,10,'$'
+          db "       SPOOLGET /U CURRENT-IMAGE RELEASE-IMAGE [NEW-IMAGE]",13,10,'$'
 memory_msg db "SPOOLGET: insufficient DOS memory",13,10,'$'
 path_msg db "SPOOLGET: use a relative spool path",13,10,'$'
 invalid_msg db "SPOOLGET: invalid 286BSD CF image or spool directory",13,10,'$'
@@ -581,6 +610,9 @@ found_type db 0
 found_id dw 0
 found_lba dw 0
 file_bytes dw 0
+vacant_slot db 0
+vacant_group dw 0
+vacant_lba dw 0
 
 first_bank equ $
 second_bank equ first_bank+SECTOR_SIZE

@@ -9,15 +9,30 @@ update_image:
     mov [output_name], dx
     call skip_spaces
     cmp byte [si], 0
+    je .open
+    push word [output_name]
+    pop word [update_release_name]
+    call argument
+    mov [output_name], dx
+    call skip_spaces
+    cmp byte [si], 0
     jne usage
 
+.open:
     call open_image
     call update_spool_format
     push word [volume_sectors]
     push word [image_handle]
-    push word [output_name]
-    pop word [image_name]
     mov ax, 0x3d02
+    cmp word [update_release_name], 0
+    je .staged
+    push word [update_release_name]
+    mov ax, 0x3d00
+    jmp .open_target
+.staged:
+    push word [output_name]
+.open_target:
+    pop word [image_name]
     call open_image_mode
     call update_spool_format
     pop word [update_source]
@@ -25,16 +40,28 @@ update_image:
     cmp ax, [volume_sectors]
     jne invalid_image
     mov ax, [image_handle]
+    cmp word [update_release_name], 0
+    je .copy
+    mov [pack_target_handle], ax
+    mov dx, [output_name]
+    call pack_create
+    mov [pack_handle], bx
+    mov byte [pack_created], 1
+    mov [update_target], bx
+    call update_new_image
+    call merge_bundled_ports
+    jmp .close
+.copy:
     mov [update_target], ax
 
     mov ax, CF_SHELL_END
     mov cx, CF_ROOT_LBA
     call update_range
-    mov ax, CF_SPOOL_LBA
-    mov cx, [past_groups]
-    call update_range
+    call update_spool_range
+.close:
     mov bx, [update_target]
     call pack_close
+    mov word [pack_handle], -1
     mov dx, update_done_msg
     mov ah, 9
     int 0x21
@@ -58,21 +85,58 @@ update_spool_format:
     jne invalid_image
     ret
 
-; Copy each chunk only if it differs, then check the result by reading it.
+; Fill the new image sequentially, then verify it in a second pass.
+update_new_image:
+    mov byte [update_action], 1
+    call update_new_ranges
+    push word [update_target]
+    pop word [image_handle]
+    xor ax, ax
+    call seek_sector
+    inc byte [update_action]
+    call update_new_ranges
+    mov byte [update_action], 0
+    ret
+
+update_new_ranges:
+    xor ax, ax
+    mov cx, CF_SHELL_END
+    call update_release_range
+    mov ax, CF_SHELL_END
+    mov cx, CF_ROOT_LBA
+    call update_range
+    mov ax, CF_ROOT_LBA
+    mov cx, CF_SPOOL_LBA
+    call update_release_range
+    call update_spool_range
+    mov ax, [past_groups]
+    mov cx, [volume_sectors]
+update_release_range:
+    push word [update_source]
+    push word [pack_target_handle]
+    pop word [update_source]
+    call update_range
+    pop word [update_source]
+    ret
+
+update_spool_range:
+    mov ax, CF_SPOOL_LBA
+    mov cx, [past_groups]
+
+; Copy a range at the same LBA in both images. Skip unchanged data
+; when writing to an existing extent.
 update_range:
+    mov dx, ax
+    sub cx, ax
+    cmp byte [update_action], 0
+    jne update_stream
+update_run:
+    mov [update_destination], dx
     mov [update_lba], ax
-    mov [update_end], cx
+    mov [update_remaining], cx
 .next:
-    mov ax, [update_end]
-    sub ax, [update_lba]
+    call update_chunk_length
     jz .done
-    cmp ax, UPDATE_BYTES/SECTOR_SIZE
-    jbe .length
-    mov ax, UPDATE_BYTES/SECTOR_SIZE
-.length:
-    mov [update_sectors], ax
-    shl ax, 9
-    mov [update_count], ax
     mov ax, [update_source]
     mov [image_handle], ax
     mov ax, [update_lba]
@@ -84,7 +148,7 @@ update_range:
     mov [image_handle], ax
     call update_compare
     je .advance
-    mov ax, [update_lba]
+    mov ax, [update_destination]
     call seek_sector
     mov dx, data_buffer
     mov cx, [update_count]
@@ -94,13 +158,61 @@ update_range:
 .advance:
     mov ax, [update_sectors]
     add [update_lba], ax
+    add [update_destination], ax
+    sub [update_remaining], ax
     jmp .next
 .done:
     ret
 
-update_compare:
-    mov ax, [update_lba]
+; The target position is already correct for this range. Keep both DOS
+; handles moving sequentially through it to avoid repeated FAT seeks.
+update_stream:
+    mov [update_remaining], cx
+    push word [update_source]
+    pop word [image_handle]
     call seek_sector
+.next:
+    call update_chunk_length
+    jz .done
+    mov dx, data_buffer
+    mov cx, [update_count]
+    call read_exact
+    mov bx, [update_target]
+    cmp byte [update_action], 1
+    jne .verify
+    call pack_write
+    jmp .advance
+.verify:
+    mov [image_handle], bx
+    call update_compare_chunk
+    jne output_error
+    push word [update_source]
+    pop word [image_handle]
+.advance:
+    mov ax, [update_sectors]
+    sub [update_remaining], ax
+    jmp .next
+.done:
+    ret
+
+update_chunk_length:
+    mov ax, [update_remaining]
+    test ax, ax
+    jz .done
+    cmp ax, UPDATE_BYTES/SECTOR_SIZE
+    jbe .length
+    mov ax, UPDATE_BYTES/SECTOR_SIZE
+.length:
+    mov [update_sectors], ax
+    shl ax, 9
+    mov [update_count], ax
+.done:
+    ret
+
+update_compare:
+    mov ax, [update_destination]
+    call seek_sector
+update_compare_chunk:
     mov dx, update_readback
     mov cx, [update_count]
     call read_exact
@@ -111,10 +223,223 @@ update_compare:
     repe cmpsw
     ret
 
+; Add missing direct file children of the release's /spool/bin. Preserve
+; current records, including user files and directories with matching names.
+merge_bundled_ports:
+    push word [pack_target_handle]
+    pop word [update_source]
+    mov word [component], merge_bin
+    mov word [component_bytes], 4
+    push word [update_source]
+    pop word [image_handle]
+    call lookup_entry
+    jz .done
+    test byte [found_type], SPOOL_DIR
+    jz .done
+    mov al, [found_slot]
+    mov [merge_release_slot], al
+    mov ax, [found_id]
+    mov [merge_release_id], ax
+
+    push word [update_target]
+    pop word [image_handle]
+    call lookup_entry
+    jz .create
+    test byte [found_type], SPOOL_DIR
+    jz .done
+    jmp .parent
+.create:
+    mov byte [merge_type], SPOOL_DIR
+    mov al, [vacant_slot]
+    mov [found_slot], al
+    call merge_publish
+    mov [found_id], ax
+.parent:
+    mov al, [found_slot]
+    mov [parent_slot], al
+    mov ax, [found_id]
+    mov [parent_id], ax
+    mov byte [merge_type], 0
+    mov word [merge_group], CF_SPOOL_LBA
+.group:
+    mov ax, [merge_group]
+    cmp ax, [past_groups]
+    jae .done
+    mov [group_lba], ax
+    push word [update_source]
+    pop word [image_handle]
+    call active_spool_bank
+    test bx, bx
+    jz invalid_image
+    mov si, bx
+    mov di, boot_header
+    mov cx, SECTOR_SIZE/2
+    rep movsw
+    mov word [merge_record], boot_header+SPOOL_RECORD
+    mov word [merge_stamp], boot_header+SPOOL_HEADER_MTIME
+    mov ax, [merge_group]
+    add ax, 2
+    mov [merge_lba], ax
+.record:
+    mov bx, [merge_record]
+    cmp byte [bx], 0
+    je .next
+    mov al, [merge_release_slot]
+    cmp [bx+SPOOL_PARENT_SLOT], al
+    jne .next
+    mov ax, [merge_release_id]
+    cmp [bx+SPOOL_PARENT_ID], ax
+    jne .next
+    mov [component], bx
+    mov di, bx
+    xor ax, ax
+    mov cx, SPOOL_PARENT_SLOT
+    repne scasb
+    sub di, bx
+    mov [component_bytes], di
+    mov ax, [bx+SPOOL_LENGTH]
+    mov [merge_length], ax
+
+    push word [update_target]
+    pop word [image_handle]
+    call lookup_entry
+    jnz .next
+    cmp byte [vacant_slot], 0
+    je merge_full
+    mov ax, [merge_length]
+    test ax, ax
+    jz .publish
+    call pack_sectors
+    mov cx, ax
+    mov ax, [merge_lba]
+    mov dx, [vacant_lba]
+    call update_run
+.publish:
+    call merge_publish
+.next:
+    add word [merge_record], SPOOL_RECORD
+    add word [merge_stamp], 4
+    add word [merge_lba], SPOOL_EXTENT_SECTORS
+    cmp word [merge_record], boot_header+SECTOR_SIZE
+    jb .record
+.advance:
+    add word [merge_group], SPOOL_GROUP_SECTORS
+    jmp .group
+.done:
+    ret
+
+; Publish a new record after its data has been verified. Keep the previous
+; bank valid until the replacement bank, with its new ID, has been written.
+merge_publish:
+    xor ax, ax
+    mov al, [vacant_slot]
+    test ax, ax
+    jz merge_full
+    mov ax, [vacant_group]
+    mov [group_lba], ax
+    call active_spool_bank
+    test bx, bx
+    jz invalid_image
+    mov ax, [vacant_group]
+    cmp bx, second_bank
+    je .bank
+    inc ax
+.bank:
+    push ax
+    xor ax, ax
+    mov al, [vacant_slot]
+    and ax, SPOOL_GROUP_FILES
+    mov di, ax
+    shl di, 6
+    add di, bx
+    push di
+    shl ax, 2
+    add ax, bx
+    add ax, SPOOL_HEADER_MTIME-4
+    mov si, ax
+    xor ax, ax
+    mov [si], ax
+    mov [si+2], ax
+    cmp byte [merge_type], SPOOL_DIR
+    je .record
+    mov di, si
+    mov si, [merge_stamp]
+    movsw
+    movsw
+.record:
+    pop di
+    push di
+    xor ax, ax
+    mov cx, SPOOL_RECORD/2
+    rep stosw
+    pop di
+    push di
+    mov si, [component]
+    mov cx, [component_bytes]
+    rep movsb
+    pop di
+    mov al, [parent_slot]
+    or al, [merge_type]
+    mov [di+SPOOL_PARENT_SLOT], al
+    mov ax, [parent_id]
+    mov [di+SPOOL_PARENT_ID], ax
+    mov ax, [merge_length]
+    mov [di+SPOOL_LENGTH], ax
+    inc word [bx+GENERATION]
+    mov ax, [bx+GENERATION]
+    mov [di+SPOOL_ID], ax
+    pop cx
+    push ax
+    push cx
+    push bx
+    mov si, bx
+    mov bx, BANK_CHECKSUM
+    call calculate_checksum
+    pop si
+    mov [si+BANK_CHECKSUM], bx
+    pop ax
+    push ax
+    push si
+    call seek_sector
+    pop dx
+    push dx
+    mov bx, [image_handle]
+    mov cx, SECTOR_SIZE
+    call pack_write
+    pop si
+    pop ax
+    push si
+    mov dx, data_buffer
+    call read_sector
+    pop si
+    mov di, data_buffer
+    mov cx, SECTOR_SIZE/2
+    repe cmpsw
+    jne output_error
+    pop ax
+    ret
+
+merge_full:
+    mov dx, merge_full_msg
+    jmp failed
+
+merge_bin db "bin",0
+merge_full_msg db "SPOOLGET: no free slot for a bundled port",13,10,'$'
+merge_release_slot db 0
+merge_release_id dw 0
+merge_group dw 0
+merge_record dw 0
+merge_stamp dw 0
+merge_lba dw 0
+merge_type db 0
+merge_length dw 0
+update_release_name dw 0
+update_action db 0
 update_source dw 0
 update_target dw 0
 update_lba dw 0
-update_end dw 0
+update_destination dw 0
+update_remaining dw 0
 update_sectors dw 0
 update_count dw 0
 update_done_msg db "SPOOLGET: copied and verified writable CF state",13,10,'$'

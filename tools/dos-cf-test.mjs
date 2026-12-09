@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import {
-  bootMax, checksumWords, groupSectors, moveChecksumOffset, moveLba, moveMagic, netRuntimeLba, sectorBytes,
+  bootMax, checksumWords, groupFiles, groupSectors, moveChecksumOffset, moveLba, moveMagic, netRuntimeLba, sectorBytes,
   rootLba, shellBinary, shellEnd, shellLba, spoolLba, wideGroupCount,
 } from './cf-layout.mjs';
 import { makeZStory, storyTitle, storyLine, storySignal } from './z-story.mjs';
@@ -559,8 +559,143 @@ async function checkSpoolExport() {
   console.log('Passed: FreeDOS exported a guest-built program and a 65,535-byte nested file with the guest-built SPOOLGET.');
   console.log('Passed: SPOOLGET preserved both images and existing output, and rejected a missing file and pending rename.');
   console.log('Passed: SPOOLGET /U copied exactly the writable CF ranges and refused mismatched sizes and pending renames.');
-  run('mdel', ['-i', fatImage, '::STAGED.IMG', '::SHORT.IMG']);
+  run('mdel', ['-i', fatImage, '::STAGED.IMG', '::SHORT.IMG', '::PENDING.IMG']);
+  await checkSpoolPortUpdate(saved, input, program);
   if (spoolPack) await checkSpoolRepack(saved, input);
+}
+
+async function checkSpoolPortUpdate(saved, input, program) {
+  const startup = textFile('AUTOEXEC.BAT', [
+    '@echo off', 'CTTY COM1', 'C:\\' + loaderName + ' /B:9600',
+  ]);
+  const tools = 'tools/cfspool.mjs';
+  const noBin = !execFileSync(process.execPath, [tools, 'ls', saved], { encoding: 'utf8' })
+    .split('\n').some(line => line.endsWith('\tbin/'));
+
+  async function prepare(lines) {
+    run('mcopy', ['-o', '-i', fatImage, saved, '::' + imageName]);
+    run('mcopy', ['-o', '-i', fatImage, startup, '::']);
+    await boot(false, async (expect, command) => {
+      await expect('rootfs: ' + imageName + ' on DOS CF');
+      await command('test -d /spool/bin || mkdir /spool/bin', prompt);
+      for (const line of lines) {
+        await command(line, prompt);
+        await command('echo $?', '\r\n0\r\n');
+      }
+      await command('halt', 'System halted', false);
+    });
+  }
+
+  await prepare([
+    'write /spool/bin/local-pref release-content',
+    'write /spool/bin/local-dir release-file',
+    'mkdir /spool/bin/subdir',
+    'write /spool/bin/subdir/example release-child',
+    'cp /spool/hello /spool/bin/new-hello',
+    'cp /dos/INPUT.BIN "/spool/bin/large port.bin"',
+    'touch /spool/bin/empty-port',
+    'write /spool/release-only ignored',
+  ]);
+  const release = join(scratch, 'RELEASE.IMG');
+  run('mcopy', ['-i', fatImage, '::' + imageName, release]);
+  const releaseBytes = readFileSync(release);
+  releaseBytes[releaseBytes.length - 1] ^= 1;
+  writeFileSync(release, releaseBytes);
+  await prepare([
+    'write /spool/bin/local-pref current-content',
+    'mkdir /spool/bin/local-dir',
+    'write /spool/bin/local-dir/example current-child',
+    'write /spool/current-only keep-this',
+  ]);
+  const current = join(scratch, 'updated-current.img');
+  run('mcopy', ['-i', fatImage, '::' + imageName, current]);
+  textFile('AUTOEXEC.BAT', [
+    '@echo off', 'CTTY COM1',
+    'SPOOLGET /U ' + imageName + ' RELEASE.IMG HELLO.BIN',
+    'if not errorlevel 1 goto failed',
+    'SPOOLGET /U ' + imageName + ' RELEASE.IMG MERGED.IMG',
+    'if errorlevel 1 goto failed',
+    ...(noBin ? ['SPOOLGET /U WITHOUT.IMG RELEASE.IMG SEED.IMG', 'if errorlevel 1 goto failed'] : []),
+    'echo PORT MIGRATION COMPLETE', 'goto end', ':failed', 'echo PORT MIGRATION FAILED', ':end',
+  ]);
+  if (noBin) run('mcopy', ['-i', fatImage, saved, '::WITHOUT.IMG']);
+  run('mcopy', ['-o', '-i', fatImage, startup, release, '::']);
+  await boot(false, async (expect) => {
+    await expect('PORT MIGRATION COMPLETE', false, 120000);
+  });
+
+  const result = join(scratch, 'MERGED.IMG');
+  const probe = join(scratch, 'port-result');
+  run('mcopy', ['-i', fatImage, '::MERGED.IMG', result]);
+  const merged = readFileSync(result);
+  const spoolEnd = spoolLba + wideGroupCount * groupSectors;
+  for (const [first, last] of [[0, shellEnd], [rootLba, spoolLba], [spoolEnd, merged.length / sectorBytes]]) {
+    assert.deepEqual(merged.subarray(first * sectorBytes, last * sectorBytes),
+      releaseBytes.subarray(first * sectorBytes, last * sectorBytes));
+  }
+  assert.deepEqual(merged.subarray(shellEnd * sectorBytes, rootLba * sectorBytes),
+    readFileSync(current).subarray(shellEnd * sectorBytes, rootLba * sectorBytes));
+  function get(source, path) {
+    rmSync(probe, { force: true });
+    run(process.execPath, [tools, 'get', source, path, probe]);
+    return readFileSync(probe);
+  }
+  for (const [name, reference] of [[imageName, current], ['RELEASE.IMG', release], ['HELLO.BIN', program]]) {
+    run('mcopy', ['-o', '-i', fatImage, '::' + name, probe]);
+    assert.deepEqual(readFileSync(probe), readFileSync(reference), name);
+  }
+  for (const path of ['bin/local-pref', 'bin/local-dir/example', 'current-only']) {
+    assert.deepEqual(get(result, path), get(current, path), path);
+  }
+  assert.deepEqual(get(result, 'bin/new-hello'), readFileSync(program));
+  assert.deepEqual(get(result, 'bin/large port.bin'), input);
+  assert.equal(get(result, 'bin/empty-port').length, 0);
+  const listing = execFileSync(process.execPath, [tools, 'ls', result], { encoding: 'utf8' });
+  assert.doesNotMatch(listing, /\t(?:release-only|bin\/subdir\/?)$/m);
+  if (noBin) {
+    const seeded = join(scratch, 'SEED.IMG');
+    run('mcopy', ['-i', fatImage, '::SEED.IMG', seeded]);
+    assert.deepEqual(get(seeded, 'bin/new-hello'), readFileSync(program));
+    assert.deepEqual(get(seeded, 'bin/large port.bin'), input);
+    run('mdel', ['-i', fatImage, '::WITHOUT.IMG', '::SEED.IMG']);
+  }
+
+  const full = join(scratch, 'FULL.IMG');
+  copyFileSync(current, full);
+  const existing = execFileSync(process.execPath, [tools, 'ls', full], { encoding: 'utf8' }).trim().split('\n').length;
+  writeFileSync(probe, '');
+  for (let slot = existing; slot < wideGroupCount * groupFiles; slot++) {
+    run(process.execPath, [tools, 'put', full, 'occupied-' + slot, probe]);
+  }
+  textFile('AUTOEXEC.BAT', [
+    '@echo off', 'CTTY COM1',
+    'SPOOLGET /U FULL.IMG RELEASE.IMG OVERFLOW.IMG',
+    'if not errorlevel 1 goto failed', 'if exist OVERFLOW.IMG goto failed',
+    'echo FULL SPOOL PROTECTED', 'goto end', ':failed', 'echo PORT MIGRATION FAILED', ':end',
+  ]);
+  run('mcopy', ['-o', '-i', fatImage, startup, full, '::']);
+  await boot(false, async (expect) => {
+    const output = await expect('FULL SPOOL PROTECTED', false, 120000);
+    assert.match(output, /no free slot for a bundled port/);
+  });
+  for (const reference of [full, release]) {
+    run('mcopy', ['-o', '-i', fatImage, '::' + reference.split('/').at(-1), probe]);
+    assert.deepEqual(readFileSync(probe), readFileSync(reference));
+  }
+  run('mdel', ['-i', fatImage, '::FULL.IMG']);
+
+  textFile('AUTOEXEC.BAT', ['@echo off', 'CTTY COM1', 'C:\\' + loaderName + ' /B:9600']);
+  run('mcopy', ['-o', '-i', fatImage, result, '::' + imageName]);
+  run('mcopy', ['-o', '-i', fatImage, startup, '::']);
+  await boot(false, async (expect, command) => {
+    await expect('rootfs: ' + imageName + ' on DOS CF');
+    await command('/spool/bin/new-hello', '\r\nHello from the 80286.\r\n');
+    await command('cat /spool/bin/local-pref', '\r\ncurrent-content\r\n');
+    await command('halt', 'System halted', false);
+  });
+  run('mdel', ['-i', fatImage, '::MERGED.IMG', '::RELEASE.IMG']);
+  run('mcopy', ['-o', '-i', fatImage, saved, '::' + imageName]);
+  console.log('Passed: FreeDOS merged missing bundled ports, retained user entries, and booted the resulting CF image.');
 }
 
 function rebuiltArchiveSum(store) {

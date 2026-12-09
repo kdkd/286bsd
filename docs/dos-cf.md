@@ -101,20 +101,26 @@ as -O -I /usr/src/sys/kern -I /usr/src/ports -b -o /spool/spoolget.com /usr/src/
 ## Preserve files when updating a CF image
 
 After rebooting to FreeDOS, unpack the replacement image and its loader
-under spare names. Use the replacement release's `SPOOLGET.COM` to copy
-the current image's files, home and `/tmp` snapshots, and saved logs into
-the staged image.
+under spare names. Use the replacement release's `SPOOLGET.COM` to make
+a new image with the current image's files, home and `/tmp` snapshots,
+and saved logs. Use a fresh release image as the second input.
 
 ```dos
-SPOOLGET /U C:\286NET.IMG C:\NEXTNET.IMG
+SPOOLGET /U C:\286NET.IMG C:\RELEASE.IMG C:\NEXTNET.IMG
 ```
 
 Both images must use the wide CF spool format and have the same size.
-After `SPOOLGET` verifies the copy, move the original loader and image
-to backup names and rename the staged pair to the original names. The
-copy includes `/spool/bin`. Build newer ports from the replacement image's
-source tree when you want to replace those executables. If the copy fails,
-extract a fresh staging image before retrying.
+The command keeps both input images and adds the release's bundled
+`/spool/bin` files whose names are absent from the current image. It
+keeps current files with matching names. Allow space for one additional
+image on the DOS drive. After `SPOOLGET` verifies the copy, move the
+original loader and image to backup names and put the new loader and
+image under the original names.
+
+The two-image form, `SPOOLGET /U CURRENT.IMG STAGED.IMG`, updates a
+disposable staging image in place and copies the current `/spool`
+as a unit. If that operation fails, extract a fresh staging image
+before retrying.
 
 ## Rebuild the workstation from its CF card
 
