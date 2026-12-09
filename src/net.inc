@@ -1289,36 +1289,3 @@ rx_packet resb RX_FRAME_BYTES+2
 tx_packet resb TCP+8+4+512+2
 %endif
 %endmacro
-
-struc tcp_record
-    tcp_tty resw 1
-peer_mac resb 6
-peer_ip resd 1
-peer_port resw 1
-tcp_local_port resw 1
-tcp_buffer resw 1
-peer_window resw 1
-tcp_state resb 1
-tcp_close resb 1
-recv_next resd 1
-send_next resd 1
-pending_flags resb 1
-pending_length resw 1
-last_send resw 1
-send_tries resb 1
-ack_needed resb 1
-input_head resw 1
-input_tail resw 1
-input_count resw 1
-output_head resw 1
-output_tail resw 1
-output_count resw 1
-iac_state resb 1
-iac_count resb 1
-iac_data resb TERM_NAME_MAX+3
-term_columns resw 1
-term_rows resw 1
-term_type resb TERM_NAME_MAX+1
-endstruc
-TCP_SESSION_SIZE equ tcp_record_size
-

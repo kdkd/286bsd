@@ -728,64 +728,6 @@ asm_native_value:
 .done:
     ret
 
-; CL marks a label, and CH marks a reference deferred to the second pass.
-asm_value_atom:
-    call skip_spaces
-    mov al, [si]
-    sub al, '0'
-    cmp al, 9
-    ja .symbol
-    call asm_number
-    jc asm_invalid
-    jmp .constant
-.symbol:
-    mov bx, si
-.name:
-    mov al, [si]
-    cmp al, '.'
-    je .character
-    call cc_id_char
-    jc .resolve
-.character:
-    inc si
-    jmp .name
-.resolve:
-    cmp si, bx
-    je asm_invalid
-    mov dl, [si]
-    mov byte [si], 0
-    push si
-    mov si, bx
-    call asm_pp_find
-    jc .label
-    cmp byte [di+ASM_PP_HAS_NUMBER], ASM_PP_FUNCTION
-    jne .macro
-.label:
-    cmp byte [U(asm_pass)], 1
-    je .defer
-    call asm_symbol
-    pop si
-    mov [si], dl
-    jc asm_invalid
-    call asm_symbol_address
-    mov cx, 1
-    clc
-    ret
-.macro:
-    pop si
-    mov [si], dl
-    call asm_pp_macro_value
-    jc asm_invalid
-.constant:
-    xor cx, cx
-    ret
-.defer:
-    pop si
-    mov [si], dl
-    xor ax, ax
-    mov cx, 0x101
-    ret
-
 ; Convert a stored symbol to its address in the guest program.
 asm_symbol_address:
     mov ax, [di+ASM_SYMBOL_VALUE]
@@ -1013,7 +955,11 @@ asm_native_sized_left:
     jc .literal
     mov cx, ax
     mov bx, bp
-    cmp ch, bh
+    cmp ah, 2
+    jne .register_width
+    mov ah, 1
+.register_width:
+    cmp ah, bh
     jne .bad
     and bp, 0xff
     pop dx
@@ -1092,11 +1038,11 @@ asm_native_memory_left:
 
 ; AX holds the displacement, DL the address mode, and CX the register.
 asm_native_memory_emit:
-    cmp ch, 2
-    je asm_invalid
     call asm_end_line
     jc asm_invalid
     mov bx, bp
+    cmp ch, 2
+    je .segment
     cmp dl, 6
     jne .modrm
     test cl, cl
@@ -1116,6 +1062,19 @@ asm_native_memory_emit:
     jmp asm_word
 .modrm:
     add bl, ch
+    jmp .reg_field
+.segment:
+    cmp bl, 0x88
+    je .segment_store
+    cmp bl, 0x8a
+    jne asm_invalid
+    cmp cl, 1                   ; CS changes through a far transfer.
+    je asm_invalid
+    mov bl, 0x8e
+    jmp .reg_field
+.segment_store:
+    mov bl, 0x8c
+.reg_field:
     shl cl, 3
     or cl, dl
     mov bh, cl
@@ -1373,8 +1332,13 @@ asm_native_memory:
     or [U(asm_ea_mask)], al
     jmp .next
 .offset:
-    call asm_value_atom
+    ; Let the address parser keep the outer + and - delimiters.
+    mov byte [U(asm_equ_expr)], 2
+    mov word [U(asm_operand_kinds)], 0
+    call asm_pp_product
+    mov byte [U(asm_equ_expr)], 0
     jc asm_invalid
+    mov cl, [U(asm_operand_kinds)]
     or [U(asm_ea_flags)], cl
     test byte [U(asm_ea_flags)], ASM_EA_NEGATIVE
     jz .accumulate
@@ -1777,34 +1741,59 @@ asm_native_in:
     jc asm_invalid
     push ax
     call asm_io_comma
-    jc .bad
-    call asm_native_register
-    jc .bad
-    cmp ax, 0x0102              ; DX
-    jne .bad
-    pop ax
-    add al, 0xec
-    jmp asm_native_single
-.bad:
-    pop ax
-    jmp asm_invalid
+    jc .missing
+    call asm_native_port
+.missing:
+    pop cx
+    jc asm_invalid
+    mov al, 0xe4
+    jmp asm_emit_io
 
 asm_native_out:
+    call asm_native_port
+    jc asm_invalid
+    push dx
+    call asm_io_comma
+    jc .missing
+    call asm_io_width
+.missing:
+    pop dx
+    jc asm_invalid
+    mov cl, al
+    mov al, 0xe6
+
+asm_emit_io:
+    add al, cl
+    test dh, dh
+    jz .immediate
+    add al, 8
+    jmp asm_native_single
+.immediate:
+    mov ah, dl
+    call asm_end_line
+    jc asm_invalid
+    jmp asm_word
+
+; DL is an immediate port, or DH is one for the DX form.
+asm_native_port:
     push si
     call asm_native_register
-    jc .legacy
-    pop cx
-    cmp ax, 0x0102
+    pop bx
+    jc .numeric
+    cmp ax, 0x0102              ; DX
     jne asm_invalid
-    call asm_io_comma
-    jc asm_invalid
-    call asm_io_width
-    jc asm_invalid
-    add al, 0xee
-    jmp asm_native_single
-.legacy:
-    pop si
-    jmp asm_out
+    mov dx, 0x100
+    clc
+    ret
+.numeric:
+    mov si, bx
+    call asm_native_value
+    jc .done
+    test ah, ah
+    jnz asm_invalid
+    mov dx, ax
+.done:
+    ret
 
 asm_io_comma:
     call skip_spaces

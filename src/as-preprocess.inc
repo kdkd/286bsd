@@ -1125,6 +1125,10 @@ asm_pp_factor:
 asm_pp_value:
     call skip_spaces
     mov al, [si]
+    cmp al, 39
+    je asm_pp_character
+    cmp al, '"'
+    je asm_pp_character
     cmp al, '$'
     je .position
     sub al, '0'
@@ -1187,6 +1191,25 @@ asm_pp_value:
 .here:
     mov ax, [U(asm_line_address)]
     clc
+    ret
+
+; Pack up to two quoted bytes in little-endian order.
+asm_pp_character:
+    call asm_pp_quote_end
+    jc .done
+    test ax, ax
+    jz .done
+    mov bx, cx
+    cmp ax, 1
+    je .single
+    cmp ax, 2
+    jne asm_invalid
+    mov ax, [bx]
+.done:
+    ret
+.single:
+    mov al, [bx]
+    xor ah, ah
     ret
 
 asm_pp_macro_value:

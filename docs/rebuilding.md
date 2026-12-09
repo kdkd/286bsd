@@ -132,6 +132,10 @@ can refer to labels with a numeric displacement, such as `[table+2]`.
 Indexed addresses also accept labels in either order, as in
 `[cs:table+bx-2]` and `[bx+si+table]`. Indexed label references use a
 word displacement in both passes, including references to later labels.
+Displacements accept products and parenthesized expressions, as in
+`[es:di+0x20*8]` and `[bx+(1<<7)]`.
+Integer expressions accept single or double quotes around up to two
+bytes. The first byte goes in the low byte, so `'/B'` equals `0x422f`.
 Use `org` before emitting code or data to specify the base address for
 absolute label references. The default origin is zero. Declare numeric
 constants with `NAME equ EXPRESSION`. Expressions accept the arithmetic
@@ -184,8 +188,8 @@ The native assembler accepts `sgdt`, `sidt`, `lgdt`, and `lidt` with
 memory operands. Use `sldt`, `str`, `lldt`, `ltr`, `smsw`, `lmsw`,
 `verr`, and `verw` with a word register or memory operand.
 `lar` and `lsl` take a word register destination and a word register or
-memory source. The assembler also accepts register moves to and from
-segment registers. Use `call` and `jmp` with a word register or a
+memory source. Use `mov` between a segment register and a word register
+or memory operand. Use `call` and `jmp` with a word register or a
 bracketed pointer for near indirect transfers. For a far transfer, use
 `call far [si]` or `jmp far [si]` to read an offset and segment from
 memory, or supply both words directly as in `jmp 0x1234:0x5678`.
@@ -200,6 +204,8 @@ String instructions accept repeat prefixes, such as `rep movsb` and
 `es lodsb`. The assembler also accepts `cbw`, `cwd`, `pusha`, `popa`,
 `pushf`, `popf`, `cld`, `std`, and `iret`. The decimal adjust
 instructions `aam` and `aad` default to base 10 and accept a byte operand.
+Use `in` and `out` with `al` or `ax` and a port in `dx` or an
+immediate port number from 0 through 255.
 Use `lea` with a word register and a bracketed address. `test` accepts
 registers, memory, and immediate masks, with a size on memory when paired
 with an immediate, as in `test byte [si], 128`.

@@ -5426,11 +5426,29 @@ async function checkAssemblerOperands(serial) {
       'org 511', '%define BASE 16', 'start:', 'mov ax, BASE*2 + (3 << 2) - 2',
       'jmp short finish+1', 'db 255', 'finish: inc ax', 'ret',
       'dw 0, $, $-$$, finish-start', 'times 2 dw $', 'dw 128/(marker-start)',
-      'marker: dw -2+3*4, (3|8)^2, ~(0xffff^7)', 'jmp short $', '',
+      'marker: dw -2+3*4, (3|8)^2, ~(0xffff^7)', 'jmp short $',
+      'mov word [es:0x200+0x20*8], memory_target',
+      'mov ax, [bp-2*3]', 'mov ax, [es:di+0x20*8]',
+      'mov ax, [bx+(memory_target+4*2)]', 'mov ax, [si+(1<<7)]',
+      "cmp byte [si], ';'", 'cmp word [si], "ab"', 'mov ax, "BA"',
+      'PORT equ 0x60', 'in al, PORT+4', "in ax, 'A'", 'out (0x300 & 255), al', 'out PORT, ax',
+      'in al, dx', 'in ax, dx', 'out dx, al', 'out dx, ax',
+      'mov es, [bx+memory_target]', 'mov word [es:bp-2], cs', 'mov [di], ss',
+      "EMPTY equ ''", 'PACKED equ "/B"',
+      "%if ('ab' & 255) != 'a'", '%error wrong byte order', '%endif',
+      'memory_target: dw EMPTY, PACKED', '',
     ].join('\n')],
     ['operand-undefined.s', 'mov ax, absent+4\nret\n'],
     ['operand-divzero.s', 'db 1\nmov ax, 1/(target-target)\ntarget: ret\n'],
     ['operand-broken.s', 'jmp short start+\nstart: ret\n'],
+    ['operand-memory-divzero.s', 'mov ax, [bx+1/(target-target)]\ntarget: ret\n'],
+    ['operand-memory-scale.s', 'mov ax, [bx*2]\nret\n'],
+    ['operand-wide-character.s', "mov ax, 'abc'\nret\n"],
+    ['operand-port-range.s', 'in al, 256\nret\n'],
+    ['operand-port-register.s', 'out bx, ax\nret\n'],
+    ['operand-seg-cs.s', 'mov cs, [si]\nret\n'],
+    ['operand-seg-byte.s', 'mov byte [si], es\nret\n'],
+    ['operand-seg-or.s', 'or [si], ds\nret\n'],
   ];
   for (const [name, content] of sources) {
     const path = join(scratch, name);
@@ -5453,7 +5471,7 @@ async function checkAssemblerOperands(serial) {
     assert.deepEqual(decodeUu(image, 'OPERANDS').subarray(8), readFileSync(expected));
   });
   writeFileSync(disk, clean);
-  console.log('Passed: unparenthesized immediate and branch expressions and line-relative data match NASM.');
+  console.log('Passed: operand expressions, I/O ports, segment moves, quoted constants, and line-relative data match NASM.');
 }
 
 async function checkAssemblerStrings(serial) {
