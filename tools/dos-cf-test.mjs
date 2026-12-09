@@ -406,6 +406,8 @@ async function checkDosCf() {
     const usage = await commandLine('df -i', '/dos');
     assert.match(usage, /\r\ncfroot +(\d+) +\1 +0 +100% +- +- +- {2}\/\r\n/);
     assert.match(usage, /\r\nmsdosfs +\d+ +\d+ +\d+ +\d+% +- +- +- {2}\/dos\r\n/);
+    const human = await commandLine('df -h /dos', 'Mounted on');
+    assert.match(human, /\r\nmsdosfs +[\d.]+M +[\d.]+M +[\d.]+M +\d+% {2}\/dos\r\n/);
     const counts = usage.match(/\r\nspoolfs +\d+ +\d+ +\d+ +\d+% +(\d+) +(\d+) +\d+% {2}\/spool\r\n/);
     assert.ok(counts, usage);
     assert.equal(Number(counts[1]) + Number(counts[2]), 112, usage);

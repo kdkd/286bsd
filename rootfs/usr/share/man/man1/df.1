@@ -4,7 +4,7 @@ NAME
     df - display free filesystem space
 
 SYNOPSIS
-    df [-bik] [path]
+    df [-bhik] [path]
 
 DESCRIPTION
     On disk-loaded shells, df displays the filesystem, total, used and
@@ -14,8 +14,9 @@ DESCRIPTION
     Relative paths start in the current directory.
 
     The default unit is 512 bytes. Use -k for 1 KiB blocks or -b for
-    512-byte blocks. Use -i for inode or file slot counts. Capacity is
-    calculated from the original allocation before unit conversion.
+    512-byte blocks. Use -h for sizes with binary unit suffixes and -i
+    for inode or file slot counts. Capacity is calculated before unit
+    conversion.
 
     The read-only CF root reports its reserved sectors, including both
     root data banks. The RAM filesystems reserve one sector per slot and

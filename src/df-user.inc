@@ -7,6 +7,7 @@
 %define DF_ALL (DF_ROOT | DF_TMP | DF_HOME | DF_SPOOL | DF_DOS)
 %define DF_KILOBYTES 1
 %define DF_INODES 2
+%define DF_HUMAN 4
 %define DF_SLOTS 1
 %define DF_ROUND_USED 2
 
@@ -32,15 +33,22 @@ cmd_df:
     je .kilobytes
     cmp al, 'b'
     je .sectors
+    cmp al, 'h'
+    je .human
     cmp al, 'i'
     jne .usage
     or byte [U(df_options)], DF_INODES
     jmp .option
 .kilobytes:
+    and byte [U(df_options)], ~DF_HUMAN
     or byte [U(df_options)], DF_KILOBYTES
     jmp .option
 .sectors:
+    and byte [U(df_options)], ~(DF_KILOBYTES | DF_HUMAN)
+    jmp .option
+.human:
     and byte [U(df_options)], ~DF_KILOBYTES
+    or byte [U(df_options)], DF_HUMAN
     jmp .option
 .path:
     call shell_path_word
@@ -174,6 +182,9 @@ df_missing:
 
 df_header:
     say df_filesystem_label
+    mov si, U(df_human_label)
+    test byte [U(df_options)], DF_HUMAN
+    jnz .blocks
     mov si, U(df_sector_label)
     test byte [U(df_options)], DF_KILOBYTES
     jz .blocks
@@ -260,6 +271,8 @@ df_row:
 ; CX is one for the used RAM count and zero for all other columns.
 df_blocks:
     mul word [U(df_units)]
+    test byte [U(df_options)], DF_HUMAN
+    jnz df_human_blocks
     test byte [U(df_options)], DF_KILOBYTES
     jz .print
     add ax, cx
@@ -269,6 +282,101 @@ df_blocks:
 .print:
     mov cx, 10
     jmp pager_dword_field
+
+; Format DX:AX 512-byte sectors in a ten-column field. BX carries the
+; high fraction bits for integer rounding.
+df_human_blocks:
+    mov [U(df_human_raw)], ax
+    mov [U(df_human_raw)+2], dx
+    mov di, U(df_suffixes)
+    test dx, dx
+    jnz .kib
+    cmp ax, 2
+    jae .kib
+    shl ax, 9
+    jmp .whole
+.kib:
+    inc di
+    mov byte [U(df_human_shift)], 1
+    xor bx, bx
+    shr dx, 1
+    rcr ax, 1
+    rcr bx, 1
+    shr bx, 6
+.scale:
+    test dx, dx
+    jnz .shift
+    cmp ax, 1024
+    jb .round
+.shift:
+    inc di
+    add byte [U(df_human_shift)], 10
+    mov bx, ax
+    and bx, 1023
+    shr ax, 10
+    mov cx, dx
+    shl cx, 6
+    or ax, cx
+    shr dx, 10
+    jmp .scale
+.round:
+    cmp ax, 10
+    jae .round_whole
+    ; Multiply the original sector count by ten into DX:SI:AX. Shift to
+    ; the chosen unit and use the last discarded bit to round the tenth.
+    mov bx, 10
+    mov ax, [U(df_human_raw)]
+    mul bx
+    mov cx, dx
+    mov si, ax
+    mov ax, [U(df_human_raw)+2]
+    mul bx
+    add ax, cx
+    adc dx, 0
+    xchg ax, si
+    xor cx, cx
+    mov cl, [U(df_human_shift)]
+.tenths:
+    shr dx, 1
+    rcr si, 1
+    rcr ax, 1
+    loop .tenths
+    adc ax, 0
+    xor dx, dx
+    div bx
+    mov bx, dx
+    cmp ax, 10
+    jb .decimal
+    jmp .whole
+.round_whole:
+    cmp bx, 512
+    jb .whole
+    inc ax
+    cmp ax, 1024
+    jb .whole
+    inc di
+    mov ax, 1
+    xor bx, bx
+.decimal:
+    push word [di]
+    push bx
+    mov cx, 7
+    xor dx, dx
+    call pager_dword_field
+    mov al, '.'
+    call print_char
+    pop ax
+    add al, '0'
+    call print_char
+    jmp .suffix
+.whole:
+    push word [di]
+    mov cx, 9
+    xor dx, dx
+    call pager_dword_field
+.suffix:
+    pop ax
+    jmp print_char
 
 df_inode_count:
     mov cx, 6
@@ -330,6 +438,8 @@ count_slots:
 df_filesystem_label db "Filesystem ",0
 df_sector_label db "512-blocks",0
 df_kilobyte_label db " 1K-blocks",0
+df_human_label db "      Size",0
+df_suffixes db "BKMGT",0
 df_block_labels db "      Used     Avail Capacity",0
 df_inode_labels db " iused ifree %iused",0
 df_mount_label db "  Mounted on",13,10,0
@@ -339,7 +449,7 @@ df_cfroot db "cfroot     ",0
 df_ramfs db "ramfs      ",0
 df_spoolfs db "spoolfs    ",0
 df_root_path db "/",0
-df_usage db "usage: df [-bik] [PATH]",13,10,0
+df_usage db "usage: df [-bhik] [PATH]",13,10,0
 df_root_missing db "df: / has no mounted CF file data",13,10,0
 df_spool_missing db "df: /spool is not mounted",13,10,0
 df_options db 0
@@ -349,6 +459,8 @@ df_used dw 0
 df_free dw 0
 df_units dw 0
 df_row_flags db 0
+df_human_raw dd 0
+df_human_shift db 0
 %else
 df_labels db "Filesystem            Used slots  Free slots",13,10,0
 df_tmp db "/tmp                  ",0

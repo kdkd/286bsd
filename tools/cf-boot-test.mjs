@@ -146,6 +146,12 @@ async function checkDfInodes(serial) {
     const kilo = await command('df -k -i', prompt);
     assert.match(kilo, /1K-blocks/);
     assert.deepEqual(row(kilo), before.map((value, index) => index < 3 ? value / 2 : value));
+    const human = await command('df -hi /spool', prompt);
+    assert.match(human, /Filesystem +Size +Used +Avail +Capacity +iused +ifree +%iused/);
+    const readable = human.match(/\r\nspoolfs +([\d.]+M) +([\d.]+[BKM]) +([\d.]+[BKM]) +(\d+)% +(\d+) +(\d+) +(\d+)% {2}\/spool\r\n/);
+    assert.ok(readable, human);
+    assert.equal(readable[1], (before[0] / 2048).toFixed(1) + 'M');
+    assert.deepEqual(readable.slice(4).map(Number), before.slice(3));
     await command('mkdir /spool/df-entry', prompt);
     await command('touch /spool/df-entry/file', prompt);
     const after = row(await command('df -ik', prompt));
@@ -157,6 +163,12 @@ async function checkDfInodes(serial) {
     const temporary = await command('df /tmp', prompt);
     assert.match(temporary, /\r\nramfs +12 [^\r\n]+ {2}\/tmp\r\n/);
     assert.doesNotMatch(temporary, / {2}\/(?:spool|root)\r\n/);
+    const tmpUsed = Number(temporary.match(/\r\nramfs +12 +(\d+) /)[1]);
+    if (!tmpUsed) {
+      await command('touch /tmp/df-byte', prompt);
+      assert.match(await command('df -h /tmp', prompt), /\r\nramfs +6\.0K +512B +5\.5K +9% {2}\/tmp\r\n/);
+      await command('rm /tmp/df-byte', prompt);
+    }
     const home = await command('df -k /root', prompt);
     assert.match(home, /\r\nramfs +4 [^\r\n]+ {2}\/root\r\n/);
     assert.doesNotMatch(home, / {2}\/(?:tmp|spool)\r\n/);
@@ -164,17 +176,19 @@ async function checkDfInodes(serial) {
     await command('echo $?', '\r\n1\r\n');
     assert.ok((await command('df /etc/passwd', prompt)).includes(' 100%  /\r\n'));
     assert.match(await command('df -kb /', prompt), /Filesystem +512-blocks/);
+    assert.match(await command('df -hk /', prompt), /Filesystem +1K-blocks/);
+    assert.match(await command('df -kh /', prompt), /Filesystem +Size/);
     await command('df /dos', 'df: /dos is not mounted');
     await command('echo $?', '\r\n1\r\n');
     await command('cd /root', prompt);
     await command('rm /spool/df-entry/file', prompt);
     await command('rmdir /spool/df-entry', prompt);
     assert.deepEqual(row(await command('df -i', prompt)), before);
-    await command('df -x', 'usage: df [-bik]');
+    await command('df -x', 'usage: df [-bhik]');
     await command('echo $?', '\r\n2\r\n');
   });
   writeFileSync(disk, clean);
-  console.log('Passed: df -i tracks used and free slots in both block units, with selection by file or directory.');
+  console.log('Passed: df tracks used and free slots in blocks and human-readable units, with selection by file or directory.');
 }
 
 async function checkSpoolMtime(serial) {
