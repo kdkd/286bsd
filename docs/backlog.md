@@ -14,8 +14,8 @@
    mirrored output work in QEMU. Verify mixed input on the physical AT.
 4. Add a CGI-style interface to the HTTP server and an example that
    reports detected hardware and available and used resources. The
-   `atinfo` program now emits the boot hardware report as plain text.
-   HTTP dispatch and live resource counts are pending.
+   optional native `httpd` runs `atinfo` for `/cgi-bin/status`, returning
+   the boot hardware report and current `/spool` usage.
 5. Bring `df` headings and columns closer to modern BSD output and show
    the root filesystem and `/dos` when mounted. Implemented in the
    split-shell CF build.

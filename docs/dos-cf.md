@@ -73,6 +73,27 @@ archive whose name ends in `-ne320.zip`. The guest polls the adapter.
 For that archive's QEMU server image, run
 `make run-server NE2K_BASE=0x320 NE2K_IRQ=10`.
 
+## CGI status page
+
+The server image includes `httpd`, an optional CGI server. For QEMU, use
+`make run-server CGI_PORT=8081`. At the guest root console, compile the
+example into the root home and start the server.
+
+```sh
+srcmount
+cc -o /root/atinfo /usr/src/ports/extra/atinfo.c
+/spool/bin/httpd 8080 /root/atinfo &
+```
+
+Open `http://127.0.0.1:8081/cgi-bin/status` for the detected hardware and
+live `/spool` slot counts. On the AT, use its IP address and port 8080.
+`httpd` runs the configured native program from `/root` or `/dos`.
+It accepts GET and HEAD at `/cgi-bin/status`, passes `-g`, the method,
+and the query string as arguments, and reads the CGI response on stdout.
+The program writes a `Content-Type` line for `text/plain` or `text/html`,
+then a blank line and the document body. The query string arrives with
+its original URL encoding.
+
 ## Local startup commands
 
 The root console runs `/root/rc` once at boot. The split-shell CF build

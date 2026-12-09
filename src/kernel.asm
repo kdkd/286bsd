@@ -85,11 +85,14 @@ org 0x100
 %assign PROCESS_PERCENT_OFFSET (PROCESS_SAMPLE_OFFSET+2*PROC_COUNT)
 %assign WORKER_DEADLINE_OFFSET (PROCESS_PERCENT_OFFSET+2*PROC_COUNT)
 %assign WORKER_SLEEPING_OFFSET (WORKER_DEADLINE_OFFSET+2*PROC_COUNT)
+%assign WORKER_KIND_OFFSET (WORKER_SLEEPING_OFFSET+2*PROC_COUNT)
+%assign WORKER_STATUS_OFFSET (WORKER_KIND_OFFSET+2*PROC_COUNT)
+%assign SAVED_SP_OFFSET (WORKER_STATUS_OFFSET+2*PROC_COUNT)
 %ifdef CF_COMMAND_OVERLAYS
-    %assign WORKER_WAIT_OFFSET (WORKER_SLEEPING_OFFSET+2*PROC_COUNT)
+    %assign WORKER_WAIT_OFFSET (SAVED_SP_OFFSET+2*PROC_COUNT)
     %assign TFTPC_NAME_OFFSET (WORKER_WAIT_OFFSET+2*PROC_COUNT)
 %else
-    %assign TFTPC_NAME_OFFSET (WORKER_SLEEPING_OFFSET+2*PROC_COUNT)
+    %assign TFTPC_NAME_OFFSET (SAVED_SP_OFFSET+2*PROC_COUNT)
 %endif
 %ifdef NO_NIC
     %assign VFS_STATE_OFFSET TFTPC_NAME_OFFSET
@@ -871,7 +874,7 @@ init_process:
     mov es, ax
     mov di, [kernel_top+bx]
     sub di, FRAME_SIZE
-    mov [saved_sp+bx], di
+    mov [ss:SAVED_SP_OFFSET+bx], di
     mov si, di
     xor ax, ax
     mov cx, FRAME_SIZE/2
@@ -946,7 +949,7 @@ restore_worker_template:
     mov es, ax
     cld
     mov bx, [current]
-    mov [saved_sp+bx], sp
+    mov [ss:SAVED_SP_OFFSET+bx], sp
 %endmacro
 
 timer:
@@ -1042,7 +1045,7 @@ exception:
 .kill_worker:
     call vfs_close_worker
     call swap_release
-    mov word [worker_status+bx], 126
+    mov word [ss:WORKER_STATUS_OFFSET+bx], 126
     mov word [active+bx], PROC_DONE
     jmp schedule
 .fatal:
@@ -1255,7 +1258,7 @@ resume:
     shl ax, 2
     add ax, FIRST_LDT
     lldt ax
-    mov sp, [saved_sp+bx]
+    mov sp, [ss:SAVED_SP_OFFSET+bx]
     popa
     pop es
     pop ds
@@ -1423,7 +1426,7 @@ sysvec:
     dw proc_getenv
     dw proc_execv, proc_execv
     dw proc_clock
-    dw proc_bootlog
+    dw proc_atinfo
 %endif
 %if ($-sysvec)/2 != SYS_LAST_CALL+1
     %error Syscall table and dispatch limit do not agree
@@ -1677,10 +1680,7 @@ dos_tree_segment resw 1
 dos_tree_length resw 1
 dos_tree2_length resw 1
 tss286 resb 44
-saved_sp resw PROC_COUNT
 active resw PROC_COUNT
-worker_kind resw PROC_COUNT
-worker_status resw PROC_COUNT
 tty_feed_state resw PROC_COUNT
 session_user resw TTY_COUNT
 session_login resw TTY_COUNT

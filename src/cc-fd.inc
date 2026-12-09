@@ -314,17 +314,17 @@ cc_getdirentries_expression:
     jc cc_fd_error
     jmp cc_inline_call
 
-cc_bootlog_expression:
-    push word U(cc_bootlog_code)
+cc_atinfo_expression:
+    push word U(cc_atinfo_code)
     jmp cc_fd_inline_npn
 
-cc_bootlog_code:
+cc_atinfo_code:
     db .end-.first
 .first:
     pop cx
     pop dx
     pop bx
-    sys SYS_BOOTLOG
+    sys SYS_ATINFO
 .end:
 
 cc_vga_expression:
@@ -1178,7 +1178,7 @@ cc_fd_calls:
     cc_table_entry "gettimeofday", U(cc_gettimeofday_expression)
     cc_table_entry "rtcget", U(cc_rtcget_expression)
     cc_table_entry "rtcset", U(cc_rtcset_expression)
-    cc_table_entry "bootlog", U(cc_bootlog_expression)
+    cc_table_entry "atinfo", U(cc_atinfo_expression)
     cc_table_entry "getdirentries", U(cc_getdirentries_expression)
     cc_table_entry "vga", U(cc_vga_expression)
     cc_table_entry "memcmp", U(cc_memcmp_expression)

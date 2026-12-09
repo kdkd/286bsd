@@ -28,9 +28,11 @@ uid_t getuid(void);
 gid_t getgid(void);
 void sync(void);
 int getopt(int, char * const [], const char *);
-/* Copy a NUL-terminated boot message. Return its length, zero at EOF,
- * or -1 if the buffer is invalid or too small. */
-int bootlog(unsigned int, char *, size_t);
+/* A boot record returns its byte length, or zero at EOF. ATINFO_SPOOL
+ * returns the used slot count in the low byte and free count in the high
+ * byte. Errors return -1. Boot records include a trailing NUL. */
+#define ATINFO_SPOOL 0xffff
+int atinfo(unsigned int, void *, size_t);
 extern char *optarg;
 extern int optind, opterr, optopt, optreset;
 #endif

@@ -126,6 +126,8 @@ In the guest, run `mkdir /spool/www` and
 `write /spool/www/index.html <title>286BSD</title>`. From the host,
 request `http://127.0.0.1:8080/`.
 
+[Enable the CGI status page](docs/dos-cf.md#cgi-status-page).
+
 Run `inetd` to see which built-in services accept new requests. From the
 root console, use commands such as `inetd telnet off` or `inetd http on`.
 The same controls are available for FTP and TFTP. Existing connections

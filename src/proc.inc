@@ -68,7 +68,7 @@ proc_spin:
     jc syscall.invalid
     call swap_claim
     jc syscall.invalid
-    mov word [worker_kind+bx], 1
+    mov word [ss:WORKER_KIND_OFFSET+bx], 1
     mov dx, spin_entry
     call init_process
     jmp return_child
@@ -260,7 +260,7 @@ proc_exec:
     pop dx
     jc .input_error
 %endif
-    mov [worker_kind+bx], dx
+    mov [ss:WORKER_KIND_OFFSET+bx], dx
 %ifdef CF_EXTENDED_IO
     cmp dx, 3
     jne return_child
@@ -336,7 +336,7 @@ proc_jobctl:
 .terminate:
     cmp word [active+bx], PROC_DONE
     je syscall.invalid
-    mov [worker_status+bx], ax
+    mov [ss:WORKER_STATUS_OFFSET+bx], ax
 %ifdef CF_COMMAND_OVERLAYS
     sub ax, 128
     mov [ss:WORKER_TERMSIG_OFFSET+bx], ax
@@ -414,7 +414,7 @@ proc_wait:
     je sys_return
     cmp word [active+bx], PROC_SWAPPED
     je sys_return
-    mov ax, [worker_status+bx]
+    mov ax, [ss:WORKER_STATUS_OFFSET+bx]
     mov word [active+bx], 0
     jmp sys_return
 .running:
@@ -451,7 +451,7 @@ proc_exit:
     jb syscall.invalid
     xor ax, ax
     mov al, [bp+F_BX]
-    mov [worker_status+bx], ax
+    mov [ss:WORKER_STATUS_OFFSET+bx], ax
     call vfs_close_worker
     call swap_release
     mov word [active+bx], PROC_DONE
@@ -582,13 +582,13 @@ proc_command_name:
     cmp di, 2*TTY_COUNT
     jb .name
     mov si, ps_spin
-    cmp word [worker_kind+di], 1
+    cmp word [ss:WORKER_KIND_OFFSET+di], 1
     je .name
     mov si, ps_exec
-    cmp word [worker_kind+di], 2
+    cmp word [ss:WORKER_KIND_OFFSET+di], 2
     je .name
 %ifdef CF_COMMAND_OVERLAYS
-    cmp word [worker_kind+di], 3
+    cmp word [ss:WORKER_KIND_OFFSET+di], 3
     jne .sleep
     imul si, di, WORKER_COMMAND_BYTES/2
     add si, WORKER_COMMAND_OFFSET-TTY_COUNT*WORKER_COMMAND_BYTES
@@ -603,7 +603,7 @@ proc_command_name:
 .sleep:
 %else
     mov si, ps_named
-    cmp word [worker_kind+di], 3
+    cmp word [ss:WORKER_KIND_OFFSET+di], 3
     je .name
 %endif
     mov si, ps_sleep
@@ -787,8 +787,10 @@ proc_dmesg:
 
 %ifdef CF_COMMAND_OVERLAYS
 ; Copy one dmesg record to a native buffer, including its terminating NUL.
-proc_bootlog:
+proc_atinfo:
     mov si, [bp+F_BX]
+    cmp si, -1
+    je .spool
     cmp si, BOOT_MESSAGE_COUNT
     jae vfs_empty
     shl si, 1
@@ -820,6 +822,9 @@ proc_bootlog:
     lea ax, [di-1]
     sub ax, [bp+F_DX]
     jmp sys_return
+.spool:
+    mov word [bp+F_BX], DISKCTL_SPOOL_COUNTS
+    jmp proc_spool_usage
 
 ; Zero in the boot message table denotes the ATA string in SS.
 boot_print:
@@ -1858,13 +1863,13 @@ proc_sleep_spawn:
     imul ax, ax, 100
     add ax, [ticks]
     mov [ss:WORKER_DEADLINE_OFFSET+bx], ax
-    mov word [worker_kind+bx], 4
+    mov word [ss:WORKER_KIND_OFFSET+bx], 4
     mov dx, sleep_entry
     call init_process
     jmp return_child
 
 proc_sleep_poll:
-    cmp word [worker_kind+bx], 4
+    cmp word [ss:WORKER_KIND_OFFSET+bx], 4
     jne syscall.invalid
     mov ax, [ticks]
     sub ax, [ss:WORKER_DEADLINE_OFFSET+bx]
@@ -1943,9 +1948,9 @@ proc_tty_feed:
 %ifdef CF_NATIVE_SOCKETS
 .native:
 %endif
-    cmp word [worker_kind+bx], 2
+    cmp word [ss:WORKER_KIND_OFFSET+bx], 2
     jb syscall.invalid
-    cmp word [worker_kind+bx], 3
+    cmp word [ss:WORKER_KIND_OFFSET+bx], 3
     ja syscall.invalid
     mov dl, [bp+F_DX]
     call tty_queue_byte

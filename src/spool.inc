@@ -1624,8 +1624,16 @@ proc_spool_usage:
     jmp .next
 .report:
 %ifdef CF_COMMAND_OVERLAYS
+%if SPOOL_COUNT > 255
+    %error The native atinfo slot counts must fit in bytes
+%endif
     cmp word [bp+F_BX], DISKCTL_SPOOL_COUNTS
     jne .text
+    cmp word [bp+F_AX], SYS_ATINFO
+    jne .counts
+    mov ah, cl
+    jmp sys_return
+.counts:
     mov [bp+F_CX], cx
     jmp sys_return
 .text:

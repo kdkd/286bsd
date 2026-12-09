@@ -11,8 +11,8 @@ proc_fork:
     mov dx, [current]
     mov [ss:WORKER_PARENT_OFFSET+bx], dx
     mov si, dx
-    mov ax, [worker_kind+si]
-    mov [worker_kind+bx], ax
+    mov ax, [ss:WORKER_KIND_OFFSET+si]
+    mov [ss:WORKER_KIND_OFFSET+bx], ax
     mov es, [user_alias+bx]
     push ds
     mov ds, [user_alias+si]
@@ -36,7 +36,7 @@ proc_fork:
     mov es, ax
     mov di, [kernel_top+bx]
     sub di, FRAME_SIZE
-    mov [saved_sp+bx], di
+    mov [ss:SAVED_SP_OFFSET+bx], di
     mov si, bp
     mov cx, FRAME_SIZE/2
     push ds
@@ -131,7 +131,7 @@ proc_waitpid:
     mov dx, [ss:WORKER_TERMSIG_OFFSET+si]
     test dx, dx
     jnz .save_status
-    mov dx, [worker_status+si]
+    mov dx, [ss:WORKER_STATUS_OFFSET+si]
     shl dx, 8
 .save_status:
     mov es, [user_alias+bx]

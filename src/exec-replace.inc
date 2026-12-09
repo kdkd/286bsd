@@ -250,7 +250,7 @@ execl_ready:
     rep movsb
     pop ds
     call record_worker_command
-    mov word [worker_kind+bx], 3
+    mov word [ss:WORKER_KIND_OFFSET+bx], 3
     mov word [bp+F_IP], run_entry
     mov word [bp+F_SP], WORKER_BYTES-2
     mov word [bp+F_FLAGS], 0x202

@@ -17,6 +17,7 @@ make test-guest-freedos test-freedos-286 FREEDOS_IMG=/path/to/x86BOOT.img
 make test-freedos-286-build FREEDOS_IMG=/path/to/x86BOOT.img
 BSD286_BOOT_DOSBOX=dosbox-x make test-native-kernel FREEDOS_IMG=/path/to/x86BOOT.img
 make test-native-server FREEDOS_IMG=/path/to/x86BOOT.img
+make test-httpd
 ```
 
 The QEMU tests use Ethernet frames over an inherited socket, so host
@@ -51,7 +52,7 @@ card is pending hardware verification.
 The AT ran `ntpdate -q` against a local NTP test responder and printed
 the expected UTC timestamp while leaving the guest clock unchanged.
 
-On the split-shell builds, the native `atinfo` program can read the boot
-records without a terminal. `atinfo -g` writes a plain text CGI document
-to stdout. The server release check compares the document body with
-`dmesg`.
+On the split-shell builds, `atinfo -g` writes a plain-text CGI document
+with the boot records and live `/spool` usage. The server release checks
+the boot records against `dmesg`. The HTTP test checks GET, HEAD, and
+resource counts before and after a CF write.
