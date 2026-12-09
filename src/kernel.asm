@@ -1493,7 +1493,6 @@ init_msg:
 %ifndef IP_LAST
     %define IP_LAST 15
 %endif
-%defstr IP_TEXT IP_LAST
 %ifndef NE2K_BASE
     %define NE2K_BASE 0x300
 %endif
@@ -1508,7 +1507,7 @@ init_msg:
     %endif
 %endif
 %defstr ne2k_port_text NE2K_BASE
-net_msg db "ne0: NE2000 at ",ne2k_port_text,", IPv4 10.0.2.",IP_TEXT,", telnet port 23",13,10,0
+net_msg db "ne0: NE2000 at ",ne2k_port_text,", polled ISA Ethernet",13,10,0
 no_net_msg db "ne0: no NE2000 at ",ne2k_port_text,13,10,0
 disabled_net_msg db "ne0: disabled for this build",13,10,0
 dos_source_name db "286SRC.NSK",0

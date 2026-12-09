@@ -65,7 +65,8 @@ has been tested in QEMU with 1 MiB of RAM. Both pairs can share a DOS
 volume. Each image holds its own writable files and settings.
 The network image includes the server ports and the built-in HTTP,
 Telnet, FTP, and TFTP services. Configure the network at the console
-with `ifconfig` and `route`, or use `dhclient`.
+with `ifconfig` and `route`, or use `dhclient`. Run `dmesg` for the
+detected adapter and `ifconfig ne0` for its current IP address.
 
 For a card jumpered to I/O port `0x320`, run
 `make release NE2K_BASE=0x320` and use the two `286NET` files from the

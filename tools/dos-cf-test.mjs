@@ -626,6 +626,7 @@ async function checkDosCf() {
     await expect('sio0: COM1 at 0x3f8, 9600 baud, 8N1');
     await expect('rootfs: ' + imageName + ' on DOS CF');
     await expect('Storage:  cfroot at /, msdosfs at /dos');
+    if (net) await commandLine('dmesg', 'ne0: NE2000 at ' + ne2kBase + ', polled ISA Ethernet');
     await commandLine('dmesg', diskReport);
     await commandLine('stty speed', '\r\n9600 baud (COM1, 8N1)\r\n');
     await commandLine('head -n 1 /dos/NEIGHBOR.TXT', '\r\nDOS file outside the BSD image\r\n');
