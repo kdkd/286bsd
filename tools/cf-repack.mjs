@@ -129,12 +129,14 @@ export function packRebuild(fd, size, volume, output, readArtifact, server = fal
   }
   const resident = readArtifact('shell.bin');
   const installedBytes = shell.readUInt16LE(16);
-  const shellCount = Math.ceil(resident.length / sectorBytes);
-  const matches = server ? shellCount === Math.ceil(installedBytes / sectorBytes) : installedBytes === built.shellBytes;
-  if (resident.length !== built.shellBytes || !matches) {
+  const overlayLocations = shellLayoutOffset + shellLayoutMagic.length;
+  // The compiler overlay starts immediately after the reserved resident area.
+  const compilerLba = shell.readUInt16LE(overlayLocations);
+  const shellCount = compilerLba - (shellLba + 1);
+  if (shellCount <= 0 || compilerLba > shellEnd || !installedBytes || installedBytes > shellCount * sectorBytes ||
+      resident.length !== built.shellBytes || (!server && installedBytes !== resident.length)) {
     throw new Error('Rebuilt resident shell size differs from the CF layout');
   }
-  if (shellLba + 1 + shellCount > shellEnd) throw new Error('Invalid resident shell extent');
   const shellData = paddedPayload(resident, shellCount, built.shellChecksum, 'shell.bin');
   shell.writeUInt16LE(built.shellBytes, 16);
   shell.writeUInt16LE(built.shellChecksum, 18);
@@ -145,7 +147,6 @@ export function packRebuild(fd, size, volume, output, readArtifact, server = fal
     { name: 'Shell header', start: shellLba * sectorBytes, bytes: shell },
     { name: 'Resident shell', start: (shellLba + 1) * sectorBytes, bytes: shellData },
   ];
-  const overlayLocations = shellLayoutOffset + shellLayoutMagic.length;
   let lowLimit = bootLimit;
   if (built.vt) {
     lowLimit = vtSwapLba + (terminalCount - 1) * diskSwap.readUInt16LE(vtSwapGeometryOffset + 4);

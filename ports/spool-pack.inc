@@ -282,26 +282,24 @@ pack_shell:
     cmp ax, [kernel_footer+LINK_RESIDENT_BYTES]
     jne pack_bad_link
     mov bx, ax
-    cmp byte [pack_net_mode], 0
-    jne .server
-    cmp ax, [shell_header+16]
-    jne pack_bad_link
-    call pack_sectors
-    jmp short .resident
-.server:
+    ; The compiler overlay immediately follows the reserved resident sectors.
+    mov cx, [shell_header+64+(pack_layout_magic_end-pack_layout_magic)]
+    cmp cx, CF_SHELL_END
+    ja pack_bad_link
+    sub cx, CF_SHELL_LBA+1
+    jbe pack_bad_link
     mov ax, [shell_header+16]
-    call pack_sectors
-    mov cx, ax
-    mov ax, bx
+    test ax, ax
+    jz pack_bad_link
+    cmp byte [pack_net_mode], 0
+    jne .size
+    cmp ax, bx
+    jne pack_bad_link
+.size:
     call pack_sectors
     cmp ax, cx
-    jne pack_bad_link
-.resident:
-    mov [shell_header+16], bx
-    mov cx, ax
-    add ax, CF_SHELL_LBA+1
-    cmp ax, CF_SHELL_END
     ja pack_bad_link
+    mov [shell_header+16], bx
     mov ax, CF_SHELL_LBA+1
     call pack_record
     call pack_checksum

@@ -11,6 +11,14 @@ section .text align=1
 rootfs_data
 shell_payload_end:
 %ifdef CF_COMMAND_OVERLAYS
+%ifndef NO_NIC
+    ; Keep room for native edits without changing the overlay addresses.
+    %assign resident_reserve 37*512
+    %if shell_payload_end-$$ < resident_reserve
+        times resident_reserve-(shell_payload_end-$$) db 0
+    %endif
+%endif
+shell_resident_end:
 section .compiler follows=.text vfollows=.text align=512 valign=512
 shell_cc_overlay:
 %define cmd_cc overlay_cc
@@ -113,7 +121,7 @@ section .assets follows=.files align=1
 %if files_bytes > overlay_bytes
     %assign overlay_bytes files_bytes
 %endif
-shell_overlay_base equ (shell_payload_end-user_image+511)&-512
+shell_overlay_base equ (shell_resident_end-user_image+511)&-512
 shell_overlay_end equ CF_CC_LIBRARY_ADDR-1024
 %if shell_overlay_base+((overlay_bytes+511)&-512) > shell_overlay_end
     %error CF command overlays exceed their workspace

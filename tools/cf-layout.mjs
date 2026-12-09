@@ -158,13 +158,14 @@ export function shellBinary(image) {
   }
   if (cursor + 1 !== footer || image[cursor] !== 0) throw new Error('Invalid shell export table length');
 
-  const sectors = Math.ceil(bytes / sectorBytes);
+  const overlayBase = values.get('shell_overlay_base');
+  const sectors = overlayBase === undefined ? Math.ceil(bytes / sectorBytes) : overlayBase / sectorBytes;
   let end = sectors * sectorBytes;
   let diskEnd = shellLba + 1 + sectors;
   const overlays = [];
-  if (values.has('shell_overlay_base')) {
-    const window = values.get('shell_overlay_end') - values.get('shell_overlay_base');
-    if (!Number.isInteger(window) || window <= 0 || values.get('shell_overlay_base') !== end) {
+  if (overlayBase !== undefined) {
+    const window = values.get('shell_overlay_end') - overlayBase;
+    if (!Number.isInteger(sectors) || overlayBase < bytes || !Number.isInteger(window) || window <= 0) {
       throw new Error('Invalid shell overlay window');
     }
     const labels = ['shell_cc_overlay', 'shell_editor_overlay'];

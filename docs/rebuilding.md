@@ -187,9 +187,10 @@ make -f /usr/src/sys/kern/Makefile.net-shell native-linked-kernel
 
 Run the rebuild from a writable directory to pick up edited includes.
 The full build regenerates resident addresses used by the overlays and
-kernel. The resident shell must still fit its allocated sector count,
-and each overlay must fit its recorded sectors. Keep the shell workspaces
-and worker ABI in their installed locations.
+kernel. The server image reserves 37 sectors for the resident shell, so
+an edit can grow into that space without moving the overlays. Each overlay
+must fit its recorded sectors. Keep the shell workspaces and worker ABI
+in their installed locations.
 After the first build, pass an overlay name, such as `-n language`, to
 rebuild it and relink the shell. Run a full build after editing resident
 code that changes exported addresses or the resident size, or after a

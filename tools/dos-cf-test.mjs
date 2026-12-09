@@ -620,7 +620,7 @@ async function checkNativeServerShell() {
     assert.match(await command('echo $?', prompt), /\r\n0\r\n/, local);
     console.log('Native language overlay rebuilt and relinked.');
     if (relocateResident) {
-      await command("sed 's/login, retry/login, retry now/' /usr/src/sys/kern/user.inc > user.inc", prompt);
+      await command("sed 's/login, retry/login, retry now from a fresh shell prompt/' /usr/src/sys/kern/user.inc > user.inc", prompt);
       const stale = await command('sh /usr/src/sys/kern/rebuild-shell.sh -n language', prompt, true, 480000);
       assert.match(stale, /resident addresses changed, rebuild all server overlays/);
       await command('echo $?', '\r\n1\r\n');
@@ -655,7 +655,7 @@ async function checkNativeServerShell() {
     return dest;
   }
   const stock = readFileSync('build/shell-cf-split.bin');
-  const { bytes, overlays, values } = shellBinary(stock);
+  const { bytes, sectors, overlays, values } = shellBinary(stock);
   assert.ok(readFileSync(extract('net-obj/shell.stock')).equals(stock.subarray(0, bytes)));
   for (const [index, { label, padded }] of overlays.entries()) {
     const suffix = relocateResident || label === 'shell_language_overlay' ? '.stock' : '.ovl';
@@ -665,8 +665,8 @@ async function checkNativeServerShell() {
   }
   if (relocateResident) {
     const moved = readFileSync(extract('net-obj/shell.bin'));
-    assert.ok(moved.length > bytes);
-    assert.equal(Math.ceil(moved.length / sectorBytes), Math.ceil(bytes / sectorBytes));
+    assert.ok(moved.length > Math.ceil(bytes / sectorBytes) * sectorBytes);
+    assert.ok(moved.length <= sectors * sectorBytes);
     assert.ok(moved.includes('home changed in another login, retry now'));
     assert.ok(!readFileSync(extract('net-obj/pager.ovl')).equals(readFileSync(extract('net-obj/pager.stock', 'old-pager'))));
   }
