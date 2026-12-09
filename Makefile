@@ -198,10 +198,10 @@ test-cf: build/boot-cf.img build/286ATCF.COM $(if $(filter 1,$(CF_SPLIT_SHELL)),
 test-cf-boot test-cf-dirs: build/286ATCF$(CF_SUFFIX).COM build/cf-mbr.bin
 	$(NODE) tools/cf-boot-test.mjs $(QEMU) $(CF_TEST_LAYOUT) \
 	    build/286ATCF$(CF_SUFFIX).COM build/kernel-at-cf$(CF_LISTING_SUFFIX).lst \
-	    $(if $(filter 1,$(CF_SPLIT_SHELL)),build/shell-at-cf-split.bin)
+	    $(if $(filter 1,$(CF_SPLIT_SHELL)),build/shell-at-cf-split.bin build/shell-cf-split.bin)
 
 ifeq ($(CF_SPLIT_SHELL),1)
-test-cf-boot test-cf-dirs: build/shell-at-cf-split.bin build/boot-at-test.img
+test-cf-boot test-cf-dirs: build/shell-at-cf-split.bin build/shell-cf-split.bin build/boot-at-test.img
 endif
 
 .PHONY: test-native-boot-286

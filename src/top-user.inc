@@ -31,7 +31,7 @@ cmd_top:
     jne .value
     cmp ax, 655
     ja .usage
-    imul ax, ax, 100
+    imul ax, ax, byte 100
 .value:
     mov [bx], ax
     jmp .options

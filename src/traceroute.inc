@@ -127,7 +127,7 @@ overlay_traceroute:
 .elapsed:
     call print_space
     pop ax
-    imul ax, ax, 10
+    imul ax, ax, byte 10
     call print_number
     say trace_ms
     cmp byte [U(trace_reply)], 2

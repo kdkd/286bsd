@@ -15,7 +15,7 @@ import { checkDoWhile, checkForLoops, checkLocalArrays, checkNameMutation, check
   checkPrefixBumps, checkPrototypes, checkTernary, checkVoidHelpers } from './native-test.mjs';
 
 const [qemu = 'qemu-system-i386', layout, kernel = 'build/286ATCF.COM',
-  listing = 'build/kernel-at-cf.lst', shell] = process.argv.slice(2);
+  listing = 'build/kernel-at-cf.lst', shell, serverShell] = process.argv.slice(2);
 const wide = layout === 'wide';
 const directories = layout === 'directories' || wide;
 const scratch = mkdtempSync(join(tmpdir(), '286bsd-cf-boot-'));
@@ -5344,6 +5344,7 @@ async function checkNativeShell(serial) {
     ['native-files', 'files.ovl', 'shell_files_overlay'],
     ['native-editor', 'editor.ovl', 'shell_editor_overlay'],
     ['native-filters', 'filters.ovl', 'shell_filter_overlay', 'Makefile.sh'],
+    ['native-admin', 'admin.ovl', 'shell_admin_overlay', 'Makefile.sh'],
   ].map(([target, file, name, makefile = 'Makefile.at']) => {
     const overlay = info.overlays.find(({ label }) => label === name);
     assert.ok(overlay, name);
@@ -5358,6 +5359,10 @@ async function checkNativeShell(serial) {
       for (const { target, file, makefile } of targets) {
         if (!target) continue;
         await command(`make -f /usr/src/sys/kern/${makefile} ${target}`, 'as: wrote /spool/' + file);
+        await command('echo $?', '\r\n0\r\n');
+      }
+      if (serverShell) {
+        await command('make -f /usr/src/sys/kern/Makefile.sh native-admin-net', 'as: wrote /spool/admin-net.ovl');
         await command('echo $?', '\r\n0\r\n');
       }
       await command('/spool/symdefs /spool/shell.bin', 'symdefs: cannot read symbol table');
@@ -5382,6 +5387,15 @@ async function checkNativeShell(serial) {
     }
     checkLinkMap('cc-link.inc', 'compiler_');
     checkLinkMap('cc-library-link.inc', 'cc-library_');
+
+    if (serverShell) {
+      const server = shellBinary(readFileSync(serverShell));
+      const admin = server.overlays.find(({ label }) => label === 'shell_admin_overlay');
+      assert.ok(admin);
+      const result = join(scratch, 'admin-net.ovl');
+      execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'admin-net.ovl', result]);
+      assert.deepEqual(readFileSync(result), admin.padded.subarray(0, server.values.get('shell_admin_overlay_size')));
+    }
 
     const image = readFileSync(disk);
     for (const { file, lba, bytes } of targets) {
@@ -5417,11 +5431,13 @@ async function checkNativeShell(serial) {
       await expect(prompt);
       await command('tail -n 1 /spool/expanded-copy', '\r\nnative editor\r\n');
       await command('strings -n 4 -- /spool/expanded-copy', '\r\nnative editor\r\n');
+      const hash = createHash('md5').update('a\tb\n').digest('hex');
+      await command('md5 -q /spool/native-cc-input', `\r\n${hash}\r\n`);
     });
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: guest-linked cc and the other rebuilt shell overlays match NASM and run builds, filters, file commands, and ed after reboot.');
+  console.log('Passed: guest-linked cc and the other rebuilt shell overlays match NASM and run builds, filters, file commands, ed, and md5 after reboot.');
 }
 
 async function checkAssemblerRuntime(serial) {
@@ -7049,7 +7065,7 @@ async function checkHistory(serial) {
 try {
   const diskLayout = wide ? '--cf-wide' : directories ? '--cf-dirs' : '--cf';
   execFileSync(process.execPath, ['tools/mkbuilddisk.mjs', diskLayout, partition,
-    kernel, listing, ...(shell ? [shell] : [])], { stdio: 'inherit' });
+    kernel, listing, ...[shell, serverShell].filter(Boolean)], { stdio: 'inherit' });
   const fromHost = join(scratch, 'host.bin');
   const toHost = join(scratch, 'guest.bin');
   const editorInput = join(scratch, 'editor-in.txt');

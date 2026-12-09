@@ -30,45 +30,7 @@ shell_filter_overlay_end:
 
 section .admin follows=.filters vfollows=.text align=512 valign=512
 shell_admin_overlay:
-%define cmd_date overlay_date
-%define cmd_cksum overlay_cksum
-%define cmd_uname overlay_uname
-%define cmd_sysctl overlay_sysctl
-%define cmd_logger overlay_logger
-%define cmd_wall overlay_wall
-%define cmd_find overlay_find
-%define cmd_stty overlay_stty
-%define cmd_swapctl overlay_swapctl
-%define cmd_hostname overlay_hostname
-%include "date.inc"
-%include "cksum.inc"
-%include "md5.inc"
-%include "uname.inc"
-%include "sysctl-user.inc"
-%include "log-user.inc"
-%include "find.inc"
-%include "stty.inc"
-swapctl_user_code
-%define cmd_top overlay_top
-%include "top-user.inc"
-%undef cmd_top
-uname_data
-%undef cmd_date
-%undef cmd_cksum
-%undef cmd_uname
-%undef cmd_sysctl
-%undef cmd_logger
-%undef cmd_wall
-%undef cmd_find
-%undef cmd_stty
-%undef cmd_swapctl
-%undef cmd_hostname
-net_client_overlay
-%ifdef CF_NATIVE_SOCKETS
-%include "traceroute.inc"
-%include "netstat-user.inc"
-%include "inetd-user.inc"
-%endif
+%include "admin-overlay.inc"
 shell_admin_overlay_end:
 
 section .assembler follows=.admin vfollows=.text align=512 valign=512
@@ -398,6 +360,17 @@ shell_exports:
     %include "filters-imports.inc"
     %unmacro shell_import 2
     %endif
+    %ifdef NO_NIC
+    %define ADMIN_PREFIX "admin_"
+    %else
+    %define ADMIN_PREFIX "admin-net_"
+    %endif
+    %macro admin_import 2
+        db 4, ADMIN_PREFIX, %1, 0
+        dw %2
+    %endmacro
+    %include "admin-imports.inc"
+    %unmacro admin_import 2
     shell_value shell_extra_lba, CF_SHELL_LANGUAGE_LBA
     shell_value shell_vars, U(shell_vars)
     shell_value exec_path, U(exec_path)

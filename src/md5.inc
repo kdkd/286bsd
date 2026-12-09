@@ -166,10 +166,6 @@ md5_finish:
 
 ; RFC 1321 uses addition modulo 2^32 and 32-bit rotates. Work on each
 ; word as a high and low 16-bit pair so all operations run on the 286.
-%define MD5_A U(md5_work)
-%define MD5_B U(md5_work)+4
-%define MD5_C U(md5_work)+8
-%define MD5_D U(md5_work)+12
 md5_transform:
     pusha
     mov si, U(md5_state)
@@ -344,7 +340,11 @@ md5_rounds_end:
 %unmacro md5_step 3
 
 md5_state dd 0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476
-md5_work times 4 dd 0
+md5_work:
+MD5_A dd 0
+MD5_B dd 0
+MD5_C dd 0
+MD5_D dd 0
 md5_count times 4 dw 0
 md5_used dw 0
 md5_label dw 0

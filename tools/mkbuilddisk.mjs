@@ -244,6 +244,7 @@ if (companion) {
       throw new Error('Server source requires matching workstation and server shell templates');
     }
     shellIncludes.push(['shell-cf-split.inc', Buffer.from(shellSource(image, info))]);
+    shellIncludes.push(...shellImportFiles(info.imports, ['admin-net']));
   }
   let partitionSectors = sourceVolumeSectors;
   if (cfWide) partitionSectors = shell ? maxVolumeSectors : wideVolumeSectors;
@@ -333,8 +334,16 @@ function readShellTemplate(path) {
     template.writeUInt16LE(overlay.count, 20 + 2 * index);
   }
   const atSource = values.has('shell_as_storage_overlay_disk') ? Buffer.from(shellSource(image, info)) : null;
+  const overlayImports = shellImportFiles(imports, [
+    'make', 'as-storage', 'assembler', 'resident', 'compiler', 'cc-library', 'files', 'editor', 'filters',
+    'admin', 'admin-net',
+  ]);
+  return { template, overlays, atSource, overlayImports, sourceBootGap: values.get('source_boot_gap') === 1 };
+}
+
+function shellImportFiles(imports, overlays) {
   const overlayImports = [];
-  for (const overlay of ['make', 'as-storage', 'assembler', 'resident', 'compiler', 'cc-library', 'files', 'editor', 'filters']) {
+  for (const overlay of overlays) {
     const prefix = overlay + '_';
     const lines = [];
     for (const [label, value] of imports) {
@@ -350,7 +359,7 @@ function readShellTemplate(path) {
       overlayImports.push(['rootfs-resident.inc', rootSource]);
     }
   }
-  return { template, overlays, atSource, overlayImports, sourceBootGap: values.get('source_boot_gap') === 1 };
+  return overlayImports;
 }
 
 function writeSourceTree(fd, {

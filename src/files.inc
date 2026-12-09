@@ -9,22 +9,7 @@
     %define SYSTEM_FILE_LENGTH 6
 %endif
 
-%macro system_path 1
-%ifdef CF_COMMAND_OVERLAYS
-    mov ax, %1
-    call system_decode_path
-    mov %1, ax
-%endif
-%endmacro
-
-%macro system_kind 1
-%ifdef CF_COMMAND_OVERLAYS
-    mov dx, [%1]
-    call system_decode_kind
-%else
-    mov dx, [%1+2]
-%endif
-%endmacro
+%include "system-entry.inc"
 
 %macro system_size 1
 %ifdef CF_COMMAND_OVERLAYS
