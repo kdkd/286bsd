@@ -1,10 +1,10 @@
 cc_find_fd_call:
     mov bx, U(cc_fd_calls)
 %ifdef CF_COMMAND_OVERLAYS
-    call cc_find_packed_token
+    call cc_find_builtin
     jnc .done
     mov bx, U(cc_pointer_calls)
-    call cc_find_packed_token
+    call cc_find_builtin
     jnc .done
     mov ax, [si]
     cmp ax, 'is'
@@ -101,16 +101,6 @@ cc_fgetc_expression:
     jmp cc_call_native
 
 token_stdin db "stdin",0
-
-cc_inline_builtin cc_pipe_expression, cc_pipe_code, CC_ARGS_P
-cc_inline_builtin cc_getenv_expression, cc_getenv_code, CC_ARGS_P
-cc_inline_builtin cc_fork_expression, cc_fork_code, CC_ARGS_NONE
-cc_inline_builtin cc_waitpid_expression, cc_waitpid_code, CC_ARGS_NPN
-cc_inline_builtin cc_dup_expression, cc_dup_code, CC_ARGS_N
-cc_inline_builtin cc_dup2_expression, cc_dup2_code, CC_ARGS_NN
-cc_inline_builtin cc_checked_add, cc_checked_add_code, CC_ARGS_NNP
-cc_inline_builtin cc_checked_sub, cc_checked_sub_code, CC_ARGS_NNP
-cc_inline_builtin cc_checked_mul, cc_checked_mul_code, CC_ARGS_NNP
 
 cc_execl_expression:
     call cc_fd_begin_pointer
@@ -222,10 +212,6 @@ cc_execv_expression:
     jc cc_fd_error
     jmp cc_inline_call
 
-cc_inline_builtin cc_rename_expression, cc_rename_code, CC_ARGS_PP
-cc_inline_builtin cc_logwrite_expression, cc_logwrite_code, CC_ARGS_P
-cc_inline_builtin cc_rtcget_expression, cc_rtcget_code, CC_ARGS_P
-
 cc_rtcget_code:
     db .end-.first
 .first:
@@ -233,17 +219,12 @@ cc_rtcget_code:
     rtc_read_retry SYS_RTCGET
 .end:
 
-cc_inline_builtin cc_rtcset_expression, cc_rtcset_code, CC_ARGS_P
-
 cc_rtcset_code:
     db .end-.first
 .first:
     pop dx
     sys SYS_SETCLOCK
 .end:
-
-cc_inline_builtin cc_getdirentries_expression, cc_getdirentries_code, CC_ARGS_NPNP
-cc_inline_builtin cc_atinfo_expression, cc_atinfo_code, CC_ARGS_NPN
 
 cc_atinfo_code:
     db .end-.first
@@ -254,24 +235,9 @@ cc_atinfo_code:
     sys SYS_ATINFO
 .end:
 
-cc_inline_builtin cc_vga_expression, cc_vga_code, CC_ARGS_NPNNN
-cc_inline_builtin cc_strchr_expression, cc_strchr_code, CC_ARGS_PN
-cc_inline_builtin cc_strrchr_expression, cc_strrchr_code, CC_ARGS_PN
-cc_inline_builtin cc_strstr_expression, cc_strstr_code, CC_ARGS_PP
-cc_inline_builtin cc_strcpy_expression, cc_strcpy_code, CC_ARGS_PP
-cc_inline_builtin cc_strcat_expression, cc_strcat_code, CC_ARGS_PP
-cc_inline_builtin cc_memcpy_expression, cc_memcpy_code, CC_ARGS_PPN
-cc_inline_builtin cc_memmove_expression, cc_memmove_code, CC_ARGS_PPN
-cc_inline_builtin cc_strncpy_expression, cc_strncpy_code, CC_ARGS_PPN
-cc_inline_builtin cc_strncat_expression, cc_strncat_code, CC_ARGS_PPN
-cc_inline_builtin cc_memcmp_expression, cc_memcmp_code, CC_ARGS_PPN
-cc_inline_builtin cc_memset_expression, cc_memset_code, CC_ARGS_PNN
-cc_inline_builtin cc_memchr_expression, cc_memchr_code, CC_ARGS_PNN
-
-; A descriptor follows CALL. Keep the target under the signature so
-; both existing call emitters can finish the operation and pop it.
+; BX points to the builtin entry. Keep the target below the signature
+; so either call emitter can finish the operation and pop it.
 cc_fixed_arguments:
-    pop bx
     push word [bx]
     xor cx, cx
     mov cl, [bx+2]
@@ -665,20 +631,7 @@ cc_memcmp_code:
 %include "cc-socket.inc"
 %endif
 
-%ifdef CF_COMMAND_OVERLAYS
-cc_native_builtin cc_ioctl_expression, lib_ioctl, CC_ARGS_NNP
-cc_native_builtin cc_lseek_expression, lib_lseek, CC_ARGS_NNN
-cc_native_builtin cc_ftruncate_expression, lib_ftruncate, CC_ARGS_NN
-cc_native_builtin cc_strncmp_expression, lib_strncmp, CC_ARGS_PPN
-cc_native_builtin cc_unlink_expression, lib_unlink, CC_ARGS_P
-cc_native_builtin cc_rmdir_expression, lib_rmdir, CC_ARGS_P
-cc_native_builtin cc_chdir_expression, lib_chdir, CC_ARGS_P
-cc_native_builtin cc_mkdir_expression, lib_mkdir, CC_ARGS_PN
-cc_native_builtin cc_getcwd_expression, lib_getcwd, CC_ARGS_PN
-cc_native_builtin cc_stat_expression, lib_stat, CC_ARGS_PP
-cc_native_builtin cc_fstat_expression, lib_fstat, CC_ARGS_NP
-cc_native_builtin cc_gettimeofday_expression, lib_gettimeofday, CC_ARGS_PN
-%else
+%ifndef CF_COMMAND_OVERLAYS
 cc_ioctl_expression:
     mov ax, WX(lib_ioctl)
     push ax
@@ -884,7 +837,7 @@ cc_pointer_term:
     jnc .number
     mov si, bx
     mov bx, U(cc_pointer_calls)
-    call cc_find_packed_token
+    call cc_find_builtin
     jnc .library_function
 %endif
     mov bx, U(token_address)
@@ -1050,82 +1003,82 @@ token_address db "&",0
 %ifdef CF_COMMAND_OVERLAYS
 %endif
 cc_fd_calls:
-    cc_table_entry "open", U(cc_open_expression)
-    cc_table_entry "read", U(cc_read_expression)
-    cc_table_entry "write", U(cc_write_expression)
-    cc_table_entry "close", U(cc_close_expression)
-    cc_table_entry "isatty", U(cc_isatty_expression)
-    cc_table_entry "ioctl", U(cc_ioctl_expression)
-    cc_table_entry "lseek", U(cc_lseek_expression)
-    cc_table_entry "ftruncate", U(cc_ftruncate_expression)
+    cc_builtin_special "open", U(cc_open_expression)
+    cc_builtin_special "read", U(cc_read_expression)
+    cc_builtin_special "write", U(cc_write_expression)
+    cc_builtin_special "close", U(cc_close_expression)
+    cc_builtin_special "isatty", U(cc_isatty_expression)
+    cc_builtin_native "ioctl", lib_ioctl, CC_ARGS_NNP, cc_ioctl_expression
+    cc_builtin_native "lseek", lib_lseek, CC_ARGS_NNN, cc_lseek_expression
+    cc_builtin_native "ftruncate", lib_ftruncate, CC_ARGS_NN, cc_ftruncate_expression
 %ifdef CF_EXTENDED_IO
-    cc_table_entry "chdir", U(cc_chdir_expression)
-    cc_table_entry "getcwd", U(cc_getcwd_expression)
-    cc_table_entry "stat", U(cc_stat_expression)
-    cc_table_entry "fstat", U(cc_fstat_expression)
-    cc_table_entry "unlink", U(cc_unlink_expression)
-    cc_table_entry "mkdir", U(cc_mkdir_expression)
-    cc_table_entry "rmdir", U(cc_rmdir_expression)
-    cc_table_entry "strncmp", U(cc_strncmp_expression)
+    cc_builtin_native "chdir", lib_chdir, CC_ARGS_P, cc_chdir_expression
+    cc_builtin_native "getcwd", lib_getcwd, CC_ARGS_PN, cc_getcwd_expression
+    cc_builtin_native "stat", lib_stat, CC_ARGS_PP, cc_stat_expression
+    cc_builtin_native "fstat", lib_fstat, CC_ARGS_NP, cc_fstat_expression
+    cc_builtin_native "unlink", lib_unlink, CC_ARGS_P, cc_unlink_expression
+    cc_builtin_native "mkdir", lib_mkdir, CC_ARGS_PN, cc_mkdir_expression
+    cc_builtin_native "rmdir", lib_rmdir, CC_ARGS_P, cc_rmdir_expression
+    cc_builtin_native "strncmp", lib_strncmp, CC_ARGS_PPN, cc_strncmp_expression
 %endif
 %ifdef CF_COMMAND_OVERLAYS
-    cc_table_entry "atoi", U(cc_factor.atoi)
-    cc_table_entry "strlen", U(cc_factor.strlen)
-    cc_table_entry "strcmp", U(cc_strcmp)
-    cc_table_entry "puts", U(cc_puts)
-    cc_table_entry "fputs", U(cc_fputs_expression)
-    cc_table_entry "putchar", U(cc_putchar_expression)
-    cc_table_entry "sleep", U(cc_sleep_expression)
-    cc_table_entry "fgetc", U(cc_fgetc_expression)
-    cc_table_entry "getc", U(cc_fgetc_expression)
-    cc_table_entry "logwrite", U(cc_logwrite_expression)
-    cc_table_entry "rename", U(cc_rename_expression)
-    cc_table_entry "execl", U(cc_execl_expression)
-    cc_table_entry "execv", U(cc_execv_expression)
-    cc_table_entry "execvp", U(cc_execvp_expression)
-    cc_table_entry "__builtin_add_overflow", U(cc_checked_add)
-    cc_table_entry "__builtin_sub_overflow", U(cc_checked_sub)
-    cc_table_entry "__builtin_mul_overflow", U(cc_checked_mul)
-    cc_table_entry "dup", U(cc_dup_expression)
-    cc_table_entry "dup2", U(cc_dup2_expression)
-    cc_table_entry "fork", U(cc_fork_expression)
-    cc_table_entry "waitpid", U(cc_waitpid_expression)
-    cc_table_entry "pipe", U(cc_pipe_expression)
-    cc_table_entry "gettimeofday", U(cc_gettimeofday_expression)
-    cc_table_entry "rtcget", U(cc_rtcget_expression)
-    cc_table_entry "rtcset", U(cc_rtcset_expression)
-    cc_table_entry "atinfo", U(cc_atinfo_expression)
-    cc_table_entry "getdirentries", U(cc_getdirentries_expression)
-    cc_table_entry "vga", U(cc_vga_expression)
-    cc_table_entry "memcmp", U(cc_memcmp_expression)
+    cc_builtin_special "atoi", U(cc_factor.atoi)
+    cc_builtin_special "strlen", U(cc_factor.strlen)
+    cc_builtin_special "strcmp", U(cc_strcmp)
+    cc_builtin_special "puts", U(cc_puts)
+    cc_builtin_special "fputs", U(cc_fputs_expression)
+    cc_builtin_special "putchar", U(cc_putchar_expression)
+    cc_builtin_special "sleep", U(cc_sleep_expression)
+    cc_builtin_special "fgetc", U(cc_fgetc_expression)
+    cc_builtin_special "getc", U(cc_fgetc_expression)
+    cc_builtin_inline "logwrite", cc_logwrite_code, CC_ARGS_P
+    cc_builtin_inline "rename", cc_rename_code, CC_ARGS_PP
+    cc_builtin_special "execl", U(cc_execl_expression)
+    cc_builtin_special "execv", U(cc_execv_expression)
+    cc_builtin_special "execvp", U(cc_execvp_expression)
+    cc_builtin_inline "__builtin_add_overflow", cc_checked_add_code, CC_ARGS_NNP
+    cc_builtin_inline "__builtin_sub_overflow", cc_checked_sub_code, CC_ARGS_NNP
+    cc_builtin_inline "__builtin_mul_overflow", cc_checked_mul_code, CC_ARGS_NNP
+    cc_builtin_inline "dup", cc_dup_code, CC_ARGS_N
+    cc_builtin_inline "dup2", cc_dup2_code, CC_ARGS_NN
+    cc_builtin_inline "fork", cc_fork_code, CC_ARGS_NONE
+    cc_builtin_inline "waitpid", cc_waitpid_code, CC_ARGS_NPN
+    cc_builtin_inline "pipe", cc_pipe_code, CC_ARGS_P
+    cc_builtin_native "gettimeofday", lib_gettimeofday, CC_ARGS_PN, cc_gettimeofday_expression
+    cc_builtin_inline "rtcget", cc_rtcget_code, CC_ARGS_P
+    cc_builtin_inline "rtcset", cc_rtcset_code, CC_ARGS_P
+    cc_builtin_inline "atinfo", cc_atinfo_code, CC_ARGS_NPN
+    cc_builtin_inline "getdirentries", cc_getdirentries_code, CC_ARGS_NPNP
+    cc_builtin_inline "vga", cc_vga_code, CC_ARGS_NPNNN
+    cc_builtin_inline "memcmp", cc_memcmp_code, CC_ARGS_PPN
 %endif
 %ifdef CF_NATIVE_SOCKETS
-    cc_table_entry "resolve", U(cc_resolve_expression)
-    cc_table_entry "socket", U(cc_socket_expression)
-    cc_table_entry "bind", U(cc_bind_expression)
-    cc_table_entry "sendto", U(cc_sendto_expression)
-    cc_table_entry "recvfrom", U(cc_recvfrom_expression)
-    cc_table_entry "connect", U(cc_connect_expression)
-    cc_table_entry "poll", U(cc_poll_expression)
-    cc_table_entry "shutdown", U(cc_shutdown_expression)
-    cc_table_entry "listen", U(cc_listen_expression)
-    cc_table_entry "accept", U(cc_accept_expression)
+    cc_builtin_inline "resolve", cc_resolve_code, CC_ARGS_PP
+    cc_builtin_inline "socket", cc_socket_code, CC_ARGS_NNN
+    cc_builtin_inline "bind", cc_bind_code, CC_ARGS_NPN
+    cc_builtin_inline "sendto", cc_sendto_code, CC_ARGS_NPNNPN
+    cc_builtin_inline "recvfrom", cc_recvfrom_code, CC_ARGS_NPNNPP
+    cc_builtin_inline "connect", cc_connect_code, CC_ARGS_NPN
+    cc_builtin_inline "poll", cc_poll_code, CC_ARGS_PNN
+    cc_builtin_inline "shutdown", cc_shutdown_code, CC_ARGS_NN
+    cc_builtin_inline "listen", cc_listen_code, CC_ARGS_NN
+    cc_builtin_inline "accept", cc_accept_code, CC_ARGS_NPP
 %endif
     db 0
 
 %ifdef CF_COMMAND_OVERLAYS
 cc_pointer_calls:
-    cc_table_entry "getenv", U(cc_getenv_expression)
-    cc_table_entry "strchr", U(cc_strchr_expression)
-    cc_table_entry "strrchr", U(cc_strrchr_expression)
-    cc_table_entry "strstr", U(cc_strstr_expression)
-    cc_table_entry "strcpy", U(cc_strcpy_expression)
-    cc_table_entry "strcat", U(cc_strcat_expression)
-    cc_table_entry "strncpy", U(cc_strncpy_expression)
-    cc_table_entry "strncat", U(cc_strncat_expression)
-    cc_table_entry "memchr", U(cc_memchr_expression)
-    cc_table_entry "memcpy", U(cc_memcpy_expression)
-    cc_table_entry "memmove", U(cc_memmove_expression)
-    cc_table_entry "memset", U(cc_memset_expression)
+    cc_builtin_inline "getenv", cc_getenv_code, CC_ARGS_P
+    cc_builtin_inline "strchr", cc_strchr_code, CC_ARGS_PN
+    cc_builtin_inline "strrchr", cc_strrchr_code, CC_ARGS_PN
+    cc_builtin_inline "strstr", cc_strstr_code, CC_ARGS_PP
+    cc_builtin_inline "strcpy", cc_strcpy_code, CC_ARGS_PP
+    cc_builtin_inline "strcat", cc_strcat_code, CC_ARGS_PP
+    cc_builtin_inline "strncpy", cc_strncpy_code, CC_ARGS_PPN
+    cc_builtin_inline "strncat", cc_strncat_code, CC_ARGS_PPN
+    cc_builtin_inline "memchr", cc_memchr_code, CC_ARGS_PNN
+    cc_builtin_inline "memcpy", cc_memcpy_code, CC_ARGS_PPN
+    cc_builtin_inline "memmove", cc_memmove_code, CC_ARGS_PPN
+    cc_builtin_inline "memset", cc_memset_code, CC_ARGS_PNN
     db 0
 %endif

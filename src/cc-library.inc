@@ -1,22 +1,20 @@
 cc_find_library_call:
     mov bx, U(cc_library_calls)
-    jmp cc_find_packed_token
+    jmp cc_find_builtin
 
 cc_library_calls:
-    cc_table_entry "getopt", U(cc_getopt_compile)
-    cc_table_entry "isalnum", U(cc_isalnum)
-    cc_table_entry "isalpha", U(cc_isalpha)
-    cc_table_entry "isdigit", U(cc_isdigit)
-    cc_table_entry "islower", U(cc_islower)
-    cc_table_entry "isspace", U(cc_isspace)
-    cc_table_entry "isupper", U(cc_isupper)
-    cc_table_entry "isxdigit", U(cc_isxdigit)
-    cc_table_entry "lseek32", U(cc_lseek32_expression)
-    cc_table_entry "tolower", U(cc_tolower)
-    cc_table_entry "toupper", U(cc_toupper)
+    cc_builtin_special "getopt", U(cc_getopt_compile)
+    cc_builtin_special "isalnum", U(cc_isalnum)
+    cc_builtin_special "isalpha", U(cc_isalpha)
+    cc_builtin_special "isdigit", U(cc_isdigit)
+    cc_builtin_special "islower", U(cc_islower)
+    cc_builtin_special "isspace", U(cc_isspace)
+    cc_builtin_special "isupper", U(cc_isupper)
+    cc_builtin_special "isxdigit", U(cc_isxdigit)
+    cc_builtin_inline "lseek32", cc_lseek32_code, CC_ARGS_NPN
+    cc_builtin_special "tolower", U(cc_tolower)
+    cc_builtin_special "toupper", U(cc_toupper)
     db 0
-
-cc_inline_builtin cc_lseek32_expression, cc_lseek32_code, CC_ARGS_NPN
 
 cc_lseek32_code:
     db .end-.first

@@ -1203,6 +1203,29 @@ cc_number:
 
 ; Packed tables store each token alongside its word value.
 cc_find_packed_token:
+%ifdef CF_COMMAND_OVERLAYS
+    push dx
+    mov dx, 2
+    call cc_find_token_stride
+    pop dx
+    ret
+
+; BX points to the matched entry if a fixed-signature parser needs it.
+cc_find_builtin:
+    push dx
+    mov dx, 3
+    call cc_find_token_stride
+    pop dx
+    jc .done
+    cmp byte [bx+2], 0
+    je .direct
+    mov ax, U(cc_fixed_arguments)
+.direct:
+    clc
+.done:
+    ret
+cc_find_token_stride:
+%endif
 .next:
     cmp byte [bx], 0
     je .missing
@@ -1215,7 +1238,11 @@ cc_find_packed_token:
     jnz .skip
     popf
     jnc .found
+%ifdef CF_COMMAND_OVERLAYS
+    add bx, dx
+%else
     add bx, 2
+%endif
     jmp .next
 .missing:
     stc

@@ -5,7 +5,7 @@ cc_library_import "cc_emit_template", cc_emit_template
 cc_library_import "cc_expression", cc_expression
 cc_library_import "cc_fd_begin_number", cc_fd_begin_number
 cc_library_import "cc_fd_error", cc_fd_error
-cc_library_import "cc_fixed_arguments", cc_fixed_arguments
+cc_library_import "cc_find_builtin", cc_find_builtin
 cc_library_import "cc_fd_next_pointer", cc_fd_next_pointer
 cc_library_import "cc_find_packed_token", cc_find_packed_token
 cc_library_import "cc_getopt_entry", cc_getopt_entry

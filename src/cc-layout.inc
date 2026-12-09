@@ -25,20 +25,28 @@
 %define CC_ARGS_NPNNPN 0x52
 %define CC_ARGS_NPNNPP 0x72
 
-%macro cc_inline_builtin 3
-%1:
-    call cc_fixed_arguments
-    dw U(%2)
+%macro cc_builtin_inline 3
+    cc_table_entry %1, U(%2)
     db %3 | 0x80
 %endmacro
 
-%macro cc_native_builtin 3
-%1:
-    call cc_fixed_arguments
-    dw WX(%2)
-    db %3
-%endmacro
 %endif
+
+%macro cc_builtin_native 4
+%ifdef CF_COMMAND_OVERLAYS
+    cc_table_entry %1, WX(%2)
+    db %3
+%else
+    cc_table_entry %1, U(%4)
+%endif
+%endmacro
+
+%macro cc_builtin_special 2
+    cc_table_entry %1, %2
+%ifdef CF_COMMAND_OVERLAYS
+    db 0
+%endif
+%endmacro
 
 %define OPT_INDEX 0
 %define OPT_ERROR 2

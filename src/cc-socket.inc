@@ -1,13 +1,3 @@
-cc_inline_builtin cc_socket_expression, cc_socket_code, CC_ARGS_NNN
-cc_inline_builtin cc_resolve_expression, cc_resolve_code, CC_ARGS_PP
-cc_inline_builtin cc_bind_expression, cc_bind_code, CC_ARGS_NPN
-cc_inline_builtin cc_connect_expression, cc_connect_code, CC_ARGS_NPN
-cc_inline_builtin cc_poll_expression, cc_poll_code, CC_ARGS_PNN
-cc_inline_builtin cc_shutdown_expression, cc_shutdown_code, CC_ARGS_NN
-cc_inline_builtin cc_listen_expression, cc_listen_code, CC_ARGS_NN
-cc_inline_builtin cc_accept_expression, cc_accept_code, CC_ARGS_NPP
-cc_inline_builtin cc_sendto_expression, cc_sendto_code, CC_ARGS_NPNNPN
-cc_inline_builtin cc_recvfrom_expression, cc_recvfrom_code, CC_ARGS_NPNNPP
 cc_resolve_code:
     db .end-.first
 .first:
