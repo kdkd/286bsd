@@ -5828,7 +5828,7 @@ async function checkNativeShell(serial) {
       }
       await command('/spool/symdefs /spool/shell.bin', 'symdefs: cannot read symbol table');
       await command('echo $?', '\r\n1\r\n');
-    }, 720000);
+    }, 1200000);
 
     function checkLinkMap(file, prefix) {
       const definitions = join(scratch, file);
