@@ -26,7 +26,6 @@ shell_import "language_capture_output", capture_output
 shell_import "language_cc_source", cc_source
 shell_import "language_cmd_bg", cmd_bg
 shell_import "language_cmd_stop", cmd_stop
-shell_import "language_command_full_name", command_full_name
 shell_import "language_command_list_raw", command_list_raw
 shell_import "language_command_short_name", command_short_name
 shell_import "language_commands", commands
@@ -43,13 +42,8 @@ shell_import "language_empty_string", empty_string
 shell_import "language_eval_active", eval_active
 shell_import "language_eval_buffer", eval_buffer
 shell_import "language_eval_run", eval_run
-shell_import "language_exec_lookup", exec_lookup
-shell_import "language_exec_lookup_args", exec_lookup_args
-shell_import "language_exec_lookup_image", exec_lookup_image
-shell_import "language_exec_lookup_path", exec_lookup_path
 shell_import "language_exec_path", exec_path
 shell_import "language_exec_path_set", exec_path_set
-shell_import "language_execute_line.prepared", execute_line.prepared
 shell_import "language_file_append", file_append
 shell_import "language_file_error", file_error
 shell_import "language_file_source", file_source
@@ -70,8 +64,6 @@ shell_import "language_make_query_end", make_query_end
 shell_import "language_make_rule_text", make_rule_text
 shell_import "language_man_path", man_path
 shell_import "language_mark_file_changed", mark_file_changed
-shell_import "language_native_cf_record", native_cf_record
-shell_import "language_native_open_file", native_open_file
 shell_import "language_newline", newline
 shell_import "language_not_directory", not_directory
 shell_import "language_ok", ok

@@ -2,7 +2,6 @@ resident_symbol "overlay_append", overlay_append
 resident_symbol "overlay_basename", overlay_basename
 resident_symbol "overlay_cd", overlay_cd
 resident_symbol "overlay_cd_path", overlay_cd_path
-resident_symbol "overlay_command_builtin", overlay_command_builtin
 resident_symbol "overlay_complete", overlay_complete
 resident_symbol "overlay_dirname", overlay_dirname
 resident_symbol "overlay_echo_words", overlay_echo_words
@@ -30,5 +29,4 @@ resident_symbol "overlay_shift", overlay_shift
 resident_symbol "overlay_srcmount", overlay_srcmount
 resident_symbol "overlay_store_substitution", overlay_store_substitution
 resident_symbol "overlay_unset", overlay_unset
-resident_symbol "overlay_which", overlay_which
 resident_symbol "overlay_write", overlay_write

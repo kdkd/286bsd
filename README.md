@@ -73,8 +73,7 @@ The disk-loaded shell supports `if`, `case`, `for`, `while`, and `until`
 in disk scripts. Use a standalone assignment such as `ARCH=$(uname -m)`
 or `` ARCH=`uname -m` `` to capture a simple command's output. See `man sh`
 for the syntax and limits.
-Use `command NAME [ARG ...]` to run a tool, or `command -v NAME` and
-`command -V NAME` to locate or describe it.
+Use `command -v` or `-V` to find tools. `command -p` uses the system path.
 Use `mkdir -p DIR ...` to create missing parent directories on CF or in RAM.
 On disk-loaded shells, quote paths with spaces when using `cd`, `mkdir`,
 `cp`, or `mv`.

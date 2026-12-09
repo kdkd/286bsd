@@ -1,4 +1,5 @@
 resident_symbol "overlay_ar", overlay_ar
+resident_symbol "overlay_command_builtin", overlay_command_builtin
 resident_symbol "overlay_cp", overlay_cp
 resident_symbol "overlay_dump_bytes", overlay_dump_bytes
 resident_symbol "overlay_file", overlay_file
@@ -13,3 +14,4 @@ resident_symbol "overlay_size", overlay_size
 resident_symbol "overlay_tee", overlay_tee
 resident_symbol "overlay_touch", overlay_touch
 resident_symbol "overlay_wc", overlay_wc
+resident_symbol "overlay_which", overlay_which

@@ -1996,6 +1996,16 @@ async function checkShellSearchPath(command) {
   const missing = await command('command -v absent /bin/echo', '\r\n/bin/echo\r\n');
   assert.doesNotMatch(missing, /\r\n(?:absent|Command not found)\r\n/);
   await command('echo $?', '\r\n1\r\n');
+  await command('command -pv -- cc /bin/echo', '\r\n/usr/bin/cc\r\n/bin/echo\r\n');
+  await command('command -Vp jobs', '\r\njobs: shell built-in\r\n');
+  const standardMiss = await command('command -v -p probe', prompt);
+  assert.doesNotMatch(standardMiss, /tools dir|Command not found/);
+  await command('echo $?', '\r\n1\r\n');
+  await command('command -p probe', 'sh: command not found');
+  await command('echo $?', '\r\n127\r\n');
+  await command('command -p "tools dir/probe"', prompt);
+  await command('echo $?', '\r\n57\r\n');
+  await command('command -p "echo" standard tool | cat', '\r\nstandard tool\r\n');
   await command('which /spool/path-lab/probe.c probe', '\r\nCommand not found\r\ntools dir/probe\r\n');
   await command('echo $?', '\r\n1\r\n');
   await command('probe', prompt);
@@ -2022,6 +2032,39 @@ async function checkShellSearchPath(command) {
   await command('cd /root', prompt);
   await command('rmdir /spool/path-lab', prompt);
   console.log('Passed: which and command query explicit and searched programs, handle several operands, and preserve lookup status.');
+}
+
+async function checkConfigureProbe(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'configure');
+  writeFileSync(source, [
+    '#!/bin/sh',
+    'PATH=/missing',
+    'if command -p -v cc > compiler; then',
+    "cat >conftest.c <<'EOF'",
+    'int main(void) { return 0; }',
+    'EOF',
+    'command -p cc -o conftest conftest.c || exit 1',
+    './conftest || exit 2',
+    'command -p echo HAVE_CC=1 > config.mk',
+    'else',
+    'exit 3',
+    'fi',
+    'test "$PATH" = /missing',
+    '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'configure', source]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('cd /spool', prompt);
+    const configured = await command('./configure', 'cc: wrote conftest');
+    assert.doesNotMatch(configured, /sh:/);
+    await command('echo $?', '\r\n0\r\n');
+    await command('cat compiler', '\r\n/usr/bin/cc\r\n');
+    await command('cat config.mk', '\r\nHAVE_CC=1\r\n');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: a configure script finds and runs the standard compiler with a restricted PATH.');
 }
 
 async function checkShellGlobs(command) {
@@ -7230,6 +7273,7 @@ try {
     await checkMakeSubstitution(serial);
     await checkMakeIncludes(serial);
     await checkMakeConditionals(serial);
+    await checkConfigureProbe(serial);
     await checkCaseScripts(serial);
     await checkForScripts(serial);
     await checkScriptTrace(serial);

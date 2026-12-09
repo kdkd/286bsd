@@ -1,5 +1,6 @@
 ; References from the file commands to the resident shell and runtime.
 shell_import "files_CC_SOURCE_MAX", CC_SOURCE_MAX
+shell_import "files_COMMAND_ENTRY_BYTES", COMMAND_ENTRY_BYTES
 shell_import "files_LINE_MAX", LINE_MAX
 shell_import "files_MAKE_MANIFEST_MAX", MAKE_MANIFEST_MAX
 shell_import "files_asm_prefix", asm_prefix
@@ -11,10 +12,17 @@ shell_import "files_check_new_path", check_new_path
 shell_import "files_cmd_make.default_kernel", cmd_make.default_kernel
 shell_import "files_cmd_make.kernel", cmd_make.kernel
 shell_import "files_cmd_make.world", cmd_make.world
+shell_import "files_command_full_name", command_full_name
+shell_import "files_command_short_name", command_short_name
+shell_import "files_commands", commands
 shell_import "files_copy_string", copy_string
 shell_import "files_disk_input_operand", disk_input_operand
 shell_import "files_exec_lookup", exec_lookup
+shell_import "files_exec_lookup_args", exec_lookup_args
+shell_import "files_exec_lookup_image", exec_lookup_image
 shell_import "files_exec_lookup_path", exec_lookup_path
+shell_import "files_execute_line.invoke_resolved", execute_line.invoke_resolved
+shell_import "files_execute_line.prepared", execute_line.prepared
 shell_import "files_executable", executable
 shell_import "files_executable_length", executable_length
 shell_import "files_file_append", file_append
@@ -50,6 +58,7 @@ shell_import "files_match_child", match_child
 shell_import "files_mkdir_basic", mkdir_basic
 shell_import "files_mkdir_resolved", mkdir_resolved
 shell_import "files_native_abi_match", native_abi_match
+shell_import "files_native_cf_record", native_cf_record
 shell_import "files_native_name", native_name
 shell_import "files_native_open_file", native_open_file
 shell_import "files_new_record", new_record
@@ -70,6 +79,7 @@ shell_import "files_print_number", print_number
 shell_import "files_print_space", print_space
 shell_import "files_resolve_path", resolve_path
 shell_import "files_root_buffer_a", root_buffer_a
+shell_import "files_run_native_path", run_native_path
 shell_import "files_same", same
 shell_import "files_shell_overlay_base", shell_overlay_base
 shell_import "files_shell_path_quoted", shell_path_quoted
@@ -89,6 +99,7 @@ shell_import "files_stream_open", stream_open
 shell_import "files_stream_read", stream_read
 shell_import "files_tmp_dir", tmp_dir
 shell_import "files_tmp_files", tmp_files
+shell_import "files_unknown_msg", unknown_msg
 shell_import "files_update_file", update_file
 shell_import "files_worker_image", worker_image
 shell_import "files_worker_text", worker_text

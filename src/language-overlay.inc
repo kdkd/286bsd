@@ -12,9 +12,6 @@
 %define cmd_env overlay_env
 %include "env.inc"
 %undef cmd_env
-%define cmd_which overlay_which
-%include "which.inc"
-%undef cmd_which
 %include "eval.inc"
 make_options_code
 %include "completion.inc"

@@ -31,3 +31,6 @@ binary_tool_data
 %undef cmd_tee
 %undef cmd_cp
 %undef cmd_mv
+%define cmd_which overlay_which
+%include "which.inc"
+%undef cmd_which

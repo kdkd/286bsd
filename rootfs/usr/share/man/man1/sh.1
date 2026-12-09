@@ -16,6 +16,10 @@ list exported variables. Use unset to remove a variable. In read NAME ...,
 the last name gets the rest.
 $$ is the shell PID. $! is the last background PID.
 eval WORD ... runs shell text.
+Use command -v NAME for a command's name or path, or -V for a description.
+Use command -p to look up a tool using the standard system directories,
+regardless of PATH. Explicit paths are also accepted. For example,
+command -pv cc finds the bundled compiler even with an empty PATH.
 
 Run sh FILE [ARGS] or use #!/bin/sh. Scripts have $0 to $9, $#, and
 "$@". Use shift [N], set -- [ARGS], and exit STATUS.

@@ -1,35 +1,76 @@
 %ifdef CF_COMMAND_OVERLAYS
+%define WHICH_TERSE 1
+%define WHICH_VERBOSE 2
+%define WHICH_STANDARD 4
+%define WHICH_MODE (WHICH_TERSE | WHICH_VERBOSE)
+
 overlay_command_builtin:
-    cmp byte [si], 0
-    je ok
+    xor dx, dx
+.options:
     cmp byte [si], '-'
-    jne execute_line.prepared
+    jne .operand
+    cmp byte [si+1], ' '
+    jbe .operand
     cmp word [si], 0x2d2d
-    jne .query
-    cmp byte [si+2], 0
-    je .end_options
+    jne .group
     cmp byte [si+2], ' '
-    jne .usage
-.end_options:
+    ja .usage
     add si, 2
     call skip_spaces
+    jmp .operand
+.group:
+    inc si
+.flag:
+    lodsb
+    cmp al, 'p'
+    je .standard_flag
+    test dl, WHICH_MODE
+    jnz .usage
+    cmp al, 'v'
+    je .terse_flag
+    cmp al, 'V'
+    jne .usage
+    or dl, WHICH_VERBOSE
+    jmp .more_flags
+.terse_flag:
+    or dl, WHICH_TERSE
+    jmp .more_flags
+.standard_flag:
+    or dl, WHICH_STANDARD
+.more_flags:
+    cmp byte [si], ' '
+    ja .flag
+    call skip_spaces
+    jmp .options
+.operand:
+    test dl, WHICH_MODE
+    jnz .query
     cmp byte [si], 0
     je ok
-    jmp execute_line.prepared
+    test dl, WHICH_STANDARD
+    jz execute_line.prepared
+    call shell_path_word
+    jc .usage
+    push si
+    mov si, dx
+    call which_find_builtin
+    jnc .builtin
+    call which_has_slash
+    pop bx
+    jnc .missing
+    mov [U(native_name)], si
+    jmp run_native_path
+.builtin:
+    pop si
+    jmp execute_line.invoke_resolved
+.missing:
+    say unknown_msg
+    mov ax, 127
+    ret
 .query:
-    mov al, 1
-    cmp word [si], '-v'
-    je .query_arg
-    inc al
-    cmp word [si], '-V'
-    jne .usage
-.query_arg:
-    cmp byte [si+2], ' '
-    jne .usage
-    add si, 2
-    call skip_spaces
     cmp byte [si], 0
     je .usage
+    mov al, dl
     jmp which_arguments
 .usage:
     say command_query_usage
@@ -67,25 +108,11 @@ which_lookup:
 %endif
     cmp byte [si], 0
     je .missing
-    mov bx, U(commands)
-.search:
-    cmp byte [si], '/'
-    je .absolute
-    call command_short_name
-    jmp .compare
-.absolute:
-    call command_full_name
-.compare:
-    test di, di
-    jz .home
-    call same
-    je .found
-    add bx, COMMAND_ENTRY_BYTES
-    jmp .search
-.found:
+    call which_find_builtin
+    jc .home
 %ifdef CF_COMMAND_OVERLAYS
-    cmp byte [U(which_query)], 2
-    je .builtin
+    test byte [U(which_query)], WHICH_VERBOSE
+    jnz .builtin
 %endif
     call command_full_name
     cmp byte [di], '/'
@@ -97,8 +124,8 @@ which_lookup:
 .builtin:
     call print
 %ifdef CF_COMMAND_OVERLAYS
-    cmp byte [U(which_query)], 1
-    jne .builtin_label
+    test byte [U(which_query)], WHICH_TERSE
+    jz .builtin_label
     say newline
     jmp ok
 .builtin_label:
@@ -108,15 +135,8 @@ which_lookup:
 .home:
 %ifdef CF_COMMAND_OVERLAYS
     mov [U(which_subject)], si
-    mov di, si
-.scan_path:
-    mov al, [di]
-    test al, al
-    jz .search_path
-    cmp al, '/'
-    je .explicit
-    inc di
-    jmp .scan_path
+    call which_has_slash
+    jnc .search_path
 .explicit:
     mov word [U(native_cf_record)], 0
     call native_open_file
@@ -126,6 +146,9 @@ which_lookup:
     mov si, [U(which_subject)]
     jmp .located
 .search_path:
+    ; All commands in the system directories are in the catalogue above.
+    test byte [U(which_query)], WHICH_STANDARD
+    jnz .missing
 %endif
     call exec_lookup
     jc .missing
@@ -136,8 +159,8 @@ which_lookup:
     mov si, U(exec_lookup_path)
 %ifdef CF_COMMAND_OVERLAYS
 .located:
-    cmp byte [U(which_query)], 2
-    jne .print_path
+    test byte [U(which_query)], WHICH_VERBOSE
+    jz .print_path
     push si
     mov si, [U(which_subject)]
     call print
@@ -158,11 +181,51 @@ which_lookup:
     mov ax, 1
     ret
 
+; SI is a complete command name. Return its catalogue entry in BX.
+which_find_builtin:
+    mov bx, U(commands)
+.search:
+    cmp byte [si], '/'
+    je .absolute
+    call command_short_name
+    jmp .compare
+.absolute:
+    call command_full_name
+.compare:
+    test di, di
+    jz .absent
+    call same
+    je .found
+    add bx, COMMAND_ENTRY_BYTES
+    jmp .search
+.found:
+    clc
+    ret
+.absent:
+    stc
+    ret
+
+%ifdef CF_COMMAND_OVERLAYS
+which_has_slash:
+    mov di, si
+.next:
+    cmp byte [di], '/'
+    je .found
+    cmp byte [di], 0
+    lea di, [di+1]
+    jne .next
+    clc
+    ret
+.found:
+    stc
+    ret
+%endif
+
 which_builtin db ": shell built-in",13,10,0
 which_missing db "Command not found",13,10,0
 %ifdef CF_COMMAND_OVERLAYS
 which_query db 0
 which_subject dw 0
 which_is db " is ",0
-command_query_usage db "usage: command [-v | -V] NAME [ARG ...]",13,10,0
+command_query_usage db "usage: command [-p] [-v | -V] NAME [ARG ...]",13,10,0
 %endif

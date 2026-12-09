@@ -320,6 +320,7 @@ execute_line:
     call skip_spaces
     add sp, 2
 %ifdef CF_COMMAND_OVERLAYS
+.invoke_resolved:
     cmp word [U(input_disk_path)], 0
     je .invoke
     call disk_input_command
