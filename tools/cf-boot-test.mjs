@@ -6,7 +6,7 @@ import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, r
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
-import { bootLba, bootMax, checksumWords, generationOffset, groupCount, groupSectors, logLbaA, logLbaB, logPayloadBytes,
+import { bootLba, bootMax, checksumWords, extentSectors, generationOffset, groupCount, groupSectors, logLbaA, logLbaB, logPayloadBytes,
   moveChecksumOffset, moveLba, moveMagic, rootLba, rootSourceLba, sectorBytes, shellBinary, shellEnd, shellLba, spoolLba,
   maxFileBytes, volumeSectors, wideGroupCount, wideVolumeSectors } from './cf-layout.mjs';
 import { decodeUu } from './uu.mjs';
@@ -136,9 +136,9 @@ async function checkDfInodes(serial) {
     const normal = await command('df -i', prompt);
     assert.match(normal, /512-blocks/);
     const before = row(normal);
-    assert.equal(before[0], (before[4] + before[5]) * 64);
-    assert.equal(before[1], before[4] * 64);
-    assert.equal(before[2], before[5] * 64);
+    assert.equal(before[0], (before[4] + before[5]) * extentSectors);
+    assert.equal(before[1], before[4] * extentSectors);
+    assert.equal(before[2], before[5] * extentSectors);
     assert.equal(before[6], Math.ceil(before[4] * 100 / (before[4] + before[5])));
     const kilo = await command('df -k -i', prompt);
     assert.match(kilo, /1K-blocks/);
