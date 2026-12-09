@@ -10,12 +10,22 @@ proc_root_read:
     cmp si, root_files_bytes
     jae syscall.invalid
     mov di, [bp+F_DX]
-    cmp di, root_buffer_a
-    jne syscall.invalid
     mov ax, STORE_SEG
     mov es, ax
-    mov dx, [es:VFS_CATALOG_OFFSET+si+4]
     mov cx, [es:VFS_CATALOG_OFFSET+si+6]
+%ifdef CF_COMMAND_OVERLAYS
+    ; A null buffer in SYS_ROOT_READ requests the file length.
+    cmp word [bp+F_AX], SYS_ROOT_READ
+    jne .buffer
+    test di, di
+    jnz .buffer
+    mov ax, cx
+    jmp sys_return
+.buffer:
+%endif
+    cmp di, root_buffer_a
+    jne syscall.invalid
+    mov dx, [es:VFS_CATALOG_OFFSET+si+4]
     mov ax, [es:VFS_CATALOG_OFFSET+si+2]
     mov es, [user_alias+bx]
 %ifdef CF_ROOT

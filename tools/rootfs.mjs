@@ -13,8 +13,10 @@ const commands = [];
 const systemKinds = ['FS_COMMAND', 'FS_DIR', 'FS_DEVICE', 'FS_SYSLOG',
   'FS_KERNEL', 'FS_BOOTSTRAP', 'FS_ROOT_TEXT', 'FS_BINARY'];
 const rootRecordBytes = 4 * 2;
-const systemPrefixes = ['/usr/share/man/man1/', '/usr/share/man/man2/',
-  '/usr/share/man/man3/', '/usr/share/man/man6/', '/usr/share/man/man8/', '/usr/share/', '/usr/src/usr.bin/', '/usr/include/sys/',
+const manualSuffixes = "12368";
+const systemPrefixes = [
+  ...Array.from(manualSuffixes, section => `/usr/share/man/man${section}/`),
+  '/usr/share/', '/usr/src/usr.bin/', '/usr/include/sys/',
   '/bin/', '/sbin/', '/usr/bin/', '/usr/sbin/', '/usr/include/', '/usr/src/', '/usr/', '/etc/', '/home/', '/dev/'];
 const clockSource = '/usr/src/sys/i286/clock.s';
 const assets = [
@@ -138,6 +140,7 @@ for (const node of rootFiles) {
   diskUsed[bank] += size;
 }
 const [diskSectors, extraSectors] = diskUsed.map(size => Math.ceil(size / 512));
+if (rootFiles.length + assets.length > 256) throw new Error('Root catalog exceeds the shell key field');
 const diskHeader = Buffer.alloc(512);
 const diskMagic = Buffer.from('286BSD-ROOT-v3\0');
 diskMagic.copy(diskHeader);
@@ -203,7 +206,8 @@ function assembly(resident = false) {
       // The packed CF catalog has four words per record and includes every file.
       const offset = resident ? catalogIndex * rootRecordBytes : `root_meta_${catalogIndex}-root_catalog`;
       const entry = variant('CF_COMMAND_OVERLAYS', [
-        `    dw ${packedPath(index, 'FS_ROOT_TEXT')}, ${offset}, ${diskBytes.length}`,
+        `    dw ${packedPath(index, 'FS_ROOT_TEXT')}`,
+        `    db ${catalogIndex}`,
       ], variant('CF_ROOT', [`    dw U(fs_path_${index}), FS_ROOT_TEXT, ${offset}, ${diskBytes.length}`],
         [`    dw U(fs_path_${index}), FS_ROOT_TEXT, ${offset}, ${bytes.length}`]));
       out.push(...variant(splitOnly ? 'CF_COMMAND_OVERLAYS' : null, entry));
@@ -216,8 +220,8 @@ function assembly(resident = false) {
       const offset = resident ? (rootFiles.length + assetIndex) * rootRecordBytes : `root_meta_${label}-root_catalog`;
       const length = `${label}_end-${label}`;
       out.push(...variant('CF_COMMAND_OVERLAYS', [
-        `    dw ${packedPath(index, type)}, ${offset}`,
-        `    dw ${length}`,
+        `    dw ${packedPath(index, type)}`,
+        `    db ${rootFiles.length + assetIndex}`,
       ], [`    dw U(fs_path_${index}), ${type}, ${offset}, ${length}`]));
       continue;
     }
@@ -225,6 +229,8 @@ function assembly(resident = false) {
       [`    dw U(fs_path_${index}), ${kind}, 0, 0`])));
   }
   out.push('    dw 0', ...variant('CF_COMMAND_OVERLAYS', [
+    `system_manual_suffixes db "${manualSuffixes}"`,
+    'system_manual_suffixes_end:',
     'system_kinds: dw ' + systemKinds.join(', '),
     'system_prefixes:',
     ...systemPrefixes.map((_, index) => `    dw U(system_prefix_${index})`),
@@ -243,8 +249,15 @@ function assembly(resident = false) {
   function packedPaths() {
     out.push('%macro rootfs_data 0');
     for (const [index, { name, atPath, feature, prefix }] of nodes.entries()) {
-      const packedPath = path => prefix < 0 ? JSON.stringify(path) :
-        `${prefix},${JSON.stringify(path.slice(systemPrefixes[prefix].length))}`;
+      function packedPath(path) {
+        if (prefix < 0) return JSON.stringify(path);
+        let name = path.slice(systemPrefixes[prefix].length);
+        if (prefix < manualSuffixes.length) {
+          if (!name.endsWith('.' + manualSuffixes[prefix])) throw new Error('Unexpected manual suffix: ' + path);
+          name = name.slice(0, -2);
+        }
+        return prefix + ',' + JSON.stringify(name);
+      }
       const entry = `fs_path_${index}: db ${packedPath(name)},0`;
       const paths = atPath ? variant('NO_NIC', [`fs_path_${index}: db ${packedPath(atPath)},0`], [entry]) : [entry];
       out.push(...variant(feature === 'CF_NATIVE_SOCKETS' ? feature : null, paths));

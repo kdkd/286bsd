@@ -794,6 +794,14 @@ async function checkDosCf() {
     await commandLine('stty speed', '\r\n9600 baud (COM1, 8N1)\r\n');
     await commandLine('head -n 1 /dos/NEIGHBOR.TXT', '\r\nDOS file outside the BSD image\r\n');
     await commandLine('head -n 1 "/dos/' + fatLongName + '"', '\r\n' + fatLongText + '\r\n');
+    const manual = '/usr/share/man/man3/getenv.3';
+    await commandLine('head -n 1 ' + manual, '\r\nGETENV(3)');
+    const manualListing = await commandLine('ls -l ' + manual, '\r\n-r--r--r--');
+    const manualChecksum = await commandLine('cksum ' + manual, prompt);
+    const listingSize = manualListing.match(/\r\n-r--r--r--\s+(\d+)\s+\/usr\/share\/man\/man3\/getenv\.3\r\n/);
+    const checksumSize = manualChecksum.match(/\r\n\d+ (\d+) \/usr\/share\/man\/man3\/getenv\.3\r\n/);
+    assert.ok(listingSize && checksumSize, manualListing + manualChecksum);
+    assert.equal(listingSize[1], checksumSize[1]);
     const usage = await commandLine('df -i', '/dos');
     assert.match(usage, /\r\ncfroot +(\d+) +\1 +0 +100% +- +- +- {2}\/\r\n/);
     assert.match(usage, /\r\nmsdosfs +\d+ +\d+ +\d+ +\d+% +- +- +- {2}\/dos\r\n/);

@@ -128,9 +128,11 @@ stream_open:
     jc .source
     cmp word [di], SYSTEM_FILE_TAG
     jb .source
-    mov bx, [di+SYSTEM_FILE_KEY]
+    call system_file_key
+    xor dx, dx
+    sys SYS_ROOT_READ
     or bh, SRC_ROOT_HANDLE >> 8
-    mov cx, [di+SYSTEM_FILE_LENGTH]
+    mov cx, ax
     jmp .prepare
 .source:
 %endif

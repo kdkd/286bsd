@@ -1,9 +1,8 @@
 %define file_target_path man_path
 
-; Only entries for files with payloads have the extra root key and size.
+; Entries for files with payloads include their root catalog key.
 %ifdef CF_COMMAND_OVERLAYS
     %define SYSTEM_FILE_KEY 2
-    %define SYSTEM_FILE_LENGTH 4
 %else
     %define SYSTEM_FILE_KEY 4
     %define SYSTEM_FILE_LENGTH 6
@@ -13,12 +12,13 @@
 
 %macro system_size 1
 %ifdef CF_COMMAND_OVERLAYS
-    xor cx, cx
-    cmp word [%1], SYSTEM_FILE_TAG
-    jb %%done
-%endif
+    push di
+    mov di, %1
+    call system_payload_size
+    pop di
+%else
     mov cx, [%1+SYSTEM_FILE_LENGTH]
-%%done:
+%endif
 %endmacro
 
 init_home:
@@ -109,11 +109,13 @@ cmd_ls:
     test si, si
     jz .ram_start
     system_kind bx
-    system_size bx
     system_path si
+    call ls_child_path
+    jc .next_system
+    system_size bx
     call kernel_entry_size
     jc .next_system
-    call ls_child
+    call show_entry
 .next_system:
 %ifdef CF_COMMAND_OVERLAYS
     call next_system_entry
@@ -206,6 +208,13 @@ kernel_entry_size:
     ret
 
 ls_child:
+    call ls_child_path
+    jc .skip
+    jmp show_entry
+.skip:
+    ret
+
+ls_child_path:
     mov di, U(path_buf)
     cmp word [di], '/'
     je .root
@@ -233,8 +242,10 @@ ls_child:
     inc di
     test al, al
     jnz .remainder
-    call show_entry
+    clc
+    ret
 .skip:
+    stc
     ret
 
 show_entry:
@@ -413,7 +424,11 @@ open_resolved:
 .disk:
     push bx
     push dx
+%ifdef CF_COMMAND_OVERLAYS
+    call system_file_key
+%else
     mov bx, [di+SYSTEM_FILE_KEY]
+%endif
     mov dx, U(root_buffer_a)
     sys SYS_ROOT_READ
     cmp ax, -1
@@ -692,6 +707,16 @@ system_decode_path:
     dec di
     pop si
     call copy_string
+    cmp bl, (system_manual_suffixes_end-system_manual_suffixes)*2
+    jae .decoded
+    dec di
+    mov al, '.'
+    stosb
+    shr bx, 1
+    mov al, [U(system_manual_suffixes)+bx]
+    stosb
+    mov byte [di], 0
+.decoded:
     mov ax, U(system_path_buf)
     pop di
     pop si
@@ -711,9 +736,31 @@ system_decode_kind:
 next_system_entry:
     cmp word [bx], SYSTEM_FILE_TAG
     jb .header
-    add bx, 4
+    inc bx
 .header:
     add bx, 2
+    ret
+
+; The shell stores the catalog index in a byte. The kernel takes a byte offset.
+system_file_key:
+    xor bx, bx
+    mov bl, [di+SYSTEM_FILE_KEY]
+    shl bx, 3
+    ret
+
+system_payload_size:
+    xor cx, cx
+    cmp word [di], SYSTEM_FILE_TAG
+    jb .done
+    push bx
+    push dx
+    call system_file_key
+    xor dx, dx
+    sys SYS_ROOT_READ
+    mov cx, ax
+    pop dx
+    pop bx
+.done:
     ret
 %endif
 
