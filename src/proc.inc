@@ -792,6 +792,8 @@ proc_atinfo:
     mov si, [bp+F_BX]
     cmp si, -1
     je .spool
+    cmp si, -2
+    je npx_sqrt
     cmp si, BOOT_MESSAGE_COUNT
     jae vfs_empty
     shl si, 1
@@ -826,6 +828,91 @@ proc_atinfo:
 .spool:
     mov word [bp+F_BX], DISKCTL_SPOOL_COUNTS
     jmp proc_spool_usage
+
+; The interrupt gate keeps this short operation exclusive. EM keeps ESC
+; instructions in user programs from changing the kernel's x87 state.
+npx_sqrt:
+    test byte [boot_equipment], 2
+    jz .invalid
+    cmp byte [npx_state], -1
+    je .invalid
+    cmp word [bp+F_CX], 2
+    jne .invalid
+    cmp word [bp+F_DX], 0
+    je .invalid
+    call vfs_user_buffer
+    jc .invalid
+    mov cx, [es:di]
+    test cx, cx
+    jns .valid
+.invalid:
+    jmp syscall.invalid
+
+.valid:
+    smsw ax
+    push ax
+    mov ax, 3                  ; PE and MP, with EM and TS clear.
+    lmsw ax
+    cmp byte [npx_state], 1
+    je .compute
+
+    ; Use no-wait forms until the status and control registers respond.
+    ; The x87 bytes also assemble with the native 286BSD assembler.
+    mov word [npx_word], -1
+.x87_start:
+    db 0xdb, 0xe3              ; fninit
+    db 0xdb, 0xe4              ; fsetpm (80287 protected-mode format)
+    db 0xdd, 0x3e              ; fnstsw word [npx_word]
+    dw npx_word
+    test word [npx_word], 0xb8ff
+    jnz .unavailable
+    db 0xd9, 0x3e              ; fnstcw word [npx_word]
+    dw npx_word
+    mov ax, [npx_word]
+    and ax, 0x103f
+    cmp ax, 0x003f
+    jne .unavailable
+    db 0xd9, 0x2e              ; fldcw word [npx_round_down]
+    dw npx_round_down
+    mov byte [npx_state], 1
+.compute:
+    mov [npx_word], cx
+    db 0xdf, 0x06              ; fild word [npx_word]
+    dw npx_word
+    db 0xd9, 0xfa              ; fsqrt
+    db 0xdf, 0x1e              ; fistp word [npx_word]
+    dw npx_word
+    db 0x9b                    ; fwait before reading the result
+.x87_end:
+    mov ax, [npx_word]
+    jmp .restore
+.unavailable:
+    mov byte [npx_state], -1
+    mov ax, -1
+.restore:
+    pop dx
+    lmsw dx
+    jmp sys_return
+
+npx_round_down dw 0x077f       ; Round toward minus infinity, exceptions masked.
+
+; A CPU can reject ESC even when the BIOS reports a coprocessor. Recover
+; only at this kernel operation. User traps use the ordinary fault path.
+npx_exception:
+    push bp
+    mov bp, sp
+    cmp word [bp+4], KC
+    jne .other
+    cmp word [bp+2], npx_sqrt.x87_start
+    jb .other
+    cmp word [bp+2], npx_sqrt.x87_end
+    jae .other
+    mov word [bp+2], npx_sqrt.unavailable
+    pop bp
+    iret
+.other:
+    pop bp
+    jmp exception
 
 ; Zero in the boot message table denotes the ATA string in SS.
 boot_print:

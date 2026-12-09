@@ -127,7 +127,7 @@ ata_cache_policy:
     test word [swap_sector+2*ATA_ID_ENABLED], ATA_ID_WRITE_CACHE
     jnz .done
 .uncached:
-    mov byte [ata_flush_required], 0
+    mov byte [ata_skip_flush], 1
 .done:
     ret
 
@@ -179,8 +179,6 @@ ata_log_decimal:
 %else
     %define ATA_BUS "ATA"
 %endif
-ata_readable db 0
-ata_flush_required db 1
 ata_prefix db "wdc0: ",ATA_BUS," PIO at ",ATA_DATA_TEXT,", "
 ata_prefix_end:
 ata_sectors db " sectors (LBA28)",13,10,0

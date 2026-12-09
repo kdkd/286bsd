@@ -989,6 +989,31 @@ async function checkHistoricalStrcmp(command) {
   console.log('Passed: the original FreeBSD 2.2.8 strcmp builds and runs with pointer casts and local definitions.');
 }
 
+async function checkNpx(command) {
+  const lines = [
+    'int main(void){int sample[4]={3,32760,32761,-1};',
+    'if (atinfo(-2,sample,2)!=1 || atinfo(-2,sample+1,2)!=180) return 1;',
+    'if (atinfo(-2,sample+2,2)!=181 || atinfo(-2,sample+3,2)!=-1) return 2;',
+    'if (atinfo(-2,0,2)!=-1 || atinfo(-2,sample,1)!=-1) return 3;',
+    'return 0;}',
+  ];
+  for (const [index, line] of lines.entries()) {
+    await command((index ? 'append ' : 'write ') + '/spool/npx-api.c ' + line, prompt);
+  }
+  await command('cc -o /spool/npx-api /spool/npx-api.c', 'cc: wrote /spool/npx-api');
+  await command('/spool/npx-api', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('write /spool/x87.s db 0xdb, 0xe3', prompt);
+  await command('append /spool/x87.s ret', prompt);
+  await command('as -o /spool/x87 /spool/x87.s', 'as: wrote /spool/x87');
+  await command('/spool/x87', prompt);
+  await command('echo $?', '\r\n126\r\n');
+  await command('/spool/npx-api', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('rm /spool/npx-api.c /spool/npx-api /spool/x87.s /spool/x87', prompt);
+  console.log('Passed: x87 square roots round down, validate their operand buffer, and survive a user x87 trap.');
+}
+
 async function checkMakeParents(command) {
   await command('mkdir -p /spool/install/lib /spool/install/man "/spool/install/share/doc set"', prompt);
   await command('mkdir -p /spool/install/lib /tmp/install/child', prompt);
@@ -7991,6 +8016,7 @@ try {
       await checkAssignmentValues(command);
       await checkNativePrintf(command);
       await checkHistoricalStrcmp(command);
+      await checkNpx(command);
       await checkMakeParents(command);
       await checkShellEval(command);
       await checkCommandLists(command);

@@ -1,0 +1,14 @@
+NPXBENCH(1)  286BSD General Commands
+
+npxbench [-s] [count]
+
+Compute a sequence of integer square roots and print the backend, count,
+and checksum. Count defaults to 4096 and can range from 1 to 8192.
+
+The split-shell kernel uses the x87 when the BIOS reports a coprocessor
+and the status and control registers respond. Otherwise npxbench uses
+integer arithmetic. Use -s to select integer arithmetic explicitly.
+
+Run time npxbench and time npxbench -s to compare complete command
+times. The x87 measurement includes a system call for each root. Both
+runs should print the same checksum for the same count.

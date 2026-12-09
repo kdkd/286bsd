@@ -34,7 +34,7 @@ const splitOnlyDirectories = new Set(['/usr/share/man/man2', '/usr/share/man/man
   '/usr/share/man/man6', '/usr/share/man/man8', '/usr/share/dict',
   '/usr/share/games', '/usr/share/games/fortune']);
 const splitOnlyFiles = new Set(['/etc/rc.local', '/usr/include/ctype.h', '/usr/include/sys/cdefs.h',
-  '/usr/include/sys/time.h', '/usr/include/sys/wait.h', '/usr/include/sys/dirent.h',
+  '/usr/include/sys/time.h', '/usr/include/sys/wait.h', '/usr/include/sys/dirent.h', '/usr/include/sys/npx.h',
   '/root/README', '/root/hello.c',
   '/home/guest/README', '/home/guest/hello.c', '/home/games/README', '/home/operator/README',
   '/usr/include/sys/vga.h', '/usr/src/usr.bin/vgademo/vgademo.c',
@@ -47,7 +47,7 @@ const splitOnlyFiles = new Set(['/etc/rc.local', '/usr/include/ctype.h', '/usr/i
   '/usr/share/man/man1/ftpget.1', '/usr/share/man/man1/getconf.1', '/usr/share/man/man1/getopts.1', '/usr/share/man/man1/grep.1', '/usr/share/man/man1/hd.1',
   '/usr/share/man/man1/id.1', '/usr/share/man/man1/last.1', '/usr/share/man/man1/less.1', '/usr/share/man/man1/ls.1', '/usr/share/man/man1/m4.1', '/usr/share/man/man1/make.1',
   '/usr/share/man/man1/man.1',
-  '/usr/share/man/man1/md5.1', '/usr/share/man/man1/mktemp.1', '/usr/share/man/man1/nc.1',
+  '/usr/share/man/man1/md5.1', '/usr/share/man/man1/mktemp.1', '/usr/share/man/man1/nc.1', '/usr/share/man/man1/npxbench.1',
   '/usr/share/man/man1/ntpdate.1',
   '/usr/share/man/man1/od.1', '/usr/share/man/man1/paste.1', '/usr/share/man/man1/printf.1', '/usr/share/man/man1/sed.1', '/usr/share/man/man1/sh-cf.1', '/usr/share/man/man1/sort.1', '/usr/share/man/man1/split.1',
   '/usr/share/man/man1/strings.1', '/usr/share/man/man1/syslogd.1', '/usr/share/man/man1/telnet.1', '/usr/share/man/man1/test.1', '/usr/share/man/man1/tr.1',

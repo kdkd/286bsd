@@ -1286,7 +1286,16 @@ sequence_epoch resw 1
 rx_packet resb 512
 tx_packet equ rx_packet
 %else
+%ifdef CF_NATIVE_SOCKETS
+    ; This range holds only DOS startup code before the protected-mode jump.
+    rx_packet equ start
+    rx_packet_bytes equ RX_FRAME_BYTES+2
+    %if rx_packet_bytes > dos_init_end-start || rx_packet_bytes > template_end-start
+        %error Receive buffer overlaps live kernel code
+    %endif
+%else
 rx_packet resb RX_FRAME_BYTES+2
+%endif
 tx_packet resb TX_FRAME_BYTES
 %endif
 %endmacro

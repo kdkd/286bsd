@@ -548,6 +548,9 @@ start:
     stosw
     pop ax
     loop .fill_idt
+%ifdef CF_COMMAND_OVERLAYS
+    mov word [es:STACK_TOP+7*8], npx_exception
+%endif
     mov word [es:STACK_TOP+0x20*8], timer
     mov word [es:STACK_TOP+SYSCALL*8], syscall
     mov byte [es:STACK_TOP+SYSCALL*8+5], 0xe6
@@ -556,7 +559,11 @@ start:
     cli
     lgdt [gdtr]
     lidt [idtr]
+%ifdef CF_COMMAND_OVERLAYS
+    mov ax, 5                  ; PE and EM. The kernel owns the coprocessor.
+%else
     mov ax, 1
+%endif
     lmsw ax
     jmp KC:protected
 
@@ -735,6 +742,7 @@ stage_close:
     pop ax
     ret
 
+dos_init_end:
 ; Populate a selector base from a real-mode segment in AX.
 stage_base:
     xor dx, dx
@@ -766,6 +774,13 @@ protected:
     mov word [tss286+4], STACK_SEG
     mov ax, TSS
     ltr ax
+%ifdef CF_NATIVE_SOCKETS
+    ; The pristine loader prefix survives in TEMPLATE_SEG for kernel exports.
+    xor ax, ax
+    mov di, rx_packet
+    mov cx, rx_packet_bytes/2
+    rep stosw
+%endif
     mov ax, STORE_SEG
     mov es, ax
     xor ax, ax
@@ -1795,6 +1810,8 @@ serial_port resw 1
 %endif
 %ifdef CF_COMMAND_OVERLAYS
 boot_serial_option resw 1
+npx_state resb 1                 ; 0 unprobed, 1 available, -1 unavailable
+npx_word resw 1
 %endif
 shift_state resb 1
 net_bss
@@ -1838,6 +1855,8 @@ cf_limit resw 1
 cf_root_ready resb 1
 %ifdef CF_COMMAND_OVERLAYS
 cf_file_backed resb 1
+ata_readable resb 1
+ata_skip_flush resb 1
 %endif
 fat_bss
 spool_bss
