@@ -2,6 +2,14 @@
 %define ATA_ID_MODEL_WORDS 20
 %define ATA_ID_CAPABILITIES 49
 %define ATA_ID_LBA_SECTORS 60
+%define ATA_ID_FEATURES 82
+%define ATA_ID_COMMANDS 83
+%define ATA_ID_ENABLED 85
+%define ATA_ID_DEFAULTS 87
+%define ATA_ID_VALID_MASK 0xc000
+%define ATA_ID_VALID 0x4000
+%define ATA_ID_FLUSH 0x1000
+%define ATA_ID_WRITE_CACHE 0x0020
 
 ; The boot volume probe has already read LBA 0. Identify that same master
 ; with the normal PIO data path and leave disk discovery unchanged on error.
@@ -26,6 +34,7 @@ ata_boot_log:
     jc .no_model
     test word [swap_sector], 4     ; An incomplete IDENTIFY response.
     jnz .no_model
+    call ata_cache_policy
     mov si, swap_sector+2*ATA_ID_MODEL
     mov al, '<'
     stosb
@@ -102,6 +111,26 @@ ata_boot_log:
     rep movsb
     jmp .publish
 
+; Keep the normal flush when supported or when the cache state is unknown.
+; Completed sector writes suffice for devices with a reported uncached path.
+ata_cache_policy:
+    mov ax, [swap_sector+2*ATA_ID_COMMANDS]
+    and ax, ATA_ID_VALID_MASK | ATA_ID_FLUSH
+    cmp ax, ATA_ID_VALID
+    jne .done
+    test word [swap_sector+2*ATA_ID_FEATURES], ATA_ID_WRITE_CACHE
+    jz .uncached
+    mov ax, [swap_sector+2*ATA_ID_DEFAULTS]
+    and ax, ATA_ID_VALID_MASK
+    cmp ax, ATA_ID_VALID
+    jne .done
+    test word [swap_sector+2*ATA_ID_ENABLED], ATA_ID_WRITE_CACHE
+    jnz .done
+.uncached:
+    mov byte [ata_flush_required], 0
+.done:
+    ret
+
 ; Read the primary master's IDENTIFY DEVICE block into ES:DI.
 ata_identify:
     push bp
@@ -151,6 +180,7 @@ ata_log_decimal:
     %define ATA_BUS "ATA"
 %endif
 ata_readable db 0
+ata_flush_required db 1
 ata_prefix db "wdc0: ",ATA_BUS," PIO at ",ATA_DATA_TEXT,", "
 ata_prefix_end:
 ata_sectors db " sectors (LBA28)",13,10,0

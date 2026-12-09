@@ -591,6 +591,10 @@ ata_primary_command:
     jc .failure
     cmp bh, 0x30
     jne .success
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [cs:ata_flush_required], 0
+    je .success
+%endif
     mov dx, ATA_DATA+7
     mov al, 0xe7
     out dx, al
