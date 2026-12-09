@@ -567,6 +567,7 @@ start:
     lmsw ax
     jmp KC:protected
 
+dos_entry_end:
 wrong_mode:
     mov dx, mode_error
     jmp loader_error
@@ -742,7 +743,6 @@ stage_close:
     pop ax
     ret
 
-dos_init_end:
 ; Populate a selector base from a real-mode segment in AX.
 stage_base:
     xor dx, dx
