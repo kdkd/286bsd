@@ -34,7 +34,8 @@ tools by name. Set `PORT=2324` on the `make run-server` command to choose a
 different Telnet port.
 
 Use `make release` to build a ZIP with the server, workstation, DOS, and
-floppy images. See [the DOS CF guide](docs/dos-cf.md) for the real AT setup.
+floppy images. Use `make release-xtide` for the FreeDOS server bundle on
+an XTIDE-equipped AT. See [the DOS CF guide](docs/dos-cf.md) for setup.
 
 ## Build and boot
 

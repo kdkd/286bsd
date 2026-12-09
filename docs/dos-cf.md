@@ -75,14 +75,19 @@ For that archive's QEMU server image, run
 
 ## XTIDE at 0x300
 
-Run `make dos-cf-xtide`, then copy `build/xtide/286NET.COM` and
-`build/xtide/286NET.IMG` to the DOS drive as a pair. The build uses
-the XTIDE revision 1 register layout, also called Compatibility mode
-on newer cards, and defaults to an NE2000 at `0x320`. Set
-`XTIDE_NE2K_BASE` to match a different NE2000 address. Start the
-loader as described above. Run `srcmount` and
-`sh /usr/src/ports/install-server.sh` to install the native server tools
-from the source tree on the new image.
+Run `make release-xtide` to build the XTIDE server ZIP with the native
+workstation and server tools installed. Copy `286NET.COM` and
+`286NET.IMG` from the ZIP to the DOS drive as a pair, then run
+`C:\286NET.COM /B:9600` for a 9600 baud serial console. The archive
+includes SHA-256 checksums in `SHA256.TXT`.
+
+The build uses the XTIDE revision 1 register layout, also called
+Compatibility mode on newer cards, and defaults to an NE2000 at
+`0x320`. Set `XTIDE_NE2K_BASE` to match a different NE2000 address.
+
+For a fresh image without preinstalled tools, run `make dos-cf-xtide`
+and copy the pair from `build/xtide/`. After boot, run `srcmount` and
+`sh /usr/src/ports/install-server.sh` to build the native server tools.
 
 From source, `make dos-cf` builds a fresh pair in `build/`. The output
 image must be a new file. Set `DISK=build/new/286BSD.IMG` to choose its

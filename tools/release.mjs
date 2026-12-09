@@ -4,17 +4,21 @@ import { createHash } from 'node:crypto';
 import { cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
-import { sectorBytes } from './cf-layout.mjs';
+import {
+  groupSectors, rootLba, sectorBytes, shellBinary, shellEnd, shellLba, spoolLba, volumeMagic, wideGroupCount,
+} from './cf-layout.mjs';
 import { makeZStory, storySignal } from './z-story.mjs';
 
 const make = process.env.MAKE || 'make';
 const qemu = process.env.QEMU || 'qemu-system-i386';
-const ne2kBase = process.env.NE2K_BASE || '0x300';
-assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const args = process.argv.slice(2);
-assert.ok(!args.length || (args.length === 2 && args[0] === '--server'),
-  'Usage: node tools/release.mjs [--server NEW-IMAGE]');
-const serverOutput = args.length ? resolve(args[1]) : null;
+const xtideRelease = args.length === 1 && args[0] === '--xtide';
+const serverOutput = args.length === 2 && args[0] === '--server' ? resolve(args[1]) : null;
+assert.ok(!args.length || serverOutput || xtideRelease,
+  'Usage: node tools/release.mjs [--server NEW-IMAGE | --xtide]');
+const serverOnly = serverOutput || xtideRelease;
+const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
+assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
 const extraPorts = ['arithmetic', 'awk', 'caesar', 'calendar', 'comm', 'diff', 'du', 'fortune', 'getconf', 'hangman', 'hd', 'install', 'look', 'm4', 'morse', 'number', 'paste', 'patch', 'pax', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'uudecode', 'yes', 'zinfo', 'zrun'];
 const serverPorts = ['arithmetic', 'awk', 'caesar', 'cal', 'calendar', 'comm', 'cron', 'dd', 'diff', 'du', 'expr', 'fetch', 'finger', 'fortune', 'ftp', 'ftpget', 'getconf', 'hangman', 'hd', 'install', 'look', 'm4', 'mktemp', 'morse', 'nc', 'number', 'paste', 'patch', 'printf', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'uudecode', 'whois', 'xargs', 'yes', 'zinfo', 'zrun'];
@@ -27,7 +31,8 @@ assert.ok(version, 'Could not read the release version from src/abi.inc');
 assert.equal(readFileSync('README.md', 'utf8').split('\n')[0], '# 286BSD ' + version);
 const nicSuffix = ne2kBase === '0x300' ? '' : '-ne' + ne2kBase.slice(2);
 const serverImage = ne2kBase === '0x300' ? 'cf-server.img' : 'cf-server-ne' + ne2kBase + '.img';
-const output = serverOutput ?? resolve('build', `286BSD-${version}${nicSuffix}.zip`);
+const variant = xtideRelease ? '-xtide' + nicSuffix : nicSuffix;
+const output = serverOutput ?? resolve('build', `286BSD-${version}${variant}.zip`);
 assert.ok(!existsSync(output), `Output already exists at ${output}`);
 mkdirSync('build', { recursive: true });
 const staging = mkdtempSync(resolve('build', `release-${version}.`));
@@ -40,18 +45,73 @@ function run(program, args, cwd = process.cwd()) {
 
 function buildImage(target, name, { net = 0, split = 0, vtSwap = 0, wide = 1 } = {}) {
   const disk = join(images, name);
-  run(make, [target, 'DISK=' + disk, 'CF_DIRS=1', `CF_WIDE=${wide}`,
+  run(make, [target, 'DISK=' + disk, 'NE2K_BASE=' + ne2kBase, 'CF_DIRS=1', `CF_WIDE=${wide}`,
     `CF_NET=${net}`, `CF_SPLIT_SHELL=${split}`, `CF_VT_SWAP=${vtSwap}`]);
-  if (split) run(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'midnight.z3', join(images, 'MIDNIGHT.Z3')]);
+  return disk;
+}
+
+function seedStory(disk) {
+  run(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'midnight.z3', join(images, 'MIDNIGHT.Z3')]);
+}
+
+function readDosPartition(path) {
+  const disk = readFileSync(path);
+  assert.equal(disk.readUInt16LE(510), 0xaa55);
+  assert.equal(disk[450], 0xda);
+  const partitionStart = disk.readUInt32LE(454) * sectorBytes;
+  const partitionLength = disk.readUInt32LE(458) * sectorBytes;
+  assert.ok(partitionStart >= sectorBytes);
+  assert.equal(partitionStart + partitionLength, disk.length);
+  const partition = disk.subarray(partitionStart);
+  assert.ok(partition.subarray(0, volumeMagic.length).equals(volumeMagic));
+  return partition;
 }
 
 function copyDosPair(diskName, kernelName, loaderName, imageName) {
-  const disk = readFileSync(join(images, diskName));
-  const partitionStart = disk.readUInt32LE(454) * sectorBytes;
-  const partitionLength = disk.readUInt32LE(458) * sectorBytes;
-  assert.equal(partitionStart + partitionLength, disk.length);
-  writeFileSync(join(images, imageName), disk.subarray(partitionStart));
+  writeFileSync(join(images, imageName), readDosPartition(join(images, diskName)));
   cpSync(join(images, kernelName), join(images, loaderName));
+}
+
+function writeXtideRelease(ataSeed, ataInstalled) {
+  const bundle = join(staging, 'xtide');
+  mkdirSync(bundle);
+  const disk = join(bundle, '286NET.IMG');
+  run(make, ['dos-cf-xtide', 'DISK=' + disk, 'XTIDE_NE2K_BASE=' + ne2kBase]);
+  const xtide = readFileSync(disk);
+  assert.equal(ataInstalled.length, ataSeed.length);
+  assert.equal(xtide.length, ataSeed.length);
+  assert.ok(xtide.subarray(0, volumeMagic.length).equals(volumeMagic));
+
+  const shell = shellBinary(readFileSync('build/shell-cf-split.bin'));
+  const shared = [{ lba: rootLba, count: 1 }, { lba: shellLba, count: shell.sectors + 1 }, ...shell.overlays];
+  for (const { lba, count } of shared) {
+    const start = lba * sectorBytes;
+    const end = start + count * sectorBytes;
+    assert.ok(xtide.subarray(start, end).equals(ataSeed.subarray(start, end)), 'XTIDE layout differs at LBA ' + lba);
+  }
+
+  // Preserve the XTIDE boot kernel and source records. Transfer only the
+  // changed snapshot and spool sectors from installation under ATA.
+  const spoolEnd = spoolLba + groupSectors * wideGroupCount;
+  for (let lba = 0; lba < xtide.length / sectorBytes; lba++) {
+    const start = lba * sectorBytes;
+    const end = start + sectorBytes;
+    const before = ataSeed.subarray(start, end);
+    const after = ataInstalled.subarray(start, end);
+    if (before.equals(after)) continue;
+    const writable = (lba >= shellEnd && lba < rootLba) || (lba >= spoolLba && lba < spoolEnd);
+    assert.ok(writable && xtide.subarray(start, end).equals(before), 'Cannot transfer installed state at LBA ' + lba);
+    after.copy(xtide, start);
+  }
+  writeFileSync(disk, xtide);
+  cpSync('build/xtide/286NET.COM', join(bundle, '286NET.COM'));
+  const names = ['286NET.COM', '286NET.IMG'];
+  const checksums = names.map(name => createHash('sha256').update(readFileSync(join(bundle, name))).digest('hex') + '  ' + name);
+  writeFileSync(join(bundle, 'SHA256.TXT'), checksums.join('\n') + '\n');
+  const zip = join(staging, 'xtide.zip');
+  run('zip', ['-q', zip, ...names, 'SHA256.TXT'], bundle);
+  run('zip', ['-T', zip]);
+  linkSync(zip, output);
 }
 
 async function bootImage(name, check) {
@@ -213,13 +273,15 @@ async function buildBootDemos(image) {
 
 try {
   writeFileSync(join(images, 'MIDNIGHT.Z3'), makeZStory());
-  if (!serverOutput) {
+  if (!serverOnly) {
     run(make, ['all', 'build/boot-at-test.img', ...binaries.map((name) => 'build/' + name)]);
     for (const name of binaries) cpSync('build/' + name, join(images, name));
-    buildImage('cf-boot', 'cf-boot.img', { split: 1 });
+    seedStory(buildImage('cf-boot', 'cf-boot.img', { split: 1 }));
     await installWorkstation('cf-boot.img');
   }
-  buildImage('cf-boot', serverImage, { net: 1, split: 1 });
+  const serverDisk = buildImage('cf-boot', serverImage, { net: 1, split: 1 });
+  const ataSeed = xtideRelease ? readDosPartition(serverDisk) : null;
+  seedStory(serverDisk);
   await bootImage(serverImage, async (command) => {
     await command('srcmount', 'Mounted read-only /usr/src overlay');
     const installed = await command('sh /usr/src/ports/install-server.sh');
@@ -232,6 +294,7 @@ try {
     await command('write /root/rc export PATH=/root/bin:/spool/bin');
     await command('halt', 'System halted', false);
   });
+  const ataInstalled = xtideRelease ? readDosPartition(serverDisk) : null;
   await bootImage(serverImage, async (command) => {
     const installed = await command('ls -1 /spool/bin');
     for (const name of new Set([...ports, ...extraPorts, ...serverPorts, 'tr'])) {
@@ -294,9 +357,11 @@ try {
   });
   if (serverOutput) {
     linkSync(join(images, serverImage), output);
+  } else if (xtideRelease) {
+    writeXtideRelease(ataSeed, ataInstalled);
   } else {
     copyDosPair(serverImage, '286BSDCF-SPLIT.COM', '286NET.COM', '286NET.IMG');
-    buildImage('cf-boot', 'cf-lowmem.img', { vtSwap: 1, split: 1 });
+    seedStory(buildImage('cf-boot', 'cf-lowmem.img', { vtSwap: 1, split: 1 }));
     await installWorkstation('cf-lowmem.img');
     await buildBootDemos('cf-lowmem.img');
     copyDosPair('cf-lowmem.img', '286ATVTCF-SPLIT.COM', '286DOS.COM', '286BSD.IMG');

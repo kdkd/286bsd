@@ -64,6 +64,10 @@ all: build/286BSD.COM build/286AT.COM build/boot-test.img
 release:
 	MAKE="$(MAKE)" QEMU="$(QEMU)" NE2K_BASE="$(NE2K_BASE)" $(NODE) tools/release.mjs
 
+.PHONY: release-xtide
+release-xtide:
+	MAKE="$(MAKE)" QEMU="$(QEMU)" NE2K_BASE="$(XTIDE_NE2K_BASE)" $(NODE) tools/release.mjs --xtide
+
 .PHONY: dos-cf dos-cf-xtide rebuild-xtide-kernel test-dos-cf test-dos-reclaim-286 test-native-kernel test-native-server
 ifeq ($(CF_NET),1)
 DOS_KERNEL = build/286BSDCF-SPLIT.COM
