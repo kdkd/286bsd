@@ -79,11 +79,10 @@ cc_link_runtime:
     mov si, U(cc_link_references)
     mov cx, WORKER_LIBRARY_CALLS
 .referenced:
-    cmp word [si], 0
-    jne .load
-    add si, 2
+    lodsw
+    test ax, ax
+    jnz .load
     loop .referenced
-    clc
     ret
 .load:
     push di
@@ -116,18 +115,18 @@ cc_link_runtime:
     mov si, U(cc_stdio_calls)
     mov cx, WORKER_STDIO_CALLS
 .stream_call:
-    cmp word [si], 0
-    jne .stdio
-    add si, 2
+    lodsw
+    test ax, ax
+    jnz .stdio
     loop .stream_call
     jmp short .done
 .stdio:
     mov ax, WORKER_STDIO_BYTES
-    cmp si, U(cc_stdio_calls)+6
-    jb .stdio_size
+    cmp si, U(cc_stdio_file_calls)
+    jbe .stdio_size
     mov ax, WORKER_STDIO_FILE_BYTES
-    cmp si, U(cc_stdio_calls)+12
-    jb .stdio_size
+    cmp si, U(cc_stdio_output_calls)
+    jbe .stdio_size
     mov ax, WORKER_STDIO_OUTPUT_BYTES
 .stdio_size:
     lea si, [bp+WORKER_ALLOC_EXT_BYTES]
@@ -176,11 +175,13 @@ cc_link_runtime:
     ret
 
 cc_link_references:
-cc_stdio_calls times WORKER_STDIO_CALLS dw 0
+cc_stdio_calls times 6 dw 0
+cc_stdio_file_calls times 3 dw 0
+cc_stdio_output_calls times 2 dw 0
 cc_allocator_calls times WORKER_ALLOC_CALLS dw 0
 ; These offsets follow the same order as the call-site heads above.
 cc_stdio_entries:
-    dw 0, 3, 6, 9, 12, 15, 18, 21
+    dw 0, 3, 6, 9, 12, 15, 18, 21, 24, 27, 30
 cc_allocator_entries:
     dw 0, WORKER_ALLOC_FREE, WORKER_ALLOC_CALLOC, WORKER_ALLOC_REALLOC
 cc_worker_file db "/lib/libworker.o",0

@@ -286,6 +286,46 @@ async function checkNativeBlockIO(serial) {
   console.log('Passed: fgets handles bounded and unfinished lines; fread and fwrite transfer whole items across sectors and pipes.');
 }
 
+async function checkNativeStreamStatus(serial) {
+  const source = join(scratch, 'stream-status.c');
+  writeFileSync(source, [
+    '#include <stdio.h>',
+    '#include <unistd.h>', '#include <sys/wait.h>',
+    'int main(int argc, char **argv){',
+    'FILE *input, *output; char data[4]; int child, status[1];',
+    'if(argc>1){if(feof(stdin) || ferror(stdin)) return 18;',
+    'puts("native stream indicators passed"); return 0;}',
+    'input=fopen("/spool/status-data","w+"); if(!input || fputs("A",input)) return 1;',
+    'if(fclose(input)) return 2;',
+    'input=fopen("/spool/status-data","r"); output=fopen("/spool/status-data","a");',
+    'if(!input || !output || feof(input) || ferror(input)) return 3;',
+    'if(fread(data,1,1,input)!=1 || data[0]!=65 || feof(input)) return 4;',
+    'if(fgetc(input)!=EOF || !feof(input) || ferror(input)) return 5;',
+    'if(fputc(66,output)!=66 || fclose(output) || fread(data,1,1,input)) return 6;',
+    'clearerr(input); if(feof(input) || ferror(input) || fgetc(input)!=66) return 7;',
+    'if(fwrite("X",1,1,input) || !ferror(input) || feof(input)) return 8;',
+    'if(fgets(data,4,input) || !feof(input) || !ferror(input)) return 9;',
+    'if(fclose(input)) return 10;',
+    'input=fopen("/spool/status-data","a"); if(!input || feof(input) || ferror(input)) return 11;',
+    'if(fread(data,1,4,input) || feof(input) || !ferror(input)) return 12;',
+    'clearerr(input); if(ferror(input) || feof(input) || fclose(input)) return 13;',
+    'if(fclose(stdin) || fgetc(stdin)!=EOF || !ferror(stdin) || feof(stdin)) return 14;',
+    'child=fork(); if(child<0) return 15;',
+    'if(!child){if(!ferror(stdin)) return 16; clearerr(stdin); return ferror(stdin);}',
+    'if(waitpid(child,status,0)!=child || status[0] || !ferror(stdin)) return 17;',
+    'return execl("/spool/stream-status","stream-status","fresh",0);}', '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'stream-status.c', source]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('man 3 feof | head -n 1', '\r\nFOPEN(3)  286BSD Library Functions\r\n');
+    await command('cc -o /spool/stream-status /spool/stream-status.c', 'cc: wrote /spool/stream-status');
+    await command('/spool/stream-status; echo $?', '\r\nnative stream indicators passed\r\n0\r\n');
+    await command('rm /spool/status-data /spool/stream-status /spool/stream-status.c', prompt);
+  });
+  console.log('Passed: native stream indicators distinguish EOF from errors, survive fork, and reset on clearerr and exec.');
+}
+
 async function checkAwkHeap(serial) {
   const fixture = join(scratch, 'awk-long.txt');
   writeFileSync(fixture, 'x:'.repeat(1400) + 'tail\nshort:last\n');
@@ -7861,6 +7901,7 @@ try {
     await checkResize(serial);
     await checkNativeStreams(serial);
     await checkNativeBlockIO(serial);
+    await checkNativeStreamStatus(serial);
     await checkAwkHeap(serial);
     await checkTimePipeline(serial);
     await checkCrossGroupMove(serial);

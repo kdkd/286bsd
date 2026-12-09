@@ -223,6 +223,8 @@ The split-shell CF compiler links `malloc`, `free`, `calloc`, and
 On the split-shell CF builds, `<stdio.h>` supports `FILE *`,
 `fopen`, `fclose`, `fgetc`, `getc`, `fputc`, `putc`, and `fputs`.
 Use `fgets` for bounded lines and `fread` and `fwrite` for raw items.
+Use `feof` and `ferror` to distinguish end of file from an I/O error.
+`clearerr` resets both indicators without changing the file position.
 Use modes `r`, `w`, or `a` with optional `+` and `b`. File streams
 use the worker's existing descriptor limit and write bytes directly.
 Use `stdin`, `stdout`, and `stderr` with shell redirection as usual.

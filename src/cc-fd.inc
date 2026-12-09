@@ -1149,6 +1149,9 @@ cc_fd_calls:
     cc_builtin_target "putc", CC_FPUTC_TARGET, CC_ARGS_NP
     cc_builtin_target "fread", CC_FREAD_TARGET, CC_ARGS_PNNP
     cc_builtin_target "fwrite", CC_FWRITE_TARGET, CC_ARGS_PNNP
+    cc_builtin_target "feof", CC_FEOF_TARGET, CC_ARGS_P
+    cc_builtin_target "ferror", CC_FERROR_TARGET, CC_ARGS_P
+    cc_builtin_target "clearerr", CC_CLEARERR_TARGET, CC_ARGS_P
     cc_builtin_inline "logwrite", cc_logwrite_code, CC_ARGS_P
     cc_builtin_inline "rename", cc_rename_code, CC_ARGS_PP
     cc_builtin_special "execl", U(cc_execl_expression)

@@ -12,6 +12,9 @@ int fputs(const char *text, FILE *stream);
 char *fgets(char *text, int size, FILE *stream);
 size_t fread(void *buf, size_t size, size_t count, FILE *stream);
 size_t fwrite(const void *buf, size_t size, size_t count, FILE *stream);
+int feof(FILE *stream);
+int ferror(FILE *stream);
+void clearerr(FILE *stream);
 
 fopen opens a file and returns a stream, or NULL on failure. Use r
 to read, w to create or truncate, or a to create or append. Add +
@@ -29,6 +32,11 @@ With size one, it returns an empty string without reading.
 
 fread and fwrite transfer raw bytes and return the number of whole
 items transferred. They return zero if size times count overflows.
+
+feof and ferror test the stream's end-of-file and error indicators.
+An attempted read past the last byte sets the end-of-file indicator.
+A failed read or write sets the error indicator. clearerr resets
+both indicators. Reads may resume after clearing end-of-file.
 
 Use stdin, stdout, and stderr for the standard streams. Regular
 file streams are unbuffered and share the worker's descriptor limit.

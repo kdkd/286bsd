@@ -5,9 +5,15 @@ cpu 286
 %include "abi.inc"
 %include "user-asm.inc"
 
+%define STDIO_EOF 1
+%define STDIO_ERROR 2
+
 ; cc links the position-independent streams required by each program.
 ; A FILE pointer is an opaque descriptor number plus one. Zero is NULL.
 stdio:
+    jmp near .feof
+    jmp near .ferror
+    jmp near .clearerr
     jmp near .gets
     jmp near .read_block
     jmp near .write_block
@@ -78,7 +84,7 @@ stdio:
     jcxz .written
     sys SYS_FD_WRITE
     test ax, ax
-    js .return
+    js .write_error
     jnz .progress
     sys SYS_YIELD
     jmp .write
@@ -88,6 +94,9 @@ stdio:
     jmp .write
 .written:
     xor ax, ax
+    ret
+.write_error:
+    or byte [bx+WORKER_STDIO_FLAGS], STDIO_ERROR
     ret
 
 .error:
@@ -101,26 +110,34 @@ stdio:
     pop bx
     push dx
     dec bx
-    jz .get_stdin
     cmp bx, VFS_STORAGE_FDS
     jae .error
     push byte 0
     mov dx, sp
     mov cx, 1
-.read:
-    sys SYS_FD_READ
-    cmp ax, -2
-    jne .read_result
-    sys SYS_YIELD
-    jmp .read
-.read_result:
+    call .read
     test ax, ax
     pop ax
     jg .return
     jmp .error
-.get_stdin:
-    mov ax, WORKER_GETCHAR
-    jmp ax
+.read:
+    test byte [bx+WORKER_STDIO_FLAGS], STDIO_EOF
+    jnz .written
+.retry_read:
+    sys SYS_FD_READ
+    cmp ax, -2
+    jne .read_result
+    sys SYS_YIELD
+    jmp .retry_read
+.read_result:
+    test ax, ax
+    js .read_error
+    jnz .return
+    or byte [bx+WORKER_STDIO_FLAGS], STDIO_EOF
+    ret
+.read_error:
+    or byte [bx+WORKER_STDIO_FLAGS], STDIO_ERROR
+    ret
 
 .close:
     pop dx
@@ -129,6 +146,7 @@ stdio:
     dec bx
     cmp bx, VFS_STORAGE_FDS
     jae .error
+    mov byte [bx+WORKER_STDIO_FLAGS], 0
     sys SYS_FD_CLOSE
     ret
 
@@ -171,8 +189,12 @@ stdio:
 .open_file:
     mov dx, [bp+6]
     sys SYS_FD_OPEN
+    test ax, ax
+    js .open_error
+    mov bx, ax
+    mov byte [bx+WORKER_STDIO_FLAGS], 0
     inc ax
-    jg .opened
+    jmp short .opened
 .open_error:
     xor ax, ax
 .opened:
@@ -219,14 +241,14 @@ stdio:
     ret 6
 
 .read_block:
-    mov ax, SYS_FD_READ
+    xor ax, ax
     jmp short .block
 .write_block:
-    mov ax, SYS_FD_WRITE
+    mov ax, 1
 .block:
     push bp
     mov bp, sp
-    push ax                     ; selected read or write syscall
+    push ax                     ; nonzero for writes
     mov bx, [bp+4]
     dec bx
     cmp bx, VFS_STORAGE_FDS
@@ -239,23 +261,18 @@ stdio:
     jcxz .no_items
     push ax                     ; original byte count
     mov dx, [bp+10]
-.transfer:
-    mov ax, [bp-2]
-    int SYSCALL
-    cmp ax, -2
-    je .wait
+    cmp word [bp-2], 0
+    jne .block_write
+.block_read:
+    call .read
     test ax, ax
-    js .items
-    jnz .bytes
-    cmp word [bp-2], SYS_FD_WRITE
-    jne .items
-.wait:
-    sys SYS_YIELD
-    jmp .transfer
-.bytes:
+    jle .items
     add dx, ax
     sub cx, ax
-    jnz .transfer
+    jnz .block_read
+    jmp short .items
+.block_write:
+    call .write
 .items:
     mov ax, [bp-4]
     sub ax, cx
@@ -267,5 +284,31 @@ stdio:
     xor ax, ax
     leave
     ret 8
+
+.feof:
+    mov cl, STDIO_EOF
+    jmp short .status
+.ferror:
+    mov cl, STDIO_ERROR
+    jmp short .status
+.clearerr:
+    xor cl, cl
+.status:
+    pop dx
+    pop bx
+    push dx
+    dec bx
+    xor ax, ax
+    cmp bx, VFS_STORAGE_FDS
+    jae .status_done
+    test cl, cl
+    jz .reset
+    mov al, [bx+WORKER_STDIO_FLAGS]
+    and al, cl
+    ret
+.reset:
+    mov [bx+WORKER_STDIO_FLAGS], cl
+.status_done:
+    ret
 
     times WORKER_STDIO_BYTES-($-stdio) db 0

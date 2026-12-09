@@ -6,6 +6,7 @@ caesar(6) - rotate letters or recover a Caesar-shifted message
 calendar(1) - print upcoming reminders
 cat(1) - copy, number or squeeze lines from a file
 cc(1) - compile C programs for the 80286
+clearerr(3) - clear stream error and end-of-file indicators
 cmp(1) - compare two files byte by byte
 comm(1) - compare two sorted files line by line
 cron(1) - run scheduled native programs
@@ -19,6 +20,8 @@ execv(3) - replace a process from an argument vector
 expr(1) - evaluate expressions
 expand(1) - convert tabs to spaces
 fclose(3) - close a native file stream
+feof(3) - test the end-of-file indicator of a stream
+ferror(3) - test the error indicator of a stream
 fetch(1) - retrieve a file over HTTP
 fgetc(3) - read a byte from a file stream
 fgets(3) - read a line from a file stream
