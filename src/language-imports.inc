@@ -22,7 +22,6 @@ shell_import "language_SCRIPT_PATTERN_BYTES", SCRIPT_PATTERN_BYTES
 shell_import "language_STREAM_STATE_WORDS", STREAM_STATE_WORDS
 shell_import "language_after_cr", after_cr
 shell_import "language_asm_prefix", asm_prefix
-shell_import "language_bsd_last_slash", bsd_last_slash
 shell_import "language_capture_output", capture_output
 shell_import "language_cc_source", cc_source
 shell_import "language_cmd_bg", cmd_bg

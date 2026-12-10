@@ -21,6 +21,11 @@
 %include "subshell-state.inc"
 %include "eval.inc"
 %include "set-variables.inc"
+%define cmd_basename overlay_basename
+%define cmd_dirname overlay_dirname
+%include "pathname-tools.inc"
+%undef cmd_basename
+%undef cmd_dirname
 swapctl_user_code
 %define cmd_top overlay_top
 %include "top-user.inc"

@@ -281,6 +281,10 @@ shell_expand_arguments:
     ret
 
 shell_expand_value:
+    test dl, dl
+    jnz .value_byte
+    cmp byte [U(shell_split_ifs)], 0
+    jne shell_expand_fields
 .value_byte:
     lodsb
     test al, al
@@ -304,6 +308,8 @@ shell_expand_value:
     jnc .value_byte
 .done:
     ret
+
+%include "shell-fields.inc"
 
 ; Select a default or alternate word. A colon tests both unset and empty.
 shell_expand_modifier:

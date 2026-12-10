@@ -85,7 +85,10 @@ shell_expand_operand:
     xor dx, dx
     push bx
     push bp
+    push word [U(shell_split_ifs)]
+    mov byte [U(shell_split_ifs)], 0
     call shell_expand_text
+    pop word [U(shell_split_ifs)]
     pop bp
     pop bx
     mov byte [bx], '}'

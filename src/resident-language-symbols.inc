@@ -1,9 +1,7 @@
 resident_symbol "overlay_append", overlay_append
-resident_symbol "overlay_basename", overlay_basename
 resident_symbol "overlay_cd", overlay_cd
 resident_symbol "overlay_cd_path", overlay_cd_path
 resident_symbol "overlay_complete", overlay_complete
-resident_symbol "overlay_dirname", overlay_dirname
 resident_symbol "overlay_echo_words", overlay_echo_words
 resident_symbol "overlay_env", overlay_env
 resident_symbol "overlay_expand_redirect_paths", overlay_expand_redirect_paths

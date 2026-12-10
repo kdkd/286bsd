@@ -12,6 +12,8 @@ group. File changes still take effect and the group returns its last
 command's status.
 A brace or parenthesized group can also supply the first stage of a
 pipeline. Use simple commands without redirections in that first stage.
+In for lists, IFS controls how unquoted variable values split into words.
+Quoted values and literal words keep their spelling.
 Put ! before a pipeline to reverse its exit status. A successful pipeline
 returns 1 and a failed pipeline returns 0. Neither result triggers set -e.
 

@@ -1,4 +1,5 @@
 ; Resident shell symbols used by the administration overlay.
+admin_import "bsd_last_slash", bsd_last_slash
 admin_import "asm_number", asm_number
 admin_import "asm_prefix", asm_prefix
 admin_import "bootstrap_output", bootstrap_output
@@ -9,6 +10,7 @@ admin_import "crc_chunk", crc_chunk
 admin_import "cwd_path", cwd_path
 admin_import "dot_exit", dot_exit
 admin_import "disk_input_operand", disk_input_operand
+admin_import "empty_string", empty_string
 admin_import "exec_path", exec_path
 admin_import "exec_path_set", exec_path_set
 admin_import "eval_active", eval_active
@@ -56,6 +58,7 @@ admin_import "script_active", script_active
 admin_import "script_arg_bytes", script_arg_bytes
 admin_import "script_options", script_options
 admin_import "script_stop", script_stop
+admin_import "shell_path_quoted", shell_path_quoted
 admin_import "shell_overlay_base", shell_overlay_base
 admin_import "shell_path_word", shell_path_word
 admin_import "shell_string_word", shell_string_word

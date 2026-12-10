@@ -30,11 +30,6 @@ line_write_code
 %define cmd_srcmount overlay_srcmount
 srcmount_code
 %undef cmd_srcmount
-%define cmd_basename overlay_basename
-%define cmd_dirname overlay_dirname
-%include "pathname-tools.inc"
-%undef cmd_basename
-%undef cmd_dirname
 %define cmd_pwd overlay_pwd
 %define cmd_cd overlay_cd
 %define cd_path overlay_cd_path

@@ -68,7 +68,7 @@ loop_open:
     je .positional
     add si, 2
     call skip_spaces
-    call shell_expand
+    call shell_expand_for
     jc .expand_failed
     mov si, U(shell_expanded)
     mov bx, U(script_loop_words)

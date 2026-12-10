@@ -4993,6 +4993,38 @@ async function checkSubshellGroups(serial) {
   console.log('Passed: parenthesized groups restore shell state and release script frames after failure.');
 }
 
+async function checkForFields(serial) {
+  const clean = readFileSync(disk);
+  try {
+    const script = join(scratch, 'for-fields.sh');
+    writeFileSync(script, [
+      'IFS=:', "WORDS=':/a b::/bin:'",
+      'for word in $WORDS; do', 'echo "part=[$word]"', 'done',
+      'for word in "$WORDS" literal:colon; do', 'echo "literal=[$word]"', 'done',
+      "IFS=' :'", "WORDS='  a : :  b  '",
+      'for word in $WORDS; do', 'echo "mixed=[$word]"', 'done',
+      'IFS=', "WORDS='one two'",
+      'for word in $WORDS; do', 'echo "whole=[$word]"', 'done', 'unset IFS',
+      'for word in $WORDS; do', 'echo "default=[$word]"', 'done',
+      'IFS=:', 'for word in ${VALUE:=x:y}; do', 'echo "saved=[$word]"', 'done',
+      'echo "assigned=[$VALUE]"', '',
+    ].join('\n'));
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'for-fields.sh', script]);
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      const output = await command('sh /spool/for-fields.sh', '\r\nassigned=[x:y]\r\n');
+      const lines = ['part=[]', 'part=[/a b]', 'part=[]', 'part=[/bin]',
+        'literal=[:/a b::/bin:]', 'literal=[literal:colon]', 'mixed=[a]', 'mixed=[]', 'mixed=[b]',
+        'whole=[one two]', 'default=[one]', 'default=[two]', 'saved=[x]', 'saved=[y]', 'assigned=[x:y]'];
+      assert.ok(output.includes('\r\n' + lines.join('\r\n') + '\r\n'), output);
+      await command('echo $?', '\r\n0\r\n');
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: for lists split unquoted variables using IFS and preserve quoted values.');
+}
+
 async function checkForScripts(serial) {
   const clean = readFileSync(disk);
   const input = join(scratch, 'for-input');
@@ -8575,6 +8607,7 @@ try {
     await checkScriptComments(serial);
     await checkSubshellGroups(serial);
     await checkForScripts(serial);
+    await checkForFields(serial);
     await checkScriptTrace(serial);
     await checkRequiredParameters(serial);
     await checkScriptErrexit(serial);
