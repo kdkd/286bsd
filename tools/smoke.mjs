@@ -1256,7 +1256,9 @@ async function checkDhcpLease() {
   await consoleCommand('cc -o /spool/dhcp-syslogd /usr/src/ports/extra/syslogd.c', 'cc: wrote /spool/dhcp-syslogd');
   await consoleCommand('/spool/dhcp-syslogd &', 'started PID');
   await consoleCommand('netstat -an', 'udp   *.514');
-  await consoleCommand('dhclient', 'inet 10.0.2.25 netmask');
+  await consoleCommand('write /root/rc.conf ifconfig_ne0=DHCP', 'at286% ');
+  await consoleCommand('sh /etc/rc.local', 'inet 10.0.2.25 netmask');
+  await consoleCommand('rm /root/rc.conf', 'at286% ');
   oldLeaseAddress.copy(guestIp);
   arp();
   await waitFor('leased address ARP reply', () => guestMac);

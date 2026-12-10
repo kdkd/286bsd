@@ -206,6 +206,12 @@ default script on an installed system with a read-only root filesystem.
 The local script can set up networking, disable services with `inetd`,
 or start a daemon such as `syslogd &`.
 
+On the server, the default `rc.local` reads network settings from
+`/root/rc.conf` before starting daemons. Use `ifconfig_ne0="DHCP"`
+to request a lease at boot, or set `ifconfig_ne0` to an address and mask
+such as `"inet 192.0.2.10 netmask 255.255.255.0"`. Set
+`defaultrouter="192.0.2.1"` if the site needs a static gateway.
+
 For a one-shot clock update on the server build, put `dhclient` followed by
 `ntpdate pool.ntp.org` in `/root/rc.local`. Use `ntpdate -q pool.ntp.org`
 to check the server time. The clock uses UTC and whole seconds.
