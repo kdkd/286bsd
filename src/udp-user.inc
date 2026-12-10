@@ -284,7 +284,11 @@ proc_udp_recv:
     mov di, [udp_socket]
     mov cx, [ss:di+UDP_PENDING]
     cmp cx, -1
-    je udp_would_block
+    jne .available
+    test byte [udp_arguments+4], UDP_DONTWAIT
+    jnz udp_would_block
+    jmp syscall.retry
+.available:
     cmp cx, [udp_arguments+6]
     jbe .length
     mov cx, [udp_arguments+6]

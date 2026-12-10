@@ -87,7 +87,8 @@
 5. Start `syslogd` and other useful system daemons by default when their
    resident memory costs are small enough. Measure the cost with shared
    libc and retain site overrides in `rc.local`. The native `syslogd`
-   can already be started there.
+   can already be started there. It sleeps while waiting for UDP input.
+   A console-launched service occupies one of the console's two worker slots.
 6. `sievebench` runs the same integer sieve on 286BSD and modern Unix
    machines. Record the compiler options, pass count, checksum, and
    elapsed time. Revisit stock FreeBSD Ports benchmarks as the native

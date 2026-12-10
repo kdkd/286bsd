@@ -1413,6 +1413,8 @@ async function checkSyslog() {
   }
   const start = await consoleCommand('/spool/bin/syslogd &', 'started PID');
   const pid = start.match(/started PID (\d+)/)[1];
+  const idle = await consoleCommand('top -b -d 2 -s 1', 'syslogd');
+  assert.match(idle, /\r\n\s+\d+ root\s+SLEEP\s+[^\r\n]* syslogd\r\n/);
   await consoleCommand('netstat', 'udp   *.514');
   await consoleCommand('/spool/bin/syslogd', 'cannot bind UDP port 514');
   await consoleCommand('echo $?', '\r\n1\r\n');
