@@ -825,9 +825,11 @@ protected:
     xor di, di
     mov cx, STORE_BYTES/2
     rep stosw
+%ifndef CF_NET_DISK_CATALOG
     mov si, store_payload
     mov di, VFS_ROOT_OFFSET
     call unpack_shell
+%endif
     mov ax, STACK_SEG
     mov es, ax
     xor ax, ax
@@ -908,12 +910,17 @@ protected:
     mov si, mount_fat
     call boot_log
 .snapshots:
+%ifdef CF_NET_DISK_CATALOG
+    call net_catalog_load
+    jc .disk_state
+%endif
 %ifdef REBUILT_NET_STORE
     call net_store_load
 %endif
 %ifdef CF_COMMAND_OVERLAYS
     call cf_library_load
 %endif
+.disk_state:
     call disk_boot
     call spool_boot
 %endif

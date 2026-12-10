@@ -4,14 +4,13 @@ import { join } from 'node:path';
 import {
   bootLba, bootMagic, bootMax, checksumOffset, checksumWords, generationOffset,
   groupCount, groupSectors, rootLba, rootSourceLba, sectorBytes, spoolDirectoryMagic, spoolLba,
-  networkStore, netRuntimeLba, shellBinary, shellEnd, shellLayoutMagic, shellLayoutOffset, shellLba, shellMagic,
+  networkStore, netCatalogLba, netRuntimeLba, shellBinary, shellEnd, shellLayoutMagic, shellLayoutOffset, shellLba, shellMagic,
   shellStoreLayout, sourceLba,
   spoolMagic, spoolWideMagic, volumeSectors, sourceVolumeSectors,
   wideGroupCount, wideVolumeSectors, maxVolumeSectors, terminalCount, volumeMagic,
   vtSwapGeometryOffset, vtSwapLba, vtSwapMagic,
 } from './cf-layout.mjs';
 import { shellSource } from './mkshell.mjs';
-import { pack } from './pack.mjs';
 
 const args = process.argv.slice(2);
 const bootstrapLba = 1024;
@@ -253,9 +252,8 @@ if (companion) {
     if (!shell?.atSource || !info.values.has('shell_editor_extra_lba')) {
       throw new Error('Server source requires matching workstation and server shell templates');
     }
-    const prefixFile = 'store-net-prefix.bin';
     const netSource = shellSource(image, info, {
-      storePrefixPath: '/usr/src/sys/kern/' + prefixFile, residentRelinks: residentKernelRelinks,
+      diskNetStore: true, residentRelinks: residentKernelRelinks,
     });
     shellIncludes.push(['shell-cf-split.inc', Buffer.from(netSource)]);
     const relinks = residentRelinks(info);
@@ -271,7 +269,6 @@ if (companion) {
     if (!store.tail.equals(shell.store.tail)) {
       throw new Error('The server and workstation use different worker runtimes');
     }
-    shellIncludes.push([prefixFile, pack(store.catalog)]);
   }
   let partitionSectors = sourceVolumeSectors;
   if (cfWide) partitionSectors = shell ? maxVolumeSectors : wideVolumeSectors;
@@ -306,7 +303,8 @@ if (companion) {
       if (shell) {
         if (shell.sourceBootGap) kernelEnd = bootLba + 1 + sectors;
         if (shell.netStore) {
-          const { padded } = shell.netStore;
+          const { catalogPadded, padded } = shell.netStore;
+          writeSync(fd, catalogPadded, 0, catalogPadded.length, netCatalogLba * sectorBytes);
           writeSync(fd, padded, 0, padded.length, netRuntimeLba * sectorBytes);
         }
         writeSync(fd, shell.template, 0, shell.template.length, shellLba * sectorBytes);

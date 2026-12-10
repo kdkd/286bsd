@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import {
-  bootMax, checksumWords, groupFiles, groupSectors, moveChecksumOffset, moveLba, moveMagic, netRuntimeLba, sectorBytes,
+  bootMax, checksumWords, groupFiles, groupSectors, moveChecksumOffset, moveLba, moveMagic, netCatalogLba, netRuntimeLba, sectorBytes,
   rootLba, shellBinary, shellEnd, shellLba, spoolLba, wideGroupCount,
 } from './cf-layout.mjs';
 import { makeZStory, storyTitle, storyLine, storySignal } from './z-story.mjs';
@@ -913,17 +913,20 @@ async function checkNativeServerShell() {
     await command('/spool/raw-hello', '\r\nHello from the 80286.\r\n');
     await command('halt', 'System halted', false);
   }, '1M', rawDisk);
-  const damaged = readFileSync(expected);
-  damaged[netRuntimeLba * sectorBytes] ^= 1;
   const damagedVolume = join(scratch, 'server-damaged-volume.img');
   const damagedDisk = join(scratch, 'server-damaged.img');
-  writeFileSync(damagedVolume, damaged);
-  run(process.execPath, ['tools/mkcfboot.mjs', damagedDisk, 'build/cf-mbr.bin', damagedVolume]);
-  await boot(false, async (expect) => {
-    await expect('CF server runtime unreadable or damaged', false);
-    await expect('CF shell unavailable.', false);
-  }, '1M', damagedDisk);
-  console.log('Passed: the linked runtime boots from DOS CF and a raw CF partition. Recovery starts after runtime corruption.');
+  for (const [name, lba] of [['catalog', netCatalogLba], ['runtime', netRuntimeLba]]) {
+    const damaged = readFileSync(expected);
+    damaged[lba * sectorBytes] ^= 1;
+    writeFileSync(damagedVolume, damaged);
+    rmSync(damagedDisk, { force: true });
+    run(process.execPath, ['tools/mkcfboot.mjs', damagedDisk, 'build/cf-mbr.bin', damagedVolume]);
+    await boot(false, async (expect) => {
+      await expect('CF server ' + name + ' unreadable or damaged', false);
+      await expect('CF shell unavailable.', false);
+    }, '1M', damagedDisk);
+  }
+  console.log('Passed: the linked server boots from DOS CF and a raw CF partition and recovers after catalog or runtime corruption.');
 }
 
 async function checkDosCf() {

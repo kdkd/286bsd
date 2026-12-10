@@ -144,7 +144,8 @@ make -f /usr/src/sys/kern/Makefile.net NET_FLAGS="-DCF_XTIDE=1 -DNE2K_BASE=0x320
 
 Both builds write `/spool/286net.com` and `/spool/286net.rt`. Reboot to
 FreeDOS and export both files to the root of the DOS drive beside the
-matching `286NET.IMG`. The rebuilt loader reads `286NET.RT` at boot.
+matching `286NET.IMG`. The rebuilt loader reads the root catalog from
+that image and the worker runtime from `286NET.RT`.
 
 ```dos
 SPOOLGET C:\286BSD.IMG 286net.com C:\NEWNET.COM
@@ -210,8 +211,9 @@ SPOOLGET /N C:\286BSD.IMG C:\286NET.IMG C:\NEWNET.IMG C:\NEWNET.COM
 
 Save the original `286NET.IMG` under an unused backup name, rename
 `NEWNET.IMG` to `286NET.IMG`, and run `C:\NEWNET.COM /B:9600`. Both the
-release and rebuilt server loaders read the worker runtime and libc
-from the CF image and check their checksum before starting the shell.
+release and rebuilt server loaders read the root catalog, worker runtime
+and libc from the CF image and check their checksums before starting the
+shell. Keep the loader and CF image from the same build together.
 
 The host packer can produce the same image for comparison or testing.
 

@@ -20,6 +20,7 @@ export const shellMagic = Buffer.from('286BSD-SHELL-v1\0');
 export const shellLayoutOffset = 64;
 export const shellLayoutMagic = Buffer.from('286BSD-LAYOUT-v1\0');
 export const shellExtraLba = define('CF_SHELL_EXTRA_LBA');
+export const netCatalogLba = define('CF_NET_CATALOG_LBA');
 export const netRuntimeLba = define('CF_NET_RUNTIME_LBA');
 
 export function shellStoreLayout(image, { values, payloads }) {
@@ -40,16 +41,24 @@ export function shellStoreLayout(image, { values, payloads }) {
 
 export function networkStore(image, info) {
   const { catalog, tail } = shellStoreLayout(image, info);
-  const sectors = Math.ceil(tail.length / sectorBytes);
-  const end = netRuntimeLba + sectors;
-  if (!info.values.has('shell_editor_extra_lba') || !sectors ||
-      netRuntimeLba < bootLba + 1 + bootMax || end > shellExtraLba ||
-      info.overlays.some(({ lba, count }) => lba < end && lba + count > netRuntimeLba)) {
-    throw new Error('Invalid server runtime extent');
+  if (!info.values.has('shell_editor_extra_lba')) throw new Error('Expected the server shell');
+  function diskExtent(bytes, first, limit) {
+    const sectors = Math.ceil(bytes.length / sectorBytes);
+    const end = first + sectors;
+    if (!sectors || first < bootLba + 1 + bootMax || end > limit ||
+        info.overlays.some(({ lba, count }) => lba < end && lba + count > first)) {
+      throw new Error('Invalid server store extent at LBA ' + first);
+    }
+    const padded = Buffer.alloc(sectors * sectorBytes);
+    bytes.copy(padded);
+    return padded;
   }
-  const padded = Buffer.alloc(sectors * sectorBytes);
-  tail.copy(padded);
-  return { catalog, length: tail.length, padded };
+  return {
+    catalogBytes: catalog.length,
+    catalogPadded: diskExtent(catalog, netCatalogLba, netRuntimeLba),
+    length: tail.length,
+    padded: diskExtent(tail, netRuntimeLba, shellExtraLba),
+  };
 }
 const languageLba = define('CF_SHELL_LANGUAGE_LBA');
 const assemblerLba = define('CF_SHELL_AS_LBA');

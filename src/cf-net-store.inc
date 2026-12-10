@@ -1,6 +1,54 @@
-; The catalog is unpacked from the COM image. Load the remaining store
-; from disk to leave room for the kernel's BSS.
+; Load the server catalog and worker store before starting the shell.
 %define NET_STORE_BYTES (SRC_CACHE_STORE-VFS_WORKER_IMAGE)
+
+%ifdef CF_NET_DISK_CATALOG
+net_catalog_sectors equ (net_catalog_bytes+511)/512
+%if net_catalog_bytes != VFS_WORKER_IMAGE-VFS_ROOT_OFFSET
+    %error The server catalog does not match the store layout
+%endif
+%if CF_NET_CATALOG_LBA+net_catalog_sectors > CF_NET_RUNTIME_LBA || net_catalog_sectors*512 > NETBUF_BYTES
+    %error The server catalog exceeds its CF extent or staging buffer
+%endif
+
+net_catalog_load:
+    push es
+    cmp byte [cf_root_ready], 0
+    je .bad
+    ; Use the idle network buffers until the catalog checksum is verified.
+    push word NETBUF_SEG
+    pop es
+    xor di, di
+    mov dx, CF_NET_CATALOG_LBA
+    mov cx, net_catalog_sectors
+    mov al, 0x20
+    call ata_transfer
+    jc .bad
+    xor si, si
+    mov cx, net_catalog_sectors*512
+    call disk_checksum_at
+    cmp ax, net_catalog_checksum
+    jne .bad
+    push ds
+    push es
+    pop ds
+    push word STORE_SEG
+    pop es
+    mov di, VFS_ROOT_OFFSET
+    mov cx, net_catalog_bytes
+    rep movsb
+    pop ds
+    pop es
+    clc
+    ret
+.bad:
+    pop es
+    mov si, net_catalog_error
+    call boot_log
+    stc
+    ret
+
+net_catalog_error db "CF server catalog unreadable or damaged",13,10,0
+%endif
 
 %ifdef REBUILT_SHELL
     %define CF_NET_DISK_STORE 1

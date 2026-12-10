@@ -5,13 +5,13 @@ import { checksumWords, networkStore, sectorBytes, shellBinary } from './cf-layo
 import { writeGeneratedFile } from './generated-file.mjs';
 
 export function shellSource(image, info = shellBinary(image), {
-  storePrefixPath, residentRelinks = [], diskNetStore = false,
+  residentRelinks = [], diskNetStore = false,
 } = {}) {
   const { bytes: shellBytes, sectors, values: exports, payloads, overlays } = info;
 
   const values = [];
   const payload = [];
-  const diskStore = diskNetStore || storePrefixPath ? networkStore(image, info) : null;
+  const diskStore = diskNetStore ? networkStore(image, info) : null;
 
   function emitBytes(label, bytes) {
     payload.push(label + ':');
@@ -32,15 +32,10 @@ export function shellSource(image, info = shellBinary(image), {
     const bytes = image.subarray(value, end);
     if (label === 'store_payload' && overlays.length) {
       if (diskStore) {
-        if (storePrefixPath) values.push('%ifndef REBUILT_NET_STORE');
+        values.push('%define CF_NET_DISK_CATALOG 1', `net_catalog_bytes equ ${diskStore.catalogBytes}`,
+          `net_catalog_checksum equ ${checksumWords(diskStore.catalogPadded)}`, '%ifndef REBUILT_NET_STORE');
         values.push('%define CF_NET_DISK_STORE 1', `net_runtime_bytes equ ${diskStore.length}`,
-          `net_runtime_checksum equ ${checksumWords(diskStore.padded)}`);
-        if (storePrefixPath) {
-          values.push('%endif');
-          payload.push('store_payload:', `    incbin "${storePrefixPath}"`, 'store_payload_end:');
-        } else {
-          emitBytes(label, pack(diskStore.catalog));
-        }
+          `net_runtime_checksum equ ${checksumWords(diskStore.padded)}`, '%endif');
         continue;
       }
       payload.push('%ifdef REBUILT_STORE', 'store_payload:', '    incbin "/spool/store.pak"',
