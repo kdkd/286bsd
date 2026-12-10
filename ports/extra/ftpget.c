@@ -4,6 +4,8 @@
 #include <string.h>
 #include <unistd.h>
 
+enum { FTP_GET, FTP_PUT, FTP_NAMES, FTP_DETAILS };
+
 /* For PASV return the port in the reply. Otherwise return the FTP code. */
 int reply(int fd, int pasv)
 {
@@ -61,6 +63,7 @@ int usage(void)
 {
     write(2,"usage: ftpget HOST PORT REMOTE-PATH\r\n",37);
     write(2,"       ftp get|put HOST PORT REMOTE-PATH\r\n",42);
+    write(2,"       ftp ls|dir HOST PORT REMOTE-PATH\r\n",41);
     return 2;
 }
 
@@ -74,13 +77,13 @@ int main(int argc, char **argv)
 {
     char addr[16];
     char buf[160];
-    int ctrl, data, put, first, i, n, port, length;
+    int ctrl, data, mode=FTP_GET, first=1, i, n, port, length;
 
-    put=0;
-    first=1;
     if (argc==5) {
         first=2;
-        if (!strcmp(argv[1],"put")) put=1;
+        if (!strcmp(argv[1],"put")) mode=FTP_PUT;
+        else if (!strcmp(argv[1],"ls")) mode=FTP_NAMES;
+        else if (!strcmp(argv[1],"dir")) mode=FTP_DETAILS;
         else if (strcmp(argv[1],"get")) return usage();
     } else if (argc!=4) return usage();
     memset(addr,0,16);
@@ -92,7 +95,7 @@ int main(int argc, char **argv)
         port=port*10+n;
     }
     length=strlen(argv[first+2]);
-    if (!port || length<1 || length>152) return usage();
+    if (!port || (!length && mode<FTP_NAMES) || length>152) return usage();
     for (i=0; i<length; i++) {
         n=argv[first+2][i];
         if (n<32 || n>126) return usage();
@@ -122,18 +125,25 @@ int main(int argc, char **argv)
     addr[3]=port;
     data=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);
     if (data<0 || connect(data,addr,16)) return failure();
-    if (put) memcpy(buf,"STOR ",5);
-    else memcpy(buf,"RETR ",5);
-    memcpy(&buf[5],argv[first+2],length);
-    buf[5+length]=13;
-    buf[6+length]=10;
-    if (write(ctrl,buf,7+length)!=7+length) return failure();
+    if (mode==FTP_PUT) memcpy(buf,"STOR",4);
+    else if (mode==FTP_NAMES) memcpy(buf,"NLST",4);
+    else if (mode==FTP_DETAILS) memcpy(buf,"LIST",4);
+    else memcpy(buf,"RETR",4);
+    i=4;
+    if (length) {
+        buf[i++]=' ';
+        memcpy(&buf[i],argv[first+2],length);
+        i+=length;
+    }
+    buf[i++]=13;
+    buf[i++]=10;
+    if (write(ctrl,buf,i)!=i) return failure();
     n=reply(ctrl,0);
     if (n!=125 && n!=150) return failure();
     /* Reuse the argument and pathname offsets as stream descriptors. */
     first=data;
     length=1;
-    if (put) {
+    if (mode==FTP_PUT) {
         first=0;
         length=data;
     }

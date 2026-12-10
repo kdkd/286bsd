@@ -1,16 +1,20 @@
 FTP(1)                    286BSD General Commands                    FTP(1)
 
 NAME
-     ftp - retrieve or upload a file over FTP
+     ftp - list directories and transfer files over FTP
 
 SYNOPSIS
      ftp get host port remote-path
      ftp put host port remote-path
+     ftp ls host port remote-path
+     ftp dir host port remote-path
 
 DESCRIPTION
      Log in anonymously to an IPv4 FTP server and transfer a file in
      binary passive mode. Get writes to standard output. Put reads from
      standard input. Quote remote paths containing spaces.
+     Use ls for names or dir for a detailed listing on standard output.
+     An empty quoted path lists the current directory.
 
      Exit status is 0 after a successful transfer, 1 for a transfer
      failure and 2 for invalid arguments. A failed get can leave a
@@ -19,6 +23,7 @@ DESCRIPTION
 EXAMPLES
      ftp get 192.0.2.1 21 /pub/archive.tar > /spool/archive.tar
      ftp put 192.0.2.1 21 /incoming/archive.tar < /spool/archive.tar
+     ftp ls 192.0.2.1 21 /pub
 
 SEE ALSO
      fetch(1), ftpget(1), nc(1)

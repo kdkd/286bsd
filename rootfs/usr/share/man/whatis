@@ -35,7 +35,7 @@ fputs(3) - write a string to a file stream
 fread(3) - read items from a file stream
 fseek(3) - set the position of a file stream
 ftell(3) - report the position of a file stream
-ftp(1) - retrieve or upload a file over FTP
+ftp(1) - list directories and transfer files over FTP
 ftpget(1) - retrieve a file over FTP
 fwrite(3) - write items to a file stream
 getc(3) - read a byte from a file stream

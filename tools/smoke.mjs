@@ -1994,6 +1994,23 @@ async function checkFtpGet() {
     await waitFor('client closes the FTP control connection', () => control.finished);
     if (success) await consoleCommand('cp /spool/ftp-recv /spool/ftp-send', 'at286% ');
   }
+  for (const [mode, path, verb, body] of [
+    ['ls', 'pub files', 'NLST pub files', 'readme.txt\r\nsource.tar\r\n'],
+    ['dir', '', 'LIST', '-rw-r--r-- 1 root wheel 12 Dec 10 readme.txt\r\n'],
+  ]) {
+    const { start, control, data, reply } = await connectFtp(
+      `/spool/bin/ftp ${mode} 10.0.2.2 ${ftpGetPort} "${path}"`);
+    await reply(verb, '150 Opening data connection for listing');
+    await waitFor('space in the listing receive queue', () => data.window >= body.length);
+    data.sentFin = true;
+    tcp(data, 25, Buffer.from(body));
+    await waitFor('client releases the listing connection', () => data.finished);
+    tcp(control, 24, Buffer.from('226 Transfer complete\r\n'));
+    await waitFor('FTP listing completion prompt', () => serial.slice(start).endsWith('at286% '));
+    assert.ok(serial.slice(start).includes('\r\n' + body), serial.slice(start));
+    await consoleCommand('echo $?', '\r\n0\r\n');
+    await waitFor('client closes FTP control after listing', () => control.finished);
+  }
   await consoleCommand('true > /spool/ftp-empty', 'at286% ');
   for (const [name, path, body, status, code] of [
     ['uploaded file', 'ftp-send', fetchBody, 0, '226 Transfer complete'],
@@ -2013,7 +2030,7 @@ async function checkFtpGet() {
   await consoleCommand('/spool/bin/ftpget 10.0.2.2 65536 file', 'usage: ftpget');
   await consoleCommand('echo $?', '\r\n2\r\n');
   assert.deepEqual(nativeDnsNames, ['archive.test', 'mirror.test']);
-  console.log('Passed: ftp and ftpget follow DNS aliases, transfer exact binary and empty files, and check the final control reply.');
+  console.log('Passed: ftp and ftpget follow DNS aliases, list directories, transfer exact binary and empty files, and check the final control reply.');
 }
 
 async function checkTraceroute() {
