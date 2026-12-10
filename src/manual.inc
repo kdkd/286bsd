@@ -250,6 +250,8 @@ man_topic_fwrite db "fwrite",0
 man_topic_fseek db "fseek",0
 man_topic_ftell db "ftell",0
 man_topic_rewind db "rewind",0
+man_topic_printf db "printf",0
+man_topic_snprintf db "snprintf",0
 man_lib_aliases:
     dw U(man_topic_free), U(man_topic_malloc)
     dw U(man_topic_calloc), U(man_topic_malloc)
@@ -270,6 +272,7 @@ man_lib_aliases:
     dw U(man_topic_fseek), U(man_topic_fopen)
     dw U(man_topic_ftell), U(man_topic_fopen)
     dw U(man_topic_rewind), U(man_topic_fopen)
+    dw U(man_topic_printf), U(man_topic_snprintf)
     dw 0
 man_no_match db "No matching manual entries",13,10,0
 man_query_usage db "usage: man [-f NAME | -k KEYWORD | [SECTION] PAGE]",13,10

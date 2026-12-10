@@ -21,6 +21,36 @@ export const shellLayoutOffset = 64;
 export const shellLayoutMagic = Buffer.from('286BSD-LAYOUT-v1\0');
 export const shellExtraLba = define('CF_SHELL_EXTRA_LBA');
 export const netRuntimeLba = define('CF_NET_RUNTIME_LBA');
+
+export function shellStoreLayout(image, { values, payloads }) {
+  const store = payloads.find(({ label }) => label === 'store_payload');
+  const catalog = values.get('VFS_ROOT_BYTES') + values.get('VFS_CATALOG_BYTES');
+  const clock = values.get('root_clock_source_bytes');
+  const clockAt = catalog + values.get('worker_image_bytes') + values.get('worker_extensions_bytes');
+  if (store?.type !== 3 || !(catalog > 0 && clock > 0) ||
+      store.end - store.value !== clockAt + clock + values.get('lib_archive_bytes')) {
+    throw new Error('Invalid CF store layout');
+  }
+  return {
+    catalog: image.subarray(store.value, store.value + catalog),
+    clock: image.subarray(store.value + clockAt, store.value + clockAt + clock),
+    tail: image.subarray(store.value + catalog, store.end),
+  };
+}
+
+export function networkStore(image, info) {
+  const { catalog, tail } = shellStoreLayout(image, info);
+  const sectors = Math.ceil(tail.length / sectorBytes);
+  const end = netRuntimeLba + sectors;
+  if (!info.values.has('shell_editor_extra_lba') || !sectors ||
+      netRuntimeLba < bootLba + 1 + bootMax || end > shellExtraLba ||
+      info.overlays.some(({ lba, count }) => lba < end && lba + count > netRuntimeLba)) {
+    throw new Error('Invalid server runtime extent');
+  }
+  const padded = Buffer.alloc(sectors * sectorBytes);
+  tail.copy(padded);
+  return { catalog, length: tail.length, padded };
+}
 const languageLba = define('CF_SHELL_LANGUAGE_LBA');
 const assemblerLba = define('CF_SHELL_AS_LBA');
 const separateLanguageLimits = new Map([[1488, 1510], [languageLba, assemblerLba]]);

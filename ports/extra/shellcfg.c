@@ -106,6 +106,14 @@ static int body_path(char *name, char *path, int profile)
     return 1;
 }
 
+static void emit_value(char *name, int value)
+{
+    fputs(name, stdout);
+    fputs(" equ ", stdout);
+    printf("%d", value);
+    putchar('\n');
+}
+
 static int patch_line(char *line, int *layout)
 {
     int len, size;
@@ -134,7 +142,7 @@ static int patch_line(char *line, int *layout)
                 fputs("\r\n",stderr);
                 return 1;
             }
-            printf("%s equ %d\n",line,result[0]);
+            emit_value(line, result[0]);
             layout[BODY_SECTORS]=0;
             layout[SUMS_WRITTEN]++;
             return 0;
@@ -159,8 +167,8 @@ static int runtime_layout(void)
     if (size<=0 || size>8192) return 1;
     sectors=(size+SECTOR_BYTES-1)/SECTOR_BYTES;
     if (body_sum(path,sectors,size,result)) return 1;
-    printf("net_runtime_bytes equ %d\n",size);
-    printf("net_runtime_checksum equ %d\n",result[0]);
+    emit_value("net_runtime_bytes", size);
+    emit_value("net_runtime_checksum", result[0]);
     return 0;
 }
 

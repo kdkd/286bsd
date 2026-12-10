@@ -5,6 +5,9 @@
 %endmacro
 
 %ifdef CF_COMMAND_OVERLAYS
+%define CC_DECIMAL_TARGET 0xffea
+%define CC_PRINTF_TARGET 0xffeb
+%define CC_SNPRINTF_TARGET 0xffec
 %define CC_FSEEK_TARGET 0xffed
 %define CC_FTELL_TARGET 0xffee
 %define CC_REWIND_TARGET 0xffef

@@ -63,12 +63,11 @@ int main(int argc, char **argv)
     if (gettimeofday(stamp, 0) == 0)
         random_state = (random_state ^ stamp[0] ^ stamp[1]) & 32767;
     if (prefix) {
-        size = strlen(prefix);
-        if (!size || size > 51 || strchr(prefix, '/'))
+        if (!*prefix || strchr(prefix, '/'))
             return fail("mktemp: invalid prefix", 1);
-        memcpy(generated, "/tmp/", 5);
-        memcpy(&generated[5], prefix, size);
-        memcpy(&generated[5 + size], ".XXXXXX", 8);
+        size = snprintf(generated, sizeof generated, "/tmp/%s.XXXXXX", prefix);
+        if (size < 0 || size >= sizeof generated)
+            return fail("mktemp: invalid prefix", 1);
         status = create_temp(generated, directory);
         if (status) return status;
     } else if (optind == argc) return create_temp("/tmp/tmp.XXXXXX", directory);

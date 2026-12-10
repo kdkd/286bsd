@@ -8,6 +8,9 @@ org 0x100
 %endif
 %include SHELL_INCLUDE
 %undef SHELL_INCLUDE
+%ifdef CF_NET_DISK_STORE
+    %define REBUILT_NET_STORE 1
+%endif
 %ifdef CF_COMMAND_OVERLAYS
     %define CF_ROOT_EXTRA (cf_root_extra_sectors > 0)
 %else

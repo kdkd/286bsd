@@ -7,8 +7,8 @@ compiler_import "CC_SOURCE_MAX", CC_SOURCE_MAX
 compiler_import "asm_prefix", asm_prefix
 compiler_import "bsd_last_slash", bsd_last_slash
 compiler_import "cc_id_char", cc_id_char
-compiler_import "cc_link_references", cc_link_references
-compiler_import "cc_link_runtime", cc_link_runtime
+compiler_import "cc_link_append", cc_link_append
+compiler_import "cc_link_format", cc_link_format
 compiler_import "cc_macro_ident", cc_macro_ident
 compiler_import "cc_macros", cc_macros
 compiler_import "cc_output", cc_output
@@ -27,6 +27,7 @@ compiler_import "line", line
 compiler_import "literal_buffer", literal_buffer
 compiler_import "newline", newline
 compiler_import "ok", ok
+compiler_import "open_file", open_file
 compiler_import "path_buf", path_buf
 compiler_import "pipe_disk_name", pipe_disk_name
 compiler_import "print", print

@@ -75,77 +75,40 @@ encode_native_program:
 cc_output dw 0
 
 %ifdef CF_COMMAND_OVERLAYS
-cc_link_runtime:
-    mov si, U(cc_link_references)
-    mov cx, WORKER_LIBRARY_CALLS
-.referenced:
-    lodsw
-    test ax, ax
-    jnz .load
-    loop .referenced
-    ret
-.load:
+cc_link_format:
+    mov ax, [bx]
+    or ax, [bx+2]
+    or ax, [bx+4]
+    jz .unused
+    push bx
     push di
-    mov si, U(cc_worker_file)
+    mov si, U(cc_format_file)
     call open_file
     pop di
-    jc .bad
-    cmp cx, WORKER_ALLOC_EXT_BYTES+WORKER_STDIO_BYTES
-    je .object
-.bad:
-    stc
+    pop bx
+    jc cc_link_append.full
+    cmp cx, WORKER_FORMAT_BYTES
+    jne cc_link_append.full
+    mov ax, [bx+2]
+    or ax, [bx+4]
+    mov ax, cx
+    jnz .size
+    mov ax, WORKER_DECIMAL_BYTES
+.size:
+    mov cx, WORKER_FORMAT_CALLS
+    jmp cc_link_append
+.unused:
+    clc
     ret
-.object:
-    mov bp, si
 
-    ; Keep the small allocator prefix in programs that only call malloc/free.
-    mov ax, WORKER_ALLOC_EXT_BYTES
-    cmp word [U(cc_allocator_calls)+6], 0
-    jne .heap
-    mov ax, WORKER_ALLOC_CALLOC_BYTES
-    cmp word [U(cc_allocator_calls)+4], 0
-    jne .heap
-    mov ax, [U(cc_allocator_calls)]
-    or ax, [U(cc_allocator_calls)+2]
-    jz .streams
-    mov ax, WORKER_ALLOC_BYTES
-.heap:
-    mov bx, U(cc_allocator_calls)
-    mov cx, WORKER_ALLOC_CALLS
-    call .append
-    jc .return
-
-.streams:
-    mov si, U(cc_stdio_calls)
-    mov cx, WORKER_STDIO_CALLS
-.stream_call:
-    lodsw
-    test ax, ax
-    jnz .stdio
-    loop .stream_call
-    jmp short .done
-.stdio:
-    mov ax, WORKER_STDIO_BYTES
-    cmp si, U(cc_stdio_block_calls)
-    jbe .stdio_size
-    mov ax, WORKER_STDIO_BLOCK_BYTES
-    cmp si, U(cc_stdio_file_calls)
-    jbe .stdio_size
-    mov ax, WORKER_STDIO_FILE_BYTES
-    cmp si, U(cc_stdio_output_calls)
-    jbe .stdio_size
-    mov ax, WORKER_STDIO_OUTPUT_BYTES
-.stdio_size:
-    lea si, [bp+WORKER_ALLOC_EXT_BYTES]
-    mov bx, U(cc_stdio_calls)
-    mov cx, WORKER_STDIO_CALLS
+cc_format_file db "/lib/libfmt.o",0
 
 ; Append AX bytes from SI. BX points to the call chains for CX near jumps.
-.append:
+cc_link_append:
     mov dx, U(literal_buffer)
     sub dx, di
     cmp dx, ax
-    jb .bad
+    jb .full
     push cx
     mov dx, di
     mov cx, ax
@@ -157,9 +120,7 @@ cc_link_runtime:
     call .patch
     add dx, 3
     loop .entry
-.done:
     clc
-.return:
     ret
 .patch:
     test ax, ax
@@ -172,12 +133,7 @@ cc_link_runtime:
     jmp .patch
 .patched:
     ret
-
-cc_link_references:
-cc_stdio_calls times 3 dw 0
-cc_stdio_block_calls times 7 dw 0
-cc_stdio_file_calls times 3 dw 0
-cc_stdio_output_calls times 2 dw 0
-cc_allocator_calls times WORKER_ALLOC_CALLS dw 0
-cc_worker_file db "/lib/libworker.o",0
+.full:
+    stc
+    ret
 %endif

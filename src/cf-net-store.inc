@@ -3,6 +3,9 @@
 %define NET_STORE_BYTES (SRC_CACHE_STORE-VFS_WORKER_IMAGE)
 
 %ifdef REBUILT_SHELL
+    %define CF_NET_DISK_STORE 1
+%endif
+%ifdef CF_NET_DISK_STORE
 net_runtime_sectors equ (net_runtime_bytes+511)/512
 %if net_runtime_bytes != NET_STORE_BYTES
     %error The rebuilt server runtime does not match the store layout

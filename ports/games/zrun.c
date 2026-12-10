@@ -82,7 +82,7 @@ static int branch(int condition)
 
     if (!(flags & 64)) {
         offset = (offset << 8) | read_byte();
-        if (offset & 0x2000) offset = offset | 0xc000;
+        if (offset & 0x2000) offset |= 0xc000;
     }
     if (read_error) return 1;
     if ((flags >> 7) != condition) return 0;
@@ -101,13 +101,13 @@ static void zscii(int value)
 static int print_text(int allow_abbrev)
 {
     char *punctuation = " \n0123456789.,!?_#'\"/\\-:()";
-    int word, bit, symbol, shift = 0, abbreviation = -1, value = 0;
+    int word, bit, symbol, shift = 0, abbreviation = -1, value;
     int resume[2];
 
     for (;;) {
         word = read_word();
         if (read_error) return 1;
-        for (bit = 10; bit >= 0; bit = bit - 5) {
+        for (bit = 10; bit >= 0; bit -= 5) {
             symbol = (word >> bit) & 31;
             if (shift >= 3) {
                 if (shift == 4) {
@@ -216,9 +216,7 @@ int main(int argc, char **argv)
             }
             if (read_error) break;
             if (kind <= 3) {
-                if (kind == 2) kind = high < operand;
-                else kind = high > operand;
-                if (branch(kind)) break;
+                if (branch(kind == 2 ? high < operand : high > operand)) break;
                 continue;
             }
             if (kind != 13) {
@@ -256,7 +254,9 @@ int main(int argc, char **argv)
             }
             continue;
         }
-        printf("zrun: unsupported opcode %u\n", opcode);
+        write(1, "zrun: unsupported opcode ", 25);
+        printf("%d", opcode);
+        putchar('\n');
         return 1;
     }
     puts("zrun: incomplete or invalid story data");

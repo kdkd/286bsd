@@ -68,6 +68,7 @@ paste(1) - join matching lines into columns
 pipe(2) - create an anonymous pipe
 poll(2) - wait for file descriptor events
 printf(1) - format arguments and binary bytes
+printf(3) - format text and numbers
 rev(1) - reverse the bytes in each input line
 rewind(3) - reposition a file stream to the beginning
 putc(3) - write a byte to a file stream
@@ -79,6 +80,7 @@ realloc(3) - resize a worker heap allocation
 sbrk(2) - change a native worker's program break
 sh(1) - run shell commands and scripts
 sh-cf(1) - disk-loaded shell features
+snprintf(3) - format text and numbers in a bounded buffer
 split(1) - divide a file into pieces by byte or line count
 syslogd(1) - receive and record UDP syslog messages
 telnet(1) - connect to a remote Telnet server

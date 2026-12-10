@@ -1,14 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { pack } from './pack.mjs';
-import { checksumWords, sectorBytes, shellBinary } from './cf-layout.mjs';
+import { checksumWords, networkStore, sectorBytes, shellBinary } from './cf-layout.mjs';
 import { writeGeneratedFile } from './generated-file.mjs';
 
-export function shellSource(image, info = shellBinary(image), storePrefixPath, residentRelinks = []) {
+export function shellSource(image, info = shellBinary(image), {
+  storePrefixPath, residentRelinks = [], diskNetStore = false,
+} = {}) {
   const { bytes: shellBytes, sectors, values: exports, payloads, overlays } = info;
 
   const values = [];
   const payload = [];
+  const diskStore = diskNetStore ? networkStore(image, info) : null;
 
   function emitBytes(label, bytes) {
     payload.push(label + ':');
@@ -28,6 +31,12 @@ export function shellSource(image, info = shellBinary(image), storePrefixPath, r
   for (const { type, label, value, end } of payloads) {
     const bytes = image.subarray(value, end);
     if (label === 'store_payload' && overlays.length) {
+      if (diskStore) {
+        values.push('%define CF_NET_DISK_STORE 1', `net_runtime_bytes equ ${diskStore.length}`,
+          `net_runtime_checksum equ ${checksumWords(diskStore.padded)}`);
+        emitBytes(label, pack(diskStore.catalog));
+        continue;
+      }
       payload.push(storePrefixPath ? '%ifdef REBUILT_NET_STORE' : '%ifdef REBUILT_STORE', 'store_payload:');
       payload.push(`    incbin "${storePrefixPath || '/spool/store.pak'}"`, 'store_payload_end:', '%else');
       emitBytes(label, pack(bytes));
@@ -52,6 +61,7 @@ export function shellSource(image, info = shellBinary(image), storePrefixPath, r
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  const [, , input, output] = process.argv;
-  writeGeneratedFile(output, shellSource(readFileSync(input)));
+  const [, , input, output, option] = process.argv;
+  if (option && option !== '--disk-net-store') throw new Error('Unknown shell source option: ' + option);
+  writeGeneratedFile(output, shellSource(readFileSync(input), undefined, { diskNetStore: Boolean(option) }));
 }

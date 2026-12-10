@@ -851,7 +851,7 @@ cc_call_native:
     stosb
     pop ax
 %ifdef CF_COMMAND_OVERLAYS
-    cmp ax, CC_FSEEK_TARGET
+    cmp ax, CC_DECIMAL_TARGET
     jae .linked
 %endif
     add ax, U(executable)-W(worker_text)-2
@@ -861,7 +861,7 @@ cc_call_native:
     ret
 %ifdef CF_COMMAND_OVERLAYS
 .linked:
-    sub ax, CC_FSEEK_TARGET
+    sub ax, CC_DECIMAL_TARGET
     shl ax, 1
     mov bx, ax
     mov ax, di
@@ -1412,6 +1412,7 @@ compiled db "cc: a.out: ",0
 %ifdef CF_COMMAND_OVERLAYS
 %include "cc-printf.inc"
 %include "cc-getopt.inc"
+%include "cc-link.inc"
 %endif
 
 %include "cc-control.inc"

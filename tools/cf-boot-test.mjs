@@ -241,6 +241,43 @@ async function checkNativeStreams(serial) {
   console.log('Passed: native FILE pointers support two open files, append, binary reads, EOF, and redirected standard streams.');
 }
 
+async function checkNativeFormatting(serial) {
+  const source = join(scratch, 'formats.c');
+  writeFileSync(source, [
+    '#include <stdio.h>', '#include <string.h>', 'int main(void){',
+    'char a[80], b[8]; int n;',
+    'n=snprintf(a,sizeof a,"%#06x/%+d/%u/%#o",42,7,65535,9);',
+    'if(n!=19 || strcmp(a,"0x002a/+7/65535/011")) return 11;',
+    'n=snprintf(a,sizeof a,"%-*.*s!%.*d!%c%%",5,3,"abcdef",4,-12,\'Z\');',
+    'if(n!=14 || strcmp(a,"abc  !-0012!Z%")) return 12;',
+    'n=snprintf(a,sizeof a,"[%5.0u][%#.0o][%#X]",0,0,43981);',
+    'if(n!=18 || strcmp(a,"[     ][0][0XABCD]")) return 13;',
+    'a[5]=\'X\'; if(snprintf(a,5,"%s","abcde")!=5 || strcmp(a,"abcd") || a[5]!=\'X\') return 14;',
+    'if(snprintf(0,0,"%d:%s",-32768,"abc")!=10) return 15;',
+    'if(snprintf(a,1,"%d",9)!=1 || a[0]) return 16;',
+    'if(snprintf(a,sizeof a,"%c%c",0,\'q\')!=2 || a[0] || a[1]!=\'q\' || a[2]) return 17;',
+    'if(snprintf(b,sizeof b,"%d",snprintf(a,sizeof a,"nested"))!=1 || strcmp(b,"6") || strcmp(a,"nested")) return 18;',
+    'if(snprintf(0,0,"%*s!",32767,"")!=-1) return 19;',
+    'if(printf("%d",-32768)!=6) return 20; putchar(10);',
+    'return printf("native formatter passed %04d %s\\n",42,"ok")!=32;}', '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'formats.c', source]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('man 3 printf | head -n 1', '\r\nSNPRINTF(3)  286BSD Library Functions\r\n');
+    await command('cc -o /spool/formats /spool/formats.c', 'cc: wrote /spool/formats');
+    await command('/spool/formats', '\r\n-32768\r\nnative formatter passed 0042 ok\r\n');
+    await command('echo $?', '\r\n0\r\n');
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    await command('as -O -I /usr/src/sys/kern -b -o /spool/libfmt.o /usr/src/sys/kern/worker-format.asm',
+      'as: wrote /spool/libfmt.o');
+    await command('cmp /spool/libfmt.o /lib/libfmt.o', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('rm /spool/formats /spool/formats.c /spool/libfmt.o', prompt);
+  });
+  console.log('Passed: native formatting handles widths, precision, truncation, counts and nested calls and the guest rebuilds the formatter.');
+}
+
 async function checkNativeBlockIO(serial) {
   const source = join(scratch, 'blocks.c');
   const input = join(scratch, 'block-input');
@@ -8079,6 +8116,7 @@ try {
     await checkAllocator(serial);
     await checkResize(serial);
     await checkNativeStreams(serial);
+    await checkNativeFormatting(serial);
     await checkNativeBlockIO(serial);
     await checkNativeStreamStatus(serial);
     await checkNativePushback(serial);

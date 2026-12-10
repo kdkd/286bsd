@@ -1,0 +1,31 @@
+SNPRINTF(3)  286BSD Library Functions
+
+NAME
+    printf, snprintf - format text and numbers
+
+SYNOPSIS
+    #include <stdio.h>
+
+    int printf(const char *format, ...);
+    int snprintf(char *out, size_t size, const char *format, ...);
+
+DESCRIPTION
+    printf writes to stdout. snprintf writes at most size bytes, counting
+    the terminating NUL. A size of zero measures the output and permits a
+    null output pointer. A positive size always leaves a terminated string.
+
+    The CF compiler accepts literal formats with up to eight arguments.
+    The conversions are d, i, u, o, x, X, c, s, and %%. Integer conversions
+    use 16-bit values. Width and precision accept decimal numbers or *.
+    The flags -, +, space, #, and 0 control alignment, sign, base, and padding.
+
+RETURN VALUES
+    Both functions return the formatted byte count excluding the final NUL.
+    snprintf returns the full count even when it truncates. A count above
+    32767, a field that exceeds that limit, or a failed write returns -1.
+
+EXAMPLE
+    snprintf(path, sizeof path, "/tmp/%s.%04x", stem, tag);
+
+SEE ALSO
+    printf(1), cc(1)

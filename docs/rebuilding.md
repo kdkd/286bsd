@@ -207,9 +207,9 @@ SPOOLGET /N C:\286BSD.IMG C:\286NET.IMG C:\NEWNET.IMG C:\NEWNET.COM
 ```
 
 Save the original `286NET.IMG` under an unused backup name, rename
-`NEWNET.IMG` to `286NET.IMG`, and run `C:\NEWNET.COM /B:9600`. The DOS
-loader reads the worker runtime and libc from `286NET.IMG` and checks
-their checksum before starting the shell.
+`NEWNET.IMG` to `286NET.IMG`, and run `C:\NEWNET.COM /B:9600`. Both the
+release and rebuilt server loaders read the worker runtime and libc
+from the CF image and check their checksum before starting the shell.
 
 The host packer can produce the same image for comparison or testing.
 
@@ -231,12 +231,19 @@ use the worker's existing descriptor limit and write bytes directly.
 Use `stdin`, `stdout`, and `stderr` with shell redirection as usual.
 The compiler links these routines from the same library.
 
+The compiler links `printf` and `snprintf` from `/lib/libfmt.o`.
+They accept literal formats, integer and string conversions, field widths,
+and precisions. `snprintf` returns the required length even when the
+destination fills. Run `man 3 snprintf` for the conversion rules.
+
 ```sh
 srcmount
 as -O -I /usr/src/sys/kern -b -o /spool/libheap.o /usr/src/sys/kern/worker-alloc.asm
 as -O -I /usr/src/sys/kern -b -o /spool/libstdio.o /usr/src/sys/kern/worker-stdio.asm
 cat /spool/libheap.o /spool/libstdio.o > /spool/libworker.o
 cmp /spool/libworker.o /lib/libworker.o
+as -O -I /usr/src/sys/kern -b -o /spool/libfmt.o /usr/src/sys/kern/worker-format.asm
+cmp /spool/libfmt.o /lib/libfmt.o
 ```
 
 ## Rebuild the workstation shell

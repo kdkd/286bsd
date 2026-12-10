@@ -165,7 +165,10 @@ build/libheap.o: src/worker-alloc.asm src/abi.inc src/user-asm.inc | build
 build/libstdio.o: src/worker-stdio.asm src/abi.inc src/user-asm.inc | build
 	$(NASM) -I src/ -f bin -o $@ $<
 
-build/rootfs-cf.inc: tools/rootfs.mjs tools/generated-file.mjs src/commands.def build/libheap.o build/libstdio.o $(shell find rootfs -type f) | build
+build/libfmt.o: src/worker-format.asm src/format-spec.inc src/abi.inc src/user-asm.inc | build
+	$(NASM) -I src/ -f bin -o $@ $<
+
+build/rootfs-cf.inc: tools/rootfs.mjs tools/generated-file.mjs src/commands.def build/libheap.o build/libstdio.o build/libfmt.o $(shell find rootfs -type f) | build
 	$(NODE) tools/rootfs.mjs $@
 
 build/shell-at.bin: SHELL_DEFINES = -DNO_NIC=1
@@ -174,12 +177,13 @@ build/shell-at-cf.bin: SHELL_DEFINES = -DCF_ROOT=1 -DNO_NIC=1
 build/shell-at-test.bin: SHELL_DEFINES = -DNO_NIC=1 -DSELFTEST_BOOT=1
 build/shell-cf-split.bin: SHELL_DEFINES = -DCF_ROOT=1 -DCF_SPLIT_SHELL=1
 build/shell-at-cf-split.bin: SHELL_DEFINES = -DCF_ROOT=1 -DNO_NIC=1 -DCF_SPLIT_SHELL=1
+build/shell-cf-split.inc: SHELL_SOURCE_FLAGS = --disk-net-store
 
 build/shell-%.bin: src/shell.asm $(wildcard src/*.inc) build/rootfs.inc build/rootfs-cf.inc | build
 	$(NASM) $(SHELL_DEFINES) -I src/ -I build/ -f bin -o $@ $<
 
 build/shell-%.inc: build/shell-%.bin tools/mkshell.mjs tools/pack.mjs tools/cf-layout.mjs tools/generated-file.mjs | build
-	$(NODE) tools/mkshell.mjs $< $@
+	$(NODE) tools/mkshell.mjs $< $@ $(SHELL_SOURCE_FLAGS)
 
 build/286BSD.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-net.inc | build
 	$(NASM) -DNE2K_BASE=$(NE2K_BASE) -I src/ -I build/ -f bin -l build/kernel.lst -o $@ $<

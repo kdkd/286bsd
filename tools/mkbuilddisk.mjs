@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import {
   bootLba, bootMagic, bootMax, checksumOffset, checksumWords, generationOffset,
   groupCount, groupSectors, rootLba, rootSourceLba, sectorBytes, spoolDirectoryMagic, spoolLba,
-  shellBinary, shellEnd, shellLayoutMagic, shellLayoutOffset, shellLba, shellMagic, sourceLba,
+  networkStore, netRuntimeLba, shellBinary, shellEnd, shellLayoutMagic, shellLayoutOffset, shellLba, shellMagic,
+  shellStoreLayout, sourceLba,
   spoolMagic, spoolWideMagic, volumeSectors, sourceVolumeSectors,
   wideGroupCount, wideVolumeSectors, maxVolumeSectors, terminalCount, volumeMagic,
   vtSwapGeometryOffset, vtSwapLba, vtSwapMagic,
@@ -253,7 +254,9 @@ if (companion) {
       throw new Error('Server source requires matching workstation and server shell templates');
     }
     const prefixFile = 'store-net-prefix.bin';
-    const netSource = shellSource(image, info, '/usr/src/sys/kern/' + prefixFile, residentKernelRelinks);
+    const netSource = shellSource(image, info, {
+      storePrefixPath: '/usr/src/sys/kern/' + prefixFile, residentRelinks: residentKernelRelinks,
+    });
     shellIncludes.push(['shell-cf-split.inc', Buffer.from(netSource)]);
     const relinks = residentRelinks(info);
     shellIncludes.push(...shellImportFiles(info.imports, ['admin-net'], '', relinks));
@@ -302,6 +305,10 @@ if (companion) {
       writeSync(fd, boot, 0, boot.length, bootLba * sectorBytes);
       if (shell) {
         if (shell.sourceBootGap) kernelEnd = bootLba + 1 + sectors;
+        if (shell.netStore) {
+          const { padded } = shell.netStore;
+          writeSync(fd, padded, 0, padded.length, netRuntimeLba * sectorBytes);
+        }
         writeSync(fd, shell.template, 0, shell.template.length, shellLba * sectorBytes);
         for (const { lba, padded } of shell.overlays) {
           writeSync(fd, padded, 0, padded.length, lba * sectorBytes);
@@ -358,6 +365,7 @@ function readShellTemplate(path) {
     template.writeUInt16LE(overlay.count, 20 + 2 * index);
   }
   const atSource = values.has('shell_as_storage_overlay_disk') ? Buffer.from(shellSource(image, info)) : null;
+  const netStore = values.has('shell_editor_extra_lba') ? networkStore(image, info) : null;
   const store = atSource ? shellStoreLayout(image, info) : null;
   const storeFiles = store ? shellStoreFiles(store, info) : [];
   if (overlays.length) {
@@ -368,23 +376,7 @@ function readShellTemplate(path) {
     }
   }
   const overlayImports = shellImportFiles(imports, atSource ? [...shellOverlays, 'as-storage', 'admin'] : ['admin-net']);
-  return { template, overlays, atSource, overlayImports, store, storeFiles, sourceBootGap: values.get('source_boot_gap') === 1 };
-}
-
-function shellStoreLayout(image, { values, payloads }) {
-  const store = payloads.find(({ label }) => label === 'store_payload');
-  const catalog = values.get('VFS_ROOT_BYTES') + values.get('VFS_CATALOG_BYTES');
-  const clock = values.get('root_clock_source_bytes');
-  const clockAt = catalog + values.get('worker_image_bytes') + values.get('worker_extensions_bytes');
-  if (store?.type !== 3 || !(catalog > 0 && clock > 0) ||
-      store.end - store.value !== clockAt + clock + values.get('lib_archive_bytes')) {
-    throw new Error('Invalid CF store layout');
-  }
-  return {
-    catalog: image.subarray(store.value, store.value + catalog),
-    clock: image.subarray(store.value + clockAt, store.value + clockAt + clock),
-    tail: image.subarray(store.value + catalog, store.end),
-  };
+  return { template, overlays, atSource, overlayImports, store, storeFiles, netStore, sourceBootGap: values.get('source_boot_gap') === 1 };
 }
 
 function shellStoreFiles({ catalog, clock }, { values, imports }) {

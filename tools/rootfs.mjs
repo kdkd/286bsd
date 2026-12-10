@@ -88,6 +88,7 @@ readTree('rootfs', '/');
 if (!rom) {
   const bytes = Buffer.concat(['libheap.o', 'libstdio.o'].map(name => readFileSync('build/' + name)));
   nodes.push({ name: '/lib/libworker.o', kind: 'FS_BINARY', bytes, splitOnly: true });
+  nodes.push({ name: '/lib/libfmt.o', kind: 'FS_BINARY', bytes: readFileSync('build/libfmt.o'), splitOnly: true });
 }
 for (const line of readFileSync('src/commands.def', 'utf8').trim().split('\n')) {
   const [directory, name, handler, feature] = line.trim().split(/\s+/);

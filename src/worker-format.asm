@@ -1,0 +1,380 @@
+bits 16
+cpu 286
+%define CF_ROOT 1
+%define CF_SPLIT_SHELL 1
+%include "abi.inc"
+%include "user-asm.inc"
+
+%define FMT_ARGUMENTS 2
+%define FMT_DESTINATION 4
+%define FMT_ROOM 6
+%define FMT_TOTAL 8
+%define FMT_STREAM 10
+%define FMT_FLAGS 12
+%define FMT_WIDTH 14
+%define FMT_PRECISION 16
+%define FMT_PREFIX 18
+%define FMT_ZEROES 20
+%define FMT_PADDING 22
+%define FMT_DIGITS 34
+%define frame_bytes 34
+
+; Arguments are pushed in source order. BX holds twice the number of
+; conversion arguments, so BP plus that offset plus four is the format slot.
+formatter:
+    jmp near .decimal
+    jmp near .printf
+    jmp near .snprintf
+
+; A plain decimal call passes the number in AX and links just this prefix.
+; Convert backwards into the stack buffer, then write the sign and digits.
+.decimal:
+    enter 8, 0
+    mov di, bp
+    mov si, ax
+    test ax, ax
+    jns .decimal_digits
+    neg ax
+.decimal_digits:
+    xor cx, cx
+    mov bx, 10
+.decimal_digit:
+    xor dx, dx
+    div bx
+    add dl, '0'
+    dec di
+    mov [di], dl
+    inc cx
+    test ax, ax
+    jnz .decimal_digit
+    test si, si
+    jns .decimal_write
+    dec di
+    mov byte [di], '-'
+    inc cx
+.decimal_write:
+    push cx
+    mov dx, di
+    mov bx, 1
+.decimal_retry:
+    sys SYS_FD_WRITE
+    test ax, ax
+    js .decimal_return
+    jnz .decimal_progress
+    sys SYS_YIELD
+    jmp .decimal_retry
+.decimal_progress:
+    add dx, ax
+    sub cx, ax
+    jnz .decimal_retry
+    pop ax
+.decimal_return:
+    leave
+    ret
+    times WORKER_DECIMAL_BYTES-($-formatter) db 0
+
+.printf:
+    enter frame_bytes, 0
+    mov si, bx
+    mov byte [bp-FMT_STREAM], 1
+    jmp .begin
+.snprintf:
+    enter frame_bytes, 0
+    mov si, bx
+    mov byte [bp-FMT_STREAM], 0
+    mov ax, [bp+si+6]
+    mov [bp-FMT_ROOM], ax
+    mov ax, [bp+si+8]
+    mov [bp-FMT_DESTINATION], ax
+.begin:
+    lea si, [bp+si+4]
+    mov [bp-FMT_ARGUMENTS], si
+    mov si, [si]
+    mov word [bp-FMT_TOTAL], 0
+.next:
+    lodsb
+    test al, al
+    jz .finish
+    cmp al, '%'
+    jne .literal
+    cmp byte [si], '%'
+    jne .field
+    inc si
+.literal:
+    call .put
+    jmp .next
+.field:
+    call format_spec
+    jc .bad_format
+    mov [bp-FMT_FLAGS], ax
+    test ah, FMT_WIDTH_ARG
+    jz .width
+    call .arg
+    mov bx, dx
+    test bx, bx
+    jns .width
+    neg bx
+    jo .bad_format
+    or byte [bp-FMT_FLAGS+1], FMT_LEFT
+.width:
+    mov [bp-FMT_WIDTH], bx
+    test ah, FMT_PREC_ARG
+    jz .precision
+    call .arg
+    mov cx, dx
+.precision:
+    mov [bp-FMT_PRECISION], cx
+    call .arg
+    push si
+    call .render
+    pop si
+    jmp .next
+.bad_format:
+    mov word [bp-FMT_TOTAL], -1
+.finish:
+    cmp byte [bp-FMT_STREAM], 0
+    jne .return
+    cmp word [bp-FMT_ROOM], 0
+    je .return
+    mov bx, [bp-FMT_DESTINATION]
+    mov byte [bx], 0
+.return:
+    mov ax, [bp-FMT_TOTAL]
+    leave
+    ret
+
+.arg:
+    push bx
+    sub word [bp-FMT_ARGUMENTS], 2
+    mov bx, [bp-FMT_ARGUMENTS]
+    mov dx, [bx]
+    pop bx
+    ret
+
+.render:
+    xor cx, cx
+    mov [bp-FMT_PREFIX], cx
+    mov [bp-FMT_ZEROES], cx
+    lea si, [bp-FMT_DIGITS]
+    cmp al, 's'
+    je .string
+    cmp al, 'c'
+    jne .integer
+    mov [si], dl
+    inc cx
+    jmp .text
+.string:
+    mov si, dx
+    mov bx, [bp-FMT_PRECISION]
+    test bx, bx
+    jns .measure
+    mov bx, 32767
+.measure:
+    cmp cx, bx
+    jae .text
+    cmp byte [si], 0
+    je .text
+    inc si
+    inc cx
+    jmp .measure
+.text:
+    cmp byte [bp-FMT_FLAGS], 's'
+    jne .text_flags
+    mov si, dx
+.text_flags:
+    and byte [bp-FMT_FLAGS+1], ~FMT_ZERO & 255
+    jmp .padding
+
+.integer:
+    mov bx, 10
+    cmp al, 'o'
+    jne .hex_base
+    mov bl, 8
+.hex_base:
+    or al, 0x20
+    cmp al, 'x'
+    jne .signed
+    mov bl, 16
+    test ah, FMT_ALT
+    jz .unsigned
+    test dx, dx
+    jz .unsigned
+    mov ah, [bp-FMT_FLAGS]
+    mov al, '0'
+    mov [bp-FMT_PREFIX], ax
+    jmp .unsigned
+.signed:
+    cmp al, 'd'
+    je .sign
+    cmp al, 'i'
+    jne .unsigned
+.sign:
+    test dx, dx
+    jns .positive
+    neg dx
+    mov byte [bp-FMT_PREFIX], '-'
+    jmp .unsigned
+.positive:
+    test ah, FMT_PLUS
+    jz .space_sign
+    mov byte [bp-FMT_PREFIX], '+'
+    jmp .unsigned
+.space_sign:
+    test ah, FMT_SPACE
+    jz .unsigned
+    mov byte [bp-FMT_PREFIX], ' '
+.unsigned:
+    add si, 12
+    mov ax, dx
+    test ax, ax
+    jnz .digit
+    cmp word [bp-FMT_PRECISION], 0
+    je .integer_ready
+.digit:
+    xor dx, dx
+    div bx
+    add dl, '0'
+    cmp dl, '9'
+    jbe .store_digit
+    add dl, 'a'-'9'-1
+    cmp byte [bp-FMT_FLAGS], 'X'
+    jne .store_digit
+    and dl, ~0x20 & 255
+.store_digit:
+    dec si
+    mov [si], dl
+    inc cx
+    test ax, ax
+    jnz .digit
+.integer_ready:
+    mov ax, [bp-FMT_PRECISION]
+    test ax, ax
+    js .octal
+    and byte [bp-FMT_FLAGS+1], ~FMT_ZERO & 255
+    sub ax, cx
+    jle .octal
+    mov [bp-FMT_ZEROES], ax
+.octal:
+    cmp bl, 8
+    jne .padding
+    test byte [bp-FMT_FLAGS+1], FMT_ALT
+    jz .padding
+    cmp word [bp-FMT_ZEROES], 0
+    jne .padding
+    jcxz .octal_prefix
+    cmp byte [si], '0'
+    je .padding
+.octal_prefix:
+    mov byte [bp-FMT_PREFIX], '0'
+.padding:
+    mov bx, [bp-FMT_WIDTH]
+    sub bx, cx
+    sub bx, [bp-FMT_ZEROES]
+    jle .pad_min
+    cmp byte [bp-FMT_PREFIX], 0
+    je .pad_min
+    dec bx
+    cmp byte [bp-FMT_PREFIX+1], 0
+    je .pad_min
+    dec bx
+.pad_min:
+    test bx, bx
+    jns .pad_ready
+    xor bx, bx
+.pad_ready:
+    mov [bp-FMT_PADDING], bx
+    test byte [bp-FMT_FLAGS+1], FMT_LEFT
+    jnz .emit_prefix
+    test byte [bp-FMT_FLAGS+1], FMT_ZERO
+    jz .right
+    add [bp-FMT_ZEROES], bx
+    jmp .emit_prefix
+.right:
+    call .spaces
+.emit_prefix:
+    mov ax, [bp-FMT_PREFIX]
+    test al, al
+    jz .emit_zeroes
+    call .put
+    mov al, ah
+    test al, al
+    jz .emit_zeroes
+    call .put
+.emit_zeroes:
+    mov bx, [bp-FMT_ZEROES]
+    mov al, '0'
+    call .repeat
+    jcxz .left
+.bytes:
+    lodsb
+    call .put
+    loop .bytes
+.left:
+    test byte [bp-FMT_FLAGS+1], FMT_LEFT
+    jz .field_done
+    mov bx, [bp-FMT_PADDING]
+.spaces:
+    mov al, ' '
+.repeat:
+    test bx, bx
+    jz .field_done
+    call .put
+    dec bx
+    jmp .repeat
+.field_done:
+    ret
+
+; Preserve all registers used by the field emitter. Count logical bytes
+; even when a bounded destination has filled.
+.put:
+    cmp word [bp-FMT_TOTAL], 0
+    js .put_done
+    inc word [bp-FMT_TOTAL]
+    js .put_error
+    cmp byte [bp-FMT_STREAM], 0
+    jne .write
+    cmp word [bp-FMT_ROOM], 1
+    jbe .put_done
+    dec word [bp-FMT_ROOM]
+    push bx
+    mov bx, [bp-FMT_DESTINATION]
+    mov [bx], al
+    inc word [bp-FMT_DESTINATION]
+    pop bx
+.put_done:
+    ret
+.write:
+    pusha
+    mov cx, 1
+    cmp al, 10
+    jne .write_buffer
+    mov ax, 0x0a0d
+    inc cx
+.write_buffer:
+    push ax
+    mov dx, sp
+    mov bx, 1
+.retry:
+    sys SYS_FD_WRITE
+    test ax, ax
+    js .write_error
+    jnz .progress
+    sys SYS_YIELD
+    jmp .retry
+.progress:
+    add dx, ax
+    sub cx, ax
+    jnz .retry
+    pop ax
+    popa
+    ret
+.write_error:
+    pop ax
+    popa
+.put_error:
+    mov word [bp-FMT_TOTAL], -1
+    ret
+
+%include "format-spec.inc"
+
+    times WORKER_FORMAT_BYTES-($-formatter) db 0

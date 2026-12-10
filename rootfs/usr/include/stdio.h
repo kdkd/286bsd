@@ -19,6 +19,8 @@ int fputs(const char *, FILE *);
 int fputc(int, FILE *);
 int putc(int, FILE *);
 int putchar(int);
+int printf(const char *, ...);
+int snprintf(char *, size_t, const char *, ...);
 int getchar(void);
 int fgetc(FILE *);
 int getc(FILE *);

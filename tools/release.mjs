@@ -5,7 +5,8 @@ import { cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rea
 import { join, resolve } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import {
-  groupSectors, rootLba, sectorBytes, shellBinary, shellEnd, shellLba, spoolLba, volumeMagic, wideGroupCount,
+  groupSectors, networkStore, netRuntimeLba, rootLba, sectorBytes, shellBinary, shellEnd, shellLba, spoolLba,
+  volumeMagic, wideGroupCount,
 } from './cf-layout.mjs';
 import { makeZStory, storySignal } from './z-story.mjs';
 
@@ -78,8 +79,13 @@ function transferXtideState(disk, ataSeed, ataInstalled, shellPath) {
   assert.equal(xtide.length, ataSeed.length);
   assert.ok(xtide.subarray(0, volumeMagic.length).equals(volumeMagic));
 
-  const shell = shellBinary(readFileSync(shellPath));
+  const shellImage = readFileSync(shellPath);
+  const shell = shellBinary(shellImage);
   const shared = [{ lba: rootLba, count: 1 }, { lba: shellLba, count: shell.sectors + 1 }, ...shell.overlays];
+  if (shell.values.has('shell_editor_extra_lba')) {
+    const { padded } = networkStore(shellImage, shell);
+    shared.push({ lba: netRuntimeLba, count: padded.length / sectorBytes });
+  }
   for (const { lba, count } of shared) {
     const start = lba * sectorBytes;
     const end = start + count * sectorBytes;
@@ -244,6 +250,9 @@ async function installWorkstation(image) {
     await command('echo $?', '\r\n0\r\n');
     await command('rmdir "$TMP"');
     await command('echo $?', '\r\n0\r\n');
+    await command('TMP=$(mktemp -t fmt)');
+    await command('echo "$TMP"', '\r\n/tmp/fmt.');
+    await command('test -f "$TMP" && rm "$TMP" && echo mktemp-prefix-ok', '\r\nmktemp-prefix-ok\r\n');
     await command('zrun /spool/midnight.z3', storySignal);
     await command('cal 2 2024', '\r\n25 26 27 28 29\r\n');
     await command("printf '2/29\\tLeap day\\n3/1\\tMarch begins\\n' | calendar -f - -t 29.2.2024",
