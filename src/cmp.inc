@@ -99,22 +99,47 @@ cmd_cmp:
 %ifdef CF_COMMAND_OVERLAYS
     test byte [U(cmp_flags)], CMP_SILENT
     jne .fast
+    test byte [U(cmp_flags)], CMP_LIST
+    jz .common
 .byte:
     cmpsb
     je .matched
-    test byte [U(cmp_flags)], CMP_LIST
-    jz .different
     or byte [U(cmp_flags)], CMP_FOUND
     call cmp_list_difference
 .matched:
     add word [U(cmp_byte)], 1
     adc word [U(cmp_byte)+2], 0
-    cmp byte [si-1], 10
-    jne .advance
+    loop .byte
+    jmp .save
+
+; Count newlines only in the matching prefix, including earlier chunks.
+.common:
+    mov bx, si
+    mov bp, cx
+    repe cmpsb
+    je .record_prefix
+    sub bp, cx
+    dec bp
+    stc
+.record_prefix:
+    pushf
+    add [U(cmp_byte)], bp
+    adc word [U(cmp_byte)+2], 0
+    push di
+    mov di, bx
+    mov cx, bp
+    mov al, 10
+.line:
+    jcxz .recorded
+    repne scasb
+    jne .recorded
     add word [U(cmp_line)], 1
     adc word [U(cmp_line)+2], 0
-.advance:
-    loop .byte
+    jmp .line
+.recorded:
+    pop di
+    popf
+    jc .different
     jmp .save
 .fast:
 %endif

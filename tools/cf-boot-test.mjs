@@ -8727,6 +8727,34 @@ async function checkCmpPaths(command) {
   console.log('Passed: cmp opens quoted paths, reports first or all differences, names the shorter file, and supports silent status.');
 }
 
+async function checkCmpSpans(serial) {
+  const clean = readFileSync(disk);
+  const original = Buffer.from(('x'.repeat(63) + '\n').repeat(1016));
+  const changed = Buffer.from(original);
+  const mismatch = changed.length - 512;
+  changed[mismatch] = 10;
+  try {
+    for (const [name, bytes] of [['cmp-span-one', original], ['cmp-span-two', changed]]) {
+      const path = join(scratch, name);
+      writeFileSync(path, bytes);
+      execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
+    }
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      const one = '/spool/cmp-span-one';
+      const two = '/spool/cmp-span-two';
+      const position = 'byte ' + (mismatch + 1) + ', line ' + (mismatch / 64 + 1);
+      await command(`cmp ${one} ${two}`, `${one} ${two} differ: ${position}\r\n`);
+      await command(`cmp ${two} ${one}`, `${two} ${one} differ: ${position}\r\n`);
+      await command(`cmp ${one} ${one}`, prompt);
+      await command('echo $?', '\r\n0\r\n');
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: cmp counts bytes and lines through a multi-sector prefix and excludes the differing newline.');
+}
+
 async function checkShellWait(serial) {
   await withGuest(serial, async (guest, expect, command) => {
     await expect(prompt);
@@ -9076,6 +9104,7 @@ try {
     await checkTimePipeline(serial);
     await checkCrossGroupMove(serial);
     await checkHeadTailFiles(serial);
+    await checkCmpSpans(serial);
     await checkMd5(serial, fixture);
     await checkCEscapes(serial);
     await checkViYank(serial);
