@@ -790,7 +790,9 @@ its eight-byte header and up to 512 bytes of static data. It can run
 directly or through `execv` from `/spool` or `/dos`. The program's code
 uses some of its private heap space.
 Use a split CF image and at least 4 MiB of total RAM for this layout.
-Choose `--large-text` or `--heap-bss` when generating the linker script.
+Combine `--large-text` and `--heap-bss` to reserve uninitialized static
+storage after the program's code. Code, that storage, and allocations
+from `malloc` share the same 24 KiB worker arena.
 
 The imported FreeBSD 2.2.8 `true.c` and `yes.c` build with the same
 commands. Compile the original files with `-std=gnu89 -Dlint`. Both
