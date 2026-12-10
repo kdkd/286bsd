@@ -89,7 +89,7 @@ proc_udp_bind:
     xchg al, ah
     cmp ax, 1024
     jae .reserved
-    and bx, 2*TTY_COUNT-2
+    tty_slot bx
     cmp word [session_user+bx], 1
     jne syscall.invalid
 .reserved:

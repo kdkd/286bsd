@@ -76,9 +76,9 @@
 2. `vmstat -i` reports the PIT interrupt, vector, cumulative deliveries,
    and nominal clock rate on split-shell CF builds. Add rows for any
    additional interrupt-driven devices as their drivers become available.
-3. Let the server allocate and release Telnet sessions and process slots
-   on demand where the 286 memory layout permits it. Reclaim resources
-   after logout and keep a limit based on available RAM.
+3. Split-shell CF terminals share eight worker slots. The kernel returns
+   a session's worker slots to the pool at logout. The server has three
+   Telnet slots. Explore allocating more shell arenas as RAM permits.
 4. Extend CF-backed swapping where it helps memory pressure, including
    whole-process swapping where needed. The CF build already swaps
    workers and can reload clean code from their executables. Check that
@@ -87,8 +87,8 @@
 5. Start `syslogd` and other useful system daemons by default when their
    resident memory costs are small enough. Measure the cost with shared
    libc and retain site overrides in `rc.local`. The native `syslogd`
-   can already be started there. It sleeps while waiting for UDP input.
-   A console-launched service occupies one of the console's two worker slots.
+   can already be started there. It sleeps while waiting for UDP input
+   and uses one of the shared worker slots.
 6. `sievebench` runs the same integer sieve on 286BSD and modern Unix
    machines. Record the compiler options, pass count, checksum, and
    elapsed time. Revisit stock FreeBSD Ports benchmarks as the native

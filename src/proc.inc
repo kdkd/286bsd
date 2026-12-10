@@ -1,5 +1,5 @@
-; The first row of process slots holds session leaders. Each later row holds
-; a child for the corresponding terminal. BX/DI hold twice the process index.
+; The first row of process slots holds session leaders. Worker slots can
+; belong to any terminal in the split-shell kernel.
 drop_session:
     test bx, bx
     jz .done
@@ -34,6 +34,21 @@ drop_session:
     mov di, bx
     shr di, 1
     mov byte [linked_ready+di], 0
+%ifdef CF_COMMAND_OVERLAYS
+    mov di, 2*TTY_COUNT-2
+.children:
+    call next_tty_worker
+    jc .closed
+    pusha
+    mov bx, di
+    call vfs_close_worker
+    call swap_release
+    popa
+    mov word [active+di], 0
+    jmp .children
+.closed:
+    mov word [active+bx], 0
+%else
     push bx
     add bx, 2*TTY_COUNT
     call vfs_close_worker
@@ -45,22 +60,55 @@ drop_session:
     mov word [active+bx], 0
     mov word [active+bx+2*TTY_COUNT], 0
     mov word [active+bx+4*TTY_COUNT], 0
+%endif
 .done:
     ret
+
+%ifdef CF_COMMAND_OVERLAYS
+; BX is the terminal slot. Start DI just before the first slot to inspect.
+next_tty_worker:
+    add di, 2
+    cmp di, 2*PROC_COUNT
+    jae .end
+    cmp [process_ttys+di], bx
+    jne next_tty_worker
+    cmp word [active+di], 0
+    je next_tty_worker
+    clc
+    ret
+.end:
+    stc
+    ret
+%endif
 
 alloc_child:
     cmp bx, 2*TTY_COUNT
     jae .full
+%ifdef CF_COMMAND_OVERLAYS
+    mov si, bx
+%endif
     add bx, 2*TTY_COUNT
     cmp word [active+bx], 0
     je .free
     add bx, 2*TTY_COUNT
     cmp word [active+bx], 0
     je .free
+%ifdef CF_COMMAND_OVERLAYS
+    mov bx, 2*TTY_COUNT
+.borrow:
+    cmp word [active+bx], 0
+    je .free
+    add bx, 2
+    cmp bx, 2*PROC_COUNT
+    jb .borrow
+%endif
 .full:
     stc
     ret
 .free:
+%ifdef CF_COMMAND_OVERLAYS
+    mov [process_ttys+bx], si
+%endif
     clc
     ret
 
@@ -296,16 +344,27 @@ select_child:
     jae .missing
     shl ax, 1
     mov si, ax
-    and si, 2*TTY_COUNT-2
+    tty_slot si
     cmp si, bx
     jne .missing
     mov bx, ax
     jmp .test
 .first:
+%ifdef CF_COMMAND_OVERLAYS
+    mov di, 2*TTY_COUNT-2
+.next:
+    call next_tty_worker
+    jc .missing
+    cmp word [ss:WORKER_PARENT_OFFSET+di], 0
+    jne .next
+    mov bx, di
+    jmp .found
+%else
     add bx, 2*TTY_COUNT
     cmp word [active+bx], 0
     jne .found
     add bx, 2*TTY_COUNT
+%endif
 .test:
     cmp word [active+bx], 0
     je .missing
@@ -393,16 +452,7 @@ proc_wait:
     jc .missing
 %ifdef CF_COMMAND_OVERLAYS
     cmp word [ss:WORKER_PARENT_OFFSET+bx], 0
-    je .owned
-    cmp word [bp+F_BX], 0
     jne .missing
-    call worker_sibling
-    mov bx, si
-    cmp word [active+bx], 0
-    je .missing
-    cmp word [ss:WORKER_PARENT_OFFSET+bx], 0
-    jne .missing
-.owned:
 %endif
     cmp word [active+bx], PROC_RUN
     je .running
@@ -427,8 +477,7 @@ proc_wait:
     mov byte [ss:VGA_WORKER_ALLOWED+bx], 1
 .capture:
 %endif
-    mov di, bx
-    and di, 2*TTY_COUNT-2
+    tty_slot_from di, bx
     cmp word [capture_on+di], 0
     je syscall.invalid
     cmp word [capture_on+di], 3
@@ -523,8 +572,16 @@ proc_ps:
 
 proc_jobs:
     call get_tty
-    mov di, bx
-    and di, 2*TTY_COUNT-2
+%ifdef CF_COMMAND_OVERLAYS
+    tty_slot bx
+    mov di, 2*TTY_COUNT-2
+.next:
+    call next_tty_worker
+    jc .done
+    call show_proc
+    jmp .next
+%else
+    tty_slot_from di, bx
     add di, 2*TTY_COUNT
     cmp word [active+di], 0
     je .next
@@ -534,6 +591,7 @@ proc_jobs:
     cmp word [active+di], 0
     je .done
     call show_proc
+%endif
 .done:
     xor ax, ax
     jmp sys_return
@@ -551,8 +609,7 @@ show_proc_details:
     call kdecimal
     mov al, ' '
     call tty_putchar
-    mov si, di
-    and si, 2*TTY_COUNT-2
+    tty_slot_from si, di
     mov si, [tty_names+si]
     call tty_puts
     mov si, ps_running
@@ -655,8 +712,7 @@ proc_login:
     jmp syscall.invalid
 
 proc_identity:
-    mov si, bx
-    and si, 2*TTY_COUNT-2
+    tty_slot_from si, bx
     mov ax, [session_user+si]
     jmp sys_return
 
@@ -667,8 +723,7 @@ proc_getid:
     jb .process
     cmp ax, 3
     ja syscall.invalid
-    mov di, bx
-    and di, 2*TTY_COUNT-2
+    tty_slot_from di, bx
     mov di, [session_user+di]
     shl di, 2
     sub ax, 2
@@ -682,7 +737,7 @@ proc_getid:
     xor ax, ax
     cmp bx, 2*TTY_COUNT
     jb sys_return
-    and bx, 2*TTY_COUNT-2
+    tty_slot bx
 .pid:
     mov ax, bx
     shr ax, 1
@@ -696,8 +751,7 @@ proc_who:
     mov di, [bp+F_BX]
     cmp di, -1
     jne .slot
-    mov di, bx
-    and di, 2*TTY_COUNT-2
+    tty_slot_from di, bx
 .slot:
     test di, ~(2*TTY_COUNT-2)   ; Require an even offset in the terminal table.
     jnz syscall.invalid
@@ -1436,7 +1490,7 @@ proc_logger:
 %endif
     mov ax, [uptime_seconds]
     stosw
-    and bx, 2*TTY_COUNT-2
+    tty_slot bx
     mov ax, [session_user+bx]
     stosw
     pop ax

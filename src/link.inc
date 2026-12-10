@@ -36,8 +36,7 @@ proc_kernel_link:
     jmp sys_return
 
 proc_kernel_size:
-    mov di, bx
-    and di, 2*TTY_COUNT-2
+    tty_slot_from di, bx
     shr di, 1
     cmp byte [linked_ready+di], 0
     je syscall.invalid
@@ -45,8 +44,7 @@ proc_kernel_size:
     jmp sys_return
 
 proc_kernel_read:
-    mov di, bx
-    and di, 2*TTY_COUNT-2
+    tty_slot_from di, bx
     shr di, 1
     cmp byte [linked_ready+di], 0
     je syscall.invalid
@@ -71,7 +69,7 @@ proc_kernel_read:
     mov es, [user_alias+bx]
     push cx
     mov bx, [current]
-    and bx, 2*TTY_COUNT-2
+    tty_slot bx
     imul bx, bx, CLOCK_MODULE_BYTES/2
     add bx, CLOCK_STORE_OFFSET-CLOCK_MODULE_OFFSET
     jcxz .done

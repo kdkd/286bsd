@@ -1,9 +1,9 @@
-; Copy the caller into the free worker slot on its terminal. Each process
+; Copy the caller into a free worker slot. Each process
 ; has its own arena and trap frame, with shared open file descriptions.
 proc_fork:
     cmp bx, 2*TTY_COUNT
     jb syscall.invalid
-    and bx, 2*TTY_COUNT-2
+    tty_slot bx
     call alloc_child
     jc syscall.invalid
     mov si, [current]
@@ -125,19 +125,43 @@ proc_waitpid:
     mov word [ss:WORKER_WAIT_OFFSET+bx], 0
     cmp word [bp+F_CX], 1
     ja syscall.invalid
-    call worker_sibling
+    mov si, [bp+F_BX]
+    cmp si, -1
+    je .any
+    dec si
+    cmp si, TTY_COUNT
+    jb syscall.invalid
+    cmp si, PROC_COUNT
+    jae syscall.invalid
+    shl si, 1
     cmp [ss:WORKER_PARENT_OFFSET+si], bx
     jne syscall.invalid
     cmp word [active+si], 0
     je syscall.invalid
+    jmp .status
+.any:
+    xor dx, dx
+    mov si, 2*TTY_COUNT
+.next:
+    cmp [ss:WORKER_PARENT_OFFSET+si], bx
+    jne .advance
+    mov cx, [active+si]
+    test cx, cx
+    jz .advance
+    cmp cx, PROC_DONE
+    je .status
+    mov dx, si
+.advance:
+    add si, 2
+    cmp si, 2*PROC_COUNT
+    jb .next
+    mov si, dx
+    test si, si
+    jz syscall.invalid
+.status:
     mov ax, si
     shr ax, 1
     inc ax
-    cmp word [bp+F_BX], -1
-    je .status
-    cmp [bp+F_BX], ax
-    jne syscall.invalid
-.status:
     mov di, [bp+F_DX]
     mov cx, [user_sizes+bx]
     sub cx, 2
@@ -165,23 +189,16 @@ proc_waitpid:
     mov [ss:WORKER_WAIT_OFFSET+bx], si
     jmp syscall.retry
 
-; A terminal owns two worker slots. SI is the other slot on BX's terminal.
-worker_sibling:
-    mov si, bx
-    and si, 2*TTY_COUNT-2
-    add si, 2*TTY_COUNT
-    cmp si, bx
-    jne .done
-    add si, 2*TTY_COUNT
-.done:
-    ret
-
-; On parent exit, the terminal shell can reap any remaining child.
+; On parent exit, the terminal shell can reap remaining children.
 worker_reparent:
-    call worker_sibling
+    mov si, 2*TTY_COUNT
+.next:
     cmp [ss:WORKER_PARENT_OFFSET+si], bx
-    jne .done
+    jne .advance
     mov word [ss:WORKER_PARENT_OFFSET+si], 0
-.done:
+.advance:
+    add si, 2
+    cmp si, 2*PROC_COUNT
+    jb .next
     mov word [ss:WORKER_WAIT_OFFSET+bx], 0
     ret

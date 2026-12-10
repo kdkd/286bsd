@@ -138,7 +138,7 @@ vfs_directory_plain:
     cmp bx, FILE_COUNT
     jae .start_source
     mov di, [current]
-    and di, 2*TTY_COUNT-2
+    tty_slot di
     mov di, [session_user+di]
     dec di
     cmp di, HOME_ACCOUNTS

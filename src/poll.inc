@@ -105,8 +105,7 @@ poll_descriptor:
     xor ax, ax
     ret
 .stdout:
-    mov di, bx
-    and di, 2*TTY_COUNT-2
+    tty_slot_from di, bx
     cmp si, 1
     je .capture
     cmp byte [capture_stderr+di], 0

@@ -458,14 +458,14 @@ proc_top:
     jmp sys_return
 
 get_current_tty:
-    mov dx, [current]
-    and dx, 2*TTY_COUNT-2
-    shr dx, 1
+    push bx
+    mov bx, [current]
+    call get_tty
+    pop bx
     ret
 
 proc_user_name:
-    mov si, di
-    and si, 2*TTY_COUNT-2
+    tty_slot_from si, di
     mov si, [session_user+si]
     test si, si
     jz .unknown

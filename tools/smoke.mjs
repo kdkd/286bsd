@@ -3076,8 +3076,43 @@ async function runTests() {
   console.log('Passed: three simultaneous Telnet sessions, terminal job control, BSD paths and utilities, kernel logs, native C, and reconnect.');
 }
 
+async function checkWorkerPool() {
+  assert.ok(cfBoot && splitShell, 'the worker pool needs the disk-loaded server');
+  await waitFor('local shell', () => serial.endsWith('at286% '), 9000);
+  arp();
+  await waitFor('ARP reply', () => guestMac);
+  await login(guest, 'guest');
+  await login(games, 'games');
+  async function sleeper(run) {
+    const output = await run('sleep 60 &', 'started PID ');
+    return Number(output.match(/started PID (\d+)/)[1]);
+  }
+  const local = [await sleeper(consoleCommand), await sleeper(consoleCommand)];
+  const runGuest = (line, marker) => command(line, marker, guest);
+  const runGames = (line, marker) => command(line, marker, games);
+  const guests = [await sleeper(runGuest), await sleeper(runGuest), await sleeper(runGuest)];
+  const gamers = [await sleeper(runGames), await sleeper(runGames), await sleeper(runGames)];
+  assert.equal(new Set([...local, ...guests, ...gamers]).size, 8);
+  const jobs = (output) => [...output.matchAll(/\r\n *(\d+) tty[vp]\d [A-Z] /g)]
+    .map(match => Number(match[1])).sort((a, b) => a - b);
+  assert.deepEqual(jobs(await consoleCommand('jobs', 'at286% ')), local.sort((a, b) => a - b));
+  assert.deepEqual(jobs(await runGuest('jobs', 'at286% ')), guests.sort((a, b) => a - b));
+  assert.deepEqual(jobs(await runGames('jobs', 'at286% ')), gamers.sort((a, b) => a - b));
+  await runGames('kill ' + guests[0], 'at286% ');
+  await runGames('echo $?', '\r\n1\r\n');
+  await runGames('sleep 60 &', 'at286% ');
+  await runGames('echo $?', '\r\n1\r\n');
+  tcp(guest, 17);
+  await waitFor('guest logout', () => guest.finished);
+  const replacement = await sleeper(consoleCommand);
+  assert.ok(guests.includes(replacement));
+  assert.deepEqual(jobs(await runGames('jobs', 'at286% ')), gamers);
+  console.log('Passed: three terminals share eight worker slots, keep ownership, and reclaim the slots on logout.');
+}
+
 try {
-  if (testDhcpLease) await checkDhcpLease();
+  if (process.env.BSD286_TEST_WORKER_POOL === '1') await checkWorkerPool();
+  else if (testDhcpLease) await checkDhcpLease();
   else if (testNetmask) await checkNetmask();
   else if (testUdpSocket) await checkNativeUdp();
   else if (testTftpPut) await checkTftpPut();

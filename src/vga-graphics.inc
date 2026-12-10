@@ -7,7 +7,7 @@
 %define VGA_ATTR_MODE (1+VGA_SEQ_REGS+VGA_CRTC_REGS+VGA_GC_REGS+16)
 
 proc_vga:
-    test bx, 2*TTY_COUNT-2
+    cmp word [process_ttys+bx], 0
     jnz syscall.invalid
     test bx, bx
     jz .operation

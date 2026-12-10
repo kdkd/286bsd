@@ -301,7 +301,7 @@ ram_target_pool:
     jmp .parent
 .home:
     mov bx, [current]
-    and bx, 2*TTY_COUNT-2
+    tty_slot bx
     mov bx, [session_user+bx]
     dec bx
     cmp bx, HOME_ACCOUNTS

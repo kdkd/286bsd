@@ -247,6 +247,24 @@ org 0x100
 %assign F_SS 28
 %assign FRAME_SIZE 30
 
+; Process indexes are doubled. Return the owner's doubled terminal index.
+%macro tty_slot 1
+%ifdef CF_COMMAND_OVERLAYS
+    mov %1, [process_ttys+%1]
+%else
+    and %1, 2*TTY_COUNT-2
+%endif
+%endmacro
+
+%macro tty_slot_from 2
+%ifdef CF_COMMAND_OVERLAYS
+    mov %1, [process_ttys+%2]
+%else
+    mov %1, %2
+    and %1, 2*TTY_COUNT-2
+%endif
+%endmacro
+
 entry:
     jmp near start
 %ifndef CLOCK_INCLUDE
@@ -921,6 +939,9 @@ init_process:
     mov es, [user_alias+bx]
     cmp bx, 2*TTY_COUNT
     jae .worker
+%ifdef CF_COMMAND_OVERLAYS
+    mov [process_ttys+bx], bx
+%endif
     call clear_process_memory
 %ifdef CF_SPLIT_SHELL
     call cf_shell_restore
@@ -1264,7 +1285,7 @@ syscall:
     test al, al
     jz sys_return
     mov bx, [current]
-    and bx, 2*TTY_COUNT-2
+    tty_slot bx
     mov dx, [uptime_seconds]
     mov [session_input+bx], dx
     jmp sys_return
@@ -1395,8 +1416,7 @@ resume:
     iret
 
 get_tty:
-    mov dx, bx
-    and dx, 2*TTY_COUNT-2
+    tty_slot_from dx, bx
     shr dx, 1
     ret
 
@@ -1791,6 +1811,8 @@ TEMPLATE_BYTES equ template_end-entry
 %include "vfs-dir.inc"
 %endif
 %include "ramfile.inc"
+%unmacro tty_slot 1
+%unmacro tty_slot_from 2
 %ifdef CF_ROOT
 %include "cf-root.inc"
 %ifdef CF_SPLIT_SHELL
@@ -1833,6 +1855,9 @@ dos_tree_length resw 1
 dos_tree2_length resw 1
 tss286 resb 44
 active resw PROC_COUNT
+%ifdef CF_COMMAND_OVERLAYS
+process_ttys resw PROC_COUNT
+%endif
 tty_feed_state resw PROC_COUNT
 session_user resw TTY_COUNT
 session_login resw TTY_COUNT

@@ -572,7 +572,7 @@ vfs_lookup:
     mov cx, SHARED_COUNT
     call vfs_scan_ram
     jnc ram_open_existing
-    and bx, 2*TTY_COUNT-2
+    tty_slot bx
     mov di, [session_user+bx]
     dec di
     cmp di, HOME_ACCOUNTS
@@ -616,7 +616,7 @@ vfs_lookup_ram:
     mov cx, SHARED_COUNT
     call vfs_scan_ram
     jnc .found
-    and bx, 2*TTY_COUNT-2
+    tty_slot bx
     mov di, [session_user+bx]
     dec di
     cmp di, HOME_ACCOUNTS
@@ -1138,14 +1138,12 @@ vfs_terminal_fd:
 %endif
     test si, si
     jz .input
-    mov si, bx
-    and si, 2*TTY_COUNT-2
+    tty_slot_from si, bx
     cmp word [capture_on+si], 0
     jmp .result
 %ifdef CF_COMMAND_OVERLAYS
 .error:
-    mov si, bx
-    and si, 2*TTY_COUNT-2
+    tty_slot_from si, bx
     cmp byte [capture_stderr+si], 0
     jmp .result
 %endif
