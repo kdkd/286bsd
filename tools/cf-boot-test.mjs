@@ -4714,6 +4714,9 @@ async function checkCaseScripts(serial) {
       'case ")" in', '[()|]) echo separator in set ;;', 'esac',
       'case "before[" in', '*[) echo literal opening bracket ;;', 'esac',
       'if false; then', 'case ignored in', '*)', 'echo skipped', ';;', 'esac', 'fi',
+      'case outer in', 'miss)', 'case poison in', '*) echo skipped ;;', 'esac', ';;',
+      'outer) case inner in', 'inner) echo nested-case ;;', 'esac',
+      'echo resumed outer arm', ';;', '*) echo skipped ;;', 'esac',
       'echo finished cases', '',
     ].join('\r\n')],
     ['case-open.sh', 'case i286 in\n*)\necho no closure\n'],
@@ -4730,6 +4733,7 @@ async function checkCaseScripts(serial) {
     assert.match(output, /\r\nselected i286 machine\r\ncase-status=1\r\nempty subject\r\n/);
     assert.match(output, /\r\ninline ;; retained\r\ninline-status=1\r\n/);
     assert.match(output, /\r\nselected range\r\nclosing bracket\r\nseparator in set\r\nliteral opening bracket\r\n/);
+    assert.match(output, /\r\nnested-case\r\nresumed outer arm\r\n/);
     assert.doesNotMatch(output, /\r\nskipped\r\n/);
     for (const [name] of files.slice(1)) {
       await command('sh /spool/' + name, 'invalid or incomplete if block');

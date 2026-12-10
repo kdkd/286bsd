@@ -102,4 +102,4 @@ script_conditional_error:
 script_depth dw 0
 script_arms times IF_LIMIT dw 0
 script_results times IF_LIMIT dw 0
-script_case_open db 0
+script_control_end:

@@ -27,7 +27,6 @@ cmd_shell:
 %ifdef CF_COMMAND_OVERLAYS
     mov [U(script_depth)], ax
     mov [U(script_cr)], al
-    mov [U(script_case_open)], al
     mov [U(script_loop_next)], ax
     mov [U(script_stream_read)], ax
     mov [U(script_options)], al

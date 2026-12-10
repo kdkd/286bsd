@@ -1,6 +1,4 @@
 case_open:
-    cmp byte [U(script_case_open)], 0
-    jne script_conditional_error
     cmp bx, 2*IF_LIMIT
     jae script_conditional_error
     mov al, IF_CASE | IF_CASE_PATTERN | IF_SKIP
@@ -12,12 +10,16 @@ case_open:
     jz .expand
     or al, IF_OUTER
     push ax
+    ; An inactive nested arm must retain any enclosing subject. An active
+    ; nested case can overwrite it because the enclosing arm has matched.
+    mov di, U(shell_expanded)
     jmp .subject
 .expand:
     push ax
     call shell_expand
     jc .failed
     mov si, U(shell_expanded)
+    mov di, U(script_case_value)
 .subject:
     call case_read_subject
     pop ax
@@ -26,7 +28,6 @@ case_open:
     mov [U(script_arms)+bx], al
     mov word [U(script_results)+bx], 0
     add word [U(script_depth)], 2
-    inc byte [U(script_case_open)]
     jmp control_handled
 .failed:
     pop ax
@@ -34,15 +35,15 @@ case_open:
     jne shell_bad_expansion
     jmp script_conditional_error
 
-; Decode a case subject, including a quoted empty argument.
+; Decode a case subject into DI, including a quoted empty argument.
 case_read_subject:
-    mov di, U(script_case_value)
+    lea bx, [di+FILE_NAME-1]
     xor dx, dx
 .byte:
     call shell_arg_byte
     jc .done
     jz .end
-    cmp di, U(script_case_value)+FILE_NAME-1
+    cmp di, bx
     jae .invalid
     stosb
     jmp .byte
@@ -217,7 +218,6 @@ case_arm_end:
 case_close:
     call case_at_end
     jc script_conditional_error
-    mov byte [U(script_case_open)], 0
     mov dl, [U(script_arms)+bx-2]
     jmp control_pop
 

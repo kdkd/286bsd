@@ -68,7 +68,6 @@ overlay_dot:
     xor ax, ax
     mov [U(script_depth)], ax
     mov [U(script_cr)], al
-    mov [U(script_case_open)], al
     mov [U(script_loop_next)], ax
     mov byte [U(script_parse)], 1
     jmp script_dot_start
@@ -186,7 +185,7 @@ dot_restore_ok:
 
 ; Chunk bytes and the decoded line are stored together in script_body.
 ; Only the caller's parser and reader are private to a sourced file.
-DOT_CONTROL_BYTES equ script_case_open+1-script_depth
+DOT_CONTROL_BYTES equ script_control_end-script_depth
 DOT_LOOP_BYTES equ script_loop_end+2-script_case_value
 DOT_READER_BYTES equ script_arg_bytes-script_stream
 DOT_CURSOR_BYTES equ script_end+2-script_next

@@ -577,6 +577,7 @@ In scripts, `if` and `elif` accept a condition followed by `; then`, or
 of its selected branch. The shell supports up to four nested blocks.
 In disk scripts, an unquoted `#` at a word boundary introduces a comment.
 Here-document data and literal input to `write` and `append` retain hashes.
+`case` blocks can nest within the same four-block limit.
 Disk scripts can feed literal here-documents to commands. For example,
 `cat >conftest.c <<'EOF'` copies the following lines through the line
 before `EOF`. The shell uses a CF spool slot for input over 1,024 bytes.
