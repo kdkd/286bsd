@@ -5519,6 +5519,32 @@ async function checkNamedScriptOptions(serial) {
   console.log('Passed: named shell options share short flags, show both formats, and preserve the previous state on an invalid name.');
 }
 
+async function checkVariableListing(serial) {
+  const clean = readFileSync(disk);
+  try {
+    const script = join(scratch, 'set-list.sh');
+    writeFileSync(script, [
+      `ZZ="value with 'quotes' and spaces"`, "MM='line one", "line two'",
+      'AA=', 'PATH=/spool:/bin', 'set', 'set >/spool/shell-values',
+      'unset AA MM PATH ZZ', '. /spool/shell-values',
+      `if test "\${AA+yes}" = yes -a "$ZZ" = "value with 'quotes' and spaces"; then echo restored; fi`,
+      'echo "path=$PATH"', 'echo "lines=$MM"', '',
+    ].join('\n'));
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'set-list.sh', script]);
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      const output = await command('sh /spool/set-list.sh', '\r\nlines=line one\nline two\r\n');
+      const assignments = ["AA=''", "MM='line one\nline two'", "PATH='/spool:/bin'",
+        "ZZ='value with '\\''quotes'\\'' and spaces'"];
+      assert.ok(output.includes('\r\n' + assignments.join('\r\n') + '\r\n'), output);
+      assert.ok(output.includes('\r\nrestored\r\npath=/spool:/bin\r\n'), output);
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: bare set sorts and quotes assignments that can be sourced back.');
+}
+
 async function checkRawAssembler(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'rawdata.s');
@@ -8554,6 +8580,7 @@ try {
     await checkScriptErrexit(serial);
     await checkScriptNounset(serial);
     await checkNamedScriptOptions(serial);
+    await checkVariableListing(serial);
     await checkWideAssembler(serial);
     await checkRawAssembler(serial);
     await checkAssemblerWideData(serial);

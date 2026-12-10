@@ -155,6 +155,7 @@ overlay_command cmd_export, 5, overlay_export
 overlay_command cmd_unset, 5, overlay_unset
 overlay_command cmd_shift, 5, overlay_shift
 overlay_command cmd_set, 5, overlay_set
+overlay_command set_list_variables, 3, overlay_set_variables
 overlay_command cmd_read, 5, overlay_read
 overlay_command cmd_getopts, 5, overlay_getopts
 overlay_command complete_line, 5, overlay_complete

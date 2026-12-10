@@ -234,7 +234,7 @@ overlay_set:
 .operand:
     mov al, [si]
     test al, al
-    jz .usage
+    jz set_list_variables
     cmp al, '-'
     je .options
     cmp al, '+'
