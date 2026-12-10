@@ -440,16 +440,16 @@ and no output.
 The disk-loaded shell defaults to basic regular expressions, also
 available with `-G`. Use `grep '^foo-[0-9]*$' FILE` for a basic pattern
 or `grep -E '^(foo|bar)-[0-9]+$' FILE` for an extended pattern.
-The matcher supports groups, alternatives, `*`, `+`, `?`, `^`, `$`,
-`.`, ASCII bracket ranges and negation, and backslash escapes. Patterns can
-use up to 64 matcher states, 12 bracket classes, and eight nested groups.
-Counted repetitions, backreferences, and named character classes are
-unsupported. [Extended regular expressions](https://man7.org/linux/man-pages/man7/regex.7.html)
+The matcher supports groups, alternatives, `*`, `+`, `?`, `^`, `$`, `.`,
+counted repetitions, ASCII bracket ranges, negation, named character
+classes, and backslash escapes. Patterns can use up to 64 matcher states,
+12 bracket classes, and eight nested groups. See `man grep` for limits.
 Use `-F` for literal matching, `-x` to match a complete line, or
 `-e PATTERN` to search for a pattern that begins with a dash. Quote
 patterns and filenames that contain spaces.
 When given several files, `grep` prefixes matches and counts with
-their filenames. Use `-h` for plain output or `-l` to list matching files.
+their filenames. Use `-h` for plain output, `-l` to list matching files,
+or `-m COUNT` to limit the matches selected from each file.
 `sed` supports `s/old/new/[g]`. The disk-loaded shell also accepts patterns
 in substitutions, `p` to print changed lines, and `y/from/to/` to translate
 bytes. Use
@@ -457,9 +457,10 @@ bytes. Use
 Use `sed -n '$p'` for the last line. Regular expression addresses work
 with both `p` and `d`. For example, `sed -n '/^root:/p' /etc/passwd`
 prints matching account lines. Use `-E` for extended expression syntax.
-`cut -c FIRST[-LAST]`
-accepts column numbers through 65,535. Use `cut -d ':' -f 2-3` to select
-fields separated by colons. Field mode uses tabs by default and accepts
+Use `cut -c 1,4-6,10-` to select columns, or `-b` to select bytes the
+same way. Use `cut -d ':' -f 1,3-4` to select fields separated by colons.
+The disk-loaded shell accepts up to 12 comma-separated ranges, with
+positions through 65,535. Field mode uses tabs by default and accepts
 `-s` to skip lines without a delimiter.
 The released CF images ship a native `tr` that supports byte ranges,
 octal escapes, ASCII character classes, deletion, and squeezing.

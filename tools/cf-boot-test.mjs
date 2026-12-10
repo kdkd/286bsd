@@ -8840,6 +8840,10 @@ async function checkCutFields(serial) {
     await command(`cat < "/spool/field input" | cut -f2-3 -d: -s`, '\r\nb:c\r\na:\r\nend\r\n');
     await command(`cut -s -d: -f4 < "/spool/field input"`, '\r\n\r\nd\r\n\r\n');
     await command('cut -f2 /spool/tab-fields', '\r\nlast\r\n');
+    await command(`cut -d ':' -f 4-,2,2-3 "/spool/field input"`, '\r\nb:c\r\nunbroken\r\na::d\r\nend\r\n');
+    await command('echo abcdefgh | cut -c 7-,3,1-2,2', '\r\nabcgh\r\n');
+    await command(`echo abcdef | cut -b '-2,4-5'`, '\r\nabde\r\n');
+    await command('echo abc | cut -c 1,65536', 'usage: cut');
     await command('cut -s -c1 /spool/tab-fields', 'usage: cut');
     await command('echo $?', '\r\n1\r\n');
   });

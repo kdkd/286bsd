@@ -1387,11 +1387,6 @@ tr_expand:
     stc
     ret
 
-%ifdef CF_COMMAND_OVERLAYS
-    %define cut_number parse_line_count.number
-%else
-    %define cut_number decimal_argument
-%endif
 cmd_cut:
 %ifdef CF_COMMAND_OVERLAYS
     mov word [U(cut_mode)], 0
@@ -1410,7 +1405,11 @@ cmd_cut:
     je .delimiter
     cmp ax, '-f'
     je .range_option
-    cmp ax, '-c'
+    cmp ax, '-b'
+    jne .characters
+    mov ah, 'c'
+.characters:
+    cmp ah, 'c'
     jne .usage
 .range_option:
     cmp byte [U(cut_mode)], 0
@@ -1445,53 +1444,15 @@ cmd_cut:
     or byte [U(cut_flags)], 2
     jmp .option
 .argument:
-%else
-    cmp word [si], 0x632d
-    jne .usage
-%endif
     add si, 2
     call skip_spaces
-    call split_argument
-    jnc .spec
-    mov bx, U(pipe_name)
-.spec:
-    mov [U(text_input_path)], bx
-    mov di, si
-.separator:
-    cmp byte [di], '-'
-    je .range
-    cmp byte [di], 0
-    je .single
-    inc di
-    jmp .separator
-.range:
-    mov byte [di], 0
-    inc di
-    call cut_number
+    call shell_path_word
     jc .usage
-    test ax, ax
-    jz .usage
-    mov [U(cut_first)], ax
-    mov si, di
-    call cut_number
+    push si
+    mov si, dx
+    call cut_compile_ranges
+    pop si
     jc .usage
-    cmp ax, [U(cut_first)]
-    jb .usage
-    jmp .select
-.single:
-    call cut_number
-    jc .usage
-    test ax, ax
-    jz .usage
-    mov [U(cut_first)], ax
-.select:
-    sub ax, [U(cut_first)]
-    inc ax
-    mov [U(cut_length)], ax
-    dec word [U(cut_first)]
-    mov si, [U(text_input_path)]
-    call skip_spaces
-%ifdef CF_COMMAND_OVERLAYS
     jmp .option
 .input:
     cmp byte [si], 39
@@ -1511,12 +1472,73 @@ cmd_cut:
     jne .usage
     call filter_stream
     jnc .stream
+%else
+    cmp word [si], 0x632d
+    jne .usage
+    add si, 2
+    call skip_spaces
+    call split_argument
+    jnc .spec
+    mov bx, U(pipe_name)
+.spec:
+    mov [U(text_input_path)], bx
+    mov di, si
+.separator:
+    cmp byte [di], '-'
+    je .range
+    cmp byte [di], 0
+    je .single
+    inc di
+    jmp .separator
+.range:
+    mov byte [di], 0
+    inc di
+    call decimal_argument
+    jc .usage
+    test ax, ax
+    jz .usage
+    mov [U(cut_first)], ax
+    mov si, di
+    call decimal_argument
+    jc .usage
+    cmp ax, [U(cut_first)]
+    jb .usage
+    jmp .select
+.single:
+    call decimal_argument
+    jc .usage
+    test ax, ax
+    jz .usage
+    mov [U(cut_first)], ax
+.select:
+    sub ax, [U(cut_first)]
+    inc ax
+    mov [U(cut_length)], ax
+    dec word [U(cut_first)]
+    mov si, [U(text_input_path)]
+    call skip_spaces
 %endif
     call open_file
     jc file_error
 .next:
     call next_text_line
     jc ok
+%ifdef CF_COMMAND_OVERLAYS
+    push si
+    push cx
+    mov si, di
+    mov cx, bx
+    mov word [U(cut_column)], 0
+    jcxz .buffered_end
+.buffered_byte:
+    lodsb
+    call .column
+    loop .buffered_byte
+.buffered_end:
+    say newline
+    pop cx
+    pop si
+%else
     mov ax, [U(cut_first)]
     cmp ax, bx
     jae .empty
@@ -1530,6 +1552,7 @@ cmd_cut:
     xor bx, bx
 .emit:
     call emit_text_line
+%endif
     jmp .next
 .usage:
     say cut_usage
@@ -1586,12 +1609,101 @@ cmd_cut:
     cmp bx, -1
     je .skip
     inc word [U(cut_column)]
-    sub bx, [U(cut_first)]
-    jc .skip
-    cmp bx, [U(cut_length)]
+    inc bx
+    call cut_select
     jae .skip
     jmp print_char
 .skip:
+    ret
+
+; Parse inclusive, one-based ranges. The selection check accepts a
+; position once even if it belongs to several ranges.
+cut_compile_ranges:
+    mov di, U(cut_ranges)
+.item:
+    cmp di, U(cut_ranges_end)
+    jae .error
+    cmp byte [si], '-'
+    jne .first_bound
+    mov ax, 1
+    stosw
+    inc si
+    jmp .last_bound
+.first_bound:
+    call cut_bound
+    jc .error
+    cmp byte [si], '-'
+    je .range
+    stosw
+    jmp .end
+.range:
+    stosw
+    inc si
+    mov ax, -1
+    cmp byte [si], 0
+    je .end
+    cmp byte [si], ','
+    je .end
+.last_bound:
+    call cut_bound
+    jc .error
+    cmp ax, [di-2]
+    jb .error
+.end:
+    stosw
+    lodsb
+    cmp al, ','
+    je .item
+    test al, al
+    jnz .error
+    mov [U(cut_range_end)], di
+    clc
+    ret
+.error:
+    stc
+    ret
+
+cut_bound:
+    xor ax, ax
+    mov bx, 10
+.digit:
+    mov cl, [si]
+    sub cl, '0'
+    cmp cl, 9
+    ja .done
+    mul bx
+    test dx, dx
+    jnz .error
+    xor ch, ch
+    add ax, cx
+    jc .error
+    inc si
+    jmp .digit
+.done:
+    cmp ax, 1
+    ret
+.error:
+    stc
+    ret
+
+; BX is the input column or field. Carry means it was selected.
+cut_select:
+    push di
+    mov di, U(cut_ranges)
+.range:
+    cmp bx, [di]
+    jb .next
+    cmp [di+2], bx
+    jae .match
+.next:
+    add di, 4
+    cmp di, [U(cut_range_end)]
+    jb .range
+    pop di
+    ret
+.match:
+    pop di
+    stc
     ret
 
 cut_field_input:
@@ -1622,37 +1734,45 @@ cut_field_line:
     mov al, [U(cut_delimiter)]
     repne scasb
     jne .plain
-    mov cx, [U(cut_first)]
-    jcxz .start
+    push bp
+    mov bp, bx
+    mov bx, 1
+    mov di, dx
+    mov byte [U(cut_field_written)], 0
+.field:
+    mov dx, di
+    mov si, bp
+    mov cx, bp
+    sub cx, di
+    jcxz .choose
+    mov al, [U(cut_delimiter)]
+    repne scasb
+    jne .choose
+    lea si, [di-1]
+.choose:
+    call cut_select
+    jae .advance
+    push bx
+    push dx
+    cmp byte [U(cut_field_written)], 0
+    je .first
+    mov al, [U(cut_delimiter)]
+    call print_char
 .first:
-    mov si, di
-    dec cx
-    jz .start
-    push cx
-    mov cx, bx
-    sub cx, di
-    jz .missing
-    repne scasb
-    jne .missing
-    pop cx
-    jmp .first
-.missing:
-    pop cx
+    mov byte [U(cut_field_written)], 1
+    pop dx
+    mov cx, si
+    sub cx, dx
+    call write_span
+    pop bx
+.advance:
+    cmp si, bp
+    je .field_end
+    inc bx
+    jmp .field
+.field_end:
+    pop bp
     jmp .newline
-.start:
-    mov dx, si
-    mov di, si
-    mov si, [U(cut_length)]
-.last:
-    mov cx, bx
-    sub cx, di
-    jz .span
-    repne scasb
-    jne .span
-    dec si
-    jnz .last
-    lea bx, [di-1]
-    jmp .span
 .plain:
     test byte [U(cut_flags)], 1
     jnz .done
@@ -1692,11 +1812,11 @@ sed_usage db "usage: sed [-nE] [-e] SCRIPT [FILE]",13,10,0
 sed_usage db "usage: sed s/OLD/NEW/[g] [FILE]",13,10,0
 %endif
 tr_usage db "usage: tr SET1 SET2 [FILE]",13,10,0
-cut_usage db "usage: cut -c FIRST[-LAST] [FILE]",13,10
 %ifdef CF_COMMAND_OVERLAYS
-          db "       cut [-s] [-d DELIM] -f FIRST[-LAST] [FILE]",13,10
+cut_usage db "usage: cut -b LIST | -c LIST | [-s] [-d DELIM] -f LIST [FILE]",13,10,0
+%else
+cut_usage db "usage: cut -c FIRST[-LAST] [FILE]",13,10,0
 %endif
-          db 0
 last_line_size dw 0
 %ifdef CF_COMMAND_OVERLAYS
 uniq_count dd 0
@@ -1732,8 +1852,6 @@ tr_to_end dw 0
 tr_streaming db 0
 tr_mode db 0
 %endif
-cut_first dw 0
-cut_length dw 0
 %ifdef CF_COMMAND_OVERLAYS
 replace_streaming db 0
 replace_delimiter db 0
@@ -1743,8 +1861,14 @@ cut_cr db 0
 cut_mode db 0
 cut_flags db 0
 cut_delimiter db 9
+cut_field_written db 0
+cut_range_end dw 0
+cut_ranges times 12*4 db 0
+cut_ranges_end:
 %assign cut_field_max CC_SOURCE_MAX+1
 %defstr cut_field_max_text cut_field_max
 cut_field_limit db "cut: field input line exceeds ",cut_field_max_text," bytes",13,10,0
+%else
+cut_first dw 0
+cut_length dw 0
 %endif
-%undef cut_number
