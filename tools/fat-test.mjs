@@ -660,6 +660,9 @@ try {
         await command('head -n 1 "cat mix.txt" | wc -c', '\r\n511\r\n');
         await command('cat pages.txt | tail -n 2', '\r\nFAT page line 89\r\nFAT page line 90\r\n');
         await command('tail -n 0 runs.dat | wc -c', '\r\n0\r\n');
+        await command('tail -n +70002 < runs.dat', '\r\nedge\nfinalat286% ');
+        await command('cat pages.txt | tail -n +89', '\r\nFAT page line 89\r\nFAT page line 90\r\n');
+        await command('tail -n +4294967295 pages.txt | wc -l', '\r\n0\r\n');
         console.log('Passed: tail reads FAT files over 65,535 lines, preserves a final partial line, and reads spilled pipelines.');
         const hash = bytes => createHash('md5').update(bytes).digest('hex');
         await command('tail -c 1296 < ../big.bin | md5', '\r\n' + hash(large.subarray(-1296)) + '\r\n');
@@ -670,6 +673,8 @@ try {
         assert.equal(wideBytes.length, 65536);
         assert.equal(hash(wideBytes), hash(large.subarray(-65536)));
         await command('tail -c 0 ../big.bin | wc -c', '\r\n0\r\n');
+        await command('tail -c +65537 ../big.bin | md5', '\r\n' + hash(large.subarray(65536)) + '\r\n');
+        await command('echo abc | tail -c +2', '\r\nbc\r\n');
         await command('echo abc | tail -c 4294967295', '\r\nabc\r\n');
         await command('tail -c 4294967296 ../big.bin', 'usage: head');
         await command('echo $?', '\r\n1\r\n');

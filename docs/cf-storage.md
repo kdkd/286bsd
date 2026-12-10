@@ -30,6 +30,10 @@ sectors and use free sectors beyond the spool groups when needed.
 Earlier source images still mount. The kernel enables
 swap automatically when the partition has the expected swap layout.
 
+On split-shell CF builds, `tail -n +3 file` starts at the third line.
+Use `tail -c +3 file` to start at the third byte. Both forms accept
+regular files and standard input and continue through the end of input.
+
 ## Boot and memory layout
 
 The kernel schedules shells and workers in protected mode. The

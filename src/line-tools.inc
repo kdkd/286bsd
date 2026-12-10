@@ -1,5 +1,7 @@
 %define LINE_LAST_BYTES 2
 %define LINE_FIRST_BYTES 3
+%define LINE_FROM_LINES 4
+%define LINE_FROM_BYTES 5
 
 cmd_head:
 %ifdef CF_COMMAND_OVERLAYS
@@ -20,10 +22,23 @@ cmd_tail:
     call line_flag
     jnc .lines
     mov byte [U(line_mode)], LINE_LAST_BYTES
+    cmp byte [si], '+'
+    je .from_bytes
     jmp display_byte_count
+.from_bytes:
+    mov byte [U(line_mode)], LINE_FROM_BYTES
+    jmp tail_from_position
 .lines:
     call tail_follow_option
     jc .follow_count
+    push si
+    mov bx, '-n'
+    call line_flag
+    jnc .last_lines
+    cmp byte [si], '+'
+    je .from_lines
+.last_lines:
+    pop si
     call parse_line_count
     jc display_line_file.usage
     call tail_follow_option
@@ -35,6 +50,10 @@ cmd_tail:
 .follow:
     mov [U(line_limit)], ax
     jmp overlay_tail_follow_run
+.from_lines:
+    add sp, 2
+    mov byte [U(line_mode)], LINE_FROM_LINES
+    jmp tail_from_position
 
 tail_follow_option:
     mov bx, '-f'
@@ -43,6 +62,20 @@ tail_follow_option:
 display_byte_count:
     call line_byte_count
     jc display_line_file.usage
+    mov [U(line_byte_high)], dx
+    jmp display_line_count_ready
+
+; A plus count is a one-based start position. +0 also starts at byte or line one.
+tail_from_position:
+    inc si
+    call line_byte_count
+    jc display_line_file.usage
+    sub ax, 1
+    sbb dx, 0
+    jnc .ready
+    xor ax, ax
+    xor dx, dx
+.ready:
     mov [U(line_byte_high)], dx
     jmp display_line_count_ready
 %endif
@@ -100,6 +133,8 @@ display_line_file:
     je .stream_head
     call stream_open
     jc .ordinary
+    cmp byte [U(line_mode)], LINE_FROM_LINES
+    jae .from_start
     cmp byte [U(line_mode)], LINE_LAST_BYTES
     je .byte_tail
     mov bx, [U(stream_read)]
@@ -118,6 +153,9 @@ display_line_file:
 .byte_tail:
     add sp, 2
     jmp tail_stream_bytes
+.from_start:
+    add sp, 2
+    jmp tail_stream_from
 .stream_head:
 %elifdef CF_EXTENDED_IO
     je .stream_head
@@ -142,6 +180,8 @@ display_line_file:
     call open_file
     jc file_error
 %ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(line_mode)], LINE_FROM_LINES
+    jae tail_memory_from
     cmp byte [U(line_mode)], LINE_LAST_BYTES
     je tail_memory_bytes
     cmp byte [U(line_mode)], LINE_FIRST_BYTES
@@ -257,6 +297,7 @@ tail_stream_bytes:
     sub cx, bx
     sbb dx, di
     jc stream_cat
+.position:
     cmp word [U(stream_read)], U(fat_chunk)
     je .fat
     mov [U(src_offset)], cx
@@ -287,6 +328,66 @@ tail_stream_bytes:
     mov dx, si
     call write_span
     jmp stream_cat
+
+tail_stream_from:
+    cmp byte [U(line_mode)], LINE_FROM_BYTES
+    jne .line
+    mov bx, [U(line_limit)]
+    mov di, [U(line_byte_high)]
+    sub cx, bx
+    sbb dx, di
+    jc .end
+    mov ax, cx
+    or ax, dx
+    jz .end
+    xchg bx, cx
+    xchg di, dx
+    jmp tail_stream_bytes.position
+.line:
+    call [U(stream_read)]
+    jc file_error
+    jcxz .end
+    call tail_skip_lines
+    jcxz .line
+    mov dx, si
+    call write_span
+    jmp stream_cat
+.end:
+    jmp ok
+
+tail_memory_from:
+    cmp byte [U(line_mode)], LINE_FROM_BYTES
+    jne .lines
+    cmp word [U(line_byte_high)], 0
+    jne ok
+    mov ax, [U(line_limit)]
+    sub cx, ax
+    jc ok
+    add si, ax
+    jmp .print
+.lines:
+    call tail_skip_lines
+.print:
+    mov dx, si
+    call write_span
+    jmp ok
+
+; Consume complete lines and retain the unconsumed part of this chunk.
+tail_skip_lines:
+    mov ax, [U(line_limit)]
+    or ax, [U(line_byte_high)]
+    jz .done
+.scan:
+    jcxz .done
+    lodsb
+    dec cx
+    cmp al, 10
+    jne .scan
+    sub word [U(line_limit)], 1
+    sbb word [U(line_byte_high)], 0
+    jmp tail_skip_lines
+.done:
+    ret
 
 line_byte_high dw 0
 head_usage db "usage: head or tail [-n COUNT | -c COUNT] [FILE]",13,10,0
