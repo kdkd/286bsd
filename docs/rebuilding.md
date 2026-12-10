@@ -808,6 +808,12 @@ The original `sync.c` and `file2c.c` build with the same headers and
 run directly from `/dos` on the DOSBox-X 286 CPU model. `file2c` reads
 binary data with `getchar` when stdin is redirected from a FAT file.
 
+On the CF server, the GCC startup object also exposes `socket`, `bind`,
+`connect`, `listen`, `accept`, `shutdown`, `sendto`, `recvfrom`, `poll`,
+and `resolve`. Use the declarations in `sys/socket.h`, `poll.h`, and
+`netdb.h`. The wrappers use the same syscall and blocking conventions as
+native `cc`, including the `MSG_DONTWAIT` return value described below.
+
 ## Program network clients and servers
 
 The disk-loaded server supports IPv4 datagram sockets through

@@ -6,46 +6,13 @@ cc_resolve_code:
     sys SYS_RESOLVE
 .end:
 
-%macro cc_udp_syscall 3
+%include "worker-socket.inc"
+
+%macro cc_socket_call 3
 %1:
     db %%end-%%entry
 %%entry:
-%if %2 = SYS_SENDTO
-    sys SYS_TICKS
-    push ax
-%%retry:
-    mov dx, sp
-    inc dx
-    inc dx
-%else
-%%retry:
-    mov dx, sp
-%endif
-    sys %2
-%if %3 = 12
-    cmp ax, -2
-    jne %%return
-    mov bx, sp
-%if %2 = SYS_SENDTO
-    test byte [ss:bx+6], 0x80
-%else
-    test byte [ss:bx+4], 0x80
-%endif
-    jnz %%return
-%if %2 = SYS_SENDTO
-    sys SYS_TICKS
-    mov bx, sp
-    sub ax, [ss:bx]
-    cmp ax, 200
-    jb %%yield
-    mov ax, -2
-    jmp %%return
-%endif
-%%yield:
-    sys SYS_YIELD
-    jmp %%retry
-%%return:
-%endif
+    worker_socket_call %2
 %if %2 = SYS_SENDTO
     add sp, %3+2
 %else
@@ -54,20 +21,17 @@ cc_resolve_code:
 %%end:
 %endmacro
 
-cc_udp_syscall cc_socket_code, SYS_SOCKET, 6
-cc_udp_syscall cc_bind_code, SYS_BIND, 6
-cc_udp_syscall cc_sendto_code, SYS_SENDTO, 12
-cc_udp_syscall cc_recvfrom_code, SYS_RECVFROM, 12
-cc_udp_syscall cc_connect_code, SYS_CONNECT, 6
-cc_udp_syscall cc_accept_code, SYS_ACCEPT, 6
+cc_socket_call cc_socket_code, SYS_SOCKET, 6
+cc_socket_call cc_bind_code, SYS_BIND, 6
+cc_socket_call cc_sendto_code, SYS_SENDTO, 12
+cc_socket_call cc_recvfrom_code, SYS_RECVFROM, 12
+cc_socket_call cc_connect_code, SYS_CONNECT, 6
+cc_socket_call cc_accept_code, SYS_ACCEPT, 6
 
 cc_poll_code:
     db .end-.entry
 .entry:
-    sys SYS_TICKS
-    push ax
-    mov dx, sp
-    sys SYS_POLL
+    worker_poll_call
     add sp, 8
 .end:
 

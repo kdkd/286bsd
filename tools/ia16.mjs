@@ -62,6 +62,8 @@ function writeLayout(directory) {
     Number(constant('CC_DECIMAL_TARGET')));
   const optionLayout = ['INDEX', 'ERROR', 'OPTION', 'ARGUMENT', 'RESET', 'SCAN', 'BYTES'].map((name) =>
     '%define OPT_' + name + ' ' + constant('OPT_' + name)).join('\n');
+  const socketAbi = ['SOCKET', 'BIND', 'SENDTO', 'RECVFROM', 'CONNECT', 'ACCEPT', 'POLL',
+    'TICKS', 'YIELD'].map((name) => '%define SYS_' + name + ' ' + constant('SYS_' + name)).join('\n');
   // Reserve an allocator block for the linked BSS before calling main.
   const reserveBss = heapBss ? `
     extern __bss_bytes, __bss_block
@@ -224,6 +226,60 @@ trap lseek32, ${constant('SYS_LSEEK32')}, bx, dx, cx
 trap dup, ${constant('SYS_DUP')}, bx
 trap dup2, ${constant('SYS_DUP2')}, bx, dx
 trap getenv, ${constant('SYS_GETENV')}, dx
+trap listen, ${constant('SYS_LISTEN')}, bx, dx
+trap shutdown, ${constant('SYS_SHUTDOWN')}, bx, dx
+
+%macro sys 1
+    mov ax, %1
+    int ${constant('SYSCALL')}
+%endmacro
+
+${socketAbi}
+%include "worker-socket.inc"
+
+%macro socket_call 3
+section .text.%1 progbits alloc exec nowrite align=1
+global %1
+%1:
+    push bp
+    mov bp, sp
+    push bx
+    %assign arg 4
+    %rep %3
+        push word [bp+arg]
+        %assign arg arg+2
+    %endrep
+%if %2 = SYS_POLL
+    worker_poll_call
+%else
+    worker_socket_call %2
+%endif
+    lea sp, [bp-2]
+    pop bx
+    pop bp
+    ret
+%endmacro
+
+socket_call socket, SYS_SOCKET, 3
+socket_call bind, SYS_BIND, 3
+socket_call connect, SYS_CONNECT, 3
+socket_call accept, SYS_ACCEPT, 3
+socket_call sendto, SYS_SENDTO, 6
+socket_call recvfrom, SYS_RECVFROM, 6
+socket_call poll, SYS_POLL, 3
+
+section .text.resolve progbits alloc exec nowrite align=1
+global resolve
+resolve:
+    push bp
+    mov bp, sp
+    push si
+    mov si, [bp+4]
+    mov dx, [bp+6]
+    sys ${constant('SYS_RESOLVE')}
+    pop si
+    pop bp
+    ret
 
 section .text.putchar progbits alloc exec nowrite align=1
 global putchar
@@ -460,10 +516,6 @@ getopt:
 
 ${optionLayout}
 %define SYS_FD_WRITE ${constant('SYS_FD_WRITE')}
-%macro sys 1
-    mov ax, %1
-    int ${constant('SYSCALL')}
-%endmacro
 %include "worker-getopt.inc"
 %unmacro sys 1
 
@@ -569,6 +621,7 @@ SECTIONS {
     writeFileSync(join(directory, 'format-spec.inc'), readFileSync(new URL('../src/format-spec.inc', import.meta.url)));
     writeFileSync(join(directory, 'worker-getopt.inc'), readFileSync(new URL('../src/worker-getopt.inc', import.meta.url)));
     writeFileSync(join(directory, 'worker-memory.inc'), readFileSync(new URL('../src/worker-memory.inc', import.meta.url)));
+    writeFileSync(join(directory, 'worker-socket.inc'), readFileSync(new URL('../src/worker-socket.inc', import.meta.url)));
   } catch (error) {
     rmSync(directory, { recursive: true });
     throw error;
