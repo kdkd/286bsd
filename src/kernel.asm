@@ -321,7 +321,7 @@ start:
     pop bp
     mov ax, cs
     add ax, bx
-    add ax, (TEMPLATE_BYTES+15)/16+(STORE_BYTES+15)/16
+    add ax, (TEMPLATE_BYTES+15)/16+STORE_PARAS
     mov ss, ax
     mov sp, STACK_TOP
 %ifdef CF_COMMAND_OVERLAYS
@@ -670,7 +670,7 @@ dos_stage_source:
     jb .done
 %endif
     mov ax, [template_real]
-    add ax, (TEMPLATE_BYTES+15)/16+(STORE_BYTES+15)/16+(STACK_REGION+15)/16
+    add ax, CORE_AUX_PARAS
     mov dx, ax
     add dx, 0x1000
     cmp dx, [2]
@@ -1983,7 +1983,9 @@ net_store_ready resb 1
 memory_end:
 MEMORY_END equ memory_end-entry+0x100
 CORE_PARAS equ ((MEMORY_END-1)/16)+1
-CORE_AUX_PARAS equ (TEMPLATE_BYTES+15)/16+(STORE_BYTES+15)/16+(STACK_REGION+15)/16
+; The nearly full store can overflow the native assembler's 16-bit arithmetic.
+STORE_PARAS equ (STORE_BYTES-1)/16+1
+CORE_AUX_PARAS equ (TEMPLATE_BYTES+15)/16+STORE_PARAS+(STACK_REGION+15)/16
 %ifdef CF_COMMAND_OVERLAYS
 TOP_CORE_KIB equ (CORE_PARAS+CORE_AUX_PARAS+(NETBUF_BYTES+15)/16+63)/64
 %endif
