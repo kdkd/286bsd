@@ -106,10 +106,9 @@ Use `find PATH -mindepth 1 -maxdepth 1` to list immediate children.
 The starting path has depth zero, and FAT directory walks stop
 descending at the requested maximum depth.
 
-CF root files are read on demand from two extents that can hold up to
-64 KiB each. Extra root space is allocated from the end of the source
-area, before the spool. The partition image provides a shared `/spool`
-with 56 disk-backed slots.
+Extra root banks take sectors from the end of the source area, before
+the spool. The partition image provides a shared `/spool` with 56
+disk-backed slots.
 Each file can hold up to 65,535 bytes. Native programs can
 create, read, overwrite, append, seek, and truncate its files. The shell
 can list and remove them. `cat`, `head`, `more`, `cksum`, `wc`, and `grep` stream
