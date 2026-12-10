@@ -50,6 +50,7 @@ const diskReport = 'wdc0: ATA PIO at 0x1f0, <QEMU HARDDISK>, ' + sectors + ' sec
 const fatLongName = 'FreeDOS CF build notes.txt';
 const fatLongText = 'Read through the FAT16 long name';
 let httpPort;
+let bootCount = 0;
 
 function run(program, args) {
   execFileSync(program, args, { stdio: ['ignore', 'inherit', 'inherit'] });
@@ -89,21 +90,34 @@ async function boot(stage, check, ram = '1M', driveImage = disk, alternateSerial
   if (stage) args.push('-drive', 'file=' + floppy + ',if=floppy,format=raw');
   else if (networked) args.push('-device', `ne2k_isa,netdev=lan,iobase=${ne2kBase},irq=${ne2kIrq}`, '-netdev',
     'user,id=lan,hostfwd=tcp:127.0.0.1:' + httpPort + '-:80');
+  const serialLog = trace ? openSync(join(scratch, 'serial-' + ++bootCount + '.log'), 'wx') : null;
   const child = spawn(qemu, args, { stdio: ['pipe', 'pipe', 'inherit'] });
-  const closed = once(child, 'close');
+  let childError;
+  child.once('error', (error) => { childError = error; });
+  child.stdin.once('error', (error) => { childError ??= error; });
+  const closed = new Promise((resolve) => child.once('close', resolve));
   let output = '';
   child.stdout.setEncoding('latin1');
   child.stdout.on('data', (chunk) => {
     output += chunk;
-    if (trace) process.stdout.write(chunk);
+    if (serialLog !== null) {
+      writeSync(serialLog, chunk, null, 'latin1');
+      process.stdout.write(chunk);
+    }
   });
   async function expect(fragment, waitForPrompt = true, timeout = 12000) {
     const deadline = Date.now() + timeout;
-    while (Date.now() < deadline && child.exitCode === null) {
+    const target = JSON.stringify(fragment);
+    for (;;) {
       if (output.includes(fragment) && (!waitForPrompt || output.endsWith(prompt))) return output;
+      if (childError) throw childError;
+      if (child.exitCode !== null || child.signalCode !== null) {
+        const reason = child.signalCode ?? 'status ' + child.exitCode;
+        throw new Error('QEMU exited with ' + reason + ' while waiting for ' + target + ': ' + output.slice(-1600));
+      }
+      if (Date.now() >= deadline) throw new Error('Waiting for ' + target + ': ' + output.slice(-1600));
       await pause(20);
     }
-    throw new Error('Waiting for ' + JSON.stringify(fragment) + ': ' + output.slice(-1600));
   }
   try {
     await check(expect, async (line, result, waitForPrompt = true, timeout) => {
@@ -114,6 +128,7 @@ async function boot(stage, check, ram = '1M', driveImage = disk, alternateSerial
   } finally {
     child.kill();
     await closed;
+    if (serialLog !== null) closeSync(serialLog);
   }
 }
 
