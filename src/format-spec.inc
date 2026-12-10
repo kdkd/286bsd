@@ -45,28 +45,21 @@ format_spec:
     cmp al, 'h'
     je .bad
 .conversion:
-    cmp al, 'd'
-    je .valid
-    cmp al, 'i'
-    je .valid
-    cmp al, 'u'
-    je .valid
-    cmp al, 'o'
-    je .valid
-    cmp al, 'x'
-    je .valid
-    cmp al, 'X'
-    je .valid
-    cmp al, 'c'
-    je .valid
-    cmp al, 's'
-    je .valid
+    push di
+    push cx
+    call .types
+    db 'diuoxXcs'
+.types:
+    pop di
+    mov cx, 8
+    repne scasb
+    pop cx
+    pop di
+    clc
+    je .done
 .bad:
     stc
 .done:
-    ret
-.valid:
-    clc
     ret
 
 .size:

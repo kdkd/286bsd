@@ -1162,6 +1162,7 @@ cc_fd_calls:
     cc_builtin_special "strcmp", U(cc_strcmp)
     cc_builtin_special "puts", U(cc_puts)
     cc_builtin_special "printf", U(cc_printf)
+    cc_builtin_special "fprintf", U(cc_fprintf)
     cc_builtin_special "snprintf", U(cc_snprintf)
     cc_builtin_target "fputs", CC_FPUTS_TARGET, CC_ARGS_PP
     cc_builtin_special "putchar", U(cc_putchar_expression)

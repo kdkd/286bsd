@@ -231,7 +231,7 @@ use the worker's existing descriptor limit and write bytes directly.
 Use `stdin`, `stdout`, and `stderr` with shell redirection as usual.
 The compiler links these routines from the same library.
 
-The compiler links `printf` and `snprintf` from `/lib/libfmt.o`.
+The compiler links `printf`, `fprintf`, and `snprintf` from `/lib/libfmt.o`.
 They accept literal formats, integer and string conversions, field widths,
 and precisions. `snprintf` returns the required length even when the
 destination fills. Run `man 3 snprintf` for the conversion rules.

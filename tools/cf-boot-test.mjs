@@ -262,11 +262,31 @@ async function checkNativeFormatting(serial) {
     'return printf("native formatter passed %04d %s\\n",42,"ok")!=32;}', '',
   ].join('\n'));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'formats.c', source]);
+  const streamSource = join(scratch, 'fprintf.c');
+  writeFileSync(streamSource, [
+    '#include <stdio.h>', '#include <string.h>', 'int main(void){',
+    'FILE *file; char data[16];',
+    'file=fopen("/spool/format-out","w"); if(!file) return 1;',
+    'if(fprintf(file,"%s:%04x\\n","line",42)!=10) return 2;',
+    'if(fprintf(file,"%c",0)!=1 || fclose(file)) return 3;',
+    'file=fopen("/spool/format-out","r");',
+    'if(!file || fread(data,1,sizeof data,file)!=11) return 4;',
+    'if(strcmp(data,"line:002a\\n") || data[10]) return 5;',
+    'if(fprintf(file,"blocked")!=-1 || !ferror(file)) return 6;',
+    'if(fclose(file) || fprintf(NULL,"no stream")!=-1) return 7;',
+    'if(fprintf(stderr,"format stderr: %d\\r\\n",7)!=18) return 8;',
+    'return fprintf(stdout,"format stdout: %02d\\n",6)!=18;}', '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'fprintf.c', streamSource]);
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     await command('man 3 printf | head -n 1', '\r\nSNPRINTF(3)  286BSD Library Functions\r\n');
     await command('cc -o /spool/formats /spool/formats.c', 'cc: wrote /spool/formats');
     await command('/spool/formats', '\r\n-32768\r\nnative formatter passed 0042 ok\r\n');
+    await command('echo $?', '\r\n0\r\n');
+    await command('man 3 fprintf | head -n 1', '\r\nSNPRINTF(3)  286BSD Library Functions\r\n');
+    await command('cc -o /spool/fprintf /spool/fprintf.c', 'cc: wrote /spool/fprintf');
+    await command('/spool/fprintf', '\r\nformat stderr: 7\r\nformat stdout: 06\r\n');
     await command('echo $?', '\r\n0\r\n');
     await command('srcmount', 'Mounted read-only /usr/src overlay');
     await command('as -O -I /usr/src/sys/kern -b -o /spool/libfmt.o /usr/src/sys/kern/worker-format.asm',
@@ -274,8 +294,9 @@ async function checkNativeFormatting(serial) {
     await command('cmp /spool/libfmt.o /lib/libfmt.o', prompt);
     await command('echo $?', '\r\n0\r\n');
     await command('rm /spool/formats /spool/formats.c /spool/libfmt.o', prompt);
+    await command('rm /spool/fprintf /spool/fprintf.c /spool/format-out', prompt);
   });
-  console.log('Passed: native formatting handles widths, precision, truncation, counts and nested calls and the guest rebuilds the formatter.');
+  console.log('Passed: native formatting handles widths, precision, truncation, counts, nested calls, file streams and errors, and the guest rebuilds the formatter.');
 }
 
 async function checkNativeBlockIO(serial) {

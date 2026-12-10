@@ -79,6 +79,7 @@ cc_link_format:
     mov ax, [bx]
     or ax, [bx+2]
     or ax, [bx+4]
+    or ax, [bx+6]
     jz .unused
     push bx
     push di
@@ -91,6 +92,7 @@ cc_link_format:
     jne cc_link_append.full
     mov ax, [bx+2]
     or ax, [bx+4]
+    or ax, [bx+6]
     mov ax, cx
     jnz .size
     mov ax, WORKER_DECIMAL_BYTES

@@ -27,6 +27,13 @@ cc_snprintf:
     jc cc_format_error
     call cc_fd_next_number
     jc cc_format_error
+    jmp short cc_format_comma
+
+cc_fprintf:
+    push byte CC_FPRINTF_TARGET
+    call cc_fd_begin_pointer
+    jc cc_format_error
+cc_format_comma:
     mov bx, U(token_comma)
     call cc_token
     jc cc_format_error
@@ -101,11 +108,11 @@ cc_format_literal:
     stosb
     mov ax, cx
     stosw
-    add cx, 2                  ; account for the format pointer
-    cmp dx, CC_SNPRINTF_TARGET
-    jne .invoke
-    add cx, 4                  ; destination and size
-.invoke:
+    mov ax, dx
+    sub ax, byte CC_PRINTF_TARGET
+    inc ax                     ; printf, fprintf and snprintf take 1, 2 or 3 fixed arguments
+    shl ax, 1
+    add cx, ax
     push cx
     mov ax, dx
     call cc_call_native

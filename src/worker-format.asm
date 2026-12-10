@@ -24,6 +24,7 @@ cpu 286
 formatter:
     jmp near .decimal
     jmp near .printf
+    jmp near .fprintf
     jmp near .snprintf
 
 ; A plain decimal call passes the number in AX and links just this prefix.
@@ -74,14 +75,27 @@ formatter:
     times WORKER_DECIMAL_BYTES-($-formatter) db 0
 
 .printf:
+    mov ax, 2
+    jmp short .stream
+.fprintf:
+    mov si, sp
+    mov ax, [bx+si+4]
+    dec ax
+    cmp ax, VFS_STORAGE_FDS
+    jae .stream_error
+    inc ax
+.stream:
     enter frame_bytes, 0
     mov si, bx
-    mov byte [bp-FMT_STREAM], 1
-    jmp .begin
+    mov [bp-FMT_STREAM], ax
+    jmp short .begin
+.stream_error:
+    mov ax, -1
+    ret
 .snprintf:
     enter frame_bytes, 0
     mov si, bx
-    mov byte [bp-FMT_STREAM], 0
+    mov word [bp-FMT_STREAM], 0
     mov ax, [bp+si+6]
     mov [bp-FMT_ROOM], ax
     mov ax, [bp+si+8]
@@ -345,7 +359,11 @@ formatter:
     ret
 .write:
     pusha
+    mov bx, [bp-FMT_STREAM]
+    dec bx
     mov cx, 1
+    cmp bx, 1
+    jne .write_buffer
     cmp al, 10
     jne .write_buffer
     mov ax, 0x0a0d
@@ -353,7 +371,6 @@ formatter:
 .write_buffer:
     push ax
     mov dx, sp
-    mov bx, 1
 .retry:
     sys SYS_FD_WRITE
     test ax, ax
@@ -369,6 +386,7 @@ formatter:
     popa
     ret
 .write_error:
+    or byte [bx+WORKER_STDIO_FLAGS], STDIO_ERROR
     pop ax
     popa
 .put_error:
