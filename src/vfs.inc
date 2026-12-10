@@ -1252,7 +1252,7 @@ vfs_stdin:
     mov ax, [es:worker_input_size]
     cmp ax, -1
     je .terminal
-    cmp ax, PIPE_CAPACITY
+    cmp ax, WORKER_PIPE_BYTES
     ja syscall.invalid
     mov si, [es:worker_input_next]
     sub ax, si

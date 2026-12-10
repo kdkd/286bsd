@@ -16,7 +16,7 @@ script_command:
     mov bx, [U(script_depth)]
     test bx, bx
     jz .keyword
-    test byte [U(script_arms)+bx-2], IF_CASE_PATTERN
+    test byte [U(script_arms)+bx-2], IF_CASE
     jnz .control
 .keyword:
     mov ax, [si]

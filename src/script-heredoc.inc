@@ -10,6 +10,8 @@ script_here_document:
     inc di
     cmp al, '#'
     je .parse
+    cmp al, 92
+    je .parse
     cmp al, '<'
     jne .probe
 .parse:

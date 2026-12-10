@@ -156,6 +156,10 @@ case_pattern_line:
 case_inline_body:
     push si
     mov di, si
+    call shell_string_bytes
+    cmp cx, LINE_MAX+1
+    ja .bad
+    mov di, si
     xor dx, dx
 .byte:
     lodsb

@@ -8,6 +8,7 @@
     %define COMMAND_PACKED_PATH 0x8000
     %define SCRIPT_LOOP_WORD_BYTES 64
     %define SCRIPT_LOOP_NAME_BYTES 16
+    %define SCRIPT_PATTERN_BYTES 384
 %else
     %define U(x) (x-user_image)
 %endif

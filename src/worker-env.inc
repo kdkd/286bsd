@@ -83,6 +83,10 @@ copy_worker_environment:
     jae .done
     test byte [si+1], 1
     jz .skip
+    mov ax, di
+    add ax, cx
+    cmp ax, worker_environment+WORKER_ENV_BYTES
+    jae .done
     rep movsb
     jmp .record
 .skip:

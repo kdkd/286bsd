@@ -313,7 +313,7 @@ proc_exec:
 %endif
     cmp ax, -1
     je .input_length
-    cmp ax, PIPE_CAPACITY
+    cmp ax, WORKER_PIPE_BYTES
     ja .empty_input
     mov cx, ax
     lodsw

@@ -2351,9 +2351,11 @@ async function checkShellGetopts(serial) {
     await command('getopts a 2INVALID -a', 'usage: getopts');
     await command('echo "$?:$OPTION:$OPTIND"', '\r\n2:?:2\r\n');
     await command('unset OPTIND OPTARG OPTION', prompt);
-    await command('A=' + 'a'.repeat(145), prompt);
-    await command('B=' + 'b'.repeat(145), prompt);
+    for (const name of ['A', 'B', 'D', 'E', 'F', 'G', 'H', 'I']) {
+      await command(name + '=' + name.toLowerCase().repeat(145), prompt);
+    }
     await command('C=' + 'c'.repeat(14), prompt);
+    await command('J=' + 'j'.repeat(23), prompt);
     await command('OPTION=prev', prompt);
     await command('OPTARG=old', prompt);
     await command('getopts a: OPTION -a word', 'sh: variable table is full');
@@ -2387,6 +2389,33 @@ async function checkShellArithmetic(serial) {
     await command('echo "$COUNT"', '\r\npreserved\r\n');
   });
   console.log('Passed: shell arithmetic expands through assignments, quotes, and command arguments and rejects overflow, invalid variables, and malformed expressions.');
+}
+
+async function checkExpandedShellVars(serial) {
+  const clean = readFileSync(disk);
+  const script = join(scratch, 'expanded-vars.sh');
+  const lines = Array.from({ length: 34 }, (_, index) => `V${index}=locallocallocal`);
+  for (const letter of 'ABC') lines.push(`export EXP${letter}=${letter.repeat(103)}`);
+  lines.push(`LOCAL=${'D'.repeat(51)}`, 'export LOCAL', 'echo export-status=$?',
+    'V0=first V33="last value"', 'echo "first=$V0 last=$V33"',
+    'V0=bad invalid', 'echo "rejected=$? unchanged=$V0"', './a.out', 'echo child-status=$?', '');
+  writeFileSync(script, lines.join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'expanded-vars.sh', script]);
+  try {
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('write /tmp/env.c int main(void){if(!getenv("EXPC")||getenv("LOCAL")||getenv("V33"))return 9;return 42;}', prompt);
+      await command('cc /tmp/env.c', 'bytes of 80286 code');
+      const output = await command('sh /spool/expanded-vars.sh', '\r\nchild-status=42\r\n');
+      assert.match(output, /exported variables exceed the native environment\r\nexport-status=1\r\n/);
+      assert.match(output, /\r\nfirst=first last=last value\r\n/);
+      assert.match(output, /\r\nrejected=2 unchanged=first\r\n/);
+      assert.doesNotMatch(output, /variable table is full/);
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: scripts keep a larger local variable table, assign several names, and enforce the original export budget.');
 }
 
 async function checkBrowseRename(guest, expect, command) {
@@ -4755,6 +4784,11 @@ async function checkScriptComments(serial) {
     'if true', 'then echo then-body # <<missing', 'else echo skipped', 'fi # end',
     'if false', 'then echo skipped', 'else case x in # case header',
     'x) echo else-case ;; # close arm', 'esac', 'fi',
+    'echo continued-\\', 'command', 'echo "quoted\\', 'value"',
+    'echo keep # ignore \\', 'echo following',
+    'case amd64 in', 'i486)', 'echo skipped ;;',
+    'a'.repeat(130) + ' | \\', 'b'.repeat(125) + ' | \\', 'amd64)',
+    'echo folded-case ;;', '*) echo skipped ;;', 'esac',
     "cat <<'EOF' # here-document delimiter", '# literal document', 'EOF',
     'echo before-write; write /root/comment.c #include <stdio.h>',
     'cat /root/comment.c', '',
@@ -4765,7 +4799,8 @@ async function checkScriptComments(serial) {
       await expect(prompt);
       const output = await command('sh /spool/comments.sh', '\r\n#include <stdio.h>\r\n');
       for (const line of ['exported=1', '# quoted a#b #', 'a # default', 'then-body',
-        'else-case', '# literal document', 'before-write']) {
+        'else-case', 'continued-command', 'quotedvalue', 'keep', 'following',
+        'folded-case', '# literal document', 'before-write']) {
         assert.ok(output.includes('\r\n' + line + '\r\n'), output);
       }
       assert.doesNotMatch(output, /skipped|invalid|expected NAME/);
@@ -4782,9 +4817,10 @@ async function checkForScripts(serial) {
   const input = join(scratch, 'for-input');
   const prefix = '#!/bin/sh\r\nWORDS="first two"\r\n';
   const header = 'for item in "$WORDS" "" last; do\r';
-  const padding = 352 - prefix.length - header.length;
-  const comments = [140, padding - 140].map(size => '#' + 'x'.repeat(size - 3) + '\r\n').join('');
-  assert.equal(prefix.length + comments.length + header.length, 352);
+  const chunkBytes = 128;
+  const padding = chunkBytes - prefix.length - header.length;
+  const comments = '#' + 'x'.repeat(padding - 3) + '\r\n';
+  assert.equal(prefix.length + comments.length + header.length, chunkBytes);
   const script = prefix + comments + header + '\n' + [
     'head -n 1 /etc/passwd > /dev/null',
     ...Array.from({ length: 13 }, () => '# cross more disk blocks '.repeat(4)),
@@ -8407,6 +8443,7 @@ try {
       await checkCompoundTest(command);
     });
     await checkShellGetopts(serial);
+    await checkExpandedShellVars(serial);
     await checkLoadAverages(serial);
     await checkShellArithmetic(serial);
     const clean = readFileSync(disk);

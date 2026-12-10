@@ -1,6 +1,7 @@
 ; Large documents use the same nameless CF input slot as a spilled pipe.
 overlay_script_here:
-    call script_strip_comment
+    call script_join_lines
+    jc .bad_continuation
     call script_here_header
     test ax, ax
     jz ok
@@ -55,8 +56,48 @@ overlay_script_here:
     call drop_script_input
 .failed:
     say script_here_error
+    jmp .parse_error
+.bad_continuation:
+    say script_continuation_error
+.parse_error:
     mov byte [U(script_stop)], 1
     mov ax, 2
+    ret
+
+; Splice an unquoted or double-quoted backslash followed by a line ending.
+; The reader still supplies physical lines to here-document bodies.
+script_join_lines:
+    push si
+.line:
+    call script_strip_comment
+    mov bl, 92
+    call script_find_marker.comment_command
+    jc .done
+    mov bx, [U(script_next)]
+    mov al, [bx-1]
+    cmp al, 13
+    je .join
+    cmp al, 10
+    jne .done
+.join:
+    mov di, si
+    mov cx, U(script_body)+LINE_MAX
+    mov bx, [U(script_depth)]
+    test bx, bx
+    jz .append
+    test byte [U(script_arms)+bx-2], IF_CASE_PATTERN
+    jz .append
+    mov cx, U(script_body)+SCRIPT_PATTERN_BYTES-1
+.append:
+    call disk_script_append
+    jc .failed
+    jmp .line
+.done:
+    pop si
+    clc
+    ret
+.failed:
+    pop si
     ret
 
 ; Copy the command around a single << operand and decode its delimiter.
@@ -92,6 +133,13 @@ script_here_header:
     pop bx
     pop dx
     jnc .invalid
+    mov di, dx
+    call shell_string_bytes
+    mov ax, bx
+    sub ax, bp
+    add ax, cx
+    cmp ax, LINE_MAX+1
+    ja .invalid
     mov si, bp
     mov cx, bx
     sub cx, si
@@ -123,7 +171,7 @@ script_strip_comment:
     pop si
     ret
 
-; SI advances to a << or comment at a word boundary outside quotes.
+; Find a here-document, a comment, or a final unescaped backslash.
 script_find_here:
     mov bl, '<'
 script_find_marker:
@@ -149,8 +197,8 @@ script_find_marker:
     je .open
     cmp al, '"'
     je .open
-    cmp bl, '#'
-    je .comment
+    cmp bl, '<'
+    jne .comment
     cmp al, bl
     jne .ordinary
     test dh, dh
@@ -221,6 +269,10 @@ script_find_marker:
     inc si
     cmp byte [si], 0
     jnz .ordinary
+    cmp bl, 92
+    jne .missing
+    dec si
+    jmp .found
 .missing:
     stc
     ret
@@ -233,3 +285,4 @@ script_find_marker:
 
 script_here_capture db 0
 script_here_error db "sh: invalid, incomplete, or oversized here-document",13,10,0
+script_continuation_error db "sh: continued line exceeds the script buffer",13,10,0

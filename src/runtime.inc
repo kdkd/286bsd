@@ -270,7 +270,7 @@ worker_literals equ worker_image+WORKER_EXT+512
 worker_literals equ worker_text+EXEC_TEXT_BYTES
 %endif
 worker_input equ worker_literals+FILE_CAPACITY+1
-worker_end equ worker_input+PIPE_CAPACITY
+worker_end equ worker_input+WORKER_PIPE_BYTES
 %ifdef CF_COMMAND_OVERLAYS
 worker_environment equ worker_end
 %endif

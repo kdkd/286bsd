@@ -265,17 +265,28 @@ script_ram_chunk:
 %ifdef CF_ROOT
 ; Keep the saved file position and input chunk across the commands the
 ; script runs. Commands may use the shell's ordinary disk stream buffers.
-%define SCRIPT_CHUNK_BYTES (FILE_CAPACITY-LINE_MAX)
-script_chunk equ script_body+LINE_MAX+1
+%ifdef CF_COMMAND_OVERLAYS
+    %define SCRIPT_CHUNK_BYTES (FILE_CAPACITY+1-SCRIPT_PATTERN_BYTES)
+    script_chunk equ script_body+SCRIPT_PATTERN_BYTES
+%else
+    %define SCRIPT_CHUNK_BYTES (FILE_CAPACITY-LINE_MAX)
+    script_chunk equ script_body+LINE_MAX+1
+%endif
 disk_script_line:
     mov di, U(script_body)
+%ifdef CF_COMMAND_OVERLAYS
+    mov cx, U(script_body)+LINE_MAX
+%endif
+disk_script_append:
 .next_byte:
     mov si, [U(script_next)]
     cmp si, [U(script_end)]
     jb .read_byte
     push di
 %ifdef CF_COMMAND_OVERLAYS
+    push cx
     call script_load_chunk
+    pop cx
     pop di
     jc .error
     cmp si, [U(script_end)]
@@ -319,7 +330,11 @@ disk_script_line:
     je .line
     test al, al
     jz .error
+%ifdef CF_COMMAND_OVERLAYS
+    cmp di, cx
+%else
     cmp di, U(script_body)+LINE_MAX
+%endif
     jae .error
     stosb
     jmp .next_byte

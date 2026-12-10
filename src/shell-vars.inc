@@ -652,6 +652,10 @@ overlay_export:
     jne shell_bad_assignment
     call shell_find_var
     jc .new
+    xor dx, dx
+    mov dl, [bx]
+    call shell_measure_exports
+    ja shell_exports_full
     mov byte [bx+1], 1
     jmp ok
 .new:
@@ -661,17 +665,40 @@ overlay_export:
     jmp shell_store_var
 
 shell_assign:
-    call shell_name
-    jc shell_bad_assignment
-    cmp byte [si], '='
-    jne shell_bad_assignment
+    push si
+    call shell_read_assignment
+    jc .invalid
+    cmp byte [si], 0
+    je .single
+    ; Validate a whole assignment list before changing any variables.
+.validate:
+    call shell_read_assignment
+    jc .invalid
+    cmp byte [si], 0
+    jne .validate
+    pop si
+.store:
+    call shell_read_assignment
+    push si
+    mov byte [U(var_export)], 0
+    call shell_assign_prepared
+    pop si
+    test ax, ax
+    jnz .done
+    cmp byte [si], 0
+    jne .store
+.done:
+    ret
+.single:
+    pop si
+    jmp shell_assign_prepared
+.invalid:
+    pop si
+    jmp shell_bad_assignment
+
 shell_assign_value:
-    inc si
-    mov di, U(var_value)
-    call shell_decode_word
+    call shell_read_assignment_value
     jc shell_bad_assignment
-    mov byte [di], 0
-    call skip_spaces
     cmp byte [si], 0
     jne shell_bad_assignment
 shell_assign_prepared:
@@ -685,6 +712,24 @@ shell_assign_prepared:
     call shell_system_var
     jc shell_store_var
     jmp shell_readonly_var
+
+shell_read_assignment:
+    call shell_name
+    jc shell_read_assignment_value.invalid
+    cmp byte [si], '='
+    jne shell_read_assignment_value.invalid
+shell_read_assignment_value:
+    inc si
+    mov di, U(var_value)
+    call shell_decode_word
+    jc .invalid
+    mov byte [di], 0
+    call skip_spaces
+    clc
+    ret
+.invalid:
+    stc
+    ret
 
 overlay_unset:
     push bp
@@ -762,6 +807,11 @@ shell_store_var:
     add ax, [U(script_arg_bytes)]
     cmp ax, SHELL_VAR_BYTES
     jae shell_vars_full
+    cmp byte [U(var_export)], 0
+    je .store
+    call shell_measure_exports
+    ja shell_exports_full
+.store:
     push dx
     call shell_remove_var
     pop ax
@@ -777,6 +827,33 @@ shell_store_var:
     mov byte [di], 0
     call getopts_reset_name
     jmp ok
+
+; DX is the new exported record size. BX identifies the old record.
+shell_measure_exports:
+    mov ax, dx
+    mov si, U(shell_vars)
+.next:
+    xor cx, cx
+    mov cl, [si]
+    jcxz .limit
+    cmp si, bx
+    je .skip
+    test byte [si+1], 1
+    jz .skip
+    add ax, cx
+.skip:
+    add si, cx
+    jmp .next
+.limit:
+    cmp ax, SHELL_EXPORT_BYTES
+    ret
+
+shell_exports_full:
+    say shell_exports_message
+    mov ax, 1
+    ret
+
+shell_exports_message db "sh: exported variables exceed the native environment",13,10,0
 
 shell_string_bytes:
     xor al, al

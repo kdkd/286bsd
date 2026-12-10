@@ -11,7 +11,7 @@ overlay_script_control:
 .word:
     mov bx, [di]
     test bx, bx
-    jz ok
+    jz .ordinary
     push si
     call asm_prefix
     jc .next
@@ -25,6 +25,16 @@ overlay_script_control:
     pop si
     add di, 4
     jmp .word
+.ordinary:
+    mov bx, [U(script_depth)]
+    test bx, bx
+    jz ok
+    test byte [U(script_arms)+bx-2], IF_CASE
+    jz ok
+    call case_inline_body
+    cmp ax, 5
+    je ok
+    ret
 
 control_open:
     cmp bx, 2*IF_LIMIT

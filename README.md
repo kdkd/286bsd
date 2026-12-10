@@ -533,7 +533,10 @@ The disk-loaded shell accepts relative paths and uses the current directory
 for empty entries. `which` reports the selected command.
 The disk-loaded shell also accepts `NAME=value`, `$NAME`, `${NAME}`,
 `export NAME`, and `unset [-v] NAME ...`. The variable table is private to each
-terminal session and holds 352 bytes of names, values, and record data.
+terminal session and holds 1,280 bytes of names, values, and record data.
+Up to 352 bytes of that table can be exported to native programs.
+Put several standalone assignments on one line, such as `CC=cc CFLAGS=`,
+to set them together.
 Use `env` to display exported shell variables. `HOME`, `PWD`, and `TERM`
 follow the login, current directory, and terminal. `PATH` can be assigned
 using its current value, for example `PATH="$PATH:/spool/bin"`.
@@ -578,9 +581,10 @@ of its selected branch. The shell supports up to four nested blocks.
 In disk scripts, an unquoted `#` at a word boundary introduces a comment.
 Here-document data and literal input to `write` and `append` retain hashes.
 `case` blocks can nest within the same four-block limit.
+A backslash at the end of a command line joins it to the next line.
 Disk scripts can feed literal here-documents to commands. For example,
 `cat >conftest.c <<'EOF'` copies the following lines through the line
-before `EOF`. The shell uses a CF spool slot for input over 1,024 bytes.
+before `EOF`. The shell uses a CF spool slot for input over 512 bytes.
 Run `sh FILE [ARG ...]` or execute a path whose first line is `#!/bin/sh`.
 Scripts accept up to nine arguments and can read their path with `$0`,
 arguments with `$1` through `$9`, and the argument count with `$#`.
@@ -636,7 +640,8 @@ Both commands accept several paths on disk-loaded systems. Use
 `rm -f` to ignore missing files.
 Use spaces around pipe and redirection operators. The pathname can follow
 `>` directly on a here-document line. A stage holds up to
-1,024 bytes in RAM. On the disk-loaded shell, larger stages can use an
+1,024 bytes in RAM on the floppy shell or 512 bytes on the split CF
+shell. On the disk-loaded shell, larger stages can use an
 available spool slot and hold up to 65,535 bytes. Native programs and
 the streaming filters can read those stages. An overflowing foreground
 producer stops and the shell reports that the pipe is full. `head` closes

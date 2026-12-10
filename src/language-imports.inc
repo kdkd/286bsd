@@ -18,6 +18,7 @@ shell_import "language_MAKE_RECIPE_IGNORE", MAKE_RECIPE_IGNORE
 shell_import "language_MAKE_RECIPE_SILENT", MAKE_RECIPE_SILENT
 shell_import "language_SCRIPT_LOOP_NAME_BYTES", SCRIPT_LOOP_NAME_BYTES
 shell_import "language_SCRIPT_LOOP_WORD_BYTES", SCRIPT_LOOP_WORD_BYTES
+shell_import "language_SCRIPT_PATTERN_BYTES", SCRIPT_PATTERN_BYTES
 shell_import "language_STREAM_STATE_WORDS", STREAM_STATE_WORDS
 shell_import "language_after_cr", after_cr
 shell_import "language_asm_prefix", asm_prefix
@@ -32,6 +33,7 @@ shell_import "language_commands", commands
 shell_import "language_copy_string", copy_string
 shell_import "language_cwd_path", cwd_path
 shell_import "language_disk_script_line", disk_script_line
+shell_import "language_disk_script_append", disk_script_append
 shell_import "language_do_jobctl", do_jobctl
 shell_import "language_drop_script_input", drop_script_input
 shell_import "language_ed_buffer", ed_buffer
