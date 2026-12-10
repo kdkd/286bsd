@@ -15,12 +15,15 @@ cmd_df:
     mov byte [U(df_options)], 0
     mov byte [U(df_selection)], DF_ALL
     mov byte [U(df_header_pending)], 1
+    mov byte [U(df_status)], 0
 .options:
     call skip_spaces
     cmp byte [si], 0
     je .ready
     cmp byte [si], '-'
     jne .path
+    cmp word [si], '--'
+    je .end_options
     inc si
     cmp byte [si], ' '
     jbe .usage
@@ -50,11 +53,27 @@ cmd_df:
     and byte [U(df_options)], ~DF_KILOBYTES
     or byte [U(df_options)], DF_HUMAN
     jmp .option
+.end_options:
+    add si, 2
+    cmp byte [si], ' '
+    ja .usage
+    call skip_spaces
+    cmp byte [si], 0
+    je .ready
 .path:
     call shell_path_word
     jc .usage
-    jnz .usage
+    push si
     mov si, dx
+    call .operand
+    pop si
+    or [U(df_status)], al
+    cmp byte [si], 0
+    jne .path
+    xor ax, ax
+    mov al, [U(df_status)]
+    ret
+.operand:
     call resolve_path
     jc file_error
     mov di, U(fat_root_path)
@@ -449,12 +468,13 @@ df_cfroot db "cfroot     ",0
 df_ramfs db "ramfs      ",0
 df_spoolfs db "spoolfs    ",0
 df_root_path db "/",0
-df_usage db "usage: df [-bhik] [PATH]",13,10,0
+df_usage db "usage: df [-bhik] [PATH ...]",13,10,0
 df_root_missing db "df: / has no mounted CF file data",13,10,0
 df_spool_missing db "df: /spool is not mounted",13,10,0
 df_options db 0
 df_selection db 0
 df_header_pending db 0
+df_status db 0
 df_used dw 0
 df_free dw 0
 df_units dw 0

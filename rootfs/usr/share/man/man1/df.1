@@ -4,14 +4,16 @@ NAME
     df - display free filesystem space
 
 SYNOPSIS
-    df [-bhik] [path]
+    df [-bhik] [path ...]
 
 DESCRIPTION
     On disk-loaded shells, df displays the filesystem, total, used and
     available blocks, capacity, and mount point. With no path it lists
     the CF root, /tmp, the current user's home, /spool if mounted, and
-    /dos if mounted. Give a file or directory to select its filesystem.
-    Relative paths start in the current directory.
+    /dos if mounted. Give one or more files or directories to select
+    their filesystems. Rows follow the operand order. Relative paths
+    start in the current directory. Use -- before a path beginning
+    with a dash.
 
     The default unit is 512 bytes. Use -k for 1 KiB blocks or -b for
     512-byte blocks. Use -h for sizes with binary unit suffixes and -i

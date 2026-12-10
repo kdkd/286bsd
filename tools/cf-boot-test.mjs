@@ -704,6 +704,14 @@ async function checkDfInodes(serial) {
     const home = await command('df -k /root', prompt);
     assert.match(home, /\r\nramfs +4 [^\r\n]+ {2}\/root\r\n/);
     assert.doesNotMatch(home, / {2}\/(?:tmp|spool)\r\n/);
+    const selected = await command('df -hi -- /spool /spool/df-entry/absent / /tmp /root', prompt);
+    assert.match(selected, /No such file/);
+    assert.equal([...selected.matchAll(/\r\nFilesystem /g)].length, 1);
+    const mounts = [...selected.matchAll(/\r\n(?:spoolfs|cfroot|ramfs) [^\r\n]+ {2}(\/\S*)/g)];
+    assert.deepEqual(mounts.map(match => match[1]), ['/spool', '/', '/tmp', '/root']);
+    await command('echo $?', '\r\n1\r\n');
+    await command('df -h /tmp /spool', 'spoolfs');
+    await command('echo $?', '\r\n0\r\n');
     await command('df /spool/df-entry/absent', 'No such file');
     await command('echo $?', '\r\n1\r\n');
     assert.ok((await command('df /etc/passwd', prompt)).includes(' 100%  /\r\n'));
