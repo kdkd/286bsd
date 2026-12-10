@@ -1,0 +1,23 @@
+FOLD(1)  286BSD General Commands
+
+NAME
+    fold - wrap input lines to a fixed width
+
+SYNOPSIS
+    fold [-b] [-w width] [file ...]
+
+DESCRIPTION
+    fold writes each input file to standard output, inserting line
+    breaks at the configured width. The default is 80 columns.
+    With no files, or for a file named -, fold reads standard input.
+
+    Use -w to set a width from 1 to 32767. The shorthand -width can
+    appear before the other arguments. Without -b, tabs advance to
+    the next multiple of eight, backspace moves back one column,
+    and carriage return resets the column. Use expand first if a
+    tab alone is wider than the requested line.
+
+    With -b, each byte other than newline counts as one column.
+
+SEE ALSO
+    expand(1), fmt(1)

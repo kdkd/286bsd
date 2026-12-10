@@ -27,6 +27,7 @@ fgetc(3) - read a byte from a file stream
 fgets(3) - read a line from a file stream
 file(1) - determine file types
 fmt(1) - reflow text paragraphs
+fold(1) - wrap input lines to a fixed width
 fopen(3) - open a native file stream
 fork(2) - create a child of a native process
 fortune(6) - print a random message from a text file
