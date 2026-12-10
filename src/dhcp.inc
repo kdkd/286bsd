@@ -33,6 +33,9 @@ proc_dhcp:
     cmp byte [dhcp_lease_state], 0
     jne proc_ifconfig.ne_only
 %endif
+%ifdef CF_NATIVE_SOCKETS
+    xor cx, cx
+%endif
     call network_idle
     jne syscall.invalid
     call dhcp_start_exchange

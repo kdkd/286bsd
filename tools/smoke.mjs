@@ -1252,6 +1252,10 @@ async function checkDhcpLease() {
     await consoleCommand((i ? 'append' : 'write') + ' /spool/leased.c ' + line, 'at286% ');
   }
   await consoleCommand('cc -o /spool/leased /spool/leased.c', 'cc: wrote /spool/leased');
+  await consoleCommand('srcmount', 'Mounted read-only /usr/src overlay');
+  await consoleCommand('cc -o /spool/dhcp-syslogd /usr/src/ports/extra/syslogd.c', 'cc: wrote /spool/dhcp-syslogd');
+  await consoleCommand('/spool/dhcp-syslogd &', 'started PID');
+  await consoleCommand('netstat -an', 'udp   *.514');
   await consoleCommand('dhclient', 'inet 10.0.2.25 netmask');
   oldLeaseAddress.copy(guestIp);
   arp();
@@ -1281,8 +1285,11 @@ async function checkDhcpLease() {
   arp();
   await waitFor('replacement lease ARP reply', () => guestMac);
   await consoleCommand('ifconfig ne0', 'inet 10.0.2.26 netmask');
+  sendUdp(Buffer.from('<13>after readdressing'), 514, 39000);
+  await consoleCommand('sleep 1', 'at286% ');
+  await consoleCommand('tail -n 1 /var/log/messages', '<13>after readdressing\r\n');
   await login(newClient(32003), 'guest');
-  console.log('Passed: DHCP renewal preserves live sessions and listeners, and expiry drops the old address before reacquisition.');
+  console.log('Passed: DHCP works with syslogd listening, renewals preserve sessions, and expiry releases the old address.');
 }
 
 async function checkNetmask() {

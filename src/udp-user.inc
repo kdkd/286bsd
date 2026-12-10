@@ -3,6 +3,7 @@
 %define RAM_UDP_MARKER -2
 %define RAM_UDP_NET -3
 %define RAM_UDP_LOOP -4
+%define RAM_UDP_ANY -5
 %define UDP_PORT RAM_SIZE
 %define UDP_PENDING 6
 %define UDP_INET_BYTES 16
@@ -59,7 +60,7 @@ proc_udp_bind:
     mov ax, [udp_arguments+2]
     call udp_user_sockaddr
     jc syscall.invalid
-    mov word [udp_bind_kind], RAM_UDP_MARKER
+    mov word [udp_bind_kind], RAM_UDP_ANY
     mov ax, [es:si+4]
     or ax, [es:si+6]
     jz .port
@@ -441,7 +442,7 @@ udp_port_available:
 udp_object_active:
     cmp word [ss:di+RAM_REFS], 0
     je .inactive
-    cmp word [ss:di+RAM_FILE], RAM_UDP_LOOP
+    cmp word [ss:di+RAM_FILE], RAM_UDP_ANY
     jb .inactive
     cmp word [ss:di+RAM_FILE], RAM_UDP_MARKER
     ja .inactive
@@ -502,6 +503,13 @@ udp_user_idle:
     call udp_object_active
     jc .advance
     cmp word [ss:di+RAM_FILE], RAM_UDP_LOOP
+    je .advance
+    ; A wildcard listener with an empty queue can follow the interface address.
+    test cx, cx
+    jnz .busy
+    cmp word [ss:di+RAM_FILE], RAM_UDP_ANY
+    jne .busy
+    cmp word [ss:di+UDP_PENDING], -1
     jne .busy
 .advance:
     add di, RAM_OBJECT_BYTES

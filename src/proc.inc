@@ -1176,6 +1176,8 @@ proc_ifconfig:
 .digit:
     jmp tty_putchar
 
+; A zero CX permits DHCP with idle wildcard UDP listeners. An address
+; configuration request passes its nonzero interface operation in CX.
 network_idle:
     mov di, tcp_sessions
 .check:
