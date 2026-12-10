@@ -101,12 +101,13 @@ cmd_route:
     mov ax, 1
 .done:
     ret
-%endif
 .usage:
     say route_usage
     mov ax, 1
     ret
-
+%else
+.usage:
+%endif
 net_usage:
     say interface_usage
     mov ax, 1
@@ -531,8 +532,7 @@ route_default_word db "default",0
 route_missing db "route: route not found",13,10,0
 route_usage db "usage: route [-n] get ADDRESS|default or route add default GATEWAY",13,10,0
 %else
-interface_usage db "usage: ifconfig [-a | lo0 | ne0 [inet ADDRESS]]",13,10,0
-route_usage db "usage: route add default GATEWAY",13,10,0
+interface_usage db "usage: ifconfig [ne0 [inet ADDRESS]] or route add default GATEWAY",13,10,0
 %endif
 interface_error db "ne0: check console access, address and active network sessions",13,10,0
 %endmacro
