@@ -55,6 +55,9 @@ async function withGuest(io, check, commandTimeout = 10000, ram = '1M') {
 
 async function checkWorkerHeap(serial) {
   const source = join(scratch, 'heap-smoke.c');
+  const { values } = shellBinary(readFileSync(shell));
+  const bytes = values.get('native_worker_bytes');
+  const limit = values.get('native_worker_heap_bytes');
   writeFileSync(source, [
     '#include <unistd.h>', '#include <stdio.h>', '#include <string.h>', '#include <fcntl.h>',
     'int main(int argc, char **argv){',
@@ -82,8 +85,8 @@ async function checkWorkerHeap(serial) {
     'q=sbrk(-7999); if((int)q!=old+8001 || (int)sbrk(0)!=old+2) return 12;',
     'q=sbrk(7999); if((int)q!=old+2 || p[8000] || p[0]!=8) return 13;',
     'if((int)sbrk(32767)!=-1 || (int)sbrk(-32768)!=-1) return 14;',
-    'if((int)sbrk(8895)!=old+8001 || (int)sbrk(0)!=24576) return 15;',
-    'if((int)sbrk(1)!=-1 || (int)sbrk(-16897)!=-1) return 16;',
+    `if((int)sbrk(${limit - bytes - 8001})!=old+8001 || (int)sbrk(0)!=${limit}) return 15;`,
+    `if((int)sbrk(1)!=-1 || (int)sbrk(-${limit - bytes + 1})!=-1) return 16;`,
     'strcpy(p+100,"/spool/heap-smoke");',
     'execl(p+100,"heap-smoke","exec-ok",0); return 17;}', '',
   ].join('\n'));
@@ -106,6 +109,9 @@ async function checkWorkerHeap(serial) {
 
 async function checkAllocator(serial) {
   const source = join(scratch, 'alloc-smoke.c');
+  const { values } = shellBinary(readFileSync(shell));
+  const limit = values.get('native_worker_heap_bytes');
+  const max = limit - values.get('native_worker_bytes') - 2;
   writeFileSync(source, [
     '#include <stdlib.h>', '#include <stdio.h>', '#include <string.h>',
     '#include <unistd.h>', '#include <sys/wait.h>',
@@ -117,15 +123,15 @@ async function checkAllocator(serial) {
     'if((int)a!=7682) return 2;',
     'if(argc>1){if(a[0]) return 3; free(a); puts("exec reset the allocator"); return 0;}',
     'b=malloc(1); c=malloc(13);',
-    'if((int)b!=7690 || (int)c!=7694 || malloc(0) || malloc(16895)) return 4;',
+    `if((int)b!=7690 || (int)c!=7694 || malloc(0) || malloc(${max + 1})) return 4;`,
     "c[12]='C'; free(b); free(a); d=malloc(7);",
     "if((int)d!=(int)a || c[12]!='C') return 5;",
     'child=fork(); if(child<0) return 6;',
     "if(!child){free(d); a=malloc(5); if((int)a!=(int)d) return 7; c[12]='D'; return 0;}",
     "if(waitpid(child,status,0)!=child || status[0] || c[12]!='C') return 8;",
-    'free(c); free(d); a=malloc(16894);',
-    'if((int)a!=7682 || (int)sbrk(0)!=24576 || malloc(1)) return 9;',
-    'a[16893]=18; return execl("/spool/alloc-smoke","alloc-smoke","fresh",0);}', '',
+    `free(c); free(d); a=malloc(${max});`,
+    `if((int)a!=7682 || (int)sbrk(0)!=${limit} || malloc(1)) return 9;`,
+    `a[${max - 1}]=18; return execl("/spool/alloc-smoke","alloc-smoke","fresh",0);}`, '',
   ].join('\n'));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'alloc-smoke.c', source]);
   await withGuest(serial, async (_guest, expect, command) => {
@@ -145,6 +151,9 @@ async function checkAllocator(serial) {
 
 async function checkResize(serial) {
   const source = join(scratch, 'resize.c');
+  const { values } = shellBinary(readFileSync(shell));
+  const limit = values.get('native_worker_heap_bytes');
+  const max = limit - values.get('native_worker_bytes') - 2;
   writeFileSync(source, [
     '#include <stdlib.h>', '#include <stdio.h>', '#include <string.h>', '#include <unistd.h>',
     'int main(int argc, char **argv){',
@@ -154,9 +163,9 @@ async function checkResize(serial) {
     'if(calloc(1,16) || realloc(NULL,16) || (int)sbrk(0)!=7680) return 2;',
     'puts("calloc and realloc report low memory"); return 0;}',
     'if(argc>1){a=realloc(NULL,1); b=malloc(5); if(!a || !b) return 3; a[0]=81; free(b);',
-    'p=realloc(a,16894);',
-    'if((int)p!=(int)a || a[0]!=81 || (int)sbrk(0)!=24576) return 4;',
-    'a[16893]=84; if(realloc(a,0)) return 5;',
+    `p=realloc(a,${max});`,
+    `if((int)p!=(int)a || a[0]!=81 || (int)sbrk(0)!=${limit}) return 4;`,
+    `a[${max - 1}]=84; if(realloc(a,0)) return 5;`,
     'puts("calloc and realloc preserved allocations"); return 0;}',
     'a=malloc(16); b=malloc(48); if(!a || !b) return 6;',
     'for(i=0;i<16;i++) a[i]=88; b[0]=66; b[47]=90; free(a);',
@@ -166,7 +175,7 @@ async function checkResize(serial) {
     'if((int)p!=(int)b || b[0]!=66 || b[47]!=90) return 9;',
     'd=realloc(c,64); if(!d || (int)d==(int)c || d[0]!=97 || d[15]!=98) return 10;',
     'old=(int)sbrk(0);',
-    'if(realloc(d,0x8000) || realloc(d,16894) || (int)sbrk(0)!=old || d[15]!=98) return 11;',
+    `if(realloc(d,0x8000) || realloc(d,${max}) || (int)sbrk(0)!=old || d[15]!=98) return 11;`,
     'p=realloc(d,5); if((int)p!=(int)d || d[0]!=97) return 12;',
     'p=malloc(50); if((int)p!=(int)(d+8) || (int)sbrk(0)!=old) return 13;',
     'free(p); free(d); if(realloc(b,0)) return 14;',
@@ -3047,7 +3056,7 @@ async function checkExtendedNativeText(serial) {
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: 16 KiB executables launch by pathname and execv, protect their text from sbrk, and require extended RAM.');
+  console.log(`Passed: ${size / 1024} KiB executables launch by pathname and execv, protect their text from sbrk, and require extended RAM.`);
 }
 
 async function checkLargerNativeCode(serial) {

@@ -92,7 +92,7 @@
     %define SHELL_EXPORT_BYTES 352
     %define WORKER_ENV_BYTES 512
     %define WORKER_BYTES 7680
-    %define WORKER_HEAP_BYTES 24576
+    %define WORKER_HEAP_BYTES (31*1024)
     %define WORKER_HEAP_BANK 0x1a
     %define WORKER_EXT 4096
     %assign WORKER_ALLOC_END WORKER_EXT-2
@@ -355,7 +355,7 @@
     %assign CC_TEXT_BYTES 3328
     %define EXEC_HEAP_ORIGIN (WORKER_BYTES+16)
     %define EXEC_HEAP_TAG (EXEC_TAG ^ 0x8000)
-    %define EXEC_HEAP_IMAGE_MAX 16384
+    %define EXEC_HEAP_IMAGE_MAX (23*1024)
     %if EXEC_HEAP_ORIGIN+EXEC_HEAP_IMAGE_MAX-EXEC_HEADER > WORKER_HEAP_BYTES
         %error Extended native executable exceeds its worker arena
     %endif

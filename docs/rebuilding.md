@@ -777,7 +777,7 @@ from `/dos` after boot. Ports that use additional libc functions need
 matching 286BSD wrappers.
 
 Append `--heap-bss` to the `layout` command to reserve zero-initialized
-static storage from the process heap. This allows up to 16,880 bytes
+static storage from the process heap. This allows up to 24,048 bytes
 of BSS without storing those bytes in the executable. The code and
 initialized data retain their usual limits. A program with a nonempty
 extended BSS needs extended RAM and exits with status 71 if the heap
@@ -785,7 +785,7 @@ cannot reserve it. Add `--ram 4M` to the `at-probe.mjs` command above
 when testing an extended BSS executable or other uses of the heap.
 
 Use `--large-text` with `layout` to link a program into the extended
-worker arena. The executable can occupy up to 16 KiB on disk, including
+worker arena. The executable can occupy up to 23 KiB on disk, including
 its eight-byte header and up to 512 bytes of writable static data.
 Read-only tables and strings share the extended code area. The result can
 run directly or through `execv` from `/spool` or `/dos`. Code and read-only
@@ -793,7 +793,7 @@ data use some of the program's private heap space.
 Use a split CF image and at least 4 MiB of total RAM for this layout.
 Combine `--large-text` and `--heap-bss` to reserve uninitialized static
 storage after the program's code. Code, that storage, and allocations
-from `malloc` share the same 24 KiB worker arena.
+from `malloc` share the same 31 KiB worker arena.
 
 The imported FreeBSD 2.2.8 `true.c` and `yes.c` build with the same
 commands. Compile the original files with `-std=gnu89 -Dlint`. Both
