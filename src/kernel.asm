@@ -1330,7 +1330,12 @@ exception:
 
 syscall:
     save_context
+%ifdef CF_COMMAND_OVERLAYS
+    add word [syscall_count], 1
+    adc word [syscall_count+2], 0
+%else
     inc word [syscall_count]
+%endif
     mov bp, sp
     mov ax, [bp+F_AX]
     cmp ax, SYS_LAST_CALL
@@ -1561,7 +1566,12 @@ schedule:
 resume:
     cmp bx, [current]
     je .same
+%ifdef CF_COMMAND_OVERLAYS
+    add word [switch_count], 1
+    adc word [switch_count+2], 0
+%else
     inc word [switch_count]
+%endif
 .same:
     mov [current], bx
     mov ax, [kernel_top+bx]
@@ -2086,9 +2096,12 @@ current resw 1
 ticks resw 1
 %ifdef CF_COMMAND_OVERLAYS
 ticks_high resw 1
-%endif
+syscall_count resd 1
+switch_count resd 1
+%else
 syscall_count resw 1
 switch_count resw 1
+%endif
 subseconds resw 1
 uptime_seconds resw 1
 %ifdef CF_COMMAND_OVERLAYS

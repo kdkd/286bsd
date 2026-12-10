@@ -64,7 +64,11 @@ cmd_vmstat:
 %ifdef CF_COMMAND_OVERLAYS
     xor bx, bx
     cmp word [si], '-i'
+    je .option
+    cmp word [si], '-s'
     jne .empty
+    inc bx
+.option:
     add si, 2
     call skip_spaces
     inc bx
@@ -80,7 +84,7 @@ cmd_vmstat:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
-vmstat_usage db "usage: vmstat [-i]",13,10,0
+vmstat_usage db "usage: vmstat [-i | -s]",13,10,0
 %else
 vmstat_usage db "usage: vmstat",13,10,0
 %endif

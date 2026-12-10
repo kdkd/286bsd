@@ -810,6 +810,8 @@ proc_vmstat:
 %ifdef CF_COMMAND_OVERLAYS
     cmp word [bp+F_BX], 1
     je .interrupts
+    cmp word [bp+F_BX], 2
+    je .summary
 %endif
     mov si, vmstat_header
     call tty_puts
@@ -830,12 +832,22 @@ proc_vmstat:
 %endif
     mov si, who_space
     call tty_puts
+%ifdef CF_COMMAND_OVERLAYS
+    mov si, switch_count
+    call kdecimal32
+%else
     mov ax, [switch_count]
     call kdecimal
+%endif
     mov si, who_space
     call tty_puts
+%ifdef CF_COMMAND_OVERLAYS
+    mov si, syscall_count
+    call kdecimal32
+%else
     mov ax, [syscall_count]
     call kdecimal
+%endif
     mov si, kernel_newline
     call tty_puts
     xor ax, ax
@@ -848,8 +860,18 @@ proc_vmstat:
     call kdecimal32
     mov si, vmstat_clock_rate
     call tty_puts
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
+.summary:
+    mov di, vmstat_totals
+.counter:
+    mov si, [di]
+    test si, si
+    jz vfs_empty
+    call kdecimal32
+    mov si, [di+2]
+    call tty_puts
+    add di, 4
+    jmp .counter
 %endif
 
 proc_clear:
@@ -880,6 +902,20 @@ vmstat_header db "bios(K)",9,"proc(K)",9,"ticks",9,"switch",9,"syscall",13,10,0
 vmstat_interrupt_header db "interrupt",9,"vector",9,"total",9,"rate",13,10
                         db "irq0: attimer0",9,"0x20",9,0
 vmstat_clock_rate db 9,"100",13,10,0
+vmstat_totals:
+    dw ticks, vmstat_clocks
+    dw switch_count, vmstat_switches
+    dw syscall_count, vmstat_calls
+    dw ata_sectors_read, vmstat_reads
+    dw ata_sectors_written, vmstat_writes
+    dw ata_errors, vmstat_errors
+    dw 0
+vmstat_clocks db " clock interrupts",13,10,0
+vmstat_switches db " context switches",13,10,0
+vmstat_calls db " system calls",13,10,0
+vmstat_reads db " ATA sectors read",13,10,0
+vmstat_writes db " ATA sectors written",13,10,0
+vmstat_errors db " ATA transfer errors",13,10,0
 %endif
 clear_escape db 27,"[H",27,"[J",0
 

@@ -2493,11 +2493,17 @@ async function runTests() {
   if (splitShell) {
     const first = await command('vmstat -i', 'irq0: attimer0');
     const [, ticks] = first.match(/irq0: attimer0\t0x20\t(\d+)\t100\r\n/);
+    const totals = await command('vmstat -s', 'ATA transfer errors');
+    assert.match(totals, /\r\n\d+ clock interrupts\r\n\d+ context switches\r\n\d+ system calls\r\n/);
+    assert.match(totals, /\r\n\d+ ATA sectors read\r\n\d+ ATA sectors written\r\n\d+ ATA transfer errors\r\n/);
+    const calls = Number(totals.match(/\r\n(\d+) system calls\r\n/)[1]);
     await command('sleep 1', 'at286% ');
     const second = await command('vmstat -i', 'irq0: attimer0');
     const [, later] = second.match(/irq0: attimer0\t0x20\t(\d+)\t100\r\n/);
     assert.ok(Number(later) > Number(ticks));
-    await command('vmstat -invalid', 'usage: vmstat [-i]');
+    const updated = await command('vmstat -s', 'ATA transfer errors');
+    assert.ok(Number(updated.match(/\r\n(\d+) system calls\r\n/)[1]) > calls);
+    await command('vmstat -invalid', 'usage: vmstat [-i | -s]');
   }
   await command('file /bin/ls', '286BSD system utility');
   const finds = await command(splitShell ? "find /usr/bin -name 'c*'" : 'find /usr/bin -name c*',

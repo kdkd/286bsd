@@ -74,7 +74,8 @@
    summary shows resident processes, free worker banks, kernel memory,
    reservations, and unmanaged memory.
 2. `vmstat -i` reports the PIT interrupt, vector, cumulative deliveries,
-   and nominal clock rate on split-shell CF builds. Add rows for any
+   and nominal clock rate on split-shell CF builds. `vmstat -s` reports
+   32-bit system and ATA counters. Add rows for any
    additional interrupt-driven devices as their drivers become available.
 3. Split-shell CF terminals share eight worker slots. The kernel returns
    a session's worker slots to the pool at logout. The server can accept
