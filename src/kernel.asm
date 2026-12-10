@@ -627,7 +627,15 @@ dos_serial_options:
     cmp byte [si], 13
     pop si
     jne .usage
-    mov [boot_serial_option], bx
+    ; Preserve the selected record before the network reuses the loader.
+    mov cx, di
+    sub cx, bx
+    mov si, bx
+    mov di, boot_serial_rate
+    push ds
+    pop es
+    cld
+    rep movsb
 .done:
     ret
 .spaces:
@@ -1916,7 +1924,7 @@ serial_divisor resb 1
 serial_port resw 1
 %endif
 %ifdef CF_COMMAND_OVERLAYS
-boot_serial_option resw 1
+boot_serial_rate resb 8          ; Divisor, up to six digits, and a NUL.
 boot_cpu_mhz resb 1
 npx_state resb 1                 ; 0 unprobed, 1 available, -1 unavailable
 npx_word resw 1

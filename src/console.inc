@@ -46,10 +46,9 @@ console_init:
     je .done
     mov al, 1
 %ifdef CF_COMMAND_OVERLAYS
-    mov si, [boot_serial_option]
-    test si, si
+    cmp byte [boot_serial_rate], 0
     jz .speed
-    mov al, [si]
+    mov al, [boot_serial_rate]
 .speed:
 %endif
     call console_speed
@@ -79,11 +78,10 @@ console_serial_message:
     shr ax, 4
     loop .hex
 %ifdef CF_COMMAND_OVERLAYS
-    mov si, [boot_serial_option]
-    test si, si
+    cmp byte [boot_serial_rate], 0
     jz .done
+    mov si, boot_serial_rate+1
     mov di, serial_msg_default
-    inc si
 .baud_digit:
     lodsb
     test al, al
