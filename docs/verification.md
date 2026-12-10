@@ -78,6 +78,12 @@ The on-link network supports ARP, ICMP echo, Telnet, FTP, and TFTP.
 The disk-loaded shell server also supports static HTTP.
 Userland implements BSD commands and a project-specific ABI.
 
+Run `/spool/bin/pmcheck` on a CF release to see a user-mode protection fault.
+The worker reads the PE bit and the privilege level in CS, then
+attempts to clear the interrupt flag with `CLI`. Run `echo $?` from
+the same shell to see status 126. A second Telnet session can keep
+running commands and retains its files and shell state.
+
 The IBM AT booted the XTIDE server build from a FreeDOS CF card. BIOS
 COM1 was at `0x2f8` and carried the 9600 baud serial console. `dmesg`
 reported `npx0`, 6016 KiB of extended memory, and the InnoDisk iCF4000

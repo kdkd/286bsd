@@ -192,6 +192,8 @@ async function installWorkstation(image) {
     await command('which /spool/bin/rev', '\r\n/spool/bin/rev\r\n');
     await command('npxbench 4096', '\r\nx87: 4096 roots, checksum 8966\r\n');
     await command('sievebench', '\r\nSieve passes 32, checksum 64\r\n');
+    await command('pmcheck', 'Protected mode active at privilege level 3.');
+    await command('echo $?', '\r\n126\r\n');
     await command('npxbench -s 4096', '\r\nsoftware: 4096 roots, checksum 8966\r\n');
     await command('man fmt', 'Reflow text paragraphs');
     await command('man rev | head -n 1', '\r\nREV(1)  286BSD General Commands\r\n');
@@ -361,6 +363,8 @@ try {
     }
     await command('npxbench 4096', '\r\nx87: 4096 roots, checksum 8966\r\n');
     await command('sievebench', '\r\nSieve passes 32, checksum 64\r\n');
+    await command('pmcheck', 'Protected mode active at privilege level 3.');
+    await command('echo $?', '\r\n126\r\n');
     await command('make kernel /usr/src/sys/i286/clock.s', 'Linked /usr/obj/286BSD.COM');
     const kernelSum = execFileSync('cksum', ['build/286BSDCF-SPLIT.COM'], { encoding: 'ascii' }).split(/\s+/, 2).join(' ');
     await command('cksum /usr/obj/286BSD.COM', '\r\n' + kernelSum + ' /usr/obj/286BSD.COM\r\n');

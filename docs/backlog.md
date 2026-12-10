@@ -92,9 +92,9 @@
    machines. Record the compiler options, pass count, checksum, and
    elapsed time. Revisit stock FreeBSD Ports benchmarks as the native
    compiler gains support for more C programs.
-7. Turn the existing user-mode `fault` command into a clear protected
-   mode demo. Show one process trying a privileged operation, the
-   kernel recovering the process, and another session staying usable.
+7. `pmcheck` demonstrates a native worker fault. It checks protected
+   mode and privilege level 3, then attempts `CLI`. The worker exits
+   with status 126, leaving its shell and other sessions usable.
 8. Estimate CPU frequency at boot against the PIT and display the
    estimate in `dmesg` and `sysctl`. Check the calibration on the real
    AT and on a second system if one is available.

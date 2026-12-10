@@ -161,8 +161,9 @@ node tools/cfspool.mjs get build/cf-boot.img 'result file.txt' './result file.tx
 ```
 
 The CF build also restores the latest valid snapshot of `/tmp`, `/root`,
-and `/home` at boot. It can stage snapshots in conventional memory if
-there is about 26 KiB free after reserving the kernel and process arenas.
+and `/home` at boot. In conventional memory it needs about 26 KiB to
+stage a snapshot. The standalone CF loader reserves space below the
+kernel as a fallback if there is no room above the live arenas.
 Every 30 seconds it saves pending changes. `sync` flushes them immediately,
 and `diskctl off` flushes them before disabling snapshots. `mount` and
 `diskctl` show the current backing. If every snapshot is corrupt, the
