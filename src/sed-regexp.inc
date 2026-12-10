@@ -23,7 +23,7 @@ sed_regexp_pattern:
     je .escaped
     cmp byte [U(sed_extended)], 0
     jne .store
-    call sed_regexp_special
+    call rx_extended_operator
     jne .store
     jmp .protect
 .escaped:
@@ -34,7 +34,7 @@ sed_regexp_pattern:
     je .protect
     cmp byte [U(sed_extended)], 0
     jne .protect
-    call sed_regexp_special
+    call rx_extended_operator
     je .store
 .protect:
     cmp di, U(rx_pattern)+LINE_MAX-1
@@ -64,15 +64,6 @@ sed_regexp_compile:
 sed_regexp_invalid:
     say sed_regexp_error
     mov ax, 1
-    ret
-
-; Translate these operators between basic and extended regular expressions.
-sed_regexp_special:
-    push di
-    mov di, U(sed_basic_metacharacters)
-    mov cx, sed_basic_metacharacters_end-sed_basic_metacharacters
-    repne scasb
-    pop di
     ret
 
 sed_regexp_line:
@@ -181,8 +172,6 @@ sed_regexp_substitute_line:
     sub cx, dx
     jmp write_span
 
-sed_basic_metacharacters db "()|+?{}"
-sed_basic_metacharacters_end:
 sed_regexp_operators db "()|+?{*.^$["
 sed_regexp_operators_end:
 sed_extended db 0

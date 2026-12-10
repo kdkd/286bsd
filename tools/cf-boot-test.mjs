@@ -1792,6 +1792,8 @@ async function checkRegexGrep(command) {
     await command(`${index ? 'append' : 'write'} ${path} ${line}`, prompt);
   }
   for (const [args, expected] of [
+    ["'^foo-[0-9]$'", ['foo-9']],
+    [String.raw`-Gi '^foo-\(9\|123\)$'`, ['foo-9', 'FOO-123']],
     ["-En '^(foo|bar)-[0-9]+$'", ['1:foo-9', '2:bar-42']],
     ["-Ein '^[f-h]oo-([0-9]?)+$'", ['1:foo-9', '3:FOO-123']],
     ["-E '^literal\\.txt$'", ['literal.txt']],
@@ -1839,6 +1841,26 @@ async function checkRegexGrep(command) {
   await command('echo $?', '\r\n0\r\n');
   await command(`rm ${path}`, prompt);
   await command('rm /root/re-long.c', prompt);
+  const basic = '/spool/grep-basic';
+  const longLiteral = 'a' + '^()'.repeat(29);
+  const basicLines = ['a+b', 'a?b', 'a^b', 'a$b', 'ab', '*star', longLiteral];
+  for (const [index, line] of basicLines.entries()) {
+    await command(`echo '${line}' ${index ? '>>' : '>'} ${basic}`, prompt);
+  }
+  for (const [args, expected] of [
+    ["'a+b'", ['a+b']],
+    ["'a^b'", ['a^b']],
+    ["'a$b'", ['a$b']],
+    ["'^a[+?]b$'", ['a+b', 'a?b']],
+    ["-EG 'a+b'", ['a+b']],
+    ["-GE '^a+b$'", ['ab']],
+    ["'^*star$'", ['*star']],
+    [`-x '${longLiteral}'`, [longLiteral]],
+  ]) {
+    const output = await command(`grep ${args} ${basic}`, prompt);
+    assert.deepEqual(output.split('\r\n').slice(1, -1), expected, output);
+  }
+  await command(`rm ${basic}`, prompt);
   const first = '/spool/grep first';
   const second = '/spool/grep-second';
   const third = '/spool/grep-third';
@@ -1864,7 +1886,7 @@ async function checkRegexGrep(command) {
   await command(`grep -l absent ${operands}`, prompt);
   await command('echo $?', '\r\n1\r\n');
   for (const name of [first, second, third]) await command(`rm "${name}"`, prompt);
-  console.log('Passed: grep handles literal and extended patterns, quoted files, dash-prefixed patterns, and whole-line matching.');
+  console.log('Passed: grep handles basic, extended, and literal patterns, quoted files, dash-prefixed patterns, and whole-line matching.');
   console.log('Passed: grep searches several inputs, prefixes matches and counts, and returns a combined status.');
 }
 

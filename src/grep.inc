@@ -1,4 +1,4 @@
-%define GREP_EXTENDED 32
+%define GREP_REGEX 32
 %ifdef CF_COMMAND_OVERLAYS
     %define GREP_SHOW_PATH 1
     %define GREP_HIDE_PATH 2
@@ -15,6 +15,7 @@ cmd_grep:
 %ifdef CF_COMMAND_OVERLAYS
     mov word [U(grep_pattern_ready)], 0
     mov byte [U(grep_output_flags)], 0
+    mov byte [U(grep_pattern_mode)], 'G'
 %else
     mov word [U(grep_lineno)], 0
     mov word [U(grep_lineno)+2], 0
@@ -45,7 +46,11 @@ cmd_grep:
     cmp al, 9
     je .next_option
     cmp al, 'F'
-    je .fixed
+    je .regex_option
+    cmp al, 'E'
+    je .regex_option
+    cmp al, 'G'
+    je .regex_option
     cmp al, 'x'
     je .whole
     cmp al, 'e'
@@ -67,8 +72,8 @@ cmd_grep:
     call skip_spaces
     jmp .options
 %ifdef CF_COMMAND_OVERLAYS
-.fixed:
-    and byte [U(grep_flags)], ~GREP_EXTENDED
+.regex_option:
+    mov [U(grep_pattern_mode)], al
     jmp .flag
 .whole:
     mov byte [U(grep_whole_line)], 1
@@ -98,8 +103,16 @@ cmd_grep:
     jc .usage
 .prepare:
     mov word [U(search_term)], U(rx_pattern)
-    test byte [U(grep_flags)], GREP_EXTENDED
+    cmp byte [U(grep_pattern_mode)], 'F'
+    je .input
+    cmp byte [U(grep_pattern_mode)], 'E'
+    je .compile
+    call grep_basic_pattern
+    jc .bad_pattern
+    test ax, ax
     jz .input
+.compile:
+    or byte [U(grep_flags)], GREP_REGEX
     call rx_compile
     jc .bad_pattern
 .input:
@@ -384,7 +397,7 @@ grep_line:
 %ifdef CF_COMMAND_OVERLAYS
     test byte [U(grep_flags)], GREP_NAME
     jnz .name
-    test byte [U(grep_flags)], GREP_EXTENDED
+    test byte [U(grep_flags)], GREP_REGEX
     jz .literal
     call rx_match
     jmp .tested
@@ -478,6 +491,150 @@ grep_decode_pattern:
     stc
     ret
 
+; Translate only the operators that differ from extended regexps.
+; Return zero for a literal pattern so long words use the string matcher.
+grep_basic_pattern:
+    push si
+    mov si, U(rx_pattern)
+    lodsb
+    cmp al, '^'
+    je .normalize
+    cmp al, '*'
+    je .scan
+    dec si
+.scan:
+    lodsb
+    test al, al
+    jz .last
+    mov di, U(grep_basic_specials)
+    mov cx, 4
+    repne scasb
+    jne .scan
+.normalize:
+    mov si, U(rx_pattern)
+    mov di, U(root_buffer_a)
+    call copy_string
+    mov si, U(root_buffer_a)
+    mov di, U(rx_pattern)
+    mov bh, 1                  ; 1 at branch start, 2 after an anchor.
+.byte:
+    lodsb
+    test al, al
+    jz .finish
+    cmp al, '['
+    je .class
+    cmp al, 92
+    je .escaped
+    cmp al, '.'
+    je .ordinary
+    cmp al, '$'
+    je .end_anchor
+    cmp al, '^'
+    je .start_anchor
+    cmp al, '*'
+    je .repeat
+    call rx_extended_operator
+    je .protect
+    jmp .ordinary
+.start_anchor:
+    cmp bh, 1
+    jne .protect
+    mov bh, 2
+    jmp .store
+.repeat:
+    test bh, bh
+    jz .ordinary
+    jmp .protect
+.end_anchor:
+    cmp byte [si], 0
+    je .ordinary
+    cmp word [si], 0x295c       ; \)
+    je .ordinary
+    cmp word [si], 0x7c5c       ; \|
+    je .ordinary
+    jmp .protect
+.escaped:
+    lodsb
+    test al, al
+    jz .invalid
+    call rx_extended_operator
+    jne .protect
+    cmp al, '('
+    je .branch
+    cmp al, '|'
+    jne .ordinary
+.branch:
+    mov bh, 1
+    jmp .store
+.protect:
+    push ax
+    mov al, 92
+    call .emit
+    pop ax
+    jc .invalid
+    jmp .ordinary
+.class:
+    call .emit
+    jc .invalid
+    cmp byte [si], '^'
+    jne .class_item
+    lodsb
+    call .emit
+    jc .invalid
+.class_item:
+    lodsb
+    test al, al
+    jz .invalid
+    cmp al, 92
+    jne .class_byte
+    call .emit
+    jc .invalid
+    lodsb
+    test al, al
+    jz .invalid
+.class_byte:
+    call .emit
+    jc .invalid
+    cmp byte [si], ']'
+    jne .class_item
+    lodsb
+    jmp .ordinary
+.ordinary:
+    xor bh, bh
+.store:
+    call .emit
+    jnc .byte
+.invalid:
+    pop si
+    stc
+    ret
+.emit:
+    cmp di, U(rx_pattern)+LINE_MAX
+    jae .too_long
+    stosb
+    clc
+    ret
+.too_long:
+    stc
+    ret
+.finish:
+    stosb
+    mov ax, 1
+    pop si
+    clc
+    ret
+.last:
+    cmp si, U(rx_pattern)+1
+    je .literal_pattern
+    cmp byte [si-2], '$'
+    je .normalize
+.literal_pattern:
+    xor ax, ax
+    pop si
+    ret
+
+grep_basic_specials db ".[*", 92
+
 ; BX is the byte just beyond the line's content, without LF or CRLF.
 grep_text_end:
     mov bx, si
@@ -528,6 +685,7 @@ grep_match_whole:
 
 grep_pattern_ready db 0
 grep_whole_line db 0
+grep_pattern_mode db 0
 
 ; A whatis line starts with its exact name followed by a section in parentheses.
 grep_name_match:
@@ -575,8 +733,8 @@ grep_long_line db "grep: line exceeds ",grep_max_text," bytes",13,10,0
 
 %macro grep_usage_data 0
 %ifdef CF_COMMAND_OVERLAYS
-grep_usage db "usage: grep [-EFchilnqvx] PATTERN [FILE ...]",13,10
-           db "       grep [-EFchilnqvx] -e PATTERN [FILE ...]",13,10,0
+grep_usage db "usage: grep [-EFGchilnqvx] PATTERN [FILE ...]",13,10
+           db "       grep [-EFGchilnqvx] -e PATTERN [FILE ...]",13,10,0
 grep_bad_pattern db "grep: invalid or too complex expression",13,10,0
 %elifdef CF_ROOT
 grep_usage db "usage: grep [-cinqv] WORD [FILE]",13,10,0

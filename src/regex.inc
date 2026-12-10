@@ -17,6 +17,18 @@
 %define RX_EOL 7
 %define RX_ACCEPT 8
 
+; These operators are escaped in basic regular expressions.
+rx_extended_operator:
+    push di
+    mov di, U(rx_extended_operators)
+    mov cx, rx_extended_operators_end-rx_extended_operators
+    repne scasb
+    pop di
+    ret
+
+rx_extended_operators db "()|+?{}"
+rx_extended_operators_end:
+
 rx_compile:
     push si
     mov si, U(rx_pattern)

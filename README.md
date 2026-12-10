@@ -422,13 +422,15 @@ print each digest followed by its file name. `time sha256 -t` measures
 the time to hash 64 KiB of generated data in memory.
 The disk-loaded shell's `tee` can copy piped or redirected input to a spool
 file while passing it on to the next pipeline stage. Use `-a` to append.
-`grep` defaults to literal patterns and accepts lines up to 3,072 bytes from disk,
-or 6,384 bytes with the disk-loaded shell. On CF builds, use `grep -c` to
+`grep` accepts lines up to 3,072 bytes from disk, or 6,384 bytes with
+the disk-loaded shell. On CF builds, use `grep -c` to
 count selected lines and `grep -q` to stop at the first match with a status
 and no output.
-On the disk-loaded shell, `grep -E '^(foo|bar)-[0-9]+$' FILE` uses extended
-patterns. It supports groups, alternatives, `*`, `+`, `?`, `^`, `$`, `.`,
-ASCII bracket ranges and negation, and backslash escapes. Patterns can
+The disk-loaded shell defaults to basic regular expressions, also
+available with `-G`. Use `grep '^foo-[0-9]*$' FILE` for a basic pattern
+or `grep -E '^(foo|bar)-[0-9]+$' FILE` for an extended pattern.
+The matcher supports groups, alternatives, `*`, `+`, `?`, `^`, `$`,
+`.`, ASCII bracket ranges and negation, and backslash escapes. Patterns can
 use up to 64 matcher states, 12 bracket classes, and eight nested groups.
 Counted repetitions, backreferences, and named character classes are
 unsupported. [Extended regular expressions](https://man7.org/linux/man-pages/man7/regex.7.html)
