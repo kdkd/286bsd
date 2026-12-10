@@ -2,6 +2,7 @@
 cmd_edit:
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(vi_mode)], 0
+    mov word [U(vi_yank_length)], 0
 edit_open_command:
 %endif
     call editor_interactive
@@ -131,6 +132,10 @@ edit_wait:
 %ifdef CF_COMMAND_OVERLAYS
     cmp al, 26                  ; Ctrl-Z
     je edit_undo
+    cmp al, 11                  ; Ctrl-K
+    je edit_cut_line
+    cmp al, 21                  ; Ctrl-U
+    je edit_paste_line
     cmp al, 15                  ; Ctrl-O
     je edit_save_prompt
     cmp al, 6                   ; Ctrl-F
@@ -1033,7 +1038,11 @@ edit_goto:
 edit_usage db "usage: edit FILE",13,10,0
 edit_keys db "Ctrl-W Save  Ctrl-X Exit"
 %ifdef CF_COMMAND_OVERLAYS
-          db "  Ctrl-F Find  Ctrl-N Next  Ctrl-G Line  Ctrl-O Save as",0
+          db "  Ctrl-K Cut  Ctrl-U Paste  Ctrl-F Find  Ctrl-N Next",0
+edit_cut_saved db "Line cut",0
+edit_cut_error db "Cannot cut this line",0
+edit_paste_saved db "Line pasted",0
+edit_paste_empty db "No cut line",0
 EDIT_NUMBER_COLUMNS equ 8
 edit_number_text times EDIT_NUMBER_COLUMNS db 0
 edit_save_label db "Save: ",0

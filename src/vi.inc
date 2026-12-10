@@ -340,10 +340,20 @@ vi_replace_byte:
 
 vi_delete_line:
     call vi_copy_line
+edit_remove_current_line:
     mov word [U(edit_goal)], -1
     mov bx, [U(edit_start)]
     mov si, [U(edit_next)]
     jmp edit_remove
+
+edit_cut_line:
+    call vi_copy_line
+    jc .failed
+    mov word [U(edit_status)], U(edit_cut_saved)
+    jmp edit_remove_current_line
+.failed:
+    mov word [U(edit_status)], U(edit_cut_error)
+    jmp edit_refresh
 
 vi_yank_line:
     call vi_copy_line
@@ -405,6 +415,15 @@ vi_put_before:
     mov bx, [U(edit_start)]
     xor dx, dx
     jmp vi_put_line
+
+edit_paste_line:
+    cmp word [U(vi_yank_length)], 0
+    je .empty
+    mov word [U(edit_status)], U(edit_paste_saved)
+    jmp vi_put_before
+.empty:
+    mov word [U(edit_status)], U(edit_paste_empty)
+    jmp edit_refresh
 
 vi_put_after:
     call vi_after_line

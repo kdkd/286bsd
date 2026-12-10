@@ -485,6 +485,8 @@ On disk-loaded shell builds, press Ctrl-F in `edit` to find literal text,
 then Ctrl-N to find the next occurrence. Search wraps at the end of the
 file. Press Ctrl-G and enter a line number to jump to it. Escape cancels
 either prompt. Page Up and Page Down move by one screen of text.
+Ctrl-K cuts the current line and Ctrl-U pastes it above the current line.
+Each cut replaces the saved line.
 Press Ctrl-O and enter a new `/spool` pathname to save a copy and continue
 editing it. This also works with text opened from mounted source or FAT16
 files. Ctrl-O preserves existing destinations. Ctrl-Z reverses the most

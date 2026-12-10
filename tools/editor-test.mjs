@@ -34,6 +34,19 @@ export async function checkScreenEditor({ command, tcp, waitFor, guest, games, s
     tcp(guest, 24, Buffer.from('Ivi-\x1b:wq\r\n'));
     await waitFor('vi saved on Telnet', () => guest.terminal.endsWith('at286% '));
     await command('cat /tmp/screen', '\r\nvi-first\r\nsecond\r\nthird\r\nfourth\r\nfifth+sixth', games);
+    guest.terminal = '';
+    tcp(guest, 24, Buffer.from('edit /tmp/screen\r\n'));
+    await waitFor('editor shows cut and paste keys on Telnet', () =>
+      guest.terminal.includes('Ctrl-K Cut  Ctrl-U Paste'));
+    tcp(guest, 24, Buffer.from('\x15'));
+    await waitFor('editor starts with an empty cut buffer', () => guest.terminal.includes('No cut line\x1b[K'));
+    tcp(guest, 24, Buffer.from('\x0b'));
+    await waitFor('editor cut a line on Telnet', () => guest.terminal.includes('Line cut\x1b[K'));
+    tcp(guest, 24, Buffer.from('\x1b[B\x15'));
+    await waitFor('editor pasted a line on Telnet', () => guest.terminal.includes('Line pasted\x1b[K'));
+    tcp(guest, 24, Buffer.from('\x17\x18'));
+    await waitFor('editor saved the moved line', () => guest.terminal.endsWith('at286% '));
+    await command('cat /tmp/screen', '\r\nsecond\r\nvi-first\r\nthird\r\nfourth\r\nfifth+sixth', games);
   }
   await command('rm /tmp/screen', 'at286% ');
 }
