@@ -699,10 +699,10 @@ system_decode_path:
     xor bx, bx
     lodsb
     mov bl, al
-    and bl, 0x7f
+    and bl, 0x1f
     shl bx, 1
     mov di, U(system_path_buf)
-    cmp bl, 0xfe               ; An encoded absolute path has no prefix.
+    cmp bl, 0x3e               ; An encoded absolute path has no prefix.
     je .suffix
     push ax
     push si
@@ -737,14 +737,17 @@ system_decode_path:
     pop bx
     ret
 
-; Five-bit codes are packed low bits first. Code 31 introduces one
-; extended code. Zero in the primary alphabet terminates the name.
+; Five-bit codes are packed low bits first, starting in the prefix byte.
+; Code 31 introduces an extended code. Zero terminates the name.
 system_unpack_name:
     push bx
     push cx
     push dx
-    xor cx, cx
-    xor dx, dx
+    mov cx, 2
+    xor ah, ah
+    and al, 0x60
+    shr al, 5
+    mov dx, ax
 .decode:
     call .code
     cmp al, 31
@@ -788,11 +791,26 @@ system_decode_kind:
     ret
 
 next_system_entry:
+    ; The generated command table precedes the file catalogue in memory.
+    cmp bx, U(system_files)
+    jb .next_command
     cmp word [bx], SYSTEM_FILE_TAG
     jb .header
     inc bx
 .header:
     add bx, 2
+    cmp bx, U(system_files_end)
+    jne .done
+    mov bx, U(commands)
+    jmp short .check_command
+.next_command:
+    add bx, COMMAND_ENTRY_BYTES
+.check_command:
+    cmp word [bx], 0
+    je .done
+    test word [bx], COMMAND_PACKED_PATH
+    jz .next_command
+.done:
     ret
 
 ; The shell stores the catalog index in a byte. The kernel takes a byte offset.

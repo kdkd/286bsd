@@ -11,8 +11,9 @@ const directories = new Set([
 ]);
 const nodes = [];
 const commands = [];
-const systemKinds = ['FS_COMMAND', 'FS_DIR', 'FS_DEVICE', 'FS_SYSLOG',
-  'FS_KERNEL', 'FS_BOOTSTRAP', 'FS_ROOT_TEXT', 'FS_BINARY'];
+// Type 4 uses the command table's packed pathname flag.
+const systemKinds = ['FS_KERNEL', 'FS_DIR', 'FS_DEVICE', 'FS_SYSLOG',
+  'FS_COMMAND', 'FS_BOOTSTRAP', 'FS_ROOT_TEXT', 'FS_BINARY'];
 const rootRecordBytes = 4 * 2;
 const manualSuffixes = "12368";
 const manualPrefix = '/usr/share/man/man0/';
@@ -28,6 +29,7 @@ const assets = [
   ['/lib/libc.a', 'lib_archive'],
   ['/lib/crt0.o', 'run_image'],
 ];
+if (systemPrefixes.length > 31) throw new Error('System path prefix table exceeds five bits');
 const rom = process.argv[3] === '--rom';
 const romHeaders = new Map([
   ['/usr/include/stdio.h', 'src/stdio-rom.h'],
@@ -218,15 +220,18 @@ function assembly(resident = false) {
     const tail = suffix ? name.slice(0, -suffix.length) : name;
     const raw = prefix < 0 ? [JSON.stringify(tail), 0] : [prefix, JSON.stringify(tail), 0];
     const bytes = [];
-    let bits = 0;
-    let available = 0;
+    // The first byte shares its two free bits with the encoded pathname.
+    let bits = prefix < 0 ? 31 : prefix;
+    let available = 5;
+    let width = 7;
     function code(value) {
       bits |= value << available;
       available += 5;
-      if (available >= 8) {
-        bytes.push(bits & 255);
-        bits >>>= 8;
-        available -= 8;
+      if (available >= width) {
+        bytes.push(width === 7 ? 0x80 | (bits & 127) : bits & 255);
+        bits >>>= width;
+        available -= width;
+        width = 8;
       }
     }
     for (const char of tail) {
@@ -242,10 +247,10 @@ function assembly(resident = false) {
     }
     code(0);
     if (available) bytes.push(bits);
-    if (bytes.length + 1 >= tail.length + 1 + Number(prefix >= 0)) {
+    if (bytes.length >= tail.length + 1 + Number(prefix >= 0)) {
       return { values: raw, prefixed: prefix >= 0 };
     }
-    return { values: [0x80 | (prefix < 0 ? 0x7f : prefix), ...bytes], prefixed: true };
+    return { values: bytes, prefixed: true };
   }
   const paths = nodes.map(({ name, atPath, prefix }) => {
     const normal = packedName(name, prefix);
@@ -264,6 +269,7 @@ function assembly(resident = false) {
     ...commands.flatMap(({ handler, path, feature }, index) => {
       const label = path ? pathLabel(path) : `command_${index}`;
       const node = path && paths[nodes.findIndex(candidate => candidate.name === path)];
+      if (node && !node.normal.prefixed) throw new Error('Unpacked command path: ' + path);
       const plain = `    dw U(${label}), U(cmd_${handler})`;
       const entry = node && node.normal.prefixed ? variant('CF_COMMAND_OVERLAYS', [
         `    dw (${label}-rootfs_files)+SYSTEM_PATH_PREFIX+COMMAND_PACKED_PATH, U(cmd_${handler})`,
@@ -302,9 +308,11 @@ function assembly(resident = false) {
       ], [`    dw U(fs_path_${index}), ${type}, ${offset}, ${length}`]));
       continue;
     }
-    out.push(...variant(feature, variant('CF_COMMAND_OVERLAYS', [`    dw ${packedPath(index, kind)}`],
+    const splitEntry = kind === 'FS_COMMAND' ? [] : [`    dw ${packedPath(index, kind)}`];
+    out.push(...variant(feature, variant('CF_COMMAND_OVERLAYS', splitEntry,
       [`    dw U(fs_path_${index}), ${kind}, 0, 0`])));
   }
+  out.push('system_files_end:');
   out.push('    dw 0', ...variant('CF_COMMAND_OVERLAYS', [
     `system_path_alphabet db 0,"${pathAlphabet}"`,
     `system_path_extension db "${pathExtension}"`,
