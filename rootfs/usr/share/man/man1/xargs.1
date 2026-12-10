@@ -1,6 +1,6 @@
 XARGS(1)  286BSD General Commands
 
-     xargs [-0] [-n COUNT] [COMMAND [ARG ...]]
+     xargs [-0] [-n COUNT | -I TOKEN] [COMMAND [ARG ...]]
 
      Read arguments from standard input and run COMMAND with the fixed
      arguments followed by each batch. Without a command, print the
@@ -9,6 +9,12 @@ XARGS(1)  286BSD General Commands
      Spaces, tabs and newlines delimit arguments. Quotes preserve
      spaces and tabs, and a backslash escapes the next byte outside
      quotes. Use -0 for NUL-delimited input with no quoting.
+
+     With -I, run one command for each input line, or for each NUL
+     record with -0. Replace every instance of TOKEN in each fixed
+     argument with the whole record. For example, xargs -I '{}' echo
+     'file={}' prints each input line as a single argument. Newline
+     mode skips leading blanks and honors quotes and backslashes.
 
      Use -n to limit the number of input arguments per batch. Each
      invocation has room for eight arguments and 160 bytes total,

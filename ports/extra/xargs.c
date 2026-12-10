@@ -9,7 +9,7 @@
 #define ARG_BYTES 160
 #define ARG_COUNT 8
 
-static int count_limit = ARG_COUNT;
+static int count_limit;
 static int zero;
 
 static int fail(char *message, int status)
@@ -17,6 +17,11 @@ static int fail(char *message, int status)
     write(2, message, strlen(message));
     write(2, "\r\n", 2);
     return status;
+}
+
+static int usage(void)
+{
+    return fail("usage: xargs [-0] [-n COUNT|-I TOKEN] [COMMAND [ARG ...]]", 2);
 }
 
 static int number(char *text, int max)
@@ -31,12 +36,12 @@ static int number(char *text, int max)
 }
 
 /* Return the size including NUL, zero at EOF, or a negative error. */
-static int next_argument(char *text)
+static int next_argument(char *text, int line)
 {
     int ch = getchar(), quote = 0, used = 0;
 
     if (!zero) while (isspace(ch)) ch = getchar();
-    if (ch < 0) return 0;
+    if (ch < 0) return ferror(stdin) ? -1 : 0;
     while (ch >= 0) {
         if (zero) {
             if (!ch) break;
@@ -50,7 +55,7 @@ static int next_argument(char *text)
                     continue;
                 }
             } else {
-                if (isspace(ch)) break;
+                if (isspace(ch) && (!line || ch == '\r' || ch == '\n')) break;
                 if (ch == 39 || ch == 34) {
                     quote = ch;
                     ch = getchar();
@@ -66,69 +71,86 @@ static int next_argument(char *text)
         text[used++] = ch;
         ch = getchar();
     }
-    if (quote) return -1;
+    if (quote || ferror(stdin)) return -1;
     text[used] = 0;
     return used + 1;
 }
 
-static int path_entry(char *path, char *name, char *search, int left)
+static int replace_arg(char *dest, int room, char *pattern, char *marker, char *argument)
 {
-    int len = strlen(name), at = left, width;
+    int size = strlen(marker), length = strlen(argument), used = 0;
 
-    path[0] = 0;
-    while (search[at] && search[at] != ':') at++;
-    width = at - left;
-    if (width + len < 63) {
-        if (width) {
-            memcpy(path, &search[left], width);
-            path[width++] = '/';
+    while (*pattern) {
+        if (!strncmp(pattern, marker, size)) {
+            if (used + length >= room) return 0;
+            memcpy(&dest[used], argument, length);
+            used += length;
+            pattern += size;
+        } else {
+            if (used + 1 >= room) return 0;
+            dest[used++] = *pattern++;
         }
-        memcpy(&path[width], name, len + 1);
     }
-    return search[at] ? at + 1 : -1;
+    if (room <= 0) return 0;
+    dest[used] = 0;
+    return used + 1;
 }
 
 int main(int argc, char **argv)
 {
     char text[320];
-    char path[64];
     char *args[9];
     int result[1];
-    char *word, *search;
-    int opt, i, fixed = 1, bytes, builtin, n, used, count, pid, status = 0;
+    char *word, *marker = 0;
+    int opt, i, first, fixed = 1, bytes, builtin, n, used, count, pid, status = 0;
 
-    while ((opt = getopt(argc, argv, "0n:")) != -1) {
+    while ((opt = getopt(argc, argv, "0I:n:")) != -1) {
         if (opt == '0') zero = 1;
-        else if (opt == 'n') count_limit = number(optarg, ARG_COUNT);
-        else count_limit = 0;
-        if (!count_limit)
-            return fail("usage: xargs [-0] [-n COUNT] [COMMAND [ARG ...]]", 2);
+        else if (opt == 'I' && *optarg) marker = optarg;
+        else if (opt == 'n') {
+            count_limit = number(optarg, ARG_COUNT);
+            if (!count_limit) return usage();
+        } else return usage();
     }
+    if (marker && count_limit) return usage();
+    if (!count_limit) count_limit = ARG_COUNT;
     word = "echo";
     if (optind < argc) word = argv[optind++];
     args[0] = word;
     bytes = strlen(word) + 1;
     builtin = !strcmp(word, "echo");
+    first = optind - 1;
     while (optind < argc) {
+        if (fixed == ARG_COUNT) return fail("xargs: fixed arguments use the available space", 1);
         word = argv[optind++];
         args[fixed++] = word;
-        bytes += strlen(word) + 1;
+        if (!marker) bytes += strlen(word) + 1;
     }
-    if (fixed >= ARG_COUNT || bytes >= ARG_BYTES)
+    if (!marker && (fixed == ARG_COUNT || bytes >= ARG_BYTES))
         return fail("xargs: fixed arguments use the available space", 1);
-    n = next_argument(&text[ARG_BYTES]);
+    n = next_argument(&text[ARG_BYTES], marker != 0);
     while (n > 0) {
         used = 0;
         count = fixed;
-        while (n > 0 && bytes + used + n <= ARG_BYTES && count < ARG_COUNT && count - fixed < count_limit) {
-            memcpy(&text[used], &text[ARG_BYTES], n);
-            args[count++] = &text[used];
-            used += n;
-            n = next_argument(&text[ARG_BYTES]);
+        if (marker) {
+            for (i = 1; i < fixed; i++) {
+                word = argv[first + i];
+                n = replace_arg(&text[used], ARG_BYTES - bytes - used, word, marker, &text[ARG_BYTES]);
+                if (!n) return fail("xargs: replaced arguments exceed the batch limit", 1);
+                args[i] = &text[used];
+                used += n;
+            }
+        } else {
+            while (n > 0 && bytes + used + n <= ARG_BYTES && count < ARG_COUNT && count - fixed < count_limit) {
+                memcpy(&text[used], &text[ARG_BYTES], n);
+                args[count++] = &text[used];
+                used += n;
+                n = next_argument(&text[ARG_BYTES], 0);
+            }
+            if (count == fixed)
+                return fail("xargs: arguments exceed the batch limit", 1);
+            if (n < 0) break;
         }
-        if (count == fixed)
-            return fail("xargs: arguments exceed the batch limit", 1);
-        if (n < 0) break;
         if (builtin) {
             i = 1;
             while (i < count) {
@@ -146,16 +168,7 @@ int main(int argc, char **argv)
                 i = open("/dev/null", O_RDONLY);
                 if (i < 0 || dup2(i, 0) < 0) return 127;
                 close(i);
-                word = args[0];
-                if (strchr(word, '/')) execv(word, args);
-                else {
-                    search = getenv("PATH");
-                    if (!search) search = "/spool/bin";
-                    for (i = 0; i >= 0;) {
-                        i = path_entry(path, word, search, i);
-                        if (path[0]) execv(path, args);
-                    }
-                }
+                execvp(args[0], args);
                 return 127;
             }
             if (waitpid(pid, result, 0) < 0 || (result[0] & 255) || result[0] == 0xff00)
@@ -163,6 +176,7 @@ int main(int argc, char **argv)
             if (result[0] == 0x7f00) return fail("xargs: cannot execute command", 127);
             if (result[0]) status = 1;
         }
+        if (marker) n = next_argument(&text[ARG_BYTES], 1);
     }
     if (n < 0) return fail("xargs: invalid input or argument too long", 1);
     return status;

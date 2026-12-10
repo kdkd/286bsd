@@ -8690,6 +8690,12 @@ async function checkNativeXargs(serial) {
     await command("printf 'alpha\\013beta\\014gamma' | xargs -n1", '\r\nalpha\r\nbeta\r\ngamma\r\n');
     await command(`echo 'one "two words" three' | xargs -n1 printf '[%s]\\n'`, '\r\n[one]\r\n[two words]\r\n[three]\r\n');
     await command("printf '%s\\000' 'a b' c | xargs -0 -n1 /spool/printf '<%s>\\n'", '\r\n<a b>\r\n<c>\r\n');
+    await command("printf '%s\\n' 'a b' c | xargs -I@ printf '[%s]\\n' '@:@'", '\r\n[a b:a b]\r\n[c:c]\r\n');
+    await command("printf '%s\\000' 'a b' '' | xargs -0 -I@ echo '[@]'", '\r\n[a b]\r\n[]\r\n');
+    await command("echo '" + 'x'.repeat(83) + "' | xargs -I@ echo '@@'", 'replaced arguments exceed the batch limit');
+    await command('echo $?', '\r\n1\r\n');
+    await command('echo x | xargs -n1 -I@ echo @', 'usage: xargs');
+    await command('echo $?', '\r\n2\r\n');
     await command('write /spool/xreader.c int main(int argc,char **argv){if(getchar()!=-1)return 44; puts(argv[1]); return 0;}', prompt);
     await command('cc -o /spool/xreader /spool/xreader.c', 'cc: wrote /spool/xreader');
     await command('echo alpha beta | xargs -n1 xreader', '\r\nalpha\r\nbeta\r\n');
@@ -8710,7 +8716,7 @@ async function checkNativeXargs(serial) {
     await command('man 1 xargs', 'XARGS(1)');
   });
   writeFileSync(disk, clean);
-  console.log('Passed: xargs batches quoted and NUL-delimited input from find, searches PATH, and keeps stdin private from children.');
+  console.log('Passed: xargs batches and substitutes quoted or NUL-delimited records, searches PATH, and keeps stdin private from children.');
 }
 
 async function checkCutFields(serial) {
