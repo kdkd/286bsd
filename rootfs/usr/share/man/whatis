@@ -102,6 +102,7 @@ tput(1) - query terminal size and write terminal control sequences
 tsort(1) - order a graph of dependencies
 unexpand(1) - compress spaces into tabs
 ungetc(3) - return a byte to an input stream
+uniq(1) - report or omit adjacent repeated lines
 uptime(1) - report how long the system has been running
 uudecode(1) - recover a binary file from uuencoded text
 vi(1) - edit a text file with modal commands

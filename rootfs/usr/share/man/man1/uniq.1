@@ -1,0 +1,19 @@
+UNIQ(1)  286BSD General Commands
+
+NAME
+    uniq - report or omit adjacent repeated lines
+
+SYNOPSIS
+    uniq [-i] [-c | -du] [file]
+
+DESCRIPTION
+    uniq writes the first line from each group of adjacent equal lines.
+    Omit file or use - to read standard input.
+
+    Use -i to compare ASCII letters without regard to case. The first
+    line in each group keeps its original spelling. Use -c to prefix
+    the output with the group count, -d for repeated groups, or -u for
+    groups that appear once. Use sort first to group nonadjacent lines.
+
+SEE ALSO
+    cmp(1), sort(1)

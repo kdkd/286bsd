@@ -64,6 +64,7 @@ const splitOnlyFiles = new Set(['/etc/rc.local', '/usr/include/ctype.h', '/usr/i
   '/usr/share/man/man1/strings.1', '/usr/share/man/man1/syslogd.1', '/usr/share/man/man1/telnet.1', '/usr/share/man/man1/test.1', '/usr/share/man/man1/tr.1',
   '/usr/share/man/man1/tail.1',
   '/usr/share/man/man1/tftpput.1', '/usr/share/man/man1/tput.1', '/usr/share/man/man1/tsort.1', '/usr/share/man/man1/unexpand.1', '/usr/share/man/man1/uudecode.1',
+  '/usr/share/man/man1/uniq.1',
   '/usr/share/man/man1/uptime.1', '/usr/share/man/man1/uuencode.1',
   '/usr/share/man/man1/vi.1', '/usr/share/man/man1/w.1', '/usr/share/man/man1/wc.1', '/usr/share/man/man1/who.1', '/usr/share/man/man1/whois.1',
   '/usr/share/man/man1/vmstat.1',
