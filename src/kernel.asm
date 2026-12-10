@@ -976,7 +976,6 @@ patch_base:
 %include "cpu-clock.inc"
 %include "boot-bios.inc"
 %endif
-dos_entry_end:
 
 protected:
     mov ax, KD
@@ -1002,7 +1001,8 @@ protected:
     rep stosb
 %endif
 %ifdef CF_NATIVE_SOCKETS
-    ; Reclaim the loader prefix for network state after saving it for exports.
+    ; The loader and protected-mode setup have finished using this prefix.
+reclaim_startup:
     mov di, rx_packet
     mov cx, net_boot_state_end-rx_packet
     rep stosb
@@ -2094,7 +2094,7 @@ shell_payload
 %endif
 
 ; These fields are first used after the switch to protected mode.
-%macro kernel_net_bss 0
+%macro kernel_devices_bss 0
 net_bss
 %ifdef CF_NATIVE_SOCKETS
 udp_user_bss
@@ -2110,6 +2110,19 @@ http_bss
 tftp_bss
 tftpc_bss
 dns_bss
+%ifdef CF_ROOT
+cf_volume resd 1
+cf_limit resw 1
+cf_root_ready resb 1
+%ifdef CF_COMMAND_OVERLAYS
+cf_file_backed resb 1
+ata_readable resb 1
+ata_skip_flush resb 1
+ata_sectors_read resd 1
+ata_sectors_written resd 1
+ata_errors resd 1
+%endif
+%endif
 %endmacro
 
 bss_start:
@@ -2151,7 +2164,7 @@ psp_state_end:
 ; Disk transfers and NIC reception have exclusive use of the scratch packet.
 swap_sector equ rx_packet
 absolute rx_packet+net_packet_bytes
-kernel_net_bss
+kernel_devices_bss
 srcfs_bss
 logdisk_bss
 execl_bss
@@ -2160,8 +2173,10 @@ spool_bss
 vfs_bss
 fat_bss
 diskfs_bss
+process_ttys resw PROC_COUNT
+tty_feed_state resw PROC_COUNT
 net_boot_state_end:
-%if net_boot_state_end-rx_packet > dos_entry_end-start
+%if net_boot_state_end-rx_packet > reclaim_startup-start
     %error Reclaimed startup state overlaps live kernel code
 %endif
 %endif
@@ -2174,10 +2189,12 @@ dos_tree_length resw 1
 dos_tree2_length resw 1
 tss286 resb 44
 active resw PROC_COUNT
+%ifndef CF_NATIVE_SOCKETS
 %ifdef CF_COMMAND_OVERLAYS
 process_ttys resw PROC_COUNT
 %endif
 tty_feed_state resw PROC_COUNT
+%endif
 session_user resw TTY_COUNT
 session_login resw TTY_COUNT
 %ifdef CF_COMMAND_OVERLAYS
@@ -2284,7 +2301,7 @@ npx_word resw 1
 %endif
 shift_state resb 1
 %ifndef CF_NATIVE_SOCKETS
-kernel_net_bss
+kernel_devices_bss
 swap_sector equ rx_packet
 %ifdef CF_ROOT
 dhcp_bss
@@ -2324,17 +2341,6 @@ vfs_directory_bss
 %endif
 %ifdef CF_ROOT
 disk_stage_ready resb 1
-cf_volume resd 1
-cf_limit resw 1
-cf_root_ready resb 1
-%ifdef CF_COMMAND_OVERLAYS
-cf_file_backed resb 1
-ata_readable resb 1
-ata_skip_flush resb 1
-ata_sectors_read resd 1
-ata_sectors_written resd 1
-ata_errors resd 1
-%endif
 %ifndef CF_NATIVE_SOCKETS
 fat_bss
 spool_bss
