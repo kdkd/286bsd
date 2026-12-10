@@ -66,3 +66,38 @@
   drivers and small DOS program blocks.
 - Revisit Poudriere and remote package builders once the workstation and
   native build environment have the required tools.
+
+## Performance, processes, and hardware demos
+
+1. Align the process rows in `top` with their headings. Add system-wide
+   user, system, and idle CPU percentages alongside the existing
+   per-process samples. Break memory usage down into total memory,
+   resident processes, kernel and reserved areas, and allocatable space.
+2. Add `vmstat -i` for ISA interrupt routing, cumulative interrupt
+   counts, and rates where the kernel can measure them. Identify polled
+   devices such as the current NE2000 driver separately.
+3. Let the server allocate and release Telnet sessions and process slots
+   on demand where the 286 memory layout permits it. Reclaim resources
+   after logout and keep a limit based on available RAM.
+4. Extend CF-backed swapping where it helps memory pressure, including
+   whole-process swapping where needed. The CF build already swaps
+   workers and can reload clean code from their executables. Check that
+   `top` and `ps` distinguish swapped processes from resident sleepers
+   during normal server workloads.
+5. Start `syslogd` and other useful system daemons by default when their
+   resident memory costs are small enough. Measure the cost with shared
+   libc and retain site overrides in `rc.local`. The native `syslogd`
+   can already be started there.
+6. Port a CPU benchmark that can run the same workload on 286BSD and a
+   modern machine. Prefer a benchmark already in FreeBSD Ports when
+   practical. Record the workload, build flags, and elapsed time.
+7. Turn the existing user-mode `fault` command into a clear protected
+   mode demo. Show one process trying a privileged operation, the
+   kernel recovering the process, and another session staying usable.
+8. Estimate CPU frequency at boot against the PIT and display the
+   estimate in `dmesg` and `sysctl`. Check the calibration on the real
+   AT and on a second system if one is available.
+9. Prepare a repeatable physical AT demo. Show the machine booting from
+   CF with VGA and serial output, let a second person log in over
+   Telnet, and run a workload while showing the machine's hardware
+   report and timing.
