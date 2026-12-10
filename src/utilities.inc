@@ -11,17 +11,27 @@ cmd_shell:
     jns .return
     cmp ax, -1
     je .usage
+    mov di, si
+    mov cx, -1
+    xor al, al
+    repne scasb
+    dec di
+    sub di, si
+    mov [U(src_handle)], si
+    mov [U(src_offset)], di
+    mov word [U(stream_read)], U(script_ram_chunk)
+    jmp .stream_start
 %else
     cmp word [si], 0x632d
     jne .file
     cmp byte [si+2], ' '
     jne .usage
     add si, 3
-%endif
     mov byte [U(script_active)], 1
     mov byte [U(script_stop)], 0
     call script_command
     jmp .return
+%endif
 .init:
     xor ax, ax
 %ifdef CF_COMMAND_OVERLAYS
@@ -68,6 +78,7 @@ cmd_shell:
     call stream_open
     jc .buffered
     add sp, 2
+.stream_start:
     mov byte [U(script_active)], 1
 .stream:
     call script_save_stream

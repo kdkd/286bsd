@@ -98,7 +98,7 @@ script_command_operand:
     cmp byte [si], 39
     je .quoted
     cmp byte [si], '"'
-    jne ok
+    jne .literal
 .quoted:
     mov di, U(script_body)
     call shell_decode_word
@@ -123,6 +123,11 @@ script_command_operand:
     call overlay_script_args
     mov si, U(script_body)
     ret
+.literal:
+    mov di, U(script_body)
+    call copy_string
+    mov si, U(script_body)
+    jmp ok
 
 script_option_bit:
     mov ah, SCRIPT_XTRACE

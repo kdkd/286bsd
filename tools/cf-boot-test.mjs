@@ -5136,6 +5136,10 @@ async function checkCaseScripts(serial) {
     assert.match(output, /\r\nsame-line\r\nsame-line-status=1\r\nmultiple arms\r\nnested inline\r\nopening parenthesis\r\nempty-case-status=0\r\n/);
     assert.match(output, /\r\ncaptured subject\r\ncaptured pipeline\r\nempty capture status=1\r\ninactive capture skipped\r\n/);
     assert.doesNotMatch(output, /\r\nskipped\r\n/);
+    await command("sh -c 'case \"$1\" in (cf) echo inline command;; esac' sh cf", '\r\ninline command\r\n');
+    await command("sh -c 'if false; then echo skipped; else echo inline else; fi'", '\r\ninline else\r\n');
+    await command("sh -c 'case \"$(echo x)\" in (x) false;; esac'", prompt);
+    await command('echo $?', '\r\n1\r\n');
     for (const [name] of files.slice(1)) {
       await command('sh /spool/' + name, 'invalid or incomplete if block');
       await command('echo $?', '\r\n2\r\n');
@@ -5143,6 +5147,7 @@ async function checkCaseScripts(serial) {
   });
   writeFileSync(disk, clean);
   console.log('Passed: case selects arms, matches wildcard alternatives and bracket sets, and preserves status.');
+  console.log('Passed: sh -c reads inline case and if blocks with their arguments and exit status.');
 }
 
 async function checkScriptComments(serial) {
