@@ -11,6 +11,9 @@
 %define cmd_strings overlay_strings
 %define cmd_uuencode overlay_uuencode
 %include "filters.inc"
+%define parse_operators overlay_parse_operators
+%include "pipeline-parse.inc"
+%undef parse_operators
 %include "cat-format.inc"
 %include "line-tools.inc"
 %include "manual.inc"

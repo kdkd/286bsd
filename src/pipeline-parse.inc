@@ -1,0 +1,283 @@
+parse_operators:
+%ifdef CF_COMMAND_OVERLAYS
+    push bp
+%endif
+.stage:
+    mov bx, si
+    xor cx, cx
+%ifdef CF_COMMAND_OVERLAYS
+    xor bp, bp
+    push si
+    call command_list_raw
+    pop si
+    mov bx, si
+    jnc .scan
+    inc ch                     ; Enable attached pipes outside raw commands.
+%endif
+.scan:
+    mov al, [si]
+    test al, al
+    jz .finish
+    cmp al, ' '
+%ifdef CF_COMMAND_OVERLAYS
+    ja .token
+%else
+    jne .token
+%endif
+    inc si
+    mov cl, 1
+    jmp .scan
+.token:
+    test cl, cl
+    jz .ordinary
+%ifdef CF_COMMAND_OVERLAYS
+    test bp, bp
+    jnz .ordinary
+    cmp word [si], '2>'
+    je .stderr_operator
+%endif
+    cmp al, '|'
+    je .operator
+    cmp al, '<'
+    je .operator
+    cmp al, '>'
+    jne .ordinary
+.operator:
+    call parse_operand
+    jc .error
+    test dx, dx
+    jz .ordinary
+    mov di, si
+.trim:
+    dec di
+    cmp di, bx
+    jb .error
+    cmp byte [di], ' '
+    je .trim
+    inc di
+    mov byte [di], 0
+.dispatch:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp al, '2'
+    je .stderr_suffix
+%endif
+    cmp al, '<'
+    je .input
+    cmp al, '|'
+    jne .redirect
+    mov bx, [U(pipe_count)]
+    cmp bx, PIPE_MAX
+    jae .error
+    shl bx, 1
+    mov [U(pipe_stages)+bx], dx
+    inc word [U(pipe_count)]
+    mov si, dx
+%ifdef CF_COMMAND_OVERLAYS
+    call pipeline_bang
+    jc .error
+%endif
+    jmp .stage
+.input:
+    cmp word [U(pipe_count)], 0
+    jne .error
+    mov [U(input_redirect_path)], dx
+    mov si, dx
+%ifdef CF_COMMAND_OVERLAYS
+    call shell_path_word
+    jc .error
+%else
+.input_path:
+    cmp byte [si], 0
+    je .finish
+    cmp byte [si], ' '
+    je .input_trailing
+    inc si
+    jmp .input_path
+.input_trailing:
+    mov byte [si], 0
+    inc si
+    call skip_spaces
+%endif
+    mov al, [si]
+    test al, al
+    jz .finish
+    cmp al, '|'
+    je .input_next
+    cmp al, '>'
+    je .input_next
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [si], '2>'
+    je .stderr_suffix
+%endif
+    jmp .error
+.input_next:
+    call parse_operand
+    jc .error
+    test dx, dx
+    jz .error
+    jmp .dispatch
+%ifdef CF_COMMAND_OVERLAYS
+.stderr_operator:
+    mov di, si
+    jmp .trim
+%endif
+.redirect:
+    cmp byte [si+1], '>'
+    jne .target
+    mov byte [U(redirect_append)], REDIRECT_APPEND
+.target:
+    mov [U(redirect_path)], dx
+    mov si, dx
+%ifdef CF_COMMAND_OVERLAYS
+    call shell_path_word
+    jc .error
+    cmp byte [si], 0
+    je .finish
+    mov di, U(redirect_stderr)
+    call same
+    jne .check_stderr_suffix
+    or byte [U(redirect_append)], REDIRECT_STDERR
+    jmp .finish
+.check_stderr_suffix:
+    cmp word [si], '2>'
+    jne .error
+.stderr_suffix:
+    add si, 2
+    call skip_spaces
+    call shell_path_word
+    jc .error
+    cmp byte [si], 0
+    jne .error
+    mov si, dx
+    mov di, U(null_path)
+    call same
+    jne .error
+    or byte [U(redirect_append)], REDIRECT_QUIET
+    jmp .finish
+%else
+.path:
+    cmp byte [si], 0
+    je .finish
+    cmp byte [si], ' '
+    je .trailing
+    inc si
+    jmp .path
+.trailing:
+    mov byte [si], 0
+    inc si
+    call skip_spaces
+    cmp byte [si], 0
+    jne .error
+%endif
+.finish:
+%ifdef CF_COMMAND_OVERLAYS
+    pop bp
+    jmp ok
+%else
+    clc
+    ret
+%endif
+.error:
+%ifdef CF_COMMAND_OVERLAYS
+    pop bp
+    mov ax, 2
+%else
+    stc
+%endif
+    ret
+.ordinary:
+    xor cl, cl
+%ifdef CF_COMMAND_OVERLAYS
+    push si
+    xor dx, dx
+.quoted_word:
+    call shell_arg_byte
+    jc .plain_word
+    jz .word_done
+    test ch, ch
+    jz .quoted_word
+    test dx, dx
+    jnz .quoted_word
+    cmp al, '$'
+    je .parameter
+    test bp, bp
+    jz .pipe_byte
+    cmp al, '}'
+    jne .quoted_word
+    dec bp
+    jmp .quoted_word
+.parameter:
+    cmp byte [si], '{'
+    jne .quoted_word
+    inc bp
+    inc si
+    jmp .quoted_word
+.pipe_byte:
+    cmp al, '|'
+    jne .quoted_word
+    add sp, 2
+    dec si
+    jmp .operator
+.word_done:
+    add sp, 2
+    jmp .scan
+.plain_word:
+    pop si
+.nonblank:
+    cmp byte [si], ' '
+    jbe .scan
+    inc si
+    jmp .nonblank
+%else
+    inc si
+    jmp .scan
+%endif
+
+; SI points to a candidate operator. DX is zero for an ordinary word,
+; otherwise it points to the nonempty operand after the operator.
+parse_operand:
+    xor dx, dx
+    mov di, si
+    inc di
+    cmp byte [di], '>'
+    jne .terminated
+    cmp al, '>'
+    jne .word
+    inc di
+.terminated:
+    cmp byte [di], 0
+    je .error
+    cmp byte [di], ' '
+%ifdef CF_COMMAND_OVERLAYS
+    jbe .operand
+    cmp al, '|'
+    jne .redirect_operand
+    test ch, ch
+    jnz .operand
+    jmp .word
+.redirect_operand:
+    cmp word [U(script_here_length)], 0
+    je .word
+    cmp byte [di], '<'
+    je .word
+    cmp byte [di], '>'
+    je .word
+.operand:
+%else
+    jne .word
+%endif
+    push si
+    mov si, di
+    call skip_spaces
+    cmp byte [si], 0
+    je .error_pop
+    mov dx, si
+    pop si
+.word:
+    clc
+    ret
+.error_pop:
+    pop si
+.error:
+    stc
+    ret

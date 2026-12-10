@@ -131,8 +131,16 @@ run_pipeline:
     mov [U(pipeline_origin)], si
     call reset_pipeline
     call parse_operators
+%ifndef CF_COMMAND_OVERLAYS
     jc pipeline_syntax
-%ifdef CF_COMMAND_OVERLAYS
+%else
+    test ax, ax
+    jz .parsed
+    cmp ax, 2
+    je pipeline_syntax
+    stc
+    ret
+.parsed:
     xor ax, ax
     xchg ax, [U(script_here_length)]
     test ax, ax
@@ -655,189 +663,26 @@ parse_decimal_count:
 
 %endif
 
+%ifdef CF_COMMAND_OVERLAYS
+; Ordinary commands do not need to load the pipeline parser.
 parse_operators:
-    ; Only a space-delimited token is an operator.
-    mov bx, si
-    xor cx, cx
-.scan:
-    mov al, [si]
-    test al, al
-    jz .finish
-    cmp al, ' '
-%ifdef CF_COMMAND_OVERLAYS
-    ja .token
-%else
-    jne .token
-%endif
-    inc si
-    mov cx, 1
-    jmp .scan
-.token:
-    test cx, cx
-    jz .ordinary
-%ifdef CF_COMMAND_OVERLAYS
-    cmp word [si], '2>'
-    je .stderr_operator
-%endif
-    cmp al, '|'
-    je .operator
-    cmp al, '<'
-    je .operator
-    cmp al, '>'
-    jne .ordinary
-.operator:
-    call parse_operand
-    jc .error
-    test dx, dx
-    jz .ordinary
-    mov di, si
-.trim:
-    dec di
-    cmp di, bx
-    jbe .error
-    cmp byte [di], ' '
-    je .trim
-    inc di
-    mov byte [di], 0
-.dispatch:
-%ifdef CF_COMMAND_OVERLAYS
-    cmp al, '2'
-    je .stderr_suffix
-%endif
-    cmp al, '<'
-    je .input
-    cmp al, '|'
-    jne .redirect
-    mov bx, [U(pipe_count)]
-    cmp bx, PIPE_MAX
-    jae .error
-    shl bx, 1
-    mov [U(pipe_stages)+bx], dx
-    inc word [U(pipe_count)]
-    mov bx, dx
-    mov si, dx
-%ifdef CF_COMMAND_OVERLAYS
-    call pipeline_bang
-    jc .error
-%endif
-    xor cx, cx
-    jmp .scan
-.input:
-    cmp word [U(pipe_count)], 0
-    jne .error
-    mov [U(input_redirect_path)], dx
-    mov si, dx
-%ifdef CF_COMMAND_OVERLAYS
-    call shell_path_word
-    jc .error
-%else
-.input_path:
-    cmp byte [si], 0
-    je .finish
-    cmp byte [si], ' '
-    je .input_trailing
-    inc si
-    jmp .input_path
-.input_trailing:
-    mov byte [si], 0
-    inc si
-    call skip_spaces
-%endif
-    mov al, [si]
-    test al, al
-    jz .finish
-    cmp al, '|'
-    je .input_next
-    cmp al, '>'
-    je .input_next
-%ifdef CF_COMMAND_OVERLAYS
-    cmp word [si], '2>'
-    je .stderr_suffix
-%endif
-    jmp .error
-.input_next:
-    call parse_operand
-    jc .error
-    test dx, dx
-    jz .error
-    jmp .dispatch
-%ifdef CF_COMMAND_OVERLAYS
-.stderr_operator:
-    mov di, si
-    jmp .trim
-%endif
-.redirect:
-    cmp byte [si+1], '>'
-    jne .target
-    mov byte [U(redirect_append)], REDIRECT_APPEND
-.target:
-    mov [U(redirect_path)], dx
-    mov si, dx
-%ifdef CF_COMMAND_OVERLAYS
-    call shell_path_word
-    jc .error
-    cmp byte [si], 0
-    je .finish
-    mov di, U(redirect_stderr)
-    call same
-    jne .check_stderr_suffix
-    or byte [U(redirect_append)], REDIRECT_STDERR
-    jmp .finish
-.check_stderr_suffix:
-    cmp word [si], '2>'
-    jne .error
-.stderr_suffix:
-    add si, 2
-    call skip_spaces
-    call shell_path_word
-    jc .error
-    cmp byte [si], 0
-    jne .error
-    mov si, dx
-    mov di, U(null_path)
-    call same
-    jne .error
-    or byte [U(redirect_append)], REDIRECT_QUIET
-    jmp .finish
-%else
-.path:
-    cmp byte [si], 0
-    je .finish
-    cmp byte [si], ' '
-    je .trailing
-    inc si
-    jmp .path
-.trailing:
-    mov byte [si], 0
-    inc si
-    call skip_spaces
-    cmp byte [si], 0
-    jne .error
-%endif
-.finish:
-    clc
-    ret
-.error:
-    stc
-    ret
-.ordinary:
-    xor cx, cx
-%ifdef CF_COMMAND_OVERLAYS
     push si
-    xor dx, dx
-.quoted_word:
-    call shell_arg_byte
-    jc .plain_word
-    jnz .quoted_word
-    add sp, 2
-    jmp .scan
-.plain_word:
+.scan:
+    lodsb
+    test al, al
+    jz .ordinary
+    cmp al, '|'
+    je .parse
+    cmp al, '<'
+    je .parse
+    cmp al, '>'
+    jne .scan
+.parse:
     pop si
-.nonblank:
-    cmp byte [si], ' '
-    jbe .scan
-    inc si
-    jmp .nonblank
+    jmp parse_overlay_operators
+.ordinary:
+    pop si
+    jmp ok
 
 ; Decode a pathname in place. Return the path in DX and the remainder in SI.
 ; On success ZF is set when the remainder is empty.
@@ -928,9 +773,6 @@ shell_path_quoted:
 .done:
     pop si
     ret
-%else
-    inc si
-    jmp .scan
 %endif
 
 %ifdef CF_COMMAND_OVERLAYS
@@ -988,50 +830,9 @@ shell_arg_byte:
 %include "command-list.inc"
 %endif
 
-; SI points to a candidate operator. DX is zero for an ordinary word,
-; otherwise it points to the nonempty operand after the operator.
-parse_operand:
-    xor dx, dx
-    mov di, si
-    inc di
-    cmp byte [di], '>'
-    jne .terminated
-    cmp al, '>'
-    jne .word
-    inc di
-.terminated:
-    cmp byte [di], 0
-    je .error
-    cmp byte [di], ' '
-%ifdef CF_COMMAND_OVERLAYS
-    jbe .operand
-    cmp word [U(script_here_length)], 0
-    je .word
-    cmp al, '|'
-    je .word
-    cmp byte [di], '<'
-    je .word
-    cmp byte [di], '>'
-    je .word
-.operand:
-%else
-    jne .word
+%ifndef CF_COMMAND_OVERLAYS
+%include "pipeline-parse.inc"
 %endif
-    push si
-    mov si, di
-    call skip_spaces
-    cmp byte [si], 0
-    je .error_pop
-    mov dx, si
-    pop si
-.word:
-    clc
-    ret
-.error_pop:
-    pop si
-.error:
-    stc
-    ret
 
 pipeline_syntax:
     say pipeline_usage
@@ -1047,7 +848,7 @@ pipeline_overflow:
 
 pipeline_usage db "sh: up to "
 %ifdef CF_COMMAND_OVERLAYS
-    db "eight pipeline commands. Put spaces around operators.",13,10,0
+    db "eight commands per pipeline. Use spaces around file redirects.",13,10,0
 %else
     db "four pipeline commands, with < FILE before and > FILE or >> FILE after",13,10,0
 %endif
