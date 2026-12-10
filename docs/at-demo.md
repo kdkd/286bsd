@@ -24,6 +24,7 @@ C:\286NET.COM /B:9600
 
 ```sh
 uname -a
+cat /etc/build-id
 dmesg
 meminfo
 df -h
@@ -37,6 +38,10 @@ count, and the coprocessor flag. `meminfo` shows
 how much extended memory the BIOS reported and where the process arenas
 are placed. If `ne0` has no lease and DHCP is available, run `dhclient`
 at the console, then check `ifconfig ne0` again.
+
+Compare `/etc/build-id` on the AT and in the emulator to identify the
+installed base sources. It records a SHA-256 digest of the kernel and
+base system sources and files from the read-only root image.
 
 ## Compile on the AT and serve a page
 

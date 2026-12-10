@@ -165,7 +165,7 @@ build/rootfs.inc: tools/rootfs.mjs tools/cf-layout.mjs tools/generated-file.mjs 
 build/libworker.o: src/worker-library.asm src/worker-alloc.asm src/worker-stdio.asm src/worker-format.asm src/format-spec.inc src/abi.inc src/user-asm.inc | build
 	$(NASM) -I src/ -f bin -o $@ $<
 
-build/rootfs-cf.inc: tools/rootfs.mjs tools/cf-layout.mjs tools/generated-file.mjs src/commands.def build/libworker.o $(shell find rootfs -type f) | build
+build/rootfs-cf.inc: tools/rootfs.mjs tools/cf-layout.mjs tools/generated-file.mjs $(wildcard src/*) build/libworker.o $(shell find rootfs -type f) | build
 	$(NODE) tools/rootfs.mjs $@
 
 build/shell-at.bin: SHELL_DEFINES = -DNO_NIC=1

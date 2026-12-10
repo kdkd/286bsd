@@ -89,6 +89,21 @@ function readTree(diskPath, guestPath) {
 
 readTree('rootfs', '/');
 if (!rom) {
+  const hash = createHash('sha256');
+  function addSource(name, bytes) {
+    hash.update(JSON.stringify([name, bytes.length]) + '\n');
+    hash.update(bytes);
+  }
+  const sources = readdirSync('src', { withFileTypes: true })
+    .filter(entry => entry.isFile()).map(entry => join('src', entry.name)).sort();
+  for (const name of sources) addSource(name, readFileSync(name));
+  for (const { name, bytes } of nodes.slice().sort((a, b) => (a.name > b.name) - (a.name < b.name))) {
+    addSource('rootfs' + name, bytes);
+  }
+  nodes.push({
+    name: '/etc/build-id', kind: 'FS_TEXT', splitOnly: true,
+    bytes: Buffer.from('286BSD base source SHA-256 ' + hash.digest('hex') + '\r\n'),
+  });
   const bytes = readFileSync('build/libworker.o');
   nodes.push({ name: '/lib/libworker.o', kind: 'FS_BINARY', bytes, splitOnly: true });
 }
