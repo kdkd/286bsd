@@ -821,9 +821,13 @@ cmd_exit_session:
     say bye
     sys SYS_LOGOUT
 .console:
+%ifdef CF_COMMAND_OVERLAYS
+    jmp console_logout_error
+%else
     say console_msg
     mov ax, 1
     ret
+%endif
 
 %include "files.inc"
 %include "fat-user.inc"
@@ -1270,6 +1274,7 @@ exec_lookup_path equ man_path
 pipe_input_active db 0
 %ifdef CF_COMMAND_OVERLAYS
 last_background_pid dw 0
+%include "cc-error-text.inc"
 %else
 exec_usage db "sh: too many arguments or argument text too long",13,10,0
 %endif
@@ -1362,7 +1367,9 @@ spin_started db "started PID ",0
 worker_msg db "sh: no such job or no free process slot",13,10,0
 %endif
 bye db "logout",13,10,0
+%ifndef CF_COMMAND_OVERLAYS
 console_msg db "console login is always available",13,10,0
+%endif
 unknown_msg db "sh: command not found",13,10,0
 newline db 13,10,0
 erased db 8,32,8,0

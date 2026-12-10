@@ -1399,12 +1399,15 @@ async function checkCompoundAssignments(command) {
   const lines = [
     'int total=5, negative=-13;',
     'int adjust(int step){total += step; return 7;}',
-    'int main(void){int x=20, i;',
+    'int main(void){int x=20, i, words[6]; char bytes[5]; char *p=bytes; int *q=words;',
     'x += adjust(3)+2; x -= 4; x *= 3; x /= 5; x %= 7;',
     'x |= 8; x ^= 3; x &= 6;',
     'for(i=0;i<6;i+=2) total+=i;',
     'negative %= -5;',
     'if(x!=2 || total!=14 || negative!=-3) return 1;',
+    'p += adjust(0)-5; *p=67; p -= -2; *p=69;',
+    'for(i=0;i<6;q+=2){*q=i; i+=2;} q -= 2;',
+    'if(bytes[2]!=67 || bytes[4]!=69 || words[2]!=2 || *q!=4) return 2;',
     'return x+total;}',
   ];
   for (const [index, line] of lines.entries()) {
@@ -1413,8 +1416,11 @@ async function checkCompoundAssignments(command) {
   await command('cc ' + source, 'bytes of 80286 code');
   await command('./a.out', prompt);
   await command('echo $?', '\r\n16\r\n');
+  await command('write ' + source + ' int main(void){char *p="a"; p *= 2; return 0;}', prompt);
+  await command('cc ' + source, 'unsupported syntax');
+  await command('echo $?', '\r\n1\r\n');
   await command('rm ' + source, prompt);
-  console.log('Passed: native compound assignments handle local and global values, helper calls, loop steps, and signed remainder.');
+  console.log('Passed: native compound assignments handle scalars, local pointers, helper calls, and loop steps.');
 }
 
 async function checkAssignmentValues(command) {

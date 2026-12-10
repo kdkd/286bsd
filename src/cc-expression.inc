@@ -1214,7 +1214,7 @@ cc_local_bump equ cc_update_local.increment
 %ifdef CF_COMMAND_OVERLAYS
 cc_compound_local:
     call cc_pointer_symbol
-    jnz cc_call_error
+    jnz cc_compound_pointer
     call cc_room
     jc .done
     push ax
@@ -1225,6 +1225,40 @@ cc_compound_local:
     call cc_room
     jc .done
     jmp cc_store_local
+.done:
+    ret
+
+; Emit an addition or subtraction to a local pointer, in element units.
+cc_compound_pointer:
+    mov dx, 0x4601             ; add [bp+disp8], ax
+    cmp word [si], '+='
+    je .operand
+    cmp word [si], '-='
+    jne cc_call_error
+    mov dl, 0x29               ; sub [bp+disp8], ax
+.operand:
+    add si, 2
+    call cc_word_symbol
+    pushf
+    push ax
+    push dx
+    call cc_expression
+    pop dx
+    pop bx
+    pop cx
+    jc .done
+    call cc_room
+    jc .done
+    test cl, 0x40
+    jnz .store
+    mov ax, 0xe0d1             ; shl ax, 1 for int pointers
+    stosw
+.store:
+    mov ax, dx
+    stosw
+    mov al, bl
+    stosb
+    clc
 .done:
     ret
 

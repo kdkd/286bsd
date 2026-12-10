@@ -49,6 +49,13 @@ overlay_worker_error:
 
 worker_msg db "sh: no such job or no free process slot",13,10,0
 
+overlay_console_logout_error:
+    say console_msg
+    mov ax, 1
+    ret
+
+console_msg db "console login is always available",13,10,0
+
 make_options_code
 
 %include "md5.inc"

@@ -47,3 +47,5 @@ compiler_import "skip_spaces", skip_spaces
 compiler_import "stderr_to_null", stderr_to_null
 compiler_import "stream_open", stream_open
 compiler_import "stream_read", stream_read
+compiler_import "cc_code_large", cc_code_large
+compiler_import "syntax_msg", syntax_msg

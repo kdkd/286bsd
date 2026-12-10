@@ -34,6 +34,7 @@ resident_symbol "overlay_substitute_report", overlay_substitute_report
 resident_symbol "overlay_script_conditional_error", overlay_script_conditional_error
 resident_symbol "overlay_native_arguments_error", overlay_native_arguments_error
 resident_symbol "overlay_worker_error", overlay_worker_error
+resident_symbol "overlay_console_logout_error", overlay_console_logout_error
 resident_symbol "overlay_make_options", overlay_make_options
 resident_symbol "overlay_swapctl", overlay_swapctl
 resident_symbol "overlay_sysctl", overlay_sysctl

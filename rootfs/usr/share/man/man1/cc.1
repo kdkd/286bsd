@@ -16,6 +16,7 @@ of matching element widths. Pointer values include array names,
 element addresses, literals, arguments, and zero. Use p[i], *p, p++
 or p--. In pointer assignments, arguments, and returns, p + n and
 p - n count elements. Use *(p + n) or *(p - n) to dereference an offset.
+Local pointers also accept += and -= in statements and for-loop steps.
 Declarations accept const and still permit writes to qualified objects.
 Disk-loaded builds accept file-scope char and int arrays with constant
 initializers. Arrays share the eight global slots with int scalars.
