@@ -34,8 +34,9 @@ async function check(adapter) {
 
   async function cacheHits() {
     const output = await command('diskctl cache');
-    const hits = output.match(/VGA CF cache hits (\d+)/);
+    const hits = output.match(/VGA CF cache hits (\d+), capacity (\d+) KiB/);
     assert.equal(Boolean(hits), adapter === 'std', output);
+    if (hits) assert.equal(Number(hits[2]), 64);
     return Number(hits?.[1] ?? 0);
   }
 

@@ -47,9 +47,10 @@ make cf-vga-cache
 make run-cf DISK=build/cf-vga-cache.img
 ```
 
-The kernel tests an unused color-text plane and uses 32 KiB of it as a
-second-level cache for read-only CF root sectors. `diskctl cache` shows
-the VGA hit counter when the probe succeeds. Read a stock file such as
+The kernel tests an unused color-text plane and uses up to 64 KiB as a
+second-level cache for read-only CF root sectors. If only the lower
+32 KiB passes the probe, it uses that half. `diskctl cache` shows
+the VGA hit counter and usable capacity. Read a stock file such as
 `/usr/share/man/whatis` twice to see the counter change. Entering VGA
 graphics discards the cached entries. The ordinary CF cache serves
 requests while graphics is active or if the probe fails at boot.

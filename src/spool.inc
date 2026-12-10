@@ -831,13 +831,19 @@ proc_cf_cache:
     mov si, kernel_newline
     call tty_puts
 %ifdef CF_VGA_CACHE
-    cmp byte [vga_cache_on], 0
+    cmp word [vga_cache_mask], 0
     je .done
     mov si, vga_cache_msg
     call tty_puts
     mov ax, [vga_cache_hits]
     call kdecimal
-    mov si, kernel_newline
+    mov si, vga_cache_size_prefix
+    call tty_puts
+    mov ax, [vga_cache_mask]
+    inc ax
+    shr ax, 1
+    call kdecimal
+    mov si, vga_cache_size_suffix
     call tty_puts
 .done:
 %endif

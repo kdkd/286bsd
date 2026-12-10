@@ -1,4 +1,4 @@
-%define VGA_CACHE_SLOTS 64
+%define VGA_CACHE_SLOTS 128
 
 ; Plane 3 is unused for color text. Only immutable CF root sectors use it.
 vga_cache_probe:
@@ -15,20 +15,20 @@ vga_cache_probe:
     jnz .unmap                  ; Graphics mode can be using every plane.
     mov ax, VIDEO_PIXELS
     mov es, ax
-    mov al, [es:0]
-    mov ah, [es:VGA_CACHE_SLOTS*512-1]
-    push ax
-    mov byte [es:0], 0x16
-    mov byte [es:VGA_CACHE_SLOTS*512-1], 0xa5
-    cmp byte [es:0], 0x16
-    jne .restore
-    cmp byte [es:VGA_CACHE_SLOTS*512-1], 0xa5
-    jne .restore
-    mov byte [vga_cache_on], 1
-.restore:
-    pop ax
-    mov [es:VGA_CACHE_SLOTS*512-1], ah
-    mov [es:0], al
+    mov bx, 0x4000
+    call .test_pair
+    jne .unmap
+    mov bx, 0x7fff
+    call .test_pair
+    jne .unmap
+    mov word [vga_cache_mask], 63
+    mov bx, 0x8000
+    call .test_pair
+    jne .unmap
+    mov bx, 0xffff
+    call .test_pair
+    jne .unmap
+    mov word [vga_cache_mask], VGA_CACHE_SLOTS-1
 .unmap:
     call vga_cache_unmap
 .done:
@@ -36,9 +36,26 @@ vga_cache_probe:
     popa
     ret
 
+; Both offsets must hold distinct values. Restore the original bytes
+; with MOV so the result remains in ZF even on an aliased aperture.
+.test_pair:
+    mov al, [es:0]
+    mov ah, [es:bx]
+    push ax
+    mov byte [es:0], 0x16
+    mov byte [es:bx], 0xa5
+    cmp byte [es:0], 0x16
+    jne .restore
+    cmp byte [es:bx], 0xa5
+.restore:
+    pop ax
+    mov [es:bx], ah
+    mov [es:0], al
+    ret
+
 ; DX is the volume-relative sector. DI returns its direct-mapped tag offset.
 vga_cache_slot:
-    cmp byte [vga_cache_on], 0
+    cmp word [vga_cache_mask], 0
     je .missing
     cmp byte [vga_graphics], 0
     jne .missing
@@ -57,7 +74,7 @@ vga_cache_slot:
 %endif
 .root:
     mov di, dx
-    and di, VGA_CACHE_SLOTS-1
+    and di, [vga_cache_mask]
     shl di, 1
     clc
     ret
@@ -209,9 +226,11 @@ VGA_CACHE_MISC_INDEX equ ($-vga_cache_registers)/5
     db 8, 0, 255              ; Write every data bit.
 vga_cache_registers_end:
 vga_cache_msg db "VGA CF cache hits ",0
+vga_cache_size_prefix db ", capacity ",0
+vga_cache_size_suffix db " KiB",13,10,0
 
 %macro vga_cache_bss 0
-vga_cache_on resb 1
+vga_cache_mask resw 1
 vga_cache_seq_index resb 1
 vga_cache_gc_index resb 1
 vga_cache_saved resb (vga_cache_registers_end-vga_cache_registers)/5
