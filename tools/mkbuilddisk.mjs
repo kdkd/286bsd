@@ -77,19 +77,20 @@ for (const line of listing.split('\n')) {
     if (target >= image.length) continue;
     targetOffsets.add(target);
     instructions.set(offset, { type: size === 3 ? 4 : 5, size, op, target });
-  } else if (op >= 0xb8 && op <= 0xbf && /^mov\s+[a-z]{2},/.test(source)) {
-    instructions.set(offset, { type: 6, size: 3, op, value: image.readUInt16LE(offset + 1) });
-  } else if (op >= 0xb0 && op <= 0xb7 && /^mov\s+[a-z]{2},/.test(source)) {
-    instructions.set(offset, { type: 7, size: 2, op, value: image[offset + 1] });
-  } else if (op >= 0x50 && op <= 0x5f && /^(push|pop)\s+/.test(source)) {
-    instructions.set(offset, { type: 8, size: 1, op });
-  } else if (op === 0xc3 && /^ret\b/.test(source)) {
-    instructions.set(offset, { type: 9, size: 1 });
   }
 }
+// The native assembler patches this immediate when selecting a clock module.
+instructions.set(clockInstruction, { size: 3 });
 
 const sorted = [...targetOffsets].sort((a, b) => a - b);
 const symbols = new Map(sorted.map((offset, id) => [offset, id]));
+for (const [offset, { size }] of instructions) {
+  const internalLabel = Array.from({ length: size - 1 }, (_, i) => symbols.has(offset + i + 1)).some(Boolean);
+  if (internalLabel) {
+    if (offset === clockInstruction) throw new Error('Unexpected label inside the PIT instruction');
+    instructions.delete(offset);
+  }
+}
 const baseHeaderBytes = 32;
 const callTableEntries = 68;
 const headerBytes = baseHeaderBytes + 2 * callTableEntries;
@@ -124,9 +125,9 @@ function emitRawLiteral(span) {
   emit(header, span);
 }
 
-function outputMatch(offset, end) {
-  let best = null;
-  let bestSaving = 0;
+function outputMatches(offset, end) {
+  const short = { count: 0, distance: 0 };
+  const long = { count: 0, distance: 0 };
   let examined = 0;
   for (let prior = previous[offset]; prior >= 0 && examined < 64; prior = previous[prior]) {
     examined++;
@@ -137,32 +138,68 @@ function outputMatch(offset, end) {
     if (limit < 3) continue;
     let count = 3;
     while (count < limit && image[prior + count] === image[offset + count]) count++;
-    const short = distance <= 256 && count <= 18;
-    if (!short && count < 5) continue;
-    const saving = count - (short ? 2 : 3);
-    if (saving > bestSaving) {
-      best = { count, distance, short };
-      bestSaving = saving;
+    const shortCount = Math.min(count, 18);
+    if (distance <= 256 && shortCount > short.count) {
+      short.count = shortCount;
+      short.distance = distance;
+    }
+    if (count > long.count) {
+      long.count = count;
+      long.distance = distance;
     }
   }
-  return best;
+  return { short, long };
 }
 
 function emitLiteral(start, end) {
-  let rawStart = start;
-  for (let offset = start; offset + 3 <= end;) {
-    const match = outputMatch(offset, end);
-    if (!match) {
-      offset++;
-      continue;
+  const costs = new Int32Array(end - start + 1);
+  const choices = new Array(end - start);
+  let longRawEnd = end;
+  // Minimize each suffix, including the headers needed around copies.
+  for (let offset = end - 1; offset >= start; offset--) {
+    let choice = { count: 1, distance: 0, short: false };
+    let cost = 2 + costs[offset + 1 - start];
+    for (let count = 2; count <= Math.min(64, end - offset); count++) {
+      const candidate = count + 1 + costs[offset + count - start];
+      if (candidate <= cost) {
+        choice.count = count;
+        cost = candidate;
+      }
     }
-    emitRawLiteral(image.subarray(rawStart, offset));
-    const { count, distance, short } = match;
-    emit(Buffer.from(short ? [0xf0 + count - 3, distance - 1] : [0xd0 + count - 5, ...word(distance)]));
-    offset += count;
-    rawStart = offset;
+    const firstLongEnd = offset + 65;
+    if (firstLongEnd <= end) {
+      // For a long literal, the cost differs by its end and the suffix after it.
+      if (firstLongEnd + costs[firstLongEnd - start] < longRawEnd + costs[longRawEnd - start]) {
+        longRawEnd = firstLongEnd;
+      }
+      const candidate = 3 + longRawEnd - offset + costs[longRawEnd - start];
+      if (candidate <= cost) {
+        choice.count = longRawEnd - offset;
+        cost = candidate;
+      }
+    }
+    if (offset + 3 <= end) {
+      const { short, long } = outputMatches(offset, end);
+      // Use the two-byte encoding whenever it covers the same length.
+      for (const [match, minimum, bytes] of [[short, 3, 2], [long, Math.max(5, short.count + 1), 3]]) {
+        for (let count = minimum; count <= match.count; count++) {
+          const candidate = bytes + costs[offset + count - start];
+          if (candidate < cost) {
+            choice = { count, distance: match.distance, short: bytes === 2 };
+            cost = candidate;
+          }
+        }
+      }
+    }
+    costs[offset - start] = cost;
+    choices[offset - start] = choice;
   }
-  emitRawLiteral(image.subarray(rawStart, end));
+  for (let offset = start; offset < end;) {
+    const { count, distance, short } = choices[offset - start];
+    if (!distance) emitRawLiteral(image.subarray(offset, offset + count));
+    else emit(Buffer.from(short ? [0xf0 + count - 3, distance - 1] : [0xd0 + count - 5, ...word(distance)]));
+    offset += count;
+  }
 }
 
 let nextLabel = 0;
@@ -172,10 +209,8 @@ for (let at = 0; at < image.length;) {
     nextLabel++;
   }
   const instruction = instructions.get(at);
-  const internalLabel = instruction && Array.from({ length: instruction.size - 1 },
-    (_, i) => symbols.has(at + i + 1)).some(Boolean);
-  if (instruction && !internalLabel) {
-    const { type, size, op, target, value } = instruction;
+  if (instruction) {
+    const { type, size, op, target } = instruction;
     if (type === 4 || type === 5) {
       const branch = type === 4 ? 0x80 + op - 0xe8
         : op === 0xeb ? 0xa4 : op >= 0xe0 ? 0xa0 + op - 0xe0 : 0x90 + op - 0x70;
@@ -191,10 +226,7 @@ for (let at = 0; at < image.length;) {
         emit(Buffer.from([branch, label >> 8, label & 255]));
       }
     } else {
-      const record = type === 6 ? [0xc8 + op - 0xb8, ...word(value)]
-        : type === 7 ? [0xc0 + op - 0xb0, value]
-        : type === 8 ? [0xb0 + op - 0x50] : [type];
-      emit(Buffer.from(record));
+      emit(Buffer.from([0xc8, image[at + 1], image[at + 2]]));
     }
     metrics.instructions++;
     if (type === 4 || type === 5) metrics.symbolicBranches++;
