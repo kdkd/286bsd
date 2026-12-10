@@ -39,6 +39,7 @@ cmd_shell:
     mov [U(script_cr)], al
     mov [U(script_loop_next)], ax
     mov [U(script_stream_read)], ax
+    mov [U(script_exit_trap)], al
     mov [U(script_options)], al
     mov [U(script_test_context)], al
 %elifdef SHELL_FULL
@@ -237,26 +238,34 @@ cmd_shell:
     pop ax
 .return:
 %ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(script_depth)], 0
+    je .trap
+    cmp byte [U(script_stop)], 0
+    jne .trap
+    call script_conditional_error
+.trap:
+    cmp byte [U(script_active)], 1
+    jne .cleanup
+    cmp byte [U(script_exit_trap)], 1
+    jne .cleanup
+    call run_exit_trap
+.cleanup:
     xor dl, dl
     xchg dl, [U(script_active)]
     cmp dl, 2
-    jae .check_control
+    jae .status
     mov word [U(script_arg_bytes)], 0
     mov byte [U(script_options)], 0
-.check_control:
+.status:
 %else
     mov byte [U(script_active)], 0
-%endif
 %ifdef SHELL_FULL
-%ifdef CF_COMMAND_OVERLAYS
-    cmp word [U(script_depth)], 0
-%else
     cmp word [U(script_if)], 1
-%endif
     je .status
     cmp byte [U(script_stop)], 0
     je script_conditional_error
 .status:
+%endif
 %endif
     ret
 .recursive:
@@ -567,6 +576,31 @@ script_check_failure:
 
 script_options db 0
 script_test_context db 0
+script_group_scope db 0
+script_exit_trap db 0          ; 1 is installed, 2 is running
+
+run_exit_trap:
+    mov byte [U(script_exit_trap)], 0
+    push ax
+    call script_take_trap
+    test ax, ax
+    jnz .missing
+    pop ax
+    mov [U(last_status)], ax
+    push ax
+    mov byte [U(script_exit_trap)], 2
+    mov byte [U(script_stop)], 0
+    call run_line_from
+    mov byte [U(script_exit_trap)], 0
+    pop dx
+    cmp byte [U(script_stop)], 0
+    jne .done
+    mov ax, dx
+.done:
+    ret
+.missing:
+    pop ax
+    ret
 %endif
 
 %ifndef CF_COMMAND_OVERLAYS

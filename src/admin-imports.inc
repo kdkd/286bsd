@@ -9,6 +9,8 @@ admin_import "cc_aliases", cc_aliases
 admin_import "cc_macros", cc_macros
 admin_import "COMMAND_ENTRY_BYTES", COMMAND_ENTRY_BYTES
 admin_import "LINE_MAX", LINE_MAX
+admin_import "MAKE_RECIPE_IGNORE", MAKE_RECIPE_IGNORE
+admin_import "MAKE_RECIPE_SILENT", MAKE_RECIPE_SILENT
 admin_import "command_short_name", command_short_name
 admin_import "commands", commands
 admin_import "ed_buffer", ed_buffer
@@ -19,6 +21,9 @@ admin_import "listing_consumer", listing_consumer
 admin_import "ls_directory_only", ls_directory_only
 admin_import "ls_list", ls_list
 admin_import "man_path", man_path
+admin_import "make_dry_run", make_dry_run
+admin_import "make_query_end", make_query_end
+admin_import "make_rule_text", make_rule_text
 admin_import "refresh_files", refresh_files
 admin_import "write_bytes", write_bytes
 admin_import "print_stderr", print_stderr
@@ -82,6 +87,7 @@ admin_import "resolve_path", resolve_path
 admin_import "root_buffer_a", root_buffer_a
 admin_import "same", same
 admin_import "script_active", script_active
+admin_import "script_group_scope", script_group_scope
 admin_import "script_arg_bytes", script_arg_bytes
 admin_import "script_options", script_options
 admin_import "script_stop", script_stop

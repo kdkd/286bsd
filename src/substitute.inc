@@ -112,6 +112,6 @@ substitute_syntax:
 
 substitute_restricted dw U(cmd_cd), U(cmd_export), U(cmd_unset), U(cmd_shift), U(cmd_set), U(cmd_read)
                       dw U(cmd_shell), U(cmd_exit), U(cmd_make), U(cmd_getopts), U(cmd_eval)
-                      dw U(cmd_dot), U(cmd_return), U(cmd_exec)
+                      dw U(cmd_dot), U(cmd_return), U(cmd_exec), U(cmd_trap)
 substitute_restricted_end:
 substitution_active db 0

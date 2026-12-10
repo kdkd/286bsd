@@ -5847,6 +5847,44 @@ async function checkScriptNounset(serial) {
   console.log('Passed: sh nounset checks undefined names, arguments and arithmetic while respecting defaults, empty values and set +u.');
 }
 
+async function checkExitTraps(serial) {
+  const source = join(scratch, 'exit-trap.sh');
+  const scripts = new Map([
+    ['exit-trap.sh', [
+      'trap \'echo cleanup=$? arg=$1; false\' EXIT',
+      'PATH=/bin:/usr/bin', 'RETAINED=yes', 'set > /spool/trap-visible', 'exit 37',
+    ]],
+    ['fail-trap.sh', ['trap \'echo failure=$?\' 0', 'false', 'echo unreachable']],
+    ['source-trap.sh', ['trap \'echo sourced=$?\' EXIT']],
+    ['parent-trap.sh', ['. /spool/source-trap.sh', '(trap \'echo skipped\' EXIT)', "escaped=$(trap 'echo escaped' EXIT)", 'exit 41']],
+  ]);
+  for (const [name, lines] of scripts) {
+    writeFileSync(source, lines.join('\n') + '\n');
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, source]);
+  }
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('sh /spool/exit-trap.sh value', '\r\ncleanup=37 arg=value\r\n');
+    await command('echo $?', '\r\n37\r\n');
+    const names = await command('cat /spool/trap-visible', "RETAINED='yes'");
+    assert.match(names, /PATH='\/bin:\/usr\/bin'/);
+    assert.doesNotMatch(names, /\.exit|cleanup=/);
+    const failed = await command('sh -e /spool/fail-trap.sh', '\r\nfailure=1\r\n');
+    assert.doesNotMatch(failed, /unreachable/);
+    await command('echo $?', '\r\n1\r\n');
+    const parent = await command('sh /spool/parent-trap.sh', '\r\nsourced=41\r\n');
+    assert.doesNotMatch(parent, /\r\n(?:skipped|escaped)\r\n/);
+    await command('echo $?', '\r\n41\r\n');
+    await command("sh -c 'trap \"exit 22\" EXIT; exit 10'", prompt);
+    await command('echo $?', '\r\n22\r\n');
+    const removed = await command("sh -c 'trap \"echo skipped\" 0; trap - EXIT; exit 7'", prompt);
+    assert.doesNotMatch(removed, /\r\nskipped\r\n/);
+    await command('echo $?', '\r\n7\r\n');
+    await command('rm /spool/trap-visible ' + [...scripts.keys()].map(name => '/spool/' + name).join(' '), prompt);
+  }, 10000, '4M');
+  console.log('Passed: script EXIT traps run once, preserve status and arguments, and stay out of set output.');
+}
+
 async function checkNamedScriptOptions(serial) {
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
@@ -8987,6 +9025,7 @@ try {
     await checkScriptErrexit(serial);
     await checkScriptNounset(serial);
     await checkNamedScriptOptions(serial);
+    await checkExitTraps(serial);
     await checkVariableListing(serial);
     await checkExtendedShellVariables(serial);
     await checkWideAssembler(serial);

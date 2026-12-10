@@ -35,6 +35,22 @@ overlay_script_conditional_error:
 
 script_conditional_msg db "sh: invalid or incomplete if block, case or for",13,10,0
 
+overlay_native_arguments_error:
+    say exec_usage
+    mov ax, 1
+    ret
+
+exec_usage db "sh: malformed or oversized native arguments",13,10,0
+
+overlay_worker_error:
+    say worker_msg
+    mov ax, 1
+    ret
+
+worker_msg db "sh: no such job or no free process slot",13,10,0
+
+make_options_code
+
 %include "md5.inc"
 %include "uname.inc"
 %include "sysctl-user.inc"

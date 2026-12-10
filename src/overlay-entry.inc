@@ -130,6 +130,7 @@ overlay_command script_recursive_error, CF_FILES_OVERLAY, overlay_script_recursi
 overlay_command cmd_return, 5, overlay_return
 overlay_command cmd_eval, 3, overlay_eval
 overlay_command cmd_exec, 3, overlay_exec
+overlay_command cmd_trap, 5, overlay_trap
 overlay_command cmd_file, CF_FILES_OVERLAY, overlay_file
 overlay_command cmd_ls, CF_PAGER_OVERLAY, overlay_ls
 overlay_command cmd_mkdir, CF_FILES_OVERLAY, overlay_mkdir
@@ -181,6 +182,9 @@ overlay_command subshell_restore, 3, overlay_subshell_restore
 overlay_command script_commit_condition, 5, overlay_script_result
 overlay_command script_commit_case, 5, overlay_case_commit
 overlay_command script_conditional_error, 3, overlay_script_conditional_error
+overlay_command script_take_trap, 5, overlay_trap_take
+overlay_command native_arguments_error, 3, overlay_native_arguments_error
+overlay_command worker_error, 3, overlay_worker_error
 overlay_command script_parse_here, 5, overlay_script_here
 overlay_command parse_overlay_operators, 2, overlay_parse_operators
 overlay_command pipeline_syntax_message, 2, overlay_pipeline_syntax_message
@@ -199,7 +203,7 @@ make_read_options:
     pop di
     neg ax
     ret
-    overlay_command .load, 5, overlay_make_options
+    overlay_command .load, 3, overlay_make_options
 overlay_command script_store_args, 5, overlay_script_args
 overlay_command script_parse_operand, 5, overlay_script_operand
 overlay_command command_list_error, 5, overlay_list_error

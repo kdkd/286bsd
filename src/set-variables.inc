@@ -14,7 +14,10 @@ overlay_set_variables:
     jz .path
     push ax
     add di, 2
+    cmp byte [es:di], '.'
+    je .advance
     call .candidate
+.advance:
     pop ax
     sub di, 2
     add di, ax

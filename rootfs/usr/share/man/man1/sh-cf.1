@@ -43,6 +43,11 @@ Use . FILE to run a file in the current shell.
 Pathnames without a slash are sought on PATH and then in the current
 directory. Variable, option, and directory changes stay in effect.
 Use return [STATUS] to finish a script or sourced file early.
+Use trap 'COMMAND' EXIT to run a command when sh finishes a script.
+The action can read the script's final status in $? and its arguments
+in $1 and later parameters. Use trap - EXIT to remove the action.
+Use EXIT traps in script files, sh -c, and their sourced files.
+Keep trap registrations outside parenthesized groups.
 On disk-loaded CF, sourcing accepts a standalone command or a command
 list segment, with up to three nested sourced files. Put pipelines and
 redirections inside the file.

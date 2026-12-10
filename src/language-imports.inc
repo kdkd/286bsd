@@ -13,8 +13,6 @@ shell_import "language_LOOP_FINISHED", LOOP_FINISHED
 shell_import "language_LOOP_RETEST", LOOP_RETEST
 shell_import "language_LOOP_UNTIL", LOOP_UNTIL
 shell_import "language_LOOP_WHILE", LOOP_WHILE
-shell_import "language_MAKE_RECIPE_IGNORE", MAKE_RECIPE_IGNORE
-shell_import "language_MAKE_RECIPE_SILENT", MAKE_RECIPE_SILENT
 shell_import "language_SCRIPT_LOOP_NAME_BYTES", SCRIPT_LOOP_NAME_BYTES
 shell_import "language_SCRIPT_LOOP_WORD_BYTES", SCRIPT_LOOP_WORD_BYTES
 shell_import "language_SCRIPT_PATTERN_BYTES", SCRIPT_PATTERN_BYTES
@@ -58,9 +56,6 @@ shell_import "language_listing_consumer", listing_consumer
 shell_import "language_lookup_directory", lookup_directory
 shell_import "language_ls_directory_only", ls_directory_only
 shell_import "language_ls_list", ls_list
-shell_import "language_make_dry_run", make_dry_run
-shell_import "language_make_query_end", make_query_end
-shell_import "language_make_rule_text", make_rule_text
 shell_import "language_mark_file_changed", mark_file_changed
 shell_import "language_newline", newline
 shell_import "language_not_directory", not_directory
@@ -98,6 +93,8 @@ shell_import "language_script_chunk_stream", script_chunk_stream
 shell_import "language_script_conditional_error", script_conditional_error
 shell_import "language_script_cr", script_cr
 shell_import "language_script_depth", script_depth
+shell_import "language_script_exit_trap", script_exit_trap
+shell_import "language_script_group_scope", script_group_scope
 shell_import "language_script_end", script_end
 shell_import "language_script_inline_next", script_inline_next
 shell_import "language_script_here_length", script_here_length

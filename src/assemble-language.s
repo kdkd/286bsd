@@ -7,7 +7,6 @@
 org shell_overlay_base
 %include "path.inc"
 %include "file-shell-commands.inc"
-%include "make-options.inc"
 %include "shell-basic.inc"
 %include "language-overlay.inc"
 

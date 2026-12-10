@@ -49,6 +49,7 @@ overlay_subshell_save:
     jnz .save_next
     mov byte [U(script_active)], 1
     mov byte [U(script_stop)], 0
+    mov byte [U(script_group_scope)], 1
     pop ax
     ret
 .rollback:
@@ -174,6 +175,7 @@ subshell_fields:
     dw U(script_arg_bytes), 5
     dw U(script_options), 1
     dw U(script_active), 2
+    dw U(script_group_scope), 1
     dw U(dot_exit), 1
     dw U(last_background_pid), 2
     dw U(pipe_length), PIPE_STATE_BYTES

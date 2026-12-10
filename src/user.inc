@@ -76,6 +76,7 @@ user_restart:
     mov [U(stdout_descriptor)], al
     mov [U(group_source)], ax
     mov [U(group_merge_stderr)], ax
+    mov [U(script_group_scope)], al
     mov [U(previous_cwd)], al
 %endif
     call init_home
@@ -779,10 +780,12 @@ announce_job:
     say newline
     jmp ok
 
+%ifndef CF_COMMAND_OVERLAYS
 worker_error:
     say worker_msg
     mov ax, 1
     ret
+%endif
 
 %ifndef CF_COMMAND_OVERLAYS
 cmd_who:
@@ -1161,10 +1164,14 @@ start_program:
 %endif
 .bad:
     pop ax
+%ifdef CF_COMMAND_OVERLAYS
+    jmp native_arguments_error
+%else
 native_arguments_error:
     say exec_usage
     mov ax, 1
     ret
+%endif
 
 pack_native_args:
     push si
@@ -1263,7 +1270,6 @@ exec_lookup_path equ man_path
 pipe_input_active db 0
 %ifdef CF_COMMAND_OVERLAYS
 last_background_pid dw 0
-exec_usage db "sh: malformed or oversized native arguments",13,10,0
 %else
 exec_usage db "sh: too many arguments or argument text too long",13,10,0
 %endif
@@ -1352,7 +1358,9 @@ job_stopped db "^Z",13,10,"Stopped",13,10,0
 flag_background db "&",0
 seconds db " seconds",13,10,0
 spin_started db "started PID ",0
+%ifndef CF_COMMAND_OVERLAYS
 worker_msg db "sh: no such job or no free process slot",13,10,0
+%endif
 bye db "logout",13,10,0
 console_msg db "console login is always available",13,10,0
 unknown_msg db "sh: command not found",13,10,0

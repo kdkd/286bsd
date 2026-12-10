@@ -11,7 +11,6 @@ resident_symbol "overlay_group_end", overlay_group_end
 resident_symbol "overlay_help", overlay_help
 resident_symbol "overlay_list_operator", overlay_list_operator
 resident_symbol "overlay_list_error", overlay_list_error
-resident_symbol "overlay_make_options", overlay_make_options
 resident_symbol "overlay_prepare", overlay_prepare
 resident_symbol "overlay_prepare_group", overlay_prepare_group
 resident_symbol "overlay_prepare_substitution", overlay_prepare_substitution
@@ -28,5 +27,7 @@ resident_symbol "overlay_script_result", overlay_script_result
 resident_symbol "overlay_set", overlay_set
 resident_symbol "overlay_shift", overlay_shift
 resident_symbol "overlay_store_substitution", overlay_store_substitution
+resident_symbol "overlay_trap", overlay_trap
+resident_symbol "overlay_trap_take", overlay_trap_take
 resident_symbol "overlay_unset", overlay_unset
 resident_symbol "overlay_write", overlay_write
