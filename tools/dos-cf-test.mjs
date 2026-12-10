@@ -875,7 +875,7 @@ async function checkNativeServerShell() {
       'SPOOLGET /N WORK.IMG WORK.IMG BAD.IMG BAD.COM',
       'if not errorlevel 1 goto failed', 'if exist BAD.IMG goto failed', 'if exist BAD.COM goto failed',
     ]),
-    'SPOOLGET /N WORK.IMG ' + (net ? 'WORK.IMG' : 'SERVER.IMG') + ' 286NET.IMG NEWNET.COM',
+    'SPOOLGET /N WORK.IMG ' + (net ? 'WORK.IMG' : 'SERVER.IMG') + ' NEWNET.IMG NEWNET.COM',
     'if errorlevel 1 goto failed',
     'echo SERVER REPACKED', 'goto end', ':failed', 'echo REPACK FAILED', ':end',
   ]);
@@ -884,12 +884,14 @@ async function checkNativeServerShell() {
     const output = await expect('SERVER REPACKED', false, 120000);
     if (!net) assert.match(output, /incompatible layouts/);
   });
-  const inputImages = net ? [['WORK.IMG', work]] : [['WORK.IMG', work], ['SERVER.IMG', base]];
-  for (const [name, ref] of [...inputImages, ['NEWNET.COM', kernel], ['286NET.IMG', expected]]) {
+  const inputImages = net ? [[imageName, work], ['WORK.IMG', work]] : [['WORK.IMG', work], ['SERVER.IMG', base]];
+  for (const [name, ref] of [...inputImages, ['NEWNET.COM', kernel], ['NEWNET.IMG', expected]]) {
     const recovered = join(scratch, 'result.bin');
     run('mcopy', ['-o', '-i', fatImage, '::' + name, recovered]);
     assert.ok(readFileSync(recovered).equals(readFileSync(ref)), name);
   }
+  if (net) run('mdel', ['-i', fatImage, '::' + imageName]);
+  run('mren', ['-i', fatImage, '::NEWNET.IMG', '::286NET.IMG']);
   textFile('AUTOEXEC.BAT', ['@echo off', 'CTTY COM1', 'C:\\NEWNET.COM /B:9600']);
   run('mcopy', ['-o', '-i', fatImage, startup, '::']);
   await boot(false, async (expect, command) => {
