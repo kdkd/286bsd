@@ -806,7 +806,6 @@ dos_loader_options:
     jc .usage
     xor al, al
     stosb
-    call dos_image_log_build
     jmp .options
 .argument_end:
     cmp byte [si], ' '
@@ -864,12 +863,17 @@ dos_image_prefix db "/dos/"
 dos_image_prefix_end:
 dos_image_prefix_bytes equ dos_image_prefix_end-dos_image_prefix
 dos_image_extension db "IMG"
+; Protected-mode mount reporting can reuse the DOS PSP command tail.
+dos_image_report equ 0x80
 dos_image_report_prefix db "rootfs: "
 dos_image_report_prefix_end:
 dos_report_prefix_bytes equ dos_image_report_prefix_end-dos_image_report_prefix
 dos_image_report_suffix db " on DOS CF, read-only files loaded on demand",13,10,0
 dos_image_report_suffix_end:
 dos_report_suffix_bytes equ dos_image_report_suffix_end-dos_image_report_suffix
+%if dos_report_prefix_bytes+12+dos_report_suffix_bytes > 128
+    %error The DOS image report exceeds the PSP command tail
+%endif
 %endif
 
 ; FreeDOS can preload lowered source from the current directory before
@@ -2196,7 +2200,6 @@ serial_port resw 1
 %ifdef CF_COMMAND_OVERLAYS
 boot_serial_rate resb 8          ; Divisor, up to six digits, and a NUL.
 dos_image_path resb dos_image_prefix_bytes+13
-dos_image_report resb dos_report_prefix_bytes+12+dos_report_suffix_bytes
 boot_cpu_mhz resb 1
 npx_state resb 1                 ; 0 unprobed, 1 available, -1 unavailable
 npx_word resw 1

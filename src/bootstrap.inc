@@ -3,7 +3,7 @@
 ; arena and never consults the running COM. Symbol offsets come from pass 1.
 %define BOOT_SRC_LBA 1024
 %ifdef CF_ROOT
-    %define BOOT_IMAGE_LIMIT (CF_BOOT_MAX*512)
+    %assign BOOT_IMAGE_LIMIT CF_BOOT_MAX*512
 %else
     %define BOOT_IMAGE_LIMIT 0xfa00
 %endif

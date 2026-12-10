@@ -124,6 +124,7 @@ cf_root_boot:
     mov si, cf_root_file_mounted
     cmp byte [dos_image_path], 0
     je .mounted
+    call dos_image_log_build
     mov si, dos_image_report
 .mounted:
 %endif
