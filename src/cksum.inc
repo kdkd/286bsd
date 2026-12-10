@@ -1,5 +1,7 @@
 cmd_cksum:
 %ifdef CF_COMMAND_OVERLAYS
+    call shell_path_operand
+    jc file_error
     call disk_input_operand
 %endif
     push si

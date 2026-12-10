@@ -239,6 +239,7 @@
     %define VFS_FDS 7
     %assign VFS_STORAGE_FDS VFS_FDS+3
     %define VFS_STD_CLOSED 0xffff
+    %define VFS_FD_AUTO -1
     %define WORKER_INPUT_STREAM -2
 %else
     %define VFS_FDS VFS_RAM_FDS

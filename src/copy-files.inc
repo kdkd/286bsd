@@ -6,49 +6,73 @@ cmd_mv:
 copy_file:
     mov [U(file_append)], dx
 %ifdef CF_COMMAND_OVERLAYS
+    mov byte [U(copy_recursive)], 0
 .options:
     cmp byte [si], '-'
     jne .source_word
-    cmp byte [si+2], ' '
-    ja .source_word
+    cmp byte [si+1], ' '
+    jbe .source_word
     cmp word [si], '--'
     je .end_options
-    cmp word [si], '-f'
-    jne .source_word
-    add si, 2
+    inc si
+.flag:
+    lodsb
+    cmp al, 'f'
+    je .more_flags
+    cmp al, 'R'
+    je .recursive
+    cmp al, 'r'
+    jne .usage
+.recursive:
+    cmp word [U(file_append)], 0
+    jne .usage
+    mov byte [U(copy_recursive)], 1
+.more_flags:
+    cmp byte [si], ' '
+    ja .flag
     call skip_spaces
     jmp .options
 .end_options:
+    cmp byte [si+2], ' '
+    ja .usage
     add si, 2
     call skip_spaces
 .source_word:
+    mov bx, U(copy_operands)
+.decode:
+    push bx
     call shell_path_word
+    pop bx
     jc .usage
+    mov [bx], dx
+    add bx, 2
     cmp byte [si], 0
-    je .usage
-    push dx                    ; decoded source
-    push si                    ; destination before quote removal
-    mov di, U(root_buffer_a)
-    call copy_string
-    mov si, U(root_buffer_a)
-    call shell_path_word
-    jc .legacy_target
-    cmp byte [si], 0
-    jne .legacy_target
-    pop si
+    jne .decode
+    cmp bx, U(copy_operands)+4
+    jb .usage
+    ja .directory_target
+    push word [U(copy_operands)]
     mov si, dx
     jmp .target_path
-.legacy_target:
-    ; Earlier shells used the whole destination, including bare spaces.
-    pop si
-    cmp byte [si], 39
-    je .quoted_target_error
-    cmp byte [si], '"'
-    je .quoted_target_error
-    jmp .target_path
-.quoted_target_error:
-    pop si
-    jmp .usage
+.directory_target:
+    push bx
+    mov si, dx
+    call resolve_path
+    jc .not_directory
+    call lookup_directory
+    jc .not_directory
+    mov si, U(path_buf)
+    mov di, U(copy_directory)
+    call copy_string
+    pop bx
+    sub bx, 2
+    mov [U(copy_sources_end)], bx
+    jmp copy_multiple
+.not_directory:
+    pop bx
+    say copy_directory_required
+    mov ax, 1
+    ret
 %else
     call split_argument
     jc .usage
@@ -66,11 +90,22 @@ copy_file:
     call copy_string
     popf
     pop si
-    jc .target_ready
+    jc .target_check
     push si
     call copy_into_directory
     pop si
     jc write_error
+.target_check:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(copy_recursive)], 0
+    je .target_ready
+    push si
+    call file_kind
+    pop si
+    jc file_error
+    cmp dx, FS_DIR
+    je copy_tree
+%endif
 .target_ready:
 %ifdef CF_EXTENDED_IO
     cmp word [U(file_append)], 0
@@ -189,6 +224,45 @@ copy_file:
     mov ax, 1
     ret
 
+%ifdef CF_COMMAND_OVERLAYS
+copy_multiple:
+    mov word [U(copy_source_next)], U(copy_operands)
+    mov word [U(copy_result)], 0
+.next:
+    mov bx, [U(copy_source_next)]
+    cmp bx, [U(copy_sources_end)]
+    jae .done
+    mov si, [bx]
+    add bx, 2
+    mov [U(copy_source_next)], bx
+    push si
+    mov si, U(copy_directory)
+    mov di, U(file_target_path)
+    call copy_string
+    pop si
+    push si
+    call copy_into_directory
+    pop si
+    jc .bad
+    call copy_file.target_check
+    jmp .complete
+.bad:
+    call write_error
+.complete:
+    or [U(copy_result)], ax
+    jmp .next
+.done:
+    mov ax, [U(copy_result)]
+    ret
+
+copy_source_next dw 0
+copy_sources_end dw 0
+copy_result dw 0
+copy_directory times FILE_NAME db 0
+copy_directory_required db "cp or mv: target must be a directory",13,10,0
+copy_operands times (LINE_MAX+1)/2 dw 0
+%endif
+
 ; Append the source basename to a saved canonical directory.
 copy_into_directory:
     push di
@@ -227,7 +301,8 @@ copy_into_directory:
 
 cross_device_msg db "mv: cross-device move requires cp and rm",13,10,0
 %ifdef CF_COMMAND_OVERLAYS
-copy_usage db "usage: cp or mv [-f] SOURCE DESTINATION",13,10,0
+copy_usage db "usage: cp [-fRr] SOURCE ... DESTINATION",13,10
+           db "       mv [-f] SOURCE ... DESTINATION",13,10,0
 %else
 copy_usage db "usage: cp or mv SOURCE DESTINATION",13,10,0
 %endif

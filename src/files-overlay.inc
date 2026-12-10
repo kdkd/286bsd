@@ -8,6 +8,7 @@
 %include "tee.inc"
 %include "mkdir-user.inc"
 %include "copy-files.inc"
+%include "copy-tree.inc"
 %include "ar-user.inc"
 %define cmd_touch overlay_touch
 %include "touch.inc"

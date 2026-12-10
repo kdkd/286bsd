@@ -1787,12 +1787,12 @@ async function checkQuotedArguments(command) {
   await command(`test ! -e "/spool/copy 'bytes'"`, prompt);
   await command('echo $?', '\r\n0\r\n');
   await command(`cat < '/spool/moved bytes'`, '\r\nquoted arguments\r\n');
-  await command(`cp '/spool/moved bytes' "/spool/extra operand" extra`, 'usage: cp or mv');
+  await command(`cp '/spool/moved bytes' "/spool/extra operand" extra`, 'target must be a directory');
   await command(`test ! -e '/spool/extra operand'`, prompt);
   await command('echo $?', '\r\n0\r\n');
   await command(`rm '/spool/moved bytes'`, prompt);
   await command('cc -o /spool/argv-run /root/argv.c', 'cc: wrote /spool/argv-run');
-  await command('mv /spool/argv-run /spool/argv with spaces', prompt);
+  await command('mv /spool/argv-run "/spool/argv with spaces"', prompt);
   await command(`"/spool/argv with spaces" 'alpha beta' "" 'x | y > z' 'one two'`, '\r\nquoted arguments\r\n');
   await command(`../spool/"argv with spaces" 'alpha beta' '' 'x | y > z' 'one two'`, '\r\nquoted arguments\r\n');
   await command('rm /spool/argv with spaces', prompt);
@@ -1802,6 +1802,42 @@ async function checkQuotedArguments(command) {
   await command('rm /spool/quoted output', prompt);
   await command('rm /root/argv.c', prompt);
   console.log('Passed: native quotes and escapes, empty arguments, and quoted redirection through a pipeline.');
+}
+
+async function checkRecursiveCopy(command) {
+  await command('mkdir -p "/spool/cp-tree/inner lab/empty" /spool/cp-parent', prompt);
+  await command('write "/spool/cp-tree/inner lab/source" subtree', prompt);
+  await command('write /spool/cp-tree/leaf top', prompt);
+  await command('exec 3>/spool/cp-descriptor', prompt);
+  await command('cp -Rf /spool/cp-tree /spool/cp-copy', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('cat "/spool/cp-copy/inner lab/source"', '\r\nsubtree\r\n');
+  const checksum = await command('cksum /spool/cp-copy/inner lab/source', prompt);
+  assert.match(checksum, /\r\n\d+ \d+ \/spool\/cp-copy\/inner lab\/source\r\n/);
+  const quoted = await command('cksum "/spool/cp-copy/inner lab/source"', prompt);
+  assert.equal(quoted.split('\r\n')[1], checksum.split('\r\n')[1]);
+  await command('test -d "/spool/cp-copy/inner lab/empty"', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('cp -R /spool/cp-tree /spool/cp-copy /spool/cp-parent', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('cat /spool/cp-parent/cp-tree/leaf', '\r\ntop\r\n');
+  await command('cp -R /spool/cp-tree "/spool/cp-tree/inner lab/cycle"', 'destination is within');
+  await command('echo $?', '\r\n1\r\n');
+  await command('test ! -e "/spool/cp-tree/inner lab/cycle"', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('cp /spool/not-present "/spool/cp-tree/inner lab/source" /spool/cp-parent', 'No such file');
+  await command('echo $?', '\r\n1\r\n');
+  await command('cat /spool/cp-parent/source', '\r\nsubtree\r\n');
+  await command('mv /spool/cp-tree/leaf "/spool/cp-tree/inner lab/source" /spool/cp-parent', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('test ! -e /spool/cp-tree/leaf', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('cat /spool/cp-parent/leaf', '\r\ntop\r\n');
+  await command('echo still-open >&3', prompt);
+  await command('exec 3>&-', prompt);
+  await command('cat /spool/cp-descriptor', '\r\nstill-open\r\n');
+  await command('rm -rf /spool/cp-tree /spool/cp-copy /spool/cp-parent /spool/cp-descriptor', prompt);
+  console.log('Passed: cp copies directory trees and mv moves several files. Both preserve quoted paths.');
 }
 
 async function checkBackgroundArguments(command) {
@@ -5159,7 +5195,7 @@ async function checkMakeIncludes(serial) {
     await expect(prompt);
     await command('mkdir -p /spool/project/cfg', prompt);
     await command('cp /spool/mk-project /spool/project/Makefile', prompt);
-    await command('cp /spool/mk-flags /spool/project/cfg/shared flags.mk', prompt);
+    await command('cp /spool/mk-flags "/spool/project/cfg/shared flags.mk"', prompt);
     await command('test -f "/spool/project/cfg/shared flags.mk"', prompt);
     await command('echo $?', '\r\n0\r\n');
     await command('cp /spool/mk-defaults /spool/project/defaults.mk', prompt);
@@ -9472,6 +9508,7 @@ try {
     await command('echo hello | grep -c hello', '\r\n1\r\n');
     if (shell) {
       await checkQuotedArguments(command);
+      await checkRecursiveCopy(command);
       await checkBackgroundArguments(command);
       await checkStderrRedirect(command);
       await checkNumberedOutput(command);
@@ -9681,7 +9718,7 @@ try {
       await command("write /root/browse-run.c int main(int argc,char **argv){if(argc!=1 || argv[0][18]!=' ') return 1;", prompt);
       await command('append /root/browse-run.c puts("browser program"); return 79;}', prompt);
       await command('cc -o /spool/runner/demo /root/browse-run.c', 'cc: wrote /spool/runner/demo');
-      await command('mv /spool/runner/demo /spool/runner/demo name', prompt);
+      await command(shell ? 'mv /spool/runner/demo "/spool/runner/demo name"' : 'mv /spool/runner/demo /spool/runner/demo name', prompt);
       await command('browse /spool/runner', 'X Run', false);
       guest.stdin.write('x');
       await expect('\x1b[Hbrowser program\r\n');

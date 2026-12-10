@@ -1,0 +1,24 @@
+CP(1)  286BSD General Commands
+
+NAME
+    cp - copy files and directories
+
+SYNOPSIS
+    cp [-fRr] source target
+    cp [-fRr] source ... directory
+
+DESCRIPTION
+    cp copies a file to the named target. When the target already is a
+    directory, each source keeps its name and is copied into that
+    directory. With multiple sources, the target directory must exist.
+
+    Use -R or -r to copy a directory and its subtree, including empty
+    directories. Use -f to overwrite existing files. Overwriting is
+    also the default. Quote names that contain spaces.
+
+    A recursive copy handles regular files and directories and reports
+    an error for special entries. It supports up to 16 directory levels.
+    A failure sets the exit status and allows later sources to proceed.
+
+SEE ALSO
+    ls(1), mv(1)

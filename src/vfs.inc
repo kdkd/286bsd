@@ -218,6 +218,8 @@ vfs_free_descriptor:
     cmp bx, 2*TTY_COUNT
     jae .allocate
     mov si, [bp+F_BX]
+    cmp si, VFS_FD_AUTO
+    je .allocate
     mov [vfs_open_number], si
     call vfs_find_handle
     jmp .checked

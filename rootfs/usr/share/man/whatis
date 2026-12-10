@@ -9,6 +9,7 @@ cc(1) - compile C programs for the 80286
 clearerr(3) - clear stream error and end-of-file indicators
 cmp(1) - compare two files byte by byte
 comm(1) - compare two sorted files line by line
+cp(1) - copy files and directories
 cron(1) - run scheduled native programs
 date(1) - display or set the hardware clock
 dd(1) - copy binary data in blocks
@@ -65,6 +66,7 @@ man(1) - display and search manual pages
 md5(1) - calculate an MD5 file checksum
 mktemp(1) - create a uniquely named temporary file or directory
 morse(6) - translate text and International Morse code
+mv(1) - rename or move files
 nc(1) - exchange bytes over TCP
 npxbench(1) - compare coprocessor and software square roots
 ntpdate(1) - set the hardware clock from an NTP server
