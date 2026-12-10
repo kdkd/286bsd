@@ -1030,6 +1030,8 @@ protected:
     mov si, boot_msg
     call boot_log
 %ifdef CF_COMMAND_OVERLAYS
+    mov si, vga_boot_msg
+    call boot_log
     call cpu_clock_log
 %endif
     mov si, no_serial_msg
@@ -1804,6 +1806,10 @@ boot_bios_date db "??/??/??",13,10
          db "cpu0: 80286 instruction set, protected mode",13,10
 %endif
          db "kernel: 16-bit interrupt gates, PIT scheduler, ring-3 processes",13,10
+%ifdef CF_COMMAND_OVERLAYS
+         db 0
+vga_boot_msg:
+%endif
          db "vt0: VGA text console"
 boot_vga_suffix db 13,10,0
 %ifdef CF_COMMAND_OVERLAYS
