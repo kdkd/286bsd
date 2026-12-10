@@ -224,7 +224,6 @@ md5_transform:
     adc dx, [bx+U(md5_block)+2]
     add ax, [si+2]
     adc dx, [si+4]
-    xor ch, ch
     mov cl, [si+1]
     test cl, 16
     jz .rotate
@@ -232,10 +231,24 @@ md5_transform:
     sub cl, 16
     jz .advance
 .rotate:
+    cmp cl, 1
+    je .single_bit
+    ; Rotate each half, then exchange the low CL bits that wrapped.
+    rol ax, cl
+    rol dx, cl
+    mov bx, ax
+    xor bx, dx
+    mov di, -1
+    shl di, cl
+    not di
+    and bx, di
+    xor ax, bx
+    xor dx, bx
+    jmp .advance
+.single_bit:
     shl ax, 1
     rcl dx, 1
     adc ax, 0
-    loop .rotate
 .advance:
     add ax, [MD5_B]
     adc dx, [MD5_B+2]
