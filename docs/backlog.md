@@ -69,13 +69,14 @@
 
 ## Performance, processes, and hardware demos
 
-1. Align the process rows in `top` with their headings. Add system-wide
+1. The split-shell CF build aligns the process rows with their headings.
+   Add system-wide
    user, system, and idle CPU percentages alongside the existing
    per-process samples. Break memory usage down into total memory,
    resident processes, kernel and reserved areas, and allocatable space.
-2. Add `vmstat -i` for ISA interrupt routing, cumulative interrupt
-   counts, and rates where the kernel can measure them. Identify polled
-   devices such as the current NE2000 driver separately.
+2. `vmstat -i` reports the PIT interrupt, vector, cumulative deliveries,
+   and nominal clock rate on split-shell CF builds. Add rows for any
+   additional interrupt-driven devices as their drivers become available.
 3. Let the server allocate and release Telnet sessions and process slots
    on demand where the 286 memory layout permits it. Reclaim resources
    after logout and keep a limit based on available RAM.

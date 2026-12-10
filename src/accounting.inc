@@ -654,7 +654,7 @@ top_mem db 13,10,"Mem: ",0
 top_res db "K resident, ",0
 top_arenas db "K process arenas, ",0
 top_header db "K BIOS",13,10,13,10
-           db "  PID USERNAME STATE    SIZE    RES    TIME  CPU COMMAND",13,10,0
+           db "  PID USERNAME STATE  SIZE    RES    TIME  CPU COMMAND",13,10,0
 top_state_names dw top_run,top_stop,top_zomb,top_swap,top_sleep,top_sleep_disk,top_park
 top_run db "RUN  ",0
 top_stop db "STOP ",0
@@ -676,18 +676,27 @@ top_unknown db "-",0
 
 proc_vmstat:
     call get_tty
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [bp+F_BX], 1
+    je .interrupts
+%endif
     mov si, vmstat_header
     call tty_puts
     mov ax, [boot_kib]
     call kdecimal
     mov si, who_space
     call tty_puts
-    mov ax, (USER_BYTES*TTY_COUNT+WORKER_BYTES*(PROC_COUNT-TTY_COUNT))/1024
+    mov ax, PROCESS_KIB
     call kdecimal
     mov si, who_space
     call tty_puts
+%ifdef CF_COMMAND_OVERLAYS
+    mov si, ticks
+    call kdecimal32
+%else
     mov ax, [ticks]
     call kdecimal
+%endif
     mov si, who_space
     call tty_puts
     mov ax, [switch_count]
@@ -700,6 +709,17 @@ proc_vmstat:
     call tty_puts
     xor ax, ax
     jmp sys_return
+%ifdef CF_COMMAND_OVERLAYS
+.interrupts:
+    mov si, vmstat_interrupt_header
+    call tty_puts
+    mov si, ticks
+    call kdecimal32
+    mov si, vmstat_clock_rate
+    call tty_puts
+    xor ax, ax
+    jmp sys_return
+%endif
 
 proc_clear:
     call get_tty
@@ -725,6 +745,11 @@ proc_clear:
     jmp sys_return
 
 vmstat_header db "bios(K)",9,"proc(K)",9,"ticks",9,"switch",9,"syscall",13,10,0
+%ifdef CF_COMMAND_OVERLAYS
+vmstat_interrupt_header db "interrupt",9,"vector",9,"total",9,"rate",13,10
+                        db "irq0: attimer0",9,"0x20",9,0
+vmstat_clock_rate db 9,"100",13,10,0
+%endif
 clear_escape db 27,"[H",27,"[J",0
 
 ; Entries are UID index, tty index, and login/logout seconds since boot.

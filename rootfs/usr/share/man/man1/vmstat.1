@@ -1,0 +1,20 @@
+VMSTAT(1)                    286BSD Commands                    VMSTAT(1)
+
+NAME
+     vmstat - display virtual memory and interrupt statistics
+
+SYNOPSIS
+     vmstat [-i]
+
+DESCRIPTION
+     vmstat shows conventional memory reported by the BIOS, memory
+     reserved for process arenas, timer ticks, context switches, and
+     system calls.
+
+     On split-shell CF builds, -i lists interrupt sources, vectors,
+     and cumulative deliveries since boot. The standard clock runs
+     on IRQ 0 at a nominal 100 ticks per second. Keyboard, serial, and
+     NE2000 input are polled and do not appear in this table.
+
+SEE ALSO
+     dmesg, meminfo, ps, swapctl, top

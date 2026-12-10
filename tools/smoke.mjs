@@ -2335,6 +2335,20 @@ async function runTests() {
     const [, resident, arenas] = snapshot.match(/Mem: (\d+)K resident, (\d+)K process arenas, \d+K BIOS/);
     assert.equal(Number(arenas) - Number(resident), 30);
     assert.match(snapshot, /\r\n\s+1 root\s+RUN\s+\d+K\s+\d+K\s+\d+:\d{2}\s+\d+% \/bin\/sh/);
+    const lines = snapshot.split('\r\n');
+    const heading = lines.find(line => line.includes('PID USERNAME STATE'));
+    const rootRow = lines.find(line => /^ +1 root /.test(line));
+    const columns = [...heading.matchAll(/\S+/g)];
+    const fields = [...rootRow.matchAll(/\S+/g)];
+    for (const [index, [name]] of columns.entries()) {
+      const column = columns[index];
+      const field = fields[index];
+      if (['PID', 'SIZE', 'RES', 'TIME', 'CPU'].includes(name)) {
+        assert.equal(field.index + field[0].length, column.index + name.length, name);
+      } else {
+        assert.equal(field.index, column.index, name);
+      }
+    }
     const piped = await command("top | grep 'processes:'", 'at286% ');
     assert.match(piped, /\r\n4 processes: 4 running/);
     assert.doesNotMatch(piped, /\x1b/);
@@ -2358,6 +2372,15 @@ async function runTests() {
     await command('top -b', 'TICKS');
   }
   await command('vmstat', 'bios(K)');
+  if (splitShell) {
+    const first = await command('vmstat -i', 'irq0: attimer0');
+    const [, ticks] = first.match(/irq0: attimer0\t0x20\t(\d+)\t100\r\n/);
+    await command('sleep 1', 'at286% ');
+    const second = await command('vmstat -i', 'irq0: attimer0');
+    const [, later] = second.match(/irq0: attimer0\t0x20\t(\d+)\t100\r\n/);
+    assert.ok(Number(later) > Number(ticks));
+    await command('vmstat -invalid', 'usage: vmstat [-i]');
+  }
   await command('file /bin/ls', '286BSD system utility');
   const finds = await command(splitShell ? "find /usr/bin -name 'c*'" : 'find /usr/bin -name c*',
     '\r\n/usr/bin/cksum\r\n', guest, 10000);

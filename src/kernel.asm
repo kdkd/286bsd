@@ -993,6 +993,11 @@ restore_worker_template:
 timer:
     save_context
     inc word [ticks]
+%ifdef CF_COMMAND_OVERLAYS
+    jnz .process
+    inc word [ticks_high]
+.process:
+%endif
     inc word [ss:PROCESS_TICKS_OFFSET+bx]
 %ifdef CF_COMMAND_OVERLAYS
     jnz .accounted
@@ -1779,6 +1784,9 @@ capture_lines resw TTY_COUNT
 linked_ready resb TTY_COUNT
 current resw 1
 ticks resw 1
+%ifdef CF_COMMAND_OVERLAYS
+ticks_high resw 1
+%endif
 syscall_count resw 1
 switch_count resw 1
 subseconds resw 1

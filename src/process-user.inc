@@ -61,6 +61,15 @@ w_no_header db "-h",0
 w_usage db "usage: w [-h]",13,10,0
 %endif
 cmd_vmstat:
+%ifdef CF_COMMAND_OVERLAYS
+    xor bx, bx
+    cmp word [si], '-i'
+    jne .empty
+    add si, 2
+    call skip_spaces
+    inc bx
+.empty:
+%endif
     cmp byte [si], 0
     jne .usage
     sys SYS_VMSTAT
@@ -70,7 +79,11 @@ cmd_vmstat:
     mov ax, 1
     ret
 
+%ifdef CF_COMMAND_OVERLAYS
+vmstat_usage db "usage: vmstat [-i]",13,10,0
+%else
 vmstat_usage db "usage: vmstat",13,10,0
+%endif
 
 %ifndef CF_COMMAND_OVERLAYS
 cmd_meminfo:
