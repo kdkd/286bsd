@@ -408,6 +408,9 @@ output and standard error to the file. Use `>>` to append both streams.
 Put `2>/dev/null` at the end of a command to discard native standard
 error, shell trace, and compiler syntax and preprocessor errors. Standard output
 still follows its own destination.
+Use a trailing `>&2` or `1>&2` to send a command's standard output to
+standard error. This works for builtins and native programs, including
+commands inside a group with `2>/dev/null`.
 Disk-loaded pipelines accept up to eight commands.
 The pipe character can touch adjacent command words, as in `echo ready|wc -w`.
 File redirects accept a pathname directly after the operator. A standalone

@@ -36,7 +36,7 @@ parse_operators:
     cmp al, '<'
     je .operator
     cmp al, '>'
-    je .operator
+    je .output_operator
 .word_boundary:
 %endif
     test cl, cl
@@ -44,6 +44,13 @@ parse_operators:
 %ifdef CF_COMMAND_OVERLAYS
     cmp word [si], '2>'
     je .stderr_operator
+    cmp word [si], '1>'
+    jne .ordinary_redirect
+    cmp byte [si+2], '&'
+    jne .ordinary_redirect
+    lea di, [si+3]
+    jmp .duplicate_operator
+.ordinary_redirect:
 %endif
     cmp al, '|'
     je .operator
@@ -51,12 +58,37 @@ parse_operators:
     je .operator
     cmp al, '>'
     jne .ordinary
+%ifdef CF_COMMAND_OVERLAYS
+.output_operator:
+    cmp byte [si+1], '&'
+    jne .operator
+    lea di, [si+2]
+.duplicate_operator:
+    test ch, ch
+    jz .ordinary
+    push si
+    mov si, di
+    call skip_spaces
+    cmp byte [si], '2'
+    jne .other_descriptor
+    inc si
+    call skip_spaces
+    cmp byte [si], 0
+    jne .other_descriptor
+    pop si
+    mov al, 1
+    jmp .accepted
+.other_descriptor:
+    pop si
+    jmp .ordinary
+%endif
 .operator:
     call parse_operand
     jc .error
     test dx, dx
     jz .ordinary
 %ifdef CF_COMMAND_OVERLAYS
+.accepted:
     cmp si, bx
     jne .trim_word
     cmp al, '|'
@@ -76,6 +108,8 @@ parse_operators:
     mov byte [di], 0
 .dispatch:
 %ifdef CF_COMMAND_OVERLAYS
+    cmp al, 1
+    je .stdout_suffix
     cmp byte [U(group_capture_active)], 0
     jne .error
     cmp al, '2'
@@ -181,6 +215,9 @@ parse_operators:
     call same
     jne .error
     or byte [U(redirect_append)], REDIRECT_QUIET
+    jmp .finish
+.stdout_suffix:
+    or byte [U(redirect_append)], REDIRECT_STDOUT_ERR
     jmp .finish
 %else
 .path:

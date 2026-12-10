@@ -13,7 +13,9 @@ command's status.
 A standalone group can discard its diagnostic output with 2>/dev/null
 after the closing delimiter.
 A brace or parenthesized group can also supply the first stage of a
-pipeline. Use simple commands without redirections in that first stage.
+pipeline. Use simple commands in that first stage. A trailing >&2 or
+1>&2 sends a command's standard output to standard error and outside
+the pipe. If the group discards standard error, both streams are quiet.
 In for lists, IFS controls how unquoted variable values split into words.
 Quoted values and literal words keep their spelling.
 Scripts can nest up to eight if, case, for, while, or until blocks.

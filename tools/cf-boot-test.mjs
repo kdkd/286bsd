@@ -1910,6 +1910,25 @@ async function checkStderrRedirect(command) {
   const quiet = './a.out 2>/dev/null';
   assert.equal(await command(quiet, prompt), quiet + '\r\nout\r\n' + prompt);
   await command('echo $?', '\r\n37\r\n');
+  for (const line of ['./a.out 1>&2', './a.out >& 2']) {
+    assert.equal(await command(line, prompt), line + '\r\nout\r\ntty\r\n' + prompt);
+    await command('echo $?', '\r\n37\r\n');
+  }
+  const quietAlias = '(echo hidden >&2; ./a.out 1>&2) 2>/dev/null';
+  assert.equal(await command(quietAlias, prompt), quietAlias + '\r\n' + prompt);
+  await command('echo $?', '\r\n37\r\n');
+  const quietType = '(test ! -t 1 1>&2 && echo quiet-is-file) 2>/dev/null';
+  await command(quietType, '\r\nquiet-is-file\r\n');
+  const pipeAlias = '(echo diagnostic 1>&2; ./a.out >&2; echo input) | wc -l';
+  const pipeResult = await command(pipeAlias, prompt);
+  assert.match(pipeResult, /\r\ndiagnostic\r\nout\r\ntty\r\n *1\r\n/);
+  const inheritedAlias = "(sh -c 'echo foo | wc -l' >&2) 2>/dev/null";
+  assert.equal(await command(inheritedAlias, prompt), inheritedAlias + '\r\n' + prompt);
+  const scriptPipe = await command("sh -c 'echo foo | wc -l' >&2", prompt);
+  assert.match(scriptPipe, /\r\n *1\r\n/);
+  await command('write /spool/io literal 1>&2', prompt);
+  await command('cat /spool/io', '\r\nliteral 1>&2\r\n');
+  await command('rm /spool/io', prompt);
   for (const line of [
     '(./a.out) 2>/dev/null', '{ ./a.out; } 2> /dev/null',
     '(./a.out) 2>"/dev/null"', "{ ./a.out; } 2>'/dev/null'",
@@ -1964,6 +1983,7 @@ async function checkStderrRedirect(command) {
   }
   await command('rm /root/bad.c', prompt);
   console.log('Passed: stderr redirection combines streams or discards fd 2 independently, preserves status, and restores the terminal.');
+  console.log('Passed: stdout can follow stderr for builtins and native programs, including quiet groups and the first stage of a grouped pipe.');
   console.log('Passed: native fputs streams more than 255 bytes through stderr and reports a closed descriptor.');
 }
 

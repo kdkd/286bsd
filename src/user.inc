@@ -71,7 +71,7 @@ user_profile_restart:
 user_restart:
 %ifdef CF_COMMAND_OVERLAYS
     call shell_var_init
-    mov byte [U(stderr_to_null)], 0
+    mov word [U(stderr_to_null)], 0
     mov byte [U(previous_cwd)], 0
 %endif
     call init_home
@@ -459,6 +459,10 @@ print:
 write_bytes:
     test bx, bx
     jz .done
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(stdout_to_stderr)], 0
+    jne .stderr
+%endif
 .send:
     sys SYS_WRITE
     add dx, ax
@@ -468,6 +472,14 @@ write_bytes:
     jmp .send
 .done:
     ret
+%ifdef CF_COMMAND_OVERLAYS
+.stderr:
+    push cx
+    mov cx, bx
+    call write_stderr_span
+    pop cx
+    ret
+%endif
 
 print_number:
     xor cx, cx
@@ -1057,6 +1069,8 @@ start_program:
     je .stderr_ready
     or byte [bx+EXEC_LAUNCH_FLAGS], EXEC_LAUNCH_QUIET
 .stderr_ready:
+    mov al, [U(stdout_to_stderr)]  ; Stored in the worker launch flag position.
+    or [bx+EXEC_LAUNCH_FLAGS], al
     mov word [bx+EXEC_LAUNCH_INPUT], 0
     cmp word [U(input_disk_path)], 0
     je .input_ready

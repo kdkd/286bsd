@@ -304,6 +304,7 @@
 %define VFS_POS 6
 %define VFS_MODE 1
 %define VFS_MODE_PIPE 0x80
+%define VFS_MODE_STDERR 0x40
 %define O_ACCMODE 3
 %define O_WRONLY 1
 %define O_RDWR 2
@@ -325,6 +326,7 @@
 %define REDIRECT_APPEND 1
 %define REDIRECT_STDERR 2
 %define REDIRECT_QUIET 4
+%define REDIRECT_STDOUT_ERR 8
 %define GROUP_QUIET 4
 %define WORKER_PIPE_BYTES 1024
 %ifdef CF_COMMAND_OVERLAYS
@@ -385,6 +387,7 @@
     %define EXEC_LAUNCH_BACKGROUND 1
     %define EXEC_LAUNCH_QUIET 2
     %define EXEC_LAUNCH_PATH 4
+    %define EXEC_LAUNCH_STDOUT_ERR REDIRECT_STDOUT_ERR
     %define EXEC_LAUNCH_INPUT 6
     %define EXEC_LAUNCH_HEADER 8
     %define EXEC_INPUT_PIPE 0xffff

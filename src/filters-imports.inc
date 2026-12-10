@@ -15,6 +15,7 @@ shell_import "filters_PIPE_EXPAND_OUTPUT", PIPE_EXPAND_OUTPUT
 shell_import "filters_REDIRECT_APPEND", REDIRECT_APPEND
 shell_import "filters_REDIRECT_QUIET", REDIRECT_QUIET
 shell_import "filters_REDIRECT_STDERR", REDIRECT_STDERR
+shell_import "filters_REDIRECT_STDOUT_ERR", REDIRECT_STDOUT_ERR
 shell_import "filters_command_list_raw", command_list_raw
 shell_import "filters_null_path", null_path
 shell_import "filters_group_capture_active", group_capture_active

@@ -1435,13 +1435,10 @@ syscall:
     cmp word [bp+F_BX], 2
     jne .copy_output
 %ifdef CF_COMMAND_OVERLAYS
-    mov di, dx
-    shl di, 1
-    cmp byte [capture_stderr+di], 0
-    mov di, 0
-    jne .copy_output
-%endif
+    call tty_stderr_writer
+%else
     mov bx, tty_direct_putchar
+%endif
 .copy_output:
     jcxz .written
     es lodsb

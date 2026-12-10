@@ -319,6 +319,23 @@ run_pipeline:
 .last:
 %ifdef CF_COMMAND_OVERLAYS
     mov al, [U(redirect_append)]
+    and al, REDIRECT_STDOUT_ERR
+    jnz .stdout_duplicate
+    cmp byte [U(stdout_to_stderr)], 0
+    je .stderr_scope
+    cmp word [U(redirect_path)], 0
+    jne .stdout_duplicate
+    cmp byte [U(substitution_active)], 0
+    je .stderr_scope
+.stdout_duplicate:
+    xchg al, [U(stdout_to_stderr)]
+    push ax
+    call .stderr_scope
+    pop bx
+    mov [U(stdout_to_stderr)], bl
+    ret
+.stderr_scope:
+    mov al, [U(redirect_append)]
     test al, REDIRECT_STDERR | REDIRECT_QUIET
     jz .last_command
     and al, REDIRECT_QUIET
@@ -543,37 +560,6 @@ shell_signed_integer:
     stc
     ret
 
-; The shell handles its own standard streams before opening worker fds.
-test_terminal_descriptor:
-    test ax, ax
-    jz .input
-    cmp ax, 1
-    je .output
-    cmp ax, 2
-    jne test_no
-    cmp byte [U(stderr_to_null)], 0
-    jne test_no
-    mov ax, [U(pipe_index)]
-    cmp ax, [U(pipe_count)]
-    jb test_yes                 ; Only the final redirect can capture stderr.
-    test byte [U(redirect_append)], REDIRECT_STDERR
-    jz test_yes
-.output:
-    cmp word [U(redirect_path)], 0
-    jne test_no
-    cmp byte [U(substitution_active)], 0
-    jne test_no
-    mov ax, [U(pipe_index)]
-    cmp ax, [U(pipe_count)]
-    jb test_no
-    jmp test_yes
-.input:
-    cmp byte [U(pipe_input_active)], 0
-    jne test_no
-    cmp word [U(input_disk_path)], 0
-    jne test_no
-    jmp test_yes
-
 disk_input_error:
     say disk_input_message
     mov ax, 1
@@ -596,6 +582,9 @@ capture_pipeline:
     mov cx, ax
     pop si
 %ifdef CF_COMMAND_OVERLAYS
+    xor al, al
+    xchg al, [U(stdout_to_stderr)]
+    push ax
     mov bx, CAPTURE_SPILL_FLAG
     or bx, dx
     sys SYS_CAPTURE
@@ -615,6 +604,8 @@ capture_pipeline:
     mov dx, ax
     mov bx, CAPTURE_PIPE_NEXT
     sys SYS_CAPTURE
+    pop bx
+    mov [U(stdout_to_stderr)], bl
     ret
 %else
     jmp capture_start
@@ -952,6 +943,7 @@ pipeline_full db "sh: pipe or output file full",13,10,0
 %ifdef CF_COMMAND_OVERLAYS
 redirect_stderr db "2>&1",0
 stderr_to_null db 0
+stdout_to_stderr db 0
 %endif
 pipe_name db "-",0
 head_short db "head",0

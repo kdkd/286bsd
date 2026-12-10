@@ -1,5 +1,6 @@
 ; Resident shell symbols used by the pager overlay.
 shell_import "pager_CC_SOURCE_MAX", CC_SOURCE_MAX
+shell_import "pager_REDIRECT_STDERR", REDIRECT_STDERR
 shell_import "pager_account_table", account_table
 shell_import "pager_account_table_end", account_table_end
 shell_import "pager_after_cr", after_cr
@@ -25,6 +26,7 @@ shell_import "pager_history_entry", history_entry
 shell_import "pager_history_total", history_total
 shell_import "pager_history_used", history_used
 shell_import "pager_identity", identity
+shell_import "pager_input_disk_path", input_disk_path
 shell_import "pager_job_pid", job_pid
 shell_import "pager_line_limit", line_limit
 shell_import "pager_listing_consumer", listing_consumer
@@ -52,6 +54,7 @@ shell_import "pager_path_buf", path_buf
 shell_import "pager_pipe_count", pipe_count
 shell_import "pager_pipe_disk_name", pipe_disk_name
 shell_import "pager_pipe_index", pipe_index
+shell_import "pager_pipe_input_active", pipe_input_active
 shell_import "pager_pipe_stage", pipe_stage
 shell_import "pager_pipeline_syntax", pipeline_syntax
 shell_import "pager_print", print
@@ -61,6 +64,7 @@ shell_import "pager_print_dword_width", print_dword_width
 shell_import "pager_print_number", print_number
 shell_import "pager_print_space", print_space
 shell_import "pager_readkey", readkey
+shell_import "pager_redirect_append", redirect_append
 shell_import "pager_redirect_path", redirect_path
 shell_import "pager_resolve_path", resolve_path
 shell_import "pager_same", same
@@ -75,11 +79,13 @@ shell_import "pager_sort_table", sort_table
 shell_import "pager_spool_root_path", spool_root_path
 shell_import "pager_split_argument", split_argument
 shell_import "pager_spool_stat", spool_stat
+shell_import "pager_stderr_to_null", stderr_to_null
+shell_import "pager_stdout_to_stderr", stdout_to_stderr
 shell_import "pager_stream_cat", stream_cat
 shell_import "pager_stream_more", stream_more
 shell_import "pager_stream_open", stream_open
 shell_import "pager_stream_read", stream_read
-shell_import "pager_test_terminal_descriptor", test_terminal_descriptor
+shell_import "pager_substitution_active", substitution_active
 shell_import "pager_tmp_dir", tmp_dir
 shell_import "pager_tmp_files", tmp_files
 shell_import "pager_worker_error", worker_error

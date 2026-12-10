@@ -301,28 +301,51 @@ vfs_bind_input:
     stc
     jmp .restore
 
-; Give the worker a write-only null descriptor as fd 2 when requested.
+; Set the worker's stderr destination and attach stdout to it on request.
 vfs_bind_stderr:
     mov di, [current]
     mov es, [user_alias+di]
     mov si, [bp+F_BX]
-    test byte [es:si+EXEC_LAUNCH_FLAGS], EXEC_LAUNCH_QUIET
+    mov cl, [es:si+EXEC_LAUNCH_FLAGS]
+    mov si, 1
+    mov ax, VFS_TTY | ((O_WRONLY | VFS_MODE_STDERR) << 8)
+    test cl, EXEC_LAUNCH_QUIET
+    jz .terminal
+    inc si
+    mov ax, VFS_NULL | (O_WRONLY << 8)
+    jmp .allocate
+.terminal:
+    test cl, EXEC_LAUNCH_STDOUT_ERR
     jz .unchanged
-    mov si, 2
+.allocate:
+    push cx
     call vfs_stdio_handle
     mov [vfs_open_handle], di
     call vfs_free_description
-    jc .done
+    jc .free_failed
     mov [vfs_open_slot], di
-    mov ax, VFS_NULL
+    push ax
+    xor ah, ah
     xor dx, dx
     xor cx, cx
     call vfs_save_descriptor
-    mov byte [ss:di+VFS_MODE], O_WRONLY
+    pop ax
+    mov [ss:di+VFS_MODE], ah
     call vfs_attach_description
+    pop cx
+    and cl, EXEC_LAUNCH_QUIET | EXEC_LAUNCH_STDOUT_ERR
+    cmp cl, EXEC_LAUNCH_QUIET | EXEC_LAUNCH_STDOUT_ERR
+    jne .unchanged
+    push di
+    mov si, 1
+    call vfs_stdio_handle
+    pop si
+    call vfs_duplicate_handle
 .unchanged:
     clc
-.done:
+    ret
+.free_failed:
+    pop cx
     ret
 
 vfs_stdin_handle:
@@ -1096,9 +1119,23 @@ vfs_tty_write:
     mov cx, 255
 .copy:
     mov si, [bp+F_DX]
-    xor di, di
     mov bx, tty_direct_putchar
+    test byte [ss:di+VFS_MODE], VFS_MODE_STDERR
+    jz .output
+    call tty_stderr_writer
+.output:
+    xor di, di
     jmp syscall.copy_output
+
+tty_stderr_writer:
+    mov bx, dx
+    shl bx, 1
+    cmp byte [capture_stderr+bx], 0
+    mov bx, tty_putchar
+    jne .done
+    mov bx, tty_direct_putchar
+.done:
+    ret
 %endif
 
 proc_isatty:
