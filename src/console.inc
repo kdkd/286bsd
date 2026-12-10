@@ -298,6 +298,24 @@ vga_cursor:
     out dx, al
     ret
 
+%ifdef CF_COMMAND_OVERLAYS
+; An 8250 has one receive byte and can overrun between clock ticks. Leave
+; the byte in the UART for console_getchar and wake the shell immediately.
+console_idle_wait:
+    cmp byte [serial_divisor], 0
+    je schedule.halt
+    uart_dx 5
+    sti
+.poll:
+    in al, dx
+    test al, 1
+    jz .poll
+    cli
+    mov word [active], PROC_RUN
+    xor bx, bx
+    jmp resume
+%endif
+
 console_getchar:
     push dx
     push bx

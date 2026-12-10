@@ -345,14 +345,13 @@ On the disk-loaded shell, `ps -p PID` selects one process, and
 `ps aux` adds the account name and accumulated CPU time. Both `ps`
 and `jobs` show the executable name of native programs, including
 swapped-out workers.
-`top` refreshes on VGA and Telnet until you press `q`. Use `top -b` for
-a single snapshot. Pipes and output redirection also take one snapshot
-by default. On the disk-loaded shell, `-d COUNT` sets the number of
-snapshots and `-s SECONDS` sets the refresh interval. It shows process states, user
-arena size and residency, accumulated CPU time, and executable names.
-The memory line gives the resident user arenas, the total arena pool,
-and the memory reported by the BIOS. CPU percentages come from the
-last completed 100-tick sample. [FreeBSD 4.6 top(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+4.6-RELEASE&query=top&sektion=1)
+Press `q` to exit `top`. Use `top -b` for one snapshot. Pipes and redirects
+also take one snapshot by default. On CF builds, `-d COUNT` sets the snapshot
+count and `-s SECONDS` sets the interval. The process list shows arena size,
+residency, CPU time, and command names. The memory summary shows resident
+processes, free worker banks, kernel memory, reservations, and unmanaged
+memory. CPU percentages use the last 100 clock interrupts.
+[FreeBSD 4.6 top(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+4.6-RELEASE&query=top&sektion=1)
 On disk-loaded images, `uptime`, `w`, and `top` show 1-, 5-, and
 15-minute load averages. The kernel samples runnable workers every
 five seconds. Console and Telnet shells poll for input outside this

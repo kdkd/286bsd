@@ -1985,8 +1985,25 @@ worker_suspend:
     mov word [active+bx], PROC_SLEEP_WAIT
     jmp schedule
 
+%ifdef CF_COMMAND_OVERLAYS
+; A polling shell has no input or status change to handle until the next tick.
+proc_tty_pause:
+    cmp bx, 2*TTY_COUNT
+    jae syscall.invalid
+    mov ax, [ticks]
+    inc ax
+    mov [ss:WORKER_DEADLINE_OFFSET+bx], ax
+    mov word [bp+F_AX], 0
+    mov word [active+bx], PROC_SLEEP_WAIT
+    jmp schedule
+%endif
+
 wake_sleepers:
+%ifdef CF_COMMAND_OVERLAYS
+    xor bx, bx
+%else
     mov bx, 2*TTY_COUNT
+%endif
 .next:
     cmp word [active+bx], PROC_SLEEP_WAIT
     je .deadline

@@ -103,7 +103,7 @@ cmd_top:
     sub ax, di
     cmp ax, [U(top_delay)]
     jae .refresh
-    sys SYS_YIELD
+    sys SYS_TTY_PAUSE
     jmp .poll
 .toggle_idle:
     xor word [U(top_flags)], TOP_HIDE_IDLE

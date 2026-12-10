@@ -69,11 +69,10 @@
 
 ## Performance, processes, and hardware demos
 
-1. The split-shell CF build aligns the process rows with their headings.
-   Add system-wide
-   user, system, and idle CPU percentages alongside the existing
-   per-process samples. Break memory usage down into total memory,
-   resident processes, kernel and reserved areas, and allocatable space.
+1. The split-shell CF build aligns the process rows with their headings
+   and reports user, system, and idle CPU percentages. The memory
+   summary shows resident processes, free worker banks, kernel memory,
+   reservations, and unmanaged memory.
 2. `vmstat -i` reports the PIT interrupt, vector, cumulative deliveries,
    and nominal clock rate on split-shell CF builds. Add rows for any
    additional interrupt-driven devices as their drivers become available.

@@ -13,6 +13,14 @@ sample_cpu:
     cmp di, 2*PROC_COUNT
     jb .next
 %ifdef CF_COMMAND_OVERLAYS
+    ; The user and system bytes form one word in both counter sets.
+    mov ax, [cpu_user_ticks]
+    mov [cpu_user_percent], ax
+    mov al, [cpu_idle_ticks]
+    mov [cpu_idle_percent], al
+    xor ax, ax
+    mov [cpu_user_ticks], ax
+    mov [cpu_idle_ticks], al
     inc byte [load_sample_seconds]
     cmp byte [load_sample_seconds], 5
     jb .done
@@ -27,8 +35,8 @@ sample_cpu:
 %define LOAD_SHIFT 11
 %assign LOAD_SCALE (1 << LOAD_SHIFT)
 
-; The polling shells stay runnable even while waiting for a key. Count
-; runnable workers, whose process states distinguish sleep and stop.
+; Count runnable workers. The tick wakes polling shells even if their
+; terminals have no new input.
 sample_load:
     xor cx, cx
     mov di, 2*TTY_COUNT
@@ -362,20 +370,8 @@ proc_top:
     add di, 2
     cmp di, 2*PROC_VT_PARKED
     jb .summary
-    mov si, top_mem
-    call tty_puts
-    mov ax, bx
-    shr ax, 2
-    call kdecimal
-    mov si, top_res
-    call tty_puts
-    mov ax, PROCESS_KIB
-    call kdecimal
-    mov si, top_arenas
-    call tty_puts
-    mov ax, [boot_kib]
-    add ax, [boot_extended]
-    call kdecimal
+    call top_cpu_summary
+    call top_memory_summary
 %else
     mov si, top_processes
     call tty_puts
@@ -481,6 +477,130 @@ proc_user_name:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
+top_cpu_summary:
+    pusha
+    mov si, top_cpu
+    call tty_puts
+    mov ax, [uptime_seconds]
+    or ax, [uptime_high]
+    jz .sampling
+    xor ah, ah
+    mov al, [cpu_user_percent]
+    call kdecimal
+    mov si, top_cpu_user
+    call tty_puts
+    mov al, [cpu_system_percent]
+    call kdecimal
+    mov si, top_cpu_system
+    call tty_puts
+    mov al, [cpu_idle_percent]
+    call kdecimal
+    mov si, top_cpu_idle
+    jmp .print
+.sampling:
+    mov si, top_cpu_sampling
+.print:
+    call tty_puts
+    popa
+    ret
+
+; BX is the resident user memory in 256-byte units. Only unclaimed
+; worker banks are immediately available to start or page in a job.
+top_memory_summary:
+    pusha
+    shr bx, 2
+    xor di, di
+    mov si, swap_owner
+    mov cx, WORKER_BANKS
+.bank:
+    lodsb
+    cmp al, 0xff
+    jne .next_bank
+    inc di
+.next_bank:
+    loop .bank
+    imul di, di, byte WORKER_BYTES/256
+    shr di, 2
+
+    mov cx, TOP_CORE_KIB
+    cmp word [boot_high], 0
+    je .snapshot
+    cmp word [boot_extended], 640
+    jb .snapshot
+    add cx, 136                 ; BUILD_LABELS, BUILD_DST, and BUILD_SRC
+%ifdef CF_AS_STORAGE
+    cmp word [boot_extended], SPOOL_WORK_RAM_REQUIRED
+    jb .dos_stage
+    add cx, SPOOL_WORK_RAM_KIB
+%endif
+    jmp .dos_stage
+.snapshot:
+    cmp byte [disk_stage_ready], 0
+    je .dos_stage
+    add cx, disk_stage_kib
+.dos_stage:
+    cmp word [dos_stage_length], 0
+    je .tree
+    add cx, 64
+.tree:
+    cmp word [dos_tree_length], 0
+    je .tree_end
+    add cx, 64
+.tree_end:
+    cmp word [dos_tree2_length], 0
+    je .arenas
+    add cx, 64
+
+.arenas:
+    mov bp, (PROCESS_PARAS+63)/64
+    cmp word [boot_high], 0
+    je .reserved
+    cmp word [boot_extended], WORKER_HEAP_KIB
+    jb .reserved
+    add bp, WORKER_HEAP_BYTES/1024*(PROC_COUNT-TTY_COUNT)
+.reserved:
+    sub bp, bx
+    sub bp, di
+
+    mov si, top_mem
+    call tty_puts
+    mov ax, [boot_kib]
+    add ax, [boot_extended]
+    call kdecimal
+    mov si, bx
+    add si, di
+    add si, cx
+    add si, bp
+    sub ax, si
+    jae .print
+    xor ax, ax
+.print:
+    push ax
+    mov si, top_mem_total
+    call tty_puts
+    mov ax, bx
+    call kdecimal
+    mov si, top_res
+    call tty_puts
+    mov ax, di
+    call kdecimal
+    mov si, top_mem_free
+    call tty_puts
+    mov ax, cx
+    call kdecimal
+    mov si, top_mem_kernel
+    call tty_puts
+    mov ax, bp
+    call kdecimal
+    mov si, top_mem_reserved
+    call tty_puts
+    pop ax
+    call kdecimal
+    mov si, top_mem_unmanaged
+    call tty_puts
+    popa
+    ret
+
 proc_user_column:
     call proc_user_name
     mov cx, si
@@ -650,11 +770,19 @@ top_swapped db " swapped",0
 top_sleeping db " sleeping",0
 top_sleep_swap db " sleeping on swap",0
 top_parked db " parked",0
-top_mem db 13,10,"Mem: ",0
+top_cpu db 13,10,"CPU: ",0
+top_cpu_user db "% user, ",0
+top_cpu_system db "% system, ",0
+top_cpu_idle db "% idle",13,10,0
+top_cpu_sampling db "sampling",13,10,0
+top_mem db "Mem: ",0
+top_mem_total db "K total, ",0
 top_res db "K resident, ",0
-top_arenas db "K process arenas, ",0
-top_header db "K BIOS",13,10,13,10
-           db "  PID USERNAME STATE  SIZE    RES    TIME  CPU COMMAND",13,10,0
+top_mem_free db "K free in worker banks",13,10,"     ",0
+top_mem_kernel db "K kernel, ",0
+top_mem_reserved db "K reserved, ",0
+top_mem_unmanaged db "K unmanaged",13,10,13,10,0
+top_header db "  PID USERNAME STATE  SIZE    RES    TIME  CPU COMMAND",13,10,0
 top_state_names dw top_run,top_stop,top_zomb,top_swap,top_sleep,top_sleep_disk,top_park
 top_run db "RUN  ",0
 top_stop db "STOP ",0

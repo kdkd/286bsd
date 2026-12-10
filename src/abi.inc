@@ -505,6 +505,7 @@
 %define SYS_SCRIPT_FRAME 116
 %define SYS_MONOTONIC 117
 %define SYS_SBRK 118
+%define SYS_TTY_PAUSE 119
 %define SCRIPT_FRAME_SAVE 0
 %define SCRIPT_FRAME_RESTORE 1
 %define DATE_TEXT_BYTES 20
@@ -561,7 +562,7 @@
 %%done:
 %endmacro
 %ifdef CF_COMMAND_OVERLAYS
-    %assign SYS_LAST_CALL SYS_SBRK
+    %assign SYS_LAST_CALL SYS_TTY_PAUSE
 %elifdef CF_EXTENDED_IO
     %assign SYS_LAST_CALL SYS_RMDIR
 %elifdef CF_ROOT

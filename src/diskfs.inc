@@ -11,6 +11,7 @@
 %assign SAVE_HOME_OFFSET (SAVE_SECTORS*512)
 %define SAVE_HOME_TAG 0x4d48
 %define SAVE_INTERVAL 30
+disk_stage_kib equ (SAVE_SECTORS+SAVE_HOME_SECTORS+1)/2
 %if SAVE_LBA_A+SAVE_SECTORS >= SAVE_LBA_B
     %error Shared filesystem snapshot does not fit its slot
 %endif

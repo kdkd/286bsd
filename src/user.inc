@@ -684,7 +684,11 @@ foreground:
     mov dx, ax
     sys SYS_TTY_FEED
 .yield:
+%ifdef CF_COMMAND_OVERLAYS
+    sys SYS_TTY_PAUSE
+%else
     sys SYS_YIELD
+%endif
     jmp foreground
 .interrupt:
 %ifdef CF_COMMAND_OVERLAYS

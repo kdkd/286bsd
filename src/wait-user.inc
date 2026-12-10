@@ -75,7 +75,7 @@ overlay_wait:
     sys SYS_TTY_BREAK
     cmp al, 3
     je .interrupt
-    sys SYS_YIELD
+    sys SYS_TTY_PAUSE
     clc
     ret
 .interrupt:

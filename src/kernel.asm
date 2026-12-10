@@ -274,7 +274,7 @@ start:
     mov dx, cs
     sub ax, dx
     mov cx, bx
-    add cx, (TEMPLATE_BYTES+15)/16+(STORE_BYTES+15)/16+(STACK_REGION+15)/16
+    add cx, CORE_AUX_PARAS
 %ifdef CF_COMMAND_OVERLAYS
     xor di, di
 %endif
@@ -887,6 +887,10 @@ protected:
     xor dx, dx
     call init_process
     call clock_module
+%ifdef CF_COMMAND_OVERLAYS
+    mov al, 0x0a               ; PIC command-port reads return pending IRQs.
+    out 0x20, al
+%endif
     xor bx, bx
     jmp resume
 
@@ -991,17 +995,34 @@ restore_worker_template:
 %endmacro
 
 timer:
-    save_context
-    inc word [ticks]
 %ifdef CF_COMMAND_OVERLAYS
-    jnz .process
-    inc word [ticks_high]
-.process:
+    cmp sp, STACK_TOP-6         ; The idle loop was interrupted in ring 0.
+    je .idle
+%endif
+    save_context
+%ifdef CF_COMMAND_OVERLAYS
+    test byte [cpu_irq_pending], 1
+    jnz .system
+    inc byte [cpu_user_ticks]
 %endif
     inc word [ss:PROCESS_TICKS_OFFSET+bx]
 %ifdef CF_COMMAND_OVERLAYS
-    jnz .accounted
+    jnz .tick
     inc word [ss:PROCESS_TICKS_HIGH+bx]
+    jmp .tick
+.idle:
+    test byte [cpu_irq_pending], 1
+    jnz .system
+    inc byte [cpu_idle_ticks]
+    jmp .tick
+.system:
+    inc byte [cpu_system_ticks]
+.tick:
+%endif
+    inc word [ticks]
+%ifdef CF_COMMAND_OVERLAYS
+    jnz .accounted
+    inc word [ticks_high]
 .accounted:
 %endif
     call wake_sleepers
@@ -1288,13 +1309,32 @@ sys_return:
     jmp resume
 
 schedule:
+%ifdef CF_COMMAND_OVERLAYS
+    mov cx, PROC_COUNT
+.next:
+%endif
     add bx, 2
     cmp bx, 2*PROC_COUNT
     jb .check
     xor bx, bx
 .check:
     cmp word [active+bx], PROC_RUN
+%ifdef CF_COMMAND_OVERLAYS
+    je resume
+    loop .next
+    ; Preserve each process's saved frame while waiting on the scheduler stack.
+    mov sp, STACK_TOP
+    in al, 0x20
+    mov [cpu_irq_pending], al
+    cmp word [active], PROC_SLEEP_WAIT
+    je console_idle_wait
+.halt:
+    sti
+    hlt
+    jmp schedule
+%else
     jne schedule
+%endif
 resume:
     cmp bx, [current]
     je .same
@@ -1307,6 +1347,11 @@ resume:
     shl ax, 2
     add ax, FIRST_LDT
     lldt ax
+%ifdef CF_COMMAND_OVERLAYS
+    ; An IRQ queued with interrupts disabled arrived during kernel work.
+    in al, 0x20
+    mov [cpu_irq_pending], al
+%endif
     mov sp, [ss:SAVED_SP_OFFSET+bx]
     popa
     pop es
@@ -1479,6 +1524,7 @@ sysvec:
     dw proc_script_frame
     dw syscall.monotonic
     dw proc_sbrk
+    dw proc_tty_pause
 %endif
 %if ($-sysvec)/2 != SYS_LAST_CALL+1
     %error Syscall table and dispatch limit do not agree
@@ -1795,6 +1841,13 @@ uptime_seconds resw 1
 uptime_high resw 1
 load_sample_seconds resb 1
 load_averages resw 3
+cpu_irq_pending resb 1
+cpu_user_ticks resb 1
+cpu_system_ticks resb 1
+cpu_idle_ticks resb 1
+cpu_user_percent resb 1
+cpu_system_percent resb 1
+cpu_idle_percent resb 1
 %endif
 vga_state:
 vga_pos resw 1
@@ -1895,6 +1948,10 @@ net_store_ready resb 1
 memory_end:
 MEMORY_END equ memory_end-entry+0x100
 CORE_PARAS equ ((MEMORY_END-1)/16)+1
+CORE_AUX_PARAS equ (TEMPLATE_BYTES+15)/16+(STORE_BYTES+15)/16+(STACK_REGION+15)/16
+%ifdef CF_COMMAND_OVERLAYS
+TOP_CORE_KIB equ (CORE_PARAS+CORE_AUX_PARAS+(NETBUF_BYTES+15)/16+63)/64
+%endif
 ; The stack is outside this segment. Code and BSS can fill the segment
 ; through byte 0xffff; the process base adds the rounded size in 24 bits.
 %if MEMORY_END-1 > 0xffff

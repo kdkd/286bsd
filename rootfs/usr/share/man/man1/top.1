@@ -20,10 +20,22 @@ DESCRIPTION
      On disk-loaded systems, the header shows 1-, 5-, and 15-minute load
      averages from a five-second sample of runnable worker processes.
 
+     The CPU summary classifies the last 100 delivered clock interrupts.
+     Ticks queued during kernel work count as system. Ticks while the
+     scheduler waits for work count as idle. Other ticks count as user
+     and are charged to the interrupted process.
+
+     The memory summary divides the BIOS total into resident processes,
+     free worker banks, kernel memory, other process reservations, and
+     unmanaged memory. Free worker banks can immediately hold a new or
+     swapped-out process. Unmanaged memory lies outside the current
+     kernel and process arenas.
+
      SIZE and RES show the user arena size and its resident portion in
      whole kilobytes. Swapped workers and parked consoles show zero RES.
      TIME is CPU time in minutes and seconds, or hours for long runs.
-     CPU is the percentage of timer ticks in the last completed sample.
+     CPU is the percentage of timer ticks charged to the process in the
+     last completed sample.
 
      A sleeping process on swap has state SLPSW. A parked virtual console
      has state PARK. The floppy image displays raw CPU ticks instead.

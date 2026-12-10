@@ -138,7 +138,7 @@ read_terminal:
     sub ax, [U(read_timer)]
     jns .expired
 .yield:
-    sys SYS_YIELD
+    sys SYS_TTY_PAUSE
     jmp .key
 .expired:
     cmp word [U(read_prompt)], 0

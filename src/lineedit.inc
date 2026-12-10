@@ -86,7 +86,11 @@ key_follow:
     sub ax, bx
     cmp ax, 8
     jae .timeout
+%ifdef CF_COMMAND_OVERLAYS
+    sys SYS_TTY_PAUSE
+%else
     sys SYS_YIELD
+%endif
     jmp .poll
 .timeout:
     xor ax, ax
@@ -104,7 +108,11 @@ readline:
     call readkey
     test al, al
     jnz .key
+%ifdef CF_COMMAND_OVERLAYS
+    sys SYS_TTY_PAUSE
+%else
     sys SYS_YIELD
+%endif
     jmp .next
 .key:
     cmp al, 10

@@ -307,7 +307,7 @@ export async function checkSwap(command, consoleCommand, guest, games, operator,
     await command('write hold.c int main(void) { sleep(15); return 0; }', 'at286% ');
     await command('cc -o hold hold.c', 'cc: wrote hold');
     await command('./hold &', 'started PID 6');
-    const sleeping = await command('top -b', '1 sleeping');
+    const sleeping = await command('top -b', '5 processes:');
     assert.match(sleeping, /\r\n\s+6 guest\s+SLEEP\s+7K\s+7K\s+\d+:\d{2}\s+\d+% hold/);
     await command('stop 6', 'at286% ');
     await command('swapctl out 6', 'page-outs 5, page-ins 3');

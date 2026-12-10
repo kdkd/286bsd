@@ -2330,11 +2330,22 @@ async function runTests() {
   }
   assert.match(await command('date', 'at286% '), /\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/);
   if (splitShell) {
+    const cpuSummary = output => [...output.matchAll(/CPU: (\d+)% user, (\d+)% system, (\d+)% idle/g)].map(row => {
+      const [user, system, idle] = row.slice(1).map(Number);
+      assert.equal(user + system + idle, 100);
+      return { user, system, idle };
+    });
+    const memorySummary = output => {
+      const memory = output.match(/Mem: (\d+)K total, (\d+)K resident, (\d+)K free in worker banks\r\n +(\d+)K kernel, (\d+)K reserved, (\d+)K unmanaged/);
+      assert.ok(memory, output);
+      const [total, resident, free, kernel, reserved, unmanaged] = memory.slice(1).map(Number);
+      assert.equal(resident + free + kernel + reserved + unmanaged, total);
+      return free;
+    };
     const snapshot = await command('top -b', 'USERNAME STATE');
-    assert.match(snapshot, /4 processes: 4 running/);
-    const [, resident, arenas] = snapshot.match(/Mem: (\d+)K resident, (\d+)K process arenas, \d+K BIOS/);
-    assert.equal(Number(arenas) - Number(resident), 30);
-    assert.match(snapshot, /\r\n\s+1 root\s+RUN\s+\d+K\s+\d+K\s+\d+:\d{2}\s+\d+% \/bin\/sh/);
+    assert.match(snapshot, /4 processes: [1-4] running/);
+    assert.equal(memorySummary(snapshot), 30);
+    assert.match(snapshot, /\r\n\s+1 root\s+(?:RUN|SLEEP)\s+\d+K\s+\d+K\s+\d+:\d{2}\s+\d+% \/bin\/sh/);
     const lines = snapshot.split('\r\n');
     const heading = lines.find(line => line.includes('PID USERNAME STATE'));
     const rootRow = lines.find(line => /^ +1 root /.test(line));
@@ -2350,24 +2361,32 @@ async function runTests() {
       }
     }
     const piped = await command("top | grep 'processes:'", 'at286% ');
-    assert.match(piped, /\r\n4 processes: 4 running/);
+    assert.match(piped, /\r\n4 processes: [1-4] running/);
     assert.doesNotMatch(piped, /\x1b/);
     const batch = await command('top -b -d2 -s 1', 'at286% ');
     assert.equal((batch.match(/ processes: /g) || []).length, 2);
     assert.doesNotMatch(batch, /\x1b/);
+    assert.ok(cpuSummary(batch).some(sample => sample.idle > 0), batch);
     const rows = /\r\n +\d+ \w+ +\w+ +\d+K/g;
     assert.equal((await command('top -b 1', 'USERNAME STATE')).match(rows)?.length, 1);
     assert.doesNotMatch(await command('top -b 0', '4 processes:'), rows);
     const started = await command('sleep 30 &', 'started PID ');
     const [, pid] = started.match(/started PID (\d+)/);
     const asleep = /\r\n +\d+ guest +SLEEP +[^\r\n]* sleep\r\n/;
-    assert.match(await command('top -b', '1 sleeping'), asleep);
-    assert.doesNotMatch(await command('top -b -I', '1 sleeping'), asleep);
+    assert.match(await command('top -b', '5 processes:'), asleep);
+    assert.doesNotMatch(await command('top -b -I', '5 processes:'), asleep);
     await command('kill ' + pid, 'at286% ');
     await command('wait ' + pid, 'at286% ');
+    const busy = await command('spin', 'started PID ');
+    const [, busyPid] = busy.match(/started PID (\d+)/);
+    const busySamples = await command('top -b -d2 -s 1', 'at286% ');
+    assert.ok(cpuSummary(busySamples).some(sample => sample.user > 0), busySamples);
+    assert.equal(memorySummary(busySamples), 22);
+    await command('kill ' + busyPid, 'at286% ');
+    await command('wait ' + busyPid, 'at286% ');
     await command('top -d 0', 'usage: top');
     await command('echo $?', '\r\n1\r\n');
-    console.log('Passed: top honors batch intervals, row limits, and idle filtering without changing the summary.');
+    console.log('Passed: top accounts for idle and busy ticks, balances memory totals, and honors batch, row, and idle filters.');
   } else {
     await command('top -b', 'TICKS');
   }
