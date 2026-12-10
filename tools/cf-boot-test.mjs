@@ -8270,6 +8270,20 @@ async function checkNativeM4(serial) {
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'arity.m4', source]);
   writeFileSync(source, "define(`repeat_text', `$1$1$1')dnl\nrepeat_text(`" + 'x'.repeat(100) + "')\n");
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'oversized.m4', source]);
+  const included = [
+    ['template-include.m4', [
+      "define(`read_part', `before;include(/spool/part1.m4)after')dnl",
+      'read_part', 'INCLUDED', "sinclude(`/spool/m4-missing')quietly continued",
+    ].join('\n')],
+    ['part1.m4', "one;include(`/spool/part2.m4')two;"],
+    ['part2.m4', "included;define(`INCLUDED', `shared definitions')dnl\n"],
+    ['include-missing.m4', "include(`/spool/m4-missing')"],
+    ['include-loop.m4', "include(`/spool/include-loop.m4')"],
+  ];
+  for (const [name, text] of included) {
+    writeFileSync(source, text);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, source]);
+  }
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     await command('srcmount', 'Mounted read-only /usr/src overlay');
@@ -8278,6 +8292,12 @@ async function checkNativeM4(serial) {
     await command('echo $?', '\r\n0\r\n');
     await command('cat /spool/template.m4 | /spool/m4 > /spool/m4-pipe', prompt);
     await command('echo $?', '\r\n0\r\n');
+    await command('/spool/m4 /spool/template-include.m4 > /spool/m4-included', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    for (const name of ['include-missing.m4', 'include-loop.m4']) {
+      await command('/spool/m4 /spool/' + name, 'm4: input, expansion or output error');
+      await command('echo $?', '\r\n1\r\n');
+    }
     await command('/spool/m4 /spool/loop.m4', 'm4: input, expansion or output error');
     await command('echo $?', '\r\n1\r\n');
     await command('/spool/m4 /spool/arity.m4', 'm4: input, expansion or output error');
@@ -8293,8 +8313,11 @@ async function checkNativeM4(serial) {
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, name, output]);
     assert.equal(readFileSync(output, 'utf8'), expected);
   }
+  const output = join(scratch, 'm4-included');
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'm4-included', output]);
+  assert.equal(readFileSync(output, 'utf8'), 'before;one;included;two;after\nshared definitions\nquietly continued');
   writeFileSync(disk, clean);
-  console.log('Passed: native m4 compares text, expands up to four positional arguments from files and pipes, and rejects excessive expansion.');
+  console.log('Passed: native m4 expands file and pipe input, resolves nested includes, and rejects excessive expansion.');
 }
 
 async function checkZRunStack(serial) {

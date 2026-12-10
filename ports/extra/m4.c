@@ -7,20 +7,38 @@
 #define OUTPUT 576
 #define NAME_BYTES 32
 #define ARGS 152  /* The name followed by up to 120 argument bytes. */
+#define INCLUDE_DEPTH 4
 
-static int fd, pending, definitions, output, expansions;
+static int pending, definitions, output, expansions, depth;
+static int source_fd[INCLUDE_DEPTH + 1], source_base[INCLUDE_DEPTH + 1];
 
-/* The input stack rescans expansions before reading any more of the file. */
+/* Read expansions from the current file before resuming a suspended source. */
 static int take(char *area)
 {
     unsigned char byte[1];
     int n;
 
-    if (pending) return area[DEFS + --pending] & 255;
-    expansions = 0;
-    n = read(fd, byte, 1);
-    if (n > 0) return byte[0];
-    return n - 1;
+    while (pending == source_base[depth]) {
+        expansions = 0;
+        n = read(source_fd[depth], byte, 1);
+        if (n > 0) return byte[0];
+        if (n || !depth) return n - 1;
+        close(source_fd[depth--]);
+    }
+    return area[DEFS + --pending] & 255;
+}
+
+static int include_file(char *path, int optional)
+{
+    int next;
+
+    if (depth == INCLUDE_DEPTH) return -1;
+    next = open(path, O_RDONLY);
+    if (next < 0) return optional ? 0 : -1;
+    depth++;
+    source_fd[depth] = next;
+    source_base[depth] = pending;
+    return 0;
 }
 
 static int push(char *area, int c)
@@ -173,6 +191,18 @@ static int line(char *area, int keep)
     return c == -1 ? 0 : -1;
 }
 
+static int builtin(char *name, int count)
+{
+    char *entry = "dnl\0define\0ifdef\0ifelse\0include\0sinclude";
+    int kind;
+
+    for (kind = 1; kind <= count; kind++) {
+        if (!strcmp(name, entry)) return kind;
+        entry = entry + strlen(entry) + 1;
+    }
+    return 0;
+}
+
 static int word(char *area, int c)
 {
     char args[ARGS];
@@ -188,12 +218,7 @@ static int word(char *area, int c)
     args[i] = 0;
     at = lookup(area, args);
     if (at < 0) {
-        if (!strcmp(args, "dnl")) kind = 1;
-        else if (c == '(') {
-            if (!strcmp(args, "define")) kind = 2;
-            else if (!strcmp(args, "ifdef")) kind = 3;
-            else if (!strcmp(args, "ifelse")) kind = 4;
-        }
+        kind = builtin(args, c == '(' ? 6 : 1);
         if (!kind) {
             for (n = 0; n < i; n++) if (emit(area, args[n])) return -1;
             return push(area, c);
@@ -207,6 +232,10 @@ static int word(char *area, int c)
     if (at >= 0) return expand(area, &area[at + i + 1], args, offset, n);
     if (kind == 1) return line(area, 0);
     if (kind == 2) return define(area, &args[NAME_BYTES], n > 1 ? &args[offset[2]] : "");
+    if (kind >= 5) {
+        if (n != 1) return -1;
+        return include_file(&args[NAME_BYTES], kind == 6);
+    }
     if (kind == 3) i = lookup(area, &args[NAME_BYTES]) >= 0 ? 2 : 3;
     else i = n > 1 && !strcmp(&args[NAME_BYTES], &args[offset[2]]) ? 3 : 4;
     if (i <= n) return replay(area, &args[offset[i]]);
@@ -236,12 +265,10 @@ int main(int argc, char **argv)
     int bad;
 
     if (argc > 2) return 2;
-    if (argc == 2 && strcmp(argv[1], "-")) fd = open(argv[1], O_RDONLY);
-    bad = fd < 0 || scan(area);
-    if (fd > 0) close(fd);
-    if (flush(area) || bad) {
+    if (argc == 2 && strcmp(argv[1], "-")) source_fd[0] = open(argv[1], O_RDONLY);
+    bad = source_fd[0] < 0 || scan(area);
+    bad = flush(area) || bad;
+    if (bad)
         write(2, "m4: input, expansion or output error\r\n", 38);
-        return 1;
-    }
-    return 0;
+    return bad;
 }
