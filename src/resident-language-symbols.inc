@@ -7,6 +7,7 @@ resident_symbol "overlay_dirname", overlay_dirname
 resident_symbol "overlay_echo_words", overlay_echo_words
 resident_symbol "overlay_env", overlay_env
 resident_symbol "overlay_eval", overlay_eval
+resident_symbol "overlay_expand_redirect_paths", overlay_expand_redirect_paths
 resident_symbol "overlay_export", overlay_export
 resident_symbol "overlay_getopts", overlay_getopts
 resident_symbol "overlay_help", overlay_help
