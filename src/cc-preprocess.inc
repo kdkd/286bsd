@@ -29,6 +29,8 @@ cc_preprocess_lines:
     pop si
     mov [bx], dl
     jc .invalid
+    cmp al, 2
+    je .mapped_line
     test al, al
     jz .skip
     mov cx, bx
@@ -43,6 +45,22 @@ cc_preprocess_lines:
     jne .invalid
     clc
     ret
+.mapped_line:
+    ; Leave the logical line number in whitespace where the directive
+    ; was. The compiler can scan it when printing a diagnostic.
+    mov al, CC_LINE_MARKER
+    stosb
+    xchg ax, cx
+    mov cx, 4
+.line_digit:
+    rol ax, 4
+    push ax
+    and al, 15
+    or al, 0x10
+    stosb
+    pop ax
+    loop .line_digit
+    jmp .skip
 .invalid:
     stc
     ret
@@ -70,6 +88,38 @@ cc_pp_line:
     call ax
     jc .invalid
     jmp .drop
+.source_line:
+    cmp byte [U(cc_pp_disabled)], 0
+    jne .drop
+    call skip_spaces
+    xor bp, bp
+    mov cx, 10
+    call cc_number.digits
+    jc .invalid
+    test ax, ax
+    jz .invalid
+    mov dx, ax
+    call skip_spaces
+    cmp byte [si], '"'
+    jne .line_end
+    inc si
+.filename:
+    lodsb
+    test al, al
+    jz .invalid
+    cmp al, '"'
+    je .line_end
+    cmp al, 92
+    jne .filename
+    call cc_escape
+    jc .invalid
+    jmp .filename
+.line_end:
+    call cc_pp_end
+    jc .invalid
+    mov cx, dx
+    mov al, 2
+    ret
 .ordinary:
     cmp byte [U(cc_pp_disabled)], 0
     jne .drop
@@ -569,7 +619,6 @@ cc_pp_macro_test:
 
 cc_pp_end:
     call skip_spaces
-    cmp byte [si], 0
     je .done
     stc
 .done:
@@ -713,6 +762,7 @@ cc_pp_directives:
     cc_table_entry "elif", U(cc_pp_line.elif)
     cc_table_entry "define", U(cc_pp_line.define)
     cc_table_entry "undef", U(cc_pp_line.undef)
+    cc_table_entry "line", U(cc_pp_line.source_line)
     db 0
 cc_pp_defined db "defined",0
 cc_pp_error db "error",0

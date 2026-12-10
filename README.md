@@ -954,6 +954,9 @@ shifts, bitwise operations, comparisons, and short-circuit `&&` and `||`.
 Use `#define` before C declarations for numbers, strings, and empty flags.
 A backslash at the end of a line joins it to the following line, including
 inside quoted literals and configuration headers.
+Use `#line NUMBER "filename"` to set the line number used by compiler
+diagnostics. It accepts numbers from 1 through 65,535 and an optional
+quoted filename.
 Use `#undef NAME` to remove a definition and free its slot. The command
 line accepts `-DNAME[=VALUE]` and `-UNAME` in order. An active `#error`
 prints its message and stops compilation. A quoted include can read these

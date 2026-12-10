@@ -4264,6 +4264,45 @@ async function checkPreprocessor(serial) {
   console.log('Passed: quoted headers define integer aliases that survive subsequent reads and stay local to the translation unit.');
 }
 
+async function checkCompilerSourceLines(serial) {
+  const clean = readFileSync(disk);
+  const files = {
+    'pp-line.c': [
+      '#if 0', '#line invalid', '#endif', '#line 652 "configure"',
+      '#include "pp-defs.h"', 'main(){return(0);}', '',
+    ].join('\r\n'),
+    'pp-defs.h': '\n\n',
+    'pp-line-error.c': [
+      '#line 10 "generated.c"', 'int main(void) {',
+      '#line 420', '    return (', '}', '',
+    ].join('\n'),
+    'pp-line-overflow.c': '#line 65536\nint main(void) { return 0; }\n',
+    'pp-line-quote.c': '#line 10 "unterminated\nint main(void) { return 0; }\n',
+  };
+  try {
+    for (const [name, contents] of Object.entries(files)) {
+      const path = join(scratch, name);
+      writeFileSync(path, contents);
+      execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
+    }
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('cc -o /spool/conftest /spool/pp-line.c', 'cc: wrote /spool/conftest');
+      await command('/spool/conftest', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command('cc /spool/pp-line-error.c', '\r\ncc: source line 421\r\n');
+      await command('echo $?', '\r\n1\r\n');
+      for (const file of ['pp-line-overflow.c', 'pp-line-quote.c']) {
+        await command('cc /spool/' + file, 'cc: unsupported syntax or size');
+        await command('echo $?', '\r\n1\r\n');
+      }
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: #line compiles a generated C probe and sets diagnostic line numbers.');
+}
+
 async function checkMacroExpressions(serial) {
   const clean = readFileSync(disk);
   const sources = [
@@ -8680,6 +8719,7 @@ try {
     await checkSortUnique(serial);
     await checkUnsignedBytes(serial);
     await checkPreprocessor(serial);
+    await checkCompilerSourceLines(serial);
     await checkMacroExpressions(serial);
     await checkMakeRecipePrefixes(serial);
     await checkMakeSyntax(serial);

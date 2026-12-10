@@ -354,7 +354,9 @@ cc_endif db "#endif",0
 ; Create or update an integer or string definition.
 cc_define_macro:
     call cc_macro_identifier
-    jc .error
+    jnc .lookup
+    ret
+.lookup:
     call cc_lookup_macro
     pushf
     jnc .value
@@ -370,7 +372,6 @@ cc_define_macro:
 .value:
 %ifdef CF_COMMAND_OVERLAYS
     call skip_spaces
-    cmp byte [si], 0
     jne .value_start
     mov ax, 1
     xor dl, dl
@@ -432,7 +433,6 @@ cc_define_macro:
     ret
 .discard:
     add sp, 2
-.error:
     stc
     ret
 

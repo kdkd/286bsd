@@ -66,6 +66,7 @@
   and finds the bundled cc using the extended-memory variable table and
   deeper control blocks. It writes conftest.c and stops at the compiler
   test, which uses redirects on command groups and numbered descriptors.
+  The native compiler can build the generated conftest.c directly.
   Full configuration also needs traps.
   [GNU Autoconf archive](https://ftp.gnu.org/gnu/autoconf/)
 - Evaluate rsync and a small OpenSSL build after the toolchain can link

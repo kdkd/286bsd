@@ -2,6 +2,7 @@
 %include "cc-layout.inc"
 %ifdef CF_COMMAND_OVERLAYS
     %define CC_IDENT_BYTES 16
+    %define CC_LINE_MARKER 1
 %else
     %define CC_IDENT_BYTES 8
 %endif
@@ -170,10 +171,32 @@ cmd_cc:
     lodsb
     test al, al
     jz .line_number
+%ifdef CF_COMMAND_OVERLAYS
+    cmp al, CC_LINE_MARKER
+    je .mapped_line
+%endif
     cmp al, 10
     jne .source_line
     inc cx
+%ifdef CF_COMMAND_OVERLAYS
+    jnz .source_line
+    dec cx
+%endif
     jmp .source_line
+%ifdef CF_COMMAND_OVERLAYS
+.mapped_line:
+    ; The marker and four encoded digits are compiler whitespace.
+    xor bx, bx
+    mov cx, 4
+.line_digit:
+    lodsb
+    and ax, 15
+    shl bx, 4
+    or bx, ax
+    loop .line_digit
+    lea cx, [bx-1]
+    jmp .source_line
+%endif
 .line_number:
     push cx
     say cc_near_line
