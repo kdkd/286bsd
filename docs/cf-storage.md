@@ -49,18 +49,24 @@ make cf-vga-cache
 make run-cf DISK=build/cf-vga-cache.img
 ```
 
-The kernel tests an unused color-text plane and uses up to 64 KiB as a
-second-level cache for read-only CF root and source sectors. If only
-the lower 32 KiB passes the probe, it uses that half. `diskctl cache` shows
-the VGA hit counter and usable capacity. Read a stock file such as
-`/usr/share/man/whatis` twice to see the counter change. Entering VGA
-graphics or remounting the source volume discards the cached entries.
-The ordinary CF cache serves requests while graphics is active or if
-the probe fails at boot.
+The kernel tests an unused color-text plane and uses 32 or 64 KiB as a
+second-level cache for read-only CF root and source sectors. It also
+checks for a Tseng ET4000 and tests whether its 64 KiB banks alias. Two
+independent banks provide 128 KiB of cache and four provide 256 KiB. The
+probe restores the bytes, register values, and bank selector it checks.
+[Tseng ET4000 data book](https://www.bitsavers.org/components/tsengLabs/Tseng_Labs_ET4000_Graphics_Controller_1990.pdf)
+
+`diskctl cache` shows the VGA hit counter and usable capacity. Read a
+stock file such as `/usr/share/man/whatis` twice to see the counter change.
+Entering VGA graphics or remounting the source volume discards the cached
+entries. The ordinary CF cache serves requests while graphics is active
+or if the VGA probe fails. `/tmp` and `/spool` keep their usual storage.
 
 Run `make test-vga-cache` to verify the cache and graphics transitions
-in QEMU with and without an ISA VGA adapter. The cache has been tested
-in QEMU. The physical IBM AT currently runs the standard server image.
+in QEMU with and without an ISA VGA adapter. To include the Tseng tests
+on an emulated 286, run `make test-vga-cache BSD286_TEST_VGA_DOSBOX=dosbox-x`.
+The physical IBM AT's SpeedSTAR Plus passed the four-bank probe in
+FreeDOS. The AT currently runs the standard server image.
 
 ## Boot and memory layout
 

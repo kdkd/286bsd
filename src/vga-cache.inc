@@ -1,4 +1,31 @@
-%define VGA_CACHE_SLOTS 128
+%define VGA_CACHE_SLOTS 512
+%define VGA_CACHE_BANK_PORT 0x3cd
+
+; Look for a Tseng BIOS before accessing any extended registers.
+; The SpeedSTAR Plus BIOS has its own vendor string.
+vga_cache_probe_rom:
+    push es
+    push word 0xc000
+    pop es
+    cmp word [es:0], 0xaa55
+    jne .done
+    mov di, 0x0a71
+    mov si, vga_cache_diamond
+    mov cx, vga_cache_diamond_end-vga_cache_diamond
+    repe cmpsb
+    je .diamond
+    mov di, 0x75
+    mov si, vga_cache_tseng
+    mov cx, vga_cache_tseng_end-vga_cache_tseng
+    repe cmpsb
+    jne .done
+    mov byte [vga_cache_adapter], 1
+    jmp short .done
+.diamond:
+    mov byte [vga_cache_adapter], 2
+.done:
+    pop es
+    ret
 
 ; Plane 3 is unused for color text. Cache only read-only root and source sectors.
 vga_cache_probe:
@@ -28,7 +55,8 @@ vga_cache_probe:
     mov bx, 0xffff
     call .test_pair
     jne .unmap
-    mov word [vga_cache_mask], VGA_CACHE_SLOTS-1
+    mov word [vga_cache_mask], 127
+    call vga_cache_probe_banks
 .unmap:
     call vga_cache_unmap
 .done:
@@ -51,6 +79,113 @@ vga_cache_probe:
     pop ax
     mov [es:bx], ah
     mov [es:0], al
+    ret
+
+vga_cache_probe_banks:
+    cmp byte [vga_cache_adapter], 1
+    jb .done
+    ja .measure
+    ; The generic ROM signature also occurs on the ET3000. Check
+    ; ET4000 CRTC 33 and restore the address bits and index immediately.
+    mov dx, 0x3d4
+    in al, dx
+    mov bl, al
+    mov al, 0x33
+    out dx, al
+    inc dx
+    in al, dx
+    mov bh, al
+    xor al, 3
+    mov ah, al
+    out dx, al
+    in al, dx
+    cmp al, ah
+    mov al, bh
+    out dx, al
+    mov dx, 0x3d4
+    mov al, bl
+    out dx, al
+    jne .done
+.measure:
+    mov dx, VGA_CACHE_BANK_PORT
+    in al, dx
+    push ax
+    xor si, si
+    mov ch, 0x10
+    call vga_cache_bank_test
+    push di
+    mov si, 0xffff
+    mov ch, 0xc0
+    call vga_cache_bank_test
+    pop ax
+    and di, ax
+    pop ax
+    mov dx, VGA_CACHE_BANK_PORT
+    out dx, al
+    cmp di, 0x0f
+    je .four
+    cmp di, 0x0c
+    jne .done
+    mov word [vga_cache_mask], 255
+    ret
+.four:
+    mov word [vga_cache_mask], VGA_CACHE_SLOTS-1
+.done:
+    ret
+
+; SI is the offset in each aperture, CH the marker base. Try all four
+; banks before checking any of them so an alias cannot pass both reads.
+; DI returns one bit per bank that retained its marker.
+vga_cache_bank_test:
+    xor bx, bx
+.save:
+    call vga_cache_select_bank
+    mov al, [es:si]
+    push ax
+    inc bx
+    cmp bx, 4
+    jb .save
+    xor bx, bx
+.write:
+    call vga_cache_select_bank
+    mov al, ch
+    add al, bl
+    mov [es:si], al
+    inc bx
+    cmp bx, 4
+    jb .write
+    xor bx, bx
+    xor di, di
+.check:
+    call vga_cache_select_bank
+    mov al, ch
+    add al, bl
+    cmp [es:si], al
+    jne .next
+    mov ax, 1
+    mov cl, bl
+    shl ax, cl
+    or di, ax
+.next:
+    inc bx
+    cmp bx, 4
+    jb .check
+.restore:
+    dec bx
+    call vga_cache_select_bank
+    pop ax
+    mov [es:si], al
+    test bx, bx
+    jnz .restore
+    ret
+
+; Select the same 64 KiB bank for both reads and writes.
+vga_cache_select_bank:
+    mov dx, VGA_CACHE_BANK_PORT
+    mov al, bl
+    shl al, 4
+    or al, bl
+    out dx, al
     ret
 
 ; DX is the read-only root sector and BX the target data cache index.
@@ -126,7 +261,7 @@ vga_cache_get:
     cmp [vga_cache_tags+di], dx
     jne .missing
     inc word [vga_cache_hits]
-    call vga_cache_map
+    call vga_cache_map_slot
     mov si, di
     shl si, 8
     mov di, bp
@@ -136,7 +271,7 @@ vga_cache_get:
     mov cx, 256
     rep movsw
     pop ds
-    call vga_cache_unmap
+    call vga_cache_unmap_slot
     clc
     jmp .done
 .missing:
@@ -153,7 +288,7 @@ vga_cache_put:
     call vga_cache_slot
     jc .done
     mov [vga_cache_tags+di], dx
-    call vga_cache_map
+    call vga_cache_map_slot
     push ds
     push es
     pop ds
@@ -163,7 +298,7 @@ vga_cache_put:
     mov cx, 256
     rep movsw
     pop ds
-    call vga_cache_unmap
+    call vga_cache_unmap_slot
 .done:
     pop es
     popa
@@ -175,12 +310,44 @@ vga_cache_invalidate:
     push ds
     pop es
     mov di, vga_cache_tags
-    mov cx, VGA_CACHE_SLOTS
+    mov cx, [vga_cache_mask]
+    inc cx
     xor ax, ax
     rep stosw
     pop es
     popa
     ret
+
+vga_cache_map_slot:
+    call vga_cache_map
+    cmp word [vga_cache_mask], 255
+    jb .done
+    pusha
+    mov dx, VGA_CACHE_BANK_PORT
+    in al, dx
+    mov [vga_cache_saved_bank], al
+    mov bx, di
+    shr bx, 8
+    cmp word [vga_cache_mask], 255
+    jne .select
+    add bl, 2                   ; The alias test validated these two selectors.
+.select:
+    call vga_cache_select_bank
+    popa
+.done:
+    ret
+
+vga_cache_unmap_slot:
+    cmp word [vga_cache_mask], 255
+    jb vga_cache_unmap
+    push ax
+    push dx
+    mov dx, VGA_CACHE_BANK_PORT
+    mov al, [vga_cache_saved_bank]
+    out dx, al
+    pop dx
+    pop ax
+    jmp short vga_cache_unmap
 
 vga_cache_map:
     pusha
@@ -254,6 +421,11 @@ VGA_CACHE_MISC_INDEX equ ($-vga_cache_registers)/5
     dw 0x3ce
     db 8, 0, 255              ; Write every data bit.
 vga_cache_registers_end:
+vga_cache_adapter db 0
+vga_cache_diamond db "SpeedSTAR Plus"
+vga_cache_diamond_end:
+vga_cache_tseng db " Tseng "
+vga_cache_tseng_end:
 vga_cache_msg db "VGA CF cache hits ",0
 vga_cache_size_prefix db ", capacity ",0
 vga_cache_size_suffix db " KiB",13,10,0
@@ -262,6 +434,7 @@ vga_cache_size_suffix db " KiB",13,10,0
 vga_cache_mask resw 1
 vga_cache_seq_index resb 1
 vga_cache_gc_index resb 1
+vga_cache_saved_bank resb 1
 vga_cache_saved resb (vga_cache_registers_end-vga_cache_registers)/5
 vga_cache_hits resw 1
 vga_cache_tags resw VGA_CACHE_SLOTS

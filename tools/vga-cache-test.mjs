@@ -1,16 +1,19 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 
 const [, , emulator, image] = process.argv;
 assert.ok(emulator && image, 'Pass the emulator and experimental VGA cache image');
 
-async function check(adapter) {
+async function withQemu(adapter, disk, snapshot, exercise) {
   const guest = spawn(emulator, [
     '-machine', 'isapc', '-cpu', '486', '-m', '1M', '-boot', 'c', '-no-reboot',
     '-display', 'none', '-monitor', 'none', '-serial', 'stdio', '-nic', 'none',
-    '-vga', adapter, '-drive', `file=${image},if=ide,format=raw,snapshot=on`,
+    '-vga', adapter, '-drive', `file=${disk},if=ide,format=raw,snapshot=${snapshot ? 'on' : 'off'}`,
   ], { stdio: ['pipe', 'pipe', 'inherit'] });
   const closed = once(guest, 'close');
   let output = '';
@@ -32,6 +35,23 @@ async function check(adapter) {
     return prompt();
   }
 
+  try {
+    await prompt();
+    return await exercise(command);
+  } finally {
+    guest.kill();
+    await closed;
+  }
+}
+
+const graphicsTest = 'int main(void) { if (vga(0,0,0,0,0)) return 2; return vga(1,0,0,0,0); }';
+const bankSource = '/usr/src/sys/kern/kernel.asm';
+const makeGraphicsTest = [
+  'write /tmp/vgaflip.c ' + graphicsTest,
+  'cc -o /spool/vgaflip /tmp/vgaflip.c',
+];
+
+async function check(adapter, command) {
   async function cacheHits() {
     const output = await command('diskctl cache');
     const hits = output.match(/VGA CF cache hits (\d+), capacity (\d+) KiB/);
@@ -64,47 +84,97 @@ async function check(adapter) {
     assert.equal(await checksum(path), source);
     const repeatReads = await ataReads() - reads;
     if (adapter === 'std') assert.ok(await cacheHits() > hits);
-    return { sum, source, repeatReads };
+    return { sum, source, repeatReads, bankSum: await checksum(bankSource) };
   }
 
-  try {
-    await prompt();
-    const sum = await checksum();
-    const before = await cacheHits();
-    assert.equal(await checksum(), sum);
-    const saved = await cacheHits() - before;
-    if (adapter === 'none') return await sourceRead(sum);
+  const sum = await checksum();
+  const before = await cacheHits();
+  assert.equal(await checksum(), sum);
+  const saved = await cacheHits() - before;
+  if (adapter === 'none') return await sourceRead(sum);
 
-    assert.ok(saved > 0, 'Repeated root reads did not use VGA memory');
-    await command('write /tmp/vgaflip.c int main(void) { if (vga(0,0,0,0,0)) return 2; return vga(1,0,0,0,0); }');
-    assert.match(await command('cc -o /spool/vgaflip /tmp/vgaflip.c'), /cc: wrote/);
-    await command('/spool/vgaflip');
-    assert.match(await command('echo $?'), /\r\n0\r\n/);
+  assert.ok(saved > 0, 'Repeated root reads did not use VGA memory');
+  await command(makeGraphicsTest[0]);
+  assert.match(await command(makeGraphicsTest[1]), /cc: wrote/);
+  await command('/spool/vgaflip');
+  assert.match(await command('echo $?'), /\r\n0\r\n/);
 
-    const afterGraphics = await cacheHits();
-    assert.equal(await checksum(), sum);
-    assert.equal(await cacheHits(), afterGraphics);
-    assert.equal(await checksum(), sum);
-    assert.equal(await cacheHits() - afterGraphics, saved);
+  const afterGraphics = await cacheHits();
+  assert.equal(await checksum(), sum);
+  assert.equal(await cacheHits(), afterGraphics);
+  assert.equal(await checksum(), sum);
+  assert.equal(await cacheHits() - afterGraphics, saved);
 
-    await command('echo before > /spool/cache-test');
-    assert.match(await command('cat /spool/cache-test'), /\r\nbefore\r\n/);
-    await command('echo after > /spool/cache-test');
-    assert.match(await command('cat /spool/cache-test'), /\r\nafter\r\n/);
-    assert.equal(await cacheHits() - afterGraphics, saved);
-    return await sourceRead(sum);
-  } finally {
-    guest.kill();
-    await closed;
-  }
+  await command('echo before > /spool/cache-test');
+  assert.match(await command('cat /spool/cache-test'), /\r\nbefore\r\n/);
+  await command('echo after > /spool/cache-test');
+  assert.match(await command('cat /spool/cache-test'), /\r\nafter\r\n/);
+  assert.equal(await cacheHits() - afterGraphics, saved);
+  return await sourceRead(sum);
 }
 
-const withVga = await check('std');
-const withoutVga = await check('none');
+const withVga = await withQemu('std', image, true, (command) => check('std', command));
+const withoutVga = await withQemu('none', image, true, (command) => check('none', command));
 assert.equal(withVga.sum, withoutVga.sum);
 assert.equal(withVga.source, withoutVga.source);
+assert.equal(withVga.bankSum, withoutVga.bankSum);
 assert.ok(withVga.repeatReads < withoutVga.repeatReads);
 console.log('Passed: a repeated source read used ' + withVga.repeatReads + ' ATA sectors with VGA and ' +
   withoutVga.repeatReads + ' without VGA.');
 console.log('Passed: VGA cache matches disk data, purges on graphics entry, and leaves writable spool files on disk.');
 console.log('Passed: the same image reads the root files without a VGA adapter.');
+
+const dosbox = process.env.BSD286_TEST_VGA_DOSBOX;
+if (dosbox) {
+  const scratch = mkdtempSync(join(tmpdir(), '286bsd-vga-'));
+  const seed = join(scratch, 'seed.img');
+  const lines = [
+    ...makeGraphicsTest, 'srcmount', 'diskctl cache', 'cksum ' + bankSource,
+    'diskctl cache', 'cksum ' + bankSource, 'diskctl cache',
+    '/spool/vgaflip', 'echo graphics-status=$?', 'diskctl cache',
+    'cksum ' + bankSource, 'diskctl cache', 'echo bank-test-complete',
+  ];
+  try {
+    copyFileSync(image, seed);
+    await withQemu('std', seed, false, async (command) => {
+      for (const [index, line] of lines.entries()) {
+        const action = index ? 'append' : 'write';
+        await command(`${action} /root/rc.local ${line}`);
+      }
+      await command('sync');
+    });
+    const cylinders = statSync(seed).size / (512 * 32 * 16);
+    assert.ok(Number.isInteger(cylinders), 'Expected a 286BSD wide CF image');
+    for (const [adapter, size, capacity] of [
+      ['svga_et4000', 0.5, 128], ['svga_et4000', 1, 256], ['svga_et3000', 0.5, 64],
+    ]) {
+      const disk = join(scratch, 'test.img');
+      const serial = join(scratch, `${adapter}-${size}.log`);
+      copyFileSync(seed, disk);
+      const trial = spawnSync(dosbox, [
+        '-defaultconf', '-nogui', '-nomenu', '-fastlaunch', '-set', 'cputype=286',
+        '-set', 'core=normal', '-set', `machine=${adapter}`, '-set', `vmemsize=${size}`,
+        '-set', 'memsize=4', '-set', 'cycles=fixed 18000', '-set', 'sbtype=none',
+        '-set', 'mididevice=none', '-set', `serial1=file file:${serial}`,
+        '-c', `imgmount 2 "${disk}" -t hdd -fs none -size 512,32,16,${cylinders} -ide 1m`,
+        '-c', 'boot -l c', '-time-limit', '12',
+      ], { encoding: 'utf8', timeout: 20000,
+        env: { ...process.env, SDL_VIDEODRIVER: 'dummy', SDL_AUDIODRIVER: 'dummy' } });
+      assert.equal(trial.status, 0, trial.error?.message ?? trial.stderr);
+      const output = readFileSync(serial, 'latin1');
+      assert.match(output, /graphics-status=0\r\n/, output);
+      assert.match(output, /bank-test-complete\r\n/, output);
+      const matches = [...output.matchAll(/VGA CF cache hits (\d+), capacity (\d+) KiB/g)];
+      assert.deepEqual(matches.map(match => Number(match[2])), Array(5).fill(capacity), output);
+      const [beforeRead, cold, warm, afterGraphics, coldAgain] = matches.map(match => Number(match[1]));
+      assert.ok(warm > cold, output);
+      assert.equal(afterGraphics, warm, output);
+      assert.equal(coldAgain - afterGraphics, cold - beforeRead, output);
+      const checksums = output.split('\r\n').filter(line => line.endsWith(' ' + bankSource));
+      assert.deepEqual(checksums, Array(3).fill(`${withVga.bankSum} ${bankSource}`), output);
+      console.log(`Passed: DOSBox-X ${adapter} at ${size} MiB used ${capacity} KiB of VGA cache.`);
+    }
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}

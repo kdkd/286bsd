@@ -459,6 +459,9 @@ start:
     call probe_bios_rom
     call probe_vbe
     call probe_video_rom
+%ifdef CF_VGA_CACHE
+    call vga_cache_probe_rom
+%endif
 %endif
     call dos_stage_source
 %ifdef CF_ROOT

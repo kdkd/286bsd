@@ -114,6 +114,12 @@ on modern Unix. [Dhrystone build instructions](../ports/dhrystone/README.md)
 
 ### Measurements on the IBM AT
 
+The video card identified itself as a Diamond SpeedSTAR Plus with BIOS
+2.0. Its 32 KiB option ROM had CRC16 `0x6b78`. A FreeDOS probe measured
+four independent 64 KiB banks in one plane, consistent with 1 MiB of
+video RAM across four planes. The optional [VGA cache](cf-storage.md#experimental-vga-sector-cache)
+can use that plane for read-only CF sectors in text mode.
+
 The 6 MHz IBM AT launched 286BSD from FreeDOS on its XTIDE CompactFlash
 card. The workloads ran over Telnet. The AT built `sievebench` and
 `pmcheck` from the mounted source tree. The Dhrystone binary was built

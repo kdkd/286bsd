@@ -113,8 +113,8 @@
    CF with VGA and serial output, let a second person log in over
    Telnet, and run a workload while showing the machine's hardware
    report and timing. The [IBM AT demo](at-demo.md) has the commands.
-10. Identify the physical AT's VGA card and its installed video RAM.
-    The optional workstation image caches read-only CF root sectors in
-    an unused VGA text plane. QEMU verifies graphics mode transitions
-    and fallback without VGA. Banks beyond standard VGA memory need
-    card-specific access. [VGA cache testing](cf-storage.md#experimental-vga-sector-cache)
+10. The physical AT's Diamond SpeedSTAR Plus passed a probe for 1 MiB
+    of video RAM. The optional workstation image can use up to 256 KiB
+    of that memory for read-only CF sectors while in text mode. Test the
+    banked kernel and compare read times on the physical AT when a
+    second image will fit on the card. [VGA cache testing](cf-storage.md#experimental-vga-sector-cache)
