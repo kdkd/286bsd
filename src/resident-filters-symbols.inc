@@ -1,5 +1,6 @@
 resident_symbol "overlay_apropos", overlay_apropos
 resident_symbol "overlay_pipeline_syntax_message", overlay_pipeline_syntax_message
+resident_symbol "overlay_pipeline_full", overlay_pipeline_full
 resident_symbol "overlay_cat_format", overlay_cat_format
 resident_symbol "overlay_cmp", overlay_cmp
 resident_symbol "overlay_cut", overlay_cut

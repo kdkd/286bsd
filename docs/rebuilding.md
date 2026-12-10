@@ -1020,6 +1020,11 @@ that byte to a nonnegative `int`, and `sizeof` returns one for either type.
 The compiler reports source and generated-code capacity failures
 separately. A generated-code failure includes the current source line.
 Run `cc --version` or `cc -v` to identify the native compiler.
+Use `cc -E -DNAME=VALUE -I /spool main.c > main.i` to save preprocessed
+source on the disk-loaded system. Integer, string, and parenthesized
+expression macros expand in source tokens. The output includes integer
+typedefs from local headers and retains system include directives.
+Compile the result with `cc main.i`.
 The disk-loaded compiler streams an oversized main source file and removes
 leading spaces and tabs to fit it into a 6,383-byte workspace. CF inputs
 can be up to 32,767 bytes. The compiler keeps indentation after a

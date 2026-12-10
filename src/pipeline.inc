@@ -947,15 +947,15 @@ pipeline_syntax:
     mov ax, 2
 %endif
     ret
+%ifndef CF_COMMAND_OVERLAYS
 pipeline_overflow:
     say pipeline_full
     mov ax, 1
     ret
 
-%ifndef CF_COMMAND_OVERLAYS
 pipeline_usage db "sh: up to four pipeline commands, with < FILE before and > FILE or >> FILE after",13,10,0
-%endif
 pipeline_full db "sh: pipe or output file full",13,10,0
+%endif
 %ifdef CF_COMMAND_OVERLAYS
 redirect_stderr db "2>&1",0
 stderr_to_null db 0

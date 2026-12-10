@@ -33,6 +33,12 @@ overlay_disk_input_error:
     mov ax, 1
     ret
 disk_input_message db "sh: input needs a stream reader",13,10,0
+
+overlay_pipeline_full:
+    say pipeline_full
+    mov ax, 1
+    ret
+pipeline_full db "sh: pipe or output file full",13,10,0
 %include "cat-format.inc"
 %include "line-tools.inc"
 %include "manual.inc"

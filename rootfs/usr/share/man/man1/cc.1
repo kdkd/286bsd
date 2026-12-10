@@ -1,11 +1,11 @@
 CC(1)  286BSD General Commands
 
-cc [-o PATH] FILE.c builds native i286 code. Without -o, run ./a.out.
+cc [-o PATH] FILE.c builds i286 code. The default output is a.out.
 
-Disk-loaded limits are 16 scalar slots, 16 helpers, and 5 arguments
-per helper. Other builds allow 8, 4, and 2. Disk-loaded builds allow
-prototypes, void helpers, and helpers after main. In old-style
-declarations, omitted return and parameter types default to int.
+Disk-loaded limits are 16 scalars, 16 helpers, and 5 arguments.
+Other builds allow 8, 4, and 2. Disk-loaded builds support prototypes,
+void helpers, and helpers after main. Omitted types in old-style
+declarations default to int.
 Use if, while, for, switch, and return. Disk-loaded builds add do-while
 and prefix ++ and --. AT CF and disk-loaded builds support for-loop
 assignments, postfix ++ and --, and four local arrays (512 or 768 bytes).
@@ -26,9 +26,9 @@ takes precedence over a builtin of the same name.
 
 On disk-loaded builds, #if and #elif accept defined(NAME), signed
 comparisons, !, &&, ||, and grouping, with eight levels of nesting.
-Use #define or -DNAME[=VALUE] for up to ten integer and string macros.
-__286BSD__, __i286__, and empty definitions have value 1. Use #undef
-NAME or -UNAME to remove a macro. An active #error stops compilation.
-Quoted #include reads a local header up to 1023 bytes.
+Define up to ten macros with #define or -DNAME[=VALUE]. __286BSD__,
+__i286__, and empty definitions are 1. Use #undef or -UNAME to remove
+a macro. Active #error stops compilation. Quoted headers allow 1023
+bytes. Disk-loaded cc -E FILE.c prints preprocessed source.
 
 AT CF and disk-loaded compilers decode octal and hexadecimal escapes.

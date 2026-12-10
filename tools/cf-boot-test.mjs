@@ -2107,6 +2107,31 @@ async function checkContinuedPipes(command) {
   console.log('Passed: scripts continue pipelines across comments and newlines, preserve literal pipes, and detect a missing last stage.');
 }
 
+async function checkPreprocessorOutput(command) {
+  const source = '/spool/pre-expand.c';
+  const output = '/spool/pre-render.c';
+  await command('write /spool/pre-expand.h #define RESULT (BASE + 2)', prompt);
+  await command('append /spool/pre-expand.h #define WORD "macro\\"line"', prompt);
+  await command('append /spool/pre-expand.h typedef short item_t;', prompt);
+  await command(`write ${source} #include <stdio.h>`, prompt);
+  await command(`append ${source} #include "pre-expand.h"`, prompt);
+  await command(`append ${source} #ifdef __GNUC__`, prompt);
+  await command(`append ${source} #error unexpected GNU compiler`, prompt);
+  await command(`append ${source} #endif`, prompt);
+  await command(`append ${source} #line 40 "pre-expand"`, prompt);
+  await command(`append ${source} int main(void){item_t x; x=RESULT; puts(WORD); puts("WORD"); return x;}`, prompt);
+  await command(`cc -DBASE=40 -E ${source} > ${output}`, prompt);
+  await command('echo $?', '\r\n0\r\n');
+  const expanded = await command(`cat ${output}`, 'return x;}');
+  assert.match(expanded, /\r\n#include <stdio\.h>\r?\ntypedef int item_t;\r\n/);
+  assert.ok(expanded.includes('x=(40 + 2); puts("macro\\"line"); puts("WORD");'));
+  await command(`cc ${output}`, 'bytes of 80286 code');
+  await command('./a.out', 'macro"line\r\nWORD');
+  await command('echo $?', '\r\n42\r\n');
+  await command(`rm ${source} ${output} /spool/pre-expand.h`, prompt);
+  console.log('Passed: cc -E applies headers, conditionals, integer, string and expression macros, and emits compilable C.');
+}
+
 async function checkStdioInput(command) {
   const source = '/root/stdio.c';
   await command(`write ${source} int main(void){putchar(65); putchar(255); putchar(66); return 0;}`, prompt);
@@ -9203,6 +9228,7 @@ try {
       await checkNumberedOutput(command);
       await checkGroupedOutput(command);
       await checkContinuedPipes(command);
+      await checkPreprocessorOutput(command);
       await checkStdioInput(command);
       await checkNativeShifts(command);
       await checkRegexGrep(command);

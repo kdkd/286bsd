@@ -1,4 +1,13 @@
 ; Resident shell symbols used by the administration overlay.
+admin_import "CC_LINE_MARKER", CC_LINE_MARKER
+admin_import "CC_IDENT_BYTES", CC_IDENT_BYTES
+admin_import "CC_MACRO_KIND", CC_MACRO_KIND
+admin_import "CC_MACRO_NAME_BYTES", CC_MACRO_NAME_BYTES
+admin_import "CC_MACRO_RECORD_BYTES", CC_MACRO_RECORD_BYTES
+admin_import "cc_id_char", cc_id_char
+admin_import "cc_aliases", cc_aliases
+admin_import "cc_macros", cc_macros
+admin_import "print_stderr", print_stderr
 admin_import "bsd_last_slash", bsd_last_slash
 admin_import "asm_number", asm_number
 admin_import "asm_prefix", asm_prefix

@@ -26,6 +26,7 @@ cmd_cc:
     mov [U(literal_used)], ax
     mov [U(cc_global_count)], al
     mov [U(cc_function_count)], al
+    mov [U(cc_preprocess_only)], al
     mov [U(cc_enum_end)], ax
     mov word [U(cc_diagnostic)], U(syntax_msg)
     mov word [U(cc_alias_end)], U(cc_aliases)
@@ -40,6 +41,15 @@ cmd_cc:
     mov byte [U(cc_macro_count)], (cc_predefined_macros_end-cc_predefined_macros)/CC_MACRO_RECORD_BYTES
     pop si
 .options:
+    cmp word [si], '-E'
+    jne .include_option
+    cmp byte [si+2], ' '
+    ja .include_option
+    mov byte [U(cc_preprocess_only)], 1
+    add si, 2
+    call skip_spaces
+    jmp .options
+.include_option:
     mov ax, U(cc_include_option)
     cmp word [si], '-I'
     je .value_option
@@ -86,6 +96,10 @@ cmd_cc:
     je .usage
     call cc_open_source
     jc .syntax
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(cc_preprocess_only)], 0
+    jne cc_emit_preprocessed
+%endif
     mov byte [U(executable_ready)], 0
     push si
     mov si, U(cwd_path)
@@ -144,10 +158,6 @@ cmd_cc:
     say code_bytes
     jmp ok
 .syntax:
-%ifdef CF_COMMAND_OVERLAYS
-    cmp byte [U(stderr_to_null)], 0
-    jne .failed
-%endif
 %ifdef CF_EXTENDED_IO
     push si
 %endif
@@ -218,14 +228,20 @@ cmd_cc:
     ret
 .usage:
 %ifdef CF_COMMAND_OVERLAYS
-    cmp byte [U(stderr_to_null)], 0
-    jne .failed
-    mov si, U(cc_usage)
-    call print_stderr
+    jmp cpp_usage
 %else
     say cc_usage
-%endif
     jmp .failed
+%endif
+
+%ifdef CF_COMMAND_OVERLAYS
+cc_emit_preprocessed:
+    mov cl, [U(cc_macro_count)]
+    mov di, [U(cc_output)]
+    mov bp, [U(cc_alias_end)]
+    jmp cpp_emit
+cc_preprocess_only db 0
+%endif
 
 cc_translation_unit:
 %ifdef CF_COMMAND_OVERLAYS

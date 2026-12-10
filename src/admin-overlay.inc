@@ -10,6 +10,7 @@
 %define cmd_hostname overlay_hostname
 %include "date.inc"
 %include "cksum.inc"
+%include "cpp-output.inc"
 %include "md5.inc"
 %include "uname.inc"
 %include "sysctl-user.inc"
