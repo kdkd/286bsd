@@ -131,22 +131,28 @@ update_range:
     cmp byte [update_action], 0
     jne update_stream
 update_run:
+    jcxz .done
     mov [update_destination], dx
-    mov [update_lba], ax
     mov [update_remaining], cx
+    push word [update_source]
+    pop word [image_handle]
+    call seek_sector
+    push word [update_target]
+    pop word [image_handle]
+    mov ax, [update_destination]
+    call seek_sector
 .next:
     call update_chunk_length
     jz .done
     mov ax, [update_source]
     mov [image_handle], ax
-    mov ax, [update_lba]
-    call seek_sector
     mov dx, data_buffer
     mov cx, [update_count]
     call read_exact
     mov ax, [update_target]
     mov [image_handle], ax
-    call update_compare
+    ; Both handles are already positioned after the previous chunk.
+    call update_compare_chunk
     je .advance
     mov ax, [update_destination]
     call seek_sector
@@ -157,7 +163,6 @@ update_run:
     jne output_error
 .advance:
     mov ax, [update_sectors]
-    add [update_lba], ax
     add [update_destination], ax
     sub [update_remaining], ax
     jmp .next
@@ -437,7 +442,6 @@ update_release_name dw 0
 update_action db 0
 update_source dw 0
 update_target dw 0
-update_lba dw 0
 update_destination dw 0
 update_remaining dw 0
 update_sectors dw 0
