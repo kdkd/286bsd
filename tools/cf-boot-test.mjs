@@ -7118,19 +7118,26 @@ async function checkAssemblerRelaxation(serial) {
 async function checkAssemblerBranchCapacity(serial) {
   const clean = readFileSync(disk);
   const input = join(scratch, 'many-branches.s');
+  const tooMany = join(scratch, 'too-many-macros.s');
   const output = join(scratch, 'many-branches.bin');
   const expected = join(scratch, 'many-branches-nasm.bin');
   const macros = Array.from({length: 39}, (_, index) =>
     '%macro marker' + index + ' 0\nnop\n%endmacro');
   writeFileSync(input, ['bits 16', 'cpu 286', ...macros,
     '%rep 4224', 'jmp $+2', '%endrep', 'marker38', ''].join('\n'));
+  writeFileSync(tooMany, [...macros, '%macro marker39 0', 'nop', '%endmacro', ''].join('\n'));
   execFileSync('nasm', ['-f', 'bin', '-o', expected, input]);
   try {
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'many-branches.s', input]);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'too-many-macros.s', tooMany]);
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
       await command('as -O -b -o /spool/many-branches.bin /spool/many-branches.s',
         'as: wrote /spool/many-branches.bin');
+      const rejected = await command('as -O -b -o /spool/many-branches.bin /spool/too-many-macros.s',
+        'as: definition table full at line');
+      assert.match(rejected, /\r\n%macro marker39 0\r\n/);
+      await command('echo $?', '\r\n1\r\n');
     });
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'many-branches.bin', output]);
     assert.deepEqual(readFileSync(output), readFileSync(expected));

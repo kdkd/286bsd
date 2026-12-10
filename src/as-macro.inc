@@ -22,6 +22,12 @@ ASM_MACRO_LIMIT equ 8
 %define ASM_MACRO_CALL_ARGS 11
 %define ASM_MACRO_CALL_BYTES (ASM_MACRO_CALL_ARGS+ASM_LINE_BYTES)
 
+%ifdef CF_AS_STORAGE
+    %if asm_raw_symbols+ASM_MACRO_DISK_LIMIT*ASM_MACRO_BYTES > ASM_RELAX_OUTPUT
+        %error Assembler macro table overlaps its output buffer
+    %endif
+%endif
+
 ; Record the reader position after the opening line. Scan past the
 ; definition without assembling its body.
 asm_macro_open:
@@ -58,7 +64,7 @@ asm_macro_open:
     ret
 .full:
     add sp, 4
-    jmp asm_invalid
+    jmp asm_pp_full
 
 asm_macro_remove:
     test byte [ds:bp], ASM_PP_SKIP
