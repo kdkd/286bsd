@@ -53,6 +53,7 @@ const paths = [
   'lib/libc/stdio/fputs.c',
   'sys/i386/i386/vm_machdep.c',
   'usr.sbin/sysctl/sysctl.c',
+  'games/bcd/bcd.c',
   'games/caesar/caesar.c',
   'games/caesar/rot13.sh',
   'etc/protocols',

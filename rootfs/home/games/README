@@ -2,6 +2,7 @@
 
 On a packaged CF image, run /spool/bin/arithmetic to play over Telnet.
 See man 6 arithmetic for the rules and options.
+Run bcd '286BSD on an IBM AT' to print a punch card.
 Run /spool/bin/fortune for a message from the machine room.
 Run /spool/bin/hangman to guess a word one letter at a time.
 Run /spool/bin/morse -s SOS to print International Morse code.

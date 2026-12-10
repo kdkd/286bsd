@@ -21,8 +21,8 @@ const serverOnly = serverOutput || xtideRelease;
 const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['arithmetic', 'atinfo', 'awk', 'caesar', 'calendar', 'comm', 'diff', 'du', 'factor', 'fortune', 'getconf', 'hangman', 'hd', 'install', 'look', 'm4', 'morse', 'npxbench', 'number', 'paste', 'patch', 'pax', 'rev', 'sha256', 'sievebench', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'uudecode', 'uuencode', 'yes', 'zinfo', 'zrun'];
-const serverPorts = ['arithmetic', 'atinfo', 'awk', 'caesar', 'cal', 'calendar', 'comm', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'finger', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'hangman', 'hd', 'httpd', 'install', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'printf', 'rev', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'uudecode', 'uuencode', 'whois', 'xargs', 'yes', 'zinfo', 'zrun'];
+const extraPorts = ['arithmetic', 'atinfo', 'awk', 'bcd', 'caesar', 'calendar', 'comm', 'diff', 'du', 'factor', 'fortune', 'getconf', 'hangman', 'hd', 'install', 'look', 'm4', 'morse', 'npxbench', 'number', 'paste', 'patch', 'pax', 'rev', 'sha256', 'sievebench', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'uudecode', 'uuencode', 'yes', 'zinfo', 'zrun'];
+const serverPorts = ['arithmetic', 'atinfo', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'comm', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'finger', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'hangman', 'hd', 'httpd', 'install', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'printf', 'rev', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'uudecode', 'uuencode', 'whois', 'xargs', 'yes', 'zinfo', 'zrun'];
 const longFortune = 'At midnight the operator wrote the new kernel to a spare card';
 const binaries = ['286AT.COM', '286BSD.COM', '286ATCF.COM', '286BSDCF.COM',
   '286ATVTCF.COM', '286ATCF-SPLIT.COM', '286BSDCF-SPLIT.COM', '286ATVTCF-SPLIT.COM'];
@@ -231,6 +231,8 @@ async function installWorkstation(image) {
     await command('cmp /spool/wrapped /spool/wrap-ok && echo fmt-ok', '\r\nfmt-ok\r\n');
     await command('rm /spool/wrapped /spool/wrap-ok');
     await command('arithmetic -r 0', 'usage: arithmetic');
+    await command('bcd 286bsd', '\r\n/286BSD' + ' '.repeat(42) + '|\r\n');
+    await command('man 6 bcd | head -n 1', '\r\nBCD(6)');
     await command("printf '!\\n' | hangman", 'Word: ');
     await command('write /spool/hang-words kernel');
     await command("printf 'K\\nk\\ne\\nr\\nn\\nl' | hangman -d /spool/hang-words", 'You guessed kernel.');
@@ -411,6 +413,7 @@ try {
     await command('echo "$VALUE"', '\r\n42\r\n');
     await command('echo aaabbbccc | tr -ds b ac', '\r\nac\r\n');
     await command('arithmetic -r 0', 'usage: arithmetic');
+    await command("printf 'QR\\n' | bcd", '\r\n/QR' + ' '.repeat(46) + '|\r\n');
     await command('fortune -l', longFortune);
     await command('echo .5 | number -l', '\r\nfive tenths.\r\n');
     const factors = await command('echo 2047 +0000065537 0 3 | factor', '\r\n2047: 23 89\r\n65537: 65537\r\n');

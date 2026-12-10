@@ -2,6 +2,7 @@ apropos(1) - search manual page descriptions by keyword
 ar(1) - list or print library archive members
 arithmetic(6) - practice mental arithmetic at the terminal
 awk(1) - select text records and print their fields
+bcd(6) - display text as punch cards
 caesar(6) - rotate letters or recover a Caesar-shifted message
 calendar(1) - print upcoming reminders
 cat(1) - copy, number or squeeze lines from a file

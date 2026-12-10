@@ -1,0 +1,20 @@
+BCD(6)  286BSD Games Manual
+
+NAME
+    bcd - display text as punch cards
+
+SYNOPSIS
+    bcd [string ...]
+
+DESCRIPTION
+    Print one 48-column punch card per argument. With no arguments,
+    read one card per line from standard input. Letters appear in
+    uppercase. Unrecognized characters leave blank columns, and text
+    after column 48 is skipped.
+
+EXAMPLE
+    bcd '286BSD on an IBM AT'
+
+HISTORY
+    The punch patterns and layout come from FreeBSD 2.2.8 bcd. The
+    historical source and notices are in /usr/src/freebsd-2.2.8/games/bcd.
