@@ -26,6 +26,9 @@ disk_stage_kib equ (SAVE_SECTORS+SAVE_HOME_SECTORS+1)/2
 %endif
 
 %ifdef CF_ROOT
+%if CF_BOOT_SNAPSHOT_SEG+(SAVE_SECTORS+SAVE_HOME_SECTORS)*32 > CF_BOOT_COM_SEGMENT
+    %error Snapshot staging overlaps the standalone CF kernel
+%endif
 %if CF_BOOT_LBA <= (PROC_COUNT-TTY_COUNT)*SWAP_SECTORS || CF_BOOT_LBA+1+CF_BOOT_MAX > SAVE_LBA_A
     %error The CF boot image overlaps swap or snapshots
 %endif
@@ -38,7 +41,8 @@ disk_stage_kib equ (SAVE_SECTORS+SAVE_HOME_SECTORS+1)/2
 %endif
 %endif
 ; In real mode, use the assembler's staging bank if extended memory
-; covers it. Otherwise place just the snapshot buffer after the live arenas.
+; covers it. Otherwise place just the snapshot buffer after the live arenas,
+; or below the kernel if the standalone loader reserved that space.
 disk_stage_init:
 %ifdef CF_COMMAND_OVERLAYS
     cmp word [boot_reclaimed], 0
@@ -65,9 +69,13 @@ disk_stage_init:
 .room:
     mov dx, ax
     add dx, (SAVE_SECTORS+SAVE_HOME_SECTORS)*32
-    jc .done
+    jc .low
     cmp dx, [2]
-    ja .done
+    jbe .buffer
+.low:
+    cmp word [0], CF_BOOT_PSP_MAGIC
+    jne .done
+    mov ax, CF_BOOT_SNAPSHOT_SEG
 .buffer:
     mov di, gdt+BUILD_SRC
     call stage_base

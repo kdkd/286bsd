@@ -492,8 +492,9 @@ start:
     adc dx, 0
     mov [si+10], ax
     mov [si+12], dl
-    add ax, ((STORE_BYTES+15)/16)*16
-    adc dx, 0
+    ; Use the real-mode stack base, including the store's paragraph rounding.
+    mov ax, ss
+    call segment_base
     mov [si+18], ax
     mov [si+20], dl
 %if NETBUF_BYTES
@@ -1327,7 +1328,21 @@ schedule:
     in al, 0x20
     mov [cpu_irq_pending], al
     cmp word [active], PROC_SLEEP_WAIT
-    je console_idle_wait
+    jne .halt
+    cmp byte [serial_divisor], 0
+    je .halt
+    ; An 8250 can overrun between ticks. Leave its byte for console_getchar.
+    mov dx, [serial_port]
+    add dx, 5
+    sti
+.poll:
+    in al, dx
+    test al, 1
+    jz .poll
+    cli
+    mov word [active], PROC_RUN
+    xor bx, bx
+    jmp resume
 .halt:
     sti
     hlt

@@ -4,11 +4,9 @@ bits 16
 org 0x7c00
 %include "cf-boot-defs.inc"
 
-%define COM_SEGMENT 0x1000
-
 %macro fail_unless 1
     %1 %%ok
-    jmp failed
+    jmp near failed
 %%ok:
 %endmacro
 
@@ -49,7 +47,7 @@ start:
     fail_unless jnz
     add si, CF_BOOT_LBA
     fail_unless jnc
-    mov ax, COM_SEGMENT
+    mov ax, CF_BOOT_COM_SEGMENT
     mov es, ax
     xor bx, bx
     mov ax, si
@@ -62,10 +60,10 @@ start:
     mov cx, BOOT_MAGIC_LEN
     repe cmpsb
     pop si
-    jne failed
+    fail_unless je
     mov cx, [es:16]
     test cx, cx
-    jz failed
+    fail_unless jnz
     cmp cx, byte CF_BOOT_MAX
     ja failed
     mov ax, si
@@ -103,18 +101,19 @@ start:
     xor di, di
     mov cx, 128
     rep stosw
+    mov word [es:0], CF_BOOT_PSP_MAGIC
     push es
     int 0x12
     pop es
     shl ax, 6
     mov [es:2], ax
     cli
-    mov ax, COM_SEGMENT
+    mov ax, CF_BOOT_COM_SEGMENT
     mov ds, ax
     mov ss, ax
     mov sp, 0xfffe
     sti
-    jmp COM_SEGMENT:0x100
+    jmp CF_BOOT_COM_SEGMENT:0x100
 
 failed:
     mov si, error_message
