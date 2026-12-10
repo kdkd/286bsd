@@ -81,16 +81,21 @@ overlay_scan_substitution:
     je .invalid
     cmp al, '>'
     jne .scan
-    ; A final stdout-to-stderr redirect creates no nested capture.
+    ; A final descriptor duplication creates no nested capture.
     cmp byte [si], '&'
     jne .invalid
     lea di, [si-2]
     cmp di, bp
     jb .invalid
+    mov ch, '2'
     cmp byte [di], ' '
     jbe .destination
     cmp byte [di], '1'
+    je .numbered
+    cmp byte [di], '2'
     jne .invalid
+    mov ch, '1'
+.numbered:
     cmp di, bp
     je .invalid
     cmp byte [di-1], ' '
@@ -99,9 +104,16 @@ overlay_scan_substitution:
     inc si
     call skip_spaces
     mov al, [si]
+    cmp ch, '1'
+    je .merge
     sub al, '2'
     cmp al, 7
     ja .invalid
+    jmp short .redirect_end
+.merge:
+    cmp al, '1'
+    jne .invalid
+.redirect_end:
     inc si
     call skip_spaces
     cmp [si], bh

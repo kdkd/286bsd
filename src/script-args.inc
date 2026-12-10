@@ -227,6 +227,10 @@ overlay_shift:
     ret
 
 overlay_set:
+    cmp byte [si], 0
+    je set_list_variables
+    cmp byte [U(substitution_active)], 0
+    jne substitute_syntax
     cmp word [si], '--'
     jne .operand
     cmp byte [si+2], ' '
@@ -242,8 +246,6 @@ overlay_set:
     jmp overlay_script_args
 .operand:
     mov al, [si]
-    test al, al
-    jz set_list_variables
     cmp al, '-'
     je .options
     cmp al, '+'

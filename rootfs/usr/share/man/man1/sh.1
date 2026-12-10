@@ -40,5 +40,7 @@ continue on their own lines. One loop may use a 63-byte test or a
 
 NAME=$(PIPELINE) or NAME=`PIPELINE` captures one line of output and
 returns the last command's status. The assignment can be an element
-of a command list.
+of a command list. End the pipeline with 2>&1 to capture standard
+error along with standard output. Bare set and export can feed a
+pipeline that selects variables for capture.
 Disk-loaded CF supports arithmetic with $((EXPR)).

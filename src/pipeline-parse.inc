@@ -212,6 +212,16 @@ parse_operators:
     jmp .finish
 .stderr_descriptor:
     inc si
+    call skip_spaces
+    cmp byte [si], '1'
+    jne .stderr_numbered
+    inc si
+    call skip_spaces
+    cmp byte [si], 0
+    jne .error
+    or byte [U(redirect_append)], REDIRECT_STDERR
+    jmp .finish
+.stderr_numbered:
     call redirect_duplicate_operand
     jc .error
     cmp dl, 2

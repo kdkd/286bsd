@@ -664,9 +664,11 @@ shell_number_value:
 %include "shell-arithmetic.inc"
 
 overlay_export:
-    mov byte [U(var_export)], 1
     cmp byte [si], 0
     je env_list_exports
+    cmp byte [U(substitution_active)], 0
+    jne substitute_syntax
+    mov byte [U(var_export)], 1
     call shell_name
     jc shell_bad_assignment
     cmp byte [si], '='

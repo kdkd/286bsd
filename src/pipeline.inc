@@ -349,8 +349,15 @@ run_pipeline:
     mov al, [U(redirect_append)]
     test al, REDIRECT_STDERR | REDIRECT_QUIET | REDIRECT_ERROR_FD
     jz .last_command
-    and al, REDIRECT_QUIET
     mov ah, [U(redirect_error_fd)]
+    test al, REDIRECT_STDERR
+    jz .stderr_ready
+    mov ah, [U(stdout_descriptor)]
+    shr ah, REDIRECT_FD_SHIFT
+    cmp ah, 2
+    je .last_command
+.stderr_ready:
+    and al, REDIRECT_QUIET
     xchg ax, [U(stderr_to_null)]
     push ax
     call .last_command
