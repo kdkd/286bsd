@@ -249,6 +249,13 @@ in DOS to export it. The rebuilt loader uses the corresponding
 workstation image. Run `make dos-cf-xtide-workstation` on the host to
 build a fresh workstation pair without preinstalled tools.
 
+Run `make dos-cf-xtide-vga-cache` for an experimental workstation pair
+that caches CF reads in spare VGA memory. Copy `build/xtide-vga/286DOS.COM`
+to DOS as `VGA286.COM` and `build/xtide-vga/286BSD.IMG` as `VGA286.IMG`.
+Start it with `C:\VGA286.COM /B:9600 /I:VGA286.IMG` and run
+`diskctl cache` to see the available cache and its hit count.
+[VGA cache details](cf-storage.md#experimental-vga-sector-cache)
+
 The build uses the XTIDE revision 1 register layout, also called
 Compatibility mode on newer cards, and defaults to an NE2000 at
 `0x320`. Set `XTIDE_NE2K_BASE` to match a different NE2000 address.

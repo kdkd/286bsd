@@ -70,7 +70,7 @@ release:
 release-xtide:
 	MAKE="$(MAKE)" QEMU="$(QEMU)" NE2K_BASE="$(XTIDE_NE2K_BASE)" $(NODE) tools/release.mjs --xtide
 
-.PHONY: dos-cf dos-cf-xtide dos-cf-xtide-workstation rebuild-xtide-kernel test-dos-cf test-dos-reclaim-286 test-dos-spoolget test-dos-spoolpack test-native-kernel test-native-server test-native-xtide
+.PHONY: dos-cf dos-cf-xtide dos-cf-xtide-workstation dos-cf-xtide-vga-cache rebuild-xtide-kernel test-dos-cf test-dos-reclaim-286 test-dos-spoolget test-dos-spoolpack test-native-kernel test-native-server test-native-xtide
 .PHONY: test-native-server-runtime test-native-xtide-runtime test-native-server-admin test-native-xtide-admin
 .PHONY: test-native-server-shell test-native-server-selfhost
 ifeq ($(CF_NET),1)
@@ -138,8 +138,10 @@ dos-cf-xtide: build/xtide/286NET.COM build/shell-cf-split.bin
 	    $< build/xtide/kernel.lst build/shell-cf-split.bin
 
 dos-cf-xtide-workstation: build/xtide/286DOS.COM build/shell-cf-split.bin
-	$(NODE) tools/mkbuilddisk.mjs --cf-wide "$(or $(DISK),build/xtide/286BSD.IMG)" \
-	    $< build/xtide/kernel-at.lst build/shell-at-cf-split.bin build/shell-cf-split.bin
+dos-cf-xtide-vga-cache: build/xtide-vga/286DOS.COM build/shell-cf-split.bin
+dos-cf-xtide-workstation dos-cf-xtide-vga-cache:
+	$(NODE) tools/mkbuilddisk.mjs --cf-wide "$(or $(DISK),$(<D)/286BSD.IMG)" \
+	    $< $(<D)/kernel-at.lst build/shell-at-cf-split.bin build/shell-cf-split.bin
 
 build/xtide/286NET.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-cf-split.inc | build
 	@mkdir -p "$(@D)"
@@ -147,10 +149,11 @@ build/xtide/286NET.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-cf-spli
 	    '-DSHELL_INCLUDE="shell-cf-split.inc"' -I src/ -I build/ -f bin -l build/xtide/kernel.lst -o $@ $<
 	@printf '%s\n' "$(XTIDE_NE2K_BASE)" > "$@.ne2k-base"
 
-build/xtide/286DOS.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-at-cf-split.inc | build
+build/xtide-vga/286DOS.COM: XTIDE_WORKSTATION_FLAGS = -DCF_VGA_CACHE=1
+build/xtide/286DOS.COM build/xtide-vga/286DOS.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-at-cf-split.inc | build
 	@mkdir -p "$(@D)"
-	$(NASM) -DCF_ROOT=1 -DNO_NIC=1 -DCF_SPLIT_SHELL=1 -DCF_VT_SWAP=1 -DCF_XTIDE=1 \
-	    '-DSHELL_INCLUDE="shell-at-cf-split.inc"' -I src/ -I build/ -f bin -l build/xtide/kernel-at.lst -o $@ $<
+	$(NASM) -DCF_ROOT=1 -DNO_NIC=1 -DCF_SPLIT_SHELL=1 -DCF_VT_SWAP=1 -DCF_XTIDE=1 $(XTIDE_WORKSTATION_FLAGS) \
+	    '-DSHELL_INCLUDE="shell-at-cf-split.inc"' -I src/ -I build/ -f bin -l "$(@D)/kernel-at.lst" -o $@ $<
 
 ifneq ($(XTIDE_NE2K_BASE),$(shell cat build/xtide/286NET.COM.ne2k-base 2>/dev/null))
 build/xtide/286NET.COM: rebuild-xtide-kernel
