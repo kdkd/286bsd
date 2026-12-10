@@ -1,0 +1,20 @@
+W(1)  286BSD General Commands
+
+NAME
+    w - display active users and their commands
+
+SYNOPSIS
+    w [-h] [user]
+
+DESCRIPTION
+    w shows the system uptime and the active login sessions. LOGIN(s)
+    counts seconds from boot to login. IDLE(s) counts seconds since the
+    last terminal input. WHAT shows the foreground command or idle
+    when the shell is waiting at its prompt.
+
+    On disk-loaded systems, -h omits the uptime summary and column
+    headings. Supply a user name or numeric user ID to select sessions
+    for that account. Use who to see login times in UTC.
+
+SEE ALSO
+    last(1), top(1), uptime(1), who(1)

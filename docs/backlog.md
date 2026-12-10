@@ -101,9 +101,8 @@
    startup with `/root/rc.local`.
 6. `sievebench` runs the same integer sieve on 286BSD and modern Unix
    machines. The Dhrystone 2.1 port adds a separately timed integer
-   benchmark for GCC IA-16 and modern Unix. Record the compiler options,
-   iteration count, and elapsed time on the physical AT.
-   [Dhrystone build instructions](../ports/dhrystone/README.md)
+   benchmark for GCC IA-16 and modern Unix. Both ran on the 6 MHz IBM AT.
+   [IBM AT measurements](at-demo.md#measurements-on-the-ibm-at)
 7. `pmcheck` demonstrates a native worker fault. It checks protected
    mode and privilege level 3, then attempts `CLI`. The worker exits
    with status 126, leaving its shell and other sessions usable.

@@ -107,3 +107,22 @@ An optional Dhrystone 2.1 binary measures an integer workload and checks
 its results. Build it with GCC IA-16, copy `DHRY` to the DOS CF card, and
 run `/dos/DHRY 30000` on the AT. The host build runs the same benchmark
 on modern Unix. [Dhrystone build instructions](../ports/dhrystone/README.md)
+
+### Measurements on the IBM AT
+
+The 6 MHz IBM AT launched 286BSD from FreeDOS on its XTIDE CompactFlash
+card. The workloads ran over Telnet. The AT built `sievebench` and
+`pmcheck` from the mounted source tree. The Dhrystone binary was built
+with the GCC IA-16 options in the port instructions and its SHA-256
+matched after transfer.
+
+| Workload | Elapsed | Result |
+| --- | ---: | --- |
+| `sievebench 256` | 125.63 s | Checksum 512 |
+| `npxbench 1024` | 0.41 s | x87, checksum 8598 |
+| `npxbench -s 1024` | 0.45 s | Software, checksum 8598 |
+| Dhrystone 2.1, 30,000 iterations | 29.23 s | 1,026 Dhrystones/s, validation passed |
+
+The same sieve built with `cc -O2` on an arm64 Mac also returned
+checksum 512. `pmcheck` reported privilege level 3 and exited with
+status 126. The Telnet session remained available afterward.
