@@ -7,6 +7,18 @@
 %endif
 
 cmd_cc:
+%ifdef CF_COMMAND_OVERLAYS
+    mov di, U(cc_version_option)
+    call same
+    je .version
+    mov di, U(cc_verbose_option)
+    call same
+    jne .compile
+.version:
+    say cc_version_text
+    jmp ok
+.compile:
+%endif
     xor ax, ax
     mov [U(cc_output)], ax
 %ifdef CF_COMMAND_OVERLAYS

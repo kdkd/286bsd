@@ -1,5 +1,8 @@
 %ifdef CF_COMMAND_OVERLAYS
 cc_usage db "usage: cc [-DNAME[=VALUE]] [-UNAME] [-I DIR] [-o PATH] FILE.c",13,10,0
+cc_version_option db "--version",0
+cc_verbose_option db "-v",0
+cc_version_text db "286BSD cc ",BSD_RELEASE," (",BSD_MACHINE,")",13,10,0
 %else
 cc_usage db "usage: cc [-o PATH] FILE.c",13,10,0
 %endif
