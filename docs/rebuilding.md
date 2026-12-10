@@ -716,6 +716,49 @@ A program can use 16-bit register stack operations and simple arithmetic.
 A two-line source containing `mov ax, 37` and `ret` returns status 37
 when run.
 
+## Cross-compile with GCC IA-16
+
+The split CF shell can launch small freestanding programs built with GCC
+IA-16. The host tool generates a linker script and a startup object
+source for the current shell layout. The startup code calls C `main`
+with `argc` and `argv`, and provides `write` through the kernel's
+file descriptor interface. The linker allows up to 3,328 bytes of code
+and 512 bytes of initialized and zero-filled static data. Install GCC
+IA-16 and its matching binutils on a build host. [GCC IA-16](https://github.com/tkchia/gcc-ia16)
+
+Build the shell and generate the linker and startup files from the
+same checkout that builds the target image.
+
+```sh
+make build/shell-cf-split.bin
+node tools/ia16.mjs layout build/shell-cf-split.bin build/ia16
+cd build/ia16
+cat >hello.c <<'EOF'
+extern int write(int, const void *, unsigned int);
+
+int main(void)
+{
+    static const char message[] = "Hello from GCC IA-16.\r\n";
+    return write(1, message, sizeof(message) - 1) == sizeof(message) - 1 ? 0 : 1;
+}
+EOF
+nasm -f elf32 -o crt.o crt.asm
+ia16-elf-gcc -march=i286 -mcmodel=tiny -mcdecl -mprotected-mode \
+  -Os -ffreestanding -c hello.c -o hello.o
+ia16-elf-ld -T 286bsd.ld -o hello.elf crt.o hello.o
+cd ../..
+node tools/ia16.mjs pack build/shell-cf-split.bin build/ia16/hello.elf build/ia16/hello
+make cf-boot CF_SPLIT_SHELL=1 CF_WIDE=1 DISK=build/ia16-test.img
+node tools/cfspool.mjs put build/ia16-test.img gcc-hello build/ia16/hello
+node tools/at-probe.mjs --cf-image build/ia16-test.img --command /spool/gcc-hello
+```
+
+Pass additional compiled objects to the linker for a program with
+multiple C source files. The resulting 286BSD executable can be copied
+to a mounted DOS card or to `/spool`. This path uses a small 286BSD
+startup layer. Ports that use additional libc functions need matching
+286BSD wrappers.
+
 ## Program network clients and servers
 
 The disk-loaded server supports IPv4 datagram sockets through
