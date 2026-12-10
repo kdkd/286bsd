@@ -4288,6 +4288,8 @@ async function checkSortUnique(serial) {
     ['sort-folded', ['Zoo', 'alpha', 'Alpha', '[bracket', '  alpha', '', 'BETA', 'beta', '\tbeta', '!', '\t'].join('\n')],
     ['sort-fields', ['a x 13', 'b  x 7', 'c x 9', 'd y 1', 'e'].join('\n')],
     ['sort-colons', ['a: 3:9', 'b:2:0', 'c:03', 'd::77', 'e'].join('\n')],
+    ['uniq folded', Array.from({ length: 70 }, (_, index) => index & 1 ? 'alpha' : 'Alpha')
+      .concat('', '', 'beta', 'BETA', 'Alpha', 'alpha', 'Z').join('\n')],
   ];
   for (const [name, text] of cases) {
     writeFileSync(path, text);
@@ -4316,6 +4318,17 @@ async function checkSortUnique(serial) {
       await command('echo $?', '\r\n0\r\n');
       const encoded = await command('uuencode /spool/sort-out SORT', '\r\nend\r\n');
       assert.deepEqual(decodeUu(encoded, 'SORT'), Buffer.from(expected.join('\r\n') + '\r\n'));
+    }
+    for (const [flags, expected] of [
+      ['-i', ['Alpha', '', 'beta', 'Alpha', 'Z']],
+      ['-ci', ['  70 Alpha', '   2 ', '   2 beta', '   2 Alpha', '   1 Z']],
+      ['-id', ['Alpha', '', 'beta', 'Alpha']],
+      ['-iu', ['Z']],
+    ]) {
+      await command(`cat "/spool/uniq folded" | uniq ${flags} > /spool/sort-out`, prompt);
+      await command('echo $?', '\r\n0\r\n');
+      const encoded = await command('uuencode /spool/sort-out UNIQ', '\r\nend\r\n');
+      assert.deepEqual(decodeUu(encoded, 'UNIQ'), Buffer.from(expected.join('\r\n') + '\r\n'));
     }
     await command('WORD=$(sort -u /spool/sort-repeat)', prompt);
     await command('echo "$? $WORD"', '\r\n0 ' + word + '\r\n');

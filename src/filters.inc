@@ -47,6 +47,7 @@ rev_line_limit db "rev: input line too long",13,10,0
 %endif
 
 ; Group adjacent lines and select output as in FreeBSD 2.2.8 uniq.c.
+%define UNIQ_FOLD 8
 cmd_uniq:
     mov byte [U(uniq_flags)], 0
 .option:
@@ -64,6 +65,10 @@ cmd_uniq:
     jmp .open
 .flag:
     lodsb
+%ifdef CF_COMMAND_OVERLAYS
+    cmp al, 'i'
+    je .fold
+%endif
     cmp al, 'u'
     je .unique
     cmp al, 'd'
@@ -77,6 +82,11 @@ cmd_uniq:
     jmp .more_flags
 .unique:
     or byte [U(uniq_flags)], 1
+%ifdef CF_COMMAND_OVERLAYS
+    jmp .more_flags
+.fold:
+    or byte [U(uniq_flags)], UNIQ_FOLD
+%endif
 .more_flags:
     cmp byte [si], ' '
     ja .flag
@@ -87,7 +97,13 @@ cmd_uniq:
     mov ax, 1
     ret
 .open:
+%ifdef CF_COMMAND_OVERLAYS
+    mov al, [U(uniq_flags)]
+    and al, 7
+    cmp al, 4
+%else
     cmp byte [U(uniq_flags)], 4
+%endif
     ja .usage
 %ifdef CF_COMMAND_OVERLAYS
     cmp byte [si], 39
@@ -176,8 +192,16 @@ uniq_stream_line:
     mov si, dx
     mov di, U(uniq_previous)
     mov cx, bx
+    test byte [U(uniq_flags)], UNIQ_FOLD
+    jnz .folded
+    test cx, cx
     repe cmpsb
     jne .changed
+    jmp .repeat
+.folded:
+    call filter_fold_compare
+    jne .changed
+.repeat:
     add word [U(uniq_count)], 1
     adc word [U(uniq_count)+2], 0
     clc
@@ -204,7 +228,11 @@ uniq_stream_line:
 uniq_group:
     pusha
     mov al, [U(uniq_flags)]
+%ifdef CF_COMMAND_OVERLAYS
+    and al, 7
+%else
     test al, al
+%endif
     jz .emit
     test al, 4
     jnz .count
@@ -572,15 +600,8 @@ sort_text_key_compare:
     jne .different
     jmp .length
 .fold:
-    lodsb
-    call .upper
-    mov ah, al
-    mov al, [di]
-    inc di
-    call .upper
-    cmp ah, al
+    call filter_fold_compare
     jne .different
-    loop .fold
 .length:
     pop bx
     pop ax
@@ -600,6 +621,24 @@ sort_text_key_compare:
     mov cx, bx
     sub cx, si
 .done:
+    ret
+; Compare CX bytes using ASCII case folding and return comparison flags.
+filter_fold_compare:
+    jcxz .empty
+.byte:
+    lodsb
+    call .upper
+    mov ah, al
+    mov al, [di]
+    inc di
+    call .upper
+    cmp ah, al
+    jne .done
+    loop .byte
+.done:
+    ret
+.empty:
+    xor al, al
     ret
 .upper:
     cmp al, 'a'
@@ -1610,7 +1649,11 @@ uniq_count dw 0
 %endif
 uniq_flags db 0
 uniq_spaces db "   "
+%ifdef CF_COMMAND_OVERLAYS
+uniq_usage db "usage: uniq [-i] [-c | -du] [FILE]",13,10,0
+%else
 uniq_usage db "usage: uniq [-c | -du] [FILE]",13,10,0
+%endif
 sort_end dw 0
 sort_flags db 0
 search_literal dw 0
