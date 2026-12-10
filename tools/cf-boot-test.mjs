@@ -2280,6 +2280,21 @@ async function checkRemoveOperands(command) {
   await command('rm -f', prompt);
   await command('echo $?', '\r\n0\r\n');
   await command('cd /root', prompt);
+  await command('mkdir -p "/spool/rm tree/one/two" /tmp/rm-tree/one', prompt);
+  await command('write "/spool/rm tree/one/two/leaf" CF bytes', prompt);
+  await command('write "/spool/rm tree/one/top file" second CF file', prompt);
+  await command('write /tmp/rm-tree/one/leaf RAM bytes', prompt);
+  await command('write /spool/rm-keep preserve this file', prompt);
+  await command('rm -rf "/spool/rm tree/."', 'Read-only filesystem');
+  await command('rm -rf "/spool/rm tree/one/..//"', 'Read-only filesystem');
+  await command('rm -rf /spool', 'Read-only filesystem');
+  await command('cat "/spool/rm tree/one/two/leaf"', '\r\nCF bytes\r\n');
+  await command('rm -Rf /spool/rm-missing "/spool/rm tree" /tmp/rm-tree/', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('test -e "/spool/rm tree" -o -e /tmp/rm-tree', prompt);
+  await command('echo $?', '\r\n1\r\n');
+  await command('cat /spool/rm-keep', '\r\npreserve this file\r\n');
+  await command('rm /spool/rm-keep', prompt);
   console.log('Passed: rm and rmdir handle several paths, preserve literal names, and keep errors for directories and read-only files.');
 }
 

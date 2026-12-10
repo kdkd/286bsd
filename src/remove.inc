@@ -16,16 +16,30 @@ remove_arguments:
     jne .paths
     cmp byte [si+1], ' '
     jbe .paths
-    cmp byte [si+2], ' '
-    ja .usage
     cmp word [si], '--'
-    je .end_options
+    jne .flags
+    cmp byte [si+2], ' '
+    jbe .end_options
+.flags:
     test bl, bl
     jz .usage
-    cmp word [si], '-f'
-    jne .usage
+    inc si
+.flag:
+    lodsb
+    cmp al, 'f'
+    jne .recurse
     mov byte [U(remove_force)], 1
-    add si, 2
+    jmp .more_flags
+.recurse:
+    cmp al, 'r'
+    je .tree
+    cmp al, 'R'
+    jne .usage
+.tree:
+    mov word [U(remove_action)], U(remove_tree)
+.more_flags:
+    cmp byte [si], ' '
+    ja .flag
     call skip_spaces
     jmp .options
 .end_options:
@@ -38,6 +52,8 @@ remove_arguments:
     jne ok
     jmp .usage
 .spelling:
+    cmp word [U(remove_action)], U(remove_tree)
+    je .words
     call shell_one_path
     jnc .one
 .words:
@@ -104,7 +120,208 @@ remove_action dw 0
 remove_name dw 0
 remove_result dw 0
 remove_force db 0
-remove_usage db "usage: rm [-f] FILE ... or rmdir DIR ...",13,10,0
+remove_usage db "usage: rm [-fRr] FILE ... or rmdir DIR ...",13,10,0
+
+; Keep the traversal path separate from the canonical lookup scratch.
+remove_tree_path equ root_buffer_a
+remove_tree_record equ root_buffer_a+FILE_NAME
+
+remove_tree:
+    ; The path resolver folds dots, so reject a final . or .. first.
+    mov di, si
+    xor al, al
+    mov cx, FILE_NAME
+    repne scasb
+    jne write_error
+    dec di
+.trailing_slash:
+    cmp di, si
+    jbe write_error
+    dec di
+    cmp byte [di], '/'
+    je .trailing_slash
+    cmp byte [di], '.'
+    jne .resolve
+    cmp di, si
+    je write_error
+    cmp byte [di-1], '/'
+    je write_error
+    cmp byte [di-1], '.'
+    jne .resolve
+    dec di
+    cmp di, si
+    je write_error
+    cmp byte [di-1], '/'
+    je write_error
+.resolve:
+    push si
+    call resolve_path
+    jc .bad_path
+    call spool_stat
+    jc .ram
+    test ax, ax
+    jnz .leaf
+    test dx, dx
+    jz .bad_path                  ; The /spool mount root is fixed.
+    pop ax
+    call remove_tree_copy
+    jmp remove_tree_spool
+.ram:
+    call lookup_ram
+    jc .leaf
+    cmp byte [di+FILE_KIND], FS_DIR
+    jne .leaf
+    pop ax
+    call remove_tree_copy
+    jmp remove_tree_ram
+.leaf:
+    pop si
+    jmp remove_file
+.bad_path:
+    pop si
+    jmp write_error
+
+remove_tree_copy:
+    mov di, U(remove_tree_path)
+    call copy_string
+    lea bp, [di-1]
+    ret
+
+; CX and DX identify the spool parent. Keep its slot and generation
+; on the stack while walking a child. Each unlink uses the usual commit.
+remove_tree_spool:
+    xor bx, bx
+.scan:
+    push cx
+    push dx
+    mov dx, U(remove_tree_record)
+    mov cx, 1
+    sys SYS_SPOOL_DIRECTORY
+    pop dx
+    pop cx
+    test ax, ax
+    jnz write_error
+    cmp byte [U(remove_tree_record)], 0
+    je .next
+    mov al, [U(remove_tree_record)+SPOOL_PARENT_SLOT]
+    and al, SPOOL_SLOT_MASK
+    cmp al, dl
+    jne .next
+    cmp [U(remove_tree_record)+SPOOL_PARENT_ID], cx
+    jne .next
+    push bx
+    push cx
+    push dx
+    push bp
+    mov si, U(remove_tree_record)
+    call remove_tree_append
+    jc .error
+    test byte [U(remove_tree_record)+SPOOL_PARENT_SLOT], SPOOL_DIR
+    jz .file
+    call spool_stat
+    jc .error
+    test ax, ax
+    jnz .error
+    cmp cx, [U(remove_tree_record)+SPOOL_ID]
+    jne .error
+    call remove_tree_spool
+    jmp .child_done
+.file:
+    call remove_file
+    jmp .child_done
+.error:
+    call write_error
+.child_done:
+    pop bp
+    pop dx
+    pop cx
+    pop bx
+    mov byte [ds:bp], 0
+    test ax, ax
+    jnz .done
+.next:
+    inc bx
+    cmp bx, SPOOL_COUNT
+    jb .scan
+    mov si, U(remove_tree_path)
+    jmp remove_directory
+.done:
+    ret
+
+remove_tree_ram:
+    mov bx, U(files)
+.scan:
+    mov si, bx
+    mov di, U(remove_tree_path)
+    call match_child
+    jc .next
+    mov di, si
+.component:
+    mov al, [di]
+    inc di
+    cmp al, '/'
+    je .next
+    test al, al
+    jnz .component
+    push bx
+    push bp
+    call remove_tree_append
+    jc .error
+    cmp byte [bx+FILE_KIND], FS_DIR
+    jne .file
+    call remove_tree_ram
+    jmp .child_done
+.file:
+    call remove_file
+    jmp .child_done
+.error:
+    call write_error
+.child_done:
+    pop bp
+    pop bx
+    mov byte [ds:bp], 0
+    test ax, ax
+    jnz .done
+.next:
+    add bx, FILE_SIZE
+    cmp bx, U(files_end)
+    jb .scan
+    mov si, U(remove_tree_path)
+    jmp remove_directory
+.done:
+    ret
+
+; Append a single name, including its NUL, within the path limit.
+remove_tree_append:
+    cmp word [si], '.'
+    je .invalid
+    cmp word [si], '..'
+    jne .append
+    cmp byte [si+2], 0
+    je .invalid
+.append:
+    mov di, bp
+    mov al, '/'
+    stosb
+    mov cx, U(remove_tree_path)+FILE_NAME
+    sub cx, di
+    jbe .invalid
+.byte:
+    lodsb
+    cmp al, '/'
+    je .invalid
+    stosb
+    test al, al
+    jz .done
+    loop .byte
+.invalid:
+    stc
+    ret
+.done:
+    lea bp, [di-1]
+    mov si, U(remove_tree_path)
+    clc
+    ret
 %else
 %define remove_directory cmd_rmdir
 %define remove_file cmd_rm
