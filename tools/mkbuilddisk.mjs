@@ -22,6 +22,7 @@ const shellOverlays = [
 const serverOverlayRelinks = ['make', 'assembler', 'as-storage', 'files', 'editor', 'filters', 'language', 'pager', 'admin-net'];
 const residentKernelRelinks = [
   'overlay_current', 'exec_path', 'exec_path_set', 'user_restart', 'fault_image', 'executable_ready', 'cwd_path',
+  'shell_var_segment',
 ];
 const companion = args[0] === '--companion';
 const cfDirectories = args[0] === '--cf-dirs';
@@ -214,7 +215,8 @@ for (let at = 0; at < image.length;) {
 
 emit(Buffer.from([0]));
 const data = Buffer.concat(records);
-if (symbols.size > 4096 || image.length >= 0xfa00 || data.length + headerBytes > 0xff00) {
+const imageLimit = cfPartition ? bootMax * sectorBytes : 0xfa00;
+if (symbols.size > 4096 || image.length >= imageLimit || data.length + headerBytes > 0xff00) {
   throw new Error(`Bootstrap limits exceeded (${symbols.size} labels, ${image.length} output, ${data.length} source)`);
 }
 if (metrics.symbolicBranches < 100 || metrics.instructions < 200) {

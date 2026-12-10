@@ -127,10 +127,10 @@ cf_shell_magic_end:
 %if shell_cc_library_overlay_lba != CF_SHELL_CC_LIBRARY_LBA
     %error Invalid compiler library overlay extent
 %endif
-%if shell_cc_library_overlay_lba < CF_BOOT_LBA+1+CF_BOOT_MAX
+%if shell_cc_library_overlay_lba < CF_SHELL_LBA+1+shell_image_sectors
     %error Invalid compiler library overlay extent
 %endif
-%if shell_cc_library_overlay_lba+shell_cc_library_overlay_sectors > CF_SHELL_LBA
+%if shell_cc_library_overlay_lba+shell_cc_library_overlay_sectors > CF_SHELL_END
     %error Invalid compiler library overlay extent
 %endif
 %ifdef CF_VT_SWAP

@@ -30,6 +30,7 @@ shell_import "resident-layout_shell_expanded", shell_expanded
 shell_import "resident-layout_shell_overlay_base", shell_overlay_base
 shell_import "resident-layout_shell_overlay_end", shell_overlay_end
 shell_import "resident-layout_shell_vars", shell_vars
+shell_import "resident-layout_shell_vars_used", shell_vars_used
 shell_import "resident-layout_sort_table", sort_table
 shell_import "resident-layout_src_record", src_record
 shell_import "resident-layout_system_path_buf", system_path_buf

@@ -34,7 +34,7 @@
         %assign USER_BYTES 59*1024+256
     %endif
     %include "cf-boot-defs.inc"
-    %define CF_SHELL_NET_EDIT_LBA 254
+    %define CF_SHELL_NET_EDIT_LBA 255
     %define CF_NET_CATALOG_LBA 576
     %define CF_NET_RUNTIME_LBA 592
     %define CF_SHELL_EXTRA_LBA 608
@@ -43,7 +43,7 @@
     %define CF_SHELL_FILES_LBA 1456
     %define CF_SHELL_BUILD_LBA 1473
     %define CF_SHELL_LANGUAGE_LBA 1482
-    %define CF_SHELL_CC_LIBRARY_LBA 638
+    %define CF_SHELL_CC_LIBRARY_LBA 766
     %define CF_CC_SYMBOL_BYTES (1024+24)
     %assign CF_CC_LIBRARY_ADDR (34*1024+CF_CC_SYMBOL_BYTES)
     %define CF_CC_LIBRARY_OVERLAY 6
@@ -89,6 +89,12 @@
     %define SCRIPT_NOUNSET 4
     %define SCRIPT_NOGLOB 8
     %define SHELL_VAR_BYTES 1280
+    %define SHELL_VAR_SELECTOR 0x1f
+    %define SHELL_VAR_BANK 0x1e
+    %define SHELL_VAR_BANK_BYTES 16384
+    %define SHELL_VAR_EXT_BYTES 4096
+    %define SHELL_VAR_BANK_KIB (TTY_COUNT*SHELL_VAR_BANK_BYTES/1024)
+    %define SHELL_VAR_RAM_KIB ((SHELL_VAR_BANK-0x10)*64+SHELL_VAR_BANK_KIB)
     %define SHELL_EXPORT_BYTES 352
     %define WORKER_ENV_BYTES 512
     %define WORKER_BYTES 7680
@@ -147,7 +153,7 @@
 %endif
 %ifdef CF_VT_SWAP
     %define SHELL_BANKS 2
-    %define CF_VT_SWAP_LBA 254
+    %define CF_VT_SWAP_LBA 255
     %assign CF_VT_SWAP_SECTORS (USER_BYTES-1)/512+1
     %assign SHELL_ARENA_BYTES CF_VT_SWAP_SECTORS*512
     %assign SHELL_ARENA_PARAGRAPHS CF_VT_SWAP_SECTORS*32

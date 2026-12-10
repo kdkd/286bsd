@@ -207,7 +207,7 @@ shell_workspace
     %if U(uniq_previous)+UNIQ_LINE_MAX > U(root_buffer_a)+root_buffer_bytes
         %error uniq line buffer exceeds its workspace
     %endif
-    %if SHELL_OPERAND_LEVELS*SHELL_OPERAND_BYTES > root_buffer_bytes
+    %if SHELL_OPERAND_LEVELS*SHELL_OPERAND_BYTES+LINE_MAX+1 > root_buffer_bytes
         %error Shell pattern scratch exceeds the root read buffer
     %endif
     %if U(asm_pp_text_slots_end) > U(root_buffer_a)+root_buffer_bytes
@@ -332,6 +332,7 @@ shell_exports:
     %endif
     shell_value shell_extra_lba, CF_SHELL_LANGUAGE_LBA
     shell_value shell_vars, U(shell_vars)
+    shell_value shell_var_segment, U(shell_var_segment)
     shell_value exec_path, U(exec_path)
     shell_value exec_path_set, U(exec_path_set)
     shell_value worker_environment, W(worker_environment)

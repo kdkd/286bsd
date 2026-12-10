@@ -138,10 +138,16 @@ overlay_getopts:
 .diagnostic:
     call write_stderr_span
 .publish:
-    mov si, U(shell_vars_used)
-    mov di, U(getopts_backup)
-    mov cx, SHELL_VAR_BYTES+2
+    mov si, [U(shell_var_base)]
+    mov di, U(getopts_backup)+2
+    mov cx, [U(shell_vars_used)]
+    mov [U(getopts_backup)], cx
+    inc cx
+    push ds
+    push word [U(shell_var_segment)]
+    pop ds
     rep movsb
+    pop ds
     mov si, U(getopts_arg_name)
     mov di, U(var_name)
     call copy_string
@@ -174,10 +180,15 @@ overlay_getopts:
     mov ax, [U(getopts_status)]
     ret
 .rollback:
-    mov si, U(getopts_backup)
-    mov di, U(shell_vars_used)
-    mov cx, SHELL_VAR_BYTES+2
+    mov si, U(getopts_backup)+2
+    mov di, [U(shell_var_base)]
+    mov cx, [U(getopts_backup)]
+    mov [U(shell_vars_used)], cx
+    inc cx
+    push es
+    mov es, [U(shell_var_segment)]
     rep movsb
+    pop es
     ret
 .finish_letter:
     mov si, [U(getopts_tail)]

@@ -21,7 +21,7 @@ proc_fork:
     mov [ss:WORKER_BREAKS+bx-2*TTY_COUNT], dx
 .child:
     mov dx, [current]
-    imul si, dx, 12
+    imul si, dx, PROCESS_LDT_BYTES/2
     mov ax, [ss:LDT_STORAGE+8+si]
     call worker_code_limit
     mov [ss:WORKER_PARENT_OFFSET+bx], dx

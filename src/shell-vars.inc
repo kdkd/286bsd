@@ -309,9 +309,9 @@ shell_expand_value:
 .done:
     ret
 
+; Select a default or alternate word. A colon tests both unset and empty.
 %include "shell-fields.inc"
 
-; Select a default or alternate word. A colon tests both unset and empty.
 shell_expand_modifier:
     push bp
     xor bp, bp
@@ -533,18 +533,36 @@ shell_param_value:
 .variable:
     call shell_find_var
     jc .system
-    lea si, [bx+2]
-.name:
-    lodsb
-    test al, al
-    jnz .name
-    ret
+    jmp shell_record_value
 .system:
     call shell_system_var
     jc .empty
     jmp [bx+2]
 .empty:
     mov si, U(empty_string)
+    ret
+
+; Return a near value pointer even if the record lives in the extra bank.
+shell_record_value:
+    push es
+    mov es, [U(shell_var_segment)]
+    lea si, [bx+2]
+.name:
+    es lodsb
+    test al, al
+    jnz .name
+    cmp word [U(shell_var_base)], 0
+    jne .done
+    mov di, U(shell_var_value_buffer)
+.byte:
+    es lodsb
+    mov [di], al
+    inc di
+    test al, al
+    jnz .byte
+    mov si, U(shell_var_value_buffer)
+.done:
+    pop es
     ret
 
 shell_checked_value:
@@ -658,11 +676,17 @@ overlay_export:
     jne shell_bad_assignment
     call shell_find_var
     jc .new
+    push es
+    mov es, [U(shell_var_segment)]
     xor dx, dx
-    mov dl, [bx]
+    mov dl, [es:bx]
     call shell_measure_exports
+    pop es
     ja shell_exports_full
-    mov byte [bx+1], 1
+    push es
+    mov es, [U(shell_var_segment)]
+    mov byte [es:bx+1], 1
+    pop es
     jmp ok
 .new:
     call shell_system_var
@@ -790,14 +814,20 @@ shell_unset_one:
 
 shell_find_var:
     mov si, U(var_name)
-    jmp shell_find_var_named
+
+%include "shell-var-lookup.inc"
+shell_var_lookup shell_find_var_named
 
 shell_store_var:
     call shell_find_var
+    push es
+    mov es, [U(shell_var_segment)]
+    mov ax, [es:bx]
+    pop es
     jc .measure
-    mov al, [bx+1]
-    or [U(var_export)], al
+    or [U(var_export)], ah
 .measure:
+    push ax
     mov di, U(var_name)
     call shell_string_bytes
     mov dx, cx
@@ -805,13 +835,19 @@ shell_store_var:
     call shell_string_bytes
     add dx, cx
     add dx, 2
+    pop ax
     xor ah, ah
-    mov al, [bx]
     neg ax
     add ax, [U(shell_vars_used)]
     add ax, dx
+    cmp word [U(shell_var_base)], 0
+    je .far_limit
     add ax, [U(script_arg_bytes)]
     cmp ax, SHELL_VAR_BYTES
+    jmp .check_limit
+.far_limit:
+    cmp ax, SHELL_VAR_EXT_BYTES
+.check_limit:
     jae shell_vars_full
     cmp byte [U(var_export)], 0
     je .store
@@ -821,7 +857,9 @@ shell_store_var:
     push dx
     call shell_remove_var
     pop ax
-    mov di, U(shell_vars)
+    push es
+    mov es, [U(shell_var_segment)]
+    mov di, [U(shell_var_base)]
     add di, [U(shell_vars_used)]
     add [U(shell_vars_used)], ax
     mov ah, [U(var_export)]
@@ -830,27 +868,31 @@ shell_store_var:
     call copy_string
     mov si, U(var_value)
     call copy_string
-    mov byte [di], 0
+    mov byte [es:di], 0
+    pop es
     call getopts_reset_name
     jmp ok
 
 ; DX is the new exported record size. BX identifies the old record.
 shell_measure_exports:
+    push es
+    mov es, [U(shell_var_segment)]
     mov ax, dx
-    mov si, U(shell_vars)
+    mov si, [U(shell_var_base)]
 .next:
     xor cx, cx
-    mov cl, [si]
+    mov cl, [es:si]
     jcxz .limit
     cmp si, bx
     je .skip
-    test byte [si+1], 1
+    test byte [es:si+1], 1
     jz .skip
     add ax, cx
 .skip:
     add si, cx
     jmp .next
 .limit:
+    pop es
     cmp ax, SHELL_EXPORT_BYTES
     ret
 
@@ -869,46 +911,66 @@ shell_string_bytes:
     ret
 
 shell_remove_var:
+    push es
+    mov es, [U(shell_var_segment)]
     xor ax, ax
-    mov al, [bx]
+    mov al, [es:bx]
     test al, al
     jz .done
     mov cx, [U(shell_vars_used)]
     sub [U(shell_vars_used)], ax
-    add cx, U(shell_vars)+1
+    add cx, [U(shell_var_base)]
+    inc cx
     mov si, bx
     add si, ax
     sub cx, si
     mov di, bx
+    push ds
+    push es
+    pop ds
     rep movsb
+    pop ds
 .done:
+    pop es
     ret
 
 shell_print_exported:
-    mov di, U(shell_vars)
+    push es
+    mov es, [U(shell_var_segment)]
+    mov di, [U(shell_var_base)]
 .next:
     xor ax, ax
-    mov al, [di]
+    mov al, [es:di]
     test al, al
-    jz ok
-    cmp byte [di+1], 0
+    jz .done
+    cmp byte [es:di+1], 0
     je .skip
     push ax
     lea si, [di+2]
-    call print
+.name:
+    es lodsb
+    test al, al
+    jz .equals
+    call print_char
+    jmp .name
+.equals:
     mov al, '='
     call print_char
-    lea si, [di+2]
-.name:
-    lodsb
+.value:
+    es lodsb
     test al, al
-    jnz .name
-    call print
+    jz .newline
+    call print_char
+    jmp .value
+.newline:
     say newline
     pop ax
 .skip:
     add di, ax
     jmp .next
+.done:
+    pop es
+    jmp ok
 
 ; Echo retains the original spelling if the text has unfinished quotes.
 overlay_echo_words:

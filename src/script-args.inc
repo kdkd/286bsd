@@ -21,7 +21,11 @@ overlay_script_args:
 .store:
     mov cx, di
     sub cx, U(cc_source)
+    xor ax, ax
+    cmp word [U(shell_var_base)], 0
+    je .independent
     mov ax, [U(shell_vars_used)]
+.independent:
     add ax, cx
     cmp ax, SHELL_VAR_BYTES
     jae .no_space

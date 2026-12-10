@@ -5,7 +5,7 @@ shell_expand_for:
     mov si, U(shell_ifs_name)
     call shell_find_var_named
     jc .default
-    lea si, [bx+6]               ; Skip the header and "IFS" with its NUL.
+    call shell_record_value
     mov di, U(var_input)
     call copy_string
     inc byte [U(shell_split_ifs)]

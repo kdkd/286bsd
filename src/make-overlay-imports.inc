@@ -40,7 +40,8 @@ shell_import "make_same", same
 shell_import "make_shell_overlay_base", shell_overlay_base
 shell_import "make_shell_path_word", shell_path_word
 shell_import "make_shell_string_word", shell_string_word
-shell_import "make_shell_vars", shell_vars
+shell_import "make_shell_var_base", shell_var_base
+shell_import "make_shell_var_segment", shell_var_segment
 shell_import "make_skip_spaces", skip_spaces
 shell_import "make_world_queue", world_queue
 shell_import "make_write_bytes", write_bytes

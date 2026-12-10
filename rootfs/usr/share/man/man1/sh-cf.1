@@ -30,6 +30,8 @@ regardless of PATH. Explicit paths are also accepted. For example,
 command -pv cc finds the bundled compiler even with an empty PATH.
 Run set with no arguments to print shell variables as sorted, quoted
 assignments. Use set > FILE and later . FILE to restore their values.
+Each terminal has space for 4 KiB of variable records when enough extended
+memory is available, or 1,280 bytes in conventional memory.
 
 Use time PIPELINE to report elapsed seconds to standard error in
 hundredths. The pipeline keeps its exit status.

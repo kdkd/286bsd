@@ -115,7 +115,7 @@ swap_map:
 %ifdef CF_COMMAND_OVERLAYS
     mov word [di-2], WORKER_BYTES-1
 %endif
-    imul di, bx, 12
+    imul di, bx, PROCESS_LDT_BYTES/2
     add di, LDT_STORAGE+8+2
     mov [ss:di], ax
     mov [ss:di+2], dl

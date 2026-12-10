@@ -7,7 +7,8 @@ make_sub_old equ make_sub_input+LINE_MAX
 make_sub_new equ make_sub_old+LINE_MAX
 make_sub_word equ make_sub_new+LINE_MAX
 make_sub_limit equ make_sub_word+LINE_MAX
-%if 4*LINE_MAX > ROOT_BUFFER_BYTES
+make_env_value equ make_sub_limit
+%if 5*LINE_MAX+1 > ROOT_BUFFER_BYTES
     %error Make substitutions exceed the root read buffer
 %endif
 

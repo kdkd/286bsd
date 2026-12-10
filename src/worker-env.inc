@@ -70,8 +70,19 @@ copy_worker_environment:
     pop bx
     call worker_env_finish
 
+    push ds
     mov si, shell_vars
     mov dx, shell_vars+SHELL_VAR_BYTES
+    cmp word [shell_var_segment], SHELL_VAR_SELECTOR
+    jne .record
+    mov ax, SHELL_VAR_SELECTOR
+    lar bx, ax
+    jnz .record
+    test bh, 0x80
+    jz .record
+    mov ds, ax
+    xor si, si
+    mov dx, SHELL_VAR_EXT_BYTES
 .record:
     xor cx, cx
     mov cl, [si]
@@ -94,6 +105,7 @@ copy_worker_environment:
     jmp .record
 .done:
     mov byte [es:di], 0
+    pop ds
     popa
     ret
 

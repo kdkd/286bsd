@@ -561,6 +561,9 @@ top_memory_summary:
     cmp word [boot_extended], WORKER_HEAP_KIB
     jb .reserved
     add bp, WORKER_HEAP_BYTES/1024*(PROC_COUNT-TTY_COUNT)
+    cmp word [boot_extended], SHELL_VAR_RAM_KIB
+    jb .reserved
+    add bp, SHELL_VAR_BANK_KIB
 .reserved:
     sub bp, bx
     sub bp, di

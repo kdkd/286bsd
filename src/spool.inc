@@ -1670,8 +1670,5 @@ cf_cache_lba resw CF_DATA_CACHE_SLOTS
 cf_cache_next resw 1
 cf_cache_hits resw 1
 cf_cache_misses resw 1
-%ifdef CF_AS_STORAGE
-spool_work_bss
-%endif
 %endif
 %endmacro

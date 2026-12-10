@@ -21,6 +21,7 @@
 %include "subshell-state.inc"
 %include "eval.inc"
 %include "set-variables.inc"
+%include "shell-var-bank.inc"
 %define cmd_basename overlay_basename
 %define cmd_dirname overlay_dirname
 %include "pathname-tools.inc"

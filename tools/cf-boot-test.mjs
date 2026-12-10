@@ -5577,6 +5577,67 @@ async function checkVariableListing(serial) {
   console.log('Passed: bare set sorts and quotes assignments that can be sourced back.');
 }
 
+async function checkExtendedShellVariables(serial) {
+  const clean = readFileSync(disk);
+  const variable = (i) => `V${String(i).padStart(2, '0')}=${String.fromCharCode(97 + i % 26).repeat(96)}`;
+  const files = {
+    'vars.sh': [
+      ...Array.from({ length: 36 }, (_, i) => variable(i)),
+      'KEEP=caller', 'echo length=${#V35}',
+      '(KEEP=child; unset V35; (KEEP=inner; echo nested=$KEEP); echo child=$KEEP:${V35:-removed})',
+      'echo outer=$KEEP:${#V35}',
+      'set -- -n value', 'getopts n: key', 'echo parsed=$key:$OPTARG',
+      'TEXT=prefix.suffix', 'END=.suffix', 'echo trim=${TEXT%${END}}',
+      'PATH=/spool:/bin',
+      'set >/spool/saved-vars',
+      'unset PATH V35', '. /spool/saved-vars', 'echo restored=${#V35}:$PATH',
+      'export ENVTEST=worker-banks', 'cc -o /spool/env-worker /spool/env-worker.c',
+      '/spool/env-worker', 'echo worker=$?',
+      'make -f /spool/env.mk',
+      '',
+    ].join('\n'),
+    'vars-pressure.sh': [
+      ...Array.from({ length: 39 }, (_, i) => variable(i)),
+      `FILL=${'x'.repeat(53)}`, 'echo fill=${#FILL}',
+      'getopts n: key -n value',
+      'echo rolled-back=${OPTARG:-unset}:${key:-unset}:${#V38}',
+      'unset FILL', 'getopts n: key -n value', 'echo retry=$key:$OPTARG',
+      '',
+    ].join('\n'),
+    'env-worker.c': [
+      '#include <stdlib.h>', '#include <string.h>',
+      'int main(void) { char *s; s=getenv("ENVTEST"); if (!s) return 2; return strcmp(s,"worker-banks"); }', '',
+    ].join('\n'),
+    'env.mk': 'all:\n\t@echo make-env=$(ENVTEST)\n',
+  };
+  try {
+    for (const [name, contents] of Object.entries(files)) {
+      const path = join(scratch, name);
+      writeFileSync(path, contents);
+      execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
+    }
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      const output = await command('sh /spool/vars.sh', prompt);
+      for (const line of ['length=96', 'nested=inner', 'child=child:removed',
+        'outer=caller:96', 'parsed=n:value', 'trim=prefix', 'restored=96:/spool:/bin',
+        'worker=0', 'make-env=worker-banks']) {
+        assert.ok(output.includes(`\r\n${line}\r\n`), output);
+      }
+      assert.doesNotMatch(output, /sh:|protection fault/i);
+    }, 15000, '4M');
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      const output = await command('sh /spool/vars-pressure.sh', prompt);
+      assert.match(output, /\r\nfill=53\r\nsh: variable table is full\r\n/);
+      assert.match(output, /\r\nrolled-back=unset:unset:96\r\nretry=n:value\r\n/);
+    }, 15000, '4M');
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: extended shell variables survive sorting, sourcing, nested groups and option parsing, and reach make and native workers.');
+}
+
 async function checkRawAssembler(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'rawdata.s');
@@ -8614,6 +8675,7 @@ try {
     await checkScriptNounset(serial);
     await checkNamedScriptOptions(serial);
     await checkVariableListing(serial);
+    await checkExtendedShellVariables(serial);
     await checkWideAssembler(serial);
     await checkRawAssembler(serial);
     await checkAssemblerWideData(serial);

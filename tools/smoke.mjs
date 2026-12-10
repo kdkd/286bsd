@@ -3230,6 +3230,16 @@ async function checkTelnetCapacity(expected) {
     connected.push(client);
   }
   const first = connected[0];
+  if (expected === 5) {
+    const second = connected[1];
+    for (let i = 0; i < 14; i++) {
+      await command(`VAR${i}=${'a'.repeat(96)}`, 'at286% ', first);
+      await command(`VAR${i}=${'b'.repeat(96)}`, 'at286% ', second);
+    }
+    await command('echo "${#VAR13}:$VAR13"', '\r\n96:' + 'a'.repeat(96) + '\r\n', first);
+    await command('echo "${#VAR13}:$VAR13"', '\r\n96:' + 'b'.repeat(96) + '\r\n', second);
+    await consoleCommand('echo "local=${VAR13:-unset}"', '\r\nlocal=unset\r\n');
+  }
   first.terminal = '';
   tcp(first, 24, Buffer.from("PS1='demo# '\r\n"));
   await waitFor('custom prompt', () => first.terminal.endsWith('demo# '));

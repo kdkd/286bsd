@@ -16,6 +16,8 @@ resident_symbol "overlay_netstat", overlay_netstat
 resident_symbol "overlay_ping", overlay_ping
 resident_symbol "overlay_route", overlay_route
 resident_symbol "overlay_set_variables", overlay_set_variables
+resident_symbol "overlay_shell_prompt_value", overlay_shell_prompt_value
+resident_symbol "overlay_shell_var_init", overlay_shell_var_init
 resident_symbol "overlay_shutdown_failure", overlay_shutdown_failure
 resident_symbol "overlay_stty", overlay_stty
 resident_symbol "overlay_subshell_restore", overlay_subshell_restore

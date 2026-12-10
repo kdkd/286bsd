@@ -861,13 +861,15 @@ make_default_value:
 
 ; Shell records hold the byte count, export flag, NAME and value.
 make_environment_value:
-    mov bx, U(shell_vars)
+    push es
+    mov es, [U(shell_var_segment)]
+    mov bx, [U(shell_var_base)]
 .record:
     xor ax, ax
-    mov al, [bx]
+    mov al, [es:bx]
     test al, al
     jz .done
-    cmp byte [bx+1], 0
+    cmp byte [es:bx+1], 0
     je .skip
     mov cx, [U(make_variable_size)]
     cmp cx, ax
@@ -876,11 +878,21 @@ make_environment_value:
     lea di, [bx+2]
     repe cmpsb
     jne .skip
-    cmp byte [di], 0
+    cmp byte [es:di], 0
     jne .skip
+    lea si, [di+1]
+    mov di, U(make_env_value)
+.value:
+    es lodsb
+    mov [di], al
     inc di
+    test al, al
+    jnz .value
+    pop es
+    mov di, U(make_env_value)
     jmp make_string_value
 .done:
+    pop es
     ret
 .skip:
     add bx, ax

@@ -537,7 +537,9 @@ The disk-loaded shell accepts relative paths and uses the current directory
 for empty entries. `which` reports the selected command.
 The disk-loaded shell also accepts `NAME=value`, `$NAME`, `${NAME}`,
 `export NAME`, and `unset [-v] NAME ...`. The variable table is private to each
-terminal session and holds 1,280 bytes of names, values, and record data.
+terminal session. It holds 1,280 bytes of names, values, and record data
+in conventional memory. With enough extended memory for the private
+segments, each terminal gets a 4 KiB variable table.
 Up to 352 bytes of that table can be exported to native programs.
 Put several standalone assignments on one line, such as `CC=cc CFLAGS=`,
 to set them together.
@@ -1030,8 +1032,8 @@ administration tools share one area. Each group is read and verified when invoke
 clears that area on return. A damaged group reports an error and leaves
 the shell usable.
 The assembler and shell language groups sit before the source index.
-The build commands and compiler library have separate extents before the
-shell template. All command overlays share a 15,360-byte window on the
+The build commands and compiler library have separate disk extents.
+All command overlays share a 15,360-byte window on the
 server and AT images. The compiler also loads library support into its
 read buffer while building a program.
 Use this layout with `CF_NET=1` for the server or `CF_VT_SWAP=1` for the
@@ -1049,7 +1051,7 @@ consoles share one shell arena. Switching between those three saves or
 reloads the shell on the marked CF partition and keeps each VGA page
 in memory. Switches skip sectors filled with zeros. `swapctl` reports
 console I/O separately from worker I/O. The process arenas use 151 KiB
-with the embedded shell and 155 KiB with the disk-loaded shell.
+with the embedded shell and 158 KiB with the disk-loaded shell.
 The kernel checks the console swap geometry on the partition before
 switching two auxiliary sessions. Older boot and swap images should be
 used with their matching kernels.

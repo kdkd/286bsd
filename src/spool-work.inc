@@ -8,11 +8,11 @@
 spool_work_open:
     call spool_work_select
     jc syscall.invalid
-    cmp word [spool_work_record+bx], 0
+    cmp word [ss:SPOOL_WORK_RECORD+bx], 0
     jne .reset
     call spool_work_ram_available
     jc .disk
-    mov word [spool_work_record+bx], SPOOL_WORK_RAM_RECORD
+    mov word [ss:SPOOL_WORK_RECORD+bx], SPOOL_WORK_RAM_RECORD
     jmp .reset
 .disk:
     push bx
@@ -21,12 +21,12 @@ spool_work_open:
     call spool_free_slot
     pop si
     jc syscall.invalid
-    mov [spool_work_record+si], bx
+    mov [ss:SPOOL_WORK_RECORD+si], bx
     shr bx, 6
     inc byte [ss:SPOOL_REFS+bx-1]
     mov bx, si
 .reset:
-    mov word [spool_work_pages+bx], 0
+    mov word [ss:SPOOL_WORK_PAGES+bx], 0
     jmp vfs_empty
 
 spool_work_close:
@@ -50,7 +50,7 @@ spool_work_release:
 spool_work_release_extent:
     push di
     xor di, di
-    xchg di, [spool_work_record+bx]
+    xchg di, [ss:SPOOL_WORK_RECORD+bx]
     cmp di, SPOOL_WORK_RAM_RECORD
     jbe .done
     shr di, 6
@@ -64,7 +64,7 @@ spool_work_release_extent:
 spool_work_read:
     call spool_work_select
     jc syscall.invalid
-    cmp si, [spool_work_pages+bx]
+    cmp si, [ss:SPOOL_WORK_PAGES+bx]
     jae syscall.invalid
     call spool_work_address
     jc syscall.invalid
@@ -88,7 +88,7 @@ spool_work_write:
     jc syscall.invalid
     cmp si, SPOOL_EXTENT_SECTORS
     jae syscall.invalid
-    cmp si, [spool_work_pages+bx]
+    cmp si, [ss:SPOOL_WORK_PAGES+bx]
     ja syscall.invalid
     call spool_work_address
     jc syscall.invalid
@@ -119,9 +119,9 @@ spool_work_write:
 .count:
     mov bx, [current]
     call spool_work_select
-    cmp si, [spool_work_pages+bx]
+    cmp si, [ss:SPOOL_WORK_PAGES+bx]
     jb .done
-    inc word [spool_work_pages+bx]
+    inc word [ss:SPOOL_WORK_PAGES+bx]
 .done:
     jmp vfs_empty
 
@@ -132,7 +132,7 @@ spool_work_address:
     call vfs_user_span
     pop bx
     jc .done
-    mov ax, [spool_work_record+bx]
+    mov ax, [ss:SPOOL_WORK_RECORD+bx]
     test ax, ax
     jz .missing
     cmp ax, SPOOL_WORK_RAM_RECORD
@@ -186,8 +186,3 @@ spool_work_select:
 .invalid:
     stc
     ret
-
-%macro spool_work_bss 0
-spool_work_record resw TTY_COUNT*SPOOL_WORK_EXTENTS
-spool_work_pages resw TTY_COUNT*SPOOL_WORK_EXTENTS
-%endmacro

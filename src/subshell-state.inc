@@ -16,9 +16,16 @@ overlay_subshell_save:
     add bx, 4
     jmp .pack
 .pack_vars:
+    cmp word [U(shell_var_base)], 0
+    jne .near_vars
+    call subshell_save_bank
+    jc .full
+    jmp .pack_args
+.near_vars:
     mov si, U(subshell_var_start)
     mov cx, [U(shell_vars_used)]
     rep movsb
+.pack_args:
     mov cx, [U(script_arg_bytes)]
     mov si, U(subshell_var_end)
     sub si, cx
@@ -46,6 +53,10 @@ overlay_subshell_save:
     ret
 .rollback:
     pop ax
+    cmp word [U(shell_var_base)], 0
+    jne .blocks
+    dec byte [U(subshell_bank_depth)]
+.blocks:
     sub dx, U(root_buffer_a)
     mov cx, dx
     jcxz .full
@@ -68,10 +79,16 @@ overlay_subshell_restore:
     add bx, 4
     jmp .unpack
 .unpack_vars:
+    cmp word [U(shell_var_base)], 0
+    jne .near_vars
+    call subshell_restore_bank
+    jmp .unpack_args
+.near_vars:
     mov di, U(subshell_var_start)
     mov cx, [U(shell_vars_used)]
     rep movsb
     mov byte [di], 0
+.unpack_args:
     mov cx, [U(script_arg_bytes)]
     mov di, U(subshell_var_end)
     sub di, cx
@@ -98,6 +115,57 @@ subshell_restore_blocks:
     ret
 .corrupt:
     sys SYS_FAULT
+
+; Extended shells keep each saved variable table in their private LDT
+; segment. The small script frames still hold the ordinary shell state.
+subshell_save_bank:
+    pusha
+    xor ax, ax
+    mov al, [U(subshell_bank_depth)]
+    cmp al, SHELL_VAR_BANK_BYTES/SHELL_VAR_EXT_BYTES-1
+    jae .full
+    inc ax
+    mov [U(subshell_bank_depth)], al
+    mov cx, SHELL_VAR_EXT_BYTES
+    mul cx
+    mov di, ax
+    xor si, si
+    call subshell_copy_bank
+    popa
+    clc
+    ret
+.full:
+    popa
+    stc
+    ret
+
+subshell_restore_bank:
+    pusha
+    xor ax, ax
+    mov al, [U(subshell_bank_depth)]
+    test al, al
+    jz subshell_restore_blocks.corrupt
+    dec byte [U(subshell_bank_depth)]
+    mov cx, SHELL_VAR_EXT_BYTES
+    mul cx
+    mov si, ax
+    xor di, di
+    call subshell_copy_bank
+    popa
+    ret
+
+subshell_copy_bank:
+    mov cx, [U(shell_vars_used)]
+    inc cx
+    mov ax, [U(shell_var_segment)]
+    push ds
+    push es
+    mov ds, ax
+    mov es, ax
+    rep movsb
+    pop es
+    pop ds
+    ret
 
 subshell_fields:
     dw U(cwd_path), 2*FILE_NAME

@@ -7,6 +7,12 @@
 %if PROCESS_KIB+(NETBUF_BYTES+1023)/1024 > (WORKER_HEAP_BANK-0x10)*64
     %error Large worker arenas overlap the ordinary high memory layout
 %endif
+%if WORKER_HEAP_KIB > (SHELL_VAR_BANK-0x10)*64
+    %error Shell variable banks overlap the extended worker arenas
+%endif
+%if SHELL_VAR_RAM_KIB > (SPOOL_WORK_RAM_BANK-0x10)*64
+    %error Shell variable banks overlap the CF work memory
+%endif
 
 proc_sbrk:
     cmp bx, 2*TTY_COUNT
@@ -18,7 +24,7 @@ proc_sbrk:
 .old_break:
     mov dx, ax
     add dx, [bp+F_BX]
-    imul di, bx, 12
+    imul di, bx, PROCESS_LDT_BYTES/2
     cmp dx, [ss:LDT_STORAGE+8+di]
     jbe .invalid
     cmp dx, WORKER_HEAP_BYTES
@@ -91,7 +97,7 @@ worker_heap_map:
     add di, gdt+FIRST_ALIAS
     mov [es:di+2], ax
     mov [es:di+4], dl
-    imul di, bx, 12
+    imul di, bx, PROCESS_LDT_BYTES/2
     add di, LDT_STORAGE+8
     mov [ss:di+2], ax
     mov [ss:di+4], dl
@@ -107,13 +113,13 @@ worker_data_limit:
     shl di, 2
     dec dx
     mov [es:gdt+FIRST_ALIAS+di], dx
-    imul di, bx, 12
+    imul di, bx, PROCESS_LDT_BYTES/2
     mov [ss:LDT_STORAGE+16+di], dx
     inc dx
     ret
 
 ; AX is the highest byte address the worker can execute.
 worker_code_limit:
-    imul di, bx, 12
+    imul di, bx, PROCESS_LDT_BYTES/2
     mov [ss:LDT_STORAGE+8+di], ax
     ret

@@ -31,6 +31,11 @@ org 0x100
 %assign FIRST_LDT 0x28
 %assign USER_CODE 0x0f
 %assign USER_DATA 0x17
+%ifdef CF_COMMAND_OVERLAYS
+    %assign PROCESS_LDT_BYTES 32
+%else
+    %assign PROCESS_LDT_BYTES 24
+%endif
 %assign FIRST_ALIAS (FIRST_LDT+8*PROC_COUNT)
 %assign TEMPLATE_SEG (FIRST_ALIAS+8*PROC_COUNT)
 %assign STORE_SEG (TEMPLATE_SEG+8)
@@ -181,6 +186,12 @@ org 0x100
 %else
     %assign STACK_STATE_END TEXT_STATE_END
 %endif
+%ifdef CF_AS_STORAGE
+    ; Keep the CF capture records off the DOS loader's main segment.
+    %assign SPOOL_WORK_RECORD STACK_STATE_END
+    %assign SPOOL_WORK_PAGES (SPOOL_WORK_RECORD+2*TTY_COUNT*SPOOL_WORK_EXTENTS)
+    %assign STACK_STATE_END (SPOOL_WORK_PAGES+2*TTY_COUNT*SPOOL_WORK_EXTENTS)
+%endif
 %ifdef CF_NATIVE_SOCKETS
     ; Keep the per-terminal link buffers out of the nearly full store segment.
     %assign CLOCK_LINK_BASE STACK_STATE_END
@@ -206,7 +217,7 @@ org 0x100
 %else
     %assign LDT_STORAGE ((STACK_CLEAR_END+7)&~7)
 %endif
-%assign LDT_END (LDT_STORAGE+24*PROC_COUNT)
+%assign LDT_END (LDT_STORAGE+PROCESS_LDT_BYTES*PROC_COUNT)
 %ifdef CF_COMMAND_OVERLAYS
     %assign VGA_FONT_GLYPHS 128
     %assign VGA_PALETTE_BYTES (256*3)
@@ -475,6 +486,32 @@ start:
 .ldt_template:
     mov cx, 12
     rep movsw
+%ifdef CF_COMMAND_OVERLAYS
+    ; Only shell LDTs can map a variable bank. Leave worker entries empty.
+    xor ax, ax
+    stosw
+    stosw
+    stosw
+    stosw
+    cmp dx, PROC_COUNT-TTY_COUNT
+    jbe .ldt_next
+    cmp word [boot_high], 0
+    je .ldt_next
+    cmp word [boot_extended], SHELL_VAR_RAM_KIB
+    jb .ldt_next
+    mov ax, PROC_COUNT
+    sub ax, dx
+    push dx
+    mov cx, SHELL_VAR_BANK_BYTES
+    mul cx
+    add dl, SHELL_VAR_BANK
+    mov word [es:di-8], SHELL_VAR_BANK_BYTES-1
+    mov [es:di-6], ax
+    mov [es:di-4], dl
+    mov byte [es:di-3], 0xf2
+    pop dx
+.ldt_next:
+%endif
     dec dx
     jnz .ldt_init
 
@@ -488,7 +525,7 @@ start:
     mov [di+2], ax
     mov [di+4], dl
     add di, 8
-    add ax, 24
+    add ax, PROCESS_LDT_BYTES
     adc dx, 0
     loop .ldt_bases
 
@@ -519,7 +556,7 @@ start:
     mov [es:di+12], dl
     mov [si+2], ax
     mov [si+4], dl
-    add di, 24
+    add di, PROCESS_LDT_BYTES
     add si, 8
     cmp cx, PROC_COUNT-TTY_COUNT
     jbe .worker_base
@@ -1866,7 +1903,7 @@ gdt:
     dw 3999,0x8000,0x920b,0
     dw 43,0,0x8100,0
 %rep PROC_COUNT
-    dw 23,0,0x8200,0
+    dw PROCESS_LDT_BYTES-1,0,0x8200,0
 %endrep
 %rep TTY_COUNT
     dw SHELL_ARENA_BYTES-1,0,0x9200,0

@@ -2,7 +2,11 @@
 ; Unlike clock-module linking, the assembler begins with an empty output
 ; arena and never consults the running COM. Symbol offsets come from pass 1.
 %define BOOT_SRC_LBA 1024
-%define BOOT_IMAGE_LIMIT 0xfa00
+%ifdef CF_ROOT
+    %define BOOT_IMAGE_LIMIT (CF_BOOT_MAX*512)
+%else
+    %define BOOT_IMAGE_LIMIT 0xfa00
+%endif
 %define BOOT_SYMBOLS 4096
 %define BOOT_PASS 0xff00
 %define BOOT_LABEL_NEXT 0xff02
