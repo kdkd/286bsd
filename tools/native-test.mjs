@@ -608,7 +608,11 @@ export async function checkDescriptors(command, guest, games, splitShell) {
   await command('write slots.c int main(void){ char c[1];', 'at286% ');
   await command('append slots.c int a=open("/tmp/fd-shared",0),b=open("/tmp/fd-shared",0);', 'at286% ');
   await command('append slots.c int d=open("/dev/null",0),e=open("/dev/null",0);', 'at286% ');
-  await command('append slots.c if(a!=3 || b!=4 || d!=5 || e!=6 || open("/dev/null",0)!=-1) return 1;', 'at286% ');
+  await command('append slots.c if(a!=3 || b!=4 || d!=5 || e!=6) return 1;', 'at286% ');
+  if (splitShell) {
+    await command('append slots.c int fd; for(fd=7;fd<10;fd++) if(open("/dev/null",0)!=fd) return 1;', 'at286% ');
+  }
+  await command('append slots.c if(open("/dev/null",0)!=-1) return 1;', 'at286% ');
   await command('append slots.c if(read(a,c,1)!=1 || read(a,c,1)!=1 || read(b,c,1)!=1 || c[0]!=\'s\') return 2;', 'at286% ');
   await command('append slots.c if(close(b)!=0 || open("/dev/null",0)!=4) return 3; return 0; }', 'at286% ');
   await command('cc slots.c', 'bytes of 80286 code');

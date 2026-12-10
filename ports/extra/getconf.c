@@ -21,7 +21,7 @@ static int system_values(char *name)
         show(name, "INT_MIN", "-32768") ||
         show(name, "INT_MAX", "32767") ||
         show(name, "UINT_MAX", "65535") ||
-        show(name, "OPEN_MAX", "7") ||
+        show(name, "OPEN_MAX", "10") ||
         show(name, "_POSIX_VERSION", "undefined");
 }
 

@@ -390,7 +390,7 @@ try {
     assert.equal(atinfo.replace('atinfo -g\r\nContent-Type: text/plain\r\n\r\n', '')
       .replace(/\/spool: \d+ used, \d+ free slots\r\n/, ''),
       bootLog.replace('dmesg\r\n', ''));
-    await command('getconf OPEN_MAX', '\r\n7\r\n');
+    await command('getconf OPEN_MAX', '\r\n10\r\n');
     await command("awk -F: '/root/ {print $1, NF}' /etc/passwd", '\r\nroot 7\r\n');
     await command("printf 'build link\\nlink install' | tsort", '\r\nbuild\r\nlink\r\ninstall\r\n');
     await command('getconf PATH_MAX /spool', '\r\n64\r\n');
