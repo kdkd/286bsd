@@ -183,11 +183,12 @@ Boot the CF server or CF workstation with directories enabled. `rebuild-shell.sh
 assembles the resident server shell, the compiler and its library, and
 the other server overlays in `/spool/net-obj`. It links the resident
 shell to the command entry points emitted by the guest assembler.
+Use `-n world` to also build the runtime, linked DOS loader, and DOS
+repacker in the same invocation.
 
 ```sh
 srcmount
-sh /usr/src/sys/kern/rebuild-shell.sh -n
-make -f /usr/src/sys/kern/Makefile.net-shell native-linked-kernel
+sh /usr/src/sys/kern/rebuild-shell.sh -n world
 ```
 
 Run the rebuild from a writable directory to pick up edited includes.
@@ -197,10 +198,16 @@ an edit can grow into that space without moving the overlays. Each overlay
 must fit its recorded sectors. Keep the shell workspaces and worker ABI
 in their installed locations.
 After the first build, pass an overlay name, such as `-n language`, to
-rebuild it and relink the shell. Run a full build after editing resident
-code that changes exported addresses or the resident size, or after a
-build stops before linking the shell. Pass
-`NET_FLAGS="-DCF_XTIDE=1 -DNE2K_BASE=0x320"` to make for the XTIDE server.
+rebuild it and relink the shell, then run
+`make -f /usr/src/sys/kern/Makefile.net-shell native-linked-kernel`.
+Run a full build after editing resident code that changes exported
+addresses or the resident size, or after a build stops before linking
+the shell. For the XTIDE server, set these flags in the shell before
+running `-n world`.
+
+```sh
+NET_FLAGS="-DCF_XTIDE=1 -DNE2K_BASE=0x320"
+```
 
 Reboot to FreeDOS and run `SPOOLGET` with the image that holds the build
 outputs and the matching server image. The utility copies the rebuilt
@@ -210,6 +217,10 @@ on the server, pass its image as both inputs.
 ```dos
 SPOOLGET /N C:\286NET.IMG C:\286NET.IMG C:\NEWNET.IMG C:\NEWNET.COM
 ```
+
+To run the repacker built by `-n world`, export it to an unused DOS
+file with `SPOOLGET C:\286NET.IMG spoolget.com C:\NEWGET.COM`. Use
+`NEWGET` as the command name in the repack step.
 
 For a workstation build, use the workstation image as the first input.
 

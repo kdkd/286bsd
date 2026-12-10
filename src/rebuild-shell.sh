@@ -17,10 +17,19 @@ if [ "${1:-}" = -n ]; then
 fi
 
 if [ "$#" -gt 1 ]; then
-    echo "usage: rebuild-shell.sh [-n] [overlay|all]"
+    echo "usage: rebuild-shell.sh [-n] [overlay|all] or rebuild-shell.sh -n world"
     exit 2
 fi
 part=${1:-all}
+world=no
+if [ "$part" = world ]; then
+    if [ "$obj" = /spool ]; then
+        echo "rebuild-shell: use -n world to build the server"
+        exit 2
+    fi
+    part=all
+    world=yes
+fi
 case "$part" in
     all)
         if [ "$obj" = /spool ]; then
@@ -84,4 +93,9 @@ else
         echo "rebuild-shell: resident addresses changed, rebuild all server overlays"
         exit 1
     fi
+fi
+
+if [ "$world" = yes ]; then
+    make -f /usr/src/sys/kern/Makefile.net-shell NET_FLAGS="${NET_FLAGS:-}" native-linked-kernel
+    as -O -I /usr/src/sys/kern -I /usr/src/ports -b -o /spool/spoolget.com /usr/src/ports/spoolget.s
 fi

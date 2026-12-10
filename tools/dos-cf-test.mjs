@@ -791,9 +791,16 @@ async function checkNativeServerShell() {
   await boot(false, async (expect, command) => {
     await expect('rootfs: ' + imageName + ' on DOS CF');
     await command('srcmount', 'Mounted read-only /usr/src overlay');
-    const build = await command('sh /usr/src/sys/kern/rebuild-shell.sh -n', prompt, true, 1200000);
+    if (net) await command('NET_FLAGS=-DNE2K_BASE=' + ne2kBase, prompt);
+    const build = await command('sh /usr/src/sys/kern/rebuild-shell.sh -n' + (net ? ' world' : ''),
+      prompt, true, 1500000);
     assert.match(build, /as: wrote \/spool\/net-obj\/resident-map\.sym/);
     assert.match(await command('echo $?', prompt), /\r\n0\r\n/, build);
+    if (net) {
+      assert.ok(build.includes('-DNE2K_BASE=' + ne2kBase + ' -I'), build);
+      assert.match(build, /as: wrote \/spool\/net-obj\/linked-kernel\.com/);
+      assert.match(build, /as: wrote \/spool\/spoolget\.com/);
+    }
     console.log('Native stock server shell rebuilt.');
     await command('cp /spool/net-obj/shell.bin /spool/net-obj/shell.stock', prompt);
     for (const file of relocateResident ? files : ['language']) {
@@ -828,9 +835,11 @@ async function checkNativeServerShell() {
     assert.match(link, /as: wrote \/spool\/net-obj\/linked-kernel\.com/);
     await command('echo $?', '\r\n0\r\n');
     console.log('Native server loader linked.');
-    const exporter = await command('as -O -I /usr/src/sys/kern -I /usr/src/ports -b -o /spool/spoolget.com ' +
-      '/usr/src/ports/spoolget.s', prompt, true, 120000);
-    assert.match(exporter, /as: wrote \/spool\/spoolget\.com/);
+    if (!net) {
+      const exporter = await command('as -O -I /usr/src/sys/kern -I /usr/src/ports -b -o /spool/spoolget.com ' +
+        '/usr/src/ports/spoolget.s', prompt, true, 120000);
+      assert.match(exporter, /as: wrote \/spool\/spoolget\.com/);
+    }
     await command('halt', 'System halted', false);
   }, '8M');
 
