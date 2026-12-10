@@ -6,7 +6,7 @@ import {
   groupCount, groupSectors, rootLba, rootSourceLba, sectorBytes, spoolDirectoryMagic, spoolLba,
   networkStore, netCatalogLba, netRuntimeLba, shellBinary, shellEnd, shellLayoutMagic, shellLayoutOffset, shellLba, shellMagic,
   shellStoreLayout, sourceLba,
-  spoolMagic, spoolWideMagic, volumeSectors, sourceVolumeSectors,
+  spoolMagic, spoolWideMagic, volumeSectors, sourceVolumeSectors, splitVolumeSectors,
   wideGroupCount, wideVolumeSectors, maxVolumeSectors, terminalCount, volumeMagic,
   vtSwapGeometryOffset, vtSwapLba, vtSwapMagic,
 } from './cf-layout.mjs';
@@ -293,7 +293,7 @@ if (companion) {
       throw new Error('The server and workstation use different worker runtimes');
     }
   }
-  let partitionSectors = sourceVolumeSectors;
+  let partitionSectors = shell ? splitVolumeSectors : sourceVolumeSectors;
   if (cfWide) partitionSectors = shell ? maxVolumeSectors : wideVolumeSectors;
   execFileSync(process.execPath, [new URL('mkswap.mjs', import.meta.url).pathname, output]);
   const fd = openSync(output, 'r+');
@@ -344,6 +344,8 @@ if (companion) {
     }
     const sourceExtraLimit = (shell?.overlays ?? []).reduce((limit, { lba }) =>
       lba >= sourceExtraLba ? Math.min(lba, limit) : limit, sourceLba);
+    const sourceMainLimit = (shell?.overlays ?? []).reduce((limit, { lba }) =>
+      lba >= sourceLba ? Math.min(lba, limit) : limit, sourceEnd);
     writeSync(fd, packed, 0, packed.length, bootstrapLba * sectorBytes);
     writeSourceTree(fd, {
       afterRoot: Math.max(rootSourceLba, rootEnd),
@@ -352,7 +354,7 @@ if (companion) {
       embeddedShell: Boolean(root && !shell),
       kernelEnd,
       shellIncludes,
-      mainLimit: sourceEnd,
+      mainLimit: sourceMainLimit,
       tailLimit: partitionSectors,
     });
     if (root) {

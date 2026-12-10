@@ -4703,6 +4703,18 @@ async function checkMakeSyntax(serial) {
       'extract:',
       '\t@head -n 1 < /spool/make-redirect.data > /spool/make-redirect.out', '',
     ].join('\n')],
+    ['make-comment-large.mk', [
+      '#' + 'description '.repeat(300),
+      'FIRST=one\\', '  #' + 'continued note '.repeat(300),
+      'SECOND=two', 'all: nested',
+      "\t@echo '[# literal]' $(FIRST) $(SECOND)",
+      '.include "make-comment-fragment.mk"',
+      ' '.repeat(1600) + '# final comment without newline',
+    ].join('\r\n')],
+    ['make-comment-fragment.mk',
+      '#' + 'included description '.repeat(150) + '\nnested:\n\t@echo nested rule\n'],
+    ['make-over-limit.mk',
+      'VALUE=' + 'x'.repeat(1500) + '\nall:\n\t@echo invalid rule ran\n'],
     ['make-lex.c', 'int main(void){return MAKE_TEST + SECOND_FLAG;}\n'],
     ['make-lex.mk', [
       '# test comments and continued assignments',
@@ -4754,6 +4766,11 @@ async function checkMakeSyntax(serial) {
     await expect(prompt);
     await command('make -f /spool/make-redirect.mk', '\r\nnext recipe\r\n');
     await command('cat /spool/make-redirect.out', 'streamed first line');
+    await command('make -f /spool/make-comment-large.mk',
+      '\r\nnested rule\r\n[# literal] one  two\r\n');
+    const tooLarge = await command('make -f /spool/make-over-limit.mk', 'missing or invalid build rule');
+    assert.doesNotMatch(tooLarge, /invalid rule ran/);
+    await command('echo $?', '\r\n1\r\n');
     const preview = await command('make -f /spool/make-lex.mk -n', '\r\necho build#check\r\n');
     assert.match(preview, /\r\ncc -DMAKE_TEST=42 -D SECOND_FLAG -o \/spool\/make-lex \/spool\/make-lex\.c\r\n/);
     assert.match(preview, /\r\necho \/spool\/make-lex \/spool\/make-lex\.c +\/spool\/host\.bin\r\n/);
@@ -5108,6 +5125,7 @@ async function checkMakeIncludes(serial) {
   const clean = readFileSync(disk);
   const recipe = '\nboundary:\n\t@echo manifest at limit\n';
   const atLimit = '#'.padEnd(1271 - recipe.length, '=') + recipe;
+  const assignmentAtLimit = 'SPARE='.padEnd(1271 - recipe.length, 'x') + recipe;
   const files = [
     ['mk-project', 'VALUE=-DMAKE_TEST=1\n.include "cfg/shared flags.mk" # local settings\n' +
       '.include "/spool/mk-recipe"'],
@@ -5128,8 +5146,9 @@ async function checkMakeIncludes(serial) {
     ['mk-long', '.include "mk-padded"\n.include "mk-padded"\n'],
     ['mk-padded', '# 286BSD make fragment used to test the total manifest length\n'.repeat(13)],
     ['mk-at-limit', atLimit],
-    ['mk-cli-limit', 'SPARE='.padEnd(1271 - recipe.length, 'x') + recipe],
-    ['mk-over-limit', atLimit + '\n'],
+    ['mk-cli-limit', assignmentAtLimit],
+    ['mk-comment-over-limit', atLimit + '\n'],
+    ['mk-over-limit', assignmentAtLimit + '\n'],
   ];
   for (const [name, contents] of files) {
     const input = join(scratch, name);
@@ -5151,6 +5170,7 @@ async function checkMakeIncludes(serial) {
     await command('cd /spool/project', prompt);
     await command('make', 'cc: wrote /spool/from-fragments');
     await command('make -f /spool/mk-at-limit', '\r\nmanifest at limit\r\n');
+    await command('make -f /spool/mk-comment-over-limit', '\r\nmanifest at limit\r\n');
     await command('make -f /spool/mk-cli-limit VALUE=overflow', 'make: missing or invalid build rule');
     await command('echo $?', '\r\n1\r\n');
     await command('make -f /spool/mk-cli-limit', '\r\nmanifest at limit\r\n');

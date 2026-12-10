@@ -70,9 +70,11 @@ const relocatedLanguageLbas = [...languageWithFixedLibrary, 626, 627];
 const oldShellAtExtraLba = 625;
 const legacyAtAssemblerLba = 883;
 const libraryLba = define('CF_SHELL_CC_LIBRARY_LBA');
-const shellBuildLba = define('CF_SHELL_BUILD_LBA');
+export const shellBuildLba = define('CF_SHELL_BUILD_LBA');
+export const shellBuildEnd = define('CF_SHELL_BUILD_END');
 const oldFixedLibraryLba = 638;
-const buildLimits = new Map([[632, oldFixedLibraryLba], [1472, 1484], [shellBuildLba, languageLba]]);
+const buildLimits = new Map([[632, oldFixedLibraryLba], [1472, 1484], [1473, languageLba],
+  [shellBuildLba, shellBuildEnd]]);
 const netEditorLba = define('CF_SHELL_NET_EDIT_LBA');
 const legacyNetAssemblerLba = 592;
 const assemblerLimit = define('CF_SHELL_AS_END');
@@ -99,7 +101,7 @@ export const filterLba = define('CF_SHELL_FILTER_LBA');
 const pagerLba = define('CF_SHELL_PAGER_LBA');
 const filesOverlayLba = define('CF_SHELL_FILES_LBA');
 const pagerLimits = new Map([[883, rootLba], [pagerLba, filesOverlayLba]]);
-const filesLimits = new Map([[113, bootLba], [filesOverlayLba, shellBuildLba]]);
+const filesLimits = new Map([[113, bootLba], [filesOverlayLba, languageLba]]);
 export const moveMagic = Buffer.from('286BSD-MOVE-v1\0');
 export const moveChecksumOffset = 16;
 
@@ -111,6 +113,7 @@ export const minSpoolSectors = define('CF_SPOOL_MIN_SECTORS');
 export const volumeSectors = define('CF_SPOOL_SECTORS');
 export const legacySourceVolumeSectors = define('CF_SPOOL_LEGACY_SOURCE_SECTORS');
 export const sourceVolumeSectors = define('CF_SPOOL_SOURCE_SECTORS');
+export const splitVolumeSectors = define('CF_SPOOL_SPLIT_SECTORS');
 export const wideVolumeSectors = define('CF_SPOOL_WIDE_SECTORS');
 export const maxVolumeSectors = define('CF_SPOOL_MAX_SECTORS');
 export const groupCount = define('SPOOL_GROUPS');
@@ -140,12 +143,13 @@ if ((groupFiles + 1) * recordBytes !== sectorBytes ||
     assemblerLba < rootSourceLba || assemblerLba >= assemblerLimit || assemblerLimit >= spoolLba ||
     libraryLba <= shellLba || libraryLba >= shellEnd ||
     filterLba < rootSourceLba || filterLba >= pagerLba || pagerLba >= filesOverlayLba ||
-    filesOverlayLba >= shellBuildLba || shellBuildLba >= languageLba ||
+    filesOverlayLba >= languageLba || shellBuildLba < sourceLba || shellBuildLba >= shellBuildEnd ||
+    shellBuildEnd > spoolLba - 2 * rootBankSectors ||
     maxFileBytes !== extentSectors * sectorBytes - 1 ||
     spoolLba + groupSectors > minSpoolSectors ||
     spoolLba + groupCount * groupSectors > volumeSectors ||
     legacySourceVolumeSectors <= volumeSectors || sourceVolumeSectors <= legacySourceVolumeSectors ||
-    sourceVolumeSectors >= wideVolumeSectors ||
+    sourceVolumeSectors >= splitVolumeSectors || splitVolumeSectors >= wideVolumeSectors ||
     wideVolumeSectors >= maxVolumeSectors || maxVolumeSectors > 0x8000 ||
     spoolLba + wideGroupCount * groupSectors > wideVolumeSectors ||
     wideGroupCount * (groupFiles + 1) - 1 > parentSlotMask) {
@@ -315,7 +319,7 @@ export function shellBinary(image) {
         }
       } else if (label === 'shell_build_overlay') {
         lba = build;
-        const limit = separateAssembler ? extra : buildLimits.get(lba);
+        const limit = separateAssembler && lba !== shellBuildLba ? extra : buildLimits.get(lba);
         if ((!separateAssembler && extraEnd > lba) || lba + count > limit) {
           throw new Error('Invalid make overlay extent');
         }
@@ -324,7 +328,7 @@ export function shellBinary(image) {
         if (lba + count > pagerLimits.get(lba)) throw new Error('Invalid pager overlay extent');
       } else if (label === 'shell_files_overlay') {
         lba = files;
-        const limit = lba === filesOverlayLba ? build : filesLimits.get(lba);
+        const limit = lba === filesOverlayLba ? Math.min(build, languageLba) : filesLimits.get(lba);
         if (lba + count > limit) throw new Error('Invalid file command overlay extent');
       } else if (label === 'shell_as_storage_overlay') {
         if (count > storageOverlaySectors) throw new Error('Invalid assembler storage overlay extent');

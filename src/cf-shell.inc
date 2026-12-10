@@ -92,7 +92,7 @@ cf_shell_magic_end:
 %if shell_build_overlay_lba != CF_SHELL_BUILD_LBA
     %error Invalid make overlay extent
 %endif
-%if shell_build_overlay_lba+shell_build_overlay_sectors > CF_SHELL_LANGUAGE_LBA
+%if shell_build_overlay_lba+shell_build_overlay_sectors > CF_SHELL_BUILD_END
     %error Invalid make overlay extent
 %endif
 %if shell_assembler_overlay_lba != CF_SHELL_AS_LBA
@@ -116,7 +116,7 @@ cf_shell_magic_end:
 %if shell_files_overlay_lba != CF_SHELL_FILES_LBA
     %error Invalid file command overlay extent
 %endif
-%if shell_files_overlay_lba+shell_files_overlay_sectors > CF_SHELL_BUILD_LBA
+%if shell_files_overlay_lba+shell_files_overlay_sectors > CF_SHELL_LANGUAGE_LBA
     %error Invalid file command overlay extent
 %endif
 %ifdef CF_VT_SWAP

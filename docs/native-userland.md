@@ -304,8 +304,8 @@ own rules. A target with a recorded modification time is current when it is
 strictly newer than all its dated prerequisites on `/spool` or `/dos`.
 Equal or unavailable timestamps trigger
 a build. Missing prerequisites and cycles stop the build.
-Disk-loaded shells accept Makefiles up to 1,271 bytes and support pipes and
-redirection in recipes when `make` runs directly. Each rule or recipe line
+Disk-loaded shells support pipes and redirection in recipes when `make`
+runs directly. Each rule or recipe line
 can use up to 159 bytes. Recipes expand `$(NAME)` and `${NAME}` from
 `NAME = value` assignments, with `CC` set to `cc` by default. Use `$@` or
 `${.TARGET}` for the target and `$<` or `${.IMPSRC}` for its first
@@ -317,7 +317,8 @@ Use `.include "FILE"` to load a fragment relative to the including
 Makefile. A command-line assignment such as `make CC=cc all` overrides
 manifest and environment values. Put assignments before the target and
 quote values containing spaces. The manifest, fragments and assignments
-must fit in 1,271 bytes together.
+must fit in 1,271 bytes together. For a larger input file, `make` skips
+the text of full-line comments while reading it. Recipe lines stay intact.
 A trailing backslash joins rule or assignment lines, and `#`
 starts a comment on those lines unless escaped. Use `make -n` to preview
 the commands that would run or `make -s` to run recipes without echoing

@@ -16,11 +16,14 @@
 %if CF_SHELL_PAGER_LBA < SRCFS_EXTRA_LBA || CF_SHELL_PAGER_LBA >= CF_SHELL_FILES_LBA
     %error The pager overlay overlaps bootstrap records or the file command overlay
 %endif
-%if CF_SHELL_FILES_LBA >= CF_SHELL_BUILD_LBA
-    %error The file command overlay overlaps the build overlay
+%if CF_SHELL_FILES_LBA >= CF_SHELL_LANGUAGE_LBA
+    %error The file command overlay overlaps the language overlay
 %endif
-%if CF_SHELL_BUILD_LBA >= CF_SHELL_LANGUAGE_LBA
-    %error The build overlay overlaps bootstrap records or the language overlay
+%if CF_SHELL_BUILD_LBA < SRCFS_LBA+1+SRCFS_MAX/8 || CF_SHELL_BUILD_LBA >= CF_SHELL_BUILD_END
+    %error The build overlay overlaps the source index
+%endif
+%if CF_SHELL_BUILD_END > CF_SPOOL_LBA-2*CF_ROOT_BANK_SECTORS
+    %error The build overlay overlaps the extra root banks
 %endif
 %endif
 
@@ -415,6 +418,10 @@ src_check_extent:
     jae .tail
     cmp dx, [src_first]
     jb .extra
+%ifdef CF_COMMAND_OVERLAYS
+    cmp ax, CF_SHELL_BUILD_LBA
+    jmp short .bound
+%else
 %if CF_ROOT_EXTRA
     cmp ax, CF_SPOOL_LBA-cf_root_extra_sectors
     jbe .bound
@@ -423,6 +430,7 @@ src_check_extent:
 %endif
     cmp ax, CF_SPOOL_LBA
     jmp short .bound
+%endif
 .extra:
     cmp byte [src_from_dos], 0
     jne .invalid
@@ -433,7 +441,7 @@ src_check_extent:
 %ifdef CF_COMMAND_OVERLAYS
     test byte [src_flags], SRC_PACKED
     jz .old_extra
-    cmp ax, CF_SHELL_LANGUAGE_LBA
+    cmp ax, CF_SHELL_FILTER_LBA
     jmp short .bound
 .old_extra:
 %endif

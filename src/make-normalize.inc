@@ -3,6 +3,8 @@
 %define MAKE_INCLUDE_DEPTH 3
 %define MAKE_INCLUDE_COUNT 8
 %define MAKE_JOIN_BYTES (2*FILE_NAME)
+%define MAKE_LINE_TEXT 1
+%define MAKE_LINE_COMMENT 2
 
 make_include_line equ cc_source+(MAKE_INCLUDE_DEPTH+1)*MAKE_SOURCE_FRAME
 make_include_path equ make_include_line+LINE_MAX+1
@@ -223,9 +225,20 @@ make_read_manifest:
     mov di, bp
     mov cx, MAKE_MANIFEST_MAX
     push bp
+    push si
+    push di
     call read_small_file
+    pop dx
+    pop si
+    jnc .read
+    jz .read
+    mov di, dx
+    call make_compact_manifest
+.read:
     pop bp
     jc .bad
+    mov cx, di
+    sub cx, bp
     mov byte [di], 0
     lea di, [bp+MAKE_SOURCE_BYTES]
     mov bx, di
@@ -268,6 +281,85 @@ make_read_manifest:
     pop word [U(make_condition_arms)]
     pop word [U(make_condition_disabled)]
     pop word [U(make_condition_depth)]
+    ret
+
+; Retry an oversized file while discarding full comment lines. Keep their
+; newlines so they still terminate a continued rule. Leave recipes intact.
+make_compact_manifest:
+    push di
+    call stream_open
+    pop di
+    jc .done
+    lea bp, [di+MAKE_MANIFEST_MAX]
+    xor bx, bx
+    xor dx, dx
+.chunk:
+    push bp
+    push bx
+    push dx
+    push di
+    call [U(stream_read)]
+    pop di
+    pop dx
+    pop bx
+    pop bp
+    jc .done
+    jcxz .end
+.byte:
+    lodsb
+    test al, al
+    jz .end
+    cmp bl, MAKE_LINE_COMMENT
+    je .comment
+    test bl, bl
+    jnz .emit
+    cmp al, '#'
+    je .begin_comment
+    cmp al, ' '
+    je .space
+    cmp al, 10
+    je .emit
+    ; Retain indentation for rules and distinguish recipes at column one.
+    mov bh, al
+    mov ax, bp
+    sub ax, di
+    cmp dx, ax
+    jae .full
+    push cx
+    mov cx, dx
+    mov al, ' '
+    rep stosb
+    pop cx
+    mov al, bh
+    mov bl, MAKE_LINE_TEXT
+.emit:
+    cmp di, bp
+    jae .full
+    stosb
+    cmp al, 10
+    jne .next
+    xor bx, bx
+    xor dx, dx
+.next:
+    loop .byte
+    jmp .chunk
+.space:
+    cmp dx, MAKE_MANIFEST_MAX
+    ja .next
+    inc dx
+    jmp .next
+.begin_comment:
+    mov bl, MAKE_LINE_COMMENT
+.comment:
+    cmp al, 10
+    je .emit
+    jmp .next
+.end:
+    clc
+.done:
+    ret
+.full:
+    stc
     ret
 
 ; Include directives are expanded before any recipe is run.
