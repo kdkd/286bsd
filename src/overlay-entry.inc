@@ -188,7 +188,7 @@ overlay_command make_check_current, 2, overlay_make_current
 overlay_command make_declared_phony, 2, overlay_make_declared_phony
 overlay_command make_load_manifest, CF_BUILD_OVERLAY, overlay_make_load_manifest
 overlay_command make_select_target, CF_FILES_OVERLAY, overlay_make_select_target
-overlay_command make_usage_error, 5, overlay_make_usage
+overlay_command make_usage_error, 3, overlay_make_usage
 make_read_options:
     push di
     call .load

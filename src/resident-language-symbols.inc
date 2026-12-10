@@ -12,7 +12,6 @@ resident_symbol "overlay_help", overlay_help
 resident_symbol "overlay_list_operator", overlay_list_operator
 resident_symbol "overlay_list_error", overlay_list_error
 resident_symbol "overlay_make_options", overlay_make_options
-resident_symbol "overlay_make_usage", overlay_make_usage
 resident_symbol "overlay_prepare", overlay_prepare
 resident_symbol "overlay_prepare_group", overlay_prepare_group
 resident_symbol "overlay_prepare_substitution", overlay_prepare_substitution

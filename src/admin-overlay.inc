@@ -11,6 +11,14 @@
 %include "date.inc"
 %include "cksum.inc"
 %include "cpp-output.inc"
+
+overlay_make_usage:
+    say make_usage
+    mov ax, 1
+    ret
+
+make_usage db "usage: make [-ins] [-C DIR] [-f FILE] [-V VAR] [NAME=VALUE ...] [TARGET ...]",13,10,0
+
 %include "md5.inc"
 %include "uname.inc"
 %include "sysctl-user.inc"

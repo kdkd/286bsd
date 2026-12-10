@@ -1,6 +1,8 @@
 case_open:
     cmp bx, 2*IF_LIMIT
     jae script_conditional_error
+    call case_queue_arms
+    jc script_conditional_error
     mov al, IF_CASE | IF_CASE_PATTERN | IF_SKIP
     test bx, bx
     jz .expand
@@ -34,6 +36,35 @@ case_open:
     cmp byte [U(var_error_reported)], 0
     jne shell_bad_expansion
     jmp script_conditional_error
+
+; Split an inline header before expanding its subject. Unselected arms
+; must never expand while selecting a case.
+case_queue_arms:
+    pusha
+    xor dx, dx
+.subject:
+    call shell_arg_byte
+    jc .unchanged
+    jnz .subject
+    call skip_spaces
+    cmp word [si], 'in'
+    jne .unchanged
+    add si, 2
+    cmp byte [si], ' '
+    ja .unchanged
+    mov bx, si
+    call skip_spaces
+    cmp byte [si], 0
+    je .unchanged
+    mov di, si
+    call control_queue_tail
+    jc .done
+    mov byte [bx], 0
+.unchanged:
+    clc
+.done:
+    popa
+    ret
 
 ; Decode a case subject into DI, including a quoted empty argument.
 case_read_subject:
@@ -76,6 +107,10 @@ case_pattern_line:
     jmp case_close
 .pattern:
     pop si
+    cmp byte [si], '('
+    jne .patterns
+    inc si
+.patterns:
     mov byte [U(case_matched)], 0
 .alternative:
     call skip_spaces
@@ -222,7 +257,13 @@ case_inline_body:
     inc si
     call skip_spaces
     cmp byte [si], 0
-    jne .bad
+    je .end_arm
+    push di
+    mov di, si
+    call control_queue_tail
+    pop di
+    jc .bad
+.end_arm:
     mov byte [di], 0
     pop si
     mov ax, 6
@@ -250,7 +291,13 @@ case_inline_body:
     jmp script_conditional_error
 
 case_arm_end:
-    call case_at_end
+    cmp byte [si], 0
+    je .check
+    mov di, si
+    call control_queue_tail
+    jc script_conditional_error
+.check:
+    call case_check_depth
     jc script_conditional_error
     or byte [U(script_arms)+bx-2], IF_CASE_PATTERN | IF_SKIP
     jmp control_handled
@@ -263,7 +310,8 @@ case_close:
 
 case_at_end:
     cmp byte [si], 0
-    jne .bad
+    jne case_check_depth.bad
+case_check_depth:
     test bx, bx
     jz .bad
     test byte [U(script_arms)+bx-2], IF_CASE

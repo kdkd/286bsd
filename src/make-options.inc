@@ -55,11 +55,4 @@ overlay_make_options:
 .invalid:
     mov ax, 1
     ret
-
-overlay_make_usage:
-    say make_usage
-    mov ax, 1
-    ret
-
-make_usage db "usage: make [-ins] [-C DIR] [-f FILE] [-V VAR] [NAME=VALUE ...] [TARGET ...]",13,10,0
 %endmacro

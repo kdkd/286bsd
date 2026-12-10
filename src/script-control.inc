@@ -224,21 +224,9 @@ control_split_tail:
 ; Leave the condition in place. The disk script reader takes the rest
 ; from the same buffer, one control keyword or command list at a time.
 control_queue_if_tail:
-    cmp word [U(script_stream_read)], 0
-    je .invalid
-    cmp di, U(script_body)
-    jb .invalid
-    cmp di, U(script_body)+LINE_MAX
-    jae .invalid
+    call control_queue_tail
+    jc .done
     pusha
-    push di
-    mov di, si
-    call shell_string_bytes
-    cmp di, U(script_chunk)
-    pop di
-    jae .invalid_saved
-    mov bp, [U(script_inline_next)]
-    mov [U(script_inline_next)], di
     xor dx, dx
     xor cx, cx
 .byte:
@@ -320,10 +308,30 @@ control_queue_if_tail:
     test al, al
     jnz .byte
 .finish:
-    test bp, bp
-    jnz .done
-    mov byte [si], 0           ; A second NUL ends the queued commands.
+    popa
+    clc
 .done:
+    ret
+
+; DI starts the next command in the current disk-script line. A second
+; NUL ends the queue unless a previous split already queued another part.
+control_queue_tail:
+    cmp word [U(script_stream_read)], 0
+    je .invalid
+    cmp di, U(script_body)
+    jb .invalid
+    cmp di, U(script_body)+LINE_MAX
+    jae .invalid
+    pusha
+    mov bx, di
+    call shell_string_bytes
+    cmp di, U(script_chunk)
+    jae .invalid_saved
+    cmp word [U(script_inline_next)], 0
+    jne .queued
+    mov byte [di], 0
+.queued:
+    mov [U(script_inline_next)], bx
     popa
     clc
     ret

@@ -5086,6 +5086,14 @@ async function checkCaseScripts(serial) {
       'case outer in', 'miss)', 'case poison in', '*) echo skipped ;;', 'esac', ';;',
       'outer) case inner in', 'inner) echo nested-case ;;', 'esac',
       'echo resumed outer arm', ';;', '*) echo skipped ;;', 'esac',
+      'case cf in disk) echo "${UNSET:?skipped arm}";; cf) echo same-line; false;; *) echo skipped;; esac',
+      'echo "same-line-status=$?"',
+      'case cf in',
+      'disk) echo skipped;; cf) echo multiple arms;; esac',
+      'if true; then case "two words" in "two words") echo nested inline;; esac; fi',
+      'case cf in', '(cf) echo opening parenthesis', ';; esac',
+      'case empty in esac',
+      'echo "empty-case-status=$?"',
       'echo finished cases', '',
     ].join('\r\n')],
     ['case-open.sh', 'case i286 in\n*)\necho no closure\n'],
@@ -5104,6 +5112,7 @@ async function checkCaseScripts(serial) {
     assert.match(output, /\r\nselected range\r\nclosing bracket\r\nseparator in set\r\nliteral opening bracket\r\n/);
     assert.match(output, /\r\nquoted space\r\nescaped delimiters\r\nquoted wildcards\r\nempty pattern\r\nescaped bracket member\r\n/);
     assert.match(output, /\r\nnested-case\r\nresumed outer arm\r\n/);
+    assert.match(output, /\r\nsame-line\r\nsame-line-status=1\r\nmultiple arms\r\nnested inline\r\nopening parenthesis\r\nempty-case-status=0\r\n/);
     assert.doesNotMatch(output, /\r\nskipped\r\n/);
     for (const [name] of files.slice(1)) {
       await command('sh /spool/' + name, 'invalid or incomplete if block');
