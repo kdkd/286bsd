@@ -28,6 +28,9 @@ After 286BSD starts, use `node tools/at-probe.mjs --serial DEVICE --baud 9600`
 on the host to read the boot messages, memory report, and serial settings.
 Use the host's call-out device, such as `/dev/cuaU0` on FreeBSD, and match
 the baud rate passed to the DOS loader.
+If a startup file sets `PS1`, pass its literal text to the probe with
+`--prompt 'at286# '`, including any trailing space. Use `--command-wait 1200`
+for guest build commands that need up to 20 minutes per command.
 
 For a serial console that starts at the DOS prompt, pass the COM filename
 to the probe. `--boot-wait` allows extra time for the BIOS memory test,

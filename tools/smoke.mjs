@@ -3221,6 +3221,15 @@ async function checkTelnetCapacity(expected) {
     await command('profile-hello', '\r\nHello from the 80286.\r\n', client);
     connected.push(client);
   }
+  const first = connected[0];
+  first.terminal = '';
+  tcp(first, 24, Buffer.from("PS1='demo# '\r\n"));
+  await waitFor('custom prompt', () => first.terminal.endsWith('demo# '));
+  await command('tty', '/dev/ttyp1', connected[1]);
+  first.terminal = '';
+  tcp(first, 24, Buffer.from('echo "$PS1"\r\n'));
+  await waitFor('prompt variable', () => first.terminal.endsWith('\r\ndemo# \r\ndemo# '));
+  await command('unset PS1', 'at286% ', first);
   const listing = await consoleCommand('who', 'at286% ');
   assert.equal((listing.match(/guest\tttyp[0-4]/g) || []).length, expected);
   const overflow = newClient(33000 + expected);

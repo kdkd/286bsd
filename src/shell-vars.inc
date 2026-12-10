@@ -738,25 +738,8 @@ shell_unset_one:
     jmp ok
 
 shell_find_var:
-    mov bx, U(shell_vars)
     mov si, U(var_name)
-.search:
-    xor ax, ax
-    mov al, [bx]
-    test al, al
-    jz .missing
-    lea di, [bx+2]
-    call same
-    je .done
-    mov al, [bx]
-    add bx, ax
-    jmp .search
-.done:
-    clc
-    ret
-.missing:
-    stc
-    ret
+    jmp shell_find_var_named
 
 shell_store_var:
     call shell_find_var

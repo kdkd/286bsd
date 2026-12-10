@@ -120,8 +120,16 @@ prompt:
 %ifdef CF_COMMAND_OVERLAYS
     mov dx, U(empty_string)
     sys SYS_ACTIVITY
+    mov si, U(prompt_name)
+    call shell_find_var_named
+    jc .default_text
+    lea si, [bx+2+4]           ; Record header and "PS1" with its terminator
+    jmp .show
+.default_text:
 %endif
-    say prompt_text
+    mov si, U(prompt_text)
+.show:
+    call print
 %ifdef SHELL_FULL
     mov byte [U(completion_enabled)], 1
 %endif
@@ -153,6 +161,29 @@ refresh_files:
 startup_path db "/root/rc",0
 %endif
 %ifdef CF_COMMAND_OVERLAYS
+prompt_name db "PS1",0
+
+; Look up the variable named by SI. BX is the record on success.
+shell_find_var_named:
+    mov bx, U(shell_vars)
+.search:
+    xor ax, ax
+    mov al, [bx]
+    test al, al
+    jz .missing
+    lea di, [bx+2]
+    call same
+    je .done
+    mov al, [bx]
+    add bx, ax
+    jmp .search
+.done:
+    clc
+    ret
+.missing:
+    stc
+    ret
+
 startup_local_path db "/root/rc.local",0
 startup_default_path db "/etc/rc.local",0
 system_profile_path db "/etc/profile",0

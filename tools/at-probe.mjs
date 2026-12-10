@@ -12,9 +12,11 @@ const { values } = parseArgs({ options: {
   disk: { type: 'string' },
   baud: { type: 'string', default: '115200' },
   'boot-wait': { type: 'string', default: '12' },
+  'command-wait': { type: 'string', default: '12' },
   'dos-loader': { type: 'string' },
   'dos-image': { type: 'string' },
   'byte-delay': { type: 'string' },
+  prompt: { type: 'string', default: 'at286% ' },
   command: { type: 'string', multiple: true },
   put: { type: 'string' },
   to: { type: 'string' },
@@ -26,19 +28,24 @@ const cfImage = values['cf-image'];
 if ([values.serial, values.image, cfImage].filter(Boolean).length !== 1 || (values.disk && !values.image) ||
     Boolean(values.put) !== Boolean(values.to) || Boolean(values.get) !== Boolean(values.out)) {
   throw new Error('Usage: node tools/at-probe.mjs (--serial DEVICE | --image FLOPPY [--disk IDE] | --cf-image DISK) ' +
-    '[--baud RATE] [--boot-wait SECONDS] [--byte-delay MS] [--dos-loader NAME.COM [--dos-image NAME.IMG]] ' +
-    '[--put LOCAL --to GUEST] [--command LINE]... [--get GUEST --out LOCAL] [--export FILE]');
+    '[--baud RATE] [--boot-wait SECONDS] [--command-wait SECONDS] [--byte-delay MS] ' +
+    '[--dos-loader NAME.COM [--dos-image NAME.IMG]] ' +
+    '[--prompt TEXT] [--put LOCAL --to GUEST] [--command LINE]... [--get GUEST --out LOCAL] [--export FILE]');
 }
 if (!['1200', '2400', '4800', '9600', '19200', '38400', '57600', '115200'].includes(values.baud)) {
   throw new Error('Unsupported serial baud rate');
 }
 const bootWait = Number(values['boot-wait']);
+const commandWait = Number(values['command-wait']);
 const minByteDelay = Math.max(8, Math.ceil(12000 / Number(values.baud)));
 const byteDelay = Number(values['byte-delay'] ?? minByteDelay);
 const dosLoader = values['dos-loader'];
 const dosImage = values['dos-image'];
 if (!Number.isInteger(bootWait) || bootWait < 1 || bootWait > 900) {
   throw new Error('Use --boot-wait with 1 to 900 seconds');
+}
+if (!Number.isInteger(commandWait) || commandWait < 1 || commandWait > 3600) {
+  throw new Error('Use --command-wait with 1 to 3600 seconds');
 }
 if (!Number.isInteger(byteDelay) || byteDelay < minByteDelay || byteDelay > 500 ||
     (values['byte-delay'] !== undefined && !values.serial)) {
@@ -74,8 +81,12 @@ for (const line of values.command ?? []) {
   if (!/^[ -~]{1,159}$/.test(line)) throw new Error('--command requires one printable ASCII line of up to 159 bytes');
 }
 
-const prompt = 'at286% ';
-const bootPrompt = /(?:^|[\r\n])(at286% |[A-Z]:\\[^\r\n>]*> *)$/i;
+const prompt = values.prompt;
+if (!/^[ -~]{1,159}$/.test(prompt)) {
+  throw new Error('--prompt requires 1 to 159 printable ASCII bytes');
+}
+const escapedPrompt = prompt.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&');
+const bootPrompt = new RegExp('(?:^|[\\r\\n])(' + escapedPrompt + '|[A-Za-z]:\\\\[^\\r\\n>]*> *)$');
 let transcript = '';
 let fault;
 let emulator;
@@ -146,7 +157,7 @@ async function exchange(line, suffix, timeout = 12000, wakeSerial = false) {
   }
 }
 
-function command(line, timeout) {
+function command(line, timeout = commandWait * 1000) {
   return exchange(line, prompt, timeout);
 }
 

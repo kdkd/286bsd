@@ -583,6 +583,9 @@ arguments with `$1` through `$9`, and the argument count with `$#`.
 `$0` and `hello` as `$1`.
 Use `"$@"` as a quoted word to pass those arguments to another command
 with their spaces and empty words intact.
+Set `PS1='at286# '` at a disk-loaded shell prompt or in your `.profile`
+to choose the literal prompt text for that session. Run `unset PS1` to
+restore the default prompt.
 Use `shift [COUNT]` to consume arguments and `set -- [ARG ...]` to replace
 them while keeping `$0`.
 Use `while getopts ab: OPT; do` to parse short options from those arguments.
