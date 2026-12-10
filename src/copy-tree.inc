@@ -41,7 +41,7 @@ copy_tree_walk:
     call copy_tree_read
     test ax, ax
     js .read_error
-    jz .return
+    jz .stamp
     push ax
     mov di, U(copy_tree_source)
     call copy_tree_append
@@ -89,6 +89,12 @@ copy_tree_walk:
 .read_error:
     say copy_tree_io
     mov ax, 1
+    jmp .return
+.stamp:
+    mov si, U(copy_tree_source)
+    call copy_read_stamp
+    mov si, U(copy_tree_target)
+    call copy_apply_stamp
 .return:
     dec byte [U(copy_tree_depth)]
     ret

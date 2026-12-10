@@ -761,6 +761,14 @@ async function checkSpoolMtime(serial) {
     await expect(prompt);
     await command('ls -l /spool/mtime-host', 'Jul  1  1998 /spool/mtime-host');
     await command('ls -lT /spool/mtime-host', 'Jul  1 01:02:04 1998 /spool/mtime-host');
+    await command('mkdir /spool/stamped', prompt);
+    await command('cp -p /spool/mtime-host /spool/stamped/file', prompt);
+    await command('touch -t 200109090809.10 /spool/stamped', prompt);
+    await command('cp -Rp /spool/stamped /spool/stamp-copy', prompt);
+    await command('ls -ldT /spool/stamp-copy', 'Sep  9 08:09:10 2001 /spool/stamp-copy');
+    await command('ls -lT /spool/stamp-copy/file', 'Jul  1 01:02:04 1998 /spool/stamp-copy/file');
+    await command('cmp /spool/mtime-host /spool/stamp-copy/file && echo copy-ok', '\r\ncopy-ok\r\n');
+    await command('rm -r /spool/stamped /spool/stamp-copy', prompt);
     await command('write /spool/mtime first', prompt);
     await command('ls -l /spool/mtime', earliest + ' /spool/mtime');
     await command('test /spool/mtime -nt /spool/mtime-host && echo newer-spool', '\r\nnewer-spool\r\n');

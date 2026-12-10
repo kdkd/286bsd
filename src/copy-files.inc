@@ -7,6 +7,7 @@ copy_file:
     mov [U(file_append)], dx
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(copy_recursive)], 0
+    mov byte [U(copy_preserve)], 0
 .options:
     cmp byte [si], '-'
     jne .source_word
@@ -19,6 +20,8 @@ copy_file:
     lodsb
     cmp al, 'f'
     je .more_flags
+    cmp al, 'p'
+    je .preserve
     cmp al, 'R'
     je .recursive
     cmp al, 'r'
@@ -27,6 +30,11 @@ copy_file:
     cmp word [U(file_append)], 0
     jne .usage
     mov byte [U(copy_recursive)], 1
+    jmp .more_flags
+.preserve:
+    cmp word [U(file_append)], 0
+    jne .usage
+    mov byte [U(copy_preserve)], 1
 .more_flags:
     cmp byte [si], ' '
     ja .flag
@@ -301,7 +309,7 @@ copy_into_directory:
 
 cross_device_msg db "mv: cross-device move requires cp and rm",13,10,0
 %ifdef CF_COMMAND_OVERLAYS
-copy_usage db "usage: cp [-fRr] SOURCE ... DESTINATION",13,10
+copy_usage db "usage: cp [-fpRr] SOURCE ... DESTINATION",13,10
            db "       mv [-f] SOURCE ... DESTINATION",13,10,0
 %else
 copy_usage db "usage: cp or mv SOURCE DESTINATION",13,10,0
@@ -310,6 +318,9 @@ copy_usage db "usage: cp or mv SOURCE DESTINATION",13,10,0
 %ifdef CF_EXTENDED_IO
 ; The destination is canonical. Read the source through its usual backend.
 spool_copy_file:
+%ifdef CF_COMMAND_OVERLAYS
+    call copy_read_stamp
+%endif
     call resolve_path
     jc file_error
     mov di, U(file_target_path)
@@ -324,7 +335,7 @@ spool_copy_file:
     mov dx, U(file_target_path)
     call spool_write_path
     jnz write_error
-    jmp ok
+    jmp .complete
 .same_file:
     call spool_stat
     jc file_error
@@ -344,17 +355,52 @@ spool_copy_file:
     call spool_write_path
     jnz write_error
     test bx, bx
-    jz ok
+    jz .complete
     mov bp, SPOOL_APPEND
     jmp .next
 .end:
     cmp bp, SPOOL_REPLACE
     je .write
+.complete:
+%ifdef CF_COMMAND_OVERLAYS
+    mov si, U(file_target_path)
+    jmp copy_apply_stamp
+%else
     jmp ok
+%endif
 .too_large:
     say spool_copy_limit
     mov ax, 1
     ret
 
 spool_copy_limit db "cp: spool limit 65535",13,10,0
+%endif
+
+%ifdef CF_COMMAND_OVERLAYS
+; Capture a source mtime before the data copy reuses its path and stat state.
+copy_read_stamp:
+    mov word [U(touch_reference_date)], 0
+    cmp byte [U(copy_preserve)], 0
+    je .done
+    push si
+    call file_mtime
+    pop si
+    jc .done
+    mov [U(touch_reference_time)], ax
+    mov [U(touch_reference_date)], dx
+.done:
+    ret
+
+; Apply the stored mtime to an existing destination with timestamp storage.
+copy_apply_stamp:
+    cmp word [U(touch_reference_date)], 0
+    je ok
+    push si
+    call spool_child_path
+    pop si
+    jc ok
+    mov cx, SPOOL_TOUCH_REFERENCE_EXISTING
+    jmp touch_reference.update
+
+copy_preserve db 0
 %endif

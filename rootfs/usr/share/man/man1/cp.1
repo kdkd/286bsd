@@ -4,8 +4,8 @@ NAME
     cp - copy files and directories
 
 SYNOPSIS
-    cp [-fRr] source target
-    cp [-fRr] source ... directory
+    cp [-fpRr] source target
+    cp [-fpRr] source ... directory
 
 DESCRIPTION
     cp copies a file to the named target. When the target already is a
@@ -15,6 +15,9 @@ DESCRIPTION
     Use -R or -r to copy a directory and its subtree, including empty
     directories. Use -f to overwrite existing files. Overwriting is
     also the default. Quote names that contain spaces.
+
+    Use -p to preserve available modification times when copying into
+    /spool. Directory times are applied after copying their contents.
 
     A recursive copy handles regular files and directories and reports
     an error for special entries. It supports up to 16 directory levels.
