@@ -29,6 +29,8 @@ const testNc = process.env.BSD286_TEST_NC;
 const testTelnetClient = process.env.BSD286_TEST_TELNET_CLIENT;
 const testTraceroute = process.env.BSD286_TEST_TRACEROUTE === '1';
 const testTcpListen = process.env.BSD286_TEST_TCP_LISTEN === '1';
+const tcpLoopbackTest = process.env.BSD286_TEST_TCP_LOOPBACK;
+const noNic = tcpLoopbackTest === 'nonic';
 const testInetd = process.env.BSD286_TEST_INETD;
 const useNativeDns = testFetch || testFtpGet || testFinger || testTelnetClient || testTraceroute || testNc;
 if (cfBoot && !cfDisk) throw new Error('BSD286_CF_BOOT requires a CF disk image');
@@ -36,8 +38,10 @@ const qemu = spawn(emulator, [
   '-machine', 'isapc', '-cpu', '486', '-m', process.env.BSD286_RAM || '9M', '-boot', cfBoot ? 'c' : 'a',
   ...(cfBoot ? [] : ['-drive', `file=${image},if=floppy,format=raw,readonly=on`]),
   '-display', 'none', '-monitor', 'none', '-serial', 'stdio', '-no-reboot',
-  '-device', `ne2k_isa,netdev=lan,iobase=${process.env.NE2K_BASE || '0x300'},irq=${process.env.NE2K_IRQ || '9'}`,
-  '-netdev', 'socket,id=lan,fd=3',
+  ...(noNic ? ['-nic', 'none'] : [
+    '-device', `ne2k_isa,netdev=lan,iobase=${process.env.NE2K_BASE || '0x300'},irq=${process.env.NE2K_IRQ || '9'}`,
+    '-netdev', 'socket,id=lan,fd=3',
+  ]),
   ...(process.env.BSD286_SWAP ? ['-drive', 'file=' + process.env.BSD286_SWAP + ',if=ide,index=2,format=raw'] : []),
   ...(cfDisk ? ['-drive', 'file=' + cfDisk + ',if=ide,index=0,format=raw'] : []),
 ], { stdio: ['pipe', 'pipe', 'inherit', 'pipe'] });
@@ -1796,6 +1800,74 @@ async function checkFetch() {
   console.log('Passed: fetch -o publishes exact bytes to a quoted pathname and preserves the earlier file on a short response.');
 }
 
+async function checkTcpLoopback() {
+  assert.ok(cfBoot && splitShell, 'TCP loopback testing needs the disk-loaded server');
+  await waitFor('local shell', () => serial.endsWith('at286% '), 9000);
+  if (noNic) {
+    assert.match(serial, /ne0: no NE2000/);
+  } else {
+    const net = await consoleCommand('ifconfig ne0', 'ether');
+    guestMac = Buffer.from(net.match(/ether ([0-9a-f:]+)/)[1].replaceAll(':', ''), 'hex');
+  }
+  await consoleCommand('srcmount', 'Mounted read-only /usr/src overlay');
+  await consoleCommand('cc -o /spool/fetch /usr/src/ports/extra/fetch.c', 'cc: wrote /spool/fetch');
+  await consoleCommand('mkdir /spool/www', 'at286% ');
+  await consoleCommand('cp /root/README /spool/www/loop.txt', 'at286% ');
+  const counters = async () => (await consoleCommand('netstat -s', 'IPv4 packets for TCP'))
+    .split('\r\n').filter(line => /Ethernet frames queued|IPv4 packets for TCP/.test(line));
+  const before = noNic ? [] : await counters();
+  const fetch = '/spool/fetch -o /spool/loop-copy http://';
+  const refused = await consoleCommand('time ' + fetch + '127.0.0.1:8092/', 'fetch: connection or output failed');
+  const elapsed = refused.match(/\r\nreal ([0-9.]+)\r\n/);
+  assert.ok(elapsed && Number(elapsed[1]) < 2, refused);
+  await consoleCommand('echo $?', '\r\n1\r\n');
+  for (const host of noNic ? ['127.0.0.1'] : ['127.0.0.1', '10.0.2.15']) {
+    await consoleCommand(fetch + host + '/loop.txt', 'at286% ');
+    await consoleCommand('echo $?', '\r\n0\r\n');
+    await consoleCommand('cmp /root/README /spool/loop-copy', 'at286% ');
+    await consoleCommand('echo $?', '\r\n0\r\n');
+  }
+  if (!noNic) assert.deepEqual(await counters(), before);
+  await consoleCommand('sleep 1', 'at286% ');
+  const lines = [
+    '#include <sys/socket.h>',
+    '#include <string.h>',
+    '#include <unistd.h>',
+    'int main(void){char addr[16]; char peer[16]; char request[128]; int len[1], fd, child, n;',
+    'char *reply="HTTP/1.0 200 OK\\r\\nContent-Length: 6\\r\\n\\r\\nlocal\\n";',
+    'fd=socket(AF_INET,SOCK_STREAM,0); if(fd<3) {puts("no TCP slot for listener"); return 31;}',
+    'memset(addr,0,16); addr[0]=16; addr[1]=AF_INET; addr[2]=31; addr[3]=155; addr[4]=127; addr[7]=1;',
+    'if(bind(fd,addr,16) || listen(fd,1)) {puts("loopback bind or listen failed"); return 32;}',
+    'puts("loopback listener ready");',
+    'len[0]=16; child=accept(fd,peer,len); if(child<3 || len[0]!=16 || peer[4]!=127 || peer[7]!=1) return 33;',
+    'n=read(child,request,128); if(n<4 || strncmp(request,"GET ",4)) return 34;',
+    'if(write(child,reply,strlen(reply))!=strlen(reply) || shutdown(child,SHUT_WR)) return 35;',
+    'return close(child) || close(fd);}',
+  ];
+  for (const [i, line] of lines.entries()) {
+    await consoleCommand((i ? 'append' : 'write') + ' /spool/loop-listen.c ' + line, 'at286% ');
+  }
+  await consoleCommand('cc -o /spool/loop-listen /spool/loop-listen.c', 'cc: wrote /spool/loop-listen');
+  const start = serial.length;
+  qemu.stdin.write('/spool/loop-listen &\r');
+  await waitFor('local listener', () => serial.slice(start).includes('loopback listener ready\r\n'));
+  const pid = serial.slice(start).match(/started PID (\d+)/)[1];
+  await consoleCommand('netstat', '127.0.0.1.8091');
+  if (!noNic) {
+    const external = newClient(42000, 8091);
+    tcp(external, 2);
+    await new Promise(resolve => setTimeout(resolve, 250));
+    assert.equal(external.guestSequence, undefined, 'A loopback listener accepted a LAN connection');
+  }
+  await consoleCommand(fetch + '127.0.0.1:8091/', 'at286% ');
+  await consoleCommand('echo $?', '\r\n0\r\n');
+  await consoleCommand('cat /spool/loop-copy', '\r\nlocal\n');
+  await consoleCommand('wait ' + pid, 'at286% ');
+  await consoleCommand('echo $?', '\r\n0\r\n');
+  console.log('Passed: localhost TCP fetches CF files and reaches a loopback-only listener ' +
+    (noNic ? 'with no Ethernet card.' : 'without sending Ethernet frames.'));
+}
+
 async function checkFinger() {
   assert.ok(cfBoot && splitShell, 'finger testing needs the disk-loaded server');
   await waitFor('local shell', () => serial.endsWith('at286% '), 9000);
@@ -3173,6 +3245,7 @@ try {
   else if (testUdpSocket) await checkNativeUdp();
   else if (testTftpPut) await checkTftpPut();
   else if (testSyslog) await checkSyslog();
+  else if (tcpLoopbackTest === '1' || noNic) await checkTcpLoopback();
   else if (testTcpConnect) await checkNativeTcp();
   else if (testFetch) await checkFetch();
   else if (testFinger) await checkFinger();

@@ -251,6 +251,8 @@ dhcp_lease_lost:
 .session:
     cmp byte [bp+tcp_state], TCP_LISTEN
     je .next
+    cmp word [bp+peer_ip], 0x007f
+    je .next
     call tcp_reset
 .next:
     add bp, TCP_SESSION_SIZE

@@ -739,7 +739,10 @@ the shell `host` command's 64-byte wire-name limit.
 [RFC 1035 DNS messages](https://datatracker.ietf.org/doc/html/rfc1035#section-4.1)
 
 Use `socket(AF_INET, SOCK_STREAM, IPPROTO_TCP)` and `connect(fd, addr, 16)`
-to open an outbound TCP connection to a remote IPv4 address. The server
+to open a TCP connection to an IPv4 address. Connections to `127.0.0.1`
+or the machine's own interface address stay inside the kernel. Loopback
+also works without an NE2000. For example, `fetch http://127.0.0.1/`
+contacts the built-in HTTP service from the guest shell. The server
 reserves two slots for native TCP alongside its Telnet, FTP, and HTTP
 services. Use `read`, `write`, and `close` on the descriptor. Reads can
 return short counts and return zero after the peer closes its sending side
@@ -751,7 +754,9 @@ send queue fills. Closing queues FIN after pending output.
 
 To receive TCP connections, bind a stream socket to a port with
 `bind(fd, addr, 16)`, then call `listen(fd, 1)` and
-`accept(fd, peer, peer_len)`. The peer address and length can be zero
+`accept(fd, peer, peer_len)`. Bind to `127.0.0.1` to accept connections
+only from the local machine. A wildcard listener also accepts connections
+to the interface address. The peer address and length can be zero
 when the program only needs the new descriptor. The listener can stay
 open between connections. An accepted connection remains usable after
 closing the listener. Accepted and outbound connections share two slots,

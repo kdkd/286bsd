@@ -73,29 +73,37 @@ proc_tcp_connect:
     je syscall.invalid
     jmp syscall.retry
 .start:
-    cmp byte [nic_present], 0
-    je syscall.invalid
     cmp word [es:si+2], 0
     je syscall.invalid
     mov ax, [es:si+4]
     mov dx, [es:si+6]
     test al, al
     jz syscall.invalid
-    cmp al, 127
-    je syscall.invalid
     cmp al, 224
     jae syscall.invalid
-    cmp ax, [local_ip]
-    jne .route
-    cmp dx, [local_ip+2]
+    cmp ax, 0x007f
+    jne .interface
+    cmp dx, 0x0100
+    jne syscall.invalid
+    test byte [ss:di+tcp_user_flags], TCP_BOUND_EXACT
+    jnz syscall.invalid
+    jmp .endpoint
+.interface:
+    cmp al, 127
     je syscall.invalid
-.route:
+    test byte [ss:di+tcp_user_flags], TCP_BOUND_LOOP
+    jnz syscall.invalid
+    call tcp_local_address
+    je .endpoint
+    cmp byte [nic_present], 0
+    je syscall.invalid
     push si
     call ipv4_next_hop
     pop si
     jc syscall.invalid
     mov [ss:di+tcp_user_hop], ax
     mov [ss:di+tcp_user_hop+2], dx
+.endpoint:
     mov ax, [es:si+2]
     mov [ss:di+peer_port], ax
     mov ax, [es:si+4]
@@ -181,6 +189,10 @@ tcp_user_poll:
     sub ax, [bp+tcp_user_started]
     cmp ax, TCP_USER_ARP_TIMEOUT
     jae tcp_reset
+    mov ax, [bp+peer_ip]
+    mov dx, [bp+peer_ip+2]
+    call tcp_local_address
+    je .syn
     cmp byte [arp_cached], 0
     je .request
     mov ax, [bp+tcp_user_hop]
@@ -197,6 +209,7 @@ tcp_user_poll:
     mov cx, 3
     rep movsw
     pop es
+.syn:
     mov ax, [ticks]
     mov [bp+send_next], ax
     inc word [sequence_epoch]

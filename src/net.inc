@@ -23,6 +23,7 @@
 %define TCP_EOF 4
 %define TCP_READ_CLOSED 8
 %define TCP_BOUND_EXACT 16
+%define TCP_BOUND_LOOP 32
 %else
 %define TCP_SERVICE_END (tcp_sessions+TCP_SLOTS*TCP_SESSION_SIZE)
 %endif
@@ -175,8 +176,14 @@ nic_send:
     ret
 
 net_poll:
+%ifdef CF_NATIVE_SOCKETS
+    call tcp_loop_receive
+    cmp byte [nic_present], 0
+    je .transmit
+%else
     cmp byte [nic_present], 0
     je .done
+%endif
     mov bp, 4
 .receive:
     push bp
@@ -202,6 +209,10 @@ net_poll:
     call ftp_poll
 %ifdef CF_HTTP
     call http_poll
+%endif
+%ifdef CF_NATIVE_SOCKETS
+    cmp byte [nic_present], 0
+    je .done
 %endif
     call tftp_poll
     call tftpc_poll
@@ -356,6 +367,16 @@ ipv4_input:
     jne .done
     test word [rx_packet+IP+6], 0xffbf
     jnz .done
+%ifdef CF_NATIVE_SOCKETS
+    cmp byte [tcp_loop_input], 0
+    je .hardware
+    mov ax, [rx_packet+IP+16]
+    mov dx, [rx_packet+IP+18]
+    call tcp_local_address
+    je .ip_length
+    jmp .done
+.hardware:
+%endif
     mov ax, [local_ip]
     cmp word [rx_packet+IP+16], ax
     jne .dhcp
@@ -392,6 +413,10 @@ ipv4_input:
     cmp word [rx_packet+IP+18], ax
     jne .done
 .ip_length:
+%ifdef CF_NATIVE_SOCKETS
+    cmp byte [tcp_loop_input], 0
+    jne .online
+%endif
 %ifdef CF_DHCP_LEASE
     cmp word [local_ip], 0
     jne .online
@@ -420,6 +445,8 @@ ipv4_input:
     cmp ax, 0xffff
     jne .done
 %ifdef CF_NATIVE_SOCKETS
+    cmp byte [tcp_loop_input], 0
+    jne .tcp_header
     add word [ipv4_input_packets], 1
     adc word [ipv4_input_packets+2], 0
     cmp byte [rx_packet+IP+9], 1
@@ -435,8 +462,15 @@ ipv4_input:
     cmp byte [rx_packet+IP+9], 6
     jne .done
 %ifdef CF_NATIVE_SOCKETS
+    mov ax, [rx_packet+IP+12]
+    cmp al, 127
+    je .done
+    mov dx, [rx_packet+IP+14]
+    call tcp_local_address
+    je .done
     add word [tcp_input_packets], 1
     adc word [tcp_input_packets+2], 0
+.tcp_header:
 %endif
     cmp word [segment_length], 20
     jb .done
@@ -621,7 +655,11 @@ tcp_dispatch:
     cmp ax, [bp+peer_ip+2]
     je tcp_input
 .done:
+%ifdef CF_NATIVE_SOCKETS
+    jmp tcp_loop_reject
+%else
     ret
+%endif
 
 tcp_input:
     test byte [incoming_flags], TCP_RST
@@ -777,8 +815,13 @@ tcp_input:
     ret
 
 tcp_listen:
+%ifdef CF_NATIVE_SOCKETS
+    cmp byte [tcp_loop_input], 0
+    jne .flags
+%endif
     cmp byte [dhcp_status], 0
     jne .done
+.flags:
     mov al, [incoming_flags]
     and al, TCP_SYN|TCP_ACK|TCP_RST|TCP_FIN
     cmp al, TCP_SYN
@@ -844,7 +887,11 @@ tcp_listen:
     xor cx, cx
     jmp tcp_queue
 .done:
+%ifdef CF_NATIVE_SOCKETS
+    jmp tcp_loop_reject
+%else
     ret
+%endif
 
 %ifdef CF_NATIVE_SOCKETS
 tcp_buffer_offset:
@@ -1000,6 +1047,14 @@ tcp_send:
     xor ax, ax
     stosw
     mov si, local_ip
+%ifdef CF_NATIVE_SOCKETS
+    cmp word [bp+peer_ip], 0x007f
+    jne .ip_source
+    cmp word [bp+peer_ip+2], 0x0100
+    jne .ip_source
+    mov si, tcp_loop_address
+.ip_source:
+%endif
     movsw
     movsw
     lea si, [bp+peer_ip]
@@ -1063,11 +1118,130 @@ tcp_send:
     mov [tx_packet+TCP+16], ax
     pop cx
     add cx, TCP
+%ifdef CF_NATIVE_SOCKETS
+    mov ax, [bp+peer_ip]
+    mov dx, [bp+peer_ip+2]
+    call tcp_local_address
+    jne .hardware
+    call tcp_loop_send
+    jmp .sent
+.hardware:
+%endif
     call nic_send
+.sent:
     jc .done
     mov byte [bp+ack_needed], 0
 .done:
     ret
+
+%ifdef CF_NATIVE_SOCKETS
+; AX:DX in wire order. ZF indicates a local TCP endpoint.
+tcp_local_address:
+    cmp ax, 0x007f
+    jne .interface
+    cmp dx, 0x0100
+    ret
+.interface:
+    cmp ax, [local_ip]
+    jne .done
+    cmp dx, [local_ip+2]
+.done:
+    ret
+
+; Delay delivery until the poller can use the receive scratch, so sending
+; an ACK from the input path never reenters that path.
+tcp_loop_send:
+    cmp word [tcp_loop_length], 0
+    jne .busy
+    cmp cx, TCP_LOOP_BYTES
+    ja .busy
+    mov [tcp_loop_length], cx
+    push es
+    push word NETBUF_SEG
+    pop es
+    mov si, tx_packet
+    mov di, TCP_LOOP_OFFSET
+    rep movsb
+    pop es
+    clc
+    ret
+.busy:
+    stc
+    ret
+
+tcp_loop_receive:
+    mov cx, [tcp_loop_length]
+    jcxz .done
+    mov [rx_length], cx
+    mov word [tcp_loop_length], 0
+    push es
+    push ds
+    push ds
+    pop es
+    push word NETBUF_SEG
+    pop ds
+    mov si, TCP_LOOP_OFFSET
+    mov di, rx_packet
+    rep movsb
+    pop ds
+    mov byte [tcp_loop_input], 1
+    call ipv4_input
+    mov byte [tcp_loop_input], 0
+    pop es
+.done:
+    ret
+
+; A closed local port answers with a reset. The temporary send record
+; uses the normal TCP packet builder without occupying a connection slot.
+tcp_loop_reject:
+    cmp byte [tcp_loop_input], 0
+    je .done
+    test byte [incoming_flags], TCP_RST
+    jnz .done
+    push bp
+    sub sp, TCP_SESSION_SIZE
+    mov bp, sp
+    mov di, bp
+    call tcp_clear
+    mov ax, [rx_packet+TCP]
+    mov [bp+peer_port], ax
+    mov ax, [rx_packet+TCP+2]
+    mov [bp+tcp_local_port], ax
+    mov ax, [rx_packet+IP+12]
+    mov [bp+peer_ip], ax
+    mov ax, [rx_packet+IP+14]
+    mov [bp+peer_ip+2], ax
+    test byte [incoming_flags], TCP_ACK
+    jz .acknowledge
+    mov si, rx_packet+TCP+8
+    call read_seq
+    mov [bp+send_next], ax
+    mov [bp+send_next+2], dx
+    mov al, TCP_RST
+    jmp .send
+.acknowledge:
+    mov ax, [incoming_seq]
+    mov dx, [incoming_seq+2]
+    add ax, [incoming_length]
+    adc dx, 0
+    test byte [incoming_flags], TCP_SYN | TCP_FIN
+    jz .ack_number
+    add ax, 1
+    adc dx, 0
+.ack_number:
+    mov [bp+recv_next], ax
+    mov [bp+recv_next+2], dx
+    mov al, TCP_RST | TCP_ACK
+.send:
+    xor cx, cx
+    call tcp_send
+    add sp, TCP_SESSION_SIZE
+    pop bp
+.done:
+    ret
+
+tcp_loop_address db 127,0,0,1
+%endif
 
 ; DL is the nonzero terminal number. Preserve the syscall frame BP.
 net_session:
@@ -1270,6 +1444,8 @@ ipv4_input_packets resd 1
 icmp_input_packets resd 1
 udp_input_packets resd 1
 tcp_input_packets resd 1
+tcp_loop_length resw 1
+tcp_loop_input resb 1
 %else
 nic_input_packets resw 1
 nic_output_packets resw 1

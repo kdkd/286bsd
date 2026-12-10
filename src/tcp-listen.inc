@@ -17,6 +17,13 @@ tcp_user_bind:
     mov dx, [es:si+6]
     or ax, dx
     jz .port
+    cmp word [es:si+4], 0x007f
+    jne .interface
+    cmp dx, 0x0100
+    jne syscall.invalid
+    mov cl, TCP_BOUND_LOOP
+    jmp .port
+.interface:
     mov ax, [local_ip]
     cmp ax, [es:si+4]
     jne syscall.invalid
@@ -75,8 +82,8 @@ proc_tcp_listen:
 .ready:
     mov [tcp_listener_port], ax
     mov al, [ss:si+tcp_user_flags]
-    and al, TCP_BOUND_EXACT
-    mov [tcp_listener_exact], al
+    and al, TCP_BOUND_EXACT | TCP_BOUND_LOOP
+    mov [tcp_listener_bind], al
     mov byte [tcp_listener_open], 1
     mov word [ss:si+tcp_local_port], 0
     mov byte [ss:si+tcp_user_flags], 0
@@ -144,6 +151,15 @@ proc_tcp_accept:
 tcp_user_listen_input:
     test ax, ax
     jz .done
+    cmp word [rx_packet+IP+16], 0x007f
+    jne .interface
+    test byte [tcp_listener_bind], TCP_BOUND_EXACT
+    jnz .done
+    jmp .pending
+.interface:
+    test byte [tcp_listener_bind], TCP_BOUND_LOOP
+    jnz .done
+.pending:
     cmp word [tcp_pending_accept], 0
     jne .done
     call tcp_user_free_slot
@@ -152,7 +168,7 @@ tcp_user_listen_input:
     xor dx, dx
     jmp tcp_listen
 .done:
-    ret
+    jmp tcp_loop_reject
 
 tcp_user_listener_close:
     mov byte [tcp_listener_open], 0
@@ -176,7 +192,7 @@ tcp_listener_lease_lost:
     cmp si, TCP_NATIVE_END
     jb .bound
 .listener:
-    cmp byte [tcp_listener_exact], 0
+    test byte [tcp_listener_bind], TCP_BOUND_EXACT
     je .done
     mov word [tcp_listener_port], 0
 .done:
@@ -186,11 +202,15 @@ tcp_user_listener_netstat:
     cmp word [tcp_listener_port], 0
     je .done
     mov si, netstat_tcp
-    cmp byte [tcp_listener_exact], 0
+    cmp byte [tcp_listener_bind], 0
     je .wildcard
     mov si, tcp_listener_label
     call tty_puts
     mov si, local_ip
+    test byte [tcp_listener_bind], TCP_BOUND_LOOP
+    jz .address
+    mov si, tcp_loop_address
+.address:
     call kaddress
     mov al, '.'
     call tty_putchar
@@ -211,7 +231,7 @@ tcp_listener_state db "              *.*                  LISTEN",13,10,0
 
 %macro tcp_user_listener_bss 0
 tcp_listener_port resw 1
-tcp_listener_exact resb 1
+tcp_listener_bind resb 1
 tcp_listener_open resb 1
 tcp_pending_accept resw 1
 %endmacro
