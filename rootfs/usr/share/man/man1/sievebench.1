@@ -1,0 +1,20 @@
+SIEVEBENCH(1)              286BSD General Commands              SIEVEBENCH(1)
+
+NAME
+     sievebench - time an integer prime sieve
+
+SYNOPSIS
+     sievebench [passes]
+
+DESCRIPTION
+     Sievebench runs the Sieve of Eratosthenes with a 512-byte bitset.
+     It cycles through sixteen odd limits from 8191 down to 8161,
+     adding each prime count to a checksum modulo 32768. It defaults
+     to 32 passes and accepts counts from 1 to 32767. A single pass
+     gives checksum 1028 and the default gives checksum 64.
+
+     Run time sievebench 32 on 286BSD. To run the same workload on a
+     modern Unix machine, compile ports/extra/sievebench.c with
+     cc -O2 -o sievebench ports/extra/sievebench.c and time the result
+     with the same pass count. Record the compiler options, pass count,
+     checksum, and elapsed time with each measurement.

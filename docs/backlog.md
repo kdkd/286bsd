@@ -88,9 +88,10 @@
    resident memory costs are small enough. Measure the cost with shared
    libc and retain site overrides in `rc.local`. The native `syslogd`
    can already be started there.
-6. Port a CPU benchmark that can run the same workload on 286BSD and a
-   modern machine. Prefer a benchmark already in FreeBSD Ports when
-   practical. Record the workload, build flags, and elapsed time.
+6. `sievebench` runs the same integer sieve on 286BSD and modern Unix
+   machines. Record the compiler options, pass count, checksum, and
+   elapsed time. Revisit stock FreeBSD Ports benchmarks as the native
+   compiler gains support for more C programs.
 7. Turn the existing user-mode `fault` command into a clear protected
    mode demo. Show one process trying a privileged operation, the
    kernel recovering the process, and another session staying usable.

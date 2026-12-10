@@ -6,6 +6,7 @@ else
 fi
 cc -o /spool/bin/atinfo /usr/src/ports/extra/atinfo.c || exit 1
 cc -o /spool/bin/npxbench /usr/src/ports/extra/npxbench.c || exit 1
+cc -o /spool/bin/sievebench /usr/src/ports/extra/sievebench.c || exit 1
 cc -o /spool/bin/rev /usr/src/ports/extra/rev.c || exit 1
 cc -o /spool/bin/uuencode /usr/src/ports/extra/uuencode.c || exit 1
 if make -f /usr/src/ports/Makefile.cf

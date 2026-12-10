@@ -21,8 +21,8 @@ const serverOnly = serverOutput || xtideRelease;
 const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['arithmetic', 'atinfo', 'awk', 'caesar', 'calendar', 'comm', 'diff', 'du', 'factor', 'fortune', 'getconf', 'hangman', 'hd', 'install', 'look', 'm4', 'morse', 'npxbench', 'number', 'paste', 'patch', 'pax', 'rev', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'uudecode', 'uuencode', 'yes', 'zinfo', 'zrun'];
-const serverPorts = ['arithmetic', 'atinfo', 'awk', 'caesar', 'cal', 'calendar', 'comm', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'finger', 'fortune', 'ftp', 'ftpget', 'getconf', 'hangman', 'hd', 'httpd', 'install', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'printf', 'rev', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'uudecode', 'uuencode', 'whois', 'xargs', 'yes', 'zinfo', 'zrun'];
+const extraPorts = ['arithmetic', 'atinfo', 'awk', 'caesar', 'calendar', 'comm', 'diff', 'du', 'factor', 'fortune', 'getconf', 'hangman', 'hd', 'install', 'look', 'm4', 'morse', 'npxbench', 'number', 'paste', 'patch', 'pax', 'rev', 'sievebench', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'uudecode', 'uuencode', 'yes', 'zinfo', 'zrun'];
+const serverPorts = ['arithmetic', 'atinfo', 'awk', 'caesar', 'cal', 'calendar', 'comm', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'finger', 'fortune', 'ftp', 'ftpget', 'getconf', 'hangman', 'hd', 'httpd', 'install', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'printf', 'rev', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'uudecode', 'uuencode', 'whois', 'xargs', 'yes', 'zinfo', 'zrun'];
 const longFortune = 'At midnight the operator wrote the new kernel to a spare card';
 const binaries = ['286AT.COM', '286BSD.COM', '286ATCF.COM', '286BSDCF.COM',
   '286ATVTCF.COM', '286ATCF-SPLIT.COM', '286BSDCF-SPLIT.COM', '286ATVTCF-SPLIT.COM'];
@@ -191,6 +191,7 @@ async function installWorkstation(image) {
     }
     await command('which /spool/bin/rev', '\r\n/spool/bin/rev\r\n');
     await command('npxbench 4096', '\r\nx87: 4096 roots, checksum 8966\r\n');
+    await command('sievebench', '\r\nSieve passes 32, checksum 64\r\n');
     await command('npxbench -s 4096', '\r\nsoftware: 4096 roots, checksum 8966\r\n');
     await command('man fmt', 'Reflow text paragraphs');
     await command('man rev | head -n 1', '\r\nREV(1)  286BSD General Commands\r\n');
@@ -359,6 +360,7 @@ try {
       assert.ok(installed.includes(`\r\n${name}\r\n`), `Server image is missing ${name}`);
     }
     await command('npxbench 4096', '\r\nx87: 4096 roots, checksum 8966\r\n');
+    await command('sievebench', '\r\nSieve passes 32, checksum 64\r\n');
     await command('make kernel /usr/src/sys/i286/clock.s', 'Linked /usr/obj/286BSD.COM');
     const kernelSum = execFileSync('cksum', ['build/286BSDCF-SPLIT.COM'], { encoding: 'ascii' }).split(/\s+/, 2).join(' ');
     await command('cksum /usr/obj/286BSD.COM', '\r\n' + kernelSum + ' /usr/obj/286BSD.COM\r\n');
