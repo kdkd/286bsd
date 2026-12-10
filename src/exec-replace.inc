@@ -11,27 +11,13 @@ exec_validate:
     test dx, dx
     jz .bad
     mov ax, [es:si+6]
-    mov di, EXEC_TEXT_BYTES
-    cmp ax, EXEC_TAG
-    je .size
-    cmp ax, EXEC_CF_V8_TAG
-    je .size
-    cmp ax, EXEC_CF_V7_TAG
-    je .size
-    mov di, EXEC_CF_V6_TEXT_BYTES
-    cmp ax, EXEC_CF_V6_TAG
-    je .size
-    mov di, EXEC_CF_V5_TEXT_BYTES
-    cmp ax, EXEC_CF_V5_TAG
-    je .size
-    mov di, EXEC_PREVIOUS_TEXT_BYTES
-    cmp ax, EXEC_PREVIOUS_TAG
-    je .size
-    mov di, EXEC_LEGACY_TEXT_BYTES
-    cmp ax, EXEC_LEGACY_TAG
-    jne .bad
-.size:
-    cmp dx, di
+    xor ax, EXEC_TAG ^ EXEC_ABI
+    sub ax, 3
+    cmp ax, EXEC_ABI-3
+    ja .bad
+    xchg ax, di
+    shl di, 1
+    cmp dx, [cs:exec_text_limits+di]
     ja .bad
     mov di, [es:si+4]
     cmp di, executable_end-literal_buffer
@@ -48,21 +34,28 @@ exec_validate:
     stc
     ret
 
+; Indexed by the executable ABI version starting at version 3.
+exec_text_limits:
+    dw EXEC_LEGACY_TEXT_BYTES, EXEC_PREVIOUS_TEXT_BYTES
+    dw EXEC_CF_V5_TEXT_BYTES, EXEC_CF_V6_TEXT_BYTES
+    dw EXEC_TEXT_BYTES, EXEC_TEXT_BYTES, EXEC_TEXT_BYTES
+%if $-exec_text_limits != 2*(EXEC_ABI-2)
+    %error Native executable limits must cover every accepted ABI
+%endif
+
 ; Deploy a validated DS:SI executable into the worker segment in ES.
 exec_copy_image:
     mov cx, [si+2]
     mov dx, [si+4]
+    mov ax, [si+6]
+    xor ax, EXEC_TAG ^ EXEC_ABI
     mov di, worker_literals
-    cmp word [si+6], EXEC_TAG
-    je .copy
-    cmp word [si+6], EXEC_CF_V8_TAG
-    je .copy
-    cmp word [si+6], EXEC_CF_V7_TAG
-    je .copy
+    cmp ax, 7
+    jae .copy
     ; Install libc at the original address, then clear the literal sector.
     ; A v6 literal sector covers the current address of the libc extension.
     mov di, EXEC_CF_V5_EXT
-    cmp word [si+6], EXEC_CF_V6_TAG
+    cmp ax, 6
     jne .restore_libc
     mov di, EXEC_CF_V6_EXT
 .restore_libc:
@@ -82,12 +75,10 @@ exec_copy_image:
     pop ds
     popa
     add di, 512
-    cmp word [si+6], EXEC_CF_V6_TAG
-    je .copy
-    cmp word [si+6], EXEC_CF_V5_TAG
-    je .copy
+    cmp ax, 5
+    jae .copy
     mov di, worker_text+EXEC_PREVIOUS_TEXT_BYTES
-    cmp word [si+6], EXEC_LEGACY_TAG
+    cmp ax, 3
     jne .copy
     sub di, EXEC_PREVIOUS_TEXT_BYTES-EXEC_LEGACY_TEXT_BYTES
 .copy:
@@ -234,6 +225,10 @@ execl_ready:
     shr si, 6
     inc byte [ss:SPOOL_REFS+si-1]
 .arena:
+    cmp word [execl_large_break], 0
+    jne .large_arena
+    mov ax, WORKER_BYTES-1
+    call worker_code_limit
     cmp word [ss:WORKER_BREAKS+bx-2*TTY_COUNT], 0
     je .load_template
     push ds
@@ -241,6 +236,19 @@ execl_ready:
     mov dx, WORKER_BYTES
     mov [ss:WORKER_BREAKS+bx-2*TTY_COUNT], dx
     call worker_data_limit
+    jmp .load_template
+.large_arena:
+    push ds
+    pop es
+    mov dx, [execl_large_break]
+    cmp word [ss:WORKER_BREAKS+bx-2*TTY_COUNT], 0
+    jne .large_limit
+    call worker_promote
+    jmp .large_ready
+.large_limit:
+    call worker_data_limit
+.large_ready:
+    mov [ss:WORKER_BREAKS+bx-2*TTY_COUNT], dx
 .load_template:
     mov es, [user_alias+bx]
     push word [es:worker_input_size]
@@ -257,10 +265,17 @@ execl_ready:
     pop word [es:worker_input_next]
     pop word [es:worker_input_size]
     push ds
+    mov dx, [execl_large_break]
+    test dx, dx
+    jz .copy_small
+    call exec_copy_large
+    jmp .image_ready
+.copy_small:
     mov ax, STORE_SEG
     mov ds, ax
     mov si, SRC_CACHE_STORE
     call exec_copy_image
+.image_ready:
     pop ds
     mov ax, [execl_argc]
     mov [es:worker_argc], ax
@@ -287,9 +302,14 @@ exec_stage_input:
     call vfs_copy_path_from_si.fold_input
 exec_stage_folded:
     jc .done
+    mov word [execl_large_break], 0
     call execl_stage_file
     jc .done
+    cmp word [execl_large_break], 0
+    jne .done
     mov si, SRC_CACHE_STORE
+    cmp word [es:si+6], EXEC_HEAP_TAG
+    je exec_validate_large
     jmp exec_validate
 .done:
     ret
@@ -406,6 +426,8 @@ execl_stage_file:
     call spool_is_directory
     jne .bad
     mov cx, [es:di+SPOOL_LENGTH]
+    cmp cx, EXEC_IMAGE_MAX
+    ja execl_stage_large_spool
     call spool_exec_stage
     jc .done
     mov [execl_text_sum], ax
@@ -447,6 +469,108 @@ execl_stage_file:
     stc
     ret
 
+; Stage large programs in high memory beyond all assembler work extents.
+%assign EXEC_HEAP_STAGE_BANK SPOOL_WORK_RAM_BANK+TTY_COUNT*SPOOL_WORK_EXTENTS
+%assign EXEC_HEAP_STAGE_KIB (EXEC_HEAP_STAGE_BANK+1-0x10)*64
+%if EXEC_HEAP_STAGE_BANK >= 0x100
+    %error Extended native staging bank outside 286 memory
+%endif
+exec_large_window:
+    cmp cx, EXEC_HEAP_IMAGE_MAX
+    ja .bad
+    cmp word [boot_high], 0
+    je .bad
+    cmp word [boot_extended], EXEC_HEAP_STAGE_KIB
+    jb .bad
+    mov byte [gdt+SPOOL_WORK_SEG+4], EXEC_HEAP_STAGE_BANK
+    push word SPOOL_WORK_SEG
+    pop es
+    clc
+    ret
+.bad:
+    stc
+    ret
+
+execl_stage_large_spool:
+    call exec_large_window
+    jc .done
+    push cx
+    add cx, 511
+    shr cx, 9
+    call spool_data_lba
+    xor di, di
+    mov al, 0x20
+    call ata_transfer
+    pop cx
+    jc .done
+    xor si, si
+    jmp exec_validate_large
+.done:
+    ret
+
+exec_validate_large:
+    push es
+    call exec_large_window
+    pop es
+    jc .bad
+    cmp word [es:si], EXEC_MAGIC
+    jne .bad
+    cmp word [es:si+6], EXEC_HEAP_TAG
+    jne .bad
+    mov ax, [es:si+2]
+    test ax, ax
+    jz .bad
+    mov dx, cx
+    sub dx, EXEC_HEADER
+    jb .bad
+    sub dx, ax
+    jb .bad
+    cmp dx, FILE_CAPACITY+1
+    ja .bad
+    cmp dx, [es:si+4]
+    jne .bad
+    add ax, EXEC_HEAP_ORIGIN+1
+    and ax, -2
+    mov word [execl_record], 0
+    mov [execl_large_segment], es
+    mov [execl_large_offset], si
+    mov [execl_large_break], ax
+    clc
+    ret
+.bad:
+    stc
+    ret
+
+; DX is the reserved end of the first heap block, and ES is the worker.
+exec_copy_large:
+    mov cx, dx
+    mov di, WORKER_BYTES
+    sub cx, di
+    xor ax, ax
+    shr cx, 1
+    rep stosw
+    mov ax, [cs:execl_large_segment]
+    mov ds, ax
+    mov si, [cs:execl_large_offset]
+    mov cx, [si+2]
+    push word [si+4]
+    add si, EXEC_HEADER
+    mov di, EXEC_HEAP_ORIGIN
+    rep movsb
+    mov ax, di
+    dec ax
+    call worker_code_limit
+    pop cx
+    mov di, worker_literals
+    rep movsb
+    mov [es:WORKER_ALLOC_END], dx
+    sub dx, WORKER_BYTES
+    or dx, 1
+    mov [es:WORKER_BYTES], dx
+    mov byte [es:worker_text], 0xe9
+    mov word [es:worker_text+1], EXEC_HEAP_ORIGIN-worker_text-3
+    ret
+
 execl_stage_fat:
     call fat_lookup
     jc .done
@@ -457,7 +581,16 @@ execl_stage_fat:
     cmp cx, EXEC_HEADER
     jb .bad
     cmp cx, EXEC_IMAGE_MAX
-    ja .bad
+    jbe .cached
+    call exec_large_window
+    jc .done
+    xor di, di
+    jmp .load
+.cached:
+    mov ax, STORE_SEG
+    mov es, ax
+    mov di, SRC_CACHE_STORE
+.load:
     ; The executable staging area covers the FAT and CF caches.
     ; Read FAT sectors directly into the kernel bounce buffer.
     mov byte [fat_cache_bypass], 1
@@ -473,9 +606,6 @@ execl_stage_fat:
     mov bp, bx
     add cx, 511
     shr cx, 9
-    mov ax, STORE_SEG
-    mov es, ax
-    mov di, SRC_CACHE_STORE
     xor si, si
 .sector:
     push cx
@@ -501,8 +631,15 @@ execl_stage_fat:
     pop cx
     pop bp
     mov byte [fat_cache_bypass], 0
+    jc .done
+    cmp cx, EXEC_IMAGE_MAX
+    ja .extended
+    clc
 .done:
     ret
+.extended:
+    xor si, si
+    jmp exec_validate_large
 .unreadable:
     pop si
     pop cx
@@ -518,4 +655,9 @@ execl_limit resw 1
 execl_arg_bytes resw 1
 execl_record resw 1
 execl_text_sum resw 1
+execl_large_break resw 1
+; Large images do not pin a spool checksum. Argument validation has
+; already finished before a staged image records its source offset.
+execl_large_segment equ execl_text_sum
+execl_large_offset equ execl_limit
 %endmacro

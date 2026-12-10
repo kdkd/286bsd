@@ -14,15 +14,16 @@ proc_fork:
     jc syscall.invalid
     jmp .child
 .large:
-    push ax
+    mov dx, ax
     push ds
     pop es
-    call worker_heap_map
-    pop dx
-    call worker_data_limit
+    call worker_map_limit
     mov [ss:WORKER_BREAKS+bx-2*TTY_COUNT], dx
 .child:
     mov dx, [current]
+    imul si, dx, 12
+    mov ax, [ss:LDT_STORAGE+8+si]
+    call worker_code_limit
     mov [ss:WORKER_PARENT_OFFSET+bx], dx
     mov si, dx
     mov ax, [ss:WORKER_KIND_OFFSET+si]

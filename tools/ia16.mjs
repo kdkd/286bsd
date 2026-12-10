@@ -4,9 +4,10 @@ import { shellBinary } from './cf-layout.mjs';
 
 const [mode, shellPath, input, output, ...extra] = process.argv.slice(2);
 const heapBss = mode === 'layout' && output === '--heap-bss';
+const largeText = mode === 'layout' && output === '--large-text';
 if (!shellPath || !input || extra.length ||
-    !(mode === 'layout' && (!output || heapBss) || mode === 'pack' && output)) {
-  throw new Error('Usage: node tools/ia16.mjs layout SHELL.BIN DIRECTORY [--heap-bss]\n' +
+    !(mode === 'layout' && (!output || heapBss || largeText) || mode === 'pack' && output)) {
+  throw new Error('Usage: node tools/ia16.mjs layout SHELL.BIN DIRECTORY [--heap-bss | --large-text]\n' +
     '       node tools/ia16.mjs pack SHELL.BIN PROGRAM.ELF OUTPUT');
 }
 
@@ -23,6 +24,12 @@ const textAddress = layoutValue('worker_text');
 const dataAddress = layoutValue('worker_literals');
 const textLimit = shell.get('native_exec_text_bytes') ??
   layoutValue('literal_buffer') - layoutValue('executable');
+const largeOrigin = shell.get('native_exec_heap_origin');
+const largeImageLimit = shell.get('native_exec_heap_image_bytes');
+const largeTag = shell.get('native_exec_heap_tag');
+const supportsLargeText = Number.isInteger(largeOrigin) &&
+  Number.isInteger(largeImageLimit) && Number.isInteger(largeTag);
+if (largeText && !supportsLargeText) throw new Error('The shell layout has no extended text area');
 const dataLimit = layoutValue('executable_end') - layoutValue('literal_buffer');
 const workerBytes = shell.get('native_worker_bytes') ?? 0;
 const bssAddress = (workerBytes + 2 + 15) & ~15;
@@ -529,17 +536,21 @@ stderr dw 3
   }
   __bss_bytes = SIZEOF(.bss) ? SIZEOF(.bss) + ${bssAddress - workerBytes - 2} : 0;
   ASSERT(SIZEOF(.bss) <= ${bssLimit}, "286BSD extended BSS is too large")` : '';
+  const codeAddress = largeText ? largeOrigin : textAddress;
+  const codeLimit = largeText ? largeImageLimit - 8 : textLimit;
+  const imageLimit = largeText ? `
+  ASSERT(SIZEOF(.text) + SIZEOF(.data) + 8 <= ${largeImageLimit}, "286BSD executable is too large")` : '';
   const linker = `OUTPUT_FORMAT(elf32-i386)
 ENTRY(_start)
 SECTIONS {
-  .text ${textAddress} : { KEEP(*(.text.entry)) *(.text .text.*) }
+  .text ${codeAddress} : { KEEP(*(.text.entry)) *(.text .text.*) }
   .data ${dataAddress} : {
     *(.rodata .rodata.*)
     *(.data .data.*)${inlineBss}
   }${heapSection}
   /DISCARD/ : { *(.eh_frame .note.* .comment) }
-  ASSERT(SIZEOF(.text) <= ${textLimit}, "286BSD code section is too large")
-  ASSERT(SIZEOF(.data) <= ${dataLimit}, "286BSD data section is too large")
+  ASSERT(SIZEOF(.text) <= ${codeLimit}, "286BSD code section is too large")
+  ASSERT(SIZEOF(.data) <= ${dataLimit}, "286BSD data section is too large")${imageLimit}
 }
 `;
   mkdirSync(directory);
@@ -560,10 +571,13 @@ function packElf(elf) {
   const SHF_WRITE = 1, SHF_ALLOC = 2, SHF_EXECINSTR = 4;
   const elf32 = Buffer.from([0x7f, 0x45, 0x4c, 0x46, 1, 1, 1]);
   if (elf.length < 52 || !elf.subarray(0, 7).equals(elf32) ||
-      elf.readUInt16LE(16) !== 2 || elf.readUInt16LE(18) !== 3 ||
-      elf.readUInt32LE(24) !== textAddress) {
+      elf.readUInt16LE(16) !== 2 || elf.readUInt16LE(18) !== 3) {
     throw new Error('Expected a linked IA-16 ELF executable with the 286BSD entry address');
   }
+  const entry = elf.readUInt32LE(24);
+  const large = supportsLargeText && entry === largeOrigin;
+  if (!large && entry !== textAddress) throw new Error('Invalid 286BSD entry address');
+  const codeLimit = large ? largeImageLimit - 8 : textLimit;
   const table = elf.readUInt32LE(32);
   const count = elf.readUInt16LE(48);
   const entryBytes = 40;
@@ -587,14 +601,14 @@ function packElf(elf) {
     if (!(flags & SHF_ALLOC)) continue;
     const initialized = type === SHT_PROGBITS;
     if (initialized && offset + size > elf.length) throw new Error('Truncated ELF section');
-    if (!text && address === textAddress && (flags & SHF_EXECINSTR) &&
+    if (!text && address === entry && (flags & SHF_EXECINSTR) &&
         !(flags & SHF_WRITE) && initialized &&
-        size <= textLimit) {
+        size <= codeLimit) {
       text = elf.subarray(offset, offset + size);
     } else if (!data && address === dataAddress && !(flags & SHF_EXECINSTR) &&
         (initialized || type === SHT_NOBITS) && size <= dataLimit) {
       data = initialized ? elf.subarray(offset, offset + size) : Buffer.alloc(size);
-    } else if (!hasBss && address === bssAddress && flags === (SHF_WRITE | SHF_ALLOC) &&
+    } else if (!large && !hasBss && address === bssAddress && flags === (SHF_WRITE | SHF_ALLOC) &&
         type === SHT_NOBITS && size <= bssLimit) {
       hasBss = true;
     } else {
@@ -603,11 +617,14 @@ function packElf(elf) {
   }
   if (!text) throw new Error('ELF is missing the 286BSD code section');
   data ??= Buffer.alloc(0);
+  if (large && text.length + data.length + 8 > largeImageLimit) {
+    throw new Error('286BSD executable is too large');
+  }
   const header = Buffer.alloc(8);
   header.writeUInt16LE(0x286c);
   header.writeUInt16LE(text.length, 2);
   header.writeUInt16LE(data.length, 4);
-  header.writeUInt16LE(layoutValue('EXEC_TAG'), 6);
+  header.writeUInt16LE(large ? largeTag : layoutValue('EXEC_TAG'), 6);
   return Buffer.concat([header, text, data]);
 }
 

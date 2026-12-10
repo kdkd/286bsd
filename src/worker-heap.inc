@@ -18,8 +18,9 @@ proc_sbrk:
 .old_break:
     mov dx, ax
     add dx, [bp+F_BX]
-    cmp dx, WORKER_BYTES
-    jb .invalid
+    imul di, bx, 12
+    cmp dx, [ss:LDT_STORAGE+8+di]
+    jbe .invalid
     cmp dx, WORKER_HEAP_BYTES
     ja .invalid
     cmp dx, ax
@@ -32,21 +33,7 @@ proc_sbrk:
     cmp word [boot_extended], WORKER_HEAP_KIB
     jb .discard
 
-    ; Load DS with the old bank before remapping its ring-0 selector.
-    ; The 286 keeps that physical address cached until DS is reloaded.
-    call swap_release
-    push ds
-    mov ds, [user_alias+bx]
-    push dx
-    call worker_heap_map
-    pop dx
-    call worker_data_limit
-    mov es, [es:user_alias+bx]
-    xor si, si
-    xor di, di
-    mov cx, WORKER_BYTES/2
-    rep movsw
-    pop ds
+    call worker_promote
     jmp .commit
 .resize:
     call worker_data_limit
@@ -68,6 +55,28 @@ proc_sbrk:
     pop ax
 .invalid:
     jmp syscall.invalid
+
+; Copy the resident bank into the dedicated extended arena. DS retains
+; its cached base until reloaded, even after its descriptor changes.
+; DX is the new data limit. ES initially points at kernel data.
+worker_promote:
+    call swap_release
+    push ds
+    mov ds, [user_alias+bx]
+    call worker_map_limit
+    mov es, [es:user_alias+bx]
+    xor si, si
+    xor di, di
+    mov cx, WORKER_BYTES/2
+    rep movsw
+    pop ds
+    ret
+
+worker_map_limit:
+    push dx
+    call worker_heap_map
+    pop dx
+    jmp worker_data_limit
 
 ; BX selects a dedicated physical arena. ES is the kernel data segment.
 ; Code and data share a base. Only the data descriptor grows with sbrk.
@@ -101,4 +110,10 @@ worker_data_limit:
     imul di, bx, 12
     mov [ss:LDT_STORAGE+16+di], dx
     inc dx
+    ret
+
+; AX is the highest byte address the worker can execute.
+worker_code_limit:
+    imul di, bx, 12
+    mov [ss:LDT_STORAGE+8+di], ax
     ret

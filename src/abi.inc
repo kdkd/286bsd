@@ -347,6 +347,12 @@
     ; Allow a full 4 KiB staged executable with a 512-byte data sector.
     %define EXEC_TEXT_BYTES 3576
     %assign CC_TEXT_BYTES 3328
+    %define EXEC_HEAP_ORIGIN (WORKER_BYTES+16)
+    %define EXEC_HEAP_TAG (EXEC_TAG ^ 0x8000)
+    %define EXEC_HEAP_IMAGE_MAX 16384
+    %if EXEC_HEAP_ORIGIN+EXEC_HEAP_IMAGE_MAX-EXEC_HEADER > WORKER_HEAP_BYTES
+        %error Extended native executable exceeds its worker arena
+    %endif
 %elifdef CF_EXTENDED_IO
     %define EXEC_ABI 5
     %define EXEC_TEXT_BYTES 2048
@@ -363,6 +369,7 @@
     %define EXEC_LAUNCH_FLAGS 5
     %define EXEC_LAUNCH_BACKGROUND 1
     %define EXEC_LAUNCH_QUIET 2
+    %define EXEC_LAUNCH_PATH 4
     %define EXEC_LAUNCH_INPUT 6
     %define EXEC_LAUNCH_HEADER 8
     %define EXEC_INPUT_PIPE 0xffff

@@ -2969,6 +2969,58 @@ async function checkLegacyExecutables(serial) {
   console.log('Passed: v5 through v8 executables keep their original libc and literal addresses on direct launch and execv.');
 }
 
+async function checkExtendedNativeText(serial) {
+  const clean = readFileSync(disk);
+  const { values } = shellBinary(readFileSync(shell));
+  const source = join(scratch, 'extended.s');
+  const program = join(scratch, 'extended');
+  const size = values.get('native_exec_heap_image_bytes');
+  const origin = values.get('native_exec_heap_origin');
+  const data = values.get('worker_literals');
+  writeFileSync(source, [
+    'bits 16', 'cpu 286', `org ${origin} - 8`,
+    `dw 0x286c, literals - entry, 512, ${values.get('native_exec_heap_tag')}`,
+    'entry:', 'jmp near verify',
+    `times ${size} - 512 - 8 - 64 - ($ - entry) db 0x90`,
+    'verify:', `cmp word [${data + 510}], 286`, 'jne fail',
+    'mov ax, 118', 'mov bx, -2', 'int 0x80', 'cmp ax, -1', 'jne fail',
+    'mov ax, 118', 'mov bx, 2', 'int 0x80',
+    `cmp ax, ${origin + size - 512 - 8}`, 'jne fail',
+    'mov si, ax', 'cmp word [si], 0', 'jne fail', 'mov ax, 42', 'ret',
+    'fail:', 'mov ax, 99', 'ret',
+    `times ${size} - 512 - 8 - ($ - entry) db 0x90`,
+    'literals:', 'times 510 db 0', 'dw 286', '',
+  ].join('\n'));
+  execFileSync('nasm', ['-f', 'bin', '-o', program, source]);
+  const executable = readFileSync(program);
+  assert.equal(executable.length, size);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'extended', program]);
+  executable.writeUInt16LE(513, 4);
+  writeFileSync(program, executable);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'ext-invalid', program]);
+  try {
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('/spool/extended', prompt);
+      await command('echo $?', '\r\n1\r\n');
+    });
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('/spool/extended', prompt);
+      await command('echo $?', '\r\n42\r\n');
+      await command('write /tmp/replace.c int main(int argc,char **argv){return execv(argv[1],argv+1);}', prompt);
+      await command('cc /tmp/replace.c', 'bytes of 80286 code');
+      await command('./a.out /spool/extended', prompt);
+      await command('echo $?', '\r\n42\r\n');
+      await command('/spool/ext-invalid', prompt);
+      await command('echo $?', '\r\n1\r\n');
+    }, 10000, '4M');
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: 16 KiB executables launch by pathname and execv, protect their text from sbrk, and require extended RAM.');
+}
+
 async function checkLargerNativeCode(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'larger.c');
@@ -8255,6 +8307,7 @@ try {
     await checkAssemblerIncludes(serial);
     await checkLegacyExecutables(serial);
     await checkLargerNativeCode(serial);
+    await checkExtendedNativeText(serial);
     await checkAssemblerSourceIncludes(serial);
     await checkAssemblerConditionals(serial);
     await checkAssemblerDefinitions(serial);

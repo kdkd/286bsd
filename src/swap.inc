@@ -122,6 +122,7 @@ swap_map:
     mov [ss:di+8], ax
     mov [ss:di+10], dl
 %ifdef CF_COMMAND_OVERLAYS
+    mov word [ss:di-2], WORKER_BYTES-1
     mov word [ss:di+6], WORKER_BYTES-1
     mov word [user_sizes+bx], WORKER_BYTES
     mov word [ss:WORKER_BREAKS+bx-2*TTY_COUNT], 0

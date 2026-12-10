@@ -927,8 +927,7 @@ native_open_file:
     cmp word [U(fat_length)+2], 0
     jne .missing
     cmp cx, EXEC_IMAGE_MAX
-    ja .missing
-    mov word [U(native_cf_record)], 0
+    ja .large_file
     jmp short .read
 .spool:
 %endif
@@ -937,7 +936,11 @@ native_open_file:
     test ax, ax
     jz .missing
     cmp cx, EXEC_IMAGE_MAX
+%ifdef CF_COMMAND_OVERLAYS
+    ja .large_file
+%else
     ja .missing
+%endif
     mov [U(native_cf_record)], ax
     mov [U(native_cf_cookie)], dx
 %ifdef CF_COMMAND_OVERLAYS
@@ -949,6 +952,20 @@ native_open_file:
     jc .done
     mov si, U(cc_source)
     ret
+%ifdef CF_COMMAND_OVERLAYS
+.large_file:
+    cmp cx, EXEC_HEAP_IMAGE_MAX
+    ja .missing
+    call stream_open
+    jc .done
+    call [U(stream_read)]
+    jc .done
+    cmp cx, EXEC_HEADER
+    jb .missing
+    cmp word [si+6], EXEC_HEAP_TAG
+    jne .missing
+    ret
+%endif
 .missing:
     stc
 .done:
@@ -1080,6 +1097,16 @@ start_program:
     mov [bx], ax
 .start:
     mov word [bx+2], U(pipe_input)
+%ifdef CF_COMMAND_OVERLAYS
+    test dx, dx
+    jz .by_address
+    mov si, dx
+    cmp word [si+6], EXEC_HEAP_TAG
+    jne .by_address
+    mov dx, [U(native_name)]
+    or byte [bx+EXEC_LAUNCH_FLAGS], EXEC_LAUNCH_PATH
+.by_address:
+%endif
 %ifdef CF_EXTENDED_IO
     xor si, si
     cmp dx, U(root_buffer_a)
@@ -1233,6 +1260,8 @@ native_abi_match:
     cmp word [si+6], EXEC_TAG
     je .done
 %ifdef CF_COMMAND_OVERLAYS
+    cmp word [si+6], EXEC_HEAP_TAG
+    je .done
     cmp word [si+6], EXEC_CF_V8_TAG
     je .done
     cmp word [si+6], EXEC_CF_V7_TAG

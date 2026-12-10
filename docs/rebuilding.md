@@ -784,6 +784,14 @@ extended BSS needs extended RAM and exits with status 71 if the heap
 cannot reserve it. Add `--ram 4M` to the `at-probe.mjs` command above
 when testing an extended BSS executable or other uses of the heap.
 
+Use `--large-text` with `layout` to link a program into the extended
+worker arena. The executable can occupy up to 16 KiB on disk, including
+its eight-byte header and up to 512 bytes of static data. It can run
+directly or through `execv` from `/spool` or `/dos`. The program's code
+uses some of its private heap space.
+Use a split CF image and at least 4 MiB of total RAM for this layout.
+Choose `--large-text` or `--heap-bss` when generating the linker script.
+
 The imported FreeBSD 2.2.8 `true.c` and `yes.c` build with the same
 commands. Compile the original files with `-std=gnu89 -Dlint`. Both
 ran on the DOSBox-X 286 CPU model, including piping `yes` into `head`.

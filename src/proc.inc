@@ -142,6 +142,21 @@ proc_exec:
     dec cx
     cmp cx, EXEC_ARG_COUNT-1
     ja syscall.invalid
+    mov word [execl_large_break], 0
+    test byte [es:di+EXEC_LAUNCH_FLAGS], EXEC_LAUNCH_PATH
+    jz .embedded
+    push bx
+    push ax
+    mov bx, [current]
+    mov si, [bp+F_DX]
+    call exec_stage_path
+    pop ax
+    pop bx
+    jc syscall.invalid
+    cmp word [execl_large_break], 0
+    je syscall.invalid
+    jmp .create
+.embedded:
 %endif
     mov si, [bp+F_DX]
     test si, si
@@ -201,8 +216,21 @@ proc_exec:
     jne syscall.invalid
 %endif
 .create:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [execl_large_break], 0
+    je .bank
+    push ax
+    push ds
+    pop es
+    mov dx, WORKER_BYTES
+    call worker_map_limit
+    pop ax
+    jmp .init
+.bank:
+%endif
     call swap_claim
     jc syscall.invalid
+.init:
     mov dx, run_entry
     call init_process
 %ifdef CF_COMMAND_OVERLAYS
@@ -212,11 +240,30 @@ proc_exec:
     jnz .copy
     mov byte [ss:VGA_WORKER_ALLOWED+bx], 1
 .copy:
+    mov dx, [execl_large_break]
+    test dx, dx
+    jz .cached
+    mov [ss:WORKER_BREAKS+bx-2*TTY_COUNT], dx
+    push ds
+    pop es
+    call worker_data_limit
+.cached:
 %endif
     mov dx, [user_alias+bx]
     push ds
     mov ds, ax
     mov es, dx
+%ifdef CF_COMMAND_OVERLAYS
+    mov dx, [cs:execl_large_break]
+    test dx, dx
+    jz .ordinary
+    push ds
+    call exec_copy_large
+    pop ds
+    mov dx, 3
+    jmp .args
+.ordinary:
+%endif
     test si, si
     jnz .copy_file
     mov si, executable
