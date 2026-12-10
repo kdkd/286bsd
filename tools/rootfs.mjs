@@ -433,7 +433,11 @@ function assembly(resident = false) {
     if (node.splitOnly) out.push('%ifdef CF_COMMAND_OVERLAYS');
     const backend = diskBackends[node.diskBank];
     out.push(`root_meta_${index}:`, '%ifdef CF_ROOT',
+      '%ifdef CF_COMMAND_OVERLAYS',
+      `    dw (root_name_${index}-root_catalog)+(${node.diskBank} << ROOT_BACKEND_SHIFT), ${node.diskOffset}, ${node.diskBytes.length}`,
+      '%else',
       `    dw root_name_${index}-root_catalog, ${backend}, ${node.diskOffset}, ${node.diskBytes.length}`,
+      '%endif',
       '%else',
       `    dw root_name_${index}-root_catalog, VFS_ROM, VFS_ROOT_OFFSET+${node.romOffset}, ${node.bytes.length}`,
       '%endif');
@@ -441,7 +445,11 @@ function assembly(resident = false) {
   }
   for (const [index, [, label]] of assets.entries()) {
     out.push(`root_meta_${label}:`);
-    out.push(`    dw root_name_${label}-root_catalog, VFS_ASSET, ${index * 2}, ${label}_end-${label}`);
+    out.push('%ifdef CF_COMMAND_OVERLAYS',
+      `    dw (root_name_${label}-root_catalog)+(3 << ROOT_BACKEND_SHIFT), ${index * 2}, ${label}_end-${label}`,
+      '%else',
+      `    dw root_name_${label}-root_catalog, VFS_ASSET, ${index * 2}, ${label}_end-${label}`,
+      '%endif');
   }
   out.push('root_files_end:');
   for (const [index, { name, splitOnly }] of rootFiles.entries()) {
@@ -461,7 +469,10 @@ function assembly(resident = false) {
     else out.push(entry);
   }
   out.push('root_dirs_end:', '%endif');
-  out.push('root_catalog_end:', '%endmacro');
+  out.push('root_catalog_end:', '%ifdef CF_COMMAND_OVERLAYS',
+    '%if root_catalog_end-root_catalog > ROOT_NAME_MASK+1',
+    '    %error Packed root catalog name offset is too large',
+    '%endif', '%endif', '%endmacro');
   out.push('%ifdef CF_COMMAND_OVERLAYS');
   packedPaths();
   out.push('%else');

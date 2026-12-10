@@ -1,5 +1,5 @@
-; Root catalogue records contain a name offset, backend, address and length.
-; Callers can only select a generated root file, never an arbitrary sector.
+; Shell keys are offsets at eight bytes per record in every build.
+; Split CF packs each stored metadata record into six bytes.
 proc_root_read:
     cmp bx, 2*TTY_COUNT
     jae syscall.invalid
@@ -7,12 +7,18 @@ proc_root_read:
 .catalog:
     test si, VFS_META-1
     jnz syscall.invalid
+%ifdef CF_COMMAND_OVERLAYS
+    mov ax, si
+    shr ax, 2
+    sub si, ax
+%endif
     cmp si, root_files_bytes
     jae syscall.invalid
+    add si, VFS_CATALOG_OFFSET
     mov di, [bp+F_DX]
     mov ax, STORE_SEG
     mov es, ax
-    mov cx, [es:VFS_CATALOG_OFFSET+si+6]
+    call root_meta_fields
 %ifdef CF_COMMAND_OVERLAYS
     ; A null buffer in SYS_ROOT_READ requests the file length.
     cmp word [bp+F_AX], SYS_ROOT_READ
@@ -25,8 +31,6 @@ proc_root_read:
 %endif
     cmp di, root_buffer_a
     jne syscall.invalid
-    mov dx, [es:VFS_CATALOG_OFFSET+si+4]
-    mov ax, [es:VFS_CATALOG_OFFSET+si+2]
     mov es, [user_alias+bx]
 %ifdef CF_ROOT
 %if CF_ROOT_EXTRA
@@ -92,6 +96,30 @@ proc_root_read:
 .eof:
     xor ax, ax
     jmp sys_return
+%endif
+
+; ES:SI selects a metadata record. AX is the backend, DX the location,
+; and CX the file length. Split CF encodes the backend above the name.
+root_meta_fields:
+%ifdef CF_COMMAND_OVERLAYS
+    mov cx, [es:si+4]
+    mov dx, [es:si+2]
+    mov ax, [es:si]
+    shr ax, ROOT_BACKEND_SHIFT
+    push bx
+    mov bx, ax
+    shl bx, 1
+    mov ax, [root_backends+bx]
+    pop bx
+%else
+    mov cx, [es:si+6]
+    mov dx, [es:si+4]
+    mov ax, [es:si+2]
+%endif
+    ret
+
+%ifdef CF_COMMAND_OVERLAYS
+root_backends dw VFS_DISK, VFS_DISK_EXTRA, VFS_DISK_THIRD, VFS_ASSET
 %endif
 
 ; BX is twice the process slot. DI locates its cwd and descriptor records.
@@ -753,10 +781,13 @@ vfs_lookup_fixed:
     mov bx, VFS_CATALOG_OFFSET
 .root_next:
     mov di, [es:bx]
+%ifdef CF_COMMAND_OVERLAYS
+    and di, ROOT_NAME_MASK
+%endif
     add di, VFS_CATALOG_OFFSET
     call vfs_name_equal
     je .root_found
-    add bx, VFS_META
+    add bx, ROOT_META_BYTES
     cmp bx, VFS_CATALOG_OFFSET+root_files_bytes
     jb .root_next
     push ds
@@ -780,7 +811,10 @@ vfs_lookup_fixed:
     xor dx, dx
     ret
 .root_found:
-    mov ax, [es:bx+2]
+    push si
+    mov si, bx
+    call root_meta_fields
+    pop si
 %ifdef CF_ROOT
 %if CF_ROOT_EXTRA
     cmp ax, VFS_DISK_EXTRA
@@ -797,8 +831,6 @@ vfs_lookup_fixed:
     je .missing
 .root_open:
 %endif
-    mov dx, [es:bx+4]
-    mov cx, [es:bx+6]
     clc
     ret
 .source:

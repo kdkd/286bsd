@@ -89,11 +89,12 @@ vfs_directory_plain:
     jmp .next
 .fixed_file:
     sub bx, DIR_FIXED_FILE_START
-    shl bx, 3
+    imul bx, bx, ROOT_META_BYTES
     cmp bx, root_files_bytes
     ja .mounts
     je .null
     mov si, [es:VFS_CATALOG_OFFSET+bx]
+    and si, ROOT_NAME_MASK
     add si, VFS_CATALOG_OFFSET
     mov bl, DIR_TYPE_REG
     jmp .match
@@ -105,14 +106,14 @@ vfs_directory_plain:
     mov bl, DIR_TYPE_CHR
     jmp .match
 .mounts:
-    cmp bx, root_files_bytes+VFS_META
+    cmp bx, root_files_bytes+ROOT_META_BYTES
     jne .spool
     cmp byte [fat_mounted], 0
     je .advance
     mov si, dir_dos_path
     jmp .mount_name
 .spool:
-    cmp bx, root_files_bytes+2*VFS_META
+    cmp bx, root_files_bytes+2*ROOT_META_BYTES
     jne .tty
     cmp byte [spool_ready], 0
     je .advance
@@ -123,7 +124,7 @@ vfs_directory_plain:
     mov bl, DIR_TYPE_DIR
     jmp .match
 .tty:
-    cmp bx, root_files_bytes+3*VFS_META
+    cmp bx, root_files_bytes+3*ROOT_META_BYTES
     jne .start_ram
     mov si, vfs_tty
     jmp .device_name
@@ -292,10 +293,11 @@ vfs_directory_fixed_exists:
     cmp bx, root_files_bytes
     jae .no
     mov di, [es:VFS_CATALOG_OFFSET+bx]
+    and di, ROOT_NAME_MASK
     add di, VFS_CATALOG_OFFSET
     call .compare
     je .yes
-    add bx, VFS_META
+    add bx, ROOT_META_BYTES
     jmp .file
 .compare:
     mov si, dx

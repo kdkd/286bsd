@@ -307,6 +307,13 @@
 %define VFS_DIR_RAM 4
 %define VFS_DIR_SOURCE 5
 %define VFS_META 8
+%ifdef CF_COMMAND_OVERLAYS
+    %define ROOT_META_BYTES 6
+    %define ROOT_BACKEND_SHIFT 14
+    %define ROOT_NAME_MASK 0x3fff
+%else
+    %define ROOT_META_BYTES 8
+%endif
 %ifdef CF_ROOT
     %define VFS_FD_BYTES 12
     %define VFS_SIZE_HIGH 8
