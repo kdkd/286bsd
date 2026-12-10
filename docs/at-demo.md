@@ -136,3 +136,9 @@ matched after transfer.
 The same sieve built with `cc -O2` on an arm64 Mac also returned
 checksum 512. `pmcheck` reported privilege level 3 and exited with
 status 126. The Telnet session remained available afterward.
+
+The AT also compiled `awk` and `split` from C sources transferred over
+FTP. The serial console reported 4.82 seconds for `awk` and 3.31 seconds
+for `split`. The resulting `awk` printed `IBM AT 0 0` from a `BEGIN`
+rule. `split -a 2 -d -b 2` produced three files that rejoined to the
+original six bytes.

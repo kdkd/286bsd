@@ -8484,6 +8484,9 @@ async function checkNativeM4(serial) {
     "money(`7')",
     "define(`show', `[$1]')dnl",
     "show(`OS')",
+    "undefine(`greeting')undefine(`OS')undefine(`missing')dnl",
+    'greeting OS',
+    "ifdef(`OS', `wrong', `removed')",
     '',
   ].join('\n'));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'template.m4', source]);
@@ -8530,7 +8533,7 @@ async function checkNativeM4(serial) {
   });
   const expected = "Welcome to 286BSD\ngreeting\n# greeting remains inside a comment\n" +
     "(i286, shell)\nkept\n286BSD\nx,y\nempty equal\nWelcome to AT\ninner `OS' stays quoted\n" +
-    'tuple(0:////)\ntuple(1:////)\ntuple(3:a,b/(nested)/third//)\ntuple(4:a/b/c/d/)\n$7/$x\n[AT]\n';
+    'tuple(0:////)\ntuple(1:////)\ntuple(3:a,b/(nested)/third//)\ntuple(4:a/b/c/d/)\n$7/$x\n[AT]\ngreeting OS\nremoved\n';
   for (const name of ['m4-output', 'm4-pipe']) {
     const output = join(scratch, name);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, name, output]);

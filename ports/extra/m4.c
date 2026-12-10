@@ -69,11 +69,6 @@ static int emit(char *area, int c)
     return 0;
 }
 
-static int letter(int c)
-{
-    return c == '_' || isalpha(c);
-}
-
 /* Each record contains a NUL-terminated name and replacement. */
 static int lookup(char *area, char *name)
 {
@@ -97,6 +92,7 @@ static int define(char *area, char *name, char *value)
         definitions -= n;
         memmove(&area[at], &area[at + n], definitions - at);
     }
+    if (!value) return 0;
     n = strlen(value) + 1;
     if (size + n > DEFS - definitions) return -1;
     memcpy(&area[definitions], name, size);
@@ -193,7 +189,7 @@ static int line(char *area, int keep)
 
 static int builtin(char *name, int count)
 {
-    char *entry = "dnl\0define\0ifdef\0ifelse\0include\0sinclude";
+    char *entry = "dnl\0define\0ifdef\0ifelse\0include\0sinclude\0undefine";
     int kind;
 
     for (kind = 1; kind <= count; kind++) {
@@ -218,7 +214,7 @@ static int word(char *area, int c)
     args[i] = 0;
     at = lookup(area, args);
     if (at < 0) {
-        kind = builtin(args, c == '(' ? 6 : 1);
+        kind = builtin(args, c == '(' ? 7 : 1);
         if (!kind) {
             for (n = 0; n < i; n++) if (emit(area, args[n])) return -1;
             return push(area, c);
@@ -234,6 +230,7 @@ static int word(char *area, int c)
     if (kind == 2) return define(area, &args[NAME_BYTES], n > 1 ? &args[offset[2]] : "");
     if (kind >= 5) {
         if (n != 1) return -1;
+        if (kind == 7) return define(area, &args[NAME_BYTES], 0);
         return include_file(&args[NAME_BYTES], kind == 6);
     }
     if (kind == 3) i = lookup(area, &args[NAME_BYTES]) >= 0 ? 2 : 3;
@@ -247,7 +244,7 @@ static int scan(char *area)
     int c;
 
     while ((c = take(area)) > 0) {
-        if (letter(c)) {
+        if (c == '_' || isalpha(c)) {
             if (word(area, c)) return -1;
         } else if (c == 96) {
             if (quote(area, 0, 0) < 0) return -1;
