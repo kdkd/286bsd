@@ -51,7 +51,7 @@ const splitOnlyFiles = new Set(['/etc/rc.local', '/usr/include/ctype.h', '/usr/i
   '/usr/include/sys/vga.h', '/usr/src/usr.bin/vgademo/vgademo.c',
   '/usr/include/sys/socket.h', '/usr/include/netdb.h', '/usr/include/netinet/in.h', '/usr/include/poll.h',
   '/usr/share/man/whatis',
-  '/usr/share/man/man1/awk.1', '/usr/share/man/man1/calendar.1', '/usr/share/man/man1/cat.1', '/usr/share/man/man1/cmp.1', '/usr/share/man/man1/comm.1',
+  '/usr/share/man/man1/awk.1', '/usr/share/man/man1/calendar.1', '/usr/share/man/man1/cat.1', '/usr/share/man/man1/cmp.1', '/usr/share/man/man1/comm.1', '/usr/share/man/man1/compress.1',
   '/usr/share/man/man1/cp.1', '/usr/share/man/man1/cpp.1', '/usr/share/man/man1/expand.1', '/usr/share/man/man1/expr.1',
   '/usr/share/man/man1/ar.1', '/usr/share/man/man1/cron.1', '/usr/share/man/man1/date.1', '/usr/share/man/man1/dd.1', '/usr/share/man/man1/df.1', '/usr/share/man/man1/diff.1',
   '/usr/share/man/man1/fetch.1', '/usr/share/man/man1/file.1', '/usr/share/man/man1/fmt.1', '/usr/share/man/man1/fold.1', '/usr/share/man/man1/ftp.1',

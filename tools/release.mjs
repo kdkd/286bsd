@@ -21,8 +21,8 @@ const serverOnly = serverOutput || xtideRelease;
 const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['arithmetic', 'atinfo', 'awk', 'bcd', 'caesar', 'calendar', 'comm', 'diff', 'du', 'factor', 'fortune', 'getconf', 'hangman', 'hd', 'install', 'look', 'm4', 'morse', 'npxbench', 'number', 'paste', 'patch', 'pax', 'rev', 'sha256', 'sievebench', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'uudecode', 'uuencode', 'yes', 'zcat', 'zinfo', 'zrun'];
-const serverPorts = ['arithmetic', 'atinfo', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'comm', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'finger', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'hangman', 'hd', 'httpd', 'install', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'printf', 'rev', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'uudecode', 'uuencode', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
+const extraPorts = ['arithmetic', 'atinfo', 'awk', 'bcd', 'caesar', 'calendar', 'comm', 'compress', 'diff', 'du', 'factor', 'fortune', 'getconf', 'hangman', 'hd', 'install', 'look', 'm4', 'morse', 'npxbench', 'number', 'paste', 'patch', 'pax', 'rev', 'sha256', 'sievebench', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'uudecode', 'uuencode', 'yes', 'zcat', 'zinfo', 'zrun'];
+const serverPorts = ['arithmetic', 'atinfo', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'comm', 'compress', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'finger', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'hangman', 'hd', 'httpd', 'install', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'printf', 'rev', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'uudecode', 'uuencode', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
 const longFortune = 'At midnight the operator wrote the new kernel to a spare card';
 const binaries = ['286AT.COM', '286BSD.COM', '286ATCF.COM', '286BSDCF.COM',
   '286ATVTCF.COM', '286ATCF-SPLIT.COM', '286BSDCF-SPLIT.COM', '286ATVTCF-SPLIT.COM'];
@@ -182,16 +182,19 @@ async function checkSha256(command) {
   await command('man sha256 | head -n 1', '\r\nSHA256(1)');
 }
 
-async function checkZcat(command) {
+async function checkCompress(command) {
   // BSD compress -b 10, on two copies of "286BSD on an IBM AT\n".
   const sample = 'H52KMnDYEDKFCIg3bkCESZhESBMQQagoCDiw4MGEC0E0fBhRAQ==';
   await command(`printf 'begin-base64 644 sample\\n${sample}\\n====\\n' | uudecode -o /spool/sample.Z`);
   await command('zcat /spool/sample.Z | cksum', '\r\n2966369763 40\r\n');
   await command('cat /spool/sample.Z | zcat - | cksum', '\r\n2966369763 40\r\n');
+  await command('zcat /spool/sample.Z | compress -b10 > /spool/copied.Z');
+  await command('cmp /spool/sample.Z /spool/copied.Z && echo compress-ok', '\r\ncompress-ok\r\n');
+  await command('man compress | head -n 1', '\r\nCOMPRESS(1)');
   await command('echo corrupt | zcat', 'zcat: cannot expand .Z input');
   await command('echo $?', '\r\n1\r\n');
   await command('man zcat | head -n 1', '\r\nZCAT(1)');
-  await command('rm /spool/sample.Z');
+  await command('rm /spool/sample.Z /spool/copied.Z');
   await command('halt', 'System halted', false);
 }
 
@@ -473,7 +476,7 @@ try {
     await command('syslogd -h', '\r\nusage: syslogd\r\n');
     await command('halt', 'System halted', false);
   });
-  await bootImage(serverImage, checkZcat, '2M');
+  await bootImage(serverImage, checkCompress, '2M');
   if (serverOutput) {
     linkSync(join(images, serverImage), output);
   } else if (xtideRelease) {

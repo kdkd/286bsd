@@ -1,0 +1,31 @@
+COMPRESS(1)                 286BSD Commands                 COMPRESS(1)
+
+NAME
+     compress - encode a compress archive on standard output
+
+SYNOPSIS
+     compress [-b bits]
+     compress [-b bits] -c file
+
+DESCRIPTION
+     Read standard input, or a file named with -c, and write a BSD .Z
+     stream to standard output. A file named - reads standard input.
+
+     -b bits   Use a maximum code width of 10, 11, or 12 bits.
+               The default is 12 bits.
+     -c        Write the compressed stream to standard output.
+
+     compress uses an extended-memory worker. Run the CF image with at
+     least 2 MiB of RAM.
+
+EXAMPLES
+     compress -c archive.tar > archive.tar.Z
+     compress -b 10 < report.txt > report.Z
+     zcat archive.tar.Z | tar -tf -
+
+EXIT STATUS
+     0 on success, 1 on an input, output, or memory error, and 2 on
+     incorrect usage.
+
+SEE ALSO
+     zcat(1)

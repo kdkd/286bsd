@@ -11,6 +11,7 @@ as -o /spool/bin/pmcheck /usr/src/ports/pmcheck.s || exit 1
 cc -o /spool/bin/rev /usr/src/ports/extra/rev.c || exit 1
 cc -o /spool/bin/uuencode /usr/src/ports/extra/uuencode.c || exit 1
 cc -o /spool/bin/sha256 /usr/src/ports/extra/sha256.c || exit 1
+cc -o /spool/bin/compress /usr/src/ports/extra/compress.c || exit 1
 cc -o /spool/bin/zcat /usr/src/ports/extra/zcat.c || exit 1
 if make -f /usr/src/ports/Makefile.cf
 then

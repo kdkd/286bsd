@@ -10,6 +10,7 @@ cc(1) - compile C programs for the 80286
 clearerr(3) - clear stream error and end-of-file indicators
 cmp(1) - compare two files byte by byte
 comm(1) - compare two sorted files line by line
+compress(1) - encode a compress archive on standard output
 cp(1) - copy files and directories
 cron(1) - run scheduled native programs
 date(1) - display or set the hardware clock
