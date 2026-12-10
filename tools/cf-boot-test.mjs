@@ -1910,7 +1910,10 @@ async function checkStderrRedirect(command) {
   const quiet = './a.out 2>/dev/null';
   assert.equal(await command(quiet, prompt), quiet + '\r\nout\r\n' + prompt);
   await command('echo $?', '\r\n37\r\n');
-  for (const line of ['(./a.out) 2>/dev/null', '{ ./a.out; } 2> /dev/null']) {
+  for (const line of [
+    '(./a.out) 2>/dev/null', '{ ./a.out; } 2> /dev/null',
+    '(./a.out) 2>"/dev/null"', "{ ./a.out; } 2>'/dev/null'",
+  ]) {
     assert.equal(await command(line, prompt), line + '\r\nout\r\n' + prompt);
     await command('echo $?', '\r\n37\r\n');
   }

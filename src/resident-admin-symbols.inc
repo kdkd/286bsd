@@ -12,6 +12,7 @@ resident_symbol "overlay_ifconfig", overlay_ifconfig
 resident_symbol "overlay_logger", overlay_logger
 resident_symbol "overlay_md5", overlay_md5
 resident_symbol "overlay_meminfo", overlay_meminfo
+resident_symbol "overlay_mount_msdos", overlay_mount_msdos
 resident_symbol "overlay_netstat", overlay_netstat
 resident_symbol "overlay_ping", overlay_ping
 resident_symbol "overlay_route", overlay_route

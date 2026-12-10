@@ -22,6 +22,9 @@
 %include "eval.inc"
 %include "set-variables.inc"
 %include "shell-var-bank.inc"
+%define cmd_mount_msdos overlay_mount_msdos
+%include "fat-mount.inc"
+%undef cmd_mount_msdos
 %define cmd_basename overlay_basename
 %define cmd_dirname overlay_dirname
 %include "pathname-tools.inc"

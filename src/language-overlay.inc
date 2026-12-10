@@ -16,9 +16,6 @@
 %undef cmd_env
 make_options_code
 %include "completion.inc"
-%define cmd_mount_msdos overlay_mount_msdos
-%include "fat-mount.inc"
-%undef cmd_mount_msdos
 %define cmd_kill overlay_kill
 %include "kill-user.inc"
 %undef cmd_kill

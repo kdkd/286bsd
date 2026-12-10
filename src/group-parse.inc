@@ -141,9 +141,25 @@ group_skip_quiet:
     push si
     add si, 2
     call skip_spaces
+    mov cl, [si]
+    cmp cl, '"'
+    je .quoted
+    cmp cl, 39
+    je .quoted
+    xor cl, cl
+    jmp .path
+.quoted:
+    inc si
+.path:
     mov bx, U(null_path)
     call asm_prefix
     jc .bad
+    test cl, cl
+    jz .matched
+    cmp [si], cl
+    jne .bad
+    inc si
+.matched:
     pop bx
     call skip_spaces
     stc
