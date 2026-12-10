@@ -2106,9 +2106,6 @@ tftpc_bss
 dns_bss
 %endmacro
 
-; Disk transfers and NIC reception have exclusive use of the scratch packet.
-swap_sector equ rx_packet
-
 bss_start:
 IMAGE_BYTES equ bss_start-entry
 %ifdef CF_COMMAND_OVERLAYS
@@ -2145,6 +2142,8 @@ psp_state_end:
 %endif
 %endif
 %ifdef CF_NATIVE_SOCKETS
+; Disk transfers and NIC reception have exclusive use of the scratch packet.
+swap_sector equ rx_packet
 absolute rx_packet+net_packet_bytes
 kernel_net_bss
 srcfs_bss
@@ -2277,6 +2276,7 @@ npx_word resw 1
 shift_state resb 1
 %ifndef CF_NATIVE_SOCKETS
 kernel_net_bss
+swap_sector equ rx_packet
 %ifdef CF_ROOT
 dhcp_bss
 %endif
