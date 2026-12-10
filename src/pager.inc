@@ -104,6 +104,7 @@ more_setup:
     mov word [U(page_index)+2], 0
     mov word [U(page_skip)], 0
     mov word [U(page_skip)+2], 0
+    mov word [U(page_screen_lines)], 0
     mov byte [U(page_eof)], 0
     mov byte [U(page_missed)], 0
 %endif
@@ -119,6 +120,13 @@ more_pause:
     mov byte [U(page_back)], 0
     cmp byte [U(page_less)], 0
     je .more
+    mov ax, [U(page_screen_lines)]
+    add ax, [U(page_amount)]
+    cmp ax, [U(page_rows)]
+    jbe .screen_ready
+    mov ax, [U(page_rows)]
+.screen_ready:
+    mov [U(page_screen_lines)], ax
 .less:
     xor al, al
     xchg al, [U(page_missed)]
@@ -162,6 +170,12 @@ more_pause:
     je .forward
     cmp al, KEY_UP
     je .up
+    cmp al, 'k'
+    je .up
+    cmp al, 'u'
+    je .half_back
+    cmp al, 21
+    je .half_back
     cmp al, KEY_PAGE_UP
     je .back
     cmp al, 'g'
@@ -184,7 +198,15 @@ more_pause:
     jne .yield
     cmp al, KEY_DOWN
     je .one
+    cmp al, 'j'
+    je .one
+    cmp al, 'd'
+    je .half_forward
+    cmp al, 4
+    je .half_forward
     cmp al, KEY_PAGE_DOWN
+    je .page
+    cmp al, 'f'
     je .page
 .forward:
 %endif
@@ -205,6 +227,10 @@ more_pause:
     mov dx, [U(page_rows)]
     jmp .next
 %ifdef CF_COMMAND_OVERLAYS
+.half_forward:
+    call less_half_rows
+    mov dx, ax
+    jmp .next
 .one:
     mov dx, 1
 %endif
@@ -216,6 +242,7 @@ more_pause:
     je .erase
     cmp dx, [U(page_rows)]
     jne .erase
+    mov word [U(page_screen_lines)], 0
     say less_clear
     jmp .resume
 .erase:
@@ -241,11 +268,17 @@ more_pause:
     jmp .rewind
 .up:
     mov cx, 1
+    jmp .retreat
+.half_back:
+    call less_half_rows
+    mov cx, ax
 .retreat:
-    add cx, [U(page_amount)]
+    call less_page_top
+    jmp short .rewind_by
 .rewind:
     mov ax, [U(page_index)]
     mov bx, [U(page_index)+2]
+.rewind_by:
     sub ax, cx
     sbb bx, 0
     jnc .position
@@ -315,6 +348,14 @@ more_finish:
 
 %include "less-search.inc"
 
+less_half_rows:
+    mov ax, [U(page_rows)]
+    shr ax, 1
+    jnz .done
+    inc ax
+.done:
+    ret
+
 ; FAT chains are read forward. Count once, then skip to the last N lines.
 tail_fat:
     cmp word [U(line_limit)], 0
@@ -382,6 +423,7 @@ page_file dw 0
 page_index dd 0
 page_skip dd 0
 page_amount dw 0
+page_screen_lines dw 0
 page_back db 0
 page_eof db 0
 page_stream db 0

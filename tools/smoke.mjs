@@ -918,6 +918,14 @@ async function checkPagerBack() {
     assert.deepEqual(lines, Array.from({ length: last - first + 1 }, (_, i) => first + i));
   }
   await lessPage('less /spool/pages\r\n', 1, 3);
+  await lessPage('d', 4, 4);
+  await lessPage('d', 5, 5);
+  await lessPage('u', 2, 4);
+  await lessPage('j', 5, 5);
+  await lessPage('k', 2, 4);
+  await lessPage('\x04', 5, 5);
+  await lessPage('\x15', 2, 4);
+  await lessPage('g', 1, 3);
   await lessPage('\x1b[6~', 4, 6);
   await lessPage('\x1b[5~', 1, 3);
   for (const first of [4, 7, 10, 13, 16]) {

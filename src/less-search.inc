@@ -161,7 +161,7 @@ less_scan:
 less_page_top:
     mov ax, [U(page_index)]
     mov bx, [U(page_index)+2]
-    sub ax, [U(page_amount)]
+    sub ax, [U(page_screen_lines)]
     sbb bx, 0
     ret
 
