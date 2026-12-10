@@ -106,6 +106,8 @@
     %define STDIO_PUSHED 4
     %define WORKER_LIBRARY_SELECTOR 0x13b
     %define WORKER_LIBRARY_BYTES 3072
+    %define WORKER_STRDUP_ENTRY 72
+    %define WORKER_STRNDUP_ENTRY 75
     %define CC_DECIMAL_TARGET 0xffe9
     %define FMT_LEFT       0x01
     %define FMT_PLUS       0x02

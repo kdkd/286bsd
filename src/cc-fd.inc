@@ -316,6 +316,14 @@ cc_sbrk_code:
 
 %include "worker-memory.inc"
 
+cc_strdup_code:
+    db 5, 0x9a
+    dw WORKER_STRDUP_ENTRY, WORKER_LIBRARY_SELECTOR
+
+cc_strndup_code:
+    db 5, 0x9a
+    dw WORKER_STRNDUP_ENTRY, WORKER_LIBRARY_SELECTOR
+
 cc_strchr_code:
     db .end-.first
 .first:
@@ -1115,6 +1123,8 @@ cc_pointer_calls:
     cc_builtin_inline "strcat", cc_strcat_code, CC_ARGS_PP
     cc_builtin_inline "strncpy", cc_strncpy_code, CC_ARGS_PPN
     cc_builtin_inline "strncat", cc_strncat_code, CC_ARGS_PPN
+    cc_builtin_inline "strdup", cc_strdup_code, CC_ARGS_P
+    cc_builtin_inline "strndup", cc_strndup_code, CC_ARGS_PN
     cc_builtin_inline "memchr", cc_memchr_code, CC_ARGS_PNN
     cc_builtin_inline "memcpy", cc_memcpy_code, CC_ARGS_PPN
     cc_builtin_inline "memmove", cc_memmove_code, CC_ARGS_PPN

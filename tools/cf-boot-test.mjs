@@ -118,7 +118,7 @@ async function checkAllocator(serial) {
     'int main(int argc, char **argv){',
     'char *a, *b, *c, *d; int child, status[1]; a=malloc(5);',
     'if(argc>1 && strcmp(argv[1],"low")==0){',
-    'if(a || (int)sbrk(0)!=7680) return 1;',
+    'if(a || strdup("") || strndup("x",0) || (int)sbrk(0)!=7680) return 1;',
     'free(NULL); puts("low memory returned NULL"); return 0;}',
     'if((int)a!=7682) return 2;',
     'if(argc>1){if(a[0]) return 3; free(a); puts("exec reset the allocator"); return 0;}',
@@ -129,8 +129,12 @@ async function checkAllocator(serial) {
     'child=fork(); if(child<0) return 6;',
     "if(!child){free(d); a=malloc(5); if((int)a!=(int)d) return 7; c[12]='D'; return 0;}",
     "if(waitpid(child,status,0)!=child || status[0] || c[12]!='C') return 8;",
-    `free(c); free(d); a=malloc(${max});`,
-    `if((int)a!=7682 || (int)sbrk(0)!=${limit} || malloc(1)) return 9;`,
+    'free(c); free(d);',
+    'b=strdup("copy"); c=strndup("prefix",3); d=strndup("x",0);',
+    'if(!b || !c || !d || strcmp(b,"copy") || strcmp(c,"pre") || d[0]) return 10;',
+    'b[0]=67; if(strcmp(b,"Copy")) return 11;',
+    `free(b); free(c); free(d); a=malloc(${max});`,
+    `if((int)a!=7682 || (int)sbrk(0)!=${limit} || malloc(1) || strdup("x") || strndup("x",0)) return 9;`,
     `a[${max - 1}]=18; return execl("/spool/alloc-smoke","alloc-smoke","fresh",0);}`, '',
   ].join('\n'));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'alloc-smoke.c', source]);
@@ -147,6 +151,7 @@ async function checkAllocator(serial) {
     await command('rm /spool/alloc-smoke /spool/alloc-smoke.c', prompt);
   }, 10000, '4M');
   console.log('Passed: native malloc reuses and extends free blocks and survives fork and exec.');
+  console.log('Passed: strdup and strndup return writable, terminated copies and handle an exhausted heap.');
 }
 
 async function checkResize(serial) {

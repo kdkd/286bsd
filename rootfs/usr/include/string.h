@@ -11,6 +11,8 @@ char *strcpy(char *, const char *);
 char *strcat(char *, const char *);
 char *strncpy(char *, const char *, size_t);
 char *strncat(char *, const char *, size_t);
+char *strdup(const char *);
+char *strndup(const char *, size_t);
 void *memchr(const void *, int, size_t);
 int memcmp(const void *, const void *, size_t);
 void *memcpy(void *, const void *, size_t);

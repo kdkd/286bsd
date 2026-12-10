@@ -30,6 +30,10 @@ cpu 286
     jmp near shared_allocator_release
     jmp near shared_allocator_calloc_entry
     jmp near shared_allocator_reallocate
+    times WORKER_STRDUP_ENTRY-($-$$) db 0
+    jmp near shared_strdup
+    times WORKER_STRNDUP_ENTRY-($-$$) db 0
+    jmp near shared_strndup
 
 ; Preserve the far return address while a libc routine uses its near ABI.
 %macro wrap 3
@@ -74,4 +78,60 @@ wrap shared_allocator_reallocate, allocator.reallocate, 2
 %include "worker-format.asm"
 %include "worker-stdio.asm"
 %include "worker-alloc.asm"
+
+shared_strdup:
+    push bp
+    mov bp, sp
+    mov si, [bp+6]
+    mov cx, -1
+    call duplicate_string
+    pop bp
+    retf 2
+
+shared_strndup:
+    push bp
+    mov bp, sp
+    mov cx, [bp+6]
+    mov si, [bp+8]
+    call duplicate_string
+    pop bp
+    retf 4
+
+; Copy at most CX bytes, then append the terminator to the new allocation.
+duplicate_string:
+    mov di, si
+    jcxz .length
+.scan:
+    cmp byte [di], 0
+    je .length
+    inc di
+    loop .scan
+.length:
+    mov cx, di
+    sub cx, si
+    mov bx, cx
+    inc bx
+    jz .overflow
+    push si
+    push cx
+    push bx
+    call allocator.allocate
+    pop cx
+    pop si
+    test ax, ax
+    jz .done
+    mov di, ax
+    push es
+    push ds
+    pop es
+    cld
+    rep movsb
+    mov byte [es:di], 0
+    pop es
+.done:
+    ret
+.overflow:
+    xor ax, ax
+    ret
+
     times WORKER_LIBRARY_BYTES-($-$$) db 0

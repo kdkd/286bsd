@@ -250,7 +250,9 @@ The split-shell CF kernel reads `/lib/libworker.o` at startup, checks its
 checksum, and maps it as shared read-only user code. Native programs
 use this copy for the allocator, file streams, and formatted output.
 This saves executable space in programs that use `malloc`, `fopen`,
-`printf`, or other routines in this library. Existing v7 and v8
+`printf`, `strdup`, or other routines in this library. `strdup` and
+`strndup` return writable, terminated strings that you can release
+with `free`. Existing v7 and v8
 executables still use the routines embedded at build time. The older
 worker entry points in `/lib/libc.a` remain available to existing programs.
 

@@ -462,6 +462,8 @@ shared malloc, ${sharedRoutine('MALLOC')}, 1
 shared free, ${sharedRoutine('FREE')}, 1
 shared calloc, ${sharedRoutine('CALLOC')}, 2
 shared realloc, ${sharedRoutine('REALLOC')}, 2
+shared strdup, ${constant('WORKER_STRDUP_ENTRY')}, 1
+shared strndup, ${constant('WORKER_STRNDUP_ENTRY')}, 2
 
 shared fopen, ${sharedRoutine('FOPEN')}, 2
 shared fclose, ${sharedRoutine('FCLOSE')}, 1
