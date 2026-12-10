@@ -32,7 +32,11 @@ run_line_segment:
     push si
     call script_group_end
     pop si
-    jc run_command_list.missing_command
+    cmp ax, 1
+    jbe run_command_list.missing_command
+    mov di, ax
+    cmp byte [si], '('
+    je .subshell
 .trim_group:
     dec di
     cmp byte [di], ';'
@@ -40,6 +44,28 @@ run_line_segment:
     mov byte [di], 0
     inc si
     jmp run_command_list
+.subshell:
+    mov byte [di], 0
+    inc si
+    push si
+    call subshell_save
+    pop si
+    cmp ax, 1
+    jbe .subshell_space
+    push ax
+    call run_command_list
+    pop cx
+    push ax
+    call subshell_restore
+    test ax, ax
+    jz .restored
+    sys SYS_FAULT
+.restored:
+    pop ax
+    jmp script_check_failure
+.subshell_space:
+    mov ax, 1
+    jmp script_check_failure
 run_line_pipeline:
     call run_time_pipeline
     cmp word [U(script_here_length)], 0

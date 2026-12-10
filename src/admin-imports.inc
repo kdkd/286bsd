@@ -6,7 +6,11 @@ admin_import "cc_source", cc_source
 admin_import "cmd_tty", cmd_tty
 admin_import "copy_string", copy_string
 admin_import "crc_chunk", crc_chunk
+admin_import "cwd_path", cwd_path
+admin_import "dot_exit", dot_exit
 admin_import "disk_input_operand", disk_input_operand
+admin_import "exec_path", exec_path
+admin_import "exec_path_set", exec_path_set
 admin_import "fat_block_index", fat_block_index
 admin_import "fat_cluster", fat_cluster
 admin_import "fat_dir_step", fat_dir_step
@@ -21,6 +25,7 @@ admin_import "input_disk_path", input_disk_path
 admin_import "input_redirect_path", input_redirect_path
 admin_import "job_pid", job_pid
 admin_import "kernel_output", kernel_output
+admin_import "last_background_pid", last_background_pid
 admin_import "lookup_directory", lookup_directory
 admin_import "lookup_ram", lookup_ram
 admin_import "lookup_system", lookup_system
@@ -42,9 +47,13 @@ admin_import "redirect_path", redirect_path
 admin_import "resolve_path", resolve_path
 admin_import "root_buffer_a", root_buffer_a
 admin_import "same", same
+admin_import "script_active", script_active
+admin_import "script_arg_bytes", script_arg_bytes
+admin_import "script_options", script_options
 admin_import "script_stop", script_stop
 admin_import "shell_overlay_base", shell_overlay_base
 admin_import "shell_path_word", shell_path_word
+admin_import "shell_vars_used", shell_vars_used
 admin_import "skip_spaces", skip_spaces
 admin_import "source_entry", source_entry
 admin_import "source_find", source_find

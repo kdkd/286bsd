@@ -85,6 +85,8 @@ command_list_split:
     push si
     call script_group_start
     jc .group
+    cmp byte [si], ')'
+    je .bad_group
     call script_group_close
     jc .bad_group
     call command_list_raw
@@ -100,6 +102,7 @@ command_list_split:
     test ax, ax
     jnz .bad_substitution
 .scan_tail:
+    xor ah, ah
     call command_list_operator
     test al, al
     jz .scan_end
@@ -134,7 +137,8 @@ command_list_split:
     ret
 .group:
     call script_group_end
-    jc .bad_group
+    cmp ax, 1
+    jbe .bad_group
     call script_group_tail
     jnc .found_group
 .bad_group:
@@ -147,6 +151,7 @@ command_list_split:
 
 ; Return the next unquoted list separator in AL, or zero at the end.
 ; DI includes preceding whitespace and SI points past the operator.
+; A nonzero AH also recognizes an unquoted closing parenthesis.
 command_list_operator:
     xor bx, bx
     xor cx, cx
@@ -173,6 +178,12 @@ command_list_operator:
     mov di, si
 .candidate:
     inc si
+    cmp al, ')'
+    jne .separator
+    test ah, ah
+    jnz .found
+    jmp .byte
+.separator:
     cmp al, ';'
     je .found
     cmp al, '&'
@@ -224,11 +235,16 @@ script_group_tail:
     stc
     ret
 
-; The braces are reserved words at the start of a command.
+; A parenthesis starts a group by itself. An opening brace is a word.
 script_group_start:
+    cmp byte [si], '('
+    je .opening
     cmp byte [si], '{'
     jne .ordinary
     cmp byte [si+1], ' '+1
+    ret
+.opening:
+    stc
     ret
 .ordinary:
     clc
@@ -250,48 +266,6 @@ script_group_close:
     ret
 .ordinary:
     clc
-    ret
-
-; SI starts at the opening brace. Return SI and DI after and at the
-; closing brace. Quoted, escaped, and parameter bytes are ordinary words.
-script_group_end:
-    push bp
-    xor bp, bp
-.open:
-    inc bp
-    inc si
-    xor al, al
-.command:
-    call skip_spaces
-    call script_group_start
-    jc .open
-    cmp byte [si], ';'
-    je .bad
-    cmp byte [si], '|'
-    je .bad
-    cmp byte [si], '&'
-    je .bad
-    call script_group_close
-    jnc .word
-    cmp al, ';'
-    jne .bad
-    mov di, si
-    inc si
-    dec bp
-    jz .done
-    call script_group_tail
-    jc .bad
-    test al, al
-    jnz .command
-    jmp .bad
-.word:
-    call command_list_operator
-    test al, al
-    jnz .command
-.bad:
-    stc
-.done:
-    pop bp
     ret
 
 ; Carry is clear for the literal-input write and append commands.

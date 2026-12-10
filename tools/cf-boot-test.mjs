@@ -4916,7 +4916,7 @@ async function checkScriptComments(serial) {
       assert.doesNotMatch(output, /skipped|invalid|expected NAME/);
       await command('echo $?', '\r\n0\r\n');
       for (const bad of ['{ echo missing;', '{ { true; } junk; }', '{ true && ; }', '}']) {
-        const result = await command('echo skipped; ' + bad, 'invalid brace group');
+        const result = await command('echo skipped; ' + bad, 'invalid shell group');
         assert.doesNotMatch(result, /\r\nskipped\r\n/);
         await command('echo $?', '\r\n2\r\n');
       }
@@ -4925,6 +4925,55 @@ async function checkScriptComments(serial) {
     writeFileSync(disk, clean);
   }
   console.log('Passed: scripts preserve quoted newlines and hashes, literal source and here-documents, and run inline conditional lists.');
+}
+
+async function checkSubshellGroups(serial) {
+  const clean = readFileSync(disk);
+  const files = [
+    ['scope.sh', [
+      'BASE=parent', 'set one two', 'cd /spool',
+      '(BASE=child; cd /tmp; pwd; echo in=$BASE; set inner; echo inner-args=$#:$1; exit 23; echo skipped)',
+      'echo subshell-status=$?', 'echo outer=$BASE:$#:$1', 'pwd',
+      '((echo nested-subshell))', '({ echo brace-in-subshell; }; echo after-brace)',
+      '{ (echo subshell-in-brace); echo after-subshell; }',
+      '(X=$(echo value); echo captured=$X)',
+      'if (false); then echo skipped; else echo checked-subshell; fi',
+      '(echo one | grep one; echo two)', '',
+    ].join('\n')],
+    ['scope-frames.sh', [
+      ...Array.from({ length: 6 }, (_, index) => `P${index}=${'a'.repeat(112)}`),
+      '(R=' + 'b'.repeat(106) + '; ((echo skipped); echo pressure=$?); echo mid=$?)',
+      'echo caller=$?', '(echo reusable)', 'echo preserved=${R:-yes}', '',
+    ].join('\n')],
+  ];
+  try {
+    for (const [name, contents] of files) {
+      const script = join(scratch, name);
+      writeFileSync(script, contents);
+      execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, script]);
+    }
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      const output = await command('sh /spool/scope.sh', '\r\ntwo\r\n');
+      for (const line of ['/tmp', 'in=child', 'inner-args=1:inner', 'subshell-status=23',
+        'outer=parent:2:one', '/spool', 'nested-subshell', 'brace-in-subshell', 'after-brace',
+        'subshell-in-brace', 'after-subshell', 'captured=value', 'checked-subshell', 'one']) {
+        assert.ok(output.includes('\r\n' + line + '\r\n'), output);
+      }
+      assert.doesNotMatch(output, /skipped|invalid|no space/);
+      const pressure = await command('sh /spool/scope-frames.sh', '\r\npreserved=yes\r\n');
+      assert.match(pressure, /no space to save the caller's shell state\r\npressure=1\r\nmid=0\r\ncaller=0\r\nreusable\r\n/);
+      assert.doesNotMatch(pressure, /skipped/);
+      for (const bad of ['(', '(true; }', '({ echo missing; )', '(echo skipped &&)', ')']) {
+        const invalid = await command('echo skipped; ' + bad, 'invalid shell group');
+        assert.doesNotMatch(invalid, /\r\nskipped\r\n/);
+        await command('echo $?', '\r\n2\r\n');
+      }
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: parenthesized groups restore shell state and release script frames after failure.');
 }
 
 async function checkForScripts(serial) {
@@ -8481,6 +8530,7 @@ try {
     await checkNestedDot(serial);
     await checkCaseScripts(serial);
     await checkScriptComments(serial);
+    await checkSubshellGroups(serial);
     await checkForScripts(serial);
     await checkScriptTrace(serial);
     await checkRequiredParameters(serial);

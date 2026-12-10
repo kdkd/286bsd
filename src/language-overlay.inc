@@ -2,6 +2,7 @@
 %include "shell-glob.inc"
 %include "redirect-expand.inc"
 %include "substitute-parse.inc"
+%include "group-parse.inc"
 %include "shell-export.inc"
 %include "script-control.inc"
 %include "script-case.inc"
@@ -50,4 +51,4 @@ overlay_list_error:
     say list_error_text
     ret
 
-list_error_text db "sh: missing command in a list or invalid brace group",13,10,0
+list_error_text db "sh: missing command in a list or invalid shell group",13,10,0

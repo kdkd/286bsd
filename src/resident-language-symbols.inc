@@ -10,6 +10,7 @@ resident_symbol "overlay_eval", overlay_eval
 resident_symbol "overlay_expand_redirect_paths", overlay_expand_redirect_paths
 resident_symbol "overlay_export", overlay_export
 resident_symbol "overlay_getopts", overlay_getopts
+resident_symbol "overlay_group_end", overlay_group_end
 resident_symbol "overlay_help", overlay_help
 resident_symbol "overlay_kill", overlay_kill
 resident_symbol "overlay_list_error", overlay_list_error

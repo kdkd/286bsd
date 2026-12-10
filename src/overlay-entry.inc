@@ -165,6 +165,9 @@ overlay_command shell_scan_substitution, 5, overlay_scan_substitution
 overlay_command shell_store_substitution, 5, overlay_store_substitution
 overlay_command shell_echo_words, 5, overlay_echo_words
 overlay_command script_prepare_control, 5, overlay_script_control
+overlay_command script_group_end, 5, overlay_group_end
+overlay_command subshell_save, 3, overlay_subshell_save
+overlay_command subshell_restore, 3, overlay_subshell_restore
 overlay_command script_commit_condition, 5, overlay_script_result
 overlay_command script_parse_here, 5, overlay_script_here
 overlay_command parse_overlay_operators, 2, overlay_parse_operators

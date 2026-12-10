@@ -28,8 +28,10 @@ shell_import "language_cc_source", cc_source
 shell_import "language_cmd_bg", cmd_bg
 shell_import "language_cmd_stop", cmd_stop
 shell_import "language_command_list_raw", command_list_raw
-shell_import "language_script_group_end", script_group_end
+shell_import "language_command_list_operator", command_list_operator
+shell_import "language_script_group_close", script_group_close
 shell_import "language_script_group_start", script_group_start
+shell_import "language_script_group_tail", script_group_tail
 shell_import "language_command_short_name", command_short_name
 shell_import "language_commands", commands
 shell_import "language_copy_string", copy_string

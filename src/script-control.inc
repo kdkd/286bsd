@@ -144,9 +144,10 @@ control_split_tail:
     call script_group_start
     jnc .scan
     push bx
-    call script_group_end
+    call overlay_group_end
     pop bx
-    jc .bad
+    test ax, ax
+    jz .bad
 .scan:
     xor dx, dx
 .byte:
