@@ -1,4 +1,4 @@
-; Load the language overlay only for possible comments or here-documents.
+; Load the language overlay for possible quotes, comments, or continuations.
 script_here_document:
     cmp byte [U(script_parse)], 0
     je .ordinary
@@ -8,11 +8,11 @@ script_here_document:
     test al, al
     jz .ordinary
     inc di
-    cmp al, '#'
-    je .parse
-    cmp al, 92
-    je .parse
-    cmp al, '<'
+    sub al, '"'
+    cmp al, 39-'"'             ; Covers both quotes and '#'.
+    jbe .parse
+    and al, 0xdf               ; After subtraction, '<' and '\' differ by bit 5.
+    cmp al, '<'-'"'
     jne .probe
 .parse:
     jmp script_parse_here

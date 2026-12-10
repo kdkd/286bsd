@@ -80,6 +80,7 @@ shell_import "language_print", print
 shell_import "language_print_char", print_char
 shell_import "language_print_number", print_number
 shell_import "language_print_term", print_term
+shell_import "language_probe_substitution", probe_substitution
 shell_import "language_redirect_path", redirect_path
 shell_import "language_refresh_files", refresh_files
 shell_import "language_resolve_path", resolve_path

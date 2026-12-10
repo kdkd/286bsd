@@ -58,27 +58,39 @@ overlay_script_here:
     say script_here_error
     jmp .parse_error
 .bad_continuation:
+    test ax, ax
+    jnz .overflow
+    say script_quote_error
+    jmp .parse_error
+.overflow:
     say script_continuation_error
 .parse_error:
     mov byte [U(script_stop)], 1
     mov ax, 2
     ret
 
-; Splice an unquoted or double-quoted backslash followed by a line ending.
-; The reader still supplies physical lines to here-document bodies.
+; Remove escaped line endings and preserve newlines inside open quotes.
+; Here-document bodies still use the physical line reader directly.
 script_join_lines:
     push si
 .line:
     call script_strip_comment
     mov bl, 92
     call script_find_marker.comment_command
-    jc .done
+    mov ah, 0
+    jnc .check_end
+    test dl, dl
+    jz .done
+    mov ah, 10
+.check_end:
+    cmp word [U(script_end)], U(script_chunk)
+    je .end_of_file
     mov bx, [U(script_next)]
     mov al, [bx-1]
     cmp al, 13
     je .join
     cmp al, 10
-    jne .done
+    jne .end_of_file
 .join:
     mov di, si
     mov cx, U(script_body)+LINE_MAX
@@ -89,15 +101,31 @@ script_join_lines:
     jz .append
     mov cx, U(script_body)+SCRIPT_PATTERN_BYTES-1
 .append:
+    test ah, ah
+    jz .read
+    cmp di, cx
+    jae .failed
+    mov al, ah
+    stosb
+.read:
     call disk_script_append
     jc .failed
     jmp .line
+.end_of_file:
+    test ah, ah
+    jnz .unfinished
 .done:
     pop si
     clc
     ret
 .failed:
+    mov ax, 1
+    jmp .error
+.unfinished:
+    xor ax, ax
+.error:
     pop si
+    stc
     ret
 
 ; Copy the command around a single << operand and decode its delimiter.
@@ -174,6 +202,7 @@ script_strip_comment:
 ; Find a here-document, a comment, or a final unescaped backslash.
 script_find_here:
     mov bl, '<'
+    jmp script_find_marker.substitution
 script_find_marker:
     xor dx, dx
     xor cx, cx
@@ -247,8 +276,34 @@ script_find_marker:
     call command_list_raw
     pop bx
     pop si
-    jnc .missing
+    jnc .literal
+.substitution:
+    ; Assignment substitutions have a separate quote context. Use the
+    ; same scan as the command-list parser before checking their suffix.
+    push bx
+    call probe_substitution
+    jnc .regular
+    push si
+    push bp
+    mov si, bx
+    call overlay_scan_substitution
+    pop bp
+    pop di
+    test ax, ax
+    jz .after_substitution
+    mov si, di
+.regular:
+    pop bx
     jmp script_find_marker
+.after_substitution:
+    pop bx
+    xor dx, dx
+    xor cx, cx
+    mov di, si
+    jmp .scan
+.literal:
+    xor dx, dx
+    jmp .missing
 .redirect:
     lea di, [si+1]
     jmp .boundary
@@ -286,3 +341,4 @@ script_find_marker:
 script_here_capture db 0
 script_here_error db "sh: invalid, incomplete, or oversized here-document",13,10,0
 script_continuation_error db "sh: continued line exceeds the script buffer",13,10,0
+script_quote_error db "sh: unfinished quote in script",13,10,0

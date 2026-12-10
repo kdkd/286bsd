@@ -4832,6 +4832,10 @@ async function checkScriptComments(serial) {
     'if false', 'then echo skipped', 'else case x in # case header',
     'x) echo else-case ;; # close arm', 'esac', 'fi',
     'echo continued-\\', 'command', 'echo "quoted\\', 'value"',
+    'echo "double', 'quoted" # trailing comment',
+    "echo 'single", "# quoted'", 'VALUE="one', 'two"; echo "$VALUE"',
+    'VALUE="$(echo "before\'after")" # after substitution',
+    'echo "value=$VALUE"',
     'echo keep # ignore \\', 'echo following',
     'case amd64 in', 'i486)', 'echo skipped ;;',
     'a'.repeat(130) + ' | \\', 'b'.repeat(125) + ' | \\', 'amd64)',
@@ -4847,6 +4851,7 @@ async function checkScriptComments(serial) {
       const output = await command('sh /spool/comments.sh', '\r\n#include <stdio.h>\r\n');
       for (const line of ['exported=1', '# quoted a#b #', 'a # default', 'then-body',
         'else-case', 'continued-command', 'quotedvalue', 'keep', 'following',
+        'double\nquoted', 'single\n# quoted', 'one\ntwo', "value=before'after",
         'folded-case', '# literal document', 'before-write']) {
         assert.ok(output.includes('\r\n' + line + '\r\n'), output);
       }
@@ -4856,7 +4861,7 @@ async function checkScriptComments(serial) {
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: script comments preserve quoted hashes, literal source and here-documents, and allow inline then and else commands.');
+  console.log('Passed: scripts preserve quoted newlines and hashes, literal source and here-documents, and allow inline then and else commands.');
 }
 
 async function checkForScripts(serial) {
