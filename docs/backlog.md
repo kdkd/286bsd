@@ -96,9 +96,10 @@
    idle and share the worker pool. Sites can override the default
    startup with `/root/rc.local`.
 6. `sievebench` runs the same integer sieve on 286BSD and modern Unix
-   machines. Record the compiler options, pass count, checksum, and
-   elapsed time. Revisit stock FreeBSD Ports benchmarks as the native
-   compiler gains support for more C programs.
+   machines. The Dhrystone 2.1 port adds a separately timed integer
+   benchmark for GCC IA-16 and modern Unix. Record the compiler options,
+   iteration count, and elapsed time on the physical AT.
+   [Dhrystone build instructions](../ports/dhrystone/README.md)
 7. `pmcheck` demonstrates a native worker fault. It checks protected
    mode and privilege level 3, then attempts `CLI`. The worker exits
    with status 126, leaving its shell and other sessions usable.

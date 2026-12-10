@@ -91,3 +91,8 @@ path. Both runs should print the same checksum. `pmcheck` confirms it is
 in protected mode at privilege level 3 and attempts a privileged
 instruction. Its exit status is 126. Enter a command in the second
 session to show that the kernel and other login are still running.
+
+An optional Dhrystone 2.1 binary measures an integer workload and checks
+its results. Build it with GCC IA-16, copy `DHRY` to the DOS CF card, and
+run `/dos/DHRY 30000` on the AT. The host build runs the same benchmark
+on modern Unix. [Dhrystone build instructions](../ports/dhrystone/README.md)
