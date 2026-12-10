@@ -68,12 +68,22 @@ depends on the emulator's execution budget and is only a boot test.
 [Intel 80286 multiply timing](https://bitsavers.trailing-edge.com/components/intel/80286/210498-005_80286_and_80287_Programmers_Reference_Manual_1987.pdf#page=284)
 [IBM PC AT system timers](https://www.bitsavers.org/pdf/ibm/pc/at/6139362_PC_AT_Technical_Reference_Sep85.pdf#page=37)
 
+On the physical IBM AT, both timing routines ran during the same
+FreeDOS session. The original loop used 41,309 PIT ticks and reported
+4 MHz. The register-multiply loop used 26,817 ticks and reported
+6 MHz. After launch, `dmesg` and `sysctl hw.clockrate` both reported
+6 MHz.
+
 The split-shell CF loader queries VBE controller information in real
 mode. If the BIOS supplies a valid memory count, the VGA line in boot
 output and dmesg includes the reported KiB. Headless QEMU boots report
 1024 and 16384 KiB with the matching ISA VGA configurations. With VGA
 disabled, the optional video RAM field is absent.
 [VESA controller information](https://www.phatcode.net/res/221/files/vbe20.pdf#page=19)
+
+The video BIOS on the tested IBM AT did not return a VBE memory count.
+Its `vt0` line reports the text console, and the card's installed
+video RAM remains unverified.
 
 The native kernel test assembles the AT workstation kernel from its
 original assembly sources using the matching generated shell include.
