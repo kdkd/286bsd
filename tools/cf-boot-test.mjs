@@ -3650,8 +3650,10 @@ async function checkHeadTailFiles(serial) {
     const first = '\r\n==> /spool/line-one <==\r\n';
     const second = '\r\n==> /tmp/line two <==\r\n';
     await command('head -n 1 ' + paths, first + 'first\r\n' + second + 'second\r\n');
+    await command('head -1 ' + paths, first + 'first\r\n' + second + 'second\r\n');
     await command('head -c 2 ' + paths, first + 'fi' + second + 'se' + prompt);
     await command('tail -n +2 ' + paths, first + 'last\r\n' + second + 'end\r\n');
+    await command('tail -1 ' + paths, first + 'last\r\n' + second + 'end\r\n');
     await command('tail -c 5 ' + paths, first + 'ast\r\n' + second + 'end\r\n');
     await command('head -n 1 /spool/absent /spool/line-one', 'No such file' + first + 'first\r\n');
     await command('echo $?', '\r\n1\r\n');
@@ -3660,6 +3662,7 @@ async function checkHeadTailFiles(serial) {
     await command('cc -o /spool/line-yes /usr/src/freebsd-2.2.8/usr.bin/yes/yes.c', 'cc: wrote /spool/line-yes');
     await command('/spool/line-yes repeat | head -n 2 /spool/line-one "-"',
       first + 'first\r\nlast\r\n\r\n==> - <==\r\nrepeat\r\nrepeat\r\n' + prompt);
+    await command('/spool/line-yes repeat | head -2', '\r\nrepeat\r\nrepeat\r\n' + prompt);
     await command('head -n 1 /tmp/line two', '\r\nsecond\r\n');
     await command('rm /spool/line-one /spool/line-yes "/tmp/line two"', prompt);
   });

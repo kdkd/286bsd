@@ -616,11 +616,26 @@ run_exit_trap:
 parse_line_count:
     mov ax, 10
     cmp word [si], 0x6e2d
+%ifdef CF_COMMAND_OVERLAYS
+    jne .short_option
+%else
     jne .done
+%endif
     cmp byte [si+2], ' '
     jne .done
     add si, 2
     call skip_spaces
+%ifdef CF_COMMAND_OVERLAYS
+    jmp .number
+.short_option:
+    cmp byte [si], '-'
+    jne .done
+    mov cl, [si+1]
+    sub cl, '0'
+    cmp cl, 9
+    ja .done
+    inc si
+%endif
 .number:
     mov cl, [si]
     sub cl, '0'
