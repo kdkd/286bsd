@@ -581,6 +581,8 @@ of its selected branch. The shell supports up to four nested blocks.
 In disk scripts, an unquoted `#` at a word boundary introduces a comment.
 Here-document data and literal input to `write` and `append` retain hashes.
 `case` blocks can nest within the same four-block limit.
+In a `case` pattern, quotes and escapes protect spaces, wildcards, and
+the `|` and `)` delimiters.
 A backslash at the end of a command line joins it to the next line.
 Quoted strings can span physical lines. The shell keeps the newline in
 the argument except at an escaped line ending in double quotes.

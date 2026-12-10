@@ -79,57 +79,52 @@ case_pattern_line:
     mov byte [U(case_matched)], 0
 .alternative:
     call skip_spaces
-    mov di, si
+    mov bx, si
+    ; The compiler source buffer can hold an escaped copy of every byte
+    ; in a continued pattern without overwriting the script or its subject.
+    mov di, U(cc_source)
+    xor dx, dx
 .byte:
-    lodsb
-    cmp al, '['
-    je .class
+    call shell_arg_byte
+    jc script_conditional_error
+    jz .separator
+    test dx, dx
+    jnz .protected
     cmp al, '|'
     je .delimiter
     cmp al, ')'
     je .delimiter
-    cmp al, ' '
-    ja .byte
-    test al, al
-    jz script_conditional_error
-    lea bx, [si-1]
-    call skip_spaces
-    lodsb
-    jmp .separator
-.class:
-    push di
-    push si
-    lea di, [si-1]
-    mov si, U(script_case_value)
-    call case_glob_match.class
-    mov dx, di
-    pop si
-    pop di
-    jc .byte
-    mov bx, si
+    stosb
+    cmp al, '['
+    jne .byte
+    call case_class_end
+    test bp, bp
+    jz .byte
 .class_byte:
-    cmp byte [bx], ' '
-    jbe .byte
-    cmp bx, dx
-    je .class_closed
-    inc bx
-    jmp .class_byte
-.class_closed:
-    lea si, [bx+1]
+    call shell_arg_byte
+    call case_pattern_store
+    cmp si, bp
+    jb .class_byte
+    jmp .byte
+.protected:
+    call case_pattern_store
     jmp .byte
 .delimiter:
-    lea bx, [si-1]
+    dec si
 .separator:
-    cmp bx, di
+    cmp si, bx
     je script_conditional_error
+    call skip_spaces
+    lodsb
     cmp al, '|'
     je .match
     cmp al, ')'
     jne script_conditional_error
 .match:
-    mov byte [bx], 0
+    mov byte [di], 0
     push ax
     push si
+    mov di, U(cc_source)
     mov si, U(script_case_value)
     call case_glob_match
     pop si
@@ -151,6 +146,47 @@ case_pattern_line:
 .body:
     cmp byte [si], 0
     je control_handled
+    jmp case_inline_body
+
+; A protected byte is literal even inside a bracket expression.
+case_pattern_store:
+    test dx, dx
+    jz .store
+    mov byte [di], 92
+    inc di
+.store:
+    stosb
+    ret
+
+; Return BP past a valid closing bracket, or zero. A leading ']' is a
+; member, including after '!'. Unclosed brackets remain ordinary bytes.
+case_class_end:
+    push si
+    push dx
+    xor bp, bp
+    call shell_arg_byte
+    jc .done
+    jz .done
+    test dx, dx
+    jnz .scan
+    cmp al, '!'
+    jne .scan
+    call shell_arg_byte
+    jc .done
+    jz .done
+.scan:
+    call shell_arg_byte
+    jc .done
+    jz .done
+    test dx, dx
+    jnz .scan
+    cmp al, ']'
+    jne .scan
+    mov bp, si
+.done:
+    pop dx
+    pop si
+    ret
 
 ; Return 5 for an inline command or 6 when it ends the arm.
 case_inline_body:

@@ -4789,6 +4789,11 @@ async function checkCaseScripts(serial) {
       'case "file]tail" in', '*[]-]tail) echo closing bracket ;;', 'esac',
       'case ")" in', '[()|]) echo separator in set ;;', 'esac',
       'case "before[" in', '*[) echo literal opening bracket ;;', 'esac',
+      'case "two words" in', '*" "*) echo quoted space ;;', 'esac',
+      'case "x|y)" in', 'x\\|y\\)) echo escaped delimiters ;;', 'esac',
+      'case "*?" in', "'*?') echo quoted wildcards ;;", 'esac',
+      'case "" in', '"") echo empty pattern ;;', 'esac',
+      'case "]" in', '[\\]]) echo escaped bracket member ;;', 'esac',
       'if false; then', 'case ignored in', '*)', 'echo skipped', ';;', 'esac', 'fi',
       'case outer in', 'miss)', 'case poison in', '*) echo skipped ;;', 'esac', ';;',
       'outer) case inner in', 'inner) echo nested-case ;;', 'esac',
@@ -4809,6 +4814,7 @@ async function checkCaseScripts(serial) {
     assert.match(output, /\r\nselected i286 machine\r\ncase-status=1\r\nempty subject\r\n/);
     assert.match(output, /\r\ninline ;; retained\r\ninline-status=1\r\n/);
     assert.match(output, /\r\nselected range\r\nclosing bracket\r\nseparator in set\r\nliteral opening bracket\r\n/);
+    assert.match(output, /\r\nquoted space\r\nescaped delimiters\r\nquoted wildcards\r\nempty pattern\r\nescaped bracket member\r\n/);
     assert.match(output, /\r\nnested-case\r\nresumed outer arm\r\n/);
     assert.doesNotMatch(output, /\r\nskipped\r\n/);
     for (const [name] of files.slice(1)) {
