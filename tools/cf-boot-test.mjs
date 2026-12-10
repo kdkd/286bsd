@@ -3322,6 +3322,11 @@ async function checkCatOperands(command) {
   await command(`write "${second}" second`, prompt);
   await command(`cat ${first} "${second}"`, '\r\nfirst\r\nsecond\r\n');
   await command(`cat ${second}`, '\r\nsecond\r\n');
+  await command(`cat -u ${first}`, '\r\nfirst\r\n');
+  await command(`cat -e ${first} > ${output}`, prompt);
+  const visible = await command(`uuencode ${output} VISIBLE`, '\r\nend\r\n');
+  assert.deepEqual(decodeUu(visible, 'VISIBLE'), Buffer.from('first^M$\n'));
+  await command(`rm ${output}`, prompt);
   await command(`cat -n ${first} "${second}"`, '\r\n     1\tfirst\r\n     2\tsecond\r\n');
   await command(`echo inside | cat ${first} - - "${second}"`, '\r\nfirst\r\ninside\r\nsecond\r\n');
   await command('cat /spool/cat*', '\r\nsecond\r\nfirst\r\n');

@@ -1,17 +1,21 @@
 CAT(1)  286BSD General Commands
 
-     cat [-bns] [--] [FILE ...]
+     cat [-benstuv] [--] [FILE ...]
 
      Copy files to standard output in operand order. Omit FILE or use
      - to read redirected or piped input. Quote paths containing spaces
      when giving more than one file.
 
      -b   Number nonblank lines.
+     -e   Show nonprinting bytes as with -v and mark each LF with $.
      -n   Number all lines. -b takes precedence.
      -s   Keep the first blank line of each run.
+     -t   Show nonprinting bytes as with -v and write tabs as ^I.
+     -u   Write output as input arrives, which is the default.
+     -v   Write ASCII controls with ^ notation and high bytes with M-.
      --   End option processing.
 
-     A line containing only LF or CRLF is blank. cat preserves
-     line endings, including a final line without a newline.
+     A line containing only LF or CRLF is blank. Without -e, -t, or -v,
+     cat preserves line endings, including a final line without a newline.
 
      See also head(1), less(1), and cmp(1).

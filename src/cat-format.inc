@@ -1,6 +1,9 @@
 %define CAT_NUMBER 1
 %define CAT_NONBLANK 2
 %define CAT_SQUEEZE 4
+%define CAT_VISIBLE 8
+%define CAT_ENDS 16
+%define CAT_TABS 32
 
 %define CAT_START 0
 %define CAT_BODY 1
@@ -23,13 +26,20 @@ overlay_cat_format:
     jmp .operand
 .flag:
     lodsb
+    cmp al, 'u'
+    je .more_flags
     mov di, U(cat_options)
-    mov cx, 3
+    mov cx, cat_options_end-cat_options
     repne scasb
     jne .usage
-    mov al, CAT_SQUEEZE
+    mov al, CAT_TABS
     shr al, cl
+    test al, CAT_ENDS | CAT_TABS
+    jz .store_flag
+    or al, CAT_VISIBLE
+.store_flag:
     or [U(cat_flags)], al
+.more_flags:
     cmp byte [si], ' '
     ja .flag
     call skip_spaces
@@ -62,7 +72,7 @@ overlay_cat_format:
     jne .result
     call .nonblank
     mov al, 13
-    call print_char
+    call cat_display_byte
 .result:
     mov ax, [U(cat_result)]
     ret
@@ -138,7 +148,7 @@ overlay_cat_format:
     push cx
     sub di, dx
     mov cx, di
-    call write_span
+    call cat_write_span
     pop cx
     jmp .scan
 .done:
@@ -151,7 +161,7 @@ overlay_cat_format:
     je .blank_crlf
     call .nonblank
     mov al, 13
-    call print_char
+    call cat_display_byte
     jmp .span
 .blank_crlf:
     inc si
@@ -180,7 +190,10 @@ overlay_cat_format:
     pop bx
     pop dx
 .write_blank:
-    call write_bytes
+    push cx
+    mov cx, bx
+    call cat_write_span
+    pop cx
     jmp .scan
 .nonblank:
     mov word [U(cat_position)], CAT_BODY
@@ -201,8 +214,66 @@ overlay_cat_format:
 .unmarked:
     ret
 
-cat_options db "nbs"
-cat_usage db "usage: cat [-bns] [FILE ...]",13,10,0
+; Leave ordinary concatenation and line numbering on the span path.
+cat_write_span:
+    test byte [U(cat_flags)], CAT_VISIBLE
+    jz write_span
+    jcxz .done
+    push si
+    mov si, dx
+.byte:
+    lodsb
+    call cat_visible_byte
+    loop .byte
+    pop si
+.done:
+    ret
+
+cat_display_byte:
+    test byte [U(cat_flags)], CAT_VISIBLE
+    jz print_char
+cat_visible_byte:
+    cmp al, 10
+    je .line_end
+    cmp al, 9
+    je .tab
+    test al, 0x80
+    jz .ascii
+    push ax
+    mov al, 'M'
+    call print_char
+    mov al, '-'
+    call print_char
+    pop ax
+    and al, 0x7f
+.ascii:
+    cmp al, ' '
+    jb .caret
+    cmp al, 0x7f
+    jne .emit
+.caret:
+    push ax
+    mov al, '^'
+    call print_char
+    pop ax
+    xor al, 0x40
+.emit:
+    jmp print_char
+.tab:
+    test byte [U(cat_flags)], CAT_TABS
+    jnz .caret
+    jmp short .emit
+.line_end:
+    test byte [U(cat_flags)], CAT_ENDS
+    jz .emit
+    mov al, '$'
+    call print_char
+    mov al, 10
+    jmp short .emit
+
+cat_options db "nbsvet"
+cat_options_end:
+cat_usage db "usage: cat [-benstuv] [FILE ...]",13,10,0
 cat_flags db 0
 cat_position db 0
 cat_was_blank db 0
