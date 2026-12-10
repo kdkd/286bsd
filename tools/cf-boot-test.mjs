@@ -9338,13 +9338,15 @@ try {
       await command('unset -vx ONE', 'sh: expected NAME');
       await command('unset EMPTY', prompt);
       for (const name of ['CC', 'COPY']) await command('unset ' + name, prompt);
-      for (const [name, length] of [['A', 120], ['B', 120], ['C', 95]]) {
+      const padded = ['D', 'E', 'F', 'G', 'H', 'I'].map(name => [name, 145]);
+      const fill = [['A', 120], ['B', 120], ['C', 95], ...padded, ['J', 23]];
+      for (const [name, length] of fill) {
         await command(name + '=' + name.toLowerCase().repeat(length), prompt);
         await command('echo $?', '\r\n0\r\n');
       }
       await command('A=' + 'z'.repeat(130), 'sh: variable table is full');
       await command('echo "$A"', '\r\n' + 'a'.repeat(120) + '\r\n');
-      for (const name of ['A', 'B', 'C']) await command('unset ' + name, prompt);
+      for (const [name] of fill) await command('unset ' + name, prompt);
       console.log('Passed: shell variables support command and quoted argument expansion, export, unset, and atomic updates at capacity.');
       console.log('Passed: shell parameter modifiers distinguish unset and empty values and expand nested defaults.');
       console.log('Passed: shell parameter patterns remove shortest or longest prefixes and suffixes with nested expansion and quoted wildcards.');
