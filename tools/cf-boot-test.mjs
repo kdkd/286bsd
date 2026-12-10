@@ -7804,8 +7804,9 @@ async function checkAssemblerMacros(serial) {
     await command('as -b -o macros macros.s', 'as: wrote macros');
     for (const [name] of sources.slice(2)) {
       if (name === 'macro-depth.s') continue;
-      await command('as -b -o macros ' + name,
-        name === 'macro-open.s' ? 'as: unclosed %macro' : 'invalid instruction');
+      const message = name === 'macro-open.s' ? 'as: unclosed %macro' :
+        name === 'macro-capacity.s' ? 'as: definition table full at line 25' : 'invalid instruction';
+      await command('as -b -o macros ' + name, message);
       await command('echo $?', '\r\n1\r\n');
     }
     const image = await command('uuencode macros MACROS', '\r\nend\r\n');
@@ -9827,6 +9828,11 @@ try {
       await command('/spool/patch /spool/diff-new /spool/delta > /dev/null', 'patch: invalid delta');
       await command('echo $?', '\r\n1\r\n');
       await command('/spool/diff /spool/diff-new /spool/diff-new', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command('/spool/diff -q /spool/diff-old /spool/diff-new',
+        '\r\nFiles /spool/diff-old and /spool/diff-new differ');
+      await command('echo $?', '\r\n1\r\n');
+      await command('/spool/diff -q /spool/diff-new /spool/diff-new', prompt);
       await command('echo $?', '\r\n0\r\n');
       await command('/spool/diff -u /spool/diff-old /spool/diff-new > /spool/delta', prompt);
       await command('echo $?', '\r\n1\r\n');

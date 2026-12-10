@@ -53,7 +53,7 @@ const splitOnlyFiles = new Set(['/etc/rc.local', '/usr/include/ctype.h', '/usr/i
   '/usr/share/man/whatis',
   '/usr/share/man/man1/awk.1', '/usr/share/man/man1/calendar.1', '/usr/share/man/man1/cat.1', '/usr/share/man/man1/cmp.1', '/usr/share/man/man1/comm.1',
   '/usr/share/man/man1/cp.1', '/usr/share/man/man1/cpp.1', '/usr/share/man/man1/expand.1', '/usr/share/man/man1/expr.1',
-  '/usr/share/man/man1/ar.1', '/usr/share/man/man1/cron.1', '/usr/share/man/man1/date.1', '/usr/share/man/man1/dd.1', '/usr/share/man/man1/df.1',
+  '/usr/share/man/man1/ar.1', '/usr/share/man/man1/cron.1', '/usr/share/man/man1/date.1', '/usr/share/man/man1/dd.1', '/usr/share/man/man1/df.1', '/usr/share/man/man1/diff.1',
   '/usr/share/man/man1/fetch.1', '/usr/share/man/man1/file.1', '/usr/share/man/man1/fmt.1', '/usr/share/man/man1/fold.1', '/usr/share/man/man1/ftp.1',
   '/usr/share/man/man1/ftpget.1', '/usr/share/man/man1/getconf.1', '/usr/share/man/man1/getopts.1', '/usr/share/man/man1/grep.1', '/usr/share/man/man1/hd.1', '/usr/share/man/man1/head.1',
   '/usr/share/man/man1/id.1', '/usr/share/man/man1/last.1', '/usr/share/man/man1/less.1', '/usr/share/man/man1/ls.1', '/usr/share/man/man1/m4.1', '/usr/share/man/man1/make.1',

@@ -2,7 +2,48 @@
 #include <string.h>
 #include <unistd.h>
 
-int number(int n)
+#define BLOCK_BYTES 128
+
+static int input[2];
+static int block_start[2];
+static int block_size[2];
+static unsigned char blocks[2 * BLOCK_BYTES];
+static int output_error;
+
+/* Keep one block per file so scans can alternate between inputs. */
+static int byte_at(int side, int pos)
+{
+    int base = pos & ~(BLOCK_BYTES - 1);
+    int offset = pos - base;
+    unsigned char *block = &blocks[side * BLOCK_BYTES];
+    int used = 0, got;
+
+    if (block_start[side] != base) {
+        if (lseek(input[side], base, SEEK_SET) != base) return -1;
+        while (used < BLOCK_BYTES) {
+            got = read(input[side], &block[used], BLOCK_BYTES - used);
+            if (got < 0) return -1;
+            if (!got) break;
+            used += got;
+        }
+        block_start[side] = base;
+        block_size[side] = used;
+    }
+    if (offset >= block_size[side]) return -1;
+    return block[offset];
+}
+
+static void output(char *s, int length)
+{
+    if (!output_error && write(1, s, length) != length) output_error = 1;
+}
+
+static void text(char *s)
+{
+    output(s, strlen(s));
+}
+
+void number(int n)
 {
     char digits[5];
     int at=5;
@@ -13,14 +54,15 @@ int number(int n)
         n=n/10;
         if (!n) break;
     }
-    return write(1,&digits[at],5-at)==5-at;
+    output(&digits[at],5-at);
 }
 
-int range(int first, int count, int unified)
+void range(int first, int count, int unified)
 {
-    if (!number(count ? first : first-1)) return 0;
-    if (count==1 || (!count && !unified)) return 1;
-    return write(1,",",1)==1 && number(unified ? count : first+count-1);
+    number(count ? first : first-1);
+    if (count==1 || (!count && !unified)) return;
+    text(",");
+    number(unified ? count : first+count-1);
 }
 
 /* Emit a group of complete lines or one final line without a newline. */
@@ -37,42 +79,32 @@ int emit(int fd, int start, int end, char *tag)
         last=b[0];
         start++;
     }
-    return last==10 || write(1,"\n\\ No newline at end of file\n",29)==29;
+    if (last!=10) text("\n\\ No newline at end of file\n");
+    return !output_error;
 }
 
-int byte_at(int fd, int pos)
-{
-    char b[1];
-
-    if (lseek(fd,pos,SEEK_SET)!=pos || read(fd,b,1)!=1) return -1;
-    return b[0]&255;
-}
-
-int context_before(int fd, int start, int count)
+int context_before(int start, int count)
 {
     int byte;
 
     while (count && start) {
         start--;
         if (!start) break;
-        byte=byte_at(fd,start-1);
+        byte=byte_at(0,start-1);
         if (byte<0) return -1;
         if (byte==10) count--;
     }
     return start;
 }
 
-int context_after(int fd, int start, int remain, int *lines)
+int context_after(int start, int remain, int *lines)
 {
-    char b[1];
     int at=0, last=10;
 
     *lines=0;
-    if (!remain) return start;
-    if (lseek(fd,start,SEEK_SET)!=start) return -1;
     while (at<remain && *lines<3) {
-        if (read(fd,b,1)!=1) return -1;
-        last=b[0];
+        last=byte_at(0,start+at);
+        if (last<0) return -1;
         if (last==10) *lines=*lines+1;
         at++;
     }
@@ -86,53 +118,59 @@ int ioerror(void)
     return 2;
 }
 
-int heading(char *marker, char *name)
-{
-    int len=strlen(name);
-    return write(1,marker,4)==4 && write(1,name,len)==len && write(1,"\n",1)==1;
-}
-
 int main(int argc, char **argv)
 {
-    char b[2];
-    int fd[2];
     int size[2];
     int lines[3];
     int side, i, j, prefix=0, start=0, suffix=0, binary=0, last, value;
-    int unified=0, lo, hi, before, first;
+    int unified=0, brief=0, before, first;
+    char *oldpath, *newpath;
 
     if (argc>1 && !strcmp(argv[1],"-u")) unified=1;
-    if (argc!=3+unified) {
-        write(2,"usage: diff [-u] OLD NEW\r\n",26);
+    else if (argc>1 && !strcmp(argv[1],"-q")) brief=1;
+    if (argc!=3+(unified || brief)) {
+        write(2,"usage: diff [-q|-u] OLD NEW\r\n",29);
         return 2;
     }
+    oldpath=argv[argc-2];
+    newpath=argv[argc-1];
+    input[0]=open(oldpath,O_RDONLY);
+    input[1]=open(newpath,O_RDONLY);
     for (side=0; side<2; side++) {
-        fd[side]=open(argv[side+1+unified],O_RDONLY);
-        if (fd[side]<3) return ioerror();
-        size[side]=lseek(fd[side],0,SEEK_END);
-        if (size[side]<0 || lseek(fd[side],0,SEEK_SET)) return ioerror();
+        if (input[side]<0) return ioerror();
+        size[side]=lseek(input[side],0,SEEK_END);
+        if (size[side]<0) return ioerror();
+        block_start[side]=-1;
     }
 
     for (i=0; i<size[0] && i<size[1]; i++) {
-        if (read(fd[0],b,1)!=1 || read(fd[1],&b[1],1)!=1) return ioerror();
-        if (b[0]!=b[1]) break;
-        if (!b[0]) binary=1;
-        if (b[0]==10) {
+        value=byte_at(0,i);
+        last=byte_at(1,i);
+        if (value<0 || last<0) return ioerror();
+        if (value!=last) break;
+        if (!value) binary=1;
+        if (value==10) {
             prefix++;
             start=i+1;
         }
     }
     if (i==size[0] && i==size[1]) return 0;
+    if (brief) {
+        text("Files ");
+        text(oldpath);
+        text(" and ");
+        text(newpath);
+        text(" differ\n");
+        return output_error ? ioerror() : 1;
+    }
 
     for (i=0; i<size[0]-start && i<size[1]-start; i++) {
-        for (side=0; side<2; side++) {
-            value=byte_at(fd[side],size[side]-1-i);
-            if (value<0) return ioerror();
-            b[side]=value;
-        }
-        if (b[0]!=b[1]) break;
-        if (!b[0]) binary=1;
-        if (b[0]==10) suffix=i;
+        value=byte_at(0,size[0]-1-i);
+        last=byte_at(1,size[1]-1-i);
+        if (value<0 || last<0) return ioerror();
+        if (value!=last) break;
+        if (!value) binary=1;
+        if (value==10) suffix=i;
     }
     if (i && (i==size[0]-start || i==size[1]-start)) {
         side=0;
@@ -140,49 +178,56 @@ int main(int argc, char **argv)
         j=size[side]-1-i;
         if (j<start) suffix=i;
         else {
-            value=byte_at(fd[side],j);
+            value=byte_at(side,j);
             if (value<0) return ioerror();
             if (value==10) suffix=i;
         }
     }
     for (side=0; side<2; side++) {
         size[side]=size[side]-suffix;
-        if (lseek(fd[side],start,SEEK_SET)!=start) return ioerror();
         lines[side]=0;
         last=10;
         for (i=start; i<size[side]; i++) {
-            if (read(fd[side],b,1)!=1) return ioerror();
-            last=b[0];
+            last=byte_at(side,i);
+            if (last<0) return ioerror();
             if (!last) binary=1;
             if (last==10) lines[side]=lines[side]+1;
         }
         if (last!=10) lines[side]=lines[side]+1;
     }
     if (binary) {
-        write(1,"Binary files differ\n",20);
-        return 1;
+        text("Binary files differ\n");
+        return output_error ? ioerror() : 1;
     }
 
     if (unified) {
         before=prefix<3 ? prefix : 3;
-        lo=context_before(fd[0],start,before);
-        hi=context_after(fd[0],size[0],suffix,&lines[2]);
-        if (lo<0 || hi<0) return ioerror();
+        value=context_before(start,before);
+        last=context_after(size[0],suffix,&lines[2]);
+        if (value<0 || last<0) return ioerror();
         first=prefix-before+1;
-        if (!heading("--- ",argv[2]) || !heading("+++ ",argv[3]) || write(1,"@@ -",4)!=4 ||
-            !range(first,lines[0]+before+lines[2],1) || write(1," +",2)!=2 ||
-            !range(first,lines[1]+before+lines[2],1) || write(1," @@\n",4)!=4 ||
-            !emit(fd[0],lo,start," ") || !emit(fd[0],start,size[0],"-") ||
-            !emit(fd[1],start,size[1],"+") || !emit(fd[0],size[0],hi," ")) return ioerror();
+        text("--- ");
+        text(oldpath);
+        text("\n+++ ");
+        text(newpath);
+        text("\n@@ -");
+        range(first,lines[0]+before+lines[2],1);
+        text(" +");
+        range(first,lines[1]+before+lines[2],1);
+        text(" @@\n");
+        if (output_error ||
+            !emit(input[0],value,start," ") || !emit(input[0],start,size[0],"-") ||
+            !emit(input[1],start,size[1],"+") || !emit(input[0],size[0],last," ")) return ioerror();
         return 1;
     }
-    if (!range(prefix+1,lines[0],0)) return ioerror();
-    b[0]='c';
-    if (!lines[0]) b[0]='a';
-    else if (!lines[1]) b[0]='d';
-    if (write(1,b,1)!=1 || !range(prefix+1,lines[1],0) || write(1,"\n",1)!=1) return ioerror();
-    if (!emit(fd[0],start,size[0],"< ") ||
-        (lines[0] && lines[1] && write(1,"---\n",4)!=4) ||
-        !emit(fd[1],start,size[1],"> ")) return ioerror();
+    range(prefix+1,lines[0],0);
+    if (!lines[0]) text("a");
+    else if (!lines[1]) text("d");
+    else text("c");
+    range(prefix+1,lines[1],0);
+    text("\n");
+    if (output_error || !emit(input[0],start,size[0],"< ")) return ioerror();
+    if (lines[0] && lines[1]) text("---\n");
+    if (output_error || !emit(input[1],start,size[1],"> ")) return ioerror();
     return 1;
 }
