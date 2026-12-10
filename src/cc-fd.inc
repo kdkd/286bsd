@@ -553,15 +553,15 @@ cc_strncat_code:
     mov ax, dx
 .end:
 
+%include "worker-memory.inc"
+
 cc_memcpy_code:
     db .end-.first
 .first:
     pop cx
     pop si
     pop di
-    mov ax, di
-    cld
-    rep movsb
+    worker_memcpy
 .end:
 
 cc_memmove_code:
@@ -570,19 +570,7 @@ cc_memmove_code:
     pop cx
     pop si
     pop di
-    mov ax, di
-    cld
-    jcxz .end
-    cmp di, si
-    jbe .copy
-    add si, cx
-    add di, cx
-    dec si
-    dec di
-    std
-.copy:
-    rep movsb
-    cld
+    worker_memmove
 .end:
 
 cc_memset_code:
@@ -591,10 +579,7 @@ cc_memset_code:
     pop cx
     pop ax
     pop di
-    mov bx, di
-    cld
-    rep stosb
-    mov ax, bx
+    worker_memset
 .end:
 
 cc_memchr_code:

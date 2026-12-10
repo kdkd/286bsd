@@ -44,6 +44,8 @@ function writeLayout(directory) {
   // These targets index the worker library's three-byte jump entries.
   const sharedRoutine = (name) => 3 * (Number(constant('CC_' + name + '_TARGET')) -
     Number(constant('CC_DECIMAL_TARGET')));
+  const optionLayout = ['INDEX', 'ERROR', 'OPTION', 'ARGUMENT', 'RESET', 'SCAN', 'BYTES'].map((name) =>
+    '%define OPT_' + name + ' ' + constant('OPT_' + name)).join('\n');
   const crt = `bits 16
 cpu 286
 
@@ -324,6 +326,93 @@ format_call:
 
 %include "format-spec.inc"
 
+section .text.getopt progbits alloc exec nowrite align=1
+global getopt
+getopt:
+    push bp
+    mov bp, sp
+    push bx
+    push si
+    push di
+    mov bx, getopt_state
+    push word [bp+4]
+    push word [bp+6]
+    push word [bp+8]
+    call cc_getopt_code
+    pop di
+    pop si
+    pop bx
+    pop bp
+    ret
+
+${optionLayout}
+%define SYS_FD_WRITE ${constant('SYS_FD_WRITE')}
+%macro sys 1
+    mov ax, %1
+    int ${constant('SYSCALL')}
+%endmacro
+%include "worker-getopt.inc"
+%unmacro sys 1
+
+%include "worker-memory.inc"
+%macro copy_function 2
+section .text.%1 progbits alloc exec nowrite align=1
+global %1
+%1:
+    push bp
+    mov bp, sp
+    push si
+    push di
+    push es
+    push ds
+    pop es
+    mov di, [bp+4]
+    mov si, [bp+6]
+    mov cx, [bp+8]
+    %2
+    pop es
+    pop di
+    pop si
+    pop bp
+    ret
+%endmacro
+
+copy_function memcpy, worker_memcpy
+copy_function memmove, worker_memmove
+
+section .text.memset progbits alloc exec nowrite align=1
+global memset
+memset:
+    push bp
+    mov bp, sp
+    push bx
+    push di
+    push es
+    push ds
+    pop es
+    mov di, [bp+4]
+    mov ax, [bp+6]
+    mov cx, [bp+8]
+    worker_memset
+    pop es
+    pop di
+    pop bx
+    pop bp
+    ret
+
+section .data.getopt progbits alloc noexec write align=1
+global optind, opterr, optopt, optarg, optreset
+getopt_state:
+optind dw 1
+opterr dw 1
+optopt dw 0
+optarg dw 0
+optreset dw 0
+    dw 0                        ; Offset within an option group
+%if ($-getopt_state) != OPT_BYTES || optind-getopt_state != OPT_INDEX || opterr-getopt_state != OPT_ERROR || optopt-getopt_state != OPT_OPTION || optarg-getopt_state != OPT_ARGUMENT || optreset-getopt_state != OPT_RESET
+    %error Incorrect getopt state layout
+%endif
+
 section .data.stdio progbits alloc noexec write align=1
 global stdin, stdout, stderr
 stdin dw 1
@@ -349,6 +438,8 @@ SECTIONS {
     writeFileSync(join(directory, 'crt.asm'), crt);
     writeFileSync(join(directory, '286bsd.ld'), linker);
     writeFileSync(join(directory, 'format-spec.inc'), readFileSync(new URL('../src/format-spec.inc', import.meta.url)));
+    writeFileSync(join(directory, 'worker-getopt.inc'), readFileSync(new URL('../src/worker-getopt.inc', import.meta.url)));
+    writeFileSync(join(directory, 'worker-memory.inc'), readFileSync(new URL('../src/worker-memory.inc', import.meta.url)));
   } catch (error) {
     rmSync(directory, { recursive: true });
     throw error;
