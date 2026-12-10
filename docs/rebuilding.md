@@ -112,7 +112,9 @@ From the same AT workstation, build the NE2000 server kernel with
 Export `/spool/286net.com` and run it from FreeDOS beside the matching
 `286NET.IMG`. This native build targets an NE2000 at `0x300`
 and standard ATA at `0x1f0`. The workstation image includes the server
-shell assets required for the build.
+shell assets required for the build. The native loader reads the stock
+worker runtime from the matching server image. This keeps the loader
+and its working data within the kernel segment's 64 KiB limit.
 For an XTIDE revision 1 layout at `0x300` and an NE2000 at `0x320`,
 use `native-kernel-xtide` instead. That target writes
 `/spool/xtide.com` for use with the matching XTIDE server image.

@@ -11,7 +11,7 @@ export function shellSource(image, info = shellBinary(image), {
 
   const values = [];
   const payload = [];
-  const diskStore = diskNetStore ? networkStore(image, info) : null;
+  const diskStore = diskNetStore || storePrefixPath ? networkStore(image, info) : null;
 
   function emitBytes(label, bytes) {
     payload.push(label + ':');
@@ -32,13 +32,19 @@ export function shellSource(image, info = shellBinary(image), {
     const bytes = image.subarray(value, end);
     if (label === 'store_payload' && overlays.length) {
       if (diskStore) {
+        if (storePrefixPath) values.push('%ifndef REBUILT_NET_STORE');
         values.push('%define CF_NET_DISK_STORE 1', `net_runtime_bytes equ ${diskStore.length}`,
           `net_runtime_checksum equ ${checksumWords(diskStore.padded)}`);
-        emitBytes(label, pack(diskStore.catalog));
+        if (storePrefixPath) {
+          values.push('%endif');
+          payload.push('store_payload:', `    incbin "${storePrefixPath}"`, 'store_payload_end:');
+        } else {
+          emitBytes(label, pack(diskStore.catalog));
+        }
         continue;
       }
-      payload.push(storePrefixPath ? '%ifdef REBUILT_NET_STORE' : '%ifdef REBUILT_STORE', 'store_payload:');
-      payload.push(`    incbin "${storePrefixPath || '/spool/store.pak'}"`, 'store_payload_end:', '%else');
+      payload.push('%ifdef REBUILT_STORE', 'store_payload:', '    incbin "/spool/store.pak"',
+        'store_payload_end:', '%else');
       emitBytes(label, pack(bytes));
       payload.push('%endif');
       continue;
