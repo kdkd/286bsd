@@ -8,6 +8,11 @@ Use an isolated LAN for the passwordless demo accounts. See the
 
 ## Boot and inspect the machine
 
+If FreeDOS runs `CTTY COM1` at startup, open the host serial terminal
+before powering on the AT. Keep its modem control signals asserted
+until the DOS prompt appears. FreeDOS can report "device not ready"
+on VGA if the AT's serial port sees no DSR when `CTTY` runs.
+
 With the serial terminal set to 9600 baud, 8N1, start the loader from
 the FreeDOS prompt. Leave the VGA display visible. Try one command on
 the keyboard and the next over serial. Both use ttyv0 and show the
