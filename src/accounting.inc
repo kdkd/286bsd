@@ -552,9 +552,12 @@ top_memory_summary:
     add cx, 64
 
 .arenas:
-    mov bp, (PROCESS_PARAS+63)/64
+    mov bp, (PROCESS_LOW_PARAS+63)/64
     cmp word [boot_high], 0
     je .reserved
+%if TTY_COUNT > CONVENTIONAL_TTYS
+    mov bp, (PROCESS_PARAS+63)/64
+%endif
     cmp word [boot_extended], WORKER_HEAP_KIB
     jb .reserved
     add bp, WORKER_HEAP_BYTES/1024*(PROC_COUNT-TTY_COUNT)
@@ -814,7 +817,7 @@ proc_vmstat:
     call kdecimal
     mov si, who_space
     call tty_puts
-    mov ax, PROCESS_KIB
+    call process_arena_kib
     call kdecimal
     mov si, who_space
     call tty_puts

@@ -576,7 +576,11 @@ tcp_dispatch:
 .next:
     add bp, TCP_SESSION_SIZE
     inc dx
+%if TTY_COUNT > CONVENTIONAL_TTYS
+    cmp dx, [boot_tty_limit]
+%else
     cmp dx, TTY_COUNT
+%endif
     jb .search
     test di, di
     jz .done

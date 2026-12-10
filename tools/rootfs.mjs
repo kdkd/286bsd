@@ -110,6 +110,9 @@ const networkTerminals = ['ttyp0', 'ttyp1', 'ttyp2', 'ttyv0'];
 for (const [index, terminal] of networkTerminals.entries()) {
   nodes.push({ name: '/dev/' + terminal, kind: 'FS_DEVICE', atPath: '/dev/ttyv' + index });
 }
+for (const name of ['/dev/ttyp3', '/dev/ttyp4']) {
+  nodes.push({ name, kind: 'FS_DEVICE', feature: 'CF_NATIVE_SOCKETS', splitOnly: true });
+}
 nodes.push({ name: '/var/log/messages', kind: 'FS_SYSLOG' });
 nodes.push({ name: '/usr/obj/286BSD.COM', kind: 'FS_KERNEL' });
 nodes.push({ name: '/usr/obj/FULL286.COM', kind: 'FS_BOOTSTRAP' });

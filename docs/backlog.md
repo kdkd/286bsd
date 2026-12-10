@@ -77,8 +77,9 @@
    and nominal clock rate on split-shell CF builds. Add rows for any
    additional interrupt-driven devices as their drivers become available.
 3. Split-shell CF terminals share eight worker slots. The kernel returns
-   a session's worker slots to the pool at logout. The server has three
-   Telnet slots. Explore allocating more shell arenas as RAM permits.
+   a session's worker slots to the pool at logout. The server can accept
+   three Telnet sessions in conventional memory or five when the larger
+   set of arenas fits in extended memory. Verify this on the real AT.
 4. Extend CF-backed swapping where it helps memory pressure, including
    whole-process swapping where needed. The CF build already swaps
    workers and can reload clean code from their executables. Check that

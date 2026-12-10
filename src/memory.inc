@@ -15,7 +15,7 @@ probe_extended:
 .bounded:
     push ax
     xor dx, dx
-    cmp ax, PROCESS_KIB+(NETBUF_BYTES+1023)/1024
+    cmp ax, (PROCESS_PARAS+(NETBUF_BYTES+15)/16+63)/64
     jb .done
 %ifndef CONVENTIONAL_ONLY
     call a20_test
@@ -211,7 +211,7 @@ proc_meminfo:
     call kdecimal
     mov si, memory_used_label
     call tty_puts
-    mov ax, PROCESS_KIB
+    call process_arena_kib
     call kdecimal
     mov si, memory_where_low
 %ifdef CF_COMMAND_OVERLAYS
@@ -249,6 +249,16 @@ proc_meminfo:
     mov al, [boot_cpu_mhz]
     jmp sys_return
 %endif
+
+process_arena_kib:
+    mov ax, PROCESS_KIB
+%if TTY_COUNT > CONVENTIONAL_TTYS
+    cmp word [boot_high], 0
+    jne .return
+    mov ax, PROCESS_LOW_PARAS/64
+.return:
+%endif
+    ret
 
 memory_bios_label db "Conventional memory: ",0
 memory_ext_label db " KiB",13,10,"Extended memory:     ",0

@@ -32,12 +32,14 @@ swap automatically when the partition has the expected swap layout.
 
 ## Boot and memory layout
 
-The kernel schedules four shells and eight workers in protected mode.
-The standalone DOS build gives shells 63 KiB. Workers use 4 KiB in that
-build, 6 KiB in the embedded AT CF build, and 7.5 KiB in disk-loaded builds.
-Each process has a private local descriptor table. The server provides four
-interactive terminals, one VGA/COM1 console and three Telnet sessions.
-Each session can run two children. At boot the loader probes BIOS extended
+The kernel schedules shells and workers in protected mode. The
+standalone DOS build gives shells 63 KiB. Workers use 4 KiB in that
+build, 6 KiB in the embedded AT CF build, and 7.5 KiB in disk-loaded
+builds. Each process has a private local descriptor table. The
+disk-loaded server supplies one VGA/COM1 console and three Telnet
+slots in conventional memory, or five Telnet slots when all six shell
+arenas fit in extended memory. The sessions share eight worker slots,
+which return to the pool at logout. At boot the loader probes BIOS extended
 memory and checks the A20 gate. With sufficient extended memory it moves
 process arenas and TCP buffers above 1 MiB. It can also run in conventional
 memory. `meminfo` reports the detected memory and arena placement. The

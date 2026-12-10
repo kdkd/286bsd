@@ -12,6 +12,7 @@ make test-cf-286 CF_SPLIT_SHELL=1 CF_WIDE=1 DOSBOX_BOOT_CYCLES=1200
 BSD286_TEST_DHCP_LEASE=1 make test-cf-server CF_SPLIT_SHELL=1
 BSD286_TEST_NETMASK=1 make test-cf-server CF_SPLIT_SHELL=1
 BSD286_TEST_UDP_SOCKET=1 make test-cf-server CF_SPLIT_SHELL=1
+make test-cf-telnet-capacity
 make test-vt-swap
 make test-freedos-source FREEDOS_IMG=/path/to/x86BOOT.img
 make test-guest-freedos test-freedos-286 FREEDOS_IMG=/path/to/x86BOOT.img
@@ -33,6 +34,10 @@ The QEMU tests use Ethernet frames over an inherited socket, so host
 socket binding is unnecessary. They exercise multiple Telnet logins,
 session isolation, job control, ICMP in both directions, shared files,
 pipes, device logs, native program sharing and execution, and reconnect.
+The Telnet capacity test fills every slot, checks that an additional
+connection does not receive a login, and reuses a slot after logout.
+It runs with 1 MiB and 8 MiB to cover the conventional and extended
+memory layouts.
 The build test checks stock byte identity, checksums, a guest-edited
 clock divisor, and a full emulator run from the exported COM.
 The console test sends AT keyboard scancodes and checks VGA text memory

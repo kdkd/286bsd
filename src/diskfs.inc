@@ -47,7 +47,7 @@ disk_stage_init:
 %ifdef CF_COMMAND_OVERLAYS
     cmp word [boot_reclaimed], 0
     je .ordinary
-    mov ax, DOS_RECLAIM_SEG+PROCESS_PARAS
+    mov ax, DOS_RECLAIM_SEG+PROCESS_LOW_PARAS
     mov dx, ax
     add dx, (SAVE_SECTORS+SAVE_HOME_SECTORS)*32
     mov cx, cs

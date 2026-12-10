@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
+export async function startJob(command, line, client) {
+  const output = await command(line, 'started PID ', client);
+  const match = output.match(/started PID (\d+)/);
+  assert.ok(match, output);
+  return Number(match[1]);
+}
+
 export async function checkWorkingDirectory(command, ...destinations) {
   const prompt = 'at286% ';
   const source = '/spool/cwd-test.c';
@@ -608,11 +615,11 @@ export async function checkDescriptors(command, guest, games, splitShell) {
   await command('append fdtest.c close(a); if(read(a,b,12)!=-1) return 1;', 'at286% ');
   await command('append fdtest.c write(1,b,n); return n; }', 'at286% ');
   await command('cc fdtest.c', 'bytes of 80286 code');
-  await command('./a.out &', 'started PID 6');
-  await command('jobs', '6 ttyp0 S    ./a.out');
+  const descriptorJob = await startJob(command, './a.out &');
+  await command('jobs', descriptorJob + ' ttyp0 S    ./a.out');
   await command('rm /tmp/fd-shared', 'at286% ', games);
   await command('write /tmp/fd-shared replaced', 'at286% ', games);
-  await command('fg 6', '\r\nshared bytes', guest, 6500);
+  await command('fg ' + descriptorJob, '\r\nshared bytes', guest, 6500);
   await command('echo $?', '\r\n12\r\n');
   for (const file of ['fd-private', 'fdtest.c', '/tmp/fd-shared', '/tmp/fdcat']) {
     await command('rm ' + file, 'at286% ');
@@ -653,20 +660,20 @@ export async function checkWritableFiles(command, guest, games) {
   await command('append life.c n=read(r,b,16);', 'at286% ');
   await command('append life.c write(1,b,n); close(r); close(w); return n; }', 'at286% ');
   await command('cc life.c', 'bytes of 80286 code');
-  await command('./a.out &', 'started PID 6');
-  await command('jobs', '6 ttyp0 S    ./a.out');
+  const renamedJob = await startJob(command, './a.out &');
+  await command('jobs', renamedJob + ' ttyp0 S    ./a.out');
   await command('write /tmp/fd-renamed old destination', 'at286% ', games);
   await command('mv /tmp/fd-life /tmp/fd-renamed', 'at286% ', games);
-  await command('fg 6', '\r\nfirstsecond', guest, 6500);
+  await command('fg ' + renamedJob, '\r\nfirstsecond', guest, 6500);
   await command('echo $?', '\r\n11\r\n');
   await command('cat /tmp/fd-renamed', '\r\nfirstsecond', games);
   await command('cat /tmp/fd-life', 'No such file');
   await command('write reuse.sh rm /tmp/fd-life', 'at286% ', games);
   await command('append reuse.sh write /tmp/fd-life replacement', 'at286% ', games);
-  await command('./a.out &', 'started PID 6');
-  await command('jobs', '6 ttyp0 S    ./a.out');
+  const unlinkedJob = await startJob(command, './a.out &');
+  await command('jobs', unlinkedJob + ' ttyp0 S    ./a.out');
   await command('sh reuse.sh', 'at286% ', games);
-  await command('fg 6', '\r\nfirstsecond', guest, 6500);
+  await command('fg ' + unlinkedJob, '\r\nfirstsecond', guest, 6500);
   await command('echo $?', '\r\n11\r\n');
   await command('cat /tmp/fd-life', '\r\nreplacement\r\n', games);
   await command('rm reuse.sh', 'at286% ', games);

@@ -7,6 +7,7 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { checkHttpCf } from './http-test.mjs';
 import { maxFileBytes } from './cf-layout.mjs';
+import { startJob } from './native-test.mjs';
 
 export async function checkRoot(consoleCommand, serial, hostsText = 'CF test host') {
   const arenaKiB = process.env.BSD286_CF_SPLIT === '1' ? 285 : 253;
@@ -248,29 +249,29 @@ async function checkAutosync(consoleCommand, mode) {
 export async function checkSwap(command, consoleCommand, guest, games, operator, cfDisk) {
   await command('swapctl on', 'check console privileges');
   await consoleCommand('swapctl on', '4 resident worker banks');
-  await command('spin', 'started PID 6');
-  await command('spin', 'started PID 10');
-  await command('spin', 'started PID 7', games);
-  await command('spin', 'started PID 8', operator);
-  await command('stop 6', 'at286% ');
-  await command('spin', 'started PID 11', games);
-  await command('jobs', '6 ttyp0 W    spin');
+  const guestJob = await startJob(command, 'spin');
+  const secondGuestJob = await startJob(command, 'spin');
+  const gamesJob = await startJob(command, 'spin', games);
+  const operatorJob = await startJob(command, 'spin', operator);
+  await command('stop ' + guestJob, 'at286% ');
+  const secondGamesJob = await startJob(command, 'spin', games);
+  await command('jobs', guestJob + ' ttyp0 W    spin');
   if (process.env.BSD286_CF_SPLIT === '1') {
     const snapshot = await command('top -b', '1 swapped');
-    assert.match(snapshot, /\r\n\s+6 guest\s+SWAP\s+7K\s+0K\s+\d+:\d{2}\s+\d+% spin/);
+    assert.match(snapshot, new RegExp(String.raw`\r\n\s+${guestJob} guest\s+SWAP\s+7K\s+0K\s+\d+:\d{2}\s+\d+% spin`));
   }
-  await command('stop 7', 'at286% ', games);
-  await command('bg 6', 'at286% ');
-  await command('jobs', '6 ttyp0 R    spin');
-  await command('jobs', '7 ttyp1 W    spin', games);
+  await command('stop ' + gamesJob, 'at286% ', games);
+  await command('bg ' + guestJob, 'at286% ');
+  await command('jobs', guestJob + ' ttyp0 R    spin');
+  await command('jobs', gamesJob + ' ttyp1 W    spin', games);
   await command('swapctl', 'page-outs 2, page-ins 1');
-  await command('stop 8', 'at286% ', operator);
-  await command('swapctl out 8', 'page-outs 3, page-ins 1', operator);
-  await command('jobs', '8 ttyp2 W    spin', operator);
-  await command('bg 8', 'at286% ', operator);
+  await command('stop ' + operatorJob, 'at286% ', operator);
+  await command('swapctl out ' + operatorJob, 'page-outs 3, page-ins 1', operator);
+  await command('jobs', operatorJob + ' ttyp2 W    spin', operator);
+  await command('bg ' + operatorJob, 'at286% ', operator);
   const pristine = await command('swapctl', 'page-outs 3, page-ins 2');
   assert.match(pristine, /sectors written 0, sectors read 0/);
-  for (const [client, pid] of [[guest, 6], [guest, 10], [games, 7], [games, 11], [operator, 8]]) {
+  for (const [client, pid] of [[guest, guestJob], [guest, secondGuestJob], [games, gamesJob], [games, secondGamesJob], [operator, operatorJob]]) {
     await command('kill ' + pid, 'at286% ', client);
     await command('wait ' + pid, 'at286% ', client);
   }
@@ -280,16 +281,16 @@ export async function checkSwap(command, consoleCommand, guest, games, operator,
   await command('append nap.c int fd = open("/etc/hosts", 0); read(fd, b, 1); sleep(3);', 'at286% ');
   await command('append nap.c if (read(fd, b, 1) != 1) return 2; close(fd); return keep * 2 + 1; }', 'at286% ');
   await command('cc nap.c', 'bytes of 80286 code');
-  await command('./a.out &', 'started PID 6');
-  await command('jobs', '6 ttyp0 S    ./a.out');
-  await command('spin', 'started PID 10');
-  await command('spin', 'started PID 7', games);
-  await command('spin', 'started PID 8', operator);
-  await command('spin', 'started PID 11', games);
-  await command('jobs', '6 ttyp0 W    ./a.out');
-  await command('kill 11', 'at286% ', games);
-  await command('wait 11', 'at286% ', games);
-  await command('wait 6', 'at286% ', guest, 6000);
+  const nap = await startJob(command, './a.out &');
+  await command('jobs', nap + ' ttyp0 S    ./a.out');
+  const guestSpin = await startJob(command, 'spin');
+  const gamesSpin = await startJob(command, 'spin', games);
+  const operatorSpin = await startJob(command, 'spin', operator);
+  const extraSpin = await startJob(command, 'spin', games);
+  await command('jobs', nap + ' ttyp0 W    ./a.out');
+  await command('kill ' + extraSpin, 'at286% ', games);
+  await command('wait ' + extraSpin, 'at286% ', games);
+  await command('wait ' + nap, 'at286% ', guest, 6000);
   await command('echo $?', '\r\n41\r\n');
   const changed = await command('swapctl', 'page-outs 4, page-ins 3');
   const transfers = changed.match(/sectors written (\d+), sectors read (\d+)/);
@@ -298,7 +299,7 @@ export async function checkSwap(command, consoleCommand, guest, games, operator,
   const sectors = process.env.BSD286_CF_SPLIT === '1' ? 15 : 8;
   assert.ok(written >= 2 && written < sectors, changed);
   assert.equal(Number(transfers[2]), written, changed);
-  for (const [client, pid] of [[guest, 10], [games, 7], [operator, 8]]) {
+  for (const [client, pid] of [[guest, guestSpin], [games, gamesSpin], [operator, operatorSpin]]) {
     await command('kill ' + pid, 'at286% ', client);
     await command('wait ' + pid, 'at286% ', client);
   }
@@ -306,15 +307,15 @@ export async function checkSwap(command, consoleCommand, guest, games, operator,
   if (process.env.BSD286_CF_SPLIT === '1') {
     await command('write hold.c int main(void) { sleep(15); return 0; }', 'at286% ');
     await command('cc -o hold hold.c', 'cc: wrote hold');
-    await command('./hold &', 'started PID 6');
+    const hold = await startJob(command, './hold &');
     const sleeping = await command('top -b', '5 processes:');
-    assert.match(sleeping, /\r\n\s+6 guest\s+SLEEP\s+7K\s+7K\s+\d+:\d{2}\s+\d+% hold/);
-    await command('stop 6', 'at286% ');
-    await command('swapctl out 6', 'page-outs 5, page-ins 3');
+    assert.match(sleeping, new RegExp(String.raw`\r\n\s+${hold} guest\s+SLEEP\s+7K\s+7K\s+\d+:\d{2}\s+\d+% hold`));
+    await command('stop ' + hold, 'at286% ');
+    await command('swapctl out ' + hold, 'page-outs 5, page-ins 3');
     const swapped = await command('top -b', '1 swapped');
-    assert.match(swapped, /\r\n\s+6 guest\s+SWAP\s+7K\s+0K\s+\d+:\d{2}\s+\d+% hold/);
-    await command('kill 6', 'at286% ');
-    await command('wait 6', 'at286% ');
+    assert.match(swapped, new RegExp(String.raw`\r\n\s+${hold} guest\s+SWAP\s+7K\s+0K\s+\d+:\d{2}\s+\d+% hold`));
+    await command('kill ' + hold, 'at286% ');
+    await command('wait ' + hold, 'at286% ');
     await command('rm hold', 'at286% ');
     await command('rm hold.c', 'at286% ');
     console.log('Passed: top shows a named native job and tracks its arena residency across swap.');

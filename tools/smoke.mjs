@@ -5,7 +5,7 @@ import { checkScreenEditor, checkEditorCapacity } from './editor-test.mjs';
 import { decodeUu } from './uu.mjs';
 import { checkFtpCf, checkRoot, checkSpoolSessions, checkSwap } from './storage-test.mjs';
 import { checkDescriptors, checkFileStatus, checkForLoops, checkLocalArrays, checkNameMutation,
-  checkWorkingDirectory, checkWritableFiles } from './native-test.mjs';
+  checkWorkingDirectory, checkWritableFiles, startJob } from './native-test.mjs';
 import { checkLoginProfile, checkNativeTerminal } from './terminal-test.mjs';
 import { checkSeek } from './seek-test.mjs';
 import { tftpClientTest } from './tftp-client-test.mjs';
@@ -2557,24 +2557,24 @@ async function runTests() {
   await command('rmdir /tmp/shared', 'at286% ', operator);
   await command('cat /tmp/shared/news', 'No such file');
   assert.ok(!(await command((splitShell ? 'ls -1' : 'ls') + ' /tmp', 'at286% ')).includes('\r\nshared\r\n'));
-  await command('spin', 'started PID 6');
-  await command('ps', '  6 ttyp0 R    spin');
-  await command('stop 6', 'at286% ');
-  await command('jobs', '6 ttyp0 T    spin');
-  await command('bg 6', 'at286% ');
-  await command('jobs', '6 ttyp0 R    spin');
-  await command('kill 6', 'no such job', games);
+  const spinPid = await startJob(command, 'spin');
+  await command('ps', String(spinPid).padStart(3) + ' ttyp0 R    spin');
+  await command('stop ' + spinPid, 'at286% ');
+  await command('jobs', spinPid + ' ttyp0 T    spin');
+  await command('bg ' + spinPid, 'at286% ');
+  await command('jobs', spinPid + ' ttyp0 R    spin');
+  await command('kill ' + spinPid, 'no such job', games);
   guest.terminal = '';
-  tcp(guest, 24, Buffer.from('fg 6\r\n'));
-  await waitFor('foreground entry', () => guest.terminal.includes('fg 6\r\n'));
+  tcp(guest, 24, Buffer.from('fg ' + spinPid + '\r\n'));
+  await waitFor('foreground entry', () => guest.terminal.includes('fg ' + spinPid + '\r\n'));
   tcp(guest, 24, Buffer.from([255, 237]));
   await waitFor('Telnet suspend', () => guest.terminal.includes('Stopped') && guest.terminal.endsWith('at286% '));
-  await command('bg 6', 'at286% ');
+  await command('bg ' + spinPid, 'at286% ');
   qemu.stdin.write('ps\r');
   await waitFor('live local shell alongside Telnet and CPU-bound process', () =>
-    serial.includes('  1 ttyv0 R') && serial.includes('  2 ttyp0 R') && serial.includes('  6 ttyp0 R'));
-  await command('kill 6', 'at286% ');
-  await command('wait 6', 'at286% ');
+    serial.includes('  1 ttyv0 R') && serial.includes('  2 ttyp0 R') && serial.includes(String(spinPid).padStart(3) + ' ttyp0 R'));
+  await command('kill ' + spinPid, 'at286% ');
+  await command('wait ' + spinPid, 'at286% ');
   await command('write notes Hello', 'at286% ');
   await command('append notes from the AT', 'at286% ');
   await command('cat notes', '\r\nHello\r\nfrom the AT\r\n');
@@ -2765,8 +2765,9 @@ async function runTests() {
   await command('append ids.c if (getppid()!=2 || getuid()!=1000 || getgid()!=1000) return 1;', 'at286% ');
   await command('append ids.c return getpid(); }', 'at286% ');
   await command('cc ids.c', 'bytes of 80286 code');
-  await command('./a.out', 'at286% ');
-  await command('echo $?', '\r\n6\r\n');
+  const identityPid = await startJob(command, './a.out &');
+  await command('wait ' + identityPid, 'at286% ');
+  await command('echo $?', '\r\n' + identityPid + '\r\n');
   await command('rm ids.c', 'at286% ');
   await command('write calc.c #include <stdio.h>', 'at286% ');
   await command('append calc.c #include <stdlib.h>', 'at286% ');
@@ -2865,12 +2866,12 @@ async function runTests() {
   await command('echo $?', '\r\n0\r\n');
   await command('true', 'at286% ');
   await command('echo $?', '\r\n0\r\n');
-  await command('spin', 'started PID 6');
+  const faultTestPid = await startJob(command, 'spin');
   await command('fault', 'user task faulted');
-  await command('ps', '  6 ttyp0 R    spin');
-  await command('kill 6', 'at286% ');
-  await command('wait 6', 'at286% ');
-  assert.ok(!(await command('ps', '  2 ttyp0 R')).includes('  6 ttyp0 R'));
+  await command('ps', String(faultTestPid).padStart(3) + ' ttyp0 R    spin');
+  await command('kill ' + faultTestPid, 'at286% ');
+  await command('wait ' + faultTestPid, 'at286% ');
+  assert.ok(!(await command('ps', '  2 ttyp0 R')).includes(String(faultTestPid).padStart(3) + ' ttyp0 R'));
   await command('write reconnect.txt saved in the guest home', 'at286% ');
   if (splitShell) {
     await command('write .profile echo logged in with profile', 'at286% ');
@@ -3117,8 +3118,42 @@ async function checkWorkerPool() {
   console.log('Passed: three terminals share eight worker slots, keep ownership, and reclaim the slots on logout.');
 }
 
+async function checkTelnetCapacity(expected) {
+  assert.ok(cfBoot && splitShell, 'Telnet capacity requires the disk-loaded server');
+  assert.ok(expected === 3 || expected === 5);
+  await waitFor('local shell', () => serial.endsWith('at286% '), 9000);
+  assert.match(serial, new RegExp('proc: ' + (expected + 1) + ' shells and 8 worker slots'));
+  arp();
+  await waitFor('ARP reply', () => guestMac);
+  await consoleCommand('swapctl', 'CF partition, 4 resident worker banks');
+  await consoleCommand('test -c /dev/ttyp4', 'at286% ');
+  await consoleCommand('echo $?', '\r\n0\r\n');
+  const connected = [];
+  for (let tty = 0; tty < expected; tty++) {
+    const client = newClient(33000 + tty);
+    await login(client, 'guest');
+    await command('tty', '/dev/ttyp' + tty, client);
+    connected.push(client);
+  }
+  const listing = await consoleCommand('who', 'at286% ');
+  assert.equal((listing.match(/guest\tttyp[0-4]/g) || []).length, expected);
+  const overflow = newClient(33000 + expected);
+  tcp(overflow, 2);
+  await new Promise(resolve => setTimeout(resolve, 250));
+  assert.equal(overflow.guestSequence, undefined, 'The server accepted a session beyond capacity');
+  const last = connected.at(-1);
+  tcp(last, 17);
+  await waitFor('last terminal closed', () => last.finished);
+  const replacement = newClient(33100);
+  await login(replacement, 'operator');
+  await command('tty', '/dev/ttyp' + (expected - 1), replacement);
+  console.log('Passed: ' + expected + ' Telnet sessions, capacity enforced, and a slot reused after logout.');
+}
+
 try {
-  if (process.env.BSD286_TEST_WORKER_POOL === '1') await checkWorkerPool();
+  const capacity = process.env.BSD286_TEST_TELNET_CAPACITY;
+  if (capacity) await checkTelnetCapacity(Number(capacity));
+  else if (process.env.BSD286_TEST_WORKER_POOL === '1') await checkWorkerPool();
   else if (testDhcpLease) await checkDhcpLease();
   else if (testNetmask) await checkNetmask();
   else if (testUdpSocket) await checkNativeUdp();

@@ -262,6 +262,16 @@ test-cf-server:
 	    BSD286_CF_BOOT=1 BSD286_CF_SPLIT=$(CF_SPLIT_SHELL) BSD286_CF_DIRS=$(if $(filter 1,$(CF_WIDE)),1,$(CF_DIRS)) \
 	      BSD286_CF="$$scratch/disk.img" BSD286_RAM=1M $(NODE) tools/smoke.mjs $(QEMU)
 
+.PHONY: test-cf-telnet-capacity
+test-cf-telnet-capacity:
+	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
+	    $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 DISK="$$scratch/low.img" && \
+	    cp "$$scratch/low.img" "$$scratch/high.img" && \
+	    BSD286_TEST_TELNET_CAPACITY=3 BSD286_CF_BOOT=1 BSD286_CF_SPLIT=1 \
+	      BSD286_CF="$$scratch/low.img" BSD286_RAM=1M $(NODE) tools/smoke.mjs $(QEMU) && \
+	    BSD286_TEST_TELNET_CAPACITY=5 BSD286_CF_BOOT=1 BSD286_CF_SPLIT=1 \
+	      BSD286_CF="$$scratch/high.img" BSD286_RAM=8M $(NODE) tools/smoke.mjs $(QEMU)
+
 test-cf-286: $(CF_COM) build/cf-mbr.bin
 	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
 	    $(MAKE) cf-boot DISK="$$scratch/disk.img" && \

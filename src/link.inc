@@ -15,8 +15,8 @@ proc_kernel_link:
     cmp ax, [user_sizes+bx]
     ja syscall.invalid
     imul di, bx, CLOCK_MODULE_BYTES/2
-    add di, CLOCK_STORE_OFFSET
-    mov ax, STORE_SEG
+    add di, CLOCK_LINK_BASE
+    mov ax, CLOCK_LINK_SEG
     mov es, ax
     mov ax, [user_alias+bx]
     push ds
@@ -24,7 +24,7 @@ proc_kernel_link:
     rep movsb
     pop ds
     imul ax, bx, CLOCK_MODULE_BYTES/2
-    add ax, CLOCK_STORE_OFFSET+CLOCK_MODULE_BYTES
+    add ax, CLOCK_LINK_BASE+CLOCK_MODULE_BYTES
     sub ax, di
     mov cx, ax
     mov al, 0x90
@@ -71,7 +71,7 @@ proc_kernel_read:
     mov bx, [current]
     tty_slot bx
     imul bx, bx, CLOCK_MODULE_BYTES/2
-    add bx, CLOCK_STORE_OFFSET-CLOCK_MODULE_OFFSET
+    add bx, CLOCK_LINK_BASE-CLOCK_MODULE_OFFSET
     jcxz .done
 .next:
     cmp si, CLOCK_MODULE_OFFSET
@@ -79,7 +79,7 @@ proc_kernel_read:
     cmp si, CLOCK_MODULE_OFFSET+CLOCK_MODULE_BYTES
     jae .core
     push ds
-    mov ax, STORE_SEG
+    mov ax, CLOCK_LINK_SEG
     mov ds, ax
     mov al, [bx+si]
     pop ds

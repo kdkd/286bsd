@@ -91,9 +91,14 @@ alloc_child:
     cmp word [active+bx], 0
     je .free
     add bx, 2*TTY_COUNT
+%if PROC_COUNT < 3*TTY_COUNT
+    cmp bx, 2*PROC_COUNT
+    jae .pool
+%endif
     cmp word [active+bx], 0
     je .free
 %ifdef CF_COMMAND_OVERLAYS
+.pool:
     mov bx, 2*TTY_COUNT
 .borrow:
     cmp word [active+bx], 0
@@ -753,8 +758,10 @@ proc_who:
     jne .slot
     tty_slot_from di, bx
 .slot:
-    test di, ~(2*TTY_COUNT-2)   ; Require an even offset in the terminal table.
+    test di, 1                  ; Require an even offset in the terminal table.
     jnz syscall.invalid
+    cmp di, 2*TTY_COUNT
+    jae syscall.invalid
     mov [bp+F_DI], di
     mov ax, [session_stamp_date+di]
     mov [bp+F_CX], ax
@@ -1378,6 +1385,9 @@ kdecimal32:
 %endif
 
 tty_names dw tty_v0,tty_p0,tty_p1,tty_p2
+%if TTY_COUNT > CONVENTIONAL_TTYS
+    dw tty_p3,tty_p4
+%endif
 tty_v0 db "ttyv0",0
 %ifdef NO_NIC
 tty_p0 db "ttyv1",0
@@ -1387,6 +1397,10 @@ tty_p2 db "ttyv3",0
 tty_p0 db "ttyp0",0
 tty_p1 db "ttyp1",0
 tty_p2 db "ttyp2",0
+%if TTY_COUNT > CONVENTIONAL_TTYS
+tty_p3 db "ttyp3",0
+tty_p4 db "ttyp4",0
+%endif
 %endif
 login_names dw 0,login_root,login_guest,login_games,login_operator
 login_root db "root",0

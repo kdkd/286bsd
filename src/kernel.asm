@@ -38,18 +38,28 @@ org 0x100
 %assign BUILD_DST (STACK_SEG+8)
 %assign BUILD_SRC (BUILD_DST+8)
 %assign NETBUF_SEG (BUILD_SRC+8)
-%assign DOS_STAGE_SEG (NETBUF_SEG+8)
+%ifdef CF_COMMAND_OVERLAYS
+    %assign LIBRARY_CODE (WORKER_LIBRARY_SELECTOR & ~3)
+    %if NETBUF_SEG+8 = LIBRARY_CODE
+        %define LIBRARY_BEFORE_DOS 1
+    %endif
+%endif
+%ifdef LIBRARY_BEFORE_DOS
+    %assign DOS_STAGE_SEG (LIBRARY_CODE+8)
+%else
+    %assign DOS_STAGE_SEG (NETBUF_SEG+8)
+%endif
 %assign BUILD_LABELS (DOS_STAGE_SEG+8)
 %assign DOS_TREE_SEG (BUILD_LABELS+8)
 %assign DOS_TREE2_SEG (DOS_TREE_SEG+8)
+%assign VIDEO_OTHER (DOS_TREE2_SEG+8)
 %ifdef CF_COMMAND_OVERLAYS
-    %assign LIBRARY_CODE (DOS_TREE2_SEG+8)
-    %assign VIDEO_OTHER (LIBRARY_CODE+8)
-    %if (LIBRARY_CODE | 3) != WORKER_LIBRARY_SELECTOR
+%ifndef LIBRARY_BEFORE_DOS
+    %if VIDEO_OTHER != LIBRARY_CODE
         %error Shared library selector does not match the native ABI
     %endif
-%else
-    %assign VIDEO_OTHER (DOS_TREE2_SEG+8)
+    %assign VIDEO_OTHER (VIDEO_OTHER+8)
+%endif
 %endif
 %ifdef CF_COMMAND_OVERLAYS
     %ifdef NO_NIC
@@ -171,6 +181,15 @@ org 0x100
 %else
     %assign STACK_STATE_END TEXT_STATE_END
 %endif
+%ifdef CF_NATIVE_SOCKETS
+    ; Keep the per-terminal link buffers out of the nearly full store segment.
+    %assign CLOCK_LINK_BASE STACK_STATE_END
+    %assign CLOCK_LINK_SEG STACK_SEG
+    %assign STACK_STATE_END (CLOCK_LINK_BASE+TTY_COUNT*CLOCK_MODULE_BYTES)
+%else
+    %assign CLOCK_LINK_BASE CLOCK_STORE_OFFSET
+    %assign CLOCK_LINK_SEG STORE_SEG
+%endif
 %ifdef CF_VT_SWAP
     %assign VT_BITMAP_BYTES ((CF_VT_SWAP_SECTORS+7)/8)
     %assign VT_BITMAPS STACK_STATE_END
@@ -222,6 +241,11 @@ org 0x100
 %endif
 %assign PROCESS_PARAS (SHELL_BANKS*SHELL_ARENA_PARAGRAPHS+WORKER_BANKS*(WORKER_BYTES/16))
 %assign PROCESS_KIB (PROCESS_PARAS/64)
+%if TTY_COUNT > CONVENTIONAL_TTYS
+    %assign PROCESS_LOW_PARAS (PROCESS_PARAS-(TTY_COUNT-CONVENTIONAL_TTYS)*SHELL_ARENA_PARAGRAPHS)
+%else
+    %assign PROCESS_LOW_PARAS PROCESS_PARAS
+%endif
 %ifdef CF_AS_STORAGE
     %if SPOOL_WORK_RAM_BANK < 0x1a || PROCESS_KIB >= (SPOOL_WORK_RAM_BANK-0x10)*64
         %error Assembler work extents overlap the existing high-memory arenas
@@ -289,7 +313,7 @@ start:
     mov bx, CORE_PARAS
     test dx, dx
     jnz .template
-    add bx, PROCESS_PARAS
+    add bx, PROCESS_LOW_PARAS
 .template:
     mov ax, [2]                 ; DOS PSP end of allocated block
     mov dx, cs
@@ -320,13 +344,13 @@ start:
     jne too_small
     cmp dx, 0xa000
     jae too_small
-    cmp dx, DOS_RECLAIM_SEG+PROCESS_PARAS
+    cmp dx, DOS_RECLAIM_SEG+PROCESS_LOW_PARAS
     jb too_small
-    sub cx, PROCESS_PARAS
+    sub cx, PROCESS_LOW_PARAS
     jb too_small
     cmp ax, cx
     jb too_small
-    sub bx, PROCESS_PARAS
+    sub bx, PROCESS_LOW_PARAS
     inc di
 .allocated:
 %else
@@ -357,6 +381,13 @@ start:
     rep movsb
     mov [template_real], ax
     mov [boot_high], dx
+%if TTY_COUNT > CONVENTIONAL_TTYS
+    test dx, dx
+    jz .low_ttys
+    mov word [boot_tty_limit], TTY_COUNT
+    mov byte [probe_shell_count], '0'+TTY_COUNT
+.low_ttys:
+%endif
     mov [boot_extended], bp
 %ifdef CF_COMMAND_OVERLAYS
     pop word [boot_reclaimed]
@@ -474,6 +505,14 @@ start:
     add si, 8
     cmp cx, PROC_COUNT-TTY_COUNT
     jbe .worker_base
+%if TTY_COUNT > CONVENTIONAL_TTYS
+    ; Reserve extra shell arenas only when using extended memory.
+    cmp cx, PROC_COUNT-CONVENTIONAL_TTYS
+    ja .shell_base
+    cmp word [boot_high], 0
+    je .next_base
+.shell_base:
+%endif
 %ifdef CF_VT_SWAP
     ; ttyv0 has its own arena. All auxiliary consoles share the next one.
     cmp cx, PROC_COUNT
@@ -1611,7 +1650,13 @@ dos_stage_msg db "dos0: preloaded 286SRC.NSK",13,10,0
 probe_msg db "isa0: ISA bus",13,10
           db "atpic0: cascaded 8259 PIC at 0x20 and 0xa0",13,10
           db "attimer0: 8254 PIT at 0x40, IRQ 0, 100 Hz",13,10
-          db "proc: 4 shells and 8 worker slots",13,10,0
+          db "proc: "
+%assign probe_shell_digit '0'+CONVENTIONAL_TTYS
+%assign probe_worker_digit '0'+PROC_COUNT-TTY_COUNT
+probe_shell_count db probe_shell_digit," shells and ",probe_worker_digit," worker slots",13,10,0
+%if TTY_COUNT > CONVENTIONAL_TTYS
+boot_tty_limit dw CONVENTIONAL_TTYS
+%endif
 keyboard_msg db "atkbdc0: AT keyboard controller at 0x60 and 0x64",13,10,0
 no_keyboard_msg db "atkbdc0: no response at 0x64",13,10,0
 boot_kib dw 0
@@ -1699,12 +1744,17 @@ gdt:
 %else
     dq 0                       ; unused packet buffers in the AT build
 %endif
+%ifdef LIBRARY_BEFORE_DOS
+    dw WORKER_LIBRARY_BYTES-1,0,0x7a00,0 ; user code, present after CF verification
+%endif
     dw 0xffff,0,0x9200,0       ; optional DOS-staged assembler input
     dw 0x1fff,0xe000,0x9217,0  ; labels at 0x17e000, below the output bank
     dw 0xffff,0,0x9200,0      ; optional DOS-staged source tree
     dw 0xffff,0,0x9200,0      ; continuation of the DOS source tree
 %ifdef CF_COMMAND_OVERLAYS
+%ifndef LIBRARY_BEFORE_DOS
     dw WORKER_LIBRARY_BYTES-1,0,0x7a00,0 ; user code, present after CF verification
+%endif
 %endif
 %ifdef NO_NIC
 %assign VT_PAGE 1
