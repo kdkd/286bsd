@@ -6,7 +6,7 @@
 %define IF_CASE 32
 %define IF_CASE_PATTERN 64
 %define IF_FOR 128
-%define IF_LIMIT 4
+%define IF_LIMIT 8
 %define LOOP_WHILE 1
 %define LOOP_UNTIL 2
 %define LOOP_RETEST 4

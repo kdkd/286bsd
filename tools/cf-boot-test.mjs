@@ -5025,6 +5025,33 @@ async function checkForFields(serial) {
   console.log('Passed: for lists split unquoted variables using IFS and preserve quoted values.');
 }
 
+async function checkNestedControlBlocks(serial) {
+  const clean = readFileSync(disk);
+  try {
+    const body = join(scratch, 'nested-control.sh');
+    const sourced = join(scratch, 'nested-control-dot.sh');
+    writeFileSync(body, [
+      'if true; then', 'if :; then', 'for ITEM in first second; do',
+      'if test -n "$ITEM"; then', 'if test "$ITEM" = first; then', 'if true; then',
+      'if test "${#ITEM}" -eq 5; then', 'if test "$ITEM" != second; then',
+      '. /spool/nested-control-dot.sh', 'continue', 'fi', 'fi', 'fi', 'fi',
+      'echo handled=$ITEM', 'fi', 'done', 'fi', 'fi', 'echo final=$FROM_DOT', '',
+    ].join('\n'));
+    writeFileSync(sourced, 'FROM_DOT=$ITEM\necho sourced=$FROM_DOT\n');
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'nested-control.sh', body]);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'nested-control-dot.sh', sourced]);
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      const output = await command('sh /spool/nested-control.sh', prompt);
+      assert.match(output, /\r\nsourced=first\r\nhandled=second\r\nfinal=first\r\n/);
+      await command('echo $?', '\r\n0\r\n');
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: eight nested control blocks survive sourcing and continue to the next loop item.');
+}
+
 async function checkForScripts(serial) {
   const clean = readFileSync(disk);
   const input = join(scratch, 'for-input');
@@ -8669,6 +8696,7 @@ try {
     await checkSubshellGroups(serial);
     await checkForScripts(serial);
     await checkForFields(serial);
+    await checkNestedControlBlocks(serial);
     await checkScriptTrace(serial);
     await checkRequiredParameters(serial);
     await checkScriptErrexit(serial);

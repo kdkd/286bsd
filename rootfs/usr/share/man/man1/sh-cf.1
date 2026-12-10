@@ -14,6 +14,7 @@ A brace or parenthesized group can also supply the first stage of a
 pipeline. Use simple commands without redirections in that first stage.
 In for lists, IFS controls how unquoted variable values split into words.
 Quoted values and literal words keep their spelling.
+Scripts can nest up to eight if, case, for, while, or until blocks.
 Put ! before a pipeline to reverse its exit status. A successful pipeline
 returns 1 and a failed pipeline returns 0. Neither result triggers set -e.
 
