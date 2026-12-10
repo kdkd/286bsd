@@ -140,9 +140,11 @@ make_condition_line:
     call make_condition_skipped
     jnz .nonempty
     call make_recipe_variable
+    jc .evaluated
     mov di, U(build_args)
-    mov dx, 8
+    mov dx, MAKE_REFERENCE_DEPTH-1
     call make_recipe_text
+.evaluated:
     pop dx
     jc .bad
     xor ax, ax
@@ -528,7 +530,7 @@ make_condition_expand:
 .length:
     sub bx, si
     mov cx, bx
-    mov dx, 8
+    mov dx, MAKE_REFERENCE_DEPTH
     jmp make_recipe_text
 
 make_ifdef_token db ".ifdef",0

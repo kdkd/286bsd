@@ -4663,6 +4663,18 @@ async function checkMakeSyntax(serial) {
       'OVERRIDE ?= ignored', 'OVERRIDE = manifest', 'default:',
       '\t@echo "$(CC) [$(PUBLIC)] [$(PRIVATE)] [$(EMPTY)] [$(FLAG)] [$(OVERRIDE)]"', '',
     ].join('\n')],
+    ['make-append.mk', [
+      'OUT += first', 'OUT += $(INNER)', 'OUT += last',
+      'INNER = second', 'INNER += third', 'INNER +=',
+      'INHERITED += tail', 'EMPTY =', 'EMPTY += only', 'EMPTY +=',
+      '.if "$(OUT)" == "first second third last"', 'CONDITION = selected', '.endif',
+      'all:', '\t@echo "$(OUT)|$(INHERITED)|$(EMPTY)|$(CONDITION)"', '',
+    ].join('\n')],
+    ['make-large-append.mk', [
+      'BIG = ' + 'x'.repeat(90), 'BIG += ' + 'z'.repeat(90),
+      'RESET = ' + 'x'.repeat(90), 'RESET += ' + 'z'.repeat(90), 'RESET = reset',
+      'all:', '\t@echo $(BIG)', '',
+    ].join('\n')],
     ['make-cd.mk', 'all:\n\t@pwd\n\t@echo built here > result\nfail:\n\t@false\n' +
       'show:\n\t@echo "$(MACHINE_ARCH)|$(.CURDIR)|$(.OBJDIR)"\n'],
     ['make-deps.mk', [
@@ -4745,6 +4757,14 @@ async function checkMakeSyntax(serial) {
     const defaultsQuery = 'make -V MACHINE -V MACHINE_ARCH -V MAKE -V .MAKE -V .CURDIR -V .OBJDIR';
     assert.equal(await command(defaultsQuery, prompt),
       defaultsQuery + '\r\ni286\r\ni286\r\nmake\r\nmake\r\n/root\r\n/root\r\n' + prompt);
+    await command("export INHERITED='${INNER} before'", prompt);
+    await command('make -f /spool/make-append.mk', '\r\nfirst second third last|second third before tail|only|selected\r\n');
+    await command('make -f /spool/make-append.mk -V OUT -V INHERITED',
+      '\r\nfirst $(INNER) last\r\n${INNER} before tail\r\n');
+    await command('make -f /spool/make-append.mk -V OUT OUT=override', '\r\noverride\r\n');
+    await command('make -f /spool/make-large-append.mk -V BIG', 'make: invalid or oversized recipe expansion');
+    await command('echo $?', '\r\n2\r\n');
+    await command('make -f /spool/make-large-append.mk -V RESET', '\r\nreset\r\n');
     await command('export MACHINE=at286', prompt);
     await command('make -V MACHINE -V MACHINE_ARCH', '\r\nat286\r\ni286\r\n');
     await command('make -V MACHINE MACHINE=custom', '\r\ncustom\r\n');

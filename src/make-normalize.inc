@@ -143,6 +143,7 @@ overlay_make_load_manifest:
     mov si, [bp]
     mov cx, [bp+2]
     call make_recipe_variable
+    jc overlay_make_recipe.invalid
     mov dx, si
     mov bx, cx
     call write_bytes

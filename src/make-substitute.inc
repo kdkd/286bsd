@@ -7,9 +7,9 @@ make_sub_old equ make_sub_input+LINE_MAX
 make_sub_new equ make_sub_old+LINE_MAX
 make_sub_word equ make_sub_new+LINE_MAX
 make_sub_limit equ make_sub_word+LINE_MAX
-make_env_value equ make_sub_limit
-%if 5*LINE_MAX+1 > ROOT_BUFFER_BYTES
-    %error Make substitutions exceed the root read buffer
+make_value_buffer equ make_sub_limit
+%if 4*LINE_MAX+MAKE_REFERENCE_DEPTH*(LINE_MAX+1) > ROOT_BUFFER_BYTES
+    %error Make substitutions and values exceed the root read buffer
 %endif
 
 ; BP closes the reference, SI starts the modifier, and BX:DI is its value.

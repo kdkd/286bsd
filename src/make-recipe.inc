@@ -1,4 +1,6 @@
 ; Expand one bounded recipe line into the resident command buffer.
+%define MAKE_REFERENCE_DEPTH 8
+
 overlay_make_recipe:
     mov di, U(build_args)
     mov ah, [U(make_mode)]
@@ -23,7 +25,7 @@ overlay_make_recipe:
     jmp .prefix
 .expand:
     mov [U(make_recipe_flags)], ah
-    mov dx, 8
+    mov dx, MAKE_REFERENCE_DEPTH
     call make_recipe_text
     jc .invalid
 .empty:
@@ -39,7 +41,7 @@ overlay_make_recipe:
 ; plus one, leaving AX=1 available for a failed overlay load.
 overlay_make_next_dependency:
     mov di, U(build_args)
-    mov dx, 8
+    mov dx, MAKE_REFERENCE_DEPTH
     call make_recipe_text
     jc .invalid
     mov byte [di], 0
@@ -277,7 +279,8 @@ make_reference_value:
     jmp .name
 .plain:
     mov cx, ax
-    call make_recipe_variable
+    call make_recipe_reference
+    jc .bad
     xor al, al
     ret
 .modifier:
@@ -296,9 +299,10 @@ make_reference_value:
     push ax
     mov cx, bx
     sub cx, si
-    call make_recipe_variable
+    call make_recipe_reference
     pop bx
     pop ax
+    jc .lookup_error
     test si, si
     jz .undefined
     cmp dh, 'U'
@@ -313,6 +317,9 @@ make_reference_value:
 .ready:
     pop dx
     xor al, al
+    ret
+.lookup_error:
+    pop dx
     ret
 .path:
     cmp al, 'M'
@@ -345,10 +352,9 @@ make_reference_value:
     push ax
     mov cx, bx
     sub cx, si
-    call make_recipe_variable
+    call make_recipe_reference
     pop bx
     pop ax
-    clc
     ret
 .bad:
     stc
@@ -720,9 +726,16 @@ make_prerequisite_seen:
     popa
     ret
 
+; Keep any copied or appended value intact while nested references expand.
+make_recipe_reference:
+    mov ax, MAKE_REFERENCE_DEPTH
+    sub al, dl
+    jmp make_recipe_variable.at_depth
+
 ; Start with exported variables and defaults, then read assignments in order.
-; The manifest and value spans stay intact until the recipe completes.
 make_recipe_variable:
+    xor ax, ax
+.at_depth:
     push di
     push dx
     mov [U(make_variable_name)], si
@@ -734,6 +747,9 @@ make_recipe_variable:
     cmp cx, 7
     je .check_special
 .ordinary:
+    imul ax, ax, LINE_MAX+1
+    add ax, U(make_value_buffer)
+    mov [U(make_value_dest)], ax
     mov si, [U(make_variable_name)]
     call make_default_value
     call make_environment_value
@@ -746,6 +762,8 @@ make_recipe_variable:
 .result:
     mov si, [U(make_value)]
     mov cx, [U(make_value_size)]
+    cmp cx, -1
+    cmc
 .return:
     pop dx
     pop di
@@ -768,6 +786,8 @@ make_recipe_variable:
     sub bx, dx
     call .spaces
     jz .restore
+    cmp word [di], '+='
+    je .append
     cmp word [di], '?='
     jne .assign
     cmp word [U(make_value)], 0
@@ -780,12 +800,45 @@ make_recipe_variable:
     inc di
     dec bx
     call .spaces
+.store:
     mov [U(make_value)], di
     mov [U(make_value_size)], bx
 .restore:
     pop cx
     pop si
     jmp .line
+.append:
+    add di, 2
+    sub bx, 2
+    call .spaces
+    mov ax, [U(make_value_size)]
+    test ax, ax
+    jz .store
+    test bx, bx
+    jz .restore
+    add ax, bx
+    jc .full
+    cmp ax, LINE_MAX-1
+    ja .full
+    ; Insert one space between nonempty pieces.
+    mov si, [U(make_value)]
+    mov cx, [U(make_value_size)]
+    push di
+    mov di, [U(make_value_dest)]
+    rep movsb
+    mov al, ' '
+    stosb
+    pop si
+    mov cx, bx
+    rep movsb
+    mov ax, [U(make_value_dest)]
+    sub di, ax
+    mov [U(make_value)], ax
+    mov [U(make_value_size)], di
+    jmp .restore
+.full:
+    or word [U(make_value_size)], byte -1
+    jmp .restore
 .spaces:
     test bx, bx
     jz .nonspace
@@ -828,6 +881,7 @@ make_recipe_variable:
     mov ah, '<'
 .special:
     call make_recipe_automatic_value
+    clc
     jmp .return
 
 ; Defaults contain a counted name followed by a pointer to its value.
@@ -881,7 +935,7 @@ make_environment_value:
     cmp byte [es:di], 0
     jne .skip
     lea si, [di+1]
-    mov di, U(make_env_value)
+    mov di, [U(make_value_dest)]
 .value:
     es lodsb
     mov [di], al
@@ -889,7 +943,7 @@ make_environment_value:
     test al, al
     jnz .value
     pop es
-    mov di, U(make_env_value)
+    mov di, [U(make_value_dest)]
     jmp make_string_value
 .done:
     pop es
@@ -934,4 +988,5 @@ make_variable_name dw 0
 make_variable_size dw 0
 make_value dw 0
 make_value_size dw 0
+make_value_dest dw 0
 make_cli_size dw 0

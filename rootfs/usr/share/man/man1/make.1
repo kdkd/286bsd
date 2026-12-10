@@ -44,6 +44,8 @@ DESCRIPTION
     make imports exported shell variables. A Makefile assignment
     NAME = VALUE takes precedence. NAME ?= VALUE applies only when
     the variable has no value assigned. An empty value is still set.
+    NAME += VALUE appends to the stored value, inserting a space between
+    nonempty pieces. Variable references expand when the value is used.
     Assignments on the command line override both. Put them before
     the target and quote values containing spaces.
     $@ and ${.TARGET} name the target. $< is its first prerequisite.
