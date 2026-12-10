@@ -71,6 +71,7 @@ _start:
     leave
     ret
 
+section .text.exit progbits alloc exec nowrite align=1
 global exit, _exit
 exit:
 _exit:
@@ -81,8 +82,7 @@ _exit:
     int ${constant('SYSCALL')}
     jmp $
 
-section .text.fd progbits alloc exec nowrite align=1
-
+section .text.open progbits alloc exec nowrite align=1
 global open
 open:
     push bp
@@ -94,6 +94,7 @@ open:
     pop bp
     ret
 
+section .text.close progbits alloc exec nowrite align=1
 global close
 close:
     push bp
@@ -106,6 +107,7 @@ close:
     pop bp
     ret
 
+section .text.lseek progbits alloc exec nowrite align=1
 global lseek
 lseek:
     push bp
@@ -129,6 +131,7 @@ lseek:
     pop bp
     ret
 
+section .text.fd_io progbits alloc exec nowrite align=1
 global read, write
 read:
     mov ax, ${constant('SYS_FD_READ')}
@@ -167,8 +170,34 @@ fd_io:
     pop bp
     ret
 
-section .text.libc progbits alloc exec nowrite align=1
-global puts, putchar, strlen, strcmp
+%macro trap 3-5
+section .text.%1 progbits alloc exec nowrite align=1
+global %1
+%1:
+    push bp
+    mov bp, sp
+    push bx
+    mov %3, [bp+4]
+%if %0 >= 4
+    mov %4, [bp+6]
+%endif
+%if %0 >= 5
+    mov %5, [bp+8]
+%endif
+    mov ax, %2
+    int ${constant('SYSCALL')}
+    pop bx
+    pop bp
+    ret
+%endmacro
+
+trap lseek32, ${constant('SYS_LSEEK32')}, bx, dx, cx
+trap dup, ${constant('SYS_DUP')}, bx
+trap dup2, ${constant('SYS_DUP2')}, bx, dx
+trap getenv, ${constant('SYS_GETENV')}, dx
+
+section .text.putchar progbits alloc exec nowrite align=1
+global putchar
 putchar:
     push bp
     mov bp, sp
@@ -180,6 +209,8 @@ putchar:
     pop bp
     ret
 
+section .text.string progbits alloc exec nowrite align=1
+global puts, strlen
 puts:
     mov ax, ${workerRoutine('puts')}
     jmp string_call
@@ -198,6 +229,8 @@ string_call:
     pop bp
     ret
 
+section .text.strcmp progbits alloc exec nowrite align=1
+global strcmp
 strcmp:
     push bp
     mov bp, sp
@@ -214,7 +247,8 @@ strcmp:
     pop bp
     ret
 
-%macro shared 3
+; Native stack calls take arguments in source order and pop them on return.
+%macro stack_call 3-4 near
 section .text.%1 progbits alloc exec nowrite align=1
 global %1
 %1:
@@ -229,7 +263,12 @@ global %1
         push word [bp+arg]
         %assign arg arg+2
     %endrep
+%ifidni %4, far
     call ${constant('WORKER_LIBRARY_SELECTOR')}:%2
+%else
+    mov ax, %2
+    call ax
+%endif
     pop es
     pop di
     pop si
@@ -237,6 +276,21 @@ global %1
     pop bp
     ret
 %endmacro
+
+%macro shared 3
+    stack_call %1, %2, %3, far
+%endmacro
+
+stack_call sync, ${workerRoutine('sync')}, 0
+stack_call chdir, ${workerRoutine('chdir')}, 1
+stack_call getcwd, ${workerRoutine('getcwd')}, 2
+stack_call stat, ${workerRoutine('stat')}, 2
+stack_call fstat, ${workerRoutine('fstat')}, 2
+stack_call mkdir, ${workerRoutine('mkdir')}, 2
+stack_call unlink, ${workerRoutine('unlink')}, 1
+stack_call rmdir, ${workerRoutine('rmdir')}, 1
+stack_call ftruncate, ${workerRoutine('ftruncate')}, 2
+stack_call gettimeofday, ${workerRoutine('gettimeofday')}, 2
 
 shared malloc, ${sharedRoutine('MALLOC')}, 1
 shared free, ${sharedRoutine('FREE')}, 1

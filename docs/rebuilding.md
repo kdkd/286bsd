@@ -722,10 +722,15 @@ The split CF shell can launch small freestanding programs built with GCC
 IA-16. The host tool generates a linker script and a startup object
 source for the current shell layout. The startup code passes `argc`
 and a null-terminated `argv` to C `main`. It provides `exit`, `_exit`,
-`open`, `close`, `read`, `write`, `lseek`, `puts`, `putchar`,
+`open`, `close`, `read`, `write`, `dup`, `dup2`, `puts`, `putchar`,
 `strlen`, `strcmp`, `memcpy`, `memmove`, `memset`, `getopt`,
-`malloc`, `calloc`, `realloc`, and `free`. Use
-`long lseek(int fd, long offset, int whence)` for 32-bit offsets.
+`malloc`, `calloc`, `realloc`, `free`, and `getenv`. The file and
+directory calls include `stat`, `fstat`, `ftruncate`, `getcwd`,
+`chdir`, `mkdir`, `rmdir`, `unlink`, and `sync`. `gettimeofday`
+reads the RTC with one-second resolution.
+The `<unistd.h>` declaration for GCC IA-16 uses a 32-bit `long`
+offset and result for `lseek`. `lseek32` also accepts an in/out pair
+of low and high words, as it does with native `cc`.
 The stream functions share the native stdio implementation and support
 the standard `stdin`, `stdout`, and `stderr` handles. `fopen`, `fgets`,
 `fread`, `fwrite`, `ungetc`, `fclose`, and the other declarations in
@@ -780,6 +785,9 @@ accept `%d`, `%i`, `%u`, `%o`, `%x`, `%X`, `%c`, `%s`, and `%%`,
 with width and precision and up to eight conversion arguments.
 The original `basename.c` and `dirname.c` also build with the 286BSD
 headers. Add `-include sys/cdefs.h` for their BSD prototype macros.
+The original `sync.c` and `file2c.c` build with the same headers and
+run directly from `/dos` on the DOSBox-X 286 CPU model. `file2c` reads
+binary data with `getchar` when stdin is redirected from a FAT file.
 
 ## Program network clients and servers
 

@@ -10,8 +10,14 @@
 ssize_t read(int, void *, size_t);
 ssize_t write(int, const void *, size_t);
 int close(int);
+#ifdef __ia16__
+long lseek(int, long, int);
+#else
 off_t lseek(int, off_t, int);
+#endif
 int lseek32(int, int [2], int);
+int dup(int);
+int dup2(int, int);
 int ftruncate(int, off_t);
 int chdir(const char *);
 char *getcwd(char *, size_t);
