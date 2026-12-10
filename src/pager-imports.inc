@@ -23,6 +23,8 @@ shell_import "pager_file_target_path", file_target_path
 shell_import "pager_files", files
 shell_import "pager_flag_background", flag_background
 shell_import "pager_foreground", foreground
+shell_import "pager_group_capture_active", group_capture_active
+shell_import "pager_group_merge_stderr", group_merge_stderr
 shell_import "pager_history_entry", history_entry
 shell_import "pager_history_total", history_total
 shell_import "pager_history_used", history_used

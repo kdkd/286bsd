@@ -179,6 +179,7 @@ overlay_command script_parse_here, 5, overlay_script_here
 overlay_command parse_overlay_operators, 2, overlay_parse_operators
 overlay_command pipeline_syntax_message, 2, overlay_pipeline_syntax_message
 overlay_command group_capture_error, 2, overlay_group_capture_error
+overlay_command disk_input_error, 2, overlay_disk_input_error
 overlay_command expand_redirect_paths, 5, overlay_expand_redirect_paths
 overlay_command make_check_current, 2, overlay_make_current
 overlay_command make_declared_phony, 2, overlay_make_declared_phony

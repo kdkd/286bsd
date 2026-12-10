@@ -28,6 +28,11 @@ overlay_group_capture_error:
 
 group_capture_usage db "sh: use simple commands in the first pipeline group",13,10
 group_capture_usage_end:
+overlay_disk_input_error:
+    say disk_input_message
+    mov ax, 1
+    ret
+disk_input_message db "sh: input needs a stream reader",13,10,0
 %include "cat-format.inc"
 %include "line-tools.inc"
 %include "manual.inc"

@@ -75,10 +75,18 @@ overlay_group_end:
 .outer:
     call group_skip_redirect
     jnc .matched
+    cmp dh, GROUP_MERGE_STDERR
+    je .merge_pipe
     cmp byte [si], '|'
     jne .matched
     cmp byte [si+1], '|'
     je .matched
+    jmp .bad
+.merge_pipe:
+    cmp byte [si], '|'
+    jne .bad
+    cmp byte [si+1], '|'
+    jne .matched
 .bad:
     xor di, di
 .matched:
@@ -92,7 +100,8 @@ overlay_prepare_group:
     test ax, ax
     jz .bad_saved
     mov di, ax
-    mov cl, [si]
+    mov bx, si
+    mov cl, [bx]
     pop si
     cmp cl, '|'
     je .piped
@@ -117,8 +126,16 @@ overlay_prepare_group:
     ; The capture path uses the saved body when it reaches that stage.
     inc si
     mov [U(group_source)], si
+    mov [U(group_merge_stderr)], dh
     mov byte [di], '.'
     mov si, di
+.skip_suffix:
+    inc di
+    cmp di, bx
+    jae .pipe_ready
+    mov byte [di], ' '
+    jmp .skip_suffix
+.pipe_ready:
     mov ax, 3
     clc
     ret
@@ -189,6 +206,14 @@ group_skip_redirect:
 .number:
     call skip_spaces
     mov dl, [si]
+    cmp dl, '1'
+    jne .open_fd
+    cmp dh, GROUP_STDERR_FD
+    jne .bad
+    mov dh, GROUP_MERGE_STDERR
+    inc si
+    jmp .matched
+.open_fd:
     sub dl, '2'
     cmp dl, 7
     ja .bad

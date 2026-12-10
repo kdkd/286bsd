@@ -52,6 +52,7 @@ shell_import "language_file_source", file_source
 shell_import "language_getopts_offset", getopts_offset
 shell_import "language_group_capture_active", group_capture_active
 shell_import "language_group_source", group_source
+shell_import "language_group_merge_stderr", group_merge_stderr
 shell_import "language_identity", identity
 shell_import "language_init_home", init_home
 shell_import "language_input_disk_path", input_disk_path

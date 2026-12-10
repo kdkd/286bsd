@@ -277,12 +277,16 @@ test_terminal_descriptor:
     mov al, [U(stderr_descriptor)]
     test al, al
     jnz .explicit
+    cmp byte [U(group_merge_stderr)], 0
+    jne test_no
     mov ax, [U(pipe_index)]
     cmp ax, [U(pipe_count)]
     jb test_yes                 ; Only the final redirect can capture stderr.
     test byte [U(redirect_append)], REDIRECT_STDERR
     jz test_yes
 .output:
+    cmp byte [U(group_capture_active)], 0
+    jne test_no
     cmp word [U(redirect_path)], 0
     jne test_no
     cmp byte [U(substitution_active)], 0

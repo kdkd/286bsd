@@ -71,9 +71,12 @@ user_profile_restart:
 user_restart:
 %ifdef CF_COMMAND_OVERLAYS
     call shell_var_init
-    mov word [U(stderr_to_null)], 0
-    mov byte [U(stdout_descriptor)], 0
-    mov byte [U(previous_cwd)], 0
+    xor ax, ax
+    mov [U(stderr_to_null)], ax
+    mov [U(stdout_descriptor)], al
+    mov [U(group_source)], ax
+    mov [U(group_merge_stderr)], ax
+    mov [U(previous_cwd)], al
 %endif
     call init_home
     mov si, U(motd_path)

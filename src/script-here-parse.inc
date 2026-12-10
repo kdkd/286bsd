@@ -69,7 +69,7 @@ overlay_script_here:
     mov ax, 2
     ret
 
-; Remove escaped line endings and preserve newlines inside open quotes.
+; Continue after pipes and escapes, preserving newlines inside quotes.
 ; Here-document bodies still use the physical line reader directly.
 script_join_lines:
     push si
@@ -82,6 +82,9 @@ script_join_lines:
     test dl, dl
     jz .done
     mov ah, 10
+    cmp dl, '|'
+    jne .check_end
+    mov ah, ' '
 .check_end:
     cmp word [U(script_end)], U(script_chunk)
     je .end_of_file
@@ -112,6 +115,8 @@ script_join_lines:
     jc .failed
     jmp .line
 .end_of_file:
+    cmp ah, ' '
+    je .done
     test ah, ah
     jnz .unfinished
 .done:
@@ -255,7 +260,7 @@ script_find_marker:
     cmp al, ';'
     je .comment_operator
     cmp al, '|'
-    je .comment_operator
+    je .pipe
     cmp al, '&'
     je .comment_operator
     cmp al, '>'
@@ -267,6 +272,24 @@ script_find_marker:
     test dh, dh
     jnz .found
     jmp .ordinary
+.pipe:
+    cmp byte [si+1], '|'
+    jne .single_pipe
+    inc si
+    jmp .comment_operator
+.single_pipe:
+    cmp bl, 92
+    jne .comment_operator
+    push si
+    inc si
+    call skip_spaces
+    cmp byte [si], 0
+    jne .not_final_pipe
+    pop ax
+    mov dl, '|'
+    jmp .missing
+.not_final_pipe:
+    pop si
 .comment_operator:
     inc si
 .comment_command:

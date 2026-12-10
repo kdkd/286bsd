@@ -24,10 +24,10 @@ after the closing delimiter.
 Use 1>&N or 2>&N after a standalone group to send stdout or stderr to
 an open descriptor. The shell restores its previous destinations when
 the group finishes.
-A brace or parenthesized group can also supply the first stage of a
-pipeline. Use simple commands in that first stage. A trailing >&2 or
-1>&2 sends a command's standard output to standard error and outside
-the pipe. If the group discards standard error, both streams are quiet.
+A brace or parenthesized group can supply the first stage of a
+pipeline. Use simple commands inside that group. The pipe collects
+standard output by default. Use 2>&1 after the group to collect both
+streams. In scripts, the stage after | can start on a new line.
 In for lists, IFS controls how unquoted variable values split into words.
 Quoted values and literal words keep their spelling.
 Scripts can nest up to eight if, case, for, while, or until blocks.

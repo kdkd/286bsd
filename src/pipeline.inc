@@ -54,7 +54,9 @@ run_line_segment:
     cmp al, 3
     jne .redirect_failed
     call run_line_pipeline
-    mov word [U(group_source)], 0
+    xor dx, dx
+    mov [U(group_source)], dx
+    mov [U(group_merge_stderr)], dl
     ret
 .redirect_failed:
     mov ax, 1
@@ -568,18 +570,12 @@ shell_signed_integer:
     stc
     ret
 
-disk_input_error:
-    say disk_input_message
-    mov ax, 1
-    ret
-
 disk_input_commands dw U(cmd_cat), U(cmd_cksum), U(cmd_cmp), U(cmd_cut), U(cmd_grep)
                     dw U(cmd_head), U(cmd_md5), U(cmd_more), U(cmd_less)
                     dw U(cmd_ar), U(cmd_command), U(cmd_od)
                     dw U(cmd_read), U(cmd_rev), U(cmd_run), U(cmd_sed), U(cmd_sort), U(cmd_strings)
                     dw U(cmd_tail), U(cmd_tee), U(cmd_tr), U(cmd_uniq), U(cmd_wc)
                     dw U(cmd_test), U(cmd_bracket), 0
-disk_input_message db "sh: input needs a stream reader",13,10,0
 input_disk_path dw 0
 pipe_disk_name db "/.pipe",0
 %endif
@@ -593,8 +589,14 @@ capture_pipeline:
     xor al, al
     xchg al, [U(stdout_descriptor)]
     push ax
+    push word [U(stderr_to_null)]
     mov bx, CAPTURE_SPILL_FLAG
     or bx, dx
+    cmp byte [U(group_merge_stderr)], 0
+    je .begin
+    or bx, CAPTURE_STDERR_FLAG
+    mov word [U(stderr_to_null)], 0
+.begin:
     sys SYS_CAPTURE
     xor ax, ax
     xchg ax, [U(group_source)]
@@ -609,9 +611,12 @@ capture_pipeline:
 .plain:
     call execute_line
 .captured:
+    mov byte [U(group_merge_stderr)], 0
     mov dx, ax
     mov bx, CAPTURE_PIPE_NEXT
     sys SYS_CAPTURE
+    pop bx
+    mov [U(stderr_to_null)], bx
     pop bx
     mov [U(stdout_descriptor)], bl
     ret
@@ -978,5 +983,6 @@ redirect_expand db 0
 redirect_error_fd db 0
 PIPE_STATE_BYTES equ $-pipe_length
 group_source dw 0
+group_merge_stderr db 0
 group_capture_active db 0
 %endif

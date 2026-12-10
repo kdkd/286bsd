@@ -2058,6 +2058,9 @@ async function checkGroupedOutput(command) {
   await command('echo $?', '\r\n37\r\n');
   await command('./a.out > /spool/group-stdout 2>&5', prompt);
   await command('cat /spool/group-stdout', '\r\nstdout\r\n');
+  await command('(./a.out) 2>&1 | cat', '\r\nstdout\r\nstderr\r\n');
+  await command('(./a.out; echo builtin >&2) 2>&1 | wc -l', '\r\n3\r\n');
+  await command('(test ! -t 1 && test ! -t 2 && echo combined) 2>&1 | cat', '\r\ncombined\r\n');
   await command('sh -x -c echo trace-scoped 2>&5', '\r\ntrace-scoped\r\n');
   await command('RESULT=$(echo captured-stderr >&5)', prompt);
   await command('echo "$? [$RESULT]"', '\r\n0 []\r\n');
@@ -2076,6 +2079,32 @@ async function checkGroupedOutput(command) {
   await command(`rm /root/group.c /spool/group-stdout ${log}`, prompt);
   await command('unset LIBS RESULT', prompt);
   console.log('Passed: numbered descriptors route nested shell groups, native diagnostics and compiler errors and restore the caller streams.');
+}
+
+async function checkContinuedPipes(command) {
+  const file = '/spool/continued-pipe.sh';
+  const lines = [
+    'echo input |',
+    'wc -l',
+    '(echo output; echo diagnostic >&2) 2>&1 | # first stage',
+    '# Skip a comment between stages.',
+    '',
+    'wc -l',
+    'echo "quoted |"',
+    'echo escaped\\|',
+    'write /spool/continued-literal raw|',
+    'echo after-literal',
+    'cat /spool/continued-literal',
+  ];
+  for (const [index, line] of lines.entries()) {
+    await command(`echo '${line}' ${index ? '>>' : '>'} ${file}`, prompt);
+  }
+  await command(`sh ${file}`, '\r\n1\r\n2\r\nquoted |\r\nescaped|\r\nafter-literal\r\nraw|\r\n');
+  await command(`echo 'echo unfinished |' > ${file}`, prompt);
+  await command(`sh ${file}`, 'up to eight pipeline commands');
+  await command('echo $?', '\r\n2\r\n');
+  await command(`rm ${file} /spool/continued-literal`, prompt);
+  console.log('Passed: scripts continue pipelines across comments and newlines, preserve literal pipes, and detect a missing last stage.');
 }
 
 async function checkStdioInput(command) {
@@ -9173,6 +9202,7 @@ try {
       await checkStderrRedirect(command);
       await checkNumberedOutput(command);
       await checkGroupedOutput(command);
+      await checkContinuedPipes(command);
       await checkStdioInput(command);
       await checkNativeShifts(command);
       await checkRegexGrep(command);
