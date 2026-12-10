@@ -60,24 +60,3 @@ cpu_clock_probe:
 .done:
     popf
     ret
-
-cpu_clock_log:
-    mov si, cpu_clock_unknown
-    mov al, [boot_cpu_mhz]
-    test al, al
-    jz .log
-    aam
-    add ax, 0x3030
-    xchg al, ah
-    cmp al, '0'
-    jne .digits
-    mov al, ' '
-.digits:
-    mov [cpu_clock_digits], ax
-    mov si, cpu_clock_msg
-.log:
-    jmp boot_log
-
-cpu_clock_unknown db "cpu0: PIT clock estimate unavailable",13,10,0
-cpu_clock_msg db "cpu0: "
-cpu_clock_digits db "00 MHz (PIT estimate)",13,10,0

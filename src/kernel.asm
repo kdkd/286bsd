@@ -255,6 +255,9 @@ entry:
 %include CLOCK_INCLUDE
 %undef CLOCK_INCLUDE
     times CLOCK_MODULE_BYTES-($-clock_module) db 0x90
+%ifdef CF_NATIVE_SOCKETS
+    align 2, db 0x90
+%endif
 
 start:
     push cs
@@ -745,7 +748,6 @@ stage_close:
     pop ax
     ret
 
-dos_entry_end:
 ; Convert a real-mode segment in AX to a linear address in DX:AX.
 segment_base:
     mov dx, ax
@@ -769,6 +771,11 @@ patch_base:
     mov [di+4], dl
     ret
 
+%ifdef CF_COMMAND_OVERLAYS
+%include "cpu-clock.inc"
+%endif
+dos_entry_end:
+
 protected:
     mov ax, KD
     mov ds, ax
@@ -783,7 +790,7 @@ protected:
     ; The pristine loader prefix survives in TEMPLATE_SEG for kernel exports.
     xor ax, ax
     mov di, rx_packet
-    mov cx, rx_packet_bytes/2
+    mov cx, net_packet_bytes/2
     rep stosw
 %endif
     mov ax, STORE_SEG
@@ -1715,9 +1722,6 @@ TEMPLATE_BYTES equ template_end-entry
 %endif
 
 %include "memory.inc"
-%ifdef CF_COMMAND_OVERLAYS
-%include "cpu-clock.inc"
-%endif
 %include "console.inc"
 %ifdef CF_COMMAND_OVERLAYS
 %include "vga-graphics.inc"
