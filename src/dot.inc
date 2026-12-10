@@ -188,7 +188,7 @@ dot_restore_ok:
 DOT_CONTROL_BYTES equ script_control_end-script_depth
 DOT_LOOP_BYTES equ script_loop_end+2-script_case_value
 DOT_READER_BYTES equ script_arg_bytes-script_stream
-DOT_CURSOR_BYTES equ script_end+2-script_next
+DOT_CURSOR_BYTES equ script_inline_next+2-script_next
 DOT_FLAGS_BYTES equ script_parse+1-script_active
 DOT_FIELD_BYTES equ DOT_CONTROL_BYTES+DOT_LOOP_BYTES+DOT_READER_BYTES+DOT_CURSOR_BYTES+DOT_FLAGS_BYTES+1
 dot_fields:

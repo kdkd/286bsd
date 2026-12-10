@@ -83,8 +83,15 @@ cmd_shell:
     mov word [U(script_offset)], 0
 %endif
     xor ax, ax
+%ifdef CF_COMMAND_OVERLAYS
+    mov di, U(script_next)
+    stosw
+    stosw
+    stosw
+%else
     mov [U(script_next)], ax
     mov [U(script_end)], ax
+%endif
 %ifndef CF_COMMAND_OVERLAYS
     mov byte [U(script_active)], 1
 %endif
@@ -98,11 +105,28 @@ cmd_shell:
     cmp al, 3
     je .spool_interrupt
 .spool_line:
+    mov si, [U(script_inline_next)]
+    test si, si
+    jz .spool_physical
+    push si
+.inline_end:
+    lodsb
+    test al, al
+    jnz .inline_end
+    cmp [si], al
+    jne .inline_continue
+    xor si, si
+.inline_continue:
+    mov [U(script_inline_next)], si
+    pop si
+    jmp .spool_selected
+.spool_physical:
 %endif
     call disk_script_line
     jc .spool_error
     test ax, ax
     jz .done
+.spool_selected:
     call skip_spaces
     cmp byte [si], 0
     je .spool_skip
@@ -788,6 +812,9 @@ script_offset dw 0
 %endif
 script_next dw 0
 script_end dw 0
+%ifdef CF_COMMAND_OVERLAYS
+script_inline_next dw 0
+%endif
 %ifndef CF_COMMAND_OVERLAYS
 spool_script_error db "sh: bad script line or disk read",13,10,0
 %endif

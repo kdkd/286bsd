@@ -174,17 +174,27 @@ control_split_tail:
 .separator:
     lea cx, [si-1]
     call skip_spaces
+    mov di, si
     push bx
     mov bx, bp
     call asm_prefix
     pop bx
     jc .bad
+    cmp byte [si], ' '
+    ja .bad
     call skip_spaces
     cmp byte [si], 0
+    je .inline_token
+    cmp bp, U(control_word_then)
     jne .bad
+    call control_queue_if_tail
+    jc .bad
+    jmp .cut
+.inline_token:
+    inc dx
+.cut:
     mov di, cx
     mov byte [di], 0
-    inc dx
     jmp .done
 .end:
     test dl, dl
@@ -199,6 +209,118 @@ control_split_tail:
 .bad:
     pop si
     pop bp
+.invalid:
+    stc
+    ret
+
+; Leave the condition in place. The disk script reader takes the rest
+; from the same buffer, one control keyword or command list at a time.
+control_queue_if_tail:
+    cmp word [U(script_stream_read)], 0
+    je .invalid
+    cmp di, U(script_body)
+    jb .invalid
+    cmp di, U(script_body)+LINE_MAX
+    jae .invalid
+    pusha
+    push di
+    mov di, si
+    call shell_string_bytes
+    cmp di, U(script_chunk)
+    pop di
+    jae .invalid_saved
+    mov bp, [U(script_inline_next)]
+    mov [U(script_inline_next)], di
+    xor dx, dx
+    xor cx, cx
+.byte:
+    lodsb
+    test al, al
+    jz .finish
+    cmp al, dl
+    je .close_quote
+    cmp dl, 39
+    je .byte
+    cmp al, 92
+    je .escape
+    test dl, dl
+    jnz .byte
+    cmp al, 39
+    je .open_quote
+    cmp al, '"'
+    je .open_quote
+    cmp al, '$'
+    je .parameter
+    jcxz .operator
+    cmp al, '}'
+    jne .byte
+    dec cx
+    jmp .byte
+.operator:
+    cmp al, ';'
+    jne .byte
+    lea di, [si-1]
+    push si
+    call skip_spaces
+    cmp word [si], 'fi'
+    je .fi
+    cmp word [si], 'el'
+    jne .resume
+    cmp word [si+2], 'se'
+    je .arm
+    cmp word [si+2], 'if'
+    jne .resume
+.arm:
+    cmp byte [si+4], ' '
+    ja .resume
+    mov byte [di], 0
+    jmp .resume
+.fi:
+    add si, 2
+    cmp byte [si], ';'
+    je .fi_separator
+    cmp byte [si], ' '
+    ja .resume
+    call skip_spaces
+    cmp byte [si], ';'
+    jne .cut_fi
+.fi_separator:
+    mov byte [si], 0
+    inc si
+    add sp, 2
+    mov byte [di], 0
+    jmp .byte
+.cut_fi:
+    mov byte [di], 0
+.resume:
+    pop si
+    jmp .byte
+.parameter:
+    cmp byte [si], '{'
+    jne .byte
+    inc cx
+    inc si
+    jmp .byte
+.open_quote:
+    mov dl, al
+    jmp .byte
+.close_quote:
+    xor dl, dl
+    jmp .byte
+.escape:
+    lodsb
+    test al, al
+    jnz .byte
+.finish:
+    test bp, bp
+    jnz .done
+    mov byte [si], 0           ; A second NUL ends the queued commands.
+.done:
+    popa
+    clc
+    ret
+.invalid_saved:
+    popa
 .invalid:
     stc
     ret

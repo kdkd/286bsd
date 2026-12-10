@@ -101,6 +101,7 @@ shell_import "language_script_conditional_error", script_conditional_error
 shell_import "language_script_cr", script_cr
 shell_import "language_script_depth", script_depth
 shell_import "language_script_end", script_end
+shell_import "language_script_inline_next", script_inline_next
 shell_import "language_script_here_length", script_here_length
 shell_import "language_script_here_word", script_here_word
 shell_import "language_script_load_chunk", script_load_chunk

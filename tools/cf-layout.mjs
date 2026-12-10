@@ -62,7 +62,7 @@ export function networkStore(image, info) {
 }
 const languageLba = define('CF_SHELL_LANGUAGE_LBA');
 const assemblerLba = define('CF_SHELL_AS_LBA');
-const separateLanguageLimits = new Map([[1488, 1510], [1484, 1508], [languageLba, assemblerLba]]);
+const separateLanguageLimits = new Map([[1488, 1510], [1484, 1508], [1483, 1508], [languageLba, assemblerLba]]);
 const preKernelAtLanguageLbas = [113, 114];
 const languageWithFixedLibrary = [...separateLanguageLimits.keys(), ...preKernelAtLanguageLbas];
 const relocatedLanguageLbas = [...languageWithFixedLibrary, 626, 627];

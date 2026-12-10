@@ -20,31 +20,9 @@ script_command:
     jnz .control
 .keyword:
     mov ax, [si]
-    cmp ax, 'if'
-    je .control
-    cmp ax, 'el'
-    je .control
-    cmp ax, 'th'
-    je .control
-    cmp ax, 'fi'
-    je .control
-    cmp ax, 'ca'
-    je .control
-    cmp ax, 'es'
-    je .control
-    cmp ax, ';;'
-    je .control
-    cmp ax, 'fo'
-    je .control
-    cmp ax, 'do'
-    je .control
-    cmp ax, 'br'
-    je .control
-    cmp ax, 'co'
-    je .control
-    cmp ax, 'wh'
-    je .control
-    cmp ax, 'un'
+    mov di, U(script_control_prefixes)
+    mov cx, (script_control_prefixes_end-script_control_prefixes)/2
+    repne scasw
     je .control
 .ordinary:
     mov bx, [U(script_depth)]
@@ -99,6 +77,8 @@ script_conditional_error:
     mov ax, 2
     ret
 
+script_control_prefixes dw 'if','el','th','fi','ca','es',';;','fo','do','br','co','wh','un'
+script_control_prefixes_end:
 script_depth dw 0
 script_arms times IF_LIMIT dw 0
 script_results times IF_LIMIT dw 0

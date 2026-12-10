@@ -576,8 +576,10 @@ Use `-a` and `-o` for compound conditions. For example,
 `[ -r config.h -a -s config.h ]` checks both properties.
 In scripts, `if` and `elif` accept a condition followed by `; then`, or
 `then` at the start of the next line. A line beginning with `then` or
-`else` can continue with a command. A completed block returns the status
-of its selected branch. The shell supports up to four nested blocks.
+`else` can continue with a command. Disk scripts also accept
+`if CONDITION; then COMMAND; else COMMAND; fi` on one line.
+A completed block returns the status of its selected branch.
+The shell supports up to four nested blocks.
 In disk scripts, an unquoted `#` at a word boundary introduces a comment.
 Here-document data and literal input to `write` and `append` retain hashes.
 `case` blocks can nest within the same four-block limit.
