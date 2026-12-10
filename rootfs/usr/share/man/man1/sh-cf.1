@@ -10,6 +10,8 @@ Use (COMMAND; COMMAND) to run a single-line group with private variables,
 arguments, shell options, and working directory. Exit returns from that
 group. File changes still take effect and the group returns its last
 command's status.
+A trailing >&2 or 1>&2 inside an assignment substitution sends output
+to standard error and leaves the captured value empty.
 A standalone group can discard its diagnostic output with 2>/dev/null
 after the closing delimiter.
 A brace or parenthesized group can also supply the first stage of a

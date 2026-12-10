@@ -80,8 +80,32 @@ overlay_scan_substitution:
     cmp al, '<'
     je .invalid
     cmp al, '>'
+    jne .scan
+    ; A final stdout-to-stderr redirect creates no nested capture.
+    cmp byte [si], '&'
+    jne .invalid
+    lea di, [si-2]
+    cmp di, bp
+    jb .invalid
+    cmp byte [di], ' '
+    jbe .destination
+    cmp byte [di], '1'
+    jne .invalid
+    cmp di, bp
     je .invalid
-    jmp .scan
+    cmp byte [di-1], ' '
+    ja .invalid
+.destination:
+    inc si
+    call skip_spaces
+    cmp byte [si], '2'
+    jne .invalid
+    inc si
+    call skip_spaces
+    cmp [si], bh
+    jne .invalid
+    inc si
+    jmp .closed
 .escaped:
     lodsb
     test al, al

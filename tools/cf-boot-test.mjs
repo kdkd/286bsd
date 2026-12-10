@@ -1686,6 +1686,15 @@ async function checkCommandLists(command) {
   await command('rm /tmp/capture-test', prompt);
   await command('FALSE_RESULT=$(echo discarded | false)', prompt);
   await command('echo "$? [${FALSE_RESULT}]"', '\r\n1 []\r\n');
+  await command('DEBUG="$(echo diagnostic 1>& 2)"', '\r\ndiagnostic\r\n');
+  await command('echo "$? [$DEBUG]"', '\r\n0 []\r\n');
+  await command('DEBUG=$(false >&2)', prompt);
+  await command('echo "$? [$DEBUG]"', '\r\n1 []\r\n');
+  await command('DEBUG=$(echo "quoted >&2")', prompt);
+  await command('echo "$DEBUG"', '\r\nquoted >&2\r\n');
+  await command('DEBUG=$(echo fail > /spool/subst-bad)', 'invalid command substitution');
+  await command('test ! -e /spool/subst-bad && echo untouched', '\r\nuntouched\r\n');
+  await command('unset DEBUG', prompt);
   await command('REVERSED=$(echo i286 | rev)', prompt);
   await command('echo "$REVERSED"', '\r\n682i\r\n');
   await command('true&&REVERSED=$(echo alpha | rev)&&echo "$REVERSED"', '\r\nahpla\r\n');
@@ -1719,6 +1728,8 @@ async function checkCommandLists(command) {
   await command('echo "$? [$RESULT]"', '\r\n1 []\r\n');
   await command('RESULT=`echo backtick | rev`', prompt);
   await command('echo "$RESULT"', '\r\nkcitkcab\r\n');
+  await command('RESULT=`echo backtick >&2`', '\r\nbacktick\r\n');
+  await command('echo "$? [$RESULT]"', '\r\n0 []\r\n');
   await command('ARCH=`touch /spool/bad-tick ; true`', 'invalid command substitution');
   await command('ARCH=`touch /spool/bad-tick', 'invalid command substitution');
   await command('test -e /spool/bad-tick', prompt);
