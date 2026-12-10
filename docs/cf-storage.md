@@ -21,7 +21,7 @@ The split shell loads its IP parser and network command data on demand.
 This leaves a 15.5 KiB command overlay window, including the native C compiler.
 The split shell loads `ls` and the pager from partition sector 1440 and
 file commands such as `cp`, `mv`, and `tee` from sector 1456.
-The language overlay starts at sector 1482. The make overlay has its
+The language overlay starts at sector 1478. The make overlay has its
 own extent at sector 3824, before the extra root banks. Both the
 workstation and server use this layout. Split images with the smaller
 spool use an 8 MiB partition to leave room for the development tree.

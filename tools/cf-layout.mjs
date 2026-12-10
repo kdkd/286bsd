@@ -63,7 +63,8 @@ export function networkStore(image, info) {
 }
 const languageLba = define('CF_SHELL_LANGUAGE_LBA');
 const assemblerLba = define('CF_SHELL_AS_LBA');
-const separateLanguageLimits = new Map([[1488, 1510], [1484, 1508], [1483, 1508], [languageLba, assemblerLba]]);
+const separateLanguageLimits = new Map([[1488, 1510], [1484, 1508], [1483, 1508], [1482, 1508],
+  [languageLba, assemblerLba]]);
 const preKernelAtLanguageLbas = [113, 114];
 const languageWithFixedLibrary = [...separateLanguageLimits.keys(), ...preKernelAtLanguageLbas];
 const relocatedLanguageLbas = [...languageWithFixedLibrary, 626, 627];
@@ -328,7 +329,7 @@ export function shellBinary(image) {
         if (lba + count > pagerLimits.get(lba)) throw new Error('Invalid pager overlay extent');
       } else if (label === 'shell_files_overlay') {
         lba = files;
-        const limit = lba === filesOverlayLba ? Math.min(build, languageLba) : filesLimits.get(lba);
+        const limit = lba === filesOverlayLba ? Math.min(build, extra) : filesLimits.get(lba);
         if (lba + count > limit) throw new Error('Invalid file command overlay extent');
       } else if (label === 'shell_as_storage_overlay') {
         if (count > storageOverlaySectors) throw new Error('Invalid assembler storage overlay extent');

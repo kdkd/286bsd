@@ -135,17 +135,17 @@ probe_video_rom:
     test dl, dl
     jnz .done
     push bx
-    mov di, boot_video_rom_msg
-    mov si, video_rom_prefix
-    mov cx, video_rom_prefix_end-video_rom_prefix
-    rep movsb
+    mov bx, 10
+    mov di, boot_video_rom_size_end
+.decimal:
     xor dx, dx
-    call ata_log_decimal
-    mov si, video_rom_suffix
-    mov cx, video_rom_suffix_end-video_rom_suffix
-    rep movsb
-    add di, 4
-    mov word [di], 0x0a0d
+    div bx
+    dec di
+    add dl, '0'
+    mov [di], dl
+    test ax, ax
+    jnz .decimal
+    mov di, boot_video_rom_crc_end
     mov cx, 4
     pop ax
     jmp boot_hex
@@ -153,9 +153,3 @@ probe_video_rom:
     pop ds
 .done:
     ret
-
-video_rom_prefix db "vgabios0: option ROM at 0xc0000, "
-video_rom_prefix_end:
-video_rom_suffix db " bytes, CRC16 0x"
-video_rom_suffix_end:
-boot_video_rom_msg times (video_rom_prefix_end-video_rom_prefix)+5+(video_rom_suffix_end-video_rom_suffix)+4+3 db 0

@@ -1038,7 +1038,7 @@ reclaim_startup:
 %ifdef CF_COMMAND_OVERLAYS
     mov si, vga_boot_msg
     call boot_log
-    cmp byte [boot_video_rom_msg], 0
+    cmp byte [boot_video_rom_size_end-1], ' '
     je .clock_log
     mov si, boot_video_rom_msg
     call boot_log
@@ -1826,6 +1826,11 @@ boot_vga_suffix db 13,10,0
 %ifdef CF_COMMAND_OVERLAYS
     ; Comma, space, seven decimal digits, and the VBE suffix.
     times 9+vbe_memory_suffix_end-vbe_memory_suffix-3 db 0
+boot_video_rom_msg db "vgabios0: option ROM at 0xc0000,      "
+boot_video_rom_size_end:
+    db " bytes, CRC16 0x0000"
+boot_video_rom_crc_end:
+    db 13,10,0
 %endif
 serial_msg db "sio0: COM1 at 0x"
 serial_msg_port db "3f8"
@@ -2131,6 +2136,37 @@ ata_errors resd 1
 %endif
 %endmacro
 
+; Login and pipe state is first used after reclaim_startup.
+%macro session_bss 0
+session_user resw TTY_COUNT
+session_login resw TTY_COUNT
+%ifdef CF_COMMAND_OVERLAYS
+session_stamp_date resw TTY_COUNT
+session_stamp_time resw TTY_COUNT
+%endif
+session_input resw TTY_COUNT
+login_head resw 1
+login_used resw 1
+login_current resw TTY_COUNT
+boot_count resw 1
+log_head resw 1
+log_used resw 1
+%ifdef CF_COMMAND_OVERLAYS
+log_sequence resw 1
+%endif
+shared_revision resw 1
+home_revision resw HOME_ACCOUNTS
+%ifdef CF_ROOT
+startup_seen resb 1
+%endif
+capture_on resw TTY_COUNT
+%ifdef CF_COMMAND_OVERLAYS
+capture_stderr resw TTY_COUNT
+capture_spill resw TTY_COUNT
+pipe_record resw TTY_COUNT
+%endif
+%endmacro
+
 bss_start:
 IMAGE_BYTES equ bss_start-entry
 %ifdef CF_COMMAND_OVERLAYS
@@ -2181,6 +2217,7 @@ fat_bss
 diskfs_bss
 process_ttys resw PROC_COUNT
 tty_feed_state resw PROC_COUNT
+session_bss
 net_boot_state_end:
 %if net_boot_state_end-rx_packet > reclaim_startup-start
     %error Reclaimed startup state overlaps live kernel code
@@ -2200,33 +2237,7 @@ active resw PROC_COUNT
 process_ttys resw PROC_COUNT
 %endif
 tty_feed_state resw PROC_COUNT
-%endif
-session_user resw TTY_COUNT
-session_login resw TTY_COUNT
-%ifdef CF_COMMAND_OVERLAYS
-session_stamp_date resw TTY_COUNT
-session_stamp_time resw TTY_COUNT
-%endif
-session_input resw TTY_COUNT
-login_head resw 1
-login_used resw 1
-login_current resw TTY_COUNT
-boot_count resw 1
-log_head resw 1
-log_used resw 1
-%ifdef CF_COMMAND_OVERLAYS
-log_sequence resw 1
-%endif
-shared_revision resw 1
-home_revision resw HOME_ACCOUNTS
-%ifdef CF_ROOT
-startup_seen resb 1
-%endif
-capture_on resw TTY_COUNT
-%ifdef CF_COMMAND_OVERLAYS
-capture_stderr resw TTY_COUNT
-capture_spill resw TTY_COUNT
-pipe_record resw TTY_COUNT
+session_bss
 %endif
 capture_size resw TTY_COUNT
 capture_lines resw TTY_COUNT
