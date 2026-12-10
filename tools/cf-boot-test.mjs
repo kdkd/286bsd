@@ -527,6 +527,11 @@ async function checkAwkHeap(serial) {
     await command('srcmount', 'Mounted read-only /usr/src overlay');
     await command('cc -o /spool/awk-test /usr/src/ports/extra/awk.c', 'cc: wrote /spool/awk-test');
     await command("echo a:b | /spool/awk-test -F: '{print NF, $2}'", '\r\n2 b\r\n');
+    await command(`echo root:wheel | /spool/awk-test -F: '/root/ {print "user:", $1, "group:", $2}'`,
+      '\r\nuser: root group: wheel\r\n');
+    await command(String.raw`echo a | /spool/awk-test '{print "\"", "\\", "", NF}'`, '\r\n" \\  1\r\n');
+    await command(`echo a | /spool/awk-test '{print "unterminated}'`, 'awk: expected { print ... }');
+    await command('echo $?', '\r\n2\r\n');
     await command("/spool/awk-test '{print NF}' /spool/awk-long", 'awk: invalid or long record');
     await command('echo $?', '\r\n1\r\n');
   });

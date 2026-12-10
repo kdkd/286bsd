@@ -15,7 +15,9 @@ DESCRIPTION
      $0 is the whole line. $1 through $4096 select fields. NF counts the
      fields and NR counts input lines across files. An absent field
      prints as an empty value. Print accepts up to eight operands
-     and separates them with spaces.
+     and separates them with spaces. Double-quoted operands print
+     literal text, as in '{print "user:", $1}'. Within a literal,
+     use \" for a quote and \\ for a backslash.
 
      Spaces and tabs separate fields by default. Use -F with one
      separator byte, such as -F:, to preserve empty fields between

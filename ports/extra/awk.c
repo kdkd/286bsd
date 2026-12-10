@@ -5,6 +5,7 @@
 
 #define RECORD_NUMBER -1
 #define FIELD_COUNT -2
+#define STRING -3
 #define RECORD_MAX 4095
 
 static int separator = 32;
@@ -63,20 +64,43 @@ static int fields(char *record, int selected)
     return 0;
 }
 
+static char *scan_string(char *text)
+{
+    char *output = text;
+
+    while (*text != '"') {
+        if (!*text) return 0;
+        if (*text == '\\') {
+            text++;
+            if (*text != '\\' && *text != '"') return 0;
+        }
+        *output++ = *text++;
+    }
+    *output = 0;
+    return text + 1;
+}
+
 static int parse(char *text, int *items)
 {
+    char *program = text;
     int count = 0, value, ch;
 
     if (*text++ != '{') return -1;
     text = skip(text);
-    if (strncmp(text, "print", 5) || !strchr(" \t}$", text[5])) return -1;
+    if (strncmp(text, "print", 5) || !strchr(" \t}$\"", text[5])) return -1;
     text = skip(&text[5]);
     if (*text == '}') {
         items[0] = 0;
         count = 1;
     } else for (;;) {
         if (count == 8) return -1;
-        if (*text == '$') {
+        if (*text == '"') {
+            text++;
+            /* String offsets use the negative range below NR and NF. */
+            value = STRING - (text - program);
+            text = scan_string(text);
+            if (!text) return -1;
+        } else if (*text == '$') {
             text++;
             ch = *text - '0';
             if (ch < 0 || ch > 9) return -1;
@@ -115,7 +139,7 @@ static int print_count(int value)
     return emit(&digits[pos], 4 - pos);
 }
 
-static int print_record(char *line, int *items, char *pattern, char *nr)
+static int print_record(char *line, int *items, char *program, char *pattern, char *nr)
 {
     int i = 9, value;
     char *digits;
@@ -126,7 +150,10 @@ static int print_record(char *line, int *items, char *pattern, char *nr)
     for (i = 0; i < arguments; i++) {
         if (i && emit(" ", 1)) return 1;
         value = items[i];
-        if (value == FIELD_COUNT) {
+        if (value <= STRING) {
+            digits = &program[STRING - value];
+            if (emit(digits, strlen(digits))) return 1;
+        } else if (value == FIELD_COUNT) {
             if (print_count(fields(line, value))) return 1;
         } else if (value == RECORD_NUMBER) {
             digits = nr;
@@ -137,7 +164,7 @@ static int print_record(char *line, int *items, char *pattern, char *nr)
     return emit("\r\n", 2) != 0;
 }
 
-static int process(int fd, int *items, char *pattern, char *nr)
+static int process(int fd, int *items, char *program, char *pattern, char *nr)
 {
     char small[512], block[128];
     char *line = small;
@@ -149,7 +176,7 @@ static int process(int fd, int *items, char *pattern, char *nr)
             if (ch == '\n') {
                 if (used && line[used - 1] == '\r') used--;
                 line[used] = 0;
-                if (print_record(line, items, pattern, nr)) return 1;
+                if (print_record(line, items, program, pattern, nr)) return 1;
                 used = 0;
             } else {
                 if (!ch || used == RECORD_MAX) return error("awk: invalid or long record", 1);
@@ -166,7 +193,7 @@ static int process(int fd, int *items, char *pattern, char *nr)
     if (size < 0) return 1;
     if (used) {
         line[used] = 0;
-        result = print_record(line, items, pattern, nr);
+        result = print_record(line, items, program, pattern, nr);
     }
     if (limit == RECORD_MAX) free(line);
     return result;
@@ -207,11 +234,11 @@ int main(int argc, char **argv)
     if (arguments < 0) return error("awk: expected { print ... }", 2);
     memset(nr, '0', 10);
     nr[10] = 0;
-    if (arg == argc) return process(0, items, pattern, nr);
+    if (arg == argc) return process(0, items, program, pattern, nr);
     while (arg < argc) {
         fd = strcmp(argv[arg], "-") ? open(argv[arg], O_RDONLY) : 0;
         if (fd < 0) return error("awk: cannot open input", 1);
-        result = process(fd, items, pattern, nr);
+        result = process(fd, items, program, pattern, nr);
         if (fd) close(fd);
         if (result) return result;
         arg++;
