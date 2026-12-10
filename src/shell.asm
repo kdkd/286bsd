@@ -348,6 +348,9 @@ shell_exports:
     shell_value cwd_path, U(cwd_path)
     shell_value cc_source, U(cc_source)
     shell_value EXEC_TAG, EXEC_TAG
+%ifdef CF_COMMAND_OVERLAYS
+    shell_value native_exec_text_bytes, EXEC_TEXT_BYTES
+%endif
     shell_value native_exec_abi, EXEC_ABI
 
     shell_value spin_entry, W(spin_image)

@@ -1057,6 +1057,19 @@ async function checkDosCf() {
   run('mcopy', ['-i', fatImage, loader, '::' + loaderName]);
   run('mcopy', ['-i', fatImage, startup, neighbor, longName, negateScript, asmSource, asmHeader, seekData, seekSource,
     ...stories, image, '::']);
+  if (!releaseDir) {
+    const { values } = shellBinary(readFileSync(shell));
+    const program = Buffer.alloc(608, 0x90);
+    program.writeUInt16LE(0x286c, 0);
+    program.writeUInt16LE(program.length - 8, 2);
+    program.writeUInt16LE(0, 4);
+    program.writeUInt16LE(values.get('EXEC_TAG'), 6);
+    // Return 42 after executing code past the one-sector file buffer.
+    Buffer.of(0xb8, 42, 0, 0xc3).copy(program, program.length - 4);
+    const executable = join(scratch, 'NATIVE');
+    writeFileSync(executable, program);
+    run('mcopy', ['-i', fatImage, executable, '::']);
+  }
   await checkAlternateImage(startup);
   const constrained = join(scratch, 'constrained.img');
   if (!net) copyFileSync(disk, constrained);
@@ -1079,6 +1092,13 @@ async function checkDosCf() {
     await commandLine('stty speed', '\r\n9600 baud (COM1, 8N1)\r\n');
     await commandLine('head -n 1 /dos/NEIGHBOR.TXT', '\r\nDOS file outside the BSD image\r\n');
     await commandLine('head -n 1 "/dos/' + fatLongName + '"', '\r\n' + fatLongText + '\r\n');
+    if (!releaseDir) {
+      await commandLine('command -v /dos/NATIVE', '\r\n/dos/NATIVE\r\n');
+      await commandLine('/dos/NATIVE', prompt);
+      await commandLine('echo $?', '\r\n42\r\n');
+      await commandLine('/dos/POS32.DAT', 'No such file');
+      console.log('Passed: the shell executes a multi-sector native program directly from the FAT16 volume.');
+    }
     const manual = '/usr/share/man/man3/getenv.3';
     await commandLine('head -n 1 ' + manual, '\r\nGETENV(3)');
     const manualListing = await commandLine('ls -l ' + manual, '\r\n-r--r--r--');

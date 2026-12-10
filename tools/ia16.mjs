@@ -20,7 +20,8 @@ function layoutValue(name) {
 
 const textAddress = layoutValue('worker_text');
 const dataAddress = layoutValue('worker_literals');
-const textLimit = layoutValue('literal_buffer') - layoutValue('executable');
+const textLimit = shell.get('native_exec_text_bytes') ??
+  layoutValue('literal_buffer') - layoutValue('executable');
 const dataLimit = layoutValue('executable_end') - layoutValue('literal_buffer');
 
 function writeLayout(directory) {
@@ -223,10 +224,11 @@ global %1
     push si
     push di
     push es
-    push word [bp+4]
-%if %3 = 2
-    push word [bp+6]
-%endif
+    %assign arg 4
+    %rep %3
+        push word [bp+arg]
+        %assign arg arg+2
+    %endrep
     call ${constant('WORKER_LIBRARY_SELECTOR')}:%2
     pop es
     pop di
@@ -240,6 +242,34 @@ shared malloc, ${sharedRoutine('MALLOC')}, 1
 shared free, ${sharedRoutine('FREE')}, 1
 shared calloc, ${sharedRoutine('CALLOC')}, 2
 shared realloc, ${sharedRoutine('REALLOC')}, 2
+
+shared fopen, ${sharedRoutine('FOPEN')}, 2
+shared fclose, ${sharedRoutine('FCLOSE')}, 1
+shared fgetc, ${sharedRoutine('FGETC')}, 1
+shared fputc, ${sharedRoutine('FPUTC')}, 2
+shared fputs, ${sharedRoutine('FPUTS')}, 2
+shared fgets, ${sharedRoutine('FGETS')}, 3
+shared fread, ${sharedRoutine('FREAD')}, 4
+shared fwrite, ${sharedRoutine('FWRITE')}, 4
+shared fseek, ${sharedRoutine('FSEEK')}, 3
+shared ftell, ${sharedRoutine('FTELL')}, 1
+shared rewind, ${sharedRoutine('REWIND')}, 1
+shared feof, ${sharedRoutine('FEOF')}, 1
+shared ferror, ${sharedRoutine('FERROR')}, 1
+shared clearerr, ${sharedRoutine('CLEARERR')}, 1
+shared ungetc, ${sharedRoutine('UNGETC')}, 2
+
+global getc, putc
+getc equ fgetc
+putc equ fputc
+
+section .text.getchar progbits alloc exec nowrite align=1
+global getchar
+getchar:
+    push word [stdin]
+    call fgetc
+    add sp, 2
+    ret
 
 section .text.format progbits alloc exec nowrite align=1
 %define FMT_LEFT ${constant('FMT_LEFT')}

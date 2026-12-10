@@ -2967,6 +2967,12 @@ async function checkLegacyExecutables(serial) {
 async function checkLargerNativeCode(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'larger.c');
+  const { values } = shellBinary(readFileSync(shell));
+  const textStart = values.get('worker_text');
+  const textLimit = values.get('native_exec_text_bytes');
+  const dataStart = values.get('worker_literals');
+  const boundarySource = join(scratch, 'boundary.s');
+  const boundary = join(scratch, 'boundary');
   const body = (count) => [
     'int bump(int n) { return n + 1; }',
     'int main(void) {', '    int n = 0;',
@@ -2978,18 +2984,44 @@ async function checkLargerNativeCode(serial) {
   writeFileSync(source, body(315));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'too-long.c', source]);
   try {
+    writeFileSync(boundarySource, [
+      'bits 16', 'cpu 286', `org ${textStart - 8}`,
+      `dw 0x286c, ${textLimit}, 512, ${values.get('EXEC_TAG')}`,
+      `cmp byte [${textStart + textLimit - 1}], 0x5a`, 'jne fail',
+      `cmp byte [${dataStart + 511}], 0xa5`, 'jne fail',
+      'mov ax, 42', 'ret', 'fail:', 'mov ax, 99', 'ret',
+      `times 8 + ${textLimit} - 1 - ($-$$) db 0x90`, 'db 0x5a',
+      'times 511 db 0', 'db 0xa5', '',
+    ].join('\n'));
+    execFileSync('nasm', ['-f', 'bin', '-o', boundary, boundarySource]);
+    const image = readFileSync(boundary);
+    assert.equal(image.length, 4096);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'boundary', boundary]);
+    image.writeUInt16LE(textLimit + 1, 2);
+    image.writeUInt16LE(511, 4);
+    writeFileSync(boundary, image);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'too-long', boundary]);
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
       await command('cc -o /spool/larger /spool/larger.c', 'cc: wrote /spool/larger');
       await command('cc -o /spool/larger /spool/too-long.c', 'cc: code too large');
       await command('/spool/larger', '\r\nlarge text passed\r\n');
       await command('echo $?', '\r\n15\r\n');
+      await command('write /tmp/launch.c int main(int argc,char **argv){return execv(argv[1],argv+1);}', prompt);
+      await command('cc /tmp/launch.c', 'bytes of 80286 code');
+      for (const launch of ['', './a.out ']) {
+        await command(`${launch}/spool/boundary`, prompt);
+        await command('echo $?', '\r\n42\r\n');
+      }
+      await command('./a.out /spool/too-long', prompt);
+      await command('echo $?', '\r\n255\r\n');
     });
     const program = join(scratch, 'larger');
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'larger', program]);
     const textBytes = readFileSync(program).readUInt16LE(2);
     assert.ok(textBytes > 3072 && textBytes <= 3328, String(textBytes));
     console.log(`Passed: the guest compiled and ran a native program with ${textBytes} code bytes.`);
+    console.log('Passed: a 4 KiB external executable runs directly and via execv, and excess text is rejected.');
   } finally {
     writeFileSync(disk, clean);
   }

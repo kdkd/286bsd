@@ -919,6 +919,19 @@ native_open_file:
     pop si
     call resolve_path
     jc .done
+%ifdef CF_COMMAND_OVERLAYS
+    call fat_stat
+    jc .spool
+    cmp ax, FS_FAT
+    jne .missing
+    cmp word [U(fat_length)+2], 0
+    jne .missing
+    cmp cx, EXEC_IMAGE_MAX
+    ja .missing
+    mov word [U(native_cf_record)], 0
+    jmp short .read
+.spool:
+%endif
     call spool_stat
     jc .done
     test ax, ax
@@ -927,6 +940,9 @@ native_open_file:
     ja .missing
     mov [U(native_cf_record)], ax
     mov [U(native_cf_cookie)], dx
+%ifdef CF_COMMAND_OVERLAYS
+.read:
+%endif
     mov di, U(cc_source)
     mov cx, EXEC_IMAGE_MAX
     call read_small_file

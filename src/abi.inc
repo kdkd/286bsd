@@ -344,8 +344,9 @@
 %define EXEC_CF_V6_EXT 3584
 %ifdef CF_COMMAND_OVERLAYS
     %define EXEC_ABI 9
-    %define EXEC_TEXT_BYTES 3328
-    %assign CC_TEXT_BYTES EXEC_TEXT_BYTES
+    ; Allow a full 4 KiB staged executable with a 512-byte data sector.
+    %define EXEC_TEXT_BYTES 3576
+    %assign CC_TEXT_BYTES 3328
 %elifdef CF_EXTENDED_IO
     %define EXEC_ABI 5
     %define EXEC_TEXT_BYTES 2048

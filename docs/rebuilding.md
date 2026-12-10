@@ -726,10 +726,16 @@ and a null-terminated `argv` to C `main`. It provides `exit`, `_exit`,
 `strlen`, `strcmp`, `memcpy`, `memmove`, `memset`, `getopt`,
 `malloc`, `calloc`, `realloc`, and `free`. Use
 `long lseek(int fd, long offset, int whence)` for 32-bit offsets.
-The linker allows up to 3,328 bytes of code and 512 bytes of static
-data, including zero-initialized variables. Use extended RAM for the
-process heap. Install GCC IA-16 and matching binutils on the build
-host. [GCC IA-16](https://github.com/tkchia/gcc-ia16)
+The stream functions share the native stdio implementation and support
+the standard `stdin`, `stdout`, and `stderr` handles. `fopen`, `fgets`,
+`fread`, `fwrite`, `ungetc`, `fclose`, and the other declarations in
+`stdio.h` use the same limits as native `cc`, including signed 16-bit
+positions with `fseek` and `ftell`.
+The linker allows up to 3,576 bytes of code and 512 bytes of static
+data, including zero-initialized variables. The native `cc` compiler
+has a 3,328-byte code workspace. Use extended RAM for the process
+heap. Install GCC IA-16 and matching binutils on the build host.
+[GCC IA-16](https://github.com/tkchia/gcc-ia16)
 
 Build the shell and generate the linker and startup files from the
 same checkout that builds the target image.
@@ -747,7 +753,7 @@ int main(void)
     return write(1, message, sizeof(message) - 1) == sizeof(message) - 1 ? 0 : 1;
 }
 EOF
-nasm -f elf32 -o crt.o crt.asm
+nasm -I ../../src/ -f elf32 -o crt.o crt.asm
 ia16-elf-gcc -march=i286 -mcmodel=tiny -mcdecl -mprotected-mode \
   -Os -ffreestanding -c hello.c -o hello.o
 ia16-elf-ld -T 286bsd.ld -o hello.elf crt.o hello.o
@@ -759,11 +765,11 @@ node tools/at-probe.mjs --cf-image build/ia16-test.img --command /spool/gcc-hell
 ```
 
 Pass additional compiled objects to the linker for a program with
-multiple C source files. Copy the result into `/spool` to run it. You
-can transfer it on a DOS CF card and copy it from `/dos` after boot.
-This path uses a small 286BSD
-startup layer. Ports that use additional libc functions need matching
-286BSD wrappers.
+multiple C source files. Compile with `-ffunction-sections` and
+`-fdata-sections` and link with `--gc-sections` to drop unused routines.
+Run the result from `/spool`, or place it on a DOS CF card and run it
+from `/dos` after boot. Ports that use additional libc functions need
+matching 286BSD wrappers.
 
 The imported FreeBSD 2.2.8 `true.c` and `yes.c` build with the same
 commands. Compile the original files with `-std=gnu89 -Dlint`. Both
