@@ -4382,6 +4382,8 @@ async function checkSortUnique(serial) {
     ['sort-colons', ['a: 3:9', 'b:2:0', 'c:03', 'd::77', 'e'].join('\n')],
     ['uniq folded', Array.from({ length: 70 }, (_, index) => index & 1 ? 'alpha' : 'Alpha')
       .concat('', '', 'beta', 'BETA', 'Alpha', 'alpha', 'Z').join('\n')],
+    ['uniq-keys', ['0  ALPHA', '10  alpha', '2 beta', '\t3 beta', '4 gamma', 'last', '',
+      'A same', 'B same', ''].join('\n')],
   ];
   for (const [name, text] of cases) {
     writeFileSync(path, text);
@@ -4422,6 +4424,22 @@ async function checkSortUnique(serial) {
       const encoded = await command('uuencode /spool/sort-out UNIQ', '\r\nend\r\n');
       assert.deepEqual(decodeUu(encoded, 'UNIQ'), Buffer.from(expected.join('\r\n') + '\r\n'));
     }
+    for (const [flags, expected] of [
+      ['-cif1', ['   2 0  ALPHA', '   2 2 beta', '   1 4 gamma', '   2 last', '   2 A same']],
+      ['-i -d -f 1 -s 2', ['0  ALPHA', '2 beta', 'last', 'A same']],
+      ['-ds1', ['A same']],
+      ['-c -s 65536', ['   9 0  ALPHA']],
+      ['-c -f4294967295', ['   9 0  ALPHA']],
+    ]) {
+      await command(`uniq ${flags} /spool/uniq-keys > /spool/sort-out`, prompt);
+      await command('echo $?', '\r\n0\r\n');
+      const encoded = await command('uuencode /spool/sort-out UNIQ', '\r\nend\r\n');
+      assert.deepEqual(decodeUu(encoded, 'UNIQ'), Buffer.from(expected.join('\r\n') + '\r\n'));
+    }
+    for (const flags of ['-f', '-s -1', '-f1x', '-s4294967296']) {
+      await command(`uniq ${flags} /spool/uniq-keys`, 'usage: uniq');
+      await command('echo $?', '\r\n1\r\n');
+    }
     await command('WORD=$(sort -u /spool/sort-repeat)', prompt);
     await command('echo "$? $WORD"', '\r\n0 ' + word + '\r\n');
     await command('sort -z /spool/sort-repeat', 'usage: sort');
@@ -4437,6 +4455,7 @@ async function checkSortUnique(serial) {
   console.log('Passed: sort -n compares signed decimals and wide values exactly and deduplicates equal numeric keys.');
   console.log('Passed: sort -bf folds ASCII letters, ignores leading blanks, and applies raw ties or keeps the first unique key.');
   console.log('Passed: sort -k and -t select whole fields, compare numbers and blanks, and reject invalid field ranges.');
+  console.log('Passed: uniq compares field and byte suffixes and retains the first full line.');
 }
 
 async function checkUnsignedBytes(serial) {

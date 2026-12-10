@@ -4,7 +4,7 @@ NAME
     uniq - report or omit adjacent repeated lines
 
 SYNOPSIS
-    uniq [-i] [-c | -du] [file]
+    uniq [-i] [-c | -du] [-f fields] [-s bytes] [file]
 
 DESCRIPTION
     uniq writes the first line from each group of adjacent equal lines.
@@ -14,6 +14,12 @@ DESCRIPTION
     line in each group keeps its original spelling. Use -c to prefix
     the output with the group count, -d for repeated groups, or -u for
     groups that appear once. Use sort first to group nonadjacent lines.
+
+    Use -f to skip fields before comparing lines. Each field includes
+    its leading spaces and tabs and the following nonblank bytes.
+    Use -s to skip bytes after the skipped fields. A count past the
+    end of a line leaves an empty comparison key. Output retains the
+    entire first line in each group.
 
 SEE ALSO
     cmp(1), sort(1)

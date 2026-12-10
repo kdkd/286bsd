@@ -61,7 +61,8 @@ sort_select_key:
 ; An explicit delimiter instead sits between fields, which may be empty.
 sort_field_end:
     cmp byte [U(sort_separator)], 0
-    jne .separated
+    jne sort_delimited_field_end
+filter_blank_field_end:
     call sort_leading_blanks
 .word:
     cmp si, bx
@@ -73,14 +74,17 @@ sort_field_end:
     je .done
     inc si
     jmp .word
-.separated:
+.done:
+    ret
+
+sort_delimited_field_end:
     cmp si, bx
     je .done
     mov al, [si]
     cmp al, [U(sort_separator)]
     je .done
     inc si
-    jmp .separated
+    jmp sort_delimited_field_end
 .done:
     ret
 

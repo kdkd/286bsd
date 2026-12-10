@@ -50,6 +50,11 @@ rev_line_limit db "rev: input line too long",13,10,0
 %define UNIQ_FOLD 8
 cmd_uniq:
     mov byte [U(uniq_flags)], 0
+%ifdef CF_COMMAND_OVERLAYS
+    xor ax, ax
+    mov [U(uniq_skip_fields)], ax
+    mov [U(uniq_skip_bytes)], ax
+%endif
 .option:
     cmp byte [si], '-'
     jne .open
@@ -68,6 +73,10 @@ cmd_uniq:
 %ifdef CF_COMMAND_OVERLAYS
     cmp al, 'i'
     je .fold
+    cmp al, 'f'
+    je .fields
+    cmp al, 's'
+    je .bytes
 %endif
     cmp al, 'u'
     je .unique
@@ -86,6 +95,23 @@ cmd_uniq:
     jmp .more_flags
 .fold:
     or byte [U(uniq_flags)], UNIQ_FOLD
+    jmp .more_flags
+.fields:
+    mov di, U(uniq_skip_fields)
+    jmp .skip_count
+.bytes:
+    mov di, U(uniq_skip_bytes)
+.skip_count:
+    call skip_spaces
+    call parse_decimal_count
+    jc .usage
+    cmp byte [si], ' '
+    ja .usage
+    test dx, dx
+    jz .save_count
+    mov ax, 0xffff              ; More than any supported line contains.
+.save_count:
+    mov [di], ax
 %endif
 .more_flags:
     cmp byte [si], ' '
@@ -184,24 +210,28 @@ uniq_stream_line:
     cmp bx, UNIQ_LINE_MAX
     ja .long_line
     mov dx, di
+    mov si, di
+    mov cx, bx
+    call uniq_select_key
     mov ax, [U(uniq_count)]
     or ax, [U(uniq_count)+2]
     jz .new
-    cmp bx, [U(last_line_size)]
+    cmp cx, [U(uniq_key_size)]
     jne .changed
-    mov si, dx
-    mov di, U(uniq_previous)
-    mov cx, bx
+    mov di, [U(uniq_key)]
+    push si
+    push cx
     test byte [U(uniq_flags)], UNIQ_FOLD
     jnz .folded
     test cx, cx
     repe cmpsb
-    jne .changed
-    jmp .repeat
+    jmp .compared
 .folded:
     call filter_fold_compare
+.compared:
+    pop cx
+    pop si
     jne .changed
-.repeat:
     add word [U(uniq_count)], 1
     adc word [U(uniq_count)+2], 0
     clc
@@ -210,6 +240,10 @@ uniq_stream_line:
     call uniq_group
 .new:
     mov [U(last_line_size)], bx
+    mov [U(uniq_key_size)], cx
+    sub si, dx
+    add si, U(uniq_previous)
+    mov [U(uniq_key)], si
     mov cx, bx
     mov si, dx
     mov di, U(uniq_previous)
@@ -222,6 +256,31 @@ uniq_stream_line:
     say uniq_line_limit
     mov byte [U(uniq_bad_line)], 1
     stc
+    ret
+
+; Limit comparisons to the suffix after the requested fields and bytes.
+uniq_select_key:
+    push bx
+    mov bx, si
+    add bx, cx
+    mov cx, [U(uniq_skip_fields)]
+    jcxz .bytes
+.field:
+    call filter_blank_field_end
+    cmp si, bx
+    je .bytes
+    loop .field
+.bytes:
+    mov cx, bx
+    sub cx, si
+    mov ax, [U(uniq_skip_bytes)]
+    cmp ax, cx
+    jbe .suffix
+    mov ax, cx
+.suffix:
+    add si, ax
+    sub cx, ax
+    pop bx
     ret
 %endif
 
@@ -1642,6 +1701,10 @@ last_line_size dw 0
 %ifdef CF_COMMAND_OVERLAYS
 uniq_count dd 0
 uniq_bad_line db 0
+uniq_skip_fields dw 0
+uniq_skip_bytes dw 0
+uniq_key dw 0
+uniq_key_size dw 0
 uniq_line_limit db "uniq: line exceeds 1536 bytes",13,10,0
 %else
 last_line dw 0
@@ -1650,7 +1713,7 @@ uniq_count dw 0
 uniq_flags db 0
 uniq_spaces db "   "
 %ifdef CF_COMMAND_OVERLAYS
-uniq_usage db "usage: uniq [-i] [-c | -du] [FILE]",13,10,0
+uniq_usage db "usage: uniq [-i] [-c | -du] [-f FIELDS] [-s BYTES] [FILE]",13,10,0
 %else
 uniq_usage db "usage: uniq [-c | -du] [FILE]",13,10,0
 %endif
