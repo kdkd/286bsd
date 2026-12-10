@@ -223,7 +223,7 @@ commit_home:
     test ax, ax
     jnz .conflict
     inc word [U(home_copy_revision)]
-    mov byte [U(home_dirty)], 0
+    mov [U(home_dirty)], al
     pop ax
 .done:
     ret
@@ -242,7 +242,7 @@ commit_tmp:
     test ax, ax
     jnz .conflict
     inc word [U(tmp_revision)]
-    mov byte [U(tmp_dirty)], 0
+    mov [U(tmp_dirty)], al
     pop ax
 .done:
     ret
