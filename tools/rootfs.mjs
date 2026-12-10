@@ -42,7 +42,7 @@ const inetDirectory = '/usr/include/netinet';
 const splitOnlyDirectories = new Set(['/usr/share/man/man2', '/usr/share/man/man3',
   '/usr/share/man/man6', '/usr/share/man/man8', '/usr/share/dict',
   '/usr/share/games', '/usr/share/games/fortune']);
-const splitOnlyFiles = new Set(['/etc/rc.local', '/usr/include/ctype.h', '/usr/include/sys/cdefs.h',
+const splitOnlyFiles = new Set(['/etc/rc.local', '/usr/include/ctype.h', '/usr/include/time.h', '/usr/include/sys/cdefs.h',
   '/usr/include/sys/time.h', '/usr/include/sys/wait.h', '/usr/include/sys/dirent.h', '/usr/include/sys/npx.h',
   '/root/README', '/root/hello.c',
   '/home/guest/README', '/home/guest/hello.c', '/home/games/README', '/home/operator/README',
