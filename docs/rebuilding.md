@@ -786,9 +786,10 @@ when testing an extended BSS executable or other uses of the heap.
 
 Use `--large-text` with `layout` to link a program into the extended
 worker arena. The executable can occupy up to 16 KiB on disk, including
-its eight-byte header and up to 512 bytes of static data. It can run
-directly or through `execv` from `/spool` or `/dos`. The program's code
-uses some of its private heap space.
+its eight-byte header and up to 512 bytes of writable static data.
+Read-only tables and strings share the extended code area. The result can
+run directly or through `execv` from `/spool` or `/dos`. Code and read-only
+data use some of the program's private heap space.
 Use a split CF image and at least 4 MiB of total RAM for this layout.
 Combine `--large-text` and `--heap-bss` to reserve uninitialized static
 storage after the program's code. Code, that storage, and allocations

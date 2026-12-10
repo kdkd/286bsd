@@ -532,7 +532,12 @@ stdin dw 1
 stdout dw 2
 stderr dw 3
 `;
-  const inlineBss = heapBss ? '' : '\n    *(.bss .bss.* COMMON)';
+  const textSections = ['KEEP(*(.text.entry))', '*(.text .text.*)'];
+  const dataSections = ['*(.data .data.*)'];
+  const rodata = '*(.rodata .rodata.*)';
+  if (largeText) textSections.push(rodata);
+  else dataSections.unshift(rodata);
+  if (!heapBss) dataSections.push('*(.bss .bss.* COMMON)');
   const bssBlock = largeText ? 'ALIGN(ADDR(.text) + SIZEOF(.text), 2) + 2' : workerBytes + 2;
   const heapSection = heapBss ? `
   __bss_block = ${bssBlock};
@@ -548,10 +553,9 @@ stderr dw 3
   const linker = `OUTPUT_FORMAT(elf32-i386)
 ENTRY(_start)
 SECTIONS {
-  .text ${codeAddress} : { KEEP(*(.text.entry)) *(.text .text.*) }
+  .text ${codeAddress} : { ${textSections.join(' ')} }
   .data ${dataAddress} : {
-    *(.rodata .rodata.*)
-    *(.data .data.*)${inlineBss}
+    ${dataSections.join('\n    ')}
   }${heapSection}
   /DISCARD/ : { *(.eh_frame .note.* .comment) }
   ASSERT(SIZEOF(.text) <= ${codeLimit}, "286BSD code section is too large")
