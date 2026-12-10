@@ -1,0 +1,21 @@
+IFCONFIG(8)               286BSD System Manager              IFCONFIG(8)
+
+NAME
+     ifconfig - display and configure network interfaces
+
+SYNOPSIS
+     ifconfig [-a | -l | lo0 | ne0]
+     ifconfig ne0 inet address [netmask mask]
+
+DESCRIPTION
+     With no argument or with -a, ifconfig displays the loopback and
+     available Ethernet interfaces. Use -l to print their names on
+     one line, or specify lo0 or ne0 to display one interface.
+
+     On the server the console can assign an IPv4 address and subnet
+     mask to ne0. Use dotted decimal notation. The default mask is
+     255.255.255.0. Use dhclient to obtain an address from a DHCP
+     server, or route add default to set a gateway manually.
+
+SEE ALSO
+     route(1)

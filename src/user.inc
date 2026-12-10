@@ -1281,20 +1281,23 @@ exec_usage db "sh: too many arguments or argument text too long",13,10,0
 empty_string db 0
 
 native_abi_match:
+%ifdef CF_COMMAND_OVERLAYS
+; Match the same contiguous ABI versions as exec_validate, or the heap tag.
+    push ax
+    mov ax, [si+6]
+    cmp ax, EXEC_HEAP_TAG
+    je .done
+    xor ax, EXEC_TAG ^ EXEC_ABI
+    sub ax, 3
+    cmp ax, EXEC_ABI-3
+    ja .done
+    cmp ax, ax
+.done:
+    pop ax
+    ret
+%else
     cmp word [si+6], EXEC_TAG
     je .done
-%ifdef CF_COMMAND_OVERLAYS
-    cmp word [si+6], EXEC_HEAP_TAG
-    je .done
-    cmp word [si+6], EXEC_CF_V8_TAG
-    je .done
-    cmp word [si+6], EXEC_CF_V7_TAG
-    je .done
-    cmp word [si+6], EXEC_CF_V6_TAG
-    je .done
-    cmp word [si+6], EXEC_CF_V5_TAG
-    je .done
-%endif
 %ifdef CF_EXTENDED_IO
     cmp word [si+6], EXEC_PREVIOUS_TAG
     je .done
@@ -1302,6 +1305,7 @@ native_abi_match:
     cmp word [si+6], EXEC_LEGACY_TAG
 .done:
     ret
+%endif
 
 fault_image:
     cli                        ; traps when executed at CPL 3

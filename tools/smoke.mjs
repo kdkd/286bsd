@@ -1298,6 +1298,7 @@ async function checkNetmask() {
   assert.ok(cfBoot && splitShell, 'subnet mask testing needs the disk-loaded server');
   const rejected = 'ne0: check console access, address';
   await waitFor('local shell', () => serial.includes('at286% '), 9000);
+  await consoleCommand('ifconfig -l', '\r\nlo0 ne0\r\n');
   await consoleCommand('ifconfig ne0 inet 10.5.3.9 netmask 255.255.0.0', 'inet 10.5.3.9 netmask');
   await consoleCommand('route -n get default', 'route: route not found');
   await consoleCommand('echo $?', '\r\n1\r\n');

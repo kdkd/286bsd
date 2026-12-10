@@ -1050,6 +1050,10 @@ proc_ifconfig:
     je .ne_only
     cmp cx, 4
     je .lo_only
+%ifdef CF_COMMAND_OVERLAYS
+    cmp cx, IFCONFIG_LIST
+    je .list
+%endif
 %ifdef CF_NETMASK
     cmp cx, IFCONFIG_ROUTE
     je proc_route_get
@@ -1160,6 +1164,17 @@ proc_ifconfig:
 .done:
     xor ax, ax
     jmp sys_return
+%ifdef CF_COMMAND_OVERLAYS
+.list:
+    call get_tty
+    mov si, lo_names
+    cmp byte [nic_present], 0
+    je .list_print
+    mov si, ne_names
+.list_print:
+    call tty_puts
+    jmp .done
+%endif
 %ifdef CF_NETMASK
 .hex_byte:
     push ax
@@ -1479,6 +1494,10 @@ who_since db "s after boot",13,10,0
 %endif
 kernel_newline db 13,10,0
 loopback_info db "lo0: flags=9<UP,LOOPBACK>",13,10,"        inet 127.0.0.1 netmask 0xff000000",13,10,0
+%ifdef CF_COMMAND_OVERLAYS
+lo_names db "lo0",13,10,0
+ne_names db "lo0 ne0",13,10,0
+%endif
 ne_info db "ne0: flags=43<UP,BROADCAST,RUNNING>",13,10,"        inet ",0
 %ifdef CF_NETMASK
 ne_mask db " netmask 0x",0

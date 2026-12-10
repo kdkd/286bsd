@@ -6,6 +6,11 @@ cmd_ifconfig:
     mov di, U(interface_all)
     call same
     je apply_interface
+%ifdef CF_COMMAND_OVERLAYS
+    mov di, U(interface_list)
+    call same
+    je .list
+%endif
     mov di, U(interface_name)
     call same
     je .ne
@@ -51,6 +56,11 @@ cmd_ifconfig:
     jmp apply_interface
 .lo:
     mov cx, 4
+%ifdef CF_COMMAND_OVERLAYS
+    jmp apply_interface
+.list:
+    mov cx, IFCONFIG_LIST
+%endif
 apply_interface:
     sys SYS_IFCONFIG
     test ax, ax
@@ -522,15 +532,20 @@ ping_address dd 0
 interface_name db "ne0",0
 interface_lo db "lo0",0
 interface_all db "-a",0
+%ifdef CF_COMMAND_OVERLAYS
+interface_list db "-l",0
+%endif
 interface_prefix db "ne0 inet ",0
 route_prefix db "add default ",0
 %ifdef CF_NETMASK
 interface_netmask db "netmask ",0
-interface_usage db "usage: ifconfig [-a | lo0 | ne0 [inet ADDRESS [netmask MASK]]]",13,10,0
+interface_usage db "usage: ifconfig [-a | -l | lo0 | ne0 [inet ADDRESS [netmask MASK]]]",13,10,0
 route_get_prefix db "get ",0
 route_default_word db "default",0
 route_missing db "route: route not found",13,10,0
 route_usage db "usage: route [-n] get ADDRESS|default or route add default GATEWAY",13,10,0
+%elifdef CF_COMMAND_OVERLAYS
+interface_usage db "usage: ifconfig [-a | -l | lo0 | ne0]",13,10,0
 %else
 interface_usage db "usage: ifconfig [ne0 [inet ADDRESS]] or route add default GATEWAY",13,10,0
 %endif
