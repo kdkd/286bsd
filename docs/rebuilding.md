@@ -723,7 +723,7 @@ IA-16. The host tool generates a linker script and a startup object
 source for the current shell layout. The startup code passes `argc`
 and a null-terminated `argv` to C `main`. It provides `exit`, `_exit`,
 `open`, `close`, `read`, `write`, `lseek`, `puts`, `putchar`,
-`strlen`, `malloc`, `calloc`, `realloc`, and `free`. Use
+`strlen`, `strcmp`, `malloc`, `calloc`, `realloc`, and `free`. Use
 `long lseek(int fd, long offset, int whence)` for 32-bit offsets.
 The linker allows up to 3,328 bytes of code and 512 bytes of static
 data, including zero-initialized variables. Use extended RAM for the
@@ -767,6 +767,10 @@ startup layer. Ports that use additional libc functions need matching
 The imported FreeBSD 2.2.8 `true.c` and `yes.c` build with the same
 commands. Compile the original files with `-std=gnu89 -Dlint`. Both
 ran on the DOSBox-X 286 CPU model, including piping `yes` into `head`.
+The original `echo.c` also builds with `-I` pointing to `rootfs/usr/include`.
+`printf`, `fprintf`, and `snprintf` share the native formatter. They
+accept `%d`, `%i`, `%u`, `%o`, `%x`, `%X`, `%c`, `%s`, and `%%`,
+with width and precision and up to eight conversion arguments.
 
 ## Program network clients and servers
 

@@ -32,11 +32,14 @@ function writeLayout(directory) {
     return value;
   };
   const workerRoutine = (name) => {
-    const offset = imports.get('compiler_lib_' + name) - imports.get('compiler_worker_image');
-    if (!Number.isInteger(offset) || offset < 0 || offset >= layoutValue('worker_image_bytes')) {
-      throw new Error('Shell layout is missing worker routine ' + name);
+    const address = imports.get('compiler_lib_' + name);
+    const offset = address - imports.get('compiler_worker_image');
+    if (offset >= 0 && offset < layoutValue('worker_image_bytes')) return offset;
+    const extended = address - imports.get('compiler_worker_extensions');
+    if (extended >= 0 && extended < layoutValue('worker_extensions_bytes')) {
+      return Number(constant('WORKER_EXT')) + extended;
     }
-    return offset;
+    throw new Error('Shell layout is missing worker routine ' + name);
   };
   // These targets index the worker library's three-byte jump entries.
   const sharedRoutine = (name) => 3 * (Number(constant('CC_' + name + '_TARGET')) -
@@ -162,7 +165,7 @@ fd_io:
     ret
 
 section .text.libc progbits alloc exec nowrite align=1
-global puts, putchar, strlen
+global puts, putchar, strlen, strcmp
 putchar:
     push bp
     mov bp, sp
@@ -187,6 +190,22 @@ string_call:
     mov si, [bp+4]
     mov bx, ax
     call bx
+    pop si
+    pop bx
+    pop bp
+    ret
+
+strcmp:
+    push bp
+    mov bp, sp
+    push bx
+    push si
+    push di
+    mov si, [bp+4]
+    mov di, [bp+6]
+    mov bx, ${workerRoutine('strcmp')}
+    call bx
+    pop di
     pop si
     pop bx
     pop bp
@@ -219,6 +238,97 @@ shared malloc, ${sharedRoutine('MALLOC')}, 1
 shared free, ${sharedRoutine('FREE')}, 1
 shared calloc, ${sharedRoutine('CALLOC')}, 2
 shared realloc, ${sharedRoutine('REALLOC')}, 2
+
+section .text.format progbits alloc exec nowrite align=1
+%define FMT_LEFT ${constant('FMT_LEFT')}
+%define FMT_WIDTH_ARG ${constant('FMT_WIDTH_ARG')}
+%define FMT_PREC_ARG ${constant('FMT_PREC_ARG')}
+
+global printf, fprintf, snprintf
+printf:
+    mov ax, ${sharedRoutine('PRINTF')}
+    mov cx, 1
+    jmp format_call
+fprintf:
+    mov ax, ${sharedRoutine('FPRINTF')}
+    mov cx, 2
+    jmp format_call
+snprintf:
+    mov ax, ${sharedRoutine('SNPRINTF')}
+    mov cx, 3
+
+%macro format_arg 0
+    cmp bx, 16
+    jae format_call.invalid
+    push word [di]
+    add di, 2
+    add bx, 2
+%endmacro
+
+format_call:
+    push bp
+    mov bp, sp
+    push bx
+    push si
+    push di
+    push es
+    push ds
+    pop es
+    push word ${constant('WORKER_LIBRARY_SELECTOR')}
+    push ax
+    lea di, [bp+4]
+.fixed:
+    push word [di]
+    add di, 2
+    loop .fixed
+    mov si, [di-2]
+    xor bx, bx
+.scan:
+    lodsb
+    test al, al
+    jz .render
+    cmp al, '%'
+    jne .scan
+    cmp byte [si], '%'
+    jne .conversion
+    inc si
+    jmp .scan
+.conversion:
+    push bx
+    call format_spec
+    pop bx
+    jc .invalid
+    test ah, FMT_WIDTH_ARG
+    jz .precision
+    format_arg
+.precision:
+    test ah, FMT_PREC_ARG
+    jz .value
+    format_arg
+.value:
+    format_arg
+    jmp .scan
+.render:
+    call far [bp-12]
+    jmp .restore
+.invalid:
+    mov ax, -1
+.restore:
+    lea sp, [bp-8]
+    pop es
+    pop di
+    pop si
+    pop bx
+    pop bp
+    ret
+
+%include "format-spec.inc"
+
+section .data.stdio progbits alloc noexec write align=1
+global stdin, stdout, stderr
+stdin dw 1
+stdout dw 2
+stderr dw 3
 `;
   const linker = `OUTPUT_FORMAT(elf32-i386)
 ENTRY(_start)
@@ -238,6 +348,7 @@ SECTIONS {
   try {
     writeFileSync(join(directory, 'crt.asm'), crt);
     writeFileSync(join(directory, '286bsd.ld'), linker);
+    writeFileSync(join(directory, 'format-spec.inc'), readFileSync(new URL('../src/format-spec.inc', import.meta.url)));
   } catch (error) {
     rmSync(directory, { recursive: true });
     throw error;
