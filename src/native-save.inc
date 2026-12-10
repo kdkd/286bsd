@@ -75,35 +75,19 @@ encode_native_program:
 cc_output dw 0
 
 %ifdef CF_COMMAND_OVERLAYS
-cc_link_format:
-    mov ax, [bx]
-    or ax, [bx+2]
-    or ax, [bx+4]
-    or ax, [bx+6]
-    jz .unused
-    push bx
-    push di
-    mov si, U(cc_format_file)
-    call open_file
-    pop di
-    pop bx
-    jc cc_link_append.full
-    cmp cx, WORKER_FORMAT_BYTES
-    jne cc_link_append.full
-    mov ax, [bx+2]
-    or ax, [bx+4]
-    or ax, [bx+6]
-    mov ax, cx
-    jnz .size
-    mov ax, WORKER_DECIMAL_BYTES
-.size:
-    mov cx, WORKER_FORMAT_CALLS
-    jmp cc_link_append
-.unused:
+; Each shared formatter entry occupies one three-byte near jump.
+cc_call_format:
+    sub ax, byte CC_DECIMAL_TARGET
+    imul ax, ax, byte 3
+    push ax
+    mov al, 0x9a                ; call ptr16:16
+    stosb
+    pop ax
+    stosw
+    mov ax, WORKER_FORMAT_SELECTOR
+    stosw
     clc
     ret
-
-cc_format_file db "/lib/libfmt.o",0
 
 ; Append AX bytes from SI. BX points to the call chains for CX near jumps.
 cc_link_append:

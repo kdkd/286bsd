@@ -144,6 +144,42 @@ cf_root_boot:
     call cf_file_mount
     jc .missing
     jmp .verify
+
+; Expose the formatter to ring 3 only after the complete root file verifies.
+cf_format_load:
+    cmp byte [cf_root_ready], 0
+    je .bad
+    push es
+    push word STACK_SEG
+    pop es
+    mov di, WORKER_FORMAT_OFFSET
+    mov ax, cf_format_backend
+    mov dx, cf_format_offset
+    mov cx, WORKER_FORMAT_BYTES
+    xor si, si
+    call vfs_read_all
+    jc .restore
+    mov si, WORKER_FORMAT_OFFSET
+    mov cx, WORKER_FORMAT_BYTES
+    call disk_checksum_at
+    cmp ax, cf_format_checksum
+    jne .restore
+    pop es
+    mov ax, [gdt+STACK_SEG+2]
+    mov dl, [gdt+STACK_SEG+4]
+    add ax, WORKER_FORMAT_OFFSET
+    adc dl, 0
+    mov [gdt+FORMAT_CODE+2], ax
+    mov [gdt+FORMAT_CODE+4], dl
+    or byte [gdt+FORMAT_CODE+5], 0x80
+    ret
+.restore:
+    pop es
+.bad:
+    mov si, cf_format_unavailable
+    jmp boot_log
+
+cf_format_unavailable db "native formatter unreadable or damaged",13,10,0
 %include "cf-file.inc"
 %include "ata-identify.inc"
 %endif

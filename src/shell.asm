@@ -348,6 +348,7 @@ shell_exports:
     shell_value cwd_path, U(cwd_path)
     shell_value cc_source, U(cc_source)
     shell_value EXEC_TAG, EXEC_TAG
+    shell_value native_exec_abi, EXEC_ABI
 
     shell_value spin_entry, W(spin_image)
     shell_value run_entry, W(run_image)
@@ -385,6 +386,12 @@ shell_exports:
     shell_value cf_root_sectors, CF_ROOT_SECTORS
     shell_value cf_root_extra_sectors, CF_ROOT_EXTRA_SECTORS
     shell_bytes cf_root_signature
+    %ifdef CF_COMMAND_OVERLAYS
+        shell_value cf_format_backend, cf_format_backend
+        shell_value cf_format_bank, cf_format_bank
+        shell_value cf_format_offset, cf_format_offset
+        shell_value cf_format_checksum, cf_format_checksum
+    %endif
 %endif
     db 0
     dd shell_exports

@@ -231,7 +231,10 @@ use the worker's existing descriptor limit and write bytes directly.
 Use `stdin`, `stdout`, and `stderr` with shell redirection as usual.
 The compiler links these routines from the same library.
 
-The compiler links `printf`, `fprintf`, and `snprintf` from `/lib/libfmt.o`.
+The CF kernel checks `/lib/libfmt.o` when it boots and maps it as shared,
+read-only user code. Native `printf`, `fprintf`, and `snprintf` calls
+use this copy, leaving more executable space for the program itself.
+Existing v7 executables keep using the formatter embedded at build time.
 They accept literal formats, integer and string conversions, field widths,
 and precisions. `snprintf` returns the required length even when the
 destination fills. Run `man 3 snprintf` for the conversion rules.

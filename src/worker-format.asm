@@ -2,6 +2,7 @@ bits 16
 cpu 286
 %define CF_ROOT 1
 %define CF_SPLIT_SHELL 1
+%define FORMAT_SHARED 1
 %include "abi.inc"
 %include "user-asm.inc"
 
@@ -20,14 +21,14 @@ cpu 286
 %define frame_bytes 34
 
 ; Arguments are pushed in source order. BX holds twice the number of
-; conversion arguments, so BP plus that offset plus four is the format slot.
+; conversion arguments. The format follows them and the far return address.
 formatter:
     jmp near .decimal
     jmp near .printf
     jmp near .fprintf
     jmp near .snprintf
 
-; A plain decimal call passes the number in AX and links just this prefix.
+; A plain decimal call passes the number in AX.
 ; Convert backwards into the stack buffer, then write the sign and digits.
 .decimal:
     enter 8, 0
@@ -71,15 +72,14 @@ formatter:
     pop ax
 .decimal_return:
     leave
-    ret
-    times WORKER_DECIMAL_BYTES-($-formatter) db 0
+    retf
 
 .printf:
     mov ax, 2
     jmp short .stream
 .fprintf:
     mov si, sp
-    mov ax, [bx+si+4]
+    mov ax, [bx+si+6]
     dec ax
     cmp ax, VFS_STORAGE_FDS
     jae .stream_error
@@ -91,17 +91,17 @@ formatter:
     jmp short .begin
 .stream_error:
     mov ax, -1
-    ret
+    retf
 .snprintf:
     enter frame_bytes, 0
     mov si, bx
     mov word [bp-FMT_STREAM], 0
-    mov ax, [bp+si+6]
-    mov [bp-FMT_ROOM], ax
     mov ax, [bp+si+8]
+    mov [bp-FMT_ROOM], ax
+    mov ax, [bp+si+10]
     mov [bp-FMT_DESTINATION], ax
 .begin:
-    lea si, [bp+si+4]
+    lea si, [bp+si+6]
     mov [bp-FMT_ARGUMENTS], si
     mov si, [si]
     mov word [bp-FMT_TOTAL], 0
@@ -155,7 +155,7 @@ formatter:
 .return:
     mov ax, [bp-FMT_TOTAL]
     leave
-    ret
+    retf
 
 .arg:
     push bx

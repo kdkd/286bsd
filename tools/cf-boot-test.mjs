@@ -284,6 +284,8 @@ async function checkNativeFormatting(serial) {
     await command('cc -o /spool/formats /spool/formats.c', 'cc: wrote /spool/formats');
     await command('/spool/formats', '\r\n-32768\r\nnative formatter passed 0042 ok\r\n');
     await command('echo $?', '\r\n0\r\n');
+    const encoded = await command('uuencode /spool/formats FORMAT', '\r\nend\r\n');
+    assert.ok(decodeUu(encoded, 'FORMAT').readUInt16LE(2) < 896);
     await command('man 3 fprintf | head -n 1', '\r\nSNPRINTF(3)  286BSD Library Functions\r\n');
     await command('cc -o /spool/fprintf /spool/fprintf.c', 'cc: wrote /spool/fprintf');
     await command('/spool/fprintf', '\r\nformat stderr: 7\r\nformat stdout: 06\r\n');
@@ -296,7 +298,21 @@ async function checkNativeFormatting(serial) {
     await command('rm /spool/formats /spool/formats.c /spool/libfmt.o', prompt);
     await command('rm /spool/fprintf /spool/fprintf.c /spool/format-out', prompt);
   });
-  console.log('Passed: native formatting handles widths, precision, truncation, counts, nested calls, file streams and errors, and the guest rebuilds the formatter.');
+  const clean = readFileSync(disk);
+  const image = Buffer.from(clean);
+  const { values } = shellBinary(readFileSync(shell));
+  const bank = values.get('cf_format_bank') ? spoolLba - values.get('cf_root_extra_sectors') : rootLba;
+  image[(image.readUInt32LE(454) + bank) * sectorBytes + values.get('cf_format_offset')] ^= 1;
+  try {
+    writeFileSync(disk, image);
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect('native formatter unreadable or damaged');
+      await command('echo ordinary shell commands still run', '\r\nordinary shell commands still run\r\n');
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: native formatting uses shared CF code, which the guest rebuilds and the kernel rejects if damaged.');
 }
 
 async function checkNativeBlockIO(serial) {
@@ -2909,10 +2925,13 @@ async function checkLegacyExecutables(serial) {
   const { values } = shellBinary(readFileSync(shell));
   const source = join(scratch, 'legacy.s');
   const program = join(scratch, 'legacy');
-  for (const [version, libc, literals] of [[5, 3072, 3584], [6, 3584, 4096]]) {
+  const currentLiterals = values.get('worker_literals');
+  const versions = [[5, 3072, 3584], [6, 3584, 4096], [7, currentLiterals - 512, currentLiterals]];
+  for (const [version, libc, literals] of versions) {
     writeFileSync(source, [
       'bits 16', 'cpu 286', 'org ' + (values.get('worker_text') - 8),
-      'dw 0x286c, text_end - entry, data_end - text_end, ' + (values.get('EXEC_TAG') ^ 7 ^ version),
+      'dw 0x286c, text_end - entry, data_end - text_end, ' +
+        (values.get('EXEC_TAG') ^ values.get('native_exec_abi') ^ version),
       'entry:', 'call ' + (values.get('worker_getchar_operand') - 1),
       'cmp ax, 75', 'jne fail', 'mov si, ' + literals, 'mov di, ' + literals,
       'call ' + libc, 'test ax, ax', 'jnz fail',
@@ -2928,7 +2947,7 @@ async function checkLegacyExecutables(serial) {
     await expect(prompt);
     await command('write /tmp/launch.c int main(int argc,char **argv){return execv(argv[1],argv+1);}', prompt);
     await command('cc /tmp/launch.c', 'bytes of 80286 code');
-    for (const version of [5, 6]) {
+    for (const [version] of versions) {
       for (const launch of ['', './a.out ']) {
         await command(`echo K | ${launch}/spool/v${version}`, `\r\nv${version} libc and literals\r\n`);
         await command('echo $?', '\r\n43\r\n');
@@ -2936,7 +2955,7 @@ async function checkLegacyExecutables(serial) {
     }
   });
   writeFileSync(disk, clean);
-  console.log('Passed: v5 and v6 executables keep their original libc and literal addresses on direct launch and execv.');
+  console.log('Passed: v5, v6, and v7 executables keep their original libc and literal addresses on direct launch and execv.');
 }
 
 async function checkLargerNativeCode(serial) {

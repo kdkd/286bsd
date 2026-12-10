@@ -846,12 +846,19 @@ cc_emit_template:
 cc_call_native:
     call cc_room
     jc cc_call_error
+%ifdef CF_COMMAND_OVERLAYS
+    cmp ax, CC_DECIMAL_TARGET
+    jb .near
+    cmp ax, CC_FSEEK_TARGET
+    jb cc_call_format
+.near:
+%endif
     push ax
     mov al, 0xe8               ; call rel16
     stosb
     pop ax
 %ifdef CF_COMMAND_OVERLAYS
-    cmp ax, CC_DECIMAL_TARGET
+    cmp ax, CC_FSEEK_TARGET
     jae .linked
 %endif
     add ax, U(executable)-W(worker_text)-2
@@ -861,7 +868,7 @@ cc_call_native:
     ret
 %ifdef CF_COMMAND_OVERLAYS
 .linked:
-    sub ax, CC_DECIMAL_TARGET
+    sub ax, CC_FSEEK_TARGET
     shl ax, 1
     mov bx, ax
     mov ax, di

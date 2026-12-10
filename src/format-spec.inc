@@ -52,7 +52,15 @@ format_spec:
 .types:
     pop di
     mov cx, 8
+%ifdef FORMAT_SHARED
+    push es
+    push cs
+    pop es
+%endif
     repne scasb
+%ifdef FORMAT_SHARED
+    pop es
+%endif
     pop cx
     pop di
     clc

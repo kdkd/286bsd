@@ -6,7 +6,8 @@ cc_link_runtime:
     test ax, ax
     jnz .load
     loop .referenced
-    jmp .format
+    clc
+    ret
 .load:
     push di
     mov si, U(cc_worker_file)
@@ -46,7 +47,8 @@ cc_link_runtime:
     test ax, ax
     jnz .stdio
     loop .stream_call
-    jmp .format
+    clc
+    ret
 .stdio:
     mov ax, WORKER_STDIO_BYTES
     cmp si, U(cc_stdio_block_calls)
@@ -62,16 +64,11 @@ cc_link_runtime:
     lea si, [bp+WORKER_ALLOC_EXT_BYTES]
     mov bx, U(cc_stdio_calls)
     mov cx, WORKER_STDIO_CALLS
-    call cc_link_append
-    jc .return
-.format:
-    mov bx, U(cc_format_calls)
-    jmp cc_link_format
+    jmp cc_link_append
 .return:
     ret
 
 cc_link_references:
-cc_format_calls times WORKER_FORMAT_CALLS dw 0
 cc_stdio_calls times 3 dw 0
 cc_stdio_block_calls times 7 dw 0
 cc_stdio_file_calls times 3 dw 0

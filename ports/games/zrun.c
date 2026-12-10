@@ -254,9 +254,7 @@ int main(int argc, char **argv)
             }
             continue;
         }
-        write(1, "zrun: unsupported opcode ", 25);
-        printf("%d", opcode);
-        putchar('\n');
+        printf("zrun: unsupported opcode %u\n", opcode);
         return 1;
     }
     puts("zrun: incomplete or invalid story data");

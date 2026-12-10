@@ -14,6 +14,8 @@ exec_validate:
     mov di, EXEC_TEXT_BYTES
     cmp ax, EXEC_TAG
     je .size
+    cmp ax, EXEC_CF_V7_TAG
+    je .size
     mov di, EXEC_CF_V6_TEXT_BYTES
     cmp ax, EXEC_CF_V6_TAG
     je .size
@@ -50,6 +52,8 @@ exec_copy_image:
     mov dx, [si+4]
     mov di, worker_literals
     cmp word [si+6], EXEC_TAG
+    je .copy
+    cmp word [si+6], EXEC_CF_V7_TAG
     je .copy
     ; Install libc at the original address, then clear the literal sector.
     ; A v6 literal sector covers the current address of the libc extension.

@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
+import { checksumWords } from './cf-layout.mjs';
 import { writeGeneratedFile } from './generated-file.mjs';
 
 const directories = new Set([
@@ -380,6 +381,14 @@ function assembly(resident = false) {
     '%macro cf_root_marker 0', 'cf_root_signature:');
   emitBytes(diskHeader.subarray(0, diskMagic.length + 32));
   out.push('cf_root_signature_end:', '%endmacro');
+  if (!rom) {
+    const format = rootFiles.find(node => node.name === '/lib/libfmt.o');
+    out.push('%ifdef CF_COMMAND_OVERLAYS',
+      'cf_format_backend equ ' + (format.diskBank ? 'VFS_DISK_EXTRA' : 'VFS_DISK'),
+      'cf_format_bank equ ' + format.diskBank,
+      'cf_format_offset equ ' + format.diskOffset,
+      'cf_format_checksum equ ' + checksumWords(format.diskBytes), '%endif');
+  }
   out.push('%else', 'vfs_root_bytes equ ' + (romOffset + (romOffset % 2)),
     '%macro rom_root_data 0', 'rom_root:');
   emitBytes(Buffer.concat(rootFiles.map(node => node.bytes)));

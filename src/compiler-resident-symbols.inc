@@ -6,9 +6,9 @@ compiler_import "CC_MACRO_SLOTS", CC_MACRO_SLOTS
 compiler_import "CC_SOURCE_MAX", CC_SOURCE_MAX
 compiler_import "asm_prefix", asm_prefix
 compiler_import "bsd_last_slash", bsd_last_slash
+compiler_import "cc_call_format", cc_call_format
 compiler_import "cc_id_char", cc_id_char
 compiler_import "cc_link_append", cc_link_append
-compiler_import "cc_link_format", cc_link_format
 compiler_import "cc_macro_ident", cc_macro_ident
 compiler_import "cc_macros", cc_macros
 compiler_import "cc_output", cc_output
