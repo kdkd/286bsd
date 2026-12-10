@@ -57,12 +57,14 @@ report also reads the BIOS model byte and date from the system ROM.
 [Intel processor identification note](https://kib.kiev.ua/x86docs/Intel/AppNote485/241618-038.pdf#page=63)
 [IBM BIOS technical reference](https://bitsavers.trailing-edge.com/pdf/ibm/pc/ps2/PS2_and_PC_BIOS_Interface_Technical_Reference_Apr87.pdf#page=179)
 
-On a detected 286, the kernel times an instruction loop against PIT
-channel 2 during boot. `dmesg` labels the result as an estimate, and
-`sysctl hw.clockrate` reports it in whole MHz. A zero value indicates
-an unavailable estimate. At 1200 cycles in DOSBox-X's 286 mode the boot
-message should give a nonzero estimate. Emulated cycle settings and
-memory wait states affect the result. [Intel 80286 reference](https://bitsavers.trailing-edge.com/components/intel/80286/210498-005_80286_and_80287_Programmers_Reference_Manual_1987.pdf#page=278)
+On a detected 286, the kernel times a loop of register multiplies against
+PIT channel 2 during boot. The multiplies take most of each iteration,
+reducing the effect of instruction fetch stalls. `dmesg` reports an
+estimate, and `sysctl hw.clockrate` reports it in whole MHz. A zero
+value indicates an unavailable estimate. At 1200 cycles in DOSBox-X's
+286 mode the boot message should give a nonzero estimate. The result
+depends on the emulator's execution budget and is only a boot test.
+[Intel 80286 multiply timing](https://bitsavers.trailing-edge.com/components/intel/80286/210498-005_80286_and_80287_Programmers_Reference_Manual_1987.pdf#page=284)
 [IBM PC AT system timers](https://www.bitsavers.org/pdf/ibm/pc/at/6139362_PC_AT_Technical_Reference_Sep85.pdf#page=37)
 
 The native kernel test assembles the AT workstation kernel from its

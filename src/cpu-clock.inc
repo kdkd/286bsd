@@ -1,5 +1,6 @@
-; A taken 286 LOOP costs eight clocks, and the last costs four.
-%define CPU_CLOCK_LOOPS 16384
+; A register MUL takes 21 clocks on a 286. Long register operations
+; leave time for the prefetch queue to refill after a taken branch.
+%define CPU_CLOCK_LOOPS 512
 
 cpu_clock_probe:
     pushf
@@ -31,6 +32,18 @@ cpu_clock_probe:
     out 0x61, al
     align 2, db 0x90
 .spin:
+    mul ax
+    mul ax
+    mul ax
+    mul ax
+    mul ax
+    mul ax
+    mul ax
+    mul ax
+    mul ax
+    mul ax
+    mul ax
+    mul ax
     loop .spin
     mov al, 0x80               ; Latch the remaining count.
     out 0x43, al
@@ -50,10 +63,10 @@ cpu_clock_probe:
     jb .done
     mov ax, cx
     shr ax, 1
-    ; Round (16384*8-4) * 1.193182 / elapsed ticks to whole MHz.
-    ; The numerator rounded to an integer is 0x000262e4.
+    ; Round (512*(12*21+8)-4) * 1.193182 / elapsed ticks to MHz.
+    ; The numerator rounded to an integer is 0x00026c70.
     mov dx, 2
-    add ax, 0x62e4
+    add ax, 0x6c70
     adc dx, 0
     div cx
     mov [boot_cpu_mhz], al
