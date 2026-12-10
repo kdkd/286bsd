@@ -47,7 +47,7 @@ function request(path, method = 'GET') {
 }
 
 async function startHttpd() {
-  const start = await command('/spool/httpd 8080 /root/atinfo &', 'started PID');
+  const start = await command('/spool/bin/httpd 8080 /root/atinfo &', 'started PID');
   const pid = start.match(/started PID (\d+)/)[1];
   const ready = /\*\.8080[^\r\n]*LISTEN/;
   for (let attempt = 0; attempt < 20; attempt++) {
@@ -61,14 +61,20 @@ async function startHttpd() {
 try {
   await expect('at286% ');
   await command('srcmount', 'Mounted read-only /usr/src overlay');
-  await command('cc -o /root/atinfo /usr/src/ports/extra/atinfo.c', 'cc: wrote /root/atinfo');
-  await command('cc -o /spool/httpd /usr/src/ports/extra/httpd.c', 'cc: wrote /spool/httpd');
+  await command('cc -o /spool/atinfo /usr/src/ports/extra/atinfo.c', 'cc: wrote /spool/atinfo');
+  await command('cp /spool/atinfo /root/atinfo', 'at286% ');
+  await command('file /root/atinfo', '/root/atinfo: 286BSD native i286 executable');
+  await command('mkdir /spool/bin', 'at286% ');
+  await command('cc -o /spool/bin/httpd /usr/src/ports/extra/httpd.c', 'cc: wrote /spool/bin/httpd');
+  const hardware = await command('dmesg', 'cpu0: ');
+  const cpu = hardware.split('\r\n').find(line => line.startsWith('cpu0: '));
+  assert.ok(cpu, hardware);
   const first = await startHttpd();
   const info = await request('/cgi-bin/status');
   assert.equal(info.status, 200);
   assert.equal(info.headers.get('content-type'), 'text/plain');
   const report = await info.text();
-  assert.match(report, /cpu0: 80286 instruction set/);
+  assert.ok(report.includes(cpu), report);
   assert.match(report, /wdc0: ATA PIO/);
   const slots = report.match(/\/spool: (\d+) used, (\d+) free slots/);
   assert.ok(slots, report);
@@ -89,7 +95,8 @@ try {
   await startHttpd();
   const restarted = await request('/cgi-bin/status');
   assert.equal(restarted.status, 200);
-  assert.match(await restarted.text(), /cpu0: 80286 instruction set/);
+  const restartedReport = await restarted.text();
+  assert.ok(restartedReport.includes(cpu), restartedReport);
 
   await command('write /root/gateway.c int main(void) { puts("Invalid CGI header"); return 0; }', 'at286% ');
   await command('cc -o /root/atinfo /root/gateway.c', 'cc: wrote /root/atinfo');
@@ -101,7 +108,13 @@ try {
   const params = await request('/cgi-bin/status?test=again%20now');
   assert.equal(params.status, 200);
   assert.equal(await params.text(), '-g\r\nGET\r\ntest=again%20now\r\n');
-  console.log('Passed: HTTP runs the native status program, survives a daemon restart, and handles handler failures.');
+  await command('cp /spool/atinfo /root/atinfo', 'at286% ');
+  await command('write /root/rc.conf httpd_enable=YES', 'at286% ');
+  await command('reboot', 'started PID');
+  const automatic = await request('/cgi-bin/status');
+  assert.equal(automatic.status, 200);
+  assert.match(await automatic.text(), /\/spool: \d+ used, \d+ free slots/);
+  console.log('Passed: HTTP runs the copied native status program and restarts from rc.conf after reboot.');
 } finally {
   guest.kill();
   await closed;

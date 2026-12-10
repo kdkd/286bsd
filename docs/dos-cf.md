@@ -191,6 +191,11 @@ live `/spool` slot counts. On the AT, use its IP address and port 8080.
 It accepts GET and HEAD at `/cgi-bin/status`, passes `-g`, the method,
 and the query string as arguments, and reads the CGI response on stdout.
 
+To start the example at boot, copy `/spool/bin/atinfo` to `/root/atinfo`
+and set
+`httpd_enable=YES` in `/root/rc.conf`. The default port is 8080. Set
+`httpd_port` or `httpd_program` there to use a different port or program.
+
 For a restart from the shell that started it, run `kill PID` followed
 by `wait PID` before launching the replacement. This frees the worker
 slot that the replacement needs to run its CGI program.

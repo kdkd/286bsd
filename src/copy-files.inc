@@ -154,9 +154,20 @@ copy_file:
     mov si, [U(file_original)]
     mov ax, FS_TEXT
     test si, si
-    jz .copy_kind
+    jz .check_kind
     mov al, [si+FILE_KIND]
+.check_kind:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp al, FS_TEXT
+    jne .copy_kind
+    mov si, [U(file_source)]
+    push ax
+    call exec_lookup_image
+    pop ax
+    jc .copy_kind
+    mov al, FS_EXECUTABLE
 .copy_kind:
+%endif
     mov [di+FILE_KIND], al
     mov [di+FILE_LENGTH], cx
     lea di, [di+FILE_DATA]
