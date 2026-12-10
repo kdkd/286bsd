@@ -768,7 +768,8 @@ proc_identity:
     mov ax, [session_user+si]
     jmp sys_return
 
-; Workers inherit the account and parent shell of their terminal.
+; Workers inherit the terminal account and keep their fork parent until
+; reparented to the shell.
 proc_getid:
     mov ax, [bp+F_BX]
     cmp ax, 2
@@ -778,22 +779,28 @@ proc_getid:
     tty_slot_from di, bx
     mov di, [session_user+di]
     shl di, 2
-    sub ax, 2
     shl ax, 1
     add di, ax
-    mov ax, [process_ids+di]
-    jmp sys_return
+    mov ax, [process_ids+di-4]
+    jmp .return
 .process:
     test ax, ax
     jz .pid
     xor ax, ax
     cmp bx, 2*TTY_COUNT
-    jb sys_return
+    jb .return
+%ifdef CF_COMMAND_OVERLAYS
+    mov ax, [ss:WORKER_PARENT_OFFSET+bx]
+    test ax, ax
+    jnz .number
+%endif
     tty_slot bx
 .pid:
     mov ax, bx
+.number:
     shr ax, 1
     inc ax
+.return:
     jmp sys_return
 
 process_ids dw 0,0, 0,0, GUEST_UID,GUEST_GID, GAMES_UID,GAMES_GID, OPERATOR_UID,OPERATOR_GID

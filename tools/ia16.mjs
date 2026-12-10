@@ -201,10 +201,11 @@ fd_io:
     pop bp
     ret
 
-%macro trap 3-5
+%macro trap 2-5
 section .text.%1 progbits alloc exec nowrite align=1
 global %1
 %1:
+%if %0 >= 3
     push bp
     mov bp, sp
     push bx
@@ -215,10 +216,13 @@ global %1
 %if %0 >= 5
     mov %5, [bp+8]
 %endif
+%endif
     mov ax, %2
     int ${constant('SYSCALL')}
+%if %0 >= 3
     pop bx
     pop bp
+%endif
     ret
 %endmacro
 
@@ -228,11 +232,55 @@ trap dup2, ${constant('SYS_DUP2')}, bx, dx
 trap getenv, ${constant('SYS_GETENV')}, dx
 trap listen, ${constant('SYS_LISTEN')}, bx, dx
 trap shutdown, ${constant('SYS_SHUTDOWN')}, bx, dx
+trap fork, ${constant('SYS_FORK')}
+trap waitpid, ${constant('SYS_WAITPID')}, bx, dx, cx
+trap pipe, ${constant('SYS_PIPE')}, dx
+trap sleep, ${constant('SYS_SLEEP_BLOCK')}, bx
+trap sbrk, ${constant('SYS_SBRK')}, bx
+trap isatty, ${constant('SYS_ISATTY')}, bx
 
 %macro sys 1
     mov ax, %1
     int ${constant('SYSCALL')}
 %endmacro
+
+%macro identity 2
+section .text.%1 progbits alloc exec nowrite align=1
+global %1
+%1:
+    push bx
+    mov bx, %2
+    sys ${constant('SYS_GETID')}
+    pop bx
+    ret
+%endmacro
+
+identity getpid, 0
+identity getppid, 1
+identity getuid, 2
+identity getgid, 3
+
+; The kernel accepts a forward argument vector. Cdecl's variadic argument
+; words already form this vector for execl, including its null terminator.
+%macro path_call 3
+section .text.%1 progbits alloc exec nowrite align=1
+global %1
+%1:
+    push bp
+    mov bp, sp
+    push si
+    mov si, [bp+4]
+    %3 dx, [bp+6]
+    sys %2
+    pop si
+    pop bp
+    ret
+%endmacro
+
+path_call execl, ${constant('SYS_EXECV')}, lea
+path_call execv, ${constant('SYS_EXECV')}, mov
+path_call execvp, ${constant('SYS_EXECVP')}, mov
+path_call resolve, ${constant('SYS_RESOLVE')}, mov
 
 ${socketAbi}
 %include "worker-socket.inc"
@@ -267,19 +315,6 @@ socket_call accept, SYS_ACCEPT, 3
 socket_call sendto, SYS_SENDTO, 6
 socket_call recvfrom, SYS_RECVFROM, 6
 socket_call poll, SYS_POLL, 3
-
-section .text.resolve progbits alloc exec nowrite align=1
-global resolve
-resolve:
-    push bp
-    mov bp, sp
-    push si
-    mov si, [bp+4]
-    mov dx, [bp+6]
-    sys ${constant('SYS_RESOLVE')}
-    pop si
-    pop bp
-    ret
 
 section .text.putchar progbits alloc exec nowrite align=1
 global putchar

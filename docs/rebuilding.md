@@ -728,6 +728,12 @@ and a null-terminated `argv` to C `main`. It provides `exit`, `_exit`,
 directory calls include `stat`, `fstat`, `ftruncate`, `getcwd`,
 `chdir`, `mkdir`, `rmdir`, `unlink`, and `sync`. `gettimeofday`
 reads the RTC with one-second resolution.
+Programs can create pipes, fork, replace their image with `execl`,
+`execv`, or `execvp`, and collect an exit status with `waitpid`.
+`getpid`, `getppid`, `getuid`, `getgid`, `sleep`, `isatty`, and `sbrk`
+use the same interfaces as native `cc`. A forked child sees the calling
+process as its parent. The child's terminal shell takes over when the
+parent exits.
 The `<unistd.h>` declaration for GCC IA-16 uses a 32-bit `long`
 offset and result for `lseek`. `lseek32` also accepts an in/out pair
 of low and high words, as it does with native `cc`.

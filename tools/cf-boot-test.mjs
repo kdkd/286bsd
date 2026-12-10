@@ -3195,10 +3195,11 @@ async function checkFork(guest, expect, command) {
       'puts("fork child replaced"); return 42;}',
     ]],
     ['/spool/fork-parent.c', [
-      'int main(void){char b[1]; int st[1]; int fd,pid,other;',
+      'int main(void){char b[1]; int st[1]; int fd,pid,other,parent;',
       'fd=open("/tmp/fork-data",0); if(fd!=3 || read(fd,b,1)!=1 || b[0]!=97) return 30;',
+      'parent=getpid();',
       'pid=fork(); if(pid<0) return 31;',
-      'if(!pid){if(read(fd,b,1)!=1 || b[0]!=98) return 32; sleep(2);',
+      'if(!pid){if(getppid()!=parent || read(fd,b,1)!=1 || b[0]!=98) return 32; sleep(2);',
       'return execl("/spool/fork-child","fork-exec",0);}',
       'if(waitpid(pid,st,WNOHANG)) return 33;',
       'other=fork(); if(other<0) return 36; if(!other) return 17;',
@@ -3245,7 +3246,7 @@ async function checkFork(guest, expect, command) {
   for (const file of [...sources.map(([path]) => path), '/tmp/fork-data', '/spool/fork-child', '/root/fork-in.c']) {
     await command('rm ' + file, prompt);
   }
-  console.log('Passed: fork and waitpid share offsets, reap multiple children, support execl and tty input, report signals and reparent children.');
+  console.log('Passed: fork and waitpid preserve parent IDs and shared offsets, reap multiple children, support execl and tty input, report signals and reparent children.');
 }
 
 async function checkWorkerEnvironment(command) {
