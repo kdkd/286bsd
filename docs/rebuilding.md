@@ -722,11 +722,13 @@ The split CF shell can launch small freestanding programs built with GCC
 IA-16. The host tool generates a linker script and a startup object
 source for the current shell layout. The startup code passes `argc`
 and a null-terminated `argv` to C `main`. It provides `exit`, `_exit`,
-`open`, `close`, `read`, `write`, and `lseek`. Use
-`long lseek(int fd, long offset, int whence)` for 32-bit offsets. The
-linker allows up to 3,328 bytes of code
-and 512 bytes of initialized and zero-filled static data. Install GCC
-IA-16 and its matching binutils on a build host. [GCC IA-16](https://github.com/tkchia/gcc-ia16)
+`open`, `close`, `read`, `write`, `lseek`, `puts`, `putchar`,
+`strlen`, `malloc`, `calloc`, `realloc`, and `free`. Use
+`long lseek(int fd, long offset, int whence)` for 32-bit offsets.
+The linker allows up to 3,328 bytes of code and 512 bytes of static
+data, including zero-initialized variables. Use extended RAM for the
+process heap. Install GCC IA-16 and matching binutils on the build
+host. [GCC IA-16](https://github.com/tkchia/gcc-ia16)
 
 Build the shell and generate the linker and startup files from the
 same checkout that builds the target image.
@@ -761,6 +763,10 @@ can transfer it on a DOS CF card and copy it from `/dos` after boot.
 This path uses a small 286BSD
 startup layer. Ports that use additional libc functions need matching
 286BSD wrappers.
+
+The imported FreeBSD 2.2.8 `true.c` and `yes.c` build with the same
+commands. Compile the original files with `-std=gnu89 -Dlint`. Both
+ran on the DOSBox-X 286 CPU model, including piping `yes` into `head`.
 
 ## Program network clients and servers
 

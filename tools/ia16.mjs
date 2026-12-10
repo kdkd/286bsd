@@ -9,7 +9,7 @@ if (!shellPath || !input || extra.length ||
     '       node tools/ia16.mjs pack SHELL.BIN PROGRAM.ELF OUTPUT');
 }
 
-const shell = shellBinary(readFileSync(shellPath)).values;
+const { values: shell, imports } = shellBinary(readFileSync(shellPath));
 if (!shell.has('shell_cc_overlay_size')) throw new Error('Use a split CF shell binary');
 
 function layoutValue(name) {
@@ -24,12 +24,23 @@ const textLimit = layoutValue('literal_buffer') - layoutValue('executable');
 const dataLimit = layoutValue('executable_end') - layoutValue('literal_buffer');
 
 function writeLayout(directory) {
-  const abi = readFileSync(new URL('../src/abi.inc', import.meta.url), 'ascii');
+  const abi = readFileSync(new URL('../src/abi.inc', import.meta.url), 'ascii') + '\n' +
+    readFileSync(new URL('../src/cc-layout.inc', import.meta.url), 'ascii');
   const constant = (name) => {
-    const value = abi.match(new RegExp('^%define ' + name + ' +([^\\s]+)', 'm'))?.[1];
+    const value = abi.match(new RegExp('^[ \\t]*%define ' + name + ' +([^\\s]+)', 'm'))?.[1];
     if (!value) throw new Error('Missing kernel ABI constant ' + name);
     return value;
   };
+  const workerRoutine = (name) => {
+    const offset = imports.get('compiler_lib_' + name) - imports.get('compiler_worker_image');
+    if (!Number.isInteger(offset) || offset < 0 || offset >= layoutValue('worker_image_bytes')) {
+      throw new Error('Shell layout is missing worker routine ' + name);
+    }
+    return offset;
+  };
+  // These targets index the worker library's three-byte jump entries.
+  const sharedRoutine = (name) => 3 * (Number(constant('CC_' + name + '_TARGET')) -
+    Number(constant('CC_DECIMAL_TARGET')));
   const crt = `bits 16
 cpu 286
 
@@ -149,6 +160,65 @@ fd_io:
     pop bx
     pop bp
     ret
+
+section .text.libc progbits alloc exec nowrite align=1
+global puts, putchar, strlen
+putchar:
+    push bp
+    mov bp, sp
+    push bx
+    mov ax, [bp+4]
+    mov bx, ${workerRoutine('putchar')}
+    call bx
+    pop bx
+    pop bp
+    ret
+
+puts:
+    mov ax, ${workerRoutine('puts')}
+    jmp string_call
+strlen:
+    mov ax, ${workerRoutine('strlen')}
+string_call:
+    push bp
+    mov bp, sp
+    push bx
+    push si
+    mov si, [bp+4]
+    mov bx, ax
+    call bx
+    pop si
+    pop bx
+    pop bp
+    ret
+
+%macro shared 3
+section .text.%1 progbits alloc exec nowrite align=1
+global %1
+%1:
+    push bp
+    mov bp, sp
+    push bx
+    push si
+    push di
+    push es
+    push word [bp+4]
+%if %3 = 2
+    push word [bp+6]
+%endif
+    call ${constant('WORKER_LIBRARY_SELECTOR')}:%2
+    pop es
+    pop di
+    pop si
+    pop bx
+    pop bp
+    ret
+%endmacro
+
+shared malloc, ${sharedRoutine('MALLOC')}, 1
+shared free, ${sharedRoutine('FREE')}, 1
+shared calloc, ${sharedRoutine('CALLOC')}, 2
+shared realloc, ${sharedRoutine('REALLOC')}, 2
 `;
   const linker = `OUTPUT_FORMAT(elf32-i386)
 ENTRY(_start)
