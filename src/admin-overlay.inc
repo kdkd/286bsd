@@ -21,6 +21,12 @@
 %include "subshell-state.inc"
 %include "eval.inc"
 %include "shell-fd.inc"
+%define cmd_kill overlay_kill
+%include "kill-user.inc"
+%undef cmd_kill
+%define cmd_srcmount overlay_srcmount
+srcmount_code
+%undef cmd_srcmount
 %include "set-variables.inc"
 %include "shell-var-bank.inc"
 %define cmd_mount_msdos overlay_mount_msdos

@@ -30,29 +30,35 @@ run_line_segment:
     jmp script_check_failure
 .group:
     call prepare_group
-    test al, GROUP_QUIET
+    test ah, ah
     jz .run_group
-    push word [U(stderr_to_null)]
-    mov byte [U(stderr_to_null)], 1
-    and al, ~GROUP_QUIET
+    push dx
+    push bx
     call .run_group
-    pop cx
-    mov [U(stderr_to_null)], cl
+    pop bx
+    mov [U(stdout_descriptor)], bl
+    pop bx
+    mov [U(stderr_to_null)], bx
     ret
 .run_group:
-    test ax, ax
+    test al, al
     jnz .private_group
     jmp run_command_list
 .private_group:
-    cmp ax, 2
+    cmp al, 2
     jb run_command_list.missing_command
     ja .piped_group
     call run_subshell_group
     jmp script_check_failure
 .piped_group:
+    cmp al, 3
+    jne .redirect_failed
     call run_line_pipeline
     mov word [U(group_source)], 0
     ret
+.redirect_failed:
+    mov ax, 1
+    jmp script_check_failure
 run_subshell_group:
     push si
     call subshell_save
@@ -336,14 +342,15 @@ run_pipeline:
     ret
 .stderr_scope:
     mov al, [U(redirect_append)]
-    test al, REDIRECT_STDERR | REDIRECT_QUIET
+    test al, REDIRECT_STDERR | REDIRECT_QUIET | REDIRECT_ERROR_FD
     jz .last_command
     and al, REDIRECT_QUIET
-    xchg al, [U(stderr_to_null)]
+    mov ah, [U(redirect_error_fd)]
+    xchg ax, [U(stderr_to_null)]
     push ax
     call .last_command
-    pop dx
-    mov [U(stderr_to_null)], dl
+    pop bx
+    mov [U(stderr_to_null)], bx
     ret
 .last_command:
     cmp byte [U(substitution_active)], 0
@@ -447,6 +454,7 @@ reset_pipeline:
     mov [U(redirect_path)], ax
 %ifdef CF_COMMAND_OVERLAYS
     mov [U(redirect_append)], ax   ; Clear both redirection flag bytes.
+    mov [U(redirect_error_fd)], al
 %else
     mov [U(redirect_append)], al
 %endif
@@ -786,7 +794,10 @@ shell_word_spaces:
 ; Explicit quoting or escaping requires exactly one decoded operand.
 shell_path_operand:
     call shell_path_quoted
-    jnc .done
+    jnc shell_single_path.done
+
+; Decode exactly one path and ignore shell delimiters after it.
+shell_single_path:
     call shell_path_word
     jc .done
     mov si, dx
@@ -943,6 +954,7 @@ pipeline_full db "sh: pipe or output file full",13,10,0
 %ifdef CF_COMMAND_OVERLAYS
 redirect_stderr db "2>&1",0
 stderr_to_null db 0
+stderr_descriptor db 0
 stdout_descriptor db 0
 %endif
 pipe_name db "-",0
@@ -963,6 +975,7 @@ redirect_length dw 0
 redirect_append db 0
 %ifdef CF_COMMAND_OVERLAYS
 redirect_expand db 0
+redirect_error_fd db 0
 PIPE_STATE_BYTES equ $-pipe_length
 group_source dw 0
 group_capture_active db 0

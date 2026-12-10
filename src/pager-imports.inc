@@ -81,6 +81,7 @@ shell_import "pager_spool_root_path", spool_root_path
 shell_import "pager_split_argument", split_argument
 shell_import "pager_spool_stat", spool_stat
 shell_import "pager_stderr_to_null", stderr_to_null
+shell_import "pager_stderr_descriptor", stderr_descriptor
 shell_import "pager_stdout_descriptor", stdout_descriptor
 shell_import "pager_stream_cat", stream_cat
 shell_import "pager_stream_more", stream_more

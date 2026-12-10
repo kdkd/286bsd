@@ -12,10 +12,8 @@ overlay_exec:
     lodsb
     cmp al, '>'
     jne .usage
-    cmp word [si], '&-'
-    je .close
     cmp byte [si], '&'
-    je .usage
+    je .descriptor
     mov cx, O_WRONLY | O_CREAT | O_TRUNC
     cmp byte [si], '>'
     jne .open
@@ -37,15 +35,64 @@ overlay_exec:
     call resolve_path
     jc .open_error
     mov dx, U(path_buf)
+.open_file:
     sys SYS_FD_OPEN
     test ax, ax
     js .open_error
     jmp ok
-.close:
-    add si, 2
+.descriptor:
+    inc si
+    call skip_spaces
+    cmp byte [si], 0
+    je .usage
+    lodsb
     call skip_spaces
     cmp byte [si], 0
     jne .usage
+    cmp al, '-'
+    je .close
+    xor ah, ah
+    sub al, '1'
+    cmp al, 8
+    ja .usage
+    inc ax
+    cmp al, 1
+    jne .source
+    mov al, [U(stdout_descriptor)]
+    test al, al
+    jz .terminal
+    shr al, REDIRECT_FD_SHIFT
+.source:
+    cmp al, 2
+    je .stderr
+.duplicate:
+    mov dx, bx
+    mov bx, ax
+    sys SYS_DUP2
+    test ax, ax
+    jns ok
+    say exec_duplicate_error
+    mov ax, 1
+    ret
+.stderr:
+    cmp byte [U(stderr_to_null)], 0
+    jne .quiet
+    mov al, [U(stderr_descriptor)]
+    test al, al
+    jnz .duplicate
+    jmp .terminal
+.quiet:
+    mov dx, U(null_path)
+    jmp .device
+.terminal:
+    mov ax, [U(redirect_path)]
+    or ax, [U(pipe_count)]
+    jnz .usage
+    mov dx, U(exec_tty_path)
+.device:
+    mov cx, O_WRONLY
+    jmp .open_file
+.close:
     sys SYS_FD_CLOSE
     jmp ok
 .open_error:
@@ -57,5 +104,7 @@ overlay_exec:
     mov ax, 2
     ret
 
-fd_exec_usage db "usage: exec N>FILE, N>>FILE or N>&- (N is 3 to 9)",13,10,0
+fd_exec_usage db "usage: exec N>FILE, N>>FILE, N>&M or N>&- (N is 3 to 9)",13,10,0
 exec_open_error db "exec: cannot open redirection",13,10,0
+exec_duplicate_error db "exec: bad file descriptor",13,10,0
+exec_tty_path db "/dev/tty",0

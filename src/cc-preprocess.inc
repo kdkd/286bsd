@@ -159,11 +159,13 @@ cc_pp_line:
     cmp byte [U(stderr_to_null)], 0
     jne .invalid
     push si
-    say cc_pp_error_prefix
+    mov si, U(cc_pp_error_prefix)
+    call print_stderr
     pop si
     call skip_spaces
-    call print
-    say newline
+    call print_stderr
+    mov si, U(newline)
+    call print_stderr
     jmp .invalid
 .keep:
     mov al, 1

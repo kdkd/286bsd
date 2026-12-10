@@ -28,7 +28,11 @@ script_trace_command:
 write_stderr_span:
     cmp byte [U(stderr_to_null)], 0
     jne write_fd_span.done
-    mov bx, 2
+    xor bx, bx
+    mov bl, [U(stderr_descriptor)]
+    test bl, bl
+    jnz write_fd_span
+    mov bl, 2
 write_fd_span:
 .next:
     sys SYS_FD_WRITE
@@ -40,6 +44,20 @@ write_fd_span:
     sys SYS_YIELD
     jmp .next
 .done:
+    ret
+
+print_stderr:
+    mov dx, U(print)
+    jmp print_with_stderr
+print_number_stderr:
+    mov dx, U(print_number)
+print_with_stderr:
+    mov bl, 2 << REDIRECT_FD_SHIFT
+    xchg bl, [U(stdout_descriptor)]
+    push bx
+    call dx
+    pop bx
+    mov [U(stdout_descriptor)], bl
     ret
 
 script_trace_prefix db "+ "

@@ -6,6 +6,7 @@
 %endif
 org shell_overlay_base
 %include "path.inc"
+%include "source-mount.inc"
 %include "system-entry.inc"
 %include "storage-user.inc"
 %include "net-command-tools.inc"

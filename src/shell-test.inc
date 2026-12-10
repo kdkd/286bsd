@@ -274,6 +274,9 @@ test_terminal_descriptor:
 .stderr:
     cmp byte [U(stderr_to_null)], 0
     jne test_no
+    mov al, [U(stderr_descriptor)]
+    test al, al
+    jnz .explicit
     mov ax, [U(pipe_index)]
     cmp ax, [U(pipe_count)]
     jb test_yes                 ; Only the final redirect can capture stderr.

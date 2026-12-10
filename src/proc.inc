@@ -357,10 +357,8 @@ proc_exec:
     push dx
     call vfs_bind_input
     jc .bound
-    call vfs_bind_stderr
-    jc .bound
     call vfs_inherit_shell
-    clc
+    call vfs_bind_output
 .bound:
     pop dx
     jc .input_error

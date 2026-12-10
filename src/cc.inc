@@ -79,7 +79,7 @@ cmd_cc:
 %endif
 .source:
 %ifdef CF_COMMAND_OVERLAYS
-    call shell_path_operand
+    call shell_single_path
     jc .usage
 %endif
     cmp byte [si], 0
@@ -153,7 +153,7 @@ cmd_cc:
 %endif
 %ifdef CF_COMMAND_OVERLAYS
     mov si, [U(cc_diagnostic)]
-    call print
+    call print_stderr
 %else
     say syntax_msg
 %endif
@@ -199,10 +199,19 @@ cmd_cc:
 %endif
 .line_number:
     push cx
+%ifdef CF_COMMAND_OVERLAYS
+    mov si, U(cc_near_line)
+    call print_stderr
+    pop ax
+    call print_number_stderr
+    mov si, U(newline)
+    call print_stderr
+%else
     say cc_near_line
     pop ax
     call print_number
     say newline
+%endif
 %endif
 .failed:
     mov ax, 1
@@ -211,8 +220,11 @@ cmd_cc:
 %ifdef CF_COMMAND_OVERLAYS
     cmp byte [U(stderr_to_null)], 0
     jne .failed
-%endif
+    mov si, U(cc_usage)
+    call print_stderr
+%else
     say cc_usage
+%endif
     jmp .failed
 
 cc_translation_unit:

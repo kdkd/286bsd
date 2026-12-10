@@ -68,22 +68,11 @@ parse_operators:
     jz .ordinary
     push si
     mov si, di
-    call skip_spaces
-    mov dl, [si]
-    sub dl, '2'
-    cmp dl, 7
-    ja .other_descriptor
-    add dl, 2
-    inc si
-    call skip_spaces
-    cmp byte [si], 0
-    jne .other_descriptor
+    call redirect_duplicate_operand
     pop si
+    jc .ordinary
     mov al, 1
     jmp .accepted
-.other_descriptor:
-    pop si
-    jmp .ordinary
 %endif
 .operator:
     call parse_operand
@@ -209,6 +198,8 @@ parse_operators:
 .stderr_suffix:
     add si, 2
     call skip_spaces
+    cmp byte [si], '&'
+    je .stderr_descriptor
     call shell_path_word
     jc .error
     cmp byte [si], 0
@@ -219,19 +210,20 @@ parse_operators:
     jne .error
     or byte [U(redirect_append)], REDIRECT_QUIET
     jmp .finish
-.stdout_suffix:
+.stderr_descriptor:
+    inc si
+    call redirect_duplicate_operand
+    jc .error
     cmp dl, 2
-    je .record_descriptor
-    pusha
-    xor bx, bx
-    mov bl, dl
-    xor cx, cx
-    xor dx, dx
-    sys SYS_FD_WRITE
-    test ax, ax
-    popa
-    js .bad_descriptor
-.record_descriptor:
+    je .finish
+    call check_open_redirect
+    jc .bad_descriptor
+    mov [U(redirect_error_fd)], dl
+    or byte [U(redirect_append)], REDIRECT_ERROR_FD
+    jmp .finish
+.stdout_suffix:
+    call check_open_redirect
+    jc .bad_descriptor
     shl dl, REDIRECT_FD_SHIFT
     or [U(redirect_append)], dl
     jmp .finish
@@ -377,6 +369,41 @@ parse_operand:
 
 %ifdef CF_COMMAND_OVERLAYS
 redirect_descriptor_error db "sh: bad file descriptor",13,10,0
+
+; Read a single output descriptor followed by optional whitespace.
+redirect_duplicate_operand:
+    call skip_spaces
+    mov dl, [si]
+    sub dl, '2'
+    cmp dl, 7
+    ja .bad
+    add dl, 2
+    inc si
+    call skip_spaces
+    cmp byte [si], 0
+    jne .bad
+    clc
+    ret
+.bad:
+    stc
+    ret
+
+; A zero-byte write verifies that a numbered destination is writable.
+check_open_redirect:
+    cmp dl, 2
+    je .done
+    pusha
+    xor bx, bx
+    mov bl, dl
+    xor cx, cx
+    xor dx, dx
+    sys SYS_FD_WRITE
+    test ax, ax
+    popa
+    jns .done
+    stc
+.done:
+    ret
 
 ; Keep the quotes and escapes when expansion is still needed. AL tells
 ; the caller whether the pathname has been decoded or must be expanded.

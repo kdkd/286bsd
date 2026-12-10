@@ -5,11 +5,14 @@ admin_import "asm_prefix", asm_prefix
 admin_import "bootstrap_output", bootstrap_output
 admin_import "cc_source", cc_source
 admin_import "cmd_tty", cmd_tty
+admin_import "cmd_bg", cmd_bg
+admin_import "cmd_stop", cmd_stop
 admin_import "copy_string", copy_string
 admin_import "crc_chunk", crc_chunk
 admin_import "cwd_path", cwd_path
 admin_import "dot_exit", dot_exit
 admin_import "disk_input_operand", disk_input_operand
+admin_import "do_jobctl", do_jobctl
 admin_import "empty_string", empty_string
 admin_import "exec_path", exec_path
 admin_import "exec_path_set", exec_path_set
@@ -37,6 +40,7 @@ admin_import "lookup_system", lookup_system
 admin_import "match_child", match_child
 admin_import "newline", newline
 admin_import "next_system_entry", next_system_entry
+admin_import "null_path", null_path
 admin_import "ok", ok
 admin_import "open_file", open_file
 admin_import "parse_line_count.number", parse_line_count.number
@@ -73,12 +77,16 @@ admin_import "split_argument", split_argument
 admin_import "spool_root_path", spool_root_path
 admin_import "spool_stat", spool_stat
 admin_import "src_record", src_record
+admin_import "stderr_to_null", stderr_to_null
+admin_import "stderr_descriptor", stderr_descriptor
+admin_import "stdout_descriptor", stdout_descriptor
 admin_import "stream_open", stream_open
 admin_import "stream_read", stream_read
 admin_import "system_decode_kind", system_decode_kind
 admin_import "system_decode_path", system_decode_path
 admin_import "system_files", system_files
 admin_import "wait_refresh", wait_refresh
+admin_import "worker_error", worker_error
 admin_import "write_span", write_span
 %ifdef CF_NATIVE_SOCKETS
 admin_import "mark_file_changed", mark_file_changed

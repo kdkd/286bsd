@@ -134,10 +134,10 @@ overlay_command cmd_rm, 2, overlay_rm
 overlay_command cmd_rmdir, 2, overlay_rmdir
 overlay_command cmd_cp, CF_FILES_OVERLAY, overlay_cp
 overlay_command cmd_mv, CF_FILES_OVERLAY, overlay_mv
-overlay_command cmd_kill, 5, overlay_kill
+overlay_command cmd_kill, 3, overlay_kill
 overlay_command cmd_write, 5, overlay_write
 overlay_command cmd_append, 5, overlay_append
-overlay_command cmd_srcmount, 5, overlay_srcmount
+overlay_command cmd_srcmount, 3, overlay_srcmount
 overlay_command cmd_pwd, 5, overlay_pwd
 overlay_command cmd_cd, 5, overlay_cd
 overlay_command cd_path, 5, overlay_cd_path

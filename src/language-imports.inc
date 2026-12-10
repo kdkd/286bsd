@@ -22,10 +22,10 @@ shell_import "language_SCRIPT_PATTERN_BYTES", SCRIPT_PATTERN_BYTES
 shell_import "language_STREAM_STATE_WORDS", STREAM_STATE_WORDS
 shell_import "language_after_cr", after_cr
 shell_import "language_asm_prefix", asm_prefix
+shell_import "language_stderr_to_null", stderr_to_null
+shell_import "language_stdout_descriptor", stdout_descriptor
 shell_import "language_capture_output", capture_output
 shell_import "language_cc_source", cc_source
-shell_import "language_cmd_bg", cmd_bg
-shell_import "language_cmd_stop", cmd_stop
 shell_import "language_command_list_raw", command_list_raw
 shell_import "language_script_group_close", script_group_close
 shell_import "language_script_group_start", script_group_start
@@ -37,7 +37,6 @@ shell_import "language_copy_string", copy_string
 shell_import "language_cwd_path", cwd_path
 shell_import "language_disk_script_line", disk_script_line
 shell_import "language_disk_script_append", disk_script_append
-shell_import "language_do_jobctl", do_jobctl
 shell_import "language_drop_script_input", drop_script_input
 shell_import "language_ed_buffer", ed_buffer
 shell_import "language_edit_interrupt", edit_interrupt
@@ -151,7 +150,6 @@ shell_import "language_stream_read", stream_read
 shell_import "language_substitute_syntax", substitute_syntax
 shell_import "language_substitution_active", substitution_active
 shell_import "language_update_file", update_file
-shell_import "language_worker_error", worker_error
 shell_import "language_write_bytes", write_bytes
 shell_import "language_write_error", write_error
 shell_import "language_write_stderr_span", write_stderr_span

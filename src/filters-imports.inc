@@ -13,6 +13,7 @@ shell_import "filters_PIPE_MAX", PIPE_MAX
 shell_import "filters_PIPE_EXPAND_INPUT", PIPE_EXPAND_INPUT
 shell_import "filters_PIPE_EXPAND_OUTPUT", PIPE_EXPAND_OUTPUT
 shell_import "filters_REDIRECT_APPEND", REDIRECT_APPEND
+shell_import "filters_REDIRECT_ERROR_FD", REDIRECT_ERROR_FD
 shell_import "filters_REDIRECT_QUIET", REDIRECT_QUIET
 shell_import "filters_REDIRECT_STDERR", REDIRECT_STDERR
 shell_import "filters_REDIRECT_FD_SHIFT", REDIRECT_FD_SHIFT
@@ -24,6 +25,7 @@ shell_import "filters_pipe_stages", pipe_stages
 shell_import "filters_pipeline_bang", pipeline_bang
 shell_import "filters_redirect_append", redirect_append
 shell_import "filters_redirect_expand", redirect_expand
+shell_import "filters_redirect_error_fd", redirect_error_fd
 shell_import "filters_redirect_stderr", redirect_stderr
 shell_import "filters_script_here_length", script_here_length
 shell_import "filters_binary_name", binary_name

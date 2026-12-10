@@ -10,14 +10,20 @@ Use (COMMAND; COMMAND) to run a single-line group with private variables,
 arguments, shell options, and working directory. Exit returns from that
 group. File changes still take effect and the group returns its last
 command's status.
-A trailing >&2 or 1>&2 inside an assignment substitution sends output
-to standard error and leaves the captured value empty.
+A trailing >&N or 1>&N inside an assignment substitution sends output
+to that descriptor and leaves the captured value empty.
 Use exec N>FILE to open file descriptor N in the shell, exec N>>FILE
 to append, and exec N>&- to close it. N can be 3 through 9. A command
-ending in >&N or 1>&N writes to that descriptor. Programs launched
-by the shell inherit the open descriptors and share their file offsets.
+ending in >&N or 1>&N sends stdout to that descriptor. Use 2>&N to
+send stderr there. Programs launched by the shell inherit the open
+descriptors and share their file offsets.
+Use exec 6>&1 to save terminal output on descriptor 6. Use exec N>&M
+to copy an open output descriptor to another number.
 A standalone group can discard its diagnostic output with 2>/dev/null
 after the closing delimiter.
+Use 1>&N or 2>&N after a standalone group to send stdout or stderr to
+an open descriptor. The shell restores its previous destinations when
+the group finishes.
 A brace or parenthesized group can also supply the first stage of a
 pipeline. Use simple commands in that first stage. A trailing >&2 or
 1>&2 sends a command's standard output to standard error and outside

@@ -340,31 +340,51 @@ vfs_bind_input:
     stc
     jmp .restore
 
-; Set the worker's stderr destination and attach stdout to it on request.
-vfs_bind_stderr:
+; Bind each worker output to the selected open description.
+vfs_bind_output:
     mov di, [current]
     mov es, [user_alias+di]
     mov si, [bp+F_BX]
     mov cl, [es:si+EXEC_LAUNCH_FLAGS]
-    mov si, 1
-    mov ax, VFS_TTY | ((O_WRONLY | VFS_MODE_STDERR) << 8)
+    mov ch, [es:si+EXEC_LAUNCH_ERROR_FD]
     test cl, EXEC_LAUNCH_QUIET
+    jnz .quiet
+    test ch, ch
     jz .stdout
-    inc si
+    mov al, ch
+    xor ah, ah
+    mov si, ax
+    mov ax, 2
+    call .duplicate_open
+    jc .done
+    jmp .stdout
+.quiet:
+    mov si, 2
     mov ax, VFS_NULL | (O_WRONLY << 8)
-    jmp .allocate
+    call .allocate
+    jc .done
 .stdout:
-    mov ch, cl
-    shr ch, REDIRECT_FD_SHIFT
-    jz .unchanged
-    cmp ch, 2
-    ja .named
+    shr cl, REDIRECT_FD_SHIFT
+    jz .done
+    xor ch, ch
+    mov si, cx
+    cmp si, 2
+    je .alias_stderr
+    mov ax, 1
+    jmp .duplicate_open
+.alias_stderr:
+    call vfs_stdio_handle
+    mov di, [ss:di]
+    mov si, 1
+    test di, di
+    jnz .duplicate
+    mov ax, VFS_TTY | ((O_WRONLY | VFS_MODE_STDERR) << 8)
 .allocate:
     push cx
     call vfs_stdio_handle
     mov [vfs_open_handle], di
     call vfs_free_description
-    jc .free_failed
+    jc .allocated
     mov [vfs_open_slot], di
     push ax
     xor ah, ah
@@ -374,35 +394,22 @@ vfs_bind_stderr:
     pop ax
     mov [ss:di+VFS_MODE], ah
     call vfs_attach_description
+    clc
+.allocated:
     pop cx
-    test cl, EXEC_LAUNCH_QUIET
-    jz .unchanged
-    shr cl, REDIRECT_FD_SHIFT
-    jz .unchanged
-    cmp cl, 2
-    je .duplicate
-    mov ch, cl
-.named:
-    push bx
-    mov bx, [current]
-    mov cl, ch
-    xor ch, ch
-    mov si, cx
+.done:
+    ret
+.duplicate_open:
+    push ax
     call vfs_descriptor_number
-    pop bx
+    pop si
     jc .done
 .duplicate:
     push di
-    mov si, 1
     call vfs_stdio_handle
     pop si
     call vfs_duplicate_handle
-.unchanged:
     clc
-    ret
-.free_failed:
-    pop cx
-.done:
     ret
 
 vfs_stdin_handle:

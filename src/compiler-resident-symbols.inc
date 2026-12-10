@@ -31,13 +31,15 @@ compiler_import "path_buf", path_buf
 compiler_import "pipe_disk_name", pipe_disk_name
 compiler_import "print", print
 compiler_import "print_number", print_number
+compiler_import "print_stderr", print_stderr
+compiler_import "print_number_stderr", print_number_stderr
 compiler_import "read_small_file", read_small_file
 compiler_import "resolve_path", resolve_path
 compiler_import "root_buffer_a", root_buffer_a
 compiler_import "same", same
 compiler_import "save_native_program", save_native_program
 compiler_import "shell_overlay_base", shell_overlay_base
-compiler_import "shell_path_operand", shell_path_operand
+compiler_import "shell_single_path", shell_single_path
 compiler_import "shell_path_word", shell_path_word
 compiler_import "skip_spaces", skip_spaces
 compiler_import "stderr_to_null", stderr_to_null

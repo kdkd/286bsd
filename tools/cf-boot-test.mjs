@@ -2029,7 +2029,53 @@ async function checkNumberedOutput(command) {
   await command(`cat ${file}`, '\r\nreplacement\r\nfd5\r\nstdout\r\n');
   await command('exec 5>&-', prompt);
   await command(`rm /root/fd.c ${file} ${moved}`, prompt);
+  await command('exec 6>&1', prompt);
+  await command('test -t 6 && echo saved-terminal', '\r\nsaved-terminal\r\n');
+  await command('echo to-terminal >&6', '\r\nto-terminal\r\n');
+  await command(`exec 5>${file}`, prompt);
+  await command('exec 9>& 5', prompt);
+  await command('echo first >&5', prompt);
+  await command('exec 5>&-', prompt);
+  await command('echo second >&9', prompt);
+  await command('exec 9>&-', prompt);
+  await command('exec 6>&-', prompt);
+  await command(`cat ${file}`, '\r\nfirst\r\nsecond\r\n');
+  await command(`rm ${file}`, prompt);
   console.log('Passed: shell and worker output share numbered descriptors, including across rename, close, truncation, and append.');
+}
+
+async function checkGroupedOutput(command) {
+  const log = '/spool/group-output';
+  await command('write /root/group.c int main(void){write(1,"stdout\\r\\n",8);', prompt);
+  await command('append /root/group.c write(2,"stderr\\r\\n",8); return 37;}', prompt);
+  await command('LIBS=', prompt);
+  await command('cc /root/group.c $LIBS', 'bytes of 80286 code');
+  await command(`exec 5>${log}`, prompt);
+  await command("{ (eval 'echo invocation') 1>&5; (eval './a.out') 2>&5; }", '\r\nstdout\r\n');
+  await command('echo $?', '\r\n37\r\n');
+  const nested = '{ echo body; (echo child; ./a.out) 2>&5; } >&5';
+  assert.equal(await command(nested, prompt), nested + '\r\n' + prompt);
+  await command('echo $?', '\r\n37\r\n');
+  await command('./a.out > /spool/group-stdout 2>&5', prompt);
+  await command('cat /spool/group-stdout', '\r\nstdout\r\n');
+  await command('sh -x -c echo trace-scoped 2>&5', '\r\ntrace-scoped\r\n');
+  await command('RESULT=$(echo captured-stderr >&5)', prompt);
+  await command('echo "$? [$RESULT]"', '\r\n0 []\r\n');
+  await command(`cat ${log}`,
+    '\r\ninvocation\r\nstderr\r\nbody\r\nchild\r\nstdout\r\nstderr\r\nstderr\r\n+ echo trace-scoped\r\ncaptured-stderr\r\n');
+  await command('write /root/group.c #line 421 "configure"', prompt);
+  await command('append /root/group.c int main(void) { return ;', prompt);
+  const failed = 'cc /root/group.c 2>&5';
+  assert.equal(await command(failed, prompt), failed + '\r\n' + prompt);
+  await command('echo $?', '\r\n1\r\n');
+  await command(`tail -n 1 ${log}`, '\r\ncc: source line 421\r\n');
+  await command('exec 5>&-', prompt);
+  await command('(touch /spool/closed-group) 1>&5', 'sh: bad file descriptor');
+  await command('test ! -e /spool/closed-group && echo checked', '\r\nchecked\r\n');
+  await command('echo restored', '\r\nrestored\r\n');
+  await command(`rm /root/group.c /spool/group-stdout ${log}`, prompt);
+  await command('unset LIBS RESULT', prompt);
+  console.log('Passed: numbered descriptors route nested shell groups, native diagnostics and compiler errors and restore the caller streams.');
 }
 
 async function checkStdioInput(command) {
@@ -9126,6 +9172,7 @@ try {
       await checkBackgroundArguments(command);
       await checkStderrRedirect(command);
       await checkNumberedOutput(command);
+      await checkGroupedOutput(command);
       await checkStdioInput(command);
       await checkNativeShifts(command);
       await checkRegexGrep(command);

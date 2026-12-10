@@ -98,8 +98,10 @@ overlay_scan_substitution:
 .destination:
     inc si
     call skip_spaces
-    cmp byte [si], '2'
-    jne .invalid
+    mov al, [si]
+    sub al, '2'
+    cmp al, 7
+    ja .invalid
     inc si
     call skip_spaces
     cmp [si], bh

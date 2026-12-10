@@ -16,17 +16,11 @@
 %undef cmd_env
 make_options_code
 %include "completion.inc"
-%define cmd_kill overlay_kill
-%include "kill-user.inc"
-%undef cmd_kill
 %define cmd_write overlay_write
 %define cmd_append overlay_append
 line_write_code
 %undef cmd_write
 %undef cmd_append
-%define cmd_srcmount overlay_srcmount
-srcmount_code
-%undef cmd_srcmount
 %define cmd_pwd overlay_pwd
 %define cmd_cd overlay_cd
 %define cd_path overlay_cd_path

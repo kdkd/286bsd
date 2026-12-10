@@ -10,6 +10,7 @@ resident_symbol "overlay_find", overlay_find
 resident_symbol "overlay_host", overlay_host
 resident_symbol "overlay_hostname", overlay_hostname
 resident_symbol "overlay_ifconfig", overlay_ifconfig
+resident_symbol "overlay_kill", overlay_kill
 resident_symbol "overlay_logger", overlay_logger
 resident_symbol "overlay_md5", overlay_md5
 resident_symbol "overlay_meminfo", overlay_meminfo
@@ -20,6 +21,7 @@ resident_symbol "overlay_route", overlay_route
 resident_symbol "overlay_set_variables", overlay_set_variables
 resident_symbol "overlay_shell_prompt_value", overlay_shell_prompt_value
 resident_symbol "overlay_shell_var_init", overlay_shell_var_init
+resident_symbol "overlay_srcmount", overlay_srcmount
 resident_symbol "overlay_shutdown_failure", overlay_shutdown_failure
 resident_symbol "overlay_stty", overlay_stty
 resident_symbol "overlay_subshell_restore", overlay_subshell_restore

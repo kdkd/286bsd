@@ -9,7 +9,6 @@ org shell_overlay_base
 %include "file-shell-commands.inc"
 %include "make-options.inc"
 %include "shell-basic.inc"
-%include "source-mount.inc"
 %include "language-overlay.inc"
 
 %ifdef RESIDENT_SYMBOLS

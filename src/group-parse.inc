@@ -64,7 +64,7 @@ overlay_group_end:
     shr bp, 1
     cmp bp, 1
     je .outer
-    call group_skip_quiet
+    call group_skip_redirect
     cmp byte [si], ')'
     je .paren
     call script_group_tail
@@ -73,9 +73,8 @@ overlay_group_end:
     jnz .command
     jmp .bad
 .outer:
-    call group_skip_quiet
-    sbb dx, dx
-    jz .matched
+    call group_skip_redirect
+    jnc .matched
     cmp byte [si], '|'
     jne .matched
     cmp byte [si+1], '|'
@@ -93,9 +92,9 @@ overlay_prepare_group:
     test ax, ax
     jz .bad_saved
     mov di, ax
-    mov dl, [si]
+    mov cl, [si]
     pop si
-    cmp dl, '|'
+    cmp cl, '|'
     je .piped
     cmp byte [si], '('
     je .private
@@ -110,11 +109,7 @@ overlay_prepare_group:
 .finish:
     mov byte [di], 0
     inc si
-    test dh, dh
-    jz .ready
-    or al, GROUP_QUIET
-.ready:
-    ret
+    jmp group_bind_output
 .piped:
     cmp byte [U(group_capture_active)], 0
     jne .bad
@@ -125,22 +120,43 @@ overlay_prepare_group:
     mov byte [di], '.'
     mov si, di
     mov ax, 3
+    clc
     ret
 .bad_saved:
     pop si
 .bad:
     mov ax, 1
+    clc
     ret
 
-; Advance past a group-wide stderr redirect to /dev/null without
-; changing the command line during validation. Carry marks a redirect.
-group_skip_quiet:
+; Return the descriptor in DL and the group redirect type in DH.
+; Carry marks a consumed redirect. Validation does not change the line.
+group_skip_redirect:
     call skip_spaces
+    xor dx, dx
     cmp word [si], '2>'
+    je .stderr
+    cmp word [si], '1>'
+    je .stdout
+    cmp word [si], '>&'
     jne .ordinary
     push si
     add si, 2
+    mov dh, GROUP_STDOUT_FD
+    jmp .number
+.stdout:
+    push si
+    add si, 2
+    cmp byte [si], '&'
+    jne .bad
+    mov dh, GROUP_STDOUT_FD
+    jmp .ampersand
+.stderr:
+    push si
+    add si, 2
     call skip_spaces
+    cmp byte [si], '&'
+    je .stderr_number
     mov cl, [si]
     cmp cl, '"'
     je .quoted
@@ -155,20 +171,83 @@ group_skip_quiet:
     call asm_prefix
     jc .bad
     test cl, cl
-    jz .matched
+    jz .quiet
     cmp [si], cl
     jne .bad
     inc si
+.quiet:
+    mov dh, GROUP_QUIET
 .matched:
     pop bx
     call skip_spaces
     stc
     ret
+.stderr_number:
+    mov dh, GROUP_STDERR_FD
+.ampersand:
+    inc si
+.number:
+    call skip_spaces
+    mov dl, [si]
+    sub dl, '2'
+    cmp dl, 7
+    ja .bad
+    add dl, 2
+    inc si
+    jmp .matched
 .bad:
     pop si
 .ordinary:
-    clc
+    xor dx, dx
     ret
+
+; AH marks a scoped redirect. DX and BL hold the old stderr and stdout.
+group_bind_output:
+    test dh, dh
+    jz .done
+    cmp dl, 3
+    jb .save
+    pusha
+    xor bx, bx
+    mov bl, dl
+    xor cx, cx
+    xor dx, dx
+    sys SYS_FD_WRITE
+    test ax, ax
+    popa
+    js .bad_descriptor
+.save:
+    mov cl, [U(stdout_descriptor)]
+    mov bx, [U(stderr_to_null)]
+    cmp dh, GROUP_STDOUT_FD
+    je .stdout
+    cmp dh, GROUP_QUIET
+    je .quiet
+    cmp dl, 2
+    je .saved
+    mov dh, dl
+    xor dl, dl
+    jmp .stderr
+.quiet:
+    mov dx, 1
+.stderr:
+    mov [U(stderr_to_null)], dx
+    jmp .saved
+.stdout:
+    shl dl, REDIRECT_FD_SHIFT
+    mov [U(stdout_descriptor)], dl
+.saved:
+    mov dx, bx
+    mov bl, cl
+    mov ah, 1
+    ret
+.bad_descriptor:
+    say group_descriptor_error
+    mov ax, 4
+.done:
+    ret
+
+group_descriptor_error db "sh: bad file descriptor",13,10,0
 
 overlay_list_operator:
     xor ah, ah
