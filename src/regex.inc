@@ -426,6 +426,16 @@ rx_compile_class:
     inc si
     mov byte [U(rx_inverse)], 1
 .item:
+    cmp word [si], '[:'
+    jne .byte
+    call rx_named_class
+    jc .bad
+    cmp byte [si], '-'
+    jne .more
+    cmp byte [si+1], ']'
+    jne .bad
+    jmp .more
+.byte:
     call .class_byte
     jc .bad
     mov dl, al
@@ -441,19 +451,7 @@ rx_compile_class:
     jb .bad
     mov dh, al
 .range:
-    mov al, dl
-    mov cl, al
-    and cl, 7
-    shr al, 3
-    xor ah, ah
-    mov bx, ax
-    mov al, 1
-    shl al, cl
-    or [bx+di], al
-    cmp dl, dh
-    je .more
-    inc dl
-    jmp .range
+    call rx_set_class_range
 .more:
     cmp byte [si], ']'
     jne .item
@@ -491,6 +489,100 @@ rx_compile_class:
 .bad:
     stc
     ret
+
+; Mark the inclusive byte range DL..DH in the class bitmap at DI.
+rx_set_class_range:
+    mov al, dl
+    mov cl, al
+    and cl, 7
+    shr al, 3
+    xor ah, ah
+    mov bx, ax
+    mov al, 1
+    shl al, cl
+    or [bx+di], al
+    cmp dl, dh
+    je .done
+    inc dl
+    jmp rx_set_class_range
+.done:
+    ret
+
+; Temporarily terminate the name for same(). Restore the pattern before
+; returning because counted repetition can compile the same atom again.
+rx_named_class:
+    add si, 2
+    mov bx, si
+.end_name:
+    lodsb
+    cmp al, ':'
+    je .ending
+    test al, al
+    jnz .end_name
+    jmp .bad
+.ending:
+    cmp byte [si], ']'
+    jne .bad
+    mov byte [si-1], 0
+    push si
+    push bp
+    push di
+    mov si, bx
+    mov di, U(rx_class_names)
+.find:
+    call same
+    pushf
+    xor al, al
+    mov cx, 7                   ; Six name bytes and the terminator.
+    repne scasb
+    popf
+    je .found
+    mov al, 255
+    mov cx, 9                   ; Four range pairs and the terminator.
+    repne scasb
+    cmp di, U(rx_class_names_end)
+    jb .find
+    pop di
+    pop bp
+    pop si
+    mov byte [si-1], ':'
+.bad:
+    stc
+    ret
+.found:
+    mov bp, di
+    pop di
+.range:
+    mov dl, [ds:bp]
+    cmp dl, 255
+    je .complete
+    mov dh, [ds:bp+1]
+    add bp, 2
+    call rx_set_class_range
+    jmp .range
+.complete:
+    pop bp
+    pop si
+    mov byte [si-1], ':'
+    inc si
+    clc
+    ret
+
+; POSIX names followed by their C-locale inclusive ranges, in pairs.
+rx_class_names:
+    db "alnum",0,'0','9','A','Z','a','z',255
+    db "alpha",0,'A','Z','a','z',255
+    db "blank",0,9,9,32,32,255
+    db "cntrl",0,0,31,127,127,255
+    db "digit",0,'0','9',255
+    db "graph",0,33,126,255
+    db "lower",0,'a','z',255
+    db "print",0,32,126,255
+    db "punct",0,33,47,58,64,91,96,123,126,255
+    db "space",0,9,13,32,32,255
+    db "upper",0,'A','Z',255
+    db "xdigit",0,'0','9','A','F','a','f',255
+rx_class_names_end:
 
 ; Counted copies of a character class share its bitmap. The first
 ; sector of root scratch is free until the matcher opens the input.

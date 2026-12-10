@@ -32,5 +32,9 @@ DESCRIPTION
      expression. Escape the braces in a basic expression. Each copy of
      the repeated atom uses the shared limit of 64 matcher states.
 
+     Bracket expressions accept POSIX named classes such as [[:digit:]]
+     and [[:space:]]. These classes use ASCII membership. Combine names
+     with literal characters or ranges inside the same brackets.
+
      The exit status is 0 if grep selects a line and 1 if there
      are no matches. Usage and input errors return 2.

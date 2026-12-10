@@ -559,12 +559,12 @@ grep_basic_pattern:
     cmp word [si], 0x295c       ; \)
     je .ordinary
     cmp word [si], 0x7c5c       ; \|
-    je .ordinary
+    je short .ordinary
     jmp .protect
 .escaped:
     lodsb
     test al, al
-    jz .invalid
+    jz short .invalid
     call rx_extended_operator
     jne .protect
     cmp al, '('
@@ -590,6 +590,8 @@ grep_basic_pattern:
     call .emit
     jc .invalid
 .class_item:
+    cmp word [si], '[:'
+    je .class_name
     lodsb
     test al, al
     jz .invalid
@@ -607,6 +609,25 @@ grep_basic_pattern:
     jne .class_item
     lodsb
     jmp .ordinary
+.class_name:
+    lodsb
+    call .emit
+    jc .invalid
+    lodsb
+    call .emit
+    jc .invalid
+.class_name_byte:
+    lodsb
+    test al, al
+    jz .invalid
+    call .emit
+    jc .invalid
+    cmp al, ':'
+    jne .class_name_byte
+    cmp byte [si], ']'
+    jne .invalid
+    lodsb
+    jmp .class_byte
 .ordinary:
     xor bh, bh
 .store:
