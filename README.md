@@ -30,9 +30,8 @@ zrun /spool/midnight.z3
 
 Run `desk` in the QEMU VGA window to use the desktop. For a remote shell,
 run `telnet 127.0.0.1 2323` in another host terminal and log in as `guest`.
-In that session, run `export PATH=/spool/bin:$PATH` to find the installed
-tools by name. Set `PORT=2324` on the `make run-server` command to choose a
-different Telnet port.
+The login shell finds installed tools in `/spool/bin`. Set `PORT=2324` on
+the `make run-server` command to choose a different Telnet port.
 
 Use `make release` to build a ZIP with the server, workstation, DOS, and
 floppy images. Use `make release-xtide` for the FreeDOS server bundle on

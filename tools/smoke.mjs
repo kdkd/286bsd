@@ -3139,11 +3139,14 @@ async function checkTelnetCapacity(expected) {
   await consoleCommand('swapctl', 'CF partition, 4 resident worker banks');
   await consoleCommand('test -c /dev/ttyp4', 'at286% ');
   await consoleCommand('echo $?', '\r\n0\r\n');
+  await consoleCommand('mkdir -p /spool/bin', 'at286% ');
+  await consoleCommand('cc -o /spool/bin/profile-hello /root/hello.c', 'cc: wrote /spool/bin/profile-hello');
   const connected = [];
   for (let tty = 0; tty < expected; tty++) {
     const client = newClient(33000 + tty);
     await login(client, 'guest');
     await command('tty', '/dev/ttyp' + tty, client);
+    await command('profile-hello', '\r\nHello from the 80286.\r\n', client);
     connected.push(client);
   }
   const listing = await consoleCommand('who', 'at286% ');

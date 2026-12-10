@@ -1,2 +1,5 @@
 PATH=/bin:/sbin:/usr/bin:/usr/sbin:$HOME/bin
+if test -d /spool/bin; then
+    PATH=$PATH:/spool/bin
+fi
 export PATH

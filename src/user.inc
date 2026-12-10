@@ -85,6 +85,10 @@ user_restart:
     cmp byte [U(profile_pending)], 0
     je .root_startup
     mov byte [U(profile_pending)], 0
+%ifdef CF_COMMAND_OVERLAYS
+    mov si, U(system_profile_path)
+    call cmd_shell
+%endif
     mov si, U(profile_path)
     call resolve_path
     jc .startup_done
@@ -151,6 +155,7 @@ startup_path db "/root/rc",0
 %ifdef CF_COMMAND_OVERLAYS
 startup_local_path db "/root/rc.local",0
 startup_default_path db "/etc/rc.local",0
+system_profile_path db "/etc/profile",0
 
 root_startup:
     mov si, U(startup_path)
