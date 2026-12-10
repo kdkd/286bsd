@@ -1910,6 +1910,24 @@ async function checkStderrRedirect(command) {
   const quiet = './a.out 2>/dev/null';
   assert.equal(await command(quiet, prompt), quiet + '\r\nout\r\n' + prompt);
   await command('echo $?', '\r\n37\r\n');
+  for (const line of ['(./a.out) 2>/dev/null', '{ ./a.out; } 2> /dev/null']) {
+    assert.equal(await command(line, prompt), line + '\r\nout\r\n' + prompt);
+    await command('echo $?', '\r\n37\r\n');
+  }
+  const nestedQuiet = '((./a.out) 2>/dev/null; ./a.out)';
+  assert.equal(await command(nestedQuiet, prompt),
+    nestedQuiet + '\r\nout\r\nout\r\ntty\r\n' + prompt);
+  await command("echo 'if (./a.out; exit) 2>/dev/null; then' > /spool/quiet-if", prompt);
+  await command('append /spool/quiet-if echo unexpected', prompt);
+  await command('append /spool/quiet-if else', prompt);
+  await command('append /spool/quiet-if echo conditional-recovered', prompt);
+  await command('append /spool/quiet-if fi', prompt);
+  const condition = await command('sh /spool/quiet-if', prompt);
+  assert.match(condition, /\r\nout\r\nconditional-recovered\r\n/);
+  assert.doesNotMatch(condition, /err|tty|unexpected/);
+  await command('rm /spool/quiet-if', prompt);
+  await command('touch /spool/bad-quiet; (./a.out) 2>/dev/nullx', 'sh: missing command');
+  await command('test ! -e /spool/bad-quiet && echo group-validated', '\r\ngroup-validated\r\n');
   const quietFile = './a.out > /spool/io 2> "/dev/null"';
   assert.equal(await command(quietFile, prompt), quietFile + '\r\n' + prompt);
   await command('cat /spool/io', '\r\nout\r\n' + prompt);

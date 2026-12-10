@@ -30,6 +30,16 @@ run_line_segment:
     jmp script_check_failure
 .group:
     call prepare_group
+    test al, GROUP_QUIET
+    jz .run_group
+    push word [U(stderr_to_null)]
+    mov byte [U(stderr_to_null)], 1
+    and al, ~GROUP_QUIET
+    call .run_group
+    pop cx
+    mov [U(stderr_to_null)], cl
+    ret
+.run_group:
     test ax, ax
     jnz .private_group
     jmp run_command_list
@@ -922,11 +932,12 @@ pipeline_syntax:
     stc
     ret
 .ordinary:
-%endif
+    call pipeline_syntax_message
+    mov ax, 2
+    stc
+%else
     say pipeline_usage
     mov ax, 2
-%ifdef CF_COMMAND_OVERLAYS
-    stc
 %endif
     ret
 pipeline_overflow:
@@ -934,11 +945,8 @@ pipeline_overflow:
     mov ax, 1
     ret
 
-pipeline_usage db "sh: up to "
-%ifdef CF_COMMAND_OVERLAYS
-    db "eight pipeline commands. Separate file redirects from preceding words.",13,10,0
-%else
-    db "four pipeline commands, with < FILE before and > FILE or >> FILE after",13,10,0
+%ifndef CF_COMMAND_OVERLAYS
+pipeline_usage db "sh: up to four pipeline commands, with < FILE before and > FILE or >> FILE after",13,10,0
 %endif
 pipeline_full db "sh: pipe or output file full",13,10,0
 %ifdef CF_COMMAND_OVERLAYS

@@ -14,6 +14,11 @@
 %define parse_operators overlay_parse_operators
 %include "pipeline-parse.inc"
 %undef parse_operators
+overlay_pipeline_syntax_message:
+    say pipeline_usage
+    ret
+pipeline_usage db "sh: up to eight pipeline commands. Separate file redirects from preceding words.",13,10,0
+
 overlay_group_capture_error:
     mov dx, U(group_capture_usage)
     mov cx, group_capture_usage_end-group_capture_usage

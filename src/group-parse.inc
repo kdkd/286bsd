@@ -63,14 +63,23 @@ overlay_group_end:
     inc si
     shr bp, 1
     cmp bp, 1
-    je .matched
-    call skip_spaces
+    je .outer
+    call group_skip_quiet
     cmp byte [si], ')'
     je .paren
     call script_group_tail
     jc .bad
     test al, al
     jnz .command
+    jmp .bad
+.outer:
+    call group_skip_quiet
+    sbb dx, dx
+    jz .matched
+    cmp byte [si], '|'
+    jne .matched
+    cmp byte [si+1], '|'
+    je .matched
 .bad:
     xor di, di
 .matched:
@@ -84,7 +93,6 @@ overlay_prepare_group:
     test ax, ax
     jz .bad_saved
     mov di, ax
-    call skip_spaces
     mov dl, [si]
     pop si
     cmp dl, '|'
@@ -102,6 +110,10 @@ overlay_prepare_group:
 .finish:
     mov byte [di], 0
     inc si
+    test dh, dh
+    jz .ready
+    or al, GROUP_QUIET
+.ready:
     ret
 .piped:
     cmp byte [U(group_capture_active)], 0
@@ -118,6 +130,28 @@ overlay_prepare_group:
     pop si
 .bad:
     mov ax, 1
+    ret
+
+; Advance past a group-wide stderr redirect to /dev/null without
+; changing the command line during validation. Carry marks a redirect.
+group_skip_quiet:
+    call skip_spaces
+    cmp word [si], '2>'
+    jne .ordinary
+    push si
+    add si, 2
+    call skip_spaces
+    mov bx, U(null_path)
+    call asm_prefix
+    jc .bad
+    pop bx
+    call skip_spaces
+    stc
+    ret
+.bad:
+    pop si
+.ordinary:
+    clc
     ret
 
 overlay_list_operator:

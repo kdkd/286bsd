@@ -10,6 +10,8 @@ Use (COMMAND; COMMAND) to run a single-line group with private variables,
 arguments, shell options, and working directory. Exit returns from that
 group. File changes still take effect and the group returns its last
 command's status.
+A standalone group can discard its diagnostic output with 2>/dev/null
+after the closing delimiter.
 A brace or parenthesized group can also supply the first stage of a
 pipeline. Use simple commands without redirections in that first stage.
 In for lists, IFS controls how unquoted variable values split into words.
