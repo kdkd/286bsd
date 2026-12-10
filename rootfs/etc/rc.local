@@ -1,2 +1,10 @@
 # Local startup commands run on the root console after /root/rc.
 # Create /root/rc.local to override this file on the read-only root.
+
+if test -f /spool/bin/syslogd; then
+    /spool/bin/syslogd &
+fi
+
+if test -f /root/crontab && test -f /spool/bin/cron; then
+    /spool/bin/cron /root/crontab &
+fi

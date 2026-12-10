@@ -7,6 +7,9 @@ SYNOPSIS
      syslogd
 
 DESCRIPTION
+     The default /etc/rc.local starts syslogd on server images that
+     include it. Use /root/rc.local to set site startup commands.
+
      Run syslogd as root to listen on UDP port 514. A log record
      includes the sender's IPv4 address and message text and is
      limited to 72 characters. Nonprintable bytes appear as

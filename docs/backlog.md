@@ -84,11 +84,10 @@
    workers and can reload clean code from their executables. Check that
    `top` and `ps` distinguish swapped processes from resident sleepers
    during normal server workloads.
-5. Start `syslogd` and other useful system daemons by default when their
-   resident memory costs are small enough. Measure the cost with shared
-   libc and retain site overrides in `rc.local`. The native `syslogd`
-   can already be started there. It sleeps while waiting for UDP input
-   and uses one of the shared worker slots.
+5. The default `/etc/rc.local` starts `syslogd` on packaged server images
+   and starts `cron` when `/root/crontab` exists. Both can sleep while
+   idle and share the worker pool. Sites can override the default
+   startup with `/root/rc.local`.
 6. `sievebench` runs the same integer sieve on 286BSD and modern Unix
    machines. Record the compiler options, pass count, checksum, and
    elapsed time. Revisit stock FreeBSD Ports benchmarks as the native

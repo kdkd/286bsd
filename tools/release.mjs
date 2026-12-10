@@ -357,6 +357,7 @@ try {
   });
   const ataInstalled = xtideRelease ? readDosPartition(serverDisk) : null;
   await bootImage(serverImage, async (command) => {
+    await command('netstat', 'udp   *.514');
     const installed = await command('ls -1 /spool/bin');
     for (const name of new Set([...ports, ...extraPorts, ...serverPorts, 'tr'])) {
       assert.ok(installed.includes(`\r\n${name}\r\n`), `Server image is missing ${name}`);

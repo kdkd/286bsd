@@ -1411,8 +1411,15 @@ async function checkSyslog() {
     await consoleCommand('mkdir /spool/bin', 'at286% ');
     await consoleCommand('make -f /usr/src/ports/extra/Makefile.cf /spool/bin/syslogd', 'cc: wrote /spool/bin/syslogd');
   }
-  const start = await consoleCommand('/spool/bin/syslogd &', 'started PID');
-  const pid = start.match(/started PID (\d+)/)[1];
+  const listeners = await consoleCommand('netstat', 'at286% ');
+  let pid;
+  if (listeners.includes('udp   *.514')) {
+    const jobs = await consoleCommand('jobs', 'syslogd');
+    pid = jobs.match(/\r\n(\d+) ttyv0 [RSW] +syslogd\r\n/)[1];
+  } else {
+    const start = await consoleCommand('/spool/bin/syslogd &', 'started PID');
+    pid = start.match(/started PID (\d+)/)[1];
+  }
   const idle = await consoleCommand('top -b -d 2 -s 1', 'syslogd');
   assert.match(idle, /\r\n\s+\d+ root\s+SLEEP\s+[^\r\n]* syslogd\r\n/);
   await consoleCommand('netstat', 'udp   *.514');

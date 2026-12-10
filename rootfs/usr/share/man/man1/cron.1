@@ -7,6 +7,9 @@ SYNOPSIS
      cron [-n] file
 
 DESCRIPTION
+     The default /etc/rc.local starts cron if /root/crontab and the
+     cron program are present. Use /root/rc.local for site overrides.
+
      Read file at startup and whenever the UTC minute changes. Run
      matching jobs in order, waiting for each to finish. With -n, scan
      once and exit. The background form is cron /spool/crontab &.
