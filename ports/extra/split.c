@@ -3,6 +3,8 @@
 #include <unistd.h>
 
 static int byte_mode;
+static int suffix_length = 2;
+static int numeric_suffix;
 
 static int report(char *message, int status)
 {
@@ -21,22 +23,31 @@ static int parse_count(char *text, int bytes)
         value = value * 10 + digit;
     }
     if (!text[index]) return value;
-    if (bytes && text[index] == 'k' && !text[index + 1] && value <= 31)
+    if (bytes && (text[index] == 'k' || text[index] == 'K') &&
+        !text[index + 1] && value <= 31)
         return value * 1024;
     return 0;
 }
 
-static int create_piece(char *name, int prefix, int part, int rollover)
+static int advance_suffix(char *name, int prefix, int rollover)
 {
-    if (rollover) {
-        if (part >= 2028) return -1;
-        name[0] = 'x' + part / 676;
-        part = part % 676;
-    } else if (part >= 676) return -1;
-    name[prefix] = 'a' + part / 26;
-    name[prefix + 1] = 'a' + part % 26;
-    name[prefix + 2] = 0;
-    return open(name, O_WRONLY | O_CREAT | O_EXCL, 0666);
+    int first = 'a', last = 'z', index = prefix + suffix_length;
+
+    if (numeric_suffix) {
+        first = '0';
+        last = '9';
+    }
+    while (index > prefix) {
+        index--;
+        if (name[index] < last) {
+            name[index] = name[index] + 1;
+            return 0;
+        }
+        name[index] = first;
+    }
+    if (!rollover || name[0] == 'z') return 1;
+    name[0] = name[0] + 1;
+    return 0;
 }
 
 static int write_piece(int fd, char *buffer, int offset, int end)
@@ -60,19 +71,20 @@ static int failed_piece(int fd, char *name)
     return report("split: input or output error", 1);
 }
 
-static int split_input(int input, char *name, int prefix, int limit)
+static int split_input(int input, char *name, int prefix, int limit, int rollover)
 {
     char buffer[512];
-    int output = -1, part = 0, used = 0, count, offset, end;
-    int rollover = prefix < 0;
+    int output = -1, started = 0, used = 0, count, offset, end;
 
-    if (rollover) prefix = 1;
     while ((count = read(input, buffer, sizeof(buffer))) > 0) {
         offset = 0;
         while (offset < count) {
             if (output < 0) {
-                output = create_piece(name, prefix, part++, rollover);
+                if (started && advance_suffix(name, prefix, rollover))
+                    return report("split: exhausted output suffixes", 1);
+                output = open(name, O_WRONLY | O_CREAT | O_EXCL, 0666);
                 if (output < 0) return report("split: cannot create output file", 1);
+                started = 1;
             }
             if (byte_mode) {
                 end = limit - used;
@@ -102,15 +114,25 @@ static int split_input(int input, char *name, int prefix, int limit)
 
 static int usage(void)
 {
-    return report("usage: split [-b BYTES[k] | -l LINES] [FILE [PREFIX]]", 2);
+    return report("usage: split [-a LENGTH] [-d] [-b BYTES[k] | -l LINES] [FILE [PREFIX]]", 2);
 }
 
 int main(int argc, char **argv)
 {
     char name[64];
-    int option, mode = 0, limit = 1000, input = 0, prefix = -1, status;
+    char *output_prefix = "x";
+    int option, mode = 0, limit = 1000, input = 0, prefix, status, rollover = 1;
 
-    while ((option = getopt(argc, argv, "b:l:")) != -1) {
+    while ((option = getopt(argc, argv, "a:b:dl:")) != -1) {
+        if (option == 'a') {
+            suffix_length = parse_count(optarg, 0);
+            if (!suffix_length || suffix_length > 63) return usage();
+            continue;
+        }
+        if (option == 'd') {
+            numeric_suffix = 1;
+            continue;
+        }
         if (option != 'b' && option != 'l') return usage();
         if (mode && option != mode) return usage();
         mode = option;
@@ -119,16 +141,21 @@ int main(int argc, char **argv)
     }
     if (argc - optind > 2) return usage();
     if (argc - optind == 2) {
-        prefix = strlen(argv[optind + 1]);
-        if (prefix > 61) return usage();
-        memcpy(name, argv[optind + 1], prefix);
+        output_prefix = argv[optind + 1];
+        rollover = 0;
     }
+    prefix = strlen(output_prefix);
+    if (prefix > 63 - suffix_length) return usage();
+    memcpy(name, output_prefix, prefix);
+    if (numeric_suffix) rollover = 0;
+    memset(name + prefix, numeric_suffix ? '0' : 'a', suffix_length);
+    name[prefix + suffix_length] = 0;
     if (optind < argc && strcmp(argv[optind], "-")) {
         input = open(argv[optind], O_RDONLY);
         if (input < 0) return report("split: cannot open input file", 1);
     }
     byte_mode = mode == 'b';
-    status = split_input(input, name, prefix, limit);
+    status = split_input(input, name, prefix, limit, rollover);
     if (input) close(input);
     return status;
 }

@@ -1,14 +1,16 @@
 SPLIT(1)  286BSD General Commands
 
-     split [-b BYTES[k] | -l LINES] [FILE [PREFIX]]
+     split [-a LENGTH] [-d] [-b BYTES[k] | -l LINES] [FILE [PREFIX]]
 
      Divide FILE into pieces of 1000 lines by default. Use -l to set
-     the line count, or -b for exact byte counts. A k suffix multiplies
+     the line count, or -b for exact byte counts. A k or K suffix multiplies
      the count by 1024. The byte limit is 32767 per piece. For a long
      line or large text file, use -b to keep pieces within this limit.
 
-     With no FILE or with - as FILE, read standard input. Output begins
-     at PREFIXaa and ends at PREFIXzz at the latest. With no PREFIX,
-     names start at xaa and continue through xzz, yaa through yzz, and
-     zaa through zzz. The command stops if an output already exists.
-     Empty input produces no files.
+     With no FILE or with - as FILE, read standard input. The output
+     suffix uses two letters by default. Use -a to choose the length
+     and -d to use decimal digits. For example, -d -a 3 starts at 000.
+     An explicit PREFIX stays fixed. With no PREFIX, alphabetic names
+     use prefixes x, y, and z in order when a suffix range fills.
+     Numeric names use x by default. The command stops if an output
+     already exists or the suffixes run out. Empty input produces no files.
