@@ -414,7 +414,8 @@ Large files supplied with `<` stream through `cat`, `cksum`, `cmp`, `cut`, `grep
 than 64 KiB without copying it into the shell's pipeline buffer.
 Use `md5 FILE` for a file checksum or `md5 -q FILE` for the digest alone.
 Packaged CF images also include `sha256`. Use `sha256 -r FILE ...` to
-print each digest followed by its file name.
+print each digest followed by its file name. `time sha256 -t` measures
+the time to hash 64 KiB of generated data in memory.
 The disk-loaded shell's `tee` can copy piped or redirected input to a spool
 file while passing it on to the next pipeline stage. Use `-a` to append.
 `grep` defaults to literal patterns and accepts lines up to 3,072 bytes from disk,

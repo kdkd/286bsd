@@ -175,6 +175,10 @@ async function checkSha256(command) {
     const digest = createHash('sha256').update(input).digest('hex');
     await command("echo -n '" + input + "' | sha256", '\r\n' + digest + '\r\n');
   }
+  const trial = Buffer.alloc(64 * 1024);
+  for (let index = 0; index < trial.length; index++) trial[index] = index % 64;
+  const digest = createHash('sha256').update(trial).digest('hex');
+  await command('sha256 -t', '\r\nSHA256 time trial: 64 KiB\r\n' + digest + '\r\n');
   await command('man sha256 | head -n 1', '\r\nSHA256(1)');
 }
 

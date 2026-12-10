@@ -33,6 +33,7 @@
     Implemented for the floppy and CF shells.
 11. Add timed demos of tasks that are trivial on a modern machine.
     The disk-loaded shell can time a compile or pipeline with `time`.
+    `time sha256 -t` measures a 64 KiB hash workload without disk I/O.
     `npxbench` compares x87 and software square roots. The hardware and
     software runs produced the same checksum on an IBM AT with an
     80287-compatible coprocessor. Investigate enough of OpenSSL to run

@@ -116,11 +116,19 @@ static int digest(int fd, unsigned char *state)
     unsigned char block[64];
     unsigned char bit_length[8];
     int size, used = 0, i, carry;
+    int blocks = 1024;
 
     memcpy(state, initial, 32);
     memset(bit_length, 0, 8);
+    /* The time trial reuses one generated block to avoid disk I/O. */
+    if (fd < 0)
+        for (i = 0; i < 64; i++) block[i] = i;
     for (;;) {
-        size = read(fd, block + used, 64 - used);
+        if (fd < 0) {
+            if (!blocks) break;
+            blocks--;
+            size = 64;
+        } else size = read(fd, block + used, 64 - used);
         if (size < 0) return 1;
         if (!size) break;
         carry = size * 8;
@@ -146,7 +154,7 @@ static int digest(int fd, unsigned char *state)
     return 0;
 }
 
-static int print_digest(char *name, int quiet, int reverse)
+static int print_digest(char *name, int quiet, int reverse, int trial)
 {
     char *hex = "0123456789abcdef";
     char result[65];
@@ -155,7 +163,11 @@ static int print_digest(char *name, int quiet, int reverse)
 
     if (name && !strcmp(name, "-")) name = 0;
     if (name) fd = open(name, O_RDONLY);
-    failed = fd < 0 || digest(fd, state);
+    if (trial) {
+        puts("SHA256 time trial: 64 KiB");
+        fd = -1;
+    }
+    failed = (fd < 0 && !trial) || digest(fd, state);
     if (fd > 0) close(fd);
     if (failed) {
         fprintf(stderr, "sha256: cannot read %s\n", name ? name : "standard input");
@@ -176,16 +188,17 @@ int main(int argc, char **argv)
 {
     int option, quiet = 0, reverse = 0, failed = 0, i;
 
+    if (argc == 2 && !strcmp(argv[1], "-t")) return print_digest(0, 1, 0, 1);
     while ((option = getopt(argc, argv, "qr")) != -1) {
         if (option == 'q') quiet = 1;
         else if (option == 'r') reverse = 1;
         else {
-            fprintf(stderr, "usage: sha256 [-qr] [FILE ...]\n");
+            fprintf(stderr, "usage: sha256 [-qr] [FILE ...] | sha256 -t\n");
             return 2;
         }
     }
-    if (optind == argc) return print_digest(0, quiet, reverse);
+    if (optind == argc) return print_digest(0, quiet, reverse, 0);
     for (i = optind; i < argc; i++)
-        if (print_digest(argv[i], quiet, reverse)) failed = 1;
+        if (print_digest(argv[i], quiet, reverse, 0)) failed = 1;
     return failed;
 }
