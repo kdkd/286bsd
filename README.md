@@ -572,8 +572,11 @@ compare recorded modification times on `/spool` and `/dos`. See `man 1 test`.
 Use `-a` and `-o` for compound conditions. For example,
 `[ -r config.h -a -s config.h ]` checks both properties.
 In scripts, `if` and `elif` accept a condition followed by `; then`, or
-`then` on its own line. A completed block returns the status of its
-selected branch. The shell supports up to four nested blocks.
+`then` at the start of the next line. A line beginning with `then` or
+`else` can continue with a command. A completed block returns the status
+of its selected branch. The shell supports up to four nested blocks.
+In disk scripts, an unquoted `#` at a word boundary introduces a comment.
+Here-document data and literal input to `write` and `append` retain hashes.
 Disk scripts can feed literal here-documents to commands. For example,
 `cat >conftest.c <<'EOF'` copies the following lines through the line
 before `EOF`. The shell uses a CF spool slot for input over 1,024 bytes.

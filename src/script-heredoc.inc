@@ -1,4 +1,4 @@
-; Keep ordinary script lines independent of the language overlay.
+; Load the language overlay only for possible comments or here-documents.
 script_here_document:
     cmp byte [U(script_parse)], 0
     je .ordinary
@@ -8,10 +8,11 @@ script_here_document:
     test al, al
     jz .ordinary
     inc di
+    cmp al, '#'
+    je .parse
     cmp al, '<'
     jne .probe
-    cmp byte [di], '<'
-    jne .probe
+.parse:
     jmp script_parse_here
 .ordinary:
     jmp ok

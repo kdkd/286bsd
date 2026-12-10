@@ -68,7 +68,7 @@ script_command:
     cmp ax, 4
     je .status
     cmp ax, 5
-    je .ordinary
+    je .keyword
     cmp ax, 6
     je .inline_end
     mov byte [U(script_stop)], 1

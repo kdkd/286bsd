@@ -4740,6 +4740,39 @@ async function checkCaseScripts(serial) {
   console.log('Passed: case selects arms, matches wildcard alternatives and bracket sets, and preserves status.');
 }
 
+async function checkScriptComments(serial) {
+  const clean = readFileSync(disk);
+  const script = join(scratch, 'comments.sh');
+  writeFileSync(script, [
+    'DUALCASE=1; export DUALCASE # comment; echo skipped',
+    'echo "exported=$DUALCASE" # literal quote here: "',
+    'echo \'# quoted\' a#b \\#',
+    'echo "${UNSET:-a # default}" # after expansion',
+    'if true', 'then echo then-body # <<missing', 'else echo skipped', 'fi # end',
+    'if false', 'then echo skipped', 'else case x in # case header',
+    'x) echo else-case ;; # close arm', 'esac', 'fi',
+    "cat <<'EOF' # here-document delimiter", '# literal document', 'EOF',
+    'echo before-write; write /root/comment.c #include <stdio.h>',
+    'cat /root/comment.c', '',
+  ].join('\r\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'comments.sh', script]);
+  try {
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      const output = await command('sh /spool/comments.sh', '\r\n#include <stdio.h>\r\n');
+      for (const line of ['exported=1', '# quoted a#b #', 'a # default', 'then-body',
+        'else-case', '# literal document', 'before-write']) {
+        assert.ok(output.includes('\r\n' + line + '\r\n'), output);
+      }
+      assert.doesNotMatch(output, /skipped|invalid|expected NAME/);
+      await command('echo $?', '\r\n0\r\n');
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: script comments preserve quoted hashes, literal source and here-documents, and allow inline then and else commands.');
+}
+
 async function checkForScripts(serial) {
   const clean = readFileSync(disk);
   const input = join(scratch, 'for-input');
@@ -8287,6 +8320,7 @@ try {
     await checkDotCommand(serial);
     await checkNestedDot(serial);
     await checkCaseScripts(serial);
+    await checkScriptComments(serial);
     await checkForScripts(serial);
     await checkScriptTrace(serial);
     await checkRequiredParameters(serial);

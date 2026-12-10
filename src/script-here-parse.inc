@@ -1,5 +1,6 @@
 ; Large documents use the same nameless CF input slot as a spilled pipe.
 overlay_script_here:
+    call script_strip_comment
     call script_here_header
     test ax, ax
     jz ok
@@ -111,9 +112,24 @@ script_here_header:
     mov ax, 2
     ret
 
-; SI advances to a << at a word boundary outside quotes.
+; Preserve literal input to write and append, including in command lists.
+script_strip_comment:
+    push si
+    mov bl, '#'
+    call script_find_marker.comment_command
+    jc .restore
+    mov byte [di], 0
+.restore:
+    pop si
+    ret
+
+; SI advances to a << or comment at a word boundary outside quotes.
 script_find_here:
+    mov bl, '<'
+script_find_marker:
     xor dx, dx
+    xor cx, cx
+    mov di, si
     mov dh, 1
 .scan:
     mov al, [si]
@@ -128,12 +144,14 @@ script_find_here:
     test dl, dl
     jnz .ordinary
     cmp al, ' '
-    jbe .boundary
+    jbe .space
     cmp al, 39
     je .open
     cmp al, '"'
     je .open
-    cmp al, '<'
+    cmp bl, '#'
+    je .comment
+    cmp al, bl
     jne .ordinary
     test dh, dh
     jz .ordinary
@@ -142,6 +160,54 @@ script_find_here:
 .ordinary:
     xor dh, dh
     jmp .next
+.comment:
+    cmp al, '$'
+    jne .comment_text
+    cmp byte [si+1], '{'
+    jne .ordinary
+    inc cx
+    inc si
+    jmp .ordinary
+.comment_text:
+    jcxz .comment_outside
+    cmp al, '}'
+    jne .ordinary
+    dec cx
+    jmp .ordinary
+.comment_outside:
+    cmp al, ';'
+    je .comment_operator
+    cmp al, '|'
+    je .comment_operator
+    cmp al, '&'
+    je .comment_operator
+    cmp al, '>'
+    je .redirect
+    cmp al, '<'
+    je .redirect
+    cmp al, bl
+    jne .ordinary
+    test dh, dh
+    jnz .found
+    jmp .ordinary
+.comment_operator:
+    inc si
+.comment_command:
+    call skip_spaces
+    push si
+    push bx
+    call command_list_raw
+    pop bx
+    pop si
+    jnc .missing
+    jmp script_find_marker
+.redirect:
+    lea di, [si+1]
+    jmp .boundary
+.space:
+    test dh, dh
+    jnz .next
+    mov di, si
 .boundary:
     mov dh, 1
     jmp .next

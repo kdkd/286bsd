@@ -75,8 +75,6 @@ overlay_script_result:
     jmp ok
 
 control_then:
-    cmp byte [si], 0
-    jne script_conditional_error
     test bx, bx
     jz script_conditional_error
     test byte [U(script_arms)+bx-2], IF_FOR
@@ -84,11 +82,9 @@ control_then:
     test byte [U(script_arms)+bx-2], IF_EXPECT_THEN
     jz script_conditional_error
     and byte [U(script_arms)+bx-2], ~IF_EXPECT_THEN
-    jmp control_handled
+    jmp control_arm_body
 
 control_else:
-    cmp byte [si], 0
-    jne script_conditional_error
     test bx, bx
     jz script_conditional_error
     mov al, [U(script_arms)+bx-2]
@@ -101,7 +97,11 @@ control_else:
     or al, IF_TAKEN
 .save:
     mov [U(script_arms)+bx-2], al
-    jmp control_handled
+control_arm_body:
+    cmp byte [si], 0
+    je control_handled
+    mov ax, 5
+    ret
 
 control_close:
     cmp byte [si], 0
