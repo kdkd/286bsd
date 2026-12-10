@@ -12,6 +12,9 @@ DESCRIPTION
      matches a literal substring. With a pattern alone, awk prints
      each matching line. An omitted pattern selects every line.
 
+     A single BEGIN rule, such as 'BEGIN {print "ready", NR}', runs once
+     before any input. It leaves the input unread. NR and NF are zero.
+
      $0 is the whole line. $1 through $4096 select fields. NF counts the
      fields and NR counts input lines across files. An absent field
      prints as an empty value. Print accepts up to eight operands

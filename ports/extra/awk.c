@@ -1,4 +1,5 @@
 #include <fcntl.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -31,13 +32,7 @@ static char *skip(char *text)
 
 static int emit(char *text, int size)
 {
-    int pos = 0, sent;
-    while (pos < size) {
-        sent = write(1, &text[pos], size - pos);
-        if (sent <= 0) return -1;
-        pos += sent;
-    }
-    return 0;
+    return (int)fwrite(text, 1, size, stdout) != size;
 }
 
 static int fields(char *record, int selected)
@@ -128,25 +123,17 @@ static int parse(char *text, int *items)
     return *text ? -1 : count;
 }
 
-static int print_count(int value)
-{
-    char digits[4];
-    int pos = 4;
-    do {
-        digits[--pos] = '0' + value % 10;
-        value /= 10;
-    } while (value);
-    return emit(&digits[pos], 4 - pos);
-}
-
 static int print_record(char *line, int *items, char *program, char *pattern, char *nr)
 {
     int i = 9, value;
     char *digits;
 
-    while (i >= 0 && nr[i] == '9') nr[i--] = '0';
-    if (i >= 0) nr[i] = nr[i] + 1;
-    if (pattern && *pattern && !strstr(line, pattern)) return 0;
+    if (!line) line = "";
+    else {
+        while (i >= 0 && nr[i] == '9') nr[i--] = '0';
+        if (i >= 0) nr[i] = nr[i] + 1;
+        if (pattern && *pattern && !strstr(line, pattern)) return 0;
+    }
     for (i = 0; i < arguments; i++) {
         if (i && emit(" ", 1)) return 1;
         value = items[i];
@@ -154,7 +141,7 @@ static int print_record(char *line, int *items, char *program, char *pattern, ch
             digits = &program[STRING - value];
             if (emit(digits, strlen(digits))) return 1;
         } else if (value == FIELD_COUNT) {
-            if (print_count(fields(line, value))) return 1;
+            if (printf("%d", fields(line, value)) < 0) return 1;
         } else if (value == RECORD_NUMBER) {
             digits = nr;
             while (digits[0] == '0' && digits[1]) digits++;
@@ -203,7 +190,7 @@ int main(int argc, char **argv)
 {
     int items[8];
     char nr[11];
-    int fd, result, arg = 1;
+    int fd, result, arg = 1, begin = 0;
     char *program, *pattern = 0, *end;
 
     if (argc > 1 && !strncmp(argv[1], "-F", 2)) {
@@ -215,7 +202,10 @@ int main(int argc, char **argv)
     }
     if (arg >= argc) return 2;
     program = skip(argv[arg++]);
-    if (*program == '/') {
+    if (!strncmp(program, "BEGIN", 5) && (space(program[5]) || program[5] == '{')) {
+        begin = 1;
+        program = skip(&program[5]);
+    } else if (*program == '/') {
         program++;
         pattern = program;
         end = strchr(pattern, '/');
@@ -234,14 +224,17 @@ int main(int argc, char **argv)
     if (arguments < 0) return error("awk: expected { print ... }", 2);
     memset(nr, '0', 10);
     nr[10] = 0;
-    if (arg == argc) return process(0, items, program, pattern, nr);
-    while (arg < argc) {
-        fd = strcmp(argv[arg], "-") ? open(argv[arg], O_RDONLY) : 0;
-        if (fd < 0) return error("awk: cannot open input", 1);
+    if (begin) return print_record(0, items, program, 0, nr);
+    do {
+        fd = 0;
+        if (arg < argc && strcmp(argv[arg], "-")) {
+            fd = open(argv[arg], O_RDONLY);
+            if (fd < 0) return error("awk: cannot open input", 1);
+        }
         result = process(fd, items, program, pattern, nr);
         if (fd) close(fd);
         if (result) return result;
         arg++;
-    }
+    } while (arg < argc);
     return 0;
 }

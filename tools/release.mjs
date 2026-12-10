@@ -239,6 +239,7 @@ async function installWorkstation(image) {
     await command('rm /spool/hang-words');
     await command("printf 'one:two\\n:x:\\nlast:z' | awk -F : '{print NR, $1, $2, NF}'",
       '\r\n1 one two 2\r\n2  x 3\r\n3 last z 2\r\n');
+    await command(`awk 'BEGIN{print "ready", NR, NF}' /missing-input`, '\r\nready 0 0\r\n');
     await command("awk '/.*/'", 'awk: use a literal pattern');
     await command('echo $?', '\r\n2\r\n');
     await command("printf 'lib app\\ncc lib\\ncc lib\\napp app' | tsort",
