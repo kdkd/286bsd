@@ -5,6 +5,18 @@
     rep movsb
 %endmacro
 
+; Copy a NUL-terminated string and return the destination in AX.
+%macro worker_strcpy 0
+    mov dx, di
+    cld
+%%copy:
+    lodsb
+    stosb
+    test al, al
+    jnz %%copy
+    mov ax, dx
+%endmacro
+
 %macro worker_memmove 0
     mov ax, di
     cld

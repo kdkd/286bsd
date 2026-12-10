@@ -239,6 +239,37 @@ trap sleep, ${constant('SYS_SLEEP_BLOCK')}, bx
 trap sbrk, ${constant('SYS_SBRK')}, bx
 trap isatty, ${constant('SYS_ISATTY')}, bx
 
+section .text.clock_gettime progbits alloc exec nowrite align=1
+global clock_gettime
+clock_gettime:
+    push bp
+    mov bp, sp
+    push bx
+    cmp word [bp+4], 4          ; CLOCK_MONOTONIC
+    jne .clock_error
+    mov bx, [bp+6]
+    test bx, bx
+    jz .clock_error
+    mov ax, ${constant('SYS_MONOTONIC')}
+    int ${constant('SYSCALL')}
+    mov [bx], ax
+    mov [bx+2], dx
+    mov ax, cx                  ; Convert hundredths to nanoseconds.
+    mov dx, 10000000 & 0xffff
+    mul dx
+    imul cx, cx, 10000000 >> 16
+    add dx, cx
+    mov [bx+4], ax
+    mov [bx+6], dx
+    xor ax, ax
+    jmp .clock_return
+.clock_error:
+    mov ax, -1
+.clock_return:
+    pop bx
+    pop bp
+    ret
+
 %macro sys 1
     mov ax, %1
     int ${constant('SYSCALL')}
@@ -349,6 +380,12 @@ string_call:
     pop bp
     ret
 
+section .text.atoi progbits alloc exec nowrite align=1
+global atoi
+atoi:
+    mov ax, ${workerRoutine('atoi')}
+    jmp string_call
+
 section .text.strcmp progbits alloc exec nowrite align=1
 global strcmp
 strcmp:
@@ -411,6 +448,7 @@ stack_call unlink, ${workerRoutine('unlink')}, 1
 stack_call rmdir, ${workerRoutine('rmdir')}, 1
 stack_call ftruncate, ${workerRoutine('ftruncate')}, 2
 stack_call gettimeofday, ${workerRoutine('gettimeofday')}, 2
+stack_call strncmp, ${workerRoutine('strncmp')}, 3
 
 shared malloc, ${sharedRoutine('MALLOC')}, 1
 shared free, ${sharedRoutine('FREE')}, 1
@@ -555,7 +593,7 @@ ${optionLayout}
 %unmacro sys 1
 
 %include "worker-memory.inc"
-%macro copy_function 2
+%macro copy_function 2-3
 section .text.%1 progbits alloc exec nowrite align=1
 global %1
 %1:
@@ -568,7 +606,9 @@ global %1
     pop es
     mov di, [bp+4]
     mov si, [bp+6]
+%if %0 = 3
     mov cx, [bp+8]
+%endif
     %2
     pop es
     pop di
@@ -577,8 +617,9 @@ global %1
     ret
 %endmacro
 
-copy_function memcpy, worker_memcpy
-copy_function memmove, worker_memmove
+copy_function memcpy, worker_memcpy, counted
+copy_function memmove, worker_memmove, counted
+copy_function strcpy, worker_strcpy
 
 section .text.memset progbits alloc exec nowrite align=1
 global memset

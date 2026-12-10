@@ -470,19 +470,14 @@ cc_pipe_code:
     sys SYS_PIPE
 .end:
 
+%include "worker-memory.inc"
+
 cc_strcpy_code:
     db .end-.first
 .first:
     pop si
     pop di
-    mov dx, di
-    cld
-.copy:
-    lodsb
-    stosb
-    test al, al
-    jnz .copy
-    mov ax, dx
+    worker_strcpy
 .end:
 
 cc_strcat_code:
@@ -552,8 +547,6 @@ cc_strncat_code:
     stosb
     mov ax, dx
 .end:
-
-%include "worker-memory.inc"
 
 cc_memcpy_code:
     db .end-.first
