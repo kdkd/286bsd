@@ -8,6 +8,7 @@
 cmd_find:
     mov word [U(find_pattern)], 0
 %ifdef CF_COMMAND_OVERLAYS
+    mov word [U(find_path_pattern)], 0
     mov byte [U(find_type)], 0
     mov byte [U(find_print_action)], 0
     mov word [U(find_min_depth)], 0
@@ -27,6 +28,9 @@ cmd_find:
     mov di, U(find_name_option)
     call same
     je .name_option
+    mov di, U(find_path_option)
+    call same
+    je .path_option
     mov di, U(find_type_option)
     call same
     je .type_option
@@ -57,12 +61,19 @@ cmd_find:
     mov [U(find_print_action)], al
     jmp .options
 .name_option:
+    mov di, U(find_pattern)
+    jmp .pattern_option
+.path_option:
+    mov di, U(find_path_pattern)
+.pattern_option:
     pop si
-    cmp word [U(find_pattern)], 0
+    cmp word [di], 0
     jne .bad_option
+    push di
     call shell_path_word
+    pop di
     jc .bad_option
-    mov [U(find_pattern)], dx
+    mov [di], dx
     jmp .options
 .type_option:
     pop si
@@ -483,7 +494,7 @@ find_print:
 .name:
 %endif
     cmp word [U(find_pattern)], 0
-    je .show
+    je .path_match
     mov di, si
 .basename:
     lodsb
@@ -498,6 +509,16 @@ find_print:
     mov di, [U(find_pattern)]
     call find_glob_match
     jc .filtered
+.path_match:
+%ifdef CF_COMMAND_OVERLAYS
+    mov di, [U(find_path_pattern)]
+    test di, di
+    jz .show
+    pop si
+    push si
+    call find_glob_match
+    jc .filtered
+%endif
 .show:
     pop si
     call print
@@ -528,18 +549,21 @@ shell_glob find_glob_match
 find_root dw 0
 find_pattern dw 0
 %ifdef CF_COMMAND_OVERLAYS
+find_path_pattern dw 0
 find_type db 0
 find_print_action db 0
 find_root_length dw 0
 find_min_depth dw 0
 find_max_depth dw 0
 find_name_option db "-name",0
+find_path_option db "-path",0
 find_type_option db "-type",0
 find_min_option db "-mindepth",0
 find_max_option db "-maxdepth",0
 find_print_option db "-print",0
 find_print0_option db "-print0",0
-find_usage db "usage: find [PATH [-name PATTERN] [-type f|d|c] [-print|-print0]]",13,10
+find_usage db "usage: find [PATH [-name PATTERN] [-path PATTERN] [-type f|d|c]]",13,10
+           db "       Output options: -print or -print0",13,10
            db "       Depth options: -mindepth N, -maxdepth N",13,10,0
 %else
 find_name_option db "-name ",0

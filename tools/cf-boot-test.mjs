@@ -2541,6 +2541,11 @@ async function checkFindDepth(command) {
   await find(`"${root}" -maxdepth 0`, [root]);
   await find(`"${root}" -mindepth 1 -maxdepth 1`, [root + '/one']);
   await find(`"${root}" -mindepth 2 -maxdepth 2`, [root + '/one/local', root + '/one/two']);
+  await find(`"${root}" -type f -path '*/one/*'`, [root + '/one/local', root + '/one/two/leaf']);
+  await find(`"${root}" -name 'l*' -path '*/two/[a-z]*'`, [root + '/one/two/leaf']);
+  await find('/etc -path "/etc/f?tab"', ['/etc/fstab']);
+  await find('/etc -path "/etc/*/fstab"', []);
+  await find('/etc -path "/etc/f*tab" -maxdepth 1', ['/etc/fstab']);
   await find(`"${root}" -mindepth 2 -maxdepth 1`, []);
   for (const depth of ['-1', '"1 2"', '65536']) {
     await command(`find "${root}" -maxdepth ${depth}`, 'usage: find');
@@ -2552,6 +2557,7 @@ async function checkFindDepth(command) {
     await command(`rmdir "${name}"`, prompt);
   }
   console.log('Passed: find depth limits count from the starting path across root files and the CF spool.');
+  console.log('Passed: find -path matches absolute paths and combines with basename and type filters.');
 }
 
 async function checkRemoveOperands(command) {
