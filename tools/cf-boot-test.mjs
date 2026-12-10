@@ -3311,7 +3311,8 @@ async function checkDup(command) {
   const source = '/spool/dup-test.c';
   const lines = [
     'int main(int argc,char **argv){char b[1]; int fd,other,newfd;',
-    'fd=open(argv[1],O_RDONLY); if(fd!=3 || dup(-1)!=-1 || dup2(fd,7)!=-1) return 30;',
+    'fd=open(argv[1],O_RDONLY); if(fd!=3 || dup(-1)!=-1 || dup2(fd,10)!=-1) return 30;',
+    'if(dup2(fd,9)!=9 || close(9)) return 38;',
     'other=dup(fd); if(other!=4 || dup2(other,other)!=other) return 31;',
     'if(read(fd,b,1)!=1 || b[0]!=97 || read(other,b,1)!=1 || b[0]!=98) return 32;',
     'if(lseek(other,3,SEEK_SET)!=3 || read(fd,b,1)!=1 || b[0]!=100) return 33;',

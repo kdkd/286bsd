@@ -20,6 +20,7 @@ const shellOverlays = [
   'language', 'pager', 'resident-layout',
 ];
 const serverOverlayRelinks = ['make', 'assembler', 'as-storage', 'files', 'editor', 'filters', 'language', 'pager', 'admin-net'];
+const compilerRuntimeImport = /^compiler_(lib_|worker_)/;
 const residentKernelRelinks = [
   'overlay_current', 'exec_path', 'exec_path_set', 'user_restart', 'fault_image', 'executable_ready', 'cwd_path',
   'shell_var_segment',
@@ -403,7 +404,7 @@ function shellStoreFiles({ catalog, clock }, { values, imports }) {
   ];
   const worker = imports.get('compiler_worker_image');
   for (const [name, offset] of imports) {
-    if (/^compiler_(lib_|worker_)/.test(name)) {
+    if (compilerRuntimeImport.test(name)) {
       abi.push([name.slice('compiler_'.length) + '-worker_image', offset - worker]);
     }
   }
@@ -447,6 +448,9 @@ function residentRelinks(info) {
     const split = label.indexOf('_');
     const group = label.slice(0, split);
     const name = label.slice(split + 1);
+    const compilerName = 'compiler_' + name;
+    // Runtime addresses can wrap into the resident range in the word exports.
+    if (compilerRuntimeImport.test(compilerName) && info.imports.get(compilerName) === value) continue;
     // Constants, workspaces and fixed overlay entry points use their installed addresses.
     if (value < info.bytes && serverOverlayRelinks.includes(group) && /^[a-z_]/.test(name)) {
       relinks.set(label, name);
