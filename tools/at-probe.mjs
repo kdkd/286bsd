@@ -11,6 +11,10 @@ const { values } = parseArgs({ options: {
   'cf-image': { type: 'string' },
   disk: { type: 'string' },
   baud: { type: 'string', default: '115200' },
+  'boot-wait': { type: 'string', default: '12' },
+  'dos-loader': { type: 'string' },
+  'dos-image': { type: 'string' },
+  'byte-delay': { type: 'string' },
   command: { type: 'string', multiple: true },
   put: { type: 'string' },
   to: { type: 'string' },
@@ -22,10 +26,29 @@ const cfImage = values['cf-image'];
 if ([values.serial, values.image, cfImage].filter(Boolean).length !== 1 || (values.disk && !values.image) ||
     Boolean(values.put) !== Boolean(values.to) || Boolean(values.get) !== Boolean(values.out)) {
   throw new Error('Usage: node tools/at-probe.mjs (--serial DEVICE | --image FLOPPY [--disk IDE] | --cf-image DISK) ' +
-    '[--baud RATE] [--put LOCAL --to GUEST] [--command LINE]... [--get GUEST --out LOCAL] [--export FILE]');
+    '[--baud RATE] [--boot-wait SECONDS] [--byte-delay MS] [--dos-loader NAME.COM [--dos-image NAME.IMG]] ' +
+    '[--put LOCAL --to GUEST] [--command LINE]... [--get GUEST --out LOCAL] [--export FILE]');
 }
 if (!['1200', '2400', '4800', '9600', '19200', '38400', '57600', '115200'].includes(values.baud)) {
   throw new Error('Unsupported serial baud rate');
+}
+const bootWait = Number(values['boot-wait']);
+const minByteDelay = Math.max(8, Math.ceil(12000 / Number(values.baud)));
+const byteDelay = Number(values['byte-delay'] ?? minByteDelay);
+const dosLoader = values['dos-loader'];
+const dosImage = values['dos-image'];
+if (!Number.isInteger(bootWait) || bootWait < 1 || bootWait > 900) {
+  throw new Error('Use --boot-wait with 1 to 900 seconds');
+}
+if (!Number.isInteger(byteDelay) || byteDelay < minByteDelay || byteDelay > 500 ||
+    (values['byte-delay'] !== undefined && !values.serial)) {
+  throw new Error('Use --byte-delay on a serial device with ' + minByteDelay + ' to 500 milliseconds');
+}
+if (dosLoader !== undefined && (!values.serial || !/^[A-Z\d_-]{1,8}\.COM$/i.test(dosLoader))) {
+  throw new Error('--dos-loader requires a serial device and an 8.3 COM filename on drive C');
+}
+if (dosImage !== undefined && (!dosLoader || !/^[A-Z\d_-]{1,8}\.IMG$/i.test(dosImage))) {
+  throw new Error('--dos-image requires --dos-loader and an 8.3 IMG filename on drive C');
 }
 if (values.get && !/^\/[a-zA-Z0-9/_.-]{1,62}$/.test(values.get)) {
   throw new Error('--get requires an absolute 286BSD path of up to 63 bytes');
@@ -52,6 +75,7 @@ for (const line of values.command ?? []) {
 }
 
 const prompt = 'at286% ';
+const bootPrompt = /(?:^|[\r\n])(at286% |[A-Z]:\\[^\r\n>]*> *)$/i;
 let transcript = '';
 let fault;
 let emulator;
@@ -91,22 +115,32 @@ async function send(line) {
       if (Date.now() >= deadline) throw new Error('Serial transmitter did not become ready');
       await pause(10);
     }
-    await pause(Math.max(8, Math.ceil(12000 / Number(values.baud))));
+    await pause(byteDelay);
   }
 }
 
-async function exchange(line, suffix, timeout = 12000) {
+async function exchange(line, suffix, timeout = 12000, wakeSerial = false) {
   readSerial();
   const start = transcript.length;
   await send(line);
   const deadline = Date.now() + timeout;
+  let nextWake = Date.now() + 5000;
   for (;;) {
     if (fault) throw fault;
     readSerial();
     const response = transcript.slice(start);
-    if (response.endsWith(suffix)) return response.slice(0, -suffix.length);
+    if (typeof suffix === 'string') {
+      if (response.endsWith(suffix)) return response.slice(0, -suffix.length);
+    } else {
+      const match = response.match(suffix);
+      if (match) return match[1];
+    }
     if (Date.now() >= deadline || (emulator && emulator.exitCode !== null)) {
       throw new Error('Timed out waiting for 286BSD after ' + (line || 'pressing Enter') + '\n' + response.slice(-1200));
+    }
+    if (wakeSerial && Date.now() >= nextWake) {
+      await send('');
+      nextWake = Date.now() + 5000;
     }
     await pause(20);
   }
@@ -164,7 +198,15 @@ try {
     emulator.stdout.on('data', (data) => { transcript += data.toString('latin1'); });
     emulator.stderr.on('data', (data) => { process.stderr.write(data); });
   }
-  await command('');
+  if (dosLoader) {
+    const initialPrompt = await exchange('', bootPrompt, bootWait * 1000, true);
+    if (initialPrompt !== prompt) {
+      const loader = 'C:\\' + dosLoader + ' /B:' + values.baud;
+      await command(loader + (dosImage ? ' /I:' + dosImage : ''), bootWait * 1000);
+    }
+  } else {
+    await exchange('', prompt, bootWait * 1000, Boolean(values.serial));
+  }
   for (const line of ['uname -a', 'meminfo', 'dmesg', 'stty speed']) {
     process.stdout.write(await command(line));
   }

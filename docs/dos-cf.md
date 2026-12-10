@@ -29,6 +29,15 @@ on the host to read the boot messages, memory report, and serial settings.
 Use the host's call-out device, such as `/dev/cuaU0` on FreeBSD, and match
 the baud rate passed to the DOS loader.
 
+For a serial console that starts at the DOS prompt, pass the COM filename
+to the probe. `--boot-wait` allows extra time for the BIOS memory test,
+and `--byte-delay` spaces out input on a link without flow control.
+
+```sh
+node tools/at-probe.mjs --serial /dev/cuaU0 --baud 9600 --boot-wait 240 \
+  --byte-delay 75 --dos-loader NEWNET.COM --dos-image NEWNET.IMG --command 'diskctl io'
+```
+
 If the DOS program block cannot hold the process arenas and extended
 RAM is unavailable, 286BSD can place the arenas in conventional RAM
 below the loader. It uses that memory after switching to protected
@@ -63,9 +72,9 @@ guest during release packaging. It enters 286 protected mode, writes
 to VGA and COM1 at 115200 baud, 8N1, and waits for a reset.
 
 The image file must retain its original size and be writable under
-DOS. It can use up to 256 contiguous runs of FAT16 clusters. The kernel
-uses an existing marked 286BSD partition in preference to the image
-file. Use matching versions of the image and loader.
+DOS. It can use up to 256 contiguous runs of FAT16 clusters. By default,
+the kernel uses an existing marked 286BSD partition in preference to the
+image file. An explicit `/I` selects the named DOS image.
 
 For the network build, copy `build/286NET.COM` and `build/286NET.IMG`
 and run `C:\286NET.COM`. It uses an ISA NE2000 at I/O port `0x300` and
