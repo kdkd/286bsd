@@ -42,11 +42,18 @@ overlay_md5:
     jc .memory
     pop si
 .chunk:
+    sys SYS_TTY_BREAK
+    cmp al, 3
+    je .interrupt
     call [U(stream_read)]
     jc file_error
     jcxz .digest
     call md5_update
     jmp .chunk
+.interrupt:
+    mov byte [U(script_stop)], 1
+    mov ax, 130
+    ret
 .memory:
     pop si
     call open_file

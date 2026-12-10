@@ -110,7 +110,7 @@ async function boot(stage, check, ram = '1M', driveImage = disk, alternateSerial
       output = '';
       child.stdin.write(line + '\r');
       return expect(result, waitForPrompt, timeout);
-    });
+    }, (bytes) => child.stdin.write(bytes));
   } finally {
     child.kill();
     await closed;
@@ -1062,12 +1062,18 @@ async function checkDosCf() {
   if (!net) copyFileSync(disk, constrained);
   const baseline = fragmentImage();
   const pattern = 'hello-from-the-dos-cf-image';
-  await boot(false, async (expect, commandLine) => {
+  await boot(false, async (expect, commandLine, send) => {
     await expect('FREEDOS BOOTED FROM CF');
     await expect('Use /B:RATE');
     await expect('sio0: COM1 at 0x3f8, 9600 baud, 8N1');
     await expect('rootfs: ' + imageName + ' on DOS CF');
     await expect('Storage:  cfroot at /, msdosfs at /dos');
+    const checksumLine = 'time md5 -q /dos/' + imageName;
+    await commandLine(checksumLine, checksumLine + '\r\n', false);
+    send('\x03');
+    await expect(prompt);
+    await commandLine('echo $?', '\r\n130\r\n');
+    console.log('Passed: Ctrl-C cancels a long DOS CF checksum and returns to the shell.');
     if (net) await commandLine('dmesg', 'ne0: NE2000 at ' + ne2kBase + ', polled ISA Ethernet');
     await commandLine('dmesg', diskReport);
     await commandLine('stty speed', '\r\n9600 baud (COM1, 8N1)\r\n');
