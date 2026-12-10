@@ -299,7 +299,7 @@ stty -a
 
 On the disk-loaded server, `netstat -s` shows NE2000 frame totals,
 ARP packets addressed to this host, and accepted IPv4 packets by
-protocol. `netstat -i` shows the interface's 32-bit frame totals.
+protocol. `netstat -i` shows 32-bit packet counts for `lo0` and `ne0`.
 
 The system tree includes `/etc` and `/usr/include`, a read-only
 boot filesystem, private volatile session homes, and a shared

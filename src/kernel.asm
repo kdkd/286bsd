@@ -2126,6 +2126,10 @@ psp_state_end:
 %ifdef CF_NATIVE_SOCKETS
 absolute rx_packet+net_packet_bytes
 kernel_net_bss
+srcfs_bss
+logdisk_bss
+execl_bss
+vfs_directory_bss
 net_boot_state_end:
 %if net_boot_state_end-rx_packet > dos_entry_end-start
     %error Network state overlaps live kernel code
@@ -2264,15 +2268,21 @@ swap_bss
 bootstrap_bss
 %endif
 %endif
+%ifndef CF_NATIVE_SOCKETS
 srcfs_bss
+%endif
 diskfs_bss
 %ifdef CF_COMMAND_OVERLAYS
+%ifndef CF_NATIVE_SOCKETS
 logdisk_bss
+%endif
 %endif
 vfs_bss
 %ifdef CF_COMMAND_OVERLAYS
+%ifndef CF_NATIVE_SOCKETS
 execl_bss
 vfs_directory_bss
+%endif
 %endif
 %ifdef CF_ROOT
 cf_volume resd 1

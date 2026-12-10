@@ -1302,29 +1302,40 @@ proc_netstat:
 .interfaces:
     mov si, interface_header
     call tty_puts
+%ifdef CF_NATIVE_SOCKETS
+    mov si, interface_loop_row
+    call tty_puts
+    mov si, loop_input_packets
+    mov bx, loop_output_packets
+    call .packet_counts
+%endif
     cmp byte [nic_present], 0
     je .done
     mov si, interface_row
     call tty_puts
 %ifdef CF_NATIVE_SOCKETS
     mov si, nic_input_packets
-    call kdecimal32
+    mov bx, nic_output_packets
+    call .packet_counts
+    jmp .done
+.packet_counts:
+    mov cx, 12
+    call kdecimal32.field
+    mov si, bx
+    call kdecimal32.field
+    mov si, kernel_newline
+    jmp tty_puts
 %else
     mov ax, [nic_input_packets]
     call kdecimal
-%endif
     mov si, interface_space
     call tty_puts
-%ifdef CF_NATIVE_SOCKETS
-    mov si, nic_output_packets
-    call kdecimal32
-%else
     mov ax, [nic_output_packets]
     call kdecimal
-%endif
     mov si, kernel_newline
     call tty_puts
     jmp .done
+%endif
 %ifdef CF_NATIVE_SOCKETS
 .statistics:
     mov si, netstat_stats_header
@@ -1429,6 +1440,14 @@ kdecimal_digits:
 ; Print the unsigned doubleword at DS:SI using two 16-bit divisions.
 kdecimal32:
     pusha
+%ifdef CF_NATIVE_SOCKETS
+    xor cx, cx
+    jmp short .width
+.field:
+    pusha
+.width:
+    mov bp, cx
+%endif
     mov di, dx                  ; Keep the tty while DX holds the quotient.
     mov ax, [si]
     mov dx, [si+2]
@@ -1447,7 +1466,13 @@ kdecimal32:
     or si, ax
     jnz .divide
     mov dx, di
+%ifdef CF_NATIVE_SOCKETS
+    mov di, bp
+    mov al, ' '
+    jmp kdecimal_digits.pad
+%else
     jmp kdecimal_digits.digit
+%endif
 %endif
 
 tty_names dw tty_v0,tty_p0,tty_p1,tty_p2
@@ -1537,8 +1562,14 @@ netstat_passive db "tcp   *.2120              *.*                  LISTEN",13,10
 netstat_tcp db "tcp   *.",0
 netstat_spacing db "                ",0
 netstat_established db "  ESTABLISHED",13,10,0
+%ifdef CF_NATIVE_SOCKETS
+interface_header db "Name       Ipkts       Opkts",13,10,0
+interface_loop_row db "lo0 ",0
+interface_row db "ne0 ",0
+%else
 interface_header db "Name  Ipkts   Opkts",13,10,0
 interface_row db "ne0   ",0
+%endif
 interface_space db "       ",0
 routes_header db "Destination       Gateway           Flags   Netif",13,10
               db "127.0.0.0/8       127.0.0.1         U       lo0",13,10,0

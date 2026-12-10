@@ -218,6 +218,10 @@ proc_udp_send:
 udp_local_send:
     cmp word [udp_destination], 0
     je syscall.invalid
+    add word [loop_output_packets], 1
+    adc word [loop_output_packets+2], 0
+    add word [loop_input_packets], 1
+    adc word [loop_input_packets+2], 0
     call udp_ensure_port
     mov ax, [udp_destination_port]
     call udp_port_available

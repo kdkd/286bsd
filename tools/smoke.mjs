@@ -1841,7 +1841,31 @@ async function checkTcpLoopback() {
   await consoleCommand('cp /root/README /spool/www/loop.txt', 'at286% ');
   const counters = async () => (await consoleCommand('netstat -s', 'IPv4 packets for TCP'))
     .split('\r\n').filter(line => /Ethernet frames queued|IPv4 packets for TCP/.test(line));
+  const loopbackPackets = async () => {
+    const text = await consoleCommand('netstat -i', 'Ipkts');
+    const row = text.split('\r\n').find(line => line.startsWith('lo0 '));
+    assert.ok(row, text);
+    assert.equal(row.length, 28);
+    return row.trim().split(/\s+/).slice(1).map(Number);
+  };
   const before = noNic ? [] : await counters();
+  const loopBefore = await loopbackPackets();
+  const udp = [
+    '#include <sys/socket.h>',
+    '#include <unistd.h>',
+    'int main(void){char a[16]="\\020\\002\\037\\234\\177\\000\\000\\001"; char b[1]; int fd;',
+    'fd=socket(AF_INET,SOCK_DGRAM,0); if(fd<0 || bind(fd,a,16)) return 1;',
+    'if(sendto(fd,"x",1,0,a,16)!=1 || recvfrom(fd,b,1,0,0,0)!=1) return 2;',
+    'return b[0]!=120 || close(fd);}',
+  ];
+  for (const [i, line] of udp.entries()) {
+    await consoleCommand((i ? 'append' : 'write') + ' /spool/loop-udp.c ' + line, 'at286% ');
+  }
+  await consoleCommand('cc -o /spool/loop-udp /spool/loop-udp.c', 'cc: wrote /spool/loop-udp');
+  await consoleCommand('/spool/loop-udp', 'at286% ');
+  await consoleCommand('echo $?', '\r\n0\r\n');
+  const afterUdp = await loopbackPackets();
+  assert.deepEqual(afterUdp, loopBefore.map(count => count + 1));
   const fetch = '/spool/fetch -o /spool/loop-copy http://';
   const refused = await consoleCommand('time ' + fetch + '127.0.0.1:8092/', 'fetch: connection or output failed');
   const elapsed = refused.match(/\r\nreal ([0-9.]+)\r\n/);
@@ -1890,6 +1914,8 @@ async function checkTcpLoopback() {
   await consoleCommand('cat /spool/loop-copy', '\r\nlocal\n');
   await consoleCommand('wait ' + pid, 'at286% ');
   await consoleCommand('echo $?', '\r\n0\r\n');
+  const loopAfter = await loopbackPackets();
+  assert.ok(loopAfter[0] > afterUdp[0] && loopAfter[1] > afterUdp[1]);
   console.log('Passed: localhost TCP fetches CF files and reaches a loopback-only listener ' +
     (noNic ? 'with no Ethernet card.' : 'without sending Ethernet frames.'));
 }

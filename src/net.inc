@@ -1160,6 +1160,8 @@ tcp_loop_send:
     jne .busy
     cmp cx, TCP_LOOP_BYTES
     ja .busy
+    add word [loop_output_packets], 1
+    adc word [loop_output_packets+2], 0
     mov [tcp_loop_length], cx
     push es
     push word NETBUF_SEG
@@ -1177,6 +1179,8 @@ tcp_loop_send:
 tcp_loop_receive:
     mov cx, [tcp_loop_length]
     jcxz .done
+    add word [loop_input_packets], 1
+    adc word [loop_input_packets+2], 0
     mov [rx_length], cx
     mov word [tcp_loop_length], 0
     push es
@@ -1449,6 +1453,8 @@ ipv4_input_packets resd 1
 icmp_input_packets resd 1
 udp_input_packets resd 1
 tcp_input_packets resd 1
+loop_input_packets resd 1
+loop_output_packets resd 1
 tcp_loop_length resw 1
 tcp_loop_input resb 1
 %else
