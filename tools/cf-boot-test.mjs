@@ -4808,6 +4808,9 @@ async function checkForScripts(serial) {
     'if false; then', 'until false; do', 'echo skipped', 'done', 'fi',
     'while true; do', 'if true; then', 'break', 'fi',
     'echo skipped', 'done', 'echo "while-break=$?"',
+    'set -- "" "two words" last', 'for argument', 'do',
+    'echo "argument=[$argument]"', 'set -- changed', 'done',
+    'set --', 'for unused; do', 'echo skipped', 'done',
     'for tail in lastword', 'do', 'echo "tail=$tail"', 'done', '',
   ].join('\r\n');
   const files = [
@@ -4835,6 +4838,7 @@ async function checkForScripts(serial) {
     assert.match(output, /\r\nitem=\[first two\]\r\nitem=\[\]\r\nitem=\[last\]\r\nloop-status=1\r\nempty-status=0\r\n/);
     assert.match(output, /\r\nsecond\r\nbreak-status=0\r\ncontinue-status=0\r\n/);
     assert.match(output, /\r\nwhile=start\r\nwhile=next\r\nwhile-status=1\r\nuntil=end\r\nuntil-status=0\r\nwhile-empty=0\r\nwhile-break=0\r\n/);
+    assert.match(output, /\r\nargument=\[\]\r\nargument=\[two words\]\r\nargument=\[last\]\r\n/);
     assert.doesNotMatch(output, /\r\n(?:first|third)\r\n/);
     assert.doesNotMatch(output, /\r\nskipped\r\n/);
     for (const [name] of files.slice(1)) {

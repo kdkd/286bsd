@@ -593,6 +593,8 @@ to choose the literal prompt text for that session. Run `unset PS1` to
 restore the default prompt.
 Use `shift [COUNT]` to consume arguments and `set -- [ARG ...]` to replace
 them while keeping `$0`.
+In a disk script, `for ARG; do` iterates over the positional arguments,
+including empty arguments.
 Use `while getopts ab: OPT; do` to parse short options from those arguments.
 A colon after an option requires a value in `OPTARG`. `OPTIND` identifies
 the next argument and can be reset to 1 before starting a new scan.

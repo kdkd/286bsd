@@ -41,12 +41,13 @@ loop_open:
     cmp byte [si], ' '
     ja .bad
     call skip_spaces
+    cmp byte [si], 0
+    je .name
     cmp word [si], 'in'
     jne .bad
-    add si, 2
-    cmp byte [si], ' '
+    cmp byte [si+2], ' '
     ja .bad
-    call skip_spaces
+.name:
     push si
     call shell_system_var
     jnc .bad_name
@@ -63,6 +64,10 @@ loop_open:
     mov bx, U(script_loop_words)
     test al, IF_OUTER
     jnz .ready
+    cmp byte [si], 0
+    je .positional
+    add si, 2
+    call skip_spaces
     call shell_expand
     jc .expand_failed
     mov si, U(shell_expanded)
@@ -88,6 +93,19 @@ loop_open:
     mov bx, di
     pop si
     jmp .word
+.positional:
+    cmp word [U(script_arg_bytes)], 0
+    je .ready
+    call script_first_arg
+    mov cx, 1
+    call script_skip_args
+    mov cx, U(shell_vars)+SHELL_VAR_BYTES
+    sub cx, si
+    cmp cx, SCRIPT_LOOP_WORD_BYTES
+    ja .bad
+    mov di, bx
+    rep movsb
+    mov bx, di
 .ready:
     mov [U(script_loop_end)], bx
     mov word [U(script_loop_next)], U(script_loop_words)
