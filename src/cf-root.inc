@@ -24,6 +24,10 @@ cf_root_boot:
 %endif
     cmp word [swap_sector+510], 0xaa55
     jne .missing
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [dos_image_path], 0
+    jne .file
+%endif
     mov si, swap_sector+446
     mov cx, 4
     xor di, di
@@ -118,6 +122,9 @@ cf_root_boot:
     cmp byte [cf_file_backed], 0
     je .mounted
     mov si, cf_root_file_mounted
+    cmp byte [dos_image_path], 0
+    je .mounted
+    mov si, dos_image_report
 .mounted:
 %endif
     ret

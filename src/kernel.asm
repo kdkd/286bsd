@@ -420,7 +420,7 @@ start:
     int 0x21
     push cs
     pop ds
-    call dos_serial_options
+    call dos_loader_options
 .stage:
     call cpu_clock_probe
 %endif
@@ -642,9 +642,13 @@ loader_error:
     int 0x21
 
 %ifdef CF_COMMAND_OVERLAYS
-; Optional /B:RATE in the DOS command tail, before entering protected mode.
-dos_serial_options:
+; Parse DOS loader options before entering protected mode.
+dos_loader_options:
+    push ds
+    pop es
+    cld
     mov si, 0x81
+.options:
     call .spaces
     cmp byte [si], 13
     je .done
@@ -652,11 +656,15 @@ dos_serial_options:
     jne .usage
     mov al, [si+1]
     and al, 0xdf
-    cmp al, 'B'
-    jne .usage
     cmp byte [si+2], ':'
     jne .usage
     add si, 3
+    cmp al, 'I'
+    je .image
+    cmp al, 'B'
+    jne .usage
+    cmp byte [boot_serial_rate], 0
+    jne .usage
     mov di, dos_serial_rates
 .rate:
     cmp byte [di], 0
@@ -680,19 +688,82 @@ dos_serial_options:
     pop si
     jmp .rate
 .matched:
-    call .spaces
-    cmp byte [si], 13
-    pop si
-    jne .usage
+    pop ax
+    call .argument_end
+    jc .usage
     ; Preserve the selected record before the network reuses the loader.
+    push si
     mov cx, di
     sub cx, bx
     mov si, bx
     mov di, boot_serial_rate
-    push ds
-    pop es
-    cld
     rep movsb
+    pop si
+    jmp .options
+.image:
+    cmp byte [dos_image_path], 0
+    jne .usage
+    mov di, dos_image_path
+    mov bx, si
+    mov si, dos_image_prefix
+    mov cx, dos_image_prefix_bytes
+    rep movsb
+    mov si, bx
+    xor cx, cx
+.image_base:
+    lodsb
+    cmp al, '.'
+    je .image_extension
+    cmp cx, 8
+    jae .usage
+    cmp al, '-'
+    je .image_character
+    cmp al, '_'
+    je .image_character
+    cmp al, '0'
+    jb .usage
+    cmp al, '9'
+    jbe .image_character
+    and al, 0xdf
+    cmp al, 'A'
+    jb .usage
+    cmp al, 'Z'
+    ja .usage
+.image_character:
+    stosb
+    inc cx
+    jmp .image_base
+.image_extension:
+    test cx, cx
+    jz .usage
+    stosb
+    mov bx, dos_image_extension
+    mov cx, 3
+.extension_byte:
+    lodsb
+    and al, 0xdf
+    cmp al, [bx]
+    jne .usage
+    inc bx
+    stosb
+    loop .extension_byte
+    call .argument_end
+    jc .usage
+    xor al, al
+    stosb
+    call dos_image_log_build
+    jmp .options
+.argument_end:
+    cmp byte [si], ' '
+    je .end_ok
+    cmp byte [si], 9
+    je .end_ok
+    cmp byte [si], 13
+    je .end_ok
+    stc
+    ret
+.end_ok:
+    clc
 .done:
     ret
 .spaces:
@@ -712,7 +783,38 @@ dos_serial_options:
 dos_serial_rates:
     db 96,"1200",0,48,"2400",0,24,"4800",0,12,"9600",0
     db 6,"19200",0,3,"38400",0,2,"57600",0,1,"115200",0,0
-dos_serial_usage db "Use /B:RATE with 1200, 2400, 4800, 9600, 19200, 38400, 57600 or 115200.",13,10,"$"
+dos_image_log_build:
+    push si
+    mov di, dos_image_report
+    mov si, dos_image_report_prefix
+    mov cx, dos_report_prefix_bytes
+    rep movsb
+    mov si, dos_image_path+dos_image_prefix_bytes
+.name:
+    lodsb
+    test al, al
+    jz .suffix
+    stosb
+    jmp .name
+.suffix:
+    mov si, dos_image_report_suffix
+    mov cx, dos_report_suffix_bytes
+    rep movsb
+    pop si
+    ret
+
+dos_serial_usage db "Use /B:RATE with 1200, 2400, 4800, 9600, 19200, 38400, 57600 or 115200.",13,10
+                 db "Use /I:NAME.IMG for a DOS file with an 8.3 name.",13,10,"$"
+dos_image_prefix db "/dos/"
+dos_image_prefix_end:
+dos_image_prefix_bytes equ dos_image_prefix_end-dos_image_prefix
+dos_image_extension db "IMG"
+dos_image_report_prefix db "rootfs: "
+dos_image_report_prefix_end:
+dos_report_prefix_bytes equ dos_image_report_prefix_end-dos_image_report_prefix
+dos_image_report_suffix db " on DOS CF, read-only files loaded on demand",13,10,0
+dos_image_report_suffix_end:
+dos_report_suffix_bytes equ dos_image_report_suffix_end-dos_image_report_suffix
 %endif
 
 ; FreeDOS can preload lowered source from the current directory before
@@ -2015,6 +2117,8 @@ serial_port resw 1
 %endif
 %ifdef CF_COMMAND_OVERLAYS
 boot_serial_rate resb 8          ; Divisor, up to six digits, and a NUL.
+dos_image_path resb dos_image_prefix_bytes+13
+dos_image_report resb dos_report_prefix_bytes+12+dos_report_suffix_bytes
 boot_cpu_mhz resb 1
 npx_state resb 1                 ; 0 unprobed, 1 available, -1 unavailable
 npx_word resw 1

@@ -948,6 +948,48 @@ async function checkNativeServerShell() {
   console.log('Passed: the linked server boots from DOS CF and a raw CF partition and recovers after catalog or runtime corruption.');
 }
 
+async function checkAlternateImage(startup) {
+  const alternate = join(scratch, 'ALTERNAT.IMG');
+  const probe = textFile('ALTNOTE.TXT', ['Alternate image']);
+  copyFileSync(image, alternate);
+  run(process.execPath, ['tools/cfspool.mjs', 'put', alternate, 'alternate-note', probe]);
+  const replacement = textFile('ALTSTART.BAT', [
+    '@echo off', 'CTTY COM1',
+    'C:\\' + loaderName + ' /I:ALTERNATE.IMG /B:9600',
+    'C:\\' + loaderName + ' /I:X\\ALTERNAT.IMG /B:9600',
+    'C:\\' + loaderName + ' /I:ALTERNAT.IMG /I:ALTERNAT.IMG /B:9600',
+    'C:\\' + loaderName + ' /B:9600 /i:alternat.img',
+  ]);
+  run('mcopy', ['-o', '-i', fatImage, replacement, '::AUTOEXEC.BAT']);
+  run('mcopy', ['-i', fatImage, alternate, '::']);
+  await boot(false, async (expect, command) => {
+    const output = await expect('rootfs: ALTERNAT.IMG on DOS CF');
+    assert.equal(output.split('Use /I:NAME.IMG').length - 1, 3, output);
+    assert.match(output, /9600 baud, 8N1/);
+    await command('cat /spool/alternate-note', '\r\nAlternate image\r\n');
+    await command('write /spool/alternate-write private to the alternate image', prompt);
+    await command('halt', 'System halted', false);
+  }, '1M', disk, false, false);
+
+  textFile('ALTSTART.BAT', ['@echo off', 'CTTY COM1', 'C:\\' + loaderName + ' /I:MISSING.IMG /B:9600']);
+  run('mcopy', ['-o', '-i', fatImage, replacement, '::AUTOEXEC.BAT']);
+  await boot(false, async (expect) => {
+    await expect('rootfs: matching CF root data unavailable', false);
+    await expect('CF shell unavailable.', false);
+  }, '1M', disk, false, false);
+
+  const original = join(scratch, 'untouched.img');
+  run('mcopy', ['-i', fatImage, '::' + imageName, original]);
+  assert.ok(readFileSync(original).equals(readFileSync(image)), 'The default image changed during alternate boot');
+  run('mcopy', ['-o', '-i', fatImage, '::ALTERNAT.IMG', alternate]);
+  const written = join(scratch, 'alternate-write');
+  run(process.execPath, ['tools/cfspool.mjs', 'get', alternate, 'alternate-write', written]);
+  assert.match(readFileSync(written, 'ascii'), /private to the alternate image/);
+  run('mdel', ['-i', fatImage, '::ALTERNAT.IMG']);
+  run('mcopy', ['-o', '-i', fatImage, startup, '::']);
+  console.log('Passed: /I selects the DOS image, preserves the default image, and recovers when the selected file is absent.');
+}
+
 async function checkDosCf() {
   const startup = textFile('AUTOEXEC.BAT', [
     '@echo off', 'CTTY COM1', 'echo FREEDOS BOOTED FROM CF',
@@ -1015,6 +1057,7 @@ async function checkDosCf() {
   run('mcopy', ['-i', fatImage, loader, '::' + loaderName]);
   run('mcopy', ['-i', fatImage, startup, neighbor, longName, negateScript, asmSource, asmHeader, seekData, seekSource,
     ...stories, image, '::']);
+  await checkAlternateImage(startup);
   const constrained = join(scratch, 'constrained.img');
   if (!net) copyFileSync(disk, constrained);
   const baseline = fragmentImage();

@@ -4,6 +4,10 @@ cf_file_mount:
     call fat_mount_primary
     jc .bad
     mov si, cf_file_name
+    cmp byte [dos_image_path], 0
+    je .lookup
+    mov si, dos_image_path
+.lookup:
     call fat_lookup
     jc .bad
     cmp ax, FS_FAT

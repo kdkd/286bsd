@@ -16,6 +16,14 @@ For example, `C:\286DOS.COM /B:9600` keeps a 9600 baud terminal usable
 through the handoff. The supported rates are 1200, 2400, 4800, 9600,
 19200, 38400, 57600, and 115200.
 
+Use `/I:NAME.IMG` to boot a different image from the root of the DOS
+drive. This lets you try a rebuilt image while keeping your current
+`286DOS.COM` and `286BSD.IMG` or `286NET.COM` and `286NET.IMG` in place.
+For example, `C:\NEWNET.COM /B:9600 /I:NEWNET.IMG` boots the new
+server pair. Use one matching loader and image, and give the image an
+8.3 name with the `.IMG` extension. The loader enters its recovery
+console if the selected image is missing or fails validation.
+
 After 286BSD starts, use `node tools/at-probe.mjs --serial DEVICE --baud 9600`
 on the host to read the boot messages, memory report, and serial settings.
 Use the host's call-out device, such as `/dev/cuaU0` on FreeBSD, and match
