@@ -1344,6 +1344,8 @@ schedule:
     loop .next
     ; Preserve each process's saved frame while waiting on the scheduler stack.
     mov sp, STACK_TOP
+    push ds
+    pop es                     ; The idle timer polls with kernel segments.
     in al, 0x20
     mov [cpu_irq_pending], al
     cmp word [active], PROC_SLEEP_WAIT

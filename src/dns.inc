@@ -248,7 +248,8 @@ dns_encode_host:
     jz .invalid
 .terminate:
     mov byte [di], 0
-    lea cx, [di+1-dns_native_name]
+    mov cx, di
+    sub cx, dns_native_name-1
     clc
     ret
 .size:
