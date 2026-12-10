@@ -16,6 +16,13 @@ cc_open_source:
     pop si
     jnc .loaded
     jz .error
+    mov byte [U(cc_compact_crlf)], 0
+    push si
+    call cc_read_indented_source
+    pop si
+    jnc .loaded
+    jz .error
+    inc byte [U(cc_compact_crlf)]
     call cc_read_indented_source
     jnc .loaded
     jz .error
@@ -48,6 +55,7 @@ cc_open_source:
 ; Retry a large source as a stream. Ignore leading horizontal whitespace
 ; after a physical newline unless it follows a backslash. A spliced line
 ; can begin inside a literal or need its spaces to separate tokens.
+; A further pass discards the CR of a CRLF pair when both are buffered.
 cc_read_indented_source:
     call resolve_path
     jc .error
@@ -82,7 +90,19 @@ cc_read_indented_source:
     xor dl, dl
 .previous:
     cmp al, 13
+    jne .non_cr
+    cmp byte [U(cc_compact_crlf)], 0
     je .put
+    cmp cx, 1
+    je .put
+    cmp byte [si], 10
+    jne .put
+    cmp di, U(cc_source)
+    je .next
+    cmp byte [di-1], 13
+    jne .next
+    jmp short .put
+.non_cr:
     mov dh, al
 .put:
     cmp di, bp
@@ -108,6 +128,7 @@ cc_read_indented_source:
     xor ax, ax
     stc
     ret
+cc_compact_crlf db 0
 %endif
 
 ; Strip comments in place while leaving string and character literals intact.

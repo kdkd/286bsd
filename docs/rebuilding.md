@@ -996,8 +996,10 @@ separately. A generated-code failure includes the current source line.
 Run `cc --version` or `cc -v` to identify the native compiler.
 The disk-loaded compiler streams an oversized main source file and removes
 leading spaces and tabs to fit it into a 6,383-byte workspace. CF inputs
-can be up to 32,767 bytes. It keeps indentation after a backslash-newline
-splice.
+can be up to 32,767 bytes. The compiler keeps indentation after a
+backslash-newline splice. If the source still exceeds the workspace,
+it retries and compacts CRLF line endings where the pairs fit within an
+input block.
 Generated functions use the 286 `ENTER` instruction for their local
 stack frames and immediate `IMUL` for constant right operands.
 Word arithmetic, including multiplication and signed division, can read

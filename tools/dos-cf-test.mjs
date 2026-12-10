@@ -469,7 +469,7 @@ async function checkSpoolExport() {
       await commandLine('echo $?', '\r\n0\r\n');
       assert.equal(await commandLine('cksum /spool/editor.ovl', prompt), editor);
       assert.notEqual(await commandLine('cksum /spool/language.ovl', prompt), language);
-      await commandLine("sed 's/times 4 db/times 5 db/' /usr/src/sys/kern/runtime.inc > runtime.inc", prompt);
+      await commandLine("sed 's/worker_empty db 0/worker_empty db 0,0/' /usr/src/sys/kern/runtime.inc > runtime.inc", prompt);
       await commandLine('echo $?', '\r\n0\r\n');
       await commandLine('make -f /usr/src/sys/kern/Makefile.sh linked-store',
         'Runtime layout differs from the installed image', true, 120000);
@@ -1069,6 +1069,9 @@ async function checkDosCf() {
     const executable = join(scratch, 'NATIVE');
     writeFileSync(executable, program);
     run('mcopy', ['-i', fatImage, executable, '::']);
+    const dosSource = join(scratch, 'ZRUNCRLF.C');
+    writeFileSync(dosSource, readFileSync('ports/games/zrun.c', 'ascii').replace(/\r?\n/g, '\r\n'));
+    run('mcopy', ['-i', fatImage, dosSource, '::']);
   }
   await checkAlternateImage(startup);
   const constrained = join(scratch, 'constrained.img');
@@ -1147,6 +1150,12 @@ async function checkDosCf() {
     await commandLine('/spool/demo/zinfo /dos/SHORT.Z3', 'zinfo: truncated or unreadable story');
     await commandLine('echo $?', '\r\n1\r\n');
     await commandLine('cc -o /spool/demo/zrun /usr/src/ports/games/zrun.c', 'cc: wrote /spool/demo/zrun');
+    if (!releaseDir) {
+      await commandLine('cc -o /spool/demo/zrun-crlf /dos/ZRUNCRLF.C', 'cc: wrote /spool/demo/zrun-crlf');
+      await commandLine('cmp -s /spool/demo/zrun /spool/demo/zrun-crlf', prompt);
+      await commandLine('echo $?', '\r\n0\r\n');
+      console.log('Passed: the compiler accepts a large DOS CRLF source and emits the same executable as for LF.');
+    }
     const played = await commandLine('/spool/demo/zrun /dos/STORY.Z3', prompt);
     assert.ok(played.includes('\r\n' + storyTitle + '\r\n' + storyLine + '\r\n' + storySignal + '\r\n'), played);
     await commandLine('echo $?', '\r\n0\r\n');
