@@ -621,5 +621,5 @@ boot_header equ data_buffer+COPY_SIZE
 shell_header equ boot_header+SECTOR_SIZE
 kernel_footer equ shell_header+SECTOR_SIZE
 linked_overlays equ kernel_footer+LINK_FOOTER_BYTES
-patches equ linked_overlays+PACK_OVERLAYS*LINK_OVERLAY_BYTES
+patches equ linked_overlays+PACK_LAYOUT_MAX*LINK_OVERLAY_BYTES
 buffer_end equ patches+PACK_PATCHES*PATCH_BYTES

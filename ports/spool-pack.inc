@@ -1,6 +1,7 @@
 ; Repack the current raw CF volume and export its rebuilt DOS loader.
 %define PACK_OVERLAYS 11
-%define PACK_PATCHES (4+PACK_OVERLAYS)
+%define PACK_LAYOUT_MAX (PACK_OVERLAYS+1)
+%define PACK_PATCHES (4+PACK_LAYOUT_MAX)
 %define LINK_FOOTER_BYTES (16+16)
 %define LINK_OVERLAY_BYTES 6
 %define LINK_RESIDENT_BYTES 16
@@ -75,8 +76,8 @@ pack_image:
     mov ax, 0x4c00
     int 0x21
 
-; Keep the workstation as the artifact source and the server as the base
-; image. find_entry always walks the workstation's net-obj directory.
+; Keep the build volume as the artifact source and the server as the base
+; image. find_entry always walks the build volume's net-obj directory.
 pack_net_open:
     mov word [component], pack_net_dir
     mov word [component_bytes], pack_net_dir_end-pack_net_dir
@@ -96,7 +97,6 @@ pack_net_open:
     pop word [pack_target_handle]
     pop word [past_groups]
     pop word [image_handle]
-    dec word [pack_overlay_count]
     ret
 
 pack_read_target:
@@ -144,7 +144,9 @@ pack_link_info:
     mov cx, 16
     repe cmpsb
     jne pack_bad_link
-    mov cx, PACK_OVERLAYS
+    xor ch, ch
+    mov cl, [pack_net_mode]
+    add cx, PACK_OVERLAYS
     cmp [kernel_footer+LINK_LAYOUT_COUNT], cx
     jne pack_bad_link
     mov ax, [kernel_footer+LINK_LAYOUT_AT]
@@ -349,14 +351,12 @@ pack_shell:
     cmp ax, [linked_overlays+si+4]
     jne pack_bad_payload
     add word [overlay_index], 2
-    mov ax, [pack_overlay_count]
-    shl ax, 1
-    cmp [overlay_index], ax
+    cmp word [overlay_index], PACK_OVERLAYS*2
     jb .overlay
     ret
 
 ; The last server record is a runtime LBA, exact size, and padded checksum.
-%assign LINK_RUNTIME_AT (PACK_OVERLAYS-1)*LINK_OVERLAY_BYTES
+%assign LINK_RUNTIME_AT PACK_OVERLAYS*LINK_OVERLAY_BYTES
 pack_runtime:
     mov si, pack_runtime_name
     call pack_artifact
@@ -748,7 +748,6 @@ loader_name dw 0
 pack_net_mode db 0
 pack_target_name dw 0
 pack_target_handle dw 0
-pack_overlay_count dw PACK_OVERLAYS
 loader_handle dw -1
 pack_handle dw -1
 loader_created db 0

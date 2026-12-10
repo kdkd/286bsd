@@ -75,6 +75,9 @@ else
     eval "/spool/symdefs $obj/resident-map.sym > $obj/resident-check.inc"
     if cmp "$obj/resident-relocs.inc" "$obj/resident-check.inc"; then
         eval "/spool/symdefs -x $obj/resident-map.sym > $obj/shell.bin"
+        if [ "$part" = all ] || [ "$part" = as ]; then
+            make -f /usr/src/sys/kern/Makefile.net-shell native-as-storage
+        fi
         rm "$obj/resident-map.sym" "$obj/resident-check.inc"
         touch "$obj/ready"
     else

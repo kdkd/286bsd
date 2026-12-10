@@ -38,7 +38,7 @@ function linkedKernelLayout(kernel, server) {
   }
 
   const count = word(6);
-  if (count !== overlayFiles.length) {
+  if (count !== overlayFiles.length + Number(server)) {
     throw new Error(server ? 'Expected a linked server kernel' : 'Expected a linked workstation kernel');
   }
   const layout = field(4, count * 6);
@@ -50,7 +50,7 @@ function linkedKernelLayout(kernel, server) {
     throw new Error('Invalid linked kernel media signatures');
   }
 
-  const overlays = overlayFiles.slice(0, count - Number(server)).map((file, index) => {
+  const overlays = overlayFiles.map((file, index) => {
     const offset = index * 6;
     return { file, lba: layout.readUInt16LE(offset), count: layout.readUInt16LE(offset + 2),
       checksum: layout.readUInt16LE(offset + 4) };

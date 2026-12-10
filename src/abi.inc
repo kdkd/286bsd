@@ -23,9 +23,8 @@
         %define CF_COMMAND_OVERLAYS 1
         %define CF_EXTENDED_IO 1
         %define USER_BYTES 65520
-        %ifdef NO_NIC
-            %define CF_AS_STORAGE 1
-        %else
+        %define CF_AS_STORAGE 1
+        %ifndef NO_NIC
             %define CF_NATIVE_SOCKETS 1
         %endif
     %elifdef NO_NIC

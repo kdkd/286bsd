@@ -3,7 +3,7 @@ OBJ=/spool/net-obj
 NET_FLAGS=
 RESIDENT_FLAGS=
 
-.PHONY: native-linked-kernel native-resident-map
+.PHONY: native-linked-kernel native-resident-map native-as-storage
 native-linked-kernel:
 	test -f $(OBJ)/ready
 	sed -n '/^kernel_/p' $(OBJ)/resident-relocs.inc > $(OBJ)/kernel-relocs.inc
@@ -14,3 +14,6 @@ native-linked-kernel:
 
 native-resident-map:
 	as -O -DNATIVE_SHELL_NET=2 $(RESIDENT_FLAGS) -I $(KERN) -b -o $(OBJ)/resident-map.sym $(KERN)/assemble-resident.s
+
+native-as-storage:
+	as -O -DNATIVE_SHELL_NET=2 -I $(KERN) -b -o $(OBJ)/as-storage.ovl $(KERN)/assemble-as-storage.s

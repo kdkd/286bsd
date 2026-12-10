@@ -19,7 +19,7 @@ const shellOverlays = [
   'make', 'assembler', 'resident', 'compiler', 'cc-library', 'files', 'editor', 'filters',
   'language', 'pager', 'resident-layout',
 ];
-const serverOverlayRelinks = ['make', 'assembler', 'files', 'editor', 'filters', 'language', 'pager', 'admin-net'];
+const serverOverlayRelinks = ['make', 'assembler', 'as-storage', 'files', 'editor', 'filters', 'language', 'pager', 'admin-net'];
 const residentKernelRelinks = [
   'overlay_current', 'exec_path', 'exec_path_set', 'user_restart', 'fault_image', 'executable_ready', 'cwd_path',
 ];
@@ -244,27 +244,15 @@ if (companion) {
   }
   const shell = shellPath ? readShellTemplate(shellPath) : null;
   const shellIncludes = [];
-  if (shell?.atSource) shellIncludes.push(['shell-at-cf-split.inc', shell.atSource], ...shell.storeFiles);
-  if (shell) shellIncludes.push(...shell.overlayImports);
+  if (shell?.atSource) shellIncludes.push(['shell-at-cf-split.inc', shell.atSource]);
+  if (shell) shellIncludes.push(...shell.storeFiles, ...shell.overlayImports);
   if (serverShellPath) {
     const image = readFileSync(serverShellPath);
     const info = shellBinary(image);
     if (!shell?.atSource || !info.values.has('shell_editor_extra_lba')) {
       throw new Error('Server source requires matching workstation and server shell templates');
     }
-    const netSource = shellSource(image, info, {
-      diskNetStore: true, residentRelinks: residentKernelRelinks,
-    });
-    shellIncludes.push(['shell-cf-split.inc', Buffer.from(netSource)]);
-    const relinks = residentRelinks(info);
-    shellIncludes.push(...shellImportFiles(info.imports, ['admin-net'], '', relinks));
-    shellIncludes.push(...shellImportFiles(info.imports, shellOverlays, 'net/', relinks));
-    const symbols = [...new Set(relinks.values())].sort();
-    const records = residentKernelRelinks.map(name => `    db "kernel_${name}",0\n    dw ${name}`);
-    records.push('    db "kernel_image_bytes",0', '    dw resident_image_end-$$');
-    records.push(...symbols.map(name => `    db "resident_${name}",0\n    dw ${name}`), '');
-    shellIncludes.push(['net/resident-exports.inc', Buffer.from(records.join('\n'))]);
-    shellIncludes.push(...netAdminLayout(info));
+    shellIncludes.push(...serverSourceFiles(image, info));
     const store = shellStoreLayout(image, info);
     if (!store.tail.equals(shell.store.tail)) {
       throw new Error('The server and workstation use different worker runtimes');
@@ -362,9 +350,10 @@ function readShellTemplate(path) {
   for (const [index, overlay] of overlays.entries()) {
     template.writeUInt16LE(overlay.count, 20 + 2 * index);
   }
-  const atSource = values.has('shell_as_storage_overlay_disk') ? Buffer.from(shellSource(image, info)) : null;
-  const netStore = values.has('shell_editor_extra_lba') ? networkStore(image, info) : null;
-  const store = atSource ? shellStoreLayout(image, info) : null;
+  const server = values.has('shell_editor_extra_lba');
+  const netStore = server ? networkStore(image, info) : null;
+  const store = values.has('shell_as_storage_overlay_disk') ? shellStoreLayout(image, info) : null;
+  const atSource = store && !server ? Buffer.from(shellSource(image, info)) : null;
   const storeFiles = store ? shellStoreFiles(store, info) : [];
   if (overlays.length) {
     shellLayoutMagic.copy(template, shellLayoutOffset);
@@ -373,8 +362,27 @@ function readShellTemplate(path) {
       template.writeUInt16LE(overlay.lba, layout + 2 * index);
     }
   }
-  const overlayImports = shellImportFiles(imports, atSource ? [...shellOverlays, 'as-storage', 'admin'] : ['admin-net']);
+  const overlayImports = server ? serverSourceFiles(image, info) :
+    shellImportFiles(imports, atSource ? [...shellOverlays, 'as-storage', 'admin'] : ['admin-net']);
   return { template, overlays, atSource, overlayImports, store, storeFiles, netStore, sourceBootGap: values.get('source_boot_gap') === 1 };
+}
+
+function serverSourceFiles(image, info) {
+  const netSource = shellSource(image, info, {
+    diskNetStore: true, residentRelinks: residentKernelRelinks,
+  });
+  const relinks = residentRelinks(info);
+  const symbols = [...new Set(relinks.values())].sort();
+  const records = residentKernelRelinks.map(name => `    db "kernel_${name}",0\n    dw ${name}`);
+  records.push('    db "kernel_image_bytes",0', '    dw resident_image_end-$$');
+  records.push(...symbols.map(name => `    db "resident_${name}",0\n    dw ${name}`), '');
+  return [
+    ['shell-cf-split.inc', Buffer.from(netSource)],
+    ...shellImportFiles(info.imports, ['admin-net'], '', relinks),
+    ...shellImportFiles(info.imports, [...shellOverlays, 'as-storage'], 'net/', relinks),
+    ['net/resident-exports.inc', Buffer.from(records.join('\n'))],
+    ...netAdminLayout(info),
+  ];
 }
 
 function shellStoreFiles({ catalog, clock }, { values, imports }) {

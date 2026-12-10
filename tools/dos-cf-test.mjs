@@ -285,7 +285,7 @@ async function setupDos() {
 }
 
 async function checkNativeKernel() {
-  assert.ok(!net, 'Native kernel test requires the AT workstation');
+  assert.ok(!net || nativeServer, 'Only the server kernel can build on a server image');
   const startup = textFile('AUTOEXEC.BAT', [
     '@echo off', 'CTTY COM1', 'C:\\' + loaderName + ' /B:9600',
   ]);
@@ -330,7 +330,7 @@ async function checkNativeKernel() {
     assert.ok(result.includes('as: wrote /spool/' + outputName), result);
     await commandLine('echo $?', '\r\n0\r\n');
     await commandLine('halt', 'System halted', false);
-  }, nativeNetStore ? '8M' : '1M');
+  }, nativeNetStore ? '8M' : net ? '3M' : '1M');
 
   const rawVolume = join(scratch, 'native-volume.img');
   const native = join(scratch, 'NATIVE.COM');
@@ -362,7 +362,7 @@ async function checkNativeKernel() {
   ]);
   run('mcopy', ['-o', '-i', fatImage, native, startup, '::']);
   const bootImage = nativeServer ? '286NET.IMG' : imageName;
-  if (nativeServer) {
+  if (nativeServer && !net) {
     const serverImage = releaseDir ? join(releaseDir, bootImage) : join(scratch, bootImage);
     if (!releaseDir) {
       run(process.execPath, ['tools/mkbuilddisk.mjs', '--cf-wide', serverImage,
@@ -417,6 +417,7 @@ async function checkNativeKernel() {
     await commandLine('halt', 'System halted', false);
   }, nativeServer ? '1M' : '3M', disk, false, nativeServer);
   console.log('Passed: FreeDOS launched the ' + size + '-byte guest-assembled kernel, which compiled and ran a C program.');
+  if (net) console.log('Passed: the 286BSD server assembled its own loader from source.');
   if (nativeServer) console.log('Passed: the guest-built server served its CF page through NE2000 HTTP.');
   if (nativeNetStore) console.log('Passed: the server ran the edited runtime and exposed the matching libc archive.');
   if (nativeNetAdmin) console.log('Passed: the server loaded its edited administration overlay and rejected missing or damaged copies.');
@@ -779,11 +780,10 @@ async function checkSpoolRepack(saved, input) {
 }
 
 async function checkNativeServerShell() {
-  assert.ok(!net, 'Native server shell build requires the workstation');
   const stock = readFileSync('build/shell-cf-split.bin');
   const { bytes, sectors, overlays, values } = shellBinary(stock);
   const stockEnd = Math.ceil(bytes / sectorBytes) * sectorBytes;
-  const files = ['cc', 'editor', 'filters', 'admin', 'as', 'language', 'cc-lib', 'make', 'pager', 'files'];
+  const files = ['cc', 'editor', 'filters', 'admin', 'as', 'language', 'cc-lib', 'make', 'pager', 'files', 'as-storage'];
   const startup = textFile('AUTOEXEC.BAT', ['@echo off', 'CTTY COM1', 'C:\\' + loaderName + ' /B:9600']);
   run('mcopy', ['-i', fatImage, loader, '::' + loaderName]);
   run('mcopy', ['-i', fatImage, image, startup, '::']);
@@ -834,12 +834,14 @@ async function checkNativeServerShell() {
   }, '8M');
 
   const work = join(scratch, 'WORK.IMG');
-  const base = join(scratch, 'SERVER.IMG');
+  const base = net ? work : join(scratch, 'SERVER.IMG');
   const expected = join(scratch, 'server-packed.img');
   run('mcopy', ['-i', fatImage, '::' + imageName, work]);
-  if (releaseDir) copyFileSync(join(releaseDir, '286NET.IMG'), base);
-  else run(process.execPath, ['tools/mkbuilddisk.mjs', '--cf-wide', base,
-    'build/286BSDCF-SPLIT.COM', 'build/kernel-cf-split.lst', 'build/shell-cf-split.bin']);
+  if (!net) {
+    if (releaseDir) copyFileSync(join(releaseDir, '286NET.IMG'), base);
+    else run(process.execPath, ['tools/mkbuilddisk.mjs', '--cf-wide', base,
+      'build/286BSDCF-SPLIT.COM', 'build/kernel-cf-split.lst', 'build/shell-cf-split.bin']);
+  }
   const spool = 'tools/cfspool.mjs';
   function extract(path, name = 'artifact.bin') {
     const dest = join(scratch, name);
@@ -868,18 +870,21 @@ async function checkNativeServerShell() {
   const tool = extract('spoolget.com', 'SPOOLGET.COM');
   textFile('AUTOEXEC.BAT', [
     '@echo off', 'CTTY COM1',
-    'SPOOLGET /N WORK.IMG WORK.IMG BAD.IMG BAD.COM',
-    'if not errorlevel 1 goto failed', 'if exist BAD.IMG goto failed', 'if exist BAD.COM goto failed',
-    'SPOOLGET /N WORK.IMG SERVER.IMG 286NET.IMG NEWNET.COM',
+    ...(net ? [] : [
+      'SPOOLGET /N WORK.IMG WORK.IMG BAD.IMG BAD.COM',
+      'if not errorlevel 1 goto failed', 'if exist BAD.IMG goto failed', 'if exist BAD.COM goto failed',
+    ]),
+    'SPOOLGET /N WORK.IMG ' + (net ? 'WORK.IMG' : 'SERVER.IMG') + ' 286NET.IMG NEWNET.COM',
     'if errorlevel 1 goto failed',
     'echo SERVER REPACKED', 'goto end', ':failed', 'echo REPACK FAILED', ':end',
   ]);
-  run('mcopy', ['-o', '-i', fatImage, tool, work, base, startup, '::']);
+  run('mcopy', ['-o', '-i', fatImage, tool, work, ...(net ? [] : [base]), startup, '::']);
   await boot(false, async (expect) => {
     const output = await expect('SERVER REPACKED', false, 120000);
-    assert.match(output, /incompatible layouts/);
+    if (!net) assert.match(output, /incompatible layouts/);
   });
-  for (const [name, ref] of [['WORK.IMG', work], ['SERVER.IMG', base], ['NEWNET.COM', kernel], ['286NET.IMG', expected]]) {
+  const inputImages = net ? [['WORK.IMG', work]] : [['WORK.IMG', work], ['SERVER.IMG', base]];
+  for (const [name, ref] of [...inputImages, ['NEWNET.COM', kernel], ['286NET.IMG', expected]]) {
     const recovered = join(scratch, 'result.bin');
     run('mcopy', ['-o', '-i', fatImage, '::' + name, recovered]);
     assert.ok(readFileSync(recovered).equals(readFileSync(ref)), name);
@@ -893,13 +898,15 @@ async function checkNativeServerShell() {
     await command('export', 'PATH=');
     await command('cc -o /spool/rebuilt hello.c', 'cc: wrote /spool/rebuilt');
     await command('/spool/rebuilt', '\r\nHello from the 80286.\r\n');
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    await command('as -O -b -o /spool/test-clock.bin /usr/src/sys/i286/clock.s', 'as: wrote /spool/test-clock.bin');
     await command('mkdir /spool/www', prompt);
     await command('write /spool/www/index.html 286BSD HTTP on DOS CompactFlash', prompt);
     await checkHttp();
     await command('halt', 'System halted', false);
   }, '1M', disk, false, true);
-  console.log('Passed: the workstation rebuilt the server shell and overlays, and FreeDOS repacked the edited shell and kernel.');
-  console.log('Passed: both input images were preserved, the host and DOS output images match, and the server compiled C and served HTTP.');
+  console.log('Passed: 286BSD rebuilt the server shell and overlays, and FreeDOS repacked the edited shell and kernel.');
+  console.log('Passed: the input was preserved, the host and DOS output images match, and the server compiled C and served HTTP.');
   if (process.env.BSD286_BOOT_DOSBOX) {
     bootDos286(disk, ['rootfs: 286NET.IMG on DOS CF']);
     console.log('Passed: the repacked server booted from FreeDOS with the DOSBox-X 286 CPU selected.');

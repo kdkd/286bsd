@@ -207,7 +207,6 @@ int main(int argc, char **argv)
     }
     close(fd);
     i=12;
-    if (layout[PROFILE]=='n') i=11;
     if (layout[PROFILE]=='a') i=1;
     if (status || count<0 || used || layout[SUMS_WRITTEN]!=i) {
         fputs("shellcfg: incomplete shell layout\r\n",stderr);

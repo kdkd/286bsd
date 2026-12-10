@@ -92,8 +92,8 @@ For the DOS pair `286DOS.COM` and `286BSD.IMG`, or a CF image built
 with `CF_VT_SWAP=1`, use the `native-kernel-vt` target. Both targets
 write the COM to `/spool/kernel.com`.
 
-With A20 enabled and at least 2 MiB of extended memory, the CF workstation
-reserves 1 MiB for temporary assembler pages. `meminfo` reports the
+With A20 enabled and at least 2 MiB of extended memory, split-shell CF
+builds reserve 1 MiB for temporary assembler pages. `meminfo` reports the
 reservation. Smaller configurations store the same pages on CF. In QEMU,
 run `make run-cf DISK=build/cf-boot.img CF_RAM=3M` to use the RAM workspace.
 
@@ -107,7 +107,7 @@ FreeDOS to copy a rebuilt loader out of a DOS CF image.
 Use the linked kernel targets below to repack the full CF image with
 rebuilt shell and runtime code.
 
-From the same AT workstation, build the NE2000 server kernel with
+From the CF server or AT workstation, build the NE2000 server kernel with
 `make -f /usr/src/sys/kern/Makefile.at native-kernel-net`.
 Export `/spool/286net.com` and run it from FreeDOS beside the matching
 `286NET.IMG`. This native build targets an NE2000 at `0x300`
@@ -145,11 +145,13 @@ make -f /usr/src/sys/kern/Makefile.net NET_FLAGS="-DCF_XTIDE=1 -DNE2K_BASE=0x320
 Both builds write `/spool/286net.com` and `/spool/286net.rt`. Reboot to
 FreeDOS and export both files to the root of the DOS drive beside the
 matching `286NET.IMG`. The rebuilt loader reads the root catalog from
-that image and the worker runtime from `286NET.RT`.
+that image and the worker runtime from `286NET.RT`. The commands below
+assume you built on the server. For a workstation build, use
+`C:\286BSD.IMG` as the source image.
 
 ```dos
-SPOOLGET C:\286BSD.IMG 286net.com C:\NEWNET.COM
-SPOOLGET C:\286BSD.IMG 286net.rt C:\286NET.RT
+SPOOLGET C:\286NET.IMG 286net.com C:\NEWNET.COM
+SPOOLGET C:\286NET.IMG 286net.rt C:\286NET.RT
 C:\NEWNET.COM /B:9600
 ```
 
@@ -167,7 +169,7 @@ updated loader and runtime as above. Export the overlay before running
 the rebuilt loader.
 
 ```dos
-SPOOLGET C:\286BSD.IMG 286net.ovl C:\286NET.OVL
+SPOOLGET C:\286NET.IMG 286net.ovl C:\286NET.OVL
 ```
 
 The loader uses the matching `286NET.IMG`. It reads `286NET.OVL` from the
@@ -177,7 +179,7 @@ those commands fail and the rest of the shell remains available.
 
 ## Rebuild the complete server shell
 
-Boot the CF workstation with directories enabled. `rebuild-shell.sh -n`
+Boot the CF server or CF workstation with directories enabled. `rebuild-shell.sh -n`
 assembles the resident server shell, the compiler and its library, and
 the other server overlays in `/spool/net-obj`. It links the resident
 shell to the command entry points emitted by the guest assembler.
@@ -200,10 +202,16 @@ code that changes exported addresses or the resident size, or after a
 build stops before linking the shell. Pass
 `NET_FLAGS="-DCF_XTIDE=1 -DNE2K_BASE=0x320"` to make for the XTIDE server.
 
-Reboot to FreeDOS and run `SPOOLGET` with the workstation and server
-images from the same release. The utility copies the rebuilt shell,
-overlays, kernel, and worker runtime to a new server image and preserves
-both inputs.
+Reboot to FreeDOS and run `SPOOLGET` with the image that holds the build
+outputs and the matching server image. The utility copies the rebuilt
+shell, overlays, kernel, and worker runtime to a new image. If you built
+on the server, pass its image as both inputs.
+
+```dos
+SPOOLGET /N C:\286NET.IMG C:\286NET.IMG C:\NEWNET.IMG C:\NEWNET.COM
+```
+
+For a workstation build, use the workstation image as the first input.
 
 ```dos
 SPOOLGET /N C:\286BSD.IMG C:\286NET.IMG C:\NEWNET.IMG C:\NEWNET.COM
@@ -220,6 +228,9 @@ The host packer can produce the same image for comparison or testing.
 ```sh
 node tools/cfspool.mjs pack-net build/286BSD.IMG build/286NET.IMG build/NEWNET.IMG
 ```
+
+Run `make test-native-server-selfhost FREEDOS_IMG=build/freedos-test.img`
+to build and repack the server from the server itself in QEMU.
 
 ## Rebuild the native worker library
 

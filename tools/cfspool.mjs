@@ -195,7 +195,7 @@ function main(args) {
   const pack = command === 'pack';
   const packNet = command === 'pack-net';
   if (!(list || put || pack || packNet || command === 'get') || args.length !== (list ? 2 : pack ? 3 : 4)) {
-    throw new Error('Usage: node tools/cfspool.mjs ls IMAGE | get IMAGE PATH NEW-FILE | put IMAGE PATH FILE | pack IMAGE NEW-IMAGE | pack-net WORKSTATION SERVER NEW-IMAGE');
+    throw new Error('Usage: node tools/cfspool.mjs ls IMAGE | get IMAGE PATH NEW-FILE | put IMAGE PATH FILE | pack IMAGE NEW-IMAGE | pack-net BUILD-IMAGE SERVER NEW-IMAGE');
   }
   const parts = list || pack || packNet ? [] : guestPath.split('/');
   if (parts.length && (guestPath.length > 56 || parts.some((part) =>
