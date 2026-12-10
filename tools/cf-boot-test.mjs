@@ -9508,7 +9508,7 @@ try {
       await checkWcOptions(command);
       await checkCmpPaths(command);
     }
-    await checkForLoops(command);
+    await checkForLoops(command, Boolean(shell));
     if (shell) {
       await checkDoWhile(command);
       await checkPrefixBumps(command);

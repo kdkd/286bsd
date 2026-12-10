@@ -4,7 +4,7 @@
     push word [U(cc_loop_start)]
     push word [U(cc_breaks)]
     mov [U(cc_loop_start)], di
-    mov word [U(cc_breaks)], 0
+    and word [U(cc_breaks)], byte 0
 %endmacro
 
 cc_block:
@@ -185,6 +185,9 @@ cc_statement:
 
 cc_statement_words:
     dw U(token_open), U(cc_block)
+%ifdef CF_COMMAND_OVERLAYS
+    dw U(token_semi), U(cc_statement.done)
+%endif
     dw U(token_return), U(cc_statement.return)
     dw U(token_exit), U(cc_statement.exit_call)
 %ifdef CF_COMMAND_OVERLAYS
@@ -215,12 +218,9 @@ cc_statement_words:
 cc_do_statement:
     call cc_room
     jc .done
-    CC_BEGIN_LOOP
-    mov al, 0xe9
-    stosb
-    mov ax, 3
+    mov ax, 0x03eb              ; Short jump over the three-byte trampoline.
     stosw
-    mov [U(cc_loop_start)], di
+    CC_BEGIN_LOOP
     mov al, 0xe9
     stosb
     push di                     ; Continue trampoline displacement.
@@ -315,12 +315,14 @@ cc_for_clauses:
     stc
     jmp cc_statement.loop_restore
 
-; Accept an empty clause or an update of an existing integer.
+; Accept an empty clause or updates to existing variables.
 cc_for_action:
     push bx
     call cc_token
     jnc .restore
+.update:
 %ifdef CF_COMMAND_OVERLAYS
+    call skip_spaces
     call cc_has_prefix_bump
     jnz .name
     call cc_prefix_bump
@@ -338,18 +340,26 @@ cc_for_action:
     jc .restore
     call cc_update_global
     jmp .finish
-.invalid:
-    stc
-    jmp .restore
 .local:
 %else
     jc .restore
 %endif
     call cc_update_local
 .finish:
+%ifdef CF_COMMAND_OVERLAYS
+    jc .restore
+    mov bx, U(token_comma)
+    call cc_token
+    jnc .update
+    pop bx
+    jmp cc_token
+.invalid:
+    stc
+%else
     pop bx
     jc .done
     jmp cc_token
+%endif
 .restore:
     pop bx
 .done:

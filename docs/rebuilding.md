@@ -1027,22 +1027,16 @@ source on the disk-loaded system. Integer, string, and parenthesized
 expression macros expand in source tokens. The output includes integer
 typedefs from local headers and retains system include directives.
 Compile the result with `cc main.i`.
-The disk-loaded compiler streams an oversized main source file and removes
-leading spaces and tabs to fit it into a 6,383-byte workspace. CF inputs
-can be up to 32,767 bytes. The compiler keeps indentation after a
-backslash-newline splice. If the source still exceeds the workspace,
-it retries and compacts CRLF line endings where the pairs fit within an
-input block.
-Generated functions use the 286 `ENTER` instruction for their local
-stack frames and immediate `IMUL` for constant right operands.
-Word arithmetic, including multiplication and signed division, can read
-a local or global right operand directly from memory. Bitwise operations
-and comparisons can use that form too. Calls can push a local word
-argument directly from its stack slot. Negation and bitwise complement
-of constant operands are folded when compiling.
-The compiler also folds arithmetic with zero or one where the result is
-known, while keeping side effects in the other operand. Comparisons with
-zero use the 286 `TEST` instruction.
+The disk-loaded compiler streams CF sources up to 32,767 bytes and strips
+leading indentation to fit its 6,383-byte workspace. It preserves indentation
+after backslash-newline splices and can retry with CRLF pairs compacted
+within input blocks.
+It emits `ENTER` for stack frames and immediate `IMUL` for constant right
+operands. Word arithmetic, bitwise operations, and comparisons can read
+right operands directly from local or global storage. Calls can push local
+words directly. Constant negation and complement are folded, as is arithmetic
+with zero or one when the result is known. Folding preserves side effects.
+Comparisons with zero use `TEST`.
 Local integer and character arrays accept brace initializers. Elements
 take their values when the declaration runs, and unused elements are zero.
 Local character arrays also accept quoted strings, including adjacent
@@ -1054,6 +1048,10 @@ initializers, and cases. Declare `enum Mode { Quiet, Verbose };` and use
 `enum Mode` as a word type. Typedefs accept named or anonymous enum types.
 Explicit enumerator values can refer to earlier constants. The first implicit
 value is zero, and each subsequent value is one higher than the preceding one.
+
+The split-shell CF compiler accepts comma-separated assignments and
+increments in a `for` loop's initializer and update clauses. A semicolon
+can serve as an empty loop body.
 
 On disk-loaded builds, `puts()` can be used in an expression. It returns
 zero after writing its text and line ending, or -1 if the write fails.

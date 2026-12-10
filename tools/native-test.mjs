@@ -365,7 +365,7 @@ export async function checkPrototypes(command) {
   console.log('Passed: native C resolves prototypes and mutual recursion across main and rejects duplicate or unresolved functions.');
 }
 
-export async function checkForLoops(command) {
+export async function checkForLoops(command, splitShell) {
   const prompt = 'at286% ';
   const source = '/spool/loops.c';
   const lines = [
@@ -374,7 +374,9 @@ export async function checkForLoops(command) {
     'for(i=1;i<9;i++){if(i==3) continue; if(i==7) break; sum=sum+i;} if(i!=7) return 3;',
     'for(j=3;j>=0;j--){for(i=0;i<4;i=i+1){if(i==1) continue; if(i==3) break; sum=sum+j;}}',
     'for(;sum<33;){sum++;} for(;;){if(j==1) break; j++;}',
-    'for(i=0;;i++){if(i==2) break;} return sum+i+j;}',
+    'for(i=0;;i++){if(i==2) break;} if(sum+i+j!=36) return 4;',
+    ...(splitShell ? ['for(i=0,j=i+8;i<3;i++, j--); if(i!=3 || j!=5) return 5;'] : []),
+    'return 36;}',
   ];
   for (const [index, line] of lines.entries()) {
     await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
@@ -382,9 +384,13 @@ export async function checkForLoops(command) {
   await command('cc ' + source, 'bytes of 80286 code');
   await command('./a.out', prompt);
   await command('echo $?', '\r\n36\r\n');
-  await command(`write ${source} int main(void){int i;for(i=0;i<3;i+){} return 1;}`, prompt);
-  await command('cc ' + source, 'cc: unsupported syntax');
-  await command('echo $?', '\r\n1\r\n');
+  const invalidLoops = ['for(i=0;i<3;i+){}'];
+  if (splitShell) invalidLoops.push('for(i=0,;i<3;i++);');
+  for (const invalid of invalidLoops) {
+    await command(`write ${source} int main(void){int i;${invalid} return 1;}`, prompt);
+    await command('cc ' + source, 'cc: unsupported syntax');
+    await command('echo $?', '\r\n1\r\n');
+  }
   await command('rm ' + source, prompt);
   console.log('Passed: native for clauses, nested break and continue, and local increment and decrement.');
 }
@@ -420,7 +426,7 @@ export async function checkPrefixBumps(command) {
   const source = '/spool/pre-inc.c';
   const lines = [
     'int g=10; int main(void){int i=1,j=0;',
-    '++i; j=--i + ++g; for(++i;i<4;++i){--g;}',
+    '++i; j=--i + ++g; for(++i;i<4;++i, --g);',
     'if(i!=4 || g!=9 || j!=12) return 2;',
     'return ++i + --g + j;}',
   ];
