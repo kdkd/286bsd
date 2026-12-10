@@ -252,8 +252,11 @@ test_newer:
     ja test_yes
     jb test_no
     cmp cx, ax
-    ja test_yes
-    jmp test_no
+    ; Keep the branch encoding stable across both assemblers.
+    jbe .older
+    jmp near test_yes
+.older:
+    jmp near test_no
 
 ; The shell handles its own standard streams before opening worker fds.
 test_terminal_descriptor:
