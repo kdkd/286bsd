@@ -9720,7 +9720,7 @@ try {
       guest.stdin.write('q');
       await expect(prompt);
       await command('man 2 missing', 'No manual entry');
-      const match = await command('man -f FTP', '\r\nftp(1) - retrieve or upload a file over FTP\r\n');
+      const match = await command('man -f FTP', '\r\nftp(1) - list directories and transfer files over FTP\r\n');
       assert.doesNotMatch(match, /ftpget\(1\)/);
       await command('man -k "directory contents"', '\r\nls(1) - list directory contents\r\n');
       const keyword = await command('man -k DESCRIPTOR', '\r\npoll(2) - wait for file descriptor events\r\n');
@@ -9730,7 +9730,8 @@ try {
       await command('whatis whatis', '\r\nwhatis(1) - look up a manual page description by exact name\r\n');
       await command('whatis grep', '\r\ngrep(1) - select lines that match a pattern\r\n');
       await command('man 1 grep | grep complete', 'Match the complete line');
-      await command('man -f file', 'No matching manual entries');
+      await command('man -f file', '\r\nfile(1) - determine file types\r\n');
+      await command('man -f missing-manual', 'No matching manual entries');
       await command('echo $?', '\r\n1\r\n');
       await command('man -k', 'usage: man');
       await command('echo $?', '\r\n2\r\n');
