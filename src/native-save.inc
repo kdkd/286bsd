@@ -75,8 +75,8 @@ encode_native_program:
 cc_output dw 0
 
 %ifdef CF_COMMAND_OVERLAYS
-; Each shared formatter entry occupies one three-byte near jump.
-cc_call_format:
+; Shared library entries are three-byte near jumps.
+cc_call_shared:
     sub ax, byte CC_DECIMAL_TARGET
     imul ax, ax, byte 3
     push ax
@@ -84,42 +84,8 @@ cc_call_format:
     stosb
     pop ax
     stosw
-    mov ax, WORKER_FORMAT_SELECTOR
+    mov ax, WORKER_LIBRARY_SELECTOR
     stosw
     clc
-    ret
-
-; Append AX bytes from SI. BX points to the call chains for CX near jumps.
-cc_link_append:
-    mov dx, U(literal_buffer)
-    sub dx, di
-    cmp dx, ax
-    jb .full
-    push cx
-    mov dx, di
-    mov cx, ax
-    rep movsb
-    mov si, bx
-    pop cx
-.entry:
-    lodsw
-    call .patch
-    add dx, 3
-    loop .entry
-    clc
-    ret
-.patch:
-    test ax, ax
-    jz .patched
-    mov bx, ax
-    mov ax, dx
-    sub ax, bx
-    sub ax, 2
-    xchg ax, [bx]
-    jmp .patch
-.patched:
-    ret
-.full:
-    stc
     ret
 %endif

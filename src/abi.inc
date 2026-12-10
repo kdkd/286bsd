@@ -95,18 +95,12 @@
     %define WORKER_HEAP_BANK 0x1a
     %define WORKER_EXT 4096
     %assign WORKER_ALLOC_END WORKER_EXT-2
-    %define WORKER_ALLOC_BYTES 280
-    %define WORKER_ALLOC_CALLOC_BYTES 320
-    %define WORKER_ALLOC_EXT_BYTES 608
     %define WORKER_GETCHAR 227
     %define STDIO_EOF 1
     %define STDIO_ERROR 2
     %define STDIO_PUSHED 4
-    %define WORKER_ALLOC_CALLS 4
-    %define WORKER_STDIO_CALLS 15
-    %assign WORKER_LIBRARY_CALLS WORKER_ALLOC_CALLS+WORKER_STDIO_CALLS
-    %define WORKER_FORMAT_SELECTOR 0x13b
-    %define WORKER_FORMAT_BYTES 896
+    %define WORKER_LIBRARY_SELECTOR 0x13b
+    %define WORKER_LIBRARY_BYTES 3072
     %define CC_DECIMAL_TARGET 0xffe9
     %define FMT_LEFT       0x01
     %define FMT_PLUS       0x02
@@ -115,10 +109,6 @@
     %define FMT_ZERO       0x10
     %define FMT_WIDTH_ARG  0x20
     %define FMT_PREC_ARG   0x40
-    %define WORKER_STDIO_OUTPUT_BYTES 176
-    %define WORKER_STDIO_FILE_BYTES 404
-    %define WORKER_STDIO_BLOCK_BYTES 660
-    %define WORKER_STDIO_BYTES 832
 %elifdef CF_EXTENDED_IO
     %define WORKER_BYTES 6144
     %define WORKER_EXT 3072
@@ -329,6 +319,7 @@
 %define EXEC_CF_V5_TAG (EXEC_TAG ^ EXEC_ABI ^ 5)
 %define EXEC_CF_V6_TAG (EXEC_TAG ^ EXEC_ABI ^ 6)
 %define EXEC_CF_V7_TAG (EXEC_TAG ^ EXEC_ABI ^ 7)
+%define EXEC_CF_V8_TAG (EXEC_TAG ^ EXEC_ABI ^ 8)
 %define EXEC_ARG_BYTES 160
 %define EXEC_ARG_COUNT 8
 %define EXEC_PATH_BYTES 96
@@ -341,7 +332,7 @@
 %define EXEC_CF_V6_TEXT_BYTES 3072
 %define EXEC_CF_V6_EXT 3584
 %ifdef CF_COMMAND_OVERLAYS
-    %define EXEC_ABI 8
+    %define EXEC_ABI 9
     %define EXEC_TEXT_BYTES 3328
     %assign CC_TEXT_BYTES EXEC_TEXT_BYTES
 %elifdef CF_EXTENDED_IO

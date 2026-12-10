@@ -1,18 +1,6 @@
-bits 16
-cpu 286
-%define CF_ROOT 1
-%define CF_SPLIT_SHELL 1
-%include "abi.inc"
-%include "user-asm.inc"
-
-; cc links this position-independent code into native worker text.
 ; Each block begins with its even size, including the header word.
 ; The low bit marks allocated blocks. The break lives outside text.
 allocator:
-    jmp near .allocate
-    jmp near .release
-    jmp near .calloc_entry
-    jmp near .reallocate
 .allocate:
     push bp
     mov bp, sp
@@ -157,7 +145,6 @@ allocator:
     stc
     ret
 
-    times WORKER_ALLOC_BYTES-($-allocator) db 0
 .calloc_entry:
     push bp
     mov bp, sp
@@ -183,7 +170,6 @@ allocator:
     pop bp
     ret 4
 
-    times WORKER_ALLOC_CALLOC_BYTES-($-allocator) db 0
 .reallocate:
     push bp
     mov bp, sp
@@ -307,5 +293,3 @@ allocator:
 .return_pair:
     pop bp
     ret 4
-
-    times WORKER_ALLOC_EXT_BYTES-($-allocator) db 0

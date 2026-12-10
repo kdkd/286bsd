@@ -145,41 +145,41 @@ cf_root_boot:
     jc .missing
     jmp .verify
 
-; Expose the formatter to ring 3 only after the complete root file verifies.
-cf_format_load:
+; Expose the library to ring 3 only after the complete root file verifies.
+cf_library_load:
     cmp byte [cf_root_ready], 0
     je .bad
     push es
     push word STACK_SEG
     pop es
-    mov di, WORKER_FORMAT_OFFSET
-    mov ax, cf_format_backend
-    mov dx, cf_format_offset
-    mov cx, WORKER_FORMAT_BYTES
+    mov di, WORKER_LIBRARY_OFFSET
+    mov ax, cf_library_backend
+    mov dx, cf_library_offset
+    mov cx, WORKER_LIBRARY_BYTES
     xor si, si
     call vfs_read_all
     jc .restore
-    mov si, WORKER_FORMAT_OFFSET
-    mov cx, WORKER_FORMAT_BYTES
+    mov si, WORKER_LIBRARY_OFFSET
+    mov cx, WORKER_LIBRARY_BYTES
     call disk_checksum_at
-    cmp ax, cf_format_checksum
+    cmp ax, cf_library_checksum
     jne .restore
     pop es
     mov ax, [gdt+STACK_SEG+2]
     mov dl, [gdt+STACK_SEG+4]
-    add ax, WORKER_FORMAT_OFFSET
+    add ax, WORKER_LIBRARY_OFFSET
     adc dl, 0
-    mov [gdt+FORMAT_CODE+2], ax
-    mov [gdt+FORMAT_CODE+4], dl
-    or byte [gdt+FORMAT_CODE+5], 0x80
+    mov [gdt+LIBRARY_CODE+2], ax
+    mov [gdt+LIBRARY_CODE+4], dl
+    or byte [gdt+LIBRARY_CODE+5], 0x80
     ret
 .restore:
     pop es
 .bad:
-    mov si, cf_format_unavailable
+    mov si, cf_library_unavailable
     jmp boot_log
 
-cf_format_unavailable db "native formatter unreadable or damaged",13,10,0
+cf_library_unavailable db "native library unreadable or damaged",13,10,0
 %include "cf-file.inc"
 %include "ata-identify.inc"
 %endif

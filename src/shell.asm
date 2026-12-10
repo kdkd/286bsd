@@ -387,10 +387,10 @@ shell_exports:
     shell_value cf_root_extra_sectors, CF_ROOT_EXTRA_SECTORS
     shell_bytes cf_root_signature
     %ifdef CF_COMMAND_OVERLAYS
-        shell_value cf_format_backend, cf_format_backend
-        shell_value cf_format_bank, cf_format_bank
-        shell_value cf_format_offset, cf_format_offset
-        shell_value cf_format_checksum, cf_format_checksum
+        shell_value cf_library_backend, cf_library_backend
+        shell_value cf_library_bank, cf_library_bank
+        shell_value cf_library_offset, cf_library_offset
+        shell_value cf_library_checksum, cf_library_checksum
     %endif
 %endif
     db 0

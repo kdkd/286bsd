@@ -11,9 +11,6 @@ cmd_cc:
     mov [U(cc_output)], ax
 %ifdef CF_COMMAND_OVERLAYS
     mov [U(literal_used)], ax
-    mov di, U(cc_link_references)
-    mov cx, WORKER_LIBRARY_CALLS
-    rep stosw
     mov [U(cc_global_count)], al
     mov [U(cc_function_count)], al
     mov [U(cc_enum_end)], ax
@@ -116,10 +113,6 @@ cmd_cc:
 %endif
     call cc_translation_unit
     jc .syntax
-%ifdef CF_COMMAND_OVERLAYS
-    call cc_link_runtime
-    jc .syntax
-%endif
     mov ax, di
     sub ax, U(executable)
     mov [U(executable_length)], ax
@@ -848,35 +841,17 @@ cc_call_native:
     jc cc_call_error
 %ifdef CF_COMMAND_OVERLAYS
     cmp ax, CC_DECIMAL_TARGET
-    jb .near
-    cmp ax, CC_FSEEK_TARGET
-    jb cc_call_format
-.near:
+    jae cc_call_shared
 %endif
     push ax
     mov al, 0xe8               ; call rel16
     stosb
     pop ax
-%ifdef CF_COMMAND_OVERLAYS
-    cmp ax, CC_FSEEK_TARGET
-    jae .linked
-%endif
     add ax, U(executable)-W(worker_text)-2
     sub ax, di
     stosw
     clc
     ret
-%ifdef CF_COMMAND_OVERLAYS
-.linked:
-    sub ax, CC_FSEEK_TARGET
-    shl ax, 1
-    mov bx, ax
-    mov ax, di
-    xchg ax, [U(cc_link_references)+bx]
-    stosw
-    clc
-    ret
-%endif
 
 cc_escape:
     lodsb
@@ -1419,7 +1394,6 @@ compiled db "cc: a.out: ",0
 %ifdef CF_COMMAND_OVERLAYS
 %include "cc-printf.inc"
 %include "cc-getopt.inc"
-%include "cc-link.inc"
 %endif
 
 %include "cc-control.inc"

@@ -1177,6 +1177,8 @@ native_abi_match:
     cmp word [si+6], EXEC_TAG
     je .done
 %ifdef CF_COMMAND_OVERLAYS
+    cmp word [si+6], EXEC_CF_V8_TAG
+    je .done
     cmp word [si+6], EXEC_CF_V7_TAG
     je .done
     cmp word [si+6], EXEC_CF_V6_TAG

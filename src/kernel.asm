@@ -43,10 +43,10 @@ org 0x100
 %assign DOS_TREE_SEG (BUILD_LABELS+8)
 %assign DOS_TREE2_SEG (DOS_TREE_SEG+8)
 %ifdef CF_COMMAND_OVERLAYS
-    %assign FORMAT_CODE (DOS_TREE2_SEG+8)
-    %assign VIDEO_OTHER (FORMAT_CODE+8)
-    %if (FORMAT_CODE | 3) != WORKER_FORMAT_SELECTOR
-        %error Shared formatter selector does not match the native ABI
+    %assign LIBRARY_CODE (DOS_TREE2_SEG+8)
+    %assign VIDEO_OTHER (LIBRARY_CODE+8)
+    %if (LIBRARY_CODE | 3) != WORKER_LIBRARY_SELECTOR
+        %error Shared library selector does not match the native ABI
     %endif
 %else
     %assign VIDEO_OTHER (DOS_TREE2_SEG+8)
@@ -217,8 +217,8 @@ org 0x100
     %assign STACK_REGION LDT_END
 %endif
 %ifdef CF_COMMAND_OVERLAYS
-    %assign WORKER_FORMAT_OFFSET ((STACK_REGION+1)&~1)
-    %assign STACK_REGION WORKER_FORMAT_OFFSET+WORKER_FORMAT_BYTES
+    %assign WORKER_LIBRARY_OFFSET ((STACK_REGION+1)&~1)
+    %assign STACK_REGION WORKER_LIBRARY_OFFSET+WORKER_LIBRARY_BYTES
 %endif
 %assign PROCESS_PARAS (SHELL_BANKS*SHELL_ARENA_PARAGRAPHS+WORKER_BANKS*(WORKER_BYTES/16))
 %assign PROCESS_KIB (PROCESS_PARAS/64)
@@ -874,7 +874,7 @@ protected:
     call net_store_load
 %endif
 %ifdef CF_COMMAND_OVERLAYS
-    call cf_format_load
+    call cf_library_load
 %endif
     call disk_boot
     call spool_boot
@@ -1584,7 +1584,7 @@ gdt:
     dw 0xffff,0,0x9200,0      ; optional DOS-staged source tree
     dw 0xffff,0,0x9200,0      ; continuation of the DOS source tree
 %ifdef CF_COMMAND_OVERLAYS
-    dw WORKER_FORMAT_BYTES-1,0,0x7a00,0 ; user code, present after CF verification
+    dw WORKER_LIBRARY_BYTES-1,0,0x7a00,0 ; user code, present after CF verification
 %endif
 %ifdef NO_NIC
 %assign VT_PAGE 1

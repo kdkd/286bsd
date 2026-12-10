@@ -1,29 +1,5 @@
-bits 16
-cpu 286
-%define CF_ROOT 1
-%define CF_SPLIT_SHELL 1
-%include "abi.inc"
-%include "user-asm.inc"
-
-; cc links the position-independent streams required by each program.
 ; A FILE pointer is an opaque descriptor number plus one. Zero is NULL.
 stdio:
-    jmp near .seek
-    jmp near .tell
-    jmp near .rewind
-    jmp near .unget
-    jmp near .feof
-    jmp near .ferror
-    jmp near .clearerr
-    jmp near .gets
-    jmp near .read_block
-    jmp near .write_block
-    jmp near .open
-    jmp near .close
-    jmp near .get
-    jmp near .put
-    jmp near .puts
-
 .put:
     pop dx
     pop bx
@@ -104,7 +80,6 @@ stdio:
     mov ax, -1
 .return:
     ret
-    times WORKER_STDIO_OUTPUT_BYTES-($-stdio) db 0
 
 .get:
     pop dx
@@ -222,7 +197,6 @@ stdio:
     pop bp
     ret 4
 
-    times WORKER_STDIO_FILE_BYTES-($-stdio) db 0
 
 .gets:
     push bp
@@ -361,7 +335,6 @@ stdio:
     mov [bx+WORKER_STDIO_FLAGS], cl
     ret
 
-    times WORKER_STDIO_BLOCK_BYTES-($-stdio) db 0
 
 .seek:
     push bp
@@ -442,5 +415,3 @@ stdio:
     call .seek_stream
     and byte [bx+WORKER_STDIO_FLAGS], ~STDIO_ERROR & 255
     ret
-
-    times WORKER_STDIO_BYTES-($-stdio) db 0

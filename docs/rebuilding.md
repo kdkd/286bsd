@@ -219,34 +219,26 @@ node tools/cfspool.mjs pack-net build/286BSD.IMG build/286NET.IMG build/NEWNET.I
 
 ## Rebuild the native worker library
 
-The split-shell CF compiler links `malloc`, `free`, `calloc`, and
-`realloc` from `/lib/libworker.o` when a program uses them.
-On the split-shell CF builds, `<stdio.h>` supports `FILE *`,
-`fopen`, `fclose`, `fgetc`, `getc`, `fputc`, `putc`, and `fputs`.
-Use `fgets` for bounded lines and `fread` and `fwrite` for raw items.
-Use `feof` and `ferror` to distinguish end of file from an I/O error.
-`clearerr` resets both indicators without changing the file position.
-Use modes `r`, `w`, or `a` with optional `+` and `b`. File streams
-use the worker's existing descriptor limit and write bytes directly.
-Use `stdin`, `stdout`, and `stderr` with shell redirection as usual.
-The compiler links these routines from the same library.
+The split-shell CF kernel reads `/lib/libworker.o` at startup, checks its
+checksum, and maps it as shared read-only user code. Native programs
+use this copy for the allocator, file streams, and formatted output.
+This saves executable space in programs that use `malloc`, `fopen`,
+`printf`, or other routines in this library. Existing v7 and v8
+executables still use the routines embedded at build time. The older
+worker entry points in `/lib/libc.a` remain available to existing programs.
 
-The CF kernel checks `/lib/libfmt.o` when it boots and maps it as shared,
-read-only user code. Native `printf`, `fprintf`, and `snprintf` calls
-use this copy, leaving more executable space for the program itself.
-Existing v7 executables keep using the formatter embedded at build time.
-They accept literal formats, integer and string conversions, field widths,
-and precisions. `snprintf` returns the required length even when the
-destination fills. Run `man 3 snprintf` for the conversion rules.
+The compiler accepts literal formats with up to eight conversion
+arguments. The format supports 16-bit integer, character and string
+conversions, flags, widths, and precisions. `snprintf` returns the full
+length when the buffer fills. See `man 3 snprintf` for the conversion rules.
+
+To rebuild and check the shared library in the CF guest, run the
+following commands.
 
 ```sh
 srcmount
-as -O -I /usr/src/sys/kern -b -o /spool/libheap.o /usr/src/sys/kern/worker-alloc.asm
-as -O -I /usr/src/sys/kern -b -o /spool/libstdio.o /usr/src/sys/kern/worker-stdio.asm
-cat /spool/libheap.o /spool/libstdio.o > /spool/libworker.o
+as -O -I /usr/src/sys/kern -b -o /spool/libworker.o /usr/src/sys/kern/worker-library.asm
 cmp /spool/libworker.o /lib/libworker.o
-as -O -I /usr/src/sys/kern -b -o /spool/libfmt.o /usr/src/sys/kern/worker-format.asm
-cmp /spool/libfmt.o /lib/libfmt.o
 ```
 
 ## Rebuild the workstation shell

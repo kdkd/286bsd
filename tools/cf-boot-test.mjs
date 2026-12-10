@@ -228,15 +228,7 @@ async function checkNativeStreams(serial) {
     await expect(prompt);
     await command('/spool/streams', '\r\nnative file streams passed\r\n');
     await command('srcmount', 'Mounted read-only /usr/src overlay');
-    await command('as -O -I /usr/src/sys/kern -b -o /spool/libheap.o /usr/src/sys/kern/worker-alloc.asm',
-      'as: wrote /spool/libheap.o');
-    await command('as -O -I /usr/src/sys/kern -b -o /spool/libstdio.o /usr/src/sys/kern/worker-stdio.asm',
-      'as: wrote /spool/libstdio.o');
-    await command('cat /spool/libheap.o /spool/libstdio.o > /spool/libworker.o', prompt);
-    await command('cmp /spool/libworker.o /lib/libworker.o', prompt);
-    await command('echo $?', '\r\n0\r\n');
     await command('rm /spool/stream-data /spool/streams /spool/streams.c', prompt);
-    await command('rm /spool/libheap.o /spool/libstdio.o /spool/libworker.o', prompt);
   }, 10000, '4M');
   console.log('Passed: native FILE pointers support two open files, append, binary reads, EOF, and redirected standard streams.');
 }
@@ -291,22 +283,22 @@ async function checkNativeFormatting(serial) {
     await command('/spool/fprintf', '\r\nformat stderr: 7\r\nformat stdout: 06\r\n');
     await command('echo $?', '\r\n0\r\n');
     await command('srcmount', 'Mounted read-only /usr/src overlay');
-    await command('as -O -I /usr/src/sys/kern -b -o /spool/libfmt.o /usr/src/sys/kern/worker-format.asm',
-      'as: wrote /spool/libfmt.o');
-    await command('cmp /spool/libfmt.o /lib/libfmt.o', prompt);
+    await command('as -O -I /usr/src/sys/kern -b -o /spool/libworker.o /usr/src/sys/kern/worker-library.asm',
+      'as: wrote /spool/libworker.o');
+    await command('cmp /spool/libworker.o /lib/libworker.o', prompt);
     await command('echo $?', '\r\n0\r\n');
-    await command('rm /spool/formats /spool/formats.c /spool/libfmt.o', prompt);
+    await command('rm /spool/formats /spool/formats.c /spool/libworker.o', prompt);
     await command('rm /spool/fprintf /spool/fprintf.c /spool/format-out', prompt);
   });
   const clean = readFileSync(disk);
   const image = Buffer.from(clean);
   const { values } = shellBinary(readFileSync(shell));
-  const bank = values.get('cf_format_bank') ? spoolLba - values.get('cf_root_extra_sectors') : rootLba;
-  image[(image.readUInt32LE(454) + bank) * sectorBytes + values.get('cf_format_offset')] ^= 1;
+  const bank = values.get('cf_library_bank') ? spoolLba - values.get('cf_root_extra_sectors') : rootLba;
+  image[(image.readUInt32LE(454) + bank) * sectorBytes + values.get('cf_library_offset')] ^= 1;
   try {
     writeFileSync(disk, image);
     await withGuest(serial, async (_guest, expect, command) => {
-      await expect('native formatter unreadable or damaged');
+      await expect('native library unreadable or damaged');
       await command('echo ordinary shell commands still run', '\r\nordinary shell commands still run\r\n');
     });
   } finally {
@@ -2926,7 +2918,7 @@ async function checkLegacyExecutables(serial) {
   const source = join(scratch, 'legacy.s');
   const program = join(scratch, 'legacy');
   const currentLiterals = values.get('worker_literals');
-  const versions = [[5, 3072, 3584], [6, 3584, 4096], [7, currentLiterals - 512, currentLiterals]];
+  const versions = [[5, 3072, 3584], [6, 3584, 4096], [7, currentLiterals - 512, currentLiterals], [8, currentLiterals - 512, currentLiterals]];
   for (const [version, libc, literals] of versions) {
     writeFileSync(source, [
       'bits 16', 'cpu 286', 'org ' + (values.get('worker_text') - 8),
@@ -2955,7 +2947,7 @@ async function checkLegacyExecutables(serial) {
     }
   });
   writeFileSync(disk, clean);
-  console.log('Passed: v5, v6, and v7 executables keep their original libc and literal addresses on direct launch and execv.');
+  console.log('Passed: v5 through v8 executables keep their original libc and literal addresses on direct launch and execv.');
 }
 
 async function checkLargerNativeCode(serial) {

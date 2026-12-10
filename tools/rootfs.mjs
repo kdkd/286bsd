@@ -87,9 +87,8 @@ function readTree(diskPath, guestPath) {
 
 readTree('rootfs', '/');
 if (!rom) {
-  const bytes = Buffer.concat(['libheap.o', 'libstdio.o'].map(name => readFileSync('build/' + name)));
+  const bytes = readFileSync('build/libworker.o');
   nodes.push({ name: '/lib/libworker.o', kind: 'FS_BINARY', bytes, splitOnly: true });
-  nodes.push({ name: '/lib/libfmt.o', kind: 'FS_BINARY', bytes: readFileSync('build/libfmt.o'), splitOnly: true });
 }
 for (const line of readFileSync('src/commands.def', 'utf8').trim().split('\n')) {
   const [directory, name, handler, feature] = line.trim().split(/\s+/);
@@ -382,12 +381,12 @@ function assembly(resident = false) {
   emitBytes(diskHeader.subarray(0, diskMagic.length + 32));
   out.push('cf_root_signature_end:', '%endmacro');
   if (!rom) {
-    const format = rootFiles.find(node => node.name === '/lib/libfmt.o');
+    const library = rootFiles.find(node => node.name === '/lib/libworker.o');
     out.push('%ifdef CF_COMMAND_OVERLAYS',
-      'cf_format_backend equ ' + (format.diskBank ? 'VFS_DISK_EXTRA' : 'VFS_DISK'),
-      'cf_format_bank equ ' + format.diskBank,
-      'cf_format_offset equ ' + format.diskOffset,
-      'cf_format_checksum equ ' + checksumWords(format.diskBytes), '%endif');
+      'cf_library_backend equ ' + (library.diskBank ? 'VFS_DISK_EXTRA' : 'VFS_DISK'),
+      'cf_library_bank equ ' + library.diskBank,
+      'cf_library_offset equ ' + library.diskOffset,
+      'cf_library_checksum equ ' + checksumWords(library.diskBytes), '%endif');
   }
   out.push('%else', 'vfs_root_bytes equ ' + (romOffset + (romOffset % 2)),
     '%macro rom_root_data 0', 'rom_root:');

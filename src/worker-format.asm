@@ -1,11 +1,3 @@
-bits 16
-cpu 286
-%define CF_ROOT 1
-%define CF_SPLIT_SHELL 1
-%define FORMAT_SHARED 1
-%include "abi.inc"
-%include "user-asm.inc"
-
 %define FMT_ARGUMENTS 2
 %define FMT_DESTINATION 4
 %define FMT_ROOM 6
@@ -23,11 +15,6 @@ cpu 286
 ; Arguments are pushed in source order. BX holds twice the number of
 ; conversion arguments. The format follows them and the far return address.
 formatter:
-    jmp near .decimal
-    jmp near .printf
-    jmp near .fprintf
-    jmp near .snprintf
-
 ; A plain decimal call passes the number in AX.
 ; Convert backwards into the stack buffer, then write the sign and digits.
 .decimal:
@@ -394,5 +381,3 @@ formatter:
     ret
 
 %include "format-spec.inc"
-
-    times WORKER_FORMAT_BYTES-($-formatter) db 0

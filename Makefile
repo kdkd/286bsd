@@ -159,16 +159,10 @@ build:
 build/rootfs.inc: tools/rootfs.mjs tools/cf-layout.mjs tools/generated-file.mjs src/commands.def src/stdio-rom.h src/stdlib-rom.h $(shell find rootfs -type f) | build
 	$(NODE) tools/rootfs.mjs $@ --rom
 
-build/libheap.o: src/worker-alloc.asm src/abi.inc src/user-asm.inc | build
+build/libworker.o: src/worker-library.asm src/worker-alloc.asm src/worker-stdio.asm src/worker-format.asm src/format-spec.inc src/abi.inc src/user-asm.inc | build
 	$(NASM) -I src/ -f bin -o $@ $<
 
-build/libstdio.o: src/worker-stdio.asm src/abi.inc src/user-asm.inc | build
-	$(NASM) -I src/ -f bin -o $@ $<
-
-build/libfmt.o: src/worker-format.asm src/format-spec.inc src/abi.inc src/user-asm.inc | build
-	$(NASM) -I src/ -f bin -o $@ $<
-
-build/rootfs-cf.inc: tools/rootfs.mjs tools/cf-layout.mjs tools/generated-file.mjs src/commands.def build/libheap.o build/libstdio.o build/libfmt.o $(shell find rootfs -type f) | build
+build/rootfs-cf.inc: tools/rootfs.mjs tools/cf-layout.mjs tools/generated-file.mjs src/commands.def build/libworker.o $(shell find rootfs -type f) | build
 	$(NODE) tools/rootfs.mjs $@
 
 build/shell-at.bin: SHELL_DEFINES = -DNO_NIC=1

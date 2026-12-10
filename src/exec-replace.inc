@@ -14,6 +14,8 @@ exec_validate:
     mov di, EXEC_TEXT_BYTES
     cmp ax, EXEC_TAG
     je .size
+    cmp ax, EXEC_CF_V8_TAG
+    je .size
     cmp ax, EXEC_CF_V7_TAG
     je .size
     mov di, EXEC_CF_V6_TEXT_BYTES
@@ -52,6 +54,8 @@ exec_copy_image:
     mov dx, [si+4]
     mov di, worker_literals
     cmp word [si+6], EXEC_TAG
+    je .copy
+    cmp word [si+6], EXEC_CF_V8_TAG
     je .copy
     cmp word [si+6], EXEC_CF_V7_TAG
     je .copy
