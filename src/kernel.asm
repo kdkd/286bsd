@@ -837,43 +837,12 @@ dos_loader_options:
 dos_serial_rates:
     db 96,"1200",0,48,"2400",0,24,"4800",0,12,"9600",0
     db 6,"19200",0,3,"38400",0,2,"57600",0,1,"115200",0,0
-dos_image_log_build:
-    push si
-    mov di, dos_image_report
-    mov si, dos_image_report_prefix
-    mov cx, dos_report_prefix_bytes
-    rep movsb
-    mov si, dos_image_path+dos_image_prefix_bytes
-.name:
-    lodsb
-    test al, al
-    jz .suffix
-    stosb
-    jmp .name
-.suffix:
-    mov si, dos_image_report_suffix
-    mov cx, dos_report_suffix_bytes
-    rep movsb
-    pop si
-    ret
-
 dos_serial_usage db "Use /B:RATE with 1200, 2400, 4800, 9600, 19200, 38400, 57600 or 115200.",13,10
                  db "Use /I:NAME.IMG for a DOS file with an 8.3 name.",13,10,"$"
 dos_image_prefix db "/dos/"
 dos_image_prefix_end:
 dos_image_prefix_bytes equ dos_image_prefix_end-dos_image_prefix
 dos_image_extension db "IMG"
-; Protected-mode mount reporting can reuse the DOS PSP command tail.
-dos_image_report equ 0x80
-dos_image_report_prefix db "rootfs: "
-dos_image_report_prefix_end:
-dos_report_prefix_bytes equ dos_image_report_prefix_end-dos_image_report_prefix
-dos_image_report_suffix db " on DOS CF, read-only files loaded on demand",13,10,0
-dos_image_report_suffix_end:
-dos_report_suffix_bytes equ dos_image_report_suffix_end-dos_image_report_suffix
-%if dos_report_prefix_bytes+12+dos_report_suffix_bytes > 128
-    %error The DOS image report exceeds the PSP command tail
-%endif
 %endif
 
 ; FreeDOS can preload lowered source from the current directory before
@@ -1013,11 +982,11 @@ protected:
     mov ax, TSS
     ltr ax
 %ifdef CF_NATIVE_SOCKETS
-    ; The pristine loader prefix survives in TEMPLATE_SEG for kernel exports.
+    ; Reclaim the loader prefix for network state after saving it for exports.
     xor ax, ax
     mov di, rx_packet
-    mov cx, net_packet_bytes/2
-    rep stosw
+    mov cx, net_boot_state_end-rx_packet
+    rep stosb
 %endif
     mov ax, STORE_SEG
     mov es, ax
@@ -2085,8 +2054,35 @@ shell_payload
     dw cf_root_signature-$$, cf_root_signature_end-cf_root_signature
 %endif
 
+; These fields are first used after the switch to protected mode.
+%macro kernel_net_bss 0
+net_bss
+%ifdef CF_NATIVE_SOCKETS
+udp_user_bss
+tcp_user_bss
+tcp_user_listener_bss
+poll_bss
+inetd_disabled resb 1
+%endif
+ftp_bss
+%ifdef CF_HTTP
+http_bss
+%endif
+tftp_bss
+tftpc_bss
+dns_bss
+%endmacro
+
 bss_start:
 IMAGE_BYTES equ bss_start-entry
+%ifdef CF_NATIVE_SOCKETS
+absolute rx_packet+net_packet_bytes
+kernel_net_bss
+net_boot_state_end:
+%if net_boot_state_end-rx_packet > dos_entry_end-start
+    %error Network state overlaps live kernel code
+%endif
+%endif
 absolute bss_start
 load_base resd 1
 dos_stage_segment resw 1
@@ -2202,21 +2198,9 @@ npx_state resb 1                 ; 0 unprobed, 1 available, -1 unavailable
 npx_word resw 1
 %endif
 shift_state resb 1
-net_bss
-%ifdef CF_NATIVE_SOCKETS
-udp_user_bss
-tcp_user_bss
-tcp_user_listener_bss
-poll_bss
-inetd_disabled resb 1
+%ifndef CF_NATIVE_SOCKETS
+kernel_net_bss
 %endif
-ftp_bss
-%ifdef CF_HTTP
-http_bss
-%endif
-tftp_bss
-tftpc_bss
-dns_bss
 dhcp_bss
 icmp_bss
 rtc_bss

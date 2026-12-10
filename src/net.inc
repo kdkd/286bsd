@@ -42,6 +42,11 @@
 %define IP 14
 %define TCP 34
 %assign TX_FRAME_BYTES TCP+8+4+512+2
+%ifdef CF_NATIVE_SOCKETS
+    rx_packet equ start
+    tx_packet equ rx_packet+RX_FRAME_BYTES+2
+    net_packet_bytes equ RX_FRAME_BYTES+2+TX_FRAME_BYTES
+%endif
 %define TCP_FIN 1
 %define TCP_SYN 2
 %define TCP_RST 4
@@ -1465,18 +1470,8 @@ sequence_epoch resw 1
 ; Keep just the ATA sector scratch used by the non-network build.
 rx_packet resb 512
 tx_packet equ rx_packet
-%else
-%ifdef CF_NATIVE_SOCKETS
-    ; This range holds only DOS startup code before the protected-mode jump.
-    rx_packet equ start
-    tx_packet equ rx_packet+RX_FRAME_BYTES+2
-    net_packet_bytes equ RX_FRAME_BYTES+2+TX_FRAME_BYTES
-    %if net_packet_bytes > dos_entry_end-start || net_packet_bytes > template_end-start
-        %error Packet buffers overlap live kernel code
-    %endif
-%else
+%elifndef CF_NATIVE_SOCKETS
 rx_packet resb RX_FRAME_BYTES+2
 tx_packet resb TX_FRAME_BYTES
-%endif
 %endif
 %endmacro

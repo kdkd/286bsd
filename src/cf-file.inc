@@ -134,3 +134,35 @@ cf_root_file_mounted db "rootfs: 286BSD.IMG on DOS CF, read-only files loaded on
 cf_file_name db "/dos/286NET.IMG",0
 cf_root_file_mounted db "rootfs: 286NET.IMG on DOS CF, read-only files loaded on demand",13,10,0
 %endif
+
+; Protected-mode mount reporting can reuse the DOS PSP command tail.
+dos_image_report equ 0x80
+dos_image_report_prefix db "rootfs: "
+dos_image_report_prefix_end:
+dos_report_prefix_bytes equ dos_image_report_prefix_end-dos_image_report_prefix
+dos_image_report_suffix db " on DOS CF, read-only files loaded on demand",13,10,0
+dos_image_report_suffix_end:
+dos_report_suffix_bytes equ dos_image_report_suffix_end-dos_image_report_suffix
+%if dos_report_prefix_bytes+12+dos_report_suffix_bytes > 128
+    %error The DOS image report exceeds the PSP command tail
+%endif
+
+dos_image_log_build:
+    push si
+    mov di, dos_image_report
+    mov si, dos_image_report_prefix
+    mov cx, dos_report_prefix_bytes
+    rep movsb
+    mov si, dos_image_path+dos_image_prefix_bytes
+.name:
+    lodsb
+    test al, al
+    jz .suffix
+    stosb
+    jmp .name
+.suffix:
+    mov si, dos_image_report_suffix
+    mov cx, dos_report_suffix_bytes
+    rep movsb
+    pop si
+    ret
