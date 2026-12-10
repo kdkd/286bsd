@@ -37,6 +37,8 @@ different Telnet port.
 Use `make release` to build a ZIP with the server, workstation, DOS, and
 floppy images. Use `make release-xtide` for the FreeDOS server bundle on
 an XTIDE-equipped AT. See [the DOS CF guide](docs/dos-cf.md) for setup.
+The [IBM AT demo](docs/at-demo.md) walks through a live serial, VGA, and
+Telnet session on the physical machine.
 
 ## Build and boot
 

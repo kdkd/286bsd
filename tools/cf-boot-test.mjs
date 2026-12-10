@@ -1988,11 +1988,22 @@ async function checkCfCache(command) {
     const output = await command('diskctl cache', 'CF data cache hits ');
     return output.match(/CF data cache hits (\d+), misses (\d+)/).slice(1).map(Number);
   }
+  async function ataStatistics() {
+    const output = await command('diskctl io', prompt);
+    const match = output.match(/wdc0: (\d+) sectors read, (\d+) sectors written, (\d+) I\/O errors/);
+    assert.ok(match, output);
+    return match.slice(1).map(Number);
+  }
+  const [readsBefore, writesBefore, errorsBefore] = await ataStatistics();
   const before = await statistics();
   await command('./a.out', prompt);
   await command('echo $?', '\r\n0\r\n');
   const after = await statistics();
   assert.deepEqual(after.map((count, index) => count - before[index]), [1783, 7]);
+  const [readsAfter, writesAfter, errorsAfter] = await ataStatistics();
+  assert.ok(readsAfter >= readsBefore + 7, 'ATA read counter includes the cache misses');
+  assert.ok(writesAfter >= writesBefore + 2, 'ATA write counter includes both data writes');
+  assert.equal(errorsAfter, errorsBefore);
   await command('rm /spool/cache.c', prompt);
   await command('rm /spool/cache-test', prompt);
   console.log('Passed: 1,788 one-byte spool and root reads used five ATA reads, including alternating reads from both files.');

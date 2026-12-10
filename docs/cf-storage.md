@@ -85,8 +85,11 @@ create, read, overwrite, append, seek, and truncate its files. The shell
 can list and remove them. `cat`, `head`, `more`, `cksum`, `wc`, and `grep` stream
 their contents. The disk-loaded shell build caches four CF root or spool
 data sectors for native reads, shell streaming, and FTP and HTTP downloads.
-`diskctl cache` reports
-hits and misses, with counters that wrap at 65,536.
+`diskctl cache` reports hits and misses, with counters that wrap at
+65,536. `diskctl io` reports how many 512-byte sectors the driver has
+transferred to and from the disk since boot, along with failed ATA
+requests. Use it before and after a copy or compile to see how much
+actual disk traffic the workload generated.
 On the AT and disk-loaded shell builds, `cp /dos/REPORT.TXT /spool/report`
 streams the copy directly to CF and `tail` scans spool files backward
 from the end. The disk-loaded shell can also take the tail of stock root

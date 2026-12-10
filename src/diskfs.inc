@@ -140,6 +140,8 @@ proc_diskctl:
     je proc_fat_free
     cmp ax, DISKCTL_ROOT_BLOCKS
     je .root_blocks
+    cmp ax, DISKCTL_ATA_STATS
+    je .ata_stats
 %endif
     cmp bx, 0
     jne syscall.invalid
@@ -199,6 +201,23 @@ proc_diskctl:
     je syscall.invalid
     mov ax, cf_root_sectors+cf_root_extra_sectors
     jmp sys_return
+.ata_stats:
+    call get_current_tty
+    mov si, ata_stats_prefix
+    call tty_puts
+    mov si, ata_sectors_read
+    call kdecimal32
+    mov si, ata_stats_read
+    call tty_puts
+    mov si, ata_sectors_written
+    call kdecimal32
+    mov si, ata_stats_written
+    call tty_puts
+    mov si, ata_errors
+    call kdecimal32
+    mov si, ata_stats_errors
+    call tty_puts
+    jmp vfs_empty
 %endif
 .mounts:
     call get_current_tty
@@ -226,6 +245,12 @@ proc_diskctl:
 .return_mounts:
     xor ax, ax
     jmp sys_return
+%ifdef CF_COMMAND_OVERLAYS
+ata_stats_prefix db "wdc0: ",0
+ata_stats_read db " sectors read, ",0
+ata_stats_written db " sectors written, ",0
+ata_stats_errors db " I/O errors",13,10,0
+%endif
 %endif
 
 proc_sync:

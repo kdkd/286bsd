@@ -101,4 +101,4 @@
 9. Prepare a repeatable physical AT demo. Show the machine booting from
    CF with VGA and serial output, let a second person log in over
    Telnet, and run a workload while showing the machine's hardware
-   report and timing.
+   report and timing. The [IBM AT demo](at-demo.md) has the commands.

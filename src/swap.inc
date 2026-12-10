@@ -598,6 +598,16 @@ ata_primary_command:
     rep outsw
 %endif
 .check:
+%ifdef CF_COMMAND_OVERLAYS
+    push bx
+    cmp bh, 0x30
+    mov bx, ata_sectors_read
+    jne .count_sector
+    mov bx, ata_sectors_written
+.count_sector:
+    call ata_stat_increment
+    pop bx
+%endif
     dec bp
     jnz .sector
     call ata_ready
@@ -623,10 +633,28 @@ ata_primary_command:
 %endif
     pop ax
 .failure:
+%ifdef CF_COMMAND_OVERLAYS
+    push bx
+    mov bx, ata_errors
+    call ata_stat_increment
+    pop bx
+%endif
     pop bp
 ata_unavailable:
     stc
     ret
+
+%ifdef CF_COMMAND_OVERLAYS
+; ATA transfers may have a file or worker data selector in DS.
+ata_stat_increment:
+    push ds
+    push byte KD
+    pop ds
+    add word [bx], 1
+    adc word [bx+2], 0
+    pop ds
+    ret
+%endif
 
 ata_select:
     mov dx, ATA_DATA+6

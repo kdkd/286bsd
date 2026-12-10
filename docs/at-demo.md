@@ -1,0 +1,84 @@
+# IBM AT demo
+
+Use the XTIDE server bundle on a bootable FreeDOS FAT16 card. Copy the
+matching `286NET.COM` and `286NET.IMG` to the DOS drive. The standard
+XTIDE bundle uses the controller at `0x300` and an NE2000 at `0x320`.
+Use an isolated LAN for the passwordless demo accounts. See the
+[DOS CF guide](dos-cf.md) for the card and serial setup.
+
+## Boot and inspect the machine
+
+With the serial terminal set to 9600 baud, 8N1, start the loader from
+the FreeDOS prompt. Leave the VGA display visible. Try one command on
+the keyboard and the next over serial. Both use ttyv0 and show the
+same prompt and output.
+
+```dos
+C:\286NET.COM /B:9600
+```
+
+```sh
+uname -a
+dmesg
+meminfo
+df -h
+vmstat -i
+ifconfig ne0
+```
+
+The boot report gives the CPU clock estimate, the BIOS serial port, the
+CF model and sector count, and the coprocessor flag. `meminfo` shows
+how much extended memory the BIOS reported and where the process arenas
+are placed. If `ne0` has no lease and DHCP is available, run `dhclient`
+at the console, then check `ifconfig ne0` again.
+
+## Compile on the AT and serve a page
+
+```sh
+srcmount
+diskctl io
+time cc -o /spool/demo-hello /usr/src/usr.bin/hello/hello.c
+/spool/demo-hello
+diskctl io
+mkdir -p /spool/www
+write /spool/www/at-demo.txt Hello from an IBM AT.
+```
+
+Compare the two `diskctl io` reports to see the 512-byte sector transfers
+performed by the driver while loading and compiling the C source.
+
+Use the address from `ifconfig ne0` in the next two commands, run on a
+second machine. Log in to Telnet as `guest`.
+
+```sh
+AT_IP=192.0.2.10
+curl "http://$AT_IP/at-demo.txt"
+telnet "$AT_IP"
+```
+
+Run `time /spool/bin/sievebench 256` in the Telnet session. While it runs,
+use `w` and `top -b` at the console to show both sessions and the running
+workload. Run the same sieve on the modern host with the following commands
+from the source checkout. Compare the checksum and elapsed time. Record the
+host compiler options with the result.
+
+```sh
+mkdir -p build
+cc -O2 -o build/sievebench-host ports/extra/sievebench.c
+time build/sievebench-host 256
+```
+
+## Show the coprocessor and protected mode
+
+```sh
+time /spool/bin/npxbench 1024
+time /spool/bin/npxbench -s 1024
+/spool/bin/pmcheck
+echo $?
+```
+
+On an AT with a usable 80287, the first benchmark identifies the x87
+path. Both runs should print the same checksum. `pmcheck` confirms it is
+in protected mode at privilege level 3 and attempts a privileged
+instruction. Its exit status is 126. Enter a command in the second
+session to show that the kernel and other login are still running.

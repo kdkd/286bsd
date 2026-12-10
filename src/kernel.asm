@@ -2013,6 +2013,9 @@ cf_root_ready resb 1
 cf_file_backed resb 1
 ata_readable resb 1
 ata_skip_flush resb 1
+ata_sectors_read resd 1
+ata_sectors_written resd 1
+ata_errors resd 1
 %endif
 fat_bss
 spool_bss
