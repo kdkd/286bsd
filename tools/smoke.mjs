@@ -1214,6 +1214,16 @@ async function testFtp() {
   await ftpCommand(control, 'CWD /tmp', '250');
   await ftpCommand(control, 'TYPE I', '200');
   assert.match((await ftpDownload(control, 32101, 'NLST', false)).toString(), /wire.txt/);
+  if (splitShell) {
+    const names = Array.from({ length: 12 }, (_, index) => `long-${index.toString().padStart(2, '0')}-${'x'.repeat(50)}`);
+    await command('rm /tmp/wire.txt', 'at286% ');
+    for (const name of names) await command('write /tmp/' + name + ' data', 'at286% ');
+    const list = await ftpDownload(control, 32109, 'NLST', false);
+    assert.equal(list.length, 720);
+    assert.deepEqual(list.toString().trimEnd().split('\r\n').sort(), names);
+    for (const name of names) await command('rm /tmp/' + name, 'at286% ');
+    await command('write /tmp/wire.txt ftp serves the shared tree', 'at286% ');
+  }
   assert.equal((await ftpDownload(control, 32102, 'RETR wire.txt')).toString(), 'ftp serves the shared tree\r\n');
   await ftpCommand(control, 'STOR wire.txt', '425');
   await ftpUpload(control, 32104, 'wire.txt', Buffer.alloc(512, 120), '552 Upload');

@@ -20,6 +20,9 @@ ftp_armed resb 1
 %define FTP_FILE_CF 3
 %define FTP_LIST_CF 4
 %define FTP_INCOMING 4
+%if FTP_STORE_BYTES < FILE_CAPACITY || FTP_STORE_BYTES < INPUT_SIZE
+    %error FTP buffer is too small for a file or one TCP input block
+%endif
 
 ftp_connected:
     cmp bp, ftp_control
@@ -717,7 +720,7 @@ ftp_tmp_file:
     jne .next
     cmp word [es:bx+FILE_KIND], FS_DIR
     je .next
-    lea di, [bx+5]
+    lea di, [bx+FTP_TMP_PREFIX_BYTES]
     call ftp_same
     je .found
 .next:
@@ -757,7 +760,7 @@ ftp_tmp_list:
     jne .next
     cmp byte [es:bx+4], '/'
     jne .next
-    lea si, [bx+5]
+    lea si, [bx+FTP_TMP_PREFIX_BYTES]
     mov dx, di
 .name:
     es lodsb
