@@ -50,7 +50,7 @@ user_image:
     or ax, ax
     jz user_restart
     say login_banner
-    call cmd_tty
+    call print_session_tty
 .login:
     say login_prompt
     call readline
@@ -593,6 +593,41 @@ cmd_ps:
 %endif
 
 cmd_tty:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [si], 0
+    je .announce
+    cmp word [si], '-s'
+    jne .usage
+    add si, 2
+    call skip_spaces
+    jne .usage
+    call shell_stdin_terminal
+    jz ok
+    mov ax, 1
+    ret
+.announce:
+    call shell_stdin_terminal
+    jz print_session_tty
+    say tty_missing
+    mov ax, 1
+    ret
+.usage:
+    say tty_usage
+    mov ax, 2
+    ret
+
+; ZF is set when the shell's standard input is its terminal.
+shell_stdin_terminal:
+    cmp byte [U(pipe_input_active)], 0
+    jne .done
+    cmp word [U(input_disk_path)], 0
+.done:
+    ret
+tty_missing db "not a tty",13,10,0
+tty_usage db "usage: tty [-s]",13,10,0
+%endif
+
+print_session_tty:
     say tty_prefix
     sys SYS_TTY
     call print_tty_name

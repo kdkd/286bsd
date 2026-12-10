@@ -40,7 +40,7 @@ overlay_meminfo:
     say sysinfo_msdos
 .terminal:
     say sysinfo_terminal
-    jmp cmd_tty
+    jmp print_session_tty
 .detail:
     xor bx, bx
     sys SYS_MEMINFO

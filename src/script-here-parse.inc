@@ -69,7 +69,7 @@ overlay_script_here:
     mov ax, 2
     ret
 
-; Continue after pipes and escapes, preserving newlines inside quotes.
+; Continue after pipeline and list operators, escapes, and open quotes.
 ; Here-document bodies still use the physical line reader directly.
 script_join_lines:
     push si
@@ -262,7 +262,7 @@ script_find_marker:
     cmp al, '|'
     je .pipe
     cmp al, '&'
-    je .comment_operator
+    je .ampersand
     cmp al, '>'
     je .redirect
     cmp al, '<'
@@ -272,23 +272,27 @@ script_find_marker:
     test dh, dh
     jnz .found
     jmp .ordinary
+.ampersand:
+    cmp byte [si+1], '&'
+    jne .comment_operator
+    jmp .operator_pair
 .pipe:
     cmp byte [si+1], '|'
-    jne .single_pipe
+    jne .try_join
+.operator_pair:
     inc si
-    jmp .comment_operator
-.single_pipe:
+.try_join:
     cmp bl, 92
     jne .comment_operator
     push si
     inc si
     call skip_spaces
     cmp byte [si], 0
-    jne .not_final_pipe
+    jne .not_final_operator
     pop ax
     mov dl, '|'
     jmp .missing
-.not_final_pipe:
+.not_final_operator:
     pop si
 .comment_operator:
     inc si

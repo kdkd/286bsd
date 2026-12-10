@@ -27,7 +27,8 @@ the group finishes.
 A brace or parenthesized group can supply the first stage of a
 pipeline. Use simple commands inside that group. The pipe collects
 standard output by default. Use 2>&1 after the group to collect both
-streams. In scripts, the stage after | can start on a new line.
+streams. In scripts, a command after |, &&, or || can start on a new
+line, including when a comment follows the operator.
 In for lists, IFS controls how unquoted variable values split into words.
 Quoted values and literal words keep their spelling.
 Scripts can nest up to eight if, case, for, while, or until blocks.

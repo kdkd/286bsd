@@ -32,7 +32,7 @@ admin_import "asm_number", asm_number
 admin_import "asm_prefix", asm_prefix
 admin_import "bootstrap_output", bootstrap_output
 admin_import "cc_source", cc_source
-admin_import "cmd_tty", cmd_tty
+admin_import "print_session_tty", print_session_tty
 admin_import "cmd_bg", cmd_bg
 admin_import "cmd_stop", cmd_stop
 admin_import "copy_string", copy_string

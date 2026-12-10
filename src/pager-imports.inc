@@ -29,7 +29,6 @@ shell_import "pager_history_entry", history_entry
 shell_import "pager_history_total", history_total
 shell_import "pager_history_used", history_used
 shell_import "pager_identity", identity
-shell_import "pager_input_disk_path", input_disk_path
 shell_import "pager_job_pid", job_pid
 shell_import "pager_line_limit", line_limit
 shell_import "pager_listing_consumer", listing_consumer
@@ -57,7 +56,7 @@ shell_import "pager_path_buf", path_buf
 shell_import "pager_pipe_count", pipe_count
 shell_import "pager_pipe_disk_name", pipe_disk_name
 shell_import "pager_pipe_index", pipe_index
-shell_import "pager_pipe_input_active", pipe_input_active
+shell_import "pager_shell_stdin_terminal", shell_stdin_terminal
 shell_import "pager_pipe_stage", pipe_stage
 shell_import "pager_pipeline_syntax", pipeline_syntax
 shell_import "pager_print", print

@@ -296,9 +296,7 @@ test_terminal_descriptor:
     jb test_no
     jmp test_yes
 .input:
-    cmp byte [U(pipe_input_active)], 0
-    jne test_no
-    cmp word [U(input_disk_path)], 0
+    call shell_stdin_terminal
     jne test_no
     jmp test_yes
 .explicit:

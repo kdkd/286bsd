@@ -5331,6 +5331,10 @@ async function checkScriptComments(serial) {
     'echo folded-case ;;', '*) echo skipped ;;', 'esac',
     "cat <<'EOF' # here-document delimiter", '# literal document', 'EOF',
     'echo before-write; write /root/comment.c #include <stdio.h>',
+    'true && # comment after the operator', 'echo and-continued',
+    'false ||', 'echo or-continued',
+    'false &&', 'echo skipped', 'true ||', 'echo skipped',
+    'if true &&', 'true; then echo continued-if; fi',
     'cat /root/comment.c', '',
   ].join('\r\n'));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'comments.sh', script]);
@@ -5340,6 +5344,7 @@ async function checkScriptComments(serial) {
       const output = await command('sh /spool/comments.sh', '\r\n#include <stdio.h>\r\n');
       for (const line of ['exported=1', '# quoted a#b #', 'a # default', 'then-body',
         'else-case', 'continued-command', 'quotedvalue', 'keep', 'following',
+        'and-continued', 'or-continued', 'continued-if',
         'same-line', 'second-command', 'same-line-elif', 'same-line-else', 'after-fi', 'nested-inline',
         'literal }; default; value', 'braced=kept', 'checking', 'brace-if', 'inner',
         'brace-alternative', 'in-pipe', 'brace-conjunction',
@@ -10161,6 +10166,16 @@ try {
       }
       await command('unset TTY', prompt);
       console.log('Passed: shell tests handle signed comparisons, path types, terminal descriptors after redirection, and malformed input.');
+      await command('tty', '\r\n/dev/ttyv0\r\n');
+      await command('tty | cat', '\r\n/dev/ttyv0\r\n');
+      await command('echo input | tty', '\r\nnot a tty\r\n');
+      await command('echo $?', '\r\n1\r\n');
+      for (const [line, status] of [['tty -s', 0], ['tty -s < /etc/services', 1]]) {
+        assert.equal(await command(line, prompt), line + '\r\n' + prompt);
+        await command('echo $?', `\r\n${status}\r\n`);
+      }
+      await command('tty -unknown', 'usage: tty [-s]');
+      await command('echo $?', '\r\n2\r\n');
       await command('CC=cc', prompt);
       await command('$CC -o make-proof make-proof.c', 'cc: wrote make-proof');
       await command('export PHRASE="hello from the shell"', prompt);
