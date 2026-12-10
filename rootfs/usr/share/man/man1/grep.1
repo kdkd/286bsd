@@ -4,8 +4,8 @@ NAME
      grep - select lines that match a pattern
 
 SYNOPSIS
-     grep [-EFGchilnqsvx] pattern [file ...]
-     grep [-EFGchilnqsvx] -e pattern [file ...]
+     grep [-EFGchilnqsvx] [-m count] pattern [file ...]
+     grep [-EFGchilnqsvx] [-m count] -e pattern [file ...]
 
 DESCRIPTION
      grep prints selected lines from files or from standard input.
@@ -21,6 +21,8 @@ DESCRIPTION
      -h   Suppress filename prefixes.
      -i   Ignore ASCII letter case.
      -l   List input names with matches.
+     -m   Stop selecting lines from each input after count matches.
+          A count of zero selects no lines.
      -n   Prefix each selected line with its line number.
      -q   Stop at the first selected line and print nothing.
      -s   Suppress messages about unreadable inputs. Exit status still

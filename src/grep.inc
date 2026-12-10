@@ -4,6 +4,7 @@
     %define GREP_HIDE_PATH 2
     %define GREP_LIST_PATH 4
     %define GREP_SUPPRESS_ERRORS 8
+    %define GREP_LIMIT 16
     %define FILTER_READ_EOF .read_done
     %define FILTER_READ_STOP .read_done
 %else
@@ -43,7 +44,10 @@ cmd_grep:
     je .next_option
 %ifdef CF_COMMAND_OVERLAYS
     test al, al
-    jz short .options_end
+    jnz .flag_byte
+    dec si
+    jmp .pattern
+.flag_byte:
     cmp al, 9
     je .next_option
     cmp al, 'F'
@@ -60,6 +64,8 @@ cmd_grep:
     je .hide_path
     cmp al, 'l'
     je .list_path
+    cmp al, 'm'
+    je .match_limit
     cmp al, 's'
     je .suppress_errors
 %endif
@@ -90,6 +96,24 @@ cmd_grep:
 .suppress_errors:
     or byte [U(grep_output_flags)], GREP_SUPPRESS_ERRORS
     jmp .flag
+.match_limit:
+    call skip_spaces
+    call shell_path_word
+    jc .usage
+    push si
+    mov si, dx
+    call parse_decimal_count
+    jc .invalid_limit
+    cmp byte [si], 0
+    pop si
+    jne .usage
+    mov [U(grep_max_matches)], ax
+    mov [U(grep_max_matches)+2], dx
+    or byte [U(grep_output_flags)], GREP_LIMIT
+    jmp .options
+.invalid_limit:
+    pop si
+    jmp .usage
 .named_pattern:
     cmp byte [U(grep_pattern_ready)], 0
     jne .usage
@@ -98,8 +122,6 @@ cmd_grep:
     jc .usage
     mov byte [U(grep_pattern_ready)], 1
     jmp .next_option
-.options_end:
-    dec si
 %endif
 .pattern:
 %ifdef CF_COMMAND_OVERLAYS
@@ -174,6 +196,10 @@ cmd_grep:
 .file:
     mov word [U(grep_lineno)], 0
     mov word [U(grep_lineno)+2], 0
+    mov ax, [U(grep_max_matches)]
+    mov [U(grep_matches_left)], ax
+    mov ax, [U(grep_max_matches)+2]
+    mov [U(grep_matches_left)+2], ax
 %else
     cmp byte [si], 0
     je .usage
@@ -205,6 +231,10 @@ cmd_grep:
     call stream_open
     jc .buffered
     pop si
+%ifdef CF_COMMAND_OVERLAYS
+    call grep_skip_input
+    jc .read_done
+%endif
     mov di, U(cc_source)
 .chunk:
     push di
@@ -254,6 +284,8 @@ cmd_grep:
     call open_file
 %ifdef CF_COMMAND_OVERLAYS
     jc .read_error
+    call grep_skip_input
+    jc .read_done
 %else
     jc file_error
 %endif
@@ -375,8 +407,27 @@ filter_line_limit_msg dw 0
 grep_input_name dw 0
 grep_output_flags db 0
 grep_file_status db 0
+grep_max_matches dd 0
+grep_matches_left dd 0
 grep_read_error db "grep: cannot read ",0
 grep_standard_input db "(standard input)",0
+
+; A zero match limit still opens the input and reports open failures.
+grep_skip_input:
+    cmp word [U(filter_line_handler)], U(grep_line)
+    jne .continue
+    test byte [U(grep_output_flags)], GREP_LIMIT
+    jz .continue
+    push ax
+    mov ax, [U(grep_matches_left)]
+    or ax, [U(grep_matches_left)+2]
+    pop ax
+    jnz .continue
+    stc
+    ret
+.continue:
+    clc
+    ret
 
 grep_print_prefix:
     mov al, [U(grep_output_flags)]
@@ -391,7 +442,7 @@ grep_print_prefix:
     ret
 %endif
 
-; Carry stops the input reader immediately after a quiet match.
+; Carry stops the input reader once the output mode has enough matches.
 grep_line:
 %ifdef CF_ROOT
     test byte [U(grep_flags)], GREP_COUNT
@@ -457,17 +508,35 @@ grep_line:
     pop dx
 %ifdef CF_ROOT
     call write_span
+%ifdef CF_COMMAND_OVERLAYS
+    jmp .selected_done
+%else
     clc
     ret
+%endif
 .count_match:
     add word [U(grep_lineno)], 1
     adc word [U(grep_lineno)+2], 0
+%ifdef CF_COMMAND_OVERLAYS
+    add sp, 4
+.selected_done:
+    test byte [U(grep_output_flags)], GREP_LIMIT
+    jz .continue
+    sub word [U(grep_matches_left)], 1
+    sbb word [U(grep_matches_left)+2], 0
+    mov ax, [U(grep_matches_left)]
+    or ax, [U(grep_matches_left)+2]
+    jnz .continue
+    stc
+    ret
+%endif
 %else
     jmp write_span
 %endif
 .skip:
     add sp, 4
 %ifdef CF_ROOT
+.continue:
     clc
     ret
 .quiet_match:
@@ -762,8 +831,8 @@ grep_long_line db "grep: line exceeds ",grep_max_text," bytes",13,10,0
 
 %macro grep_usage_data 0
 %ifdef CF_COMMAND_OVERLAYS
-grep_usage db "usage: grep [-EFGchilnqsvx] PATTERN [FILE ...]",13,10
-           db "       grep [-EFGchilnqsvx] -e PATTERN [FILE ...]",13,10,0
+grep_usage db "usage: grep [-EFGchilnqsvx] [-m COUNT] PATTERN [FILE ...]",13,10
+           db "       grep [-EFGchilnqsvx] [-m COUNT] -e PATTERN [FILE ...]",13,10,0
 grep_bad_pattern db "grep: invalid or too complex expression",13,10,0
 %elifdef CF_ROOT
 grep_usage db "usage: grep [-cinqv] WORD [FILE]",13,10,0

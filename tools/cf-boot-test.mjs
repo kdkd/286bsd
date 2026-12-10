@@ -1922,11 +1922,25 @@ async function checkRegexGrep(command) {
     ["-Ex 'a|foo-9a'", ['foo-9a']],
     ["-Ecx 'foo-9|bar-42'", ['2']],
     ['-cvx foo-9', ['10']],
+    ['-m1 foo-9', ['foo-9']],
+    ["-Enm '2' 'foo|FOO'", ['1:foo-9', '3:FOO-123']],
+    ["-Env -m 2 'foo|FOO'", ['2:bar-42', '5:literal.txt']],
+    ['-cm0 foo-9', ['0']],
   ]) {
     const output = await command(`grep ${args} ${path}`, prompt);
     assert.deepEqual(output.split('\r\n').slice(1, -1), expected, output);
   }
   await command('cat /spool/regexp > "/spool/regexp copy"', prompt);
+  await command('grep -cm 1 foo-9 /spool/regexp "/spool/regexp copy"',
+    '\r\n/spool/regexp:1\r\n/spool/regexp copy:1\r\n');
+  await command('grep -m 0 foo-9 /spool/regexp', prompt);
+  await command('echo $?', '\r\n1\r\n');
+  await command('grep -m0 foo-9 /spool/grep-limit-missing', 'grep: cannot read');
+  await command('echo $?', '\r\n2\r\n');
+  for (const count of ['-1', '1x', '4294967296']) {
+    await command(`grep -m ${count} foo-9 /spool/regexp`, 'usage: grep');
+    await command('echo $?', '\r\n2\r\n');
+  }
   await command(`grep -F "has space" '/spool/regexp copy'`, '\r\nhas space\r\n');
   await command(`rm '/spool/regexp copy'`, prompt);
   await command("echo | grep -Fcx ''", '\r\n1\r\n');
