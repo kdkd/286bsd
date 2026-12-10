@@ -173,6 +173,10 @@ memory_boot:
 proc_meminfo:
     cmp word [bp+F_BX], 1
     je .total
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [bp+F_BX], 2
+    je .clock
+%endif
     call get_tty
     mov si, memory_bios_label
     call tty_puts
@@ -216,6 +220,12 @@ proc_meminfo:
     mov ax, [boot_kib]
     add ax, [boot_extended]
     jmp sys_return
+%ifdef CF_COMMAND_OVERLAYS
+.clock:
+    xor ah, ah
+    mov al, [boot_cpu_mhz]
+    jmp sys_return
+%endif
 
 memory_bios_label db "Conventional memory: ",0
 memory_ext_label db " KiB",13,10,"Extended memory:     ",0

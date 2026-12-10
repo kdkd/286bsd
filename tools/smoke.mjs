@@ -2159,6 +2159,11 @@ async function runTests() {
   const conventional = Number(serial.match(/real memory += (\d+) KiB/)[1]);
   const extended = Number(serial.match(/extended memory = (\d+) KiB/)[1]);
   await command('sysctl -n hw.physmem', '\r\n' + (conventional + extended) * 1024 + '\r\n');
+  if (splitShell) {
+    assert.match(serial, /cpu0: PIT clock estimate unavailable/);
+    await command('sysctl -n hw.clockrate hw.ncpu', '\r\n0\r\n1\r\n');
+    await command('dmesg', 'cpu0: PIT clock estimate unavailable');
+  }
   await command('sysctl -a', 'hw.ncpu: 1');
   await command('host host.test', 'host.test has address 192.0.2.60');
   assert.equal(dnsQueries, 2);

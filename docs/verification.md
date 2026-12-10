@@ -8,6 +8,7 @@ make test-build
 make test-deep
 make test-cf
 make test-cf-boot
+make test-cf-286 CF_SPLIT_SHELL=1 CF_WIDE=1 DOSBOX_BOOT_CYCLES=1200
 BSD286_TEST_DHCP_LEASE=1 make test-cf-server CF_SPLIT_SHELL=1
 BSD286_TEST_NETMASK=1 make test-cf-server CF_SPLIT_SHELL=1
 BSD286_TEST_UDP_SOCKET=1 make test-cf-server CF_SPLIT_SHELL=1
@@ -42,6 +43,16 @@ DOSBox-X checks that the COM reaches the shell from a FreeDOS floppy
 with a 286 CPU selected. The build test adds a test-only autorun that
 compiles and runs C, assembles the stock AT COM from the DOS companion,
 and verifies the exported bytes. QEMU uses its 486 model.
+
+The split-shell CF kernel times a fixed 286 instruction loop against PIT
+channel 2 during boot. `dmesg` labels the result as an estimate, and
+`sysctl hw.clockrate` reports it in whole MHz. A zero value means the
+probe could not obtain an estimate. The QEMU 486 model exercises this
+fallback. At 1200 cycles in DOSBox-X's 286 mode the boot message should
+give a nonzero estimate. Emulated cycle settings and memory wait states
+affect the result. [Intel 80286 reference](https://bitsavers.trailing-edge.com/components/intel/80286/210498-005_80286_and_80287_Programmers_Reference_Manual_1987.pdf#page=278)
+[IBM PC AT system timers](https://www.bitsavers.org/pdf/ibm/pc/at/6139362_PC_AT_Technical_Reference_Sep85.pdf#page=37)
+
 The native kernel test assembles the AT workstation kernel from its
 original assembly sources using the matching generated shell include.
 It boots the guest-assembled COM from FreeDOS, compiles and runs a C

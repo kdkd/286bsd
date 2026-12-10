@@ -82,6 +82,8 @@ sysctl_emit:
     say sysctl_separator
 .value:
     pop si
+    cmp si, 1
+    je .clock
     test si, si
     jz .memory
     call print
@@ -92,6 +94,11 @@ sysctl_emit:
     mov bx, 1024
     mul bx
     call print_dword
+    jmp .ending
+.clock:
+    mov bx, 2
+    sys SYS_MEMINFO
+    call print_number
 .ending:
     say newline
     ret
@@ -106,6 +113,7 @@ sysctl_table:
     dw U(sysctl_arch), U(machine)
     dw U(sysctl_model), U(sysctl_at)
     dw U(sysctl_ncpu), U(sysctl_one)
+    dw U(sysctl_clockrate), 1
     dw U(sysctl_physmem), 0
     dw 0
 sysctl_ostype db "kern.ostype",0
@@ -117,6 +125,7 @@ sysctl_machine db "hw.machine",0
 sysctl_arch db "hw.machine_arch",0
 sysctl_model db "hw.model",0
 sysctl_ncpu db "hw.ncpu",0
+sysctl_clockrate db "hw.clockrate",0
 sysctl_physmem db "hw.physmem",0
 sysctl_at db "80286-compatible AT",0
 sysctl_one db "1",0

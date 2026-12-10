@@ -370,6 +370,7 @@ start:
     pop ds
     call dos_serial_options
 .stage:
+    call cpu_clock_probe
 %endif
     call dos_stage_source
 %ifdef CF_ROOT
@@ -807,6 +808,9 @@ protected:
     call console_init
     mov si, boot_msg
     call boot_log
+%ifdef CF_COMMAND_OVERLAYS
+    call cpu_clock_log
+%endif
     mov si, no_serial_msg
     cmp byte [serial_divisor], 0
     je .serial_log
@@ -1711,6 +1715,9 @@ TEMPLATE_BYTES equ template_end-entry
 %endif
 
 %include "memory.inc"
+%ifdef CF_COMMAND_OVERLAYS
+%include "cpu-clock.inc"
+%endif
 %include "console.inc"
 %ifdef CF_COMMAND_OVERLAYS
 %include "vga-graphics.inc"
@@ -1906,6 +1913,7 @@ serial_port resw 1
 %endif
 %ifdef CF_COMMAND_OVERLAYS
 boot_serial_option resw 1
+boot_cpu_mhz resb 1
 npx_state resb 1                 ; 0 unprobed, 1 available, -1 unavailable
 npx_word resw 1
 %endif

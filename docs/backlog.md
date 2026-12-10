@@ -95,9 +95,9 @@
 7. `pmcheck` demonstrates a native worker fault. It checks protected
    mode and privilege level 3, then attempts `CLI`. The worker exits
    with status 126, leaving its shell and other sessions usable.
-8. Estimate CPU frequency at boot against the PIT and display the
-   estimate in `dmesg` and `sysctl`. Check the calibration on the real
-   AT and on a second system if one is available.
+8. Split-shell CF kernels estimate the 286 clock at boot and report
+   it in `dmesg` and `sysctl hw.clockrate`. Check the estimate against
+   the physical AT's clock and another 286 if one is available.
 9. Prepare a repeatable physical AT demo. Show the machine booting from
    CF with VGA and serial output, let a second person log in over
    Telnet, and run a workload while showing the machine's hardware
