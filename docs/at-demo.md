@@ -119,8 +119,10 @@ on modern Unix. [Dhrystone build instructions](../ports/dhrystone/README.md)
 The video card identified itself as a Diamond SpeedSTAR Plus with BIOS
 2.0. Its 32 KiB option ROM had CRC16 `0x6b78`. A FreeDOS probe measured
 four independent 64 KiB banks in one plane, consistent with 1 MiB of
-video RAM across four planes. The optional [VGA cache](cf-storage.md#experimental-vga-sector-cache)
-can use that plane for read-only CF sectors in text mode.
+video RAM across four planes. The optional VGA cache used that plane
+for read-only CF sectors in text mode. A repeated source checksum read
+55 CF sectors with the cache enabled and 72 with it disabled.
+[VGA cache measurements](cf-storage.md#experimental-vga-sector-cache)
 
 The 6 MHz IBM AT launched 286BSD from FreeDOS on its XTIDE CompactFlash
 card. The workloads ran over Telnet. The AT built `sievebench` and

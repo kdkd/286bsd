@@ -114,7 +114,7 @@
    Telnet, and run a workload while showing the machine's hardware
    report and timing. The [IBM AT demo](at-demo.md) has the commands.
 10. The physical AT's Diamond SpeedSTAR Plus passed a probe for 1 MiB
-    of video RAM. The optional workstation image can use up to 256 KiB
-    of that memory for read-only CF sectors while in text mode. Test the
-    banked kernel and compare read times on the physical AT when a
-    second image will fit on the card. [VGA cache testing](cf-storage.md#experimental-vga-sector-cache)
+    of video RAM. The optional workstation used 256 KiB for read-only
+    CF data on the AT. The repeated source checksum used 55 ATA sectors
+    with the cache enabled and 72 with it disabled.
+    [VGA cache testing](cf-storage.md#experimental-vga-sector-cache)

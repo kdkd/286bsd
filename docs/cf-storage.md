@@ -67,8 +67,14 @@ or if the VGA probe fails. `/tmp` and `/spool` keep their usual storage.
 Run `make test-vga-cache` to verify the cache and graphics transitions
 in QEMU with and without an ISA VGA adapter. To include the Tseng tests
 on an emulated 286, run `make test-vga-cache BSD286_TEST_VGA_DOSBOX=dosbox-x`.
-The physical IBM AT's SpeedSTAR Plus passed the four-bank probe in
-FreeDOS. The AT currently runs the standard server image.
+On the physical 6 MHz IBM AT, the SpeedSTAR Plus passed the four-bank
+probe in FreeDOS. The XTIDE workstation reported 256 KiB of usable cache.
+After one warm-up read in each mode, a checksum of
+`/usr/src/sys/kern/Makefile.at` used 55 ATA sectors with the cache enabled
+and 72 with it disabled. Both reads returned the same checksum.
+
+For a DOS-launched XTIDE workstation, `make dos-cf-xtide-vga-cache`
+builds the matching loader and disk image in `build/xtide-vga`.
 
 ## Boot and memory layout
 
