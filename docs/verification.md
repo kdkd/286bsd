@@ -25,6 +25,7 @@ make test-native-xtide-runtime FREEDOS_IMG=/path/to/x86BOOT.img
 make test-native-server-admin FREEDOS_IMG=/path/to/x86BOOT.img
 make test-native-xtide-admin FREEDOS_IMG=/path/to/x86BOOT.img
 make test-native-server-shell FREEDOS_IMG=/path/to/x86BOOT.img
+make test-native-server-selfhost FREEDOS_IMG=/path/to/x86BOOT.img
 make test-httpd
 ```
 
@@ -74,12 +75,14 @@ entry point, then boots the server with an edited `uname` and verifies
 that missing or damaged overlay files leave the rest of the shell usable.
 The XTIDE variant checks the native artifacts and loader size.
 
-The complete server shell test compares the guest-built resident shell
-and ten overlays with the stock image, then relinks a local language
-overlay edit. FreeDOS and the host packer produce identical images.
-The rebuilt server displays its new help text, compiles C, and serves
-a page over the emulated NE2000. Set `BSD286_BOOT_DOSBOX=dosbox-x`
-to also boot the rebuilt server with a 286 CPU model.
+The complete server shell tests compare the guest-built resident shell
+and its overlays with the stock image, then relink a local language
+overlay edit. The shell test builds from the workstation image. The
+self-hosting test assembles and repacks from the server image alone.
+Both compare the images produced by FreeDOS and the host packer. The
+rebuilt server displays its new help text, compiles C, and serves a
+page over the emulated NE2000. Set `BSD286_BOOT_DOSBOX=dosbox-x` to also
+boot the rebuilt server with a 286 CPU model.
 Set `BSD286_TEST_RESIDENT_RELOCATION=1` to also edit the resident shell,
 check that a selective rebuild rejects moved addresses, and boot the
 edited resident within the same allocation. The edit crosses a sector

@@ -1659,9 +1659,15 @@ init_msg:
 %ifdef NO_NIC
 disabled_net_msg db "ne0: disabled for this build",13,10,0
 %else
-%defstr ne2k_port_text NE2K_BASE
-net_msg db "ne0: NE2000 at ",ne2k_port_text,", polled ISA Ethernet",13,10,0
-no_net_msg db "ne0: no NE2000 at ",ne2k_port_text,13,10,0
+%assign ne2k_port_high '0'+(NE2K_BASE>>8)
+%assign ne2k_port_middle (NE2K_BASE>>4)&15
+%if ne2k_port_middle < 10
+    %assign ne2k_port_middle ne2k_port_middle+'0'
+%else
+    %assign ne2k_port_middle ne2k_port_middle+'a'-10
+%endif
+net_msg db "ne0: NE2000 at 0x",ne2k_port_high,ne2k_port_middle,"0, polled ISA Ethernet",13,10,0
+no_net_msg db "ne0: no NE2000 at 0x",ne2k_port_high,ne2k_port_middle,"0",13,10,0
 %endif
 dos_source_name db "286SRC.NSK",0
 dos_tree_name db "286TREE.NSK",0

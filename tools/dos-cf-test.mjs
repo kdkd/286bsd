@@ -354,6 +354,7 @@ async function checkNativeKernel() {
   }
   if (nativeXtide) {
     assert.ok(binary.includes('wdc0: XTIDE PIO at 0x300, '), 'XTIDE disk report is missing');
+    assert.ok(binary.includes('ne0: NE2000 at 0x320, '), 'XTIDE network port report is missing');
     console.log('Passed: the guest assembled a ' + size + '-byte XTIDE loader for DOS.');
     return;
   }
