@@ -350,6 +350,8 @@ shell_exports:
     shell_value EXEC_TAG, EXEC_TAG
 %ifdef CF_COMMAND_OVERLAYS
     shell_value native_exec_text_bytes, EXEC_TEXT_BYTES
+    shell_value native_worker_bytes, WORKER_BYTES
+    shell_value native_worker_heap_bytes, WORKER_HEAP_BYTES
 %endif
     shell_value native_exec_abi, EXEC_ABI
 

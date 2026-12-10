@@ -3,9 +3,10 @@ import { join } from 'node:path';
 import { shellBinary } from './cf-layout.mjs';
 
 const [mode, shellPath, input, output, ...extra] = process.argv.slice(2);
+const heapBss = mode === 'layout' && output === '--heap-bss';
 if (!shellPath || !input || extra.length ||
-    !(mode === 'layout' && !output || mode === 'pack' && output)) {
-  throw new Error('Usage: node tools/ia16.mjs layout SHELL.BIN DIRECTORY\n' +
+    !(mode === 'layout' && (!output || heapBss) || mode === 'pack' && output)) {
+  throw new Error('Usage: node tools/ia16.mjs layout SHELL.BIN DIRECTORY [--heap-bss]\n' +
     '       node tools/ia16.mjs pack SHELL.BIN PROGRAM.ELF OUTPUT');
 }
 
@@ -23,6 +24,10 @@ const dataAddress = layoutValue('worker_literals');
 const textLimit = shell.get('native_exec_text_bytes') ??
   layoutValue('literal_buffer') - layoutValue('executable');
 const dataLimit = layoutValue('executable_end') - layoutValue('literal_buffer');
+const workerBytes = shell.get('native_worker_bytes') ?? 0;
+const bssAddress = (workerBytes + 2 + 15) & ~15;
+const bssLimit = (shell.get('native_worker_heap_bytes') ?? 0) - bssAddress;
+if (heapBss && bssLimit <= 0) throw new Error('The shell layout has no extended BSS area');
 
 function writeLayout(directory) {
   const abi = readFileSync(new URL('../src/abi.inc', import.meta.url), 'ascii') + '\n' +
@@ -47,13 +52,27 @@ function writeLayout(directory) {
     Number(constant('CC_DECIMAL_TARGET')));
   const optionLayout = ['INDEX', 'ERROR', 'OPTION', 'ARGUMENT', 'RESET', 'SCAN', 'BYTES'].map((name) =>
     '%define OPT_' + name + ' ' + constant('OPT_' + name)).join('\n');
+  // Reserve the first allocator block for the linked BSS before calling main.
+  const reserveBss = heapBss ? `
+    extern __bss_bytes
+    mov ax, __bss_bytes
+    test ax, ax
+    jz .arguments
+    push byte 1
+    push ax
+    call ${constant('WORKER_LIBRARY_SELECTOR')}:${sharedRoutine('CALLOC')}
+    cmp ax, ${workerBytes + 2}
+    je .arguments
+    mov ax, 71
+    ret
+.arguments:` : '';
   const crt = `bits 16
 cpu 286
 
 extern main
 section .text.entry progbits alloc exec nowrite align=1
 global _start
-_start:
+_start:${reserveBss}
     push bp
     mov bp, sp
     sub sp, ${2 * (Number(constant('EXEC_ARG_COUNT')) + 1)}
@@ -503,15 +522,21 @@ stdin dw 1
 stdout dw 2
 stderr dw 3
 `;
+  const inlineBss = heapBss ? '' : '\n    *(.bss .bss.* COMMON)';
+  const heapSection = heapBss ? `
+  .bss ${bssAddress} (NOLOAD) : {
+    *(.bss .bss.* COMMON)
+  }
+  __bss_bytes = SIZEOF(.bss) ? SIZEOF(.bss) + ${bssAddress - workerBytes - 2} : 0;
+  ASSERT(SIZEOF(.bss) <= ${bssLimit}, "286BSD extended BSS is too large")` : '';
   const linker = `OUTPUT_FORMAT(elf32-i386)
 ENTRY(_start)
 SECTIONS {
   .text ${textAddress} : { KEEP(*(.text.entry)) *(.text .text.*) }
   .data ${dataAddress} : {
     *(.rodata .rodata.*)
-    *(.data .data.*)
-    *(.bss .bss.* COMMON)
-  }
+    *(.data .data.*)${inlineBss}
+  }${heapSection}
   /DISCARD/ : { *(.eh_frame .note.* .comment) }
   ASSERT(SIZEOF(.text) <= ${textLimit}, "286BSD code section is too large")
   ASSERT(SIZEOF(.data) <= ${dataLimit}, "286BSD data section is too large")
@@ -549,6 +574,7 @@ function packElf(elf) {
 
   let text;
   let data;
+  let hasBss = false;
   for (let index = 1; index < count; index++) {
     const section = table + index * entryBytes;
     const type = elf.readUInt32LE(section + 4);
@@ -568,6 +594,9 @@ function packElf(elf) {
     } else if (!data && address === dataAddress && !(flags & SHF_EXECINSTR) &&
         (initialized || type === SHT_NOBITS) && size <= dataLimit) {
       data = initialized ? elf.subarray(offset, offset + size) : Buffer.alloc(size);
+    } else if (!hasBss && address === bssAddress && flags === (SHF_WRITE | SHF_ALLOC) &&
+        type === SHT_NOBITS && size <= bssLimit) {
+      hasBss = true;
     } else {
       throw new Error('Unexpected allocated ELF section at address ' + address);
     }

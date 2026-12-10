@@ -776,6 +776,14 @@ Run the result from `/spool`, or place it on a DOS CF card and run it
 from `/dos` after boot. Ports that use additional libc functions need
 matching 286BSD wrappers.
 
+Append `--heap-bss` to the `layout` command to reserve zero-initialized
+static storage from the process heap. This allows up to 16,880 bytes
+of BSS without storing those bytes in the executable. The code and
+initialized data retain their usual limits. A program with a nonempty
+extended BSS needs extended RAM and exits with status 71 if the heap
+cannot reserve it. Add `--ram 4M` to the `at-probe.mjs` command above
+when testing an extended BSS executable or other uses of the heap.
+
 The imported FreeBSD 2.2.8 `true.c` and `yes.c` build with the same
 commands. Compile the original files with `-std=gnu89 -Dlint`. Both
 ran on the DOSBox-X 286 CPU model, including piping `yes` into `head`.

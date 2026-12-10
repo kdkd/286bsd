@@ -10,6 +10,7 @@ const { values } = parseArgs({ options: {
   image: { type: 'string' },
   'cf-image': { type: 'string' },
   disk: { type: 'string' },
+  ram: { type: 'string' },
   baud: { type: 'string', default: '115200' },
   'boot-wait': { type: 'string', default: '12' },
   'command-wait': { type: 'string', default: '12' },
@@ -28,12 +29,15 @@ const cfImage = values['cf-image'];
 if ([values.serial, values.image, cfImage].filter(Boolean).length !== 1 || (values.disk && !values.image) ||
     Boolean(values.put) !== Boolean(values.to) || Boolean(values.get) !== Boolean(values.out)) {
   throw new Error('Usage: node tools/at-probe.mjs (--serial DEVICE | --image FLOPPY [--disk IDE] | --cf-image DISK) ' +
-    '[--baud RATE] [--boot-wait SECONDS] [--command-wait SECONDS] [--byte-delay MS] ' +
+    '[--ram SIZE] [--baud RATE] [--boot-wait SECONDS] [--command-wait SECONDS] [--byte-delay MS] ' +
     '[--dos-loader NAME.COM [--dos-image NAME.IMG]] ' +
     '[--prompt TEXT] [--put LOCAL --to GUEST] [--command LINE]... [--get GUEST --out LOCAL] [--export FILE]');
 }
 if (!['1200', '2400', '4800', '9600', '19200', '38400', '57600', '115200'].includes(values.baud)) {
   throw new Error('Unsupported serial baud rate');
+}
+if (values.ram !== undefined && (values.serial || !/^[1-9]\d*[KMG]?$/i.test(values.ram))) {
+  throw new Error('Use --ram with a QEMU image and a memory size such as 4M');
 }
 const bootWait = Number(values['boot-wait']);
 const commandWait = Number(values['command-wait']);
@@ -200,7 +204,8 @@ try {
       '-drive', `file=${values.image},if=floppy,format=raw,readonly=on`,
       ...(values.disk ? ['-drive', `file=${values.disk},if=ide,index=2,format=raw,snapshot=on`] : []),
     ];
-    emulator = spawn('qemu-system-i386', ['-machine', 'isapc', '-cpu', '486', '-m', cfImage ? '1M' : '9M',
+    const ram = values.ram ?? (cfImage ? '1M' : '9M');
+    emulator = spawn('qemu-system-i386', ['-machine', 'isapc', '-cpu', '486', '-m', ram,
       '-boot', cfImage ? 'c' : 'a',
       '-display', 'none', '-monitor', 'none', '-no-reboot', '-serial', 'stdio',
       ...drives]);
