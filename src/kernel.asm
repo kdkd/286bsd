@@ -458,6 +458,7 @@ start:
 .cpu_ready:
     call probe_bios_rom
     call probe_vbe
+    call probe_video_rom
 %endif
     call dos_stage_source
 %ifdef CF_ROOT
@@ -1037,6 +1038,11 @@ reclaim_startup:
 %ifdef CF_COMMAND_OVERLAYS
     mov si, vga_boot_msg
     call boot_log
+    cmp byte [boot_video_rom_msg], 0
+    je .clock_log
+    mov si, boot_video_rom_msg
+    call boot_log
+.clock_log:
     call cpu_clock_log
 %endif
     mov si, no_serial_msg

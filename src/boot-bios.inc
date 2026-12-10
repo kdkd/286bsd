@@ -34,7 +34,7 @@ probe_bios_rom:
     pop ds
     mov di, boot_bios_model+2
     mov cx, 2
-.hex:
+boot_hex:
     mov dl, al
     and dl, 15
     add dl, '0'
@@ -44,8 +44,8 @@ probe_bios_rom:
 .digit:
     dec di
     mov [di], dl
-    shr al, 4
-    loop .hex
+    shr ax, 4
+    loop boot_hex
     ret
 
 ; Query installed video RAM through the real-mode VBE interface.
@@ -95,3 +95,67 @@ probe_vbe:
 
 vbe_memory_suffix db " KiB video RAM (VBE)",13,10,0
 vbe_memory_suffix_end:
+
+; Identify a video option ROM at the conventional C0000 base. The
+; header's byte sum validates its length. CRC-16/CCITT-FALSE identifies
+; the bytes without guessing the adapter or its installed video RAM.
+probe_video_rom:
+    push ds
+    mov ax, 0xc000
+    mov ds, ax
+    cmp word [0], 0xaa55
+    jne .absent
+    xor ax, ax
+    mov al, [2]
+    test al, al
+    jz .absent
+    cmp al, 127
+    ja .absent
+    shl ax, 9
+    push ax
+    mov cx, ax
+    xor si, si
+    xor dx, dx
+    mov bx, -1
+.byte:
+    lodsb
+    add dl, al
+    xor bh, al
+    mov ah, 8
+.bit:
+    shl bx, 1
+    jnc .next
+    xor bx, 0x1021
+.next:
+    dec ah
+    jnz .bit
+    loop .byte
+    pop ax
+    pop ds
+    test dl, dl
+    jnz .done
+    push bx
+    mov di, boot_video_rom_msg
+    mov si, video_rom_prefix
+    mov cx, video_rom_prefix_end-video_rom_prefix
+    rep movsb
+    xor dx, dx
+    call ata_log_decimal
+    mov si, video_rom_suffix
+    mov cx, video_rom_suffix_end-video_rom_suffix
+    rep movsb
+    add di, 4
+    mov word [di], 0x0a0d
+    mov cx, 4
+    pop ax
+    jmp boot_hex
+.absent:
+    pop ds
+.done:
+    ret
+
+video_rom_prefix db "vgabios0: option ROM at 0xc0000, "
+video_rom_prefix_end:
+video_rom_suffix db " bytes, CRC16 0x"
+video_rom_suffix_end:
+boot_video_rom_msg times (video_rom_prefix_end-video_rom_prefix)+5+(video_rom_suffix_end-video_rom_suffix)+4+3 db 0

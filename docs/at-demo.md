@@ -35,10 +35,14 @@ ifconfig ne0
 The boot report gives the CPU family, the 286 clock estimate, the
 BIOS ROM model byte and date, the serial port, the CF model and sector
 count, and the coprocessor flag. If the video BIOS reports its memory
-capacity through VBE, the VGA line includes it. `meminfo` shows
-how much extended memory the BIOS reported and where the process arenas
-are placed. If `ne0` has no lease and DHCP is available, run `dhclient`
-at the console, then check `ifconfig ne0` again.
+capacity through VBE, the VGA line includes it. A valid video option ROM
+at `0xc0000` also gets a `vgabios0` line with its byte length and CRC16.
+The checksum uses CRC-16/CCITT-FALSE over the mapped ROM bytes.
+[IBM option ROM layout](https://bitsavers.trailing-edge.com/pdf/ibm/pc/ps2/PS2_and_PC_BIOS_Interface_Technical_Reference_Apr87.pdf#page=173)
+
+`meminfo` shows how much extended memory the BIOS reported and where the
+process arenas are placed. If `ne0` has no lease and DHCP is available,
+run `dhclient` at the console, then check `ifconfig ne0` again.
 
 Compare `/etc/build-id` on the AT and in the emulator to identify the
 installed base sources. It records a SHA-256 digest of the kernel and
