@@ -26,6 +26,7 @@ drop_session:
     call spool_pipe_drop_input
     call spool_stage_release
     call script_frames_release
+    call vfs_close_handles
 %ifdef CF_AS_STORAGE
     call spool_work_release
 %endif
@@ -357,6 +358,9 @@ proc_exec:
     call vfs_bind_input
     jc .bound
     call vfs_bind_stderr
+    jc .bound
+    call vfs_inherit_shell
+    clc
 .bound:
     pop dx
     jc .input_error

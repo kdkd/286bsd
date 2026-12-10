@@ -3255,11 +3255,18 @@ async function checkTelnetCapacity(expected) {
   await new Promise(resolve => setTimeout(resolve, 250));
   assert.equal(overflow.guestSequence, undefined, 'The server accepted a session beyond capacity');
   const last = connected.at(-1);
+  await command('exec 5> /spool/last-terminal', 'at286% ', last);
+  await command('echo last-output >&5', 'at286% ', last);
+  await command('echo other-output >&5', 'sh: bad file descriptor', first);
   tcp(last, 17);
   await waitFor('last terminal closed', () => last.finished);
   const replacement = newClient(33100);
   await login(replacement, 'operator');
   await command('tty', '/dev/ttyp' + (expected - 1), replacement);
+  await command('echo new-output >&5', 'sh: bad file descriptor', replacement);
+  await consoleCommand('cat /spool/last-terminal', '\r\nlast-output\r\n');
+  await consoleCommand('rm /spool/last-terminal', 'at286% ');
+  console.log('Passed: numbered output descriptors belonged to their Telnet session and closed on logout.');
   console.log('Passed: ' + expected + ' Telnet sessions, capacity enforced, and a slot reused after logout.');
 }
 

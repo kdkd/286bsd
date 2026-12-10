@@ -319,20 +319,20 @@ run_pipeline:
 .last:
 %ifdef CF_COMMAND_OVERLAYS
     mov al, [U(redirect_append)]
-    and al, REDIRECT_STDOUT_ERR
+    and al, REDIRECT_FD_MASK
     jnz .stdout_duplicate
-    cmp byte [U(stdout_to_stderr)], 0
+    cmp byte [U(stdout_descriptor)], 0
     je .stderr_scope
     cmp word [U(redirect_path)], 0
     jne .stdout_duplicate
     cmp byte [U(substitution_active)], 0
     je .stderr_scope
 .stdout_duplicate:
-    xchg al, [U(stdout_to_stderr)]
+    xchg al, [U(stdout_descriptor)]
     push ax
     call .stderr_scope
     pop bx
-    mov [U(stdout_to_stderr)], bl
+    mov [U(stdout_descriptor)], bl
     ret
 .stderr_scope:
     mov al, [U(redirect_append)]
@@ -583,7 +583,7 @@ capture_pipeline:
     pop si
 %ifdef CF_COMMAND_OVERLAYS
     xor al, al
-    xchg al, [U(stdout_to_stderr)]
+    xchg al, [U(stdout_descriptor)]
     push ax
     mov bx, CAPTURE_SPILL_FLAG
     or bx, dx
@@ -605,7 +605,7 @@ capture_pipeline:
     mov bx, CAPTURE_PIPE_NEXT
     sys SYS_CAPTURE
     pop bx
-    mov [U(stdout_to_stderr)], bl
+    mov [U(stdout_descriptor)], bl
     ret
 %else
     jmp capture_start
@@ -943,7 +943,7 @@ pipeline_full db "sh: pipe or output file full",13,10,0
 %ifdef CF_COMMAND_OVERLAYS
 redirect_stderr db "2>&1",0
 stderr_to_null db 0
-stdout_to_stderr db 0
+stdout_descriptor db 0
 %endif
 pipe_name db "-",0
 head_short db "head",0

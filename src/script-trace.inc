@@ -27,9 +27,10 @@ script_trace_command:
 
 write_stderr_span:
     cmp byte [U(stderr_to_null)], 0
-    jne .done
-.next:
+    jne write_fd_span.done
     mov bx, 2
+write_fd_span:
+.next:
     sys SYS_FD_WRITE
     test ax, ax
     js .done

@@ -1998,6 +1998,40 @@ async function checkStderrRedirect(command) {
   console.log('Passed: native fputs streams more than 255 bytes through stderr and reports a closed descriptor.');
 }
 
+async function checkNumberedOutput(command) {
+  const file = '/spool/shell-fd';
+  const moved = '/spool/shell-fd-moved';
+  await command('write /root/fd.c int main(void){if(write(5,"fd5\\r\\n",5)!=5) return 71;', prompt);
+  await command('append /root/fd.c write(1,"stdout\\r\\n",8); write(2,"stderr\\r\\n",8); return 37;}', prompt);
+  await command('cc /root/fd.c', 'bytes of 80286 code');
+  await command(`echo previous > ${file}`, prompt);
+  await command(`exec 5> "${file}"`, prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('test ! -t 1 1>&5', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('echo builtin >&5', prompt);
+  const line = './a.out 1>&5';
+  assert.equal(await command(line, prompt), line + '\r\nstderr\r\n' + prompt);
+  await command('echo $?', '\r\n37\r\n');
+  await command(`mv ${file} ${moved}`, prompt);
+  await command(`echo replacement > ${file}`, prompt);
+  await command('exec 5> /etc/rc.conf', 'exec: cannot open redirection');
+  await command('./a.out', '\r\nstdout\r\nstderr\r\n');
+  await command(`cat ${moved}`, '\r\nbuiltin\r\nfd5\r\nstdout\r\nfd5\r\n');
+  await command(`cat ${file}`, '\r\nreplacement\r\n');
+  await command('exec 5>&-', prompt);
+  await command('touch /spool/closed-fd >&5', 'sh: bad file descriptor');
+  await command('test ! -e /spool/closed-fd && echo closed', '\r\nclosed\r\n');
+  await command('./a.out', prompt);
+  await command('echo $?', '\r\n71\r\n');
+  await command(`exec 5>> ${file}`, prompt);
+  await command(line, '\r\nstderr\r\n');
+  await command(`cat ${file}`, '\r\nreplacement\r\nfd5\r\nstdout\r\n');
+  await command('exec 5>&-', prompt);
+  await command(`rm /root/fd.c ${file} ${moved}`, prompt);
+  console.log('Passed: shell and worker output share numbered descriptors, including across rename, close, truncation, and append.');
+}
+
 async function checkStdioInput(command) {
   const source = '/root/stdio.c';
   await command(`write ${source} int main(void){putchar(65); putchar(255); putchar(66); return 0;}`, prompt);
@@ -9090,6 +9124,7 @@ try {
       await checkQuotedArguments(command);
       await checkBackgroundArguments(command);
       await checkStderrRedirect(command);
+      await checkNumberedOutput(command);
       await checkStdioInput(command);
       await checkNativeShifts(command);
       await checkRegexGrep(command);

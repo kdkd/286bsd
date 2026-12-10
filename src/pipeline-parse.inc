@@ -69,8 +69,11 @@ parse_operators:
     push si
     mov si, di
     call skip_spaces
-    cmp byte [si], '2'
-    jne .other_descriptor
+    mov dl, [si]
+    sub dl, '2'
+    cmp dl, 7
+    ja .other_descriptor
+    add dl, 2
     inc si
     call skip_spaces
     cmp byte [si], 0
@@ -217,8 +220,26 @@ parse_operators:
     or byte [U(redirect_append)], REDIRECT_QUIET
     jmp .finish
 .stdout_suffix:
-    or byte [U(redirect_append)], REDIRECT_STDOUT_ERR
+    cmp dl, 2
+    je .record_descriptor
+    pusha
+    xor bx, bx
+    mov bl, dl
+    xor cx, cx
+    xor dx, dx
+    sys SYS_FD_WRITE
+    test ax, ax
+    popa
+    js .bad_descriptor
+.record_descriptor:
+    shl dl, REDIRECT_FD_SHIFT
+    or [U(redirect_append)], dl
     jmp .finish
+.bad_descriptor:
+    say redirect_descriptor_error
+    pop bp
+    mov ax, 1
+    ret
 %else
 .path:
     cmp byte [si], 0
@@ -355,6 +376,8 @@ parse_operand:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
+redirect_descriptor_error db "sh: bad file descriptor",13,10,0
+
 ; Keep the quotes and escapes when expansion is still needed. AL tells
 ; the caller whether the pathname has been decoded or must be expanded.
 redirect_path_word:

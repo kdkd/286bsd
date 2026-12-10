@@ -1,6 +1,7 @@
 ; Resident shell symbols used by the pager overlay.
 shell_import "pager_CC_SOURCE_MAX", CC_SOURCE_MAX
 shell_import "pager_REDIRECT_STDERR", REDIRECT_STDERR
+shell_import "pager_REDIRECT_FD_SHIFT", REDIRECT_FD_SHIFT
 shell_import "pager_account_table", account_table
 shell_import "pager_account_table_end", account_table_end
 shell_import "pager_after_cr", after_cr
@@ -80,7 +81,7 @@ shell_import "pager_spool_root_path", spool_root_path
 shell_import "pager_split_argument", split_argument
 shell_import "pager_spool_stat", spool_stat
 shell_import "pager_stderr_to_null", stderr_to_null
-shell_import "pager_stdout_to_stderr", stdout_to_stderr
+shell_import "pager_stdout_descriptor", stdout_descriptor
 shell_import "pager_stream_cat", stream_cat
 shell_import "pager_stream_more", stream_more
 shell_import "pager_stream_open", stream_open

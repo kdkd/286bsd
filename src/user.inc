@@ -460,8 +460,9 @@ write_bytes:
     test bx, bx
     jz .done
 %ifdef CF_COMMAND_OVERLAYS
-    cmp byte [U(stdout_to_stderr)], 0
-    jne .stderr
+    mov al, [U(stdout_descriptor)]
+    test al, al
+    jnz .descriptor
 %endif
 .send:
     sys SYS_WRITE
@@ -473,10 +474,19 @@ write_bytes:
 .done:
     ret
 %ifdef CF_COMMAND_OVERLAYS
-.stderr:
+.descriptor:
     push cx
     mov cx, bx
+    xor bx, bx
+    mov bl, al
+    shr bl, REDIRECT_FD_SHIFT
+    cmp bl, 2
+    je .stderr
+    call write_fd_span
+    jmp .restore
+.stderr:
     call write_stderr_span
+.restore:
     pop cx
     ret
 %endif
@@ -1069,7 +1079,7 @@ start_program:
     je .stderr_ready
     or byte [bx+EXEC_LAUNCH_FLAGS], EXEC_LAUNCH_QUIET
 .stderr_ready:
-    mov al, [U(stdout_to_stderr)]  ; Stored in the worker launch flag position.
+    mov al, [U(stdout_descriptor)]  ; Stored in the worker launch flag position.
     or [bx+EXEC_LAUNCH_FLAGS], al
     mov word [bx+EXEC_LAUNCH_INPUT], 0
     cmp word [U(input_disk_path)], 0

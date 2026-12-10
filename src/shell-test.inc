@@ -261,12 +261,16 @@ test_terminal_descriptor:
     jz .input
     cmp ax, 1
     jne .check_stderr
-    cmp byte [U(stdout_to_stderr)], 0
+    mov al, [U(stdout_descriptor)]
+    test al, al
     je .output
+    shr al, REDIRECT_FD_SHIFT
+    cmp al, 2
+    jne .explicit
     jmp .stderr
 .check_stderr:
     cmp ax, 2
-    jne test_no
+    jne .explicit
 .stderr:
     cmp byte [U(stderr_to_null)], 0
     jne test_no
@@ -290,6 +294,12 @@ test_terminal_descriptor:
     cmp word [U(input_disk_path)], 0
     jne test_no
     jmp test_yes
+.explicit:
+    mov bx, ax
+    sys SYS_ISATTY
+    test ax, ax
+    jnz test_yes
+    jmp test_no
 
 test_nonempty:
     cmp byte [si], 0

@@ -5,6 +5,7 @@ resident_symbol "overlay_basename", overlay_basename
 resident_symbol "overlay_dirname", overlay_dirname
 resident_symbol "overlay_dhclient", overlay_dhclient
 resident_symbol "overlay_eval", overlay_eval
+resident_symbol "overlay_exec", overlay_exec
 resident_symbol "overlay_find", overlay_find
 resident_symbol "overlay_host", overlay_host
 resident_symbol "overlay_hostname", overlay_hostname

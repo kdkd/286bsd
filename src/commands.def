@@ -28,6 +28,7 @@
 /bin: . dot CF_COMMAND_OVERLAYS
 /bin: return return CF_COMMAND_OVERLAYS
 /bin: eval eval CF_COMMAND_OVERLAYS
+/bin: exec exec CF_COMMAND_OVERLAYS
 /bin: stop stop
 /bin: fault fault
 /sbin dmesg dmesg

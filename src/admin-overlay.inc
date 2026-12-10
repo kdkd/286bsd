@@ -20,6 +20,7 @@
 %include "wait-user.inc"
 %include "subshell-state.inc"
 %include "eval.inc"
+%include "shell-fd.inc"
 %include "set-variables.inc"
 %include "shell-var-bank.inc"
 %define cmd_mount_msdos overlay_mount_msdos

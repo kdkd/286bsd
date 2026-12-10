@@ -126,6 +126,7 @@ overlay_command script_read_error, CF_FILES_OVERLAY, overlay_script_read_error
 overlay_command script_recursive_error, CF_FILES_OVERLAY, overlay_script_recursive_error
 overlay_command cmd_return, 5, overlay_return
 overlay_command cmd_eval, 3, overlay_eval
+overlay_command cmd_exec, 3, overlay_exec
 overlay_command cmd_file, CF_FILES_OVERLAY, overlay_file
 overlay_command cmd_ls, CF_PAGER_OVERLAY, overlay_ls
 overlay_command cmd_mkdir, CF_FILES_OVERLAY, overlay_mkdir

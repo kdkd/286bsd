@@ -90,10 +90,10 @@ proc_root_read:
     jmp sys_return
 %endif
 
-; BX is twice the worker slot. DI locates its cwd and descriptor records.
+; BX is twice the process slot. DI locates its cwd and descriptor records.
 vfs_worker_state:
     imul di, bx, VFS_STATE_BYTES/2
-    add di, VFS_STATE_OFFSET-TTY_COUNT*VFS_STATE_BYTES
+    add di, VFS_STATE_BASE
     ret
 
 ; Exec calls this with the parent's shell selector still loaded in DS.
@@ -115,8 +115,10 @@ vfs_init_worker:
     ret
 
 proc_fd_open:
+%ifndef CF_COMMAND_OVERLAYS
     cmp bx, 2*TTY_COUNT
     jb syscall.invalid
+%endif
     mov ax, [bp+F_CX]
     test ax, ~(O_ACCMODE | O_APPEND | O_CREAT | O_TRUNC | O_EXCL) & 0xffff
     jnz syscall.invalid
@@ -181,7 +183,15 @@ vfs_open_result:
 ; Find a numeric descriptor and an unused open file description.
 ; Neither is committed until the backend has opened successfully.
 vfs_free_descriptor:
+    cmp bx, 2*TTY_COUNT
+    jae .allocate
+    mov si, [bp+F_BX]
+    mov [vfs_open_number], si
+    call vfs_find_handle
+    jmp .checked
+.allocate:
     call vfs_free_handle
+.checked:
     jc .done
     mov [vfs_open_handle], di
     call vfs_free_description
@@ -222,10 +232,39 @@ vfs_free_description:
 
 vfs_attach_description:
     push si
+    push di
+    mov di, [vfs_open_handle]
+    call vfs_unbind_handle
+    pop di
     mov si, [vfs_open_handle]
     mov [ss:si], di
     mov word [ss:di+VFS_DESC_REFS], 1
     pop si
+    ret
+
+; Explicit shell descriptors survive launch with shared file offsets.
+vfs_inherit_shell:
+    push bx
+    call vfs_worker_state
+    push di
+    mov bx, [current]
+    call vfs_worker_state
+    lea si, [di+FILE_NAME]
+    pop di
+    add di, FILE_NAME
+    mov cx, VFS_FDS
+.next:
+    mov ax, [ss:si]
+    mov [ss:di], ax
+    test ax, ax
+    jz .advance
+    mov bx, ax
+    inc word [ss:bx+VFS_DESC_REFS]
+.advance:
+    add si, 2
+    add di, 2
+    loop .next
+    pop bx
     ret
 %endif
 
@@ -310,13 +349,16 @@ vfs_bind_stderr:
     mov si, 1
     mov ax, VFS_TTY | ((O_WRONLY | VFS_MODE_STDERR) << 8)
     test cl, EXEC_LAUNCH_QUIET
-    jz .terminal
+    jz .stdout
     inc si
     mov ax, VFS_NULL | (O_WRONLY << 8)
     jmp .allocate
-.terminal:
-    test cl, EXEC_LAUNCH_STDOUT_ERR
+.stdout:
+    mov ch, cl
+    shr ch, REDIRECT_FD_SHIFT
     jz .unchanged
+    cmp ch, 2
+    ja .named
 .allocate:
     push cx
     call vfs_stdio_handle
@@ -333,9 +375,23 @@ vfs_bind_stderr:
     mov [ss:di+VFS_MODE], ah
     call vfs_attach_description
     pop cx
-    and cl, EXEC_LAUNCH_QUIET | EXEC_LAUNCH_STDOUT_ERR
-    cmp cl, EXEC_LAUNCH_QUIET | EXEC_LAUNCH_STDOUT_ERR
-    jne .unchanged
+    test cl, EXEC_LAUNCH_QUIET
+    jz .unchanged
+    shr cl, REDIRECT_FD_SHIFT
+    jz .unchanged
+    cmp cl, 2
+    je .duplicate
+    mov ch, cl
+.named:
+    push bx
+    mov bx, [current]
+    mov cl, ch
+    xor ch, ch
+    mov si, cx
+    call vfs_descriptor_number
+    pop bx
+    jc .done
+.duplicate:
     push di
     mov si, 1
     call vfs_stdio_handle
@@ -346,6 +402,7 @@ vfs_bind_stderr:
     ret
 .free_failed:
     pop cx
+.done:
     ret
 
 vfs_stdin_handle:
@@ -526,6 +583,14 @@ vfs_copy_path_from_si:
     mov si, vfs_input
     cmp byte [si], 0
     je .bad
+%ifdef CF_COMMAND_OVERLAYS
+    cmp bx, 2*TTY_COUNT
+    jae .worker_path
+    ; The shell already folds its current directory into absolute paths.
+    cmp byte [si], '/'
+    jne .bad
+.worker_path:
+%endif
     call vfs_worker_state
     mov dx, di
     mov di, vfs_path
@@ -1053,6 +1118,7 @@ proc_fd_write:
 %ifdef CF_COMMAND_OVERLAYS
     cmp word [bp+F_BX], 2
     je .stdio
+    ja .file
 %endif
     jmp syscall.invalid
 .worker:
@@ -1162,18 +1228,21 @@ proc_ioctl:
 
 ; Carry is set when this descriptor is attached to the terminal.
 vfs_terminal_fd:
+    mov si, [bp+F_BX]
+%ifdef CF_COMMAND_OVERLAYS
+    cmp si, 2
+    ja .file
+%endif
     cmp bx, 2*TTY_COUNT
     jb .no
-    mov si, [bp+F_BX]
-    cmp si, 2
 %ifdef CF_COMMAND_OVERLAYS
-    ja .file
     call vfs_stdio_handle
     cmp word [ss:di], 0
     jne .file
     cmp si, 2
     je .error
 %else
+    cmp si, 2
     ja .no
     je .yes                     ; Standard error bypasses capture.
 %endif
@@ -1244,8 +1313,6 @@ vfs_descriptor_number:
 
 ; Return the handle slot for a valid descriptor number, even if closed.
 vfs_find_handle:
-    cmp bx, 2*TTY_COUNT
-    jb .bad
     cmp si, 2
     jbe .stdio
     sub si, 3
@@ -1258,6 +1325,8 @@ vfs_find_handle:
     clc
     ret
 .stdio:
+    cmp bx, 2*TTY_COUNT
+    jb .bad
     call vfs_stdio_handle
     clc
     ret

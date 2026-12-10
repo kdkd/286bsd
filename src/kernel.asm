@@ -143,13 +143,15 @@ org 0x100
 %endif
 %ifdef CF_COMMAND_OVERLAYS
     %assign VFS_STATE_BYTES (FILE_NAME+VFS_STORAGE_FDS*2)
-    %assign VFS_DESC_COUNT ((PROC_COUNT-TTY_COUNT)*VFS_STORAGE_FDS)
+    %assign VFS_STATE_BASE VFS_STATE_OFFSET
+    %assign VFS_DESC_COUNT ((PROC_COUNT-TTY_COUNT)*(VFS_RAM_FDS+3)+TTY_COUNT)
     %assign VFS_DESC_REFS VFS_FD_BYTES
     %assign VFS_DESC_BYTES (VFS_FD_BYTES+2)
-    %assign VFS_DESC_BASE (VFS_STATE_OFFSET+(PROC_COUNT-TTY_COUNT)*VFS_STATE_BYTES)
+    %assign VFS_DESC_BASE (VFS_STATE_OFFSET+PROC_COUNT*VFS_STATE_BYTES)
     %assign RAM_OBJECTS (VFS_DESC_BASE+VFS_DESC_COUNT*VFS_DESC_BYTES)
 %else
     %assign VFS_STATE_BYTES (FILE_NAME+VFS_STORAGE_FDS*VFS_FD_BYTES)
+    %assign VFS_STATE_BASE (VFS_STATE_OFFSET-TTY_COUNT*VFS_STATE_BYTES)
     %assign RAM_OBJECTS (VFS_STATE_OFFSET+(PROC_COUNT-TTY_COUNT)*VFS_STATE_BYTES)
 %endif
 %assign SWAP_TRANSFER_MASK (RAM_OBJECTS+VFS_OBJECTS*RAM_OBJECT_BYTES)
@@ -1306,6 +1308,7 @@ exception:
     call spool_pipe_drop_input
     call spool_stage_release
     call script_frames_release
+    call vfs_close_handles
 %endif
     mov word [capture_on+bx], 0
 .capture_ready:

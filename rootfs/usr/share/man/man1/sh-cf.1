@@ -12,6 +12,10 @@ group. File changes still take effect and the group returns its last
 command's status.
 A trailing >&2 or 1>&2 inside an assignment substitution sends output
 to standard error and leaves the captured value empty.
+Use exec N>FILE to open file descriptor N in the shell, exec N>>FILE
+to append, and exec N>&- to close it. N can be 3 through 9. A command
+ending in >&N or 1>&N writes to that descriptor. Programs launched
+by the shell inherit the open descriptors and share their file offsets.
 A standalone group can discard its diagnostic output with 2>/dev/null
 after the closing delimiter.
 A brace or parenthesized group can also supply the first stage of a

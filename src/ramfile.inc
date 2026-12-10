@@ -75,6 +75,10 @@ vfs_close_worker:
 %ifdef CF_COMMAND_OVERLAYS
     call vga_release_worker
     call worker_reparent
+    call vfs_close_handles
+    jmp spool_exec_release
+
+vfs_close_handles:
 %endif
     push bx
     call vfs_worker_state
@@ -91,7 +95,9 @@ vfs_close_worker:
     loop .next
     pop bx
 %ifdef CF_EXTENDED_IO
+%ifndef CF_COMMAND_OVERLAYS
     call spool_exec_release
+%endif
 %endif
     ret
 
