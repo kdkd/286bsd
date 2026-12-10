@@ -848,7 +848,7 @@ pipeline_overflow:
 
 pipeline_usage db "sh: up to "
 %ifdef CF_COMMAND_OVERLAYS
-    db "eight commands per pipeline. Use spaces around file redirects.",13,10,0
+    db "eight pipeline commands. Separate file redirects from preceding words.",13,10,0
 %else
     db "four pipeline commands, with < FILE before and > FILE or >> FILE after",13,10,0
 %endif

@@ -1620,8 +1620,16 @@ async function checkCommandLists(command) {
   await command('echo alpha|grep alpha|wc -w', '\r\n1\r\n');
   await command('echo "literal|pipe" escaped\\|pipe ${MISSING:-parameter|pipe}',
     '\r\nliteral|pipe escaped|pipe parameter|pipe\r\n');
-  await command('echo ignored|', 'eight commands per pipeline');
+  await command('echo ignored|', 'up to eight pipeline commands');
   await command('echo $?', '\r\n2\r\n');
+  await command('>/spool/redirect-only', prompt);
+  await command('wc -c /spool/redirect-only', '\r\n0 /spool/redirect-only\r\n');
+  await command('echo redirected >/spool/redirect-only', prompt);
+  await command('>>/spool/redirect-only', prompt);
+  await command('cat </spool/redirect-only', '\r\nredirected\r\n');
+  await command('> /spool/redirect-only', prompt);
+  await command('wc -c /spool/redirect-only', '\r\n0 /spool/redirect-only\r\n');
+  await command('rm /spool/redirect-only', prompt);
   await command('echo "one ; two && three || four" ;', '\r\none ; two && three || four\r\n');
   await command('touch /spool/list-bad && ; echo skipped', 'sh: missing command in a list');
   await command('echo $?', '\r\n2\r\n');

@@ -28,11 +28,20 @@ parse_operators:
     mov cl, 1
     jmp .scan
 .token:
-    test cl, cl
-    jz .ordinary
 %ifdef CF_COMMAND_OVERLAYS
     test bp, bp
     jnz .ordinary
+    cmp si, bx
+    jne .word_boundary
+    cmp al, '<'
+    je .operator
+    cmp al, '>'
+    je .operator
+.word_boundary:
+%endif
+    test cl, cl
+    jz .ordinary
+%ifdef CF_COMMAND_OVERLAYS
     cmp word [si], '2>'
     je .stderr_operator
 %endif
@@ -47,6 +56,15 @@ parse_operators:
     jc .error
     test dx, dx
     jz .ordinary
+%ifdef CF_COMMAND_OVERLAYS
+    cmp si, bx
+    jne .trim_word
+    cmp al, '|'
+    je .error
+    mov byte [si], 0            ; Leave an empty command for a bare redirect.
+    jmp .dispatch
+.trim_word:
+%endif
     mov di, si
 .trim:
     dec di
@@ -256,11 +274,18 @@ parse_operand:
     jnz .operand
     jmp .word
 .redirect_operand:
+    test ch, ch
+    jnz .file_operand
     cmp word [U(script_here_length)], 0
+    je .word
+.file_operand:
+    cmp byte [di], '&'
     je .word
     cmp byte [di], '<'
     je .word
     cmp byte [di], '>'
+    je .word
+    cmp byte [di], '|'
     je .word
 .operand:
 %else
