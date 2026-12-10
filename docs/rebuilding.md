@@ -228,11 +228,12 @@ For a workstation build, use the workstation image as the first input.
 SPOOLGET /N C:\286BSD.IMG C:\286NET.IMG C:\NEWNET.IMG C:\NEWNET.COM
 ```
 
-Save the original `286NET.IMG` under an unused backup name, rename
-`NEWNET.IMG` to `286NET.IMG`, and run `C:\NEWNET.COM /B:9600`. Both the
-release and rebuilt server loaders read the root catalog, worker runtime
-and libc from the CF image and check their checksums before starting the
-shell. Keep the loader and CF image from the same build together.
+Test the rebuilt server with `C:\NEWNET.COM /B:9600 /I:NEWNET.IMG`.
+When you are ready to install it as the default, save the previous
+`286NET.COM` and `286NET.IMG` under unused backup names and rename the new
+pair to `286NET.COM` and `286NET.IMG`. The server loader checks the root
+catalog, worker runtime, and libc before starting the shell. Keep the
+loader and image from the same build together.
 
 The host packer can produce the same image for comparison or testing.
 
