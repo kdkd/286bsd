@@ -906,6 +906,8 @@ command’s buffered output through `|`.
 On disk-loaded shells, `strings -fo -n 6 /dos/PROGRAM.EXE` extracts
 printable runs with filenames and decimal byte offsets.
 `objdump -d` disassembles common instructions emitted by the C compiler.
+On the split CF shell, `size`, `nm`, and `objdump -d` also read extended
+executables from `/spool` and `/dos`.
 The symbols and executable format are specific to this toolchain.
 
 ```text

@@ -3059,6 +3059,43 @@ async function checkExtendedNativeText(serial) {
   console.log(`Passed: ${size / 1024} KiB executables launch by pathname and execv, protect their text from sbrk, and require extended RAM.`);
 }
 
+async function checkExtendedBinaryTools(serial) {
+  const clean = readFileSync(disk);
+  const { values } = shellBinary(readFileSync(shell));
+  const source = join(scratch, 'disassemble.s');
+  const program = join(scratch, 'disassemble');
+  const origin = values.get('native_exec_heap_origin');
+  writeFileSync(source, [
+    'bits 16', 'cpu 286', `org ${origin} - 8`,
+    `dw 0x286c, data - entry, 2, ${values.get('native_exec_heap_tag')}`,
+    'entry:', 'times 503 db 0x90', 'mov ax, 42', 'ret',
+    'times 1024 db 0xc8, 0, 0, 0', 'data:', 'dw 1234', '',
+  ].join('\n'));
+  execFileSync('nasm', ['-f', 'bin', '-o', program, source]);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'disasm', program]);
+  const shortHeader = readFileSync(program);
+  shortHeader.writeUInt16LE(504, 2);
+  shortHeader.writeUInt16LE(0, 4);
+  writeFileSync(program, shortHeader);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'short-header', program]);
+  try {
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('size /spool/disasm', '\r\n4603 2 0  /spool/disasm\r\n');
+      await command('nm /spool/disasm', '\r\n' + origin.toString(16) + ' T _start\r\n');
+      const address = (origin + 503).toString(16);
+      await command('objdump -d /spool/disasm | grep -F ' + address,
+        '\r\n' + address + ' mov ax, 0x002a\r\n');
+      await command('echo $?', '\r\n0\r\n');
+      await command('size /spool/short-header', prompt);
+      await command('echo $?', '\r\n1\r\n');
+    }, 30000);
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: size and nm report extended native headers, and objdump decodes an instruction across a sector boundary.');
+}
+
 async function checkLargerNativeCode(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'larger.c');
@@ -8395,6 +8432,7 @@ try {
     await checkLegacyExecutables(serial);
     await checkLargerNativeCode(serial);
     await checkExtendedNativeText(serial);
+    await checkExtendedBinaryTools(serial);
     await checkAssemblerSourceIncludes(serial);
     await checkAssemblerConditionals(serial);
     await checkAssemblerDefinitions(serial);

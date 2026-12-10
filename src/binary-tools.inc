@@ -60,7 +60,15 @@ cmd_nm:
     jc file_error
     mov ax, [U(binary_entry)]
     call print_hex_word
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(binary_entry)], EXEC_HEAP_ORIGIN
+    jne .main
+    say nm_start
+    jmp .library
+.main:
+%endif
     say nm_main
+.library:
     mov ax, W(lib_puts)
     call print_hex_word
     say nm_puts
@@ -93,6 +101,9 @@ print_hex_word:
 %include "objdump.inc"
 
 select_binary:
+%ifdef CF_COMMAND_OVERLAYS
+    mov word [U(binary_buffer_end)], 0
+%endif
     cmp byte [si], 0
     jne .named
     mov si, U(binary_name)
@@ -119,6 +130,10 @@ select_binary:
     jc .error
     add bx, EXEC_HEADER
     jc .error
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [si+6], EXEC_HEAP_TAG
+    je .extended_candidate
+%endif
     cmp bx, cx
     jne .error
     add si, EXEC_HEADER
@@ -141,6 +156,65 @@ select_binary:
     mov [U(binary_entry)], bx
     clc
     ret
+%ifdef CF_COMMAND_OVERLAYS
+.extended_candidate:
+    ; Only compare the header with a buffer that holds the complete file.
+    cmp si, U(cc_source)
+    je .buffered_extended
+    cmp si, U(files)
+    jb .extended
+    cmp si, U(files_end)
+    jae .extended
+.buffered_extended:
+    cmp bx, cx
+    jne .error
+    test ax, ax
+    jz .error
+    cmp dx, FILE_CAPACITY+1
+    ja .error
+    jmp .extended_ready
+.extended:
+    ; Open the stream at the beginning and validate its complete length.
+    mov si, [U(binary_path)]
+    call resolve_path
+    jc .error
+    call stream_open
+    jc .error
+    test dx, dx
+    jnz .error
+    cmp cx, EXEC_HEAP_IMAGE_MAX
+    ja .error
+    push cx
+    call [U(stream_read)]
+    pop bp
+    jc .error
+    cmp cx, EXEC_HEADER
+    jb .error
+    cmp word [si], EXEC_MAGIC
+    jne .error
+    cmp word [si+6], EXEC_HEAP_TAG
+    jne .error
+    mov ax, [si+2]
+    test ax, ax
+    jz .error
+    mov dx, bp
+    sub dx, EXEC_HEADER
+    jb .error
+    sub dx, ax
+    jb .error
+    cmp dx, FILE_CAPACITY+1
+    ja .error
+    cmp dx, [si+4]
+    jne .error
+    add cx, si
+    mov [U(binary_buffer_end)], cx
+.extended_ready:
+    add si, EXEC_HEADER
+    mov [U(binary_text)], ax
+    mov [U(binary_data)], dx
+    mov bx, EXEC_HEAP_ORIGIN
+    jmp .entry
+%endif
 .error:
     stc
     ret
@@ -233,6 +307,10 @@ binary_data dw 0
 binary_path dw 0
 binary_entry dw 0
 nm_main db " T main",13,10,0
+%ifdef CF_COMMAND_OVERLAYS
+binary_buffer_end dw 0
+nm_start db " T _start",13,10,0
+%endif
 nm_puts db " T puts",13,10,0
 nm_putchar db " T putchar",13,10,0
 nm_strlen db " T strlen",13,10,0

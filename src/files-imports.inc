@@ -36,6 +36,8 @@ shell_import "files_file_mtime", file_mtime
 shell_import "files_file_original", file_original
 shell_import "files_file_source", file_source
 shell_import "files_file_target_path", file_target_path
+shell_import "files_files", files
+shell_import "files_files_end", files_end
 shell_import "files_input_disk_path", input_disk_path
 shell_import "files_input_redirect_path", input_redirect_path
 shell_import "files_lib_atoi", lib_atoi
@@ -128,6 +130,7 @@ shell_import "files_unknown_msg", unknown_msg
 shell_import "files_update_file", update_file
 shell_import "files_worker_image", worker_image
 shell_import "files_worker_text", worker_text
+shell_import "files_EXEC_TAG", EXEC_TAG
 shell_import "files_write_error", write_error
 shell_import "files_write_span", write_span
 shell_import "files_write_stderr_span", write_stderr_span

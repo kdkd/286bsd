@@ -70,7 +70,7 @@ const oldShellAtExtraLba = 625;
 const legacyAtAssemblerLba = 883;
 const libraryLba = define('CF_SHELL_CC_LIBRARY_LBA');
 const shellBuildLba = define('CF_SHELL_BUILD_LBA');
-const buildLimits = new Map([[632, libraryLba], [shellBuildLba, languageLba]]);
+const buildLimits = new Map([[632, libraryLba], [1472, 1484], [shellBuildLba, languageLba]]);
 const netEditorLba = define('CF_SHELL_NET_EDIT_LBA');
 const legacyNetAssemblerLba = 592;
 const assemblerLimit = define('CF_SHELL_AS_END');
@@ -313,7 +313,8 @@ export function shellBinary(image) {
         }
       } else if (label === 'shell_build_overlay') {
         lba = build;
-        if ((!separateAssembler && extraEnd > lba) || lba + count > buildLimits.get(lba)) {
+        const limit = separateAssembler ? extra : buildLimits.get(lba);
+        if ((!separateAssembler && extraEnd > lba) || lba + count > limit) {
           throw new Error('Invalid make overlay extent');
         }
       } else if (label === 'shell_pager_overlay') {
@@ -321,7 +322,8 @@ export function shellBinary(image) {
         if (lba + count > pagerLimits.get(lba)) throw new Error('Invalid pager overlay extent');
       } else if (label === 'shell_files_overlay') {
         lba = files;
-        if (lba + count > filesLimits.get(lba)) throw new Error('Invalid file command overlay extent');
+        const limit = lba === filesOverlayLba ? build : filesLimits.get(lba);
+        if (lba + count > limit) throw new Error('Invalid file command overlay extent');
       } else if (label === 'shell_as_storage_overlay') {
         if (count > storageOverlaySectors) throw new Error('Invalid assembler storage overlay extent');
         diskEnd += count;

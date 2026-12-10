@@ -18,9 +18,25 @@ cmd_objdump:
     jc file_error
     mov [U(dis_bytes)], si
     mov word [U(dis_pc)], W(worker_text)
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(binary_entry)], EXEC_HEAP_ORIGIN
+    jne .next
+    mov word [U(dis_pc)], EXEC_HEAP_ORIGIN
+    cmp word [U(binary_buffer_end)], 0
+    je .next
+    mov [U(dis_stream_next)], si
+    mov word [U(dis_window_end)], U(dis_window)
+%endif
 .next:
     cmp word [U(binary_text)], 0
     je ok
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(binary_buffer_end)], 0
+    je .decode
+    call dis_stream_fill
+    jc file_error
+.decode:
+%endif
     mov si, [U(dis_bytes)]
     mov al, [si]
     mov di, U(dis_opcodes)
@@ -106,11 +122,65 @@ cmd_objdump:
     call print_hex_word
 .end_line:
     say newline
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(binary_buffer_end)], 0
+    je .next
+    mov si, [U(dis_bytes)]
+    mov cx, [U(dis_window_end)]
+    sub cx, si
+    mov di, U(dis_window)
+    rep movsb
+    mov [U(dis_window_end)], di
+%endif
     jmp .next
 .usage:
     say dis_usage
     mov ax, 1
     ret
+
+%ifdef CF_COMMAND_OVERLAYS
+; Keep up to one decoder window across sector boundaries. The text limit
+; excludes the static data bytes even when both share the final sector.
+dis_stream_fill:
+    mov dx, [U(binary_text)]
+    cmp dx, 4
+    jbe .length
+    mov dx, 4
+.length:
+    add dx, U(dis_window)
+    mov di, [U(dis_window_end)]
+    mov si, [U(dis_stream_next)]
+.byte:
+    cmp di, dx
+    jae .ready
+    cmp si, [U(binary_buffer_end)]
+    jb .copy
+    push dx
+    push di
+    call [U(stream_read)]
+    pop di
+    pop dx
+    jc .done
+    jcxz .short
+    add cx, si
+    mov [U(binary_buffer_end)], cx
+.copy:
+    movsb
+    jmp .byte
+.ready:
+    mov [U(dis_stream_next)], si
+    mov [U(dis_window_end)], di
+    mov word [U(dis_bytes)], U(dis_window)
+.done:
+    ret
+.short:
+    stc
+    ret
+
+dis_stream_next dw 0
+dis_window_end dw 0
+dis_window times 4 db 0
+%endif
 
 %macro DIS_OP 5
     db %1,%2,%3,%4
