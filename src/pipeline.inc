@@ -675,11 +675,43 @@ pipe_line_limit:
 %endif
     cmp byte [si], 0
     je .done
+%ifdef CF_COMMAND_OVERLAYS
+    ; A filename list can include standard input at any position.
+    push ax
+    push dx
+.operand:
+    xor dx, dx
+    call shell_arg_byte
+    jc .no_stdin
+    cmp al, '-'
+    jne .remainder
+    call shell_arg_byte
+    jc .no_stdin
+    jz .stdin
+.remainder:
+    test al, al
+    jz .next_operand
+    call shell_arg_byte
+    jnc .remainder
+    jmp .no_stdin
+.next_operand:
+    call skip_spaces
+    jne .operand
+.no_stdin:
+    pop dx
+    pop ax
+    jmp .unlimited
+.stdin:
+    pop dx
+    pop ax
+    ret
+%else
     mov di, U(pipe_name)
     push ax
     call same
     pop ax
     je .done
+%endif
 .unlimited:
     mov ax, -1
 %ifdef CF_COMMAND_OVERLAYS

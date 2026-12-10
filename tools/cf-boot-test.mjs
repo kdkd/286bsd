@@ -3656,8 +3656,12 @@ async function checkHeadTailFiles(serial) {
     await command('head -n 1 /spool/absent /spool/line-one', 'No such file' + first + 'first\r\n');
     await command('echo $?', '\r\n1\r\n');
     await command('echo stdin | head -n 1 - /spool/line-one', '==> - <==\r\nstdin\r\n' + first + 'first\r\n');
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    await command('cc -o /spool/line-yes /usr/src/freebsd-2.2.8/usr.bin/yes/yes.c', 'cc: wrote /spool/line-yes');
+    await command('/spool/line-yes repeat | head -n 2 /spool/line-one "-"',
+      first + 'first\r\nlast\r\n\r\n==> - <==\r\nrepeat\r\nrepeat\r\n' + prompt);
     await command('head -n 1 /tmp/line two', '\r\nsecond\r\n');
-    await command('rm /spool/line-one "/tmp/line two"', prompt);
+    await command('rm /spool/line-one /spool/line-yes "/tmp/line two"', prompt);
   });
   console.log('Passed: head and tail apply counts separately to files, preserve spaces, and continue after errors.');
 }
