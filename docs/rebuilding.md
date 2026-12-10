@@ -741,8 +741,8 @@ the shell `host` command's 64-byte wire-name limit.
 Use `socket(AF_INET, SOCK_STREAM, IPPROTO_TCP)` and `connect(fd, addr, 16)`
 to open a TCP connection to an IPv4 address. Connections to `127.0.0.1`
 or the machine's own interface address stay inside the kernel. Loopback
-also works without an NE2000. For example, `fetch http://127.0.0.1/`
-contacts the built-in HTTP service from the guest shell. The server
+also works without an NE2000. Put `index.html` in `/spool/www`, then run
+`fetch http://127.0.0.1/` to read it from the guest shell. The server
 reserves two slots for native TCP alongside its Telnet, FTP, and HTTP
 services. Use `read`, `write`, and `close` on the descriptor. Reads can
 return short counts and return zero after the peer closes its sending side

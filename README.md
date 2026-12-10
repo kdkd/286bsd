@@ -906,12 +906,13 @@ reports totals for each directory in 512-byte units. Use `-a` to include
 individual files and `-s` for a total per operand. It sums file lengths
 rounded up to 512 bytes. `df` reports the spool's free allocation slots.
 
-`diff OLD NEW` compares two regular files up to 32,767 bytes each. It
-skips common lines at both ends and writes a normal-format patch for the
-changed lines. Its status is zero for identical files, one for differences,
-and two on error.
-`patch OLD DELTA > NEW` applies a normal-format patch and verifies the
-removed text against the original. It writes the result to standard output.
+`diff [-u] OLD NEW` compares two regular files up to 32,767 bytes each.
+It skips common lines at both ends and writes one change hunk. The
+default is normal format, and `-u` writes unified format with up to
+three lines of surrounding context. Its status is zero for identical
+files, one for differences, and two on error.
+`patch OLD DELTA > NEW` applies normal or unified hunks for one file and
+checks the removed text and any context against the original.
 
 The disk-loaded compiler accepts up to five arguments per C helper.
 Each argument can be an integer or a near character pointer.

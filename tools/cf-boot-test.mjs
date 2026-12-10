@@ -8782,6 +8782,24 @@ try {
       await command('echo $?', '\r\n1\r\n');
       await command('/spool/diff /spool/diff-new /spool/diff-new', prompt);
       await command('echo $?', '\r\n0\r\n');
+      await command('/spool/diff -u /spool/diff-old /spool/diff-new > /spool/delta', prompt);
+      await command('echo $?', '\r\n1\r\n');
+      const unified = await command('uuencode /spool/delta DELTA', '\r\nend\r\n');
+      const context = Array.from({ length: 3 }, (_, i) => ' common suffix ' + i + ' ' +
+        'value '.repeat(10) + '\r\n').join('');
+      assert.equal(decodeUu(unified, 'DELTA').toString(),
+        '--- /spool/diff-old\n+++ /spool/diff-new\n@@ -1,5 +1,5 @@\n' +
+        ' common first\r\n-earlier value\r\n+replacement value\r\n' + context);
+      writeFileSync(savedPatch, decodeUu(unified, 'DELTA'));
+      writeFileSync(replay, decodeUu(old, 'OLD'));
+      execFileSync('patch', ['-s', replay, savedPatch]);
+      assert.deepEqual(readFileSync(replay), decodeUu(updated, 'NEW'));
+      await command('/spool/patch /spool/diff-old /spool/delta > /spool/replayed', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command('cmp -s /spool/replayed /spool/diff-new', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command('/spool/patch /spool/diff-new /spool/delta > /dev/null', 'patch: invalid delta');
+      await command('echo $?', '\r\n1\r\n');
       await command('echo -n eof > /spool/diff-old', prompt);
       await command('write /spool/diff-new start', prompt);
       await command('echo -n eof >> /spool/diff-new', prompt);
@@ -8800,7 +8818,7 @@ try {
       for (const name of ['diff', 'patch', 'diff-old', 'diff-new', 'delta', 'replayed']) {
         await command('rm /spool/' + name, prompt);
       }
-      console.log('Passed: diff and patch exchange exact CF bytes with host patch and reject mismatched input.');
+      console.log('Passed: normal and unified diffs exchange exact CF bytes with host patch and reject mismatched input.');
       await command('man 1 nc', 'exchange bytes over TCP', false);
       await expect('--More--', false);
       guest.stdin.write('q');
