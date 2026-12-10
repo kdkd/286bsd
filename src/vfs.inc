@@ -826,8 +826,6 @@ vfs_seekable:
     je .bad
     cmp byte [ss:di], VFS_TTY
     je .bad
-    cmp byte [ss:di], VFS_DIRECTORY
-    je .bad
     test byte [ss:di+VFS_MODE], VFS_MODE_PIPE
     jnz .bad
 %endif
@@ -849,6 +847,11 @@ vfs_seek_base:
     je .current
     cmp ax, SEEK_END
     jne vfs_seekable.bad
+%ifdef CF_COMMAND_OVERLAYS
+    ; A directory position is an entry cookie with no end-relative base.
+    cmp byte [ss:di], VFS_DIRECTORY
+    je vfs_seekable.bad
+%endif
 %ifdef CF_ROOT
     cmp byte [ss:di], VFS_SPOOL
     jne .ram

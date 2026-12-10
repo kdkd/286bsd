@@ -314,21 +314,14 @@ cc_sbrk_code:
     sys SYS_SBRK
 .end:
 
+%include "worker-memory.inc"
+
 cc_strchr_code:
     db .end-.first
 .first:
     pop dx
     pop si
-.next:
-    lodsb
-    cmp al, dl
-    je .found
-    test al, al
-    jnz .next
-    xor ax, ax
-    jmp .end
-.found:
-    lea ax, [si-1]
+    worker_strchr
 .end:
 
 cc_strrchr_code:
@@ -336,45 +329,15 @@ cc_strrchr_code:
 .first:
     pop dx
     pop si
-    xor ax, ax
-.next:
-    mov bl, [si]
-    cmp bl, dl
-    jne .advance
-    mov ax, si
-.advance:
-    inc si
-    test bl, bl
-    jnz .next
+    worker_strrchr
 .end:
 
 cc_strstr_code:
     db .end-.first
 .first:
-    pop dx                     ; Needle.
-    pop bx                     ; Candidate within the haystack.
-.candidate:
-    mov di, dx
-    mov si, bx
-.scan:
-    mov al, [di]
-    test al, al
-    jz .found
-    cmp al, [si]
-    jne .advance
-    inc di
-    inc si
-    jmp .scan
-.advance:
-    cmp byte [si], 0
-    je .missing
-    inc bx
-    jmp .candidate
-.found:
-    mov ax, bx
-    jmp .end
-.missing:
-    xor ax, ax
+    pop dx
+    pop bx
+    worker_strstr
 .end:
 
 cc_logwrite_code:
@@ -470,8 +433,6 @@ cc_pipe_code:
     sys SYS_PIPE
 .end:
 
-%include "worker-memory.inc"
-
 cc_strcpy_code:
     db .end-.first
 .first:
@@ -485,18 +446,7 @@ cc_strcat_code:
 .first:
     pop si
     pop di
-    mov dx, di
-    cld
-    xor al, al
-    mov cx, -1
-    repne scasb
-    dec di
-.copy:
-    lodsb
-    stosb
-    test al, al
-    jnz .copy
-    mov ax, dx
+    worker_strcat
 .end:
 
 cc_strncpy_code:
@@ -505,21 +455,7 @@ cc_strncpy_code:
     pop cx
     pop si
     pop di
-    mov dx, di
-    cld
-    jcxz .done
-.copy:
-    lodsb
-    stosb
-    test al, al
-    jz .pad
-    loop .copy
-    jmp .done
-.pad:
-    dec cx
-    rep stosb
-.done:
-    mov ax, dx
+    worker_strncpy
 .end:
 
 cc_strncat_code:
@@ -528,24 +464,7 @@ cc_strncat_code:
     pop bx
     pop si
     pop di
-    mov dx, di
-    cld
-    xor al, al
-    mov cx, -1
-    repne scasb
-    dec di
-    mov cx, bx
-    jcxz .terminate
-.copy:
-    lodsb
-    test al, al
-    jz .terminate
-    stosb
-    loop .copy
-.terminate:
-    xor al, al
-    stosb
-    mov ax, dx
+    worker_strncat
 .end:
 
 cc_memcpy_code:
@@ -581,14 +500,7 @@ cc_memchr_code:
     pop cx
     pop ax
     pop di
-    jcxz .missing
-    cld
-    repne scasb
-    jne .missing
-    lea ax, [di-1]
-    jmp .end
-.missing:
-    xor ax, ax
+    worker_memchr
 .end:
 
 cc_memcmp_code:
@@ -597,13 +509,7 @@ cc_memcmp_code:
     pop cx
     pop di
     pop si
-    xor ax, ax
-    jcxz .end
-    cld
-    repe cmpsb
-    je .end
-    sbb ax, ax
-    or ax, 1
+    worker_memcmp
 .end:
 %endif
 

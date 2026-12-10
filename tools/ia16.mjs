@@ -201,7 +201,7 @@ fd_io:
     pop bp
     ret
 
-%macro trap 2-5
+%macro trap 2-6
 section .text.%1 progbits alloc exec nowrite align=1
 global %1
 %1:
@@ -216,9 +216,16 @@ global %1
 %if %0 >= 5
     mov %5, [bp+8]
 %endif
+%if %0 = 6
+    push si
+    mov %6, [bp+10]
+%endif
 %endif
     mov ax, %2
     int ${constant('SYSCALL')}
+%if %0 = 6
+    pop si
+%endif
 %if %0 >= 3
     pop bx
     pop bp
@@ -229,6 +236,7 @@ global %1
 trap lseek32, ${constant('SYS_LSEEK32')}, bx, dx, cx
 trap dup, ${constant('SYS_DUP')}, bx
 trap dup2, ${constant('SYS_DUP2')}, bx, dx
+trap getdirentries, ${constant('SYS_GETDIRENTRIES')}, bx, dx, cx, si
 trap getenv, ${constant('SYS_GETENV')}, dx
 trap listen, ${constant('SYS_LISTEN')}, bx, dx
 trap shutdown, ${constant('SYS_SHUTDOWN')}, bx, dx
@@ -593,53 +601,44 @@ ${optionLayout}
 %unmacro sys 1
 
 %include "worker-memory.inc"
-%macro copy_function 2-3
+%macro memory_function 4-5
 section .text.%1 progbits alloc exec nowrite align=1
 global %1
 %1:
     push bp
     mov bp, sp
+    push bx
     push si
     push di
     push es
     push ds
     pop es
-    mov di, [bp+4]
-    mov si, [bp+6]
-%if %0 = 3
-    mov cx, [bp+8]
+    mov %3, [bp+4]
+    mov %4, [bp+6]
+%if %0 = 5
+    mov %5, [bp+8]
 %endif
     %2
     pop es
     pop di
     pop si
+    pop bx
     pop bp
     ret
 %endmacro
 
-copy_function memcpy, worker_memcpy, counted
-copy_function memmove, worker_memmove, counted
-copy_function strcpy, worker_strcpy
-
-section .text.memset progbits alloc exec nowrite align=1
-global memset
-memset:
-    push bp
-    mov bp, sp
-    push bx
-    push di
-    push es
-    push ds
-    pop es
-    mov di, [bp+4]
-    mov ax, [bp+6]
-    mov cx, [bp+8]
-    worker_memset
-    pop es
-    pop di
-    pop bx
-    pop bp
-    ret
+memory_function strchr, worker_strchr, si, dx
+memory_function strrchr, worker_strrchr, si, dx
+memory_function strstr, worker_strstr, bx, dx
+memory_function strcpy, worker_strcpy, di, si
+memory_function strcat, worker_strcat, di, si
+memory_function strncpy, worker_strncpy, di, si, cx
+memory_function strncat, worker_strncat, di, si, bx
+memory_function memcpy, worker_memcpy, di, si, cx
+memory_function memmove, worker_memmove, di, si, cx
+memory_function memset, worker_memset, di, ax, cx
+memory_function memchr, worker_memchr, di, ax, cx
+memory_function memcmp, worker_memcmp, si, di, cx
 
 section .data.getopt progbits alloc noexec write align=1
 global optind, opterr, optopt, optarg, optreset

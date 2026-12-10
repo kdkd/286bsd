@@ -53,10 +53,13 @@ async function checkDirectoryEntries(command) {
   const source = '/spool/dir-test.c';
   const lines = [
     '#include <sys/dirent.h>',
-    'int main(int argc,char **argv){int b[36]; int p[2]; int d,n,k,i;',
+    'int main(int argc,char **argv){int b[36]; int p[2]; int s[2]; int d,n,k,i;',
     'd=open(argv[1],0); if(d<0 || fstat(d,b) || b[0]!=S_IFDIR) return 31;',
     'if(read(d,b,1)!=-1 || getdirentries(d,b,11,p)!=-1) return 32;',
     'if(getdirentries(d,b,12,p)!=12 || p[0]!=0 || b[3]!=256+DT_DIR) return 33;',
+    's[0]=0; s[1]=0; if(lseek32(d,s,SEEK_CUR) || s[0]!=1 || s[1]) return 37;',
+    'if(lseek32(d,s,SEEK_END)!=-1) return 38;',
+    's[0]=0; if(lseek32(d,s,SEEK_SET) || s[0] || s[1]) return 39;',
     'if(lseek(d,0,SEEK_SET)!=0) return 34;',
     'n=getdirentries(d,b,72,p); while(n>0){ k=0; while(k<n){ i=k/2;',
     'if(b[i+2]<12 || b[i+2]%4) return 35;',

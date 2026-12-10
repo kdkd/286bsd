@@ -38,7 +38,7 @@ int main(int argc, char **argv)
 {
     char path[PATHLEN];
     char entry[ENTMAX];
-    char st[6];
+    unsigned char st[6];
     /* Save each parent directory's cursor, path length, and running total. */
     int walk[59];
     int arg, fd, n, i, at, depth, mode=0, total;
