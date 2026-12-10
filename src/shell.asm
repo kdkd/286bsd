@@ -207,6 +207,9 @@ shell_workspace
     %if U(uniq_previous)+UNIQ_LINE_MAX > U(root_buffer_a)+root_buffer_bytes
         %error uniq line buffer exceeds its workspace
     %endif
+    %if KERNEL_COPY_LIMIT > 512 || U(rx_workspace_end) > U(root_buffer_a)+root_buffer_bytes
+        %error Regular expression tables exceed the filter read buffer
+    %endif
     %if SHELL_OPERAND_LEVELS*SHELL_OPERAND_BYTES+LINE_MAX+1 > root_buffer_bytes
         %error Shell pattern scratch exceeds the root read buffer
     %endif

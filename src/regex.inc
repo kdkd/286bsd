@@ -549,9 +549,13 @@ rx_inverse db 0
 rx_input db 0
 rx_folded db 0
 rx_pattern times LINE_MAX+1 db 0
-rx_nodes times RX_MAX*RX_BYTES db 0
-rx_list_a times 2*RX_MAX dw 0
-rx_list_b times 2*RX_MAX dw 0
-rx_classes times RX_CLASS_MAX*32 db 0
+
+; The filter readers stream one sector at a time through root_buffer_a.
+; Their regex tables use the rest of that scratch buffer.
+rx_nodes equ root_buffer_a+512
+rx_list_a equ rx_nodes+RX_MAX*RX_BYTES
+rx_list_b equ rx_list_a+4*RX_MAX
+rx_classes equ rx_list_b+4*RX_MAX
+rx_workspace_end equ rx_classes+RX_CLASS_MAX*32
 
 %include "regexp-span.inc"
