@@ -296,7 +296,12 @@ export function shellBinary(image) {
       if (offset !== (end & 0xffff) || !size || size > window || end + size > exportsStart) {
         throw new Error('Invalid overlay data range: ' + label);
       }
-      const count = Math.ceil(size / sectorBytes);
+      const imageSectors = Math.ceil(size / sectorBytes);
+      let count = imageSectors;
+      // Keep one sector for native edits in the fixed language extent.
+      // The packers use the recorded count to validate and checksum it.
+      if (label === 'shell_language_overlay' && extra === languageLba &&
+          count < languageLimit - extra) count++;
       const padded = Buffer.alloc(count * sectorBytes);
       image.copy(padded, 0, end, end + size);
       const relocated = extraEnd !== undefined &&
@@ -343,7 +348,7 @@ export function shellBinary(image) {
         diskEnd += count;
       }
       overlays.push({ label, lba, count, padded });
-      end += padded.length;
+      end += imageSectors * sectorBytes;
     }
   }
   if (diskEnd > shellEnd) throw new Error('Invalid CF shell template extent');
