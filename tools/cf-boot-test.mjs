@@ -1999,14 +1999,17 @@ async function checkCfCache(command) {
   await command('./a.out', prompt);
   await command('echo $?', '\r\n0\r\n');
   const after = await statistics();
-  assert.deepEqual(after.map((count, index) => count - before[index]), [1783, 7]);
+  const [hits, misses] = after.map((count, index) => count - before[index]);
+  assert.equal(hits + misses, 1790);
+  // Packing can place the first 635 bytes of /etc/services in two or three sectors.
+  assert.ok(misses === 7 || misses === 8, 'Cache misses for ' + (hits + misses) + ' data reads: ' + misses);
   const [readsAfter, writesAfter, errorsAfter] = await ataStatistics();
-  assert.ok(readsAfter >= readsBefore + 7, 'ATA read counter includes the cache misses');
+  assert.ok(readsAfter >= readsBefore + misses, 'ATA read counter includes the cache misses');
   assert.ok(writesAfter >= writesBefore + 2, 'ATA write counter includes both data writes');
   assert.equal(errorsAfter, errorsBefore);
   await command('rm /spool/cache.c', prompt);
   await command('rm /spool/cache-test', prompt);
-  console.log('Passed: 1,788 one-byte spool and root reads used five ATA reads, including alternating reads from both files.');
+  console.log('Passed: 1,790 one-byte CF reads used ' + misses + ' cache fills, including alternating spool and root reads.');
 }
 
 async function checkComm(command) {
