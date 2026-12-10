@@ -804,7 +804,6 @@ shell_path_operand:
     call shell_path_quoted
     jnc shell_single_path.done
 
-; Decode exactly one path and ignore shell delimiters after it.
 shell_single_path:
     call shell_path_word
     jc .done
@@ -812,6 +811,25 @@ shell_single_path:
     je .done
     stc
 .done:
+    ret
+
+; Keep spaces inside a bare compiler source path. Ignore trailing
+; delimiters from empty shell expansions. Explicit quoting is exact.
+shell_source_path:
+    push si
+    call shell_path_scan
+    mov di, si
+    pop si
+    jc shell_single_path
+.trim:
+    dec di
+    cmp di, si
+    jbe .end
+    cmp byte [di-1], ' '
+    jbe .trim
+.end:
+    mov byte [di], 0
+    clc
     ret
 
 ; Consume just the delimiter after the path, preserving any further whitespace.
@@ -858,6 +876,11 @@ shell_decode_word:
 ; Set carry when an explicit quote or escape needs the word decoder.
 shell_path_quoted:
     push si
+    call shell_path_scan
+    pop si
+    ret
+
+shell_path_scan:
 .scan:
     lodsb
     test al, al
@@ -871,7 +894,6 @@ shell_path_quoted:
 .quoted:
     stc
 .done:
-    pop si
     ret
 %endif
 

@@ -83,12 +83,6 @@ script_command:
     or byte [U(script_arms)+bx-2], IF_CASE_PATTERN | IF_SKIP
     ret
 
-script_conditional_error:
-    mov byte [U(script_stop)], 1
-    say script_conditional_msg
-    mov ax, 2
-    ret
-
 script_control_prefixes dw 'if','el','th','fi','ca','es',';;','fo','do','br','co','wh','un'
 script_control_prefixes_end:
 script_depth dw 0

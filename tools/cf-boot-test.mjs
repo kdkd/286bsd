@@ -1193,7 +1193,10 @@ async function checkBuildPaths(command) {
   await command('cc -o "/spool/build work/c output" "/spool/build work/c source.c" extra', 'usage: cc');
   await command('"/spool/build work/c output"', prompt);
   await command('echo $?', '\r\n61\r\n');
-  await command('cc -o /spool/build\\ work/other /spool/build work/c source.c', 'cc: wrote /spool/build work/other');
+  await command('CC_EMPTY=', prompt);
+  await command('cc -o /spool/build\\ work/other /spool/build work/c source.c $CC_EMPTY',
+    'cc: wrote /spool/build work/other');
+  await command('unset CC_EMPTY', prompt);
   await command('write "/spool/build work/asm source.s" mov ax, 62', prompt);
   await command('append "/spool/build work/asm source.s" ret', prompt);
   await command('as -o "/spool/build work/asm output" "/spool/build work/asm source.s"',
@@ -2130,10 +2133,15 @@ async function checkPreprocessorOutput(command) {
   const expanded = await command(`cat ${output}`, 'return x;}');
   assert.match(expanded, /\r\n#include <stdio\.h>\r?\ntypedef int item_t;\r\n/);
   assert.ok(expanded.includes('x=(40 + 2); puts("macro\\"line"); puts("WORD");'));
+  await command('command -v cpp', '\r\n/usr/bin/cpp\r\n');
+  await command(`cpp -DBASE=40 ${source} > /spool/from-cpp.c`, prompt);
+  await command(`cmp ${output} /spool/from-cpp.c`, prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command("echo 'VALUE' | cpp -DVALUE=37 -", '\r\n37');
   await command(`cc ${output}`, 'bytes of 80286 code');
   await command('./a.out', 'macro"line\r\nWORD');
   await command('echo $?', '\r\n42\r\n');
-  await command(`rm ${source} ${output} /spool/pre-expand.h`, prompt);
+  await command(`rm ${source} ${output} /spool/pre-expand.h /spool/from-cpp.c`, prompt);
   console.log('Passed: cc -E applies headers, conditionals, integer, string and expression macros, and emits compilable C.');
 }
 

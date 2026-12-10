@@ -789,10 +789,6 @@ script_parse db 0
 %ifdef SHELL_FULL
 %ifndef CF_COMMAND_OVERLAYS
 script_if dw 1
-%endif
-%ifdef CF_COMMAND_OVERLAYS
-script_conditional_msg db "sh: invalid or incomplete if block, case or for",13,10,0
-%else
 script_conditional_msg db "sh: invalid or incomplete if block",13,10,0
 %endif
 %endif

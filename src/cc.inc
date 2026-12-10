@@ -9,6 +9,12 @@
 
 cmd_cc:
 %ifdef CF_COMMAND_OVERLAYS
+    xor al, al
+    jmp short cc_options_entry
+overlay_cpp:
+    mov al, 1
+cc_options_entry:
+    mov [U(cc_preprocess_only)], al
     mov di, U(cc_version_option)
     call same
     je .version
@@ -26,7 +32,6 @@ cmd_cc:
     mov [U(literal_used)], ax
     mov [U(cc_global_count)], al
     mov [U(cc_function_count)], al
-    mov [U(cc_preprocess_only)], al
     mov [U(cc_enum_end)], ax
     mov word [U(cc_diagnostic)], U(syntax_msg)
     mov word [U(cc_alias_end)], U(cc_aliases)
@@ -89,7 +94,7 @@ cmd_cc:
 %endif
 .source:
 %ifdef CF_COMMAND_OVERLAYS
-    call shell_single_path
+    call shell_source_path
     jc .usage
 %endif
     cmp byte [si], 0

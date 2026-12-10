@@ -41,7 +41,7 @@ compiler_import "root_buffer_a", root_buffer_a
 compiler_import "same", same
 compiler_import "save_native_program", save_native_program
 compiler_import "shell_overlay_base", shell_overlay_base
-compiler_import "shell_single_path", shell_single_path
+compiler_import "shell_source_path", shell_source_path
 compiler_import "shell_path_word", shell_path_word
 compiler_import "skip_spaces", skip_spaces
 compiler_import "stderr_to_null", stderr_to_null

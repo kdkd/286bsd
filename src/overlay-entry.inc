@@ -9,6 +9,7 @@
 %endmacro
 
 overlay_command cmd_cc, 0, overlay_cc
+overlay_command cmd_cpp, 0, overlay_cpp
 overlay_command cpp_emit, 3, overlay_cpp_emit
 overlay_command cpp_usage, 3, overlay_cpp_usage
 overlay_command cmd_as, 4, overlay_as
@@ -179,6 +180,7 @@ overlay_command subshell_save, 3, overlay_subshell_save
 overlay_command subshell_restore, 3, overlay_subshell_restore
 overlay_command script_commit_condition, 5, overlay_script_result
 overlay_command script_commit_case, 5, overlay_case_commit
+overlay_command script_conditional_error, 3, overlay_script_conditional_error
 overlay_command script_parse_here, 5, overlay_script_here
 overlay_command parse_overlay_operators, 2, overlay_parse_operators
 overlay_command pipeline_syntax_message, 2, overlay_pipeline_syntax_message

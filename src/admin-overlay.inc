@@ -27,6 +27,14 @@ overlay_substitute_report:
 
 substitution_error db "sh: invalid command substitution or long output",13,10,0
 
+overlay_script_conditional_error:
+    mov byte [U(script_stop)], 1
+    say script_conditional_msg
+    mov ax, 2
+    ret
+
+script_conditional_msg db "sh: invalid or incomplete if block, case or for",13,10,0
+
 %include "md5.inc"
 %include "uname.inc"
 %include "sysctl-user.inc"

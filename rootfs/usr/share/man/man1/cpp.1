@@ -1,0 +1,12 @@
+CPP(1)  286BSD General Commands
+
+cpp [-DNAME[=VALUE]] [-UNAME] [-I DIR] FILE
+
+Write preprocessed C source to standard output. Use - as the input
+name to read a pipe or redirected input. Use > FILE to save the output.
+
+Integer, string, and parenthesized expression macros expand in source
+tokens. Local quoted headers provide definitions and typedefs. System
+include directives remain available to the compiler.
+
+cpp uses the same preprocessor as cc -E. See cc(1).

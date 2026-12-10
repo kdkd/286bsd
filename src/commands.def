@@ -37,6 +37,7 @@
 /usr/bin append append
 /usr/bin basename basename
 /usr/bin cc cc
+/usr/bin cpp cpp CF_COMMAND_OVERLAYS
 /usr/bin dirname dirname
 /usr/bin env env
 /usr/bin grep grep
