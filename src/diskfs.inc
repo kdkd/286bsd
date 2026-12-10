@@ -729,7 +729,6 @@ save_sizes resw 2
 save_has_homes resw 2
 save_home_checksums resw 2
 %ifdef CF_ROOT
-disk_stage_ready resb 1
 disk_dirty resb 1
 disk_countdown resb 1
 disk_write_error resb 1

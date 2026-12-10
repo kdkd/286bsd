@@ -455,6 +455,7 @@ start:
     call cpu_clock_probe
 .cpu_ready:
     call probe_bios_rom
+    call probe_vbe
 %endif
     call dos_stage_source
 %ifdef CF_ROOT
@@ -971,6 +972,7 @@ patch_base:
 
 %ifdef CF_COMMAND_OVERLAYS
 %include "cpu-clock.inc"
+%include "boot-bios.inc"
 %endif
 dos_entry_end:
 
@@ -1802,7 +1804,12 @@ boot_bios_date db "??/??/??",13,10
          db "cpu0: 80286 instruction set, protected mode",13,10
 %endif
          db "kernel: 16-bit interrupt gates, PIT scheduler, ring-3 processes",13,10
-         db "vt0: VGA text console",13,10,0
+         db "vt0: VGA text console"
+boot_vga_suffix db 13,10,0
+%ifdef CF_COMMAND_OVERLAYS
+    ; Comma, space, seven decimal digits, and the VBE suffix.
+    times 9+vbe_memory_suffix_end-vbe_memory_suffix-3 db 0
+%endif
 serial_msg db "sio0: COM1 at 0x"
 serial_msg_port db "3f8"
                 db ", "
@@ -2091,6 +2098,9 @@ tftpc_bss
 dns_bss
 %endmacro
 
+; Disk transfers and NIC reception have exclusive use of the scratch packet.
+swap_sector equ rx_packet
+
 bss_start:
 IMAGE_BYTES equ bss_start-entry
 %ifdef CF_COMMAND_OVERLAYS
@@ -2133,9 +2143,13 @@ srcfs_bss
 logdisk_bss
 execl_bss
 vfs_directory_bss
+spool_bss
+vfs_bss
+fat_bss
+diskfs_bss
 net_boot_state_end:
 %if net_boot_state_end-rx_packet > dos_entry_end-start
-    %error Network state overlaps live kernel code
+    %error Reclaimed startup state overlaps live kernel code
 %endif
 %endif
 absolute bss_start
@@ -2274,13 +2288,17 @@ bootstrap_bss
 %ifndef CF_NATIVE_SOCKETS
 srcfs_bss
 %endif
+%ifndef CF_NATIVE_SOCKETS
 diskfs_bss
+%endif
 %ifdef CF_COMMAND_OVERLAYS
 %ifndef CF_NATIVE_SOCKETS
 logdisk_bss
 %endif
 %endif
+%ifndef CF_NATIVE_SOCKETS
 vfs_bss
+%endif
 %ifdef CF_COMMAND_OVERLAYS
 %ifndef CF_NATIVE_SOCKETS
 execl_bss
@@ -2288,6 +2306,7 @@ vfs_directory_bss
 %endif
 %endif
 %ifdef CF_ROOT
+disk_stage_ready resb 1
 cf_volume resd 1
 cf_limit resw 1
 cf_root_ready resb 1
@@ -2299,8 +2318,10 @@ ata_sectors_read resd 1
 ata_sectors_written resd 1
 ata_errors resd 1
 %endif
+%ifndef CF_NATIVE_SOCKETS
 fat_bss
 spool_bss
+%endif
 %ifdef REBUILT_NET_STORE
 net_store_ready resb 1
 %endif

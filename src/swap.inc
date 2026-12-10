@@ -898,7 +898,4 @@ swap_writes resw 1
 swap_reads resw 1
 swap_sectors_out resw 1
 swap_sectors_in resw 1
-; IDE scratch and NIC receive run with interrupts masked on the only CPU.
-; No sector operation is started from the NIC poller.
-swap_sector equ rx_packet
 %endmacro
