@@ -604,8 +604,8 @@ with their spaces and empty words intact.
 Set `PS1='at286# '` at a disk-loaded shell prompt or in your `.profile`
 to choose the literal prompt text for that session. Run `unset PS1` to
 restore the default prompt.
-Use `shift [COUNT]` to consume arguments and `set -- [ARG ...]` to replace
-them while keeping `$0`.
+Use `shift [COUNT]` to consume arguments. Use `set ARG ...` or
+`set -- [ARG ...]` to replace them while keeping `$0`.
 In a disk script, `for ARG; do` iterates over the positional arguments,
 including empty arguments.
 Use `while getopts ab: OPT; do` to parse short options from those arguments.

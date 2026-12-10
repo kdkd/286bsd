@@ -8393,6 +8393,7 @@ try {
       'set -- 1 2 3 4 5 6 7 8 9 10', 'echo "set error $?: [$1] count=$#"',
       'shift', 'echo "set shifted $?: [$1] [$2] count=$#"',
       'set --', 'echo "cleared $?: [$1] count=$# script=$0"', '',
+      'set dummy gcc "two words"', 'echo "plain set $?: [$2] [$3] count=$#"',
       'set -- "new words" "" \'x|y;z\\w"\'',
       '/spool/arg-probe "$@"', 'echo "forward $?: count=$#"',
       'shift 3', '/spool/arg-probe "$@"', 'echo "forward empty $?: count=$#"',
@@ -8574,7 +8575,8 @@ try {
         'invalid 2: [first value] count=4', 'one 0: [] [third] count=3', 'two 0: [fourth] count=1',
         'empty 0: [] count=0 script=/spool/shift script', 'set 0: [new words] [] [-dash] count=3',
         'set error 2: [new words] count=3', 'set shifted 0: [] [-dash] count=2',
-        'cleared 0: [] count=0 script=/spool/shift script', 'forward 72: count=3', 'forward empty 71: count=0']) {
+        'cleared 0: [] count=0 script=/spool/shift script', 'plain set 0: [gcc] [two words] count=3',
+        'forward 72: count=3', 'forward empty 71: count=0']) {
         assert.ok(shifted.includes('\r\n' + line + '\r\n'), shifted);
       }
       const refused = await command('/spool/wrong-script', 'No such file');

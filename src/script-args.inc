@@ -219,17 +219,26 @@ overlay_shift:
 
 overlay_set:
     cmp word [si], '--'
-    jne .options
-    cmp byte [U(script_active)], 0
-    je .usage
+    jne .operand
     cmp byte [si+2], ' '
     ja .usage
     add si, 2
+.arguments:
+    cmp byte [U(script_active)], 0
+    je .usage
     push si
     xor ax, ax
     call script_positional_value
     pop cx
     jmp overlay_script_args
+.operand:
+    mov al, [si]
+    test al, al
+    jz .usage
+    cmp al, '-'
+    je .options
+    cmp al, '+'
+    jne .arguments
 .options:
     call script_change_options
     test ax, ax
@@ -387,7 +396,7 @@ script_option_disable db "set +o ",0
 
 shift_usage db "usage: shift [COUNT]",13,10,0
 shift_range db "shift: too many arguments to remove",13,10,0
-set_usage db "usage: set -- [ARG ...] | set [-+]efux | set [-+]o [OPTION]",13,10,0
+set_usage db "usage: set ARG ... | set -- [ARG ...] | set [-+]efux | set [-+]o [OPTION]",13,10,0
 script_shell_name db "sh",0
 script_arg_error db "sh: invalid arguments or more than nine script arguments",13,10,0
 script_arg_space db "sh: script arguments exceed available variable space",13,10,0
