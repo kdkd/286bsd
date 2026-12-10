@@ -4881,6 +4881,11 @@ async function checkScriptComments(serial) {
     'if false; then echo skipped; elif true; then echo same-line-elif; fi',
     'if false; then echo skipped; else echo same-line-else; fi; echo after-fi',
     'if true; then if true; then echo nested-inline; fi; fi',
+    '{ BRACED=kept; echo "literal }; ${UNSET:-default; value}"; }',
+    'echo "braced=$BRACED"',
+    'if { echo checking; false; }; then echo skipped; else echo brace-if; fi',
+    '{ { echo inner; }; false; } || echo brace-alternative',
+    '{ echo in-pipe | grep in-pipe; true; } && echo brace-conjunction',
     'echo continued-\\', 'command', 'echo "quoted\\', 'value"',
     'echo "double', 'quoted" # trailing comment',
     "echo 'single", "# quoted'", 'VALUE="one', 'two"; echo "$VALUE"',
@@ -4902,12 +4907,19 @@ async function checkScriptComments(serial) {
       for (const line of ['exported=1', '# quoted a#b #', 'a # default', 'then-body',
         'else-case', 'continued-command', 'quotedvalue', 'keep', 'following',
         'same-line', 'second-command', 'same-line-elif', 'same-line-else', 'after-fi', 'nested-inline',
+        'literal }; default; value', 'braced=kept', 'checking', 'brace-if', 'inner',
+        'brace-alternative', 'in-pipe', 'brace-conjunction',
         'double\nquoted', 'single\n# quoted', 'one\ntwo', "value=before'after",
         'folded-case', '# literal document', 'before-write']) {
         assert.ok(output.includes('\r\n' + line + '\r\n'), output);
       }
       assert.doesNotMatch(output, /skipped|invalid|expected NAME/);
       await command('echo $?', '\r\n0\r\n');
+      for (const bad of ['{ echo missing;', '{ { true; } junk; }', '{ true && ; }', '}']) {
+        const result = await command('echo skipped; ' + bad, 'invalid brace group');
+        assert.doesNotMatch(result, /\r\nskipped\r\n/);
+        await command('echo $?', '\r\n2\r\n');
+      }
     });
   } finally {
     writeFileSync(disk, clean);

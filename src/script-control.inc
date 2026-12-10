@@ -141,6 +141,13 @@ control_split_tail:
     push bp
     mov bp, ax
     push si
+    call script_group_start
+    jnc .scan
+    push bx
+    call script_group_end
+    pop bx
+    jc .bad
+.scan:
     xor dx, dx
 .byte:
     lodsb

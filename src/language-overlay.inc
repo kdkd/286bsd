@@ -50,4 +50,4 @@ overlay_list_error:
     say list_error_text
     ret
 
-list_error_text db "sh: missing command in a list",13,10,0
+list_error_text db "sh: missing command in a list or invalid brace group",13,10,0

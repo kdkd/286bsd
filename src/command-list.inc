@@ -83,6 +83,10 @@ run_command_list:
 command_list_split:
     call skip_spaces
     push si
+    call script_group_start
+    jc .group
+    call script_group_close
+    jc .bad_group
     call command_list_raw
     pop si
     jnc .end
@@ -96,6 +100,54 @@ command_list_split:
     test ax, ax
     jnz .bad_substitution
 .scan_tail:
+    call command_list_operator
+    test al, al
+    jz .scan_end
+.found:
+    pop cx
+    xor bx, bx
+    mov bl, al
+    cmp di, cx
+    je .bad
+    call skip_spaces
+    cmp byte [si], 0
+    jne .next
+    cmp bl, ';'
+    jne .bad
+    xor dx, dx
+    ret
+.next:
+    mov dx, si
+    ret
+.scan_end:
+    pop cx
+.end:
+    xor bx, bx
+    xor dx, dx
+    ret
+.bad:
+    mov bx, -1
+    ret
+.bad_substitution:
+    pop si
+    mov bx, -2
+    ret
+.group:
+    call script_group_end
+    jc .bad_group
+    call script_group_tail
+    jnc .found_group
+.bad_group:
+    pop si
+    jmp .bad
+.found_group:
+    test al, al
+    jnz .found
+    jmp .scan_end
+
+; Return the next unquoted list separator in AL, or zero at the end.
+; DI includes preceding whitespace and SI points past the operator.
+command_list_operator:
     xor bx, bx
     xor cx, cx
     xor dx, dx
@@ -132,20 +184,6 @@ command_list_split:
     jne .byte
     inc si
 .found:
-    pop cx
-    xor ah, ah
-    xchg ax, bx
-    cmp di, cx
-    je .bad
-    call skip_spaces
-    cmp byte [si], 0
-    jne .next
-    cmp bl, ';'
-    jne .bad
-    xor dx, dx
-    ret
-.next:
-    mov dx, si
     ret
 .dollar:
     cmp byte [si], '{'
@@ -161,17 +199,99 @@ command_list_split:
     mov bx, si
     jmp .byte
 .scan_end:
-    pop cx
-.end:
-    xor bx, bx
-    xor dx, dx
+    xor al, al
+    ret
+
+script_group_tail:
+    call skip_spaces
+    mov di, si
+    lodsb
+    test al, al
+    jz .done
+    cmp al, ';'
+    je .done
+    cmp al, '&'
+    je .pair
+    cmp al, '|'
+    jne .bad
+.pair:
+    cmp al, [si]
+    jne .bad
+    inc si
+.done:
     ret
 .bad:
-    mov bx, -1
+    stc
     ret
-.bad_substitution:
-    pop si
-    mov bx, -2
+
+; The braces are reserved words at the start of a command.
+script_group_start:
+    cmp byte [si], '{'
+    jne .ordinary
+    cmp byte [si+1], ' '+1
+    ret
+.ordinary:
+    clc
+    ret
+
+script_group_close:
+    cmp byte [si], '}'
+    jne .ordinary
+    cmp byte [si+1], ' '+1
+    jb .closing
+    cmp byte [si+1], ';'
+    je .closing
+    cmp word [si+1], '&&'
+    je .closing
+    cmp word [si+1], '||'
+    jne .ordinary
+.closing:
+    stc
+    ret
+.ordinary:
+    clc
+    ret
+
+; SI starts at the opening brace. Return SI and DI after and at the
+; closing brace. Quoted, escaped, and parameter bytes are ordinary words.
+script_group_end:
+    push bp
+    xor bp, bp
+.open:
+    inc bp
+    inc si
+    xor al, al
+.command:
+    call skip_spaces
+    call script_group_start
+    jc .open
+    cmp byte [si], ';'
+    je .bad
+    cmp byte [si], '|'
+    je .bad
+    cmp byte [si], '&'
+    je .bad
+    call script_group_close
+    jnc .word
+    cmp al, ';'
+    jne .bad
+    mov di, si
+    inc si
+    dec bp
+    jz .done
+    call script_group_tail
+    jc .bad
+    test al, al
+    jnz .command
+    jmp .bad
+.word:
+    call command_list_operator
+    test al, al
+    jnz .command
+.bad:
+    stc
+.done:
+    pop bp
     ret
 
 ; Carry is clear for the literal-input write and append commands.

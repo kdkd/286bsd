@@ -21,10 +21,25 @@ run_line_from:
     jne run_line_pipeline
     jmp run_command_list
 run_line_segment:
+    call skip_spaces
+    call script_group_start
+    jc .group
     call probe_substitution
     jnc run_line_pipeline
     call substitute_assignment
     jmp script_check_failure
+.group:
+    push si
+    call script_group_end
+    pop si
+    jc run_command_list.missing_command
+.trim_group:
+    dec di
+    cmp byte [di], ';'
+    jne .trim_group
+    mov byte [di], 0
+    inc si
+    jmp run_command_list
 run_line_pipeline:
     call run_time_pipeline
     cmp word [U(script_here_length)], 0
