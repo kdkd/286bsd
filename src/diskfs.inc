@@ -143,6 +143,12 @@ proc_diskctl:
     cmp ax, DISKCTL_ATA_STATS
     je .ata_stats
 %endif
+%ifdef CF_VGA_CACHE
+    mov cx, ax
+    sub cx, DISKCTL_VGA_ON
+    cmp cx, 1
+    jbe proc_vga_cache_toggle
+%endif
     cmp bx, 0
     jne syscall.invalid
     cmp ax, 1

@@ -36,9 +36,26 @@ cmd_diskctl:
 .check_io:
     mov di, U(disk_io_arg)
     call same
-    jne .usage
+    jne .check_vga
     mov bx, DISKCTL_ATA_STATS
     jmp .run
+.check_vga:
+    mov bx, DISKCTL_VGA_ON
+    mov di, U(disk_vga_on_arg)
+    call same
+    je .vga
+    mov bx, DISKCTL_VGA_OFF
+    mov di, U(disk_vga_off_arg)
+    call same
+    jne .usage
+.vga:
+    sys SYS_DISKCTL
+    test ax, ax
+    jz .done
+    say disk_vga_error
+    mov ax, 1
+.done:
+    ret
 .unmount:
 %else
     jne .usage
@@ -57,7 +74,10 @@ disk_off_arg db "off",0
 %ifdef CF_COMMAND_OVERLAYS
 disk_cache_arg db "cache",0
 disk_io_arg db "io",0
-disk_usage db "usage: diskctl [mount | off | cache | io]",13,10,0
+disk_vga_on_arg db "vga on",0
+disk_vga_off_arg db "vga off",0
+disk_vga_error db "diskctl: VGA cache unavailable from this session",13,10,0
+disk_usage db "usage: diskctl [mount | off | cache | io | vga on | vga off]",13,10,0
 %else
 disk_usage db "usage: diskctl [mount | off]",13,10,0
 %endif

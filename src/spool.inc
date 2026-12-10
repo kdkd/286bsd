@@ -833,6 +833,9 @@ proc_cf_cache:
 %ifdef CF_VGA_CACHE
     cmp word [vga_cache_mask], 0
     je .done
+    mov si, vga_cache_off_msg
+    cmp byte [vga_cache_disabled], 0
+    jne .report
     mov si, vga_cache_msg
     call tty_puts
     mov ax, [vga_cache_hits]
@@ -844,6 +847,7 @@ proc_cf_cache:
     shr ax, 1
     call kdecimal
     mov si, vga_cache_size_suffix
+.report:
     call tty_puts
 .done:
 %endif

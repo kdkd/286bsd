@@ -58,6 +58,8 @@ probe restores the bytes, register values, and bank selector it checks.
 
 `diskctl cache` shows the VGA hit counter and usable capacity. Read a
 stock file such as `/usr/share/man/whatis` twice to see the counter change.
+At the console, use `diskctl vga off` and `diskctl vga on` to compare
+the same workload. Changing that setting clears the VGA cache entries.
 Entering VGA graphics or remounting the source volume discards the cached
 entries. The ordinary CF cache serves requests while graphics is active
 or if the VGA probe fails. `/tmp` and `/spool` keep their usual storage.

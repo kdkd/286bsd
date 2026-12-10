@@ -241,6 +241,8 @@ vga_root_cache_put:
 vga_cache_slot:
     cmp word [vga_cache_mask], 0
     je .missing
+    cmp byte [vga_cache_disabled], 0
+    jne .missing
     cmp byte [vga_graphics], 0
     jne .missing
     mov di, dx
@@ -317,6 +319,16 @@ vga_cache_invalidate:
     pop es
     popa
     ret
+
+; The console can compare the same workload with and without VGA hits.
+proc_vga_cache_toggle:
+    test bx, bx
+    jnz syscall.invalid
+    cmp word [vga_cache_mask], 0
+    je syscall.invalid
+    mov [vga_cache_disabled], cl
+    call vga_cache_invalidate
+    jmp proc_cf_cache
 
 vga_cache_map_slot:
     call vga_cache_map
@@ -427,11 +439,13 @@ vga_cache_diamond_end:
 vga_cache_tseng db " Tseng "
 vga_cache_tseng_end:
 vga_cache_msg db "VGA CF cache hits ",0
+vga_cache_off_msg db "VGA CF cache disabled",13,10,0
 vga_cache_size_prefix db ", capacity ",0
 vga_cache_size_suffix db " KiB",13,10,0
 
 %macro vga_cache_bss 0
 vga_cache_mask resw 1
+vga_cache_disabled resb 1
 vga_cache_seq_index resb 1
 vga_cache_gc_index resb 1
 vga_cache_saved_bank resb 1

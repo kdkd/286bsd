@@ -91,9 +91,23 @@ async function check(adapter, command) {
   const before = await cacheHits();
   assert.equal(await checksum(), sum);
   const saved = await cacheHits() - before;
-  if (adapter === 'none') return await sourceRead(sum);
+  if (adapter === 'none') {
+    assert.match(await command('diskctl vga on'), /VGA cache unavailable/);
+    assert.match(await command('echo $?'), /\r\n1\r\n/);
+    return await sourceRead(sum);
+  }
 
   assert.ok(saved > 0, 'Repeated root reads did not use VGA memory');
+  const warm = await cacheHits();
+  assert.match(await command('diskctl vga off'), /VGA CF cache disabled/);
+  assert.equal(await checksum(), sum);
+  assert.equal(await checksum(), sum);
+  assert.match(await command('diskctl vga on'), /VGA CF cache hits/);
+  assert.equal(await cacheHits(), warm);
+  assert.equal(await checksum(), sum);
+  assert.equal(await cacheHits(), warm);
+  assert.equal(await checksum(), sum);
+  assert.ok(await cacheHits() > warm);
   await command(makeGraphicsTest[0]);
   assert.match(await command(makeGraphicsTest[1]), /cc: wrote/);
   await command('/spool/vgaflip');
@@ -122,6 +136,7 @@ assert.ok(withVga.repeatReads < withoutVga.repeatReads);
 console.log('Passed: a repeated source read used ' + withVga.repeatReads + ' ATA sectors with VGA and ' +
   withoutVga.repeatReads + ' without VGA.');
 console.log('Passed: VGA cache matches disk data, purges on graphics entry, and leaves writable spool files on disk.');
+console.log('Passed: the console can disable and reenable the cache without serving stale data.');
 console.log('Passed: the same image reads the root files without a VGA adapter.');
 
 const dosbox = process.env.BSD286_TEST_VGA_DOSBOX;
