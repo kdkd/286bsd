@@ -61,13 +61,51 @@ apply_interface:
     ret
 
 cmd_route:
+%ifdef CF_NETMASK
+    cmp word [si], '-n'
+    jne .command
+    cmp byte [si+2], ' '
+    ja .command
+    add si, 2
+    call skip_spaces
+.command:
+    push si
+    mov di, U(route_get_prefix)
+    call net_prefix
+    jnc .get
+    pop si
+%endif
     mov di, U(route_prefix)
     call net_prefix
-    jc net_usage
+    jc .usage
     call read_ipv4
-    jc net_usage
+    jc .usage
     mov cx, 2
     jmp apply_interface
+%ifdef CF_NETMASK
+.get:
+    pop ax
+    xor bx, bx
+    xor dx, dx
+    mov di, U(route_default_word)
+    call same
+    je .query
+    call read_ipv4
+    jc .usage
+.query:
+    mov cx, IFCONFIG_ROUTE
+    sys SYS_IFCONFIG
+    test ax, ax
+    jns .done
+    say route_missing
+    mov ax, 1
+.done:
+    ret
+%endif
+.usage:
+    say route_usage
+    mov ax, 1
+    ret
 
 net_usage:
     say interface_usage
@@ -487,9 +525,14 @@ interface_prefix db "ne0 inet ",0
 route_prefix db "add default ",0
 %ifdef CF_NETMASK
 interface_netmask db "netmask ",0
-interface_usage db "usage: ifconfig [ne0 [inet ADDRESS [netmask MASK]]] or route add default GATEWAY",13,10,0
+interface_usage db "usage: ifconfig [-a | lo0 | ne0 [inet ADDRESS [netmask MASK]]]",13,10,0
+route_get_prefix db "get ",0
+route_default_word db "default",0
+route_missing db "route: route not found",13,10,0
+route_usage db "usage: route [-n] get ADDRESS|default or route add default GATEWAY",13,10,0
 %else
-interface_usage db "usage: ifconfig [ne0 [inet ADDRESS]] or route add default GATEWAY",13,10,0
+interface_usage db "usage: ifconfig [-a | lo0 | ne0 [inet ADDRESS]]",13,10,0
+route_usage db "usage: route add default GATEWAY",13,10,0
 %endif
 interface_error db "ne0: check console access, address and active network sessions",13,10,0
 %endmacro

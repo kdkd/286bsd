@@ -100,6 +100,95 @@ ipv4_next_hop:
     stc
     ret
 
+; Report the selected route using the same next hop as the IPv4 send path.
+proc_route_get:
+    mov ax, [bp+F_BX]
+    mov dx, [bp+F_DX]
+    mov [rx_packet], ax
+    mov [rx_packet+2], dx
+    cmp al, 127
+    jne .self
+    cmp ax, 0x007f
+    jne syscall.invalid
+    cmp dx, 0x0100
+    je .loopback
+    jmp syscall.invalid
+.self:
+    test ax, ax
+    jz .ethernet
+    cmp ax, [local_ip]
+    jne .ethernet
+    cmp dx, [local_ip+2]
+    je .loopback
+.ethernet:
+    cmp byte [nic_present], 0
+    je syscall.invalid
+    call ipv4_next_hop
+    jc syscall.invalid
+    mov ax, [rx_packet]
+    mov dx, [rx_packet+2]
+    call ipv4_on_link
+    je .direct
+    call .print_target
+    mov si, route_via_gateway
+    call tty_puts
+    mov si, gateway_ip
+    call kaddress
+    jmp .ne
+.direct:
+    call .print_target
+    mov si, route_destination
+    call tty_puts
+    call ipv4_print_network
+.ne:
+    mov si, route_ne_interface
+    jmp .done
+.loopback:
+    call .print_target
+    mov si, route_destination
+    call tty_puts
+    mov si, rx_packet
+    call kaddress
+    mov si, route_lo_interface
+.done:
+    call tty_puts
+    xor ax, ax
+    jmp sys_return
+.print_target:
+    call get_current_tty
+    mov si, route_target
+    call tty_puts
+    mov ax, [rx_packet]
+    or ax, [rx_packet+2]
+    jnz .address
+    mov si, route_default_name
+    jmp tty_puts
+.address:
+    mov si, rx_packet
+    jmp kaddress
+
+ipv4_print_network:
+    mov ax, [local_ip]
+    and ax, [local_mask]
+    mov [swap_sector], ax
+    mov ax, [local_ip+2]
+    and ax, [local_mask+2]
+    mov [swap_sector+2], ax
+    mov si, swap_sector
+    call kaddress
+    mov al, '/'
+    call tty_putchar
+    xor ax, ax
+    mov al, [local_prefix]
+    jmp kdecimal
+
+route_target db "   route to: ",0
+route_destination db 13,10,"destination: ",0
+route_default_name db "default",0
+route_via_gateway db 13,10,"destination: default",13,10,"    gateway: ",0
+route_ne_interface db 13,10,"   interface: ne0",13,10,0
+route_lo_interface db 13,10,"   interface: lo0",13,10,0
+
 ; Update address and mask together after all checks pass.
 ipv4_apply_config:
     cmp cx, 2

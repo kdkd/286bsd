@@ -57,7 +57,7 @@ const splitOnlyFiles = new Set(['/etc/rc.local', '/usr/include/ctype.h', '/usr/i
   '/usr/share/man/man1/man.1',
   '/usr/share/man/man1/md5.1', '/usr/share/man/man1/mktemp.1', '/usr/share/man/man1/nc.1', '/usr/share/man/man1/npxbench.1',
   '/usr/share/man/man1/ntpdate.1',
-  '/usr/share/man/man1/od.1', '/usr/share/man/man1/paste.1', '/usr/share/man/man1/printf.1', '/usr/share/man/man1/rev.1', '/usr/share/man/man1/sed.1', '/usr/share/man/man1/sh-cf.1', '/usr/share/man/man1/sha256.1', '/usr/share/man/man1/sort.1', '/usr/share/man/man1/split.1',
+  '/usr/share/man/man1/od.1', '/usr/share/man/man1/paste.1', '/usr/share/man/man1/printf.1', '/usr/share/man/man1/rev.1', '/usr/share/man/man1/route.1', '/usr/share/man/man1/sed.1', '/usr/share/man/man1/sh-cf.1', '/usr/share/man/man1/sha256.1', '/usr/share/man/man1/sort.1', '/usr/share/man/man1/split.1',
   '/usr/share/man/man1/strings.1', '/usr/share/man/man1/syslogd.1', '/usr/share/man/man1/telnet.1', '/usr/share/man/man1/test.1', '/usr/share/man/man1/tr.1',
   '/usr/share/man/man1/tftpput.1', '/usr/share/man/man1/tput.1', '/usr/share/man/man1/tsort.1', '/usr/share/man/man1/unexpand.1', '/usr/share/man/man1/uudecode.1',
   '/usr/share/man/man1/uuencode.1',

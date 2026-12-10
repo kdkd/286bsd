@@ -994,6 +994,10 @@ proc_ifconfig:
     je .ne_only
     cmp cx, 4
     je .lo_only
+%ifdef CF_NETMASK
+    cmp cx, IFCONFIG_ROUTE
+    je proc_route_get
+%endif
     test bx, bx
     jnz syscall.invalid
     cmp byte [nic_present], 0
@@ -1275,18 +1279,7 @@ proc_netstat:
     mov ax, [local_ip]
     test ax, ax
     jz .done
-    and ax, [local_mask]
-    mov [swap_sector], ax
-    mov ax, [local_ip+2]
-    and ax, [local_mask+2]
-    mov [swap_sector+2], ax
-    mov si, swap_sector
-    call kaddress
-    mov al, '/'
-    call tty_putchar
-    xor ax, ax
-    mov al, [local_prefix]
-    call kdecimal
+    call ipv4_print_network
 %else
     mov si, local_ip
     mov cx, 3

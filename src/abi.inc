@@ -133,6 +133,7 @@
 %define SYS_DMESG   17
 %define SYS_IFCONFIG 18
 %define IFCONFIG_MASK 5
+%define IFCONFIG_ROUTE 6
 %define SYS_NETSTAT 19
 
 %define TTY_COUNT 4

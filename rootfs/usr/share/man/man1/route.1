@@ -1,0 +1,25 @@
+ROUTE(1)                   286BSD Commands                   ROUTE(1)
+
+NAME
+     route - configure and inspect IPv4 routes
+
+SYNOPSIS
+     route [-n] get address
+     route [-n] get default
+     route add default gateway
+
+DESCRIPTION
+     On the disk-loaded server, get reports the interface, the matching
+     route, and any gateway for a numeric IPv4 destination. Use default
+     to query the default gateway. Addresses are always printed
+     numerically. A lookup sends no network packets.
+
+     The console can use add default to set a gateway on the local
+     subnet. Use netstat -rn to list the routing table.
+
+EXIT STATUS
+     0 indicates success. 1 indicates a missing route, invalid
+     operands, or a failed configuration change.
+
+SEE ALSO
+     netstat(1)

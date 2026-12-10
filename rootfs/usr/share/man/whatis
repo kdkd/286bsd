@@ -71,6 +71,7 @@ printf(1) - format arguments and binary bytes
 printf(3) - format text and numbers
 fprintf(3) - format text and numbers to a file stream
 rev(1) - reverse the bytes in each input line
+route(1) - configure and inspect IPv4 routes
 rewind(3) - reposition a file stream to the beginning
 putc(3) - write a byte to a file stream
 rename(2) - change the name of a regular file

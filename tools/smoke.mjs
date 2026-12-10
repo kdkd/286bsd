@@ -1285,6 +1285,9 @@ async function checkNetmask() {
   assert.ok(cfBoot && splitShell, 'subnet mask testing needs the disk-loaded server');
   const rejected = 'ne0: check console access, address';
   await waitFor('local shell', () => serial.includes('at286% '), 9000);
+  await consoleCommand('ifconfig ne0 inet 10.5.3.9 netmask 255.255.0.0', 'inet 10.5.3.9 netmask');
+  await consoleCommand('route -n get default', 'route: route not found');
+  await consoleCommand('echo $?', '\r\n1\r\n');
   await consoleCommand('ifconfig ne0 inet 10.0.3.0 netmask 255.255.0.0', 'inet 10.0.3.0 netmask 0xffff0000');
   guestIp.set([10, 0, 3, 0]);
   arp();
@@ -1292,6 +1295,14 @@ async function checkNetmask() {
   await consoleCommand('netstat -rn', '10.0.0.0/16');
   await consoleCommand('route add default 10.0.2.2', 'at286% ');
   await consoleCommand('route add default 10.1.2.2', rejected);
+  const arpRequests = subnetArp.length;
+  await consoleCommand('route -n get default', 'route to: default\r\ndestination: default\r\n    gateway: 10.0.2.2\r\n   interface: ne0');
+  await consoleCommand('route get 10.1.5.2', 'route to: 10.1.5.2\r\ndestination: default\r\n    gateway: 10.0.2.2');
+  const direct = await consoleCommand('route get 10.0.5.2', 'destination: 10.0.0.0/16\r\n   interface: ne0');
+  assert.doesNotMatch(direct, /gateway:/);
+  await consoleCommand('route get 127.0.0.1', 'destination: 127.0.0.1\r\n   interface: lo0');
+  assert.equal(subnetArp.length, arpRequests, 'route get unexpectedly sent an ARP request');
+  console.log('Passed: route get reports direct, gateway, and loopback routes without generating traffic.');
   await consoleCommand('ping -c 1 10.0.5.2', '16 bytes from 10.0.5.2');
   assert.deepEqual(subnetArp.at(-1), subnetPeer);
   await consoleCommand('ping -c 1 10.1.5.2', '16 bytes from 10.1.5.2');

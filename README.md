@@ -206,6 +206,7 @@ configuration. [RFC 2131, section 4.4.5](https://datatracker.ietf.org/doc/html/r
 ifconfig ne0 inet 192.0.2.15
 route add default 192.0.2.1
 netstat -rn
+route -n get default
 ping -c 3 192.0.2.1
 host example.net 192.0.2.53
 tftp 192.0.2.53 get demo.c - | cc -o demo -
