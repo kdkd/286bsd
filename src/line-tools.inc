@@ -85,21 +85,53 @@ display_lines:
     jc display_line_file.usage
 display_line_count_ready:
     mov [U(line_limit)], ax
+%ifdef CF_COMMAND_OVERLAYS
+    mov word [U(line_name)], 0
+    cmp byte [si], 0
+    je display_line_file
+    call shell_path_quoted
+    jc .words
+    push si
+    call file_kind
+    pop si
+    jnc display_line_file
+.words:
+    call shell_path_word
+    jc display_line_file.usage
+    jne .multiple
+    mov si, dx
     jmp display_line_file
+.multiple:
+    mov ax, [U(line_limit)]
+    mov [U(line_saved_count)], ax
+    mov ax, [U(line_byte_high)]
+    mov [U(line_saved_high)], ax
+    mov byte [U(line_status)], 0
+    mov byte [U(line_printed)], 0
+.operand:
+    push si
+    mov [U(line_name)], dx
+    mov si, dx
+    mov ax, [U(line_saved_count)]
+    mov [U(line_limit)], ax
+    mov ax, [U(line_saved_high)]
+    mov [U(line_byte_high)], ax
+    call display_line_file
+    or [U(line_status)], al
+    pop si
+    cmp byte [si], 0
+    je .status
+    call shell_path_word
+    jnc .operand
+    jmp display_line_file.usage
+.status:
+    xor ah, ah
+    mov al, [U(line_status)]
+    ret
+%endif
 
 display_line_file:
 %ifdef CF_COMMAND_OVERLAYS
-    cmp byte [si], 39
-    je .quoted
-    cmp byte [si], '"'
-    jne .input
-.quoted:
-    call shell_path_word
-    jc .usage
-    cmp byte [si], 0
-    jne .usage
-    mov si, dx
-.input:
     call disk_input_operand
 %endif
     push si
@@ -118,6 +150,7 @@ display_line_file:
 %ifdef CF_COMMAND_OVERLAYS
     cmp byte [U(line_mode)], LINE_LAST_BYTES
     jae file_error
+    call line_print_header
 %endif
     xor bx, bx
     mov bl, [U(line_mode)]
@@ -133,6 +166,7 @@ display_line_file:
     je .stream_head
     call stream_open
     jc .ordinary
+    call line_print_header
     cmp byte [U(line_mode)], LINE_FROM_LINES
     jae .from_start
     cmp byte [U(line_mode)], LINE_LAST_BYTES
@@ -171,6 +205,7 @@ display_line_file:
     jc .ordinary
     add sp, 2
 %ifdef CF_COMMAND_OVERLAYS
+    call line_print_header
     cmp byte [U(line_mode)], LINE_FIRST_BYTES
     je head_stream_bytes
 %endif
@@ -180,6 +215,7 @@ display_line_file:
     call open_file
     jc file_error
 %ifdef CF_COMMAND_OVERLAYS
+    call line_print_header
     cmp byte [U(line_mode)], LINE_FROM_LINES
     jae tail_memory_from
     cmp byte [U(line_mode)], LINE_LAST_BYTES
@@ -243,6 +279,23 @@ display_line_file:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
+line_print_header:
+    cmp word [U(line_name)], 0
+    je .done
+    pusha
+    cmp byte [U(line_printed)], 0
+    je .first
+    say newline
+.first:
+    say line_header_start
+    mov si, [U(line_name)]
+    call print
+    say line_header_end
+    mov byte [U(line_printed)], 1
+    popa
+.done:
+    ret
+
 head_memory_bytes:
     call head_clip_chunk
     mov dx, si
@@ -390,7 +443,14 @@ tail_skip_lines:
     ret
 
 line_byte_high dw 0
-head_usage db "usage: head or tail [-n COUNT | -c COUNT] [FILE]",13,10,0
+line_name dw 0
+line_saved_count dw 0
+line_saved_high dw 0
+line_status db 0
+line_printed db 0
+line_header_start db "==> ",0
+line_header_end db " <==",13,10,0
+head_usage db "usage: head or tail [-n COUNT | -c COUNT] [FILE ...]",13,10,0
 %else
 head_usage db "usage: head or tail [-n NUMBER] FILE",13,10,0
 %endif

@@ -1,0 +1,18 @@
+HEAD(1)                     286BSD Commands                     HEAD(1)
+
+NAME
+     head - display the beginning of a file
+
+SYNOPSIS
+     head [-n count | -c count] [file ...]
+
+DESCRIPTION
+     Print the first ten lines of file. Omit file or use - to read
+     standard input. Use -n count to select lines or -c count to select
+     bytes. A count of zero gives empty output.
+
+     On disk-loaded systems, each file has a heading when more than one
+     operand is supplied. The count applies separately to each file.
+
+SEE ALSO
+     cat(1), more(1), tail(1)

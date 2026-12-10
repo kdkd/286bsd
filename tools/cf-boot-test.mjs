@@ -3639,6 +3639,29 @@ async function checkStdioRedirect(command) {
   console.log('Passed: dup2 redirects all three standard descriptors through fork and execl. Native puts returns a status on successful and failed writes.');
 }
 
+async function checkHeadTailFiles(serial) {
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('echo first > /spool/line-one', prompt);
+    await command('echo last >> /spool/line-one', prompt);
+    await command('echo second > "/tmp/line two"', prompt);
+    await command('echo end >> "/tmp/line two"', prompt);
+    const paths = '/spool/line-one "/tmp/line two"';
+    const first = '\r\n==> /spool/line-one <==\r\n';
+    const second = '\r\n==> /tmp/line two <==\r\n';
+    await command('head -n 1 ' + paths, first + 'first\r\n' + second + 'second\r\n');
+    await command('head -c 2 ' + paths, first + 'fi' + second + 'se' + prompt);
+    await command('tail -n +2 ' + paths, first + 'last\r\n' + second + 'end\r\n');
+    await command('tail -c 5 ' + paths, first + 'ast\r\n' + second + 'end\r\n');
+    await command('head -n 1 /spool/absent /spool/line-one', 'No such file' + first + 'first\r\n');
+    await command('echo $?', '\r\n1\r\n');
+    await command('echo stdin | head -n 1 - /spool/line-one', '==> - <==\r\nstdin\r\n' + first + 'first\r\n');
+    await command('head -n 1 /tmp/line two', '\r\nsecond\r\n');
+    await command('rm /spool/line-one "/tmp/line two"', prompt);
+  });
+  console.log('Passed: head and tail apply counts separately to files, preserve spaces, and continue after errors.');
+}
+
 async function checkMd5(serial, fixture) {
   const clean = readFileSync(disk);
   const hash = (bytes) => createHash('md5').update(bytes).digest('hex');
@@ -9048,6 +9071,7 @@ try {
     await checkAwkHeap(serial);
     await checkTimePipeline(serial);
     await checkCrossGroupMove(serial);
+    await checkHeadTailFiles(serial);
     await checkMd5(serial, fixture);
     await checkCEscapes(serial);
     await checkViYank(serial);
