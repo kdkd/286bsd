@@ -1,0 +1,27 @@
+ZCAT(1)                     286BSD Commands                     ZCAT(1)
+
+NAME
+     zcat - expand a compress archive to standard output
+
+SYNOPSIS
+     zcat [file]
+
+DESCRIPTION
+     Expand a .Z stream produced by compress with a maximum code width
+     of 10, 11, or 12 bits. Read standard input when file is omitted or
+     given as -. Write the expanded bytes to standard output.
+
+     zcat uses an extended-memory worker. Run the CF image with at
+     least 2 MiB of RAM.
+
+EXAMPLES
+     zcat archive.tar.Z | tar -tf -
+     zcat archive.tar.Z | untar -
+
+     To prepare a compatible archive on a host with compress:
+
+     compress -b 12 archive.tar
+
+EXIT STATUS
+     0 on success, 1 on an input, output, or memory error, and 2 on
+     incorrect usage.

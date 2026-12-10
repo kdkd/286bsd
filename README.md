@@ -766,6 +766,9 @@ and add it to root's search path. Both include `arithmetic`, `caesar`,
 `echo 'SOS 286' | morse -s | morse -r` from a console or Telnet session.
 `caesar 13` rotates text by 13 positions. With no argument, `caesar`
 guesses the rotation of an English passage using integer letter scores.
+Both CF images also include `zcat` for BSD `compress` archives created
+with `compress -b 10`, `-b 11`, or `-b 12`. Run QEMU with `CF_RAM=2M` or
+more, then try `zcat archive.tar.Z | tar -tf -`.
 The DOS partition uses 56 writable slots.
 Run `make release` with NASM, Node.js, QEMU, and `zip` to build the
 versioned archive under `build/`. It compiles the ports in QEMU and

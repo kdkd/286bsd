@@ -120,5 +120,6 @@ who(1) - display active login sessions
 whois(1) - query a WHOIS server
 xargs(1) - construct argument lists and execute commands
 yes(1) - repeat a line until interrupted
+zcat(1) - expand a compress archive to standard output
 zinfo(1) - inspect and verify a version 3 Z-machine story
 zrun(1) - execute version 3 Z-machine text demonstrations
