@@ -969,13 +969,13 @@ async function checkGlobalState(command) {
     await command('echo $?', '\r\n112\r\n');
   }
   await command('write /spool/globals.c int a; int a; int main(void) { return a; }', prompt);
-  await command('cc /spool/globals.c', 'near source line');
+  await command('cc /spool/globals.c', 'cc: source line ');
   await command('echo $?', '\r\n1\r\n');
   await command('write /spool/globals.c int a=1, b=a+1; int main(void) { return b; }', prompt);
-  await command('cc /spool/globals.c', 'near source line');
+  await command('cc /spool/globals.c', 'cc: source line ');
   await command('echo $?', '\r\n1\r\n');
   await command('write /spool/globals.c int main(void) { switch(7) {case 3+4: break; case 7: break;} return 0; }', prompt);
-  await command('cc /spool/globals.c', 'near source line');
+  await command('cc /spool/globals.c', 'cc: source line ');
   await command('echo $?', '\r\n1\r\n');
   await command('rm /spool/globals.c', prompt);
   await command('rm /spool/global-test', prompt);
@@ -3717,7 +3717,7 @@ return 0;
     await expect(prompt);
     await command('cc -o /spool/escapes /spool/escapes.c', 'cc: wrote /spool/escapes');
     for (const [name] of files.slice(1)) {
-      await command('cc -o /spool/escapes /spool/' + name, 'near source line');
+      await command('cc -o /spool/escapes /spool/' + name, 'cc: source line ');
       await command('echo $?', '\r\n1\r\n');
     }
     await command('/spool/escapes > /spool/decoded', prompt);
@@ -4031,7 +4031,7 @@ async function checkStringMacros(serial) {
     await expect(prompt);
     await command('cc -o /spool/identity /spool/identity.c', 'cc: wrote /spool/identity');
     for (const [name] of files.slice(2)) {
-      await command('cc -o /spool/identity /spool/' + name, 'near source line');
+      await command('cc -o /spool/identity /spool/' + name, 'cc: source line ');
       await command('echo $?', '\r\n1\r\n');
     }
     await command('/spool/identity > /spool/identity-out', prompt);
@@ -4306,7 +4306,7 @@ async function checkPreprocessor(serial) {
     for (const name of ['pp-open.c', 'pp-else.c', 'pp-elif.c', 'pp-missing.c', 'pp-loop.c', 'pp-bad-undef.c',
       'pp-type-bad.c', 'pp-type-scope.c',
       'pp-bad-expr.c', 'pp-deep-expr.c', 'pp-zero.c', 'pp-overflow.c', 'pp-shift.c']) {
-      await command('cc /spool/' + name, 'near source line');
+      await command('cc /spool/' + name, 'cc: source line ');
       await command('echo $?', '\r\n1\r\n');
     }
     await command('mkdir -p /spool/include/main /spool/include/first "/spool/include/second place"', prompt);
@@ -10069,7 +10069,7 @@ try {
       await withGuest(serial, async (_guest, expect, command) => {
         await expect(prompt);
         await command('write /root/opt.c int main(int argc,char **argv){return getopt(argc,argv,"a");}', prompt);
-        await command('cc /root/opt.c', 'near source line');
+        await command('cc /root/opt.c', 'cc: source line ');
         await command('echo $?', '\r\n1\r\n');
         await command('cc /spool/source.c', 'bytes of 80286 code');
         await command('./a.out', prompt);
