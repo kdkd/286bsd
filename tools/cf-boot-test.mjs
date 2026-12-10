@@ -1865,7 +1865,10 @@ async function checkRegexGrep(command) {
   for (const [args, expected] of [
     ["'^foo-[0-9]$'", ['foo-9']],
     [String.raw`-Gi '^foo-\(9\|123\)$'`, ['foo-9', 'FOO-123']],
+    [String.raw`'^bar-[0-9]\{2\}$'`, ['bar-42']],
     ["-En '^(foo|bar)-[0-9]+$'", ['1:foo-9', '2:bar-42']],
+    ["-E '^FOO-[0-9]{2,4}$'", ['FOO-123']],
+    ["-E '^(x{1}y){2}z{0,1}$'", ['xyxyz']],
     ["-Ein '^[f-h]oo-([0-9]?)+$'", ['1:foo-9', '3:FOO-123']],
     ["-E '^literal\\.txt$'", ['literal.txt']],
     ["-E '^has space$'", ['has space']],
@@ -1894,7 +1897,7 @@ async function checkRegexGrep(command) {
   await command("echo | grep -Ecx ''", '\r\n1\r\n');
   await command(`grep -x -e foo-9 -q ${path}`, prompt);
   await command('echo $?', '\r\n0\r\n');
-  for (const invalid of ['(', '[z-a]', '[[:alpha:]]', 'a**', '\\1', 'a'.repeat(70)]) {
+  for (const invalid of ['(', '[z-a]', '[[:alpha:]]', 'a**', 'a{3,2}', 'a{66}', '\\1', 'a'.repeat(70)]) {
     await command(`grep -E '${invalid}' ${path}`, 'grep: invalid or too complex expression');
     await command('echo $?', '\r\n2\r\n');
   }
@@ -1905,6 +1908,8 @@ async function checkRegexGrep(command) {
   await command(`./a.out > ${path}`, prompt);
   await command('echo $?', '\r\n0\r\n');
   await command(`grep -Eq '^a+$' ${path}`, prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command(`grep -Eq '^[a]{16}' ${path}`, prompt);
   await command('echo $?', '\r\n0\r\n');
   await command(`grep -Eq '^((a?)*b)$' ${path}`, prompt);
   await command('echo $?', '\r\n1\r\n');
@@ -4200,6 +4205,7 @@ async function checkSedAddresses(serial) {
       ["-E 's/(a.*z|b)/<&>/' /spool/sed-regexp", 'aaa\r\naaa<b>\r\n<b>bb\r\n<abz>\r\na<b>x\r\n7 123\r\nlast'],
       ["'s/a*/X/g' /spool/sed-regexp", 'X\r\nXbX\r\nXbXbXbX\r\nXbXzX\r\nXbXxX\r\nX7X X1X2X3X\r\nXlXsXtX'],
       ["-nE 's/[0-9]+/[&]/gp' /spool/sed-regexp", '[7] [123]\r\n'],
+      [String.raw`-n 's/^a\{2,3\}b$/<&>/p' /spool/sed-regexp`, '<aaab>\r\n'],
       ["-n 's/^[a-z]*$/<&>/p' /spool/sed-regexp", '<aaa>\r\n<aaab>\r\n<bbb>\r\n<abz>\r\n<abx>\r\n<last>'],
       ["-n 's/$/!/gp' /spool/sed-regexp", 'aaa!\r\naaab!\r\nbbb!\r\nabz!\r\nabx!\r\n7 123!\r\nlast!'],
       ["-n 's/x*Y/no match/gp' /spool/sed-long", ''],

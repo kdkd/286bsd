@@ -173,9 +173,13 @@ rx_sequence:
     ret
 
 rx_factor:
+    push si
     call rx_atom
+    pop di
     jc .done
     mov cl, [si]
+    cmp cl, '{'
+    je rx_counted
     cmp cl, '*'
     je .repeat
     cmp cl, '+'
@@ -184,6 +188,14 @@ rx_factor:
     jne .good
 .repeat:
     inc si
+    jmp short rx_quantify
+.good:
+    clc
+.done:
+    ret
+
+; Apply a repetition operator in CL to an already compiled fragment.
+rx_quantify:
     push ax
     push dx
     push cx
@@ -213,6 +225,130 @@ rx_factor:
     add sp, 6
     stc
     ret
+
+; Reparse the atom to append independent fragments. Keep the frame on
+; the stack because a repeated group can contain another counted atom.
+%define RX_COUNT_ATOM -2
+%define RX_COUNT_ENTRY -4
+%define RX_COUNT_FIRST_EXIT -6
+%define RX_COUNT_REQUIRED -8
+%define RX_COUNT_COPIES -10
+%define RX_COUNT_EXIT -12
+%define RX_COUNT_OPEN -14
+
+rx_counted:
+    push bp
+    mov bp, sp
+    push di
+    push ax
+    push dx
+    sub sp, 8
+    inc si
+    call rx_count_bound
+    jc .failed
+    mov [bp+RX_COUNT_REQUIRED], ax
+    mov word [bp+RX_COUNT_OPEN], 0
+    cmp byte [si], ','
+    jne .bound
+    inc si
+    cmp byte [si], '}'
+    je .unbounded
+    call rx_count_bound
+    jc .failed
+    cmp ax, [bp+RX_COUNT_REQUIRED]
+    jb .failed
+    jmp short .bound
+.unbounded:
+    mov word [bp+RX_COUNT_OPEN], 1
+    mov ax, [bp+RX_COUNT_REQUIRED]
+    test ax, ax
+    jnz .bound
+    inc ax
+.bound:
+    cmp byte [si], '}'
+    jne .failed
+    inc si
+    test ax, ax
+    jz .empty
+    mov [bp+RX_COUNT_COPIES], ax
+    mov word [bp+RX_COUNT_EXIT], 0
+    mov ax, [bp+RX_COUNT_ENTRY]
+    mov dx, [bp+RX_COUNT_FIRST_EXIT]
+.copy:
+    cmp word [bp+RX_COUNT_COPIES], 1
+    jne .minimum
+    cmp word [bp+RX_COUNT_OPEN], 0
+    je .minimum
+    mov cl, '+'
+    cmp word [bp+RX_COUNT_REQUIRED], 0
+    jne .quantify
+    mov cl, '*'
+    jmp short .quantify
+.minimum:
+    mov cl, '?'
+    cmp word [bp+RX_COUNT_REQUIRED], 0
+    je .quantify
+    dec word [bp+RX_COUNT_REQUIRED]
+    jmp short .attach
+.quantify:
+    call rx_quantify
+    jc .failed
+.attach:
+    mov bx, [bp+RX_COUNT_EXIT]
+    test bx, bx
+    jz .first
+    push dx
+    mov dx, bx
+    call rx_patch
+    pop dx
+    jmp short .next
+.first:
+    mov [bp+RX_COUNT_ENTRY], ax
+.next:
+    mov [bp+RX_COUNT_EXIT], dx
+    dec word [bp+RX_COUNT_COPIES]
+    jz .complete
+    push si
+    mov si, [bp+RX_COUNT_ATOM]
+    call rx_atom
+    pop si
+    jnc .copy
+    jmp short .failed
+.complete:
+    mov ax, [bp+RX_COUNT_ENTRY]
+    clc
+    jmp short .done
+.empty:
+    mov ax, RX_JUMP
+    call rx_node
+    jmp short .done
+.failed:
+    stc
+.done:
+    mov sp, bp
+    pop bp
+    ret
+
+rx_count_bound:
+    call parse_decimal_count
+    jc .bad
+    test dx, dx
+    jnz .bad
+    cmp ax, RX_MAX
+    ja .bad
+    clc
+    ret
+.bad:
+    stc
+    ret
+
+%undef RX_COUNT_ATOM
+%undef RX_COUNT_ENTRY
+%undef RX_COUNT_FIRST_EXIT
+%undef RX_COUNT_REQUIRED
+%undef RX_COUNT_COPIES
+%undef RX_COUNT_EXIT
+%undef RX_COUNT_OPEN
 
 rx_atom:
     lodsb
@@ -278,10 +414,7 @@ rx_atom:
     ret
 
 rx_compile_class:
-    mov di, [U(rx_free_class)]
-    cmp di, U(rx_classes)+32*RX_CLASS_MAX
-    jae .bad
-    add word [U(rx_free_class)], 32
+    mov di, U(root_buffer_a)
     push di
     mov cx, 16
     xor ax, ax
@@ -325,6 +458,8 @@ rx_compile_class:
     cmp byte [si], ']'
     jne .item
     inc si
+    call rx_class_bitmap
+    jc .done
     mov al, RX_CLASS
     mov ah, [U(rx_inverse)]
     call rx_node
@@ -355,6 +490,39 @@ rx_compile_class:
     jnz .ordinary
 .bad:
     stc
+    ret
+
+; Counted copies of a character class share its bitmap. The first
+; sector of root scratch is free until the matcher opens the input.
+rx_class_bitmap:
+    push si
+    mov bx, U(rx_classes)
+.compare:
+    cmp bx, [U(rx_free_class)]
+    jae .append
+    mov si, bx
+    mov di, U(root_buffer_a)
+    mov cx, 16
+    repe cmpsw
+    je .found
+    add bx, 32
+    jmp .compare
+.append:
+    cmp bx, U(rx_classes)+32*RX_CLASS_MAX
+    jae .full
+    mov si, U(root_buffer_a)
+    mov di, bx
+    mov cx, 16
+    rep movsw
+    add word [U(rx_free_class)], 32
+.found:
+    mov di, bx
+    clc
+    jmp short .done
+.full:
+    stc
+.done:
+    pop si
     ret
 
 ; Run epsilon closure fully before adding transitions for the next byte.

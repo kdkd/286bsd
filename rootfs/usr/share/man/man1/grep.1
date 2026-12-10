@@ -28,5 +28,9 @@ DESCRIPTION
      -v   Select nonmatching lines.
      -x   Match the complete line, excluding its LF or CRLF ending.
 
+     Counted repetition takes {n}, {n,}, or {n,m} in an extended
+     expression. Escape the braces in a basic expression. Each copy of
+     the repeated atom uses the shared limit of 64 matcher states.
+
      The exit status is 0 if grep selects a line and 1 if there
      are no matches. Usage and input errors return 2.

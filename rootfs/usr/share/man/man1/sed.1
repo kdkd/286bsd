@@ -41,7 +41,9 @@ lines, in addition to ordinary output unless -n is given. The d
 command suppresses selected lines.
 Patterns share grep's limits of 64 matcher states, 12 bracket classes,
 and eight nested groups.
-Backreferences, named bracket classes, and counted repetition are
+Counted repetition uses {n}, {n,}, or {n,m} in extended expressions.
+Escape the braces in basic expressions. Repeated copies count against
+the matcher state limit. Backreferences and named bracket classes are
 unsupported.
 The q command stops at the first line or on a single numeric or pattern
 address. It includes the last line in normal output. Add -n for quiet use.
