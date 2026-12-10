@@ -46,6 +46,14 @@ cmd_uname:
     jnz .fields
     inc dx
 .fields:
+%ifdef CF_COMMAND_OVERLAYS
+    test dl, 2
+    jz .hostname_ready
+    push dx
+    call read_hostname
+    pop dx
+.hostname_ready:
+%endif
     xor bp, bp
     mov di, U(uname_values)
 .field:
@@ -72,16 +80,88 @@ cmd_uname:
     ret
 
 cmd_hostname:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [si], 0
+    je .get
+    cmp word [si], '-s'
+    je .short
+    call shell_path_word
+    jc .usage
+    jnz .usage
+    mov si, dx
+    cmp byte [si], '-'
+    je .usage
+    cmp byte [si], '.'
+    je .usage
+    mov di, dx
+    xor al, al
+    mov cx, -1
+    repne scasb
+    not cx
+    dec cx
+    mov bx, 1
+    sys SYS_HOSTNAME
+    test ax, ax
+    jns ok
+    say hostname_error
+    mov ax, 1
+    ret
+.short:
+    add si, 2
+    call skip_spaces
+    cmp byte [si], 0
+    jne .usage
+    call read_hostname
+    mov di, U(hostname)
+    mov al, '.'
+    mov cx, HOSTNAME_BYTES
+    repne scasb
+    jne .output
+    mov byte [di-1], 0
+    jmp .output
+.usage:
+    say hostname_usage
+    mov ax, 1
+    ret
+.get:
+    call read_hostname
+.output:
+%endif
     say hostname
     say newline
     jmp ok
+
+%ifdef CF_COMMAND_OVERLAYS
+read_hostname:
+    mov dx, U(hostname)
+    xor bx, bx
+    sys SYS_HOSTNAME
+    cmp byte [U(hostname)], 0
+    jne .done
+    push si
+    push di
+    mov si, U(default_hostname)
+    mov di, U(hostname)
+    call copy_string
+    pop di
+    pop si
+.done:
+    ret
+default_hostname db "at286",0
+hostname_usage db "usage: hostname [-s | name]",13,10,0
+hostname_error db "hostname: invalid name or caller is outside the root console",13,10,0
+%endif
 
 %macro uname_data 0
 uname_release db BSD_RELEASE,0
 uname_version db "286BSD ",BSD_RELEASE," #0: AT GENERIC",0
 machine db BSD_MACHINE,0
 system_name db "286BSD",0
+%ifdef CF_COMMAND_OVERLAYS
+hostname times HOSTNAME_BYTES db 0
+%else
 hostname db "at286",0
+%endif
 uname_flags db "snrvmi",0
 uname_values dw U(system_name),U(hostname),U(uname_release),U(uname_version),U(machine),U(uname_ident)
 uname_ident db "GENERIC",0

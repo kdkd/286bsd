@@ -11,6 +11,7 @@ overlay_meminfo:
     call print
     mov al, '@'
     call print_char
+    call read_hostname
     say hostname
     say sysinfo_os
     say system_name

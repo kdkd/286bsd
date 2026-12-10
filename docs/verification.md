@@ -11,6 +11,7 @@ make test-cf-boot
 make test-cf-286 CF_SPLIT_SHELL=1 CF_WIDE=1 DOSBOX_BOOT_CYCLES=1200
 BSD286_TEST_DHCP_LEASE=1 make test-cf-server CF_SPLIT_SHELL=1
 BSD286_TEST_NETMASK=1 make test-cf-server CF_SPLIT_SHELL=1
+BSD286_TEST_HOSTNAME=1 make test-cf-server CF_SPLIT_SHELL=1
 BSD286_TEST_UDP_SOCKET=1 make test-cf-server CF_SPLIT_SHELL=1
 make test-cf-telnet-capacity
 make test-vt-swap

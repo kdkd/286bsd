@@ -1,4 +1,7 @@
 cmd_sysctl:
+%ifdef CF_COMMAND_OVERLAYS
+    call read_hostname
+%endif
     mov byte [U(sysctl_flags)], 0
     mov byte [U(sysctl_failed)], 0
 .option:

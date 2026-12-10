@@ -211,6 +211,7 @@ On the server, the default `rc.local` reads network settings from
 to request a lease at boot, or set `ifconfig_ne0` to an address and mask
 such as `"inet 192.0.2.10 netmask 255.255.255.0"`. Set
 `defaultrouter="192.0.2.1"` if the site needs a static gateway.
+Set `hostname` in the same file to name the system at boot.
 
 For a one-shot clock update on the server build, put `dhclient` followed by
 `ntpdate pool.ntp.org` in `/root/rc.local`. Use `ntpdate -q pool.ntp.org`

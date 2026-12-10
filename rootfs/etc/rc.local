@@ -3,6 +3,9 @@
 
 if test -f /root/rc.conf; then
     if . /root/rc.conf; then
+        if test -n "${hostname-}"; then
+            hostname $hostname
+        fi
         if test "${ifconfig_ne0-}" = DHCP; then
             dhclient
         elif test -n "${ifconfig_ne0-}"; then

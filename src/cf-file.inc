@@ -143,7 +143,8 @@ dos_report_prefix_bytes equ dos_image_report_prefix_end-dos_image_report_prefix
 dos_image_report_suffix db " on DOS CF, read-only files loaded on demand",13,10,0
 dos_image_report_suffix_end:
 dos_report_suffix_bytes equ dos_image_report_suffix_end-dos_image_report_suffix
-%if dos_report_prefix_bytes+12+dos_report_suffix_bytes > 128
+dos_image_report_limit equ dos_image_report+dos_report_prefix_bytes+12+dos_report_suffix_bytes
+%if dos_image_report_limit > 0x100
     %error The DOS image report exceeds the PSP command tail
 %endif
 

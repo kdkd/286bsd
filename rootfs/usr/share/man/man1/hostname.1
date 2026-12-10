@@ -1,0 +1,22 @@
+HOSTNAME(1)               286BSD General Commands              HOSTNAME(1)
+
+NAME
+     hostname - display or set the system name
+
+SYNOPSIS
+     hostname
+     hostname -s
+     hostname name
+
+DESCRIPTION
+     hostname displays the current system name. Use -s to display
+     the first component of a name containing periods.
+
+     The root console can change the name on split-shell CF builds.
+     The name can contain one to 31 letters, digits, periods, hyphens,
+     and underscores. Begin with a letter, digit, or underscore.
+     uname -n and sysctl kern.hostname report the same system name.
+     Set hostname in /root/rc.conf to apply it at boot.
+
+SEE ALSO
+     ifconfig(8)

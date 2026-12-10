@@ -977,7 +977,7 @@ async function checkPagerBack() {
   console.log('Passed: more backs up across CF sectors and mounted source, advances by pages or lines, and streams noninteractive input.');
 }
 
-async function login(client, name) {
+async function login(client, name, hostname = 'at286') {
   tcp(client, 2);
   await waitFor('Telnet login', () => client.terminal.includes('login: '));
   assert.ok(client.terminal.includes('\xff\xfb\x01\xff\xfb\x03'));
@@ -991,7 +991,7 @@ async function login(client, name) {
   }
   const banner = await command(name, 'Welcome to 286BSD/i286', client);
   if (splitShell) {
-    assert.ok(banner.includes(name + '@at286\r\n'), banner);
+    assert.ok(banner.includes(name + '@' + hostname + '\r\n'), banner);
     assert.match(banner, /Memory: +\d+ KiB\r\n/);
     assert.match(banner, /Terminal: \/dev\/ttyp\d/);
   }
@@ -1334,6 +1334,22 @@ async function checkNetmask() {
   assert.equal(dhcpMessages, 2);
   await consoleCommand('netstat -rn', 'default           10.0.2.2');
   console.log('Passed: static and DHCP subnet masks select direct or gateway ARP and preserve valid settings on rejection.');
+}
+
+async function checkHostname() {
+  assert.ok(cfBoot && splitShell, 'hostname testing needs the disk-loaded server');
+  await waitFor('local shell', () => serial.endsWith('at286% '), 9000);
+  const net = await consoleCommand('ifconfig ne0', 'ether');
+  guestMac = Buffer.from(net.match(/ether ([0-9a-f:]+)/)[1].replaceAll(':', ''), 'hex');
+  await login(guest, 'guest');
+  await consoleCommand('hostname demo.at', 'at286% ');
+  await consoleCommand('hostname -s', '\r\ndemo\r\n');
+  await command('uname -n', '\r\ndemo.at\r\n');
+  await command('hostname other.at', 'caller is outside the root console');
+  await command('echo $?', '\r\n1\r\n');
+  await command('sysctl -n kern.hostname', '\r\ndemo.at\r\n');
+  await login(games, 'games', 'demo.at');
+  console.log('Passed: Telnet logins see the console-set hostname, and remote change requests are rejected.');
 }
 
 async function checkNativeUdp() {
@@ -3288,6 +3304,7 @@ try {
   else if (process.env.BSD286_TEST_WORKER_POOL === '1') await checkWorkerPool();
   else if (testDhcpLease) await checkDhcpLease();
   else if (testNetmask) await checkNetmask();
+  else if (process.env.BSD286_TEST_HOSTNAME === '1') await checkHostname();
   else if (testUdpSocket) await checkNativeUdp();
   else if (testTftpPut) await checkTftpPut();
   else if (testSyslog) await checkSyslog();

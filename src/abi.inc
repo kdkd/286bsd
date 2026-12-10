@@ -36,7 +36,7 @@
         %assign USER_BYTES 59*1024+256
     %endif
     %include "cf-boot-defs.inc"
-    %define CF_SHELL_NET_EDIT_LBA 255
+    %define CF_SHELL_NET_EDIT_LBA 256
     %define CF_NET_CATALOG_LBA 576
     %define CF_NET_RUNTIME_LBA 592
     %define CF_SHELL_EXTRA_LBA 608
@@ -158,7 +158,7 @@
 %endif
 %ifdef CF_VT_SWAP
     %define SHELL_BANKS 2
-    %define CF_VT_SWAP_LBA 255
+    %define CF_VT_SWAP_LBA 256
     %assign CF_VT_SWAP_SECTORS (USER_BYTES-1)/512+1
     %assign SHELL_ARENA_BYTES CF_VT_SWAP_SECTORS*512
     %assign SHELL_ARENA_PARAGRAPHS CF_VT_SWAP_SECTORS*32
@@ -550,6 +550,8 @@
 %define SYS_MONOTONIC 117
 %define SYS_SBRK 118
 %define SYS_TTY_PAUSE 119
+%define SYS_HOSTNAME 120
+%define HOSTNAME_BYTES 32
 %define SCRIPT_FRAME_SAVE 0
 %define SCRIPT_FRAME_RESTORE 1
 %define DATE_TEXT_BYTES 20
@@ -606,7 +608,7 @@
 %%done:
 %endmacro
 %ifdef CF_COMMAND_OVERLAYS
-    %assign SYS_LAST_CALL SYS_TTY_PAUSE
+    %assign SYS_LAST_CALL SYS_HOSTNAME
 %elifdef CF_EXTENDED_IO
     %assign SYS_LAST_CALL SYS_RMDIR
 %elifdef CF_ROOT

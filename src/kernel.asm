@@ -984,7 +984,13 @@ protected:
     mov word [tss286+4], STACK_SEG
     mov ax, TSS
     ltr ax
-%ifndef CF_ROOT
+%ifdef CF_COMMAND_OVERLAYS
+    ; Keep the first DOS PSP words for boot-path detection.
+    xor ax, ax
+    mov di, PSP_STATE_START
+    mov cx, 0x100-PSP_STATE_START
+    rep stosb
+%elifndef CF_ROOT
     ; Real-mode startup has finished with the DOS PSP.
     xor ax, ax
     mov di, PSP_STATE_START
@@ -993,7 +999,6 @@ protected:
 %endif
 %ifdef CF_NATIVE_SOCKETS
     ; Reclaim the loader prefix for network state after saving it for exports.
-    xor ax, ax
     mov di, rx_packet
     mov cx, net_boot_state_end-rx_packet
     rep stosb
@@ -1775,6 +1780,7 @@ sysvec:
     dw syscall.monotonic
     dw proc_sbrk
     dw proc_tty_pause
+    dw proc_hostname
 %endif
 %if ($-sysvec)/2 != SYS_LAST_CALL+1
     %error Syscall table and dispatch limit do not agree
@@ -2015,6 +2021,7 @@ TEMPLATE_BYTES equ template_end-entry
 %include "clock.inc"
 %ifdef CF_COMMAND_OVERLAYS
 %include "clock-set.inc"
+%include "hostname-kernel.inc"
 %endif
 %include "link.inc"
 %include "swap.inc"
@@ -2086,7 +2093,26 @@ dns_bss
 
 bss_start:
 IMAGE_BYTES equ bss_start-entry
-%ifndef CF_ROOT
+%ifdef CF_COMMAND_OVERLAYS
+absolute PSP_STATE_START
+%ifdef CF_NATIVE_SOCKETS
+dhcp_bss
+%endif
+kernel_hostname resb HOSTNAME_BYTES
+psp_state_end:
+%if psp_state_end > dos_image_report
+    %error Protected-mode state overlaps the DOS image report
+%endif
+absolute dos_image_report_limit
+icmp_bss
+rtc_bss
+rtc_weekday resb 1
+bootstrap_bss
+psp_tail_state_end:
+%if psp_tail_state_end > 0x100
+    %error Protected-mode state overlaps the kernel entry point
+%endif
+%elifndef CF_ROOT
 absolute PSP_STATE_START
 dhcp_bss
 icmp_bss
@@ -2222,18 +2248,21 @@ npx_word resw 1
 shift_state resb 1
 %ifndef CF_NATIVE_SOCKETS
 kernel_net_bss
-%endif
 %ifdef CF_ROOT
 dhcp_bss
+%endif
+%endif
+%ifdef CF_ROOT
+%ifndef CF_COMMAND_OVERLAYS
 icmp_bss
 rtc_bss
 %endif
-%ifdef CF_COMMAND_OVERLAYS
-rtc_weekday resb 1
 %endif
 swap_bss
 %ifdef CF_ROOT
+%ifndef CF_COMMAND_OVERLAYS
 bootstrap_bss
+%endif
 %endif
 srcfs_bss
 diskfs_bss
@@ -2242,9 +2271,7 @@ logdisk_bss
 %endif
 vfs_bss
 %ifdef CF_COMMAND_OVERLAYS
-    execl_bss
-%endif
-%ifdef CF_COMMAND_OVERLAYS
+execl_bss
 vfs_directory_bss
 %endif
 %ifdef CF_ROOT
