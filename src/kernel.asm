@@ -980,6 +980,9 @@ patch_base:
 %include "cpu-clock.inc"
 %include "boot-bios.inc"
 %endif
+%ifdef CF_NATIVE_SOCKETS
+%include "memory-probe.inc"
+%endif
 
 protected:
     mov ax, KD
@@ -1004,13 +1007,6 @@ protected:
     mov cx, psp_state_end-PSP_STATE_START
     rep stosb
 %endif
-%ifdef CF_NATIVE_SOCKETS
-    ; The loader and protected-mode setup have finished using this prefix.
-reclaim_startup:
-    mov di, rx_packet
-    mov cx, net_boot_state_end-rx_packet
-    rep stosb
-%endif
     mov ax, STORE_SEG
     mov es, ax
     xor ax, ax
@@ -1031,6 +1027,13 @@ reclaim_startup:
     push ds
     pop es
 
+%ifdef CF_NATIVE_SOCKETS
+    ; The initial stores, stack, and loader no longer need this prefix.
+reclaim_startup:
+    mov di, rx_packet
+    mov cx, net_boot_state_end-rx_packet
+    rep stosb
+%endif
     call swap_init
     call console_init
 %ifdef CF_VGA_CACHE
@@ -1819,7 +1822,7 @@ boot_bios_date db "??/??/??",13,10
 %else
          db "cpu0: 80286 instruction set, protected mode",13,10
 %endif
-         db "kernel: 16-bit interrupt gates, PIT scheduler, ring-3 processes",13,10
+         db "kernel: PIT scheduler, ring-3 processes",13,10
 %ifdef CF_COMMAND_OVERLAYS
          db 0
 vga_boot_msg:
@@ -1829,7 +1832,7 @@ boot_vga_suffix db 13,10,0
 %ifdef CF_COMMAND_OVERLAYS
     ; Comma, space, seven decimal digits, and the VBE suffix.
     times 9+vbe_memory_suffix_end-vbe_memory_suffix-3 db 0
-boot_video_rom_msg db "vgabios0: option ROM at 0xc0000,      "
+boot_video_rom_msg db "vgabios0: ROM 0xc0000,      "
 boot_video_rom_size_end:
     db " bytes, CRC16 0x0000"
 boot_video_rom_crc_end:
@@ -1844,8 +1847,8 @@ serial_msg_end:
 no_serial_msg db "sio0: no UART for COM1",13,10,0
 dos_stage_msg db "dos0: preloaded 286SRC.NSK",13,10,0
 probe_msg db "isa0: ISA bus",13,10
-          db "atpic0: cascaded 8259 PIC at 0x20 and 0xa0",13,10
-          db "attimer0: 8254 PIT at 0x40, IRQ 0, 100 Hz",13,10
+          db "atpic0: 8259 PICs at 0x20 and 0xa0",13,10
+          db "attimer0: 8254 at 0x40, IRQ 0, 100 Hz",13,10
           db "proc: "
 %assign probe_shell_digit '0'+CONVENTIONAL_TTYS
 %assign probe_worker_digit '0'+PROC_COUNT-TTY_COUNT
@@ -1853,13 +1856,13 @@ probe_shell_count db probe_shell_digit," shells and ",probe_worker_digit," worke
 %if TTY_COUNT > CONVENTIONAL_TTYS
 boot_tty_limit dw CONVENTIONAL_TTYS
 %endif
-keyboard_msg db "atkbdc0: AT keyboard controller at 0x60 and 0x64",13,10,0
+keyboard_msg db "atkbdc0: AT keyboard controller at 0x60/0x64",13,10,0
 no_keyboard_msg db "atkbdc0: no response at 0x64",13,10,0
 boot_kib dw 0
 %ifdef CF_COMMAND_OVERLAYS
 boot_equipment db 0
 npx_msg db "npx0: 80287-compatible math coprocessor (BIOS)",13,10,0
-no_npx_msg db "npx0: no math coprocessor reported by BIOS",13,10,0
+no_npx_msg db "npx0: no coprocessor (BIOS)",13,10,0
 %endif
 boot_extended dw 0
 boot_high dw 0
@@ -1868,7 +1871,7 @@ boot_reclaimed dw 0
 %endif
 template_real dw 0
 memory_boot_msg db "extended memory = "
-memory_digits db "00000 KiB (BIOS, 24-bit address limit)",13,10,0
+memory_digits db "00000 KiB (BIOS, 24-bit limit)",13,10,0
 memory_low_msg db "vm0: process arenas in conventional memory",13,10,0
 memory_high_msg db "vm0: process arenas mapped above 1 MiB",13,10,0
 %ifdef CF_COMMAND_OVERLAYS
@@ -2010,6 +2013,9 @@ TEMPLATE_BYTES equ template_end-entry
     %error The boot serial message must be in the saved loader prefix
 %endif
 
+%ifndef CF_NATIVE_SOCKETS
+%include "memory-probe.inc"
+%endif
 %include "memory.inc"
 %include "console.inc"
 %ifdef CF_COMMAND_OVERLAYS
@@ -2139,37 +2145,6 @@ ata_errors resd 1
 %endif
 %endmacro
 
-; Login and pipe state is first used after reclaim_startup.
-%macro session_bss 0
-session_user resw TTY_COUNT
-session_login resw TTY_COUNT
-%ifdef CF_COMMAND_OVERLAYS
-session_stamp_date resw TTY_COUNT
-session_stamp_time resw TTY_COUNT
-%endif
-session_input resw TTY_COUNT
-login_head resw 1
-login_used resw 1
-login_current resw TTY_COUNT
-boot_count resw 1
-log_head resw 1
-log_used resw 1
-%ifdef CF_COMMAND_OVERLAYS
-log_sequence resw 1
-%endif
-shared_revision resw 1
-home_revision resw HOME_ACCOUNTS
-%ifdef CF_ROOT
-startup_seen resb 1
-%endif
-capture_on resw TTY_COUNT
-%ifdef CF_COMMAND_OVERLAYS
-capture_stderr resw TTY_COUNT
-capture_spill resw TTY_COUNT
-pipe_record resw TTY_COUNT
-%endif
-%endmacro
-
 bss_start:
 IMAGE_BYTES equ bss_start-entry
 %ifdef CF_COMMAND_OVERLAYS
@@ -2220,11 +2195,7 @@ fat_bss
 diskfs_bss
 process_ttys resw PROC_COUNT
 tty_feed_state resw PROC_COUNT
-session_bss
-net_boot_state_end:
-%if net_boot_state_end-rx_packet > reclaim_startup-start
-    %error Reclaimed startup state overlaps live kernel code
-%endif
+net_device_state_end:
 %endif
 absolute bss_start
 load_base resd 1
@@ -2240,7 +2211,37 @@ active resw PROC_COUNT
 process_ttys resw PROC_COUNT
 %endif
 tty_feed_state resw PROC_COUNT
-session_bss
+%else
+; Login and pipe routing state is first used after reclaim_startup.
+session_bss_resume:
+absolute net_device_state_end
+%endif
+session_user resw TTY_COUNT
+session_login resw TTY_COUNT
+%ifdef CF_COMMAND_OVERLAYS
+session_stamp_date resw TTY_COUNT
+session_stamp_time resw TTY_COUNT
+%endif
+session_input resw TTY_COUNT
+login_head resw 1
+login_used resw 1
+login_current resw TTY_COUNT
+boot_count resw 1
+log_head resw 1
+log_used resw 1
+%ifdef CF_COMMAND_OVERLAYS
+log_sequence resw 1
+%endif
+shared_revision resw 1
+home_revision resw HOME_ACCOUNTS
+%ifdef CF_ROOT
+startup_seen resb 1
+%endif
+capture_on resw TTY_COUNT
+%ifdef CF_COMMAND_OVERLAYS
+capture_stderr resw TTY_COUNT
+capture_spill resw TTY_COUNT
+pipe_record resw TTY_COUNT
 %endif
 capture_size resw TTY_COUNT
 capture_lines resw TTY_COUNT
@@ -2268,6 +2269,14 @@ cpu_idle_ticks resb 1
 cpu_user_percent resb 1
 cpu_system_percent resb 1
 cpu_idle_percent resb 1
+%endif
+%ifdef CF_NATIVE_SOCKETS
+swap_bss
+net_boot_state_end:
+%if net_boot_state_end-rx_packet > reclaim_startup-start
+    %error Reclaimed startup state overlaps live kernel code
+%endif
+absolute session_bss_resume
 %endif
 vga_state:
 vga_pos resw 1
@@ -2333,7 +2342,9 @@ icmp_bss
 rtc_bss
 %endif
 %endif
+%ifndef CF_NATIVE_SOCKETS
 swap_bss
+%endif
 %ifdef CF_ROOT
 %ifndef CF_COMMAND_OVERLAYS
 bootstrap_bss

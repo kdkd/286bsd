@@ -108,9 +108,7 @@ probe_video_rom:
     xor ax, ax
     mov al, [2]
     test al, al
-    jz .absent
-    cmp al, 127
-    ja .absent
+    jle .absent
     shl ax, 9
     push ax
     mov cx, ax

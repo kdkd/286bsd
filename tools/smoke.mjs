@@ -2653,7 +2653,7 @@ async function runTests() {
   }
   const bootLog = await command('dmesg', 'atkbdc0: AT keyboard controller');
   if (splitShell) assert.match(bootLog,
-    /\r\nnpx0: (?:80287-compatible math coprocessor \(BIOS\)|no math coprocessor reported by BIOS)\r\n/);
+    /\r\nnpx0: (?:80287-compatible math coprocessor|no coprocessor) \(BIOS\)\r\n/);
   await command('logger an operator was here', 'at286% ', operator);
   await command('cat /var/log/messages', 'operator: an operator was here');
   const lastLog = await command('tail -n 1 /var/log/messages', 'operator: an operator was here');
