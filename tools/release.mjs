@@ -372,10 +372,15 @@ try {
     await command('sh /usr/src/ports/install-workstation.sh');
     await command('echo $?', '\r\n0\r\n');
     await command('write /root/rc export PATH=/root/bin:/spool/bin');
+    if (xtideRelease) {
+      await command('write /root/rc.conf ifconfig_ne0=DHCP');
+      await command('echo $?', '\r\n0\r\n');
+    }
     await command('halt', 'System halted', false);
   });
   const ataInstalled = xtideRelease ? readDosPartition(serverDisk) : null;
   await bootImage(serverImage, async (command) => {
+    if (xtideRelease) await command('cat /root/rc.conf', '\r\nifconfig_ne0=DHCP\r\n');
     await command('netstat', 'udp   *.514');
     const installed = await command('ls -1 /spool/bin');
     for (const name of new Set([...ports, ...extraPorts, ...serverPorts, 'tr'])) {

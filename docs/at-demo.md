@@ -3,6 +3,8 @@
 Use the XTIDE server bundle on a bootable FreeDOS FAT16 card. Copy the
 matching `286NET.COM` and `286NET.IMG` to the DOS drive. The standard
 XTIDE bundle uses the controller at `0x300` and an NE2000 at `0x320`.
+The packaged server requests a DHCP lease at startup. Edit
+`/root/rc.conf` to configure a static address instead.
 Use an isolated LAN for the passwordless demo accounts. See the
 [DOS CF guide](dos-cf.md) for the card and serial setup.
 
