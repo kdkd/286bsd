@@ -778,6 +778,10 @@ cf_cache_fetch:
     and word [cf_cache_next], (CF_DATA_CACHE_SLOTS-1)*2
 .read:
     mov word [cf_cache_lba+bx], 0
+%ifdef CF_VGA_CACHE
+    call vga_cache_get
+    jnc .loaded
+%endif
     push es
     push di
     push si
@@ -799,6 +803,10 @@ cf_cache_fetch:
     pop di
     pop es
     jc .done
+%ifdef CF_VGA_CACHE
+    call vga_cache_put
+.loaded:
+%endif
     mov [cf_cache_lba+bx], dx
     jmp .copy
 .hit:
@@ -822,6 +830,17 @@ proc_cf_cache:
     call kdecimal
     mov si, kernel_newline
     call tty_puts
+%ifdef CF_VGA_CACHE
+    cmp byte [vga_cache_on], 0
+    je .done
+    mov si, vga_cache_msg
+    call tty_puts
+    mov ax, [vga_cache_hits]
+    call kdecimal
+    mov si, kernel_newline
+    call tty_puts
+.done:
+%endif
     jmp vfs_empty
 
 cf_cache_hits_text db "CF data cache hits ",0

@@ -212,6 +212,21 @@ cf-boot: $(CF_COM) $(CF_SHELL) $(CF_SERVER_SOURCE) build/cf-mbr.bin
 	    $(NODE) tools/mkbuilddisk.mjs $(CF_LAYOUT) "$$scratch/partition.img" $(CF_COM) $(CF_LISTING) $(CF_SHELL) $(CF_SERVER_SOURCE) && \
 	    $(NODE) tools/mkcfboot.mjs "$(or $(DISK),build/cf-boot.img)" build/cf-mbr.bin "$$scratch/partition.img"
 
+.PHONY: cf-vga-cache test-vga-cache
+cf-vga-cache:
+	$(MAKE) cf-boot CF_NET=0 CF_SPLIT_SHELL=1 CF_WIDE=1 CF_VT_SWAP=0 \
+	    CF_COM=build/286ATVGACF.COM CF_LISTING=build/kernel-at-vga-cf.lst \
+	    DISK="$(or $(DISK),build/cf-vga-cache.img)"
+
+build/286ATVGACF.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-at-cf-split.inc | build
+	$(NASM) -DCF_ROOT=1 -DNO_NIC=1 -DCF_SPLIT_SHELL=1 -DCF_VGA_CACHE=1 \
+	    '-DSHELL_INCLUDE="shell-at-cf-split.inc"' -I src/ -I build/ -f bin -l build/kernel-at-vga-cf.lst -o $@ $<
+
+test-vga-cache:
+	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
+	    $(MAKE) cf-vga-cache DISK="$$scratch/disk.img" && \
+	    $(NODE) tools/vga-cache-test.mjs "$(QEMU)" "$$scratch/disk.img"
+
 run-cf:
 	$(QEMU) $(QEMU_CF) $(if $(filter 1,$(CF_NET)),$(QEMU_NET)) \
 	    -drive "file=$(or $(DISK),build/cf-boot.img),if=ide,format=raw" -serial stdio

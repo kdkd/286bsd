@@ -36,6 +36,26 @@ On split-shell CF builds, `tail -n +3 file` starts at the third line.
 Use `tail -c +3 file` to start at the third byte. Both forms accept
 regular files and standard input and continue through the end of input.
 
+## Experimental VGA sector cache
+
+Build and boot the workstation with the optional VGA cache.
+
+```sh
+make cf-vga-cache
+make run-cf DISK=build/cf-vga-cache.img
+```
+
+The kernel tests an unused color-text plane and uses 32 KiB of it as a
+second-level cache for read-only CF root sectors. `diskctl cache` shows
+the VGA hit counter when the probe succeeds. Read a stock file such as
+`/usr/share/man/whatis` twice to see the counter change. Entering VGA
+graphics discards the cached entries. The ordinary CF cache serves
+requests while graphics is active or if the probe fails at boot.
+
+Run `make test-vga-cache` to verify the cache and graphics transitions
+in QEMU with and without an ISA VGA adapter. The cache has been tested
+in QEMU. The physical IBM AT currently runs the standard server image.
+
 ## Boot and memory layout
 
 The kernel schedules shells and workers in protected mode. The

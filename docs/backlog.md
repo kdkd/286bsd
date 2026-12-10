@@ -115,7 +115,7 @@
    Telnet, and run a workload while showing the machine's hardware
    report and timing. The [IBM AT demo](at-demo.md) has the commands.
 10. Identify the physical AT's VGA card and its installed video RAM.
-    Try an opt-in cache for rereadable CF blocks in an unused VGA text
-    plane, with the normal system-memory cache as a fallback. Test text
-    and graphics mode transitions before considering writable `/tmp`
-    data. Banks beyond standard VGA memory need card-specific access.
+    The optional workstation image caches read-only CF root sectors in
+    an unused VGA text plane. QEMU verifies graphics mode transitions
+    and fallback without VGA. Banks beyond standard VGA memory need
+    card-specific access. [VGA cache testing](cf-storage.md#experimental-vga-sector-cache)

@@ -141,6 +141,9 @@ vga_enter_graphics:
     call vga_enable_display
     jmp .bad
 .text_mode:
+%ifdef CF_VGA_CACHE
+    call vga_cache_invalidate
+%endif
     mov dx, 0x3c6
     in al, dx
     mov [vga_saved_mask], al

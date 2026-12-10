@@ -1029,6 +1029,9 @@ protected:
 
     call swap_init
     call console_init
+%ifdef CF_VGA_CACHE
+    call vga_cache_probe
+%endif
     mov si, boot_msg
     call boot_log
 %ifdef CF_COMMAND_OVERLAYS
@@ -1997,6 +2000,9 @@ TEMPLATE_BYTES equ template_end-entry
 %include "console.inc"
 %ifdef CF_COMMAND_OVERLAYS
 %include "vga-graphics.inc"
+%ifdef CF_VGA_CACHE
+%include "vga-cache.inc"
+%endif
 %include "ps2-mouse.inc"
 %endif
 %include "ansi.inc"
@@ -2242,6 +2248,9 @@ vga_active resb 1
 %ifdef CF_COMMAND_OVERLAYS
 vga_graphics_bss
 ps2_mouse_bss
+%ifdef CF_VGA_CACHE
+vga_cache_bss
+%endif
 %endif
 %ifdef CF_VT_SWAP
 vt_resident resb 1
