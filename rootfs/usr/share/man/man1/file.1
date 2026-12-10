@@ -1,0 +1,16 @@
+FILE(1)                  286BSD General Commands Manual                 FILE(1)
+
+NAME
+     file - determine file types
+
+SYNOPSIS
+     file [-b] path ...
+
+DESCRIPTION
+     file prints the type of each path in operand order. With -b it prints
+     the descriptions alone. Use -- before a path that starts with a hyphen.
+
+     file reports the file type known to the system catalog and filesystem.
+
+     The exit status is 0 if each operand was described, 1 for a missing
+     or unreadable file, or 2 for invalid arguments.

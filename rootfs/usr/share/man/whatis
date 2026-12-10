@@ -25,6 +25,7 @@ ferror(3) - test the error indicator of a stream
 fetch(1) - retrieve a file over HTTP
 fgetc(3) - read a byte from a file stream
 fgets(3) - read a line from a file stream
+file(1) - determine file types
 fmt(1) - reflow text paragraphs
 fopen(3) - open a native file stream
 fork(2) - create a child of a native process
