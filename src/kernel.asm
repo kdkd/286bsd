@@ -2099,6 +2099,9 @@ absolute PSP_STATE_START
 dhcp_bss
 %endif
 kernel_hostname resb HOSTNAME_BYTES
+cf_cache_next resw 1
+cf_cache_hits resw 1
+cf_cache_misses resw 1
 psp_state_end:
 %if psp_state_end > dos_image_report
     %error Protected-mode state overlaps the DOS image report

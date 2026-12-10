@@ -1667,8 +1667,5 @@ spool_parent_id resw 1
 spool_exclude resw 1
 %ifdef CF_COMMAND_OVERLAYS
 cf_cache_lba resw CF_DATA_CACHE_SLOTS
-cf_cache_next resw 1
-cf_cache_hits resw 1
-cf_cache_misses resw 1
 %endif
 %endmacro
