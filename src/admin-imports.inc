@@ -54,6 +54,7 @@ admin_import "fat_rewind", fat_rewind
 admin_import "fat_short_name", fat_short_name
 admin_import "fat_stat", fat_stat
 admin_import "file_error", file_error
+admin_import "file_kind", file_kind
 admin_import "shell_path_operand", shell_path_operand
 admin_import "files", files
 admin_import "files_end", files_end

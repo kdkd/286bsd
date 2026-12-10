@@ -1,7 +1,41 @@
 cmd_cksum:
 %ifdef CF_COMMAND_OVERLAYS
-    call shell_path_operand
+    cmp byte [si], 0
+    je cksum_input
+    call shell_path_quoted
+    jc .words
+    ; The shell historically accepts an unquoted pathname with spaces.
+    ; Prefer the whole operand when it names an existing file.
+    push si
+.space:
+    lodsb
+    test al, al
+    jz .one
+    cmp al, ' '
+    ja .space
+    pop si
+    push si
+    call file_kind
+    pop si
+    jnc cksum_input
+.words:
+    mov byte [U(crc_failed)], 0
+.next:
+    call shell_path_word
     jc file_error
+    push si
+    mov si, dx
+    call cksum_input
+    pop si
+    or [U(crc_failed)], al
+    cmp byte [si], 0
+    jne .next
+    xor ax, ax
+    mov al, [U(crc_failed)]
+    ret
+.one:
+    pop si
+cksum_input:
     call disk_input_operand
 %endif
     push si
@@ -168,4 +202,7 @@ crc_offset dw 0
 crc_size dd 0
 crc_low dw 0
 crc_high dw 0
+%ifdef CF_COMMAND_OVERLAYS
+crc_failed db 0
+%endif
 

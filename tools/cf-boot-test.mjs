@@ -1816,6 +1816,11 @@ async function checkRecursiveCopy(command) {
   assert.match(checksum, /\r\n\d+ \d+ \/spool\/cp-copy\/inner lab\/source\r\n/);
   const quoted = await command('cksum "/spool/cp-copy/inner lab/source"', prompt);
   assert.equal(quoted.split('\r\n')[1], checksum.split('\r\n')[1]);
+  const leafSum = await command('cksum /spool/cp-copy/leaf', prompt);
+  const both = await command('cksum "/spool/cp-copy/inner lab/source" /spool/cp-copy/leaf', prompt);
+  assert.deepEqual(both.split('\r\n').slice(1, 3), [quoted.split('\r\n')[1], leafSum.split('\r\n')[1]]);
+  await command('cksum /spool/missing-sum /spool/cp-copy/leaf', leafSum.split('\r\n')[1]);
+  await command('echo $?', '\r\n1\r\n');
   await command('test -d "/spool/cp-copy/inner lab/empty"', prompt);
   await command('echo $?', '\r\n0\r\n');
   await command('cp -R /spool/cp-tree /spool/cp-copy /spool/cp-parent', prompt);

@@ -122,7 +122,9 @@ disk-backed slots.
 Each file can hold up to 65,535 bytes. Native programs can
 create, read, overwrite, append, seek, and truncate its files. The shell
 can list and remove them. `cat`, `head`, `more`, `cksum`, `wc`, and `grep` stream
-their contents. The disk-loaded shell build caches four CF root or spool
+their contents. `cksum` accepts several files and continues after a
+failed read. Quote paths containing spaces when passing several files.
+The disk-loaded shell build caches four CF root or spool
 data sectors for native reads, shell streaming, and FTP and HTTP downloads.
 `diskctl cache` reports hits and misses, with counters that wrap at
 65,536. `diskctl io` reports how many 512-byte sectors the driver has
