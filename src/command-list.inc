@@ -102,10 +102,27 @@ command_list_split:
     test ax, ax
     jnz .bad_substitution
 .scan_tail:
-    xor ah, ah
-    call command_list_operator
+    mov bx, si
+.probe:
+    lodsb
     test al, al
     jz .scan_end
+    cmp al, ';'
+    je .parse
+    cmp al, '|'
+    je .pair
+    cmp al, '&'
+    jne .probe
+.pair:
+    cmp al, [si]
+    jne .probe
+.parse:
+    mov si, bx
+    call script_list_operator
+    mov di, dx
+    cmp al, 1
+    jb .scan_end
+    je .bad_group
 .found:
     pop cx
     xor bx, bx
@@ -141,6 +158,8 @@ command_list_split:
     jbe .bad_group
     call script_group_tail
     jnc .found_group
+    cmp al, '|'
+    je .scan_tail
 .bad_group:
     pop si
     jmp .bad
@@ -148,70 +167,6 @@ command_list_split:
     test al, al
     jnz .found
     jmp .scan_end
-
-; Return the next unquoted list separator in AL, or zero at the end.
-; DI includes preceding whitespace and SI points past the operator.
-; A nonzero AH also recognizes an unquoted closing parenthesis.
-command_list_operator:
-    xor bx, bx
-    xor cx, cx
-    xor dx, dx
-.byte:
-    call shell_arg_byte
-    jc .scan_end
-    jz .delimiter
-    test dx, dx
-    jnz .byte
-    cmp al, '$'
-    je .dollar
-    jcxz .outside
-    cmp al, '}'
-    jne .byte
-    dec cx
-    jmp .byte
-.outside:
-    ; Keep the start of a real whitespace run. Quoted or escaped
-    ; spaces never reach .delimiter.
-    dec si
-    cmp si, bx
-    je .candidate
-    mov di, si
-.candidate:
-    inc si
-    cmp al, ')'
-    jne .separator
-    test ah, ah
-    jnz .found
-    jmp .byte
-.separator:
-    cmp al, ';'
-    je .found
-    cmp al, '&'
-    je .pair
-    cmp al, '|'
-    jne .byte
-.pair:
-    cmp al, [si]
-    jne .byte
-    inc si
-.found:
-    ret
-.dollar:
-    cmp byte [si], '{'
-    jne .byte
-    inc cx
-    inc si
-    jmp .byte
-.delimiter:
-    cmp byte [si], 0
-    je .scan_end
-    mov di, si
-    call skip_spaces
-    mov bx, si
-    jmp .byte
-.scan_end:
-    xor al, al
-    ret
 
 script_group_tail:
     call skip_spaces

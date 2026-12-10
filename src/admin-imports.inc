@@ -11,6 +11,9 @@ admin_import "dot_exit", dot_exit
 admin_import "disk_input_operand", disk_input_operand
 admin_import "exec_path", exec_path
 admin_import "exec_path_set", exec_path_set
+admin_import "eval_active", eval_active
+admin_import "eval_buffer", eval_buffer
+admin_import "eval_run", eval_run
 admin_import "fat_block_index", fat_block_index
 admin_import "fat_cluster", fat_cluster
 admin_import "fat_dir_step", fat_dir_step
@@ -37,6 +40,8 @@ admin_import "open_file", open_file
 admin_import "parse_line_count.number", parse_line_count.number
 admin_import "path_buf", path_buf
 admin_import "pipe_count", pipe_count
+admin_import "pipe_length", pipe_length
+admin_import "PIPE_STATE_BYTES", PIPE_STATE_BYTES
 admin_import "print", print
 admin_import "print_char", print_char
 admin_import "print_dword", print_dword
@@ -53,6 +58,7 @@ admin_import "script_options", script_options
 admin_import "script_stop", script_stop
 admin_import "shell_overlay_base", shell_overlay_base
 admin_import "shell_path_word", shell_path_word
+admin_import "shell_string_word", shell_string_word
 admin_import "shell_vars_used", shell_vars_used
 admin_import "skip_spaces", skip_spaces
 admin_import "source_entry", source_entry

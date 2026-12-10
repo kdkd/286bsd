@@ -28,7 +28,6 @@ shell_import "language_cc_source", cc_source
 shell_import "language_cmd_bg", cmd_bg
 shell_import "language_cmd_stop", cmd_stop
 shell_import "language_command_list_raw", command_list_raw
-shell_import "language_command_list_operator", command_list_operator
 shell_import "language_script_group_close", script_group_close
 shell_import "language_script_group_start", script_group_start
 shell_import "language_script_group_tail", script_group_tail
@@ -45,15 +44,15 @@ shell_import "language_edit_interrupt", edit_interrupt
 shell_import "language_edit_pos", edit_pos
 shell_import "language_edit_size", edit_size
 shell_import "language_empty_string", empty_string
-shell_import "language_eval_active", eval_active
 shell_import "language_eval_buffer", eval_buffer
-shell_import "language_eval_run", eval_run
 shell_import "language_exec_path", exec_path
 shell_import "language_exec_path_set", exec_path_set
 shell_import "language_file_append", file_append
 shell_import "language_file_error", file_error
 shell_import "language_file_source", file_source
 shell_import "language_getopts_offset", getopts_offset
+shell_import "language_group_capture_active", group_capture_active
+shell_import "language_group_source", group_source
 shell_import "language_identity", identity
 shell_import "language_init_home", init_home
 shell_import "language_input_disk_path", input_disk_path

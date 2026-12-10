@@ -14,7 +14,6 @@
 %define cmd_env overlay_env
 %include "env.inc"
 %undef cmd_env
-%include "eval.inc"
 make_options_code
 %include "completion.inc"
 %define cmd_mount_msdos overlay_mount_msdos

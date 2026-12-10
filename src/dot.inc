@@ -1,4 +1,6 @@
 overlay_dot:
+    cmp byte [U(group_capture_active)], 0
+    jne .context
     mov ax, [U(pipe_count)]
     or ax, [U(input_redirect_path)]
     or ax, [U(redirect_path)]

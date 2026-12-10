@@ -29,24 +29,21 @@ run_line_segment:
     call substitute_assignment
     jmp script_check_failure
 .group:
-    push si
-    call script_group_end
-    pop si
-    cmp ax, 1
-    jbe run_command_list.missing_command
-    mov di, ax
-    cmp byte [si], '('
-    je .subshell
-.trim_group:
-    dec di
-    cmp byte [di], ';'
-    jne .trim_group
-    mov byte [di], 0
-    inc si
+    call prepare_group
+    test ax, ax
+    jnz .private_group
     jmp run_command_list
-.subshell:
-    mov byte [di], 0
-    inc si
+.private_group:
+    cmp ax, 2
+    jb run_command_list.missing_command
+    ja .piped_group
+    call run_subshell_group
+    jmp script_check_failure
+.piped_group:
+    call run_line_pipeline
+    mov word [U(group_source)], 0
+    ret
+run_subshell_group:
     push si
     call subshell_save
     pop si
@@ -62,10 +59,10 @@ run_line_segment:
     sys SYS_FAULT
 .restored:
     pop ax
-    jmp script_check_failure
+    ret
 .subshell_space:
     mov ax, 1
-    jmp script_check_failure
+    ret
 run_line_pipeline:
     call run_time_pipeline
     cmp word [U(script_here_length)], 0
@@ -592,7 +589,19 @@ capture_pipeline:
     mov bx, CAPTURE_SPILL_FLAG
     or bx, dx
     sys SYS_CAPTURE
+    xor ax, ax
+    xchg ax, [U(group_source)]
+    test ax, ax
+    jz .plain
+    mov byte [si], 0
+    mov si, ax
+    inc byte [U(group_capture_active)]
+    call run_subshell_group
+    dec byte [U(group_capture_active)]
+    jmp .captured
+.plain:
     call execute_line
+.captured:
     mov dx, ax
     mov bx, CAPTURE_PIPE_NEXT
     sys SYS_CAPTURE
@@ -906,6 +915,14 @@ shell_arg_byte:
 %endif
 
 pipeline_syntax:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(group_capture_active)], 0
+    je .ordinary
+    call group_capture_error
+    stc
+    ret
+.ordinary:
+%endif
     say pipeline_usage
     mov ax, 2
 %ifdef CF_COMMAND_OVERLAYS
@@ -946,4 +963,7 @@ redirect_length dw 0
 redirect_append db 0
 %ifdef CF_COMMAND_OVERLAYS
 redirect_expand db 0
+PIPE_STATE_BYTES equ $-pipe_length
+group_source dw 0
+group_capture_active db 0
 %endif

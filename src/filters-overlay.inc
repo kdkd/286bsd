@@ -14,6 +14,15 @@
 %define parse_operators overlay_parse_operators
 %include "pipeline-parse.inc"
 %undef parse_operators
+overlay_group_capture_error:
+    mov dx, U(group_capture_usage)
+    mov cx, group_capture_usage_end-group_capture_usage
+    call write_stderr_span
+    mov ax, 2
+    ret
+
+group_capture_usage db "sh: use simple commands in the first pipeline group",13,10
+group_capture_usage_end:
 %include "cat-format.inc"
 %include "line-tools.inc"
 %include "manual.inc"

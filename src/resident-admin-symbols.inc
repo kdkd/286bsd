@@ -2,6 +2,7 @@ resident_symbol "hostname", hostname
 resident_symbol "overlay_cksum", overlay_cksum
 resident_symbol "overlay_date", overlay_date
 resident_symbol "overlay_dhclient", overlay_dhclient
+resident_symbol "overlay_eval", overlay_eval
 resident_symbol "overlay_find", overlay_find
 resident_symbol "overlay_host", overlay_host
 resident_symbol "overlay_hostname", overlay_hostname

@@ -34,6 +34,8 @@ probe_substitution:
     ret
 
 substitute_assignment:
+    cmp byte [U(group_capture_active)], 0
+    jne pipeline_syntax
     call shell_prepare_substitution
     test ax, ax
     jnz .done

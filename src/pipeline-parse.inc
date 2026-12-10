@@ -76,6 +76,8 @@ parse_operators:
     mov byte [di], 0
 .dispatch:
 %ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(group_capture_active)], 0
+    jne .error
     cmp al, '2'
     je .stderr_suffix
 %endif

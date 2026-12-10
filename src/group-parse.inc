@@ -77,3 +77,115 @@ overlay_group_end:
     mov ax, di
     pop bp
     ret
+
+overlay_prepare_group:
+    push si
+    call overlay_group_end
+    test ax, ax
+    jz .bad_saved
+    mov di, ax
+    call skip_spaces
+    mov dl, [si]
+    pop si
+    cmp dl, '|'
+    je .piped
+    cmp byte [si], '('
+    je .private
+.trim:
+    dec di
+    cmp byte [di], ';'
+    jne .trim
+    xor ax, ax
+    jmp .finish
+.private:
+    mov ax, 2
+.finish:
+    mov byte [di], 0
+    inc si
+    ret
+.piped:
+    cmp byte [U(group_capture_active)], 0
+    jne .bad
+    ; Give the regular pipeline parser a first stage with no operators.
+    ; The capture path uses the saved body when it reaches that stage.
+    inc si
+    mov [U(group_source)], si
+    mov byte [di], '.'
+    mov si, di
+    mov ax, 3
+    ret
+.bad_saved:
+    pop si
+.bad:
+    mov ax, 1
+    ret
+
+overlay_list_operator:
+    xor ah, ah
+    call command_list_operator
+    mov dx, di
+    ret
+
+; Return the next unquoted list separator in AL, or zero at the end.
+; DI includes preceding whitespace and SI points past the operator.
+; A nonzero AH also recognizes an unquoted closing parenthesis.
+command_list_operator:
+    xor bx, bx
+    xor cx, cx
+    xor dx, dx
+.byte:
+    call shell_arg_byte
+    jc .scan_end
+    jz .delimiter
+    test dx, dx
+    jnz .byte
+    cmp al, '$'
+    je .dollar
+    jcxz .outside
+    cmp al, '}'
+    jne .byte
+    dec cx
+    jmp .byte
+.outside:
+    ; Keep the start of a real whitespace run. Quoted or escaped
+    ; spaces never reach .delimiter.
+    dec si
+    cmp si, bx
+    je .candidate
+    mov di, si
+.candidate:
+    inc si
+    cmp al, ')'
+    jne .separator
+    test ah, ah
+    jnz .found
+    jmp .byte
+.separator:
+    cmp al, ';'
+    je .found
+    cmp al, '&'
+    je .pair
+    cmp al, '|'
+    jne .byte
+.pair:
+    cmp al, [si]
+    jne .byte
+    inc si
+.found:
+    ret
+.dollar:
+    cmp byte [si], '{'
+    jne .byte
+    inc cx
+    inc si
+    jmp .byte
+.delimiter:
+    cmp byte [si], 0
+    je .scan_end
+    mov di, si
+    call skip_spaces
+    mov bx, si
+    jmp .byte
+.scan_end:
+    xor al, al
+    ret

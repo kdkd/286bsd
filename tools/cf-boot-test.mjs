@@ -4945,6 +4945,17 @@ async function checkSubshellGroups(serial) {
       '(R=' + 'b'.repeat(106) + '; ((echo skipped); echo pressure=$?); echo mid=$?)',
       'echo caller=$?', '(echo reusable)', 'echo preserved=${R:-yes}', '',
     ].join('\n')],
+    ['scope-pipe.sh', [
+      'PIPEVAR=outside',
+      'if (echo group; echo other) | grep group >/dev/null; then echo group-condition; fi',
+      '(PIPEVAR=inside; echo "$PIPEVAR"; exit 9)|sed s/inside/grouped/|grep grouped',
+      'echo pipe-status=$?:$PIPEVAR',
+      '{ echo brace-pipe; echo other; } | grep brace-pipe',
+      '(cat /spool/scope-data; echo z)|wc -c',
+      'echo spill-status=$?',
+      '(echo preserved; echo blocked|cat) | grep preserved', '',
+    ].join('\n')],
+    ['scope-data', 'x'.repeat(1536)],
   ];
   try {
     for (const [name, contents] of files) {
@@ -4964,6 +4975,12 @@ async function checkSubshellGroups(serial) {
       const pressure = await command('sh /spool/scope-frames.sh', '\r\npreserved=yes\r\n');
       assert.match(pressure, /no space to save the caller's shell state\r\npressure=1\r\nmid=0\r\ncaller=0\r\nreusable\r\n/);
       assert.doesNotMatch(pressure, /skipped/);
+      const piped = await command('sh /spool/scope-pipe.sh', '\r\npreserved\r\n');
+      for (const line of ['group-condition', 'grouped', 'pipe-status=0:outside', 'brace-pipe', '1539',
+        'spill-status=0', 'sh: use simple commands in the first pipeline group']) {
+        assert.ok(piped.includes('\r\n' + line + '\r\n'), piped);
+      }
+      assert.doesNotMatch(piped, /\r\n(?:other|blocked)\r\n/);
       for (const bad of ['(', '(true; }', '({ echo missing; )', '(echo skipped &&)', ')']) {
         const invalid = await command('echo skipped; ' + bad, 'invalid shell group');
         assert.doesNotMatch(invalid, /\r\nskipped\r\n/);

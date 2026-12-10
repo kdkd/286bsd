@@ -125,7 +125,7 @@ overlay_command script_dot_finish, CF_FILES_OVERLAY, overlay_dot_finish
 overlay_command script_read_error, CF_FILES_OVERLAY, overlay_script_read_error
 overlay_command script_recursive_error, CF_FILES_OVERLAY, overlay_script_recursive_error
 overlay_command cmd_return, 5, overlay_return
-overlay_command cmd_eval, 5, overlay_eval
+overlay_command cmd_eval, 3, overlay_eval
 overlay_command cmd_file, CF_FILES_OVERLAY, overlay_file
 overlay_command cmd_ls, CF_PAGER_OVERLAY, overlay_ls
 overlay_command cmd_mkdir, CF_FILES_OVERLAY, overlay_mkdir
@@ -166,11 +166,14 @@ overlay_command shell_store_substitution, 5, overlay_store_substitution
 overlay_command shell_echo_words, 5, overlay_echo_words
 overlay_command script_prepare_control, 5, overlay_script_control
 overlay_command script_group_end, 5, overlay_group_end
+overlay_command prepare_group, 5, overlay_prepare_group
+overlay_command script_list_operator, 5, overlay_list_operator
 overlay_command subshell_save, 3, overlay_subshell_save
 overlay_command subshell_restore, 3, overlay_subshell_restore
 overlay_command script_commit_condition, 5, overlay_script_result
 overlay_command script_parse_here, 5, overlay_script_here
 overlay_command parse_overlay_operators, 2, overlay_parse_operators
+overlay_command group_capture_error, 2, overlay_group_capture_error
 overlay_command expand_redirect_paths, 5, overlay_expand_redirect_paths
 overlay_command make_check_current, 2, overlay_make_current
 overlay_command make_declared_phony, 2, overlay_make_declared_phony

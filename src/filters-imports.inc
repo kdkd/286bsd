@@ -17,6 +17,7 @@ shell_import "filters_REDIRECT_QUIET", REDIRECT_QUIET
 shell_import "filters_REDIRECT_STDERR", REDIRECT_STDERR
 shell_import "filters_command_list_raw", command_list_raw
 shell_import "filters_null_path", null_path
+shell_import "filters_group_capture_active", group_capture_active
 shell_import "filters_pipe_count", pipe_count
 shell_import "filters_pipe_stages", pipe_stages
 shell_import "filters_pipeline_bang", pipeline_bang
@@ -124,3 +125,4 @@ shell_import "filters_uu_chunk", uu_chunk
 shell_import "filters_write_bytes", write_bytes
 shell_import "filters_write_error", write_error
 shell_import "filters_write_span", write_span
+shell_import "filters_write_stderr_span", write_stderr_span

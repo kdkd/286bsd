@@ -19,6 +19,7 @@
 %include "stty.inc"
 %include "wait-user.inc"
 %include "subshell-state.inc"
+%include "eval.inc"
 swapctl_user_code
 %define cmd_top overlay_top
 %include "top-user.inc"

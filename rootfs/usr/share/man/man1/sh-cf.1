@@ -5,11 +5,13 @@ You can omit spaces around the list separators ;, && and ||.
 Use { COMMAND; COMMAND; } to run a single-line list in the current shell.
 Leave a space after the opening brace and a semicolon before the closing
 brace. An if condition can be a brace group. Put any pipes or redirections
-inside the group, for example { grep pattern input | head; echo Done; }.
+inside a standalone group, for example { grep pattern input | head; echo Done; }.
 Use (COMMAND; COMMAND) to run a single-line group with private variables,
 arguments, shell options, and working directory. Exit returns from that
 group. File changes still take effect and the group returns its last
-command's status. Put pipes and file redirections inside the group.
+command's status.
+A brace or parenthesized group can also supply the first stage of a
+pipeline. Use simple commands without redirections in that first stage.
 Put ! before a pipeline to reverse its exit status. A successful pipeline
 returns 1 and a failed pipeline returns 0. Neither result triggers set -e.
 
