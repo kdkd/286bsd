@@ -3,6 +3,7 @@
     %define GREP_SHOW_PATH 1
     %define GREP_HIDE_PATH 2
     %define GREP_LIST_PATH 4
+    %define GREP_SUPPRESS_ERRORS 8
     %define FILTER_READ_EOF .read_done
     %define FILTER_READ_STOP .read_done
 %else
@@ -42,7 +43,7 @@ cmd_grep:
     je .next_option
 %ifdef CF_COMMAND_OVERLAYS
     test al, al
-    jz .options_end
+    jz short .options_end
     cmp al, 9
     je .next_option
     cmp al, 'F'
@@ -59,6 +60,8 @@ cmd_grep:
     je .hide_path
     cmp al, 'l'
     je .list_path
+    cmp al, 's'
+    je .suppress_errors
 %endif
     mov di, U(grep_options)
     mov cx, grep_options_end-grep_options
@@ -83,6 +86,9 @@ cmd_grep:
     jmp .flag
 .list_path:
     or byte [U(grep_output_flags)], GREP_LIST_PATH
+    jmp .flag
+.suppress_errors:
+    or byte [U(grep_output_flags)], GREP_SUPPRESS_ERRORS
     jmp .flag
 .named_pattern:
     cmp byte [U(grep_pattern_ready)], 0
@@ -279,16 +285,18 @@ cmd_grep:
 .read_error:
     cmp word [U(filter_line_handler)], U(grep_line)
     jne file_error
+    test byte [U(grep_output_flags)], GREP_SUPPRESS_ERRORS
+    jnz .read_status
     cmp word [U(grep_input_name)], 0
     je .input_error
     say grep_read_error
     mov si, [U(grep_input_name)]
     call print
     say newline
-    mov ax, 2
-    ret
+    jmp .read_status
 .input_error:
     call file_error
+.read_status:
     mov ax, 2
     ret
 %endif
@@ -733,8 +741,8 @@ grep_long_line db "grep: line exceeds ",grep_max_text," bytes",13,10,0
 
 %macro grep_usage_data 0
 %ifdef CF_COMMAND_OVERLAYS
-grep_usage db "usage: grep [-EFGchilnqvx] PATTERN [FILE ...]",13,10
-           db "       grep [-EFGchilnqvx] -e PATTERN [FILE ...]",13,10,0
+grep_usage db "usage: grep [-EFGchilnqsvx] PATTERN [FILE ...]",13,10
+           db "       grep [-EFGchilnqsvx] -e PATTERN [FILE ...]",13,10,0
 grep_bad_pattern db "grep: invalid or too complex expression",13,10,0
 %elifdef CF_ROOT
 grep_usage db "usage: grep [-cinqv] WORD [FILE]",13,10,0

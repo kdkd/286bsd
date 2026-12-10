@@ -1916,6 +1916,14 @@ async function checkRegexGrep(command) {
   const partial = await command(`grep hit ${missing} ${second}`, second + ':hit three');
   assert.match(partial, /\r\ngrep: cannot read \/spool\/grep-missing\r\n/);
   await command('echo $?', '\r\n2\r\n');
+  const silent = await command(`grep -s hit ${missing} ${second}`, second + ':hit three');
+  assert.doesNotMatch(silent, /cannot read|No such file/);
+  await command('echo $?', '\r\n2\r\n');
+  const missingOnly = `grep -s hit ${missing}`;
+  assert.equal(await command(missingOnly, prompt), missingOnly + '\r\n' + prompt);
+  await command('echo $?', '\r\n2\r\n');
+  await command("grep -s '[' " + second, 'grep: invalid or too complex expression');
+  await command('echo $?', '\r\n2\r\n');
   await command(`grep -q hit ${missing} ${second}`, prompt);
   await command('echo $?', '\r\n0\r\n');
   await command(`grep -l absent ${operands}`, prompt);
