@@ -8888,7 +8888,8 @@ try {
     await command('echo $?', '\r\n0\r\n');
     const copied = await command('uuencode /spool/dd.bin DD.BIN', '\r\nend\r\n');
     assert.deepEqual(decodeUu(copied, 'DD.BIN'), fixture.subarray(0, 1585));
-    await command('echo abcdef | /spool/dd if=- of=- bs=3 count=1', '\r\nabcat286% ');
+    const quiet = shell ? ' status=none' : '';
+    await command('echo abcdef | /spool/dd if=- of=- bs=3 count=1' + quiet, '\r\nabcat286% ');
     await command('echo $?', '\r\n0\r\n');
     for (const option of ['bs=0', 'bs=513', 'count=32768', 'count=12z', 'if=/spool/dd.bin of=/spool/dd.bin']) {
       await command('/spool/dd ' + option, 'usage: dd');
@@ -8898,6 +8899,8 @@ try {
     await command('/spool/dd if=/spool/guest.bin of=/spool/dd.bin count=0', prompt);
     await command('wc -c /spool/dd.bin', '0 /spool/dd.bin');
     if (shell) {
+      await command('echo -n abcde | /spool/dd of=/dev/null bs=3',
+        '\r\n1+1 records in\r\n1+1 records out\r\n5 bytes transferred\r\n');
       await command('echo -n ABCDEF > /spool/dd.bin', prompt);
       await command('echo -n xy | /spool/dd of=/spool/dd.bin bs=2 seek=1 conv=notrunc', prompt);
       await command('cat /spool/dd.bin', '\r\nABxyEF' + prompt);

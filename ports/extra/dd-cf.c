@@ -2,9 +2,13 @@
 #include <unistd.h>
 #include <string.h>
 
+enum { IN_FULL, IN_PART, OUT_FULL, OUT_PART, BYTES };
+static unsigned char totals[20];
+static int quiet;
+
 int usage(void)
 {
-    char *text = "usage: dd [if=FILE] [of=FILE] [bs=BYTES] [count=BLOCKS] [skip=BLOCKS] [seek=BLOCKS] [conv=notrunc]\r\n";
+    char *text = "usage: dd [if=FILE] [of=FILE] [bs=BYTES] [count=BLOCKS] [skip=BLOCKS] [seek=BLOCKS] [conv=notrunc] [status=none]\r\n";
     write(2, text, strlen(text));
     return 2;
 }
@@ -13,6 +17,55 @@ int ioerror(void)
 {
     write(2, "dd: input or output error\r\n", 27);
     return 1;
+}
+
+/* Keep 32-bit totals in byte limbs so conversion uses 16-bit division. */
+static void add_total(int total, int add)
+{
+    unsigned char *bytes = totals + total * 4;
+    int i;
+
+    for (i = 0; i < 4 && add; i++) {
+        add += bytes[i];
+        bytes[i] = add & 255;
+        add = add >> 8;
+    }
+}
+
+static void print_total(int total)
+{
+    char digits[10];
+    unsigned char bytes[4];
+    int i, used = 10, remainder, value, more;
+
+    memcpy(bytes, totals + total * 4, 4);
+    do {
+        remainder = 0;
+        more = 0;
+        for (i = 3; i >= 0; i--) {
+            value = remainder * 256 + bytes[i];
+            bytes[i] = value / 10;
+            more = more | bytes[i];
+            remainder = value % 10;
+        }
+        digits[--used] = remainder + '0';
+    } while (more);
+    write(2, digits + used, 10 - used);
+}
+
+static void report(void)
+{
+    if (quiet) return;
+    print_total(IN_FULL);
+    write(2, "+", 1);
+    print_total(IN_PART);
+    write(2, " records in\r\n", 13);
+    print_total(OUT_FULL);
+    write(2, "+", 1);
+    print_total(OUT_PART);
+    write(2, " records out\r\n", 14);
+    print_total(BYTES);
+    write(2, " bytes transferred\r\n", 20);
 }
 
 static int read_block(int fd, char *buf, int size)
@@ -78,6 +131,7 @@ int main(int argc, char **argv)
         if (strncmp(argv[i], "if=", 3)==0) from=i;
         else if (strncmp(argv[i], "of=", 3)==0) to=i;
         else if (!strcmp(argv[i], "conv=notrunc")) preserve=1;
+        else if (!strcmp(argv[i], "status=none")) quiet=1;
         else {
             if (strncmp(argv[i], "bs=", 3)==0) at=3;
             else if (strncmp(argv[i], "count=", 6)==0) at=6;
@@ -120,17 +174,27 @@ int main(int argc, char **argv)
 
     while (count!=0) {
         at=read_block(from,buf,block);
-        if (at<0) return ioerror();
+        if (at<0) {
+            report();
+            return ioerror();
+        }
         if (!at) break;
+        add_total(at == block ? IN_FULL : IN_PART, 1);
         i=0;
         while (i<at) {
             n=write(to,&buf[i],at-i);
-            if (n<1) return ioerror();
+            if (n<1) {
+                report();
+                return ioerror();
+            }
             i=i+n;
+            add_total(BYTES, n);
         }
+        add_total(at == block ? OUT_FULL : OUT_PART, 1);
         if (count>0) count--;
     }
     if (from>2) close(from);
     if (to>2) close(to);
+    report();
     return 0;
 }

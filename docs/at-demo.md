@@ -47,6 +47,14 @@ write /spool/www/at-demo.txt Hello from an IBM AT.
 Compare the two `diskctl io` reports to see the 512-byte sector transfers
 performed by the driver while loading and compiling the C source.
 
+To time a read from the DOS partition, run the following from a machine
+booted from `286NET.IMG` on CF. The expected count is 256 complete
+records and 131,072 bytes.
+
+```sh
+time /spool/bin/dd if=/dos/286NET.IMG of=/dev/null bs=512 count=256
+```
+
 Use the address from `ifconfig ne0` in the next two commands, run on a
 second machine. Log in to Telnet as `guest`.
 

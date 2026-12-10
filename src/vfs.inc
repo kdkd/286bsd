@@ -598,7 +598,8 @@ vfs_lookup:
     stc
     ret
 .device:
-    test word [bp+F_CX], O_CREAT | O_TRUNC | O_EXCL
+    ; The device already exists and has no stored data to truncate.
+    test word [bp+F_CX], O_EXCL
     jnz .missing
 .readable:
     clc

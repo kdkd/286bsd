@@ -261,7 +261,7 @@ async function installWorkstation(image) {
     await command('cal 2 2024', '\r\n25 26 27 28 29\r\n');
     await command("printf '2/29\\tLeap day\\n3/1\\tMarch begins\\n' | calendar -f - -t 29.2.2024",
       '\r\n2/29\tLeap day\r\n3/1\tMarch begins\r\n');
-    await command('echo abcdef | dd bs=3 count=1', '\r\nabcat286% ');
+    await command('echo abcdef | dd bs=3 count=1 status=none', '\r\nabcat286% ');
     await command('echo -n abc | hd', '|abc|\r\n00000003\r\n');
     await command('echo alpha | paste -d , - -', '\r\nalpha,\r\n');
     await command('yes BSD | head -n 3', '\r\nBSD\r\nBSD\r\nBSD\r\n');
