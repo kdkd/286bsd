@@ -3018,6 +3018,13 @@ async function checkShellSearchPath(command) {
   await command('which probe', '\r\ntools dir/probe\r\n');
   await command('which echo "tools dir/probe"', '\r\n/bin/echo\r\ntools dir/probe\r\n');
   await command('command -V jobs probe', '\r\njobs: shell built-in\r\nprobe is tools dir/probe\r\n');
+  await command('type jobs probe type',
+    '\r\njobs: shell built-in\r\nprobe is tools dir/probe\r\ntype: shell built-in\r\n');
+  await command('type absent "tools dir/probe" /bin/echo',
+    '\r\nabsent: not found\r\ntools dir/probe is tools dir/probe\r\n/bin/echo: shell built-in\r\n');
+  await command('echo $?', '\r\n1\r\n');
+  await command('type', prompt);
+  await command('echo $?', '\r\n0\r\n');
   const missing = await command('command -v absent /bin/echo', '\r\n/bin/echo\r\n');
   assert.doesNotMatch(missing, /\r\n(?:absent|Command not found)\r\n/);
   await command('echo $?', '\r\n1\r\n');

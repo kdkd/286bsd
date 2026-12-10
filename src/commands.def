@@ -25,6 +25,7 @@
 /bin: help help
 /bin: : true
 /bin: command command CF_COMMAND_OVERLAYS
+/bin: type type CF_COMMAND_OVERLAYS
 /bin: . dot CF_COMMAND_OVERLAYS
 /bin: return return CF_COMMAND_OVERLAYS
 /bin: eval eval CF_COMMAND_OVERLAYS

@@ -122,6 +122,7 @@ overlay_command cmd_dirname, 3, overlay_dirname
 overlay_command cmd_env, 5, overlay_env
 overlay_command cmd_which, CF_FILES_OVERLAY, overlay_which
 overlay_command cmd_command, CF_FILES_OVERLAY, overlay_command_builtin
+overlay_command cmd_type, CF_FILES_OVERLAY, overlay_type_builtin
 overlay_command time_report, CF_FILES_OVERLAY, overlay_time_report
 overlay_command cmd_dot, CF_FILES_OVERLAY, overlay_dot
 overlay_command script_dot_finish, CF_FILES_OVERLAY, overlay_dot_finish
