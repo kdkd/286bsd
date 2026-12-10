@@ -17,7 +17,7 @@ overlay_meminfo:
     call print_space
     say uname_release
     say sysinfo_host
-    say sysctl_at
+    call sysctl_print_model
     say sysinfo_memory
     mov bx, 1
     sys SYS_MEMINFO

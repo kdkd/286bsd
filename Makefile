@@ -159,7 +159,7 @@ endif
 build:
 	mkdir -p build
 
-build/rootfs.inc: tools/rootfs.mjs tools/cf-layout.mjs tools/generated-file.mjs src/commands.def src/stdio-rom.h src/stdlib-rom.h $(shell find rootfs -type f) | build
+build/rootfs.inc: tools/rootfs.mjs tools/cf-layout.mjs tools/generated-file.mjs src/commands.def $(wildcard src/*-rom.h) $(shell find rootfs -type f) | build
 	$(NODE) tools/rootfs.mjs $@ --rom
 
 build/libworker.o: src/worker-library.asm src/worker-alloc.asm src/worker-stdio.asm src/worker-format.asm src/format-spec.inc src/abi.inc src/user-asm.inc | build
@@ -281,6 +281,7 @@ test-cf-286: $(CF_COM) build/cf-mbr.bin
 	      -c "imgmount 2 \"$$scratch/disk.img\" -t hdd -fs none -size 512,32,16,$(CF_CYLINDERS) -ide 1m" \
 	      -c 'boot -l c' -time-limit $(DOSBOX_BOOT_SECONDS) > "$$scratch/dosbox.log" 2>&1 && \
 	    grep -q 'rootfs: CF partition, read-only files loaded on demand' "$$scratch/serial.log" && \
+	    grep -q 'cpu0: 80286' "$$scratch/serial.log" && \
 	    grep -q 'at286%' "$$scratch/serial.log" && cat "$$scratch/serial.log" || \
 	    { cat "$$scratch/dosbox.log" "$$scratch/serial.log"; exit 1; }
 

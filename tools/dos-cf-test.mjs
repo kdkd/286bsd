@@ -460,7 +460,7 @@ async function checkSpoolExport() {
       await commandLine('cd /spool/local', prompt);
       await commandLine("sed 's/Files: ls, cd/Files: cd, ls/' /usr/src/sys/kern/shell-basic.inc > shell-basic.inc", prompt);
       await commandLine('echo $?', '\r\n0\r\n');
-      await commandLine("sed 's/instruction set, protected mode/protected mode, local build/' /usr/src/sys/kern/kernel.asm > kernel.asm", prompt);
+      await commandLine("sed 's/16-bit protected mode/16-bit protected mode, local build/' /usr/src/sys/kern/kernel.asm > kernel.asm", prompt);
       await commandLine('echo $?', '\r\n0\r\n');
       const local = await commandLine('sh /usr/src/sys/kern/rebuild-shell.sh language', prompt, true, 360000);
       assert.match(local, /as: wrote \/spool\/language\.sym/);
@@ -768,7 +768,7 @@ async function checkSpoolRepack(saved, input) {
   run('mcopy', ['-o', '-i', fatImage, startup, '::']);
   await boot(false, async (expect, commandLine) => {
     await expect('rootfs: ' + imageName + ' on DOS CF');
-    await commandLine('dmesg', '\r\ncpu0: 80286 protected mode, local build\r\n');
+    await commandLine('dmesg', '\r\ncpu0: i386+, 16-bit protected mode, local build\r\n');
     await commandLine('help', '\r\nFiles: cd, ls, pwd, cat, less, cp, mv, rm\r\n');
     await commandLine('/spool/hello', '\r\nHello from the 80286.!');
     await commandLine('cksum /lib/libc.a', '\r\n' + archiveSum + ' /lib/libc.a\r\n');

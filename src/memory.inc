@@ -171,6 +171,56 @@ memory_boot:
     jmp boot_log
 
 %ifdef CF_COMMAND_OVERLAYS
+; Read the AT BIOS ROM identification fields before changing modes.
+probe_bios_rom:
+    push ds
+    push es
+    push ds
+    pop es
+    mov ax, 0xf000
+    mov ds, ax
+    mov si, 0xfff5
+    mov cx, 8
+    cld
+.date:
+    lodsb
+    cmp cx, 6
+    je .slash
+    cmp cx, 3
+    je .slash
+    sub al, '0'
+    cmp al, 9
+    ja .model
+    jmp short .next
+.slash:
+    cmp al, '/'
+    jne .model
+.next:
+    loop .date
+    mov si, 0xfff5
+    mov di, boot_bios_date
+    mov cx, 8
+    rep movsb
+.model:
+    mov al, [0xfffe]
+    pop es
+    pop ds
+    mov di, boot_bios_model+2
+    mov cx, 2
+.hex:
+    mov dl, al
+    and dl, 15
+    add dl, '0'
+    cmp dl, '9'
+    jbe .digit
+    add dl, 'a'-'9'-1
+.digit:
+    dec di
+    mov [di], dl
+    shr al, 4
+    loop .hex
+    ret
+
 cpu_clock_log:
     mov si, cpu_clock_unknown
     mov al, [boot_cpu_mhz]
@@ -199,6 +249,8 @@ proc_meminfo:
 %ifdef CF_COMMAND_OVERLAYS
     cmp word [bp+F_BX], 2
     je .clock
+    cmp word [bp+F_BX], 3
+    je .cpu
 %endif
     call get_tty
     mov si, memory_bios_label
@@ -247,6 +299,13 @@ proc_meminfo:
 .clock:
     xor ah, ah
     mov al, [boot_cpu_mhz]
+    jmp sys_return
+.cpu:
+    mov ax, 2
+    cmp byte [boot_cpu_name], '8'
+    je .cpu_ready
+    inc ax
+.cpu_ready:
     jmp sys_return
 %endif
 

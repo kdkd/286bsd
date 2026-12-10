@@ -32,6 +32,7 @@ const rom = process.argv[3] === '--rom';
 const romHeaders = new Map([
   ['/usr/include/stdio.h', 'src/stdio-rom.h'],
   ['/usr/include/stdlib.h', 'src/stdlib-rom.h'],
+  ['/usr/include/unistd.h', 'src/unistd-rom.h'],
 ]);
 const bufferedRootLimit = 2048;
 const diskBankBytes = 65536;

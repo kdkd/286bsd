@@ -2252,8 +2252,10 @@ async function runTests() {
   const extended = Number(serial.match(/extended memory = (\d+) KiB/)[1]);
   await command('sysctl -n hw.physmem', '\r\n' + (conventional + extended) * 1024 + '\r\n');
   if (splitShell) {
+    assert.match(serial, /cpu0: i386\+, 16-bit protected mode/);
+    assert.match(serial, /bios0: model 0x[\da-f]{2}, ROM date /);
     assert.match(serial, /cpu0: PIT clock estimate unavailable/);
-    await command('sysctl -n hw.clockrate hw.ncpu', '\r\n0\r\n1\r\n');
+    await command('sysctl -n hw.model hw.clockrate hw.ncpu', '\r\ni386+ AT\r\n0\r\n1\r\n');
     await command('dmesg', 'cpu0: PIT clock estimate unavailable');
   }
   await command('sysctl -a', 'hw.ncpu: 1');

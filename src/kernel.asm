@@ -422,7 +422,25 @@ start:
     pop ds
     call dos_loader_options
 .stage:
+    ; Real-mode IOPL and NT stay clear on a 286. Preserve the loader's
+    ; FLAGS and keep interrupts disabled until the original flags return.
+    pushf
+    cli
+    push word 0x7002
+    popf
+    pushf
+    pop ax
+    popf
+    test ah, 0x70
+    jz .clock_286
+    mov word [boot_cpu_name], 'i3'
+    mov word [boot_cpu_name+2], '86'
+    mov byte [boot_cpu_name+4], '+'
+    jmp short .cpu_ready
+.clock_286:
     call cpu_clock_probe
+.cpu_ready:
+    call probe_bios_rom
 %endif
     call dos_stage_source
 %ifdef CF_ROOT
@@ -1738,7 +1756,17 @@ panic_msg db 13,10,"panic: unexpected kernel trap",13,10,0
 mode_error db "Use real-mode DOS without EMM386/JEMM.",13,10,"$"
 mem_error db "286BSD needs more conventional memory.",13,10,"$"
 boot_msg db "286BSD ",BSD_RELEASE," (AT) #0",13,10
+%ifdef CF_COMMAND_OVERLAYS
+         db "cpu0: "
+boot_cpu_name db "80286"
+         db ", 16-bit protected mode",13,10
+         db "bios0: model 0x"
+boot_bios_model db "00"
+         db ", ROM date "
+boot_bios_date db "??/??/??",13,10
+%else
          db "cpu0: 80286 instruction set, protected mode",13,10
+%endif
          db "kernel: 16-bit interrupt gates, PIT scheduler, ring-3 processes",13,10
          db "vt0: VGA text console",13,10,0
 serial_msg db "sio0: COM1 at 0x"

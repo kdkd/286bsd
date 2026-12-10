@@ -26,8 +26,9 @@ vmstat -i
 ifconfig ne0
 ```
 
-The boot report gives the CPU clock estimate, the BIOS serial port, the
-CF model and sector count, and the coprocessor flag. `meminfo` shows
+The boot report gives the CPU family, the 286 clock estimate, the
+BIOS ROM model byte and date, the serial port, the CF model and sector
+count, and the coprocessor flag. `meminfo` shows
 how much extended memory the BIOS reported and where the process arenas
 are placed. If `ne0` has no lease and DHCP is available, run `dhclient`
 at the console, then check `ifconfig ne0` again.
