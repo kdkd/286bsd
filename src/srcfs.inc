@@ -25,6 +25,9 @@
 %endif
 
 proc_src_mount:
+%ifdef CF_VGA_CACHE
+    call vga_cache_invalidate
+%endif
 %ifdef CF_COMMAND_OVERLAYS
     inc word [src_generation]
 %endif
@@ -587,7 +590,30 @@ src_record_address:
 ; Read the same source sectors from either the marked disk or DOS memory.
 src_transfer:
     cmp byte [src_from_dos], 0
+%ifdef CF_VGA_CACHE
+    jne .staged
+    cmp cx, 1
+    jne ata_transfer
+    call vga_cache_get
+    jc .disk_read
+    add di, 512
+    clc
+    ret
+.disk_read:
+    push dx
+    call ata_transfer
+    pop dx
+    jc .done
+    sub di, 512
+    call vga_cache_put
+    add di, 512
+    clc
+.done:
+    ret
+.staged:
+%else
     je ata_transfer
+%endif
     pusha
     mov si, dx
     sub si, SRCFS_LBA

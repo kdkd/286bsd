@@ -779,7 +779,7 @@ cf_cache_fetch:
 .read:
     mov word [cf_cache_lba+bx], 0
 %ifdef CF_VGA_CACHE
-    call vga_cache_get
+    call vga_root_cache_get
     jnc .loaded
 %endif
     push es
@@ -804,7 +804,7 @@ cf_cache_fetch:
     pop es
     jc .done
 %ifdef CF_VGA_CACHE
-    call vga_cache_put
+    call vga_root_cache_put
 .loaded:
 %endif
     mov [cf_cache_lba+bx], dx

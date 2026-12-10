@@ -48,12 +48,13 @@ make run-cf DISK=build/cf-vga-cache.img
 ```
 
 The kernel tests an unused color-text plane and uses up to 64 KiB as a
-second-level cache for read-only CF root sectors. If only the lower
-32 KiB passes the probe, it uses that half. `diskctl cache` shows
+second-level cache for read-only CF root and source sectors. If only
+the lower 32 KiB passes the probe, it uses that half. `diskctl cache` shows
 the VGA hit counter and usable capacity. Read a stock file such as
 `/usr/share/man/whatis` twice to see the counter change. Entering VGA
-graphics discards the cached entries. The ordinary CF cache serves
-requests while graphics is active or if the probe fails at boot.
+graphics or remounting the source volume discards the cached entries.
+The ordinary CF cache serves requests while graphics is active or if
+the probe fails at boot.
 
 Run `make test-vga-cache` to verify the cache and graphics transitions
 in QEMU with and without an ISA VGA adapter. The cache has been tested

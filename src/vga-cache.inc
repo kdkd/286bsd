@@ -1,6 +1,6 @@
 %define VGA_CACHE_SLOTS 128
 
-; Plane 3 is unused for color text. Only immutable CF root sectors use it.
+; Plane 3 is unused for color text. Cache only read-only root and source sectors.
 vga_cache_probe:
     pusha
     push es
@@ -53,12 +53,16 @@ vga_cache_probe:
     mov [es:0], al
     ret
 
-; DX is the volume-relative sector. DI returns its direct-mapped tag offset.
-vga_cache_slot:
-    cmp word [vga_cache_mask], 0
-    je .missing
-    cmp byte [vga_graphics], 0
-    jne .missing
+; DX is the read-only root sector and BX the target data cache index.
+vga_root_cache_get:
+    push ax
+    xor al, al
+    jmp short vga_root_cache_put.transfer
+
+vga_root_cache_put:
+    push ax
+    mov al, 1
+.transfer:
     cmp dx, CF_ROOT_LBA
     jb .extra
     cmp dx, CF_ROOT_LBA+cf_root_sectors
@@ -66,13 +70,44 @@ vga_cache_slot:
 .extra:
 %if CF_ROOT_EXTRA
     cmp dx, CF_SPOOL_LBA-cf_root_extra_sectors
-    jb .missing
+    jb .bad
     cmp dx, CF_SPOOL_LBA
-    jae .missing
+    jae .bad
 %else
-    jmp .missing
+    jmp .bad
 %endif
 .root:
+    push es
+    push di
+    push cx
+    mov cx, STORE_SEG
+    mov es, cx
+    mov di, bx
+    shl di, 8
+    add di, CF_DATA_CACHE
+    test al, al
+    jnz .put
+    call vga_cache_get
+    jmp .restore
+.put:
+    call vga_cache_put
+.restore:
+    pop cx
+    pop di
+    pop es
+    pop ax
+    ret
+.bad:
+    pop ax
+    stc
+    ret
+
+; DX is the volume-relative sector. DI returns its direct-mapped tag offset.
+vga_cache_slot:
+    cmp word [vga_cache_mask], 0
+    je .missing
+    cmp byte [vga_graphics], 0
+    jne .missing
     mov di, dx
     and di, [vga_cache_mask]
     shl di, 1
@@ -82,23 +117,19 @@ vga_cache_slot:
     stc
     ret
 
-; BX identifies the normal CF cache slot, and DX is the requested sector.
+; Copy one cached sector to ES:DI or report a miss with carry set.
 vga_cache_get:
     pusha
-    push es
+    mov bp, di
     call vga_cache_slot
     jc .missing
     cmp [vga_cache_tags+di], dx
     jne .missing
     inc word [vga_cache_hits]
     call vga_cache_map
-    mov ax, STORE_SEG
-    mov es, ax
     mov si, di
     shl si, 8
-    mov di, bx
-    shl di, 8
-    add di, CF_DATA_CACHE
+    mov di, bp
     push ds
     mov ax, VIDEO_PIXELS
     mov ds, ax
@@ -111,26 +142,24 @@ vga_cache_get:
 .missing:
     stc
 .done:
-    pop es
     popa
     ret
 
+; Store one sector from ES:DI.
 vga_cache_put:
     pusha
     push es
+    mov si, di
     call vga_cache_slot
     jc .done
     mov [vga_cache_tags+di], dx
     call vga_cache_map
+    push ds
+    push es
+    pop ds
     mov ax, VIDEO_PIXELS
     mov es, ax
     shl di, 8
-    mov si, bx
-    shl si, 8
-    add si, CF_DATA_CACHE
-    push ds
-    mov ax, STORE_SEG
-    mov ds, ax
     mov cx, 256
     rep movsw
     pop ds

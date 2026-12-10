@@ -40,11 +40,31 @@ async function check(adapter) {
     return Number(hits?.[1] ?? 0);
   }
 
-  async function checksum() {
-    const output = await command('cksum /usr/share/man/whatis');
-    const checksum = output.match(/\r\n(\d+ \d+) \/usr\/share\/man\/whatis\r\n/);
+  async function checksum(path = '/usr/share/man/whatis') {
+    const output = await command('cksum ' + path);
+    const checksum = output.match(/\r\n(\d+ \d+) ([^\r\n]+)\r\n/);
     assert.ok(checksum, output);
+    assert.equal(checksum[2], path);
     return checksum[1];
+  }
+
+  async function ataReads() {
+    const output = await command('diskctl io');
+    const reads = output.match(/(\d+) sectors read/);
+    assert.ok(reads, output);
+    return Number(reads[1]);
+  }
+
+  async function sourceRead(sum) {
+    assert.match(await command('srcmount'), /Mounted read-only \/usr\/src overlay/);
+    const path = '/usr/src/sys/kern/Makefile.at';
+    const source = await checksum(path);
+    const reads = await ataReads();
+    const hits = await cacheHits();
+    assert.equal(await checksum(path), source);
+    const repeatReads = await ataReads() - reads;
+    if (adapter === 'std') assert.ok(await cacheHits() > hits);
+    return { sum, source, repeatReads };
   }
 
   try {
@@ -53,7 +73,7 @@ async function check(adapter) {
     const before = await cacheHits();
     assert.equal(await checksum(), sum);
     const saved = await cacheHits() - before;
-    if (adapter === 'none') return sum;
+    if (adapter === 'none') return await sourceRead(sum);
 
     assert.ok(saved > 0, 'Repeated root reads did not use VGA memory');
     await command('write /tmp/vgaflip.c int main(void) { if (vga(0,0,0,0,0)) return 2; return vga(1,0,0,0,0); }');
@@ -72,13 +92,19 @@ async function check(adapter) {
     await command('echo after > /spool/cache-test');
     assert.match(await command('cat /spool/cache-test'), /\r\nafter\r\n/);
     assert.equal(await cacheHits() - afterGraphics, saved);
-    return sum;
+    return await sourceRead(sum);
   } finally {
     guest.kill();
     await closed;
   }
 }
 
-assert.equal(await check('std'), await check('none'));
+const withVga = await check('std');
+const withoutVga = await check('none');
+assert.equal(withVga.sum, withoutVga.sum);
+assert.equal(withVga.source, withoutVga.source);
+assert.ok(withVga.repeatReads < withoutVga.repeatReads);
+console.log('Passed: a repeated source read used ' + withVga.repeatReads + ' ATA sectors with VGA and ' +
+  withoutVga.repeatReads + ' without VGA.');
 console.log('Passed: VGA cache matches disk data, purges on graphics entry, and leaves writable spool files on disk.');
 console.log('Passed: the same image reads the root files without a VGA adapter.');
