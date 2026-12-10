@@ -168,6 +168,7 @@ overlay_command script_prepare_control, 5, overlay_script_control
 overlay_command script_commit_condition, 5, overlay_script_result
 overlay_command script_parse_here, 5, overlay_script_here
 overlay_command parse_overlay_operators, 2, overlay_parse_operators
+overlay_command expand_redirect_paths, 5, overlay_expand_redirect_paths
 overlay_command make_check_current, 2, overlay_make_current
 overlay_command make_declared_phony, 2, overlay_make_declared_phony
 overlay_command make_load_manifest, CF_BUILD_OVERLAY, overlay_make_load_manifest

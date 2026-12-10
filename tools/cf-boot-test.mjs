@@ -1630,6 +1630,16 @@ async function checkCommandLists(command) {
   await command('> /spool/redirect-only', prompt);
   await command('wc -c /spool/redirect-only', '\r\n0 /spool/redirect-only\r\n');
   await command('rm /spool/redirect-only', prompt);
+  await command('REDIR="/spool/redirect name"', prompt);
+  await command('echo expanded >"$REDIR"', prompt);
+  await command('cat <"$REDIR" | head -n 1', '\r\nexpanded\r\n');
+  await command("echo literal >'/spool/$REDIR'", prompt);
+  await command("cat '/spool/$REDIR'", '\r\nliteral\r\n');
+  await command("rm \"$REDIR\" '/spool/$REDIR'", prompt);
+  await command('REDIR=', prompt);
+  await command('echo invalid >"$REDIR"', 'sh: invalid or ambiguous redirect pathname');
+  await command('echo $?', '\r\n2\r\n');
+  await command('unset REDIR', prompt);
   await command('echo "one ; two && three || four" ;', '\r\none ; two && three || four\r\n');
   await command('touch /spool/list-bad && ; echo skipped', 'sh: missing command in a list');
   await command('echo $?', '\r\n2\r\n');

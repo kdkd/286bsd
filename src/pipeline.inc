@@ -5,6 +5,8 @@
     %define SUBSTITUTION_RUNNING 1
     %define SUBSTITUTION_INVALID 2
     %define SUBSTITUTION_CAPTURED 3
+    %define PIPE_EXPAND_INPUT 1
+    %define PIPE_EXPAND_OUTPUT 2
 %else
     %define PIPE_MAX 3
 %endif
@@ -148,6 +150,30 @@ run_pipeline:
     cmp word [U(input_redirect_path)], 0
     jne pipeline_syntax
 .valid:
+    cmp byte [U(redirect_expand)], 0
+    je .expanded
+    push ax
+    sub sp, 2*FILE_NAME
+    mov si, sp
+    call expand_redirect_paths
+    test ax, ax
+    jz .expanded_names
+    add sp, 2*FILE_NAME
+    pop bx
+    test bx, bx
+    jz .expansion_failed
+    call drop_script_input
+.expansion_failed:
+    stc
+    ret
+.expanded_names:
+    mov bx, sp
+    mov ax, [ss:bx+2*FILE_NAME]
+    call .perform
+    add sp, 2*FILE_NAME+2
+    clc
+    ret
+.expanded:
     ; Commands in the pipeline use their own flags. Report parse success.
     call .perform
     clc
@@ -354,7 +380,11 @@ reset_pipeline:
     mov [U(input_disk_path)], ax
 %endif
     mov [U(redirect_path)], ax
+%ifdef CF_COMMAND_OVERLAYS
+    mov [U(redirect_append)], ax   ; Clear both redirection flag bytes.
+%else
     mov [U(redirect_append)], al
+%endif
     ret
 
 load_pipe_input:
@@ -873,3 +903,6 @@ input_redirect_path dw 0
 redirect_path dw 0
 redirect_length dw 0
 redirect_append db 0
+%ifdef CF_COMMAND_OVERLAYS
+redirect_expand db 0
+%endif

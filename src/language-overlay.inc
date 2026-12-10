@@ -1,5 +1,6 @@
 %include "shell-vars.inc"
 %include "shell-glob.inc"
+%include "redirect-expand.inc"
 %include "substitute-parse.inc"
 %include "shell-export.inc"
 %include "script-control.inc"

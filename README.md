@@ -412,6 +412,7 @@ Disk-loaded pipelines accept up to eight commands.
 The pipe character can touch adjacent command words, as in `echo ready|wc -w`.
 File redirects accept a pathname directly after the operator. A standalone
 `> FILE` creates or truncates the file. Use `>> FILE` to preserve its contents.
+Input and output pathnames expand shell parameters and honor quoting.
 Large files supplied with `<` stream through `cat`, `cksum`, `cmp`, `cut`, `grep`,
 `head`, `md5`, `more`, `sed`, `tail`, `tee`, `tr`, and `wc`. For example, `wc -c < /dos/BIG.BIN` can count a file larger
 than 64 KiB without copying it into the shell's pipeline buffer.

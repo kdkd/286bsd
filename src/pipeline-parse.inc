@@ -101,8 +101,12 @@ parse_operators:
     mov [U(input_redirect_path)], dx
     mov si, dx
 %ifdef CF_COMMAND_OVERLAYS
-    call shell_path_word
+    call redirect_path_word
     jc .error
+    test al, al
+    jz .input_path_done
+    or byte [U(redirect_expand)], PIPE_EXPAND_INPUT
+.input_path_done:
 %else
 .input_path:
     cmp byte [si], 0
@@ -147,8 +151,12 @@ parse_operators:
     mov [U(redirect_path)], dx
     mov si, dx
 %ifdef CF_COMMAND_OVERLAYS
-    call shell_path_word
+    call redirect_path_word
     jc .error
+    test al, al
+    jz .output_path_done
+    or byte [U(redirect_expand)], PIPE_EXPAND_OUTPUT
+.output_path_done:
     cmp byte [si], 0
     je .finish
     mov di, U(redirect_stderr)
@@ -306,3 +314,45 @@ parse_operand:
 .error:
     stc
     ret
+
+%ifdef CF_COMMAND_OVERLAYS
+; Keep the quotes and escapes when expansion is still needed. AL tells
+; the caller whether the pathname has been decoded or must be expanded.
+redirect_path_word:
+    push si
+    xor dx, dx
+    xor ah, ah
+.byte:
+    call shell_arg_byte
+    jc .invalid
+    jz .end
+    cmp al, '$'
+    jne .byte
+    cmp dl, 39
+    je .byte
+    test dh, dh
+    jnz .byte
+    mov ah, 1
+    jmp .byte
+.end:
+    test ah, ah
+    jz .literal
+    add sp, 2
+    cmp byte [si], 0
+    je .expanded
+    mov byte [si], 0
+    inc si
+    call skip_spaces
+.expanded:
+    mov al, 1
+    clc
+    ret
+.literal:
+    pop si
+    call shell_path_word
+    mov al, 0
+    ret
+.invalid:
+    pop si
+    ret
+%endif
