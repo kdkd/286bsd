@@ -33,6 +33,10 @@ proc_root_read:
     cmp ax, VFS_DISK_EXTRA
     je .root_required
 %endif
+%if CF_ROOT_THIRD
+    cmp ax, VFS_DISK_THIRD
+    je .root_required
+%endif
     cmp ax, VFS_DISK
     jne .available
 .root_required:
@@ -782,6 +786,10 @@ vfs_lookup_fixed:
     cmp ax, VFS_DISK_EXTRA
     je .root_required
 %endif
+%if CF_ROOT_THIRD
+    cmp ax, VFS_DISK_THIRD
+    je .root_required
+%endif
     cmp ax, VFS_DISK
     jne .root_open
 .root_required:
@@ -1449,6 +1457,10 @@ vfs_read_span:
     cmp ax, VFS_DISK_EXTRA
     je .root_extra
 %endif
+%if CF_ROOT_THIRD
+    cmp ax, VFS_DISK_THIRD
+    je .root_third
+%endif
     cmp ax, VFS_SPOOL
     je .disk
 %endif
@@ -1487,6 +1499,15 @@ vfs_read_span:
     add si, dx
     jc .error
     mov dx, CF_SPOOL_LBA-cf_root_extra_sectors
+%if CF_ROOT_THIRD
+    mov bx, CF_SPOOL_LBA-cf_root_extra_sectors+CF_ROOT_BANK_SECTORS
+    mov ax, VFS_DISK
+    jmp .root_sector
+.root_third:
+    add si, dx
+    jc .error
+    mov dx, CF_SPOOL_LBA-cf_root_extra_sectors+CF_ROOT_BANK_SECTORS
+%endif
     mov bx, CF_SPOOL_LBA
     mov ax, VFS_DISK            ; Use the same read-through cache as the first bank.
 .root_sector:

@@ -14,6 +14,7 @@ export const bootMagic = Buffer.from('286BSD-BOOT-v1\0');
 export const bootLba = define('CF_BOOT_LBA');
 export const bootMax = define('CF_BOOT_MAX');
 export const rootLba = define('CF_ROOT_LBA');
+export const rootBankSectors = define('CF_ROOT_BANK_SECTORS');
 export const rootSourceLba = define('CF_ROOT_SOURCE_LBA');
 export const sourceLba = 1536;
 export const shellMagic = Buffer.from('286BSD-SHELL-v1\0');

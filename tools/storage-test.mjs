@@ -48,6 +48,13 @@ export async function checkRoot(consoleCommand, serial, hostsText = 'CF test hos
   await consoleCommand('cat /etc/hosts', hostsText);
   await consoleCommand('man 1 cc | head -n 1', 'CC(1)  286BSD General Commands');
   await consoleCommand('man sh | head -n 1', 'SH(1)  286BSD General Commands');
+  if (process.env.BSD286_CF_SPLIT === '1') {
+    await consoleCommand('man 1 tail | head -n 1', 'TAIL(1)');
+    const path = '/usr/src/usr.bin/vgademo/vgademo.c';
+    const input = readFileSync('rootfs' + path, 'ascii').replace(/\r?\n/g, '\r\n');
+    const checksum = execFileSync('cksum', [], { input, encoding: 'ascii' }).trim();
+    await consoleCommand('cksum ' + path, checksum + ' ' + path);
+  }
   await consoleCommand('cmp /etc/hosts /etc/hosts', 'at286% ');
   await consoleCommand('echo $?', '\r\n0\r\n');
   await consoleCommand('cmp /usr/src/usr.bin/true/true.c /usr/src/usr.bin/false/false.c', 'differ');

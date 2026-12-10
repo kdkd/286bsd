@@ -13,8 +13,10 @@ org 0x100
 %endif
 %ifdef CF_COMMAND_OVERLAYS
     %define CF_ROOT_EXTRA (cf_root_extra_sectors > 0)
+    %define CF_ROOT_THIRD (cf_root_extra_sectors > CF_ROOT_BANK_SECTORS)
 %else
     %define CF_ROOT_EXTRA 0
+    %define CF_ROOT_THIRD 0
 %endif
 %ifdef CF_COMMAND_OVERLAYS
     %define SERIAL_BIOS_PORT 1

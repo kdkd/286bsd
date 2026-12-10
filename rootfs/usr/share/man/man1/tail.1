@@ -1,0 +1,23 @@
+TAIL(1)                     286BSD Commands                     TAIL(1)
+
+NAME
+     tail - display the end of a file
+
+SYNOPSIS
+     tail [-n count | -c count] [file]
+     tail -f [-n count] file
+
+DESCRIPTION
+     Print the last ten lines of file. Omit file or use - to read
+     standard input. Use -n count to select lines or -c count to select
+     bytes. A count of zero gives empty output.
+
+     Prefix a count with + to start at the specified line or byte and
+     continue to the end. Positions start at one. +0 starts at the
+     beginning. Use this form with regular files or standard input.
+
+     With -f, print the initial lines and then wait for new data in a
+     spool file or /var/log/messages. Press q or Ctrl-C to stop.
+
+SEE ALSO
+     cat(1), less(1)

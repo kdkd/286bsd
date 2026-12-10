@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { bootLba, bootMax, checksumWords, extentSectors, generationOffset, groupCount, groupSectors, logLbaA, logLbaB, logPayloadBytes,
-  moveChecksumOffset, moveLba, moveMagic, rootLba, rootSourceLba, sectorBytes, shellBinary, shellEnd, shellLba, spoolLba,
+  moveChecksumOffset, moveLba, moveMagic, rootBankSectors, rootLba, rootSourceLba, sectorBytes, shellBinary, shellEnd, shellLba, spoolLba,
   legacySourceVolumeSectors, maxFileBytes, volumeSectors, wideGroupCount, wideVolumeSectors } from './cf-layout.mjs';
 import { decodeUu } from './uu.mjs';
 import { makeZStory, storySignal } from './z-story.mjs';
@@ -307,7 +307,9 @@ async function checkNativeFormatting(serial) {
   const clean = readFileSync(disk);
   const image = Buffer.from(clean);
   const { values } = shellBinary(readFileSync(shell));
-  const bank = values.get('cf_library_bank') ? spoolLba - values.get('cf_root_extra_sectors') : rootLba;
+  const locations = [rootLba, spoolLba - values.get('cf_root_extra_sectors'),
+    spoolLba - values.get('cf_root_extra_sectors') + rootBankSectors];
+  const bank = locations[values.get('cf_library_bank')];
   image[(image.readUInt32LE(454) + bank) * sectorBytes + values.get('cf_library_offset')] ^= 1;
   try {
     writeFileSync(disk, image);

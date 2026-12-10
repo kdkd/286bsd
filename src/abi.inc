@@ -65,6 +65,7 @@
     %define CF_LOG_LBA_B 877
     %define CF_MOVE_LBA 880
     %define CF_ROOT_LBA 896
+    %define CF_ROOT_BANK_SECTORS 128
     %define CF_ROOT_SOURCE_LBA 1008
     %define CF_SHELL_AS_LBA 1508
     %define CF_SHELL_AS_END 1536
@@ -292,6 +293,7 @@
 %define VFS_PIPE 13
 %define VFS_TTY 14
 %define VFS_DISK_EXTRA 15
+%define VFS_DISK_THIRD 16
 %define VFS_DIR_SPOOL 1
 %define VFS_DIR_FAT 2
 %define VFS_DIR_FIXED 3

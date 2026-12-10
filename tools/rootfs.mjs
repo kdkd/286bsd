@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
-import { checksumWords } from './cf-layout.mjs';
+import { checksumWords, rootBankSectors, sectorBytes } from './cf-layout.mjs';
 import { writeGeneratedFile } from './generated-file.mjs';
 
 const directories = new Set([
@@ -37,7 +37,7 @@ const romHeaders = new Map([
   ['/usr/include/unistd.h', 'src/unistd-rom.h'],
 ]);
 const bufferedRootLimit = 2048;
-const diskBankBytes = 65536;
+const diskBankBytes = rootBankSectors * sectorBytes;
 const systemPathLimit = 63;
 const diskOnlyFiles = new Set(['/etc/rc.conf', '/usr/include/sys/stat.h']);
 const inetDirectory = '/usr/include/netinet';
@@ -62,6 +62,7 @@ const splitOnlyFiles = new Set(['/etc/rc.local', '/usr/include/ctype.h', '/usr/i
   '/usr/share/man/man1/ntpdate.1',
   '/usr/share/man/man1/od.1', '/usr/share/man/man1/paste.1', '/usr/share/man/man1/printf.1', '/usr/share/man/man1/rev.1', '/usr/share/man/man1/route.1', '/usr/share/man/man1/sed.1', '/usr/share/man/man1/sh-cf.1', '/usr/share/man/man1/sha256.1', '/usr/share/man/man1/sort.1', '/usr/share/man/man1/split.1',
   '/usr/share/man/man1/strings.1', '/usr/share/man/man1/syslogd.1', '/usr/share/man/man1/telnet.1', '/usr/share/man/man1/test.1', '/usr/share/man/man1/tr.1',
+  '/usr/share/man/man1/tail.1',
   '/usr/share/man/man1/tftpput.1', '/usr/share/man/man1/tput.1', '/usr/share/man/man1/tsort.1', '/usr/share/man/man1/unexpand.1', '/usr/share/man/man1/uudecode.1',
   '/usr/share/man/man1/uuencode.1',
   '/usr/share/man/man1/vi.1', '/usr/share/man/man1/wc.1', '/usr/share/man/man1/who.1', '/usr/share/man/man1/whois.1',
@@ -162,21 +163,25 @@ for (const node of nodes) {
 }
 
 // Keep every file used by the embedded shell in the first bank.
-const diskUsed = [512, 0];
+const diskUsed = [512, 0, 0];
 let embeddedBytes = rootFiles.reduce((total, node) => total + (node.splitOnly ? 0 : node.diskBytes.length), 0);
 for (const node of rootFiles) {
   const size = node.diskBytes.length;
   if (!node.splitOnly) embeddedBytes -= size;
   const fits = diskUsed[0] + size + embeddedBytes <= diskBankBytes && diskUsed[0] < diskBankBytes;
-  const bank = fits ? 0 : 1;
-  if ((bank && !node.splitOnly) || diskUsed[bank] + size > diskBankBytes || diskUsed[bank] === diskBankBytes) {
+  let bank = 0;
+  if (!fits) bank = diskUsed[1] + size <= diskBankBytes && diskUsed[1] < diskBankBytes ? 1 : 2;
+  const offset = diskUsed[bank];
+  if ((bank && !node.splitOnly) || offset + size > diskBankBytes || offset === diskBankBytes) {
     throw new Error('CF root extent has no room for ' + node.name);
   }
   node.diskBank = bank;
-  node.diskOffset = diskUsed[bank];
-  diskUsed[bank] += size;
+  node.diskOffset = offset;
+  diskUsed[bank] = offset + size;
 }
-const [diskSectors, extraSectors] = diskUsed.map(size => Math.ceil(size / 512));
+const [diskSectors, secondSectors, thirdSectors] = diskUsed.map(size => Math.ceil(size / sectorBytes));
+const extraSectors = thirdSectors ? rootBankSectors + thirdSectors : secondSectors;
+const diskBackends = ['VFS_DISK', 'VFS_DISK_EXTRA', 'VFS_DISK_THIRD'];
 if (rootFiles.length + assets.length > 256) throw new Error('Root catalog exceeds the shell key field');
 const diskHeader = Buffer.alloc(512);
 const diskMagic = Buffer.from('286BSD-ROOT-v3\0');
@@ -189,11 +194,13 @@ for (const { name, diskBytes, diskOffset, diskBank } of rootFiles) {
 diskHash.digest().copy(diskHeader, diskMagic.length);
 const diskMode = process.argv[2];
 if (diskMode === '--disk' || diskMode === '--disk-extra') {
-  const bank = Number(diskMode === '--disk-extra');
-  const disk = Buffer.alloc((bank ? extraSectors : diskSectors) * 512);
-  if (!bank) diskHeader.copy(disk);
+  const extra = diskMode === '--disk-extra';
+  const disk = Buffer.alloc((extra ? extraSectors : diskSectors) * sectorBytes);
+  if (!extra) diskHeader.copy(disk);
   for (const node of rootFiles) {
-    if (node.diskBank === bank) node.diskBytes.copy(disk, node.diskOffset);
+    if (Boolean(node.diskBank) !== extra) continue;
+    const offset = node.diskBank === 2 ? diskBankBytes : 0;
+    node.diskBytes.copy(disk, offset + node.diskOffset);
   }
   process.stdout.write(disk);
 } else if (diskMode === '--resident' || diskMode === '--resident-net') {
@@ -411,7 +418,7 @@ function assembly(resident = false) {
   if (!rom) {
     const library = rootFiles.find(node => node.name === '/lib/libworker.o');
     out.push('%ifdef CF_COMMAND_OVERLAYS',
-      'cf_library_backend equ ' + (library.diskBank ? 'VFS_DISK_EXTRA' : 'VFS_DISK'),
+      'cf_library_backend equ ' + diskBackends[library.diskBank],
       'cf_library_bank equ ' + library.diskBank,
       'cf_library_offset equ ' + library.diskOffset,
       'cf_library_checksum equ ' + checksumWords(library.diskBytes), '%endif');
@@ -424,7 +431,7 @@ function assembly(resident = false) {
   out.push('%macro root_catalog_data 0', 'root_catalog:');
   for (const [index, node] of rootFiles.entries()) {
     if (node.splitOnly) out.push('%ifdef CF_COMMAND_OVERLAYS');
-    const backend = node.diskBank ? 'VFS_DISK_EXTRA' : 'VFS_DISK';
+    const backend = diskBackends[node.diskBank];
     out.push(`root_meta_${index}:`, '%ifdef CF_ROOT',
       `    dw root_name_${index}-root_catalog, ${backend}, ${node.diskOffset}, ${node.diskBytes.length}`,
       '%else',

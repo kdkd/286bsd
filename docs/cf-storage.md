@@ -13,6 +13,8 @@ of the card would overwrite the DOS partition table.
 The kernel keeps the paths and shell commands in memory and reads
 stock text files from CF when they are opened. The COM and partition
 image must come from the same build to load the stock root files.
+The split-shell root can span three 64 KiB banks on disk. The extra
+banks sit before the writable spool and use the same sector cache.
 The split shell loads its IP parser and network command data on demand.
 This leaves a 15.5 KiB command overlay window, including the native C compiler.
 The split shell loads `ls` and the pager from partition sector 1440 and
