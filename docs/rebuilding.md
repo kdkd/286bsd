@@ -720,9 +720,11 @@ when run.
 
 The split CF shell can launch small freestanding programs built with GCC
 IA-16. The host tool generates a linker script and a startup object
-source for the current shell layout. The startup code calls C `main`
-with `argc` and `argv`, and provides `write` through the kernel's
-file descriptor interface. The linker allows up to 3,328 bytes of code
+source for the current shell layout. The startup code passes `argc`
+and a null-terminated `argv` to C `main`. It provides `exit`, `_exit`,
+`open`, `close`, `read`, `write`, and `lseek`. Use
+`long lseek(int fd, long offset, int whence)` for 32-bit offsets. The
+linker allows up to 3,328 bytes of code
 and 512 bytes of initialized and zero-filled static data. Install GCC
 IA-16 and its matching binutils on a build host. [GCC IA-16](https://github.com/tkchia/gcc-ia16)
 
@@ -754,8 +756,9 @@ node tools/at-probe.mjs --cf-image build/ia16-test.img --command /spool/gcc-hell
 ```
 
 Pass additional compiled objects to the linker for a program with
-multiple C source files. The resulting 286BSD executable can be copied
-to a mounted DOS card or to `/spool`. This path uses a small 286BSD
+multiple C source files. Copy the result into `/spool` to run it. You
+can transfer it on a DOS CF card and copy it from `/dos` after boot.
+This path uses a small 286BSD
 startup layer. Ports that use additional libc functions need matching
 286BSD wrappers.
 

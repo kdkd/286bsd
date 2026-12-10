@@ -37,31 +37,115 @@ extern main
 section .text.entry progbits alloc exec nowrite align=1
 global _start
 _start:
-    push word ${layoutValue('worker_argv')}
+    push bp
+    mov bp, sp
+    sub sp, ${2 * (Number(constant('EXEC_ARG_COUNT')) + 1)}
+    mov di, sp
+    mov si, ${layoutValue('worker_argv')}
+    mov cx, [${layoutValue('worker_argc')}]
+    cld
+    rep movsw
+    xor ax, ax
+    stosw
+    mov ax, sp
+    push ax
     push word [${layoutValue('worker_argc')}]
     call main
-    add sp, 4
+    leave
     ret
 
-global write
-write:
+global exit, _exit
+exit:
+_exit:
+    push bp
+    mov bp, sp
+    mov bx, [bp+4]
+    mov ax, ${constant('SYS_EXIT')}
+    int ${constant('SYSCALL')}
+    jmp $
+
+section .text.fd progbits alloc exec nowrite align=1
+
+global open
+open:
+    push bp
+    mov bp, sp
+    mov dx, [bp+4]
+    mov cx, [bp+6]
+    mov ax, ${constant('SYS_FD_OPEN')}
+    int ${constant('SYSCALL')}
+    pop bp
+    ret
+
+global close
+close:
     push bp
     mov bp, sp
     push bx
     mov bx, [bp+4]
+    mov ax, ${constant('SYS_FD_CLOSE')}
+    int ${constant('SYSCALL')}
+    pop bx
+    pop bp
+    ret
+
+global lseek
+lseek:
+    push bp
+    mov bp, sp
+    push bx
+    mov bx, [bp+4]
+    lea dx, [bp+6]
+    mov cx, [bp+10]
+    mov ax, ${constant('SYS_LSEEK32')}
+    int ${constant('SYSCALL')}
+    test ax, ax
+    js .error
+    mov ax, [bp+6]
+    mov dx, [bp+8]
+    jmp .done
+.error:
+    mov ax, -1
+    cwd
+.done:
+    pop bx
+    pop bp
+    ret
+
+global read, write
+read:
+    mov ax, ${constant('SYS_FD_READ')}
+    jmp fd_io
+write:
+    mov ax, ${constant('SYS_FD_WRITE')}
+fd_io:
+    push bp
+    mov bp, sp
+    push bx
+    push si
+    mov si, ax
+    mov bx, [bp+4]
     mov dx, [bp+6]
     mov cx, [bp+8]
 .retry:
-    mov ax, ${constant('SYS_FD_WRITE')}
+    mov ax, si
     int ${constant('SYSCALL')}
+    cmp si, ${constant('SYS_FD_READ')}
+    jne .write_result
+    cmp ax, -2
+    je .yield
+    jmp .done
+.write_result:
     test cx, cx
     jz .done
     test ax, ax
     jnz .done
+.yield:
     mov ax, ${constant('SYS_YIELD')}
     int ${constant('SYSCALL')}
     jmp .retry
 .done:
+    pop si
     pop bx
     pop bp
     ret

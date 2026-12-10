@@ -54,9 +54,9 @@
   before adding it. Microsoft published the Zork I source under the MIT
   License. [Historical Source](https://github.com/historicalsource)
   [Zork I license](https://github.com/historicalsource/zork1/blob/master/LICENSE)
-- Try a GCC IA-16 cross-build against the 286BSD worker ABI and C library.
-  Use the result to test larger ports and inform the native toolchain.
-  [GCC IA-16](https://github.com/tkchia/gcc-ia16)
+- Try small existing ports with the verified GCC IA-16 startup and
+  file descriptor calls. Extend libc coverage and increase executable
+  capacity as needed. [Cross-build instructions](rebuilding.md#cross-compile-with-gcc-ia-16)
 - Extend historical BSD `sh` compatibility and investigate ports of stock
   `sh` and Bash as process and script support grows. The CF shell can
   source files from the prompt and from scripts with `. FILE`.
