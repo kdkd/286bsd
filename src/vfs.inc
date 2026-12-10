@@ -813,9 +813,9 @@ vfs_lookup_fixed:
 .source_ready:
 %else
     mov dx, [es:di+SRC_SECTOR]
-    cmp dx, [src_first]
-    jb .missing
     mov cx, [es:di+SRC_LENGTH]
+    call src_legacy_extent
+    jc .missing
 %endif
     mov ax, VFS_SOURCE
     clc
@@ -1518,6 +1518,8 @@ vfs_read_span:
     mov bx, CF_ROOT_LBA+cf_root_sectors
 %endif
 .sector_bound:
+%else
+    mov bx, CF_SPOOL_SOURCE_SECTORS
 %endif
     mov ax, si
     shr ax, 9

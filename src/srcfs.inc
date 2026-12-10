@@ -224,6 +224,14 @@ proc_src_read:
     jc syscall.invalid
     cmp byte [es:si], FS_SOURCE
     jne syscall.invalid
+%ifndef CF_ROOT
+    push cx
+    mov dx, [es:si+SRC_SECTOR]
+    mov cx, [es:si+SRC_LENGTH]
+    call src_legacy_extent
+    pop cx
+    jc syscall.invalid
+%endif
     mov ax, [es:si+SRC_LENGTH]
     sub ax, [bp+F_SI]
     jc syscall.invalid
@@ -241,15 +249,9 @@ proc_src_read:
     call src_advance
     jc syscall.invalid
 %else
-    mov dx, [es:si+SRC_SECTOR]
-    cmp dx, [src_first]
-    jb syscall.invalid
     mov ax, [bp+F_SI]
     shr ax, 9
     add dx, ax
-    jc syscall.invalid
-    cmp dx, 4096
-    jae syscall.invalid
     mov si, [bp+F_SI]
     and si, 511
 %endif
@@ -289,6 +291,48 @@ proc_src_read:
 .empty:
     xor ax, ax
     jmp sys_return
+
+%ifndef CF_ROOT
+; An unpacked source file occupies whole sectors within a source extent.
+; DX is the first sector, CX is the byte length.
+src_legacy_extent:
+    jcxz .invalid
+    mov ax, cx
+    dec ax
+    shr ax, 9
+    add ax, dx
+    jc .invalid
+    cmp dx, [src_first]
+    jb .extra
+    cmp dx, CF_SPOOL_LBA
+    jae .tail
+    cmp ax, CF_SPOOL_LBA-1
+    jmp short .bound
+.extra:
+    cmp byte [src_from_dos], 0
+    jne .invalid
+    test byte [src_flags], SRC_EXTENDED
+    jz .invalid
+    cmp dx, SRCFS_EXTRA_LBA
+    jb .invalid
+    cmp ax, SRCFS_LBA-1
+    jmp short .bound
+.tail:
+    cmp byte [src_from_dos], 0
+    jne .invalid
+    test byte [src_flags], SRC_TAIL
+    jz .invalid
+    cmp dx, CF_SPOOL_LBA+SPOOL_GROUPS*SPOOL_GROUP_SECTORS
+    jb .invalid
+    cmp ax, CF_SPOOL_SOURCE_SECTORS-1
+.bound:
+    ja .invalid
+    clc
+    ret
+.invalid:
+    stc
+    ret
+%endif
 
 %ifdef CF_ROOT
 ; A packed CF image can use complete sectors after its bootstrap records.

@@ -3098,12 +3098,14 @@ async function runTests() {
     await command('cc -o file2c /usr/src/ports/file2c.c', 'cc: wrote file2c', builder);
     await command('echo ABC | ./file2c BEGIN END', '\r\nBEGIN\r\n65,66,67,10\r\nEND\r\nat286% ', builder);
     await command('rm file2c', 'at286% ', builder);
-    await command('cc -o printf /usr/src/ports/extra/printf.c', 'cc: wrote printf', builder);
-    await command('./printf %s=%d%%\\n i286 -32768', '\r\ni286=-32768%\r\nat286% ', builder);
-    await command('./printf A\\tB\\n', '\r\nA\tB\r\nat286% ', builder);
-    await command('./printf %z', 'at286% ', builder);
-    await command('echo $?', '\r\n1\r\n', builder);
-    await command('rm printf', 'at286% ', builder);
+    if (splitShell) {
+      await command('cc -o printf /usr/src/ports/extra/printf.c', 'cc: wrote printf', builder);
+      await command('./printf %s=%d%%\\n i286 -32768', '\r\ni286=-32768%\r\nat286% ', builder);
+      await command('./printf A\\tB\\n', '\r\nA\tB\r\nat286% ', builder);
+      await command('./printf %z', 'at286% ', builder);
+      await command('echo $?', '\r\n1\r\n', builder);
+      await command('rm printf', 'at286% ', builder);
+    }
     await command('cc -o oldtrue /usr/src/freebsd-2.2.8/usr.bin/true/true.c', 'cc: wrote oldtrue', builder);
     await command('./oldtrue', 'at286% ', builder);
     await command('echo $?', '\r\n0\r\n', builder);

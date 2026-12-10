@@ -43,6 +43,7 @@ org 0x100
 %assign BUILD_DST (STACK_SEG+8)
 %assign BUILD_SRC (BUILD_DST+8)
 %assign NETBUF_SEG (BUILD_SRC+8)
+%define PSP_STATE_START 0x10
 %ifdef CF_COMMAND_OVERLAYS
     %assign LIBRARY_CODE (WORKER_LIBRARY_SELECTOR & ~3)
     %if NETBUF_SEG+8 = LIBRARY_CODE
@@ -983,6 +984,13 @@ protected:
     mov word [tss286+4], STACK_SEG
     mov ax, TSS
     ltr ax
+%ifndef CF_ROOT
+    ; Real-mode startup has finished with the DOS PSP.
+    xor ax, ax
+    mov di, PSP_STATE_START
+    mov cx, psp_state_end-PSP_STATE_START
+    rep stosb
+%endif
 %ifdef CF_NATIVE_SOCKETS
     ; Reclaim the loader prefix for network state after saving it for exports.
     xor ax, ax
@@ -2078,6 +2086,17 @@ dns_bss
 
 bss_start:
 IMAGE_BYTES equ bss_start-entry
+%ifndef CF_ROOT
+absolute PSP_STATE_START
+dhcp_bss
+icmp_bss
+rtc_bss
+bootstrap_bss
+psp_state_end:
+%if psp_state_end > 0x80
+    %error Protected-mode state overlaps the PSP command tail
+%endif
+%endif
 %ifdef CF_NATIVE_SOCKETS
 absolute rx_packet+net_packet_bytes
 kernel_net_bss
@@ -2204,14 +2223,18 @@ shift_state resb 1
 %ifndef CF_NATIVE_SOCKETS
 kernel_net_bss
 %endif
+%ifdef CF_ROOT
 dhcp_bss
 icmp_bss
 rtc_bss
+%endif
 %ifdef CF_COMMAND_OVERLAYS
 rtc_weekday resb 1
 %endif
 swap_bss
+%ifdef CF_ROOT
 bootstrap_bss
+%endif
 srcfs_bss
 diskfs_bss
 %ifdef CF_COMMAND_OVERLAYS
