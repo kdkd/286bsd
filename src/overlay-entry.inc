@@ -163,12 +163,13 @@ overlay_command shell_var_init, 3, overlay_shell_var_init
 overlay_command shell_prompt_value, 3, overlay_shell_prompt_value
 overlay_command cmd_read, 5, overlay_read
 overlay_command cmd_getopts, 5, overlay_getopts
-overlay_command complete_line, 5, overlay_complete
+overlay_command complete_line, 3, overlay_complete
 overlay_command cmd_mount_msdos, 3, overlay_mount_msdos
 overlay_command shell_prepare, 5, overlay_prepare
 overlay_command shell_prepare_substitution, 5, overlay_prepare_substitution
 overlay_command shell_scan_substitution, 5, overlay_scan_substitution
 overlay_command shell_store_substitution, 5, overlay_store_substitution
+overlay_command substitute_report, 3, overlay_substitute_report
 overlay_command shell_echo_words, 5, overlay_echo_words
 overlay_command script_prepare_control, 5, overlay_script_control
 overlay_command script_group_end, 5, overlay_group_end
@@ -177,6 +178,7 @@ overlay_command script_list_operator, 5, overlay_list_operator
 overlay_command subshell_save, 3, overlay_subshell_save
 overlay_command subshell_restore, 3, overlay_subshell_restore
 overlay_command script_commit_condition, 5, overlay_script_result
+overlay_command script_commit_case, 5, overlay_case_commit
 overlay_command script_parse_here, 5, overlay_script_here
 overlay_command parse_overlay_operators, 2, overlay_parse_operators
 overlay_command pipeline_syntax_message, 2, overlay_pipeline_syntax_message

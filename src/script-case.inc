@@ -1,23 +1,40 @@
 case_open:
     cmp bx, 2*IF_LIMIT
     jae script_conditional_error
-    call case_queue_arms
-    jc script_conditional_error
     mov al, IF_CASE | IF_CASE_PATTERN | IF_SKIP
     test bx, bx
-    jz .expand
+    jz .capture
     test byte [U(script_arms)+bx-2], IF_EXPECT_THEN
     jnz script_conditional_error
     test byte [U(script_arms)+bx-2], IF_SKIP
-    jz .expand
+    jz .capture
     or al, IF_OUTER
+.capture:
     push ax
+    call case_try_capture
+    test ax, ax
+    jz .literal
+    pop bx
+    cmp ax, 7
+    jne script_conditional_error
+    test bl, IF_OUTER
+    jz .pending
+    mov al, bl
+    jmp case_push
+.pending:
+    ret
+.literal:
+    call case_queue_arms
+    pop ax
+    jc script_conditional_error
+    push ax
+    test al, IF_OUTER
+    jz .expand
     ; An inactive nested arm must retain any enclosing subject. An active
     ; nested case can overwrite it because the enclosing arm has matched.
     mov di, U(shell_expanded)
     jmp .subject
 .expand:
-    push ax
     call shell_expand
     jc .failed
     mov si, U(shell_expanded)
@@ -26,16 +43,82 @@ case_open:
     call case_read_subject
     pop ax
     jc script_conditional_error
-    mov bx, [U(script_depth)]
-    mov [U(script_arms)+bx], al
-    mov word [U(script_results)+bx], 0
-    add word [U(script_depth)], 2
-    jmp control_handled
+    jmp case_push
 .failed:
     pop ax
     cmp byte [U(var_error_reported)], 0
     jne shell_bad_expansion
     jmp script_conditional_error
+
+; A substitution that occupies the entire subject runs from resident
+; code. Queue the arms first so their words expand only if selected.
+case_try_capture:
+    push si
+    mov di, si
+    cmp byte [di], '"'
+    jne .open
+    inc di
+.open:
+    cmp byte [di], 96
+    je .scan
+    cmp word [di], '$('
+    jne .ordinary
+    cmp byte [di+2], '('
+    je .ordinary
+.scan:
+    call overlay_scan_substitution
+    test ax, ax
+    jnz .invalid
+    cmp byte [si], ' '
+    ja .invalid
+    call skip_spaces
+    cmp word [si], 'in'
+    jne .invalid
+    add si, 2
+    cmp byte [si], ' '
+    ja .invalid
+    call skip_spaces
+    cmp byte [si], 0
+    je .body
+    push di
+    mov di, si
+    call control_queue_tail
+    pop di
+    jc .invalid
+.body:
+    mov byte [di], 0
+    mov si, bp
+    mov di, U(eval_buffer)
+    call copy_string
+    mov si, U(eval_buffer)
+    add sp, 2
+    mov ax, 7
+    ret
+.ordinary:
+    pop si
+    xor ax, ax
+    ret
+.invalid:
+    pop si
+    mov ax, 2
+    ret
+
+overlay_case_commit:
+    call substitution_trim
+    cmp bx, FILE_NAME
+    jae script_conditional_error
+    mov cx, bx
+    mov si, U(capture_output)
+    mov di, U(script_case_value)
+    rep movsb
+    mov byte [di], 0
+    mov al, IF_CASE | IF_CASE_PATTERN | IF_SKIP
+case_push:
+    mov bx, [U(script_depth)]
+    mov [U(script_arms)+bx], al
+    mov word [U(script_results)+bx], 0
+    add word [U(script_depth)], 2
+    jmp control_handled
 
 ; Split an inline header before expanding its subject. Unselected arms
 ; must never expand while selecting a case.

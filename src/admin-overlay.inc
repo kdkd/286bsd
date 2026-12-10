@@ -11,6 +11,7 @@
 %include "date.inc"
 %include "cksum.inc"
 %include "cpp-output.inc"
+%include "completion.inc"
 
 overlay_make_usage:
     say make_usage
@@ -18,6 +19,13 @@ overlay_make_usage:
     ret
 
 make_usage db "usage: make [-ins] [-C DIR] [-f FILE] [-V VAR] [NAME=VALUE ...] [TARGET ...]",13,10,0
+
+overlay_substitute_report:
+    say substitution_error
+    mov ax, 2
+    ret
+
+substitution_error db "sh: invalid command substitution or long output",13,10,0
 
 %include "md5.inc"
 %include "uname.inc"

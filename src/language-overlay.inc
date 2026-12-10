@@ -15,7 +15,6 @@
 %include "env.inc"
 %undef cmd_env
 make_options_code
-%include "completion.inc"
 %define cmd_write overlay_write
 %define cmd_append overlay_append
 line_write_code

@@ -39,6 +39,21 @@ substitute_assignment:
     call shell_prepare_substitution
     test ax, ax
     jnz .done
+    call substitute_pipeline
+    jc .done
+    push dx
+    mov cx, ax
+    call shell_store_substitution
+    pop dx
+    test ax, ax
+    jnz .done
+    mov ax, dx
+.done:
+    ret
+
+; SI is the prepared pipeline. Return its capture length and status in AX
+; and DX. Carry marks a syntax, execution setup, or capture failure.
+substitute_pipeline:
     mov byte [U(substitution_active)], SUBSTITUTION_RUNNING
     call run_pipeline
     mov bl, [U(substitution_active)]
@@ -50,19 +65,17 @@ substitute_assignment:
     pop dx
     pop bx
     cmp bl, SUBSTITUTION_INVALID
-    je substitute_syntax
+    je .invalid
     cmp bl, SUBSTITUTION_CAPTURED
-    jne .done
+    jne .failed
     cmp ax, PIPE_CAPACITY
-    ja substitute_syntax
-    push dx
-    mov cx, ax
-    call shell_store_substitution
-    pop dx
-    test ax, ax
-    jnz .done
-    mov ax, dx
-.done:
+    ja .invalid
+    clc
+    ret
+.invalid:
+    call substitute_syntax
+.failed:
+    stc
     ret
 
 capture_substitution:
@@ -92,7 +105,7 @@ substitute_syntax:
     mov byte [U(substitution_active)], SUBSTITUTION_INVALID
     jmp .failed
 .report:
-    say substitution_error
+    jmp substitute_report
 .failed:
     mov ax, 2
     ret
@@ -101,5 +114,4 @@ substitute_restricted dw U(cmd_cd), U(cmd_export), U(cmd_unset), U(cmd_shift), U
                       dw U(cmd_shell), U(cmd_exit), U(cmd_make), U(cmd_getopts), U(cmd_eval)
                       dw U(cmd_dot), U(cmd_return), U(cmd_exec)
 substitute_restricted_end:
-substitution_error db "sh: invalid command substitution or long output",13,10,0
 substitution_active db 0

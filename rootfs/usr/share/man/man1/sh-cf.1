@@ -33,6 +33,8 @@ Quoted values and literal words keep their spelling.
 Scripts can nest up to eight if, case, for, while, or until blocks.
 In a script, case and its arms can share a line.
 For example, case "$1" in (at) echo AT;; (*) echo unknown;; esac.
+Use case "$(COMMAND)" in to match the output of a command or pipeline.
+Backticks can also supply the entire case subject.
 Put ! before a pipeline to reverse its exit status. A successful pipeline
 returns 1 and a failed pipeline returns 0. Neither result triggers set -e.
 

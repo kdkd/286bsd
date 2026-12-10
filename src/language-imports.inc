@@ -1,5 +1,4 @@
 ; Resident shell symbols used by the language overlay.
-shell_import "language_COMMAND_ENTRY_BYTES", COMMAND_ENTRY_BYTES
 shell_import "language_IF_CASE", IF_CASE
 shell_import "language_IF_CASE_PATTERN", IF_CASE_PATTERN
 shell_import "language_IF_ELSE", IF_ELSE
@@ -31,17 +30,12 @@ shell_import "language_script_group_close", script_group_close
 shell_import "language_script_group_start", script_group_start
 shell_import "language_script_group_tail", script_group_tail
 shell_import "language_null_path", null_path
-shell_import "language_command_short_name", command_short_name
-shell_import "language_commands", commands
 shell_import "language_copy_string", copy_string
 shell_import "language_cwd_path", cwd_path
 shell_import "language_disk_script_line", disk_script_line
 shell_import "language_disk_script_append", disk_script_append
 shell_import "language_drop_script_input", drop_script_input
-shell_import "language_ed_buffer", ed_buffer
 shell_import "language_edit_interrupt", edit_interrupt
-shell_import "language_edit_pos", edit_pos
-shell_import "language_edit_size", edit_size
 shell_import "language_empty_string", empty_string
 shell_import "language_eval_buffer", eval_buffer
 shell_import "language_exec_path", exec_path
@@ -67,7 +61,6 @@ shell_import "language_ls_list", ls_list
 shell_import "language_make_dry_run", make_dry_run
 shell_import "language_make_query_end", make_query_end
 shell_import "language_make_rule_text", make_rule_text
-shell_import "language_man_path", man_path
 shell_import "language_mark_file_changed", mark_file_changed
 shell_import "language_newline", newline
 shell_import "language_not_directory", not_directory
@@ -88,7 +81,6 @@ shell_import "language_print_term", print_term
 shell_import "language_probe_substitution", probe_substitution
 shell_import "language_redirect_path", redirect_path
 shell_import "language_redirect_expand", redirect_expand
-shell_import "language_refresh_files", refresh_files
 shell_import "language_resolve_path", resolve_path
 shell_import "language_root_buffer_a", root_buffer_a
 shell_import "language_same", same
@@ -151,6 +143,5 @@ shell_import "language_stream_read", stream_read
 shell_import "language_substitute_syntax", substitute_syntax
 shell_import "language_substitution_active", substitution_active
 shell_import "language_update_file", update_file
-shell_import "language_write_bytes", write_bytes
 shell_import "language_write_error", write_error
 shell_import "language_write_stderr_span", write_stderr_span

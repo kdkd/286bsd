@@ -136,19 +136,7 @@ overlay_scan_substitution:
     ret
 
 overlay_store_substitution:
-    mov bx, cx
-.trim:
-    test bx, bx
-    jz .length
-    mov al, [U(capture_output)+bx-1]
-    cmp al, 13
-    je .drop
-    cmp al, 10
-    jne .length
-.drop:
-    dec bx
-    jmp .trim
-.length:
+    call substitution_trim
     mov si, U(eval_buffer)
     call shell_name
     jc substitute_syntax
@@ -174,3 +162,20 @@ overlay_store_substitution:
     mov byte [di], 0
     mov byte [U(var_export)], 0
     jmp shell_assign_prepared
+
+; CX is the captured byte count. Return the length without trailing CRLF.
+substitution_trim:
+    mov bx, cx
+.trim:
+    test bx, bx
+    jz .length
+    mov al, [U(capture_output)+bx-1]
+    cmp al, 13
+    je .drop
+    cmp al, 10
+    jne .length
+.drop:
+    dec bx
+    jmp .trim
+.length:
+    ret

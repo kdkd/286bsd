@@ -49,8 +49,20 @@ script_command:
     je .keyword
     cmp ax, 6
     je .inline_end
+    cmp ax, 7
+    je .capture_case
+.failed:
     mov byte [U(script_stop)], 1
     ret
+.capture_case:
+    call substitute_pipeline
+    jc .failed
+    mov [U(last_status)], dx
+    mov cx, ax
+    call script_commit_case
+    cmp ax, 4
+    je .status
+    jmp .failed
 .condition:
     inc byte [U(script_test_context)]
     call script_invoke

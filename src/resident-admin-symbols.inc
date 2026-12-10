@@ -29,6 +29,8 @@ resident_symbol "overlay_stty", overlay_stty
 resident_symbol "overlay_subshell_restore", overlay_subshell_restore
 resident_symbol "overlay_subshell_save", overlay_subshell_save
 resident_symbol "overlay_make_usage", overlay_make_usage
+resident_symbol "overlay_complete", overlay_complete
+resident_symbol "overlay_substitute_report", overlay_substitute_report
 resident_symbol "overlay_swapctl", overlay_swapctl
 resident_symbol "overlay_sysctl", overlay_sysctl
 resident_symbol "overlay_tftp", overlay_tftp

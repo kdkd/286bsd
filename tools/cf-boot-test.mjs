@@ -5099,11 +5099,19 @@ async function checkCaseScripts(serial) {
       'case cf in', '(cf) echo opening parenthesis', ';; esac',
       'case empty in esac',
       'echo "empty-case-status=$?"',
+      'case "$(echo \'two words\')" in "two words") echo captured subject;; esac',
+      'case `echo abc | tr a-z A-Z` in',
+      'ABC) echo captured pipeline;; esac',
+      'case "$(false)" in "") echo "empty capture status=$?";; esac',
+      'if false; then case "$(write /spool/skipped-case side-effect)" in *) echo skipped;; esac; fi',
+      'test ! -e /spool/skipped-case && echo inactive capture skipped',
       'echo finished cases', '',
     ].join('\r\n')],
     ['case-open.sh', 'case i286 in\n*)\necho no closure\n'],
     ['case-bad.sh', 'case i286 in\ni286|)\necho skipped\n;;\nesac\n'],
     ['case-tail.sh', 'case i286 in\ni286) echo skipped;; junk\nesac\n'],
+    ['case-bad-capture.sh', 'case "$(echo missing" in *) echo skipped;; esac\n'],
+    ['case-large-capture.sh', `case "$(echo ${'x'.repeat(96)})" in *) echo skipped;; esac\n`],
   ];
   for (const [name, contents] of files) {
     writeFileSync(input, contents);
@@ -5118,6 +5126,7 @@ async function checkCaseScripts(serial) {
     assert.match(output, /\r\nquoted space\r\nescaped delimiters\r\nquoted wildcards\r\nempty pattern\r\nescaped bracket member\r\n/);
     assert.match(output, /\r\nnested-case\r\nresumed outer arm\r\n/);
     assert.match(output, /\r\nsame-line\r\nsame-line-status=1\r\nmultiple arms\r\nnested inline\r\nopening parenthesis\r\nempty-case-status=0\r\n/);
+    assert.match(output, /\r\ncaptured subject\r\ncaptured pipeline\r\nempty capture status=1\r\ninactive capture skipped\r\n/);
     assert.doesNotMatch(output, /\r\nskipped\r\n/);
     for (const [name] of files.slice(1)) {
       await command('sh /spool/' + name, 'invalid or incomplete if block');
