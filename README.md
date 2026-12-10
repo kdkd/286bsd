@@ -413,6 +413,8 @@ Large files supplied with `<` stream through `cat`, `cksum`, `cmp`, `cut`, `grep
 `head`, `md5`, `more`, `sed`, `tail`, `tee`, `tr`, and `wc`. For example, `wc -c < /dos/BIG.BIN` can count a file larger
 than 64 KiB without copying it into the shell's pipeline buffer.
 Use `md5 FILE` for a file checksum or `md5 -q FILE` for the digest alone.
+Packaged CF images also include `sha256`. Use `sha256 -r FILE ...` to
+print each digest followed by its file name.
 The disk-loaded shell's `tee` can copy piped or redirected input to a spool
 file while passing it on to the next pipeline stage. Use `-a` to append.
 `grep` defaults to literal patterns and accepts lines up to 3,072 bytes from disk,
@@ -786,53 +788,8 @@ to the kernel log. It returns zero on success and accepts a NUL-terminated
 message in a readable buffer of at least 72 bytes.
 Native programs can look up their process, parent, user, and group IDs
 with `getpid()`, `getppid()`, `getuid()`, and `getgid()`.
-The disk-loaded server supports IPv4 datagram sockets through
-`socket`, `bind`, `sendto`, `recvfrom`, and `close`. A listener can bind
-the interface address, loopback, or all local addresses. Each socket can
-hold one datagram of up to 516 bytes while its process runs or is swapped
-out. Ethernet and loopback both handle a full TFTP data block and header.
-The address buffer is a 16-byte `sockaddr_in`, including its length and
-family bytes. The port and address use network byte order. With
-`MSG_DONTWAIT`, a call returns -2 when it would block. A blocking send
-allows two seconds for ARP and transmit retries. `netstat` lists bound ports.
-[FreeBSD 2.2.8 send(2)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.8-RELEASE&query=send&sektion=2)
-
-Native server programs can use `resolve(host, address)` from `<netdb.h>`.
-It parses an IPv4 literal or uses the system DNS resolver for an A
-record. It writes four network-order bytes on success and returns zero.
-Errors return -1 for invalid input or an unavailable route, -3 for timeout,
--4 when another query is active, or -5 when there is no matching A
-record or the alias limit is reached. Lookups and canonical targets share
-the shell `host` command's 64-byte wire-name limit.
-[RFC 1035 DNS messages](https://datatracker.ietf.org/doc/html/rfc1035#section-4.1)
-
-Use `socket(AF_INET, SOCK_STREAM, IPPROTO_TCP)` and `connect(fd, addr, 16)`
-to open an outbound TCP connection to a remote IPv4 address. The server
-reserves two slots for native TCP alongside its Telnet, FTP, and HTTP
-services. Use `read`, `write`, and `close` on the descriptor. Reads can
-return short counts and return zero after the peer closes its sending side
-and the receive queue is empty. Writes can return short counts when the
-send queue fills. Closing queues FIN after pending output.
-`shutdown(fd, SHUT_WR)` queues FIN and keeps reads available.
-`SHUT_RD` discards pending input and makes subsequent reads return EOF.
-`SHUT_RDWR` applies both operations.
-
-To receive TCP connections, bind a stream socket to a port with
-`bind(fd, addr, 16)`, then call `listen(fd, 1)` and
-`accept(fd, peer, peer_len)`. The peer address and length can be zero
-when the program only needs the new descriptor. The listener can stay
-open between connections. An accepted connection remains usable after
-closing the listener. Accepted and outbound connections share two slots,
-and the listener queues one connection for acceptance at a time.
-[OpenBSD accept(2)](https://man.openbsd.org/accept.2)
-
-Native programs on the disk-loaded server can call
-`poll(records, count, timeout_ms)` to wait on terminals, files, and sockets.
-Each of up to 32 records holds three 16-bit words for the descriptor,
-requested events, and reported events. Pass an `int` array with the native
-compiler. A zero timeout checks immediately, and -1 waits indefinitely.
-Positive timeouts use the 10 ms kernel tick. The event flags are in
-`<poll.h>`. [OpenBSD poll(2)](https://man.openbsd.org/poll.2)
+The disk-loaded server exposes IPv4 sockets, DNS lookups, and poll to
+native programs. See [the networking reference](docs/rebuilding.md#program-network-clients-and-servers).
 
 On disk-loaded builds, `gettimeofday(buf, 0)` reads the AT clock as UTC.
 The `int[4]` buffer holds the low and high words of the unsigned seconds

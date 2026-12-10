@@ -21,8 +21,8 @@ const serverOnly = serverOutput || xtideRelease;
 const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['arithmetic', 'atinfo', 'awk', 'caesar', 'calendar', 'comm', 'diff', 'du', 'factor', 'fortune', 'getconf', 'hangman', 'hd', 'install', 'look', 'm4', 'morse', 'npxbench', 'number', 'paste', 'patch', 'pax', 'rev', 'sievebench', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'uudecode', 'uuencode', 'yes', 'zinfo', 'zrun'];
-const serverPorts = ['arithmetic', 'atinfo', 'awk', 'caesar', 'cal', 'calendar', 'comm', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'finger', 'fortune', 'ftp', 'ftpget', 'getconf', 'hangman', 'hd', 'httpd', 'install', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'printf', 'rev', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'uudecode', 'uuencode', 'whois', 'xargs', 'yes', 'zinfo', 'zrun'];
+const extraPorts = ['arithmetic', 'atinfo', 'awk', 'caesar', 'calendar', 'comm', 'diff', 'du', 'factor', 'fortune', 'getconf', 'hangman', 'hd', 'install', 'look', 'm4', 'morse', 'npxbench', 'number', 'paste', 'patch', 'pax', 'rev', 'sha256', 'sievebench', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'uudecode', 'uuencode', 'yes', 'zinfo', 'zrun'];
+const serverPorts = ['arithmetic', 'atinfo', 'awk', 'caesar', 'cal', 'calendar', 'comm', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'finger', 'fortune', 'ftp', 'ftpget', 'getconf', 'hangman', 'hd', 'httpd', 'install', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'printf', 'rev', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'uudecode', 'uuencode', 'whois', 'xargs', 'yes', 'zinfo', 'zrun'];
 const longFortune = 'At midnight the operator wrote the new kernel to a spare card';
 const binaries = ['286AT.COM', '286BSD.COM', '286ATCF.COM', '286BSDCF.COM',
   '286ATVTCF.COM', '286ATCF-SPLIT.COM', '286BSDCF-SPLIT.COM', '286ATVTCF-SPLIT.COM'];
@@ -170,6 +170,14 @@ async function bootImage(name, check) {
   }
 }
 
+async function checkSha256(command) {
+  for (const input of ['', 'abc', 'x'.repeat(56), 'x'.repeat(64)]) {
+    const digest = createHash('sha256').update(input).digest('hex');
+    await command("echo -n '" + input + "' | sha256", '\r\n' + digest + '\r\n');
+  }
+  await command('man sha256 | head -n 1', '\r\nSHA256(1)');
+}
+
 async function installWorkstation(image) {
   await bootImage(image, async (command) => {
     const home = await command('ls -1', '\r\nhello.c\r\n');
@@ -196,6 +204,7 @@ async function installWorkstation(image) {
     await command('pmcheck', 'Protected mode active at privilege level 3.');
     await command('echo $?', '\r\n126\r\n');
     await command('npxbench -s 4096', '\r\nsoftware: 4096 roots, checksum 8966\r\n');
+    await checkSha256(command);
     await command('man fmt', 'Reflow text paragraphs');
     await command('man rev | head -n 1', '\r\nREV(1)  286BSD General Commands\r\n');
     await command('man uuencode | head -n 1', '\r\nUUENCODE(1)  286BSD General Commands\r\n');
@@ -371,6 +380,7 @@ try {
     const kernelSum = execFileSync('cksum', ['build/286BSDCF-SPLIT.COM'], { encoding: 'ascii' }).split(/\s+/, 2).join(' ');
     await command('cksum /usr/obj/286BSD.COM', '\r\n' + kernelSum + ' /usr/obj/286BSD.COM\r\n');
     const bootLog = await command('dmesg', 'wdc0: ATA PIO');
+    await checkSha256(command);
     const atinfo = await command('atinfo -g', 'Content-Type: text/plain\r\n\r\n');
     assert.match(atinfo, /\r\n\/spool: \d+ used, \d+ free slots\r\n/);
     assert.equal(atinfo.replace('atinfo -g\r\nContent-Type: text/plain\r\n\r\n', '')

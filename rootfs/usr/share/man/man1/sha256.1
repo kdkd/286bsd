@@ -1,0 +1,26 @@
+SHA256(1)                  286BSD Commands                  SHA256(1)
+
+NAME
+     sha256 - calculate a SHA-256 message digest
+
+SYNOPSIS
+     sha256 [-qr] [file ...]
+
+DESCRIPTION
+     Print a SHA-256 digest for each named file. With no files or a file
+     named -, read standard input and print the digest alone. Files are
+     read in blocks, including files on a DOS volume.
+
+     -q   Print only the digest.
+     -r   Print the digest followed by the file name.
+
+EXAMPLES
+     sha256 -r /spool/archive.tar
+     sha256 -q < /dos/IMAGE.BIN
+
+EXIT STATUS
+     0 indicates success, 1 an unreadable file or input error, and 2 an
+     invalid option. Other named files are processed after a read error.
+
+SEE ALSO
+     cksum(1), md5(1)

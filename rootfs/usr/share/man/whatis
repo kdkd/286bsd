@@ -80,6 +80,7 @@ calloc(3) - allocate and clear worker heap memory
 realloc(3) - resize a worker heap allocation
 sbrk(2) - change a native worker's program break
 sh(1) - run shell commands and scripts
+sha256(1) - calculate a SHA-256 message digest
 sh-cf(1) - disk-loaded shell features
 snprintf(3) - format text and numbers in a bounded buffer
 split(1) - divide a file into pieces by byte or line count
