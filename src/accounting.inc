@@ -555,7 +555,7 @@ memory_accounting:
     mov cx, TOP_CORE_KIB
     cmp word [boot_high], 0
     je .snapshot
-    cmp word [boot_extended], 640
+    cmp word [boot_extended], BOOT_ASM_RAM_KIB
     jb .snapshot
     add cx, 136                 ; BUILD_LABELS, BUILD_DST, and BUILD_SRC
 %ifdef CF_AS_STORAGE

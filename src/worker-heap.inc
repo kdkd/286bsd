@@ -1,11 +1,8 @@
 ; Keep large workers after the native assembler's source segment and
 ; below its spool work banks. Ordinary workers still use the CF pager.
 %assign WORKER_HEAP_KIB ((WORKER_HEAP_BANK-0x10)*64+(WORKER_HEAP_BYTES/1024)*(PROC_COUNT-TTY_COUNT))
-%if WORKER_HEAP_BANK < 0x1a || WORKER_HEAP_KIB > (0x20-0x10)*64 || WORKER_HEAP_BYTES >= 0x8000
+%if WORKER_HEAP_BYTES >= 0x8000
     %error Large worker arenas exceed their physical or near-pointer bounds
-%endif
-%if PROCESS_KIB+(NETBUF_BYTES+1023)/1024 > (WORKER_HEAP_BANK-0x10)*64
-    %error Large worker arenas overlap the ordinary high memory layout
 %endif
 %if WORKER_HEAP_KIB > (SHELL_VAR_BANK-0x10)*64
     %error Shell variable banks overlap the extended worker arenas

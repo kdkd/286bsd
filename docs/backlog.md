@@ -98,7 +98,7 @@
    additional interrupt-driven devices as their drivers become available.
 3. Split-shell CF terminals share eight worker slots. The kernel returns
    a session's worker slots to the pool at logout. The server can accept
-   three Telnet sessions in conventional memory or five when the larger
+   three Telnet sessions in conventional memory or seven when the larger
    set of arenas fits in extended memory. Verify this on the real AT.
 4. Extend CF-backed swapping where it helps memory pressure, including
    whole-process swapping where needed. The CF build already swaps

@@ -303,7 +303,7 @@ test-cf-telnet-capacity:
 	    cp "$$scratch/low.img" "$$scratch/high.img" && \
 	    BSD286_TEST_TELNET_CAPACITY=3 BSD286_CF_BOOT=1 BSD286_CF_SPLIT=1 \
 	      BSD286_CF="$$scratch/low.img" BSD286_RAM=1M $(NODE) tools/smoke.mjs $(QEMU) && \
-	    BSD286_TEST_TELNET_CAPACITY=5 BSD286_CF_BOOT=1 BSD286_CF_SPLIT=1 \
+	    BSD286_TEST_TELNET_CAPACITY=7 BSD286_CF_BOOT=1 BSD286_CF_SPLIT=1 \
 	      BSD286_CF="$$scratch/high.img" BSD286_RAM=8M $(NODE) tools/smoke.mjs $(QEMU)
 
 test-cf-286: $(CF_COM) build/cf-mbr.bin

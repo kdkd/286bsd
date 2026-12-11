@@ -53,33 +53,30 @@ org 0x100
 %assign FIRST_ALIAS (FIRST_LDT+8*PROC_COUNT)
 %assign TEMPLATE_SEG (FIRST_ALIAS+8*PROC_COUNT)
 %assign STORE_SEG (TEMPLATE_SEG+8)
-%assign STACK_SEG (STORE_SEG+8)
-%assign BUILD_DST (STACK_SEG+8)
-%assign BUILD_SRC (BUILD_DST+8)
-%assign NETBUF_SEG (BUILD_SRC+8)
 %define PSP_STATE_START 0x10
 %ifdef CF_COMMAND_OVERLAYS
     %assign LIBRARY_CODE (WORKER_LIBRARY_SELECTOR & ~3)
-    %if NETBUF_SEG+8 = LIBRARY_CODE
-        %define LIBRARY_BEFORE_DOS 1
-    %endif
-%endif
-%ifdef LIBRARY_BEFORE_DOS
-    %assign DOS_STAGE_SEG (LIBRARY_CODE+8)
 %else
-    %assign DOS_STAGE_SEG (NETBUF_SEG+8)
+    %assign LIBRARY_CODE -1
 %endif
+; Preserve the shared library's public selector across process table sizes.
+%macro next_gdt_segment 2
+    %assign %1 (%2+8)
+    %if %1 = LIBRARY_CODE
+        %assign %1 (%1+8)
+    %endif
+%endmacro
+next_gdt_segment STACK_SEG, STORE_SEG
+%assign BUILD_DST (STACK_SEG+8)
+%assign BUILD_SRC (BUILD_DST+8)
+%assign NETBUF_SEG (BUILD_SRC+8)
+next_gdt_segment DOS_STAGE_SEG, NETBUF_SEG
 %assign BUILD_LABELS (DOS_STAGE_SEG+8)
 %assign DOS_TREE_SEG (BUILD_LABELS+8)
 %assign DOS_TREE2_SEG (DOS_TREE_SEG+8)
-%assign VIDEO_OTHER (DOS_TREE2_SEG+8)
-%ifdef CF_COMMAND_OVERLAYS
-%ifndef LIBRARY_BEFORE_DOS
-    %if VIDEO_OTHER != LIBRARY_CODE
-        %error Shared library selector does not match the native ABI
-    %endif
-    %assign VIDEO_OTHER (VIDEO_OTHER+8)
-%endif
+next_gdt_segment VIDEO_OTHER, DOS_TREE2_SEG
+%if LIBRARY_CODE >= 0 && STACK_SEG-8 != LIBRARY_CODE && DOS_STAGE_SEG-8 != LIBRARY_CODE && VIDEO_OTHER-8 != LIBRARY_CODE
+    %error Shared library selector does not match the native ABI
 %endif
 %ifdef CF_COMMAND_OVERLAYS
     %ifdef NO_NIC
@@ -90,7 +87,10 @@ org 0x100
 %endif
 %ifdef CF_AS_STORAGE
     %assign SPOOL_WORK_SEG (VIDEO_PIXELS+8)
-    %assign SPOOL_WORK_RAM_BANK 0x20
+    %assign SPOOL_WORK_RAM_BANK (0x10+(SHELL_VAR_RAM_KIB+63)/64)
+    %if SPOOL_WORK_RAM_BANK < 0x20
+        %assign SPOOL_WORK_RAM_BANK 0x20
+    %endif
     %assign SPOOL_WORK_RAM_KIB (TTY_COUNT*SPOOL_WORK_EXTENTS*64)
     %assign SPOOL_WORK_RAM_REQUIRED ((SPOOL_WORK_RAM_BANK-0x10)*64+SPOOL_WORK_RAM_KIB)
     %assign EXEC_HEAP_STAGE_BANK SPOOL_WORK_RAM_BANK+TTY_COUNT*SPOOL_WORK_EXTENTS
@@ -291,6 +291,9 @@ org 0x100
 %endif
 %assign PROCESS_PARAS (SHELL_BANKS*SHELL_ARENA_PARAGRAPHS+WORKER_BANKS*(WORKER_BYTES/16))
 %assign PROCESS_KIB (PROCESS_PARAS/64)
+%if PROCESS_PARAS*16+NETBUF_BYTES > (BOOT_ASM_BANK-0x10)*65536-8192
+    %error High-memory process arenas overlap assembler labels
+%endif
 %if TTY_COUNT > CONVENTIONAL_TTYS
     %assign PROCESS_LOW_PARAS (PROCESS_PARAS-(TTY_COUNT-CONVENTIONAL_TTYS)*SHELL_ARENA_PARAGRAPHS)
 %else
@@ -661,8 +664,8 @@ start:
     ; Use the real-mode stack base, including the store's paragraph rounding.
     mov ax, ss
     call segment_base
-    mov [si+18], ax
-    mov [si+20], dl
+    mov [si+STACK_SEG-TEMPLATE_SEG+2], ax
+    mov [si+STACK_SEG-TEMPLATE_SEG+4], dl
 %if NETBUF_BYTES
     cmp word [boot_high], 0
     jne .table_addresses
@@ -908,7 +911,7 @@ dos_stage_source:
     cmp word [boot_high], 0
     je .done
 %ifdef CF_ROOT
-    cmp word [boot_extended], 640
+    cmp word [boot_extended], BOOT_ASM_RAM_KIB
     jb .done
 %endif
     mov ax, [template_real]
@@ -2082,6 +2085,11 @@ dos_tree_name db "286TREE.NSK",0
 inetd_msg db "inetd: ftp/tcp 21, telnet/tcp 23, tftp/udp 69",13,10,0
 
 align 8, db 0
+%macro gdt_library_before 1
+    %if %1-8 = LIBRARY_CODE
+        dw WORKER_LIBRARY_BYTES-1,0,0x7a00,0 ; present after CF verification
+    %endif
+%endmacro
 gdt:
     dq 0
     dw 0xffff,0,0x9a00,0
@@ -2099,26 +2107,21 @@ gdt:
 %endrep
     dw TEMPLATE_BYTES-1,0,0x9000,0
     dw STORE_BYTES-1,0,0x9200,0
+    gdt_library_before STACK_SEG
     dw STACK_REGION-1,0,0x9200,0
-    dw 0xffff,0,0x9218,0       ; 64 KiB assembler output at 0x180000
-    dw 0xffff,0,0x9219,0       ; 64 KiB lowered source at 0x190000
+    dw 0xffff,0,0x9200+BOOT_ASM_BANK,0     ; 64 KiB assembler output
+    dw 0xffff,0,0x9201+BOOT_ASM_BANK,0     ; 64 KiB lowered source
 %if NETBUF_BYTES
     dw NETBUF_BYTES-1,0,0x9200,0
 %else
     dq 0                       ; unused packet buffers in the AT build
 %endif
-%ifdef LIBRARY_BEFORE_DOS
-    dw WORKER_LIBRARY_BYTES-1,0,0x7a00,0 ; user code, present after CF verification
-%endif
+    gdt_library_before DOS_STAGE_SEG
     dw 0xffff,0,0x9200,0       ; optional DOS-staged assembler input
-    dw 0x1fff,0xe000,0x9217,0  ; labels at 0x17e000, below the output bank
+    dw 0x1fff,0xe000,0x91ff+BOOT_ASM_BANK,0 ; labels below the output bank
     dw 0xffff,0,0x9200,0      ; optional DOS-staged source tree
     dw 0xffff,0,0x9200,0      ; continuation of the DOS source tree
-%ifdef CF_COMMAND_OVERLAYS
-%ifndef LIBRARY_BEFORE_DOS
-    dw WORKER_LIBRARY_BYTES-1,0,0x7a00,0 ; user code, present after CF verification
-%endif
-%endif
+    gdt_library_before VIDEO_OTHER
 %ifdef NO_NIC
 %assign VT_PAGE 1
 %rep TTY_COUNT-1

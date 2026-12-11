@@ -1559,7 +1559,7 @@ kdecimal32:
 
 tty_names dw tty_v0,tty_p0,tty_p1,tty_p2
 %if TTY_COUNT > CONVENTIONAL_TTYS
-    dw tty_p3,tty_p4
+    dw tty_p3,tty_p4,tty_p5,tty_p6
 %endif
 tty_v0 db "ttyv0",0
 %ifdef NO_NIC
@@ -1573,6 +1573,8 @@ tty_p2 db "ttyp2",0
 %if TTY_COUNT > CONVENTIONAL_TTYS
 tty_p3 db "ttyp3",0
 tty_p4 db "ttyp4",0
+tty_p5 db "ttyp5",0
+tty_p6 db "ttyp6",0
 %endif
 %endif
 login_names dw 0,login_root,login_guest,login_games,login_operator

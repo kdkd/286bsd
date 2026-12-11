@@ -3387,14 +3387,14 @@ async function checkWorkerPool() {
 
 async function checkTelnetCapacity(expected) {
   assert.ok(cfBoot && splitShell, 'Telnet capacity requires the disk-loaded server');
-  assert.ok(expected === 3 || expected === 5);
+  assert.ok(expected === 3 || expected === 7);
   await waitFor('local shell', () => serial.endsWith('at286% '), 9000);
   assert.match(serial, new RegExp('proc: ' + (expected + 1) + ' shells and 8 worker slots'));
   await consoleCommand('echo "$USER:$LOGNAME:$SHELL"', '\r\nroot:root:/bin/sh\r\n');
   arp();
   await waitFor('ARP reply', () => guestMac);
   await consoleCommand('swapctl', 'CF partition, 4 resident worker banks');
-  await consoleCommand('test -c /dev/ttyp4', 'at286% ');
+  await consoleCommand('test -c /dev/ttyp6', 'at286% ');
   await consoleCommand('echo $?', '\r\n0\r\n');
   await consoleCommand('mkdir -p /spool/bin', 'at286% ');
   await consoleCommand('cc -o /spool/bin/profile-hello /root/hello.c', 'cc: wrote /spool/bin/profile-hello');
@@ -3408,7 +3408,7 @@ async function checkTelnetCapacity(expected) {
     connected.push(client);
   }
   const first = connected[0];
-  if (expected === 5) {
+  if (expected === 7) {
     const second = connected[1];
     for (let i = 0; i < 14; i++) {
       await command(`VAR${i}=${'a'.repeat(96)}`, 'at286% ', first);
@@ -3427,7 +3427,7 @@ async function checkTelnetCapacity(expected) {
   await waitFor('prompt variable', () => first.terminal.endsWith('\r\ndemo# \r\ndemo# '));
   await command('unset PS1', 'at286% ', first);
   const listing = await consoleCommand('who', 'at286% ');
-  assert.equal((listing.match(/guest\tttyp[0-4]/g) || []).length, expected);
+  assert.equal((listing.match(/guest\tttyp[0-6]/g) || []).length, expected);
   const overflow = newClient(33000 + expected);
   tcp(overflow, 2);
   await new Promise(resolve => setTimeout(resolve, 250));

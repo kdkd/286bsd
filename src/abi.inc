@@ -89,6 +89,12 @@
 %elifdef CF_EXTENDED_IO
     %define SHELL_FULL 1
 %endif
+%ifdef CF_NATIVE_SOCKETS
+    %define BOOT_ASM_BANK 0x19
+%else
+    %define BOOT_ASM_BANK 0x18
+%endif
+%define BOOT_ASM_RAM_KIB ((BOOT_ASM_BANK+2-0x10)*64)
 %ifdef CF_COMMAND_OVERLAYS
     %define SCRIPT_XTRACE 1
     %define SCRIPT_ERREXIT 2
@@ -97,14 +103,14 @@
     %define SCRIPT_PIPEFAIL 16
     %define SHELL_VAR_BYTES 1280
     %define SHELL_VAR_SELECTOR 0x1f
-    %define SHELL_VAR_BANK 0x1e
+    %define SHELL_VAR_BANK (WORKER_HEAP_BANK+4)
     %define SHELL_VAR_BANK_BYTES 16384
     %define SHELL_VAR_EXT_BYTES 4096
     %define SHELL_EXPORT_BYTES 352
     %define WORKER_ENV_BYTES 512
     %define WORKER_BYTES 7680
     %define WORKER_HEAP_BYTES (31*1024)
-    %define WORKER_HEAP_BANK 0x1a
+    %define WORKER_HEAP_BANK (BOOT_ASM_BANK+2)
     %define WORKER_EXT 4096
     %assign WORKER_ALLOC_END WORKER_EXT-2
     %define WORKER_GETCHAR 227
@@ -158,7 +164,7 @@
 %define TTY_COUNT 4
 %assign CONVENTIONAL_TTYS TTY_COUNT
 %ifdef CF_NATIVE_SOCKETS
-    %assign TTY_COUNT 6
+    %assign TTY_COUNT 8
     %assign PROC_COUNT TTY_COUNT+2*CONVENTIONAL_TTYS
 %else
     %assign PROC_COUNT 3*TTY_COUNT

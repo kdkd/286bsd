@@ -64,7 +64,7 @@ disk_stage_init:
 %endif
     jmp .room
 .high:
-    cmp word [boot_extended], 640
+    cmp word [boot_extended], BOOT_ASM_RAM_KIB
     jae .ready
 .room:
     mov dx, ax
@@ -316,7 +316,7 @@ disk_try_mount:
 %else
     cmp word [boot_high], 0
     je disk_mount.error
-    cmp word [boot_extended], 640
+    cmp word [boot_extended], BOOT_ASM_RAM_KIB
     jb disk_mount.error
 %endif
     call media_verify_disk

@@ -37,7 +37,7 @@ proc_boot_assemble:
 .memory:
     cmp word [boot_high], 0
     je .missing
-    cmp word [boot_extended], 640
+    cmp word [boot_extended], BOOT_ASM_RAM_KIB
     jb .missing
     cmp word [dos_stage_length], 0
     jne .assemble
