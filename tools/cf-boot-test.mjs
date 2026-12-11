@@ -4090,6 +4090,9 @@ async function checkMd5(serial, fixture) {
     await command('md5 -r /spool/host.bin', `\r\n${binary} /spool/host.bin\r\n`);
     await command('md5 < /spool/host.bin', `\r\n${binary}\r\n`);
     await command('echo abc | md5', '\r\n' + hash('abc\r\n') + '\r\n');
+    const literal = 'word '.repeat(14) + 'ok';
+    await command(`md5 -r -s '${literal}'`, `\r\n${hash(literal)} "${literal}"\r\n`);
+    await command("md5 -q -s ''", `\r\n${hash('')}\r\n`);
     const trial = Buffer.from(Array.from({ length: 65536 }, (_, index) => index % 64));
     const timing = await command('time md5 -t', '\r\nMD5 time trial: 64 KiB\r\n' + hash(trial) + '\r\n');
     assert.match(timing, /\r\nreal \d+\.\d\d\r\n/);
@@ -4103,7 +4106,7 @@ async function checkMd5(serial, fixture) {
     console.log('Passed: eight-stage pipelines carry spilled binary input and reject a ninth stage before execution.');
     await command('md5 /spool/absent', 'No such file');
     await command('echo $?', '\r\n1\r\n');
-    await command('man 1 md5 | head -n 5', 'calculate an MD5 file checksum');
+    await command('man 1 md5 | head -n 5', 'calculate an MD5 message digest');
     const rootNotes = '/root/README';
     const notes = readFileSync('rootfs' + rootNotes, 'utf8').replace(/\r?\n/g, '\r\n');
     assert.ok(notes.length > 2560);
