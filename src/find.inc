@@ -11,6 +11,7 @@ cmd_find:
     mov word [U(find_path_pattern)], 0
     mov byte [U(find_type)], 0
     mov byte [U(find_print_action)], 0
+    mov byte [U(find_size_mode)], 0
     mov word [U(find_min_depth)], 0
     mov word [U(find_max_depth)], -1
     cmp byte [si], 0
@@ -40,6 +41,9 @@ cmd_find:
     mov di, U(find_max_option)
     call same
     je .max_option
+    mov di, U(find_size_option)
+    call same
+    je .size_option
     mov di, U(find_print_option)
     call same
     je .text_option
@@ -118,6 +122,40 @@ cmd_find:
 .bad_depth:
     pop si
     jmp .bad_option
+.size_option:
+    pop si
+    cmp byte [U(find_size_mode)], 0
+    jne .bad_option
+    call shell_path_word
+    jc .bad_option
+    push si
+    mov si, dx
+    mov al, [si]
+    cmp al, '+'
+    je .size_sign
+    cmp al, '-'
+    je .size_sign
+    mov al, '='
+    jmp .size_number
+.size_sign:
+    inc si
+.size_number:
+    mov [U(find_size_mode)], al
+    call parse_decimal_count
+    jc .bad_depth
+    xor bx, bx
+    cmp byte [si], 'c'
+    jne .size_end
+    inc bx
+    inc si
+.size_end:
+    cmp byte [si], 0
+    jne .bad_depth
+    mov [U(find_size_bytes)], bl
+    mov [U(find_size)], ax
+    mov [U(find_size)+2], dx
+    pop si
+    jmp .options
 %else
     call split_argument
     jc .path
@@ -161,7 +199,11 @@ cmd_find:
     test ax, ax
     jz find_spool_walk
     find_kind FS_TEXT
+%ifdef CF_COMMAND_OVERLAYS
+    jmp .single_word
+%else
     jmp .single
+%endif
 .ordinary:
 %endif
 %ifdef CF_COMMAND_OVERLAYS
@@ -174,12 +216,14 @@ cmd_find:
 %ifdef CF_COMMAND_OVERLAYS
     jc .ram_lookup
     system_kind di
-    jmp .single
+    call find_system_size
+    jmp .single_word
 .ram_lookup:
     call lookup_ram
     jc .source_lookup
     find_kind [di+FILE_KIND]
-    jmp .single
+    mov cx, [di+FILE_LENGTH]
+    jmp .single_word
 .source_lookup:
 %else
     jnc .single
@@ -189,7 +233,13 @@ cmd_find:
     call source_find
     jc file_error
     find_kind [U(src_record)]
+%ifdef CF_COMMAND_OVERLAYS
+    mov cx, [U(src_record)+SRC_LENGTH]
+.single_word:
+    xor ax, ax
+%else
 .single:
+%endif
     call find_print
     jmp ok
 .directory:
@@ -207,6 +257,9 @@ cmd_find:
 %ifdef CF_COMMAND_OVERLAYS
     system_path si
     system_kind bx
+    mov di, bx
+    call find_system_size
+    xor ax, ax
 %endif
     call find_child
 %ifdef CF_COMMAND_OVERLAYS
@@ -222,6 +275,10 @@ cmd_find:
     cmp byte [si], 0
     je .next_record
     find_kind [bx+FILE_KIND]
+%ifdef CF_COMMAND_OVERLAYS
+    mov cx, [bx+FILE_LENGTH]
+    xor ax, ax
+%endif
     call find_child
 .next_record:
     add bx, FILE_SIZE
@@ -262,6 +319,8 @@ cmd_find:
     jnc .next_source
     find_kind [U(src_record)]
 %ifdef CF_COMMAND_OVERLAYS
+    mov cx, [U(src_record)+SRC_LENGTH]
+    xor ax, ax
     call find_print
 %else
     call find_child
@@ -277,6 +336,15 @@ cmd_find:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
+; Use the same size query as ls for files represented by catalogue keys.
+find_system_size:
+    cmp byte [U(find_size_mode)], 0
+    je .done
+    call system_payload_size
+    jmp kernel_entry_size
+.done:
+    ret
+
 ; AX is the index count. Locate the first record at or after root + '/' by
 ; comparing its directory prefix. The root '/' already has the separator.
 find_indexed_start:
@@ -340,12 +408,15 @@ find_spool_walk:
     mov dl, FS_DIR
 .entry_type:
     push dx
+    push word [U(src_record)+SPOOL_LENGTH]
 %endif
     push bx
     call find_spool_path
     pop bx
 %ifdef CF_COMMAND_OVERLAYS
+    pop cx
     pop dx
+    mov ax, 0
 %endif
     jc .advance
     call find_child
@@ -426,8 +497,11 @@ find_spool_entry:
 
 %ifdef CF_COMMAND_OVERLAYS
 find_fat_walk:
-    mov dl, al
+    mov dx, ax
+    push ax
+    mov ax, [U(fat_length)+2]
     call find_print
+    pop ax
     cmp ax, FS_DIR
     jne ok
     cmp word [U(find_max_depth)], 0
@@ -455,6 +529,8 @@ find_fat_children:
     jz .done
     cmp ax, -1
     je .error
+    push dx
+    push cx
     mov dx, ax
     mov di, si
     xor al, al
@@ -464,12 +540,14 @@ find_fat_children:
     sub ax, U(fat_short_name)
     add ax, bp
     cmp ax, U(path_buf)+FILE_NAME
-    jae .error
+    jae .path_error
     mov di, bp
     mov al, '/'
     stosb
     call copy_string
     mov si, U(path_buf)
+    pop cx
+    pop ax
     call find_print
     cmp dl, FS_DIR
     jne .parent
@@ -497,6 +575,8 @@ find_fat_children:
 .parent:
     mov byte [ds:bp], 0
     jmp .next
+.path_error:
+    add sp, 4
 .error:
     stc
     ret
@@ -533,16 +613,27 @@ find_depth:
 %endif
 
 find_child:
+%ifdef CF_COMMAND_OVERLAYS
+    push ax
+%endif
     push si
     mov di, [U(find_root)]
     call match_child
     pop si
+%ifdef CF_COMMAND_OVERLAYS
+    pop ax
+%endif
     jc find_skip
 
 find_print:
     pusha
     push si
 %ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(find_size_mode)], 0
+    je .depth_filter
+    call find_size_matches
+    jne .filtered
+.depth_filter:
     cmp word [U(find_min_depth)], 0
     jne .depth
     cmp word [U(find_max_depth)], -1
@@ -615,6 +706,45 @@ find_print:
 find_skip:
     ret
 
+%ifdef CF_COMMAND_OVERLAYS
+; Compare logical bytes or rounded 512-byte blocks. Directories have
+; a logical size of zero. Use a separate remainder to avoid overflow.
+find_size_matches:
+    pusha
+    cmp dl, FS_DIR
+    jne .unit
+    xor cx, cx
+    xor ax, ax
+.unit:
+    cmp byte [U(find_size_bytes)], 0
+    jne .compare
+    test cx, 511
+    pushf
+    mov bx, ax
+    shl bx, 7
+    shr cx, 9
+    or cx, bx
+    shr ax, 9
+    popf
+    jz .compare
+    add cx, 1
+    adc ax, 0
+.compare:
+    cmp ax, [U(find_size)+2]
+    jne .relation
+    cmp cx, [U(find_size)]
+.relation:
+    mov al, '='
+    je .result
+    mov al, '+'
+    ja .result
+    mov al, '-'
+.result:
+    cmp al, [U(find_size_mode)]
+    popa
+    ret
+%endif
+
 %include "glob.inc"
 shell_glob find_glob_match
 %unmacro shell_glob 1-2
@@ -625,6 +755,9 @@ find_pattern dw 0
 find_path_pattern dw 0
 find_type db 0
 find_print_action db 0
+find_size_mode db 0
+find_size_bytes db 0
+find_size dd 0
 find_indexed db 0
 find_root_length dw 0
 find_min_depth dw 0
@@ -634,11 +767,13 @@ find_path_option db "-path",0
 find_type_option db "-type",0
 find_min_option db "-mindepth",0
 find_max_option db "-maxdepth",0
+find_size_option db "-size",0
 find_print_option db "-print",0
 find_print0_option db "-print0",0
 find_usage db "usage: find [PATH [-name PATTERN] [-path PATTERN] [-type f|d|c]]",13,10
            db "       Output options: -print or -print0",13,10
-           db "       Depth options: -mindepth N, -maxdepth N",13,10,0
+           db "       Depth options: -mindepth N, -maxdepth N",13,10
+           db "       Size option: -size [+|-]N[c] (512-byte blocks or bytes)",13,10,0
 %else
 find_name_option db "-name ",0
 find_usage db "usage: find [PATH [-name PATTERN]]",13,10,0

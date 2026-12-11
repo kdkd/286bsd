@@ -113,8 +113,8 @@ cmd_uuencode:
     overlay_call 1, overlay_uuencode
 uuencode_native_name db "uuencode",0
 overlay_command cmd_date, 3, overlay_date
-overlay_command cmd_cksum, 3, overlay_cksum
-overlay_command cmd_sum, 3, overlay_sum
+overlay_command cmd_cksum, CF_BUILD_OVERLAY, overlay_cksum
+overlay_command cmd_sum, CF_BUILD_OVERLAY, overlay_sum
 overlay_command cmd_md5, 3, overlay_md5
 overlay_command cmd_uname, 3, overlay_uname
 overlay_command cmd_sysctl, 3, overlay_sysctl

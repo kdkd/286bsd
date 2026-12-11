@@ -2680,6 +2680,22 @@ async function checkFindDepth(command) {
   await find('/etc -path "/etc/f?tab"', ['/etc/fstab']);
   await find('/etc -path "/etc/*/fstab"', []);
   await find('/etc -path "/etc/f*tab" -maxdepth 1', ['/etc/fstab']);
+  const fstabBytes = Buffer.byteLength(readFileSync('rootfs/etc/fstab', 'utf8').replace(/\r?\n/g, '\r\n'));
+  await find(`/etc/fstab -size ${fstabBytes}c`, ['/etc/fstab']);
+  await find('/etc -name fstab -size 1', ['/etc/fstab']);
+  await find('/usr/src/ports/extra -name zcat.c -size +1', ['/usr/src/ports/extra/zcat.c']);
+  await find(`"${root}" -type f -size 1`, [root + '/one/local', root + '/one/two/leaf']);
+  await find(`"${root}/one/local" -size 21c`, [root + '/one/local']);
+  await find(`"${root}" -type f -size -15c`, [root + '/one/two/leaf']);
+  await find(`"${root}" -size 0c`, [root, root + '/one', root + '/one/two']);
+  await find(`"${root}" -size +4294967295c`, []);
+  for (const size of ['+', '1k', '4294967296c', '"1 2"', '1 -size 2']) {
+    await command(`find "${root}" -size ${size}`, 'usage: find');
+    await command('echo $?', '\r\n1\r\n');
+  }
+  await command('write /tmp/find-size-ram abc', prompt);
+  await find('/tmp -name find-size-ram -size 5c', ['/tmp/find-size-ram']);
+  await command('rm /tmp/find-size-ram', prompt);
   await find(`"${root}" -mindepth 2 -maxdepth 1`, []);
   for (const depth of ['-1', '"1 2"', '65536']) {
     await command(`find "${root}" -maxdepth ${depth}`, 'usage: find');
@@ -2692,6 +2708,7 @@ async function checkFindDepth(command) {
   }
   console.log('Passed: find depth limits count from the starting path across root files and the CF spool.');
   console.log('Passed: find -path matches absolute paths and combines with basename and type filters.');
+  console.log('Passed: find compares byte and block counts across root, source, RAM and spool files.');
 }
 
 async function checkRemoveOperands(command) {

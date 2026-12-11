@@ -1,5 +1,4 @@
 %define cmd_date overlay_date
-%define cmd_cksum overlay_cksum
 %define cmd_uname overlay_uname
 %define cmd_sysctl overlay_sysctl
 %define cmd_logger overlay_logger
@@ -9,7 +8,6 @@
 %define cmd_swapctl overlay_swapctl
 %define cmd_hostname overlay_hostname
 %include "date.inc"
-%include "cksum.inc"
 %include "cpp-output.inc"
 %include "completion.inc"
 
@@ -101,7 +99,6 @@ swapctl_user_code
 %undef cmd_top
 uname_data
 %undef cmd_date
-%undef cmd_cksum
 %undef cmd_uname
 %undef cmd_sysctl
 %undef cmd_logger

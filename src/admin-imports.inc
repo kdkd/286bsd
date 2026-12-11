@@ -27,14 +27,12 @@ admin_import "bsd_last_slash", bsd_last_slash
 admin_import "asm_number", asm_number
 admin_import "asm_prefix", asm_prefix
 admin_import "announce_job", announce_job
-admin_import "bootstrap_output", bootstrap_output
 admin_import "cc_source", cc_source
 admin_import "print_session_tty", print_session_tty
 admin_import "shell_stdin_terminal", shell_stdin_terminal
 admin_import "cmd_bg", cmd_bg
 admin_import "cmd_stop", cmd_stop
 admin_import "copy_string", copy_string
-admin_import "crc_chunk", crc_chunk
 admin_import "cwd_path", cwd_path
 admin_import "decimal_argument", decimal_argument
 admin_import "dot_exit", dot_exit
@@ -49,6 +47,7 @@ admin_import "eval_run", eval_run
 admin_import "fat_block_index", fat_block_index
 admin_import "fat_cluster", fat_cluster
 admin_import "fat_dir_step", fat_dir_step
+admin_import "fat_length", fat_length
 admin_import "fat_rewind", fat_rewind
 admin_import "fat_short_name", fat_short_name
 admin_import "fat_stat", fat_stat
@@ -65,7 +64,7 @@ admin_import "input_disk_path", input_disk_path
 admin_import "input_redirect_path", input_redirect_path
 admin_import "job_pid", job_pid
 admin_import "parse_decimal_count", parse_decimal_count
-admin_import "kernel_output", kernel_output
+admin_import "kernel_entry_size", kernel_entry_size
 admin_import "last_background_pid", last_background_pid
 admin_import "lookup_directory", lookup_directory
 admin_import "lookup_ram", lookup_ram
@@ -100,7 +99,6 @@ admin_import "script_group_scope", script_group_scope
 admin_import "script_arg_bytes", script_arg_bytes
 admin_import "script_options", script_options
 admin_import "script_stop", script_stop
-admin_import "shell_path_quoted", shell_path_quoted
 admin_import "shell_overlay_base", shell_overlay_base
 admin_import "shell_path_word", shell_path_word
 admin_import "shell_string_word", shell_string_word
@@ -123,6 +121,7 @@ admin_import "stream_read", stream_read
 admin_import "system_decode_kind", system_decode_kind
 admin_import "system_decode_path", system_decode_path
 admin_import "system_files", system_files
+admin_import "system_payload_size", system_payload_size
 admin_import "wait_refresh", wait_refresh
 admin_import "worker_error", worker_error
 admin_import "write_span", write_span

@@ -63,6 +63,9 @@ shell_build_overlay:
 %include "make-normalize.inc"
 %include "make-options.inc"
 %include "iostat.inc"
+%define cmd_cksum overlay_cksum
+%include "cksum.inc"
+%undef cmd_cksum
 %define cmd_write overlay_write
 %define cmd_append overlay_append
 line_write_code

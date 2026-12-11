@@ -10,6 +10,9 @@ org shell_overlay_base
 %include "make-normalize.inc"
 %include "make-options.inc"
 %include "iostat.inc"
+%define cmd_cksum overlay_cksum
+%include "cksum.inc"
+%undef cmd_cksum
 %include "file-shell-commands.inc"
 %define cmd_write overlay_write
 %define cmd_append overlay_append
