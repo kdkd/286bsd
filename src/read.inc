@@ -63,7 +63,8 @@ overlay_read:
     mov [U(read_names)], si
 .validate_name:
     call shell_name
-    jc .usage
+    ; Both assemblers can use the final byte of the short branch range.
+    jc short .usage
     cmp byte [si], ' '
     ja .usage
     push si
