@@ -689,7 +689,10 @@ start:
     pop ax
     loop .fill_idt
 %ifdef CF_COMMAND_OVERLAYS
+    mov word [es:STACK_TOP+6*8], opcode_exception
     mov word [es:STACK_TOP+7*8], npx_exception
+    mov word [es:STACK_TOP+12*8], stack_exception
+    mov word [es:STACK_TOP+13*8], protection_exception
 %endif
     mov word [es:STACK_TOP+0x20*8], timer
     mov word [es:STACK_TOP+SYSCALL*8], syscall
@@ -1327,7 +1330,22 @@ timer:
 
 ; Exceptions carry different error frames. A fault in ring 3 always arrives
 ; on that process's empty kernel stack, so we can discard the entire frame.
+%ifdef CF_COMMAND_OVERLAYS
+opcode_exception:
+    mov si, 6
+    jmp short exception_frame
+stack_exception:
+    mov si, 12
+    jmp short exception_frame
+protection_exception:
+    mov si, 13
+    jmp short exception_frame
+%endif
 exception:
+%ifdef CF_COMMAND_OVERLAYS
+    mov si, -1
+exception_frame:
+%endif
     cld
     mov ax, KD
     mov ds, ax
@@ -1348,6 +1366,9 @@ exception:
     test word [bp+2], 3
     jz .fatal
 .user_fault:
+%ifdef CF_COMMAND_OVERLAYS
+    call record_user_fault
+%endif
     cmp bx, 2*TTY_COUNT
     jae .capture_ready
 %ifdef CF_NATIVE_SOCKETS
@@ -1400,6 +1421,34 @@ exception:
     cli
     hlt
     jmp $
+
+%ifdef CF_COMMAND_OVERLAYS
+; BP still points at the interrupted ring-3 frame. AX is its byte count.
+record_user_fault:
+    pusha
+    mov dx, -1
+    cmp ax, 12
+    jne .frame
+    mov dx, [bp]
+    add bp, 2
+.frame:
+    mov di, fault_words
+    mov ax, bx
+    shr ax, 1
+    inc ax
+    stosw
+    mov ax, si
+    stosw
+    mov si, bp
+    mov cx, 5
+    ss rep movsw
+    mov ax, dx
+    stosw
+    popa
+    ret
+
+fault_record db "Fault pid vec ip cs flags sp ss err",0
+%endif
 
 syscall:
     save_context
@@ -2276,6 +2325,9 @@ login_head resw 1
 login_used resw 1
 login_current resw TTY_COUNT
 boot_count resw 1
+%ifdef CF_COMMAND_OVERLAYS
+fault_words resw 8
+%endif
 log_head resw 1
 log_used resw 1
 %ifdef CF_COMMAND_OVERLAYS

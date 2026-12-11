@@ -148,6 +148,9 @@ matched after transfer.
 The same sieve built with `cc -O2` on an arm64 Mac also returned
 checksum 512. `pmcheck` reported privilege level 3 and exited with
 status 126. The Telnet session remained available afterward.
+On the split CF build, `dmesg` records the last user fault with its
+process ID and register values. The vector and error fields use
+65535 when the kernel has no corresponding value.
 
 In a serial console test, the AT fetched `primes.c` over HTTP, verified
 its checksum, and compiled it with the native `cc`. Generating the 49

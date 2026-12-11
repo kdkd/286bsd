@@ -444,6 +444,8 @@ try {
     const kernelSum = execFileSync('cksum', ['build/286BSDCF-SPLIT.COM'], { encoding: 'ascii' }).split(/\s+/, 2).join(' ');
     await command('cksum /usr/obj/286BSD.COM', '\r\n' + kernelSum + ' /usr/obj/286BSD.COM\r\n');
     const bootLog = await command('dmesg', 'wdc0: ATA PIO');
+    const faultRecord = /^Fault pid vec ip cs flags sp ss err \d+ 13 \d+ \d+ \d+ \d+ \d+ 0\r\n/m;
+    assert.match(bootLog, faultRecord);
     await checkSha256(command);
     const atinfo = await command('atinfo -g', 'Content-Type: text/plain\r\n\r\n');
     assert.match(atinfo, /\r\n\/spool: \d+ used, \d+ free slots\r\n/);
@@ -453,7 +455,7 @@ try {
     await command('top -b 1', `Mem: ${memory[1]}K total`);
     assert.equal(atinfo.replace('atinfo -g\r\nContent-Type: text/plain\r\n\r\n', '')
       .replace(/\/spool: \d+ used, \d+ free slots\r\n/, '').replace(memory[0].slice(2), ''),
-      bootLog.replace('dmesg\r\n', ''));
+      bootLog.replace('dmesg\r\n', '').replace(faultRecord, ''));
     await command('getconf OPEN_MAX', '\r\n10\r\n');
     await command('getopt ao: -a -o 286 -- -b', '\r\n -a -o 286 -- -b\r\n');
     await command('getopt o: -o', 'getopt: argument required for o');

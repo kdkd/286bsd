@@ -910,6 +910,23 @@ proc_dmesg:
     add di, 2
     jmp .next
 .done:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [fault_words], 0
+    je .return
+    mov si, fault_record
+    call tty_puts
+    mov si, fault_words
+    mov cx, 8
+.fault_word:
+    mov al, ' '
+    call tty_putchar
+    lodsw
+    call kdecimal
+    loop .fault_word
+    mov si, kernel_newline
+    call tty_puts
+.return:
+%endif
     jmp vfs_empty
 
 %ifdef CF_COMMAND_OVERLAYS
