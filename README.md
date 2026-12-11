@@ -75,6 +75,8 @@ The disk-loaded shell supports `if`, `case`, `for`, `while`, and `until`
 in disk scripts. Use a standalone assignment such as `ARCH=$(uname -m)`
 or `` ARCH=`uname -m` `` to capture a simple command's output. See `man sh`
 for the syntax and limits.
+Use command lists with `;`, `&&`, and `||` in scripts and `sh -c`, including
+when the shell itself is a pipeline stage or writes to a redirected file.
 Use `command -v` or `-V` to find tools. `command -p` uses the system path.
 Use `mkdir -p DIR ...` to create missing parent directories on CF or in RAM.
 On disk-loaded shells, quote paths with spaces when using `cd`, `mkdir`,
@@ -411,6 +413,8 @@ common field. Use `-1` and `-2` to choose the key fields and `-t` to
 set the field separator. See `man join`.
 On the disk-loaded shell, `command > /spool/log 2>&1` sends both standard
 output and standard error to the file. Use `>>` to append both streams.
+A native program can use `< /dev/zero` for zero-filled input or
+`< /dev/tty` to read from the terminal.
 Put `2>/dev/null` at the end of a command to discard native standard
 error, shell trace, and compiler syntax and preprocessor errors. Standard output
 still follows its own destination.
@@ -418,8 +422,10 @@ Use a trailing `>&2` or `1>&2` to send a command's standard output to
 standard error. This works for builtins and native programs, including
 commands inside a group with `2>/dev/null`.
 Use `exec 5>/spool/log` to open descriptor 5 for the shell and its
-programs. Then `echo ready >&5` writes to that open file. Descriptors
-3 through 9 accept `>` and `>>`. Use `exec 5>&-` to close descriptor 5.
+programs. Then `echo ready >&5` writes to that open file. Use
+`exec 5</spool/input` to open a file for reading or `exec 5<>/spool/data`
+to open it for reading and writing. Descriptors 3 through 9 also accept
+`>>` to append. Use `exec 5>&-` to close descriptor 5.
 Use `exec 6>&1` to save terminal output. Simple commands and standalone
 groups can send diagnostics to the open file with `2>&5`.
 Disk-loaded pipelines accept up to eight commands.

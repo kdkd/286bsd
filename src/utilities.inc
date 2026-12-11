@@ -551,9 +551,10 @@ script_invoke:
     call run_line_from
     jmp .status
 .ordinary:
-    call execute_line
 %ifdef CF_COMMAND_OVERLAYS
-    call script_check_failure
+    call run_command_list.direct
+%else
+    call execute_line
 %endif
 .status:
     mov [U(last_status)], ax

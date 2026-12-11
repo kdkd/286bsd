@@ -26,12 +26,13 @@ uses private shell state. Put 2>&1 after the closing parenthesis, inside
 the substitution, to capture diagnostics too. Captures hold 512 bytes
 before trimming and must also fit the destination argument or variable.
 Use exec N>FILE to open file descriptor N in the shell, exec N>>FILE
-to append, and exec N>&- to close it. N can be 3 through 9. A command
+to append, and exec N>&- to close it. Use exec N<FILE to read or
+exec N<>FILE to read and write. N can be 3 through 9. A command
 ending in >&N or 1>&N sends stdout to that descriptor. Use 2>&N to
 send stderr there. Programs launched by the shell inherit the open
 descriptors and share their file offsets.
 Use exec 6>&1 to save terminal output on descriptor 6. Use exec N>&M
-to copy an open output descriptor to another number.
+or exec N<&M to copy an open descriptor to another number.
 A standalone group can discard its diagnostic output with 2>/dev/null
 after the closing delimiter.
 Use 1>&N or 2>&N after a standalone group to send stdout or stderr to

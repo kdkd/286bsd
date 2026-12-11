@@ -1,6 +1,12 @@
 ; Lists use ;, && and || outside quotes and expansions. Validate the whole
 ; list before executing a segment that might change files.
 run_command_list:
+    mov ax, U(run_line_segment)
+    jmp short .begin
+.direct:
+    mov ax, U(run_direct_segment)
+.begin:
+    push ax
     push si
 .validate:
     call command_list_split
@@ -21,7 +27,7 @@ run_command_list:
     pop ax
     pop si
     test bx, bx
-    js .syntax
+    js .bad_list
     jz .condition
     mov byte [di], 0
 .condition:
@@ -46,7 +52,8 @@ run_command_list:
 .test:
     mov byte [U(script_test_context)], 1
 .run:
-    call run_line_segment
+    mov bx, sp
+    call word [ss:bx+6]
     pop cx
     mov [U(script_test_context)], cl
     pop dx
@@ -64,9 +71,12 @@ run_command_list:
     mov cx, bx
     jmp .segment
 .done:
+    add sp, 2
     ret
 .invalid_list:
     pop si
+.bad_list:
+    add sp, 2
 .syntax:
     cmp bl, -2
     jne .missing_command
@@ -75,6 +85,11 @@ run_command_list:
 .missing_command:
     call command_list_error
     mov ax, 2
+    jmp script_check_failure
+
+; A shell invoked inside a pipeline or redirection inherits that I/O.
+run_direct_segment:
+    call execute_line
     jmp script_check_failure
 
 ; BX is the operator, zero at the end, -1 for a missing command,

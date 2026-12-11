@@ -1683,6 +1683,15 @@ async function checkCommandLists(command) {
   assert.doesNotMatch(script, /\r\nskipped\r\n/);
   await command('echo $?', '\r\n4\r\n');
   await command('rm /spool/list.sh', prompt);
+  await command('echo piped | sh -c \'cat; echo tail\'', '\r\npiped\r\ntail\r\n');
+  await command('echo redirected > /spool/list-in', prompt);
+  await command("sh -c 'cat; echo tail' < /spool/list-in > /spool/list-out", prompt);
+  await command('cat /spool/list-out', '\r\nredirected\r\ntail\r\n');
+  await command("sh -ec 'false || echo recovered; false; echo skipped' > /spool/list-out", prompt);
+  await command('echo $?', '\r\n1\r\n');
+  const redirected = await command('cat /spool/list-out', '\r\nrecovered\r\n');
+  assert.doesNotMatch(redirected, /\r\nskipped\r\n/);
+  await command('rm /spool/list-in /spool/list-out', prompt);
   console.log('Passed: shell command lists validate first, preserve quoted and literal text, and respect status and exit.');
   await command('ARCH=$(uname -m)', prompt);
   await command('echo scratch | wc -c', '\r\n9\r\n');
@@ -2175,8 +2184,27 @@ async function checkNumberedOutput(command) {
   await command('exec 9>&-', prompt);
   await command('exec 6>&-', prompt);
   await command(`cat ${file}`, '\r\nfirst\r\nsecond\r\n');
+  await command('write /root/fd.c int main(int argc,char **argv){char b[1]; int fd=atoi(argv[1]);', prompt);
+  await command('append /root/fd.c if(argc>2) return write(fd,"X",1)!=1;', prompt);
+  await command('append /root/fd.c if(read(fd,b,1)!=1) return 20; putchar(b[0]); putchar(10); return 0;}', prompt);
+  await command('cc /root/fd.c', 'bytes of 80286 code');
+  await command(`echo ABCD > ${file}`, prompt);
+  await command(`exec 5<${file}`, prompt);
+  await command('exec 7<&5', prompt);
+  await command('./a.out 5', '\r\nA\r\n');
+  await command('exec 5</spool/absent-fd-source', 'exec: cannot open redirection');
+  await command('./a.out 5', '\r\nB\r\n');
+  await command('exec 5<&-', prompt);
+  await command('./a.out 7', '\r\nC\r\n');
+  await command('exec 7<&-', prompt);
+  await command(`exec 5<>${file}`, prompt);
+  await command('./a.out 5 write', prompt);
+  await command('./a.out 5', '\r\nB\r\n');
+  await command('exec 5>&-', prompt);
+  await command(`cat ${file}`, '\r\nXBCD\r\n');
+  await command('rm /root/fd.c', prompt);
   await command(`rm ${file}`, prompt);
-  console.log('Passed: shell and worker output share numbered descriptors, including across rename, close, truncation, and append.');
+  console.log('Passed: numbered shell descriptors share access and offsets with workers across rename, duplication, close, and failed reopen.');
 }
 
 async function checkGroupedOutput(command) {

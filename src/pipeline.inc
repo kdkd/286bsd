@@ -272,7 +272,16 @@ run_pipeline:
     call resolve_path
     jc .input_error
     call stream_open
+    jnc .large_input
+    ; A native program can open a device as standard input even when
+    ; it has no ordinary file stream for a shell builtin.
+    mov si, U(path_buf)
+    call lookup_system
     jc .input_error
+    mov dx, [di]
+    call system_decode_kind
+    cmp dx, FS_DEVICE
+    jne .input_error
 .large_input:
     pop si
     mov [U(input_disk_path)], si

@@ -919,6 +919,9 @@ Use `signed`, `signed int`, or `signed short` for signed word declarations.
 `register` is also accepted on parameters.
 Local `char` and `unsigned char` scalars store one byte. Reads promote
 that byte to a nonnegative `int`, and `sizeof` returns one for either type.
+Use `&name` for the address of an automatic byte or word scalar or a
+word parameter. A function such as `read(fd, &ch, 1)` can update the
+same stack slot the caller reads through `ch` or a pointer.
 The compiler reports source and generated-code capacity failures
 separately. A generated-code failure includes the current source line.
 Run `cc --version` or `cc -v` to identify the native compiler.

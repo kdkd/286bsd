@@ -79,6 +79,18 @@ export async function checkLocalArrays(command) {
   await command('./a.out', prompt);
   await command('echo $?', '\r\n80\r\n');
   console.log('Passed: array post-increment and post-decrement update the element, return its original value, and evaluate an index once.');
+  const addresses = [
+    'int alias_arg(int n){int *p=&n; p[0]=1050; return n;}',
+    'int main(void){char c=0; int n=1; char *p=&c; int *q=&n;',
+    'if(read(0,&c,1)!=1 || *p!=90 || c!=90 || alias_arg(0)!=1050) return 1;',
+    'q[0]=1947; if(n!=1947) return 2; return 56;}',
+  ];
+  for (const [index, line] of addresses.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('echo Z | ./a.out', prompt);
+  await command('echo $?', '\r\n56\r\n');
   for (const invalid of [
     'char big[767]; int wide[1];',
     'char same[2]; int same[3];',
@@ -601,6 +613,18 @@ export async function checkDescriptors(command, guest, games, splitShell) {
   await command('/tmp/fdcat /home/guest/fd-private', 'fdcat: cannot open', games);
   await command('echo $?', '\r\n1\r\n', games);
   await command('echo from stdin | /tmp/fdcat /dev/null -', '\r\nfrom stdin\r\n');
+  if (splitShell) {
+    await command('write /tmp/fddev.c int main(void){char b[2]; int n;', 'at286% ');
+    await command('append /tmp/fddev.c if(isatty(0)) return 52; b[0]=1; b[1]=1;', 'at286% ');
+    await command('append /tmp/fddev.c n=read(0,b,2); if(!n) return 51;', 'at286% ');
+    await command('append /tmp/fddev.c return n==2 && !b[0] && !b[1] ? 50 : 1;}', 'at286% ');
+    await command('cc -o /tmp/fddev /tmp/fddev.c', 'cc: wrote /tmp/fddev');
+    for (const [device, status] of [['zero', 50], ['null', 51], ['tty', 52]]) {
+      await command('/tmp/fddev < /dev/' + device, 'at286% ');
+      await command('echo $?', '\r\n' + status + '\r\n');
+    }
+    await command('rm /tmp/fddev /tmp/fddev.c', 'at286% ');
+  }
   const original = await command('cksum /lib/crt0.o', ' /lib/crt0.o');
   const checksum = original.match(/\r\n(\d+ \d+) \/lib\/crt0\.o\r\n/);
   assert.ok(checksum, original);

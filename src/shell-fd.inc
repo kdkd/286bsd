@@ -10,6 +10,8 @@ overlay_exec:
     add ax, 3
     mov bx, ax
     lodsb
+    cmp al, '<'
+    je .input
     cmp al, '>'
     jne .usage
     cmp byte [si], '&'
@@ -19,6 +21,15 @@ overlay_exec:
     jne .open
     inc si
     mov cx, O_WRONLY | O_CREAT | O_APPEND
+    jmp short .open
+.input:
+    cmp byte [si], '&'
+    je .descriptor
+    xor cx, cx                 ; O_RDONLY
+    cmp byte [si], '>'
+    jne .open
+    inc si
+    mov cx, O_RDWR | O_CREAT
 .open:
     call skip_spaces
     cmp byte [si], 0
@@ -104,7 +115,7 @@ overlay_exec:
     mov ax, 2
     ret
 
-fd_exec_usage db "usage: exec N>FILE, N>>FILE, N>&M or N>&- (N is 3 to 9)",13,10,0
+fd_exec_usage db "usage: exec N<FILE, N<>FILE, N>FILE, N>>FILE, N<&M, N>&M or N>&-",13,10,0
 exec_open_error db "exec: cannot open redirection",13,10,0
 exec_duplicate_error db "exec: bad file descriptor",13,10,0
 exec_tty_path db "/dev/tty",0

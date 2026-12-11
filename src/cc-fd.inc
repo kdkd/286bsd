@@ -794,7 +794,7 @@ cc_pointer_term:
     call cc_defined_call
     jc .builtin_pointer
     test byte [bx+CC_FUNC_POINTERS], CC_FUNC_RET_POINTER
-    jz .bad
+    jz short .bad
     jmp .call_pointer
 .builtin_pointer:
     mov bx, U(cc_pointer_calls)
@@ -866,15 +866,35 @@ cc_pointer_term:
 .library_function:
     call ax
     jmp .result_pointer
+.bad:
+    stc
+    ret
 %endif
 .indexed:
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_identifier
+    jc .bad
+    call cc_lookup
+    jc .array_address
+    call cc_pointer_symbol
+    jnz cc_pointer_index
+    call cc_room
+    jc .bad
+    push ax
+    mov ax, 0x768d             ; lea si, [bp+disp8]
+    stosw
+    pop ax
+    stosb
+    call cc_byte_symbol
+    jnz .byte_pointer
+    test ax, ax                ; A word slot always has nonzero displacement.
+    ret
+.array_address:
+    call cc_find_array
+    jne .bad
+%else
     call cc_fd_object_name
     jc .bad
-%ifdef CF_COMMAND_OVERLAYS
-    cmp dx, 2
-    je .bad
-    test dx, dx
-    jnz cc_pointer_index
 %endif
     call cc_array_index
     jc .bad
@@ -949,10 +969,11 @@ cc_pointer_term:
     pop ax
     stosw
     jmp .byte_pointer
-%endif
+%else
 .bad:
     stc
     ret
+%endif
 
 %ifdef CF_COMMAND_OVERLAYS
 cc_pointer_parenthesized:
