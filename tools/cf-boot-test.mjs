@@ -10367,7 +10367,8 @@ try {
       await command('man -k', 'usage: man');
       await command('echo $?', '\r\n2\r\n');
       await command('man 2 dup2', 'duplicate an open descriptor');
-      await command('man apropos', 'display and search manual pages');
+      await command('man apropos | head -n 5', 'display and search manual pages');
+      await command('man -w apropos', '\r\n/usr/share/man/man1/man.1\r\n');
       console.log('Passed: disk-loaded man reads the installed command and system call pages.');
       console.log('Passed: man searches installed pages by exact name or case-insensitive keyword.');
       if (directories) {
