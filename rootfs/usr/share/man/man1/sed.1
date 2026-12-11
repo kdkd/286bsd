@@ -2,7 +2,7 @@ SED(1)  286BSD General Commands
 
 sed [-nE] 's/PATTERN/NEW/[gp]' [FILE]
 sed [-nE] -e SCRIPT [-e SCRIPT ...] [FILE]
-sed [-nE] -f SCRIPTFILE [FILE]
+sed [-nE] -f SCRIPTFILE [-f SCRIPTFILE ...] [FILE]
 sed [-n] 'y/FROM/TO/' [FILE]
 sed [-n] '[N[,M]]p' [FILE]
 sed -n '$p' [FILE]
@@ -18,8 +18,8 @@ Embedded shells accept literal patterns with a slash delimiter.
 An ampersand in NEW repeats the matched text. A backslash quotes the
 delimiter or another backslash. Use \& to write a literal ampersand.
 The p flag prints a line when a substitution matches. With -n,
-it prints each matching line once. Use repeated -e options or one
--f SCRIPTFILE for up to four commands. A multi-command script supports
+it prints each matching line once. Combine -e and -f options in the
+order to run them, for up to four commands. A multi-command script supports
 substitutions and unaddressed p, d and q commands. A script file
 accepts one command per line, up to 159 bytes each, with blank lines
 and comments starting with #. In a multi-command script,

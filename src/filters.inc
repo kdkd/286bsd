@@ -716,8 +716,9 @@ cmd_sed:
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(sed_print_only)], 0
     mov byte [U(sed_extended)], 0
-    mov byte [U(sed_script_file)], 0
+    mov byte [U(sed_script_given)], 0
     mov word [U(sed_script_count)], 0
+    mov word [U(sed_script_end)], U(sed_program_text)
     mov word [U(sed_program_end)], 0
 .option:
     cmp byte [si], '-'
@@ -745,14 +746,17 @@ cmd_sed:
     call skip_spaces
     jmp .option
 .file_flag:
-    cmp word [U(sed_script_count)], 0
-    jne .usage
-    mov byte [U(sed_script_file)], 1
-    jmp short .script_operand
+    call skip_spaces
+    call shell_path_word
+    jc .usage
+    push si
+    mov si, dx
+    call sed_load_script
+    pop si
+    test ax, ax
+    jz .mark
+    ret
 .explicit:
-    cmp byte [U(sed_script_file)], 0
-    jne .usage
-.script_operand:
     mov bx, [U(sed_script_count)]
     cmp bx, SED_PROGRAM_MAX
     jae .usage
@@ -764,6 +768,8 @@ cmd_sed:
     shl bx, 1
     mov [U(sed_scripts)+bx], dx
     inc word [U(sed_script_count)]
+.mark:
+    mov byte [U(sed_script_given)], 1
     jmp .option
 .end_options:
     cmp byte [si+2], ' '
@@ -771,18 +777,19 @@ cmd_sed:
     add si, 2
     call skip_spaces
 .script:
-    mov dx, [U(sed_scripts)]
-    cmp word [U(sed_script_count)], 0
-    jnz .input
+    cmp byte [U(sed_script_given)], 0
+    jne .program
     call shell_path_word
     jc .usage
-.input:
     mov [U(text_input_path)], si
     mov si, dx
-    cmp byte [U(sed_script_file)], 0
-    jne sed_open_script
+    jmp short .parse_script
+.program:
+    mov [U(text_input_path)], si
     cmp word [U(sed_script_count)], 1
     ja sed_run_program
+    jb sed_empty_script
+    mov si, [U(sed_scripts)]
 .parse_script:
     cmp byte [si], 'y'
     je sed_translate
@@ -949,11 +956,12 @@ cmd_sed:
 
 %ifdef CF_COMMAND_OVERLAYS
 ; Save the script before opening the input, which reuses the file buffer.
-sed_open_script:
+sed_load_script:
     call open_file
     jc file_error
-    mov di, U(sed_program_text)
-    xor bx, bx
+    mov di, [U(sed_script_end)]
+    mov bx, [U(sed_script_count)]
+    shl bx, 1
 .line:
     jcxz .finish
     lodsb
@@ -1003,23 +1011,21 @@ sed_open_script:
     jmp .line
 .finish:
     shr bx, 1
-    jz .empty
     mov [U(sed_script_count)], bx
-    cmp bx, 1
-    ja sed_run_program
-    mov si, U(sed_program_text)
-    jmp overlay_sed.parse_script
-.empty:
+    mov [U(sed_script_end)], di
+    jmp ok
+.invalid:
+    say sed_script_error
+    mov ax, 1
+    ret
+
+sed_empty_script:
     cmp byte [U(sed_print_only)], 0
     jne sed_quiet_stream
     mov si, [U(text_input_path)]
     call shell_path_operand
     jc overlay_sed.usage
     jmp cmd_cat_raw
-.invalid:
-    say sed_script_error
-    mov ax, 1
-    ret
 
 sed_delimiter:
     mov al, [si+1]
@@ -1314,8 +1320,9 @@ sed_quit_line:
 
 sed_print_only db 0
 sed_operation db 0
-sed_script_file db 0
+sed_script_given db 0
 sed_script_count dw 0
+sed_script_end dw 0
 sed_scripts times SED_PROGRAM_MAX dw 0
 sed_before dd 0
 sed_selected dd 0

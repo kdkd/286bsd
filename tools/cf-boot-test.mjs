@@ -4315,6 +4315,8 @@ async function checkSedAddresses(serial) {
     ['sed-empty-script', '# Pass through\n'],
     ['sed-two-script', 'p\nd\n'],
     ['sed-program', '# Ordered substitutions\r\n  s/^th(i|e)rd$/third row/  \n\ns/row/line/p\r\n'],
+    ['sed-stage-a', 's/third/change/'],
+    ['sed-stage-b', 's/last/changed/'],
     ['sed-five-script', 's/a/b/\n'.repeat(5)],
     ['sed-long-script', 's/a/' + 'x'.repeat(159) + '/'],
   ]) {
@@ -4341,7 +4343,12 @@ async function checkSedAddresses(serial) {
     await command('sed -e 3q -e q /spool/sed-lines', 'use s, p, d or q without addresses');
     await command("echo third | sed -nEf '/spool/sed script'", '\r\nthird row\r\n');
     await command('sed -nE -f "/spool/sed script" /spool/sed-lines', '\r\nthird row\r\n');
-    await command('sed -e p -f /spool/sed-empty-script /spool/sed-lines', 'usage: sed');
+    await command('echo first | sed -n -e p -f /spool/sed-empty-script', '\r\nfirst\r\nat286% ');
+    await command("echo third | sed -f /spool/sed-stage-a -e 's/change/last/' -f /spool/sed-stage-b -e 's/changed/end/'",
+      '\r\nend\r\nat286% ');
+    await command('sed -f /spool/sed-program -f /spool/sed-program -f /spool/sed-stage-a /spool/sed-lines',
+      'sed: limit of four script lines');
+    await command('echo $?', '\r\n1\r\n');
     for (const name of ['sed-five-script', 'sed-long-script']) {
       await command('sed -f /spool/' + name + ' /spool/sed-lines', 'sed: limit of four script lines');
       await command('echo $?', '\r\n1\r\n');
