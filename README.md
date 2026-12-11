@@ -811,6 +811,8 @@ Both CF images include `compress` and `zcat` for BSD `.Z` archives with
 `tar -cf /spool/project.tar project`. Run QEMU with `CF_RAM=2M` or more
 for `tar -cf - project | compress > project.tar.Z` and
 `zcat project.tar.Z | tar -tf -`.
+An optional `gunzip` build reads `.gz` and `.tar.gz` files using the
+expanded worker heap. [GCC IA-16 build instructions](docs/ia16.md#decompress-gzip-archives)
 The DOS partition uses 56 writable slots.
 Run `make release` with NASM, Node.js, QEMU, and `zip` to build the
 versioned archive under `build/`. It compiles the ports in QEMU and
