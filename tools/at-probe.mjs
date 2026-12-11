@@ -127,12 +127,7 @@ function readSerial() {
   }
 }
 
-async function send(line) {
-  const data = Buffer.from(line + '\r');
-  if (serial === undefined) {
-    await new Promise((resolve, reject) => emulator.stdin.write(data, (error) => error ? reject(error) : resolve()));
-    return;
-  }
+async function writeSerial(data) {
   for (let index = 0; index < data.length; index++) {
     const deadline = Date.now() + 1000;
     for (;;) {
@@ -148,11 +143,48 @@ async function send(line) {
   }
 }
 
-async function exchange(line, suffix, timeout = 12000, wakeSerial = false) {
+async function waitForEcho(start, matches) {
+  const deadline = Date.now() + 1000;
+  do {
+    readSerial();
+    if (matches(transcript.slice(start))) return true;
+    await pause(20);
+  } while (Date.now() < deadline);
+  return false;
+}
+
+async function send(line, verifyEcho = false) {
+  const start = transcript.length;
+  if (serial === undefined) {
+    const data = Buffer.from(line + '\r');
+    await new Promise((resolve, reject) => emulator.stdin.write(data, (error) => error ? reject(error) : resolve()));
+    return start;
+  }
+  if (!verifyEcho || !line) {
+    await writeSerial(Buffer.from(line + '\r'));
+    return start;
+  }
+  const bytes = Buffer.from(line, 'ascii');
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const echoStart = transcript.length;
+    await writeSerial(bytes);
+    if (await waitForEcho(echoStart, (echo) => echo === line)) {
+      await writeSerial(Buffer.of(13));
+      return echoStart;
+    }
+    const eraseStart = transcript.length;
+    await writeSerial(Buffer.of(21));
+    if (!await waitForEcho(eraseStart, (echo) => echo.endsWith('\x1b[K'))) {
+      throw new Error('286BSD did not acknowledge clearing the mistyped serial line');
+    }
+  }
+  throw new Error('286BSD serial echo did not match the command: ' + line);
+}
+
+async function exchange(line, suffix, timeout = 12000, { wakeSerial = false, verifyEcho = false } = {}) {
   if (fault) throw fault;
   readSerial();
-  const start = line === undefined ? 0 : transcript.length;
-  if (line !== undefined) await send(line);
+  const start = line === undefined ? 0 : await send(line, verifyEcho);
   const deadline = Date.now() + timeout;
   let nextWake = Date.now() + 5000;
   for (;;) {
@@ -178,7 +210,7 @@ async function exchange(line, suffix, timeout = 12000, wakeSerial = false) {
 }
 
 function command(line, timeout = commandWait * 1000) {
-  return exchange(line, prompt, timeout);
+  return exchange(line, prompt, timeout, { verifyEcho: true });
 }
 
 async function uploadText() {
@@ -186,11 +218,12 @@ async function uploadText() {
   const status = await command('echo $?');
   if (!status.endsWith('\r\n1\r\n')) throw new Error('Destination exists or could not be checked: ' + values.to);
   const editor = '* ';
-  await exchange('ed ' + values.to, editor);
+  const editorInput = { verifyEcho: true };
+  await exchange('ed ' + values.to, editor, undefined, editorInput);
   if (upload.lines.length) {
-    await exchange('a', 'a\r\n');
-    for (const line of upload.lines) await exchange(line, line + '\r\n');
-    await exchange('.', editor);
+    await exchange('a', 'a\r\n', undefined, editorInput);
+    for (const line of upload.lines) await exchange(line, line + '\r\n', undefined, editorInput);
+    await exchange('.', editor, undefined, editorInput);
   }
   const saved = await command('wq');
   if (!saved.endsWith('\r\n' + upload.bytes.length + '\r\n')) {
@@ -235,15 +268,15 @@ try {
     emulator.stderr.on('data', (data) => { process.stderr.write(data); });
   }
   if (dosLoader) {
-    const initialPrompt = await exchange('', bootPrompt, bootWait * 1000, true);
+    const initialPrompt = await exchange('', bootPrompt, bootWait * 1000, { wakeSerial: true });
     if (initialPrompt !== prompt) {
       const loader = 'C:\\' + dosLoader + ' /B:' + values.baud;
-      await command(loader + (dosImage ? ' /I:' + dosImage : ''), bootWait * 1000);
+      await exchange(loader + (dosImage ? ' /I:' + dosImage : ''), prompt, bootWait * 1000);
     }
   } else if (values['wait-for-prompt']) {
     process.stdout.write(await exchange(undefined, prompt, commandWait * 1000));
   } else {
-    await exchange('', prompt, bootWait * 1000, Boolean(values.serial));
+    await exchange('', prompt, bootWait * 1000, { wakeSerial: Boolean(values.serial) });
   }
   if (!values['wait-for-prompt']) {
     for (const line of ['uname -a', 'meminfo', 'dmesg', 'stty speed']) {

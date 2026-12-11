@@ -35,7 +35,9 @@ for guest build commands that need up to 20 minutes per command.
 For a serial console that starts at the DOS prompt, pass the COM filename
 to the probe. It waits up to 240 seconds for the boot prompt and 120
 seconds per command on a serial device. At 9600 baud and below it sends
-one byte every 100 milliseconds. Override those defaults with
+one byte every 100 milliseconds. At the 286BSD prompt, it verifies the
+echo before pressing Enter and retries a line after clearing it.
+Override the timing defaults with
 `--boot-wait`, `--command-wait`, or `--byte-delay` if needed.
 
 ```sh
