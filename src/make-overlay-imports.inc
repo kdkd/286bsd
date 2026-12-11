@@ -14,6 +14,7 @@ shell_import "make_copy_string", copy_string
 shell_import "make_cwd_path", cwd_path
 shell_import "make_empty_string", empty_string
 shell_import "make_file_kind", file_kind
+shell_import "make_foreground", foreground
 shell_import "make_line", line
 shell_import "make_make_default_name", make_default_name
 shell_import "make_make_cli_start", make_cli_start
@@ -34,7 +35,9 @@ shell_import "make_make_select_target", make_select_target
 shell_import "make_newline", newline
 shell_import "make_next_text_line", next_text_line
 shell_import "make_ok", ok
+shell_import "make_parse_decimal_count", parse_decimal_count
 shell_import "make_print", print
+shell_import "make_print_dword_width", print_dword_width
 shell_import "make_read_small_file", read_small_file
 shell_import "make_resolve_path", resolve_path
 shell_import "make_root_buffer_a", root_buffer_a
@@ -48,4 +51,5 @@ shell_import "make_skip_spaces", skip_spaces
 shell_import "make_stream_open", stream_open
 shell_import "make_stream_read", stream_read
 shell_import "make_world_queue", world_queue
+shell_import "make_worker_error", worker_error
 shell_import "make_write_bytes", write_bytes

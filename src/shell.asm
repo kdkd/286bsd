@@ -61,6 +61,7 @@ shell_build_overlay:
 %include "make-recipe.inc"
 %include "make-substitute.inc"
 %include "make-normalize.inc"
+%include "iostat.inc"
 shell_build_overlay_end:
 
 section .pager follows=.build vfollows=.text align=512 valign=512

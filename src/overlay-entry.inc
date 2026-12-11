@@ -37,6 +37,7 @@ overlay_command cmd_w, CF_PAGER_OVERLAY, overlay_w
 overlay_command cmd_users, CF_PAGER_OVERLAY, overlay_users
 overlay_command cmd_last, 1, overlay_last
 overlay_command cmd_vmstat, CF_PAGER_OVERLAY, overlay_vmstat
+overlay_command cmd_iostat, CF_BUILD_OVERLAY, overlay_iostat
 overlay_command cmd_meminfo, 3, overlay_meminfo
 overlay_command cmd_id, CF_PAGER_OVERLAY, overlay_id
 overlay_command cmd_groups, CF_PAGER_OVERLAY, overlay_groups

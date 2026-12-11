@@ -3939,6 +3939,26 @@ async function checkCksumModes(serial) {
   console.log('Passed: cksum and sum handle BSD algorithms and block counts with files and redirected input.');
 }
 
+async function checkIostat(serial) {
+  await withGuest(serial, async (guest, expect, command) => {
+    await expect(prompt);
+    const counters = await command('vmstat -s', 'ATA transfer errors');
+    const before = Number(counters.match(/\r\n(\d+) ATA sectors read/)[1]);
+    const totals = await command('iostat -Id -c2 -w1 wd0', 'Device      read     write    errors');
+    const samples = [...totals.matchAll(/^wd0 +(\d+) +(\d+) +(\d+)\r?$/gm)];
+    assert.equal(samples.length, 2, totals);
+    assert.ok(Number(samples[0][1]) >= before, totals);
+    await command('iostat -w 301', 'usage: iostat');
+    await command('echo $?', '\r\n2\r\n');
+    await command('man 8 iostat | head -n 1', '\r\nIOSTAT(8)');
+    await command('iostat -w 5', '\r\nwd0 ', false);
+    guest.stdin.write('\x03');
+    await expect(prompt);
+    await command('echo $?', '\r\n130\r\n');
+  });
+  console.log('Passed: iostat reports disk counters, repeats samples, and follows foreground interrupt handling.');
+}
+
 async function checkMd5(serial, fixture) {
   const clean = readFileSync(disk);
   const hash = (bytes) => createHash('md5').update(bytes).digest('hex');
@@ -9803,6 +9823,7 @@ try {
     await checkHeadTailFiles(serial);
     await checkCmpSpans(serial);
     await checkCksumModes(serial);
+    await checkIostat(serial);
     await checkMd5(serial, fixture);
     await checkCEscapes(serial);
     await checkViYank(serial);

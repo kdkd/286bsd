@@ -819,6 +819,10 @@ top_header db "PID",9,"USER",9,"STAT",9,"TICKS",9,"CPU%",9,"COMMAND",13,10,0
 top_unknown db "-",0
 
 proc_vmstat:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [bp+F_BX], VMSTAT_DISK_SAMPLE
+    je .disk
+%endif
     call get_tty
 %ifdef CF_COMMAND_OVERLAYS
     cmp word [bp+F_BX], 1
@@ -884,6 +888,18 @@ proc_vmstat:
     call tty_puts
     add di, 4
     jmp .counter
+.disk:
+    mov cx, VMSTAT_DISK_BYTES
+    call vfs_user_span
+    jc syscall.invalid
+    mov ax, [uptime_seconds]
+    stosw
+    mov ax, [uptime_high]
+    stosw
+    mov si, ata_sectors_read
+    mov cx, (VMSTAT_DISK_BYTES-4)/2
+    rep movsw
+    jmp vfs_empty
 %endif
 
 proc_clear:

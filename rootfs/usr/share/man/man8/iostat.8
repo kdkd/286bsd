@@ -1,0 +1,26 @@
+IOSTAT(8)                 286BSD System Manager                IOSTAT(8)
+
+NAME
+     iostat - report ATA or XTIDE disk activity
+
+SYNOPSIS
+     iostat [-dI] [-c count] [-w wait] [wd0]
+
+DESCRIPTION
+     iostat reports 512-byte sectors read and written per second and
+     the number of transfer errors in the same sample. The device wd0
+     represents the primary ATA or XTIDE disk. The default report spans
+     the time since boot. Further reports cover each sampling interval.
+
+     -d       Show disk activity. This is the default.
+     -I       Show sector counts for each sample.
+     -c count Show this many reports. The default interval is one second.
+     -w wait  Wait 1 to 300 seconds between reports. Without -c, keep
+              sampling until interrupted with Ctrl-C.
+
+EXAMPLES
+     iostat -I
+     iostat -w 1 -c 5
+
+SEE ALSO
+     vmstat(1), df(1)

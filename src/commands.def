@@ -95,6 +95,7 @@
 /usr/bin tr tr
 /usr/bin uniq uniq
 /usr/bin vmstat vmstat
+/usr/sbin iostat iostat CF_COMMAND_OVERLAYS
 /usr/bin clear clear
 /usr/bin cksum cksum
 /usr/bin file file

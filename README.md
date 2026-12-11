@@ -302,6 +302,8 @@ stty -a
 On the disk-loaded server, `netstat -s` shows NE2000 frame totals,
 ARP packets addressed to this host, and accepted IPv4 packets by
 protocol. `netstat -i` shows 32-bit packet counts for `lo0` and `ne0`.
+On disk-loaded CF builds, `iostat -w 1 -c 5` shows ATA or XTIDE
+sector rates over five samples. Use `-I` to see sector totals per sample.
 
 The system tree includes `/etc` and `/usr/include`, a read-only
 boot filesystem, private volatile session homes, and a shared

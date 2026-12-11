@@ -466,6 +466,8 @@
 %define CLOCK_MODULE_OFFSET 3
 %define KERNEL_COPY_LIMIT 128
 %define SYS_VMSTAT      39
+%define VMSTAT_DISK_SAMPLE 3
+%define VMSTAT_DISK_BYTES 16
 %define SYS_CLEAR       40
 
 %define SYS_MEMINFO 41

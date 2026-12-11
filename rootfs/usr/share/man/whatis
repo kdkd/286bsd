@@ -62,6 +62,7 @@ head(1) - display the beginning of a file
 hexdump(1) - display canonical hexadecimal and ASCII bytes
 hostname(1) - display or set the system name
 id(1) - display user and group identity
+iostat(8) - report ATA or XTIDE disk activity
 ifconfig(8) - display and configure network interfaces
 intro(1) - introduction to 286BSD commands
 join(1) - combine lines from sorted files on a common field

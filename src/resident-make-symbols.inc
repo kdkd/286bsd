@@ -1,3 +1,4 @@
+resident_symbol "overlay_iostat", overlay_iostat
 resident_symbol "overlay_make_load_manifest", overlay_make_load_manifest
 resident_symbol "overlay_make_next_dependency", overlay_make_next_dependency
 resident_symbol "overlay_make_recipe", overlay_make_recipe
