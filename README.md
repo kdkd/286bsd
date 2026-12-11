@@ -664,7 +664,8 @@ Telnet negotiates terminal type and window size. `more` uses the terminal
 height. Press Space to advance a page, Enter to advance one line, or `q`
 to quit. With the disk-loaded shell, press `b` to move back a page.
 `less FILE` also accepts Page Up and Page Down, and stays open at the end
-of a file. Press `g` or Home to return to the beginning. Press `/`, enter
+of a file. Use `less -N +42 FILE` to show line numbers starting at line 42.
+Press `g` or Home to return to the beginning. Press `/`, enter
 up to 40 characters, and press Enter to find that text after the current
 page. Press `n` to find the next matching line, including matches visible
 on the current page. The search works across disk sectors without

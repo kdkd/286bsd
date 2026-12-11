@@ -19,17 +19,14 @@ cmd_more:
     xor al, al
 pager_start:
     mov [U(page_less)], al
-    call disk_input_operand
-%endif
+    jmp cmd_more_interactive
+%else
     cmp byte [U(pipe_input_active)], 0
     jne cmd_cat
     cmp word [U(pipe_stage)], 0
     jne cmd_cat
     cmp word [U(redirect_path)], 0
     jne cmd_cat
-%ifdef CF_COMMAND_OVERLAYS
-    jmp cmd_more_interactive
-%else
 %include "pager.inc"
 %endif
 

@@ -1,6 +1,19 @@
 more_interactive:
     call more_setup
 %ifdef CF_COMMAND_OVERLAYS
+    mov byte [U(page_numbered)], 0
+.option:
+    cmp byte [U(page_less)], 0
+    je .start_line
+    cmp word [si], '-N'
+    jne .start_line
+    cmp byte [si+2], ' '
+    ja .start_line
+    inc byte [U(page_numbered)]
+    add si, 2
+    call skip_spaces
+    jmp .option
+.start_line:
     cmp byte [si], '+'
     jne .file
     mov al, [si+1]
@@ -15,7 +28,16 @@ more_interactive:
     dec ax
     mov [U(page_skip)], ax
     mov [U(page_index)], ax
+    call skip_spaces
+    jmp .option
 .file:
+    call disk_input_operand
+    cmp byte [U(pipe_input_active)], 0
+    jne cmd_cat
+    cmp word [U(pipe_stage)], 0
+    jne cmd_cat
+    cmp word [U(redirect_path)], 0
+    jne cmd_cat
     call shell_path_operand
     jc file_error
     cmp byte [si], 0
@@ -29,6 +51,12 @@ more_interactive:
     call copy_string
     mov word [U(page_file)], U(ed_path)
 .reload:
+    mov ax, [U(page_index)]
+    mov dx, [U(page_index)+2]
+    add ax, 1
+    adc dx, 0
+    mov [U(page_line)], ax
+    mov [U(page_line)+2], dx
     mov si, [U(page_file)]
     call open_resolved
     jnc .memory
@@ -45,6 +73,8 @@ more_interactive:
     jc file_error
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(page_stream)], 1
+    cmp byte [U(page_numbered)], 0
+    jne less_numbered_stream
 %endif
     jmp stream_more
 .memory:
@@ -58,6 +88,10 @@ more_interactive:
     call next_text_line
 %ifdef CF_COMMAND_OVERLAYS
     jc .eof
+    cmp byte [U(page_numbered)], 0
+    je .emit
+    call less_line_prefix
+.emit:
     call emit_text_line
     dec word [U(page_left)]
     test cx, cx
@@ -86,6 +120,83 @@ more_interactive:
 .usage:
     say page_usage
     mov ax, 2
+    ret
+%endif
+
+%ifdef CF_COMMAND_OVERLAYS
+less_line_prefix:
+    pusha
+    mov ax, [U(page_line)]
+    mov dx, [U(page_line)+2]
+    add word [U(page_line)], 1
+    adc word [U(page_line)+2], 0
+    mov cx, 7
+    call pager_dword_field
+    call print_space
+    popa
+    ret
+
+; The numbered view emits one prefix per logical line, even when a
+; line spans several disk reads.
+less_numbered_stream:
+    mov byte [U(page_line_pending)], 1
+.read:
+    call [U(stream_read)]
+    jc file_error
+    jcxz .eof
+    call more_skip_lines
+    jcxz .read
+.chunk:
+    cmp byte [U(page_line_pending)], 0
+    je .start
+    call less_line_prefix
+    mov byte [U(page_line_pending)], 0
+.start:
+    mov dx, si
+.byte:
+    lodsb
+    dec cx
+    cmp al, 10
+    je .newline
+    jcxz .partial
+    jmp .byte
+.partial:
+    call .write
+    jmp .read
+.newline:
+    call .write
+    mov byte [U(page_line_pending)], 1
+    dec word [U(page_left)]
+    jz .end_page
+    jcxz .read
+    jmp .chunk
+.end_page:
+    jcxz .preload
+.pause:
+    call more_pause
+    jc ok
+    cmp byte [U(page_back)], 0
+    jne more_interactive.reload
+    jmp .chunk
+.preload:
+    call [U(stream_read)]
+    jc file_error
+    jcxz .eof
+    jmp .pause
+.eof:
+    mov ax, [U(page_left)]
+    cmp byte [U(page_line_pending)], 0
+    jne more_finish
+    dec ax
+    jmp more_finish
+.write:
+    push cx
+    push si
+    mov cx, si
+    sub cx, dx
+    call write_span
+    pop si
+    pop cx
     ret
 %endif
 
@@ -418,8 +529,9 @@ less_end db 27,"[7m(END)",27,"[0m",0
 less_clear db 27,"[H",27,"[J",0
 less_miss_msg db "Pattern not found",13,10,0
 less_read_error db "less: read error",13,10,0
-page_usage db "usage: more or less [+LINE] FILE",13,10,0
+page_usage db "usage: more [+LINE] FILE or less [-N] [+LINE] FILE",13,10,0
 page_file dw 0
+page_line dd 0
 page_index dd 0
 page_skip dd 0
 page_amount dw 0
@@ -428,6 +540,8 @@ page_back db 0
 page_eof db 0
 page_stream db 0
 page_missed db 0
+page_numbered db 0
+page_line_pending db 0
 %else
 more_status db 27,"[7m--More-- (space, Enter, q)",27,"[0m",0
 %endif

@@ -101,7 +101,8 @@ export const moveLba = define('CF_MOVE_LBA');
 export const filterLba = define('CF_SHELL_FILTER_LBA');
 const pagerLba = define('CF_SHELL_PAGER_LBA');
 const filesOverlayLba = define('CF_SHELL_FILES_LBA');
-const pagerLimits = new Map([[883, rootLba], [pagerLba, filesOverlayLba]]);
+const pagerLimits = new Map([[883, rootLba], [1440, filesOverlayLba], [pagerLba, filesOverlayLba]]);
+const filterPlacements = new Map([[1408, 1440], [filterLba, pagerLba]]);
 const filesLimits = new Map([[113, bootLba], [filesOverlayLba, languageLba]]);
 export const moveMagic = Buffer.from('286BSD-MOVE-v1\0');
 export const moveChecksumOffset = 16;
@@ -247,7 +248,7 @@ export function shellBinary(image) {
       labels.push('shell_pager_overlay');
     }
     const filters = values.get('shell_filter_lba');
-    if (filters !== undefined && (filters !== filterLba || pager !== pagerLba ||
+    if (filters !== undefined && (pager === undefined || filterPlacements.get(filters) !== pager ||
         !labels.includes('shell_filter_overlay'))) {
       throw new Error('Invalid filter overlay location');
     }

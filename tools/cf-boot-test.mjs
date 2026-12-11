@@ -1628,6 +1628,10 @@ async function checkPreviousDirectory(command) {
 }
 
 async function checkPagerStart(serial) {
+  const longLine = 'wide line ' + 'x'.repeat(900);
+  const longPath = join(scratch, 'numbered input');
+  writeFileSync(longPath, 'first marker\r\n' + longLine + '\r\nlast marker');
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'numbered input', longPath]);
   await withGuest(serial, async (guest, expect, command) => {
     await expect(prompt);
     const path = '"/spool/pager words"';
@@ -1643,10 +1647,22 @@ async function checkPagerStart(serial) {
     await expect('\x1b[Jfirst marker\r\n', false);
     guest.stdin.write('q');
     await expect(prompt);
-    await command('less +0 ' + path, 'usage: more or less');
+    await command('less +0 ' + path, 'usage: more [+LINE]');
+    const numbered = await command('less +2 -N ' + path, '(END)', false);
+    assert.match(numbered, /\r\n {6}2 second marker\r\n {6}3 third marker\r\n/);
+    guest.stdin.write('g');
+    await expect('      1 first marker\r\n', false);
+    guest.stdin.write('q');
+    await expect(prompt);
+    await command('less -N ' + path + ' | head -n 1', '\r\nfirst marker\r\n');
+    const streamed = await command('less -N +2 "/spool/numbered input"', '(END)', false);
+    assert.ok(streamed.includes('\r\n      2 ' + longLine + '\r\n      3 last marker'), streamed);
+    guest.stdin.write('q');
+    await expect(prompt);
+    await command('rm "/spool/numbered input"', prompt);
     await command('rm ' + path, prompt);
   });
-  console.log('Passed: more and less start at a selected CF line, accept quoted paths, and preserve the return to the first page.');
+  console.log('Passed: more and less start at a selected CF line, and less numbers buffered and streamed lines.');
 }
 
 async function checkCommandLists(command) {

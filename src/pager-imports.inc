@@ -10,6 +10,8 @@ shell_import "pager_asm_end_line", asm_end_line
 shell_import "pager_asm_number", asm_number
 shell_import "pager_cc_source", cc_source
 shell_import "pager_copy_string", copy_string
+shell_import "pager_cmd_cat", cmd_cat
+shell_import "pager_disk_input_operand", disk_input_operand
 shell_import "pager_ed_path", ed_path
 shell_import "pager_emit_text_line", emit_text_line
 shell_import "pager_erased", erased
@@ -51,7 +53,9 @@ shell_import "pager_parse_line_count.number", parse_line_count.number
 shell_import "pager_path_buf", path_buf
 shell_import "pager_pipe_count", pipe_count
 shell_import "pager_pipe_disk_name", pipe_disk_name
+shell_import "pager_pipe_input_active", pipe_input_active
 shell_import "pager_pipe_index", pipe_index
+shell_import "pager_pipe_stage", pipe_stage
 shell_import "pager_shell_stdin_terminal", shell_stdin_terminal
 shell_import "pager_print", print
 shell_import "pager_print_char", print_char
