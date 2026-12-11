@@ -222,6 +222,24 @@ async function checkCompress(command) {
   await command('halt', 'System halted', false);
 }
 
+async function checkCompress13(disk) {
+  const input = Buffer.concat(Array.from({ length: 750 }, (_, number) =>
+    createHash('sha256').update(String(number)).digest()));
+  const path = join(images, 'lzw-input');
+  const digest = createHash('sha256').update(input).digest('hex');
+  writeFileSync(path, input);
+  run(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'lzw-input', path]);
+  await bootImage(serverImage, async (command) => {
+    await command('cd /spool');
+    await command('compress -c -b13 lzw-input > lzw-13.Z');
+    await command('echo $?', '\r\n0\r\n');
+    await command('zcat lzw-13.Z | sha256', '\r\n' + digest + '\r\n');
+    await command('rm lzw-input lzw-13.Z');
+    await command('halt', 'System halted', false);
+  }, '4M');
+  rmSync(path);
+}
+
 async function installWorkstation(image) {
   await bootImage(image, async (command) => {
     const home = await command('ls -1', '\r\nhello.c\r\n');
@@ -548,6 +566,7 @@ try {
     await command('halt', 'System halted', false);
   });
   await bootImage(serverImage, checkCompress, '2M');
+  await checkCompress13(serverDisk);
   if (serverOutput) {
     linkSync(join(images, serverImage), output);
   } else if (xtideRelease) {

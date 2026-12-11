@@ -5,7 +5,7 @@
 
 #define CLEAR_CODE 256
 #define INITIAL_WIDTH 9
-#define MAX_WIDTH 12
+#define MAX_WIDTH 13
 #define IO_BYTES 128
 
 static unsigned char code_group[MAX_WIDTH];
@@ -174,6 +174,6 @@ int main(int argc, char **argv)
     if (fd >= 0) bad = decompress(fd);
     if (fd > 0) close(fd);
     if (bad < 0) write(2, "zcat: extended memory required\r\n", 32);
-    else if (bad) write(2, "zcat: cannot expand .Z input (10 to 12 bits)\r\n", 46);
+    else if (bad) write(2, "zcat: cannot expand .Z input (10 to 13 bits)\r\n", 46);
     return bad != 0;
 }

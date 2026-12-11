@@ -6,12 +6,14 @@
 #define FIRST_CODE 257
 #define INITIAL_WIDTH 9
 #define HASH_BYTES 2048
+#define HASH_13_BYTES 1024
 #define ENTRY_BYTES 5
 #define IO_BYTES 128
+#define MAX_WIDTH 13
 
 static unsigned char input[IO_BYTES];
 static unsigned char output[IO_BYTES];
-static unsigned char group[12];
+static unsigned char group[MAX_WIDTH];
 static int group_bits, output_used;
 
 static int drain(void)
@@ -34,7 +36,7 @@ static int send_group(int bytes)
     memcpy(&output[output_used], group, bytes);
     output_used += bytes;
     group_bits = 0;
-    memset(group, 0, 12);
+    memset(group, 0, MAX_WIDTH);
     return 0;
 }
 
@@ -64,6 +66,8 @@ static void store_word(unsigned char *bytes, int word)
 static int pack(int fd, int max_width)
 {
     int capacity = 1 << max_width, width = INITIAL_WIDTH, next = FIRST_CODE;
+    int hash_bytes = max_width == 13 ? HASH_13_BYTES : HASH_BYTES;
+    int hash_mask = hash_bytes / 2 - 1;
     int count, i, parent = -1, byte, code;
     unsigned char *table;
     unsigned char *bucket;
@@ -71,10 +75,11 @@ static int pack(int fd, int max_width)
 
     /* Each entry holds a parent code, the next code in its bucket, and
      * the final byte. Only the bucket heads need to be initialized.
+     * Use fewer buckets so that the 13-bit dictionary fits in the heap.
      */
-    table = malloc(HASH_BYTES + (capacity - FIRST_CODE) * ENTRY_BYTES);
+    table = malloc(hash_bytes + (capacity - FIRST_CODE) * ENTRY_BYTES);
     if (!table) return -1;
-    memset(table, 0, HASH_BYTES);
+    memset(table, 0, hash_bytes);
     output[0] = 0x1f;
     output[1] = 0x9d;
     output[2] = 128 | max_width;
@@ -86,10 +91,10 @@ static int pack(int fd, int max_width)
                 parent = byte;
                 continue;
             }
-            bucket = table + 2 * ((parent ^ (byte << 2) ^ (parent >> 7)) & 1023);
+            bucket = table + 2 * ((parent ^ (byte << 2) ^ (parent >> 7)) & hash_mask);
             code = read_word(bucket);
             while (code) {
-                entry = table + HASH_BYTES + (code - FIRST_CODE) * ENTRY_BYTES;
+                entry = table + hash_bytes + (code - FIRST_CODE) * ENTRY_BYTES;
                 if (byte == entry[4] && parent == read_word(entry)) break;
                 code = read_word(entry + 2);
             }
@@ -104,7 +109,7 @@ static int pack(int fd, int max_width)
                 width++;
             }
             if (next < capacity) {
-                entry = table + HASH_BYTES + (next - FIRST_CODE) * ENTRY_BYTES;
+                entry = table + hash_bytes + (next - FIRST_CODE) * ENTRY_BYTES;
                 store_word(entry, parent);
                 store_word(entry + 2, read_word(bucket));
                 entry[4] = byte;
@@ -122,7 +127,7 @@ static int pack(int fd, int max_width)
 
 static int usage(void)
 {
-    write(2, "usage: compress [-c] [-b 10|11|12] [FILE]\r\n", 43);
+    write(2, "usage: compress [-c] [-b 10|11|12|13] [FILE]\r\n", 46);
     return 2;
 }
 
@@ -141,7 +146,7 @@ int main(int argc, char **argv)
                 if (i == argc) return usage();
                 arg = argv[i];
             }
-            if (arg[0] != '1' || arg[1] < '0' || arg[1] > '2' || arg[2]) return usage();
+            if (arg[0] != '1' || arg[1] < '0' || arg[1] > '3' || arg[2]) return usage();
             width = 10 + arg[1] - '0';
         } else if (!strcmp(arg, "--")) {
             i++;

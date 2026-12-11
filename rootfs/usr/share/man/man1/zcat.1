@@ -8,11 +8,11 @@ SYNOPSIS
 
 DESCRIPTION
      Expand a .Z stream produced by compress with a maximum code width
-     of 10, 11, or 12 bits. Read standard input when file is omitted or
+     of 10, 11, 12, or 13 bits. Read standard input when file is omitted or
      given as -. Write the expanded bytes to standard output.
 
      zcat uses an extended-memory worker. Run the CF image with at
-     least 2 MiB of RAM.
+     least 2 MiB of RAM, or 4 MiB for 13-bit codes.
 
 EXAMPLES
      zcat archive.tar.Z | tar -tf -

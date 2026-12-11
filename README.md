@@ -805,7 +805,7 @@ Berkeley font.
 `caesar 13` rotates text by 13 positions. With no argument, `caesar`
 guesses the rotation of an English passage using integer letter scores.
 Both CF images include `compress` and `zcat` for BSD `.Z` archives with
-10-, 11-, or 12-bit codes. Create an archive with
+10- to 13-bit codes. Use 4 MiB of RAM for 13-bit codes. Create an archive with
 `tar -cf /spool/project.tar project`. Run QEMU with `CF_RAM=2M` or more
 for `tar -cf - project | compress > project.tar.Z` and
 `zcat project.tar.Z | tar -tf -`.

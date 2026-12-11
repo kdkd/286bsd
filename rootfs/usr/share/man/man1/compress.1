@@ -11,12 +11,12 @@ DESCRIPTION
      Read standard input, or a file named with -c, and write a BSD .Z
      stream to standard output. A file named - reads standard input.
 
-     -b bits   Use a maximum code width of 10, 11, or 12 bits.
+     -b bits   Use a maximum code width of 10, 11, 12, or 13 bits.
                The default is 12 bits.
      -c        Write the compressed stream to standard output.
 
      compress uses an extended-memory worker. Run the CF image with at
-     least 2 MiB of RAM.
+     least 2 MiB of RAM, or 4 MiB for 13-bit codes.
 
 EXAMPLES
      compress -c archive.tar > archive.tar.Z
