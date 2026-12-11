@@ -147,18 +147,37 @@ vi_commands:
     db 0
 
 vi_left:
+    call vi_count_one
     mov bx, [U(edit_position)]
+    sub bx, dx
+    jae .check
+    xor bx, bx
+.check:
     cmp bx, [U(edit_start)]
-    jbe edit_refresh
-    dec bx
+    jae vi_move
+    mov bx, [U(edit_start)]
     jmp vi_move
 
 vi_right:
     mov bx, [U(edit_position)]
-    inc bx
     cmp bx, [U(edit_end)]
     jae edit_refresh
+    call vi_count_one
+    add bx, dx
+    jc .last
+    cmp bx, [U(edit_end)]
+    jb vi_move
+.last:
+    mov bx, [U(edit_end)]
+    dec bx
     jmp vi_move
+
+vi_count_one:
+    test dx, dx
+    jnz .done
+    inc dx
+.done:
+    ret
 
 vi_home:
     mov bx, [U(edit_start)]
@@ -326,6 +345,7 @@ vi_clamp_cursor:
 vi_leave_insert:
     mov byte [U(vi_mode)], 1
     mov word [U(edit_status)], U(vi_normal_keys)
+    mov dx, 1
     jmp vi_left
 
 vi_append:
@@ -365,7 +385,15 @@ vi_delete_byte:
     mov bx, [U(edit_position)]
     cmp bx, [U(edit_end)]
     jae edit_refresh
-    jmp edit_wait.delete
+    call vi_count_one
+    mov si, bx
+    add si, dx
+    jc .last
+    cmp si, [U(edit_end)]
+    jbe edit_remove
+.last:
+    mov si, [U(edit_end)]
+    jmp edit_remove
 
 vi_pending_delete:
     mov byte [U(vi_pending)], 'd'

@@ -14,13 +14,14 @@ DESCRIPTION
      Use h, j, k, l or the arrow keys to move. 0 and $ move to the start
      or end of the line. ^ finds its first nonblank byte. G jumps to the
      last line. A count before G selects a line, and a count before j,
-     k, Up or Down moves that many lines. Ctrl-B and Ctrl-F scroll one
-     screen, as do Page Up and
-     Page Down. Use w and b to move to the next or previous word, and e
-     to move to the end of a word.
+     k, Up or Down moves that many lines. Counts before h, l, Left or
+     Right move within the current line. Ctrl-B and Ctrl-F scroll one
+     screen, as do Page Up and Page Down. Use w and b to move to the next
+     or previous word, and e to move to the end of a word.
      Use r and a character to replace the current byte, x to delete a
-     byte, or dd to delete a line. Use yy to yank the current line,
-     p to put it below, or P to put it above. dd also yanks a line
+     byte, or dd to delete a line. A count before x deletes up to that
+     many bytes without joining the next line. Use yy to yank the
+     current line, p to put it below, or P to put it above. dd also yanks a line
      when it fits in the 1022-byte register. Press u to undo or
      redo the last edit of up to 512 bytes.
 

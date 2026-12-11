@@ -4383,6 +4383,8 @@ async function checkViNumbers(serial) {
   const counted = Array.from({ length: 12 }, (_, i) => (i === 9 ? '  ' : '') + 'line ' + (i + 1));
   writeFileSync(source, counted.join('\n') + '\n');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'counted-text', source]);
+  writeFileSync(source, 'abcdefghi\r\nxyz\r\n\r\nlast\n');
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'counted-bytes', source]);
   await withGuest(serial, async (guest, expect, command) => {
     await expect(prompt);
     await command('vi /spool/numbered-text', 'Normal  i Insert', false);
@@ -4411,9 +4413,14 @@ async function checkViNumbers(serial) {
     counted[9] = '  Zine 10';
     counted[11] = 'Qine 12';
     assert.deepEqual(decodeUu(moved, 'COUNTED'), Buffer.from(counted.join('\n') + '\n'));
+    await command('vi /spool/counted-bytes', 'Normal  i Insert', false);
+    guest.stdin.write('4l2h3xuu9999lrQj9999h9999xj2xG2l2x:wq\r');
+    await expect(prompt);
+    const deleted = await command('uuencode /spool/counted-bytes BYTES', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(deleted, 'BYTES'), Buffer.from('abfghQ\r\n\r\n\r\nla\n'));
   });
   writeFileSync(disk, clean);
-  console.log('Passed: vi handles counted vertical motions and G, toggles line numbers, and keeps the cursor aligned.');
+  console.log('Passed: vi handles counted motions and deletions, toggles line numbers, and keeps the cursor aligned.');
 }
 
 async function checkViSubstitute(serial) {
