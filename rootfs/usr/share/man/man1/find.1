@@ -1,0 +1,35 @@
+FIND(1)                    286BSD Commands                    FIND(1)
+
+NAME
+     find - walk files and directories
+
+SYNOPSIS
+     find [path [options]]
+
+DESCRIPTION
+     Walk path and list each matching entry by its absolute pathname.
+     The default path is the current directory. On disk-loaded shells,
+     combine the following tests to select entries that pass all of them.
+
+     -name pattern     Match the last component of each pathname.
+     -path pattern     Match the entire absolute pathname.
+     -type f|d|c        Select regular files, directories, or character
+                        devices, respectively.
+     -mindepth n        Skip entries shallower than depth n.
+     -maxdepth n        Skip entries deeper than depth n. The starting
+                        path is at depth zero.
+     -size n            Match size in rounded-up 512-byte blocks.
+                        Append c for bytes. Prefix n with + for larger
+                        entries or - for smaller entries. Directories
+                        have size zero for this test.
+
+     Quote wildcard patterns so the shell passes them to find.
+     Use -print for one path per line, the default, or -print0 to end
+     each path with NUL for tools such as xargs -0.
+
+EXAMPLES
+     find /usr/src -name '*.c' -type f
+     find /dos -maxdepth 1 -type f -size +128
+
+SEE ALSO
+     du(1), ls(1), stat(1), xargs(1)
