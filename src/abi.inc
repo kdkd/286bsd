@@ -182,6 +182,8 @@
 %define JOB_STOP 1
 %define JOB_CONT 2
 %define JOB_INT  3
+%define JOB_KILL 4
+%define JOB_CHECK 5
 %define WAIT_BACKGROUND 1
 %define SYS_IDENTITY 20
 %define SYS_LOGGER   21

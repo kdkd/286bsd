@@ -3650,13 +3650,17 @@ async function checkFork(guest, expect, command) {
   await expect(prompt);
   await command('echo $?', '\r\n90\r\n');
   await command('write /root/fork-in.c int main(void){int p,s[1]; p=fork(); if(p<0) return 32;', prompt);
-  await command('append /root/fork-in.c if(!p){puts("child waits for signal"); sleep(30); return 9;}', prompt);
+  await command('append /root/fork-in.c if(!p){printf("child PID %d\\n",getpid());', prompt);
+  await command('append /root/fork-in.c puts("child waits for signal"); sleep(30); return 9;}', prompt);
   await command('append /root/fork-in.c if(waitpid(p,s,0)!=p) return 33; return s[0];}', prompt);
   await command('cc /root/fork-in.c', 'bytes of 80286 code');
-  await command('./a.out &', 'child waits for signal\r\n', false);
-  await command('kill 9', prompt);
-  await command('wait 5', prompt);
-  await command('echo $?', '\r\n15\r\n');
+  for (const [option, signal] of [['', 15], ['-s INT ', 2], ['-9 ', 9]]) {
+    const output = await command('./a.out &', 'child waits for signal\r\n', false);
+    const child = output.match(/child PID ([1-9][0-9]*)/)[1];
+    await command('kill ' + option + child, prompt);
+    await command('wait $!', prompt);
+    await command('echo $?', '\r\n' + signal + '\r\n');
+  }
   await command('write /root/fork-in.c int main(void){int p=fork(); if(p<0) return 32;', prompt);
   await command('append /root/fork-in.c if(p) return 22; sleep(2); return 34;}', prompt);
   await command('cc /root/fork-in.c', 'bytes of 80286 code');
@@ -9083,12 +9087,31 @@ async function checkShellWait(serial) {
     await command('kill ' + continuing, prompt);
     await command('wait ' + continuing, prompt);
     assert.doesNotMatch(await command('jobs', prompt), /\r\n\d+ ttyv0 /);
+    await command('kill -l', '\r\nINT KILL TERM STOP CONT\r\n');
+    await command('kill -l 137', '\r\nKILL\r\n');
+    await command('kill -l 19', '\r\nCONT\r\n');
+    const signalled = await sleeper(30);
+    await command('kill -0 ' + signalled + '; echo $?', '\r\n0\r\n');
+    await command('kill -0 1; echo $?', '\r\n1\r\n');
+    await command('kill -s STOP ' + signalled + '; echo $?', '\r\n0\r\n');
+    assert.match(await command('jobs', prompt), new RegExp('\\r\\n' + signalled + ' ttyv0 [TSW] '));
+    await command('kill -19 ' + signalled + '; echo $?', '\r\n0\r\n');
+    await command('kill -s sigint ' + signalled + '; echo $?', '\r\n0\r\n');
+    await command('wait ' + signalled + '; echo $?', '\r\n130\r\n');
+    const killed = await sleeper(30);
+    await command('kill -9 ' + killed + '; echo $?', '\r\n0\r\n');
+    await command('wait ' + killed + '; echo $?', '\r\n137\r\n');
+    await command('kill -s unknown 1', 'usage: kill');
+    await command('echo $?', '\r\n2\r\n');
+    await command('kill -l 65545', 'usage: kill');
+    await command('echo $?', '\r\n2\r\n');
     const buffered = await sleeper(2);
     await command('wait ' + buffered, 'wait ' + buffered, false);
     guest.stdin.write('echo buffered input\r');
     await expect('\r\nbuffered input\r\n');
   });
   console.log('Passed: wait collects both jobs, preserves stopped jobs, and handles Ctrl-C without killing a child.');
+  console.log('Passed: kill resolves BSD signal names and numbers, checks job ownership, and records INT and KILL statuses.');
 }
 
 async function checkShellParameters(serial) {

@@ -441,12 +441,23 @@ proc_jobctl:
     je .continue
     cmp ax, JOB_INT
     je .interrupt
+%ifdef CF_COMMAND_OVERLAYS
+    cmp ax, JOB_CHECK
+    je .ok
+    cmp ax, JOB_KILL
+    je .kill
+%endif
     cmp ax, JOB_TERM
     jne syscall.invalid
     mov ax, 143
     jmp .terminate
 .interrupt:
     mov ax, 130
+%ifdef CF_COMMAND_OVERLAYS
+    jmp .terminate
+.kill:
+    mov ax, 137
+%endif
 .terminate:
     cmp word [active+bx], PROC_DONE
     je syscall.invalid

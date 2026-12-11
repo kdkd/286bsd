@@ -62,6 +62,7 @@ admin_import "identity", identity
 admin_import "input_disk_path", input_disk_path
 admin_import "input_redirect_path", input_redirect_path
 admin_import "job_pid", job_pid
+admin_import "parse_decimal_count", parse_decimal_count
 admin_import "kernel_output", kernel_output
 admin_import "last_background_pid", last_background_pid
 admin_import "lookup_directory", lookup_directory
