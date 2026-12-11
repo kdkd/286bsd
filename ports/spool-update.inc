@@ -220,9 +220,15 @@ update_chunk_length:
     mov ax, [update_remaining]
     test ax, ax
     jz .done
-    cmp ax, UPDATE_BYTES/SECTOR_SIZE
+    mov cx, UPDATE_BYTES/SECTOR_SIZE
+    ; The sequential write has no readback buffer to reserve.
+    cmp byte [update_action], 1
+    jne .limit
+    mov cx, COPY_SIZE/SECTOR_SIZE
+.limit:
+    cmp ax, cx
     jbe .length
-    mov ax, UPDATE_BYTES/SECTOR_SIZE
+    mov ax, cx
 .length:
     mov [update_sectors], ax
     shl ax, 9
