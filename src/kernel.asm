@@ -466,6 +466,7 @@ start:
 %endif
     mov [boot_extended], bp
 %ifdef CF_COMMAND_OVERLAYS
+    call worker_memory_layout
     pop word [boot_reclaimed]
 %endif
 
@@ -485,9 +486,6 @@ start:
     mov di, bss_start
     mov cx, memory_end-bss_start
     rep stosb
-%ifdef CF_COMMAND_OVERLAYS
-    call worker_memory_layout
-%endif
 %ifdef CF_NATIVE_SOCKETS
     call init_gdt
 %endif

@@ -8,27 +8,25 @@
     %error Shell variable banks overlap the CF work memory
 %endif
 
-; Keep the smaller arenas on machines with less extended memory.
+; DX and BP carry the high-arena flag and extended KiB from the boot probe.
 worker_memory_layout:
     mov ax, WORKER_BYTES
-    xor dx, dx
-    cmp word [boot_high], 0
+    xor cx, cx
+    test dx, dx
     je .ready
-    cmp word [boot_extended], WORKER_HEAP_COMPACT_KIB
+    cmp bp, WORKER_HEAP_COMPACT_KIB
     jb .ready
-    mov ax, WORKER_HEAP_COMPACT_BYTES
-    cmp word [boot_extended], SHELL_VAR_RAM_KIB
-    jae .large
-    cmp word [boot_extended], SHELL_VAR_COMPACT_RAM_KIB
+    mov ah, WORKER_HEAP_COMPACT_BYTES/256
+    cmp bp, SHELL_VAR_COMPACT_RAM_KIB
     jb .ready
-    mov dl, SHELL_VAR_COMPACT_BANK
-    jmp .ready
-.large:
-    mov ax, WORKER_HEAP_BYTES
-    mov dl, SHELL_VAR_BANK
+    mov cl, SHELL_VAR_COMPACT_BANK
+    cmp bp, SHELL_VAR_RAM_KIB
+    jb .ready
+    mov ah, WORKER_HEAP_BYTES/256
+    mov cl, SHELL_VAR_BANK
 .ready:
     mov [boot_worker_heap_limit], ax
-    mov [boot_shell_var_bank], dl
+    mov [boot_shell_var_bank], cl
     ret
 
 proc_sbrk:

@@ -368,8 +368,8 @@ worker count. [FreeBSD load-average calculation](https://cgit.freebsd.org/src/tr
 for an ISO date and time through the minute. Formats accept `%Y`, `%y`, `%m`,
 `%d`, `%H`, `%M`, `%S`, `%F`, `%R`, `%T`, and `%%`.
 
-The shell supports pipelines of up to four commands, `<`,
-`>`, and `>>`, small scripts
+The shell supports pipelines of up to eight commands on split-shell CF
+images and four on floppy images. It supports `<`, `>`, and `>>`, small scripts
 with one command per line, and filesystem tools including `ls`, `cd`,
 `cat`, `cp`, `mv`, `find`, `grep`, `head`, `tail`, `wc`, and `cmp`. The
 disk-loaded `ls` sorts names and uses columns on a terminal. Use `-1` for
