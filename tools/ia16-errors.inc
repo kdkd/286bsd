@@ -175,6 +175,7 @@ ia16_error_table:
     dw 28, ia16_no_space
     dw 34, ia16_range_error
     dw 47, ia16_address_family
+    dw 78, ia16_not_implemented
 ia16_error_table_end:
 ia16_no_error db "No error",0
 ia16_io_error db "Input/output error",0
@@ -187,6 +188,7 @@ ia16_file_too_large db "File too large",0
 ia16_no_space db "No space left on device",0
 ia16_range_error db "Result too large",0
 ia16_address_family db "Address family not supported",0
+ia16_not_implemented db "Function not implemented",0
 ia16_unknown_error db "Unknown error",0
 
 section .rodata.ia16_diagnostic progbits alloc noexec nowrite align=1
