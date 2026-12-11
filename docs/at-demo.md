@@ -155,6 +155,12 @@ process ID and register values. The vector and error fields use
 65535 when the kernel has no corresponding value.
 The AT recorded vector 13 with error code 0 after `pmcheck`.
 
+The native assembler completed the server compiler's symbol layout on
+the AT in about 28 minutes. Its `cksum` result was `2598612059 16824`,
+matching QEMU with the same sources and input map. `vmstat -s` counted
+one stray PIC interrupt while the assembler was running and zero ATA
+transfer errors.
+
 `banner -w 24 BSD | cksum` reported `1519452241 562` on the AT,
 matching the FreeBSD 2.2.8 banner output with CF line endings.
 
