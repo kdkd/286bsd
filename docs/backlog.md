@@ -37,8 +37,10 @@
     `time sha256 -t` measures a 64 KiB hash workload without disk I/O.
     `npxbench` compares x87 and software square roots. The hardware and
     software runs produced the same checksum on an IBM AT with an
-    80287-compatible coprocessor. Investigate enough of OpenSSL to run
-    `openssl speed` and demonstrate an SSH client.
+    80287-compatible coprocessor. The optional OpenSSL AES benchmark
+    runs on the AT and modern hosts. Full `openssl speed` and an SSH
+    client remain ports to investigate.
+    [AES benchmark measurements](at-demo.md#measurements-on-the-ibm-at)
 12. Extend the familiar CLI tools. Investigate nano or Pico, JOE,
     and rsync. The HTTP `fetch` client follows 301, 302, 303, 307 and 308
     redirects, including relative paths, queries, and authorities.
