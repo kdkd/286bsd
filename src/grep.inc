@@ -5,6 +5,8 @@
     %define GREP_LIST_PATH 4
     %define GREP_SUPPRESS_ERRORS 8
     %define GREP_LIMIT 16
+    %define GREP_LINE_BOUNDARY 1
+    %define GREP_WORD_BOUNDARY 2
     %define FILTER_READ_EOF .read_done
     %define FILTER_READ_STOP .read_done
 %else
@@ -58,6 +60,8 @@ cmd_grep:
     je .regex_option
     cmp al, 'x'
     je .whole
+    cmp al, 'w'
+    je .word_match
     cmp al, 'e'
     je .named_pattern
     cmp al, 'h'
@@ -87,7 +91,10 @@ cmd_grep:
     mov [U(grep_pattern_mode)], al
     jmp .flag
 .whole:
-    mov byte [U(grep_whole_line)], 1
+    or byte [U(grep_boundaries)], GREP_LINE_BOUNDARY
+    jmp .flag
+.word_match:
+    or byte [U(grep_boundaries)], GREP_WORD_BOUNDARY
     jmp .flag
 .hide_path:
     or byte [U(grep_output_flags)], GREP_HIDE_PATH
@@ -480,11 +487,16 @@ grep_line:
     call grep_name_match
     jmp .tested
 .literal:
-    cmp byte [U(grep_whole_line)], 0
-    je .contains
+    test byte [U(grep_boundaries)], GREP_LINE_BOUNDARY
+    jz .contains
     call grep_match_whole
     jmp .tested
 .contains:
+    test byte [U(grep_boundaries)], GREP_WORD_BOUNDARY
+    jz .substring
+    call grep_match_word
+    jmp .tested
+.substring:
 %endif
     call contains_text
 .tested:
@@ -797,8 +809,71 @@ grep_match_whole:
     clc
     ret
 
+grep_match_word:
+    push bp
+    mov bp, si
+    call grep_text_end
+    mov di, bx
+.find:
+    mov cx, di
+    sub cx, si
+    jnz .contains
+    mov bx, [U(search_term)]
+    cmp byte [bx], 0
+    jne .miss
+    jmp .left
+.contains:
+    call contains_text
+    jc .miss
+.left:
+    cmp si, bp
+    je .right
+    mov al, [si-1]
+    call grep_word_byte
+    jc .next
+.right:
+    sub bx, [U(search_term)]
+    add bx, si
+    cmp bx, di
+    je .match
+    mov al, [bx]
+    call grep_word_byte
+    jnc .match
+.next:
+    cmp si, di
+    je .miss
+    inc si
+    jmp .find
+.match:
+    pop bp
+    clc
+    ret
+.miss:
+    pop bp
+    stc
+    ret
+
+; Carry marks an ASCII word byte. Leave the candidate pointers intact.
+grep_word_byte:
+    cmp al, '_'
+    je .word
+    cmp al, '0'
+    jb .other
+    cmp al, '9'
+    jbe .word
+    or al, 0x20
+    sub al, 'a'
+    cmp al, 'z'-'a'+1
+    ret
+.word:
+    stc
+    ret
+.other:
+    clc
+    ret
+
 grep_pattern_ready db 0
-grep_whole_line db 0
+grep_boundaries db 0
 grep_pattern_mode db 0
 
 ; A whatis line starts with its exact name followed by a section in parentheses.
@@ -847,7 +922,7 @@ grep_long_line db "grep: line exceeds ",grep_max_text," bytes",13,10,0
 
 %macro grep_usage_data 0
 %ifdef CF_COMMAND_OVERLAYS
-grep_usage db "usage: grep [-EFGHchilnqsvx] [-m COUNT] PATTERN [FILE ...]",13,10
+grep_usage db "usage: grep [-EFGHchilnqsvwx] [-m COUNT] PATTERN [FILE ...]",13,10
            db "       grep [-EFGchilnqsvx] [-m COUNT] -e PATTERN [FILE ...]",13,10,0
 grep_bad_pattern db "grep: invalid or too complex expression",13,10,0
 %elifdef CF_ROOT

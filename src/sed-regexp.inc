@@ -59,7 +59,7 @@ sed_regexp_pattern:
 
 sed_regexp_compile:
     mov byte [U(grep_flags)], 0
-    mov byte [U(grep_whole_line)], 0
+    mov byte [U(grep_boundaries)], 0
     mov al, [U(sed_reference_max)]
     jmp rx_compile_captures
 

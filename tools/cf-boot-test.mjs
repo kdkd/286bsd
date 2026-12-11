@@ -2037,6 +2037,10 @@ async function checkRegexGrep(command) {
     ["-F 'has space'", ['has space']],
     ["-EF 'literal.txt'", ['literal.txt']],
     ["-FEx 'foo-9|bar-42'", ['foo-9', 'bar-42']],
+    ['-Fw foo-9', ['foo-9']],
+    ['-Fiw foo', ['foo-9', 'FOO-123', 'foo-9a']],
+    ["-Ew 'foo-[0-9]+'", ['foo-9']],
+    ["-Ewx 'foo-[0-9]+'", ['foo-9']],
     ['-x foo-9', ['foo-9']],
     ['-ix foo-123', ['FOO-123']],
     ['-xe-flag', ['-flag']],
@@ -2067,6 +2071,12 @@ async function checkRegexGrep(command) {
   await command(`rm '/spool/regexp copy'`, prompt);
   await command("echo | grep -Fcx ''", '\r\n1\r\n');
   await command("echo | grep -Ecx ''", '\r\n1\r\n');
+  await command("echo 'xsea _sea sea_ sea9' | grep -Fwc sea", '\r\n0\r\n');
+  await command("echo 'xsea _sea sea_ sea9' | grep -Ewc 's[e]a'", '\r\n0\r\n');
+  await command("echo 'xsea _sea sea_ sea9 sea-sea' | grep -Fw sea", '\r\nxsea _sea sea_ sea9 sea-sea\r\n');
+  await command("echo 'xsea _sea sea_ sea9 sea-sea' | grep -Ew 's[e]a'", '\r\nxsea _sea sea_ sea9 sea-sea\r\n');
+  await command("echo '' | grep -Fwc ''", '\r\n1\r\n');
+  await command("echo ocean | sed -n '/cea/p'", '\r\nocean\r\n');
   await command("echo '[' | grep -x '[[:digit:][]'", '\r\n[\r\n');
   await command(`grep -x -e foo-9 -q ${path}`, prompt);
   await command('echo $?', '\r\n0\r\n');

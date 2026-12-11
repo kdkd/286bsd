@@ -704,6 +704,15 @@ rx_match:
     mov word [U(rx_tail)], U(rx_list_a)
     call rx_advance_generation
 .position:
+    test byte [U(grep_boundaries)], GREP_WORD_BOUNDARY
+    jz .seed
+    mov bx, [U(rx_pos)]
+    cmp bx, [U(rx_first)]
+    je .seed
+    mov al, [bx-1]
+    call grep_word_byte
+    jc .states
+.seed:
     mov ax, [U(rx_entry)]
     call rx_add_state
 .states:
@@ -763,15 +772,24 @@ rx_match:
     jmp .transition
 .advance:
     inc word [U(rx_pos)]
-    cmp byte [U(grep_whole_line)], 0
-    jne .states
+    test byte [U(grep_boundaries)], GREP_LINE_BOUNDARY
+    jnz .states
     jmp .position
 .accept:
-    cmp byte [U(grep_whole_line)], 0
-    je .matched
+    test byte [U(grep_boundaries)], GREP_LINE_BOUNDARY
+    jz .word_end
     mov bx, [U(rx_pos)]
     cmp bx, [U(rx_last)]
     jne .closure
+.word_end:
+    test byte [U(grep_boundaries)], GREP_WORD_BOUNDARY
+    jz .matched
+    mov bx, [U(rx_pos)]
+    cmp bx, [U(rx_last)]
+    je .matched
+    mov al, [bx]
+    call grep_word_byte
+    jc .closure
 .matched:
     clc
     ret
