@@ -1,4 +1,4 @@
-; One listener admits a pending connection into an available native slot.
+; Each listening descriptor admits one pending connection into a native slot.
 tcp_user_bind:
     mov di, [ss:di+2]
     cmp byte [ss:di+tcp_state], TCP_LISTEN
@@ -63,71 +63,80 @@ tcp_user_bind:
 
 proc_tcp_listen:
     call vfs_descriptor
-    jc syscall.invalid
+    jc .invalid
     cmp byte [ss:di], VFS_TCP
-    jne syscall.invalid
+    jne .invalid
     mov si, [ss:di+2]
     cmp byte [ss:si+tcp_state], TCP_LISTEN
-    jne syscall.invalid
+    jne .invalid
     test byte [ss:si+tcp_user_flags], TCP_FAULT
-    jnz syscall.invalid
-    cmp byte [tcp_listener_open], 0
-    jne syscall.invalid
+    jnz .invalid
     test word [bp+F_DX], 0x8000
-    jnz syscall.invalid
+    jnz .invalid
     mov ax, [ss:si+tcp_local_port]
     test ax, ax
     jnz .ready
     call tcp_user_ephemeral
 .ready:
-    mov [tcp_listener_port], ax
+    mov [ss:di+LISTENER_PORT], ax
     mov al, [ss:si+tcp_user_flags]
     and al, TCP_BOUND_EXACT | TCP_BOUND_LOOP
-    mov [tcp_listener_bind], al
-    mov byte [tcp_listener_open], 1
+    mov [ss:di+LISTENER_BIND], al
+    mov ax, di
+    xchg ax, [tcp_listeners]
+    mov [ss:di+LISTENER_NEXT], ax
+    mov word [ss:di+LISTENER_PENDING], 0
     mov word [ss:si+tcp_local_port], 0
     mov byte [ss:si+tcp_user_flags], 0
     mov word [ss:di], VFS_TCP_LISTENER
     jmp vfs_empty
+.invalid:
+    jmp syscall.invalid
 
 proc_tcp_accept:
     mov cx, 6
     call udp_user_arguments
-    jc syscall.invalid
+    jc .invalid
     mov si, [udp_arguments+4]
     call vfs_descriptor_number
-    jc syscall.invalid
+    jc .invalid
     cmp byte [ss:di], VFS_TCP_LISTENER
-    jne syscall.invalid
-    cmp word [tcp_listener_port], 0
-    je syscall.invalid
+    jne .invalid
+    cmp word [ss:di+LISTENER_PORT], 0
+    je .invalid
     mov ax, [udp_arguments+2]
     test ax, ax
     jz .pending
     mov cx, UDP_INET_BYTES
     call udp_user_span
-    jc syscall.invalid
+    jc .invalid
     mov ax, [udp_arguments]
     test ax, ax
-    jz syscall.invalid
+    jz .invalid
     mov cx, 2
     call udp_user_span
-    jc syscall.invalid
+    jc .invalid
     mov si, ax
     cmp word [es:si], UDP_INET_BYTES
-    jb syscall.invalid
+    jb .invalid
+    jmp .pending
+.invalid:
+    jmp syscall.invalid
 .pending:
-    mov si, [tcp_pending_accept]
+    mov si, [ss:di+LISTENER_PENDING]
     test si, si
     jz syscall.retry
     cmp byte [ss:si+tcp_state], TCP_OPEN
     jne syscall.retry
     call vfs_free_descriptor
-    jc syscall.invalid
+    jc .invalid
     mov word [ss:di], VFS_TCP
     mov byte [ss:di+VFS_MODE], O_RDWR
     mov [ss:di+2], si
-    mov word [tcp_pending_accept], 0
+    xor ax, ax
+    xchg ax, [ss:si+tcp_user_listener]
+    mov bx, ax
+    mov word [ss:bx+LISTENER_PENDING], 0
     or byte [ss:si+tcp_user_flags], TCP_FD
     cmp word [udp_arguments+2], 0
     je vfs_open_result
@@ -148,19 +157,34 @@ proc_tcp_accept:
     pop di
     jmp vfs_open_result
 
-tcp_user_listen_input:
+; AX is the destination port in wire order. SI is zero if no listener owns it.
+tcp_listener_lookup:
+    xor si, si
     test ax, ax
     jz .done
+    mov si, [tcp_listeners]
+.next:
+    test si, si
+    jz .done
+    cmp ax, [ss:si+LISTENER_PORT]
+    je .done
+    mov si, [ss:si+LISTENER_NEXT]
+    jmp .next
+.done:
+    ret
+
+tcp_user_listen_input:
     cmp word [rx_packet+IP+16], 0x007f
     jne .interface
-    test byte [tcp_listener_bind], TCP_BOUND_EXACT
+    test byte [ss:si+LISTENER_BIND], TCP_BOUND_EXACT
     jnz .done
     jmp .pending
 .interface:
-    test byte [tcp_listener_bind], TCP_BOUND_LOOP
+    test byte [ss:si+LISTENER_BIND], TCP_BOUND_LOOP
     jnz .done
 .pending:
-    cmp word [tcp_pending_accept], 0
+    mov di, si
+    cmp word [ss:di+LISTENER_PENDING], 0
     jne .done
     call tcp_user_free_slot
     jc .done
@@ -171,9 +195,22 @@ tcp_user_listen_input:
     jmp tcp_loop_reject
 
 tcp_user_listener_close:
-    mov byte [tcp_listener_open], 0
-    mov word [tcp_listener_port], 0
-    mov si, [tcp_pending_accept]
+    mov ax, [ss:di+LISTENER_NEXT]
+    mov si, [tcp_listeners]
+    cmp si, di
+    jne .find_previous
+    mov [tcp_listeners], ax
+    jmp .abort_pending
+.find_previous:
+    mov bx, [ss:si+LISTENER_NEXT]
+    cmp bx, di
+    je .unlink
+    mov si, bx
+    jmp .find_previous
+.unlink:
+    mov [ss:si+LISTENER_NEXT], ax
+.abort_pending:
+    mov si, [ss:di+LISTENER_PENDING]
     test si, si
     jnz tcp_user_abort
     ret
@@ -192,22 +229,44 @@ tcp_listener_lease_lost:
     cmp si, TCP_NATIVE_END
     jb .bound
 .listener:
-    test byte [tcp_listener_bind], TCP_BOUND_EXACT
-    je .done
-    mov word [tcp_listener_port], 0
+    mov si, [tcp_listeners]
+.check:
+    test si, si
+    jz .done
+    test byte [ss:si+LISTENER_BIND], TCP_BOUND_EXACT
+    jz .advance
+    mov word [ss:si+LISTENER_PORT], 0
+.advance:
+    mov si, [ss:si+LISTENER_NEXT]
+    jmp .check
 .done:
     ret
 
 tcp_user_listener_netstat:
-    cmp word [tcp_listener_port], 0
-    je .done
+    mov di, [tcp_listeners]
+.next:
+    test di, di
+    jz .done
+    cmp word [ss:di+LISTENER_PORT], 0
+    je .advance
+    push di
+    call .print_listener
+    pop di
+.advance:
+    mov di, [ss:di+LISTENER_NEXT]
+    jmp .next
+.print_listener:
+    push word [ss:di+LISTENER_PORT]
     mov si, netstat_tcp
-    cmp byte [tcp_listener_bind], 0
+    mov al, [ss:di+LISTENER_BIND]
+    test al, al
     je .wildcard
+    push ax
     mov si, tcp_listener_label
     call tty_puts
+    pop ax
     mov si, local_ip
-    test byte [tcp_listener_bind], TCP_BOUND_LOOP
+    test al, TCP_BOUND_LOOP
     jz .address
     mov si, tcp_loop_address
 .address:
@@ -218,7 +277,7 @@ tcp_user_listener_netstat:
 .wildcard:
     call tty_puts
 .port:
-    mov ax, [tcp_listener_port]
+    pop ax
     xchg al, ah
     call kdecimal
     mov si, tcp_listener_state
@@ -229,8 +288,5 @@ tcp_user_listener_netstat:
 tcp_listener_label db "tcp   ",0
 
 %macro tcp_user_listener_bss 0
-tcp_listener_port resw 1
-tcp_listener_bind resb 1
-tcp_listener_open resb 1
-tcp_pending_accept resw 1
+tcp_listeners resw 1
 %endmacro

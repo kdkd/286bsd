@@ -138,9 +138,10 @@ tcp_user_ephemeral:
 
 ; AX is in wire order. Both active connections and binds reserve ports.
 tcp_user_port_used:
-    cmp ax, [tcp_listener_port]
-    je .used
     push si
+    call tcp_listener_lookup
+    test si, si
+    jnz .found
     mov si, tcp_clients
 .scan:
     cmp ax, [ss:si+tcp_local_port]
@@ -153,15 +154,14 @@ tcp_user_port_used:
     ret
 .found:
     pop si
-.used:
     stc
     ret
 
 tcp_user_poll:
     cmp byte [bp+tcp_state], TCP_RESOLVING
     je .resolve
-    cmp bp, [tcp_pending_accept]
-    je tcp_poll
+    cmp word [bp+tcp_user_listener], 0
+    jne tcp_poll
     test byte [bp+tcp_user_flags], TCP_READ_CLOSED
     jne .discard
     test byte [bp+tcp_user_flags], TCP_FD
@@ -339,9 +339,10 @@ tcp_user_peer_fin:
     ret
 
 tcp_user_reset:
-    cmp bp, [tcp_pending_accept]
-    jne .owner
-    mov word [tcp_pending_accept], 0
+    mov di, [bp+tcp_user_listener]
+    test di, di
+    jz .owner
+    mov word [ss:di+LISTENER_PENDING], 0
 .owner:
     mov al, [bp+tcp_user_flags]
     and al, TCP_FD

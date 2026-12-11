@@ -764,10 +764,11 @@ To receive TCP connections, bind a stream socket to a port with
 `accept(fd, peer, peer_len)`. Bind to `127.0.0.1` to accept connections
 only from the local machine. A wildcard listener also accepts connections
 to the interface address. The peer address and length can be zero
-when the program only needs the new descriptor. The listener can stay
-open between connections. An accepted connection remains usable after
-closing the listener. Accepted and outbound connections share two slots,
-and the listener queues one connection for acceptance at a time.
+when the program only needs the new descriptor. Multiple listening
+descriptors can stay open on separate ports. Each queues one connection
+for acceptance at a time. Pending, accepted, and outbound connections
+share two native connection slots. Closing a listener frees its pending
+slot and keeps accepted connections usable.
 [OpenBSD accept(2)](https://man.openbsd.org/accept.2)
 
 Native programs on the disk-loaded server can call

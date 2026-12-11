@@ -1273,9 +1273,14 @@ network_idle:
 %ifdef CF_NATIVE_SOCKETS
     jne .done
 .udp:
-    cmp word [tcp_listener_port], 0
+    mov di, [tcp_listeners]
+.listeners:
+    test di, di
+    jz udp_user_idle
+    cmp word [ss:di+LISTENER_PORT], 0
     jne .done
-    jmp udp_user_idle
+    mov di, [ss:di+LISTENER_NEXT]
+    jmp .listeners
 %endif
 .done:
     ret

@@ -18,12 +18,18 @@
 %define tcp_user_flags iac_state
 %define tcp_user_started iac_data
 %define tcp_user_hop (iac_data+2)
+%define tcp_user_listener (iac_data+6)
 %define TCP_FD 1
 %define TCP_FAULT 2
 %define TCP_EOF 4
 %define TCP_READ_CLOSED 8
 %define TCP_BOUND_EXACT 16
 %define TCP_BOUND_LOOP 32
+; Listening descriptors use their file position and size fields for state.
+%define LISTENER_PORT 2
+%define LISTENER_NEXT VFS_SIZE
+%define LISTENER_PENDING VFS_POS
+%define LISTENER_BIND VFS_SIZE_HIGH
 %else
 %define TCP_SERVICE_END (tcp_sessions+TCP_SLOTS*TCP_SESSION_SIZE)
 %endif
@@ -578,8 +584,9 @@ tcp_dispatch:
     add bp, TCP_SESSION_SIZE
     cmp bp, TCP_NATIVE_END
     jb .native
-    cmp ax, [tcp_listener_port]
-    je tcp_user_listen_input
+    call tcp_listener_lookup
+    test si, si
+    jnz tcp_user_listen_input
 %endif
     cmp ax, FTP_CONTROL_PORT << 8
     je .ftp_control
@@ -846,7 +853,8 @@ tcp_listen:
 .native:
     cmp bp, tcp_clients
     jb .store
-    mov [tcp_pending_accept], bp
+    mov [ss:di+LISTENER_PENDING], bp
+    mov [bp+tcp_user_listener], di
 .store:
 %endif
     mov [bp+tcp_tty], dx

@@ -1779,6 +1779,55 @@ async function checkTcpListen() {
   const sockets = await consoleCommand('netstat', 'at286% ');
   assert.ok(!sockets.includes('tcp   *.26001'));
   console.log('Passed: two native TCP connections on one listener preserve separate queues across swap and listener close.');
+
+  const multiple = [
+    '#include <sys/socket.h>',
+    '#include <poll.h>',
+    '#include <string.h>',
+    '#include <unistd.h>',
+    'int watch(int fd, int port) {char a[16]; memset(a,0,16);',
+    'a[0]=16; a[1]=AF_INET; a[2]=port>>8; a[3]=port;',
+    'return bind(fd,a,16) || listen(fd,1);}',
+    'int main(void) {int left, right, extra, child, p[6]; char data[4];',
+    'left=socket(AF_INET,SOCK_STREAM,0); if(left<3 || watch(left,26002)) return 51;',
+    'right=socket(AF_INET,SOCK_STREAM,0); if(right<3 || watch(right,26003)) return 52;',
+    'extra=socket(AF_INET,SOCK_STREAM,0); if(extra<3 || !watch(extra,26002) || close(extra)) return 53;',
+    'p[0]=left; p[1]=POLLIN; p[3]=right; p[4]=POLLIN;',
+    'puts("both listeners ready");',
+    'do {if(poll(p,2,-1)<1) return 54;} while(!p[2] || !p[5]);',
+    'if(p[2]!=POLLIN || p[5]!=POLLIN || close(left)) return 55;',
+    'left=socket(AF_INET,SOCK_STREAM,0); if(left<3 || watch(left,26002) || close(left)) return 56;',
+    'child=accept(right,0,0); if(child<3 || close(right)) return 57;',
+    'if(read(child,data,4)!=4 || memcmp(data,"east",4)) return 58;',
+    'if(write(child,data,4)!=4 || shutdown(child,SHUT_WR)) return 59;',
+    'return close(child);}',
+  ];
+  for (const [i, line] of multiple.entries()) {
+    await consoleCommand((i ? 'append' : 'write') + ' /spool/listeners.c ' + line, 'at286% ');
+  }
+  await consoleCommand('cc -o /spool/listeners /spool/listeners.c', 'cc: wrote /spool/listeners');
+  const startMultiple = serial.length;
+  qemu.stdin.write('/spool/listeners &\r');
+  await waitFor('both native listeners', () => serial.slice(startMultiple).includes('both listeners ready\r\n'));
+  const multiplePid = serial.slice(startMultiple).match(/started PID (\d+)/)[1];
+  const both = await consoleCommand('netstat', 'tcp   *.26002');
+  assert.ok(both.includes('tcp   *.26003'));
+  const west = newClient(41002, 26002);
+  const east = newClient(41003, 26003);
+  tcp(west, 2);
+  await waitFor('listener on port 26002', () => west.guestSequence);
+  tcp(west, 25, Buffer.from('west'));
+  await waitFor('queued data on port 26002', () => west.acknowledged === west.sequence);
+  tcp(east, 2);
+  await waitFor('listener on port 26003', () => east.guestSequence);
+  tcp(east, 25, Buffer.from('east'));
+  await waitFor('reply from port 26003 after closing both listeners', () => east.finished);
+  assert.equal(east.terminal, 'east');
+  await consoleCommand('wait ' + multiplePid, 'at286% ');
+  await consoleCommand('echo $?', '\r\n0\r\n');
+  const closedListeners = await consoleCommand('netstat', 'at286% ');
+  assert.doesNotMatch(closedListeners, /tcp   \*\.2600[23]/);
+  console.log('Passed: two listening descriptors queue independently and closing one releases its pending slot.');
 }
 
 async function checkFetch() {

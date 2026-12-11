@@ -166,9 +166,9 @@ poll_descriptor:
     mov ax, [poll_events]
     ret
 .listener:
-    cmp word [tcp_listener_port], 0
+    cmp word [ss:di+LISTENER_PORT], 0
     je .hangup
-    mov si, [tcp_pending_accept]
+    mov si, [ss:di+LISTENER_PENDING]
     test si, si
     jz .idle
     cmp byte [ss:si+tcp_state], TCP_OPEN
