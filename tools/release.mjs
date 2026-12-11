@@ -456,6 +456,8 @@ try {
     await command("awk -F: '/root/ {print $1, NF}' /etc/passwd", '\r\nroot 7\r\n');
     await command("printf 'build link\\nlink install' | tsort", '\r\nbuild\r\nlink\r\ninstall\r\n');
     await command('getconf PATH_MAX /spool', '\r\n64\r\n');
+    await command("stat -f '%HT%T' /etc /dev/null", '\r\nDirectory/\r\nCharacter Device\r\n');
+    await command('man stat | head -n 1', '\r\nSTAT(1)');
     const rotated = Buffer.from('Nm\r\n'.repeat(385)).subarray(0, 1537);
     const rotatedChecksum = createHash('md5').update(rotated).digest('hex');
     await command('yes Az | head -c 1537 | caesar 13 | md5', '\r\n' + rotatedChecksum + '\r\n');

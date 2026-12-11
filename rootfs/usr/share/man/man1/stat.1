@@ -1,0 +1,29 @@
+STAT(1)                     286BSD Commands                     STAT(1)
+
+NAME
+     stat - display file size and type
+
+SYNOPSIS
+     stat [-nq] [-f format] file ...
+
+DESCRIPTION
+     stat prints the size and type of each file. Use -f to choose the
+     output format. These conversions are available.
+
+     %N     Filename as supplied on the command line.
+     %z     File size in bytes.
+     %HT    File type in words.
+     %T     A slash for a directory or an empty string for other files.
+     %n     Newline.
+     %t     Tab.
+     %%     Literal percent sign.
+
+     Use -n to omit the newline after each result and -q to suppress
+     file errors. The exit status is 0 on success, 1 when an operand
+     could not be read, or 2 for an invalid option or format.
+
+EXAMPLES
+     stat -f '%N: %z bytes (%HT)' /dos/README.TXT
+
+SEE ALSO
+     file(1), ls(1)

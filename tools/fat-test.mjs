@@ -869,8 +869,16 @@ try {
         await command('/spool/stat -f %z /dos/BIG.BIN /dos/DOCS', '\r\n70000\r\n0\r\n');
         await command('/spool/stat /dos/BIG.BIN', '/dos/BIG.BIN: regular file, 70000 bytes');
         await command('/spool/stat /dos/DOCS', '/dos/DOCS: directory, 0 bytes');
+        await command("/spool/stat -f '%N %z %HT%T %%' /dos/BIG.BIN /dos/DOCS",
+          '\r\n/dos/BIG.BIN 70000 Regular File %\r\n/dos/DOCS 0 Directory/ %\r\n');
+        await command("/spool/stat -nf '%n%N%t%z' /dos/BIG.BIN", '\r\n/dos/BIG.BIN\t70000at286% ');
         await command('/spool/stat -f %z /dos/MISSING /dos/BIG.BIN', '\r\nstat: cannot read /dos/MISSING\r\n70000\r\n');
         await command('echo $?', '\r\n1\r\n');
+        const quiet = await command('/spool/stat -q -f %z /dos/MISSING /dos/BIG.BIN', '\r\n70000\r\n');
+        assert.doesNotMatch(quiet, /cannot read/);
+        await command('echo $?', '\r\n1\r\n');
+        await command("/spool/stat -f '%HT%' /dos/BIG.BIN", '\r\nstat: invalid format\r\n');
+        await command('echo $?', '\r\n2\r\n');
         await command('rm /spool/stat', 'at286% ');
         console.log('Passed: native stat prints the full FAT16 size and continues after a missing pathname.');
       }
