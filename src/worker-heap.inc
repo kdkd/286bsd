@@ -1,7 +1,7 @@
 ; Keep large workers after the native assembler's source segment and
 ; below its spool work banks. Ordinary workers still use the CF pager.
 %assign WORKER_HEAP_COMPACT_KIB (WORKER_HEAP_BANK-0x10)*64+WORKER_HEAP_COMPACT_RAM_KIB
-%if WORKER_HEAP_BYTES >= 0x10000
+%if WORKER_HEAP_SLOT_KIB >= 64
     %error Large worker arenas exceed their near-pointer bounds
 %endif
 %if SHELL_VAR_RAM_KIB > (SPOOL_WORK_RAM_BANK-0x10)*64
