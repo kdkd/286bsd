@@ -3,12 +3,17 @@
 %define MAKE_INCLUDE_DEPTH 3
 %define MAKE_INCLUDE_COUNT 8
 %define MAKE_JOIN_BYTES (2*FILE_NAME)
+%define MAKE_PATH_SHIFT 3
+%define MAKE_PATH_BYTES (1 << MAKE_PATH_SHIFT)
 %define MAKE_LINE_TEXT 1
 %define MAKE_LINE_COMMENT 2
 
 make_include_line equ cc_source+(MAKE_INCLUDE_DEPTH+1)*MAKE_SOURCE_FRAME
 make_include_path equ make_include_line+LINE_MAX+1
-%if (MAKE_INCLUDE_DEPTH+1)*MAKE_SOURCE_FRAME+LINE_MAX+1+MAKE_JOIN_BYTES > CC_SOURCE_MAX+1
+make_search_paths equ make_include_path+MAKE_JOIN_BYTES
+make_system_paths equ make_search_paths+MAKE_PATH_BYTES
+%assign MAKE_SOURCE_FRAMES ((MAKE_INCLUDE_DEPTH+1)*MAKE_SOURCE_FRAME)
+%if MAKE_SOURCE_FRAMES+LINE_MAX+1+MAKE_JOIN_BYTES+2*MAKE_PATH_BYTES > CC_SOURCE_MAX+1
     %error Make include frames exceed the compiler workspace
 %endif
 
@@ -27,13 +32,15 @@ overlay_make_load_manifest:
     push si
     mov si, ax
     test si, si
-    jnz .local
+    jnz .explicit
     mov si, U(make_local_path)
-    call file_kind
-    mov si, U(make_local_path)
+    call make_find_main
     jnc .local
     mov si, U(make_manifest_path)
     jmp .load
+.explicit:
+    call make_find_main
+    jc .read_error
 .local:
     mov byte [U(make_local)], 1
 .load:
@@ -613,6 +620,9 @@ make_manifest_line:
     mov byte [di], 0
     mov si, U(make_include_line)
     call skip_spaces
+    mov byte [U(make_include_style)], 0
+    cmp byte [si], '<'
+    je .angle
     cmp byte [si], '"'
     je .path
     cmp byte [U(make_optional_include)], 2
@@ -620,6 +630,20 @@ make_manifest_line:
 .path:
     call shell_path_word
     jc .bad
+    jmp .trailing
+.angle:
+    inc byte [U(make_include_style)]
+    inc si
+    mov dx, si
+.angle_byte:
+    lodsb
+    test al, al
+    jz .bad
+    cmp al, '>'
+    jne .angle_byte
+    mov byte [si-1], 0
+    call skip_spaces
+.trailing:
     cmp byte [si], 0
     je .include
     cmp byte [si], '#'
@@ -643,31 +667,27 @@ make_manifest_line:
     jc .bad
     mov byte [di], 0
     mov si, U(build_args)
-    mov dx, si
+    cmp byte [si], 0
+    je .bad
     cmp byte [si], '/'
-    je .check_file
-    mov di, U(make_include_path)
+    je .exact
+    cmp byte [U(make_include_style)], 0
+    jne .system
     lea si, [bp+MAKE_SOURCE_BYTES]
-    call copy_string
-    dec di
-    mov si, dx
-.join:
-    cmp di, U(make_include_path)+MAKE_JOIN_BYTES
-    jae .bad
-    lodsb
-    stosb
-    test al, al
-    jnz .join
-    mov si, U(make_include_path)
-.check_file:
+    call make_join_include
+    jnc .read
+    call make_find_search
+    jmp .found
+.system:
+    call make_find_system
+    jmp .found
+.exact:
+    call make_manifest_exists
+.found:
+    jnc .read
     cmp byte [U(make_optional_include)], 0
-    je .read
-    push bp
-    push si
-    call file_kind
-    pop si
-    pop bp
-    jc .done
+    jne .done
+    jmp .bad
 .read:
     cmp byte [U(make_includes)], MAKE_INCLUDE_COUNT
     jae .bad
@@ -706,6 +726,85 @@ make_manifest_line:
     stc
     ret
 
+; Relative -f operands and local Makefile names use the quoted search order.
+make_find_main:
+    cmp byte [si], '/'
+    je make_manifest_exists
+    call make_manifest_exists
+    jnc .done
+    mov di, U(build_args)
+    call copy_string
+    jmp make_find_search
+.done:
+    ret
+
+make_find_search:
+    mov bx, U(make_search_paths)
+    mov al, [U(make_search_count)]
+    call make_find_directories
+    jc make_find_system
+    ret
+make_find_system:
+    mov al, [U(make_system_count)]
+    test al, al
+    jnz .custom
+    mov si, U(make_system_directory)
+    jmp make_join_include
+.custom:
+    mov bx, U(make_system_paths)
+    jmp make_find_directories
+
+make_find_directories:
+    xor ah, ah
+    mov cx, ax
+.next:
+    jcxz make_join_include.missing
+    push cx
+    push bx
+    mov si, [bx]
+    call make_join_include
+    pop bx
+    pop cx
+    jnc .found
+    add bx, 2
+    sub cx, 2
+    jmp .next
+.found:
+    ret
+
+make_join_include:
+    mov di, U(make_include_path)
+    call copy_string
+    dec di
+    cmp byte [di-1], '/'
+    je .name
+    mov al, '/'
+    stosb
+.name:
+    mov si, U(build_args)
+    cmp byte [si], 0
+    je .missing
+.copy:
+    cmp di, U(make_include_path)+MAKE_JOIN_BYTES
+    jae .missing
+    lodsb
+    stosb
+    test al, al
+    jnz .copy
+    mov si, U(make_include_path)
+    jmp make_manifest_exists
+.missing:
+    stc
+    ret
+
+make_manifest_exists:
+    push bp
+    push si
+    call file_kind
+    pop si
+    pop bp
+    ret
+
 make_include_token db ".include",0
 make_sinclude_token db ".sinclude",0
 make_dash_include_token db "-include",0
@@ -713,5 +812,7 @@ make_include_newline db 10
 make_output_end dw 0
 make_includes db 0
 make_optional_include db 0
+make_include_style db 0
+make_system_directory db "/usr/share/mk",0
 
 %include "make-condition.inc"

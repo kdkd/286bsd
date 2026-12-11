@@ -17,7 +17,7 @@ overlay_make_usage:
     ret
 
 make_usage db "usage: make [-eins] [-C DIR] [-f FILE] [-V VAR | -v VAR] "
-           db "[NAME=VALUE ...] [TARGET ...]",13,10,0
+           db "[-I DIR] [-m DIR] [NAME=VALUE ...] [TARGET ...]",13,10,0
 
 overlay_substitute_report:
     say substitution_error

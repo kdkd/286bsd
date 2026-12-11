@@ -4,7 +4,8 @@ NAME
     make - build targets from a Makefile
 
 SYNOPSIS
-    make [-eins] [-C DIR] [-f FILE] [-V VAR | -v VAR] [NAME=VALUE ...] [TARGET ...]
+    make [-eins] [-C DIR] [-f FILE] [-I DIR] [-m DIR]
+         [-V VAR | -v VAR] [NAME=VALUE ...] [TARGET ...]
 
 Quote DIR or FILE when its path contains spaces.
 
@@ -25,8 +26,13 @@ DESCRIPTION
     newer than every prerequisite with a date on /spool or /dos.
     List rules after .PHONY: to make them run regardless of file dates.
     Use .include "FILE" to read a fragment from the including file's
-    directory. Absolute paths also work. Use .sinclude "FILE" or
-    -include FILE for one optional fragment that may be absent.
+    directory, the -I directories, or the system directories, in that
+    order. .include <FILE> searches only the system directories.
+    Use -m DIR to replace /usr/share/mk with one or more directories.
+    The -I and -m options each accept up to four directories and search
+    them in command-line order. Relative directories follow -C.
+    Absolute paths also work. Use .sinclude "FILE", .sinclude <FILE>,
+    or -include FILE for one optional fragment that may be absent.
 
     Use .ifdef NAME or .if defined(NAME) to test a variable.
     .if empty(NAME) tests whether its expanded value is empty.

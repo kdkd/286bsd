@@ -22,7 +22,9 @@ cmd_make:
     jne make_rule_error
 %ifdef CF_COMMAND_OVERLAYS
     mov word [U(make_query_end)], U(make_query_names)
-    mov word [U(make_dry_run)], 0
+    xor ax, ax
+    mov [U(make_dry_run)], ax
+    mov [U(make_search_count)], ax
     call make_read_options
     jc .usage
     cmp word [si], '-C'
@@ -433,6 +435,8 @@ make_recipe_active db 0
 make_recipe_flags db 0
 make_dry_run db 0
 make_mode db 0
+make_search_count db 0
+make_system_count db 0
 make_rule_name dw 0
 make_dependencies dw 0
 make_build_depth db 0

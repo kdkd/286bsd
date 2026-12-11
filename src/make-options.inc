@@ -5,6 +5,12 @@ overlay_make_options:
     je .query_raw
     cmp word [si], '-v'
     je .query_expanded
+    mov bx, U(make_search_count)
+    cmp word [si], '-I'
+    je .directory
+    inc bx
+    cmp word [si], '-m'
+    je .directory
     lea bx, [si+1]
     xor ax, ax
 .flag:
@@ -59,6 +65,29 @@ overlay_make_options:
     mov [bx+2], di
     add bx, 4
     mov [U(make_query_end)], bx
+    jmp overlay_make_options
+.directory:
+    cmp byte [bx], MAKE_PATH_BYTES
+    jae .invalid
+    add si, 2
+    call skip_spaces
+    cmp byte [si], '-'
+    je .invalid
+    push bx
+    call shell_path_word
+    pop bx
+    jc .invalid
+    sub di, dx
+    jz .invalid
+    cmp di, FILE_NAME
+    jae .invalid
+    xor ax, ax
+    mov al, [bx]
+    add byte [bx], 2
+    sub bx, U(make_search_count)
+    shl bx, MAKE_PATH_SHIFT
+    add bx, ax
+    mov [U(make_search_paths)+bx], dx
     jmp overlay_make_options
 .done:
     xor ax, ax

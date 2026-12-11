@@ -41,7 +41,9 @@ shell_import "make_make_recipe_flags", make_recipe_flags
 shell_import "make_make_rule_error", make_rule_error
 shell_import "make_make_rule_name", make_rule_name
 shell_import "make_make_rule_text", make_rule_text
+shell_import "make_make_search_count", make_search_count
 shell_import "make_make_select_target", make_select_target
+shell_import "make_make_system_count", make_system_count
 shell_import "make_mark_file_changed", mark_file_changed
 shell_import "make_newline", newline
 shell_import "make_next_text_line", next_text_line

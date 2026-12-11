@@ -5666,6 +5666,10 @@ async function checkMakeIncludes(serial) {
     ].join('\n')],
     ['mk-opt-cycle', '.sinclude "mk-opt-cycle"\n'],
     ['mk-opt-bad', '-include "unavailable.mk" unexpected\n'],
+    ['mk-search', 'PART=shared flags.mk\nSYSTEM=common.mk\n' +
+      '.include "one.mk"\n.include "$(PART)"\n.include <$(SYSTEM)> # system\n' +
+      '.include "system fallback.mk"\n.sinclude <missing.mk>\n'],
+    ['mk-angle-bad', '.include <missing.mk\n'],
     ['mk-recipe', '.PHONY: /spool/from-fragments\n/spool/from-fragments: /spool/mk-fragment.c\n' +
       '\t@$(CC) $(VALUE) $(EXTRA) -o ${.TARGET} $<'],
     ['mk-fragment.c', 'int main(void){return MAKE_TEST + SECOND_FLAG;}\n'],
@@ -5705,7 +5709,28 @@ async function checkMakeIncludes(serial) {
     await command('echo $?', '\r\n1\r\n');
     await command('make -f /spool/mk-cli-limit', '\r\nmanifest at limit\r\n');
     await command('make -f /spool/mk-opt', '\r\noptional -D SECOND_FLAG\r\n');
-    for (const name of ['mk-missing', 'mk-cycle', 'mk-long', 'mk-over-limit', 'mk-opt-cycle', 'mk-opt-bad']) {
+    await command('mkdir "/spool/mk one" /spool/mk2 /spool/sys1 /spool/sys2', prompt);
+    await command('cp /spool/mk-search /spool/project/path.mk', prompt);
+    await command('write /spool/project/one.mk LOCAL=inside', prompt);
+    await command('write "/spool/mk one/one.mk" LOCAL=outside', prompt);
+    await command('write "/spool/mk one/shared flags.mk" COMMON=first', prompt);
+    await command('write "/spool/mk2/shared flags.mk" COMMON=second', prompt);
+    await command('write /spool/project/common.mk SYSTEM_TAG=local', prompt);
+    await command('write "/spool/mk one/common.mk" SYSTEM_TAG=include', prompt);
+    await command('write /spool/sys2/common.mk SYSTEM_TAG=system', prompt);
+    await command('write "/spool/sys2/system fallback.mk" FALLBACK=found', prompt);
+    await command('write "/spool/mk one/shared-top.mk" RESULT=top', prompt);
+    await command('make -I "../mk one" -C /spool/project -I../mk2 -m ../sys1 -m../sys2 -f path.mk ' +
+      '-V LOCAL -V COMMON -V SYSTEM_TAG -V FALLBACK', '\r\ninside\r\nfirst\r\nsystem\r\nfound\r\n');
+    await command('make -I ../mk2 -I "../mk one" -m ../sys2 -f path.mk -V COMMON', '\r\nsecond\r\n');
+    await command('make -I "../mk one" -f shared-top.mk -V RESULT', '\r\ntop\r\n');
+    await command('make -f path.mk -V COMMON', 'make: missing or invalid build rule');
+    await command('echo $?', '\r\n1\r\n');
+    for (const options of ['-I', '-m ""', '-I / -I / -I / -I / -I /']) {
+      await command('make ' + options, 'usage: make');
+      await command('echo $?', '\r\n1\r\n');
+    }
+    for (const name of ['mk-missing', 'mk-cycle', 'mk-long', 'mk-over-limit', 'mk-opt-cycle', 'mk-opt-bad', 'mk-angle-bad']) {
       await command('make -f /spool/' + name, 'make: missing or invalid build rule');
       await command('echo $?', '\r\n1\r\n');
     }
@@ -5715,6 +5740,7 @@ async function checkMakeIncludes(serial) {
   writeFileSync(disk, clean);
   console.log('Passed: make reads nested fragments, accepts a 1,271-byte manifest, and rejects missing, cyclic, or oversized inputs.');
   console.log('Passed: optional make fragments skip missing files and retain errors for invalid syntax and include cycles.');
+  console.log('Passed: make searches local, -I, and -m paths in order and uses only system paths for angle includes.');
 }
 
 async function checkCaseScripts(serial) {
