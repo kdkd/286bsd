@@ -141,6 +141,70 @@ strtok:
 section .bss.ia16_token_position nobits alloc noexec write align=2
 ia16_token_position resw 1
 
+section .text.strlcpy progbits alloc exec nowrite align=1
+global strlcpy
+strlcpy:
+    push bp
+    mov bp, sp
+    push si
+    push di
+    mov di, [bp+4]
+    mov si, [bp+6]
+    mov cx, [bp+8]
+    jcxz .measure
+    dec cx                     ; Reserve one byte for the terminator.
+    jcxz .terminate
+.copy:
+    lodsb
+    test al, al
+    jz .copied
+    mov [di], al
+    inc di
+    loop .copy
+.terminate:
+    mov byte [di], 0
+.measure:
+    lodsb
+    test al, al
+    jnz .measure
+    jmp short .length
+.copied:
+    mov [di], al
+.length:
+    lea ax, [si-1]
+    sub ax, [bp+6]
+    pop di
+    pop si
+    pop bp
+    ret
+
+section .text.strlcat progbits alloc exec nowrite align=1
+global strlcat
+strlcat:
+    push bp
+    mov bp, sp
+    push bx
+    mov bx, [bp+4]
+    mov cx, [bp+8]
+    jcxz .append
+.scan:
+    cmp byte [bx], 0
+    je .append
+    inc bx
+    loop .scan
+.append:
+    ; CX is zero if the destination had no terminator within its bound.
+    push cx
+    push word [bp+6]
+    push bx
+    call strlcpy
+    add sp, 6
+    sub bx, [bp+4]
+    add ax, bx
+    pop bx
+    pop bp
+    ret
+
 section .text.strcasecmp progbits alloc exec nowrite align=1
 global strcasecmp, strncasecmp
 strcasecmp:
