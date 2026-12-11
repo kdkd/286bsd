@@ -2,7 +2,6 @@ resident_symbol "overlay_apropos", overlay_apropos
 resident_symbol "overlay_pipeline_syntax_message", overlay_pipeline_syntax_message
 resident_symbol "overlay_pipeline_full", overlay_pipeline_full
 resident_symbol "overlay_cat_format", overlay_cat_format
-resident_symbol "overlay_cmp", overlay_cmp
 resident_symbol "overlay_cut", overlay_cut
 resident_symbol "overlay_diskctl", overlay_diskctl
 resident_symbol "overlay_disk_input_error", overlay_disk_input_error
@@ -24,5 +23,4 @@ resident_symbol "overlay_sync", overlay_sync
 resident_symbol "overlay_tail", overlay_tail
 resident_symbol "overlay_tr", overlay_tr
 resident_symbol "overlay_uniq", overlay_uniq
-resident_symbol "overlay_uuencode", overlay_uuencode
 resident_symbol "overlay_whatis", overlay_whatis

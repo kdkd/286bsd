@@ -10,13 +10,11 @@ shell_import "filters_GREP_QUIET", GREP_QUIET
 shell_import "filters_LINE_MAX", LINE_MAX
 shell_import "filters_MAKE_PHONY_BYTES", MAKE_PHONY_BYTES
 shell_import "filters_binary_name", binary_name
-shell_import "filters_bootstrap_output", bootstrap_output
 shell_import "filters_cat_file_error", cat_file_error
 shell_import "filters_cc_source", cc_source
 shell_import "filters_cmd_cat_raw", cmd_cat_raw
 shell_import "filters_cmd_more", cmd_more
 shell_import "filters_cmd_tail_fat", cmd_tail_fat
-shell_import "filters_cmp_usage", cmp_usage
 shell_import "filters_contains_text", contains_text
 shell_import "filters_copy_string", copy_string
 shell_import "filters_dir_nonempty", dir_nonempty
@@ -37,12 +35,10 @@ shell_import "filters_files_end", files_end
 shell_import "filters_grep_flags", grep_flags
 shell_import "filters_grep_lower", grep_lower
 shell_import "filters_input_redirect_path", input_redirect_path
-shell_import "filters_kernel_output", kernel_output
 shell_import "filters_line_byte_count", line_byte_count
 shell_import "filters_line_flag", line_flag
 shell_import "filters_line_limit", line_limit
 shell_import "filters_line_mode", line_mode
-shell_import "filters_line_target", line_target
 shell_import "filters_lookup_ram", lookup_ram
 shell_import "filters_lookup_system", lookup_system
 shell_import "filters_make_manifest_buffer", make_manifest_buffer
@@ -56,7 +52,6 @@ shell_import "filters_mark_file_changed", mark_file_changed
 shell_import "filters_match_child", match_child
 shell_import "filters_newline", newline
 shell_import "filters_next_text_line", next_text_line
-shell_import "filters_no_file", no_file
 shell_import "filters_not_directory", not_directory
 shell_import "filters_ok", ok
 shell_import "filters_open_file", open_file
@@ -107,7 +102,6 @@ shell_import "filters_stream_tail", stream_tail
 shell_import "filters_syslog_path", syslog_path
 shell_import "filters_tr_from", tr_from
 shell_import "filters_tr_to", tr_to
-shell_import "filters_uu_chunk", uu_chunk
 shell_import "filters_write_bytes", write_bytes
 shell_import "filters_write_error", write_error
 shell_import "filters_write_span", write_span

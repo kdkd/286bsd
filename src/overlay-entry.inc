@@ -95,7 +95,7 @@ overlay_command cmd_whatis, 2, overlay_whatis
 overlay_command cmd_tail, 2, overlay_tail
 overlay_command cmd_tail_fat, CF_PAGER_OVERLAY, tail_fat
 overlay_command cmd_grep, 2, overlay_grep
-overlay_command cmd_cmp, 2, overlay_cmp
+overlay_command cmd_cmp, 1, overlay_cmp
 overlay_command cmd_strings, 2, overlay_strings
 overlay_command cmd_size, CF_FILES_OVERLAY, overlay_size
 overlay_command cmd_nm, CF_FILES_OVERLAY, overlay_nm
@@ -109,7 +109,7 @@ cmd_uuencode:
     mov di, U(uuencode_native_name)
     call native_filter_lookup
 .traditional:
-    overlay_call 2, overlay_uuencode
+    overlay_call 1, overlay_uuencode
 uuencode_native_name db "uuencode",0
 overlay_command cmd_date, 3, overlay_date
 overlay_command cmd_cksum, 3, overlay_cksum

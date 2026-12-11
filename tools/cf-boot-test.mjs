@@ -4367,6 +4367,15 @@ async function checkSedAddresses(serial) {
     await command(String.raw`echo 'a/b a/b' | sed 's/a\/b/\&-&/'`, '\r\n&-a/b a/b\r\n');
     await command(String.raw`echo 'before\after' | sed 's|\\|/|'`, '\r\nbefore/after\r\n');
     await command(String.raw`echo 'a|b' | sed 's|a\|b|\||'`, '\r\n|\r\n');
+    await command("echo ac_cv_cc=cc | sed -n 's/^\\(.*\\)=\\(.*\\)/\\1=${\\1=\\2}/p'",
+      '\r\nac_cv_cc=${ac_cv_cc=cc}\r\n');
+    await command(String.raw`echo abab ab | sed -E -e 's/(a(b)){2,3}/[\1:\2]/' -e 's/ (a)(b)$/ \2\1/'`,
+      '\r\n[ab:b] ba\r\n');
+    await command(String.raw`echo abab | sed -E 's/(a(b)){2,3}/[\1:\2]/'`, '\r\n[ab:b]\r\n');
+    await command(String.raw`echo abb | sed -E 's/((a)?b)*/[\1:\2]/'`, '\r\n[b:]\r\n');
+    await command(String.raw`echo a | sed -E 's/(b)?(a)/<\1\2> \\1 \& &/'`, '\r\n<a> \\1 & a\r\n');
+    await command(String.raw`echo a | sed 's/a/\1/'`, 'sed: invalid regular expression');
+    await command('echo $?', '\r\n1\r\n');
     await command(String.raw`sed 's|foo|dangling\' /spool/sed-lines`, 'usage: sed');
     await command('echo $?', '\r\n1\r\n');
     await command('sed q /spool/sed-lines', '\r\nfirst\r\nat286% ');
@@ -4433,6 +4442,7 @@ async function checkSedAddresses(serial) {
       ["-n 's/$/!/gp' /spool/sed-regexp", 'aaa!\r\naaab!\r\nbbb!\r\nabz!\r\nabx!\r\n7 123!\r\nlast!'],
       ["-n 's/x*Y/no match/gp' /spool/sed-long", ''],
       ["-nE 's/^x+$/long line/p' /spool/sed-long", 'long line\n'],
+      [String.raw`-nE 's/^(x+)(x)$/\2<\1>/p' /spool/sed-lines`, 'x<' + 'x'.repeat(729) + '>\n'],
       ["-n '$p' /spool/sed-lines", 'last\r\n'],
       ["-n '/^xx*$/p' < /spool/sed-lines", longLine],
       ["-n '/^(root)$/p' \"/spool/sed pattern\"", '(root)\r\n'],

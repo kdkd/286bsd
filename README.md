@@ -460,8 +460,8 @@ When given several files, `grep` prefixes matches and counts with
 their filenames. Use `-h` for plain output, `-l` to list matching files,
 or `-m COUNT` to limit the matches selected from each file.
 `sed` supports `s/old/new/[g]`. The disk-loaded shell also accepts patterns
-in substitutions, `p` to print changed lines, and `y/from/to/` to translate
-bytes. Use
+in substitutions, `\1` through `\9` in replacements, `p` to print changed
+lines, and `y/from/to/` to translate bytes. Use
 `sed -n '2,5p'` to print lines 2 through 5 and `sed '2,5d'` to omit them.
 Use `sed -n '$p'` for the last line. Regular expression addresses work
 with both `p` and `d`. For example, `sed -n '/^root:/p' /etc/passwd`

@@ -69,9 +69,11 @@
   its help on the headless 286 model. In QEMU it passes the echo probes
   and finds the bundled cc using the extended-memory variable table and
   deeper control blocks. It writes config.log, builds and runs the
-  compiler probe, and identifies cc as a native compiler. Configuration
-  stops while assembling the cache through a multiline pipeline into
-  a case statement. Later stages also use traps and more shell expansion.
+  compiler probe, and identifies cc as a native compiler. The cache
+  writer's sed substitutions expand captured groups on QEMU and the
+  DOSBox-X 80286 model. Configuration still stops at the surrounding
+  multiline pipeline into a case statement. Later stages also use
+  traps and more shell expansion.
   [GNU Autoconf archive](https://ftp.gnu.org/gnu/autoconf/)
 - Evaluate rsync and a small OpenSSL build after the toolchain can link
   larger programs. Measure cryptography and transfers on a physical 286.

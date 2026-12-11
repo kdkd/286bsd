@@ -1,4 +1,5 @@
 sed_regexp_address:
+    mov byte [U(sed_reference_max)], 0
     mov byte [U(replace_delimiter)], '/'
     inc si
     call sed_regexp_pattern
@@ -59,7 +60,8 @@ sed_regexp_pattern:
 sed_regexp_compile:
     mov byte [U(grep_flags)], 0
     mov byte [U(grep_whole_line)], 0
-    jmp rx_compile
+    mov al, [U(sed_reference_max)]
+    jmp rx_compile_captures
 
 sed_regexp_invalid:
     say sed_regexp_error
@@ -78,6 +80,8 @@ sed_regexp_line:
 ; Keep the streaming substitution path for literal patterns, even those
 ; longer than the matcher can compile. The script has room for decoded bytes.
 sed_literal_pattern:
+    cmp byte [U(sed_reference_max)], 0
+    jne .regexp
     mov si, U(rx_pattern)
     mov bx, [U(search_literal)]
 .byte:

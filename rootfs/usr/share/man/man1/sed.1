@@ -17,6 +17,10 @@ extended syntax. The first character after s chooses the delimiter.
 Embedded shells accept literal patterns with a slash delimiter.
 An ampersand in NEW repeats the matched text. A backslash quotes the
 delimiter or another backslash. Use \& to write a literal ampersand.
+On disk-loaded shells, \1 through \9 in NEW insert captured groups.
+Number groups by their opening parentheses, starting from the left.
+For an ambiguous capture in the chosen match, the matcher tries
+alternatives in source order and prefers continuing a repetition.
 The p flag prints a line when a substitution matches. With -n,
 it prints each matching line once. Combine -e and -f options in the
 order to run them, for up to four commands. A multi-command script supports
@@ -52,8 +56,7 @@ and eight nested groups.
 Counted repetition uses {n}, {n,}, or {n,m} in extended expressions.
 Escape the braces in basic expressions. Repeated copies count against
 the matcher state limit. Bracket expressions accept ASCII named classes
-such as [[:alpha:]] and [[:digit:]]. Pattern backreferences and
-replacement backreferences are unsupported.
+such as [[:alpha:]] and [[:digit:]]. Pattern backreferences are unsupported.
 The q command stops at the first line or on a single numeric or pattern
 address. It includes the last line in normal output. Add -n for quiet use.
 

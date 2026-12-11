@@ -20,3 +20,9 @@
 %undef cmd_viewbmp
 %undef cmd_desk
 %undef cmd_browse
+%define cmd_cmp overlay_cmp
+%define cmd_uuencode overlay_uuencode
+%include "cmp.inc"
+%include "uuencode.inc"
+%undef cmd_cmp
+%undef cmd_uuencode

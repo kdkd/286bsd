@@ -7,9 +7,7 @@
 %define cmd_head overlay_head
 %define cmd_tail overlay_tail
 %define cmd_grep overlay_grep
-%define cmd_cmp overlay_cmp
 %define cmd_strings overlay_strings
-%define cmd_uuencode overlay_uuencode
 %include "filters.inc"
 overlay_pipeline_syntax_message:
     say pipeline_usage
@@ -44,11 +42,9 @@ manual_data
 %include "grep.inc"
 %include "regex.inc"
 %include "sed-program.inc"
-%include "cmp.inc"
 %include "strings.inc"
 %include "make-current.inc"
 %include "script-shebang.inc"
-%include "uuencode.inc"
 %define cmd_rm overlay_rm
 %define cmd_rmdir overlay_rmdir
 %include "remove.inc"
@@ -72,6 +68,4 @@ search_found db 0
 %undef cmd_head
 %undef cmd_tail
 %undef cmd_grep
-%undef cmd_cmp
 %undef cmd_strings
-%undef cmd_uuencode

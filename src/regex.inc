@@ -18,6 +18,8 @@
 %define RX_BOL 6
 %define RX_EOL 7
 %define RX_ACCEPT 8
+%define RX_CAPTURE_OPEN 9
+%define RX_CAPTURE_CLOSE 10
 
 ; These operators are escaped in basic regular expressions.
 rx_extended_operator:
@@ -32,6 +34,10 @@ rx_extended_operators db "()|+?{}"
 rx_extended_operators_end:
 
 rx_compile:
+    xor al, al
+rx_compile_captures:
+    mov [U(rx_group_limit)], al
+    mov byte [U(rx_group_count)], 0
     push si
     mov si, U(rx_pattern)
     mov word [U(rx_free)], U(rx_nodes)
@@ -41,6 +47,9 @@ rx_compile:
     call rx_expression
     jc .discard
     cmp byte [si], 0
+    jne .discard
+    mov cl, [U(rx_group_count)]
+    cmp cl, [U(rx_group_limit)]
     jne .discard
     mov [U(rx_entry)], ax
     push dx
@@ -120,8 +129,8 @@ rx_expression:
     mov ax, RX_SPLIT
     call rx_node
     jc .drop_split
-    pop word [bx+RX_ALT]
     pop word [bx+RX_NEXT]
+    pop word [bx+RX_ALT]
     pop dx
     jmp .branch
 .drop_split:
@@ -402,16 +411,91 @@ rx_atom:
     inc byte [U(rx_depth)]
     cmp byte [U(rx_depth)], 8
     ja .bad
+    call rx_group_number
+    push ax
     call rx_expression
+    pop cx
     dec byte [U(rx_depth)]
     jc .done
     cmp byte [si], ')'
     jne .bad
     inc si
+    test cl, cl
+    jnz rx_capture_group
     clc
 .done:
     ret
 .bad:
+    stc
+    ret
+
+; Count opening parentheses in source order. A counted repetition
+; reparses the same atom and must reuse its original group number.
+rx_group_number:
+    xor ax, ax
+    cmp byte [U(rx_group_limit)], 0
+    je .done
+    mov cl, [U(rx_group_count)]
+    xor ch, ch
+    mov di, U(rx_group_source)
+    mov ax, si
+    jcxz .new
+    repne scasw
+    je .found
+.new:
+    mov al, [U(rx_group_count)]
+    cmp al, [U(rx_group_limit)]
+    je .unused
+    mov [di], si
+    inc byte [U(rx_group_count)]
+.found:
+    mov al, [U(rx_group_count)]
+    sub al, cl
+    ret
+.unused:
+    xor al, al
+.done:
+    ret
+
+; Attach epsilon states that save the ends of a captured subexpression.
+rx_capture_group:
+    push dx
+    push ax
+    mov ah, cl
+    mov al, RX_CAPTURE_OPEN
+    call rx_node
+    jc .failed
+    pop word [bx+RX_NEXT]
+    ; Save the last nested group so a new parent match can clear it.
+    xor dx, dx
+    mov dl, [U(rx_group_count)]
+.last_group:
+    cmp dl, cl
+    je .contained
+    mov di, dx
+    shl di, 1
+    cmp [U(rx_group_source)+di-2], si
+    jb .contained
+    dec dx
+    jmp .last_group
+.contained:
+    mov [bx+RX_ALT], dl
+    pop dx
+    push ax
+    push dx
+    mov ah, cl
+    mov al, RX_CAPTURE_CLOSE
+    call rx_node
+    jc .failed
+    pop di
+    push dx
+    mov dx, di
+    call rx_patch
+    pop dx
+    pop ax
+    ret
+.failed:
+    add sp, 4
     stc
     ret
 
@@ -796,6 +880,9 @@ rx_tail dw 0
 rx_scan_end dw 0
 rx_generation dw 0
 rx_depth db 0
+rx_group_limit db 0
+rx_group_count db 0
+rx_group_source times 9 dw 0
 rx_inverse db 0
 rx_input db 0
 rx_folded db 0

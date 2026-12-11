@@ -15,6 +15,7 @@ sed_program_text equ sed_program_bank+SED_PROGRAM_BANK_BYTES
 ; Decode one substitution in place. Carry reports usage, with nonzero
 ; AX for an invalid expression.
 sed_parse_substitution:
+    mov byte [U(sed_reference_max)], 0
     call sed_delimiter
     jc .usage
     add si, 2
@@ -29,6 +30,17 @@ sed_parse_substitution:
     cmp al, 92
     jne .byte
     lodsb
+    cmp al, [U(replace_delimiter)]
+    je .byte
+    cmp al, '1'
+    jb .byte
+    cmp al, '9'
+    ja .byte
+    mov ah, al
+    sub ah, '0'
+    cmp ah, [U(sed_reference_max)]
+    jbe .byte
+    mov [U(sed_reference_max)], ah
 .byte:
     test al, al
     jnz .replacement
@@ -273,5 +285,6 @@ sed_program_write dw 0
 sed_program_end dw 0
 sed_program_failed db 0
 sed_program_byte db 0
+sed_reference_max db 0
 sed_program_error db "sed: use s, p, d or q without addresses in scripts",13,10,0
 sed_program_limit db "sed: pattern space exceeds 1024 bytes",13,10,0

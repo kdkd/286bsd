@@ -1167,6 +1167,11 @@ sed_print_replacement:
     je .escaped
     cmp al, 92
     je .escaped
+    cmp al, '1'
+    jb .literal_slash
+    cmp al, '9'
+    jbe .group
+.literal_slash:
     mov al, 92
     jmp .byte
 .escaped:
@@ -1179,6 +1184,13 @@ sed_print_replacement:
     push cx
     mov dx, [U(sed_match_start)]
     mov cx, [U(sed_match_length)]
+    jmp .span
+.group:
+    inc si
+    push si
+    push cx
+    call rx_capture
+.span:
     call sed_write_replacement_span
     pop cx
     pop si

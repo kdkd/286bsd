@@ -70,6 +70,7 @@ rx_span_closure:
     je .follow
     cmp al, RX_ACCEPT
     je .accept
+    ja .follow
     mov dx, [U(rx_pos)]
     cmp al, RX_BOL
     je .start
@@ -129,3 +130,5 @@ rx_tag dw 0
 rx_best_start dw 0
 rx_best_end dw 0
 rx_skip_empty dw 0
+
+%include "regexp-capture.inc"
