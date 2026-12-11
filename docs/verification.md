@@ -83,8 +83,10 @@ disabled, the optional video RAM field is absent.
 [VESA controller information](https://www.phatcode.net/res/221/files/vbe20.pdf#page=19)
 
 The video BIOS on the tested IBM AT did not return a VBE memory count.
-Its `vt0` line reports the text console, and the card's installed
-video RAM remains unverified.
+Its `vt0` line reports the text console. A separate FreeDOS probe of
+the Diamond SpeedSTAR Plus confirmed four independent 64 KiB banks
+in one plane, consistent with 1 MiB across four planes.
+[IBM AT video measurements](at-demo.md#measurements-on-the-ibm-at)
 
 The native kernel test assembles the AT workstation kernel from its
 original assembly sources using the matching generated shell include.
