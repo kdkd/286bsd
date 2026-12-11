@@ -2,6 +2,7 @@
 #define _STDIO_H_
 #include <sys/types.h>
 #define EOF (-1)
+#define BUFSIZ 256
 #ifndef NULL
 #define NULL 0
 #endif
@@ -28,6 +29,8 @@ int vprintf(const char *, va_list);
 int vfprintf(FILE *, const char *, va_list);
 int vsnprintf(char *, size_t, const char *, va_list);
 void perror(const char *);
+int fileno(FILE *);
+FILE *freopen(const char *, const char *, FILE *);
 #endif
 int getchar(void);
 int fgetc(FILE *);

@@ -253,6 +253,8 @@ trap isatty, ${constant('SYS_ISATTY')}, bx
 %include "ia16-strto.inc"
 %define IA16_ARGV ${layoutValue('worker_argv')}
 %include "ia16-errors.inc"
+%define IA16_STREAM_DESCRIPTORS ${constant('VFS_FDS')}+3
+%include "ia16-stream.inc"
 
 section .text.clock_gettime progbits alloc exec nowrite align=1
 global clock_gettime
@@ -775,6 +777,7 @@ SECTIONS {
     writeFileSync(join(directory, 'ia16-string.inc'), readFileSync(new URL('./ia16-string.inc', import.meta.url)));
     writeFileSync(join(directory, 'ia16-strto.inc'), readFileSync(new URL('./ia16-strto.inc', import.meta.url)));
     writeFileSync(join(directory, 'ia16-errors.inc'), readFileSync(new URL('./ia16-errors.inc', import.meta.url)));
+    writeFileSync(join(directory, 'ia16-stream.inc'), readFileSync(new URL('./ia16-stream.inc', import.meta.url)));
     writeFileSync(join(directory, 'ia16-utsname.inc'), readFileSync(new URL('./ia16-utsname.inc', import.meta.url)));
     writeFileSync(join(directory, 'worker-socket.inc'), readFileSync(new URL('../src/worker-socket.inc', import.meta.url)));
     mkdirSync(join(directory, 'include'));

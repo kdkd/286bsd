@@ -165,6 +165,8 @@ ia16_puts_error:
 section .rodata.ia16_errors progbits alloc noexec nowrite align=1
 ia16_error_table:
     dw 0, ia16_no_error
+    dw 5, ia16_io_error
+    dw 9, ia16_bad_descriptor
     dw 12, ia16_no_memory
     dw 14, ia16_bad_address
     dw 22, ia16_invalid_argument
@@ -172,6 +174,8 @@ ia16_error_table:
     dw 34, ia16_range_error
 ia16_error_table_end:
 ia16_no_error db "No error",0
+ia16_io_error db "Input/output error",0
+ia16_bad_descriptor db "Bad file descriptor",0
 ia16_no_memory db "Cannot allocate memory",0
 ia16_bad_address db "Bad address",0
 ia16_invalid_argument db "Invalid argument",0
