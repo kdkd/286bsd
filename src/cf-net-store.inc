@@ -3,7 +3,7 @@
 
 %ifdef CF_NET_DISK_CATALOG
 net_catalog_sectors equ (net_catalog_bytes+511)/512
-%if net_catalog_bytes != VFS_WORKER_IMAGE-VFS_ROOT_OFFSET
+%if net_catalog_bytes != VFS_CATALOG_BYTES || VFS_ROOT_BYTES != 0
     %error The server catalog does not match the store layout
 %endif
 %if CF_NET_CATALOG_LBA+net_catalog_sectors > CF_NET_RUNTIME_LBA || net_catalog_sectors*512 > NETBUF_BYTES
@@ -31,9 +31,9 @@ net_catalog_load:
     push ds
     push es
     pop ds
-    push word STORE_SEG
+    push word ROOT_CATALOG_SEG
     pop es
-    mov di, VFS_ROOT_OFFSET
+    xor di, di
     mov cx, net_catalog_bytes
     rep movsb
     pop ds

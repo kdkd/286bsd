@@ -97,7 +97,9 @@ catalog into the COM or the CF template. When a console or Telnet session
 starts, the kernel loads the shell into its arena. The CF build fetches
 stock file contents from disk as needed. The disk-loaded shell stores
 common directory prefixes once in its catalog. The kernel unpacks the
-worker startup and libc archive into a shared store at boot. Each shell
+worker startup and libc archive into a shared store at boot. On the
+server, the kernel loads its root catalog into a separate segment to
+leave room in the 64 KiB runtime store. Each shell
 reads its copy of a small file into scratch space when it opens the file.
 The disk-loaded shell streams larger stock files through that same space.
 Native file descriptors also read stock files in bounded chunks. Stock

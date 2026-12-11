@@ -82,6 +82,11 @@ org 0x100
     %assign SPOOL_WORK_RAM_KIB (TTY_COUNT*SPOOL_WORK_EXTENTS*64)
     %assign SPOOL_WORK_RAM_REQUIRED ((SPOOL_WORK_RAM_BANK-0x10)*64+SPOOL_WORK_RAM_KIB)
 %endif
+%ifdef CF_NATIVE_SOCKETS
+    %assign ROOT_CATALOG_SEG (SPOOL_WORK_SEG+8)
+%else
+    %assign ROOT_CATALOG_SEG STORE_SEG
+%endif
 %assign DOS_STAGE_BYTES 0xff00
 %assign DOS_RECLAIM_SEG 0x1000
 %assign KSTACK_SIZE 384
@@ -617,6 +622,13 @@ start:
     adc dx, 0
     mov [si+10], ax
     mov [si+12], dl
+%ifdef CF_NATIVE_SOCKETS
+    ; Give the disk catalog its own 286 segment after the runtime store.
+    add ax, STORE_DATA_PARAS*16
+    adc dx, 0
+    mov [gdt+ROOT_CATALOG_SEG+2], ax
+    mov [gdt+ROOT_CATALOG_SEG+4], dl
+%endif
     ; Use the real-mode stack base, including the store's paragraph rounding.
     mov ax, ss
     call segment_base
@@ -1016,6 +1028,14 @@ protected:
     mov si, store_payload
     mov di, VFS_ROOT_OFFSET
     call unpack_shell
+%endif
+%ifdef CF_NATIVE_SOCKETS
+    mov ax, ROOT_CATALOG_SEG
+    mov es, ax
+    xor di, di
+    xor ax, ax
+    mov cx, VFS_CATALOG_BYTES
+    rep stosb
 %endif
     mov ax, STACK_SEG
     mov es, ax
@@ -1971,6 +1991,9 @@ gdt:
 %ifdef CF_AS_STORAGE
     dw 0xffff,0,0x9200,0        ; transient assembler workspace window
 %endif
+%ifdef CF_NATIVE_SOCKETS
+    dw VFS_CATALOG_BYTES-1,0,0x9200,0
+%endif
 gdt_end:
 shell_ldt:
     dq 0
@@ -2387,7 +2410,12 @@ memory_end:
 MEMORY_END equ memory_end-entry+0x100
 CORE_PARAS equ ((MEMORY_END-1)/16)+1
 ; The nearly full store can overflow the native assembler's 16-bit arithmetic.
-STORE_PARAS equ (STORE_BYTES-1)/16+1
+STORE_DATA_PARAS equ (STORE_BYTES-1)/16+1
+%ifdef CF_NATIVE_SOCKETS
+STORE_PARAS equ STORE_DATA_PARAS+(VFS_CATALOG_BYTES+15)/16
+%else
+STORE_PARAS equ STORE_DATA_PARAS
+%endif
 CORE_AUX_PARAS equ (TEMPLATE_BYTES+15)/16+STORE_PARAS+(STACK_REGION+15)/16
 %ifdef CF_COMMAND_OVERLAYS
 TOP_CORE_KIB equ (CORE_PARAS+CORE_AUX_PARAS+(NETBUF_BYTES+15)/16+63)/64

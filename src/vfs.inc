@@ -16,7 +16,7 @@ proc_root_read:
     jae syscall.invalid
     add si, VFS_CATALOG_OFFSET
     mov di, [bp+F_DX]
-    mov ax, STORE_SEG
+    mov ax, ROOT_CATALOG_SEG
     mov es, ax
     call root_meta_fields
 %ifdef CF_COMMAND_OVERLAYS
@@ -508,7 +508,7 @@ vfs_lookup_directory:
     jnc .spool
     call fat_owns_path
     jnc .fat
-    mov ax, STORE_SEG
+    mov ax, ROOT_CATALOG_SEG
     mov es, ax
     mov di, VFS_CATALOG_OFFSET+root_dirs_offset
 .fixed:
@@ -780,6 +780,10 @@ vfs_fat_open:
 %endif
 
 vfs_lookup_fixed:
+%ifdef CF_NATIVE_SOCKETS
+    mov ax, ROOT_CATALOG_SEG
+    mov es, ax
+%endif
     mov bx, VFS_CATALOG_OFFSET
 .root_next:
     mov di, [es:bx]

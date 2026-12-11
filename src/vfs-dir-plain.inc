@@ -8,11 +8,15 @@ vfs_directory_path:
     mov byte [vfs_path], 0
     mov di, [vfs_dir_descriptor]
     mov si, [ss:di+2]
-    mov ax, STORE_SEG
+    mov ax, ROOT_CATALOG_SEG
     mov es, ax
     mov ax, [ss:di+VFS_SIZE]
     cmp ax, VFS_DIR_FIXED
     je .copy
+%ifdef CF_NATIVE_SOCKETS
+    push word STORE_SEG
+    pop es
+%endif
     cmp ax, VFS_DIR_RAM
     je .ram
     cmp ax, VFS_DIR_SOURCE
@@ -68,6 +72,8 @@ vfs_directory_plain:
     jb .ram
     jmp .source
 .fixed_directory:
+    push word ROOT_CATALOG_SEG
+    pop es
     sub bx, 2
     mov di, VFS_CATALOG_OFFSET+root_dirs_offset
 .skip_fixed:
@@ -93,6 +99,8 @@ vfs_directory_plain:
     cmp bx, root_files_bytes
     ja .mounts
     je .null
+    push word ROOT_CATALOG_SEG
+    pop es
     mov si, [es:VFS_CATALOG_OFFSET+bx]
     and si, ROOT_NAME_MASK
     add si, VFS_CATALOG_OFFSET
@@ -276,6 +284,12 @@ vfs_directory_child:
 ; DI holds the complete candidate path in STORE, and ES selects STORE.
 vfs_directory_fixed_exists:
     pusha
+    push ds
+    push es
+    push es
+    pop ds
+    push word ROOT_CATALOG_SEG
+    pop es
     mov dx, di
     mov di, VFS_CATALOG_OFFSET+root_dirs_offset
 .directory:
@@ -303,7 +317,7 @@ vfs_directory_fixed_exists:
     mov si, dx
     push di
 .byte:
-    es lodsb
+    lodsb
     scasb
     jne .compared
     test al, al
@@ -312,12 +326,14 @@ vfs_directory_fixed_exists:
     pop di
     ret
 .yes:
-    popa
     clc
-    ret
+    jmp .done
 .no:
-    popa
     stc
+.done:
+    pop es
+    pop ds
+    popa
     ret
 
 dir_source_prefix db "/usr/src",0

@@ -522,11 +522,16 @@ export async function checkFileStatus(command, fatFile) {
   const prompt = 'at286% ';
   const source = '/spool/stat-test.c';
   const lines = [
+    '#include <sys/dirent.h>',
     '#include <sys/stat.h>',
-    'int main(int argc,char **argv){int s[3];int d;',
+    'int main(int argc,char **argv){int s[3];int b[64];int base[2];int d,n,k,i,found;',
     'if(stat("/spool",s) || s[0]!=S_IFDIR || s[1] || s[2]) return 30;',
     'if(stat("/usr/include",s) || s[0]!=S_IFDIR) return 31;',
     'if(stat("/etc/hosts",s) || s[0]!=S_IFREG || s[1]<1 || s[2]) return 32;',
+    'd=open("/etc",0); if(d<3) return 43; found=0;',
+    'while((n=getdirentries(d,b,128,base))>0){k=0; while(k<n){i=k/2;',
+    'if(b[i+2]<12 || b[i+2]%4) return 44; if(!strcmp(&b[i+4],"passwd")) found++; k+=b[i+2];}}',
+    'if(n<0 || found!=1 || close(d)) return 45;',
     'if(fstat(2,s) || s[0]!=S_IFCHR || s[1] || s[2]) return 33;',
     'if(stat("/dev/null",s) || s[0]!=S_IFCHR) return 34;',
     'd=open("/tmp/stat-live",O_RDWR|O_CREAT|O_TRUNC); if(d<3 || write(d,"ram",3)!=3) return 35;',
@@ -545,7 +550,7 @@ export async function checkFileStatus(command, fatFile) {
   await command('./a.out' + (fatFile ? ' ' + fatFile : ''), prompt);
   await command('echo $?', '\r\n0\r\n');
   for (const file of [source, '/spool/stat-live', '/tmp/stat-live']) await command('rm ' + file, prompt);
-  console.log('Passed: stat and fstat report file types, live file sizes and 32-bit lengths.');
+  console.log('Passed: native stat, fstat and getdirentries report file metadata and fixed directory contents.');
 }
 
 export async function checkNameMutation(command, spoolDirectories) {
