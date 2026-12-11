@@ -1628,10 +1628,16 @@ async function checkPreviousDirectory(command) {
 }
 
 async function checkPagerStart(serial) {
-  const longLine = 'wide line ' + 'x'.repeat(900);
+  const longLine = 'wide line ' + 'x'.repeat(2000);
   const longPath = join(scratch, 'numbered input');
   writeFileSync(longPath, 'first marker\r\n' + longLine + '\r\nlast marker');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'numbered input', longPath]);
+  const casePath = join(scratch, 'pager-case');
+  const page = Array.from({ length: 28 }, (_, i) => 'leading row ' + i);
+  const prefix = page.join('\r\n') + '\r\n';
+  const padding = '.'.repeat(sectorBytes - 6 - prefix.length);
+  writeFileSync(casePath, prefix + padding + '\r\nMarkerAlpha first\r\nmarkeralpha second\r\n' + '.'.repeat(1200));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'pager-case', casePath]);
   await withGuest(serial, async (guest, expect, command) => {
     await expect(prompt);
     const path = '"/spool/pager words"';
@@ -1659,10 +1665,28 @@ async function checkPagerStart(serial) {
     assert.ok(streamed.includes('\r\n      2 ' + longLine + '\r\n      3 last marker'), streamed);
     guest.stdin.write('q');
     await expect(prompt);
+    await command('less -i /spool/pager-case', 'leading row 22', false);
+    guest.stdin.write('/markeralpha\r');
+    await expect('\x1b[JMarkerAlpha first\r\n', false);
+    guest.stdin.write('n');
+    await expect('\x1b[Jmarkeralpha second\r\n', false);
+    guest.stdin.write('q');
+    await expect(prompt);
+    await command('less -i /spool/pager-case', 'leading row 22', false);
+    guest.stdin.write('/MARKERALPHA\r');
+    await expect('Pattern not found', false);
+    guest.stdin.write('q');
+    await expect(prompt);
+    await command('less -I /spool/pager-case', 'leading row 22', false);
+    guest.stdin.write('/MARKERALPHA\r');
+    await expect('\x1b[JMarkerAlpha first\r\n', false);
+    guest.stdin.write('q');
+    await expect(prompt);
+    await command('rm /spool/pager-case', prompt);
     await command('rm "/spool/numbered input"', prompt);
     await command('rm ' + path, prompt);
   });
-  console.log('Passed: more and less start at a selected CF line, and less numbers buffered and streamed lines.');
+  console.log('Passed: more and less start at a selected CF line, and less numbers lines and matches the requested case.');
 }
 
 async function checkCommandLists(command) {

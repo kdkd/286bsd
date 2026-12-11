@@ -4,7 +4,7 @@ NAME
      less - display a file one screen at a time
 
 SYNOPSIS
-     less [-N] [+LINE] file
+     less [-N] [-i | -I] [+LINE] file
 
 DESCRIPTION
      At a terminal, use +LINE to start at a one-based line number.
@@ -19,9 +19,10 @@ DESCRIPTION
 
      Press /, enter text, and press Enter to search after the current
      page. Use ? to find a match above the current top line. Searches
-     are literal, case-sensitive, and up to 40 characters. The match
-     appears at the top of the page. Press n to search again in the same
-     direction or N to repeat in the opposite direction.
+     are literal and accept up to 40 characters. Use -i to ignore ASCII
+     case for lowercase patterns, or -I to ignore it in every pattern.
+     The match appears at the top of the page. Press n to search again
+     in the same direction or N to repeat in the opposite direction.
 
      The pager stays open at (END). When used in a pipeline or redirected
      to a file, less copies its input without stopping at page boundaries.

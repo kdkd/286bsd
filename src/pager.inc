@@ -1,15 +1,35 @@
+%ifdef CF_COMMAND_OVERLAYS
+%define LESS_CASE_SMART 1
+%define LESS_CASE_ALWAYS 2
+%endif
+
 more_interactive:
     call more_setup
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(page_numbered)], 0
+    mov byte [U(less_case)], 0
 .option:
     cmp byte [U(page_less)], 0
     je .start_line
-    cmp word [si], '-N'
+    mov ax, [si]
+    cmp al, '-'
     jne .start_line
     cmp byte [si+2], ' '
     ja .start_line
-    inc byte [U(page_numbered)]
+    cmp ah, 'N'
+    je .numbered
+    cmp ah, 'i'
+    je .smart_case
+    cmp ah, 'I'
+    jne .start_line
+    mov byte [U(less_case)], LESS_CASE_ALWAYS
+    jmp short .next_option
+.smart_case:
+    mov byte [U(less_case)], LESS_CASE_SMART
+    jmp short .next_option
+.numbered:
+    mov byte [U(page_numbered)], 1
+.next_option:
     add si, 2
     call skip_spaces
     jmp .option
@@ -529,7 +549,7 @@ less_end db 27,"[7m(END)",27,"[0m",0
 less_clear db 27,"[H",27,"[J",0
 less_miss_msg db "Pattern not found",13,10,0
 less_read_error db "less: read error",13,10,0
-page_usage db "usage: more [+LINE] FILE or less [-N] [+LINE] FILE",13,10,0
+page_usage db "usage: more [+LINE] FILE or less [-N] [-i | -I] [+LINE] FILE",13,10,0
 page_file dw 0
 page_line dd 0
 page_index dd 0

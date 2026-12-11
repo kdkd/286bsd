@@ -46,7 +46,7 @@ less_read_pattern:
     mov si, U(less_draft)
     mov di, U(less_pattern)
     call copy_string
-    jmp less_prefixes
+    jmp less_prepare_pattern
 .previous:
     cmp byte [U(less_pattern)], 0
     je .cancel
@@ -56,6 +56,33 @@ less_read_pattern:
     say more_erase
     stc
     ret
+
+less_prepare_pattern:
+    mov byte [U(less_fold)], 0
+    mov al, [U(less_case)]
+    test al, al
+    jz less_prefixes
+    cmp al, LESS_CASE_ALWAYS
+    je .fold
+    mov si, U(less_pattern)
+.uppercase:
+    lodsb
+    test al, al
+    jz .fold
+    cmp al, 'A'
+    jb .uppercase
+    cmp al, 'Z'
+    jbe less_prefixes
+    jmp .uppercase
+.fold:
+    mov byte [U(less_fold)], 1
+    mov si, U(less_pattern)
+.byte:
+    lodsb
+    call less_lower
+    mov [si-1], al
+    test al, al
+    jnz .byte
 
 ; The prefix table preserves partial matches at both repeated characters
 ; and sector boundaries. BX is the length of the currently matched prefix.
@@ -75,14 +102,27 @@ less_prefixes:
     ret
 
 less_match_byte:
+    cmp byte [U(less_fold)], 0
+    je .compare
+    call less_lower
+.compare:
     cmp al, [U(less_pattern)+bx]
     je .matched
     test bx, bx
     jz .done
     mov bl, [U(less_prefix)+bx-1]
-    jmp less_match_byte
+    jmp .compare
 .matched:
     inc bx
+.done:
+    ret
+
+less_lower:
+    cmp al, 'A'
+    jb .done
+    cmp al, 'Z'
+    ja .done
+    add al, 'a'-'A'
 .done:
     ret
 
@@ -258,6 +298,8 @@ less_count_lines:
     ret
 
 less_pattern times LESS_PATTERN_MAX+1 db 0
+less_case db 0
+less_fold db 0
 less_draft equ cc_source
 less_prefix times LESS_PATTERN_MAX db 0
 less_line dd 0
