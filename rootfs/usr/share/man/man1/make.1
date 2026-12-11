@@ -4,7 +4,7 @@ NAME
     make - build targets from a Makefile
 
 SYNOPSIS
-    make [-eins] [-C DIR] [-f FILE] [-I DIR] [-m DIR]
+    make [-eins] [-C DIR] [-D NAME] [-f FILE] [-I DIR] [-m DIR]
          [-V VAR | -v VAR] [NAME=VALUE ...] [TARGET ...]
 
 Quote DIR or FILE when its path contains spaces.
@@ -52,6 +52,8 @@ DESCRIPTION
     NAME = VALUE takes precedence by default. Use -e to give exported
     values precedence over Makefile assignments. NAME ?= VALUE applies only when
     the variable has no value assigned. An empty value is still set.
+    Use -D NAME to set a global variable to 1 before reading the makefile.
+    The makefile can assign a different value or remove it with .undef.
     NAME += VALUE appends to the stored value, inserting a space between
     nonempty pieces. Variable references expand when the value is used.
     Assignments on the command line override both. Put them before

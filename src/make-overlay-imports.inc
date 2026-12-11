@@ -26,6 +26,7 @@ shell_import "make_input_disk_path", input_disk_path
 shell_import "make_kernel_output", kernel_output
 shell_import "make_line", line
 shell_import "make_make_default_name", make_default_name
+shell_import "make_make_define_size", make_define_size
 shell_import "make_make_dry_run", make_dry_run
 shell_import "make_make_cli_start", make_cli_start
 shell_import "make_make_local", make_local

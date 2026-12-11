@@ -5,6 +5,8 @@ overlay_make_options:
     je .query_raw
     cmp word [si], '-v'
     je .query_expanded
+    cmp word [si], '-D'
+    je .define
     mov bx, U(make_search_count)
     cmp word [si], '-I'
     je .directory
@@ -89,6 +91,38 @@ overlay_make_options:
     add bx, ax
     mov [U(make_search_paths)+bx], dx
     jmp overlay_make_options
+.define:
+    add si, 2
+    call skip_spaces
+    call shell_path_word
+    jc .invalid
+    push si
+    mov si, dx
+    call make_name_end
+    jc .bad_define
+    cmp byte [bx], 0
+    jne .bad_define
+    mov cx, bx
+    sub cx, si
+    mov di, [U(make_define_size)]
+    add di, U(make_manifest_buffer)
+    mov ax, di
+    add ax, cx
+    add ax, 3
+    cmp ax, U(make_manifest_buffer)+MAKE_MANIFEST_MAX
+    ja .bad_define
+    rep movsb
+    mov ax, '=1'
+    stosw
+    mov al, 10
+    stosb
+    sub di, U(make_manifest_buffer)
+    mov [U(make_define_size)], di
+    pop si
+    jmp overlay_make_options
+.bad_define:
+    pop si
+    jmp .invalid
 .done:
     xor ax, ax
     ret

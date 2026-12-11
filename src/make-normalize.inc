@@ -47,7 +47,9 @@ overlay_make_load_manifest:
     mov bp, U(cc_source)
     mov word [U(make_rule_name)], U(empty_string)
     mov byte [U(make_rule_text)], 0
-    mov word [U(make_output_end)], U(make_manifest_buffer)
+    mov ax, [U(make_define_size)]
+    add ax, U(make_manifest_buffer)
+    mov [U(make_output_end)], ax
     mov byte [U(make_includes)], 0
     call make_read_manifest
     jc .read_error
@@ -397,6 +399,19 @@ make_cli_assignments:
 
 ; Return the equals sign in BX if the command word begins an assignment.
 make_assignment_name:
+    call make_name_end
+    jc .missing
+    cmp byte [bx], '='
+    je .ready
+.missing:
+    stc
+    ret
+.ready:
+    clc
+    ret
+
+; Return BX at the end of an ordinary variable name.
+make_name_end:
     mov bx, si
     mov al, [bx]
     sub al, '0'
@@ -411,8 +426,6 @@ make_assignment_name:
 .equals:
     cmp bx, si
     je .missing
-    cmp byte [bx], '='
-    jne .missing
     clc
     ret
 .missing:

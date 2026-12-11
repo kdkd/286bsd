@@ -25,6 +25,7 @@ cmd_make:
     xor ax, ax
     mov [U(make_dry_run)], ax
     mov [U(make_search_count)], ax
+    mov [U(make_define_size)], ax
     call make_read_options
     jc .usage
     cmp word [si], '-C'
@@ -439,6 +440,8 @@ make_search_count db 0
 make_system_count db 0
 make_rule_name dw 0
 make_dependencies dw 0
+; The define options are read before any dependency list is active.
+make_define_size equ make_dependencies
 make_build_depth db 0
 make_query_end dw 0
 make_query_names equ make_rule_text+2
