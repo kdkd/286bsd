@@ -5,6 +5,7 @@ else
     mkdir /spool/bin
 fi
 cc -o /spool/bin/atinfo /usr/src/ports/extra/atinfo.c || exit 1
+cc -o /spool/bin/atinfo-json /usr/src/ports/extra/atinfo-json.c || exit 1
 cc -o /spool/bin/npxbench /usr/src/ports/extra/npxbench.c || exit 1
 cc -o /spool/bin/sievebench /usr/src/ports/extra/sievebench.c || exit 1
 as -o /spool/bin/pmcheck /usr/src/ports/pmcheck.s || exit 1
