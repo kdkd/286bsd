@@ -3,12 +3,13 @@
 #include <string.h>
 
 enum { IN_FULL, IN_PART, OUT_FULL, OUT_PART, BYTES };
+enum { CONV_NOTRUNC = 1, CONV_SYNC = 2 };
 static unsigned char totals[20];
 static int quiet;
 
 int usage(void)
 {
-    char *text = "usage: dd [if=FILE] [of=FILE] [bs=BYTES] [count=BLOCKS] [skip=BLOCKS] [seek=BLOCKS] [conv=notrunc] [status=none]\r\n";
+    char *text = "usage: dd [if=FILE] [of=FILE] [bs=BYTES] [count=BLOCKS] [skip=BLOCKS] [seek=BLOCKS] [conv=notrunc,sync] [status=none]\r\n";
     write(2, text, strlen(text));
     return 2;
 }
@@ -121,17 +122,37 @@ static int truncate_here(int fd)
     return ftruncate(fd, position[0]);
 }
 
+static int conversions(char *word)
+{
+    int flags = 0;
+
+    for (;;) {
+        if (!strncmp(word, "notrunc", 7)) {
+            flags |= CONV_NOTRUNC;
+            word += 7;
+        } else if (!strncmp(word, "sync", 4)) {
+            flags |= CONV_SYNC;
+            word += 4;
+        } else return -1;
+        if (!*word) return flags;
+        if (*word++ != ',') return -1;
+    }
+}
+
 int main(int argc, char **argv)
 {
     char buf[512];
     int i, at, n, digit, from=0, to=0, block=512, count=-1, skip=0;
-    int seek=-1, preserve=0, mode, named;
+    int seek=-1, conv=0, mode, named;
 
     for (i=1; i<argc; i++) {
         if (strncmp(argv[i], "if=", 3)==0) from=i;
         else if (strncmp(argv[i], "of=", 3)==0) to=i;
-        else if (!strcmp(argv[i], "conv=notrunc")) preserve=1;
-        else if (!strcmp(argv[i], "status=none")) quiet=1;
+        else if (!strncmp(argv[i], "conv=", 5)) {
+            mode = conversions(&argv[i][5]);
+            if (mode < 0) return usage();
+            conv |= mode;
+        } else if (!strcmp(argv[i], "status=none")) quiet=1;
         else {
             if (strncmp(argv[i], "bs=", 3)==0) at=3;
             else if (strncmp(argv[i], "count=", 6)==0) at=6;
@@ -163,13 +184,13 @@ int main(int argc, char **argv)
     named = to && strcmp(&argv[to][3],"-")!=0;
     if (named) {
         mode=O_WRONLY|O_CREAT;
-        if (!preserve && seek<0) mode=mode|O_TRUNC;
+        if (!(conv & CONV_NOTRUNC) && seek<0) mode=mode|O_TRUNC;
         to=open(&argv[to][3],mode);
         if (to<0) return ioerror();
     } else to=1;
     if (seek>=0) {
         if (seek_blocks(to,block,seek)) return ioerror();
-        if (named && !preserve && truncate_here(to)) return ioerror();
+        if (named && !(conv & CONV_NOTRUNC) && truncate_here(to)) return ioerror();
     }
 
     while (count!=0) {
@@ -180,6 +201,10 @@ int main(int argc, char **argv)
         }
         if (!at) break;
         add_total(at == block ? IN_FULL : IN_PART, 1);
+        if ((conv & CONV_SYNC) && at < block) {
+            memset(&buf[at], 0, block - at);
+            at = block;
+        }
         i=0;
         while (i<at) {
             n=write(to,&buf[i],at-i);

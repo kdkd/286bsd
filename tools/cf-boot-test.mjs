@@ -10520,6 +10520,19 @@ try {
     if (shell) {
       await command('echo -n abcde | /spool/dd of=/dev/null bs=3',
         '\r\n1+1 records in\r\n1+1 records out\r\n5 bytes transferred\r\n');
+      await command('echo -n abcde | /spool/dd of=/spool/dd.bin bs=3 conv=sync',
+        '\r\n1+1 records in\r\n2+0 records out\r\n6 bytes transferred\r\n');
+      const padded = await command('uuencode /spool/dd.bin DD-PAD', '\r\nend\r\n');
+      assert.deepEqual(decodeUu(padded, 'DD-PAD'), Buffer.from('abcde\0'));
+      for (const flags of ['sync,', ',sync', 'notrunc,syncx']) {
+        await command('/spool/dd of=/spool/dd.bin conv=' + flags, 'usage: dd');
+        await command('echo $?', '\r\n2\r\n');
+      }
+      await command('wc -c /spool/dd.bin', '6 /spool/dd.bin');
+      await command('echo -n ABCDEFGHI > /spool/dd.bin', prompt);
+      await command('echo -n xy | /spool/dd of=/spool/dd.bin bs=3 seek=1 conv=sync,notrunc', prompt);
+      const preserved = await command('uuencode /spool/dd.bin DD-SYNC', '\r\nend\r\n');
+      assert.deepEqual(decodeUu(preserved, 'DD-SYNC'), Buffer.from('ABCxy\0GHI'));
       await command('echo -n ABCDEF > /spool/dd.bin', prompt);
       await command('echo -n xy | /spool/dd of=/spool/dd.bin bs=2 seek=1 conv=notrunc', prompt);
       await command('cat /spool/dd.bin', '\r\nABxyEF' + prompt);

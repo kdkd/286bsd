@@ -5,7 +5,7 @@ NAME
 
 SYNOPSIS
      dd [if=file] [of=file] [bs=bytes] [count=blocks]
-        [skip=blocks] [seek=blocks] [conv=notrunc] [status=none]
+        [skip=blocks] [seek=blocks] [conv=notrunc,sync] [status=none]
 
 DESCRIPTION
      The default block size is 512 bytes. bs sets the size from 1 to
@@ -19,7 +19,8 @@ DESCRIPTION
      before copying. seek positions a seekable output before copying.
      With of and seek, dd truncates the output at the starting offset
      before writing. conv=notrunc keeps existing bytes outside the
-     written region.
+     written region. On the disk-loaded build, conv=sync pads a short
+     input block with NUL bytes. Combine both conversions with a comma.
 
      On the disk-loaded build, dd reports complete and partial records
      and transferred bytes on standard error. Use status=none to
