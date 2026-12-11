@@ -17,7 +17,7 @@ if [ "${1:-}" = -n ]; then
 fi
 
 if [ "$#" -gt 1 ]; then
-    echo "usage: rebuild-shell.sh [-n] [overlay|all] or rebuild-shell.sh -n world|kernel"
+    echo "usage: rebuild-shell.sh [-n] [overlay|all] or rebuild-shell.sh -n world|kernel|clean"
     exit 2
 fi
 part=${1:-all}
@@ -31,6 +31,24 @@ if [ "$part" = world ]; then
     world=yes
 fi
 case "$part" in
+    clean)
+        if [ "$obj" = /spool ]; then
+            echo "rebuild-shell: use -n clean to remove server build outputs"
+            exit 2
+        fi
+        [ -d "$obj" ] || exit 0
+        rm -f "$obj/ready" "$obj/shell.bin" "$obj/linked-kernel.com" "$obj/286net.rt"
+        rm -f "$obj/linked-shell.inc" "$obj/kernel-relocs.inc" "$obj/resident-relocs.inc"
+        rm -f "$obj/resident-link.inc" "$obj/resident-link.new" "$obj/resident-map.sym" "$obj/resident-check.inc"
+        rm -f "$obj/cc-link.inc" "$obj/cc-library-link.inc" "$obj/cc-layout.sym" "$obj/cc-library.sym"
+        rm -f "$obj/resident.sym" "$obj/runtime.sym" "$obj/cc-lib.ovl" "$obj/as-storage.ovl"
+        rm -f "$obj/cc.sym" "$obj/cc.ovl" "$obj/make.sym" "$obj/make.ovl" "$obj/as.sym" "$obj/as.ovl"
+        rm -f "$obj/files.sym" "$obj/files.ovl" "$obj/editor.sym" "$obj/editor.ovl"
+        rm -f "$obj/filters.sym" "$obj/filters.ovl" "$obj/admin.sym" "$obj/admin.ovl"
+        rm -f "$obj/language.sym" "$obj/language.ovl" "$obj/pager.sym" "$obj/pager.ovl"
+        rmdir "$obj" >/dev/null 2>&1 || :
+        exit 0
+        ;;
     kernel)
         if [ "$obj" = /spool ]; then
             echo "rebuild-shell: use -n kernel to relink the server"

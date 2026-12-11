@@ -235,6 +235,11 @@ SPOOLGET /N C:\286BSD.IMG C:\286NET.IMG C:\NEWNET.IMG C:\NEWNET.COM
 ```
 
 Test the rebuilt server with `C:\NEWNET.COM /B:9600 /I:NEWNET.IMG`.
+Once the rebuilt pair is saved, run `rebuild-shell.sh -n clean` in
+286BSD to reclaim the generated files under `/spool/net-obj`. The
+command keeps shared tools in `/spool`. Use `-n world` for the next
+complete build.
+
 When you are ready to install it as the default, save the previous
 `286NET.COM` and `286NET.IMG` under unused backup names and rename the new
 pair to `286NET.COM` and `286NET.IMG`. The server loader checks the root
