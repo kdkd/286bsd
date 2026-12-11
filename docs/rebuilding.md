@@ -1138,6 +1138,11 @@ from CF. It supports text input and dictionary lookup along with routine
 calls, object manipulation, and story memory access.
 [Z-machine dictionary format](https://www.inform-fiction.org/zmachine/standards/z1point1/sect13.html)
 
+`RESTART` in Zork I restores the opening story state and clears the
+inventory. The interpreter also supports seeded random rolls and can
+verify checksummed story data through its declared file length.
+[Z-machine opcodes](https://www.inform-fiction.org/zmachine/standards/z1point1/sect15.html)
+
 From the matching 286BSD checkout, use GCC IA-16 and the large-text layout.
 
 ```sh

@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 #define EVAL_WORDS 128
@@ -34,6 +35,7 @@ static int stopped;
 static int frames[CALL_WORDS] __attribute__((section(".bss.low")));
 static unsigned char story_id[10];
 static int story_id_ready;
+static unsigned short random_state;
 
 static const char alphabet2[] = " \n0123456789.,!?_#'\"/\\-:()";
 
@@ -104,11 +106,55 @@ static int load_dynamic(unsigned int size)
     int position[2] = { 0, 0 };
 
     if (size < 64) return 0;
-    dynamic = malloc(size);
-    if (!dynamic || size > story_size || lseek32(story, position, SEEK_SET) ||
+    if (size > story_size) return 1;
+    if (!dynamic) dynamic = malloc(size);
+    if (!dynamic || lseek32(story, position, SEEK_SET) ||
         file_bytes(story, dynamic, size, 0)) return 1;
     dynamic_size = size;
     return 0;
+}
+
+static int random_number(int range)
+{
+    unsigned int bound, threshold;
+
+    if (range < 0) {
+        random_state = range;
+        return 0;
+    }
+    if (!range) {
+        struct timespec now;
+
+        random_state += 0x9e37U;
+        if (!clock_gettime(CLOCK_MONOTONIC, &now))
+            random_state ^= (unsigned int)now.tv_sec ^ (unsigned int)(now.tv_nsec >> 8);
+        if (!random_state) random_state = 1;
+        return 0;
+    }
+    bound = range;
+    /* This sequence visits every nonzero 16-bit value. Reject its remainder. */
+    threshold = 65535U % bound;
+    do {
+        random_state ^= random_state << 7;
+        random_state ^= random_state >> 9;
+        random_state ^= random_state << 8;
+    } while (random_state <= threshold);
+    return 1 + (random_state - 1) % bound;
+}
+
+static int start_story(unsigned int size, unsigned int initial_pc)
+{
+    int flags = dynamic_size ? dynamic[17] & 3 : -1;
+
+    if (load_dynamic(size)) return 1;
+    if (dynamic_size) {
+        dynamic[1] = (dynamic[1] | 0x10) & ~0x60;
+        if (flags >= 0) dynamic[17] = (dynamic[17] & ~3) | flags;
+    }
+    stack_depth = stack_base = frame_end = 0;
+    frame = -1;
+    random_number(0);
+    return seek_story(initial_pc, 0, SEEK_SET);
 }
 
 static int story_memory(unsigned int address, int word)
@@ -446,20 +492,30 @@ static int seek_file(int fd, unsigned long position, int origin)
     return lseek32(fd, words, origin);
 }
 
-static int identify_story(void)
+static int story_checksum(unsigned long end, unsigned int *result)
 {
     unsigned char bytes[STORY_PAGE_BYTES];
-    unsigned long remaining = story_size - 64;
+    unsigned long remaining;
     unsigned int checksum = 0, count, i;
 
-    if (story_id_ready) return 0;
-    if (seek_file(story, 64, SEEK_SET)) return 1;
+    if (end < 64 || end > story_size || seek_file(story, 64, SEEK_SET)) return 1;
+    remaining = end - 64;
     while (remaining) {
         count = remaining < sizeof(bytes) ? (unsigned int)remaining : sizeof(bytes);
         if (file_bytes(story, bytes, count, 0)) return 1;
         for (i = 0; i < count; ++i) checksum += bytes[i];
         remaining -= count;
     }
+    *result = checksum;
+    return 0;
+}
+
+static int identify_story(void)
+{
+    unsigned int checksum;
+
+    if (story_id_ready) return 0;
+    if (story_checksum(story_size, &checksum)) return 1;
     encode_bytes(story_id + 8, 2, checksum);
     story_id_ready = 1;
     return 0;
@@ -1001,6 +1057,7 @@ static int read_input(unsigned int text, unsigned int parse)
 int main(int argc, char **argv)
 {
     unsigned char header[64];
+    unsigned int initial_pc;
     int resume[2];
     int memory[EVAL_WORDS], opcode, kind, operand, high, types;
 
@@ -1026,19 +1083,30 @@ int main(int argc, char **argv)
     dictionary_at = (header[8] << 8) | header[9];
     objects_at = (header[10] << 8) | header[11];
     globals_at = (header[12] << 8) | header[13];
-    if (load_dynamic((header[14] << 8) | header[15])) {
+    initial_pc = decode_bytes(header + 6, 2);
+    if (start_story(decode_bytes(header + 14, 2), initial_pc)) {
         puts("zrun: cannot load dynamic memory");
         return 1;
     }
-    if (dynamic_size) dynamic[1] = (dynamic[1] | 0x10) & ~0x60;
     if (globals_at >= 64 && globals_at <= dynamic_size &&
         dynamic_size - globals_at >= 2 * GLOBAL_WORDS) globals_present = 1;
-    if (seek_story((header[6] << 8) | header[7], 0, SEEK_SET)) return 1;
     while (!stopped) {
         opcode = read_byte();
         if (read_error) break;
         if (opcode == 0xba) return 0;
         if (opcode == 0xbc) continue;
+        if (opcode == 0xb7) {
+            if (start_story(dynamic_size, initial_pc)) break;
+            continue;
+        }
+        if (opcode == 0xbd) {
+            unsigned int checksum;
+            int valid = !story_checksum(2 * decode_bytes(header + 26, 2), &checksum) &&
+                checksum == (unsigned int)decode_bytes(header + 28, 2);
+
+            if (branch(valid, memory)) break;
+            continue;
+        }
         if (opcode == 0xb5 || opcode == 0xb6) {
             if (checkpoint(opcode, memory)) break;
             continue;
@@ -1098,14 +1166,23 @@ int main(int argc, char **argv)
             continue;
         }
         if (opcode == 0xb4) continue;
-        if (opcode == 0xe5 || opcode == 0xe6 || opcode == 0xe8) {
+        if (opcode >= 0xe5 && opcode <= 0xe9) {
             kind = read_byte();
             if ((kind & 63) != 63 || kind == 255) break;
             operand = read_operand(kind >> 6, memory);
             if (read_error) break;
             if (opcode == 0xe5) zscii(operand);
             else if (opcode == 0xe6) printf("%d", operand);
-            else if (push_word(memory, operand)) break;
+            else if (opcode == 0xe7) {
+                high = read_byte();
+                if (read_error || save_value(high, random_number(operand), memory)) break;
+            } else if (opcode == 0xe8) {
+                if (push_word(memory, operand)) break;
+            } else {
+                if (stack_depth <= stack_base) break;
+                high = memory[--stack_depth];
+                if (write_variable(operand, high, memory)) break;
+            }
             continue;
         }
         kind = opcode & 0x9f;
@@ -1178,7 +1255,7 @@ int main(int argc, char **argv)
             continue;
         }
         kind = opcode & 0xcf;
-        if (opcode < 0xb0 && ((kind >= 0x80 && kind <= 0x86) || (kind >= 0x89 && kind <= 0x8b) || kind == 0x8e || kind == 0x8c || kind == 0x8d || kind == 0x87)) {
+        if (opcode < 0xb0 && ((kind >= 0x80 && kind <= 0x87) || kind >= 0x89)) {
             operand = read_operand((opcode >> 4) & 3, memory);
             if (read_error) break;
             if (kind == 0x80) {
@@ -1196,9 +1273,9 @@ int main(int argc, char **argv)
             } else if (kind == 0x85 || kind == 0x86) {
                 update_variable(operand, kind == 0x85 ? 1 : -1, memory);
                 if (read_error) break;
-            } else if (kind == 0x8e) {
+            } else if (kind == 0x8e || kind == 0x8f) {
                 high = read_byte();
-                operand = variable_value(operand, memory);
+                operand = kind == 0x8e ? variable_value(operand, memory) : ~operand;
                 if (read_error || save_value(high, operand, memory)) break;
             } else if (kind == 0x89) {
                 if (remove_object(operand)) break;
