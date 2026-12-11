@@ -26,7 +26,10 @@ void *memmove(void *, const void *, size_t);
 void *memset(void *, int, size_t);
 #ifdef __ia16__
 size_t strnlen(const char *, size_t);
+char *strnstr(const char *, const char *, size_t);
 char *strcasestr(const char *, const char *);
+void *memrchr(const void *, int, size_t);
+void *memmem(const void *, size_t, const void *, size_t);
 size_t strlcpy(char *, const char *, size_t);
 size_t strlcat(char *, const char *, size_t);
 char *strerror(int);

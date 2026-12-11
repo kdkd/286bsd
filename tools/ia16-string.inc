@@ -20,6 +20,95 @@ strnlen:
     pop bp
     ret
 
+section .text.memrchr progbits alloc exec nowrite align=1
+global memrchr
+memrchr:
+    push bp
+    mov bp, sp
+    push bx
+    mov cx, [bp+8]
+    jcxz .missing
+    mov bx, [bp+4]
+    add bx, cx
+    mov dl, [bp+6]
+.scan:
+    dec bx
+    cmp [bx], dl
+    je .found
+    loop .scan
+.missing:
+    xor bx, bx
+.found:
+    mov ax, bx
+    pop bx
+    pop bp
+    ret
+
+section .text.memmem progbits alloc exec nowrite align=1
+global memmem
+memmem:
+    push bp
+    mov bp, sp
+    push bx
+    push si
+    push di
+    push es
+    mov bx, [bp+4]
+    mov cx, [bp+10]
+    jcxz .found
+    mov dx, [bp+6]
+    sub dx, cx
+    jb .missing
+    inc dx                     ; Number of starting offsets to test.
+    push ds
+    pop es
+    cld
+.scan:
+    mov si, bx
+    mov di, [bp+8]
+    mov cx, [bp+10]
+    repe cmpsb
+    je .found
+    inc bx
+    dec dx
+    jnz .scan
+.missing:
+    xor bx, bx
+.found:
+    mov ax, bx
+    pop es
+    pop di
+    pop si
+    pop bx
+    pop bp
+    ret
+
+section .text.strnstr progbits alloc exec nowrite align=1
+global strnstr
+strnstr:
+    push bp
+    mov bp, sp
+    push word [bp+6]
+    call strlen
+    pop cx
+    test ax, ax
+    jz .empty                  ; An empty needle does not read the haystack.
+    push ax                    ; Fourth argument to memmem.
+    push word [bp+8]
+    push word [bp+4]
+    call strnlen
+    add sp, 4
+    push word [bp+6]
+    push ax
+    push word [bp+4]
+    call memmem
+    jmp short .done
+.empty:
+    mov ax, [bp+4]
+.done:
+    leave
+    ret
+
 section .text.strcasestr progbits alloc exec nowrite align=1
 global strcasestr
 strcasestr:
