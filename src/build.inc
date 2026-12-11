@@ -2,6 +2,7 @@
 %ifdef CF_COMMAND_OVERLAYS
 %define MAKE_RECIPE_SILENT 1
 %define MAKE_RECIPE_IGNORE 2
+%define MAKE_ENV_OVERRIDE 4
 %define ASM_NATIVE_SYMBOL_SPACE 2048
 %define ASM_RAW_SYMBOL_SPACE 4608
 %define ASM_SYMBOL_NAME_BYTES 48
@@ -425,7 +426,6 @@ make_program_rule:
 
 make_program_target dw 0
 make_local db 0
-make_local_path db "Makefile",0
 make_default_name equ man_path
 make_recipe_next dw 0
 make_recipe_left dw 0
@@ -439,6 +439,7 @@ make_dependencies dw 0
 make_build_depth db 0
 make_query_end dw 0
 make_query_names equ make_rule_text+2
+make_cli_start dw 0
 %endif
 
 make_run_recipe:
@@ -1035,7 +1036,8 @@ make_kernel_space db "kernel ",0
 make_usage db "usage: make [-f FILE] [TARGET | world | buildkernel | kernel SOURCE]",13,10,0
 %endif
 make_manifest_error db "make: missing or invalid build rule",13,10,0
-make_manifest_path db "/usr/src/Makefile",0
+make_manifest_path db "/usr/src/"
+make_local_path db "Makefile",0
 %ifndef CF_COMMAND_OVERLAYS
 make_file_option db "-f ",0
 %endif

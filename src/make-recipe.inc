@@ -753,9 +753,14 @@ make_recipe_variable:
     mov si, [U(make_variable_name)]
     call make_default_value
     call make_environment_value
+    jnc .manifest
+    test byte [U(make_mode)], MAKE_ENV_OVERRIDE
+    jnz .override
+.manifest:
     mov si, U(make_manifest_buffer)
     mov cx, [U(make_manifest_size)]
     call .scan
+.cli:
     mov si, U(world_queue)
     mov cx, [U(make_cli_size)]
     call .scan
@@ -768,6 +773,16 @@ make_recipe_variable:
     pop dx
     pop di
     ret
+.override:
+    ; Before normalization, command-line assignments live in world_queue.
+    mov si, [U(make_cli_start)]
+    test si, si
+    jz .cli
+    mov cx, U(make_manifest_buffer)
+    add cx, [U(make_manifest_size)]
+    sub cx, si
+    call .scan
+    jmp .result
 .scan:
 .line:
     call next_text_line
@@ -914,6 +929,7 @@ make_default_value:
     ret
 
 ; Shell records hold the byte count, export flag, NAME and value.
+; Carry indicates an exported value, including an empty string.
 make_environment_value:
     push es
     mov es, [U(shell_var_segment)]
@@ -944,9 +960,12 @@ make_environment_value:
     jnz .value
     pop es
     mov di, [U(make_value_dest)]
-    jmp make_string_value
+    call make_string_value
+    stc
+    ret
 .done:
     pop es
+    clc
     ret
 .skip:
     add bx, ax

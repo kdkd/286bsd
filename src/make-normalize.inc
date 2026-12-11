@@ -15,6 +15,7 @@ make_include_path equ make_include_line+LINE_MAX+1
 ; SI is an explicit filename or zero for the default lookup.
 ; DI points to command-line assignments and the requested target.
 overlay_make_load_manifest:
+    mov word [U(make_cli_start)], 0
     push si
     mov si, di
     mov di, U(world_queue)
@@ -124,6 +125,7 @@ overlay_make_load_manifest:
     add ax, cx
     cmp ax, U(make_manifest_buffer)+MAKE_MANIFEST_MAX
     ja .read_error
+    mov [U(make_cli_start)], di
     mov si, U(world_queue)
     rep movsb
     mov word [U(make_cli_size)], 0

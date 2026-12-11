@@ -5254,6 +5254,9 @@ async function checkMakeSyntax(serial) {
     const defaults = 'cc [user supplied] [local-default] [] [first] [manifest]';
     await command('make -n -f /spool/make-defaults.mk', '\r\necho "' + defaults + '"\r\n');
     await command('make -f /spool/make-defaults.mk', '\r\n' + defaults + '\r\n');
+    await command('make -es -f /spool/make-defaults.mk',
+      '\r\ncc [user supplied] [local-default] [] [first] [environment]\r\n');
+    await command('make -e -f /spool/make-defaults.mk -V OVERRIDE OVERRIDE=command', '\r\ncommand\r\n');
     const overrides = 'cc [command # line] [local-default] [] [] [last]';
     await command('make -f /spool/make-defaults.mk PUBLIC="command # line" FLAG= OVERRIDE=first OVERRIDE=last default',
       '\r\n' + overrides + '\r\n');
@@ -5271,6 +5274,7 @@ async function checkMakeSyntax(serial) {
     await command('make -f /spool/make-append.mk', '\r\nfirst second third last|second third before tail|only|selected\r\n');
     await command('make -f /spool/make-append.mk -V OUT -V INHERITED',
       '\r\nfirst $(INNER) last\r\n${INNER} before tail\r\n');
+    await command('make -e -f /spool/make-append.mk', '\r\nfirst second third last|second third before||selected\r\n');
     await command('make -f /spool/make-append.mk -V OUT OUT=override', '\r\noverride\r\n');
     await command('make -f /spool/make-large-append.mk -V BIG', 'make: invalid or oversized recipe expansion');
     await command('echo $?', '\r\n2\r\n');

@@ -21,8 +21,13 @@ overlay_make_options:
     jmp .next
 .ignore:
     cmp dl, 'i'
-    jne .done
+    jne .environment
     or ah, MAKE_RECIPE_IGNORE
+    jmp .next
+.environment:
+    cmp dl, 'e'
+    jne .done
+    or ah, MAKE_ENV_OVERRIDE
 .next:
     inc bx
     jmp .flag

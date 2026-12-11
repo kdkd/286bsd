@@ -4,7 +4,7 @@ NAME
     make - build targets from a Makefile
 
 SYNOPSIS
-    make [-ins] [-C DIR] [-f FILE] [-V VAR] [NAME=VALUE ...] [TARGET ...]
+    make [-eins] [-C DIR] [-f FILE] [-V VAR] [NAME=VALUE ...] [TARGET ...]
 
 Quote DIR or FILE when its path contains spaces.
 
@@ -42,7 +42,8 @@ DESCRIPTION
     the working directory, including any change made by -C.
     $(NAME) and ${NAME} expand recipe variables.
     make imports exported shell variables. A Makefile assignment
-    NAME = VALUE takes precedence. NAME ?= VALUE applies only when
+    NAME = VALUE takes precedence by default. Use -e to give exported
+    values precedence over Makefile assignments. NAME ?= VALUE applies only when
     the variable has no value assigned. An empty value is still set.
     NAME += VALUE appends to the stored value, inserting a space between
     nonempty pieces. Variable references expand when the value is used.

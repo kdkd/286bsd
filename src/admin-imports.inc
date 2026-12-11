@@ -9,6 +9,7 @@ admin_import "cc_aliases", cc_aliases
 admin_import "cc_macros", cc_macros
 admin_import "COMMAND_ENTRY_BYTES", COMMAND_ENTRY_BYTES
 admin_import "LINE_MAX", LINE_MAX
+admin_import "MAKE_ENV_OVERRIDE", MAKE_ENV_OVERRIDE
 admin_import "MAKE_RECIPE_IGNORE", MAKE_RECIPE_IGNORE
 admin_import "MAKE_RECIPE_SILENT", MAKE_RECIPE_SILENT
 admin_import "command_short_name", command_short_name
