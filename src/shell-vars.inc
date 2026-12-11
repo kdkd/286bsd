@@ -976,6 +976,16 @@ shell_print_exported:
 
 ; Echo retains the original spelling if the text has unfinished quotes.
 overlay_echo_words:
+    mov cx, 1
+    cmp word [si], '-n'
+    jne .words
+    cmp byte [si+2], 0
+    je ok
+    cmp byte [si+2], ' '
+    jne .words
+    add si, 3
+    dec cx
+.words:
     push cx
     push si
     mov di, U(var_value)

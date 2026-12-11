@@ -1,3 +1,31 @@
+%ifdef CF_COMMAND_OVERLAYS
+overlay_tty:
+    cmp byte [si], 0
+    je .announce
+    cmp word [si], '-s'
+    jne .usage
+    add si, 2
+    call skip_spaces
+    jne .usage
+    call shell_stdin_terminal
+    jz ok
+    mov ax, 1
+    ret
+.announce:
+    call shell_stdin_terminal
+    jz print_session_tty
+    say tty_missing
+    mov ax, 1
+    ret
+.usage:
+    say tty_usage
+    mov ax, 2
+    ret
+
+tty_missing db "not a tty",13,10,0
+tty_usage db "usage: tty [-s]",13,10,0
+%endif
+
 cmd_stty:
     mov di, U(stty_size)
     call same

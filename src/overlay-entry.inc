@@ -28,6 +28,7 @@ overlay_command cmd_browse, 1, overlay_browse
 overlay_command cmd_find, 3, overlay_find
 overlay_command cmd_tee, CF_FILES_OVERLAY, overlay_tee
 overlay_command cmd_stty, 3, overlay_stty
+overlay_command cmd_tty, 3, overlay_tty
 overlay_command cmd_wait, 3, overlay_wait
 overlay_command cmd_ps, CF_PAGER_OVERLAY, overlay_ps
 overlay_command cmd_swapctl, 3, overlay_swapctl
@@ -172,6 +173,8 @@ overlay_command shell_prepare, 5, overlay_prepare
 overlay_command shell_prepare_substitution, 5, overlay_prepare_substitution
 overlay_command shell_scan_substitution, 5, overlay_scan_substitution
 overlay_command shell_store_substitution, 5, overlay_store_substitution
+overlay_command shell_prepare_word_substitution, 5, overlay_prepare_word_substitution
+overlay_command shell_finish_word_substitution, 5, overlay_finish_word_substitution
 overlay_command substitute_report, 3, overlay_substitute_report
 overlay_command shell_echo_words, 5, overlay_echo_words
 overlay_command script_prepare_control, 5, overlay_script_control

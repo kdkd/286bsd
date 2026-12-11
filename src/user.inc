@@ -557,6 +557,9 @@ ok:
 cmd_echo:
     mov di, U(status_arg)
     call same
+%ifdef CF_COMMAND_OVERLAYS
+    jne shell_echo_words
+%else
     je .status
     cmp word [si], 0x6e2d
     jne .normal
@@ -565,22 +568,15 @@ cmd_echo:
     cmp byte [si+2], ' '
     jne .normal
     add si, 3
-%ifdef CF_COMMAND_OVERLAYS
-    xor cx, cx
-    jmp shell_echo_words
-%else
     call print
     jmp ok
 %endif
 .status:
     mov ax, [U(last_status)]
     call print_number
+%ifndef CF_COMMAND_OVERLAYS
     jmp .newline
 .normal:
-%ifdef CF_COMMAND_OVERLAYS
-    mov cx, 1
-    jmp shell_echo_words
-%else
     call print
 %endif
 .newline:
@@ -593,30 +589,7 @@ cmd_ps:
     ret
 %endif
 
-cmd_tty:
 %ifdef CF_COMMAND_OVERLAYS
-    cmp byte [si], 0
-    je .announce
-    cmp word [si], '-s'
-    jne .usage
-    add si, 2
-    call skip_spaces
-    jne .usage
-    call shell_stdin_terminal
-    jz ok
-    mov ax, 1
-    ret
-.announce:
-    call shell_stdin_terminal
-    jz print_session_tty
-    say tty_missing
-    mov ax, 1
-    ret
-.usage:
-    say tty_usage
-    mov ax, 2
-    ret
-
 ; ZF is set when the shell's standard input is its terminal.
 shell_stdin_terminal:
     cmp byte [U(pipe_input_active)], 0
@@ -624,8 +597,8 @@ shell_stdin_terminal:
     cmp word [U(input_disk_path)], 0
 .done:
     ret
-tty_missing db "not a tty",13,10,0
-tty_usage db "usage: tty [-s]",13,10,0
+%else
+cmd_tty:
 %endif
 
 print_session_tty:

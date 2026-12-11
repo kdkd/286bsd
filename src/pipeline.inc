@@ -28,7 +28,7 @@ run_line_segment:
     call script_group_start
     jc .group
     call probe_substitution
-    jnc run_line_pipeline
+    jnc substitute_words
     call substitute_assignment
     jmp script_check_failure
 .group:

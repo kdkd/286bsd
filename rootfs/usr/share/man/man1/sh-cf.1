@@ -16,6 +16,10 @@ group. File changes still take effect and the group returns its last
 command's status.
 A trailing >&N or 1>&N inside an assignment substitution sends output
 to that descriptor and leaves the captured value empty.
+Use $(COMMAND) or backticks inside an ordinary command argument.
+One substitution can run a command or pipeline in each list segment.
+Trailing newlines are removed. Unquoted output splits at whitespace,
+and double quotes preserve the output as part of one argument.
 Use exec N>FILE to open file descriptor N in the shell, exec N>>FILE
 to append, and exec N>&- to close it. N can be 3 through 9. A command
 ending in >&N or 1>&N sends stdout to that descriptor. Use 2>&N to

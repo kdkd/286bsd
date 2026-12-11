@@ -14,6 +14,8 @@ resident_symbol "overlay_list_error", overlay_list_error
 resident_symbol "overlay_prepare", overlay_prepare
 resident_symbol "overlay_prepare_group", overlay_prepare_group
 resident_symbol "overlay_prepare_substitution", overlay_prepare_substitution
+resident_symbol "overlay_prepare_word_substitution", overlay_prepare_word_substitution
+resident_symbol "overlay_finish_word_substitution", overlay_finish_word_substitution
 resident_symbol "overlay_parse_operators", overlay_parse_operators
 resident_symbol "overlay_scan_substitution", overlay_scan_substitution
 resident_symbol "overlay_pwd", overlay_pwd

@@ -5529,6 +5529,60 @@ async function checkCaseScripts(serial) {
   console.log('Passed: sh -c reads inline case and if blocks with their arguments and exit status.');
 }
 
+async function checkWordSubstitution(serial) {
+  const clean = readFileSync(disk);
+  const input = join(scratch, 'word-input');
+  const tick = '`';
+  const literal = 'value "$HOME" ' + tick + 'hostname' + tick + ' | echo blocked > /tmp/word-surprise';
+  const script = [
+    'echo "arch=$(uname -m)"',
+    'if test -z "$(false)"; then echo script-ok; fi',
+    'echo "case ' + tick + 'hostname' + tick + '"',
+    '',
+  ].join('\r\n');
+  for (const [name, data] of [
+    ['word-output', literal + '\r\n'],
+    ['word-long', 'x'.repeat(158)],
+    ['word-nul', Buffer.from([65, 0, 66])],
+    ['word-substitution.sh', script],
+  ]) {
+    writeFileSync(input, data);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, input]);
+  }
+  try {
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('echo $(uname -m)', '\r\ni286\r\n');
+      await command('echo "arch=$(uname -m)"', '\r\narch=i286\r\n');
+      await command('echo "' + tick + 'hostname' + tick + '"', '\r\nat286\r\n');
+      await command("echo \"$(echo 'alpha beta' | tr a-z A-Z)\" | tr A-Z a-z", '\r\nalpha beta\r\n');
+      await command("echo pre$(echo 'alpha beta')post", '\r\nprealpha betapost\r\n');
+      await command('test -z "$(false)"; echo empty-status=$?', '\r\nempty-status=0\r\n');
+      await command('echo "$(cat /spool/word-output)"', '\r\n' + literal + '\r\n');
+      await command('echo $(cat /spool/word-output)', '\r\n' + literal + '\r\n');
+      await command('test ! -e /tmp/word-surprise; echo literal-status=$?', '\r\nliteral-status=0\r\n');
+      await command('write /tmp/word-literal $(hostname)', prompt);
+      await command('cat /tmp/word-literal', '\r\n$(hostname)\r\n');
+      await command("echo 'literal $(hostname)'", '\r\nliteral $(hostname)\r\n');
+      await command('echo \\$(hostname)', '\r\n$(hostname)\r\n');
+      const output = await command('sh /spool/word-substitution.sh', '\r\ncase at286\r\n');
+      assert.match(output, /\r\narch=i286\r\nscript-ok\r\n/);
+      for (const bad of ['echo $(hostname) $(hostname)', 'echo "long:$(cat /spool/word-long)"',
+        'echo "$(cat /spool/word-nul)"']) {
+        await command(bad, 'invalid command substitution');
+        await command('echo $?', '\r\n2\r\n');
+      }
+      await command('tty', '\r\n/dev/ttyv0\r\n');
+      await command('tty -s < /etc/services', prompt);
+      await command('echo $?', '\r\n1\r\n');
+      await command('echo -n still here', '\r\nstill here' + prompt);
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: shell arguments expand one quoted or unquoted command substitution, preserving literal metacharacters and input limits.');
+}
+
 async function checkScriptComments(serial) {
   const clean = readFileSync(disk);
   const script = join(scratch, 'comments.sh');
@@ -9508,6 +9562,7 @@ try {
     await checkDotCommand(serial);
     await checkNestedDot(serial);
     await checkCaseScripts(serial);
+    await checkWordSubstitution(serial);
     await checkScriptComments(serial);
     await checkSubshellGroups(serial);
     await checkForScripts(serial);

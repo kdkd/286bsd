@@ -17,6 +17,10 @@ shell_import "language_SCRIPT_LOOP_NAME_BYTES", SCRIPT_LOOP_NAME_BYTES
 shell_import "language_SCRIPT_LOOP_WORD_BYTES", SCRIPT_LOOP_WORD_BYTES
 shell_import "language_SCRIPT_PATTERN_BYTES", SCRIPT_PATTERN_BYTES
 shell_import "language_STREAM_STATE_WORDS", STREAM_STATE_WORDS
+shell_import "language_SUB_WORD_SOURCE", SUB_WORD_SOURCE
+shell_import "language_SUB_WORD_START", SUB_WORD_START
+shell_import "language_SUB_WORD_TAIL", SUB_WORD_TAIL
+shell_import "language_SUB_WORD_QUOTED", SUB_WORD_QUOTED
 shell_import "language_after_cr", after_cr
 shell_import "language_asm_prefix", asm_prefix
 shell_import "language_stderr_to_null", stderr_to_null

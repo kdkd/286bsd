@@ -2,6 +2,7 @@
 %include "shell-glob.inc"
 %include "redirect-expand.inc"
 %include "substitute-parse.inc"
+%include "substitute-words.inc"
 %include "group-parse.inc"
 %define parse_operators overlay_parse_operators
 %include "pipeline-parse.inc"

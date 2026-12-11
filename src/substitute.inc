@@ -1,5 +1,11 @@
 ; Carry identifies an assignment substitution. BX points past the equals sign.
 
+%define SUB_WORD_SOURCE (LINE_MAX+1)
+%define SUB_WORD_START (SUB_WORD_SOURCE+2)
+%define SUB_WORD_TAIL (SUB_WORD_START+2)
+%define SUB_WORD_QUOTED (SUB_WORD_TAIL+2)
+%define SUB_WORD_BYTES (SUB_WORD_QUOTED+2)
+
 probe_substitution:
     push si
     call skip_spaces
@@ -50,6 +56,56 @@ substitute_assignment:
     mov ax, dx
 .done:
     ret
+
+; Most commands need no additional language overlay. Reserve one lexical
+; buffer on the stack for the captured pipeline and then the expanded line.
+substitute_words:
+    push si
+.scan:
+    lodsb
+    test al, al
+    jz .plain
+    cmp al, 96
+    je .candidate
+    cmp word [si-1], '$('
+    jne .scan
+.candidate:
+    pop si
+    push si
+    call command_list_raw
+    pop si
+    jnc run_line_pipeline
+    push bp
+    sub sp, SUB_WORD_BYTES
+    mov bp, sp
+    call shell_prepare_word_substitution
+    test ax, ax
+    jz .run
+    dec ax
+    jnz .invalid
+    cmp byte [U(group_capture_active)], 0
+    jne .invalid
+    call substitute_pipeline
+    jc .failed
+    mov cx, ax
+    mov bp, sp
+    call shell_finish_word_substitution
+    test ax, ax
+    jnz .invalid
+.run:
+    call run_line_pipeline
+    jmp short .release
+.invalid:
+    call substitute_syntax
+.failed:
+    call script_check_failure
+.release:
+    add sp, SUB_WORD_BYTES
+    pop bp
+    ret
+.plain:
+    pop si
+    jmp run_line_pipeline
 
 ; SI is the prepared pipeline. Return its capture length and status in AX
 ; and DX. Carry marks a syntax, execution setup, or capture failure.
