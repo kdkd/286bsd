@@ -4263,6 +4263,15 @@ async function checkSedAddresses(serial) {
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'sed-regexp', source]);
   writeFileSync(source, 'x'.repeat(6383) + '\n');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'sed-long', source]);
+  for (const [name, script] of [
+    ['sed script', '# Selection\r\n\r\n  s/^th(i|e)rd$/third row/p  \r\n# End'],
+    ['sed-empty-script', '# Pass through\n'],
+    ['sed-two-script', 'p\nd\n'],
+    ['sed-long-script', 's/a/' + 'x'.repeat(159) + '/'],
+  ]) {
+    writeFileSync(source, script);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, source]);
+  }
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     await command("echo 'a test' | sed 's/a test/a result/'", '\r\na result\r\n');
@@ -4280,6 +4289,13 @@ async function checkSedAddresses(serial) {
     await command("sed -e '/^third$/q' /spool/sed-lines", '\nthird\r\nat286% ');
     await command('sed 1,2q /spool/sed-lines', 'usage: sed');
     await command('sed -e q -e q /spool/sed-lines', 'usage: sed');
+    await command("echo third | sed -nEf '/spool/sed script'", '\r\nthird row\r\n');
+    await command('sed -nE -f "/spool/sed script" /spool/sed-lines', '\r\nthird row\r\n');
+    await command('sed -e p -f /spool/sed-empty-script /spool/sed-lines', 'usage: sed');
+    for (const name of ['sed-two-script', 'sed-long-script']) {
+      await command('sed -f /spool/' + name + ' /spool/sed-lines', 'sed: script file needs one command');
+      await command('echo $?', '\r\n1\r\n');
+    }
     for (const [args, expected] of [
       ["'2,3p' /spool/sed-lines", 'first\r\n' + longLine.repeat(2) + 'third\r\nthird\r\nlast\r\n'],
       ["-n '2,3p' < /spool/sed-lines", longLine + 'third\r\n'],
@@ -4292,6 +4308,8 @@ async function checkSedAddresses(serial) {
       ['d /spool/sed-lines', ''],
       ["'y/xi/XI/' /spool/sed-lines", 'fIrst\r\n' + longLine.toUpperCase() + 'thIrd\r\nlast\r\n'],
       ["-n -e 'y/a/A/' \"/spool/sed pattern\"", ''],
+      ['-f /spool/sed-empty-script /spool/sed-lines', 'first\r\n' + longLine + 'third\r\nlast\r\n'],
+      ['-n -f /spool/sed-empty-script /spool/sed-lines', ''],
       [String.raw`'y/\nx/n\n/' /spool/sed-lines`, 'first\r\n' + '\n'.repeat(731) + 'third\r\nlast\r\n'],
       ["-n 's/x/Z/gp' /spool/sed-lines", 'Z'.repeat(730) + '\n'],
       ["'s/third/third-row/p' /spool/sed-lines", 'first\r\n' + longLine + 'third-row\r\nthird-row\r\nlast\r\n'],
@@ -4347,6 +4365,7 @@ async function checkSedAddresses(serial) {
   console.log('Passed: sed regular expression addresses select or delete lines across sectors, with quoted paths and basic or extended matching.');
   console.log('Passed: sed y transliterates literal bytes across CF sectors, preserves line terminators, and rejects malformed sets.');
   console.log('Passed: sed s accepts the p flag and combines it with -n and g, preserving line endings.');
+  console.log('Passed: sed -f reads a command after file comments, supports empty scripts, and rejects scripts above its limits.');
   console.log('Passed: sed substitution uses the earliest start and longest match, with anchors, ranges, zero-width matches and long CF lines.');
 }
 

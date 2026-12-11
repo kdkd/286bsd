@@ -715,6 +715,7 @@ cmd_sed:
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(sed_print_only)], 0
     mov byte [U(sed_extended)], 0
+    mov byte [U(sed_script_file)], 0
     mov word [U(sed_explicit_script)], 0
 .option:
     cmp byte [si], '-'
@@ -728,6 +729,8 @@ cmd_sed:
     je .quiet
     cmp al, 'e'
     je .explicit
+    cmp al, 'f'
+    je .file_flag
     cmp al, 'E'
     jne .usage
     mov byte [U(sed_extended)], 1
@@ -739,6 +742,8 @@ cmd_sed:
     ja .flag
     call skip_spaces
     jmp .option
+.file_flag:
+    mov byte [U(sed_script_file)], 1
 .explicit:
     cmp word [U(sed_explicit_script)], 0
     jne .usage
@@ -761,6 +766,9 @@ cmd_sed:
 .input:
     mov [U(text_input_path)], si
     mov si, dx
+    cmp byte [U(sed_script_file)], 0
+    jne sed_open_script
+.parse_script:
     cmp byte [si], 'y'
     je sed_translate
     cmp byte [si], 's'
@@ -952,6 +960,70 @@ cmd_sed:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
+; Save the command before opening the input, which reuses the file buffer.
+sed_open_script:
+    call open_file
+    jc file_error
+    mov di, U(native_launch)
+.line:
+    jcxz .finish
+    lodsb
+    dec cx
+    test al, al
+    jz .invalid
+    cmp al, ' '
+    jbe .line
+    cmp al, '#'
+    je .comment
+    cmp di, U(native_launch)
+    jne .invalid
+.copy:
+    cmp di, U(native_launch)+LINE_MAX
+    jae .invalid
+    stosb
+    jcxz .finish
+    lodsb
+    dec cx
+    test al, al
+    jz .invalid
+    cmp al, 10
+    je .line
+    cmp al, 13
+    jne .copy
+    jmp .line
+.comment:
+    jcxz .finish
+    lodsb
+    dec cx
+    cmp al, 10
+    je .line
+    cmp al, 13
+    jne .comment
+    jmp .line
+.finish:
+    mov si, U(native_launch)
+    cmp di, si
+    je .empty
+.trim:
+    cmp byte [di-1], ' '
+    ja .parse
+    dec di
+    jmp .trim
+.parse:
+    mov byte [di], 0
+    jmp overlay_sed.parse_script
+.empty:
+    cmp byte [U(sed_print_only)], 0
+    jne sed_quiet_stream
+    mov si, [U(text_input_path)]
+    call shell_path_operand
+    jc overlay_sed.usage
+    jmp cmd_cat_raw
+.invalid:
+    say sed_script_error
+    mov ax, 1
+    ret
+
 sed_delimiter:
     mov al, [si+1]
     cmp al, ' '
@@ -1245,10 +1317,12 @@ sed_quit_line:
 
 sed_print_only db 0
 sed_operation db 0
+sed_script_file db 0
 sed_explicit_script dw 0
 sed_before dd 0
 sed_selected dd 0
 sed_line_limit db "sed: input line too long",13,10,0
+sed_script_error db "sed: script file needs one command of up to 159 bytes",13,10,0
 %endif
 
 cmd_tr:
@@ -1807,7 +1881,8 @@ filter_stream:
 
 sort_limit db "sort: more than 96 input lines",13,10,0
 %ifdef CF_COMMAND_OVERLAYS
-sed_usage db "usage: sed [-nE] [-e] SCRIPT [FILE]",13,10,0
+sed_usage db "usage: sed [-nE] [-e] SCRIPT [FILE]",13,10
+          db "       sed [-nE] -f SCRIPTFILE [FILE]",13,10,0
 %else
 sed_usage db "usage: sed s/OLD/NEW/[g] [FILE]",13,10,0
 %endif

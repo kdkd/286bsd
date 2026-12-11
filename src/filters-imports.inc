@@ -70,6 +70,7 @@ shell_import "filters_make_phony_rule", make_phony_rule
 shell_import "filters_make_program_target", make_program_target
 shell_import "filters_make_rule_text", make_rule_text
 shell_import "filters_man_path", man_path
+shell_import "filters_native_launch", native_launch
 shell_import "filters_mark_file_changed", mark_file_changed
 shell_import "filters_match_child", match_child
 shell_import "filters_newline", newline
