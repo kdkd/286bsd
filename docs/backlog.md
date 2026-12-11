@@ -4,8 +4,9 @@
 
 1. Expand `dmesg` with more hardware detected at boot, including
    hardware for which a driver is still pending. The split-shell CF
-   build reports the serial port, BIOS x87 flag, and primary ATA or
-   XTIDE controller and disk.
+   build reports the serial port, BIOS equipment counts for floppy,
+   serial and parallel devices, the BIOS x87 flag, and the primary ATA
+   or XTIDE controller and disk.
 2. Make `w` show when a session is idle at the shell prompt. Show the
    current foreground command while it is running. Implemented in
    the split-shell CF build.
@@ -15,7 +16,7 @@
 4. Add a CGI-style interface to the HTTP server and an example that
    reports detected hardware and available and used resources. The
    optional native `httpd` runs `atinfo` for `/cgi-bin/status`, returning
-   the boot hardware report and current `/spool` usage.
+   the boot hardware report, live memory totals and current `/spool` usage.
 5. Bring `df` headings and columns closer to modern BSD output and show
    the root filesystem and `/dos` when mounted. Implemented in the
    split-shell CF build.
@@ -39,7 +40,8 @@
     80287-compatible coprocessor. Investigate enough of OpenSSL to run
     `openssl speed` and demonstrate an SSH client.
 12. Extend the familiar CLI tools. Investigate nano or Pico, JOE,
-    rsync, and BSD `fetch`, Wget, or curl.
+    and rsync. Add redirects to the HTTP `fetch` client as native
+    executable capacity grows.
 13. Show a compact Fastfetch-style summary at login, with the host,
     kernel, CPU, memory, disk, shell, and terminal information available
     on the 286. The disk-loaded shell shows the summary on serial, VGA,

@@ -12,8 +12,8 @@ const { values } = parseArgs({ options: {
   disk: { type: 'string' },
   ram: { type: 'string' },
   baud: { type: 'string', default: '115200' },
-  'boot-wait': { type: 'string', default: '12' },
-  'command-wait': { type: 'string', default: '12' },
+  'boot-wait': { type: 'string' },
+  'command-wait': { type: 'string' },
   'dos-loader': { type: 'string' },
   'dos-image': { type: 'string' },
   'byte-delay': { type: 'string' },
@@ -39,10 +39,11 @@ if (!['1200', '2400', '4800', '9600', '19200', '38400', '57600', '115200'].inclu
 if (values.ram !== undefined && (values.serial || !/^[1-9]\d*[KMG]?$/i.test(values.ram))) {
   throw new Error('Use --ram with a QEMU image and a memory size such as 4M');
 }
-const bootWait = Number(values['boot-wait']);
-const commandWait = Number(values['command-wait']);
+const bootWait = Number(values['boot-wait'] ?? (values.serial ? 240 : 12));
+const commandWait = Number(values['command-wait'] ?? (values.serial ? 120 : 12));
 const minByteDelay = Math.max(8, Math.ceil(12000 / Number(values.baud)));
-const byteDelay = Number(values['byte-delay'] ?? minByteDelay);
+const defaultByteDelay = values.serial && Number(values.baud) <= 9600 ? 100 : minByteDelay;
+const byteDelay = Number(values['byte-delay'] ?? defaultByteDelay);
 const dosLoader = values['dos-loader'];
 const dosImage = values['dos-image'];
 if (!Number.isInteger(bootWait) || bootWait < 1 || bootWait > 900) {

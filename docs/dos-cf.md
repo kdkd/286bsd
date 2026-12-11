@@ -33,12 +33,14 @@ If a startup file sets `PS1`, pass its literal text to the probe with
 for guest build commands that need up to 20 minutes per command.
 
 For a serial console that starts at the DOS prompt, pass the COM filename
-to the probe. `--boot-wait` allows extra time for the BIOS memory test,
-and `--byte-delay` spaces out input on a link without flow control.
+to the probe. It waits up to 240 seconds for the boot prompt and 120
+seconds per command on a serial device. At 9600 baud and below it sends
+one byte every 100 milliseconds. Override those defaults with
+`--boot-wait`, `--command-wait`, or `--byte-delay` if needed.
 
 ```sh
-node tools/at-probe.mjs --serial /dev/cuaU0 --baud 9600 --boot-wait 240 \
-  --byte-delay 75 --dos-loader NEWNET.COM --dos-image NEWNET.IMG --command 'diskctl io'
+node tools/at-probe.mjs --serial /dev/cuaU0 --baud 9600 \
+  --dos-loader NEWNET.COM --dos-image NEWNET.IMG --command 'diskctl io'
 ```
 
 If the DOS program block cannot hold the process arenas and extended
