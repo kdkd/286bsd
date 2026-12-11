@@ -799,8 +799,7 @@ proc_swapctl:
     call tty_puts
 %endif
 %endif
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 
 swap_clear_owners:
     mov di, swap_owner

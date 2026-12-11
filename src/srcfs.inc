@@ -155,8 +155,7 @@ proc_src_entry:
     rep movsb
     pop ds
     mov byte [es:di-SRC_RECORD+SRC_LENGTH-1], 0
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 .lookup:
     mov es, [user_alias+bx]
     mov dx, [user_sizes+bx]
@@ -314,8 +313,7 @@ proc_src_read:
     rep movsb
     jmp sys_return
 .empty:
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 
 %ifndef CF_ROOT
 ; An unpacked source file occupies whole sectors within a source extent.

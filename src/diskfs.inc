@@ -198,8 +198,7 @@ proc_diskctl:
 %endif
     mov si, kernel_newline
     call tty_puts
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 %ifdef CF_ROOT
 %ifdef CF_COMMAND_OVERLAYS
 .root_blocks:
@@ -249,8 +248,7 @@ proc_diskctl:
     mov si, mount_spool
     call tty_puts
 .return_mounts:
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 %ifdef CF_COMMAND_OVERLAYS
 ata_stats_prefix db "wdc0: ",0
 ata_stats_read db " sectors read, ",0
@@ -265,8 +263,7 @@ proc_sync:
     call disk_sync
     jc syscall.invalid
 .done:
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 
 ; Pulse the keyboard-controller reset line as in FreeBSD 2.2.8 cpu_reset().
 ; Save mounted files first and keep the running session if the reset fails.

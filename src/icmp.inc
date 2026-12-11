@@ -327,8 +327,7 @@ proc_ping:
     cmp bx, [ping_owner]
     jne syscall.invalid
     mov byte [ping_state], 0
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 .start:
     mov ax, [bp+F_BX]
     mov dx, [bp+F_DX]
@@ -441,8 +440,7 @@ proc_ping:
 %ifdef CF_NATIVE_SOCKETS
     mov word [bp+F_CX], 0
 %endif
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 .unreachable:
     jmp syscall.invalid
 .busy:
@@ -490,8 +488,7 @@ proc_arp:
     mov si, arp_empty
     call tty_puts
 .done:
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 
 arp_at db " at ",0
 arp_interface db " on ne0",13,10,0

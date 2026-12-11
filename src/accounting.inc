@@ -132,8 +132,7 @@ proc_activity:
     loop .copy
     mov byte [ss:di], 0
 .done:
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 
 count_users:
     xor ax, ax
@@ -166,8 +165,7 @@ proc_users:
     jb .next
     mov si, kernel_newline
     call tty_puts
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 
 proc_w:
     call get_tty
@@ -239,8 +237,7 @@ proc_w:
     cmp di, 2*TTY_COUNT
     jb .next
 .done:
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 
 .uptime:
     call status_uptime
@@ -454,8 +451,7 @@ proc_top:
     add sp, 2
 .return:
 %endif
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 
 get_current_tty:
     push bx
@@ -861,8 +857,7 @@ proc_vmstat:
 %endif
     mov si, kernel_newline
     call tty_puts
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 %ifdef CF_COMMAND_OVERLAYS
 .interrupts:
     mov si, vmstat_interrupt_header
@@ -905,8 +900,7 @@ proc_clear:
     mov si, clear_escape
     call tty_puts
 .done:
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 
 vmstat_header db "bios(K)",9,"proc(K)",9,"ticks",9,"switch",9,"syscall",13,10,0
 %ifdef CF_COMMAND_OVERLAYS
@@ -1085,8 +1079,7 @@ proc_last:
     call tty_puts
     loop .next
 .done:
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 
 last_header db "USER    TTY     LOGIN - LOGOUT (seconds since boot)",13,10,0
 last_separator db " - ",0

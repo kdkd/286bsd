@@ -510,8 +510,7 @@ proc_jobctl:
     mov word [ss:WORKER_SLEEPING_OFFSET+bx], 0
     mov word [active+bx], PROC_RUN
 .ok:
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 
 proc_wait:
     call select_child
@@ -618,8 +617,7 @@ proc_ps:
     cmp di, 2*PROC_COUNT
     jb .next
 .done:
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 %ifdef CF_COMMAND_OVERLAYS
 .show:
     test word [bp+F_CX], PS_USER_VIEW
@@ -659,8 +657,7 @@ proc_jobs:
     call show_proc
 %endif
 .done:
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 
 show_proc:
 %ifdef CF_COMMAND_OVERLAYS
@@ -863,8 +860,7 @@ proc_who:
     add di, 2
     cmp di, 2*TTY_COUNT
     jb .next
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 
 %endif
 
@@ -914,8 +910,7 @@ proc_dmesg:
     add di, 2
     jmp .next
 .done:
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 
 %ifdef CF_COMMAND_OVERLAYS
 ; Copy one dmesg record to a native buffer, including its terminating NUL.
@@ -1210,8 +1205,7 @@ proc_ifconfig:
     mov si, kernel_newline
     call tty_puts
 .done:
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 %ifdef CF_COMMAND_OVERLAYS
 .list:
     call get_tty
@@ -1353,8 +1347,7 @@ proc_netstat:
     cmp di, tcp_sessions+TCP_SLOTS*TCP_SESSION_SIZE
     jb .next
 .done:
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 .interfaces:
     mov si, interface_header
     call tty_puts
@@ -1681,8 +1674,7 @@ proc_logger:
     jae .done
     inc word [log_used]
 .done:
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 
 proc_wall:
     mov es, ax
@@ -1713,8 +1705,7 @@ proc_wall:
     add bx, 2
     cmp bx, 2*TTY_COUNT
     jb .next
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 
 wall_header db 13,10,"Broadcast: ",0
 
@@ -1870,8 +1861,7 @@ proc_tmp_commit:
 %ifdef CF_ROOT
     mov byte [disk_dirty], 1
 %endif
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 
 shared_validate:
     mov si, shared_prefix
@@ -1971,8 +1961,7 @@ proc_home_io:
 %ifdef CF_ROOT
     mov byte [disk_dirty], 1
 %endif
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 .read:
 %ifdef CF_ROOT
     ; Only the first root console refresh may run its startup script.
@@ -2063,8 +2052,7 @@ proc_capture:
     mov word [capture_lines+bx], 0
 .reset:
     mov word [capture_size+bx], 0
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 .stop:
 %ifdef CF_EXTENDED_IO
     cmp word [capture_on+bx], CAPTURE_SPOOL
@@ -2241,8 +2229,7 @@ proc_sleep_poll:
     mov ax, [ticks]
     sub ax, [ss:WORKER_DEADLINE_OFFSET+bx]
     js sleep_suspend
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 
 proc_sleep_block:
     cmp bx, 2*TTY_COUNT
@@ -2339,8 +2326,7 @@ proc_tty_feed:
     mov dl, [bp+F_DX]
     call tty_queue_byte
     jc syscall.invalid
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 
 ; BX selects the slot, DL is the byte. Carry reports a full queue.
 tty_queue_byte:

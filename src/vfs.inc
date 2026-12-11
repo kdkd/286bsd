@@ -94,8 +94,7 @@ proc_root_read:
     jc syscall.invalid
     jmp sys_return
 .eof:
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 %endif
 
 ; ES:SI selects a metadata record. AX is the backend, DX the location,
@@ -500,8 +499,7 @@ proc_getcwd:
     mov ax, [bp+F_DX]
     jmp sys_return
 .fail:
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 
 vfs_lookup_directory:
     call spool_path
@@ -967,8 +965,7 @@ proc_fd_close:
     call vfs_descriptor
     jc syscall.invalid
     call vfs_drop_descriptor
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 %endif
 
 proc_fd_seek:

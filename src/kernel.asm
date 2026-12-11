@@ -1540,8 +1540,7 @@ syscall:
     mov dl, al
     call tty_queue_byte
 .read_empty:
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 .interrupt:
     mov word [tty_feed_state+bx], 0
     jmp .read_activity
@@ -1581,8 +1580,7 @@ syscall:
     cmp bx, 2*TTY_COUNT
     jae .invalid
     mov word [bp+F_IP], fault_image
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 
 
 sys_return:

@@ -316,8 +316,7 @@ proc_rtcget:
     stosb
     mov ax, cx
     stosw
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 .bad_time:
     pop dx
     jmp proc_gettimeofday.failed

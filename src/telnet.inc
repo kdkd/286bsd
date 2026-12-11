@@ -102,8 +102,7 @@ proc_termname:
     ja syscall.invalid
     mov es, [user_alias+bx]
     call tty_copy_termname
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 
 tty_copy_termname:
     call get_tty

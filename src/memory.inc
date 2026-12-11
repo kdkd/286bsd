@@ -109,8 +109,7 @@ proc_meminfo:
     call tty_puts
 .total_only:
 %endif
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 .total:
     mov ax, [boot_kib]
     add ax, [boot_extended]

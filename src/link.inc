@@ -32,8 +32,7 @@ proc_kernel_link:
     mov di, bx
     shr di, 1
     mov byte [linked_ready+di], 1
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 
 proc_kernel_size:
     tty_slot_from di, bx

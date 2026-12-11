@@ -152,8 +152,7 @@ proc_route_get:
     mov si, route_lo_interface
 .done:
     call tty_puts
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 .print_target:
     call get_current_tty
     mov si, route_target

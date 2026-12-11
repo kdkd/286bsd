@@ -186,8 +186,7 @@ proc_resolve:
     mov si, dns_native_addr
     movsw
     movsw
-    xor ax, ax
-    jmp sys_return
+    jmp vfs_empty
 .lookup:
     cmp byte [nic_present], 0
     je syscall.invalid
