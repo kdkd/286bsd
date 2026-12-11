@@ -2102,7 +2102,7 @@ async function checkFtpGet() {
     await consoleCommand('make -f /usr/src/ports/extra/Makefile.cf /spool/bin/ftpget', 'cc: wrote /spool/bin/ftpget');
     await consoleCommand('cc -o /spool/bin/ftp /usr/src/ports/extra/ftpget.c', 'cc: wrote /spool/bin/ftp');
   }
-  async function connectFtp(command) {
+  async function connectFtp(command, passive = {}) {
     outboundPeers.clear();
     const start = serial.length;
     qemu.stdin.write(command + '\r');
@@ -2118,7 +2118,10 @@ async function checkFtpGet() {
     await reply('USER anonymous', '331 Password required');
     await reply('PASS anonymous@', '230 Logged in');
     await reply('TYPE I', '200 Binary mode');
-    await reply('PASV', '227 Entering Passive Mode (192,0,2,42,180,132)');
+    await reply('EPSV', passive.extended ?? '500 EPSV not supported');
+    if (!passive.extended || passive.fallback) {
+      await reply('PASV', '227 Entering Passive Mode (192,0,2,42,180,132)');
+    }
     await waitFor('separate FTP data handshake', () => outboundPeers.get(ftpGetData)?.window > 0);
     const data = outboundPeers.get(ftpGetData);
     assert.notEqual(data.serverPort, control.serverPort);
@@ -2128,8 +2131,10 @@ async function checkFtpGet() {
     ['binary file', fetchBody, true], ['interrupted', fetchBody.subarray(0, 23), false],
   ]) {
     const invoke = success ? '/spool/bin/ftp get archive.test.' : '/spool/bin/ftpget 10.0.2.2';
+    const passive = success ? { extended: `229 Extended Passive Mode (|||${ftpGetData}|)` } :
+      { extended: '229 Extended Passive Mode (|||65536|)', fallback: true };
     const { start, control, data, reply } = await connectFtp(
-      `${invoke} ${ftpGetPort} "${name}" > /spool/ftp-recv`);
+      `${invoke} ${ftpGetPort} "${name}" > /spool/ftp-recv`, passive);
     await reply('RETR ' + name, '150 Starting binary transfer');
     for (let offset = 0; offset < body.length; offset += 256) {
       const chunk = body.subarray(offset, offset + 256);
@@ -2152,7 +2157,8 @@ async function checkFtpGet() {
     ['dir', '', 'LIST', '-rw-r--r-- 1 root wheel 12 Dec 10 readme.txt\r\n'],
   ]) {
     const { start, control, data, reply } = await connectFtp(
-      `/spool/bin/ftp ${mode} 10.0.2.2 ${ftpGetPort} "${path}"`);
+      `/spool/bin/ftp ${mode} 10.0.2.2 ${ftpGetPort} "${path}"`,
+      mode === 'ls' ? { extended: `229 Extended Passive Mode (777${ftpGetData}7)` } : {});
     await reply(verb, '150 Opening data connection for listing');
     await waitFor('space in the listing receive queue', () => data.window >= body.length);
     data.sentFin = true;
@@ -2183,7 +2189,7 @@ async function checkFtpGet() {
   await consoleCommand('/spool/bin/ftpget 10.0.2.2 65536 file', 'usage: ftpget');
   await consoleCommand('echo $?', '\r\n2\r\n');
   assert.deepEqual(nativeDnsNames, ['archive.test', 'mirror.test']);
-  console.log('Passed: ftp and ftpget follow DNS aliases, list directories, transfer exact binary and empty files, and check the final control reply.');
+  console.log('Passed: ftp uses EPSV and falls back to PASV, follows DNS aliases, and verifies listings and binary transfers.');
 }
 
 async function checkTraceroute() {

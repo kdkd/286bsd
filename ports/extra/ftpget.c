@@ -1,13 +1,36 @@
 #include <netdb.h>
 #include <netinet/in.h>
+#include <stdlib.h>
 #include <sys/socket.h>
 #include <string.h>
 #include <unistd.h>
 
 enum { FTP_GET, FTP_PUT, FTP_NAMES, FTP_DETAILS };
+enum { FTP_REPLY, FTP_PASV, FTP_EPSV };
 
-/* For PASV return the port in the reply. Otherwise return the FTP code. */
-int reply(int fd, int pasv)
+static int extended_port(char *text)
+{
+    int delimiter, digit, port = 0;
+
+    text = strchr(text, '(');
+    if (!text) return 0;
+    text++;
+    delimiter = *text;
+    if (delimiter < 33 || delimiter > 126) return 0;
+    if (text[1] != delimiter || text[2] != delimiter) return 0;
+    text += 3;
+    while (*text >= '0' && *text <= '9') {
+        if (*text == delimiter && text[1] == ')') break;
+        digit = *text++ - '0';
+        if (port < 0 || port > 6553 || (port == 6553 && digit > 5)) return 0;
+        port = port * 10 + digit;
+    }
+    if (*text != delimiter || text[1] != ')') return 0;
+    return port;
+}
+
+/* Passive replies return a port. Other replies return the FTP code. */
+int reply(int fd, int mode)
 {
     char line[160];
     int at, code, multi, n, part, port;
@@ -33,7 +56,8 @@ int reply(int fd, int pasv)
             multi=code;
         } else if (code==multi && line[3]==' ') break;
     }
-    if (!pasv) return code;
+    if (mode==FTP_REPLY) return code;
+    if (mode==FTP_EPSV) return code==229 ? extended_port(&line[4]) : 0;
     if (code!=227) return 0;
     at=4;
     while (line[at] && line[at]!='(') at++;
@@ -109,16 +133,20 @@ int main(int argc, char **argv)
     addr[2]=port>>8;
     addr[3]=port;
     ctrl=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);
-    if (ctrl<0 || connect(ctrl,addr,16) || reply(ctrl,0)!=220) return failure();
+    if (ctrl<0 || connect(ctrl,addr,16) || reply(ctrl,FTP_REPLY)!=220) return failure();
     if (write(ctrl,"USER anonymous\r\n",16)!=16) return failure();
-    n=reply(ctrl,0);
+    n=reply(ctrl,FTP_REPLY);
     if (n==331) {
         if (write(ctrl,"PASS anonymous@\r\n",17)!=17) return failure();
-        n=reply(ctrl,0);
+        n=reply(ctrl,FTP_REPLY);
     }
-    if (n!=230 || write(ctrl,"TYPE I\r\n",8)!=8 || reply(ctrl,0)!=200) return failure();
-    if (write(ctrl,"PASV\r\n",6)!=6) return failure();
-    port=reply(ctrl,1);
+    if (n!=230 || write(ctrl,"TYPE I\r\n",8)!=8 || reply(ctrl,FTP_REPLY)!=200) return failure();
+    if (write(ctrl,"EPSV\r\n",6)!=6) return failure();
+    port=reply(ctrl,FTP_EPSV);
+    if (!port) {
+        if (write(ctrl,"PASV\r\n",6)!=6) return failure();
+        port=reply(ctrl,FTP_PASV);
+    }
     if (!port) return failure();
     /* Use the connected server's address with the passive port. */
     addr[2]=port>>8;
@@ -138,7 +166,7 @@ int main(int argc, char **argv)
     buf[i++]=13;
     buf[i++]=10;
     if (write(ctrl,buf,i)!=i) return failure();
-    n=reply(ctrl,0);
+    n=reply(ctrl,FTP_REPLY);
     if (n!=125 && n!=150) return failure();
     /* Reuse the argument and pathname offsets as stream descriptors. */
     first=data;
@@ -159,7 +187,7 @@ int main(int argc, char **argv)
         }
     }
     if (close(data)) return failure();
-    n=reply(ctrl,0);
+    n=reply(ctrl,FTP_REPLY);
     if (n!=226 && n!=250) return failure();
     return 0;
 }

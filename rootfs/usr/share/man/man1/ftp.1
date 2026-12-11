@@ -11,7 +11,8 @@ SYNOPSIS
 
 DESCRIPTION
      Log in anonymously to an IPv4 FTP server and transfer a file in
-     binary passive mode. Get writes to standard output. Put reads from
+     binary passive mode. The client tries EPSV first and falls back to
+     PASV for older servers. Get writes to standard output. Put reads from
      standard input. Quote remote paths containing spaces.
      Use ls for names or dir for a detailed listing on standard output.
      An empty quoted path lists the current directory.

@@ -9,8 +9,9 @@ SYNOPSIS
 DESCRIPTION
      Connect to a numeric IPv4 address or a hostname with a
      DNS A record and log in as anonymous. The client uses binary
-     passive mode and writes file bytes to standard output. Enclose
-     a path containing spaces in quotes.
+     passive mode and writes file bytes to standard output. It tries
+     EPSV first and falls back to PASV for older servers. Enclose a path
+     containing spaces in quotes.
 
      The exit status is zero after a successful transfer, one when the
      transfer fails, or two for invalid arguments. A partial download
