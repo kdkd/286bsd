@@ -23,26 +23,31 @@ cmd_cd:
     je .unset
     inc dx
 .save:
+    ; An internal caller can pass a pathname in the usual scratch buffer.
     push dx
+    sub sp, FILE_NAME
+    mov di, sp
     push si
     mov si, U(cwd_path)
-    mov di, U(file_target_path)
     call copy_string
     pop si
     call cd_path
-    pop dx
     test ax, ax
-    jnz .done
-    mov si, U(file_target_path)
+    jnz .failed
+    mov si, sp
     mov di, U(previous_cwd)
     call copy_string
+    add sp, FILE_NAME
+    pop dx
     test dx, dx
     jnz cwd_print
     jmp ok
+.failed:
+    add sp, FILE_NAME+2
+    ret
 .unset:
     say cd_oldpwd_error
     mov ax, 1
-.done:
     ret
 cd_oldpwd_error db "cd: OLDPWD is unset",13,10,0
 %endif

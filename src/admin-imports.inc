@@ -59,7 +59,6 @@ admin_import "fat_short_name", fat_short_name
 admin_import "fat_stat", fat_stat
 admin_import "file_error", file_error
 admin_import "file_kind", file_kind
-admin_import "file_target_path", file_target_path
 admin_import "flag_background", flag_background
 admin_import "foreground", foreground
 admin_import "shell_path_operand", shell_path_operand
