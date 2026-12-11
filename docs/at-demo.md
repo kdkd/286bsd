@@ -161,6 +161,14 @@ process ID and register values. The vector and error fields use
 65535 when the kernel has no corresponding value.
 The AT recorded vector 13 with error code 0 after `pmcheck`.
 
+The Z86Q test image booted from the DOS CF card and detected 6,656 KiB
+of memory, including 6,016 KiB above 1 MiB. A shell script on `/dos`
+checked expanded case patterns, and the native compiler built and ran a
+C program from the same directory. The AT served a JSON report from
+`/cgi-bin/status` using `httpd` and `atinfo-json`. An HTTP client checked
+the content type, the physical NE2000 MAC address, and the live memory
+and spool counts. The CF driver reported zero ATA transfer errors.
+
 The native assembler completed the server compiler's symbol layout on
 the AT in about 28 minutes. Its `cksum` result was `2598612059 16824`,
 matching QEMU with the same sources and input map. `vmstat -s` counted
