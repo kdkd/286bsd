@@ -21,8 +21,8 @@ const serverOnly = serverOutput || xtideRelease;
 const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'join', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['arithmetic', 'atinfo', 'awk', 'banner', 'bcd', 'caesar', 'calendar', 'comm', 'compress', 'diff', 'du', 'factor', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'install', 'look', 'm4', 'morse', 'npxbench', 'number', 'paste', 'patch', 'pax', 'ppt', 'primes', 'rev', 'sha256', 'sievebench', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'yes', 'zcat', 'zinfo', 'zrun'];
-const serverPorts = ['arithmetic', 'atinfo', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'comm', 'compress', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'fetch-http', 'finger', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'hangman', 'hd', 'httpd', 'install', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'ppt', 'primes', 'printf', 'rev', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
+const extraPorts = ['arithmetic', 'atinfo', 'awk', 'banner', 'bcd', 'caesar', 'calendar', 'comm', 'compress', 'diff', 'du', 'factor', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'install', 'look', 'm4', 'morse', 'npxbench', 'number', 'paste', 'patch', 'pax', 'ppt', 'primes', 'rev', 'reversi', 'sha256', 'sievebench', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'yes', 'zcat', 'zinfo', 'zrun'];
+const serverPorts = ['arithmetic', 'atinfo', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'comm', 'compress', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'fetch-http', 'finger', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'hangman', 'hd', 'httpd', 'install', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'ppt', 'primes', 'printf', 'rev', 'reversi', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
 const longFortune = 'At midnight the operator wrote the new kernel to a spare card';
 const binaries = ['286AT.COM', '286BSD.COM', '286ATCF.COM', '286BSDCF.COM',
   '286ATVTCF.COM', '286ATCF-SPLIT.COM', '286BSDCF-SPLIT.COM', '286ATVTCF-SPLIT.COM'];
@@ -308,6 +308,8 @@ async function installWorkstation(image) {
     await command("echo '" + passage + "' | caesar 7 | caesar", '\r\n' + passage + '\r\n');
     await command('caesar 26x', 'usage: caesar');
     await command('echo $?', '\r\n2\r\n');
+    await command("printf '?\\nq\\n' | reversi -2", 'Legal moves: d3 c4 f5 e6');
+    await command('man 6 reversi | head -n 1', '\r\nREVERSI(6)');
     await command('fortune -l', longFortune);
     await command('look CON', '\r\nconsole\r\n');
     await command('morse SOS', '\r\n di di dit\r\n dah dah dah\r\n di di dit\r\n');
@@ -499,6 +501,8 @@ try {
     await command('echo aaabbbccc | tr -ds b ac', '\r\nac\r\n');
     await command('arithmetic -r 0', 'usage: arithmetic');
     await command("printf 'QR\\n' | bcd", '\r\n/QR' + ' '.repeat(46) + '|\r\n');
+    await command("printf '?\\nq\\n' | reversi -2", 'Legal moves: d3 c4 f5 e6');
+    await command('man 6 reversi | head -n 1', '\r\nREVERSI(6)');
     await command('fortune -l', longFortune);
     await command('echo .5 | number -l', '\r\nfive tenths.\r\n');
     const factors = await command('echo 2047 +0000065537 0 3 | factor', '\r\n2047: 23 89\r\n65537: 65537\r\n');

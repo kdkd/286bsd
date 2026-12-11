@@ -1025,12 +1025,13 @@ bootstrap_output db "/usr/obj/FULL286.COM",0
 make_buildworld db "buildworld",0
 make_buildkernel db "buildkernel",0
 make_kernel db "kernel",0
-make_kernel_space db "kernel ",0
 %ifdef CF_COMMAND_OVERLAYS
 make_preview_cc db "cc ",0
 make_preview_as db "as ",0
-make_preview_kernel db "make kernel ",0
+make_preview_kernel db "make "
+make_kernel_space db "kernel ",0
 %else
+make_kernel_space db "kernel ",0
 make_usage db "usage: make [-f FILE] [TARGET | world | buildkernel | kernel SOURCE]",13,10,0
 %endif
 make_manifest_error db "make: missing or invalid build rule",13,10,0

@@ -780,8 +780,10 @@ Use `touch -c` to update only existing entries.
 Use `touch -t [[CC]YY]MMDDhhmm[.SS]` to set an explicit UTC modification time.
 The workstation and server images install native ports in `/spool/bin`
 and add it to root's search path. Both include `arithmetic`, `banner`, `caesar`,
-`factor`, `fortune`, `hangman`, `morse`, `number`, `ppt`, `zinfo`, and `zrun`. Try
+`factor`, `fortune`, `hangman`, `morse`, `number`, `ppt`, `reversi`, `zinfo`, and `zrun`. Try
 `echo 'SOS 286' | morse -s | morse -r` from a console or Telnet session.
+In `reversi`, enter a coordinate like `d3`, or type `?` for legal moves.
+Run `reversi -2` for two players sharing a terminal.
 `ppt '286BSD on paper tape'` prints a roll of punched tape, and adding
 `| ppt -d` decodes it. [OpenBSD ppt(6)](https://man.openbsd.org/ppt.6)
 Build the optional GCC IA-16 interpreter to play version 3 story files
