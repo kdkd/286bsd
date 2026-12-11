@@ -8,7 +8,7 @@ native-world: native-linked-kernel
 	as -O -I $(KERN) -I /usr/src/ports -b -o /spool/spoolget.com /usr/src/ports/spoolget.s
 
 native-linked-kernel:
-	test -f $(OBJ)/ready
+	cmp -s $(OBJ)/ready /etc/build-id
 	sed -n '/^kernel_/p' $(OBJ)/resident-relocs.inc > $(OBJ)/kernel-relocs.inc
 	as -O -DSTORE_TAIL=1 -I $(KERN) -b -o $(OBJ)/286net.rt $(KERN)/assemble-store.s
 	cc -o /spool/shellcfg /usr/src/ports/extra/shellcfg.c

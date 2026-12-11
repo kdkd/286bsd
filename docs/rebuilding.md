@@ -201,7 +201,9 @@ After the first build, pass an overlay name, such as `-n language`, to
 rebuild it and relink the shell. Run `rebuild-shell.sh -n kernel` to
 build the runtime, loader, and repacker from the linked shell. If a
 full build stops after writing `/spool/net-obj/ready`, use the same
-command to restart at the runtime build.
+command to restart at the runtime build. The marker records the source
+image's build ID. Rebuild the shell after upgrading the source image
+before using an overlay-only or kernel-only build.
 Run a full build after editing resident code that changes exported
 addresses or the resident size, or after a build stops before linking
 the shell. For the XTIDE server, set these flags in the shell before

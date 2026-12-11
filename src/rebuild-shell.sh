@@ -36,7 +36,7 @@ case "$part" in
             echo "rebuild-shell: use -n kernel to relink the server"
             exit 2
         fi
-        if [ ! -f "$obj/ready" ]; then
+        if ! cmp -s "$obj/ready" /etc/build-id; then
             echo "rebuild-shell: run a full server shell rebuild first"
             exit 1
         fi
@@ -55,7 +55,7 @@ case "$part" in
             echo "rebuild-shell: run a full shell rebuild first"
             exit 1
         fi
-        if [ "$obj" != /spool ] && [ ! -f "$obj/ready" ]; then
+        if [ "$obj" != /spool ] && ! cmp -s "$obj/ready" /etc/build-id; then
             echo "rebuild-shell: run a full server shell rebuild first"
             exit 1
         fi
@@ -100,7 +100,7 @@ else
             make -f /usr/src/sys/kern/Makefile.net-shell native-as-storage
         fi
         rm "$obj/resident-map.sym" "$obj/resident-check.inc"
-        touch "$obj/ready"
+        cp /etc/build-id "$obj/ready"
     else
         echo "rebuild-shell: resident addresses changed, rebuild all server overlays"
         exit 1

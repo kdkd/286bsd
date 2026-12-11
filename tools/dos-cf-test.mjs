@@ -823,6 +823,12 @@ async function checkNativeServerShell() {
     await command('srcmount', 'Mounted read-only /usr/src overlay');
     await command('sh /usr/src/sys/kern/rebuild-shell.sh -n kernel', 'run a full server shell rebuild first');
     await command('echo $?', '\r\n1\r\n');
+    await command('mkdir /spool/net-obj', prompt);
+    await command('write /spool/net-obj/ready previous-release', prompt);
+    await command('sh /usr/src/sys/kern/rebuild-shell.sh -n kernel', 'run a full server shell rebuild first');
+    await command('echo $?', '\r\n1\r\n');
+    await command('make -f /usr/src/sys/kern/Makefile.net-shell native-linked-kernel', prompt);
+    assert.doesNotMatch(await command('echo $?', prompt), /\r\n0\r\n/);
     await command('NET_FLAGS=-DNE2K_BASE=' + ne2kBase, prompt);
     const build = await command('sh /usr/src/sys/kern/rebuild-shell.sh -n' + (net ? ' world' : ''),
       prompt, true, 1500000);
