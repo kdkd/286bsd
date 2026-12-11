@@ -88,15 +88,17 @@ user_restart:
 %endif
 %ifdef SHELL_STARTUP
     call refresh_files
+%ifdef CF_COMMAND_OVERLAYS
+    push cx
+    mov si, U(system_profile_path)
+    call cmd_shell
+    pop cx
+%endif
 %ifdef SHELL_FULL
     xor al, al
     xchg al, [U(profile_pending)]
     test al, al
     je .root_startup
-%ifdef CF_COMMAND_OVERLAYS
-    mov si, U(system_profile_path)
-    call cmd_shell
-%endif
     mov si, U(profile_path)
     call resolve_path
     jc .startup_done

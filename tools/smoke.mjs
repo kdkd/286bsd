@@ -3390,6 +3390,7 @@ async function checkTelnetCapacity(expected) {
   assert.ok(expected === 3 || expected === 5);
   await waitFor('local shell', () => serial.endsWith('at286% '), 9000);
   assert.match(serial, new RegExp('proc: ' + (expected + 1) + ' shells and 8 worker slots'));
+  await consoleCommand('echo "$USER:$LOGNAME:$SHELL"', '\r\nroot:root:/bin/sh\r\n');
   arp();
   await waitFor('ARP reply', () => guestMac);
   await consoleCommand('swapctl', 'CF partition, 4 resident worker banks');
@@ -3402,6 +3403,7 @@ async function checkTelnetCapacity(expected) {
     const client = newClient(33000 + tty);
     await login(client, 'guest');
     await command('tty', '/dev/ttyp' + tty, client);
+    await command('echo "$USER:$LOGNAME:$SHELL"', '\r\nguest:guest:/bin/sh\r\n', client);
     await command('profile-hello', '\r\nHello from the 80286.\r\n', client);
     connected.push(client);
   }
@@ -3438,6 +3440,7 @@ async function checkTelnetCapacity(expected) {
   await waitFor('last terminal closed', () => last.finished);
   const replacement = newClient(33100);
   await login(replacement, 'operator');
+  await command('echo "$USER:$LOGNAME:$SHELL"', '\r\noperator:operator:/bin/sh\r\n', replacement);
   await command('tty', '/dev/ttyp' + (expected - 1), replacement);
   await command('echo new-output >&5', 'sh: bad file descriptor', replacement);
   await consoleCommand('cat /spool/last-terminal', '\r\nlast-output\r\n');

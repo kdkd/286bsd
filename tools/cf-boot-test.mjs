@@ -2860,7 +2860,7 @@ async function checkShellGetopts(serial) {
     await command('echo "$?:$OPTION:$OPTIND:${OPTARG-unset}"', '\r\n0:?:2:unset\r\n');
     await command('getopts a 2INVALID -a', 'usage: getopts');
     await command('echo "$?:$OPTION:$OPTIND"', '\r\n2:?:2\r\n');
-    await command('unset OPTIND OPTARG OPTION', prompt);
+    await command('unset OPTIND OPTARG OPTION USER LOGNAME SHELL', prompt);
     for (const name of ['A', 'B', 'D', 'E', 'F', 'G', 'H', 'I']) {
       await command(name + '=' + name.toLowerCase().repeat(145), prompt);
     }
@@ -2914,6 +2914,7 @@ async function checkExpandedShellVars(serial) {
   try {
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
+      await command('unset USER LOGNAME SHELL', prompt);
       await command('write /tmp/env.c int main(void){if(!getenv("EXPC")||getenv("LOCAL")||getenv("V33"))return 9;return 42;}', prompt);
       await command('cc /tmp/env.c', 'bytes of 80286 code');
       const output = await command('sh /spool/expanded-vars.sh', '\r\nchild-status=42\r\n');
@@ -3782,6 +3783,7 @@ async function checkWorkerEnvironment(command) {
     'value=getenv("COLOR"); if(!value || strcmp(value,argv[1])) return 43;',
     'if(getenv("HIDDEN") || !getenv("EMPTY") || *getenv("EMPTY")) return 44;',
     'if(strcmp(getenv("HOME"),"/root") || strcmp(getenv("TERM"),"cons25")) return 45;',
+    'if(strcmp(getenv("USER"),"root") || strcmp(getenv("LOGNAME"),"root") || strcmp(getenv("SHELL"),"/bin/sh")) return 49;',
     'value=getenv("PATH"); if(!value) return 46;',
     'if(!strcmp(argv[2],"defaults")){if(strcmp(value,"/bin:/sbin:/usr/bin:/usr/sbin:/root/bin")) return 47;}',
     'else if(strcmp(value,"/spool/bin:/bin")) return 48;',
@@ -6676,6 +6678,7 @@ async function checkExtendedShellVariables(serial) {
     }, 15000, '4M');
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
+      await command('unset USER LOGNAME SHELL', prompt);
       const output = await command('sh /spool/vars-pressure.sh', prompt);
       assert.match(output, /\r\nfill=53\r\nsh: variable table is full\r\n/);
       assert.match(output, /\r\nrolled-back=unset:unset:96\r\nretry=n:value\r\n/);
@@ -10867,7 +10870,7 @@ try {
       await command('echo "$?|${ONE+set}|${TWO+set}|${NAME+set}"', '\r\n0|||\r\n');
       await command('unset -vx ONE', 'sh: expected NAME');
       await command('unset EMPTY', prompt);
-      for (const name of ['CC', 'COPY']) await command('unset ' + name, prompt);
+      await command('unset CC COPY USER LOGNAME SHELL', prompt);
       const padded = ['D', 'E', 'F', 'G', 'H', 'I'].map(name => [name, 145]);
       const fill = [['A', 120], ['B', 120], ['C', 95], ...padded, ['J', 23]];
       for (const [name, length] of fill) {
