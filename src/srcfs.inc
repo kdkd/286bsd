@@ -124,14 +124,24 @@ proc_src_mount:
     jmp sys_return
 
 proc_src_entry:
+%ifdef CF_COMMAND_OVERLAYS
+    mov cx, SRC_RECORD
+    call vfs_user_span
+    jc syscall.invalid
+%else
     mov di, [bp+F_DX]
     mov ax, [user_sizes+bx]
     sub ax, SRC_RECORD
     cmp di, ax
     ja syscall.invalid
+%endif
     mov si, [bp+F_BX]
     cmp si, SRC_LOOKUP
     je .lookup
+%ifdef CF_COMMAND_OVERLAYS
+    cmp si, SRC_INDEX_COUNT
+    je .indexed_count
+%endif
     cmp si, [src_count]
     jae syscall.invalid
     call src_record_address
@@ -162,6 +172,15 @@ proc_src_entry:
     mov si, di
     mov di, [bp+F_DX]
     jmp .copy
+
+%ifdef CF_COMMAND_OVERLAYS
+; Zero means callers need ordinal enumeration for this source volume.
+.indexed_count:
+    test byte [src_flags], SRC_SORTED
+    jz vfs_empty
+    mov ax, [src_count]
+    jmp sys_return
+%endif
 
 ; Search for DS:SI. Return the ordinal in BX and record in ES:DI.
 ; Older source images use the original linear search.

@@ -475,6 +475,7 @@
 %define FS_SOURCE     10
 %define SRC_RECORD    64
 %define SRC_LOOKUP     0xffff
+%define SRC_INDEX_COUNT 0xfffe
 %define SRC_ROOT_HANDLE 0x8000  ; SYS_SRC_READ handle for a root catalog record
 %define SRC_SORTED      1
 %define SRC_EXTENDED    2

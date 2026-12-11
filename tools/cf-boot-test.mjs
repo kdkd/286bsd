@@ -2565,7 +2565,11 @@ async function checkFindDepth(command) {
     const paths = output.split('\r\n').slice(1, -1);
     assert.deepEqual(paths.sort(), expected.sort(), output);
   };
+  await command('srcmount', 'Mounted read-only /usr/src overlay');
   await find('/ -maxdepth 0', ['/']);
+  await find('/usr -path "*/ports/extra/zcat.c"', ['/usr/src/ports/extra/zcat.c']);
+  await find('/usr/src/ports/extra -name zcat.c -maxdepth 1', ['/usr/src/ports/extra/zcat.c']);
+  await find('/usr/share/man/man1 -name ls.1', ['/usr/share/man/man1/ls.1']);
   await find('/etc -mindepth 1 -maxdepth 1 -name fstab', ['/etc/fstab']);
   await find('/etc/fstab -mindepth 1', []);
   await find(`"${root}" -maxdepth 0`, [root]);

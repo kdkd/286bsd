@@ -228,14 +228,44 @@ cmd_find:
     cmp bx, U(files_end)
     jb .ram
     xor bx, bx
+%ifdef CF_COMMAND_OVERLAYS
+    mov byte [U(find_indexed)], 0
+    mov bx, SRC_INDEX_COUNT
+    call source_entry
+    jc .linear
+    test ax, ax
+    jnz .indexed
+.linear:
+    xor bx, bx
+    jmp .disk
+.indexed:
+    mov byte [U(find_indexed)], 1
+    call find_indexed_start
+    jc ok
+%endif
 .disk:
     call source_entry
     jc ok
     mov si, U(src_record)+1
+%ifdef CF_COMMAND_OVERLAYS
+    push si
+    mov di, [U(find_root)]
+    call match_child
+    pop si
+    jnc .source_entry_ready
+    cmp byte [U(find_indexed)], 0
+    jne ok
+    jmp .next_source
+.source_entry_ready:
+%endif
     call lookup_system
     jnc .next_source
     find_kind [U(src_record)]
+%ifdef CF_COMMAND_OVERLAYS
+    call find_print
+%else
     call find_child
+%endif
 .next_source:
     inc bx
     jmp .disk
@@ -245,6 +275,49 @@ cmd_find:
     say find_usage
     mov ax, 1
     ret
+
+%ifdef CF_COMMAND_OVERLAYS
+; AX is the index count. Locate the first record at or after root + '/' by
+; comparing its directory prefix. The root '/' already has the separator.
+find_indexed_start:
+    xor dx, dx
+    mov cx, ax
+.search:
+    cmp dx, cx
+    jae .found
+    mov bx, dx
+    add bx, cx
+    shr bx, 1
+    push dx
+    push cx
+    call source_entry
+    jc .error
+    mov si, U(src_record)+1
+    mov di, [U(find_root)]
+    mov cx, [U(find_root_length)]
+    repe cmpsb
+    jne .compared
+    cmp word [U(find_root_length)], 1
+    je .compared
+    cmp byte [si], '/'
+.compared:
+    pop cx
+    pop dx
+    jae .lower
+    lea dx, [bx+1]
+    jmp .search
+.lower:
+    mov cx, bx
+    jmp .search
+.found:
+    mov bx, cx
+    clc
+    ret
+.error:
+    add sp, 4
+    stc
+    ret
+%endif
 
 %ifdef CF_ROOT
 find_spool_walk:
@@ -552,6 +625,7 @@ find_pattern dw 0
 find_path_pattern dw 0
 find_type db 0
 find_print_action db 0
+find_indexed db 0
 find_root_length dw 0
 find_min_depth dw 0
 find_max_depth dw 0
