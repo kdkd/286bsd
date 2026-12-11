@@ -20,6 +20,8 @@ sed_split_program:
 .command:
     call skip_spaces
     je .next
+    cmp byte [si], '#'
+    je .comment
     cmp byte [si], ';'
     jne .save
     inc si
@@ -34,6 +36,7 @@ sed_split_program:
     call sed_script_boundary
     mov di, si
     mov al, [si]
+    jc .cut
 .trim:
     cmp di, bp
     jbe .cut
@@ -46,6 +49,15 @@ sed_split_program:
     test al, al
     jz .next
     inc si
+    jmp .command
+.comment:
+    lodsb
+    test al, al
+    jz .next
+    cmp al, 10
+    je .command
+    cmp al, 13
+    jne .comment
     jmp .command
 .next:
     add bx, 2
@@ -77,6 +89,8 @@ sed_script_boundary:
     je .replacement
     cmp al, 'y'
     je .replacement
+    cmp al, 'i'
+    je .insert
     call .separator
     jne .operation
     jmp .end_byte
@@ -100,6 +114,29 @@ sed_script_boundary:
 .end_byte:
     dec si
 .done:
+    clc
+    ret
+.insert:
+    call sed_insert_text
+    jc .flags
+.text:
+    lodsb
+    test al, al
+    jz .text_end
+    cmp al, 13
+    je .text_end
+    cmp al, 10
+    je .text_end
+    cmp al, 92
+    jne .text
+    call sed_insert_newline
+    jnc .text
+    lodsb
+    test al, al
+    jnz .text
+.text_end:
+    dec si
+    stc                         ; Preserve the inserted text's trailing blanks.
     ret
 .separator:
     cmp al, ';'
@@ -128,6 +165,35 @@ sed_script_boundary:
     ret
 .field_end:
     clc
+    ret
+
+sed_insert_text:
+    cmp byte [si], ' '
+    je .blank
+    cmp byte [si], 9
+    jne .escape
+.blank:
+    inc si
+    jmp sed_insert_text
+.escape:
+    cmp byte [si], 92
+    jne sed_insert_newline.invalid
+    inc si
+sed_insert_newline:
+    cmp byte [si], 13
+    jne .lf
+    inc si
+    cmp byte [si], 10
+    jne .done
+.lf:
+    cmp byte [si], 10
+    jne .invalid
+    inc si
+.done:
+    clc
+    ret
+.invalid:
+    stc
     ret
 
 ; Decode one substitution in place. Carry reports usage, with nonzero
@@ -254,11 +320,20 @@ sed_run_program:
 .done:
     ret
 .line_command:
+    cmp byte [si], 'i'
+    je .insert
     call sed_parse_operation
     jc .unsupported
     cmp di, U(sed_program_limit_address)-2
     ja .discard_stage
     stosw
+    jmp .next
+.insert:
+    inc si
+    call sed_insert_text
+    jc .unsupported
+    call sed_pack_insertion
+    jc .discard_stage
     jmp .next
 .unsupported:
     pop di
@@ -313,6 +388,8 @@ sed_program_address:
     call skip_spaces
     cmp byte [si], 'q'
     je .invalid
+    cmp byte [si], 'i'
+    je .invalid
     cmp dx, [di-2]
     ja .last
     jb .single
@@ -363,6 +440,52 @@ sed_program_address:
     mov ax, 1
     stc
 .saved:
+    ret
+
+sed_pack_insertion:
+    cmp di, U(sed_program_limit_address)-5
+    ja .full
+    mov ax, 'i'
+    stosw
+    push di
+    add di, 2
+.byte:
+    lodsb
+    test al, al
+    jz .finish
+    cmp al, 92
+    jne .store
+    call sed_insert_newline
+    jnc .newline
+    lodsb
+    test al, al
+    jnz .store
+    cmp di, U(sed_program_limit_address)-1
+    jae .overflow
+    mov al, 92
+    stosb
+    jmp .finish
+.newline:
+    mov al, 10
+.store:
+    cmp di, U(sed_program_limit_address)-1
+    jae .overflow
+    stosb
+    jmp .byte
+.finish:
+    mov al, 10
+    stosb
+    pop bx
+    mov ax, di
+    sub ax, bx
+    sub ax, 2
+    mov [bx], ax
+    clc
+    ret
+.overflow:
+    pop bx
+.full:
+    stc
     ret
 
 ; Copy only initialized matcher states and classes into the script bank.
@@ -504,7 +627,15 @@ sed_program_line:
     je .done
     cmp al, 'q'
     je .quit
+    cmp al, 'i'
+    je .insert
     call .print
+    jmp .next
+.insert:
+    lodsw
+    mov cx, ax
+    mov dx, si
+    call write_span
     jmp .next
 .quit:
     cmp byte [U(sed_print_only)], 0
@@ -572,5 +703,5 @@ sed_program_end dw 0
 sed_program_failed db 0
 sed_program_byte db 0
 sed_reference_max db 0
-sed_program_error db "sed: use s, p, d or q with a supported address",13,10,0
+sed_program_error db "sed: use s, p, d, q or i with a supported address",13,10,0
 sed_program_limit db "sed: pattern space exceeds 1024 bytes",13,10,0

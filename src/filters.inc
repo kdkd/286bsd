@@ -786,13 +786,15 @@ cmd_sed:
 .program:
     mov [U(text_input_path)], si
     call sed_split_program
-    jc .usage
+    jc sed_load_script.invalid
     cmp word [U(sed_script_count)], 1
     ja sed_run_program
     jb sed_empty_script
     mov si, [U(sed_scripts)]
     cmp byte [si], 'y'
     je sed_translate
+    cmp byte [si], 'i'
+    je sed_run_program
     cmp byte [si], 's'
     jne sed_addressed
     call sed_parse_substitution
@@ -966,63 +968,45 @@ sed_load_script:
     jc file_error
     mov di, [U(sed_script_end)]
     mov bx, [U(sed_script_count)]
+    cmp bx, SED_PROGRAM_MAX
+    jae .invalid
+    mov ax, di
+    add ax, cx
+    jc .workspace
+    cmp ax, U(sed_program_limit_address)
+    jae .workspace
     shl bx, 1
-.line:
-    jcxz .finish
-    lodsb
-    dec cx
-    test al, al
-    jz .invalid
-    cmp al, ' '
-    jbe .line
-    cmp al, '#'
-    je .comment
-    cmp bx, 2*SED_PROGRAM_MAX
-    jae .invalid
     mov [U(sed_scripts)+bx], di
-    add bx, 2
-    mov bp, di
-    add bp, LINE_MAX
-.copy:
-    cmp di, bp
-    jae .invalid
-    cmp di, U(sed_program_limit_address)-1
-    jae .invalid
-    stosb
-    jcxz .trim
+    xor bp, bp
+.byte:
+    jcxz .finish
     lodsb
     dec cx
     test al, al
     jz .invalid
+    stosb
     cmp al, 10
-    je .trim
+    je .newline
     cmp al, 13
-    jne .copy
-.trim:
-    cmp byte [di-1], ' '
-    ja .save
-    dec di
-    jmp .trim
-.save:
-    mov byte [di], 0
-    inc di
-    jmp .line
-.comment:
-    jcxz .finish
-    lodsb
-    dec cx
-    cmp al, 10
-    je .line
-    cmp al, 13
-    jne .comment
-    jmp .line
+    je .newline
+    inc bp
+    cmp bp, LINE_MAX
+    jbe .byte
+    jmp .invalid
+.newline:
+    xor bp, bp
+    jmp .byte
 .finish:
-    shr bx, 1
-    mov [U(sed_script_count)], bx
+    xor al, al
+    stosb
+    inc word [U(sed_script_count)]
     mov [U(sed_script_end)], di
     jmp ok
 .invalid:
     mov si, U(sed_script_error)
+    jmp sed_error
+.workspace:
+    mov si, U(sed_workspace_error)
     jmp sed_error
 
 sed_empty_script:
@@ -1248,6 +1232,8 @@ sed_addressed:
     sub word [U(sed_before)], 1
     sbb word [U(sed_before)+2], 0
     cmp byte [si], 's'
+    je sed_run_program
+    cmp byte [si], 'i'
     je sed_run_program
     call sed_parse_operation
     jc overlay_sed.usage

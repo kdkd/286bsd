@@ -4708,6 +4708,9 @@ async function checkSedAddresses(serial) {
     ['sed-config.sh', `sed '${configSed}' <<'EOF'\n${configInput}EOF\n`],
     ['sed-config-set', configured.map((value, index) => `s%@var${index}@%${value}%g\n`).join('')],
     ['sed-config-template', configured.map((_, index) => `@var${index}@`).join(' ') + '\n'],
+    ['sed-insert', ['# Header', '1i\\', '# Added before first;  ', '3i\\',
+      'first part\\', 'second part  ', 's/last/LAST/', ''].join('\r\n')],
+    ['sed-insert.sh', ['sed -n \'/^first$/i\\', 'chosen; as text  \' /spool/sed-lines', ''].join('\n')],
   ]) {
     writeFileSync(source, script);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, source]);
@@ -4750,6 +4753,7 @@ async function checkSedAddresses(serial) {
     const configOutput = execFileSync('sed', [configSed], { input: configInput, encoding: 'ascii' })
       .replaceAll('\n', '\r\n');
     await command('sh /spool/sed-config.sh', '\r\n' + configOutput + prompt);
+    await command('sh /spool/sed-insert.sh', '\r\nchosen; as text  \nat286% ');
     await command("echo third | sed -nEf '/spool/sed script'", '\r\nthird row\r\n');
     await command('sed -nE -f "/spool/sed script" /spool/sed-lines', '\r\nthird row\r\n');
     await command('echo first | sed -n -e p -f /spool/sed-empty-script', '\r\nfirst\r\nat286% ');
@@ -4782,6 +4786,8 @@ async function checkSedAddresses(serial) {
       ["-n 's/third/THIRD/; /^THIRD$/p' /spool/sed-lines", 'THIRD\r\n'],
       ["'/^xx*$/d; 3s/third/THIRD/' /spool/sed-lines", 'first\r\nTHIRD\r\nlast\r\n'],
       ['-f /spool/sed-config-set /spool/sed-config-template', configured.join(' ') + '\n'],
+      ['-f /spool/sed-insert /spool/sed-lines',
+        '# Added before first;  \nfirst\r\n' + longLine + 'first part\nsecond part  \nthird\r\nLAST\r\n'],
       [String.raw`'/^usr\/share$/s|usr|etc|' "/spool/sed pattern"`,
         '(root)\r\nrootroot\r\netc/share\r\nside\r\npath+file\r\n'],
       ["-n '2,3d' /spool/sed-lines", ''],
@@ -4856,6 +4862,7 @@ async function checkSedAddresses(serial) {
   console.log('Passed: sed s accepts the p flag and combines it with -n and g, preserving line endings.');
   console.log('Passed: sed -f reads a command after file comments, supports empty scripts, and rejects scripts above its limits.');
   console.log('Passed: sed runs numeric and regular expression addresses in command lists and handles the Autoconf escape script.');
+  console.log('Passed: sed i inserts literal text, including comments, semicolons and trailing blanks.');
   console.log('Passed: sed substitution uses the earliest start and longest match, with anchors, ranges, zero-width matches and long CF lines.');
 }
 
