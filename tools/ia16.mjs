@@ -247,6 +247,20 @@ trap sleep, ${constant('SYS_SLEEP_BLOCK')}, bx
 trap sbrk, ${constant('SYS_SBRK')}, bx
 trap isatty, ${constant('SYS_ISATTY')}, bx
 
+section .text.rename progbits alloc exec nowrite align=1
+global rename
+rename:
+    push bp
+    mov bp, sp
+    push si
+    mov dx, [bp+4]
+    mov si, [bp+6]
+    mov ax, ${constant('SYS_RENAME')}
+    int ${constant('SYSCALL')}
+    pop si
+    pop bp
+    ret
+
 %include "ia16-dirent.inc"
 %include "ia16-time.inc"
 %include "ia16-string.inc"
@@ -255,6 +269,10 @@ trap isatty, ${constant('SYS_ISATTY')}, bx
 %include "ia16-errors.inc"
 %define IA16_STREAM_DESCRIPTORS ${constant('VFS_FDS')}+3
 %include "ia16-stream.inc"
+%define IA16_TEMP_MONOTONIC ${constant('SYS_MONOTONIC')}
+%define IA16_TEMP_SYSCALL ${constant('SYSCALL')}
+%define IA16_TEMP_OPEN (${constant('O_RDWR')} | ${constant('O_CREAT')} | ${constant('O_EXCL')})
+%include "ia16-temp.inc"
 
 section .text.clock_gettime progbits alloc exec nowrite align=1
 global clock_gettime
@@ -778,6 +796,7 @@ SECTIONS {
     writeFileSync(join(directory, 'ia16-strto.inc'), readFileSync(new URL('./ia16-strto.inc', import.meta.url)));
     writeFileSync(join(directory, 'ia16-errors.inc'), readFileSync(new URL('./ia16-errors.inc', import.meta.url)));
     writeFileSync(join(directory, 'ia16-stream.inc'), readFileSync(new URL('./ia16-stream.inc', import.meta.url)));
+    writeFileSync(join(directory, 'ia16-temp.inc'), readFileSync(new URL('./ia16-temp.inc', import.meta.url)));
     writeFileSync(join(directory, 'ia16-utsname.inc'), readFileSync(new URL('./ia16-utsname.inc', import.meta.url)));
     writeFileSync(join(directory, 'worker-socket.inc'), readFileSync(new URL('../src/worker-socket.inc', import.meta.url)));
     mkdirSync(join(directory, 'include'));

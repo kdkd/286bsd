@@ -169,6 +169,7 @@ ia16_error_table:
     dw 9, ia16_bad_descriptor
     dw 12, ia16_no_memory
     dw 14, ia16_bad_address
+    dw 17, ia16_file_exists
     dw 22, ia16_invalid_argument
     dw 27, ia16_file_too_large
     dw 34, ia16_range_error
@@ -178,6 +179,7 @@ ia16_io_error db "Input/output error",0
 ia16_bad_descriptor db "Bad file descriptor",0
 ia16_no_memory db "Cannot allocate memory",0
 ia16_bad_address db "Bad address",0
+ia16_file_exists db "File exists",0
 ia16_invalid_argument db "Invalid argument",0
 ia16_file_too_large db "File too large",0
 ia16_range_error db "Result too large",0

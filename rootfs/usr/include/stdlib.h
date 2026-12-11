@@ -16,5 +16,6 @@ void free(void *);
 void exit(int);
 #ifdef __ia16__
 const char *getprogname(void);
+int mkstemp(char *);
 #endif
 #endif

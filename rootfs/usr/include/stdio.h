@@ -31,6 +31,7 @@ int vsnprintf(char *, size_t, const char *, va_list);
 void perror(const char *);
 int fileno(FILE *);
 FILE *freopen(const char *, const char *, FILE *);
+int rename(const char *, const char *);
 #endif
 int getchar(void);
 int fgetc(FILE *);
