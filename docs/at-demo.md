@@ -32,6 +32,7 @@ meminfo
 df -h
 vmstat -i
 ifconfig ne0
+banner -w 40 286BSD
 ```
 
 The boot report gives the CPU family, the 286 clock estimate, the
@@ -109,6 +110,7 @@ time /spool/bin/npxbench 1024
 time /spool/bin/npxbench -s 1024
 /spool/bin/pmcheck
 echo $?
+dmesg | tail -n 1
 ```
 
 On an AT with a usable 80287, the first benchmark identifies the x87
@@ -151,6 +153,10 @@ status 126. The Telnet session remained available afterward.
 On the split CF build, `dmesg` records the last user fault with its
 process ID and register values. The vector and error fields use
 65535 when the kernel has no corresponding value.
+The AT recorded vector 13 with error code 0 after `pmcheck`.
+
+`banner -w 24 BSD | cksum` reported `1519452241 562` on the AT,
+matching the FreeBSD 2.2.8 banner output with CF line endings.
 
 In a serial console test, the AT fetched `primes.c` over HTTP, verified
 its checksum, and compiled it with the native `cc`. Generating the 49
