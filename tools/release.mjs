@@ -544,17 +544,28 @@ try {
       '22 17 29 2 4 /tmp/task calendar-match',
       '22 17 1 2 4 /tmp/task weekday-match',
       '22 17 29 2 7 /tmp/task date-match',
+      '20-24/2,59 16-18 15,29 1-3 1 /tmp/task range-match',
+      '*/11 17 */2 2 4 /tmp/task stepped-match',
       '22 17 * 2 3 /tmp/task wrong-weekday',
       '22 17 28 2 * /tmp/task wrong-date',
       '23 17 * * * /tmp/task wrong-minute',
+      '22 17 */2 2 1 /tmp/task wrong-stepped-day',
     ];
     for (const [index, entry] of schedules.entries()) {
       await command((index ? 'append' : 'write') + ' /tmp/crontab ' + entry);
     }
     const jobs = await command('cron -n /tmp/crontab', '\r\ncalendar-match\r\n');
     assert.ok(jobs.includes('\r\nweekday-match\r\n') && jobs.includes('\r\ndate-match\r\n'), jobs);
+    assert.ok(jobs.includes('\r\nrange-match\r\n') && jobs.includes('\r\nstepped-match\r\n'), jobs);
     assert.ok(!jobs.includes('wrong-'), jobs);
     await command('echo $?', '\r\n0\r\n');
+    await command('write /tmp/badcron */0 17 * * * /tmp/task wrong-invalid');
+    await command('append /tmp/badcron */11 17 * * * /tmp/no-job');
+    await command('append /tmp/badcron 22 17 * * * /tmp/task after-failed-job');
+    const rejected = await command('cron -n /tmp/badcron', '\r\ncron: invalid entry or job failed\r\n');
+    assert.match(rejected, /\r\nafter-failed-job\r\n/);
+    assert.doesNotMatch(rejected, /\r\nwrong-invalid\r\n|cannot read crontab/);
+    await command('echo $?', '\r\n1\r\n');
     await command('fetch', '\r\nusage: fetch ');
     await command('ftpget', '\r\nusage: ftpget ');
     await command('tftpput', '\r\nusage: tftpput ');

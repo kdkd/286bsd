@@ -1,9 +1,14 @@
 #include <fcntl.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/time.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
+#define FIELD_STAR 1
+#define FIELD_MATCH 2
+#define MAX_STEP 32767
 
 int readln(int fd, char *line)
 {
@@ -31,10 +36,64 @@ int readln(int fd, char *line)
     return n || at;
 }
 
+int field_number(char *line, int *at, int maximum)
+{
+    int value=0;
+    int limit=maximum/10, tail=maximum%10;
+    char digit=line[*at];
+
+    if (digit<'0' || digit>'9') return -1;
+    while (digit>='0' && digit<='9') {
+        if (value>limit || (value==limit && digit-'0'>tail)) return -1;
+        value=value*10+digit-'0';
+        *at=*at+1;
+        digit=line[*at];
+    }
+    return value;
+}
+
+int match_field(char *line, int *at, int first, int last, int value)
+{
+    int low, high, step, range;
+    int flags=0;
+
+    if (line[*at]=='*') flags=FIELD_STAR;
+    for (;;) {
+        range=0;
+        if (line[*at]=='*') {
+            low=first;
+            high=last;
+            range=1;
+            *at=*at+1;
+        } else {
+            low=field_number(line,at,last);
+            if (low<first) return -1;
+            high=low;
+            if (line[*at]=='-') {
+                *at=*at+1;
+                high=field_number(line,at,last);
+                if (high<low) return -1;
+                range=1;
+            }
+        }
+        step=1;
+        if (line[*at]=='/') {
+            if (!range) return -1;
+            *at=*at+1;
+            step=field_number(line,at,MAX_STEP);
+            if (step<1) return -1;
+        }
+        if (value>=low && value<=high && (value-low)%step==0) flags=flags|FIELD_MATCH;
+        if (!value && last==7 && high==7 && (7-low)%step==0) flags=flags|FIELD_MATCH;
+        if (line[*at]!=',') return flags;
+        *at=*at+1;
+    }
+}
+
 int match(char *line, char *clock)
 {
     char max[5];
-    int at, i, val, state, mday, good;
+    int at, i, first, state, mday, good;
 
     max[0]=59;
     max[1]=23;
@@ -47,29 +106,18 @@ int match(char *line, char *clock)
     while (line[at]==' ' || line[at]==9) at=at+1;
     if (!line[at] || line[at]=='#') return 0;
     for (i=0; i<5; i++) {
-        if (line[at]=='*') {
-            state=1;
-            at=at+1;
-        } else {
-            if (line[at]<'0' || line[at]>'9') return -1;
-            val=0;
-            while (line[at]>='0' && line[at]<='9') {
-                val=val*10+line[at]-'0';
-                if (val>max[i]) return -1;
-                at=at+1;
-            }
-            if (!val && (i==2 || i==3)) return -1;
-            if (i==4 && val==7) val=0;
-            state=2*(val==clock[i+1]);
-        }
+        first=i==2 || i==3;
+        state=match_field(line,&at,first,max[i],clock[i+1]);
+        if (state<0) return -1;
         if (line[at]!=' ' && line[at]!=9) return -1;
         while (line[at]==' ' || line[at]==9) at=at+1;
         if (i==2) mday=state;
         else if (i==4) {
-            /* An exact day match takes precedence over the other day.
-               A wildcard requires the other day field to match. */
-            if ((!state && mday<2) || (!mday && state<2)) good=0;
-        } else if (!state) good=0;
+            /* An asterisk in either field requires both days to match. */
+            if ((state|mday)&FIELD_STAR) state=state&mday;
+            else state=state|mday;
+            if (!(state&FIELD_MATCH)) good=0;
+        } else if (!(state&FIELD_MATCH)) good=0;
     }
     if (line[at]!='/') return -1;
     if (good) return at;
@@ -99,7 +147,7 @@ int run(char *line, int fd)
         close(0);
         if (*arg) execl(line,line,arg,0);
         else execl(line,line,0);
-        return 127;
+        exit(127);
     }
     if (waitpid(pid,status,0)!=pid) return -1;
     return status[0];

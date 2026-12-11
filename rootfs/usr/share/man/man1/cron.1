@@ -18,7 +18,9 @@ DESCRIPTION
      executable and one optional argument. Separate fields with spaces
      or tabs. Blank lines and lines starting with # are ignored.
 
-     Use * or a decimal number for each field.
+     Use * for every value, 4-8 for a range, or 1,4-8 for a list.
+     Add /N to a range or * to select every Nth value, starting at
+     the low end of the range. The step must be positive.
 
          minute        0 through 59
          hour          0 through 23
@@ -26,14 +28,13 @@ DESCRIPTION
          month         1 through 12
          day of week   0 through 7, with 0 and 7 both Sunday
 
-     Minute, hour, and month must match. When both day fields are
-     numbers, either may match. When one day field is *, the other
-     determines matching. Lines may contain up to 159 characters.
+     Minute, hour, and month must match. Either day field may match
+     when both are restricted. If either day field starts with *,
+     both day fields must match. Lines may contain up to 159 characters.
 
      Jobs inherit cron's working directory, standard output, and
      standard error. Standard input is closed. Entries use literal
-     arguments, and shell operators, quoting, ranges, and lists are
-     unsupported. A job that spans several minutes can delay the next
+     arguments. A job that spans several minutes can delay the next
      check. Cron skips minutes that elapsed while it was busy.
 
      The one-shot exit status is 0 on success and 1 on a crontab, clock,
