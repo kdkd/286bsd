@@ -458,6 +458,8 @@ try {
     await command('getconf PATH_MAX /spool', '\r\n64\r\n');
     await command("stat -f '%HT%T' /etc /dev/null", '\r\nDirectory/\r\nCharacter Device\r\n');
     await command('man stat | head -n 1', '\r\nSTAT(1)');
+    await command('basename -s .c /usr/src/one.c /root/two.c', '\r\none\r\ntwo\r\n');
+    await command('dirname /usr/src/one.c /root/two.c', '\r\n/usr/src\r\n/root\r\n');
     const rotated = Buffer.from('Nm\r\n'.repeat(385)).subarray(0, 1537);
     const rotatedChecksum = createHash('md5').update(rotated).digest('hex');
     await command('yes Az | head -c 1537 | caesar 13 | md5', '\r\n' + rotatedChecksum + '\r\n');
@@ -468,7 +470,7 @@ try {
     await command('yes BSD | head -c 1537 | tee /spool/tee-a /spool/tee-b | md5', '\r\n' + checksum + '\r\n');
     await command('cmp -s /spool/tee-a /spool/tee-b && echo tee-ok', '\r\ntee-ok\r\n');
     await command('md5 -q /spool/tee-a', '\r\n' + checksum + '\r\n');
-    await command('rm /spool/tee-a /spool/tee-b');
+    await command('rm -v /spool/tee-a /spool/tee-b', '\r\n/spool/tee-a\r\n/spool/tee-b\r\n');
     await command('man tee | head -n 1', '\r\nTEE(1)');
     await command('echo alpha | paste -d , - -', '\r\nalpha,\r\n');
     await command("printf '%s %04x\\n' ready 0x2a", '\r\nready 002a\r\n');

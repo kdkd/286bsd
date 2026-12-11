@@ -2609,9 +2609,12 @@ async function checkRemoveOperands(command) {
   await command('echo $?', '\r\n1\r\n');
   await command('test -f /spool/remove-other', prompt);
   await command('echo $?', '\r\n1\r\n');
-  await command('rm -f /spool/remove-missing "/spool/remove dir/keep me"', prompt);
+  const removed = await command('rm -fv /spool/remove-missing "/spool/remove dir/keep me"',
+    '\r\n/spool/remove dir/keep me\r\n');
+  assert.doesNotMatch(removed, /\r\n\/spool\/remove-missing\r\n/);
   await command('echo $?', '\r\n0\r\n');
-  await command('rm -f /etc/fstab', 'Read-only filesystem');
+  const readOnly = await command('rm -v /etc/fstab', 'Read-only filesystem');
+  assert.doesNotMatch(readOnly, /\r\n\/etc\/fstab\r\n/);
   await command('echo $?', '\r\n1\r\n');
   await command('rm -f "/spool/remove dir"', 'Read-only filesystem');
   await command('echo $?', '\r\n1\r\n');
@@ -2649,7 +2652,9 @@ async function checkRemoveOperands(command) {
   await command('rm -rf "/spool/rm tree/one/..//"', 'Read-only filesystem');
   await command('rm -rf /spool', 'Read-only filesystem');
   await command('cat "/spool/rm tree/one/two/leaf"', '\r\nCF bytes\r\n');
-  await command('rm -Rf /spool/rm-missing "/spool/rm tree" /tmp/rm-tree/', prompt);
+  const treePaths = await command('rm -Rfv /spool/rm-missing "/spool/rm tree" /tmp/rm-tree/',
+    '\r\n/tmp/rm-tree/one/leaf\r\n/tmp/rm-tree/one\r\n/tmp/rm-tree\r\n');
+  assert.match(treePaths, /\r\n\/spool\/rm tree\/one\/two\/leaf\r\n\/spool\/rm tree\/one\/two\r\n/);
   await command('echo $?', '\r\n0\r\n');
   await command('test -e "/spool/rm tree" -o -e /tmp/rm-tree', prompt);
   await command('echo $?', '\r\n1\r\n');

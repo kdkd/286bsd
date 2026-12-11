@@ -1,4 +1,7 @@
 %ifdef CF_COMMAND_OVERLAYS
+%define REMOVE_FORCE 1
+%define REMOVE_VERBOSE 2
+
 cmd_rmdir:
     mov ax, U(remove_directory)
     xor bx, bx
@@ -10,7 +13,7 @@ cmd_rm:
 
 remove_arguments:
     mov [U(remove_action)], ax
-    mov byte [U(remove_force)], 0
+    mov byte [U(remove_flags)], 0
 .options:
     cmp byte [si], '-'
     jne .paths
@@ -27,8 +30,13 @@ remove_arguments:
 .flag:
     lodsb
     cmp al, 'f'
+    jne .verbose
+    or byte [U(remove_flags)], REMOVE_FORCE
+    jmp .more_flags
+.verbose:
+    cmp al, 'v'
     jne .recurse
-    mov byte [U(remove_force)], 1
+    or byte [U(remove_flags)], REMOVE_VERBOSE
     jmp .more_flags
 .recurse:
     cmp al, 'r'
@@ -48,7 +56,7 @@ remove_arguments:
 .paths:
     cmp byte [si], 0
     jne .spelling
-    cmp byte [U(remove_force)], 0
+    test byte [U(remove_flags)], REMOVE_FORCE
     jne ok
     jmp .usage
 .spelling:
@@ -119,8 +127,8 @@ shell_one_path:
 remove_action dw 0
 remove_name dw 0
 remove_result dw 0
-remove_force db 0
-remove_usage db "usage: rm [-fRr] FILE ... or rmdir DIR ...",13,10,0
+remove_flags db 0
+remove_usage db "usage: rm [-fRrv] FILE ... or rmdir DIR ...",13,10,0
 
 ; Keep the traversal path separate from the canonical lookup scratch.
 remove_tree_path equ root_buffer_a
@@ -322,18 +330,34 @@ remove_tree_append:
     mov si, U(remove_tree_path)
     clc
     ret
+
+remove_spool_result:
+    test ax, ax
+    jnz write_error
+remove_success:
+    test byte [U(remove_flags)], REMOVE_VERBOSE
+    je ok
+    mov si, [U(remove_name)]
+    call print
+    say newline
+    jmp ok
 %else
 %define remove_directory cmd_rmdir
 %define remove_file cmd_rm
+%define remove_spool_result spool_path_result
+%define remove_success ok
 %endif
 
 remove_directory:
+%ifdef CF_COMMAND_OVERLAYS
+    mov [U(remove_name)], si
+%endif
     call resolve_path
     jc write_error
 %ifdef CF_ROOT
     mov cx, SPOOL_RMDIR
     call spool_directory_edit
-    jnc spool_path_result
+    jnc remove_spool_result
 %endif
     call lookup_ram
     jc write_error
@@ -352,7 +376,7 @@ remove_directory:
     pop di
     call mark_file_changed
     mov byte [di], 0
-    jmp ok
+    jmp remove_success
 .nonempty:
     pop di
     say dir_nonempty
@@ -371,7 +395,7 @@ remove_file:
     mov dx, si
     mov cx, 2
     sys SYS_SPOOL_DIRECTORY
-    jmp spool_path_result
+    jmp remove_spool_result
 .ram:
 %endif
     call lookup_ram
@@ -380,7 +404,7 @@ remove_file:
     je write_error
     call mark_file_changed
     mov byte [di], 0
-    jmp ok
+    jmp remove_success
 .program:
     mov di, U(executable_directory)
     call match_child
@@ -391,11 +415,9 @@ remove_file:
     cmp byte [U(executable_ready)], 0
     je .missing
     mov byte [U(executable_ready)], 0
-    jmp ok
+    jmp remove_success
 .missing:
 %ifdef CF_COMMAND_OVERLAYS
-    cmp byte [U(remove_force)], 0
-    je file_error
     mov si, [U(remove_name)]
     call file_kind
     jnc write_error
@@ -404,6 +426,8 @@ remove_file:
     jc file_error
     call source_find
     jnc write_error
+    test byte [U(remove_flags)], REMOVE_FORCE
+    je file_error
     jmp ok
 %else
     jmp file_error
