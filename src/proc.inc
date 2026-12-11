@@ -1295,18 +1295,21 @@ proc_netstat:
 %ifdef CF_NATIVE_SOCKETS
     call inetd_print_ports
 %else
-    mov si, netstat_listener
+    mov ax, 23
+    call tcp_print_builtin_listener
+%ifdef CF_HTTP
+    mov ax, 80
+    call tcp_print_builtin_listener
+%endif
+    mov ax, 21
+    call tcp_print_builtin_listener
+    mov si, netstat_tftp_listener
     call tty_puts
 %endif
     cmp byte [ftp_armed], 0
     je .connections
-%ifdef CF_NATIVE_SOCKETS
     mov ax, 2120
     call tcp_print_builtin_listener
-%else
-    mov si, netstat_passive
-    call tty_puts
-%endif
 .connections:
     mov di, tcp_sessions
 .next:
@@ -1420,6 +1423,18 @@ proc_netstat:
     mov si, routes_gateway
     call tty_puts
     jmp .done
+
+; The built-in listeners use either two or four digits for their port.
+tcp_print_builtin_listener:
+    mov si, netstat_tcp
+    call tty_puts
+    call kdecimal
+    mov si, tcp_listener_state
+    cmp ax, 100
+    jae .state
+    mov si, tcp_listener_padding
+.state:
+    jmp tty_puts
 
 kaddress:
     mov cx, 4
@@ -1576,16 +1591,10 @@ netstat_stats_table:
     dw nic_input_packets, nic_output_packets, arp_input_packets
     dw ipv4_input_packets, tcp_input_packets, udp_input_packets, icmp_input_packets
 %endif
-%ifndef CF_NATIVE_SOCKETS
-netstat_listener db "tcp   *.23                *.*                  LISTEN",13,10
-%ifdef CF_HTTP
-                 db "tcp   *.80                *.*                  LISTEN",13,10
-%endif
-                 db "tcp   *.21                *.*                  LISTEN",13,10
-                 db "udp   *.69                *.*",13,10,0
-netstat_passive db "tcp   *.2120              *.*                  LISTEN",13,10,0
-%endif
+netstat_tftp_listener db "udp   *.69                *.*",13,10,0
 netstat_tcp db "tcp   *.",0
+tcp_listener_padding db "  "
+tcp_listener_state db "              *.*                  LISTEN",13,10,0
 netstat_spacing db "                ",0
 netstat_established db "  ESTABLISHED",13,10,0
 %ifdef CF_NATIVE_SOCKETS

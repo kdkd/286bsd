@@ -1,10 +1,8 @@
 SH(1)  286BSD General Commands
 
 Start jobs with &. Use jobs, fg, bg, stop, kill, and wait PID.
-On disk-loaded CF, wait PID returns the job's status. Use wait without
-a PID to collect all background jobs and return zero. A stopped job is
-left available to resume and makes wait return 148. Ctrl-C interrupts
-the wait and returns 130.
+On disk-loaded CF, wait returns the job status. With no PID, it collects
+all background jobs. A stopped job returns 148 and can still be resumed.
 
 Use | for pipes and <, >, or >> for redirection. Put spaces around them.
 
@@ -43,4 +41,3 @@ returns the last command's status. The assignment can be an element
 of a command list. End the pipeline with 2>&1 to capture standard
 error along with standard output. Bare set and export can feed a
 pipeline that selects variables for capture.
-Disk-loaded CF supports arithmetic with $((EXPR)).

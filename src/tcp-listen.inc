@@ -226,21 +226,7 @@ tcp_user_listener_netstat:
 .done:
     ret
 
-; The built-in listeners use either two or four digits for their port.
-tcp_print_builtin_listener:
-    mov si, netstat_tcp
-    call tty_puts
-    call kdecimal
-    mov si, tcp_listener_state
-    cmp ax, 100
-    jae .state
-    mov si, tcp_listener_padding
-.state:
-    jmp tty_puts
-
 tcp_listener_label db "tcp   ",0
-tcp_listener_padding db "  "
-tcp_listener_state db "              *.*                  LISTEN",13,10,0
 
 %macro tcp_user_listener_bss 0
 tcp_listener_port resw 1

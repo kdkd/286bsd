@@ -41,11 +41,10 @@ inetd_print_ports:
     jb .tcp
     test byte [inetd_disabled], INETD_TFTP
     jnz .done
-    mov si, inetd_port_tftp
+    mov si, netstat_tftp_listener
     jmp tty_puts
 .done:
     ret
 
 inetd_tcp_ports db INETD_TELNET,23, INETD_HTTP,80, INETD_FTP,21
 inetd_tcp_ports_end:
-inetd_port_tftp db "udp   *.69                *.*",13,10,0
