@@ -2,6 +2,8 @@
 #include <sys/time.h>
 #include <unistd.h>
 
+static int julian;
+
 static int month_length(int month, int year)
 {
     if (month == 2) {
@@ -38,7 +40,8 @@ static int spaces(int count)
 static int numeric(int value, int width)
 {
     if (value >= 1000) putchar('0' + value / 1000);
-    if (value >= 100) putchar('0' + value / 100 % 10);
+    if (width == 3 || value >= 100)
+        putchar(value >= 100 ? '0' + value / 100 % 10 : ' ');
     if (width >= 2 || value >= 10)
         putchar(value >= 10 ? '0' + value / 10 % 10 : ' ');
     return putchar('0' + value % 10);
@@ -48,25 +51,28 @@ static int caption(int month, int year, int pad)
 {
     char *names = "January  February March    April    May      June     July     August   SeptemberOctober  November December ";
     int offset = (month - 1) * 9, name_length = 9, len, left, i;
+    int width = julian ? 27 : 20;
     while (names[offset + name_length - 1] == ' ') name_length--;
     len = name_length;
     if (year) {
         len += 2 + (year >= 10) + (year >= 100) + (year >= 1000);
     }
-    left = (20 - len) / 2;
+    left = (width - len) / 2;
     spaces(left);
     for (i = 0; i < name_length; i++) putchar(names[offset + i]);
     if (year) {
         putchar(' ');
         numeric(year, 0);
     }
-    if (pad) spaces(20 - left - len);
+    if (pad) spaces(width - left - len);
     return 0;
 }
 
 static int week_row(int month, int year, int week, int pad)
 {
     int start, days, first, last, cell, day, skipped;
+    int before = julian ? preceding_days(month, year) : 0;
+    int width = julian ? 3 : 2;
     start = first_weekday(month, year);
     days = month_length(month, year);
     skipped = year == 1752 && month == 9;
@@ -77,10 +83,10 @@ static int week_row(int month, int year, int week, int pad)
     for (cell = 0; cell < last; cell++) {
         if (cell) putchar(' ');
         day = first + cell;
-        if (day < 1 || day > days) spaces(2);
+        if (day < 1 || day > days) spaces(width);
         else {
             if (skipped && day >= 3) day += 11;
-            numeric(day, 2);
+            numeric(day + before, width);
         }
     }
     return 0;
@@ -88,7 +94,7 @@ static int week_row(int month, int year, int week, int pad)
 
 static int show(int month, int year)
 {
-    int cols = 3, first, limit, col, row, weeks = 6;
+    int cols = julian ? 2 : 3, first, limit, col, row, weeks = 6;
     first = 1;
     limit = 12;
     if (month) {
@@ -99,7 +105,7 @@ static int show(int month, int year)
         if (year == 1752 && month == 9) weeks -= 11;
         weeks = (weeks + 6) / 7;
     } else {
-        spaces(30);
+        spaces(julian ? 26 : 30);
         numeric(year, 0);
         puts("");
     }
@@ -111,7 +117,7 @@ static int show(int month, int year)
         putchar('\n');
         for (col = 0; col < cols; col++) {
             if (col) spaces(2);
-            fputs("Su Mo Tu We Th Fr Sa", stdout);
+            fputs(julian ? " Su  Mo  Tu  We  Th  Fr  Sa" : "Su Mo Tu We Th Fr Sa", stdout);
         }
         putchar('\n');
         for (row = 0; row < weeks; row++) {
@@ -138,13 +144,20 @@ static int number(char *text, int maximum)
     return value;
 }
 
+static int usage(void)
+{
+    fputs("usage: cal [-jy] [[month] year]\n", stderr);
+    return 2;
+}
+
 int main(int argc, char **argv)
 {
     unsigned char clock[7];
     int full = 0, option, month = 0, year, count;
-    while ((option = getopt(argc, argv, "y")) != -1) {
+    while ((option = getopt(argc, argv, "jy")) != -1) {
         if (option == 'y') full = 1;
-        else return 2;
+        else if (option == 'j') julian = 1;
+        else return usage();
     }
     count = argc - optind;
     if (!count) {
@@ -155,12 +168,12 @@ int main(int argc, char **argv)
         if (!full) month = clock[4];
         year = 1900 + clock[6];
     } else {
-        if (count > 2) return 2;
+        if (count > 2) return usage();
         year = number(argv[argc-1], 9999);
-        if (!year) return 2;
+        if (!year) return usage();
         if (count == 2) {
             month = number(argv[optind], 12);
-            if (!month || full) return 2;
+            if (!month || full) return usage();
         }
     }
     return show(month, year);

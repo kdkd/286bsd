@@ -1,0 +1,22 @@
+CAL(1)                       286BSD Commands                       CAL(1)
+
+NAME
+     cal - display a calendar
+
+SYNOPSIS
+     cal [-jy] [[month] year]
+
+DESCRIPTION
+     With no operands, cal displays the month from the hardware clock.
+     Specify a year from 1 to 9999 to display the entire year. Specify
+     a month from 1 to 12 before the year to display that month.
+
+     -j   Number the days of the year, starting at 1 on January 1.
+     -y   Display the whole year without a month operand.
+
+     The calendar follows the British changeover in September 1752.
+     September 2 is followed by September 14. The corresponding day
+     numbers in -j output are 246 and 258.
+
+SEE ALSO
+     calendar(1), date(1)

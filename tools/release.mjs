@@ -305,6 +305,9 @@ async function installWorkstation(image) {
     await command('test -f "$TMP" && rm "$TMP" && echo mktemp-prefix-ok', '\r\nmktemp-prefix-ok\r\n');
     await command('zrun /spool/midnight.z3', storySignal);
     await command('cal 2 2024', '\r\n25 26 27 28 29\r\n');
+    await command('cal -j 9 1752', '\r\n        245 246 258 259 260\r\n');
+    await command('cal -j 12 2024', '\r\n364 365 366\r\n');
+    await command('man cal | head -n 1', '\r\nCAL(1)');
     await command("printf '2/29\\tLeap day\\n3/1\\tMarch begins\\n' | calendar -f - -t 29.2.2024",
       '\r\n2/29\tLeap day\r\n3/1\tMarch begins\r\n');
     await command('echo abcdef | dd bs=3 count=1 status=none', '\r\nabcat286% ');

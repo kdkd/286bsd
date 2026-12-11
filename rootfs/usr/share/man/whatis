@@ -4,6 +4,7 @@ arithmetic(6) - practice mental arithmetic at the terminal
 awk(1) - select text records and print their fields
 bcd(6) - display text as punch cards
 caesar(6) - rotate letters or recover a Caesar-shifted message
+cal(1) - display a calendar
 calendar(1) - print upcoming reminders
 cat(1) - copy, number or squeeze lines from a file
 cc(1) - compile C programs for the 80286

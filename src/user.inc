@@ -1400,7 +1400,6 @@ home_operator db "/home/"
 account_operator db "operator",0
 job_stopped db "^Z",13,10,"Stopped",13,10,0
 flag_background db "&",0
-seconds db " seconds",13,10,0
 spin_started db "started PID ",0
 %ifndef CF_COMMAND_OVERLAYS
 worker_msg db "sh: no such job or no free process slot",13,10,0
