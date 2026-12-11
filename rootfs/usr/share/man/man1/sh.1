@@ -13,8 +13,8 @@ Pipes hold 1024 bytes in RAM or 65535 on CF.
 
 Set NAME=value. Use $NAME, ${NAME}, or ${#NAME} for its length.
 Double quotes preserve spaces. Single quotes preserve literals.
-Use export NAME[=VALUE] ... to pass variables to programs and export by itself to
-list exported variables. Use unset to remove a variable. In read NAME ...,
+Use export NAME[=VALUE] ... to pass variables to programs. Bare export lists
+them. Use unset to remove a variable. In read NAME ...,
 the last name gets the rest.
 $$ is the shell PID. $! is the last background PID.
 eval WORD ... runs shell text.
