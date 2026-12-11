@@ -968,6 +968,8 @@ Local integer and character arrays accept brace initializers. Elements
 take their values when the declaration runs, and unused elements are zero.
 Local character arrays also accept quoted strings, including adjacent
 literals. A string that exactly fills the array leaves off its final NUL.
+Compare a byte pointer with an array name to check whether it points to
+the first element of that array.
 Omit the bound in `int values[] = {1, 2}` or `char msg[] = "hello"` to
 let the compiler count the elements. An inferred string size includes its NUL.
 File-scope enums supply signed word constants for expressions, array bounds,

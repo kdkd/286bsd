@@ -91,6 +91,19 @@ export async function checkLocalArrays(command) {
   await command('cc ' + source, 'bytes of 80286 code');
   await command('echo Z | ./a.out', prompt);
   await command('echo $?', '\r\n56\r\n');
+  const comparisons = [
+    'static char file_bytes[2];',
+    'int main(void){char local[2], other[2]; char *p=local; char *q=file_bytes;',
+    'if(p!=local || local!=p || p==other || q!=file_bytes || file_bytes!=q) return 1;',
+    'p=&local[1]; q=&file_bytes[1]; if(p==local || q==file_bytes) return 2; return 74;}',
+  ];
+  for (const [index, line] of comparisons.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out', prompt);
+  await command('echo $?', '\r\n74\r\n');
+  console.log('Passed: native pointer comparisons use the first element address of local and file-scope arrays.');
   for (const invalid of [
     'char big[767]; int wide[1];',
     'char same[2]; int same[3];',

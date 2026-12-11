@@ -487,8 +487,7 @@ cc_factor:
 %ifdef CF_COMMAND_OVERLAYS
     call cc_pointer_symbol
     jz .scalar
-    call skip_spaces
-    cmp byte [si], '['
+    call cc_at_subscript
     je cc_pointer_read
     call cc_word_symbol
     jz .scalar
@@ -516,8 +515,7 @@ cc_factor:
 .global:
     call cc_getopt_pointer
     jne .global_word
-    call skip_spaces
-    cmp byte [si], '['
+    call cc_at_subscript
     je cc_getopt_index_argument
 .global_word:
     call .read
@@ -827,8 +825,7 @@ cc_sizeof_value:
     jnc .word
     ret
 .local:
-    call skip_spaces
-    cmp byte [si], '['
+    call cc_at_subscript
     jne .local_size
     call cc_pointer_symbol
     jz cc_call_error
@@ -839,8 +836,7 @@ cc_sizeof_value:
     jz .word
     jmp .byte_size
 .array_value:
-    call skip_spaces
-    cmp byte [si], '['
+    call cc_at_subscript
     jne .array
     cmp byte ARRAY_TYPE(bx), 0
 .index:
@@ -1132,8 +1128,7 @@ cc_assign:
 %ifdef CF_COMMAND_OVERLAYS
     call cc_pointer_symbol
     jz .scalar
-    call skip_spaces
-    cmp byte [si], '['
+    call cc_at_subscript
     je cc_pointer_write
 .scalar:
 %endif

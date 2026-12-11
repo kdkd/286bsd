@@ -359,6 +359,15 @@ cc_array_symbol:
     ret
 
 cc_array_read:
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_at_subscript
+    je .indexed
+    ; A bare array uses its first element address as the value.
+    call cc_pointer_term.array_base
+    mov ax, 0xf089             ; mov ax, si
+    jmp cc_store_word
+.indexed:
+%endif
     call cc_array_index
     jc cc_array_error
 %ifdef CF_COMMAND_OVERLAYS
@@ -529,6 +538,11 @@ cc_array_write:
 
 %ifdef CF_COMMAND_OVERLAYS
 cc_array_store_opcode db 0
+
+cc_at_subscript:
+    call skip_spaces
+    cmp byte [si], '['
+    ret
 
 ; Negative offsets are in the stack frame. File-scope arrays use DS.
 cc_array_direct_mode:

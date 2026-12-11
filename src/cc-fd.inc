@@ -849,8 +849,7 @@ cc_pointer_term:
     jnz cc_pointer_operand
     test byte ARRAY_TYPE(bx), CC_ARRAY_POINTER
     jz .array_base
-    call skip_spaces
-    cmp byte [si], '['
+    call cc_at_subscript
     je .array_pointer
 .array_base:
     mov dx, ARRAY_OFFSET(bx)
