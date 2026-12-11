@@ -517,22 +517,31 @@ getchar:
     ret
 
 section .text.format progbits alloc exec nowrite align=1
+%define FORMAT_LONG 1
 %define FMT_LEFT ${constant('FMT_LEFT')}
 %define FMT_WIDTH_ARG ${constant('FMT_WIDTH_ARG')}
 %define FMT_PREC_ARG ${constant('FMT_PREC_ARG')}
+%define FMT_LONG ${constant('FMT_LONG')}
 
-global printf, fprintf, snprintf
-printf:
-    mov ax, ${sharedRoutine('PRINTF')}
-    mov cx, 1
+%macro format_entry 3-4
+global %1
+%1:
+    mov ax, %2
+    mov cx, %3
+%if %0 = 4
+    mov dl, 1
+%else
+    xor dl, dl
+%endif
     jmp format_call
-fprintf:
-    mov ax, ${sharedRoutine('FPRINTF')}
-    mov cx, 2
-    jmp format_call
-snprintf:
-    mov ax, ${sharedRoutine('SNPRINTF')}
-    mov cx, 3
+%endmacro
+
+format_entry printf, ${sharedRoutine('PRINTF')}, 1
+format_entry fprintf, ${sharedRoutine('FPRINTF')}, 2
+format_entry snprintf, ${sharedRoutine('SNPRINTF')}, 3
+format_entry vprintf, ${sharedRoutine('PRINTF')}, 1, va_list
+format_entry vfprintf, ${sharedRoutine('FPRINTF')}, 2, va_list
+format_entry vsnprintf, ${sharedRoutine('SNPRINTF')}, 3, va_list
 
 %macro format_arg 0
     cmp bx, 16
@@ -559,6 +568,10 @@ format_call:
     add di, 2
     loop .fixed
     mov si, [di-2]
+    test dl, dl
+    jz .direct
+    mov di, [di]
+.direct:
     xor bx, bx
 .scan:
     lodsb
@@ -583,6 +596,9 @@ format_call:
     jz .value
     format_arg
 .value:
+    format_arg
+    test ah, FMT_LONG
+    jz .scan
     format_arg
     jmp .scan
 .render:

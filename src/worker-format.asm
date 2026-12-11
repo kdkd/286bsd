@@ -12,8 +12,8 @@
 %define FMT_DIGITS 34
 %define frame_bytes 34
 
-; Arguments are pushed in source order. BX holds twice the number of
-; conversion arguments. The format follows them and the far return address.
+; Arguments are pushed in source order. BX holds the variable argument
+; byte count. The format follows them and the far return address.
 formatter:
 ; A plain decimal call passes the number in AX.
 ; Convert backwards into the stack buffer, then write the sign and digits.
@@ -125,7 +125,14 @@ formatter:
     mov cx, dx
 .precision:
     mov [bp-FMT_PRECISION], cx
+    xor di, di
     call .arg
+    test ah, FMT_LONG
+    jz .value
+    mov di, dx
+    call .arg
+    xchg dx, di
+.value:
     push si
     call .render
     pop si
@@ -198,7 +205,8 @@ formatter:
     mov bl, 16
     test ah, FMT_ALT
     jz .unsigned
-    test dx, dx
+    mov cx, dx
+    or cx, di
     jz .unsigned
     mov ah, [bp-FMT_FLAGS]
     mov al, '0'
@@ -210,9 +218,19 @@ formatter:
     cmp al, 'i'
     jne .unsigned
 .sign:
+    test ah, FMT_LONG
+    jnz .long_sign
     test dx, dx
     jns .positive
     neg dx
+    jmp short .negative
+.long_sign:
+    test di, di
+    jns .positive
+    neg di
+    neg dx
+    sbb di, 0
+.negative:
     mov byte [bp-FMT_PREFIX], '-'
     jmp .unsigned
 .positive:
@@ -225,14 +243,24 @@ formatter:
     jz .unsigned
     mov byte [bp-FMT_PREFIX], ' '
 .unsigned:
+    xor cx, cx
     add si, 12
     mov ax, dx
+    test di, di
+    jnz .digit
     test ax, ax
     jnz .digit
     cmp word [bp-FMT_PRECISION], 0
     je .integer_ready
 .digit:
     xor dx, dx
+    test di, di
+    jz .low_word
+    ; Divide the high word first to keep the low-word quotient in AX.
+    xchg ax, di
+    div bx
+    xchg ax, di
+.low_word:
     div bx
     add dl, '0'
     cmp dl, '9'
@@ -245,6 +273,8 @@ formatter:
     dec si
     mov [si], dl
     inc cx
+    test di, di
+    jnz .digit
     test ax, ax
     jnz .digit
 .integer_ready:

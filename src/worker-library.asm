@@ -3,6 +3,7 @@ cpu 286
 %define CF_ROOT 1
 %define CF_SPLIT_SHELL 1
 %define FORMAT_SHARED 1
+%define FORMAT_LONG 1
 %include "abi.inc"
 %include "user-asm.inc"
 

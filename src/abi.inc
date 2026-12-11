@@ -122,6 +122,7 @@
     %define FMT_ZERO       0x10
     %define FMT_WIDTH_ARG  0x20
     %define FMT_PREC_ARG   0x40
+    %define FMT_LONG       0x80
 %elifdef CF_EXTENDED_IO
     %define WORKER_BYTES 6144
     %define WORKER_EXT 3072

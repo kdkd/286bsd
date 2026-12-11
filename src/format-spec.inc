@@ -38,6 +38,18 @@ format_spec:
     mov cx, dx
 .type:
     lodsb
+%ifdef FORMAT_LONG
+    cmp al, 'l'
+    jne .short
+    or ah, FMT_LONG
+    lodsb
+    cmp al, 'c'
+    je .bad
+    cmp al, 's'
+    je .bad
+    jmp short .conversion
+.short:
+%endif
     ; A short already has the compiler's native integer width.
     cmp al, 'h'
     jne .conversion
