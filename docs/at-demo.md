@@ -146,3 +146,7 @@ FTP. The serial console reported 4.82 seconds for `awk` and 3.31 seconds
 for `split`. The resulting `awk` printed `IBM AT 0 0` from a `BEGIN`
 rule. `split -a 2 -d -b 2` produced three files that rejoined to the
 original six bytes.
+
+The AT built `zcat` in 3.65 seconds. It expanded a 10,025-byte `.Z`
+file into 48,000 bytes in 7.33 seconds. `cksum` reported `4213467257`,
+matching the original file.
