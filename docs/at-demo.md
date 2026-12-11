@@ -142,6 +142,11 @@ The same sieve built with `cc -O2` on an arm64 Mac also returned
 checksum 512. `pmcheck` reported privilege level 3 and exited with
 status 126. The Telnet session remained available afterward.
 
+In a serial console test, the AT fetched `primes.c` over HTTP, verified
+its checksum, and compiled it with the native `cc`. Generating the 49
+primes from 65000 through 65535 into a CF file took 0.54 seconds. The
+result matched the host reference checksum of `3584142803 343`.
+
 The AT also compiled `awk` and `split` from C sources transferred over
 FTP. The serial console reported 4.82 seconds for `awk` and 3.31 seconds
 for `split`. The resulting `awk` printed `IBM AT 0 0` from a `BEGIN`
