@@ -72,10 +72,15 @@ int sendtext(int fd, char *text)
     return sendall(fd, text, strlen(text));
 }
 
+char *mime_header(void)
+{
+    return "\r\nContent-Type: ";
+}
+
 int reply(int fd, char *status, char *type)
 {
     if (sendall(fd, "HTTP/1.0 ", 9) || sendtext(fd, status)) return -1;
-    if (type && (sendall(fd, "\r\nContent-Type: ", 16) || sendtext(fd, type))) return -1;
+    if (type && (sendall(fd, mime_header(), 16) || sendtext(fd, type))) return -1;
     return sendall(fd, "\r\nConnection: close\r\n\r\n", 23);
 }
 
@@ -153,8 +158,9 @@ void cgi(int client, char *path, char *method, char *query)
     limit[0] = 128;
     result = line(channel[0], header, sizeof(header), limit);
     type = &header[14];
-    if (result > 14 && !strncmp(header, "Content-Type: ", 14) &&
-        (!strcmp(type, "text/plain") || !strcmp(type, "text/html")) &&
+    if (result > 14 && !strncmp(header, mime_header() + 2, 14) &&
+        (!strcmp(type, "text/plain") || !strcmp(type, "text/html") ||
+         !strcmp(type, "application/json")) &&
         line(channel[0], &header[result + 1], 2, limit) == 0) {
         html = !strcmp(type, "text/plain") && !strcmp(query, "format=html");
         if (!reply(client, "200 OK", html ? "text/html" : type))

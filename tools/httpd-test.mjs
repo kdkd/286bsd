@@ -66,6 +66,7 @@ try {
   await command('file /root/atinfo', '/root/atinfo: 286BSD native i286 executable');
   await command('mkdir /spool/bin', 'at286% ');
   await command('cc -o /spool/bin/httpd /usr/src/ports/extra/httpd.c', 'cc: wrote /spool/bin/httpd');
+  await command('cc -o /spool/bin/atinfo-json /usr/src/ports/extra/atinfo-json.c', 'cc: wrote /spool/bin/atinfo-json');
   const hardware = await command('dmesg', 'cpu0: ');
   const cpu = hardware.split('\r\n').find(line => line.startsWith('cpu0: '));
   assert.ok(cpu, hardware);
@@ -92,6 +93,14 @@ try {
   assert.equal(now.status, 200);
   assert.match(await now.text(), new RegExp('/spool: ' + (Number(slots[1]) + 1) + ' used, ' +
     (Number(slots[2]) - 1) + ' free slots'));
+  const jsonConsole = await command('/spool/bin/atinfo-json', '\r\n{"hardware":');
+  const status = JSON.parse(jsonConsole.split('\r\n')[1]);
+  assert.ok(status.hardware.includes(cpu), status.hardware.join('\n'));
+  assert.ok(status.hardware.some(line => /^wdc0: ATA PIO/.test(line)));
+  assert.ok(status.hardware.every(line => !/[\r\n]/.test(line)));
+  assert.deepEqual(status.spool, { usedSlots: Number(slots[1]) + 1, freeSlots: Number(slots[2]) - 1 });
+  assert.equal(status.memoryKiB.total, Number(report.match(/KiB total=(\d+)/)[1]));
+  assert.ok(Object.values(status.memoryKiB).every(value => Number.isInteger(value) && value >= 0));
   const head = await request('/cgi-bin/status', 'HEAD');
   assert.equal(head.status, 200);
   assert.equal(head.headers.get('content-type'), 'text/plain');
@@ -121,6 +130,17 @@ try {
   const params = await request('/cgi-bin/status?test=again%20now');
   assert.equal(params.status, 200);
   assert.equal(await params.text(), '-g\r\nGET\r\ntest=again%20now\r\n');
+  await command('write /root/gateway.c int main(void){puts("Content-Type: application/json"); puts("");', 'at286% ');
+  await command('append /root/gateway.c puts("{\\"ok\\":true}"); return 0;}', 'at286% ');
+  await command('cc -o /root/atinfo /root/gateway.c', 'cc: wrote /root/atinfo');
+  const json = await request('/cgi-bin/status');
+  assert.equal(json.status, 200);
+  assert.equal(json.headers.get('content-type'), 'application/json');
+  assert.deepEqual(await json.json(), { ok: true });
+  const jsonHead = await request('/cgi-bin/status', 'HEAD');
+  assert.equal(jsonHead.status, 200);
+  assert.equal(jsonHead.headers.get('content-type'), 'application/json');
+  assert.equal(await jsonHead.text(), '');
   await command('cp /spool/atinfo /root/atinfo', 'at286% ');
   await command('write /root/rc.conf httpd_enable=YES', 'at286% ');
   await command('reboot', 'started PID');
@@ -128,6 +148,7 @@ try {
   assert.equal(automatic.status, 200);
   assert.match(await automatic.text(), /\/spool: \d+ used, \d+ free slots/);
   console.log('Passed: HTTP runs the copied native status program and restarts from rc.conf after reboot.');
+  console.log('Passed: atinfo-json reports live hardware, memory and spool counts, and HTTP serves JSON CGI output.');
 } finally {
   guest.kill();
   await closed;

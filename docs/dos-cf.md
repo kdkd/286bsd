@@ -219,6 +219,10 @@ Open `http://127.0.0.1:8081/cgi-bin/status?format=html` for a page with
 the detected hardware, memory usage, and live `/spool` slot counts.
 The plain text report is at `/cgi-bin/status`. On the AT, use its IP
 address and port 8080.
+Run `atinfo-json` for hardware lines, writable spool slot counts, and
+memory totals in KiB as JSON. To serve that report over HTTP, copy
+`atinfo-json` to the DOS partition as `ATINFOJS` and start
+`httpd 8080 /dos/ATINFOJS` in 286BSD.
 `httpd` runs the configured native program from `/root` or `/dos`.
 It accepts GET and HEAD at `/cgi-bin/status`, passes `-g`, the method,
 and the query string as arguments, and reads the CGI response on stdout.
