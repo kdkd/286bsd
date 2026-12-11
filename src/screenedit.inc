@@ -276,14 +276,51 @@ edit_save_commit:
     mov byte [U(ed_dirty)], 0
     jmp edit_write.saved
 
-; Write the buffer to a new spool pathname without changing the editor.
+; Write a named spool copy without changing the edited buffer.
 edit_write_copy:
+    xor dx, dx
+edit_write_target:
     call spool_target_path
     jc .failed
-    mov bx, [U(ed_size)]
-    mov cx, SPOOL_CREATE
+    mov cx, SPOOL_STAGE_OPEN
+    mov ax, SPOOL_STAGE_PUBLISH
+    test dl, dl
+    jz .open
+    mov cx, SPOOL_STAGE_OPEN_REPLACE
+    mov ax, SPOOL_STAGE_PUBLISH_REPLACE
+.open:
+    push ax
+    mov dx, U(path_buf)
+    sys SYS_SPOOL_DIRECTORY
+    test ax, ax
+    jnz .unwind
     mov si, U(ed_buffer)
-    call spool_write_buffer
+    mov di, [U(ed_size)]
+.next:
+    test di, di
+    jz .publish
+    mov bx, di
+    cmp bx, 512
+    jbe .write
+    mov bx, 512
+.write:
+    mov dx, si
+    add si, bx
+    sub di, bx
+    mov cx, SPOOL_STAGE_WRITE
+    sys SYS_SPOOL_DIRECTORY
+    test ax, ax
+    jz .next
+    mov cx, SPOOL_STAGE_ABORT
+    sys SYS_SPOOL_DIRECTORY
+.unwind:
+    pop ax
+    jmp .failed
+.publish:
+    pop cx
+    mov dx, U(path_buf)
+    sys SYS_SPOOL_DIRECTORY
+    test ax, ax
     jnz .failed
     clc
     ret

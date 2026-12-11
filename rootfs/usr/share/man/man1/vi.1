@@ -38,7 +38,8 @@ DESCRIPTION
      edits. :x saves only when the buffer has changed, then quits.
      Use :w /spool/copy to write a new file and keep editing the
      original buffer. Use :wq /spool/copy to write a new file and quit.
-     Existing destinations are preserved.
+     Use :w! FILE or :wq! FILE to replace an existing /spool file.
+     Quote a path containing spaces.
      Use :r FILE or :read FILE to insert a file below the current line.
      The insertion, including any added line endings, must fit in
      512 bytes and in the edit buffer. Quote paths with spaces.

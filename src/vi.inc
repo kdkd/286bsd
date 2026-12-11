@@ -602,21 +602,38 @@ vi_command_run:
     inc dx
     inc si
 .target:
+    cmp byte [si], '!'
+    jne .path
+    or dl, 2
+    inc si
+.path:
     cmp byte [si], ' '
     ja .number
     call skip_spaces
     cmp byte [si], 0
     jne .copy
-    test dx, dx
+    test dl, 1
     jnz .save_quit
     jmp edit_write
 .copy:
     push dx
-    call edit_write_copy
+    call shell_path_operand
     pop dx
     jc edit_write.failed
-    test dx, dx
+    push dx
+    and dl, 2
+    call edit_write_target
+    pop dx
+    jc edit_write.failed
+    test dl, 1
     jnz edit_quit.done
+    mov si, U(path_buf)
+    mov di, U(ed_path)
+    call same
+    jne .other_file
+    mov byte [U(ed_dirty)], 0
+    jmp edit_write.saved
+.other_file:
     mov ax, U(vi_copy_saved)
     jmp edit_write.status
 .read:

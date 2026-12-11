@@ -4218,11 +4218,33 @@ async function checkViYank(serial) {
     await expect(prompt);
     await command('cat /spool/edit copy', '\r\nFirst\r\nfirst\r\nthird\r\nsecond\r\n');
     await command('cat /spool/exit copy', '\r\nZirst\r\nfirst\r\nthird\r\nsecond\r\n');
+    await command('mkdir /spool/vi-destination', prompt);
+    await command('vi /spool/yank-crlf', 'Normal  i Insert', false);
+    guest.stdin.write('rB:w! "/spool/edit copy"\r');
+    await expect('Wrote copy', false);
+    guest.stdin.write(':q\r');
+    await expect('Unsaved changes', false);
+    guest.stdin.write(':wq! /spool/vi-destination\r');
+    await expect('Cannot save file', false);
+    guest.stdin.write(':wq! "/spool/exit copy"\r');
+    await expect(prompt);
+    await command('cat /spool/edit copy', '\r\nBirst\r\nfirst\r\nthird\r\nsecond\r\n');
+    await command('cat /spool/exit copy', '\r\nBirst\r\nfirst\r\nthird\r\nsecond\r\n');
+    await command('test -d /spool/vi-destination && echo directory-preserved', '\r\ndirectory-preserved\r\n');
     await command('cat /spool/yank-crlf', '\r\nfirst\r\nfirst\r\nthird\r\nsecond\r\n');
+    await command('vi /spool/yank-crlf', 'Normal  i Insert', false);
+    guest.stdin.write('rR:w! /spool/yank-crlf\r:q\r');
+    await expect(prompt);
+    await command('cat /spool/yank-crlf', '\r\nRirst\r\nfirst\r\nthird\r\nsecond\r\n');
+    await command('vi /spool/yank-large', 'Normal  i Insert', false);
+    guest.stdin.write(':wq! "/spool/exit copy"\r');
+    await expect(prompt);
+    const digest = createHash('md5').update(large).digest('hex');
+    await command('md5 -q "/spool/exit copy"', '\r\n' + digest + '\r\n');
   });
   writeFileSync(disk, clean);
   console.log('Passed: vi yanks and puts lines, puts deleted text, and preserves undo after a full-buffer failure.');
-  console.log('Passed: vi writes named copies, keeps the original buffer dirty, and quits only after a successful write.');
+  console.log('Passed: vi writes named copies, requires force to replace them, and quits only after a successful write.');
 }
 
 async function checkCompactArgs(serial) {
