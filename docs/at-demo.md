@@ -201,3 +201,30 @@ The original `uniq` counted `one` and `ONE` together with `-ic`.
 The AT also ran the GCC IA-16 termcap, C locale, and IPv4 resolver
 checks from CF.
 [GCC IA-16 build instructions](ia16.md)
+
+## Full native server rebuild
+
+The 6 MHz IBM AT rebuilt the server shell, kernel, and DOS repacker
+from its mounted CF source tree. The shell reported `real 27907.13`
+seconds, about 7 hours and 45 minutes. This run used base source digest
+`24b180ea51e8a14e9c8bd0d061c4cb00a094fd2ed36f1dfb350f78f8fff7b725`.
+
+```sh
+srcmount
+NET_FLAGS='-DCF_XTIDE=1 -DNE2K_BASE=0x320'
+time sh /usr/src/sys/kern/rebuild-shell.sh -n world
+cksum /spool/net-obj/linked-kernel.com /spool/spoolget.com
+sync
+```
+
+| Output | Bytes | `cksum` |
+| --- | ---: | ---: |
+| `/spool/net-obj/linked-kernel.com` | 65,010 | 254350297 |
+| `/spool/spoolget.com` | 5,547 | 1786649253 |
+
+FreeDOS used the repacker built on the AT to write a new CF image and
+loader alongside the original pair. The AT booted that new pair from
+XTIDE, brought up the NE2000, and compiled and ran `hello.c` from the
+rebuilt system's source tree.
+
+[Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
