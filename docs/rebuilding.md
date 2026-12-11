@@ -1037,7 +1037,9 @@ copies one member to standard output. Use `tar -cf - PATH ...` to create
 an archive or `tar -xf ARCHIVE` to extract it. See `man tar`.
 `ar t ARCHIVE` lists library members from CF, including archives on `/dos`.
 `ar p ARCHIVE MEMBER > FILE` copies one member's exact bytes. Omit MEMBER
-to copy every member in archive order. The reader accepts short names,
+to copy every member in archive order. From a directory under `/spool`,
+run `ar x ARCHIVE [MEMBER]` to extract new files and preserve existing ones.
+The reader accepts short names,
 BSD extended names, and GNU archives with name tables up to 5572 bytes.
 [FreeBSD 2.2.6 ar(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.6-RELEASE&query=ar&sektion=1)
 

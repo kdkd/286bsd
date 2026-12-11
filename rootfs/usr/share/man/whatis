@@ -1,5 +1,5 @@
 apropos(1) - search manual page descriptions by keyword
-ar(1) - list or print library archive members
+ar(1) - list, print, or extract library archive members
 arithmetic(6) - practice mental arithmetic at the terminal
 awk(1) - select text records and print their fields
 banner(6) - print large letters using number signs

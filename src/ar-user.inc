@@ -12,11 +12,14 @@ overlay_ar:
     cmp al, 't'
     je .valid_mode
     cmp al, 'p'
+    je .valid_mode
+    cmp al, 'x'
     jne .usage
 .valid_mode:
     cmp byte [si], ' '
     ja .usage
     mov [U(ar_mode)], al
+    mov byte [U(ar_staged)], 0
     call skip_spaces
     mov word [U(ar_request)], 0
     call shell_path_word
@@ -108,26 +111,49 @@ overlay_ar:
     inc byte [U(ar_selected)]
     cmp byte [U(ar_mode)], 'p'
     je .body
+    cmp byte [U(ar_mode)], 'x'
+    jne .list
+    call ar_stage_member
+    jc .extract_error
+    jmp .body
+.list:
     call print
     say newline
 .body:
     xor di, di
     cmp byte [U(ar_selected)], 0
     jz .consume_body
+    cmp byte [U(ar_mode)], 'x'
+    je .extract_body
     cmp byte [U(ar_mode)], 'p'
     jne .consume_body
     dec di
+    jmp .consume_body
+.extract_body:
+    mov di, -2
 .consume_body:
     mov ax, [U(ar_member_size)]
     mov dx, [U(ar_member_size)+2]
     call ar_consume
-    jc .invalid
+    jnc .padding
+    jnz .extract_error
+    jmp .invalid
+.padding:
     xor ax, ax
     mov al, [U(ar_pad)]
     xor dx, dx
     xor di, di
     call ar_consume
     jc .invalid
+    cmp byte [U(ar_staged)], 0
+    je .next
+    mov dx, U(path_buf)
+    mov cx, SPOOL_STAGE_PUBLISH
+    sys SYS_SPOOL_DIRECTORY
+    test ax, ax
+    jnz .extract_error
+    mov byte [U(ar_staged)], 0
+.next:
     cmp byte [U(ar_selected)], 0
     jz .member
     cmp word [U(ar_request)], 0
@@ -148,6 +174,14 @@ overlay_ar:
     jmp .diagnostic
 .invalid:
     mov si, U(ar_invalid)
+    jmp .cleanup
+.extract_error:
+    mov si, U(ar_extract_error)
+.cleanup:
+    cmp byte [U(ar_staged)], 0
+    je .diagnostic
+    mov cx, SPOOL_STAGE_ABORT
+    sys SYS_SPOOL_DIRECTORY
 .diagnostic:
     mov dx, si
     xor cx, cx
@@ -160,6 +194,43 @@ overlay_ar:
 .write_error:
     call write_stderr_span
     mov ax, 1
+    ret
+
+; Extract one ordinary filename into a new file in the current directory.
+; A partial archive member must never appear in the directory.
+ar_stage_member:
+    cmp word [U(ar_member_size)+2], 0
+    jne .bad
+    cmp word [si], '.'
+    je .bad
+    cmp word [si], '..'
+    jne .scan_start
+    cmp byte [si+2], 0
+    je .bad
+.scan_start:
+    mov bx, si
+.scan:
+    mov al, [bx]
+    test al, al
+    jz .target
+    cmp al, '/'
+    je .bad
+    inc bx
+    jmp .scan
+.target:
+    call spool_target_path
+    jc .done
+    mov dx, U(path_buf)
+    mov cx, SPOOL_STAGE_OPEN
+    sys SYS_SPOOL_DIRECTORY
+    test ax, ax
+    jnz .bad
+    inc byte [U(ar_staged)]
+    clc
+.done:
+    ret
+.bad:
+    stc
     ret
 
 ; Decode a name into man_path and consume any BSD extended-name prefix.
@@ -271,7 +342,8 @@ ar_slash_name:
 .metadata:
     jmp ar_member_name.finish
 
-; Consume DX:AX archive bytes, into DI, to stdout (-1) or discarded (0).
+; Consume DX:AX archive bytes into DI, to stdout (-1), to CF (-2), or discard (0).
+; Carry reports failure. ZF distinguishes an input error from a write error.
 ar_consume:
     mov [U(ar_pending)], ax
     mov [U(ar_pending)+2], dx
@@ -283,10 +355,16 @@ ar_consume:
     jc .bad
     jz .bad
     cmp word [U(ar_pending)+2], 0
-    jne .take
+    jne .limit
     cmp cx, [U(ar_pending)]
-    jbe .take
+    jbe .limit
     mov cx, [U(ar_pending)]
+.limit:
+    cmp di, -2
+    jne .take
+    cmp cx, 512
+    jbe .take
+    mov cx, 512
 .take:
     sub [U(ar_pending)], cx
     sbb word [U(ar_pending)+2], 0
@@ -296,15 +374,27 @@ ar_consume:
     jz .next
     cmp di, -1
     je .print
+    cmp di, -2
+    je .extract
     rep movsb
     jmp .next
 .print:
     mov dx, si
     call write_span
     jmp .next
+.extract:
+    mov dx, si
+    mov bx, cx
+    mov cx, SPOOL_STAGE_WRITE
+    sys SYS_SPOOL_DIRECTORY
+    test ax, ax
+    jz .next
+    stc
+    ret
 .done:
     ret
 .bad:
+    xor ax, ax
     stc
     ret
 
@@ -384,6 +474,7 @@ ar_decimal_field:
 ar_mode db 0
 ar_pad db 0
 ar_selected db 0
+ar_staged db 0
 ar_request dw 0
 ar_available dw 0
 ar_buffer dw 0
@@ -391,9 +482,10 @@ ar_pending dd 0
 ar_member_size dd 0
 ar_table_size dw 0
 ar_ten dw 10
-ar_usage db "usage: ar [t | p] ARCHIVE [MEMBER]",13,10,0
+ar_usage db "usage: ar [t | p | x] ARCHIVE [MEMBER]",13,10,0
 ar_magic db "!<arch>",10
 ar_symbols db "__.SYMDEF",0
 ar_symbols64 db "SYM64/ ",0
 ar_missing db "ar: member not found",13,10,0
 ar_invalid db "ar: incomplete or invalid archive",13,10,0
+ar_extract_error db "ar: cannot extract member into a new CF file",13,10,0

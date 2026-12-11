@@ -6788,10 +6788,11 @@ async function checkArMembers(serial) {
   const gnu = Buffer.concat([magic, member('/SYM64/', Buffer.alloc(8)), gnuTable,
     member('/0', short), member('/' + gnuFirst.length, long)]);
   const badOffset = Buffer.concat([magic, gnuTable, member('/1', short)]);
+  const traversal = Buffer.concat([magic, member('../outside.o/', short)]);
   for (const [file, content] of [['native archive.a', valid], ['ar-empty.a', magic],
     ['ar-short.a', valid.subarray(0, valid.length - 1)], ['ar-over.a', overflow],
     ['ar-cross.a', cross], ['ar-pad.a', cross.subarray(0, cross.length - 1)],
-    ['ar-gnu.a', gnu], ['ar-offset.a', badOffset]]) {
+    ['ar-gnu.a', gnu], ['ar-offset.a', badOffset], ['ar-path.a', traversal]]) {
     const path = join(scratch, file);
     writeFileSync(path, content);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, file, path]);
@@ -6801,7 +6802,7 @@ async function checkArMembers(serial) {
     await expect(prompt);
     await command('write /spool/ar-hello.c int main(void) { puts("a.out still runs"); return 0; }', prompt);
     await command('cc /spool/ar-hello.c', 'bytes of 80286 code');
-    await command('man ar | head -n 5', 'ar - list or print library archive members');
+    await command('man ar | head -n 5', 'ar - list, print, or extract library archive members');
     await command(`ar t ${archive}`, `\r\nodd.o\r\n${name}\r\nempty.o\r\n`);
     await command('./a.out', '\r\na.out still runs\r\n');
     await command(`ar -t ${archive} "${name}"`, `\r\n${name}\r\n`);
@@ -6824,9 +6825,26 @@ async function checkArMembers(serial) {
       await command(`ar t /spool/${bad}`, 'ar: incomplete or invalid archive');
       await command('echo $?', '\r\n1\r\n');
     }
+    await command('mkdir /spool/ar-dir && cd /spool/ar-dir', prompt);
+    await command(`ar x ${archive}`, prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('md5 -q odd.o', createHash('md5').update(short).digest('hex'));
+    await command(`md5 -q "${name}"`, createHash('md5').update(long).digest('hex'));
+    await command('md5 -q empty.o', createHash('md5').digest('hex'));
+    await command(`ar x ${archive} odd.o`, 'ar: cannot extract member');
+    await command('md5 -q odd.o', createHash('md5').update(short).digest('hex'));
+    await command(`rm "${name}"`, prompt);
+    await command(`cat /spool/ar-cross.a | ar x - "${name}"`, prompt);
+    await command(`md5 -q "${name}"`, multiblock);
+    await command('ar x /spool/ar-pad.a last.o', 'ar: incomplete or invalid archive');
+    await command('test ! -e last.o && echo unpublished', '\r\nunpublished\r\n');
+    await command('ar x /spool/ar-path.a', 'ar: cannot extract member');
+    await command('test ! -e /spool/outside.o && echo contained', '\r\ncontained\r\n');
+    await command('ar x /spool/ar-cross.a last.o', prompt);
+    await command('md5 -q last.o', createHash('md5').update(short).digest('hex'));
   });
   writeFileSync(disk, clean);
-  console.log('Passed: ar streams BSD and GNU archives, preserves binary members, and rejects truncation, size overflow, and bad name offsets.');
+  console.log('Passed: ar reads and extracts binary members, preserves existing files, and rejects truncated or invalid archives.');
 }
 
 async function checkAssemblerWideData(serial) {
