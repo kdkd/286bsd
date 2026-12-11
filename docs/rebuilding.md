@@ -724,8 +724,10 @@ The split CF shell runs freestanding GCC IA-16 programs. Startup passes
 `argc` and a null-terminated `argv` to `main` and provides `exit`, `_exit`,
 `open`, `close`, `read`, `write`, `dup`, `dup2`, `puts`, `putchar`,
 `atoi`, `getopt`, `malloc`, `calloc`, `realloc`, `free`, and `getenv`.
-The library includes `<string.h>`, `stat`, `fstat`, `ftruncate`, `getcwd`,
-`chdir`, `mkdir`, `rmdir`, `unlink`, `getdirentries` and `sync`.
+The library includes `<string.h>` and `<strings.h>`, including `strsep`,
+`strtok_r` and `strcasecmp`. File calls include `stat`, `fstat`,
+`ftruncate`, `getcwd`, `chdir`, `mkdir`, `rmdir`, `unlink`, `getdirentries`
+and `sync`.
 `<dirent.h>` offers `opendir`, `readdir`, `closedir`, `dirfd` and
 `rewinddir`. Each stream keeps its position and uses the extended heap.
 `gettimeofday`, `time` and `clock_gettime(CLOCK_REALTIME, ...)` read the

@@ -1,0 +1,228 @@
+; C-locale string functions for the GCC IA-16 startup object.
+section .text.strspan progbits alloc exec nowrite align=1
+global strspn, strcspn
+strspn:
+    mov dl, 1                  ; Stop at the first byte outside the set.
+    jmp short ia16_strspan
+strcspn:
+    xor dl, dl                 ; Stop at the first byte inside the set.
+ia16_strspan:
+    push bp
+    mov bp, sp
+    push bx
+    push si
+    push di
+    mov si, [bp+4]
+    mov bx, [bp+6]
+.next:
+    lodsb
+    test al, al
+    jz .done
+    mov di, bx
+.find:
+    mov ah, [di]
+    inc di
+    test ah, ah
+    jz .outside
+    cmp al, ah
+    jne .find
+    test dl, dl
+    jnz .next
+    jmp short .done
+.outside:
+    test dl, dl
+    jz .next
+.done:
+    lea ax, [si-1]
+    sub ax, [bp+4]
+    pop di
+    pop si
+    pop bx
+    pop bp
+    ret
+
+section .text.strpbrk progbits alloc exec nowrite align=1
+global strpbrk
+strpbrk:
+    push bp
+    mov bp, sp
+    push word [bp+6]
+    push word [bp+4]
+    call strcspn
+    add ax, [bp+4]
+    push bx
+    mov bx, ax
+    cmp byte [bx], 0
+    pop bx
+    jne .return
+    xor ax, ax
+.return:
+    leave
+    ret
+
+section .text.strsep progbits alloc exec nowrite align=1
+global strsep
+strsep:
+    push bp
+    mov bp, sp
+    push bx
+    push si
+    mov bx, [bp+4]
+    mov ax, [bx]
+    test ax, ax
+    jz .return
+    push word [bp+6]
+    push ax
+    call strcspn
+    add sp, 4
+    mov si, [bx]
+    add si, ax
+    xor dx, dx
+    cmp byte [si], 0
+    je .finish
+    mov [si], dl
+    lea dx, [si+1]
+.finish:
+    mov ax, [bx]
+    mov [bx], dx
+.return:
+    pop si
+    pop bx
+    pop bp
+    ret
+
+section .text.strtok_r progbits alloc exec nowrite align=1
+global strtok_r
+strtok_r:
+    push bp
+    mov bp, sp
+    push bx
+    mov bx, [bp+8]
+    mov ax, [bp+4]
+    test ax, ax
+    jnz .skip
+    mov ax, [bx]
+    test ax, ax
+    jz .return
+.skip:
+    push word [bp+6]
+    push ax
+    call strspn
+    pop dx                     ; Keep the delimiter argument for strsep.
+    add ax, dx
+    mov [bx], ax
+    push bx
+    call strsep
+    add sp, 4
+    mov dx, ax
+    test ax, ax
+    jz .return
+    mov bx, dx
+    cmp byte [bx], 0
+    jne .return
+    xor ax, ax
+.return:
+    pop bx
+    pop bp
+    ret
+
+section .text.strtok progbits alloc exec nowrite align=1
+global strtok
+strtok:
+    push bp
+    mov bp, sp
+    push word ia16_token_position
+    push word [bp+6]
+    push word [bp+4]
+    call strtok_r
+    leave
+    ret
+
+section .bss.ia16_token_position nobits alloc noexec write align=2
+ia16_token_position resw 1
+
+section .text.strcasecmp progbits alloc exec nowrite align=1
+global strcasecmp, strncasecmp
+strcasecmp:
+    push bp
+    mov bp, sp
+    mov cx, -1
+    jmp short ia16_strcasecmp
+strncasecmp:
+    push bp
+    mov bp, sp
+    mov cx, [bp+8]
+ia16_strcasecmp:
+    push si
+    push di
+    mov si, [bp+4]
+    mov di, [bp+6]
+    xor ax, ax
+    jcxz .done
+.next:
+    lodsb
+    call .fold
+    mov dl, al
+    mov al, [di]
+    inc di
+    call .fold
+    xor dh, dh
+    sub dx, ax
+    mov ax, dx
+    jnz .done
+    cmp byte [di-1], 0
+    je .done
+    loop .next
+.done:
+    pop di
+    pop si
+    pop bp
+    ret
+.fold:
+    xor ah, ah
+    cmp al, 'A'
+    jb .literal
+    cmp al, 'Z'
+    ja .literal
+    add al, 'a'-'A'
+.literal:
+    ret
+
+section .text.bcopy progbits alloc exec nowrite align=1
+global bcopy
+bcopy:
+    push bp
+    mov bp, sp
+    push word [bp+8]
+    push word [bp+4]
+    push word [bp+6]
+    call memmove
+    leave
+    ret
+
+section .text.bzero progbits alloc exec nowrite align=1
+global bzero
+bzero:
+    push bp
+    mov bp, sp
+    push word [bp+6]
+    push byte 0
+    push word [bp+4]
+    call memset
+    leave
+    ret
+
+section .text.bcmp progbits alloc exec nowrite align=1
+global bcmp
+bcmp:
+    jmp memcmp
+
+section .text.index progbits alloc exec nowrite align=1
+global index
+index:
+    jmp strchr
+
+section .text.rindex progbits alloc exec nowrite align=1
+global rindex
+rindex:
+    jmp strrchr
