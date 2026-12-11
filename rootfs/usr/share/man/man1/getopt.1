@@ -1,0 +1,30 @@
+GETOPT(1)                  286BSD Commands                   GETOPT(1)
+
+NAME
+     getopt - normalize short command options
+
+SYNOPSIS
+     getopt optstring [argument ...]
+
+DESCRIPTION
+     Each letter in optstring names an accepted option. A colon after
+     a letter means that the option takes an argument. An argument can
+     follow the letter directly or appear in the next word.
+
+     getopt writes one word per option and per option argument. It
+     writes -- before the remaining operands. An explicit -- ends
+     option processing, as does the first operand.
+
+     For example, getopt abo: -abo286 file writes:
+
+          -a -b -o 286 -- file
+
+     Output uses spaces between words and does not quote arguments.
+     Use the shell's getopts builtin to preserve whitespace in arguments.
+
+EXIT STATUS
+     0 indicates success and 1 indicates an option error or missing
+     optstring. Errors are written to standard error.
+
+SEE ALSO
+     getopts(1), sh(1)

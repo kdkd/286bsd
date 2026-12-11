@@ -45,6 +45,7 @@ ftpget(1) - retrieve a file over FTP
 fwrite(3) - write items to a file stream
 getc(3) - read a byte from a file stream
 getconf(1) - query system configuration limits
+getopt(1) - normalize short command options
 getopts(1) - scan shell command options
 getdirentries(2) - read directory records
 getenv(3) - look up an exported variable in a native program

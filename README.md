@@ -628,6 +628,8 @@ Use `shift [COUNT]` to consume arguments. Use `set ARG ...` or
 In a disk script, `for ARG; do` iterates over the positional arguments,
 including empty arguments.
 Use `while getopts ab: OPT; do` to parse short options from those arguments.
+The installed `getopt` utility also normalizes short option lists for
+scripts that expect the historical BSD command. See `man getopt`.
 A colon after an option requires a value in `OPTARG`. `OPTIND` identifies
 the next argument and can be reset to 1 before starting a new scan.
 Use `read NAME [NAME ...]` to store a line from the terminal, a pipe, or
