@@ -1,10 +1,11 @@
 MD5(1)                    286BSD Commands                    MD5(1)
 
 NAME
-     md5 - calculate an MD5 file checksum
+     md5 - calculate an MD5 message digest
 
 SYNOPSIS
      md5 [-q] [-r] [file]
+     md5 [-q] [-r] -s string
      md5 -t
 
 DESCRIPTION
@@ -13,12 +14,16 @@ DESCRIPTION
      file name. A pipe or input redirection prints the digest alone.
      The command reads disk files incrementally.
 
+     -s hashes the bytes of a string, without a newline. Enclose a
+     string with spaces in quotes.
+
      -t hashes 64 KiB in memory, repeating the byte values 0 through
      63. Use the shell's time command to report elapsed time.
 
 EXAMPLES
      md5 /spool/archive.tar
      md5 -q < /dos/IMAGE.BIN
+     md5 -s 'two words'
      time md5 -t
 
 SEE ALSO

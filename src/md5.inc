@@ -4,6 +4,8 @@ overlay_md5:
     je .quiet
     cmp word [si], '-t'
     je .trial
+    cmp word [si], '-s'
+    je .string
     cmp word [si], '-r'
     jne .operand
     cmp byte [si+2], ' '
@@ -49,7 +51,8 @@ overlay_md5:
     je .interrupt
     call [U(stream_read)]
     jc file_error
-    jcxz .digest
+    test cx, cx
+    jz .digest
     call md5_update
     jmp .chunk
 .interrupt:
@@ -60,6 +63,25 @@ overlay_md5:
     pop si
     call open_file
     jc file_error
+    jmp .bytes
+.string:
+    cmp byte [si+2], ' '
+    ja .operand
+    add si, 2
+    call skip_spaces
+    call shell_string_word
+    jc .usage
+    jne .usage
+    mov [U(md5_label)], dx
+    or byte [U(md5_flags)], 4
+    mov di, dx
+    mov cx, -1
+    xor al, al
+    repne scasb
+    not cx
+    dec cx
+    mov si, dx
+.bytes:
     call md5_update
     jmp .digest
 .trial:
@@ -96,8 +118,7 @@ overlay_md5:
     test byte [U(md5_flags)], 2
     jnz .reverse
     say md5_open_label
-    mov si, [U(md5_label)]
-    call print
+    call .label
     say md5_close_label
 .plain:
     say md5_hex
@@ -105,11 +126,24 @@ overlay_md5:
 .reverse:
     say md5_hex
     call print_space
-    mov si, [U(md5_label)]
-    call print
+    call .label
 .end:
     say newline
     jmp ok
+.label:
+    test byte [U(md5_flags)], 4
+    jz .label_name
+    mov al, '"'
+    call print_char
+.label_name:
+    mov si, [U(md5_label)]
+    call print
+    test byte [U(md5_flags)], 4
+    jz .label_done
+    mov al, '"'
+    jmp print_char
+.label_done:
+    ret
 .usage:
     say md5_usage
     mov ax, 1
@@ -400,7 +434,7 @@ md5_flags db 0
 md5_block times 64 db 0
 md5_hex times 32 db 0
 md5_empty db 0
-md5_usage db "usage: md5 [-qr] [FILE] or md5 -t",13,10,0
+md5_usage db "usage: md5 [-qr] [FILE | -s STRING] or md5 -t",13,10,0
 md5_open_label db "MD5 (",0
 md5_close_label db ") = ",0
 md5_trial_label db "MD5 time trial: 64 KiB",13,10,0

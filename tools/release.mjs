@@ -170,11 +170,16 @@ async function bootImage(name, check, ram = '1M') {
   }
 }
 
-async function checkSha256(command) {
+async function checkDigests(command) {
   for (const input of ['', 'abc', 'x'.repeat(56), 'x'.repeat(64)]) {
     const digest = createHash('sha256').update(input).digest('hex');
     await command("echo -n '" + input + "' | sha256", '\r\n' + digest + '\r\n');
   }
+  const input = 'two words'.repeat(8);
+  const md5 = createHash('md5').update(input).digest('hex');
+  const empty = createHash('md5').digest('hex');
+  await command("md5 -r -s '" + input + "'", '\r\n' + md5 + ' "' + input + '"\r\n');
+  await command("md5 -q -s ''", '\r\n' + empty + '\r\n');
   const trial = Buffer.alloc(64 * 1024);
   for (let index = 0; index < trial.length; index++) trial[index] = index % 64;
   const digest = createHash('sha256').update(trial).digest('hex');
@@ -276,7 +281,7 @@ async function installWorkstation(image) {
     await command('banner -w 24 BSD | cksum', '\r\n1519452241 562\r\n');
     await command("echo '@(#)286BSD' | what -q", '\r\n286BSD\r\n');
     await command('npxbench -s 4096', '\r\nsoftware: 4096 roots, checksum 8966\r\n');
-    await checkSha256(command);
+    await checkDigests(command);
     await command('man fmt', 'Reflow text paragraphs');
     await command('man fold | head -1', '\r\nFOLD(1)');
     await command('echo 12345678 | fold -w 3', '\r\n123\r\n456\r\n78\r\n');
@@ -487,7 +492,7 @@ try {
     const bootLog = await command('dmesg', 'wdc0: ATA PIO');
     const faultRecord = /^Fault pid vec ip cs flags sp ss err \d+ 13 \d+ \d+ \d+ \d+ \d+ 0\r\n/m;
     assert.match(bootLog, faultRecord);
-    await checkSha256(command);
+    await checkDigests(command);
     const atinfo = await command('atinfo -g', 'Content-Type: text/plain\r\n\r\n');
     assert.match(atinfo, /\r\n\/spool: \d+ used, \d+ free slots\r\n/);
     const memory = atinfo.match(/\r\nKiB total=(\d+) resident=(\d+) free=(\d+) kernel=(\d+) reserved=(\d+) unmanaged=(\d+)\r\n/);
