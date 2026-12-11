@@ -3890,6 +3890,11 @@ async function checkMd5(serial, fixture) {
     await command('md5 -r /spool/host.bin', `\r\n${binary} /spool/host.bin\r\n`);
     await command('md5 < /spool/host.bin', `\r\n${binary}\r\n`);
     await command('echo abc | md5', '\r\n' + hash('abc\r\n') + '\r\n');
+    const trial = Buffer.from(Array.from({ length: 65536 }, (_, index) => index % 64));
+    const timing = await command('time md5 -t', '\r\nMD5 time trial: 64 KiB\r\n' + hash(trial) + '\r\n');
+    assert.match(timing, /\r\nreal \d+\.\d\d\r\n/);
+    await command('md5 -t extra', 'usage: md5');
+    await command('echo $?', '\r\n1\r\n');
     await command('cat /spool/host.bin' + ' | cat'.repeat(6) + ' | md5', '\r\n' + binary + '\r\n');
     await command('touch /spool/pipe-limit' + ' | cat'.repeat(8), 'up to eight pipeline commands');
     await command('echo $?', '\r\n2\r\n');

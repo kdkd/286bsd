@@ -2,6 +2,8 @@ overlay_md5:
 .option:
     cmp word [si], '-q'
     je .quiet
+    cmp word [si], '-t'
+    je .trial
     cmp word [si], '-r'
     jne .operand
     cmp byte [si+2], ' '
@@ -59,6 +61,32 @@ overlay_md5:
     call open_file
     jc file_error
     call md5_update
+    jmp .digest
+.trial:
+    cmp byte [si+2], ' '
+    ja .operand
+    add si, 2
+    call skip_spaces
+    cmp byte [si], 0
+    jne .usage
+    say md5_trial_label
+    mov di, U(md5_block)
+    xor ax, ax
+    mov cx, 64
+.trial_block:
+    stosb
+    inc ax
+    loop .trial_block
+    mov cx, 1024
+.trial_hash:
+    push cx
+    sys SYS_TTY_BREAK
+    pop cx
+    cmp al, 3
+    je .interrupt
+    call md5_transform
+    loop .trial_hash
+    mov word [U(md5_count)+2], 1
 .digest:
     call md5_finish
     test word [U(md5_label)], -1
@@ -372,6 +400,7 @@ md5_flags db 0
 md5_block times 64 db 0
 md5_hex times 32 db 0
 md5_empty db 0
-md5_usage db "usage: md5 [-q] [-r] [FILE]",13,10,0
+md5_usage db "usage: md5 [-qr] [FILE] or md5 -t",13,10,0
 md5_open_label db "MD5 (",0
 md5_close_label db ") = ",0
+md5_trial_label db "MD5 time trial: 64 KiB",13,10,0
