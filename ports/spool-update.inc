@@ -228,33 +228,90 @@ update_compare_chunk:
     repe cmpsw
     ret
 
-; Add missing direct file children of the release's /spool/bin. Preserve
-; current records, including user files and directories with matching names.
+; Import missing programs and manual pages while preserving current entries.
 merge_bundled_ports:
     push word [pack_target_handle]
     pop word [update_source]
+    call merge_root_directories
     mov word [component], merge_bin
     mov word [component_bytes], 4
+    call merge_enter_directory
+    jc .man
+    call merge_file_children
+.man:
+    call merge_root_directories
+    mov word [component], merge_man
+    mov word [component_bytes], 4
+    call merge_enter_directory
+    jc .done
+    mov byte [merge_section], '1'
+.section:
+    push word [merge_release_id]
+    mov al, [merge_release_slot]
+    push ax
+    push word [parent_id]
+    mov al, [parent_slot]
+    push ax
+    mov word [component], merge_section_name
+    mov word [component_bytes], 5
+    call merge_enter_directory
+    jc .next
+    call merge_file_children
+.next:
+    pop ax
+    mov [parent_slot], al
+    pop word [parent_id]
+    pop ax
+    mov [merge_release_slot], al
+    pop word [merge_release_id]
+    inc byte [merge_section]
+    cmp byte [merge_section], '9'
+    jbe .section
+.done:
+    ret
+
+merge_root_directories:
+    xor ax, ax
+    mov [parent_slot], al
+    mov [parent_id], ax
+    mov [merge_release_slot], al
+    mov [merge_release_id], ax
+    ret
+
+; Descend into a directory present in the release. Create the destination
+; directory if it is absent. Keep any existing destination of another type.
+merge_enter_directory:
+    push word [parent_id]
+    mov al, [parent_slot]
+    push ax
+    mov al, [merge_release_slot]
+    mov [parent_slot], al
+    mov ax, [merge_release_id]
+    mov [parent_id], ax
     push word [update_source]
     pop word [image_handle]
     call lookup_entry
-    jz .done
+    jz .no_release
     test byte [found_type], SPOOL_DIR
-    jz .done
+    jz .no_release
     mov al, [found_slot]
     mov [merge_release_slot], al
     mov ax, [found_id]
     mov [merge_release_id], ax
 
+    pop ax
+    mov [parent_slot], al
+    pop word [parent_id]
     push word [update_target]
     pop word [image_handle]
     call lookup_entry
     jz .create
     test byte [found_type], SPOOL_DIR
-    jz .done
+    jz .occupied
     jmp .parent
 .create:
     mov byte [merge_type], SPOOL_DIR
+    mov word [merge_length], 0
     mov al, [vacant_slot]
     mov [found_slot], al
     call merge_publish
@@ -264,6 +321,17 @@ merge_bundled_ports:
     mov [parent_slot], al
     mov ax, [found_id]
     mov [parent_id], ax
+    clc
+    ret
+.no_release:
+    pop ax
+    mov [parent_slot], al
+    pop word [parent_id]
+.occupied:
+    stc
+    ret
+
+merge_file_children:
     mov byte [merge_type], 0
     mov word [merge_group], CF_SPOOL_LBA
 .group:
@@ -429,6 +497,9 @@ merge_full:
     jmp failed
 
 merge_bin db "bin",0
+merge_man db "man",0
+merge_section_name db "man"
+merge_section db '1',0
 merge_full_msg db "SPOOLGET: no free slot for a bundled port",13,10,'$'
 merge_release_slot db 0
 merge_release_id dw 0

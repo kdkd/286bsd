@@ -612,6 +612,11 @@ async function checkSpoolPortUpdate(saved, input, program) {
     'cp /spool/hello /spool/bin/new-hello',
     'cp /dos/INPUT.BIN "/spool/bin/large port.bin"',
     'touch /spool/bin/empty-port',
+    'mkdir -p /spool/man/man1 /spool/man/man6 /spool/man/man7',
+    'write /spool/man/man1/new-hello.1 NEW-HELLO manual',
+    'write /spool/man/man6/atlas.6 ATLAS manual from release',
+    'write /spool/man/man6/local.6 release manual',
+    'write /spool/man/man7/ignored.7 ignored manual',
     'write /spool/release-only ignored',
   ]);
   const release = join(scratch, 'RELEASE.IMG');
@@ -623,6 +628,9 @@ async function checkSpoolPortUpdate(saved, input, program) {
     'write /spool/bin/local-pref current-content',
     'mkdir /spool/bin/local-dir',
     'write /spool/bin/local-dir/example current-child',
+    'mkdir -p /spool/man/man6',
+    'write /spool/man/man6/local.6 current manual',
+    'write /spool/man/man7 keep this file',
     'write /spool/current-only keep-this',
   ]);
   const current = join(scratch, 'updated-current.img');
@@ -662,19 +670,24 @@ async function checkSpoolPortUpdate(saved, input, program) {
     run('mcopy', ['-o', '-i', fatImage, '::' + name, probe]);
     assert.deepEqual(readFileSync(probe), readFileSync(reference), name);
   }
-  for (const path of ['bin/local-pref', 'bin/local-dir/example', 'current-only']) {
+  for (const path of ['bin/local-pref', 'bin/local-dir/example', 'current-only',
+    'man/man6/local.6', 'man/man7']) {
     assert.deepEqual(get(result, path), get(current, path), path);
   }
   assert.deepEqual(get(result, 'bin/new-hello'), readFileSync(program));
   assert.deepEqual(get(result, 'bin/large port.bin'), input);
   assert.equal(get(result, 'bin/empty-port').length, 0);
+  assert.deepEqual(get(result, 'man/man1/new-hello.1'), get(release, 'man/man1/new-hello.1'));
+  assert.deepEqual(get(result, 'man/man6/atlas.6'), get(release, 'man/man6/atlas.6'));
   const listing = execFileSync(process.execPath, [tools, 'ls', result], { encoding: 'utf8' });
-  assert.doesNotMatch(listing, /\t(?:release-only|bin\/subdir\/?)$/m);
+  assert.doesNotMatch(listing, /\t(?:release-only|bin\/subdir\/?|man\/man7\/ignored\.7)$/m);
   if (noBin) {
     const seeded = join(scratch, 'SEED.IMG');
     run('mcopy', ['-i', fatImage, '::SEED.IMG', seeded]);
     assert.deepEqual(get(seeded, 'bin/new-hello'), readFileSync(program));
     assert.deepEqual(get(seeded, 'bin/large port.bin'), input);
+    assert.deepEqual(get(seeded, 'man/man6/atlas.6'), get(release, 'man/man6/atlas.6'));
+    assert.deepEqual(get(seeded, 'man/man7/ignored.7'), get(release, 'man/man7/ignored.7'));
     run('mdel', ['-i', fatImage, '::WITHOUT.IMG', '::SEED.IMG']);
   }
 
@@ -709,11 +722,13 @@ async function checkSpoolPortUpdate(saved, input, program) {
     await expect('rootfs: ' + imageName + ' on DOS CF');
     await command('/spool/bin/new-hello', '\r\nHello from the 80286.\r\n');
     await command('cat /spool/bin/local-pref', '\r\ncurrent-content\r\n');
+    await command('man -w atlas', '\r\n/spool/man/man6/atlas.6\r\n');
+    await command('man 6 atlas | head -n 1', '\r\nATLAS manual from release\r\n');
     await command('halt', 'System halted', false);
   });
   run('mdel', ['-i', fatImage, '::MERGED.IMG', '::RELEASE.IMG']);
   run('mcopy', ['-o', '-i', fatImage, saved, '::' + imageName]);
-  console.log('Passed: FreeDOS merged missing bundled ports, retained user entries, and booted the resulting CF image.');
+  console.log('Passed: FreeDOS merged bundled ports and manuals, retained user entries, and booted the resulting CF image.');
 }
 
 function rebuiltArchiveSum(store) {
