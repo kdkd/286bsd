@@ -14,6 +14,9 @@ DESCRIPTION
 
      A single BEGIN rule, such as 'BEGIN {print "ready", NR}', runs once
      before any input. It leaves the input unread. NR and NF are zero.
+     A single END rule runs after the last input file. For example,
+     'END {print NR}' prints the total record count. Fields in an END
+     rule refer to the last record, or are empty when there was no input.
 
      $0 is the whole line. $1 through $4096 select fields. NF counts the
      fields and NR counts input lines across files. An absent field

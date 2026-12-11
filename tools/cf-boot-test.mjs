@@ -548,6 +548,14 @@ async function checkAwkHeap(serial) {
     await command(String.raw`echo a | /spool/awk-test '{print "\"", "\\", "", NF}'`, '\r\n" \\  1\r\n');
     await command(`echo a | /spool/awk-test '{print "unterminated}'`, 'awk: expected { print ... }');
     await command('echo $?', '\r\n2\r\n');
+    await command(`echo -n a:b | /spool/awk-test -F: 'END {print NR, NF, $2}'`, '\r\n1 2 b\r\n');
+    await command(`/spool/awk-test 'END {print NR, NF}' /dev/null`, '\r\n0 0\r\n');
+    await command('write /spool/awk-short first record', prompt);
+    await command('append /spool/awk-short last text', prompt);
+    await command(`/spool/awk-test 'END {print NR, NF, $2}' /spool/awk-short /spool/awk-short /dev/null`,
+      '\r\n4 2 text\r\n');
+    await command(`/spool/awk-test 'END {print NR}' /spool/nonexistent`, 'awk: cannot open input');
+    await command('echo $?', '\r\n1\r\n');
     await command("/spool/awk-test '{print NF}' /spool/awk-long", 'awk: invalid or long record');
     await command('echo $?', '\r\n1\r\n');
   });
@@ -555,9 +563,11 @@ async function checkAwkHeap(serial) {
     await expect(prompt);
     await command("/spool/awk-test -F: '{print NF, $1401}' /spool/awk-long", '\r\n1401 tail\r\n2 \r\n');
     await command('echo $?', '\r\n0\r\n');
-    await command('rm /spool/awk-test /spool/awk-long', prompt);
+    await command(`/spool/awk-test -F: 'END {print NR, NF, $2}' /spool/awk-long /spool/awk-long`, '\r\n4 2 last\r\n');
+    await command('rm /spool/awk-test /spool/awk-long /spool/awk-short', prompt);
   }, 10000, '4M');
   console.log('Passed: awk grows long records with extended RAM and preserves its conventional-memory limit.');
+  console.log('Passed: awk END reports the total and final fields for pipes, empty input and multiple files.');
 }
 
 async function checkWhoStamp(serial) {

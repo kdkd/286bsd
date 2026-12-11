@@ -7,10 +7,14 @@
 #define RECORD_NUMBER -1
 #define FIELD_COUNT -2
 #define STRING -3
+#define RECORD_SMALL 512
 #define RECORD_MAX 4095
 
 static int separator = 32;
 static int arguments;
+static int record_limit = RECORD_SMALL - 1;
+static int final_rule;
+static char nr[11];
 
 static int error(char *message, int status)
 {
@@ -35,6 +39,11 @@ static int emit(char *text, int size)
     return (int)fwrite(text, 1, size, stdout) != size;
 }
 
+static char *find_char(char *text, int ch)
+{
+    return strchr(text, ch);
+}
+
 static int fields(char *record, int selected)
 {
     int pos = 0, begin, count = 0, ch;
@@ -53,7 +62,7 @@ static int fields(char *record, int selected)
         count++;
         if (count == selected) return emit(&record[begin], pos - begin);
         if (!record[pos]) break;
-        if (separator != ' ') pos++;
+        pos++;
     }
     if (selected == FIELD_COUNT) return count;
     return 0;
@@ -82,7 +91,7 @@ static int parse(char *text, int *items)
 
     if (*text++ != '{') return -1;
     text = skip(text);
-    if (strncmp(text, "print", 5) || !strchr(" \t}$\"", text[5])) return -1;
+    if (strncmp(text, "print", 5) || !find_char(" \t}$\"", text[5])) return -1;
     text = skip(&text[5]);
     if (*text == '}') {
         items[0] = 0;
@@ -123,16 +132,15 @@ static int parse(char *text, int *items)
     return *text ? -1 : count;
 }
 
-static int print_record(char *line, int *items, char *program, char *pattern, char *nr)
+static int print_record(char *line, int *items, char *program, char *pattern, int input)
 {
     int i = 9, value;
     char *digits;
 
-    if (!line) line = "";
-    else {
+    if (input) {
         while (i >= 0 && nr[i] == '9') nr[i--] = '0';
         if (i >= 0) nr[i] = nr[i] + 1;
-        if (pattern && *pattern && !strstr(line, pattern)) return 0;
+        if (final_rule || (pattern && *pattern && !strstr(line, pattern))) return 0;
     }
     for (i = 0; i < arguments; i++) {
         if (i && emit(" ", 1)) return 1;
@@ -151,11 +159,10 @@ static int print_record(char *line, int *items, char *program, char *pattern, ch
     return emit("\r\n", 2) != 0;
 }
 
-static int process(int fd, int *items, char *program, char *pattern, char *nr)
+static int process(int fd, int *items, char *program, char *pattern, char *line)
 {
-    char small[512], block[128];
-    char *line = small;
-    int limit = sizeof(small) - 1, used = 0, size, at, ch, result = 0;
+    char block[128];
+    int used = 0, size, at, ch;
 
     while ((size = read(fd, block, sizeof(block))) > 0) {
         for (at = 0; at < size; at++) {
@@ -163,16 +170,10 @@ static int process(int fd, int *items, char *program, char *pattern, char *nr)
             if (ch == '\n') {
                 if (used && line[used - 1] == '\r') used--;
                 line[used] = 0;
-                if (print_record(line, items, program, pattern, nr)) return 1;
+                if (print_record(line, items, program, pattern, 1)) return 1;
                 used = 0;
             } else {
-                if (!ch || used == RECORD_MAX) return error("awk: invalid or long record", 1);
-                if (used == limit) {
-                    line = malloc(RECORD_MAX + 1);
-                    if (!line) return error("awk: invalid or long record", 1);
-                    memcpy(line, small, used);
-                    limit = RECORD_MAX;
-                }
+                if (!ch || used == record_limit) return error("awk: invalid or long record", 1);
                 line[used++] = ch;
             }
         }
@@ -180,18 +181,17 @@ static int process(int fd, int *items, char *program, char *pattern, char *nr)
     if (size < 0) return 1;
     if (used) {
         line[used] = 0;
-        result = print_record(line, items, program, pattern, nr);
+        return print_record(line, items, program, pattern, 1);
     }
-    if (limit == RECORD_MAX) free(line);
-    return result;
+    return 0;
 }
 
 int main(int argc, char **argv)
 {
     int items[8];
-    char nr[11];
-    int fd, result, arg = 1, begin = 0;
-    char *program, *pattern = 0, *end;
+    char small[RECORD_SMALL];
+    int fd, result, arg = 1, special = 0;
+    char *program, *pattern = 0, *end, *line;
 
     if (argc > 1 && !strncmp(argv[1], "-F", 2)) {
         program = argv[arg++];
@@ -202,17 +202,19 @@ int main(int argc, char **argv)
     }
     if (arg >= argc) return 2;
     program = skip(argv[arg++]);
-    if (!strncmp(program, "BEGIN", 5) && (space(program[5]) || program[5] == '{')) {
-        begin = 1;
-        program = skip(&program[5]);
+    if (!strncmp(program, "BEGIN", 5)) special = 5;
+    else if (!strncmp(program, "END", 3)) special = 3;
+    if (special && (space(program[special]) || program[special] == '{')) {
+        final_rule = special == 3;
+        program = skip(&program[special]);
     } else if (*program == '/') {
         program++;
         pattern = program;
-        end = strchr(pattern, '/');
+        end = find_char(pattern, '/');
         if (!end) return 2;
         *end = 0;
         while (*program) {
-            if (strchr(".^$[]()|*+?{}\\", *program++))
+            if (find_char(".^$[]()|*+?{}\\", *program++))
                 return error("awk: use a literal pattern", 2);
         }
         program = skip(&end[1]);
@@ -224,17 +226,23 @@ int main(int argc, char **argv)
     if (arguments < 0) return error("awk: expected { print ... }", 2);
     memset(nr, '0', 10);
     nr[10] = 0;
-    if (begin) return print_record(0, items, program, 0, nr);
+    if (special == 5) return print_record("", items, program, 0, 0);
+    line = malloc(RECORD_MAX + 1);
+    if (line) record_limit = RECORD_MAX;
+    else line = small;
+    line[0] = 0;
     do {
         fd = 0;
         if (arg < argc && strcmp(argv[arg], "-")) {
             fd = open(argv[arg], O_RDONLY);
             if (fd < 0) return error("awk: cannot open input", 1);
         }
-        result = process(fd, items, program, pattern, nr);
+        result = process(fd, items, program, pattern, line);
         if (fd) close(fd);
         if (result) return result;
         arg++;
     } while (arg < argc);
-    return 0;
+    if (final_rule) result = print_record(line, items, program, 0, 0);
+    if (record_limit == RECORD_MAX) free(line);
+    return result;
 }
