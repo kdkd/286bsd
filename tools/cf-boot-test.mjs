@@ -4338,6 +4338,9 @@ async function checkViNumbers(serial) {
   const original = 'head\n' + '0123456789'.repeat(12) + '\nlast\n';
   writeFileSync(source, original);
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'numbered-text', source]);
+  const counted = Array.from({ length: 12 }, (_, i) => (i === 9 ? '  ' : '') + 'line ' + (i + 1));
+  writeFileSync(source, counted.join('\n') + '\n');
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'counted-text', source]);
   await withGuest(serial, async (guest, expect, command) => {
     await expect(prompt);
     await command('vi /spool/numbered-text', 'Normal  i Insert', false);
@@ -4356,9 +4359,19 @@ async function checkViNumbers(serial) {
     await expect(prompt);
     const saved = await command('uuencode /spool/numbered-text NUMBERS', '\r\nend\r\n');
     assert.deepEqual(decodeUu(saved, 'NUMBERS'), Buffer.from(original));
+    await command('vi /spool/counted-text', 'Normal  i Insert', false);
+    guest.stdin.write('2jrX2krY10GrZ2k0rW99999GrQ:wq\r');
+    await expect(prompt);
+    const moved = await command('uuencode /spool/counted-text COUNTED', '\r\nend\r\n');
+    counted[0] = 'Yine 1';
+    counted[2] = 'Xine 3';
+    counted[7] = 'Wine 8';
+    counted[9] = '  Zine 10';
+    counted[11] = 'Qine 12';
+    assert.deepEqual(decodeUu(moved, 'COUNTED'), Buffer.from(counted.join('\n') + '\n'));
   });
   writeFileSync(disk, clean);
-  console.log('Passed: vi toggles line numbers and keeps the cursor aligned through horizontal scrolling.');
+  console.log('Passed: vi handles counted vertical motions and G, toggles line numbers, and keeps the cursor aligned.');
 }
 
 async function checkViSubstitute(serial) {

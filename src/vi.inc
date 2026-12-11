@@ -4,6 +4,7 @@ cmd_vi:
     mov byte [U(vi_pending)], 0
     mov byte [U(vi_backwards)], 0
     mov word [U(vi_yank_length)], 0
+    mov word [U(vi_count)], 0
     jmp edit_open_command
 
 vi_usage_message:
@@ -27,6 +28,31 @@ vi_dispatch:
     cmp al, 'y'
     je vi_yank_line
 .key:
+    cmp al, '0'
+    jb .run
+    cmp al, '9'
+    ja .run
+    mov dx, [U(vi_count)]
+    cmp al, '0'
+    jne .digit
+    test dx, dx
+    jz .run
+.digit:
+    cmp dx, 999
+    ja .limit
+    imul dx, dx, byte 10
+    sub al, '0'
+    xor ah, ah
+    add dx, ax
+    jmp .remember
+.limit:
+    mov dx, 9999
+.remember:
+    mov [U(vi_count)], dx
+    jmp edit_wait
+.run:
+    xor dx, dx
+    xchg dx, [U(vi_count)]
     mov bl, al
     xor bh, bh
     mov si, U(vi_commands)
@@ -47,13 +73,13 @@ vi_commands:
     db KEY_LEFT
     dw U(vi_left)
     db 'j'
-    dw U(edit_down)
+    dw U(vi_down)
     db KEY_DOWN
-    dw U(edit_down)
+    dw U(vi_down)
     db 'k'
-    dw U(edit_up)
+    dw U(vi_up)
     db KEY_UP
-    dw U(edit_up)
+    dw U(vi_up)
     db 'l'
     dw U(vi_right)
     db KEY_RIGHT
@@ -223,7 +249,36 @@ vi_word_class:
     xor ax, ax
     ret
 
+vi_up:
+    test dx, dx
+    jz edit_up
+    neg dx
+    jmp vi_move_rows
+
+vi_down:
+    test dx, dx
+    jz edit_down
+vi_move_rows:
+    add dx, [U(edit_row)]
+    jns .seek
+    xor dx, dx
+.seek:
+    call edit_seek_row
+    jmp edit_vertical
+
 vi_last_line:
+    test dx, dx
+    jz .last
+    dec dx
+    call edit_seek_row
+    jc .last
+    mov bx, si
+    mov dx, U(ed_buffer)
+    add dx, [U(ed_size)]
+    cmp bx, dx
+    je .last
+    jmp vi_skip_indent
+.last:
     mov bx, U(ed_buffer)
     add bx, [U(ed_size)]
     cmp bx, U(ed_buffer)
@@ -702,6 +757,7 @@ vi_pending db 0
 vi_backwards db 0
 vi_search_request db 0
 vi_yank_length dw 0
+vi_count dw 0
 vi_usage db "usage: vi FILE",13,10,0
 vi_normal_keys db "Normal  i Insert  :w Save  :q Quit",0
 vi_insert_keys db "Insert  Esc Normal",0
