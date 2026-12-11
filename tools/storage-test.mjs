@@ -260,6 +260,7 @@ export async function checkSwap(command, consoleCommand, guest, games, operator,
   const secondGuestJob = await startJob(command, 'spin');
   const gamesJob = await startJob(command, 'spin', games);
   const operatorJob = await startJob(command, 'spin', operator);
+  await consoleCommand('swapctl on', '4 resident worker banks');
   await command('stop ' + guestJob, 'at286% ');
   const secondGamesJob = await startJob(command, 'spin', games);
   await command('jobs', guestJob + ' ttyp0 W    spin');

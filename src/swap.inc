@@ -716,6 +716,17 @@ proc_swapctl:
     je .status
     cmp bx, 0
     jne syscall.invalid
+    cmp ax, 1
+    jne .check_off
+    cmp byte [swap_enabled], 0
+    jne .status
+    jmp .check_idle
+.check_off:
+    cmp ax, 2
+    jne syscall.invalid
+    cmp byte [swap_enabled], 0
+    je .status
+.check_idle:
     xor di, di
     add di, 2*TTY_COUNT
 .idle:
@@ -726,10 +737,6 @@ proc_swapctl:
     jb .idle
     cmp ax, 2
     je .disable
-    cmp ax, 1
-    jne syscall.invalid
-    cmp byte [swap_enabled], 0
-    jne .status
     call swap_verify_disk
     jc syscall.invalid
     call swap_clear_owners
