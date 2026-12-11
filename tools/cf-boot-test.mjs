@@ -5670,6 +5670,7 @@ async function checkMakeIncludes(serial) {
       '.include "one.mk"\n.include "$(PART)"\n.include <$(SYSTEM)> # system\n' +
       '.include "system fallback.mk"\n.sinclude <missing.mk>\n'],
     ['mk-angle-bad', '.include <missing.mk\n'],
+    ['mk-source-search', '.include <Makefile.net-shell>\n'],
     ['mk-recipe', '.PHONY: /spool/from-fragments\n/spool/from-fragments: /spool/mk-fragment.c\n' +
       '\t@$(CC) $(VALUE) $(EXTRA) -o ${.TARGET} $<'],
     ['mk-fragment.c', 'int main(void){return MAKE_TEST + SECOND_FLAG;}\n'],
@@ -5724,6 +5725,10 @@ async function checkMakeIncludes(serial) {
       '-V LOCAL -V COMMON -V SYSTEM_TAG -V FALLBACK', '\r\ninside\r\nfirst\r\nsystem\r\nfound\r\n');
     await command('make -I ../mk2 -I "../mk one" -m ../sys2 -f path.mk -V COMMON', '\r\nsecond\r\n');
     await command('make -I "../mk one" -f shared-top.mk -V RESULT', '\r\ntop\r\n');
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    await command('make -f /usr/src/sys/kern/Makefile.net-shell -V KERN', '\r\n/usr/src/sys/kern\r\n');
+    await command('make -I /usr/src/sys/kern -f Makefile.net-shell -V KERN', '\r\n/usr/src/sys/kern\r\n');
+    await command('make -m /usr/src/sys/kern -f /spool/mk-source-search -V KERN', '\r\n/usr/src/sys/kern\r\n');
     await command('make -f path.mk -V COMMON', 'make: missing or invalid build rule');
     await command('echo $?', '\r\n1\r\n');
     for (const options of ['-I', '-m ""', '-I / -I / -I / -I / -I /']) {

@@ -802,6 +802,15 @@ make_manifest_exists:
     push si
     call file_kind
     pop si
+    jnc .done
+    ; Mounted source files are available through the stream reader.
+    push si
+    call resolve_path
+    jc .restore
+    call stream_open
+.restore:
+    pop si
+.done:
     pop bp
     ret
 
