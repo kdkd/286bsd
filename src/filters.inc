@@ -795,6 +795,8 @@ cmd_sed:
     je sed_translate
     cmp byte [si], 'i'
     je sed_run_program
+    cmp byte [si], 'a'
+    je sed_run_program
     cmp byte [si], 's'
     jne sed_addressed
     call sed_parse_substitution
@@ -1234,6 +1236,8 @@ sed_addressed:
     cmp byte [si], 's'
     je sed_run_program
     cmp byte [si], 'i'
+    je sed_run_program
+    cmp byte [si], 'a'
     je sed_run_program
     call sed_parse_operation
     jc overlay_sed.usage

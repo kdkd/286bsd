@@ -4711,6 +4711,11 @@ async function checkSedAddresses(serial) {
     ['sed-insert', ['# Header', '1i\\', '# Added before first;  ', '3i\\',
       'first part\\', 'second part  ', 's/last/LAST/', ''].join('\r\n')],
     ['sed-insert.sh', ['sed -n \'/^first$/i\\', 'chosen; as text  \' /spool/sed-lines', ''].join('\n')],
+    ['sed-append', ['/^first$/a\\', 'queued first  ', '1i\\', 'inserted',
+      '1a\\', 'queued\\', 'second', 's/^first$/FIRST/', ''].join('\r\n')],
+    ['sed-append-stop', ['1a\\', 'after delete', '1d', '3a\\', 'after quit',
+      '3q', '3a\\', 'unreachable', ''].join('\n')],
+    ['sed-append-all', 'a\\\ntail\n'.repeat(32)],
   ]) {
     writeFileSync(source, script);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, source]);
@@ -4788,6 +4793,12 @@ async function checkSedAddresses(serial) {
       ['-f /spool/sed-config-set /spool/sed-config-template', configured.join(' ') + '\n'],
       ['-f /spool/sed-insert /spool/sed-lines',
         '# Added before first;  \nfirst\r\n' + longLine + 'first part\nsecond part  \nthird\r\nLAST\r\n'],
+      ['-f /spool/sed-append /spool/sed-lines',
+        'inserted\nFIRST\r\nqueued first  \nqueued\nsecond\n' + longLine + 'third\r\nlast\r\n'],
+      ['-n -f /spool/sed-append-stop /spool/sed-lines', 'after delete\nafter quit\n'],
+      ['-f /spool/sed-append-stop /spool/sed-lines', 'after delete\n' + longLine + 'third\r\nafter quit\n'],
+      ['-n -f /spool/sed-append-all /dev/null', ''],
+      ['-n -f /spool/sed-append-all /spool/sed-lines', 'tail\n'.repeat(32 * 4)],
       [String.raw`'/^usr\/share$/s|usr|etc|' "/spool/sed pattern"`,
         '(root)\r\nrootroot\r\netc/share\r\nside\r\npath+file\r\n'],
       ["-n '2,3d' /spool/sed-lines", ''],
@@ -4862,7 +4873,7 @@ async function checkSedAddresses(serial) {
   console.log('Passed: sed s accepts the p flag and combines it with -n and g, preserving line endings.');
   console.log('Passed: sed -f reads a command after file comments, supports empty scripts, and rejects scripts above its limits.');
   console.log('Passed: sed runs numeric and regular expression addresses in command lists and handles the Autoconf escape script.');
-  console.log('Passed: sed i inserts literal text, including comments, semicolons and trailing blanks.');
+  console.log('Passed: sed i inserts text immediately and a appends it after normal output, deletion or quit.');
   console.log('Passed: sed substitution uses the earliest start and longest match, with anchors, ranges, zero-width matches and long CF lines.');
 }
 
