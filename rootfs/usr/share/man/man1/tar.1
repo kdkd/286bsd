@@ -4,15 +4,19 @@ NAME
      tar - create, list or extract a tar archive
 
 SYNOPSIS
-     tar -cf - path ...
+     tar -cf archive path ...
      tar -tf archive
      tar -xf archive
      tar -xOf archive member
 
 DESCRIPTION
-     The creation mode writes a USTAR archive to standard output using
-     pax. Give regular files up to 65,535 bytes each or directories to
-     include recursively.
+     The creation mode uses pax to write a USTAR archive. Give regular
+     files up to 65,535 bytes each or directories to include recursively.
+     Use - as the archive name to write to standard output. A named
+     archive replaces its destination after a successful write and skips
+     that destination if it occurs among the inputs. Use /spool for named
+     archives larger than 511 bytes. Each file in /spool holds up to
+     65,535 bytes, including the archive's headers and padding.
 
      The listing mode prints the member names. Extraction with -xf
      runs untar in the current directory, preserving existing files.
@@ -21,7 +25,7 @@ DESCRIPTION
      The disk-loaded shell can pass up to 65,535 bytes per pipeline stage.
 
 EXAMPLES
-     tar -cf - project > project.tar
+     tar -cf /spool/project.tar project
      tar -cf - project | compress > project.tar.Z
      zcat project.tar.Z | tar -tf -
      zcat project.tar.Z | tar -xf -

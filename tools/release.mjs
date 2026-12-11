@@ -196,6 +196,16 @@ async function checkCompress(command) {
   await command('man zcat | head -n 1', '\r\nZCAT(1)');
   await command('man tar | head -n 1', '\r\nTAR(1)');
   await command('cd /spool');
+  await command('mkdir tar-src');
+  await command('write tar-src/item named-archive');
+  await command('tar -cf tar-src/out.tar tar-src');
+  await command('tar -tf tar-src/out.tar', '\r\ntar-src\r\ntar-src/item\r\nat286% ');
+  await command('tar -cf tar-src/out.tar tar-src/item');
+  await command('tar -tf tar-src/out.tar', '\r\ntar-src/item\r\nat286% ');
+  await command('tar -cf tar-src/out.tar tar-missing', 'pax: cannot archive tar-missing');
+  await command('echo $?', '\r\n1\r\n');
+  await command('tar -xOf tar-src/out.tar tar-src/item', '\r\nnamed-archive\r\n');
+  await command('rm -r tar-src');
   await command('yes archive | head -c 63487 > tar-input');
   await command('wc -c tar-input', '63487 tar-input');
   await command('tar -cf - tar-input | compress > test.tar.Z');

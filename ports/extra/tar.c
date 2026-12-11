@@ -20,7 +20,7 @@ static int missing_tool(char *program)
 int main(int argc, char **argv)
 {
     char buf[512];
-    char *arguments[8];
+    char *arguments[9];
     int f=0, at, n, i, value, blocks=0, bytes, zeros=0;
 
     if (argc>=4 && (!strcmp(argv[1],"-cf") || !strcmp(argv[1],"cf"))) {
@@ -28,14 +28,16 @@ int main(int argc, char **argv)
             write(2, "tar: too many paths\r\n", 21);
             return 2;
         }
-        if (strcmp(argv[2], "-")) {
-            write(2, "tar: use -cf - and redirect standard output\r\n", 45);
-            return 2;
-        }
         arguments[0] = "pax";
-        arguments[1] = "-w";
-        for (i = 3; i < argc; i++) arguments[i - 1] = argv[i];
-        arguments[argc - 1] = 0;
+        if (strcmp(argv[2], "-")) {
+            arguments[1] = "-wf";
+            for (i = 2; i < argc; i++) arguments[i] = argv[i];
+            arguments[argc] = 0;
+        } else {
+            arguments[1] = "-w";
+            for (i = 3; i < argc; i++) arguments[i - 1] = argv[i];
+            arguments[argc - 1] = 0;
+        }
         execvp("pax", arguments);
         return missing_tool("pax");
     }
@@ -53,7 +55,7 @@ int main(int argc, char **argv)
     if (argc==4 && !strcmp(argv[1],"-xOf")) n=1;
     if (!n) {
         write(2,"usage: tar -tf FILE | -xf FILE | -xOf FILE MEMBER\r\n",51);
-        write(2,"       tar -cf - PATH ...\r\n",27);
+        write(2,"       tar -cf ARCHIVE PATH ...\r\n",33);
         return 2;
     }
     if (strcmp(argv[2],"-")!=0) {
