@@ -781,6 +781,9 @@ and add it to root's search path. Both include `arithmetic`, `banner`, `caesar`,
 `echo 'SOS 286' | morse -s | morse -r` from a console or Telnet session.
 `ppt '286BSD on paper tape'` prints a roll of punched tape, and adding
 `| ppt -d` decodes it. [OpenBSD ppt(6)](https://man.openbsd.org/ppt.6)
+Build the optional GCC IA-16 interpreter to play version 3 story files
+directly from the DOS CF card.
+[Extended Z-machine build](docs/rebuilding.md#build-the-extended-z-machine-interpreter)
 Use `banner -w 40 286BSD | more` to page through a sign drawn with the
 Berkeley font.
 `caesar 13` rotates text by 13 positions. With no argument, `caesar`

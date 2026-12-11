@@ -1106,3 +1106,42 @@ On a packaged image, run
 [Z-machine globals and evaluation stack](https://www.inform-fiction.org/zmachine/standards/z1point1/sect06.html)
 [Z-machine instructions](https://inform-fiction.org/zmachine/standards/z1point1/sect15.html#print_char)
 [Z-machine equality branch](https://inform-fiction.org/zmachine/standards/z1point1/sect15.html#je)
+
+### Build the extended Z-machine interpreter
+
+The optional `zrun-ia16` interpreter uses extended RAM for routine frames
+and writable story memory. It streams the rest of each version 3 story
+from CF. It supports text input and dictionary lookup along with routine
+calls, object manipulation, and story memory access. Save and restore
+remain pending.
+[Z-machine dictionary format](https://www.inform-fiction.org/zmachine/standards/z1point1/sect13.html)
+
+From the matching 286BSD checkout, use GCC IA-16 and the large-text layout.
+
+```sh
+make build/shell-cf-split.bin
+node tools/ia16.mjs layout build/shell-cf-split.bin build/zrun-ia16 \
+    --large-text --heap-bss
+nasm -I src/ -I build/zrun-ia16/ -f elf32 -o build/zrun-ia16/crt.o \
+    build/zrun-ia16/crt.asm
+ia16-elf-gcc -march=i286 -mcmodel=tiny -mcdecl -mprotected-mode \
+    -Os -ffreestanding -ffunction-sections -fdata-sections \
+    -I rootfs/usr/include -c ports/games/zrun-ia16.c -o build/zrun-ia16/zrun.o
+ia16-elf-ld --gc-sections -T build/zrun-ia16/286bsd.ld \
+    -o build/zrun-ia16/zrun.elf build/zrun-ia16/crt.o build/zrun-ia16/zrun.o
+node tools/ia16.mjs pack build/shell-cf-split.bin \
+    build/zrun-ia16/zrun.elf build/ZRUN.BIN
+```
+
+Copy `ZRUN.BIN` and a version 3 story to the DOS CF card. For example,
+the archived Zork I executable is 86,838 bytes and runs directly from
+`/dos`, where files can exceed the 65,535-byte spool limit. The opening
+commands `LOOK`, `OPEN MAILBOX`, `TAKE LEAFLET`, `READ LEAFLET`,
+`INVENTORY`, and `NORTH` ran on QEMU and DOSBox-X's 80286 model with 6 MiB
+of configured RAM.
+[Archived Zork I executable](https://github.com/historicalsource/zork1/tree/master/COMPILED)
+[Zork I license](https://github.com/historicalsource/zork1/blob/master/LICENSE)
+
+```sh
+/dos/ZRUN.BIN /dos/ZORK1.Z3
+```

@@ -51,12 +51,12 @@
 - Prioritize CLI programs that work over Telnet. Try small FreeBSD games
   that can run with plain text input and output, and keep adding familiar
   workstation and server commands.
-- Extend the Z-machine interpreter's support for version 3 stories that
-  read from CF and save progress. In QEMU, `zinfo` verified the 86,838-byte
-  archived Zork I story directly from `/dos`. `zrun` reaches its entry
-  point and stops at the first routine call. Add routine frames, local
-  variables, and returns before tackling the input loop. Microsoft
-  published the Zork I source under the MIT License.
+- Extend the GCC IA-16 Z-machine interpreter with save and restore and
+  more version 3 instructions. The optional interpreter plays the opening
+  rooms of the archived Zork I story from `/dos`. `LOOK`, opening the
+  mailbox, reading the leaflet, inventory, and movement passed in QEMU
+  and on the DOSBox-X 80286 CPU model. Microsoft published the Zork I
+  source under the MIT License.
   [Historical Source](https://github.com/historicalsource)
   [Zork I license](https://github.com/historicalsource/zork1/blob/master/LICENSE)
 - Try small existing ports with the verified GCC IA-16 startup and
