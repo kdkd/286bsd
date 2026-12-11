@@ -1,15 +1,35 @@
 ; Keep large workers after the native assembler's source segment and
 ; below its spool work banks. Ordinary workers still use the CF pager.
-%assign WORKER_HEAP_KIB ((WORKER_HEAP_BANK-0x10)*64+(WORKER_HEAP_BYTES/1024)*(PROC_COUNT-TTY_COUNT))
-%if WORKER_HEAP_BYTES >= 0x8000
-    %error Large worker arenas exceed their physical or near-pointer bounds
-%endif
-%if WORKER_HEAP_KIB > (SHELL_VAR_BANK-0x10)*64
-    %error Shell variable banks overlap the extended worker arenas
+%assign WORKER_HEAP_COMPACT_KIB (WORKER_HEAP_BANK-0x10)*64+WORKER_HEAP_COMPACT_RAM_KIB
+%if WORKER_HEAP_BYTES >= 0x10000
+    %error Large worker arenas exceed their near-pointer bounds
 %endif
 %if SHELL_VAR_RAM_KIB > (SPOOL_WORK_RAM_BANK-0x10)*64
     %error Shell variable banks overlap the CF work memory
 %endif
+
+; Keep the smaller arenas on machines with less extended memory.
+worker_memory_layout:
+    mov ax, WORKER_BYTES
+    xor dx, dx
+    cmp word [boot_high], 0
+    je .ready
+    cmp word [boot_extended], WORKER_HEAP_COMPACT_KIB
+    jb .ready
+    mov ax, WORKER_HEAP_COMPACT_BYTES
+    cmp word [boot_extended], SHELL_VAR_RAM_KIB
+    jae .large
+    cmp word [boot_extended], SHELL_VAR_COMPACT_RAM_KIB
+    jb .ready
+    mov dl, SHELL_VAR_COMPACT_BANK
+    jmp .ready
+.large:
+    mov ax, WORKER_HEAP_BYTES
+    mov dl, SHELL_VAR_BANK
+.ready:
+    mov [boot_worker_heap_limit], ax
+    mov [boot_shell_var_bank], dl
+    ret
 
 proc_sbrk:
     cmp bx, 2*TTY_COUNT
@@ -20,22 +40,23 @@ proc_sbrk:
     mov ax, WORKER_BYTES
 .old_break:
     mov dx, ax
-    add dx, [bp+F_BX]
+    ; The break is unsigned and the increment is signed. Reject wraparound.
+    mov cx, [bp+F_BX]
+    mov di, cx
+    sar di, 15
+    add dx, cx
+    adc di, 0
+    jnz .invalid
     imul di, bx, PROCESS_LDT_BYTES/2
     cmp dx, [ss:LDT_STORAGE+8+di]
     jbe .invalid
-    cmp dx, WORKER_HEAP_BYTES
+    cmp dx, [boot_worker_heap_limit]
     ja .invalid
     cmp dx, ax
     je .done
     push ax
     cmp word [ss:WORKER_BREAKS+bx-2*TTY_COUNT], 0
     jne .resize
-    cmp word [boot_high], 0
-    je .discard
-    cmp word [boot_extended], WORKER_HEAP_KIB
-    jb .discard
-
     call worker_promote
     jmp .commit
 .resize:
@@ -54,8 +75,6 @@ proc_sbrk:
     pop ax
 .done:
     jmp sys_return
-.discard:
-    pop ax
 .invalid:
     jmp syscall.invalid
 
@@ -86,7 +105,8 @@ worker_map_limit:
 worker_heap_map:
     mov ax, bx
     sub ax, 2*TTY_COUNT
-    mov dx, WORKER_HEAP_BYTES/2
+    mov dx, [boot_worker_heap_limit]
+    shr dx, 1
     mul dx
     add dl, WORKER_HEAP_BANK
     mov di, bx

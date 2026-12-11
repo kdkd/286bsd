@@ -594,11 +594,14 @@ memory_accounting:
 %if TTY_COUNT > CONVENTIONAL_TTYS
     mov bp, (PROCESS_PARAS+63)/64
 %endif
-    cmp word [boot_extended], WORKER_HEAP_KIB
-    jb .reserved
-    add bp, WORKER_HEAP_BYTES/1024*(PROC_COUNT-TTY_COUNT)
-    cmp word [boot_extended], SHELL_VAR_RAM_KIB
-    jb .reserved
+    mov ax, [boot_worker_heap_limit]
+    cmp ax, WORKER_BYTES
+    je .reserved
+    shr ax, 10
+    imul ax, PROC_COUNT-TTY_COUNT
+    add bp, ax
+    cmp byte [boot_shell_var_bank], 0
+    je .reserved
     add bp, SHELL_VAR_BANK_KIB
 .reserved:
     sub bp, bx

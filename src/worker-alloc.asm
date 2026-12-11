@@ -48,7 +48,7 @@ allocator:
     jmp .search
 .grow:
     mov bx, dx
-    sys SYS_SBRK
+    call .grow_space
     cmp ax, di
     jne .no_space
     add di, dx
@@ -126,6 +126,41 @@ allocator:
     mov bx, si
 .check_break:
     cmp ax, bx
+    ret
+
+; Grow by the unsigned block size in BX. sbrk takes a signed increment.
+.grow_space:
+    test bh, 0x80
+    jnz .grow_large
+    sys SYS_SBRK
+    ret
+.grow_large:
+    mov ax, di
+    add ax, bx
+    jc .grow_invalid
+    cmp ax, WORKER_HEAP_BYTES
+    ja .grow_invalid
+    push bx
+    mov bx, 0x7ffe
+    sys SYS_SBRK
+    cmp ax, di
+    jne .grow_done
+    pop bx
+    push bx
+    sub bx, 0x7ffe
+    sys SYS_SBRK
+    cmp ax, -1
+    je .grow_undo
+    mov ax, di
+.grow_done:
+    pop bx
+    ret
+.grow_undo:
+    mov bx, -0x7ffe
+    sys SYS_SBRK
+    pop bx
+.grow_invalid:
+    mov ax, -1
     ret
 
 ; SI is the current header, DI the break. Return its size and successor.
@@ -251,7 +286,7 @@ allocator:
     sub bx, cx
     inc bx
     and bx, -2
-    sys SYS_SBRK
+    call .grow_space
     cmp ax, di
     jne .extended_failure
     add di, bx

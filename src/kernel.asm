@@ -485,6 +485,9 @@ start:
     mov di, bss_start
     mov cx, memory_end-bss_start
     rep stosb
+%ifdef CF_COMMAND_OVERLAYS
+    call worker_memory_layout
+%endif
 %ifdef CF_NATIVE_SOCKETS
     call init_gdt
 %endif
@@ -567,16 +570,15 @@ start:
     stosw
     cmp dx, PROC_COUNT-TTY_COUNT
     jbe .ldt_next
-    cmp word [boot_high], 0
-    je .ldt_next
-    cmp word [boot_extended], SHELL_VAR_RAM_KIB
-    jb .ldt_next
+    mov bl, [boot_shell_var_bank]
+    test bl, bl
+    jz .ldt_next
     mov ax, PROC_COUNT
     sub ax, dx
     push dx
     mov cx, SHELL_VAR_BANK_BYTES
     mul cx
-    add dl, SHELL_VAR_BANK
+    add dl, bl
     mov word [es:di-8], SHELL_VAR_BANK_BYTES-1
     mov [es:di-6], ax
     mov [es:di-4], dl
@@ -2105,6 +2107,8 @@ boot_extended dw 0
 boot_high dw 0
 %ifdef CF_COMMAND_OVERLAYS
 boot_reclaimed dw 0
+boot_worker_heap_limit dw 0
+boot_shell_var_bank db 0
 %endif
 template_real dw 0
 memory_boot_msg db "extended memory = "

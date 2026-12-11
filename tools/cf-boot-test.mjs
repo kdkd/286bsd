@@ -58,11 +58,12 @@ async function checkWorkerHeap(serial) {
   const { values } = shellBinary(readFileSync(shell));
   const bytes = values.get('native_worker_bytes');
   const limit = values.get('native_worker_heap_bytes');
+  const extra = limit - bytes - 8001 - 20000;
   writeFileSync(source, [
     '#include <unistd.h>', '#include <stdio.h>', '#include <string.h>', '#include <fcntl.h>',
     'int main(int argc, char **argv){',
     'int local[2]={1221,204}; int status[1], child, fd, old;',
-    'char *p, *q; old=(int)sbrk(0); if(old!=7680) return 1;',
+    'char *p, *q, *high; old=(int)sbrk(0); if(old!=7680) return 1;',
     'if(argc>1 && strcmp(argv[1],"exec-ok")==0){',
     'p=sbrk(8001); if((int)p!=old || p[0] || p[8000]) return 2;',
     'puts("exec reset and cleared the heap");return 0;}',
@@ -71,22 +72,30 @@ async function checkWorkerHeap(serial) {
     'if((int)p!=-1 || (int)sbrk(0)!=old) return 3;',
     'puts("low memory keeps the original break");return 0;}',
     'if((int)p!=old || (int)sbrk(0)!=old+8001) return 4;',
+    'if(argc>1){',
+    'if((int)sbrk(20000)!=-1 || (int)sbrk(0)!=old+8001) return 23;',
+    'puts("compact memory grows the heap up to its limit");return 0;}',
     'if(local[0]!=1221 || local[1]!=204 || p[0] || p[8000]) return 5;',
     'p[0]=8; p[8000]=91; strcpy(p+100,"/spool/heap-output");',
     'fd=open(p+100,O_CREAT|O_TRUNC|O_RDWR,0600);',
     'if(fd<0 || write(fd,p+8000,1)!=1) return 6;',
-    'if(write(fd,p+8000,2)!=-1 || close(fd)) return 7;',
-    'child=fork(); if(child<0) return 8;',
-    'if(child==0){',
-    'if((int)sbrk(0)!=old+8001 || p[0]!=8 || p[8000]!=91) return 9;',
-    'p[0]=77; p[8000]=89; return 0;}',
-    'if(waitpid(child,status,0)!=child || status[0]!=0) return 10;',
-    'if(p[0]!=8 || p[8000]!=91) return 11;',
+    'if(write(fd,p+8000,2)!=-1) return 7;',
     'q=sbrk(-7999); if((int)q!=old+8001 || (int)sbrk(0)!=old+2) return 12;',
     'q=sbrk(7999); if((int)q!=old+2 || p[8000] || p[0]!=8) return 13;',
-    'if((int)sbrk(32767)!=-1 || (int)sbrk(-32768)!=-1) return 14;',
-    `if((int)sbrk(${limit - bytes - 8001})!=old+8001 || (int)sbrk(0)!=${limit}) return 15;`,
-    `if((int)sbrk(1)!=-1 || (int)sbrk(-${limit - bytes + 1})!=-1) return 16;`,
+    'if((int)sbrk(-32768)!=-1) return 14;',
+    'if((int)sbrk(20000)!=old+8001) return 15;',
+    `high=sbrk(${extra}); if((int)high!=old+28001 || (int)sbrk(0)!=${limit}) return 16;`,
+    `if(high[0] || high[${extra - 1}]) return 18; high[0]=79; high[${extra - 1}]=75;`,
+    `if(write(fd,high,1)!=1 || write(fd,high+${extra - 1},2)!=-1 || close(fd)) return 19;`,
+    'if((int)sbrk(1)!=-1 || (int)sbrk(32767)!=-1) return 20;',
+    'child=fork(); if(child<0) return 8;',
+    'if(child==0){',
+    `if((int)sbrk(0)!=${limit} || p[0]!=8 || high[0]!=79 || high[${extra - 1}]!=75) return 9;`,
+    'p[0]=77; high[0]=89; return 0;}',
+    'if(waitpid(child,status,0)!=child || status[0]!=0) return 10;',
+    'if(p[0]!=8 || high[0]!=79) return 11;',
+    `if((int)sbrk(-32768)!=${limit} || (int)sbrk(0)!=${limit - 32768}) return 21;`,
+    'if((int)sbrk(-32768)!=-1) return 22;',
     'strcpy(p+100,"/spool/heap-smoke");',
     'execl(p+100,"heap-smoke","exec-ok",0); return 17;}', '',
   ].join('\n'));
@@ -99,9 +108,14 @@ async function checkWorkerHeap(serial) {
   });
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
+    await command('/spool/heap-smoke compact', '\r\ncompact memory grows the heap up to its limit\r\n');
+    await command('echo $?', '\r\n0\r\n');
+  }, 10000, '2M');
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
     await command('/spool/heap-smoke', '\r\nexec reset and cleared the heap\r\n');
     await command('echo $?', '\r\n0\r\n');
-    await command('cat /spool/heap-output', '\r\n[at286% ');
+    await command('cat /spool/heap-output', '\r\n[Oat286% ');
     await command('rm /spool/heap-smoke /spool/heap-smoke.c /spool/heap-output', prompt);
   }, 10000, '4M');
   console.log('Passed: sbrk checks memory limits and clears new bytes, fork copies the heap, and exec resets it.');
@@ -170,7 +184,8 @@ async function checkResize(serial) {
     'if(argc>1){a=realloc(NULL,1); b=malloc(5); if(!a || !b) return 3; a[0]=81; free(b);',
     `p=realloc(a,${max});`,
     `if((int)p!=(int)a || a[0]!=81 || (int)sbrk(0)!=${limit}) return 4;`,
-    `a[${max - 1}]=84; if(realloc(a,0)) return 5;`,
+    `a[${max - 1}]=84; a[32767]=69; if(realloc(a,0)) return 5;`,
+    'p=calloc(256,128); if(p!=a || p[0] || p[32767]) return 17; free(p);',
     'puts("calloc and realloc preserved allocations"); return 0;}',
     'a=malloc(16); b=malloc(48); if(!a || !b) return 6;',
     'for(i=0;i<16;i++) a[i]=88; b[0]=66; b[47]=90; free(a);',
@@ -180,7 +195,7 @@ async function checkResize(serial) {
     'if((int)p!=(int)b || b[0]!=66 || b[47]!=90) return 9;',
     'd=realloc(c,64); if(!d || (int)d==(int)c || d[0]!=97 || d[15]!=98) return 10;',
     'old=(int)sbrk(0);',
-    `if(realloc(d,0x8000) || realloc(d,${max}) || (int)sbrk(0)!=old || d[15]!=98) return 11;`,
+    `if(realloc(d,0xffff) || realloc(d,${max}) || (int)sbrk(0)!=old || d[15]!=98) return 11;`,
     'p=realloc(d,5); if((int)p!=(int)d || d[0]!=97) return 12;',
     'p=malloc(50); if((int)p!=(int)(d+8) || (int)sbrk(0)!=old) return 13;',
     'free(p); free(d); if(realloc(b,0)) return 14;',

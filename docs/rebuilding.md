@@ -92,10 +92,11 @@ For the DOS pair `286DOS.COM` and `286BSD.IMG`, or a CF image built
 with `CF_VT_SWAP=1`, use the `native-kernel-vt` target. Both targets
 write the COM to `/spool/kernel.com`.
 
-With A20 enabled and at least 2 MiB of extended memory, split-shell CF
-builds reserve 1 MiB for temporary assembler pages. `meminfo` reports the
+With A20 enabled and enough extended memory, split-shell CF builds
+reserve temporary assembler pages in RAM. `meminfo` reports the
 reservation. Smaller configurations store the same pages on CF. In QEMU,
-run `make run-cf DISK=build/cf-boot.img CF_RAM=3M` to use the RAM workspace.
+run `make run-cf DISK=build/cf-boot.img CF_RAM=4M` to use the workstation
+RAM workspace. Use `CF_RAM=5M` for the server workspace.
 
 Export it with `uuencode /spool/kernel.com NATIVE.COM`, decode it on the
 host, and copy `NATIVE.COM` to the CF card beside the matching
