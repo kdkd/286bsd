@@ -824,6 +824,10 @@ SECTIONS {
     const fgetln = readFileSync(new URL('./ia16-fgetln.c', import.meta.url), 'ascii');
     writeFileSync(join(directory, 'fgetln.c'),
       `#define NATIVE_FD_COUNT (${constant('VFS_FDS')} + 3)\n` + fgetln);
+    const environment = readFileSync(new URL('./ia16-environment.c', import.meta.url), 'ascii');
+    writeFileSync(join(directory, 'environment.c'),
+      `#define NATIVE_ENVIRONMENT ${layoutValue('worker_environment')}\n` +
+      `#define NATIVE_ENV_BYTES ${constant('WORKER_ENV_BYTES')}\n` + environment);
     const sysconf = readFileSync(new URL('./ia16-sysconf.c', import.meta.url), 'ascii');
     writeFileSync(join(directory, 'sysconf.c'),
       `#define NATIVE_ARG_BYTES ${constant('EXEC_ARG_BYTES')}\n` +

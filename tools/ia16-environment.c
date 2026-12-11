@@ -1,0 +1,85 @@
+#include <errno.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define RECORD_MAX 255
+
+static size_t name_bytes(const char *name)
+{
+    return name && *name && !strchr(name, '=') ? strlen(name) + 1 : 0;
+}
+
+static int matches(const unsigned char *record, const char *name, size_t bytes)
+{
+    return bytes <= (size_t)(record[0] - 3) && !memcmp(record + 2, name, bytes);
+}
+
+/* A record contains its size, flags, NUL-terminated name and value. */
+static unsigned char *scan_environment(const char *name, size_t bytes, unsigned char **first)
+{
+    unsigned char *record = (unsigned char *)NATIVE_ENVIRONMENT;
+    const unsigned char *limit = record + NATIVE_ENV_BYTES;
+
+    *first = NULL;
+    while (*record) {
+        if (*record < 5 || *record >= limit - record) return NULL;
+        if (!*first && matches(record, name, bytes)) *first = record;
+        record += *record;
+    }
+    return record;
+}
+
+int setenv(const char *name, const char *value, int overwrite)
+{
+    unsigned char update[RECORD_MAX], *end, *record;
+    size_t namesize = name_bytes(name), valuesize, size, available, oldsize = 0;
+
+    if (!namesize || !value || !(end = scan_environment(name, namesize, &record))) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (record) {
+        if (!overwrite) return 0;
+        oldsize = *record;
+    } else record = end;
+    valuesize = strlen(value) + 1;
+    size = 2 + namesize + valuesize;
+    available = (unsigned char *)(NATIVE_ENVIRONMENT + NATIVE_ENV_BYTES) - end - 1;
+    if (size > sizeof(update) || size > available + oldsize) {
+        errno = ENOMEM;
+        return -1;
+    }
+    update[0] = size;
+    update[1] = 1;
+    memcpy(update + 2, name, namesize);
+    memcpy(update + 2 + namesize, value, valuesize);
+    memmove(record + size, record + oldsize, end - record - oldsize + 1);
+    memcpy(record, update, size);
+    return 0;
+}
+
+int unsetenv(const char *name)
+{
+    char key[RECORD_MAX - 3];
+    unsigned char *end, *record, *destination;
+    size_t bytes = name_bytes(name), size;
+
+    if (!bytes || !(end = scan_environment(name, bytes, &record))) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (!record) return 0;
+    /* The caller's name can itself be a value in this environment. */
+    memcpy(key, name, bytes);
+    destination = record;
+    while (record < end) {
+        size = *record;
+        if (!matches(record, key, bytes)) {
+            memmove(destination, record, size);
+            destination += size;
+        }
+        record += size;
+    }
+    *destination = 0;
+    return 0;
+}

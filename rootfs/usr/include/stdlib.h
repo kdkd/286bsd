@@ -16,6 +16,8 @@ void free(void *);
 void exit(int);
 #ifdef __ia16__
 const char *getprogname(void);
+int setenv(const char *, const char *, int);
+int unsetenv(const char *);
 int mkstemp(char *);
 char *realpath(const char *, char *);
 void qsort(void *, size_t, size_t, int (*)(const void *, const void *));

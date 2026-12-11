@@ -333,30 +333,34 @@ execvp_stage:
     test al, al
     jnz .name_byte
 
-    ; HOME and PATH are the first two environment records. Verify the
-    ; second record's name and bounds before reading its value.
+    ; PATH can move when the worker changes its private environment.
+    mov si, worker_environment
+.record:
     xor ax, ax
-    mov al, [es:worker_environment]
-    cmp al, 8
-    jb .direct
-    mov si, ax
-    add si, worker_environment
     mov al, [es:si]
+    cmp al, 5
+    jb .no_path
+    mov di, si
+    add di, ax
+    cmp di, worker_environment+WORKER_ENV_BYTES
+    jae .no_path
     cmp al, 8
-    jb .direct
-    add ax, si
-    cmp ax, worker_environment+WORKER_ENV_BYTES
-    jae .direct
-    mov di, ax
-    cmp byte [es:di-1], 0
-    jne .direct
+    jb .next_record
     cmp word [es:si+2], 'PA'
-    jne .direct
+    jne .next_record
     cmp word [es:si+4], 'TH'
-    jne .direct
+    jne .next_record
     cmp byte [es:si+6], 0
-    jne .direct
+    jne .next_record
+    cmp byte [es:di-1], 0
+    jne .no_path
     add si, 7
+    jmp .component
+.next_record:
+    mov si, di
+    jmp .record
+.no_path:
+    jmp .direct
 .component:
     mov di, vfs_input
 .path_byte:
