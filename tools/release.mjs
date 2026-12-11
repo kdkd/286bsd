@@ -194,6 +194,18 @@ async function checkCompress(command) {
   await command('echo corrupt | zcat', 'zcat: cannot expand .Z input');
   await command('echo $?', '\r\n1\r\n');
   await command('man zcat | head -n 1', '\r\nZCAT(1)');
+  await command('man tar | head -n 1', '\r\nTAR(1)');
+  await command('cd /spool');
+  await command('yes archive | head -c 63487 > tar-input');
+  await command('wc -c tar-input', '63487 tar-input');
+  await command('tar -cf - tar-input | compress > test.tar.Z');
+  await command('zcat test.tar.Z | tar -tf -', '\r\ntar-input\r\n');
+  await command('mkdir tar-out');
+  await command('cd tar-out');
+  await command('zcat ../test.tar.Z | tar -xf -');
+  await command('cmp tar-input ../tar-input && echo extract-ok', '\r\nextract-ok\r\n');
+  await command('cd /');
+  await command('rm -r /spool/tar-out /spool/tar-input /spool/test.tar.Z');
   await command('rm /spool/sample.Z /spool/copied.Z');
   await command('halt', 'System halted', false);
 }
@@ -385,8 +397,8 @@ try {
       assert.ok(installed.includes('cc: wrote /spool/bin/' + name + '\r\n'), installed);
     }
     await command('echo $?', '\r\n0\r\n');
-    await command('sh /usr/src/ports/install-workstation.sh');
-    await command('echo $?', '\r\n0\r\n');
+    const installedWorkstation = await command('sh /usr/src/ports/install-workstation.sh');
+    assert.match(await command('echo $?'), /\r\n0\r\n/, installedWorkstation);
     await command('write /root/rc export PATH=/root/bin:/spool/bin');
     if (xtideRelease) {
       await command('write /root/rc.conf ifconfig_ne0=DHCP');

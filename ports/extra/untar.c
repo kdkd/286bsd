@@ -94,7 +94,7 @@ int main(int argc, char **argv)
             i=124;
         }
         bytes=n;
-        if (blocks>=64) return badarc();
+        if (blocks>=128) return badarc();
         if (bytes) blocks++;
         if (buf[156] && buf[156]!='0' && buf[156]!='5') return badarc();
         if (blocks && buf[156]=='5') return badarc();

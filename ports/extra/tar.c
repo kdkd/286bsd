@@ -9,18 +9,51 @@ int badarc(void)
     return 1;
 }
 
+static int missing_tool(char *program)
+{
+    write(2, "tar: cannot execute ", 20);
+    write(2, program, strlen(program));
+    write(2, "\r\n", 2);
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
     char buf[512];
+    char *arguments[8];
     int f=0, at, n, i, value, blocks=0, bytes, zeros=0;
 
+    if (argc>=4 && (!strcmp(argv[1],"-cf") || !strcmp(argv[1],"cf"))) {
+        if (argc > 8) {
+            write(2, "tar: too many paths\r\n", 21);
+            return 2;
+        }
+        if (strcmp(argv[2], "-")) {
+            write(2, "tar: use -cf - and redirect standard output\r\n", 45);
+            return 2;
+        }
+        arguments[0] = "pax";
+        arguments[1] = "-w";
+        for (i = 3; i < argc; i++) arguments[i - 1] = argv[i];
+        arguments[argc - 1] = 0;
+        execvp("pax", arguments);
+        return missing_tool("pax");
+    }
     n=0;
     if (argc==3) {
+        if (!strcmp(argv[1],"-xf") || !strcmp(argv[1],"xf")) {
+            arguments[0] = "untar";
+            arguments[1] = argv[2];
+            arguments[2] = 0;
+            execvp("untar", arguments);
+            return missing_tool("untar");
+        }
         if (!strcmp(argv[1],"-tf") || !strcmp(argv[1],"tf")) n=1;
     }
     if (argc==4 && !strcmp(argv[1],"-xOf")) n=1;
     if (!n) {
-        write(2,"tar: use -tf FILE or -xOf FILE MEMBER\r\n",39);
+        write(2,"usage: tar -tf FILE | -xf FILE | -xOf FILE MEMBER\r\n",51);
+        write(2,"       tar -cf - PATH ...\r\n",27);
         return 2;
     }
     if (strcmp(argv[2],"-")!=0) {

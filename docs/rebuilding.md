@@ -1111,8 +1111,8 @@ On the embedded CF shell, compile `/usr/src/ports/extra/dd.c` for
 `dd-cf.c`, which also supports `skip`, `seek`, and `conv=notrunc`.
 On the disk-loaded shell, build `comm`, `pax`, `stat`, `tar`, or `untar` with
 `make -f /usr/src/ports/extra/Makefile.cf /spool/bin/comm`, substituting the
-target pathname. All five are installed on the workstation image. The server
-image also installs `comm`. It compares two sorted text files, using `-1`,
+target pathname. All five are installed on the workstation and server
+release images. `comm` compares two sorted text files, using `-1`,
 `-2`, and `-3` to suppress columns and `-i` to ignore ASCII case. One input
 can be `-` for standard input. It accepts lines up to 255 bytes.
 [FreeBSD comm(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+6.2-RELEASE&query=comm&sektion=1)
@@ -1123,10 +1123,9 @@ Build it with `make -f /usr/src/ports/Makefile.cf /spool/bin/paste`.
 [FreeBSD 2.2.7 paste(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.7-RELEASE&query=paste&sektion=1)
 `stat FILE` reports the type and full 32-bit length. Use `stat -f %z FILE`
 to print only the length in bytes.
-`tar -tf ARCHIVE` lists an uncompressed
-V7 or USTAR archive, and `tar -xOf ARCHIVE MEMBER` writes the first matching
-regular member to standard output. Use `-` for standard input. For binary
-members, redirect the output to a spool file.
+`tar -tf ARCHIVE` lists a V7 or USTAR archive. `tar -xOf ARCHIVE MEMBER`
+copies one member to standard output. Use `tar -cf - PATH ...` to create
+an archive or `tar -xf ARCHIVE` to extract it. See `man tar`.
 `ar t ARCHIVE` lists library members from CF, including archives on `/dos`.
 `ar p ARCHIVE MEMBER > FILE` copies one member's exact bytes. Omit MEMBER
 to copy every member in archive order. The reader accepts short names,
@@ -1134,7 +1133,7 @@ BSD extended names, and GNU archives with name tables up to 5572 bytes.
 [FreeBSD 2.2.6 ar(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.6-RELEASE&query=ar&sektion=1)
 
 Use `pax -w FILE [FILE ...] > /spool/backup.tar` to write a USTAR archive
-of regular files up to 32,767 bytes each and recursively include directory
+of regular files up to 65,535 bytes each and recursively include directory
 operands. The archive uses relative member names and records fixed
 ownership, mode, and times. Paths can be up to 63 bytes and traversal
 can descend up to 18 levels below each operand.

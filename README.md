@@ -769,8 +769,8 @@ and add it to root's search path. Both include `arithmetic`, `caesar`,
 guesses the rotation of an English passage using integer letter scores.
 Both CF images include `compress` and `zcat` for BSD `.Z` archives with
 10-, 11-, or 12-bit codes. Run QEMU with `CF_RAM=2M` or more, then try
-`compress -c archive.tar > archive.tar.Z` and
-`zcat archive.tar.Z | tar -tf -`.
+`tar -cf - project | compress > project.tar.Z` and
+`zcat project.tar.Z | tar -tf -`.
 The DOS partition uses 56 writable slots.
 Run `make release` with NASM, Node.js, QEMU, and `zip` to build the
 versioned archive under `build/`. It compiles the ports in QEMU and

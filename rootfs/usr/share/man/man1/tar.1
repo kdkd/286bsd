@@ -1,0 +1,30 @@
+TAR(1)                      286BSD Commands                      TAR(1)
+
+NAME
+     tar - create, list or extract a tar archive
+
+SYNOPSIS
+     tar -cf - path ...
+     tar -tf archive
+     tar -xf archive
+     tar -xOf archive member
+
+DESCRIPTION
+     The creation mode writes a USTAR archive to standard output using
+     pax. Give regular files up to 65,535 bytes each or directories to
+     include recursively.
+
+     The listing mode prints the member names. Extraction with -xf
+     runs untar in the current directory, preserving existing files.
+     Use -xOf to write one named regular member to standard output.
+     Give - as the archive name to read standard input.
+     The disk-loaded shell can pass up to 65,535 bytes per pipeline stage.
+
+EXAMPLES
+     tar -cf - project > project.tar
+     tar -cf - project | compress > project.tar.Z
+     zcat project.tar.Z | tar -tf -
+     zcat project.tar.Z | tar -xf -
+
+SEE ALSO
+     compress(1), zcat(1)

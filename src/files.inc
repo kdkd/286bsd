@@ -985,5 +985,5 @@ file_pool dw 0
 file_pool_end dw 0
 tmp_dirty db 0
 tmp_revision dw 0
-tmp_conflict db "tmp: another session changed the directory",13,10,0
+tmp_conflict db "tmp: changed by another session",13,10,0
 

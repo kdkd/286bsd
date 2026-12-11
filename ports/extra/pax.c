@@ -16,12 +16,12 @@ int ioerr(void)
 
 int main(int argc, char **argv)
 {
-    char block[512];
+    unsigned char block[512];
     char path[PATHLEN];
     char entry[ENTMAX];
     /* Each level saves a cursor and parent path length. */
     int parents[40];
-    int arg, fd, remain, i, n, offset, octal, level;
+    int arg, fd, remain, blocks, i, n, offset, octal, level;
 
     if (argc<3 || strcmp(argv[1],"-w")) {
         write(2,"usage: pax -w FILE [FILE ...]\r\n",31);
@@ -39,18 +39,24 @@ int main(int argc, char **argv)
         for (;;) {
             fd=-1;
             remain=0;
+            blocks=0;
             if (arg<argc) {
                 fd=open(path,O_RDONLY);
                 if (fd<0 || fstat(fd,block) || block[0] ||
                     (block[1]!=128 && block[1]!=64) ||
-                    block[3]>=128 || block[4] || block[5]) {
+                    block[4] || block[5]) {
                     write(2,"pax: cannot archive ",20);
                     write(2,path,strlen(path));
                     write(2,"\r\n",2);
                     return 1;
                 }
-                remain=block[2]+block[3]*256;
-                if (block[1]==64) remain=-1;
+                /* Keep the unsigned file length as sectors and a tail. */
+                blocks=block[3]>>1;
+                remain=block[2]+(block[3]&1)*256;
+                if (block[1]==64) {
+                    blocks=0;
+                    remain=-1;
+                }
             }
             if (!parents[level]) {
                 memset(block,0,512);
@@ -74,7 +80,12 @@ int main(int argc, char **argv)
                         block[156]='5';
                         octal=0;
                     }
-                    for (i=134; octal; i--) {
+                    for (i=134; i>=132; i--) {
+                        block[i]='0'+octal%8;
+                        octal=octal>>3;
+                    }
+                    octal=blocks;
+                    for (i=131; octal; i--) {
                         block[i]='0'+octal%8;
                         octal=octal>>3;
                     }
@@ -95,10 +106,14 @@ int main(int argc, char **argv)
                         if (i<1) return ioerr();
                         offset=offset+i;
                     }
-                    if (remain<=0) break;
-                    n=remain;
-                    if (n>512) n=512;
-                    remain=remain-n;
+                    if (blocks) {
+                        n=512;
+                        blocks--;
+                    } else {
+                        if (remain<=0) break;
+                        n=remain;
+                        remain=0;
+                    }
                     offset=0;
                     while (offset<n) {
                         i=read(fd,&block[offset],n-offset);
