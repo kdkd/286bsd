@@ -80,8 +80,14 @@ cmd_man:
 .vis_alias:
     mov di, U(man_topic_unvis)
     call same
-    jne .dup_section
+    jne .sum_alias
     mov si, U(man_topic_vis)
+    jmp .build_path
+.sum_alias:
+    mov di, U(man_topic_sum)
+    call same
+    jne .dup_section
+    mov si, U(man_topic_cksum)
     jmp .build_path
 .dup_section:
     cmp byte [U(man_explicit)], 0
@@ -286,6 +292,8 @@ man_topic_hexdump db "hexdump",0
 man_topic_hd db "hd",0
 man_topic_vis db "vis",0
 man_topic_unvis db "unvis",0
+man_topic_sum db "sum",0
+man_topic_cksum db "cksum",0
 man_topic_dup db "dup",0
 man_topic_dup2 db "dup2",0
 man_topic_malloc db "malloc",0

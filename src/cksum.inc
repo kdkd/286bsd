@@ -1,5 +1,39 @@
+%ifdef CF_COMMAND_OVERLAYS
+overlay_sum:
+    mov byte [U(crc_method)], 1
+    jmp cksum_operands
+%endif
 cmd_cksum:
 %ifdef CF_COMMAND_OVERLAYS
+    mov byte [U(crc_method)], 0
+.option:
+    cmp word [si], '-o'
+    jne .end_options
+    add si, 2
+    call skip_spaces
+    lodsb
+    sub al, '1'
+    cmp al, 2
+    ja .usage
+    cmp byte [si], ' '
+    ja .usage
+    inc ax
+    mov [U(crc_method)], al
+    call skip_spaces
+    jmp .option
+.end_options:
+    cmp word [si], '--'
+    jne cksum_operands
+    cmp byte [si+2], ' '
+    ja cksum_operands
+    add si, 2
+    call skip_spaces
+    jmp cksum_operands
+.usage:
+    say crc_usage
+    mov ax, 1
+    ret
+cksum_operands:
     cmp byte [si], 0
     je cksum_input
     call shell_path_quoted
@@ -57,8 +91,7 @@ cksum_input:
     je .missing
     mov [U(crc_size)], ax
     mov word [U(crc_offset)], 0
-    mov word [U(crc_low)], 0
-    mov word [U(crc_high)], 0
+    call crc_start
 .kernel_chunk:
     mov cx, [U(crc_size)]
     sub cx, [U(crc_offset)]
@@ -98,8 +131,7 @@ cksum_input:
     jc .memory
     add sp, 2
     mov word [U(crc_size)], 0
-    mov word [U(crc_low)], 0
-    mov word [U(crc_high)], 0
+    call crc_start
 .stream_chunk:
     call [U(stream_read)]
     jc .missing
@@ -117,10 +149,46 @@ cksum_input:
     call open_file
     jc .missing
     mov [U(crc_size)], cx
-    xor bx, bx
-    xor dx, dx
+    call crc_start
     call crc_bytes
 .count:
+%ifdef CF_COMMAND_OVERLAYS
+    mov al, [U(crc_method)]
+    test al, al
+    jz .posix
+    cmp al, 3
+    je .print
+    mov cx, 10
+    cmp al, 1
+    je .blocks
+    ; Fold the two words of the System V sum to 16 bits.
+    add bx, dx
+    adc bx, 0
+    dec cx
+.blocks:
+    push bx
+    mov ax, [U(crc_size)]
+    mov dx, [U(crc_size)+2]
+    mov bx, dx
+    or bx, ax
+    jz .save_blocks
+    ; For nonempty files, round up without overflowing the byte count.
+    sub ax, 1
+    sbb dx, 0
+.shift_blocks:
+    shr dx, 1
+    rcr ax, 1
+    loop .shift_blocks
+    add ax, 1
+    adc dx, 0
+.save_blocks:
+    mov [U(crc_size)], ax
+    mov [U(crc_size)+2], dx
+    pop bx
+    xor dx, dx
+    jmp .report
+.posix:
+%endif
     mov si, [U(crc_size)]
     mov di, [U(crc_size)+2]
 .size_byte:
@@ -138,6 +206,7 @@ cksum_input:
 .print:
     not bx
     not dx
+.report:
     mov ax, bx
     call print_dword
     call print_space
@@ -162,14 +231,70 @@ cksum_input:
     pop si
     jmp file_error
 
+crc_start:
+    xor bx, bx
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(crc_method)], 3
+    jne .save
+    dec bx
+.save:
+%endif
+    mov dx, bx
+    mov [U(crc_low)], bx
+    mov [U(crc_high)], dx
+    ret
+
 crc_bytes:
     jcxz .done
+%ifdef CF_COMMAND_OVERLAYS
+    mov al, [U(crc_method)]
+    cmp al, 1
+    je .bsd
+    cmp al, 2
+    je .sysv
+    cmp al, 3
+    je .reflected
+%endif
 .next:
     lodsb
     call crc_byte
     loop .next
 .done:
     ret
+%ifdef CF_COMMAND_OVERLAYS
+.bsd:
+    xor ax, ax
+.bsd_byte:
+    lodsb
+    ror bx, 1
+    add bx, ax
+    loop .bsd_byte
+    ret
+.sysv:
+    xor ax, ax
+.sysv_byte:
+    lodsb
+    add bx, ax
+    adc dx, 0
+    loop .sysv_byte
+    ret
+.reflected:
+    lodsb
+    xor bl, al
+    mov ah, 8
+.bit:
+    shr dx, 1
+    rcr bx, 1
+    jnc .shifted
+    ; The reflected form of the CRC-32 polynomial is 0xedb88320.
+    xor dx, 0xedb8
+    xor bx, 0x8320
+.shifted:
+    dec ah
+    jnz .bit
+    loop .reflected
+    ret
+%endif
 
 ; Advance four bits at a time using the first 16 FreeBSD CRC values.
 ; The 286 represents the 32-bit accumulator as DX:BX.
@@ -204,5 +329,7 @@ crc_low dw 0
 crc_high dw 0
 %ifdef CF_COMMAND_OVERLAYS
 crc_failed db 0
+crc_method db 0
+crc_usage db "usage: cksum [-o 1 | 2 | 3] [file ...]",13,10,0
 %endif
 

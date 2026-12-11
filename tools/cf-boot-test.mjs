@@ -3917,6 +3917,28 @@ async function checkHeadTailFiles(serial) {
   console.log('Passed: head and tail apply counts separately to files, preserve spaces, and continue after errors.');
 }
 
+async function checkCksumModes(serial) {
+  const clean = readFileSync(disk);
+  const path = join(scratch, 'cksum-input');
+  const input = Buffer.from(Array.from({ length: 1025 }, (_, i) => (i * 71 + (i >> 3)) & 255));
+  writeFileSync(path, input);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'checksum input', path]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    const source = '"/spool/checksum input"';
+    await command('echo -n abc | cksum', '\r\n1219131554 3\r\n');
+    await command('echo -n abc | cksum -o 3', '\r\n891568578 3\r\n');
+    await command('cksum -o1 ' + source, '\r\n7838 2 /spool/checksum input\r\n');
+    await command('cksum -o2 ' + source, '\r\n65153 3 /spool/checksum input\r\n');
+    await command('sum < ' + source, '\r\n7838 2\r\n');
+    await command('cksum -o4 ' + source, 'usage: cksum');
+    await command('echo $?', '\r\n1\r\n');
+    await command('man sum | head -n 1', '\r\nCKSUM(1)');
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: cksum and sum handle BSD algorithms and block counts with files and redirected input.');
+}
+
 async function checkMd5(serial, fixture) {
   const clean = readFileSync(disk);
   const hash = (bytes) => createHash('md5').update(bytes).digest('hex');
@@ -9780,6 +9802,7 @@ try {
     await checkCrossGroupMove(serial);
     await checkHeadTailFiles(serial);
     await checkCmpSpans(serial);
+    await checkCksumModes(serial);
     await checkMd5(serial, fixture);
     await checkCEscapes(serial);
     await checkViYank(serial);

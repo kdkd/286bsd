@@ -128,6 +128,7 @@ cmd_bracket:
     jmp cmd_test
 %endif
 
+%ifndef CF_COMMAND_OVERLAYS
 cmd_sum:
     push si
     call open_file
@@ -157,9 +158,6 @@ cmd_sum:
 .missing:
     pop si
     jmp file_error
-
-
-%ifndef CF_COMMAND_OVERLAYS
 %include "cksum.inc"
 %endif
 

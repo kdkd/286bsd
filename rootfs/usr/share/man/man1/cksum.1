@@ -1,0 +1,32 @@
+CKSUM(1)                    286BSD Commands                    CKSUM(1)
+
+NAME
+     cksum, sum - display file checksums and sizes
+
+SYNOPSIS
+     cksum [-o 1 | 2 | 3] [file ...]
+     sum [file ...]
+
+DESCRIPTION
+     cksum prints a decimal checksum, byte count, and file name for
+     each file. With no operands, it reads from a pipe or input
+     redirection and omits the file name.
+
+     The default is the POSIX CRC, which incorporates the file length.
+     The disk-loaded shell supports these additional algorithms.
+
+     -o 1   BSD rotating 16-bit sum and count of 1024-byte blocks.
+            The sum command selects this algorithm by default.
+     -o 2   System V folded sum and count of 512-byte blocks.
+     -o 3   Reflected CRC-32 and byte count.
+
+     Partial blocks round up. The commands return zero on success and
+     a nonzero status if a file cannot be read or an option is invalid.
+
+EXAMPLES
+     cksum /dos/286BSD.IMG
+     cksum -o 3 < /spool/archive.tar
+     sum /spool/first /spool/second
+
+SEE ALSO
+     md5(1), sha256(1)

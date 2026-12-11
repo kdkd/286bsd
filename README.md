@@ -434,8 +434,10 @@ File redirects accept a pathname directly after the operator. A standalone
 `> FILE` creates or truncates the file. Use `>> FILE` to preserve its contents.
 Input and output pathnames expand shell parameters and honor quoting.
 Large files supplied with `<` stream through `cat`, `cksum`, `cmp`, `cut`, `grep`,
-`head`, `md5`, `more`, `sed`, `tail`, `tee`, `tr`, and `wc`. For example, `wc -c < /dos/BIG.BIN` can count a file larger
+`head`, `md5`, `more`, `sed`, `sum`, `tail`, `tee`, `tr`, and `wc`. For example, `wc -c < /dos/BIG.BIN` can count a file larger
 than 64 KiB without copying it into the shell's pipeline buffer.
+Use `cksum FILE ...` for POSIX CRCs, `cksum -o 3` for reflected CRC-32,
+or `sum FILE ...` for historical BSD checksums and block counts.
 Use `md5 FILE` for a file checksum or `md5 -q FILE` for the digest alone.
 Packaged CF images also include `sha256`. Use `sha256 -r FILE ...` to
 print each digest followed by its file name. `time md5 -t` and

@@ -11,6 +11,7 @@ calendar(1) - print upcoming reminders
 cat(1) - copy, number or squeeze lines from a file
 cc(1) - compile C programs for the 80286
 clearerr(3) - clear stream error and end-of-file indicators
+cksum(1) - display file checksums and sizes
 cmp(1) - compare two files byte by byte
 comm(1) - compare two sorted files line by line
 compress(1) - encode a compress archive on standard output
@@ -103,6 +104,7 @@ sh-cf(1) - disk-loaded shell features
 snprintf(3) - format text and numbers in a bounded buffer
 split(1) - divide a file into pieces by byte or line count
 stat(1) - display file size and type
+sum(1) - display historical BSD checksums and block counts
 syslogd(1) - receive and record UDP syslog messages
 tail(1) - display the end of a file
 tar(1) - create, list or extract a tar archive
