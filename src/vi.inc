@@ -5,6 +5,7 @@ cmd_vi:
     mov byte [U(vi_backwards)], 0
     mov word [U(vi_yank_length)], 0
     mov word [U(vi_count)], 0
+    mov word [U(vi_scroll_rows)], 0
     jmp edit_open_command
 
 vi_usage_message:
@@ -150,6 +151,10 @@ vi_commands:
     dw U(edit_page_up)
     db 6
     dw U(edit_page_down)
+    db 4
+    dw U(vi_scroll_down)
+    db 21
+    dw U(vi_scroll_up)
     db 0
 
 vi_left:
@@ -290,6 +295,38 @@ vi_move_rows:
 .seek:
     call edit_seek_row
     jmp edit_vertical
+
+vi_scroll_up:
+    call vi_scroll_count
+    neg dx
+    jmp vi_scroll_view
+
+vi_scroll_down:
+    call vi_scroll_count
+vi_scroll_view:
+    mov ax, [U(edit_top)]
+    add ax, dx
+    jns .update
+    xor ax, ax
+.update:
+    mov [U(edit_top)], ax
+    mov byte [U(edit_redraw)], 1
+    jmp vi_move_rows
+
+vi_scroll_count:
+    test dx, dx
+    jz .default
+    mov [U(vi_scroll_rows)], dx
+    ret
+.default:
+    mov dx, [U(vi_scroll_rows)]
+    test dx, dx
+    jnz .done
+    mov dx, [U(edit_height)]
+    shr dx, 1
+    jmp vi_count_one
+.done:
+    ret
 
 vi_last_line:
     test dx, dx
@@ -855,6 +892,7 @@ vi_backwards db 0
 vi_search_request db 0
 vi_yank_length dw 0
 vi_count dw 0
+vi_scroll_rows dw 0
 vi_usage db "usage: vi FILE",13,10,0
 vi_normal_keys db "Normal  i Insert  :w Save  :q Quit",0
 vi_insert_keys db "Insert  Esc Normal",0
