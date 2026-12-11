@@ -247,6 +247,8 @@ trap sleep, ${constant('SYS_SLEEP_BLOCK')}, bx
 trap sbrk, ${constant('SYS_SBRK')}, bx
 trap isatty, ${constant('SYS_ISATTY')}, bx
 
+%include "ia16-dirent.inc"
+
 section .text.clock_gettime progbits alloc exec nowrite align=1
 global clock_gettime
 clock_gettime:
@@ -698,6 +700,7 @@ SECTIONS {
     writeFileSync(join(directory, 'format-spec.inc'), readFileSync(new URL('../src/format-spec.inc', import.meta.url)));
     writeFileSync(join(directory, 'worker-getopt.inc'), readFileSync(new URL('../src/worker-getopt.inc', import.meta.url)));
     writeFileSync(join(directory, 'worker-memory.inc'), readFileSync(new URL('../src/worker-memory.inc', import.meta.url)));
+    writeFileSync(join(directory, 'ia16-dirent.inc'), readFileSync(new URL('./ia16-dirent.inc', import.meta.url)));
     writeFileSync(join(directory, 'worker-socket.inc'), readFileSync(new URL('../src/worker-socket.inc', import.meta.url)));
   } catch (error) {
     rmSync(directory, { recursive: true });

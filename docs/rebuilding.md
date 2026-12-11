@@ -720,17 +720,18 @@ when run.
 
 ## Cross-compile with GCC IA-16
 
-The split CF shell can launch small freestanding programs built with GCC
-IA-16. The host tool generates a linker script and a startup object
-source for the current shell layout. The startup code passes `argc`
-and a null-terminated `argv` to C `main`. It provides `exit`, `_exit`,
+The split CF shell runs freestanding GCC IA-16 programs. The generated
+startup passes `argc` and a null-terminated `argv` to `main`, and provides
+`exit`, `_exit`,
 `open`, `close`, `read`, `write`, `dup`, `dup2`, `puts`, `putchar`,
 `atoi`, `getopt`, `malloc`, `calloc`, `realloc`, `free`, and `getenv`.
-It also provides the routines declared in `<string.h>`, including
-the string searches, bounded copies, and byte comparisons. The file
-and directory calls include `stat`, `fstat`, `ftruncate`, `getcwd`,
-`chdir`, `mkdir`, `rmdir`, `unlink`, `getdirentries`, and `sync`. `gettimeofday`
-reads the RTC with one-second resolution.
+It provides the `<string.h>` routines and the file and directory calls
+`stat`, `fstat`, `ftruncate`, `getcwd`,
+`chdir`, `mkdir`, `rmdir`, `unlink`, `getdirentries`, and `sync`.
+`<dirent.h>` provides `opendir`, `readdir`, `closedir`, `dirfd`, and
+`rewinddir`. Each stream uses the extended-memory heap for its entry
+buffer and keeps its own directory position.
+`gettimeofday` reads the RTC with one-second resolution.
 `clock_gettime(CLOCK_MONOTONIC, ...)` reads the kernel clock with a
 10 ms tick resolution through `<time.h>`.
 Programs can create pipes, fork, replace their image with `execl`,
