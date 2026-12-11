@@ -2124,6 +2124,10 @@ async function checkRegexGrep(command) {
   await command(`grep -n hit ${operands}`,
     '\r\n' + first + ':1:hit one\r\n' + first + ':2:hit two\r\n' + second + ':2:hit three\r\n');
   await command(`grep -h hit ${operands}`, '\r\nhit one\r\nhit two\r\nhit three\r\n');
+  await command(`grep -hH hit "${first}"`, '\r\n' + first + ':hit one\r\n' + first + ':hit two\r\n');
+  await command(`grep -Hh hit "${first}"`, '\r\nhit one\r\nhit two\r\n');
+  await command('echo hit piped | grep -H hit', '\r\n(standard input):hit piped\r\n');
+  await command(`grep -Hc hit ${second}`, '\r\n' + second + ':1\r\n');
   await command(`grep -c hit ${operands}`, '\r\n' + first + ':2\r\n' + second + ':1\r\n' + third + ':0\r\n');
   await command(`grep -l hit ${operands}`, '\r\n' + first + '\r\n' + second + '\r\n');
   await command(`echo hit piped | grep hit - ${second}`,

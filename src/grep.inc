@@ -62,6 +62,8 @@ cmd_grep:
     je .named_pattern
     cmp al, 'h'
     je .hide_path
+    cmp al, 'H'
+    je .show_path
     cmp al, 'l'
     je .list_path
     cmp al, 'm'
@@ -89,6 +91,10 @@ cmd_grep:
     jmp .flag
 .hide_path:
     or byte [U(grep_output_flags)], GREP_HIDE_PATH
+    jmp .flag
+.show_path:
+    and byte [U(grep_output_flags)], ~GREP_HIDE_PATH
+    or byte [U(grep_output_flags)], GREP_SHOW_PATH
     jmp .flag
 .list_path:
     or byte [U(grep_output_flags)], GREP_LIST_PATH
@@ -182,16 +188,17 @@ cmd_grep:
     ret
 .select_input:
     mov si, dx
-    mov [U(grep_input_name)], dx
     test si, si
-    jz .implicit_input
-    cmp word [si], '-'
-    jne .ready
-    mov word [U(grep_input_name)], U(grep_standard_input)
-    jmp .ready
-.implicit_input:
+    jnz .check_dash
     mov si, U(empty_string)
-.ready:
+    jmp .standard_input
+.check_dash:
+    cmp word [si], '-'
+    jne .input_name
+.standard_input:
+    mov dx, U(grep_standard_input)
+.input_name:
+    mov [U(grep_input_name)], dx
     call disk_input_operand
 .file:
     mov word [U(grep_lineno)], 0
@@ -840,7 +847,7 @@ grep_long_line db "grep: line exceeds ",grep_max_text," bytes",13,10,0
 
 %macro grep_usage_data 0
 %ifdef CF_COMMAND_OVERLAYS
-grep_usage db "usage: grep [-EFGchilnqsvx] [-m COUNT] PATTERN [FILE ...]",13,10
+grep_usage db "usage: grep [-EFGHchilnqsvx] [-m COUNT] PATTERN [FILE ...]",13,10
            db "       grep [-EFGchilnqsvx] [-m COUNT] -e PATTERN [FILE ...]",13,10,0
 grep_bad_pattern db "grep: invalid or too complex expression",13,10,0
 %elifdef CF_ROOT
