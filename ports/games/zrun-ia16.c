@@ -7,8 +7,13 @@
 #define EVAL_WORDS 128
 #define GLOBAL_WORDS 240
 #define CALL_WORDS 512
-#define FRAME_WORDS 7
 #define STORY_PAGE_BYTES 128
+#define SAVE_PATH_BYTES 64
+
+enum {
+    FRAME_PREV, FRAME_BASE, FRAME_DEPTH, FRAME_PC_LO, FRAME_PC_HI,
+    FRAME_TARGET, FRAME_LOCALS, FRAME_ARGS, FRAME_WORDS
+};
 
 static int story;
 static unsigned long cursor, story_size, cached_at;
@@ -27,8 +32,12 @@ static int frame = -1;
 static int frame_end;
 static int stopped;
 static int frames[CALL_WORDS];
+static unsigned char story_id[10];
+static int story_id_ready;
 
 static const char alphabet2[] = " \n0123456789.,!?_#'\"/\\-:()";
+
+static int file_bytes(int fd, void *bytes, unsigned int length, int writing);
 
 static unsigned long story_position(const int *position)
 {
@@ -92,19 +101,12 @@ static int enter_at(int low, int high, int *resume)
 
 static int load_dynamic(unsigned int size)
 {
-    unsigned int filled = 0, count;
-    int amount, position[2] = { 0, 0 };
+    int position[2] = { 0, 0 };
 
     if (size < 64) return 0;
     dynamic = malloc(size);
-    if (!dynamic || size > story_size || lseek32(story, position, SEEK_SET)) return 1;
-    while (filled < size) {
-        count = size - filled;
-        if (count > 512) count = 512;
-        amount = read(story, dynamic + filled, count);
-        if (amount <= 0) return 1;
-        filled += amount;
-    }
+    if (!dynamic || size > story_size || lseek32(story, position, SEEK_SET) ||
+        file_bytes(story, dynamic, size, 0)) return 1;
     dynamic_size = size;
     return 0;
 }
@@ -269,7 +271,7 @@ static int *variable_cell(int number, int *memory)
 {
     if (!number && stack_depth > stack_base)
         return memory + stack_depth - 1;
-    if (frame >= 0 && number > 0 && number <= frames[frame + 6])
+    if (frame >= 0 && number > 0 && number <= frames[frame + FRAME_LOCALS])
         return frames + frame + FRAME_WORDS + number - 1;
     read_error = 1;
     return 0;
@@ -338,11 +340,11 @@ static int return_value(int value, int *memory)
         return 0;
     }
     frame_end = frame;
-    stack_base = frames[frame + 1];
-    stack_depth = frames[frame + 2];
-    target = frames[frame + 5];
-    if (seek_story(frames[frame + 3], frames[frame + 4], SEEK_SET)) return 1;
-    frame = frames[frame];
+    stack_base = frames[frame + FRAME_BASE];
+    stack_depth = frames[frame + FRAME_DEPTH];
+    target = frames[frame + FRAME_TARGET];
+    if (seek_story(frames[frame + FRAME_PC_LO], frames[frame + FRAME_PC_HI], SEEK_SET)) return 1;
+    frame = frames[frame + FRAME_PREV];
     return save_value(target, value, memory);
 }
 
@@ -365,14 +367,15 @@ static int call_routine(int *memory)
     if (enter_at(address << 1, (address >> 15) & 1, resume)) return 1;
     locals = read_byte();
     if (read_error || locals > 15 || frame_end + FRAME_WORDS + locals > CALL_WORDS) return 1;
-    frames[frame_end] = frame;
+    frames[frame_end + FRAME_PREV] = frame;
     frame = frame_end;
-    frames[frame + 1] = stack_base;
-    frames[frame + 2] = stack_depth;
-    frames[frame + 3] = resume[0];
-    frames[frame + 4] = resume[1];
-    frames[frame + 5] = target;
-    frames[frame + 6] = locals;
+    frames[frame + FRAME_BASE] = stack_base;
+    frames[frame + FRAME_DEPTH] = stack_depth;
+    frames[frame + FRAME_PC_LO] = resume[0];
+    frames[frame + FRAME_PC_HI] = resume[1];
+    frames[frame + FRAME_TARGET] = target;
+    frames[frame + FRAME_LOCALS] = locals;
+    frames[frame + FRAME_ARGS] = (1 << count) - 1;
     for (i = 0; i < locals; i++) {
         value = read_word();
         if (i < count) value = arguments[i];
@@ -401,6 +404,285 @@ static int branch(int condition, int *memory)
     if ((flags >> 7) != condition) return 0;
     if (offset == 0 || offset == 1) return return_value(offset, memory);
     return jump_relative(offset);
+}
+
+static int file_bytes(int fd, void *bytes, unsigned int length, int writing)
+{
+    unsigned char *data = bytes;
+    int amount;
+
+    while (length) {
+        unsigned int count = length > 512 ? 512 : length;
+
+        amount = writing ? write(fd, data, count) : read(fd, data, count);
+        if (amount <= 0) return 1;
+        data += amount;
+        length -= amount;
+    }
+    return 0;
+}
+
+static unsigned long decode_bytes(const unsigned char *bytes, int count)
+{
+    unsigned long result = 0;
+
+    while (count--) result = (result << 8) | *bytes++;
+    return result;
+}
+
+static void encode_bytes(unsigned char *bytes, int count, unsigned long value)
+{
+    while (count) {
+        bytes[--count] = value;
+        value >>= 8;
+    }
+}
+
+static int seek_file(int fd, unsigned long position, int origin)
+{
+    int words[2];
+
+    position_words(position, words);
+    return lseek32(fd, words, origin);
+}
+
+static int identify_story(void)
+{
+    unsigned char bytes[STORY_PAGE_BYTES];
+    unsigned long remaining = story_size - 64;
+    unsigned int checksum = 0, count, i;
+
+    if (story_id_ready) return 0;
+    if (seek_file(story, 64, SEEK_SET)) return 1;
+    while (remaining) {
+        count = remaining < sizeof(bytes) ? (unsigned int)remaining : sizeof(bytes);
+        if (file_bytes(story, bytes, count, 0)) return 1;
+        for (i = 0; i < count; ++i) checksum += bytes[i];
+        remaining -= count;
+    }
+    encode_bytes(story_id + 8, 2, checksum);
+    story_id_ready = 1;
+    return 0;
+}
+
+static int write_chunk(int fd, const char *id, unsigned long size)
+{
+    unsigned char bytes[8];
+
+    memcpy(bytes, id, 4);
+    encode_bytes(bytes + 4, 4, size);
+    return file_bytes(fd, bytes, sizeof(bytes), 1);
+}
+
+static int stack_words(int fd, int *words, int count, int writing)
+{
+    unsigned char bytes[64];
+    const int capacity = sizeof(bytes) / 2;
+    int n, i;
+
+    while (count > 0) {
+        n = count > capacity ? capacity : count;
+        if (writing) {
+            for (i = 0; i < n; ++i) encode_bytes(bytes + 2 * i, 2, (unsigned int)words[i]);
+        }
+        if (file_bytes(fd, bytes, 2 * n, writing)) return 1;
+        if (!writing) {
+            for (i = 0; i < n; ++i) words[i] = (int)decode_bytes(bytes + 2 * i, 2);
+        }
+        words += n;
+        count -= n;
+    }
+    return 0;
+}
+
+static int save_stacks(int fd, int *memory)
+{
+    unsigned char header[8] = {0};
+    int current = -1, next = 0, base = 0, depth, count, locals;
+
+    for (;;) {
+        depth = next == frame_end ? stack_depth : frames[next + FRAME_DEPTH];
+        count = depth - base;
+        locals = 0;
+        if (current >= 0) {
+            encode_bytes(header, 3, story_position(frames + current + FRAME_PC_LO));
+            locals = frames[current + FRAME_LOCALS];
+            header[3] = locals;
+            header[4] = frames[current + FRAME_TARGET];
+            header[5] = frames[current + FRAME_ARGS];
+        }
+        encode_bytes(header + 6, 2, count);
+        if (file_bytes(fd, header, sizeof(header), 1) ||
+            (locals && stack_words(fd, frames + current + FRAME_WORDS, locals, 1)) ||
+            stack_words(fd, memory + base, count, 1)) return 1;
+        if (next == frame_end) return 0;
+        current = next;
+        next += FRAME_WORDS + frames[current + FRAME_LOCALS];
+        base = depth;
+    }
+}
+
+static int write_save(int fd, int *memory)
+{
+    unsigned char header[14] = {0}, format[] = "IFZS";
+    unsigned long stack_size = 8 + 2 * stack_depth;
+    unsigned long memory_size = (unsigned long)dynamic_size + (dynamic_size & 1);
+    int offset;
+
+    for (offset = 0; offset < frame_end; offset += FRAME_WORDS + frames[offset + FRAME_LOCALS])
+        stack_size += 8 + 2 * frames[offset + FRAME_LOCALS];
+    memcpy(header, story_id, sizeof(story_id));
+    encode_bytes(header + 10, 3, cursor);
+    return write_chunk(fd, "FORM", 4 + 8 + sizeof(header) + 8 + memory_size + 8 + stack_size) ||
+        file_bytes(fd, format, 4, 1) || write_chunk(fd, "IFhd", 13) ||
+        file_bytes(fd, header, sizeof(header), 1) || write_chunk(fd, "UMem", dynamic_size) ||
+        file_bytes(fd, dynamic, dynamic_size, 1) ||
+        ((dynamic_size & 1) && file_bytes(fd, header + 13, 1, 1)) ||
+        write_chunk(fd, "Stks", stack_size) || save_stacks(fd, memory);
+}
+
+static int save_game(char *path, int *memory)
+{
+    unsigned char existing[30];
+    char temporary[SAVE_PATH_BYTES];
+    const char *slash = strrchr(path, '/');
+    size_t directory = slash ? (size_t)(slash - path) + 1 : 0;
+    int fd, failed;
+
+    if (!dynamic_size || identify_story() || directory + sizeof(".zXXXXXX") > sizeof(temporary)) return 1;
+    fd = open(path, O_RDONLY);
+    if (fd >= 0) {
+        failed = file_bytes(fd, existing, sizeof(existing), 0) ||
+            memcmp(existing, "FORM", 4) || memcmp(existing + 8, "IFZSIFhd", 8) ||
+            memcmp(existing + 20, story_id, sizeof(story_id));
+        close(fd);
+        if (failed) return 1;
+    }
+    memcpy(temporary, path, directory);
+    memcpy(temporary + directory, ".zXXXXXX", sizeof(".zXXXXXX"));
+    fd = mkstemp(temporary);
+    if (fd < 0) return 1;
+    failed = write_save(fd, memory);
+    if (close(fd)) failed = 1;
+    if (!failed && !rename(temporary, path)) return 0;
+    unlink(temporary);
+    return 1;
+}
+
+struct save_layout {
+    unsigned long memory_at, stack_at, stack_size, resume_at;
+};
+
+static int read_stacks(int fd, unsigned long length, int *memory)
+{
+    static const unsigned char dummy[6];
+    unsigned char header[8];
+    unsigned long pc;
+    unsigned int count, locals;
+    int *record;
+    int first = 1, saved_frame = -1, end = 0, base = 0, depth = 0;
+
+    while (length >= sizeof(header)) {
+        if (file_bytes(fd, header, sizeof(header), 0)) return 1;
+        length -= sizeof(header);
+        count = (unsigned int)decode_bytes(header + 6, 2);
+        locals = header[3];
+        if (locals > 15 || count > (unsigned int)(EVAL_WORDS - depth) ||
+            2 * (locals + count) > length) return 1;
+        if (first) {
+            if (memcmp(header, dummy, sizeof(dummy))) return 1;
+            first = 0;
+        } else {
+            pc = decode_bytes(header, 3);
+            if (!pc || pc >= story_size || end + FRAME_WORDS + locals > CALL_WORDS ||
+                (header[5] & 0x80)) return 1;
+            if (memory) {
+                record = frames + end;
+                record[FRAME_PREV] = saved_frame;
+                record[FRAME_BASE] = base;
+                record[FRAME_DEPTH] = depth;
+                position_words(pc, record + FRAME_PC_LO);
+                record[FRAME_TARGET] = header[4];
+                record[FRAME_LOCALS] = locals;
+                record[FRAME_ARGS] = header[5];
+                if (stack_words(fd, record + FRAME_WORDS, locals, 0)) return 1;
+            }
+            saved_frame = end;
+            end += FRAME_WORDS + locals;
+            base = depth;
+        }
+        if (memory) {
+            if (stack_words(fd, memory + depth, count, 0)) return 1;
+        } else if (seek_file(fd, 2 * (locals + count), SEEK_CUR)) return 1;
+        depth += count;
+        length -= 2 * (locals + count);
+    }
+    if (first || length) return 1;
+    if (memory) {
+        frame = saved_frame;
+        frame_end = end;
+        stack_base = base;
+        stack_depth = depth;
+    }
+    return 0;
+}
+
+/* Check the chunk bounds and stack before changing the running story. */
+static int read_save(int fd, struct save_layout *save)
+{
+    unsigned char header[13];
+    int end[2] = {0, 0};
+    unsigned long position = 12, limit, length, data;
+
+    if (lseek32(fd, end, SEEK_END) || seek_file(fd, 0, SEEK_SET) ||
+        file_bytes(fd, header, 12, 0) || memcmp(header, "FORM", 4) ||
+        memcmp(header + 8, "IFZS", 4)) return 1;
+    limit = story_position(end);
+    if (limit < 12 || decode_bytes(header + 4, 4) != limit - 8) return 1;
+    while (limit - position >= 8) {
+        if (seek_file(fd, position, SEEK_SET) || file_bytes(fd, header, 8, 0)) return 1;
+        length = decode_bytes(header + 4, 4);
+        data = position + 8;
+        if (length > limit - data || (length == limit - data && (length & 1))) return 1;
+        if (!save->resume_at && !memcmp(header, "IFhd", 4)) {
+            if (length < sizeof(header) || file_bytes(fd, header, sizeof(header), 0) ||
+                memcmp(header, story_id, sizeof(story_id))) return 1;
+            save->resume_at = decode_bytes(header + 10, 3);
+            if (!save->resume_at || save->resume_at >= story_size) return 1;
+        } else if (!save->memory_at && !memcmp(header, "UMem", 4)) {
+            if (!save->resume_at || length != dynamic_size) return 1;
+            save->memory_at = data;
+        } else if (!save->stack_at && !memcmp(header, "Stks", 4)) {
+            if (!save->resume_at || read_stacks(fd, length, NULL)) return 1;
+            save->stack_at = data;
+            save->stack_size = length;
+        }
+        position = data + length + (length & 1);
+    }
+    return position != limit || !save->memory_at || !save->stack_at;
+}
+
+static int restore_game(const char *path, int *memory)
+{
+    struct save_layout save = {0};
+    int fd, failed = 1;
+
+    if (!dynamic_size || identify_story()) return 1;
+    fd = open(path, O_RDONLY);
+    if (fd >= 0) {
+        if (!read_save(fd, &save) && !seek_file(fd, save.memory_at, SEEK_SET)) {
+            if (file_bytes(fd, dynamic, dynamic_size, 0) ||
+                seek_file(fd, save.stack_at, SEEK_SET) ||
+                read_stacks(fd, save.stack_size, memory)) read_error = 1;
+            else {
+                cursor = save.resume_at;
+                dynamic[1] = (dynamic[1] | 0x10) & ~0x60;
+                failed = 0;
+            }
+        }
+        close(fd);
+    }
+    return failed;
 }
 
 static void zscii(int value)
@@ -548,6 +830,43 @@ static int parse_input(unsigned int text, unsigned int used, unsigned int parse)
     return 0;
 }
 
+static int console_character(void)
+{
+    int ch = getchar();
+
+    if (expect_linefeed && ch == '\n') ch = getchar();
+    expect_linefeed = ch == '\r';
+    return ch;
+}
+
+static int checkpoint(int opcode, int *memory)
+{
+    char path[SAVE_PATH_BYTES];
+    unsigned int used = 0;
+    int ch, too_long = 0, terminal = isatty(0), failed = 1;
+
+    fputs(opcode == 0xb5 ? "Save file: " : "Restore file: ", stdout);
+    while ((ch = console_character()) != EOF && ch != '\r' && ch != '\n') {
+        if (ch == 8 || ch == 127) {
+            if (used) {
+                --used;
+                if (terminal) fputs("\b \b", stdout);
+            }
+        } else if (ch >= 32 && ch < 127) {
+            if (used == sizeof(path) - 1) too_long = 1;
+            else {
+                path[used++] = ch;
+                if (terminal) putchar(ch);
+            }
+        }
+    }
+    putchar('\n');
+    path[used] = '\0';
+    if (used && !too_long)
+        failed = opcode == 0xb5 ? save_game(path, memory) : restore_game(path, memory);
+    return read_error || branch(!failed, memory);
+}
+
 static int read_input(unsigned int text, unsigned int parse)
 {
     unsigned int used = 0, capacity;
@@ -557,11 +876,7 @@ static int read_input(unsigned int text, unsigned int parse)
     capacity = dynamic[text];
     if (capacity < 2 || capacity >= dynamic_size - text) return 1;
     for (;;) {
-        ch = getchar();
-        if (expect_linefeed) {
-            expect_linefeed = 0;
-            if (ch == '\n') continue;
-        }
+        ch = console_character();
         if (ch == '\r' || ch == '\n' || ch == EOF) break;
         if (ch == 8 || ch == 127) {
             if (used) {
@@ -579,7 +894,6 @@ static int read_input(unsigned int text, unsigned int parse)
         stopped = 1;
         return 0;
     }
-    expect_linefeed = ch == '\r';
     putchar('\n');
     dynamic[text + used + 1] = 0;
     return parse_input(text, used, parse);
@@ -605,6 +919,10 @@ int main(int argc, char **argv)
     if (lseek32(story, resume, SEEK_END)) return 1;
     story_size = story_position(resume);
     if (story_size < 64 || story_size > 131072UL) return 1;
+    memcpy(story_id, header + 2, 2);
+    memcpy(story_id + 2, header + 18, 6);
+    memcpy(story_id + 8, header + 28, 2);
+    story_id_ready = header[28] || header[29];
     abbreviations = (header[24] << 8) | header[25];
     dictionary_at = (header[8] << 8) | header[9];
     objects_at = (header[10] << 8) | header[11];
@@ -622,6 +940,10 @@ int main(int argc, char **argv)
         if (read_error) break;
         if (opcode == 0xba) return 0;
         if (opcode == 0xbc) continue;
+        if (opcode == 0xb5 || opcode == 0xb6) {
+            if (checkpoint(opcode, memory)) break;
+            continue;
+        }
         if (opcode == 0xe4) {
             types = read_byte();
             if ((types >> 6) == 3 || ((types >> 4) & 3) == 3 || (types & 15) != 15) break;

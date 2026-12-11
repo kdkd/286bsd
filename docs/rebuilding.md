@@ -1112,8 +1112,7 @@ On a packaged image, run
 The optional `zrun-ia16` interpreter uses extended RAM for routine frames
 and writable story memory. It streams the rest of each version 3 story
 from CF. It supports text input and dictionary lookup along with routine
-calls, object manipulation, and story memory access. Save and restore
-remain pending.
+calls, object manipulation, and story memory access.
 [Z-machine dictionary format](https://www.inform-fiction.org/zmachine/standards/z1point1/sect13.html)
 
 From the matching 286BSD checkout, use GCC IA-16 and the large-text layout.
@@ -1145,3 +1144,10 @@ of configured RAM.
 ```sh
 /dos/ZRUN.BIN /dos/ZORK1.Z3
 ```
+
+At the story prompt, type `SAVE` and enter a writable path such as
+`/spool/zork1.qzl`. Use `RESTORE` and the same path in this session or
+after rebooting. The interpreter reads and writes Quetzal saves with
+uncompressed dynamic memory. The Zork I save and restore passed in QEMU
+and on the DOSBox-X 80286 model.
+[Quetzal format](https://inform-fiction.org/zmachine/standards/quetzal/)
