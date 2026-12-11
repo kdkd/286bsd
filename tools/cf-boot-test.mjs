@@ -5505,6 +5505,13 @@ async function checkMakeConditionals(serial) {
       '.ifndef NEVER', '.ifdef KNOWN', 'VALUE=chosen', '.else', 'VALUE=wrong', '.endif',
       '.else', '.include "missing.mk"', '.endif',
     ].join('\n')],
+    ['undef.mk', [
+      'DROP=old', 'KEEP=old', 'EXPORTED=local', 'CC=override',
+      '  .undef DROP # remove the global value', '.undef EXPORTED', '.undef CC',
+      '.if defined(DROP)', 'SEEN=defined', '.else', 'SEEN=missing', '.endif',
+      '.if defined(NEVER)', '.undef KEEP', '.endif', 'DROP?=next',
+      'all:', '\t@echo ${DROP}:${KEEP}:${EXPORTED}:${CC}:${SEEN}', '',
+    ].join('\n')],
     ['condition-chain.mk', [
       '.if defined(FIRST)', 'ARM=first', '.elif defined(SECOND)', 'ARM=second',
       '.elifdef THIRD', 'ARM=third', '.elifndef FALLBACK', 'ARM=implicit', '.else', 'ARM=last', '.endif',
@@ -5572,6 +5579,12 @@ async function checkMakeConditionals(serial) {
     await command(`${make} CHOICE=`, '\r\nbase:chosen:export\r\n');
     await command('unset EXPORTED', prompt);
     await command(`${make} NOTE="value with spaces" CHOICE=1`, '\r\nbase:chosen:none\r\n');
+    await command('export EXPORTED=inherited', prompt);
+    const undef = 'make -f /spool/undef.mk';
+    await command(undef, '\r\nnext:old:inherited:cc:missing\r\n');
+    await command(`${undef} DROP=cli`, '\r\ncli:old:inherited:cc:defined\r\n');
+    await command(`${undef} -V EXPORTED -V DROP`, '\r\ninherited\r\nnext\r\n');
+    await command('unset EXPORTED', prompt);
     const chain = 'make -f /spool/condition-chain.mk';
     for (const [args, arm] of [['FIRST= SECOND= THIRD=', 'first'], ['SECOND= THIRD=', 'second'],
       ['THIRD=', 'third'], ['', 'implicit'], ['FALLBACK=1', 'last']]) {

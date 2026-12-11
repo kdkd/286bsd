@@ -750,9 +750,7 @@ make_recipe_variable:
     imul ax, ax, LINE_MAX+1
     add ax, U(make_value_buffer)
     mov [U(make_value_dest)], ax
-    mov si, [U(make_variable_name)]
-    call make_default_value
-    call make_environment_value
+    call .inherited
     jnc .manifest
     test byte [U(make_mode)], MAKE_ENV_OVERRIDE
     jnz .override
@@ -787,13 +785,28 @@ make_recipe_variable:
 .line:
     call next_text_line
     jc .scanned
+    cmp byte [di], 9
+    je .line
+    call .spaces
     mov dx, [U(make_variable_size)]
     cmp bx, dx
     jbe .line
-    cmp byte [di], 9
-    je .line
     push si
     push cx
+    cmp bx, 8
+    jb .assignment
+    cmp word [di], '.u'
+    jne .assignment
+    cmp word [di+2], 'nd'
+    jne .assignment
+    cmp word [di+4], 'ef'
+    jne .assignment
+    mov al, [di+6]
+    cmp al, ' '
+    je .undef
+    cmp al, 9
+    je .undef
+.assignment:
     mov si, [U(make_variable_name)]
     mov cx, dx
     repe cmpsb
@@ -851,6 +864,31 @@ make_recipe_variable:
     mov [U(make_value)], ax
     mov [U(make_value_size)], di
     jmp .restore
+.undef:
+    add di, 7
+    sub bx, 7
+    call .spaces
+    cmp bx, dx
+    jb .restore
+    mov si, [U(make_variable_name)]
+    mov cx, dx
+    repe cmpsb
+    jne .restore
+    sub bx, dx
+    call .spaces
+    jz .inherited_value
+    cmp byte [di], '#'
+    jne .restore
+.inherited_value:
+    mov word [U(make_value)], 0
+    mov word [U(make_value_size)], 0
+    call .inherited
+    jmp .restore
+.inherited:
+    mov si, [U(make_variable_name)]
+    mov cx, [U(make_variable_size)]
+    call make_default_value
+    jmp make_environment_value
 .full:
     or word [U(make_value_size)], byte -1
     jmp .restore
