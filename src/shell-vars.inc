@@ -26,12 +26,18 @@ overlay_prepare:
 
 ; Preserve quoting for commands that parse individual arguments. Values
 ; inserted by expansion cannot add quoting syntax or pipeline operators.
+%define SHELL_DOCUMENT_QUOTE 1
+
 shell_expand:
+    xor dx, dx
+    jmp short shell_expand_start
+shell_expand_document:
+    mov dx, SHELL_DOCUMENT_QUOTE
+shell_expand_start:
     mov di, U(shell_expanded)
     mov word [U(shell_expand_limit)], U(shell_expanded)+LINE_MAX
     mov word [U(shell_operand_slot)], U(root_buffer_a)
     mov byte [U(var_error_reported)], 0
-    xor dx, dx
 shell_expand_text:
 .next:
     lodsb
@@ -62,8 +68,21 @@ shell_expand_text:
     xor dl, dl
     jmp .literal
 .escape:
+    cmp dl, SHELL_DOCUMENT_QUOTE
+    jne .keep_escape
+    mov al, [si]
+    cmp al, 92
+    je .escaped_byte
+    cmp al, '$'
+    je .escaped_byte
+    cmp al, 96
+    je .escaped_byte
+    mov al, 92
+    jmp .literal
+.keep_escape:
     call shell_expand_byte
     jc .done
+.escaped_byte:
     lodsb
     test al, al
     jz .done
@@ -289,6 +308,8 @@ shell_expand_value:
     lodsb
     test al, al
     jz .done
+    cmp dl, SHELL_DOCUMENT_QUOTE
+    je .plain_value
     cmp al, 92
     je .quote_value
     cmp al, '"'

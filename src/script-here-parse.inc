@@ -23,11 +23,30 @@ overlay_script_here:
     jc .abort
     test ax, ax
     jz .abort
+    cmp byte [U(script_here_expand)], 0
+    je .delimiter
+    call script_here_continuation
+    jc .abort
+.delimiter:
+    cmp byte [U(script_here_tabs)], 0
+    je .check_delimiter
+.tab:
+    cmp byte [si], 9
+    jne .check_delimiter
+    inc si
+    jmp .tab
+.check_delimiter:
     mov di, U(script_here_word)
     call same
     je .finish
     cmp byte [U(script_here_capture)], 0
     je .read
+    cmp byte [U(script_here_expand)], 0
+    je .print
+    call shell_expand_document
+    jc .abort
+    mov si, U(shell_expanded)
+.print:
     call print
     say newline
     jmp .read
@@ -67,6 +86,39 @@ overlay_script_here:
 .parse_error:
     mov byte [U(script_stop)], 1
     mov ax, 2
+    ret
+
+; An unquoted document removes an unescaped backslash at a line ending
+; before checking whether the joined text is the delimiter.
+script_here_continuation:
+.line:
+    xor dx, dx
+.byte:
+    lodsb
+    test al, al
+    jz .end
+    cmp al, 92
+    jne .ordinary
+    xor dl, 1
+    jmp .byte
+.ordinary:
+    xor dl, dl
+    jmp .byte
+.end:
+    test dl, dl
+    jz .ready
+    lea di, [si-2]
+    mov cx, U(script_body)+LINE_MAX
+    call disk_script_append
+    jc .bad
+    test ax, ax
+    jnz .line
+.bad:
+    stc
+    ret
+.ready:
+    mov si, U(script_body)
+    clc
     ret
 
 ; Continue after pipeline and list operators, escapes, and open quotes.
@@ -141,12 +193,19 @@ script_here_header:
     pop bp
     mov bx, si
     add si, 2
+    mov byte [U(script_here_tabs)], 0
+    cmp byte [si], '-'
+    jne .word
+    inc si
+    inc byte [U(script_here_tabs)]
+.word:
     call skip_spaces
     cmp byte [si], 0
     je .invalid
     cmp byte [si], '<'
     je .invalid
     mov di, U(script_here_word)
+    mov cx, si
     xor dx, dx
 .delimiter:
     call shell_arg_byte
@@ -160,6 +219,14 @@ script_here_header:
     cmp di, U(script_here_word)
     je .invalid
     mov byte [di], 0
+    mov byte [U(script_here_expand)], 0
+    mov ax, si
+    sub ax, cx
+    add ax, U(script_here_word)
+    cmp ax, di
+    jne .quoted
+    inc byte [U(script_here_expand)]
+.quoted:
     push si
     push bx
     call script_find_here
@@ -366,6 +433,8 @@ script_find_marker:
     ret
 
 script_here_capture db 0
+script_here_expand db 0
+script_here_tabs db 0
 script_here_error db "sh: invalid, incomplete, or oversized here-document",13,10,0
 script_continuation_error db "sh: continued line exceeds the script buffer",13,10,0
 script_quote_error db "sh: unfinished quote in script",13,10,0

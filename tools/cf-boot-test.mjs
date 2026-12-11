@@ -9533,6 +9533,10 @@ try {
       'CC=${CC:-cc}', '$CC -o /spool/config-probe /spool/config-probe.c',
       '/spool/config-probe', 'echo "probe-status=$?"',
       'cat << MATCH | grep literal', 'other line', 'literal match', 'MATCH',
+      'HERE_NAME=moon', 'cat <<EXPAND', '"$HERE_NAME" $((6*7))',
+      'literal \\$HERE_NAME \\x \\\\', 'joined \\', 'line', 'EXPAND',
+      "cat <<E''OF", '$HERE_NAME', 'EOF',
+      'cat <<-TABS', '\t\t$HERE_NAME tabs', '\tTABS',
       'unset CC', '',
     ].join('\r\n'));
     writeFileSync(hereBad, 'cat > /spool/here-partial << STOP\nnever complete\n');
@@ -9706,6 +9710,7 @@ try {
       await expect(prompt);
       const configured = await command('sh /spool/here.sh', '\r\nliteral match\r\n');
       assert.match(configured, /\r\nliteral \$VALUE\r\nprobe-status=54\r\n/);
+      assert.ok(configured.includes('\r\n"moon" 42\r\nliteral $HERE_NAME \\x \\\r\njoined line\r\n$HERE_NAME\r\nmoon tabs\r\n'), configured);
       const source = await command('uuencode /spool/config-probe.c SOURCE.C', '\r\nend\r\n');
       assert.deepEqual(decodeUu(source, 'SOURCE.C'), Buffer.from(hereSource.join('\r\n') + '\r\n'));
       await command('cat /spool/skip-here', 'No such file');

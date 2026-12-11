@@ -619,9 +619,12 @@ the `|` and `)` delimiters.
 A backslash at the end of a command line joins it to the next line.
 Quoted strings can span physical lines. The shell keeps the newline in
 the argument except at an escaped line ending in double quotes.
-Disk scripts can feed literal here-documents to commands. For example,
+Disk scripts can feed here-documents to commands. For example,
 `cat >conftest.c <<'EOF'` copies the following lines through the line
-before `EOF`. The shell uses a CF spool slot for input over 512 bytes.
+before `EOF` as literal text. An unquoted delimiter enables parameter
+and arithmetic expansion and joins backslash-continued lines. Use
+`<<-` to strip leading tabs. The shell uses a CF spool slot for input
+over 512 bytes.
 Run `sh FILE [ARG ...]` or execute a path whose first line is `#!/bin/sh`.
 Scripts accept up to nine arguments and can read their path with `$0`,
 arguments with `$1` through `$9`, and the argument count with `$#`.
