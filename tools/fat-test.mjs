@@ -415,6 +415,10 @@ try {
       console.log('Passed: make compares FAT16 prerequisites with CF output timestamps and rebuilds only when needed.');
     }
     await boot(async (command, key) => {
+      if (split) {
+        await command('dmesg', 'msdosfs on /dos (read-only)');
+        await command('cat /dos/DOCS/HELLO.TXT', small);
+      }
       await command('mount_msdos', 'Mounted primary FAT16 partition');
       if (split) {
         await checkFatDf(command, dos, fatStart);

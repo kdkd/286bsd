@@ -1127,8 +1127,13 @@ reclaim_startup:
     pop si
 %endif
     call boot_log
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [ata_readable], 0
+    je .snapshots
+%else
     cmp word [0], 0x20cd
     jne .snapshots
+%endif
     call fat_mount_primary
     jc .snapshots
     mov si, mount_fat
