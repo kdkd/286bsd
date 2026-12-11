@@ -79,6 +79,14 @@ try {
   const slots = report.match(/\/spool: (\d+) used, (\d+) free slots/);
   assert.ok(slots, report);
   assert.match(report, /KiB total=\d+ resident=\d+ free=\d+ kernel=\d+ reserved=\d+ unmanaged=\d+/);
+  const html = await request('/cgi-bin/status?format=html');
+  assert.equal(html.status, 200);
+  assert.equal(html.headers.get('content-type'), 'text/html');
+  const page = await html.text();
+  assert.match(page, /<h1>286BSD system status<\/h1>/);
+  assert.match(page, /<pre>[\s\S]*KiB total=\d+[\s\S]*<\/pre>/);
+  assert.match(page, /&lt;QEMU HARDDISK&gt;/);
+  assert.doesNotMatch(page, /<QEMU HARDDISK>/);
   await command('write /spool/newfile live usage', 'at286% ');
   const now = await request('/cgi-bin/status?format=text');
   assert.equal(now.status, 200);
@@ -88,6 +96,10 @@ try {
   assert.equal(head.status, 200);
   assert.equal(head.headers.get('content-type'), 'text/plain');
   assert.equal(await head.text(), '');
+  const htmlHead = await request('/cgi-bin/status?format=html', 'HEAD');
+  assert.equal(htmlHead.status, 200);
+  assert.equal(htmlHead.headers.get('content-type'), 'text/html');
+  assert.equal(await htmlHead.text(), '');
   assert.equal((await request('/missing')).status, 404);
   assert.equal((await request('/cgi-bin/status', 'POST')).status, 501);
 

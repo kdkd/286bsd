@@ -67,22 +67,49 @@ int sendall(int fd, char *buf, int size)
     return 0;
 }
 
+int sendtext(int fd, char *text)
+{
+    return sendall(fd, text, strlen(text));
+}
+
 int reply(int fd, char *status, char *type)
 {
-    if (sendall(fd, "HTTP/1.0 ", 9) || sendall(fd, status, strlen(status))) return -1;
-    if (type && (sendall(fd, "\r\nContent-Type: ", 16) || sendall(fd, type, strlen(type)))) return -1;
+    if (sendall(fd, "HTTP/1.0 ", 9) || sendtext(fd, status)) return -1;
+    if (type && (sendall(fd, "\r\nContent-Type: ", 16) || sendtext(fd, type))) return -1;
     return sendall(fd, "\r\nConnection: close\r\n\r\n", 23);
 }
 
-int body(int client, int source, int head)
+int html_text(int client, char *buf, int size)
+{
+    int i, start = 0;
+    char *escape;
+
+    for (i = 0; i < size; i++) {
+        if (buf[i] == '&') escape = "&amp;";
+        else if (buf[i] == '<') escape = "&lt;";
+        else if (buf[i] == '>') escape = "&gt;";
+        else continue;
+        if (sendall(client, buf + start, i - start) || sendtext(client, escape)) return -1;
+        start = i + 1;
+    }
+    return sendall(client, buf + start, size - start);
+}
+
+int body(int client, int source, int head, int html)
 {
     char buf[128];
     int n;
 
+    if (!head && html && sendtext(client, "<!doctype html><meta charset=utf-8><title>286BSD</title>"
+                                 "<h1>286BSD system status</h1><a href=/cgi-bin/status>Text</a><pre>")) return -1;
     while (ready(source, POLLIN)) {
         n = read(source, buf, sizeof(buf));
-        if (n <= 0) return n;
-        if (!head && sendall(client, buf, n)) return -1;
+        if (n < 0) return n;
+        if (!n) {
+            if (!head && html) return sendtext(client, "</pre>\n");
+            return 0;
+        }
+        if (!head && (html ? html_text(client, buf, n) : sendall(client, buf, n))) return -1;
     }
     return -1;
 }
@@ -109,7 +136,7 @@ void cgi(int client, char *path, char *method, char *query)
     char *type;
     int channel[2];
     int limit[1];
-    int pid, result;
+    int pid, result, html;
 
     if (pipe(channel)) {
         reply(client, "503 Service Unavailable", 0);
@@ -129,7 +156,9 @@ void cgi(int client, char *path, char *method, char *query)
     if (result > 14 && !strncmp(header, "Content-Type: ", 14) &&
         (!strcmp(type, "text/plain") || !strcmp(type, "text/html")) &&
         line(channel[0], &header[result + 1], 2, limit) == 0) {
-        if (!reply(client, "200 OK", type)) body(client, channel[0], method[0] == 'H');
+        html = !strcmp(type, "text/plain") && !strcmp(query, "format=html");
+        if (!reply(client, "200 OK", html ? "text/html" : type))
+            body(client, channel[0], method[0] == 'H', html);
     } else reply(client, "502 Bad Gateway", 0);
     close(channel[0]);
     waitpid(pid, 0, WNOHANG);

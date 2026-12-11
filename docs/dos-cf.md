@@ -201,8 +201,10 @@ cc -o /root/atinfo /usr/src/ports/extra/atinfo.c
 /spool/bin/httpd 8080 /root/atinfo &
 ```
 
-Open `http://127.0.0.1:8081/cgi-bin/status` for the detected hardware and
-live `/spool` slot counts. On the AT, use its IP address and port 8080.
+Open `http://127.0.0.1:8081/cgi-bin/status?format=html` for a page with
+the detected hardware, memory usage, and live `/spool` slot counts.
+The plain text report is at `/cgi-bin/status`. On the AT, use its IP
+address and port 8080.
 `httpd` runs the configured native program from `/root` or `/dos`.
 It accepts GET and HEAD at `/cgi-bin/status`, passes `-g`, the method,
 and the query string as arguments, and reads the CGI response on stdout.
