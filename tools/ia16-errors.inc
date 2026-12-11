@@ -1,0 +1,183 @@
+section .text.strerror progbits alloc exec nowrite align=1
+global strerror
+strerror:
+    push bp
+    mov bp, sp
+    push si
+    mov dx, [bp+4]
+    mov si, ia16_error_table
+.find:
+    lodsw
+    cmp ax, dx
+    je .found
+    add si, 2
+    cmp si, ia16_error_table_end
+    jb .find
+    mov ax, ia16_unknown_error
+    jmp .return
+.found:
+    lodsw
+.return:
+    pop si
+    pop bp
+    ret
+
+section .text.perror progbits alloc exec nowrite align=1
+global perror
+perror:
+    push bp
+    mov bp, sp
+    push word [errno]
+    mov ax, [bp+4]
+    test ax, ax
+    jz .error
+    push bx
+    mov bx, ax
+    cmp byte [bx], 0
+    pop bx
+    je .error
+    call ia16_puts_error
+    mov ax, ia16_error_separator
+    call ia16_puts_error
+.error:
+    push word [bp-2]
+    call ia16_emit_error
+    add sp, 2
+    call ia16_error_newline
+    pop word [errno]
+    pop bp
+    ret
+
+section .text.getprogname progbits alloc exec nowrite align=1
+global getprogname
+getprogname:
+    push si
+    mov si, [IA16_ARGV]
+    mov ax, ia16_empty_name
+    test si, si
+    jz .return
+    mov ax, si
+.next:
+    mov dl, [si]
+    inc si
+    test dl, dl
+    jz .return
+    cmp dl, '/'
+    jne .next
+    mov ax, si
+    jmp .next
+.return:
+    pop si
+    ret
+
+section .text.warn progbits alloc exec nowrite align=1
+global warn, warnx
+warn:
+    mov ax, 1
+    jmp short ia16_warn
+warnx:
+    xor ax, ax
+ia16_warn:
+    push bp
+    mov bp, sp
+    mov dx, [bp+4]
+    lea cx, [bp+6]
+    call ia16_diagnostic
+    pop bp
+    ret
+
+section .text.err progbits alloc exec nowrite align=1
+global err, errx
+err:
+    mov ax, 1
+    jmp short ia16_err
+errx:
+    xor ax, ax
+ia16_err:
+    push bp
+    mov bp, sp
+    mov dx, [bp+6]
+    lea cx, [bp+8]
+    call ia16_diagnostic
+    pop bp
+    jmp exit
+
+section .text.ia16_diagnostic progbits alloc exec nowrite align=1
+; AX selects an errno suffix. DX is the format and CX is its va_list.
+ia16_diagnostic:
+    push bp
+    mov bp, sp
+    push word [errno]
+    push ax
+    push si
+    push di
+    mov si, dx
+    mov di, cx
+    call getprogname
+    call ia16_puts_error
+    mov ax, ia16_error_separator
+    call ia16_puts_error
+    test si, si
+    jz .suffix
+    push di
+    push si
+    push word [stderr]
+    call vfprintf
+    add sp, 6
+.suffix:
+    cmp word [bp-4], 0
+    je .newline
+    test si, si
+    jz .emit
+    mov ax, ia16_error_separator
+    call ia16_puts_error
+.emit:
+    push word [bp-2]
+    call ia16_emit_error
+    add sp, 2
+.newline:
+    call ia16_error_newline
+    mov ax, [bp-2]
+    mov [errno], ax
+    pop di
+    pop si
+    leave
+    ret
+
+section .text.ia16_error_output progbits alloc exec nowrite align=1
+ia16_emit_error:
+    push bp
+    mov bp, sp
+    push word [bp+4]
+    call strerror
+    leave
+    jmp ia16_puts_error
+
+ia16_error_newline:
+    mov ax, ia16_error_line_end
+ia16_puts_error:
+    push word [stderr]
+    push ax
+    call fputs
+    add sp, 4
+    ret
+
+section .rodata.ia16_errors progbits alloc noexec nowrite align=1
+ia16_error_table:
+    dw 0, ia16_no_error
+    dw 12, ia16_no_memory
+    dw 14, ia16_bad_address
+    dw 22, ia16_invalid_argument
+    dw 34, ia16_range_error
+ia16_error_table_end:
+ia16_no_error db "No error",0
+ia16_no_memory db "Cannot allocate memory",0
+ia16_bad_address db "Bad address",0
+ia16_invalid_argument db "Invalid argument",0
+ia16_range_error db "Result too large",0
+ia16_unknown_error db "Unknown error",0
+
+section .rodata.ia16_diagnostic progbits alloc noexec nowrite align=1
+ia16_error_separator db ": ",0
+ia16_error_line_end db 10,0
+ia16_empty_name db 0

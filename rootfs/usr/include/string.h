@@ -24,4 +24,7 @@ int memcmp(const void *, const void *, size_t);
 void *memcpy(void *, const void *, size_t);
 void *memmove(void *, const void *, size_t);
 void *memset(void *, int, size_t);
+#ifdef __ia16__
+char *strerror(int);
+#endif
 #endif

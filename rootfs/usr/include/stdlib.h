@@ -14,4 +14,7 @@ void *calloc(size_t, size_t);
 void *realloc(void *, size_t);
 void free(void *);
 void exit(int);
+#ifdef __ia16__
+const char *getprogname(void);
+#endif
 #endif
