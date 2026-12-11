@@ -647,7 +647,9 @@ async function checkSpoolPortUpdate(saved, input, program) {
   if (noBin) run('mcopy', ['-i', fatImage, saved, '::WITHOUT.IMG']);
   run('mcopy', ['-o', '-i', fatImage, startup, release, '::']);
   await boot(false, async (expect) => {
-    await expect('PORT MIGRATION COMPLETE', false, 120000);
+    const output = await expect('PORT MIGRATION COMPLETE', false, 120000);
+    assert.match(output,
+      /copying the new image[\s\S]*verifying the image copy[\s\S]*merging bundled programs and manuals[\s\S]*copied and verified writable CF state/);
   });
 
   const result = join(scratch, 'MERGED.IMG');

@@ -2,9 +2,7 @@
 %define UPDATE_BYTES (COPY_SIZE/2)
 %define update_readback (data_buffer+UPDATE_BYTES)
 %define MISSING_MERGE_PARENT 0xff
-%if SPOOL_WIDE_GROUPS*SECTOR_SIZE > COPY_SIZE
-    %error Current spool catalog exceeds the copy buffer
-%endif
+%define MERGE_CATALOG_BYTES (SPOOL_WIDE_GROUPS*SECTOR_SIZE)
 
 update_image:
     call argument
@@ -21,6 +19,9 @@ update_image:
     call skip_spaces
     cmp byte [si], 0
     jne usage
+    cmp sp, buffer_end+MERGE_CATALOG_BYTES+128
+    jb .open
+    mov word [merge_catalog_ptr], buffer_end
 
 .open:
     call open_image
@@ -54,6 +55,8 @@ update_image:
     mov byte [pack_created], 1
     mov [update_target], bx
     call update_new_image
+    mov dx, update_merge_msg
+    call update_message
     call merge_bundled_ports
     jmp .close
 .copy:
@@ -68,10 +71,14 @@ update_image:
     call pack_close
     mov word [pack_handle], -1
     mov dx, update_done_msg
-    mov ah, 9
-    int 0x21
+    call update_message
     mov ax, 0x4c00
     int 0x21
+
+update_message:
+    mov ah, 9
+    int 0x21
+    ret
 
 update_spool_format:
     mov byte [spool_format], 0
@@ -92,8 +99,12 @@ update_spool_format:
 
 ; Fill the new image sequentially, then verify it in a second pass.
 update_new_image:
+    mov dx, update_copy_msg
+    call update_message
     mov byte [update_action], 1
     call update_new_ranges
+    mov dx, update_verify_msg
+    call update_message
     push word [update_target]
     pop word [image_handle]
     xor ax, ax
@@ -233,8 +244,8 @@ update_compare_chunk:
     repe cmpsw
     ret
 
-; Plan the bundled imports against a cached copy of the current catalog.
-; The copy buffer is idle until the destination image has been created.
+; Cache the current catalog for preflight. With enough memory, keep it
+; for the merge after the image copy preserves these active banks.
 update_check_room:
     push word [update_source]
     mov ax, [update_source]
@@ -242,7 +253,7 @@ update_check_room:
     mov [image_handle], ax
     mov word [merge_slots], 0
     mov word [group_lba], CF_SPOOL_LBA
-    mov di, data_buffer
+    mov di, [merge_catalog_ptr]
 .group:
     push di
     call active_spool_bank
@@ -272,14 +283,18 @@ update_check_room:
 
 lookup_spool_bank:
     cmp byte [merge_check], 0
+    jne .check_handle
+    cmp word [merge_catalog_ptr], data_buffer
     je active_spool_bank
+.check_handle:
     mov ax, [image_handle]
     cmp ax, [update_target]
     jne active_spool_bank
     xor bx, bx
     mov bl, [group_slot]
+merge_catalog_bank:
     imul bx, bx, SECTOR_SIZE/(SPOOL_GROUP_FILES+1)
-    add bx, data_buffer
+    add bx, [merge_catalog_ptr]
     ret
 
 merge_find_target:
@@ -567,6 +582,18 @@ merge_publish:
     mov cx, SECTOR_SIZE/2
     repe cmpsw
     jne output_error
+    ; Publish the verified bank to the cache used by later lookups.
+    cmp word [merge_catalog_ptr], data_buffer
+    je .done
+    xor bx, bx
+    mov bl, [vacant_slot]
+    and bl, ~SPOOL_GROUP_FILES
+    call merge_catalog_bank
+    mov di, bx
+    mov si, data_buffer
+    mov cx, SECTOR_SIZE/2
+    rep movsw
+.done:
     pop ax
     ret
 
@@ -579,6 +606,7 @@ merge_man db "man",0
 merge_section_name db "man"
 merge_section db '1',0
 merge_full_msg db "SPOOLGET: no free slot for a bundled port",13,10,'$'
+merge_catalog_ptr dw data_buffer
 merge_check db 0
 merge_slots dw 0
 merge_release_slot db 0
@@ -597,4 +625,7 @@ update_destination dw 0
 update_remaining dw 0
 update_sectors dw 0
 update_count dw 0
+update_copy_msg db "SPOOLGET: copying the new image",13,10,'$'
+update_verify_msg db "SPOOLGET: verifying the image copy",13,10,'$'
+update_merge_msg db "SPOOLGET: merging bundled programs and manuals",13,10,'$'
 update_done_msg db "SPOOLGET: copied and verified writable CF state",13,10,'$'
