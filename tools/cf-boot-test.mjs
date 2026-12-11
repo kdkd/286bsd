@@ -4523,7 +4523,10 @@ async function checkViSubstitute(serial) {
   const original = Buffer.from('old old\r\nold /raw/\nlast old old');
   const large = Buffer.from('old\n' + 'x'.repeat(509));
   const grow = large.subarray(0, 512);
-  for (const [name, content] of [['substitute', original], ['sub-undo', original], ['sub-limit', large], ['sub-grow', grow]]) {
+  const joinOriginal = Buffer.from('first\r\n \t second\nthird');
+  const joinLong = Buffer.from('first\n' + ' '.repeat(512) + 'second');
+  for (const [name, content] of [['substitute', original], ['sub-undo', original], ['sub-limit', large],
+    ['sub-grow', grow], ['join-lines', joinOriginal], ['join-limit', joinLong]]) {
     writeFileSync(source, content);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, source]);
   }
@@ -4546,6 +4549,21 @@ async function checkViSubstitute(serial) {
     const redone = await command('uuencode /spool/sub-redo REDONE', '\r\nend\r\n');
     assert.deepEqual(decodeUu(redone, 'REDONE'), Buffer.from('x old\r\nx /raw/\nlast x old'));
 
+    await command('vi /spool/join-lines', 'Normal  i Insert', false);
+    guest.stdin.write('J:w /spool/joined\ru:wq\r');
+    await expect(prompt);
+    const joined = await command('uuencode /spool/joined JOINED', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(joined, 'JOINED'), Buffer.from('first second\nthird'));
+    const restored = await command('uuencode /spool/join-lines RESTORED', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(restored, 'RESTORED'), joinOriginal);
+    await command('vi /spool/join-limit', 'Normal  i Insert', false);
+    guest.stdin.write('J');
+    await expect('Join exceeds the 512-byte undo buffer', false);
+    guest.stdin.write(':q\r');
+    await expect(prompt);
+    const unchanged = await command('uuencode /spool/join-limit UNCHANGED', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(unchanged, 'UNCHANGED'), joinLong);
+
     for (const [name, content] of [['sub-limit', large], ['sub-grow', grow]]) {
       await command('vi /spool/' + name, 'Normal  i Insert', false);
       guest.stdin.write(':%s/old/wide/g\r');
@@ -4558,6 +4576,7 @@ async function checkViSubstitute(serial) {
   });
   writeFileSync(disk, clean);
   console.log('Passed: vi substitutes literal text in a line or the buffer, preserves mixed endings, and undoes changes after a rejected search.');
+  console.log('Passed: vi joins adjacent lines, restores mixed line endings on undo, and preserves oversized joins.');
 }
 
 async function checkIdentity(serial) {

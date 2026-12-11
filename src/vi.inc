@@ -112,6 +112,8 @@ vi_commands:
     dw U(vi_insert_end)
     db 'o'
     dw U(vi_open_line)
+    db 'J'
+    dw U(vi_join_line)
     db 'x'
     dw U(vi_delete_byte)
     db 'r'
@@ -379,6 +381,51 @@ vi_insert_mode:
     mov byte [U(vi_mode)], 2
     mov word [U(edit_status)], U(vi_insert_keys)
     ret
+
+; Join through the following line's leading blanks. The splice keeps the
+; original line ending and indentation together in one undo record.
+vi_join_line:
+    mov si, [U(edit_next)]
+    mov dx, U(ed_buffer)
+    add dx, [U(ed_size)]
+    cmp si, dx
+    jae edit_refresh
+.skip:
+    cmp si, dx
+    jae .last
+    mov al, [si]
+    cmp al, ' '
+    je .advance
+    cmp al, 9
+    jne .body
+.advance:
+    inc si
+    jmp .skip
+.last:
+    xor al, al
+.body:
+    mov bx, [U(edit_end)]
+    mov dx, si
+    sub dx, bx
+    cmp dx, PIPE_CAPACITY
+    ja .too_long
+    xor cx, cx
+    cmp bx, [U(edit_start)]
+    je .join
+    cmp al, ' '
+    jbe .join
+    cmp byte [bx-1], ' '
+    jbe .join
+    mov byte [U(root_buffer_a)], ' '
+    inc cx
+.join:
+    mov word [U(edit_goal)], -1
+    jmp vi_splice_range
+.too_long:
+    mov ax, U(vi_join_too_long)
+    jmp edit_write.status
+
+vi_join_too_long db "Join exceeds the 512-byte undo buffer",0
 
 vi_delete_byte:
     mov word [U(edit_goal)], -1
