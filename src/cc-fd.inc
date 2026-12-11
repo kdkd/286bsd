@@ -3,9 +3,6 @@ cc_find_fd_call:
 %ifdef CF_COMMAND_OVERLAYS
     call cc_find_builtin
     jnc .done
-    mov bx, U(cc_pointer_calls)
-    call cc_find_builtin
-    jnc .done
     mov ax, [si]
     cmp al, 'f'
     je .library
@@ -618,25 +615,23 @@ cc_fd_finish_pointer:
 %ifdef CF_EXTENDED_IO
 cc_fd_begin_pointer:
     mov bx, U(token_lparen)
-    call cc_token
-    jc cc_fd_arg_error
-    jmp cc_fd_pointer_arg
+    jmp short cc_fd_pointer_delimiter
 %endif
 
 cc_fd_begin_number:
     mov bx, U(token_lparen)
-    call cc_token
-    jc cc_fd_arg_error
-    jmp cc_fd_number_arg
+    jmp short cc_fd_number_delimiter
 
 cc_fd_next_pointer:
     mov bx, U(token_comma)
+cc_fd_pointer_delimiter:
     call cc_token
     jc cc_fd_arg_error
     jmp cc_fd_pointer_arg
 
 cc_fd_next_number:
     mov bx, U(token_comma)
+cc_fd_number_delimiter:
     call cc_token
     jc cc_fd_arg_error
     jmp cc_fd_number_arg
@@ -677,6 +672,7 @@ cc_fd_number_arg:
 %else
     jne .register
 %endif
+.push_immediate:
     mov al, [bx+1]
     cbw
     cmp ax, [bx+1]
@@ -691,6 +687,7 @@ cc_fd_number_arg:
 .memory:
     cmp word [bx], 0x468b       ; mov ax, [bp+disp8]
     jne .register
+.push_local:
     mov word [bx], 0x76ff      ; push word [bp+disp8]
     clc
     ret
@@ -706,8 +703,19 @@ cc_fd_number_arg:
 ; An argv entry, string literal, local array address or char pointer argument.
 cc_fd_pointer_arg:
 %ifdef CF_COMMAND_OVERLAYS
+    push di
     call cc_pointer_value
-    jc .done
+    pop bx
+    jc cc_push_pointer.done
+cc_push_pointer:
+    lea ax, [bx+3]
+    cmp ax, di
+    jne .register
+    cmp byte [bx], 0xbe        ; mov si, imm16
+    je cc_fd_number_arg.push_immediate
+    cmp word [bx], 0x768b      ; mov si, [bp+disp8]
+    je cc_fd_number_arg.push_local
+.register:
     call cc_room
     jc .done
     mov al, 0x56               ; push si
@@ -1105,9 +1113,8 @@ cc_fd_calls:
     cc_builtin_inline "listen", cc_listen_code, CC_ARGS_NN
     cc_builtin_inline "accept", cc_accept_code, CC_ARGS_NPP
 %endif
-    db 0
-
 %ifdef CF_COMMAND_OVERLAYS
+; Scalar lookup can use either table. Pointer expressions start here.
 cc_pointer_calls:
     cc_builtin_target "fgets", CC_FGETS_TARGET, CC_ARGS_PNP
     cc_builtin_target "fopen", CC_FOPEN_TARGET, CC_ARGS_PP
@@ -1129,5 +1136,5 @@ cc_pointer_calls:
     cc_builtin_inline "memcpy", cc_memcpy_code, CC_ARGS_PPN
     cc_builtin_inline "memmove", cc_memmove_code, CC_ARGS_PPN
     cc_builtin_inline "memset", cc_memset_code, CC_ARGS_PNN
-    db 0
 %endif
+    db 0

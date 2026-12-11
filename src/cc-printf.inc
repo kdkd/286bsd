@@ -46,14 +46,14 @@ cc_format_literal:
     jne cc_format_error
     mov ax, [U(literal_used)]
     add ax, U(literal_buffer)
+    push di
     push ax
     call cc_string_arg
     pop dx
+    pop bx
     jc cc_format_error
-    call cc_room
+    call cc_push_pointer
     jc cc_format_error
-    mov al, 0x56               ; push the format address in SI
-    stosb
     xor cx, cx
 .scan:
     xchg si, dx

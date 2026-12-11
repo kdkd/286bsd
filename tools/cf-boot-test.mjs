@@ -3876,7 +3876,7 @@ async function checkMd5(serial, fixture) {
     await command('cat ' + extraPath + ' | md5', extraDigest);
     await command('md5 -q ' + extraPath, extraDigest);
     await command('/spool/read-root ' + extraPath + ' | md5', extraDigest);
-    await command('man cat | head -n 5', 'cat [-bns] [--] [FILE ...]');
+    await command('man cat | head -n 5', 'cat [-benstuv] [--] [FILE ...]');
     await command('whatis cat', 'cat(1) - copy, number or squeeze lines from a file');
     console.log('Passed: shell and native reads agree on the extra root extent, and man finds the new cat page.');
   });
@@ -4125,7 +4125,11 @@ async function checkCompactArgs(serial) {
     '    if (a != 127 || b != 128 || c != -128 || d != -129) return 1;',
     '    return *p;',
     '}',
-    'int main(void) { return check(127,128,0xff80,0xff7f,"*"); }', '',
+    'int main(void) {',
+    '    char *p = "*";',
+    '    if (check(127,128,0xff80,0xff7f,"*") != 42) return 2;',
+    '    return check(127,128,0xff80,0xff7f,p);',
+    '}', '',
   ].join('\n'));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'compact.c', source]);
   await withGuest(serial, async (_guest, expect, command) => {
@@ -4135,13 +4139,18 @@ async function checkCompactArgs(serial) {
     await command('echo $?', '\r\n42\r\n');
     const encoded = await command('uuencode /spool/compact ARGS', '\r\nend\r\n');
     const program = decodeUu(encoded, 'ARGS');
-    const pushes = Buffer.from([0x6a, 127, 0x68, 128, 0, 0x6a, 128, 0x68, 127, 255, 0xbe]);
-    const position = program.indexOf(pushes, 8);
-    assert.ok(position >= 8, 'Expected immediate pushes followed by a literal address');
-    assert.equal(program[position + pushes.length + 2], 0x56, 'Expected PUSH SI for the pointer argument');
+    const pushes = Buffer.from([0x6a, 127, 0x68, 128, 0, 0x6a, 128, 0x68, 127, 255]);
+    for (const [pointer, description] of [
+      [Buffer.from([0x68]), 'literal address'],
+      [Buffer.from([0xff, 0x76]), 'local pointer'],
+    ]) {
+      const position = program.indexOf(Buffer.concat([pushes, pointer]), 8);
+      assert.ok(position >= 8, `Expected immediate pushes followed by a direct ${description} push`);
+      assert.equal(program[position + pushes.length + 3], 0xe8, 'Expected the helper call immediately after the arguments');
+    }
   });
   writeFileSync(disk, clean);
-  console.log('Passed: native C pushes signed byte and word arguments and pushes pointer arguments from SI.');
+  console.log('Passed: native C pushes signed byte and word arguments, literal addresses and local pointers directly.');
 }
 
 async function checkViRead(serial) {
@@ -8843,7 +8852,7 @@ async function checkNativeXargs(serial) {
     assert.doesNotMatch(names, /skip\.bin/);
     await command('find "/spool/files to send" -print0 -print', 'usage: find');
     await command('ls -1 "/spool/files to send"', '\r\na b.txt\r\nskip.bin\r\n');
-    await command('man 1 xargs', 'XARGS(1)');
+    await command('man 1 xargs | head -n 1', 'XARGS(1)');
   });
   writeFileSync(disk, clean);
   console.log('Passed: xargs batches and substitutes quoted or NUL-delimited records, searches PATH, and keeps stdin private from children.');

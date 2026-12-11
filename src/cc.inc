@@ -642,14 +642,8 @@ cc_integer_function:
 
 cc_string_function:
     push ax
-%ifdef CF_COMMAND_OVERLAYS
-    call cc_fd_begin_pointer
-    jc .error
-    dec di                     ; the string routines take SI directly
-%else
     call cc_string_start
     jc .error
-%endif
     mov bx, U(token_rparen)
     call cc_token
     pop ax
