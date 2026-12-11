@@ -326,6 +326,17 @@ parse_operators:
     jne .quoted_word
     cmp byte [si], '&'
     jne .quoted_word
+    ; An explicit descriptor such as exec 3<&4 belongs to the command.
+    mov di, sp
+    mov di, [ss:di]
+    inc di
+    inc di
+    cmp di, si
+    jne .attached
+    mov ah, [si-2]
+    sub ah, '0'
+    cmp ah, 9
+    jbe .quoted_word
 .attached:
     add sp, 2
     dec si
@@ -373,11 +384,10 @@ parse_operand:
     cmp word [U(script_here_length)], 0
     je .word
 .file_operand:
-    cmp byte [di], '&'
-    jne .ordinary_file
     cmp al, '<'
-    je .operand
-    jmp .word
+    je .ordinary_file
+    cmp byte [di], '&'
+    je .word
 .ordinary_file:
     cmp byte [di], '<'
     je .word
@@ -438,10 +448,8 @@ check_descriptor_access:
     xor cx, cx
     xor dx, dx
     int SYSCALL
-    test ax, ax
+    shl ax, 1
     popa
-    jns .done
-    stc
 .done:
     ret
 

@@ -9864,6 +9864,7 @@ async function checkShellRead(serial) {
     await command('echo "$? [$R]"', '\r\n0 [left\\]\r\n');
     await command('exec 3< /spool/read-descriptor', prompt);
     await command('exec 4<&3', prompt);
+    await command('echo $?', '\r\n0\r\n');
     await command('read -u 3 R', prompt);
     await command('echo "$? [$R]"', '\r\n0 [alpha beta]\r\n');
     await command('read -r -u 4 FIRST TAIL', prompt);
@@ -9873,6 +9874,7 @@ async function checkShellRead(serial) {
     await command('read -u 4 R', prompt);
     await command('echo "$? [$R]"', '\r\n1 [final]\r\n');
     await command('exec 3<&-', prompt);
+    await command('echo $?', '\r\n0\r\n');
     await command('read -u 3 R', 'No such file');
     await command('echo "$? [$R]"', '\r\n1 [final]\r\n');
     await command('read -u 10 R', 'usage: read');
