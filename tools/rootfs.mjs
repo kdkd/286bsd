@@ -444,6 +444,7 @@ function assembly(resident = false) {
       '%endif');
     if (node.splitOnly) out.push('%endif');
   }
+  out.push('root_disk_files_end:');
   for (const [index, [, label]] of assets.entries()) {
     out.push(`root_meta_${label}:`);
     out.push('%ifdef CF_COMMAND_OVERLAYS',

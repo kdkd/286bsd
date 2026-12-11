@@ -780,22 +780,8 @@ vfs_fat_open:
 %endif
 
 vfs_lookup_fixed:
-%ifdef CF_NATIVE_SOCKETS
-    mov ax, ROOT_CATALOG_SEG
-    mov es, ax
-%endif
-    mov bx, VFS_CATALOG_OFFSET
-.root_next:
-    mov di, [es:bx]
-%ifdef CF_COMMAND_OVERLAYS
-    and di, ROOT_NAME_MASK
-%endif
-    add di, VFS_CATALOG_OFFSET
-    call vfs_name_equal
-    je .root_found
-    add bx, ROOT_META_BYTES
-    cmp bx, VFS_CATALOG_OFFSET+root_files_bytes
-    jb .root_next
+    call vfs_locate_meta
+    jnc .root_found
     push ds
     pop es
     mov di, vfs_null
@@ -892,6 +878,58 @@ vfs_name_equal:
     pop di
     pop si
     ret
+
+; Match DS:SI against the fixed file catalog. Return the record in ES:BX.
+vfs_locate_meta:
+%ifdef CF_NATIVE_SOCKETS
+    push word ROOT_CATALOG_SEG
+    pop es
+    ; Disk files are ordered by path. The three built-in assets follow them.
+    xor cx, cx
+    mov dx, root_disk_files_bytes/ROOT_META_BYTES
+.search:
+    cmp cx, dx
+    jae .assets
+    mov bx, cx
+    add bx, dx
+    shr bx, 1
+    push bx
+    imul bx, bx, ROOT_META_BYTES
+    call .compare
+    pop ax
+    je .found
+    jb .earlier
+    inc ax
+    mov cx, ax
+    jmp .search
+.earlier:
+    mov dx, ax
+    jmp .search
+.assets:
+    mov bx, root_disk_files_bytes
+%else
+    mov bx, VFS_CATALOG_OFFSET
+%endif
+.next:
+    call .compare
+    je .found
+    add bx, ROOT_META_BYTES
+    cmp bx, VFS_CATALOG_OFFSET+root_files_bytes
+    jb .next
+    stc
+    ret
+.found:
+    clc
+    ret
+.compare:
+    mov di, [es:bx]
+%ifdef CF_COMMAND_OVERLAYS
+    and di, ROOT_NAME_MASK
+%endif
+%ifndef CF_NATIVE_SOCKETS
+    add di, VFS_CATALOG_OFFSET
+%endif
+    jmp vfs_name_equal
 
 proc_fd_close:
 %ifdef CF_COMMAND_OVERLAYS

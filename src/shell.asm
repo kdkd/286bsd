@@ -384,6 +384,9 @@ shell_exports:
     shell_asset lib_archive
     shell_bytes store_payload, 3
     shell_value root_files_bytes, root_files_end-root_catalog
+%ifdef CF_NATIVE_SOCKETS
+    shell_value root_disk_files_bytes, root_disk_files_end-root_catalog
+%endif
     shell_value root_buffer_a, U(root_buffer_a)
 %ifdef CF_COMMAND_OVERLAYS
     shell_value root_buffer_bytes, root_buffer_bytes

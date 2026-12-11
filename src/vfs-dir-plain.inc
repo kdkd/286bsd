@@ -295,41 +295,19 @@ vfs_directory_fixed_exists:
 .directory:
     cmp di, VFS_CATALOG_OFFSET+root_dirs_offset+root_dirs_bytes
     jae .files
-    call .compare
+    mov si, dx
+    call vfs_name_equal
     je .yes
     mov cx, FILE_NAME
     xor al, al
     repne scasb
     jmp .directory
 .files:
-    xor bx, bx
-.file:
-    cmp bx, root_files_bytes
-    jae .no
-    mov di, [es:VFS_CATALOG_OFFSET+bx]
-    and di, ROOT_NAME_MASK
-    add di, VFS_CATALOG_OFFSET
-    call .compare
-    je .yes
-    add bx, ROOT_META_BYTES
-    jmp .file
-.compare:
     mov si, dx
-    push di
-.byte:
-    lodsb
-    scasb
-    jne .compared
-    test al, al
-    jnz .byte
-.compared:
-    pop di
-    ret
+    call vfs_locate_meta
+    jmp .done
 .yes:
     clc
-    jmp .done
-.no:
-    stc
 .done:
     pop es
     pop ds
