@@ -1,11 +1,28 @@
-TTY(1)  286BSD General Commands
+TTY, STTY(1)  286BSD General Commands
 
-     tty [-s]
+NAME
+    tty - report the terminal on standard input
+    stty - report terminal settings or set the console baud rate
 
-     Print the device attached to standard input. With file or
-     pipe input, print "not a tty". Use -s to suppress output.
+SYNOPSIS
+    tty [-s]
+    stty [size | -a | speed [BAUD]]
 
-     The exit status is 0 for terminal input, 1 for file or pipe
-     input, or 2 for an invalid argument.
+DESCRIPTION
+    tty prints the device attached to standard input. With file or
+    pipe input it prints "not a tty". Use -s to suppress output.
+    The exit status is 0 for terminal input, 1 for file or pipe input,
+    or 2 for an invalid argument.
 
-     stty(1), test(1)
+    stty or stty -a prints the terminal type, dimensions and default
+    input modes. stty size prints the row count and then the column
+    count. These forms work on the console and over Telnet.
+
+    stty speed displays the baud rate for the serial console. Run
+    stty speed BAUD from the local console to change the BIOS-selected
+    COM1 port. The rates are 1200, 2400, 4800, 9600, 19200, 38400,
+    57600, and 115200. The serial format is 8 data bits, no parity
+    and 1 stop bit. Set the attached terminal to the same rate.
+
+SEE ALSO
+    test(1), tput(1)

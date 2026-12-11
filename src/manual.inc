@@ -285,6 +285,8 @@ man_topic_uname db "uname",0
 man_topic_hostname db "hostname",0
 man_topic_du db "du",0
 man_topic_df db "df",0
+man_topic_stty db "stty",0
+man_topic_tty db "tty",0
 man_topic_dup db "dup",0
 man_topic_dup2 db "dup2",0
 man_topic_malloc db "malloc",0
@@ -320,6 +322,7 @@ man_command_aliases:
     dw U(man_topic_help), U(man_topic_intro)
     dw U(man_topic_uname), U(man_topic_hostname)
     dw U(man_topic_du), U(man_topic_df)
+    dw U(man_topic_stty), U(man_topic_tty)
     dw 0
 man_lib_aliases:
     dw U(man_topic_free), U(man_topic_malloc)
