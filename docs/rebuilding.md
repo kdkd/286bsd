@@ -907,6 +907,7 @@ The disk-loaded shell expands unquoted `*`, `?`, and bracket patterns in
 the final component of a pathname argument. For example, `ls *.c` lists
 matching C files and `cc -o probe probe?.c` can select one source. Matches
 are sorted by name. Start the pattern with `.` to include hidden names.
+Use `ls [[:digit:]]*.c` for filenames that begin with an ASCII digit.
 Quote or escape individual characters to keep them literal, as in
 `ls "source files"/*.c`. Unmatched words keep their original spelling,
 and the resulting command must fit within 159 bytes. Use `sh -f` or
@@ -930,7 +931,7 @@ components, `${FILES:R}` to remove each suffix, and `${FILES:E}` to
 keep only suffixes. These follow the FreeBSD 2.2.6 word rules.
 Use `${FILES:M*.c}` to select matching words or `${FILES:N*.c}` to
 select the rest. Patterns accept `*`, `?`, bracket sets and ranges,
-and a backslash to quote a special character.
+C-locale named classes such as `[[:alpha:]]`, and backslash escapes.
 Use `${SOURCES:.c=.o}` to substitute a literal suffix in every matching
 word. A missing replacement removes the suffix.
 Use `${SOURCES:S/.c$/.o/}` for literal search and replacement within

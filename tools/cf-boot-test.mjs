@@ -3322,6 +3322,10 @@ async function checkShellGlobs(command) {
   await command("echo '*.c' \\*.c no-match*", '\r\n*.c *.c no-match*\r\n');
   await command("sh -fc 'echo *.c ; echo modes=$-'", '\r\n*.c\r\nmodes=f\r\n');
   await command("sh -c 'set -o noglob ; echo *.c ; set +f ; echo [ba].c'", '\r\n*.c\r\na.c b.c\r\n');
+  await command('write 1.c digit', prompt);
+  await command('echo [[:digit:]].c [![:digit:]].c', '\r\n1.c a.c b.c\r\n');
+  await command("sh -c 'case A9 in [[:upper:]][[:digit:]]) echo class-ok;; esac'", '\r\nclass-ok\r\n');
+  await command('rm 1.c', prompt);
   await command('mkdir "tool dir"', prompt);
   await command('write "tool dir/note.c" prefix', prompt);
   await command('echo "tool dir"/*.c', '\r\ntool dir/note.c\r\n');
@@ -5062,6 +5066,7 @@ async function checkMakePathModifiers(serial) {
     '\t@echo "$<|${FILTERS:M*.c}|${FILTERS:N*.c}"',
     '\t@echo "${FILTERS:M[a-c]*}|${FILTERS:Mliteral\\[?\\].c}|${FILTERS:Mnone*}"',
     '\t@echo "${FILTERS:N}|${FILTERS:M}"',
+    '\t@echo "${FILTERS:M[[:alpha:]]eta.h}"',
     'FILESRC=/etc/passwd.txt',
     'suffix: ${FILESRC:.txt=}',
     '\t@echo "$<|${FILTERS:.c=.object}|${FILTERS:.c=}"',
@@ -5081,7 +5086,7 @@ async function checkMakePathModifiers(serial) {
       await command('make -f /spool/paths.mk EDGE="/file folder/" edges', '\r\nfile | folder\r\n');
       await command('make -f /spool/paths.mk filter',
         '\r\n/etc/passwd|alpha.c gamma.c literal[1].c|beta.h delta\r\n' +
-        'alpha.c beta.h|literal[1].c|\r\nalpha.c beta.h gamma.c delta literal[1].c|\r\n');
+        'alpha.c beta.h|literal[1].c|\r\nalpha.c beta.h gamma.c delta literal[1].c|\r\nbeta.h\r\n');
       await command('make -f /spool/paths.mk SMALL=abc suffix',
         '\r\n/etc/passwd|alpha.object beta.h gamma.object delta literal[1].object|' +
         'alpha beta.h gamma delta literal[1]\r\nabc.extra|\r\n');

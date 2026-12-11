@@ -1,3 +1,5 @@
+%include "ascii-classes.inc"
+
 ; Compare the whole string in SI with the pattern in DI. Each overlay
 ; gets its own copy so matching does not need a resident helper.
 %macro shell_glob 1-2 0
@@ -90,6 +92,8 @@
 .literal_close:
     inc di
 .member:
+    cmp word [di], '[:'
+    je .named
     mov dl, [di]
     test dl, dl
     jz .unclosed
@@ -133,6 +137,10 @@
 .hit:
     mov ah, 1
     jmp .member
+.named:
+    call .named_class
+    jc .unclosed
+    jmp .member
 .closed:
     add sp, 2
     xor ah, bl
@@ -146,5 +154,65 @@
     mov al, '['
     stc
     ret
+
+; DI is on '[:'. On success, advance past ':]' and keep any earlier hit.
+.named_class:
+    push bx
+    push si
+    mov dx, ax
+    lea bx, [di+2]
+    mov si, U(.class_names)
+.find_name:
+    cmp byte [si], 0
+    je .bad_name
+    mov di, bx
+.compare_name:
+    lodsb
+    test al, al
+    jz .end_name
+    cmp al, [di]
+    jne .skip_name
+    inc di
+    jmp .compare_name
+.skip_name:
+    lodsb
+    test al, al
+    jnz .skip_name
+    jmp .skip_ranges
+.end_name:
+    cmp word [di], ':]'
+    jne .skip_ranges
+    add di, 2
+.range_pair:
+    lodsb
+    cmp al, 255
+    je .named_done
+    cmp dl, al
+    lodsb
+    jb .range_pair
+    cmp dl, al
+    ja .range_pair
+    mov dh, 1
+    jmp .range_pair
+.skip_ranges:
+    lodsb
+    cmp al, 255
+    jne .skip_ranges
+    jmp .find_name
+.named_done:
+    mov ax, dx
+    pop si
+    pop bx
+    clc
+    ret
+.bad_name:
+    pop si
+    pop bx
+    stc
+    ret
+
+.class_names:
+    ascii_class_ranges
+    db 0
 %endif
 %endmacro

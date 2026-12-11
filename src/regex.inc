@@ -1,3 +1,5 @@
+%include "ascii-classes.inc"
+
 ; Compile an extended grep pattern into a bounded Thompson machine.
 ; Fragments return the entry in AX and an unresolved edge list in DX.
 %define RX_KIND 0
@@ -570,18 +572,7 @@ rx_named_class:
 
 ; POSIX names followed by their C-locale inclusive ranges, in pairs.
 rx_class_names:
-    db "alnum",0,'0','9','A','Z','a','z',255
-    db "alpha",0,'A','Z','a','z',255
-    db "blank",0,9,9,32,32,255
-    db "cntrl",0,0,31,127,127,255
-    db "digit",0,'0','9',255
-    db "graph",0,33,126,255
-    db "lower",0,'a','z',255
-    db "print",0,32,126,255
-    db "punct",0,33,47,58,64,91,96,123,126,255
-    db "space",0,9,13,32,32,255
-    db "upper",0,'A','Z',255
-    db "xdigit",0,'0','9','A','F','a','f',255
+    ascii_class_ranges
 rx_class_names_end:
 
 ; Counted copies of a character class share its bitmap. The first
