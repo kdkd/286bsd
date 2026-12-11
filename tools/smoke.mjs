@@ -2347,6 +2347,7 @@ async function runTests() {
   if (splitShell) {
     assert.match(serial, /cpu0: i386\+, 16-bit protected mode/);
     assert.match(serial, /bios0: model 0x[\da-f]{2}, ROM date /);
+    assert.match(serial, /\r\nbios0: floppy [0-4], serial [0-7], parallel [0-3]\r\n/);
     assert.match(serial, /cpu0: PIT clock estimate unavailable/);
     await command('sysctl -n hw.model hw.clockrate hw.ncpu', '\r\ni386+ AT\r\n0\r\n1\r\n');
     await command('dmesg', 'cpu0: PIT clock estimate unavailable');
@@ -2658,8 +2659,10 @@ async function runTests() {
     console.log('Passed: netstat reports interface and protocol counters that advance with live server traffic.');
   }
   const bootLog = await command('dmesg', 'atkbdc0: AT keyboard controller');
-  if (splitShell) assert.match(bootLog,
-    /\r\nnpx0: (?:80287-compatible math coprocessor|no coprocessor) \(BIOS\)\r\n/);
+  if (splitShell) {
+    assert.match(bootLog, /\r\nbios0: floppy [0-4], serial [0-7], parallel [0-3]\r\n/);
+    assert.match(bootLog, /\r\nnpx0: (?:80287-compatible math coprocessor|no coprocessor) \(BIOS\)\r\n/);
+  }
   await command('logger an operator was here', 'at286% ', operator);
   await command('cat /var/log/messages', 'operator: an operator was here');
   const lastLog = await command('tail -n 1 /var/log/messages', 'operator: an operator was here');

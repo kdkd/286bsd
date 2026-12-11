@@ -412,8 +412,7 @@ start:
     int 0x12
     mov [cs:boot_kib], ax
 %ifdef CF_COMMAND_OVERLAYS
-    int 0x11                   ; Bit 1 in the BIOS equipment word reports an x87.
-    mov [cs:boot_equipment], al
+    call probe_bios_equipment
 %endif
     mov ax, 3
     int 0x10
@@ -1819,6 +1818,10 @@ boot_cpu_name db "80286"
 boot_bios_model db "00"
          db ", ROM date "
 boot_bios_date db "??/??/??",13,10
+         db "bios0: floppy "
+boot_bios_floppy db "0, serial "
+boot_bios_serial db "0, parallel "
+boot_bios_parallel db "0",13,10
 %else
          db "cpu0: 80286 instruction set, protected mode",13,10
 %endif

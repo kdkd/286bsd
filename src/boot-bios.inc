@@ -1,3 +1,25 @@
+; Read the BIOS equipment word before changing modes, including the x87 flag.
+probe_bios_equipment:
+    int 0x11
+    mov [cs:boot_equipment], al
+    mov dl, '0'
+    test al, 1
+    jz .floppy
+    shr al, 6
+    add dl, al
+    inc dl
+.floppy:
+    mov [cs:boot_bios_floppy], dl
+    mov al, ah
+    shr al, 1
+    and al, 7
+    add al, '0'
+    mov [cs:boot_bios_serial], al
+    shr ah, 6
+    add ah, '0'
+    mov [cs:boot_bios_parallel], ah
+    ret
+
 ; Read the AT BIOS ROM identification fields before changing modes.
 probe_bios_rom:
     push ds

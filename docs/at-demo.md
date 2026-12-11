@@ -35,7 +35,8 @@ ifconfig ne0
 ```
 
 The boot report gives the CPU family, the 286 clock estimate, the
-BIOS ROM model byte and date, the serial port, the CF model and sector
+BIOS ROM model byte and date, the BIOS counts for floppy drives and
+serial and parallel ports, the console port, the CF model and sector
 count, and the coprocessor flag. If the video BIOS reports its memory
 capacity through VBE, the VGA line includes it. A valid video option ROM
 at `0xc0000` also gets a `vgabios0` line with its byte length and CRC16.
