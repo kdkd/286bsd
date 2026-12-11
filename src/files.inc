@@ -1,9 +1,6 @@
 %define file_target_path man_path
 
-; Entries for files with payloads include their root catalog key.
-%ifdef CF_COMMAND_OVERLAYS
-    %define SYSTEM_FILE_KEY 2
-%else
+%ifndef CF_COMMAND_OVERLAYS
     %define SYSTEM_FILE_KEY 4
     %define SYSTEM_FILE_LENGTH 6
 %endif
@@ -796,10 +793,6 @@ next_system_entry:
     ; The generated command table precedes the file catalogue in memory.
     cmp bx, U(system_files)
     jb .next_command
-    cmp word [bx], SYSTEM_FILE_TAG
-    jb .header
-    inc bx
-.header:
     add bx, 2
     cmp bx, U(system_files_end)
     jne .done
@@ -815,11 +808,12 @@ next_system_entry:
 .done:
     ret
 
-; The shell stores the catalog index in a byte. The kernel takes a byte offset.
+; Payload entries match the kernel catalog order. Each shell entry uses
+; two bytes, and the kernel takes an eight-byte record offset.
 system_file_key:
-    xor bx, bx
-    mov bl, [di+SYSTEM_FILE_KEY]
-    shl bx, 3
+    mov bx, di
+    sub bx, U(system_files)
+    shl bx, 2
     ret
 
 system_payload_size:

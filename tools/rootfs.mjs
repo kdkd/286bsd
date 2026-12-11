@@ -14,7 +14,6 @@ const commands = [];
 // Type 4 uses the command table's packed pathname flag.
 const systemKinds = ['FS_KERNEL', 'FS_DIR', 'FS_DEVICE', 'FS_SYSLOG',
   'FS_COMMAND', 'FS_BOOTSTRAP', 'FS_ROOT_TEXT', 'FS_BINARY'];
-const rootRecordBytes = 4 * 2;
 const manualSuffixes = "12368";
 const manualPrefix = '/usr/share/man/man0/';
 const systemPrefixes = [
@@ -189,7 +188,6 @@ for (const node of rootFiles) {
 const [diskSectors, secondSectors, thirdSectors] = diskUsed.map(size => Math.ceil(size / sectorBytes));
 const extraSectors = thirdSectors ? rootBankSectors + thirdSectors : secondSectors;
 const diskBackends = ['VFS_DISK', 'VFS_DISK_EXTRA', 'VFS_DISK_THIRD'];
-if (rootFiles.length + assets.length > 256) throw new Error('Root catalog exceeds the shell key field');
 const diskHeader = Buffer.alloc(512);
 const diskMagic = Buffer.from('286BSD-ROOT-v3\0');
 diskMagic.copy(diskHeader);
@@ -298,28 +296,30 @@ function assembly(resident = false) {
     }),
     'system_files:',
   ];
+  // Split-shell payload entries follow the kernel catalog order. The
+  // shell can derive their keys from the table position.
+  const payloadNodes = [...rootFiles, ...assets.map(([path]) => nodes.find(node => node.name === path))];
+  out.push(...variant('CF_COMMAND_OVERLAYS', payloadNodes.map(node => {
+    const index = nodes.indexOf(node);
+    const type = node.diskBytes || node.kind === 'FS_TEXT' ? 'FS_ROOT_TEXT' : node.kind;
+    return `    dw ${packedPath(index, type)}`;
+  })));
   for (const [index, { name, kind, bytes, catalogIndex, diskBytes, feature, splitOnly }] of nodes.entries()) {
     if (diskBytes) {
-      // The packed CF catalog has four words per record and includes every file.
-      const offset = resident ? catalogIndex * rootRecordBytes : `root_meta_${catalogIndex}-root_catalog`;
-      const entry = variant('CF_COMMAND_OVERLAYS', [
-        `    dw ${packedPath(index, 'FS_ROOT_TEXT')}`,
-        `    db ${catalogIndex}`,
-      ], variant('CF_ROOT', [`    dw U(fs_path_${index}), FS_ROOT_TEXT, ${offset}, ${diskBytes.length}`],
-        [`    dw U(fs_path_${index}), FS_ROOT_TEXT, ${offset}, ${bytes.length}`]));
-      out.push(...variant(splitOnly ? 'CF_COMMAND_OVERLAYS' : null, entry));
+      const offset = `root_meta_${catalogIndex}-root_catalog`;
+      const entry = variant('CF_ROOT', [`    dw U(fs_path_${index}), FS_ROOT_TEXT, ${offset}, ${diskBytes.length}`],
+        [`    dw U(fs_path_${index}), FS_ROOT_TEXT, ${offset}, ${bytes.length}`]);
+      if (!splitOnly) out.push(...variant('CF_COMMAND_OVERLAYS', [], entry));
       continue;
     }
     const assetIndex = assets.findIndex(([path]) => path === name);
     if (assetIndex !== -1) {
       const [, label] = assets[assetIndex];
       const type = kind === 'FS_TEXT' ? 'FS_ROOT_TEXT' : kind;
-      const offset = resident ? (rootFiles.length + assetIndex) * rootRecordBytes : `root_meta_${label}-root_catalog`;
+      const offset = `root_meta_${label}-root_catalog`;
       const length = `${label}_end-${label}`;
-      out.push(...variant('CF_COMMAND_OVERLAYS', [
-        `    dw ${packedPath(index, type)}`,
-        `    db ${rootFiles.length + assetIndex}`,
-      ], [`    dw U(fs_path_${index}), ${type}, ${offset}, ${length}`]));
+      out.push(...variant('CF_COMMAND_OVERLAYS', [],
+        [`    dw U(fs_path_${index}), ${type}, ${offset}, ${length}`]));
       continue;
     }
     const splitEntry = kind === 'FS_COMMAND' ? [] : [`    dw ${packedPath(index, kind)}`];
