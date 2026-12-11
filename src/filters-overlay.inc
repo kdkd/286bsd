@@ -34,7 +34,6 @@ overlay_pipeline_full:
     mov ax, 1
     ret
 pipeline_full db "sh: pipe or output file full",13,10,0
-%include "cat-format.inc"
 %include "line-tools.inc"
 %include "manual.inc"
 manual_data
@@ -44,11 +43,6 @@ manual_data
 %include "sed-program.inc"
 %include "strings.inc"
 %include "script-shebang.inc"
-%define cmd_rm overlay_rm
-%define cmd_rmdir overlay_rmdir
-%include "remove.inc"
-%undef cmd_rm
-%undef cmd_rmdir
 %define cmd_sync overlay_sync
 %define cmd_diskctl overlay_diskctl
 disk_sync_code

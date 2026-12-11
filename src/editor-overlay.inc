@@ -26,3 +26,9 @@
 %include "uuencode.inc"
 %undef cmd_cmp
 %undef cmd_uuencode
+%include "cat-format.inc"
+%define cmd_rm overlay_rm
+%define cmd_rmdir overlay_rmdir
+%include "remove.inc"
+%undef cmd_rm
+%undef cmd_rmdir

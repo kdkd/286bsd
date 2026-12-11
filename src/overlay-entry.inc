@@ -45,7 +45,7 @@ overlay_command cmd_who, 1, overlay_who
 overlay_command cmd_whoami, CF_PAGER_OVERLAY, overlay_whoami
 overlay_command cmd_hostname, 3, overlay_hostname
 overlay_command cmd_wc, CF_FILES_OVERLAY, overlay_wc
-overlay_command cmd_cat_format, 2, overlay_cat_format
+overlay_command cmd_cat_format, 1, overlay_cat_format
 cmd_rev:
     mov di, U(rev_native_name)
     call native_filter_lookup
@@ -140,8 +140,8 @@ overlay_command cmd_trap, 5, overlay_trap
 overlay_command cmd_file, CF_FILES_OVERLAY, overlay_file
 overlay_command cmd_ls, CF_PAGER_OVERLAY, overlay_ls
 overlay_command cmd_mkdir, CF_FILES_OVERLAY, overlay_mkdir
-overlay_command cmd_rm, 2, overlay_rm
-overlay_command cmd_rmdir, 2, overlay_rmdir
+overlay_command cmd_rm, 1, overlay_rm
+overlay_command cmd_rmdir, 1, overlay_rmdir
 overlay_command cmd_cp, CF_FILES_OVERLAY, overlay_cp
 overlay_command cmd_mv, CF_FILES_OVERLAY, overlay_mv
 overlay_command cmd_kill, 3, overlay_kill
