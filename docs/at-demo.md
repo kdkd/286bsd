@@ -167,10 +167,13 @@ matching the original file.
 The AT built the CF version of `dd` from the mounted source tree.
 On the serial console, it copied 2,048 complete 512-byte records from
 `/dev/zero` to `/dev/null` in 3.12 seconds. It reported 1,048,576 bytes
-transferred.
+transferred. A later run on the updated server took 3.08 seconds.
 
 GCC IA-16 builds of the original FreeBSD 2.2.8 `fold` and `colrm` ran on
 the same AT after their CompactFlash copies passed `cksum`. `fold`
 reopened stdin for two files and wrapped both at three columns. `colrm`
 removed columns 2 through 4 from `abcdef` and printed `aef`.
+The original `uniq` counted `one` and `ONE` together with `-ic`.
+The AT also ran the GCC IA-16 termcap, C locale, and IPv4 resolver
+checks from CF.
 [GCC IA-16 build instructions](ia16.md)
