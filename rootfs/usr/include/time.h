@@ -1,6 +1,9 @@
 #ifndef _TIME_H_
 #define _TIME_H_
 #include <sys/time.h>
+#ifdef __ia16__
+#include <sys/types.h>
+#endif
 
 typedef int clockid_t;
 #define CLOCK_REALTIME 0
@@ -24,4 +27,11 @@ struct tm *gmtime(const time_t *);
 struct tm *gmtime_r(const time_t *, struct tm *);
 struct tm *localtime(const time_t *);
 struct tm *localtime_r(const time_t *, struct tm *);
+#ifdef __ia16__
+size_t strftime(char *, size_t, const char *, const struct tm *);
+char *asctime(const struct tm *);
+char *asctime_r(const struct tm *, char *);
+char *ctime(const time_t *);
+char *ctime_r(const time_t *, char *);
+#endif
 #endif

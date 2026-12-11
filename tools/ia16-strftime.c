@@ -1,0 +1,234 @@
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+struct output {
+    char *next;
+    size_t left;
+};
+
+static const char *const days[] = {
+    "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"
+};
+
+static const char *const months[] = {
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"
+};
+
+static int print_text(struct output *out, const char *text, size_t length)
+{
+    if (length >= out->left) return 0;
+    memcpy(out->next, text, length);
+    out->next += length;
+    out->left -= length;
+    return 1;
+}
+
+static int print_number(struct output *out, unsigned int value,
+    unsigned int width, char pad)
+{
+    char digits[3 * sizeof(value)];
+    char *end = digits + sizeof(digits);
+    char *start = end;
+
+    do {
+        *--start = '0' + value % 10;
+        value /= 10;
+    } while (value);
+    while ((unsigned int)(end - start) < width) *--start = pad;
+    return print_text(out, start, end - start);
+}
+
+static int year_days(int year)
+{
+    return 365 + (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0));
+}
+
+static int iso_week(const struct tm *tm, int *year)
+{
+    int thursday = tm->tm_yday + 3 - (tm->tm_wday + 6) % 7;
+
+    if (thursday < 0) {
+        --*year;
+        thursday += year_days(*year);
+    } else if (thursday >= year_days(*year)) {
+        thursday -= year_days(*year);
+        ++*year;
+    }
+    return thursday / 7 + 1;
+}
+
+static int print_zone(struct output *out, const struct tm *tm)
+{
+    long seconds = tm->tm_gmtoff;
+    unsigned int minutes;
+    char sign = '+';
+
+    if (tm->tm_isdst < 0) return 1;
+    if (seconds < -86399L || seconds > 86399L) return 0;
+    if (seconds < 0) {
+        sign = '-';
+        seconds = -seconds;
+    }
+    /* Divide bounded words to keep the formatter independent of libgcc. */
+    if (seconds >= 60000L) minutes = 1000 + (unsigned int)(seconds - 60000L) / 60;
+    else minutes = (unsigned int)seconds / 60;
+    return print_text(out, &sign, 1) &&
+        print_number(out, minutes / 60, 2, '0') &&
+        print_number(out, minutes % 60, 2, '0');
+}
+
+static int format_into(struct output *out, const char *format, const struct tm *tm)
+{
+    const char *text;
+    unsigned int value, width;
+    int year, week_year, week;
+    char code, padding;
+
+    while (*format) {
+        code = *format++;
+        if (code != '%' || !*format) {
+            if (!print_text(out, &code, 1)) return 0;
+            continue;
+        }
+        code = *format++;
+        if ((code == 'E' || code == 'O') && *format) code = *format++;
+        width = 2;
+        padding = '0';
+        switch (code) {
+        case 'A':
+        case 'a':
+            if (tm->tm_wday < 0 || tm->tm_wday > 6) return 0;
+            text = days[tm->tm_wday];
+            if (!print_text(out, text, code == 'a' ? 3 : strlen(text))) return 0;
+            continue;
+        case 'B':
+        case 'b':
+        case 'h':
+            if (tm->tm_mon < 0 || tm->tm_mon > 11) return 0;
+            text = months[tm->tm_mon];
+            if (!print_text(out, text, code == 'B' ? strlen(text) : 3)) return 0;
+            continue;
+        case 'p':
+        case 'P':
+            text = tm->tm_hour < 12 ? (code == 'p' ? "AM" : "am") :
+                (code == 'p' ? "PM" : "pm");
+            if (!print_text(out, text, 2)) return 0;
+            continue;
+        case 'c': text = "%a %b %e %T %Y"; goto composite;
+        case 'x':
+        case 'D': text = "%m/%d/%y"; goto composite;
+        case 'F': text = "%Y-%m-%d"; goto composite;
+        case 'r': text = "%I:%M:%S %p"; goto composite;
+        case 'R': text = "%H:%M"; goto composite;
+        case 'X':
+        case 'T': text = "%H:%M:%S"; goto composite;
+        case 'v': text = "%e-%b-%Y"; goto composite;
+        case '+': text = "%a %b %e %T %Z %Y"; goto composite;
+        case 'd': value = tm->tm_mday; break;
+        case 'e': value = tm->tm_mday; padding = ' '; break;
+        case 'H': value = tm->tm_hour; break;
+        case 'k': value = tm->tm_hour; padding = ' '; break;
+        case 'I':
+        case 'l':
+            value = tm->tm_hour % 12;
+            if (!value) value = 12;
+            if (code == 'l') padding = ' ';
+            break;
+        case 'j': value = tm->tm_yday + 1; width = 3; break;
+        case 'm': value = tm->tm_mon + 1; break;
+        case 'M': value = tm->tm_min; break;
+        case 'S': value = tm->tm_sec; break;
+        case 'u': value = tm->tm_wday ? tm->tm_wday : 7; width = 1; break;
+        case 'U': value = (tm->tm_yday + 7 - tm->tm_wday) / 7; break;
+        case 'w': value = tm->tm_wday; width = 1; break;
+        case 'W': value = (tm->tm_yday + 7 - (tm->tm_wday + 6) % 7) / 7; break;
+        case 'V':
+        case 'G':
+        case 'g':
+        case 'C':
+        case 'y':
+        case 'Y':
+            if (tm->tm_year < -1899 || tm->tm_year > 8099) return 0;
+            year = tm->tm_year + 1900;
+            if (code == 'C') { value = year / 100; break; }
+            if (code == 'y') { value = year % 100; break; }
+            if (code == 'Y') { value = year; width = 4; break; }
+            if (tm->tm_yday < 0 || tm->tm_yday >= year_days(year) ||
+                tm->tm_wday < 0 || tm->tm_wday > 6) return 0;
+            week_year = year;
+            week = iso_week(tm, &week_year);
+            if (code == 'V') value = week;
+            else if (code == 'g') value = week_year % 100;
+            else {
+                width = 4;
+                value = week_year;
+            }
+            break;
+        case 'z':
+            if (!print_zone(out, tm)) return 0;
+            continue;
+        case 'Z':
+            if (tm->tm_zone && !print_text(out, tm->tm_zone, strlen(tm->tm_zone)))
+                return 0;
+            continue;
+        case 'n': code = '\n'; goto literal;
+        case 't': code = '\t'; goto literal;
+        default:
+            if (code != '%' && !print_text(out, "%", 1)) return 0;
+literal:
+            if (!print_text(out, &code, 1)) return 0;
+            continue;
+        }
+        if (!print_number(out, value, width, padding)) return 0;
+        continue;
+composite:
+        if (!format_into(out, text, tm)) return 0;
+    }
+    return 1;
+}
+
+size_t strftime(char *buffer, size_t capacity, const char *format,
+    const struct tm *tm)
+{
+    struct output out;
+
+    if (!capacity) return 0;
+    *buffer = 0;
+    out.next = buffer;
+    out.left = capacity;
+    if (!format_into(&out, format, tm)) {
+        *buffer = 0;
+        return 0;
+    }
+    *out.next = 0;
+    return out.next - buffer;
+}
+
+char *asctime_r(const struct tm *tm, char *buffer)
+{
+    if (strftime(buffer, 26, "%a %b %e %T %Y\n", tm) != 25) return NULL;
+    return buffer;
+}
+
+char *asctime(const struct tm *tm)
+{
+    static char buffer[26];
+    return asctime_r(tm, buffer);
+}
+
+char *ctime_r(const time_t *seconds, char *buffer)
+{
+    struct tm tm;
+
+    if (!localtime_r(seconds, &tm)) return NULL;
+    return asctime_r(&tm, buffer);
+}
+
+char *ctime(const time_t *seconds)
+{
+    const struct tm *tm = localtime(seconds);
+
+    return tm ? asctime(tm) : NULL;
+}
