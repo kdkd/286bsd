@@ -384,6 +384,8 @@ modification time is at least 182 days from now. [FreeBSD 2.2.8 ls(1)](https://m
 Give `ls` several paths to list files together, followed by the contents of
 each directory under its own heading. Quote paths with spaces in the list.
 Use `ls -R` to list subdirectories in order, up to 16 levels deep.
+Use `ls -G` to color directories and executables on a terminal. `ls -q`
+shows a question mark for each nonprinting filename byte.
 On disk-loaded shells, `find -name PATTERN` matches the basename and
 `find -path PATTERN` matches the whole absolute pathname. Quote both
 patterns when giving them to `find`. Use `-size +128` for files larger

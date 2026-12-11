@@ -19,7 +19,7 @@ Its in-memory catalog uses six bytes per file record. The source bank
 and name offset share one word, followed by the file offset and length.
 The split shell loads its IP parser and network command data on demand.
 This leaves a 15.5 KiB command overlay window, including the native C compiler.
-The split shell loads `ls` and the pager from partition sector 1439 and
+The split shell loads `ls` and the pager from partition sector 1438 and
 file commands such as `cp`, `mv`, and `tee` from sector 1456.
 The language overlay starts at sector 1478. The make overlay has its
 own extent at sector 3824, before the extra root banks. Both the

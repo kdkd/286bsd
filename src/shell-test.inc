@@ -260,6 +260,10 @@ test_newer:
 
 ; The shell handles its own standard streams before opening worker fds.
 test_terminal_descriptor:
+    call shell_terminal_descriptor
+    jmp test_result
+
+shell_terminal_descriptor:
     test ax, ax
     jz .input
     cmp ax, 1
@@ -276,40 +280,45 @@ test_terminal_descriptor:
     jne .explicit
 .stderr:
     cmp byte [U(stderr_to_null)], 0
-    jne test_no
+    jne .no
     mov al, [U(stderr_descriptor)]
     test al, al
     jnz .explicit
     cmp byte [U(group_merge_stderr)], 0
-    jne test_no
+    jne .no
     test byte [U(group_capture_active)], GROUP_SUBSTITUTION_STDERR
-    jnz test_no
+    jnz .no
     mov ax, [U(pipe_index)]
     cmp ax, [U(pipe_count)]
-    jb test_yes                 ; Only the final redirect can capture stderr.
+    jb .yes                    ; Only the final redirect can capture stderr.
     test byte [U(redirect_append)], REDIRECT_STDERR
-    jz test_yes
+    jz .yes
 .output:
     cmp byte [U(group_capture_active)], 0
-    jne test_no
+    jne .no
     cmp word [U(redirect_path)], 0
-    jne test_no
+    jne .no
     cmp byte [U(substitution_active)], 0
-    jne test_no
+    jne .no
     mov ax, [U(pipe_index)]
     cmp ax, [U(pipe_count)]
-    jb test_no
-    jmp test_yes
+    jb .no
+    jmp .yes
 .input:
     call shell_stdin_terminal
-    jne test_no
-    jmp test_yes
+    jne .no
+    jmp .yes
 .explicit:
     mov bx, ax
     sys SYS_ISATTY
     test ax, ax
-    jnz test_yes
-    jmp test_no
+    jnz .yes
+.no:
+    mov ax, 1
+    ret
+.yes:
+    xor ax, ax
+    ret
 
 test_nonempty:
     cmp byte [si], 0

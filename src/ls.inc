@@ -14,6 +14,8 @@
 %define LS_DIR_SUFFIX 32
 %define LS_ACROSS 64
 %define LS_COMMAS 128
+%define LS_COLOR 1
+%define LS_PRINTABLE 2
 %define LS_RECENT_DAYS 182
 %define LSE_LOW 2
 %define LSE_HIGH 4
@@ -29,15 +31,18 @@ cmd_ls:
     jne .output
     mov bl, LS_ALL
 .output:
-    mov ax, [U(pipe_index)]
-    cmp ax, [U(pipe_count)]
-    jb .flags
-    cmp word [U(redirect_path)], 0
+    push bx
+    mov ax, 1
+    call shell_terminal_descriptor
+    pop bx
+    mov [U(ls_output_kind)], al
+    test al, al
     jne .flags
     or bl, LS_COLUMNS
 .flags:
     mov [U(ls_flags)], bl
     mov byte [U(ls_extended_flags)], 0
+    mov byte [U(ls_name_flags)], 0
     mov byte [U(ls_directory_only)], 0
     mov word [U(ls_arena_base)], U(cc_source)
     mov byte [U(ls_depth)], 0
@@ -75,9 +80,21 @@ cmd_ls:
     jmp .flag
 .classify:
     cmp al, 'F'
-    jne .dir_suffix
+    jne .color
     and byte [U(ls_extended_flags)], 0xff-LS_DIR_SUFFIX
     jmp .mark
+.color:
+    cmp al, 'G'
+    jne .printable
+    cmp byte [U(ls_output_kind)], 0
+    jne .flag
+    or byte [U(ls_name_flags)], LS_COLOR
+    jmp .flag
+.printable:
+    cmp al, 'q'
+    jne .dir_suffix
+    or byte [U(ls_name_flags)], LS_PRINTABLE
+    jmp .flag
 .dir_suffix:
     cmp al, 'p'
     jne .long
@@ -386,7 +403,7 @@ ls_recursive_enabled:
 ls_print_heading:
     push si
     call ls_default_operand
-    call print
+    call ls_print_name
     say ls_heading
     pop si
     ret
@@ -882,11 +899,50 @@ ls_print_item:
     pop dx
     pop si
     push dx
-    call print
+    call ls_color_name
     pop dx
     call ls_suffix
     test al, al
     jnz print_char
+    ret
+
+ls_color_name:
+    test byte [U(ls_name_flags)], LS_COLOR
+    jz ls_print_name
+    mov bx, U(ls_dir_color)
+    cmp dx, FS_DIR
+    je .colored
+    mov bx, U(ls_exec_color)
+    cmp dx, FS_COMMAND
+    je .colored
+    cmp dx, FS_EXECUTABLE
+    jne ls_print_name
+.colored:
+    push si
+    mov si, bx
+    call print
+    pop si
+    call ls_print_name
+    mov si, U(ls_color_reset)
+    jmp print
+
+ls_print_name:
+    test byte [U(ls_name_flags)], LS_PRINTABLE
+    jz print
+.byte:
+    lodsb
+    test al, al
+    jz .done
+    cmp al, ' '
+    jb .replace
+    cmp al, 126
+    jbe .emit
+.replace:
+    mov al, '?'
+.emit:
+    call print_char
+    jmp .byte
+.done:
     ret
 
 ls_mode_device db "crw-r--r--  ",0
@@ -1175,6 +1231,8 @@ ls_date_gap times 13 db ' '
 
 ls_flags db 0
 ls_extended_flags db 0
+ls_name_flags db 0
+ls_output_kind db 0
 ls_overflow db 0
 ls_result db 0
 ls_depth db 0
@@ -1190,7 +1248,10 @@ ls_comma_width dw 0
 ls_comma_column dw 0
 ls_dots db "..",0
 ls_size_units db "KMG"
-ls_usage db "usage: ls [-1ACFRSTadfhlmprtx] [PATH ...]",13,10,0
+ls_usage db "usage: ls [-1ACFGRSTadfhlmpqrtx] [PATH ...]",13,10,0
+ls_dir_color db 27,"[1;34m",0
+ls_exec_color db 27,"[1;31m",0
+ls_color_reset db 27,"[0m",0
 ls_heading db ":",13,10,0
 ls_error_prefix db "ls: ",0
 ls_error_message db ": No such file or directory",13,10,0

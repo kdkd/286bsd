@@ -4,7 +4,7 @@ NAME
      ls - list directory contents
 
 SYNOPSIS
-     ls [-1ACFRSTadfhlmprtx] [path ...]
+     ls [-1ACFGRSTadfhlmpqrtx] [path ...]
 
 DESCRIPTION
      List a file, a directory's contents, or the current directory when
@@ -16,6 +16,8 @@ DESCRIPTION
      -A   Include dotfiles except '.' and '..'. This is the root default.
      -C   Print sorted entries down columns.
      -F   Mark directories with / and known executables with *.
+     -G   Color directories blue and executables red on a terminal.
+     -R   List directories recursively, up to 16 levels deep.
      -S   Sort by size, largest first.
      -T   Include seconds and the year in long listings.
      -a   Include dotfiles as well as '.' and '..'.
@@ -25,6 +27,7 @@ DESCRIPTION
      -l   Print the mode, size in bytes, and available modification time.
      -m   List entries separated by commas, wrapping at the terminal width.
      -p   Mark directories with /.
+     -q   Show a question mark for each nonprinting byte in a filename.
      -r   Reverse the selected sort order.
      -t   Sort by modification time, most recent first. Entries without
           timestamps follow dated entries.

@@ -2575,6 +2575,13 @@ async function checkLsOptions(command) {
   assert.ok(!classified.includes('\r\n.\r\n') && !classified.includes('\r\n..\r\n'), classified);
   await command('ls -dF -- ' + dir, '\r\n' + dir + '/\r\n');
   await command('ls -C ' + dir, '\r\n.hidden  alpha    middle   zeta\r\n');
+  const color = await command('ls -GF1 ' + dir, '\r\n\x1b[1;34malpha\x1b[0m/\r\n');
+  assert.ok(color.includes('\r\nmiddle\r\n'), color);
+  await command('ls -G1 /bin/ls', '\r\n\x1b[1;31m/bin/ls\x1b[0m\r\n');
+  await command('ls -G ' + dir + ' | cat', '\r\n.hidden\r\nalpha\r\nmiddle\r\nzeta\r\n');
+  await command('ls -G ' + dir + ' > /spool/ls-output', prompt);
+  await command('cat /spool/ls-output', '\r\n.hidden\r\nalpha\r\nmiddle\r\nzeta\r\n');
+  await command('rm /spool/ls-output', prompt);
   await command('ls -mF ' + dir + ' | cat', '\r\n.hidden, alpha/, middle, zeta\r\n');
   await command('ls -d1Fp /etc /bin/ls', '\r\n/bin/ls\r\n/etc/\r\n');
   await command('ls -d1pF /etc /bin/ls', '\r\n/bin/ls*\r\n/etc/\r\n');
