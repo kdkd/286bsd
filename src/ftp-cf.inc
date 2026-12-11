@@ -367,16 +367,12 @@ ftp_incoming_leaf:
     ret
 
 ftp_cf_name db "cf",0
-ftp_cf_spool_name db "ftp",0
+ftp_cf_spool_name equ ftp_alias
 ftp_incoming_name db "incoming",0
 ftp_cf_pwd db '257 "/cf"',13,10,0
 ftp_incoming_pwd db '257 "/incoming"',13,10,0
-ftp_cf_root_list db "pub",13,10,"tmp",13,10,"cf",13,10
-ftp_cf_root_list_end:
 ftp_incoming_root_list db "pub",13,10,"tmp",13,10,"incoming",13,10
 ftp_incoming_root_list_end:
-ftp_all_root_list db "pub",13,10,"tmp",13,10,"cf",13,10,"incoming",13,10
-ftp_all_root_list_end:
 ftp_incoming_full db "552 Upload exceeds 65535 bytes",13,10,0
 ftp_incoming_conflict db "450 Incoming directory changed during transfer",13,10,0
 ftp_incoming_error db "451 Could not write to CF",13,10,0

@@ -881,9 +881,9 @@ ftp_syst_word db "SYST",0
 ftp_feat_word db "FEAT",0
 ftp_noop_word db "NOOP",0
 ftp_quit_word db "QUIT",0
-ftp_greeting db "220 at286 FTP server ready",13,10,0
+ftp_greeting db "220 at286 FTP ready",13,10,0
 ftp_password db "331 Send email address as password",13,10,0
-ftp_welcome db "230 Anonymous login successful",13,10,0
+ftp_welcome db "230 Anonymous login OK",13,10,0
 ftp_changed db "250 Directory changed",13,10,0
 ftp_passive_start db "227 Entering Passive Mode (",0
 ftp_passive_end db "8,72)",13,10,0
@@ -896,7 +896,7 @@ ftp_login_required db "530 Log in as anonymous",13,10,0
 ftp_no_file db "550 File or directory unavailable",13,10,0
 ftp_unimplemented db "502 Command not implemented",13,10,0
 ftp_syntax db "500 Invalid command",13,10,0
-ftp_type_ok db "200 Using binary mode",13,10,0
+ftp_type_ok db "200 Binary mode",13,10,0
 ftp_system db "215 UNIX Type: L8",13,10,0
 ftp_features db "211-Features",13,10," EPSV",13,10," SIZE",13,10
 %ifdef CF_SPLIT_SHELL
@@ -922,8 +922,19 @@ ftp_dirs dw ftp_root_pwd,ftp_pub_pwd,ftp_tmp_pwd
 ftp_root_pwd db '257 "/"',13,10,0
 ftp_pub_pwd db '257 "/pub"',13,10,0
 ftp_tmp_pwd db '257 "/tmp"',13,10,0
-ftp_root_list db "pub",13,10,"tmp",13,10
+ftp_root_list:
+%ifdef CF_SPLIT_SHELL
+ftp_cf_root_list:
+ftp_all_root_list:
+%endif
+    db "pub",13,10,"tmp",13,10
 ftp_root_list_end:
+%ifdef CF_SPLIT_SHELL
+    db "cf",13,10
+ftp_cf_root_list_end:
+    db "incoming",13,10
+ftp_all_root_list_end:
+%endif
 ftp_pub_list db "286BSD.COM",13,10,"README",13,10,"clock.s",13,10
 ftp_pub_list_end:
 ftp_readme_text db "286BSD FTP",13,10

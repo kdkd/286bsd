@@ -689,10 +689,13 @@ start:
     pop ax
     loop .fill_idt
 %ifdef CF_COMMAND_OVERLAYS
+    mov word [es:STACK_TOP+2*8], nmi_exception
     mov word [es:STACK_TOP+6*8], opcode_exception
     mov word [es:STACK_TOP+7*8], npx_exception
     mov word [es:STACK_TOP+12*8], stack_exception
     mov word [es:STACK_TOP+13*8], protection_exception
+    mov word [es:STACK_TOP+0x27*8], pic_irq7
+    mov word [es:STACK_TOP+0x2f*8], pic_irq15
 %endif
     mov word [es:STACK_TOP+0x20*8], timer
     mov word [es:STACK_TOP+SYSCALL*8], syscall
@@ -862,7 +865,7 @@ dos_loader_options:
 dos_serial_rates:
     db 96,"1200",0,48,"2400",0,24,"4800",0,12,"9600",0
     db 6,"19200",0,3,"38400",0,2,"57600",0,1,"115200",0,0
-dos_serial_usage db "Use /B:RATE (e.g. 9600) and /I:NAME.IMG.",13,10,"$"
+dos_serial_usage db "Use /B:RATE and /I:NAME.IMG.",13,10,"$"
 dos_image_prefix db "/dos/"
 dos_image_prefix_end:
 dos_image_prefix_bytes equ dos_image_prefix_end-dos_image_prefix
@@ -1327,9 +1330,36 @@ timer:
     out 0x20, al
     jmp schedule
 
+%ifdef CF_COMMAND_OVERLAYS
+; A disappearing request can produce IRQ7 on either PIC. Specific EOIs
+; acknowledge only the indicated request and the slave's cascade line.
+pic_irq15:
+    push ax
+    mov al, 0x67
+    out 0xa0, al
+    mov al, 0x62
+    jmp short pic_eoi
+pic_irq7:
+    push ax
+    mov al, 0x67
+pic_eoi:
+    out 0x20, al
+    push ds
+    push byte KD
+    pop ds
+    add word [pic_strays], 1
+    adc word [pic_strays+2], 0
+    pop ds
+    pop ax
+    iret
+%endif
+
 ; Exceptions carry different error frames. A fault in ring 3 always arrives
 ; on that process's empty kernel stack, so we can discard the entire frame.
 %ifdef CF_COMMAND_OVERLAYS
+nmi_exception:
+    mov si, 2
+    jmp short exception_frame
 opcode_exception:
     mov si, 6
     jmp short exception_frame
@@ -2355,6 +2385,7 @@ ticks resw 1
 ticks_high resw 1
 syscall_count resd 1
 switch_count resd 1
+pic_strays resd 1
 %else
 syscall_count resw 1
 switch_count resw 1
