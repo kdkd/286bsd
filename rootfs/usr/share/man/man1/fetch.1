@@ -16,9 +16,9 @@ DESCRIPTION
      Use -s to send HEAD and print the advertised size in bytes.
      A response without a content length produces status 1 in this mode.
 
-     A 301 or 302 response can redirect to an absolute HTTP URL or
-     a path starting with / on the same server. Each request follows
-     up to four redirects and keeps its original GET or HEAD method.
+     Responses 301, 302, 303, 307 and 308 can redirect to an absolute
+     HTTP URL or a path starting with / on the same server. Each request
+     follows up to four redirects and keeps its GET or HEAD method.
 
      The response can declare a 32-bit content length or end its
      body by closing the connection. A failed request,

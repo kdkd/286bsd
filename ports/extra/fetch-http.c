@@ -94,12 +94,12 @@ int main(int argc, char **argv)
     url=argv[1];
     head_only=argv[2][0]&1;
     destination=argv[3];
-    if (destination[0]=='-' && !destination[1]) destination=0;
+    if (!strcmp(destination,"-")) destination=0;
 
     out=destination ? -1 : 1;
     if (strncmp(url,"http://",7)) return usage();
     at=7;
-    while (url[at] && url[at]!=':' && url[at]!='/') at++;
+    while ((value=url[at]) && value!=':' && value!='/') at++;
     if (at==7) return usage();
     memcpy(head,&url[7],at-7);
     head[at-7]=0;
@@ -151,7 +151,8 @@ int main(int argc, char **argv)
                         return badresp();
                     value=atoi(&head[9]);
                     if (value==200) arg=1;
-                    else if (value==301 || value==302) arg=-1;
+                    /* Bits for 301, 302, 303, 307 and 308. */
+                    else if (value>=301 && value<=308 && ((0xc7 >> (value-301)) & 1)) arg=-1;
                     else return badresp();
                 } else if (at==1) {
                     if (arg<0) {

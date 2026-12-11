@@ -40,7 +40,8 @@
     80287-compatible coprocessor. Investigate enough of OpenSSL to run
     `openssl speed` and demonstrate an SSH client.
 12. Extend the familiar CLI tools. Investigate nano or Pico, JOE,
-    and rsync. The HTTP `fetch` client follows 301 and 302 redirects.
+    and rsync. The HTTP `fetch` client follows 301, 302, 303, 307 and 308
+    redirects to absolute HTTP URLs or paths from the same site's root.
 13. Show a compact Fastfetch-style summary at login, with the host,
     kernel, CPU, memory, disk, shell, and terminal information available
     on the 286. The disk-loaded shell shows the summary on serial, VGA,

@@ -433,6 +433,8 @@ function readFetchPeer(segment) {
       peer.response = [Buffer.from('HTTP/1.0 302 Found\r\nLoCaTiOn: \t/Final?Case=Mixed \t\r\n\r\n')];
     } else if (path === '/size-redirect') {
       peer.response = [Buffer.from('HTTP/1.0 301 Moved\r\nLocation: http://10.0.2.2:' + fetchPort + '/size-zero\r\n\r\n')];
+    } else if (/^\/size-(303|307|308)$/.test(path)) {
+      peer.response = [Buffer.from('HTTP/1.0 ' + path.slice(-3) + ' Redirect\r\nLocation: /size-zero\r\n\r\n')];
     } else if (path === '/redirect-loop') {
       peer.response = [Buffer.from('HTTP/1.0 302 Found\r\nLocation: /redirect-loop\r\n\r\n')];
     } else if (path === '/large') {
@@ -1897,6 +1899,13 @@ async function checkFetch() {
   await consoleCommand('echo $?', '\r\n1\r\n');
   await waitFor('redirect close handshakes', () =>
     fetchSessions.size === 19 && [...fetchSessions.values()].every((peer) => peer.finished));
+  for (const status of [303, 307, 308]) {
+    const count = fetchSessions.size;
+    await consoleCommand(query + '/size-' + status, '\r\n0\r\n');
+    await consoleCommand('echo $?', '\r\n0\r\n');
+    await waitFor('redirect close handshake ' + status, () =>
+      fetchSessions.size === count + 2 && [...fetchSessions.values()].every((peer) => peer.finished));
+  }
   await consoleCommand('/spool/bin/fetch http://10.0.2.2:65536/', 'usage: fetch');
   await consoleCommand('echo $?', '\r\n2\r\n');
   const background = await consoleCommand('/spool/bin/fetch http://waiting.test/ &', 'started PID');
@@ -1911,11 +1920,11 @@ async function checkFetch() {
   assert.equal(nativeDnsNames[0], 'archive.test');
   assert.ok(nativeDnsNames.includes('loop.test'));
   assert.equal(nativeDnsNames.at(-1), 'missing.test');
-  assert.equal(fetchSessions.size, 19);
+  assert.equal(fetchSessions.size, 25);
   console.log('Passed: fetch resolved compressed aliases, downloaded exact bodies past 64 KiB, and rejected DNS loops, truncation, and length overflow.');
   console.log('Passed: fetch -s sends HTTP HEAD and prints zero and maximum 32-bit sizes before the connection closes.');
   console.log('Passed: fetch -o publishes exact bytes to a quoted pathname and preserves the earlier file on a short response.');
-  console.log('Passed: fetch follows absolute and origin-relative redirects, preserves GET and HEAD, and stops redirect loops.');
+  console.log('Passed: fetch follows 301, 302, 303, 307 and 308 redirects, preserves GET and HEAD, and stops redirect loops.');
 }
 
 async function checkTcpLoopback() {
