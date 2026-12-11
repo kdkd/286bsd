@@ -8,6 +8,9 @@
 #define PASSWD_FIELDS 7
 #define GROUP_FIELDS 4
 
+static FILE *passwd_scan;
+static FILE *group_scan;
+
 struct account_record {
     char text[256];
     char *fields[PASSWD_FIELDS];
@@ -46,15 +49,12 @@ static int parse_record(struct account_record *record, unsigned int count)
     return count == GROUP_FIELDS || parse_id(record->fields[3], &record->gid);
 }
 
-static int lookup_record(const char *path, unsigned int count, const char *name,
-    unsigned int id, struct account_record *record)
+static int read_record(FILE *file, unsigned int count, struct account_record *record)
 {
-    FILE *file = fopen(path, "r");
     size_t length;
-    int ch, status;
+    int ch;
 
     record->bytes = 0;
-    if (!file) return EIO;
     while (fgets(record->text, sizeof(record->text), file)) {
         length = strlen(record->text);
         if (length == sizeof(record->text) - 1 && record->text[length - 1] != '\n') {
@@ -70,12 +70,23 @@ static int lookup_record(const char *path, unsigned int count, const char *name,
             record->text[length - 1] == '\n')) --length;
         record->text[length] = 0;
         if (!parse_record(record, count)) continue;
-        if (name ? strcmp(name, record->fields[0]) != 0 : record->id != id)
-            continue;
         record->bytes = length + 1;
         break;
     }
-    status = ferror(file) ? EIO : 0;
+    return ferror(file) ? EIO : 0;
+}
+
+static int lookup_record(const char *path, unsigned int count, const char *name,
+    unsigned int id, struct account_record *record)
+{
+    FILE *file = fopen(path, "r");
+    int status;
+
+    if (!file) return EIO;
+    while (!(status = read_record(file, count, record)) && record->bytes) {
+        if (name ? strcmp(name, record->fields[0]) == 0 : record->id == id)
+            break;
+    }
     fclose(file);
     return status;
 }
@@ -90,14 +101,15 @@ static void copy_record(char *buffer, struct account_record *record,
         record->fields[i] = buffer + (record->fields[i] - record->text);
 }
 
-static int passwd_lookup(const char *name, uid_t uid, struct passwd *entry,
-    char *buffer, size_t capacity, struct passwd **result)
+static int passwd_lookup(FILE *file, const char *name, uid_t uid,
+    struct passwd *entry, char *buffer, size_t capacity, struct passwd **result)
 {
     struct account_record record;
     int status;
 
     *result = NULL;
-    status = lookup_record("/etc/passwd", PASSWD_FIELDS, name, uid, &record);
+    status = file ? read_record(file, PASSWD_FIELDS, &record) :
+        lookup_record("/etc/passwd", PASSWD_FIELDS, name, uid, &record);
     if (status || !record.bytes) return status;
     if (record.bytes > capacity) return ERANGE;
     copy_record(buffer, &record, PASSWD_FIELDS);
@@ -116,8 +128,8 @@ static int passwd_lookup(const char *name, uid_t uid, struct passwd *entry,
     return 0;
 }
 
-static int group_lookup(const char *name, gid_t gid, struct group *entry,
-    char *buffer, size_t capacity, struct group **result)
+static int group_lookup(FILE *file, const char *name, gid_t gid,
+    struct group *entry, char *buffer, size_t capacity, struct group **result)
 {
     struct account_record record;
     char *scan, *member;
@@ -127,7 +139,8 @@ static int group_lookup(const char *name, gid_t gid, struct group *entry,
     int status;
 
     *result = NULL;
-    status = lookup_record("/etc/group", GROUP_FIELDS, name, gid, &record);
+    status = file ? read_record(file, GROUP_FIELDS, &record) :
+        lookup_record("/etc/group", GROUP_FIELDS, name, gid, &record);
     if (status || !record.bytes) return status;
     if (record.bytes > capacity) return ERANGE;
     for (scan = record.fields[3]; *scan; ++scan) {
@@ -157,44 +170,44 @@ static int group_lookup(const char *name, gid_t gid, struct group *entry,
 int getpwnam_r(const char *name, struct passwd *entry, char *buffer,
     size_t capacity, struct passwd **result)
 {
-    return passwd_lookup(name, 0, entry, buffer, capacity, result);
+    return passwd_lookup(NULL, name, 0, entry, buffer, capacity, result);
 }
 
 int getpwuid_r(uid_t uid, struct passwd *entry, char *buffer, size_t capacity,
     struct passwd **result)
 {
-    return passwd_lookup(NULL, uid, entry, buffer, capacity, result);
+    return passwd_lookup(NULL, NULL, uid, entry, buffer, capacity, result);
 }
 
 int getgrnam_r(const char *name, struct group *entry, char *buffer,
     size_t capacity, struct group **result)
 {
-    return group_lookup(name, 0, entry, buffer, capacity, result);
+    return group_lookup(NULL, name, 0, entry, buffer, capacity, result);
 }
 
 int getgrgid_r(gid_t gid, struct group *entry, char *buffer, size_t capacity,
     struct group **result)
 {
-    return group_lookup(NULL, gid, entry, buffer, capacity, result);
+    return group_lookup(NULL, NULL, gid, entry, buffer, capacity, result);
 }
 
-static struct passwd *passwd_static(const char *name, uid_t uid)
+static struct passwd *passwd_static(FILE *file, const char *name, uid_t uid)
 {
     static struct passwd entry;
     static char buffer[160];
     struct passwd *result;
-    int status = passwd_lookup(name, uid, &entry, buffer, sizeof(buffer), &result);
+    int status = passwd_lookup(file, name, uid, &entry, buffer, sizeof(buffer), &result);
 
     if (status) errno = status;
     return result;
 }
 
-static struct group *group_static(const char *name, gid_t gid)
+static struct group *group_static(FILE *file, const char *name, gid_t gid)
 {
     static struct group entry;
     static char buffer[160];
     struct group *result;
-    int status = group_lookup(name, gid, &entry, buffer, sizeof(buffer), &result);
+    int status = group_lookup(file, name, gid, &entry, buffer, sizeof(buffer), &result);
 
     if (status) errno = status;
     return result;
@@ -202,20 +215,56 @@ static struct group *group_static(const char *name, gid_t gid)
 
 struct passwd *getpwnam(const char *name)
 {
-    return passwd_static(name, 0);
+    return passwd_static(NULL, name, 0);
 }
 
 struct passwd *getpwuid(uid_t uid)
 {
-    return passwd_static(NULL, uid);
+    return passwd_static(NULL, NULL, uid);
 }
 
 struct group *getgrnam(const char *name)
 {
-    return group_static(name, 0);
+    return group_static(NULL, name, 0);
 }
 
 struct group *getgrgid(gid_t gid)
 {
-    return group_static(NULL, gid);
+    return group_static(NULL, NULL, gid);
+}
+
+struct passwd *getpwent(void)
+{
+    if (!passwd_scan) passwd_scan = fopen("/etc/passwd", "r");
+    if (!passwd_scan) return NULL;
+    return passwd_static(passwd_scan, NULL, 0);
+}
+
+void setpwent(void)
+{
+    if (passwd_scan && fseek(passwd_scan, 0, SEEK_SET) == 0) clearerr(passwd_scan);
+}
+
+void endpwent(void)
+{
+    if (passwd_scan) fclose(passwd_scan);
+    passwd_scan = NULL;
+}
+
+struct group *getgrent(void)
+{
+    if (!group_scan) group_scan = fopen("/etc/group", "r");
+    if (!group_scan) return NULL;
+    return group_static(group_scan, NULL, 0);
+}
+
+void setgrent(void)
+{
+    if (group_scan && fseek(group_scan, 0, SEEK_SET) == 0) clearerr(group_scan);
+}
+
+void endgrent(void)
+{
+    if (group_scan) fclose(group_scan);
+    group_scan = NULL;
 }
