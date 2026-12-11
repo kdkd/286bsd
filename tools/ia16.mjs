@@ -534,6 +534,40 @@ ftruncate:
     pop bp
     ret
 
+section .text.truncate progbits alloc exec nowrite align=1
+global truncate
+truncate:
+    push bp
+    mov bp, sp
+    push bx
+    push word ${constant('O_WRONLY')}
+    push word [bp+4]
+    call open
+    add sp, 4
+    test ax, ax
+    js .return
+    mov bx, ax
+    push word [bp+8]
+    push word [bp+6]
+    push bx
+    call ftruncate
+    add sp, 6
+    push ax
+    push word [errno]
+    push bx
+    call close
+    add sp, 2
+    pop dx
+    pop cx
+    test cx, cx
+    jns .return
+    mov [errno], dx
+    mov ax, cx
+.return:
+    pop bx
+    pop bp
+    ret
+
 shared malloc, ${sharedRoutine('MALLOC')}, 1
 shared free, ${sharedRoutine('FREE')}, 1
 shared calloc, ${sharedRoutine('CALLOC')}, 2

@@ -31,6 +31,9 @@ int dup(int);
 int dup2(int, int);
 int pipe(int [2]);
 int ftruncate(int, off_t);
+#ifdef __ia16__
+int truncate(const char *, off_t);
+#endif
 int chdir(const char *);
 char *getcwd(char *, size_t);
 int unlink(const char *);
