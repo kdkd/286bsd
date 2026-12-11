@@ -26,5 +26,7 @@ void *memmove(void *, const void *, size_t);
 void *memset(void *, int, size_t);
 #ifdef __ia16__
 char *strerror(int);
+int strcoll(const char *, const char *);
+size_t strxfrm(char *, const char *, size_t);
 #endif
 #endif

@@ -9,4 +9,13 @@ int isupper(int);
 int isxdigit(int);
 int tolower(int);
 int toupper(int);
+#ifdef __ia16__
+int isascii(int);
+int isblank(int);
+int iscntrl(int);
+int isgraph(int);
+int isprint(int);
+int ispunct(int);
+int toascii(int);
+#endif
 #endif

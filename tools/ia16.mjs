@@ -801,10 +801,12 @@ SECTIONS {
     writeFileSync(join(directory, 'ia16-utsname.inc'), readFileSync(new URL('./ia16-utsname.inc', import.meta.url)));
     writeFileSync(join(directory, 'worker-socket.inc'), readFileSync(new URL('../src/worker-socket.inc', import.meta.url)));
     mkdirSync(join(directory, 'include'));
-    for (const header of ['err.h', 'limits.h', 'termcap.h']) {
+    for (const header of ['err.h', 'limits.h', 'locale.h', 'termcap.h']) {
       writeFileSync(join(directory, 'include', header), readFileSync(new URL('./ia16-' + header, import.meta.url)));
     }
-    writeFileSync(join(directory, 'termcap.c'), readFileSync(new URL('./ia16-termcap.c', import.meta.url)));
+    for (const source of ['ctype.c', 'locale.c', 'termcap.c']) {
+      writeFileSync(join(directory, source), readFileSync(new URL('./ia16-' + source, import.meta.url)));
+    }
   } catch (error) {
     rmSync(directory, { recursive: true });
     throw error;
