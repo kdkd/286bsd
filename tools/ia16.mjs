@@ -810,6 +810,10 @@ SECTIONS {
       'locale.c', 'netdb.c', 'sort.c', 'strftime.c', 'termcap.c']) {
       writeFileSync(join(directory, source), readFileSync(new URL('./ia16-' + source, import.meta.url)));
     }
+    const sysconf = readFileSync(new URL('./ia16-sysconf.c', import.meta.url), 'ascii');
+    writeFileSync(join(directory, 'sysconf.c'),
+      `#define NATIVE_ARG_BYTES ${constant('EXEC_ARG_BYTES')}\n` +
+      `#define NATIVE_FD_COUNT (${constant('VFS_FDS')} + 3)\n` + sysconf);
   } catch (error) {
     rmSync(directory, { recursive: true });
     throw error;

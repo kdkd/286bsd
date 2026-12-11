@@ -12,6 +12,18 @@ ssize_t write(int, const void *, size_t);
 int close(int);
 #ifdef __ia16__
 int gethostname(char *, size_t);
+#define _SC_ARG_MAX 1
+#define _SC_CLK_TCK 3
+#define _SC_NGROUPS_MAX 4
+#define _SC_OPEN_MAX 5
+#define _SC_VERSION 8
+#define _SC_STREAM_MAX 26
+#define _SC_PAGESIZE 47
+#define _SC_PAGE_SIZE _SC_PAGESIZE
+#define _SC_NPROCESSORS_CONF 57
+#define _SC_NPROCESSORS_ONLN 58
+long sysconf(int);
+int getdtablesize(void);
 #endif
 off_t lseek(int, off_t, int);
 int lseek32(int, int [2], int);
