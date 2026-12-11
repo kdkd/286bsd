@@ -39,11 +39,19 @@ swap_init:
     mov si, gdt+FIRST_ALIAS+8*TTY_COUNT+2
     mov di, swap_bases
     mov cx, WORKER_BANKS
+%ifdef CF_NATIVE_SOCKETS
+    push ds
+    push ss
+    pop ds
+%endif
 .next:
     movsw
     movsb
     add si, 5
     loop .next
+%ifdef CF_NATIVE_SOCKETS
+    pop ds
+%endif
 %ifdef CF_ROOT
     call swap_clear_owners
 %endif
@@ -109,11 +117,11 @@ swap_map:
     shl di, 2
     add di, gdt+FIRST_ALIAS+2
     mov ax, [si]
-    mov [di], ax
+    mov [GDT_DS:di], ax
     mov dl, [si+2]
-    mov [di+2], dl
+    mov [GDT_DS:di+2], dl
 %ifdef CF_COMMAND_OVERLAYS
-    mov word [di-2], WORKER_BYTES-1
+    mov word [GDT_DS:di-2], WORKER_BYTES-1
 %endif
     imul di, bx, PROCESS_LDT_BYTES/2
     add di, LDT_STORAGE+8+2

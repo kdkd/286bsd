@@ -173,13 +173,13 @@ cf_library_load:
     cmp ax, cf_library_checksum
     jne .restore
     pop es
-    mov ax, [gdt+STACK_SEG+2]
-    mov dl, [gdt+STACK_SEG+4]
+    mov ax, [GDT_DS:gdt+STACK_SEG+2]
+    mov dl, [GDT_DS:gdt+STACK_SEG+4]
     add ax, WORKER_LIBRARY_OFFSET
     adc dl, 0
-    mov [gdt+LIBRARY_CODE+2], ax
-    mov [gdt+LIBRARY_CODE+4], dl
-    or byte [gdt+LIBRARY_CODE+5], 0x80
+    mov [GDT_DS:gdt+LIBRARY_CODE+2], ax
+    mov [GDT_DS:gdt+LIBRARY_CODE+4], dl
+    or byte [GDT_DS:gdt+LIBRARY_CODE+5], 0x80
     ret
 .restore:
     pop es

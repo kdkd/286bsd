@@ -15,7 +15,7 @@ probe_extended:
 .bounded:
     push ax
     xor dx, dx
-    cmp ax, (PROCESS_PARAS+(NETBUF_BYTES+15)/16+63)/64
+    cmp ax, HIGH_ARENA_KIB
     jb .done
 %ifndef CONVENTIONAL_ONLY
     call a20_test

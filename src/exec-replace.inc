@@ -484,7 +484,7 @@ exec_large_window:
     je .bad
     cmp word [boot_extended], EXEC_HEAP_STAGE_KIB
     jb .bad
-    mov byte [gdt+SPOOL_WORK_SEG+4], EXEC_HEAP_STAGE_BANK
+    mov byte [GDT_DS:gdt+SPOOL_WORK_SEG+4], EXEC_HEAP_STAGE_BANK
     push word SPOOL_WORK_SEG
     pop es
     clc

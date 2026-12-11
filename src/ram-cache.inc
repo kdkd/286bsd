@@ -32,7 +32,7 @@ ram_cache_select:
     mov ax, di
     shr ax, 8
     add al, RAM_CACHE_BANK
-    mov [gdt+RAM_CACHE_SEG+4], al
+    mov [GDT_DS:gdt+RAM_CACHE_SEG+4], al
     mov ax, RAM_CACHE_SEG
     ret
 

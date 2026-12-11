@@ -155,7 +155,7 @@ spool_work_ram_span:
     mov ax, bx
     shr ax, 1
     add al, SPOOL_WORK_RAM_BANK
-    mov [gdt+SPOOL_WORK_SEG+4], al
+    mov [GDT_DS:gdt+SPOOL_WORK_SEG+4], al
     mov ax, SPOOL_WORK_SEG
     shl si, 9
     mov cx, 256

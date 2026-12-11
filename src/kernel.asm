@@ -59,24 +59,38 @@ org 0x100
 %else
     %assign LIBRARY_CODE -1
 %endif
+%ifdef CF_NATIVE_SOCKETS
+    %define GDT_DS ss
+    %define GDT_ES ss
+%else
+    %define GDT_DS ds
+    %define GDT_ES es
+%endif
 ; Preserve the shared library's public selector across process table sizes.
-%macro next_gdt_segment 2
-    %assign %1 (%2+8)
-    %if %1 = LIBRARY_CODE
-        %assign %1 (%1+8)
-    %endif
-%endmacro
-next_gdt_segment STACK_SEG, STORE_SEG
+%assign STACK_SEG (STORE_SEG+8)
+%if STACK_SEG = LIBRARY_CODE
+    %assign STACK_SEG (STACK_SEG+8)
+%endif
 %assign BUILD_DST (STACK_SEG+8)
 %assign BUILD_SRC (BUILD_DST+8)
 %assign NETBUF_SEG (BUILD_SRC+8)
-next_gdt_segment DOS_STAGE_SEG, NETBUF_SEG
+%assign DOS_STAGE_SEG (NETBUF_SEG+8)
+%if DOS_STAGE_SEG = LIBRARY_CODE
+    %assign DOS_STAGE_SEG (DOS_STAGE_SEG+8)
+%endif
 %assign BUILD_LABELS (DOS_STAGE_SEG+8)
 %assign DOS_TREE_SEG (BUILD_LABELS+8)
 %assign DOS_TREE2_SEG (DOS_TREE_SEG+8)
-next_gdt_segment VIDEO_OTHER, DOS_TREE2_SEG
-%if LIBRARY_CODE >= 0 && STACK_SEG-8 != LIBRARY_CODE && DOS_STAGE_SEG-8 != LIBRARY_CODE && VIDEO_OTHER-8 != LIBRARY_CODE
-    %error Shared library selector does not match the native ABI
+%assign VIDEO_OTHER (DOS_TREE2_SEG+8)
+%if VIDEO_OTHER = LIBRARY_CODE
+    %assign VIDEO_OTHER (VIDEO_OTHER+8)
+%endif
+%if LIBRARY_CODE >= 0
+    %if STACK_SEG-8 != LIBRARY_CODE && DOS_STAGE_SEG-8 != LIBRARY_CODE
+        %if VIDEO_OTHER-8 != LIBRARY_CODE
+            %error Shared library selector does not match the native ABI
+        %endif
+    %endif
 %endif
 %ifdef CF_COMMAND_OVERLAYS
     %ifdef NO_NIC
@@ -289,9 +303,18 @@ next_gdt_segment VIDEO_OTHER, DOS_TREE2_SEG
     %assign CAPTURE_GROUP_POOL WORKER_LIBRARY_OFFSET+WORKER_LIBRARY_BYTES
     %assign STACK_REGION CAPTURE_GROUP_POOL+TTY_COUNT*PIPE_CAPACITY
 %endif
+%ifdef CF_NATIVE_SOCKETS
+    %assign GDT_OFFSET (STACK_REGION+7)&~7
+    %ifdef CF_RAM_CACHE
+        %assign STACK_REGION (GDT_OFFSET+RAM_CACHE_SEG+8)
+    %else
+        %assign STACK_REGION (GDT_OFFSET+ROOT_CATALOG_SEG+8)
+    %endif
+%endif
 %assign PROCESS_PARAS (SHELL_BANKS*SHELL_ARENA_PARAGRAPHS+WORKER_BANKS*(WORKER_BYTES/16))
 %assign PROCESS_KIB (PROCESS_PARAS/64)
-%if PROCESS_PARAS*16+NETBUF_BYTES > (BOOT_ASM_BANK-0x10)*65536-8192
+%assign HIGH_ARENA_KIB (PROCESS_PARAS+(NETBUF_BYTES+15)/16+63)/64
+%if HIGH_ARENA_KIB > (BOOT_ASM_BANK-0x10)*64-8
     %error High-memory process arenas overlap assembler labels
 %endif
 %if TTY_COUNT > CONVENTIONAL_TTYS
@@ -462,6 +485,9 @@ start:
     mov di, bss_start
     mov cx, memory_end-bss_start
     rep stosb
+%ifdef CF_NATIVE_SOCKETS
+    call init_gdt
+%endif
 %ifdef SERIAL_BIOS_PORT
     call console_bios_port
 %endif
@@ -568,8 +594,8 @@ start:
     adc dx, 0
     mov cx, PROC_COUNT
 .ldt_bases:
-    mov [di+2], ax
-    mov [di+4], dl
+    mov [GDT_DS:di+2], ax
+    mov [GDT_DS:di+4], dl
     add di, 8
     add ax, PROCESS_LDT_BYTES
     adc dx, 0
@@ -600,8 +626,8 @@ start:
     mov [es:di+4], dl
     mov [es:di+10], ax
     mov [es:di+12], dl
-    mov [si+2], ax
-    mov [si+4], dl
+    mov [GDT_DS:si+2], ax
+    mov [GDT_DS:si+4], dl
     add di, PROCESS_LDT_BYTES
     add si, 8
     cmp cx, PROC_COUNT-TTY_COUNT
@@ -642,37 +668,37 @@ start:
 %if NETBUF_BYTES
     cmp word [boot_high], 0
     je .template_ptr
-    mov [gdt+NETBUF_SEG+2], ax
-    mov [gdt+NETBUF_SEG+4], dl
+    mov [GDT_DS:gdt+NETBUF_SEG+2], ax
+    mov [GDT_DS:gdt+NETBUF_SEG+4], dl
 .template_ptr:
 %endif
     mov ax, [template_real]
     call segment_base
-    mov [si+2], ax
-    mov [si+4], dl
+    mov [GDT_DS:si+2], ax
+    mov [GDT_DS:si+4], dl
     add ax, ((TEMPLATE_BYTES+15)/16)*16
     adc dx, 0
-    mov [si+10], ax
-    mov [si+12], dl
+    mov [GDT_DS:si+10], ax
+    mov [GDT_DS:si+12], dl
 %ifdef CF_NATIVE_SOCKETS
     ; Give the disk catalog its own 286 segment after the runtime store.
     add ax, STORE_DATA_PARAS*16
     adc dx, 0
-    mov [gdt+ROOT_CATALOG_SEG+2], ax
-    mov [gdt+ROOT_CATALOG_SEG+4], dl
+    mov [GDT_DS:gdt+ROOT_CATALOG_SEG+2], ax
+    mov [GDT_DS:gdt+ROOT_CATALOG_SEG+4], dl
 %endif
     ; Use the real-mode stack base, including the store's paragraph rounding.
     mov ax, ss
     call segment_base
-    mov [si+STACK_SEG-TEMPLATE_SEG+2], ax
-    mov [si+STACK_SEG-TEMPLATE_SEG+4], dl
+    mov [GDT_DS:si+STACK_SEG-TEMPLATE_SEG+2], ax
+    mov [GDT_DS:si+STACK_SEG-TEMPLATE_SEG+4], dl
 %if NETBUF_BYTES
     cmp word [boot_high], 0
     jne .table_addresses
     add ax, ((STACK_REGION+15)/16)*16
     adc dx, 0
-    mov [gdt+NETBUF_SEG+2], ax
-    mov [gdt+NETBUF_SEG+4], dl
+    mov [GDT_DS:gdt+NETBUF_SEG+2], ax
+    mov [GDT_DS:gdt+NETBUF_SEG+4], dl
 .table_addresses:
 %endif
     mov ax, [dos_stage_segment]
@@ -685,8 +711,13 @@ start:
     add ax, 0x1000
     add di, 8
     call stage_base
+%ifdef CF_NATIVE_SOCKETS
+    mov ax, ss
+    call segment_base
+%else
     mov ax, [load_base]
     mov dx, [load_base+2]
+%endif
     add ax, gdt
     adc dx, 0
     mov [gdtr+2], ax
@@ -743,6 +774,45 @@ start:
 %endif
     lmsw ax
     jmp KC:protected
+
+%ifdef CF_NATIVE_SOCKETS
+; The per-process descriptors start with identical limits and empty bases.
+; Build them in RAM to keep the linked COM inside the CF boot area.
+init_gdt:
+    push es
+    push ss
+    pop es
+    mov di, gdt
+    xor ax, ax
+    mov cx, (gdt_end-gdt)/2
+    rep stosw
+    mov di, gdt
+    mov si, gdt_prefix
+    mov cx, FIRST_LDT/2
+    rep movsw
+    mov ax, PROCESS_LDT_BYTES-1
+    mov dx, 0x8200
+    mov cx, PROC_COUNT
+    call .entries
+    mov ax, SHELL_ARENA_BYTES-1
+    mov dh, 0x92
+    mov cx, TTY_COUNT
+    call .entries
+    mov ax, WORKER_BYTES-1
+    mov cx, PROC_COUNT-TTY_COUNT
+    call .entries
+    mov cx, (gdt_suffix_end-gdt_suffix)/2
+    rep movsw
+    pop es
+    ret
+.entries:
+    stosw
+    add di, 2                  ; The base and reserved word are already zero.
+    mov [es:di], dx
+    add di, 4
+    loop .entries
+    ret
+%endif
 
 wrong_mode:
     mov dx, mode_error
@@ -1011,8 +1081,8 @@ segment_base:
 ; Populate a selector base from a real-mode segment in AX.
 stage_base:
     call segment_base
-    mov [di+2], ax
-    mov [di+4], dl
+    mov [GDT_DS:di+2], ax
+    mov [GDT_DS:di+4], dl
     ret
 
 patch_base:
@@ -1020,8 +1090,8 @@ patch_base:
     mov dx, [load_base+2]
     add ax, bx
     adc dx, 0
-    mov [di+2], ax
-    mov [di+4], dl
+    mov [GDT_DS:di+2], ax
+    mov [GDT_DS:di+4], dl
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
@@ -2085,17 +2155,13 @@ dos_tree_name db "286TREE.NSK",0
 inetd_msg db "inetd: ftp/tcp 21, telnet/tcp 23, tftp/udp 69",13,10,0
 
 align 8, db 0
-%macro gdt_library_before 1
-    %if %1-8 = LIBRARY_CODE
-        dw WORKER_LIBRARY_BYTES-1,0,0x7a00,0 ; present after CF verification
-    %endif
-%endmacro
-gdt:
+gdt_prefix:
     dq 0
     dw 0xffff,0,0x9a00,0
     dw 0xffff,0,0x9200,0
     dw 3999,0x8000,0x920b,0
     dw 43,0,0x8100,0
+%ifndef CF_NATIVE_SOCKETS
 %rep PROC_COUNT
     dw PROCESS_LDT_BYTES-1,0,0x8200,0
 %endrep
@@ -2105,9 +2171,13 @@ gdt:
 %rep PROC_COUNT-TTY_COUNT
     dw WORKER_BYTES-1,0,0x9200,0
 %endrep
+%endif
+gdt_suffix:
     dw TEMPLATE_BYTES-1,0,0x9000,0
     dw STORE_BYTES-1,0,0x9200,0
-    gdt_library_before STACK_SEG
+%if STACK_SEG-8 = LIBRARY_CODE
+    dw WORKER_LIBRARY_BYTES-1,0,0x7a00,0 ; present after CF verification
+%endif
     dw STACK_REGION-1,0,0x9200,0
     dw 0xffff,0,0x9200+BOOT_ASM_BANK,0     ; 64 KiB assembler output
     dw 0xffff,0,0x9201+BOOT_ASM_BANK,0     ; 64 KiB lowered source
@@ -2116,12 +2186,16 @@ gdt:
 %else
     dq 0                       ; unused packet buffers in the AT build
 %endif
-    gdt_library_before DOS_STAGE_SEG
+%if DOS_STAGE_SEG-8 = LIBRARY_CODE
+    dw WORKER_LIBRARY_BYTES-1,0,0x7a00,0
+%endif
     dw 0xffff,0,0x9200,0       ; optional DOS-staged assembler input
     dw 0x1fff,0xe000,0x91ff+BOOT_ASM_BANK,0 ; labels below the output bank
     dw 0xffff,0,0x9200,0      ; optional DOS-staged source tree
     dw 0xffff,0,0x9200,0      ; continuation of the DOS source tree
-    gdt_library_before VIDEO_OTHER
+%if VIDEO_OTHER-8 = LIBRARY_CODE
+    dw WORKER_LIBRARY_BYTES-1,0,0x7a00,0
+%endif
 %ifdef NO_NIC
 %assign VT_PAGE 1
 %rep TTY_COUNT-1
@@ -2141,7 +2215,17 @@ gdt:
 %ifdef CF_RAM_CACHE
     dw 0xffff,0,0x9200,0
 %endif
-gdt_end:
+gdt_suffix_end:
+%ifdef CF_NATIVE_SOCKETS
+gdt equ GDT_OFFSET
+gdt_end equ gdt+FIRST_LDT+16*PROC_COUNT+gdt_suffix_end-gdt_suffix
+%if gdt_end != STACK_REGION
+    %error Global descriptor table size does not match its stack reservation
+%endif
+%else
+gdt equ gdt_prefix
+gdt_end equ gdt_suffix_end
+%endif
 shell_ldt:
     dq 0
     dw USER_BYTES-1,0,0xfa00,0

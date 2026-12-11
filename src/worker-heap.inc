@@ -92,8 +92,8 @@ worker_heap_map:
     mov di, bx
     shl di, 2
     add di, gdt+FIRST_ALIAS
-    mov [es:di+2], ax
-    mov [es:di+4], dl
+    mov [GDT_ES:di+2], ax
+    mov [GDT_ES:di+4], dl
     imul di, bx, PROCESS_LDT_BYTES/2
     add di, LDT_STORAGE+8
     mov [ss:di+2], ax
@@ -109,7 +109,7 @@ worker_data_limit:
     mov di, bx
     shl di, 2
     dec dx
-    mov [es:gdt+FIRST_ALIAS+di], dx
+    mov [GDT_ES:gdt+FIRST_ALIAS+di], dx
     imul di, bx, PROCESS_LDT_BYTES/2
     mov [ss:LDT_STORAGE+16+di], dx
     inc dx
