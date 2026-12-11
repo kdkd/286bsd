@@ -4720,6 +4720,10 @@ async function checkSedAddresses(serial) {
     await command('echo $?', '\r\n1\r\n');
     await command(String.raw`sed 's|foo|dangling\' /spool/sed-lines`, 'usage: sed');
     await command('echo $?', '\r\n1\r\n');
+    await command("sed '1,90d;180q' /spool/sed-lines > /spool/sed-stderr", 'usage: sed');
+    await command('echo $?', '\r\n1\r\n');
+    await command('wc -c /spool/sed-stderr', '0 /spool/sed-stderr');
+    await command('rm /spool/sed-stderr', prompt);
     await command('sed q /spool/sed-lines', '\r\nfirst\r\nat286% ');
     await command('sed -e 3q /spool/sed-lines', '\nthird\r\nat286% ');
     const quiet = 'sed -e 3q -n -- /spool/sed-lines';

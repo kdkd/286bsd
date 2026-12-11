@@ -950,9 +950,14 @@ cmd_sed:
     jmp ok
 %endif
 .usage:
+%ifdef CF_COMMAND_OVERLAYS
+    mov si, U(sed_usage)
+    jmp sed_error
+%else
     say sed_usage
     mov ax, 1
     ret
+%endif
 
 %ifdef CF_COMMAND_OVERLAYS
 ; Save the script before opening the input, which reuses the file buffer.
@@ -1015,9 +1020,8 @@ sed_load_script:
     mov [U(sed_script_end)], di
     jmp ok
 .invalid:
-    say sed_script_error
-    mov ax, 1
-    ret
+    mov si, U(sed_script_error)
+    jmp sed_error
 
 sed_empty_script:
     cmp byte [U(sed_print_only)], 0
@@ -1328,6 +1332,11 @@ sed_line_done:
 sed_quit_line:
     call sed_default_line
     stc
+    ret
+
+sed_error:
+    call print_stderr
+    mov ax, 1
     ret
 
 sed_print_only db 0

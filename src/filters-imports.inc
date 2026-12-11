@@ -65,6 +65,7 @@ shell_import "filters_print_dword", print_dword
 shell_import "filters_print_dword_base", print_dword_base
 shell_import "filters_print_dword_six", print_dword_six
 shell_import "filters_print_space", print_space
+shell_import "filters_print_stderr", print_stderr
 shell_import "filters_read_small_file", read_small_file
 shell_import "filters_redirect_path", redirect_path
 shell_import "filters_resolve_path", resolve_path

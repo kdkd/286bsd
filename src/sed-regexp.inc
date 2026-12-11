@@ -64,9 +64,8 @@ sed_regexp_compile:
     jmp rx_compile_captures
 
 sed_regexp_invalid:
-    say sed_regexp_error
-    mov ax, 1
-    ret
+    mov si, U(sed_regexp_error)
+    jmp sed_error
 
 sed_regexp_line:
     push si

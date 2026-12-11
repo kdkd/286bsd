@@ -130,7 +130,8 @@ sed_run_program:
     call filter_read_limited
     cmp byte [U(sed_program_failed)], 0
     je .done
-    say sed_program_limit
+    mov si, U(sed_program_limit)
+    call print_stderr
     mov ax, 2
 .done:
     ret
@@ -164,14 +165,12 @@ sed_run_program:
 .discard_stage:
     pop bx
 .workspace:
-    say sed_workspace_error
-    mov ax, 1
-    ret
+    mov si, U(sed_workspace_error)
+    jmp sed_error
 
 sed_program_usage:
-    say sed_program_error
-    mov ax, 1
-    ret
+    mov si, U(sed_program_error)
+    jmp sed_error
 
 sed_program_line:
     cmp cx, SED_PROGRAM_BYTES
