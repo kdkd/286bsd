@@ -2722,6 +2722,15 @@ async function runTests() {
   await waitFor('quit top', () => operator.terminal.endsWith('at286% '));
   await command('netstat', '10.0.2.2.32002');
   await command('netstat -an', 'tcp   *.21');
+  if (splitShell) {
+    await command('netstat -a -n', 'tcp   *.21');
+    await command('netstat -na', 'tcp   *.21');
+    await command('netstat -n -r', '10.0.2.0/24');
+    await command('netstat -nr', '10.0.2.0/24');
+    await command('netstat -in', 'Ipkts');
+    await command('netstat -ir', 'usage: netstat');
+    await command('echo $?', '\r\n1\r\n');
+  }
   const loopback = await command('ifconfig lo0', 'inet 127.0.0.1');
   assert.ok(!loopback.includes('ne0'));
   await testFtp();
