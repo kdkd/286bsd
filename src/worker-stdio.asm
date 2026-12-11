@@ -348,9 +348,10 @@ stdio:
     ret 6
 
 .seek_stream:
+    cwd
+.seek_stream32:
     cmp bx, VFS_STORAGE_FDS
     jae .error
-    cwd
     cmp cx, SEEK_CUR
     jne .offset
     test byte [bx+WORKER_STDIO_FLAGS], STDIO_PUSHED
@@ -358,6 +359,7 @@ stdio:
     ; Relative seeks start from the stream's logical position.
     sub ax, 1
     sbb dx, 0
+    jo .error
 .offset:
     push dx
     push ax
@@ -370,13 +372,37 @@ stdio:
 .seek_done:
     ret
 
+.seek32:
+    push bp
+    mov bp, sp
+    mov bx, [bp+10]
+    dec bx
+    mov ax, [bp+8]
+    mov dx, [bp+6]
+    mov cx, [bp+4]
+    call .seek_stream32
+    pop bp
+    ret 8
+
 .tell:
     pop dx
     pop bx
     push dx
+    call .tell_stream
+    test dx, dx
+    jnz .error
+    test ax, ax
+    js .error
+    ret
+
+.tell32:
+    pop dx
+    pop bx
+    push dx
+.tell_stream:
     dec bx
     cmp bx, VFS_STORAGE_FDS
-    jae .error
+    jae .tell_error
     push byte 0
     push byte 0
     mov dx, sp
@@ -386,7 +412,7 @@ stdio:
     pop ax
     pop dx
     test si, si
-    js .error
+    js .tell_error
     test byte [bx+WORKER_STDIO_FLAGS], STDIO_PUSHED
     jz .position
     test dx, dx
@@ -398,9 +424,11 @@ stdio:
     sbb dx, 0
 .position:
     test dx, dx
-    jnz .error
-    test ax, ax
-    js .error
+    js .tell_error
+    ret
+.tell_error:
+    mov ax, -1
+    cwd
     ret
 
 .rewind:

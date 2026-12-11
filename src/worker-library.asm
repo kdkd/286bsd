@@ -35,6 +35,10 @@ cpu 286
     jmp near shared_strdup
     times WORKER_STRNDUP_ENTRY-($-$$) db 0
     jmp near shared_strndup
+    times WORKER_FSEEK32_ENTRY-($-$$) db 0
+    jmp near shared_stdio_seek32
+    times WORKER_FTELL32_ENTRY-($-$$) db 0
+    jmp near shared_stdio_tell32
 
 ; Preserve the far return address while a libc routine uses its near ABI.
 %macro wrap 3
@@ -58,6 +62,8 @@ cpu 286
 
 wrap shared_stdio_seek, stdio.seek, 3
 wrap shared_stdio_tell, stdio.tell, 1
+wrap shared_stdio_seek32, stdio.seek32, 4
+wrap shared_stdio_tell32, stdio.tell32, 1
 wrap shared_stdio_rewind, stdio.rewind, 1
 wrap shared_stdio_unget, stdio.unget, 2
 wrap shared_stdio_feof, stdio.feof, 1

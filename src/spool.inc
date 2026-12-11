@@ -606,8 +606,6 @@ spool_fd_write:
     jmp sys_return
 
 spool_fd_truncate:
-    test si, si
-    js syscall.invalid
     call spool_fd_length
 %ifdef CF_EXTENDED_IO
     call spool_exec_busy

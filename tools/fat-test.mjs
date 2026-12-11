@@ -948,6 +948,7 @@ try {
       await command('write /root/resize.c int main(void){char b[512]; int f=open("/spool/bound",O_RDWR);', 'at286% ');
       await command("append /root/resize.c b[511]='A'; if(b[511]!='A') return 5;", 'at286% ');
       await command('append /root/resize.c if(f<0 || lseek(f,-1,SEEK_END)!=32766 || read(f,b,1)!=1) return 1;', 'at286% ');
+      await command('append /root/resize.c if(ftruncate(f,-1)!=-1 || lseek(f,0,SEEK_END)!=32767) return 6;', 'at286% ');
       await command('append /root/resize.c if(ftruncate(f,513) || lseek(f,0,SEEK_CUR)!=32767) return 2;', 'at286% ');
       await command('append /root/resize.c if(ftruncate(f,1025) || lseek(f,1539,SEEK_SET)!=1539) return 3;', 'at286% ');
       await command('append /root/resize.c if(write(f,"Z",1)!=1 || lseek(f,0,SEEK_END)!=1540) return 4; return 0; }', 'at286% ');

@@ -5,5 +5,6 @@ extern int errno;
 #define ENOMEM 12
 #define EFAULT 14
 #define EINVAL 22
+#define EFBIG 27
 #define ERANGE 34
 #endif

@@ -1111,7 +1111,19 @@ proc_fd_seek32:
     jmp vfs_empty
 %endif
 
+%ifdef CF_COMMAND_OVERLAYS
+proc_fd_truncate32:
+    cmp word [bp+F_CX], 0
+    je proc_fd_truncate.common
+    jmp syscall.invalid
+%endif
+
 proc_fd_truncate:
+%ifdef CF_ROOT
+    cmp word [bp+F_DX], 0
+    js syscall.invalid
+%endif
+.common:
     call vfs_descriptor
     jc syscall.invalid
     test byte [ss:di+VFS_MODE], O_ACCMODE

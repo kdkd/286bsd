@@ -114,6 +114,8 @@
     %define WORKER_LIBRARY_BYTES 3072
     %define WORKER_STRDUP_ENTRY 72
     %define WORKER_STRNDUP_ENTRY 75
+    %define WORKER_FSEEK32_ENTRY 78
+    %define WORKER_FTELL32_ENTRY 81
     %define CC_DECIMAL_TARGET 0xffe9
     %define FMT_LEFT       0x01
     %define FMT_PLUS       0x02
@@ -593,6 +595,7 @@
 %define SYS_SBRK 118
 %define SYS_TTY_PAUSE 119
 %define SYS_HOSTNAME 120
+%define SYS_FTRUNCATE32 121
 %define HOSTNAME_BYTES 32
 %define SCRIPT_FRAME_SAVE 0
 %define SCRIPT_FRAME_RESTORE 1
@@ -650,7 +653,7 @@
 %%done:
 %endmacro
 %ifdef CF_COMMAND_OVERLAYS
-    %assign SYS_LAST_CALL SYS_HOSTNAME
+    %assign SYS_LAST_CALL SYS_FTRUNCATE32
 %elifdef CF_EXTENDED_IO
     %assign SYS_LAST_CALL SYS_RMDIR
 %elifdef CF_ROOT

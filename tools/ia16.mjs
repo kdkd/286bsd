@@ -479,9 +479,37 @@ stack_call fstat, ${workerRoutine('fstat')}, 2
 stack_call mkdir, ${workerRoutine('mkdir')}, 2
 stack_call unlink, ${workerRoutine('unlink')}, 1
 stack_call rmdir, ${workerRoutine('rmdir')}, 1
-stack_call ftruncate, ${workerRoutine('ftruncate')}, 2
 stack_call gettimeofday, ${workerRoutine('gettimeofday')}, 2
 stack_call strncmp, ${workerRoutine('strncmp')}, 3
+
+section .text.ftruncate progbits alloc exec nowrite align=1
+global ftruncate
+ftruncate:
+    push bp
+    mov bp, sp
+    push bx
+    mov ax, [bp+8]
+    test ax, ax
+    js .negative
+    jnz .large
+    mov bx, [bp+4]
+    mov dx, [bp+6]
+    xor cx, cx
+    mov ax, ${constant('SYS_FTRUNCATE32')}
+    int ${constant('SYSCALL')}
+    jmp .return
+.negative:
+    mov ax, 22                  ; EINVAL
+    jmp .error
+.large:
+    mov ax, 27                  ; EFBIG
+.error:
+    mov [errno], ax
+    mov ax, -1
+.return:
+    pop bx
+    pop bp
+    ret
 
 shared malloc, ${sharedRoutine('MALLOC')}, 1
 shared free, ${sharedRoutine('FREE')}, 1
@@ -498,8 +526,11 @@ shared fputs, ${sharedRoutine('FPUTS')}, 2
 shared fgets, ${sharedRoutine('FGETS')}, 3
 shared fread, ${sharedRoutine('FREAD')}, 4
 shared fwrite, ${sharedRoutine('FWRITE')}, 4
-shared fseek, ${sharedRoutine('FSEEK')}, 3
-shared ftell, ${sharedRoutine('FTELL')}, 1
+shared fseek, ${constant('WORKER_FSEEK32_ENTRY')}, 4
+shared ftell, ${constant('WORKER_FTELL32_ENTRY')}, 1
+global fseeko, ftello
+fseeko equ fseek
+ftello equ ftell
 shared rewind, ${sharedRoutine('REWIND')}, 1
 shared feof, ${sharedRoutine('FEOF')}, 1
 shared ferror, ${sharedRoutine('FERROR')}, 1

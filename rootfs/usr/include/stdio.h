@@ -36,8 +36,15 @@ int ungetc(int, FILE *);
 char *fgets(char *, int, FILE *);
 size_t fread(void *, size_t, size_t, FILE *);
 size_t fwrite(const void *, size_t, size_t, FILE *);
+#ifdef __ia16__
+int fseek(FILE *, long, int);
+long ftell(FILE *);
+int fseeko(FILE *, off_t, int);
+off_t ftello(FILE *);
+#else
 int fseek(FILE *, off_t, int);
 off_t ftell(FILE *);
+#endif
 void rewind(FILE *);
 int feof(FILE *);
 int ferror(FILE *);
