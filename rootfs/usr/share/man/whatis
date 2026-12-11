@@ -4,6 +4,7 @@ arithmetic(6) - practice mental arithmetic at the terminal
 awk(1) - select text records and print their fields
 banner(6) - print large letters using number signs
 bcd(6) - display text as punch cards
+ppt(6) - display and read punched paper tape
 caesar(6) - rotate letters or recover a Caesar-shifted message
 cal(1) - display a calendar
 calendar(1) - print upcoming reminders

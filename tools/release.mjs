@@ -21,8 +21,8 @@ const serverOnly = serverOutput || xtideRelease;
 const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'join', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['arithmetic', 'atinfo', 'awk', 'banner', 'bcd', 'caesar', 'calendar', 'comm', 'compress', 'diff', 'du', 'factor', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'install', 'look', 'm4', 'morse', 'npxbench', 'number', 'paste', 'patch', 'pax', 'primes', 'rev', 'sha256', 'sievebench', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'uudecode', 'uuencode', 'what', 'yes', 'zcat', 'zinfo', 'zrun'];
-const serverPorts = ['arithmetic', 'atinfo', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'comm', 'compress', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'fetch-http', 'finger', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'hangman', 'hd', 'httpd', 'install', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'primes', 'printf', 'rev', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'uudecode', 'uuencode', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
+const extraPorts = ['arithmetic', 'atinfo', 'awk', 'banner', 'bcd', 'caesar', 'calendar', 'comm', 'compress', 'diff', 'du', 'factor', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'install', 'look', 'm4', 'morse', 'npxbench', 'number', 'paste', 'patch', 'pax', 'ppt', 'primes', 'rev', 'sha256', 'sievebench', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'uudecode', 'uuencode', 'what', 'yes', 'zcat', 'zinfo', 'zrun'];
+const serverPorts = ['arithmetic', 'atinfo', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'comm', 'compress', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'fetch-http', 'finger', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'hangman', 'hd', 'httpd', 'install', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'ppt', 'primes', 'printf', 'rev', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'uudecode', 'uuencode', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
 const longFortune = 'At midnight the operator wrote the new kernel to a spare card';
 const binaries = ['286AT.COM', '286BSD.COM', '286ATCF.COM', '286BSDCF.COM',
   '286ATVTCF.COM', '286ATCF-SPLIT.COM', '286BSDCF-SPLIT.COM', '286ATVTCF-SPLIT.COM'];
@@ -275,6 +275,9 @@ async function installWorkstation(image) {
     await command('arithmetic -r 0', 'usage: arithmetic');
     await command('bcd 286bsd', '\r\n/286BSD' + ' '.repeat(42) + '|\r\n');
     await command('man 6 bcd | head -n 1', '\r\nBCD(6)');
+    await command('ppt AT', '\r\n___________\r\n| o   .  o|\r\n| o o .o  |\r\n___________\r\n');
+    await command('ppt 286BSD AT | ppt -d', '\r\n286BSD AT\r\n');
+    await command('man 6 ppt | head -n 1', '\r\nPPT(6)');
     await command("printf '!\\n' | hangman", 'Word: ');
     await command('write /spool/hang-words kernel');
     await command("printf 'K\\nk\\ne\\nr\\nn\\nl' | hangman -d /spool/hang-words", 'You guessed kernel.');

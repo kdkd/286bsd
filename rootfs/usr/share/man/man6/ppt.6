@@ -1,0 +1,24 @@
+PPT(6)  286BSD Games Manual
+
+NAME
+    ppt - display and read punched paper tape
+
+SYNOPSIS
+    ppt [string ...]
+    ppt -d [-b]
+
+DESCRIPTION
+    Draw paper tape with one row of holes per input byte. Separate
+    arguments with spaces. With no arguments, read standard input.
+
+    With -d, read tape rows from standard input. The decoder displays
+    printable text, tabs and newlines directly and shows other bytes
+    as octal escapes. Use -b with -d to recover the original bytes.
+    A malformed row after the first data row decodes to a lowercase x.
+
+EXAMPLES
+    ppt '286BSD on paper tape'
+    echo '286BSD on paper tape' | ppt | ppt -d
+
+SEE ALSO
+    bcd(6), morse(6)
