@@ -214,6 +214,7 @@ cmd_make:
     test ax, ax
     jnz .failed
     say linked_msg
+    say newline
     xor ax, ax
 .done:
     ret
@@ -1038,7 +1039,7 @@ make_manifest_path db "/usr/src/Makefile",0
 make_file_option db "-f ",0
 %endif
 built_world db "Built userland targets",13,10,0
-linked_msg db "Linked /usr/obj/286BSD.COM",13,10,0
+linked_msg db "Linked "
 kernel_output db "/usr/obj/286BSD.COM",0
 asm_lineno dw 0
 asm_scan dw 0

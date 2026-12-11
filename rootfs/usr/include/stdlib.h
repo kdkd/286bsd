@@ -5,6 +5,9 @@
 #define EXIT_SUCCESS 0
 #define EXIT_FAILURE 1
 int atoi(const char *);
+long atol(const char *);
+long strtol(const char *, char **, int);
+unsigned long strtoul(const char *, char **, int);
 char *getenv(const char *);
 void *malloc(size_t);
 void *calloc(size_t, size_t);

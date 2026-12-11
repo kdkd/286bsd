@@ -250,6 +250,7 @@ trap isatty, ${constant('SYS_ISATTY')}, bx
 %include "ia16-dirent.inc"
 %include "ia16-time.inc"
 %include "ia16-string.inc"
+%include "ia16-strto.inc"
 
 section .text.clock_gettime progbits alloc exec nowrite align=1
 global clock_gettime
@@ -714,6 +715,7 @@ SECTIONS {
     writeFileSync(join(directory, 'ia16-dirent.inc'), readFileSync(new URL('./ia16-dirent.inc', import.meta.url)));
     writeFileSync(join(directory, 'ia16-time.inc'), readFileSync(new URL('./ia16-time.inc', import.meta.url)));
     writeFileSync(join(directory, 'ia16-string.inc'), readFileSync(new URL('./ia16-string.inc', import.meta.url)));
+    writeFileSync(join(directory, 'ia16-strto.inc'), readFileSync(new URL('./ia16-strto.inc', import.meta.url)));
     writeFileSync(join(directory, 'worker-socket.inc'), readFileSync(new URL('../src/worker-socket.inc', import.meta.url)));
   } catch (error) {
     rmSync(directory, { recursive: true });

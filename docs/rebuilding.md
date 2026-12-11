@@ -724,6 +724,8 @@ The split CF shell runs freestanding GCC IA-16 programs. Startup passes
 `argc` and a null-terminated `argv` to `main` and provides `exit`, `_exit`,
 `open`, `close`, `read`, `write`, `dup`, `dup2`, `puts`, `putchar`,
 `atoi`, `getopt`, `malloc`, `calloc`, `realloc`, `free`, and `getenv`.
+`atol`, `strtol` and `strtoul` convert 32-bit values. The strto functions
+set `errno` to `ERANGE` on overflow or `EINVAL` for an invalid base.
 The library includes `<string.h>` and `<strings.h>`, including `strsep`,
 `strtok_r` and `strcasecmp`. File calls include `stat`, `fstat`,
 `ftruncate`, `getcwd`, `chdir`, `mkdir`, `rmdir`, `unlink`, `getdirentries`
