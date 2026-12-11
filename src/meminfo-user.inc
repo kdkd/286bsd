@@ -19,6 +19,16 @@ overlay_meminfo:
     say uname_release
     say sysinfo_host
     call sysctl_print_model
+    mov bx, 2
+    sys SYS_MEMINFO
+    test ax, ax
+    jz .memory
+    push ax
+    say sysinfo_clock
+    pop ax
+    call print_number
+    say sysinfo_mhz
+.memory:
     say sysinfo_memory
     mov bx, 1
     sys SYS_MEMINFO
@@ -52,6 +62,8 @@ overlay_meminfo:
 
 sysinfo_os          db 13,10,"OS:       ",0
 sysinfo_host        db 13,10,"Host:     ",0
+sysinfo_clock       db ", ",0
+sysinfo_mhz         db " MHz",0
 sysinfo_memory      db 13,10,"Memory:   ",0
 sysinfo_storage     db " KiB",13,10,"Storage:  ",0
 sysinfo_cfroot      db "cfroot at /",0

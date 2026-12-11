@@ -45,8 +45,10 @@ The checksum uses CRC-16/CCITT-FALSE over the mapped ROM bytes.
 [IBM option ROM layout](https://bitsavers.trailing-edge.com/pdf/ibm/pc/ps2/PS2_and_PC_BIOS_Interface_Technical_Reference_Apr87.pdf#page=173)
 
 `meminfo` shows how much extended memory the BIOS reported and where the
-process arenas are placed. If `ne0` has no lease and DHCP is available,
-run `dhclient` at the console, then check `ifconfig ne0` again.
+process arenas are placed. `meminfo -s` repeats the login summary,
+including the clock estimate when available. If `ne0` has no lease and
+DHCP is available, run `dhclient` at the console, then check `ifconfig ne0`
+again.
 
 Compare `/etc/build-id` on the AT and in the emulator to identify the
 installed base sources. It records a SHA-256 digest of the kernel and
