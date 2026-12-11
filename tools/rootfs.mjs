@@ -127,7 +127,9 @@ commands.push({ name: './a.out', handler: 'run', path: '' });
 for (const name of ['/dev/console', '/dev/null']) {
   nodes.push({ name, kind: 'FS_DEVICE' });
 }
-nodes.push({ name: '/dev/tty', kind: 'FS_DEVICE', feature: 'CF_COMMAND_OVERLAYS', splitOnly: true });
+for (const name of ['/dev/tty', '/dev/zero']) {
+  nodes.push({ name, kind: 'FS_DEVICE', feature: 'CF_COMMAND_OVERLAYS', splitOnly: true });
+}
 const networkTerminals = ['ttyp0', 'ttyp1', 'ttyp2', 'ttyv0'];
 for (const [index, terminal] of networkTerminals.entries()) {
   nodes.push({ name: '/dev/' + terminal, kind: 'FS_DEVICE', atPath: '/dev/ttyv' + index });

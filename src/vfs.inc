@@ -788,6 +788,9 @@ vfs_lookup_fixed:
     call vfs_name_equal
 %ifdef CF_COMMAND_OVERLAYS
     je .null
+    mov di, vfs_zero
+    call vfs_name_equal
+    je .zero
     mov di, vfs_tty
     call vfs_name_equal
     jne .source
@@ -799,9 +802,16 @@ vfs_lookup_fixed:
 %endif
     mov ax, VFS_NULL
 .device:
-    xor cx, cx
     xor dx, dx
+.device_size:
+    xor cx, cx
     ret
+%ifdef CF_COMMAND_OVERLAYS
+.zero:
+    mov ax, VFS_NULL
+    mov dx, VFS_ZERO_RECORD
+    jmp short .device_size
+%endif
 .root_found:
     push si
     mov si, bx
@@ -1160,6 +1170,8 @@ proc_fd_read:
     je pipe_read
     cmp byte [ss:di], VFS_TTY
     je vfs_stdin.terminal
+    cmp byte [ss:di], VFS_NULL
+    je .memory_device
 %endif
 %ifdef CF_ROOT
     cmp byte [ss:di], VFS_FAT
@@ -1202,6 +1214,17 @@ proc_fd_read:
 .empty:
     pop ax
     jmp vfs_empty
+%ifdef CF_COMMAND_OVERLAYS
+.memory_device:
+    cmp word [ss:di+2], VFS_ZERO_RECORD
+    jne vfs_empty
+    mov di, [bp+F_DX]
+    mov dx, cx
+    xor ax, ax
+    rep stosb
+    mov ax, dx
+    jmp sys_return
+%endif
 
 proc_fd_write:
     cmp bx, 2*TTY_COUNT
@@ -1672,6 +1695,9 @@ vfs_read_span:
 
 vfs_store_files dw VFS_CLOCK_IMAGE,VFS_LIB_ARCHIVE,VFS_WORKER_IMAGE
 vfs_null db "/dev/null",0
+%ifdef CF_COMMAND_OVERLAYS
+vfs_zero db "/dev/zero",0
+%endif
 %ifdef CF_COMMAND_OVERLAYS
 vfs_tty db "/dev/tty",0
 %endif

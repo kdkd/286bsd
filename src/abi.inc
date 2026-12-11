@@ -303,6 +303,7 @@
 %define VFS_ROM 2
 %define VFS_DISK 3
 %define VFS_NULL 4
+%define VFS_ZERO_RECORD 1
 %define VFS_ASSET 5
 %define VFS_SOURCE 6
 %define VFS_FAT 7

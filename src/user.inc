@@ -89,9 +89,10 @@ user_restart:
 %ifdef SHELL_STARTUP
     call refresh_files
 %ifdef SHELL_FULL
-    cmp byte [U(profile_pending)], 0
+    xor al, al
+    xchg al, [U(profile_pending)]
+    test al, al
     je .root_startup
-    mov byte [U(profile_pending)], 0
 %ifdef CF_COMMAND_OVERLAYS
     mov si, U(system_profile_path)
     call cmd_shell

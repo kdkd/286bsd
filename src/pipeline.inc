@@ -68,8 +68,8 @@ run_subshell_group:
     push si
     call subshell_save
     pop si
-    cmp ax, 1
-    jbe .subshell_space
+    test ax, ax
+    jz .subshell_space
     push ax
     call run_command_list
     pop cx

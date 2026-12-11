@@ -74,6 +74,13 @@ records and 131,072 bytes.
 time /spool/bin/dd if=/dos/286NET.IMG of=/dev/null bs=512 count=256
 ```
 
+This command transfers 1 MiB through the character devices and measures
+the cost of generating zero bytes and passing them through `dd`.
+
+```sh
+time /spool/bin/dd if=/dev/zero of=/dev/null bs=512 count=2048
+```
+
 Use the address from `ifconfig ne0` in the next two commands, run on a
 second machine. Log in to Telnet as `guest`.
 

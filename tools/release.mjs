@@ -461,7 +461,9 @@ try {
     await command("awk -F: '/root/ {print $1, NF}' /etc/passwd", '\r\nroot 7\r\n');
     await command("printf 'build link\\nlink install' | tsort", '\r\nbuild\r\nlink\r\ninstall\r\n');
     await command('getconf PATH_MAX /spool', '\r\n64\r\n');
-    await command("stat -f '%HT%T' /etc /dev/null", '\r\nDirectory/\r\nCharacter Device\r\n');
+    await command("stat -f '%HT%T' /etc /dev/null /dev/zero", '\r\nDirectory/\r\nCharacter Device\r\nCharacter Device\r\n');
+    await command('ls -l /dev/zero', '\r\ncrw-r--r-- ');
+    await command('dd if=/dev/zero bs=512 count=3 status=none | cksum', '\r\n3849957965 1536\r\n');
     await command('man stat | head -n 1', '\r\nSTAT(1)');
     await command('basename -s .c /usr/src/one.c /root/two.c', '\r\none\r\ntwo\r\n');
     await command('dirname /usr/src/one.c /root/two.c', '\r\n/usr/src\r\n/root\r\n');

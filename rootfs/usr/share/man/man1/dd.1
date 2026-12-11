@@ -10,6 +10,8 @@ SYNOPSIS
 DESCRIPTION
      The default block size is 512 bytes. bs sets the size from 1 to
      512 bytes. count limits the copy to a number of input blocks.
+     On split CF systems, /dev/zero supplies zero bytes. Use count
+     with this device to limit how much data dd reads.
      Without count, dd copies through end of file.
 
      if and of name the input and output. Omitted filenames and - use

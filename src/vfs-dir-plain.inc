@@ -133,8 +133,13 @@ vfs_directory_plain:
     jmp .match
 .tty:
     cmp bx, root_files_bytes+3*ROOT_META_BYTES
-    jne .start_ram
+    jne .zero
     mov si, vfs_tty
+    jmp .device_name
+.zero:
+    cmp bx, root_files_bytes+4*ROOT_META_BYTES
+    jne .start_ram
+    mov si, vfs_zero
     jmp .device_name
 .start_ram:
     mov word [vfs_dir_cursor], DIR_RAM_START

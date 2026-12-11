@@ -790,6 +790,9 @@ ls_print_item:
     je .mode
     cmp dx, FS_ROOT_TEXT
     je .mode
+    mov si, U(ls_mode_device)
+    cmp dx, FS_DEVICE
+    je .mode
     mov si, U(mode_text)
 .mode:
     call print
@@ -808,6 +811,8 @@ ls_print_item:
     test al, al
     jnz print_char
     ret
+
+ls_mode_device db "crw-r--r--  ",0
 
 ; Print a 32-bit size in bytes or rounded binary units.
 ls_print_size:
