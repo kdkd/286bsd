@@ -1,4 +1,3 @@
-resident_symbol "overlay_append", overlay_append
 resident_symbol "overlay_case_commit", overlay_case_commit
 resident_symbol "overlay_echo_words", overlay_echo_words
 resident_symbol "overlay_env", overlay_env
@@ -32,4 +31,3 @@ resident_symbol "overlay_store_substitution", overlay_store_substitution
 resident_symbol "overlay_trap", overlay_trap
 resident_symbol "overlay_trap_take", overlay_trap_take
 resident_symbol "overlay_unset", overlay_unset
-resident_symbol "overlay_write", overlay_write

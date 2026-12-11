@@ -42,9 +42,7 @@ shell_import "language_empty_string", empty_string
 shell_import "language_eval_buffer", eval_buffer
 shell_import "language_exec_path", exec_path
 shell_import "language_exec_path_set", exec_path_set
-shell_import "language_file_append", file_append
 shell_import "language_file_error", file_error
-shell_import "language_file_source", file_source
 shell_import "language_getopts_offset", getopts_offset
 shell_import "language_group_capture_active", group_capture_active
 shell_import "language_group_source", group_source
@@ -60,7 +58,6 @@ shell_import "language_listing_consumer", listing_consumer
 shell_import "language_lookup_directory", lookup_directory
 shell_import "language_ls_directory_only", ls_directory_only
 shell_import "language_ls_list", ls_list
-shell_import "language_mark_file_changed", mark_file_changed
 shell_import "language_newline", newline
 shell_import "language_not_directory", not_directory
 shell_import "language_ok", ok
@@ -133,7 +130,6 @@ shell_import "language_shell_overlay_base", shell_overlay_base
 shell_import "language_shell_overlay_end", shell_overlay_end
 shell_import "language_shell_path_operand", shell_path_operand
 shell_import "language_shell_path_quoted", shell_path_quoted
-shell_import "language_shell_path_raw", shell_path_raw
 shell_import "language_shell_path_word", shell_path_word
 shell_import "language_shell_signed_integer", shell_signed_integer
 shell_import "language_shell_string_word", shell_string_word
@@ -142,13 +138,8 @@ shell_import "language_shell_var_base", shell_var_base
 shell_import "language_shell_var_segment", shell_var_segment
 shell_import "language_shell_vars_used", shell_vars_used
 shell_import "language_skip_spaces", skip_spaces
-shell_import "language_spool_path_result", spool_path_result
-shell_import "language_spool_target_path", spool_target_path
-shell_import "language_spool_write_buffer", spool_write_buffer
 shell_import "language_stream_open", stream_open
 shell_import "language_stream_read", stream_read
 shell_import "language_substitute_syntax", substitute_syntax
 shell_import "language_substitution_active", substitution_active
-shell_import "language_update_file", update_file
-shell_import "language_write_error", write_error
 shell_import "language_write_stderr_span", write_stderr_span

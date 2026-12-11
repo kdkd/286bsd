@@ -7,6 +7,7 @@ overlay_read:
     mov word [U(read_prompt)], 0
     mov word [U(read_fd)], 0
     mov byte [U(read_flags)], 0
+    mov byte [U(read_delimiter)], 10
 .option:
     cmp byte [si], '-'
     jne .name
@@ -21,6 +22,8 @@ overlay_read:
     je .timeout
     cmp bl, 'u'
     je .descriptor
+    cmp bl, 'd'
+    je .delimiter
     cmp bl, 'p'
     jne .usage
     call shell_path_word
@@ -29,6 +32,13 @@ overlay_read:
     jmp .option
 .raw:
     or byte [U(read_flags)], READ_RAW
+    jmp .option
+.delimiter:
+    call shell_string_word
+    jc .usage
+    mov bx, dx
+    mov al, [bx]
+    mov [U(read_delimiter)], al
     jmp .option
 .descriptor:
     call parse_line_count.number
@@ -106,8 +116,8 @@ read_chunk:
     jcxz .empty
 .byte:
     lodsb
-    cmp al, 10
-    je .newline
+    cmp al, [U(read_delimiter)]
+    je .delimiter
     test al, al
     jz .next
     call read_save_byte
@@ -116,9 +126,15 @@ read_chunk:
 .empty:
     clc
     ret
-.newline:
+.delimiter:
     call read_line_end
-    jnc .next
+    jc .done
+    mov al, [U(read_delimiter)]
+    cmp al, 10
+    je .next
+    call read_save_byte
+    jmp .next
+.done:
     ret
 
 ; Request one byte at a time to leave unread bytes on the descriptor.
@@ -199,6 +215,13 @@ read_terminal:
     cmp al, ' '
     jb .key
 .text:
+    cmp al, [U(read_delimiter)]
+    jne .echo_text
+    push ax
+    call read_line_end
+    pop ax
+    jc .record_end
+.echo_text:
     call read_save_byte
     jc .key
     mov [U(one_char)], al
@@ -218,8 +241,17 @@ read_terminal:
     mov byte [U(after_cr)], 1
 .entered:
     call read_echo_newline
+    cmp byte [U(read_delimiter)], 10
+    jne .keep_newline
     call read_line_end
     jnc .key
+    jmp read_complete
+.keep_newline:
+    mov al, 10
+    call read_save_byte
+    jmp .key
+.record_end:
+    call read_echo_newline
     jmp read_complete
 .interrupt:
     mov dx, U(edit_interrupt)
@@ -257,13 +289,17 @@ read_echo_newline:
     mov cx, 2
     jmp write_stderr_span
 
-; An odd run of backslashes before LF or CRLF quotes that line ending.
+; An odd run of backslashes quotes the delimiter. With LF, it joins lines.
 read_line_end:
     test byte [U(read_flags)], READ_RAW | READ_TOO_LONG
     jnz .done
+    cmp byte [U(read_delimiter)], 0
+    je .done
     mov bx, di
     cmp bx, U(var_value)
     je .done
+    cmp byte [U(read_delimiter)], 10
+    jne .trailing
     cmp byte [bx-1], 13
     jne .trailing
     dec bx
@@ -281,8 +317,11 @@ read_line_end:
     sub ax, bx
     test al, 1
     jz .done
+    cmp byte [U(read_delimiter)], 10
+    jne .continue
     mov di, dx
     dec di
+.continue:
     clc
     ret
 .done:
@@ -312,6 +351,8 @@ read_commit:
     push di
     call read_load_ifs
     pop di
+    cmp byte [U(read_delimiter)], 10
+    jne .prepare
     cmp di, U(var_value)
     je .prepare
     cmp byte [di-1], 13
@@ -461,6 +502,8 @@ read_ifs_kind:
     je .done
     cmp al, 9
     je .done
+    cmp al, 10
+    je .done
     inc ah
 .done:
     pop di
@@ -482,13 +525,14 @@ read_skip_ifs_space:
 .done:
     ret
 
-read_default_ifs db ' ',9,0
+read_default_ifs db ' ',9,10,0
 read_prompt dw 0
 read_fd dw 0
 read_timer dw 0
 read_names dw 0
 read_fields dw 0
 read_flags db 0
+read_delimiter db 0
 read_erase db 8,' ',8
-read_usage db "usage: read [-r] [-p PROMPT] [-t SECONDS] [-u FD] NAME [NAME ...]",13,10,0
+read_usage db "usage: read [-r] [-d DELIM] [-p PROMPT] [-t SECONDS] [-u FD] NAME [NAME ...]",13,10,0
 read_too_long db "read: line too long",13,10,0

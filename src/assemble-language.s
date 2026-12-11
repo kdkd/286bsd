@@ -6,7 +6,6 @@
 %endif
 org shell_overlay_base
 %include "path.inc"
-%include "file-shell-commands.inc"
 %include "shell-basic.inc"
 %include "language-overlay.inc"
 

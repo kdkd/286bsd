@@ -19,11 +19,6 @@
 %define cmd_env overlay_env
 %include "env.inc"
 %undef cmd_env
-%define cmd_write overlay_write
-%define cmd_append overlay_append
-line_write_code
-%undef cmd_write
-%undef cmd_append
 %define cmd_help overlay_help
 help_code
 %undef cmd_help

@@ -5316,7 +5316,7 @@ async function checkMakeSyntax(serial) {
     const query = 'make -V CC -f /spool/make-defaults.mk -V PUBLIC -V OVERRIDE -V UNSET OVERRIDE=cmd default';
     assert.equal(await command(query, prompt), query + '\r\ncc\r\nuser supplied\r\ncmd\r\n\r\n' + prompt);
     await command('make -f /spool/make-lex.mk -V SOURCE -V NOTE', '\r\n$(PORT_SRC)/source.c\r\nbuild#check\r\n');
-    await command('make -f /spool/make-lex.mk PORT_SRC=/spool -V NOTE -v SOURCE',
+    await command('make -f /spool/make-lex.mk -V NOTE -v SOURCE PORT_SRC=/spool',
       '\r\nbuild#check\r\n/spool/source.c\r\n');
     await command('make -f /spool/make-lex.mk -v SOURCE -V UNSET', '\r\n$(PORT_SRC)/source.c\r\n\r\n');
     const noBootstrap = 'make -VCC bootstrap';
@@ -5339,7 +5339,7 @@ async function checkMakeSyntax(serial) {
     await command('unset MACHINE', prompt);
     await command('make -f /spool/make-lex.mk -V', 'usage: make');
     await command('echo $?', '\r\n1\r\n');
-    await command('make -f /spool/make-lex.mk -v SOURCE PORT_SRC=\'${PORT_SRC}\'',
+    await command('make -f /spool/make-lex.mk -v LOOP',
       'make: invalid or oversized recipe expansion');
     await command('echo $?', '\r\n2\r\n');
     await command('make -n -f /spool/make-lex.mk PORT_SRC=/spool /spool/make-cli-expanded',
@@ -9667,6 +9667,19 @@ async function checkShellRead(serial) {
     await command('read -u 10 R', 'usage: read');
     await command('echo "$? [$R]"', '\r\n2 [final]\r\n');
     await command('exec 4<&-', prompt);
+    await command("echo -n 'one:two:tail' > /spool/read-parts", prompt);
+    await command('exec 4< /spool/read-parts', prompt);
+    await command('read -r -d : -u 4 FIRST', prompt);
+    await command('read -r -d : -u 4 SECOND', prompt);
+    await command('read -r -d : -u 4 TAIL', prompt);
+    await command('echo "$? [$FIRST] [$SECOND] [$TAIL]"', '\r\n1 [one] [two] [tail]\r\n');
+    await command('exec 4<&-', prompt);
+    await command(String.raw`echo -n 'left\:right:' | read -d : RECORD`, prompt);
+    await command('echo "$? [$RECORD]"', '\r\n0 [left:right]\r\n');
+    await command('mkdir -p /spool/read-items', prompt);
+    await command('write "/spool/read-items/space name" demo', prompt);
+    await command('find "/spool/read-items/space name" -print0 | read -r -d "" RECORD', prompt);
+    await command('echo "$? [$RECORD]"', '\r\n0 [/spool/read-items/space name]\r\n');
     await command('exec 5< /dev/tty', prompt);
     const fdBefore = performance.now();
     await command('read -u 5 -t 1 R', prompt);
@@ -9690,6 +9703,10 @@ async function checkShellRead(serial) {
     await command('echo -n no-newline > /tmp/read-noeol', prompt);
     await command('read R < /tmp/read-noeol', prompt);
     await command('echo "$? [$R]"', '\r\n1 [no-newline]\r\n');
+    await command('read -d : -p "Delimited? " R', '\r\nDelimited? ', false);
+    guest.stdin.write('one\r\ntwo:');
+    await expect(prompt);
+    await command('echo "$? [$R]"', '\r\n0 [one\ntwo]\r\n');
     await command('read -p "Value? " R', '\r\nValue? ', false);
     guest.stdin.write('  alpha betz\x08a \r');
     await expect(prompt);
