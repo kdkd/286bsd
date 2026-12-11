@@ -59,7 +59,7 @@ asm_raw_prepare:
     sys SYS_SPOOL_DIRECTORY
     test ax, ax
     jnz .failed
-    inc byte [U(asm_raw_stage)]
+    mov byte [U(asm_raw_stage)], 1
 .ready:
     clc
     ret

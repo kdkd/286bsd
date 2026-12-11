@@ -62,7 +62,6 @@
         %define CF_AS_STORAGE_ADDR 59770
         %define CF_AS_STORAGE_BYTES 1300
         %define CF_AS_STORAGE_OVERLAY 10
-        %define ASM_RELAX_PLAN 1
     %endif
     %define CF_SHELL_LBA 640
     %define CF_SHELL_END 768

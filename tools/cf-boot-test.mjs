@@ -7822,7 +7822,8 @@ async function checkAssemblerRelaxation(serial) {
   const reference = join(scratch, 'relax-reference.s');
   const expected = join(scratch, 'relax-reference.bin');
   const bad = join(scratch, 'relax-short.s');
-  const prefix = ['bits 16', 'cpu 286', 'org 0x100', 'start:'];
+  // Stage a full sector before widening the first branch.
+  const prefix = ['bits 16', 'cpu 286', 'org 0x100', 'times 544 db 144', 'start:'];
   const body = ['times 125 db 144', 'target: ret', 'times 769 db 144', 'distant:'];
   const tail = ['je short nearby', 'nearby: jcxz nearby', 'ret'];
   const arithmetic = ['mov word [bx], 5', 'add bx, 7', 'cmp word [bx-4], -128',
@@ -7835,7 +7836,7 @@ async function checkAssemblerRelaxation(serial) {
     'loop taken', 'jmp short done', 'taken: jmp near start', 'done:',
     ...tail, 'jmp short close', 'jmp near close', 'close: jmp near start', ...arithmetic,
     'add bx, strict word limit', 'ret', ''].join('\n'));
-  writeFileSync(bad, 'jne short target\ntimes 256 db 0\ntarget: ret\n');
+  writeFileSync(bad, 'times 544 db 0\njne short target\ntimes 256 db 0\ntarget: ret\n');
   execFileSync('nasm', ['-f', 'bin', '-o', expected, reference]);
   try {
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'relax.s', source]);

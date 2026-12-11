@@ -63,7 +63,7 @@ asm_relax_size dw 0
 asm_relax_begin:
     cmp word [U(asm_output_base)], 0
     jne .usage
-    mov byte [U(asm_relax_phase)], ASM_RELAX_PLAN
+    mov byte [U(asm_relax_phase)], 1
     mov di, U(asm_program_output)
     mov cx, ASM_RELAX_HEAD_BYTES/2
     xor ax, ax
@@ -77,9 +77,9 @@ asm_relax_begin:
     stc
     ret
 
-; Lay out every candidate as short initially. Replay with the label table
-; and mark out-of-range branches for the next layout. No bytes are committed
-; until a replay agrees with its layout and finds no more branches to widen.
+; Begin with short branches. Replay into an unnamed extent until a branch
+; needs widening, then discard the partial output and lay out again.
+; Return ZF when the replay is complete, or CF on error.
 asm_relax_next:
     mov ax, [U(asm_cursor)]
     mov bx, [U(asm_relax_at)]
@@ -88,27 +88,29 @@ asm_relax_next:
     mov [U(asm_relax_size)], ax
     mov [U(asm_relax_count)], bx
     inc byte [U(asm_pass)]
-    jmp asm_relax_rewind
+    call asm_relax_rewind
+    call asm_raw_prepare.stage
+    jc .done
+    jmp .again
 .planned:
     cmp ax, [U(asm_relax_size)]
     jne asm_invalid
     cmp bx, [U(asm_relax_count)]
     jne asm_invalid
     cmp byte [U(asm_relax_changed)], 0
-    je .emit
+    je .done
+    call asm_raw_abort
     call asm_disk_symbols_end
     call asm_disk_symbols_begin
     dec byte [U(asm_pass)]
     xor ax, ax
     mov [U(asm_origin_seen)], al
     mov [U(asm_origin)], ax
-    jmp asm_relax_rewind
-.emit:
-    inc byte [U(asm_relax_phase)]
-    dec ax
-    mov [U(asm_output_last)], ax
     call asm_relax_rewind
-    jmp asm_raw_prepare.stage
+.again:
+    or al, 1
+.done:
+    ret
 
 asm_relax_rewind:
     xor ax, ax
@@ -136,8 +138,6 @@ asm_relax_branch:
     je .zero
     call asm_signed_byte
     jnc .short
-    cmp byte [U(asm_relax_phase)], ASM_RELAX_PLAN
-    jne asm_invalid
     or [bx], ch
     mov byte [U(asm_relax_changed)], 1
 .zero:
@@ -151,8 +151,8 @@ asm_relax_branch:
     ret
 
 asm_relax_byte:
-    cmp byte [U(asm_relax_phase)], ASM_RELAX_PLAN
-    je .ready
+    cmp byte [U(asm_relax_changed)], 0
+    jne .ready
     and di, ASM_RELAX_CHUNK-1
     mov [ASM_RELAX_OUTPUT+di], al
     cmp di, ASM_RELAX_CHUNK-1

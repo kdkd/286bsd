@@ -28,7 +28,6 @@ shell_import "as-storage_asm_native_value", asm_native_value
 shell_import "as-storage_asm_origin", asm_origin
 shell_import "as-storage_asm_origin_seen", asm_origin_seen
 shell_import "as-storage_asm_output_base", asm_output_base
-shell_import "as-storage_asm_output_last", asm_output_last
 shell_import "as-storage_asm_pass", asm_pass
 shell_import "as-storage_asm_pp_base", asm_pp_base
 shell_import "as-storage_asm_pp_full", asm_pp_full
@@ -39,6 +38,7 @@ shell_import "as-storage_asm_pp_record", asm_pp_record
 shell_import "as-storage_asm_pp_store", asm_pp_store
 shell_import "as-storage_asm_prefix", asm_prefix
 shell_import "as-storage_asm_program_output", asm_program_output
+shell_import "as-storage_asm_raw_abort", asm_raw_abort
 shell_import "as-storage_asm_raw_flush_from", asm_raw_flush_from
 shell_import "as-storage_asm_raw_prepare.stage", asm_raw_prepare.stage
 shell_import "as-storage_asm_raw_publish.bad", asm_raw_publish.bad

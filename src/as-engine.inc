@@ -251,11 +251,12 @@ assemble_source:
 %endif
     je .error
 %ifdef CF_AS_STORAGE
-    cmp byte [U(asm_relax_phase)], ASM_RELAX_PLAN
-    jne .ordinary_end
+    cmp byte [U(asm_relax_phase)], 0
+    je .ordinary_end
     call asm_relax_next
     jc .error
-    jmp .rewind
+    jnz .rewind
+    ret
 .ordinary_end:
 %endif
     cmp byte [U(asm_pass)], 2
