@@ -6,7 +6,7 @@ NAME
 
 SYNOPSIS
     df [-bhik] [path ...]
-    du [-a | -s] [-k] [path ...]
+    du [-a | -s] [-h | -k] [path ...]
 
 DESCRIPTION
     On disk-loaded shells, df displays the filesystem, total, used and
@@ -36,7 +36,8 @@ DESCRIPTION
     On the packaged CF systems, du walks each path and prints a total
     for each directory. With no operands it starts in the current
     directory. Use -a to include individual files or -s to print only
-    a total for each operand. Use -k for totals rounded to 1 KiB.
+    a total for each operand. Use -k for totals rounded to 1 KiB, or
+    -h for sizes with byte, KiB, MiB, and GiB suffixes.
 
     A regular file contributes its length rounded up to 512 bytes.
     This includes large FAT16 files under /dos. Use df to see the

@@ -440,8 +440,13 @@ try {
         assert.ok(usage.includes('\r\n1\t/dos/USAGE/NOTE.TXT\r\n'), usage);
         await command('/spool/du -k /dos/USAGE/IMAGE.BIN', '\r\n' + Math.ceil(sectors / 2) + '\t/dos/USAGE/IMAGE.BIN\r\n');
         await command('/spool/du -sk /dos/USAGE', '\r\n' + Math.ceil((sectors + 1) / 2) + '\t/dos/USAGE\r\n');
+        const human = await command('/spool/du -ah /dos/USAGE', '\r\n24M\t/dos/USAGE\r\n');
+        assert.ok(human.includes('\r\n24M\t/dos/USAGE/IMAGE.BIN\r\n'), human);
+        assert.match(human, /\r\n512B\t\/dos\/USAGE\//);
+        await command('/spool/du -kh /dos/BIG.BIN', '\r\n69K\t/dos/BIG.BIN\r\n');
+        await command('/spool/du -hk /dos/BIG.BIN', '\r\n69\t/dos/BIG.BIN\r\n');
         await command('rm /spool/du', 'at286% ');
-        console.log('Passed: du totals FAT16 images beyond 16 MiB in both block units.');
+        console.log('Passed: du totals FAT16 images beyond 16 MiB in block and human-readable units.');
         await command('file -b /dos/DOCS/HELLO.TXT /dos/DOCS/EXEC.BIN',
           '\r\ntext\r\n286BSD native i286 executable\r\n');
         await command('write /root/dos-exe.c int main(void){return execl("/dos/DOCS/EXEC.BIN","exec","fat",0);}', 'at286% ');

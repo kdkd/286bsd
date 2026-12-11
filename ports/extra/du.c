@@ -12,7 +12,7 @@
 
 int usage(void)
 {
-    write(2,"usage: du [-a | -s] [-k] [FILE ...]\r\n",37);
+    write(2,"usage: du [-a | -s] [-h | -k] [FILE ...]\r\n",42);
     return 2;
 }
 
@@ -41,6 +41,51 @@ int number(int low, int high)
     return write(1,&digits[at],9-at)==9-at;
 }
 
+int human_size(int low, int high)
+{
+    int whole, fraction, tail=0, unit, tenth;
+    char decimal[2];
+    char *suffix="BKMGT";
+
+    if (!high && low<2) return number(low*512,0) && write(1,suffix,1)==1;
+    /* Keep 11 fractional bits, with up to 10 additional bits in tail. */
+    if (!high && low<2048) {
+        unit=1;
+        whole=low>>1;
+        fraction=(low&1)<<10;
+    } else if (high<128) {
+        unit=2;
+        whole=(high<<3)+(low>>11);
+        fraction=low&2047;
+    } else {
+        unit=3;
+        whole=high>>7;
+        fraction=((high&127)<<4)+(low>>10);
+        tail=low&1023;
+    }
+    tenth=0;
+    if (whole<10) {
+        tenth=(fraction*10+1024+((tail*10)>>10))>>11;
+        if (tenth==10) {
+            whole++;
+            tenth=0;
+        }
+    } else if (fraction>=1024) {
+        whole++;
+        if (whole==1024) {
+            whole=1;
+            unit++;
+        }
+    }
+    if (!number(whole,0)) return 0;
+    if (whole<10) {
+        decimal[0]='.';
+        decimal[1]='0'+tenth;
+        if (write(1,decimal,2)!=2) return 0;
+    }
+    return write(1,&suffix[unit],1)==1;
+}
+
 int main(int argc, char **argv)
 {
     char path[PATHLEN];
@@ -60,7 +105,8 @@ int main(int argc, char **argv)
             n=argv[arg][i];
             if (n=='a') mode=mode|1;
             else if (n=='s') mode=mode|2;
-            else if (n=='k') mode=mode|4;
+            else if (n=='k') mode=(mode&~16)|4;
+            else if (n=='h') mode=(mode&~4)|16;
             else return usage();
         }
         arg++;
@@ -70,7 +116,7 @@ int main(int argc, char **argv)
     for (; arg<argc || (mode&8); arg++) {
         if (mode&8) {
             memcpy(path,".",2);
-            mode=mode&7;
+            mode=mode&~8;
         } else {
             n=strlen(argv[arg]);
             if (!n || n>=PATHLEN) return ioerr();
@@ -139,7 +185,10 @@ int main(int argc, char **argv)
                         i++;
                     }
                 }
-                if (!number(n,i) || write(1,"\t",1)!=1) return ioerr();
+                if (mode&16) {
+                    if (!human_size(n,i)) return ioerr();
+                } else if (!number(n,i)) return ioerr();
+                if (write(1,"\t",1)!=1) return ioerr();
                 n=strlen(path);
                 if (write(1,path,n)!=n || write(1,"\r\n",2)!=2) return ioerr();
             }
