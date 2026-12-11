@@ -694,20 +694,24 @@ async function checkSpoolPortUpdate(saved, input, program) {
   const full = join(scratch, 'FULL.IMG');
   copyFileSync(current, full);
   const existing = execFileSync(process.execPath, [tools, 'ls', full], { encoding: 'utf8' }).trim().split('\n').length;
+  const needed = listing.trim().split('\n').length - existing;
+  assert.ok(needed > 1);
   writeFileSync(probe, '');
-  for (let slot = existing; slot < wideGroupCount * groupFiles; slot++) {
+  for (let slot = existing; slot < wideGroupCount * groupFiles - needed + 1; slot++) {
     run(process.execPath, [tools, 'put', full, 'occupied-' + slot, probe]);
   }
   textFile('AUTOEXEC.BAT', [
     '@echo off', 'CTTY COM1',
+    'SPOOLGET /U FULL.IMG RELEASE.IMG HELLO.BIN',
+    'if not errorlevel 1 goto failed',
     'SPOOLGET /U FULL.IMG RELEASE.IMG OVERFLOW.IMG',
     'if not errorlevel 1 goto failed', 'if exist OVERFLOW.IMG goto failed',
-    'echo FULL SPOOL PROTECTED', 'goto end', ':failed', 'echo PORT MIGRATION FAILED', ':end',
+    'echo SHORT SPOOL PROTECTED', 'goto end', ':failed', 'echo PORT MIGRATION FAILED', ':end',
   ]);
   run('mcopy', ['-o', '-i', fatImage, startup, full, '::']);
   await boot(false, async (expect) => {
-    const output = await expect('FULL SPOOL PROTECTED', false, 120000);
-    assert.match(output, /no free slot for a bundled port/);
+    const output = await expect('SHORT SPOOL PROTECTED', false, 120000);
+    assert.equal(output.match(/no free slot for a bundled port/g)?.length, 2, output);
   });
   for (const reference of [full, release]) {
     run('mcopy', ['-o', '-i', fatImage, '::' + reference.split('/').at(-1), probe]);
@@ -729,6 +733,7 @@ async function checkSpoolPortUpdate(saved, input, program) {
   run('mdel', ['-i', fatImage, '::MERGED.IMG', '::RELEASE.IMG']);
   run('mcopy', ['-o', '-i', fatImage, saved, '::' + imageName]);
   console.log('Passed: FreeDOS merged bundled ports and manuals, retained user entries, and booted the resulting CF image.');
+  console.log('Passed: FreeDOS checks spool capacity before attempting to create the destination.');
 }
 
 function rebuiltArchiveSum(store) {

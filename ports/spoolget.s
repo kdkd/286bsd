@@ -261,7 +261,7 @@ lookup_entry:
     cmp al, '0'+SPOOL_FORMAT_WIDE
     jb .done
 .banks:
-    call active_spool_bank
+    call lookup_spool_bank
     test bx, bx
     jz .advance
     add bx, SPOOL_RECORD

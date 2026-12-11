@@ -1,6 +1,10 @@
 ; Preserve snapshots, logs, and spool files in a staged update image.
 %define UPDATE_BYTES (COPY_SIZE/2)
 %define update_readback (data_buffer+UPDATE_BYTES)
+%define MISSING_MERGE_PARENT 0xff
+%if SPOOL_WIDE_GROUPS*SECTOR_SIZE > COPY_SIZE
+    %error Current spool catalog exceeds the copy buffer
+%endif
 
 update_image:
     call argument
@@ -43,6 +47,7 @@ update_image:
     cmp word [update_release_name], 0
     je .copy
     mov [pack_target_handle], ax
+    call update_check_room
     mov dx, [output_name]
     call pack_create
     mov [pack_handle], bx
@@ -228,6 +233,70 @@ update_compare_chunk:
     repe cmpsw
     ret
 
+; Plan the bundled imports against a cached copy of the current catalog.
+; The copy buffer is idle until the destination image has been created.
+update_check_room:
+    push word [update_source]
+    mov ax, [update_source]
+    mov [update_target], ax
+    mov [image_handle], ax
+    mov word [merge_slots], 0
+    mov word [group_lba], CF_SPOOL_LBA
+    mov di, data_buffer
+.group:
+    push di
+    call active_spool_bank
+    pop di
+    test bx, bx
+    jz invalid_image
+    mov si, bx
+    mov cx, SECTOR_SIZE/2
+    rep movsw
+    mov cx, SPOOL_GROUP_FILES
+.record:
+    add bx, SPOOL_RECORD
+    cmp byte [bx], 0
+    jne .next
+    inc word [merge_slots]
+.next:
+    loop .record
+    add word [group_lba], SPOOL_GROUP_SECTORS
+    mov ax, [group_lba]
+    cmp ax, [past_groups]
+    jb .group
+    mov byte [merge_check], 1
+    call merge_bundled_ports
+    mov byte [merge_check], 0
+    pop word [update_source]
+    ret
+
+lookup_spool_bank:
+    cmp byte [merge_check], 0
+    je active_spool_bank
+    mov ax, [image_handle]
+    cmp ax, [update_target]
+    jne active_spool_bank
+    xor bx, bx
+    mov bl, [group_slot]
+    imul bx, bx, SECTOR_SIZE/(SPOOL_GROUP_FILES+1)
+    add bx, data_buffer
+    ret
+
+merge_find_target:
+    cmp byte [parent_slot], MISSING_MERGE_PARENT
+    je .absent
+    push word [update_target]
+    pop word [image_handle]
+    jmp lookup_entry
+.absent:
+    ret
+
+merge_reserve_slot:
+    cmp word [merge_slots], 0
+    je merge_full
+    dec word [merge_slots]
+    ret
+
 ; Import missing programs and manual pages while preserving current entries.
 merge_bundled_ports:
     push word [pack_target_handle]
@@ -302,19 +371,20 @@ merge_enter_directory:
     pop ax
     mov [parent_slot], al
     pop word [parent_id]
-    push word [update_target]
-    pop word [image_handle]
-    call lookup_entry
+    call merge_find_target
     jz .create
     test byte [found_type], SPOOL_DIR
     jz .occupied
     jmp .parent
 .create:
+    cmp byte [merge_check], 0
+    jne .reserve
     mov byte [merge_type], SPOOL_DIR
     mov word [merge_length], 0
     mov al, [vacant_slot]
     mov [found_slot], al
     call merge_publish
+.created:
     mov [found_id], ax
 .parent:
     mov al, [found_slot]
@@ -323,6 +393,11 @@ merge_enter_directory:
     mov [parent_id], ax
     clc
     ret
+.reserve:
+    call merge_reserve_slot
+    mov byte [found_slot], MISSING_MERGE_PARENT
+    xor ax, ax
+    jmp .created
 .no_release:
     pop ax
     mov [parent_slot], al
@@ -373,10 +448,10 @@ merge_file_children:
     mov ax, [bx+SPOOL_LENGTH]
     mov [merge_length], ax
 
-    push word [update_target]
-    pop word [image_handle]
-    call lookup_entry
+    call merge_find_target
     jnz .next
+    cmp byte [merge_check], 0
+    jne .reserve
     cmp byte [vacant_slot], 0
     je merge_full
     mov ax, [merge_length]
@@ -389,6 +464,9 @@ merge_file_children:
     call update_run
 .publish:
     call merge_publish
+    jmp .next
+.reserve:
+    call merge_reserve_slot
 .next:
     add word [merge_record], SPOOL_RECORD
     add word [merge_stamp], 4
@@ -501,6 +579,8 @@ merge_man db "man",0
 merge_section_name db "man"
 merge_section db '1',0
 merge_full_msg db "SPOOLGET: no free slot for a bundled port",13,10,'$'
+merge_check db 0
+merge_slots dw 0
 merge_release_slot db 0
 merge_release_id dw 0
 merge_group dw 0
