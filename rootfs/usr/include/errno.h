@@ -14,4 +14,5 @@ extern int errno;
 #define ENOSPC 28
 #define ERANGE 34
 #define EAFNOSUPPORT 47
+#define ENOSYS 78
 #endif
