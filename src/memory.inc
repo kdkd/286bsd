@@ -11,12 +11,9 @@ kbc_input_ready:
     clc
     ret
 
-; Write a zero-padded, five-digit value into the boot message.
-memory_boot:
-    mov ax, [boot_extended]
+; Write CX zero-padded decimal digits ending at DS:DI.
+boot_decimal:
     mov bx, 10
-    mov di, memory_digits+4
-    mov cx, 5
 .digits:
     xor dx, dx
     div bx
@@ -24,6 +21,13 @@ memory_boot:
     mov [di], dl
     dec di
     loop .digits
+    ret
+
+memory_boot:
+    mov ax, [boot_extended]
+    mov di, memory_digits+4
+    mov cx, 5
+    call boot_decimal
     mov si, memory_boot_msg
     call boot_log
     mov si, memory_low_msg

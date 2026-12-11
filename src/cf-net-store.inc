@@ -20,14 +20,9 @@ net_catalog_load:
     xor di, di
     mov dx, CF_NET_CATALOG_LBA
     mov cx, net_catalog_sectors
-    mov al, 0x20
-    call ata_transfer
+    mov bx, net_catalog_checksum
+    call cf_read_checked
     jc .bad
-    xor si, si
-    mov cx, net_catalog_sectors*512
-    call disk_checksum_at
-    cmp ax, net_catalog_checksum
-    jne .bad
     push ds
     push es
     pop ds
@@ -71,14 +66,9 @@ net_store_load:
     mov di, VFS_WORKER_IMAGE
     mov dx, CF_NET_RUNTIME_LBA
     mov cx, net_runtime_sectors
-    mov al, 0x20
-    call ata_transfer
+    mov bx, net_runtime_checksum
+    call cf_read_checked
     jc .restore
-    mov si, VFS_WORKER_IMAGE
-    mov cx, net_runtime_sectors*512
-    call disk_checksum_at
-    cmp ax, net_runtime_checksum
-    jne .restore
     pop es
     inc byte [net_store_ready]
     ret

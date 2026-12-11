@@ -43,19 +43,35 @@ cf_shell_load:
     jc .failed
     mov dx, CF_SHELL_LBA+1
     mov cx, shell_image_sectors
-    mov al, 0x20
-    call ata_transfer
+    mov bx, shell_image_checksum
+    call cf_read_checked
     jc .failed
-    mov cx, shell_image_sectors*512
-    call disk_checksum
-    cmp ax, shell_image_checksum
-    jne .failed
     popa
     clc
     ret
 .failed:
     popa
     stc
+    ret
+
+; Read CX sectors from DX into ES:DI and verify the BX checksum.
+; SI returns the start of the verified data and CX its byte count.
+cf_read_checked:
+    push bx
+    push di
+    push cx
+    mov al, 0x20
+    call ata_transfer
+    pop cx
+    pop si
+    pop bx
+    jc .done
+    shl cx, 9
+    call disk_checksum_at
+    cmp ax, bx
+    je .done
+    stc
+.done:
     ret
 
 ; ES:DI points at the template header. Leave DI at the start of the sector.
@@ -187,24 +203,11 @@ cf_shell_overlay_load:
 .read:
     mov dx, [shell_overlay_table+si]
     mov cx, [shell_overlay_table+si+2]
-    push di
-    push si
-    push cx
-    mov al, 0x20
-    call ata_transfer
-    pop cx
-    pop si
-    pop di
-    jc .bad
     mov bx, [shell_overlay_table+si+4]
-    mov si, di
-    shl cx, 9
-.checksum:
-    call disk_checksum_at
-    cmp ax, bx
-    jne .bad
+    call cf_read_checked
+.checked:
+    jc .bad
     popa
-    clc
     ret
 .bad:
     popa
@@ -223,7 +226,10 @@ cf_shell_overlay_load:
     jc .bad
     mov cx, shell_admin_overlay_sectors*512
     mov bx, net_admin_checksum
-    jmp .checksum
+    call disk_checksum_at
+    cmp ax, bx
+    jne .bad
+    jmp .checked
 
 net_admin_path db "/dos/286NET.OVL",0
 %endif
@@ -278,5 +284,5 @@ cf_recovery_shell:
     mov ax, SYS_YIELD
     int SYSCALL
     jmp .read
-cf_recovery_message db "CF shell unavailable. Press R to reboot or H to halt on ttyv0.",13,10
+cf_recovery_message db "CF shell unavailable. ttyv0: R reboot, H halt.",13,10
 cf_recovery_end:

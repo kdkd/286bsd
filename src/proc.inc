@@ -866,16 +866,9 @@ proc_who:
 
 boot_memory:
     mov ax, [boot_kib]
-    mov bx, 10
     mov di, boot_memory_digits+2
     mov cx, 3
-.format:
-    xor dx, dx
-    div bx
-    add dl, '0'
-    mov [di], dl
-    dec di
-    loop .format
+    call boot_decimal
     mov si, boot_memory_msg
     jmp boot_log
 
