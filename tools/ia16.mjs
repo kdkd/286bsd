@@ -246,6 +246,7 @@ trap pipe, ${constant('SYS_PIPE')}, dx
 trap sleep, ${constant('SYS_SLEEP_BLOCK')}, bx
 trap sbrk, ${constant('SYS_SBRK')}, bx
 trap isatty, ${constant('SYS_ISATTY')}, bx
+trap ioctl, ${constant('SYS_IOCTL')}, bx, cx, dx
 
 section .text.rename progbits alloc exec nowrite align=1
 global rename
@@ -800,9 +801,10 @@ SECTIONS {
     writeFileSync(join(directory, 'ia16-utsname.inc'), readFileSync(new URL('./ia16-utsname.inc', import.meta.url)));
     writeFileSync(join(directory, 'worker-socket.inc'), readFileSync(new URL('../src/worker-socket.inc', import.meta.url)));
     mkdirSync(join(directory, 'include'));
-    for (const header of ['err.h', 'limits.h']) {
+    for (const header of ['err.h', 'limits.h', 'termcap.h']) {
       writeFileSync(join(directory, 'include', header), readFileSync(new URL('./ia16-' + header, import.meta.url)));
     }
+    writeFileSync(join(directory, 'termcap.c'), readFileSync(new URL('./ia16-termcap.c', import.meta.url)));
   } catch (error) {
     rmSync(directory, { recursive: true });
     throw error;
