@@ -3,8 +3,30 @@
 %define UU_BOOT 2
 %define UU_STREAM 3
 cmd_uuencode:
+%ifdef CF_COMMAND_OVERLAYS
+    call shell_path_word
+    jc .usage
+    push dx
+    call shell_path_operand
+    mov bx, si
+    pop si
+    jc .usage
+    mov di, bx
+    cmp byte [di], 0
+    je .usage
+.name_byte:
+    mov al, [di]
+    inc di
+    cmp al, 10
+    je .usage
+    cmp al, 13
+    je .usage
+    test al, al
+    jnz .name_byte
+%else
     call split_argument
     jc .usage
+%endif
     mov [U(uu_name)], bx
     mov di, U(kernel_output)
     call same

@@ -8627,6 +8627,11 @@ async function checkUudecode(serial) {
     await command('srcmount', 'Mounted read-only /usr/src overlay');
     await command('cc -o /spool/uudecode /usr/src/ports/extra/uudecode.c', 'cc: wrote /spool/uudecode');
     await command('cd /spool', prompt);
+    await command('cp uu-binary "uu source"', prompt);
+    const quoted = await command('uuencode "uu source" "remote file"', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(quoted, 'remote file'), bytes);
+    await command('uuencode "uu source" ""', 'usage: uuencode');
+    await command('echo $?', '\r\n1\r\n');
     await command('uuencode uu-binary ignored/decoded.bin > uu-text', prompt);
     await command('./uudecode uu-text', prompt);
     await command('echo $?', '\r\n0\r\n');
@@ -8651,6 +8656,7 @@ async function checkUudecode(serial) {
     assert.deepEqual(readFileSync(output), bytes);
   }
   writeFileSync(disk, clean);
+  console.log('Passed: uuencode handles spaces in both the input path and the encoded name.');
   console.log('Passed: native uudecode streams binary files and pipelines, preserves existing output, and removes a malformed partial file.');
 }
 
