@@ -85,8 +85,10 @@
   DOSBox-X 80286 model. The five-command `sed -f` script that generates
   the compiler's `-D` flags also produces the expected output in both
   emulators. Configuration still stops at the cache writer's multiline
-  pipeline into a case statement. Later stages also use traps and more
-  shell expansion.
+  pipeline into a case statement. A separate QEMU run of the generated
+  `config.status` built a 27-line substitution file that set `CC=cc`
+  in a test Makefile. The generated file loop still encounters the
+  shell's continued-line limit and uses signal traps beyond `EXIT`.
   [GNU Autoconf archive](https://ftp.gnu.org/gnu/autoconf/)
 - Evaluate rsync and a small OpenSSL build after the toolchain can link
   larger programs. Measure cryptography and transfers on a physical 286.

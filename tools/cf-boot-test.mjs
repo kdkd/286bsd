@@ -4693,6 +4693,7 @@ async function checkSedAddresses(serial) {
   const configSed = String.raw`s/%@/@@/; s/@%/@@/; s/%g$/@g/; /@g$/s/[\\&%]/\\&/g;` +
     '\n s/@@/%@/; s/@@/@%/; s/@g$/%g/';
   const configInput = 's%@VAR@%A&B%g\ns%@NAME@%literal%g\n';
+  const configured = Array.from({ length: 28 }, (_, index) => `value${index}`);
   for (const [name, script] of [
     ['sed script', '# Selection\r\n\r\n  s/^th(i|e)rd$/third row/p  \r\n# End'],
     ['sed-empty-script', '# Pass through\n'],
@@ -4700,11 +4701,13 @@ async function checkSedAddresses(serial) {
     ['sed-program', '# Ordered substitutions\r\n  s/^th(i|e)rd$/third row/  \n\ns/row/line/p\r\n'],
     ['sed-stage-a', 's/third/change/'],
     ['sed-stage-b', 's/last/changed/'],
-    ['sed-nine-script', 's/a/b/\n'.repeat(9)],
+    ['sed-too-many', 's/a/b/\n'.repeat(33)],
     ['sed-dense-four', denseStage.repeat(4)],
     ['sed-dense-eight', denseStage.repeat(8)],
     ['sed-long-script', 's/a/' + 'x'.repeat(159) + '/'],
     ['sed-config.sh', `sed '${configSed}' <<'EOF'\n${configInput}EOF\n`],
+    ['sed-config-set', configured.map((value, index) => `s%@var${index}@%${value}%g\n`).join('')],
+    ['sed-config-template', configured.map((_, index) => `@var${index}@`).join(' ') + '\n'],
   ]) {
     writeFileSync(source, script);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, source]);
@@ -4736,6 +4739,8 @@ async function checkSedAddresses(serial) {
     const quiet = 'sed -e 3q -n -- /spool/sed-lines';
     assert.equal(await command(quiet, prompt), quiet + '\r\n' + prompt);
     await command("echo one | sed -e's|one|two|'", '\r\ntwo\r\n');
+    await command("echo one | sed ''", '\r\none\r\n');
+    await command("echo one | sed -e '' -e 's/one/two/'", '\r\ntwo\r\n');
     await command("sed -e '/^third$/q' /spool/sed-lines", '\nthird\r\nat286% ');
     await command('sed 1,2q /spool/sed-lines', 'usage: sed');
     await command('sed -e q -e q /spool/sed-lines', '\r\nfirst\r\nat286% ');
@@ -4750,8 +4755,8 @@ async function checkSedAddresses(serial) {
     await command('echo first | sed -n -e p -f /spool/sed-empty-script', '\r\nfirst\r\nat286% ');
     await command("echo third | sed -f /spool/sed-stage-a -e 's/change/last/' -f /spool/sed-stage-b -e 's/changed/end/'",
       '\r\nend\r\nat286% ');
-    for (const name of ['sed-nine-script', 'sed-long-script']) {
-      await command('sed -f /spool/' + name + ' /spool/sed-lines', 'sed: limit of eight script lines');
+    for (const name of ['sed-too-many', 'sed-long-script']) {
+      await command('sed -f /spool/' + name + ' /spool/sed-lines', 'sed: limit of 32 commands');
       await command('echo $?', '\r\n1\r\n');
     }
     await command('sed -f /spool/sed-dense-four /spool/sed-lines', '\r\nfirst\r\n');
@@ -4776,6 +4781,7 @@ async function checkSedAddresses(serial) {
       ["'3s/third/THIRD/' /spool/sed-lines", 'first\r\n' + longLine + 'THIRD\r\nlast\r\n'],
       ["-n 's/third/THIRD/; /^THIRD$/p' /spool/sed-lines", 'THIRD\r\n'],
       ["'/^xx*$/d; 3s/third/THIRD/' /spool/sed-lines", 'first\r\nTHIRD\r\nlast\r\n'],
+      ['-f /spool/sed-config-set /spool/sed-config-template', configured.join(' ') + '\n'],
       [String.raw`'/^usr\/share$/s|usr|etc|' "/spool/sed pattern"`,
         '(root)\r\nrootroot\r\netc/share\r\nside\r\npath+file\r\n'],
       ["-n '2,3d' /spool/sed-lines", ''],

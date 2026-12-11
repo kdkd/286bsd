@@ -710,7 +710,7 @@ filter_fold_compare:
 
 %define SED_REPLACE_ALL 1
 %define SED_REPLACE_PRINT 2
-%define SED_PROGRAM_MAX 8
+%define SED_PROGRAM_MAX 32
 
 cmd_sed:
 %ifdef CF_COMMAND_OVERLAYS
@@ -762,7 +762,7 @@ cmd_sed:
     jae .usage
     push bx
     call skip_spaces
-    call shell_path_word
+    call shell_string_word
     pop bx
     jc .usage
     shl bx, 1
@@ -779,7 +779,7 @@ cmd_sed:
 .script:
     cmp byte [U(sed_script_given)], 0
     jne .program
-    call shell_path_word
+    call shell_string_word
     jc .usage
     mov [U(sed_scripts)], dx
     inc word [U(sed_script_count)]
@@ -985,6 +985,8 @@ sed_load_script:
     add bp, LINE_MAX
 .copy:
     cmp di, bp
+    jae .invalid
+    cmp di, U(sed_program_limit_address)-1
     jae .invalid
     stosb
     jcxz .trim
@@ -1350,7 +1352,7 @@ sed_scripts times SED_PROGRAM_MAX dw 0
 sed_before dd 0
 sed_selected dd 0
 sed_line_limit db "sed: input line too long",13,10,0
-sed_script_error db "sed: limit of eight script lines, 159 bytes each",13,10,0
+sed_script_error db "sed: limit of 32 commands, 159 bytes per script line",13,10,0
 %endif
 
 cmd_tr:

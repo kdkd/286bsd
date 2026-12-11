@@ -66,6 +66,7 @@ shell_import "filters_shell_overlay_base", shell_overlay_base
 shell_import "filters_shell_path_operand", shell_path_operand
 shell_import "filters_shell_path_quoted", shell_path_quoted
 shell_import "filters_shell_path_word", shell_path_word
+shell_import "filters_shell_string_word", shell_string_word
 shell_import "filters_skip_spaces", skip_spaces
 shell_import "filters_sort_table", sort_table
 shell_import "filters_source_chunk", source_chunk
