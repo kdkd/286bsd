@@ -212,6 +212,14 @@ async function checkCompress(command) {
   await command('wc -c tar-input', '63487 tar-input');
   await command('tar -cf - tar-input | compress > test.tar.Z');
   await command('zcat test.tar.Z | tar -tf -', '\r\ntar-input\r\n');
+  await command('tar -Ztf test.tar.Z', '\r\ntar-input\r\n');
+  await command('cat test.tar.Z | tar -tZf -', '\r\ntar-input\r\n');
+  const member = await command('cksum tar-input');
+  const checksum = member.match(/\r\n(\d+ 63487) tar-input\r\n/);
+  assert.ok(checksum, member);
+  await command('tar -xOZf test.tar.Z tar-input | cksum', '\r\n' + checksum[1] + '\r\n');
+  await command('tar -Ztf sample.Z', 'tar: incomplete or invalid archive');
+  await command('echo $?', '\r\n1\r\n');
   await command('mkdir tar-out');
   await command('cd tar-out');
   await command('zcat ../test.tar.Z | tar -xf -');
