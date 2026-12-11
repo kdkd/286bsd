@@ -195,6 +195,9 @@ On the serial console, it copied 2,048 complete 512-byte records from
 transferred. A later run on the updated server took 3.08 seconds.
 Reading one MiB from the boot image on the DOS CF partition took
 10.61 seconds, about 97 KiB/s, with zero ATA transfer errors.
+With the updated `dd`, the same CF read took 10.48 seconds with 512-byte
+blocks and 9.09 seconds with 16 KiB blocks. Copying one MiB from
+`/dev/zero` to `/dev/null` took 3.15 and 0.45 seconds, respectively.
 
 The GCC IA-16 OpenSSL AES benchmark encrypted 65,536 bytes in
 8.60 seconds on the AT. The final ciphertext block was

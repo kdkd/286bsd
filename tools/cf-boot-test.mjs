@@ -10940,7 +10940,9 @@ try {
     const quiet = shell ? ' status=none' : '';
     await command('echo abcdef | /spool/dd if=- of=- bs=3 count=1' + quiet, '\r\nabcat286% ');
     await command('echo $?', '\r\n0\r\n');
-    for (const option of ['bs=0', 'bs=513', 'count=32768', 'count=12z', 'if=/spool/dd.bin of=/spool/dd.bin']) {
+    const invalidBlock = shell ? 'bs=16385' : 'bs=513';
+    for (const option of ['bs=0', invalidBlock, 'bs=17k', 'count=32768', 'count=12z',
+      'if=/spool/dd.bin of=/spool/dd.bin']) {
       await command('/spool/dd ' + option, 'usage: dd');
       await command('echo $?', '\r\n2\r\n');
     }

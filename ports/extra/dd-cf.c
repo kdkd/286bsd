@@ -1,11 +1,12 @@
 #include <fcntl.h>
+#include <stdlib.h>
 #include <unistd.h>
 #include <string.h>
 
 enum { IN_FULL, IN_PART, OUT_FULL, OUT_PART, BYTES };
 enum { CONV_NOTRUNC = 1, CONV_SYNC = 2 };
 static unsigned char totals[20];
-static int quiet;
+static int quiet, block, count, skip, seek, conv;
 
 int usage(void)
 {
@@ -141,73 +142,90 @@ static int conversions(char *word)
 
 int main(int argc, char **argv)
 {
-    char buf[512];
-    int i, at, n, digit, from=0, to=0, block=512, count=-1, skip=0;
-    int seek=-1, conv=0, mode, named;
+    char small[512], *arg, *buf, *in=0, *out=0;
+    int i, kind, n, digit, from=0, to=1, used;
 
+    block=512;
+    count=-1;
+    seek=-1;
     for (i=1; i<argc; i++) {
-        if (strncmp(argv[i], "if=", 3)==0) from=i;
-        else if (strncmp(argv[i], "of=", 3)==0) to=i;
-        else if (!strncmp(argv[i], "conv=", 5)) {
-            mode = conversions(&argv[i][5]);
-            if (mode < 0) return usage();
-            conv |= mode;
-        } else if (!strcmp(argv[i], "status=none")) quiet=1;
+        arg = argv[i];
+        if (!strncmp(arg, "if=", 3)) in=arg+3;
+        else if (!strncmp(arg, "of=", 3)) out=arg+3;
+        else if (!strncmp(arg, "conv=", 5)) {
+            n = conversions(arg + 5);
+            if (n < 0) return usage();
+            conv |= n;
+        } else if (!strcmp(arg, "status=none")) quiet=1;
         else {
-            if (strncmp(argv[i], "bs=", 3)==0) at=3;
-            else if (strncmp(argv[i], "count=", 6)==0) at=6;
-            else if (strncmp(argv[i], "skip=", 5)==0) at=5;
-            else if (strncmp(argv[i], "seek=", 5)==0) at=5;
+            kind = *arg;
+            if (!strncmp(arg, "bs=", 3)) arg += 3;
+            else if (!strncmp(arg, "count=", 6)) arg += 6;
+            else if (!strncmp(arg, "skip=", 5)) {
+                arg += 5;
+                kind = 'k';
+            } else if (!strncmp(arg, "seek=", 5)) arg += 5;
             else return usage();
-            if (!argv[i][at]) return usage();
+            if (!*arg) return usage();
             n=0;
-            while (argv[i][at]) {
-                digit=argv[i][at]-'0';
-                if (digit<0 || digit>9 || n>3276 || n==3276 && digit>7) return usage();
+            while (*arg >= '0' && *arg <= '9') {
+                digit = *arg++ - '0';
+                if (n>3276 || n==3276 && digit>7) return usage();
                 n=n*10+digit;
-                at++;
             }
-            if (argv[i][0]=='b') block=n;
-            else if (argv[i][1]=='k') skip=n;
-            else if (argv[i][0]=='s') seek=n;
+            if (*arg) {
+                if (kind != 'b' || strcmp(arg, "k") || n > 16) return usage();
+                n *= 1024;
+            }
+            if (kind=='b') block=n;
+            else if (kind=='k') skip=n;
+            else if (kind=='s') seek=n;
             else count=n;
         }
     }
-    if (block<1 || block>512) return usage();
-    if (from && to && strcmp(&argv[from][3],&argv[to][3])==0 &&
-        strcmp(&argv[from][3],"-")!=0) return usage();
-    if (from && strcmp(&argv[from][3],"-")!=0) {
-        from=open(&argv[from][3],O_RDONLY);
+    if (block<1 || block>16384) return usage();
+    if (in && !strcmp(in,"-")) in=0;
+    if (out && !strcmp(out,"-")) out=0;
+    if (in && out && !strcmp(in,out)) return usage();
+    buf = small;
+    if (block > 512) {
+        buf = malloc(block);
+        if (!buf) {
+            write(2, "dd: insufficient memory\r\n", 25);
+            return 1;
+        }
+    }
+    if (in) {
+        from=open(in,O_RDONLY);
         if (from<0) return ioerror();
-    } else from=0;
+    }
     if (skip && skip_blocks(from, buf, block, skip)) return ioerror();
-    named = to && strcmp(&argv[to][3],"-")!=0;
-    if (named) {
-        mode=O_WRONLY|O_CREAT;
-        if (!(conv & CONV_NOTRUNC) && seek<0) mode=mode|O_TRUNC;
-        to=open(&argv[to][3],mode);
+    if (out) {
+        n=O_WRONLY|O_CREAT;
+        if (!(conv & CONV_NOTRUNC) && seek<0) n=n|O_TRUNC;
+        to=open(out,n);
         if (to<0) return ioerror();
-    } else to=1;
+    }
     if (seek>=0) {
         if (seek_blocks(to,block,seek)) return ioerror();
-        if (named && !(conv & CONV_NOTRUNC) && truncate_here(to)) return ioerror();
+        if (out && !(conv & CONV_NOTRUNC) && truncate_here(to)) return ioerror();
     }
 
     while (count!=0) {
-        at=read_block(from,buf,block);
-        if (at<0) {
+        used=read_block(from,buf,block);
+        if (used<0) {
             report();
             return ioerror();
         }
-        if (!at) break;
-        add_total(at == block ? IN_FULL : IN_PART, 1);
-        if ((conv & CONV_SYNC) && at < block) {
-            memset(&buf[at], 0, block - at);
-            at = block;
+        if (!used) break;
+        add_total(used == block ? IN_FULL : IN_PART, 1);
+        if ((conv & CONV_SYNC) && used < block) {
+            memset(&buf[used], 0, block - used);
+            used = block;
         }
         i=0;
-        while (i<at) {
-            n=write(to,&buf[i],at-i);
+        while (i<used) {
+            n=write(to,&buf[i],used-i);
             if (n<1) {
                 report();
                 return ioerror();
@@ -215,7 +233,7 @@ int main(int argc, char **argv)
             i=i+n;
             add_total(BYTES, n);
         }
-        add_total(at == block ? OUT_FULL : OUT_PART, 1);
+        add_total(used == block ? OUT_FULL : OUT_PART, 1);
         if (count>0) count--;
     }
     if (from>2) close(from);

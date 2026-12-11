@@ -1027,14 +1027,16 @@ the current year. `cal YEAR` prints all twelve months in columns, and
 uses the British calendar cutover in September 1752.
 [FreeBSD 2.2.6 cal(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.6-RELEASE&query=cal&sektion=1)
 
-`dd` copies binary data with `if=FILE`, `of=FILE`, `bs=BYTES` up to 512,
+`dd` copies binary data with `if=FILE`, `of=FILE`, `bs=BYTES`,
 `count=BLOCKS`, and `skip=BLOCKS` to skip input before copying. Use
 `seek=BLOCKS` to position the output and `conv=notrunc` to keep
 bytes outside the written region. Omit a filename or use `-` for
 the corresponding standard stream.
 On the embedded CF shell, compile `/usr/src/ports/extra/dd.c` for
-`if`, `of`, `bs`, and `count`. The disk-loaded build recipe uses
-`dd-cf.c`, which also supports `skip`, `seek`, and `conv=notrunc`.
+`if`, `of`, `bs`, and `count` with blocks up to 512 bytes. The disk-loaded
+build uses `dd-cf.c`, which supports blocks up to 16 KiB, a `k` suffix for
+block sizes, `skip`, `seek`, `conv=notrunc`, and `conv=sync`.
+Blocks larger than 512 bytes require additional worker heap memory.
 On the disk-loaded shell, build `comm`, `pax`, `stat`, `tar`, or `untar` with
 `make -f /usr/src/ports/extra/Makefile.cf /spool/bin/comm`, substituting the
 target pathname. All five are installed on the workstation and server

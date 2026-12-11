@@ -340,9 +340,9 @@ function fixture() {
   return { dos, fatStart, first };
 }
 
-async function boot(check) {
+async function boot(check, memory = '1M') {
   const guest = spawn(qemu, [
-    '-machine', 'isapc', '-cpu', '486', '-m', '1M', '-boot', 'a', '-no-reboot',
+    '-machine', 'isapc', '-cpu', '486', '-m', memory, '-boot', 'a', '-no-reboot',
     '-drive', 'file=' + floppy + ',if=floppy,format=raw,readonly=on',
     '-drive', 'file=' + disk + ',if=ide,index=0,format=raw',
     '-display', 'none', '-monitor', 'none', '-serial', 'stdio',
@@ -424,6 +424,26 @@ try {
       });
       console.log('Passed: make compares FAT16 prerequisites with CF output timestamps and rebuilds only when needed.');
     }
+    if (split) {
+      await boot(async (command) => {
+        await command('srcmount', 'Mounted read-only /usr/src overlay');
+        await command('cc -o /spool/dd /usr/src/ports/extra/dd-cf.c', 'cc: wrote /spool/dd');
+        const blockDigest = createHash('md5').update(large.subarray(65536, 69632)).digest('hex');
+        await command('/spool/dd if=/dos/BIG.BIN bs=4k skip=16 count=1 status=none | md5',
+          '\r\n' + blockDigest + '\r\n');
+        const records = Math.floor(large.length / 16384) + '+' + Number(large.length % 16384 !== 0);
+        await command('/spool/dd if=/dos/BIG.BIN of=/dev/null bs=16k',
+          `\r\n${records} records in\r\n${records} records out\r\n${large.length} bytes transferred\r\n`);
+        const padded = Buffer.alloc(2048);
+        large.copy(padded, 0, 1024, 2300);
+        const paddedDigest = createHash('md5').update(padded).digest('hex');
+        await command('head -c 2300 /dos/BIG.BIN | /spool/dd bs=1k skip=1 conv=sync status=none | md5',
+          '\r\n' + paddedDigest + '\r\n');
+        await command('rm /spool/dd', 'at286% ');
+      }, '4M');
+      console.log('Passed: dd counts 16 KiB records, pads short pipe input, and seeks past 64 KiB in large blocks.');
+    }
+
     await boot(async (command, key) => {
       if (split) {
         await command('dmesg', 'msdosfs on /dos (read-only)');
@@ -525,9 +545,11 @@ try {
         const records = Math.floor(large.length / 512) + '+' + Number(large.length % 512 !== 0);
         await command('/spool/dd if=/dos/BIG.BIN of=/dev/null bs=512',
           `\r\n${records} records in\r\n${records} records out\r\n${large.length} bytes transferred\r\n`);
+        await command('/spool/dd if=/dos/BIG.BIN of=/dev/null bs=16k', 'dd: insufficient memory');
+        await command('echo $?', '\r\n1\r\n');
         await command('echo -n abcdefgh | /spool/dd bs=3 skip=1 count=1 status=none', '\r\ndefat286% ');
         await command('rm /spool/dd', 'at286% ');
-        console.log('Passed: dd skips input blocks on pipes and seeks past 64 KiB on FAT16.');
+        console.log('Passed: dd skips pipe input, seeks past 64 KiB on FAT16, and reports low memory for large blocks.');
         await command('test /dos/AFTER.TXT -nt /dos/BIG.BIN && echo newer-seconds', '\r\nnewer-seconds\r\n');
         await command('[ /dos/DOCS -ot /dos/BIG.BIN ] && echo older-date', '\r\nolder-date\r\n');
         await command('test ! /dos/DOCS -nt /dos/DOCS && echo equal-date', '\r\nequal-date\r\n');
