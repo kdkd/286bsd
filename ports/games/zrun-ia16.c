@@ -31,7 +31,7 @@ static int stack_base;
 static int frame = -1;
 static int frame_end;
 static int stopped;
-static int frames[CALL_WORDS];
+static int frames[CALL_WORDS] __attribute__((section(".bss.low")));
 static unsigned char story_id[10];
 static int story_id_ready;
 
@@ -522,22 +522,85 @@ static int save_stacks(int fd, int *memory)
     }
 }
 
+struct cmem_output {
+    int fd;
+    unsigned int used;
+    unsigned long size;
+    unsigned char bytes[STORY_PAGE_BYTES];
+};
+
+static int flush_cmem(struct cmem_output *output)
+{
+    if (output->fd >= 0 && file_bytes(output->fd, output->bytes, output->used, 1)) return 1;
+    output->size += output->used;
+    output->used = 0;
+    return 0;
+}
+
+static int put_cmem(struct cmem_output *output, unsigned char byte)
+{
+    output->bytes[output->used++] = byte;
+    return output->used == sizeof(output->bytes) && flush_cmem(output);
+}
+
+/* Count or write the XOR delta against the story's original bytes. */
+static int encode_cmem(int fd, unsigned long *size)
+{
+    struct cmem_output output;
+    unsigned char original[STORY_PAGE_BYTES];
+    unsigned int offset = 0, unchanged = 0, count, i, run;
+    unsigned char delta;
+
+    output.fd = fd;
+    output.used = 0;
+    output.size = 0;
+    if (seek_file(story, 0, SEEK_SET)) return 1;
+    while (offset < dynamic_size) {
+        count = dynamic_size - offset;
+        if (count > sizeof(original)) count = sizeof(original);
+        if (file_bytes(story, original, count, 0)) return 1;
+        for (i = 0; i < count; ++i) {
+            delta = original[i] ^ dynamic[offset++];
+            if (!delta) {
+                ++unchanged;
+                continue;
+            }
+            while (unchanged) {
+                run = unchanged > 256 ? 256 : unchanged;
+                if (put_cmem(&output, 0) || put_cmem(&output, run - 1)) return 1;
+                unchanged -= run;
+            }
+            if (put_cmem(&output, delta)) return 1;
+        }
+    }
+    /* The format implies a zero delta for the untouched tail. */
+    if (flush_cmem(&output)) return 1;
+    *size = output.size;
+    return 0;
+}
+
 static int write_save(int fd, int *memory)
 {
     unsigned char header[14] = {0}, format[] = "IFZS";
     unsigned long stack_size = 8 + 2 * stack_depth;
-    unsigned long memory_size = (unsigned long)dynamic_size + (dynamic_size & 1);
-    int offset;
+    unsigned long memory_size, encoded_size;
+    int compressed, offset;
 
     for (offset = 0; offset < frame_end; offset += FRAME_WORDS + frames[offset + FRAME_LOCALS])
         stack_size += 8 + 2 * frames[offset + FRAME_LOCALS];
+    if (encode_cmem(-1, &memory_size)) return 1;
+    compressed = memory_size < dynamic_size;
+    if (!compressed) memory_size = dynamic_size;
     memcpy(header, story_id, sizeof(story_id));
     encode_bytes(header + 10, 3, cursor);
-    return write_chunk(fd, "FORM", 4 + 8 + sizeof(header) + 8 + memory_size + 8 + stack_size) ||
+    if (write_chunk(fd, "FORM", 4 + 8 + sizeof(header) + 8 + memory_size + (memory_size & 1) + 8 + stack_size) ||
         file_bytes(fd, format, 4, 1) || write_chunk(fd, "IFhd", 13) ||
-        file_bytes(fd, header, sizeof(header), 1) || write_chunk(fd, "UMem", dynamic_size) ||
-        file_bytes(fd, dynamic, dynamic_size, 1) ||
-        ((dynamic_size & 1) && file_bytes(fd, header + 13, 1, 1)) ||
+        file_bytes(fd, header, sizeof(header), 1) ||
+        write_chunk(fd, compressed ? "CMem" : "UMem", memory_size)) return 1;
+    if (compressed) {
+        if (encode_cmem(fd, &encoded_size) || encoded_size != memory_size) return 1;
+    } else if (file_bytes(fd, dynamic, dynamic_size, 1)) return 1;
+    return ((memory_size & 1) && file_bytes(fd, header + 13, 1, 1)) ||
         write_chunk(fd, "Stks", stack_size) || save_stacks(fd, memory);
 }
 
@@ -570,8 +633,37 @@ static int save_game(char *path, int *memory)
 }
 
 struct save_layout {
-    unsigned long memory_at, stack_at, stack_size, resume_at;
+    unsigned long memory_at, memory_size, stack_at, stack_size, resume_at;
+    int compressed;
 };
+
+/* Validate the run lengths before loading the original bytes and applying the delta. */
+static int decode_cmem(int fd, unsigned long length, int apply)
+{
+    unsigned char bytes[STORY_PAGE_BYTES];
+    unsigned int offset = 0, count, i, run;
+    int run_pending = 0;
+
+    if (apply && (seek_file(story, 0, SEEK_SET) || file_bytes(story, dynamic, dynamic_size, 0))) return 1;
+    while (length) {
+        count = length > sizeof(bytes) ? sizeof(bytes) : (unsigned int)length;
+        if (file_bytes(fd, bytes, count, 0)) return 1;
+        for (i = 0; i < count; ++i) {
+            if (run_pending) {
+                run = (unsigned int)bytes[i] + 1;
+                if (run > dynamic_size - offset) return 1;
+                offset += run;
+                run_pending = 0;
+            } else if (bytes[i]) {
+                if (offset == dynamic_size) return 1;
+                if (apply) dynamic[offset] ^= bytes[i];
+                ++offset;
+            } else run_pending = 1;
+        }
+        length -= count;
+    }
+    return run_pending;
+}
 
 static int read_stacks(int fd, unsigned long length, int *memory)
 {
@@ -652,6 +744,12 @@ static int read_save(int fd, struct save_layout *save)
         } else if (!save->memory_at && !memcmp(header, "UMem", 4)) {
             if (!save->resume_at || length != dynamic_size) return 1;
             save->memory_at = data;
+            save->memory_size = length;
+        } else if (!save->memory_at && !memcmp(header, "CMem", 4)) {
+            if (!save->resume_at || decode_cmem(fd, length, 0)) return 1;
+            save->memory_at = data;
+            save->memory_size = length;
+            save->compressed = 1;
         } else if (!save->stack_at && !memcmp(header, "Stks", 4)) {
             if (!save->resume_at || read_stacks(fd, length, NULL)) return 1;
             save->stack_at = data;
@@ -665,14 +763,15 @@ static int read_save(int fd, struct save_layout *save)
 static int restore_game(const char *path, int *memory)
 {
     struct save_layout save = {0};
-    int fd, failed = 1;
+    int fd, memory_error, failed = 1;
 
     if (!dynamic_size || identify_story()) return 1;
     fd = open(path, O_RDONLY);
     if (fd >= 0) {
         if (!read_save(fd, &save) && !seek_file(fd, save.memory_at, SEEK_SET)) {
-            if (file_bytes(fd, dynamic, dynamic_size, 0) ||
-                seek_file(fd, save.stack_at, SEEK_SET) ||
+            memory_error = save.compressed ? decode_cmem(fd, save.memory_size, 1) :
+                file_bytes(fd, dynamic, dynamic_size, 0);
+            if (memory_error || seek_file(fd, save.stack_at, SEEK_SET) ||
                 read_stacks(fd, save.stack_size, memory)) read_error = 1;
             else {
                 cursor = save.resume_at;

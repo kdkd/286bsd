@@ -1147,7 +1147,8 @@ of configured RAM.
 
 At the story prompt, type `SAVE` and enter a writable path such as
 `/spool/zork1.qzl`. Use `RESTORE` and the same path in this session or
-after rebooting. The interpreter reads and writes Quetzal saves with
-uncompressed dynamic memory. The Zork I save and restore passed in QEMU
-and on the DOSBox-X 80286 model.
+after rebooting. The interpreter reads both Quetzal memory formats and
+uses compression when it makes the save smaller. A Zork I save with
+the leaflet in the inventory took 438 bytes on QEMU and DOSBox-X's
+80286 model, down from 11,424 bytes with the uncompressed format.
 [Quetzal format](https://inform-fiction.org/zmachine/standards/quetzal/)

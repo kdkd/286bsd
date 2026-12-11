@@ -51,9 +51,9 @@
 - Prioritize CLI programs that work over Telnet. Try small FreeBSD games
   that can run with plain text input and output, and keep adding familiar
   workstation and server commands.
-- Extend the GCC IA-16 Z-machine interpreter with compressed Quetzal
-  restore and more version 3 instructions. It saves and restores
-  uncompressed Quetzal files on CF. The optional interpreter plays the
+- Extend the GCC IA-16 Z-machine interpreter with more version 3
+  instructions. It saves and restores compressed and uncompressed
+  Quetzal files on CF. The optional interpreter plays the
   opening rooms of the archived Zork I story from `/dos`. `LOOK`, opening the
   mailbox, reading the leaflet, inventory, and movement passed in QEMU
   and on the DOSBox-X 80286 CPU model. Microsoft published the Zork I
