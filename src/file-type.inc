@@ -50,6 +50,8 @@ cmd_file:
 .lookup:
     call file_kind
     jc file_error
+    cmp dx, FS_BINARY
+    je file_probe_disk
 %else
     push si
     call file_kind
@@ -105,6 +107,114 @@ cmd_file:
     jmp ok
 
 %ifdef CF_COMMAND_OVERLAYS
+; The catalog distinguishes directories and devices. Inspect one block of
+; a generic file for signatures and printable text.
+file_probe_disk:
+    mov si, U(path_buf)
+    call stream_open
+    jc .local
+    push dx
+    push cx
+    call [U(stream_read)]
+    pop bx                     ; Total file length, low word.
+    pop di
+    jc file_error
+    jmp .sample
+.local:
+    mov si, U(path_buf)
+    call open_resolved
+    jc file_error
+    mov bx, cx
+    xor di, di
+.sample:
+    mov dx, U(file_empty)
+    test cx, cx
+    jz .print
+    cmp cx, EXEC_HEADER
+    jb .short_magic
+    cmp word [si], EXEC_MAGIC
+    jne .tar_magic
+    test di, di
+    jnz .tar_magic
+    call native_abi_match
+    jne .tar_magic
+    mov ax, [si+2]
+    test ax, ax
+    jz .tar_magic
+    add ax, [si+4]
+    jc .tar_magic
+    add ax, EXEC_HEADER
+    jc .tar_magic
+    cmp ax, bx
+    mov dx, U(file_native)
+    je .print
+.tar_magic:
+    cmp cx, 263
+    jb .short_magic
+    cmp word [si+257], 'us'
+    jne .short_magic
+    cmp word [si+259], 'ta'
+    jne .short_magic
+    cmp byte [si+261], 'r'
+    jne .short_magic
+    mov al, [si+262]
+    and al, 0xdf
+    mov dx, U(file_tar)
+    jz .print
+.short_magic:
+    cmp cx, 4
+    jb .compressed
+    cmp word [si], 0x457f
+    jne .zip_magic
+    cmp word [si+2], 'LF'
+    mov dx, U(file_elf)
+    je .print
+.zip_magic:
+    cmp word [si], 'PK'
+    jne .compressed
+    cmp word [si+2], 0x0403
+    mov dx, U(file_zip)
+    je .print
+    cmp word [si+2], 0x0605
+    je .print
+.compressed:
+    cmp cx, 3
+    jb .text
+    cmp word [si], 0x8b1f
+    jne .compress_magic
+    cmp byte [si+2], 8
+    mov dx, U(file_gzip)
+    je .print
+.compress_magic:
+    cmp word [si], 0x9d1f
+    jne .text
+    mov al, [si+2]
+    and al, 0x7f
+    sub al, 9
+    cmp al, 7
+    mov dx, U(file_compress)
+    jbe .print
+.text:
+    mov dx, U(file_binary)
+.char:
+    lodsb
+    cmp al, ' '
+    jae .printable
+    cmp al, 9
+    jb .print
+    cmp al, 13
+    ja .print
+    jmp .next
+.printable:
+    cmp al, 127
+    jae .print
+.next:
+    loop .char
+    mov dx, U(file_text)
+.print:
+    mov si, dx
+    jmp overlay_file.print
+
 file_brief db 0
 file_status db 0
 file_usage db "usage: file [-b] PATH ...",13,10,0
@@ -112,6 +222,12 @@ file_kinds dw U(file_text), U(file_dir), U(file_text), U(file_utility)
            dw U(file_device), U(file_text), U(file_binary), U(file_native)
            dw U(file_com), U(file_com)
 file_kinds_end:
+file_empty db "empty",13,10,0
+file_tar db "POSIX tar archive",13,10,0
+file_elf db "ELF binary",13,10,0
+file_zip db "Zip archive data",13,10,0
+file_gzip db "gzip compressed data",13,10,0
+file_compress db "compress'd data",13,10,0
 %endif
 
 file_separator db ": ",0

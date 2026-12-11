@@ -186,6 +186,7 @@ async function checkCompress(command) {
   // BSD compress -b 10, on two copies of "286BSD on an IBM AT\n".
   const sample = 'H52KMnDYEDKFCIg3bkCESZhESBMQQagoCDiw4MGEC0E0fBhRAQ==';
   await command(`printf 'begin-base64 644 sample\\n${sample}\\n====\\n' | uudecode -o /spool/sample.Z`);
+  await command('file -b /spool/sample.Z', "\r\ncompress'd data\r\n");
   await command('zcat /spool/sample.Z | cksum', '\r\n2966369763 40\r\n');
   await command('cat /spool/sample.Z | zcat - | cksum', '\r\n2966369763 40\r\n');
   await command('zcat /spool/sample.Z | compress -b10 > /spool/copied.Z');
@@ -199,6 +200,7 @@ async function checkCompress(command) {
   await command('mkdir tar-src');
   await command('write tar-src/item named-archive');
   await command('tar -cf tar-src/out.tar tar-src');
+  await command('file -b tar-src/item tar-src/out.tar', '\r\ntext\r\nPOSIX tar archive\r\n');
   await command('tar -tf tar-src/out.tar', '\r\ntar-src\r\ntar-src/item\r\nat286% ');
   await command('tar -cf tar-src/out.tar tar-src/item');
   await command('tar -tf tar-src/out.tar', '\r\ntar-src/item\r\nat286% ');

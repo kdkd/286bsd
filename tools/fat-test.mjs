@@ -422,6 +422,8 @@ try {
       await command('mount_msdos', 'Mounted primary FAT16 partition');
       if (split) {
         await checkFatDf(command, dos, fatStart);
+        await command('file -b /dos/DOCS/HELLO.TXT /dos/DOCS/EXEC.BIN',
+          '\r\ntext\r\n286BSD native i286 executable\r\n');
         await command('write /root/dos-exe.c int main(void){return execl("/dos/DOCS/EXEC.BIN","exec","fat",0);}', 'at286% ');
         await command('cc /root/dos-exe.c', 'bytes of 80286 code');
         await command('./a.out', '\r\nFAT replacement\r\n');
