@@ -22,6 +22,7 @@ const scratch = mkdtempSync(join(tmpdir(), '286bsd-cf-boot-'));
 const partition = join(scratch, 'partition.img');
 const disk = join(scratch, 'disk.img');
 const prompt = 'at286% ';
+const trace = process.env.BSD286_CF_TRACE === '1';
 
 async function withGuest(io, check, commandTimeout = 10000, ram = '1M') {
   const guest = spawn(qemu, [
@@ -31,7 +32,10 @@ async function withGuest(io, check, commandTimeout = 10000, ram = '1M') {
   const closed = once(guest, 'close');
   let output = '';
   guest.stdout.setEncoding('latin1');
-  guest.stdout.on('data', (bytes) => { output += bytes; });
+  guest.stdout.on('data', (bytes) => {
+    output += bytes;
+    if (trace) process.stdout.write(bytes);
+  });
   async function expect(fragment, waitForPrompt = true) {
     const deadline = Date.now() + commandTimeout;
     while (guest.exitCode === null && Date.now() < deadline) {

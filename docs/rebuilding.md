@@ -522,6 +522,7 @@ align its descriptor table.
 table, enters 286 protected mode, and writes to VGA text memory and COM1
 at 115200 baud, 8N1. `make test-native-boot-286` assembles it on the guest and
 checks its serial output in DOSBox-X with the 286 CPU selected.
+Set `BSD286_CF_TRACE=1` to print the QEMU serial transcript during this test.
 The native assembler accepts `sgdt`, `sidt`, `lgdt`, and `lidt` with
 memory operands. Use `sldt`, `str`, `lldt`, `ltr`, `smsw`, `lmsw`,
 `verr`, and `verw` with a word register or memory operand.
