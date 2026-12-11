@@ -1150,7 +1150,15 @@ vfs_truncate_invalid:
 
 proc_fd_read:
     cmp bx, 2*TTY_COUNT
+%ifdef CF_COMMAND_OVERLAYS
+    jae .buffer
+    cmp word [bp+F_BX], 3
+    jae .buffer
+    jmp .invalid
+.buffer:
+%else
     jb .invalid
+%endif
     call vfs_user_buffer
     jc .invalid
     cmp word [bp+F_BX], 0

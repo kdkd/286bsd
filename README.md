@@ -430,6 +430,7 @@ to open it for reading and writing. Descriptors 3 through 9 also accept
 `>>` to append. Use `exec 5>&-` to close descriptor 5.
 Use `exec 6>&1` to save terminal output. Simple commands and standalone
 groups can send diagnostics to the open file with `2>&5`.
+Use `read -u 5 NAME` to consume the next line from an open input descriptor.
 Disk-loaded pipelines accept up to eight commands.
 The pipe character can touch adjacent command words, as in `echo ready|wc -w`.
 File redirects accept a pathname directly after the operator. A standalone

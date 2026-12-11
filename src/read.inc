@@ -5,6 +5,7 @@
 
 overlay_read:
     mov word [U(read_prompt)], 0
+    mov word [U(read_fd)], 0
     mov byte [U(read_flags)], 0
 .option:
     cmp byte [si], '-'
@@ -18,6 +19,8 @@ overlay_read:
     je .raw
     cmp bl, 't'
     je .timeout
+    cmp bl, 'u'
+    je .descriptor
     cmp bl, 'p'
     jne .usage
     call shell_path_word
@@ -26,6 +29,13 @@ overlay_read:
     jmp .option
 .raw:
     or byte [U(read_flags)], READ_RAW
+    jmp .option
+.descriptor:
+    call parse_line_count.number
+    jc .usage
+    cmp ax, VFS_FDS+2
+    ja .usage
+    mov [U(read_fd)], ax
     jmp .option
 .timeout:
     call parse_line_count.number
@@ -53,6 +63,8 @@ overlay_read:
     call skip_spaces
     jnz .validate_name
     mov di, U(var_value)
+    cmp word [U(read_fd)], 0
+    jne read_descriptor
     mov si, [U(input_disk_path)]
     test si, si
     jnz .open_disk
@@ -109,6 +121,30 @@ read_chunk:
     jnc .next
     ret
 
+; Request one byte at a time to leave unread bytes on the descriptor.
+read_descriptor:
+    call read_start_timer
+.read:
+    mov bx, [U(read_fd)]
+    mov dx, U(one_char)
+    mov cx, 1
+    sys SYS_FD_READ
+    test ax, ax
+    jg .byte
+    jz read_eof
+    cmp ax, -2
+    jne file_error
+    call read_poll
+    jnc .read
+    jmp read_terminal.timeout_status
+.byte:
+    and byte [U(read_flags)], ~READ_TIMED
+    mov si, U(one_char)
+    mov cx, ax
+    call read_chunk
+    jnc .read
+    jmp read_complete
+
 read_terminal:
     mov si, [U(read_prompt)]
     test si, si
@@ -124,22 +160,13 @@ read_terminal:
 .prompt:
     call write_stderr_span
 .timer:
-    test byte [U(read_flags)], READ_TIMED
-    jz .key
-    sys SYS_TICKS
-    add [U(read_timer)], ax
+    call read_start_timer
 .key:
     sys SYS_READ
     test al, al
     jnz .received
-    test byte [U(read_flags)], READ_TIMED
-    jz .yield
-    sys SYS_TICKS
-    sub ax, [U(read_timer)]
-    jns .expired
-.yield:
-    sys SYS_TTY_PAUSE
-    jmp .key
+    call read_poll
+    jnc .key
 .expired:
     cmp word [U(read_prompt)], 0
     je .timeout_status
@@ -200,6 +227,29 @@ read_terminal:
     call write_stderr_span
     call read_echo_newline
     mov ax, 130
+    ret
+
+read_start_timer:
+    test byte [U(read_flags)], READ_TIMED
+    jz .done
+    sys SYS_TICKS
+    add [U(read_timer)], ax
+.done:
+    ret
+
+; Carry signals that no first byte arrived before the deadline.
+read_poll:
+    test byte [U(read_flags)], READ_TIMED
+    jz .wait
+    sys SYS_TICKS
+    sub ax, [U(read_timer)]
+    jns .expired
+.wait:
+    sys SYS_TTY_PAUSE
+    clc
+    ret
+.expired:
+    stc
     ret
 
 read_echo_newline:
@@ -382,7 +432,7 @@ read_load_ifs:
     call shell_find_var
     mov si, U(read_default_ifs)
     jc .copy
-    lea si, [bx+6]              ; Record header followed by "IFS" and NUL.
+    call shell_record_value
 .copy:
     mov di, U(var_input)
     jmp copy_string
@@ -434,10 +484,11 @@ read_skip_ifs_space:
 
 read_default_ifs db ' ',9,0
 read_prompt dw 0
+read_fd dw 0
 read_timer dw 0
 read_names dw 0
 read_fields dw 0
 read_flags db 0
 read_erase db 8,' ',8
-read_usage db "usage: read [-r] [-p PROMPT] [-t SECONDS] NAME [NAME ...]",13,10,0
+read_usage db "usage: read [-r] [-p PROMPT] [-t SECONDS] [-u FD] NAME [NAME ...]",13,10,0
 read_too_long db "read: line too long",13,10,0

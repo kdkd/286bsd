@@ -37,6 +37,7 @@ send stderr there. Programs launched by the shell inherit the open
 descriptors and share their file offsets.
 Use exec 6>&1 to save terminal output on descriptor 6. Use exec N>&M
 or exec N<&M to copy an open descriptor to another number.
+Use read -u N NAME to read one line from an open input descriptor.
 A standalone group can discard its diagnostic output with 2>/dev/null
 after the closing delimiter.
 Use 1>&N or 2>&N after a standalone group to send stdout or stderr to
