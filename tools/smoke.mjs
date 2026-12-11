@@ -435,6 +435,19 @@ function readFetchPeer(segment) {
       peer.response = [Buffer.from('HTTP/1.0 301 Moved\r\nLocation: http://10.0.2.2:' + fetchPort + '/size-zero\r\n\r\n')];
     } else if (/^\/size-(303|307|308)$/.test(path)) {
       peer.response = [Buffer.from('HTTP/1.0 ' + path.slice(-3) + ' Redirect\r\nLocation: /size-zero\r\n\r\n')];
+    } else if (path === '/dir/start?next=/decoy') {
+      peer.response = [Buffer.from('HTTP/1.0 302 Found\r\nLocation: ../other/./saved?Case=A#anchor\r\n\r\n')];
+    } else if (path === '/dir/query?prev=/other') {
+      peer.response = [Buffer.from('HTTP/1.0 307 Redirect\r\nLocation: ?new=/tail\r\n\r\n')];
+    } else if (path === '/size-relative/start') {
+      peer.response = [Buffer.from('HTTP/1.0 308 Redirect\r\nLocation: done\r\n\r\n')];
+    } else if (path === '/base-relative') {
+      peer.response = [Buffer.from('HTTP/1.0 301 Moved\r\nLocation: //10.0.2.2:' + fetchPort + '/new-root#part\r\n\r\n')];
+    } else if (path === '/size-relative/done') {
+      peer.response = [Buffer.from('HTTP/1.0 200 OK\r\nContent-Length: 17\r\n\r\n')];
+    } else if (['/other/saved?Case=A', '/dir/query?new=/tail', '/new-root', '/?root=/'].includes(path)) {
+      const body = 'relative OK\r\n';
+      peer.response = [Buffer.from('HTTP/1.0 200 OK\r\nContent-Length: ' + body.length + '\r\n\r\n' + body)];
     } else if (path === '/redirect-loop') {
       peer.response = [Buffer.from('HTTP/1.0 302 Found\r\nLocation: /redirect-loop\r\n\r\n')];
     } else if (path === '/large') {
@@ -1906,6 +1919,18 @@ async function checkFetch() {
     await waitFor('redirect close handshake ' + status, () =>
       fetchSessions.size === count + 2 && [...fetchSessions.values()].every((peer) => peer.finished));
   }
+  for (const [path, expected] of [
+    ['/dir/start?next=/decoy', 'relative OK'], ['/dir/query?prev=/other', 'relative OK'],
+    ['/base-relative', 'relative OK'], ['?root=/', 'relative OK'],
+    ['/size-relative/start', '\r\n17\r\n'],
+  ]) {
+    const count = fetchSessions.size;
+    await consoleCommand((path.startsWith('/size') ? query : fetch) + path, expected);
+    await consoleCommand('echo $?', '\r\n0\r\n');
+    await waitFor('relative redirect close handshake ' + path, () =>
+      fetchSessions.size === count + (path[0] === '?' ? 1 : 2) && [...fetchSessions.values()].every(peer => peer.finished));
+  }
+  console.log('Passed: fetch resolves relative paths, queries and authorities, and removes dot segments and fragments.');
   await consoleCommand('/spool/bin/fetch http://10.0.2.2:65536/', 'usage: fetch');
   await consoleCommand('echo $?', '\r\n2\r\n');
   const background = await consoleCommand('/spool/bin/fetch http://waiting.test/ &', 'started PID');
@@ -1920,7 +1945,7 @@ async function checkFetch() {
   assert.equal(nativeDnsNames[0], 'archive.test');
   assert.ok(nativeDnsNames.includes('loop.test'));
   assert.equal(nativeDnsNames.at(-1), 'missing.test');
-  assert.equal(fetchSessions.size, 25);
+  assert.equal(fetchSessions.size, 34);
   console.log('Passed: fetch resolved compressed aliases, downloaded exact bodies past 64 KiB, and rejected DNS loops, truncation, and length overflow.');
   console.log('Passed: fetch -s sends HTTP HEAD and prints zero and maximum 32-bit sizes before the connection closes.');
   console.log('Passed: fetch -o publishes exact bytes to a quoted pathname and preserves the earlier file on a short response.');
