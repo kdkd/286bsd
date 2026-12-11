@@ -62,33 +62,9 @@ cmd_man:
 %ifdef CF_COMMAND_OVERLAYS
     cmp byte [U(man_section)], '1'
     jne .dup_section
-    mov di, U(man_topic_apropos)
-    call same
-    je .man_alias
-    mov di, U(man_topic_whatis)
-    call same
-    jne .hexdump_alias
-.man_alias:
-    mov si, U(man_topic_man)
-    jmp .build_path
-.hexdump_alias:
-    mov di, U(man_topic_hexdump)
-    call same
-    jne .vis_alias
-    mov si, U(man_topic_hd)
-    jmp .build_path
-.vis_alias:
-    mov di, U(man_topic_unvis)
-    call same
-    jne .sum_alias
-    mov si, U(man_topic_vis)
-    jmp .build_path
-.sum_alias:
-    mov di, U(man_topic_sum)
-    call same
-    jne .dup_section
-    mov si, U(man_topic_cksum)
-    jmp .build_path
+    mov bx, U(man_command_aliases)
+    call man_find_alias
+    jnc .build_path
 .dup_section:
     cmp byte [U(man_explicit)], 0
     je .alias
@@ -108,16 +84,8 @@ cmd_man:
     jne .build_path
 .library_alias:
     mov bx, U(man_lib_aliases)
-.library_next:
-    mov di, [bx]
-    test di, di
-    jz .build_path
-    call same
-    je .library_page
-    add bx, 4
-    jmp .library_next
-.library_page:
-    mov si, [bx+2]
+    call man_find_alias
+    jc .build_path
     mov byte [U(man_section)], '3'
 .build_path:
 %endif
@@ -250,6 +218,23 @@ cmd_man:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
+; Resolve a topic through a table of name and page pairs.
+man_find_alias:
+    mov di, [bx]
+    test di, di
+    jz .missing
+    call same
+    je .found
+    add bx, 4
+    jmp man_find_alias
+.found:
+    mov si, [bx+2]
+    clc
+    ret
+.missing:
+    stc
+    ret
+
 overlay_apropos:
     mov al, GREP_INSENSITIVE
     jmp overlay_man.query
@@ -294,6 +279,10 @@ man_topic_vis db "vis",0
 man_topic_unvis db "unvis",0
 man_topic_sum db "sum",0
 man_topic_cksum db "cksum",0
+man_topic_help db "help",0
+man_topic_intro db "intro",0
+man_topic_uname db "uname",0
+man_topic_hostname db "hostname",0
 man_topic_dup db "dup",0
 man_topic_dup2 db "dup2",0
 man_topic_malloc db "malloc",0
@@ -320,6 +309,15 @@ man_topic_rewind db "rewind",0
 man_topic_printf db "printf",0
 man_topic_fprintf db "fprintf",0
 man_topic_snprintf db "snprintf",0
+man_command_aliases:
+    dw U(man_topic_apropos), U(man_topic_man)
+    dw U(man_topic_whatis), U(man_topic_man)
+    dw U(man_topic_hexdump), U(man_topic_hd)
+    dw U(man_topic_unvis), U(man_topic_vis)
+    dw U(man_topic_sum), U(man_topic_cksum)
+    dw U(man_topic_help), U(man_topic_intro)
+    dw U(man_topic_uname), U(man_topic_hostname)
+    dw 0
 man_lib_aliases:
     dw U(man_topic_free), U(man_topic_malloc)
     dw U(man_topic_calloc), U(man_topic_malloc)

@@ -59,6 +59,7 @@ groups(1) - display group identity
 hangman(6) - guess a word one letter at a time
 hd(1) - display hexadecimal and ASCII bytes
 head(1) - display the beginning of a file
+help(1) - show common shell commands
 hexdump(1) - display canonical hexadecimal and ASCII bytes
 hostname(1) - display or set the system name
 id(1) - display user and group identity
@@ -120,6 +121,7 @@ tftpput(1) - upload a binary file over TFTP
 tput(1) - query terminal size and write terminal control sequences
 tsort(1) - order a graph of dependencies
 tty(1) - report the terminal on standard input
+uname(1) - print operating system and machine information
 unexpand(1) - compress spaces into tabs
 ungetc(3) - return a byte to an input stream
 uniq(1) - report or omit adjacent repeated lines
