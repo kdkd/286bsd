@@ -52,9 +52,12 @@
   that can run with plain text input and output, and keep adding familiar
   workstation and server commands.
 - Extend the Z-machine interpreter's support for version 3 stories that
-  read from CF and save progress. Check each story's distribution terms
-  before adding it. Microsoft published the Zork I source under the MIT
-  License. [Historical Source](https://github.com/historicalsource)
+  read from CF and save progress. In QEMU, `zinfo` verified the 86,838-byte
+  archived Zork I story directly from `/dos`. `zrun` reaches its entry
+  point and stops at the first routine call. Add routine frames, local
+  variables, and returns before tackling the input loop. Microsoft
+  published the Zork I source under the MIT License.
+  [Historical Source](https://github.com/historicalsource)
   [Zork I license](https://github.com/historicalsource/zork1/blob/master/LICENSE)
 - Try small existing ports with the verified GCC IA-16 startup and
   file descriptor calls. Extend libc coverage and increase executable
