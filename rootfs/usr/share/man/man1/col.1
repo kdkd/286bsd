@@ -1,0 +1,28 @@
+COL(1)                      286BSD Commands                      COL(1)
+
+NAME
+     col - filter reverse line feeds and overstrikes
+
+SYNOPSIS
+     col [-bfhx] [-l lines]
+
+DESCRIPTION
+     Read terminal formatting from standard input and write the
+     resulting text to standard output. Carriage returns, backspaces,
+     and reverse line feeds can revisit positions already read. The
+     escape sequences ESC 7, ESC 8, and ESC 9 move back one line, back
+     half a line, and forward half a line, respectively.
+
+     -b   Write only the last character placed in each column.
+     -f   Preserve half-line feeds.
+     -h   Use tabs for runs of spaces where possible. This is the default.
+     -l   Keep at least lines lines of input, subject to available memory.
+          The default is 32.
+     -x   Use spaces in place of tabs.
+
+     This GCC IA-16 port uses extended memory for its line buffer.
+     It accepts up to 4096 columns and 4096 stored characters per line.
+     The character count includes overstrikes.
+
+SEE ALSO
+     colrm(1), expand(1), man(1)
