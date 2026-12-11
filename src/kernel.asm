@@ -862,8 +862,7 @@ dos_loader_options:
 dos_serial_rates:
     db 96,"1200",0,48,"2400",0,24,"4800",0,12,"9600",0
     db 6,"19200",0,3,"38400",0,2,"57600",0,1,"115200",0,0
-dos_serial_usage db "Use /B:RATE: 1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200.",13,10
-                 db "Use /I:NAME.IMG (8.3 DOS filename).",13,10,"$"
+dos_serial_usage db "Use /B:RATE (e.g. 9600) and /I:NAME.IMG.",13,10,"$"
 dos_image_prefix db "/dos/"
 dos_image_prefix_end:
 dos_image_prefix_bytes equ dos_image_prefix_end-dos_image_prefix

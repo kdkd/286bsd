@@ -129,12 +129,11 @@ cf_file_transfer:
     pop bp
     ret
 
+cf_file_name db "/dos/"
 %ifdef NO_NIC
-cf_file_name db "/dos/286BSD.IMG",0
-cf_root_file_mounted db "rootfs: 286BSD.IMG on DOS CF, read-only files loaded on demand",13,10,0
+cf_default_image db "286BSD.IMG",0
 %else
-cf_file_name db "/dos/286NET.IMG",0
-cf_root_file_mounted db "rootfs: 286NET.IMG on DOS CF, read-only files loaded on demand",13,10,0
+cf_default_image db "286NET.IMG",0
 %endif
 
 ; Protected-mode mount reporting can reuse the DOS PSP command tail.
@@ -151,11 +150,13 @@ dos_image_report_limit equ dos_image_report+dos_report_prefix_bytes+12+dos_repor
 %endif
 
 dos_image_log_build:
-    push si
     mov di, dos_image_report
     mov si, dos_image_report_prefix
     mov cx, dos_report_prefix_bytes
     rep movsb
+    mov si, cf_default_image
+    cmp byte [dos_image_path], 0
+    je .name
     mov si, dos_image_path+dos_image_prefix_bytes
 .name:
     lodsb
@@ -167,5 +168,4 @@ dos_image_log_build:
     mov si, dos_image_report_suffix
     mov cx, dos_report_suffix_bytes
     rep movsb
-    pop si
     ret

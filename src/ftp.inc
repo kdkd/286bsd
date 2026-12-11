@@ -882,7 +882,7 @@ ftp_feat_word db "FEAT",0
 ftp_noop_word db "NOOP",0
 ftp_quit_word db "QUIT",0
 ftp_greeting db "220 at286 FTP server ready",13,10,0
-ftp_password db "331 Anonymous login OK, send your email as password",13,10,0
+ftp_password db "331 Send email address as password",13,10,0
 ftp_welcome db "230 Anonymous login successful",13,10,0
 ftp_changed db "250 Directory changed",13,10,0
 ftp_passive_start db "227 Entering Passive Mode (",0
@@ -891,12 +891,12 @@ ftp_extended db "229 Entering Extended Passive Mode (|||2120|)",13,10,0
 ftp_opening db "150 Opening data connection",13,10,0
 ftp_complete db "226 Transfer complete",13,10,0
 ftp_aborted db "426 Data connection closed",13,10,0
-ftp_use_passive db "425 Use PASV or EPSV before transferring",13,10,0
+ftp_use_passive db "425 Send PASV or EPSV first",13,10,0
 ftp_login_required db "530 Log in as anonymous",13,10,0
 ftp_no_file db "550 File or directory unavailable",13,10,0
 ftp_unimplemented db "502 Command not implemented",13,10,0
-ftp_syntax db "500 Invalid or overlong command",13,10,0
-ftp_type_ok db "200 Type accepted (binary transfers)",13,10,0
+ftp_syntax db "500 Invalid command",13,10,0
+ftp_type_ok db "200 Using binary mode",13,10,0
 ftp_system db "215 UNIX Type: L8",13,10,0
 ftp_features db "211-Features",13,10," EPSV",13,10," SIZE",13,10
 %ifdef CF_SPLIT_SHELL
@@ -927,7 +927,7 @@ ftp_root_list_end:
 ftp_pub_list db "286BSD.COM",13,10,"README",13,10,"clock.s",13,10
 ftp_pub_list_end:
 ftp_readme_text db "286BSD FTP",13,10
-                 db "Upload and download small files in /tmp.",13,10
+                 db "Transfer small files in /tmp.",13,10
 ftp_readme_end:
 %macro ftp_bss 0
 ftp_armed resb 1
@@ -1147,7 +1147,7 @@ ftp_store_upload:
     ret
 
 ftp_upload_full db "552 Upload exceeds 511 bytes",13,10,0
-ftp_upload_conflict db "450 Shared directory is full or changed during transfer",13,10,0
+ftp_upload_conflict db "450 Shared directory full or changed",13,10,0
 %ifdef CF_SPLIT_SHELL
 %include "ftp-cf.inc"
 %endif
