@@ -473,7 +473,8 @@ execl_stage_file:
     stc
     ret
 
-; Stage large programs in high memory beyond all assembler work extents.
+; Stage after the assembler work extents when they fit in RAM. Otherwise
+; the assembler uses disk extents and the first work bank is available.
 %if EXEC_HEAP_STAGE_BANK >= 0x100
     %error Extended native staging bank outside 286 memory
 %endif
@@ -482,9 +483,14 @@ exec_large_window:
     ja .bad
     cmp word [boot_high], 0
     je .bad
+    mov al, EXEC_HEAP_STAGE_BANK
     cmp word [boot_extended], EXEC_HEAP_STAGE_KIB
+    jae .map
+    mov al, SPOOL_WORK_RAM_BANK
+    cmp word [boot_extended], EXEC_HEAP_STAGE_MIN_KIB
     jb .bad
-    mov byte [GDT_DS:gdt+SPOOL_WORK_SEG+4], EXEC_HEAP_STAGE_BANK
+.map:
+    mov [GDT_DS:gdt+SPOOL_WORK_SEG+4], al
     push word SPOOL_WORK_SEG
     pop es
     clc

@@ -121,6 +121,48 @@ async function checkWorkerHeap(serial) {
   console.log('Passed: sbrk checks memory limits and clears new bytes, fork copies the heap, and exec resets it.');
 }
 
+async function checkLargeExecStaging(serial) {
+  const { values } = shellBinary(readFileSync(shell));
+  const bytes = values.get('native_exec_heap_image_bytes');
+  const origin = values.get('native_exec_heap_origin');
+  const source = join(scratch, 'stage-test.s');
+  const body = join(scratch, 'stage-test.raw');
+  const program = join(scratch, 'stage-test');
+  const replacement = join(scratch, 'stage-replace.c');
+  writeFileSync(source, [
+    'cpu 286', 'bits 16', `org ${origin}`,
+    'mov bx, 77', 'cmp byte [last], 0x5a', 'je done', 'inc bx',
+    'done: mov ax, 12', 'int 0x80',
+    `times ${bytes - 9}-($-$$) db 0`, 'last: db 0x5a', '',
+  ].join('\n'));
+  execFileSync('nasm', ['-f', 'bin', '-o', body, source]);
+  const code = readFileSync(body);
+  assert.equal(code.length, bytes - 8);
+  const header = Buffer.alloc(8);
+  header.writeUInt16LE(0x286c, 0);
+  header.writeUInt16LE(code.length, 2);
+  header.writeUInt16LE(values.get('native_exec_heap_tag'), 6);
+  writeFileSync(program, Buffer.concat([header, code]));
+  writeFileSync(replacement, [
+    '#include <unistd.h>',
+    'int main(void) { execl("/spool/stage-test", "stage-test", 0); return 99; }', '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'stage-test', program]);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'stage-replace.c', replacement]);
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    const memory = await command('meminfo', 'Extended memory:');
+    assert.doesNotMatch(memory, /Assembler scratch:/);
+    await command('/spool/stage-test', prompt);
+    await command('echo $?', '\r\n77\r\n');
+    await command('cc -o /spool/stage-replace /spool/stage-replace.c', 'cc: wrote /spool/stage-replace');
+    await command('/spool/stage-replace', prompt);
+    await command('echo $?', '\r\n77\r\n');
+    await command('rm /spool/stage-test /spool/stage-replace /spool/stage-replace.c', prompt);
+  }, 10000, '3M');
+  console.log('Passed: launch and execl load a full 23 KiB executable while the assembler uses disk work extents.');
+}
+
 async function checkAllocator(serial) {
   const source = join(scratch, 'alloc-smoke.c');
   const { values } = shellBinary(readFileSync(shell));
@@ -10115,6 +10157,7 @@ try {
   const serial = ['-monitor', 'none', '-serial', 'stdio'];
   if (shell) {
     await checkWorkerHeap(serial);
+    await checkLargeExecStaging(serial);
     await checkAllocator(serial);
     await checkResize(serial);
     await checkNativeStreams(serial);
