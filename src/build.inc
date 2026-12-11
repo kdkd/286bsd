@@ -4,6 +4,7 @@
 %define MAKE_RECIPE_IGNORE 2
 %define MAKE_ENV_OVERRIDE 4
 %define MAKE_QUERY_EXPAND 8
+%define MAKE_DRY_QUERY 2
 %define ASM_NATIVE_SYMBOL_SPACE 2048
 %define ASM_RAW_SYMBOL_SPACE 4608
 %define ASM_SYMBOL_NAME_BYTES 48
@@ -228,6 +229,8 @@ cmd_make:
     ret
 %ifdef CF_COMMAND_OVERLAYS
 .kernel_preview:
+    test byte [U(make_dry_run)], MAKE_DRY_QUERY
+    jnz make_query_outdated
     push si
     say make_preview_kernel
     pop si
@@ -237,7 +240,13 @@ make_cli_targets:
     mov cx, bx
     jmp make_build_targets
 
+make_query_outdated:
+    mov ax, 1
+    ret
+
 make_print_line:
+    test byte [U(make_dry_run)], MAKE_DRY_QUERY
+    jnz make_query_outdated
     call print
     say newline
     jmp ok
@@ -415,6 +424,8 @@ make_program_rule:
 %endif
 %ifdef CF_COMMAND_OVERLAYS
 .preview:
+    test byte [U(make_dry_run)], MAKE_DRY_QUERY
+    jnz make_query_outdated
     push si
     mov si, U(make_preview_cc)
     cmp word [di-3], '.s'
@@ -488,6 +499,9 @@ make_run_recipe:
     test byte [U(make_recipe_flags)], MAKE_RECIPE_SILENT
     jnz .run
 .show:
+    mov ax, 1
+    test byte [U(make_dry_run)], MAKE_DRY_QUERY
+    jnz .result
     push si
     call print
     say newline
@@ -900,6 +914,12 @@ make_rule:
 make_rule_error:
     say make_manifest_error
     mov ax, 1
+%ifdef CF_COMMAND_OVERLAYS
+    test byte [U(make_dry_run)], MAKE_DRY_QUERY
+    jz .done
+    inc ax
+.done:
+%endif
     ret
 
 %ifndef CF_COMMAND_OVERLAYS

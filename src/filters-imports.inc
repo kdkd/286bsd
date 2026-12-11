@@ -44,6 +44,8 @@ shell_import "filters_lookup_system", lookup_system
 shell_import "filters_make_manifest_buffer", make_manifest_buffer
 shell_import "filters_make_manifest_size", make_manifest_size
 shell_import "filters_make_phony_rule", make_phony_rule
+shell_import "filters_MAKE_DRY_QUERY", MAKE_DRY_QUERY
+shell_import "filters_make_dry_run", make_dry_run
 shell_import "filters_make_program_target", make_program_target
 shell_import "filters_make_rule_text", make_rule_text
 shell_import "filters_man_path", man_path

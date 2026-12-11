@@ -2,6 +2,7 @@
 shell_import "make_CC_SOURCE_MAX", CC_SOURCE_MAX
 shell_import "make_LINE_MAX", LINE_MAX
 shell_import "make_MAKE_MANIFEST_MAX", MAKE_MANIFEST_MAX
+shell_import "make_MAKE_DRY_QUERY", MAKE_DRY_QUERY
 shell_import "make_MAKE_ENV_OVERRIDE", MAKE_ENV_OVERRIDE
 shell_import "make_MAKE_QUERY_EXPAND", MAKE_QUERY_EXPAND
 shell_import "make_MAKE_RECIPE_IGNORE", MAKE_RECIPE_IGNORE

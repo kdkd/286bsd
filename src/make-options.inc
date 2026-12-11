@@ -20,8 +20,13 @@ overlay_make_options:
     cmp dl, ' '
     jbe .consume
     cmp dl, 'n'
+    jne .question
+    or al, 1
+    jmp .next
+.question:
+    cmp dl, 'q'
     jne .silent
-    mov al, 1
+    or al, MAKE_DRY_QUERY
     jmp .next
 .silent:
     cmp dl, 's'

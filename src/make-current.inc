@@ -11,7 +11,10 @@ overlay_make_current:
     mov si, U(make_rule_text)
     call skip_spaces
     cmp byte [si], 0
-    je ok
+    jne .word
+    test byte [U(make_dry_run)], MAKE_DRY_QUERY
+    jnz .current
+    jmp ok
 .word:
     mov bx, si
 .scan:
@@ -44,9 +47,12 @@ overlay_make_current:
     cmp byte [si], 0
     jne .word
 .current:
+    test byte [U(make_dry_run)], MAKE_DRY_QUERY
+    jnz .status
     mov si, [U(make_program_target)]
     call print
     say make_current_message
+.status:
     mov ax, 2
     ret
 

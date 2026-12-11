@@ -829,6 +829,12 @@ async function checkSpoolMtime(serial) {
     await command('write /spool/inc.c int main(void) { return 13; }', prompt);
     await command('write /spool/inc-data input', prompt);
     const targets = ['/spool/inc-one', '/spool/inc-two', '/spool/inc-many'];
+    const query = 'make -q -f /spool/incremental.mk ';
+    const pending = await command('make -nq -f /spool/incremental.mk /spool/inc-one', prompt);
+    assert.doesNotMatch(pending, /cc -o|cc: wrote/);
+    await command('echo $?', '\r\n1\r\n');
+    await command('test ! -e /spool/inc-one', prompt);
+    await command('echo $?', '\r\n0\r\n');
     for (const target of targets) {
       await command('date 2402291238.00', '2024-02-29 12:38:');
       await command('make -f /spool/incremental.mk ' + target, 'cc: wrote ' + target);
@@ -836,7 +842,15 @@ async function checkSpoolMtime(serial) {
       await command('make -f /spool/incremental.mk ' + target, 'cc: wrote ' + target);
       const current = await command('make -f /spool/incremental.mk ' + target, target + ' is up to date.');
       assert.doesNotMatch(current, /cc: wrote/);
+      assert.doesNotMatch(await command(query + target, prompt), /cc: wrote|up to date/);
+      await command('echo $?', '\r\n0\r\n');
     }
+    await command(query + '/spool/inc-gen', prompt);
+    await command('echo $?', '\r\n1\r\n');
+    await command('test ! -e /spool/inc-generated', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command(query + 'recipe-cycle', 'missing or invalid build rule');
+    await command('echo $?', '\r\n2\r\n');
     await command('date 2402291239.00', '2024-02-29 12:39:');
     await command('make -f /spool/incremental.mk /spool/inc-always', 'cc: wrote /spool/inc-always');
     await command('date 2402291240.00', '2024-02-29 12:40:');
@@ -943,6 +957,7 @@ async function checkSpoolMtime(serial) {
   console.log('Passed: touch -t validates BSD timestamp forms, preserves file data and the RTC, and persists across reboot.');
   console.log('Passed: touch creates empty CF files, updates existing timestamps, and triggers make without changing source bytes.');
   console.log('Passed: make checks each prerequisite, builds generated dependencies first, and stops on missing or cyclic input.');
+  console.log('Passed: make -q reports stale, current, and invalid targets without running recipes.');
   console.log('Passed: .PHONY rebuilds dated targets and satisfies or forces their prerequisites.');
 }
 

@@ -16,7 +16,7 @@ overlay_make_usage:
     mov ax, 1
     ret
 
-make_usage db "usage: make [-eins] [-C DIR] [-D NAME] [-f FILE] [-V VAR | -v VAR] "
+make_usage db "usage: make [-einqs] [-C DIR] [-D NAME] [-f FILE] [-V VAR | -v VAR] "
            db "[-I DIR] [-m DIR] [NAME=VALUE ...] [TARGET ...]",13,10,0
 
 overlay_substitute_report:
