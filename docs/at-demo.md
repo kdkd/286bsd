@@ -202,6 +202,12 @@ The AT also ran the GCC IA-16 termcap, C locale, and IPv4 resolver
 checks from CF.
 [GCC IA-16 build instructions](ia16.md)
 
+On the server build, the AT ran the GCC IA-16 Z-machine interpreter's
+instruction test from CF. It also compiled the native HTTP server
+and served `/cgi-bin/status?format=html` over its NE2000. The page
+reported the 80286 CPU and identified the InnoDisk CF drive with its
+device name escaped for HTML. The temporary HTTP server ran on port 8081.
+
 ## Full native server rebuild
 
 The 6 MHz IBM AT rebuilt the server shell, kernel, and DOS repacker
