@@ -4526,7 +4526,8 @@ async function checkViSubstitute(serial) {
   const joinOriginal = Buffer.from('first\r\n \t second\nthird');
   const joinLong = Buffer.from('first\n' + ' '.repeat(512) + 'second');
   for (const [name, content] of [['substitute', original], ['sub-undo', original], ['sub-limit', large],
-    ['sub-grow', grow], ['join-lines', joinOriginal], ['join-limit', joinLong]]) {
+    ['sub-grow', grow], ['join-lines', joinOriginal], ['join-limit', joinLong],
+    ['open-above', Buffer.from('alpha\r\nbeta\nlast')]]) {
     writeFileSync(source, content);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, source]);
   }
@@ -4564,6 +4565,14 @@ async function checkViSubstitute(serial) {
     const unchanged = await command('uuencode /spool/join-limit UNCHANGED', '\r\nend\r\n');
     assert.deepEqual(decodeUu(unchanged, 'UNCHANGED'), joinLong);
 
+    await command('vi /spool/open-above', 'Normal  i Insert', false);
+    guest.stdin.write('O\x1buOabove\x1bj02lD:w /spool/cut-line\ru:wq\r');
+    await expect(prompt);
+    const cut = await command('uuencode /spool/cut-line CUT', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(cut, 'CUT'), Buffer.from('above\r\nal\r\nbeta\nlast'));
+    const opened = await command('uuencode /spool/open-above OPENED', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(opened, 'OPENED'), Buffer.from('above\r\nalpha\r\nbeta\nlast'));
+
     for (const [name, content] of [['sub-limit', large], ['sub-grow', grow]]) {
       await command('vi /spool/' + name, 'Normal  i Insert', false);
       guest.stdin.write(':%s/old/wide/g\r');
@@ -4577,6 +4586,7 @@ async function checkViSubstitute(serial) {
   writeFileSync(disk, clean);
   console.log('Passed: vi substitutes literal text in a line or the buffer, preserves mixed endings, and undoes changes after a rejected search.');
   console.log('Passed: vi joins adjacent lines, restores mixed line endings on undo, and preserves oversized joins.');
+  console.log('Passed: vi opens a line above and deletes through end of line while preserving line endings on undo.');
 }
 
 async function checkIdentity(serial) {

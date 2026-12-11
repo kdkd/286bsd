@@ -9,7 +9,8 @@ SYNOPSIS
 DESCRIPTION
      The editor starts in normal mode. Press i to insert at the cursor
      or a to append after it. I and A insert at the start or end of the
-     line. Press o to open a line below. Escape returns to normal mode.
+     line. Press o to open a line below or O to open one above. Escape
+     returns to normal mode.
 
      Use h, j, k, l or the arrow keys to move. 0 and $ move to the start
      or end of the line. ^ finds its first nonblank byte. G jumps to the
@@ -22,8 +23,9 @@ DESCRIPTION
      leading blanks from the second line and adds a separating space
      when both lines have text and the first lacks a trailing blank.
      Use r and a character to replace the current byte, x to delete a
-     byte, or dd to delete a line. A count before x deletes up to that
-     many bytes without joining the next line. Use yy to yank the
+     byte, D to delete through the end of the line, or dd to delete a
+     line. A count before x deletes up to that many bytes without
+     joining the next line. Use yy to yank the
      current line, p to put it below, or P to put it above. dd also yanks a line
      when it fits in the 1022-byte register. Press u to undo or
      redo the last edit of up to 512 bytes.

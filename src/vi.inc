@@ -112,10 +112,14 @@ vi_commands:
     dw U(vi_insert_end)
     db 'o'
     dw U(vi_open_line)
+    db 'O'
+    dw U(vi_open_above)
     db 'J'
     dw U(vi_join_line)
     db 'x'
     dw U(vi_delete_byte)
+    db 'D'
+    dw U(vi_delete_to_end)
     db 'r'
     dw U(vi_pending_replace)
     db 'd'
@@ -377,6 +381,19 @@ vi_open_line:
     mov bx, [U(edit_end)]
     jmp edit_wait.newline
 
+vi_open_above:
+    mov bx, [U(edit_start)]
+    push bx
+    call vi_line_ending
+    mov cx, dx
+    call edit_insert_bytes
+    pop bx
+    jc edit_insert_full
+    mov [U(edit_position)], bx
+    mov word [U(edit_goal)], -1
+    call vi_insert_mode
+    jmp edit_changed
+
 vi_insert_mode:
     mov byte [U(vi_mode)], 2
     mov word [U(edit_status)], U(vi_insert_keys)
@@ -441,6 +458,11 @@ vi_delete_byte:
 .last:
     mov si, [U(edit_end)]
     jmp edit_remove
+
+vi_delete_to_end:
+    mov word [U(edit_goal)], -1
+    mov bx, [U(edit_position)]
+    jmp vi_delete_byte.last
 
 vi_pending_delete:
     mov byte [U(vi_pending)], 'd'
