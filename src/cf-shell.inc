@@ -115,6 +115,14 @@ cf_shell_magic_end:
 %if shell_assembler_overlay_lba+shell_assembler_overlay_sectors > SRCFS_LBA
     %error Invalid assembler overlay extent
 %endif
+%ifdef CF_AS_STORAGE
+%if shell_as_storage_overlay_lba != CF_AS_STORAGE_LBA
+    %error Invalid assembler storage overlay extent
+%endif
+%if shell_as_storage_overlay_lba+shell_as_storage_overlay_sectors > CF_SHELL_FILTER_LBA
+    %error Invalid assembler storage overlay extent
+%endif
+%endif
 %if shell_filter_overlay_lba != CF_SHELL_FILTER_LBA
     %error Invalid filter overlay extent
 %endif

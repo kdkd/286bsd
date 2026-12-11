@@ -337,7 +337,7 @@ pack_shell:
     cmp dx, CF_SHELL_END
     jbe .allowed
 .high:
-    cmp ax, CF_SHELL_FILTER_LBA
+    cmp ax, CF_AS_STORAGE_LBA
     jb pack_bad_link
     cmp dx, SRCFS_LBA
     jbe .allowed

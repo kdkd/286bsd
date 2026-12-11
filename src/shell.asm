@@ -300,6 +300,7 @@ shell_exports:
     %ifdef CF_AS_STORAGE
     shell_value shell_as_storage_overlay_disk, section..asstorage.start
     shell_value shell_as_storage_overlay_size, shell_as_storage_overlay_end-shell_as_storage_overlay
+    shell_value shell_as_storage_lba, CF_AS_STORAGE_LBA
     %endif
     ; Type 4 records generate the symbol maps for guest overlay builds.
     %macro shell_import 2

@@ -45,6 +45,7 @@
     %define CF_NET_CATALOG_LBA 576
     %define CF_NET_RUNTIME_LBA 592
     %define CF_SHELL_EXTRA_LBA 608
+    %define CF_AS_STORAGE_LBA 1403
     %define CF_SHELL_FILTER_LBA 1406
     %define CF_SHELL_PAGER_LBA 1438
     %define CF_SHELL_FILES_LBA 1456

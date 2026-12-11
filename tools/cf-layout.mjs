@@ -81,6 +81,7 @@ const buildLimits = new Map([[632, oldFixedLibraryLba], [1472, 1484], [1473, lan
 const netEditorLba = define('CF_SHELL_NET_EDIT_LBA');
 const legacyNetAssemblerLba = 592;
 const assemblerLimit = sourceLba;
+export const storageLba = define('CF_AS_STORAGE_LBA');
 const storageOverlaySectors = Math.ceil(define('CF_AS_STORAGE_BYTES') / sectorBytes);
 export const shellLba = define('CF_SHELL_LBA');
 export const shellEnd = define('CF_SHELL_END');
@@ -147,6 +148,7 @@ if ((groupFiles + 1) * recordBytes !== sectorBytes ||
     languageLba < rootSourceLba || languageLba >= assemblerLba ||
     assemblerLba < rootSourceLba || assemblerLba >= assemblerLimit || assemblerLimit >= spoolLba ||
     libraryLba <= shellLba || libraryLba >= shellEnd ||
+    storageLba < rootSourceLba || storageLba + storageOverlaySectors > filterLba ||
     filterLba < rootSourceLba || filterLba >= pagerLba || pagerLba >= filesOverlayLba ||
     filesOverlayLba >= languageLba || shellBuildLba < sourceLba || shellBuildLba >= shellBuildEnd ||
     shellBuildEnd > spoolLba - 2 * rootBankSectors ||
@@ -276,6 +278,10 @@ export function shellBinary(image) {
       throw new Error('Invalid server editor extent');
     }
     const libraryExtra = values.get('shell_cc_library_extra_lba');
+    const storageExtra = values.get('shell_as_storage_lba');
+    if (storageExtra !== undefined && storageExtra !== storageLba) {
+      throw new Error('Invalid assembler storage overlay location');
+    }
     if (languageWithFixedLibrary.includes(extra) !==
         (libraryExtra === libraryLba || libraryExtra === oldFixedLibraryLba)) {
       throw new Error('Shell language and compiler library placements do not match');
@@ -344,7 +350,8 @@ export function shellBinary(image) {
         if (lba + count > limit) throw new Error('Invalid file command overlay extent');
       } else if (label === 'shell_as_storage_overlay') {
         if (count > storageOverlaySectors) throw new Error('Invalid assembler storage overlay extent');
-        diskEnd += count;
+        if (storageExtra === undefined) diskEnd += count;
+        else lba = storageExtra;
       } else if (relocated) {
         lba = extraEnd;
         extraEnd += count;
@@ -353,6 +360,8 @@ export function shellBinary(image) {
       } else {
         diskEnd += count;
       }
+      const collision = overlays.find((overlay) => lba < overlay.lba + overlay.count && overlay.lba < lba + count);
+      if (collision) throw new Error(label + ' overlaps ' + collision.label + ' on CF');
       overlays.push({ label, lba, count, padded });
       end += imageSectors * sectorBytes;
     }

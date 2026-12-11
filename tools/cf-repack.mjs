@@ -1,9 +1,9 @@
 import { closeSync, fsyncSync, openSync, unlinkSync } from 'node:fs';
 import { readBytes, writeBytes } from './cf-image-io.mjs';
 import {
-  bootLba, bootMagic, bootMax, checksumWords, filterLba, netRuntimeLba, rootLba, sectorBytes,
+  bootLba, bootMagic, bootMax, checksumWords, netRuntimeLba, rootLba, sectorBytes,
   shellBuildEnd, shellBuildLba, shellEnd, shellExtraLba, shellLayoutMagic, shellLayoutOffset, shellLba, shellMagic, sourceLba,
-  terminalCount, volumeMagic, vtSwapGeometryOffset, vtSwapLba, vtSwapMagic,
+  storageLba, terminalCount, volumeMagic, vtSwapGeometryOffset, vtSwapLba, vtSwapMagic,
 } from './cf-layout.mjs';
 
 const workstationMagic = Buffer.from('286BSD-CF-LINK1\0');
@@ -166,7 +166,7 @@ export function packRebuild(fd, size, volume, output, readArtifact, server = fal
   for (const [index, overlay] of built.overlays.entries()) {
     const { file, lba, count, checksum } = overlay;
     const low = lba >= lowLimit && lba + count <= shellEnd;
-    const high = lba >= filterLba && lba + count <= sourceLba;
+    const high = lba >= storageLba && lba + count <= sourceLba;
     const make = file === 'make.ovl' && lba === shellBuildLba && lba + count <= shellBuildEnd;
     if (!(low || high || make) || shell.readUInt16LE(20 + 2 * index) !== count ||
         shell.readUInt16LE(overlayLocations + 2 * index) !== lba) {
