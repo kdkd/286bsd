@@ -136,7 +136,10 @@ static int read_move(void)
 
     for (;;) {
         ch = getchar();
-        if (ch < 0 && !count) return -1;
+        if (ch < 0 && !count) {
+            putchar('\n');
+            return -1;
+        }
         if (after_cr) {
             after_cr = 0;
             if (ch == '\n') continue;
@@ -149,8 +152,8 @@ static int read_move(void)
         if (count < 3) ++count;
     }
     after_cr = ch == '\r';
-    if (echo_input) putchar('\n');
     if (column >= 'A' && column <= 'Z') column += 'a' - 'A';
+    if (echo_input || (count == 1 && column == 'q')) putchar('\n');
     if (count == 1 && column == 'q') return -1;
     if (count == 1 && column == '?') return -2;
     if (count != 2 || column < 'a' || column > 'h' || row < '1' || row > '8') return 0;

@@ -327,7 +327,8 @@ async function installWorkstation(image) {
     await command("echo '" + passage + "' | caesar 7 | caesar", '\r\n' + passage + '\r\n');
     await command('caesar 26x', 'usage: caesar');
     await command('echo $?', '\r\n2\r\n');
-    await command("printf '?\\nq\\n' | reversi -2", 'Legal moves: d3 c4 f5 e6');
+    await command("printf '?\\nq\\n' | reversi -2", 'Legal moves: d3 c4 f5 e6\r\nX move: \r\n');
+    await command('echo -n | reversi -2', 'X move: \r\n');
     await command('man 6 reversi | head -n 1', '\r\nREVERSI(6)');
     await command('man -w reversi', '\r\n/spool/man/man6/reversi.6\r\n');
     await command('fortune -l', longFortune);
@@ -521,7 +522,7 @@ try {
     await command('echo aaabbbccc | tr -ds b ac', '\r\nac\r\n');
     await command('arithmetic -r 0', 'usage: arithmetic');
     await command("printf 'QR\\n' | bcd", '\r\n/QR' + ' '.repeat(46) + '|\r\n');
-    await command("printf '?\\nq\\n' | reversi -2", 'Legal moves: d3 c4 f5 e6');
+    await command("printf '?\\nq\\n' | reversi -2", 'Legal moves: d3 c4 f5 e6\r\nX move: \r\n');
     await command('man 6 reversi | head -n 1', '\r\nREVERSI(6)');
     await command('man -w 6 reversi', '\r\n/spool/man/man6/reversi.6\r\n');
     await command('fortune -l', longFortune);
