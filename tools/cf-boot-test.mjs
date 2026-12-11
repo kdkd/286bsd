@@ -8802,10 +8802,15 @@ async function checkNativePrintfCommand(serial) {
     await command('echo $?', '\r\n1\r\n');
     await command("/spool/printf 'A\\000B\\377' | cat > /spool/printf-raw", prompt);
     await command('echo $?', '\r\n0\r\n');
+    await command(String.raw`/spool/printf '[%5b] [%-5b]\n' 'a\tb' 'c\141'`, '\r\n[  a\tb] [ca   ]\r\n');
+    assert.equal(await command(String.raw`/spool/printf 'before %b never' 'stop\crest' also`, prompt),
+      "/spool/printf 'before %b never' 'stop\\crest' also\r\nbefore stop" + prompt);
+    await command(String.raw`/spool/printf '%b' 'A\0000B\0377' '%c' >> /spool/printf-raw`, prompt);
+    await command('echo $?', '\r\n0\r\n');
   });
   const output = join(scratch, 'printf-raw');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'printf-raw', output]);
-  assert.deepEqual(readFileSync(output), Buffer.from([65, 0, 66, 255]));
+  assert.deepEqual(readFileSync(output), Buffer.from([65, 0, 66, 255, 65, 0, 66, 255, 37, 99]));
   writeFileSync(disk, clean);
   console.log('Passed: native printf repeats formats, pads signed and unsigned values, handles missing arguments, and writes exact binary escapes.');
 }

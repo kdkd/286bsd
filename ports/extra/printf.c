@@ -75,21 +75,26 @@ static void padding(int count, int byte)
     }
 }
 
-static int escape(char *format, int index)
+static int escape(char *text, int *position, int argument)
 {
-    int c = format[index], value = 0, count = 0;
-    if (!c) {
-        putchar('\\');
-        return index;
-    }
+    int index = *position;
+    int c = text[index] & 255;
+    int value = 0, count = 0;
+    if (!c) return '\\';
+    if (argument && c == 'c') return -1;
+    if (argument && c == '0') c = text[++index];
     if (c >= '0' && c <= '7') {
         while (count < 3 && c >= '0' && c <= '7') {
             value = (value << 3) + c - '0';
-            c = format[++index];
+            c = text[++index];
             count++;
         }
-        putchar(value & 255);
-        return index;
+        *position = index;
+        return value & 255;
+    }
+    if (index != *position) {
+        *position = index;
+        return 0;
     }
     if (c == 'a') c = 7;
     else if (c == 'b') c = 8;
@@ -98,8 +103,29 @@ static int escape(char *format, int index)
     else if (c == 'r') c = 13;
     else if (c == 't') c = 9;
     else if (c == 'v') c = 11;
-    putchar(c);
-    return index + 1;
+    *position = index + 1;
+    return c;
+}
+
+static int print_escaped(char *value, int width, int left)
+{
+    /* The native argument list holds at most 160 bytes. Decoding shrinks it. */
+    unsigned char bytes[160];
+    int index = 0, size = 0, stop = 0, c;
+
+    while ((c = value[index++] & 255) != 0) {
+        if (c == '\\') c = escape(value, &index, 1);
+        if (c < 0) {
+            stop = 1;
+            break;
+        }
+        bytes[size++] = c;
+    }
+    width -= size;
+    if (!left) padding(width, ' ');
+    for (index = 0; index < size; index++) putchar(bytes[index]);
+    if (left) padding(width, ' ');
+    return stop;
 }
 
 int main(int argc, char **argv)
@@ -119,7 +145,7 @@ int main(int argc, char **argv)
             continue;
         }
         if (c == '\\') {
-            i = escape(format, i);
+            putchar(escape(format, &i, 0));
             continue;
         }
         if (c != '%') {
@@ -142,7 +168,10 @@ int main(int argc, char **argv)
         }
         value = "";
         if (arg < argc) value = argv[arg++];
-        if (c == 's') {
+        if (c == 'b') {
+            if (print_escaped(value, width, left)) return number_error;
+            continue;
+        } else if (c == 's') {
             size = strlen(value);
             width -= size;
             if (!left) padding(width, ' ');

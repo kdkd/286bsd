@@ -5,10 +5,14 @@ PRINTF(1)  286BSD General Commands
      Write FORMAT with the supplied arguments. The format repeats for
      remaining arguments. Omitted values default to zero or empty text.
 
-     Conversions are %s, %c, %d, %i, %u, %o, %x, %X, and %%. Integer
+     Conversions are %s, %b, %c, %d, %i, %u, %o, %x, %X, and %%. Integer
      arguments are 16-bit and accept decimal, a leading 0 for octal, or
      0x for hexadecimal. Widths up to 255 pad with spaces. Use - to
      align left or 0 to zero-pad numbers.
 
      The format also accepts escapes such as \n, \t, \\, and up to
      three octal digits after a backslash.
+
+     Use %b to interpret escapes in an argument. \0 followed by up to
+     three octal digits writes a byte, including NUL. \c ends output
+     after the current field. Field widths count decoded bytes.
