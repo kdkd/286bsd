@@ -720,20 +720,17 @@ when run.
 
 ## Cross-compile with GCC IA-16
 
-The split CF shell runs freestanding GCC IA-16 programs. The generated
-startup passes `argc` and a null-terminated `argv` to `main`, and provides
-`exit`, `_exit`,
+The split CF shell runs freestanding GCC IA-16 programs. Startup passes
+`argc` and a null-terminated `argv` to `main` and provides `exit`, `_exit`,
 `open`, `close`, `read`, `write`, `dup`, `dup2`, `puts`, `putchar`,
 `atoi`, `getopt`, `malloc`, `calloc`, `realloc`, `free`, and `getenv`.
-It provides the `<string.h>` routines and the file and directory calls
-`stat`, `fstat`, `ftruncate`, `getcwd`,
-`chdir`, `mkdir`, `rmdir`, `unlink`, `getdirentries`, and `sync`.
-`<dirent.h>` provides `opendir`, `readdir`, `closedir`, `dirfd`, and
-`rewinddir`. Each stream uses the extended-memory heap for its entry
-buffer and keeps its own directory position.
-`gettimeofday` reads the RTC with one-second resolution.
-`clock_gettime(CLOCK_MONOTONIC, ...)` reads the kernel clock with a
-10 ms tick resolution through `<time.h>`.
+The library includes `<string.h>`, `stat`, `fstat`, `ftruncate`, `getcwd`,
+`chdir`, `mkdir`, `rmdir`, `unlink`, `getdirentries` and `sync`.
+`<dirent.h>` offers `opendir`, `readdir`, `closedir`, `dirfd` and
+`rewinddir`. Each stream keeps its position and uses the extended heap.
+`gettimeofday`, `time` and `clock_gettime(CLOCK_REALTIME, ...)` read the
+RTC in seconds. `gmtime`, `localtime` and their `_r` forms use UTC.
+`clock_gettime(CLOCK_MONOTONIC, ...)` reads 10 ms kernel ticks.
 Programs can create pipes, fork, replace their image with `execl`,
 `execv`, or `execvp`, and collect an exit status with `waitpid`.
 `getpid`, `getppid`, `getuid`, `getgid`, `sleep`, `isatty`, and `sbrk`
@@ -754,8 +751,8 @@ has a 3,328-byte code workspace. Use extended RAM for the process
 heap. Install GCC IA-16 and matching binutils on the build host.
 [GCC IA-16](https://github.com/tkchia/gcc-ia16)
 
-Build the shell and generate the linker and startup files from the
-same checkout that builds the target image.
+Use the target image's checkout to build the shell and generate the
+linker and startup files.
 
 ```sh
 make build/shell-cf-split.bin

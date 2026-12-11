@@ -248,6 +248,7 @@ trap sbrk, ${constant('SYS_SBRK')}, bx
 trap isatty, ${constant('SYS_ISATTY')}, bx
 
 %include "ia16-dirent.inc"
+%include "ia16-time.inc"
 
 section .text.clock_gettime progbits alloc exec nowrite align=1
 global clock_gettime
@@ -255,11 +256,13 @@ clock_gettime:
     push bp
     mov bp, sp
     push bx
-    cmp word [bp+4], 4          ; CLOCK_MONOTONIC
-    jne .clock_error
     mov bx, [bp+6]
     test bx, bx
     jz .clock_error
+    cmp word [bp+4], 0          ; CLOCK_REALTIME
+    je .realtime
+    cmp word [bp+4], 4          ; CLOCK_MONOTONIC
+    jne .clock_error
     mov ax, ${constant('SYS_MONOTONIC')}
     int ${constant('SYSCALL')}
     mov [bx], ax
@@ -272,6 +275,13 @@ clock_gettime:
     mov [bx+4], ax
     mov [bx+6], dx
     xor ax, ax
+    jmp .clock_return
+.realtime:
+    ; The RTC's struct timeval has the same layout and zero subseconds.
+    push byte 0
+    push bx
+    call gettimeofday
+    add sp, 4
     jmp .clock_return
 .clock_error:
     mov ax, -1
@@ -701,6 +711,7 @@ SECTIONS {
     writeFileSync(join(directory, 'worker-getopt.inc'), readFileSync(new URL('../src/worker-getopt.inc', import.meta.url)));
     writeFileSync(join(directory, 'worker-memory.inc'), readFileSync(new URL('../src/worker-memory.inc', import.meta.url)));
     writeFileSync(join(directory, 'ia16-dirent.inc'), readFileSync(new URL('./ia16-dirent.inc', import.meta.url)));
+    writeFileSync(join(directory, 'ia16-time.inc'), readFileSync(new URL('./ia16-time.inc', import.meta.url)));
     writeFileSync(join(directory, 'worker-socket.inc'), readFileSync(new URL('../src/worker-socket.inc', import.meta.url)));
   } catch (error) {
     rmSync(directory, { recursive: true });
