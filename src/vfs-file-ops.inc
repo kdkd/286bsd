@@ -2,51 +2,53 @@
 ; share the checked directory commits used by the shell.
 proc_unlink:
     call vfs_mutation_path
-    jc syscall.invalid
+    jc vfs_mutation_invalid
     cmp bx, di
-    jne syscall.invalid
+    jne vfs_mutation_invalid
     call spool_path
     jnc .spool
     call vfs_find_mutable_ram
-    jc syscall.invalid
+    jc vfs_mutation_invalid
     cmp byte [es:di+FILE_KIND], FS_DIR
-    je syscall.invalid
+    je vfs_mutation_invalid
     jmp ram_remove_named
 .spool:
     call vfs_find_spool_file
-    jc syscall.invalid
+    jc vfs_mutation_invalid
     jmp proc_spool_directory.unlink
+vfs_mutation_invalid:
+    jmp syscall.invalid
 
 proc_mkdir:
     call vfs_mutation_path
-    jc syscall.invalid
+    jc vfs_mutation_invalid
     call spool_path
     jnc .spool
     call vfs_find_mutable_ram
-    jnc syscall.invalid
+    jnc vfs_mutation_invalid
     call ram_new_slot
-    jc syscall.invalid
+    jc vfs_mutation_invalid
     jmp ram_make_directory
 .spool:
     call spool_select
-    jc syscall.invalid
+    jc vfs_mutation_invalid
     jmp proc_spool_directory.mkdir
 
 proc_rmdir:
     call vfs_mutation_path
-    jc syscall.invalid
+    jc vfs_mutation_invalid
     call spool_path
     jnc .spool
     call vfs_find_mutable_ram
-    jc syscall.invalid
+    jc vfs_mutation_invalid
     cmp byte [es:di+FILE_KIND], FS_DIR
-    jne syscall.invalid
+    jne vfs_mutation_invalid
     call ram_check_empty
-    jc syscall.invalid
+    jc vfs_mutation_invalid
     jmp ram_remove_named
 .spool:
     call spool_select
-    jc syscall.invalid
+    jc vfs_mutation_invalid
     jmp proc_spool_directory.rmdir
 
 %ifdef CF_COMMAND_OVERLAYS

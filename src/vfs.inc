@@ -2,18 +2,18 @@
 ; Split CF packs each stored metadata record into six bytes.
 proc_root_read:
     cmp bx, 2*TTY_COUNT
-    jae syscall.invalid
+    jae .invalid
     mov si, [bp+F_BX]
 .catalog:
     test si, VFS_META-1
-    jnz syscall.invalid
+    jnz .invalid
 %ifdef CF_COMMAND_OVERLAYS
     mov ax, si
     shr ax, 2
     sub si, ax
 %endif
     cmp si, root_files_bytes
-    jae syscall.invalid
+    jae .invalid
     add si, VFS_CATALOG_OFFSET
     mov di, [bp+F_DX]
     mov ax, ROOT_CATALOG_SEG
@@ -30,7 +30,7 @@ proc_root_read:
 .buffer:
 %endif
     cmp di, root_buffer_a
-    jne syscall.invalid
+    jne .invalid
     mov es, [user_alias+bx]
 %ifdef CF_ROOT
 %if CF_ROOT_EXTRA
@@ -45,14 +45,14 @@ proc_root_read:
     jne .available
 .root_required:
     cmp byte [cf_root_ready], 0
-    je syscall.invalid
+    je .invalid
 .available:
 %endif
 %ifdef CF_COMMAND_OVERLAYS
     cmp word [bp+F_AX], SYS_SRC_READ
     je .range
     cmp cx, root_buffer_bytes
-    jae syscall.invalid
+    jae .invalid
 %endif
     push cx
     push di
@@ -71,12 +71,13 @@ proc_root_read:
 %ifdef CF_ROOT
 .failed:
     add sp, 4
-    jmp syscall.invalid
 %endif
+.invalid:
+    jmp syscall.invalid
 %ifdef CF_COMMAND_OVERLAYS
 .stream:
     cmp bx, 2*TTY_COUNT
-    jae syscall.invalid
+    jae .invalid
     and si, ~SRC_ROOT_HANDLE
     jmp .catalog
 .range:
@@ -85,13 +86,13 @@ proc_root_read:
     jbe .eof
     mov bx, [bp+F_CX]
     cmp bx, KERNEL_COPY_LIMIT
-    ja syscall.invalid
+    ja .invalid
     cmp cx, bx
     jbe .read
     mov cx, bx
 .read:
     call vfs_read_all
-    jc syscall.invalid
+    jc .invalid
     jmp sys_return
 .eof:
     jmp vfs_empty
@@ -148,25 +149,25 @@ vfs_init_worker:
 proc_fd_open:
 %ifndef CF_COMMAND_OVERLAYS
     cmp bx, 2*TTY_COUNT
-    jb syscall.invalid
+    jb vfs_open_invalid
 %endif
     mov ax, [bp+F_CX]
     test ax, ~(O_ACCMODE | O_APPEND | O_CREAT | O_TRUNC | O_EXCL) & 0xffff
-    jnz syscall.invalid
+    jnz vfs_open_invalid
     and ax, O_ACCMODE
     cmp ax, O_ACCMODE
-    je syscall.invalid
+    je vfs_open_invalid
     test ax, ax
     jnz .path
     test word [bp+F_CX], O_TRUNC
-    jnz syscall.invalid
+    jnz vfs_open_invalid
 .path:
     call vfs_copy_path
-    jc syscall.invalid
+    jc vfs_open_invalid
     mov bx, [current]
 %ifdef CF_COMMAND_OVERLAYS
     call vfs_free_descriptor
-    jc syscall.invalid
+    jc vfs_open_invalid
 %else
     call vfs_worker_state
     add di, FILE_NAME
@@ -176,7 +177,7 @@ proc_fd_open:
     je .lookup
     add di, VFS_FD_BYTES
     loop .slot
-    jmp syscall.invalid
+    jmp vfs_open_invalid
 %endif
 .lookup:
     mov [vfs_open_slot], di
@@ -184,11 +185,11 @@ proc_fd_open:
 %ifdef CF_COMMAND_OVERLAYS
     jnc .opened
     cmp word [bp+F_CX], O_RDONLY
-    jne syscall.invalid
+    jne vfs_open_invalid
     call vfs_open_directory
 .opened:
 %endif
-    jc syscall.invalid
+    jc vfs_open_invalid
     call vfs_save_descriptor
 vfs_open_result:
 %ifdef CF_COMMAND_OVERLAYS
@@ -209,6 +210,8 @@ vfs_open_result:
     add ax, 3
 %endif
     jmp sys_return
+vfs_open_invalid:
+    jmp syscall.invalid
 
 %ifdef CF_COMMAND_OVERLAYS
 ; Find a numeric descriptor and an unused open file description.
@@ -943,13 +946,13 @@ proc_fd_close:
 %ifdef CF_COMMAND_OVERLAYS
     mov si, [bp+F_BX]
     call vfs_find_handle
-    jc syscall.invalid
+    jc vfs_seek_invalid
     cmp word [ss:di], VFS_STD_CLOSED
-    je syscall.invalid
+    je vfs_seek_invalid
     cmp word [bp+F_BX], 2
     jbe .stdio
     cmp word [ss:di], 0
-    je syscall.invalid
+    je vfs_seek_invalid
     call vfs_unbind_handle
     jmp vfs_empty
 .stdio:
@@ -963,40 +966,42 @@ proc_fd_close:
     jmp vfs_empty
 %else
     call vfs_descriptor
-    jc syscall.invalid
+    jc vfs_seek_invalid
     call vfs_drop_descriptor
     jmp vfs_empty
 %endif
 
 proc_fd_seek:
     call vfs_descriptor
-    jc syscall.invalid
+    jc vfs_seek_invalid
 %ifdef CF_COMMAND_OVERLAYS
     cmp byte [ss:di], VFS_DIRECTORY
     je vfs_directory_seek
 %endif
     call vfs_seekable
-    jc syscall.invalid
+    jc vfs_seek_invalid
     mov ax, [bp+F_CX]
     call vfs_seek_base
-    jc syscall.invalid
+    jc vfs_seek_invalid
     ; A signed 16-bit displacement cannot bring a position at or above
     ; 65536 back into the signed range.
     test dx, dx
-    jnz syscall.invalid
+    jnz vfs_seek_invalid
     mov ax, [bp+F_DX]
     cwd
     add ax, cx
     adc dx, 0
     test dx, dx
-    jnz syscall.invalid
+    jnz vfs_seek_invalid
     test ax, ax
-    js syscall.invalid
+    js vfs_seek_invalid
     mov [ss:di+VFS_POS], ax
 %ifdef CF_ROOT
     mov word [ss:di+VFS_POS_HIGH], 0
 %endif
     jmp sys_return
+vfs_seek_invalid:
+    jmp syscall.invalid
 
 vfs_seekable:
 %ifdef CF_NATIVE_SOCKETS
@@ -1071,21 +1076,21 @@ vfs_seek_base:
 %ifdef CF_COMMAND_OVERLAYS
 proc_fd_seek32:
     cmp bx, 2*TTY_COUNT
-    jb syscall.invalid
+    jb .invalid
     mov cx, 4
     call vfs_user_span
-    jc syscall.invalid
+    jc .invalid
     test di, di
-    jz syscall.invalid
+    jz .invalid
     call vfs_descriptor
-    jc syscall.invalid
+    jc .invalid
     call vfs_seekable
-    jc syscall.invalid
+    jc .invalid
     mov ax, [bp+F_CX]
     call vfs_seek_base
-    jc syscall.invalid
+    jc .invalid
     test dx, dx
-    js syscall.invalid
+    js .invalid
     mov bx, [current]
     mov es, [user_alias+bx]
     mov si, [bp+F_DX]
@@ -1093,57 +1098,61 @@ proc_fd_seek32:
     mov bx, [es:si+2]
     add cx, ax
     adc dx, bx
-    jo syscall.invalid
-    js syscall.invalid
+    jo .invalid
+    js .invalid
     cmp byte [ss:di], VFS_FAT
     je .store
     test dx, dx
-    jnz syscall.invalid
+    jnz .invalid
     cmp byte [ss:di], VFS_SPOOL
     je .store
     test cx, cx
-    js syscall.invalid
+    js .invalid
 .store:
     mov [ss:di+VFS_POS], cx
     mov [ss:di+VFS_POS_HIGH], dx
     mov [es:si], cx
     mov [es:si+2], dx
     jmp vfs_empty
+.invalid:
+    jmp syscall.invalid
 %endif
 
 %ifdef CF_COMMAND_OVERLAYS
 proc_fd_truncate32:
     cmp word [bp+F_CX], 0
     je proc_fd_truncate.common
-    jmp syscall.invalid
+    jmp vfs_truncate_invalid
 %endif
 
 proc_fd_truncate:
 %ifdef CF_ROOT
     cmp word [bp+F_DX], 0
-    js syscall.invalid
+    js vfs_truncate_invalid
 %endif
 .common:
     call vfs_descriptor
-    jc syscall.invalid
+    jc vfs_truncate_invalid
     test byte [ss:di+VFS_MODE], O_ACCMODE
-    jz syscall.invalid
+    jz vfs_truncate_invalid
     mov si, [bp+F_DX]
 %ifdef CF_ROOT
     cmp byte [ss:di], VFS_SPOOL
     je spool_fd_truncate
 %endif
     cmp byte [ss:di], VFS_RAM
-    jne syscall.invalid
+    jne vfs_truncate_invalid
     cmp si, FILE_CAPACITY
-    ja syscall.invalid
+    ja vfs_truncate_invalid
     jmp ram_resize
+vfs_truncate_invalid:
+    jmp syscall.invalid
 
 proc_fd_read:
     cmp bx, 2*TTY_COUNT
-    jb syscall.invalid
+    jb .invalid
     call vfs_user_buffer
-    jc syscall.invalid
+    jc .invalid
     cmp word [bp+F_BX], 0
 %ifdef CF_COMMAND_OVERLAYS
     jne .file
@@ -1157,23 +1166,23 @@ proc_fd_read:
     je vfs_stdin
 %endif
     call vfs_descriptor
-    jc syscall.invalid
+    jc .invalid
 %ifdef CF_COMMAND_OVERLAYS
     cmp byte [ss:di], VFS_DIRECTORY
-    je syscall.invalid
+    je .invalid
 %endif
 %ifdef CF_NATIVE_SOCKETS
     cmp byte [ss:di], VFS_UDP
-    je syscall.invalid
+    je .invalid
     cmp byte [ss:di], VFS_TCP
     je tcp_user_read
     cmp byte [ss:di], VFS_TCP_LISTENER
-    je syscall.invalid
+    je .invalid
 %endif
     mov al, [ss:di+VFS_MODE]
     and al, O_ACCMODE
     cmp al, O_WRONLY
-    je syscall.invalid
+    je .invalid
 %ifdef CF_COMMAND_OVERLAYS
     cmp byte [ss:di], VFS_PIPE
     je pipe_read
@@ -1217,7 +1226,7 @@ proc_fd_read:
     mov di, [bp+F_DX]
     call vfs_read_span
     pop si
-    jc syscall.invalid
+    jc .invalid
     add [ss:si+VFS_POS], ax
     jmp sys_return
 .empty:
@@ -1234,6 +1243,8 @@ proc_fd_read:
     mov ax, dx
     jmp sys_return
 %endif
+.invalid:
+    jmp syscall.invalid
 
 proc_fd_write:
     cmp bx, 2*TTY_COUNT
@@ -1243,7 +1254,7 @@ proc_fd_write:
     je .stdio
     ja .file
 %endif
-    jmp syscall.invalid
+    jmp .invalid
 .worker:
 %ifdef CF_COMMAND_OVERLAYS
     mov si, [bp+F_BX]
@@ -1262,7 +1273,7 @@ proc_fd_write:
 %endif
 .stdio:
     call vfs_user_buffer
-    jc syscall.invalid
+    jc .invalid
     mov ax, cx
     cmp ax, 255
     jbe .write
@@ -1271,18 +1282,18 @@ proc_fd_write:
     jmp syscall.write_buffer
 .file:
     call vfs_user_buffer
-    jc syscall.invalid
+    jc .invalid
     call vfs_descriptor
-    jc syscall.invalid
+    jc .invalid
 .opened:
 %ifdef CF_NATIVE_SOCKETS
     cmp byte [ss:di], VFS_TCP
     je tcp_user_write
     cmp byte [ss:di], VFS_TCP_LISTENER
-    je syscall.invalid
+    je .invalid
 %endif
     test byte [ss:di+VFS_MODE], O_ACCMODE
-    jz syscall.invalid
+    jz .invalid
 %ifdef CF_COMMAND_OVERLAYS
     cmp byte [ss:di], VFS_PIPE
     je pipe_write
@@ -1296,9 +1307,11 @@ proc_fd_write:
     je spool_fd_write
 %endif
     cmp byte [ss:di], VFS_NULL
-    jne syscall.invalid
+    jne .invalid
     mov ax, cx
     jmp sys_return
+.invalid:
+    jmp syscall.invalid
 
 %ifdef CF_COMMAND_OVERLAYS
 vfs_tty_write:
@@ -1335,12 +1348,12 @@ proc_isatty:
 
 proc_ioctl:
     cmp word [bp+F_CX], TIOCGWINSZ
-    jne syscall.invalid
+    jne .invalid
     call vfs_terminal_fd
-    jnc syscall.invalid
+    jnc .invalid
     mov cx, WINSIZE_BYTES
     call vfs_user_span
-    jc syscall.invalid
+    jc .invalid
     call tty_size
     mov [es:di], cx
     mov [es:di+2], ax
@@ -1348,6 +1361,8 @@ proc_ioctl:
     mov [es:di+4], ax
     mov [es:di+6], ax
     jmp sys_return
+.invalid:
+    jmp syscall.invalid
 
 ; Carry is set when this descriptor is attached to the terminal.
 vfs_terminal_fd:

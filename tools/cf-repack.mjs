@@ -126,8 +126,9 @@ export function packRebuild(fd, size, volume, output, readArtifact, server = fal
 
   const count = Math.ceil(kernel.length / sectorBytes);
   const boot = read(bootLba * sectorBytes, sectorBytes);
-  if (!startsWith(boot, bootMagic) || count > bootMax) {
-    throw new Error('Linked kernel does not fit the CF boot area');
+  if (!startsWith(boot, bootMagic)) throw new Error('CF boot area has no kernel header');
+  if (count > bootMax) {
+    throw new Error('Linked kernel uses ' + kernel.length + ' bytes and CF boot area holds ' + bootMax * sectorBytes);
   }
   const bootData = Buffer.alloc(count * sectorBytes);
   kernel.copy(bootData);
