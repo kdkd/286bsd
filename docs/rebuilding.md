@@ -1023,6 +1023,10 @@ from up to four named files. Use `paste -d , LEFT RIGHT` for comma-separated
 columns, or `paste -s -d , FILE` to join the lines within one file.
 Build it with `make -f /usr/src/ports/Makefile.cf /spool/bin/paste`.
 [FreeBSD 2.2.7 paste(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.7-RELEASE&query=paste&sektion=1)
+The CF release images include `what` for reading SCCS identification
+strings from binaries and source files. Use `what -s FILE` for the
+first match or `what -q FILE` for the strings alone.
+[FreeBSD what(1)](https://man.freebsd.org/cgi/man.cgi?query=what&sektion=1)
 `stat FILE` reports the type and full 32-bit length. Use `stat -f %z FILE`
 to print only the length in bytes.
 `tar -tf ARCHIVE` lists a V7 or USTAR archive. `tar -xOf ARCHIVE MEMBER`

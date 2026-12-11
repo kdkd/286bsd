@@ -1,0 +1,29 @@
+.Dd December 11, 2026
+.Dt WHAT 1
+.Os 286BSD
+.Sh NAME
+.Nm what
+.Nd display SCCS identification strings
+.Sh SYNOPSIS
+.Nm
+.Op Fl qs
+.Op Ar file ...
+.Sh DESCRIPTION
+The
+.Nm
+utility scans each file for the marker
+.Ql @(#)
+and prints the following text through the next delimiter.
+A double quote, right angle bracket, backslash, carriage return,
+newline, NUL, or end of file terminates the text.
+With no files it scans standard input.
+.Bl -tag -width Ds
+.It Fl q
+Print the text without filename headings, indentation, or diagnostics
+for unreadable inputs.
+.It Fl s
+Stop after the first match in each file.
+.El
+.Sh EXIT STATUS
+The utility exits with status 0 if it finds any identification string,
+or 1 otherwise.
