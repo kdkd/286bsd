@@ -1,0 +1,27 @@
+VIS(1)  286BSD General Commands
+
+vis [-bcflnostw] [-F columns] [file ...]
+unvis [file ...]
+
+Show nonprinting bytes as backslash escapes. Read standard input when
+there are no files or when a file is named -. Pass the result to unvis
+to recover the original data.
+
+    -b      Omit backslashes before caret and meta notation.
+    -c      Use C-style escapes where available, including \n and \t.
+    -f      Fold at 80 columns with hidden newlines.
+    -F      Set the folding width to at least five columns.
+    -l      Mark each newline with \$ before emitting it.
+    -n      Pass bytes through and double backslashes.
+    -o      Use three-digit octal escapes for encoded bytes.
+    -s      Pass bell, backspace, and carriage return through.
+    -t      Encode tabs.
+    -w      Encode space, tab, and newline.
+
+The -b display form omits information needed to decode some bytes.
+
+unvis decodes octal, C-style, caret, and meta escapes. It removes hidden
+newlines and the \$ line marker. An invalid escape or I/O error returns
+status 1.
+
+See also cat(1) and od(1).

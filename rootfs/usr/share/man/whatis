@@ -119,9 +119,11 @@ tty(1) - report the terminal on standard input
 unexpand(1) - compress spaces into tabs
 ungetc(3) - return a byte to an input stream
 uniq(1) - report or omit adjacent repeated lines
+unvis(1) - decode a visual representation of bytes
 uptime(1) - report how long the system has been running
 uudecode(1) - recover a binary file from uuencoded text
 vi(1) - edit a text file with modal commands
+vis(1) - display nonprinting bytes as escapes
 w(1) - display active users and their commands
 waitpid(2) - collect a native child process
 wc(1) - count lines, words, and bytes

@@ -21,8 +21,8 @@ const serverOnly = serverOutput || xtideRelease;
 const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'join', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['arithmetic', 'atinfo', 'awk', 'banner', 'bcd', 'caesar', 'calendar', 'comm', 'compress', 'diff', 'du', 'factor', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'install', 'look', 'm4', 'morse', 'npxbench', 'number', 'paste', 'patch', 'pax', 'ppt', 'primes', 'rev', 'sha256', 'sievebench', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'uudecode', 'uuencode', 'what', 'yes', 'zcat', 'zinfo', 'zrun'];
-const serverPorts = ['arithmetic', 'atinfo', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'comm', 'compress', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'fetch-http', 'finger', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'hangman', 'hd', 'httpd', 'install', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'ppt', 'primes', 'printf', 'rev', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'uudecode', 'uuencode', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
+const extraPorts = ['arithmetic', 'atinfo', 'awk', 'banner', 'bcd', 'caesar', 'calendar', 'comm', 'compress', 'diff', 'du', 'factor', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'install', 'look', 'm4', 'morse', 'npxbench', 'number', 'paste', 'patch', 'pax', 'ppt', 'primes', 'rev', 'sha256', 'sievebench', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'yes', 'zcat', 'zinfo', 'zrun'];
+const serverPorts = ['arithmetic', 'atinfo', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'comm', 'compress', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'fetch-http', 'finger', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'hangman', 'hd', 'httpd', 'install', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'ppt', 'primes', 'printf', 'rev', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
 const longFortune = 'At midnight the operator wrote the new kernel to a spare card';
 const binaries = ['286AT.COM', '286BSD.COM', '286ATCF.COM', '286BSDCF.COM',
   '286ATVTCF.COM', '286ATCF-SPLIT.COM', '286BSDCF-SPLIT.COM', '286ATVTCF-SPLIT.COM'];
@@ -265,6 +265,11 @@ async function installWorkstation(image) {
     await command('uudecode -o /spool/base64.err /spool/base64.bad', 'uudecode: invalid encoding');
     await command('test ! -e /spool/base64.err && echo incomplete-file-removed', '\r\nincomplete-file-removed\r\n');
     await command('rm /spool/base64.src /spool/base64.uue /spool/base64.out /spool/base64.bad');
+    await command("printf 'a\\tb\\001\\177\\000' > /spool/vis-input");
+    await command('vis -c -w -F 12 /spool/vis-input | unvis > /spool/vis-decoded');
+    await command('cmp /spool/vis-input /spool/vis-decoded && echo vis-ok', '\r\nvis-ok\r\n');
+    await command('man 1 unvis | head -n 1', '\r\nVIS(1)');
+    await command('rm /spool/vis-input /spool/vis-decoded');
     await command('write /spool/rev-first Alpha');
     await command("printf 'Beta' | rev /spool/rev-first -", '\r\nahplA\r\nateB\r\n');
     await command('rm /spool/rev-first');

@@ -65,8 +65,14 @@ cmd_man:
 .hexdump_alias:
     mov di, U(man_topic_hexdump)
     call same
-    jne .dup_section
+    jne .vis_alias
     mov si, U(man_topic_hd)
+    jmp .build_path
+.vis_alias:
+    mov di, U(man_topic_unvis)
+    call same
+    jne .dup_section
+    mov si, U(man_topic_vis)
     jmp .build_path
 .dup_section:
     cmp byte [U(man_explicit)], 0
@@ -227,6 +233,8 @@ man_topic_apropos db "apropos",0
 man_topic_whatis db "whatis",0
 man_topic_hexdump db "hexdump",0
 man_topic_hd db "hd",0
+man_topic_vis db "vis",0
+man_topic_unvis db "unvis",0
 man_topic_dup db "dup",0
 man_topic_dup2 db "dup2",0
 man_topic_malloc db "malloc",0

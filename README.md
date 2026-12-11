@@ -474,6 +474,8 @@ positions through 65,535. Field mode uses tabs by default and accepts
 The released CF images ship a native `tr` that supports byte ranges,
 octal escapes, ASCII character classes, deletion, and squeezing.
 Use `tr -cd '[:print:]' < FILE` to keep printable ASCII bytes.
+Use `vis -cw FILE` to show control bytes and whitespace as escapes and
+`unvis` to recover the original bytes, including embedded NULs.
 The AT CF and disk-loaded shell builds can compare large disk files with
 `cmp`. The disk-loaded shell reports the first differing byte and line
 or names the shorter file. Quote names containing spaces and use `-` for
