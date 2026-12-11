@@ -90,8 +90,7 @@ cc_statement:
     jc .error
     call cc_token
     jc .error
-    mov bx, U(token_rparen)
-    call cc_token
+    call cc_right_paren
     jc .error
     CC_BEGIN_LOOP
     call cc_statement
@@ -281,8 +280,7 @@ cc_for_clauses:
     xor bx, bx
 .update:
     push bx                     ; optional false exit patch
-    mov bx, U(token_rparen)
-    call cc_token
+    call cc_right_paren
     jnc .body
     call cc_room
     jc .discard_exit
@@ -446,8 +444,7 @@ cc_control_test:
     call cc_logic
     jc .done
     push bx
-    mov bx, U(token_rparen)
-    call cc_token
+    call cc_right_paren
     pop bx
 .done:
     ret

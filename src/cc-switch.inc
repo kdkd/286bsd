@@ -15,8 +15,7 @@ cc_switch:
     jc cc_call_error
     call cc_expression
     jc cc_call_error
-    mov bx, U(token_rparen)
-    call cc_token
+    call cc_right_paren
     jc cc_call_error
     mov bx, U(token_open)
     call cc_token

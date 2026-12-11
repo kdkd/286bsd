@@ -83,3 +83,4 @@
 %define OPT_RESET 8
 %define OPT_SCAN 10
 %define OPT_BYTES 12
+%define CC_COMPOUND_TERM 0x80

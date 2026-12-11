@@ -451,8 +451,7 @@ cc_parameters:
     mov bx, U(token_void)
     call cc_token
     jnc .close
-    mov bx, U(token_rparen)
-    call cc_token
+    call cc_right_paren
     jnc .done
     call .integer
     jc .traditional
@@ -466,8 +465,7 @@ cc_parameters:
     jc .done
     mov byte [U(cc_has_args)], 1
 .close:
-    mov bx, U(token_rparen)
-    jmp cc_token
+    jmp cc_right_paren
 .traditional:
     mov bx, U(token_argc)
     call cc_token
@@ -549,8 +547,7 @@ cc_fputs_expression:
     mov bx, U(token_stdout)
     call cc_token
     jc cc_call_error
-    mov bx, U(token_rparen)
-    call cc_token
+    call cc_right_paren
     jc cc_call_error
     mov ax, WX(lib_fputs)
     jmp cc_call_native
@@ -572,8 +569,7 @@ cc_strcmp:
     call cc_string_arg
 %endif
     jc cc_call_error
-    mov bx, U(token_rparen)
-    call cc_token
+    call cc_right_paren
     jc cc_call_error
     call cc_room
     jc cc_call_error
@@ -608,8 +604,7 @@ cc_nullary_function:
     mov bx, U(token_lparen)
     call cc_token
     jc .error
-    mov bx, U(token_rparen)
-    call cc_token
+    call cc_right_paren
     pop ax
     jc cc_call_error
     jmp cc_call_native
@@ -631,8 +626,7 @@ cc_integer_function:
     jc .error
     call cc_expression
     jc .error
-    mov bx, U(token_rparen)
-    call cc_token
+    call cc_right_paren
     pop ax
     jc cc_call_error
     jmp cc_call_native
@@ -644,8 +638,7 @@ cc_string_function:
     push ax
     call cc_string_start
     jc .error
-    mov bx, U(token_rparen)
-    call cc_token
+    call cc_right_paren
     pop ax
     jc cc_call_error
     jmp cc_call_native
@@ -1010,6 +1003,8 @@ cc_escape_names db 'b',8,'n',10,'r',13,'t',9,'"', '"',39,39,92,92
 %endif
     db 0
 
+cc_right_paren:
+    mov bx, U(token_rparen)
 cc_token:
     call skip_spaces
     push si

@@ -596,8 +596,7 @@ cc_factor:
 %endif
     call cc_expression
     jc .done
-    mov bx, U(token_rparen)
-    jmp cc_token
+    jmp cc_right_paren
 .negate:
 %ifdef CF_COMMAND_OVERLAYS
     mov ax, 0xd8f7             ; neg ax
@@ -736,8 +735,7 @@ cc_cast_type:
     jc .parenthesis
     or dl, 4
 .parenthesis:
-    mov bx, U(token_rparen)
-    call cc_token
+    call cc_right_paren
     jc .restore
     pop bx
     ret
@@ -753,8 +751,7 @@ cc_sizeof:
     call cc_sizeof_type
     jc .done
     push ax
-    mov bx, U(token_rparen)
-    call cc_token
+    call cc_right_paren
     pop ax
 .done:
     ret
@@ -1264,8 +1261,7 @@ cc_compound_pointer:
 
 ; The caller emitted the current value in AX. Keep it on the worker stack
 ; while evaluating the right operand, then leave the new value in AX.
-%define CC_COMPOUND_TERM 0x80
-cc_compound_rhs:
+cc_compound_opcode:
     lodsw
     mov bx, U(cc_compound_ops)
 .lookup:
@@ -1276,9 +1272,14 @@ cc_compound_rhs:
     add bx, 2
     jmp .lookup
 .found:
+    mov al, [bx+1]
+    ret
+
+cc_compound_rhs:
+    call cc_compound_opcode
+    jc .done
     call cc_room
     jc .done
-    mov al, [bx+1]
     push ax
     push di
     mov al, 0x50                ; push ax

@@ -57,8 +57,7 @@ cc_define_helper:
     mov bx, U(token_lparen)
     call cc_token
     jc .error
-    mov bx, U(token_rparen)
-    call cc_token
+    call cc_right_paren
     jnc .frame
     mov bx, U(token_void)
     call cc_token
@@ -75,8 +74,7 @@ cc_define_helper:
     mov bx, [U(cc_defining)]
     mov byte [bx+CC_FUNC_ARGS], 2
 .finish_parameters:
-    mov bx, U(token_rparen)
-    call cc_token
+    call cc_right_paren
     jc .error
 .frame:
     call cc_frame
@@ -139,8 +137,7 @@ cc_define_helper:
     mov bx, U(token_lparen)
     call cc_token
     jc .error
-    mov bx, U(token_rparen)
-    call cc_token
+    call cc_right_paren
     jnc .signature
     mov bx, U(token_void)
     call cc_token
@@ -163,8 +160,7 @@ cc_define_helper:
     call cc_token
     jnc .parameter
 .finish_parameters:
-    mov bx, U(token_rparen)
-    call cc_token
+    call cc_right_paren
     jc .error
     jmp .signature
 .identifier_list:
@@ -285,8 +281,7 @@ cc_knr_parameters:
     mov bx, U(token_comma)
     call cc_token
     jnc .name
-    mov bx, U(token_rparen)
-    call cc_token
+    call cc_right_paren
     jc cc_call_error
     mov al, [U(cc_symbol_count)]
     mov [U(cc_signature)], al
@@ -396,8 +391,7 @@ cc_user_call:
     jc .pop_error
     jmp .argument
 .close:
-    mov bx, U(token_rparen)
-    call cc_token
+    call cc_right_paren
     pop cx
     pop bx
     jc .error
@@ -440,8 +434,7 @@ cc_user_call:
     mov al, 0x58             ; pop ax
     stosb
 .close:
-    mov bx, U(token_rparen)
-    call cc_token
+    call cc_right_paren
     pop ax
     jc .error
     jmp cc_call_native

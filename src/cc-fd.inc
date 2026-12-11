@@ -118,8 +118,7 @@ cc_execl_expression:
 .terminator:
     test ax, ax
     jnz .bad
-    mov bx, U(token_rparen)
-    call cc_token
+    call cc_right_paren
     pop cx
     jc cc_call_error
     test cx, cx
@@ -267,8 +266,7 @@ cc_fixed_arguments:
     jmp cc_fd_error
 
 cc_inline_call:
-    mov bx, U(token_rparen)
-    call cc_token
+    call cc_right_paren
     pop bx
     jc cc_call_error
     xor cx, cx
@@ -639,8 +637,7 @@ cc_fd_arg_error:
     ret
 
 cc_fd_finish:
-    mov bx, U(token_rparen)
-    call cc_token
+    call cc_right_paren
     pop ax
     jc cc_call_error
     jmp cc_call_native
@@ -970,8 +967,7 @@ cc_pointer_parenthesized:
     call cc_pointer_value
     jc .done
     pushf
-    mov bx, U(token_rparen)
-    call cc_token
+    call cc_right_paren
     pop ax
     jc .bad
     push ax

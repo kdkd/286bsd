@@ -12,8 +12,7 @@ cc_printf:
     add si, 5
     call cc_expression
     jc cc_call_error
-    mov bx, U(token_rparen)
-    call cc_token
+    call cc_right_paren
     jc cc_call_error
     mov ax, CC_DECIMAL_TARGET
     jmp cc_call_native
@@ -96,8 +95,7 @@ cc_format_literal:
 .finish:
     mov si, dx
     push cx
-    mov bx, U(token_rparen)
-    call cc_token
+    call cc_right_paren
     pop cx
     pop dx
     jc cc_call_error

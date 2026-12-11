@@ -110,15 +110,20 @@ export async function checkFileArrays(command) {
     'static const char banner[] = "IB" "M";',
     'static char mark[6] = "AT", exact[2] = "OK";',
     'int words[] = {513, -14, 7 + 9,};',
-    'int blank[2], delta = 5;',
+    'int blank[2], delta = 5, steps = 0;',
     'static int shadow(void){int words[1]={99}; return words[0];}',
+    'static int next(int i){steps++; return i;}',
     'static int probe(int i){char *p=mark; int *q=&words[i];',
+    'char mini[2]={128,0}; int work[2]={1000,2};',
     'if(sizeof banner!=4 || sizeof words!=6 || sizeof *mark!=1) return 11;',
     "if(banner[i]!='B' || banner[2]!='M' || exact[1]!='K') return 12;",
     'if(words[i]!=-14 || words[2]!=16 || shadow()!=99) return 13;',
     'if(mark[3] || blank[i]) return 14;',
     "mark[i]='B'; words[0]++; words[i]=*q+delta;",
     "if(mark[1]!='B' || *p!='A' || *q!=-9 || words[0]!=514) return 15;",
+    'mini[next(0)] |= 127; mark[i] &= 63; work[i] -= 3; words[0] += 1000; words[next(i)] ^= 7;',
+    'if(steps!=2 || mini[0]!=255 || mini[1]!=0 || mark[i]!=2 || work[0]!=1000 || work[1]!=-1) return 16;',
+    'if(words[0]!=1514 || words[i]!=-16 || words[2]!=16) return 17;',
     'return 0;}',
     'int main(void){return probe(1);}',
   ];
@@ -139,6 +144,8 @@ export async function checkFileArrays(command) {
     'int table[1]={1,2}; int main(void){return 0;}',
     'int table[257]; int main(void){return 0;}',
     'int table[256]; int main(void){puts(""); return 0;}',
+    'int main(void){int table[1]={1}; table[0]*=2; return 0;}',
+    'int main(void){char *table[1]; table[0]|=1; return 0;}',
   ]) {
     await command('write ' + source + ' ' + invalid, prompt);
     await command('cc ' + source, 'cc: unsupported syntax or size');
@@ -146,7 +153,7 @@ export async function checkFileArrays(command) {
   }
   await command('rm ' + source, prompt);
   await command('rm /spool/array-probe', prompt);
-  console.log('Passed: file-scope arrays initialize, decay, update, and keep private data for each execution.');
+  console.log('Passed: local and file-scope arrays support compound updates, evaluate indices once, and keep private data for each execution.');
 }
 
 export async function checkPointerHelpers(command) {

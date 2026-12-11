@@ -449,12 +449,24 @@ cc_array_write:
 %endif
     mov bx, U(token_equals)
     call cc_token
-    jc CC_STORE_ERROR
 %ifdef CF_COMMAND_OVERLAYS
+    mov al, 0x88              ; mov [element], al or ax
+    jnc .operation
+    cmp byte [si+1], '='
+    jne .store_error
+    call cc_compound_opcode
+    jc .store_error
+    test al, CC_COMPOUND_TERM
+    jnz .store_error
+    dec al                    ; The table holds the word encoding.
+.operation:
+    mov [U(cc_array_store_opcode)], al
     pop bx
     push bx
     test byte ARRAY_TYPE(bx), CC_ARRAY_POINTER
     jz .scalar
+    cmp al, 0x88
+    jne .store_error
     call cc_pointer_value
     jc CC_STORE_ERROR
     call cc_room
@@ -463,6 +475,8 @@ cc_array_write:
     stosw
     jmp .separator
 .scalar:
+%else
+    jc CC_STORE_ERROR
 %endif
     call cc_expression
     jc CC_STORE_ERROR
@@ -490,7 +504,7 @@ cc_array_write:
 .store:
     mov al, ARRAY_TYPE(bx)
     and al, 1
-    or al, 0x88               ; mov [element], al or ax
+    or al, [U(cc_array_store_opcode)]
     mov ah, ch
     stosw
     mov ax, dx
@@ -514,6 +528,8 @@ cc_array_write:
 %undef CC_STORE_ERROR
 
 %ifdef CF_COMMAND_OVERLAYS
+cc_array_store_opcode db 0
+
 ; Negative offsets are in the stack frame. File-scope arrays use DS.
 cc_array_direct_mode:
     mov ch, 0x86               ; [bp+disp16]
