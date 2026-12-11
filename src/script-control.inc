@@ -191,7 +191,6 @@ control_split_tail:
     cmp byte [si], ' '
     ja .bad
     call skip_spaces
-    cmp byte [si], 0
     je .inline_token
     cmp bp, U(control_word_then)
     jne .bad

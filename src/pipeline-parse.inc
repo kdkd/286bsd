@@ -236,7 +236,6 @@ parse_operators:
     jne .stderr_numbered
     inc si
     call skip_spaces
-    cmp byte [si], 0
     jne .error
     or byte [U(redirect_append)], REDIRECT_STDERR
     jmp .finish
@@ -273,7 +272,6 @@ parse_operators:
     mov byte [si], 0
     inc si
     call skip_spaces
-    cmp byte [si], 0
     jne .error
 %endif
 .finish:
@@ -402,7 +400,6 @@ parse_operand:
     push si
     mov si, di
     call skip_spaces
-    cmp byte [si], 0
     je .error_pop
     mov dx, si
     pop si
@@ -428,7 +425,6 @@ redirect_duplicate_operand:
     add dl, 2
     inc si
     call skip_spaces
-    cmp byte [si], 0
     jne .bad
     clc
     ret

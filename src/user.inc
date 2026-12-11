@@ -518,6 +518,7 @@ print_number:
     loop .digit
     ret
 
+; Leave SI at the next nonspace byte and set ZF at the end of the string.
 skip_spaces:
     cmp byte [si], 0
     je .done

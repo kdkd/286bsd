@@ -78,7 +78,6 @@ case_try_capture:
     cmp byte [si], ' '
     ja .invalid
     call skip_spaces
-    cmp byte [si], 0
     je .body
     push di
     mov di, si
@@ -137,7 +136,6 @@ case_queue_arms:
     ja .unchanged
     mov bx, si
     call skip_spaces
-    cmp byte [si], 0
     je .unchanged
     mov di, si
     call control_queue_tail
@@ -168,7 +166,6 @@ case_read_subject:
     jne .invalid
     add si, 2
     call skip_spaces
-    cmp byte [si], 0
     jne .invalid
     clc
 .done:
@@ -339,7 +336,6 @@ case_inline_body:
     jne .keep
     inc si
     call skip_spaces
-    cmp byte [si], 0
     je .end_arm
     push di
     mov di, si

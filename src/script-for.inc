@@ -41,7 +41,6 @@ loop_open:
     cmp byte [si], ' '
     ja .bad
     call skip_spaces
-    cmp byte [si], 0
     je .name
     cmp word [si], 'in'
     jne .bad
@@ -74,7 +73,6 @@ loop_open:
     mov bx, U(script_loop_words)
 .word:
     call skip_spaces
-    cmp byte [si], 0
     je .ready
     mov di, U(var_value)
     call shell_decode_word
