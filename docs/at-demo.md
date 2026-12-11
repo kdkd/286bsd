@@ -193,6 +193,13 @@ The AT built the CF version of `dd` from the mounted source tree.
 On the serial console, it copied 2,048 complete 512-byte records from
 `/dev/zero` to `/dev/null` in 3.12 seconds. It reported 1,048,576 bytes
 transferred. A later run on the updated server took 3.08 seconds.
+Reading one MiB from the boot image on the DOS CF partition took
+10.61 seconds, about 97 KiB/s, with zero ATA transfer errors.
+
+The GCC IA-16 OpenSSL AES benchmark encrypted 65,536 bytes in
+8.60 seconds on the AT. The final ciphertext block was
+`76fef326738cfefa4fad3e070e319dc5`, matching the Mac and both emulators.
+[AES benchmark build instructions](ia16.md#benchmark-openssl-aes)
 
 The native compiler built both SHA-256 versions on the 6 MHz AT. Each
 version hashed the same 6,959-byte source file twice. The previous
@@ -222,6 +229,13 @@ The GCC IA-16 `unzip` listed and streamed members on the AT. It
 verified a 160 KiB deflated member with a data descriptor in 18.93
 seconds and returned status 1 for the same member with a damaged CRC.
 The driver reported zero ATA transfer errors.
+
+The next FreeDOS update booted the new image and preserved the prior
+boot pair. From a file on the DOS partition, a shell script verified
+attached input redirection, a native C reader sharing the descriptor's
+position, `head` and `tail`, and descriptor close. The same boot also
+passed `md5 -q -s abc` and `less -F`. `dmesg` reported the 6 MHz 80286,
+80287 and NE2000 MAC address `00:40:c7:22:15:5a`.
 
 GCC IA-16 builds of the original FreeBSD 2.2.8 `fold` and `colrm` ran on
 the same AT after their CompactFlash copies passed `cksum`. `fold`
