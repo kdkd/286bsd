@@ -6608,6 +6608,15 @@ async function checkExtendedShellVariables(serial) {
     }
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
+      await command('FIRST=existing', prompt);
+      await command('export FIRST SECOND="two words" THIRD=', prompt);
+      const exported = await command('env', prompt);
+      for (const entry of ['FIRST=existing', 'SECOND=two words', 'THIRD=']) {
+        assert.ok(exported.includes(`\r\n${entry}\r\n`), exported);
+      }
+      await command('export SECOND=changed 1INVALID', 'sh: expected NAME or NAME=value');
+      await command('echo "$SECOND"', '\r\ntwo words\r\n');
+      await command('unset FIRST SECOND THIRD', prompt);
       const output = await command('sh /spool/vars.sh', prompt);
       for (const line of ['length=96', 'nested=inner', 'child=child:removed',
         'outer=caller:96', 'parsed=n:value', 'trim=prefix', 'restored=96:/spool:/bin',

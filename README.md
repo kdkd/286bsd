@@ -564,7 +564,7 @@ Use `export PATH=/dir:/other` to search directories for native commands.
 The disk-loaded shell accepts relative paths and uses the current directory
 for empty entries. `which` reports the selected command.
 The disk-loaded shell also accepts `NAME=value`, `$NAME`, `${NAME}`,
-`export NAME`, and `unset [-v] NAME ...`. The variable table is private to each
+`export NAME[=VALUE] ...`, and `unset [-v] NAME ...`. The variable table is private to each
 terminal session. It holds 1,280 bytes of names, values, and record data
 in conventional memory. With enough extended memory for the private
 segments, each terminal gets a 4 KiB variable table.

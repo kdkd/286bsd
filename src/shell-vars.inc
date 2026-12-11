@@ -689,14 +689,35 @@ overlay_export:
     je env_list_exports
     cmp byte [U(substitution_active)], 0
     jne substitute_syntax
-    mov byte [U(var_export)], 1
-    call shell_name
-    jc shell_bad_assignment
-    cmp byte [si], '='
-    je shell_assign_value
-    call skip_spaces
+    push si
+.validate:
+    call shell_read_export
+    jc .invalid
     cmp byte [si], 0
-    jne shell_bad_assignment
+    jne .validate
+    pop si
+.store:
+    call shell_read_export
+    push si
+    mov byte [U(var_export)], 1
+    test ah, ah
+    jz .existing
+    call shell_assign_prepared
+    jmp .advance
+.existing:
+    call .export_name
+.advance:
+    pop si
+    test ax, ax
+    jnz .done
+    cmp byte [si], 0
+    jne .store
+.done:
+    ret
+.invalid:
+    pop si
+    jmp shell_bad_assignment
+.export_name:
     call shell_find_var
     jc .new
     push es
@@ -716,6 +737,25 @@ overlay_export:
     jnc ok
     mov byte [U(var_value)], 0
     jmp shell_store_var
+
+; Parse NAME or NAME=VALUE. AH is set for an assignment.
+shell_read_export:
+    call shell_name
+    jc .invalid
+    cmp byte [si], '='
+    je .assignment
+    cmp byte [si], ' '
+    ja .invalid
+    call skip_spaces
+    xor ah, ah
+    ret
+.assignment:
+    call shell_read_assignment_value
+    mov ah, 1
+    ret
+.invalid:
+    stc
+    ret
 
 shell_assign:
     push si
@@ -749,11 +789,6 @@ shell_assign:
     pop si
     jmp shell_bad_assignment
 
-shell_assign_value:
-    call shell_read_assignment_value
-    jc shell_bad_assignment
-    cmp byte [si], 0
-    jne shell_bad_assignment
 shell_assign_prepared:
     mov si, U(var_name)
     mov di, U(var_path)
