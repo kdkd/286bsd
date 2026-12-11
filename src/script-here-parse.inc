@@ -152,7 +152,8 @@ script_join_lines:
     mov bx, [U(script_depth)]
     test bx, bx
     jz .append
-    test byte [U(script_arms)+bx-2], IF_CASE_PATTERN
+    ; Skipped commands still need to balance quotes before the next keyword.
+    test byte [U(script_arms)+bx-2], IF_CASE_PATTERN | IF_SKIP
     jz .append
     mov cx, U(script_body)+SCRIPT_PATTERN_BYTES-1
 .append:

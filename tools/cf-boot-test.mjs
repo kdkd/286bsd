@@ -6160,6 +6160,8 @@ async function checkScriptComments(serial) {
     'echo continued-\\', 'command', 'echo "quoted\\', 'value"',
     'echo "double', 'quoted" # trailing comment',
     "echo 'single", "# quoted'", 'VALUE="one', 'two"; echo "$VALUE"',
+    'if false; then', 'echo "skipped ' + 'a'.repeat(112),
+    'b'.repeat(112) + '"', 'fi', 'echo waited for quote',
     'VALUE="$(echo "before\'after")" # after substitution',
     'echo "value=$VALUE"',
     'echo keep # ignore \\', 'echo following',
@@ -6186,7 +6188,7 @@ async function checkScriptComments(serial) {
         'literal }; default; value', 'braced=kept', 'checking', 'brace-if', 'inner',
         'brace-alternative', 'in-pipe', 'brace-conjunction',
         'double\nquoted', 'single\n# quoted', 'one\ntwo', "value=before'after",
-        'folded-case', '# literal document', 'before-write']) {
+        'waited for quote', 'folded-case', '# literal document', 'before-write']) {
         assert.ok(output.includes('\r\n' + line + '\r\n'), output);
       }
       assert.doesNotMatch(output, /skipped|invalid|expected NAME/);
