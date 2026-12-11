@@ -2231,13 +2231,19 @@ capture_limit_reached:
 
 proc_sleep_spawn:
     mov ax, [bp+F_BX]
-    cmp ax, 300
+%ifdef CF_COMMAND_OVERLAYS
+    cmp ax, SLEEP_MAX_TICKS
+%else
+    cmp ax, SLEEP_MAX_SECONDS
+%endif
     ja syscall.invalid
     call alloc_child
     jc syscall.invalid
     call swap_claim
     jc syscall.invalid
+%ifndef CF_COMMAND_OVERLAYS
     imul ax, ax, 100
+%endif
     add ax, [ticks]
     mov [ss:WORKER_DEADLINE_OFFSET+bx], ax
     mov word [ss:WORKER_KIND_OFFSET+bx], 4
@@ -2257,7 +2263,7 @@ proc_sleep_block:
     cmp bx, 2*TTY_COUNT
     jb syscall.invalid
     mov ax, [bp+F_BX]
-    cmp ax, 300
+    cmp ax, SLEEP_MAX_SECONDS
     ja syscall.invalid
     test ax, ax
     jz sys_return

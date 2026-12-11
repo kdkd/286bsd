@@ -698,6 +698,7 @@ the shell using either short names or their system paths.
 
 Run `sleep 30 &` or `spin`, then use `jobs`, `ps`, `fg PID`, and
 `bg PID`. Ctrl-C terminates a foreground child and Ctrl-Z stops it.
+On disk-loaded CF images, `sleep .25` waits for a quarter second.
 `stop PID`, `kill PID`, and `wait PID` work from the prompt. `wait`
 collects the child’s status and releases its slot. Job control is
 session-local and operates on individual children. Pipelines run

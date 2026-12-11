@@ -604,6 +604,19 @@ async function checkTimePipeline(serial) {
     assert.ok(interval, elapsed);
     assert.ok(Number(interval[1]) >= 1, elapsed);
     await command('echo $?', '\r\n0\r\n');
+    for (const [duration, ticks] of [['.001', 1], ['0.205', 21]]) {
+      const sample = await command('time sleep ' + duration, '\r\nreal ');
+      const parts = sample.match(report);
+      assert.ok(parts && Number(parts[1]) * 100 + Number(parts[2]) >= ticks, sample);
+      await command('echo $?', '\r\n0\r\n');
+    }
+    await command('sleep .25 &', 'started PID ');
+    await command('wait $!', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    for (const bad of ['.', '0.1.2', '300.0001']) {
+      await command('sleep ' + bad, 'usage: sleep');
+      await command('echo $?', '\r\n1\r\n');
+    }
 
     const pipeline = await command('time echo cf-pipeline | grep cf > /tmp/timed', '\r\nreal ');
     assert.match(pipeline, report);
