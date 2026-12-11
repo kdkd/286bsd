@@ -164,7 +164,7 @@ async function checkLargeExecStaging(serial) {
     await command('echo $?', '\r\n77\r\n');
     await command('rm /spool/stage-test /spool/stage-replace /spool/stage-replace.c', prompt);
   }, 10000, '3M');
-  console.log('Passed: launch and execl load a full 23 KiB executable while the assembler uses disk work extents.');
+  console.log(`Passed: launch and execl load a full ${bytes / 1024} KiB executable while the assembler uses disk work extents.`);
 }
 
 async function checkAllocator(serial) {
@@ -3707,11 +3707,13 @@ async function checkExtendedNativeText(serial) {
   writeFileSync(program, executable);
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'ext-invalid', program]);
   try {
-    await withGuest(serial, async (_guest, expect, command) => {
-      await expect(prompt);
-      await command('/spool/extended', prompt);
-      await command('echo $?', '\r\n1\r\n');
-    });
+    for (const ram of ['1M', '2096K']) {
+      await withGuest(serial, async (_guest, expect, command) => {
+        await expect(prompt);
+        await command('/spool/extended', 'no free process slot');
+        await command('echo $?', '\r\n1\r\n');
+      }, 10000, ram);
+    }
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
       await command('/spool/extended', prompt);
@@ -3726,7 +3728,7 @@ async function checkExtendedNativeText(serial) {
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log(`Passed: ${size / 1024} KiB executables launch by pathname and execv, protect their text from sbrk, and require extended RAM.`);
+  console.log(`Passed: ${size / 1024} KiB executables launch by pathname and execv, protect their text from sbrk, and require full worker arenas.`);
 }
 
 async function checkExtendedBinaryTools(serial) {

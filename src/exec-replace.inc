@@ -539,6 +539,8 @@ exec_validate_large:
     jne .bad
     add ax, EXEC_HEAP_ORIGIN+1
     and ax, -2
+    cmp ax, [boot_worker_heap_limit]
+    ja .bad
     mov word [execl_record], 0
     mov [execl_large_segment], es
     mov [execl_large_offset], si
