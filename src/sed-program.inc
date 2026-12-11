@@ -1,16 +1,9 @@
-; A script keeps two pattern spaces and up to four compiled expressions
-; in the compiler's scratch area. The stream reader uses the first space.
+; Pattern spaces, script text, and compiled expressions share the compiler's
+; scratch area. The stream reader uses the first space.
 %define SED_PROGRAM_BYTES 1024
-%define SED_NODE_WORDS (RX_MAX*RX_BYTES/2)
-%define SED_CLASS_WORDS (RX_CLASS_MAX*16)
-%define SED_PROGRAM_STAGE_BYTES (8+2*SED_NODE_WORDS+2*SED_CLASS_WORDS)
-%define SED_PROGRAM_BANK_BYTES (SED_PROGRAM_MAX*SED_PROGRAM_STAGE_BYTES)
 sed_program_buffer equ cc_source+SED_PROGRAM_BYTES
-sed_program_bank equ sed_program_buffer+SED_PROGRAM_BYTES
-sed_program_text equ sed_program_bank+SED_PROGRAM_BANK_BYTES
-%if 2*SED_PROGRAM_BYTES+SED_PROGRAM_BANK_BYTES+SED_PROGRAM_MAX*(LINE_MAX+1) > CC_SOURCE_MAX+1
-    %error Sed program exceeds compiler scratch
-%endif
+sed_program_text equ sed_program_buffer+SED_PROGRAM_BYTES
+sed_program_limit_address equ cc_source+CC_SOURCE_MAX+1
 
 ; Decode one substitution in place. Carry reports usage, with nonzero
 ; AX for an invalid expression.
@@ -79,7 +72,7 @@ sed_run_program:
     add bx, U(sed_scripts)
     mov [U(sed_program_scripts_end)], bx
     mov bx, U(sed_scripts)
-    mov di, U(sed_program_bank)
+    mov di, [U(sed_script_end)]
 .compile:
     mov si, [bx]
     cmp byte [si], 's'
@@ -91,6 +84,16 @@ sed_run_program:
     call sed_regexp_compile
     jc .regexp_error
     pop di
+    ; Save only initialized nodes and classes. Check the whole record
+    ; before writing it so an overlarge program fails before reading input.
+    mov bx, [U(rx_free)]
+    sub bx, U(rx_nodes)
+    mov dx, [U(rx_free_class)]
+    sub dx, U(rx_classes)
+    lea ax, [bx+di+10]
+    add ax, dx
+    cmp ax, U(sed_program_limit_address)
+    ja .discard_stage
     mov ax, [U(rx_entry)]
     stosw
     mov ax, [U(rx_free)]
@@ -101,10 +104,14 @@ sed_run_program:
     mov ah, [U(replace_delimiter)]
     stosw
     mov si, U(rx_nodes)
-    mov cx, SED_NODE_WORDS
+    mov cx, bx
+    shr cx, 1
     rep movsw
+    mov ax, dx
+    shr ax, 1
+    stosw
     mov si, U(rx_classes)
-    mov cx, SED_CLASS_WORDS
+    mov cx, ax
     rep movsw
     pop bx
 .next:
@@ -136,9 +143,13 @@ sed_run_program:
     cmp ax, 'q'
     jne sed_program_usage
 .store_command:
-    mov word [di], 0
-    mov [di+2], ax
-    add di, SED_PROGRAM_STAGE_BYTES
+    cmp di, U(sed_program_limit_address)-4
+    ja .workspace
+    xchg ax, dx
+    xor ax, ax
+    stosw
+    xchg ax, dx
+    stosw
     jmp .next
 .parse_error:
     test ax, ax
@@ -150,6 +161,12 @@ sed_run_program:
     pop di
     pop bx
     jmp sed_regexp_invalid
+.discard_stage:
+    pop bx
+.workspace:
+    say sed_workspace_error
+    mov ax, 1
+    ret
 
 sed_program_usage:
     say sed_program_error
@@ -161,7 +178,7 @@ sed_program_line:
     ja .overflow
     mov [U(sed_program_line_start)], si
     mov [U(sed_program_line_size)], cx
-    mov si, U(sed_program_bank)
+    mov si, [U(sed_script_end)]
 .stage:
     lodsw
     test ax, ax
@@ -176,10 +193,13 @@ sed_program_line:
     mov [U(replace_delimiter)], ah
     mov word [U(rx_generation)], 0
     mov di, U(rx_nodes)
-    mov cx, SED_NODE_WORDS
+    mov cx, [U(rx_free)]
+    sub cx, di
+    shr cx, 1
     rep movsw
+    lodsw
     mov di, U(rx_classes)
-    mov cx, SED_CLASS_WORDS
+    mov cx, ax
     rep movsw
     push si
     mov si, [U(sed_program_line_start)]
@@ -218,7 +238,6 @@ sed_program_line:
     ret
 .line_command:
     lodsw
-    add si, SED_PROGRAM_STAGE_BYTES-4
     cmp al, 'd'
     je .done
     cmp al, 'q'
@@ -243,6 +262,8 @@ sed_program_line:
     mov byte [U(sed_program_failed)], 1
     stc
     ret
+
+sed_workspace_error db "sed: script exceeds workspace",13,10,0
 
 sed_write_replacement_byte:
     cmp word [U(sed_program_end)], 0

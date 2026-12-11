@@ -710,7 +710,7 @@ filter_fold_compare:
 
 %define SED_REPLACE_ALL 1
 %define SED_REPLACE_PRINT 2
-%define SED_PROGRAM_MAX 4
+%define SED_PROGRAM_MAX 8
 
 cmd_sed:
 %ifdef CF_COMMAND_OVERLAYS
@@ -1339,7 +1339,7 @@ sed_scripts times SED_PROGRAM_MAX dw 0
 sed_before dd 0
 sed_selected dd 0
 sed_line_limit db "sed: input line too long",13,10,0
-sed_script_error db "sed: limit of four script lines, 159 bytes each",13,10,0
+sed_script_error db "sed: limit of eight script lines, 159 bytes each",13,10,0
 %endif
 
 cmd_tr:
