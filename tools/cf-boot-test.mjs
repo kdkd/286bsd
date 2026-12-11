@@ -3903,7 +3903,7 @@ async function checkMd5(serial, fixture) {
     console.log('Passed: eight-stage pipelines carry spilled binary input and reject a ninth stage before execution.');
     await command('md5 /spool/absent', 'No such file');
     await command('echo $?', '\r\n1\r\n');
-    await command('man 1 md5', 'calculate an MD5 file checksum');
+    await command('man 1 md5 | head -n 5', 'calculate an MD5 file checksum');
     const rootNotes = '/root/README';
     const notes = readFileSync('rootfs' + rootNotes, 'utf8').replace(/\r?\n/g, '\r\n');
     assert.ok(notes.length > 2560);
