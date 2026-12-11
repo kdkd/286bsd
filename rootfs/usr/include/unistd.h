@@ -38,8 +38,11 @@ void sync(void);
 int getopt(int, char * const [], const char *);
 /* A boot record returns its byte length, or zero at EOF. ATINFO_SPOOL
  * returns the used slot count in the low byte and free count in the high
- * byte. Errors return -1. Boot records include a trailing NUL. */
+ * byte. ATINFO_MEMORY returns 12 bytes of little-endian KiB counts:
+ * total, resident, free worker banks, kernel, reserved, and unmanaged.
+ * Errors return -1. Boot records include a trailing NUL. */
 #define ATINFO_SPOOL 0xffff
+#define ATINFO_MEMORY 0xfffd
 int atinfo(unsigned int, void *, size_t);
 void *sbrk(int);
 extern char *optarg;

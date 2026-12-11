@@ -913,6 +913,8 @@ proc_atinfo:
     je .spool
     cmp si, -2
     je npx_sqrt
+    cmp si, ATINFO_MEMORY
+    je .memory
     cmp si, BOOT_MESSAGE_COUNT
     jae vfs_empty
     shl si, 1
@@ -947,6 +949,40 @@ proc_atinfo:
 .spool:
     mov word [bp+F_BX], DISKCTL_SPOOL_COUNTS
     jmp proc_spool_usage
+.memory:
+    cmp word [bp+F_CX], ATINFO_MEMORY_BYTES
+    jne syscall.invalid
+    cmp word [bp+F_DX], 0
+    je syscall.invalid
+    call vfs_user_buffer
+    jc syscall.invalid
+    xor bx, bx
+    xor di, di
+.resident:
+    call top_resident
+    add bx, ax
+    add di, 2
+    cmp di, 2*PROC_COUNT
+    jb .resident
+    push bp
+    call memory_accounting
+    mov si, bp
+    pop bp
+    push di
+    mov di, [bp+F_DX]
+    stosw                      ; total
+    mov ax, bx
+    stosw                      ; resident
+    pop ax
+    stosw                      ; free worker banks
+    mov ax, cx
+    stosw                      ; kernel
+    mov ax, si
+    stosw                      ; reserved
+    mov ax, dx
+    stosw                      ; unmanaged
+    mov ax, ATINFO_MEMORY_BYTES
+    jmp sys_return
 
 ; The interrupt gate keeps this short operation exclusive. EM keeps ESC
 ; instructions in user programs from changing the kernel's x87 state.

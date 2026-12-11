@@ -504,10 +504,44 @@ top_cpu_summary:
     popa
     ret
 
-; BX is the resident user memory in 256-byte units. Only unclaimed
-; worker banks are immediately available to start or page in a job.
 top_memory_summary:
     pusha
+    push dx
+    call memory_accounting
+    mov si, sp
+    xchg dx, [ss:si]             ; Restore the terminal, save unmanaged KiB.
+    mov si, top_mem
+    call tty_puts
+    call kdecimal
+    mov si, top_mem_total
+    call tty_puts
+    mov ax, bx
+    call kdecimal
+    mov si, top_res
+    call tty_puts
+    mov ax, di
+    call kdecimal
+    mov si, top_mem_free
+    call tty_puts
+    mov ax, cx
+    call kdecimal
+    mov si, top_mem_kernel
+    call tty_puts
+    mov ax, bp
+    call kdecimal
+    mov si, top_mem_reserved
+    call tty_puts
+    pop ax
+    call kdecimal
+    mov si, top_mem_unmanaged
+    call tty_puts
+    popa
+    ret
+
+; BX starts with resident user memory in 256-byte units. Return total,
+; resident, free banks, kernel, reserved, and unmanaged KiB in AX, BX,
+; DI, CX, BP, and DX respectively.
+memory_accounting:
     shr bx, 2
     xor di, di
     mov si, swap_owner
@@ -568,43 +602,17 @@ top_memory_summary:
     sub bp, bx
     sub bp, di
 
-    mov si, top_mem
-    call tty_puts
     mov ax, [boot_kib]
     add ax, [boot_extended]
-    call kdecimal
+    mov dx, ax
     mov si, bx
     add si, di
     add si, cx
     add si, bp
-    sub ax, si
-    jae .print
-    xor ax, ax
-.print:
-    push ax
-    mov si, top_mem_total
-    call tty_puts
-    mov ax, bx
-    call kdecimal
-    mov si, top_res
-    call tty_puts
-    mov ax, di
-    call kdecimal
-    mov si, top_mem_free
-    call tty_puts
-    mov ax, cx
-    call kdecimal
-    mov si, top_mem_kernel
-    call tty_puts
-    mov ax, bp
-    call kdecimal
-    mov si, top_mem_reserved
-    call tty_puts
-    pop ax
-    call kdecimal
-    mov si, top_mem_unmanaged
-    call tty_puts
-    popa
+    sub dx, si
+    jae .ready
+    xor dx, dx
+.ready:
     ret
 
 proc_user_column:

@@ -78,6 +78,7 @@ try {
   assert.match(report, /wdc0: ATA PIO/);
   const slots = report.match(/\/spool: (\d+) used, (\d+) free slots/);
   assert.ok(slots, report);
+  assert.match(report, /KiB total=\d+ resident=\d+ free=\d+ kernel=\d+ reserved=\d+ unmanaged=\d+/);
   await command('write /spool/newfile live usage', 'at286% ');
   const now = await request('/cgi-bin/status?format=text');
   assert.equal(now.status, 200);

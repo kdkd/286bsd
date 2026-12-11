@@ -425,8 +425,12 @@ try {
     await checkSha256(command);
     const atinfo = await command('atinfo -g', 'Content-Type: text/plain\r\n\r\n');
     assert.match(atinfo, /\r\n\/spool: \d+ used, \d+ free slots\r\n/);
+    const memory = atinfo.match(/\r\nKiB total=(\d+) resident=(\d+) free=(\d+) kernel=(\d+) reserved=(\d+) unmanaged=(\d+)\r\n/);
+    assert.ok(memory, atinfo);
+    assert.equal(Number(memory[1]), memory.slice(2).reduce((sum, value) => sum + Number(value), 0));
+    await command('top -b 1', `Mem: ${memory[1]}K total`);
     assert.equal(atinfo.replace('atinfo -g\r\nContent-Type: text/plain\r\n\r\n', '')
-      .replace(/\/spool: \d+ used, \d+ free slots\r\n/, ''),
+      .replace(/\/spool: \d+ used, \d+ free slots\r\n/, '').replace(memory[0].slice(2), ''),
       bootLog.replace('dmesg\r\n', ''));
     await command('getconf OPEN_MAX', '\r\n10\r\n');
     await command("awk -F: '/root/ {print $1, NF}' /etc/passwd", '\r\nroot 7\r\n');

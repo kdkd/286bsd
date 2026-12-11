@@ -567,6 +567,8 @@
 %define SYS_EXECVP    113
 %define SYS_DATEINFO  114
 %define SYS_ATINFO    115
+%define ATINFO_MEMORY 0xfffd
+%define ATINFO_MEMORY_BYTES 12
 %define SYS_SCRIPT_FRAME 116
 %define SYS_MONOTONIC 117
 %define SYS_SBRK 118

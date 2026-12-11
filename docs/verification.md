@@ -147,9 +147,10 @@ The AT ran `ntpdate -q` against a local NTP test responder and printed
 the expected UTC timestamp while leaving the guest clock unchanged.
 
 On the split-shell builds, `atinfo -g` writes a plain-text CGI document
-with the boot records and live `/spool` usage. The server release checks
-the boot records against `dmesg`. The HTTP test checks GET, HEAD, and
-resource counts before and after a CF write.
+with the boot records, live `/spool` usage, and the memory breakdown
+used by `top`. The server release checks the boot records against
+`dmesg`. The HTTP test checks GET, HEAD, and resource counts before and
+after a CF write.
 
 The IBM AT compiled `atinfo` on the CF image and served the report over
 NE2000. A LAN client received the report in about 1.6 seconds. HEAD
