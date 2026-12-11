@@ -2242,7 +2242,7 @@ proc_sleep_spawn:
     call swap_claim
     jc syscall.invalid
 %ifndef CF_COMMAND_OVERLAYS
-    imul ax, ax, 100
+    imul ax, ax, byte 100
 %endif
     add ax, [ticks]
     mov [ss:WORKER_DEADLINE_OFFSET+bx], ax
@@ -2267,7 +2267,7 @@ proc_sleep_block:
     ja syscall.invalid
     test ax, ax
     jz sys_return
-    imul ax, ax, 100
+    imul ax, ax, byte 100
     add ax, [ticks]
     mov [ss:WORKER_DEADLINE_OFFSET+bx], ax
 sleep_suspend:

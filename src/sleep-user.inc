@@ -50,7 +50,7 @@ sleep_duration:
     jnz .bad
     cmp ax, SLEEP_MAX_SECONDS
     ja .bad
-    imul ax, ax, 100
+    imul ax, ax, byte 100
     cmp byte [si], '.'
     jne .end
 .fraction:
