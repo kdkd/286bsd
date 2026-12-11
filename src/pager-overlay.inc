@@ -32,7 +32,3 @@ pager_dword_field:
 %undef cmd_id
 %undef cmd_groups
 %undef cmd_whoami
-%define cmd_sleep overlay_sleep
-%include "sleep-user.inc"
-sleep_data
-%undef cmd_sleep

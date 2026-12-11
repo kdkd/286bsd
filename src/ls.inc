@@ -13,6 +13,7 @@
 %define LS_DEPTH_LIMIT 16
 %define LS_DIR_SUFFIX 32
 %define LS_ACROSS 64
+%define LS_COMMAS 128
 %define LS_RECENT_DAYS 182
 %define LSE_LOW 2
 %define LSE_HIGH 4
@@ -87,6 +88,7 @@ cmd_ls:
 .long:
     cmp al, 'l'
     jne .columns
+    and byte [U(ls_extended_flags)], 0xff-LS_COMMAS
     and byte [U(ls_flags)], 0xff-LS_COLUMNS
     or byte [U(ls_flags)], LS_LONG
     jmp .flag
@@ -100,12 +102,20 @@ cmd_ls:
     jne .one
     or byte [U(ls_extended_flags)], LS_ACROSS
 .enable_columns:
+    and byte [U(ls_extended_flags)], 0xff-LS_COMMAS
     and byte [U(ls_flags)], 0xff-LS_LONG
     or byte [U(ls_flags)], LS_COLUMNS
     jmp .flag
 .one:
     cmp al, '1'
+    jne .commas
+    and byte [U(ls_extended_flags)], 0xff-LS_COMMAS
+    jmp short .disable_columns
+.commas:
+    cmp al, 'm'
     jne .reverse
+    or byte [U(ls_extended_flags)], LS_COMMAS
+.disable_columns:
     and byte [U(ls_flags)], ~(LS_LONG | LS_COLUMNS)
     jmp .flag
 .reverse:
@@ -154,6 +164,11 @@ cmd_ls:
     call skip_spaces
     jmp .operand
 .path:
+    test byte [U(ls_extended_flags)], LS_COMMAS
+    jz .ordinary
+    sys SYS_TERMSIZE
+    mov [U(ls_comma_width)], ax
+.ordinary:
 %ifdef CF_COMMAND_OVERLAYS
     call ls_clock_snapshot
 %endif
@@ -348,6 +363,7 @@ ls_tree:
     mov word [U(listing_consumer)], U(ls_stream)
     mov si, [U(ls_operand)]
     call ls_scan
+    call ls_comma_finish
     test ax, ax
     jnz ls_path_error
     call ls_recursive_enabled
@@ -462,6 +478,7 @@ ls_reset:
     mov word [U(ls_tail)], U(ls_head)
     mov word [U(ls_count)], 0
     mov word [U(ls_width)], 0
+    mov word [U(ls_comma_column)], 0
     mov ax, [U(ls_arena_base)]
     mov [U(ls_end)], ax
     mov byte [U(ls_overflow)], 0
@@ -620,6 +637,8 @@ ls_collect:
 ls_emit:
     cmp word [U(ls_head)], 0
     je ok
+    test byte [U(ls_extended_flags)], LS_COMMAS
+    jnz ls_comma_list
     test byte [U(ls_flags)], LS_COLUMNS
     jz .single
     add word [U(ls_width)], 2
@@ -757,11 +776,65 @@ ls_record:
     pop bx
     ret
 
+ls_comma_list:
+    mov bx, [U(ls_head)]
+.item:
+    call ls_record
+    mov bx, [bx]
+    test bx, bx
+    jnz .item
+    xor ax, ax
+ls_comma_finish:
+    cmp word [U(ls_comma_column)], 0
+    je .done
+    push ax
+    say newline
+    pop ax
+.done:
+    ret
+
+; SI is the name and DX its kind. Keep room for the next separator.
+ls_comma_prefix:
+    pusha
+    call ls_name_length
+    mov bx, ax
+    call ls_suffix
+    test al, al
+    jz .measure
+    inc bx
+.measure:
+    mov cx, [U(ls_comma_column)]
+    jcxz .start
+    lea cx, [bx+2]
+    add cx, [U(ls_comma_column)]
+    push bx
+    push cx
+    mov al, ','
+    call print_char
+    pop cx
+    pop bx
+    cmp cx, [U(ls_comma_width)]
+    jae .wrap
+    mov [U(ls_comma_column)], cx
+    call print_space
+    jmp .done
+.wrap:
+    push bx
+    say newline
+    pop bx
+.start:
+    mov [U(ls_comma_column)], bx
+.done:
+    popa
+    ret
+
 ls_stream:
     pusha
     call ls_visible
     jc .done
     call ls_print_item
+    test byte [U(ls_extended_flags)], LS_COMMAS
+    jnz .done
     say newline
 .done:
     popa
@@ -769,6 +842,10 @@ ls_stream:
     ret
 
 ls_print_item:
+    test byte [U(ls_extended_flags)], LS_COMMAS
+    jz .mode_check
+    call ls_comma_prefix
+.mode_check:
     push si
     push dx
     test byte [U(ls_flags)], LS_LONG
@@ -1108,9 +1185,11 @@ ls_end dw 0
 ls_count dw 0
 ls_width dw 0
 ls_rows dw 0
+ls_comma_width dw 0
+ls_comma_column dw 0
 ls_dots db "..",0
 ls_size_units db "KMG"
-ls_usage db "usage: ls [-1ACFRSTadfhlprtx] [PATH ...]",13,10,0
+ls_usage db "usage: ls [-1ACFRSTadfhlmprtx] [PATH ...]",13,10,0
 ls_heading db ":",13,10,0
 ls_error_prefix db "ls: ",0
 ls_error_message db ": No such file or directory",13,10,0

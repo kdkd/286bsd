@@ -153,7 +153,7 @@ overlay_command cmd_diskctl, 2, overlay_diskctl
 overlay_command cmd_sync, 2, overlay_sync
 overlay_command cmd_touch, CF_FILES_OVERLAY, overlay_touch
 overlay_command cmd_top, 3, overlay_top
-overlay_command cmd_sleep, CF_PAGER_OVERLAY, overlay_sleep
+overlay_command cmd_sleep, 3, overlay_sleep
 overlay_command make_expand_recipe, CF_BUILD_OVERLAY, overlay_make_recipe
 overlay_command make_report_ignored, CF_FILES_OVERLAY, overlay_make_ignored
 overlay_command make_next_dependency, CF_BUILD_OVERLAY, overlay_make_next_dependency

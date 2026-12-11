@@ -10,7 +10,6 @@ shell_import "pager_asm_end_line", asm_end_line
 shell_import "pager_asm_number", asm_number
 shell_import "pager_cc_source", cc_source
 shell_import "pager_copy_string", copy_string
-shell_import "pager_decimal_argument", decimal_argument
 shell_import "pager_ed_path", ed_path
 shell_import "pager_emit_text_line", emit_text_line
 shell_import "pager_erased", erased
@@ -21,8 +20,6 @@ shell_import "pager_file_kind", file_kind
 shell_import "pager_file_mtime", file_mtime
 shell_import "pager_file_target_path", file_target_path
 shell_import "pager_files", files
-shell_import "pager_flag_background", flag_background
-shell_import "pager_foreground", foreground
 shell_import "pager_group_capture_active", group_capture_active
 shell_import "pager_group_merge_stderr", group_merge_stderr
 shell_import "pager_history_entry", history_entry
@@ -57,8 +54,6 @@ shell_import "pager_pipe_count", pipe_count
 shell_import "pager_pipe_disk_name", pipe_disk_name
 shell_import "pager_pipe_index", pipe_index
 shell_import "pager_shell_stdin_terminal", shell_stdin_terminal
-shell_import "pager_pipe_stage", pipe_stage
-shell_import "pager_pipeline_syntax", pipeline_syntax
 shell_import "pager_print", print
 shell_import "pager_print_char", print_char
 shell_import "pager_print_dword", print_dword
@@ -79,7 +74,6 @@ shell_import "pager_shell_signed_integer", shell_signed_integer
 shell_import "pager_skip_spaces", skip_spaces
 shell_import "pager_sort_table", sort_table
 shell_import "pager_spool_root_path", spool_root_path
-shell_import "pager_split_argument", split_argument
 shell_import "pager_spool_stat", spool_stat
 shell_import "pager_stderr_to_null", stderr_to_null
 shell_import "pager_stderr_descriptor", stderr_descriptor

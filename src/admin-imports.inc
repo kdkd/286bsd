@@ -30,6 +30,7 @@ admin_import "print_stderr", print_stderr
 admin_import "bsd_last_slash", bsd_last_slash
 admin_import "asm_number", asm_number
 admin_import "asm_prefix", asm_prefix
+admin_import "announce_job", announce_job
 admin_import "bootstrap_output", bootstrap_output
 admin_import "cc_source", cc_source
 admin_import "print_session_tty", print_session_tty
@@ -39,6 +40,7 @@ admin_import "cmd_stop", cmd_stop
 admin_import "copy_string", copy_string
 admin_import "crc_chunk", crc_chunk
 admin_import "cwd_path", cwd_path
+admin_import "decimal_argument", decimal_argument
 admin_import "dot_exit", dot_exit
 admin_import "disk_input_operand", disk_input_operand
 admin_import "do_jobctl", do_jobctl
@@ -56,6 +58,8 @@ admin_import "fat_short_name", fat_short_name
 admin_import "fat_stat", fat_stat
 admin_import "file_error", file_error
 admin_import "file_kind", file_kind
+admin_import "flag_background", flag_background
+admin_import "foreground", foreground
 admin_import "shell_path_operand", shell_path_operand
 admin_import "files", files
 admin_import "files_end", files_end
@@ -79,6 +83,8 @@ admin_import "parse_line_count.number", parse_line_count.number
 admin_import "path_buf", path_buf
 admin_import "pipe_count", pipe_count
 admin_import "pipe_length", pipe_length
+admin_import "pipe_stage", pipe_stage
+admin_import "pipeline_syntax", pipeline_syntax
 admin_import "PIPE_STATE_BYTES", PIPE_STATE_BYTES
 admin_import "print", print
 admin_import "print_char", print_char

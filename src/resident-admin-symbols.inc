@@ -23,6 +23,7 @@ resident_symbol "overlay_route", overlay_route
 resident_symbol "overlay_set_variables", overlay_set_variables
 resident_symbol "overlay_shell_prompt_value", overlay_shell_prompt_value
 resident_symbol "overlay_shell_var_init", overlay_shell_var_init
+resident_symbol "overlay_sleep", overlay_sleep
 resident_symbol "overlay_srcmount", overlay_srcmount
 resident_symbol "overlay_shutdown_failure", overlay_shutdown_failure
 resident_symbol "overlay_stty", overlay_stty

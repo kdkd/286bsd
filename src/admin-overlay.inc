@@ -66,6 +66,10 @@ make_options_code
 %include "find.inc"
 %include "stty.inc"
 %include "wait-user.inc"
+%define cmd_sleep overlay_sleep
+%include "sleep-user.inc"
+sleep_data
+%undef cmd_sleep
 %include "subshell-state.inc"
 %include "eval.inc"
 %include "shell-fd.inc"
