@@ -58,8 +58,10 @@
   Quetzal files on CF. The optional interpreter plays the
   opening rooms of the archived Zork I story from `/dos`. `LOOK`, opening the
   mailbox, reading the leaflet, inventory, and movement passed in QEMU
-  and on the DOSBox-X 80286 CPU model. Microsoft published the Zork I
-  source under the MIT License.
+  and on the DOSBox-X 80286 CPU model. A QEMU session reached the first
+  troll encounter and raised its score to 35. Restart cleared the player's
+  inventory and restoring a Quetzal save brought it back on the DOSBox-X
+  80286 model. Microsoft published the Zork I source under the MIT License.
   [Historical Source](https://github.com/historicalsource)
   [Zork I license](https://github.com/historicalsource/zork1/blob/master/LICENSE)
 - Try small existing ports with the verified GCC IA-16 startup and
@@ -118,8 +120,8 @@
    mode and privilege level 3, then attempts `CLI`. The worker exits
    with status 126, leaving its shell and other sessions usable.
 8. Split-shell CF kernels estimate the 286 clock at boot and report
-   it in `dmesg` and `sysctl hw.clockrate`. Check the estimate against
-   the physical AT's clock and another 286 if one is available.
+   it in `dmesg` and `sysctl hw.clockrate`. Both reported 6 MHz on the
+   physical 6 MHz IBM AT. Check another model when hardware is available.
 9. Prepare a repeatable physical AT demo. Show the machine booting from
    CF with VGA and serial output, let a second person log in over
    Telnet, and run a workload while showing the machine's hardware

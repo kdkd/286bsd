@@ -119,8 +119,9 @@ and its working data within the kernel segment's 64 KiB limit.
 For an XTIDE revision 1 layout at `0x300` and an NE2000 at `0x320`,
 use `native-kernel-xtide` instead. That target writes
 `/spool/xtide.com` for use with the matching XTIDE server image.
-The native XTIDE COM has been assembled in the guest. Its hardware
-boot is pending.
+The native XTIDE COM has been assembled in the guest. The full native
+server build described below also booted on the physical IBM AT.
+[IBM AT test](at-demo.md#full-native-server-rebuild)
 Use `make test-native-xtide FREEDOS_IMG=build/freedos-test.img` to repeat
 the native assembly and check the resulting loader.
 
