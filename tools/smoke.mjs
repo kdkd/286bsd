@@ -938,7 +938,7 @@ async function checkPagerBack() {
     const lines = [...guest.terminal.matchAll(/page-line-(\d+) /g)].map((match) => Number(match[1]));
     assert.deepEqual(lines, Array.from({ length: last - first + 1 }, (_, i) => first + i));
   }
-  await lessPage('less /spool/pages\r\n', 1, 3);
+  await lessPage('less -F /spool/pages\r\n', 1, 3);
   await lessPage('d', 4, 4);
   await lessPage('d', 5, 5);
   await lessPage('u', 2, 4);
@@ -982,6 +982,14 @@ async function checkPagerBack() {
   await waitFor('less quit', () => guest.terminal.endsWith('at286% '));
   await command('less /spool/pages | wc -l', '\r\n18\r\n');
   await command('write /tmp/less-short fits on part of one screen', 'at286% ');
+  const shortOutput = await command('less -F /tmp/less-short', '\r\nfits on part of one screen\r\n');
+  assert.doesNotMatch(shortOutput, /\(END\)/);
+  await command('cp /tmp/less-short /spool/less-short', 'at286% ');
+  await command('append /spool/less-short second line', 'at286% ');
+  await command('append /spool/less-short third line', 'at286% ');
+  const fullOutput = await command('less -F -N /spool/less-short', 'third line\r\n');
+  assert.doesNotMatch(fullOutput, /\(END\)/);
+  await command('rm /spool/less-short', 'at286% ');
   tcp(guest, 24, Buffer.from('less /tmp/less-short\r\n'));
   await waitFor('less on a short file', () => guest.terminal.includes('fits on part of one screen\r\n') &&
     guest.terminal.includes('(END)'));
@@ -2459,7 +2467,11 @@ async function runTests() {
     assert.match(serial, /\r\nbios0: floppy [0-4], serial [0-7], parallel [0-3]\r\n/);
     assert.match(serial, /cpu0: PIT clock estimate unavailable/);
     await command('sysctl -n hw.model hw.clockrate hw.ncpu', '\r\ni386+ AT\r\n0\r\n1\r\n');
-    await command('dmesg', 'cpu0: PIT clock estimate unavailable');
+    const macAddress = guestMac.toString('hex').match(/../g).join(':');
+    const ethernet = 'polled ISA Ethernet, ether ' + macAddress + '\r\n';
+    assert.ok(serial.includes(ethernet), serial);
+    const bootMessages = await command('dmesg', 'cpu0: PIT clock estimate unavailable');
+    assert.ok(bootMessages.includes(ethernet), bootMessages);
   }
   await command('sysctl -a', 'hw.ncpu: 1');
   await command('host host.test', 'host.test has address 192.0.2.60');

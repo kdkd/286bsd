@@ -41,9 +41,10 @@ banner -w 40 286BSD
 The boot report gives the CPU family, the 286 clock estimate, the
 BIOS ROM model byte and date, the BIOS counts for floppy drives and
 serial and parallel ports, the console port, the CF model and sector
-count, and the coprocessor flag. If the video BIOS reports its memory
-capacity through VBE, the VGA line includes it. A valid video option ROM
-at `0xc0000` also gets a `vgabios0` line with its byte length and CRC16.
+count, the Ethernet address, and the coprocessor flag. If the video BIOS
+reports its memory capacity through VBE, the VGA line includes it. A
+valid video option ROM at `0xc0000` also gets a `vgabios0` line with its
+byte length and CRC16.
 The checksum uses CRC-16/CCITT-FALSE over the mapped ROM bytes.
 [IBM option ROM layout](https://bitsavers.trailing-edge.com/pdf/ibm/pc/ps2/PS2_and_PC_BIOS_Interface_Technical_Reference_Apr87.pdf#page=173)
 
@@ -203,6 +204,19 @@ The AT served seven concurrent Telnet logins on `ttyp0` through
 `ttyp6` while the serial console remained usable. An eighth connection
 did not reach the login prompt. After the last guest logged out, a new
 operator session took `ttyp6` and reported its own login environment.
+
+A native test process opened `/etc/hosts` and read its first byte. After
+it was stopped and swapped out on the AT, `ps` showed `W` and `top`
+showed `SWAP` with zero resident memory. Resuming the process restored
+its open file position and let it read the next byte. `swapctl` reported
+four 512-byte sectors written and the same four sectors read back.
+
+FreeDOS refreshed the bundled tools in a new CF image using
+`SPOOLGET /R`. After boot, `sha256`, `tar`, and `untar` matched the
+release checksums, and the previous boot pair stayed available. The AT
+used `tar -zxf` to extract a 118 KiB archive with correct member checksums.
+The command returned an error for the same archive with a damaged gzip
+trailer. The driver reported zero ATA transfer errors.
 
 GCC IA-16 builds of the original FreeBSD 2.2.8 `fold` and `colrm` ran on
 the same AT after their CompactFlash copies passed `cksum`. `fold`

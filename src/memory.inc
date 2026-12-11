@@ -41,6 +41,21 @@ memory_boot:
     jmp boot_log
 
 %ifdef CF_COMMAND_OVERLAYS
+; Store CX hexadecimal digits from AX, ending just before DS:DI.
+boot_hex:
+    mov dl, al
+    and dl, 15
+    add dl, '0'
+    cmp dl, '9'
+    jbe .digit
+    add dl, 'a'-'9'-1
+.digit:
+    dec di
+    mov [di], dl
+    shr ax, 4
+    loop boot_hex
+    ret
+
 cpu_clock_log:
     mov si, cpu_clock_unknown
     mov al, [boot_cpu_mhz]

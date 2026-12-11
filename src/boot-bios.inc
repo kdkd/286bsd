@@ -56,19 +56,7 @@ probe_bios_rom:
     pop ds
     mov di, boot_bios_model+2
     mov cx, 2
-boot_hex:
-    mov dl, al
-    and dl, 15
-    add dl, '0'
-    cmp dl, '9'
-    jbe .digit
-    add dl, 'a'-'9'-1
-.digit:
-    dec di
-    mov [di], dl
-    shr ax, 4
-    loop boot_hex
-    ret
+    jmp boot_hex
 
 ; Query installed video RAM through the real-mode VBE interface.
 probe_vbe:

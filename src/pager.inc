@@ -7,6 +7,7 @@ more_interactive:
     call more_setup
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(page_numbered)], 0
+    mov byte [U(page_quit_short)], 0
     mov byte [U(less_case)], 0
 .option:
     cmp byte [U(page_less)], 0
@@ -18,6 +19,8 @@ more_interactive:
     ja .start_line
     cmp ah, 'N'
     je .numbered
+    cmp ah, 'F'
+    je .quit_short
     cmp ah, 'i'
     je .smart_case
     cmp ah, 'I'
@@ -29,6 +32,9 @@ more_interactive:
     jmp short .next_option
 .numbered:
     mov byte [U(page_numbered)], 1
+    jmp short .next_option
+.quit_short:
+    mov byte [U(page_quit_short)], 1
 .next_option:
     add si, 2
     call skip_spaces
@@ -245,6 +251,7 @@ more_pause:
     push si
     push cx
 %ifdef CF_COMMAND_OVERLAYS
+    mov byte [U(page_quit_short)], 0
     mov ax, [U(page_amount)]
     add [U(page_index)], ax
     adc word [U(page_index)+2], 0
@@ -471,6 +478,13 @@ more_pause:
 more_finish:
     cmp byte [U(page_less)], 0
     je ok
+    cmp byte [U(page_quit_short)], 0
+    je .end_prompt
+    cmp word [U(page_index)], 0
+    jne .end_prompt
+    cmp word [U(page_index)+2], 0
+    je ok
+.end_prompt:
     sub [U(page_amount)], ax
     mov byte [U(page_eof)], 1
     call more_pause
@@ -549,7 +563,7 @@ less_end db 27,"[7m(END)",27,"[0m",0
 less_clear db 27,"[H",27,"[J",0
 less_miss_msg db "Pattern not found",13,10,0
 less_read_error db "less: read error",13,10,0
-page_usage db "usage: more [+LINE] FILE or less [-N] [-i | -I] [+LINE] FILE",13,10,0
+page_usage db "usage: more [+LINE] FILE or less [-F] [-N] [-i | -I] [+LINE] FILE",13,10,0
 page_file dw 0
 page_line dd 0
 page_index dd 0
@@ -561,6 +575,7 @@ page_eof db 0
 page_stream db 0
 page_missed db 0
 page_numbered db 0
+page_quit_short db 0
 page_line_pending db 0
 %else
 more_status db 27,"[7m--More-- (space, Enter, q)",27,"[0m",0

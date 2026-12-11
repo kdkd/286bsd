@@ -110,9 +110,9 @@
    after logout passed on the physical IBM AT.
 4. Extend CF-backed swapping where it helps memory pressure, including
    whole-process swapping where needed. The CF build already swaps
-   workers and can reload clean code from their executables. Check that
-   `top` and `ps` distinguish swapped processes from resident sleepers
-   during normal server workloads.
+   workers and can reload clean code from their executables. On the
+   physical IBM AT, `top` and `ps` showed a stopped worker as swapped.
+   It resumed with its file offset intact after a four-sector round trip.
 5. The default `/etc/rc.local` starts `syslogd` on packaged server images
    and starts `cron` when `/root/crontab` exists. Both can sleep while
    idle and share the worker pool. Sites can override the default

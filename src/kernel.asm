@@ -1222,6 +1222,18 @@ reclaim_startup:
     mov si, no_net_msg
     cmp byte [nic_present], 0
     je .net_message
+%ifdef CF_COMMAND_OVERLAYS
+    mov si, mac+6
+    mov di, net_boot_mac_end
+.net_address:
+    dec si
+    mov al, [si]
+    mov cx, 2
+    call boot_hex
+    dec di
+    cmp si, mac
+    jne .net_address
+%endif
     mov si, net_msg
 .net_message:
 %endif
@@ -2149,7 +2161,12 @@ disabled_net_msg db "ne0: disabled for this build",13,10,0
 %else
     %assign ne2k_port_middle ne2k_port_middle+'a'-10
 %endif
-net_msg db "ne0: NE2000 at 0x",ne2k_port_high,ne2k_port_middle,"0, polled ISA Ethernet",13,10,0
+net_msg db "ne0: NE2000 at 0x",ne2k_port_high,ne2k_port_middle,"0, polled ISA Ethernet"
+%ifdef CF_COMMAND_OVERLAYS
+    db ", ether 00:00:00:00:00:00"
+net_boot_mac_end:
+%endif
+    db 13,10,0
 no_net_msg db "ne0: no NE2000 at 0x",ne2k_port_high,ne2k_port_middle,"0",13,10,0
 %endif
 dos_source_name db "286SRC.NSK",0
