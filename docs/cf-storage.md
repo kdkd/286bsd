@@ -1,9 +1,9 @@
 # CF storage and swap
 
-`make cf-partition` builds `build/286ATCF.COM` and a 6.5 MiB
+`make cf-partition` builds `build/286ATCF.COM` and a 7.25 MiB
 `build/cf-partition.img`. Set `DISK` to a new image path for subsequent
 builds. Use an inactive primary MBR partition of type
-`0xda`, at least 13,312 sectors long, separate from the DOS partition.
+`0xda`, at least 14,848 sectors long, separate from the DOS partition.
 The default layout has 56 writable spool entries.
 Write the image at the start of that partition and launch `286ATCF.COM`
 from DOS. The loader expects a CF card in True IDE mode as primary ATA
