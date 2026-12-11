@@ -948,6 +948,10 @@ spool_exec_stage:
     jbe .read
     push cx
     sub cx, 2
+    cmp cx, CF_DATA_CACHE_SLOTS
+    jbe .cache_count
+    mov cx, CF_DATA_CACHE_SLOTS
+.cache_count:
     xor si, si
 .invalidate:
     mov word [cf_cache_lba+si], 0
