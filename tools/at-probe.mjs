@@ -14,6 +14,8 @@ const { values } = parseArgs({ options: {
   baud: { type: 'string', default: '115200' },
   'boot-wait': { type: 'string' },
   'command-wait': { type: 'string' },
+  'wait-for-prompt': { type: 'boolean' },
+  'serial-log': { type: 'string' },
   'dos-loader': { type: 'string' },
   'dos-image': { type: 'string' },
   'byte-delay': { type: 'string' },
@@ -30,7 +32,7 @@ if ([values.serial, values.image, cfImage].filter(Boolean).length !== 1 || (valu
     Boolean(values.put) !== Boolean(values.to) || Boolean(values.get) !== Boolean(values.out)) {
   throw new Error('Usage: node tools/at-probe.mjs (--serial DEVICE | --image FLOPPY [--disk IDE] | --cf-image DISK) ' +
     '[--ram SIZE] [--baud RATE] [--boot-wait SECONDS] [--command-wait SECONDS] [--byte-delay MS] ' +
-    '[--dos-loader NAME.COM [--dos-image NAME.IMG]] ' +
+    '[--dos-loader NAME.COM [--dos-image NAME.IMG] | --wait-for-prompt] [--serial-log FILE] ' +
     '[--prompt TEXT] [--put LOCAL --to GUEST] [--command LINE]... [--get GUEST --out LOCAL] [--export FILE]');
 }
 if (!['1200', '2400', '4800', '9600', '19200', '38400', '57600', '115200'].includes(values.baud)) {
@@ -49,8 +51,8 @@ const dosImage = values['dos-image'];
 if (!Number.isInteger(bootWait) || bootWait < 1 || bootWait > 900) {
   throw new Error('Use --boot-wait with 1 to 900 seconds');
 }
-if (!Number.isInteger(commandWait) || commandWait < 1 || commandWait > 3600) {
-  throw new Error('Use --command-wait with 1 to 3600 seconds');
+if (!Number.isInteger(commandWait) || commandWait < 1 || commandWait > 86400) {
+  throw new Error('Use --command-wait with 1 to 86400 seconds');
 }
 if (!Number.isInteger(byteDelay) || byteDelay < minByteDelay || byteDelay > 500 ||
     (values['byte-delay'] !== undefined && !values.serial)) {
@@ -61,6 +63,9 @@ if (dosLoader !== undefined && (!values.serial || !/^[A-Z\d_-]{1,8}\.COM$/i.test
 }
 if (dosImage !== undefined && (!dosLoader || !/^[A-Z\d_-]{1,8}\.IMG$/i.test(dosImage))) {
   throw new Error('--dos-image requires --dos-loader and an 8.3 IMG filename on drive C');
+}
+if (values['wait-for-prompt'] && dosLoader) {
+  throw new Error('Use --wait-for-prompt to wait for 286BSD without launching a DOS loader');
 }
 if (values.get && !/^\/[a-zA-Z0-9/_.-]{1,62}$/.test(values.get)) {
   throw new Error('--get requires an absolute 286BSD path of up to 63 bytes');
@@ -98,8 +103,16 @@ let emulator;
 let closed;
 let serial;
 let priorSerialMode;
+let serialLog;
 const sttyFlags = process.platform === 'linux' ? '-F' : '-f';
 const incoming = Buffer.alloc(8192);
+
+function receive(bytes) {
+  transcript += bytes.toString('latin1');
+  if (serialLog !== undefined && writeSync(serialLog, bytes) !== bytes.length) {
+    throw new Error('Could not write the complete serial log entry');
+  }
+}
 
 function readSerial() {
   if (serial === undefined) return;
@@ -107,7 +120,7 @@ function readSerial() {
     let count;
     do {
       count = readSync(serial, incoming, 0, incoming.length, null);
-      transcript += incoming.toString('latin1', 0, count);
+      if (count) receive(incoming.subarray(0, count));
     } while (count === incoming.length);
   } catch (error) {
     if (error.code !== 'EAGAIN' && error.code !== 'EWOULDBLOCK') throw error;
@@ -136,9 +149,10 @@ async function send(line) {
 }
 
 async function exchange(line, suffix, timeout = 12000, wakeSerial = false) {
+  if (fault) throw fault;
   readSerial();
-  const start = transcript.length;
-  await send(line);
+  const start = line === undefined ? 0 : transcript.length;
+  if (line !== undefined) await send(line);
   const deadline = Date.now() + timeout;
   let nextWake = Date.now() + 5000;
   for (;;) {
@@ -152,7 +166,8 @@ async function exchange(line, suffix, timeout = 12000, wakeSerial = false) {
       if (match) return match[1];
     }
     if (Date.now() >= deadline || (emulator && emulator.exitCode !== null)) {
-      throw new Error('Timed out waiting for 286BSD after ' + (line || 'pressing Enter') + '\n' + response.slice(-1200));
+      const context = line === undefined ? '' : ' after ' + (line || 'pressing Enter');
+      throw new Error('Timed out waiting for 286BSD' + context + '\n' + response.slice(-1200));
     }
     if (wakeSerial && Date.now() >= nextWake) {
       await send('');
@@ -195,6 +210,7 @@ async function retrieve(path, output) {
 }
 
 try {
+  if (values['serial-log'] !== undefined) serialLog = openSync(values['serial-log'], 'wx');
   if (values.serial) {
     serial = openSync(values.serial, constants.O_RDWR | constants.O_NOCTTY | constants.O_NONBLOCK);
     priorSerialMode = execFileSync('stty', [sttyFlags, values.serial, '-g'], { encoding: 'utf8' }).trim();
@@ -212,7 +228,10 @@ try {
       ...drives]);
     closed = once(emulator, 'close').catch(() => {});
     emulator.on('error', (error) => { fault = error; });
-    emulator.stdout.on('data', (data) => { transcript += data.toString('latin1'); });
+    emulator.stdout.on('data', (data) => {
+      try { receive(data); }
+      catch (error) { fault ??= error; }
+    });
     emulator.stderr.on('data', (data) => { process.stderr.write(data); });
   }
   if (dosLoader) {
@@ -221,11 +240,15 @@ try {
       const loader = 'C:\\' + dosLoader + ' /B:' + values.baud;
       await command(loader + (dosImage ? ' /I:' + dosImage : ''), bootWait * 1000);
     }
+  } else if (values['wait-for-prompt']) {
+    process.stdout.write(await exchange(undefined, prompt, commandWait * 1000));
   } else {
     await exchange('', prompt, bootWait * 1000, Boolean(values.serial));
   }
-  for (const line of ['uname -a', 'meminfo', 'dmesg', 'stty speed']) {
-    process.stdout.write(await command(line));
+  if (!values['wait-for-prompt']) {
+    for (const line of ['uname -a', 'meminfo', 'dmesg', 'stty speed']) {
+      process.stdout.write(await command(line));
+    }
   }
   if (upload) await uploadText();
   for (const line of values.command ?? []) process.stdout.write(await command(line));
@@ -245,5 +268,6 @@ try {
     if (priorSerialMode) execFileSync('stty', [sttyFlags, values.serial, priorSerialMode]);
   } finally {
     if (serial !== undefined) closeSync(serial);
+    if (serialLog !== undefined) closeSync(serialLog);
   }
 }

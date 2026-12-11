@@ -43,6 +43,19 @@ node tools/at-probe.mjs --serial /dev/cuaU0 --baud 9600 \
   --dos-loader NEWNET.COM --dos-image NEWNET.IMG --command 'diskctl io'
 ```
 
+For a long native rebuild, `--command-wait` accepts up to 86,400
+seconds. Use `--serial-log FILE` to record incoming bytes as they arrive.
+If you reconnect during a running command, `--wait-for-prompt` listens
+until the next 286BSD prompt without sending a keystroke. Any supplied
+commands run immediately after that prompt, so `echo $?` reads the
+build's exit status.
+
+```sh
+node tools/at-probe.mjs --serial /dev/cuaU0 --baud 9600 \
+  --wait-for-prompt --command-wait 43200 --serial-log at-build.log \
+  --command 'echo $?'
+```
+
 If the DOS program block cannot hold the process arenas and extended
 RAM is unavailable, 286BSD can place the arenas in conventional RAM
 below the loader. It uses that memory after switching to protected
