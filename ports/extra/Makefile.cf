@@ -1,19 +1,21 @@
 S=/usr/src/ports/extra
-BIN=/spool/bin
-buildworld: $(BIN)/dd
-all: shared $(BIN)/pax $(BIN)/stat $(BIN)/tar $(BIN)/untar
-server: shared $(BIN)/cron $(BIN)/syslogd network
-shared: buildworld $(BIN)/diff $(BIN)/du $(BIN)/patch texttools
-network: $(BIN)/fetch $(BIN)/ftpget $(BIN)/nc $(BIN)/telnet
-texttools: $(BIN)/awk $(BIN)/comm $(BIN)/getconf $(BIN)/hd $(BIN)/install $(BIN)/look $(BIN)/tsort $(BIN)/tput $(BIN)/yes encoding
-encoding: $(BIN)/unexpand $(BIN)/uudecode
+B=/spool/bin
+buildworld: $(B)/dd
+all: shared $(B)/pax $(B)/stat $(B)/tar $(B)/untar
+server: shared $(B)/cron $(B)/syslogd network
+shared: buildworld $(B)/diff $(B)/du $(B)/patch texttools
+network: $(B)/fetch $(B)/ftpget $(B)/nc $(B)/telnet
+texttools: $(B)/awk $(B)/comm $(B)/getconf $(B)/hd $(B)/install $(B)/look $(B)/tsort $(B)/tput $(B)/yes encoding
+encoding: $(B)/unexpand $(B)/uudecode
 /spool/bin/awk: $(S)/awk.c
 /spool/bin/dd: $(S)/dd-cf.c
 /spool/bin/comm: $(S)/comm.c
 /spool/bin/cron: $(S)/cron.c
 /spool/bin/diff: $(S)/diff.c
 /spool/bin/du: $(S)/du.c
-/spool/bin/fetch: $(S)/fetch.c
+/spool/bin/fetch: $(S)/fetch.c $(B)/fetch-http
+	cc -o $@ $<
+/spool/bin/fetch-http: $(S)/fetch-http.c
 /spool/bin/ftpget: $(S)/ftpget.c
 /spool/bin/getconf: $(S)/getconf.c
 /spool/bin/hd: $(S)/hd.c

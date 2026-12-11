@@ -416,10 +416,10 @@ function readFetchPeer(segment) {
     const request = peer.request.match(/^(GET|HEAD) (\S+) HTTP\/1\.0/);
     assert.ok(request, peer.request);
     const [, method, path] = request;
-    const host = path === '/body?q=286' ? 'Archive.Test' : '10.0.2.2';
+    const host = ['/body?q=286', '/redirect', '/Final?Case=Mixed'].includes(path) ? 'Archive.Test' : '10.0.2.2';
     assert.equal(method, path.startsWith('/size') ? 'HEAD' : 'GET');
     assert.equal(peer.request, method + ' ' + path + ' HTTP/1.0\r\nHost: ' + host + ':' + fetchPort + '\r\n\r\n');
-    if (path === '/body?q=286') {
+    if (path === '/body?q=286' || path === '/Final?Case=Mixed') {
       peer.response = [
         Buffer.from('HTTP/1.0 200 OK\r\nContent-Len'),
         Buffer.from('gth: 2051\r\n\r'),
@@ -429,6 +429,12 @@ function readFetchPeer(segment) {
         fetchBody.subarray(1535, 2047),
         fetchBody.subarray(2047),
       ];
+    } else if (path === '/redirect') {
+      peer.response = [Buffer.from('HTTP/1.0 302 Found\r\nLoCaTiOn: \t/Final?Case=Mixed \t\r\n\r\n')];
+    } else if (path === '/size-redirect') {
+      peer.response = [Buffer.from('HTTP/1.0 301 Moved\r\nLocation: http://10.0.2.2:' + fetchPort + '/size-zero\r\n\r\n')];
+    } else if (path === '/redirect-loop') {
+      peer.response = [Buffer.from('HTTP/1.0 302 Found\r\nLocation: /redirect-loop\r\n\r\n')];
     } else if (path === '/large') {
       peer.response = [Buffer.from('HTTP/1.0 200 OK\r\nContent-Length: ' + fetchLarge.length + '\r\n\r\n')];
       for (let offset = 0; offset < fetchLarge.length; offset += 512) {
@@ -1830,6 +1836,18 @@ async function checkFetch() {
   assert.doesNotMatch(await consoleCommand('ls -a /spool', 'at286% '), /\.f[a-p]\b/);
   await waitFor('incomplete named download close handshake', () =>
     fetchSessions.size === 10 && [...fetchSessions.values()].every((peer) => peer.finished));
+  await consoleCommand('write "/spool/copy old" before redirect', 'at286% ');
+  await consoleCommand(named.replace('10.0.2.2', 'Archive.Test') + '/redirect', 'at286% ');
+  await consoleCommand('echo $?', '\r\n0\r\n');
+  await consoleCommand('cp "/spool/copy old" /spool/named-copy', 'at286% ');
+  const redirected = await consoleCommand('uuencode /spool/named-copy named', '\r\nend\r\n');
+  assert.deepEqual(decodeUu(redirected, 'named'), fetchBody);
+  await consoleCommand(query + '/size-redirect', '\r\n0\r\n');
+  await consoleCommand('echo $?', '\r\n0\r\n');
+  await consoleCommand(fetch + '/redirect-loop', 'fetch: invalid or incomplete HTTP response');
+  await consoleCommand('echo $?', '\r\n1\r\n');
+  await waitFor('redirect close handshakes', () =>
+    fetchSessions.size === 19 && [...fetchSessions.values()].every((peer) => peer.finished));
   await consoleCommand('/spool/bin/fetch http://10.0.2.2:65536/', 'usage: fetch');
   await consoleCommand('echo $?', '\r\n2\r\n');
   const background = await consoleCommand('/spool/bin/fetch http://waiting.test/ &', 'started PID');
@@ -1844,10 +1862,11 @@ async function checkFetch() {
   assert.equal(nativeDnsNames[0], 'archive.test');
   assert.ok(nativeDnsNames.includes('loop.test'));
   assert.equal(nativeDnsNames.at(-1), 'missing.test');
-  assert.equal(fetchSessions.size, 10);
+  assert.equal(fetchSessions.size, 19);
   console.log('Passed: fetch resolved compressed aliases, downloaded exact bodies past 64 KiB, and rejected DNS loops, truncation, and length overflow.');
   console.log('Passed: fetch -s sends HTTP HEAD and prints zero and maximum 32-bit sizes before the connection closes.');
   console.log('Passed: fetch -o publishes exact bytes to a quoted pathname and preserves the earlier file on a short response.');
+  console.log('Passed: fetch follows absolute and origin-relative redirects, preserves GET and HEAD, and stops redirect loops.');
 }
 
 async function checkTcpLoopback() {
@@ -1860,7 +1879,8 @@ async function checkTcpLoopback() {
     guestMac = Buffer.from(net.match(/ether ([0-9a-f:]+)/)[1].replaceAll(':', ''), 'hex');
   }
   await consoleCommand('srcmount', 'Mounted read-only /usr/src overlay');
-  await consoleCommand('cc -o /spool/fetch /usr/src/ports/extra/fetch.c', 'cc: wrote /spool/fetch');
+  await consoleCommand('mkdir /spool/bin', 'at286% ');
+  await consoleCommand('make -f /usr/src/ports/extra/Makefile.cf /spool/bin/fetch', 'cc: wrote /spool/bin/fetch');
   await consoleCommand('mkdir /spool/www', 'at286% ');
   await consoleCommand('cp /root/README /spool/www/loop.txt', 'at286% ');
   const counters = async () => (await consoleCommand('netstat -s', 'IPv4 packets for TCP'))
@@ -1890,7 +1910,7 @@ async function checkTcpLoopback() {
   await consoleCommand('echo $?', '\r\n0\r\n');
   const afterUdp = await loopbackPackets();
   assert.deepEqual(afterUdp, loopBefore.map(count => count + 1));
-  const fetch = '/spool/fetch -o /spool/loop-copy http://';
+  const fetch = '/spool/bin/fetch -o /spool/loop-copy http://';
   const refused = await consoleCommand('time ' + fetch + '127.0.0.1:8092/', 'fetch: connection or output failed');
   const elapsed = refused.match(/\r\nreal ([0-9.]+)\r\n/);
   assert.ok(elapsed && Number(elapsed[1]) < 2, refused);
