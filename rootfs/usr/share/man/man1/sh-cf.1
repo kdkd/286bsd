@@ -1,6 +1,10 @@
 SH-CF(1)  286BSD General Commands
 
 Advanced sh features on disk-loaded CF. See sh(1) for basic syntax.
+Use cd - to return to the previous directory. Both cd and pwd accept
+-L and -P. The mounted filesystems use the same path in either mode.
+Use cd -- DIR for a directory name that starts with a dash.
+
 Use kill -s SIGNAL PID or kill -SIGNAL PID to send INT, KILL, TERM,
 STOP, CONT, or their BSD numbers. Use kill -0 PID to check a child,
 kill -l to list signals, and kill -l STATUS to name a signal.

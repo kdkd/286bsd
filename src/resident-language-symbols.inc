@@ -1,6 +1,4 @@
 resident_symbol "overlay_append", overlay_append
-resident_symbol "overlay_cd", overlay_cd
-resident_symbol "overlay_cd_path", overlay_cd_path
 resident_symbol "overlay_case_commit", overlay_case_commit
 resident_symbol "overlay_echo_words", overlay_echo_words
 resident_symbol "overlay_env", overlay_env
@@ -20,7 +18,6 @@ resident_symbol "overlay_begin_group_substitution", overlay_begin_group_substitu
 resident_symbol "overlay_end_group_substitution", overlay_end_group_substitution
 resident_symbol "overlay_parse_operators", overlay_parse_operators
 resident_symbol "overlay_scan_substitution", overlay_scan_substitution
-resident_symbol "overlay_pwd", overlay_pwd
 resident_symbol "overlay_read", overlay_read
 resident_symbol "overlay_return", overlay_return
 resident_symbol "overlay_script_args", overlay_script_args

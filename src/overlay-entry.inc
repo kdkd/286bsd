@@ -145,9 +145,9 @@ overlay_command cmd_kill, 3, overlay_kill
 overlay_command cmd_write, 5, overlay_write
 overlay_command cmd_append, 5, overlay_append
 overlay_command cmd_srcmount, 3, overlay_srcmount
-overlay_command cmd_pwd, 5, overlay_pwd
-overlay_command cmd_cd, 5, overlay_cd
-overlay_command cd_path, 5, overlay_cd_path
+overlay_command cmd_pwd, 3, overlay_pwd
+overlay_command cmd_cd, 3, overlay_cd
+overlay_command cd_path, 3, overlay_cd_path
 overlay_command cmd_help, 5, overlay_help
 overlay_command cmd_diskctl, 2, overlay_diskctl
 overlay_command cmd_sync, 2, overlay_sync

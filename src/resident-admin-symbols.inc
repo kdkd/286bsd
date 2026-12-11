@@ -1,4 +1,6 @@
 resident_symbol "hostname", hostname
+resident_symbol "overlay_cd", overlay_cd
+resident_symbol "overlay_cd_path", overlay_cd_path
 resident_symbol "overlay_cksum", overlay_cksum
 resident_symbol "overlay_cpp_emit", overlay_cpp_emit
 resident_symbol "overlay_cpp_usage", overlay_cpp_usage
@@ -19,6 +21,7 @@ resident_symbol "overlay_meminfo", overlay_meminfo
 resident_symbol "overlay_mount_msdos", overlay_mount_msdos
 resident_symbol "overlay_netstat", overlay_netstat
 resident_symbol "overlay_ping", overlay_ping
+resident_symbol "overlay_pwd", overlay_pwd
 resident_symbol "overlay_route", overlay_route
 resident_symbol "overlay_set_variables", overlay_set_variables
 resident_symbol "overlay_shell_prompt_value", overlay_shell_prompt_value

@@ -1624,7 +1624,17 @@ async function checkPreviousDirectory(command) {
   await command('cd -', '\r\n/spool\r\n');
   await command('cd', prompt);
   await command('echo "$PWD:$OLDPWD"', '\r\n/root:/spool\r\n');
-  console.log('Passed: cd swaps the current and previous paths and preserves both across a failed cd or temporary make directory.');
+  await command('mkdir /spool/-P', prompt);
+  await command('cd -LP /spool', prompt);
+  await command('pwd -P', '\r\n/spool\r\n');
+  await command('cd -- -P', prompt);
+  await command('pwd -L --', '\r\n/spool/-P\r\n');
+  await command('pwd unwanted', 'usage: pwd');
+  await command('echo $?', '\r\n2\r\n');
+  await command('cd -P -', '\r\n/spool\r\n');
+  await command('rmdir /spool/-P', prompt);
+  await command('cd', prompt);
+  console.log('Passed: cd and pwd accept directory mode flags, preserve OLDPWD on failure, and handle a dash-prefixed directory.');
 }
 
 async function checkPagerStart(serial) {

@@ -1,11 +1,18 @@
 %macro cwd_command_code 0
 cmd_pwd:
+%ifdef CF_COMMAND_OVERLAYS
+    call cwd_options
+    cmp byte [si], 0
+    jne cwd_usage
+%endif
+cwd_print:
     say cwd_path
     say newline
     jmp ok
 
 cmd_cd:
 %ifdef CF_COMMAND_OVERLAYS
+    call cwd_options
     call shell_path_operand
     jc file_error
     xor dx, dx
@@ -19,18 +26,18 @@ cmd_cd:
     push dx
     push si
     mov si, U(cwd_path)
-    mov di, U(var_input)
+    mov di, U(file_target_path)
     call copy_string
     pop si
     call cd_path
     pop dx
     test ax, ax
     jnz .done
-    mov si, U(var_input)
+    mov si, U(file_target_path)
     mov di, U(previous_cwd)
     call copy_string
     test dx, dx
-    jnz cmd_pwd
+    jnz cwd_print
     jmp ok
 .unset:
     say cd_oldpwd_error
@@ -55,6 +62,45 @@ cd_path:
     mov di, U(cwd_path)
     call copy_string
     jmp ok
+
+%ifdef CF_COMMAND_OVERLAYS
+; Both modes resolve to the same path on the mounted filesystems.
+cwd_options:
+    cmp byte [si], '-'
+    jne .done
+    lea bx, [si+1]
+    cmp byte [bx], '-'
+    je .end_options
+    cmp byte [bx], ' '
+    jbe .done
+.flag:
+    mov al, [bx]
+    cmp al, 'L'
+    je .next
+    cmp al, 'P'
+    je .next
+    cmp al, ' '
+    ja .done
+    mov si, bx
+    call skip_spaces
+    jmp cwd_options
+.next:
+    inc bx
+    jmp .flag
+.end_options:
+    cmp byte [bx+1], ' '
+    ja .done
+    lea si, [bx+1]
+    jmp skip_spaces
+.done:
+    ret
+
+cwd_usage:
+    say pwd_usage
+    mov ax, 2
+    ret
+pwd_usage db "usage: pwd [-LP]",13,10,0
+%endif
 %endmacro
 
 %macro line_write_code 0

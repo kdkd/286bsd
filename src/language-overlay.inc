@@ -24,13 +24,6 @@
 line_write_code
 %undef cmd_write
 %undef cmd_append
-%define cmd_pwd overlay_pwd
-%define cmd_cd overlay_cd
-%define cd_path overlay_cd_path
-cwd_command_code
-%undef cmd_pwd
-%undef cmd_cd
-%undef cd_path
 %define cmd_help overlay_help
 help_code
 %undef cmd_help

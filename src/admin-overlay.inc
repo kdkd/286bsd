@@ -89,6 +89,13 @@ srcmount_code
 %include "pathname-tools.inc"
 %undef cmd_basename
 %undef cmd_dirname
+%define cmd_pwd overlay_pwd
+%define cmd_cd overlay_cd
+%define cd_path overlay_cd_path
+cwd_command_code
+%undef cmd_pwd
+%undef cmd_cd
+%undef cd_path
 swapctl_user_code
 %define cmd_top overlay_top
 %include "top-user.inc"

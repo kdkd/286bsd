@@ -58,12 +58,14 @@ admin_import "fat_short_name", fat_short_name
 admin_import "fat_stat", fat_stat
 admin_import "file_error", file_error
 admin_import "file_kind", file_kind
+admin_import "file_target_path", file_target_path
 admin_import "flag_background", flag_background
 admin_import "foreground", foreground
 admin_import "shell_path_operand", shell_path_operand
 admin_import "files", files
 admin_import "files_end", files_end
 admin_import "identity", identity
+admin_import "init_home", init_home
 admin_import "input_disk_path", input_disk_path
 admin_import "input_redirect_path", input_redirect_path
 admin_import "job_pid", job_pid
@@ -76,6 +78,7 @@ admin_import "lookup_system", lookup_system
 admin_import "match_child", match_child
 admin_import "newline", newline
 admin_import "next_system_entry", next_system_entry
+admin_import "not_directory", not_directory
 admin_import "null_path", null_path
 admin_import "ok", ok
 admin_import "open_file", open_file
@@ -86,6 +89,7 @@ admin_import "pipe_length", pipe_length
 admin_import "pipe_stage", pipe_stage
 admin_import "pipeline_syntax", pipeline_syntax
 admin_import "PIPE_STATE_BYTES", PIPE_STATE_BYTES
+admin_import "previous_cwd", previous_cwd
 admin_import "print", print
 admin_import "print_char", print_char
 admin_import "print_dword", print_dword
