@@ -816,6 +816,8 @@ expanded worker heap. [GCC IA-16 build instructions](docs/ia16.md#decompress-gzi
 An optional `unzip` build lists typical DOS ZIP archives, verifies their
 members, and writes a selected member to standard output. It reads ZIP
 files directly from `/dos`. [GCC IA-16 build instructions](docs/ia16.md#read-zip-archives)
+The optional `aes-speed` build times OpenSSL's portable AES code on the
+286 and on a modern host. [Benchmark build instructions](docs/ia16.md#benchmark-openssl-aes)
 The DOS partition uses 56 writable slots.
 Run `make release` with NASM, Node.js, QEMU, and `zip` to build the
 versioned archive under `build/`. It compiles the ports in QEMU and
