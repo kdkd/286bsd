@@ -88,6 +88,7 @@ shell_import "filters_pipe_stage", pipe_stage
 shell_import "filters_print", print
 shell_import "filters_print_char", print_char
 shell_import "filters_print_dword", print_dword
+shell_import "filters_print_dword_base", print_dword_base
 shell_import "filters_print_dword_six", print_dword_six
 shell_import "filters_print_space", print_space
 shell_import "filters_read_small_file", read_small_file

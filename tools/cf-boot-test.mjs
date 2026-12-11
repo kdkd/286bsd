@@ -7444,6 +7444,11 @@ async function checkNativeShell(serial) {
       await expect(prompt);
       await command('tail -n 1 /spool/expanded-copy', '\r\nnative editor\r\n');
       await command('strings -n 4 -- /spool/expanded-copy', '\r\nnative editor\r\n');
+      await command('write /spool/strings-radix 0123456789abcdef', prompt);
+      await command('append /spool/strings-radix native editor', prompt);
+      await command('strings -8 -t x /spool/strings-radix', '\r\n12 native editor\r\n');
+      await command('strings -to /spool/strings-radix', '\r\n22 native editor\r\n');
+      await command('strings -o /spool/strings-radix', '\r\n18 native editor\r\n');
       const hash = createHash('md5').update('a\tb\n').digest('hex');
       await command('md5 -q /spool/native-cc-input', `\r\n${hash}\r\n`);
       await command('sh -c \'echo "${UNSET:-native shell}"\'', '\r\nnative shell\r\n');

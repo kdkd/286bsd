@@ -1,9 +1,9 @@
 %define STRINGS_BUFFER 256
 %define STRINGS_NAME 1
-%define STRINGS_OFFSET 2
 
 cmd_strings:
     mov byte [U(strings_flags)], 0
+    mov byte [U(strings_base)], 0
     mov word [U(strings_min)], 4
     mov byte [U(strings_failed)], 0
 .option:
@@ -33,12 +33,37 @@ cmd_strings:
     jmp .flag
 .offset:
     cmp al, 'o'
-    jne .minimum
-    or byte [U(strings_flags)], STRINGS_OFFSET
+    jne .radix
+    mov byte [U(strings_base)], 10
     jmp .flag
+.radix:
+    cmp al, 't'
+    jne .minimum
+    call skip_spaces
+    lodsb
+    mov bl, 10
+    cmp al, 'd'
+    je .set_base
+    mov bl, 8
+    cmp al, 'o'
+    je .set_base
+    mov bl, 16
+    cmp al, 'x'
+    jne .usage
+.set_base:
+    cmp byte [si], ' '
+    ja .usage
+    mov [U(strings_base)], bl
+    call skip_spaces
+    jmp .option
 .minimum:
     cmp al, 'n'
-    jne .usage
+    je .minimum_argument
+    sub al, '0'
+    cmp al, 9
+    ja .usage
+    dec si
+.minimum_argument:
     call skip_spaces
     call parse_line_count.number
     jc .usage
@@ -180,11 +205,13 @@ strings_flush:
     call print
     say strings_separator
 .offset:
-    test byte [U(strings_flags)], STRINGS_OFFSET
+    xor bx, bx
+    mov bl, [U(strings_base)]
+    test bl, bl
     jz .data
     mov ax, [U(strings_start)]
     mov dx, [U(strings_start)+2]
-    call print_dword
+    call print_dword_base
     call print_space
 .data:
     mov dx, U(cc_source)
@@ -194,11 +221,12 @@ strings_flush:
     popa
     ret
 
-strings_usage db "usage: strings [-afo] [-n LENGTH] [FILE ...]",13,10,0
+strings_usage db "usage: strings [-afo] [-n LENGTH] [-t d|o|x] [FILE ...]",13,10,0
 strings_stdin db "stdin",0
 strings_separator db ": ",0
 strings_min dw 0
 strings_flags db 0
+strings_base db 0
 strings_failed db 0
 strings_label dw 0
 strings_active db 0

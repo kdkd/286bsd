@@ -1,6 +1,6 @@
 STRINGS(1)  286BSD General Commands
 
-     strings [-afo] [-n LENGTH] [FILE ...]
+     strings [-afo] [-n LENGTH] [-t d|o|x] [FILE ...]
 
      Print runs of printable ASCII and tabs from files, redirected input,
      or a pipe. With no files, or for the operand -, read standard input.
@@ -9,6 +9,8 @@ STRINGS(1)  286BSD General Commands
      -f   Prefix each line with the input name.
      -o   Prefix each line with its decimal byte offset.
      -n   Set the minimum run length, from 1 to 256. The default is 4.
+          The historical form -LENGTH also works.
+     -t   Print offsets in decimal (d), octal (o), or hexadecimal (x).
 
      The disk-loaded shell can scan large CF and FAT files a block at a
      time and keep runs that cross block boundaries.

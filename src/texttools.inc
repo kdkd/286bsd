@@ -168,6 +168,12 @@ print_dword_six:
     push bp
     mov bp, 6
     jmp print_dword_width
+
+; BX is the radix for an unsigned DX:AX value.
+print_dword_base:
+    push bp
+    xor bp, bp
+    jmp print_dword_radix
 %endif
 print_dword:
 %ifdef CF_COMMAND_OVERLAYS
@@ -175,8 +181,11 @@ print_dword:
     xor bp, bp
 print_dword_width:
 %endif
-    xor cx, cx
     mov bx, 10
+%ifdef CF_COMMAND_OVERLAYS
+print_dword_radix:
+%endif
+    xor cx, cx
 .divide:
     mov si, ax
     mov ax, dx
@@ -199,8 +208,12 @@ print_dword_width:
 %endif
 .digit:
     pop ax
+%ifdef CF_COMMAND_OVERLAYS
+    call print_hex
+%else
     add al, '0'
     call print_char
+%endif
     loop .digit
 %ifdef CF_COMMAND_OVERLAYS
     pop bp
