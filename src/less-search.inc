@@ -248,7 +248,7 @@ less_reopen:
     mov si, [U(page_file)]
     cmp byte [U(page_stream)], 0
     je .memory
-    call stream_open
+    call pager_reopen_stream
     jc .done
     xor cx, cx
 .done:

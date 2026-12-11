@@ -282,6 +282,12 @@ run_pipeline:
     test si, si
     jz .ready
 %ifdef CF_COMMAND_OVERLAYS
+    ; Descriptors use their small number in place of a pathname pointer.
+    cmp si, VFS_FDS+2
+    ja .named_input
+    mov word [U(input_disk_path)], U(descriptor_input_name)
+    jmp .ready
+.named_input:
     push si
     call open_file
     jc .disk_source
@@ -626,6 +632,8 @@ disk_input_commands dw U(cmd_cat), U(cmd_cksum), U(cmd_cmp), U(cmd_cut), U(cmd_g
                     dw U(cmd_test), U(cmd_bracket), U(cmd_tty), 0
 input_disk_path dw 0
 pipe_disk_name db "/.pipe",0
+; The two internal streams are distinguished by pointer identity.
+descriptor_input_name equ pipe_disk_name+1
 %endif
 
 capture_pipeline:

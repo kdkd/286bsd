@@ -116,6 +116,8 @@ stream_open:
 %ifdef CF_COMMAND_OVERLAYS
     cmp si, U(pipe_disk_name)
     je .pipe
+    cmp si, U(descriptor_input_name)
+    je .descriptor
 %endif
 %ifdef CF_ROOT
     call spool_stat
@@ -165,6 +167,64 @@ stream_open:
     mov cx, [U(pipe_length)]
     xor dx, dx
     ret
+.descriptor:
+    mov bx, [U(input_redirect_path)]
+    mov [U(src_handle)], bx
+    mov dx, U(root_buffer_a)
+    sys SYS_FSTAT
+    test ax, ax
+    js .missing
+    cmp word [U(root_buffer_a)], ST_TYPE_FILE
+    jne .missing
+    xor ax, ax
+    mov [U(descriptor_stream_base)], ax
+    mov [U(descriptor_stream_base)+2], ax
+    mov dx, U(descriptor_stream_base)
+    mov cx, SEEK_CUR
+    sys SYS_LSEEK32
+    test ax, ax
+    js .missing
+    mov cx, [U(root_buffer_a)+2]
+    mov dx, [U(root_buffer_a)+4]
+    mov word [U(stream_read)], U(descriptor_chunk)
+    sub cx, [U(descriptor_stream_base)]
+    sbb dx, [U(descriptor_stream_base)+2]
+    jnc .descriptor_ready
+    xor cx, cx
+    xor dx, dx
+.descriptor_ready:
+    ret
+
+; Reposition the open description DX:CX bytes from its original offset.
+descriptor_seek_relative:
+    add cx, [U(descriptor_stream_base)]
+    adc dx, [U(descriptor_stream_base)+2]
+    xor ax, ax
+    jmp descriptor_seek
+; Return read-ahead bytes to the inherited input descriptor.
+descriptor_unread:
+    neg cx
+    sbb dx, dx
+    mov ax, SEEK_CUR
+descriptor_seek:
+    mov [U(root_buffer_a)], cx
+    mov [U(root_buffer_a)+2], dx
+    mov bx, [U(src_handle)]
+    mov dx, U(root_buffer_a)
+    mov cx, ax
+    sys SYS_LSEEK32
+    cmp ax, 1
+    cmc
+    ret
+
+descriptor_stream_base dd 0
+
+descriptor_chunk:
+    mov bx, [U(src_handle)]
+    mov dx, U(root_buffer_a)
+    mov cx, KERNEL_COPY_LIMIT
+    sys SYS_FD_READ
+    jmp source_chunk.result
 %endif
 
 source_chunk:
@@ -173,6 +233,7 @@ source_chunk:
     mov cx, KERNEL_COPY_LIMIT
     mov dx, U(root_buffer_a)
     sys SYS_SRC_READ
+.result:
     cmp ax, -1
     je .error
     add [U(src_offset)], ax
@@ -224,7 +285,11 @@ source_stream:
     pop si
     pop cx
     cmp byte [U(src_paged)], 0
+%ifdef CF_COMMAND_OVERLAYS
+    je .finished_head
+%else
     je ok
+%endif
     jcxz .preload
 .pause:
     call more_pause
@@ -236,6 +301,14 @@ source_stream:
     mov ax, [U(page_left)]
     mov [U(src_lines)], ax
     jmp .chunk
+%ifdef CF_COMMAND_OVERLAYS
+.finished_head:
+    cmp word [U(stream_read)], U(descriptor_chunk)
+    jne ok
+    call descriptor_unread
+    jc file_error
+    jmp ok
+%endif
 .preload:
     call [U(stream_read)]
     jc file_error

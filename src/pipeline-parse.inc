@@ -129,12 +129,31 @@ parse_operators:
     mov [U(input_redirect_path)], dx
     mov si, dx
 %ifdef CF_COMMAND_OVERLAYS
+    cmp byte [si], '&'
+    je .input_descriptor
     call redirect_path_word
     jc .error
     test al, al
     jz .input_path_done
     or byte [U(redirect_expand)], PIPE_EXPAND_INPUT
 .input_path_done:
+    jmp .input_suffix
+.input_descriptor:
+    inc si
+    call skip_spaces
+    lodsb
+    sub al, '3'
+    cmp al, VFS_FDS-1
+    ja .error
+    add al, 3
+    cbw
+    mov dx, ax
+    mov ax, SYS_FD_READ
+    call check_descriptor_access
+    jc .bad_descriptor
+    mov [U(input_redirect_path)], dx
+    call skip_spaces
+.input_suffix:
 %else
 .input_path:
     cmp byte [si], 0
@@ -302,7 +321,12 @@ parse_operators:
     jmp .quoted_word
 .pipe_byte:
     cmp al, '|'
+    je .attached
+    cmp al, '<'
     jne .quoted_word
+    cmp byte [si], '&'
+    jne .quoted_word
+.attached:
     add sp, 2
     dec si
     jmp .operator
@@ -350,7 +374,11 @@ parse_operand:
     je .word
 .file_operand:
     cmp byte [di], '&'
-    je .word
+    jne .ordinary_file
+    cmp al, '<'
+    je .operand
+    jmp .word
+.ordinary_file:
     cmp byte [di], '<'
     je .word
     cmp byte [di], '>'
@@ -398,16 +426,18 @@ redirect_duplicate_operand:
     stc
     ret
 
-; A zero-byte write verifies that a numbered destination is writable.
 check_open_redirect:
     cmp dl, 2
-    je .done
+    je check_descriptor_access.done
+    mov ax, SYS_FD_WRITE
+; A zero-byte transfer checks access without moving the file position.
+check_descriptor_access:
     pusha
     xor bx, bx
     mov bl, dl
     xor cx, cx
     xor dx, dx
-    sys SYS_FD_WRITE
+    int SYSCALL
     test ax, ax
     popa
     jns .done

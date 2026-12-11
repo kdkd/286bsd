@@ -71,7 +71,10 @@ more_interactive:
     call resolve_path
     jc file_error
     mov [U(page_file)], si
+    mov byte [U(page_stream)], 0
     cmp si, U(pipe_disk_name)
+    je .reload
+    cmp si, U(descriptor_input_name)
     je .reload
     mov di, U(ed_path)
     call copy_string
@@ -84,6 +87,13 @@ more_interactive:
     mov [U(page_line)], ax
     mov [U(page_line)+2], dx
     mov si, [U(page_file)]
+    cmp si, U(descriptor_input_name)
+    jne .try_memory
+    cmp byte [U(page_stream)], 0
+    je .open_stream
+    call pager_reopen_stream
+    jmp .opened
+.try_memory:
     call open_resolved
     jnc .memory
     mov si, [U(page_file)]
@@ -95,7 +105,13 @@ more_interactive:
     call resolve_path
     jc file_error
 %endif
+%ifdef CF_COMMAND_OVERLAYS
+.open_stream:
+%endif
     call stream_open
+%ifdef CF_COMMAND_OVERLAYS
+.opened:
+%endif
     jc file_error
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(page_stream)], 1
@@ -519,7 +535,7 @@ tail_fat:
     mov [U(page_skip)], ax
     mov [U(page_skip)+2], bx
     mov si, [U(page_file)]
-    call stream_open
+    call pager_reopen_stream
     jc file_error
 .read:
     call [U(stream_read)]
@@ -531,6 +547,18 @@ tail_fat:
     mov dx, si
     call write_span
     jmp stream_cat
+
+pager_reopen_stream:
+    cmp si, U(descriptor_input_name)
+    jne .open
+    xor cx, cx
+    xor dx, dx
+    call descriptor_seek_relative
+    jc .done
+.open:
+    jmp stream_open
+.done:
+    ret
 
 ; Reopening preserves the bounded streaming buffer, including for FAT.
 more_skip_lines:

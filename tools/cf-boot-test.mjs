@@ -9828,6 +9828,15 @@ async function checkShellRead(serial) {
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'read-escaped', source]);
   writeFileSync(source, 'alpha be\\\r\nta\r\n  one two three\nback\\slash\nfinal');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'read-descriptor', source]);
+  writeFileSync(source, 'first\nsecond\nthird\n');
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'read-redirect', source]);
+  writeFileSync(source, [
+    '#include <unistd.h>',
+    'int main(void) { char buf[2];',
+    'return read(0, buf, 2) != 2 || buf[0] != 115 || buf[1] != 101; }',
+    '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'read-redirect.c', source]);
   await withGuest(serial, async (guest, expect, command) => {
     await expect(prompt);
     const redirected = await command('read -p "unused prompt" R < /spool/read-input', prompt);
@@ -9869,6 +9878,26 @@ async function checkShellRead(serial) {
     await command('read -u 10 R', 'usage: read');
     await command('echo "$? [$R]"', '\r\n2 [final]\r\n');
     await command('exec 4<&-', prompt);
+    await command('cc -o /spool/read-one /spool/read-redirect.c', 'cc: wrote /spool/read-one');
+    await command('exec 3< /spool/read-redirect', prompt);
+    await command('read R<&3', prompt);
+    await command('echo "$? [$R]"', '\r\n0 [first]\r\n');
+    await command('/spool/read-one <&3', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('read R <&3', prompt);
+    await command('echo "$? [$R]"', '\r\n0 [cond]\r\n');
+    await command('cat<&3 | cksum', '\r\n451243482 6\r\n');
+    for (const head of ['head -n 1', 'head -c 6']) {
+      await command('exec 3< /spool/read-redirect', prompt);
+      await command(head + ' <&3', 'first\n');
+      await command('read R <&3', prompt);
+      await command('echo "$? [$R]"', '\r\n0 [second]\r\n');
+    }
+    await command('exec 3< /spool/read-redirect', prompt);
+    await command('tail -n 2 <&3', 'second\nthird\n');
+    await command('exec 3<&-', prompt);
+    await command('cat <&3', 'sh: bad file descriptor');
+    await command('echo $?', '\r\n1\r\n');
     await command("echo -n 'one:two:tail' > /spool/read-parts", prompt);
     await command('exec 4< /spool/read-parts', prompt);
     await command('read -r -d : -u 4 FIRST', prompt);

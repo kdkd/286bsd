@@ -174,6 +174,8 @@ display_line_file:
     mov bx, [U(stream_read)]
     cmp bx, U(fat_chunk)
     je .fat_tail
+    cmp bx, U(descriptor_chunk)
+    je .fat_tail
     cmp bx, U(spool_chunk)
     je .stream_tail
     cmp bx, U(source_chunk)
@@ -309,10 +311,21 @@ head_stream_bytes:
     call [U(stream_read)]
     jc file_error
     jcxz .done
+    push cx
     call head_clip_chunk
+    pop ax
+    sub ax, cx
+    push ax
     mov dx, si
     call write_span
-    jmp head_stream_bytes
+    pop ax
+    test ax, ax
+    jz head_stream_bytes
+    cmp word [U(stream_read)], U(descriptor_chunk)
+    jne .done
+    xchg ax, cx
+    call descriptor_unread
+    jc file_error
 .done:
     jmp ok
 
@@ -353,7 +366,13 @@ tail_stream_bytes:
 .position:
     cmp word [U(stream_read)], U(fat_chunk)
     je .fat
+    cmp word [U(stream_read)], U(descriptor_chunk)
+    je .descriptor
     mov [U(src_offset)], cx
+    jmp stream_cat
+.descriptor:
+    call descriptor_seek_relative
+    jc file_error
     jmp stream_cat
 .fat:
     ; Seek to the sector containing the first requested byte.

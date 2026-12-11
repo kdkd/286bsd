@@ -1095,12 +1095,21 @@ start_program:
     mov [bx+EXEC_LAUNCH_ERROR_FD], al
     mov al, [U(stdout_descriptor)]  ; Stored in the worker launch flag position.
     or [bx+EXEC_LAUNCH_FLAGS], al
-    mov word [bx+EXEC_LAUNCH_INPUT], 0
-    cmp word [U(input_disk_path)], 0
-    je .input_ready
-    cmp word [U(input_disk_path)], U(pipe_disk_name)
+    xor ax, ax
+    mov [bx+EXEC_LAUNCH_INPUT], ax
+    mov ax, [U(input_disk_path)]
+    test ax, ax
+    jz .input_ready
+    cmp ax, U(descriptor_input_name)
+    je .existing_input
+    cmp ax, U(pipe_disk_name)
     jne .resolve_input
-    mov word [bx+EXEC_LAUNCH_INPUT], EXEC_INPUT_PIPE
+    mov ax, EXEC_INPUT_PIPE
+    jmp .bind_input
+.existing_input:
+    mov ax, [U(input_redirect_path)]
+.bind_input:
+    mov [bx+EXEC_LAUNCH_INPUT], ax
     jmp .input_ready
 .resolve_input:
     pusha

@@ -53,6 +53,8 @@ shell_import "pager_parse_line_count.number", parse_line_count.number
 shell_import "pager_path_buf", path_buf
 shell_import "pager_pipe_count", pipe_count
 shell_import "pager_pipe_disk_name", pipe_disk_name
+shell_import "pager_descriptor_input_name", descriptor_input_name
+shell_import "pager_descriptor_seek_relative", descriptor_seek_relative
 shell_import "pager_pipe_input_active", pipe_input_active
 shell_import "pager_pipe_index", pipe_index
 shell_import "pager_pipe_stage", pipe_stage

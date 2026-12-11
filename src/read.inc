@@ -76,6 +76,12 @@ overlay_read:
     cmp word [U(read_fd)], 0
     jne read_descriptor
     mov si, [U(input_disk_path)]
+    cmp si, U(descriptor_input_name)
+    jne .path_input
+    mov bx, [U(input_redirect_path)]
+    mov [U(read_fd)], bx
+    jmp read_descriptor
+.path_input:
     test si, si
     jnz .open_disk
     cmp byte [U(pipe_input_active)], 0

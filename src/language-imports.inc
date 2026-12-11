@@ -50,6 +50,7 @@ shell_import "language_group_merge_stderr", group_merge_stderr
 shell_import "language_identity", identity
 shell_import "language_init_home", init_home
 shell_import "language_input_disk_path", input_disk_path
+shell_import "language_descriptor_input_name", descriptor_input_name
 shell_import "language_input_redirect_path", input_redirect_path
 shell_import "language_last_background_pid", last_background_pid
 shell_import "language_last_status", last_status

@@ -328,7 +328,7 @@ vfs_save_descriptor:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
-; Attach the shell's canonical input path to the new worker as fd 0.
+; Bind the worker stdin to a path, pipe, or inherited descriptor.
 vfs_bind_input:
     push bx
     call vfs_stdin_handle
@@ -339,6 +339,8 @@ vfs_bind_input:
     mov si, [es:si+EXEC_LAUNCH_INPUT]
     test si, si
     jz .done
+    cmp si, VFS_FDS+2
+    jbe .descriptor
     call vfs_free_description
     jc .done
     mov [vfs_open_slot], di
@@ -359,6 +361,10 @@ vfs_bind_input:
 .done:
     pop bx
     ret
+.descriptor:
+    pop bx
+    xor ax, ax
+    jmp vfs_bind_output.duplicate_open
 .pipe:
     mov bx, [pipe_record+bx]
     test bx, bx
@@ -1075,8 +1081,6 @@ vfs_seek_base:
 
 %ifdef CF_COMMAND_OVERLAYS
 proc_fd_seek32:
-    cmp bx, 2*TTY_COUNT
-    jb .invalid
     mov cx, 4
     call vfs_user_span
     jc .invalid

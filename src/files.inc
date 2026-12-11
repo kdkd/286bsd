@@ -879,6 +879,8 @@ resolve_path:
 %ifdef CF_COMMAND_OVERLAYS
     cmp si, U(pipe_disk_name)
     je .pipe
+    cmp si, U(descriptor_input_name)
+    je .pipe
 %endif
     push bx
     push cx

@@ -47,10 +47,10 @@ proc_stat:
     jmp vfs_stat_file
 
 proc_fstat:
-    cmp bx, 2*TTY_COUNT
-    jb syscall.invalid
     cmp word [bp+F_BX], 2
     ja .file
+    cmp bx, 2*TTY_COUNT
+    jb syscall.invalid
 %ifdef CF_COMMAND_OVERLAYS
     mov si, [bp+F_BX]
     call vfs_stdio_handle

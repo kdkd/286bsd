@@ -356,9 +356,9 @@ proc_exec:
     pop ds
 %ifdef CF_COMMAND_OVERLAYS
     push dx
+    call vfs_inherit_shell
     call vfs_bind_input
     jc .bound
-    call vfs_inherit_shell
     call vfs_bind_output
 .bound:
     pop dx

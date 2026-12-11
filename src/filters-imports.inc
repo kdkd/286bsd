@@ -18,6 +18,9 @@ shell_import "filters_contains_text", contains_text
 shell_import "filters_copy_string", copy_string
 shell_import "filters_dir_nonempty", dir_nonempty
 shell_import "filters_disk_input_operand", disk_input_operand
+shell_import "filters_descriptor_chunk", descriptor_chunk
+shell_import "filters_descriptor_seek_relative", descriptor_seek_relative
+shell_import "filters_descriptor_unread", descriptor_unread
 shell_import "filters_emit_text_line", emit_text_line
 shell_import "filters_empty_string", empty_string
 shell_import "filters_executable_directory", executable_directory
