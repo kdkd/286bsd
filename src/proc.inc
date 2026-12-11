@@ -1300,8 +1300,13 @@ proc_netstat:
 %endif
     cmp byte [ftp_armed], 0
     je .connections
+%ifdef CF_NATIVE_SOCKETS
+    mov ax, 2120
+    call tcp_print_builtin_listener
+%else
     mov si, netstat_passive
     call tty_puts
+%endif
 .connections:
     mov di, tcp_sessions
 .next:
@@ -1374,21 +1379,20 @@ proc_netstat:
 %endif
 %ifdef CF_NATIVE_SOCKETS
 .statistics:
-    mov si, netstat_stats_header
-    call tty_puts
-    mov di, netstat_stats_table
+    mov cx, NETSTAT_COUNTERS*4
+    call vfs_user_span
+    jc syscall.invalid
+    mov si, netstat_stats_table
+    mov cx, NETSTAT_COUNTERS
 .counter:
-    mov si, [di]
-    test si, si
-    jz .done
-    mov si, interface_space
-    call tty_puts
-    mov si, [di]
-    call kdecimal32
-    mov si, [di+2]
-    call tty_puts
-    add di, 4
-    jmp .counter
+    lodsw
+    mov bx, ax
+    mov ax, [bx]
+    stosw
+    mov ax, [bx+2]
+    stosw
+    loop .counter
+    jmp vfs_empty
 %endif
 .routes:
     mov si, routes_header
@@ -1568,23 +1572,9 @@ ne_mask db " netmask 0xffffff00",13,10,"        ether ",0
 %endif
 netstat_header db "Proto Local Address       Foreign Address      (state)",13,10,0
 %ifdef CF_NATIVE_SOCKETS
-netstat_stats_header db "ne0:",13,10,0
 netstat_stats_table:
-    dw nic_input_packets, netstat_frames_in
-    dw nic_output_packets, netstat_frames_out
-    dw arp_input_packets, netstat_arp_in
-    dw ipv4_input_packets, netstat_ip_in
-    dw tcp_input_packets, netstat_tcp_in
-    dw udp_input_packets, netstat_udp_in
-    dw icmp_input_packets, netstat_icmp_in
-    dw 0
-netstat_frames_in db " Ethernet frames received",13,10,0
-netstat_frames_out db " Ethernet frames queued",13,10,0
-netstat_arp_in db " ARP packets addressed here",13,10,0
-netstat_ip_in db " IPv4 packets accepted",13,10,0
-netstat_tcp_in db " IPv4 packets for TCP",13,10,0
-netstat_udp_in db " IPv4 packets for UDP",13,10,0
-netstat_icmp_in db " IPv4 packets for ICMP",13,10,0
+    dw nic_input_packets, nic_output_packets, arp_input_packets
+    dw ipv4_input_packets, tcp_input_packets, udp_input_packets, icmp_input_packets
 %endif
 %ifndef CF_NATIVE_SOCKETS
 netstat_listener db "tcp   *.23                *.*                  LISTEN",13,10
@@ -1593,8 +1583,8 @@ netstat_listener db "tcp   *.23                *.*                  LISTEN",13,1
 %endif
                  db "tcp   *.21                *.*                  LISTEN",13,10
                  db "udp   *.69                *.*",13,10,0
-%endif
 netstat_passive db "tcp   *.2120              *.*                  LISTEN",13,10,0
+%endif
 netstat_tcp db "tcp   *.",0
 netstat_spacing db "                ",0
 netstat_established db "  ESTABLISHED",13,10,0
@@ -1605,8 +1595,8 @@ interface_row db "ne0 ",0
 %else
 interface_header db "Name  Ipkts   Opkts",13,10,0
 interface_row db "ne0   ",0
-%endif
 interface_space db "       ",0
+%endif
 routes_header db "Destination       Gateway           Flags   Netif",13,10
               db "127.0.0.0/8       127.0.0.1         U       lo0",13,10,0
 %ifdef CF_NETMASK

@@ -32,7 +32,30 @@ cmd_netstat:
     call same
     jne .usage
     mov bx, 3
-    jmp .show
+    mov dx, U(netstat_values)
+    sys SYS_NETSTAT
+    test ax, ax
+    jnz .failed
+    say netstat_protocol_header
+    push bp
+    xor bp, bp
+.counter:
+    say netstat_indent
+    mov ax, [ds:U(netstat_values)+bp]
+    mov dx, [ds:U(netstat_values)+bp+2]
+    call print_dword
+    mov bx, bp
+    shr bx, 1
+    mov si, [U(netstat_descriptions)+bx]
+    call print
+    add bp, 4
+    cmp bp, NETSTAT_COUNTERS*4
+    jb .counter
+    pop bp
+    jmp ok
+.failed:
+    mov ax, 1
+    ret
 %endif
 .usage:
     say netstat_usage
@@ -45,6 +68,19 @@ netstat_routes db "-rn",0
 %ifdef CF_NATIVE_SOCKETS
 netstat_stats db "-s",0
 netstat_usage db "usage: netstat [-i | -rn | -s]",13,10,0
+netstat_values times NETSTAT_COUNTERS dd 0
+netstat_protocol_header db "ne0:",13,10,0
+netstat_indent db "       ",0
+netstat_descriptions:
+    dw U(netstat_frames_in), U(netstat_frames_out), U(netstat_arp_in)
+    dw U(netstat_ip_in), U(netstat_tcp_in), U(netstat_udp_in), U(netstat_icmp_in)
+netstat_frames_in db " Ethernet frames received",13,10,0
+netstat_frames_out db " Ethernet frames queued",13,10,0
+netstat_arp_in db " ARP packets addressed here",13,10,0
+netstat_ip_in db " IPv4 packets accepted",13,10,0
+netstat_tcp_in db " IPv4 packets for TCP",13,10,0
+netstat_udp_in db " IPv4 packets for UDP",13,10,0
+netstat_icmp_in db " IPv4 packets for ICMP",13,10,0
 %else
 netstat_usage db "usage: netstat [-i | -rn]",13,10,0
 %endif

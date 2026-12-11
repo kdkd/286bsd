@@ -27,21 +27,18 @@ proc_inetd:
     jmp sys_return
 
 inetd_print_ports:
-    test byte [inetd_disabled], INETD_TELNET
-    jnz .http
-    mov si, inetd_port_telnet
-    call tty_puts
-.http:
-    test byte [inetd_disabled], INETD_HTTP
-    jnz .ftp
-    mov si, inetd_port_http
-    call tty_puts
-.ftp:
-    test byte [inetd_disabled], INETD_FTP
-    jnz .tftp
-    mov si, inetd_port_ftp
-    call tty_puts
-.tftp:
+    mov di, inetd_tcp_ports
+.tcp:
+    mov ax, [di]
+    test [inetd_disabled], al
+    jnz .next
+    mov al, ah
+    xor ah, ah
+    call tcp_print_builtin_listener
+.next:
+    add di, 2
+    cmp di, inetd_tcp_ports_end
+    jb .tcp
     test byte [inetd_disabled], INETD_TFTP
     jnz .done
     mov si, inetd_port_tftp
@@ -49,7 +46,6 @@ inetd_print_ports:
 .done:
     ret
 
-inetd_port_telnet db "tcp   *.23                *.*                  LISTEN",13,10,0
-inetd_port_http db "tcp   *.80                *.*                  LISTEN",13,10,0
-inetd_port_ftp db "tcp   *.21                *.*                  LISTEN",13,10,0
+inetd_tcp_ports db INETD_TELNET,23, INETD_HTTP,80, INETD_FTP,21
+inetd_tcp_ports_end:
 inetd_port_tftp db "udp   *.69                *.*",13,10,0

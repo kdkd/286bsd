@@ -1517,12 +1517,18 @@ async function checkInetd() {
   const net = await consoleCommand('ifconfig ne0', 'ether');
   guestMac = Buffer.from(net.match(/ether ([0-9a-f:]+)/)[1].replaceAll(':', ''), 'hex');
   await consoleCommand('inetd', 'telnet on\r\nftp on\r\nhttp on\r\ntftp on');
+  const listening = await consoleCommand('netstat', 'udp   *.69                *.*');
+  for (const port of [23, 80, 21]) {
+    assert.ok(listening.includes(`tcp   *.${port}                *.*                  LISTEN\r\n`), listening);
+  }
   await login(guest, 'guest');
   const control = newClient(33100, 21);
   tcp(control, 2);
   await waitFor('FTP control connection', () => control.terminal.includes('220 at286'));
   await ftpCommand(control, 'USER anonymous', '331');
   await ftpCommand(control, 'PASS test@example.invalid', '230');
+  await ftpCommand(control, 'PASV', '227');
+  await consoleCommand('netstat', 'tcp   *.2120              *.*                  LISTEN');
   await command('inetd telnet off', 'changes require the root console');
   await command('inetd telnet', '\r\ntelnet on\r\n');
   for (const name of ['telnet', 'ftp', 'http', 'tftp']) {
