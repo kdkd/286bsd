@@ -813,6 +813,9 @@ for `tar -cf - project | compress > project.tar.Z` and
 `zcat project.tar.Z | tar -tf -`.
 An optional `gunzip` build reads `.gz` and `.tar.gz` files using the
 expanded worker heap. [GCC IA-16 build instructions](docs/ia16.md#decompress-gzip-archives)
+An optional `unzip` build lists typical DOS ZIP archives, verifies their
+members, and writes a selected member to standard output. It reads ZIP
+files directly from `/dos`. [GCC IA-16 build instructions](docs/ia16.md#read-zip-archives)
 The DOS partition uses 56 writable slots.
 Run `make release` with NASM, Node.js, QEMU, and `zip` to build the
 versioned archive under `build/`. It compiles the ports in QEMU and

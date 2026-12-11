@@ -218,6 +218,11 @@ used `tar -zxf` to extract a 118 KiB archive with correct member checksums.
 The command returned an error for the same archive with a damaged gzip
 trailer. The driver reported zero ATA transfer errors.
 
+The GCC IA-16 `unzip` listed and streamed members on the AT. It
+verified a 160 KiB deflated member with a data descriptor in 18.93
+seconds and returned status 1 for the same member with a damaged CRC.
+The driver reported zero ATA transfer errors.
+
 GCC IA-16 builds of the original FreeBSD 2.2.8 `fold` and `colrm` ran on
 the same AT after their CompactFlash copies passed `cksum`. `fold`
 reopened stdin for two files and wrapped both at three columns. `colrm`
