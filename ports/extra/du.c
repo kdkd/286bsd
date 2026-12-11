@@ -5,8 +5,10 @@
 
 #define PATHLEN 64
 #define ENTMAX 72
-#define LASTLV 54
-#define BASEPOS 57
+#define WALK_FRAME 4
+#define LASTLV (18*WALK_FRAME)
+#define BASEPOS (LASTLV+WALK_FRAME)
+#define BLOCK_BASE 16384
 
 int usage(void)
 {
@@ -20,18 +22,23 @@ int ioerr(void)
     return 1;
 }
 
-int number(int count)
+/* Count blocks in two base-16384 words so each addition fits a signed int. */
+int number(int low, int high)
 {
-    char digits[5];
-    int at=5;
+    char digits[9];
+    int at=9, carry, tail;
 
     while (1) {
+        carry=high%10;
+        high=high/10;
+        /* 16384 is 10*1638+4. */
+        tail=carry*4+low%10;
         at=at-1;
-        digits[at]='0'+count%10;
-        count=count/10;
-        if (!count) break;
+        digits[at]='0'+tail%10;
+        low=low/10+carry*1638+tail/10;
+        if (!low && !high) break;
     }
-    return write(1,&digits[at],5-at)==5-at;
+    return write(1,&digits[at],9-at)==9-at;
 }
 
 int main(int argc, char **argv)
@@ -40,8 +47,8 @@ int main(int argc, char **argv)
     char entry[ENTMAX];
     unsigned char st[6];
     /* Save each parent directory's cursor, path length, and running total. */
-    int walk[59];
-    int arg, fd, n, i, at, depth, mode=0, total;
+    int walk[BASEPOS+2];
+    int arg, fd, n, i, at, depth, mode=0, low, high;
 
     arg=1;
     while (arg<argc && argv[arg][0]=='-' && argv[arg][1]) {
@@ -72,10 +79,12 @@ int main(int argc, char **argv)
         depth=0;
         walk[0]=0;
         walk[2]=0;
+        walk[3]=0;
         for (;;) {
             fd=open(path,O_RDONLY);
             if (fd<0 || fstat(fd,st)) return ioerr();
-            total=0;
+            low=0;
+            high=0;
             if (st[1]==64) {
                 if (lseek(fd,walk[depth],SEEK_SET)<0) return ioerr();
                 for (;;) {
@@ -100,33 +109,52 @@ int main(int argc, char **argv)
                     if (at+n>=PATHLEN || depth==LASTLV) return ioerr();
                     memcpy(&path[at],&entry[8],n+1);
                     close(fd);
-                    depth=depth+3;
+                    depth=depth+WALK_FRAME;
                     walk[depth]=0;
                     walk[depth+2]=0;
+                    walk[depth+3]=0;
                     continue;
                 }
-                total=walk[depth+2];
+                low=walk[depth+2];
+                high=walk[depth+3];
             } else if (st[1]==128) {
-                if (st[5]) return ioerr();
-                total=(st[3]>>1)+(st[4]<<7);
-                if (st[2] || (st[3]&1)) {
-                    if (total==32767) return ioerr();
-                    total++;
+                /* Shift the little-endian byte count by nine, then round. */
+                low=(st[3]>>1)+((st[4]&127)<<7);
+                high=(st[4]>>7)+(st[5]<<1);
+                if (st[2] || (st[3]&1)) low++;
+                if (low==BLOCK_BASE) {
+                    low=0;
+                    high++;
                 }
             }
             close(fd);
             if (!depth || (!(mode&2) && ((mode&1) || st[1]==64))) {
-                n=total;
-                if (mode&4) n=(total>>1)+(total&1);
-                if (!number(n) || write(1,"\t",1)!=1) return ioerr();
+                n=low;
+                i=high;
+                if (mode&4) {
+                    n=(low>>1)+(low&1)+(high&1)*(BLOCK_BASE/2);
+                    i=high>>1;
+                    if (n==BLOCK_BASE) {
+                        n=0;
+                        i++;
+                    }
+                }
+                if (!number(n,i) || write(1,"\t",1)!=1) return ioerr();
                 n=strlen(path);
                 if (write(1,path,n)!=n || write(1,"\r\n",2)!=2) return ioerr();
             }
             if (!depth) break;
-            depth=depth-3;
+            depth=depth-WALK_FRAME;
             path[walk[depth+1]]=0;
-            if (walk[depth+2]>32767-total) return ioerr();
-            walk[depth+2]=walk[depth+2]+total;
+            low=walk[depth+2]+low;
+            high=walk[depth+3]+high;
+            if (low>=BLOCK_BASE) {
+                low=low-BLOCK_BASE;
+                high++;
+            }
+            if (high>=BLOCK_BASE) return ioerr();
+            walk[depth+2]=low;
+            walk[depth+3]=high;
         }
     }
     return 0;

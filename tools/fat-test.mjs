@@ -22,6 +22,7 @@ const bytesPerSector = 512;
 const dosStart = 0x10080;
 const dosSectors = 65536;
 const bsdStart = dosStart + dosSectors;
+const cfImageBytes = 24 * 1024 * 1024 - 1023;
 const small = 'hello from the DOS partition\r\n';
 const pages = Array.from({ length: 90 }, (_, i) => 'FAT page line ' + (i + 1) + '\r\n').join('');
 const crossingLine = 'x'.repeat(509) + 'NeeDle\r\n';
@@ -282,6 +283,15 @@ function fixture() {
     execFileSync('mcopy', ['-i', dosImage, text, longDirectory.replace('/dos', '::') + '/Agenda Draft.txt']);
     execFileSync('mcopy', ['-i', dosImage, text, '::/LONG/Project A.txt']);
     execFileSync('mcopy', ['-i', dosImage, text, '::/' + wideName]);
+    const image = join(scratch, 'cf-image.bin');
+    const note = join(scratch, 'usage.txt');
+    const imageFd = openSync(image, 'wx');
+    ftruncateSync(imageFd, cfImageBytes);
+    closeSync(imageFd);
+    writeFileSync(note, small);
+    execFileSync('mmd', ['-i', dosImage, '::/USAGE']);
+    execFileSync('mcopy', ['-i', dosImage, image, '::/USAGE/IMAGE.BIN']);
+    execFileSync('mcopy', ['-i', dosImage, note, '::/USAGE/NOTE.TXT']);
   }
 
   const dos = readFileSync(dosImage);
@@ -313,7 +323,7 @@ function fixture() {
   const first = dos.readUInt16LE(entry + 26);
   const second = dos.readUInt16LE(fatStart + 2 * first);
   const third = dos.readUInt16LE(fatStart + 2 * second);
-  const relocated = 0x4000;
+  const relocated = 0x7000;
   assert.equal(dos.readUInt16LE(fatStart + 2 * relocated), 0);
 
   // Force a non-sequential chain and poison the original physical sector.
@@ -422,6 +432,16 @@ try {
       await command('mount_msdos', 'Mounted primary FAT16 partition');
       if (split) {
         await checkFatDf(command, dos, fatStart);
+        await command('srcmount', 'Mounted read-only /usr/src overlay');
+        await command('cc -o /spool/du /usr/src/ports/extra/du.c', 'cc: wrote /spool/du');
+        const sectors = Math.ceil(cfImageBytes / bytesPerSector);
+        const usage = await command('/spool/du -a /dos/USAGE', '\r\n' + (sectors + 1) + '\t/dos/USAGE\r\n');
+        assert.ok(usage.includes('\r\n' + sectors + '\t/dos/USAGE/IMAGE.BIN\r\n'), usage);
+        assert.ok(usage.includes('\r\n1\t/dos/USAGE/NOTE.TXT\r\n'), usage);
+        await command('/spool/du -k /dos/USAGE/IMAGE.BIN', '\r\n' + Math.ceil(sectors / 2) + '\t/dos/USAGE/IMAGE.BIN\r\n');
+        await command('/spool/du -sk /dos/USAGE', '\r\n' + Math.ceil((sectors + 1) / 2) + '\t/dos/USAGE\r\n');
+        await command('rm /spool/du', 'at286% ');
+        console.log('Passed: du totals FAT16 images beyond 16 MiB in both block units.');
         await command('file -b /dos/DOCS/HELLO.TXT /dos/DOCS/EXEC.BIN',
           '\r\ntext\r\n286BSD native i286 executable\r\n');
         await command('write /root/dos-exe.c int main(void){return execl("/dos/DOCS/EXEC.BIN","exec","fat",0);}', 'at286% ');
