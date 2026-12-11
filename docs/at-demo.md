@@ -203,7 +203,14 @@ checks from CF.
 [GCC IA-16 build instructions](ia16.md)
 
 On the server build, the AT ran the GCC IA-16 Z-machine interpreter's
-instruction test from CF. It also compiled the native HTTP server
+instruction test from CF. It also played the opening of the archived
+Zork I story from the DOS partition. The interpreter displayed West of
+House, opened the mailbox, and showed the leaflet in the inventory.
+[Zork I story](https://github.com/historicalsource/zork1/blob/master/COMPILED/zork1.z3)
+[Story license](https://github.com/historicalsource/zork1/blob/master/LICENSE)
+[Interpreter build instructions](rebuilding.md#build-the-extended-z-machine-interpreter)
+
+The AT compiled the native HTTP server
 and served `/cgi-bin/status?format=html` over its NE2000. The page
 reported the 80286 CPU and identified the InnoDisk CF drive with its
 device name escaped for HTML. The temporary HTTP server ran on port 8081.
