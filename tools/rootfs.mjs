@@ -41,7 +41,7 @@ const diskBankBytes = rootBankSectors * sectorBytes;
 const systemPathLimit = 63;
 const diskOnlyFiles = new Set(['/etc/rc.conf', '/usr/include/sys/stat.h']);
 const inetDirectory = '/usr/include/netinet';
-const splitOnlyDirectories = new Set(['/usr/share/man/man2', '/usr/share/man/man3',
+const splitOnlyDirectories = new Set(['/usr/include/arpa', '/usr/share/man/man2', '/usr/share/man/man3',
   '/usr/share/man/man6', '/usr/share/man/man8', '/usr/share/dict',
   '/usr/share/games', '/usr/share/games/fortune']);
 const splitOnlyFiles = new Set(['/etc/rc.local', '/usr/include/ctype.h', '/usr/include/dirent.h',
@@ -58,7 +58,7 @@ const splitOnlyFiles = new Set(['/etc/rc.local', '/usr/include/ctype.h', '/usr/i
   '/usr/share/man/man1/ar.1', '/usr/share/man/man1/cron.1', '/usr/share/man/man1/date.1', '/usr/share/man/man1/dd.1', '/usr/share/man/man1/df.1', '/usr/share/man/man1/diff.1',
   '/usr/share/man/man1/fetch.1', '/usr/share/man/man1/file.1', '/usr/share/man/man1/fmt.1', '/usr/share/man/man1/fold.1', '/usr/share/man/man1/ftp.1',
   '/usr/share/man/man1/ftpget.1', '/usr/share/man/man1/getconf.1', '/usr/share/man/man1/getopt.1', '/usr/share/man/man1/getopts.1', '/usr/share/man/man1/grep.1', '/usr/share/man/man1/hd.1', '/usr/share/man/man1/head.1',
-  '/usr/share/man/man1/id.1', '/usr/share/man/man1/last.1', '/usr/share/man/man1/less.1', '/usr/share/man/man1/ls.1', '/usr/share/man/man1/m4.1', '/usr/share/man/man1/make.1',
+  '/usr/share/man/man1/id.1', '/usr/share/man/man1/join.1', '/usr/share/man/man1/last.1', '/usr/share/man/man1/less.1', '/usr/share/man/man1/ls.1', '/usr/share/man/man1/m4.1', '/usr/share/man/man1/make.1',
   '/usr/share/man/man1/man.1',
   '/usr/share/man/man1/md5.1', '/usr/share/man/man1/mktemp.1', '/usr/share/man/man1/mv.1', '/usr/share/man/man1/nc.1', '/usr/share/man/man1/npxbench.1',
   '/usr/share/man/man1/ntpdate.1',

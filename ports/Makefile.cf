@@ -3,9 +3,9 @@ EXTRA=$(SRC)/extra
 KERN=/usr/src/sys/kern
 BIN=/spool/bin
 
-buildworld: $(BIN)/cal $(BIN)/catn textfilters $(BIN)/file2c $(BIN)/fmt $(BIN)/fold $(BIN)/jot scripttools
-textfilters: $(BIN)/colrm $(BIN)/expand
-scripttools: $(BIN)/expr $(BIN)/m4 $(BIN)/mktemp $(BIN)/paste $(BIN)/printf $(BIN)/split $(BIN)/tr $(BIN)/xargs
+buildworld: $(BIN)/cal $(BIN)/catn $(BIN)/file2c $(BIN)/fmt $(BIN)/jot scripttools
+textfilters: $(BIN)/colrm $(BIN)/expand $(BIN)/fold $(BIN)/join
+scripttools: textfilters $(BIN)/expr $(BIN)/m4 $(BIN)/mktemp $(BIN)/paste $(BIN)/printf $(BIN)/split $(BIN)/tr $(BIN)/xargs
 bootsectors: /spool/bootdemo.bin /spool/pmboot.bin
 dosdemo: /spool/pmdemo.com
 cfloader: /spool/cfmbr.bin
@@ -30,6 +30,7 @@ cfloader: /spool/cfmbr.bin
 /spool/bin/paste: $(EXTRA)/paste.c
 /spool/bin/printf: $(EXTRA)/printf.c
 /spool/bin/expr: $(EXTRA)/expr.c
+/spool/bin/join: $(EXTRA)/join.c
 /spool/bin/split: $(EXTRA)/split.c
 /spool/bin/tr: $(EXTRA)/tr.c
 /spool/bin/xargs: $(EXTRA)/xargs.c

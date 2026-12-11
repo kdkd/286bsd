@@ -164,6 +164,10 @@ The AT built `zcat` in 3.65 seconds. It expanded a 10,025-byte `.Z`
 file into 48,000 bytes in 7.33 seconds. `cksum` reported `4213467257`,
 matching the original file.
 
+The native compiler built `join` in 5.09 seconds. The AT joined a
+34,513-byte CF input in 18.54 seconds and printed all four matches
+from a duplicate-key group past byte 32,768.
+
 The AT built the CF version of `dd` from the mounted source tree.
 On the serial console, it copied 2,048 complete 512-byte records from
 `/dev/zero` to `/dev/null` in 3.12 seconds. It reported 1,048,576 bytes

@@ -20,9 +20,9 @@ assert.ok(!args.length || serverOutput || xtideRelease,
 const serverOnly = serverOutput || xtideRelease;
 const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
-const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
+const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'join', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
 const extraPorts = ['arithmetic', 'atinfo', 'awk', 'bcd', 'caesar', 'calendar', 'comm', 'compress', 'diff', 'du', 'factor', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'install', 'look', 'm4', 'morse', 'npxbench', 'number', 'paste', 'patch', 'pax', 'primes', 'rev', 'sha256', 'sievebench', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'uudecode', 'uuencode', 'yes', 'zcat', 'zinfo', 'zrun'];
-const serverPorts = ['arithmetic', 'atinfo', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'comm', 'compress', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'fetch-http', 'finger', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'hangman', 'hd', 'httpd', 'install', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'primes', 'printf', 'rev', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'uudecode', 'uuencode', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
+const serverPorts = ['arithmetic', 'atinfo', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'comm', 'compress', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'fetch-http', 'finger', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'hangman', 'hd', 'httpd', 'install', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'primes', 'printf', 'rev', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'uudecode', 'uuencode', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
 const longFortune = 'At midnight the operator wrote the new kernel to a spare card';
 const binaries = ['286AT.COM', '286BSD.COM', '286ATCF.COM', '286BSDCF.COM',
   '286ATVTCF.COM', '286ATCF-SPLIT.COM', '286BSDCF-SPLIT.COM', '286ATVTCF-SPLIT.COM'];

@@ -18,6 +18,7 @@ shell_import "resident-layout_make_rule_text", make_rule_text
 shell_import "resident-layout_native_args", native_args
 shell_import "resident-layout_native_launch", native_launch
 shell_import "resident-layout_pipe_input", pipe_input
+shell_import "resident-layout_previous_cwd", previous_cwd
 shell_import "resident-layout_root_clock_source", root_clock_source
 shell_import "resident-layout_root_clock_source_end", root_clock_source_end
 shell_import "resident-layout_run_image", run_image

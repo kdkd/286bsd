@@ -61,6 +61,7 @@ hostname(1) - display or set the system name
 id(1) - display user and group identity
 ifconfig(8) - display and configure network interfaces
 intro(1) - introduction to 286BSD commands
+join(1) - combine lines from sorted files on a common field
 last(1) - display recent login sessions
 less(1) - display a file one screen at a time
 ls(1) - list directory contents

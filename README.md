@@ -406,6 +406,9 @@ Use `look PREFIX [FILE]` to find matching lines in sorted text. Without a
 file, it searches `/usr/share/dict/words` and ignores case and punctuation.
 Use `-f` or `-d` to apply those rules to a supplied file.
 [FreeBSD look(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.5-RELEASE&query=look&sektion=1)
+The packaged `join FILE1 FILE2` combines sorted files on a
+common field. Use `-1` and `-2` to choose the key fields and `-t` to
+set the field separator. See `man join`.
 On the disk-loaded shell, `command > /spool/log 2>&1` sends both standard
 output and standard error to the file. Use `>>` to append both streams.
 Put `2>/dev/null` at the end of a command to discard native standard

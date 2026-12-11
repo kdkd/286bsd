@@ -1477,7 +1477,8 @@ script_loop_index equ script_loop_skip+2
 script_loop_cr equ script_loop_index+2
 script_loop_next equ script_loop_cr+1
 script_loop_end equ script_loop_next+2
-shell_end equ script_loop_end+2
+previous_cwd equ script_loop_end+2
+shell_end equ previous_cwd+FILE_NAME
 %else
 shell_end equ native_args+EXEC_ARG_BYTES
 %endif

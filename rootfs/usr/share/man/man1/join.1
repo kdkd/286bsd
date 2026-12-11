@@ -1,0 +1,34 @@
+JOIN(1)                      286BSD Commands                     JOIN(1)
+
+NAME
+     join - combine lines from sorted files on a common field
+
+SYNOPSIS
+     join [-a FILE | -v FILE] [-1 FIELD] [-2 FIELD] [-t CHAR] file1 file2
+
+DESCRIPTION
+     Print one line for each pair of input lines with the same join field.
+     The output contains the join field, the other fields of file1, and
+     then the other fields of file2. Sort each input on its join field
+     before running join. Duplicate keys produce every matching pair.
+
+     By default join compares the first field in each file. Use -1 FIELD
+     or -2 FIELD to choose a different field in the corresponding file.
+     Field numbers start at 1. Runs of blanks or tabs separate fields.
+     With -t CHAR, one occurrence of CHAR separates each field, including
+     empty fields, and CHAR also separates the output fields.
+
+     Use -a 1 or -a 2 to include unmatched lines from the chosen file.
+     Use -v 1 or -v 2 to print only unmatched lines from that file.
+     Repeat an option with the other file number to use both files.
+
+     Use - for one input to read from standard input. When file2 comes
+     from standard input, matching pairs follow file2's order within
+     each key. The other input must support seeking. Input lines may
+     contain up to 239 bytes, including a CR before an LF.
+
+     Status 0 indicates success, 1 an input or output error, and 2 an
+     invalid command line.
+
+SEE ALSO
+     comm(1), paste(1), sort(1)

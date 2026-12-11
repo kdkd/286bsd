@@ -970,9 +970,6 @@ mode_text db "-rw-r--r--  ",0
 mode_dir db "drwxr-xr-x  ",0
 mode_command db "-r-xr-xr-x  ",0
 cwd_path times FILE_NAME db 0
-%ifdef CF_COMMAND_OVERLAYS
-previous_cwd times FILE_NAME db 0
-%endif
 path_buf times FILE_NAME db 0
 executable_directory times FILE_NAME db 0
 file_append dw 0
