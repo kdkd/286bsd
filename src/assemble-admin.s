@@ -10,7 +10,6 @@ org shell_overlay_base
 %include "system-entry.inc"
 %include "storage-user.inc"
 %include "net-command-tools.inc"
-%include "make-options.inc"
 %include "file-shell-commands.inc"
 %include "admin-overlay.inc"
 

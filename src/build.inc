@@ -3,6 +3,7 @@
 %define MAKE_RECIPE_SILENT 1
 %define MAKE_RECIPE_IGNORE 2
 %define MAKE_ENV_OVERRIDE 4
+%define MAKE_QUERY_EXPAND 8
 %define ASM_NATIVE_SYMBOL_SPACE 2048
 %define ASM_RAW_SYMBOL_SPACE 4608
 %define ASM_SYMBOL_NAME_BYTES 48
@@ -232,8 +233,6 @@ cmd_make:
 make_cli_targets:
     mov cx, bx
     jmp make_build_targets
-
-%include "make-options.inc"
 
 make_print_line:
     call print

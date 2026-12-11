@@ -5316,6 +5316,9 @@ async function checkMakeSyntax(serial) {
     const query = 'make -V CC -f /spool/make-defaults.mk -V PUBLIC -V OVERRIDE -V UNSET OVERRIDE=cmd default';
     assert.equal(await command(query, prompt), query + '\r\ncc\r\nuser supplied\r\ncmd\r\n\r\n' + prompt);
     await command('make -f /spool/make-lex.mk -V SOURCE -V NOTE', '\r\n$(PORT_SRC)/source.c\r\nbuild#check\r\n');
+    await command('make -f /spool/make-lex.mk PORT_SRC=/spool -V NOTE -v SOURCE',
+      '\r\nbuild#check\r\n/spool/source.c\r\n');
+    await command('make -f /spool/make-lex.mk -v SOURCE -V UNSET', '\r\n$(PORT_SRC)/source.c\r\n\r\n');
     const noBootstrap = 'make -VCC bootstrap';
     assert.equal(await command(noBootstrap, prompt), noBootstrap + '\r\ncc\r\n' + prompt);
     const defaultsQuery = 'make -V MACHINE -V MACHINE_ARCH -V MAKE -V .MAKE -V .CURDIR -V .OBJDIR';
@@ -5336,6 +5339,9 @@ async function checkMakeSyntax(serial) {
     await command('unset MACHINE', prompt);
     await command('make -f /spool/make-lex.mk -V', 'usage: make');
     await command('echo $?', '\r\n1\r\n');
+    await command('make -f /spool/make-lex.mk -v SOURCE PORT_SRC=\'${PORT_SRC}\'',
+      'make: invalid or oversized recipe expansion');
+    await command('echo $?', '\r\n2\r\n');
     await command('make -n -f /spool/make-lex.mk PORT_SRC=/spool /spool/make-cli-expanded',
       '\r\ncc -o /spool/make-cli-expanded /spool/source.c\r\n');
     await command('mkdir -p "/spool/make area"', prompt);

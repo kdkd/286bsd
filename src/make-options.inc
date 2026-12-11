@@ -1,9 +1,10 @@
-%macro make_options_code 0
 overlay_make_options:
     cmp byte [si], '-'
     jne .done
     cmp word [si], '-V'
-    je .query
+    je .query_raw
+    cmp word [si], '-v'
+    je .query_expanded
     lea bx, [si+1]
     xor ax, ax
 .flag:
@@ -38,6 +39,11 @@ overlay_make_options:
     mov si, bx
     call skip_spaces
     jmp overlay_make_options
+.query_raw:
+    and byte [U(make_mode)], ~MAKE_QUERY_EXPAND
+    jmp short .query
+.query_expanded:
+    or byte [U(make_mode)], MAKE_QUERY_EXPAND
 .query:
     add si, 2
     call skip_spaces
@@ -60,4 +66,3 @@ overlay_make_options:
 .invalid:
     mov ax, 1
     ret
-%endmacro

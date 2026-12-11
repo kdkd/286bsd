@@ -61,6 +61,7 @@ shell_build_overlay:
 %include "make-recipe.inc"
 %include "make-substitute.inc"
 %include "make-normalize.inc"
+%include "make-options.inc"
 %include "iostat.inc"
 shell_build_overlay_end:
 

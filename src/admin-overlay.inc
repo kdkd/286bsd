@@ -18,7 +18,8 @@ overlay_make_usage:
     mov ax, 1
     ret
 
-make_usage db "usage: make [-eins] [-C DIR] [-f FILE] [-V VAR] [NAME=VALUE ...] [TARGET ...]",13,10,0
+make_usage db "usage: make [-eins] [-C DIR] [-f FILE] [-V VAR | -v VAR] "
+           db "[NAME=VALUE ...] [TARGET ...]",13,10,0
 
 overlay_substitute_report:
     say substitution_error
@@ -55,8 +56,6 @@ overlay_console_logout_error:
     ret
 
 console_msg db "console login is always available",13,10,0
-
-make_options_code
 
 %include "md5.inc"
 %include "uname.inc"

@@ -3,6 +3,7 @@ shell_import "make_CC_SOURCE_MAX", CC_SOURCE_MAX
 shell_import "make_LINE_MAX", LINE_MAX
 shell_import "make_MAKE_MANIFEST_MAX", MAKE_MANIFEST_MAX
 shell_import "make_MAKE_ENV_OVERRIDE", MAKE_ENV_OVERRIDE
+shell_import "make_MAKE_QUERY_EXPAND", MAKE_QUERY_EXPAND
 shell_import "make_MAKE_RECIPE_IGNORE", MAKE_RECIPE_IGNORE
 shell_import "make_MAKE_RECIPE_SILENT", MAKE_RECIPE_SILENT
 shell_import "make_ROOT_BUFFER_BYTES", ROOT_BUFFER_BYTES
@@ -17,6 +18,7 @@ shell_import "make_file_kind", file_kind
 shell_import "make_foreground", foreground
 shell_import "make_line", line
 shell_import "make_make_default_name", make_default_name
+shell_import "make_make_dry_run", make_dry_run
 shell_import "make_make_cli_start", make_cli_start
 shell_import "make_make_local", make_local
 shell_import "make_make_local_path", make_local_path

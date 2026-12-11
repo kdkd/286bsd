@@ -4,7 +4,7 @@ NAME
     make - build targets from a Makefile
 
 SYNOPSIS
-    make [-eins] [-C DIR] [-f FILE] [-V VAR] [NAME=VALUE ...] [TARGET ...]
+    make [-eins] [-C DIR] [-f FILE] [-V VAR | -v VAR] [NAME=VALUE ...] [TARGET ...]
 
 Quote DIR or FILE when its path contains spaces.
 
@@ -14,8 +14,9 @@ DESCRIPTION
     Without a local Makefile it uses /usr/src/Makefile.
     Use -C DIR to change the directory for this build.
     Use -V VAR to print a variable's stored value and skip the build.
-    Repeat -V to print one value per line. An unset variable prints an
-    empty line. References in the printed value are left as written.
+    Use -v VAR to expand references before printing. The last -V or -v
+    sets the format for all queried variables. An unset variable prints
+    an empty line.
 
     A rule gives a target followed by a colon and its prerequisites.
     The prerequisites are made in order before the tab-indented recipe

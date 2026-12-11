@@ -150,6 +150,16 @@ overlay_make_load_manifest:
     mov cx, [bp+2]
     call make_recipe_variable
     jc overlay_make_recipe.invalid
+    test byte [U(make_mode)], MAKE_QUERY_EXPAND
+    jz .print_query
+    mov di, U(build_args)
+    mov dx, MAKE_REFERENCE_DEPTH
+    call make_recipe_text
+    jc overlay_make_recipe.invalid
+    mov si, U(build_args)
+    mov cx, di
+    sub cx, si
+.print_query:
     mov dx, si
     mov bx, cx
     call write_bytes

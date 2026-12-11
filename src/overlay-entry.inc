@@ -213,7 +213,7 @@ make_read_options:
     pop di
     neg ax
     ret
-    overlay_command .load, 3, overlay_make_options
+    overlay_command .load, CF_BUILD_OVERLAY, overlay_make_options
 overlay_command script_store_args, 5, overlay_script_args
 overlay_command script_parse_operand, 5, overlay_script_operand
 overlay_command command_list_error, 5, overlay_list_error

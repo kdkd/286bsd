@@ -8,6 +8,7 @@ org shell_overlay_base
 %include "make-recipe.inc"
 %include "make-substitute.inc"
 %include "make-normalize.inc"
+%include "make-options.inc"
 %include "iostat.inc"
 
 %ifdef RESIDENT_SYMBOLS
