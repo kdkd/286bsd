@@ -147,20 +147,20 @@ read_hostname:
     pop si
 .done:
     ret
-default_hostname db "at286",0
+default_hostname db BSD_DEFAULT_HOSTNAME,0
 hostname_usage db "usage: hostname [-s | name]",13,10,0
 hostname_error db "hostname: invalid name or caller is outside the root console",13,10,0
 %endif
 
 %macro uname_data 0
 uname_release db BSD_RELEASE,0
-uname_version db "286BSD ",BSD_RELEASE," #0: AT GENERIC",0
+uname_version db BSD_SYSNAME," ",BSD_RELEASE,BSD_VERSION_SUFFIX,0
 machine db BSD_MACHINE,0
-system_name db "286BSD",0
+system_name db BSD_SYSNAME,0
 %ifdef CF_COMMAND_OVERLAYS
 hostname times HOSTNAME_BYTES db 0
 %else
-hostname db "at286",0
+hostname db BSD_DEFAULT_HOSTNAME,0
 %endif
 uname_flags db "snrvmi",0
 uname_values dw U(system_name),U(hostname),U(uname_release),U(uname_version),U(machine),U(uname_ident)

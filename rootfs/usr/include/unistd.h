@@ -12,6 +12,7 @@ ssize_t write(int, const void *, size_t);
 int close(int);
 #ifdef __ia16__
 long lseek(int, long, int);
+int gethostname(char *, size_t);
 #else
 off_t lseek(int, off_t, int);
 #endif

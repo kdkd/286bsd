@@ -43,7 +43,7 @@ function writeLayout(directory) {
   const abi = readFileSync(new URL('../src/abi.inc', import.meta.url), 'ascii') + '\n' +
     readFileSync(new URL('../src/cc-layout.inc', import.meta.url), 'ascii');
   const constant = (name) => {
-    const value = abi.match(new RegExp('^[ \\t]*%define ' + name + ' +([^\\s]+)', 'm'))?.[1];
+    const value = abi.match(new RegExp('^[ \\t]*%define ' + name + ' +("[^"\\r\\n]*"|[^\\s]+)', 'm'))?.[1];
     if (!value) throw new Error('Missing kernel ABI constant ' + name);
     return value;
   };
@@ -296,6 +296,15 @@ clock_gettime:
     mov ax, %1
     int ${constant('SYSCALL')}
 %endmacro
+
+%define SYS_HOSTNAME ${constant('SYS_HOSTNAME')}
+%define HOSTNAME_BYTES ${constant('HOSTNAME_BYTES')}
+%define BSD_SYSNAME ${constant('BSD_SYSNAME')}
+%define BSD_RELEASE ${constant('BSD_RELEASE')}
+%define BSD_VERSION_SUFFIX ${constant('BSD_VERSION_SUFFIX')}
+%define BSD_MACHINE ${constant('BSD_MACHINE')}
+%define BSD_DEFAULT_HOSTNAME ${constant('BSD_DEFAULT_HOSTNAME')}
+%include "ia16-utsname.inc"
 
 %macro identity 2
 section .text.%1 progbits alloc exec nowrite align=1
@@ -716,6 +725,7 @@ SECTIONS {
     writeFileSync(join(directory, 'ia16-time.inc'), readFileSync(new URL('./ia16-time.inc', import.meta.url)));
     writeFileSync(join(directory, 'ia16-string.inc'), readFileSync(new URL('./ia16-string.inc', import.meta.url)));
     writeFileSync(join(directory, 'ia16-strto.inc'), readFileSync(new URL('./ia16-strto.inc', import.meta.url)));
+    writeFileSync(join(directory, 'ia16-utsname.inc'), readFileSync(new URL('./ia16-utsname.inc', import.meta.url)));
     writeFileSync(join(directory, 'worker-socket.inc'), readFileSync(new URL('../src/worker-socket.inc', import.meta.url)));
   } catch (error) {
     rmSync(directory, { recursive: true });

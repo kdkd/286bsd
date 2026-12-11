@@ -47,6 +47,7 @@ const splitOnlyDirectories = new Set(['/usr/share/man/man2', '/usr/share/man/man
 const splitOnlyFiles = new Set(['/etc/rc.local', '/usr/include/ctype.h', '/usr/include/dirent.h',
   '/usr/include/errno.h', '/usr/include/strings.h', '/usr/include/time.h', '/usr/include/sys/cdefs.h',
   '/usr/include/sys/time.h', '/usr/include/sys/wait.h', '/usr/include/sys/dirent.h', '/usr/include/sys/npx.h',
+  '/usr/include/sys/utsname.h',
   '/root/README', '/root/hello.c',
   '/home/guest/README', '/home/guest/hello.c', '/home/games/README', '/home/operator/README',
   '/usr/include/sys/vga.h', '/usr/src/usr.bin/vgademo/vgademo.c',

@@ -228,10 +228,8 @@ commit_home:
 .done:
     ret
 .conflict:
-    pop ax
-    say home_conflict
-    mov ax, 1
-    ret
+    mov si, U(home_conflict)
+    jmp short commit_tmp.report_conflict
 
 commit_tmp:
     cmp byte [U(tmp_dirty)], 0
@@ -247,8 +245,10 @@ commit_tmp:
 .done:
     ret
 .conflict:
+    mov si, U(tmp_conflict)
+.report_conflict:
     pop ax
-    say tmp_conflict
+    call print
     mov ax, 1
     ret
 
