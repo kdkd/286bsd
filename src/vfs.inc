@@ -898,9 +898,11 @@ vfs_name_equal:
 
 ; Match DS:SI against the fixed file catalog. Return the record in ES:BX.
 vfs_locate_meta:
-%ifdef CF_NATIVE_SOCKETS
+%ifdef CF_COMMAND_OVERLAYS
     push word ROOT_CATALOG_SEG
     pop es
+%endif
+%ifdef CF_NATIVE_SOCKETS
     ; Disk files are ordered by path. The three built-in assets follow them.
     xor cx, cx
     mov dx, root_disk_files_bytes/ROOT_META_BYTES
