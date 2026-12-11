@@ -6438,15 +6438,29 @@ async function checkNamedScriptOptions(serial) {
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     const types = await command("sh -c 'set -uo errexit ; echo modes=$- ; set -o ; set +o'", prompt);
-    assert.match(types, /\r\nmodes=eu\r\nerrexit on\r\nnoglob off\r\nnounset on\r\nxtrace off\r\n/);
-    assert.match(types, /\r\nset -o errexit\r\nset \+o noglob\r\nset -o nounset\r\nset \+o xtrace\r\n/);
+    assert.match(types, /\r\nmodes=eu\r\nerrexit on\r\nnoglob off\r\nnounset on\r\npipefail off\r\nxtrace off\r\n/);
+    assert.match(types, /\r\nset -o errexit\r\nset \+o noglob\r\nset -o nounset\r\nset \+o pipefail\r\nset \+o xtrace\r\n/);
     const valid = await command("sh -c 'set -o nounset ; set +o nounset ; echo modes=[$-]'", prompt);
     assert.match(valid, /\r\nmodes=\[\]\r\n/);
     const rejected = await command("sh -c 'set -u -o unrecognized || echo rejected ; echo modes=[$-]'", prompt);
     assert.match(rejected, /\r\nrejected\r\nmodes=\[\]\r\n/);
     await command('echo modes=[$-]', '\r\nmodes=[]\r\n');
+    await command('false | true ; echo default=$?', '\r\ndefault=0\r\n');
+    await command('set -o pipefail', prompt);
+    await command('echo modes=[$-]', '\r\nmodes=[]\r\n');
+    await command('false | true ; echo failed=$?', '\r\nfailed=1\r\n');
+    await command('pipe-missing | false | true ; echo rightmost=$?', '\r\nrightmost=1\r\n');
+    await command('false | pipe-missing ; echo final=$?', '\r\nfinal=127\r\n');
+    await command('! false | true && echo inverted', '\r\ninverted\r\n');
+    await command('VALUE=$(false | echo kept) ; echo "$VALUE:$?"', '\r\nkept:1\r\n');
+    await command('(echo grouped; false) | cat ; echo grouped-status=$?', '\r\ngrouped\r\ngrouped-status=1\r\n');
+    await command('false | set +o pipefail | true ; echo initial-option=$?', '\r\ninitial-option=1\r\n');
+    await command('set +o pipefail ; false | true ; echo disabled=$?', '\r\ndisabled=0\r\n');
+    const stopped = await command("sh -eo pipefail -c 'false | true ; echo skipped'", prompt);
+    assert.doesNotMatch(stopped, /\r\nskipped\r\n/);
+    await command('echo $?', '\r\n1\r\n');
   });
-  console.log('Passed: named shell options share short flags, show both formats, and preserve the previous state on an invalid name.');
+  console.log('Passed: named shell options preserve short flags, and pipefail applies to pipelines and command substitutions.');
 }
 
 async function checkVariableListing(serial) {

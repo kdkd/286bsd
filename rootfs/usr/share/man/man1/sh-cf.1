@@ -54,6 +54,8 @@ Backticks can also supply the entire case subject.
 Use sh -c with a quoted if or case statement to run it from the prompt.
 Put ! before a pipeline to reverse its exit status. A successful pipeline
 returns 1 and a failed pipeline returns 0. Neither result triggers set -e.
+Use set -o pipefail or sh -o pipefail to propagate the rightmost nonzero
+status in a pipeline. With pipefail off, use the final command's status.
 
 Use . FILE to run a file in the current shell.
 Pathnames without a slash are sought on PATH and then in the current

@@ -63,4 +63,4 @@ overlay_script_usage:
     mov ax, 1
     ret
 
-script_usage_text db "usage: sh [-eux] FILE [ARG ...] | sh [-eux] -c COMMAND",13,10,0
+script_usage_text db "usage: sh [-efux] [-o OPTION] FILE [ARG ...] | sh [-efux] [-o OPTION] -c COMMAND",13,10,0

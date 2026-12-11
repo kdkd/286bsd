@@ -94,6 +94,7 @@
     %define SCRIPT_ERREXIT 2
     %define SCRIPT_NOUNSET 4
     %define SCRIPT_NOGLOB 8
+    %define SCRIPT_PIPEFAIL 16
     %define SHELL_VAR_BYTES 1280
     %define SHELL_VAR_SELECTOR 0x1f
     %define SHELL_VAR_BANK 0x1e

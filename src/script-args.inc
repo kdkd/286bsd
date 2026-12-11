@@ -61,10 +61,22 @@ overlay_script_operand:
     lodsb
     cmp al, 'c'
     je .command
+    cmp al, 'o'
+    je .named
     call script_option_bit
     jc .usage
+.enable:
     or [U(script_options)], ah
     jmp .more_flags
+.named:
+    cmp byte [si], ' '
+    ja .usage
+    call skip_spaces
+    push bx
+    call script_named_mask
+    pop bx
+    jc .usage
+    jmp .enable
 .command:
     mov bl, 1
 .more_flags:
@@ -382,6 +394,8 @@ shell_flags_value:
     test al, [bx+2]
     jz .skip
     mov ah, [bx+3]
+    test ah, ah
+    jz .skip
     mov [di], ah
     inc di
 .skip:
@@ -395,10 +409,12 @@ shell_flags_value:
 script_named_options dw U(script_option_errexit), SCRIPT_ERREXIT | ('e' << 8)
                      dw U(script_option_noglob), SCRIPT_NOGLOB | ('f' << 8)
                      dw U(script_option_nounset), SCRIPT_NOUNSET | ('u' << 8)
+                     dw U(script_option_pipefail), SCRIPT_PIPEFAIL
                      dw U(script_option_xtrace), SCRIPT_XTRACE | ('x' << 8), 0
 script_option_errexit db "errexit",0
 script_option_noglob db "noglob",0
 script_option_nounset db "nounset",0
+script_option_pipefail db "pipefail",0
 script_option_xtrace db "xtrace",0
 script_option_on db " on",13,10,0
 script_option_off db " off",13,10,0

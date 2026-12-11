@@ -893,6 +893,9 @@ Shell scripts can set options by name with `set -o errexit`,
 `set -o nounset`, or `set -o xtrace`. Use `set +o NAME` to turn an
 option off. Without a name, `set -o` shows the state and `set +o` prints
 the commands needed to restore it. Expand `$-` for the active letters.
+Use `set -o pipefail` or `sh -o pipefail` to return the rightmost
+nonzero status from a pipeline. If every stage succeeds, the result is
+zero. [FreeBSD sh(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD&query=sh&sektion=1)
 
 The workstation and server include `calendar` for personal reminders.
 Write a month/day date, a tab, and the event in a file named `calendar`,

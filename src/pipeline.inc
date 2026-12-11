@@ -210,7 +210,7 @@ run_pipeline:
     jne pipeline_syntax
 .valid:
     cmp byte [U(redirect_expand)], 0
-    je .expanded
+    je .with_status
     push ax
     sub sp, 2*FILE_NAME
     mov si, sp
@@ -228,13 +228,35 @@ run_pipeline:
 .expanded_names:
     mov bx, sp
     mov ax, [ss:bx+2*FILE_NAME]
-    call .perform
+    call .with_status
     add sp, 2*FILE_NAME+2
     clc
     ret
-.expanded:
-    ; Commands in the pipeline use their own flags. Report parse success.
+.with_status:
+    ; The high byte records whether pipefail is disabled. The low byte is
+    ; the rightmost failure. Captures return their status in DX.
+    mov bx, -1
+    test byte [U(script_options)], SCRIPT_PIPEFAIL
+    jz .save_status
+    inc bx
+.save_status:
+    push bx
     call .perform
+    pop bx
+    test bx, bx
+    jle .status_ready
+    cmp byte [U(substitution_active)], SUBSTITUTION_CAPTURED
+    je .capture_status
+    test ax, ax
+    jnz .status_ready
+    xchg ax, bx
+    clc
+    ret
+.capture_status:
+    test dx, dx
+    jnz .status_ready
+    mov dx, bx
+.status_ready:
     clc
     ret
 .perform:
@@ -317,6 +339,11 @@ run_pipeline:
     mov ax, dx
     ret
 .captured:
+    test dl, dl
+    jz .capture_length
+    mov bx, sp
+    mov [ss:bx+2], dl
+.capture_length:
     test cx, cx
     jnz .spilled
 %endif
