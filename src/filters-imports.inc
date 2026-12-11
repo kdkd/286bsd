@@ -8,7 +8,6 @@ shell_import "filters_GREP_NAME", GREP_NAME
 shell_import "filters_GREP_NUMBER", GREP_NUMBER
 shell_import "filters_GREP_QUIET", GREP_QUIET
 shell_import "filters_LINE_MAX", LINE_MAX
-shell_import "filters_MAKE_PHONY_BYTES", MAKE_PHONY_BYTES
 shell_import "filters_binary_name", binary_name
 shell_import "filters_cat_file_error", cat_file_error
 shell_import "filters_cc_source", cc_source
@@ -29,7 +28,6 @@ shell_import "filters_fat_cluster", fat_cluster
 shell_import "filters_fat_length", fat_length
 shell_import "filters_file_error", file_error
 shell_import "filters_file_kind", file_kind
-shell_import "filters_file_mtime", file_mtime
 shell_import "filters_files", files
 shell_import "filters_files_end", files_end
 shell_import "filters_grep_flags", grep_flags
@@ -41,13 +39,6 @@ shell_import "filters_line_limit", line_limit
 shell_import "filters_line_mode", line_mode
 shell_import "filters_lookup_ram", lookup_ram
 shell_import "filters_lookup_system", lookup_system
-shell_import "filters_make_manifest_buffer", make_manifest_buffer
-shell_import "filters_make_manifest_size", make_manifest_size
-shell_import "filters_make_phony_rule", make_phony_rule
-shell_import "filters_MAKE_DRY_QUERY", MAKE_DRY_QUERY
-shell_import "filters_make_dry_run", make_dry_run
-shell_import "filters_make_program_target", make_program_target
-shell_import "filters_make_rule_text", make_rule_text
 shell_import "filters_man_path", man_path
 shell_import "filters_native_launch", native_launch
 shell_import "filters_mark_file_changed", mark_file_changed

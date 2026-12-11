@@ -2,6 +2,7 @@
 shell_import "make_CC_SOURCE_MAX", CC_SOURCE_MAX
 shell_import "make_LINE_MAX", LINE_MAX
 shell_import "make_MAKE_MANIFEST_MAX", MAKE_MANIFEST_MAX
+shell_import "make_MAKE_PHONY_BYTES", MAKE_PHONY_BYTES
 shell_import "make_MAKE_DRY_QUERY", MAKE_DRY_QUERY
 shell_import "make_MAKE_ENV_OVERRIDE", MAKE_ENV_OVERRIDE
 shell_import "make_MAKE_MAIN_TARGETS", MAKE_MAIN_TARGETS
@@ -20,6 +21,7 @@ shell_import "make_cwd_path", cwd_path
 shell_import "make_disk_input_operand", disk_input_operand
 shell_import "make_empty_string", empty_string
 shell_import "make_file_kind", file_kind
+shell_import "make_file_mtime", file_mtime
 shell_import "make_file_append", file_append
 shell_import "make_file_error", file_error
 shell_import "make_file_source", file_source
@@ -38,6 +40,7 @@ shell_import "make_make_manifest_path", make_manifest_path
 shell_import "make_make_manifest_size", make_manifest_size
 shell_import "make_make_mode", make_mode
 shell_import "make_make_phony_rule", make_phony_rule
+shell_import "make_make_program_target", make_program_target
 shell_import "make_make_query_end", make_query_end
 shell_import "make_make_query_names", make_query_names
 shell_import "make_make_recipe_flags", make_recipe_flags

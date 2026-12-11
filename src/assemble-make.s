@@ -9,6 +9,7 @@ org shell_overlay_base
 %include "make-substitute.inc"
 %include "make-normalize.inc"
 %include "make-options.inc"
+%include "make-current.inc"
 %include "iostat.inc"
 %define cmd_cksum overlay_cksum
 %include "cksum.inc"

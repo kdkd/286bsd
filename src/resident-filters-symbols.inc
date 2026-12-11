@@ -7,8 +7,6 @@ resident_symbol "overlay_diskctl", overlay_diskctl
 resident_symbol "overlay_disk_input_error", overlay_disk_input_error
 resident_symbol "overlay_grep", overlay_grep
 resident_symbol "overlay_head", overlay_head
-resident_symbol "overlay_make_current", overlay_make_current
-resident_symbol "overlay_make_declared_phony", overlay_make_declared_phony
 resident_symbol "overlay_man", overlay_man
 resident_symbol "overlay_group_capture_error", overlay_group_capture_error
 resident_symbol "overlay_rev", overlay_rev

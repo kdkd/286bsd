@@ -43,7 +43,6 @@ manual_data
 %include "regex.inc"
 %include "sed-program.inc"
 %include "strings.inc"
-%include "make-current.inc"
 %include "script-shebang.inc"
 %define cmd_rm overlay_rm
 %define cmd_rmdir overlay_rmdir

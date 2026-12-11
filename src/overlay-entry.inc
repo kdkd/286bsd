@@ -203,8 +203,8 @@ overlay_command pipeline_overflow, 2, overlay_pipeline_full
 overlay_command group_capture_error, 2, overlay_group_capture_error
 overlay_command disk_input_error, 2, overlay_disk_input_error
 overlay_command expand_redirect_paths, 5, overlay_expand_redirect_paths
-overlay_command make_check_current, 2, overlay_make_current
-overlay_command make_declared_phony, 2, overlay_make_declared_phony
+overlay_command make_check_current, CF_BUILD_OVERLAY, overlay_make_current
+overlay_command make_declared_phony, CF_BUILD_OVERLAY, overlay_make_declared_phony
 overlay_command make_load_manifest, CF_BUILD_OVERLAY, overlay_make_load_manifest
 overlay_command make_select_target, CF_FILES_OVERLAY, overlay_make_select_target
 overlay_command make_usage_error, 3, overlay_make_usage
