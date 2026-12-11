@@ -736,13 +736,14 @@ memory_function memchr, worker_memchr, di, ax, cx
 memory_function memcmp, worker_memcmp, si, di, cx
 
 section .data.getopt progbits alloc noexec write align=1
-global optind, opterr, optopt, optarg, optreset
+global optind, opterr, optopt, optarg, optreset, __getopt_scan
 getopt_state:
 optind dw 1
 opterr dw 1
 optopt dw 0
 optarg dw 0
 optreset dw 0
+__getopt_scan:
     dw 0                        ; Offset within an option group
 %if ($-getopt_state) != OPT_BYTES || optind-getopt_state != OPT_INDEX || opterr-getopt_state != OPT_ERROR || optopt-getopt_state != OPT_OPTION || optarg-getopt_state != OPT_ARGUMENT || optreset-getopt_state != OPT_RESET
     %error Incorrect getopt state layout
@@ -801,10 +802,11 @@ SECTIONS {
     writeFileSync(join(directory, 'ia16-utsname.inc'), readFileSync(new URL('./ia16-utsname.inc', import.meta.url)));
     writeFileSync(join(directory, 'worker-socket.inc'), readFileSync(new URL('../src/worker-socket.inc', import.meta.url)));
     mkdirSync(join(directory, 'include'));
-    for (const header of ['err.h', 'fnmatch.h', 'glob.h', 'limits.h', 'locale.h', 'termcap.h']) {
+    for (const header of ['err.h', 'fnmatch.h', 'getopt.h', 'glob.h', 'limits.h', 'locale.h',
+      'termcap.h']) {
       writeFileSync(join(directory, 'include', header), readFileSync(new URL('./ia16-' + header, import.meta.url)));
     }
-    for (const source of ['ctype.c', 'fnmatch.c', 'glob.c', 'inet.c', 'locale.c', 'netdb.c',
+    for (const source of ['ctype.c', 'fnmatch.c', 'getopt.c', 'glob.c', 'inet.c', 'locale.c', 'netdb.c',
       'sort.c', 'termcap.c']) {
       writeFileSync(join(directory, source), readFileSync(new URL('./ia16-' + source, import.meta.url)));
     }
