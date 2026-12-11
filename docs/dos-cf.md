@@ -148,10 +148,12 @@ Both images must use the wide CF spool format and have the same size.
 The command keeps both input images and adds the release's bundled
 `/spool/bin` files and pages under `/spool/man/man1` through
 `/spool/man/man9` whose names are absent from the current image. It
-keeps current entries with matching names. Allow space for one additional
-image on the DOS drive. After `SPOOLGET` verifies the copy, move the
-original loader and image to backup names and put the new loader and
-image under the original names.
+keeps current entries with matching names. The three-image form checks
+for enough spool slots before creating the destination. Run `df -ki /spool`
+in 286BSD to see the available slots before rebooting to FreeDOS.
+Allow space for one additional image on the DOS drive. After `SPOOLGET`
+verifies the copy, move the original loader and image to backup names
+and put the new loader and image under the original names.
 
 The two-image form, `SPOOLGET /U CURRENT.IMG STAGED.IMG`, updates a
 disposable staging image in place and copies the current `/spool`
