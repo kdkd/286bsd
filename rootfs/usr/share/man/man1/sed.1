@@ -26,8 +26,9 @@ it prints each matching line once. Combine -e and -f options in the
 order to run them, for up to eight commands. Compiled expressions share
 workspace, so a script with several complex patterns may reach that
 limit sooner. A multi-command script supports s, p, d and q, with
-optional numeric addresses. Separate commands with semicolons or
-newlines. A script file accepts lines up to 159 bytes, with blank lines
+optional numeric addresses or a single regular expression address.
+Separate commands with semicolons or newlines. A script file accepts
+lines up to 159 bytes, with blank lines
 and comments starting with #. In a multi-command script,
 each input line and each replacement result can occupy up to 1024 bytes
 including its terminator.

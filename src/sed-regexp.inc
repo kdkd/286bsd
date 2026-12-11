@@ -4,6 +4,8 @@ sed_regexp_address:
     inc si
     call sed_regexp_pattern
     jc sed_regexp_invalid
+    cmp byte [si], 's'
+    je sed_run_program
     call sed_parse_operation
     jc sed_regexp_invalid
     call sed_regexp_compile

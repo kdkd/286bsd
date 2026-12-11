@@ -1,6 +1,9 @@
 ; Pattern spaces, script text, and compiled expressions share the compiler's
 ; scratch area. The stream reader uses the first space.
 %define SED_PROGRAM_BYTES 1024
+%define SED_ADDRESS_ALL 0
+%define SED_ADDRESS_LINES 1
+%define SED_ADDRESS_REGEXP 2
 sed_program_buffer equ cc_source+SED_PROGRAM_BYTES
 sed_program_text equ sed_program_buffer+SED_PROGRAM_BYTES
 sed_program_limit_address equ cc_source+CC_SOURCE_MAX+1
@@ -197,7 +200,7 @@ sed_run_program:
     mov di, [U(sed_script_end)]
 .compile:
     mov si, [bx]
-    cmp di, U(sed_program_limit_address)-10
+    cmp di, U(sed_program_limit_address)-12
     ja .workspace
     push bx
     push di
@@ -212,35 +215,17 @@ sed_run_program:
     call sed_regexp_compile
     jc .regexp_error
     pop di
-    ; Save only initialized nodes and classes. Check the whole record
-    ; before writing it so an overlarge program fails before reading input.
-    mov bx, [U(rx_free)]
-    sub bx, U(rx_nodes)
-    mov dx, [U(rx_free_class)]
-    sub dx, U(rx_classes)
-    lea ax, [bx+di+10]
-    add ax, dx
-    cmp ax, U(sed_program_limit_address)
+    cmp di, U(sed_program_limit_address)-6
     ja .discard_stage
-    mov ax, [U(rx_entry)]
-    stosw
-    mov ax, [U(rx_free)]
+    mov ax, 's'
     stosw
     mov ax, [U(replace_literal)]
     stosw
     mov al, [U(replace_flags)]
     mov ah, [U(replace_delimiter)]
     stosw
-    mov si, U(rx_nodes)
-    mov cx, bx
-    shr cx, 1
-    rep movsw
-    mov ax, dx
-    shr ax, 1
-    stosw
-    mov si, U(rx_classes)
-    mov cx, ax
-    rep movsw
+    call sed_pack_matcher
+    jc .discard_stage
 .next:
     pop bx
     mov [bx], di
@@ -269,20 +254,10 @@ sed_run_program:
 .done:
     ret
 .line_command:
-    mov ax, [si]
-    cmp ax, 'p'
-    je .store_command
-    cmp ax, 'd'
-    je .store_command
-    cmp ax, 'q'
-    jne .unsupported
-.store_command:
-    cmp di, U(sed_program_limit_address)-4
+    call sed_parse_operation
+    jc .unsupported
+    cmp di, U(sed_program_limit_address)-2
     ja .discard_stage
-    xchg ax, dx
-    xor ax, ax
-    stosw
-    xchg ax, dx
     stosw
     jmp .next
 .unsupported:
@@ -296,6 +271,10 @@ sed_run_program:
 .address_error:
     pop di
     pop bx
+    cmp ax, 2
+    je .workspace
+    cmp ax, 1
+    je sed_regexp_invalid
     jmp overlay_sed.usage
 .regexp_error:
     pop di
@@ -309,15 +288,19 @@ sed_run_program:
     mov si, U(sed_workspace_error)
     jmp sed_error
 
-; A zero first address skips selection. Otherwise store the inclusive
-; first and last line numbers as unsigned doublewords.
+; Each stage stores a link, the selector and its data, then the operation.
+; Numeric selectors carry inclusive unsigned doubleword bounds.
 sed_program_address:
     mov al, [si]
+    cmp al, '/'
+    je .regexp
     sub al, '0'
     cmp al, 9
     ja .all
+    mov ax, SED_ADDRESS_LINES
+    stosw
     call sed_addressed.address
-    jc .return
+    jc .invalid
     stosw
     xchg ax, dx
     stosw
@@ -326,7 +309,7 @@ sed_program_address:
     jne .single
     inc si
     call sed_addressed.address
-    jc .return
+    jc .invalid
     call skip_spaces
     cmp byte [si], 'q'
     je .invalid
@@ -343,15 +326,90 @@ sed_program_address:
     xchg ax, dx
     stosw
     clc
-.return:
     ret
 .invalid:
+    xor ax, ax
     stc
     ret
 .all:
-    xor ax, ax
+    mov ax, SED_ADDRESS_ALL
     stosw
+    clc
+    ret
+.regexp:
+    mov ax, SED_ADDRESS_REGEXP
     stosw
+    push di
+    mov byte [U(sed_reference_max)], 0
+    mov byte [U(replace_delimiter)], '/'
+    inc si
+    call sed_regexp_pattern
+    jc .regexp_parse
+    push si
+    call sed_regexp_compile
+    pop si
+    pop di
+    jc .expression_error
+    call skip_spaces
+    push si
+    call sed_pack_matcher
+    pop si
+    jnc .saved
+    mov ax, 2
+    ret
+.regexp_parse:
+    pop di
+.expression_error:
+    mov ax, 1
+    stc
+.saved:
+    ret
+
+; Copy only initialized matcher states and classes into the script bank.
+sed_pack_matcher:
+    mov bx, [U(rx_free)]
+    sub bx, U(rx_nodes)
+    mov dx, [U(rx_free_class)]
+    sub dx, U(rx_classes)
+    lea ax, [bx+di+6]
+    add ax, dx
+    cmp ax, U(sed_program_limit_address)
+    ja .full
+    mov ax, [U(rx_entry)]
+    stosw
+    mov ax, [U(rx_free)]
+    stosw
+    mov si, U(rx_nodes)
+    mov cx, bx
+    shr cx, 1
+    rep movsw
+    mov ax, dx
+    shr ax, 1
+    stosw
+    mov si, U(rx_classes)
+    mov cx, ax
+    rep movsw
+    clc
+    ret
+.full:
+    stc
+    ret
+
+sed_restore_matcher:
+    lodsw
+    mov [U(rx_entry)], ax
+    lodsw
+    mov [U(rx_free)], ax
+    mov word [U(rx_generation)], 0
+    mov di, U(rx_nodes)
+    mov cx, ax
+    sub cx, di
+    shr cx, 1
+    rep movsw
+    lodsw
+    mov di, U(rx_classes)
+    mov cx, ax
+    rep movsw
     ret
 
 sed_program_usage:
@@ -370,16 +428,18 @@ sed_program_line:
     lodsw
     mov [U(sed_program_next)], ax
     lodsw
+    cmp ax, SED_ADDRESS_REGEXP
+    je .regexp
+    cmp ax, SED_ADDRESS_LINES
+    jne .operation
+    lodsw
     mov dx, [si]
     add si, 2
-    mov bx, ax
-    or bx, dx
-    jz .operation
     cmp dx, [U(sed_program_lineno)+2]
     ja .next
     jb .last
     cmp ax, [U(sed_program_lineno)]
-    ja .next
+    ja short .next
 .last:
     lodsw
     mov dx, [si]
@@ -389,30 +449,25 @@ sed_program_line:
     ja .operation
     cmp ax, [U(sed_program_lineno)]
     jb .next
+    jmp .operation
+.regexp:
+    call sed_restore_matcher
+    push si
+    call .input_line
+    call rx_match
+    pop si
+    jc .next
 .operation:
     lodsw
-    test ax, ax
-    jz .line_command
-    mov [U(rx_entry)], ax
-    lodsw
-    mov [U(rx_free)], ax
+    cmp al, 's'
+    jne .line_command
     lodsw
     mov [U(replace_literal)], ax
     lodsw
     mov [U(replace_flags)], al
     mov [U(replace_delimiter)], ah
-    mov word [U(rx_generation)], 0
-    mov di, U(rx_nodes)
-    mov cx, [U(rx_free)]
-    sub cx, di
-    shr cx, 1
-    rep movsw
-    lodsw
-    mov di, U(rx_classes)
-    mov cx, ax
-    rep movsw
-    mov si, [U(sed_program_line_start)]
-    mov cx, [U(sed_program_line_size)]
+    call sed_restore_matcher
+    call .input_line
     call sed_find_line
     jc .next
     mov ax, U(cc_source)
@@ -445,7 +500,6 @@ sed_program_line:
     clc
     ret
 .line_command:
-    lodsw
     cmp al, 'd'
     je .done
     cmp al, 'q'
@@ -458,6 +512,10 @@ sed_program_line:
     call .print
 .stop:
     stc
+    ret
+.input_line:
+    mov si, [U(sed_program_line_start)]
+    mov cx, [U(sed_program_line_size)]
     ret
 .print:
     mov dx, [U(sed_program_line_start)]
@@ -514,5 +572,5 @@ sed_program_end dw 0
 sed_program_failed db 0
 sed_program_byte db 0
 sed_reference_max db 0
-sed_program_error db "sed: use s, p, d or q with optional numeric addresses",13,10,0
+sed_program_error db "sed: use s, p, d or q with a supported address",13,10,0
 sed_program_limit db "sed: pattern space exceeds 1024 bytes",13,10,0
