@@ -4,12 +4,14 @@ NAME
     od - display bytes in octal, decimal, hex, or ASCII
 
 SYNOPSIS
-    od [-An] [-b | -c | -t x1|u1|o1|c] [-v] [file]
+    od [-A d|o|x|n] [-b | -c | -t x1|u1|o1|c] [-v] [file]
 
 DESCRIPTION
     od reads file, or standard input if file is omitted or is a dash.
     Rows contain up to sixteen bytes. Output defaults to hexadecimal
-    with no offsets. -An explicitly selects output without offsets.
+    with no offsets. Use -A d, -A o or -A x for decimal, octal or
+    hexadecimal byte offsets, followed by the final offset. -An
+    explicitly selects output without offsets.
     Repeated rows are displayed, including when -v is specified.
 
     -t x1 selects hex bytes and -t u1 selects unsigned decimal bytes.

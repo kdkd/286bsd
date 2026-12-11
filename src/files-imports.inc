@@ -82,6 +82,7 @@ shell_import "files_pipe_count", pipe_count
 shell_import "files_print", print
 shell_import "files_print_char", print_char
 shell_import "files_print_dword", print_dword
+shell_import "files_print_dword_base", print_dword_base
 shell_import "files_print_hex", print_hex
 shell_import "files_print_number", print_number
 shell_import "files_print_space", print_space

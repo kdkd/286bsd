@@ -1,6 +1,9 @@
 cmd_od:
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(od_format)], 0
+    mov byte [U(od_address_base)], 0
+    mov word [U(od_offset)], 0
+    mov word [U(od_offset)+2], 0
     mov [U(od_arguments)], si
 .option:
     cmp byte [si], '-'
@@ -33,9 +36,21 @@ cmd_od:
     jmp .operand
 .address:
     call skip_spaces
-    cmp byte [si], 'n'
+    lodsb
+    xor bl, bl
+    cmp al, 'n'
+    je .address_base
+    mov bl, 10
+    cmp al, 'd'
+    je .address_base
+    mov bl, 8
+    cmp al, 'o'
+    je .address_base
+    mov bl, 16
+    cmp al, 'x'
     jne .usage
-    inc si
+.address_base:
+    mov [U(od_address_base)], bl
     jmp .option_end
 .format:
     call skip_spaces
@@ -124,11 +139,13 @@ cmd_od:
     mov ax, 2
     ret
 
-od_usage db "usage: od [-An] [-b | -c | -t x1|u1|o1|c] [-v] [FILE]",13,10,0
+od_usage db "usage: od [-A d|o|x|n] [-b | -c | -t x1|u1|o1|c] [-v] [FILE]",13,10,0
 od_need_hd db "hexdump: install hd for canonical display",13,10,0
 od_hd db "hd",0
 od_arguments dw 0
 od_format db 0
+od_address_base db 0
+od_offset dd 0
 %else
     call open_file
     jc file_error
@@ -137,13 +154,22 @@ od_format db 0
 dump_bytes:
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(od_format)], 0    ; A clock module assembly uses hexadecimal.
+    mov byte [U(od_address_base)], 0
 od_buffer:
     call od_new_line
     call od_chunk
 od_finish:
     cmp di, U(od_line)
-    je ok
+    je .total
     call od_flush
+.total:
+    cmp byte [U(od_address_base)], 0
+    je ok
+    mov ax, [U(od_offset)]
+    or ax, [U(od_offset)+2]
+    jz ok
+    call od_print_address
+    say newline
     jmp ok
 
 od_chunk:
@@ -252,6 +278,16 @@ od_special_byte:
 ; Write one display line in a single span and retain an input block's cursor.
 od_flush:
     push cx
+    cmp byte [U(od_address_base)], 0
+    je .bytes
+    call od_print_address
+    call print_space
+    call print_space
+    mov ax, 16
+    sub ax, bp
+    add word [U(od_offset)], ax
+    adc word [U(od_offset)+2], 0
+.bytes:
     mov ax, 0x0a0d
     stosw
     mov dx, U(od_line)
@@ -264,6 +300,49 @@ od_new_line:
     mov bp, 16
     ret
 
+od_print_address:
+    pusha
+    mov si, U(od_decimal_limits)
+    mov bl, [U(od_address_base)]
+    cmp bl, 10
+    je .limit
+    mov si, U(od_octal_limits)
+    cmp bl, 8
+    je .limit
+    mov si, U(od_hex_limits)
+.limit:
+    mov ax, [U(od_offset)]
+    mov dx, [U(od_offset)+2]
+    mov cx, 6
+.compare:
+    cmp dx, [si+2]
+    jb .smaller
+    ja .padding
+    cmp ax, [si]
+    jae .padding
+.smaller:
+    add si, 4
+    loop .compare
+.padding:
+    neg cx
+    add cx, 6
+    jcxz .number
+    mov dx, U(od_zero_padding)
+    call write_span
+.number:
+    xor bx, bx
+    mov bl, [U(od_address_base)]
+    mov ax, [U(od_offset)]
+    mov dx, [U(od_offset)+2]
+    call print_dword_base
+    popa
+    ret
+
+; Powers of the radix whose digits fit within the seven-column address.
+od_decimal_limits dd 1000000,100000,10000,1000,100,10
+od_octal_limits dd 262144,32768,4096,512,64,8
+od_hex_limits dd 16777216,1048576,65536,4096,256,16
+od_zero_padding times 6 db '0'
 od_hex_digits db "0123456789abcdef"
 od_control_letters db "abtnvfr"
 od_line times 16*4+2 db 0
