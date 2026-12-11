@@ -825,6 +825,9 @@ and architecture are both `i286`. `.CURDIR` and `.OBJDIR` report
 make's working directory, including when set with `-C`.
 Use `.undef NAME` to discard earlier Makefile assignments to a name.
 Command-line overrides and the inherited environment still apply.
+Use `.include "${CONFIG_FILE}"` to expand an include path from earlier
+assignments. Quoted paths can contain spaces and relative paths start
+in the directory containing the current Makefile.
 Use variables in a rule name such as `$(PROG): $(OBJS)` and in `.PHONY`
 lists. A rule name must expand to one target. Make expands the name
 using assignments above the rule and any command-line overrides.

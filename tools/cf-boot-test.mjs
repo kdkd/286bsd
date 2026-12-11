@@ -5631,9 +5631,10 @@ async function checkMakeIncludes(serial) {
   const atLimit = '#'.padEnd(1271 - recipe.length, '=') + recipe;
   const assignmentAtLimit = 'SPARE='.padEnd(1271 - recipe.length, 'x') + recipe;
   const files = [
-    ['mk-project', 'VALUE=-DMAKE_TEST=1\n.include "cfg/shared flags.mk" # local settings\n' +
-      '.include "/spool/mk-recipe"'],
-    ['mk-flags', '  .include "../defaults.mk"\r\nVALUE=-DMAKE_TEST=73'],
+    ['mk-project', 'VALUE=-DMAKE_TEST=1\nFLAGS_DIR=cfg\nFLAGS_FILE?=shared flags.mk\n' +
+      '.include "${FLAGS_DIR}/$(FLAGS_FILE)" # local settings\n' +
+      '.include "${RECIPE:U/spool/mk-recipe}"'],
+    ['mk-flags', 'PARENT=..\r\n  .include "${PARENT}/defaults.mk"\r\nVALUE=-DMAKE_TEST=73'],
     ['mk-defaults', 'EXTRA=-D SECOND_FLAG'],
     ['mk-opt', [
       ...Array.from({ length: 9 }, (_, index) => '.sinclude "missing-' + index + '.mk"'),
@@ -5668,6 +5669,8 @@ async function checkMakeIncludes(serial) {
     await command('echo $?', '\r\n0\r\n');
     await command('cp /spool/mk-defaults /spool/project/defaults.mk', prompt);
     await command('make -f /spool/project/Makefile -V VALUE -V EXTRA', '\r\n-DMAKE_TEST=73\r\n-D SECOND_FLAG\r\n');
+    await command('make -f /spool/project/Makefile -V VALUE -V EXTRA FLAGS_FILE=../defaults.mk',
+      '\r\n-DMAKE_TEST=1\r\n-D SECOND_FLAG\r\n');
     await command('make -f /spool/project/Makefile -n', 'cc -DMAKE_TEST=73 -D SECOND_FLAG -o /spool/from-fragments /spool/mk-fragment.c');
     await command('test -e /spool/from-fragments', prompt);
     await command('echo $?', '\r\n1\r\n');

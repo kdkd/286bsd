@@ -615,7 +615,25 @@ make_manifest_line:
     cmp byte [si], '#'
     jne .bad
 .include:
+    ; Quoted words are decoded first so spaces in an expanded path stay
+    ; part of the filename. Only preceding assignments are visible here.
+    mov ax, [U(make_output_end)]
+    sub ax, U(make_manifest_buffer)
+    mov [U(make_manifest_size)], ax
     mov si, dx
+    mov di, si
+    xor al, al
+    mov cx, -1
+    repne scasb
+    not cx
+    dec cx
+    mov di, U(build_args)
+    mov dx, MAKE_REFERENCE_DEPTH
+    call make_recipe_text
+    jc .bad
+    mov byte [di], 0
+    mov si, U(build_args)
+    mov dx, si
     cmp byte [si], '/'
     je .check_file
     mov di, U(make_include_path)
