@@ -4,7 +4,9 @@ SUBSHELL_BLOCK_BYTES equ FILE_CAPACITY+1
 subshell_var_start equ shell_vars_used+2
 subshell_var_end equ subshell_var_start+SHELL_VAR_BYTES
 
+; A nonzero DI starts a separate sh invocation with exported variables.
 overlay_subshell_save:
+    push di
     mov di, U(root_buffer_a)
     mov bx, U(subshell_fields)
 .pack:
@@ -51,6 +53,13 @@ overlay_subshell_save:
     mov byte [U(script_stop)], 0
     mov byte [U(script_group_scope)], 1
     pop ax
+    pop di
+    test di, di
+    jz .saved
+    push ax
+    call subshell_child_environment
+    pop ax
+.saved:
     ret
 .rollback:
     pop ax
@@ -63,8 +72,42 @@ overlay_subshell_save:
     jcxz .full
     call subshell_restore_blocks
 .full:
+    pop di
     say subshell_space
     xor ax, ax
+    ret
+
+; Compact exported records in place after saving the full variable table.
+subshell_child_environment:
+    xor ax, ax
+    mov [U(script_group_scope)], al
+    mov [U(dot_exit)], al
+    mov [U(script_arg_bytes)], ax
+    mov bx, [U(shell_var_base)]
+    mov ax, [U(shell_var_segment)]
+    push ds
+    push es
+    mov ds, ax
+    mov es, ax
+    mov si, bx
+    mov di, bx
+.next:
+    xor cx, cx
+    mov cl, [si]
+    jcxz .done
+    test byte [si+1], 1
+    jnz .keep
+    add si, cx
+    jmp .next
+.keep:
+    rep movsb
+    jmp .next
+.done:
+    mov byte [di], 0
+    pop es
+    pop ds
+    sub di, bx
+    mov [U(shell_vars_used)], di
     ret
 
 overlay_subshell_restore:
@@ -176,6 +219,7 @@ subshell_fields:
     dw U(script_options), 1
     dw U(script_active), 2
     dw U(script_group_scope), 1
+    dw U(script_exit_trap), 1
     dw U(dot_exit), 1
     dw U(last_background_pid), 2
     dw U(pipe_length), PIPE_STATE_BYTES

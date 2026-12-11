@@ -3407,7 +3407,7 @@ async function checkDotCommand(serial) {
   console.log('Passed: dot reads scripts from PATH and RAM, shares shell state, and returns the requested status.');
 }
 
-async function checkNestedDot(serial) {
+async function checkNestedScripts(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'source-frame');
   for (const [name, lines] of [
@@ -3441,6 +3441,26 @@ async function checkNestedDot(serial) {
     ['fault-outer.sh', ['. /spool/fault-leaf.sh']],
     ['fault-leaf.sh', ['fault']],
     ['self.sh', ['echo level', '. /spool/self.sh']],
+    ['parent.sh', [
+      'set -- parent',
+      'export SHARED=outer',
+      'LOCAL=private',
+      'cd /spool',
+      "trap 'echo parent-exit' EXIT",
+      'for run in one two; do',
+      'sh /spool/child.sh "$run" || echo "child=$? arg=$1 dir=$PWD env=$SHARED local=$LOCAL"',
+      'done',
+      'echo via-pipe | sh -c cat',
+      "sh -ec 'false; echo unreachable' || echo \"errexit=$?\"",
+    ]],
+    ['child.sh', [
+      'echo "arg=$1 env=$SHARED local=${LOCAL:-unset}"',
+      'export SHARED=inner',
+      'cd /',
+      "trap 'echo child-exit' EXIT",
+      "sh -c 'exit 23'",
+      'exit "$?"',
+    ]],
   ]) {
     writeFileSync(source, lines.join('\r\n') + '\r\n');
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, source]);
@@ -3461,9 +3481,17 @@ async function checkNestedDot(serial) {
       assert.equal(recursive.match(/\r\nlevel(?=\r\n)/g)?.length, 4, recursive);
       await command('echo $?', '\r\n1\r\n');
     }
+    const nested = await command('sh /spool/parent.sh', '\r\nparent-exit\r\n');
+    for (const arg of ['one', 'two']) {
+      assert.ok(nested.includes(`\r\narg=${arg} env=outer local=unset\r\nchild-exit\r\n` +
+        'child=23 arg=parent dir=/spool env=outer local=private\r\n'), nested);
+    }
+    assert.match(nested, /\r\nvia-pipe\r\nerrexit=1\r\nparent-exit\r\n/);
+    assert.doesNotMatch(nested, /unreachable|kernel: user task faulted/);
   });
   writeFileSync(disk, clean);
   console.log('Passed: nested dot resumes the caller, unwinds exit, and releases frames on faults or exhaustion.');
+  console.log('Passed: nested sh preserves the caller and inherits only exported variables.');
 }
 
 async function checkShellGlobs(command) {
@@ -10011,7 +10039,7 @@ try {
     await checkMakeConditionals(serial);
     await checkConfigureProbe(serial);
     await checkDotCommand(serial);
-    await checkNestedDot(serial);
+    await checkNestedScripts(serial);
     await checkCaseScripts(serial);
     await checkWordSubstitution(serial);
     await checkScriptComments(serial);

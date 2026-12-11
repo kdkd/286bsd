@@ -129,6 +129,7 @@ overlay_command cmd_command, CF_FILES_OVERLAY, overlay_command_builtin
 overlay_command cmd_type, CF_FILES_OVERLAY, overlay_type_builtin
 overlay_command time_report, CF_FILES_OVERLAY, overlay_time_report
 overlay_command cmd_dot, CF_FILES_OVERLAY, overlay_dot
+overlay_command script_child_frame, CF_FILES_OVERLAY, overlay_child_frame
 overlay_command script_dot_finish, CF_FILES_OVERLAY, overlay_dot_finish
 overlay_command script_read_error, CF_FILES_OVERLAY, overlay_script_read_error
 overlay_command script_recursive_error, CF_FILES_OVERLAY, overlay_script_recursive_error

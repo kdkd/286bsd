@@ -95,6 +95,7 @@ admin_import "resolve_path", resolve_path
 admin_import "root_buffer_a", root_buffer_a
 admin_import "same", same
 admin_import "script_active", script_active
+admin_import "script_exit_trap", script_exit_trap
 admin_import "script_group_scope", script_group_scope
 admin_import "script_arg_bytes", script_arg_bytes
 admin_import "script_options", script_options

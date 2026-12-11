@@ -202,6 +202,18 @@ dot_fields:
     dw U(script_test_context), 1
     dw 0
 
+overlay_child_frame:
+    push si
+    call overlay_dot.save_frame
+    pop si
+    jc .full
+    inc byte [U(dot_depth)]
+    jmp ok
+.full:
+    say child_frame_full
+    mov ax, 1
+    ret
+
 overlay_script_recursive_error:
     say dot_recursive
     mov ax, 1
@@ -216,5 +228,6 @@ dot_next dw 0
 dot_usage db "usage: . FILE",13,10,0
 dot_context db "sh: source a file outside pipes and redirections",13,10,0
 dot_frame_full db "sh: no space for another sourced file",13,10,0
-dot_recursive db "sh: nested scripts are unsupported",13,10,0
+dot_recursive db "sh: invoke a nested script with sh FILE",13,10,0
 dot_read_error db "sh: bad script line or disk read",13,10,0
+child_frame_full db "sh: no space to nest another script",13,10,0

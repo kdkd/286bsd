@@ -66,13 +66,15 @@ run_line_segment:
     jmp script_check_failure
 run_subshell_group:
     push si
+    xor di, di
     call subshell_save
     pop si
     test ax, ax
-    jz .subshell_space
+    jz restore_saved_shell.subshell_space
     push ax
     call run_command_list
     pop cx
+restore_saved_shell:
     push ax
     call subshell_restore
     test ax, ax

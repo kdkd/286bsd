@@ -1,6 +1,11 @@
 cmd_shell:
     cmp byte [U(script_active)], 0
+%ifdef CF_COMMAND_OVERLAYS
+    jne script_nested_start
+%else
     jne .recursive
+%endif
+.shell_operands:
     cmp byte [si], 0
     je .usage
     call .init
@@ -17,8 +22,10 @@ cmd_shell:
     repne scasb
     dec di
     sub di, si
+    xchg di, cx
+.ram_input:
     mov [U(src_handle)], si
-    mov [U(src_offset)], di
+    mov [U(src_offset)], cx
     mov word [U(stream_read)], U(script_ram_chunk)
     jmp .stream_start
 %else
@@ -72,19 +79,24 @@ cmd_shell:
     jnz .return
 %endif
 %ifdef CF_ROOT
-    push si
-    call resolve_path
-    jc .buffered
 %ifdef CF_COMMAND_OVERLAYS
+    call resolve_path
+    jc .file_error
     call stream_open
-    jc .buffered
-    add sp, 2
+    jnc .stream_start
+    mov si, U(path_buf)
+    call open_resolved
+    jc .file_error
+    jmp .ram_input
 .stream_start:
     mov byte [U(script_active)], 1
 .stream:
     call script_save_stream
     mov word [U(script_chunk_skip)], 0
 %else
+    push si
+    call resolve_path
+    jc .buffered
     call spool_stat
     jc .buffered
     pop si
@@ -182,19 +194,16 @@ cmd_shell:
     mov byte [U(script_stop)], 1
     jmp .return
 %endif
+%ifndef CF_COMMAND_OVERLAYS
 .buffered:
     pop si
 %endif
+%endif
+%ifndef CF_COMMAND_OVERLAYS
     mov di, U(script_body)
     mov cx, FILE_CAPACITY
     call read_small_file
-%ifdef CF_COMMAND_OVERLAYS
-    jnc short .file_read
-    jmp near .file_error
-.file_read:
-%else
     jc file_error
-%endif
     mov byte [di], 0
     mov byte [U(script_active)], 1
     mov byte [U(script_stop)], 0
@@ -234,6 +243,7 @@ cmd_shell:
     cmp byte [U(script_stop)], 0
     je .next
     jmp .return
+%endif
 .done:
     pop ax
 .return:
@@ -290,9 +300,32 @@ cmd_shell:
     jmp file_error
 cmd_shell_exec equ cmd_shell.exec_file
 
+; Return from each overlay before running commands that can load another.
+script_nested_start:
+    call script_child_frame
+    test ax, ax
+    jnz .done
+    push si
+    mov di, 1
+    call subshell_save
+    pop si
+    test ax, ax
+    jz .full
+    push ax
+    call cmd_shell.shell_operands
+    pop cx
+    call restore_saved_shell
+    jmp script_dot_start.finish
+.full:
+    inc ax
+    jmp script_dot_start.finish
+.done:
+    ret
+
 script_dot_start:
     call cmd_shell.stream
-    mov cx, ax
+.finish:
+    xchg ax, cx
     jmp script_dot_finish
 
 dot_depth db 0

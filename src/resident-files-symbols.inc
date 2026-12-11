@@ -1,4 +1,5 @@
 resident_symbol "overlay_ar", overlay_ar
+resident_symbol "overlay_child_frame", overlay_child_frame
 resident_symbol "overlay_command_builtin", overlay_command_builtin
 resident_symbol "overlay_cp", overlay_cp
 resident_symbol "overlay_dot", overlay_dot
