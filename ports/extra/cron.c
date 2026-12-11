@@ -11,6 +11,8 @@
 #define MAX_STEP 32767
 #define MAX_ARGS 8
 
+static char field_limits[5]={59,23,31,12,7};
+
 int readln(int fd, char *line)
 {
     char byte[1];
@@ -53,8 +55,38 @@ int field_number(char *line, int *at, int maximum)
     return value;
 }
 
-int match_field(char *line, int *at, int first, int last, int value)
+int field_value(char *line, int *at, int field)
 {
+    char *names;
+    int index=0, value, start=*at;
+
+    if (line[start]>='0' && line[start]<='9')
+        return field_number(line,at,field_limits[field]);
+    if (field==3) {
+        names="janfebmaraprmayjunjulaugsepoctnovdec";
+        value=1;
+    } else if (field==4) {
+        names="sunmontuewedthufrisat";
+        value=0;
+    } else return -1;
+    if (!line[start] || !line[start+1] || !line[start+2]) return -1;
+    while (names[index]) {
+        if ((line[start]|32)==names[index] &&
+            (line[start+1]|32)==names[index+1] &&
+            (line[start+2]|32)==names[index+2]) {
+            *at=start+3;
+            return value;
+        }
+        index+=3;
+        value++;
+    }
+    return -1;
+}
+
+int match_field(char *line, int *at, int field, int value)
+{
+    int first=field==2 || field==3;
+    int last=field_limits[field];
     int low, high, step, range;
     int flags=0;
 
@@ -67,12 +99,12 @@ int match_field(char *line, int *at, int first, int last, int value)
             range=1;
             *at=*at+1;
         } else {
-            low=field_number(line,at,last);
+            low=field_value(line,at,field);
             if (low<first) return -1;
             high=low;
             if (line[*at]=='-') {
                 *at=*at+1;
-                high=field_number(line,at,last);
+                high=field_value(line,at,field);
                 if (high<low) return -1;
                 range=1;
             }
@@ -93,22 +125,15 @@ int match_field(char *line, int *at, int first, int last, int value)
 
 int match(char *line, char *clock)
 {
-    char max[5];
-    int at, i, first, state, mday, good;
+    int at, i, state, mday, good;
 
-    max[0]=59;
-    max[1]=23;
-    max[2]=31;
-    max[3]=12;
-    max[4]=7;
     at=0;
     good=1;
     mday=0;
     while (line[at]==' ' || line[at]==9) at=at+1;
     if (!line[at] || line[at]=='#') return 0;
     for (i=0; i<5; i++) {
-        first=i==2 || i==3;
-        state=match_field(line,&at,first,max[i],clock[i+1]);
+        state=match_field(line,&at,i,clock[i+1]);
         if (state<0) return -1;
         if (line[at]!=' ' && line[at]!=9) return -1;
         while (line[at]==' ' || line[at]==9) at=at+1;

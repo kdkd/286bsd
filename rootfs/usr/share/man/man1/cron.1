@@ -22,6 +22,8 @@ DESCRIPTION
      Use * for every value, 4-8 for a range, or 1,4-8 for a list.
      Add /N to a range or * to select every Nth value, starting at
      the low end of the range. The step must be positive.
+     Month and weekday fields also accept three-letter names such as
+     jan and mon, in any letter case. Names work in ranges and lists.
 
          minute        0 through 59
          hour          0 through 23
@@ -44,7 +46,7 @@ DESCRIPTION
      or job failure. Invalid command line arguments return 2.
 
 EXAMPLE
-     0 2 * * * /spool/bin/backup /spool/data
+     0 2 * * mon-fri /spool/bin/backup /spool/data
 
 SEE ALSO
      date(1), fork(2), waitpid(2), execv(3)

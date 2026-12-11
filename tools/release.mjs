@@ -546,6 +546,7 @@ try {
       '22 17 29 2 7 /tmp/task date-match',
       '20-24/2,59 16-18 15,29 1-3 1 /tmp/task range-match',
       '*/11 17 */2 2 4 /tmp/task stepped-match',
+      '22 17 * FeB-dEC/2 TuE-SAT/2 /tmp/task named-match',
       '22 17 * 2 3 /tmp/task wrong-weekday',
       '22 17 28 2 * /tmp/task wrong-date',
       '23 17 * * * /tmp/task wrong-minute',
@@ -557,6 +558,7 @@ try {
     const jobs = await command('cron -n /tmp/crontab', '\r\ncalendar-match\r\n');
     assert.ok(jobs.includes('\r\nweekday-match\r\n') && jobs.includes('\r\ndate-match\r\n'), jobs);
     assert.ok(jobs.includes('\r\nrange-match\r\n') && jobs.includes('\r\nstepped-match\r\n'), jobs);
+    assert.match(jobs, /\r\nnamed-match\r\n/);
     assert.ok(!jobs.includes('wrong-'), jobs);
     await command('echo $?', '\r\n0\r\n');
     await command('write /tmp/badcron */0 17 * * * /tmp/task wrong-invalid');
@@ -571,9 +573,10 @@ try {
     await command('echo $?', '\r\n0\r\n');
     await command('append /tmp/badcron * * * * * /tmp/task overflow b c d e f g h');
     await command(`printf '%s\\n' '* * * * * /tmp/task "unterminated' >> /tmp/badcron`);
+    await command('append /tmp/badcron * * * february thu /tmp/task wrong-name');
     const badArguments = await command('cron -n /tmp/badcron', '\r\nafter-failed-job\r\n');
-    assert.equal(badArguments.match(/\r\ncron: invalid entry or job failed/g)?.length, 4, badArguments);
-    assert.doesNotMatch(badArguments, /\r\n(?:overflow|unterminated)\r\n/);
+    assert.equal(badArguments.match(/\r\ncron: invalid entry or job failed/g)?.length, 5, badArguments);
+    assert.doesNotMatch(badArguments, /\r\n(?:overflow|unterminated|wrong-name)\r\n/);
     await command('echo $?', '\r\n1\r\n');
     await command('fetch', '\r\nusage: fetch ');
     await command('ftpget', '\r\nusage: ftpget ');
