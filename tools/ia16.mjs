@@ -35,6 +35,8 @@ const dataLimit = layoutValue('executable_end') - layoutValue('literal_buffer');
 const workerBytes = shell.get('native_worker_bytes') ?? 0;
 const heapEnd = shell.get('native_worker_heap_bytes') ?? 0;
 const align = (address, boundary) => Math.ceil(address / boundary) * boundary;
+const lowBssAddress = align(textAddress + 3, 16);  // Skip the extended entry jump.
+const lowBssLimit = textAddress + textLimit - lowBssAddress;
 if (heapBss && heapEnd <= align(workerBytes + 2, 16)) {
   throw new Error('The shell layout has no extended BSS area');
 }
@@ -773,12 +775,15 @@ stderr dw 3
   ASSERT(ADDR(.bss) + SIZEOF(.bss) <= ${heapEnd}, "286BSD extended BSS is too large")` : '';
   const codeAddress = largeText ? largeOrigin : textAddress;
   const codeLimit = largeText ? largeImageLimit - 8 : textLimit;
+  const lowBssSection = largeText ? `
+  .bss.low ${lowBssAddress} (NOLOAD) : { *(.bss.low .bss.low.*) }
+  ASSERT(SIZEOF(.bss.low) <= ${lowBssLimit}, "286BSD low BSS is too large")` : '';
   const imageLimit = largeText ? `
   ASSERT(SIZEOF(.text) + SIZEOF(.data) + 8 <= ${largeImageLimit}, "286BSD executable is too large")` : '';
   const linker = `OUTPUT_FORMAT(elf32-i386)
 ENTRY(_start)
 SECTIONS {
-  .text ${codeAddress} : { ${textSections.join(' ')} }
+  .text ${codeAddress} : { ${textSections.join(' ')} }${lowBssSection}
   .data ${dataAddress} : {
     ${dataSections.join('\n    ')}
   }${heapSection}
@@ -852,6 +857,7 @@ function packElf(elf) {
   let text;
   let data;
   let bss;
+  let lowBss = false;
   for (let index = 1; index < count; index++) {
     const section = table + index * entryBytes;
     const type = elf.readUInt32LE(section + 4);
@@ -871,6 +877,9 @@ function packElf(elf) {
     } else if (!data && address === dataAddress && !(flags & SHF_EXECINSTR) &&
         (initialized || type === SHT_NOBITS) && size <= dataLimit) {
       data = initialized ? elf.subarray(offset, offset + size) : Buffer.alloc(size);
+    } else if (large && !lowBss && address === lowBssAddress && size <= lowBssLimit &&
+        flags === (SHF_WRITE | SHF_ALLOC) && type === SHT_NOBITS) {
+      lowBss = true;
     } else if (!bss && flags === (SHF_WRITE | SHF_ALLOC) && type === SHT_NOBITS) {
       bss = { address, size };
     } else {
