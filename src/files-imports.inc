@@ -56,6 +56,8 @@ shell_import "files_lookup_ram", lookup_ram
 shell_import "files_make_buildkernel", make_buildkernel
 shell_import "files_make_buildworld", make_buildworld
 shell_import "files_make_cli_targets", make_cli_targets
+shell_import "files_MAKE_MAIN_TARGETS", MAKE_MAIN_TARGETS
+shell_import "files_make_mode", make_mode
 shell_import "files_make_kernel", make_kernel
 shell_import "files_make_kernel_space", make_kernel_space
 shell_import "files_make_manifest_buffer", make_manifest_buffer

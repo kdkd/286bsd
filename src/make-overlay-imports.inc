@@ -4,6 +4,7 @@ shell_import "make_LINE_MAX", LINE_MAX
 shell_import "make_MAKE_MANIFEST_MAX", MAKE_MANIFEST_MAX
 shell_import "make_MAKE_DRY_QUERY", MAKE_DRY_QUERY
 shell_import "make_MAKE_ENV_OVERRIDE", MAKE_ENV_OVERRIDE
+shell_import "make_MAKE_MAIN_TARGETS", MAKE_MAIN_TARGETS
 shell_import "make_MAKE_QUERY_EXPAND", MAKE_QUERY_EXPAND
 shell_import "make_MAKE_RECIPE_IGNORE", MAKE_RECIPE_IGNORE
 shell_import "make_MAKE_RECIPE_SILENT", MAKE_RECIPE_SILENT
@@ -40,6 +41,7 @@ shell_import "make_make_phony_rule", make_phony_rule
 shell_import "make_make_query_end", make_query_end
 shell_import "make_make_query_names", make_query_names
 shell_import "make_make_recipe_flags", make_recipe_flags
+shell_import "make_make_rule", make_rule
 shell_import "make_make_rule_error", make_rule_error
 shell_import "make_make_rule_name", make_rule_name
 shell_import "make_make_rule_text", make_rule_text

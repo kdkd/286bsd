@@ -5332,6 +5332,12 @@ async function checkMakeSyntax(serial) {
       'empty:', '\t@echo "empty [$^]"',
       'marker:', '\t@echo marker reached', 'stop:', '\t@false', '',
     ].join('\n')],
+    ['make-main.mk', [
+      '.PHONY: first stage finish',
+      'first:', '\t@echo explicit-first',
+      '.MAIN : ${STEPS}', 'STEPS = stage finish',
+      'stage:', '\t@echo main-stage', 'finish:', '\t@echo main-finish', '',
+    ].join('\n')],
     ['make-rule-names.mk', [
       'NAME=first', 'PREFIX=/spool/make-name-', 'FILE=${INPUT:Uout.s}',
       '.PHONY: $(PREFIX)$(NAME) ${MARKER:Umarker}',
@@ -5346,6 +5352,13 @@ async function checkMakeSyntax(serial) {
   }
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
+    const defaultTargets = await command('make -f /spool/make-main.mk', '\r\nmain-stage\r\nmain-finish\r\n');
+    assert.doesNotMatch(defaultTargets, /\r\nexplicit-first\r\n/);
+    await command('make -f /spool/make-main.mk first', '\r\nexplicit-first\r\n');
+    await command('make -q -f /spool/make-main.mk', prompt);
+    await command('echo $?', '\r\n1\r\n');
+    await command('make -f /spool/make-main.mk STEPS=absent', 'make:');
+    await command('echo $?', '\r\n1\r\n');
     await command('make -f /spool/make-redirect.mk', '\r\nnext recipe\r\n');
     await command('cat /spool/make-redirect.out', 'streamed first line');
     await command('make -f /spool/make-comment-large.mk',
@@ -5479,7 +5492,7 @@ async function checkMakeSyntax(serial) {
     await command('pwd', '\r\n/root\r\n');
   });
   writeFileSync(disk, clean);
-  console.log('Passed: make skips .PHONY for default selection, expands BSD target and prerequisite variables, and previews recipes.');
+  console.log('Passed: make honors .MAIN for default selection, skips .PHONY, expands BSD target and prerequisite variables, and previews recipes.');
   console.log('Passed: make expands rule names and .PHONY lists using preceding assignments and command-line overrides.');
   console.log('Passed: make imports exported values, honors empty settings and conditional defaults, and scopes command-line overrides to one build.');
   console.log('Passed: make -V prints raw values and blank unset values without running recipes or bootstrap targets.');

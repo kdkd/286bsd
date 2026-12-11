@@ -149,6 +149,26 @@ overlay_make_load_manifest:
     jne .selected
     cmp byte [U(make_local)], 0
     je .selected
+    mov si, U(make_main_target)
+    call make_rule
+    jc .first
+    jcxz .first
+    cmp byte [si], '='
+    je .first
+    cmp cx, LINE_MAX
+    ja make_rule_error
+    mov di, U(build_args)
+    mov dx, MAKE_REFERENCE_DEPTH
+    call make_recipe_text
+    jc overlay_make_recipe.invalid
+    mov byte [di], 0
+    mov si, U(build_args)
+    call skip_spaces
+    cmp byte [si], 0
+    je .first
+    or byte [U(make_mode)], MAKE_MAIN_TARGETS
+    jmp .selected
+.first:
     call make_first_target
     jc make_rule_error
 .selected:
@@ -181,6 +201,8 @@ overlay_make_load_manifest:
 .read_error:
     pop di
     jmp make_rule_error
+
+make_main_target db ".MAIN",0
 
 %include "make-first.inc"
 

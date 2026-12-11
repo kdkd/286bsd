@@ -1,6 +1,8 @@
 ; Tail-call the selected resident handler. Ordinary target lists stay with
 ; the manifest because recipes and compiler commands reuse the input line.
 overlay_make_select_target:
+    test byte [U(make_mode)], MAKE_MAIN_TARGETS
+    jnz .main
     mov dx, U(cmd_make.world)
     cmp byte [si], 0
     je .execute
@@ -31,6 +33,8 @@ overlay_make_select_target:
     jbe .list
     inc bx
     jmp .scan
+.main:
+    and byte [U(make_mode)], ~MAKE_MAIN_TARGETS
 .list:
     mov di, U(make_manifest_buffer)+1
     add di, [U(make_manifest_size)]

@@ -11,7 +11,8 @@ Quote DIR or FILE when its path contains spaces.
 
 DESCRIPTION
     make reads Makefile in the current directory or the path given
-    with -f. It builds the first rule when no target is specified.
+    with -f. With no target specified, it builds the targets listed
+    after .MAIN: or uses the first ordinary rule as the default.
     Without a local Makefile it uses /usr/src/Makefile.
     Use -C DIR to change the directory for this build.
     Use -q to check targets without running recipes. The status is 0

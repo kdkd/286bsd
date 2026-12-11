@@ -19,6 +19,21 @@ make_first_target:
     pop cx
     pop si
     jc .line
+    cmp bx, 6
+    jb .ordinary
+    cmp word [di], '.M'
+    jne .ordinary
+    cmp word [di+2], 'AI'
+    jne .ordinary
+    cmp byte [di+4], 'N'
+    jne .ordinary
+    cmp byte [di+5], ':'
+    je .line
+    cmp byte [di+5], ' '
+    je .line
+    cmp byte [di+5], 9
+    je .line
+.ordinary:
 %endif
     mov si, di
     xor cx, cx

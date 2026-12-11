@@ -314,6 +314,8 @@ prerequisite. `$>`, `${.ALLSRC}`, and `$+` list all prerequisites.
 `$^` lists each prerequisite once in its original order. Use `$$` for a
 literal dollar sign.
 List rules after `.PHONY:` to run them regardless of file timestamps.
+List default targets after `.MAIN:` to select them when invoked without
+an explicit target. They build in the listed order.
 Use `.include "FILE"` to load a fragment relative to the including
 Makefile. A command-line assignment such as `make CC=cc all` overrides
 manifest and environment values. Put assignments before the target and
