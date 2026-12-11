@@ -4677,6 +4677,9 @@ async function checkSedAddresses(serial) {
   const longLine = 'x'.repeat(730) + '\n';
   writeFileSync(source, 'first\r\n' + longLine + 'third\r\nlast\r\n');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'sed-lines', source]);
+  const numbered = Array.from({ length: 200 }, (_, index) => `line ${index + 1}\r\n`);
+  writeFileSync(source, numbered.join(''));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'sed-numbered', source]);
   const patternLines = ['(root)', 'rootroot', 'usr/share', 'side', 'path+file'];
   writeFileSync(source, patternLines.join('\r\n') + '\r\n');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'sed pattern', source]);
@@ -4720,7 +4723,7 @@ async function checkSedAddresses(serial) {
     await command('echo $?', '\r\n1\r\n');
     await command(String.raw`sed 's|foo|dangling\' /spool/sed-lines`, 'usage: sed');
     await command('echo $?', '\r\n1\r\n');
-    await command("sed '1,90d;180q' /spool/sed-lines > /spool/sed-stderr", 'usage: sed');
+    await command("sed '1,90d;2,3q' /spool/sed-lines > /spool/sed-stderr", 'usage: sed');
     await command('echo $?', '\r\n1\r\n');
     await command('wc -c /spool/sed-stderr', '0 /spool/sed-stderr');
     await command('rm /spool/sed-stderr', prompt);
@@ -4732,7 +4735,9 @@ async function checkSedAddresses(serial) {
     await command("sed -e '/^third$/q' /spool/sed-lines", '\nthird\r\nat286% ');
     await command('sed 1,2q /spool/sed-lines', 'usage: sed');
     await command('sed -e q -e q /spool/sed-lines', '\r\nfirst\r\nat286% ');
-    await command('sed -e 3q -e q /spool/sed-lines', 'use s, p, d or q without addresses');
+    await command('sed -e 3q -e q /spool/sed-lines', '\r\nfirst\r\nat286% ');
+    await command("echo one | sed 's;one;a;; s/a/A/'", '\r\nA\r\n');
+    await command("echo one | sed 's/one/a;b/; s/b/B/'", '\r\na;B\r\n');
     await command("echo third | sed -nEf '/spool/sed script'", '\r\nthird row\r\n');
     await command('sed -nE -f "/spool/sed script" /spool/sed-lines', '\r\nthird row\r\n');
     await command('echo first | sed -n -e p -f /spool/sed-empty-script', '\r\nfirst\r\nat286% ');
@@ -4758,6 +4763,10 @@ async function checkSedAddresses(serial) {
       ["'2,3p' /spool/sed-lines", 'first\r\n' + longLine.repeat(2) + 'third\r\nthird\r\nlast\r\n'],
       ["-n '2,3p' < /spool/sed-lines", longLine + 'third\r\n'],
       ["'2,3d' /spool/sed-lines", 'first\r\nlast\r\n'],
+      ["'1,90d;180q' /spool/sed-numbered", numbered.slice(90, 180).join('')],
+      ["-n -e 1d -e 3,2p -e q /spool/sed-lines", ''],
+      ["-n -e 1d -e 3,2p -e 3q /spool/sed-lines", 'third\r\n'],
+      ["'3s/third/THIRD/' /spool/sed-lines", 'first\r\n' + longLine + 'THIRD\r\nlast\r\n'],
       ["-n '2,3d' /spool/sed-lines", ''],
       ["-n '3,2p' /spool/sed-lines", 'third\r\n'],
       ["'3,2d' /spool/sed-lines", 'first\r\n' + longLine + 'last\r\n'],
@@ -4829,7 +4838,7 @@ async function checkSedAddresses(serial) {
   console.log('Passed: sed y transliterates literal bytes across CF sectors, preserves line terminators, and rejects malformed sets.');
   console.log('Passed: sed s accepts the p flag and combines it with -n and g, preserving line endings.');
   console.log('Passed: sed -f reads a command after file comments, supports empty scripts, and rejects scripts above its limits.');
-  console.log('Passed: sed packs up to eight commands from -e or a script file, preserves line endings, and bounds the workspace.');
+  console.log('Passed: sed packs up to eight commands with numeric addresses, semicolons, -e or a script file.');
   console.log('Passed: sed substitution uses the earliest start and longest match, with anchors, ranges, zero-width matches and long CF lines.');
 }
 

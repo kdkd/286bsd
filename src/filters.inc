@@ -781,16 +781,16 @@ cmd_sed:
     jne .program
     call shell_path_word
     jc .usage
-    mov [U(text_input_path)], si
-    mov si, dx
-    jmp short .parse_script
+    mov [U(sed_scripts)], dx
+    inc word [U(sed_script_count)]
 .program:
     mov [U(text_input_path)], si
+    call sed_split_program
+    jc .usage
     cmp word [U(sed_script_count)], 1
     ja sed_run_program
     jb sed_empty_script
     mov si, [U(sed_scripts)]
-.parse_script:
     cmp byte [si], 'y'
     je sed_translate
     cmp byte [si], 's'
@@ -1245,6 +1245,8 @@ sed_addressed:
     mov [U(sed_selected)+2], dx
     sub word [U(sed_before)], 1
     sbb word [U(sed_before)+2], 0
+    cmp byte [si], 's'
+    je sed_run_program
     call sed_parse_operation
     jc overlay_sed.usage
     mov word [U(filter_line_handler)], U(sed_addressed_line)

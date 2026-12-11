@@ -5,6 +5,128 @@ sed_program_buffer equ cc_source+SED_PROGRAM_BYTES
 sed_program_text equ sed_program_buffer+SED_PROGRAM_BYTES
 sed_program_limit_address equ cc_source+CC_SOURCE_MAX+1
 
+; Split the original operands in place. Delimited patterns and replacements
+; can contain semicolons, including when semicolon is the delimiter.
+sed_split_program:
+    mov cx, [U(sed_script_count)]
+    jcxz .empty
+    mov bx, U(sed_scripts)
+    mov dx, U(sort_table)
+.operand:
+    mov si, [bx]
+.command:
+    call skip_spaces
+    je .next
+    cmp byte [si], ';'
+    jne .save
+    inc si
+    jmp .command
+.save:
+    cmp dx, U(sort_table)+2*SED_PROGRAM_MAX
+    jae .full
+    mov di, dx
+    mov [di], si
+    add dx, 2
+    mov bp, si
+    call sed_script_boundary
+    mov di, si
+    mov al, [si]
+.trim:
+    cmp di, bp
+    jbe .cut
+    cmp byte [di-1], ' '
+    ja .cut
+    dec di
+    jmp .trim
+.cut:
+    mov byte [di], 0
+    test al, al
+    jz .next
+    inc si
+    jmp .command
+.next:
+    add bx, 2
+    loop .operand
+    mov si, U(sort_table)
+    mov di, U(sed_scripts)
+    mov cx, dx
+    sub cx, si
+    shr cx, 1
+    mov [U(sed_script_count)], cx
+    rep movsw
+.empty:
+    clc
+    ret
+.full:
+    stc
+    ret
+
+sed_script_boundary:
+    cmp byte [si], '/'
+    jne .operation
+    mov ah, '/'
+    inc si
+    call .field
+    jc .done
+.operation:
+    lodsb
+    cmp al, 's'
+    je .replacement
+    cmp al, 'y'
+    je .replacement
+    call .separator
+    jne .operation
+    jmp .end_byte
+.replacement:
+    lodsb
+    cmp al, ' '
+    ja .delimiter
+    call .separator
+    jz .end_byte
+    jmp .flags
+.delimiter:
+    mov ah, al
+    call .field
+    jc .done
+    call .field
+    jc .done
+.flags:
+    lodsb
+    call .separator
+    jne .flags
+.end_byte:
+    dec si
+.done:
+    ret
+.separator:
+    cmp al, ';'
+    je .is_separator
+    cmp al, 13
+    je .is_separator
+    cmp al, 10
+    je .is_separator
+    test al, al
+.is_separator:
+    ret
+.field:
+    lodsb
+    cmp al, ah
+    je .field_end
+    test al, al
+    jz .unterminated
+    cmp al, 92
+    jne .field
+    lodsb
+    test al, al
+    jnz .field
+.unterminated:
+    dec si
+    stc
+    ret
+.field_end:
+    clc
+    ret
+
 ; Decode one substitution in place. Carry reports usage, with nonzero
 ; AX for an invalid expression.
 sed_parse_substitution:
@@ -75,9 +197,15 @@ sed_run_program:
     mov di, [U(sed_script_end)]
 .compile:
     mov si, [bx]
+    cmp di, U(sed_program_limit_address)-10
+    ja .workspace
+    push bx
+    push di
+    add di, 2
+    call sed_program_address
+    jc .address_error
     cmp byte [si], 's'
     jne .line_command
-    push bx
     push di
     call sed_parse_substitution
     jc .parse_error
@@ -113,12 +241,17 @@ sed_run_program:
     mov si, U(rx_classes)
     mov cx, ax
     rep movsw
-    pop bx
 .next:
+    pop bx
+    mov [bx], di
+    pop bx
     add bx, 2
     cmp bx, [U(sed_program_scripts_end)]
     jb .compile
     mov [U(sed_program_bank_end)], di
+    xor ax, ax
+    mov [U(sed_program_lineno)], ax
+    mov [U(sed_program_lineno)+2], ax
     mov byte [U(sed_program_failed)], 0
     mov word [U(filter_line_handler)], U(sed_program_line)
     mov word [U(filter_line_limit_msg)], U(sed_line_limit)
@@ -142,31 +275,84 @@ sed_run_program:
     cmp ax, 'd'
     je .store_command
     cmp ax, 'q'
-    jne sed_program_usage
+    jne .unsupported
 .store_command:
     cmp di, U(sed_program_limit_address)-4
-    ja .workspace
+    ja .discard_stage
     xchg ax, dx
     xor ax, ax
     stosw
     xchg ax, dx
     stosw
     jmp .next
+.unsupported:
+    pop di
+    pop bx
+    jmp sed_program_usage
 .parse_error:
     test ax, ax
     jnz .regexp_error
+    pop di
+.address_error:
     pop di
     pop bx
     jmp overlay_sed.usage
 .regexp_error:
     pop di
+    pop di
     pop bx
     jmp sed_regexp_invalid
 .discard_stage:
     pop bx
+    pop bx
 .workspace:
     mov si, U(sed_workspace_error)
     jmp sed_error
+
+; A zero first address skips selection. Otherwise store the inclusive
+; first and last line numbers as unsigned doublewords.
+sed_program_address:
+    mov al, [si]
+    sub al, '0'
+    cmp al, 9
+    ja .all
+    call sed_addressed.address
+    jc .return
+    stosw
+    xchg ax, dx
+    stosw
+    call skip_spaces
+    cmp byte [si], ','
+    jne .single
+    inc si
+    call sed_addressed.address
+    jc .return
+    call skip_spaces
+    cmp byte [si], 'q'
+    je .invalid
+    cmp dx, [di-2]
+    ja .last
+    jb .single
+    cmp ax, [di-4]
+    jae .last
+.single:
+    mov dx, [di-2]
+    mov ax, [di-4]
+.last:
+    stosw
+    xchg ax, dx
+    stosw
+    clc
+.return:
+    ret
+.invalid:
+    stc
+    ret
+.all:
+    xor ax, ax
+    stosw
+    stosw
+    ret
 
 sed_program_usage:
     mov si, U(sed_program_error)
@@ -177,8 +363,33 @@ sed_program_line:
     ja .overflow
     mov [U(sed_program_line_start)], si
     mov [U(sed_program_line_size)], cx
+    add word [U(sed_program_lineno)], 1
+    adc word [U(sed_program_lineno)+2], 0
     mov si, [U(sed_script_end)]
 .stage:
+    lodsw
+    mov [U(sed_program_next)], ax
+    lodsw
+    mov dx, [si]
+    add si, 2
+    mov bx, ax
+    or bx, dx
+    jz .operation
+    cmp dx, [U(sed_program_lineno)+2]
+    ja .next
+    jb .last
+    cmp ax, [U(sed_program_lineno)]
+    ja .next
+.last:
+    lodsw
+    mov dx, [si]
+    add si, 2
+    cmp dx, [U(sed_program_lineno)+2]
+    jb .next
+    ja .operation
+    cmp ax, [U(sed_program_lineno)]
+    jb .next
+.operation:
     lodsw
     test ax, ax
     jz .line_command
@@ -200,11 +411,10 @@ sed_program_line:
     mov di, U(rx_classes)
     mov cx, ax
     rep movsw
-    push si
     mov si, [U(sed_program_line_start)]
     mov cx, [U(sed_program_line_size)]
     call sed_find_line
-    jc .advance
+    jc .next
     mov ax, U(cc_source)
     cmp [U(sed_program_line_start)], ax
     jne .buffer
@@ -217,16 +427,15 @@ sed_program_line:
     call sed_regexp_substitute_line.write
     mov word [U(sed_program_end)], 0
     cmp byte [U(sed_program_failed)], 0
-    jne .failed
+    jne .overflow
     mov cx, [U(sed_program_write)]
     sub cx, [U(sed_program_line_start)]
     mov [U(sed_program_line_size)], cx
     test byte [U(replace_flags)], SED_REPLACE_PRINT
-    jz .advance
+    jz .next
     call .print
-.advance:
-    pop si
 .next:
+    mov si, [U(sed_program_next)]
     cmp si, [U(sed_program_bank_end)]
     jb .stage
     cmp byte [U(sed_print_only)], 0
@@ -241,9 +450,8 @@ sed_program_line:
     je .done
     cmp al, 'q'
     je .quit
-    push si
     call .print
-    jmp .advance
+    jmp .next
 .quit:
     cmp byte [U(sed_print_only)], 0
     jne .stop
@@ -255,8 +463,6 @@ sed_program_line:
     mov dx, [U(sed_program_line_start)]
     mov cx, [U(sed_program_line_size)]
     jmp write_span
-.failed:
-    pop si
 .overflow:
     mov byte [U(sed_program_failed)], 1
     stc
@@ -299,6 +505,8 @@ sed_write_replacement_span:
 
 sed_program_scripts_end dw 0
 sed_program_bank_end dw 0
+sed_program_next dw 0
+sed_program_lineno dd 0
 sed_program_line_start dw 0
 sed_program_line_size dw 0
 sed_program_write dw 0
@@ -306,5 +514,5 @@ sed_program_end dw 0
 sed_program_failed db 0
 sed_program_byte db 0
 sed_reference_max db 0
-sed_program_error db "sed: use s, p, d or q without addresses in scripts",13,10,0
+sed_program_error db "sed: use s, p, d or q with optional numeric addresses",13,10,0
 sed_program_limit db "sed: pattern space exceeds 1024 bytes",13,10,0
