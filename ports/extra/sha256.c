@@ -45,27 +45,33 @@ static void add_word(unsigned char *out, unsigned char *word)
     }
 }
 
-static int shift_byte(unsigned char *word, int index, int bits, int rotate)
+static void xor_shift(unsigned char *out, unsigned char *word, int bits, int rotate)
 {
-    int high, low, shift;
+    int offset = bits >> 3;
+    int shift = bits & 7;
+    int left = 8 - shift;
+    int i, high;
 
-    high = index - (bits >> 3);
-    if (rotate) high = high & 3;
-    else if (high < 0) return 0;
-    low = 0;
-    if (high) low = word[high - 1];
-    else if (rotate) low = word[3];
-    shift = bits & 7;
-    return (word[high] >> shift) | ((low << (8 - shift)) & 255);
+    if (rotate) {
+        for (i = 0; i < 4; i++) {
+            high = (i + 4 - offset) & 3;
+            out[i] = out[i] ^ ((word[high] >> shift) | (word[(high + 3) & 3] << left));
+        }
+    } else {
+        out[offset] = out[offset] ^ (word[0] >> shift);
+        for (i = offset + 1; i < 4; i++) {
+            high = i - offset;
+            out[i] = out[i] ^ ((word[high] >> shift) | (word[high - 1] << left));
+        }
+    }
 }
 
 static void sigma(unsigned char *out, unsigned char *word, unsigned char *options)
 {
-    int i;
-
-    for (i = 0; i < 4; i++)
-        out[i] = shift_byte(word, i, options[0], 1) ^
-            shift_byte(word, i, options[1], 1) ^ shift_byte(word, i, options[2], options[3]);
+    memset(out, 0, 4);
+    xor_shift(out, word, options[0], 1);
+    xor_shift(out, word, options[1], 1);
+    xor_shift(out, word, options[2], options[3]);
 }
 
 static void transform(unsigned char *block, unsigned char *state)
@@ -103,7 +109,7 @@ static void transform(unsigned char *block, unsigned char *state)
             mix[j] = (work[j] & work[j+4]) | ((work[j] | work[j+4]) & work[j+8]);
         add_word(t2, mix);
 
-        for (j = 31; j >= 4; j--) work[j] = work[j-4];
+        memmove(work + 4, work, 28);
         add_word(work + 16, t1);
         add_word(t1, t2);
         memcpy(work, t1, 4);
