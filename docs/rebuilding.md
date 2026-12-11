@@ -290,8 +290,9 @@ these bytes from the same assembly sources used by the host toolchain.
 The `native-pack-runtime` target builds the runtime and encodes it as
 `/spool/runtime.pak` using the CF boot packet format.
 The linked kernel targets assemble the runtime into the boot store and
-compress it with the native packer. The store also includes the installed
-root catalog and clock source. To try a runtime change, put an edited
+compress it with the native packer. The runtime store includes the
+installed clock source. The loader unpacks the installed root catalog
+into its own segment. To try a runtime change, put an edited
 `runtime.inc` in the same working directory as your other local sources.
 The build checks that the existing native entry points and data offsets
 match the installed image so installed programs can still run.

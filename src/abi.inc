@@ -288,7 +288,7 @@
 %endif
     add %1, VFS_RAM_OFFSET
 %endmacro
-%ifdef CF_NATIVE_SOCKETS
+%ifdef CF_COMMAND_OVERLAYS
     %define VFS_CATALOG_OFFSET 0
     %define VFS_WORKER_IMAGE VFS_ROOT_OFFSET
 %else

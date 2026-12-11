@@ -112,17 +112,13 @@ org 0x100
     ; Leave a staging window even when there is insufficient RAM for all work extents.
     %assign SPOOL_WORK_RAM_REQUIRED EXEC_HEAP_STAGE_KIB
 %endif
-%ifdef CF_NATIVE_SOCKETS
+%ifdef CF_COMMAND_OVERLAYS
     %assign ROOT_CATALOG_SEG (SPOOL_WORK_SEG+8)
 %else
     %assign ROOT_CATALOG_SEG STORE_SEG
 %endif
 %ifdef CF_RAM_CACHE
-    %ifdef CF_NATIVE_SOCKETS
-        %assign RAM_CACHE_SEG ROOT_CATALOG_SEG+8
-    %else
-        %assign RAM_CACHE_SEG SPOOL_WORK_SEG+8
-    %endif
+    %assign RAM_CACHE_SEG ROOT_CATALOG_SEG+8
     %assign RAM_CACHE_BANK EXEC_HEAP_STAGE_BANK+1
     %define RAM_CACHE_BANKS 4
     %define RAM_CACHE_KIB (64*RAM_CACHE_BANKS)
@@ -682,7 +678,7 @@ start:
     adc dx, 0
     mov [GDT_DS:si+10], ax
     mov [GDT_DS:si+12], dl
-%ifdef CF_NATIVE_SOCKETS
+%ifdef CF_COMMAND_OVERLAYS
     ; Give the disk catalog its own 286 segment after the runtime store.
     add ax, STORE_DATA_PARAS*16
     adc dx, 0
@@ -1138,13 +1134,18 @@ protected:
     mov di, VFS_ROOT_OFFSET
     call unpack_shell
 %endif
-%ifdef CF_NATIVE_SOCKETS
+%ifdef CF_COMMAND_OVERLAYS
     mov ax, ROOT_CATALOG_SEG
     mov es, ax
     xor di, di
+%ifdef CF_NET_DISK_CATALOG
     xor ax, ax
     mov cx, VFS_CATALOG_BYTES
     rep stosb
+%else
+    mov si, store_catalog_payload
+    call unpack_shell
+%endif
 %endif
     mov ax, STACK_SEG
     mov es, ax
@@ -2230,7 +2231,7 @@ gdt_suffix:
 %ifdef CF_AS_STORAGE
     dw 0xffff,0,0x9200,0        ; transient assembler workspace window
 %endif
-%ifdef CF_NATIVE_SOCKETS
+%ifdef CF_COMMAND_OVERLAYS
     dw VFS_CATALOG_BYTES-1,0,0x9200,0
 %endif
 %ifdef CF_RAM_CACHE
@@ -2684,7 +2685,7 @@ MEMORY_END equ memory_end-entry+0x100
 CORE_PARAS equ ((MEMORY_END-1)/16)+1
 ; The nearly full store can overflow the native assembler's 16-bit arithmetic.
 STORE_DATA_PARAS equ (STORE_BYTES-1)/16+1
-%ifdef CF_NATIVE_SOCKETS
+%ifdef CF_COMMAND_OVERLAYS
 STORE_PARAS equ STORE_DATA_PARAS+(VFS_CATALOG_BYTES+15)/16
 %else
 STORE_PARAS equ STORE_DATA_PARAS

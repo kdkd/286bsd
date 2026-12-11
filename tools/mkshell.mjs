@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { pack } from './pack.mjs';
-import { checksumWords, networkStore, sectorBytes, shellBinary } from './cf-layout.mjs';
+import { checksumWords, networkStore, sectorBytes, shellBinary, shellStoreLayout } from './cf-layout.mjs';
 import { writeGeneratedFile } from './generated-file.mjs';
 
 export function shellSource(image, info = shellBinary(image), {
@@ -38,9 +38,11 @@ export function shellSource(image, info = shellBinary(image), {
           `net_runtime_checksum equ ${checksumWords(diskStore.padded)}`, '%endif');
         continue;
       }
+      const { catalog, tail } = shellStoreLayout(image, info);
+      emitBytes('store_catalog_payload', pack(catalog));
       payload.push('%ifdef REBUILT_STORE', 'store_payload:', '    incbin "/spool/store.pak"',
         'store_payload_end:', '%else');
-      emitBytes(label, pack(bytes));
+      emitBytes(label, pack(tail));
       payload.push('%endif');
       continue;
     }

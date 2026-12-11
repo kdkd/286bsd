@@ -699,13 +699,15 @@ system_decode_path:
     lodsb
     mov bl, al
     and bl, 0x1f
-    shl bx, 1
     mov di, U(system_path_buf)
-    cmp bl, 0x3e               ; An encoded absolute path has no prefix.
+    cmp bl, 0x1f               ; An encoded absolute path has no prefix.
     je .suffix
     push ax
     push si
-    mov si, [U(system_prefixes)+bx]
+    xor ax, ax
+    mov al, [U(system_prefixes)+bx]
+    add ax, U(system_manual_prefix)
+    mov si, ax
     call copy_string
     dec di
     pop si
@@ -718,12 +720,11 @@ system_decode_path:
 .plain:
     call copy_string
 .manual_suffix:
-    cmp bl, (system_manual_suffixes_end-system_manual_suffixes)*2
+    cmp bl, system_manual_suffixes_end-system_manual_suffixes
     jae .decoded
     dec di
     mov al, '.'
     stosb
-    shr bx, 1
     mov al, [U(system_manual_suffixes)+bx]
     mov [U(system_path_buf)+system_manual_section], al
     stosb

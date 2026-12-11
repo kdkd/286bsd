@@ -335,16 +335,17 @@ function assembly(resident = false) {
     'system_kinds: dw ' + systemKinds.join(', '),
     'system_prefixes:',
     ...systemPrefixes.map((prefix, index) => {
-      if (index < manualSuffixes.length) return '    dw U(system_manual_prefix)';
+      if (index < manualSuffixes.length) return '    db 0';
       const owner = systemPrefixes.findIndex(other => other.length > prefix.length && other.endsWith(prefix));
-      return owner < 0 ? `    dw U(system_prefix_${index})` :
-        `    dw U(system_prefix_${owner})+${systemPrefixes[owner].length - prefix.length}`;
+      return owner < 0 ? `    db system_prefix_${index}-system_manual_prefix` :
+        `    db system_prefix_${owner}-system_manual_prefix+${systemPrefixes[owner].length - prefix.length}`;
     }),
     `system_manual_prefix db ${JSON.stringify(manualPrefix)},0`,
     `system_manual_section equ ${manualPrefix.length - 2}`,
     ...systemPrefixes.flatMap((prefix, index) =>
       index >= manualSuffixes.length && !systemPrefixes.some(other => other.length > prefix.length && other.endsWith(prefix)) ?
         [`system_prefix_${index}: db ${JSON.stringify(prefix)},0`] : []),
+    '%if $-system_manual_prefix > 256', '    %error System path prefixes exceed one byte', '%endif',
   ]));
   function pathLabel(path) {
     return 'fs_path_' + nodes.findIndex((node) => node.name === path);
