@@ -830,6 +830,7 @@ SECTIONS {
   try {
     writeFileSync(join(directory, 'crt.asm'), crt);
     writeFileSync(join(directory, '286bsd.ld'), linker);
+    writeFileSync(join(directory, 'setjmp.asm'), readFileSync(new URL('./ia16-setjmp.asm', import.meta.url)));
     writeFileSync(join(directory, 'format-spec.inc'), readFileSync(new URL('../src/format-spec.inc', import.meta.url)));
     writeFileSync(join(directory, 'worker-getopt.inc'), readFileSync(new URL('../src/worker-getopt.inc', import.meta.url)));
     writeFileSync(join(directory, 'worker-memory.inc'), readFileSync(new URL('../src/worker-memory.inc', import.meta.url)));
@@ -844,7 +845,7 @@ SECTIONS {
     writeFileSync(join(directory, 'worker-socket.inc'), readFileSync(new URL('../src/worker-socket.inc', import.meta.url)));
     mkdirSync(join(directory, 'include'));
     for (const header of ['err.h', 'fnmatch.h', 'getopt.h', 'glob.h', 'grp.h', 'limits.h',
-      'locale.h', 'pwd.h', 'termcap.h']) {
+      'locale.h', 'pwd.h', 'setjmp.h', 'termcap.h']) {
       writeFileSync(join(directory, 'include', header), readFileSync(new URL('./ia16-' + header, import.meta.url)));
     }
     for (const source of ['accounts.c', 'ctype.c', 'fnmatch.c', 'getopt.c', 'glob.c', 'inet.c',
