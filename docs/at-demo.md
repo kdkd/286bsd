@@ -163,3 +163,8 @@ original six bytes.
 The AT built `zcat` in 3.65 seconds. It expanded a 10,025-byte `.Z`
 file into 48,000 bytes in 7.33 seconds. `cksum` reported `4213467257`,
 matching the original file.
+
+The AT built the CF version of `dd` from the mounted source tree.
+On the serial console, it copied 2,048 complete 512-byte records from
+`/dev/zero` to `/dev/null` in 3.12 seconds. It reported 1,048,576 bytes
+transferred.
