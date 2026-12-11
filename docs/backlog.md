@@ -58,9 +58,11 @@
   Quetzal files on CF. The optional interpreter plays the
   opening rooms of the archived Zork I story from `/dos`. `LOOK`, opening the
   mailbox, reading the leaflet, inventory, and movement passed in QEMU
-  and on the DOSBox-X 80286 CPU model. A QEMU session reached the first
-  troll encounter and raised its score to 35. Restart cleared the player's
-  inventory and restoring a Quetzal save brought it back on the DOSBox-X
+  and on the DOSBox-X 80286 CPU model. The physical IBM AT opened the
+  mailbox, took the leaflet, and displayed it in the inventory. A QEMU
+  session reached the first troll encounter and raised its score to 35.
+  Restart cleared the player's inventory. Restoring a Quetzal save
+  brought it back on the DOSBox-X
   80286 model. Microsoft published the Zork I source under the MIT License.
   [Historical Source](https://github.com/historicalsource)
   [Zork I license](https://github.com/historicalsource/zork1/blob/master/LICENSE)
@@ -104,7 +106,8 @@
 3. Split-shell CF terminals share eight worker slots. The kernel returns
    a session's worker slots to the pool at logout. The server can accept
    three Telnet sessions in conventional memory or seven when the larger
-   set of arenas fits in extended memory. Verify this on the real AT.
+   set of arenas fits in extended memory. Seven logins and terminal reuse
+   after logout passed on the physical IBM AT.
 4. Extend CF-backed swapping where it helps memory pressure, including
    whole-process swapping where needed. The CF build already swaps
    workers and can reload clean code from their executables. Check that

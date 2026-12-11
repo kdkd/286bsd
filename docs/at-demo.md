@@ -193,6 +193,17 @@ On the serial console, it copied 2,048 complete 512-byte records from
 `/dev/zero` to `/dev/null` in 3.12 seconds. It reported 1,048,576 bytes
 transferred. A later run on the updated server took 3.08 seconds.
 
+The native compiler built both SHA-256 versions on the 6 MHz AT. Each
+version hashed the same 6,959-byte source file twice. The previous
+version took 70.33 seconds per run and the updated version took 54.45
+seconds per run. All four digests matched the hash computed on the
+development host.
+
+The AT served seven concurrent Telnet logins on `ttyp0` through
+`ttyp6` while the serial console remained usable. An eighth connection
+did not reach the login prompt. After the last guest logged out, a new
+operator session took `ttyp6` and reported its own login environment.
+
 GCC IA-16 builds of the original FreeBSD 2.2.8 `fold` and `colrm` ran on
 the same AT after their CompactFlash copies passed `cksum`. `fold`
 reopened stdin for two files and wrapped both at three columns. `colrm`
