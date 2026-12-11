@@ -1,6 +1,9 @@
 #include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 int badarc(void)
@@ -9,21 +12,12 @@ int badarc(void)
     return 1;
 }
 
-int main(int argc, char **argv)
+static int extract(int f)
 {
     char buf[512];
     char name[64];
     int out[1];
-    int f=0, at, n, i, value, blocks=0, bytes, zeros=0;
-
-    if (argc!=2) {
-        write(2,"usage: untar ARCHIVE\r\n",22);
-        return 2;
-    }
-    if (strcmp(argv[1],"-")) {
-        f=open(argv[1],O_RDONLY);
-        if (f<0) return badarc();
-    }
+    int at, n, i, value, blocks=0, bytes, zeros=0;
 
     for (;;) {
         at=0;
@@ -136,4 +130,76 @@ int main(int argc, char **argv)
             if (!blocks) close(out[0]);
         }
     }
+}
+
+static void decompress(int input, int output, char *path, int gzip)
+{
+    char *arguments[5];
+
+    close(input);
+    if (output!=1) {
+        if (dup2(output,1)!=1) exit(1);
+        close(output);
+    }
+    if (gzip) {
+        arguments[0]="gunzip";
+        arguments[1]="-c";
+        arguments[2]="--";
+        arguments[3]=path;
+        arguments[4]=0;
+    } else {
+        arguments[0]="zcat";
+        arguments[1]=path;
+        arguments[2]=0;
+    }
+    execvp(arguments[0],arguments);
+    fprintf(stderr,"untar: cannot execute %s\r\n",arguments[0]);
+    exit(1);
+}
+
+static int unpack_stream(char *path, int gzip)
+{
+    char padding[128];
+    int channel[2], status[1], pid, result, got;
+
+    if (pipe(channel)) return badarc();
+    pid=fork();
+    if (!pid) decompress(channel[0],channel[1],path,gzip);
+    close(channel[1]);
+    result=1;
+    if (pid>0) {
+        result=extract(channel[0]);
+        if (!result) {
+            /* Consume padding so the decoder can verify the trailer. */
+            do {
+                got=read(channel[0],padding,sizeof(padding));
+            } while (got>0);
+            result=got<0;
+        }
+    }
+    close(channel[0]);
+    if (pid<0) return badarc();
+    if (waitpid(pid,status,0)!=pid || status[0]) result=1;
+    return result;
+}
+
+int main(int argc, char **argv)
+{
+    int f=0;
+    char *option;
+
+    if (argc==3) {
+        option=argv[1];
+        if (!strcmp(option,"-z") || !strcmp(option,"-Z"))
+            return unpack_stream(argv[2],option[1]=='z');
+    }
+    if (argc!=2) {
+        fputs("usage: untar [-zZ] ARCHIVE\r\n",stderr);
+        return 2;
+    }
+    if (strcmp(argv[1],"-")) {
+        f=open(argv[1],O_RDONLY);
+        if (f<0) return badarc();
+    }
+    return extract(f);
 }

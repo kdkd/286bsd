@@ -192,7 +192,7 @@ static int read_compressed(char *path, char *member, int compression)
 static int usage(void)
 {
     fputs("usage: tar -tf FILE | -xf FILE | -xOf FILE MEMBER\r\n",stderr);
-    fputs("       tar -[zZ]tf FILE | -[zZ]xOf FILE MEMBER\r\n",stderr);
+    fputs("       tar -[zZ]tf FILE | -[zZ]xf FILE | -[zZ]xOf FILE MEMBER\r\n",stderr);
     fputs("       tar -cf ARCHIVE PATH ...\r\n",stderr);
     return 2;
 }
@@ -239,10 +239,14 @@ int main(int argc, char **argv)
     } else {
         if (argc!=3) return usage();
         if (mode=='x') {
-            if (compression) return usage();
             arguments[0]="untar";
             arguments[1]=argv[2];
             arguments[2]=0;
+            if (compression) {
+                arguments[1]=compression=='z' ? "-z" : "-Z";
+                arguments[2]=argv[2];
+                arguments[3]=0;
+            }
             execvp("untar",arguments);
             return missing_tool("untar");
         }

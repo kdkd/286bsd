@@ -222,7 +222,7 @@ async function checkCompress(command) {
   await command('echo $?', '\r\n1\r\n');
   await command('mkdir tar-out');
   await command('cd tar-out');
-  await command('zcat ../test.tar.Z | tar -xf -');
+  await command('tar -Zxf ../test.tar.Z');
   await command('cmp tar-input ../tar-input && echo extract-ok', '\r\nextract-ok\r\n');
   await command('cd /');
   await command('rm -r /spool/tar-out /spool/tar-input /spool/test.tar.Z');

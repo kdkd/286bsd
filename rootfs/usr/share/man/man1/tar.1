@@ -9,6 +9,7 @@ SYNOPSIS
      tar -xf archive
      tar -xOf archive member
      tar -[zZ]tf archive
+     tar -[zZ]xf archive
      tar -[zZ]xOf archive member
 
 DESCRIPTION
@@ -26,7 +27,7 @@ DESCRIPTION
      Give - as the archive name to read standard input.
      The disk-loaded shell can pass up to 65,535 bytes per pipeline stage.
 
-     Add -Z to -tf or -xOf to read a compress archive using zcat.
+     Add -Z to -tf, -xf or -xOf to read a compress archive using zcat.
      Add -z to use the optional gunzip port for gzip archives. The
      decompressor streams directly to tar and reports errors through
      tar's exit status.
@@ -35,7 +36,7 @@ EXAMPLES
      tar -cf /spool/project.tar project
      tar -cf - project | compress > project.tar.Z
      tar -Ztf project.tar.Z
-     zcat project.tar.Z | tar -xf -
+     tar -Zxf project.tar.Z
 
 SEE ALSO
      compress(1), zcat(1)
