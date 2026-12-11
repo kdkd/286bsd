@@ -804,7 +804,7 @@ SECTIONS {
     for (const header of ['err.h', 'limits.h', 'locale.h', 'termcap.h']) {
       writeFileSync(join(directory, 'include', header), readFileSync(new URL('./ia16-' + header, import.meta.url)));
     }
-    for (const source of ['ctype.c', 'locale.c', 'termcap.c']) {
+    for (const source of ['ctype.c', 'inet.c', 'locale.c', 'netdb.c', 'termcap.c']) {
       writeFileSync(join(directory, source), readFileSync(new URL('./ia16-' + source, import.meta.url)));
     }
   } catch (error) {

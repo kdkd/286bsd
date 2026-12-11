@@ -9,5 +9,7 @@ extern int errno;
 #define EEXIST 17
 #define EINVAL 22
 #define EFBIG 27
+#define ENOSPC 28
 #define ERANGE 34
+#define EAFNOSUPPORT 47
 #endif
