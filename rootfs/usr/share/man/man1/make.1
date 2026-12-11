@@ -73,7 +73,9 @@ EXAMPLES
 
 LIMITS
     The disk-loaded shell accepts a 1271-byte manifest and 159-byte
-    rule and recipe lines. It follows up to six levels of prerequisites.
+    expanded recipes and recipe prerequisite lists. Grouping rules
+    without recipes can use longer literal prerequisite lists.
+    It follows up to six levels of prerequisites.
     The manifest size includes fragments, command-line assignments,
     and the names of multiple command-line targets.
     When a file exceeds the read buffer, make skips full-line comment

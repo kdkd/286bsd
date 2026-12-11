@@ -254,6 +254,8 @@ make_program_rule:
     cmp byte [bx], 9
     jne .dependency
 %ifdef CF_COMMAND_OVERLAYS
+    cmp cx, LINE_MAX
+    ja make_rule_error
     jcxz .check_recipe
     ; A child can overwrite the shared rule buffers. Save the parent's
     ; name in the manifest and restore its recipe after building the list.
@@ -284,23 +286,24 @@ make_program_rule:
     test ax, ax
     jnz .result
     call make_skip_current
-    jc ok
+    jc .success
 %endif
     jmp make_run_recipe
 %ifdef CF_COMMAND_OVERLAYS
 .existing_file:
     mov si, [U(make_program_target)]
     call file_kind
-    jnc ok
+    jnc .success
     mov si, [U(make_program_target)]
     call resolve_path
     jc .check_phony
     call stream_open
-    jnc ok
+    jnc .success
 .check_phony:
     call make_declared_phony
     test ax, ax
     jnz make_rule_error
+.success:
     jmp ok
 .result:
     ret
@@ -308,7 +311,9 @@ make_program_rule:
 .dependency:
     test cx, cx
 %ifdef CF_COMMAND_OVERLAYS
-    jz ok
+    jz .success
+    cmp cx, LINE_MAX
+    ja .group
     push cx
     call make_resolve_dependencies
     pop cx
@@ -317,7 +322,7 @@ make_program_rule:
     mov si, U(make_rule_text)
     call skip_spaces
     cmp byte [si], 0
-    je ok
+    je .success
     mov bx, si
 .scan:
     mov al, [bx]
@@ -344,7 +349,7 @@ make_program_rule:
     mov cx, bx
     sub cx, si
     call make_skip_current
-    jc ok
+    jc .success
     jmp .source
 .group:
     mov di, [U(make_dependencies)]
@@ -355,7 +360,6 @@ make_program_rule:
 %else
     jz make_rule_error
 %endif
-    mov [U(make_program_source)], si
     mov di, [U(make_program_target)]
     xor ax, ax
 .target:
@@ -372,6 +376,7 @@ make_program_rule:
     add ax, cx
     cmp ax, LINE_MAX-4
     ja make_rule_error
+    push si
     mov di, U(build_args)
     mov ax, '-o'
     stosw
@@ -382,7 +387,7 @@ make_program_rule:
     dec di
     mov al, ' '
     stosb
-    mov si, [U(make_program_source)]
+    pop si
     call copy_string
     mov si, U(build_args)
 %ifdef CF_COMMAND_OVERLAYS
@@ -418,7 +423,6 @@ make_program_rule:
 %endif
 
 make_program_target dw 0
-make_program_source dw 0
 make_local db 0
 make_local_path db "Makefile",0
 make_default_name equ man_path
@@ -432,8 +436,7 @@ make_mode db 0
 make_rule_name dw 0
 make_dependencies dw 0
 make_build_depth db 0
-; No dependency list is active while make is reading its options.
-make_query_end equ make_program_source
+make_query_end dw 0
 make_query_names equ make_rule_text+2
 %endif
 
@@ -855,13 +858,18 @@ make_rule:
     dec cx
     jmp .trim_end
 .copy_length:
-%endif
+    mov [U(make_dependencies)], si
+    mov bx, cx
+    cmp cx, LINE_MAX
+    jbe .copy_text
+    ; A grouping rule can iterate over the manifest without copying it.
+    xor cx, cx
+.copy_text:
+%else
     cmp cx, LINE_MAX
     ja .skip
-%ifdef CF_COMMAND_OVERLAYS
-    mov [U(make_dependencies)], si
-%endif
     mov bx, cx
+%endif
     mov di, U(make_rule_text)
     rep movsb
     mov byte [di], 0

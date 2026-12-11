@@ -4874,6 +4874,7 @@ async function checkMakeRecipePrefixes(serial) {
 async function checkMakeSyntax(serial) {
   const clean = readFileSync(disk);
   const input = join(scratch, 'make-input');
+  const longTargets = Array.from({ length: 9 }, (_, i) => 'long-prerequisite-' + i);
   for (const [name, contents] of [
     ['make-redirect.data', 'streamed first line\n' + 'remaining input\n'.repeat(100)],
     ['make-redirect.mk', [
@@ -4894,6 +4895,13 @@ async function checkMakeSyntax(serial) {
       '#' + 'included description '.repeat(150) + '\nnested:\n\t@echo nested rule\n'],
     ['make-over-limit.mk',
       'VALUE=' + 'x'.repeat(1500) + '\nall:\n\t@echo invalid rule ran\n'],
+    ['make-wide-group.mk', [
+      'group: ' + longTargets.slice(0, 4).join(' ') + ' \\',
+      '    ' + longTargets.slice(4).join(' '),
+      'recipe: ' + longTargets.join(' '), '\t@echo oversized recipe ran',
+      ...longTargets.flatMap((target, i) => [target + ':', '\t@echo step-' + i]),
+      '',
+    ].join('\n')],
     ['make-lex.c', 'int main(void){return MAKE_TEST + SECOND_FLAG;}\n'],
     ['make-lex.mk', [
       '# test comments and continued assignments',
@@ -4949,6 +4957,12 @@ async function checkMakeSyntax(serial) {
       '\r\nnested rule\r\n[# literal] one  two\r\n');
     const tooLarge = await command('make -f /spool/make-over-limit.mk', 'missing or invalid build rule');
     assert.doesNotMatch(tooLarge, /invalid rule ran/);
+    await command('echo $?', '\r\n1\r\n');
+    const steps = longTargets.map((_, i) => '\r\nstep-' + i).join('') + '\r\n';
+    await command('make -f /spool/make-wide-group.mk group', steps);
+    await command('echo $?', '\r\n0\r\n');
+    const rejected = await command('make -f /spool/make-wide-group.mk recipe', 'missing or invalid build rule');
+    assert.doesNotMatch(rejected, /step-\d|oversized recipe ran/);
     await command('echo $?', '\r\n1\r\n');
     const preview = await command('make -f /spool/make-lex.mk -n', '\r\necho build#check\r\n');
     assert.match(preview, /\r\ncc -DMAKE_TEST=42 -D SECOND_FLAG -o \/spool\/make-lex \/spool\/make-lex\.c\r\n/);
@@ -5060,6 +5074,7 @@ async function checkMakeSyntax(serial) {
   console.log('Passed: make -C handles a quoted directory, previews without writes, and restores the working directory after success or failure.');
   console.log('Passed: make -f reads quoted manifests with or without -C and rejects an empty filename.');
   console.log('Passed: make builds several command-line targets in order, shares overrides, and stops on failure.');
+  console.log('Passed: make builds long literal grouping rules and reports oversized recipe prerequisites before building them.');
 }
 
 async function checkMakeModifiers(serial) {
