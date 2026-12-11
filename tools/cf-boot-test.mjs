@@ -9882,18 +9882,18 @@ async function checkShellRead(serial) {
     await command('exec 4<&-', prompt);
     await command('cc -o /spool/read-one /spool/read-redirect.c', 'cc: wrote /spool/read-one');
     await command('exec 3< /spool/read-redirect', prompt);
-    await command('read R<&3', prompt);
-    await command('echo "$? [$R]"', '\r\n0 [first]\r\n');
+    await command('read FDLINE<&3', prompt);
+    await command('echo "$? [$FDLINE]"', '\r\n0 [first]\r\n');
     await command('/spool/read-one <&3', prompt);
     await command('echo $?', '\r\n0\r\n');
-    await command('read R <&3', prompt);
-    await command('echo "$? [$R]"', '\r\n0 [cond]\r\n');
+    await command('read FDLINE <&3', prompt);
+    await command('echo "$? [$FDLINE]"', '\r\n0 [cond]\r\n');
     await command('cat<&3 | cksum', '\r\n451243482 6\r\n');
     for (const head of ['head -n 1', 'head -c 6']) {
       await command('exec 3< /spool/read-redirect', prompt);
       await command(head + ' <&3', 'first\n');
-      await command('read R <&3', prompt);
-      await command('echo "$? [$R]"', '\r\n0 [second]\r\n');
+      await command('read FDLINE <&3', prompt);
+      await command('echo "$? [$FDLINE]"', '\r\n0 [second]\r\n');
     }
     await command('exec 3< /spool/read-redirect', prompt);
     await command('tail -n 2 <&3', 'second\nthird\n');
