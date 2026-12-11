@@ -3,7 +3,10 @@ OBJ=/spool/net-obj
 NET_FLAGS=
 RESIDENT_FLAGS=
 
-.PHONY: native-linked-kernel native-resident-map native-as-storage
+.PHONY: native-world native-linked-kernel native-resident-map native-as-storage
+native-world: native-linked-kernel
+	as -O -I $(KERN) -I /usr/src/ports -b -o /spool/spoolget.com /usr/src/ports/spoolget.s
+
 native-linked-kernel:
 	test -f $(OBJ)/ready
 	sed -n '/^kernel_/p' $(OBJ)/resident-relocs.inc > $(OBJ)/kernel-relocs.inc

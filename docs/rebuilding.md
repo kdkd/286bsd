@@ -198,12 +198,14 @@ an edit can grow into that space without moving the overlays. Each overlay
 must fit its recorded sectors. Keep the shell workspaces and worker ABI
 in their installed locations.
 After the first build, pass an overlay name, such as `-n language`, to
-rebuild it and relink the shell, then run
-`make -f /usr/src/sys/kern/Makefile.net-shell native-linked-kernel`.
+rebuild it and relink the shell. Run `rebuild-shell.sh -n kernel` to
+build the runtime, loader, and repacker from the linked shell. If a
+full build stops after writing `/spool/net-obj/ready`, use the same
+command to restart at the runtime build.
 Run a full build after editing resident code that changes exported
 addresses or the resident size, or after a build stops before linking
 the shell. For the XTIDE server, set these flags in the shell before
-running `-n world`.
+running `-n world` or `-n kernel`.
 
 ```sh
 NET_FLAGS="-DCF_XTIDE=1 -DNE2K_BASE=0x320"

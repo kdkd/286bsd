@@ -17,7 +17,7 @@ if [ "${1:-}" = -n ]; then
 fi
 
 if [ "$#" -gt 1 ]; then
-    echo "usage: rebuild-shell.sh [-n] [overlay|all] or rebuild-shell.sh -n world"
+    echo "usage: rebuild-shell.sh [-n] [overlay|all] or rebuild-shell.sh -n world|kernel"
     exit 2
 fi
 part=${1:-all}
@@ -31,6 +31,18 @@ if [ "$part" = world ]; then
     world=yes
 fi
 case "$part" in
+    kernel)
+        if [ "$obj" = /spool ]; then
+            echo "rebuild-shell: use -n kernel to relink the server"
+            exit 2
+        fi
+        if [ ! -f "$obj/ready" ]; then
+            echo "rebuild-shell: run a full server shell rebuild first"
+            exit 1
+        fi
+        make -f /usr/src/sys/kern/Makefile.net-shell NET_FLAGS="${NET_FLAGS:-}" native-world
+        exit 0
+        ;;
     all)
         if [ "$obj" = /spool ]; then
             make -f /usr/src/sys/kern/Makefile.at native-as-storage
@@ -96,6 +108,5 @@ else
 fi
 
 if [ "$world" = yes ]; then
-    make -f /usr/src/sys/kern/Makefile.net-shell NET_FLAGS="${NET_FLAGS:-}" native-linked-kernel
-    as -O -I /usr/src/sys/kern -I /usr/src/ports -b -o /spool/spoolget.com /usr/src/ports/spoolget.s
+    make -f /usr/src/sys/kern/Makefile.net-shell NET_FLAGS="${NET_FLAGS:-}" native-world
 fi
