@@ -540,7 +540,9 @@ shared strdup, ${constant('WORKER_STRDUP_ENTRY')}, 1
 shared strndup, ${constant('WORKER_STRNDUP_ENTRY')}, 2
 
 shared fopen, ${sharedRoutine('FOPEN')}, 2
-shared fclose, ${sharedRoutine('FCLOSE')}, 1
+shared __stdio_fclose, ${sharedRoutine('FCLOSE')}, 1
+global fclose:weak
+fclose equ __stdio_fclose
 shared fgetc, ${sharedRoutine('FGETC')}, 1
 shared fputc, ${sharedRoutine('FPUTC')}, 2
 shared fputs, ${sharedRoutine('FPUTS')}, 2
@@ -814,6 +816,9 @@ SECTIONS {
     const streamFlags = layoutValue('worker_environment') + Number(constant('WORKER_ENV_BYTES'));
     writeFileSync(join(directory, 'getline.c'),
       `#define NATIVE_STDIO_FLAGS ${streamFlags}\n#define NATIVE_STDIO_ERROR ${constant('STDIO_ERROR')}\n` + getline);
+    const fgetln = readFileSync(new URL('./ia16-fgetln.c', import.meta.url), 'ascii');
+    writeFileSync(join(directory, 'fgetln.c'),
+      `#define NATIVE_FD_COUNT (${constant('VFS_FDS')} + 3)\n` + fgetln);
     const sysconf = readFileSync(new URL('./ia16-sysconf.c', import.meta.url), 'ascii');
     writeFileSync(join(directory, 'sysconf.c'),
       `#define NATIVE_ARG_BYTES ${constant('EXEC_ARG_BYTES')}\n` +

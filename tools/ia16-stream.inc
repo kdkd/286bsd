@@ -14,8 +14,9 @@ fileno:
     ret
 
 section .text.freopen progbits alloc exec nowrite align=1
-global freopen
-freopen:
+global __stdio_freopen, freopen:weak
+freopen equ __stdio_freopen
+__stdio_freopen:
     push bp
     mov bp, sp
     push bx
@@ -34,7 +35,7 @@ freopen:
     jmp .failed
 .reopen:
     push si
-    call fclose
+    call __stdio_fclose
     pop dx
     push word [bp+6]
     push word [bp+4]
@@ -53,7 +54,7 @@ freopen:
     add sp, 4
     mov bx, ax
     push di
-    call fclose
+    call __stdio_fclose
     pop dx
     mov ax, si
     test bx, bx
