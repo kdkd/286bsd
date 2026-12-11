@@ -181,15 +181,25 @@ cmd_man:
 %endif
     say man_reference
     mov si, U(man_path)
+%ifndef CF_COMMAND_OVERLAYS
     jmp cmd_more
-%ifdef CF_COMMAND_OVERLAYS
+%else
+    jmp .page_text
 .show_page:
     cmp byte [U(man_where)], 0
-    je cmd_more
+    je .page_text
 .print_path:
     call print
     say newline
     jmp ok
+.page_text:
+    ; Pipes and file redirections read the page without the pager.
+    mov ax, [U(pipe_stage)]
+    or ax, [U(redirect_path)]
+    jnz cmd_cat_raw
+    cmp byte [U(pipe_input_active)], 0
+    jne cmd_cat_raw
+    jmp cmd_more
 .next_section:
     cmp byte [U(man_explicit)], 0
     jne .missing
