@@ -14,6 +14,9 @@ if test -f /root/rc.conf; then
         if test -n "${defaultrouter-}"; then
             route add default $defaultrouter
         fi
+        if test "${ntpdate_enable-}" = YES && test -f /spool/bin/ntpdate; then
+            /spool/bin/ntpdate ${ntpdate_flags:-pool.ntp.org}
+        fi
         if test "${httpd_enable-}" = YES && test -f /spool/bin/httpd; then
             /spool/bin/httpd "${httpd_port:-8080}" "${httpd_program:-/root/atinfo}" &
         fi

@@ -108,6 +108,19 @@ try {
   await local('date -u +%Y-%m-%d', '\r\n2000-02-29\r\n');
   assert.equal(queries, 8);
   console.log('Passed: rc.local runs ntpdate once after reboot and sets the RTC before the login prompt.');
+  await local('rm /root/rc.local', 'at286% ');
+  await local('mkdir -p /spool/bin', 'at286% ');
+  await local('mv /spool/ntpdate /spool/bin/ntpdate', 'at286% ');
+  await local('write /root/rc.conf ntpdate_enable=YES', 'at286% ');
+  await local('append /root/rc.conf ntpdate_flags="' + query.trim() + '"', 'at286% ');
+  time = '2038-01-14T03:02:01Z';
+  await local('reboot', '2038-01-14 03:02:01 UTC', 30000);
+  await local('date -u +%Y-%m-%d', '\r\n2038-01-14\r\n');
+  assert.equal(queries, 9);
+  await local('write /root/rc.conf ntpdate_enable=NO', 'at286% ');
+  await local('reboot', '286BSD', 30000);
+  assert.equal(queries, 9);
+  console.log('Passed: the default startup script runs ntpdate once when enabled in rc.conf.');
 } finally {
   socket?.destroy();
   timeService.close();

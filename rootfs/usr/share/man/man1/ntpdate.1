@@ -16,7 +16,9 @@ DESCRIPTION
 
 EXAMPLE
      After configuring the network, run ntpdate pool.ntp.org from the
-     root console, or add it to /root/rc.local.
+     root console. On packaged servers, set ntpdate_enable=YES in
+     /root/rc.conf to synchronize once at startup. Set ntpdate_flags
+     to select a different host and optional port.
 
 SEE ALSO
      date(1)
