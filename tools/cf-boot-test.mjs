@@ -5568,6 +5568,13 @@ async function checkMakeSubstitution(serial) {
     'overflow:', '\t@echo ${REPEATED:S/a/' + 'q'.repeat(45) + '/g}',
     'truncated:', '\t@echo ${PART:S/ark/x}',
     'badflag:', '\t@echo ${PART:S/ark/x/z}',
+    'QUOTED=/spool/quoted file',
+    "LITERAL=left; false | $$HOME * 'x'",
+    'LONG=' + 'x '.repeat(63) + 'x',
+    'quote:', '\t@cat ${QUOTED:Q}', '\t@echo ${LITERAL:Q}',
+    '\t@echo empty${MISSING:Q}value',
+    'quote-overflow:', '\t@echo ${LONG:Q}',
+    'quote-invalid:', '\t@echo ${PART:Qz}',
     '',
   ].join('\n'));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'subst.mk', input]);
@@ -5578,7 +5585,11 @@ async function checkMakeSubstitution(serial) {
         '\r\n/etc/passwd|x xark barc xx x/ark ARK|x xx barc xx x/x ARK\r\n' +
         'y yark barc xark y/ark ARK|z arkz barc xz ark/z ARK\r\n' +
         'arkark barc xark ark/ark ARK|\r\n<ark/ark>|ark&ark|ark/ark.o\r\naaaaaa|start-aaaa\r\n');
-      for (const target of ['overflow', 'truncated', 'badflag']) {
+      await command('write "/spool/quoted file" file contents', prompt);
+      await command('make -f /spool/subst.mk quote',
+        "\r\nfile contents\r\nleft; false | $HOME * 'x'\r\nemptyvalue\r\n");
+      await command('echo $?', '\r\n0\r\n');
+      for (const target of ['overflow', 'truncated', 'badflag', 'quote-overflow', 'quote-invalid']) {
         await command('make -f /spool/subst.mk ' + target, 'make: invalid or oversized recipe expansion');
         await command('echo $?', '\r\n2\r\n');
       }
@@ -5587,6 +5598,7 @@ async function checkMakeSubstitution(serial) {
     writeFileSync(disk, clean);
   }
   console.log('Passed: make :S replaces literal text in each word, handles anchors and escapes, and rejects malformed or oversized substitutions.');
+  console.log('Passed: make :Q preserves whitespace and shell metacharacters in recipe arguments.');
 }
 
 async function checkMakeConditionals(serial) {

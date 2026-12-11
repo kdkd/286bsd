@@ -50,7 +50,8 @@ DESCRIPTION
     CC defaults to cc. MAKE and .MAKE default to make. MACHINE and
     MACHINE_ARCH default to i286. .CURDIR and .OBJDIR both default to
     the working directory, including any change made by -C.
-    $(NAME) and ${NAME} expand recipe variables.
+    $(NAME) and ${NAME} expand recipe variables. Use ${NAME:Q} to
+    preserve spaces and shell syntax in one recipe argument.
     make imports exported shell variables. A Makefile assignment
     NAME = VALUE takes precedence by default. Use -e to give exported
     values precedence over Makefile assignments. NAME ?= VALUE applies only when

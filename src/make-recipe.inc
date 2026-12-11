@@ -164,6 +164,8 @@ make_recipe_text:
     je .suffix
     cmp al, 'S'
     je .substitute
+    cmp al, 'Q'
+    je .quote
     call make_path_words
 .reference_restore:
     pop bp
@@ -176,6 +178,9 @@ make_recipe_text:
     jmp .reference_restore
 .substitute:
     call make_substitute_words
+    jmp .reference_restore
+.quote:
+    call make_quote_shell
     jmp .reference_restore
 .depth:
     stc
@@ -339,6 +344,8 @@ make_reference_value:
     je .path_value
     cmp al, 'E'
     je .path_value
+    cmp al, 'Q'
+    je .path_value
 .suffix:
     mov al, '='
 .path_value:
@@ -359,6 +366,52 @@ make_reference_value:
 .bad:
     stc
     ret
+
+; Quote the expanded value as one shell word, within the recipe buffer.
+make_quote_shell:
+    push dx
+    mov si, bx
+    mov cx, di
+    sub cx, si
+    mov di, U(root_buffer_a)
+    rep movsb
+    mov dx, di
+    mov si, U(root_buffer_a)
+    mov di, bx
+.byte:
+    cmp si, dx
+    jae .done
+    lodsb
+    cmp al, ' '
+    jbe .escape
+    mov bx, U(make_quote_chars)
+.special:
+    cmp byte [bx], 0
+    je .emit
+    cmp al, [bx]
+    je .escape
+    inc bx
+    jmp .special
+.escape:
+    cmp di, U(build_args)+LINE_MAX
+    jae .full
+    mov byte [di], 92
+    inc di
+.emit:
+    cmp di, U(build_args)+LINE_MAX
+    jae .full
+    stosb
+    jmp .byte
+.done:
+    clc
+    jmp .return
+.full:
+    stc
+.return:
+    pop dx
+    ret
+
+make_quote_chars db "!#&()*;<>?[]{}|~$=",34,39,92,96,0
 
 ; Edit the expanded span BX:DI in place. All replacements fit within
 ; their source words except suffix substitutions, which copy input first.
