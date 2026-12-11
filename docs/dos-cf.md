@@ -157,6 +157,16 @@ can take several minutes on an AT. Once the command succeeds, move
 the original loader and image to backup names and put the new loader
 and image under the original names.
 
+Use `/R` when you want the release to replace existing programs and
+manual pages with matching paths. It also imports missing bundled
+files. It preserves other files and keeps both input images. This form
+requires a new output filename. Use `/U` to keep local edits to bundled
+programs and manuals.
+
+```dos
+SPOOLGET /R C:\286NET.IMG C:\RELEASE.IMG C:\NEXTNET.IMG
+```
+
 The two-image form, `SPOOLGET /U CURRENT.IMG STAGED.IMG`, updates a
 disposable staging image in place and copies the current `/spool`
 as a unit. If that operation fails, extract a fresh staging image

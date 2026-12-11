@@ -4,6 +4,8 @@
 %define MISSING_MERGE_PARENT 0xff
 %define MERGE_CATALOG_BYTES (SPOOL_WIDE_GROUPS*SECTOR_SIZE)
 
+refresh_image:
+    mov byte [update_replace], 1
 update_image:
     call argument
     mov [image_name], dx
@@ -11,7 +13,11 @@ update_image:
     mov [output_name], dx
     call skip_spaces
     cmp byte [si], 0
-    je .open
+    jne .output
+    cmp byte [update_replace], 0
+    jne usage
+    jmp .open
+.output:
     push word [output_name]
     pop word [update_release_name]
     call argument
@@ -147,6 +153,7 @@ update_range:
     cmp byte [update_action], 0
     jne update_stream
 update_run:
+    mov byte [update_changed], 0
     jcxz .done
     mov [update_destination], dx
     mov [update_remaining], cx
@@ -170,6 +177,7 @@ update_run:
     ; Both handles are already positioned after the previous chunk.
     call update_compare_chunk
     je .advance
+    mov byte [update_changed], 1
     mov ax, [update_destination]
     call seek_sector
     mov dx, data_buffer
@@ -318,7 +326,7 @@ merge_reserve_slot:
     dec word [merge_slots]
     ret
 
-; Import missing programs and manual pages while preserving current entries.
+; Import bundled programs and manual pages into the staged image.
 merge_bundled_ports:
     push word [pack_target_handle]
     pop word [update_source]
@@ -470,19 +478,47 @@ merge_file_children:
     mov [merge_length], ax
 
     call merge_find_target
+    jz .missing
+    cmp byte [update_replace], 0
+    je .next
+    cmp byte [merge_check], 0
+    jne .next
+    test byte [found_type], SPOOL_DIR
     jnz .next
+    ; A matched file can reuse its extent in the disposable output.
+    xor ax, ax
+    mov al, [found_slot]
+    mov [vacant_slot], al
+    shr al, 3
+    imul ax, ax, SPOOL_GROUP_SECTORS
+    add ax, CF_SPOOL_LBA
+    mov [vacant_group], ax
+    mov ax, [found_lba]
+    mov [vacant_lba], ax
+    jmp .copy
+.missing:
     cmp byte [merge_check], 0
     jne .reserve
     cmp byte [vacant_slot], 0
     je merge_full
+.copy:
+    mov byte [update_changed], 0
     mov ax, [merge_length]
     test ax, ax
-    jz .publish
+    jz .check_length
     call pack_sectors
     mov cx, ax
     mov ax, [merge_lba]
     mov dx, [vacant_lba]
     call update_run
+.check_length:
+    cmp byte [found_slot], 0
+    je .publish
+    cmp byte [update_changed], 0
+    jne .publish
+    mov ax, [merge_length]
+    cmp ax, [file_bytes]
+    je .next
 .publish:
     call merge_publish
     jmp .next
@@ -624,7 +660,9 @@ merge_lba dw 0
 merge_type db 0
 merge_length dw 0
 update_release_name dw 0
+update_replace db 0
 update_action db 0
+update_changed db 0
 update_source dw 0
 update_target dw 0
 update_destination dw 0

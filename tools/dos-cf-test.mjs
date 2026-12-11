@@ -626,6 +626,7 @@ async function checkSpoolPortUpdate(saved, input, program) {
   writeFileSync(release, releaseBytes);
   await prepare([
     'write /spool/bin/local-pref current-content',
+    'write /spool/bin/local-only current-program',
     'mkdir /spool/bin/local-dir',
     'write /spool/bin/local-dir/example current-child',
     'mkdir -p /spool/man/man6',
@@ -672,7 +673,7 @@ async function checkSpoolPortUpdate(saved, input, program) {
     run('mcopy', ['-o', '-i', fatImage, '::' + name, probe]);
     assert.deepEqual(readFileSync(probe), readFileSync(reference), name);
   }
-  for (const path of ['bin/local-pref', 'bin/local-dir/example', 'current-only',
+  for (const path of ['bin/local-pref', 'bin/local-only', 'bin/local-dir/example', 'current-only',
     'man/man6/local.6', 'man/man7']) {
     assert.deepEqual(get(result, path), get(current, path), path);
   }
@@ -721,6 +722,34 @@ async function checkSpoolPortUpdate(saved, input, program) {
   }
   run('mdel', ['-i', fatImage, '::FULL.IMG']);
 
+  textFile('AUTOEXEC.BAT', [
+    '@echo off', 'CTTY COM1',
+    'SPOOLGET /R ' + imageName + ' RELEASE.IMG',
+    'if not errorlevel 1 goto failed',
+    'SPOOLGET /R ' + imageName + ' RELEASE.IMG HELLO.BIN',
+    'if not errorlevel 1 goto failed',
+    'SPOOLGET /R ' + imageName + ' RELEASE.IMG REFRESH.IMG',
+    'if errorlevel 1 goto failed',
+    'echo PORT REFRESH COMPLETE', 'goto end', ':failed', 'echo PORT REFRESH FAILED', ':end',
+  ]);
+  run('mcopy', ['-o', '-i', fatImage, startup, '::']);
+  await boot(false, async expect => {
+    await expect('PORT REFRESH COMPLETE', false, 120000);
+  });
+  const refreshed = join(scratch, 'REFRESH.IMG');
+  run('mcopy', ['-i', fatImage, '::REFRESH.IMG', refreshed]);
+  for (const path of ['bin/local-pref', 'man/man6/local.6', 'bin/new-hello']) {
+    assert.deepEqual(get(refreshed, path), get(release, path), path);
+  }
+  for (const path of ['bin/local-only', 'bin/local-dir/example', 'current-only', 'man/man7']) {
+    assert.deepEqual(get(refreshed, path), get(current, path), path);
+  }
+  for (const [name, reference] of [[imageName, current], ['RELEASE.IMG', release], ['HELLO.BIN', program]]) {
+    run('mcopy', ['-o', '-i', fatImage, '::' + name, probe]);
+    assert.deepEqual(readFileSync(probe), readFileSync(reference), name);
+  }
+  run('mdel', ['-i', fatImage, '::REFRESH.IMG']);
+
   textFile('AUTOEXEC.BAT', ['@echo off', 'CTTY COM1', 'C:\\' + loaderName + ' /B:9600']);
   run('mcopy', ['-o', '-i', fatImage, result, '::' + imageName]);
   run('mcopy', ['-o', '-i', fatImage, startup, '::']);
@@ -735,6 +764,7 @@ async function checkSpoolPortUpdate(saved, input, program) {
   run('mdel', ['-i', fatImage, '::MERGED.IMG', '::RELEASE.IMG']);
   run('mcopy', ['-o', '-i', fatImage, saved, '::' + imageName]);
   console.log('Passed: FreeDOS merged bundled ports and manuals, retained user entries, and booted the resulting CF image.');
+  console.log('Passed: FreeDOS explicitly refreshed bundled paths and preserved both input images.');
   console.log('Passed: FreeDOS checks spool capacity before attempting to create the destination.');
 }
 
