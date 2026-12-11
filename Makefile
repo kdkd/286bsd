@@ -54,7 +54,6 @@ comma := ,
 QEMU_DISK = $(if $(DISK),-drive file=$(DISK)$(comma)if=ide$(comma)index=2$(comma)format=raw)
 CF_LAYOUT = $(if $(filter 1,$(CF_WIDE)),--cf-wide,$(if $(filter 1,$(CF_DIRS)),--cf-dirs,--cf))
 CF_TEST_LAYOUT = $(if $(filter 1,$(CF_WIDE)),wide,$(if $(filter test-cf-dirs,$@),directories,flat))
-CF_CYLINDERS = $(if $(filter 1,$(CF_WIDE)),$(if $(filter 1,$(CF_SPLIT_SHELL)),52,42),32)
 
 QEMU_AT = -machine isapc -cpu 486 -m 9M -boot a -no-reboot -monitor none
 QEMU_CF = -machine isapc -cpu 486 -m $(CF_RAM) -boot c -no-reboot -monitor none
@@ -310,10 +309,11 @@ test-cf-telnet-capacity:
 test-cf-286: $(CF_COM) build/cf-mbr.bin
 	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
 	    $(MAKE) cf-boot DISK="$$scratch/disk.img" && \
+	    cylinders=$$(( $$(wc -c < "$$scratch/disk.img") / (512 * 16 * 16) )) && \
 	    SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy $(DOSBOX) -defaultconf -nogui -nomenu -fastlaunch \
 	      -set 'cputype=286' -set 'core=normal' -set 'memsize=1' -set 'cycles=fixed $(DOSBOX_BOOT_CYCLES)' \
 	      -set 'sbtype=none' -set 'mididevice=none' -set "serial1=file file:$$scratch/serial.log" \
-	      -c "imgmount 2 \"$$scratch/disk.img\" -t hdd -fs none -size 512,32,16,$(CF_CYLINDERS) -ide 1m" \
+	      -c "imgmount 2 \"$$scratch/disk.img\" -t hdd -fs none -size 512,16,16,$$cylinders -ide 1m" \
 	      -c 'boot -l c' -time-limit $(DOSBOX_BOOT_SECONDS) > "$$scratch/dosbox.log" 2>&1 && \
 	    grep -q 'rootfs: CF partition, read-only files loaded on demand' "$$scratch/serial.log" && \
 	    grep -q 'cpu0: 80286' "$$scratch/serial.log" && \

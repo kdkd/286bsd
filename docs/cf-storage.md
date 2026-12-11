@@ -225,7 +225,7 @@ Directories use one slot each. The shell supports `mkdir`, `cd`, `ls`,
 `find`, `rmdir` for empty directories, and `mv` of a directory to a new name.
 Use `cfspool` with a relative path such as `notes/today.txt` to transfer
 a file in a subdirectory.
-The default source-bearing image uses a 7 MiB partition, or an 8 MiB
+The default source-bearing image uses a 7.25 MiB partition, or an 8.25 MiB
 whole disk with `make cf-boot`.
 Build with `CF_WIDE=1` for 112 slots with subdirectories. Wide disk-loaded
 images use an 11.75 MiB partition, or a 12.75 MiB whole disk with
