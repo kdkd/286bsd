@@ -76,6 +76,33 @@ and 72 with it disabled. Both reads returned the same checksum.
 For a DOS-launched XTIDE workstation, `make dos-cf-xtide-vga-cache`
 builds the matching loader and disk image in `build/xtide-vga`.
 
+## Extended RAM sector cache
+
+Build the optional workstation image and run it with 6 MiB in QEMU.
+
+```sh
+make cf-ram-cache
+make run-cf DISK=build/cf-ram-cache.img CF_RAM=6M
+```
+
+The cache reserves 256 KiB above the process, assembler, and executable
+staging arenas when the BIOS reports enough extended RAM. It caches
+read-only root and source sectors through kernel-only 286 segments.
+`dmesg` reports activation, `meminfo` reports the reservation, and
+`diskctl cache` reports hits and capacity. The same image boots with
+1 MiB and reads its files from disk.
+
+Compare consecutive reads of `/usr/src/sys/kern/kernel.asm` with
+`diskctl ram off` and `diskctl ram on`. These commands clear the cache.
+Use `diskctl io` to measure ATA sectors read between checksums.
+In QEMU, the repeated checksum used 59 ATA sector reads with the cache
+and 546 with it disabled. Both results matched. `make test-ram-cache`
+checks the low-memory boot, cache hits, and the contents of writable files.
+
+For FreeDOS on an XTIDE workstation, run `make dos-cf-xtide-ram-cache`.
+Copy the matching `286DOS.COM` and `286BSD.IMG` from `build/xtide-ram`
+to the card and launch `286DOS.COM` from DOS.
+
 ## Boot and memory layout
 
 The kernel schedules shells and workers in protected mode. The

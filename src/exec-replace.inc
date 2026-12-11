@@ -470,8 +470,6 @@ execl_stage_file:
     ret
 
 ; Stage large programs in high memory beyond all assembler work extents.
-%assign EXEC_HEAP_STAGE_BANK SPOOL_WORK_RAM_BANK+TTY_COUNT*SPOOL_WORK_EXTENTS
-%assign EXEC_HEAP_STAGE_KIB (EXEC_HEAP_STAGE_BANK+1-0x10)*64
 %if EXEC_HEAP_STAGE_BANK >= 0x100
     %error Extended native staging bank outside 286 memory
 %endif

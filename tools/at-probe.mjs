@@ -206,7 +206,7 @@ try {
       ...(values.disk ? ['-drive', `file=${values.disk},if=ide,index=2,format=raw,snapshot=on`] : []),
     ];
     const ram = values.ram ?? (cfImage ? '1M' : '9M');
-    emulator = spawn('qemu-system-i386', ['-machine', 'isapc', '-cpu', '486', '-m', ram,
+    emulator = spawn(process.env.QEMU || 'qemu-system-i386', ['-machine', 'isapc', '-cpu', '486', '-m', ram,
       '-boot', cfImage ? 'c' : 'a',
       '-display', 'none', '-monitor', 'none', '-no-reboot', '-serial', 'stdio',
       ...drives]);

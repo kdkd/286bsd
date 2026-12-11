@@ -70,7 +70,7 @@ release:
 release-xtide:
 	MAKE="$(MAKE)" QEMU="$(QEMU)" NE2K_BASE="$(XTIDE_NE2K_BASE)" $(NODE) tools/release.mjs --xtide
 
-.PHONY: dos-cf dos-cf-xtide dos-cf-xtide-workstation dos-cf-xtide-vga-cache rebuild-xtide-kernel test-dos-cf test-dos-reclaim-286 test-dos-spoolget test-dos-spoolpack test-native-kernel test-native-server test-native-xtide
+.PHONY: dos-cf dos-cf-xtide dos-cf-xtide-workstation dos-cf-xtide-vga-cache dos-cf-xtide-ram-cache rebuild-xtide-kernel test-dos-cf test-dos-reclaim-286 test-dos-spoolget test-dos-spoolpack test-native-kernel test-native-server test-native-xtide
 .PHONY: test-native-server-runtime test-native-xtide-runtime test-native-server-admin test-native-xtide-admin
 .PHONY: test-native-server-shell test-native-server-selfhost
 ifeq ($(CF_NET),1)
@@ -139,7 +139,8 @@ dos-cf-xtide: build/xtide/286NET.COM build/shell-cf-split.bin
 
 dos-cf-xtide-workstation: build/xtide/286DOS.COM build/shell-cf-split.bin
 dos-cf-xtide-vga-cache: build/xtide-vga/286DOS.COM build/shell-cf-split.bin
-dos-cf-xtide-workstation dos-cf-xtide-vga-cache:
+dos-cf-xtide-ram-cache: build/xtide-ram/286DOS.COM build/shell-cf-split.bin
+dos-cf-xtide-workstation dos-cf-xtide-vga-cache dos-cf-xtide-ram-cache:
 	$(NODE) tools/mkbuilddisk.mjs --cf-wide "$(or $(DISK),$(<D)/286BSD.IMG)" \
 	    $< $(<D)/kernel-at.lst build/shell-at-cf-split.bin build/shell-cf-split.bin
 
@@ -150,7 +151,8 @@ build/xtide/286NET.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-cf-spli
 	@printf '%s\n' "$(XTIDE_NE2K_BASE)" > "$@.ne2k-base"
 
 build/xtide-vga/286DOS.COM: XTIDE_WORKSTATION_FLAGS = -DCF_VGA_CACHE=1
-build/xtide/286DOS.COM build/xtide-vga/286DOS.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-at-cf-split.inc | build
+build/xtide-ram/286DOS.COM: XTIDE_WORKSTATION_FLAGS = -DCF_RAM_CACHE=1
+build/xtide/286DOS.COM build/xtide-vga/286DOS.COM build/xtide-ram/286DOS.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-at-cf-split.inc | build
 	@mkdir -p "$(@D)"
 	$(NASM) -DCF_ROOT=1 -DNO_NIC=1 -DCF_SPLIT_SHELL=1 -DCF_VT_SWAP=1 -DCF_XTIDE=1 $(XTIDE_WORKSTATION_FLAGS) \
 	    '-DSHELL_INCLUDE="shell-at-cf-split.inc"' -I src/ -I build/ -f bin -l "$(@D)/kernel-at.lst" -o $@ $<
@@ -229,6 +231,21 @@ test-vga-cache:
 	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
 	    $(MAKE) cf-vga-cache DISK="$$scratch/disk.img" && \
 	    $(NODE) tools/vga-cache-test.mjs "$(QEMU)" "$$scratch/disk.img"
+
+.PHONY: cf-ram-cache test-ram-cache
+cf-ram-cache:
+	$(MAKE) cf-boot CF_NET=0 CF_SPLIT_SHELL=1 CF_WIDE=1 CF_VT_SWAP=0 \
+	    CF_COM=build/286ATRAMCF.COM CF_LISTING=build/kernel-at-ram-cf.lst \
+	    DISK="$(or $(DISK),build/cf-ram-cache.img)"
+
+build/286ATRAMCF.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-at-cf-split.inc | build
+	$(NASM) -DCF_ROOT=1 -DNO_NIC=1 -DCF_SPLIT_SHELL=1 -DCF_RAM_CACHE=1 \
+	    '-DSHELL_INCLUDE="shell-at-cf-split.inc"' -I src/ -I build/ -f bin -l build/kernel-at-ram-cf.lst -o $@ $<
+
+test-ram-cache:
+	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
+	    $(MAKE) cf-ram-cache DISK="$$scratch/disk.img" && \
+	    $(NODE) tools/ram-cache-test.mjs "$(QEMU)" "$$scratch/disk.img"
 
 run-cf:
 	$(QEMU) $(QEMU_CF) $(if $(filter 1,$(CF_NET)),$(QEMU_NET)) \

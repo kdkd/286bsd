@@ -149,6 +149,12 @@ proc_diskctl:
     cmp cx, 1
     jbe proc_vga_cache_toggle
 %endif
+%ifdef CF_RAM_CACHE
+    mov cx, ax
+    sub cx, DISKCTL_RAM_ON
+    cmp cx, 1
+    jbe proc_ram_cache_toggle
+%endif
     cmp bx, 0
     jne syscall.invalid
     cmp ax, 1

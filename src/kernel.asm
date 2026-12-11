@@ -3,6 +3,18 @@ bits 16
 org 0x100
 %include "abi.inc"
 %include "path.inc"
+%ifdef CF_VGA_CACHE
+    %define CF_READ_ONLY_CACHE 1
+    %define cf_ro_get vga_cache_get
+    %define cf_ro_put vga_cache_put
+    %define cf_ro_invalidate vga_cache_invalidate
+%endif
+%ifdef CF_RAM_CACHE
+    %ifdef CF_READ_ONLY_CACHE
+        %error Select one read-only cache backend
+    %endif
+    %define CF_READ_ONLY_CACHE 1
+%endif
 %ifndef SHELL_INCLUDE
     %define SHELL_INCLUDE "shell-net.inc"
 %endif
@@ -81,11 +93,27 @@ org 0x100
     %assign SPOOL_WORK_RAM_BANK 0x20
     %assign SPOOL_WORK_RAM_KIB (TTY_COUNT*SPOOL_WORK_EXTENTS*64)
     %assign SPOOL_WORK_RAM_REQUIRED ((SPOOL_WORK_RAM_BANK-0x10)*64+SPOOL_WORK_RAM_KIB)
+    %assign EXEC_HEAP_STAGE_BANK SPOOL_WORK_RAM_BANK+TTY_COUNT*SPOOL_WORK_EXTENTS
+    %assign EXEC_HEAP_STAGE_KIB (EXEC_HEAP_STAGE_BANK+1-0x10)*64
 %endif
 %ifdef CF_NATIVE_SOCKETS
     %assign ROOT_CATALOG_SEG (SPOOL_WORK_SEG+8)
 %else
     %assign ROOT_CATALOG_SEG STORE_SEG
+%endif
+%ifdef CF_RAM_CACHE
+    %ifdef CF_NATIVE_SOCKETS
+        %assign RAM_CACHE_SEG ROOT_CATALOG_SEG+8
+    %else
+        %assign RAM_CACHE_SEG SPOOL_WORK_SEG+8
+    %endif
+    %assign RAM_CACHE_BANK EXEC_HEAP_STAGE_BANK+1
+    %define RAM_CACHE_BANKS 4
+    %define RAM_CACHE_KIB (64*RAM_CACHE_BANKS)
+    %define RAM_CACHE_REQUIRED ((RAM_CACHE_BANK+RAM_CACHE_BANKS-0x10)*64)
+    %if RAM_CACHE_BANK+RAM_CACHE_BANKS > 0x100
+        %error Extended RAM cache exceeds the 286 address space
+    %endif
 %endif
 %assign DOS_STAGE_BYTES 0xff00
 %assign DOS_RECLAIM_SEG 0x1000
@@ -1064,6 +1092,9 @@ reclaim_startup:
 %ifdef CF_VGA_CACHE
     call vga_cache_probe
 %endif
+%ifdef CF_RAM_CACHE
+    call ram_cache_init
+%endif
     mov si, boot_msg
     call boot_log
 %ifdef CF_COMMAND_OVERLAYS
@@ -1095,6 +1126,13 @@ reclaim_startup:
 %endif
     call boot_memory
     call memory_boot
+%ifdef CF_RAM_CACHE
+    cmp byte [ram_cache_available], 0
+    je .cache_reported
+    mov si, ram_cache_boot
+    call boot_log
+.cache_reported:
+%endif
     mov si, probe_msg
     call boot_log
     in al, 0x64
@@ -2097,6 +2135,9 @@ gdt:
 %ifdef CF_NATIVE_SOCKETS
     dw VFS_CATALOG_BYTES-1,0,0x9200,0
 %endif
+%ifdef CF_RAM_CACHE
+    dw 0xffff,0,0x9200,0
+%endif
 gdt_end:
 shell_ldt:
     dq 0
@@ -2151,6 +2192,12 @@ TEMPLATE_BYTES equ template_end-entry
 %include "vga-graphics.inc"
 %ifdef CF_VGA_CACHE
 %include "vga-cache.inc"
+%endif
+%ifdef CF_RAM_CACHE
+%include "ram-cache.inc"
+%endif
+%ifdef CF_READ_ONLY_CACHE
+%include "cf-read-only-cache.inc"
 %endif
 %include "ps2-mouse.inc"
 %endif
@@ -2436,6 +2483,9 @@ vga_graphics_bss
 ps2_mouse_bss
 %ifdef CF_VGA_CACHE
 vga_cache_bss
+%endif
+%ifdef CF_RAM_CACHE
+ram_cache_bss
 %endif
 %endif
 %ifdef CF_VT_SWAP

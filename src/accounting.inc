@@ -582,6 +582,12 @@ memory_accounting:
     add cx, 64
 
 .arenas:
+%ifdef CF_RAM_CACHE
+    cmp byte [ram_cache_available], 0
+    je .ram_reported
+    add cx, RAM_CACHE_KIB
+.ram_reported:
+%endif
     mov bp, (PROCESS_LOW_PARAS+63)/64
     cmp word [boot_high], 0
     je .reserved

@@ -109,6 +109,17 @@ proc_meminfo:
     call tty_puts
 .total_only:
 %endif
+%ifdef CF_RAM_CACHE
+    cmp byte [ram_cache_available], 0
+    je .no_cache
+    mov si, ram_cache_memory
+    call tty_puts
+    mov ax, RAM_CACHE_KIB
+    call kdecimal
+    mov si, memory_where_high
+    call tty_puts
+.no_cache:
+%endif
     jmp vfs_empty
 .total:
     mov ax, [boot_kib]

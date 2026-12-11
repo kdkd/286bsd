@@ -188,55 +188,6 @@ vga_cache_select_bank:
     out dx, al
     ret
 
-; DX is the read-only root sector and BX the target data cache index.
-vga_root_cache_get:
-    push ax
-    xor al, al
-    jmp short vga_root_cache_put.transfer
-
-vga_root_cache_put:
-    push ax
-    mov al, 1
-.transfer:
-    cmp dx, CF_ROOT_LBA
-    jb .extra
-    cmp dx, CF_ROOT_LBA+cf_root_sectors
-    jb .root
-.extra:
-%if CF_ROOT_EXTRA
-    cmp dx, CF_SPOOL_LBA-cf_root_extra_sectors
-    jb .bad
-    cmp dx, CF_SPOOL_LBA
-    jae .bad
-%else
-    jmp .bad
-%endif
-.root:
-    push es
-    push di
-    push cx
-    mov cx, STORE_SEG
-    mov es, cx
-    mov di, bx
-    shl di, 8
-    add di, CF_DATA_CACHE
-    test al, al
-    jnz .put
-    call vga_cache_get
-    jmp .restore
-.put:
-    call vga_cache_put
-.restore:
-    pop cx
-    pop di
-    pop es
-    pop ax
-    ret
-.bad:
-    pop ax
-    stc
-    ret
-
 ; DX is the volume-relative sector. DI returns its direct-mapped tag offset.
 vga_cache_slot:
     cmp word [vga_cache_mask], 0
