@@ -1,10 +1,45 @@
 ; Lexical pathname rules from FreeBSD 2.2.8 basename and dirname.
 cmd_basename:
 %ifdef CF_COMMAND_OVERLAYS
-    call bsd_path_options
+    mov word [U(bsd_suffix)], U(empty_string)
+    mov byte [U(bsd_multiple)], 0
+.options:
+    cmp byte [si], '-'
+    jne .operands
+    cmp byte [si+1], ' '
+    jbe .operands
+    cmp word [si], '--'
+    je .end_options
+    inc si
+.flag:
+    lodsb
+    cmp al, 'a'
+    je .all
+    cmp al, 's'
+    jne .usage
+    call skip_spaces
     call shell_string_word
     jc .usage
-    mov word [U(bsd_suffix)], U(empty_string)
+    mov [U(bsd_suffix)], dx
+    mov byte [U(bsd_multiple)], 1
+    jmp .options
+.all:
+    mov byte [U(bsd_multiple)], 1
+    cmp byte [si], ' '
+    ja .flag
+    call skip_spaces
+    jmp .options
+.end_options:
+    call bsd_path_options
+    jc .usage
+.operands:
+    cmp byte [si], 0
+    je .usage
+    call shell_string_word
+    jc .usage
+    cmp byte [U(bsd_multiple)], 0
+    jne .multiple
+    cmp byte [si], 0
     je .basename_path
     push dx
     call shell_string_word
@@ -13,6 +48,16 @@ cmd_basename:
     jc .usage
     jne .usage
     mov [U(bsd_suffix)], bx
+    jmp .basename_path
+.multiple:
+    push si
+    call .basename_path
+    pop si
+    cmp byte [si], 0
+    je ok
+    call shell_string_word
+    jc .usage
+    jmp .multiple
 .basename_path:
     mov si, dx
 %else
@@ -83,14 +128,19 @@ cmd_basename:
 cmd_dirname:
 %ifdef CF_COMMAND_OVERLAYS
     call bsd_path_options
+    jc .usage
     cmp byte [si], 0
     je .usage
-    call shell_path_quoted
-    jnc .dirname_path
+.next:
     call shell_string_word
     jc .usage
-    jne .usage
+    push si
     mov si, dx
+    call .dirname_path
+    pop si
+    cmp byte [si], 0
+    jne .next
+    jmp ok
 .dirname_path:
 %endif
     call bsd_trim_slashes
@@ -128,17 +178,27 @@ cmd_dirname:
     ret
 
 bsd_path_options:
-    cmp word [si], '--'
+    cmp byte [si], '-'
     jne .done
+    cmp byte [si+1], ' '
+    jbe .done
+    cmp word [si], '--'
+    jne .invalid
     cmp byte [si+2], ' '
-    ja .done
+    ja .invalid
     add si, 2
-    jmp skip_spaces
+    call skip_spaces
 .done:
+    clc
+    ret
+.invalid:
+    stc
     ret
 
-bsd_basename_usage db "usage: basename PATH [SUFFIX]",13,10,0
-bsd_dirname_usage db "usage: dirname PATH",13,10,0
+bsd_basename_usage db "usage: basename PATH [SUFFIX]",13,10
+                   db "       basename [-a] [-s SUFFIX] PATH ...",13,10,0
+bsd_dirname_usage db "usage: dirname PATH ...",13,10,0
+bsd_multiple db 0
 %endif
 
 ; Return the trimmed end in BX. Empty strings and all-slash paths carry.

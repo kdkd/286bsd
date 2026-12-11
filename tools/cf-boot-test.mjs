@@ -2424,13 +2424,17 @@ async function checkPathnameTools(command) {
   await command("basename /spool/current ''", '\r\ncurrent\r\n');
   await command("basename ''", '\r\n\r\n');
   await command('basename -- -flag', '\r\n-flag\r\n');
+  await command('basename -a /spool/first "/spool/second item/"', '\r\nfirst\r\nsecond item\r\n');
+  await command('basename -s .c /a/main.c /b/other.c /b/unchanged', '\r\nmain\r\nother\r\nunchanged\r\n');
+  await command('basename -as.c /a/main.c /b/other.c', '\r\nmain\r\nother\r\n');
   await command('dirname "/spool/dir B/gamma///"', '\r\n/spool/dir B\r\n');
   await command('dirname /spool/dir\\ B/gamma', '\r\n/spool/dir B\r\n');
   await command("dirname ''", '\r\n.\r\n');
   await command('dirname ///', '\r\n/\r\n');
+  await command('dirname "/spool/dir B/gamma" /etc/passwd one', '\r\n/spool/dir B\r\n/etc\r\n.\r\n');
   await command('basename one two three', 'usage: basename PATH [SUFFIX]');
   await command('echo $?', '\r\n1\r\n');
-  await command('dirname "one" two', 'usage: dirname PATH');
+  await command('dirname -a one', 'usage: dirname PATH');
   await command('echo $?', '\r\n1\r\n');
   console.log('Passed: basename and dirname decode quoted paths and suffixes, handle empty operands and roots, and validate operands.');
 }
