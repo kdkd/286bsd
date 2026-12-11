@@ -20,7 +20,7 @@ DESCRIPTION
      byte, or dd to delete a line. Use yy to yank the current line,
      p to put it below, or P to put it above. dd also yanks a line
      when it fits in the 1022-byte register. Press u to undo or
-     redo the last edit of up to 1024 bytes.
+     redo the last edit of up to 512 bytes.
 
      Type /pattern and Enter to search forward for literal text, or use
      ?pattern to search backward. Press n to repeat in the same direction
@@ -28,6 +28,11 @@ DESCRIPTION
      number and Enter to jump to that line.
      Use :set number or :set nu to show line numbers. Use :set nonumber
      or :set nonu to hide them.
+     Use :s/old/new/ to replace literal text in the current line or
+     :%s/old/new/ to replace it on each line. Add g after the last /
+     to replace every match per line. Escape / and \ with a backslash.
+     The selected range and its replacement must each fit in 512 bytes.
+     Press u to undo or redo the substitution.
 
      Enter :w to save, :q to quit, :wq to save and quit, or :q! to discard
      edits. :x saves only when the buffer has changed, then quits.
@@ -36,7 +41,7 @@ DESCRIPTION
      Existing destinations are preserved.
      Use :r FILE or :read FILE to insert a file below the current line.
      The insertion, including any added line endings, must fit in
-     1024 bytes and in the edit buffer. Quote paths with spaces.
+     512 bytes and in the edit buffer. Quote paths with spaces.
 
      vi uses the same buffer and file limits as edit. It preserves LF
      or CRLF when editing an existing file. Run it on an interactive

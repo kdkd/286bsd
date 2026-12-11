@@ -4234,6 +4234,49 @@ async function checkViNumbers(serial) {
   console.log('Passed: vi toggles line numbers and keeps the cursor aligned through horizontal scrolling.');
 }
 
+async function checkViSubstitute(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'substitute-text');
+  const original = Buffer.from('old old\r\nold /raw/\nlast old old');
+  const large = Buffer.from('old\n' + 'x'.repeat(509));
+  const grow = large.subarray(0, 512);
+  for (const [name, content] of [['substitute', original], ['sub-undo', original], ['sub-limit', large], ['sub-grow', grow]]) {
+    writeFileSync(source, content);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, source]);
+  }
+  await withGuest(serial, async (guest, expect, command) => {
+    await expect(prompt);
+    await command('vi /spool/substitute', 'Normal  i Insert', false);
+    guest.stdin.write(':s/old/new/\r:%s/old/wider/g\r:2\r');
+    guest.stdin.write(String.raw`:s/\/raw\//\//` + '\r:3\r:s/wider/narrow/\r:wq\r');
+    await expect(prompt);
+    const edited = await command('uuencode /spool/substitute EDITED', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(edited, 'EDITED'), Buffer.from('new wider\r\nwider /\nlast narrow wider'));
+
+    await command('vi /spool/sub-undo', 'Normal  i Insert', false);
+    guest.stdin.write(':%s/old/x/\r:w\r:%s/missing/no/g\r');
+    await expect('Pattern not found', false);
+    guest.stdin.write('uu:w /spool/sub-redo\ru:wq\r');
+    await expect(prompt);
+    const undone = await command('uuencode /spool/sub-undo UNDONE', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(undone, 'UNDONE'), original);
+    const redone = await command('uuencode /spool/sub-redo REDONE', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(redone, 'REDONE'), Buffer.from('x old\r\nx /raw/\nlast x old'));
+
+    for (const [name, content] of [['sub-limit', large], ['sub-grow', grow]]) {
+      await command('vi /spool/' + name, 'Normal  i Insert', false);
+      guest.stdin.write(':%s/old/wide/g\r');
+      await expect('Substitution range exceeds 512 bytes', false);
+      guest.stdin.write(':q\r');
+      await expect(prompt);
+      const preserved = await command('uuencode /spool/' + name + ' PRESERVED', '\r\nend\r\n');
+      assert.deepEqual(decodeUu(preserved, 'PRESERVED'), content);
+    }
+  });
+  writeFileSync(disk, clean);
+  console.log('Passed: vi substitutes literal text in a line or the buffer, preserves mixed endings, and undoes changes after a rejected search.');
+}
+
 async function checkIdentity(serial) {
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
@@ -9420,6 +9463,7 @@ try {
     await checkViYank(serial);
     await checkViRead(serial);
     await checkViNumbers(serial);
+    await checkViSubstitute(serial);
     await checkIdentity(serial);
     await checkCompactArgs(serial);
     await checkSedAddresses(serial);

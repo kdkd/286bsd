@@ -7,6 +7,7 @@ shell_import "editor_asm_number", asm_number
 shell_import "editor_asm_prefix", asm_prefix
 shell_import "editor_bsd_last_slash", bsd_last_slash
 shell_import "editor_capture_output", capture_output
+shell_import "editor_root_buffer_a", root_buffer_a
 shell_import "editor_cc_id_char", cc_id_char
 shell_import "editor_cc_source", cc_source
 shell_import "editor_cmd_cd", cmd_cd

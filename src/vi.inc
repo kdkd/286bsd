@@ -561,6 +561,13 @@ vi_command_run:
     test cx, cx
     jz edit_refresh
     mov ax, [U(ed_chunk)]
+    cmp cx, 2
+    jb .regular
+    cmp ax, 's/'
+    je vi_substitute_line
+    cmp ax, '%s'
+    je vi_substitute_buffer
+.regular:
     cmp al, 'w'
     je .write
     cmp al, 'r'
@@ -698,3 +705,5 @@ vi_set_number db "number",0
 vi_set_nu db "nu",0
 vi_set_nonumber db "nonumber",0
 vi_set_nonu db "nonu",0
+
+%include "vi-substitute.inc"

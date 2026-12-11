@@ -716,6 +716,8 @@ edit_undo:
     mov al, [U(edit_undo_dirty)]
     mov [U(edit_restore_dirty)], al
     mov bx, [U(edit_undo_at)]
+    cmp byte [U(edit_undo_kind)], 4
+    je vi_undo_substitute
     cmp byte [U(edit_undo_kind)], 3
     je .replace
     mov cx, [U(edit_undo_count)]
