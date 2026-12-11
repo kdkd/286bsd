@@ -63,8 +63,11 @@ shell_import "language_ok", ok
 shell_import "language_one_char", one_char
 shell_import "language_parse_line_count.number", parse_line_count.number
 shell_import "language_pipe_count", pipe_count
+shell_import "language_PIPE_MAX", PIPE_MAX
 shell_import "language_PIPE_EXPAND_INPUT", PIPE_EXPAND_INPUT
 shell_import "language_PIPE_EXPAND_OUTPUT", PIPE_EXPAND_OUTPUT
+shell_import "language_pipe_stages", pipe_stages
+shell_import "language_pipeline_bang", pipeline_bang
 shell_import "language_pipe_input", pipe_input
 shell_import "language_pipe_input_active", pipe_input_active
 shell_import "language_pipe_length", pipe_length
@@ -74,8 +77,11 @@ shell_import "language_print_char", print_char
 shell_import "language_print_number", print_number
 shell_import "language_print_term", print_term
 shell_import "language_probe_substitution", probe_substitution
+shell_import "language_redirect_append", redirect_append
+shell_import "language_redirect_error_fd", redirect_error_fd
 shell_import "language_redirect_path", redirect_path
 shell_import "language_redirect_expand", redirect_expand
+shell_import "language_redirect_stderr", redirect_stderr
 shell_import "language_resolve_path", resolve_path
 shell_import "language_root_buffer_a", root_buffer_a
 shell_import "language_same", same

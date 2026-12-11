@@ -11,9 +11,6 @@
 %define cmd_strings overlay_strings
 %define cmd_uuencode overlay_uuencode
 %include "filters.inc"
-%define parse_operators overlay_parse_operators
-%include "pipeline-parse.inc"
-%undef parse_operators
 overlay_pipeline_syntax_message:
     say pipeline_usage
     ret
@@ -46,6 +43,7 @@ manual_data
 %include "tail-follow.inc"
 %include "grep.inc"
 %include "regex.inc"
+%include "sed-program.inc"
 %include "cmp.inc"
 %include "strings.inc"
 %include "make-current.inc"

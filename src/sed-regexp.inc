@@ -123,13 +123,7 @@ sed_regexp_substitute:
     jmp sed_read_addressed_lines
 
 sed_regexp_substitute_line:
-    call grep_text_end
-    mov [U(rx_first)], si
-    mov [U(rx_last)], bx
-    add cx, si
-    mov [U(sed_input_end)], cx
-    mov word [U(rx_skip_empty)], 0
-    call rx_find
+    call sed_find_line
     jc .ordinary
     call .write
     cmp byte [U(sed_print_only)], 0
@@ -157,7 +151,7 @@ sed_regexp_substitute_line:
     mov cx, dx
     mov dx, [U(sed_cursor)]
     sub cx, dx
-    call write_span
+    call sed_write_replacement_span
     mov si, [U(replace_literal)]
     call sed_print_replacement
     mov si, [U(rx_skip_empty)]
@@ -170,7 +164,16 @@ sed_regexp_substitute_line:
     mov dx, [U(sed_cursor)]
     mov cx, [U(sed_input_end)]
     sub cx, dx
-    jmp write_span
+    jmp sed_write_replacement_span
+
+sed_find_line:
+    call grep_text_end
+    mov [U(rx_first)], si
+    mov [U(rx_last)], bx
+    add cx, si
+    mov [U(sed_input_end)], cx
+    mov word [U(rx_skip_empty)], 0
+    jmp rx_find
 
 sed_regexp_operators db "()|+?{*.^$["
 sed_regexp_operators_end:

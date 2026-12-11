@@ -11,7 +11,6 @@ resident_symbol "overlay_head", overlay_head
 resident_symbol "overlay_make_current", overlay_make_current
 resident_symbol "overlay_make_declared_phony", overlay_make_declared_phony
 resident_symbol "overlay_man", overlay_man
-resident_symbol "overlay_parse_operators", overlay_parse_operators
 resident_symbol "overlay_group_capture_error", overlay_group_capture_error
 resident_symbol "overlay_rev", overlay_rev
 resident_symbol "overlay_rm", overlay_rm

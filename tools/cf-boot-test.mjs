@@ -4314,6 +4314,8 @@ async function checkSedAddresses(serial) {
     ['sed script', '# Selection\r\n\r\n  s/^th(i|e)rd$/third row/p  \r\n# End'],
     ['sed-empty-script', '# Pass through\n'],
     ['sed-two-script', 'p\nd\n'],
+    ['sed-program', '# Ordered substitutions\r\n  s/^th(i|e)rd$/third row/  \n\ns/row/line/p\r\n'],
+    ['sed-five-script', 's/a/b/\n'.repeat(5)],
     ['sed-long-script', 's/a/' + 'x'.repeat(159) + '/'],
   ]) {
     writeFileSync(source, script);
@@ -4335,14 +4337,23 @@ async function checkSedAddresses(serial) {
     await command("echo one | sed -e's|one|two|'", '\r\ntwo\r\n');
     await command("sed -e '/^third$/q' /spool/sed-lines", '\nthird\r\nat286% ');
     await command('sed 1,2q /spool/sed-lines', 'usage: sed');
-    await command('sed -e q -e q /spool/sed-lines', 'usage: sed');
+    await command('sed -e q -e q /spool/sed-lines', '\r\nfirst\r\nat286% ');
+    await command('sed -e 3q -e q /spool/sed-lines', 'use s, p, d or q without addresses');
     await command("echo third | sed -nEf '/spool/sed script'", '\r\nthird row\r\n');
     await command('sed -nE -f "/spool/sed script" /spool/sed-lines', '\r\nthird row\r\n');
     await command('sed -e p -f /spool/sed-empty-script /spool/sed-lines', 'usage: sed');
-    for (const name of ['sed-two-script', 'sed-long-script']) {
-      await command('sed -f /spool/' + name + ' /spool/sed-lines', 'sed: script file needs one command');
+    for (const name of ['sed-five-script', 'sed-long-script']) {
+      await command('sed -f /spool/' + name + ' /spool/sed-lines', 'sed: limit of four script lines');
       await command('echo $?', '\r\n1\r\n');
     }
+    await command("echo a | sed -e 's/a/b/' -e 's/b/c/' -e 's/c/d/' -e 's/d/e/'", '\r\ne\r\n');
+    await command("echo aa aa | sed -n -e 's/a*/X/gp' -e 's/X/XY/p'", '\r\nX X\r\nXY X\r\n');
+    await command("sed -e 's/first/first/p' -e 's/[a-/Z/' /spool/sed-lines", 'sed: invalid regular expression');
+    await command('echo $?', '\r\n1\r\n');
+    await command("sed -e 's/x/xxxx/g' -e 's/x/y/' /spool/sed-lines", 'sed: pattern space exceeds 1024 bytes');
+    await command('echo $?', '\r\n2\r\n');
+    await command("sed -e 's/x/x/' -e 's/x/y/' /spool/sed-long", 'sed: input line too long');
+    await command('echo $?', '\r\n2\r\n');
     for (const [args, expected] of [
       ["'2,3p' /spool/sed-lines", 'first\r\n' + longLine.repeat(2) + 'third\r\nthird\r\nlast\r\n'],
       ["-n '2,3p' < /spool/sed-lines", longLine + 'third\r\n'],
@@ -4357,6 +4368,10 @@ async function checkSedAddresses(serial) {
       ["-n -e 'y/a/A/' \"/spool/sed pattern\"", ''],
       ['-f /spool/sed-empty-script /spool/sed-lines', 'first\r\n' + longLine + 'third\r\nlast\r\n'],
       ['-n -f /spool/sed-empty-script /spool/sed-lines', ''],
+      ['-f /spool/sed-two-script /spool/sed-lines', 'first\r\n' + longLine + 'third\r\nlast\r\n'],
+      ["-n -e 's/first/FIRST/' -e p -e q /spool/sed-lines", 'FIRST\r\n'],
+      ['-nE -f /spool/sed-program /spool/sed-lines', 'third line\r\n'],
+      ["-E -e 's/a+/X/g' -e 's/^X/X!/' /spool/sed-regexp", 'X!\r\nX!b\r\nbbb\r\nX!bz\r\nX!bx\r\n7 123\r\nlXst'],
       [String.raw`'y/\nx/n\n/' /spool/sed-lines`, 'first\r\n' + '\n'.repeat(731) + 'third\r\nlast\r\n'],
       ["-n 's/x/Z/gp' /spool/sed-lines", 'Z'.repeat(730) + '\n'],
       ["'s/third/third-row/p' /spool/sed-lines", 'first\r\n' + longLine + 'third-row\r\nthird-row\r\nlast\r\n'],
@@ -4413,6 +4428,7 @@ async function checkSedAddresses(serial) {
   console.log('Passed: sed y transliterates literal bytes across CF sectors, preserves line terminators, and rejects malformed sets.');
   console.log('Passed: sed s accepts the p flag and combines it with -n and g, preserving line endings.');
   console.log('Passed: sed -f reads a command after file comments, supports empty scripts, and rejects scripts above its limits.');
+  console.log('Passed: sed applies up to four commands in order from -e or a script file, preserving line endings.');
   console.log('Passed: sed substitution uses the earliest start and longest match, with anchors, ranges, zero-width matches and long CF lines.');
 }
 

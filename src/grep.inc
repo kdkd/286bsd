@@ -220,6 +220,9 @@ cmd_grep:
     jnz .done
     jmp .result
 .read_input:
+    mov ax, U(cc_source)+CC_SOURCE_MAX+1
+.read_limited:
+    mov [U(filter_input_end)], ax
 %endif
     push si
     cmp byte [si], 0
@@ -247,7 +250,11 @@ cmd_grep:
 %endif
     jcxz .last
 .byte:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp di, [U(filter_input_end)]
+%else
     cmp di, U(cc_source)+CC_SOURCE_MAX+1
+%endif
     jae .long_line
     lodsb
     stosb
@@ -402,6 +409,8 @@ cmd_grep:
 %undef FILTER_READ_STOP
 %ifdef CF_COMMAND_OVERLAYS
 filter_read_lines equ overlay_grep.read_input
+filter_read_limited equ overlay_grep.read_limited
+filter_input_end dw 0
 filter_line_handler dw 0
 filter_line_limit_msg dw 0
 grep_input_name dw 0
