@@ -1,4 +1,62 @@
 ; C-locale string functions for the GCC IA-16 startup object.
+section .text.strnlen progbits alloc exec nowrite align=1
+global strnlen
+strnlen:
+    push bp
+    mov bp, sp
+    push bx
+    mov bx, [bp+4]
+    mov cx, [bp+6]
+    jcxz .done
+.scan:
+    cmp byte [bx], 0
+    je .done
+    inc bx
+    loop .scan
+.done:
+    mov ax, bx
+    sub ax, [bp+4]
+    pop bx
+    pop bp
+    ret
+
+section .text.strcasestr progbits alloc exec nowrite align=1
+global strcasestr
+strcasestr:
+    push bp
+    mov bp, sp
+    push bx
+    push si
+    mov si, [bp+4]
+    push word [bp+6]
+    call strlen
+    add sp, 2
+    mov bx, ax
+    test bx, bx
+    jz .found
+.search:
+    cmp byte [si], 0
+    je .missing
+    push bx
+    push word [bp+6]
+    push si
+    call strncasecmp
+    add sp, 6
+    test ax, ax
+    jz .found
+    inc si
+    jmp .search
+.found:
+    mov ax, si
+    jmp short .done
+.missing:
+    xor ax, ax
+.done:
+    pop si
+    pop bx
+    pop bp
+    ret
+
 section .text.strspan progbits alloc exec nowrite align=1
 global strspn, strcspn
 strspn:
