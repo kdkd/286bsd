@@ -40,10 +40,12 @@ dir_function opendir
     call calloc
     add sp, 4
     test ax, ax
-    jz .close
+    jz .no_memory
     mov si, ax
     mov [si+DIR_FD], bx
     jmp .return
+.no_memory:
+    mov word [errno], 12        ; ENOMEM
 .close:
     push bx
     call close
@@ -78,7 +80,8 @@ dir_function readdir
     call getdirentries
     add sp, 8
     test ax, ax
-    jle .empty
+    js .error
+    jz .empty
     mov [bx+DIR_LIMIT], ax
     xor si, si
 .entry:
@@ -87,6 +90,8 @@ dir_function readdir
     add si, dx
     mov [bx+DIR_NEXT], si
     jmp .return
+.error:
+    mov word [errno], 5         ; EIO
 .empty:
     xor ax, ax
 .return:
