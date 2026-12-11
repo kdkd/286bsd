@@ -6607,8 +6607,8 @@ async function checkVariableListing(serial) {
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
       const output = await command('sh /spool/set-list.sh', '\r\nlines=line one\nline two\r\n');
-      const assignments = ["AA=''", "MM='line one\nline two'", "PATH='/spool:/bin'",
-        "ZZ='value with '\\''quotes'\\'' and spaces'"];
+      const assignments = ["AA=''", "LOGNAME='root'", "MM='line one\nline two'",
+        "PATH='/spool:/bin'", "SHELL='/bin/sh'", "USER='root'", "ZZ='value with '\\''quotes'\\'' and spaces'"];
       assert.ok(output.includes('\r\n' + assignments.join('\r\n') + '\r\n'), output);
       assert.ok(output.includes('\r\nrestored\r\npath=/spool:/bin\r\n'), output);
     });
