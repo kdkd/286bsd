@@ -16,7 +16,14 @@ overlay_script_control:
     call asm_prefix
     jc .next
     cmp byte [si], ' '
-    ja .next
+    jbe .matched
+    cmp byte [si], ';'
+    jne .next
+    cmp word [di+2], U(control_close)
+    je .matched
+    cmp word [di+2], U(control_for_done)
+    jne .next
+.matched:
     add sp, 2
     call skip_spaces
     mov bx, [U(script_depth)]
@@ -114,6 +121,8 @@ control_arm_body:
     ret
 
 control_close:
+    call control_after_close
+    jc script_conditional_error
     cmp byte [si], 0
     jne script_conditional_error
     test bx, bx
@@ -133,6 +142,27 @@ control_pop:
     mov [U(script_results)+bx-2], ax
 control_handled:
     mov ax, 4
+    ret
+
+; A closing keyword may be followed by a command on the same line.
+control_after_close:
+    cmp byte [si], ';'
+    jne .done
+    push si
+    inc si
+    call skip_spaces
+    je .cut
+    mov di, si
+    call control_queue_tail
+    jc .unqueueable
+.cut:
+    pop si
+    mov byte [si], 0
+.done:
+    clc
+    ret
+.unqueueable:
+    pop si
     ret
 
 ; Remove an unquoted semicolon followed by the keyword in AX. DX is one
@@ -193,16 +223,19 @@ control_split_tail:
     call skip_spaces
     je .inline_token
     cmp bp, U(control_word_then)
-    jne .bad
-    call control_queue_if_tail
+    je .then_tail
+    call loop_save_inline
     jc .bad
-    jmp .cut
 .inline_token:
     inc dx
 .cut:
     mov di, cx
     mov byte [di], 0
     jmp .done
+.then_tail:
+    call control_queue_if_tail
+    jnc .cut
+    jmp .bad
 .end:
     test dl, dl
     jnz .bad
@@ -258,7 +291,16 @@ control_queue_if_tail:
     push si
     call skip_spaces
     cmp word [si], 'fi'
-    je .fi
+    je .close_if
+    cmp word [si], 'do'
+    jne .else
+    cmp word [si+2], 'ne'
+    jne .resume
+    add si, 2
+.close_if:
+    add si, 2
+    jmp .close_token
+.else:
     cmp word [si], 'el'
     jne .resume
     cmp word [si+2], 'se'
@@ -270,8 +312,7 @@ control_queue_if_tail:
     ja .resume
     mov byte [di], 0
     jmp .resume
-.fi:
-    add si, 2
+.close_token:
     cmp byte [si], ';'
     je .fi_separator
     cmp byte [si], ' '

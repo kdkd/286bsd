@@ -6334,8 +6334,26 @@ async function checkForScripts(serial) {
     'set --', 'for unused; do', 'echo skipped', 'done',
     'for tail in lastword', 'do', 'echo "tail=$tail"', 'done', '',
   ].join('\r\n');
+  const inline = '#' + 'x'.repeat(chunkBytes - 10) + '\r\n' + [
+    'for step in one two; do if test "$step" = one; then',
+    'echo "inline if=$step"', 'else', 'echo "inline else=$step"',
+    'fi; done; echo inline-complete',
+    'for item in x y', 'do echo "inline do=$item"', 'done',
+    'for item in a b; do echo "inline single=$item; done"; done',
+    'for item in a b; \\', 'do echo "inline joined=$item" # ; done', 'done',
+    'for empty in; do echo skipped; done',
+    'if false; then', 'for hidden in no; do if true; then',
+    'echo skipped', 'fi; done', 'fi',
+    'VALUE=first', 'while test "$VALUE" != end; do echo "inline while=$VALUE"',
+    'case "$VALUE" in', 'first) VALUE=second;;', '*) VALUE=end;;', 'esac',
+    'done; echo inline-while-complete',
+    'until test "$VALUE" = done', 'do echo "inline until=$VALUE"',
+    'VALUE=done', 'done; echo inline-until-complete',
+    'while false; do if true; then', 'echo skipped', 'fi; done', '',
+  ].join('\r\n');
   const files = [
     ['iterate.sh', script],
+    ['inline-loop.sh', inline],
     ['for-nested.sh', 'for x in one; do\nfor y in two; do\necho skipped\ndone\ndone\n'],
     ['for-bad.sh', 'for x in one\necho skipped\ndone\n'],
     ['for-break.sh', 'if true; then\nbreak\necho skipped\nfi\n'],
@@ -6362,7 +6380,12 @@ async function checkForScripts(serial) {
     assert.match(output, /\r\nargument=\[\]\r\nargument=\[two words\]\r\nargument=\[last\]\r\n/);
     assert.doesNotMatch(output, /\r\n(?:first|third)\r\n/);
     assert.doesNotMatch(output, /\r\nskipped\r\n/);
-    for (const [name] of files.slice(1)) {
+    const inlineOutput = await command('sh /spool/inline-loop.sh', '\r\ninline-until-complete\r\n');
+    assert.match(inlineOutput, /\r\ninline if=one\r\ninline else=two\r\ninline-complete\r\ninline do=x\r\ninline do=y\r\n/);
+    assert.match(inlineOutput, /\r\ninline single=a; done\r\ninline single=b; done\r\ninline joined=a\r\ninline joined=b\r\n/);
+    assert.match(inlineOutput, /\r\ninline while=first\r\ninline while=second\r\ninline-while-complete\r\ninline until=end\r\n/);
+    assert.doesNotMatch(inlineOutput, /\r\nskipped\r\n|invalid or incomplete/);
+    for (const [name] of files.slice(2)) {
       const failure = await command('sh /spool/' + name, 'invalid or incomplete if block');
       assert.doesNotMatch(failure, /\r\nskipped\r\n/);
       await command('echo $?', '\r\n2\r\n');
@@ -6381,6 +6404,7 @@ async function checkForScripts(serial) {
   console.log('Passed: disk for loops rewind across CF blocks, preserve quoted words and status, and skip empty or inactive bodies.');
   console.log('Passed: break and continue skip the loop tail across nested shell blocks.');
   console.log('Passed: while and until re-evaluate conditions, rewind across disk blocks, and keep the last body status.');
+  console.log('Passed: inline do bodies replay from disk, and commands after done run once.');
   console.log('Passed: Ctrl-C interrupts busy and sleeping shell loops, and a finished loop preserves typeahead.');
 }
 

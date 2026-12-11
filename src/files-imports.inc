@@ -108,7 +108,7 @@ shell_import "files_script_depth", script_depth
 shell_import "files_script_dot_start", script_dot_start
 shell_import "files_script_end", script_end
 shell_import "files_script_inline_next", script_inline_next
-shell_import "files_script_loop_end", script_loop_end
+shell_import "files_script_loop_inline", script_loop_inline
 shell_import "files_script_loop_next", script_loop_next
 shell_import "files_script_next", script_next
 shell_import "files_script_parse", script_parse

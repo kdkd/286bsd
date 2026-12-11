@@ -32,9 +32,10 @@ Use case WORD in, pattern) CMD ;;, and esac, with *, ?, [SET], and |
 in patterns. Only one case can be active.
 
 Disk scripts use for NAME in WORDS; do, while COMMAND; do, and until
-COMMAND; do. Do may start the next line. Close with done. Put break and
-continue on their own lines. One loop may use a 63-byte test or a
-64-byte for list. Ctrl-C returns 130.
+COMMAND; do. Do may start the next line, and the first body command may
+follow do on the same line. Close with done. Put break and continue on
+their own lines. One loop may use a 63-byte test or a 64-byte for list.
+Ctrl-C returns 130.
 
 NAME=$(PIPELINE) or NAME=`PIPELINE` captures one line of output and
 returns the last command's status. The assignment can be an element

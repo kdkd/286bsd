@@ -20,6 +20,7 @@ resident_symbol "overlay_scan_substitution", overlay_scan_substitution
 resident_symbol "overlay_read", overlay_read
 resident_symbol "overlay_return", overlay_return
 resident_symbol "overlay_script_args", overlay_script_args
+resident_symbol "overlay_script_exec_args", overlay_script_exec_args
 resident_symbol "overlay_script_operand", overlay_script_operand
 resident_symbol "overlay_script_control", overlay_script_control
 resident_symbol "overlay_script_exit", overlay_script_exit

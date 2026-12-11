@@ -1,5 +1,7 @@
 ; Store the decoded path and argument words at the back of the free
 ; variable table space. They survive overlays and virtual console swap.
+overlay_script_exec_args:
+    call script_initialize
 overlay_script_args:
     ; A set command can supply a full line in addition to the saved $0.
     mov di, U(cc_source)
@@ -50,6 +52,7 @@ overlay_script_args:
 ; Return zero for a file, -2 for command text, -1 for usage, or a
 ; positive status on error. SI points at the decoded or literal operand.
 overlay_script_operand:
+    call script_initialize
     xor bx, bx
 .options:
     cmp byte [si], '-'
@@ -102,6 +105,24 @@ overlay_script_operand:
     ret
 .usage:
     mov ax, -1
+    ret
+
+script_initialize:
+    xor ax, ax
+    mov [U(script_depth)], ax
+    mov [U(script_cr)], al
+    mov [U(script_loop_next)], ax
+    mov [U(script_stream_read)], ax
+    mov [U(script_exit_trap)], al
+    mov [U(script_options)], al
+    mov [U(script_test_context)], al
+    mov [U(last_status)], ax
+    mov [U(script_parse)], al
+    mov ax, [U(pipe_stage)]
+    or ax, [U(redirect_path)]
+    jne .done
+    inc byte [U(script_parse)]
+.done:
     ret
 
 ; A quoted sh -c command can be followed by a name for $0 and its arguments.

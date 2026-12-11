@@ -24,6 +24,7 @@ loop_open:
     jz .header
     or al, IF_OUTER
 .header:
+    mov word [U(script_loop_inline)], 0
     push ax
     mov ax, U(control_word_do)
     call control_split_tail
@@ -152,30 +153,30 @@ loop_push:
     ret
 
 control_for_do:
-    call for_frame
+    call for_active_frame
     jc script_conditional_error
     test byte [U(script_arms)+bx-2], IF_EXPECT_THEN
     jz script_conditional_error
     and byte [U(script_arms)+bx-2], ~IF_EXPECT_THEN
+    cmp byte [si], 0
+    je for_begin
+    call loop_save_inline
+    jc script_conditional_error
 for_begin:
     test byte [U(script_arms)+bx-2], IF_SKIP
     jnz control_handled
-    mov si, U(script_chunk_stream)
+    cmp word [U(script_loop_inline)], 0
+    jne .body
     mov di, U(script_loop_stream)
-    mov cx, STREAM_STATE_WORDS
-    rep movsw
-    mov ax, [U(script_chunk_origin_skip)]
-    mov [U(script_loop_skip)], ax
-    mov ax, [U(script_next)]
-    sub ax, U(script_chunk)
-    mov [U(script_loop_index)], ax
-    mov al, [U(script_cr)]
-    mov [U(script_loop_cr)], al
+    call script_record_position
+.body:
     cmp byte [U(script_arms)+bx-1], 0
     jne control_handled
     jmp for_assign
 
 control_for_done:
+    call control_after_close
+    jc script_conditional_error
     call for_frame
     jc script_conditional_error
     mov dl, [U(script_arms)+bx-2]
@@ -214,6 +215,24 @@ loop_rewind:
     mov [U(script_next)], si
     mov al, [U(script_loop_cr)]
     mov [U(script_cr)], al
+    mov word [U(script_inline_next)], 0
+    cmp word [U(script_loop_inline)], 0
+    je .ready
+    call disk_script_line
+    jc .return
+    test ax, ax
+    jz .bad
+    call script_join_lines
+    jc .return
+    mov di, si
+    call shell_string_bytes
+    dec cx
+    cmp cx, [U(script_loop_inline)]
+    jbe .bad
+    add si, [U(script_loop_inline)]
+    mov di, si
+    jmp control_queue_if_tail
+.ready:
     clc
 .return:
     ret
@@ -221,12 +240,32 @@ loop_rewind:
     stc
     ret
 
+; Replay this line from disk at the offset where the loop body begins.
+loop_save_inline:
+    pusha
+    mov ax, si
+    sub ax, U(script_body)
+    cmp ax, LINE_MAX
+    jae .bad
+    mov [U(script_loop_inline)], ax
+    mov si, U(script_line_stream)
+    mov di, U(script_loop_stream)
+    mov cx, SCRIPT_POS_BYTES
+    rep movsb
+    popa
+    mov di, si
+    jmp control_queue_if_tail
+.bad:
+    popa
+    stc
+    ret
+
 conditional_loop_retest:
     or byte [U(script_arms)+bx-1], LOOP_RETEST
     mov si, U(script_loop_words)
-    mov di, U(script_body)
+    mov di, U(script_body)+LINE_MAX+2
     call copy_string
-    mov si, U(script_body)
+    mov si, U(script_body)+LINE_MAX+2
 control_run_condition:
     mov ax, 3
     ret
@@ -313,7 +352,8 @@ for_assign:
 
 for_frame:
     cmp byte [si], 0
-    jne .bad
+    jne for_active_frame.bad
+for_active_frame:
     test bx, bx
     jz .bad
     test byte [U(script_arms)+bx-2], IF_FOR

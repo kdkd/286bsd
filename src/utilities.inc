@@ -6,9 +6,6 @@ cmd_shell:
     jne .recursive
 %endif
 .shell_operands:
-    cmp byte [si], 0
-    je .usage
-    call .init
 %ifdef CF_COMMAND_OVERLAYS
     call script_parse_operand
     test ax, ax
@@ -29,6 +26,9 @@ cmd_shell:
     mov word [U(stream_read)], U(script_ram_chunk)
     jmp .stream_start
 %else
+    cmp byte [si], 0
+    je .usage
+    call .init
     cmp word [si], 0x632d
     jne .file
     cmp byte [si+2], ' '
@@ -38,18 +38,9 @@ cmd_shell:
     mov byte [U(script_stop)], 0
     call script_command
     jmp .return
-%endif
 .init:
     xor ax, ax
-%ifdef CF_COMMAND_OVERLAYS
-    mov [U(script_depth)], ax
-    mov [U(script_cr)], al
-    mov [U(script_loop_next)], ax
-    mov [U(script_stream_read)], ax
-    mov [U(script_exit_trap)], al
-    mov [U(script_options)], al
-    mov [U(script_test_context)], al
-%elifdef SHELL_FULL
+%ifdef SHELL_FULL
     mov word [U(script_if)], 1
 %endif
     mov [U(last_status)], ax
@@ -60,6 +51,7 @@ cmd_shell:
     inc byte [U(script_parse)]
 .initialized:
     ret
+%endif
 .file:
 %ifdef CF_COMMAND_OVERLAYS
     call shell_path_word
@@ -72,9 +64,11 @@ cmd_shell:
     jne substitute_syntax
     cmp byte [U(script_active)], 0
     jne .recursive
-    call .init
+    call script_store_exec_args
+    jmp .arguments_ready
 .file_args:
     call script_store_args
+.arguments_ready:
     test ax, ax
     jnz .return
 %endif
@@ -350,6 +344,10 @@ script_ram_chunk:
     script_chunk equ script_body+LINE_MAX+1
 %endif
 disk_script_line:
+%ifdef CF_COMMAND_OVERLAYS
+    mov di, U(script_line_stream)
+    call script_record_position
+%endif
     mov di, U(script_body)
 %ifdef CF_COMMAND_OVERLAYS
     mov cx, U(script_body)+LINE_MAX
@@ -431,6 +429,29 @@ disk_script_append:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
+; Record the stream, block skip, chunk index and CR state at the next byte.
+script_record_position:
+    mov dx, [U(script_next)]
+    cmp dx, [U(script_end)]
+    jb .loaded
+    mov si, U(script_stream)
+    mov ax, [U(script_chunk_skip)]
+    xor dx, dx
+    jmp .save
+.loaded:
+    sub dx, U(script_chunk)
+    mov si, U(script_chunk_stream)
+    mov ax, [U(script_chunk_origin_skip)]
+.save:
+    mov cx, STREAM_STATE_WORDS
+    rep movsw
+    stosw
+    xchg ax, dx
+    stosw
+    mov al, [U(script_cr)]
+    stosb
+    ret
+
 script_load_chunk:
     mov ax, [U(script_chunk_skip)]
     mov [U(script_chunk_origin_skip)], ax

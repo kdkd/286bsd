@@ -16,6 +16,7 @@ shell_import "language_LOOP_WHILE", LOOP_WHILE
 shell_import "language_SCRIPT_LOOP_NAME_BYTES", SCRIPT_LOOP_NAME_BYTES
 shell_import "language_SCRIPT_LOOP_WORD_BYTES", SCRIPT_LOOP_WORD_BYTES
 shell_import "language_SCRIPT_PATTERN_BYTES", SCRIPT_PATTERN_BYTES
+shell_import "language_SCRIPT_POS_BYTES", SCRIPT_POS_BYTES
 shell_import "language_STREAM_STATE_WORDS", STREAM_STATE_WORDS
 shell_import "language_SUB_WORD_SOURCE", SUB_WORD_SOURCE
 shell_import "language_SUB_WORD_START", SUB_WORD_START
@@ -68,6 +69,7 @@ shell_import "language_pipe_count", pipe_count
 shell_import "language_PIPE_MAX", PIPE_MAX
 shell_import "language_PIPE_EXPAND_INPUT", PIPE_EXPAND_INPUT
 shell_import "language_PIPE_EXPAND_OUTPUT", PIPE_EXPAND_OUTPUT
+shell_import "language_pipe_stage", pipe_stage
 shell_import "language_pipe_stages", pipe_stages
 shell_import "language_pipeline_bang", pipeline_bang
 shell_import "language_pipe_input", pipe_input
@@ -95,9 +97,7 @@ shell_import "language_script_arms", script_arms
 shell_import "language_script_body", script_body
 shell_import "language_script_case_value", script_case_value
 shell_import "language_script_chunk", script_chunk
-shell_import "language_script_chunk_origin_skip", script_chunk_origin_skip
 shell_import "language_script_chunk_skip", script_chunk_skip
-shell_import "language_script_chunk_stream", script_chunk_stream
 shell_import "language_script_conditional_error", script_conditional_error
 shell_import "language_script_cr", script_cr
 shell_import "language_script_depth", script_depth
@@ -107,10 +107,12 @@ shell_import "language_script_end", script_end
 shell_import "language_script_inline_next", script_inline_next
 shell_import "language_script_here_length", script_here_length
 shell_import "language_script_here_word", script_here_word
+shell_import "language_script_line_stream", script_line_stream
 shell_import "language_script_load_chunk", script_load_chunk
 shell_import "language_script_loop_cr", script_loop_cr
 shell_import "language_script_loop_end", script_loop_end
 shell_import "language_script_loop_index", script_loop_index
+shell_import "language_script_loop_inline", script_loop_inline
 shell_import "language_script_loop_name", script_loop_name
 shell_import "language_script_loop_next", script_loop_next
 shell_import "language_script_loop_skip", script_loop_skip
@@ -118,12 +120,15 @@ shell_import "language_script_loop_stream", script_loop_stream
 shell_import "language_script_loop_words", script_loop_words
 shell_import "language_script_next", script_next
 shell_import "language_script_options", script_options
+shell_import "language_script_parse", script_parse
+shell_import "language_script_record_position", script_record_position
 shell_import "language_script_results", script_results
 shell_import "language_dot_exit", dot_exit
 shell_import "language_script_stop", script_stop
 shell_import "language_set_list_variables", set_list_variables
 shell_import "language_script_stream", script_stream
 shell_import "language_script_stream_read", script_stream_read
+shell_import "language_script_test_context", script_test_context
 shell_import "language_shell_arg_byte", shell_arg_byte
 shell_import "language_shell_decode_word", shell_decode_word
 shell_import "language_shell_expanded", shell_expanded
