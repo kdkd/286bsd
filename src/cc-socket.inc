@@ -1,3 +1,6 @@
+%include "worker-socket.inc"
+
+%ifdef CF_NATIVE_SOCKETS
 cc_resolve_code:
     db .end-.first
 .first:
@@ -5,8 +8,6 @@ cc_resolve_code:
     pop si
     sys SYS_RESOLVE
 .end:
-
-%include "worker-socket.inc"
 
 %macro cc_socket_call 3
 %1:
@@ -27,6 +28,7 @@ cc_socket_call cc_sendto_code, SYS_SENDTO, 12
 cc_socket_call cc_recvfrom_code, SYS_RECVFROM, 12
 cc_socket_call cc_connect_code, SYS_CONNECT, 6
 cc_socket_call cc_accept_code, SYS_ACCEPT, 6
+%endif
 
 cc_poll_code:
     db .end-.entry
@@ -35,6 +37,7 @@ cc_poll_code:
     add sp, 8
 .end:
 
+%ifdef CF_NATIVE_SOCKETS
 %macro cc_fd_value_syscall 2
 %1:
     db %%end-%%entry
@@ -46,4 +49,5 @@ cc_poll_code:
 %endmacro
 cc_fd_value_syscall cc_shutdown_code, SYS_SHUTDOWN
 cc_fd_value_syscall cc_listen_code, SYS_LISTEN
+%endif
 

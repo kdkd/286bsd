@@ -28,6 +28,8 @@ struct tm *gmtime_r(const time_t *, struct tm *);
 struct tm *localtime(const time_t *);
 struct tm *localtime_r(const time_t *, struct tm *);
 #ifdef __ia16__
+int clock_getres(clockid_t, struct timespec *);
+int nanosleep(const struct timespec *, struct timespec *);
 size_t strftime(char *, size_t, const char *, const struct tm *);
 char *asctime(const struct tm *);
 char *asctime_r(const struct tm *, char *);

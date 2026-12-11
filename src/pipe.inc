@@ -142,7 +142,6 @@ pipe_drop:
     and word [ss:bx+RAM_PIPE_FLAGS], ~PIPE_WRITER
     ret
 
-%ifdef CF_NATIVE_SOCKETS
 pipe_poll:
     mov si, [ss:di+2]
     xor ax, ax
@@ -169,4 +168,3 @@ pipe_poll:
 .error:
     mov ax, POLLERR
     ret
-%endif

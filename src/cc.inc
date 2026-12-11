@@ -1345,11 +1345,15 @@ cc_predefined_ints:
     cc_table_entry "IPPROTO_TCP", 6
     cc_table_entry "IPPROTO_UDP", 17
     cc_table_entry "MSG_DONTWAIT", 0x80
+%endif
+%ifdef CF_COMMAND_OVERLAYS
     cc_table_entry "POLLIN", POLLIN
     cc_table_entry "POLLOUT", POLLOUT
     cc_table_entry "POLLERR", POLLERR
     cc_table_entry "POLLHUP", POLLHUP
     cc_table_entry "POLLNVAL", POLLNVAL
+%endif
+%ifdef CF_NATIVE_SOCKETS
     cc_table_entry "SHUT_RD", SHUT_RD
     cc_table_entry "SHUT_WR", SHUT_WR
     cc_table_entry "SHUT_RDWR", SHUT_RDWR
@@ -1369,7 +1373,10 @@ cc_headers:
     db "sys/vga.h>",0,"sys/cdefs.h>",0,"sys/npx.h>",0
 %endif
 %ifdef CF_NATIVE_SOCKETS
-    db "netdb.h>",0,"sys/socket.h>",0,"netinet/in.h>",0,"poll.h>",0
+    db "netdb.h>",0,"sys/socket.h>",0,"netinet/in.h>",0
+%endif
+%ifdef CF_COMMAND_OVERLAYS
+    db "poll.h>",0
 %endif
     db 0
 %ifdef CF_EXTENDED_IO

@@ -1,28 +1,33 @@
 %define POLL_RECORD_BYTES 6
 %define POLL_MAX 32
 
+%ifndef CF_NATIVE_SOCKETS
+%include "worker-read-args.inc"
+%include "worker-span.inc"
+%endif
+
 ; The native call supplies the original tick, timeout, count and array.
 ; Test the complete caller span before updating any revents fields.
 proc_poll:
     mov cx, 8
-    call udp_user_arguments
+    call worker_read_args
     jc syscall.invalid
-    cmp word [udp_arguments+2], -1
+    cmp word [worker_call_words+2], -1
     je .count
-    test word [udp_arguments+2], 0x8000
+    test word [worker_call_words+2], 0x8000
     jnz syscall.invalid
 .count:
-    mov cx, [udp_arguments+4]
+    mov cx, [worker_call_words+4]
     cmp cx, POLL_MAX
     ja syscall.invalid
     mov [poll_left], cx
     mov word [poll_ready], 0
     jcxz .result
     imul cx, cx, POLL_RECORD_BYTES
-    mov ax, [udp_arguments+6]
+    mov ax, [worker_call_words+6]
     test ax, ax
     jz syscall.invalid
-    call udp_user_span
+    call worker_span
     jc syscall.invalid
     mov [poll_slot], ax
 .next:
@@ -45,7 +50,7 @@ proc_poll:
     mov ax, [poll_ready]
     test ax, ax
     jnz sys_return
-    mov ax, [udp_arguments+2]
+    mov ax, [worker_call_words+2]
     test ax, ax
     jz sys_return
     cmp ax, -1
@@ -55,7 +60,7 @@ proc_poll:
     mov cx, 10
     div cx
     mov cx, [ticks]
-    sub cx, [udp_arguments]
+    sub cx, [worker_call_words]
     cmp cx, ax
     jb syscall.retry
     jmp vfs_empty
@@ -75,12 +80,14 @@ poll_descriptor:
 .file:
     call vfs_descriptor_number
     jc .invalid
+%ifdef CF_NATIVE_SOCKETS
     cmp byte [ss:di], VFS_TCP
     je .tcp
     cmp byte [ss:di], VFS_TCP_LISTENER
     je .listener
     cmp byte [ss:di], VFS_UDP
     je .udp
+%endif
     cmp byte [ss:di], VFS_PIPE
     je pipe_poll
     cmp byte [ss:di], VFS_TTY
@@ -121,6 +128,7 @@ poll_descriptor:
     cmp word [capture_group_base+di], 0
     jne .writable
 .terminal:
+%ifdef CF_NATIVE_SOCKETS
     call get_tty
     test dx, dx
     jz .writable
@@ -129,6 +137,7 @@ poll_descriptor:
     cmp word [bp+output_count], OUTPUT_SIZE
     pop bp
     jae .idle
+%endif
 .writable:
     mov ax, [poll_events]
     and ax, POLLOUT
@@ -159,6 +168,7 @@ poll_descriptor:
 .tty_done:
     mov ax, si
     ret
+%ifdef CF_NATIVE_SOCKETS
 .udp:
     mov si, [ss:di+2]
     cmp word [ss:si+UDP_PENDING], -1
@@ -198,17 +208,23 @@ poll_descriptor:
     and ax, ~POLLOUT
 .return:
     ret
+%endif
 .invalid:
     mov ax, POLLNVAL
     ret
+%ifdef CF_NATIVE_SOCKETS
 .hangup:
     mov ax, POLLERR|POLLHUP
     ret
+%endif
 .error:
     mov ax, POLLERR
     ret
 
 %macro poll_bss 0
+%ifndef CF_NATIVE_SOCKETS
+worker_call_words resw 4
+%endif
 poll_slot resw 1
 poll_left resw 1
 poll_ready resw 1

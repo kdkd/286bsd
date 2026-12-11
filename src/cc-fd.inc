@@ -516,7 +516,7 @@ cc_memcmp_code:
 .end:
 %endif
 
-%ifdef CF_NATIVE_SOCKETS
+%ifdef CF_COMMAND_OVERLAYS
 %include "cc-socket.inc"
 %endif
 
@@ -1125,7 +1125,11 @@ cc_fd_calls:
     cc_builtin_inline "sendto", cc_sendto_code, CC_ARGS_NPNNPN
     cc_builtin_inline "recvfrom", cc_recvfrom_code, CC_ARGS_NPNNPP
     cc_builtin_inline "connect", cc_connect_code, CC_ARGS_NPN
+%endif
+%ifdef CF_COMMAND_OVERLAYS
     cc_builtin_inline "poll", cc_poll_code, CC_ARGS_PNN
+%endif
+%ifdef CF_NATIVE_SOCKETS
     cc_builtin_inline "shutdown", cc_shutdown_code, CC_ARGS_NN
     cc_builtin_inline "listen", cc_listen_code, CC_ARGS_NN
     cc_builtin_inline "accept", cc_accept_code, CC_ARGS_NPP

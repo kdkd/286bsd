@@ -5,7 +5,7 @@
 %define TCP_USER_CLOSE_TIMEOUT 600
 
 tcp_user_socket:
-    mov ax, [udp_arguments]
+    mov ax, [worker_call_words]
     test ax, ax
     jz .protocol
     cmp ax, 6
@@ -40,17 +40,17 @@ tcp_user_free_slot:
 
 proc_tcp_connect:
     mov cx, 6
-    call udp_user_arguments
+    call worker_read_args
     jc syscall.invalid
-    mov si, [udp_arguments+4]
+    mov si, [worker_call_words+4]
     call vfs_descriptor_number
     jc syscall.invalid
     cmp byte [ss:di], VFS_TCP
     jne syscall.invalid
     mov di, [ss:di+2]
-    cmp word [udp_arguments], UDP_INET_BYTES
+    cmp word [worker_call_words], UDP_INET_BYTES
     jne syscall.invalid
-    mov ax, [udp_arguments+2]
+    mov ax, [worker_call_words+2]
     call udp_user_sockaddr
     jc syscall.invalid
     test byte [ss:di+tcp_user_flags], TCP_FAULT

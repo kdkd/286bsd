@@ -807,7 +807,7 @@ SECTIONS {
       writeFileSync(join(directory, 'include', header), readFileSync(new URL('./ia16-' + header, import.meta.url)));
     }
     for (const source of ['accounts.c', 'ctype.c', 'fnmatch.c', 'getopt.c', 'glob.c', 'inet.c',
-      'locale.c', 'netdb.c', 'select.c', 'sort.c', 'strftime.c', 'termcap.c']) {
+      'locale.c', 'netdb.c', 'select.c', 'sleep.c', 'sort.c', 'strftime.c', 'termcap.c']) {
       writeFileSync(join(directory, source), readFileSync(new URL('./ia16-' + source, import.meta.url)));
     }
     const sysconf = readFileSync(new URL('./ia16-sysconf.c', import.meta.url), 'ascii');

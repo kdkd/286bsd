@@ -7,9 +7,9 @@ tcp_user_bind:
     jnz syscall.invalid
     cmp word [ss:di+tcp_local_port], 0
     jne syscall.invalid
-    cmp word [udp_arguments], UDP_INET_BYTES
+    cmp word [worker_call_words], UDP_INET_BYTES
     jne syscall.invalid
-    mov ax, [udp_arguments+2]
+    mov ax, [worker_call_words+2]
     call udp_user_sockaddr
     jc syscall.invalid
     xor cx, cx
@@ -95,26 +95,26 @@ proc_tcp_listen:
 
 proc_tcp_accept:
     mov cx, 6
-    call udp_user_arguments
+    call worker_read_args
     jc .invalid
-    mov si, [udp_arguments+4]
+    mov si, [worker_call_words+4]
     call vfs_descriptor_number
     jc .invalid
     cmp byte [ss:di], VFS_TCP_LISTENER
     jne .invalid
     cmp word [ss:di+LISTENER_PORT], 0
     je .invalid
-    mov ax, [udp_arguments+2]
+    mov ax, [worker_call_words+2]
     test ax, ax
     jz .pending
     mov cx, UDP_INET_BYTES
-    call udp_user_span
+    call worker_span
     jc .invalid
-    mov ax, [udp_arguments]
+    mov ax, [worker_call_words]
     test ax, ax
     jz .invalid
     mov cx, 2
-    call udp_user_span
+    call worker_span
     jc .invalid
     mov si, ax
     cmp word [es:si], UDP_INET_BYTES
@@ -138,12 +138,12 @@ proc_tcp_accept:
     mov bx, ax
     mov word [ss:bx+LISTENER_PENDING], 0
     or byte [ss:si+tcp_user_flags], TCP_FD
-    cmp word [udp_arguments+2], 0
+    cmp word [worker_call_words+2], 0
     je vfs_open_result
     push di
-    mov di, [udp_arguments]
+    mov di, [worker_call_words]
     mov word [es:di], UDP_INET_BYTES
-    mov di, [udp_arguments+2]
+    mov di, [worker_call_words+2]
     mov ax, UDP_INET_HEADER
     stosw
     add si, peer_port

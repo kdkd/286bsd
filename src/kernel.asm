@@ -1896,7 +1896,9 @@ sysvec:
     dw proc_tcp_listen, proc_tcp_accept
     dw proc_inetd
 %elifdef CF_COMMAND_OVERLAYS
-    times SYS_INETD-SYS_GETDIRENTRIES dw syscall.invalid
+    times SYS_POLL-SYS_GETDIRENTRIES-1 dw syscall.invalid
+    dw proc_poll
+    times SYS_INETD-SYS_POLL dw syscall.invalid
 %endif
 %ifdef CF_COMMAND_OVERLAYS
     dw proc_setclock, proc_rename, proc_execl, proc_dup, proc_dup2
@@ -2170,6 +2172,8 @@ TEMPLATE_BYTES equ template_end-entry
 %include "tcp-listen.inc"
 %include "poll.inc"
 %include "inetd.inc"
+%elifdef CF_COMMAND_OVERLAYS
+%include "poll.inc"
 %endif
 %include "dns.inc"
 %include "dhcp.inc"
@@ -2249,6 +2253,8 @@ tcp_user_bss
 tcp_user_listener_bss
 poll_bss
 inetd_disabled resb 1
+%elifdef CF_COMMAND_OVERLAYS
+poll_bss
 %endif
 ftp_bss
 %ifdef CF_HTTP

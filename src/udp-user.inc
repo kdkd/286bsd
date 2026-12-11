@@ -12,15 +12,15 @@
 
 proc_udp_socket:
     mov cx, 6
-    call udp_user_arguments
+    call worker_read_args
     jc syscall.invalid
-    cmp word [udp_arguments+4], 2
+    cmp word [worker_call_words+4], 2
     jne syscall.invalid
-    cmp word [udp_arguments+2], 1
+    cmp word [worker_call_words+2], 1
     je tcp_user_socket
-    cmp word [udp_arguments+2], 2
+    cmp word [worker_call_words+2], 2
     jne syscall.invalid
-    mov ax, [udp_arguments]
+    mov ax, [worker_call_words]
     test ax, ax
     jz .allocate
     cmp ax, 17
@@ -42,9 +42,9 @@ proc_udp_socket:
 
 proc_udp_bind:
     mov cx, 6
-    call udp_user_arguments
+    call worker_read_args
     jc syscall.invalid
-    mov si, [udp_arguments+4]
+    mov si, [worker_call_words+4]
     call vfs_descriptor_number
     jc syscall.invalid
     cmp byte [ss:di], VFS_TCP
@@ -55,9 +55,9 @@ proc_udp_bind:
     cmp word [ss:di+UDP_PORT], 0
     jne syscall.invalid
     mov [udp_socket], di
-    cmp word [udp_arguments], UDP_INET_BYTES
+    cmp word [worker_call_words], UDP_INET_BYTES
     jne syscall.invalid
-    mov ax, [udp_arguments+2]
+    mov ax, [worker_call_words+2]
     call udp_user_sockaddr
     jc syscall.invalid
     mov word [udp_bind_kind], RAM_UDP_ANY
@@ -118,11 +118,11 @@ proc_udp_bind:
 proc_udp_send:
     call udp_transfer_arguments
     jc syscall.invalid
-    cmp word [udp_arguments], UDP_INET_BYTES
+    cmp word [worker_call_words], UDP_INET_BYTES
     jne syscall.invalid
-    cmp word [udp_arguments+6], UDP_DATA_MAX
+    cmp word [worker_call_words+6], UDP_DATA_MAX
     ja syscall.invalid
-    mov ax, [udp_arguments+2]
+    mov ax, [worker_call_words+2]
     call udp_user_sockaddr
     jc syscall.invalid
     mov ax, [es:si+2]
@@ -166,7 +166,7 @@ proc_udp_send:
     mov si, arp_cached_mac
     call ethernet_reply
     mov si, udp_destination
-    mov cx, [udp_arguments+6]
+    mov cx, [worker_call_words+6]
     add cx, 8
     call make_icmp_header
     mov byte [tx_packet+IP+9], 17
@@ -182,7 +182,7 @@ proc_udp_send:
     call udp_copy_from_worker
     push di
     mov di, tx_packet
-    mov cx, [udp_arguments+6]
+    mov cx, [worker_call_words+6]
     add cx, 8
     call udp_packet_checksum
     not ax
@@ -193,7 +193,7 @@ proc_udp_send:
     pop di
     call send_udp
     jc udp_would_block
-    mov ax, [udp_arguments+6]
+    mov ax, [worker_call_words+6]
     jmp sys_return
 .resolve:
     mov cx, [ticks]
@@ -235,7 +235,7 @@ udp_local_send:
     cmp word [ss:di+RAM_FILE], RAM_UDP_LOOP
     je .done
 .queue:
-    mov cx, [udp_arguments+6]
+    mov cx, [worker_call_words+6]
     call udp_begin_packet
     jc .done
     mov ax, [ss:bx+UDP_PORT]
@@ -245,12 +245,12 @@ udp_local_send:
     movsw
     call udp_copy_from_worker
 .done:
-    mov ax, [udp_arguments+6]
+    mov ax, [worker_call_words+6]
     jmp sys_return
 
 udp_copy_from_worker:
-    mov cx, [udp_arguments+6]
-    mov si, [udp_arguments+8]
+    mov cx, [worker_call_words+6]
+    mov si, [worker_call_words+8]
     mov bx, [current]
     push ds
     mov ds, [user_alias+bx]
@@ -272,15 +272,15 @@ proc_udp_recv:
     jc syscall.invalid
     cmp word [ss:di+UDP_PORT], 0
     je syscall.invalid
-    mov ax, [udp_arguments+2]
+    mov ax, [worker_call_words+2]
     test ax, ax
     jz .pending
     mov cx, UDP_INET_BYTES
-    call udp_user_span
+    call worker_span
     jc syscall.invalid
-    mov ax, [udp_arguments]
+    mov ax, [worker_call_words]
     mov cx, 2
-    call udp_user_span
+    call worker_span
     jc syscall.invalid
     mov si, ax
     cmp word [es:si], UDP_INET_BYTES
@@ -290,31 +290,31 @@ proc_udp_recv:
     mov cx, [ss:di+UDP_PENDING]
     cmp cx, -1
     jne .available
-    test byte [udp_arguments+4], UDP_DONTWAIT
+    test byte [worker_call_words+4], UDP_DONTWAIT
     jnz udp_would_block
     jmp syscall.retry
 .available:
-    cmp cx, [udp_arguments+6]
+    cmp cx, [worker_call_words+6]
     jbe .length
-    mov cx, [udp_arguments+6]
+    mov cx, [worker_call_words+6]
 .length:
     mov [udp_receive_bytes], cx
     mov word [ss:di+UDP_PENDING], -1
     call udp_backing_address
     mov si, ax
-    mov di, [udp_arguments+8]
+    mov di, [worker_call_words+8]
     push ds
     mov ax, STORE_SEG
     mov ds, ax
     add si, UDP_PEER_BYTES
     rep movsb
     pop ds
-    mov di, [udp_arguments+2]
+    mov di, [worker_call_words+2]
     test di, di
     jz .copied
-    mov di, [udp_arguments]
+    mov di, [worker_call_words]
     mov word [es:di], UDP_INET_BYTES
-    mov di, [udp_arguments+2]
+    mov di, [worker_call_words+2]
     sub si, [udp_receive_bytes]
     sub si, UDP_PEER_BYTES
     mov ax, UDP_INET_HEADER
@@ -337,41 +337,21 @@ udp_would_block:
     mov ax, -2
     jmp sys_return
 
-; The syscall takes a pointer to the native argument words in stack order.
-udp_user_arguments:
-    cmp bx, 2*TTY_COUNT
-    jb .invalid
-    call vfs_user_span
-    jc .invalid
-    mov si, di
-    mov di, udp_arguments
-    push ds
-    push es
-    pop ds
-    pop es
-    shr cx, 1
-    rep movsw
-    push es
-    pop ds
-    clc
-    ret
-.invalid:
-    stc
-    ret
+%include "worker-read-args.inc"
 
 udp_transfer_arguments:
     mov cx, 12
-    call udp_user_arguments
+    call worker_read_args
     jc .invalid
-    test word [udp_arguments+4], ~UDP_DONTWAIT
+    test word [worker_call_words+4], ~UDP_DONTWAIT
     jnz .invalid
-    mov ax, [udp_arguments+10]
+    mov ax, [worker_call_words+10]
     call udp_user_descriptor
     jc .invalid
     mov [udp_socket], di
-    mov ax, [udp_arguments+8]
-    mov cx, [udp_arguments+6]
-    jmp udp_user_span
+    mov ax, [worker_call_words+8]
+    mov cx, [worker_call_words+6]
+    jmp worker_span
 .invalid:
     stc
     ret
@@ -391,7 +371,7 @@ udp_user_descriptor:
 
 udp_user_sockaddr:
     mov cx, UDP_INET_BYTES
-    call udp_user_span
+    call worker_span
     jc .invalid
     mov si, ax
     cmp word [es:si], UDP_INET_HEADER
@@ -402,20 +382,7 @@ udp_user_sockaddr:
     stc
     ret
 
-; AX is the address and CX is the byte length in the current worker.
-udp_user_span:
-    mov bx, [current]
-    mov dx, ax
-    add dx, cx
-    jc .invalid
-    cmp dx, [user_sizes+bx]
-    ja .invalid
-    mov es, [user_alias+bx]
-    clc
-    ret
-.invalid:
-    stc
-    ret
+%include "worker-span.inc"
 
 udp_ephemeral:
     mov ax, [udp_next_port]
@@ -582,7 +549,7 @@ udp_socket_loop db "127.0.0.1",0
 udp_socket_foreign db "                *.*",13,10,0
 
 %macro udp_user_bss 0
-udp_arguments resw 6
+worker_call_words resw 6
 udp_socket resw 1
 udp_destination resd 1
 udp_destination_port resw 1

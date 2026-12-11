@@ -3751,8 +3751,11 @@ async function checkWorkerEnvironment(command) {
 async function checkNativePipe(command) {
   const source = '/spool/pipe-test.c';
   const lines = [
-    'int main(void){int fd[2]; int st[3]; char b[600]; int pid,at,n,i;',
+    '#include <poll.h>',
+    'int main(void){int fd[2]; int st[3]; int events[6]; char b[600]; int pid,at,n,i;',
     'if(pipe(fd) || fstat(fd[0],st) || st[0]!=S_IFIFO) return 30;',
+    'events[0]=fd[0]; events[1]=POLLIN; events[3]=fd[1]; events[4]=POLLOUT;',
+    'if(poll(events,2,0)!=1 || events[2] || events[5]!=POLLOUT) return 41;',
     'if(read(fd[1],b,1)!=-1 || write(fd[0],"x",1)!=-1 || lseek(fd[0],0,0)!=-1) return 31;',
     'pid=fork(); if(pid<0) return 32; at=0;',
     'if(!pid){if(close(fd[1])) return 33; while(1){',
@@ -3764,6 +3767,7 @@ async function checkNativePipe(command) {
     'for(i=0;i<n;i++) b[i]=(at+i)%251;',
     'n=write(fd[1],b,n); if(n<1) return 38; at=at+n;}',
     'if(close(fd[1]) || waitpid(pid,st,0)!=pid || st[0]) return 39;',
+    'if(poll(events,2,0)!=2 || events[2]!=POLLNVAL || events[5]!=POLLNVAL) return 42;',
     'if(pipe(fd) || close(fd[0]) || write(fd[1],"x",1)!=-1 || close(fd[1])) return 40;',
     'return 0;}',
   ];
@@ -3774,7 +3778,7 @@ async function checkNativePipe(command) {
   await command('./a.out', prompt);
   await command('echo $?', '\r\n0\r\n');
   await command('rm ' + source, prompt);
-  console.log('Passed: native pipe transfers 1,537 bytes across fork and reports EOF and broken pipes.');
+  console.log('Passed: native pipe transfers 1,537 bytes across fork, and poll reports readiness and closed descriptors.');
 }
 
 async function checkStdioRedirect(command) {

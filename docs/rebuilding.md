@@ -771,8 +771,8 @@ share two native connection slots. Closing a listener frees its pending
 slot and keeps accepted connections usable.
 [OpenBSD accept(2)](https://man.openbsd.org/accept.2)
 
-Native programs on the disk-loaded server can call
-`poll(records, count, timeout_ms)` to wait on terminals, files, and sockets.
+On split-shell CF builds, call `poll(records, count, timeout_ms)` to wait
+for activity on terminals, files, or pipes. The server also supports sockets.
 Each of up to 32 records holds three 16-bit words for the descriptor,
 requested events, and reported events. Pass an `int` array with the native
 compiler. A zero timeout checks immediately, and -1 waits indefinitely.

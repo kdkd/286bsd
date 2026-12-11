@@ -9,12 +9,14 @@ SYNOPSIS
      int poll(struct pollfd *records, unsigned int count, int ms);
 
 DESCRIPTION
-     On the disk-loaded server, poll checks up to 32 descriptors.
+     On split-shell CF builds, poll checks up to 32 descriptors for
+     events on files, pipes, and terminals. Servers also support sockets.
      Each record contains three words: fd, events, and revents.
      Native C programs use an int array of three words per record.
 
      Request POLLIN for readable input and POLLOUT for writable
-     output. Check POLLERR and POLLHUP for a failed connection.
+     output. POLLERR reports an error. POLLHUP reports a closed pipe
+     writer or a failed connection.
      POLLNVAL identifies a closed or unknown descriptor. A negative
      descriptor is ignored.
 
