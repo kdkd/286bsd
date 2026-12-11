@@ -1,0 +1,23 @@
+TEE(1)                      286BSD Commands                      TEE(1)
+
+NAME
+     tee - copy input to standard output and files
+
+SYNOPSIS
+     tee [-a] [file ...]
+
+DESCRIPTION
+     On disk-loaded shells, tee copies piped or redirected input to
+     standard output and each named file. Use -a to append. With no
+     files, tee copies to standard output alone. Use -- before a file
+     name beginning with a hyphen.
+
+     Use /spool for output from a disk file or a pipe backed by disk.
+     Each spool file holds up to 65,535 bytes. When tee writes several
+     files, it reads the saved input once for each destination. It
+     continues copying to the other destinations after an output error
+     and returns status 1.
+
+EXAMPLES
+     make world | tee /spool/build.log
+     date | tee -a /spool/changes.log /spool/backup.log

@@ -963,7 +963,7 @@ syslog_path db "/var/log/messages",0
 no_file db "No such file",13,10,0
 no_file_end:
 not_dir db "Not a directory",13,10,0
-not_writable db "Read-only filesystem, invalid path, or RAM filesystem full",13,10,0
+not_writable db "Read-only filesystem, invalid path, or no space",13,10,0
 dir_nonempty db "Directory not empty",13,10,0
 mode_readonly db "-r--r--r--  ",0
 mode_text db "-rw-r--r--  ",0

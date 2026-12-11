@@ -100,6 +100,7 @@ split(1) - divide a file into pieces by byte or line count
 syslogd(1) - receive and record UDP syslog messages
 tail(1) - display the end of a file
 tar(1) - create, list or extract a tar archive
+tee(1) - copy input to standard output and files
 telnet(1) - connect to a remote Telnet server
 test(1) - evaluate a shell condition
 top(1) - display process activity

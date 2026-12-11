@@ -463,6 +463,11 @@ try {
     const answer = Buffer.from('BSD\r\n'.repeat(308)).subarray(0, 1537);
     const checksum = createHash('md5').update(answer).digest('hex');
     await command('yes BSD | head -c 1537 | md5', '\r\n' + checksum + '\r\n');
+    await command('yes BSD | head -c 1537 | tee /spool/tee-a /spool/tee-b | md5', '\r\n' + checksum + '\r\n');
+    await command('cmp -s /spool/tee-a /spool/tee-b && echo tee-ok', '\r\ntee-ok\r\n');
+    await command('md5 -q /spool/tee-a', '\r\n' + checksum + '\r\n');
+    await command('rm /spool/tee-a /spool/tee-b');
+    await command('man tee | head -n 1', '\r\nTEE(1)');
     await command('echo alpha | paste -d , - -', '\r\nalpha,\r\n');
     await command("printf '%s %04x\\n' ready 0x2a", '\r\nready 002a\r\n');
     await command("echo alpha beta | xargs -n1 printf '[%s]\\n'", '\r\n[alpha]\r\n[beta]\r\n');

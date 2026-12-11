@@ -9,6 +9,7 @@ shell_import "files_bsd_last_slash", bsd_last_slash
 shell_import "files_build_world", build_world
 shell_import "files_cc_source", cc_source
 shell_import "files_check_new_path", check_new_path
+shell_import "files_cmd_cat_raw", cmd_cat_raw
 shell_import "files_cmd_make.default_kernel", cmd_make.default_kernel
 shell_import "files_cmd_make.kernel", cmd_make.kernel
 shell_import "files_cmd_make.world", cmd_make.world
@@ -86,6 +87,7 @@ shell_import "files_print_dword_base", print_dword_base
 shell_import "files_print_hex", print_hex
 shell_import "files_print_number", print_number
 shell_import "files_print_space", print_space
+shell_import "files_print_stderr", print_stderr
 shell_import "files_redirect_path", redirect_path
 shell_import "files_resolve_path", resolve_path
 shell_import "files_root_buffer_a", root_buffer_a
