@@ -726,6 +726,14 @@ try {
         await command('head -c 4294967296 ../big.bin', 'usage: head');
         await command('echo $?', '\r\n1\r\n');
         console.log('Passed: head -c streams exact binary prefixes from FAT16, spill files, and buffered stdin.');
+        await command('exec 3< ../big.bin', 'at286% ');
+        await command('head -c 65537 <&3 > /dev/null', 'at286% ');
+        await command('echo $?', '\r\n0\r\n');
+        await command('cat <&3 | md5', '\r\n' + hash(large.subarray(65537)) + '\r\n');
+        await command('exec 3< ../big.bin', 'at286% ');
+        await command('tail -c 128 <&3 | md5', '\r\n' + hash(large.subarray(-128)) + '\r\n');
+        await command('exec 3<&-', 'at286% ');
+        console.log('Passed: redirected FAT16 descriptors preserve shared offsets beyond 64 KiB.');
         for (const count of [0, 3, 1024, 1025, 3000]) {
           const expected = hash(large.subarray(0, count));
           await command(`cat ../big.bin | /usr/bin/head -c ${count} - | md5`, `\r\n${expected}\r\n`);
@@ -930,7 +938,7 @@ try {
       await command('echo $?', '\r\n1\r\n');
       await command('/tmp/fdcat /spool/output', boundary.toString('latin1'));
       await command('rm /spool/output', 'at286% ');
-      await command('fault > /spool/fault-output', 'kernel: user task faulted; restarting session shell');
+      await command('fault > /spool/fault-output', 'kernel: user task faulted, restarting shell');
       await command('rm /spool/fault-output', 'at286% ');
       await checkSpoolUsage(command, 0, 56);
       await command('cd /dos/docs', 'at286% ');

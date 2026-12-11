@@ -3504,7 +3504,7 @@ async function checkNestedScripts(serial) {
     await command('echo $?', '\r\n9\r\n');
     await command('write /tmp/outer . /spool/leaf.sh ; echo resumed', prompt);
     await command('sh /tmp/outer', '\r\nleaf\r\nresumed\r\n');
-    await command('sh /spool/fault-outer.sh', 'kernel: user task faulted; restarting session shell');
+    await command('sh /spool/fault-outer.sh', 'kernel: user task faulted, restarting shell');
     for (let index = 0; index < 2; index++) {
       const recursive = await command('. /spool/self.sh', 'sh: no space for another sourced file');
       assert.equal(recursive.match(/\r\nlevel(?=\r\n)/g)?.length, 4, recursive);
@@ -11297,7 +11297,7 @@ try {
       await command('echo $?', '\r\n53\r\n');
       console.log('Passed: native command search handles multiple directories and the boot script restores PATH.');
     }
-    await command('fault', 'kernel: user task faulted; restarting session shell');
+    await command('fault', 'kernel: user task faulted, restarting shell');
     const startupOrder = shell ? '\r\nboot-script\r\nlocal-script\r\n' : '\r\nboot-script\r\n';
     const startup = await command('cat /spool/startup', startupOrder);
     assert.equal(startup.split('\r\nboot-script\r\n').length, 2);

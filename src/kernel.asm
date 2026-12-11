@@ -2051,10 +2051,10 @@ sysvec:
 %if ($-sysvec)/2 != SYS_LAST_CALL+1
     %error Syscall table and dispatch limit do not agree
 %endif
-fault_msg db 13,10,"kernel: user task faulted; restarting session shell",13,10,0
+fault_msg db 13,10,"kernel: user task faulted, restarting shell",13,10,0
 panic_msg db 13,10,"panic: unexpected kernel trap",13,10,0
-mode_error db "Use real-mode DOS without EMM386/JEMM.",13,10,"$"
-mem_error db "286BSD needs more conventional memory.",13,10,"$"
+mode_error db "Real-mode DOS required.",13,10,"$"
+mem_error db "Need more conventional memory.",13,10,"$"
 boot_msg db "286BSD ",BSD_RELEASE," (AT) #0",13,10
 %ifdef CF_COMMAND_OVERLAYS
          db "cpu0: "
@@ -2071,7 +2071,7 @@ boot_bios_parallel db "0",13,10
 %else
          db "cpu0: 80286 instruction set, protected mode",13,10
 %endif
-         db "kernel: PIT scheduler, ring-3 processes",13,10
+         db "kernel: PIT scheduler, ring 3",13,10
 %ifdef CF_COMMAND_OVERLAYS
          db 0
 vga_boot_msg:

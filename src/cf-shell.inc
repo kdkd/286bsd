@@ -47,7 +47,6 @@ cf_shell_load:
     call cf_read_checked
     jc .failed
     popa
-    clc
     ret
 .failed:
     popa
@@ -86,7 +85,6 @@ cf_shell_check_header:
     jne .bad
     cmp word [es:di+18], shell_image_checksum
     jne .bad
-    clc
     ret
 .bad:
     stc
