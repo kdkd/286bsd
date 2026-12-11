@@ -818,6 +818,9 @@ assignments. Make prints one line per query and exits. References
 such as `$(CC)` stay literal in this output. The default machine
 and architecture are both `i286`. `.CURDIR` and `.OBJDIR` report
 make's working directory, including when set with `-C`.
+Use variables in a rule name such as `$(PROG): $(OBJS)` and in `.PHONY`
+lists. A rule name must expand to one target. Make expands the name
+using assignments above the rule and any command-line overrides.
 In recipes and prerequisites, `${NAME:Udefault}` supplies a default for
 an undefined variable, and `${NAME:Dtext}` supplies text only when the
 variable is defined. Each reference supports one modifier. Its value

@@ -9,36 +9,16 @@ make_first_target:
     cmp byte [di], '#'
     je .line
 %ifdef CF_COMMAND_OVERLAYS
-    cmp byte [di], 9
-    je .line
     call make_phony_rule
     jnc .line
     push si
     push cx
     mov si, di
     mov cx, bx
-.scan:
-    lodsb
-    cmp al, '='
-    je .assignment
-    cmp al, ':'
-    je .possible_rule
-    loop .scan
-    jmp .assignment
-.possible_rule:
-    cmp cx, 1
-    jbe .rule
-    cmp byte [si], '='
-    je .assignment
-.rule:
+    call make_rule_separator
     pop cx
     pop si
-    jmp .select
-.assignment:
-    pop cx
-    pop si
-    jmp .line
-.select:
+    jc .line
 %endif
     mov si, di
     xor cx, cx

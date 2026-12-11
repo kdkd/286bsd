@@ -5075,6 +5075,14 @@ async function checkMakeSyntax(serial) {
       'empty:', '\t@echo "empty [$^]"',
       'marker:', '\t@echo marker reached', 'stop:', '\t@false', '',
     ].join('\n')],
+    ['make-rule-names.mk', [
+      'NAME=first', 'PREFIX=/spool/make-name-', 'FILE=${INPUT:Uout.s}',
+      '.PHONY: $(PREFIX)$(NAME) ${MARKER:Umarker}',
+      '$(PREFIX)$(NAME): marker', '\t@echo first $@',
+      'NAME=second', '.PHONY: $(PREFIX)$(NAME)',
+      '$(PREFIX)$(NAME):', '\t@echo second ${.TARGET}',
+      '$(PREFIX)${FILE:S/.s$/.o/}:', '\t@echo suffix $@', '',
+    ].join('\n')],
   ]) {
     writeFileSync(input, contents);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, input]);
@@ -5120,6 +5128,13 @@ async function checkMakeSyntax(serial) {
       '\r\nfirst /spool/host.bin\r\nall /spool/host.bin /spool/source.c /spool/host.bin /spool/source.c\r\n' +
       'unique /spool/host.bin /spool/source.c\r\n');
     await command('make -f /spool/make-deps.mk empty', '\r\nempty []\r\n');
+    await command('write /spool/make-name-first existing', prompt);
+    await command('write /spool/make-name-second existing', prompt);
+    await command('make -f /spool/make-rule-names.mk', '\r\nfirst /spool/make-name-first\r\n');
+    await command('make -f /spool/make-rule-names.mk /spool/make-name-second', '\r\nsecond /spool/make-name-second\r\n');
+    await command('make -f /spool/make-rule-names.mk NAME=cli', '\r\nfirst /spool/make-name-cli\r\n');
+    await command('make -f /spool/make-rule-names.mk /spool/make-name-out.o', '\r\nsuffix /spool/make-name-out.o\r\n');
+    await command('make -f /spool/make-rule-names.mk -V NAME', '\r\nsecond\r\n');
     const multiple = await command('make -f /spool/make-lex.mk /spool/make-plain quiet', 'quiet-mode');
     assert.ok(multiple.includes('cc: wrote /spool/make-plain\r\n'), multiple);
     await command('make -f /spool/make-deps.mk INPUTS=/spool/source.c alias marker',
@@ -5198,6 +5213,7 @@ async function checkMakeSyntax(serial) {
   });
   writeFileSync(disk, clean);
   console.log('Passed: make skips .PHONY for default selection, expands BSD target and prerequisite variables, and previews recipes.');
+  console.log('Passed: make expands rule names and .PHONY lists using preceding assignments and command-line overrides.');
   console.log('Passed: make imports exported values, honors empty settings and conditional defaults, and scopes command-line overrides to one build.');
   console.log('Passed: make -V prints raw values and blank unset values without running recipes or bootstrap targets.');
   console.log('Passed: make previews and builds an implicit source through variables and rejects recursive expansion.');

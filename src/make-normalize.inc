@@ -117,6 +117,8 @@ overlay_make_load_manifest:
     jcxz .done
     jmp .recipe
 .done:
+    call make_expand_rule_names
+    jc .read_error
     mov cx, [U(make_cli_size)]
     mov ax, di
     add ax, cx
@@ -160,6 +162,190 @@ overlay_make_load_manifest:
     jmp make_rule_error
 
 %include "make-first.inc"
+
+; Resolve rule names against preceding assignments and the command line.
+; The folded manifest in compiler scratch is the input for the second pass.
+make_expand_rule_names:
+    mov si, U(make_manifest_buffer)
+    mov cx, di
+    sub cx, si
+    push cx
+    mov di, U(cc_source)
+    rep movsb
+    pop cx
+    mov si, U(cc_source)
+    mov bp, U(make_manifest_buffer)
+.line:
+    call next_text_line
+    jc .done
+    mov ax, bp
+    sub ax, U(make_manifest_buffer)
+    mov [U(make_manifest_size)], ax
+    push si
+    push cx
+    call make_expand_rule_line
+    pop cx
+    pop si
+    jnc .line
+    ret
+.done:
+    mov di, bp
+    clc
+    ret
+
+make_expand_rule_line:
+    push si                    ; Physical end, including the line ending.
+    mov si, di
+    mov cx, bx
+    call make_rule_separator
+    jc .literal
+    call make_phony_rule
+    mov ah, 0
+    adc ah, 0
+    jz .phony
+    lea bx, [si-1]             ; Only expand the name before the colon.
+    jmp .span
+.phony:
+    add bx, di                 ; Expand the entire .PHONY declaration.
+.span:
+    mov si, di
+    mov cx, bx
+    sub cx, si
+    jcxz .literal
+    push cx
+    mov al, '$'
+    repne scasb
+    pop cx
+    mov di, si
+    jne .literal
+    push ax
+    push bx
+    mov di, U(build_args)
+    mov dx, MAKE_REFERENCE_DEPTH
+    call make_recipe_text
+    pop bx
+    pop ax
+    jc .invalid
+    mov si, U(build_args)
+    mov cx, di
+    sub cx, si
+    test ah, ah
+    jz .copy_name
+    call make_single_rule_name
+    jc .invalid
+.copy_name:
+    call make_write_rule_span
+    jc .invalid
+    mov di, bx
+.literal:
+    pop cx
+    mov si, di
+    sub cx, si
+    jmp make_write_rule_span
+.invalid:
+    pop si
+    stc
+    ret
+
+; Find the top-level colon while skipping recipes, assignments and the
+; delimiters inside make references. SI ends just past a rule separator.
+make_rule_separator:
+    cmp byte [si], 9
+    je .missing
+.scan:
+    jcxz .missing
+    lodsb
+    dec cx
+    cmp al, '='
+    je .missing
+    cmp al, ':'
+    je .colon
+    cmp al, '$'
+    jne .scan
+    jcxz .missing
+    mov al, [si]
+    cmp al, '$'
+    je .literal
+    cmp al, '('
+    je .paren
+    cmp al, '{'
+    jne .scan
+    mov ah, '}'
+    jmp .reference
+.paren:
+    mov ah, ')'
+.reference:
+    inc si
+    dec cx
+    mov dx, MAKE_REFERENCE_DEPTH
+    call make_reference_end
+    jnc .scan
+    ret
+.literal:
+    inc si
+    dec cx
+    jmp .scan
+.colon:
+    jcxz .found
+    cmp byte [si], '='
+    je .missing
+.found:
+    clc
+    ret
+.missing:
+    stc
+    ret
+
+make_single_rule_name:
+.leading:
+    jcxz .bad
+    cmp byte [si], ' '
+    ja .end
+    inc si
+    dec cx
+    jmp .leading
+.end:
+    mov di, si
+    add di, cx
+.trim:
+    cmp byte [di-1], ' '
+    ja .length
+    dec di
+    dec cx
+    jmp .trim
+.length:
+    cmp cx, FILE_NAME
+    jae .bad
+    mov di, si
+    mov dx, cx
+.name:
+    mov al, [di]
+    cmp al, ' '
+    jbe .bad
+    cmp al, ':'
+    je .bad
+    inc di
+    dec dx
+    jnz .name
+    clc
+    ret
+.bad:
+    stc
+    ret
+
+make_write_rule_span:
+    mov di, bp
+    mov ax, di
+    add ax, cx
+    cmp ax, U(make_manifest_buffer)+MAKE_MANIFEST_MAX
+    ja .full
+    rep movsb
+    mov bp, di
+    clc
+    ret
+.full:
+    stc
+    ret
 
 ; Decode command-line assignments once into the idle dependency buffer.
 ; Lookups read them after file assignments, including inside conditionals.
