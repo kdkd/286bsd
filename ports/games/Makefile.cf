@@ -1,8 +1,11 @@
-games: text-games primes stories /spool/bin/banner
-.PHONY: games text-games primes stories
+games: text-games primes stories /spool/bin/banner reversi-man
+.PHONY: games text-games primes stories reversi-man
 text-games: /spool/bin/arithmetic /spool/bin/bcd /spool/bin/caesar /spool/bin/factor /spool/bin/fortune /spool/bin/hangman /spool/bin/morse /spool/bin/number /spool/bin/ppt /spool/bin/reversi
 primes: /spool/bin/primes
 stories: /spool/bin/zinfo /spool/bin/zrun
+reversi-man:
+	mkdir -p /spool/man/man6
+	cp /usr/src/ports/games/reversi.6 /spool/man/man6/reversi.6
 /spool/bin/arithmetic: /usr/src/ports/games/arithmetic.c
 /spool/bin/banner: /usr/src/ports/games/banner.c
 /spool/bin/bcd: /usr/src/ports/games/bcd.c

@@ -8,6 +8,15 @@ cmd_man:
     je .keyword
     cmp word [si], '-f'
     je .name
+    mov byte [U(man_where)], 0
+    cmp word [si], '-w'
+    jne .section
+    cmp byte [si+2], ' '
+    jne .usage
+    inc byte [U(man_where)]
+    add si, 2
+    call skip_spaces
+.section:
     mov byte [U(man_section)], '1'
     mov byte [U(man_explicit)], 0
     mov al, [si]
@@ -140,11 +149,33 @@ cmd_man:
     mov si, U(man_path)
 %ifdef CF_ROOT
     call lookup_system
+%ifdef CF_COMMAND_OVERLAYS
+    jnc .show_page
+%else
     jnc cmd_more
+%endif
+%endif
+%ifdef CF_COMMAND_OVERLAYS
+    mov si, U(man_package_prefix)
+    mov di, U(root_buffer_a)
+    call copy_string
+    dec di
+    mov si, U(man_path)+man_base_size
+    call copy_string
+    mov si, U(root_buffer_a)
+    call spool_stat
+    jc .reference_page
+    test ax, ax
+    jnz .show_page
+.reference_page:
+    mov si, U(man_path)
 %endif
     call source_find
 %ifdef CF_COMMAND_OVERLAYS
     jc .next_section
+    mov si, U(man_path)
+    cmp byte [U(man_where)], 0
+    jne .print_path
 %else
     jc .missing
 %endif
@@ -152,6 +183,13 @@ cmd_man:
     mov si, U(man_path)
     jmp cmd_more
 %ifdef CF_COMMAND_OVERLAYS
+.show_page:
+    cmp byte [U(man_where)], 0
+    je cmd_more
+.print_path:
+    call print
+    say newline
+    jmp ok
 .next_section:
     cmp byte [U(man_explicit)], 0
     jne .missing
@@ -223,10 +261,13 @@ man_intro db "INTRO(1)  286BSD General Commands",13,10
 %endif
 man_missing db "No manual entry",13,10,0
 man_reference db "FreeBSD 2.2.8 reference page",13,10,13,10,0
-man_directory db "/usr/share/man/man"
+man_directory db "/usr/share"
+man_base_size equ $-man_directory
+              db "/man/man"
 man_section_offset equ $-man_directory
               db "1/",0
 %ifdef CF_COMMAND_OVERLAYS
+man_package_prefix db "/spool",0
 man_index db "/usr/share/man/whatis",0
 man_topic_man db "man",0
 man_topic_apropos db "apropos",0
@@ -285,10 +326,11 @@ man_lib_aliases:
     dw U(man_topic_fprintf), U(man_topic_snprintf)
     dw 0
 man_no_match db "No matching manual entries",13,10,0
-man_query_usage db "usage: man [-f NAME | -k KEYWORD | [SECTION] PAGE]",13,10
+man_query_usage db "usage: man [-f NAME | -k KEYWORD | [-w] [SECTION] PAGE]",13,10
                 db "       apropos KEYWORD | whatis NAME",13,10,0
 man_section db '1'
 man_explicit db 0
+man_where db 0
 man_suffix dw 0
 %endif
 %endmacro

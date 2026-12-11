@@ -4,7 +4,7 @@ NAME
      man, apropos, whatis - display and search manual pages
 
 SYNOPSIS
-     man [section] page
+     man [-w] [section] page
      man -f name
      man -k keyword
      whatis name
@@ -12,7 +12,11 @@ SYNOPSIS
 
 DESCRIPTION
      man opens a manual page. If no section is given, man starts in
-     section 1 and tries other sections in order.
+     section 1 and tries other sections in order. Use -w to print the
+     page's path.
+
+     The CF shell also reads package manuals from /spool/man/manN,
+     where N is the section number. Name each file topic.N.
 
      apropos and man -k search the names and descriptions of installed
      pages. Quote a phrase containing spaces. whatis and man -f match
