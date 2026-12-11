@@ -32,6 +32,8 @@ void perror(const char *);
 int fileno(FILE *);
 FILE *freopen(const char *, const char *, FILE *);
 int rename(const char *, const char *);
+ssize_t getdelim(char **, size_t *, int, FILE *);
+ssize_t getline(char **, size_t *, FILE *);
 #endif
 int getchar(void);
 int fgetc(FILE *);

@@ -179,6 +179,7 @@ ia16_error_table:
     dw 47, ia16_address_family
     dw 63, ia16_name_too_long
     dw 78, ia16_not_implemented
+    dw 84, ia16_overflow
 ia16_error_table_end:
 ia16_no_error db "No error",0
 ia16_no_entry db "No such file or directory",0
@@ -195,6 +196,7 @@ ia16_range_error db "Result too large",0
 ia16_address_family db "Address family not supported",0
 ia16_name_too_long db "File name too long",0
 ia16_not_implemented db "Function not implemented",0
+ia16_overflow db "Value too large for data type",0
 ia16_unknown_error db "Unknown error",0
 
 section .rodata.ia16_diagnostic progbits alloc noexec nowrite align=1

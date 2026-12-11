@@ -19,6 +19,7 @@
 #define USHRT_MAX (2U * SHRT_MAX + 1U)
 #define INT_MIN (-INT_MAX - 1)
 #define INT_MAX __INT_MAX__
+#define SSIZE_MAX INT_MAX
 #define UINT_MAX (2U * INT_MAX + 1U)
 #define LONG_MIN (-LONG_MAX - 1L)
 #define LONG_MAX __LONG_MAX__

@@ -810,6 +810,10 @@ SECTIONS {
       'locale.c', 'netdb.c', 'path.c', 'select.c', 'sleep.c', 'sort.c', 'strftime.c', 'termcap.c']) {
       writeFileSync(join(directory, source), readFileSync(new URL('./ia16-' + source, import.meta.url)));
     }
+    const getline = readFileSync(new URL('./ia16-getline.c', import.meta.url), 'ascii');
+    const streamFlags = layoutValue('worker_environment') + Number(constant('WORKER_ENV_BYTES'));
+    writeFileSync(join(directory, 'getline.c'),
+      `#define NATIVE_STDIO_FLAGS ${streamFlags}\n#define NATIVE_STDIO_ERROR ${constant('STDIO_ERROR')}\n` + getline);
     const sysconf = readFileSync(new URL('./ia16-sysconf.c', import.meta.url), 'ascii');
     writeFileSync(join(directory, 'sysconf.c'),
       `#define NATIVE_ARG_BYTES ${constant('EXEC_ARG_BYTES')}\n` +

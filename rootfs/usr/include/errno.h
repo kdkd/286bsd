@@ -16,4 +16,5 @@ extern int errno;
 #define EAFNOSUPPORT 47
 #define ENAMETOOLONG 63
 #define ENOSYS 78
+#define EOVERFLOW 84
 #endif
