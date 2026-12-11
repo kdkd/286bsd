@@ -13,6 +13,10 @@ arithmetic. The AT reset follows the keyboard-controller path of
 FreeBSD's `cpu_reset()`.
 The packaged `bcd` retains the original 48-column card layout and
 punch patterns from FreeBSD 2.2.8.
+The packaged `banner` reads glyphs from the FreeBSD 2.2.8 banner font
+on CF and draws them with the native C compiler's runtime. The font
+notice is in `ports/games/banner.c`.
+[FreeBSD 2.2.8 banner source](https://cgit.freebsd.org/src/tree/usr.bin/banner/banner.c?h=release/2.2.8)
 The `strlen` and `strcmp` routines follow the original FreeBSD pointer walks.
 The unmodified source and the notices are in `vendor/freebsd-2.2.8`.
 To regenerate the imports and reference pages with `mandoc`, run

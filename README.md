@@ -776,9 +776,11 @@ files and directories in `/spool` and creates empty files for missing paths.
 Use `touch -c` to update only existing entries.
 Use `touch -t [[CC]YY]MMDDhhmm[.SS]` to set an explicit UTC modification time.
 The workstation and server images install native ports in `/spool/bin`
-and add it to root's search path. Both include `arithmetic`, `caesar`,
+and add it to root's search path. Both include `arithmetic`, `banner`, `caesar`,
 `factor`, `fortune`, `hangman`, `morse`, `number`, `zinfo`, and `zrun`. Try
 `echo 'SOS 286' | morse -s | morse -r` from a console or Telnet session.
+Use `banner -w 40 286BSD | more` to page through a sign drawn with the
+Berkeley font.
 `caesar 13` rotates text by 13 positions. With no argument, `caesar`
 guesses the rotation of an English passage using integer letter scores.
 Both CF images include `compress` and `zcat` for BSD `.Z` archives with

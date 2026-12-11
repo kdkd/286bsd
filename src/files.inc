@@ -257,6 +257,7 @@ show_entry:
 .ordinary:
 %endif
     pusha
+%ifndef CF_COMMAND_OVERLAYS
     push si
     cmp byte [U(long_listing)], 0
     je .name
@@ -285,6 +286,7 @@ show_entry:
     call print_char
 .name:
     pop si
+%endif
     call print
     say newline
     popa
@@ -966,7 +968,9 @@ not_dir db "Not a directory",13,10,0
 not_writable db "Read-only filesystem, bad path, or full",13,10,0
 dir_nonempty db "Directory not empty",13,10,0
 mode_readonly db "-r--r--r--  ",0
+%ifndef CF_COMMAND_OVERLAYS
 mode_text db "-rw-r--r--  ",0
+%endif
 mode_dir db "drwxr-xr-x  ",0
 mode_command db "-r-xr-xr-x  ",0
 cwd_path times FILE_NAME db 0

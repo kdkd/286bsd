@@ -1,0 +1,19 @@
+BANNER(6)                 286BSD Games                 BANNER(6)
+
+NAME
+     banner - print large letters using number signs
+
+SYNOPSIS
+     banner [-w width] [message ...]
+
+DESCRIPTION
+     Display a message as a sideways banner using the Berkeley font.
+     The default width is 132 columns. The -w option accepts widths
+     from 1 through 132. With no message, read one line of standard
+     input. A message can contain up to 160 bytes.
+
+EXAMPLE
+     banner -w 40 286BSD | more
+
+SEE ALSO
+     bcd(6), morse(6)

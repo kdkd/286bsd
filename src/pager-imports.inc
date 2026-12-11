@@ -40,7 +40,6 @@ shell_import "pager_ls_time", ls_time
 shell_import "pager_mode_command", mode_command
 shell_import "pager_mode_dir", mode_dir
 shell_import "pager_mode_readonly", mode_readonly
-shell_import "pager_mode_text", mode_text
 shell_import "pager_native_open_file", native_open_file
 shell_import "pager_newline", newline
 shell_import "pager_next_text_line", next_text_line

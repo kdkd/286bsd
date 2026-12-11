@@ -890,6 +890,7 @@ ls_print_item:
     ret
 
 ls_mode_device db "crw-r--r--  ",0
+mode_text db "-rw-r--r--  ",0
 
 ; Print a 32-bit size in bytes or rounded binary units.
 ls_print_size:
