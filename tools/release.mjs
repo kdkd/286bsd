@@ -538,7 +538,7 @@ try {
     await command('echo $?', '\r\n1\r\n');
     await command('zrun /spool/midnight.z3', storySignal);
     await command('date 2402291722.00', '2024-02-29 17:22:');
-    await command('write /tmp/task.c int main(int argc, char **argv){ if(argc!=2 || getchar()!=-1) return 9; puts(argv[1]); return 0; }');
+    await command('write /tmp/task.c int main(int argc, char **argv){ int i; if(argc<2 || getchar()!=-1) return 9; for(i=1;i<argc;i++) puts(argv[i]); return 0; }');
     await command('cc -o /tmp/task /tmp/task.c', 'cc: wrote /tmp/task');
     const schedules = [
       '22 17 29 2 4 /tmp/task calendar-match',
@@ -565,6 +565,15 @@ try {
     const rejected = await command('cron -n /tmp/badcron', '\r\ncron: invalid entry or job failed\r\n');
     assert.match(rejected, /\r\nafter-failed-job\r\n/);
     assert.doesNotMatch(rejected, /\r\nwrong-invalid\r\n|cannot read crontab/);
+    await command('echo $?', '\r\n1\r\n');
+    await command(`printf '%s\\n' '* * * * * /tmp/task "two words" "" a\\ b c d e f' > /tmp/argcron`);
+    await command('cron -n /tmp/argcron', '\r\ntwo words\r\n\r\na b\r\nc\r\nd\r\ne\r\nf\r\n');
+    await command('echo $?', '\r\n0\r\n');
+    await command('append /tmp/badcron * * * * * /tmp/task overflow b c d e f g h');
+    await command(`printf '%s\\n' '* * * * * /tmp/task "unterminated' >> /tmp/badcron`);
+    const badArguments = await command('cron -n /tmp/badcron', '\r\nafter-failed-job\r\n');
+    assert.equal(badArguments.match(/\r\ncron: invalid entry or job failed/g)?.length, 4, badArguments);
+    assert.doesNotMatch(badArguments, /\r\n(?:overflow|unterminated)\r\n/);
     await command('echo $?', '\r\n1\r\n');
     await command('fetch', '\r\nusage: fetch ');
     await command('ftpget', '\r\nusage: ftpget ');

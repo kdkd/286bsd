@@ -15,8 +15,9 @@ DESCRIPTION
      once and exit. The background form is cron /spool/crontab &.
 
      Each entry has five fields, then the absolute path to a native
-     executable and one optional argument. Separate fields with spaces
-     or tabs. Blank lines and lines starting with # are ignored.
+     executable and up to seven arguments. Separate fields and arguments
+     with spaces or tabs. Blank lines and lines starting with # are
+     ignored.
 
      Use * for every value, 4-8 for a range, or 1,4-8 for a list.
      Add /N to a range or * to select every Nth value, starting at
@@ -33,9 +34,11 @@ DESCRIPTION
      both day fields must match. Lines may contain up to 159 characters.
 
      Jobs inherit cron's working directory, standard output, and
-     standard error. Standard input is closed. Entries use literal
-     arguments. A job that spans several minutes can delay the next
-     check. Cron skips minutes that elapsed while it was busy.
+     standard error. Standard input is closed. Single and double quotes
+     group literal arguments, including empty ones. A backslash quotes
+     the next character outside single quotes. Cron starts programs
+     directly. A long job can delay the next check, and cron skips
+     minutes that elapsed while it was busy.
 
      The one-shot exit status is 0 on success and 1 on a crontab, clock,
      or job failure. Invalid command line arguments return 2.
@@ -44,4 +47,4 @@ EXAMPLE
      0 2 * * * /spool/bin/backup /spool/data
 
 SEE ALSO
-     date(1), fork(2), waitpid(2), execl(3)
+     date(1), fork(2), waitpid(2), execv(3)

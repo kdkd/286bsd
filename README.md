@@ -159,11 +159,11 @@ replaces nonprintable bytes, and saves up to 72 characters per record in the
 same persistent eight-entry log as `logger`.
 
 The server image includes `cron` for scheduled native jobs. Put entries
-such as `0 2 * * * /spool/bin/backup /spool/data` in `/spool/crontab`.
-Use `cron -n /spool/crontab` to run the jobs due in the current UTC minute.
-Add `cron /spool/crontab &` to `/root/rc` to start it at boot. The daemon
-reopens the file each minute and runs jobs sequentially. See `man 1 cron`
-for the accepted fields and argument syntax.
+such as `0 2 * * * /spool/bin/backup /spool/data` in `/root/crontab`.
+The default `/etc/rc.local` starts cron at boot when this file exists.
+Use `cron -n /root/crontab` to run the jobs due in the current UTC minute.
+The daemon reopens the file each minute and runs jobs sequentially.
+See `man 1 cron` for the accepted fields and argument syntax.
 
 Use `/spool/bin/fetch -o /spool/demo.c http://192.0.2.1:8000/demo.c`
 to download a file over HTTP. The host may be a numeric IPv4 address or

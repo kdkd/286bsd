@@ -9,6 +9,7 @@
 #define FIELD_STAR 1
 #define FIELD_MATCH 2
 #define MAX_STEP 32767
+#define MAX_ARGS 8
 
 int readln(int fd, char *line)
 {
@@ -126,27 +127,40 @@ int match(char *line, char *clock)
 
 int run(char *line, int fd)
 {
+    char *args[MAX_ARGS+1];
+    char *in=line,*out=line;
     int status[1];
-    char *end=line,*arg;
-    int pid;
+    int argc=0, quote, ch, pid;
 
-    while (*end>32) end++;
-    arg=end;
-    while (*arg==' ' || *arg==9) arg++;
-    *end=0;
-    if (*arg) {
-        end=arg;
-        while (*end>32) end++;
-        while (*end==' ' || *end==9) *end++=0;
-        if (*end) return -1;
+    while (*in) {
+        if (argc==MAX_ARGS) return -1;
+        args[argc++]=out;
+        quote=0;
+        while (*in) {
+            ch=*in;
+            if (!quote && (ch==' ' || ch==9)) break;
+            in++;
+            if (ch==quote) quote=0;
+            else if (!quote && (ch==39 || ch==34)) quote=ch;
+            else {
+                if (ch==92 && quote!=39) {
+                    if (!*in) return -1;
+                    ch=*in++;
+                }
+                *out++=ch;
+            }
+        }
+        if (quote) return -1;
+        while (*in==' ' || *in==9) in++;
+        *out++=0;
     }
+    args[argc]=0;
     pid=fork();
     if (pid<0) return -1;
     if (!pid) {
         close(fd);
         close(0);
-        if (*arg) execl(line,line,arg,0);
-        else execl(line,line,0);
+        execv(args[0],args);
         exit(127);
     }
     if (waitpid(pid,status,0)!=pid) return -1;
