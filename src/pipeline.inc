@@ -997,7 +997,7 @@ shell_arg_byte:
 
 pipeline_syntax:
 %ifdef CF_COMMAND_OVERLAYS
-    cmp byte [U(group_capture_active)], 0
+    test byte [U(group_capture_active)], GROUP_PIPE_ACTIVE
     je .ordinary
     call group_capture_error
     stc

@@ -27,6 +27,7 @@ drop_session:
     call spool_stage_release
     call script_frames_release
     call vfs_close_handles
+    call capture_group_reset
 %ifdef CF_AS_STORAGE
     call spool_work_release
 %endif
@@ -2019,6 +2020,10 @@ proc_capture:
     je .drop_input
     cmp al, CAPTURE_PIPE_NEXT
     je .next_stage
+    cmp al, CAPTURE_GROUP_BEGIN
+    je capture_group_begin
+    cmp al, CAPTURE_GROUP_END
+    je capture_group_end
     and ah, 1
     mov [capture_stderr+bx], ah
     test al, al
@@ -2139,6 +2144,63 @@ capture_byte:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
+; The group writes into a separate terminal buffer while each inner pipe
+; continues to use the terminal's ordinary capture and spool state.
+capture_group_begin:
+    mov cx, [capture_group_base+bx]
+    or cx, [capture_on+bx]
+    jnz capture_group_invalid
+    imul cx, bx, PIPE_CAPACITY/2
+    add cx, CAPTURE_GROUP_POOL
+    mov [capture_group_base+bx], cx
+    mov word [capture_group_size+bx], 0
+    and ah, CAPTURE_STDERR_FLAG >> 8
+    mov [capture_group_stderr+bx], ah
+    jmp vfs_empty
+
+capture_group_end:
+    mov si, [capture_group_base+bx]
+    test si, si
+    jz capture_group_invalid
+    call capture_group_reset
+    mov cx, [capture_group_size+bx]
+    cmp cx, PIPE_CAPACITY
+    ja capture_group_invalid
+    mov di, capture_output
+    mov es, [user_alias+bx]
+    push ds
+    push ss
+    pop ds
+    mov ax, cx
+    rep movsb
+    pop ds
+    jmp sys_return
+
+capture_group_invalid:
+    jmp syscall.invalid
+
+capture_group_byte:
+    push di
+    mov di, [capture_group_size+bx]
+    cmp di, PIPE_CAPACITY
+    ja .done
+    je .count
+    add di, [capture_group_base+bx]
+    mov [ss:di], al
+.count:
+    inc word [capture_group_size+bx]
+.done:
+    pop di
+    pop bx
+    clc
+    ret
+
+capture_group_reset:
+    xor ax, ax
+    mov [capture_group_base+bx], ax
+    mov [capture_group_stderr+bx], al
+    ret
+
 ; Carry marks the byte that completes a bounded capture.
 capture_limit_reached:
     cmp al, 10

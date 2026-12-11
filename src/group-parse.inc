@@ -84,7 +84,11 @@ overlay_group_end:
     jmp .bad
 .merge_pipe:
     cmp byte [si], '|'
-    jne .bad
+    je .pipe_tail
+    cmp byte [U(group_substitution_scan)], 0
+    jne .matched
+    jmp .bad
+.pipe_tail:
     cmp byte [si+1], '|'
     jne .matched
 .bad:
@@ -93,6 +97,8 @@ overlay_group_end:
     mov ax, di
     pop bp
     ret
+
+group_substitution_scan db 0
 
 overlay_prepare_group:
     push si
@@ -120,7 +126,7 @@ overlay_prepare_group:
     inc si
     jmp group_bind_output
 .piped:
-    cmp byte [U(group_capture_active)], 0
+    test byte [U(group_capture_active)], GROUP_PIPE_ACTIVE
     jne .bad
     ; Give the regular pipeline parser a first stage with no operators.
     ; The capture path uses the saved body when it reaches that stage.

@@ -258,7 +258,8 @@ org 0x100
 %endif
 %ifdef CF_COMMAND_OVERLAYS
     %assign WORKER_LIBRARY_OFFSET ((STACK_REGION+1)&~1)
-    %assign STACK_REGION WORKER_LIBRARY_OFFSET+WORKER_LIBRARY_BYTES
+    %assign CAPTURE_GROUP_POOL WORKER_LIBRARY_OFFSET+WORKER_LIBRARY_BYTES
+    %assign STACK_REGION CAPTURE_GROUP_POOL+TTY_COUNT*PIPE_CAPACITY
 %endif
 %assign PROCESS_PARAS (SHELL_BANKS*SHELL_ARENA_PARAGRAPHS+WORKER_BANKS*(WORKER_BYTES/16))
 %assign PROCESS_KIB (PROCESS_PARAS/64)
@@ -1367,6 +1368,7 @@ exception:
     call spool_stage_release
     call script_frames_release
     call vfs_close_handles
+    call capture_group_reset
 %endif
     mov word [capture_on+bx], 0
 .capture_ready:
@@ -1672,6 +1674,10 @@ tty_putchar:
     shl bx, 1
     cmp word [capture_on+bx], 0
     jne capture_byte
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [capture_group_base+bx], 0
+    jne capture_group_byte
+%endif
     pop bx
 tty_direct_putchar:
 %ifdef NO_NIC
@@ -1683,6 +1689,19 @@ tty_direct_putchar:
 %endif
     clc
     ret
+
+%ifdef CF_COMMAND_OVERLAYS
+; Standard error can skip the inner pipe and join the group's output.
+tty_group_stderr_putchar:
+    push bx
+    xor bh, bh
+    mov bl, dl
+    shl bx, 1
+    cmp byte [capture_group_stderr+bx], 0
+    jne capture_group_byte
+    pop bx
+    jmp short tty_direct_putchar
+%endif
 
 tty_puts:
     push ax
@@ -2273,6 +2292,9 @@ capture_on resw TTY_COUNT
 capture_stderr resw TTY_COUNT
 capture_spill resw TTY_COUNT
 pipe_record resw TTY_COUNT
+capture_group_base resw TTY_COUNT
+capture_group_size resw TTY_COUNT
+capture_group_stderr resw TTY_COUNT
 %endif
 capture_size resw TTY_COUNT
 capture_lines resw TTY_COUNT

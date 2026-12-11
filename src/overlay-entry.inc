@@ -14,6 +14,7 @@ overlay_command cpp_emit, 3, overlay_cpp_emit
 overlay_command cpp_usage, 3, overlay_cpp_usage
 overlay_command cmd_as, 4, overlay_as
 overlay_command cmd_od, CF_FILES_OVERLAY, overlay_od
+overlay_command cmd_run, CF_FILES_OVERLAY, overlay_run
 overlay_command dump_bytes, CF_FILES_OVERLAY, overlay_dump_bytes
 overlay_command cmd_spin, CF_PAGER_OVERLAY, overlay_spin
 overlay_command assemble_clock_from_disk, 4, overlay_assemble_clock_result
@@ -175,8 +176,10 @@ overlay_command shell_scan_substitution, 5, overlay_scan_substitution
 overlay_command shell_store_substitution, 5, overlay_store_substitution
 overlay_command shell_prepare_word_substitution, 5, overlay_prepare_word_substitution
 overlay_command shell_finish_word_substitution, 5, overlay_finish_word_substitution
+overlay_command shell_begin_group_substitution, 5, overlay_begin_group_substitution
+overlay_command shell_end_group_substitution, 5, overlay_end_group_substitution
 overlay_command substitute_report, 3, overlay_substitute_report
-overlay_command shell_echo_words, 5, overlay_echo_words
+overlay_command cmd_echo, 5, overlay_echo_words
 overlay_command script_prepare_control, 5, overlay_script_control
 overlay_command script_group_end, 5, overlay_group_end
 overlay_command prepare_group, 5, overlay_prepare_group

@@ -12,6 +12,7 @@ resident_symbol "overlay_mv", overlay_mv
 resident_symbol "overlay_nm", overlay_nm
 resident_symbol "overlay_objdump", overlay_objdump
 resident_symbol "overlay_od", overlay_od
+resident_symbol "overlay_run", overlay_run
 resident_symbol "overlay_script_read_error", overlay_script_read_error
 resident_symbol "overlay_script_recursive_error", overlay_script_recursive_error
 resident_symbol "overlay_size", overlay_size

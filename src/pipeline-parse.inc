@@ -102,7 +102,7 @@ parse_operators:
 %ifdef CF_COMMAND_OVERLAYS
     cmp al, 1
     je .stdout_suffix
-    cmp byte [U(group_capture_active)], 0
+    test byte [U(group_capture_active)], GROUP_PIPE_ACTIVE
     jne .error
     cmp al, '2'
     je .stderr_suffix

@@ -17,6 +17,7 @@ shell_import "files_command_full_name", command_full_name
 shell_import "files_command_short_name", command_short_name
 shell_import "files_commands", commands
 shell_import "files_copy_string", copy_string
+shell_import "files_cwd_path", cwd_path
 shell_import "files_disk_input_operand", disk_input_operand
 shell_import "files_dot_depth", dot_depth
 shell_import "files_dot_exit", dot_exit
@@ -28,7 +29,9 @@ shell_import "files_exec_path", exec_path
 shell_import "files_execute_line.invoke_resolved", execute_line.invoke_resolved
 shell_import "files_execute_line.prepared", execute_line.prepared
 shell_import "files_executable", executable
+shell_import "files_executable_directory", executable_directory
 shell_import "files_executable_length", executable_length
+shell_import "files_executable_ready", executable_ready
 shell_import "files_file_append", file_append
 shell_import "files_file_bytes", file_bytes
 shell_import "files_file_error", file_error

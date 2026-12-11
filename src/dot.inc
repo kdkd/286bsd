@@ -1,5 +1,5 @@
 overlay_dot:
-    cmp byte [U(group_capture_active)], 0
+    test byte [U(group_capture_active)], GROUP_PIPE_ACTIVE
     jne .context
     mov ax, [U(pipe_count)]
     or ax, [U(input_redirect_path)]

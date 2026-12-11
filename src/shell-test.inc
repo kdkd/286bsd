@@ -282,6 +282,8 @@ test_terminal_descriptor:
     jnz .explicit
     cmp byte [U(group_merge_stderr)], 0
     jne test_no
+    test byte [U(group_capture_active)], GROUP_SUBSTITUTION_STDERR
+    jnz test_no
     mov ax, [U(pipe_index)]
     cmp ax, [U(pipe_count)]
     jb test_yes                 ; Only the final redirect can capture stderr.

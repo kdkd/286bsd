@@ -39,6 +39,8 @@ overlay_scan_substitution:
 .first:
     call skip_spaces
     mov bp, si
+    cmp byte [si], '('
+    je .group
 .scan:
     lodsb
     test al, al
@@ -131,6 +133,16 @@ overlay_scan_substitution:
 .quote_close:
     xor dl, dl
     jmp .scan
+.group:
+    push bx
+    push dx
+    call scan_substitution_group
+    pop dx
+    pop bx
+    jc .invalid
+    cmp [si], bh
+    jne .invalid
+    inc si
 .closed:
     lea di, [si-1]
     cmp di, bp
@@ -145,6 +157,74 @@ overlay_scan_substitution:
     ret
 .invalid:
     mov ax, 2
+    ret
+
+; The substitution is a single parenthesized group. Its closing
+; delimiter can carry 2>&1 even when no ordinary pipeline follows it.
+scan_substitution_group:
+    inc byte [U(group_substitution_scan)]
+    call overlay_group_end
+    dec byte [U(group_substitution_scan)]
+    test ax, ax
+    jz .bad
+    cmp dh, GROUP_MERGE_STDERR
+    je .ready
+    test dh, dh
+    jnz .bad
+.ready:
+    clc
+    ret
+.bad:
+    stc
+    ret
+
+overlay_begin_group_substitution:
+    push si
+    call scan_substitution_group
+    jc .bad
+    cmp byte [si], 0
+    jne .bad
+    pop si
+    inc si
+    mov di, ax
+    mov byte [di], 0
+    mov bx, CAPTURE_GROUP_BEGIN
+    cmp dh, GROUP_MERGE_STDERR
+    jne .capture
+    or bx, CAPTURE_STDERR_FLAG
+.capture:
+    sys SYS_CAPTURE
+    test ax, ax
+    jnz .done
+    shl bh, 2
+    or bh, GROUP_SUBSTITUTION_ACTIVE
+    mov [U(group_capture_active)], bh
+    ; The body may evaluate commands that reuse eval_buffer.
+    push si
+    mov si, U(eval_buffer)
+    mov di, bp
+    call copy_string
+    pop si
+    lea di, [bp+LINE_MAX+1]
+    push di
+    call copy_string
+    pop si
+.done:
+    ret
+.bad:
+    pop si
+    mov ax, -1
+    ret
+
+overlay_end_group_substitution:
+    lea si, [bp+2]
+    mov di, U(eval_buffer)
+    call copy_string
+    call drop_script_input
+    mov dx, [bp]
+    mov bx, CAPTURE_GROUP_END
+    sys SYS_CAPTURE
+    mov byte [U(group_capture_active)], 0
     ret
 
 overlay_store_substitution:

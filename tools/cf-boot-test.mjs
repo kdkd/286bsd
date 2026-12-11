@@ -1731,6 +1731,8 @@ async function checkCommandLists(command) {
   await command('DEBUG="`/spool/substderr 2>& 1`"', prompt);
   await command('echo "$? [$DEBUG]"', '\r\n7 [outerr]\r\n');
   await command(`sh -c 'case "$(/spool/substderr 2>&1)" in outerr) echo matched;; esac'`, '\r\nmatched\r\n');
+  await command('DEBUG=`(/spool/substderr | tr a-z A-Z) 2>&1`', prompt);
+  await command('echo "$DEBUG:$?"', '\r\nerrOUT:0\r\n');
   await command('exec 3>/spool/sub-output', prompt);
   await command('{ /spool/substderr 2>&1; } >&3', prompt);
   await command('echo $?', '\r\n7\r\n');
@@ -5558,6 +5560,20 @@ async function checkWordSubstitution(serial) {
       await command("echo \"$(echo 'alpha beta' | tr a-z A-Z)\" | tr A-Z a-z", '\r\nalpha beta\r\n');
       await command("echo pre$(echo 'alpha beta')post", '\r\nprealpha betapost\r\n');
       await command('test -z "$(false)"; echo empty-status=$?', '\r\nempty-status=0\r\n');
+      await command('echo "group=$( (echo alpha | tr a-z A-Z) )"', '\r\ngroup=ALPHA\r\n');
+      await command('ORIGINAL=kept; INNER=`(ORIGINAL=changed; echo "$ORIGINAL")`', prompt);
+      await command('echo "$ORIGINAL:$INNER"', '\r\nkept:changed\r\n');
+      await command('INNER=$( (LOCAL=$(hostname); echo "$LOCAL") )', prompt);
+      await command('echo "$INNER:$LOCAL"', '\r\nat286:\r\n');
+      await command('INNER=`(false)`; echo group-status=$?', '\r\ngroup-status=1\r\n');
+      await command(`sh -c 'case \`(needle=" "; set | grep needle) 2>&1\` in *needle*) echo grouped-case;; esac'`,
+        '\r\ngrouped-case\r\n');
+      await command('INNER=`(test -t 1 || echo pipe)`; echo "stdout=$INNER"', '\r\nstdout=pipe\r\n');
+      await command('INNER=`(test -t 2 && echo tty)`; echo "stderr=$INNER"', '\r\nstderr=tty\r\n');
+      await command('INNER=`(test -t 2 || echo pipe) 2>&1`; echo "merged=$INNER"', '\r\nmerged=pipe\r\n');
+      await command('INNER=`(dmesg)`', 'invalid command substitution');
+      await command('echo "$INNER:$?"', '\r\npipe:2\r\n');
+      await command('INNER=`(dmesg | head -n 1)`; echo "$INNER"', '\r\n286BSD ');
       await command('echo "$(cat /spool/word-output)"', '\r\n' + literal + '\r\n');
       await command('echo $(cat /spool/word-output)', '\r\n' + literal + '\r\n');
       await command('test ! -e /tmp/word-surprise; echo literal-status=$?', '\r\nliteral-status=0\r\n');
@@ -5580,7 +5596,7 @@ async function checkWordSubstitution(serial) {
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: shell arguments expand one quoted or unquoted command substitution, preserving literal metacharacters and input limits.');
+  console.log('Passed: shell arguments expand command, pipeline, and group substitutions with private state and bounded output.');
 }
 
 async function checkScriptComments(serial) {

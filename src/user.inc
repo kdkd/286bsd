@@ -299,7 +299,7 @@ execute_line:
     cmp word [si+2], 'ho'
     jne .prepare
     test byte [U(script_options)], SCRIPT_XTRACE
-    je .dispatch
+    je cmd_echo_status
 .prepare:
     call shell_prepare
     test ax, ax
@@ -554,12 +554,14 @@ ok:
 %include "uname.inc"
 %endif
 
+%ifdef CF_COMMAND_OVERLAYS
+cmd_echo_status:
+    mov ax, [U(last_status)]
+    call print_number
+%else
 cmd_echo:
     mov di, U(status_arg)
     call same
-%ifdef CF_COMMAND_OVERLAYS
-    jne shell_echo_words
-%else
     je .status
     cmp word [si], 0x6e2d
     jne .normal
@@ -570,16 +572,14 @@ cmd_echo:
     add si, 3
     call print
     jmp ok
-%endif
 .status:
     mov ax, [U(last_status)]
     call print_number
-%ifndef CF_COMMAND_OVERLAYS
     jmp .newline
 .normal:
     call print
-%endif
 .newline:
+%endif
     say newline
     jmp ok
 
@@ -873,19 +873,9 @@ cmd_exit_session:
 %endif
 %include "texttools.inc"
 
-cmd_run:
-    cmp byte [U(executable_ready)], 0
-    je file_error
-    push si
-    mov si, U(cwd_path)
-    mov di, U(executable_directory)
-    call same
-    pop si
-    jne file_error
-    xor dx, dx
-    xor cx, cx
-    mov word [U(native_name)], U(binary_name)
-    jmp start_program
+%ifndef CF_COMMAND_OVERLAYS
+%include "run-volatile.inc"
+%endif
 
 cmd_runfile:
 %ifdef CF_COMMAND_OVERLAYS
@@ -1385,7 +1375,9 @@ console_msg db "console login is always available",13,10,0
 unknown_msg db "sh: command not found",13,10,0
 newline db 13,10,0
 erased db 8,32,8,0
+%ifndef CF_COMMAND_OVERLAYS
 status_arg db "$?",0
+%endif
 one_char db 0
 after_cr db 0
 last_status dw 0

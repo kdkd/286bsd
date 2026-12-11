@@ -40,7 +40,7 @@ probe_substitution:
     ret
 
 substitute_assignment:
-    cmp byte [U(group_capture_active)], 0
+    test byte [U(group_capture_active)], GROUP_PIPE_ACTIVE
     jne pipeline_syntax
     call shell_prepare_substitution
     test ax, ax
@@ -83,7 +83,7 @@ substitute_words:
     jz .run
     dec ax
     jnz .invalid
-    cmp byte [U(group_capture_active)], 0
+    test byte [U(group_capture_active)], GROUP_PIPE_ACTIVE
     jne .invalid
     call substitute_pipeline
     jc .failed
@@ -110,6 +110,8 @@ substitute_words:
 ; SI is the prepared pipeline. Return its capture length and status in AX
 ; and DX. Carry marks a syntax, execution setup, or capture failure.
 substitute_pipeline:
+    cmp byte [si], '('
+    je substitute_group
     mov byte [U(substitution_active)], SUBSTITUTION_RUNNING
     call run_pipeline
     mov bl, [U(substitution_active)]
@@ -132,6 +134,26 @@ substitute_pipeline:
     call substitute_syntax
 .failed:
     stc
+    ret
+
+substitute_group:
+    sub sp, 2*(LINE_MAX+1)
+    mov bp, sp
+    call shell_begin_group_substitution
+    test ax, ax
+    jz .run
+    or ax, -1
+    jmp short .captured
+.run:
+    call run_subshell_group
+    push ax
+    mov bp, sp
+    call shell_end_group_substitution
+    pop bx
+.captured:
+    add sp, 2*(LINE_MAX+1)
+    test ax, ax
+    js substitute_pipeline.invalid
     ret
 
 capture_substitution:

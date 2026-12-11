@@ -1313,7 +1313,7 @@ tty_stderr_writer:
     cmp byte [capture_stderr+bx], 0
     mov bx, tty_putchar
     jne .done
-    mov bx, tty_direct_putchar
+    mov bx, tty_group_stderr_putchar
 .done:
     ret
 %endif
@@ -1363,12 +1363,18 @@ vfs_terminal_fd:
     test si, si
     jz .input
     tty_slot_from si, bx
+%ifdef CF_COMMAND_OVERLAYS
+    mov ax, [capture_on+si]
+    or ax, [capture_group_base+si]
+%else
     cmp word [capture_on+si], 0
+%endif
     jmp .result
 %ifdef CF_COMMAND_OVERLAYS
 .error:
     tty_slot_from si, bx
-    cmp byte [capture_stderr+si], 0
+    mov al, [capture_stderr+si]
+    or al, [capture_group_stderr+si]
     jmp .result
 %endif
 .input:

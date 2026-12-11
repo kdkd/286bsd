@@ -23,6 +23,10 @@ vt_reserve:
     jz .open
     cmp word [capture_on+bx], 0
     jne .fail
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [capture_group_base+bx], 0
+    jne .fail
+%endif
     cmp byte [swap_enabled], 0
     je .fail
     call vt_verify_disk

@@ -109,11 +109,16 @@ poll_descriptor:
     cmp si, 1
     je .capture
     cmp byte [capture_stderr+di], 0
-    je .terminal
+    jne .capture
+    cmp byte [capture_group_stderr+di], 0
+    jne .writable
+    jmp .terminal
 .capture:
     cmp word [capture_on+di], CAPTURE_PIPE_CLOSED
     je .error
     cmp word [capture_on+di], 0
+    jne .writable
+    cmp word [capture_group_base+di], 0
     jne .writable
 .terminal:
     call get_tty
