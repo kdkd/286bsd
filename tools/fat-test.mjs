@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { checkFileStatus, checkWorkingDirectory } from './native-test.mjs';
 import { decodeUu } from './uu.mjs';
-import { extentSectors, maxFileBytes, minSpoolSectors, recordBytes, spoolLba } from './cf-layout.mjs';
+import { extentSectors, maxFileBytes, minSpoolSectors, recordBytes, sourceLba, spoolLba } from './cf-layout.mjs';
 
 const [, , qemu = 'qemu-system-i386', nasm = 'nasm'] = process.argv;
 const split = process.env.BSD286_CF_SPLIT === '1';
@@ -1220,7 +1220,7 @@ try {
     assert.equal(writeSync(fd, mbr, 0, mbr.length, 0), mbr.length);
     ftruncateSync(fd, (bsdStart + minSpoolSectors) * bytesPerSector);
     const sourceHeader = Buffer.alloc(bytesPerSector);
-    const sourceOffset = (bsdStart + 1536) * bytesPerSector;
+    const sourceOffset = (bsdStart + sourceLba) * bytesPerSector;
     const legacyTree = join(scratch, 'legacy-tree.nsk');
     execFileSync(process.execPath, ['tools/mkbuilddisk.mjs', '--tree', legacyTree]);
     const legacySource = readFileSync(legacyTree);

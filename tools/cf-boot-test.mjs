@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { bootLba, bootMax, checksumWords, extentSectors, generationOffset, groupCount, groupSectors, logLbaA, logLbaB, logPayloadBytes,
   moveChecksumOffset, moveLba, moveMagic, rootBankSectors, rootLba, rootSourceLba, sectorBytes, shellBinary, shellEnd, shellLba, spoolLba,
-  legacySourceVolumeSectors, maxFileBytes, volumeSectors, wideGroupCount, wideVolumeSectors } from './cf-layout.mjs';
+  legacySourceVolumeSectors, maxFileBytes, sourceLba, volumeSectors, wideGroupCount, wideVolumeSectors } from './cf-layout.mjs';
 import { decodeUu } from './uu.mjs';
 import { makeZStory, storySignal } from './z-story.mjs';
 import { checkDoWhile, checkFileArrays, checkForLoops, checkLocalArrays, checkNameMutation, checkPointerHelpers,
@@ -4210,7 +4210,7 @@ async function checkSourceExtents(command) {
   const image = readFileSync(disk);
   const partitionStart = image.readUInt32LE(454);
   const partitionSectors = image.readUInt32LE(458);
-  const header = (partitionStart + 1536) * sectorBytes;
+  const header = (partitionStart + sourceLba) * sectorBytes;
   const packed = image[header + 14] === 0x32;
   const rootSectors = execFileSync(process.execPath, ['tools/rootfs.mjs', '--disk']).length / sectorBytes;
   const rootExtraSectors = execFileSync(process.execPath, ['tools/rootfs.mjs', '--disk-extra']).length / sectorBytes;
@@ -5965,6 +5965,14 @@ async function checkCaseScripts(serial) {
       'case "*?" in', "'*?') echo quoted wildcards ;;", 'esac',
       'case "" in', '"") echo empty pattern ;;', 'esac',
       'case "]" in', '[\\]]) echo escaped bracket member ;;', 'esac',
+      "CASE_GLOB='*.c'", 'case hello.c in $CASE_GLOB) echo expanded wildcard;; esac',
+      'case hello.c in "$CASE_GLOB") echo skipped;; *) echo protected wildcard;; esac',
+      "CASE_WORD='two words | )'", 'case "$CASE_WORD" in $CASE_WORD) echo expanded spaces and separators;; esac',
+      'case "x|y)" in ${MISSING:-"x|y)"}) echo expanded default;; esac',
+      'set -u', 'case selected in selected|$MISSING) echo selected before expansion;;',
+      '$MISSING) echo skipped;; esac', 'set +u',
+      'case text in', `'${'x'.repeat(95)}$${'x'.repeat(40)}'\\`,
+      `'${'x'.repeat(100)}') echo skipped;;`, '*) echo long literal pattern;; esac',
       'if false; then', 'case ignored in', '*)', 'echo skipped', ';;', 'esac', 'fi',
       'case outer in', 'miss)', 'case poison in', '*) echo skipped ;;', 'esac', ';;',
       'outer) case inner in', 'inner) echo nested-case ;;', 'esac',
@@ -5990,6 +5998,7 @@ async function checkCaseScripts(serial) {
     ['case-tail.sh', 'case i286 in\ni286) echo skipped;; junk\nesac\n'],
     ['case-bad-capture.sh', 'case "$(echo missing" in *) echo skipped;; esac\n'],
     ['case-large-capture.sh', `case "$(echo ${'x'.repeat(96)})" in *) echo skipped;; esac\n`],
+    ['case-unset.sh', 'set -u\ncase x in $MISSING) echo skipped;; esac\n', 'MISSING: parameter is unset'],
   ];
   for (const [name, contents] of files) {
     writeFileSync(input, contents);
@@ -6002,6 +6011,7 @@ async function checkCaseScripts(serial) {
     assert.match(output, /\r\ninline ;; retained\r\ninline-status=1\r\n/);
     assert.match(output, /\r\nselected range\r\nclosing bracket\r\nseparator in set\r\nliteral opening bracket\r\n/);
     assert.match(output, /\r\nquoted space\r\nescaped delimiters\r\nquoted wildcards\r\nempty pattern\r\nescaped bracket member\r\n/);
+    assert.match(output, /\r\nexpanded wildcard\r\nprotected wildcard\r\nexpanded spaces and separators\r\nexpanded default\r\nselected before expansion\r\nlong literal pattern\r\n/);
     assert.match(output, /\r\nnested-case\r\nresumed outer arm\r\n/);
     assert.match(output, /\r\nsame-line\r\nsame-line-status=1\r\nmultiple arms\r\nnested inline\r\nopening parenthesis\r\nempty-case-status=0\r\n/);
     assert.match(output, /\r\ncaptured subject\r\ncaptured pipeline\r\nempty capture status=1\r\ninactive capture skipped\r\n/);
@@ -6010,8 +6020,8 @@ async function checkCaseScripts(serial) {
     await command("sh -c 'if false; then echo skipped; else echo inline else; fi'", '\r\ninline else\r\n');
     await command("sh -c 'case \"$(echo x)\" in (x) false;; esac'", prompt);
     await command('echo $?', '\r\n1\r\n');
-    for (const [name] of files.slice(1)) {
-      await command('sh /spool/' + name, 'invalid or incomplete if block');
+    for (const [name, , message = 'invalid or incomplete if block'] of files.slice(1)) {
+      await command('sh /spool/' + name, message);
       await command('echo $?', '\r\n2\r\n');
     }
   });

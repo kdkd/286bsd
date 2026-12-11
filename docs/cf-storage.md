@@ -18,10 +18,11 @@ banks sit before the writable spool and use the same sector cache.
 Its in-memory catalog uses six bytes per file record. The source bank
 and name offset share one word, followed by the file offset and length.
 The split shell loads its IP parser and network command data on demand.
-This leaves a 15.5 KiB command overlay window, including the native C compiler.
+This leaves a 16 KiB command overlay window, including the native C compiler.
 The split shell loads `ls` and the pager from partition sector 1438 and
 file commands such as `cp`, `mv`, and `tee` from sector 1456.
-The language overlay starts at sector 1478. The make overlay has its
+The language overlay starts at sector 1478, the assembler at 1510, and
+the source index at 1538. The make overlay has its
 own extent at sector 3824, before the extra root banks. Both the
 workstation and server use this layout. Split images with the smaller
 spool use an 8 MiB partition to leave room for the development tree.
@@ -33,8 +34,9 @@ the source index a sector at a time using a 512-byte conventional-memory
 cache. Both shell commands and native programs search newly written indexes
 by pathname order. New CF images pack adjacent source files into shared
 sectors and use free sectors beyond the spool groups when needed.
-Earlier source images still mount. The kernel enables
-swap automatically when the partition has the expected swap layout.
+`srcmount` also reads version 1 indexes at the source index sector. The
+kernel enables swap automatically when the partition has the expected
+swap layout.
 
 On split-shell CF builds, `tail -n +3 file` starts at the third line.
 Use `tail -c +3 file` to start at the third byte. Both forms accept

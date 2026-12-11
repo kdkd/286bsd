@@ -12,7 +12,6 @@
 %define LINK_SWAP_BYTES 26
 %define LINK_ROOT_AT 28
 %define LINK_ROOT_BYTES 30
-%define SOURCE_LBA 1536
 %define PATCH_LBA 0
 %define PATCH_COUNT 2
 %define PATCH_SOURCE 4
@@ -340,7 +339,7 @@ pack_shell:
 .high:
     cmp ax, CF_SHELL_FILTER_LBA
     jb pack_bad_link
-    cmp dx, SOURCE_LBA
+    cmp dx, SRCFS_LBA
     jbe .allowed
     cmp bx, pack_make_slot-pack_overlay_names
     jne pack_bad_link
@@ -439,7 +438,7 @@ pack_unoccupied:
     ret
 
 pack_check_sources:
-    mov ax, SOURCE_LBA
+    mov ax, SRCFS_LBA
     mov dx, data_buffer
     call pack_read_target
     mov si, pack_source_magic
@@ -455,7 +454,7 @@ pack_check_sources:
     mov [source_records], ax
     add ax, 7
     shr ax, 3
-    add ax, SOURCE_LBA+1
+    add ax, SRCFS_LBA+1
     cmp ax, [data_buffer+22]
     jne pack_bad_source
     cmp ax, [volume_sectors]
@@ -765,7 +764,7 @@ footer_at dw 0
 patch_end dw patches
 low_overlay_lba dw CF_BOOT_LBA+1+CF_BOOT_MAX
 overlay_index dw 0
-source_sector dw SOURCE_LBA+1
+source_sector dw SRCFS_LBA+1
 source_records dw 0
 payload_left dw 0
 sectors_left dw 0

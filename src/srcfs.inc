@@ -1,10 +1,9 @@
 ; Read-only source volume on the marked disk or staged by DOS. Cache one
 ; index sector in conventional memory and read record data on demand.
-%define SRCFS_LBA 1536
 %define SRCFS_EXTRA_LBA 1152
 %define SRCFS_MAX 1024
 %ifdef CF_COMMAND_OVERLAYS
-%if CF_SHELL_AS_LBA < SRCFS_EXTRA_LBA || CF_SHELL_AS_END > SRCFS_LBA || CF_SHELL_AS_LBA >= CF_SHELL_AS_END
+%if CF_SHELL_AS_LBA < SRCFS_EXTRA_LBA || CF_SHELL_AS_LBA >= SRCFS_LBA
     %error The assembler overlay overlaps the source index or bootstrap records
 %endif
 %if CF_SHELL_LANGUAGE_LBA < SRCFS_EXTRA_LBA || CF_SHELL_LANGUAGE_LBA >= CF_SHELL_AS_LBA

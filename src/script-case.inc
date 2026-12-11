@@ -203,6 +203,22 @@ case_pattern_line:
     call shell_arg_byte
     jc script_conditional_error
     jz .separator
+    cmp al, '$'
+    jne .pattern_byte
+    test dh, dh
+    jnz .pattern_byte
+    cmp dl, 39
+    je .pattern_byte
+    cmp byte [si], '{'
+    jne .pattern_byte
+    push bx
+    inc si
+    call shell_modifier_end
+    pop bx
+    jc script_conditional_error
+    inc si
+    jmp .byte
+.pattern_byte:
     test dx, dx
     jnz .protected
     cmp al, '|'
@@ -229,6 +245,7 @@ case_pattern_line:
 .separator:
     cmp si, bx
     je script_conditional_error
+    mov bp, si
     call skip_spaces
     lodsb
     cmp al, '|'
@@ -239,6 +256,8 @@ case_pattern_line:
     mov byte [di], 0
     push ax
     push si
+    call case_expand_pattern
+    jc .expansion_error
     mov di, U(cc_source)
     mov si, U(script_case_value)
     call case_glob_match
@@ -262,6 +281,67 @@ case_pattern_line:
     cmp byte [si], 0
     je control_handled
     jmp case_inline_body
+.expansion_error:
+    pop si
+    pop ax
+    jmp shell_bad_expansion
+
+; BX and BP bracket the raw pattern. Expand only after identifying the
+; separator, so bytes from a variable cannot start a new alternative.
+case_expand_pattern:
+    mov si, [U(script_depth)]
+    test byte [si+U(script_arms)-2], IF_TAKEN | IF_OUTER
+    jnz .unchanged
+    cmp byte [U(case_matched)], 0
+    jne .unchanged
+    mov di, bx
+    mov cx, bp
+    sub cx, bx
+    mov al, '$'
+    repne scasb
+    jne .unchanged
+    mov si, bx
+    xor dx, dx
+.find:
+    cmp si, bp
+    jae .unchanged
+    call shell_arg_byte
+    jc .done
+    jz .unchanged
+    cmp al, '$'
+    jne .find
+    test dh, dh
+    jnz .find
+    cmp dl, 39
+    je .find
+    mov si, bx
+    push word [bp]
+    mov byte [bp], 0
+    push bp
+    ; An empty IFS keeps spaces and shell separators inside the pattern.
+    mov byte [U(var_input)], 0
+    mov byte [U(shell_split_ifs)], 1
+    call shell_expand
+    mov byte [U(shell_split_ifs)], 0
+    pop bp
+    pop dx
+    mov [bp], dl
+    jc .done
+    mov si, U(shell_expanded)
+    mov di, U(cc_source)
+    xor dx, dx
+.byte:
+    call shell_arg_byte
+    jc .done
+    jz .end
+    call case_pattern_store
+    jmp .byte
+.end:
+    mov [di], al
+.unchanged:
+    clc
+.done:
+    ret
 
 ; A protected byte is literal even inside a bracket expression.
 case_pattern_store:

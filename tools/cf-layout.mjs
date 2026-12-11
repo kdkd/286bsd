@@ -16,7 +16,7 @@ export const bootMax = define('CF_BOOT_MAX');
 export const rootLba = define('CF_ROOT_LBA');
 export const rootBankSectors = define('CF_ROOT_BANK_SECTORS');
 export const rootSourceLba = define('CF_ROOT_SOURCE_LBA');
-export const sourceLba = 1536;
+export const sourceLba = define('SRCFS_LBA');
 export const shellMagic = Buffer.from('286BSD-SHELL-v1\0');
 export const shellLayoutOffset = 64;
 export const shellLayoutMagic = Buffer.from('286BSD-LAYOUT-v1\0');
@@ -63,6 +63,8 @@ export function networkStore(image, info) {
 }
 const languageLba = define('CF_SHELL_LANGUAGE_LBA');
 const assemblerLba = define('CF_SHELL_AS_LBA');
+const oldAssemblerLba = 1508;
+const oldSourceLba = 1536;
 const separateLanguageLimits = new Map([[1488, 1510], [1484, 1508], [1483, 1508], [1482, 1508],
   [languageLba, assemblerLba]]);
 const preKernelAtLanguageLbas = [113, 114];
@@ -78,7 +80,7 @@ const buildLimits = new Map([[632, oldFixedLibraryLba], [1472, 1484], [1473, lan
   [shellBuildLba, shellBuildEnd]]);
 const netEditorLba = define('CF_SHELL_NET_EDIT_LBA');
 const legacyNetAssemblerLba = 592;
-const assemblerLimit = define('CF_SHELL_AS_END');
+const assemblerLimit = sourceLba;
 const storageOverlaySectors = Math.ceil(define('CF_AS_STORAGE_BYTES') / sectorBytes);
 export const shellLba = define('CF_SHELL_LBA');
 export const shellEnd = define('CF_SHELL_END');
@@ -239,7 +241,8 @@ export function shellBinary(image) {
     }
     const extra = values.get('shell_extra_lba');
     const assemblerExtra = values.get('shell_assembler_extra_lba');
-    const languageLimit = separateLanguageLimits.get(extra);
+    const languageLimit = extra === languageLba && assemblerExtra === oldAssemblerLba
+      ? oldAssemblerLba : separateLanguageLimits.get(extra);
     const separateAssembler = languageLimit !== undefined && assemblerExtra === languageLimit;
     const pager = values.get('shell_pager_lba');
     if (pager !== undefined || values.has('shell_pager_overlay_disk') || values.has('shell_pager_overlay_size')) {
@@ -283,8 +286,9 @@ export function shellBinary(image) {
       throw new Error('Invalid compiler library extent');
     }
     const legacyAssemblerStart = libraryExtra === undefined ? legacyNetAssemblerLba : legacyAtAssemblerLba;
-    const assemblerEnd = separateAssembler ? assemblerLimit : libraryExtra === undefined ? shellExtraLba :
-      libraryExtra >= legacyAtAssemblerLba ? libraryExtra : rootLba;
+    const currentAssembler = extra === languageLba && assemblerExtra === assemblerLba;
+    const assemblerEnd = separateAssembler ? (currentAssembler ? assemblerLimit : oldSourceLba) :
+      libraryExtra === undefined ? shellExtraLba : libraryExtra >= legacyAtAssemblerLba ? libraryExtra : rootLba;
     const assemblerLayout = libraryExtra === undefined ? [shellExtraLba] : relocatedLanguageLbas;
     if ((assemblerExtra !== undefined || libraryExtra !== undefined) &&
         ((!separateAssembler && (languageLimit !== undefined || assemblerExtra !== legacyAssemblerStart)) ||
