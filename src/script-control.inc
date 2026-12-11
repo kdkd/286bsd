@@ -117,8 +117,10 @@ control_else:
 control_arm_body:
     cmp byte [si], 0
     je control_handled
-    mov ax, 5
-    ret
+    mov di, si
+    call control_queue_if_tail
+    jc script_conditional_error
+    jmp control_handled
 
 control_close:
     call control_after_close
@@ -148,6 +150,8 @@ control_handled:
 control_after_close:
     cmp byte [si], ';'
     jne .done
+    cmp byte [si+1], ';'
+    je .case_arm
     push si
     inc si
     call skip_spaces
@@ -163,6 +167,11 @@ control_after_close:
     ret
 .unqueueable:
     pop si
+    ret
+.case_arm:
+    mov di, si
+    call control_queue_tail
+    mov si, U(empty_string)
     ret
 
 ; Remove an unquoted semicolon followed by the keyword in AX. DX is one
@@ -321,6 +330,8 @@ control_queue_if_tail:
     cmp byte [si], ';'
     jne .cut_fi
 .fi_separator:
+    cmp byte [si+1], ';'
+    je .cut_fi
     mov byte [si], 0
     inc si
     add sp, 2

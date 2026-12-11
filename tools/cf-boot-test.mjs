@@ -5990,6 +5990,10 @@ async function checkCaseScripts(serial) {
       'case cf in',
       'disk) echo skipped;; cf) echo multiple arms;; esac',
       'if true; then case "two words" in "two words") echo nested inline;; esac; fi',
+      'case cf in', 'cf)', 'if false; then', 'echo skipped',
+      'else echo closed else; fi ;;', '*) echo skipped ;;', 'esac',
+      'case cf in', 'cf)', 'if true',
+      'then echo closed then; fi;;', '*) echo skipped ;;', 'esac',
       'case cf in', '(cf) echo opening parenthesis', ';; esac',
       'case empty in esac',
       'echo "empty-case-status=$?"',
@@ -6021,7 +6025,8 @@ async function checkCaseScripts(serial) {
     assert.match(output, /\r\nquoted space\r\nescaped delimiters\r\nquoted wildcards\r\nempty pattern\r\nescaped bracket member\r\n/);
     assert.match(output, /\r\nexpanded wildcard\r\nprotected wildcard\r\nexpanded spaces and separators\r\nexpanded default\r\nselected before expansion\r\nlong literal pattern\r\n/);
     assert.match(output, /\r\nnested-case\r\nresumed outer arm\r\n/);
-    assert.match(output, /\r\nsame-line\r\nsame-line-status=1\r\nmultiple arms\r\nnested inline\r\nopening parenthesis\r\nempty-case-status=0\r\n/);
+    assert.match(output, /\r\nsame-line\r\nsame-line-status=1\r\nmultiple arms\r\nnested inline\r\n/);
+    assert.match(output, /\r\nclosed else\r\nclosed then\r\nopening parenthesis\r\nempty-case-status=0\r\n/);
     assert.match(output, /\r\ncaptured subject\r\ncaptured pipeline\r\nempty capture status=1\r\ninactive capture skipped\r\n/);
     assert.doesNotMatch(output, /\r\nskipped\r\n/);
     await command("sh -c 'case \"$1\" in (cf) echo inline command;; esac' sh cf", '\r\ninline command\r\n');
