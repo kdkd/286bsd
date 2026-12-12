@@ -7,6 +7,7 @@ larger projects and files you want to share between sessions.
 Try a game or the local compiler.
 
     fortune
+    echo 'quick apple' | pig
     reversi
     zrun /usr/midnight.z3
     cc -o hello hello.c

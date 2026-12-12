@@ -56,6 +56,8 @@ const paths = [
   'games/bcd/bcd.c',
   'games/caesar/caesar.c',
   'games/caesar/rot13.sh',
+  'games/pig/pig.c',
+  'games/pig/pig.6',
   'etc/protocols',
   'etc/services',
   'etc/ttys',
