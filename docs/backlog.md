@@ -87,7 +87,11 @@
 14. Give a new login ready-to-run examples, games, sample sources, and
     a small website to edit and serve.
 15. Measure polling costs on NE2000 and evaluate interrupt-driven receive
-    on the IBM AT before changing the default driver behavior.
+    on the IBM AT. In a six-second QEMU test including startup, an IRQ
+    prototype cut NIC ring reads from 593 to 10. The first physical IRQ
+    10 run hit a kernel trap. A second run served three concurrent Telnet
+    clients and completed its serial checks, then became unreachable.
+    Polling remains the default while the AT failure is investigated.
 16. Try a small scripting runtime such as Lua for per-user CGI. Serve
     `~guest/cgi-bin/` from `/home/guest/public_html/cgi-bin` and run
     scripts with the site's owner permissions. Include a small example.
@@ -108,7 +112,7 @@
 - Extend the GCC IA-16 Z-machine interpreter with more version 3
   instructions. It saves and restores compressed and uncompressed
   Quetzal files on CF. The optional interpreter plays the
-  opening rooms of the archived Zork I story from `/dos`. `LOOK`, opening the
+  opening rooms of the archived Zork I story from `/mnt/dos`. `LOOK`, opening the
   mailbox, reading the leaflet, inventory, and movement passed in QEMU
   and on the DOSBox-X 80286 CPU model. The physical IBM AT opened the
   mailbox, took the leaflet, and displayed it in the inventory. A QEMU
