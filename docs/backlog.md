@@ -97,9 +97,9 @@
     10 run hit a kernel trap. A second run served three concurrent Telnet
     clients and completed its serial checks, then became unreachable.
     Polling remains the default while the AT failure is investigated.
-    A second QEMU prototype polled the NIC status register with IRQs
-    masked. It skipped most receive-ring reads and completed the same
-    12-request HTTP workload as the stock polling driver.
+    With IRQs masked, checking NIC status first cut idle receive-ring
+    reads from 589 to 76 in QEMU. Both builds completed the same 12
+    HTTP requests. Verify the change on the IBM AT and other ISA cards.
 16. Try a small scripting runtime such as Lua for per-user CGI. Serve
     `~guest/cgi-bin/` from `/home/guest/public_html/cgi-bin` and run
     scripts with the site's owner permissions. The packaged `guesthttpd`

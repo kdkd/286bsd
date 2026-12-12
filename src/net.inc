@@ -34,6 +34,8 @@
 %define TCP_SERVICE_END (tcp_sessions+TCP_SLOTS*TCP_SESSION_SIZE)
 %endif
 %define NIC NE2K_BASE
+%define NIC_ISR_PRX 0x01
+%define NIC_ISR_OVW 0x10
 %define TX_PAGE 0x40
 %define RX_START 0x46
 %define RX_STOP 0x80
@@ -191,6 +193,17 @@ net_poll:
     call tcp_loop_receive
     cmp byte [nic_present], 0
     je .transmit
+    mov dx, NIC+7              ; Page zero interrupt status, with IRQs masked.
+    in al, dx
+    test al, NIC_ISR_PRX | NIC_ISR_OVW
+    jnz .drain
+    cmp byte [nic_rx_pending], 0
+    jne .drain
+    test byte [ticks], 7       ; Check the ring every 80 ms even without PRX.
+    jnz .transmit
+.drain:
+    mov al, NIC_ISR_PRX         ; Clear before draining so new arrivals latch.
+    out dx, al
 %else
     cmp byte [nic_present], 0
     je .done
@@ -200,9 +213,19 @@ net_poll:
     push bp
     call receive_packet
     pop bp
+%ifdef CF_NATIVE_SOCKETS
+    jc .empty
+    dec bp
+    jnz .receive
+    mov byte [nic_rx_pending], 1
+    jmp short .transmit
+.empty:
+    mov byte [nic_rx_pending], 0
+%else
     jc .transmit
     dec bp
     jnz .receive
+%endif
 .transmit:
     mov bp, tcp_sessions
 .next_session:
@@ -1454,6 +1477,7 @@ net_getchar:
 %macro net_bss 0
 nic_present resb 1
 %ifdef CF_NATIVE_SOCKETS
+nic_rx_pending resb 1
 nic_input_packets resd 1
 nic_output_packets resd 1
 arp_input_packets resd 1

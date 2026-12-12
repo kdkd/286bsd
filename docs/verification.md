@@ -39,6 +39,13 @@ The QEMU tests use Ethernet frames over an inherited socket, so host
 socket binding is unnecessary. They exercise multiple Telnet logins,
 session isolation, job control, ICMP in both directions, shared files,
 pipes, device logs, native program sharing and execution, and reconnect.
+The split-shell CF server checks the NE2000 receive status at each PIT
+tick with NIC interrupts masked. It checks the ring directly every
+eight ticks and resumes it on the next tick when the receive budget is
+used up. In QEMU, a boot and five seconds at the idle prompt made 76
+receive-ring reads, down from 589. Both builds served 12 HTTP requests.
+[DP8390D interrupt status register](https://bitsavers.trailing-edge.com/components/national/_dataBooks/1992_National_Local_Area_Network_Databook.pdf#page=159)
+
 The IRC test uses a loopback listener and compiles the client inside
 the 1 MiB server guest.
 The Telnet capacity test fills every slot, checks that an additional
