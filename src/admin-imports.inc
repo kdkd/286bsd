@@ -44,6 +44,7 @@ admin_import "exec_path_set", exec_path_set
 admin_import "eval_active", eval_active
 admin_import "eval_buffer", eval_buffer
 admin_import "eval_run", eval_run
+admin_import "pipe_final_active", pipe_final_active
 admin_import "fat_block_index", fat_block_index
 admin_import "fat_cluster", fat_cluster
 admin_import "fat_dir_step", fat_dir_step

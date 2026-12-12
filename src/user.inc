@@ -1486,6 +1486,9 @@ ed_chunk equ ed_path+FILE_NAME
 %ifdef CF_COMMAND_OVERLAYS
 ; Native launch and compilation share the scratch space before make's arguments.
 build_args equ cc_macro_end
+; sed can use the idle launch area without touching make's live arguments.
+long_sed_line equ native_launch
+long_sed_limit equ build_args-1
 %if CC_MACRO_SLOTS*CC_MACRO_RECORD_BYTES+CC_MACRO_NAME_BYTES < EXEC_LAUNCH_BYTES
     %error Native launch overlaps make arguments
 %endif

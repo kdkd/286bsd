@@ -3,6 +3,20 @@ parse_operators:
     push bp
 %endif
 .stage:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(pipe_count)], 0
+    je .start
+    cmp byte [si], '('
+    jne .start
+    call prepare_final_group
+    jc .error
+    mov bx, si
+    inc si
+    xor bp, bp
+    mov cx, 0x0101             ; Scan redirects after the group delimiter.
+    jmp .scan
+.start:
+%endif
     mov bx, si
     xor cx, cx
 %ifdef CF_COMMAND_OVERLAYS

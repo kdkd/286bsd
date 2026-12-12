@@ -152,6 +152,47 @@ overlay_prepare_group:
     clc
     ret
 
+; The final group shares the pipeline's input and output with one command.
+; Leave a placeholder so the operator parser can consume outer redirects.
+prepare_final_group:
+    push si
+    call overlay_group_end
+    pop bx
+    test ax, ax
+    jz .invalid
+    cmp byte [U(substitution_active)], 0
+    jne .invalid
+    test dh, dh
+    jnz .invalid
+    cmp byte [si], 0
+    je .body
+    cmp byte [si], '>'
+    je .body
+    cmp word [si], '2>'
+    je .body
+    cmp word [si], '1>'
+    jne .invalid
+.body:
+    inc bx
+    mov di, ax
+    push di
+    mov byte [di], 0
+    mov si, bx
+    push bx
+    call pipeline_simple_command
+    pop bx
+    pop si
+    mov byte [si], ')'
+    jc .invalid
+    mov byte [si], '.'
+    mov [U(pipe_final_body)], bx
+    mov [U(pipe_final_close)], si
+    clc
+    ret
+.invalid:
+    stc
+    ret
+
 ; Return the descriptor in DL and the group redirect type in DH.
 ; Carry marks a consumed redirect. Validation does not change the line.
 group_skip_redirect:
@@ -281,7 +322,7 @@ group_bind_output:
 group_descriptor_error db "sh: bad file descriptor",13,10,0
 
 overlay_list_operator:
-    xor ah, ah
+    mov ah, 2
     call command_list_operator
     mov dx, di
     ret
@@ -317,8 +358,8 @@ command_list_operator:
     inc si
     cmp al, ')'
     jne .separator
-    test ah, ah
-    jnz .found
+    cmp ah, 1
+    je .found
     jmp .byte
 .separator:
     cmp al, ';'
@@ -329,7 +370,35 @@ command_list_operator:
     jne .byte
 .pair:
     cmp al, [si]
+    je .pair_end
+    cmp ah, 2
     jne .byte
+    cmp al, '|'
+    jne .byte
+    push ax
+    push bx
+    push cx
+    push dx
+    call skip_spaces
+    cmp byte [si], '('
+    jne .after_group
+    call overlay_group_end
+    test ax, ax
+    jz .invalid_group
+.after_group:
+    pop dx
+    pop cx
+    pop bx
+    pop ax
+    jmp .byte
+.invalid_group:
+    pop dx
+    pop cx
+    pop bx
+    pop ax
+    mov al, 1
+    ret
+.pair_end:
     inc si
 .found:
     ret

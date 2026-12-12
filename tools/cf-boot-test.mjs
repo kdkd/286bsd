@@ -1689,6 +1689,17 @@ async function checkShellEval(command) {
   await command("eval 'eval echo skipped'", 'eval: nested evaluation');
   await command('echo $?', '\r\n2\r\n');
   await command('eval echo bad | cat', 'eval: place pipelines and redirections inside one evaluation');
+  await command('echo pipe | (eval "sed s/pipe/saved/")> /spool/eval-out', prompt);
+  await command('cat /spool/eval-out', '\r\nsaved\r\n');
+  await command('(echo first; echo second) | (sed s/first/changed/)', '\r\nchanged\r\nsecond\r\n');
+  await command('echo pipe | (NAME=private)', prompt);
+  await command('echo "$NAME"', '\r\nfrom eval\r\n');
+  const plain = await command('cksum /usr/share/man/whatis', prompt);
+  const sum = plain.match(/\r\n(\d+ \d+) /)[1];
+  await command('cat /usr/share/man/whatis | (eval "cksum")', '\r\n' + sum + '\r\n');
+  await command('echo pipe | (cat; touch /spool/bad-eval)', 'sh:');
+  await command('test ! -e /spool/bad-eval', prompt);
+  await command('echo $?', '\r\n0\r\n');
   await command('write /spool/eval.sh eval false || echo recovered', prompt);
   await command("append /spool/eval.sh eval 'true && echo continued'", prompt);
   await command('sh -e /spool/eval.sh', '\r\nrecovered\r\ncontinued\r\n');
@@ -4737,6 +4748,13 @@ async function checkSedAddresses(serial) {
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     await command("echo 'a test' | sed 's/a test/a result/'", '\r\na result\r\n');
+    const replacement = 'q'.repeat(82);
+    await command(`PART=${replacement}`, prompt);
+    await command('echo xx | sed -e "s/x/$PART/g; s/no/$PART/" | (eval "sed s/q/Z/")',
+      '\r\nZ' + 'q'.repeat(163) + '\r\n');
+    await command('echo xx | sed -e "s/x/$PART/g; s/no/$PART/; s/none/$PART/"',
+      'sh: invalid or long parameter expansion');
+    await command('unset PART', prompt);
     await command("echo 'one/one' | sed 's|one|<&>|g'", '\r\n<one>/<one>\r\n');
     await command(String.raw`echo 'a/b a/b' | sed 's/a\/b/\&-&/'`, '\r\n&-a/b a/b\r\n');
     await command(String.raw`echo 'before\after' | sed 's|\\|/|'`, '\r\nbefore/after\r\n');

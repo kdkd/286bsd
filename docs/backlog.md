@@ -85,12 +85,17 @@
   DOSBox-X 80286 model. The five-command `sed -f` script that generates
   the compiler's `-D` flags also produces the expected output in both
   emulators. Configuration still stops at the cache writer's multiline
-  pipeline into a case statement. A separate QEMU run of the generated
-  `config.status` built a 27-line substitution file that set `CC=cc`
-  in a test Makefile. With 255-byte continued lines, the unmodified
-  `config.status` reaches its output pipeline. That pipeline still
-  needs longer individual expansions and a parenthesized final stage.
-  The script also uses signal traps beyond `EXIT`.
+  pipeline into a case statement. An unmodified `config.status` from
+  a host Autoconf 2.13 run now generates a Makefile on 286BSD. Its
+  output pipeline uses a long quoted `sed` argument and a
+  parenthesized `eval` stage. Native `make` and `cc` built and ran
+  the example program from that Makefile in QEMU. Signal traps beyond
+  `EXIT` remain pending.
+  To rerun the example on a modern host, use
+  `CC=cc CFLAGS=-std=gnu89 sh configure --no-create`. Copy
+  `config.status`, the source and the Makefile template to CF.
+  Run `sh config.status` and `make` there with the bundled `expr`
+  and `tr` on PATH.
   [GNU Autoconf archive](https://ftp.gnu.org/gnu/autoconf/)
 - Evaluate rsync and a small OpenSSL build after the toolchain can link
   larger programs. Measure cryptography and transfers on a physical 286.

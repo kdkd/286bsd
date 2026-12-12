@@ -32,6 +32,8 @@ lines up to 159 bytes, with blank lines
 and comments starting with #. In a multi-command script,
 each input line and each replacement result can occupy up to 1024 bytes
 including its terminator.
+On disk-loaded shells, a quoted script argument can expand beyond the
+usual 159-byte command limit when file operands are literal paths.
 Regular expression substitution and the p flag accept lines
 of up to 6384 bytes, including the line terminator. Literal substitution
 without p can stream a line of any length.

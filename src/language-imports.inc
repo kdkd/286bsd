@@ -67,6 +67,9 @@ shell_import "language_ok", ok
 shell_import "language_one_char", one_char
 shell_import "language_parse_line_count.number", parse_line_count.number
 shell_import "language_pipe_count", pipe_count
+shell_import "language_pipe_final_body", pipe_final_body
+shell_import "language_pipe_final_close", pipe_final_close
+shell_import "language_pipeline_simple_command", pipeline_simple_command
 shell_import "language_PIPE_MAX", PIPE_MAX
 shell_import "language_PIPE_EXPAND_INPUT", PIPE_EXPAND_INPUT
 shell_import "language_PIPE_EXPAND_OUTPUT", PIPE_EXPAND_OUTPUT
@@ -133,6 +136,8 @@ shell_import "language_script_test_context", script_test_context
 shell_import "language_shell_arg_byte", shell_arg_byte
 shell_import "language_shell_decode_word", shell_decode_word
 shell_import "language_shell_expanded", shell_expanded
+shell_import "language_long_sed_line", long_sed_line
+shell_import "language_long_sed_limit", long_sed_limit
 shell_import "language_shell_overlay_base", shell_overlay_base
 shell_import "language_shell_overlay_end", shell_overlay_end
 shell_import "language_shell_path_operand", shell_path_operand

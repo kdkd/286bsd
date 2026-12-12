@@ -5,7 +5,7 @@ overlay_prepare:
     call copy_string
     mov si, U(var_input)
     call shell_expand
-    jc shell_bad_expansion
+    jc .long_sed
     mov si, U(var_input)
     call shell_name
     jc .command
@@ -23,6 +23,53 @@ overlay_prepare:
     ret
 .command:
     jmp expand_pathnames
+.long_sed:
+    cmp byte [U(var_error_reported)], 0
+    jne shell_bad_expansion
+    mov si, U(var_input)
+    mov bx, U(long_sed_name)
+    call asm_prefix
+    jnc .expand
+    mov si, U(var_input)
+    mov bx, U(long_sed_path)
+    call asm_prefix
+    jc shell_bad_expansion
+.expand:
+    mov si, U(var_input)
+    mov di, U(long_sed_line)
+    mov ax, U(long_sed_limit)
+    xor dx, dx
+    call shell_expand_into
+    jc shell_bad_expansion
+    mov si, U(long_sed_line)
+    test byte [U(script_options)], SCRIPT_NOGLOB
+    jnz ok
+    ; The pathname expander needs a separate output buffer. A long
+    ; quoted script can bypass it when no file operand needs globbing.
+.word:
+    call skip_spaces
+    cmp byte [si], 0
+    je .ready
+    xor dx, dx
+.byte:
+    call shell_arg_byte
+    jc shell_bad_expansion
+    jz .word
+    test dx, dx
+    jnz .byte
+    cmp al, '*'
+    je shell_bad_expansion
+    cmp al, '?'
+    je shell_bad_expansion
+    cmp al, '['
+    jne .byte
+    jmp shell_bad_expansion
+.ready:
+    mov si, U(long_sed_line)
+    jmp ok
+
+long_sed_name db "sed ",0
+long_sed_path db "/usr/bin/sed ",0
 
 ; Preserve quoting for commands that parse individual arguments. Values
 ; inserted by expansion cannot add quoting syntax or pipeline operators.
@@ -35,7 +82,9 @@ shell_expand_document:
     mov dx, SHELL_DOCUMENT_QUOTE
 shell_expand_start:
     mov di, U(shell_expanded)
-    mov word [U(shell_expand_limit)], U(shell_expanded)+LINE_MAX
+    mov ax, U(shell_expanded)+LINE_MAX
+shell_expand_into:
+    mov [U(shell_expand_limit)], ax
     mov word [U(shell_operand_slot)], U(root_buffer_a)
     mov byte [U(var_error_reported)], 0
 shell_expand_text:
