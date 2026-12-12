@@ -69,9 +69,11 @@ proc_fork:
     mov [ss:EXEC_SPOOL+bx-2*TTY_COUNT], ax
     test ax, ax
     jz .files
+    js .checksum
     shr ax, 6
     mov di, ax
     inc byte [ss:SPOOL_REFS+di-1]
+.checksum:
     mov ax, [ss:SWAP_TEXT_SUM+si-2*TTY_COUNT]
     mov [ss:SWAP_TEXT_SUM+bx-2*TTY_COUNT], ax
 .files:

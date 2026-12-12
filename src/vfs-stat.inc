@@ -2,10 +2,10 @@
 ; buffer in DX. Path-based stat takes the path in DI.
 proc_stat:
     cmp bx, 2*TTY_COUNT
-    jb syscall.invalid
+    jb .invalid
     mov si, [bp+F_DI]
     call vfs_copy_path_from_si
-    jc syscall.invalid
+    jc .invalid
     call spool_path
     jnc .spool
     call fat_owns_path
@@ -17,7 +17,7 @@ proc_stat:
     call vfs_lookup_ram
     jnc .ram
     call vfs_lookup_fixed
-    jc syscall.invalid
+    jc .invalid
     cmp ax, VFS_NULL
     je vfs_stat_character
 %ifdef CF_COMMAND_OVERLAYS
@@ -32,9 +32,9 @@ proc_stat:
     cmp byte [si], 0
     je vfs_stat_directory
     call spool_select
-    jc syscall.invalid
+    jc .invalid
     call spool_find
-    jc syscall.invalid
+    jc .invalid
     call spool_is_directory
     jnz vfs_stat_directory
     mov cx, [es:di+SPOOL_LENGTH]
@@ -45,16 +45,18 @@ proc_stat:
 %endif
 .fat:
     call fat_lookup
-    jc syscall.invalid
+    jc .invalid
     cmp ax, FS_DIR
     je vfs_stat_directory
     jmp vfs_stat_file
+.invalid:
+    jmp syscall.invalid
 
 proc_fstat:
     cmp word [bp+F_BX], 2
     ja .file
     cmp bx, 2*TTY_COUNT
-    jb syscall.invalid
+    jb .invalid
 %ifdef CF_COMMAND_OVERLAYS
     mov si, [bp+F_BX]
     call vfs_stdio_handle
@@ -68,7 +70,7 @@ proc_fstat:
     jmp vfs_stat_empty
 .file:
     call vfs_descriptor
-    jc syscall.invalid
+    jc .invalid
 %ifdef CF_COMMAND_OVERLAYS
     test byte [ss:di+VFS_MODE], VFS_MODE_PIPE
     jnz .fifo
@@ -110,6 +112,8 @@ proc_fstat:
 .live:
     mov cx, ax
     jmp vfs_stat_small_file
+.invalid:
+    jmp syscall.invalid
 
 %ifdef CF_COMMAND_OVERLAYS
 vfs_stat_spool_file:
@@ -156,7 +160,7 @@ vfs_stat_file:
     mov ax, ST_TYPE_FILE
 vfs_stat_report:
     cmp word [bp+F_DX], 0
-    je syscall.invalid
+    je .invalid
     push ax
     push cx
     mov bx, [current]
@@ -164,8 +168,10 @@ vfs_stat_report:
     call vfs_user_span
     pop cx
     pop ax
-    jc syscall.invalid
+    jc .invalid
     mov [es:di], ax
     mov [es:di+2], cx
     mov [es:di+4], si
     jmp vfs_empty
+.invalid:
+    jmp syscall.invalid

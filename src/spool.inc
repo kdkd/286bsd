@@ -867,7 +867,7 @@ cf_cache_misses_text db ", misses ",0
 %endif
 
 %ifdef CF_EXTENDED_IO
-; Pin a spool file only when it still matches the image copied at exec.
+; Bind disk-backed text only when it matches the image copied at exec.
 ; BX is the new worker; the caller's launch buffer is in its shell arena.
 spool_exec_bind:
     pusha
@@ -879,6 +879,10 @@ spool_exec_bind:
     jne .done
 .record:
     mov bx, [bp+F_SI]
+%ifdef CF_COMMAND_OVERLAYS
+    test bx, bx
+    js .catalog
+%endif
     cmp bx, [spool_limit]
     jae .done
     test bx, SPOOL_RECORD-1
@@ -904,6 +908,7 @@ spool_exec_bind:
 .stage:
     call spool_exec_stage
     jc .done
+.compare:
     push ax
     mov di, [current]
     mov es, [user_alias+di]
@@ -919,9 +924,21 @@ spool_exec_bind:
     pop di
     mov [ss:EXEC_SPOOL+di-2*TTY_COUNT], bx
     mov [ss:SWAP_TEXT_SUM+di-2*TTY_COUNT], ax
+%ifdef CF_COMMAND_OVERLAYS
+    test bx, bx
+    js .restore
+%endif
     shr bx, 6
     inc byte [ss:SPOOL_REFS+bx-1]
     jmp .restore
+%ifdef CF_COMMAND_OVERLAYS
+.catalog:
+    call source_exec_stage
+    jc .done
+    cmp cx, [bp+F_CX]
+    je .compare
+    jmp .done
+%endif
 .stale:
     pop ax
 .done:
@@ -931,9 +948,13 @@ spool_exec_bind:
     popa
     ret
 
-; Read the pinned executable into the shared cache in one ATA request.
-; AX is the checksum of the loaded sectors. BX is the spool record.
+; Stage the executable in the shared cache and return its checksum in AX.
+; BX is a spool record offset or a tagged source index.
 spool_exec_stage:
+%ifdef CF_COMMAND_OVERLAYS
+    test bx, bx
+    js source_exec_stage
+%endif
     push es
     push bx
     push cx
@@ -997,6 +1018,9 @@ spool_exec_release:
     test si, si
     jz .done
     mov word [ss:EXEC_SPOOL+bx-2*TTY_COUNT], 0
+%ifdef CF_COMMAND_OVERLAYS
+    js .done
+%endif
     shr si, 6
     dec byte [ss:SPOOL_REFS+si-1]
 .done:
@@ -1292,13 +1316,13 @@ proc_spool_directory:
 %ifdef CF_COMMAND_OVERLAYS
 spool_exec_mode:
     call spool_find
-    jc syscall.invalid
+    jc .invalid
     call spool_is_directory
-    jne syscall.invalid
+    jne .invalid
     mov cx, [bp+F_BX]
     jcxz .read
     cmp cx, SPOOL_EXEC_DENY
-    ja syscall.invalid
+    ja .invalid
     call spool_exec_mode_address
     mov al, cl
     cmp al, [es:di]
@@ -1307,6 +1331,7 @@ spool_exec_mode:
     call spool_commit
     jnc vfs_empty
     mov [es:di], al
+.invalid:
     jmp syscall.invalid
 .read:
     call spool_read_exec_mode

@@ -42,32 +42,32 @@ proc_src_mount:
     jmp .header
 .disk:
     call media_verify_disk
-    jc syscall.invalid
+    jc .invalid
 .header:
     mov di, swap_sector
     mov dx, SRCFS_LBA
     mov cx, 1
     mov al, 0x20
     call src_transfer
-    jc syscall.invalid
+    jc .invalid
     mov si, src_magic
     mov di, swap_sector
     mov cx, src_magic_end-src_magic-1
     repe cmpsb
-    jne syscall.invalid
+    jne .invalid
     cmp byte [di+1], 0
-    jne syscall.invalid
+    jne .invalid
     and byte [swap_sector+26], ~SRC_PACKED
     cmp byte [di], '1'
     je .layout
 %ifdef CF_ROOT
     cmp byte [di], '2'
-    jne syscall.invalid
+    jne .invalid
     cmp byte [src_from_dos], 0
-    jne syscall.invalid
+    jne .invalid
     or byte [swap_sector+26], SRC_PACKED
 %else
-    jmp syscall.invalid
+    jmp .invalid
 %endif
 .layout:
     cmp byte [src_from_dos], 0
@@ -78,13 +78,13 @@ proc_src_mount:
     shr dx, 9
     add ax, dx
     cmp ax, [swap_sector+24]
-    jb syscall.invalid
+    jb .invalid
 .records:
     mov cx, [swap_sector+20]
     test cx, cx
-    jz syscall.invalid
+    jz .invalid
     cmp cx, SRCFS_MAX
-    ja syscall.invalid
+    ja .invalid
     mov bx, cx
     add cx, 7
     shr cx, 3                 ; eight 64-byte records per sector
@@ -92,7 +92,7 @@ proc_src_mount:
     mov ax, dx
     add ax, cx
     cmp ax, [swap_sector+22]
-    jne syscall.invalid
+    jne .invalid
     mov [src_first], ax
     mov al, [swap_sector+26]
     mov [src_flags], al
@@ -121,18 +121,20 @@ proc_src_mount:
     mov ax, bx
     mov [src_count], ax
     jmp sys_return
+.invalid:
+    jmp syscall.invalid
 
 proc_src_entry:
 %ifdef CF_COMMAND_OVERLAYS
     mov cx, SRC_RECORD
     call vfs_user_span
-    jc syscall.invalid
+    jc .invalid
 %else
     mov di, [bp+F_DX]
     mov ax, [user_sizes+bx]
     sub ax, SRC_RECORD
     cmp di, ax
-    ja syscall.invalid
+    ja .invalid
 %endif
     mov si, [bp+F_BX]
     cmp si, SRC_LOOKUP
@@ -142,9 +144,9 @@ proc_src_entry:
     je .indexed_count
 %endif
     cmp si, [src_count]
-    jae syscall.invalid
+    jae .invalid
     call src_record_address
-    jc syscall.invalid
+    jc .invalid
 .copy:
     mov ax, es
     mov es, [user_alias+bx]
@@ -161,10 +163,10 @@ proc_src_entry:
     mov si, [bp+F_SI]
     mov di, vfs_input
     call copy_user_path
-    jc syscall.invalid
+    jc .invalid
     mov si, vfs_input
     call src_lookup_record
-    jc syscall.invalid
+    jc .invalid
     mov [bp+F_BX], bx
     mov bx, [current]
     mov si, di
@@ -179,6 +181,8 @@ proc_src_entry:
     mov ax, [src_count]
     jmp sys_return
 %endif
+.invalid:
+    jmp syscall.invalid
 
 ; Search for DS:SI. Return the ordinal in BX and record in ES:DI.
 ; Older source images use the original linear search.
@@ -239,18 +243,18 @@ proc_src_read:
     jnz proc_root_read.stream
 %endif
     cmp si, [src_count]
-    jae syscall.invalid
+    jae .invalid
     mov cx, [bp+F_CX]
     cmp cx, KERNEL_COPY_LIMIT
-    ja syscall.invalid
+    ja .invalid
     call src_record_address
-    jc syscall.invalid
+    jc .invalid
     cmp byte [es:si], FS_SOURCE
 %ifdef CF_COMMAND_OVERLAYS
     je .file
     cmp byte [es:si], FS_EXECUTABLE
 %endif
-    jne syscall.invalid
+    jne .invalid
 %ifdef CF_COMMAND_OVERLAYS
 .file:
 %endif
@@ -260,11 +264,11 @@ proc_src_read:
     mov cx, [es:si+SRC_LENGTH]
     call src_legacy_extent
     pop cx
-    jc syscall.invalid
+    jc .invalid
 %endif
     mov ax, [es:si+SRC_LENGTH]
     sub ax, [bp+F_SI]
-    jc syscall.invalid
+    jc .invalid
     cmp cx, ax
     jbe .length
     mov cx, ax
@@ -274,10 +278,10 @@ proc_src_read:
     push cx
     call src_extent_fields
     pop cx
-    jc syscall.invalid
+    jc .invalid
     mov si, [bp+F_SI]
     call src_advance
-    jc syscall.invalid
+    jc .invalid
 %else
     mov ax, [bp+F_SI]
     shr ax, 9
@@ -294,9 +298,9 @@ proc_src_read:
     mov di, [bp+F_DX]
     mov ax, di
     add ax, cx
-    jc syscall.invalid
+    jc .invalid
     cmp ax, [user_sizes+bx]
-    ja syscall.invalid
+    ja .invalid
     jcxz .empty
     push bx
     push cx
@@ -312,7 +316,7 @@ proc_src_read:
     pop di
     pop cx
     pop bx
-    jc syscall.invalid
+    jc .invalid
     mov es, [user_alias+bx]
     add si, swap_sector
     mov ax, cx
@@ -320,6 +324,8 @@ proc_src_read:
     jmp sys_return
 .empty:
     jmp vfs_empty
+.invalid:
+    jmp syscall.invalid
 
 %ifndef CF_ROOT
 ; An unpacked source file occupies whole sectors within a source extent.

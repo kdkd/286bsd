@@ -1098,6 +1098,76 @@ async function checkTextSwap(command) {
   console.log('Passed: ps selects one PID and shows account names, CPU time, and executable names for swapped workers.');
 }
 
+async function checkCatalogTextSwap(serial, diskLayout) {
+  const clean = readFileSync(disk);
+  const programs = join(scratch, 'catalog-programs');
+  const source = join(scratch, 'catalog-swap.c');
+  const raw = join(scratch, 'catalog-swap-volume.img');
+  const packed = join(scratch, 'catalog-swap.img');
+  const compiled = join(programs, 'swap-probe');
+  const executable = '/usr/local/bin/swap-probe';
+  mkdirSync(programs);
+  const lines = ['static int value=40;',
+    'int main(void){value=value+2; sleep(4); puts("CF worker resumed"); return value-42'];
+  for (let term = 0; term < 1040; term += 24) {
+    lines.push('+257'.repeat(Math.min(24, 1040 - term)));
+  }
+  writeFileSync(source, [...lines, ';}', ''].join('\n'));
+  try {
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'catalog-swap.c', source]);
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('cc -o /spool/swap-probe /spool/catalog-swap.c', 'cc: wrote /spool/swap-probe');
+      await command('echo $?', '\r\n0\r\n');
+    });
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'swap-probe', compiled]);
+    execFileSync(process.execPath, ['tools/mkbuilddisk.mjs', diskLayout, raw,
+      kernel, listing, ...[shell, serverShell].filter(Boolean)], {
+      env: { ...process.env, BSD286_PORT_BIN_DIR: programs },
+    });
+    execFileSync(process.execPath, ['tools/mkcfboot.mjs', packed, 'build/cf-mbr.bin', raw]);
+    const image = readFileSync(packed);
+    const program = readFileSync(compiled);
+    const start = image.indexOf(program);
+    assert.ok(start > 0 && program.readUInt16LE(2) > 3072);
+    const damage = start + 6 * sectorBytes + 23;
+    writeFileSync(disk, image);
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('write /spool/relay.c int main(void){return execl("' + executable + '","swap-probe",0);}', prompt);
+      await command('cc -o /spool/relay /spool/relay.c', 'cc: wrote /spool/relay');
+      const count = output => Number(output.match(/sectors written (\d+)/)[1]);
+      for (const path of [executable, '/spool/relay']) {
+        const before = count(await command('swapctl', 'sectors written '));
+        const started = await command(path + ' &', 'started PID ');
+        const pid = started.match(/started PID (\d+)/)[1];
+        await command('sleep 1', prompt);
+        await command('stop ' + pid, prompt);
+        const after = count(await command('swapctl out ' + pid, 'sectors written '));
+        assert.equal(after - before, 4);
+        await command('jobs', pid + ' ttyv0 W    swap-probe');
+        if (path === executable) {
+          const fd = openSync(disk, 'r+');
+          try {
+            assert.equal(writeSync(fd, Buffer.of(image[damage] ^ 1), 0, 1, damage), 1);
+            await command('bg ' + pid, 'sh: no such job or no free process slot');
+            await command('jobs', pid + ' ttyv0 W    swap-probe');
+          } finally {
+            assert.equal(writeSync(fd, image, damage, 1, damage), 1);
+            closeSync(fd);
+          }
+        }
+        await command('bg ' + pid, prompt);
+        await command('wait ' + pid, '\r\nCF worker resumed\r\n');
+        await command('echo $?', '\r\n16\r\n');
+      }
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: direct and execl launches restore discarded text from the CF catalog.');
+}
+
 async function checkGlobalState(command) {
   const lines = [
     'static int tally=(2 << 2) - 1, spare;', 'int extra=3 - 5;',
@@ -10376,6 +10446,7 @@ try {
     .trim().split(/\s+/, 2).join(' ');
   const serial = ['-monitor', 'none', '-serial', 'stdio'];
   if (shell) {
+    if (wide) await checkCatalogTextSwap(serial, diskLayout);
     await checkWorkerHeap(serial);
     await checkLargeExecStaging(serial);
     await checkAllocator(serial);

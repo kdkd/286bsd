@@ -256,7 +256,7 @@ swap_in:
     ret
 
 %ifdef CF_EXTENDED_IO
-; Omit sectors only when the resident bytes match the pinned text and
+; Omit sectors only when the resident bytes match the disk-backed text and
 ; zero padding. Older binaries can mix text and literals in a sector.
 swap_text_check:
     mov byte [ss:SWAP_TEXT_FLAGS+bx-2*TTY_COUNT], 0
@@ -362,7 +362,7 @@ swap_text_restore:
     ret
 
 ; DI is the worker sector boundary. Return its text span from the staged
-; spool file in DS:SI and CX, with no copy of the zero padding.
+; executable in DS:SI and CX, with no copy of the zero padding.
 swap_text_span:
     mov si, di
     sub si, worker_text

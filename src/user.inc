@@ -999,6 +999,8 @@ native_open_file:
     mov cx, [U(src_record)+SRC_LENGTH]
     cmp cx, EXEC_IMAGE_MAX
     ja .large_file
+    or bx, EXEC_SOURCE_BACKING
+    mov [U(native_cf_record)], bx
 .read:
 %endif
     mov di, U(cc_source)

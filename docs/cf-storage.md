@@ -281,11 +281,15 @@ that differ from the shared worker startup image, including any changed
 code, data, and stack. Reloading starts with the startup image and restores
 the changed sectors in a single ATA transfer.
 
-A worker started from `/spool` can reload clean code sectors from its
-executable during swap-in. The disk-loaded shell build can omit up to seven
-sectors, and the embedded AT build can omit up to four. The kernel compares
-the resident bytes before omitting a sector from the swap write and verifies
-the executable checksum before resume. It reads the executable into a
-shared 4 KiB cache in one ATA request. The file stays pinned against writes
-while used by the worker, even if its original name is removed. `swapctl`
-counts transfers to and from the swap extent.
+A worker started from `/spool` or the read-only CF catalog can reload clean
+code sectors from its executable during swap-in. The disk-loaded shell
+build can omit up to seven sectors, and the embedded AT build can omit up
+to four for spool executables. The kernel compares the resident bytes
+before omitting a sector and verifies the executable checksum before
+resume. Both sources use the same 4 KiB staging cache. The kernel pins a
+spool file against writes while the worker uses it, even if its original
+name is removed.
+
+In QEMU with 1 MiB, the test program used 11 swap sectors when launched
+from the shell's memory and four when launched from the CF catalog by
+pathname or `execl`. `swapctl` counts transfers to and from the swap extent.

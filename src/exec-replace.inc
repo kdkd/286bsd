@@ -222,6 +222,7 @@ execl_ready:
     mov [ss:EXEC_SPOOL+bx-2*TTY_COUNT], si
     mov ax, [execl_text_sum]
     mov [ss:SWAP_TEXT_SUM+bx-2*TTY_COUNT], ax
+    js .arena
     shr si, 6
     inc byte [ss:SPOOL_REFS+si-1]
 .arena:
@@ -482,6 +483,14 @@ execl_stage_source:
     mov si, vfs_path
     call src_lookup_record
     jc .done
+    cmp word [es:di+SRC_LENGTH], EXEC_IMAGE_MAX
+    ja .record
+    or bx, EXEC_SOURCE_BACKING
+    mov [execl_record], bx
+    call source_exec_stage
+    mov [execl_text_sum], ax
+    ret
+.record:
     cmp byte [es:di], FS_EXECUTABLE
     jne .bad
     mov si, di
@@ -517,6 +526,44 @@ execl_stage_source:
 .bad:
     stc
     ret
+
+; Return the checksum and size of a small catalog executable in AX and CX.
+source_exec_stage:
+    push es
+    push bx
+    push dx
+    push si
+    push di
+    mov si, bx
+    and si, ~EXEC_SOURCE_BACKING
+    cmp si, [src_count]
+    jae .bad
+    call src_record_address
+    jc .done
+    mov di, si
+    cmp word [es:di+SRC_LENGTH], EXEC_IMAGE_MAX
+    ja .bad
+    call execl_stage_source.record
+    jc .done
+    test cl, 1
+    jz .checksum
+    mov byte [es:di], 0
+.checksum:
+    inc cx
+    mov si, SRC_CACHE_STORE
+    call disk_checksum_at
+    dec cx
+    clc
+.done:
+    pop di
+    pop si
+    pop dx
+    pop bx
+    pop es
+    ret
+.bad:
+    stc
+    jmp .done
 
 exec_stage_cache_clear:
     mov word [src_cache_lba], 0
