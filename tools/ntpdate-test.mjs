@@ -25,11 +25,15 @@ const tcpTimeService = createServer(async (peer) => {
 await once(tcpTimeService, 'listening');
 const tcpTimePort = tcpTimeService.address().port;
 const tcpAllocator = createServer().listen(0, '127.0.0.1');
-await once(tcpAllocator, 'listening');
+const serviceAllocator = createServer().listen(0, '127.0.0.1');
+await Promise.all([once(tcpAllocator, 'listening'), once(serviceAllocator, 'listening')]);
 const telnetPort = tcpAllocator.address().port;
+const serverPort = serviceAllocator.address().port;
 const closedAllocator = once(tcpAllocator, 'close');
+const closedService = once(serviceAllocator, 'close');
 tcpAllocator.close();
-await closedAllocator;
+serviceAllocator.close();
+await Promise.all([closedAllocator, closedService]);
 let time = '2037-04-05T06:07:08Z';
 let mismatch = false;
 let queries = 0;
@@ -56,7 +60,7 @@ const qemu = spawn(emulator, [
   '-machine', 'isapc', '-cpu', '486', '-m', '1M', '-boot', 'c', '-display', 'none',
   '-monitor', 'none', '-serial', 'stdio', '-drive', `file=${disk},if=ide,format=raw,snapshot=on`,
   '-device', 'ne2k_isa,netdev=lan,iobase=0x300,irq=9',
-  '-netdev', `user,id=lan,hostfwd=tcp:127.0.0.1:${telnetPort}-:23`,
+  '-netdev', `user,id=lan,hostfwd=tcp:127.0.0.1:${telnetPort}-:23,hostfwd=tcp:127.0.0.1:${serverPort}-:3737`,
 ], { stdio: ['pipe', 'pipe', 'inherit'] });
 const closedQemu = once(qemu, 'close');
 let serial = '';
@@ -79,6 +83,19 @@ async function local(line, expected, timeout) {
   qemu.stdin.write(line + '\r');
   await until(() => serial, expected, timeout);
   await until(() => serial, 'at286% ');
+  return serial;
+}
+
+async function readTimeService() {
+  const client = createConnection({ host: '127.0.0.1', port: serverPort });
+  client.setTimeout(8000, () => client.destroy(new Error('Time server did not close the connection')));
+  try {
+    const chunks = [];
+    for await (const chunk of client) chunks.push(chunk);
+    return Buffer.concat(chunks);
+  } finally {
+    client.destroy();
+  }
 }
 try {
   await until(() => serial, 'at286% ');
@@ -127,6 +144,26 @@ try {
   await local('/spool/rdate -s' + tcpQuery, '2026-12-12 08:59:11 UTC');
   await local('date -u +%Y-%m-%d', '\r\n2026-12-12\r\n');
   console.log('Passed: the native TCP time client handles split replies, clock setting, rollover and incomplete replies.');
+  await local('cc -o /spool/timeserver /usr/src/ports/extra/timeserver.c', 'cc: wrote /spool/timeserver');
+  await local('/spool/timeserver 65536', 'usage: timeserver');
+  await local('echo $?', '\r\n2\r\n');
+  await local('date -u 4002290807.06', '2040');
+  const seconds = Date.parse('2040-02-29T08:07:06Z') / 1000;
+  const started = await local('/spool/timeserver 3737 &', 'started PID');
+  const pid = started.match(/started PID (\d+)/)?.[1];
+  assert.ok(pid, started);
+  try {
+    await local('netstat', '*.3737');
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const binaryTime = await readTimeService();
+      assert.equal(binaryTime.length, 4);
+      const elapsed = binaryTime.readUInt32BE() - ((seconds + 2208988800) >>> 0);
+      assert.ok(elapsed >= 0 && elapsed <= 60, String(elapsed));
+    }
+  } finally {
+    await local('kill ' + pid, 'at286% ');
+  }
+  console.log('Passed: the native TCP Time service returns the guest RTC and closes each connection.');
   await local('write /root/rc.local /spool/ntpdate' + query, 'at286% ');
   await local('reboot', '2000-02-29 03:04:05 UTC', 30000);
   await local('date -u +%Y-%m-%d', '\r\n2000-02-29\r\n');

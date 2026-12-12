@@ -22,7 +22,7 @@ const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'join', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
 const extraPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'bcd', 'caesar', 'calendar', 'column', 'comm', 'compress', 'diff', 'du', 'factor', 'fish', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'install', 'lam', 'look', 'm4', 'morse', 'npxbench', 'number', 'paste', 'patch', 'pax', 'pig', 'ppt', 'primes', 'random', 'rev', 'reversi', 'sha256', 'sievebench', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'yes', 'zcat', 'zinfo', 'zrun'];
-const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'column', 'comm', 'compress', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'fetch-http', 'finger', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'guesthttpd', 'hangman', 'hd', 'httpd', 'install', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'pig', 'ppt', 'primes', 'printf', 'rdate', 'rev', 'reversi', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
+const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'column', 'comm', 'compress', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'fetch-http', 'finger', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'guesthttpd', 'hangman', 'hd', 'httpd', 'install', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'pig', 'ppt', 'primes', 'printf', 'rdate', 'rev', 'reversi', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'timeserver', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
 const workstationPrograms = [...new Set([...ports, ...extraPorts, 'tr'])];
 const serverPrograms = [...new Set([...workstationPrograms, ...serverPorts])];
 const releasePath = '/root/bin:/spool/bin:/usr/local/bin';
@@ -609,7 +609,9 @@ try {
     await command("printf '12345\\r\\n' > /usr/lam-right");
     await command('lam /usr/lam-left -s: -p04.3 /usr/lam-right', '\r\nx:0123\r\ny:0000\r\n');
     await command("printf '1\\n2\\n3\\n' | lam - -", '\r\n12\r\n3\r\n');
+    await command('man -w lam', '\r\n/usr/man/man1/lam.1\r\n');
     await command('man lam | head -n 1', '\r\nLAM(1)');
+    await command('man 8 timeserver | head -n 1', '\r\nTIMESERVER(8)');
     await command('rm /usr/lam-left /usr/lam-right');
     await command('basename -s .c /usr/src/one.c /root/two.c', '\r\none\r\ntwo\r\n');
     await command('dirname /usr/src/one.c /root/two.c', '\r\n/usr/src\r\n/root\r\n');

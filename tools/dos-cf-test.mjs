@@ -473,7 +473,7 @@ async function checkSpoolExport() {
       const language = await commandLine('cksum /spool/language.ovl', prompt);
       await commandLine('mkdir /spool/local', prompt);
       await commandLine('cd /spool/local', prompt);
-      await commandLine("sed 's/Files: ls, cd/Files: cd, ls/' /usr/src/sys/kern/shell-basic.inc > shell-basic.inc", prompt);
+      await commandLine("sed 's/Start with less README[.]/Read README first./' /usr/src/sys/kern/shell-basic.inc > shell-basic.inc", prompt);
       await commandLine('echo $?', '\r\n0\r\n');
       await commandLine("sed 's/16-bit protected mode/16-bit protected mode, local build/' /usr/src/sys/kern/kernel.asm > kernel.asm", prompt);
       await commandLine('echo $?', '\r\n0\r\n');
@@ -757,7 +757,7 @@ async function checkSpoolPortUpdate(saved, input, program) {
     await expect('rootfs: ' + imageName + ' on DOS CF');
     await command('/spool/bin/new-hello', '\r\nHello from the 80286.\r\n');
     await command('cat /spool/bin/local-pref', '\r\ncurrent-content\r\n');
-    await command('man -w atlas', '\r\n/spool/man/man6/atlas.6\r\n');
+    await command('man -w atlas', '\r\n/usr/man/man6/atlas.6\r\n');
     await command('man 6 atlas | head -n 1', '\r\nATLAS manual from release\r\n');
     await command('halt', 'System halted', false);
   });
@@ -836,7 +836,7 @@ async function checkSpoolRepack(saved, input) {
   await boot(false, async (expect, commandLine) => {
     await expect('rootfs: ' + imageName + ' on DOS CF');
     await commandLine('dmesg', '\r\ncpu0: i386+, 16-bit protected mode, local build\r\n');
-    await commandLine('help', '\r\nFiles: cd, ls, pwd, cat, less, cp, mv, rm\r\n');
+    await commandLine('help', '\r\nRead README first.\r\n');
     await commandLine('/spool/hello', '\r\nHello from the 80286.!');
     await commandLine('cksum /lib/libc.a', '\r\n' + archiveSum + ' /lib/libc.a\r\n');
     await commandLine('cc -o /spool/repacked hello.c', 'cc: wrote /spool/repacked');

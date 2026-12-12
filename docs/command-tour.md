@@ -202,6 +202,10 @@ Redirect input and output to transfer files. On an interactive terminal,
 Ctrl-D ends input and lets the peer finish sending its reply.
 `nc -l 7000` accepts one incoming connection.
 
+Run `timeserver 3737 &` on 286BSD to serve the hardware clock over TCP.
+Use `rdate HOST 3737` from another system to read it. Omit the port to
+use TCP port 37. [RFC 868 Time Protocol](https://www.rfc-editor.org/rfc/rfc868)
+
 For an NE2000 on a separate LAN, set the IPv4 address and on-link
 gateway from the local console. The disk-loaded server accepts
 `ifconfig ne0 inet ADDRESS netmask MASK` for contiguous masks from /1

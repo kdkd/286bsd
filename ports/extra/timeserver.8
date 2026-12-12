@@ -1,0 +1,19 @@
+TIMESERVER(8)             286BSD System Manager             TIMESERVER(8)
+
+NAME
+     timeserver - serve the hardware clock over TCP
+
+SYNOPSIS
+     timeserver [PORT]
+
+DESCRIPTION
+     timeserver accepts TCP connections on port 37 by default. It sends
+     the hardware clock as four bytes in network order, counting from
+     midnight UTC on January 1, 1900 modulo 2^32. It closes each
+     connection after sending the timestamp.
+
+     Run timeserver 3737 & to listen on another port. On a client,
+     run rdate HOST 3737 to read the serving system's clock.
+
+SEE ALSO
+     ntpdate(8), rdate(8), RFC 868

@@ -151,7 +151,7 @@ SPOOLGET /U C:\286NET.IMG C:\RELEASE.IMG C:\NEXTNET.IMG
 Both images must use the wide CF spool format and have the same size.
 The command keeps both input images and uses the new image's read-only
 `/usr/local/bin` catalog. It adds writable files under `/spool/bin` and
-`/spool/man/man1` through `/spool/man/man9` whose names are absent from
+`/usr/man/man1` through `/usr/man/man9` whose names are absent from
 the current image. It keeps current entries with matching names and
 their precedence on the search path. The three-image form checks
 for enough spool slots before creating the destination. Run `df -ki /spool`

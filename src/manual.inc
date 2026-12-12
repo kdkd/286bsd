@@ -268,7 +268,7 @@ man_base_size equ $-man_directory
 man_section_offset equ $-man_directory
               db "1/",0
 %ifdef CF_COMMAND_OVERLAYS
-man_package_prefix db "/spool",0
+man_package_prefix db "/usr",0
 man_index db "/usr/share/man/whatis",0
 man_topic_man db "man",0
 man_topic_apropos db "apropos",0
