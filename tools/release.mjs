@@ -343,7 +343,7 @@ async function installWorkstation(image) {
     await command("printf '?\\nq\\n' | reversi -2", 'Legal moves: d3 c4 f5 e6\r\nX move: \r\n');
     await command('echo -n | reversi -2', 'X move: \r\n');
     await command('man 6 reversi | head -n 1', '\r\nREVERSI(6)');
-    await command('man -w reversi', '\r\n/spool/man/man6/reversi.6\r\n');
+    await command('man -w reversi', '\r\n/usr/share/man/man6/reversi.6\r\n');
     await command('fortune -l', longFortune);
     await command('look CON', '\r\nconsole\r\n');
     await command('morse SOS', '\r\n di di dit\r\n dah dah dah\r\n di di dit\r\n');
@@ -537,7 +537,7 @@ try {
     await command("printf 'QR\\n' | bcd", '\r\n/QR' + ' '.repeat(46) + '|\r\n');
     await command("printf '?\\nq\\n' | reversi -2", 'Legal moves: d3 c4 f5 e6\r\nX move: \r\n');
     await command('man 6 reversi | head -n 1', '\r\nREVERSI(6)');
-    await command('man -w 6 reversi', '\r\n/spool/man/man6/reversi.6\r\n');
+    await command('man -w 6 reversi', '\r\n/usr/share/man/man6/reversi.6\r\n');
     await command('fortune -l', longFortune);
     await command('echo .5 | number -l', '\r\nfive tenths.\r\n');
     const factors = await command('echo 2047 +0000065537 0 3 | factor', '\r\n2047: 23 89\r\n65537: 65537\r\n');
