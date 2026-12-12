@@ -3892,7 +3892,7 @@ async function checkCatOperands(command) {
   console.log('Passed: cat concatenates paths and stdin in order, keeps numbering across files, and continues after a missing operand.');
 }
 
-async function checkLegacyExecutables(serial) {
+async function checkNativeAbiVersions(serial) {
   const clean = readFileSync(disk);
   const { values } = shellBinary(readFileSync(shell));
   const source = join(scratch, 'legacy.s');
@@ -3917,9 +3917,16 @@ async function checkLegacyExecutables(serial) {
   }
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
-    await command('write /tmp/launch.c int main(int argc,char **argv){return execv(argv[1],argv+1);}', prompt);
+    await command('write /tmp/launch.c int main(int argc,char **argv){return execv(argv[1],argv+1)<0?96:98;}', prompt);
     await command('cc /tmp/launch.c', 'bytes of 80286 code');
     for (const [version] of versions) {
+      if (version < 7) {
+        await command(`echo K | /spool/v${version}`, prompt);
+        await command('echo $?', '\r\n1\r\n');
+        await command(`echo K | ./a.out /spool/v${version}`, prompt);
+        await command('echo $?', '\r\n96\r\n');
+        continue;
+      }
       for (const launch of ['', './a.out ']) {
         await command(`echo K | ${launch}/spool/v${version}`, `\r\nv${version} libc and literals\r\n`);
         await command('echo $?', '\r\n43\r\n');
@@ -10951,7 +10958,7 @@ try {
     await checkCfAssembler(serial);
     await checkFloppyAssembler(serial);
     await checkAssemblerIncludes(serial);
-    await checkLegacyExecutables(serial);
+    await checkNativeAbiVersions(serial);
     await checkLargerNativeCode(serial);
     await checkExtendedNativeText(serial);
     await checkExtendedBinaryTools(serial);
