@@ -44,11 +44,20 @@ struct addrinfo {
     struct addrinfo *ai_next;
 };
 
+struct servent {
+    char *s_name;
+    char **s_aliases;
+    int s_port;
+    char *s_proto;
+};
+
 int getaddrinfo(const char *, const char *, const struct addrinfo *, struct addrinfo **);
 int getnameinfo(const struct sockaddr *, socklen_t, char *, size_t,
     char *, size_t, int);
 void freeaddrinfo(struct addrinfo *);
 const char *gai_strerror(int);
+struct servent *getservbyname(const char *, const char *);
+struct servent *getservbyport(int, const char *);
 #endif
 
 #endif

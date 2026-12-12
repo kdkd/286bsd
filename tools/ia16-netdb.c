@@ -66,9 +66,9 @@ static int parse_port(const char *text, unsigned short *port)
 }
 
 static char *read_service(FILE *file, char *line, char **aliases,
-    unsigned short *port, int *type)
+    char **protocol, unsigned short *port)
 {
-    char *service, *entry, *protocol;
+    char *service, *entry, *slash;
 
     while (read_record(file, line)) {
         *aliases = line;
@@ -76,19 +76,13 @@ static char *read_service(FILE *file, char *line, char **aliases,
         entry = field(aliases);
         if (!service || !entry)
             continue;
-        protocol = strchr(entry, '/');
-        if (!protocol)
+        slash = strchr(entry, '/');
+        if (!slash || !slash[1])
             continue;
-        *protocol++ = 0;
-        if (!parse_port(entry, port))
-            continue;
-        if (!strcmp(protocol, "tcp"))
-            *type = SERVICE_TCP;
-        else if (!strcmp(protocol, "udp"))
-            *type = SERVICE_UDP;
-        else
-            continue;
-        return service;
+        *slash = 0;
+        *protocol = slash + 1;
+        if (parse_port(entry, port))
+            return service;
     }
     return NULL;
 }
@@ -98,7 +92,7 @@ static int service_ports(const char *name, int allowed, int flags,
 {
     FILE *file;
     char line[RECORD_BYTES];
-    char *rest, *alias;
+    char *rest, *alias, *protocol;
     unsigned short port;
     int type, found = 0;
 
@@ -112,7 +106,13 @@ static int service_ports(const char *name, int allowed, int flags,
     if (!file)
         return 0;
     while (found != allowed && (alias = read_service(file, line, &rest,
-        &port, &type)) != NULL) {
+        &protocol, &port)) != NULL) {
+        if (!strcmp(protocol, "tcp"))
+            type = SERVICE_TCP;
+        else if (!strcmp(protocol, "udp"))
+            type = SERVICE_UDP;
+        else
+            continue;
         if (!(type & allowed) || (type & found))
             continue;
         while (alias && strcmp(alias, name))
@@ -124,6 +124,60 @@ static int service_ports(const char *name, int allowed, int flags,
     }
     fclose(file);
     return found;
+}
+
+static struct servent *find_service(const char *name, unsigned short port,
+    const char *protocol)
+{
+    /* A single-byte alias and its separator need two record bytes. */
+    static char saved_line[RECORD_BYTES];
+    static char *saved_aliases[RECORD_BYTES / 2];
+    static struct servent result;
+    FILE *file;
+    char line[RECORD_BYTES] = { 0 };
+    char *aliases[RECORD_BYTES / 2];
+    char *service, *rest, *proto, *alias;
+    unsigned short entry;
+    int count, found, index;
+
+    file = fopen("/etc/services", "r");
+    if (!file)
+        return NULL;
+    while ((service = read_service(file, line, &rest, &proto, &entry)) != NULL) {
+        if ((protocol && strcmp(proto, protocol)) || (!name && entry != port))
+            continue;
+        found = !name || !strcmp(service, name);
+        count = 0;
+        while ((alias = field(&rest)) != NULL) {
+            aliases[count++] = alias;
+            if (!found && !strcmp(alias, name))
+                found = 1;
+        }
+        if (found)
+            break;
+    }
+    fclose(file);
+    if (!service)
+        return NULL;
+    memcpy(saved_line, line, sizeof(saved_line));
+    for (index = 0; index < count; ++index)
+        saved_aliases[index] = saved_line + (aliases[index] - line);
+    saved_aliases[count] = NULL;
+    result.s_name = saved_line + (service - line);
+    result.s_aliases = saved_aliases;
+    result.s_port = (int)entry;
+    result.s_proto = saved_line + (proto - line);
+    return &result;
+}
+
+struct servent *getservbyname(const char *name, const char *protocol)
+{
+    return name && *name ? find_service(name, 0, protocol) : NULL;
+}
+
+struct servent *getservbyport(int port, const char *protocol)
+{
+    return find_service(NULL, (unsigned short)port, protocol);
 }
 
 static int lookup_hosts(const char *name, struct in_addr *address,
@@ -269,17 +323,16 @@ failed:
 
 static void format_service(unsigned short port, int flags, char *name)
 {
-    int wanted = flags & NI_DGRAM ? SERVICE_UDP : SERVICE_TCP;
+    const char *wanted = flags & NI_DGRAM ? "udp" : "tcp";
     FILE *file;
     char line[RECORD_BYTES];
-    char *service, *aliases;
+    char *service, *aliases, *protocol;
     unsigned short entry;
-    int type;
 
     if (!(flags & NI_NUMERICSERV) && (file = fopen("/etc/services", "r"))) {
-        while ((service = read_service(file, line, &aliases, &entry,
-            &type)) != NULL) {
-            if (entry == port && type == wanted) {
+        while ((service = read_service(file, line, &aliases, &protocol,
+            &entry)) != NULL) {
+            if (entry == port && !strcmp(protocol, wanted)) {
                 strcpy(name, service);
                 break;
             }

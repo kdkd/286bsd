@@ -170,22 +170,22 @@ for (const node of nodes) {
     Buffer.from(node.bytes.toString().replace('romfs     ', 'cfroot    ').replace(/^#cf /m, 'cf  ')) : node.bytes;
 }
 
-// Keep every file used by the embedded shell in the first bank.
+// Pack the embedded shell's files in the first bank, then place the
+// largest split-shell files first to leave fewer unusable gaps.
 const diskUsed = [512, 0, 0];
-let embeddedBytes = rootFiles.reduce((total, node) => total + (node.splitOnly ? 0 : node.diskBytes.length), 0);
-for (const node of rootFiles) {
+const embeddedFiles = rootFiles.filter(node => !node.splitOnly);
+const splitFiles = rootFiles.filter(node => node.splitOnly)
+  .sort((a, b) => b.diskBytes.length - a.diskBytes.length);
+for (const node of [...embeddedFiles, ...splitFiles]) {
   const size = node.diskBytes.length;
-  if (!node.splitOnly) embeddedBytes -= size;
-  const fits = diskUsed[0] + size + embeddedBytes <= diskBankBytes && diskUsed[0] < diskBankBytes;
-  let bank = 0;
-  if (!fits) bank = diskUsed[1] + size <= diskBankBytes && diskUsed[1] < diskBankBytes ? 1 : 2;
-  const offset = diskUsed[bank];
-  if ((bank && !node.splitOnly) || offset + size > diskBankBytes || offset === diskBankBytes) {
+  const hasRoom = used => used < diskBankBytes && used + size <= diskBankBytes;
+  const bank = node.splitOnly ? diskUsed.findIndex(hasRoom) : 0;
+  if (bank < 0 || !hasRoom(diskUsed[bank])) {
     throw new Error('CF root extent has no room for ' + node.name);
   }
   node.diskBank = bank;
-  node.diskOffset = offset;
-  diskUsed[bank] = offset + size;
+  node.diskOffset = diskUsed[bank];
+  diskUsed[bank] += size;
 }
 const [diskSectors, secondSectors, thirdSectors] = diskUsed.map(size => Math.ceil(size / sectorBytes));
 const extraSectors = thirdSectors ? rootBankSectors + thirdSectors : secondSectors;
