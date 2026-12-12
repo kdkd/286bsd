@@ -132,10 +132,10 @@ proc_spin:
 proc_exec:
     mov dx, [bp+F_BX]
     cmp dx, USER_BYTES-EXEC_LAUNCH_BYTES
-    ja syscall.invalid
+    ja .invalid
     mov ax, [user_alias+bx]
     call alloc_child
-    jc syscall.invalid
+    jc .invalid
     mov es, ax
 %ifdef CF_COMMAND_OVERLAYS
     mov di, dx
@@ -143,7 +143,7 @@ proc_exec:
     mov cl, [es:di+EXEC_LAUNCH_ARGC]
     dec cx
     cmp cx, EXEC_ARG_COUNT-1
-    ja syscall.invalid
+    ja .invalid
     mov word [execl_large_break], 0
     test byte [es:di+EXEC_LAUNCH_FLAGS], EXEC_LAUNCH_PATH
     jz .embedded
@@ -154,9 +154,9 @@ proc_exec:
     call exec_stage_path
     pop ax
     pop bx
-    jc syscall.invalid
+    jc .invalid
     cmp word [execl_large_break], 0
-    je syscall.invalid
+    je .invalid
     jmp .create
 .embedded:
 %endif
@@ -164,34 +164,36 @@ proc_exec:
     test si, si
     jne .validate_file
     cmp byte [es:executable_ready], 0
-    je syscall.invalid
+    je .invalid
     jmp .create
+.invalid:
+    jmp syscall.invalid
 .validate_file:
     mov cx, [bp+F_CX]
     cmp cx, EXEC_HEADER
-    jb syscall.invalid
+    jb .invalid
 %ifdef CF_EXTENDED_IO
     cmp cx, EXEC_IMAGE_MAX
 %else
     cmp cx, FILE_CAPACITY
 %endif
-    ja syscall.invalid
+    ja .invalid
     mov di, si
     add di, cx
-    jc syscall.invalid
+    jc .invalid
     cmp di, USER_BYTES
-    ja syscall.invalid
+    ja .invalid
 %ifdef CF_COMMAND_OVERLAYS
     call exec_validate
-    jc syscall.invalid
+    jc .invalid
 %else
     cmp word [es:si], EXEC_MAGIC
-    jne syscall.invalid
+    jne .invalid
     mov dx, [es:si+2]
     test dx, dx
-    jz syscall.invalid
+    jz .invalid
     cmp dx, EXEC_TEXT_BYTES
-    ja syscall.invalid
+    ja .invalid
     cmp word [es:si+6], EXEC_TAG
     je .text_valid
 %ifdef CF_EXTENDED_IO
@@ -199,23 +201,23 @@ proc_exec:
     jne .legacy
     cmp dx, EXEC_PREVIOUS_TEXT_BYTES
     jbe .text_valid
-    jmp syscall.invalid
+    jmp .invalid
 .legacy:
 %endif
     cmp word [es:si+6], EXEC_LEGACY_TAG
-    jne syscall.invalid
+    jne .invalid
 %ifdef CF_EXTENDED_IO
     cmp dx, EXEC_LEGACY_TEXT_BYTES
-    ja syscall.invalid
+    ja .invalid
 %endif
 .text_valid:
     mov di, [es:si+4]
     cmp di, executable_end-literal_buffer
-    ja syscall.invalid
+    ja .invalid
     add dx, di
     add dx, EXEC_HEADER
     cmp dx, cx
-    jne syscall.invalid
+    jne .invalid
 %endif
 .create:
 %ifdef CF_COMMAND_OVERLAYS
@@ -231,7 +233,7 @@ proc_exec:
 .bank:
 %endif
     call swap_claim
-    jc syscall.invalid
+    jc .invalid
 .init:
     mov dx, run_entry
     call init_process
@@ -737,14 +739,14 @@ proc_command_name:
 ; ttyv0 starts as root. Other terminals accept the named demo users.
 proc_login:
     cmp bx, 2
-    jb syscall.invalid
+    jb .invalid
     cmp bx, 2*TTY_COUNT
-    jae syscall.invalid
+    jae .invalid
     cmp word [session_user+bx], 0
-    jne syscall.invalid
+    jne .invalid
     mov di, [bp+F_DX]
     cmp di, USER_BYTES-10
-    ja syscall.invalid
+    ja .invalid
     mov es, [user_alias+bx]
     mov ax, 2
     mov si, login_names+4
@@ -772,6 +774,7 @@ proc_login:
     add si, 2
     cmp ax, 5
     jb .try
+.invalid:
     jmp syscall.invalid
 
 proc_identity:

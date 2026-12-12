@@ -41,66 +41,68 @@ tcp_user_free_slot:
 proc_tcp_connect:
     mov cx, 6
     call worker_read_args
-    jc syscall.invalid
+    jc .invalid
     mov si, [worker_call_words+4]
     call vfs_descriptor_number
-    jc syscall.invalid
+    jc .invalid
     cmp byte [ss:di], VFS_TCP
-    jne syscall.invalid
+    jne .invalid
     mov di, [ss:di+2]
     cmp word [worker_call_words], UDP_INET_BYTES
-    jne syscall.invalid
+    jne .invalid
     mov ax, [worker_call_words+2]
     call udp_user_sockaddr
-    jc syscall.invalid
+    jc .invalid
     test byte [ss:di+tcp_user_flags], TCP_FAULT
-    jnz syscall.invalid
+    jnz .invalid
     mov cl, [ss:di+tcp_state]
     test cl, cl
     jz .start
     mov ax, [es:si+2]
     cmp ax, [ss:di+peer_port]
-    jne syscall.invalid
+    jne .invalid
     mov ax, [es:si+4]
     cmp ax, [ss:di+peer_ip]
-    jne syscall.invalid
+    jne .invalid
     mov ax, [es:si+6]
     cmp ax, [ss:di+peer_ip+2]
-    jne syscall.invalid
+    jne .invalid
     cmp cl, TCP_OPEN
     je vfs_empty
     cmp cl, TCP_CLOSING
-    je syscall.invalid
+    je .invalid
     jmp syscall.retry
+.invalid:
+    jmp syscall.invalid
 .start:
     cmp word [es:si+2], 0
-    je syscall.invalid
+    je .invalid
     mov ax, [es:si+4]
     mov dx, [es:si+6]
     test al, al
-    jz syscall.invalid
+    jz .invalid
     cmp al, 224
-    jae syscall.invalid
+    jae .invalid
     cmp ax, 0x007f
     jne .interface
     cmp dx, 0x0100
-    jne syscall.invalid
+    jne .invalid
     test byte [ss:di+tcp_user_flags], TCP_BOUND_EXACT
-    jnz syscall.invalid
+    jnz .invalid
     jmp .endpoint
 .interface:
     cmp al, 127
-    je syscall.invalid
+    je .invalid
     test byte [ss:di+tcp_user_flags], TCP_BOUND_LOOP
-    jnz syscall.invalid
+    jnz .invalid
     call tcp_local_address
     je .endpoint
     cmp byte [nic_present], 0
-    je syscall.invalid
+    je .invalid
     push si
     call ipv4_next_hop
     pop si
-    jc syscall.invalid
+    jc .invalid
     mov [ss:di+tcp_user_hop], ax
     mov [ss:di+tcp_user_hop+2], dx
 .endpoint:
@@ -382,18 +384,18 @@ tcp_user_abort:
 
 proc_tcp_shutdown:
     call vfs_descriptor
-    jc syscall.invalid
+    jc .invalid
     cmp byte [ss:di], VFS_TCP
-    jne syscall.invalid
+    jne .invalid
     mov di, [ss:di+2]
     cmp byte [ss:di+tcp_state], TCP_OPEN
     je .connected
     cmp byte [ss:di+tcp_state], TCP_CLOSING
-    jne syscall.invalid
+    jne .invalid
 .connected:
     mov ax, [bp+F_DX]
     cmp ax, SHUT_RDWR
-    ja syscall.invalid
+    ja .invalid
     cmp ax, SHUT_WR
     je .write
     or byte [ss:di+tcp_user_flags], TCP_READ_CLOSED
@@ -404,6 +406,8 @@ proc_tcp_shutdown:
 .write:
     mov byte [ss:di+tcp_close], 1
     jmp vfs_empty
+.invalid:
+    jmp syscall.invalid
 
 tcp_user_read:
     mov si, [ss:di+2]

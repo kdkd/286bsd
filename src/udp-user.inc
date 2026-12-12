@@ -13,53 +13,55 @@
 proc_udp_socket:
     mov cx, 6
     call worker_read_args
-    jc syscall.invalid
+    jc .invalid
     cmp word [worker_call_words+4], 2
-    jne syscall.invalid
+    jne .invalid
     cmp word [worker_call_words+2], 1
     je tcp_user_socket
     cmp word [worker_call_words+2], 2
-    jne syscall.invalid
+    jne .invalid
     mov ax, [worker_call_words]
     test ax, ax
     jz .allocate
     cmp ax, 17
-    jne syscall.invalid
+    jne .invalid
 .allocate:
     call vfs_free_descriptor
-    jc syscall.invalid
+    jc .invalid
     push di
     mov dx, RAM_UDP_MARKER
     call ram_open
     pop di
-    jc syscall.invalid
+    jc .invalid
     mov si, dx
     mov word [ss:si+UDP_PORT], 0
     mov word [ss:si+UDP_PENDING], -1
     mov word [ss:di], VFS_UDP
     mov [ss:di+2], dx
     jmp vfs_open_result
+.invalid:
+    jmp syscall.invalid
 
 proc_udp_bind:
     mov cx, 6
     call worker_read_args
-    jc syscall.invalid
+    jc .invalid
     mov si, [worker_call_words+4]
     call vfs_descriptor_number
-    jc syscall.invalid
+    jc .invalid
     cmp byte [ss:di], VFS_TCP
     je tcp_user_bind
     cmp byte [ss:di], VFS_UDP
-    jne syscall.invalid
+    jne .invalid
     mov di, [ss:di+2]
     cmp word [ss:di+UDP_PORT], 0
-    jne syscall.invalid
+    jne .invalid
     mov [udp_socket], di
     cmp word [worker_call_words], UDP_INET_BYTES
-    jne syscall.invalid
+    jne .invalid
     mov ax, [worker_call_words+2]
     call udp_user_sockaddr
-    jc syscall.invalid
+    jc .invalid
     mov word [udp_bind_kind], RAM_UDP_ANY
     mov ax, [es:si+4]
     or ax, [es:si+6]
@@ -67,16 +69,16 @@ proc_udp_bind:
     cmp word [es:si+4], 0x007f
     jne .interface
     cmp word [es:si+6], 0x0100
-    jne syscall.invalid
+    jne .invalid
     mov word [udp_bind_kind], RAM_UDP_LOOP
     jmp .port
 .interface:
     mov ax, [local_ip]
     cmp ax, [es:si+4]
-    jne syscall.invalid
+    jne .invalid
     mov ax, [local_ip+2]
     cmp ax, [es:si+6]
-    jne syscall.invalid
+    jne .invalid
     mov word [udp_bind_kind], RAM_UDP_NET
 .port:
     mov ax, [es:si+2]
@@ -84,28 +86,30 @@ proc_udp_bind:
     jnz .specified
     call udp_ephemeral
     jmp .bind
+.invalid:
+    jmp syscall.invalid
 .specified:
     call udp_port_available
-    jnc syscall.invalid
+    jnc .invalid
     xchg al, ah
     cmp ax, 1024
     jae .reserved
     tty_slot bx
     cmp word [session_user+bx], 1
-    jne syscall.invalid
+    jne .invalid
 .reserved:
     cmp ax, 68
-    je syscall.invalid
+    je .invalid
     cmp ax, 69
-    je syscall.invalid
+    je .invalid
     cmp ax, TFTP_TID
-    je syscall.invalid
+    je .invalid
     cmp ax, DNS_PORT
-    je syscall.invalid
+    je .invalid
     cmp ax, 55000
     jb .wire
     cmp ax, 56024
-    jb syscall.invalid
+    jb .invalid
 .wire:
     xchg al, ah
 .bind:
@@ -269,22 +273,22 @@ udp_ensure_port:
 
 proc_udp_recv:
     call udp_transfer_arguments
-    jc syscall.invalid
+    jc .invalid
     cmp word [ss:di+UDP_PORT], 0
-    je syscall.invalid
+    je .invalid
     mov ax, [worker_call_words+2]
     test ax, ax
     jz .pending
     mov cx, UDP_INET_BYTES
     call worker_span
-    jc syscall.invalid
+    jc .invalid
     mov ax, [worker_call_words]
     mov cx, 2
     call worker_span
-    jc syscall.invalid
+    jc .invalid
     mov si, ax
     cmp word [es:si], UDP_INET_BYTES
-    jb syscall.invalid
+    jb .invalid
 .pending:
     mov di, [udp_socket]
     mov cx, [ss:di+UDP_PENDING]
@@ -332,6 +336,8 @@ proc_udp_recv:
 .copied:
     mov ax, [udp_receive_bytes]
     jmp sys_return
+.invalid:
+    jmp syscall.invalid
 
 udp_would_block:
     mov ax, -2
