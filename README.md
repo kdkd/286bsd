@@ -18,7 +18,7 @@ The first run from source builds and populates `build/cf-server.img`.
 Later runs keep its files. The release includes the populated image.
 The console opens as `root`. Connect from another terminal with
 `telnet 127.0.0.1 2323` and log in as `guest`. Use `PORT=2324` to change
-the host Telnet port.
+the host Telnet port. Open `http://127.0.0.1:8080/` to see the sample site.
 
 ## Choose an installation
 
