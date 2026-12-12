@@ -247,6 +247,25 @@ because the kernel could read its code back from the CF catalog. Both
 processes showed `W` in `jobs` and recovered their macro definition
 after `fg`. The test recorded zero ATA transfer errors.
 
+FreeDOS verified the Z66D loader and image before starting
+`Z66DNET.COM /B:9600 /I:Z66DNEW.IMG`. It deleted the obsolete
+`Z33XNEW.IMG` after checking the image header, size, and DOS startup
+files. The Z65R, Z64K, Z63D, and Z61P rollback pairs remained on the card.
+After boot, `df` reported 1,024 KiB available on `/dos`.
+
+On Z66D, `dmesg` reported that the keyboard controller enabled A20.
+Native `make depend` recorded the sample's local and system headers.
+The program printed `Header version 7`, then printed `Header version 11`
+after a header edit and rebuild. An invalid include preserved the
+previous `.depend`. The run recorded zero ATA transfer errors, and
+an independent guest Telnet login checked build ID
+`3c4e7d683a41448fb110df3163c961e626aef18f406bab97254e3e6977a8ae9b`.
+
+The AT also set its clock with `ntpdate` against a local test server.
+With the source file's timestamp fixed, `make -q` reported the program
+current, then returned 1 after an edit to the header alone. Rebuilding
+produced `Header version 19`. The ATA error count stayed at zero.
+
 The native assembler completed the server compiler's symbol layout on
 the AT in about 28 minutes. Its `cksum` result was `2598612059 16824`,
 matching QEMU with the same sources and input map. `vmstat -s` counted
