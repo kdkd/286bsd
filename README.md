@@ -192,6 +192,10 @@ ftp put 192.0.2.1 21 /incoming/demo.c < /spool/demo.c
 ```
 
 Run `/spool/bin/nc 192.0.2.1 7000` to exchange bytes with a TCP peer.
+
+Use `column -t -s : /etc/passwd` to align delimited fields.
+`column -c 40` arranges a list to fit a 40-column display.
+[FreeBSD 2.2.8 column(1)](https://man.freebsd.org/cgi/man.cgi?apropos=0&manpath=FreeBSD+2.2.8-RELEASE&query=column&sektion=1)
 Redirect input and output to transfer files. On an interactive terminal,
 Ctrl-D ends input and lets the peer finish sending its reply.
 `/spool/bin/nc -l 7000` accepts one incoming connection.

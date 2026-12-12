@@ -1,0 +1,32 @@
+COLUMN(1)                  286BSD General Commands                  COLUMN(1)
+
+NAME
+    column - arrange lists and tables in columns
+
+SYNOPSIS
+    column [-tx] [-c width] [-s separators] [file ...]
+
+DESCRIPTION
+    column reads text from the named files or standard input. A file
+    operand of - reads standard input. Blank lines are skipped.
+
+    List mode fills each column from top to bottom. Use -x to place
+    consecutive entries on the same row. Use -c width to set the
+    display width in characters. In the absence of -c, column uses
+    the terminal width, COLUMNS, or 80.
+
+    Use -t to align fields in a table. Spaces and tabs delimit fields
+    by default. Use -s separators to choose other separator characters.
+    Consecutive separators form a single field boundary. Table output
+    uses at least two spaces between fields.
+
+    In conventional memory, column can hold 512 bytes of input text
+    and up to 64 rows. With an extended worker heap, it can hold up to
+    16 KiB of text and 2,048 rows. Each stored row uses one byte for
+    its terminator. Tables can have up to 128 fields per row.
+
+EXAMPLE
+    column -t -s : /etc/passwd
+
+SEE ALSO
+    colrm(1), cut(1), paste(1)
