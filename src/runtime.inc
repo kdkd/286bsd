@@ -41,7 +41,7 @@ run_image_end:
     push bp
     mov bp, sp
 %ifdef CF_COMMAND_OVERLAYS
-    push word 10
+    push byte 10
 %else
     push word 0x0a0d
 %endif
