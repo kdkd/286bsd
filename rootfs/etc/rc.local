@@ -6,7 +6,7 @@ if test ! -f /root/rc.conf || . /root/rc.conf; then
     if test -n "${hostname-}"; then
         hostname $hostname
     fi
-    if ifconfig ne0 > /dev/null; then
+    if ifconfig -l | grep -q ne0; then
         if test "$ifconfig_ne0" = DHCP; then
             dhclient
         else
