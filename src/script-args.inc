@@ -129,7 +129,9 @@ script_initialize:
     mov [U(script_test_context)], al
     mov [U(last_status)], ax
     mov [U(script_parse)], al
-    cmp word [U(pipe_stage)], 0
+    ; Keep a staged input intact while the script consumes it directly.
+    mov ax, [U(pipe_stage)]
+    or ax, [U(input_redirect_path)]
     jne .done
     inc byte [U(script_parse)]
 .done:
