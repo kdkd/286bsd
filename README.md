@@ -90,7 +90,9 @@ or `vmstat -s` to watch the machine. Boot the server in QEMU and run
 The guest home contains a README and a small C program. In a guest
 session, run `cc -o hello hello.c` and then `./hello`. Bundled tools are
 in `/usr/local/bin`. Create a project directory under `/usr` to keep
-larger files on CF.
+larger files on CF. The server includes a sample website at `/usr/www`.
+Open the server's IP address in a browser or run `fetch http://127.0.0.1/`
+inside 286BSD to see it.
 
 ## Rebuild on the 286
 

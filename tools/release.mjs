@@ -550,6 +550,8 @@ try {
   seedStory(serverDisk);
   await bootImage(serverImage, async (command) => {
     await command('srcmount', 'Mounted read-only /usr/src overlay');
+    await command('mkdir /usr/www && cp /usr/src/examples/www/index.html /usr/www/index.html');
+    await command('echo $?', '\r\n0\r\n');
     const installed = await command('sh /usr/src/ports/install-server.sh');
     for (const name of [...serverPorts, 'tr']) {
       assert.ok(installed.includes('cc: wrote /spool/bin/' + name + '\r\n'), installed);
@@ -695,6 +697,9 @@ try {
   await checkCompress13(serverDisk);
   const server = await packagePrograms(serverImage, serverSeed, serverPrograms, { net: 1 });
   await bootImage(serverImage, async (command) => {
+    await command('test -w /usr/www/index.html && echo writable-site', '\r\nwritable-site\r\n');
+    await command('fetch -o /tmp/site http://127.0.0.1/');
+    await command('cmp -s /tmp/site /usr/www/index.html && echo served-site', '\r\nserved-site\r\n');
     await command('mkdir /usr/autoconf-demo');
     await command('cd /usr/autoconf-demo');
     for (const name of ['configure', 'Makefile.in', 'hello.c']) {

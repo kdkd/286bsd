@@ -118,18 +118,18 @@ curl --user anonymous:guest -T demo.c ftp://127.0.0.1:2121/tmp/demo.c
 curl --user anonymous:guest -T demo.bin ftp://127.0.0.1:2121/incoming/demo.bin
 ```
 
-The disk-loaded shell server can serve static files over HTTP. Create
-`/spool/www` and put `index.html` there for the home page. The server
-accepts GET and HEAD for regular files directly in that directory. Use
+The packaged server serves a sample home page from `/usr/www/index.html`.
+Edit that file from the root console to replace it. The server accepts
+GET and HEAD for regular files directly in `/usr/www`. Use
 letters, digits, periods, hyphens, and underscores in published names.
 
 ```sh
 make run-cf CF_NET=1 DISK=build/cf-server.img HTTP_PORT=8080
 ```
 
-In the guest, run `mkdir /spool/www` and
-`write /spool/www/index.html <title>286BSD</title>`. From the host,
-request `http://127.0.0.1:8080/`.
+From the host, request `http://127.0.0.1:8080/`. On an unpopulated
+image, create `/usr/www` and copy the page from `/usr/src/examples/www`
+after running `srcmount`.
 
 [Enable the CGI status page](dos-cf.md#cgi-status-page).
 
