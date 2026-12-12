@@ -6,6 +6,7 @@ int resolve(const char *, void *);
 
 #ifdef __ia16__
 #include <sys/socket.h>
+#include <sys/types.h>
 
 #define AI_PASSIVE 0x01
 #define AI_CANONNAME 0x02
@@ -21,6 +22,16 @@ int resolve(const char *, void *);
 #define EAI_SERVICE 9
 #define EAI_SOCKTYPE 10
 #define EAI_SYSTEM 11
+#define EAI_OVERFLOW 14
+
+#define NI_MAXHOST 1025
+#define NI_MAXSERV 32
+
+#define NI_NOFQDN 0x01
+#define NI_NUMERICHOST 0x02
+#define NI_NAMEREQD 0x04
+#define NI_NUMERICSERV 0x08
+#define NI_DGRAM 0x10
 
 struct addrinfo {
     int ai_flags;
@@ -34,6 +45,8 @@ struct addrinfo {
 };
 
 int getaddrinfo(const char *, const char *, const struct addrinfo *, struct addrinfo **);
+int getnameinfo(const struct sockaddr *, socklen_t, char *, size_t,
+    char *, size_t, int);
 void freeaddrinfo(struct addrinfo *);
 const char *gai_strerror(int);
 #endif

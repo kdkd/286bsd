@@ -65,12 +65,40 @@ static int parse_port(const char *text, unsigned short *port)
     return 1;
 }
 
+static char *read_service(FILE *file, char *line, char **aliases,
+    unsigned short *port, int *type)
+{
+    char *service, *entry, *protocol;
+
+    while (read_record(file, line)) {
+        *aliases = line;
+        service = field(aliases);
+        entry = field(aliases);
+        if (!service || !entry)
+            continue;
+        protocol = strchr(entry, '/');
+        if (!protocol)
+            continue;
+        *protocol++ = 0;
+        if (!parse_port(entry, port))
+            continue;
+        if (!strcmp(protocol, "tcp"))
+            *type = SERVICE_TCP;
+        else if (!strcmp(protocol, "udp"))
+            *type = SERVICE_UDP;
+        else
+            continue;
+        return service;
+    }
+    return NULL;
+}
+
 static int service_ports(const char *name, int allowed, int flags,
     unsigned short *ports)
 {
     FILE *file;
     char line[RECORD_BYTES];
-    char *rest, *service, *entry, *protocol, *alias;
+    char *rest, *alias;
     unsigned short port;
     int type, found = 0;
 
@@ -83,25 +111,10 @@ static int service_ports(const char *name, int allowed, int flags,
     file = fopen("/etc/services", "r");
     if (!file)
         return 0;
-    while (found != allowed && read_record(file, line)) {
-        rest = line;
-        service = field(&rest);
-        entry = field(&rest);
-        if (!service || !entry)
+    while (found != allowed && (alias = read_service(file, line, &rest,
+        &port, &type)) != NULL) {
+        if (!(type & allowed) || (type & found))
             continue;
-        protocol = strchr(entry, '/');
-        if (!protocol)
-            continue;
-        *protocol++ = 0;
-        if (!strcmp(protocol, "tcp"))
-            type = SERVICE_TCP;
-        else if (!strcmp(protocol, "udp"))
-            type = SERVICE_UDP;
-        else
-            continue;
-        if (!(type & allowed) || (type & found) || !parse_port(entry, &port))
-            continue;
-        alias = service;
         while (alias && strcmp(alias, name))
             alias = field(&rest);
         if (alias) {
@@ -113,12 +126,13 @@ static int service_ports(const char *name, int allowed, int flags,
     return found;
 }
 
-static int hosts_address(const char *name, struct in_addr *address,
+static int lookup_hosts(const char *name, struct in_addr *address,
     char *canonical)
 {
     FILE *file = fopen("/etc/hosts", "r");
     char line[RECORD_BYTES];
     char *rest, *number, *first, *alias;
+    struct in_addr entry;
     int found = 0;
 
     if (!file)
@@ -127,14 +141,21 @@ static int hosts_address(const char *name, struct in_addr *address,
         rest = line;
         number = field(&rest);
         first = field(&rest);
-        alias = first;
-        while (alias && strcasecmp(alias, name))
-            alias = field(&rest);
-        if (alias && inet_pton(AF_INET, number, address) == 1) {
-            strcpy(canonical, first);
-            found = 1;
-            break;
+        if (!first || inet_pton(AF_INET, number, &entry) != 1)
+            continue;
+        if (name) {
+            alias = first;
+            while (alias && strcasecmp(alias, name))
+                alias = field(&rest);
+            if (!alias)
+                continue;
+            *address = entry;
+        } else if (address->s_addr != entry.s_addr) {
+            continue;
         }
+        strcpy(canonical, first);
+        found = 1;
+        break;
     }
     fclose(file);
     return found;
@@ -202,7 +223,7 @@ int getaddrinfo(const char *host, const char *service,
     } else if (inet_pton(AF_INET, host, &address.sin_addr) != 1) {
         if ((flags & AI_NUMERICHOST) || !*host)
             return EAI_NONAME;
-        if (hosts_address(host, &address.sin_addr, host_name)) {
+        if (lookup_hosts(host, &address.sin_addr, host_name)) {
             canonical = host_name;
         } else if (!strcasecmp(host, "localhost")) {
             address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
@@ -246,6 +267,70 @@ failed:
     return EAI_MEMORY;
 }
 
+static void format_service(unsigned short port, int flags, char *name)
+{
+    int wanted = flags & NI_DGRAM ? SERVICE_UDP : SERVICE_TCP;
+    FILE *file;
+    char line[RECORD_BYTES];
+    char *service, *aliases;
+    unsigned short entry;
+    int type;
+
+    if (!(flags & NI_NUMERICSERV) && (file = fopen("/etc/services", "r"))) {
+        while ((service = read_service(file, line, &aliases, &entry,
+            &type)) != NULL) {
+            if (entry == port && type == wanted) {
+                strcpy(name, service);
+                break;
+            }
+        }
+        fclose(file);
+        if (service)
+            return;
+    }
+    snprintf(name, RECORD_BYTES, "%u", (unsigned int)ntohs(port));
+}
+
+int getnameinfo(const struct sockaddr *sa, socklen_t salen, char *host,
+    size_t hostlen, char *serv, size_t servlen, int flags)
+{
+    struct sockaddr_in address;
+    char hostname[RECORD_BYTES], service[RECORD_BYTES];
+    size_t hostbytes = 0, servbytes = 0;
+
+    if (flags & ~(NI_NOFQDN | NI_NUMERICHOST | NI_NAMEREQD |
+        NI_NUMERICSERV | NI_DGRAM))
+        return EAI_BADFLAGS;
+    if (!sa || salen != (socklen_t)sizeof(address) || sa->sa_family != AF_INET)
+        return EAI_FAMILY;
+    if ((!host || !hostlen) && (!serv || !servlen))
+        return EAI_NONAME;
+    memcpy(&address, sa, sizeof(address));
+    if (host && hostlen) {
+        if ((flags & NI_NUMERICHOST) ||
+            !lookup_hosts(NULL, &address.sin_addr, hostname)) {
+            if (flags & NI_NAMEREQD)
+                return EAI_NONAME;
+            if (!inet_ntop(AF_INET, &address.sin_addr, hostname, sizeof(hostname)))
+                return EAI_SYSTEM;
+        }
+        hostbytes = strlen(hostname) + 1;
+        if (hostbytes > hostlen)
+            return EAI_OVERFLOW;
+    }
+    if (serv && servlen) {
+        format_service(address.sin_port, flags, service);
+        servbytes = strlen(service) + 1;
+        if (servbytes > servlen)
+            return EAI_OVERFLOW;
+    }
+    if (hostbytes)
+        memcpy(host, hostname, hostbytes);
+    if (servbytes)
+        memcpy(serv, service, servbytes);
+    return 0;
+}
+
 const char *gai_strerror(int error)
 {
     switch (error) {
@@ -259,6 +344,7 @@ const char *gai_strerror(int error)
     case EAI_SERVICE: return "Service unavailable for socket type";
     case EAI_SOCKTYPE: return "Unsupported socket type or protocol";
     case EAI_SYSTEM: return "System error";
+    case EAI_OVERFLOW: return "Output buffer too small";
     default: return "Unknown address error";
     }
 }
