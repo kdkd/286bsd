@@ -204,8 +204,9 @@
     CF data on the AT. The repeated source checksum used 55 ATA sectors
     with the cache enabled and 72 with it disabled.
     [VGA cache testing](cf-storage.md#experimental-vga-sector-cache)
-11. If an EMS board becomes available, try its page frame as backing
-    storage for the read-only CF cache. Keep extended RAM for process
-    arenas. Consider EMS for whole-process swap after measuring the
-    cache on real hardware. Extending the workstation's existing RAM
-    cache to the server needs more room in the server loader.
+11. The server keeps verified shell overlays in 192 KiB of extended RAM.
+    The repeated checksum and disk-counter commands took 23 ATA reads
+    on the IBM AT, down from 135 on the previous build. If an EMS
+    board becomes available, measure its page frame as backing for
+    a read-only CF cache before trying whole-process swap.
+    [Server overlay cache](cf-storage.md#server-shell-overlays-in-extended-ram)
