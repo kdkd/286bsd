@@ -50,7 +50,8 @@ overlay_exec:
     sys SYS_FD_OPEN
     test ax, ax
     js .open_error
-    jmp ok
+    xor ax, ax
+    jmp wait_refresh
 .descriptor:
     inc si
     call skip_spaces

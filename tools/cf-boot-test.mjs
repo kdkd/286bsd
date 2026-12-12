@@ -2457,6 +2457,10 @@ async function checkStderrRedirect(command) {
 async function checkNumberedOutput(command) {
   const file = '/spool/shell-fd';
   const moved = '/spool/shell-fd-moved';
+  const live = '/tmp/numbered-output';
+  await command(`exec 3> ${live}; echo numbered >&3; cat < ${live}; exec 3>&-`, '\r\nnumbered\r\n');
+  await command(`exec 3> ${live}; wc -c ${live}; exec 3>&-`, `\r\n0 ${live}\r\n`);
+  await command(`rm ${live}`, prompt);
   await command('write /root/fd.c int main(void){if(write(5,"fd5\\r\\n",5)!=5) return 71;', prompt);
   await command('append /root/fd.c write(1,"stdout\\r\\n",8); write(2,"stderr\\r\\n",8); return 37;}', prompt);
   await command('cc /root/fd.c', 'bytes of 80286 code');

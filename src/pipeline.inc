@@ -393,7 +393,7 @@ run_pipeline:
     call .stderr_scope
     pop bx
     mov [U(stdout_descriptor)], bl
-    ret
+    jmp short .refresh
 .stderr_scope:
     mov al, [U(redirect_append)]
     test al, REDIRECT_STDERR | REDIRECT_QUIET | REDIRECT_ERROR_FD
@@ -412,7 +412,8 @@ run_pipeline:
     call .last_command
     pop bx
     mov [U(stderr_to_null)], bx
-    ret
+.refresh:
+    jmp wait_refresh
 .last_command:
     cmp byte [U(substitution_active)], 0
     jne capture_substitution
@@ -548,8 +549,7 @@ run_redirected_final:
     xchg dh, [U(redirect_write_failed)]
     pop word [U(stderr_to_null)]
     pop bx
-    mov dl, dh
-    xor dh, dh
+    shr dx, 8
     push dx
     push ax
     sys SYS_FD_CLOSE
