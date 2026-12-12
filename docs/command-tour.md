@@ -815,9 +815,14 @@ setting, and it follows the file on rename.
 The workstation and server images store native ports in the read-only
 `/usr/local/bin` catalog, leaving writable spool slots for local files.
 Both include `arithmetic`, `banner`, `caesar`, `factor`, `fish`, `fortune`,
-`hangman`, `morse`, `number`, `ppt`, `reversi`, `zinfo`, and `zrun`. Try
+`hangman`, `morse`, `number`, `pom`, `ppt`, `reversi`, `zinfo`, and `zrun`. Try
 `echo 'SOS 286' | morse -s | morse -r` from a console or Telnet session.
 In `fish`, ask the computer for a rank in your hand. Type `quit` to leave.
+Run `pom` to estimate the Moon's phase from the hardware clock. It uses
+integer arithmetic and the mean lunar cycle, with the new moon of
+January 6, 2000 as its reference.
+[NASA phase catalog](https://eclipse.gsfc.nasa.gov/phase/phasecat.html)
+[NASA 2000 phase dates](https://eclipse.gsfc.nasa.gov/phase/phases1901.html)
 In `reversi`, enter a coordinate like `d3`, or type `?` for legal moves.
 Run `reversi -2` for two players sharing a terminal.
 `ppt '286BSD on paper tape'` prints a roll of punched tape, and adding

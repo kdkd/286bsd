@@ -1,6 +1,6 @@
-games: text-games primes stories /spool/bin/banner
-.PHONY: games text-games primes stories
-text-games: /spool/bin/arithmetic /spool/bin/bcd /spool/bin/caesar /spool/bin/factor /spool/bin/fish /spool/bin/fortune /spool/bin/hangman /spool/bin/morse /spool/bin/number /spool/bin/pig /spool/bin/ppt /spool/bin/random /spool/bin/reversi
+games: text primes stories /spool/bin/banner /spool/bin/pom
+.PHONY: games text primes stories
+text: /spool/bin/arithmetic /spool/bin/bcd /spool/bin/caesar /spool/bin/factor /spool/bin/fish /spool/bin/fortune /spool/bin/hangman /spool/bin/morse /spool/bin/number /spool/bin/pig /spool/bin/ppt /spool/bin/random /spool/bin/reversi
 primes: /spool/bin/primes
 stories: /spool/bin/zinfo /spool/bin/zrun
 /spool/bin/arithmetic: /usr/src/ports/games/arithmetic.c
@@ -14,6 +14,7 @@ stories: /spool/bin/zinfo /spool/bin/zrun
 /spool/bin/morse: /usr/src/ports/games/morse.c
 /spool/bin/number: /usr/src/ports/games/number.c
 /spool/bin/pig: /usr/src/ports/games/pig.c
+/spool/bin/pom: /usr/src/ports/games/pom.c
 /spool/bin/ppt: /usr/src/ports/games/ppt.c
 /spool/bin/primes: /usr/src/ports/games/primes.c
 /spool/bin/random: /usr/src/ports/games/random.c
