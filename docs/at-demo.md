@@ -177,6 +177,12 @@ found the `col(1)` manual in the read-only system tree. The ported
 serial console. The CF driver reported zero ATA transfer errors after
 these checks.
 
+The optional GCC IA-16 FTP client also ran on Z33X. One session
+changed directories, listed the remote directory, downloaded a
+217-byte binary file, uploaded a 24-byte file, and quit. Both files
+matched the checksums at the other end of the transfer.
+[FTP build and usage](ia16.md#open-an-ftp-session)
+
 The native assembler completed the server compiler's symbol layout on
 the AT in about 28 minutes. Its `cksum` result was `2598612059 16824`,
 matching QEMU with the same sources and input map. `vmstat -s` counted
