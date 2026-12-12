@@ -200,3 +200,48 @@ JOIN #atworks
 PONG :real-286
 PRIVMSG #atworks :Message from the 6 MHz AT
 QUIT
+
+The next XTIDE build ran from the FreeDOS CompactFlash partition.
+FreeDOS verified CRC32 90DB942E for the loader and 3563946E for the
+image before launch. The previous boot pair stayed on the card.
+
+C:\>ZSHNET.COM /B:9600 /I:ZSHNEW.IMG
+cpu0:  6 MHz (PIT estimate)
+sio0: COM1 at 0x2f8, 9600 baud, 8N1
+npx0: 80287-compatible math coprocessor (BIOS)
+real memory  = 640 KiB conventional (BIOS)
+extended memory = 06016 KiB (BIOS, 24-bit limit)
+vm0: process arenas mapped above 1 MiB
+rootfs: ZSHNEW.IMG on DOS CF, read-only files loaded on demand
+msdosfs on /mnt/dos (read-only)
+
+at286% ls -s1 /usr/src/ports/extra/soelim.c
+      5 /usr/src/ports/extra/soelim.c
+at286% printf '#!/bin/sh\ncat <<HERE\nAT console test\nHERE\nexit 37\n' > /usr/at-shell
+at286% chmod +x /usr/at-shell
+at286% export PATH=/usr:$PATH
+at286% at-shell > /tmp/at-output
+at286% echo $?
+37
+at286% cat /tmp/at-output
+AT console test
+
+On the same boot, the AT downloaded the optional FreeBSD 2.2.8 dc
+port from a LAN HTTP server into writable /usr. The executable was
+built with GCC IA-16 and ran without using the 80287.
+
+at286% cksum /usr/dc-at
+1776916666 13121 /usr/dc-at
+at286% time echo '2 200 ^ p' | /usr/dc-at
+1606938044258990275541962092341162602522202993782792835301376
+real 0.32
+at286% time echo '20 k 2 v p' | /usr/dc-at
+1.41421356237309504880
+real 0.42
+at286% echo '[lxx] sx lxx' | /usr/dc-at
+dc-at: macro nesting limit
+at286% echo $?
+2
+
+The tests removed the temporary files. The ATA driver reported zero
+transfer errors, and a separate LAN client fetched the AT's demo page.
