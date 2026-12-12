@@ -229,8 +229,11 @@ create, read, overwrite, append, seek, and truncate its files. The shell
 can list and remove them. `cat`, `head`, `more`, `cksum`, `wc`, and `grep` stream
 their contents. `cksum` accepts several files and continues after a
 failed read. Quote paths containing spaces when passing several files.
-The disk-loaded shell build caches four CF root or spool
-data sectors for native reads, shell streaming, and FTP and HTTP downloads.
+The disk-loaded server shares four data-cache sectors across its CF root,
+writable volumes, and source tree. Native reads, shell streams, FTP,
+and HTTP use the cache. On an IBM AT with XTIDE, repeated checksums of
+the same 7,423-byte source file used 136 ATA sector reads, down from 180
+before the source tree shared the cache.
 `diskctl cache` reports hits and misses, with counters that wrap at
 65,536. `diskctl io` reports how many 512-byte sectors the driver has
 transferred to and from the disk since boot, along with failed ATA

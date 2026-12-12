@@ -144,3 +144,38 @@ at286% date -u +%s
 
 Two LAN connections received the same four-byte time. The decoded
 timestamp was 2026-12-12 16:12:35 UTC and matched the AT's clock.
+
+The next build used the same XTIDE and polled NE2000 hardware.
+FreeDOS verified the loader and image CRC32s before launch.
+
+C:\>ZWHNET.COM /B:9600 /I:ZWHNEW.IMG
+rootfs: ZWHNEW.IMG on DOS CF, read-only files loaded on demand
+
+at286% pom
+The Moon is Waxing Crescent (12% of Full)
+at286% whereis -ms pom
+pom: /usr/man/man6/pom.6 /usr/src/ports/games/pom.c
+
+The same checksum on the previous build took 180 ATA sector reads.
+Each invocation on the new build took 136.
+
+at286% diskctl io
+wdc0: 22311 sectors read, 6 sectors written, 0 I/O errors
+at286% cksum /usr/src/ports/extra/httpd.c
+2739147056 7423 /usr/src/ports/extra/httpd.c
+at286% diskctl io
+wdc0: 22447 sectors read, 6 sectors written, 0 I/O errors
+at286% cksum /usr/src/ports/extra/httpd.c
+2739147056 7423 /usr/src/ports/extra/httpd.c
+at286% diskctl io
+wdc0: 22583 sectors read, 6 sectors written, 0 I/O errors
+
+at286% timeserver -d 1313 &
+started PID 10
+at286% netstat | grep 1313
+tcp   *.1313              *.*                  LISTEN
+
+Two connections each received this one line before the server closed
+the connection.
+
+2026-12-12 17:49:02 UTC
