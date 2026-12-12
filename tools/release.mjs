@@ -555,7 +555,7 @@ try {
     await command('srcmount', 'Mounted read-only /usr/src overlay');
     await command('mkdir /usr/www && cp /usr/src/examples/www/index.html /usr/www/index.html');
     await command('echo $?', '\r\n0\r\n');
-    const installed = await command('sh /usr/src/ports/install-server.sh');
+    const installed = await command('make -C /usr/src ports');
     for (const name of [...serverPorts, 'tr']) {
       assert.ok(installed.includes('cc: wrote /spool/bin/' + name + '\r\n'), installed);
     }

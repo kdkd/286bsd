@@ -1,4 +1,6 @@
-%define SCRIPT_FRAME_BLOCKS 6   ; Two blocks per nested source.
+; A top-level make can retain four blocks while the install scripts
+; and their nested make commands use the rest.
+%define SCRIPT_FRAME_BLOCKS 8
 %define RAM_SCRIPT_NEXT 6
 
 ; Keep the caller's script state in anonymous RAM objects. Each console

@@ -14,8 +14,8 @@ make buildworld
 ```
 
 To rebuild the bundled tools and network services on the running server,
-use `sh /usr/src/ports/install-server.sh` after `srcmount`. The installer
-places the rebuilt programs in `/spool/bin` on the writable `/usr` volume.
+run `make ports` from `/usr/src`. The installer places the rebuilt
+programs in `/spool/bin` on the writable `/usr` volume.
 
 To build with edited includes, run `make -f /usr/src/BSDmakefile buildworld`
 from the writable directory containing the edits.

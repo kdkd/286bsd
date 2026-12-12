@@ -3706,7 +3706,7 @@ async function checkNestedScripts(serial) {
     await command('sh /spool/fault-outer.sh', 'kernel: user task faulted, restarting shell');
     for (let index = 0; index < 2; index++) {
       const recursive = await command('. /spool/self.sh', 'sh: no space for another sourced file');
-      assert.equal(recursive.match(/\r\nlevel(?=\r\n)/g)?.length, 4, recursive);
+      assert.equal(recursive.match(/\r\nlevel(?=\r\n)/g)?.length, 5, recursive);
       await command('echo $?', '\r\n1\r\n');
     }
     const nested = await command('sh /spool/parent.sh', '\r\nparent-exit\r\n');

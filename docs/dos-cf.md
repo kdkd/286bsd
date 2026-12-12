@@ -338,8 +338,8 @@ the primary master's model and LBA28 sector count when the drive
 provides them.
 
 For a fresh image without preinstalled tools, run `make dos-cf-xtide`
-and copy the pair from `build/xtide/`. After boot, run `srcmount` and
-`sh /usr/src/ports/install-server.sh` to build the native server tools.
+and copy the pair from `build/xtide/`. After boot, run `srcmount`,
+`cd /usr/src`, and `make ports` to build the native server tools.
 
 From source, `make dos-cf` builds a fresh pair in `build/`. The output
 image must be a new file. Set `DISK=build/new/286BSD.IMG` to choose its
