@@ -1086,7 +1086,8 @@ Run `untar ARCHIVE` from a writable destination directory to restore
 regular files and directories. It creates needed parents, preserves
 existing files, and requires relative member names within the destination.
 Use `untar - < ARCHIVE` to read through standard input.
-`jot` generates ascending integers from an optional start value.
+`jot` generates integer sequences and repeated words. For example,
+`jot -s , 5 20 0 -5` prints `20,15,10,5,0`. See `man jot`.
 `unexpand` converts leading blanks using eight-column tab stops. In the
 CF ports, `unexpand -a` also compresses blanks within lines and accepts
 files, redirected input, or a pipe.

@@ -69,6 +69,7 @@ iostat(8) - report ATA or XTIDE disk activity
 ifconfig(8) - display and configure network interfaces
 intro(1) - introduction to 286BSD commands
 join(1) - combine lines from sorted files on a common field
+jot(1) - print integer sequences or repeat a word
 last(1) - display recent login sessions
 less(1) - display a file one screen at a time
 ls(1) - list directory contents

@@ -1,0 +1,23 @@
+JOT(1)                   286BSD Commands                   JOT(1)
+
+NAME
+     jot - print integer sequences or repeat a word
+
+SYNOPSIS
+     jot [-n] [-b word] [-s separator] [count [start [end [step]]]]
+
+DESCRIPTION
+     jot prints count values, starting at start. The default count is
+     100 and the default start is 1. Given end, jot calculates a whole
+     step that reaches end in count values. A supplied step can be
+     positive, negative or zero. A nonzero step stops at end or count,
+     whichever comes first. Values range from -16000 to 16000.
+
+     -b word       Print word in place of each value.
+     -n            Omit the final newline.
+     -s separator  Place separator between values. The default is a
+                   newline. An empty separator joins values directly.
+
+EXAMPLES
+     jot -s , 5 20 0 -5     Print 20,15,10,5,0.
+     jot -n -b x -s : 3    Print x:x:x without a final newline.

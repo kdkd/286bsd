@@ -302,6 +302,9 @@ async function installWorkstation(image) {
     await command('man fmt', 'Reflow text paragraphs');
     await command('man fold | head -1', '\r\nFOLD(1)');
     await command('echo 12345678 | fold -w 3', '\r\n123\r\n456\r\n78\r\n');
+    await command('man jot | head -n 1', '\r\nJOT(1)');
+    await command('jot -s , 5 20 0 -5', '\r\n20,15,10,5,0\r\n');
+    await command('jot -n -b x -s : 3', '\r\nx:x:xat286% ');
     await command('man rev | head -n 1', '\r\nREV(1)  286BSD General Commands\r\n');
     await command('man uuencode | head -n 1', '\r\nUUENCODE(1)  286BSD General Commands\r\n');
     await command("printf 'x' | uuencode -m sample", 'begin-base64 644 sample\r\neA==\r\n====');
