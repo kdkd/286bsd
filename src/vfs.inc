@@ -84,14 +84,18 @@ proc_root_read:
     jmp syscall.invalid
 %ifdef CF_COMMAND_OVERLAYS
 .lookup:
-    mov es, [user_alias+bx]
     mov si, [bp+F_DX]
-    mov dx, [user_sizes+bx]
-    mov di, vfs_input
-    call copy_user_path
+    ; Every catalog name ends within FILE_NAME bytes. A full span keeps
+    ; comparisons inside the caller's segment even without a terminator.
+    mov ax, [user_sizes+bx]
+    sub ax, FILE_NAME
     jc .invalid
-    mov si, vfs_input
+    cmp si, ax
+    ja .invalid
+    push ds
+    mov ds, [user_alias+bx]
     call vfs_locate_meta
+    pop ds
     jc .invalid
     mov ax, bx
     xor dx, dx
