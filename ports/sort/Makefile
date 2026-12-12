@@ -26,8 +26,11 @@ $(BUILD)/sources.stamp: $(SOURCES) $(PATCH) ports/sort/Makefile
 	patch -s -t -p1 -d "$(BUILD)/src" < "$(PATCH)"
 	touch "$@"
 
-$(BUILD)/layout/crt.asm: $(SHELL_IMAGE) tools/ia16.mjs $(wildcard tools/ia16-*)
-	$(NODE) tools/ia16.mjs layout "$(SHELL_IMAGE)" "$(BUILD)/layout" --large-text
+$(BUILD)/layout/crt.asm: $(SHELL_IMAGE) ports/sort/Makefile tools/ia16.mjs $(wildcard tools/ia16-*)
+	@mkdir -p "$(BUILD)"
+	@set -e; stage="$(BUILD)/layout.$$$$"; trap 'rm -rf "$$stage"' EXIT; \
+	    $(NODE) tools/ia16.mjs layout "$(SHELL_IMAGE)" "$$stage" --large-text; \
+	    rm -rf "$(BUILD)/layout"; mv "$$stage" "$(BUILD)/layout"
 
 $(BUILD)/sort: $(BUILD)/sources.stamp $(BUILD)/layout/crt.asm ports/sort/Makefile \
 	$(wildcard rootfs/usr/include/*.h rootfs/usr/include/sys/*.h)
