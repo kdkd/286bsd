@@ -555,6 +555,7 @@
 %define SYS_GETID 61
 %define SYS_SYNC 62
 %define SYS_ROOT_READ 63
+%define ROOT_LOOKUP_PATH 0xffff
 %define SYS_FD_OPEN 64
 %define SYS_FD_READ 65
 %define SYS_FD_WRITE 66

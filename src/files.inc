@@ -658,7 +658,25 @@ lookup_directory:
 
 lookup_system:
     push bx
+%ifdef CF_COMMAND_OVERLAYS
+    push dx
+    mov bx, ROOT_LOOKUP_PATH
+    mov dx, si
+    sys SYS_ROOT_READ
+    pop dx
+    test ax, ax
+    js .nonfiles
+    shl ax, 1
+    add ax, U(system_files)
+    mov di, ax
+    pop bx
+    clc
+    ret
+.nonfiles:
+    mov bx, U(system_payload_end)
+%else
     mov bx, U(system_files)
+%endif
 .next:
     mov di, [bx]
     test di, di
@@ -687,6 +705,8 @@ lookup_system:
 ; registers. A prefixed path stays in the buffer until the next lookup.
 system_decode_path:
     push bx
+    cmp ax, SYSTEM_FILE_TAG
+    jae .catalog
     mov bx, ax
     and ax, SYSTEM_PATH_MASK
     add ax, U(rootfs_files)
@@ -736,6 +756,17 @@ system_decode_path:
 .done:
     pop bx
     ret
+.catalog:
+    push dx
+    and ax, SYSTEM_PATH_MASK
+    shl ax, 3
+    mov bx, ax
+    mov dx, U(system_path_buf)
+    mov byte [U(system_path_buf)], 0
+    sys SYS_ROOT_READ
+    mov ax, dx
+    pop dx
+    jmp .done
 
 ; Five-bit codes are packed low bits first, starting in the prefix byte.
 ; Code 31 introduces an extended code. Zero terminates the name.

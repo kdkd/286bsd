@@ -296,14 +296,18 @@ function assembly(resident = false) {
     }),
     'system_files:',
   ];
-  // Split-shell payload entries follow the kernel catalog order. The
-  // shell can derive their keys from the table position.
+  // Stock payload names live in the kernel catalog. Retain the type
+  // and record index for the shell's mixed file and command table.
   const payloadNodes = [...rootFiles, ...assets.map(([path]) => nodes.find(node => node.name === path))];
-  out.push(...variant('CF_COMMAND_OVERLAYS', payloadNodes.map(node => {
-    const index = nodes.indexOf(node);
+  const payloadSet = new Set(payloadNodes);
+  const commandPaths = new Set(commands.map(command => command.path));
+  const payloadEntries = payloadNodes.map((node, index) => {
     const type = node.diskBytes || node.kind === 'FS_TEXT' ? 'FS_ROOT_TEXT' : node.kind;
-    return `    dw ${packedPath(index, type)}`;
-  })));
+    const kind = systemKinds.indexOf(type);
+    if (kind < 0) throw new Error('Unsupported root payload type: ' + type);
+    return `    dw ${index}+(${kind} << SYSTEM_PATH_BITS)`;
+  });
+  out.push(...variant('CF_COMMAND_OVERLAYS', [...payloadEntries, 'system_payload_end:']));
   for (const [index, { name, kind, bytes, catalogIndex, diskBytes, feature, splitOnly }] of nodes.entries()) {
     if (diskBytes) {
       const offset = `root_meta_${catalogIndex}-root_catalog`;
@@ -359,7 +363,9 @@ function assembly(resident = false) {
 
   function packedPaths() {
     out.push('%macro rootfs_data 0');
-    for (const [index, { feature }] of nodes.entries()) {
+    for (const [index, node] of nodes.entries()) {
+      if (payloadSet.has(node) && !commandPaths.has(node.name)) continue;
+      const { feature } = node;
       const { normal, at } = paths[index];
       const entry = `fs_path_${index}: db ${normal.values.join(',')}`;
       const variants = at ? variant('NO_NIC', [`fs_path_${index}: db ${at.values.join(',')}`], [entry]) : [entry];

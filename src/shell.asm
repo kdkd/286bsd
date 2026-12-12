@@ -13,7 +13,7 @@ shell_payload_end:
 %ifdef CF_COMMAND_OVERLAYS
 %ifndef NO_NIC
     ; Keep room for native edits without changing the overlay addresses.
-    %assign resident_reserve 36*512
+    %assign resident_reserve 35*512
     %if shell_payload_end-$$ < resident_reserve
         times resident_reserve-(shell_payload_end-$$) db 0
     %endif
@@ -396,8 +396,9 @@ shell_exports:
     shell_asset lib_archive
     shell_bytes store_payload, 3
     shell_value root_files_bytes, root_files_end-root_catalog
-%ifdef CF_NATIVE_SOCKETS
+%ifdef CF_COMMAND_OVERLAYS
     shell_value root_disk_files_bytes, root_disk_files_end-root_catalog
+    shell_value shell_system_path_buf, U(system_path_buf)
 %endif
     shell_value root_buffer_a, U(root_buffer_a)
 %ifdef CF_COMMAND_OVERLAYS

@@ -1,9 +1,13 @@
 ; Shell keys are offsets at eight bytes per record in every build.
-; Split CF packs each stored metadata record into six bytes.
+; Split CF packs records into six bytes and supplies their pathnames.
 proc_root_read:
     cmp bx, 2*TTY_COUNT
     jae .invalid
     mov si, [bp+F_BX]
+%ifdef CF_COMMAND_OVERLAYS
+    cmp si, ROOT_LOOKUP_PATH
+    je .lookup
+%endif
 .catalog:
     test si, VFS_META-1
     jnz .invalid
@@ -18,6 +22,10 @@ proc_root_read:
     mov di, [bp+F_DX]
     mov ax, ROOT_CATALOG_SEG
     mov es, ax
+%ifdef CF_COMMAND_OVERLAYS
+    cmp di, shell_system_path_buf
+    je .name
+%endif
     call root_meta_fields
 %ifdef CF_COMMAND_OVERLAYS
     ; A null buffer in SYS_ROOT_READ requests the file length.
@@ -75,6 +83,39 @@ proc_root_read:
 .invalid:
     jmp syscall.invalid
 %ifdef CF_COMMAND_OVERLAYS
+.lookup:
+    mov es, [user_alias+bx]
+    mov si, [bp+F_DX]
+    mov dx, [user_sizes+bx]
+    mov di, vfs_input
+    call copy_user_path
+    jc .invalid
+    mov si, vfs_input
+    call vfs_locate_meta
+    jc .invalid
+    mov ax, bx
+    xor dx, dx
+    mov cx, ROOT_META_BYTES
+    div cx
+    jmp sys_return
+.name:
+    mov si, [es:si]
+    and si, ROOT_NAME_MASK
+    mov es, [user_alias+bx]
+    mov cx, FILE_NAME
+    push ds
+    push word ROOT_CATALOG_SEG
+    pop ds
+.name_byte:
+    lodsb
+    stosb
+    test al, al
+    jz .name_done
+    loop .name_byte
+    mov byte [es:di-1], 0
+.name_done:
+    pop ds
+    jmp vfs_empty
 .stream:
     cmp bx, 2*TTY_COUNT
     jae .invalid
@@ -901,8 +942,6 @@ vfs_locate_meta:
 %ifdef CF_COMMAND_OVERLAYS
     push word ROOT_CATALOG_SEG
     pop es
-%endif
-%ifdef CF_NATIVE_SOCKETS
     ; Disk files are ordered by path. The three built-in assets follow them.
     xor cx, cx
     mov dx, root_disk_files_bytes/ROOT_META_BYTES
@@ -945,7 +984,7 @@ vfs_locate_meta:
 %ifdef CF_COMMAND_OVERLAYS
     and di, ROOT_NAME_MASK
 %endif
-%ifndef CF_NATIVE_SOCKETS
+%ifndef CF_COMMAND_OVERLAYS
     add di, VFS_CATALOG_OFFSET
 %endif
     jmp vfs_name_equal

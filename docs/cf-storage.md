@@ -126,8 +126,9 @@ physical address range ends at 16 MiB. The loader uses the documented
 The build assembles the shell separately and packs it with its root file
 catalog into the COM or the CF template. When a console or Telnet session
 starts, the kernel loads the shell into its arena. The CF build fetches
-stock file contents from disk as needed. The disk-loaded shell stores
-common directory prefixes once in its catalog. The kernel unpacks the
+stock file contents from disk as needed. The disk-loaded shell shares
+stock file names with the kernel and packs common prefixes for the
+remaining command and directory paths. The kernel unpacks the
 worker startup and libc archive into a shared store at boot. The
 disk-loaded workstation and server put the root catalog in a separate
 segment, leaving room in the 64 KiB runtime store. Each shell
