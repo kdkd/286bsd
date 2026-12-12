@@ -42,6 +42,8 @@ const paths = [
   'usr.bin/jot/jot.c',
   'usr.bin/printf/printf.c',
   'usr.bin/rev/rev.c',
+  'usr.bin/shar/shar.1',
+  'usr.bin/shar/shar.sh',
   'usr.bin/soelim/soelim.1',
   'usr.bin/soelim/soelim.c',
   'usr.bin/tftp/tftp.c',

@@ -550,6 +550,20 @@ async function packagePrograms(image, seed, names, { net = 0, vtSwap = 0 } = {})
     await command('test -x /usr/local/bin/column && test ! -w /usr/local/bin/column && echo packaged', '\r\npackaged\r\n');
     await command('ls -lF /usr/local/bin/column', '\r\n-r-xr-xr-x ');
     await command("printf 'name:port\\nat:23\\n' | column -t -s :", 'name  port\r\nat    23\r\n');
+    await command('mkdir /usr/shar-source');
+    await command('cd /usr/shar-source');
+    await command('mkdir project');
+    await command("printf 'int main(void) {return 0;}\\n' > project/main.c");
+    await command('sh /usr/src/freebsd-2.2.8/usr.bin/shar/shar.sh project project/main.c > /usr/demo.shar');
+    await command('echo $?', '\r\n0\r\n');
+    await command('head -n 1 /usr/demo.shar', '# This is a shell archive.');
+    await command('mkdir /usr/shar-target');
+    await command('cd /usr/shar-target');
+    await command('sh /usr/demo.shar', '\r\nc - project\r\nx - project/main.c\r\n');
+    await command('echo $?', '\r\n0\r\n');
+    await command('cmp project/main.c /usr/shar-source/project/main.c && echo shar-ok', '\r\nshar-ok\r\n');
+    await command('cd /');
+    await command('rm -r /usr/shar-source /usr/shar-target /usr/demo.shar');
     const storySum = execFileSync('cksum', [join(images, 'MIDNIGHT.Z3')], { encoding: 'ascii' })
       .split(/\s+/, 2).join(' ');
     await command('cksum /spool/midnight.z3', '\r\n' + storySum + ' /spool/midnight.z3\r\n');
