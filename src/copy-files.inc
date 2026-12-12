@@ -145,10 +145,21 @@ copy_file:
     test ax, ax
     jz write_error
 .open:
+%ifdef CF_COMMAND_OVERLAYS
+    mov di, U(cc_source)
+    mov cx, FILE_CAPACITY
+    call read_small_file
+    mov si, U(cc_source)
+    jnc .read
+    jz file_error
+    jmp write_error
+.read:
+%else
     call open_resolved
     jc file_error
     cmp cx, FILE_CAPACITY
     ja write_error
+%endif
     mov [U(file_source)], si
     mov [U(file_bytes)], cx
     mov si, U(file_target_path)

@@ -96,6 +96,7 @@ shell_import "files_print_space", print_space
 shell_import "files_print_stderr", print_stderr
 shell_import "files_redirect_path", redirect_path
 shell_import "files_resolve_path", resolve_path
+shell_import "files_read_small_file", read_small_file
 shell_import "files_root_buffer_a", root_buffer_a
 shell_import "files_run_native_path", run_native_path
 shell_import "files_same", same
