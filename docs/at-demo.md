@@ -78,14 +78,14 @@ booted from `286NET.IMG` on CF. The expected count is 256 complete
 records and 131,072 bytes.
 
 ```sh
-time /spool/bin/dd if=/dos/286NET.IMG of=/dev/null bs=512 count=256
+time dd if=/dos/286NET.IMG of=/dev/null bs=512 count=256
 ```
 
 This command transfers 1 MiB through the character devices and measures
 the cost of generating zero bytes and passing them through `dd`.
 
 ```sh
-time /spool/bin/dd if=/dev/zero of=/dev/null bs=512 count=2048
+time dd if=/dev/zero of=/dev/null bs=512 count=2048
 ```
 
 Use the address from `ifconfig ne0` in the next two commands, run on a
@@ -97,7 +97,7 @@ curl "http://$AT_IP/at-demo.txt"
 telnet "$AT_IP"
 ```
 
-Run `time /spool/bin/sievebench 256` in the Telnet session. While it runs,
+Run `time sievebench 256` in the Telnet session. While it runs,
 use `w` and `top -b` at the console to show both sessions and the running
 workload. Run the same sieve on the modern host with the following commands
 from the source checkout. Compare the checksum and elapsed time. Record the
@@ -112,8 +112,8 @@ time build/sievebench-host 256
 ## Show the coprocessor and protected mode
 
 ```sh
-time /spool/bin/npxbench 1024
-time /spool/bin/npxbench -s 1024
+time npxbench 1024
+time npxbench -s 1024
 /spool/bin/pmcheck
 echo $?
 dmesg | tail -n 1
@@ -201,6 +201,16 @@ returned status 77, and `vmstat -s` reported zero ATA transfer errors.
 FreeDOS removed one obsolete test image, `Z74NEW.IMG`, after its header,
 size, and absence from the boot files were checked. After the update,
 `df -k` reported 25,408 KiB available on `/dos`.
+
+The Z63D update preserved Z61P for rollback. FreeDOS verified the
+archive CRC and the copied image, then merged the writable CF state.
+On the AT, the native shell passed input through a multiline case
+pipeline and `cc` built a program with `-DDEMO286=286`. Relative
+execution of the 31 KiB DOS file returned 77. A guest Telnet login
+verified the build ID and found `column(1)`. `vmstat -s` reported zero
+ATA transfer errors. FreeDOS removed the obsolete `ZSTBSD.IMG` after a
+check of its header, size, and the boot files. `df -k` reported 25,280 KiB
+available on `/dos` after the update.
 
 The native assembler completed the server compiler's symbol layout on
 the AT in about 28 minutes. Its `cksum` result was `2598612059 16824`,
