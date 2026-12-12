@@ -78,7 +78,9 @@
     [AES benchmark measurements](at-demo.md#measurements-on-the-ibm-at)
 12. Extend the familiar CLI tools. Investigate nano or Pico, JOE,
     and rsync. The HTTP `fetch` client follows 301, 302, 303, 307 and 308
-    redirects, including relative paths, queries, and authorities.
+    redirects, including relative paths, queries, and authorities. It
+    handles HTTP/1.1 chunked downloads and preserves named files after
+    an incomplete transfer. Both paths ran on the IBM AT.
     [HTTP Location](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.2)
 13. Show a compact Fastfetch-style summary at login, with the host,
     kernel, CPU, memory, disk, shell, and terminal information available

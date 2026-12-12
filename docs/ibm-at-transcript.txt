@@ -302,3 +302,21 @@ demo
 
 Both runs returned status 0. The ATA driver reported zero transfer
 errors, and the test removed the executable.
+
+On the same boot, the AT tested the new fetch client against an HTTP
+server on the LAN. The server sent a 1,427-byte binary file in chunks
+and recorded HTTP/1.1 requests for both transfers.
+
+at286% time /usr/fetch-at -o /usr/chunk-at http://192.168.1.207:30257/body
+real 0.44
+at286% cksum /usr/chunk-at
+1627855533 1427 /usr/chunk-at
+at286% /usr/fetch-at -o /usr/chunk-at http://192.168.1.207:30257/cut
+fetch: invalid or incomplete HTTP response
+at286% echo $?
+1
+at286% cksum /usr/chunk-at
+1627855533 1427 /usr/chunk-at
+
+The checksum matched the source. The test removed its files and
+reported zero ATA transfer errors.
