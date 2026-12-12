@@ -141,9 +141,10 @@ to the card and launch `286DOS.COM` from DOS.
 
 The optional server cache reads the entire source index when it mounts
 `/usr/src`. This speeds up repeated directory walks and path lookups.
-QEMU used 238 ATA reads to find the `.inc` files under `/usr/src`, down
-from 328 with the stock index. Loading the index took 86 extra reads on
-that image, once per mount. File data continues to load on demand.
+With shell overlay caching active in QEMU, the source-tree walk used
+24 ATA reads with the preloaded index and 116 with the one-sector
+index. Loading the index took 88 extra reads on that image, once per
+mount. File data continues to load on demand.
 
 ```sh
 make cf-server-cache
@@ -161,6 +162,21 @@ Copy the matching `286NET.COM` and `286NET.IMG` from
 `build/xtide-src-cache` to the DOS drive. To retain the option in a
 native rebuild, pass `-DCF_SRC_CACHE` in `NET_FLAGS`, along with the
 controller and network settings for the target machine.
+
+## Server shell overlays in extended RAM
+
+The server reserves 192 KiB for shell overlays when A20 works and the
+BIOS reports at least 3,520 KiB of extended memory. The optional source
+index cache raises that threshold to 3,584 KiB. The kernel loads each
+overlay from CF on first use, verifies its checksum, and keeps the
+verified bytes for later commands and other shell sessions. `top -b`
+includes the reservation in kernel memory. A low-memory server reads
+each needed overlay from CF.
+
+With 8 MiB in QEMU, a repeated `cksum /usr/src/ports/extra/httpd.c` and
+its surrounding `diskctl io` calls took 23 ATA reads, down from 136.
+The same source-tree walk took 116 reads, down from 330. The file
+checksum and number of files found matched in both runs.
 
 ## Boot and memory layout
 

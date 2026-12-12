@@ -15,6 +15,11 @@ org 0x100
     %endif
     %define CF_READ_ONLY_CACHE 1
 %endif
+%ifdef CF_NATIVE_SOCKETS
+    %ifndef CF_READ_ONLY_CACHE
+        %define CF_OVERLAY_CACHE 1
+    %endif
+%endif
 %ifndef SHELL_INCLUDE
     %define SHELL_INCLUDE "shell-net.inc"
 %endif
@@ -118,6 +123,20 @@ org 0x100
     %assign ROOT_CATALOG_SEG STORE_SEG
 %endif
 %include "source-cache-defs.inc"
+%ifdef CF_OVERLAY_CACHE
+    ; Only non-CF kernels use this descriptor to read DOS-staged sources.
+    %assign OVERLAY_CACHE_SEG DOS_TREE2_SEG
+    %assign OVERLAY_CACHE_BANK EXEC_HEAP_STAGE_BANK+1
+    %assign OVERLAY_CACHE_BANKS 3
+    %assign OVERLAY_CACHE_KIB (OVERLAY_CACHE_BANKS*64)
+    %ifdef CF_SRC_CACHE
+        %assign OVERLAY_CACHE_BANK SRC_CACHE_BANK+1
+    %endif
+    %assign OVERLAY_CACHE_MIN ((OVERLAY_CACHE_BANK+OVERLAY_CACHE_BANKS-0x10)*64)
+    %if OVERLAY_CACHE_BANK+OVERLAY_CACHE_BANKS > 0x100
+        %error Shell overlay cache exceeds the 286 address space
+    %endif
+%endif
 %ifdef CF_RAM_CACHE
     %assign RAM_CACHE_SEG ROOT_CATALOG_SEG+8
     %assign RAM_CACHE_BANK EXEC_HEAP_STAGE_BANK+1
@@ -703,6 +722,7 @@ start:
     mov [GDT_DS:gdt+NETBUF_SEG+4], dl
 .table_addresses:
 %endif
+%ifndef CF_ROOT
     mov ax, [dos_stage_segment]
     mov di, gdt+DOS_STAGE_SEG
     call stage_base
@@ -713,6 +733,7 @@ start:
     add ax, 0x1000
     add di, 8
     call stage_base
+%endif
 %ifdef CF_NATIVE_SOCKETS
     mov ax, ss
     call segment_base
@@ -1069,6 +1090,14 @@ protected:
 %ifdef CF_NATIVE_SOCKETS
     ; The initial stores, stack, and loader no longer need this prefix.
     ; The disk-linked loader can have a shorter startup path.
+%ifdef CF_OVERLAY_CACHE
+    cmp word [boot_high], 0
+    je .no_overlay_cache
+    cmp word [boot_extended], OVERLAY_CACHE_MIN
+    jb .no_overlay_cache
+    mov byte [overlay_cache_ready], 1
+.no_overlay_cache:
+%endif
     src_cache_boot
     %if $-start < 0x860
         times 0x860-($-start) db 0x90
@@ -1164,11 +1193,13 @@ reclaim_startup:
 %ifdef CF_NATIVE_SOCKETS
     mov byte [inetd_disabled], INETD_ALL
 %endif
+%ifndef CF_ROOT
     cmp word [dos_stage_length], 0
     je .init
     mov si, dos_stage_msg
     call boot_log
 .init:
+%endif
 %ifdef CF_ROOT
     call cf_root_boot
 %ifdef CF_COMMAND_OVERLAYS
@@ -2639,6 +2670,10 @@ spool_bss
 %ifdef REBUILT_NET_STORE
 net_store_ready resb 1
 %endif
+%endif
+%ifdef CF_OVERLAY_CACHE
+overlay_cache_ready resb 1
+overlay_cache_valid resb shell_overlay_count
 %endif
 memory_end:
 MEMORY_END equ memory_end-entry+0x100

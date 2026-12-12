@@ -5,7 +5,7 @@ const [, , qemu, stockImage, cachedImage] = process.argv;
 assert.ok(qemu && stockImage && cachedImage, 'Pass QEMU and both server images');
 const source = '/usr/src/ports/extra/httpd.c';
 const commands = [
-  'top -b', 'diskctl io', 'srcmount', 'diskctl io', 'cksum ' + source, 'diskctl io',
+  'top -b', 'cksum /etc/services', 'diskctl io', 'srcmount', 'diskctl io', 'cksum ' + source, 'diskctl io',
   'cksum ' + source, 'diskctl io', 'srcmount', 'diskctl io', 'cksum ' + source, 'diskctl io',
   'find /usr/src -name "*.inc" | wc -l', 'diskctl io',
   'write /usr/cache-demo one', 'cat /usr/cache-demo',
@@ -41,12 +41,18 @@ assert.ok(cached.walk < stock.walk);
 const lowStock = probe(stockImage, '1M');
 const lowCached = probe(cachedImage, '1M');
 const coreDelta = lowCached.kernel - lowStock.kernel;
+assert.ok(stock.warm < lowStock.warm, 'Extended RAM should save repeat shell overlay reads');
 assert.equal(cached.kernel - stock.kernel - coreDelta, 64);
 assert.ok(cached.warm < stock.warm);
 assert.ok(cached.mount > stock.mount);
 assert.equal(cached.cold, cached.warm);
 assert.equal(cached.warm, cached.remount);
-assert.deepEqual({ ...lowCached, kernel: lowCached.kernel - coreDelta }, lowStock);
+assert.deepEqual([lowCached.sum, lowCached.files, lowCached.mount, lowCached.walk],
+  [lowStock.sum, lowStock.files, lowStock.mount, lowStock.walk]);
+// The source record can start at a different byte offset in the two images.
+for (const phase of ['cold', 'warm', 'remount']) {
+  assert.ok(Math.abs(lowCached[phase] - lowStock[phase]) <= 1);
+}
 console.log('The source-tree walk used ' + cached.walk + ' ATA reads with the cache and ' +
   stock.walk + ' without it.');
 console.log('Repeated source checksum used ' + cached.warm + ' ATA reads with the cache and ' +

@@ -191,6 +191,9 @@ proc_shell_overlay:
 ; ES is the shell arena and SI is the overlay table index.
 cf_shell_overlay_load:
     pusha
+%ifdef CF_OVERLAY_CACHE
+    mov bp, si
+%endif
     imul si, si, 6
     mov di, shell_overlay_base
 %ifdef REBUILT_NET_ADMIN
@@ -210,7 +213,11 @@ cf_shell_overlay_load:
     mov dx, [shell_overlay_table+si]
     mov cx, [shell_overlay_table+si+2]
     mov bx, [shell_overlay_table+si+4]
+%ifdef CF_OVERLAY_CACHE
+    call cf_read_overlay_cached
+%else
     call cf_read_checked
+%endif
 .checked:
     jc .bad
     popa
@@ -240,6 +247,52 @@ cf_shell_overlay_load:
 net_admin_path db FAT_MOUNT_PATH,"/286NET.OVL",0
 %endif
 
+%ifdef CF_OVERLAY_CACHE
+; One 16 KiB slot per overlay, four slots per physical 64 KiB bank.
+cf_read_overlay_cached:
+    cmp byte [overlay_cache_ready], 0
+    je cf_read_checked
+    cmp byte [ds:overlay_cache_valid+bp], 0
+    jne .hit
+    call cf_read_checked
+    jc .done
+    call .map
+    push ds
+    push es
+    pop ds
+    push es
+    push word OVERLAY_CACHE_SEG
+    pop es
+    mov di, ax
+    shr cx, 1
+    rep movsw
+    pop es
+    pop ds
+    inc byte [ds:overlay_cache_valid+bp]
+    clc
+    ret
+.hit:
+    call .map
+    mov si, ax
+    push ds
+    push word OVERLAY_CACHE_SEG
+    pop ds
+    shl cx, 8
+    rep movsw
+    pop ds
+    clc
+.done:
+    ret
+.map:
+    mov ax, bp
+    shr ax, 2
+    add al, OVERLAY_CACHE_BANK
+    mov [GDT_DS:gdt+OVERLAY_CACHE_SEG+4], al
+    mov ax, bp
+    shl ax, 14
+    ret
+%endif
+
 shell_overlay_table:
     dw shell_cc_overlay_lba, shell_cc_overlay_sectors, shell_cc_overlay_checksum
     dw shell_editor_overlay_lba, shell_editor_overlay_sectors, shell_editor_overlay_checksum
@@ -257,6 +310,19 @@ shell_overlay_admin:
 %endif
 shell_overlay_table_end:
 shell_overlay_count equ (shell_overlay_table_end-shell_overlay_table)/6
+%ifdef CF_OVERLAY_CACHE
+%if shell_overlay_count > OVERLAY_CACHE_BANKS*4 || shell_overlay_end-shell_overlay_base > 16384
+    %error Shell overlays exceed the extended RAM cache
+%endif
+%if shell_cc_library_overlay_sectors > 32
+    %error Compiler library overlay exceeds its cache slot
+%endif
+%ifdef CF_AS_STORAGE
+%if shell_as_storage_overlay_sectors > 32
+    %error Assembler storage overlay exceeds its cache slot
+%endif
+%endif
+%endif
 %ifdef REBUILT_NET_STORE
 %ifdef REBUILT_SHELL
 %if shell_editor_overlay_lba+shell_editor_overlay_sectors > CF_NET_RUNTIME_LBA

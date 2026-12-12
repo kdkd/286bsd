@@ -37,8 +37,10 @@ proc_boot_assemble:
     je .missing
     cmp word [boot_extended], BOOT_ASM_RAM_KIB
     jb .missing
+%ifndef CF_ROOT
     cmp word [dos_stage_length], 0
     jne .assemble
+%endif
     call media_verify_disk
     jc .missing
 .assemble:
@@ -74,12 +76,14 @@ proc_boot_assemble:
     jmp syscall.invalid
 
 boot_assemble:
+%ifndef CF_ROOT
     cmp word [dos_stage_length], 0
     je .disk
     mov ax, DOS_STAGE_SEG
     mov es, ax
     jmp .validate
 .disk:
+%endif
     mov ax, BUILD_SRC
     mov es, ax
     mov dx, BOOT_SRC_LBA
@@ -105,12 +109,14 @@ boot_assemble:
     jb .failure
     cmp cx, CLOCK_MODULE_OFFSET+CLOCK_MODULE_BYTES-3
     ja .failure
+%ifndef CF_ROOT
     cmp word [dos_stage_length], 0
     je .read_disk
     cmp ax, [dos_stage_length]
     jne .failure
     jmp .prepare
 .read_disk:
+%endif
     dec ax
     shr ax, 9
     inc ax

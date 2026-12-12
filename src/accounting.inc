@@ -569,6 +569,7 @@ memory_accounting:
     je .dos_stage
     add cx, disk_stage_kib
 .dos_stage:
+%ifndef CF_ROOT
     cmp word [dos_stage_length], 0
     je .tree
     add cx, 64
@@ -581,7 +582,14 @@ memory_accounting:
     je .arenas
     add cx, 64
 
+%endif
 .arenas:
+%ifdef CF_OVERLAY_CACHE
+    cmp byte [overlay_cache_ready], 0
+    je .overlay_reported
+    add cx, OVERLAY_CACHE_KIB
+.overlay_reported:
+%endif
 %ifdef CF_RAM_CACHE
     cmp byte [ram_cache_available], 0
     je .ram_reported
