@@ -230,9 +230,9 @@ ifconfig ne0 inet 192.0.2.15
 route add default 192.0.2.1
 netstat -rn
 route -n get default
-ping -c 3 192.0.2.1
+ping -c 3 example.net
 host example.net 192.0.2.53
-tftp 192.0.2.53 get demo.c - | cc -o demo -
+tftp files.example.net get demo.c - | cc -o demo -
 ```
 
 `host` performs a DNS A lookup over UDP. The configured resolver defaults
@@ -240,6 +240,8 @@ to QEMU's `10.0.2.3`. The disk-loaded server follows up to four CNAME
 records within the original three-second lookup deadline. It can use the
 address in the same answer or query the canonical name separately.
 Embedded shells report direct A records. TCP fallback is unsupported.
+Commands such as `ping`, `traceroute`, and `tftp` accept either
+an IPv4 address or a hostname. Names use the configured resolver.
 [RFC 1034 CNAME processing](https://datatracker.ietf.org/doc/html/rfc1034#section-3.6.2)
 
 ### Launch from FreeDOS

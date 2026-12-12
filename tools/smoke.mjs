@@ -616,7 +616,7 @@ function readDhcpQuery(frame, udp) {
   if (testDhcpLease) return readLeaseQuery(frame, query);
   assert.deepEqual(frame.subarray(26, 34), Buffer.from([0, 0, 0, 0, 255, 255, 255, 255]));
   const kind = query[242];
-  assert.equal(kind, dhcpMessages === 0 ? 1 : 3);
+  assert.equal(kind, dhcpMessages % 2 === 0 ? 1 : 3);
   dhcpMessages++;
   const offer = Buffer.from([10, 0, testNetmask ? 3 : 2, 25]);
   if (kind === 3) assert.ok(query.subarray(243).includes(Buffer.from([50, 4, ...offer, 54, 4, ...clientIp])));
@@ -677,7 +677,8 @@ function dhcpReply(query, message, address, { server = clientIp, timers, destina
   query.copy(reply, 28, 28, 34);
   const options = [99, 130, 83, 99, 53, 1, message, 54, 4, ...server];
   if (mask) options.push(1, 4, ...mask);
-  options.push(3, 4, ...clientIp, 6, 4, ...clientIp);
+  const dns = testTraceroute ? resolverIp : clientIp;
+  options.push(3, 4, ...clientIp, 6, 4, ...dns);
   if (timers) {
     for (const [index, code] of [51, 58, 59].entries()) {
       const seconds = Buffer.alloc(4);
@@ -717,7 +718,7 @@ function readDnsQuery(frame, udp) {
   const isKnown = query.subarray(12).equals(wanted);
   let nativeName;
   if (useNativeDns) {
-    for (const label of ['archive', 'mirror', 'loop', 'missing', 'waiting']) {
+    for (const label of ['archive', 'mirror', 'loop', 'missing', 'waiting', 'files']) {
       const wireName = Buffer.from([label.length, ...Buffer.from(label), 4, ...Buffer.from('test'), 0, 0, 1, 0, 1]);
       if (query.subarray(12).equals(wireName)) nativeName = label + '.test';
     }
@@ -753,6 +754,8 @@ function readDnsQuery(frame, udp) {
     }
   } else if (nativeName === 'mirror.test' || nativeName === 'whois.iana.org') {
     answers.push(dnsRecord(question, 1, clientIp));
+  } else if (nativeName === 'files.test') {
+    answers.push(dnsRecord(question, 1, Buffer.from([192, 0, 2, 81])));
   } else if (nativeName === 'loop.test') {
     answers.push(dnsRecord(question, 5, question));
   } else if (isKnown) {
@@ -2235,6 +2238,7 @@ async function checkTraceroute() {
   await waitFor('local shell', () => serial.endsWith('at286% '), 9000);
   const net = await consoleCommand('ifconfig ne0', 'ether');
   guestMac = Buffer.from(net.match(/ether ([0-9a-f:]+)/)[1].replaceAll(':', ''), 'hex');
+  guestIp.set(net.match(/inet ([\d.]+)/)[1].split('.').map(Number));
   await consoleCommand('man traceroute', 'TRACEROUTE(8)');
   await consoleCommand('man 8 traceroute', 'TRACEROUTE(8)');
   let output = await consoleCommand('traceroute -n -q 1 -m 3 Archive.Test', '\r\n 3  10.0.2.2 ');
@@ -2253,6 +2257,14 @@ async function checkTraceroute() {
   await consoleCommand('traceroute -q 1 -m 1 127.0.0.1', '\r\n 1  127.0.0.1 0 ms\r\n');
   traceMode = 'ping';
   await consoleCommand('ping 10.0.2.2', '16 bytes from 10.0.2.2');
+  await consoleCommand('ping Archive.Test', '16 bytes from Archive.Test');
+  await consoleCommand('ping missing.test', 'net: cannot resolve host');
+  await consoleCommand('echo $?', '\r\n1\r\n');
+  await consoleCommand('tftp files.test get demo.c -', 'int main(void) { return 29; }');
+  await consoleCommand('tftp missing.test get demo.c -', 'net: cannot resolve host');
+  await consoleCommand('echo $?', '\r\n1\r\n');
+  assert.deepEqual(nativeDnsNames, ['archive.test', 'archive.test', 'missing.test', 'files.test', 'missing.test']);
+  console.log('Passed: ping and TFTP resolve server names with the default DNS server.');
   console.log('Passed: traceroute increments TTL, ignores mismatched quotes, reports timeouts and unreachable replies, and stops at the destination.');
 }
 
@@ -2369,8 +2381,9 @@ async function runTests() {
   await consoleCommand('stty speed 9600', '9600 baud (COM1, 8N1)');
   await consoleCommand('stty speed', '9600 baud (COM1, 8N1)');
   await consoleCommand('stty speed 115200', '115200 baud (COM1, 8N1)');
+  const dhcpBefore = dhcpMessages;
   await consoleCommand('dhclient', 'inet 10.0.2.25 netmask');
-  assert.equal(dhcpMessages, 2);
+  assert.equal(dhcpMessages - dhcpBefore, 2);
   guestIp[3] = 25;
   arp();
   await waitFor('lease address ARP response', () => guestMac);
@@ -2570,9 +2583,9 @@ async function runTests() {
     assert.equal(pids.size, 3);
     await command('SHARED_NAME=guest-only', 'at286% ');
     await command('SHARED_NAME=operator-only', 'at286% ', operator);
-    const help = await command('help', 'Files: ls, cd, pwd, cat, less');
-    assert.match(help, /\r\nEditors: vi, edit, ed\r\n/);
-    assert.match(help, /\r\nManuals: man command, apropos topic\r\n/);
+    const help = await command('help', 'Try fortune or reversi. Use man or apropos.');
+    assert.match(help, /\r\nBrowse with ls and cd\. Edit with vi or ed\.\r\n/);
+    assert.match(help, /\r\nBuild with cc, as, and make\.\r\n/);
     await command('export PUBLIC_NAME="visible value"', 'at286% ');
     const exports = await command('export', '\r\nPUBLIC_NAME=visible value\r\n');
     assert.match(exports, /\r\nHOME=\/home\/guest\r\nPATH=[^\r\n]+\r\nTERM=[^\r\n]+\r\n/);
@@ -2948,21 +2961,24 @@ async function runTests() {
     console.log('Passed: test -t distinguishes the Telnet terminal from redirected streams.');
   }
   await command('rm hello.sh', 'at286% ');
+  const testMakefile = splitShell ? 'BSDmakefile' : 'Makefile';
   await command('write tiny.c int main(void) { return 27; }', 'at286% ');
-  await command('write Makefile tinymk: tiny.c', 'at286% ');
+  await command('write ' + testMakefile + ' tinymk: tiny.c', 'at286% ');
   await command('make', 'cc: wrote tinymk');
   await command('./tinymk', 'at286% ');
   await command('echo $?', '\r\n27\r\n');
-  await command('make -f Makefile tinymk', 'cc: wrote tinymk');
+  await command('rm tinymk', 'at286% ');
+  await command('make -f ' + testMakefile + ' tinymk', 'cc: wrote tinymk');
   await command('write mkgen.c int main() { puts("tinymk:"); putchar(\'\\t\'); puts("@cc -o tinymk tiny.c");', 'at286% ');
   await command('append mkgen.c putchar(\'\\t\'); puts("@echo recipe ran"); return 0; }', 'at286% ');
   await command('cc mkgen.c', 'bytes of 80286 code');
-  await command('./a.out > Makefile', 'at286% ');
+  await command('./a.out > ' + testMakefile, 'at286% ');
+  await command('rm tinymk', 'at286% ');
   await command('make', '\r\ncc: wrote tinymk\r\nrecipe ran\r\n');
   await command('rm mkgen.c', 'at286% ');
   await command('rm tinymk', 'at286% ');
   await command('rm tiny.c', 'at286% ');
-  await command('rm Makefile', 'at286% ');
+  await command('rm ' + testMakefile, 'at286% ');
   await command('write answer.s jmp start', 'at286% ');
   await command('append answer.s result:', 'at286% ');
   await command('append answer.s mov ax, 37', 'at286% ');
@@ -2983,13 +2999,14 @@ async function runTests() {
   await command('objdump -d asmanswer', 'mov ax, 0x0025');
   await command('./asmanswer', 'at286% ');
   await command('echo $?', '\r\n37\r\n');
-  await command('write Makefile asmanswer: answer.s', 'at286% ');
+  await command('write ' + testMakefile + ' asmanswer: answer.s', 'at286% ');
+  await command('rm asmanswer', 'at286% ');
   await command('make asmanswer', 'as: wrote asmanswer');
   await command('write answer.s jmp missing', 'at286% ');
   await command('as -o asmanswer answer.s', 'invalid instruction');
   await command('./asmanswer', 'at286% ');
   await command('echo $?', '\r\n37\r\n');
-  await command('rm Makefile', 'at286% ');
+  await command('rm ' + testMakefile, 'at286% ');
   await command('rm answer.s', 'at286% ');
   await command('rm asmanswer', 'at286% ');
   await command('sleep 0', 'at286% ');

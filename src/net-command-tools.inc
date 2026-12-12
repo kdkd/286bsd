@@ -167,8 +167,8 @@ cmd_ping:
     mov cx, 3
     jmp .start
 .numeric:
-    call read_ipv4
-    jc .usage
+    call net_resolve_address
+    jc net_unknown_host
     xor cx, cx
 .start:
     mov [U(ping_destination)], bx
@@ -261,6 +261,32 @@ cmd_ping:
 %endmacro
 
 %macro net_lookup_commands 0
+; Resolve SI as an IPv4 address or a name using the default DNS server.
+; Return its four address bytes in BX:DX.
+net_resolve_address:
+    mov [U(host_name)], si
+    call read_ipv4
+    jnc .done
+    xor ax, ax
+    mov [U(host_query)], ax
+    mov [U(host_query)+2], ax
+    call host_lookup
+    test ax, ax
+    jnz .missing
+    mov bx, [U(host_result)]
+    mov dx, [U(host_result)+2]
+.done:
+    clc
+    ret
+.missing:
+    stc
+    ret
+
+net_unknown_host:
+    say net_unknown_host_msg
+    mov ax, 1
+    ret
+
 cmd_host:
     cmp byte [si], 0
     je .usage
@@ -402,6 +428,7 @@ host_query equ root_buffer_a
 host_has db " has address ",0
 host_usage db "usage: host NAME [SERVER]",13,10,0
 host_busy db "host: another DNS lookup is in progress",13,10,0
+net_unknown_host_msg db "net: cannot resolve host",13,10,0
 host_empty db "host: no matching IPv4 address in reply",13,10,0
 host_timeout db "host: DNS request timed out",13,10,0
 host_failed db "host: cannot reach the DNS resolver",13,10,0
@@ -517,7 +544,7 @@ ping_received db "16 bytes from ",0
 ping_time db ": icmp_seq=",0
 ping_elapsed_text db " time=",0
 ping_suffix db " ms",13,10,0
-ping_usage db "usage: ping [-c COUNT] HOST (IPv4, localhost, at286, gateway)",13,10,0
+ping_usage db "usage: ping [-c COUNT] HOST",13,10,0
 ping_lost db "ping: request timed out",13,10,0
 ping_busy db "ping: another echo is in progress",13,10,0
 ping_unreachable db "ping: host unreachable",13,10,0

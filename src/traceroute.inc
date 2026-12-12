@@ -40,17 +40,8 @@ overlay_traceroute:
 .host:
     cmp byte [si], 0
     je .usage
-    mov [U(host_name)], si
-    call read_ipv4
-    jnc .address
-    mov word [U(host_query)], 0
-    mov word [U(host_query)+2], 0
-    call host_lookup
-    test ax, ax
-    jnz .lookup_failed
-    mov bx, [U(host_result)]
-    mov dx, [U(host_result)+2]
-.address:
+    call net_resolve_address
+    jc .lookup_failed
     mov [U(trace_destination)], bx
     mov [U(trace_destination)+2], dx
     say trace_intro

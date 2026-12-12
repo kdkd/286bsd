@@ -96,7 +96,7 @@ export async function checkSpoolSessions(command, guest, games, operator, splitS
     await command('echo $?', '\r\n0\r\n', games);
     await command('cp /spool/services /spool/service-copy', prompt, games);
     await command('echo appended >> /spool/service-copy', prompt, operator);
-    await command('cat /spool/service-copy', '\r\n' + services + 'appended\r\n', guest);
+    await command('cat /spool/service-copy', '\r\n' + services.replace(/\r?\n/g, '\r\n') + 'appended\r\n', guest);
     for (const file of ['services', 'service-copy']) await command('rm /spool/' + file, prompt);
     await command('write /spool/flow.sh if false', prompt, guest);
     for (const line of ['then', 'echo skipped', 'else', 'echo Telnet script', 'fi']) {

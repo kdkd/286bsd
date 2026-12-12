@@ -9,9 +9,9 @@ cmd_tftp:
     call split_argument
     jc .usage
     push bx
-    call read_ipv4
+    call net_resolve_address
     pop si
-    jc .usage
+    jc net_unknown_host
     mov [U(tftp_request_area)], bx
     mov [U(tftp_request_area)+2], dx
     mov word [U(tftp_request_area)+4], U(cc_source)
@@ -193,7 +193,7 @@ tftp_close_spool:
 %endif
 
 tftp_get_option db "get ",0
-tftp_get_usage db "usage: tftp IPv4 get REMOTE LOCAL",13,10,0
+tftp_get_usage db "usage: tftp HOST get REMOTE LOCAL",13,10,0
 tftp_get_error db "tftp: transfer failed, busy, or file exceeds 511 bytes",13,10,0
 tftp_received db " bytes received",13,10,0
 tftp_local_path dw 0
