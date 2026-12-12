@@ -128,7 +128,8 @@ asm_pp_seed:
     mov [U(asm_repeat_skip)], ax
     mov [U(asm_macro_definition)], ax
     mov [U(asm_macro_serial)], ax
-    mov [U(asm_macro_count)], al
+    push word [U(asm_macro_base)]
+    pop word [U(asm_macro_records_end)]
     mov word [U(asm_macro_top)], U(asm_macro_calls)
     mov [U(asm_pp_expr_depth)], al
     mov [U(asm_pp_has_alias)], al

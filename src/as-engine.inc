@@ -10,7 +10,7 @@ assemble_source:
     mov byte [U(asm_custom_error)], 0
     mov word [U(asm_error_text)], U(asm_error)
     mov word [U(asm_macro_base)], U(asm_macros)
-    mov byte [U(asm_macro_limit)], ASM_MACRO_LIMIT
+    mov word [U(asm_macro_limit)], U(asm_macros_end)
 %ifdef CF_AS_STORAGE
     ; Clear the adjacent disk-symbol and relaxation state bytes together.
     mov word [U(asm_disk_symbols)], 0

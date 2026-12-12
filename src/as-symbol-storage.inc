@@ -20,7 +20,7 @@ asm_disk_symbols_begin:
     cmp word [U(asm_output_base)], 0
     jne .ready
     mov word [U(asm_macro_base)], U(asm_raw_symbols)
-    mov byte [U(asm_macro_limit)], ASM_MACRO_DISK_LIMIT
+    mov word [U(asm_macro_limit)], ASM_RELAX_OUTPUT
     mov ax, U(asm_macros)
     mov dx, U(asm_pp_store)
 .ready:

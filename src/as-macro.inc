@@ -6,12 +6,14 @@ ASM_MACRO_LIMIT equ 8
     %define ASM_MACRO_CALL_LIMIT ASM_SOURCE_FRAME_DEPTH
 %endif
 %define ASM_MACRO_MAX_ARGS 9
-%define ASM_MACRO_MIN ASM_PP_NAME_BYTES
+; Each record ends with the name so shorter names can share the table.
+%define ASM_MACRO_MIN 0
 %define ASM_MACRO_MAX (ASM_MACRO_MIN+1)
 %define ASM_MACRO_DEFAULT (ASM_MACRO_MAX+1)
 %define ASM_MACRO_DEFAULT_BYTES 16
 %define ASM_MACRO_FRAME (ASM_MACRO_DEFAULT+ASM_MACRO_DEFAULT_BYTES)
-%define ASM_MACRO_BYTES (ASM_MACRO_FRAME+ASM_FRAME_BYTES)
+%define ASM_MACRO_NAME (ASM_MACRO_FRAME+ASM_FRAME_BYTES)
+%define ASM_MACRO_BYTES (ASM_MACRO_NAME+ASM_PP_NAME_BYTES)
 %define ASM_MACRO_CALL_SOURCE 0
 %define ASM_MACRO_CALL_LINE 2
 %define ASM_MACRO_CALL_DEPTH 4
@@ -42,13 +44,17 @@ asm_macro_open:
     mov si, U(asm_pp_ident)
     call asm_macro_find
     jnc .save
-    mov al, [U(asm_macro_count)]
-    cmp al, [U(asm_macro_limit)]
+    mov bx, di
+    add di, ASM_MACRO_NAME
+.name:
+    cmp di, [U(asm_macro_limit)]
     jae .full
-    inc byte [U(asm_macro_count)]
-    push di
-    call copy_string
-    pop di
+    lodsb
+    stosb
+    test al, al
+    jnz .name
+    mov [U(asm_macro_records_end)], di
+    mov di, bx
 .save:
     pop si
     pop ax
@@ -80,15 +86,15 @@ asm_macro_remove:
     jc .missing
     cmp ax, [di+ASM_MACRO_MIN]
     jne .missing
-    xor cx, cx
-    mov cl, [U(asm_macro_count)]
-    dec cx
-    imul cx, byte ASM_MACRO_BYTES
-    add cx, [U(asm_macro_base)]
-    sub cx, di
-    lea si, [di+ASM_MACRO_BYTES]
+    push di
+    add di, ASM_MACRO_NAME
+    call asm_macro_skip_name
+    mov si, di
+    pop di
+    mov cx, [U(asm_macro_records_end)]
+    sub cx, si
     rep movsb
-    dec byte [U(asm_macro_count)]
+    mov [U(asm_macro_records_end)], di
 .missing:
     clc
 .done:
@@ -200,7 +206,8 @@ asm_macro_end:
 ; Return AX zero for a normal line. If a macro matches, treat its body
 ; as another reader frame with an explicit return at %endmacro.
 asm_macro_call:
-    cmp byte [U(asm_macro_count)], 0
+    mov ax, [U(asm_macro_records_end)]
+    cmp ax, [U(asm_macro_base)]
     je .plain
     push si
     call asm_pp_name
@@ -506,20 +513,31 @@ asm_macro_expand:
 
 ; SI points to a terminated name. Return its record or the next slot.
 asm_macro_find:
+    push bx
     mov di, [U(asm_macro_base)]
-    xor cx, cx
-    mov cl, [U(asm_macro_count)]
-    jcxz .missing
 .next:
+    cmp di, [U(asm_macro_records_end)]
+    jae .missing
+    mov bx, di
+    add di, ASM_MACRO_NAME
     call same
     je .found
-    add di, ASM_MACRO_BYTES
-    loop .next
+    call asm_macro_skip_name
+    jmp .next
 .missing:
+    pop bx
     stc
     ret
 .found:
+    mov di, bx
+    pop bx
     clc
+    ret
+
+asm_macro_skip_name:
+    xor al, al
+    mov cx, ASM_PP_NAME_BYTES
+    repne scasb
     ret
 
 asm_macro_eof:
@@ -539,9 +557,9 @@ asm_macro_eof:
     ret
 
 asm_macro_unclosed db "as: unclosed %macro",13,10,0
-asm_macro_count db 0
 asm_macro_base dw 0
-asm_macro_limit db 0
+asm_macro_records_end dw 0
+asm_macro_limit dw 0
 asm_macro_definition dw 0
 asm_macro_top dw 0
 asm_macro_serial dw 0

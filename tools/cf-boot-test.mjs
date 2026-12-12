@@ -8521,17 +8521,22 @@ async function checkAssemblerRelaxation(serial) {
   console.log('Passed: as -O relaxes branches, compacts constant immediates, and preserves output on failure.');
 }
 
+const fullMacroName = index => 'long_macro_' + 'x'.repeat(18) + String(index).padStart(2, '0');
+
 async function checkAssemblerBranchCapacity(serial) {
   const clean = readFileSync(disk);
   const input = join(scratch, 'many-branches.s');
   const tooMany = join(scratch, 'too-many-macros.s');
   const output = join(scratch, 'many-branches.bin');
   const expected = join(scratch, 'many-branches-nasm.bin');
-  const macros = Array.from({length: 39}, (_, index) =>
-    '%macro marker' + index + ' 0\nnop\n%endmacro');
+  const macros = Array.from({ length: 60 }, (_, index) =>
+    '%macro M' + index + ' 0\ndb ' + index + '\n%endmacro');
   writeFileSync(input, ['bits 16', 'cpu 286', ...macros,
-    '%rep 4848', 'jmp $+2', '%endrep', 'marker38', ''].join('\n'));
-  writeFileSync(tooMany, [...macros, '%macro marker39 0', 'nop', '%endmacro', ''].join('\n'));
+    '%rep 4848', 'jmp $+2', '%endrep', 'M0', 'M17', 'M59',
+    '%unmacro M17 0', '%macro replacement 0', 'db 75', '%endmacro', 'replacement', ''].join('\n'));
+  const full = Array.from({ length: 40 }, (_, index) =>
+    '%macro ' + fullMacroName(index) + ' 0\nnop\n%endmacro');
+  writeFileSync(tooMany, full.join('\n') + '\n');
   execFileSync('nasm', ['-f', 'bin', '-o', expected, input]);
   try {
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'many-branches.s', input]);
@@ -8542,7 +8547,7 @@ async function checkAssemblerBranchCapacity(serial) {
         'as: wrote /spool/many-branches.bin');
       const rejected = await command('as -O -b -o /spool/many-branches.bin /spool/too-many-macros.s',
         'as: definition table full at line');
-      assert.match(rejected, /\r\n%macro marker39 0\r\n/);
+      assert.ok(rejected.includes('\r\n%macro ' + fullMacroName(39) + ' 0\r\n'), rejected);
       await command('echo $?', '\r\n1\r\n');
     });
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'many-branches.bin', output]);
@@ -8550,7 +8555,7 @@ async function checkAssemblerBranchCapacity(serial) {
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: as -O keeps all 4,848 short branch candidates compact.');
+  console.log('Passed: as -O keeps 4,848 branches compact, accepts 60 short macro names, and preserves output when full.');
 }
 
 async function checkFstab(serial) {
@@ -9176,7 +9181,7 @@ async function checkAssemblerMacros(serial) {
     ['macro-long.s', '%macro one 1\ndb %1\n%endmacro\none 7, 8\n'],
     ['macro-badarg.s', '%macro one 1\ndb %2\n%endmacro\none 7\n'],
     ['macro-multidigit.s', '%macro nine 9\ndb %10\n%endmacro\nnine 1,2,3,4,5,6,7,8,9\n'],
-    ['macro-capacity.s', Array.from({ length: 9 }, (_, i) => `%macro G${i} 0\ndb ${i}\n%endmacro\n`).join('')],
+    ['macro-capacity.s', Array.from({ length: 9 }, (_, i) => `%macro ${fullMacroName(i)} 0\ndb ${i}\n%endmacro\n`).join('')],
     ['macro-brace.s', '%macro one 1\ndb %{1\n%endmacro\none 7\n'],
     ['macro-join.s', '%macro one 1\ndb %1 %+\n%endmacro\none 7\n'],
     ['macro-overflow.s', '%macro one 1\ndb %1,%1\n%endmacro\none "' + 'x'.repeat(60) + '"\n'],

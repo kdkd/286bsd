@@ -550,9 +550,10 @@ into 1,296 bytes, using four bytes plus the name length per definition.
 On the disk-loaded AT workstation, use `as -L -b -o FILE SOURCE` for
 larger sources. The assembler stores preprocessor flags, numeric values,
 and labels in unnamed CF extents. The label table can use up to 96 KiB
-of disk space. Raw builds hold 1,280 bytes of macro text and up to
-39 multiline macros and stage output beyond 512 bytes in a separate
-extent. The assembler releases its workspace when the command finishes
+of disk space. Raw builds hold 1,280 bytes of macro text. The multiline
+macro table fits 39 names of 31 bytes or at least 60 short names.
+Output beyond 512 bytes uses a separate extent. The assembler releases
+its workspace when the command finishes
 and preserves the previous output if assembly fails. In `-L` mode,
 conditional branches and CX-dependent branches use fixed-width 286
 sequences with a near jump. Add `short` before the target to require an

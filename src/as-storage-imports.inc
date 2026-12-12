@@ -1,5 +1,4 @@
 ; References to the assembler's primary overlay and the resident shell.
-shell_import "as-storage_ASM_MACRO_DISK_LIMIT", ASM_MACRO_DISK_LIMIT
 shell_import "as-storage_ASM_PP_EXPRESSION", ASM_PP_EXPRESSION
 shell_import "as-storage_ASM_PP_HAS_NUMBER", ASM_PP_HAS_NUMBER
 shell_import "as-storage_ASM_PP_NAME", ASM_PP_NAME
