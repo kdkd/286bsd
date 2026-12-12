@@ -129,8 +129,7 @@ script_initialize:
     mov [U(script_test_context)], al
     mov [U(last_status)], ax
     mov [U(script_parse)], al
-    mov ax, [U(pipe_stage)]
-    or ax, [U(redirect_path)]
+    cmp word [U(pipe_stage)], 0
     jne .done
     inc byte [U(script_parse)]
 .done:

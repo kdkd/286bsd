@@ -7186,6 +7186,41 @@ async function checkWideAssembler(serial) {
   console.log('Passed: assembly writes an embedded quoted message using its computed length and matches NASM byte for byte.');
 }
 
+async function checkRedirectedScript(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'redirected.sh');
+  const file = '/spool/redirected.sh';
+  const output = '\r\nbegin\r\nhello world\r\nUPPER\r\nfinished\r\n';
+  writeFileSync(source, [
+    'NAME=world', 'echo begin', 'cat << EXPAND', 'hello $NAME', 'EXPAND',
+    'echo upper | tr a-z A-Z',
+    "cat > /spool/redirected-inner <<'LITERAL'", '$NAME stays literal', 'LITERAL',
+    'echo finished', 'exit 37', '',
+  ].join('\n'));
+  try {
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'redirected.sh', source]);
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      for (const target of ['/spool/redirected-out', '/tmp/redirected-out', '/dev/null']) {
+        const line = `sh ${file} > ${target}`;
+        assert.equal(await command(line, prompt), line + '\r\n' + prompt);
+        await command('echo $?', '\r\n37\r\n');
+        if (target !== '/dev/null') await command('cat ' + target, output);
+      }
+      await command(`sh ${file} >> /spool/redirected-out`, prompt);
+      await command('echo $?', '\r\n37\r\n');
+      await command('cat /spool/redirected-out', output + output.slice(2));
+      await command('cat /spool/redirected-inner', '\r\n$NAME stays literal\r\n');
+      await command('cat /usr/share/man/whatis > /tmp/too-big', 'Read-only filesystem, bad path, or full');
+      await command('echo $?', '\r\n1\r\n');
+      await command('wc -c /tmp/too-big', '\r\n511 /tmp/too-big\r\n');
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: redirected scripts run pipelines and here-documents, preserve status, and report a full output file.');
+}
+
 async function checkScriptTrace(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'trace.sh');
@@ -10841,6 +10876,7 @@ try {
     await checkForScripts(serial);
     await checkForFields(serial);
     await checkNestedControlBlocks(serial);
+    await checkRedirectedScript(serial);
     await checkScriptTrace(serial);
     await checkRequiredParameters(serial);
     await checkScriptErrexit(serial);

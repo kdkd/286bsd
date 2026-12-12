@@ -426,9 +426,8 @@ run_pipeline:
 %endif
 .redirect:
 %ifdef CF_COMMAND_OVERLAYS
-    cmp word [U(pipe_final_body)], 0
-    jne run_redirected_final_group
-%endif
+    jmp run_redirected_final
+%else
     push si
     mov si, [U(redirect_path)]
     mov di, U(null_path)
@@ -479,9 +478,6 @@ run_pipeline:
     push si
     xor ax, ax
     mov al, [U(redirect_append)]
-%ifdef CF_COMMAND_OVERLAYS
-    and al, REDIRECT_APPEND | REDIRECT_STDERR
-%endif
     mov si, ax
     mov cx, SPOOL_REDIRECT
     call spool_write_buffer
@@ -498,9 +494,6 @@ run_pipeline:
 %endif
 .discard:
     mov bx, 2
-%ifdef CF_COMMAND_OVERLAYS
-    call capture_redirect_flags
-%endif
     sys SYS_CAPTURE
     call execute_line
     push ax
@@ -508,6 +501,7 @@ run_pipeline:
     sys SYS_CAPTURE
     pop ax
     ret
+%endif
 
 %ifdef CF_COMMAND_OVERLAYS
 run_final_command:
@@ -520,11 +514,13 @@ run_final_command:
     jmp run_final_group
 
 ; Keep the output descriptor live while an inner pipeline uses capture.
-run_redirected_final_group:
+run_redirected_final:
+    push si
     mov si, [U(redirect_path)]
     call resolve_path
-    jc write_error
     mov dx, si
+    pop si
+    jc write_error
     mov bx, VFS_FD_INTERNAL
     mov cx, O_WRONLY | O_CREAT | O_TRUNC
     test byte [U(redirect_append)], REDIRECT_APPEND
@@ -543,16 +539,24 @@ run_redirected_final_group:
 .stdout:
     shl al, REDIRECT_FD_SHIFT
     xchg al, [U(stdout_descriptor)]
+    xor ah, ah
+    xchg ah, [U(redirect_write_failed)]
     push ax
     call run_final_command
     pop dx
     mov [U(stdout_descriptor)], dl
+    xchg dh, [U(redirect_write_failed)]
     pop word [U(stderr_to_null)]
     pop bx
+    mov dl, dh
+    xor dh, dh
+    push dx
     push ax
     sys SYS_FD_CLOSE
-    test ax, ax
-    pop ax
+    pop dx
+    pop bx
+    or ax, bx
+    xchg ax, dx
     jnz write_error
     jmp commit_tmp
 
@@ -1167,6 +1171,7 @@ redirect_stderr db "2>&1",0
 stderr_to_null db 0
 stderr_descriptor db 0
 stdout_descriptor db 0
+redirect_write_failed db 0
 %endif
 pipe_name db "-",0
 head_short db "head",0

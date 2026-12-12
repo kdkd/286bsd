@@ -22,6 +22,17 @@ script_here_document:
 .ordinary:
     jmp ok
 
+; The document is pipeline input, even with redirected shell output.
+script_here_print:
+    xor bx, bx
+    xchg bl, [U(stdout_descriptor)]
+    push bx
+    call print
+    say newline+1
+    pop bx
+    mov [U(stdout_descriptor)], bl
+    ret
+
 drop_script_input:
     mov word [U(script_here_length)], 0
     push ax

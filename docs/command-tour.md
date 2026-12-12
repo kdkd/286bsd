@@ -670,7 +670,8 @@ Disk scripts can feed here-documents to commands. For example,
 before `EOF` as literal text. An unquoted delimiter enables parameter
 and arithmetic expansion and joins backslash-continued lines. Use
 `<<-` to strip leading tabs. The shell uses a CF spool slot for input
-over 512 bytes.
+over 512 bytes. A script can use its own pipes and here-documents when
+its output is redirected with `sh FILE > LOG`.
 Run `sh FILE [ARG ...]` or execute a path whose first line is `#!/bin/sh`.
 Scripts accept up to nine arguments and can read their path with `$0`,
 arguments with `$1` through `$9`, and the argument count with `$#`.

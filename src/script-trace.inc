@@ -37,12 +37,14 @@ write_fd_span:
 .next:
     sys SYS_FD_WRITE
     test ax, ax
-    js .done
+    js .error
     add dx, ax
     sub cx, ax
     jz .done
     sys SYS_YIELD
     jmp .next
+.error:
+    mov byte [U(redirect_write_failed)], 1
 .done:
     ret
 

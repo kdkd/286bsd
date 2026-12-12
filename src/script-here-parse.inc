@@ -50,8 +50,7 @@ overlay_script_here:
     jc .abort
     mov si, U(shell_expanded)
 .print:
-    call print
-    say newline+1
+    call script_here_print
     jmp .read
 .finish:
     cmp byte [U(script_here_capture)], 0

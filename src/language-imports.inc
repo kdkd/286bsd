@@ -112,6 +112,7 @@ shell_import "language_script_group_scope", script_group_scope
 shell_import "language_script_end", script_end
 shell_import "language_script_inline_next", script_inline_next
 shell_import "language_script_here_length", script_here_length
+shell_import "language_script_here_print", script_here_print
 shell_import "language_script_here_word", script_here_word
 shell_import "language_script_line_stream", script_line_stream
 shell_import "language_script_load_chunk", script_load_chunk
