@@ -512,7 +512,8 @@ async function packagePrograms(image, seed, names, { net = 0, vtSwap = 0 } = {})
       '\r\nsample-one\r\nsample-twoat286% ');
     await command('random -e 1 && echo roll-ok', '\r\nroll-ok\r\n');
     await command('man 6 random | head -n 1', '\r\nRANDOM(6)');
-    await command('echo quit | fish', '\r\nGo Fish.');
+    const fish = await command('echo quit | fish', '\r\nGo Fish.');
+    assert.ok(fish.endsWith('Rank to request: \r\nat286% '), fish);
     await command('echo $?', '\r\n0\r\n');
     await command('man 6 fish | head -n 1', '\r\nFISH(6)');
     await command('test -x /usr/local/bin/column && test ! -w /usr/local/bin/column && echo packaged', '\r\npackaged\r\n');

@@ -72,7 +72,10 @@ static int read_choice(void)
 
     for (;;) {
         ch = getchar();
-        if (ch == EOF) return -1;
+        if (ch == EOF) {
+            putchar('\n');
+            return -1;
+        }
         if (game[AFTER_CR]) {
             game[AFTER_CR] = 0;
             if (ch == '\n') continue;
@@ -86,7 +89,7 @@ static int read_choice(void)
         if (length < 4) reply[length] = toupper(ch);
         if (length < 5) length++;
     }
-    if (game[ECHO_KEYS]) putchar('\n');
+    putchar('\n');
     if (!length) return -2;
     if (length == 4 && reply[0] == 'Q' && reply[1] == 'U' &&
         reply[2] == 'I' && reply[3] == 'T') return -1;
