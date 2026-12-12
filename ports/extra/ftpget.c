@@ -5,8 +5,13 @@
 #include <string.h>
 #include <unistd.h>
 
+#ifdef FTP_SESSION
+#include <fcntl.h>
+#include <stdio.h>
+#endif
+
 enum { FTP_GET, FTP_PUT, FTP_NAMES, FTP_DETAILS };
-enum { FTP_REPLY, FTP_PASV, FTP_EPSV };
+enum { FTP_REPLY, FTP_PASV, FTP_EPSV, FTP_PRINT };
 
 static int extended_port(char *text)
 {
@@ -47,6 +52,14 @@ int reply(int fd, int mode)
         }
         if (!at || line[at-1]!=13) return 0;
         line[at-1]=0;
+#ifdef FTP_SESSION
+        if (mode==FTP_PRINT) {
+            for (n=0; n<at-1; n++) {
+                if (line[n]<32 || line[n]>126) line[n]='?';
+            }
+            puts(line);
+        }
+#endif
         code=0;
         if (at>=5) code=atoi(line);
         if (!multi) {
@@ -56,6 +69,9 @@ int reply(int fd, int mode)
             multi=code;
         } else if (code==multi && line[3]==' ') break;
     }
+    #ifdef FTP_SESSION
+    if (mode==FTP_PRINT) return code;
+#endif
     if (mode==FTP_REPLY) return code;
     if (mode==FTP_EPSV) return code==229 ? extended_port(&line[4]) : 0;
     if (code!=227) return 0;
@@ -88,6 +104,9 @@ int usage(void)
     write(2,"usage: ftpget HOST PORT REMOTE-PATH\r\n",37);
     write(2,"       ftp get|put HOST PORT REMOTE-PATH\r\n",42);
     write(2,"       ftp ls|dir HOST PORT REMOTE-PATH\r\n",41);
+#ifdef FTP_SESSION
+    write(2,"       ftp HOST [PORT]\r\n",24);
+#endif
     return 2;
 }
 
@@ -97,6 +116,7 @@ int failure(void)
     return 1;
 }
 
+#ifndef FTP_SESSION
 int main(int argc, char **argv)
 {
     char addr[16];
@@ -191,3 +211,6 @@ int main(int argc, char **argv)
     if (n!=226 && n!=250) return failure();
     return 0;
 }
+#else
+#include "ftpsess.inc"
+#endif
