@@ -1,26 +1,27 @@
 GUESTHTTPD(8)         286BSD System Manager's Manual         GUESTHTTPD(8)
 
 NAME
-     guesthttpd - serve native CGI programs from the guest home
+     guesthttpd - serve CGI programs and scripts from the guest home
 
 SYNOPSIS
      guesthttpd port
 
 DESCRIPTION
      Start guesthttpd from a guest login. It accepts GET and HEAD requests
-     for /~guest/cgi-bin/NAME. It runs the native program named NAME from
+     for /~guest/cgi-bin/NAME. It reads the named program or script from
      /home/guest/public_html/cgi-bin with the guest account's permissions.
      Use a filename of up to 31 letters, digits, periods, hyphens, or
      underscores. The first character must be a letter, digit, hyphen,
      or underscore.
 
-     The program receives -g, the HTTP method, and the raw query as its
-     three arguments. It writes a Content-Type header, a blank line,
-     and its response body. The accepted types are text/plain, text/html,
-     and application/json.
+     Native programs receive -g, the HTTP method, and the raw query as
+     arguments. Files ending in .m4 are run by the bundled m4. Both
+     write a Content-Type header, a blank line, and a response body.
+     The accepted types are text/plain, text/html, and application/json.
 
 FILES
      /usr/src/examples/cgi/hello.c   Sample guest CGI program.
+     /usr/src/examples/cgi/hello.m4  Sample guest CGI script.
 
 SEE ALSO
-     cc(1), inetd(8)
+     cc(1), inetd(8), m4(1)

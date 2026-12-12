@@ -155,6 +155,7 @@ try {
   console.log('Passed: atinfo-json reports live hardware, memory and spool counts, and HTTP serves JSON CGI output.');
   await command('srcmount', 'Mounted read-only /usr/src overlay');
   await command('cc -DGUEST_CGI -o /spool/bin/guesthttpd /usr/src/ports/extra/httpd.c', 'cc: wrote /spool/bin/guesthttpd');
+  await command('cc -o /spool/bin/m4 /usr/src/ports/extra/m4.c', 'cc: wrote /spool/bin/m4');
   await command('/spool/bin/guesthttpd 8081', 'usage: guesthttpd');
   await command('echo $?', '\r\n2\r\n');
   await command('srcmount', 'Mounted read-only /usr/src overlay');
@@ -183,6 +184,8 @@ try {
     await remoteCommand('id -u', '\r\n1000\r\n');
     await remoteCommand('mkdir -p public_html/cgi-bin');
     await remoteCommand('cc -o public_html/cgi-bin/hello /usr/src/examples/cgi/hello.c', 'cc: wrote public_html/cgi-bin/hello');
+    await remoteCommand('cp /usr/src/examples/cgi/hello.m4 public_html/cgi-bin/hello.m4');
+    await remoteCommand('echo $?', '\r\n0\r\n');
     await remoteCommand('/spool/bin/guesthttpd 8081 &', 'started PID');
     for (let attempt = 0; attempt < 12; attempt++) {
       if (/\*\.8081[^\r\n]*LISTEN/.test(await command('netstat', 'at286% '))) break;
@@ -195,9 +198,12 @@ try {
     const guestHead = await request('/~guest/cgi-bin/hello', 'HEAD', webGuestPort);
     assert.equal(guestHead.status, 200);
     assert.equal(await guestHead.text(), '');
+    const script = await request('/~guest/cgi-bin/hello.m4', 'GET', webGuestPort);
+    assert.equal(script.status, 200);
+    assert.equal(await script.text(), 'Hello from 286BSD.\n');
     assert.equal((await request('/~guest/cgi-bin/no-such-program', 'GET', webGuestPort)).status, 404);
     assert.equal((await request('/~guest/cgi-bin/example/item', 'GET', webGuestPort)).status, 404);
-    console.log('Passed: guest CGI runs the user-built program as uid 1000 and the root console cannot start guest mode.');
+    console.log('Passed: guest CGI serves compiled programs and m4 files under uid 1000.');
   } finally {
     client.destroy();
   }

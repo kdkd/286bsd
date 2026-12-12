@@ -10,8 +10,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-int deadline;
-int listener;
+int deadline, listener;
 
 int second(void)
 {
@@ -79,9 +78,9 @@ char *mime_header(void)
 
 int reply(int fd, char *status, char *type)
 {
-    if (sendall(fd, "HTTP/1.0 ", 9) || sendtext(fd, status)) return -1;
-    if (type && (sendall(fd, mime_header(), 16) || sendtext(fd, type))) return -1;
-    return sendall(fd, "\r\nConnection: close\r\n\r\n", 23);
+    if (sendtext(fd, "HTTP/1.0 ") || sendtext(fd, status)) return -1;
+    if (type && (sendtext(fd, mime_header()) || sendtext(fd, type))) return -1;
+    return sendtext(fd, "\r\nConnection: close\r\n\r\n");
 }
 
 int html_text(int client, char *buf, int size)
@@ -105,8 +104,10 @@ int body(int client, int source, int head, int html)
     char buf[128];
     int n;
 
+#ifndef GUEST_CGI
     if (!head && html && sendtext(client, "<!doctype html><meta charset=utf-8><title>286BSD</title>"
                                  "<h1>286BSD system status</h1><a href=/cgi-bin/status>Text</a><pre>")) return -1;
+#endif
     while (ready(source, POLLIN)) {
         n = read(source, buf, sizeof(buf));
         if (n < 0) return n;
@@ -128,6 +129,13 @@ void child(int client, int *pipefd, char *path, char *method, char *query)
     nullfd = open("/dev/null", O_RDWR);
     if (nullfd < 0 || dup2(nullfd, 0) != 0 || dup2(nullfd, 2) != 2) exit(1);
     close(nullfd);
+#ifdef GUEST_CGI
+    if (!strcmp(&path[strlen(path)-3], ".m4")) {
+        execl("/usr/local/bin/m4", "m4", path, 0);
+        execl("/spool/bin/m4", "m4", path, 0);
+        exit(1);
+    }
+#endif
     execl(path, path, "-g", method, query, 0);
     exit(1);
 }
@@ -140,15 +148,14 @@ void cgi(int client, char *path, char *method, char *query)
     int limit[1];
     int pid, result, html;
 
-    if (pipe(channel)) {
-        reply(client, "503 Service Unavailable", 0);
-        return;
+    if (pipe(channel)) pid = -1;
+    else {
+        pid = fork();
+        if (!pid) child(client, channel, path, method, query);
+        close(channel[1]);
+        if (pid < 0) close(channel[0]);
     }
-    pid = fork();
-    if (!pid) child(client, channel, path, method, query);
-    close(channel[1]);
     if (pid < 0) {
-        close(channel[0]);
         reply(client, "503 Service Unavailable", 0);
         return;
     }
@@ -175,14 +182,12 @@ void cgi(int client, char *path, char *method, char *query)
 int guest_path(char *uri, char *program)
 {
     char *name = uri + 16;
-    int i = 0, ch, fd;
+    char *scan = name;
+    int ch, fd;
 
-    if (strncmp(uri, "/~guest/cgi-bin/", 16) || !*name || *name == '.') return 1;
-    while ((ch = name[i])) {
-        if (i == 31) return 1;
+    if (strncmp(uri, "/~guest/cgi-bin/", 16) || !*name || *name == '.' || strlen(name) > 31) return 1;
+    while ((ch = *scan++))
         if (!isalnum(ch) && !strchr("._-", ch)) return 1;
-        i++;
-    }
     strcpy(program, "/home/guest/public_html/cgi-bin/");
     strcat(program, name);
     fd = open(program, O_RDONLY);
@@ -244,7 +249,7 @@ void request(int client, char *script)
 
 int main(int argc, char **argv)
 {
-    char addr[16];
+    char addr[16] = {16, AF_INET};
     int client, port;
 
 #ifdef GUEST_CGI
@@ -261,9 +266,6 @@ int main(int argc, char **argv)
 #endif
     port = atoi(argv[1]);
     if (port < 1) return 2;
-    memset(addr, 0, 16);
-    addr[0] = 16;
-    addr[1] = AF_INET;
     addr[2] = port >> 8;
     addr[3] = port;
     listener = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
@@ -275,7 +277,7 @@ int main(int argc, char **argv)
         client = accept(listener, 0, 0);
         if (client < 0) return 1;
         waitpid(-1, 0, WNOHANG);
-        request(client, argc == 3 ? argv[2] : 0);
+        request(client, argv[2]);
         close(client);
     }
 }

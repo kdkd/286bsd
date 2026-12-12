@@ -262,6 +262,17 @@ prints the guest UID, method, and query. New programs in
 Choose another port if the system status server already uses 8080.
 See `man 8 guesthttpd` for its argument and response format.
 
+The guest server runs `.m4` files through the bundled `m4`. Copy the
+sample script from the source volume into the same directory.
+
+```sh
+cp /usr/src/examples/cgi/hello.m4 public_html/cgi-bin/hello.m4
+```
+
+Open `http://127.0.0.1:8081/~guest/cgi-bin/hello.m4`. The script writes
+the CGI header and response after expanding its macros. Edit the greeting
+in a text editor and reload the page to see the change.
+
 ## Local startup commands
 
 The root console runs `/root/rc` once at boot. The split-shell CF build

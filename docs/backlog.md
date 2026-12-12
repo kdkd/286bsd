@@ -100,7 +100,8 @@
 16. Try a small scripting runtime such as Lua for per-user CGI. Serve
     `~guest/cgi-bin/` from `/home/guest/public_html/cgi-bin` and run
     scripts with the site's owner permissions. The packaged `guesthttpd`
-    runs native programs under the guest account and includes a C example.
+    runs native programs and `m4` scripts under the guest account. The
+    source tree includes a sample of each.
 17. The [browser console](../web-console/README.md) relays a guest session
     over HTTP and includes a deployment example for HTTPS. Guest login,
     command input, and reconnect work in Chromium against QEMU. A local
