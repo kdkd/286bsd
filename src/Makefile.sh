@@ -15,7 +15,7 @@ native-pager:
 
 .PHONY: linked-store
 linked-store:
-	$(ASM) -DSTORE_TAIL=1 -o /spool/store.bin $(KERN)/assemble-store.s
+	as -O -DSTORE_TAIL=1 -I $(KERN) -b -o /spool/store.bin $(KERN)/assemble-store.s
 	cc -o /spool/cfpack /usr/src/ports/extra/cfpack.c
 	/spool/cfpack < /spool/store.bin > /spool/store.pak
 
