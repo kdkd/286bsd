@@ -69,7 +69,7 @@ release:
 release-xtide:
 	MAKE="$(MAKE)" QEMU="$(QEMU)" NE2K_BASE="$(XTIDE_NE2K_BASE)" $(NODE) tools/release.mjs --xtide
 
-.PHONY: ia16-bc ia16-dc ia16-pr
+.PHONY: ia16-bc ia16-dc ia16-pr ia16-sort test-ia16-sort
 ia16-bc: build/shell-cf-split.bin
 	$(MAKE) -f ports/bc/Makefile NODE="$(NODE)" NASM="$(NASM)"
 
@@ -78,6 +78,14 @@ ia16-dc: build/shell-cf-split.bin
 
 ia16-pr: build/shell-cf-split.bin
 	$(MAKE) -f ports/pr/Makefile NODE="$(NODE)" NASM="$(NASM)"
+
+ia16-sort: build/shell-cf-split.bin
+	$(MAKE) -f ports/sort/Makefile NODE="$(NODE)" NASM="$(NASM)"
+
+test-ia16-sort: ia16-sort
+	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
+	    $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 DISK="$$scratch/sort.img" && \
+	    $(NODE) ports/sort/test.mjs "$(QEMU)" "$$scratch/sort.img" build/ia16-sort/sort
 
 .PHONY: dos-cf dos-cf-xtide dos-cf-xtide-workstation dos-cf-xtide-vga-cache dos-cf-xtide-ram-cache rebuild-xtide-kernel test-dos-cf test-dos-reclaim-286 test-dos-spoolget test-dos-spoolpack test-native-kernel test-native-server test-native-xtide
 .PHONY: test-native-server-runtime test-native-xtide-runtime test-native-server-admin test-native-xtide-admin
