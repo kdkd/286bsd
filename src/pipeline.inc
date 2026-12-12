@@ -719,7 +719,7 @@ disk_input_commands dw U(cmd_cat), U(cmd_cksum), U(cmd_cmp), U(cmd_cut), U(cmd_g
                     dw U(cmd_ar), U(cmd_command), U(cmd_od)
                     dw U(cmd_read), U(cmd_rev), U(cmd_run), U(cmd_sed), U(cmd_sort), U(cmd_strings)
                     dw U(cmd_sum), U(cmd_tail), U(cmd_tee), U(cmd_tr), U(cmd_uniq), U(cmd_wc), U(cmd_eval)
-                    dw U(cmd_test), U(cmd_bracket), U(cmd_tty), 0
+                    dw U(cmd_test), U(cmd_bracket), U(cmd_tty), U(cmd_shell), 0
 input_disk_path dw 0
 pipe_disk_name db "/.pipe",0
 ; The two internal streams are distinguished by pointer identity.

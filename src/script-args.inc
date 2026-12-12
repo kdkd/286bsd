@@ -50,7 +50,7 @@ overlay_script_args:
     ret
 
 ; Return zero for a file, -2 for command text, -1 for usage, or a
-; positive status on error. SI points at the decoded or literal operand.
+; -3 for standard input, or a positive status on error. SI points at the decoded or literal operand.
 overlay_script_operand:
     call script_initialize
     xor bx, bx
@@ -64,6 +64,8 @@ overlay_script_operand:
     lodsb
     cmp al, 'c'
     je .command
+    cmp al, 's'
+    je .stdin
     cmp al, 'o'
     je .named
     call script_option_bit
@@ -81,7 +83,10 @@ overlay_script_operand:
     jc .usage
     jmp .enable
 .command:
-    mov bl, 1
+    or bl, 1
+    jmp short .more_flags
+.stdin:
+    or bl, 2
 .more_flags:
     cmp byte [si], ' '
     ja .flag
@@ -93,6 +98,9 @@ overlay_script_operand:
     ja .usage
     call skip_spaces
 .operand:
+    cmp bl, 2
+    je .stream
+    ja .usage
     cmp byte [si], 0
     je .usage
     test bl, bl
@@ -102,6 +110,9 @@ overlay_script_operand:
     jnz .done
     mov ax, -2
 .done:
+    ret
+.stream:
+    mov ax, -3
     ret
 .usage:
     mov ax, -1
@@ -486,3 +497,47 @@ script_unwind:
     ret
 
 script_bad_exit db "exit: invalid status",13,10,0
+
+; Resolve standard input before returning to the resident interpreter.
+overlay_script_open_stdin:
+    mov cx, si
+    mov si, U(script_shell_name)
+    call overlay_script_args
+    test ax, ax
+    jz .input
+    mov dx, ax
+    xor ax, ax
+    ret
+.input:
+    mov bx, [U(input_redirect_path)]
+    cmp word [U(input_disk_path)], U(descriptor_input_name)
+    je .borrowed
+    mov bx, VFS_FD_INTERNAL
+    mov dx, EXEC_INPUT_PIPE
+    xor cx, cx
+    xor di, di
+    cmp byte [U(pipe_input_active)], 0
+    je .disk_input
+    mov di, U(pipe_input)
+    mov si, [U(pipe_length)]
+    jmp .open
+.disk_input:
+    mov si, [U(input_disk_path)]
+    cmp si, U(pipe_disk_name)
+    je .open
+    test si, si
+    jz .error
+    call resolve_path
+    jc .error
+    mov dx, si
+.open:
+    sys SYS_FD_OPEN
+    mov dx, 1                  ; The script owns this descriptor.
+    ret
+.borrowed:
+    mov ax, bx
+    xor dx, dx
+    ret
+.error:
+    mov ax, -1
+    ret

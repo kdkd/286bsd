@@ -13,6 +13,8 @@ cmd_shell:
     jns .return
     cmp ax, -1
     je .usage
+    cmp ax, -3
+    je script_stdin
     mov di, si
     mov cx, -1
     xor al, al
@@ -294,6 +296,39 @@ cmd_shell:
     jmp file_error
 cmd_shell_exec equ cmd_shell.exec_file
 
+; Keep the script source open while its commands use their own input.
+script_stdin:
+    call script_open_stdin
+    test ax, ax
+    js cmd_shell.file_error
+    jnz .opened
+    xchg ax, dx
+    ret
+.opened:
+    mov bx, ax
+    test dx, dx
+    jz .execute
+    push bx
+    call .execute
+    pop bx
+    push ax
+    sys SYS_FD_CLOSE
+    pop ax
+    ret
+.execute:
+    xor ax, ax
+    mov [U(fat_block_index)], ax
+    mov [U(fat_block_index)+2], ax
+    mov dx, U(fat_block_index)
+    mov cx, SEEK_CUR
+    sys SYS_LSEEK32
+    test ax, ax
+    js cmd_shell.file_error
+    mov [U(src_handle)], bx
+    mov word [U(stream_read)], U(script_stdin_chunk)
+    mov byte [U(script_parse)], 1
+    jmp cmd_shell.stream_start
+
 ; Return from each overlay before running commands that can load another.
 script_nested_start:
     call script_child_frame
@@ -343,6 +378,25 @@ script_ram_chunk:
     %define SCRIPT_CHUNK_BYTES (FILE_CAPACITY-LINE_MAX)
     script_chunk equ script_body+LINE_MAX+1
 %endif
+%ifdef CF_COMMAND_OVERLAYS
+; A logical script position includes this offset, so loops can rewind.
+script_stdin_chunk:
+    mov bx, [U(src_handle)]
+    mov dx, U(fat_block_index)
+    xor cx, cx
+    sys SYS_LSEEK32
+    test ax, ax
+    js source_chunk.error
+    mov dx, U(root_buffer_a)
+    mov cx, SCRIPT_CHUNK_BYTES
+    sys SYS_FD_READ
+    test ax, ax
+    js source_chunk.error
+    add [U(fat_block_index)], ax
+    adc word [U(fat_block_index)+2], 0
+    jmp source_chunk.result
+
+%endif
 disk_script_line:
 %ifdef CF_COMMAND_OVERLAYS
     mov di, U(script_line_stream)
@@ -371,7 +425,7 @@ disk_script_append:
     mov di, [U(script_cookie)]
     mov si, [U(script_offset)]
     mov dx, U(script_chunk)
-    mov cx, SCRIPT_CHUNK_BYTES
+    mov cx, FILE_CAPACITY+1-SCRIPT_PATTERN_BYTES
     sys SYS_SPOOL_READ
     pop di
     test ax, ax
@@ -473,7 +527,7 @@ script_load_chunk:
     jbe .advance
     ; A FAT or spool block can outlast the script's scratch buffer.
     add word [U(script_chunk_skip)], SCRIPT_CHUNK_BYTES
-    mov cx, SCRIPT_CHUNK_BYTES
+    mov cx, FILE_CAPACITY+1-SCRIPT_PATTERN_BYTES
     jmp .store
 .advance:
     mov word [U(script_chunk_skip)], 0

@@ -3545,6 +3545,8 @@ async function checkNestedScripts(serial) {
       'sh /spool/child.sh "$run" || echo "child=$? arg=$1 dir=$PWD env=$SHARED local=$LOCAL"',
       'done',
       'echo via-pipe | sh -c cat',
+      'cat /spool/stdin.sh | sh -s child',
+      'echo "arg after stdin=$1"',
       "sh -ec 'false; echo unreachable' || echo \"errexit=$?\"",
     ]],
     ['child.sh', [
@@ -3554,6 +3556,13 @@ async function checkNestedScripts(serial) {
       "trap 'echo child-exit' EXIT",
       "sh -c 'exit 23'",
       'exit "$?"',
+    ]],
+    ['stdin.sh', [
+      'echo "source=$0 arg=$1"',
+      ...Array.from({length: 20}, () => '# padding crosses a source block'),
+      'for word in one two; do',
+      'echo "word=$word"',
+      'done',
     ]],
   ]) {
     writeFileSync(source, lines.join('\r\n') + '\r\n');
@@ -3580,12 +3589,21 @@ async function checkNestedScripts(serial) {
       assert.ok(nested.includes(`\r\narg=${arg} env=outer local=unset\r\nchild-exit\r\n` +
         'child=23 arg=parent dir=/spool env=outer local=private\r\n'), nested);
     }
-    assert.match(nested, /\r\nvia-pipe\r\nerrexit=1\r\nparent-exit\r\n/);
+    assert.match(nested, /\r\nvia-pipe\r\nsource=sh arg=child\r\nword=one\r\nword=two\r\narg after stdin=parent\r\nerrexit=1\r\nparent-exit\r\n/);
     assert.doesNotMatch(nested, /unreachable|kernel: user task faulted/);
+    await command('sh -s direct < /spool/stdin.sh', '\r\nsource=sh arg=direct\r\nword=one\r\nword=two\r\n');
+    await command('exec 3< /spool/stdin.sh', prompt);
+    await command('read -u 3 HEADER', prompt);
+    const tail = await command('sh -s <&3', '\r\nword=one\r\nword=two\r\n');
+    assert.doesNotMatch(tail, /source=sh/);
+    await command('exec 3<&-', prompt);
+    await command('cat /spool/stdin.sh | (sh -s grouped) > /spool/stdin.log', prompt);
+    await command('cat /spool/stdin.log', '\r\nsource=sh arg=grouped\r\nword=one\r\nword=two\r\n');
   });
   writeFileSync(disk, clean);
   console.log('Passed: nested dot resumes the caller, unwinds exit, and releases frames on faults or exhaustion.');
   console.log('Passed: nested sh preserves the caller and inherits only exported variables.');
+  console.log('Passed: sh -s reads redirected scripts and pipelines, preserving arguments across nesting and file offsets.');
 }
 
 async function checkShellGlobs(command) {

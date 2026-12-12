@@ -76,6 +76,7 @@ shell_import "language_pipe_stage", pipe_stage
 shell_import "language_pipe_stages", pipe_stages
 shell_import "language_pipeline_bang", pipeline_bang
 shell_import "language_pipe_input", pipe_input
+shell_import "language_pipe_disk_name", pipe_disk_name
 shell_import "language_pipe_input_active", pipe_input_active
 shell_import "language_pipe_length", pipe_length
 shell_import "language_previous_cwd", previous_cwd

@@ -218,6 +218,7 @@ make_read_options:
 overlay_command script_store_args, 5, overlay_script_args
 overlay_command script_store_exec_args, 5, overlay_script_exec_args
 overlay_command script_parse_operand, 5, overlay_script_operand
+overlay_command script_open_stdin, 5, overlay_script_open_stdin
 overlay_command command_list_error, 5, overlay_list_error
 overlay_command script_check_shebang, 2, overlay_script_shebang
 overlay_command script_print_usage, 2, overlay_script_usage

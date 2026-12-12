@@ -77,9 +77,12 @@ contain a pipeline of its own, including through eval.
 Use . FILE to run a file in the current shell.
 Pathnames without a slash are sought on PATH and then in the current
 directory. Variable, option, and directory changes stay in effect.
-In a script, sh FILE or sh -c starts a nested command with the exported
-environment. The caller keeps its variables, arguments, directory and
-traps. The nested command's exit status becomes $?.
+In a script, sh FILE, sh -c or sh -s starts a nested command with the
+exported environment. The caller keeps its variables, arguments,
+directory, and traps. The nested command's exit status becomes $?.
+Use sh -s [ARG ...] to read commands from a redirected file or a pipe.
+For example, cat BUILD | sh -s target passes target as $1. An inherited
+seekable descriptor supplies commands starting at its current offset.
 Use return [STATUS] to finish a script or sourced file early.
 Use trap 'COMMAND' EXIT to run a command when sh finishes a script.
 The action can read the script's final status in $? and its arguments

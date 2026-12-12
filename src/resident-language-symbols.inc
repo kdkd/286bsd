@@ -32,3 +32,4 @@ resident_symbol "overlay_store_substitution", overlay_store_substitution
 resident_symbol "overlay_trap", overlay_trap
 resident_symbol "overlay_trap_take", overlay_trap_take
 resident_symbol "overlay_unset", overlay_unset
+resident_symbol "overlay_script_open_stdin", overlay_script_open_stdin
