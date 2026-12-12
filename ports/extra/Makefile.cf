@@ -2,7 +2,7 @@ S=/usr/src/ports/extra
 B=/spool/bin
 buildworld: $(B)/dd
 all: shared $(B)/pax $(B)/stat $(B)/tar $(B)/untar
-server: shared $(B)/cron $(B)/syslogd $(B)/fetch $(B)/nc $(B)/telnet
+server: $(B)/cron $(B)/syslogd $(B)/fetch $(B)/nc $(B)/telnet
 shared: buildworld $(B)/diff $(B)/du $(B)/patch texttools
 texttools: $(B)/awk $(B)/comm $(B)/getconf $(B)/hd $(B)/install $(B)/look $(B)/tsort $(B)/tput $(B)/yes encoding
 encoding: $(B)/unexpand $(B)/uudecode

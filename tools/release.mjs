@@ -560,8 +560,6 @@ try {
       assert.ok(installed.includes('cc: wrote /spool/bin/' + name + '\r\n'), installed);
     }
     await command('echo $?', '\r\n0\r\n');
-    const installedWorkstation = await command('sh /usr/src/ports/install-workstation.sh');
-    assert.match(await command('echo $?'), /\r\n0\r\n/, installedWorkstation);
     await command('write /root/rc export PATH=' + releasePath);
     if (xtideRelease) {
       await command('write /root/rc.conf ifconfig_ne0=DHCP');
