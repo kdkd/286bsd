@@ -1100,6 +1100,23 @@ start_program:
     mov [bx+EXEC_LAUNCH_ERROR_FD], al
     mov al, [U(stdout_descriptor)]  ; Stored in the worker launch flag position.
     or [bx+EXEC_LAUNCH_FLAGS], al
+    test dx, dx
+    jz .prepare_input
+    mov si, dx
+    cmp word [si+6], EXEC_HEAP_TAG
+    jne .prepare_input
+    ; The kernel opens the executable by absolute path. Preserve it in
+    ; a separate buffer because resolving input can reuse path_buf.
+    pusha
+    mov si, [U(native_name)]
+    call resolve_path
+    jc .path_error
+    mov di, U(exec_lookup_path)
+    call copy_string
+    popa
+    mov dx, U(exec_lookup_path)
+    or byte [bx+EXEC_LAUNCH_FLAGS], EXEC_LAUNCH_PATH
+.prepare_input:
     xor ax, ax
     mov [bx+EXEC_LAUNCH_INPUT], ax
     mov ax, [U(input_disk_path)]
@@ -1132,16 +1149,6 @@ start_program:
     mov [bx], ax
 .start:
     mov word [bx+2], U(pipe_input)
-%ifdef CF_COMMAND_OVERLAYS
-    test dx, dx
-    jz .by_address
-    mov si, dx
-    cmp word [si+6], EXEC_HEAP_TAG
-    jne .by_address
-    mov dx, [U(native_name)]
-    or byte [bx+EXEC_LAUNCH_FLAGS], EXEC_LAUNCH_PATH
-.by_address:
-%endif
 %ifdef CF_EXTENDED_IO
     xor si, si
     cmp dx, U(root_buffer_a)
@@ -1174,6 +1181,10 @@ start_program:
     mov ax, 1
     ret
 %ifdef CF_COMMAND_OVERLAYS
+.path_error:
+    popa
+    pop ax
+    jmp file_error
 .input_error:
     pop ax
     jmp file_error

@@ -3718,6 +3718,12 @@ async function checkExtendedNativeText(serial) {
       await expect(prompt);
       await command('/spool/extended', prompt);
       await command('echo $?', '\r\n42\r\n');
+      await command('cd /spool', prompt);
+      await command('./extended < ../etc/motd', prompt);
+      await command('echo $?', '\r\n42\r\n');
+      await command('export PATH=.:/bin:/usr/bin', prompt);
+      await command('extended', prompt);
+      await command('echo $?', '\r\n42\r\n');
       await command('write /tmp/replace.c int main(int argc,char **argv){return execv(argv[1],argv+1);}', prompt);
       await command('cc /tmp/replace.c', 'bytes of 80286 code');
       await command('./a.out /spool/extended', prompt);
