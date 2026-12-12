@@ -53,15 +53,6 @@ const listing = readFileSync(listingPath, 'utf8');
 const instructions = new Map();
 const targetOffsets = new Set();
 
-function controlTransfer(source, offset, op) {
-  if (op === 0xe8 && /^call\s+/.test(source)) return 16;
-  if (op === 0xe9 && /^jmp\s+/.test(source)) return 16;
-  if (op === 0xeb && /^jmp\s+/.test(source)) return 8;
-  if (op >= 0x70 && op <= 0x7f && /^j[a-z]+\s+/.test(source)) return 8;
-  if (op >= 0xe0 && op <= 0xe3 && /^(loop[a-z]*|jcxz)\s+/.test(source)) return 8;
-  return 0;
-}
-
 for (const line of listing.split('\n')) {
   const at = line.match(/^\s*\d+\s+([0-9a-f]{8})\s+/i);
   if (!at) continue;
@@ -69,15 +60,14 @@ for (const line of listing.split('\n')) {
   if (offset >= image.length || instructions.has(offset)) continue;
   const op = image[offset];
   const source = line.slice(40).split(';', 1)[0].trim();
-  const rel = controlTransfer(source, offset, op);
-  if (rel) {
-    const size = rel === 16 ? 3 : 2;
-    const displacement = rel === 16 ? image.readInt16LE(offset + 1) : image.readInt8(offset + 1);
-    const target = (offset + size + displacement) & 0xffff;
-    if (target >= image.length) continue;
-    targetOffsets.add(target);
-    instructions.set(offset, { type: size === 3 ? 4 : 5, size, op, target });
-  }
+  // Short branches can keep their assembled offsets. Near branches
+  // carry symbols so the native bootstrap resolves shared entry points.
+  if (!((op === 0xe8 && /^call\s+/.test(source)) || (op === 0xe9 && /^jmp\s+/.test(source)))) continue;
+  const size = 3;
+  const target = (offset + size + image.readInt16LE(offset + 1)) & 0xffff;
+  if (target >= image.length) continue;
+  targetOffsets.add(target);
+  instructions.set(offset, { size, op, target });
 }
 // The native assembler patches this immediate when selecting a clock module.
 instructions.set(clockInstruction, { size: 3 });
@@ -95,8 +85,8 @@ const baseHeaderBytes = 32;
 const callTableEntries = 68;
 const headerBytes = baseHeaderBytes + 2 * callTableEntries;
 const callCounts = new Map();
-for (const { type, op, target } of instructions.values()) {
-  if (type === 4 && op === 0xe8) callCounts.set(target, (callCounts.get(target) ?? 0) + 1);
+for (const { op, target } of instructions.values()) {
+  if (op === 0xe8) callCounts.set(target, (callCounts.get(target) ?? 0) + 1);
 }
 const commonCalls = [...callCounts].sort(([a, aCount], [b, bCount]) => bCount - aCount || a - b)
   .slice(0, callTableEntries).map(([offset]) => symbols.get(offset));
@@ -210,10 +200,9 @@ for (let at = 0; at < image.length;) {
   }
   const instruction = instructions.get(at);
   if (instruction) {
-    const { type, size, op, target } = instruction;
-    if (type === 4 || type === 5) {
-      const branch = type === 4 ? 0x80 + op - 0xe8
-        : op === 0xeb ? 0xa4 : op >= 0xe0 ? 0xa0 + op - 0xe0 : 0x90 + op - 0x70;
+    const { size, op, target } = instruction;
+    if (target !== undefined) {
+      const branch = 0x80 + op - 0xe8;
       const label = symbols.get(target);
       const common = op === 0xe8 ? commonCallIndex.get(label) : undefined;
       const delta = label - nextLabel;
@@ -225,11 +214,11 @@ for (let at = 0; at < image.length;) {
       } else {
         emit(Buffer.from([branch, label >> 8, label & 255]));
       }
+      metrics.symbolicBranches++;
     } else {
       emit(Buffer.from([0xc8, image[at + 1], image[at + 2]]));
     }
     metrics.instructions++;
-    if (type === 4 || type === 5) metrics.symbolicBranches++;
     at += size;
     continue;
   }
@@ -256,7 +245,7 @@ if (metrics.symbolicBranches < 100 || metrics.instructions < 200) {
   throw new Error('Not enough instruction records were recovered from the NASM listing');
 }
 const header = Buffer.alloc(headerBytes);
-Buffer.from('286BSD-NASK-v5\0').copy(header);
+Buffer.from('286BSD-NASK-v6\0').copy(header);
 header.writeUInt16LE(data.length + header.length, 16);
 header.writeUInt16LE(image.length, 18);
 header.writeUInt16LE(symbols.size, 20);

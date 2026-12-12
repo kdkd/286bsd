@@ -70,8 +70,9 @@ cksum /usr/obj/FULL286.COM
 The disk exposes the canonical NASM kernel files and imported FreeBSD
 source, as well as the whole-image build records. The host generates
 the build records from NASM's assembly listing. The guest reads them,
-lays out labels, resolves relative branches, and emits a fresh COM into
-an empty memory bank. `make bootstrap 12000` replaces the PIT divisor
+lays out labels, resolves near calls and jumps, and emits a fresh COM
+into an empty memory bank. Short jumps keep their assembled offsets.
+`make bootstrap 12000` replaces the PIT divisor
 before assembly. `make bootstrap clock.s` assembles a guest-edited
 clock source and places the module into the newly assembled image.
 `uuencode /usr/obj/FULL286.COM FULL286.COM` exports the result.

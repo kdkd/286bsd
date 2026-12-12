@@ -17,8 +17,8 @@
 %define BOOT_CLOCK_PATCH 26
 %define BOOT_HEADER 32
 %define BOOT_CALL_COUNT 14
-%assign BOOT_V5_CALL_COUNT (BOOT_CALL_COUNT+0x40-0x0a)
-%assign BOOT_V5_HEADER (BOOT_HEADER+2*BOOT_V5_CALL_COUNT)
+%assign BOOT_V6_CALL_COUNT (BOOT_CALL_COUNT+0x40-0x0a)
+%assign BOOT_V6_HEADER (BOOT_HEADER+2*BOOT_V6_CALL_COUNT)
 
 proc_boot_assemble:
     cmp bx, 2*TTY_COUNT
@@ -157,7 +157,7 @@ boot_source_length:
     repe cmpsb
     jne .invalid
     mov ax, [es:bx+BOOT_LIMIT]
-    cmp ax, BOOT_V5_HEADER+1
+    cmp ax, BOOT_V6_HEADER+1
     jb .invalid
     cmp ax, 0xff00
     ja .invalid
@@ -168,7 +168,7 @@ boot_source_length:
     ret
 
 boot_pass:
-    mov si, BOOT_V5_HEADER
+    mov si, BOOT_V6_HEADER
     xor di, di
     mov bp, [BOOT_LIMIT]
     mov word [BOOT_LABEL_NEXT], 0
@@ -180,11 +180,13 @@ boot_pass:
     jz .end
     cmp al, 0x40
     jae .compact
-    cmp al, 9
-    jbe .legacy
+    cmp al, 3
+    jbe .primitive
+    cmp al, 0x0a
+    jb .invalid
     add al, BOOT_CALL_COUNT-0x0a
     jmp .common_index
-.legacy:
+.primitive:
     xor ah, ah
     mov bx, ax
     shl bx, 1
@@ -198,35 +200,21 @@ boot_pass:
     inc cx
     jmp boot_literal.length
 .branch:
-    cmp al, 0xb0
-    jae .opcode
     cmp al, 0x81
     jbe .near
     cmp al, 0x90
     jb .common_call
-    cmp al, 0x9f
-    jbe .condition
-    cmp al, 0xa4
-    ja .invalid
-    je .short_jump
-    add al, 0xe0-0xa0
-    jmp .short
-.condition:
-    sub al, 0x90-0x70
-    jmp .short
-.short_jump:
-    mov al, 0xeb
-.short:
-    mov cx, 2
-    call boot_room
-    jc .invalid
-    jmp boot_rel8.emit
+    cmp al, 0xc8
+    je boot_clock
+    cmp al, 0xd0
+    jb .invalid
+    jmp short .repeat
 .near:
     add al, 0xe8-0x80
     mov cx, 3
     call boot_room
     jc .invalid
-    jmp boot_rel16.emit
+    jmp boot_rel16
 .common_call:
     sub al, 0x82
 .common_index:
@@ -242,30 +230,6 @@ boot_pass:
     call boot_symbol.bounds
     call boot_resolve
     jmp boot_rel16.displace
-.opcode:
-    cmp al, 0xbf
-    jbe .stack
-    cmp al, 0xc7
-    jbe .mov_byte
-    cmp al, 0xcf
-    ja .repeat
-    sub al, 0xc8-0xb8
-    mov cx, 3
-    call boot_room
-    jc .invalid
-    jmp boot_mov16.emit
-.mov_byte:
-    sub al, 0xc0-0xb0
-    mov cx, 2
-    call boot_room
-    jc .invalid
-    jmp boot_mov8.emit
-.stack:
-    sub al, 0xb0-0x50
-    mov cx, 1
-    call boot_room
-    jc .invalid
-    jmp boot_stack_op.emit
 .repeat:
     cmp al, 0xf0
     jae .short_repeat
@@ -367,14 +331,6 @@ boot_label:
     jmp boot_pass.next
 
 boot_rel16:
-    mov cx, 3
-    call boot_opcode
-    jc boot_pass.invalid
-    cmp al, 0xe8
-    je .emit
-    cmp al, 0xe9
-    jne boot_pass.invalid
-.emit:
     stosb
     call boot_target
 .displace:
@@ -382,36 +338,6 @@ boot_rel16:
     sub ax, di
     sub ax, 2
     stosw
-    jmp boot_pass.next
-
-boot_rel8:
-    mov cx, 2
-    call boot_opcode
-    jc boot_pass.invalid
-    cmp al, 0xeb
-    je .emit
-    cmp al, 0x70
-    jb boot_pass.invalid
-    cmp al, 0x7f
-    jbe .emit
-    cmp al, 0xe0
-    jb boot_pass.invalid
-    cmp al, 0xe3
-    ja boot_pass.invalid
-.emit:
-    stosb
-    call boot_target
-    jc boot_pass.invalid
-    sub ax, di
-    dec ax
-    cmp byte [BOOT_PASS], 1
-    je .byte
-    cmp ax, 127
-    jbe .byte
-    cmp ax, -128
-    jb boot_pass.invalid
-.byte:
-    stosb
     jmp boot_pass.next
 
 ; Resolve a numeric label in the symbol table in pass 2.
@@ -464,77 +390,28 @@ boot_symbol:
     stc
     ret
 
-boot_mov16:
+; Emit the patchable PIT instruction at the offset fixed by the source.
+boot_clock:
+    cmp di, [BOOT_CLOCK_PATCH]
+    jne boot_pass.invalid
     mov cx, 3
-    call boot_opcode
+    call boot_room
     jc boot_pass.invalid
-    cmp al, 7
-    ja boot_pass.invalid
-    add al, 0xb8
-.emit:
+    mov al, 0xb8
     stosb
     mov ax, si
     add ax, 2
     cmp ax, bp
     ja boot_pass.invalid
-    mov bx, di
-    dec bx
-    cmp bx, [BOOT_CLOCK_PATCH]
-    jne .ordinary
     mov ax, [BOOT_DIVISOR]
     test ax, ax
-    jz .ordinary
+    jz .default
     add si, 2
     stosw
     jmp boot_pass.next
-.ordinary:
+.default:
     movsw
     jmp boot_pass.next
-
-boot_mov8:
-    mov cx, 2
-    call boot_opcode
-    jc boot_pass.invalid
-    cmp al, 7
-    ja boot_pass.invalid
-    add al, 0xb0
-.emit:
-    stosb
-    cmp si, bp
-    jae boot_pass.invalid
-    movsb
-    jmp boot_pass.next
-
-boot_stack_op:
-    mov cx, 1
-    call boot_opcode
-    jc boot_pass.invalid
-    cmp al, 15
-    ja boot_pass.invalid
-    add al, 0x50
-.emit:
-    stosb
-    jmp boot_pass.next
-
-boot_ret:
-    mov cx, 1
-    call boot_room
-    jc boot_pass.invalid
-    mov al, 0xc3
-    stosb
-    jmp boot_pass.next
-
-boot_opcode:
-    cmp si, bp
-    jae .invalid
-    call boot_room
-    jc .done
-    lodsb
-    ret
-.invalid:
-    stc
-.done:
-    ret
 
 boot_room:
     mov dx, di
@@ -587,9 +464,8 @@ proc_boot_read:
     pop ds
     jmp sys_return
 
-boot_handlers dw boot_literal,boot_fill,boot_label,boot_rel16,boot_rel8
-              dw boot_mov16,boot_mov8,boot_stack_op,boot_ret
-bootstrap_magic db "286BSD-NASK-v5",0
+boot_handlers dw boot_literal,boot_fill,boot_label
+bootstrap_magic db "286BSD-NASK-v6",0
 bootstrap_magic_end:
 
 %macro bootstrap_bss 0
