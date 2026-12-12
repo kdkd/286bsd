@@ -205,6 +205,9 @@ Ctrl-D ends input and lets the peer finish sending its reply.
 Run `timeserver 3737 &` on 286BSD to serve the hardware clock over TCP.
 Use `rdate HOST 3737` from another system to read it. Omit the port to
 use TCP port 37. [RFC 868 Time Protocol](https://www.rfc-editor.org/rfc/rfc868)
+Run `timeserver -d 1313 &` for a one-line UTC reply usable with
+`nc HOST 1313`. With `-d`, the default is TCP port 13.
+[RFC 867 Daytime Protocol](https://www.rfc-editor.org/rfc/rfc867)
 
 For an NE2000 on a separate LAN, set the IPv4 address and on-link
 gateway from the local console. The disk-loaded server accepts

@@ -1,5 +1,6 @@
 #include <netinet/in.h>
 #include <stdio.h>
+#include <string.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>
@@ -17,21 +18,38 @@ static int port_number(char *text)
     return port;
 }
 
-static void reply_time(int fd)
+static int binary_time(char *stamp)
 {
-    unsigned char now[8], stamp[4], epoch[4] = {0x80, 0x7e, 0xaa, 0x83};
-    int i, sent, n, sum = 0;
+    unsigned char now[8], epoch[4] = {0x80, 0x7e, 0xaa, 0x83};
+    int i, sum = 0;
 
-    if (gettimeofday(now, 0)) return;
+    if (gettimeofday(now, 0)) return 0;
     /* Add the 1900 epoch offset and write the low 32 bits in network order. */
     for (i = 0; i < 4; i++) {
         sum = sum + now[i] + epoch[i];
         stamp[3-i] = sum;
         sum = sum >> 8;
     }
-    sent = 0;
-    while (sent < 4) {
-        n = write(fd, stamp + sent, 4 - sent);
+    return 4;
+}
+
+static int daytime(char *stamp)
+{
+    unsigned char rtc[7];
+
+    if (rtcget(rtc)) return 0;
+    return snprintf(stamp, 32, "%04d-%02d-%02d %02d:%02d:%02d UTC\r\n",
+        1900 + rtc[6], rtc[4], rtc[3], rtc[2], rtc[1], rtc[0]);
+}
+
+static void reply_time(int fd, int text)
+{
+    char stamp[32];
+    int size, sent = 0, n;
+
+    size = text ? daytime(stamp) : binary_time(stamp);
+    while (sent < size) {
+        n = write(fd, stamp + sent, size - sent);
         if (n <= 0) return;
         sent += n;
     }
@@ -40,11 +58,16 @@ static void reply_time(int fd)
 int main(int argc, char **argv)
 {
     char address[16] = {16, AF_INET};
-    int port = 37, listener, client;
+    int port = 37, listener, client, text = 0, first = 1;
 
-    if (argc == 2) port = port_number(argv[1]);
-    if (!port || argc > 2) {
-        fputs("usage: timeserver [PORT]\n", stderr);
+    if (argc > 1 && !strcmp(argv[1], "-d")) {
+        text = 1;
+        port = 13;
+        first = 2;
+    }
+    if (argc == first + 1) port = port_number(argv[first]);
+    if (!port || argc > first + 1) {
+        fputs("usage: timeserver [-d] [PORT]\n", stderr);
         return 2;
     }
     address[2] = port >> 8;
@@ -55,7 +78,7 @@ int main(int argc, char **argv)
         return 1;
     }
     while ((client = accept(listener, 0, 0)) >= 0) {
-        reply_time(client);
+        reply_time(client, text);
         close(client);
     }
     return 1;

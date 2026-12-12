@@ -4,7 +4,7 @@ NAME
      timeserver - serve the hardware clock over TCP
 
 SYNOPSIS
-     timeserver [PORT]
+     timeserver [-d] [PORT]
 
 DESCRIPTION
      timeserver accepts TCP connections on port 37 by default. It sends
@@ -15,5 +15,10 @@ DESCRIPTION
      Run timeserver 3737 & to listen on another port. On a client,
      run rdate HOST 3737 to read the serving system's clock.
 
+     The -d option enables the Daytime service. It listens on TCP
+     port 13 by default and sends one line in YYYY-MM-DD HH:MM:SS UTC
+     format, followed by a carriage return and line feed. Run
+     timeserver -d 1313 & and use nc HOST 1313 to read the line.
+
 SEE ALSO
-     ntpdate(8), rdate(8), RFC 868
+     nc(1), ntpdate(8), rdate(8), RFC 867, RFC 868

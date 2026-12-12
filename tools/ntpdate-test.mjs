@@ -26,14 +26,18 @@ await once(tcpTimeService, 'listening');
 const tcpTimePort = tcpTimeService.address().port;
 const tcpAllocator = createServer().listen(0, '127.0.0.1');
 const serviceAllocator = createServer().listen(0, '127.0.0.1');
-await Promise.all([once(tcpAllocator, 'listening'), once(serviceAllocator, 'listening')]);
+const daytimeAllocator = createServer().listen(0, '127.0.0.1');
+await Promise.all([once(tcpAllocator, 'listening'), once(serviceAllocator, 'listening'), once(daytimeAllocator, 'listening')]);
 const telnetPort = tcpAllocator.address().port;
 const serverPort = serviceAllocator.address().port;
+const daytimePort = daytimeAllocator.address().port;
 const closedAllocator = once(tcpAllocator, 'close');
 const closedService = once(serviceAllocator, 'close');
+const closedDaytime = once(daytimeAllocator, 'close');
 tcpAllocator.close();
 serviceAllocator.close();
-await Promise.all([closedAllocator, closedService]);
+daytimeAllocator.close();
+await Promise.all([closedAllocator, closedService, closedDaytime]);
 let time = '2037-04-05T06:07:08Z';
 let mismatch = false;
 let queries = 0;
@@ -60,7 +64,7 @@ const qemu = spawn(emulator, [
   '-machine', 'isapc', '-cpu', '486', '-m', '1M', '-boot', 'c', '-display', 'none',
   '-monitor', 'none', '-serial', 'stdio', '-drive', `file=${disk},if=ide,format=raw,snapshot=on`,
   '-device', 'ne2k_isa,netdev=lan,iobase=0x300,irq=9',
-  '-netdev', `user,id=lan,hostfwd=tcp:127.0.0.1:${telnetPort}-:23,hostfwd=tcp:127.0.0.1:${serverPort}-:3737`,
+  '-netdev', `user,id=lan,hostfwd=tcp:127.0.0.1:${telnetPort}-:23,hostfwd=tcp:127.0.0.1:${serverPort}-:3737,hostfwd=tcp:127.0.0.1:${daytimePort}-:13`,
 ], { stdio: ['pipe', 'pipe', 'inherit'] });
 const closedQemu = once(qemu, 'close');
 let serial = '';
@@ -86,8 +90,8 @@ async function local(line, expected, timeout) {
   return serial;
 }
 
-async function readTimeService() {
-  const client = createConnection({ host: '127.0.0.1', port: serverPort });
+async function readTimeService(port = serverPort) {
+  const client = createConnection({ host: '127.0.0.1', port });
   client.setTimeout(8000, () => client.destroy(new Error('Time server did not close the connection')));
   try {
     const chunks = [];
@@ -164,6 +168,23 @@ try {
     await local('kill ' + pid, 'at286% ');
   }
   console.log('Passed: the native TCP Time service returns the guest RTC and closes each connection.');
+  await local('/spool/timeserver -d 65536', 'usage: timeserver');
+  await local('echo $?', '\r\n2\r\n');
+  const daytimeStarted = await local('/spool/timeserver -d &', 'started PID');
+  const daytimePid = daytimeStarted.match(/started PID (\d+)/)?.[1];
+  assert.ok(daytimePid, daytimeStarted);
+  try {
+    await local('netstat', '*.13');
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const line = (await readTimeService(daytimePort)).toString('ascii');
+      assert.match(line, /^2040-02-29 08:0[78]:[0-5][0-9] UTC\r\n$/);
+      const elapsed = Date.parse(line.slice(0, 19).replace(' ', 'T') + 'Z') / 1000 - seconds;
+      assert.ok(elapsed >= 0 && elapsed <= 60, String(elapsed));
+    }
+  } finally {
+    await local('kill ' + daytimePid, 'at286% ');
+  }
+  console.log('Passed: the native TCP Daytime service sends one UTC line and closes each connection.');
   await local('write /root/rc.local /spool/ntpdate' + query, 'at286% ');
   await local('reboot', '2000-02-29 03:04:05 UTC', 30000);
   await local('date -u +%Y-%m-%d', '\r\n2000-02-29\r\n');
