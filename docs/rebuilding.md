@@ -869,7 +869,9 @@ object-like macros, such as `#define PAGES ((SIZE + 511) / 512)`.
 It resolves the referenced definitions when the macro is used. The
 expression can appear in a preprocessor condition, array bound, or
 ordinary C expression. File-scope integer initializers and `case` labels
-also accept constant expressions. Arrays, initializers, and `case` labels
+also accept constant expressions. The file-scope table fits 24 globals
+with one-character names, or eight with 15-character names. Arrays,
+initializers, and `case` labels
 can use `sizeof` on the same types, arrays, and literals as ordinary code.
 Use `sizeof *p` for a local pointer or array element, or `sizeof a[0]`
 with a constant-expression subscript. The operand generates no code.

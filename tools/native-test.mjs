@@ -176,6 +176,27 @@ export async function checkFileArrays(command) {
     await command('cc ' + source, 'cc: unsupported syntax or size');
     await command('echo $?', '\r\n1\r\n');
   }
+  const compactNames = 'abcdefghijklmnopqrstuvwx'.split('');
+  const longNames = Array.from({ length: 8 }, (_, index) => 'fifteenglobal_' + index);
+  for (const names of [longNames, compactNames]) {
+    for (const [index, name] of names.entries()) {
+      await command((index ? 'append ' : 'write ') + source + ` int ${name} = ${index + 1};`, prompt);
+    }
+    const sum = names.length + 1;
+    await command(`append ${source} int main(void){return ${names[0]}+${names.at(-1)}!=${sum};}`, prompt);
+    await command('cc -o /spool/array-probe ' + source, 'cc: wrote /spool/array-probe');
+    await command('/spool/array-probe', prompt);
+    await command('echo $?', '\r\n0\r\n');
+  }
+  await command(`append ${source} int y;`, prompt);
+  const before = await command('cksum /spool/array-probe', prompt);
+  const checksum = before.match(/\r\n(\d+ \d+ \/spool\/array-probe)\r\n/)[1];
+  await command('cc -o /spool/array-probe ' + source, 'cc: unsupported syntax or size');
+  await command('echo $?', '\r\n1\r\n');
+  await command('cksum /spool/array-probe', checksum);
+  await command('/spool/array-probe', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  console.log('Passed: native C packs 24 short or eight maximum-length globals and preserves output on overflow.');
   await command('rm ' + source, prompt);
   await command('rm /spool/array-probe', prompt);
   console.log('Passed: local and file-scope arrays support compound updates, evaluate indices once, and keep private data for each execution.');

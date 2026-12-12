@@ -2,10 +2,10 @@
 ; The bounds check treats a negative index as outside the array.
 %ifdef CF_EXTENDED_IO
     %define CC_ARRAY_COUNT 4
-    %define CC_ARRAY_RECORD (CC_IDENT_BYTES+5)
-    %define ARRAY_TYPE(record) [record+CC_IDENT_BYTES]
-    %define ARRAY_LENGTH(record) [record+CC_IDENT_BYTES+1]
-    %define ARRAY_OFFSET(record) [record+CC_IDENT_BYTES+3]
+    %define CC_ARRAY_RECORD (CC_IDENT_BYTES+CC_NAMED_PREFIX)
+    %define ARRAY_TYPE(record) [record]
+    %define ARRAY_LENGTH(record) [record+1]
+    %define ARRAY_OFFSET(record) [record+3]
     %define CC_ARRAY_VALUE_ERROR cc_array_value_error
 %else
     %define ARRAY_TYPE(record) [U(cc_array_type)]
@@ -54,7 +54,7 @@ cc_array_declared:
     push di
     mov si, U(cc_ident)
 %ifdef CF_EXTENDED_IO
-    mov di, bx
+    lea di, [bx+CC_NAMED_PREFIX]
 %else
     mov di, U(cc_array_name)
 %endif
@@ -348,7 +348,7 @@ cc_array_symbol:
     mov cl, [U(cc_arrays_used)]
     jcxz .missing
 .next:
-    mov di, bx
+    lea di, [bx+CC_NAMED_PREFIX]
     call same
     je .done
     add bx, CC_ARRAY_RECORD

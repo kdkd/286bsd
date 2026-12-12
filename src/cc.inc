@@ -1,3 +1,4 @@
+%define CC_NAMED_PREFIX 5
 ; Compile the small C dialect to a flat 80286 program.
 %include "cc-layout.inc"
 %ifdef CF_COMMAND_OVERLAYS
@@ -30,7 +31,7 @@ cc_options_entry:
     mov [U(cc_output)], ax
 %ifdef CF_COMMAND_OVERLAYS
     mov [U(literal_used)], ax
-    mov [U(cc_global_count)], al
+    mov word [U(cc_globals_next)], U(cc_globals)
     mov word [U(cc_functions_next)], U(cc_functions)
     mov [U(cc_enum_end)], ax
     mov word [U(cc_diagnostic)], U(syntax_msg)

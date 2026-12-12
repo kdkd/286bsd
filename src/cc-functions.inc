@@ -2,7 +2,7 @@
     %define CC_FUNCTION_BYTES (16*(CC_IDENT_BYTES+5))
     %define CC_FUNC_ADDRESS 0
     %define CC_FUNC_WORDS 4
-    %define CC_FUNC_NAME 5
+    %define CC_FUNC_NAME CC_NAMED_PREFIX
     CC_FUNC_WORD_RETURN equ 0x80
 %else
     %define CC_FUNCTIONS 4
@@ -107,20 +107,10 @@ cc_define_helper:
     jnc .error
     call cc_find_function
     jnc .registered
-    push si
-    push di
-    mov si, U(cc_ident)
-    lea di, [bx+CC_FUNC_NAME]
-.name:
-    cmp di, U(cc_functions_end)
-    jae .full
-    lodsb
-    stosb
-    test al, al
-    jnz .name
-    mov [U(cc_functions_next)], di
-    pop di
-    pop si
+    mov dx, U(cc_functions_end)
+    call cc_copy_record_name
+    jc .error
+    mov [U(cc_functions_next)], ax
     cmp di, U(executable)
     jne .new
     mov al, 0xe9               ; jump to main when the worker starts
@@ -215,9 +205,6 @@ cc_define_helper:
     call cc_frame
     jnc cc_function_body
     ret
-.full:
-    pop di
-    pop si
 .error:
     stc
 .done:
@@ -482,7 +469,7 @@ cc_check_helpers:
     cmp word [bx+CC_FUNC_ADDRESS], 0
     jne .bad
 .continue:
-    call cc_next_helper
+    call cc_next_named_record
     jmp .next
 .ready:
     pop di
@@ -493,9 +480,32 @@ cc_check_helpers:
     stc
     ret
 
+; Copy the name after the record's fields, returning the next slot in AX.
+cc_copy_record_name:
+    push si
+    push di
+    mov si, U(cc_ident)
+    lea di, [bx+CC_NAMED_PREFIX]
+.byte:
+    cmp di, dx
+    jae .full
+    lodsb
+    stosb
+    test al, al
+    jnz .byte
+    mov ax, di
+    clc
+    jmp .done
+.full:
+    stc
+.done:
+    pop di
+    pop si
+    ret
+
 ; Each live record ends in a NUL-terminated identifier.
-cc_next_helper:
-    lea di, [bx+CC_FUNC_NAME]
+cc_next_named_record:
+    lea di, [bx+CC_NAMED_PREFIX]
     xor al, al
 .scan:
     scasb
@@ -530,7 +540,7 @@ cc_find_function:
     lea di, [bx+CC_FUNC_NAME]
     call same
     je .found
-    call cc_next_helper
+    call cc_next_named_record
 %else
     xor cx, cx
 .next:

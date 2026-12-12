@@ -1,10 +1,9 @@
-%define CC_GLOBAL_LIMIT 8
-%define CC_GLOBAL_BYTES CC_ARRAY_RECORD
+%define CC_GLOBAL_TABLE_BYTES (8*CC_ARRAY_RECORD)
 
 ; After the header reads, translation unit tables share the root
 ; read buffer with the compiler's library code.
 cc_globals equ cc_switch_tables+2*SWITCH_BYTES
-cc_functions equ cc_globals+CC_GLOBAL_LIMIT*CC_GLOBAL_BYTES
+cc_functions equ cc_globals+CC_GLOBAL_TABLE_BYTES
 cc_functions_end equ cc_functions+CC_FUNCTION_BYTES
 cc_symbols equ cc_functions_end
 cc_aliases equ cc_symbols+CC_LOCAL_COUNT*CC_IDENT_BYTES
@@ -83,22 +82,17 @@ cc_define_global:
     call cc_identifier
     jc .done
     call cc_enum_name
-    jnc .invalid
+    jnc short .invalid
     call cc_alias_name
     jnc .invalid
     call cc_find_function
     jnc .invalid
     call cc_find_global
     jnc .invalid
-    cmp byte [U(cc_global_count)], CC_GLOBAL_LIMIT
-    jae .invalid
-    push si
-    push di
-    mov si, U(cc_ident)
-    mov di, bx
-    call copy_string
-    pop di
-    pop si
+    mov dx, U(cc_functions)
+    call cc_copy_record_name
+    jc .done
+    mov [U(cc_globals_pending)], ax
     mov al, [U(cc_declare_word)]
     mov ARRAY_TYPE(bx), al
     mov [U(cc_array_type)], al
@@ -139,9 +133,10 @@ cc_define_global:
     call cc_define_global_array
     jc .done
 .allocated:
+    mov ax, [U(cc_globals_pending)]
+    mov [U(cc_globals_next)], ax
     mov ax, [U(cc_global_end)]
     mov [U(literal_used)], ax
-    inc byte [U(cc_global_count)]
     mov bx, U(token_comma)
     call cc_token
     jnc cc_define_global
@@ -272,15 +267,13 @@ cc_global_record:
     push di
     mov si, U(cc_ident)
     mov bx, U(cc_globals)
-    xor cx, cx
 .next:
-    cmp cl, [U(cc_global_count)]
+    cmp bx, [U(cc_globals_next)]
     jae .missing
-    mov di, bx
+    lea di, [bx+CC_NAMED_PREFIX]
     call same
     je .found
-    add bx, CC_GLOBAL_BYTES
-    inc cx
+    call cc_next_named_record
     jmp .next
 .found:
     mov ax, ARRAY_OFFSET(bx)
@@ -365,5 +358,6 @@ cc_update_global:
 cc_global_value equ cc_update_global.value
 
 cc_static_token db "static",0
-cc_global_count db 0
+cc_globals_next dw 0
+cc_globals_pending dw 0
 cc_global_end dw 0
