@@ -2,6 +2,7 @@ PATH=/bin:/sbin:/usr/bin:/usr/sbin:$HOME/bin
 if test -d /spool/bin; then
     PATH=$PATH:/spool/bin
 fi
+PATH=$PATH:/usr/local/bin
 USER=$(id -un)
 LOGNAME=$USER
 SHELL=/bin/sh

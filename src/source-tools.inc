@@ -141,7 +141,14 @@ stream_open:
     call source_find
     jc .missing
     cmp byte [U(src_record)], FS_SOURCE
+%ifdef CF_COMMAND_OVERLAYS
+    je .source_file
+    cmp byte [U(src_record)], FS_EXECUTABLE
+%endif
     jne .missing
+%ifdef CF_COMMAND_OVERLAYS
+.source_file:
+%endif
 %ifdef CF_EXTENDED_IO
     mov cx, [U(src_record)+SRC_LENGTH]
 %endif

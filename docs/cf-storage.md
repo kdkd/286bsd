@@ -31,11 +31,16 @@ spool use an 8 MiB partition to leave room for the development tree.
 The space before the boot image at sector 128 is reserved for worker swap.
 The console shell can still open saved homes and `/spool` when the
 installed root files are from an earlier build. The partition
-also provides the source overlay, snapshots, and swap. `srcmount` reads
-the source index a sector at a time using a 512-byte conventional-memory
+also provides the source overlay, snapshots, and swap. The disk-loaded
+shell mounts the source catalog during startup. `srcmount` can reload it.
+The kernel reads the source index a sector at a time using a 512-byte conventional-memory
 cache. Both shell commands and native programs search newly written indexes
 by pathname order. New CF images pack adjacent source files into shared
 sectors and use free sectors beyond the spool groups when needed.
+Release images store native programs under `/usr/local/bin` in this
+catalog. The kernel loads their code on execution, so they use no
+writable spool slots. Put local builds in `/spool/bin` to find them first
+on the default search path.
 `srcmount` also reads version 1 indexes at the source index sector. The
 kernel enables swap automatically when the partition has the expected
 swap layout.

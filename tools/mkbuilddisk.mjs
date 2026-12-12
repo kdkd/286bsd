@@ -590,6 +590,20 @@ function writeSourceTree(fd, {
     tree('manuals', '/usr/share/man/man1');
     tree('vendor/freebsd-2.2.8', '/usr/src/freebsd-2.2.8');
   }
+  const portBin = process.env.BSD286_PORT_BIN_DIR;
+  if (cfPartition && !forDos && portBin) {
+    records.push({ path: '/usr/local', kind: 1 }, { path: '/usr/local/bin', kind: 1 });
+    for (const entry of readdirSync(portBin, { withFileTypes: true })) {
+      if (!entry.isFile() || !/^[A-Za-z0-9][\w.+-]*$/.test(entry.name)) {
+        throw new Error('Invalid packaged program: ' + entry.name);
+      }
+      const content = readFileSync(join(portBin, entry.name));
+      if (content.length < 8 || content.readUInt16LE(0) !== 0x286c) {
+        throw new Error('Invalid 286BSD executable: ' + entry.name);
+      }
+      records.push({ path: '/usr/local/bin/' + entry.name, kind: 7, content });
+    }
+  }
   records.sort((a, b) => Buffer.compare(Buffer.from(a.path), Buffer.from(b.path)));
   const sectorBase = forDos ? sourceLba : 0;
   const sectorLimit = forDos ? sourceLba + (compact ? 127 : 254) : mainLimit;

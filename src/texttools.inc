@@ -256,6 +256,15 @@ file_kind:
     ret
 .ordinary:
 %endif
+%ifdef CF_COMMAND_OVERLAYS
+    call source_find
+    jc .not_source
+    xor dx, dx
+    mov dl, [U(src_record)]
+    mov cx, [U(src_record)+SRC_LENGTH]
+    ret
+.not_source:
+%endif
     call open_resolved
     jc .missing
     mov dx, FS_EXECUTABLE

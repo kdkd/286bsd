@@ -14,19 +14,19 @@ if test -f /root/rc.conf; then
         if test -n "${defaultrouter-}"; then
             route add default $defaultrouter
         fi
-        if test "${ntpdate_enable-}" = YES && test -f /spool/bin/ntpdate; then
-            /spool/bin/ntpdate ${ntpdate_flags:-pool.ntp.org}
+        if test "${ntpdate_enable-}" = YES && command -v ntpdate > /dev/null; then
+            ntpdate ${ntpdate_flags:-pool.ntp.org}
         fi
-        if test "${httpd_enable-}" = YES && test -f /spool/bin/httpd; then
-            /spool/bin/httpd "${httpd_port:-8080}" "${httpd_program:-/root/atinfo}" &
+        if test "${httpd_enable-}" = YES && command -v httpd > /dev/null; then
+            httpd "${httpd_port:-8080}" "${httpd_program:-/root/atinfo}" &
         fi
     fi
 fi
 
-if test -f /spool/bin/syslogd; then
-    /spool/bin/syslogd &
+if command -v syslogd > /dev/null; then
+    syslogd &
 fi
 
-if test -f /root/crontab && test -f /spool/bin/cron; then
-    /spool/bin/cron /root/crontab &
+if test -f /root/crontab && command -v cron > /dev/null; then
+    cron /root/crontab &
 fi

@@ -182,6 +182,7 @@ startup_default_path db "/etc/rc.local",0
 system_profile_path db "/etc/profile",0
 
 root_startup:
+    sys SYS_SRC_MOUNT
     mov si, U(startup_path)
     call .private_script
     jc .local
@@ -960,7 +961,11 @@ native_open_file:
 .spool:
 %endif
     call spool_stat
+%ifdef CF_COMMAND_OVERLAYS
+    jc .source
+%else
     jc .done
+%endif
     test ax, ax
     jz .missing
     cmp cx, EXEC_IMAGE_MAX
@@ -972,6 +977,15 @@ native_open_file:
     mov [U(native_cf_record)], ax
     mov [U(native_cf_cookie)], dx
 %ifdef CF_COMMAND_OVERLAYS
+    jmp short .read
+.source:
+    call source_find
+    jc .done
+    cmp byte [U(src_record)], FS_EXECUTABLE
+    jne .missing
+    mov cx, [U(src_record)+SRC_LENGTH]
+    cmp cx, EXEC_IMAGE_MAX
+    ja .large_file
 .read:
 %endif
     mov di, U(cc_source)

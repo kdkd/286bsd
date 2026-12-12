@@ -14,24 +14,26 @@ release archive, run this on the host.
 make run-server
 ```
 
-The first run from a checkout builds `build/cf-server.img` and installs the
-workstation and server tools. Later runs use the same writable disk. The
-release archive already contains the populated image.
+The first run from a checkout builds `build/cf-server.img` with the
+workstation and server tools. Later runs use the same disk. The release
+archive already contains the populated image.
 
 At the `at286%` prompt, try these commands.
 
 ```sh
 uname -a
 meminfo -s
-ls -1 /spool/bin
+ls -1 /usr/local/bin
+df -i /spool
 look CON
 zrun /spool/midnight.z3
 ```
 
 Run `desk` in the QEMU VGA window to use the desktop. For a remote shell,
 run `telnet 127.0.0.1 2323` in another host terminal and log in as `guest`.
-The login shell finds installed tools in `/spool/bin`. Set `PORT=2324` on
-the `make run-server` command to choose a different Telnet port.
+The login shell finds bundled tools in `/usr/local/bin`. Locally built
+tools in `/spool/bin` take precedence. Set `PORT=2324` on the
+`make run-server` command to choose a different Telnet port.
 
 Use `make release` to build a ZIP with the server, workstation, DOS, and
 floppy images. Use `make release-xtide` for the FreeDOS server bundle on
@@ -93,7 +95,7 @@ shell server, the client can stream multi-block transfers through stdout
 or directly to `/spool`, with a 65,535-byte limit per spool file. A spool
 download starts writing after the first valid block and saves any received
 prefix if the transfer fails.
-The packaged server includes `/spool/bin/tftpput HOST LOCAL REMOTE` for
+The packaged server includes `tftpput HOST LOCAL REMOTE` for
 octet-mode uploads to a TFTP server that accepts writes.
 
 With `CF_SPLIT_SHELL=1` and `CF_DIRS=1`, create `/spool/ftp` in the guest
@@ -165,7 +167,7 @@ Use `cron -n /root/crontab` to run the jobs due in the current UTC minute.
 The daemon reopens the file each minute and runs jobs sequentially.
 See `man 1 cron` for the accepted fields and argument syntax.
 
-Use `/spool/bin/fetch -o /spool/demo.c http://192.0.2.1:8000/demo.c`
+Use `fetch -o /spool/demo.c http://192.0.2.1:8000/demo.c`
 to download a file over HTTP. The host may be a numeric IPv4 address or
 a name that resolves to an IPv4 address. The client preserves the host and port
 in the HTTP `Host` header. It writes the
@@ -191,14 +193,14 @@ ftp get 192.0.2.1 21 /pub/demo.c > /spool/demo.c
 ftp put 192.0.2.1 21 /incoming/demo.c < /spool/demo.c
 ```
 
-Run `/spool/bin/nc 192.0.2.1 7000` to exchange bytes with a TCP peer.
+Run `nc 192.0.2.1 7000` to exchange bytes with a TCP peer.
 
 Use `column -t -s : /etc/passwd` to align delimited fields.
 `column -c 40` arranges a list to fit a 40-column display.
 [FreeBSD 2.2.8 column(1)](https://man.freebsd.org/cgi/man.cgi?apropos=0&manpath=FreeBSD+2.2.8-RELEASE&query=column&sektion=1)
 Redirect input and output to transfer files. On an interactive terminal,
 Ctrl-D ends input and lets the peer finish sending its reply.
-`/spool/bin/nc -l 7000` accepts one incoming connection.
+`nc -l 7000` accepts one incoming connection.
 
 For an NE2000 on a separate LAN, set the IPv4 address and on-link
 gateway from the local console. The disk-loaded server accepts
@@ -336,7 +338,7 @@ last COUNT bytes of a file. Byte counts and DOS file offsets can exceed
 when it fits in one spool file.
 The released CF workstation and server images include the original
 FreeBSD `yes` command. Try `yes ready | head -n 3`.
-Run `/spool/bin/tput cols` or `/spool/bin/tput lines` to get the live
+Run `tput cols` or `tput lines` to get the live
 terminal size in a script. `man tput` lists the supported terminal controls.
 Use `getconf PATH`, `getconf PATH_MAX .`, or `getconf -a .` in build
 scripts to query the default command path and the native ABI limits.
@@ -803,8 +805,9 @@ On disk-loaded images, `touch PATH ...` updates the modification time of
 files and directories in `/spool` and creates empty files for missing paths.
 Use `touch -c` to update only existing entries.
 Use `touch -t [[CC]YY]MMDDhhmm[.SS]` to set an explicit UTC modification time.
-The workstation and server images install native ports in `/spool/bin`
-and add it to root's search path. Both include `arithmetic`, `banner`, `caesar`,
+The workstation and server images store native ports in the read-only
+`/usr/local/bin` catalog, leaving writable spool slots for local files.
+Both include `arithmetic`, `banner`, `caesar`,
 `factor`, `fortune`, `hangman`, `morse`, `number`, `ppt`, `reversi`, `zinfo`, and `zrun`. Try
 `echo 'SOS 286' | morse -s | morse -r` from a console or Telnet session.
 In `reversi`, enter a coordinate like `d3`, or type `?` for legal moves.

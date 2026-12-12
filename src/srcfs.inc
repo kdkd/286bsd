@@ -246,7 +246,14 @@ proc_src_read:
     call src_record_address
     jc syscall.invalid
     cmp byte [es:si], FS_SOURCE
+%ifdef CF_COMMAND_OVERLAYS
+    je .file
+    cmp byte [es:si], FS_EXECUTABLE
+%endif
     jne syscall.invalid
+%ifdef CF_COMMAND_OVERLAYS
+.file:
+%endif
 %ifndef CF_ROOT
     push cx
     mov dx, [es:si+SRC_SECTOR]
@@ -556,7 +563,14 @@ src_vfs_position:
     call src_record_address
     jc .discard
     cmp byte [es:si], FS_SOURCE
+%ifdef CF_COMMAND_OVERLAYS
+    je .file
+    cmp byte [es:si], FS_EXECUTABLE
+%endif
     jne .discard
+%ifdef CF_COMMAND_OVERLAYS
+.file:
+%endif
     call src_extent_fields
     jc .discard
     mov ax, cx

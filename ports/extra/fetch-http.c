@@ -55,6 +55,7 @@ static int ftp_output(char *host, char *port, char *path, char *destination)
         if (dup2(fd,1)!=1) return ioerror();
         close(fd);
         execl("/spool/bin/ftpget","ftpget","get",host,port,path,0);
+        execl("/usr/local/bin/ftpget","ftpget","get",host,port,path,0);
         return ioerror();
     }
     closed=close(fd);
@@ -169,6 +170,7 @@ int main(int argc, char **argv)
                         digits[0]=mode-2;
                         digits[1]=0;
                         execl("/spool/bin/fetch","fetch-redirect",redirected,digits,argv[3],0);
+                        execl("/usr/local/bin/fetch","fetch-redirect",redirected,digits,argv[3],0);
                         return ioerror();
                     }
                     arg=2;

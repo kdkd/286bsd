@@ -84,7 +84,7 @@ filesystem mounts read-only at `/dos` and retains its own files and
 directory structure. For example, use `cp /dos/DEMO.C /spool/demo.c`
 and then `cc -o /spool/demo /spool/demo.c`.
 The release image includes native tools such as `cal`, `diff`, `patch`,
-and `tar` in `/spool/bin` on root's default search path.
+and `tar` in read-only `/usr/local/bin` on the default search path.
 
 For a short standalone demo, copy the release's `build/PMDEMO.COM` to
 the DOS drive and run `PMDEMO`. 286BSD assembles this program in the
@@ -147,10 +147,11 @@ SPOOLGET /U C:\286NET.IMG C:\RELEASE.IMG C:\NEXTNET.IMG
 ```
 
 Both images must use the wide CF spool format and have the same size.
-The command keeps both input images and adds the release's bundled
-`/spool/bin` files and pages under `/spool/man/man1` through
-`/spool/man/man9` whose names are absent from the current image. It
-keeps current entries with matching names. The three-image form checks
+The command keeps both input images and uses the new image's read-only
+`/usr/local/bin` catalog. It adds writable files under `/spool/bin` and
+`/spool/man/man1` through `/spool/man/man9` whose names are absent from
+the current image. It keeps current entries with matching names and
+their precedence on the search path. The three-image form checks
 for enough spool slots before creating the destination. Run `df -ki /spool`
 in 286BSD to see the available slots before rebooting to FreeDOS.
 Allow space for one additional image on the DOS drive. `SPOOLGET`
@@ -214,7 +215,7 @@ example into the root home and start the server.
 ```sh
 srcmount
 cc -o /root/atinfo /usr/src/ports/extra/atinfo.c
-/spool/bin/httpd 8080 /root/atinfo &
+httpd 8080 /root/atinfo &
 ```
 
 Open `http://127.0.0.1:8081/cgi-bin/status?format=html` for a page with
@@ -225,14 +226,13 @@ Run `atinfo-json` for hardware lines, writable spool slot counts, and
 memory totals in KiB as JSON. To serve that report over HTTP, copy
 `atinfo-json` to the DOS partition as `ATINFOJS` and start
 `httpd 8080 /dos/ATINFOJS` in 286BSD.
-`httpd` runs the configured native program from `/root` or `/dos`.
+`httpd` runs a native program from the CF catalog, `/root`, or `/dos`.
 It accepts GET and HEAD at `/cgi-bin/status`, passes `-g`, the method,
 and the query string as arguments, and reads the CGI response on stdout.
 
-To start the example at boot, copy `/spool/bin/atinfo` to `/root/atinfo`
-and set
-`httpd_enable=YES` in `/root/rc.conf`. The default port is 8080. Set
-`httpd_port` or `httpd_program` there to use a different port or program.
+To start the bundled example at boot, set `httpd_enable=YES` and
+`httpd_program=/usr/local/bin/atinfo` in `/root/rc.conf`. Set `httpd_port`
+there to use a port other than 8080.
 
 For a restart from the shell that started it, run `kill PID` followed
 by `wait PID` before launching the replacement. This frees the worker

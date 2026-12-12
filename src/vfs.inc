@@ -948,7 +948,14 @@ vfs_lookup_fixed:
     call src_lookup_record
     jc .missing
     cmp byte [es:di], FS_SOURCE
+%ifdef CF_COMMAND_OVERLAYS
+    je .source_file
+    cmp byte [es:di], FS_EXECUTABLE
+%endif
     jne .missing
+%ifdef CF_COMMAND_OVERLAYS
+.source_file:
+%endif
 %ifdef CF_ROOT
     push si
     push di

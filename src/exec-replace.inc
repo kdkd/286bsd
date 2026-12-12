@@ -451,7 +451,7 @@ execl_stage_file:
     call fat_owns_path
     jnc execl_stage_fat
     call vfs_find_mutable_ram
-    jc .done
+    jc execl_stage_source
     cmp byte [es:di+FILE_KIND], FS_EXECUTABLE
     jne .bad
     mov cx, [es:di+FILE_LENGTH]
@@ -471,6 +471,63 @@ execl_stage_file:
     ret
 .bad:
     stc
+    ret
+
+; Decode the packed extent before staging it. Small images use the
+; storage shared by the source index, FAT, and CF data caches.
+execl_stage_source:
+    mov si, vfs_path
+    call src_lookup_record
+    jc .done
+    cmp byte [es:di], FS_EXECUTABLE
+    jne .bad
+    mov si, di
+    call src_extent_fields
+    jc .done
+    cmp cx, EXEC_HEADER
+    jb .bad
+    mov si, di
+    cmp cx, EXEC_IMAGE_MAX
+    ja .large
+    push word STORE_SEG
+    pop es
+    mov di, SRC_CACHE_STORE
+    call exec_stage_cache_clear
+    jmp short .copy
+.large:
+    call exec_large_window
+    jc .done
+    xor di, di
+.copy:
+    mov ax, VFS_SOURCE
+    call vfs_read_all
+    jc .done
+    mov cx, ax
+    cmp cx, EXEC_IMAGE_MAX
+    jbe .ready
+    xor si, si
+    jmp exec_validate_large
+.ready:
+    clc
+.done:
+    ret
+.bad:
+    stc
+    ret
+
+exec_stage_cache_clear:
+    mov word [src_cache_lba], 0
+    mov byte [fat_cache_valid], 0
+    push cx
+    push si
+    xor si, si
+    mov cx, CF_DATA_CACHE_SLOTS
+.clear:
+    mov word [cf_cache_lba+si], 0
+    add si, 2
+    loop .clear
+    pop si
+    pop cx
     ret
 
 ; Stage after the assembler work extents when they fit in RAM. Otherwise
@@ -604,13 +661,7 @@ execl_stage_fat:
     ; The executable staging area covers the FAT and CF caches.
     ; Read FAT sectors directly into the kernel bounce buffer.
     mov byte [fat_cache_bypass], 1
-    mov word [src_cache_lba], 0
-    xor si, si
-.invalidate:
-    mov word [cf_cache_lba+si], 0
-    add si, 2
-    cmp si, CF_DATA_CACHE_SLOTS*2
-    jb .invalidate
+    call exec_stage_cache_clear
     push bp
     push cx
     mov bp, bx
