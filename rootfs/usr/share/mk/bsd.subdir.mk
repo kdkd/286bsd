@@ -6,10 +6,10 @@ SUBDIR?=
 .PHONY: all clean install
 
 all:
-	@sh /usr/share/mk/subdir.sh $@ ${DESTDIR:Q} ${SUBDIR:Q}
+	@sh /usr/share/mk/subdir.sh ${MAKE:Q} "$@" ${DESTDIR:Q} ${SUBDIR:Q}
 
 clean:
-	@sh /usr/share/mk/subdir.sh $@ ${DESTDIR:Q} ${SUBDIR:Q}
+	@sh /usr/share/mk/subdir.sh ${MAKE:Q} "$@" ${DESTDIR:Q} ${SUBDIR:Q}
 
 install:
-	@sh /usr/share/mk/subdir.sh $@ ${DESTDIR:Q} ${SUBDIR:Q}
+	@sh /usr/share/mk/subdir.sh ${MAKE:Q} "$@" ${DESTDIR:Q} ${SUBDIR:Q}

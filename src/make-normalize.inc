@@ -414,10 +414,64 @@ make_cli_assignments:
     mov si, bx
     jmp .word
 .done:
+    call shell_path_quoted
+    jnc .ready
+    ; The clock-linking operand is a pathname, including any spaces.
+    push si
+    mov bx, U(make_kernel_space)
+    call asm_prefix
+    jc .target_names
+    call skip_spaces
+    push di
+    call shell_path_word
+    pop di
+    pop si
+    jc .full
+    jnz .full
+.ready:
     clc
     ret
+.target_names:
+    pop si
+    jmp make_decode_cli_targets
 .full:
     stc
+    ret
+
+; Rule names are single words. Decode quoted names into the input span,
+; closing the gaps left by quoting before the target walker uses it.
+make_decode_cli_targets:
+    push di
+    push si
+    mov di, si
+.target:
+    push di
+    call shell_decode_word
+    pop bx
+    jc .invalid
+    cmp bx, di
+    je .invalid
+.byte:
+    cmp byte [bx], ' '
+    jbe .invalid
+    inc bx
+    cmp bx, di
+    jb .byte
+    call skip_spaces
+    cmp byte [si], 0
+    je .finish
+    mov al, ' '
+    stosb
+    jmp .target
+.finish:
+    mov byte [di], 0
+    clc
+    jmp .restore
+.invalid:
+    stc
+.restore:
+    pop si
+    pop di
     ret
 
 ; Return the equals sign in BX if the command word begins an assignment.

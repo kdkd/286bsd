@@ -32,6 +32,7 @@ shell_import "make_line", line
 shell_import "make_make_default_name", make_default_name
 shell_import "make_make_define_size", make_define_size
 shell_import "make_make_dry_run", make_dry_run
+shell_import "make_make_kernel_space", make_kernel_space
 shell_import "make_make_cli_start", make_cli_start
 shell_import "make_make_local", make_local
 shell_import "make_make_local_path", make_local_path
@@ -69,6 +70,7 @@ shell_import "make_read_small_file", read_small_file
 shell_import "make_resolve_path", resolve_path
 shell_import "make_root_buffer_a", root_buffer_a
 shell_import "make_same", same
+shell_import "make_shell_decode_word", shell_decode_word
 shell_import "make_shell_path_quoted", shell_path_quoted
 shell_import "make_shell_overlay_base", shell_overlay_base
 shell_import "make_shell_path_raw", shell_path_raw

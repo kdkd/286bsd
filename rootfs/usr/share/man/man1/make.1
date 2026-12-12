@@ -7,7 +7,8 @@ SYNOPSIS
     make [-einqs] [-C DIR] [-D NAME] [-f FILE] [-I DIR] [-m DIR]
          [-V VAR | -v VAR] [NAME=VALUE ...] [TARGET ...]
 
-Quote DIR or FILE when its path contains spaces.
+Quote DIR or FILE when its path contains spaces. A quoted target such
+as "$TARGET" can name a single rule.
 
 DESCRIPTION
     make reads Makefile in the current directory or the path given
@@ -95,7 +96,8 @@ EXAMPLES
 
     Set SUBDIR to a list of directories and use .include <bsd.subdir.mk>
     to run all, clean, or install in each directory in order. The child
-    build receives DESTDIR. A failure stops the remaining builds.
+    build receives DESTDIR. Set MAKE to select the command used for the
+    child builds. A failure stops the remaining builds.
 
     Use make all install to run several ordinary targets in order.
     A failed target stops the build.

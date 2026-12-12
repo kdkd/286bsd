@@ -5669,6 +5669,11 @@ async function checkMakeSyntax(serial) {
     const defaultTargets = await command('make -f /spool/make-main.mk', '\r\nmain-stage\r\nmain-finish\r\n');
     assert.doesNotMatch(defaultTargets, /\r\nexplicit-first\r\n/);
     await command('make -f /spool/make-main.mk first', '\r\nexplicit-first\r\n');
+    await command('make -f /spool/make-main.mk stage "finish"', '\r\nmain-stage\r\nmain-finish\r\n');
+    await command('MAKE_QUOTED_TARGET=first; make -f /spool/make-main.mk "$MAKE_QUOTED_TARGET"', '\r\nexplicit-first\r\n');
+    const invalidName = await command('make -f /spool/make-main.mk "stage finish"', 'missing or invalid build rule');
+    assert.doesNotMatch(invalidName, /\r\nmain-(?:stage|finish)\r\n/);
+    await command('echo $?', '\r\n1\r\n');
     await command('make -q -f /spool/make-main.mk', prompt);
     await command('echo $?', '\r\n1\r\n');
     await command('make -f /spool/make-main.mk STEPS=absent', 'make:');
@@ -5945,7 +5950,7 @@ async function checkBsdSubdirMake(serial) {
       assert.match(output, /===> one\r\n[\s\S]*cc: wrote first\r\n===> two\r\n/);
       await command('echo $?', '\r\n0\r\n');
       await command('pwd', '\r\n/spool\r\n');
-      await command('make -C tree DESTDIR=/spool/stage install', 'chmod +x "/spool/stage/bin/second"');
+      await command('make -C tree MAKE=/usr/bin/make DESTDIR=/spool/stage install', 'chmod +x "/spool/stage/bin/second"');
       await command('echo $?', '\r\n0\r\n');
       await command('/spool/stage/bin/first', prompt);
       await command('echo $?', '\r\n41\r\n');
@@ -7033,6 +7038,9 @@ async function checkWideAssembler(serial) {
     await command('/spool/asmhello', '\r\nHello from assembly; running on 286BSD.\r\n');
     await command('echo $?', '\r\n0\r\n');
     await command('make kernel /usr/src/sys/i286/clock.s', 'Linked /usr/obj/286BSD.COM');
+    await command('echo $?', '\r\n0\r\n');
+    await command('cp /usr/src/sys/i286/clock.s "/spool/clock module.s"', prompt);
+    await command('make kernel "/spool/clock module.s"', 'Linked /usr/obj/286BSD.COM');
     await command('echo $?', '\r\n0\r\n');
   });
   writeFileSync(disk, clean);
