@@ -77,13 +77,15 @@ cmd_shell:
 %ifdef CF_ROOT
 %ifdef CF_COMMAND_OVERLAYS
     call resolve_path
-    jc .file_error
+    jc .bad_path
     call stream_open
     jnc .stream_start
     mov si, U(path_buf)
     call open_resolved
-    jc .file_error
+    jc .bad_path
     jmp .ram_input
+.bad_path:
+    jmp .file_error
 .stream_start:
     mov byte [U(script_active)], 1
 .stream:

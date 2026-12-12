@@ -385,12 +385,12 @@ source_stream:
 %ifdef CF_COMMAND_OVERLAYS
     je .finished_head
 %else
-    je ok
+    je .done
 %endif
     jcxz .preload
 .pause:
     call more_pause
-    jc ok
+    jc .done
 %ifdef CF_COMMAND_OVERLAYS
     cmp byte [U(page_back)], 0
     jne more_interactive.reload
@@ -401,9 +401,10 @@ source_stream:
 %ifdef CF_COMMAND_OVERLAYS
 .finished_head:
     cmp word [U(stream_read)], U(descriptor_chunk)
-    jne ok
+    jne .done
     call descriptor_unread
     jc .read_error
+.done:
     jmp ok
 %endif
 .preload:
@@ -414,11 +415,13 @@ source_stream:
 .eof:
 %ifdef CF_COMMAND_OVERLAYS
     cmp byte [U(src_paged)], 0
-    je ok
+    je .done
     mov ax, [U(src_lines)]
     jmp more_finish
-%endif
+%else
+.done:
     jmp ok
+%endif
 
 stream_state:
 src_handle dw 0

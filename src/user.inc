@@ -322,9 +322,31 @@ execute_line:
     call script_trace_command
 .prepared:
     cmp byte [si], 39
-    je cmd_runfile
+    je .quoted
     cmp byte [si], '"'
-    je cmd_runfile
+    jne .command
+.quoted:
+    call shell_path_word
+    jc native_arguments_error
+    mov di, dx
+.token:
+    mov al, [di]
+    test al, al
+    jz .join
+    inc di
+    cmp al, ' '
+    ja .token
+    mov bx, si
+    mov si, dx
+    mov [U(native_name)], si
+    jmp run_native_path
+.join:
+    ; Removing the quotes leaves room to join the arguments in place.
+    mov al, ' '
+    stosb
+    call copy_string
+    mov si, dx
+.command:
 %endif
     mov bx, U(commands)
 .match:
@@ -381,15 +403,21 @@ execute_line:
     jmp .match
 .not_found:
     cmp byte [si], '/'
-    je cmd_runfile
-    cmp word [si], 0x2f2e
-    je cmd_runfile
 %ifdef CF_COMMAND_OVERLAYS
+    je .file
+    cmp word [si], 0x2f2e
+    je .file
     cmp word [si], '..'
     jne .lookup
     cmp byte [si+2], '/'
-    je cmd_runfile
+    jne .lookup
+.file:
+    jmp cmd_runfile
 .lookup:
+%else
+    je cmd_runfile
+    cmp word [si], 0x2f2e
+    je cmd_runfile
 %endif
     call exec_lookup
     jc .unknown
@@ -1108,7 +1136,12 @@ start_program:
     xor ax, ax
     call commit_files
     test ax, ax
-    jnz .flush_error
+    jz .files_ready
+    popa
+    add sp, 2
+    mov ax, 1
+    ret
+.files_ready:
     popa
     push cx
     push dx
@@ -1125,7 +1158,11 @@ start_program:
     cmp word [U(pipe_stage)], 0
     jne .background_syntax
     cmp word [U(redirect_path)], 0
-    jne .background_syntax
+    je .background
+.background_syntax:
+    pop ax
+    jmp pipeline_syntax
+.background:
     pop ax
     push byte 1
 .launch:
@@ -1152,7 +1189,11 @@ start_program:
     pusha
     mov si, [U(native_name)]
     call resolve_path
-    jc .path_error
+    jnc .path_ready
+    popa
+    pop ax
+    jmp file_error
+.path_ready:
     mov di, U(exec_lookup_path)
     call copy_string
     popa
@@ -1217,22 +1258,10 @@ start_program:
 .no_slot:
     pop ax
     jmp worker_error
-.flush_error:
-    popa
-    add sp, 2
-    mov ax, 1
-    ret
 %ifdef CF_COMMAND_OVERLAYS
-.path_error:
-    popa
-    pop ax
-    jmp file_error
 .input_error:
     pop ax
     jmp file_error
-.background_syntax:
-    pop ax
-    jmp pipeline_syntax
 %else
 .bad:
     pop ax

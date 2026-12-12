@@ -2095,6 +2095,10 @@ async function checkCommandLists(command) {
 }
 
 async function checkQuotedArguments(command) {
+  await command('"echo" quoted builtin', '\r\nquoted builtin\r\n');
+  await command('"/bin/echo" first stage | "cat"', '\r\nfirst stage\r\n');
+  await command('QUOTED_COMMAND=echo; "$QUOTED_COMMAND" expanded; echo next', '\r\nexpanded\r\nnext\r\n');
+  await command('unset QUOTED_COMMAND', prompt);
   const lines = [
     'int main(int argc, char **argv) {',
     'if (argc!=5 || strcmp(argv[1],"alpha beta") || strcmp(argv[2],"")) return 2;',
@@ -2120,6 +2124,9 @@ async function checkQuotedArguments(command) {
   await command('echo $?', '\r\n0\r\n');
   await command(`rm '/spool/moved bytes'`, prompt);
   await command('cc -o /spool/argv-run /root/argv.c', 'cc: wrote /spool/argv-run');
+  await command('QUOTED_TEST_PATH=$PATH; export PATH=/spool:$PATH', prompt);
+  await command(`"argv-run" 'alpha beta' '' 'x | y > z' 'one two'`, '\r\nquoted arguments\r\n');
+  await command('export PATH=$QUOTED_TEST_PATH; unset QUOTED_TEST_PATH', prompt);
   await command('mv /spool/argv-run "/spool/argv with spaces"', prompt);
   await command(`"/spool/argv with spaces" 'alpha beta' "" 'x | y > z' 'one two'`, '\r\nquoted arguments\r\n');
   await command(`../spool/"argv with spaces" 'alpha beta' '' 'x | y > z' 'one two'`, '\r\nquoted arguments\r\n');
@@ -2129,7 +2136,7 @@ async function checkQuotedArguments(command) {
   await command("echo don't | grep don", "\r\ndon't\r\n");
   await command('rm /spool/quoted output', prompt);
   await command('rm /root/argv.c', prompt);
-  console.log('Passed: native quotes and escapes, empty arguments, and quoted redirection through a pipeline.');
+  console.log('Passed: quoted command words, native arguments and escapes, and quoted pipeline redirection.');
 }
 
 async function checkRecursiveCopy(command) {
