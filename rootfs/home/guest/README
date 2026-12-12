@@ -19,5 +19,6 @@ the C example with vi hello.c and run make again to rebuild it. Use
 make clean to remove the executable.
 
 Use help and ls /usr/local/bin to see available programs. man cc
-covers the native compiler. On the server image, try man fetch,
+covers the native compiler. For a larger build, read
+/usr/src/examples/autoconf/README. On the server image, try man fetch,
 man ftp, and man telnet for the network clients.

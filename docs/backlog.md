@@ -137,9 +137,9 @@
   `cc` receives a compiler definition from `AC_DEFINE`. The CF shell saves
   execute permissions set by `chmod +x`. Signal traps beyond `EXIT`
   still need work.
-  To repeat the run, copy the generated `configure`, its source file,
-  and `Makefile.in` to `/spool`. From that directory, set `CC=cc` and
-  run `sh configure` and `make` with `expr` and `tr` on PATH.
+  The packaged CF images include the original generated script and
+  a project under `/usr/src/examples/autoconf`. The example's README
+  shows how to copy it into writable storage, configure it, and build it.
   [GNU Autoconf archive](https://ftp.gnu.org/gnu/autoconf/)
 - Evaluate rsync and a small OpenSSL build after the toolchain can link
   larger programs. Measure cryptography and transfers on a physical 286.

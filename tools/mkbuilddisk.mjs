@@ -523,7 +523,7 @@ function writeSourceTree(fd, {
   const records = [];
   function file(local, guest) {
     const bytes = readFileSync(local);
-    const source = guest.startsWith('/usr/src/sys/kern/') ||
+    const source = guest.startsWith('/usr/src/sys/kern/') || guest.startsWith('/usr/src/examples/') ||
       (guest.startsWith('/usr/src/ports/') && /(?:\.c|\/Makefile(?:\.cf)?)$/.test(guest));
     const content = source ? bytes :
       Buffer.from(bytes.toString('utf8').replace(/\r?\n/g, '\r\n'));
@@ -578,6 +578,7 @@ function writeSourceTree(fd, {
     const fullDocs = !embeddedShell || cfWide;
     tree('docs', '/usr/src/docs', path => fullDocs || path === '/usr/src/docs/command-tour.md');
     tree('src', '/usr/src/sys/kern');
+    if (shellIncludes.length) tree('examples', '/usr/src/examples');
     if (shellIncludes.some(([name]) => name.startsWith('net/'))) {
       records.push({ path: '/usr/src/sys/kern/net', kind: 1 });
     }

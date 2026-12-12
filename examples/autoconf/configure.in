@@ -1,0 +1,4 @@
+AC_INIT(hello.c)
+AC_PROG_CC
+AC_DEFINE(BSD286_DEMO, 286)
+AC_OUTPUT(Makefile)

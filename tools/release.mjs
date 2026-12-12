@@ -29,7 +29,7 @@ const releasePath = '/root/bin:/spool/bin:/usr/local/bin';
 const longFortune = 'At midnight the operator wrote the new kernel to a spare card';
 const binaries = ['286AT.COM', '286BSD.COM', '286ATCF.COM', '286BSDCF.COM',
   '286ATVTCF.COM', '286ATCF-SPLIT.COM', '286BSDCF-SPLIT.COM', '286ATVTCF-SPLIT.COM'];
-const sources = ['Makefile', 'README.md', 'docs', 'manuals', 'ports', 'rootfs', 'src', 'tools', 'vendor', 'web-console'];
+const sources = ['Makefile', 'README.md', 'docs', 'examples', 'manuals', 'ports', 'rootfs', 'src', 'tools', 'vendor', 'web-console'];
 const version = readFileSync('src/abi.inc', 'utf8').match(/^%define BSD_RELEASE "(\d+\.\d+)"$/m)?.[1];
 assert.ok(version, 'Could not read the release version from src/abi.inc');
 assert.equal(readFileSync('README.md', 'utf8').split('\n')[0], '# 286BSD ' + version);
@@ -149,11 +149,11 @@ function writeDosBootScript(directory) {
   writeFileSync(join(directory, '286BOOT.BAT'), script.replace(/\r?\n/g, '\r\n'), 'ascii');
 }
 
-async function bootImage(name, check, ram = '1M') {
+async function bootImage(name, check, ram = '1M', snapshot = false) {
   const disk = join(images, name);
   const guest = spawn(qemu, [
     '-machine', 'isapc', '-cpu', '486', '-m', ram, '-boot', 'c', '-no-reboot',
-    '-drive', `file=${disk},if=ide,format=raw`, '-display', 'none', '-monitor', 'none', '-serial', 'stdio',
+    '-drive', `file=${disk},if=ide,format=raw`, ...(snapshot ? ['-snapshot'] : []), '-display', 'none', '-monitor', 'none', '-serial', 'stdio',
   ], { stdio: ['pipe', 'pipe', 'inherit'] });
   let error;
   guest.on('error', (failure) => { error = failure; });
@@ -690,6 +690,20 @@ try {
   await bootImage(serverImage, checkCompress, '2M');
   await checkCompress13(serverDisk);
   const server = await packagePrograms(serverImage, serverSeed, serverPrograms, { net: 1 });
+  await bootImage(serverImage, async (command) => {
+    await command('mkdir /usr/autoconf-demo');
+    await command('cd /usr/autoconf-demo');
+    for (const name of ['configure', 'Makefile.in', 'hello.c']) {
+      await command('cp /usr/src/examples/autoconf/' + name + ' .');
+    }
+    await command('export CC=cc');
+    const configured = await command('sh configure', 'creating Makefile');
+    assert.match(configured, /checking whether the C compiler \(cc +\) works\.\.\. yes/);
+    await command('make', 'cc: wrote buildhello');
+    await command('./buildhello', '\r\nConfigured value 286\r\n');
+    await command('echo $?', '\r\n0\r\n');
+    await command('halt', 'System halted', false);
+  }, '2M', true);
   if (serverOutput) {
     linkSync(join(images, serverImage), output);
   } else if (xtideRelease) {

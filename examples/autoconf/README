@@ -1,0 +1,24 @@
+Build a program with GNU Autoconf 2.13 on 286BSD.
+
+Boot a packaged CF image with at least 2 MiB of RAM. Copy the project
+into writable storage. The release includes expr and tr for configure.
+
+    mkdir /usr/autoconf-demo
+    cd /usr/autoconf-demo
+    cp /usr/src/examples/autoconf/configure .
+    cp /usr/src/examples/autoconf/Makefile.in .
+    cp /usr/src/examples/autoconf/hello.c .
+    export CC=cc
+    sh configure
+    make
+    ./buildhello
+
+The program prints Configured value 286. Configure identifies cc,
+writes config.cache and config.status, and uses config.status to
+create Makefile. The C program checks for a definition from that file.
+The shell prints usage messages for unsupported signal traps during
+configuration and continues through the build.
+
+The included configure is the output of GNU Autoconf 2.13 from
+configure.in. On a host with that version installed, run autoconf in
+this directory to regenerate it.
