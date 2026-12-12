@@ -111,6 +111,8 @@ make_recipe_text:
     je .automatic
     cmp ah, '>'
     je .automatic
+    cmp ah, '?'
+    je .automatic
     cmp ah, '+'
     je .automatic
     cmp ah, '^'
@@ -212,7 +214,15 @@ make_recipe_text:
     push cx
     cmp ah, '^'
     je .unique
+    cmp ah, '?'
+    jne .select
+    mov ax, MAKE_REFERENCE_DEPTH
+    sub ax, dx
+    call make_recipe_outdated
+    jmp .emit
+.select:
     call make_recipe_automatic_value
+.emit:
     mov ax, di
     add ax, cx
     cmp ax, U(build_args)+LINE_MAX
@@ -698,6 +708,48 @@ make_recipe_automatic_value:
     sub cx, si
     ret
 
+; AX is the reference depth. Build the value in that depth's scratch
+; buffer so an expansion or modifier can use it as an ordinary span.
+make_recipe_outdated:
+    push di
+    push dx
+    imul di, ax, LINE_MAX+1
+    add di, U(make_value_buffer)
+    mov dx, di
+    mov si, U(make_rule_text)
+.next:
+    call skip_spaces
+    cmp byte [si], 0
+    je .done
+    call make_outdated_mask
+    test [U(make_outdated)+bx], al
+    mov bx, si
+    pushf
+.word:
+    inc bx
+    cmp byte [bx], ' '
+    ja .word
+    popf
+    jz .advance
+    cmp di, dx
+    je .copy
+    mov al, ' '
+    stosb
+.copy:
+    mov cx, bx
+    sub cx, si
+    rep movsb
+.advance:
+    mov si, bx
+    jmp .next
+.done:
+    mov cx, di
+    sub cx, dx
+    mov si, dx
+    pop dx
+    pop di
+    ret
+
 ; Emit the first occurrence of each prerequisite in its original order.
 make_recipe_unique_sources:
     push dx
@@ -975,6 +1027,11 @@ make_recipe_variable:
     mov cx, 7
     repe cmpsb
     je .first
+    mov si, [U(make_variable_name)]
+    mov di, U(make_outdated_var)
+    mov cx, 7
+    repe cmpsb
+    je .outdated
     mov cx, 7
     jmp .ordinary
 .target:
@@ -985,6 +1042,11 @@ make_recipe_variable:
     jmp .special
 .first:
     mov ah, '<'
+    jmp .special
+.outdated:
+    call make_recipe_outdated
+    clc
+    jmp .return
 .special:
     call make_recipe_automatic_value
     clc
@@ -1093,6 +1155,7 @@ make_default_machine db BSD_MACHINE,0
 make_target_var db ".TARGET"
 make_sources_var db ".ALLSRC"
 make_implicit_var db ".IMPSRC"
+make_outdated_var db ".OODATE"
 make_expansion_error db "make: invalid or oversized recipe expansion",13,10,0
 make_variable_name dw 0
 make_variable_size dw 0

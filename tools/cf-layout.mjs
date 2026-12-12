@@ -75,9 +75,10 @@ const legacyAtAssemblerLba = 883;
 const libraryLba = define('CF_SHELL_CC_LIBRARY_LBA');
 export const shellBuildLba = define('CF_SHELL_BUILD_LBA');
 export const shellBuildEnd = define('CF_SHELL_BUILD_END');
+export const legacyShellBuildLba = 3824;
 const oldFixedLibraryLba = 638;
 const buildLimits = new Map([[632, oldFixedLibraryLba], [1472, 1484], [1473, languageLba],
-  [shellBuildLba, shellBuildEnd]]);
+  [legacyShellBuildLba, shellBuildEnd], [shellBuildLba, shellBuildEnd]]);
 const netEditorLba = define('CF_SHELL_NET_EDIT_LBA');
 const legacyNetAssemblerLba = 592;
 const assemblerLimit = sourceLba;
@@ -337,7 +338,7 @@ export function shellBinary(image) {
         }
       } else if (label === 'shell_build_overlay') {
         lba = build;
-        const limit = separateAssembler && lba !== shellBuildLba ? extra : buildLimits.get(lba);
+        const limit = separateAssembler && lba < sourceLba ? extra : buildLimits.get(lba);
         if ((!separateAssembler && extraEnd > lba) || lba + count > limit) {
           throw new Error('Invalid make overlay extent');
         }

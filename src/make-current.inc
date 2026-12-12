@@ -1,20 +1,27 @@
 ; A file target is current when all prerequisites have older dates.
-; Equal two-second stamps still rebuild.
+; Keep the outdated sources for every line of its recipe. Equal
+; two-second stamps still rebuild.
 overlay_make_current:
+    call make_clear_outdated
+    mov [U(make_target_date)], ax
     mov si, [U(make_program_target)]
     call make_name_phony
-    jnc ok
+    jnc .sources
     call make_file_mtime
-    jc ok
+    jc .sources
     mov [U(make_target_date)], dx
     mov [U(make_target_time)], ax
+.sources:
+    xor di, di
     mov si, U(make_rule_text)
     call skip_spaces
     cmp byte [si], 0
     jne .word
+    cmp word [U(make_target_date)], 0
+    je .rebuild
     test byte [U(make_dry_run)], MAKE_DRY_QUERY
     jnz .current
-    jmp ok
+    jmp .rebuild
 .word:
     mov bx, si
 .scan:
@@ -24,6 +31,10 @@ overlay_make_current:
     inc bx
     jmp .scan
 .timestamp:
+    cmp word [U(make_target_date)], 0
+    je .outdated
+    push si
+    push di
     push ax
     push bx
     mov byte [bx], 0
@@ -34,18 +45,32 @@ overlay_make_current:
 .restore:
     pop bx
     pop cx
+    pop di
+    pop si
     mov [bx], cl
-    jc ok
+    jc .outdated
     cmp dx, [U(make_target_date)]
-    ja ok
+    ja .outdated
     jb .next
     cmp ax, [U(make_target_time)]
-    jae ok
+    jb .next
+.outdated:
+    mov cx, bx
+    sub cx, si
+    call make_prerequisite_seen
+    jc .next
+    push bx
+    call make_outdated_mask
+    or [U(make_outdated)+bx], al
+    pop bx
+    inc di
 .next:
     mov si, bx
     call skip_spaces
     cmp byte [si], 0
     jne .word
+    test di, di
+    jne .rebuild
 .current:
     test byte [U(make_dry_run)], MAKE_DRY_QUERY
     jnz .status
@@ -54,6 +79,28 @@ overlay_make_current:
     say make_current_message
 .status:
     mov ax, 2
+    ret
+.rebuild:
+    jmp ok
+
+make_clear_outdated:
+    xor ax, ax
+    mov di, U(make_outdated)
+    mov cx, (LINE_MAX+1)/32
+    rep stosw
+    ret
+
+; SI points to a prerequisite. Word starts are at least two bytes apart,
+; so two adjacent byte offsets can share one bit in the map.
+make_outdated_mask:
+    mov bx, si
+    sub bx, U(make_rule_text)
+    shr bx, 1
+    mov cx, bx
+    and cl, 7
+    shr bx, 3
+    mov al, 1
+    shl al, cl
     ret
 
 overlay_make_declared_phony:

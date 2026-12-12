@@ -25,7 +25,7 @@ The split shell loads `ls` and the pager from partition sector 1438 and
 file commands such as `cp`, `mv`, and `tee` from sector 1456.
 The language overlay starts at sector 1478, the assembler at 1510, and
 the source index at 1538. The make overlay has its
-own extent at sector 3824, before the extra root banks. Both the
+own extent at sector 3823, before the extra root banks. Both the
 workstation and server use this layout. Split images with the smaller
 spool use an 8 MiB partition to leave room for the development tree.
 The space before the boot image at sector 128 is reserved for worker swap.

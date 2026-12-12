@@ -867,6 +867,12 @@ async function checkSpoolMtime(serial) {
     '/spool/inc-gen: /spool/inc.c /spool/inc-generated', '\t@$(CC) -o $@ $<',
     '/spool/inc-generated: /spool/inc-data', '\tcat $< > $@',
     'recipe-cycle: recipe-cycle', '\t@echo unexpected cycle recipe', '',
+    '.PHONY: /spool/ood-force',
+    '/spool/ood-force: /spool/ood-old /spool/ood-pick', '\t@echo "phony [$?]"',
+    'ood-empty:', '\t@echo "empty [${.OODATE}]"',
+    '/spool/ood-report: /spool/ood-old /spool/ood-pick /spool/ood-pick',
+    '\t@echo "short [$?]"', '\t@touch -t 202402291203.00 $@',
+    '\t@echo "named [${.OODATE}]"', '\t@echo "selected [${.OODATE:M*/ood-pick}]"', '',
   ].join('\n'));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'incremental.mk', manifest]);
   await withGuest(timed, async (_guest, expect, command) => {
@@ -952,6 +958,17 @@ async function checkSpoolMtime(serial) {
     await command('cat /spool/inc-generated', '\r\nchanged\r\n');
     await command('/spool/inc-gen', prompt);
     await command('echo $?', '\r\n17\r\n');
+    await command('touch -t 202402291200.00 /spool/ood-old', prompt);
+    await command('touch -t 202402291202.00 /spool/ood-pick', prompt);
+    await command('touch -t 202402291201.00 /spool/ood-report', prompt);
+    const rule = 'make -f /spool/incremental.mk ';
+    const changed = await command(rule + '/spool/ood-report ood-empty', '\r\nempty []\r\n');
+    assert.match(changed, /\r\nshort \[\/spool\/ood-pick\]\r\nnamed \[\/spool\/ood-pick\]\r\nselected \[\/spool\/ood-pick\]\r\n/);
+    await command(rule + '/spool/ood-report', '/spool/ood-report is up to date.');
+    await command('rm /spool/ood-report', prompt);
+    await command(rule + '/spool/ood-report', '\r\nshort [/spool/ood-old /spool/ood-pick]\r\n');
+    await command('touch -t 202402291203.00 /spool/ood-force', prompt);
+    await command(rule + '/spool/ood-force', '\r\nphony [/spool/ood-old /spool/ood-pick]\r\n');
     const cycle = await command('make -f /spool/incremental.mk recipe-cycle', 'missing or invalid build rule');
     assert.doesNotMatch(cycle, /unexpected cycle recipe/);
     await command('date 2402291243.00', '2024-02-29 12:43:');
@@ -1033,6 +1050,7 @@ async function checkSpoolMtime(serial) {
   console.log('Passed: make checks each prerequisite, builds generated dependencies first, and stops on missing or cyclic input.');
   console.log('Passed: make -q reports stale, current, and invalid targets without running recipes.');
   console.log('Passed: .PHONY rebuilds dated targets and satisfies or forces their prerequisites.');
+  console.log('Passed: make expands only outdated prerequisites in $? and .OODATE across recipe lines.');
 }
 
 async function checkTextSwap(command) {

@@ -47,6 +47,7 @@ overlay_make_load_manifest:
     mov bp, U(cc_source)
     mov word [U(make_rule_name)], U(empty_string)
     mov byte [U(make_rule_text)], 0
+    call make_clear_outdated
     mov ax, [U(make_define_size)]
     add ax, U(make_manifest_buffer)
     mov [U(make_output_end)], ax

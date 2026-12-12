@@ -65,6 +65,9 @@ DESCRIPTION
     the target and quote values containing spaces.
     $@ and ${.TARGET} name the target. $< is its first prerequisite.
     $> and ${.ALLSRC} list all prerequisites. $$ emits a dollar sign.
+    $? and ${.OODATE} list the prerequisites that require this target to
+    be rebuilt. For a missing or phony target, the list includes every
+    prerequisite.
     Prefix a recipe command with @ to suppress its echo, or use -s to
     suppress all recipe echoes. Prefix a recipe command with - to continue
     after a failed command. Combine the prefixes as @- or -@. Use -i to

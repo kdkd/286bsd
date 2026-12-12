@@ -458,6 +458,7 @@ make_build_depth db 0
 make_query_end dw 0
 make_query_names equ make_rule_text+2
 make_cli_start dw 0
+make_outdated times (LINE_MAX+1)/16 db 0
 %endif
 
 make_run_recipe:
