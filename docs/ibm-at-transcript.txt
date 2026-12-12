@@ -103,3 +103,44 @@ Configured value 286
 
 A separate LAN client fetched the editable page at /usr/www/index.html
 from the AT and received the exact page bytes.
+
+On a later FreeDOS boot, CRC32 checks passed for ZMPNET.COM and
+ZMPNEW.IMG. The new image requested a DHCP lease and set the RTC.
+
+at286% make -C /usr/src -n ports
+sh /usr/src/ports/install-server.sh
+at286% man lam | head -n 1
+LAM(1)  286BSD General Commands
+at286% printf 'one\ntwo\n' | lam - -
+onetwo
+
+Commands from a Telnet guest login on that build.
+
+at286% id -u
+1000
+at286% cp /usr/src/examples/cgi/hello.m4 public_html/cgi-bin/hello.m4
+at286% cc -o public_html/cgi-bin/hello /usr/src/examples/cgi/hello.c
+cc: wrote public_html/cgi-bin/hello
+at286% guesthttpd 8093 &
+started PID 10
+
+The compiled CGI returned the following body to a LAN client.
+
+uid=1000 method=GET
+query=name=286
+
+The m4 script returned the following body.
+
+Hello from 286BSD.
+
+The AT also compiled the TCP Time server from source in /usr.
+
+at286% cc -o /usr/time286 /usr/time286.c
+cc: wrote /usr/time286
+at286% /usr/time286 3737 &
+started PID 10
+at286% date -u +%s
+1797091955
+
+Two LAN connections received the same four-byte time. The decoded
+timestamp was 2026-12-12 16:12:35 UTC and matched the AT's clock.
