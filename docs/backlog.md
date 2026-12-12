@@ -210,6 +210,9 @@
 11. The server keeps verified shell overlays in 192 KiB of extended RAM.
     The repeated checksum and disk-counter commands took 23 ATA reads
     on the IBM AT, down from 135 on the previous build. If an EMS
-    board becomes available, measure its page frame as backing for
-    a read-only CF cache before trying whole-process swap.
+    board becomes available, compare a read-only CF cache in its page
+    frame with uncached CF reads and the existing extended-memory cache.
+    Count bank switches as well as elapsed time. Use a kernel-owned
+    window for the bank copies. Whole-process swap to EMS could reuse
+    that window, with running processes still using their normal arenas.
     [Server overlay cache](cf-storage.md#server-shell-overlays-in-extended-ram)
