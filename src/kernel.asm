@@ -2143,7 +2143,7 @@ npx_msg db "npx0: 80287-compatible math coprocessor (BIOS)",13,10,0
 no_npx_msg db "npx0: no coprocessor (BIOS)",13,10,0
 %endif
 boot_extended dw 0
-boot_high dw 0
+boot_high dw 0               ; zero for conventional arenas, or the A20 method
 %ifdef CF_COMMAND_OVERLAYS
 boot_reclaimed dw 0
 boot_worker_heap_limit dw 0

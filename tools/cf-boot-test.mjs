@@ -155,6 +155,8 @@ async function checkLargeExecStaging(serial) {
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'stage-replace.c', replacement]);
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
+    const hardware = await command('dmesg', 'vm0: process arenas mapped above 1 MiB');
+    assert.match(hardware, /\r\na20: (?:already enabled|enabled by BIOS|enabled by keyboard controller|enabled at port 0x92)\r\n/);
     const memory = await command('meminfo', 'Extended memory:');
     assert.doesNotMatch(memory, /Assembler scratch:/);
     await command('/spool/stage-test', prompt);
@@ -10908,7 +10910,9 @@ try {
     await command('man intro', 'INTRO(1)  286BSD General Commands');
     if (shell) {
       const sectors = statSync(disk).size / sectorBytes;
-      await command('dmesg', 'wdc0: ATA PIO at 0x1f0, <QEMU HARDDISK>, ' + sectors + ' sectors (LBA28)');
+      const hardware = await command('dmesg', 'wdc0: ATA PIO at 0x1f0, <QEMU HARDDISK>, ' + sectors + ' sectors (LBA28)');
+      assert.match(hardware, /\r\nvm0: process arenas in conventional memory\r\n/);
+      assert.doesNotMatch(hardware, /\r\na20:/);
       await command('ifconfig lo0', 'lo0: flags=9<UP,LOOPBACK>');
       await command('ping -c 1 localhost', '16 bytes from localhost: icmp_seq=1');
       await command('host', 'usage: host NAME [SERVER]');

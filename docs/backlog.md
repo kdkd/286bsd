@@ -6,7 +6,8 @@
    hardware for which a driver is still pending. The split-shell CF
    build reports the serial port, BIOS equipment counts for floppy,
    serial and parallel devices, the BIOS x87 flag, and the primary ATA
-   or XTIDE controller and disk.
+   or XTIDE controller and disk. When it uses extended RAM for process
+   arenas, it reports how the loader opened the A20 gate.
 2. Make `w` show when a session is idle at the shell prompt. Show the
    current foreground command while it is running. Implemented in
    the split-shell CF build.

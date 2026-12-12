@@ -1,6 +1,7 @@
 ; Real-mode AT BIOS detection and a non-destructive A20 alias check.
 ; AX is contiguous KiB above 1 MiB, clipped to the 286 addressable space.
-; DX is one when the process arenas fit above 1 MiB and A20 is open.
+; DX is zero for conventional arenas, or the A20 method used for high arenas.
+; Methods: 1 already enabled, 2 BIOS, 3 keyboard controller, 4 port 0x92.
 probe_extended:
     push ds
     push es
@@ -18,18 +19,22 @@ probe_extended:
     cmp ax, HIGH_ARENA_KIB
     jb .done
 %ifndef CONVENTIONAL_ONLY
+    mov dx, 1
     call a20_test
     test al, al
-    jnz .enabled
+    jnz .done
     mov ax, 0x2401
     int 0x15
+    mov dx, 2
     call a20_test
     test al, al
-    jnz .enabled
+    jnz .done
+    inc dx
     call a20_keyboard
     call a20_test
     test al, al
-    jnz .enabled
+    jnz .done
+    inc dx
     in al, 0x92
     cmp al, 0xff
     je .fallback
@@ -38,13 +43,10 @@ probe_extended:
     out 0x92, al
     call a20_test
     test al, al
-    jnz .enabled
+    jnz .done
 %endif
 .fallback:
     xor dx, dx
-    jmp .done
-.enabled:
-    mov dx, 1
 .done:
     pop ax
     pop es

@@ -42,7 +42,25 @@ memory_boot:
     je .report
     mov si, memory_high_msg
 .report:
+%ifdef CF_COMMAND_OVERLAYS
+    call boot_log
+    mov bx, [boot_high]
+    dec bx
+    js .done
+    shl bx, 1
+    mov si, [a20_reports+bx]
     jmp boot_log
+.done:
+    ret
+
+a20_reports dw a20_already, a20_bios, a20_kbc, a20_fast
+a20_already db "a20: already enabled",13,10,0
+a20_bios db "a20: enabled by BIOS",13,10,0
+a20_kbc db "a20: enabled by keyboard controller",13,10,0
+a20_fast db "a20: enabled at port 0x92",13,10,0
+%else
+    jmp boot_log
+%endif
 
 %ifdef CF_COMMAND_OVERLAYS
 ; Store CX hexadecimal digits from AX, ending just before DS:DI.

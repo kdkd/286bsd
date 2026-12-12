@@ -73,6 +73,8 @@ entry the default on a card with the same menu, set `MENUDEFAULT=2,5`
 in `C:\FDCONFIG.SYS`. Booting this way exposed 6,016 KiB to the loader,
 and `meminfo` showed 285 KiB of process arenas above 1 MiB. The loader
 queries the BIOS for memory and checks the A20 gate before using it.
+On split-shell CF builds that use high arenas, `dmesg` reports whether
+A20 was already open or how the loader enabled it.
 
 The IBM AT reported BIOS equipment word `0x4263`. Its math coprocessor
 calculated the square root of 15129 as 123 under FreeDOS. The split-shell
