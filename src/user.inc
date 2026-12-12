@@ -1115,8 +1115,11 @@ start_program:
     call pack_native_args
     pop dx
     pop cx
-    jc .bad
 %ifdef CF_COMMAND_OVERLAYS
+    jnc .args_ready
+    pop ax
+    jmp native_arguments_error
+.args_ready:
     test bx, bx
     jz .launch
     cmp word [U(pipe_stage)], 0
@@ -1126,6 +1129,8 @@ start_program:
     pop ax
     push byte 1
 .launch:
+%else
+    jc .bad
 %endif
     mov bx, U(native_launch)
 %ifdef CF_COMMAND_OVERLAYS
@@ -1228,12 +1233,9 @@ start_program:
 .background_syntax:
     pop ax
     jmp pipeline_syntax
-%endif
+%else
 .bad:
     pop ax
-%ifdef CF_COMMAND_OVERLAYS
-    jmp native_arguments_error
-%else
 native_arguments_error:
     say exec_usage
     mov ax, 1

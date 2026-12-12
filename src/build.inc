@@ -856,7 +856,9 @@ make_rule:
     mov cx, [U(make_manifest_size)]
 .next:
     call next_text_line
-    jc .missing
+    jnc .line
+    ret
+.line:
 %ifdef CF_COMMAND_OVERLAYS
     mov [U(make_rule_name)], di
 %endif
@@ -952,9 +954,6 @@ make_rule:
     pop cx
     pop si
     jmp .next
-.missing:
-    stc
-    ret
 
 make_rule_error:
     say make_manifest_error

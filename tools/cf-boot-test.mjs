@@ -5862,6 +5862,56 @@ async function checkRecursiveMake(serial) {
   console.log('Passed: recursive make restores the parent recipe, variables, and directory after success or failure.');
 }
 
+async function checkBsdProgMake(serial) {
+  const clean = readFileSync(disk);
+  const input = join(scratch, 'bsd-prog-input');
+  const files = [
+    ['Makefile', 'PROG=\ttrue\n\n.include <bsd.prog.mk>\n'],
+    ['true.c', readFileSync('vendor/freebsd-2.2.8/usr.bin/true/true.c')],
+    ['true.1', 'TRUE(1)\n'],
+    ['flags.mk', [
+      'PROG=\tflagtest', 'SRCS=\tflag.c local.h', 'CFLAGS+=\t-DFLAG=23',
+      'MAN1=', '.include <bsd.prog.mk>', '',
+    ].join('\n')],
+    ['flag.c', '#include "local.h"\nint main(void){return FLAG + BONUS;}\n'],
+    ['local.h', '#define BONUS 19\n'],
+  ];
+  try {
+    for (const [name, data] of files) {
+      writeFileSync(input, data);
+      execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, input]);
+    }
+    const timed = [...serial, '-rtc', 'base=2024-02-29T12:15:00,clock=vm'];
+    await withGuest(timed, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('ls -1 /usr/share/mk', '\r\nbsd.prog.mk\r\n');
+      await command('cd /spool', prompt);
+      await command('touch -t 202402291200.00 true.c', prompt);
+      await command('make', 'cc: wrote true');
+      await command('./true', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command('make', 'true is up to date.');
+      await command('make install', prompt);
+      await command('/spool/bin/true', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command('cmp true.1 /spool/usr/share/man/man1/true.1', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command('make DESTDIR=/spool/stage BINDIR=/sbin NOMAN=1 install', prompt);
+      await command('test -x /spool/stage/sbin/true && test ! -e /spool/stage/usr/share/man/man1/true.1', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command('make clean', prompt);
+      await command('test ! -e /spool/true && test -e /spool/bin/true', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command('make -f flags.mk install', 'cc: wrote flagtest');
+      await command('/spool/bin/flagtest', prompt);
+      await command('echo $?', '\r\n42\r\n');
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: bsd.prog.mk builds, installs, and cleans single-source BSD programs.');
+}
+
 async function checkMakeModifiers(serial) {
   const clean = readFileSync(disk);
   const input = join(scratch, 'make-modifiers.mk');
@@ -10555,6 +10605,7 @@ try {
     await checkMakeRecipePrefixes(serial);
     await checkMakeSyntax(serial);
     await checkRecursiveMake(serial);
+    await checkBsdProgMake(serial);
     await checkMakeModifiers(serial);
     await checkMakePathModifiers(serial);
     await checkMakeSubstitution(serial);

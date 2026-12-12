@@ -43,7 +43,7 @@ const diskOnlyFiles = new Set(['/etc/rc.conf', '/usr/include/sys/stat.h']);
 const inetDirectory = '/usr/include/netinet';
 const splitOnlyDirectories = new Set(['/usr/include/arpa', '/usr/share/man/man2', '/usr/share/man/man3',
   '/usr/share/man/man6', '/usr/share/man/man8', '/usr/share/dict',
-  '/usr/share/games', '/usr/share/games/fortune']);
+  '/usr/share/games', '/usr/share/games/fortune', '/usr/share/mk']);
 const splitOnlyFiles = new Set(['/etc/rc.local', '/usr/include/ctype.h', '/usr/include/dirent.h',
   '/usr/include/errno.h', '/usr/include/libgen.h', '/usr/include/strings.h', '/usr/include/time.h', '/usr/include/sys/cdefs.h',
   '/usr/include/sys/time.h', '/usr/include/sys/wait.h', '/usr/include/sys/dirent.h', '/usr/include/sys/npx.h',

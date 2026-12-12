@@ -86,6 +86,13 @@ EXAMPLES
     A rule like demo: demo.c can omit its recipe. make invokes cc for
     a .c prerequisite or as for a .s prerequisite.
 
+    Set PROG and use .include <bsd.prog.mk> to build a small C program.
+    SRCS defaults to PROG.c and can also list headers. Use CFLAGS or
+    CPPFLAGS for native compiler options. make install copies the
+    executable to /spool/bin and an available section 1 manual page
+    to /spool/usr/share/man/man1. Override DESTDIR, BINDIR or MANDIR
+    to select another writable path. Define NOMAN to skip the manual.
+
     Use make all install to run several ordinary targets in order.
     A failed target stops the build.
 
