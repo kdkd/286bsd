@@ -49,12 +49,11 @@
    the root filesystem and `/dos` when mounted. Implemented in the
    split-shell CF build.
 6. Run `rc.local` once at boot on split-shell CF builds. The server
-   includes `ntpdate` for one-shot clock updates, including from
-   `/root/rc.local` after network setup. Make the default boot request
-   a clock sync as soon as the network is usable.
-7. Clarify the `ne0` settings in `rc.conf`. Explain when DHCP supplies
-   the active address and when the configured static address applies.
-   Documented in the CF image.
+   requests a DHCP lease on `ne0`, then runs `ntpdate` when installed.
+   QEMU verified the startup order and the site opt-out. Verify the
+   default startup against the IBM AT's network.
+7. The CF image documents the initial QEMU address, DHCP behavior, and
+   how to override the settings in `/root/rc.conf`.
 8. Align the columns in `ls -l` so filenames start at a consistent
    position across the listing. Implemented in the split-shell CF build.
 9. Make a bare `export` list the exported environment variables.

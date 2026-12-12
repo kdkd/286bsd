@@ -16,9 +16,9 @@ DESCRIPTION
 
 EXAMPLE
      After configuring the network, run ntpdate pool.ntp.org from the
-     root console. On packaged servers, set ntpdate_enable=YES in
-     /root/rc.conf to synchronize once at startup. Set ntpdate_flags
-     to select a different host and optional port.
+     root console. Packaged servers synchronize once after network
+     setup at startup. Set ntpdate_enable=NO in /root/rc.conf to skip
+     the request or set ntpdate_flags to change the host and port.
 
 SEE ALSO
      date(1)

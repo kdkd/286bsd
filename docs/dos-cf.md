@@ -251,17 +251,17 @@ default script on an installed system with a read-only root filesystem.
 The local script can set up networking, disable services with `inetd`,
 or start a daemon such as `syslogd &`.
 
-On the server, the default `rc.local` reads network settings from
-`/root/rc.conf` before starting daemons. Use `ifconfig_ne0="DHCP"`
-to request a lease at boot, or set `ifconfig_ne0` to an address and mask
-such as `"inet 192.0.2.10 netmask 255.255.255.0"`. Set
-`defaultrouter="192.0.2.1"` if the site needs a static gateway.
-Set `hostname` in the same file to name the system at boot.
+On the server, the default `rc.local` requests a DHCP lease when it
+finds `ne0`. To set a static address, put `ifconfig_ne0="inet 192.0.2.10
+netmask 255.255.255.0"` in `/root/rc.conf`. Set
+`defaultrouter="192.0.2.1"` if the site needs a static gateway. Set
+`hostname` in the same file to name the system at boot.
 
-For a one-shot clock update on the server build, put `dhclient` followed by
-`ntpdate pool.ntp.org` in `/root/rc.local`. Use `ntpdate -q pool.ntp.org`
-to check the server time. The clock uses UTC and whole seconds.
-The command uses one unauthenticated NTP reply.
+Packaged servers use `ntpdate pool.ntp.org` once after network setup.
+Set `ntpdate_enable=NO` in `/root/rc.conf` to skip the request or set
+`ntpdate_flags` to choose a server and optional port. Use
+`ntpdate -q pool.ntp.org` to check the server time. The clock uses UTC
+and whole seconds. The command uses one unauthenticated NTP reply.
 [NTP client protocol](https://www.rfc-editor.org/rfc/rfc5905.html)
 
 ## XTIDE at 0x300
