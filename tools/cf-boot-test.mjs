@@ -8118,7 +8118,7 @@ async function checkAssemblerBranchCapacity(serial) {
   const macros = Array.from({length: 39}, (_, index) =>
     '%macro marker' + index + ' 0\nnop\n%endmacro');
   writeFileSync(input, ['bits 16', 'cpu 286', ...macros,
-    '%rep 4224', 'jmp $+2', '%endrep', 'marker38', ''].join('\n'));
+    '%rep 4848', 'jmp $+2', '%endrep', 'marker38', ''].join('\n'));
   writeFileSync(tooMany, [...macros, '%macro marker39 0', 'nop', '%endmacro', ''].join('\n'));
   execFileSync('nasm', ['-f', 'bin', '-o', expected, input]);
   try {
@@ -8138,7 +8138,7 @@ async function checkAssemblerBranchCapacity(serial) {
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: as -O keeps short branches compact beyond the first 4,096 candidates.');
+  console.log('Passed: as -O keeps all 4,848 short branch candidates compact.');
 }
 
 async function checkNativeShell(serial) {
