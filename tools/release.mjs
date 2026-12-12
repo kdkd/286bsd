@@ -21,7 +21,7 @@ const serverOnly = serverOutput || xtideRelease;
 const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'join', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'bcd', 'caesar', 'calendar', 'column', 'comm', 'compress', 'diff', 'du', 'factor', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'install', 'look', 'm4', 'morse', 'npxbench', 'number', 'paste', 'patch', 'pax', 'pig', 'ppt', 'primes', 'rev', 'reversi', 'sha256', 'sievebench', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'yes', 'zcat', 'zinfo', 'zrun'];
+const extraPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'bcd', 'caesar', 'calendar', 'column', 'comm', 'compress', 'diff', 'du', 'factor', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'install', 'look', 'm4', 'morse', 'npxbench', 'number', 'paste', 'patch', 'pax', 'pig', 'ppt', 'primes', 'random', 'rev', 'reversi', 'sha256', 'sievebench', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'yes', 'zcat', 'zinfo', 'zrun'];
 const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'column', 'comm', 'compress', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'fetch-http', 'finger', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'hangman', 'hd', 'httpd', 'install', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'pig', 'ppt', 'primes', 'printf', 'rev', 'reversi', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
 const workstationPrograms = [...new Set([...ports, ...extraPorts, 'tr'])];
 const serverPrograms = [...new Set([...workstationPrograms, ...serverPorts])];
@@ -508,6 +508,10 @@ async function packagePrograms(image, seed, names, { net = 0, vtSwap = 0 } = {})
     await command("printf 'quick apple, yellow rhythm QUEEN\\nEOF' | pig",
       '\r\nickquay appleway, yelloway ythmrhay EENQUay\r\nEOFwayat286% ');
     await command('man 6 pig | head -n 1', '\r\nPIG(6)');
+    await command("printf 'sample-one\\nsample-two' | random 1",
+      '\r\nsample-one\r\nsample-twoat286% ');
+    await command('random -e 1 && echo roll-ok', '\r\nroll-ok\r\n');
+    await command('man 6 random | head -n 1', '\r\nRANDOM(6)');
     await command('test -x /usr/local/bin/column && test ! -w /usr/local/bin/column && echo packaged', '\r\npackaged\r\n');
     await command('ls -lF /usr/local/bin/column', '\r\n-r-xr-xr-x ');
     await command("printf 'name:port\\nat:23\\n' | column -t -s :", 'name  port\r\nat    23\r\n');

@@ -1,0 +1,25 @@
+RANDOM(6)                    286BSD Games                     RANDOM(6)
+
+NAME
+     random - select input lines or return a random status
+
+SYNOPSIS
+     random [-er] [denominator]
+
+DESCRIPTION
+     The default denominator is 2. Each line of standard input is
+     copied to standard output with probability 1/denominator. The
+     denominator must be an integer from 1 to 32767. An unterminated
+     final line can also be selected. Output is unbuffered, including
+     when -r is specified.
+
+     With -e, random returns a status from zero through denominator
+     minus one. In this mode the denominator must be 255 or less.
+
+     Try random 4 < /usr/share/dict/words | head -n 10, or use
+     random -e 6 followed by echo $? to roll a six-sided die from 0
+     through 5. The generator is intended for games and sampling.
+
+EXIT STATUS
+     In filter mode random returns 0 on success, 1 for bad arguments,
+     or 2 for an input or output error.
