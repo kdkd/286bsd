@@ -281,3 +281,24 @@ wdc0: 922 sectors read, 6 sectors written, 0 I/O errors
 
 The previous ZSHNET.COM and ZSHNEW.IMG boot pair remained on the card.
 The new build served its demo page to another machine on the LAN.
+
+The running AT fetched the optional FreeBSD 2.2.8 pr port into /usr.
+It verified the executable checksum, formatted two columns, and used
+the AT's system clock in its page header.
+
+at286% cksum /usr/pr-at
+432828770 11320 /usr/pr-at
+at286% printf 'one\ntwo\nthree\nfour\nfive\nsix\n' | /usr/pr-at -t -2 -s:
+one:four
+two:five
+three:six
+at286% echo demo | /usr/pr-at -h IBM-AT -l 12
+
+
+Dec 12 21:41 2026 IBM-AT Page 1
+
+
+demo
+
+Both runs returned status 0. The ATA driver reported zero transfer
+errors, and the test removed the executable.

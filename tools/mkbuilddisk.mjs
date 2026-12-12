@@ -546,7 +546,8 @@ function writeSourceTree(fd, {
     '/usr/src/ports/spool-update.inc',
     '/usr/src/ports/Makefile.cf', '/usr/src/ports/install-cf.sh',
     '/usr/src/ports/install-server.sh', '/usr/src/ports/install-workstation.sh']);
-  const hostPorts = new Set(['/usr/src/ports/bc', '/usr/src/ports/dc', '/usr/src/ports/ia16-number.patch']);
+  const hostPorts = new Set(['/usr/src/ports/bc', '/usr/src/ports/dc', '/usr/src/ports/pr',
+    '/usr/src/ports/ia16-number.patch']);
   tree('ports', '/usr/src/ports', (path) => !hostPorts.has(path) && (!forDos || !cfPorts.has(path)));
   if (forDos) {
     const vendor = '/usr/src/freebsd-2.2.8';
@@ -599,7 +600,8 @@ function writeSourceTree(fd, {
     for (const path of sourceBackedRootFiles) {
       records.push({ path, kind: 10, content: readFileSync('rootfs' + path) });
     }
-    tree('vendor/freebsd-2.2.8', '/usr/src/freebsd-2.2.8', (path) => path !== '/usr/src/freebsd-2.2.8/gnu');
+    const hostSources = new Set(['/usr/src/freebsd-2.2.8/gnu', '/usr/src/freebsd-2.2.8/usr.bin/pr']);
+    tree('vendor/freebsd-2.2.8', '/usr/src/freebsd-2.2.8', (path) => !hostSources.has(path));
   }
   const portBin = process.env.BSD286_PORT_BIN_DIR;
   if (cfPartition && !forDos && portBin) {

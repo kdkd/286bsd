@@ -1,0 +1,366 @@
+--- a/pr.c
++++ b/pr.c
+@@ -50 +49,0 @@
+-#include <sys/stat.h>
+@@ -54 +53,2 @@
+-#include <signal.h>
++#include <sys/cdefs.h>
++#include <time.h>
+@@ -97 +96,0 @@
+-char	*timefrmt;		/* time conversion string */
+@@ -102 +101 @@
+-FILE	*err;			/* error message file pointer */
++FILE	*diagnostic;			/* error message file pointer */
+@@ -106,0 +106,10 @@
++static int terminal_output;
++
++static int
++pr_putchar(int ch)
++{
++	if (ch == '\n' && terminal_output && putchar('\r') == EOF)
++		return EOF;
++	return putchar(ch);
++}
++
+@@ -114,2 +123 @@
+-	if (signal(SIGINT, SIG_IGN) != SIG_IGN)
+-		(void)signal(SIGINT, terminate);
++	terminal_output = isatty(STDOUT_FILENO);
+@@ -131 +138,0 @@
+-	flsh_errs();
+@@ -151,2 +158,2 @@
+-	int lncnt;
+-	int pagecnt;
++	unsigned long lncnt;
++	unsigned long pagecnt;
+@@ -230 +237 @@
+-				if (!linecnt && !nohead &&
++				if (!linecnt && !lrgln && !nohead &&
+@@ -264,0 +272,6 @@
++			if (lrgln && cnt < 0) {
++				if (otln(lbuf, 0, &ips, &ops, 0))
++					return(1);
++				++linecnt;
++				lrgln = 0;
++			}
+@@ -300 +313 @@
+-	int lncnt;
++	unsigned long lncnt;
+@@ -302 +315 @@
+-	int pagecnt;
++	unsigned long pagecnt;
+@@ -324 +337,3 @@
+-	if ((buf = malloc((unsigned)lines*mxlen*sizeof(char))) == NULL) {
++	if ((long)lines * (mxlen + clcnt * sizeof(struct vcol) +
++	    sizeof(char *) + 2 * sizeof(int)) > 28672L ||
++	    (buf = malloc((unsigned)lines * mxlen)) == NULL) {
+@@ -619,2 +634,2 @@
+-	int lncnt;
+-	int pagecnt;
++	unsigned long lncnt;
++	unsigned long pagecnt;
+@@ -763 +778 @@
+-	int lncnt;
++	unsigned long lncnt;
+@@ -765 +780 @@
+-	int pagecnt;
++	unsigned long pagecnt;
+@@ -827 +842 @@
+-		(void)fprintf(err,
++		(void)fprintf(diagnostic,
+@@ -1124 +1139 @@
+-				if (putchar(ochar) == EOF) {
++				if (pr_putchar(ochar) == EOF) {
+@@ -1135 +1150 @@
+-				if (putchar(' ') == EOF) {
++				if (pr_putchar(' ') == EOF) {
+@@ -1145 +1160 @@
+-			if (putchar(*buf++) == EOF) {
++			if (pr_putchar(*buf++) == EOF) {
+@@ -1169 +1184 @@
+-				if (putchar(ochar) == EOF) {
++				if (pr_putchar(ochar) == EOF) {
+@@ -1179 +1194 @@
+-				if (putchar(' ') == EOF) {
++				if (pr_putchar(' ') == EOF) {
+@@ -1191 +1206 @@
+-		if (cnt && (fwrite(buf, sizeof(char), cnt, stdout) <= 0)) {
++		if (cnt && (fwrite(buf, sizeof(char), cnt, stdout) != (size_t)cnt)) {
+@@ -1202 +1217 @@
+-	if ((putchar('\n') == EOF) || (dspace && (putchar('\n') == EOF))) {
++	if ((pr_putchar('\n') == EOF) || (dspace && (pr_putchar('\n') == EOF))) {
+@@ -1257,5 +1272,2 @@
+-	struct timeval tv;
+-	time_t tv_sec;
+-	struct timezone tz;
+-	struct tm *timeptr = NULL;
+-	struct stat statbuf;
++	time_t now;
++	struct tm *timeptr;
+@@ -1279,9 +1290,0 @@
+-		if (gettimeofday(&tv, &tz) < 0) {
+-			++errcnt;
+-			(void)fprintf(err, "pr: cannot get time of day, %s\n",
+-				strerror(errno));
+-			eoptind = argc - 1;
+-			return(NULL);
+-		}
+-		tv_sec = tv.tv_sec;
+-		timeptr = localtime(&tv_sec);
+@@ -1303,9 +1305,0 @@
+-			if (gettimeofday(&tv, &tz) < 0) {
+-				++errcnt;
+-				(void)fprintf(err,
+-					"pr: cannot get time of day, %s\n",
+-					strerror(errno));
+-				return(NULL);
+-			}
+-			tv_sec = tv.tv_sec;
+-			timeptr = localtime(&tv_sec);
+@@ -1320 +1314 @@
+-				(void)fprintf(err, "pr: Cannot open %s, %s\n",
++				(void)fprintf(diagnostic, "pr: Cannot open %s, %s\n",
+@@ -1333,22 +1326,0 @@
+-
+-			if (dt) {
+-				if (gettimeofday(&tv, &tz) < 0) {
+-					++errcnt;
+-					(void)fprintf(err,
+-					     "pr: cannot get time of day, %s\n",
+-					     strerror(errno));
+-					return(NULL);
+-				}
+-				tv_sec = tv.tv_sec;
+-				timeptr = localtime(&tv_sec);
+-			} else {
+-				if (fstat(fileno(inf), &statbuf) < 0) {
+-					++errcnt;
+-					(void)fclose(inf);
+-					(void)fprintf(err,
+-						"pr: Cannot stat %s, %s\n",
+-						argv[eoptind], strerror(errno));
+-					return(NULL);
+-				}
+-				timeptr = localtime(&(statbuf.st_mtime));
+-			}
+@@ -1364 +1336,3 @@
+-	if (strftime(buf, HDBUF, timefrmt, timeptr) <= 0) {
++	now = time(NULL);
++	timeptr = now == (time_t)-1 ? NULL : localtime(&now);
++	if (!timeptr || strftime(buf, HDBUF, TIMEFMT, timeptr) == 0) {
+@@ -1368 +1342 @@
+-		(void)fputs("pr: time conversion failed\n", err);
++		(void)fputs("pr: time conversion failed\n", diagnostic);
+@@ -1393 +1367 @@
+-	register int line;
++	unsigned long line;
+@@ -1421 +1395 @@
+-	int pagcnt;
++	unsigned long pagcnt;
+@@ -1426 +1400 @@
+-	if ((putchar('\n') == EOF) || (putchar('\n') == EOF)) {
++	if ((pr_putchar('\n') == EOF) || (pr_putchar('\n') == EOF)) {
+@@ -1444 +1418,6 @@
+-	(void)printf(HDFMT,buf+offst, fname, pagcnt);
++	if (printf(HDFMT, buf + offst, fname, pagcnt) < 0 ||
++	    pr_putchar('\n') == EOF || pr_putchar('\n') == EOF ||
++	    pr_putchar('\n') == EOF) {
++		pfail();
++		return(1);
++	}
+@@ -1465,2 +1444,2 @@
+-		    ((dspace && (putchar('\n') == EOF)) ||
+-		     (putchar('\n') == EOF))) {
++		    ((dspace && (pr_putchar('\n') == EOF)) ||
++		     (pr_putchar('\n') == EOF))) {
+@@ -1474 +1453 @@
+-			if (putchar('\f') == EOF) {
++			if (pr_putchar('\f') == EOF) {
+@@ -1497,2 +1476,2 @@
+-		if ((incomp && (putchar('\n') == EOF)) ||
+-		    (putchar('\f') == EOF)) {
++		if ((incomp && (pr_putchar('\n') == EOF)) ||
++		    (pr_putchar('\f') == EOF)) {
+@@ -1506 +1485 @@
+-		if (putchar('\n') == EOF) {
++		if (pr_putchar('\n') == EOF) {
+@@ -1514,3 +1492,0 @@
+-/*
+- * terminate():	when a SIGINT is recvd
+- */
+@@ -1518,27 +1493,0 @@
+-terminate(which_sig)
+-	int which_sig;
+-{
+-	flsh_errs();
+-	exit(1);
+-}
+-
+-
+-/*
+- * flsh_errs():	output saved up diagnostic messages after all normal
+- *		processing has completed
+- */
+-void
+-flsh_errs()
+-{
+-	char buf[BUFSIZ];
+-
+-	(void)fflush(stdout);
+-	(void)fflush(err);
+-	if (err == stderr)
+-		return;
+-	rewind(err);
+-	while (fgets(buf, BUFSIZ, err) != NULL)
+-		(void)fputs(buf, stderr);
+-}
+-
+-void
+@@ -1547 +1496 @@
+-	(void)fputs("pr: memory allocation failed\n", err);
++	(void)fputs("pr: memory allocation failed\n", diagnostic);
+@@ -1553 +1502 @@
+-	(void)fprintf(err, "pr: write failure, %s\n", strerror(errno));
++	(void)fprintf(diagnostic, "pr: write failure, %s\n", strerror(errno));
+@@ -1560 +1509 @@
+-	 "usage: pr [+page] [-col] [-adFmrt] [-e[ch][gap]] [-h header]\n",err);
++	 "usage: pr [+page] [-col] [-adFmrt] [-e[ch][gap]] [-h header]\n",diagnostic);
+@@ -1562 +1511 @@
+-	 "          [-i[ch][gap]] [-l line] [-n[ch][width]] [-o offset]\n",err);
++	 "          [-i[ch][gap]] [-l line] [-n[ch][width]] [-o offset]\n",diagnostic);
+@@ -1564 +1513 @@
+-	 "          [-s[ch]] [-w width] [-] [file ...]\n", err);
++	 "          [-s[ch]] [-w width] [-] [file ...]\n", diagnostic);
+@@ -1566,0 +1516,16 @@
++static int
++pr_number(const char *text, unsigned int limit)
++{
++	unsigned int value = 0, digit;
++
++	if (!*text)
++		return -1;
++	while (*text) {
++		digit = (unsigned int)(*text++ - '0');
++		if (digit > 9 || value > (limit - digit) / 10)
++			return -1;
++		value = value * 10 + digit;
++	}
++	return (int)value;
++}
++
+@@ -1582,10 +1547 @@
+-	if (isatty(fileno(stdout))) {
+-		/*
+-		 * defer diagnostics until processing is done
+-		 */
+-		if ((err = tmpfile()) == NULL) {
+-		       (void)fputs("Cannot defer diagnostic messages\n",stderr);
+-		       return(1);
+-		}
+-	} else
+-		err = stderr;
++	diagnostic = stderr;
+@@ -1595 +1551 @@
+-			if ((pgnm = atoi(eoptarg)) < 1) {
++			if ((pgnm = pr_number(eoptarg, 4096)) < 1) {
+@@ -1597 +1553 @@
+-				err);
++				diagnostic);
+@@ -1602,2 +1558,2 @@
+-			if ((clcnt = atoi(eoptarg)) < 1) {
+-			    (void)fputs("pr: -columns must be 1 or more\n",err);
++			if ((clcnt = pr_number(eoptarg, 32)) < 1) {
++			    (void)fputs("pr: -columns must be 1 or more\n",diagnostic);
+@@ -1622 +1578 @@
+-				if ((ingap = atoi(eoptarg)) < 0) {
++				if ((ingap = pr_number(eoptarg, 256)) < 0) {
+@@ -1624 +1580 @@
+-					"pr: -e gap must be 0 or more\n", err);
++					"pr: -e gap must be 0 or more\n", diagnostic);
+@@ -1630 +1586 @@
+-				(void)fprintf(err,
++				(void)fprintf(diagnostic,
+@@ -1649 +1605 @@
+-				if ((ogap = atoi(eoptarg)) < 0) {
++				if ((ogap = pr_number(eoptarg, 256)) < 0) {
+@@ -1651 +1607 @@
+-					"pr: -i gap must be 0 or more\n", err);
++					"pr: -i gap must be 0 or more\n", diagnostic);
+@@ -1657 +1613 @@
+-				(void)fprintf(err,
++				(void)fprintf(diagnostic,
+@@ -1664 +1620 @@
+-			if (!isdigit(*eoptarg) || ((lines=atoi(eoptarg)) < 1)) {
++			if (!isdigit(*eoptarg) || ((lines=pr_number(eoptarg, 4096)) < 1)) {
+@@ -1666 +1622 @@
+-				 "pr: Number of lines must be 1 or more\n",err);
++				 "pr: line count must be between 1 and 4096\n",diagnostic);
+@@ -1679 +1635 @@
+-				if ((nmwd = atoi(eoptarg)) < 1) {
++				if ((nmwd = pr_number(eoptarg, 64)) < 1) {
+@@ -1681 +1637 @@
+-					"pr: -n width must be 1 or more\n",err);
++					"pr: -n width must be 1 or more\n",diagnostic);
+@@ -1685 +1641 @@
+-				(void)fprintf(err,
++				(void)fprintf(diagnostic,
+@@ -1692 +1648 @@
+-			if (!isdigit(*eoptarg) || ((offst = atoi(eoptarg))< 1)){
++			if (!isdigit(*eoptarg) || ((offst = pr_number(eoptarg, 1024))< 1)){
+@@ -1694 +1650 @@
+-					err);
++					diagnostic);
+@@ -1707,2 +1663,2 @@
+-			if (*eoptarg != '\0') {
+-				(void)fprintf(err,
++			if (eoptarg != NULL && *eoptarg != '\0') {
++				(void)fprintf(diagnostic,
+@@ -1718 +1674 @@
+-			if (!isdigit(*eoptarg) || ((pgwd = atoi(eoptarg)) < 1)){
++			if (!isdigit(*eoptarg) || ((pgwd = pr_number(eoptarg, 1024)) < 1)){
+@@ -1720 +1676 @@
+-				   "pr: -w width must be 1 or more \n",err);
++				   "pr: -w width must be 1 or more \n",diagnostic);
+@@ -1745 +1701 @@
+-				err);
++				diagnostic);
+@@ -1749 +1705 @@
+-			(void)fputs("pr: -m cannot be used with -a\n", err);
++			(void)fputs("pr: -m cannot be used with -a\n", diagnostic);
+@@ -1772 +1728 @@
+-			  "pr: -m cannot be used with multiple columns\n", err);
++			  "pr: -m cannot be used with multiple columns\n", diagnostic);
+@@ -1783 +1739 @@
+-			(void)fprintf(err,
++			(void)fprintf(diagnostic,
+@@ -1812 +1767,0 @@
+-	timefrmt = TIMEFMT;
+--- a/pr.h
++++ b/pr.h
+@@ -53 +53 @@
+-#define SPGWD		512
++#define SPGWD		384
+@@ -58 +58 @@
+-#define	HDFMT		"%s %s Page %d\n\n\n"
++#define	HDFMT		"%s %s Page %lu"
+@@ -63,2 +63,2 @@
+-#define	LBUF		8192
+-#define	HDBUF		512
++#define	LBUF		512
++#define	HDBUF		80
+--- a/extern.h
++++ b/extern.h
+@@ -43 +43 @@
+-void	 addnum __P((char *, int, int));
++void	 addnum __P((char *, int, unsigned long));
+@@ -45 +44,0 @@
+-void	 flsh_errs __P((void));
+@@ -55 +54 @@
+-int	 prhead __P((char *, char *, int));
++int	 prhead __P((char *, char *, unsigned long));
+@@ -58 +56,0 @@
+-void	 terminate __P((int));
+--- a/egetopt.c
++++ b/egetopt.c
+@@ -1,0 +1 @@
++#include <sys/cdefs.h>
