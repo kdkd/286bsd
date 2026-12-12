@@ -849,7 +849,7 @@ async function checkSpoolRepack(saved, input) {
 
 async function checkNativeServerShell() {
   const stock = readFileSync('build/shell-cf-split.bin');
-  const editedHelp = 'Local files on the CompactFlash volume or in RAM: cd, ls, pwd';
+  const editedHelp = 'CF files: ls, cd, cat, more, edit';
   const { bytes, sectors, overlays, values } = shellBinary(stock);
   const stockEnd = Math.ceil(bytes / sectorBytes) * sectorBytes;
   const files = ['cc', 'editor', 'filters', 'admin', 'as', 'language', 'cc-lib', 'make', 'pager', 'files', 'as-storage'];
@@ -885,7 +885,8 @@ async function checkNativeServerShell() {
     }
     await command('mkdir /spool/net-work', prompt);
     await command('cd /spool/net-work', prompt);
-    await command(`sed 's/Files: ls, cd, pwd/${editedHelp}/' /usr/src/sys/kern/shell-basic.inc > shell-basic.inc`, prompt);
+    await command("sed 's/Files:/CF files:/' /usr/src/sys/kern/shell-basic.inc > shell-basic.inc", prompt);
+    await command(`grep -F '${editedHelp}' shell-basic.inc`, editedHelp);
     const local = await command('sh /usr/src/sys/kern/rebuild-shell.sh -n language', prompt, true, 480000);
     assert.match(local, /as: wrote \/spool\/net-obj\/language\.sym/);
     assert.match(local, /as: wrote \/spool\/net-obj\/resident-map\.sym/);

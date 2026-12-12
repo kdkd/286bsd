@@ -1157,8 +1157,10 @@ protected:
 
 %ifdef CF_NATIVE_SOCKETS
     ; The initial stores, stack, and loader no longer need this prefix.
-    ; Keep enough of it available for the network and session state.
-    align 64, db 0x90
+    ; The disk-linked loader can have a shorter startup path.
+    %if $-start < 0x860
+        times 0x860-($-start) db 0x90
+    %endif
 reclaim_startup:
     mov di, rx_packet
     mov cx, net_boot_state_end-rx_packet

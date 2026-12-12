@@ -468,6 +468,9 @@ function netAdminLayout({ overlays, values, imports }) {
 function residentRelinks(info) {
   const relinks = new Map();
   for (const [label, value] of info.imports) {
+    // The editor's comparison buffer size is a constant, even when its
+    // numeric value falls within the resident image's address range.
+    if (label === 'editor_root_buffer_bytes') continue;
     const split = label.indexOf('_');
     const group = label.slice(0, split);
     const name = label.slice(split + 1);

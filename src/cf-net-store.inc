@@ -1,6 +1,4 @@
 ; Load the server catalog and worker store before starting the shell.
-%define NET_STORE_BYTES (SRC_CACHE_STORE-VFS_WORKER_IMAGE)
-
 %ifdef CF_NET_DISK_CATALOG
 net_catalog_sectors equ (net_catalog_bytes+511)/512
 %if net_catalog_bytes != VFS_CATALOG_BYTES || VFS_ROOT_BYTES != 0
@@ -50,7 +48,7 @@ net_catalog_error db "CF server catalog unreadable or damaged",13,10,0
 %endif
 %ifdef CF_NET_DISK_STORE
 net_runtime_sectors equ (net_runtime_bytes+511)/512
-%if net_runtime_bytes != NET_STORE_BYTES
+%if net_runtime_bytes != SRC_CACHE_STORE-VFS_WORKER_IMAGE
     %error The rebuilt server runtime does not match the store layout
 %endif
 %if CF_NET_RUNTIME_LBA+net_runtime_sectors > CF_SHELL_EXTRA_LBA
@@ -84,7 +82,7 @@ net_store_load:
     call fat_mount_primary
     jc .bad
     mov si, net_store_path
-    mov cx, NET_STORE_BYTES
+    mov cx, SRC_CACHE_STORE-VFS_WORKER_IMAGE
     call net_file_cluster
     jc .bad
     push es
