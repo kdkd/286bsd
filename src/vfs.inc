@@ -1816,6 +1816,14 @@ vfs_read_span:
     je cf_read_cached
     cmp ax, VFS_DISK
     je cf_read_cached
+%ifdef CF_CACHE_SOURCE_SECTORS
+    ; Source executables can stage over the cache in the STORE segment.
+    push ax
+    mov ax, es
+    cmp ax, STORE_SEG
+    pop ax
+    jne cf_read_cached
+%endif
 %endif
     push es
     push di

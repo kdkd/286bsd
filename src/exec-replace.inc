@@ -504,7 +504,7 @@ execl_stage_source:
     push word STORE_SEG
     pop es
     mov di, SRC_CACHE_STORE
-    call exec_stage_cache_clear
+    call cf_clear_read_caches
     jmp short .copy
 .large:
     call exec_large_window
@@ -565,7 +565,7 @@ source_exec_stage:
     stc
     jmp .done
 
-exec_stage_cache_clear:
+cf_clear_read_caches:
     mov word [src_cache_lba], 0
     mov byte [fat_cache_valid], 0
     push cx
@@ -711,7 +711,7 @@ execl_stage_fat:
     ; The executable staging area covers the FAT and CF caches.
     ; Read FAT sectors directly into the kernel bounce buffer.
     mov byte [fat_cache_bypass], 1
-    call exec_stage_cache_clear
+    call cf_clear_read_caches
     push bp
     push cx
     mov bp, bx

@@ -38,9 +38,11 @@ shell mounts the source catalog during startup. `srcmount` can reload it.
 The kernel reads the source index a sector at a time using a 512-byte
 cache in conventional memory. Shell commands and native programs search
 new indexes by pathname order. Directory listings start at the indexed
-prefix and read its matching records. New CF images pack adjacent source
-files into shared sectors and use free sectors beyond the spool groups
-when needed.
+prefix and read its matching records. The split CF build shares its four
+data cache slots among source files, root files, and writable storage.
+`srcmount` clears cached reads before reloading the catalog. New CF
+images pack adjacent source files into shared sectors and use free
+sectors beyond the spool groups when needed.
 Release images store native programs under `/usr/local/bin` in this
 catalog. The kernel loads their code on execution, so they use no
 writable spool slots. Put local builds in `/spool/bin` to find them first

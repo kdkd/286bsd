@@ -3,6 +3,11 @@
 %define SRCFS_EXTRA_LBA 1152
 %define SRCFS_MAX 1024
 %ifdef CF_COMMAND_OVERLAYS
+    %ifndef CF_READ_ONLY_CACHE
+        %define CF_CACHE_SOURCE_SECTORS 1
+    %endif
+%endif
+%ifdef CF_COMMAND_OVERLAYS
 %if CF_SHELL_AS_LBA < SRCFS_EXTRA_LBA || CF_SHELL_AS_LBA >= SRCFS_LBA
     %error The assembler overlay overlaps the source index or bootstrap records
 %endif
@@ -32,9 +37,11 @@ proc_src_mount:
 %endif
 %ifdef CF_COMMAND_OVERLAYS
     inc word [src_generation]
+    call cf_clear_read_caches
+%else
+    mov word [src_cache_lba], 0
 %endif
     mov word [src_count], 0
-    mov word [src_cache_lba], 0
 %ifndef CF_ROOT
     mov byte [src_from_dos], 0
     cmp word [dos_tree_length], 0
@@ -298,6 +305,12 @@ proc_src_read:
     cmp ax, [user_sizes+bx]
     ja .invalid
     jcxz .empty
+%ifdef CF_CACHE_SOURCE_SECTORS
+    ; The user destination cannot overlap the cache and staging buffer.
+    mov es, [user_alias+bx]
+    call cf_read_cached
+    jc .invalid
+%else
     push bx
     push cx
     push di
@@ -317,6 +330,7 @@ proc_src_read:
     add si, swap_sector
     mov ax, cx
     rep movsb
+%endif
     jmp sys_return
 .empty:
     jmp vfs_empty
