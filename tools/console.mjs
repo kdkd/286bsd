@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { closeSync, mkdtempSync, openSync, readFileSync, readSync, rmSync, writeSync } from 'node:fs';
+import { closeSync, mkdtempSync, openSync, readFileSync, readSync, rmSync, writeFileSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
@@ -17,6 +17,11 @@ const scratch = mkdtempSync(join(tmpdir(), '286bsd-vga-'));
 const serial = join(scratch, 'serial.txt');
 const video = join(scratch, 'vga.bin');
 const disk = cf ? process.argv[4] : virtual ? 'build/boot-at-test.img' : 'build/boot-test.img';
+if (cf && splitShell) {
+  const fixture = join(scratch, 'ansi-attrs');
+  writeFileSync(fixture, '\x1b[0m\x1b[31;44mA\x1b[7mB\x1b[7mC\x1b[27mD\x1b[0mE\r\n');
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'ansi-attrs', fixture]);
+}
 const guest = spawn(qemu, [
   '-machine', 'isapc', '-cpu', '486', '-m', cf ? '1M' : '9M', '-boot', cf ? 'c' : 'a', '-no-reboot',
   '-drive', 'file=' + disk + (cf ? ',if=ide,format=raw' : ',if=floppy,format=raw,readonly=on'),
@@ -119,13 +124,13 @@ async function checkVirtualConsoles() {
       guest.stdin.write('pmemsave 0x' + address.toString(16) + ' 4000 "' + frame + '"\n');
       const bytes = await readWhen(frame, (data) => data.length === 4000);
       cells = bytes.filter((_, offset) => offset % 2 === 0).toString('latin1');
-      if (ready(cells)) return;
+      if (ready(cells)) return bytes;
       await pause(35);
     } while (Date.now() < deadline);
     throw new Error('Unexpected ttyv' + page + ' contents: ' + cells.trimEnd().slice(-640));
   }
   async function type(text) {
-    const names = { ' ': 'spc', '/': 'slash', '-': 'minus' };
+    const names = { ' ': 'spc', '/': 'slash', '-': 'minus', '.': 'dot' };
     for (const character of text) await key(names[character] ?? character);
   }
 
@@ -200,6 +205,28 @@ async function checkVirtualConsoles() {
         await key('alt-f1');
       });
       console.log('Passed: a damaged template did not lose either console session.');
+    }
+    if (splitShell) {
+      const marker = '--More--';
+      await type('more /usr/src/docs/command-tour.md');
+      await key('ret');
+      const screen = await waitForPage(0, (cells) => cells.includes(marker));
+      const cells = screen.filter((_, offset) => offset % 2 === 0).toString('latin1');
+      const start = cells.indexOf(marker) * 2 + 1;
+      for (let char = 0; char < marker.length; char++) assert.equal(screen[start + 2 * char], 0x70);
+      await key('q');
+      await readWhen(serial, (bytes) => bytes.toString().endsWith('at286% '));
+      await type('cat /spool/ansi-attrs');
+      await key('ret');
+      const attributes = await waitForPage(0, (cells) => cells.includes('ABCDE'));
+      const text = attributes.filter((_, offset) => offset % 2 === 0).toString('latin1');
+      const row = text.indexOf('ABCDE') * 2 + 1;
+      const colors = Array.from({length: 5}, (_, index) => attributes[row + 2 * index]);
+      assert.deepEqual(colors, [0x14, 0x41, 0x41, 0x14, 0x07]);
+      await type('rm /spool/ansi-attrs');
+      await key('ret');
+      await readWhen(serial, (bytes) => bytes.toString().endsWith('at286% '));
+      console.log('Passed: the VGA pager uses reverse video, and SGR 7, 27 and 0 preserve or restore the selected colors.');
     }
     await type('edit /spool/note');
     await key('ret');

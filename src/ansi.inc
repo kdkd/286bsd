@@ -166,7 +166,7 @@ vga_ansi:
     mov cx, dx
     add cx, 2
 .erase:
-    mov ah, [VGA_STATE(vga_attr)]
+    call vga_cell_attr
     mov al, 32
     shr cx, 1
     rep stosw
@@ -178,38 +178,66 @@ vga_ansi:
     je .done
     mov cx, [VGA_STATE(vga_second)]
 .sgr:
-    test cx, cx
-    jnz .bright
-    mov byte [VGA_STATE(vga_attr)], 7
+%ifdef NO_NIC
+    lea si, [bp+vga_attr]
+%else
+    mov si, vga_attr
+%endif
+    jcxz .reset
+    cmp cx, 7
+    jne .reverse_off
+    or byte [si], 0x80
+    ret
+.reset:
+    mov byte [si], 7
+    ret
+.reverse_off:
+    cmp cx, 27
+    jne .bright
+    and byte [si], 0x7f
     ret
 .bright:
     cmp cx, 1
     jne .normal
-    or byte [VGA_STATE(vga_attr)], 8
+    or byte [si], 8
     ret
 .normal:
     cmp cx, 22
     jne .foreground
-    and byte [VGA_STATE(vga_attr)], 0xf7
+    and byte [si], 0xf7
     ret
 .foreground:
     sub cx, 30
     cmp cx, 7
     ja .background
-    mov si, cx
-    mov al, [vga_colors+si]
-    and byte [VGA_STATE(vga_attr)], 0xf8
-    or [VGA_STATE(vga_attr)], al
+    mov bx, cx
+    mov al, [vga_colors+bx]
+    and byte [si], 0xf8
+    or [si], al
     ret
 .background:
     sub cx, 10
     cmp cx, 7
     ja .done
-    mov si, cx
-    mov al, [vga_colors+si]
+    mov bx, cx
+    mov al, [vga_colors+bx]
     shl al, 4
-    and byte [VGA_STATE(vga_attr)], 0x8f
-    or [VGA_STATE(vga_attr)], al
+    and byte [si], 0x8f
+    or [si], al
+    ret
+
+; Bit 7 stores reverse video. Emit the current colors with their places
+; exchanged and leave the foreground intensity in its hardware position.
+vga_cell_attr:
+    mov ah, [VGA_STATE(vga_attr)]
+    test ah, ah
+    jns .done
+    mov al, ah
+    and al, 8
+    and ah, 0x77
+    rol ah, 4
+    or ah, al
+.done:
     ret
 
 vga_colors db 0,4,2,6,1,5,3,7

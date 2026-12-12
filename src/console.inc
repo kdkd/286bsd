@@ -212,7 +212,7 @@ console_tty_putchar:
     je .tab
     cmp bl, 32
     jb .finish
-    mov ah, [VGA_STATE(vga_attr)]
+    call vga_cell_attr
     mov al, bl
     stosw
     jmp .maybe_scroll
@@ -223,7 +223,7 @@ console_tty_putchar:
     mov ax, 8
     sub ax, cx
     mov cx, ax
-    mov ah, [VGA_STATE(vga_attr)]
+    call vga_cell_attr
     mov al, 32
     rep stosw
     jmp .maybe_scroll
