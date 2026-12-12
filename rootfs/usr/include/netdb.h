@@ -51,6 +51,12 @@ struct servent {
     char *s_proto;
 };
 
+struct protoent {
+    char *p_name;
+    char **p_aliases;
+    int p_proto;
+};
+
 int getaddrinfo(const char *, const char *, const struct addrinfo *, struct addrinfo **);
 int getnameinfo(const struct sockaddr *, socklen_t, char *, size_t,
     char *, size_t, int);
@@ -58,6 +64,11 @@ void freeaddrinfo(struct addrinfo *);
 const char *gai_strerror(int);
 struct servent *getservbyname(const char *, const char *);
 struct servent *getservbyport(int, const char *);
+struct protoent *getprotoent(void);
+struct protoent *getprotobyname(const char *);
+struct protoent *getprotobynumber(int);
+void setprotoent(int);
+void endprotoent(void);
 #endif
 
 #endif

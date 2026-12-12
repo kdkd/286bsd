@@ -48,7 +48,7 @@ static int read_record(FILE *file, char *line)
     return 0;
 }
 
-static int parse_port(const char *text, unsigned short *port)
+static int parse_number(const char *text, unsigned int limit, unsigned short *number)
 {
     unsigned int value = 0;
     unsigned int digit;
@@ -57,11 +57,19 @@ static int parse_port(const char *text, unsigned short *port)
         return 0;
     do {
         digit = (unsigned int)(*text++ - '0');
-        if (digit > 9 || value > (65535U - digit) / 10)
+        if (digit > 9 || value > (limit - digit) / 10)
             return 0;
         value = 10 * value + digit;
     } while (*text);
-    *port = htons(value);
+    *number = value;
+    return 1;
+}
+
+static int parse_port(const char *text, unsigned short *port)
+{
+    if (!parse_number(text, 65535U, port))
+        return 0;
+    *port = htons(*port);
     return 1;
 }
 
@@ -178,6 +186,102 @@ struct servent *getservbyname(const char *name, const char *protocol)
 struct servent *getservbyport(int port, const char *protocol)
 {
     return find_service(NULL, (unsigned short)port, protocol);
+}
+
+static FILE *protocol_file;
+static int protocol_stayopen;
+
+void setprotoent(int stayopen)
+{
+    if (protocol_file) {
+        fseek(protocol_file, 0L, SEEK_SET);
+        clearerr(protocol_file);
+    } else {
+        protocol_file = fopen("/etc/protocols", "r");
+    }
+    protocol_stayopen |= stayopen != 0;
+}
+
+void endprotoent(void)
+{
+    if (protocol_file) {
+        fclose(protocol_file);
+        protocol_file = NULL;
+    }
+    protocol_stayopen = 0;
+}
+
+struct protoent *getprotoent(void)
+{
+    static struct {
+        struct protoent entry;
+        char line[RECORD_BYTES];
+        char *aliases[RECORD_BYTES / 2];
+    } *result;
+    char *rest, *name, *entry, *alias;
+    char **next;
+    unsigned short number;
+
+    if (!protocol_file)
+        protocol_file = fopen("/etc/protocols", "r");
+    if (!protocol_file)
+        return NULL;
+    if (!result) {
+        result = malloc(sizeof(*result));
+        if (!result)
+            return NULL;
+    }
+    while (read_record(protocol_file, result->line)) {
+        rest = result->line;
+        name = field(&rest);
+        entry = field(&rest);
+        if (!name || !entry || !parse_number(entry, 255, &number))
+            continue;
+        next = result->aliases;
+        while ((alias = field(&rest)) != NULL)
+            *next++ = alias;
+        *next = NULL;
+        result->entry.p_name = name;
+        result->entry.p_aliases = result->aliases;
+        result->entry.p_proto = number;
+        return &result->entry;
+    }
+    return NULL;
+}
+
+static struct protoent *find_protocol(const char *name, int number)
+{
+    struct protoent *result;
+    char **alias;
+
+    setprotoent(0);
+    while ((result = getprotoent()) != NULL) {
+        if (!name) {
+            if (result->p_proto == number)
+                break;
+            continue;
+        }
+        if (!strcmp(result->p_name, name))
+            break;
+        alias = result->p_aliases;
+        while (*alias && strcmp(*alias, name))
+            ++alias;
+        if (*alias)
+            break;
+    }
+    if (!protocol_stayopen)
+        endprotoent();
+    return result;
+}
+
+struct protoent *getprotobyname(const char *name)
+{
+    return name && *name ? find_protocol(name, 0) : NULL;
+}
+
+struct protoent *getprotobynumber(int number)
+{
+    return number >= 0 && number <= 255 ? find_protocol(NULL, number) : NULL;
 }
 
 static int lookup_hosts(const char *name, struct in_addr *address,
