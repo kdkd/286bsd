@@ -1,0 +1,26 @@
+SOELIM(1)                  286BSD Commands                  SOELIM(1)
+
+NAME
+     soelim - expand roff file inclusion requests
+
+SYNOPSIS
+     soelim [file ...]
+
+DESCRIPTION
+     Copy the specified text files to standard output and replace each
+     line of the form .so path with the contents of the named file.
+     Relative paths are resolved from the current working directory.
+     With no files, or when a file operand is -, read standard input.
+
+     Put .so at the beginning of the line. Spaces and tabs may surround
+     the pathname. Requests must fit in 127 bytes including any newline.
+     An include may contain further requests, up to five levels deep.
+     If an included file cannot be opened, or the depth limit is reached,
+     soelim prints a diagnostic and copies the original request.
+
+EXIT STATUS
+     The exit status is 0 on success or 1 if a file could not be read,
+     the include depth limit was reached, or output failed.
+
+SEE ALSO
+     cat(1), col(1), man(1)

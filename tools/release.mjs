@@ -21,7 +21,7 @@ const serverOnly = serverOutput || xtideRelease;
 const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'join', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'bcd', 'caesar', 'calendar', 'column', 'comm', 'compress', 'diff', 'du', 'factor', 'fish', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'install', 'lam', 'look', 'm4', 'morse', 'nl', 'npxbench', 'number', 'paste', 'patch', 'pax', 'pig', 'pom', 'ppt', 'primes', 'random', 'rev', 'reversi', 'sha256', 'sievebench', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
+const extraPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'bcd', 'caesar', 'calendar', 'column', 'comm', 'compress', 'diff', 'du', 'factor', 'fish', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'install', 'lam', 'look', 'm4', 'morse', 'nl', 'npxbench', 'number', 'paste', 'patch', 'pax', 'pig', 'pom', 'ppt', 'primes', 'random', 'rev', 'reversi', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
 const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'column', 'comm', 'compress', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'fetch-http', 'finger', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'guesthttpd', 'hangman', 'hd', 'httpd', 'install', 'irc', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'pig', 'pom', 'ppt', 'primes', 'printf', 'rdate', 'rev', 'reversi', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'timeserver', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
 const workstationPrograms = [...new Set([...ports, ...extraPorts, 'tr'])];
 const serverPrograms = [...new Set([...workstationPrograms, ...serverPorts])];
@@ -409,6 +409,16 @@ async function installWorkstation(image) {
     await command('echo alpha | paste -d , - -', '\r\nalpha,\r\n');
     await command("printf 'one\\n\\ntwo\\n' | nl -ba -nrz -w2 -s:", '\r\n01:one\r\n02:\r\n03:two\r\n');
     await command('man nl | head -n 1', '\r\nNL(1)');
+    await command("printf 'inner\\n' > /spool/roff-leaf");
+    await command("printf 'middle\\n.so /spool/roff-leaf\\n' > /spool/roff-body");
+    await command("printf 'start\\n.so /spool/roff-body\\nend\\n' | soelim",
+      '\r\nstart\r\nmiddle\r\ninner\r\nend\r\n');
+    await command("printf '.so /spool/roff-absent\\n' > /spool/roff-missing");
+    await command('soelim /spool/roff-missing > /spool/roff-output', 'cannot open include');
+    await command('echo $?', '\r\n1\r\n');
+    await command('cmp /spool/roff-missing /spool/roff-output && echo request-kept', '\r\nrequest-kept\r\n');
+    await command('rm /spool/roff-leaf /spool/roff-body /spool/roff-missing /spool/roff-output');
+    await command('man soelim | head -n 1', '\r\nSOELIM(1)');
     await command('yes BSD | head -n 3', '\r\nBSD\r\nBSD\r\nBSD\r\n');
     await command('yes BSD | command head -n 2', '\r\nBSD\r\nBSD\r\n');
     await command('yes BSD | command -- command /usr/bin/head -n 2', '\r\nBSD\r\nBSD\r\n');
@@ -524,6 +534,7 @@ async function packagePrograms(image, seed, names, { net = 0, vtSwap = 0 } = {})
     await command('which nl', '\r\n/usr/local/bin/nl\r\n');
     await command('whatis nl', '\r\nnl(1) - number lines\r\n');
     await command('whatis pom', '\r\npom(6) - display the phase of the Moon\r\n');
+    await command('whatis soelim', '\r\nsoelim(1) - expand roff file inclusion requests\r\n');
     await command('whatis whereis', '\r\nwhereis(1) - find binaries, manuals, and sources\r\n');
     await command("printf 'quick apple, yellow rhythm QUEEN\\nEOF' | pig",
       '\r\nickquay appleway, yelloway ythmrhay EENQUay\r\nEOFwayat286% ');
@@ -732,9 +743,9 @@ try {
     await command('syslogd -h', '\r\nusage: syslogd\r\n');
     await command('halt', 'System halted', false);
   });
+  const server = await packagePrograms(serverImage, serverSeed, serverPrograms, { net: 1 });
   await bootImage(serverImage, checkCompress, '2M');
   await checkCompress13(serverDisk);
-  const server = await packagePrograms(serverImage, serverSeed, serverPrograms, { net: 1 });
   await bootImage(serverImage, async (command) => {
     await command('test -w /usr/www/index.html && echo writable-site', '\r\nwritable-site\r\n');
     await command('fetch -o /tmp/site http://127.0.0.1/');

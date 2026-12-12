@@ -21,6 +21,9 @@ mode to use integer arithmetic on the 286.
 The packaged `lam` joins files side by side with the historical width,
 padding, separator, and record terminator options.
 [FreeBSD 2.2.8 lam source](https://cgit.freebsd.org/src/tree/usr.bin/lam/lam.c?id=8eb115465a9db8d2a05eaf5244d6e5e8a54087c2)
+The packaged `soelim` expands roff `.so` requests with a bounded include
+stack. The original command and manual are under `/usr/src/freebsd-2.2.8`.
+[FreeBSD 2.2.8 soelim source](https://cgit.freebsd.org/src/tree/usr.bin/soelim/soelim.c?id=8eb115465a9db8d2a05eaf5244d6e5e8a54087c2)
 The packaged `banner` reads glyphs from the FreeBSD 2.2.8 banner font
 on CF and draws them with the native C compiler's runtime. The font
 notice is in `ports/games/banner.c`.

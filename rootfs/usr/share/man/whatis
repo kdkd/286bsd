@@ -118,6 +118,7 @@ sh(1) - run shell commands and scripts
 sha256(1) - calculate a SHA-256 message digest
 sh-cf(1) - disk-loaded shell features
 snprintf(3) - format text and numbers in a bounded buffer
+soelim(1) - expand roff file inclusion requests
 split(1) - divide a file into pieces by byte or line count
 stat(1) - display file size and type
 stty(1) - report terminal settings or set the console baud rate
