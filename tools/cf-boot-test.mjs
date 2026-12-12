@@ -6241,10 +6241,10 @@ async function checkMakeConditionals(serial) {
     const emptiness = 'make -f /spool/condition-empty.mk';
     await command(emptiness, '\r\nempty:yes:c:none:yes:yes\r\n');
     await command(`${emptiness} VALUE="from command line"`, '\r\nvalue:yes:c:none:yes:yes\r\n');
-    await command(`${emptiness} LATE=1`, '\r\nlate:yes\r\n');
+    await command(`${emptiness} LATE=1`, '\r\nlate:yes:c:none:yes:yes\r\n');
     await command('export VALUE=environment', prompt);
-    await command(emptiness, '\r\nvalue:yes\r\n');
-    await command(`${emptiness} VALUE=`, '\r\nempty:yes\r\n');
+    await command(emptiness, '\r\nvalue:yes:c:none:yes:yes\r\n');
+    await command(`${emptiness} VALUE=`, '\r\nempty:yes:c:none:yes:yes\r\n');
     await command('unset VALUE', prompt);
     const paths = 'make -C /spool -f condition-path.mk';
     await command(paths, '\r\nstock:yes\r\n');
