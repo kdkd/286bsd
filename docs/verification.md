@@ -30,12 +30,15 @@ make test-native-xtide-admin FREEDOS_IMG=/path/to/x86BOOT.img
 make test-native-server-shell FREEDOS_IMG=/path/to/x86BOOT.img
 make test-native-server-selfhost FREEDOS_IMG=/path/to/x86BOOT.img
 make test-httpd
+make test-irc
 ```
 
 The QEMU tests use Ethernet frames over an inherited socket, so host
 socket binding is unnecessary. They exercise multiple Telnet logins,
 session isolation, job control, ICMP in both directions, shared files,
 pipes, device logs, native program sharing and execution, and reconnect.
+The IRC test uses a loopback listener and compiles the client inside
+the 1 MiB server guest.
 The Telnet capacity test fills every slot, checks that an additional
 connection does not receive a login, and reuses a slot after logout.
 It runs with 1 MiB and 8 MiB to cover the conventional and extended

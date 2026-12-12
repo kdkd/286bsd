@@ -73,6 +73,7 @@ id(1) - display user and group identity
 iostat(8) - report ATA or XTIDE disk activity
 ifconfig(8) - display and configure network interfaces
 intro(1) - introduction to 286BSD commands
+irc(1) - chat on an Internet Relay Chat server
 join(1) - combine lines from sorted files on a common field
 jot(1) - print integer sequences or repeat a word
 lam(1) - laminate files side by side

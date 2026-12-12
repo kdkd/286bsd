@@ -194,6 +194,9 @@ ftp put 192.0.2.1 21 /incoming/demo.c < /spool/demo.c
 ```
 
 Run `nc 192.0.2.1 7000` to exchange bytes with a TCP peer.
+Run `irc irc.example.net alice '#retro'` to chat on an IRC server.
+Use `/join #channel`, `/msg nick text`, or `/quit` at the client.
+[IRC protocol](https://www.rfc-editor.org/rfc/rfc1459)
 
 Use `column -t -s : /etc/passwd` to align delimited fields.
 `column -c 40` arranges a list to fit a 40-column display.

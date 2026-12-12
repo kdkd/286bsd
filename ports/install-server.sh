@@ -9,4 +9,6 @@ make -f /usr/src/ports/extra/Makefile.cf server || exit 1
 cc -o /spool/bin/ftp /usr/src/ports/extra/ftpget.c || exit 1
 cc -o /spool/bin/tftpput /usr/src/ports/extra/tftpput.c || exit 1
 cc -o /spool/bin/finger /usr/src/ports/extra/finger.c || exit 1
+cc -o /spool/bin/irc /usr/src/ports/extra/irc.c || exit 1
+cp /usr/src/ports/extra/irc.1 /usr/man/man1/irc.1 || exit 1
 cc -DWHOIS_CLIENT=1 -o /spool/bin/whois /usr/src/ports/extra/finger.c

@@ -1,0 +1,27 @@
+IRC(1)                       286BSD Commands                       IRC(1)
+
+NAME
+     irc - chat on an Internet Relay Chat server
+
+SYNOPSIS
+     irc [-p port] host nick [channel]
+
+DESCRIPTION
+     Connect to an IRC server over TCP. The default port is 6667.
+     After registration, the client joins channel if supplied. Quote
+     a channel that begins with # or & so the shell passes it intact.
+
+     Ordinary lines go to the active channel.
+     /join #channel      Join a channel and make it active.
+     /msg nick text      Send a private message.
+     /raw command        Send an IRC command as typed.
+     /quit               Leave the server. Ctrl-D also quits.
+
+     The client answers keepalives and displays incoming IRC messages.
+     It uses plain TCP and replaces terminal control bytes in messages.
+
+EXAMPLE
+     irc irc.example.net alice '#retro'
+
+SEE ALSO
+     nc(1), telnet(1)

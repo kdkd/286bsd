@@ -179,3 +179,24 @@ Two connections each received this one line before the server closed
 the connection.
 
 2026-12-12 17:49:02 UTC
+
+On the same boot, the AT fetched a 3,257-byte native IRC client from
+the local serial relay and verified the file checksum. The AT used
+its NE2000 to chat with a private IRC test peer on the relay.
+
+at286% /usr/irc-at-probe -p 20986 192.168.1.207 at286 '#atworks'
+:relay 001 at286 :IBM AT welcome
+Message from the 6 MHz AT
+:relay!u@relay PRIVMSG #atworks :The relay received your message
+/quit
+at286% echo $?
+0
+
+The relay received these IRC lines from the AT.
+
+NICK at286
+USER at286 0 * :at286
+JOIN #atworks
+PONG :real-286
+PRIVMSG #atworks :Message from the 6 MHz AT
+QUIT

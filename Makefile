@@ -375,6 +375,12 @@ test-httpd:
 	    $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 NE2K_BASE=0x300 DISK="$$scratch/disk.img" && \
 	    $(NODE) tools/httpd-test.mjs "$$scratch/disk.img" "$(QEMU)"
 
+.PHONY: test-irc
+test-irc:
+	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
+	    $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 NE2K_BASE=0x300 NE2K_IRQ=9 DISK="$$scratch/disk.img" && \
+	    $(NODE) tools/irc-test.mjs "$$scratch/disk.img" "$(QEMU)"
+
 build/boot-test.img: src/boot-test.asm build/286BSD.COM
 	$(NASM) -f bin -o $@ $<
 
