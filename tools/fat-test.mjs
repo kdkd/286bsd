@@ -1227,13 +1227,13 @@ try {
     ftruncateSync(fd, (bsdStart + minSpoolSectors) * bytesPerSector);
     const sourceHeader = Buffer.alloc(bytesPerSector);
     const sourceOffset = (bsdStart + sourceLba) * bytesPerSector;
-    const legacyTree = join(scratch, 'legacy-tree.nsk');
-    execFileSync(process.execPath, ['tools/mkbuilddisk.mjs', '--tree', legacyTree]);
-    const legacySource = readFileSync(legacyTree);
-    assert.equal(legacySource[14], 0x31, 'Expected a sector-aligned version 1 source tree');
-    legacySource.copy(sourceHeader, 0, 0, bytesPerSector);
+    const sourceTree = join(scratch, 'source-tree.nsk');
+    execFileSync(process.execPath, ['tools/mkbuilddisk.mjs', '--tree', sourceTree]);
+    const sourceBytes = readFileSync(sourceTree);
+    assert.equal(sourceBytes[14], 0x32, 'Expected a packed version 2 source tree');
+    sourceBytes.copy(sourceHeader, 0, 0, bytesPerSector);
     sourceHeader[26] = 0;
-    assert.equal(writeSync(fd, legacySource, 0, legacySource.length, sourceOffset), legacySource.length);
+    assert.equal(writeSync(fd, sourceBytes, 0, sourceBytes.length, sourceOffset), sourceBytes.length);
     assert.equal(writeSync(fd, sourceHeader, 0, sourceHeader.length, sourceOffset), sourceHeader.length);
     const index = Buffer.alloc(sourceHeader.readUInt16LE(20) * 64);
     const indexOffset = sourceOffset + bytesPerSector;
@@ -1256,7 +1256,7 @@ try {
       await command('./a.out', 'at286% ');
       await command('echo $?', '\r\n0\r\n');
     });
-    console.log('Passed: the minimum CF partition supports its first spool group and unsorted version 1 source indexes.');
+    console.log('Passed: the minimum CF partition supports its first spool group and unsorted packed source indexes.');
   } finally {
     closeSync(fd);
   }
