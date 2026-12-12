@@ -10,12 +10,13 @@ Try a game or the local compiler.
     echo 'quick apple' | pig
     reversi
     zrun /usr/midnight.z3
-    cc -o hello hello.c
+    make
     ./hello
 
 The packaged disk images include the games and sample story. In
 reversi, enter a square such as d3, or type ? for legal moves. Change
-the C example with vi hello.c and run the same cc command to rebuild it.
+the C example with vi hello.c and run make again to rebuild it. Use
+make clean to remove the executable.
 
 Use help and ls /usr/local/bin to see available programs. man cc
 covers the native compiler. On the server image, try man fetch,

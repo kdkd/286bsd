@@ -3492,6 +3492,13 @@ async function checkTelnetCapacity(expected) {
     await login(client, 'guest');
     await command('tty', '/dev/ttyp' + tty, client);
     await command('echo "$USER:$LOGNAME:$SHELL"', '\r\nguest:guest:/bin/sh\r\n', client);
+    if (tty === 0) {
+      await command('make', 'cc: wrote hello', client);
+      await command('./hello', '\r\nHello from the guest home.\r\n', client);
+      await command('make clean', 'rm -f hello', client);
+      await command('test ! -e hello && echo clean', '\r\nclean\r\n', client);
+      console.log('Passed: a new guest can build and clean the example in its home directory.');
+    }
     await command('profile-hello', '\r\nHello from the 80286.\r\n', client);
     connected.push(client);
   }
