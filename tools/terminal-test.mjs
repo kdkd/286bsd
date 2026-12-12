@@ -5,7 +5,7 @@ export async function checkLoginProfile(command, client) {
   await command('env', '\r\nPATH=/spool\r\n', client);
   const restarted = await command('fault', 'user task faulted', client);
   assert.doesNotMatch(restarted, /logged in with profile/);
-  await command('env', '\r\nPATH=/bin:/sbin:/usr/bin:/usr/sbin:/home/guest/bin\r\n', client);
+  await command('env', '\r\nPATH=/bin:/sbin:/usr/bin:/usr/sbin:/home/guest/bin:/usr/local/bin\r\n', client);
   console.log('Passed: a Telnet login reads its private .profile once.');
 }
 
