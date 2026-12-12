@@ -207,6 +207,10 @@ proc_fd_open:
     test word [bp+F_CX], O_TRUNC
     jnz vfs_open_invalid
 .path:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [bp+F_DX], EXEC_INPUT_PIPE
+    je vfs_open_capture
+%endif
     call vfs_copy_path
     jc vfs_open_invalid
     mov bx, [current]
@@ -259,6 +263,38 @@ vfs_open_invalid:
     jmp syscall.invalid
 
 %ifdef CF_COMMAND_OVERLAYS
+; Pin the caller's spilled pipeline as a shell descriptor before starting
+; another capture, which releases the traditional per-terminal input pin.
+vfs_open_capture:
+    cmp bx, 2*TTY_COUNT
+    jae vfs_open_invalid
+    cmp word [bp+F_CX], O_RDONLY
+    jne vfs_open_invalid
+    call vfs_free_descriptor
+    jc vfs_open_invalid
+    mov [vfs_open_slot], di
+    mov ax, [bp+F_DI]
+    test ax, ax
+    jnz .buffer
+    call vfs_pin_capture
+    jc vfs_open_invalid
+    mov ax, [vfs_open_number]
+    jmp sys_return
+.buffer:
+    mov cx, [bp+F_SI]
+    cmp cx, PIPE_CAPACITY
+    ja vfs_open_invalid
+    mov di, ax
+    call vfs_user_span.address
+    jc vfs_open_invalid
+    mov dx, RAM_PIPE_MARKER
+    call ram_snapshot
+    jc vfs_open_invalid
+    mov di, dx
+    mov word [ss:di+RAM_FILE], -1
+    call vfs_save_descriptor
+    jmp vfs_open_result
+
 ; Find a numeric descriptor and an unused open file description.
 ; Neither is committed until the backend has opened successfully.
 vfs_free_descriptor:
@@ -267,11 +303,20 @@ vfs_free_descriptor:
     mov si, [bp+F_BX]
     cmp si, VFS_FD_AUTO
     je .allocate
+    cmp si, VFS_FD_INTERNAL
+    je .internal
     mov [vfs_open_number], si
     call vfs_find_handle
     jmp .checked
 .allocate:
     call vfs_free_handle
+    jmp .checked
+.internal:
+    call vfs_worker_state
+    add di, FILE_NAME+2*VFS_FDS
+    mov cx, VFS_STORAGE_FDS-VFS_FDS
+    mov ax, VFS_SHELL_FD_LAST+1
+    call vfs_free_handle.scan
 .checked:
     jc .done
     mov [vfs_open_handle], di
@@ -283,15 +328,15 @@ vfs_free_handle:
     call vfs_worker_state
     add di, FILE_NAME
     mov cx, VFS_FDS
-.slot:
+    mov ax, VFS_FDS+3
+.scan:
     cmp word [ss:di], 0
     je .found
     add di, 2
-    loop .slot
+    loop .scan
     stc
     ret
 .found:
-    mov ax, VFS_FDS+3
     sub ax, cx
     mov [vfs_open_number], ax
     clc
@@ -384,7 +429,7 @@ vfs_bind_input:
     mov si, [es:si+EXEC_LAUNCH_INPUT]
     test si, si
     jz .done
-    cmp si, VFS_FDS+2
+    cmp si, VFS_SHELL_FD_LAST
     jbe .descriptor
     call vfs_free_description
     jc .done
@@ -411,6 +456,12 @@ vfs_bind_input:
     xor ax, ax
     jmp vfs_bind_output.duplicate_open
 .pipe:
+    call vfs_pin_capture
+    jc .restore
+    or byte [ss:di+VFS_MODE], VFS_MODE_PIPE
+    jmp .restore
+
+vfs_pin_capture:
     mov bx, [pipe_record+bx]
     test bx, bx
     jz .missing
@@ -420,12 +471,12 @@ vfs_bind_input:
     mov ax, VFS_SPOOL
     xor cx, cx
     call vfs_save_descriptor
-    or byte [ss:di+VFS_MODE], VFS_MODE_PIPE
     call vfs_attach_description
-    jmp .restore
+    clc
+    ret
 .missing:
     stc
-    jmp .restore
+    ret
 
 ; Bind each worker output to the selected open description.
 vfs_bind_output:
@@ -488,7 +539,13 @@ vfs_bind_output:
     ret
 .duplicate_open:
     push ax
+    push bx
+    cmp si, VFS_FDS+2
+    jbe .lookup
+    mov bx, [current]
+.lookup:
     call vfs_descriptor_number
+    pop bx
     pop si
     jc .done
 .duplicate:
@@ -1483,6 +1540,7 @@ vfs_user_buffer:
     mov cx, [bp+F_CX]
 vfs_user_span:
     mov di, [bp+F_DX]
+.address:
     mov ax, di
     add ax, cx
     jc .bad
@@ -1518,7 +1576,12 @@ vfs_find_handle:
     jbe .stdio
     sub si, 3
     cmp si, VFS_FDS
+    jb .indexed
+    cmp bx, 2*TTY_COUNT
     jae .bad
+    cmp si, VFS_STORAGE_FDS
+    jae .bad
+.indexed:
     shl si, 1
     call vfs_worker_state
     add di, FILE_NAME

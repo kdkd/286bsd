@@ -152,8 +152,8 @@ overlay_prepare_group:
     clc
     ret
 
-; The final group shares the pipeline's input and output with one command.
-; Leave a placeholder so the operator parser can consume outer redirects.
+; Leave a placeholder for outer redirects and pass the body to the
+; final stage, which runs the list with a shared input descriptor.
 prepare_final_group:
     push si
     call overlay_group_end
@@ -174,16 +174,7 @@ prepare_final_group:
     jne .invalid
 .body:
     inc bx
-    mov di, ax
-    push di
-    mov byte [di], 0
-    mov si, bx
-    push bx
-    call pipeline_simple_command
-    pop bx
-    pop si
-    mov byte [si], ')'
-    jc .invalid
+    mov si, ax
     mov byte [si], '.'
     mov [U(pipe_final_body)], bx
     mov [U(pipe_final_close)], si

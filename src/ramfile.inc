@@ -1,6 +1,26 @@
 %ifdef CF_COMMAND_OVERLAYS
 %define RAM_SCRIPT_MARKER -6
 %include "script-frame-kernel.inc"
+
+; Copy ES:DI and CX bytes into a new anonymous object of the given type.
+ram_snapshot:
+    push cx
+    push di
+    call ram_open
+    pop si
+    pop cx
+    jc .done
+    mov [ss:di+RAM_SIZE], cx
+    vfs_ram_address di
+    push ds
+    push es
+    pop ds
+    push word STORE_SEG
+    pop es
+    rep movsb
+    pop ds
+.done:
+    ret
 %endif
 
 ; A RAM file object points to its live directory record. If the name is

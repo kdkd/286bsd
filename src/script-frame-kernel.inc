@@ -17,27 +17,14 @@ proc_script_frame:
     jne .restore
     cmp word [script_frame_counts+bx], SCRIPT_FRAME_BLOCKS
     jae syscall.invalid
-    push cx
-    push di
     mov dx, RAM_SCRIPT_MARKER
-    call ram_open
-    pop si
-    pop cx
+    call ram_snapshot
     jc syscall.invalid
     mov di, dx
-    mov [ss:di+RAM_SIZE], cx
     mov ax, [script_frame_heads+bx]
     mov [ss:di+RAM_SCRIPT_NEXT], ax
     mov [script_frame_heads+bx], di
     inc word [script_frame_counts+bx]
-    vfs_ram_address di
-    push ds
-    push es
-    pop ds
-    mov ax, STORE_SEG
-    mov es, ax
-    rep movsb
-    pop ds
     jmp vfs_empty
 .restore:
     cmp word [bp+F_BX], SCRIPT_FRAME_RESTORE

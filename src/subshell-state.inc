@@ -223,6 +223,8 @@ subshell_fields:
     dw U(dot_exit), 1
     dw U(last_background_pid), 2
     dw U(pipe_length), PIPE_STATE_BYTES
+    dw U(pipe_input_active), 1
+    dw U(input_disk_path), 2
     dw U(shell_vars_used), 2
     dw 0
 subshell_space db "sh: no space to save the caller's shell state",13,10,0

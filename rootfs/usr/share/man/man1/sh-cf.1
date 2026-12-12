@@ -68,10 +68,11 @@ Put ! before a pipeline to reverse its exit status. A successful pipeline
 returns 1 and a failed pipeline returns 0. Neither result triggers set -e.
 Use set -o pipefail or sh -o pipefail to propagate the rightmost nonzero
 status in a pipeline. With pipefail off, use the final command's status.
-The final stage can be a parenthesized simple command. It reads the
-pipeline input and runs with a private shell environment. Put output
-redirection after the closing parenthesis. Within this group, eval
-can expand to one simple command using the same input and output.
+The final stage can be a parenthesized list of commands. Its commands
+share the pipeline input position and run with private shell variables.
+For example, cat FILE | (read HEADER; wc -l) counts the remaining lines.
+Put output redirection after the closing parenthesis. The group can
+contain a pipeline of its own, including through eval.
 
 Use . FILE to run a file in the current shell.
 Pathnames without a slash are sought on PATH and then in the current

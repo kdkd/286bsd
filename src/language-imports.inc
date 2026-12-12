@@ -69,7 +69,6 @@ shell_import "language_parse_line_count.number", parse_line_count.number
 shell_import "language_pipe_count", pipe_count
 shell_import "language_pipe_final_body", pipe_final_body
 shell_import "language_pipe_final_close", pipe_final_close
-shell_import "language_pipeline_simple_command", pipeline_simple_command
 shell_import "language_PIPE_MAX", PIPE_MAX
 shell_import "language_PIPE_EXPAND_INPUT", PIPE_EXPAND_INPUT
 shell_import "language_PIPE_EXPAND_OUTPUT", PIPE_EXPAND_OUTPUT

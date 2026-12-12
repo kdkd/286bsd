@@ -98,26 +98,10 @@ run_line_pipeline:
     ret
 
 eval_run:
-    cmp byte [si], 0
-    je ok
     mov byte [U(eval_active)], 1
-    cmp byte [U(pipe_final_active)], 0
-    je .ordinary
-    cmp word [U(pipe_count)], 0
-    je .ordinary
-    call pipeline_simple_command
-    jc .invalid
-    call execute_line
-    jmp .done
-.ordinary:
     call run_line_from
-.done:
     mov byte [U(eval_active)], 0
     ret
-
-.invalid:
-    mov byte [U(eval_active)], 0
-    jmp pipeline_syntax
 
 eval_active db 0
 
@@ -296,10 +280,17 @@ run_pipeline:
 %endif
     mov si, [U(input_redirect_path)]
     test si, si
+%ifdef CF_COMMAND_OVERLAYS
+    jnz .named_or_descriptor
+    mov si, [U(pipe_group_stdin)]
+    mov [U(input_redirect_path)], si
+    test si, si
+.named_or_descriptor:
+%endif
     jz .ready
 %ifdef CF_COMMAND_OVERLAYS
     ; Descriptors use their small number in place of a pathname pointer.
-    cmp si, VFS_FDS+2
+    cmp si, VFS_SHELL_FD_LAST
     ja .named_input
     mov word [U(input_disk_path)], U(descriptor_input_name)
     jmp .ready
@@ -436,6 +427,10 @@ run_pipeline:
     jmp execute_line
 %endif
 .redirect:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(pipe_final_body)], 0
+    jne run_redirected_final_group
+%endif
     push si
     mov si, [U(redirect_path)]
     mov di, U(null_path)
@@ -494,11 +489,7 @@ run_pipeline:
     call spool_write_buffer
     pop si
     jnz write_error
-%ifdef CF_COMMAND_OVERLAYS
-    call run_final_command
-%else
     call execute_line
-%endif
     push ax
     mov bx, 1
     sys SYS_CAPTURE
@@ -513,11 +504,7 @@ run_pipeline:
     call capture_redirect_flags
 %endif
     sys SYS_CAPTURE
-%ifdef CF_COMMAND_OVERLAYS
-    call run_final_command
-%else
     call execute_line
-%endif
     push ax
     mov bx, 1
     sys SYS_CAPTURE
@@ -532,60 +519,70 @@ run_final_command:
     mov si, ax
     mov bx, [U(pipe_final_close)]
     mov byte [bx], 0
+    jmp run_final_group
+
+; Keep the output descriptor live while an inner pipeline uses capture.
+run_redirected_final_group:
+    mov si, [U(redirect_path)]
+    call resolve_path
+    jc write_error
+    mov dx, si
+    mov bx, VFS_FD_INTERNAL
+    mov cx, O_WRONLY | O_CREAT | O_TRUNC
+    test byte [U(redirect_append)], REDIRECT_APPEND
+    jz .open
+    mov cx, O_WRONLY | O_CREAT | O_APPEND
+.open:
+    sys SYS_FD_OPEN
+    test ax, ax
+    js write_error
+    push ax
+    push word [U(stderr_to_null)]
+    test byte [U(redirect_append)], REDIRECT_STDERR
+    jz .stdout
+    mov byte [U(stderr_to_null)], 0
+    mov [U(stderr_descriptor)], al
+.stdout:
+    shl al, REDIRECT_FD_SHIFT
+    xchg al, [U(stdout_descriptor)]
+    push ax
+    call run_final_command
+    pop dx
+    mov [U(stdout_descriptor)], dl
+    pop word [U(stderr_to_null)]
+    pop bx
+    push ax
+    sys SYS_FD_CLOSE
+    test ax, ax
+    pop ax
+    jnz write_error
+    jmp commit_tmp
+
+run_final_group:
     push si
     xor di, di
-    call subshell_save
+    cmp word [U(input_disk_path)], U(pipe_disk_name)
+    je .open
+    mov di, U(pipe_input)
+    mov si, [U(pipe_length)]
+.open:
+    mov bx, VFS_FD_INTERNAL
+    mov dx, EXEC_INPUT_PIPE
+    xor cx, cx
+    sys SYS_FD_OPEN
     pop si
     test ax, ax
-    jz restore_saved_shell.subshell_space
+    js file_error
+    xchg ax, [U(pipe_group_stdin)]
     push ax
-    inc byte [U(pipe_final_active)]
-    call execute_line
-    dec byte [U(pipe_final_active)]
-    pop cx
-    jmp restore_saved_shell
+    call run_subshell_group
+    push ax
+    mov bx, [U(pipe_group_stdin)]
+    sys SYS_FD_CLOSE
+    pop ax
+    pop word [U(pipe_group_stdin)]
+    ret
 
-; Check that a command can use the already configured input and output.
-pipeline_simple_command:
-    push si
-    call skip_spaces
-    cmp byte [si], 0
-    je .invalid
-    xor dx, dx
-.byte:
-    call shell_arg_byte
-    jc .invalid
-    jz .word_end
-    test dh, dh
-    jnz .byte
-    cmp dl, 39
-    je .byte
-    cmp al, 96
-    je .invalid
-    cmp al, '$'
-    jne .ordinary
-    cmp byte [si], '('
-    je .invalid
-.ordinary:
-    test dl, dl
-    jnz .byte
-    mov di, U(pipeline_simple_ops)
-    mov cx, pipeline_simple_ops_end-pipeline_simple_ops
-    repne scasb
-    jne .byte
-.invalid:
-    pop si
-    stc
-    ret
-.word_end:
-    call skip_spaces
-    cmp byte [si], 0
-    jne .byte
-    pop si
-    clc
-    ret
-pipeline_simple_ops db "<>|&;()"
-pipeline_simple_ops_end:
 %endif
 
 reset_pipeline:
@@ -628,11 +625,7 @@ capture_start:
     xor bx, bx
 capture_begin:
     sys SYS_CAPTURE
-%ifdef CF_COMMAND_OVERLAYS
-    call run_final_command
-%else
     call execute_line
-%endif
     mov dx, ax
     mov bx, 1
     sys SYS_CAPTURE
@@ -1194,5 +1187,5 @@ PIPE_STATE_BYTES equ $-pipe_length
 group_source dw 0
 group_merge_stderr db 0
 group_capture_active db 0
-pipe_final_active db 0
+pipe_group_stdin dw 0
 %endif

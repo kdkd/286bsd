@@ -358,6 +358,12 @@ execute_line:
 .invoke_resolved:
     cmp word [U(input_disk_path)], 0
     je .invoke
+    mov ax, [U(input_redirect_path)]
+    test ax, ax
+    jz .disk_command
+    cmp ax, [U(pipe_group_stdin)]
+    je .invoke
+.disk_command:
     call disk_input_command
     jc disk_input_error
 .invoke:

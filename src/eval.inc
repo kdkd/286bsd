@@ -3,12 +3,14 @@ overlay_eval:
     je ok
     cmp byte [U(eval_active)], 0
     jne .nested
-    cmp byte [U(pipe_final_active)], 0
-    jne .parse
     mov ax, [U(pipe_count)]
-    or ax, [U(input_redirect_path)]
     or ax, [U(redirect_path)]
     jnz .context
+    mov ax, [U(input_redirect_path)]
+    test ax, ax
+    jz .parse
+    cmp ax, [U(pipe_group_stdin)]
+    jne .context
 .parse:
     mov di, U(eval_buffer)
 .word:

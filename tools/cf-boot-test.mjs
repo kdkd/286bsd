@@ -1697,9 +1697,17 @@ async function checkShellEval(command) {
   const plain = await command('cksum /usr/share/man/whatis', prompt);
   const sum = plain.match(/\r\n(\d+ \d+) /)[1];
   await command('cat /usr/share/man/whatis | (eval "cksum")', '\r\n' + sum + '\r\n');
-  await command('echo pipe | (cat; touch /spool/bad-eval)', 'sh:');
-  await command('test ! -e /spool/bad-eval', prompt);
+  await command('echo pipe | (cat', 'sh:');
+  await command('echo $?', '\r\n2\r\n');
+  await command('echo first | (read X; echo "$X"; echo second | cat)', '\r\nfirst\r\nsecond\r\n');
+  await command('echo outer | (exec 3< /spool/eval-out; read -u 3 A; read B; exec 3<&-; echo "$A:$B")',
+    '\r\nsaved:outer\r\n');
+  await command('write /spool/eval.c int main(void){char b[8];int n=read(0,b,8);return n!=8||read(10,b,1)!=-1||write(1,b,n)!=n;}',
+    prompt);
+  await command('cc /spool/eval.c', 'bytes of 80286 code');
+  await command('echo worker | (./a.out) >> /spool/eval-out', prompt);
   await command('echo $?', '\r\n0\r\n');
+  await command('cat /spool/eval-out', '\r\nsaved\r\nworker\r\n');
   await command('write /spool/eval.sh eval false || echo recovered', prompt);
   await command("append /spool/eval.sh eval 'true && echo continued'", prompt);
   await command('sh -e /spool/eval.sh', '\r\nrecovered\r\ncontinued\r\n');

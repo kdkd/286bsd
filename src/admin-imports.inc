@@ -44,7 +44,7 @@ admin_import "exec_path_set", exec_path_set
 admin_import "eval_active", eval_active
 admin_import "eval_buffer", eval_buffer
 admin_import "eval_run", eval_run
-admin_import "pipe_final_active", pipe_final_active
+admin_import "pipe_group_stdin", pipe_group_stdin
 admin_import "fat_block_index", fat_block_index
 admin_import "fat_cluster", fat_cluster
 admin_import "fat_dir_step", fat_dir_step
@@ -62,6 +62,7 @@ admin_import "files_end", files_end
 admin_import "identity", identity
 admin_import "init_home", init_home
 admin_import "input_disk_path", input_disk_path
+admin_import "pipe_input_active", pipe_input_active
 admin_import "input_redirect_path", input_redirect_path
 admin_import "job_pid", job_pid
 admin_import "parse_decimal_count", parse_decimal_count
