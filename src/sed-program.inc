@@ -4,6 +4,7 @@
 %define SED_ADDRESS_ALL 0
 %define SED_ADDRESS_LINES 1
 %define SED_ADDRESS_REGEXP 2
+%define SED_LITERAL_STAGE 'S'
 sed_program_buffer equ cc_source+SED_PROGRAM_BYTES
 sed_program_text equ sed_program_buffer+SED_PROGRAM_BYTES
 sed_program_limit_address equ cc_source+CC_SOURCE_MAX+1
@@ -14,7 +15,8 @@ sed_split_program:
     mov cx, [U(sed_script_count)]
     jcxz .empty
     mov bx, U(sed_scripts)
-    mov dx, U(sort_table)
+    ; The append queue is idle until the first input line runs.
+    mov dx, U(sed_appends)
 .operand:
     mov si, [bx]
 .command:
@@ -27,7 +29,7 @@ sed_split_program:
     inc si
     jmp .command
 .save:
-    cmp dx, U(sort_table)+2*SED_PROGRAM_MAX
+    cmp dx, U(sed_appends)+2*SED_PROGRAM_MAX
     jae .full
     mov di, dx
     mov [di], si
@@ -62,7 +64,7 @@ sed_split_program:
 .next:
     add bx, 2
     loop .operand
-    mov si, U(sort_table)
+    mov si, U(sed_appends)
     mov di, U(sed_scripts)
     mov cx, dx
     sub cx, si
@@ -282,20 +284,36 @@ sed_run_program:
     push di
     call sed_parse_substitution
     jc .parse_error
+    call sed_literal_pattern
+    jnc .literal
     call sed_regexp_compile
     jc .regexp_error
+    mov ax, 's'
+    jmp .substitution
+.literal:
+    mov ax, SED_LITERAL_STAGE
+.substitution:
     pop di
     cmp di, U(sed_program_limit_address)-6
     ja .discard_stage
-    mov ax, 's'
     stosw
     mov ax, [U(replace_literal)]
     stosw
     mov al, [U(replace_flags)]
     mov ah, [U(replace_delimiter)]
     stosw
+    cmp byte [di-6], SED_LITERAL_STAGE
+    je .save_literal
     call sed_pack_matcher
     jc .discard_stage
+    jmp .next
+.save_literal:
+    cmp di, U(sed_program_limit_address)-4
+    ja .discard_stage
+    mov ax, [U(search_literal)]
+    stosw
+    mov ax, [U(search_size)]
+    stosw
 .next:
     pop bx
     mov [bx], di
@@ -619,14 +637,29 @@ sed_program_line:
     jc .next
 .operation:
     lodsw
+    xor dh, dh
     cmp al, 's'
+    je .substitution
+    cmp al, SED_LITERAL_STAGE
     jne .line_command
+    inc dh
+.substitution:
+    mov [U(sed_literal_substitution)], dh
     lodsw
     mov [U(replace_literal)], ax
     lodsw
     mov [U(replace_flags)], al
     mov [U(replace_delimiter)], ah
+    test dh, dh
+    jnz .load_literal
     call sed_restore_matcher
+    jmp .find
+.load_literal:
+    lodsw
+    mov [U(search_literal)], ax
+    lodsw
+    mov [U(search_size)], ax
+.find:
     call .input_line
     call sed_find_line
     jc .next

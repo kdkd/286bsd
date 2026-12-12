@@ -710,12 +710,13 @@ filter_fold_compare:
 
 %define SED_REPLACE_ALL 1
 %define SED_REPLACE_PRINT 2
-%define SED_PROGRAM_MAX 32
+%define SED_PROGRAM_MAX 96
 
 cmd_sed:
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(sed_print_only)], 0
     mov byte [U(sed_extended)], 0
+    mov byte [U(sed_literal_substitution)], 0
     mov byte [U(sed_script_given)], 0
     mov word [U(sed_script_count)], 0
     mov word [U(sed_script_end)], U(sed_program_text)
@@ -968,19 +969,18 @@ cmd_sed:
 %ifdef CF_COMMAND_OVERLAYS
 ; Save the script before opening the input, which reuses the file buffer.
 sed_load_script:
-    call open_file
-    jc file_error
-    mov di, [U(sed_script_end)]
-    mov bx, [U(sed_script_count)]
-    cmp bx, SED_PROGRAM_MAX
+    cmp word [U(sed_script_count)], SED_PROGRAM_MAX
     jae .invalid
-    mov ax, di
-    add ax, cx
-    jc .workspace
-    cmp ax, U(sed_program_limit_address)
-    jae .workspace
+    mov di, [U(sed_script_end)]
+    mov cx, U(sed_program_limit_address)-1
+    sub cx, di
+    push di
+    call read_small_file
+    pop si
+    jc .load_error
+    mov bx, [U(sed_script_count)]
     shl bx, 1
-    mov [U(sed_scripts)+bx], di
+    mov [U(sed_scripts)+bx], si
     xor bp, bp
 .byte:
     jcxz .finish
@@ -988,7 +988,6 @@ sed_load_script:
     dec cx
     test al, al
     jz .invalid
-    stosb
     cmp al, 10
     je .newline
     cmp al, 13
@@ -1009,6 +1008,8 @@ sed_load_script:
 .invalid:
     mov si, U(sed_script_error)
     jmp sed_error
+.load_error:
+    jz file_error
 .workspace:
     mov si, U(sed_workspace_error)
     jmp sed_error
@@ -1346,7 +1347,7 @@ sed_scripts times SED_PROGRAM_MAX dw 0
 sed_before dd 0
 sed_selected dd 0
 sed_line_limit db "sed: input line too long",13,10,0
-sed_script_error db "sed: limit of 32 commands, 159 bytes per script line",13,10,0
+sed_script_error db "sed: limit of 96 commands, 159 bytes per script line",13,10,0
 %endif
 
 cmd_tr:

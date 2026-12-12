@@ -4701,7 +4701,7 @@ async function checkSedAddresses(serial) {
   const configSed = String.raw`s/%@/@@/; s/@%/@@/; s/%g$/@g/; /@g$/s/[\\&%]/\\&/g;` +
     '\n s/@@/%@/; s/@@/@%/; s/@g$/%g/';
   const configInput = 's%@VAR@%A&B%g\ns%@NAME@%literal%g\n';
-  const configured = Array.from({ length: 28 }, (_, index) => `value${index}`);
+  const configured = Array.from({ length: 90 }, (_, index) => `value${index}`);
   for (const [name, script] of [
     ['sed script', '# Selection\r\n\r\n  s/^th(i|e)rd$/third row/p  \r\n# End'],
     ['sed-empty-script', '# Pass through\n'],
@@ -4709,7 +4709,9 @@ async function checkSedAddresses(serial) {
     ['sed-program', '# Ordered substitutions\r\n  s/^th(i|e)rd$/third row/  \n\ns/row/line/p\r\n'],
     ['sed-stage-a', 's/third/change/'],
     ['sed-stage-b', 's/last/changed/'],
-    ['sed-too-many', 's/a/b/\n'.repeat(33)],
+    ['sed-too-many', 'p\n'.repeat(97)],
+    ['sed-wide-script', ('# ' + 'x'.repeat(89) + '\n').repeat(20) + 's/first/FIRST/\n'],
+    ['sed-over-workspace', ('# ' + 'x'.repeat(89) + '\n').repeat(48)],
     ['sed-dense-four', denseStage.repeat(4)],
     ['sed-dense-eight', denseStage.repeat(8)],
     ['sed-long-script', 's/a/' + 'x'.repeat(159) + '/'],
@@ -4723,7 +4725,7 @@ async function checkSedAddresses(serial) {
       '1a\\', 'queued\\', 'second', 's/^first$/FIRST/', ''].join('\r\n')],
     ['sed-append-stop', ['1a\\', 'after delete', '1d', '3a\\', 'after quit',
       '3q', '3a\\', 'unreachable', ''].join('\n')],
-    ['sed-append-all', 'a\\\ntail\n'.repeat(32)],
+    ['sed-append-all', 'a\\\ntail\n'.repeat(96)],
     ['sed-change', '2,3c\\\nchanged  \\\nsecond line\ns/last/LAST/\n'],
     ['sed-change-eof', 'a\\\nafter\n2,9c\\\nchanged\na\\\nlast stage\n'],
     ['sed-change-stop', '4q\n2,9c\\\nchanged\n'],
@@ -4778,9 +4780,11 @@ async function checkSedAddresses(serial) {
     await command("echo third | sed -f /spool/sed-stage-a -e 's/change/last/' -f /spool/sed-stage-b -e 's/changed/end/'",
       '\r\nend\r\nat286% ');
     for (const name of ['sed-too-many', 'sed-long-script']) {
-      await command('sed -f /spool/' + name + ' /spool/sed-lines', 'sed: limit of 32 commands');
+      await command('sed -f /spool/' + name + ' /spool/sed-lines', 'sed: limit of 96 commands');
       await command('echo $?', '\r\n1\r\n');
     }
+    await command('sed -f /spool/sed-over-workspace /spool/sed-lines', 'sed: script exceeds workspace');
+    await command('echo $?', '\r\n1\r\n');
     await command('sed -f /spool/sed-dense-four /spool/sed-lines', '\r\nfirst\r\n');
     await command('sed -f /spool/sed-dense-eight /spool/sed-lines', 'sed: script exceeds workspace');
     await command('echo $?', '\r\n1\r\n');
@@ -4803,6 +4807,7 @@ async function checkSedAddresses(serial) {
       ["'3s/third/THIRD/' /spool/sed-lines", 'first\r\n' + longLine + 'THIRD\r\nlast\r\n'],
       ["-n 's/third/THIRD/; /^THIRD$/p' /spool/sed-lines", 'THIRD\r\n'],
       ["'/^xx*$/d; 3s/third/THIRD/' /spool/sed-lines", 'first\r\nTHIRD\r\nlast\r\n'],
+      ["'/^third$/s/third/[&]/; 4p' /spool/sed-lines", 'first\r\n' + longLine + '[third]\r\nlast\r\nlast\r\n'],
       ['-f /spool/sed-config-set /spool/sed-config-template', configured.join(' ') + '\n'],
       ['-f /spool/sed-insert /spool/sed-lines',
         '# Added before first;  \nfirst\r\n' + longLine + 'first part\nsecond part  \nthird\r\nLAST\r\n'],
@@ -4811,7 +4816,8 @@ async function checkSedAddresses(serial) {
       ['-n -f /spool/sed-append-stop /spool/sed-lines', 'after delete\nafter quit\n'],
       ['-f /spool/sed-append-stop /spool/sed-lines', 'after delete\n' + longLine + 'third\r\nafter quit\n'],
       ['-n -f /spool/sed-append-all /dev/null', ''],
-      ['-n -f /spool/sed-append-all /spool/sed-lines', 'tail\n'.repeat(32 * 4)],
+      ['-n -f /spool/sed-append-all /spool/sed-lines', 'tail\n'.repeat(96 * 4)],
+      ['-f /spool/sed-wide-script /spool/sed-lines', 'FIRST\r\n' + longLine + 'third\r\nlast\r\n'],
       ['-f /spool/sed-change /spool/sed-lines', 'first\r\nchanged  \nsecond line\nLAST\r\n'],
       ['-n -f /spool/sed-change /spool/sed-lines', 'changed  \nsecond line\n'],
       ['-f /spool/sed-change-eof /spool/sed-lines', 'first\r\nafter\nlast stage\nafter\nafter\nchanged\nafter\n'],
@@ -4889,7 +4895,7 @@ async function checkSedAddresses(serial) {
   console.log('Passed: sed regular expression addresses select or delete lines across sectors, with quoted paths and basic or extended matching.');
   console.log('Passed: sed y transliterates literal bytes across CF sectors, preserves line terminators, and rejects malformed sets.');
   console.log('Passed: sed s accepts the p flag and combines it with -n and g, preserving line endings.');
-  console.log('Passed: sed -f reads a command after file comments, supports empty scripts, and rejects scripts above its limits.');
+  console.log('Passed: sed -f reads large script files, runs 96 commands, and checks its script and workspace limits.');
   console.log('Passed: sed runs numeric and regular expression addresses in command lists and handles the Autoconf escape script.');
   console.log('Passed: sed inserts, appends and changes text, including when EOF ends a change range.');
   console.log('Passed: sed substitution uses the earliest start and longest match, with anchors, ranges, zero-width matches and long CF lines.');

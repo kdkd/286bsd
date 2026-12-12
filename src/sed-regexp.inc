@@ -169,7 +169,7 @@ sed_regexp_substitute_line:
     mov [U(sed_cursor)], si
     test byte [U(replace_flags)], SED_REPLACE_ALL
     jz .tail
-    call rx_find
+    call sed_next_match
     jnc .match
 .tail:
     mov dx, [U(sed_cursor)]
@@ -184,11 +184,37 @@ sed_find_line:
     add cx, si
     mov [U(sed_input_end)], cx
     mov word [U(rx_skip_empty)], 0
+sed_next_match:
+    cmp byte [U(sed_literal_substitution)], 0
+    jne .literal
     jmp rx_find
+.literal:
+    mov bx, [U(rx_last)]
+    sub bx, [U(search_size)]
+.candidate:
+    cmp si, bx
+    ja .missing
+    push si
+    mov di, [U(search_literal)]
+    mov cx, [U(search_size)]
+    repe cmpsb
+    pop dx
+    je .found
+    mov si, dx
+    inc si
+    jmp .candidate
+.found:
+    mov bx, si
+    clc
+    ret
+.missing:
+    stc
+    ret
 
 sed_regexp_operators db "()|+?{*.^$["
 sed_regexp_operators_end:
 sed_extended db 0
+sed_literal_substitution db 0
 sed_cursor dw 0
 sed_input_end dw 0
 sed_match_start dw 0
