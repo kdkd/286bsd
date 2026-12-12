@@ -34,6 +34,17 @@ if [ "$part" = world ]; then
     part=all
     world=yes
 fi
+if [ "$world" = yes ] || [ "$part" = kernel ]; then
+    if [ -z "${NET_FLAGS:-}" ]; then
+        if dmesg | grep -q '^wdc0: XTIDE PIO '; then
+            NET_FLAGS=-DCF_XTIDE=1
+        fi
+        netbase=$(dmesg | sed -n 's/^ne0: .* at \(0x[0-9a-f][0-9a-f]0\).*/\1/p')
+        if [ -n "$netbase" ]; then
+            NET_FLAGS="${NET_FLAGS:-} -DNE2K_BASE=$netbase"
+        fi
+    fi
+fi
 case "$part" in
     clean)
         if [ "$obj" = /spool ]; then

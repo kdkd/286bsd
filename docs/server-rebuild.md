@@ -29,8 +29,9 @@ image's build ID. Rebuild the shell after upgrading the source image
 before using an overlay-only or kernel-only build.
 Run a full build after editing resident code that changes exported
 addresses or the resident size, or after a build stops before linking
-the shell. For an XTIDE controller and NE2000 at `0x320`, pass the
-hardware flags to the build.
+the shell. The build uses the disk controller and NE2000 address from
+the boot report. To target a different machine, pass `NET_FLAGS`.
+For example, select XTIDE and an NE2000 at `0x320` with this command.
 
 ```sh
 make NET_FLAGS="-DCF_XTIDE=1 -DNE2K_BASE=0x320" buildworld

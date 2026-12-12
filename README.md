@@ -108,9 +108,10 @@ make installworld
 
 Finish the update with `286BOOT INSTALL` in FreeDOS. The next `286BOOT`
 starts the rebuilt server, and `286BOOT STOCK` starts the original pair.
-See the server guide for the XTIDE build flags. For a smaller first build,
-`make -f Makefile world` in `/usr/src` builds the sample programs and
-kernel clock module.
+The rebuild uses the current disk controller and NE2000 address. See the
+server guide to override them for another machine. For a smaller first
+build, `make -f Makefile world` in `/usr/src` builds the sample programs
+and kernel clock module.
 
 [Rebuilding 286BSD](docs/rebuilding.md)
 [Build and install the server](docs/server-rebuild.md)

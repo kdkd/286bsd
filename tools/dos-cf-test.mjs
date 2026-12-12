@@ -872,9 +872,7 @@ async function checkNativeServerShell() {
     await command('echo $?', '\r\n1\r\n');
     await command('make -f /usr/src/sys/kern/Makefile.net-shell native-linked-kernel', prompt);
     assert.doesNotMatch(await command('echo $?', prompt), /\r\n0\r\n/);
-    await command('NET_FLAGS=-DNE2K_BASE=' + ne2kBase, prompt);
-    const buildCommand = net ? 'make NET_FLAGS=-DNE2K_BASE=' +
-      ne2kBase + ' buildworld' : 'sh /usr/src/sys/kern/rebuild-shell.sh -n';
+    const buildCommand = net ? 'make buildworld' : 'sh /usr/src/sys/kern/rebuild-shell.sh -n';
     const build = await command(buildCommand,
       prompt, true, 1500000);
     assert.match(build, /as: wrote \/spool\/net-obj\/resident-map\.sym/);
@@ -914,7 +912,8 @@ async function checkNativeServerShell() {
       assert.match(await command('echo $?', prompt), /\r\n0\r\n/, rebuilt);
       console.log('Native server shell rebuilt after moving resident addresses.');
     }
-    const link = await command('sh /usr/src/sys/kern/rebuild-shell.sh -n kernel', prompt, true, 900000);
+    const rebuildFlags = net ? '' : ' -f -DNE2K_BASE=' + ne2kBase;
+    const link = await command('sh /usr/src/sys/kern/rebuild-shell.sh -n' + rebuildFlags + ' kernel', prompt, true, 900000);
     assert.ok(link.includes('-DNE2K_BASE=' + ne2kBase + ' -I'), link);
     assert.match(link, /as: wrote \/spool\/net-obj\/linked-kernel\.com/);
     assert.match(link, /as: wrote \/spool\/spoolget\.com/);
