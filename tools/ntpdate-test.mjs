@@ -12,6 +12,18 @@ const timeService = createSocket('udp4');
 timeService.bind(0, '127.0.0.1');
 await once(timeService, 'listening');
 const sourcePort = timeService.address().port;
+let tcpTime = '2040-02-29T08:07:06Z';
+let shortTime = false;
+const tcpTimeService = createServer(async (peer) => {
+  const reply = Buffer.alloc(4);
+  reply.writeUInt32BE((Date.parse(tcpTime) / 1000 + 2208988800) >>> 0);
+  peer.on('error', error => { fixtureError = error; });
+  peer.write(reply.subarray(0, 1));
+  await delay(70);
+  peer.end(reply.subarray(1, shortTime ? 2 : 4));
+}).listen(0, '127.0.0.1');
+await once(tcpTimeService, 'listening');
+const tcpTimePort = tcpTimeService.address().port;
 const tcpAllocator = createServer().listen(0, '127.0.0.1');
 await once(tcpAllocator, 'listening');
 const telnetPort = tcpAllocator.address().port;
@@ -103,6 +115,18 @@ try {
   assert.equal(queries, 7);
   console.log('Passed: the native SNTP client queries and sets the RTC, handles the 2036 rollover and leap dates, checks replies, and denies a guest setter.');
   socket.destroy();
+  await local('cc -DRDATE -o /spool/rdate /usr/src/ports/extra/ntpdate.c', 'cc: wrote /spool/rdate');
+  const tcpQuery = ' 10.0.2.2 ' + tcpTimePort;
+  await local('/spool/rdate' + tcpQuery, '2040-02-29 08:07:06 UTC');
+  await local('date -u +%Y-%m-%d', '\r\n2037-04-05\r\n');
+  shortTime = true;
+  await local('/spool/rdate' + tcpQuery, 'rdate: unable to read the time');
+  await local('echo $?', '\r\n1\r\n');
+  shortTime = false;
+  tcpTime = '2026-12-12T08:59:11Z';
+  await local('/spool/rdate -s' + tcpQuery, '2026-12-12 08:59:11 UTC');
+  await local('date -u +%Y-%m-%d', '\r\n2026-12-12\r\n');
+  console.log('Passed: the native TCP time client handles split replies, clock setting, rollover and incomplete replies.');
   await local('write /root/rc.local /spool/ntpdate' + query, 'at286% ');
   await local('reboot', '2000-02-29 03:04:05 UTC', 30000);
   await local('date -u +%Y-%m-%d', '\r\n2000-02-29\r\n');
@@ -146,6 +170,7 @@ try {
 } finally {
   socket?.destroy();
   timeService.close();
+  tcpTimeService.close();
   qemu.kill();
   await closedQemu;
 }

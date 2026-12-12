@@ -21,6 +21,7 @@ cc -o /spool/bin/vis /usr/src/ports/extra/vis.c || exit 1
 cc -o /spool/bin/unvis /usr/src/ports/extra/unvis.c || exit 1
 cc -o /spool/bin/httpd /usr/src/ports/extra/httpd.c || exit 1
 cc -o /spool/bin/ntpdate /usr/src/ports/extra/ntpdate.c || exit 1
+cc -DRDATE -o /spool/bin/rdate /usr/src/ports/extra/ntpdate.c || exit 1
 if make -f /usr/src/ports/extra/Makefile.cf server && make -f /usr/src/ports/Makefile.cf scripttools
 then
     if cc -o /spool/bin/ftp /usr/src/ports/extra/ftpget.c && cc -o /spool/bin/tftpput /usr/src/ports/extra/tftpput.c

@@ -1,0 +1,19 @@
+RDATE(8)              286BSD System Manager's Manual              RDATE(8)
+
+NAME
+     rdate - query a TCP time server
+
+SYNOPSIS
+     rdate [-p | -s] host [port]
+
+DESCRIPTION
+     Rdate reads an RFC 868 timestamp over TCP and prints it in UTC.
+     The default port is 37. The default action and -p print the time.
+     Run rdate -s as root to set the hardware clock and print the time.
+
+EXIT STATUS
+     Rdate returns 0 on success, 1 on a network or clock error, and 2
+     for invalid arguments.
+
+SEE ALSO
+     date(1), ntpdate(1)

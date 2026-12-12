@@ -265,6 +265,10 @@ Set `ntpdate_enable=NO` in `/root/rc.conf` to skip the request or set
 and whole seconds. The command uses one unauthenticated NTP reply.
 [NTP client protocol](https://www.rfc-editor.org/rfc/rfc5905.html)
 
+Use `rdate HOST [PORT]` to print a timestamp from a TCP Time server.
+It defaults to port 37 and displays UTC. Run `rdate -s HOST` as root
+to set the hardware clock. [RFC 868 Time Protocol](https://www.rfc-editor.org/rfc/rfc868)
+
 ## XTIDE at 0x300
 
 Run `make release-xtide` to build the XTIDE server ZIP with the native

@@ -111,6 +111,23 @@ static int utc_operand(char *stamp, char *operand, char *display)
     return 0;
 }
 
+#ifdef RDATE
+static int exchange(int fd, char *address, char *stamp)
+{
+    int waitfd[3], used = 0, n;
+
+    if (connect(fd, address, 16)) return 1;
+    waitfd[0] = fd;
+    waitfd[1] = POLLIN;
+    while (used < 4) {
+        if (poll(waitfd, 1, 3000) != 1) return 1;
+        n = read(fd, stamp + used, 4 - used);
+        if (n <= 0) return 1;
+        used = used + n;
+    }
+    return 0;
+}
+#else
 static void request_stamp(char *packet)
 {
     char now[8];
@@ -152,18 +169,34 @@ static int exchange(int fd, char *address, char *reply)
     return 1;
 }
 
+#endif
+
 int main(int argc, char **argv)
 {
     char address[16], reply[NTP_BYTES], operand[14], display[26];
-    int query = 0, index = 1, port = 123, fd, status;
+    int index = 1, fd, status;
+#ifdef RDATE
+    int query = 1, port = 37;
+
+    if (argc > 1 && !strcmp(argv[1], "-s")) {
+        query = 0;
+        index++;
+    } else if (argc > 1 && !strcmp(argv[1], "-p")) index++;
+#else
+    int query = 0, port = 123;
 
     if (argc > 1 && !strcmp(argv[1], "-q")) {
         query = 1;
         index++;
     }
+#endif
     if (argc == index + 2) port = port_number(argv[index + 1]);
     if (!port || argc < index + 1 || argc > index + 2) {
+#ifdef RDATE
+        error("usage: rdate [-ps] HOST [PORT]\r\n");
+#else
         error("usage: ntpdate [-q] HOST [PORT]\r\n");
+#endif
         return 2;
     }
     memset(address, 0, 16);
@@ -171,19 +204,35 @@ int main(int argc, char **argv)
     address[1] = AF_INET;
     address[2] = port >> 8;
     address[3] = port;
+#ifdef RDATE
+    if (resolve(argv[index], &address[4])) return error("rdate: cannot resolve host\r\n");
+    fd = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (fd < 0) return error("rdate: cannot open TCP socket\r\n");
+#else
     if (resolve(argv[index], &address[4])) return error("ntpdate: cannot resolve host\r\n");
     fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (fd < 0) return error("ntpdate: cannot open UDP socket\r\n");
-    if (exchange(fd, address, reply)) return error("ntpdate: no valid reply\r\n");
+#endif
+    status = exchange(fd, address, reply);
     close(fd);
+#ifdef RDATE
+    if (status) return error("rdate: unable to read the time\r\n");
+    if (utc_operand(reply, operand, display)) return error("rdate: time outside the RTC range\r\n");
+#else
+    if (status) return error("ntpdate: no valid reply\r\n");
     if (utc_operand(&reply[NTP_TRANSMIT], operand, display)) return error("ntpdate: time outside the RTC range\r\n");
+#endif
     if (!query) {
         status = rtcset(operand);
         if (status == -2) {
             sleep(1);
             status = rtcset(operand);
         }
+#ifdef RDATE
+        if (status) return error("rdate: cannot set the clock\r\n");
+#else
         if (status) return error("ntpdate: cannot set the clock\r\n");
+#endif
     }
     write(1, display, strlen(display));
     return 0;

@@ -96,6 +96,7 @@ printf(1) - format arguments and binary bytes
 primes(6) - list prime numbers in an interval
 printf(3) - format text and numbers
 fprintf(3) - format text and numbers to a file stream
+rdate(8) - query a TCP time server
 rev(1) - reverse the bytes in each input line
 reversi(6) - play Reversi at a text terminal
 route(1) - configure and inspect IPv4 routes
