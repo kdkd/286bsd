@@ -12,8 +12,8 @@ exec_validate:
     jz .bad
     mov ax, [es:si+6]
     xor ax, EXEC_TAG ^ EXEC_ABI
-    sub ax, 7
-    cmp ax, EXEC_ABI-7
+    sub ax, EXEC_MIN_ABI
+    cmp ax, EXEC_ABI-EXEC_MIN_ABI
     ja .bad
     cmp dx, EXEC_TEXT_BYTES
     ja .bad

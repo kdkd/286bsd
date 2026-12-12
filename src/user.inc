@@ -1391,8 +1391,8 @@ native_abi_match:
     cmp ax, EXEC_HEAP_TAG
     je .done
     xor ax, EXEC_TAG ^ EXEC_ABI
-    sub ax, 3
-    cmp ax, EXEC_ABI-3
+    sub ax, EXEC_MIN_ABI
+    cmp ax, EXEC_ABI-EXEC_MIN_ABI
     ja .done
     cmp ax, ax
 .done:

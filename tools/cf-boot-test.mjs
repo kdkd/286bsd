@@ -3925,12 +3925,16 @@ async function checkNativeAbiVersions(serial) {
     await command('cc /tmp/launch.c', 'bytes of 80286 code');
     for (const [version] of versions) {
       if (version < 7) {
+        await command(`file -b /spool/v${version}`, '\r\nbinary data\r\n');
+        await command(`size /spool/v${version}`, 'No such file');
         await command(`echo K | /spool/v${version}`, prompt);
         await command('echo $?', '\r\n1\r\n');
         await command(`echo K | ./a.out /spool/v${version}`, prompt);
         await command('echo $?', '\r\n96\r\n');
         continue;
       }
+      await command(`file -b /spool/v${version}`, '\r\n286BSD native i286 executable\r\n');
+      await command(`size /spool/v${version}`, '\r\ntext data bss file\r\n');
       for (const launch of ['', './a.out ']) {
         await command(`echo K | ${launch}/spool/v${version}`, `\r\nv${version} libc and literals\r\n`);
         await command('echo $?', '\r\n43\r\n');
@@ -3938,7 +3942,7 @@ async function checkNativeAbiVersions(serial) {
     }
   });
   writeFileSync(disk, clean);
-  console.log('Passed: direct launch and execv reject ABI 5 and 6 and load ABI 7 and 8.');
+  console.log('Passed: file, size, direct launch and execv agree on the supported native executable ABIs.');
 }
 
 async function checkExtendedNativeText(serial) {
