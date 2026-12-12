@@ -5,8 +5,8 @@
 builds. Use an inactive primary MBR partition of type
 `0xda`, at least 14,848 sectors long, separate from the DOS partition.
 The default layout has 56 writable spool entries. The compact image
-includes the build sources. The release archive and full CF images
-also include the project documentation.
+includes the build sources and command tour. The release archive and
+full CF images include the rest of the project documentation.
 Write the image at the start of that partition and launch `286ATCF.COM`
 from DOS. The loader expects a CF card in True IDE mode as primary ATA
 master. The image is a partition payload, so writing it to sector zero
