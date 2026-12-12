@@ -110,11 +110,14 @@ spool_work_write:
 .transfer:
     mov al, 0x30
     mov si, di
+    ; Anonymous work pages are read back during the command and discarded.
+    inc byte [ata_skip_flush]
     push ds
     push es
     pop ds
     call ata_transfer
     pop ds
+    dec byte [ata_skip_flush]
     jc syscall.invalid
 .count:
     mov bx, [current]
