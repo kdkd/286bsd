@@ -6176,12 +6176,17 @@ async function checkMakeConditionals(serial) {
     ].join('\n')],
     ['condition-empty.mk', [
       'VALUE?=', 'ALIAS=${VALUE}', 'RECURSE=${RECURSE}',
+      'SRCS=one.c two.h', 'FALLBACK=known',
       '.if !empty(ALIAS)', 'ARM=value',
       '.elif empty(LATE)', 'ARM=empty',
       '.else', 'ARM=late', '.endif',
       '.if empty(UNDEFINED)', 'ABSENT=yes',
       '.elif empty(RECURSE)', 'ABSENT=no', '.endif',
-      'all:', '\t@echo ${ARM}:${ABSENT}', '',
+      '.if !empty(SRCS:M*.c)', 'SRC=c', '.endif',
+      '.if empty(SRCS:M*.s)', 'ASM=none', '.endif',
+      '.if !empty(UNDEFINED:U${FALLBACK})', 'DEFAULT=yes', '.endif',
+      '.if !empty(SRCS )', 'SPACE=yes', '.endif',
+      'all:', '\t@echo ${ARM}:${ABSENT}:${SRC}:${ASM}:${DEFAULT}:${SPACE}', '',
     ].join('\n')],
     ['condition-path.mk', [
       'FILE?=path (test).txt', 'CYCLE=${CYCLE}',
@@ -6234,8 +6239,8 @@ async function checkMakeConditionals(serial) {
     await command(numbers, '\r\nnew:yes\r\n');
     await command(`${numbers} VERSION=219999`, '\r\nold:yes\r\n');
     const emptiness = 'make -f /spool/condition-empty.mk';
-    await command(emptiness, '\r\nempty:yes\r\n');
-    await command(`${emptiness} VALUE="from command line"`, '\r\nvalue:yes\r\n');
+    await command(emptiness, '\r\nempty:yes:c:none:yes:yes\r\n');
+    await command(`${emptiness} VALUE="from command line"`, '\r\nvalue:yes:c:none:yes:yes\r\n');
     await command(`${emptiness} LATE=1`, '\r\nlate:yes\r\n');
     await command('export VALUE=environment', prompt);
     await command(emptiness, '\r\nvalue:yes\r\n');

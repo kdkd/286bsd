@@ -7,7 +7,7 @@ MAN1?=${PROG}.1
 DEPENDFILE?=.depend
 _BSD_CC=${CC} ${CPPFLAGS} ${CFLAGS}
 
-.if "${DEPENDFILE:M/*}" != ""
+.if !empty(DEPENDFILE:M/*)
 .sinclude "${DEPENDFILE}"
 .else
 .sinclude "${.CURDIR}/${DEPENDFILE}"

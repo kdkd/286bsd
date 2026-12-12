@@ -889,6 +889,7 @@ through 1999. The disk stores modification times in two-second increments.
 Use `.ifdef NAME`, `.ifndef NAME`, or `.if defined(NAME)` in a native
 Makefile. Use `.if empty(NAME)` to test whether a variable expands to
 an empty string. Both absent and explicitly empty variables pass.
+Use `.if empty(SRCS:M*.c)` to test the result of a make modifier.
 Use `.if exists(PATH)` to test for a file or directory. Quoted paths can
 contain spaces, and relative paths start in make's working directory.
 Use `.if "${MODE}" == "debug"` or `.elif "${MODE}" != "release"`

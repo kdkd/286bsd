@@ -117,6 +117,8 @@ make_condition_line:
     jz .bad
     test dl, MAKE_TEST_FUNCTION
     jz .end_argument
+    test dl, MAKE_TEST_EMPTY
+    jnz .empty
     call skip_spaces
     cmp byte [si], ')'
     jne .bad
@@ -126,8 +128,6 @@ make_condition_line:
     jc .bad
     push dx
     mov si, di
-    test dl, MAKE_TEST_EMPTY
-    jnz .empty
     call make_recipe_variable
     xor ax, ax
     test si, si
@@ -137,13 +137,42 @@ make_condition_line:
     pop dx
     jmp .select
 .empty:
+    ; Reuse the directive's bytes to turn its argument into a reference.
+    push dx
+    cmp byte [si], ':'
+    je .modifier
+    push si
+    call skip_spaces
+    cmp byte [si], ')'
+    jne .empty_close_error
+    inc si
+    call make_condition_end
+    pop si
+    jc .empty_error
+    mov byte [si], ')'
+    inc si
+    jmp .reference
+.modifier:
+    mov si, di
+    call make_condition_count
+    mov ah, ')'
+    mov dx, MAKE_REFERENCE_DEPTH
+    call make_reference_end
+    jc .empty_error
+    push si
+    call make_condition_end
+    pop si
+    jc .empty_error
+.reference:
+    mov byte [si], 0
+    lea si, [di-2]
+    mov word [si], '$('
+    pop dx
     call make_condition_skipped
     jnz .nonempty
-    call make_recipe_variable
-    jc .evaluated
+    push dx
     mov di, U(build_args)
-    mov dx, MAKE_REFERENCE_DEPTH-1
-    call make_recipe_text
+    call make_condition_expand
 .evaluated:
     pop dx
     jc .bad
@@ -152,9 +181,13 @@ make_condition_line:
     jne .select
     inc ax
     jmp .select
+.empty_close_error:
+    pop si
+.empty_error:
+    pop dx
+    jmp .bad
 .nonempty:
     xor ax, ax
-    pop dx
 .select:
     mov ah, dl
     and dl, MAKE_TEST_INVERT
@@ -236,7 +269,6 @@ make_condition_skipped:
 
 make_condition_end:
     call skip_spaces
-    cmp byte [si], 0
     je .done
     cmp byte [si], '#'
     je .done
@@ -521,6 +553,11 @@ make_condition_number:
     ret
 
 make_condition_expand:
+    call make_condition_count
+    mov dx, MAKE_REFERENCE_DEPTH
+    jmp make_recipe_text
+
+make_condition_count:
     mov bx, si
 .byte:
     cmp byte [bx], 0
@@ -530,8 +567,7 @@ make_condition_expand:
 .length:
     sub bx, si
     mov cx, bx
-    mov dx, MAKE_REFERENCE_DEPTH
-    jmp make_recipe_text
+    ret
 
 make_ifdef_token db ".ifdef",0
 make_ifndef_token db ".ifndef",0
