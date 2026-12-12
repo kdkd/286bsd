@@ -11134,6 +11134,19 @@ try {
       await command('echo second | tee -a /tmp/tee-test', '\r\nsecond\r\n');
       await command('cat /tmp/tee-test', '\r\nfirst\r\nsecond\r\n');
       await command('rm /tmp/tee-test', prompt);
+      await command('write /spool/tee.in skipped', prompt);
+      await command('append /spool/tee.in remaining', prompt);
+      await command('exec 3< /spool/tee.in', prompt);
+      await command('read -u 3 SKIPPED', prompt);
+      await command('tee /spool/tee.a /spool/tee.b <&3', '\r\nremaining\r\n');
+      await command('read -u 3 END', prompt);
+      await command('echo $?', '\r\n1\r\n');
+      await command('exec 3<&-', prompt);
+      await command('echo grouped | (tee -a /spool/tee.a /spool/tee.b)', '\r\ngrouped\r\n');
+      await command('cat /spool/tee.a', '\r\nremaining\r\ngrouped\r\n');
+      await command('cat /spool/tee.b', '\r\nremaining\r\ngrouped\r\n');
+      await command('rm /spool/tee.in /spool/tee.a /spool/tee.b', prompt);
+      console.log('Passed: tee copies seekable input from the current offset to every output.');
     }
     await command('rm /spool/dd.bin', prompt);
     await command('rm /spool/dd', prompt);

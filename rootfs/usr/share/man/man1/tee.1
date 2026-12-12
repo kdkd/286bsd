@@ -14,9 +14,9 @@ DESCRIPTION
 
      Use /spool for output from a disk file or a pipe backed by disk.
      Each spool file holds up to 65,535 bytes. When tee writes several
-     files, it reads the saved input once for each destination. It
-     continues copying to the other destinations after an output error
-     and returns status 1.
+     files, it reads the saved input once for each destination. With a
+     seekable input descriptor, each copy starts at the current offset.
+     It continues copying after an output error and returns status 1.
 
 EXAMPLES
      make world | tee /spool/build.log

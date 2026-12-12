@@ -48,6 +48,20 @@ cmd_tee:
     mov [U(tee_paths_end)], bx
     mov byte [U(tee_quiet)], 1
     mov word [U(tee_result)], 0
+    mov word [U(tee_input_fd)], 0
+    cmp word [U(input_disk_path)], U(descriptor_input_name)
+    jne .first_target
+    mov bx, [U(input_redirect_path)]
+    mov [U(tee_input_fd)], bx
+    xor ax, ax
+    mov [U(tee_input_offset)], ax
+    mov [U(tee_input_offset)+2], ax
+    mov dx, U(tee_input_offset)
+    mov cx, SEEK_CUR
+    sys SYS_LSEEK32
+    test ax, ax
+    js .read_error
+.first_target:
     mov bx, U(copy_operands)
 .multiple:
     mov si, [bx]
@@ -55,12 +69,27 @@ cmd_tee:
     call .target
     pop bx
     or [U(tee_result)], ax
+    call .rewind_input
+    jc .read_error
     add bx, 2
     cmp bx, [U(tee_paths_end)]
     jb .multiple
     mov byte [U(tee_quiet)], 0
     call .forward
     or ax, [U(tee_result)]
+    ret
+.rewind_input:
+    push bx
+    mov bx, [U(tee_input_fd)]
+    test bx, bx
+    jz .rewound
+    mov dx, U(tee_input_offset)
+    xor cx, cx
+    sys SYS_LSEEK32
+    cmp ax, 1
+    cmc
+.rewound:
+    pop bx
     ret
 .forward:
     mov si, U(tee_empty)
@@ -236,6 +265,8 @@ tee_empty db 0
 tee_quiet db 0
 tee_paths_end dw 0
 tee_result dw 0
+tee_input_fd dw 0
+tee_input_offset dd 0
 %else
 tee_usage db "usage: COMMAND | tee PATH",13,10,0
 %endif

@@ -45,6 +45,7 @@ shell_import "files_files_end", files_end
 shell_import "files_input_disk_path", input_disk_path
 shell_import "files_group_capture_active", group_capture_active
 shell_import "files_input_redirect_path", input_redirect_path
+shell_import "files_descriptor_input_name", descriptor_input_name
 shell_import "files_lib_atoi", lib_atoi
 shell_import "files_lib_getchar", lib_getchar
 shell_import "files_lib_putchar", lib_putchar
