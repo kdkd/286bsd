@@ -154,11 +154,27 @@ cmd_shell:
     je .spool_skip
     pop ax
 %ifdef CF_COMMAND_OVERLAYS
+    xor dx, dx
+    xchg dx, [U(case_pipe_fd)]
+    push dx
+    push word [U(case_pipe_body)]
     call script_here_document
     test ax, ax
-    jnz .return
-%endif
+    jnz .spool_close_case
     call script_command
+.spool_close_case:
+    push ax
+    mov bx, [U(case_pipe_fd)]
+    test bx, bx
+    jz .spool_restore_case
+    sys SYS_FD_CLOSE
+.spool_restore_case:
+    pop ax
+    pop word [U(case_pipe_body)]
+    pop word [U(case_pipe_fd)]
+%else
+    call script_command
+%endif
 %ifdef CF_COMMAND_OVERLAYS
     cmp word [U(script_here_length)], 0
     je .continue
@@ -296,6 +312,30 @@ cmd_shell:
     jmp file_error
 cmd_shell_exec equ cmd_shell.exec_file
 
+; A prepared case stage owns its script descriptor until the line ends.
+case_pipe_fd dw 0
+case_pipe_body dw 0
+
+run_case_pipe:
+    call script_child_frame
+    test ax, ax
+    jnz .done
+    xor di, di
+    call subshell_save
+    test ax, ax
+    jz .space
+    push ax
+    call script_case_stdin
+    call script_stdin.run
+    pop cx
+    call restore_saved_shell
+    jmp script_dot_start.finish
+.space:
+    inc ax
+    jmp script_dot_start.finish
+.done:
+    ret
+
 ; Keep the script source open while its commands use their own input.
 script_stdin:
     call script_open_stdin
@@ -316,17 +356,11 @@ script_stdin:
     pop ax
     ret
 .execute:
-    xor ax, ax
-    mov [U(fat_block_index)], ax
-    mov [U(fat_block_index)+2], ax
-    mov dx, U(fat_block_index)
-    mov cx, SEEK_CUR
-    sys SYS_LSEEK32
+    mov si, bx
+    call script_select_stdin
+.run:
     test ax, ax
     js cmd_shell.file_error
-    mov [U(src_handle)], bx
-    mov word [U(stream_read)], U(script_stdin_chunk)
-    mov byte [U(script_parse)], 1
     jmp cmd_shell.stream_start
 
 ; Return from each overlay before running commands that can load another.

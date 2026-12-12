@@ -10,6 +10,7 @@ pager_data
 %include "shell-test.inc"
 %include "ps-user.inc"
 %include "history-command.inc"
+%include "script-pipe-case.inc"
 ; DX:AX holds the unsigned value and CX the minimum field width.
 pager_dword_field:
     push bp

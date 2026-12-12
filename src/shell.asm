@@ -142,9 +142,6 @@ shell_overlay_end equ CF_CC_LIBRARY_ADDR-CF_CC_SYMBOL_BYTES
 %if shell_overlay_base+assembler_bytes > asm_macro_calls
     %error Assembler overlay overlaps its temporary tables
 %endif
-%if shell_overlay_base+((language_bytes+511)&-512) > var_input
-    %error Language overlay overlaps its input buffer
-%endif
 %endif
 store_payload:
 %ifndef CF_ROOT
@@ -186,6 +183,9 @@ shell_workspace
 %endif
 %endif
 %ifdef CF_COMMAND_OVERLAYS
+%if glob_records+(LINE_MAX/3+1)*(FILE_NAME+2) > var_input
+    %error Shell pathname records overlap argument scratch
+%endif
 %if DOT_FIELD_BYTES > FILE_CAPACITY+1 || DOT_FIELD_BYTES > root_buffer_bytes
     %error Script frame fields exceed their scratch buffer
 %endif

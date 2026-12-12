@@ -541,3 +541,26 @@ overlay_script_open_stdin:
 .error:
     mov ax, -1
     ret
+
+overlay_case_stdin:
+    xor ax, ax
+    mov [U(script_depth)], ax
+    mov [U(script_loop_next)], ax
+    mov [U(script_cr)], al
+    mov [U(script_exit_trap)], al
+    mov si, [U(case_pipe_fd)]
+overlay_select_stdin:
+    mov bx, si
+    xor ax, ax
+    mov [U(fat_block_index)], ax
+    mov [U(fat_block_index)+2], ax
+    mov dx, U(fat_block_index)
+    mov cx, SEEK_CUR
+    sys SYS_LSEEK32
+    test ax, ax
+    js .ready
+    mov [U(src_handle)], bx
+    mov word [U(stream_read)], U(script_stdin_chunk)
+    mov byte [U(script_parse)], 1
+.ready:
+    ret

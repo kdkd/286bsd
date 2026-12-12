@@ -2,6 +2,9 @@
 overlay_script_here:
     call script_join_lines
     jc .bad_continuation
+    call script_pipe_case
+    test ax, ax
+    jnz .return_case
     call script_here_header
     test ax, ax
     jz ok
@@ -76,6 +79,12 @@ overlay_script_here:
 .failed:
     say script_here_error
     jmp .parse_error
+.return_case:
+    cmp ax, 3
+    je .case_header
+    jmp script_conditional_error
+.case_header:
+    ret
 .bad_continuation:
     test ax, ax
     jnz .overflow
@@ -439,3 +448,73 @@ script_here_tabs db 0
 script_here_error db "sh: invalid, incomplete, or oversized here-document",13,10,0
 script_continuation_error db "sh: continued line exceeds the script buffer",13,10,0
 script_quote_error db "sh: unfinished quote in script",13,10,0
+
+; Turn a final multiline case stage into a private script and use the
+; normal grouped pipeline path for its input, output, and status.
+script_pipe_case:
+    push si
+    mov bx, [U(script_depth)]
+    test bx, bx
+    jz .command
+    test byte [U(script_arms)+bx-2], IF_CASE_PATTERN
+    jnz .ordinary
+.command:
+    push si
+    call command_list_raw
+    pop si
+    jnc .ordinary
+    call script_group_start
+    jnc .scan
+    call overlay_group_end
+    test ax, ax
+    jz .ordinary
+    cmp byte [si], '|'
+    jne .ordinary
+    inc si
+    cmp byte [si], '|'
+    je .ordinary
+    jmp short .keyword
+.scan:
+    mov ah, 3
+    call command_list_operator
+    cmp al, '|'
+    jne .ordinary
+    cmp byte [si-2], '|'
+    je .ordinary
+.keyword:
+    call skip_spaces
+    cmp word [si], 'ca'
+    jne .ordinary
+    cmp word [si+2], 'se'
+    jne .ordinary
+    cmp byte [si+4], ' '
+    ja .ordinary
+    ; A continued case uses a whole header with in as its final word.
+    mov di, si
+    call shell_string_bytes
+    cmp cx, 10
+    jb .ordinary
+    sub di, 3
+.trim:
+    cmp byte [di+1], ' '
+    ja .header
+    dec di
+    jmp .trim
+.header:
+    cmp word [di], 'in'
+    jne .ordinary
+    cmp byte [di-1], ' '
+    ja .ordinary
+    pop bx
+    push si
+    mov [U(case_pipe_body)], bx
+    mov si, bx
+    call script_find_here
+    pop si
+    mov ax, 2
+    adc ax, 0
+    ret
+.ordinary:
+    pop si
+    xor ax, ax
+    ret

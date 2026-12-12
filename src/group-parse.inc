@@ -320,7 +320,8 @@ overlay_list_operator:
 
 ; Return the next unquoted list separator in AL, or zero at the end.
 ; DI includes preceding whitespace and SI points past the operator.
-; A nonzero AH also recognizes an unquoted closing parenthesis.
+; AH=1 recognizes a closing parenthesis. AH=2 skips pipe groups.
+; AH=3 also returns single pipes.
 command_list_operator:
     xor bx, bx
     xor cx, cx
@@ -362,9 +363,11 @@ command_list_operator:
 .pair:
     cmp al, [si]
     je .pair_end
-    cmp ah, 2
-    jne .byte
     cmp al, '|'
+    jne .byte
+    cmp ah, 3
+    je .found
+    cmp ah, 2
     jne .byte
     push ax
     push bx

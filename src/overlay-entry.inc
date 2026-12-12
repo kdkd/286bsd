@@ -197,6 +197,7 @@ overlay_command native_arguments_error, 3, overlay_native_arguments_error
 overlay_command worker_error, 3, overlay_worker_error
 overlay_command console_logout_error, 3, overlay_console_logout_error
 overlay_command script_parse_here, 5, overlay_script_here
+overlay_command script_collect_case, CF_PAGER_OVERLAY, overlay_collect_case
 overlay_command parse_overlay_operators, 5, overlay_parse_operators
 overlay_command pipeline_syntax_message, 2, overlay_pipeline_syntax_message
 overlay_command pipeline_overflow, 2, overlay_pipeline_full
@@ -219,6 +220,8 @@ overlay_command script_store_args, 5, overlay_script_args
 overlay_command script_store_exec_args, 5, overlay_script_exec_args
 overlay_command script_parse_operand, 5, overlay_script_operand
 overlay_command script_open_stdin, 5, overlay_script_open_stdin
+overlay_command script_case_stdin, 5, overlay_case_stdin
+overlay_command script_select_stdin, 5, overlay_select_stdin
 overlay_command command_list_error, 5, overlay_list_error
 overlay_command script_check_shebang, 2, overlay_script_shebang
 overlay_command script_print_usage, 2, overlay_script_usage

@@ -28,6 +28,8 @@ shell_import "language_asm_prefix", asm_prefix
 shell_import "language_stderr_to_null", stderr_to_null
 shell_import "language_stdout_descriptor", stdout_descriptor
 shell_import "language_capture_output", capture_output
+shell_import "language_case_pipe_fd", case_pipe_fd
+shell_import "language_case_pipe_body", case_pipe_body
 shell_import "language_cc_source", cc_source
 shell_import "language_command_list_raw", command_list_raw
 shell_import "language_script_group_close", script_group_close
@@ -156,3 +158,7 @@ shell_import "language_stream_read", stream_read
 shell_import "language_substitute_syntax", substitute_syntax
 shell_import "language_substitution_active", substitution_active
 shell_import "language_write_stderr_span", write_stderr_span
+shell_import "language_fat_block_index", fat_block_index
+shell_import "language_script_stdin_chunk", script_stdin_chunk
+shell_import "language_src_handle", src_handle
+shell_import "language_var_input", var_input

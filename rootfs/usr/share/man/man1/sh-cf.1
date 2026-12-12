@@ -73,6 +73,11 @@ share the pipeline input position and run with private shell variables.
 For example, cat FILE | (read HEADER; wc -l) counts the remaining lines.
 Put output redirection after the closing parenthesis. The group can
 contain a pipeline of its own, including through eval.
+In a script, a pipeline from a single command or group can end in a
+multiline case. End its header with in and put esac on a separate line.
+Output redirection after esac applies to the whole stage. The case
+source can use up to 512 bytes after full-line comments are removed.
+Use a file redirection for input within the case body.
 
 Use . FILE to run a file in the current shell.
 Pathnames without a slash are sought on PATH and then in the current

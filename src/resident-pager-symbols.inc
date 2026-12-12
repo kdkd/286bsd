@@ -21,3 +21,4 @@ resident_symbol "page_left", page_left
 resident_symbol "tail_fat", tail_fat
 resident_symbol "test_no", test_no
 resident_symbol "test_yes", test_yes
+resident_symbol "overlay_collect_case", overlay_collect_case

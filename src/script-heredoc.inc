@@ -15,7 +15,10 @@ script_here_document:
     cmp al, '<'-'"'
     jne .probe
 .parse:
-    jmp script_parse_here
+    call script_parse_here
+    cmp ax, 3
+    je script_collect_case
+    ret
 .ordinary:
     jmp ok
 

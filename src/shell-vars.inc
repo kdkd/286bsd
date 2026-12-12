@@ -1156,7 +1156,5 @@ var_assignment_error db "sh: expected NAME or NAME=value",13,10,0
 var_capacity_error db "sh: variable table is full",13,10,0
 var_readonly_error db "sh: read-only variable",13,10,0
 var_export db 0
-; Every user fills this buffer before reading it.
-var_input equ shell_overlay_end-(LINE_MAX+1)
 var_name times LINE_MAX+1 db 0
 var_value times LINE_MAX+1 db 0

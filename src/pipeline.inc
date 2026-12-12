@@ -575,7 +575,15 @@ run_final_group:
     js file_error
     xchg ax, [U(pipe_group_stdin)]
     push ax
+    cmp word [U(case_pipe_fd)], 0
+    je .ordinary
+    cmp si, [U(case_pipe_body)]
+    jne .ordinary
+    call run_case_pipe
+    jmp short .close
+.ordinary:
     call run_subshell_group
+.close:
     push ax
     mov bx, [U(pipe_group_stdin)]
     sys SYS_FD_CLOSE
