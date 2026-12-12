@@ -239,9 +239,10 @@ there to use a port other than 8080.
 For a restart from the shell that started it, run `kill PID` followed
 by `wait PID` before launching the replacement. This frees the worker
 slot that the replacement needs to run its CGI program.
-The program writes a `Content-Type` line for `text/plain` or `text/html`,
-then a blank line and the document body. The query string arrives with
-its original URL encoding.
+The program writes a `Content-Type` line for `text/plain`, `text/html`,
+or `application/json`, then a blank line and the document body. CGI
+header lines can end in LF or CRLF. The query string arrives with its
+original URL encoding. [CGI/1.1 on Unix](https://www.rfc-editor.org/rfc/rfc3875.html#section-7.2)
 
 ## Local startup commands
 

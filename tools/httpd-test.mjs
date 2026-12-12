@@ -129,7 +129,7 @@ try {
   await command('cc -o /root/atinfo /root/gateway.c', 'cc: wrote /root/atinfo');
   const params = await request('/cgi-bin/status?test=again%20now');
   assert.equal(params.status, 200);
-  assert.equal(await params.text(), '-g\r\nGET\r\ntest=again%20now\r\n');
+  assert.equal(await params.text(), '-g\nGET\ntest=again%20now\n');
   await command('write /root/gateway.c int main(void){puts("Content-Type: application/json"); puts("");', 'at286% ');
   await command('append /root/gateway.c puts("{\\"ok\\":true}"); return 0;}', 'at286% ');
   await command('cc -o /root/atinfo /root/gateway.c', 'cc: wrote /root/atinfo');

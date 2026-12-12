@@ -33,7 +33,7 @@ int ready(int fd, int events)
 }
 
 /* Consume one line and charge its wire length against the header budget. */
-int line(int fd, char *buf, int size, int *remaining)
+int line(int fd, char *buf, int size, int *remaining, int allowLF)
 {
     char octet[1];
     int used, last = 0;
@@ -42,9 +42,10 @@ int line(int fd, char *buf, int size, int *remaining)
         if (!*remaining || !ready(fd, POLLIN) || read(fd, octet, 1) != 1) return -1;
         *remaining = *remaining - 1;
         if (octet[0] == 10) {
-            if (last != 13) return -1;
-            if (buf) buf[used - 1] = 0;
-            return used - 1;
+            if (last == 13) used--;
+            else if (!allowLF) return -1;
+            if (buf) buf[used] = 0;
+            return used;
         }
         if (last == 13) return -1;
         last = octet[0];
@@ -156,12 +157,12 @@ void cgi(int client, char *path, char *method, char *query)
         return;
     }
     limit[0] = 128;
-    result = line(channel[0], header, sizeof(header), limit);
+    result = line(channel[0], header, sizeof(header), limit, 1);
     type = &header[14];
     if (result > 14 && !strncmp(header, mime_header() + 2, 14) &&
         (!strcmp(type, "text/plain") || !strcmp(type, "text/html") ||
          !strcmp(type, "application/json")) &&
-        line(channel[0], &header[result + 1], 2, limit) == 0) {
+        line(channel[0], &header[result + 1], 2, limit, 1) == 0) {
         html = !strcmp(type, "text/plain") && !strcmp(query, "format=html");
         if (!reply(client, "200 OK", html ? "text/html" : type))
             body(client, channel[0], method[0] == 'H', html);
@@ -179,9 +180,9 @@ void request(int client, char *script)
 
     deadline = second() + 8;
     limit[0] = 1024;
-    if (line(client, first, sizeof(first), limit) < 0) return;
+    if (line(client, first, sizeof(first), limit, 0) < 0) return;
     for (;;) {
-        n = line(client, 0, 1024, limit);
+        n = line(client, 0, 1024, limit, 0);
         if (n < 0) return;
         if (!n) break;
     }
