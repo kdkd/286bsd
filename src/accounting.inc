@@ -587,6 +587,11 @@ memory_accounting:
     je .ram_reported
     add cx, RAM_CACHE_KIB
 .ram_reported:
+%elifdef CF_SRC_CACHE
+    cmp byte [src_index_available], 0
+    je .ram_reported
+    add cx, 64
+.ram_reported:
 %endif
     mov bp, (PROCESS_LOW_PARAS+63)/64
     cmp word [boot_high], 0

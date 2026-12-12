@@ -66,7 +66,11 @@ proc_src_mount:
     jne .invalid
     cmp byte [di+1], 0
     jne .invalid
+%ifdef CF_SRC_CACHE
+    and byte [swap_sector+26], 0x77                 ; ignore in-memory source flags
+%else
     and byte [swap_sector+26], ~SRC_PACKED
+%endif
     cmp byte [di], '1'
     je .layout
     cmp byte [di], '2'
@@ -115,6 +119,14 @@ proc_src_mount:
     mov [src_first], ax
     mov al, [swap_sector+26]
     mov [src_flags], al
+%ifdef CF_SRC_CACHE
+    cmp byte [src_index_available], 0
+    je .single_sector
+    call src_index_load
+    jc .single_sector
+    or byte [src_flags], SRC_INDEX_CACHED
+.single_sector:
+%endif
 %ifdef CF_ROOT
     mov word [src_extra_first], SRCFS_EXTRA_LBA
 %ifdef CF_COMMAND_OVERLAYS
@@ -594,6 +606,16 @@ src_vfs_position:
 
 ; SI is a checked record number. Return ES:SI at the cached record.
 src_record_address:
+%ifdef CF_SRC_CACHE
+    test byte [src_flags], SRC_INDEX_CACHED
+    jz .single_sector
+    push word SRC_CACHE_SEG
+    pop es
+    shl si, 6
+    clc
+    ret
+.single_sector:
+%endif
     mov ax, STORE_SEG
     mov es, ax
     pusha
@@ -684,6 +706,9 @@ src_transfer:
     ret
 %endif
 
+%ifdef CF_SRC_CACHE
+src_index_available db 0
+%endif
 src_magic db "286BSD-SRCFS-v",0
 src_magic_end:
 

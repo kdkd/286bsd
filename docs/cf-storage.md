@@ -137,6 +137,31 @@ For FreeDOS on an XTIDE workstation, run `make dos-cf-xtide-ram-cache`.
 Copy the matching `286DOS.COM` and `286BSD.IMG` from `build/xtide-ram`
 to the card and launch `286DOS.COM` from DOS.
 
+## Server source index in extended RAM
+
+The optional server cache reads the entire source index when it mounts
+`/usr/src`. This speeds up repeated directory walks and path lookups.
+QEMU used 238 ATA reads to find the `.inc` files under `/usr/src`, down
+from 328 with the stock index. Loading the index took 86 extra reads on
+that image, once per mount. File data continues to load on demand.
+
+```sh
+make cf-server-cache
+make run-cf CF_NET=1 CF_RAM=6M DISK=build/cf-server-cache.img
+```
+
+With working A20 and at least 3392 KiB of extended RAM, the cache uses
+one 64 KiB bank above the assembler and executable staging areas.
+`top -b` counts the bank as kernel memory. `srcmount` reloads the index.
+The standard one-sector lookup works with less RAM or if the preload
+cannot read the index. `make test-source-cache` checks both paths.
+
+Run `make dos-cf-xtide-source-cache` for a FreeDOS launch on XTIDE.
+Copy the matching `286NET.COM` and `286NET.IMG` from
+`build/xtide-src-cache` to the DOS drive. To retain the option in a
+native rebuild, pass `-DCF_SRC_CACHE` in `NET_FLAGS`, along with the
+controller and network settings for the target machine.
+
 ## Boot and memory layout
 
 The kernel schedules shells and workers in protected mode. The

@@ -246,6 +246,38 @@ test-ram-cache:
 	    $(MAKE) cf-ram-cache DISK="$$scratch/disk.img" && \
 	    $(NODE) tools/ram-cache-test.mjs "$(QEMU)" "$$scratch/disk.img"
 
+
+.PHONY: cf-server-cache test-source-cache dos-cf-xtide-source-cache
+cf-server-cache:
+	$(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 CF_VT_SWAP=0 \
+	    CF_COM=build/286SRCCF.COM CF_LISTING=build/kernel-src-cache.lst \
+	    DISK="$(or $(DISK),build/cf-server-cache.img)"
+
+build/286SRCCF.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-cf-split.inc | build
+	$(NASM) -DNE2K_BASE=$(NE2K_BASE) -DCF_ROOT=1 -DCF_SPLIT_SHELL=1 -DCF_SRC_CACHE=1 \
+	    '-DSHELL_INCLUDE="shell-cf-split.inc"' -I src/ -I build/ -f bin -l build/kernel-src-cache.lst -o $@ $<
+	@printf '%s\n' "$(NE2K_BASE)" > "$@.ne2k-base"
+
+dos-cf-xtide-source-cache: build/xtide-src-cache/286NET.COM build/shell-cf-split.bin
+	$(NODE) tools/mkbuilddisk.mjs --cf-wide "$(or $(DISK),build/xtide-src-cache/286NET.IMG)" \
+	    $< build/xtide-src-cache/kernel.lst build/shell-cf-split.bin
+
+build/xtide-src-cache/286NET.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-cf-split.inc | build
+	@mkdir -p "$(@D)"
+	$(NASM) -DNE2K_BASE=$(XTIDE_NE2K_BASE) -DCF_ROOT=1 -DCF_SPLIT_SHELL=1 -DCF_XTIDE=1 -DCF_SRC_CACHE=1 \
+	    '-DSHELL_INCLUDE="shell-cf-split.inc"' -I src/ -I build/ -f bin -l "$(@D)/kernel.lst" -o $@ $<
+	@printf '%s\n' "$(XTIDE_NE2K_BASE)" > "$@.ne2k-base"
+
+ifneq ($(XTIDE_NE2K_BASE),$(shell cat build/xtide-src-cache/286NET.COM.ne2k-base 2>/dev/null))
+build/xtide-src-cache/286NET.COM: rebuild-xtide-kernel
+endif
+
+test-source-cache:
+	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
+	    $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 CF_VT_SWAP=0 DISK="$$scratch/stock.img" && \
+	    $(MAKE) cf-server-cache DISK="$$scratch/cached.img" && \
+	    $(NODE) tools/source-cache-test.mjs "$(QEMU)" "$$scratch/stock.img" "$$scratch/cached.img"
+
 run-cf:
 	$(QEMU) $(QEMU_CF) $(if $(filter 1,$(CF_NET)),$(QEMU_NET)) \
 	    -drive "file=$(or $(DISK),build/cf-boot.img),if=ide,format=raw" -serial stdio
@@ -266,7 +298,7 @@ build/286BSDCF-SPLIT.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-cf-sp
 	$(NASM) -DNE2K_BASE=$(NE2K_BASE) -DCF_ROOT=1 -DCF_SPLIT_SHELL=1 '-DSHELL_INCLUDE="shell-cf-split.inc"' -I src/ -I build/ -f bin -l build/kernel-cf-split.lst -o $@ $<
 	@printf '%s\n' "$(NE2K_BASE)" > "$@.ne2k-base"
 
-NE2K_KERNELS = build/286BSD.COM build/286BSDCF.COM build/286BSDCF-SPLIT.COM
+NE2K_KERNELS = build/286BSD.COM build/286BSDCF.COM build/286BSDCF-SPLIT.COM build/286SRCCF.COM
 .PHONY: rebuild-ne2k-kernel
 $(foreach kernel,$(NE2K_KERNELS),$(if $(filter $(NE2K_BASE),$(shell cat "$(kernel).ne2k-base" 2>/dev/null)),,$(eval $(kernel): rebuild-ne2k-kernel)))
 
