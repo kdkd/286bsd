@@ -177,6 +177,8 @@ With 8 MiB in QEMU, a repeated `cksum /usr/src/ports/extra/httpd.c` and
 its surrounding `diskctl io` calls took 23 ATA reads, down from 136.
 The same source-tree walk took 116 reads, down from 330. The file
 checksum and number of files found matched in both runs.
+The physical IBM AT used 23 reads for the same repeated checksum and
+counter checks, down from 135 on the previous CF build.
 
 ## Boot and memory layout
 

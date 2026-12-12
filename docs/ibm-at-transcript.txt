@@ -261,3 +261,23 @@ real 3.95
 at286% time echo 'scale=20; sqrt(2)' | /usr/bc-at
 1.41421356237309504880
 real 0.49
+
+The next CF build used 192 KiB of extended RAM to keep verified shell
+overlays. FreeDOS verified CRC32 7F01D517 for ZOCNET.COM and A07F7E75
+for ZOCNEW.IMG before launch.
+
+C:\>ZOCNET.COM /B:9600 /I:ZOCNEW.IMG
+rootfs: ZOCNEW.IMG on DOS CF, read-only files loaded on demand
+
+On the previous build, two runs of the source checksum with disk counter
+checks each took 135 ATA reads. On the new build, a repeated run took 23.
+
+at286% diskctl io
+wdc0: 899 sectors read, 6 sectors written, 0 I/O errors
+at286% cksum /usr/src/ports/extra/httpd.c
+2739147056 7423 /usr/src/ports/extra/httpd.c
+at286% diskctl io
+wdc0: 922 sectors read, 6 sectors written, 0 I/O errors
+
+The previous ZSHNET.COM and ZSHNEW.IMG boot pair remained on the card.
+The new build served its demo page to another machine on the LAN.
