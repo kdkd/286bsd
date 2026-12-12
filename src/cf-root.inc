@@ -9,6 +9,10 @@
 %if CF_SPOOL_LEGACY_SOURCE_SECTORS & 255
     %error CF partition thresholds must be multiples of 256 sectors
 %endif
+cf_root_mounted db "rootfs: CF partition"
+cf_root_read_only db ", read-only files loaded on demand",13,10,0
+cf_root_read_only_bytes equ $-cf_root_read_only
+
 cf_root_boot:
     mov dx, ATA_ALT
     mov al, 2
@@ -235,5 +239,4 @@ cf_partition_disjoint:
 %if cf_root_extra_sectors > 2*CF_ROOT_BANK_SECTORS || CF_SPOOL_LBA-cf_root_extra_sectors <= SRCFS_LBA
     %error Extra CF root data overlaps another volume region
 %endif
-cf_root_mounted db "rootfs: CF partition, read-only files loaded on demand",13,10,0
 cf_root_missing db "rootfs: matching CF root data unavailable",13,10,0

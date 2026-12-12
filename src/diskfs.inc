@@ -238,12 +238,10 @@ proc_diskctl:
     mov si, mount_root_cf
 .root:
     call tty_puts
-    mov si, mount_ram
-    cmp byte [disk_mounted], 0
-    je .report_mounts
-    mov si, mount_snapshots
-.report_mounts:
-    call tty_puts
+    mov si, mount_tmp
+    call .ram
+    mov si, mount_homes
+    call .ram
     cmp byte [fat_mounted], 0
     je .mounted_result
     mov si, mount_fat
@@ -255,6 +253,14 @@ proc_diskctl:
     call tty_puts
 .return_mounts:
     jmp vfs_empty
+.ram:
+    call tty_puts
+    mov si, mount_ram_end
+    cmp byte [disk_mounted], 0
+    je .suffix
+    mov si, mount_snapshots
+.suffix:
+    jmp tty_puts
 %ifdef CF_COMMAND_OVERLAYS
 ata_stats_prefix db "wdc0: ",0
 ata_stats_read db " sectors read, ",0
@@ -718,10 +724,10 @@ mount_spool db "usrfs on /usr (rw)",13,10,0
 mount_spool db "spoolfs on /spool (shared, CF)",13,10,0
 %endif
 mount_root_missing db "cfroot on / (file data unavailable)",13,10,0
-mount_ram db "ramfs on /tmp (shared)",13,10
-          db "ramfs on /root and /home (private)",13,10,0
-mount_snapshots db "ramfs on /tmp (shared, CF snapshots)",13,10
-                db "ramfs on /root and /home (private, CF snapshots)",13,10,0
+mount_tmp db "ramfs on /tmp (shared",0
+mount_homes db "ramfs on /root and /home (private",0
+mount_snapshots db ", CF snapshots"
+mount_ram_end db ")",13,10,0
 %endif
 save_lbas dw SAVE_LBA_A,SAVE_LBA_B
 save_home_lbas dw SAVE_HOME_LBA_A,SAVE_HOME_LBA_B

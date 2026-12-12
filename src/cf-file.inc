@@ -141,10 +141,10 @@ dos_image_report equ 0x80
 dos_image_report_prefix db "rootfs: "
 dos_image_report_prefix_end:
 dos_report_prefix_bytes equ dos_image_report_prefix_end-dos_image_report_prefix
-dos_image_report_suffix db " on DOS CF, read-only files loaded on demand",13,10,0
-dos_image_report_suffix_end:
-dos_report_suffix_bytes equ dos_image_report_suffix_end-dos_image_report_suffix
-dos_image_report_limit equ dos_image_report+dos_report_prefix_bytes+12+dos_report_suffix_bytes
+dos_image_report_suffix db " on DOS CF"
+dos_report_suffix_bytes equ $-dos_image_report_suffix
+dos_report_bytes equ dos_report_prefix_bytes+dos_report_suffix_bytes+cf_root_read_only_bytes
+dos_image_report_limit equ dos_image_report+12+dos_report_bytes
 %if dos_image_report_limit > 0x100
     %error The DOS image report exceeds the PSP command tail
 %endif
@@ -167,5 +167,8 @@ dos_image_log_build:
 .suffix:
     mov si, dos_image_report_suffix
     mov cx, dos_report_suffix_bytes
+    rep movsb
+    mov si, cf_root_read_only
+    mov cx, cf_root_read_only_bytes
     rep movsb
     ret
