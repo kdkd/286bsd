@@ -13,10 +13,6 @@ vfs_directory_path:
     mov ax, [ss:di+VFS_SIZE]
     cmp ax, VFS_DIR_FIXED
     je .copy
-%ifdef CF_NATIVE_SOCKETS
-    push word STORE_SEG
-    pop es
-%endif
     cmp ax, VFS_DIR_RAM
     je .ram
     cmp ax, VFS_DIR_SOURCE
@@ -27,6 +23,8 @@ vfs_directory_path:
     mov si, [ss:si+RAM_FILE]
     cmp si, -1
     je .done
+    push word STORE_SEG
+    pop es
     jmp .copy
 .source:
     mov ax, [ss:di+VFS_SIZE_HIGH]
