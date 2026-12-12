@@ -24,6 +24,8 @@ if test ! -f /root/rc.conf || . /root/rc.conf; then
     fi
 fi
 
+unset hostname network_interfaces ifconfig_ne0 defaultrouter ntpdate_enable ntpdate_flags httpd_enable httpd_port httpd_program
+
 if command -v syslogd > /dev/null; then
     syslogd &
 fi
