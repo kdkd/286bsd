@@ -566,11 +566,11 @@ start:
     stosw
     cmp dx, PROC_COUNT-TTY_COUNT
     jbe .ldt_next
-    mov bl, [boot_shell_var_bank]
-    test bl, bl
-    jz .ldt_next
     mov ax, PROC_COUNT
     sub ax, dx
+    cmp al, [boot_shell_var_count]
+    jae .ldt_next
+    mov bl, [boot_shell_var_bank]
     push dx
     mov cx, SHELL_VAR_BANK_BYTES
     mul cx
@@ -2148,6 +2148,7 @@ boot_high dw 0
 boot_reclaimed dw 0
 boot_worker_heap_limit dw 0
 boot_shell_var_bank db 0
+boot_shell_var_count db 0
 %endif
 template_real dw 0
 memory_boot_msg db "extended memory = "

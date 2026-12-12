@@ -128,6 +128,13 @@ memory. `meminfo` reports the detected memory and arena placement. The
 physical address range ends at 16 MiB. The loader uses the documented
 286 instruction set.
 
+The disk-loaded kernel assigns 16 KiB variable banks from the extended
+memory left after the compact worker arenas. At 2 MiB in QEMU, the
+server gives these banks to the console and the first three Telnet
+slots. Later shells use their smaller conventional variable tables.
+At that memory size, the console can run the unmodified Autoconf 2.13
+sample through configure, make, and execution.
+
 The build assembles the shell separately and packs it with its root file
 catalog into the COM or the CF template. When a console or Telnet session
 starts, the kernel loads the shell into its arena. The CF build fetches

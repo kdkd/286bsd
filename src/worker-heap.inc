@@ -17,16 +17,31 @@ worker_memory_layout:
     cmp bp, WORKER_HEAP_COMPACT_KIB
     jb .ready
     mov ah, WORKER_HEAP_COMPACT_BYTES/256
-    cmp bp, SHELL_VAR_COMPACT_RAM_KIB
-    jb .ready
-    mov cl, SHELL_VAR_COMPACT_BANK
     cmp bp, SHELL_VAR_RAM_KIB
-    jb .ready
+    jb .compact
     mov ah, WORKER_HEAP_BYTES/256
-    mov cl, SHELL_VAR_BANK
+    mov cx, TTY_COUNT*256+SHELL_VAR_BANK
+    jmp .ready
+.compact:
+    ; Reserve as many 16 KiB shell banks as fit after the compact heap.
+    mov cx, bp
+    sub cx, SHELL_VAR_COMPACT_BASE_KIB
+    jbe .no_variables
+    shr cx, 4
+    jcxz .ready
+    cmp cx, TTY_COUNT
+    jbe .count
+    mov cx, TTY_COUNT
+.count:
+    mov ch, cl
+    mov cl, SHELL_VAR_COMPACT_BANK
+    jmp .ready
+.no_variables:
+    xor cx, cx
 .ready:
     mov [boot_worker_heap_limit], ax
     mov [boot_shell_var_bank], cl
+    mov [boot_shell_var_count], ch
     ret
 
 proc_sbrk:

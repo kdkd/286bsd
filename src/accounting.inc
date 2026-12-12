@@ -600,9 +600,10 @@ memory_accounting:
     shr ax, 10
     imul ax, PROC_COUNT-TTY_COUNT
     add bp, ax
-    cmp byte [boot_shell_var_bank], 0
-    je .reserved
-    add bp, SHELL_VAR_BANK_KIB
+    xor ah, ah
+    mov al, [boot_shell_var_count]
+    imul ax, SHELL_VAR_SLOT_KIB
+    add bp, ax
 .reserved:
     sub bp, bx
     sub bp, di
