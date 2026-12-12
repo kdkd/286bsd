@@ -37,9 +37,14 @@ worker_exit:
 run_image_end:
 
 %macro PUTS_BODY 0
+%%start:
     push bp
     mov bp, sp
+%ifdef CF_COMMAND_OVERLAYS
+    push word 10
+%else
     push word 0x0a0d
+%endif
     mov dx, si
 %%next:
     lodsb
@@ -50,7 +55,9 @@ run_image_end:
 %%newline:
     lea dx, [bp-2]
     call %%write_byte
+%ifndef CF_COMMAND_OVERLAYS
     call %%write_byte
+%endif
     xor ax, ax
 %%done:
     leave
@@ -67,20 +74,27 @@ run_image_end:
 %%written:
     inc dx
     ret
-    db 0x90                     ; Retain the next native entry point.
+%ifdef CF_COMMAND_OVERLAYS
+    times 55-($-%%start) db 0x90 ; Retain the next native entry point.
+%else
+    db 0x90
+%endif
 %endmacro
 
 %macro PUTCHAR_BODY 0
+%%start:
     xor ah, ah
     push bp
     mov bp, sp
     push ax
+%ifndef CF_COMMAND_OVERLAYS
     cmp al, 10
     jne %%cursor
     mov byte [bp-1], 13
     lea dx, [bp-1]
     call %%write
 %%cursor:
+%endif
     lea dx, [bp-2]
     call %%write
     pop ax
@@ -96,6 +110,9 @@ run_image_end:
     jmp %%write
 %%done:
     ret
+%ifdef CF_COMMAND_OVERLAYS
+    times 51-($-%%start) db 0x90
+%endif
 %endmacro
 
 ; Pointer walk from FreeBSD 2.2.8 lib/libc/string/strlen.c.

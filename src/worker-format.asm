@@ -379,13 +379,6 @@ formatter:
     mov bx, [bp-FMT_STREAM]
     dec bx
     mov cx, 1
-    cmp bx, 1
-    jne .write_buffer
-    cmp al, 10
-    jne .write_buffer
-    mov ax, 0x0a0d
-    inc cx
-.write_buffer:
     push ax
     mov dx, sp
 .retry:

@@ -2046,7 +2046,7 @@ async function checkTcpLoopback() {
   }
   await consoleCommand(fetch + '127.0.0.1:8091/', 'at286% ');
   await consoleCommand('echo $?', '\r\n0\r\n');
-  await consoleCommand('cat /spool/loop-copy', '\r\nlocal\n');
+  await consoleCommand('cat /spool/loop-copy', '\r\nlocal\r\n');
   await consoleCommand('wait ' + pid, 'at286% ');
   await consoleCommand('echo $?', '\r\n0\r\n');
   const loopAfter = await loopbackPackets();

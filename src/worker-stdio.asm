@@ -15,13 +15,6 @@ stdio:
     mov si, sp
     mov dx, si
     mov cx, 1
-    cmp bx, 1
-    jne .emit_byte
-    cmp al, 10
-    jne .emit_byte
-    mov word [si], 0x0a0d
-    inc cx
-.emit_byte:
     call .write
     pop dx
     test ax, ax

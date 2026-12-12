@@ -1882,6 +1882,32 @@ tty_putchar:
 %endif
     pop bx
 tty_direct_putchar:
+%ifdef CF_COMMAND_OVERLAYS
+    ; Add CR at the display boundary. A retry after a full Telnet queue
+    ; resumes with the CR already recorded, so it adds only the LF.
+    push bx
+    xor bh, bh
+    mov bl, dl
+    cmp al, 10
+    jne .emit
+    cmp byte [tty_output_last+bx], 13
+    je .emit
+    mov al, 13
+    call tty_raw_putchar
+    mov al, 10
+    jc .done
+    mov byte [tty_output_last+bx], 13
+.emit:
+    call tty_raw_putchar
+    jc .done
+    mov [tty_output_last+bx], al
+.done:
+    pop bx
+    ret
+
+tty_output_last times TTY_COUNT db 0
+tty_raw_putchar:
+%endif
 %ifdef NO_NIC
     call console_tty_putchar
 %else

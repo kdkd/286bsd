@@ -190,6 +190,8 @@ Open descriptors follow shell renames and keep an unlinked file alive
 until its last descriptor closes. `read` and `write` carry bytes,
 including CRLF and binary data. Standard error goes directly to the
 terminal during a pipeline.
+On disk-loaded builds, native stdio writes LF to files and pipes.
+The terminal expands a bare LF to CRLF at display time.
 
 The disk-loaded shell can attach large inputs from CF or FAT16 directly
 to native programs with `< FILE`. Programs can read, seek, inspect, and

@@ -279,9 +279,9 @@ async function installWorkstation(image) {
     await command('pmcheck', 'Protected mode active at privilege level 3.');
     await command('echo $?', '\r\n126\r\n');
     await command('man -w column', '\r\n/usr/share/man/man1/column.1\r\n');
-    await command("printf 'name:port\\nat:23\\n' | column -t -s :", 'name  port\nat    23\n');
-    await command("printf 'one\\ntwo\\nthree\\nfour\\nfive\\n' | column -c 24", 'one\tthree\tfive\ntwo\tfour\n');
-    await command("printf 'one\\ntwo\\nthree\\nfour\\nfive\\n' | column -x -c 24", 'one\ttwo\tthree\nfour\tfive\n');
+    await command("printf 'name:port\\nat:23\\n' | column -t -s :", 'name  port\r\nat    23\r\n');
+    await command("printf 'one\\ntwo\\nthree\\nfour\\nfive\\n' | column -c 24", 'one\tthree\tfive\r\ntwo\tfour\r\n');
+    await command("printf 'one\\ntwo\\nthree\\nfour\\nfive\\n' | column -x -c 24", 'one\ttwo\tthree\r\nfour\tfive\r\n');
     await command('banner -w 24 BSD | cksum', '\r\n1519452241 562\r\n');
     await command("echo '@(#)286BSD' | what -q", '\r\n286BSD\r\n');
     await command('npxbench -s 4096', '\r\nsoftware: 4096 roots, checksum 8966\r\n');
@@ -291,7 +291,7 @@ async function installWorkstation(image) {
     await command('echo 12345678 | fold -w 3', '\r\n123\r\n456\r\n78\r\n');
     await command('man rev | head -n 1', '\r\nREV(1)  286BSD General Commands\r\n');
     await command('man uuencode | head -n 1', '\r\nUUENCODE(1)  286BSD General Commands\r\n');
-    await command("printf 'x' | uuencode -m sample", 'begin-base64 644 sample\neA==\n====');
+    await command("printf 'x' | uuencode -m sample", 'begin-base64 644 sample\r\neA==\r\n====');
     await command("printf 'x' > /spool/base64.src");
     await command('uuencode -m /spool/base64.src sample > /spool/base64.uue');
     await command('uudecode -o /spool/base64.out /spool/base64.uue');

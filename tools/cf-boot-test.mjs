@@ -1702,7 +1702,7 @@ async function checkShellEval(command) {
   await command('echo first | (read X; echo "$X"; echo second | cat)', '\r\nfirst\r\nsecond\r\n');
   await command('echo outer | (exec 3< /spool/eval-out; read -u 3 A; read B; exec 3<&-; echo "$A:$B")',
     '\r\nsaved:outer\r\n');
-  await command('write /spool/eval.c int main(void){char b[8];int n=read(0,b,8);return n!=8||read(10,b,1)!=-1||write(1,b,n)!=n;}',
+  await command('write /spool/eval.c int main(void){char b[7];int n=read(0,b,7);return n!=7||read(10,b,1)!=-1||write(1,b,n)!=n;}',
     prompt);
   await command('cc /spool/eval.c', 'bytes of 80286 code');
   await command('echo worker | (./a.out) >> /spool/eval-out', prompt);
@@ -1862,11 +1862,11 @@ async function checkCommandLists(command) {
   await command('rm /spool/list-in /spool/list-out', prompt);
   console.log('Passed: shell command lists validate first, preserve quoted and literal text, and respect status and exit.');
   await command('ARCH=$(uname -m)', prompt);
-  await command('echo scratch | wc -c', '\r\n9\r\n');
+  await command('echo scratch | wc -c', '\r\n8\r\n');
   await command('LABEL="$(echo \'hello, 286\')"', prompt);
   await command('PIPED="$(echo ./configure|sed \'s%/[^/][^/]*$%%\')"', prompt);
   await command('echo "$PIPED"', '\r\n.\r\n');
-  await command('echo after | wc -c', '\r\n7\r\n');
+  await command('echo after | wc -c', '\r\n6\r\n');
   await command('PROGRAM=$(which uname)', prompt);
   await command('echo "$ARCH $LABEL $PROGRAM"', '\r\ni286 hello, 286 /bin/uname\r\n');
   await command('LOOKUP=$(command -v "$PROGRAM")', prompt);
@@ -4046,11 +4046,13 @@ async function checkNativePipe(command) {
 async function checkStdioRedirect(command) {
   const sources = [
     ['/spool/stdio-child.c', [
+      '#include <stdio.h>',
       'int main(void){char b[1]; int fd;',
       'if(isatty(0) || isatty(1) || isatty(2)) return 30;',
       'if(getchar()!=81 || read(0,b,1)!=1 || b[0]!=82 || getchar()!=-1) return 31;',
       'if(close(0) || read(0,b,1)!=-1) return 32;',
-      'if(puts("OK")<0 || write(2,"!",1)!=1) return 33; putchar(90);',
+      'if(puts("OK")<0 || write(2,"!",1)!=1) return 33; putchar(90); putchar(10);',
+      'if(fputs("F\\n",stdout) || printf("P\\n")!=2) return 37;',
       'if(close(2) || write(2,"bad",3)!=-1) return 34;',
       'fd=open("/etc/passwd",O_RDONLY); if(fd<0 || dup2(fd,1)!=1) return 35;',
       'if(puts("invisible")!=-1 || puts("")!=-1) return 36; return 73;}',
@@ -4066,8 +4068,8 @@ async function checkStdioRedirect(command) {
       'if(close(in[0]) || close(out[1]) || write(in[1],"QR",2)!=2 || close(in[1])) return 45;',
       'at=0; while(at<32){n=read(out[0],&b[at],32-at); if(n<0) return 46;',
       'if(!n) break; at=at+n;}',
-      'if(waitpid(p,st,0)!=p || st[0]!=(73<<8) || at!=6) return 47;',
-      'if(strncmp(b,"OK\\r\\n!Z",6)) return 48; return close(out[0]);}',
+      'if(waitpid(p,st,0)!=p || st[0]!=(73<<8) || at!=10) return 47;',
+      'if(strncmp(b,"OK\\n!Z\\nF\\nP\\n",10)) return 48; return close(out[0]);}',
     ]],
   ];
   for (const [file, lines] of sources) {
@@ -4101,7 +4103,7 @@ async function checkHeadTailFiles(serial) {
     await command('head -c 2 ' + paths, first + 'fi' + second + 'se' + prompt);
     await command('tail -n +2 ' + paths, first + 'last\r\n' + second + 'end\r\n');
     await command('tail -1 ' + paths, first + 'last\r\n' + second + 'end\r\n');
-    await command('tail -c 5 ' + paths, first + 'ast\r\n' + second + 'end\r\n');
+    await command('tail -c 5 ' + paths, first + 'last\r\n' + second + '\r\nend\r\n');
     await command('head -n 1 /spool/absent /spool/line-one', 'No such file' + first + 'first\r\n');
     await command('echo $?', '\r\n1\r\n');
     await command('echo stdin | head -n 1 - /spool/line-one', '==> - <==\r\nstdin\r\n' + first + 'first\r\n');
@@ -4180,7 +4182,7 @@ async function checkMd5(serial, fixture) {
     await command('md5 /spool/host.bin', `\r\nMD5 (/spool/host.bin) = ${binary}\r\n`);
     await command('md5 -r /spool/host.bin', `\r\n${binary} /spool/host.bin\r\n`);
     await command('md5 < /spool/host.bin', `\r\n${binary}\r\n`);
-    await command('echo abc | md5', '\r\n' + hash('abc\r\n') + '\r\n');
+    await command('echo abc | md5', '\r\n' + hash('abc\n') + '\r\n');
     const literal = 'word '.repeat(14) + 'ok';
     await command(`md5 -r -s '${literal}'`, `\r\n${hash(literal)} "${literal}"\r\n`);
     await command("md5 -q -s ''", `\r\n${hash('')}\r\n`);
@@ -4816,8 +4818,8 @@ async function checkSedAddresses(serial) {
     const configOutput = execFileSync('sed', [configSed], { input: configInput, encoding: 'ascii' })
       .replaceAll('\n', '\r\n');
     await command('sh /spool/sed-config.sh', '\r\n' + configOutput + prompt);
-    await command('sh /spool/sed-insert.sh', '\r\nchosen; as text  \nat286% ');
-    await command('sh /spool/sed-change.sh', '\nchanged\nlast\r\nat286% ');
+    await command('sh /spool/sed-insert.sh', '\r\nchosen; as text  \r\nat286% ');
+    await command('sh /spool/sed-change.sh', '\r\nchanged\r\nlast\r\nat286% ');
     await command("echo third | sed -nEf '/spool/sed script'", '\r\nthird row\r\n');
     await command('sed -nE -f "/spool/sed script" /spool/sed-lines', '\r\nthird row\r\n');
     await command('echo first | sed -n -e p -f /spool/sed-empty-script', '\r\nfirst\r\nat286% ');
@@ -6150,7 +6152,7 @@ async function checkCaseScripts(serial) {
     assert.match(output, /\r\nsame-line\r\nsame-line-status=1\r\nmultiple arms\r\nnested inline\r\n/);
     assert.match(output, /\r\nclosed else\r\nclosed then\r\nopening parenthesis\r\nempty-case-status=0\r\n/);
     assert.match(output, /\r\ncaptured subject\r\ncaptured pipeline\r\nempty capture status=1\r\ninactive capture skipped\r\n/);
-    assert.match(output, /\r\ngot first\r\nchanged\r\nquoted line\n esac\nlast line\r\nnested stage case\r\n/);
+    assert.match(output, /\r\ngot first\r\nchanged\r\nquoted line\r\n esac\r\nlast line\r\nnested stage case\r\n/);
     assert.doesNotMatch(output, /\r\nskipped\r\n/);
     await command("sh -c 'case \"$1\" in (cf) echo inline command;; esac' sh cf", '\r\ninline command\r\n');
     await command("sh -c 'if false; then echo skipped; else echo inline else; fi'", '\r\ninline else\r\n');
@@ -6294,7 +6296,7 @@ async function checkScriptComments(serial) {
         'same-line', 'second-command', 'same-line-elif', 'same-line-else', 'after-fi', 'nested-inline',
         'literal }; default; value', 'braced=kept', 'checking', 'brace-if', 'inner',
         'brace-alternative', 'in-pipe', 'brace-conjunction',
-        'double\nquoted', 'single\n# quoted', 'one\ntwo', "value=before'after",
+        'double\r\nquoted', 'single\r\n# quoted', 'one\r\ntwo', "value=before'after",
         'waited for quote', 'folded-case', '# literal document', 'before-write']) {
         assert.ok(output.includes('\r\n' + line + '\r\n'), output);
       }
@@ -6361,7 +6363,7 @@ async function checkSubshellGroups(serial) {
       assert.match(pressure, /no space to save the caller's shell state\r\npressure=1\r\nmid=0\r\ncaller=0\r\nreusable\r\n/);
       assert.doesNotMatch(pressure, /skipped/);
       const piped = await command('sh /spool/scope-pipe.sh', '\r\npreserved\r\n');
-      for (const line of ['group-condition', 'grouped', 'pipe-status=0:outside', 'brace-pipe', '1539',
+      for (const line of ['group-condition', 'grouped', 'pipe-status=0:outside', 'brace-pipe', '1538',
         'spill-status=0', 'sh: use simple commands in the first pipeline group']) {
         assert.ok(piped.includes('\r\n' + line + '\r\n'), piped);
       }
@@ -7053,8 +7055,8 @@ async function checkVariableListing(serial) {
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'set-list.sh', script]);
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
-      const output = await command('sh /spool/set-list.sh', '\r\nlines=line one\nline two\r\n');
-      const assignments = ["AA=''", "LOGNAME='root'", "MM='line one\nline two'",
+      const output = await command('sh /spool/set-list.sh', '\r\nlines=line one\r\nline two\r\n');
+      const assignments = ["AA=''", "LOGNAME='root'", "MM='line one\r\nline two'",
         "PATH='/spool:/bin'", "SHELL='/bin/sh'", "USER='root'", "ZZ='value with '\\''quotes'\\'' and spaces'"];
       assert.ok(output.includes('\r\n' + assignments.join('\r\n') + '\r\n'), output);
       assert.ok(output.includes('\r\nrestored\r\npath=/spool:/bin\r\n'), output);
@@ -9836,14 +9838,14 @@ async function checkNativeExpr(serial) {
 async function checkWcOptions(command) {
   await command('echo alpha beta > "/spool/wc one"', prompt);
   await command('echo solo > /spool/wc-two', prompt);
-  const different = await command('wc -clw "/spool/wc one" /spool/wc-two', '\r\n2 3 18 total\r\n');
-  assert.ok(different.includes('\r\n1 2 12 /spool/wc one\r\n1 1 6 /spool/wc-two\r\n'), different);
-  await command('wc -c /spool/wc one', '\r\n12 /spool/wc one\r\n');
-  await command('wc -- /spool/wc-two', '\r\n1 1 6 /spool/wc-two\r\n');
-  const input = await command('echo pipe words | wc -lc - /spool/wc-two -', '\r\n2 18 total\r\n');
-  assert.ok(input.includes('\r\n1 12 -\r\n1 6 /spool/wc-two\r\n0 0 -\r\n'), input);
-  const missing = await command('wc -wc /spool/nonexistent /spool/wc-two', '\r\n1 6 total\r\n');
-  assert.ok(missing.includes('No such file') && missing.includes('\r\n1 6 /spool/wc-two\r\n'), missing);
+  const different = await command('wc -clw "/spool/wc one" /spool/wc-two', '\r\n2 3 16 total\r\n');
+  assert.ok(different.includes('\r\n1 2 11 /spool/wc one\r\n1 1 5 /spool/wc-two\r\n'), different);
+  await command('wc -c /spool/wc one', '\r\n11 /spool/wc one\r\n');
+  await command('wc -- /spool/wc-two', '\r\n1 1 5 /spool/wc-two\r\n');
+  const input = await command('echo pipe words | wc -lc - /spool/wc-two -', '\r\n2 16 total\r\n');
+  assert.ok(input.includes('\r\n1 11 -\r\n1 5 /spool/wc-two\r\n0 0 -\r\n'), input);
+  const missing = await command('wc -wc /spool/nonexistent /spool/wc-two', '\r\n1 5 total\r\n');
+  assert.ok(missing.includes('No such file') && missing.includes('\r\n1 5 /spool/wc-two\r\n'), missing);
   await command('echo $?', '\r\n1\r\n');
   await command('wc -q /spool/wc-two', 'usage: wc');
   await command('echo $?', '\r\n2\r\n');
@@ -9858,9 +9860,9 @@ async function checkCmpPaths(command) {
   await command('echo abcdef >> "/spool/cmp one"', prompt);
   await command('echo abXdeY >> "/spool/cmp two"', prompt);
   await command('cmp -- "/spool/cmp one" \'/spool/cmp two\'',
-    '\r\n/spool/cmp one /spool/cmp two differ: byte 6, line 2\r\n');
+    '\r\n/spool/cmp one /spool/cmp two differ: byte 5, line 2\r\n');
   await command('echo $?', '\r\n1\r\n');
-  await command('cmp -l "/spool/cmp one" "/spool/cmp two"', '\r\n6 143 130\r\n9 146 131\r\n');
+  await command('cmp -l "/spool/cmp one" "/spool/cmp two"', '\r\n5 143 130\r\n8 146 131\r\n');
   await command('echo $?', '\r\n1\r\n');
   const quiet = await command('cmp -s "/spool/cmp one" "/spool/cmp two"', prompt);
   assert.doesNotMatch(quiet, /differ:|EOF/);
@@ -10016,7 +10018,7 @@ async function checkNativeTr(serial) {
     await command("echo MacBSD286 | tr '[:upper:]' '[:lower:]'", '\r\nmacbsd286\r\n');
     await command('echo aaabbbccc | tr -ds b ac', '\r\nac\r\n');
     await command('echo abc | tr a-c x', '\r\nxxx\r\n');
-    await command("echo 'AB 302 cd' | tr -cs '[:alpha:]' '\\012'", '\r\nAB\ncd\n');
+    await command("echo 'AB 302 cd' | tr -cs '[:alpha:]' '\\012'", '\r\nAB\r\ncd\r\n');
     await command("echo 'a b-c' | tr 'a [:lower:]' '__[:upper:]'", '\r\nA_B-C\r\n');
     await command("echo a | tr '[:nonesuch:]' A", 'tr: invalid character set');
     await command('echo $?', '\r\n1\r\n');
@@ -10115,12 +10117,12 @@ async function checkShellRead(serial) {
     await command('cat<&3 | cksum', '\r\n451243482 6\r\n');
     for (const head of ['head -n 1', 'head -c 6']) {
       await command('exec 3< /spool/read-redirect', prompt);
-      await command(head + ' <&3', 'first\n');
+      await command(head + ' <&3', 'first\r\n');
       await command('read FDLINE <&3', prompt);
       await command('echo "$? [$FDLINE]"', '\r\n0 [second]\r\n');
     }
     await command('exec 3< /spool/read-redirect', prompt);
-    await command('tail -n 2 <&3', 'second\nthird\n');
+    await command('tail -n 2 <&3', 'second\r\nthird\r\n');
     await command('exec 3<&-', prompt);
     await command('cat <&3', 'sh: bad file descriptor');
     await command('echo $?', '\r\n1\r\n');
@@ -10163,7 +10165,7 @@ async function checkShellRead(serial) {
     await command('read -d : -p "Delimited? " R', '\r\nDelimited? ', false);
     guest.stdin.write('one\r\ntwo:');
     await expect(prompt);
-    await command('echo "$? [$R]"', '\r\n0 [one\ntwo]\r\n');
+    await command('echo "$? [$R]"', '\r\n0 [one\r\ntwo]\r\n');
     await command('read -p "Value? " R', '\r\nValue? ', false);
     guest.stdin.write('  alpha betz\x08a \r');
     await expect(prompt);
@@ -10485,7 +10487,7 @@ try {
       assert.match(configured, /\r\nliteral \$VALUE\r\nprobe-status=54\r\n/);
       assert.ok(configured.includes('\r\n"moon" 42\r\nliteral $HERE_NAME \\x \\\r\njoined line\r\n$HERE_NAME\r\nmoon tabs\r\n'), configured);
       const source = await command('uuencode /spool/config-probe.c SOURCE.C', '\r\nend\r\n');
-      assert.deepEqual(decodeUu(source, 'SOURCE.C'), Buffer.from(hereSource.join('\r\n') + '\r\n'));
+      assert.deepEqual(decodeUu(source, 'SOURCE.C'), Buffer.from(hereSource.join('\n') + '\n'));
       await command('cat /spool/skip-here', 'No such file');
       await command('sh /spool/here-bad.sh', 'sh: invalid, incomplete, or oversized here-document');
       await command('echo $?', '\r\n2\r\n');
@@ -11253,7 +11255,7 @@ try {
   if (wide) {
     const exported = join(scratch, 'wide-export.txt');
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'renamed-high/payload', exported]);
-    assert.equal(readFileSync(exported, 'ascii'), 'last sector range\r\n');
+    assert.equal(readFileSync(exported, 'ascii'), shell ? 'last sector range\n' : 'last sector range\r\n');
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'renamed-high/host', editorInput]);
   }
   const archiveTree = join(scratch, 'tar-tree');

@@ -79,6 +79,9 @@ Output redirection after esac applies to the whole stage. The case
 source can use up to 512 bytes after full-line comments are removed.
 Use a file redirection for input within the case body.
 
+Echo and here-documents write LF line endings. On the console and
+Telnet terminals, a bare LF is displayed as CRLF.
+
 Use . FILE to run a file in the current shell.
 Pathnames without a slash are sought on PATH and then in the current
 directory. Variable, option, and directory changes stay in effect.

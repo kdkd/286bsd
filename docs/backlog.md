@@ -83,9 +83,9 @@
   Makefile. The guest then builds and runs the sample using native
   `make` and `cc`. The cache writer uses a multiline case stage, and
   `config.status` uses a long `sed` argument and a parenthesized `eval`
-  stage. Signal traps beyond `EXIT`, `chmod`, and the `DEFS` capture in
-  the full configure run still need work. The sample Makefile uses
-  `@CC@` and builds without `@DEFS@`.
+  stage. The sample Makefile expands `@CC@` and `@DEFS@`, and native
+  `cc` receives a compiler definition from `AC_DEFINE`. Signal traps
+  beyond `EXIT` and `chmod` still need work.
   To repeat the run, copy the generated `configure`, its source file,
   and `Makefile.in` to `/spool`. From that directory, set `CC=cc` and
   run `sh configure` and `make` with `expr` and `tr` on PATH.

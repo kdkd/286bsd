@@ -1106,7 +1106,7 @@ overlay_echo_words:
     pop cx
     test cx, cx
     jz ok
-    say newline
+    say newline+1
     jmp ok
 
 ; Decode quotes while preserving the whitespace between words.
