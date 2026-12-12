@@ -2,7 +2,9 @@
 
 The FreeBSD 2.2.8 GNU `sort` port sorts files and pipelines that exceed
 the shell's in-memory workspace. It writes sorted runs to CF and merges
-four runs at a time. Use a split-shell CF image with at least 4 MiB of RAM.
+them in pairs as it reads, so a file with many short lines needs fewer
+temporary directory slots. Use a split-shell CF image with at least
+4 MiB of RAM.
 The build uses GCC IA-16, NASM, and Node.
 
 ```sh
@@ -39,7 +41,7 @@ The original source, manual, and GNU GPL are under
 and merging on CF in QEMU.
 [FreeBSD 2.2.8 source](https://github.com/freebsd/freebsd-src/tree/8eb115465a9db8d2a05eaf5244d6e5e8a54087c2/gnu/usr.bin/sort)
 
-An IBM AT with a 6 MHz 80286 and XTIDE CF sorted 2,000 five-digit
-numbers in 5.23 seconds. The 12,000-byte result matched the host checksum,
-passed `gsort -cu`, and produced zero ATA transfer errors. The same test
-also passed on the DOSBox-X 80286 CPU model.
+On the first physical test, an IBM AT with a 6 MHz 80286 and XTIDE CF
+sorted 2,000 five-digit numbers in 5.23 seconds. The 12,000-byte result
+matched the host checksum, passed `gsort -cu`, and produced zero ATA
+transfer errors. The same test also passed on the DOSBox-X 80286 CPU model.

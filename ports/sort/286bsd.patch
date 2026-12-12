@@ -39,23 +39,23 @@
  
  /* Table of digits. */
 -static int digits[UCHAR_LIM];
-+static int *digits;
++static int digits[UCHAR_LIM] __attribute__((section(".bss.low")));
  
  /* Table of white space. */
 -static int blanks[UCHAR_LIM];
-+static int *blanks;
++static int blanks[UCHAR_LIM] __attribute__((section(".bss.low")));
  
  /* Table of non-printing characters. */
 -static int nonprinting[UCHAR_LIM];
-+static int *nonprinting;
++static int nonprinting[UCHAR_LIM] __attribute__((section(".bss.low")));
  
  /* Table of non-dictionary characters (not letters, digits, or blanks). */
 -static int nondictionary[UCHAR_LIM];
-+static int *nondictionary;
++static int nondictionary[UCHAR_LIM] __attribute__((section(".bss.low")));
  
  /* Translation table folding lower case to upper. */
 -static char fold_toupper[UCHAR_LIM];
-+static char *fold_toupper;
++static char fold_toupper[UCHAR_LIM] __attribute__((section(".bss.low")));
  
  /* Table mapping 3-letter month names to integers.
     Alphabetic order allows binary search. */
@@ -64,7 +64,7 @@
  
  /* During the merge phase, the number of files to merge at once. */
 -#define NMERGE 16
-+#define NMERGE 4
++#define NMERGE 2
  
  /* Initial buffer size for in core sorting.  Will not grow unless a
     line longer than this is seen. */
@@ -76,7 +76,7 @@
 -static int mergealloc =  16 * 1024;
 +static int mergealloc = 1024;
  
-+/* Leave room for four merge buffers in the worker heap. */
++/* Leave room for two merge buffers in the worker heap. */
 +#define BUFFER_MAX 4096
 +#define PATH_BYTES 64
 +#define OUTPUT_BYTES 512
@@ -101,7 +101,15 @@
    -i               consider only [\\040-\\0176] characters in keys\n\
    -k POS1[,POS2]   same as +POS1 [-POS2], but all positions counted from 1\n\
    -m               merge already sorted files, do not sort\n\
-@@ -318,12 +321,13 @@
+@@ -308,6 +311,7 @@
+ {
+   char *name;
+   struct tempnode *next;
++  unsigned int level;
+ } temphead;
+ 
+ /* Clean up any remaining temporary files. */
+@@ -318,12 +322,13 @@
    struct tempnode *node;
  
    for (node = temphead.next; node; node = node->next)
@@ -117,7 +125,7 @@
  xmalloc (unsigned int n)
  {
    char *p;
-@@ -364,23 +368,6 @@
+@@ -364,23 +369,6 @@
  }
  
  static FILE *
@@ -141,7 +149,7 @@
  xfopen (const char *file, const char *how)
  {
    FILE *fp;
-@@ -415,7 +402,7 @@
+@@ -415,7 +403,7 @@
      }
    else if (fp == stdout)
      {
@@ -150,7 +158,7 @@
  	{
  	  error (0, errno, _("flushing file"));
  	  cleanup ();
-@@ -434,44 +421,97 @@
+@@ -434,42 +422,96 @@
  }
  
  static void
@@ -245,6 +253,7 @@
 +      exit (2);
 +    }
    node->name = name;
++  node->level = 0;
    node->next = temphead.next;
    temphead.next = node;
 -  return name;
@@ -253,8 +262,8 @@
 +
 +  /* The 286BSD stdio handle is the descriptor plus one. */
 +  return (FILE *)(fd + 1);
- }
- 
++}
++
 +static FILE *
 +open_run (char **name)
 +{
@@ -264,12 +273,10 @@
 +  if (name)
 +    *name = node->name;
 +  return fp;
-+}
-+
- /* Search through the list of temporary files for NAME;
-    remove it if it is found on the list. */
+ }
  
-@@ -481,7 +521,7 @@
+ /* Search through the list of temporary files for NAME;
+@@ -481,7 +523,7 @@
    struct tempnode *node, *temp;
  
    for (node = &temphead; node->next; node = node->next)
@@ -278,7 +285,7 @@
        break;
    if (node->next)
      {
-@@ -502,14 +542,10 @@
+@@ -502,14 +544,10 @@
  
    for (i = 0; i < UCHAR_LIM; ++i)
      {
@@ -297,7 +304,7 @@
        if (ISLOWER (i))
  	fold_toupper[i] = toupper (i);
        else
-@@ -530,6 +566,19 @@
+@@ -530,6 +568,19 @@
    buf->used = buf->left = 0;
  }
  
@@ -317,7 +324,7 @@
  /* Fill BUF reading from FP, moving buf->left bytes from the end
     of buf->buf to the beginning first.	If EOF is reached and the
     file wasn't terminated by a newline, supply one.  Return a count
-@@ -546,10 +595,7 @@
+@@ -546,10 +597,7 @@
    while (!feof (fp) && (buf->used == 0 || !memchr (buf->buf, '\n', buf->used)))
      {
        if (buf->used == buf->alloc)
@@ -329,7 +336,7 @@
        cc = fread (buf->buf + buf->used, 1, buf->alloc - buf->used, fp);
        if (ferror (fp))
  	{
-@@ -563,10 +609,7 @@
+@@ -563,10 +611,7 @@
    if (feof (fp) && buf->used && buf->buf[buf->used - 1] != '\n')
      {
        if (buf->used == buf->alloc)
@@ -341,7 +348,7 @@
        buf->buf[buf->used++] = '\n';
      }
  
-@@ -616,7 +659,7 @@
+@@ -616,7 +661,7 @@
      while (ptr < lim && blanks[UCHAR (*ptr)])
        ++ptr;
  
@@ -350,7 +357,7 @@
      ptr += schar;
    else
      ptr = lim;
-@@ -687,7 +730,7 @@
+@@ -687,7 +732,7 @@
        ++ptr;
  
    /* Advance PTR by ECHAR (if possible), but no further than LIM.  */
@@ -359,7 +366,7 @@
      ptr += echar;
    else
      ptr = lim;
-@@ -779,7 +822,7 @@
+@@ -779,7 +824,7 @@
  static int
  fraccompare (register const char *a, register const char *b)
  {
@@ -368,13 +375,10 @@
  
    if (tmpa == '.' && tmpb == '.')
      {
-@@ -958,25 +1001,7 @@
- #else
-       return tmpa - tmpb;
- #endif
--    }
--}
--
+@@ -961,24 +1006,6 @@
+     }
+ }
+ 
 -static int
 -general_numcompare (const char *sa, const char *sb)
 -{
@@ -389,12 +393,14 @@
 -  if (xstrtod (sb, NULL, &b))
 -    {
 -      b = 0;
-     }
+-    }
 -  return a == b ? 0 : a < b ? -1 : 1;
- }
- 
+-}
+-
  /* Return an integer <= 12 associated with month name S with length LEN,
-@@ -1084,23 +1109,6 @@
+    0 if the name in S is not recognized. */
+ 
+@@ -1084,24 +1111,7 @@
  	    }
  	  else
  	    diff = numcompare (texta, textb);
@@ -408,17 +414,18 @@
 -	  if (*lima || *limb)
 -	    {
 -	      char savea = *lima, saveb = *limb;
--
+ 
 -	      *lima = *limb = '\0';
 -	      diff = general_numcompare (texta, textb);
 -	      *lima = savea, *limb = saveb;
 -	    }
 -	  else
 -	    diff = general_numcompare (texta, textb);
- 
+-
  	  if (diff)
  	    return key->reverse ? -diff : diff;
-@@ -1295,7 +1303,7 @@
+ 	  continue;
+@@ -1295,16 +1305,19 @@
  
        /* Save the last line of the buffer and refill the buffer. */
        prev_line = lines.lines + (lines.used - 1);
@@ -427,7 +434,8 @@
  	{
  	  while (prev_line->length + 1 > alloc)
  	    alloc *= 2;
-@@ -1303,8 +1311,10 @@
++	  alloc = min (alloc, BUFFER_MAX);
+ 	  temp.text = xrealloc (temp.text, alloc);
  	}
        memcpy (temp.text, prev_line->text, prev_line->length + 1);
        temp.length = prev_line->length;
@@ -440,7 +448,7 @@
  
        cc = fillbuf (&buf, fp);
        if (cc == 0)
-@@ -1400,8 +1410,7 @@
+@@ -1400,8 +1413,7 @@
  	{
  	  if (savedflag && compare (&saved, &lines[ord[0]].lines[cur[ord[0]]]))
  	    {
@@ -450,7 +458,15 @@
  	      savedflag = 0;
  	    }
  	  if (!savedflag)
-@@ -1432,39 +1441,39 @@
+@@ -1410,6 +1422,7 @@
+ 		{
+ 		  while (savealloc < lines[ord[0]].lines[cur[ord[0]]].length + 1)
+ 		    savealloc *= 2;
++		  savealloc = min (savealloc, BUFFER_MAX);
+ 		  saved.text = xrealloc (saved.text, savealloc);
+ 		}
+ 	      saved.length = lines[ord[0]].lines[cur[ord[0]]].length;
+@@ -1432,39 +1445,39 @@
  	}
        else
  	{
@@ -519,7 +535,7 @@
  
        /* The new line just read in may be larger than other lines
  	 already in core; push it back in the queue until we encounter
-@@ -1484,10 +1493,10 @@
+@@ -1484,10 +1497,10 @@
        ord[i - 1] = t;
      }
  
@@ -533,7 +549,7 @@
        free (saved.text);
      }
  }
-@@ -1569,21 +1578,24 @@
+@@ -1569,21 +1582,15 @@
  	{
  	  for (j = 0; j < NMERGE; ++j)
  	    fps[j] = xfopen (files[i * NMERGE + j], "r");
@@ -555,20 +571,51 @@
 -	zaptemp (files[i * NMERGE + j]);
 -      files[t++] = temp;
 +      if (nfiles % NMERGE)
-+        {
-+          for (j = 0; j < nfiles % NMERGE; ++j)
-+            fps[j] = xfopen (files[i * NMERGE + j], "r");
-+          tfp = open_run (&temp);
-+          mergefps (fps, nfiles % NMERGE, tfp);
-+          close_output (tfp);
-+          for (j = 0; j < nfiles % NMERGE; ++j)
-+            zaptemp (files[i * NMERGE + j]);
-+          files[t++] = temp;
-+        }
++        files[t++] = files[nfiles - 1];
        nfiles = t;
      }
  
-@@ -1633,17 +1645,14 @@
+@@ -1594,6 +1601,39 @@
+     zaptemp (files[i]);
+ }
+ 
++/* Fold consecutive runs of the same size class as they are produced.
++   The temporary directory only needs room for a few runs at each level. */
++static int
++compact_runs (int count)
++{
++  while (count >= NMERGE)
++    {
++      struct tempnode *node = temphead.next;
++      unsigned int level = node->level;
++      char *names[NMERGE];
++      FILE *inputs[NMERGE], *output;
++      int i;
++
++      /* The list is newest first. Merge oldest first for a stable sort. */
++      for (i = NMERGE - 1; i >= 0; --i, node = node->next)
++        {
++          if (node->level != level)
++            return count;
++          names[i] = node->name;
++        }
++      for (i = 0; i < NMERGE; ++i)
++        inputs[i] = xfopen (names[i], "r");
++      output = open_run (NULL);
++      temphead.next->level = level + 1;
++      mergefps (inputs, NMERGE, output);
++      close_output (output);
++      for (i = 0; i < NMERGE; ++i)
++        zaptemp (names[i]);
++      count -= NMERGE - 1;
++    }
++  return count;
++}
++
+ /* Sort NFILES FILES onto OFP. */
+ 
+ static void
+@@ -1633,17 +1673,17 @@
  	  else
  	    {
  	      ++n_temp_files;
@@ -585,11 +632,14 @@
 +	      write_line (&lines.lines[i], tfp);
  	  if (tfp != ofp)
 -	    xfclose (tfp);
-+	    close_output (tfp);
++	    {
++	      close_output (tfp);
++	      n_temp_files = compact_runs (n_temp_files);
++	    }
  	}
        xfclose (fp);
      }
-@@ -1682,23 +1691,22 @@
+@@ -1682,23 +1722,22 @@
    error (2, 0, _("invalid field specification `%s'"), s);
  }
  
@@ -597,13 +647,12 @@
 -
 -static void
 -sighandler (int sig)
--{
--#ifdef SA_INTERRUPT
--  struct sigaction sigact;
 +/* Parse a field position or character offset without signed wraparound. */
 +static int
 +field_number (char **text, const char *argument)
-+{
+ {
+-#ifdef SA_INTERRUPT
+-  struct sigaction sigact;
 +  int value = 0;
  
 -  sigact.sa_handler = SIG_DFL;
@@ -628,7 +677,7 @@
  }
  
  /* Set the ordering options for KEY specified in S.
-@@ -1727,7 +1735,7 @@
+@@ -1727,7 +1766,7 @@
  	  key->translate = fold_toupper;
  	  break;
  	case 'g':
@@ -637,7 +686,7 @@
  	  break;
  	case 'i':
  	  key->ignore = nonprinting;
-@@ -1760,12 +1768,9 @@
+@@ -1760,12 +1799,9 @@
    char *s;
    int i, t, t2;
    int checkonly = 0, mergeonly = 0, nfiles = 0;
@@ -652,21 +701,11 @@
  #ifdef __FreeBSD__
    (void) setlocale(LC_ALL, "");
  #endif
-@@ -1774,44 +1779,21 @@
-   parse_long_options (argc, argv, "sort", version_string, usage);
- 
-   have_read_stdin = 0;
-+  digits = xmalloc (UCHAR_LIM * sizeof *digits);
-+  blanks = xmalloc (UCHAR_LIM * sizeof *blanks);
-+  nonprinting = xmalloc (UCHAR_LIM * sizeof *nonprinting);
-+  nondictionary = xmalloc (UCHAR_LIM * sizeof *nondictionary);
-+  fold_toupper = xmalloc (UCHAR_LIM);
-   inittables ();
- 
+@@ -1779,39 +1815,11 @@
    temp_file_prefix = getenv ("TMPDIR");
    if (temp_file_prefix == NULL)
      temp_file_prefix = DEFAULT_TMPDIR;
- 
+-
 -#ifdef SA_INTERRUPT
 -  newact.sa_handler = sighandler;
 -  sigemptyset (&newact.sa_mask);
@@ -694,7 +733,7 @@
 -  if (signal (SIGTERM, SIG_IGN) != SIG_IGN)
 -    signal (SIGTERM, sighandler);
 -#endif				/* !SA_INTERRUPT */
--
+ 
    gkey.sword = gkey.eword = -1;
    gkey.ignore = NULL;
    gkey.translate = NULL;
@@ -703,7 +742,7 @@
    gkey.skipsblanks = gkey.skipeblanks = 0;
  
    files = (char **) xmalloc (sizeof (char *) * argc);
-@@ -1827,16 +1809,17 @@
+@@ -1827,16 +1835,17 @@
  	  key->ignore = NULL;
  	  key->translate = NULL;
  	  key->skipsblanks = key->skipeblanks = 0;
@@ -726,7 +765,7 @@
  	  if (t2 || t)
  	    {
  	      key->sword = t;
-@@ -1855,12 +1838,13 @@
+@@ -1855,12 +1864,13 @@
  	    {
  	      if (!key)
  		usage (2);
@@ -744,7 +783,7 @@
  	      key->eword = t;
  	      key->echar = t2;
  	      s = set_ordering (s, key, bl_end);
-@@ -1902,8 +1886,7 @@
+@@ -1902,8 +1912,7 @@
  		    /* Get POS1. */
  		    if (!digits[UCHAR (*s)])
  		      badfieldspec (argv[i]);
@@ -754,7 +793,7 @@
  		    if (t == 0)
  		      {
  			/* Provoke with `sort -k0' */
-@@ -1922,8 +1905,8 @@
+@@ -1922,8 +1931,8 @@
  lacks following character offset"));
  			    badfieldspec (argv[i]);
  			  }
@@ -765,7 +804,7 @@
  			if (t2 == 0)
  			  {
  			    /* Provoke with `sort -k1.0' */
-@@ -1960,8 +1943,7 @@
+@@ -1960,8 +1969,7 @@
  			    badfieldspec (argv[i]);
  			  }
  			/* Get POS2. */
@@ -775,7 +814,7 @@
  			if (t == 0)
  			  {
  			    /* Provoke with `sort -k1,0' */
-@@ -1980,8 +1962,8 @@
+@@ -1980,8 +1988,8 @@
  but lacks following character offset"));
  				badfieldspec (argv[i]);
  			      }
@@ -786,7 +825,7 @@
  			  }
  			else
  			  {
-@@ -2066,8 +2048,7 @@
+@@ -2066,8 +2074,7 @@
    /* Inheritance of global options to individual keys. */
    for (key = keyhead.next; key; key = key->next)
      if (!key->ignore && !key->translate && !key->skipsblanks && !key->reverse
@@ -796,7 +835,7 @@
        {
  	key->ignore = gkey.ignore;
  	key->translate = gkey.translate;
-@@ -2075,13 +2056,11 @@
+@@ -2075,13 +2082,11 @@
  	key->skipeblanks = gkey.skipeblanks;
  	key->month = gkey.month;
  	key->numeric = gkey.numeric;
@@ -811,7 +850,7 @@
      insertkey (&gkey);
    reverse = gkey.reverse;
  
-@@ -2094,85 +2073,37 @@
+@@ -2094,85 +2099,37 @@
    if (checkonly)
      exit (check (files, nfiles) != 0);
  

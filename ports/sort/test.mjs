@@ -23,14 +23,18 @@ const ascending = Array.from({ length: 6000 }, (_, i) => `${String(i + 1).padSta
 const descending = [...ascending].reverse().join('');
 const longA = 'a'.repeat(4095);
 const longZ = 'z'.repeat(4095);
+const longRecords = Array.from({ length: 16 }, (_, i) => `${String.fromCharCode(65 + i).repeat(4000)}\n`);
+const stableRows = Array.from({ length: 4500 }, (_, i) => `${i % 5}:${String(i).padStart(5, '0')}\n`).reverse();
 put('numbers', descending);
 put('keys', '3:pear\n2:plum\n-7:apple\n2:orange\n');
 put('months', 'Dec\nApr\nJan\n');
-put('blanks', '\n'.repeat(6000));
+put('blanks', '\n'.repeat(35000));
 put('simple', 'b\na\nb\n');
 put('left', 'a\nd\ng\n');
 put('right', 'b\nd\ne\n');
 put('long', `${longZ}\n${longA}`);
+put('long-runs', [...longRecords].reverse().join(''));
+put('stable', stableRows.join(''));
 put('toolong', 'b'.repeat(4096) + '\n');
 spool(['put', 'gsort', program]);
 
@@ -82,6 +86,10 @@ try {
   await status(2);
   await command('/usr/gsort /usr/long > /usr/longout');
   await status(0);
+  await command('/usr/gsort -u -o /usr/long-sorted /usr/long-runs');
+  await status(0);
+  await command('/usr/gsort -s -n -t : -k 1,1 /usr/stable > /usr/stable-sorted');
+  await status(0);
   await command('vmstat -s', /0 ATA transfer errors/);
 } finally {
   guest.kill();
@@ -99,5 +107,7 @@ assert.equal(readOutput('descending'), descending);
 assert.equal(readOutput('simple'), 'a\nb\n');
 assert.equal(readOutput('blankout'), '\n');
 assert.equal(readOutput('longout'), `${longA}\n${longZ}\n`);
+assert.equal(readOutput('long-sorted'), longRecords.join(''));
+assert.equal(readOutput('stable-sorted'), stableRows.sort((a, b) => a.charCodeAt(0) - b.charCodeAt(0)).join(''));
 assert.doesNotMatch(spool(['ls']), /\tsort[0-9a-v]{6}$/m);
 console.log('GNU sort passed CF runs, pipelines, merge, key comparison, and staged output');
