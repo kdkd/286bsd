@@ -1973,6 +1973,11 @@ async function checkCommandLists(command) {
   await command('echo redirected > /spool/list-in', prompt);
   await command("sh -c 'cat; echo tail' < /spool/list-in > /spool/list-out", prompt);
   await command('cat /spool/list-out', '\r\nredirected\r\ntail\r\n');
+  await command("sh -c 'cat | wc -l' < /spool/list-in > /spool/list-out", prompt);
+  await command('cat /spool/list-out', '\r\n1\r\n');
+  await command("echo piped | sh -c 'cat | wc -l'", '\r\n1\r\n');
+  await command('append /spool/list-in second', prompt);
+  await command("sh -c 'read first; echo $first; cat' < /spool/list-in", '\r\nredirected\r\nsecond\r\n');
   await command("sh -ec 'false || echo recovered; false; echo skipped' > /spool/list-out", prompt);
   await command('echo $?', '\r\n1\r\n');
   const redirected = await command('cat /spool/list-out', '\r\nrecovered\r\n');

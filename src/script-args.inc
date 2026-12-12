@@ -10,7 +10,6 @@ overlay_script_args:
     mov bx, 1
 .next:
     call skip_spaces
-    cmp byte [si], 0
     je .store
     cmp bx, 10
     jae .invalid
@@ -129,10 +128,16 @@ script_initialize:
     mov [U(script_test_context)], al
     mov [U(last_status)], ax
     mov [U(script_parse)], al
-    ; Keep a staged input intact while the script consumes it directly.
+    ; The final stage can parse its own pipelines with a pinned input.
     mov ax, [U(pipe_stage)]
     or ax, [U(input_redirect_path)]
+    je .parse
+    cmp word [U(pipe_group_stdin)], 0
+    je .done
+    mov ax, [U(pipe_index)]
+    cmp ax, [U(pipe_count)]
     jne .done
+.parse:
     inc byte [U(script_parse)]
 .done:
     ret
@@ -505,12 +510,11 @@ overlay_script_open_stdin:
     mov si, U(script_shell_name)
     call overlay_script_args
     test ax, ax
-    jz .input
+    jz overlay_script_pin_input
     mov dx, ax
     xor ax, ax
     ret
-.input:
-    mov bx, [U(input_redirect_path)]
+overlay_script_pin_input:
     cmp word [U(input_disk_path)], U(descriptor_input_name)
     je .borrowed
     mov bx, VFS_FD_INTERNAL
@@ -536,7 +540,7 @@ overlay_script_open_stdin:
     mov dx, 1                  ; The script owns this descriptor.
     ret
 .borrowed:
-    mov ax, bx
+    mov ax, [U(input_redirect_path)]
     xor dx, dx
     ret
 .error:

@@ -1,4 +1,7 @@
 cmd_shell:
+%ifdef CF_COMMAND_OVERLAYS
+    call script_input_if_redirected
+%endif
     cmp byte [U(script_active)], 0
 %ifdef CF_COMMAND_OVERLAYS
     jne script_nested_start
@@ -62,6 +65,7 @@ cmd_shell:
     mov si, dx
     jmp .file_args
 .exec_file:
+    call script_input_if_redirected
     cmp byte [U(substitution_active)], 0
     jne substitute_syntax
     cmp byte [U(script_active)], 0
@@ -352,6 +356,7 @@ script_stdin:
     call .execute
 .close:
     pop bx
+.close_fd:
     push ax
     sys SYS_FD_CLOSE
     pop ax

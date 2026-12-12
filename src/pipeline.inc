@@ -508,7 +508,7 @@ run_final_command:
     mov ax, [U(pipe_final_body)]
     test ax, ax
     jz execute_line
-    mov si, ax
+    xchg si, ax
     mov bx, [U(pipe_final_close)]
     mov byte [bx], 0
     jmp run_final_group
@@ -560,38 +560,51 @@ run_redirected_final:
     jnz write_error
     jmp commit_tmp
 
+; The return address points to the command body. A final pipeline stage
+; can keep an input descriptor open across the commands of a script.
+script_input_if_redirected:
+    pop di
+    mov ax, [U(input_redirect_path)]
+    or ax, [U(pipe_stage)]
+    jz .ordinary
+    mov ax, [U(pipe_index)]
+    cmp ax, [U(pipe_count)]
+    je run_with_script_input
+.ordinary:
+    jmp di
+
 run_final_group:
+    mov di, U(run_pinned_group)
+run_with_script_input:
+    push di
     push si
-    xor di, di
-    cmp word [U(input_disk_path)], U(pipe_disk_name)
-    je .open
-    mov di, U(pipe_input)
-    mov si, [U(pipe_length)]
-.open:
-    mov bx, VFS_FD_INTERNAL
-    mov dx, EXEC_INPUT_PIPE
-    xor cx, cx
-    sys SYS_FD_OPEN
+    push cx
+    call script_pin_input
+    pop cx
     pop si
+    pop di
     test ax, ax
     js file_error
     xchg ax, [U(pipe_group_stdin)]
     push ax
+    push dx
+    call di
+    pop cx
+    pop bx
+    xchg bx, [U(pipe_group_stdin)]
+    jcxz .done
+    jmp script_stdin.close_fd
+.done:
+    ret
+
+run_pinned_group:
     cmp word [U(case_pipe_fd)], 0
     je .ordinary
     cmp si, [U(case_pipe_body)]
     jne .ordinary
-    call run_case_pipe
-    jmp short .close
+    jmp run_case_pipe
 .ordinary:
-    call run_subshell_group
-.close:
-    push ax
-    mov bx, [U(pipe_group_stdin)]
-    sys SYS_FD_CLOSE
-    pop ax
-    pop word [U(pipe_group_stdin)]
-    ret
+    jmp run_subshell_group
 
 %endif
 

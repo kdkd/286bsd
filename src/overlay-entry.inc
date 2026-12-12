@@ -223,6 +223,7 @@ overlay_command script_store_args, 5, overlay_script_args
 overlay_command script_store_exec_args, 5, overlay_script_exec_args
 overlay_command script_parse_operand, 5, overlay_script_operand
 overlay_command script_open_stdin, 5, overlay_script_open_stdin
+overlay_command script_pin_input, 5, overlay_script_pin_input
 overlay_command script_case_stdin, 5, overlay_case_stdin
 overlay_command script_select_stdin, 5, overlay_select_stdin
 overlay_command command_list_error, 5, overlay_list_error
