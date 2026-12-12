@@ -1,13 +1,21 @@
 286BSD guest home
 
-Run help to find commands and man sh for shell syntax. Use ls -la to
-list files. This home holds small private working files. Use /spool for
-larger files that can be shared between sessions.
+Try ls -la to see your files and less README to page through this guide.
+Use q to leave less. This home holds small private files. Use /spool for
+larger projects and files you want to share between sessions.
 
-Build and run the example with these commands.
+Try a game or the local compiler.
 
+    fortune
+    reversi
+    zrun /spool/midnight.z3
     cc -o hello hello.c
     ./hello
 
-Use man cc for the native C compiler. On the server image, man fetch,
-man ftp, and man telnet describe the network clients in /spool/bin.
+The packaged disk images include the games and sample story. In
+reversi, enter a square such as d3, or type ? for legal moves. Change
+the C example with vi hello.c and run the same cc command to rebuild it.
+
+Use help and ls /usr/local/bin to see available programs. man cc
+covers the native compiler. On the server image, try man fetch,
+man ftp, and man telnet for the network clients.

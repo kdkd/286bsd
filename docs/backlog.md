@@ -58,8 +58,8 @@
 9. Make a bare `export` list the exported environment variables.
    Implemented for the floppy and CF shells.
 10. Make `help` list useful commands as promised by the login message.
-    Implemented for the floppy and CF shells. Expand it and the login
-    README with commands and sample projects suited to each image.
+    Both shells list useful commands. The CF help and home README files
+    now point to games, the compiler, and a sample project.
 11. Add timed demos of tasks that are trivial on a modern machine.
     The disk-loaded shell can time a compile or pipeline with `time`.
     `time sha256 -t` measures a 64 KiB hash workload without disk I/O.

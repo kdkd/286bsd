@@ -1,6 +1,6 @@
 286BSD console home
 
-Use ls to list files, man sh for shell help, and man cc for native C.
+Use help for a command overview, man sh for shell help, and man cc for native C.
 System files are on the CF root. Put larger working files in /spool.
 
 Build the example with cc -o /spool/hello hello.c and run /spool/hello.
@@ -10,7 +10,9 @@ Use mount_msdos to browse files on a primary FAT16 partition.
 Getting around
 
     ls -la /root             Show sizes, permissions and hidden files.
-    ls /usr/bin              List more commands.
+    ls /usr/local/bin        List the bundled programs.
+    fortune                 Read a short message.
+    reversi                 Play a game in the terminal.
     less /root/README        Read this file a screen at a time.
     cp hello.c /spool/hello.c
     vi /spool/hello.c       Edit the copy on CF.

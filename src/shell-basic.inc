@@ -4,14 +4,14 @@ cmd_help:
     jmp ok
 help_text:
 %ifdef CF_COMMAND_OVERLAYS
-    db "Files: ls, cd, pwd, cat, less, cp, mv, rm",13,10
-    db "Editors: vi, edit, ed",13,10
-    db "System: uname, dmesg, df, ps, top, w",13,10
-    db "Build: cc, as, make, srcmount",13,10
+    db "Start with less README.",13,10
+    db "Browse with ls and cd. Edit with vi or ed.",13,10
+    db "Check dmesg, df, and top.",13,10
+    db "Build with cc, as, and make.",13,10
 %ifdef CF_NATIVE_SOCKETS
-    db "Network: ifconfig, ping, netstat, tftp",13,10
+    db "Try ping, host, or tftp for networking.",13,10
 %endif
-    db "Manuals: man command, apropos topic",13,10,0
+    db "Try fortune or reversi. Use man or apropos.",13,10,0
 %elifdef CF_ROOT
     db "ls cd cat more man",13,10,0
 %else
