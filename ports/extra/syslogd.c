@@ -1,11 +1,13 @@
 #include <netinet/in.h>
 #include <sys/socket.h>
 
+#define LOG_TEXT_BYTES 72
+
 int main(int argc, char **argv)
 {
-    char packet[506];
-    char peer[16];
-    char line[73];
+    unsigned char packet[LOG_TEXT_BYTES];
+    unsigned char peer[16];
+    char line[LOG_TEXT_BYTES + 1];
     int length[1];
     int fd, n, i, at, value;
 
@@ -26,7 +28,7 @@ int main(int argc, char **argv)
 
     while (1) {
         length[0]=16;
-        n=recvfrom(fd, packet, 506, 0, peer, length);
+        n=recvfrom(fd, packet, sizeof(packet), 0, peer, length);
         if (n<0) {
             puts("syslogd: receive failed");
             return 1;
@@ -49,7 +51,7 @@ int main(int argc, char **argv)
                 else line[at]='.';
                 at++;
             }
-            for (i=0; i<n && at<72; i++) {
+            for (i=0; i<n && at<LOG_TEXT_BYTES; i++) {
                 value=packet[i];
                 if (value<32 || value>126) value='?';
                 line[at]=value;
