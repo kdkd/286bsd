@@ -174,12 +174,12 @@ ata_log_decimal:
     loop .digit
     ret
 
+ata_prefix db "wdc0: "
 %ifdef CF_XTIDE
-    %define ATA_BUS "XTIDE"
+    db "XTIDE PIO at 0x300, "
 %else
-    %define ATA_BUS "ATA"
+    db "ATA PIO at 0x1f0, "
 %endif
-ata_prefix db "wdc0: ",ATA_BUS," PIO at ",ATA_DATA_TEXT,", "
 ata_prefix_end:
 ata_sectors db " sectors (LBA28)",13,10,0
 ata_sectors_end:

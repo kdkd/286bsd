@@ -30,18 +30,26 @@ memory_boot:
     call boot_decimal
     mov si, memory_boot_msg
     call boot_log
-    mov si, memory_low_msg
 %ifdef CF_COMMAND_OVERLAYS
     cmp word [boot_reclaimed], 0
     je .bios
     mov si, memory_reclaim_msg
-    jmp .report
+    jmp .copy_message
 .bios:
 %endif
     cmp word [boot_high], 0
     je .report
     mov si, memory_high_msg
+.copy_message:
+    mov di, memory_low_msg
+.next_byte:
+    lodsb
+    mov [di], al
+    inc di
+    test al, al
+    jnz .next_byte
 .report:
+    mov si, memory_arenas_msg
 %ifdef CF_COMMAND_OVERLAYS
     call boot_log
     mov bx, [boot_high]

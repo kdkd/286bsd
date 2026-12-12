@@ -132,6 +132,11 @@ attempts to clear the interrupt flag with `CLI`. Run `echo $?` from
 the same shell to see status 126. A second Telnet session can keep
 running commands and retains its files and shell state.
 
+For a fatal kernel trap, the split CF build prints four hexadecimal
+words on the console. The first is the vector, or `ffff` for the default
+handler. The next three are the raw hardware stack words. On vectors
+that push an error code, that code comes before the saved IP and CS.
+
 The IBM AT booted the XTIDE server build from a FreeDOS CF card. BIOS
 COM1 was at `0x2f8` and carried the 9600 baud serial console. `dmesg`
 reported `npx0`, 6016 KiB of extended memory, and the InnoDisk iCF4000

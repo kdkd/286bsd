@@ -1576,7 +1576,11 @@ exception_frame:
     mov word [active+bx], PROC_DONE
     jmp schedule
 .fatal:
+%ifdef CF_COMMAND_OVERLAYS
+%include "panic-frame.inc"
+%else
     mov sp, STACK_TOP
+%endif
     mov si, panic_msg
     call kputs
     cli
@@ -2087,7 +2091,12 @@ sysvec:
     %error Syscall table and dispatch limit do not agree
 %endif
 fault_msg db 13,10,"kernel: user task faulted, restarting shell",13,10,0
+%ifdef CF_COMMAND_OVERLAYS
+panic_msg db 13,10,"panic: trap 0000 0000 0000 0000"
+panic_fields_end db 13,10,0
+%else
 panic_msg db 13,10,"panic: unexpected kernel trap",13,10,0
+%endif
 mode_error db "Real-mode DOS required.",13,10,"$"
 mem_error db "Need more conventional memory.",13,10,"$"
 boot_msg db "286BSD ",BSD_RELEASE," (AT) #0",13,10
@@ -2159,11 +2168,13 @@ boot_shell_var_count db 0
 template_real dw 0
 memory_boot_msg db "extended memory = "
 memory_digits db "00000 KiB (BIOS, 24-bit limit)",13,10,0
-memory_low_msg db "vm0: process arenas in conventional memory",13,10,0
-memory_high_msg db "vm0: process arenas mapped above 1 MiB",13,10,0
+memory_arenas_msg db "vm0: process arenas "
+memory_low_msg db "in conventional memory",13,10,0
 %ifdef CF_COMMAND_OVERLAYS
-memory_reclaim_msg db "vm0: process arenas in reclaimed DOS memory",13,10,0
+    db 0                      ; Space for the longer reclaimed message.
+memory_reclaim_msg db "in reclaimed DOS memory",13,10,0
 %endif
+memory_high_msg db "mapped above 1 MiB",13,10,0
 boot_memory_msg db "real memory  = "
 boot_memory_digits db "000 KiB conventional (BIOS)",13,10,0
 init_msg:

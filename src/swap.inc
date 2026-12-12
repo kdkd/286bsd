@@ -17,11 +17,9 @@
     %ifdef CF_XTIDE
         ; XTIDE compatibility mode. The high data latch is at ATA_DATA+8.
         %define ATA_DATA 0x300
-        %define ATA_DATA_TEXT "0x300"
         %define ATA_ALT 0x30e
     %else
         %define ATA_DATA 0x1f0
-        %define ATA_DATA_TEXT "0x1f0"
         %define ATA_ALT 0x3f6
     %endif
 %else
