@@ -8,7 +8,7 @@ SYNOPSIS
      fetch [-s | -o file] ftp://host[:port]/path
 
 DESCRIPTION
-     fetch uses HTTP/1.0 to request a resource at a numeric IPv4
+     fetch uses HTTP/1.1 to request a resource at a numeric IPv4
      address or a hostname with a DNS A record. The default
      port is 80. The body of a 200 response goes to standard output.
      Use -o file to replace a local file after the full response
@@ -21,8 +21,10 @@ DESCRIPTION
      HTTP URL or supply a relative path, query, or authority. Each
      request follows up to four redirects and keeps GET or HEAD.
 
-     The response can declare a 32-bit content length or end its
-     body by closing the connection.
+     The response can declare a 32-bit content length, use chunked
+     transfer encoding, or end its body by closing the connection.
+     For a chunked response, fetch writes only the decoded body and
+     requires the final empty chunk and trailer terminator.
 
      An FTP URL logs in anonymously and retrieves a Unix-style server
      pathname in binary passive mode. The default port is 21.

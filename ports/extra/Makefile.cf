@@ -12,10 +12,8 @@ encoding: $(B)/unexpand $(B)/uudecode
 /spool/bin/cron: $(S)/cron.c
 /spool/bin/diff: $(S)/diff.c
 /spool/bin/du: $(S)/du.c
-/spool/bin/fetch: $(S)/fetch.c $(B)/fetch-http
-	cc -o $@ $<
-/spool/bin/fetch-http: $(S)/fetch-http.c $(B)/ftpget
-	cc -o $@ $<
+/spool/bin/fetch: $(S)/fetch.c $(S)/fetch-http.c $(S)/fetch-data.c
+	make -f $(S)/Makefile.fetch $@
 /spool/bin/ftpget: $(S)/ftpget.c
 /spool/bin/getconf: $(S)/getconf.c
 /spool/bin/hd: $(S)/hd.c

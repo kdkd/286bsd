@@ -141,8 +141,8 @@ int main(int argc, char **argv)
             arguments[3]=filename;
             arguments[4]=output;
             arguments[5]=0;
-            execv("/spool/bin/fetch-http",arguments);
-            execv("/usr/local/bin/fetch-http",arguments);
+            execv("/spool/bin/fetch-data",arguments);
+            execv("/usr/local/bin/fetch-data",arguments);
         }
         return ioerror();
     }
@@ -184,7 +184,7 @@ int main(int argc, char **argv)
     normalize_path(url+at);
     fd=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);
     if (fd<0 || connect(fd,addr,16)) return ioerror();
-    n=snprintf(head,384,"%s %s HTTP/1.0\r\nHost: %.*s\r\n\r\n",
+    n=snprintf(head,384,"%s %s HTTP/1.1\r\nHost: %.*s\r\nConnection: close\r\n\r\n",
         (mode[0]&1) ? "HEAD" : "GET", &url[at], at-7, &url[7]);
     if (n<0 || n>=384 || send_all(fd,head,n)) return ioerror();
 

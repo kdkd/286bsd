@@ -172,8 +172,10 @@ to download a file over HTTP. The host may be a numeric IPv4 address or
 a name that resolves to an IPv4 address. The client preserves the host and port
 in the HTTP `Host` header. It writes the
 body of a 200 response to standard output and reports transfer errors on
-standard error. It accepts a 32-bit unsigned Content-Length or a body
-delimited by the remote connection closing. [HTTP/1.0 message length](https://www.rfc-editor.org/rfc/rfc1945#section-7.2.2)
+standard error. It accepts a 32-bit unsigned Content-Length, chunked
+transfer encoding, or a body delimited by the remote connection closing.
+Named downloads replace the destination after the complete body arrives.
+[HTTP/1.1 message framing](https://www.rfc-editor.org/rfc/rfc9112.html#section-6.3)
 Use `fetch -s URL` to request the size with HTTP HEAD and print the
 advertised byte count. [FreeBSD fetch(1)](https://man.freebsd.org/cgi/man.cgi?apropos=0&manpath=FreeBSD+9.2-RELEASE+and+Ports&query=fetch&sektion=1)
 

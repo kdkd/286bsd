@@ -413,12 +413,12 @@ function readFetchPeer(segment) {
     peer.request += payload.toString('ascii');
   }
   if (!peer.response && peer.request.endsWith('\r\n\r\n')) {
-    const request = peer.request.match(/^(GET|HEAD) (\S+) HTTP\/1\.0/);
+    const request = peer.request.match(/^(GET|HEAD) (\S+) HTTP\/1\.1/);
     assert.ok(request, peer.request);
     const [, method, path] = request;
     const host = ['/body?q=286', '/redirect', '/Final?Case=Mixed'].includes(path) ? 'Archive.Test' : '10.0.2.2';
     assert.equal(method, path.startsWith('/size') ? 'HEAD' : 'GET');
-    assert.equal(peer.request, method + ' ' + path + ' HTTP/1.0\r\nHost: ' + host + ':' + fetchPort + '\r\n\r\n');
+    assert.equal(peer.request, method + ' ' + path + ' HTTP/1.1\r\nHost: ' + host + ':' + fetchPort + '\r\nConnection: close\r\n\r\n');
     if (path === '/body?q=286' || path === '/Final?Case=Mixed') {
       peer.response = [
         Buffer.from('HTTP/1.0 200 OK\r\nContent-Len'),
@@ -455,6 +455,41 @@ function readFetchPeer(segment) {
       for (let offset = 0; offset < fetchLarge.length; offset += 512) {
         peer.response.push(fetchLarge.subarray(offset, offset + 512));
       }
+    } else if (path === '/chunked') {
+      peer.response = [
+        Buffer.from('HTTP/1.1 200 OK\r\nTransfer-Encoding: \tChUnKeD \t\r\n\r\nF'),
+        Buffer.from('F \t; flavor="a;b"\r'),
+        Buffer.concat([Buffer.from('\n'), fetchBody.subarray(0, 255)]),
+        Buffer.from('\r\n704\r\n'),
+      ];
+      for (let offset = 255; offset < fetchBody.length; offset += 512) {
+        peer.response.push(fetchBody.subarray(offset, offset + 512));
+      }
+      peer.response.push(Buffer.from('\r\n0\r\nExtra: ignored\r'), Buffer.from('\n\r\n'));
+    } else if (path === '/chunk-large') {
+      peer.response = [Buffer.from('HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n10004\r\n')];
+      for (let offset = 0; offset < fetchLarge.length; offset += 512) {
+        peer.response.push(fetchLarge.subarray(offset, offset + 512));
+      }
+      peer.response.push(Buffer.from('\r\n0\r\n\r\n'));
+    } else if (path === '/chunk-empty') {
+      peer.response = [Buffer.from('HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n')];
+    } else if (path === '/close') {
+      peer.response = [Buffer.from('HTTP/1.0 200 OK\r\n\r\nclosed\r\n')];
+      peer.sendFin = true;
+    } else if (path.startsWith('/bad-chunk-') || path === '/size-chunked') {
+      const frames = {
+        '/bad-chunk-short': '\r\n5\r\ncut',
+        '/bad-chunk-trailer': '\r\n1\r\nx\r\n0\r\nX: missing end\r\n',
+        '/bad-chunk-overflow': '\r\n100000000\r\n',
+        '/bad-chunk-conflict': 'Content-Length: 4\r\n\r\n0\r\n\r\n',
+        '/bad-chunk-legacy': '\r\n0\r\n\r\n',
+        '/bad-chunk-terminator': '\r\n1\r\nx\n0\r\n\r\n',
+        '/size-chunked': '\r\n',
+      };
+      const minor = path === '/bad-chunk-legacy' ? 0 : 1;
+      peer.response = [Buffer.from(`HTTP/1.${minor} 200 OK\r\nTransfer-Encoding: chunked\r\n` + frames[path])];
+      peer.sendFin = path !== '/size-chunked';
     } else if (path === '/overflow') {
       peer.response = [Buffer.from('HTTP/1.0 200 OK\r\nContent-Length: 4294967296\r\n\r\n')];
       peer.sendFin = true;
@@ -677,7 +712,7 @@ function dhcpReply(query, message, address, { server = clientIp, timers, destina
   query.copy(reply, 28, 28, 34);
   const options = [99, 130, 83, 99, 53, 1, message, 54, 4, ...server];
   if (mask) options.push(1, 4, ...mask);
-  const dns = testTraceroute ? resolverIp : clientIp;
+  const dns = testTraceroute || useNativeDns ? resolverIp : clientIp;
   options.push(3, 4, ...clientIp, 6, 4, ...dns);
   if (timers) {
     for (const [index, code] of [51, 58, 59].entries()) {
@@ -1861,6 +1896,7 @@ async function checkFetch() {
   assert.ok(cfBoot && splitShell, 'fetch testing needs the disk-loaded server');
   await waitFor('local shell', () => serial.endsWith('at286% '), 9000);
   const net = await consoleCommand('ifconfig ne0', 'ether');
+  guestIp.set(net.match(/inet ([\d.]+)/)[1].split('.').map(Number));
   guestMac = Buffer.from(net.match(/ether ([0-9a-f:]+)/)[1].replaceAll(':', ''), 'hex');
   if (testFetch === 'build') {
     await consoleCommand('srcmount', 'Mounted read-only /usr/src overlay');
@@ -1958,6 +1994,33 @@ async function checkFetch() {
   assert.ok(nativeDnsNames.includes('loop.test'));
   assert.equal(nativeDnsNames.at(-1), 'missing.test');
   assert.equal(fetchSessions.size, 34);
+  await consoleCommand(named + '/chunked', 'at286% ');
+  await consoleCommand('echo $?', '\r\n0\r\n');
+  await consoleCommand('cp "/spool/copy old" /spool/named-copy', 'at286% ');
+  const chunked = await consoleCommand('uuencode /spool/named-copy named', '\r\nend\r\n');
+  assert.deepEqual(decodeUu(chunked, 'named'), fetchBody);
+  const chunkLarge = await consoleCommand(fetch + '/chunk-large', 'at286% ');
+  assert.equal(chunkLarge.slice(chunkLarge.indexOf('\r\n') + 2, -'at286% '.length),
+    fetchLarge.toString('ascii'));
+  await consoleCommand('echo $?', '\r\n0\r\n');
+  await consoleCommand(fetch + '/chunk-empty > /spool/chunk-empty', 'at286% ');
+  await consoleCommand('echo $?', '\r\n0\r\n');
+  await consoleCommand('wc -c /spool/chunk-empty', '\r\n0 /spool/chunk-empty\r\n');
+  await consoleCommand(fetch + '/close', '\r\nclosed\r\n');
+  await consoleCommand('echo $?', '\r\n0\r\n');
+  for (const framing of ['short', 'trailer', 'overflow', 'conflict', 'terminator', 'legacy']) {
+    await consoleCommand(named + '/bad-chunk-' + framing, 'fetch: invalid or incomplete HTTP response');
+    await consoleCommand('echo $?', '\r\n1\r\n');
+  }
+  await consoleCommand(query + '/size-chunked', 'fetch: invalid or incomplete HTTP response');
+  await consoleCommand('echo $?', '\r\n1\r\n');
+  await consoleCommand('cp "/spool/copy old" /spool/named-copy', 'at286% ');
+  const chunkKept = await consoleCommand('uuencode /spool/named-copy named', '\r\nend\r\n');
+  assert.deepEqual(decodeUu(chunkKept, 'named'), fetchBody);
+  assert.doesNotMatch(await consoleCommand('ls -a /spool', 'at286% '), /\.f[a-p]\b/);
+  console.log('Passed: fetch decodes split binary and 32-bit chunks, and keeps named output on framing errors.');
+  await waitFor('chunked close handshakes', () =>
+    fetchSessions.size === 45 && [...fetchSessions.values()].every(peer => peer.finished));
   console.log('Passed: fetch resolved compressed aliases, downloaded exact bodies past 64 KiB, and rejected DNS loops, truncation, and length overflow.');
   console.log('Passed: fetch -s sends HTTP HEAD and prints zero and maximum 32-bit sizes before the connection closes.');
   console.log('Passed: fetch -o publishes exact bytes to a quoted pathname and preserves the earlier file on a short response.');
@@ -2107,6 +2170,7 @@ async function checkFtpGet() {
   assert.ok(cfBoot && splitShell, 'ftpget testing needs the disk-loaded server');
   await waitFor('local shell', () => serial.endsWith('at286% '), 9000);
   const net = await consoleCommand('ifconfig ne0', 'ether');
+  guestIp.set(net.match(/inet ([\d.]+)/)[1].split('.').map(Number));
   guestMac = Buffer.from(net.match(/ether ([0-9a-f:]+)/)[1].replaceAll(':', ''), 'hex');
   if (testFtpGet === 'build') {
     await consoleCommand('srcmount', 'Mounted read-only /usr/src overlay');

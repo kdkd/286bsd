@@ -2,7 +2,6 @@
 #include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
-#include <sys/wait.h>
 #include <unistd.h>
 
 int badresp(void)
@@ -41,28 +40,6 @@ static int open_output(char *temp, char *destination)
     temp[prefix + 2] = 'a' + (getpid() & 15);
     if (!strcmp(temp, destination)) return -1;
     return open(temp, O_WRONLY | O_CREAT | O_EXCL, 0644);
-}
-
-static int ftp_output(char *host, char *port, char *path, char *destination)
-{
-    char temp[64];
-    int status[1], fd, pid, closed;
-
-    fd=open_output(temp,destination);
-    if (fd<0) return ioerror();
-    pid=fork();
-    if (!pid) {
-        if (dup2(fd,1)!=1) return ioerror();
-        close(fd);
-        execl("/spool/bin/ftpget","ftpget","get",host,port,path,0);
-        execl("/usr/local/bin/ftpget","ftpget","get",host,port,path,0);
-        return ioerror();
-    }
-    closed=close(fd);
-    if (pid>0 && waitpid(pid,status,0)==pid && !status[0] &&
-        !closed && !rename(temp,destination)) return 0;
-    unlink(temp);
-    return 1;
 }
 
 /* Parse a 32-bit length in two words using base-256 arithmetic. */
@@ -124,17 +101,18 @@ static int redirect_url(char *url, char *location)
     return 0;
 }
 
+enum { BODY_CLOSE, BODY_LENGTH, BODY_CHUNK };
+
 int main(int argc, char **argv)
 {
     char digits[16];
     char buf[256];
     char head[384];
     int left[2];
-    int arg, fd, at, i, j, n, value, sized=0, out, low=0, high=0, mode;
+    int arg, fd, at, j, n, value, body=BODY_CLOSE, out, low=0, high=0, mode, http11=0;
     char *url, *destination;
 
     if (argc!=5) return ioerror();
-    if (!strcmp(argv[0],"fetch-ftp")) return ftp_output(argv[1],argv[2],argv[3],argv[4]);
     fd=argv[4][0]-'0';
     if (fd<3 || fd>9) return ioerror();
     url=argv[1];
@@ -145,85 +123,97 @@ int main(int argc, char **argv)
     out=destination ? -1 : 1;
     at=0;
     arg=0;
-    while (1) {
-        n=read(fd,buf,256);
-        if (n<=0) break;
-        i=0;
-        while (i<n && arg<2) {
-            value=buf[i];
-            i++;
-            if (value==10) {
-                if (!at || head[at-1]!=13) return badresp();
-                head[at-1]=0;
-                if (!arg) {
-                    if (at<13 || strncmp(head,"http/1.",7) || head[8]!=' ' || head[12]>' ')
-                        return badresp();
-                    value=atoi(&head[9]);
-                    if (value==200) arg=1;
-                    /* Bits for 301, 302, 303, 307 and 308. */
-                    else if (value>=301 && value<=308 && ((0xc7 >> (value-301)) & 1)) arg=-1;
-                    else return badresp();
-                } else if (at==1) {
-                    if (arg<0) {
-                        if (arg==-1 || mode<'2') return badresp();
-                        close(fd);
-                        digits[0]=mode-2;
-                        digits[1]=0;
-                        execl("/spool/bin/fetch","fetch-redirect",redirected,digits,argv[3],0);
-                        execl("/usr/local/bin/fetch","fetch-redirect",redirected,digits,argv[3],0);
-                        return ioerror();
-                    }
-                    arg=2;
-                } else if (arg<0) {
-                    if (!strncmp(head,"location:",9)) {
-                        if (arg==-2) return badresp();
-                        j=9;
-                        while (head[j]==' ' || head[j]==9) j++;
-                        while (j<at-1 && head[at-2]<=' ') head[--at-1]=0;
-                        if (redirect_url(url,head+j)) return badresp();
-                        arg=-2;
-                    }
+    /* Read through the headers without taking body bytes from the next worker. */
+    while (arg<2) {
+        n=read(fd,buf,1);
+        if (n<=0) return n<0 ? ioerror() : badresp();
+        value=buf[0];
+        if (value==10) {
+            if (!at || head[at-1]!=13) return badresp();
+            head[at-1]=0;
+            if (!arg) {
+                if (at<13 || strncmp(head,"http/1.",7) || head[8]!=' ' ||
+                    !isdigit(head[7]) || head[12]>' ')
+                    return badresp();
+                http11=head[7]!='0';
+                value=atoi(&head[9]);
+                if (value==200) arg=1;
+                /* Bits for 301, 302, 303, 307 and 308. */
+                else if (value>=301 && value<=308 && ((0xc7 >> (value-301)) & 1)) arg=-1;
+                else return badresp();
+            } else if (at==1) {
+                if (arg<0) {
+                    if (arg==-1 || mode<'2') return badresp();
+                    close(fd);
+                    digits[0]=mode-2;
+                    digits[1]=0;
+                    execl("/spool/bin/fetch","fetch-redirect",redirected,digits,argv[3],0);
+                    execl("/usr/local/bin/fetch","fetch-redirect",redirected,digits,argv[3],0);
+                    return ioerror();
                 }
-                else if (!strncmp(head,"transfer-encoding:",18)) return badresp();
-                else if (!strncmp(head,"content-length:",15)) {
-                    if (sized || content_length(&head[15],left,digits)) return badresp();
-                    sized=1;
-                    low=left[0];
-                    high=left[1];
+                arg=2;
+            } else if (arg<0) {
+                if (!strncmp(head,"location:",9)) {
+                    if (arg==-2) return badresp();
+                    j=9;
+                    while (head[j]==' ' || head[j]==9) j++;
+                    while (j<at-1 && head[at-2]<=' ') head[--at-1]=0;
+                    if (redirect_url(url,head+j)) return badresp();
+                    arg=-2;
                 }
-                at=0;
-            } else {
-                if (at==383 || !value) return badresp();
-                if (arg>=0 || at<9) value=tolower(value);
-                head[at]=value;
-                at++;
+            } else if (!strncmp(head,"transfer-encoding:",18)) {
+                j=18;
+                while (head[j]==' ' || head[j]==9) j++;
+                if (!http11 || body || strncmp(head+j,"chunked",7)) return badresp();
+                j+=7;
+                while (head[j]==' ' || head[j]==9) j++;
+                if (head[j]) return badresp();
+                body=BODY_CHUNK;
+            } else if (!strncmp(head,"content-length:",15)) {
+                if (body || content_length(&head[15],left,digits)) return badresp();
+                body=BODY_LENGTH;
+                low=left[0];
+                high=left[1];
             }
+            at=0;
+        } else {
+            if (at==383 || !value) return badresp();
+            if (arg>=0 || at<9) value=tolower(value);
+            head[at]=value;
+            at++;
         }
-        if (arg==2) {
-            if (mode&1) {
-                if (!sized) return badresp();
-                return puts(digits)!=0;
-            }
-            if (out<0) {
-                out=open_output(head,destination);
-                if (out<0) return ioerror();
-            }
-            j=n-i;
-            if (sized && !high && low>=0 && j>low) j=low;
-            if (send_all(out,&buf[i],j)) {
-                n=-1;
-                break;
-            }
-            if (sized) {
-                if (low>=0 && low<j) high--;
-                low-=j;
-                if (!(low | high)) break;
-            }
+    }
+
+    if (mode&1) {
+        if (body!=BODY_LENGTH) return badresp();
+        return puts(digits)!=0;
+    }
+    if (body==BODY_CHUNK) {
+        execl("/spool/bin/fetch-data","fetch-data",argv[3],argv[4],0);
+        execl("/usr/local/bin/fetch-data","fetch-data",argv[3],argv[4],0);
+        return ioerror();
+    }
+    if (out<0) {
+        out=open_output(head,destination);
+        if (out<0) return ioerror();
+    }
+    while (!body || (low | high)) {
+        j=sizeof buf;
+        if (body && !high && low>=0 && low<j) j=low;
+        n=read(fd,buf,j);
+        if (n<=0) break;
+        if (send_all(out,buf,n)) {
+            n=-1;
+            break;
+        }
+        if (body) {
+            if (low>=0 && low<n) high--;
+            low-=n;
         }
     }
     value=0;
     if (n<0) value=ioerror();
-    else if (arg!=2 || (low | high)) value=badresp();
+    else if (low | high) value=badresp();
     if (out<=1) return value;
     n=close(out);
     if (!value) {
