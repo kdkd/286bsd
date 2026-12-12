@@ -546,7 +546,7 @@ function writeSourceTree(fd, {
     '/usr/src/ports/spool-update.inc',
     '/usr/src/ports/Makefile.cf', '/usr/src/ports/install-cf.sh',
     '/usr/src/ports/install-server.sh', '/usr/src/ports/install-workstation.sh']);
-  tree('ports', '/usr/src/ports', (path) => !forDos || !cfPorts.has(path));
+  tree('ports', '/usr/src/ports', (path) => path !== '/usr/src/ports/dc' && (!forDos || !cfPorts.has(path)));
   if (forDos) {
     const vendor = '/usr/src/freebsd-2.2.8';
     records.push({ path: vendor, kind: 1 }, { path: vendor + '/usr.bin', kind: 1 });
@@ -595,7 +595,7 @@ function writeSourceTree(fd, {
         !path.endsWith('-test.mjs') && !hostTools.has(path.split('/').at(-1)));
     }
     tree('manuals', '/usr/share/man/man1');
-    tree('vendor/freebsd-2.2.8', '/usr/src/freebsd-2.2.8');
+    tree('vendor/freebsd-2.2.8', '/usr/src/freebsd-2.2.8', (path) => path !== '/usr/src/freebsd-2.2.8/gnu');
   }
   const portBin = process.env.BSD286_PORT_BIN_DIR;
   if (cfPartition && !forDos && portBin) {

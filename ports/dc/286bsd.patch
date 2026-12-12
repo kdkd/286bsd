@@ -1,0 +1,218 @@
+--- a/config.h
++++ b/config.h
+@@ -2,3 +2,9 @@
+ #ifndef __STDC__
+ #define VARARGS
+ #endif
++
++/* Bound intermediate sizes on the 16-bit worker heap. */
++#define DC_DIGITS_LIMIT 4096
++#define DC_SCALE_LIMIT 1024
++#define DC_STRING_LIMIT 16384
++#define DC_EXEC_LIMIT 16
+--- a/number.c
++++ b/number.c
+@@ -57,6 +57,11 @@
+ {
+   bc_num temp;
+ 
++  if (length < 1 || scale < 0 || (long)length + scale > DC_DIGITS_LIMIT)
++    {
++      rt_error ("number exceeds the digit limit");
++      exit (EXIT_FAILURE);
++    }
+   temp = (bc_num) malloc (sizeof(bc_struct)+length+scale);
+   if (temp == NULL) out_of_memory ();
+   temp->n_sign = PLUS;
+@@ -162,12 +167,13 @@
+   /* Extract the int value, ignore the fraction. */
+   val = 0;
+   nptr = num->n_value;
+-  for (index=num->n_len; (index>0) && (val<=(LONG_MAX/10)); index--)
+-    val = val*10 + *nptr++;
+-
+-  /* Check for overflow.  If overflow, return zero. */
+-  if (index>0) val = 0;
+-  if (val < 0) val = 0;
++  for (index=num->n_len; index>0; index--)
++    {
++      int digit = *nptr++;
++      if (val > LONG_MAX/10 || (val == LONG_MAX/10 && digit > LONG_MAX%10))
++        return 0;
++      val = val*10 + digit;
++    }
+ 
+   /* Return the value. */
+   if (num->n_sign == PLUS)
+@@ -972,8 +978,12 @@
+    if (num2->n_scale != 0)
+      rt_warn ("non-zero scale in exponent");
+    exponent = num2long (num2);
+-   if (exponent == 0 && (num2->n_len > 1 || num2->n_value[0] != 0))
++   if (exponent < -32767L || exponent > 32767L ||
++       (exponent == 0 && (num2->n_len > 1 || num2->n_value[0] != 0)))
++     {
+        rt_error ("exponent too large in raise");
++       exit (EXIT_FAILURE);
++     }
+ 
+    /* Special case if exponent is a zero. */
+    if (exponent == 0)
+@@ -1146,7 +1156,7 @@
+   int len, ix;
+ 
+   if (space) (*out_char) (' ');
+-  sprintf (digits, "%ld", val);
++  snprintf (digits, sizeof(digits), "%ld", val);
+   len = strlen (digits);
+   while (size > len)
+     {
+--- a/proto.h
++++ b/proto.h
+@@ -156,5 +156,7 @@
+ _PROTOTYPE(int yylex, (void));
+ 
+ /* Other things... */
++#ifndef __ia16__
+ _PROTOTYPE (int getopt, (int, char *[], CONST char *));
++#endif
+ 
+--- a/dc-eval.c
++++ b/dc-eval.c
+@@ -24,6 +24,7 @@
+ #include "config.h"
+ 
+ #include <stdio.h>
++#include <stdlib.h>
+ #include <string.h>	
+ #include "dc.h"
+ #include "dc-proto.h"
+@@ -240,10 +241,10 @@
+ 			tmpint = -1;
+ 			if (datum.dc_type == DC_NUMBER)
+ 				tmpint = dc_num2int(datum.v.number, DC_TRUE);
+-			if ( ! (tmpint >= 0) )
++			if (tmpint < 0 || tmpint > DC_SCALE_LIMIT)
+ 				fprintf(stderr,
+-						"%s: scale must be a nonnegative number\n",
+-						progname);
++						"%s: scale must be between 0 and %d\n",
++						progname, DC_SCALE_LIMIT);
+ 			else
+ 				dc_scale = tmpint;
+ 		}
+@@ -425,9 +426,27 @@
+ }
+ 
+ 
++static dc_status dc_eval_inner(dc_data string);
++
++static dc_status
++dc_evalstr(dc_data string)
++{
++    static unsigned int depth;
++    dc_status status;
++
++    if (depth == DC_EXEC_LIMIT) {
++        fprintf(stderr, "%s: macro nesting limit\n", progname);
++        exit(DC_FAIL);
++    }
++    depth++;
++    status = dc_eval_inner(string);
++    depth--;
++    return status;
++}
++
+ /* takes a string and evals it */
+ static dc_status
+-dc_evalstr DC_DECLARG((string))
++dc_eval_inner DC_DECLARG((string))
+ 	dc_data string DC_DECLEND
+ {
+ 	const char *s;
+@@ -548,7 +567,7 @@
+ 			break;
+ 		case DC_SYSTEM:
+ 			ungetc(peekc, fp);
+-			datum = dc_readstring(stdin, '\n', '\n');
++			datum = dc_readstring(fp, '\n', '\n');
+ 			(void)dc_system(dc_str2charp(datum.v.string));
+ 			dc_free_str(&datum.v.string);
+ 			peekc = getc(fp);
+--- a/dc-misc.c
++++ b/dc-misc.c
+@@ -162,7 +162,7 @@
+ 		fprintf(stderr, "%s:%s register ", progname, msg);
+ 		dc_show_id(stderr, regid, " is garbage\n");
+ 	}
+-	abort();
++	exit(EXIT_FAILURE);
+ }
+ 
+ 
+@@ -177,21 +177,9 @@
+ 	const char *s DC_DECLEND
+ {
+ 	const char *p;
+-	char *tmpstr;
+-	size_t len;
+-
+ 	p = strchr(s, '\n');
+-	if (p){
+-		len = p - s;
+-		tmpstr = dc_malloc(len + 1);
+-		strncpy(tmpstr, s, len);
+-		tmpstr[len] = '\0';
+-		system(tmpstr);
+-		free(tmpstr);
+-		return p + 1;
+-	}
+-	system(s);
+-	return s + strlen(s);
++	fprintf(stderr, "%s: shell escape unavailable\n", progname);
++	return p ? p + 1 : s + strlen(s);
+ }
+ 
+ 
+--- a/dc-number.c
++++ b/dc-number.c
+@@ -175,6 +175,10 @@
+ 	long result;
+ 
+ 	result = num2long(CastNum(value));
++	if (result < INT_MIN || result > INT_MAX || (result == 0 && CastNum(value)->n_len > 1)){
++		fprintf(stderr, "%s: integer operand out of range\n", progname);
++		exit(DC_FAIL);
++	}
+ 	if (discard_flag)
+ 		dc_free_num(&value);
+ 	return (int)result;
+@@ -442,7 +446,7 @@
+ #else
+   va_start (args);
+ #endif
+-  vsprintf (error_mesg, mesg, args);
++  vsnprintf (error_mesg, sizeof(error_mesg), mesg, args);
+   va_end (args);
+   
+   fprintf (stderr, "Runtime error: %s\n", error_mesg);
+@@ -471,7 +475,7 @@
+ #else
+   va_start (args);
+ #endif
+-  vsprintf (error_mesg, mesg, args);
++  vsnprintf (error_mesg, sizeof(error_mesg), mesg, args);
+   va_end (args);
+ 
+   fprintf (stderr, "Runtime warning: %s\n", error_mesg);
+--- a/dc-string.c
++++ b/dc-string.c
+@@ -146,6 +146,8 @@
+ 			++depth;
+ 		if (p >= end){
+ 			ptrdiff_t offset = p - line_buf;
++			if (buflen > DC_STRING_LIMIT - 2048)
++				dc_memfail();
+ 			/* buflen increment should be big enough
+ 			 * to avoid execessive reallocs:
+ 			 */

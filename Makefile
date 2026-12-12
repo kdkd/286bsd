@@ -69,6 +69,10 @@ release:
 release-xtide:
 	MAKE="$(MAKE)" QEMU="$(QEMU)" NE2K_BASE="$(XTIDE_NE2K_BASE)" $(NODE) tools/release.mjs --xtide
 
+.PHONY: ia16-dc
+ia16-dc: build/shell-cf-split.bin
+	$(MAKE) -f ports/dc/Makefile NODE="$(NODE)" NASM="$(NASM)"
+
 .PHONY: dos-cf dos-cf-xtide dos-cf-xtide-workstation dos-cf-xtide-vga-cache dos-cf-xtide-ram-cache rebuild-xtide-kernel test-dos-cf test-dos-reclaim-286 test-dos-spoolget test-dos-spoolpack test-native-kernel test-native-server test-native-xtide
 .PHONY: test-native-server-runtime test-native-xtide-runtime test-native-server-admin test-native-xtide-admin
 .PHONY: test-native-server-shell test-native-server-selfhost
