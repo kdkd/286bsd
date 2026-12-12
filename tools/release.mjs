@@ -22,7 +22,7 @@ const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'join', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
 const extraPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'bcd', 'caesar', 'calendar', 'column', 'comm', 'compress', 'diff', 'du', 'factor', 'fish', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'install', 'look', 'm4', 'morse', 'npxbench', 'number', 'paste', 'patch', 'pax', 'pig', 'ppt', 'primes', 'random', 'rev', 'reversi', 'sha256', 'sievebench', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'yes', 'zcat', 'zinfo', 'zrun'];
-const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'column', 'comm', 'compress', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'fetch-http', 'finger', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'hangman', 'hd', 'httpd', 'install', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'pig', 'ppt', 'primes', 'printf', 'rdate', 'rev', 'reversi', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
+const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'column', 'comm', 'compress', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'fetch-http', 'finger', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'guesthttpd', 'hangman', 'hd', 'httpd', 'install', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'pig', 'ppt', 'primes', 'printf', 'rdate', 'rev', 'reversi', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
 const workstationPrograms = [...new Set([...ports, ...extraPorts, 'tr'])];
 const serverPrograms = [...new Set([...workstationPrograms, ...serverPorts])];
 const releasePath = '/root/bin:/spool/bin:/usr/local/bin';
@@ -691,6 +691,8 @@ try {
     await command('ntpdate', '\r\nusage: ntpdate ');
     await command('rdate', '\r\nusage: rdate ');
     await command('man 8 rdate | head -n 1', '\r\nRDATE(8)');
+    await command('guesthttpd 8081', '\r\nusage: guesthttpd PORT as guest');
+    await command('man 8 guesthttpd | head -n 1', '\r\nGUESTHTTPD(8)');
 
     await command('ftp', '\r\n       ftp get|put|ls|dir|size HOST PORT REMOTE-PATH\r\n');
     await command('nc', '\r\nusage: nc ');

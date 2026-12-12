@@ -1,24 +1,28 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { createServer } from 'node:net';
+import { createConnection, createServer } from 'node:net';
 import { setTimeout as pause } from 'node:timers/promises';
 
 const [, , disk, emulator = 'qemu-system-i386'] = process.argv;
 assert.ok(disk, 'Pass a server CF image');
 
-const reservation = createServer().listen(0, '127.0.0.1');
-await once(reservation, 'listening');
-const port = reservation.address().port;
-const reservationClosed = once(reservation, 'close');
-reservation.close();
-await reservationClosed;
+async function freePort() {
+  const reservation = createServer().listen(0, '127.0.0.1');
+  await once(reservation, 'listening');
+  const port = reservation.address().port;
+  const closed = once(reservation, 'close');
+  reservation.close();
+  await closed;
+  return port;
+}
+const [port, webGuestPort, telnetPort] = await Promise.all([freePort(), freePort(), freePort()]);
 
 const guest = spawn(emulator, [
   '-machine', 'isapc', '-cpu', '486', '-m', '1M', '-boot', 'c', '-display', 'none',
   '-monitor', 'none', '-serial', 'stdio', '-drive', `file=${disk},if=ide,format=raw,snapshot=on`,
   '-device', 'ne2k_isa,netdev=lan,iobase=0x300,irq=9',
-  '-netdev', `user,id=lan,hostfwd=tcp:127.0.0.1:${port}-:8080`,
+  '-netdev', `user,id=lan,hostfwd=tcp:127.0.0.1:${port}-:8080,hostfwd=tcp:127.0.0.1:${webGuestPort}-:8081,hostfwd=tcp:127.0.0.1:${telnetPort}-:23`,
 ], { stdio: ['pipe', 'pipe', 'inherit'] });
 const closed = once(guest, 'close');
 let serial = '';
@@ -41,8 +45,8 @@ async function command(line, mark) {
   return expect(mark);
 }
 
-function request(path, method = 'GET') {
-  return fetch('http://127.0.0.1:' + port + path,
+function request(path, method = 'GET', targetPort = port) {
+  return fetch('http://127.0.0.1:' + targetPort + path,
     { method, signal: AbortSignal.timeout(9000), headers: { Connection: 'close', 'User-Agent': 'Test browser '.repeat(13) } });
 }
 
@@ -149,6 +153,54 @@ try {
   assert.match(await automatic.text(), /\/spool: \d+ used, \d+ free slots/);
   console.log('Passed: HTTP runs the copied native status program and restarts from rc.conf after reboot.');
   console.log('Passed: atinfo-json reports live hardware, memory and spool counts, and HTTP serves JSON CGI output.');
+  await command('srcmount', 'Mounted read-only /usr/src overlay');
+  await command('cc -DGUEST_CGI -o /spool/bin/guesthttpd /usr/src/ports/extra/httpd.c', 'cc: wrote /spool/bin/guesthttpd');
+  await command('/spool/bin/guesthttpd 8081', 'usage: guesthttpd');
+  await command('echo $?', '\r\n2\r\n');
+  await command('srcmount', 'Mounted read-only /usr/src overlay');
+  const client = createConnection({ host: '127.0.0.1', port: telnetPort });
+  let remote = '';
+  let failure;
+  client.on('data', bytes => { remote += bytes.toString('latin1'); });
+  client.on('error', error => { failure = error; });
+  async function remoteExpect(mark) {
+    const deadline = Date.now() + 18000;
+    while (!remote.includes(mark)) {
+      if (failure) throw failure;
+      assert.ok(Date.now() < deadline && guest.exitCode === null, 'Missing ' + JSON.stringify(mark) + ': ' + remote.slice(-1400));
+      await pause(25);
+    }
+  }
+  async function remoteCommand(line, marker = 'at286% ') {
+    remote = '';
+    client.write(line + '\r\n');
+    await remoteExpect(marker);
+    await remoteExpect('at286% ');
+  }
+  try {
+    await remoteExpect('login: ');
+    await remoteCommand('guest');
+    await remoteCommand('id -u', '\r\n1000\r\n');
+    await remoteCommand('mkdir -p public_html/cgi-bin');
+    await remoteCommand('cc -o public_html/cgi-bin/hello /usr/src/examples/cgi/hello.c', 'cc: wrote public_html/cgi-bin/hello');
+    await remoteCommand('/spool/bin/guesthttpd 8081 &', 'started PID');
+    for (let attempt = 0; attempt < 12; attempt++) {
+      if (/\*\.8081[^\r\n]*LISTEN/.test(await command('netstat', 'at286% '))) break;
+      await pause(50);
+    }
+    assert.match(serial, /\*\.8081[^\r\n]*LISTEN/);
+    const result = await request('/~guest/cgi-bin/hello?name=286', 'GET', webGuestPort);
+    assert.equal(result.status, 200);
+    assert.equal(await result.text(), 'uid=1000 method=GET\nquery=name=286\n');
+    const guestHead = await request('/~guest/cgi-bin/hello', 'HEAD', webGuestPort);
+    assert.equal(guestHead.status, 200);
+    assert.equal(await guestHead.text(), '');
+    assert.equal((await request('/~guest/cgi-bin/no-such-program', 'GET', webGuestPort)).status, 404);
+    assert.equal((await request('/~guest/cgi-bin/example/item', 'GET', webGuestPort)).status, 404);
+    console.log('Passed: guest CGI runs the user-built program as uid 1000 and the root console cannot start guest mode.');
+  } finally {
+    client.destroy();
+  }
 } finally {
   guest.kill();
   await closed;

@@ -1,3 +1,4 @@
+#include <ctype.h>
 #include <fcntl.h>
 #include <netinet/in.h>
 #include <poll.h>
@@ -9,7 +10,6 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-/* Requests and CGI headers share the same bounded line reader. */
 int deadline;
 int listener;
 
@@ -32,7 +32,6 @@ int ready(int fd, int events)
     return p[2] & (events | POLLHUP);
 }
 
-/* Consume one line and charge its wire length against the header budget. */
 int line(int fd, char *buf, int size, int *remaining, int allowLF)
 {
     char octet[1];
@@ -111,10 +110,7 @@ int body(int client, int source, int head, int html)
     while (ready(source, POLLIN)) {
         n = read(source, buf, sizeof(buf));
         if (n < 0) return n;
-        if (!n) {
-            if (!head && html) return sendtext(client, "</pre>\n");
-            return 0;
-        }
+        if (!n) return !head && html ? sendtext(client, "</pre>\n") : 0;
         if (!head && (html ? html_text(client, buf, n) : sendall(client, buf, n))) return -1;
     }
     return -1;
@@ -163,7 +159,11 @@ void cgi(int client, char *path, char *method, char *query)
         (!strcmp(type, "text/plain") || !strcmp(type, "text/html") ||
          !strcmp(type, "application/json")) &&
         line(channel[0], &header[result + 1], 2, limit, 1) == 0) {
+#ifdef GUEST_CGI
+        html = 0;
+#else
         html = !strcmp(type, "text/plain") && !strcmp(query, "format=html");
+#endif
         if (!reply(client, "200 OK", html ? "text/html" : type))
             body(client, channel[0], method[0] == 'H', html);
     } else reply(client, "502 Bad Gateway", 0);
@@ -171,9 +171,34 @@ void cgi(int client, char *path, char *method, char *query)
     waitpid(pid, 0, WNOHANG);
 }
 
+#ifdef GUEST_CGI
+int guest_path(char *uri, char *program)
+{
+    char *name = uri + 16;
+    int i = 0, ch, fd;
+
+    if (strncmp(uri, "/~guest/cgi-bin/", 16) || !*name || *name == '.') return 1;
+    while ((ch = name[i])) {
+        if (i == 31) return 1;
+        if (!isalnum(ch) && !strchr("._-", ch)) return 1;
+        i++;
+    }
+    strcpy(program, "/home/guest/public_html/cgi-bin/");
+    strcat(program, name);
+    fd = open(program, O_RDONLY);
+    if (fd < 0) return 1;
+    close(fd);
+    return 0;
+}
+
+#endif
+
 void request(int client, char *script)
 {
     char first[96];
+#ifdef GUEST_CGI
+    char program[64];
+#endif
     char *path, *version, *query;
     int limit[1];
     int n;
@@ -204,7 +229,13 @@ void request(int client, char *script)
         *query = 0;
         query++;
     } else query = "";
-    if (strcmp(path, "/cgi-bin/status") || strlen(query) > 48) {
+#ifdef GUEST_CGI
+    if (guest_path(path, program)) path = 0;
+    script = program;
+#else
+    if (strcmp(path, "/cgi-bin/status")) path = 0;
+#endif
+    if (!path || strlen(query) > 48) {
         reply(client, "404 Not Found", 0);
         return;
     }
@@ -216,11 +247,18 @@ int main(int argc, char **argv)
     char addr[16];
     int client, port;
 
+#ifdef GUEST_CGI
+    if (argc != 2 || getuid() != 1000) {
+        fputs("usage: guesthttpd PORT as guest\n", stderr);
+        return 2;
+    }
+#else
     if (argc != 3 || strlen(argv[2]) > 63 ||
         (strncmp(argv[2], "/root/", 6) && strncmp(argv[2], "/mnt/dos/", 9)) || strstr(argv[2], "..")) {
         fputs("usage: httpd PORT /root/PROGRAM\n", stderr);
         return 2;
     }
+#endif
     port = atoi(argv[1]);
     if (port < 1) return 2;
     memset(addr, 0, 16);
@@ -237,7 +275,7 @@ int main(int argc, char **argv)
         client = accept(listener, 0, 0);
         if (client < 0) return 1;
         waitpid(-1, 0, WNOHANG);
-        request(client, argv[2]);
+        request(client, argc == 3 ? argv[2] : 0);
         close(client);
     }
 }

@@ -244,6 +244,24 @@ or `application/json`, then a blank line and the document body. CGI
 header lines can end in LF or CRLF. The query string arrives with its
 original URL encoding. [CGI/1.1 on Unix](https://www.rfc-editor.org/rfc/rfc3875.html#section-7.2)
 
+## Guest CGI programs
+
+Run `srcmount` at the root console, then log in as `guest`. Compile
+the example and start the guest server from that login.
+
+```sh
+mkdir -p public_html/cgi-bin
+cc -o public_html/cgi-bin/hello /usr/src/examples/cgi/hello.c
+guesthttpd 8080 &
+```
+
+With `make run-server CGI_PORT=8081`, open
+`http://127.0.0.1:8081/~guest/cgi-bin/hello?name=286`. The example
+prints the guest UID, method, and query. New programs in
+`/home/guest/public_html/cgi-bin` run with the same guest permissions.
+Choose another port if the system status server already uses 8080.
+See `man 8 guesthttpd` for its argument and response format.
+
 ## Local startup commands
 
 The root console runs `/root/rc` once at boot. The split-shell CF build
