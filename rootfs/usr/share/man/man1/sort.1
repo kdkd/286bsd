@@ -1,6 +1,6 @@
 SORT(1)  286BSD General Commands
 
-sort [-bfnru] [-k FIRST[,LAST]] [-t SEP] [FILE]
+sort [-bcfnru] [-k FIRST[,LAST]] [-t SEP] [FILE]
 
 Read FILE or standard input and print lines in byte order. Use -r
 for reverse order. On disk-loaded shells, -u prints one copy of
@@ -26,3 +26,8 @@ sort by their entire lines.
 
 The disk-loaded sorter handles up to 96 lines in 6384 input bytes,
 including input from a CF file or a spilled pipeline.
+
+Use -c to check a file or pipeline without printing the sorted
+lines. The check reads one line at a time, up to 1536 bytes per
+line. With -cu it also rejects repeated keys. It exits 0 for
+ordered input, 1 for disorder, and 2 for an input error.

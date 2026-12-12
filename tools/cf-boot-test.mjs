@@ -3934,7 +3934,7 @@ async function checkNativeAbiVersions(serial) {
     }
   });
   writeFileSync(disk, clean);
-  console.log('Passed: v5 through v8 executables keep their original libc and literal addresses on direct launch and execv.');
+  console.log('Passed: direct launch and execv reject ABI 5 and 6 and load ABI 7 and 8.');
 }
 
 async function checkExtendedNativeText(serial) {
@@ -5257,7 +5257,10 @@ async function checkSortUnique(serial) {
     '900719925474099312345 low', '-2.10 first', '-2.1 duplicate',
     '2.0000000000000000001 precise',
   ];
+  const ordered = Array.from({ length: 6000 }, (_, i) => String(i).padStart(5, '0')).join('\n') + '\n';
   const cases = [
+    ['sort-ordered', ordered],
+    ['sort-disorder', ordered + '00000\n'],
     ['sort input', row.join('\n').concat('\n').repeat(10)],
     ['sort-repeat', (word + '\r\n').repeat(70)],
     ['sort-numbers', numbers.join('\r\n')],
@@ -5332,6 +5335,14 @@ async function checkSortUnique(serial) {
       await command('sort ' + args + ' /spool/sort-fields', 'usage: sort');
       await command('echo $?', '\r\n1\r\n');
     }
+    await command('sort -c /spool/sort-ordered', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('cat /spool/sort-ordered | sort -c', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('sort -c /spool/sort-disorder', 'sort: input is out of order');
+    await command('echo $?', '\r\n1\r\n');
+    await command('sort -cu /spool/sort-repeat', 'sort: input is out of order');
+    await command('echo $?', '\r\n1\r\n');
     await command('man 1 sort | head -n 1', 'SORT(1)');
   });
   writeFileSync(disk, clean);
@@ -5339,6 +5350,7 @@ async function checkSortUnique(serial) {
   console.log('Passed: sort -n compares signed decimals and wide values exactly and deduplicates equal numeric keys.');
   console.log('Passed: sort -bf folds ASCII letters, ignores leading blanks, and applies raw ties or keeps the first unique key.');
   console.log('Passed: sort -k and -t select whole fields, compare numbers and blanks, and reject invalid field ranges.');
+  console.log('Passed: sort -c checks 6,000 lines from CF or a spilled pipeline and rejects late disorder.');
   console.log('Passed: uniq compares field and byte suffixes and retains the first full line.');
 }
 

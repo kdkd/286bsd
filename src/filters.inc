@@ -354,6 +354,7 @@ uniq_group:
 %define SORT_FOLD 8
 %define SORT_BLANKS 16
 %define SORT_FIELD 32
+%define SORT_CHECK 64
 %define SORT_TEXT_KEY (SORT_FOLD | SORT_BLANKS | SORT_FIELD)
 
 cmd_sort:
@@ -389,9 +390,14 @@ cmd_sort:
     je .field
     cmp al, 't'
     je .separator
+    cmp al, 'c'
+    je .check_only
     cmp al, 'n'
     jne .usage
     or byte [U(sort_flags)], SORT_NUMERIC
+    jmp .more
+.check_only:
+    or byte [U(sort_flags)], SORT_CHECK
     jmp .more
 .unique:
     or byte [U(sort_flags)], SORT_UNIQUE
@@ -474,6 +480,8 @@ cmd_sort:
 %endif
 .open:
 %ifdef CF_COMMAND_OVERLAYS
+    test byte [U(sort_flags)], SORT_CHECK
+    jnz sort_check
     call filter_stream
     jc .buffered
     mov di, U(cc_source)
@@ -509,55 +517,7 @@ cmd_sort:
 .insert:
     cmp bp, U(sort_table)
     jbe .inserted
-%ifdef CF_COMMAND_OVERLAYS
-    test byte [U(sort_flags)], SORT_NUMERIC
-    jz .key_order
-    call sort_numeric_compare
-    test ax, ax
-    je .numeric_tie
-    test byte [U(sort_flags)], SORT_REVERSE
-    jz .numeric_order
-    neg ax
-.numeric_order:
-    test ax, ax
-    jle .inserted
-    jmp .swap
-.numeric_tie:
-    test byte [U(sort_flags)], SORT_UNIQUE
-    jnz .inserted
-    jmp .text_order
-.key_order:
-    test byte [U(sort_flags)], SORT_TEXT_KEY
-    jz .text_order
-    call sort_text_key_compare
-    jne .swap_if
-    test byte [U(sort_flags)], SORT_UNIQUE
-    jnz .inserted
-.text_order:
-%endif
-    mov si, [bp-4]
-    mov di, [bp]
-    test byte [U(sort_flags)], SORT_REVERSE
-    je .ascending
-    xchg si, di
-.ascending:
-    mov cx, [bp-2]
-    cmp cx, [bp+2]
-    jbe .compare_order
-    mov cx, [bp+2]
-.compare_order:
-    jcxz .order_length
-    repe cmpsb
-    jne .swap_if
-.order_length:
-    mov ax, [bp-2]
-    mov bx, [bp+2]
-    test byte [U(sort_flags)], SORT_REVERSE
-    je .compare_length
-    xchg ax, bx
-.compare_length:
-    cmp ax, bx
-.swap_if:
+    call sort_compare
     jbe .inserted
 .swap:
     mov ax, [bp-4]
@@ -622,9 +582,130 @@ cmd_sort:
 %assign sort_input_bytes CC_SOURCE_MAX+1
 %defstr sort_input_text sort_input_bytes
 sort_input_limit db "sort: cannot read input or input exceeds ",sort_input_text," bytes",13,10,0
-sort_usage db "usage: sort [-bfnru] [-k FIRST[,LAST]] [-t SEP] [FILE]",13,10,0
+sort_usage db "usage: sort [-bcfnru] [-k FIRST[,LAST]] [-t SEP] [FILE]",13,10,0
 %include "sort-field.inc"
 %include "sort-number.inc"
+%endif
+
+; Return unsigned ordering flags for the line records before and at BP.
+sort_compare:
+%ifdef CF_COMMAND_OVERLAYS
+    test byte [U(sort_flags)], SORT_NUMERIC
+    jz .key_order
+    call sort_numeric_compare
+    test ax, ax
+    je .numeric_tie
+    test byte [U(sort_flags)], SORT_REVERSE
+    jz .numeric_order
+    neg ax
+.numeric_order:
+    add ax, 1
+    cmp ax, 1
+    ret
+.numeric_tie:
+    test byte [U(sort_flags)], SORT_UNIQUE
+    jnz .equal
+    jmp .text_order
+.key_order:
+    test byte [U(sort_flags)], SORT_TEXT_KEY
+    jz .text_order
+    call sort_text_key_compare
+    jne .ordered
+    test byte [U(sort_flags)], SORT_UNIQUE
+    jnz .equal
+.text_order:
+%endif
+    mov si, [bp-4]
+    mov di, [bp]
+    test byte [U(sort_flags)], SORT_REVERSE
+    je .ascending
+    xchg si, di
+.ascending:
+    mov cx, [bp-2]
+    cmp cx, [bp+2]
+    jbe .compare_order
+    mov cx, [bp+2]
+.compare_order:
+    jcxz .order_length
+    repe cmpsb
+    jne .ordered
+.order_length:
+    mov ax, [bp-2]
+    mov bx, [bp+2]
+    test byte [U(sort_flags)], SORT_REVERSE
+    je .compare_length
+    xchg ax, bx
+.compare_length:
+    cmp ax, bx
+.ordered:
+    ret
+%ifdef CF_COMMAND_OVERLAYS
+.equal:
+    xor ax, ax
+    ret
+
+%define SORT_CHECK_LINE_BYTES 1536
+%assign SORT_CHECK_INPUT_BYTES SORT_CHECK_LINE_BYTES+2
+sort_check_previous equ U(cc_source)+SORT_CHECK_INPUT_BYTES
+%if SORT_CHECK_INPUT_BYTES+SORT_CHECK_LINE_BYTES > CC_SOURCE_MAX+1
+    %error Sort order buffers exceed the filter workspace
+%endif
+
+sort_check:
+    mov word [U(sort_table)], sort_check_previous
+    mov word [U(sort_table)+2], -1
+    mov byte [U(sort_check_status)], 0
+    mov word [U(filter_line_handler)], U(sort_check_line)
+    mov word [U(filter_line_limit_msg)], U(sort_check_too_long)
+    call disk_input_operand
+    mov ax, sort_check_previous
+    call filter_read_limited
+    test ax, ax
+    jz .status
+    mov ax, 2
+    ret
+.status:
+    xor ax, ax
+    mov al, [U(sort_check_status)]
+    ret
+
+sort_check_line:
+    call next_text_line
+    cmp bx, SORT_CHECK_LINE_BYTES
+    ja .too_long
+    mov bp, U(sort_table)+4
+    mov [bp], di
+    mov [bp+2], bx
+    cmp word [bp-2], -1
+    je .keep
+    call sort_compare
+    ja .disorder
+    jb .keep
+    test byte [U(sort_flags)], SORT_UNIQUE
+    jnz .disorder
+.keep:
+    mov si, [bp]
+    mov cx, [bp+2]
+    mov [bp-2], cx
+    mov di, sort_check_previous
+    rep movsb
+    clc
+    ret
+.disorder:
+    mov si, U(sort_check_disorder)
+    mov byte [U(sort_check_status)], 1
+    jmp .report
+.too_long:
+    mov si, U(sort_check_too_long)
+    mov byte [U(sort_check_status)], 2
+.report:
+    call print_stderr
+    stc
+    ret
+
+sort_check_status db 0
+sort_check_disorder db "sort: input is out of order",13,10,0
+sort_check_too_long db "sort: line exceeds 1536 bytes",13,10,0
 
 ; Compare the transformed keys from the two line records at BP.
 ; The flags have the same meaning as after comparing the original bytes.

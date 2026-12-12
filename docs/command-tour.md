@@ -443,7 +443,10 @@ Use `sort -n` to compare leading decimal numbers exactly, including
 fractions and values wider than a machine word. With `-nu`, lines with
 the same numeric value count as duplicates. [FreeBSD 4.9 sort(1)](https://man.freebsd.org/cgi/man.cgi?apropos=0&manpath=FreeBSD+4.9-RELEASE&query=sort&sektion=1)
 Add `-r` for reverse order. The input can come from CF or a pipeline
-and fit up to 96 lines in 6,384 bytes.
+and fit up to 96 lines in 6,384 bytes. Use `sort -c` to check the
+order of a larger file or pipeline. It reads lines up to 1,536 bytes
+and exits 1 when it finds disorder. Use `sort -cu` to reject duplicate
+keys as well. [FreeBSD sort manual](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+15.0-RELEASE&query=sort&sektion=1)
 Use `look PREFIX [FILE]` to find matching lines in sorted text. Without a
 file, it searches `/usr/share/dict/words` and ignores case and punctuation.
 Use `-f` or `-d` to apply those rules to a supplied file.
