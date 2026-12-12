@@ -1,10 +1,11 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { bootLba, bootMagic, sectorBytes, volumeMagic, volumeSectors, legacySourceVolumeSectors,
-  sourceVolumeSectors, splitVolumeSectors, wideVolumeSectors, maxVolumeSectors } from './cf-layout.mjs';
+  sourceVolumeSectors, splitVolumeSectors, wideVolumeSectors, maxVolumeSectors, updateVolumeSectors } from './cf-layout.mjs';
 
-const [output, mbrPath, partitionPath] = process.argv.slice(2);
-if (!output || !mbrPath || !partitionPath) {
-  throw new Error('Usage: node tools/mkcfboot.mjs NEW-IMAGE MBR BSD-PARTITION');
+const [output, mbrPath, partitionPath, option] = process.argv.slice(2);
+const slots = option === '--slots';
+if (!output || !mbrPath || !partitionPath || (option && !slots)) {
+  throw new Error('Usage: node tools/mkcfboot.mjs NEW-IMAGE MBR BSD-PARTITION [--slots]');
 }
 
 const mbr = readFileSync(mbrPath);
@@ -23,17 +24,22 @@ if (!supportedSectors.includes(partitionSectors) ||
   throw new Error('Invalid bootable 286BSD partition');
 }
 
+if (slots && partitionSectors !== maxVolumeSectors) {
+  throw new Error('Raw update slots require the full CF source volume');
+}
+const diskSectors = slots ? updateVolumeSectors : partitionSectors;
+
 // The boot sector owns this fresh disk. Leave the BSD entry inactive.
 mbr.fill(0, 446, 510);
 const entry = mbr.subarray(446, 462);
 entry[4] = 0xda;
 entry.writeUInt32LE(partitionStart, 8);
-entry.writeUInt32LE(partitionSectors, 12);
+entry.writeUInt32LE(diskSectors, 12);
 // The loader gets the working CHS geometry from BIOS. Mark LBA entries.
 Buffer.from([0xfe, 0xff, 0xff]).copy(entry, 1);
 Buffer.from([0xfe, 0xff, 0xff]).copy(entry, 5);
 
-const disk = Buffer.alloc((partitionStart + partitionSectors) * sectorBytes);
+const disk = Buffer.alloc((partitionStart + diskSectors) * sectorBytes);
 mbr.copy(disk);
 partition.copy(disk, partitionStart * sectorBytes);
 writeFileSync(output, disk, { flag: 'wx' });

@@ -16,7 +16,13 @@
 %define PATCH_COUNT 2
 %define PATCH_SOURCE 4
 %define PATCH_LENGTH 6
+%ifdef CF_RAW_SLOT_TOOL
+%define PATCH_SUM 8
+%define PATCH_BYTES 10
+%else
 %define PATCH_BYTES 8
+%endif
+%ifndef CF_RAW_SLOT_TOOL
 
 pack_install_image:
     mov byte [pack_install_mode], 1
@@ -132,6 +138,8 @@ pack_artifact:
     mov dx, [found_lba]
     ret
 
+%endif
+
 pack_link_info:
     mov si, pack_kernel_name
     call pack_artifact
@@ -143,8 +151,10 @@ pack_link_info:
     mov dx, kernel_footer
     mov cx, LINK_FOOTER_BYTES
     call pack_read_kernel
+%ifndef CF_RAW_SLOT_TOOL
     mov al, [pack_net_mode]
     add [pack_link_magic+14], al
+%endif
     mov si, pack_link_magic
     mov di, kernel_footer
     mov cx, 16
@@ -223,6 +233,7 @@ pack_read_field:
     jc pack_bad_link
     cmp bx, [footer_at]
     ja pack_bad_link
+%ifndef CF_RAW_SLOT_TOOL
 pack_read_kernel:
     push dx
     push cx
@@ -242,6 +253,9 @@ pack_read_kernel:
     pop cx
     pop dx
     jmp read_exact
+%else
+    jmp pack_read_kernel
+%endif
 
 pack_boot:
     mov ax, CF_BOOT_LBA
@@ -260,7 +274,11 @@ pack_boot:
     mov ax, [kernel_length]
     call pack_sectors
     cmp ax, CF_BOOT_MAX
+%ifdef CF_RAW_SLOT_TOOL
+    ja pack_kernel_too_large
+%else
     ja pack_bad_link
+%endif
     mov [boot_header+16], ax
     mov cx, ax
     mov ax, CF_BOOT_LBA+1
@@ -444,6 +462,7 @@ pack_unoccupied:
 .clear:
     ret
 
+%ifndef CF_RAW_SLOT_TOOL
 pack_check_sources:
     mov ax, SRCFS_LBA
     mov dx, data_buffer
@@ -508,10 +527,17 @@ pack_check_sources:
 .done:
     ret
 
+%endif
+
 ; BP describes the artifact. Leave the image positioned at its first byte.
 pack_begin_payload:
+%ifdef CF_RAW_SLOT_TOOL
+    mov si, [bp+PATCH_SOURCE]
+    call raw_artifact_open
+%else
     mov ax, [bp+PATCH_SOURCE]
     call seek_sector
+%endif
     mov ax, [bp+PATCH_LENGTH]
     mov [payload_left], ax
     mov ax, [bp+PATCH_COUNT]
@@ -525,6 +551,19 @@ pack_checksum:
     push si
     call pack_fill
     pop bx
+    call pack_sum_words
+    mov si, bx
+    cmp word [sectors_left], 0
+    jne .chunk
+    mov ax, bx
+%ifdef CF_RAW_SLOT_TOOL
+    mov [bp+PATCH_SUM], ax
+    call raw_artifact_close
+%endif
+    ret
+
+; Update the rolling checksum in BX over the padded block.
+pack_sum_words:
     shr cx, 1
     mov si, data_buffer
 .word:
@@ -532,10 +571,6 @@ pack_checksum:
     rol bx, 1
     add bx, ax
     loop .word
-    mov si, bx
-    cmp word [sectors_left], 0
-    jne .chunk
-    mov ax, bx
     ret
 
 ; Consume up to COPY_SIZE of the requested sector span.
@@ -574,6 +609,7 @@ pack_fill:
     pop cx
     ret
 
+%ifndef CF_RAW_SLOT_TOOL
 pack_clone:
     push word [image_handle]
     push word [pack_target_handle]
@@ -704,6 +740,14 @@ pack_discard:
 .done:
     ret
 
+%endif
+
+%ifdef CF_RAW_SLOT_TOOL
+pack_kernel_too_large:
+    mov dx, pack_large_msg
+    jmp failed
+pack_large_msg db "cfinstall: rebuilt kernel exceeds 127 sectors",13,10,'$'
+%endif
 pack_bad_link:
     mov dx, pack_link_msg
     jmp failed
@@ -717,11 +761,18 @@ pack_bad_source:
     mov dx, pack_source_msg
     jmp failed
 
-pack_link_msg db "SPOOLGET: linked kernel and CF image have incompatible layouts",13,10,'$'
-pack_payload_msg db "SPOOLGET: rebuilt artifact has an invalid size or checksum",13,10,'$'
-pack_overlap_msg db "SPOOLGET: rebuilt payload would overwrite another CF extent",13,10,'$'
-pack_source_msg db "SPOOLGET: invalid CF source index",13,10,'$'
-pack_ok_msg db "SPOOLGET: wrote the rebuilt image and loader",13,10,'$'
+%ifdef CF_RAW_SLOT_TOOL
+%define PACK_PROGRAM "cfinstall"
+%else
+%define PACK_PROGRAM "SPOOLGET"
+%endif
+pack_link_msg db PACK_PROGRAM, ": linked kernel and CF image have incompatible layouts",13,10,'$'
+pack_payload_msg db PACK_PROGRAM, ": rebuilt artifact has an invalid size or checksum",13,10,'$'
+pack_overlap_msg db PACK_PROGRAM, ": rebuilt payload would overwrite another CF extent",13,10,'$'
+pack_source_msg db PACK_PROGRAM, ": invalid CF source index",13,10,'$'
+%ifndef CF_RAW_SLOT_TOOL
+pack_ok_msg db PACK_PROGRAM, ": wrote the rebuilt image and loader",13,10,'$'
+%endif
 
 pack_kernel_name db "linked-kernel.com",0
 pack_install_name db "install",0
@@ -745,7 +796,11 @@ pack_overlay_names dw pack_cc_name, pack_editor_name, pack_filters_name, pack_ad
 pack_make_slot     dw pack_make_name
                    dw pack_pager_name, pack_files_name, pack_storage_name
 
+%ifdef CF_RAW_SLOT_TOOL
+pack_link_magic db "286BSD-CF-LINK3",0
+%else
 pack_link_magic db "286BSD-CF-LINK1",0
+%endif
 pack_vt_magic db "VTv1"
 pack_boot_magic db "286BSD-BOOT-v1",0
 pack_boot_magic_end:
@@ -759,7 +814,11 @@ pack_source_magic db "286BSD-SRCFS-v2",0
 pack_source_magic_end:
 
 loader_name dw 0
+%ifdef CF_RAW_SLOT_TOOL
+pack_net_mode db 1
+%else
 pack_net_mode db 0
+%endif
 pack_install_mode db 0
 pack_target_name dw 0
 pack_target_handle dw 0

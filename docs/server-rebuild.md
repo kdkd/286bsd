@@ -100,3 +100,36 @@ node tools/cfspool.mjs pack-net build/286BSD.IMG build/286NET.IMG build/NEWNET.I
 
 Run `make test-native-server-selfhost FREEDOS_IMG=build/freedos-test.img`
 to build and repack the server from the server itself in QEMU.
+
+## Install from a raw CF boot
+
+Build and boot a fresh raw update image on a primary ATA controller.
+The commands below use a QEMU image with 8 MiB so the assembler can
+keep temporary tables in RAM.
+
+```sh
+make cf-update
+make run-server DISK=build/cf-update.img CF_RAM=8M
+```
+
+The image has two system slots. It starts in slot A, with `/usr`,
+`/tmp`, and home directories on the same volume. Run the following at
+the root console.
+
+```sh
+srcmount
+cd /usr/src
+make buildworld
+make installworld
+reboot
+```
+
+`installworld` checks the linked kernel, resident shell, command
+overlays, and worker runtime before writing slot B. It writes the boot
+header last. The next boot starts B and keeps the same user files and
+source tree. `dmesg` reports the running slot.
+
+Hold either Shift key while the BIOS starts the disk to boot slot A.
+Start A before installing another build. The boot sector also starts A
+if the B kernel header or checksum fails. The raw installer expects
+the same root catalog and disk layout used by the running image.

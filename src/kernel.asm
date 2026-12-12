@@ -2378,7 +2378,11 @@ shell_payload
 %ifdef REBUILT_SHELL
 ; The disk packer uses these offsets to read the kernel's actual layout.
 %ifdef REBUILT_NET_STORE
+%ifdef CF_RAW_INSTALL
+    db "286BSD-CF-LINK3",0
+%else
     db "286BSD-CF-LINK2",0
+%endif
     dw shell_image_bytes, shell_image_checksum
     dw shell_overlay_table-$$, shell_overlay_count+1
 %else
@@ -2414,7 +2418,12 @@ cf_volume resd 1
 cf_limit resw 1
 cf_root_ready resb 1
 %ifdef CF_COMMAND_OVERLAYS
+%ifdef CF_DOS_IMAGE
 cf_file_backed resb 1
+%endif
+%ifdef CF_RAW_INSTALL
+cf_boot_offset resw 1
+%endif
 ata_readable resb 1
 ata_skip_flush resb 1
 ; The disk statistics request copies these three counters together.
@@ -2437,10 +2446,12 @@ cf_cache_next resw 1
 cf_cache_hits resw 1
 cf_cache_misses resw 1
 psp_state_end:
+%ifdef CF_DOS_IMAGE
 %if psp_state_end > dos_image_report
     %error Protected-mode state overlaps the DOS image report
 %endif
 absolute dos_image_report_limit
+%endif
 icmp_bss
 rtc_bss
 rtc_weekday resb 1

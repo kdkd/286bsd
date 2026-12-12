@@ -142,6 +142,10 @@ proc_diskctl:
     je .root_blocks
     cmp ax, DISKCTL_ATA_STATS
     je .ata_stats
+%ifdef CF_RAW_INSTALL
+    cmp ax, DISKCTL_BOOT_SLOT
+    je proc_cf_boot_slot
+%endif
 %endif
 %ifdef CF_VGA_CACHE
     mov cx, ax
@@ -267,6 +271,47 @@ ata_stats_read db " sectors read, ",0
 ata_stats_written db " sectors written, ",0
 ata_stats_errors db " I/O errors",13,10,0
 %endif
+%endif
+
+%ifdef CF_RAW_INSTALL
+; CX selects a primary sector. A set sign bit writes the corresponding
+; sector in the alternate area. DX points to 512 bytes of caller memory.
+proc_cf_boot_slot:
+    tty_slot_from si, bx
+    test si, si
+    jnz .bad
+    cmp word [session_user], 1
+    jne .bad
+    cmp byte [cf_limit+1], CF_SLOT_VOLUME/256
+    jne .bad
+    cmp byte [cf_boot_offset+1], 0
+    jne .bad
+    mov cx, 512
+    call vfs_user_span
+    jc .bad
+    mov dx, [bp+F_CX]
+    and dx, 0x7fff
+    cmp dx, CF_SHELL_BUILD_END
+    jae .bad
+    mov cx, 1
+    mov al, 0x20
+    test byte [bp+F_CX+1], 0x80
+    jz .transfer
+    cmp dx, CF_BOOT_LBA
+    jb .bad
+    add dh, CF_SLOT_OFFSET/256
+    mov al, 0x30
+.transfer:
+    push ds
+    push es
+    pop ds
+    mov si, di
+    call ata_transfer
+    pop ds
+    jc .bad
+    jmp vfs_empty
+.bad:
+    jmp syscall.invalid
 %endif
 
 proc_sync:

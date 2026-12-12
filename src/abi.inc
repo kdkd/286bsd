@@ -28,6 +28,9 @@
     %define WORKER_BANKS SWAP_FRAMES
     %ifdef CF_SPLIT_SHELL
         %define CF_COMMAND_OVERLAYS 1
+        %ifndef CF_RAW_INSTALL
+            %define CF_DOS_IMAGE 1
+        %endif
         %define CF_EXTENDED_IO 1
         %define USER_BYTES 65520
         %define CF_AS_STORAGE 1
@@ -543,6 +546,7 @@
 %define DISKCTL_VGA_OFF 13
 %define DISKCTL_RAM_ON 14
 %define DISKCTL_RAM_OFF 15
+%define DISKCTL_BOOT_SLOT 16
 %define SYS_DNS 52
 %define DNS_NAME_BYTES 64
 %define DNS_WIRE_NAME_MAX 255

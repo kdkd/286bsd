@@ -503,6 +503,10 @@ src_check_extent:
     jb .invalid
     cmp ax, [cf_limit]
     ja .invalid
+%ifdef CF_RAW_INSTALL
+    cmp ax, CF_SPOOL_MAX_SECTORS
+    ja .invalid
+%endif
     cmp word [cf_limit], CF_SPOOL_WIDE_SECTORS
     jae .wide
     cmp dx, CF_SPOOL_LBA+SPOOL_GROUPS*SPOOL_GROUP_SECTORS

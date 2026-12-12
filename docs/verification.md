@@ -29,6 +29,7 @@ make test-native-server-admin FREEDOS_IMG=/path/to/x86BOOT.img
 make test-native-xtide-admin FREEDOS_IMG=/path/to/x86BOOT.img
 make test-native-server-shell FREEDOS_IMG=/path/to/x86BOOT.img
 make test-native-server-selfhost FREEDOS_IMG=/path/to/x86BOOT.img
+make test-cf-update
 make test-httpd
 make test-irc
 ```
@@ -167,3 +168,9 @@ The IBM AT compiled `atinfo` on the CF image and served the report over
 NE2000. A LAN client received the report in about 1.6 seconds. HEAD
 returned an empty body, and the reported slot counts matched `df -i` on
 the serial console.
+
+The raw CF update test builds the server and installs it from the guest,
+boots the alternate slot, and compiles and runs a program there. It
+checks that the original boot sector and kernel stay intact, that user
+files survive both boots, and that a corrupt alternate kernel selects
+the original slot.

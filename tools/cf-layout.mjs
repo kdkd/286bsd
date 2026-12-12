@@ -13,6 +13,8 @@ export const volumeMagic = Buffer.from('286BSD-SWAP-v1\0');
 export const bootMagic = Buffer.from('286BSD-BOOT-v1\0');
 export const bootLba = define('CF_BOOT_LBA');
 export const bootMax = define('CF_BOOT_MAX');
+export const updateSlotOffset = define('CF_SLOT_OFFSET');
+export const updateVolumeSectors = define('CF_SLOT_VOLUME');
 export const rootLba = define('CF_ROOT_LBA');
 export const rootBankSectors = define('CF_ROOT_BANK_SECTORS');
 export const rootSourceLba = define('CF_ROOT_SOURCE_LBA');
@@ -160,6 +162,8 @@ if ((groupFiles + 1) * recordBytes !== sectorBytes ||
     legacySourceVolumeSectors <= volumeSectors || sourceVolumeSectors <= legacySourceVolumeSectors ||
     sourceVolumeSectors >= splitVolumeSectors || splitVolumeSectors >= wideVolumeSectors ||
     wideVolumeSectors >= maxVolumeSectors || maxVolumeSectors > 0x8000 ||
+    maxVolumeSectors > updateSlotOffset || updateSlotOffset + shellBuildEnd > updateVolumeSectors ||
+    updateVolumeSectors > 0x8000 ||
     spoolLba + wideGroupCount * groupSectors > wideVolumeSectors ||
     wideGroupCount * (groupFiles + 1) - 1 > parentSlotMask) {
   throw new Error('Invalid CF spool layout');

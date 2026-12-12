@@ -9,7 +9,12 @@
 %if CF_SPOOL_LEGACY_SOURCE_SECTORS & 255
     %error CF partition thresholds must be multiples of 256 sectors
 %endif
+%ifdef CF_RAW_INSTALL
+cf_root_mounted db "rootfs: CF slot "
+cf_root_slot db "?"
+%else
 cf_root_mounted db "rootfs: CF partition"
+%endif
 cf_root_read_only db ", read-only files loaded on demand",13,10,0
 cf_root_read_only_bytes equ $-cf_root_read_only
 
@@ -28,7 +33,7 @@ cf_root_boot:
 %endif
     cmp word [swap_sector+510], 0xaa55
     jne .missing
-%ifdef CF_COMMAND_OVERLAYS
+%ifdef CF_DOS_IMAGE
     cmp byte [dos_image_path], 0
     jne .file
 %endif
@@ -45,7 +50,7 @@ cf_root_boot:
     add si, 16
     loop .next
     test di, di
-%ifdef CF_COMMAND_OVERLAYS
+%ifdef CF_DOS_IMAGE
     jz .file
 %else
     jz .missing
@@ -53,6 +58,22 @@ cf_root_boot:
     cmp byte [di], 0
     jne .missing
     xor cx, cx
+%ifdef CF_RAW_INSTALL
+    cmp word [0], CF_BOOT_PSP_MAGIC
+    jne .ordinary
+    cmp word [di+12], CF_SLOT_VOLUME
+    jne .ordinary
+    cmp word [di+14], 0
+    jne .ordinary
+    mov ch, CF_SLOT_VOLUME/256
+    mov byte [cf_root_slot], "A"
+    cmp word [4], CF_SLOT_OFFSET
+    jne .size_ok
+    mov word [cf_boot_offset], CF_SLOT_OFFSET
+    mov byte [cf_root_slot], "B"
+    jmp short .size_ok
+.ordinary:
+%endif
 %ifdef CF_COMMAND_OVERLAYS
     mov ch, CF_SPOOL_MAX_SECTORS/256
 %else
@@ -125,7 +146,7 @@ cf_root_boot:
     jne .bad_root
     mov byte [cf_root_ready], 1
     mov si, cf_root_mounted
-%ifdef CF_COMMAND_OVERLAYS
+%ifdef CF_DOS_IMAGE
     cmp byte [cf_file_backed], 0
     je .mounted
     call dos_image_log_build
@@ -134,14 +155,16 @@ cf_root_boot:
 %endif
     ret
 .bad_root:
-%ifdef CF_COMMAND_OVERLAYS
+%ifdef CF_DOS_IMAGE
     cmp byte [cf_file_backed], 0
     jne .unmarked
 %endif
     jmp .missing
 .unmarked:
-%ifdef CF_COMMAND_OVERLAYS
+%ifdef CF_DOS_IMAGE
     mov byte [cf_file_backed], 0
+%endif
+%ifdef CF_COMMAND_OVERLAYS
     mov byte [swap_enabled], 0
 %endif
     mov word [cf_volume], 0
@@ -149,14 +172,16 @@ cf_root_boot:
 .missing:
     mov si, cf_root_missing
     ret
-%ifdef CF_COMMAND_OVERLAYS
+%ifdef CF_DOS_IMAGE
 .file:
     cmp word [0], 0x20cd
     jne .missing
     call cf_file_mount
     jc .missing
     jmp .verify
+%endif
 
+%ifdef CF_COMMAND_OVERLAYS
 ; Expose the library to ring 3 only after the complete root file verifies.
 cf_library_load:
     cmp byte [cf_root_ready], 0
@@ -192,7 +217,9 @@ cf_library_load:
     jmp boot_log
 
 cf_library_unavailable db "native library unreadable or damaged",13,10,0
+%ifdef CF_DOS_IMAGE
 %include "cf-file.inc"
+%endif
 %include "ata-identify.inc"
 %endif
 

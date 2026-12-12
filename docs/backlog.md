@@ -29,8 +29,9 @@
 - The CF server rebuilds its base system with `buildworld` and stages
   the result with `installworld`. `286BOOT INSTALL` completes the update
   from FreeDOS and preserves the previous pair. The rebuilt pair booted
-  in QEMU and served HTTP. Add installation directly from a raw CF
-  boot, and make `/usr/src` optional independently of bundled commands.
+  in QEMU and served HTTP. The optional raw CF image installs into a
+  second boot slot while preserving the original system and writable
+  files. Make `/usr/src` optional independently of bundled commands.
   [Build and install the server](server-rebuild.md)
 
 ## Console, server, and workstation polish

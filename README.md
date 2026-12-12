@@ -111,7 +111,8 @@ starts the rebuilt server, and `286BOOT STOCK` starts the original pair.
 The rebuild uses the current disk controller and NE2000 address. See the
 server guide to override them for another machine. For a smaller first
 build, `make -f Makefile world` in `/usr/src` builds the sample programs
-and kernel clock module.
+and kernel clock module. The optional raw CF image can install its
+rebuild from 286BSD and start it at the next reboot.
 
 [Rebuilding 286BSD](docs/rebuilding.md)
 [Build and install the server](docs/server-rebuild.md)

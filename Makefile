@@ -226,6 +226,26 @@ cf-boot: $(CF_COM) $(CF_SHELL) $(CF_SERVER_SOURCE) build/cf-mbr.bin
 	    $(NODE) tools/mkbuilddisk.mjs $(CF_LAYOUT) "$$scratch/partition.img" $(CF_COM) $(CF_LISTING) $(CF_SHELL) $(CF_SERVER_SOURCE) && \
 	    $(NODE) tools/mkcfboot.mjs "$(or $(DISK),build/cf-boot.img)" build/cf-mbr.bin "$$scratch/partition.img"
 
+.PHONY: cf-update test-cf-update
+cf-update: build/286RAWCF.COM build/shell-cf-split.bin build/cf-mbr.bin
+	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
+	    $(NODE) tools/mkbuilddisk.mjs --cf-wide "$$scratch/partition.img" $< build/kernel-raw-cf.lst build/shell-cf-split.bin && \
+	    $(NODE) tools/mkcfboot.mjs "$(or $(DISK),build/cf-update.img)" build/cf-mbr.bin "$$scratch/partition.img" --slots
+
+test-cf-update:
+	@scratch=$$(mktemp -d) || exit 1; \
+	    if $(MAKE) cf-update DISK="$$scratch/stock.img" && \
+	        $(NODE) tools/cf-update-test.mjs "$(QEMU)" "$$scratch/stock.img" "$$scratch/test.img"; then \
+	        rm -r "$$scratch"; \
+	    else \
+	        echo "Raw CF test images retained in $$scratch" >&2; exit 1; \
+	    fi
+
+build/286RAWCF.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-cf-split.inc | build
+	$(NASM) -DNE2K_BASE=$(NE2K_BASE) -DCF_ROOT=1 -DCF_SPLIT_SHELL=1 -DCF_RAW_INSTALL=1 \
+	    '-DSHELL_INCLUDE="shell-cf-split.inc"' -I src/ -I build/ -f bin -l build/kernel-raw-cf.lst -o $@ $<
+	@printf '%s\n' "$(NE2K_BASE)" > "$@.ne2k-base"
+
 .PHONY: cf-vga-cache test-vga-cache
 cf-vga-cache:
 	$(MAKE) cf-boot CF_NET=0 CF_SPLIT_SHELL=1 CF_WIDE=1 CF_VT_SWAP=0 \
@@ -308,7 +328,7 @@ build/286BSDCF-SPLIT.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-cf-sp
 	$(NASM) -DNE2K_BASE=$(NE2K_BASE) -DCF_ROOT=1 -DCF_SPLIT_SHELL=1 '-DSHELL_INCLUDE="shell-cf-split.inc"' -I src/ -I build/ -f bin -l build/kernel-cf-split.lst -o $@ $<
 	@printf '%s\n' "$(NE2K_BASE)" > "$@.ne2k-base"
 
-NE2K_KERNELS = build/286BSD.COM build/286BSDCF.COM build/286BSDCF-SPLIT.COM build/286SRCCF.COM
+NE2K_KERNELS = build/286BSD.COM build/286BSDCF.COM build/286BSDCF-SPLIT.COM build/286SRCCF.COM build/286RAWCF.COM
 .PHONY: rebuild-ne2k-kernel
 $(foreach kernel,$(NE2K_KERNELS),$(if $(filter $(NE2K_BASE),$(shell cat "$(kernel).ne2k-base" 2>/dev/null)),,$(eval $(kernel): rebuild-ne2k-kernel)))
 

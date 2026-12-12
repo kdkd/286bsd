@@ -37,11 +37,6 @@ start:
     fail_unless je
     cmp word [partition+10], byte 0
     fail_unless je
-    cmp word [partition+14], byte 0
-    jne .part
-    cmp word [partition+12], CF_BOOT_LBA
-    fail_unless ja
-.part:
     mov si, [partition+8]
     test si, si
     fail_unless jnz
@@ -49,59 +44,39 @@ start:
     fail_unless jnc
     mov ax, CF_BOOT_COM_SEGMENT
     mov es, ax
-    xor bx, bx
-    mov ax, si
-    call read_sec
-    fail_unless jnc
-
-    push si
-    mov si, boot_magic
-    xor di, di
-    mov cx, BOOT_MAGIC_LEN
-    repe cmpsb
-    pop si
-    fail_unless je
-    mov cx, [es:16]
-    test cx, cx
-    fail_unless jnz
-    cmp cx, byte CF_BOOT_MAX
-    ja failed
-    mov ax, si
-    add ax, cx
-    jc failed
+    cmp word [partition+12], CF_SLOT_VOLUME
+    jne .stock
     cmp word [partition+14], byte 0
-    jne .load
-    sub ax, [partition+8]
-    cmp ax, [partition+12]
-    jae failed
-.load:
-    mov bx, 0x100
-.next:
-    inc si
-    mov ax, si
-    call read_sec
-    jc failed
-    add bx, 512
-    loop .next
-
-    mov di, 0x100
-    mov cx, [es:16]
-    shl cx, 8
-    xor ax, ax
-.checksum:
-    rol ax, 1
-    add ax, [es:di]
-    add di, byte 2
-    loop .checksum
-    cmp ax, [es:18]
-    jne failed
-
-    ; Supply the available paragraph limit in the PSP slot the COM uses.
+    jne .stock
+    mov ah, 2
+    push ds
+    push es
+    int 0x16
+    pop es
+    pop ds
+    test al, 3
+    jnz .stock
+    add si, CF_SLOT_OFFSET
+    jc .fallback
+    call load_kernel
+    jnc .alternate
+.fallback:
+    sub si, CF_SLOT_OFFSET
+.stock:
+    xor bp, bp
+    call load_kernel
+    fail_unless jnc
+    jmp short .start
+.alternate:
+    mov bp, CF_SLOT_OFFSET
+.start:
+    ; Supply the available paragraph limit and the chosen block to the COM.
     xor ax, ax
     xor di, di
     mov cx, 128
     rep stosw
     mov word [es:0], CF_BOOT_PSP_MAGIC
+    mov [es:4], bp
     push es
     int 0x12
     pop es
@@ -114,6 +89,60 @@ start:
     mov sp, 0xfffe
     sti
     jmp CF_BOOT_COM_SEGMENT:0x100
+
+; SI selects a boot header. Return it unchanged if this slot is unreadable.
+load_kernel:
+    push si
+    xor bx, bx
+    mov ax, si
+    call read_sec
+    jc .error
+    push si
+    mov si, boot_magic
+    xor di, di
+    mov cx, BOOT_MAGIC_LEN
+    repe cmpsb
+    pop si
+    jne .error
+    mov cx, [es:16]
+    jcxz .error
+    cmp cx, byte CF_BOOT_MAX
+    ja .error
+    mov ax, si
+    add ax, cx
+    jc .error
+    cmp word [partition+14], byte 0
+    jne .load
+    sub ax, [partition+8]
+    cmp ax, [partition+12]
+    jae .error
+.load:
+    mov bx, 0x100
+.next:
+    inc si
+    mov ax, si
+    call read_sec
+    jc .error
+    add bx, 512
+    loop .next
+    mov di, 0x100
+    mov cx, [es:16]
+    shl cx, 8
+    xor ax, ax
+.checksum:
+    rol ax, 1
+    add ax, [es:di]
+    add di, byte 2
+    loop .checksum
+    cmp ax, [es:18]
+    jne .error
+    pop si
+    clc
+    ret
+.error:
+    pop si
+    stc
+    ret
 
 failed:
     mov si, error_message

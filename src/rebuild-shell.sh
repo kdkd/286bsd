@@ -44,6 +44,9 @@ if [ "$world" = yes ] || [ "$part" = kernel ]; then
             NET_FLAGS="${NET_FLAGS:-} -DNE2K_BASE=$netbase"
         fi
     fi
+    if dmesg | grep -q '^rootfs: CF slot [AB],'; then
+        NET_FLAGS="${NET_FLAGS:-} -DCF_RAW_INSTALL=1"
+    fi
 fi
 case "$part" in
     clean)
@@ -52,7 +55,7 @@ case "$part" in
             exit 2
         fi
         [ -d "$obj" ] || exit 0
-        rm -f "$obj/ready" "$obj/install" "$obj/shell.bin" "$obj/linked-kernel.com" "$obj/286net.rt"
+        rm -f "$obj/cfinstall" "$obj/ready" "$obj/install" "$obj/shell.bin" "$obj/linked-kernel.com" "$obj/286net.rt"
         rm -f "$obj/linked-shell.inc" "$obj/kernel-relocs.inc" "$obj/resident-relocs.inc"
         rm -f "$obj/resident-link.inc" "$obj/resident-link.new" "$obj/resident-map.sym" "$obj/resident-check.inc"
         rm -f "$obj/cc-link.inc" "$obj/cc-library-link.inc" "$obj/cc-layout.sym" "$obj/cc-library.sym"

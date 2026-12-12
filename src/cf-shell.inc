@@ -28,6 +28,15 @@ cf_shell_restore:
 .done:
     ret
 
+%macro cf_boot_read 0
+%ifdef CF_RAW_INSTALL
+    call cf_boot_read_slot
+%else
+    mov al, 0x20
+    call ata_transfer
+%endif
+%endmacro
+
 ; Load the template into ES:0. Preserve registers and report I/O or checksum
 ; failure so callers restoring an existing session can keep its saved state.
 cf_shell_load:
@@ -35,8 +44,7 @@ cf_shell_load:
     mov dx, CF_SHELL_LBA
     mov cx, 1
     xor di, di
-    mov al, 0x20
-    call ata_transfer
+    cf_boot_read
     jc .failed
     xor di, di
     call cf_shell_check_header
@@ -59,8 +67,7 @@ cf_read_checked:
     push bx
     push di
     push cx
-    mov al, 0x20
-    call ata_transfer
+    cf_boot_read
     pop cx
     pop si
     pop bx
@@ -72,6 +79,13 @@ cf_read_checked:
     stc
 .done:
     ret
+
+%ifdef CF_RAW_INSTALL
+cf_boot_read_slot:
+    add dx, [cs:cf_boot_offset]
+    mov al, 0x20
+    jmp ata_transfer
+%endif
 
 ; ES:DI points at the template header. Leave DI at the start of the sector.
 cf_shell_check_header:

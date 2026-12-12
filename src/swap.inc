@@ -468,7 +468,7 @@ ata_transfer:
     jc ata_unavailable
     cmp bx, [cs:cf_limit]
     ja ata_unavailable
-%ifdef CF_COMMAND_OVERLAYS
+%ifdef CF_DOS_IMAGE
     cmp byte [cs:cf_file_backed], 0
     jne cf_file_transfer
 %endif
@@ -489,7 +489,7 @@ ata_primary_read:
     push bp
     mov bp, 1
     push word 0x20
-%ifdef CF_COMMAND_OVERLAYS
+%ifdef CF_DOS_IMAGE
     jmp ata_primary_command
 ; AL is the command, CX:BX the absolute LBA, and DX the run length.
 ata_absolute_transfer:
