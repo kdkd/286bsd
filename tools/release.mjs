@@ -519,11 +519,11 @@ try {
     await command('man stat | head -n 1', '\r\nSTAT(1)');
     await command('basename -s .c /usr/src/one.c /root/two.c', '\r\none\r\ntwo\r\n');
     await command('dirname /usr/src/one.c /root/two.c', '\r\n/usr/src\r\n/root\r\n');
-    const rotated = Buffer.from('Nm\r\n'.repeat(385)).subarray(0, 1537);
+    const rotated = Buffer.from('Nm\n'.repeat(513)).subarray(0, 1537);
     const rotatedChecksum = createHash('md5').update(rotated).digest('hex');
     await command('yes Az | head -c 1537 | caesar 13 | md5', '\r\n' + rotatedChecksum + '\r\n');
     await command('echo -n abc | hd -n 2', '|ab|\r\n00000002\r\n');
-    const answer = Buffer.from('BSD\r\n'.repeat(308)).subarray(0, 1537);
+    const answer = Buffer.from('BSD\n'.repeat(385)).subarray(0, 1537);
     const checksum = createHash('md5').update(answer).digest('hex');
     await command('yes BSD | head -c 1537 | md5', '\r\n' + checksum + '\r\n');
     await command('yes BSD | head -c 1537 | tee /spool/tee-a /spool/tee-b | md5', '\r\n' + checksum + '\r\n');
