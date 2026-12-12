@@ -35,10 +35,10 @@
             %define CF_NATIVE_SOCKETS 1
         %endif
     %elifdef NO_NIC
-        %assign USER_BYTES 63*1024+512
+        %define USER_BYTES 65520
         %define CF_EXTENDED_IO 1
     %else
-        %assign USER_BYTES 59*1024+256
+        %assign USER_BYTES 60*1024
     %endif
     %include "cf-boot-defs.inc"
     %define CF_SHELL_NET_EDIT_LBA 256

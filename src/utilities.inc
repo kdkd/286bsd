@@ -459,7 +459,7 @@ disk_script_append:
     mov di, [U(script_cookie)]
     mov si, [U(script_offset)]
     mov dx, U(script_chunk)
-    mov cx, FILE_CAPACITY+1-SCRIPT_PATTERN_BYTES
+    mov cx, SCRIPT_CHUNK_BYTES
     sys SYS_SPOOL_READ
     pop di
     test ax, ax
@@ -561,7 +561,7 @@ script_load_chunk:
     jbe .advance
     ; A FAT or spool block can outlast the script's scratch buffer.
     add word [U(script_chunk_skip)], SCRIPT_CHUNK_BYTES
-    mov cx, FILE_CAPACITY+1-SCRIPT_PATTERN_BYTES
+    mov cx, SCRIPT_CHUNK_BYTES
     jmp .store
 .advance:
     mov word [U(script_chunk_skip)], 0

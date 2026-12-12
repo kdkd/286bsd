@@ -4417,7 +4417,7 @@ return 0;
     await command('echo $?', '\r\n0\r\n');
     const encoded = await command('uuencode /spool/decoded ESCAPES', '\r\nend\r\n');
     assert.deepEqual(decodeUu(encoded, 'ESCAPES'),
-      Buffer.concat([Buffer.from([0, 1, 254, 66, 71, 12, 7, 11, 10]), Buffer.from('42 !\r\nCF string\r\n')]));
+      Buffer.concat([Buffer.from([0, 1, 254, 66, 71, 12, 7, 11, 10]), Buffer.from('42 !\nCF string\n')]));
     await command('cc -o /spool/splice /spool/splice.c', 'cc: wrote /spool/splice');
     await command('/spool/splice', '\r\nlinesplice\r\n');
     await command('echo $?', '\r\n42\r\n');
@@ -4984,7 +4984,7 @@ async function checkStringMacros(serial) {
     await command('/spool/identity > /spool/identity-out', prompt);
     await command('echo $?', '\r\n16\r\n');
     const encoded = await command('uuencode /spool/identity-out ID', '\r\nend\r\n');
-    assert.deepEqual(decodeUu(encoded, 'ID'), Buffer.from('AB\0CAT 2\r\n'));
+    assert.deepEqual(decodeUu(encoded, 'ID'), Buffer.from('AB\0CAT 2\n'));
   });
   writeFileSync(disk, clean);
   console.log('Passed: native C reads string constants from a config header, including escaped binary bytes.');
@@ -9902,6 +9902,14 @@ async function checkCmpSpans(serial) {
       await command(`cmp ${two} ${one}`, `${two} ${one} differ: ${position}\r\n`);
       await command(`cmp ${one} ${one}`, prompt);
       await command('echo $?', '\r\n0\r\n');
+      const archive = '/lib/libc.a';
+      const copy = '/spool/cmp-libc.a';
+      await command(`cp ${archive} ${copy}`, prompt);
+      await command('echo $?', '\r\n0\r\n');
+      for (const [left, right] of [[archive, copy], [copy, archive], [archive, archive]]) {
+        await command(`cmp ${left} ${right}`, prompt);
+        await command('echo $?', '\r\n0\r\n');
+      }
     });
   } finally {
     writeFileSync(disk, clean);

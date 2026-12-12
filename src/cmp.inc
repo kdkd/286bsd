@@ -3,7 +3,7 @@
 %define CMP_BUFFER 4
 %define CMP_STATE 6
 %define CMP_CONTEXT_BYTES (CMP_STATE+cmp_fields_end-cmp_fields)
-%define CMP_HELD_OFFSET (2*CMP_CONTEXT_BYTES+1024)
+%define CMP_WORK_BYTES (2*CMP_CONTEXT_BYTES+root_buffer_bytes+512)
 %define CMP_SILENT 1
 %define CMP_LIST 2
 %define CMP_FOUND 4
@@ -236,9 +236,14 @@ cmp_open:
     cmp word [U(cmp_first)+CMP_STATE], 0
     je .pointer
 .hold:
-    mov di, U(cmp_held)
+    mov di, U(cmp_first_buffer)
+    cmp bp, U(cmp_first)
+    je .copy_held
+    add di, 512
+.copy_held:
+    push di
     rep movsb
-    mov si, U(cmp_held)
+    pop si
 .pointer:
     mov [bp+CMP_NEXT], si
     clc
@@ -343,5 +348,6 @@ cmp_flags db 0
 cmp_first equ cc_source
 cmp_second equ cmp_first+CMP_CONTEXT_BYTES
 cmp_first_buffer equ cmp_second+CMP_CONTEXT_BYTES
-cmp_second_buffer equ cmp_first_buffer+512
-cmp_held equ cc_source+CMP_HELD_OFFSET
+; A held asset replaces its own input buffer. Only the other input can
+; still be streaming.
+cmp_second_buffer equ cmp_first_buffer+root_buffer_bytes
