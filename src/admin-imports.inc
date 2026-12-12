@@ -110,6 +110,7 @@ admin_import "shell_var_base", shell_var_base
 admin_import "shell_var_segment", shell_var_segment
 admin_import "subshell_bank_depth", subshell_bank_depth
 admin_import "skip_spaces", skip_spaces
+admin_import "source_children_start", source_children_start
 admin_import "source_entry", source_entry
 admin_import "source_find", source_find
 admin_import "split_argument", split_argument

@@ -297,7 +297,9 @@ cmd_find:
     jmp .disk
 .indexed:
     mov byte [U(find_indexed)], 1
-    call find_indexed_start
+    mov si, [U(find_root)]
+    mov dx, [U(find_root_length)]
+    call source_children_start
     jc ok
 %endif
 .disk:
@@ -345,46 +347,6 @@ find_system_size:
 .done:
     ret
 
-; AX is the index count. Locate the first record at or after root + '/' by
-; comparing its directory prefix. The root '/' already has the separator.
-find_indexed_start:
-    xor dx, dx
-    mov cx, ax
-.search:
-    cmp dx, cx
-    jae .found
-    mov bx, dx
-    add bx, cx
-    shr bx, 1
-    push dx
-    push cx
-    call source_entry
-    jc .error
-    mov si, U(src_record)+1
-    mov di, [U(find_root)]
-    mov cx, [U(find_root_length)]
-    repe cmpsb
-    jne .compared
-    cmp word [U(find_root_length)], 1
-    je .compared
-    cmp byte [si], '/'
-.compared:
-    pop cx
-    pop dx
-    jae .lower
-    lea dx, [bx+1]
-    jmp .search
-.lower:
-    mov cx, bx
-    jmp .search
-.found:
-    mov bx, cx
-    clc
-    ret
-.error:
-    add sp, 4
-    stc
-    ret
 %endif
 
 %ifdef CF_ROOT

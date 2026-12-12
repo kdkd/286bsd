@@ -78,19 +78,105 @@ read_small_file:
     ret
 
 source_ls:
+%ifdef CF_COMMAND_OVERLAYS
+    push bp
+    xor bp, bp
+    mov bx, SRC_INDEX_COUNT
+    call source_entry
+    jc .linear
+    test ax, ax
+    jz .linear
+    mov si, U(path_buf)
+    mov di, si
+.length:
+    inc di
+    cmp byte [di], 0
+    jne .length
+    mov dx, di
+    sub dx, si
+    call source_children_start
+    jc .linear
+    inc bp
+    jmp .next
+.linear:
+%endif
     xor bx, bx
 .next:
     call source_entry
     jc .done
+    mov si, U(src_record)+1
+%ifdef CF_COMMAND_OVERLAYS
+    test bp, bp
+    jz .entry
+    push si
+    mov di, U(path_buf)
+    call match_child
+    pop si
+    jc .done
+.entry:
+%endif
     xor dx, dx
     mov dl, [U(src_record)]
-    mov si, U(src_record)+1
     mov cx, [U(src_record)+SRC_LENGTH]
     call ls_child
     inc bx
     jmp .next
 .done:
+%ifdef CF_COMMAND_OVERLAYS
+    pop bp
+%endif
     jmp ok
+
+%ifdef CF_COMMAND_OVERLAYS
+; Find the first sorted record at or after path + '/'. SI and DX give
+; the path and its length, and AX contains the record count.
+source_children_start:
+    push bp
+    push si
+    push dx
+    mov bp, sp
+    xor dx, dx
+    mov cx, ax
+.search:
+    cmp dx, cx
+    jae .found
+    mov bx, dx
+    add bx, cx
+    shr bx, 1
+    push dx
+    push cx
+    call source_entry
+    jc .error
+    mov si, U(src_record)+1
+    mov di, [bp+2]
+    mov cx, [bp]
+    repe cmpsb
+    jne .compared
+    cmp word [bp], 1
+    je .compared
+    cmp byte [si], '/'
+.compared:
+    pop cx
+    pop dx
+    jae .lower
+    lea dx, [bx+1]
+    jmp .search
+.lower:
+    mov cx, bx
+    jmp .search
+.found:
+    mov bx, cx
+    clc
+.done:
+    mov sp, bp
+    pop dx
+    pop si
+    pop bp
+    ret
+.error:
+    stc
+    jmp .done
+%endif
 
 stream_cat:
     mov byte [U(src_paged)], 0
