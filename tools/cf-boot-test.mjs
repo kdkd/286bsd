@@ -7989,7 +7989,10 @@ async function checkCfAssembler(serial) {
 async function checkFloppyAssembler(serial) {
   const clean = readFileSync(disk);
   const kernel = readFileSync('build/286AT.COM');
-  const floppy = readFileSync('build/boot-at-test.img');
+  const formats = [
+    { image: 'boot-at-test.img', size: 1440, sectorsPerTrack: 18, options: '' },
+    { image: 'boot-at-1200.img', size: 1200, sectorsPerTrack: 15, options: '-DFLOPPY_1200=1 ' },
+  ];
   const floppyEnd = 1 + Math.ceil(kernel.length / sectorBytes);
   const largestKernel = join(scratch, 'floppy-largest.com');
   const largestFloppy = join(scratch, 'floppy-largest.img');
@@ -8002,30 +8005,41 @@ async function checkFloppyAssembler(serial) {
   const rebuilt = await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     await command('srcmount', 'Mounted read-only /usr/src overlay');
-    const assemble = end => 'as -DFLOPPY_END=' + end + ' -b -o /spool/floppy.bin /usr/src/sys/kern/boot-test.asm';
+    const assemble = (end, options = '') => 'as ' + options + '-DFLOPPY_END=' + end +
+      ' -b -o /spool/floppy.bin /usr/src/sys/kern/boot-test.asm';
     await command(assemble(128), 'as: wrote /spool/floppy.bin');
     const large = await command('uuencode /spool/floppy.bin FLOPPY', '\r\nend\r\n');
     assert.deepEqual(decodeUu(large, 'FLOPPY'), readFileSync(largestFloppy).subarray(0, sectorBytes));
-    await command(assemble(floppyEnd), 'as: wrote /spool/floppy.bin');
-    await command(assemble(129), 'FLOPPY_END must be between 2 and 128');
-    const output = await command('uuencode /spool/floppy.bin FLOPPY', '\r\nend\r\n');
-    return decodeUu(output, 'FLOPPY');
-  });
-  assert.deepEqual(rebuilt, floppy.subarray(0, sectorBytes));
-  rebuilt.copy(floppy);
-  const boot = join(scratch, 'guest-floppy.img');
-  writeFileSync(boot, floppy);
-  await withGuest([...serial, '-boot', 'a', '-drive',
-    'file=' + boot + ',if=floppy,format=raw,readonly=on'], async (_guest, expect, command) => {
-    await expect(prompt);
-    await command('uname -m', '\r\ni286\r\n');
+    const sectors = [];
+    for (const { options } of formats) {
+      await command(assemble(floppyEnd, options), 'as: wrote /spool/floppy.bin');
+      await command(assemble(129, options), 'FLOPPY_END must be between 2 and 128');
+      const output = await command('uuencode /spool/floppy.bin FLOPPY', '\r\nend\r\n');
+      sectors.push(decodeUu(output, 'FLOPPY'));
+    }
+    return sectors;
   });
   writeFileSync(disk, clean);
-  console.log('Passed: the native assembler rebuilds the system floppy boot sector and QEMU boots the AT kernel from it.');
   const dosbox = process.env.BSD286_BOOT_DOSBOX;
-  if (dosbox) {
-    expectDosBox286(dosbox, 'guest-floppy', ['imgmount a "' + boot + '" -t floppy', 'boot -l a'], prompt);
-    console.log('Passed: the guest-built system floppy reaches the shell on the DOSBox-X 286 CPU.');
+  for (const [index, { image, size, sectorsPerTrack }] of formats.entries()) {
+    const floppy = readFileSync(join('build', image));
+    assert.equal(floppy.length, size * 1024);
+    assert.deepEqual(rebuilt[index], floppy.subarray(0, sectorBytes));
+    rebuilt[index].copy(floppy);
+    const name = 'guest-floppy-' + size;
+    const boot = join(scratch, name + '.img');
+    writeFileSync(boot, floppy);
+    await withGuest([...serial, '-boot', 'a', '-drive',
+      'file=' + boot + ',if=floppy,format=raw,readonly=on'], async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('uname -m', '\r\ni286\r\n');
+    });
+    console.log('Passed: the guest rebuilds the ' + size + ' KiB floppy loader and QEMU boots it.');
+    if (dosbox) {
+      const mount = 'imgmount a "' + boot + '" -t floppy -size 512,' + sectorsPerTrack + ',2,80';
+      expectDosBox286(dosbox, name, [mount, 'boot -l a'], prompt);
+      console.log('Passed: the ' + size + ' KiB floppy boots on the DOSBox-X 286 CPU.');
+    }
   }
 }
 

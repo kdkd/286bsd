@@ -283,7 +283,7 @@ test-cf-boot test-cf-dirs: build/286ATCF$(CF_SUFFIX).COM build/cf-mbr.bin
 	    $(if $(filter 1,$(CF_SPLIT_SHELL)),build/shell-at-cf-split.bin build/shell-cf-split.bin)
 
 ifeq ($(CF_SPLIT_SHELL),1)
-test-cf-boot test-cf-dirs: build/shell-at-cf-split.bin build/shell-cf-split.bin build/boot-at-test.img
+test-cf-boot test-cf-dirs: build/shell-at-cf-split.bin build/shell-cf-split.bin build/boot-at-test.img build/boot-at-1200.img
 endif
 
 .PHONY: test-native-boot-286
@@ -348,6 +348,9 @@ build/boot-test.img: src/boot-test.asm build/286BSD.COM
 
 build/boot-at-test.img: src/boot-test.asm build/286AT.COM
 	$(NASM) -f bin '-DCOM_PAYLOAD="build/286AT.COM"' -o $@ $<
+
+build/boot-at-1200.img: src/boot-test.asm build/286AT.COM
+	$(NASM) -f bin -DFLOPPY_1200=1 '-DCOM_PAYLOAD="build/286AT.COM"' -o $@ $<
 
 run: all
 	$(QEMU) $(QEMU_AT) $(QEMU_NET) $(QEMU_DISK) -drive file=build/boot-test.img,if=floppy,format=raw,readonly=on -serial stdio

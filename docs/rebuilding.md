@@ -711,7 +711,8 @@ To rebuild the system floppy's boot sector, mount the source volume and
 assemble `/usr/src/sys/kern/boot-test.asm` with `as -DFLOPPY_END=N -b -o /spool/floppy.bin`.
 Set `N` to one plus the kernel COM size rounded up to 512-byte sectors.
 The assembler produces a single 512-byte sector. The release places that
-sector before `286AT.COM` in `build/286AT144.IMG`.
+sector before `286AT.COM` in `build/286AT144.IMG`. Add `-DFLOPPY_1200=1`
+for the 15-sector tracks in `build/286AT120.IMG`.
 
 The standalone CF boot sector also builds from canonical source inside
 286BSD. Mount the source volume and export the assembled sector.

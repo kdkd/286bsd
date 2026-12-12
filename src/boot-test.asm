@@ -1,10 +1,16 @@
-; Test-only floppy loader. Construct the few DOS PSP fields the COM needs.
+; Floppy loader. Construct the few DOS PSP fields the COM needs.
 cpu 286
 bits 16
 org 0x7c00
 
 %define COM_SEGMENT 0x1000
-%define FLOPPY_SECTORS 2880
+%ifdef FLOPPY_1200
+    %define FLOPPY_TRACK_SECTORS 15
+    %define FLOPPY_SECTORS 2400
+%else
+    %define FLOPPY_TRACK_SECTORS 18
+    %define FLOPPY_SECTORS 2880
+%endif
 
     jmp 0:start
 start:
@@ -22,7 +28,7 @@ start:
 .read:
     mov ax, si
     xor dx, dx
-    mov cx, 18
+    mov cx, FLOPPY_TRACK_SECTORS
     div cx
     mov cx, dx
     inc cl

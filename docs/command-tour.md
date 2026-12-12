@@ -842,8 +842,8 @@ versioned archive under `build/`. It compiles the ports in QEMU and
 verifies the installations after reboot.
 The release also includes the DOS and floppy protected-mode demos
 assembled by the guest as `build/PMDEMO.COM` and `build/pmboot.img`.
-`build/286AT144.IMG` boots the full AT kernel from a 1.44 MB floppy
-using the system boot sector assembled inside 286BSD.
+`build/286AT120.IMG` and `build/286AT144.IMG` boot the AT kernel from
+1.2 MB and 1.44 MB floppies using boot sectors assembled inside 286BSD.
 The guest source volume includes this README at `/usr/src/README.md`.
 Disk source volumes hold up to 1,024 entries. CF builds can read additional
 source files from reserved sectors on either side of the bootstrap data.
