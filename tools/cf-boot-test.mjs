@@ -3333,10 +3333,10 @@ async function checkExecv(command) {
   const search = '/spool/exec-search';
   for (const [path, lines] of [
     [parent, [
-      'int main(int argc,char **argv){int zero[1]; int cut=argc-3;',
-      'zero[0]=0; if(execv(argv[1],zero)!=-1 || execv("missing",argv)!=-1) return 31;',
+      'int main(int count,char **args){int zero[1]; int cut=count-3;',
+      'zero[0]=0; if(execv(args[1],zero)!=-1 || execv("missing",args)!=-1) return 31;',
       'if(getchar()!=88 || chdir("/tmp")) return 32;',
-      'if(argc==4) return execv(argv[1],argv+cut); return execv(argv[1],argv);}',
+      'if(count==4) return execv(args[1],args+cut); return execv(args[1],args);}',
     ]],
     [child, [
       'int main(int argc,char **argv){int fd;',
@@ -3357,10 +3357,10 @@ async function checkExecv(command) {
     ]],
     [search, [
       '#include <unistd.h>',
-      'int main(int argc,char **argv){',
-      'if(execvp("",argv)!=-1 || execvp("missing",argv)!=-1) return 31;',
+      'int main(count,args) int count; char **args; {',
+      'if(execvp("",args)!=-1 || execvp("missing",args)!=-1) return 31;',
       'if(getchar()!=88 || chdir("/tmp")) return 32;',
-      'if(execvp(argv[1],argv+1)==-1) return 35; return 36;}',
+      'if(execvp(args[1],args+1)==-1) return 35; return 36;}',
     ]],
   ]) {
     for (const [index, line] of lines.entries()) {

@@ -273,16 +273,16 @@ cc_typed_parameter:
 cc_knr_parameters:
 .name:
     cmp byte [U(cc_symbol_count)], CC_FUNCTION_ARGS
-    jae cc_call_error
+    jae .invalid
     call cc_identifier
-    jc cc_call_error
+    jc .invalid
     call cc_register_local
-    jc cc_call_error
+    jc .invalid
     mov bx, U(token_comma)
     call cc_token
     jnc .name
     call cc_right_paren
-    jc cc_call_error
+    jc .invalid
     mov al, [U(cc_symbol_count)]
     mov [U(cc_signature)], al
     mov byte [U(cc_knr_seen)], 0
@@ -291,22 +291,22 @@ cc_knr_parameters:
     cmp byte [si], '{'
     je .body
     call cc_parameter_base
-    jc cc_call_error
+    jc .invalid
     mov [U(cc_knr_width)], al
 .declaration:
     mov al, [U(cc_knr_width)]
     call cc_parameter_declarator
-    jc cc_call_error
+    jc .invalid
     push ax
     call cc_identifier
     jc .bad_name
     call cc_lookup
     pop ax
-    jc cc_call_error
+    jc .invalid
     mov dx, 1
     shl dx, cl
     test [U(cc_knr_seen)], dl
-    jnz cc_call_error
+    jnz .invalid
     or [U(cc_knr_seen)], dl
     call cc_mark_parameter
     mov bx, U(token_comma)
@@ -317,7 +317,9 @@ cc_knr_parameters:
     ret
 .bad_name:
     pop ax
-    jmp cc_call_error
+.invalid:
+    stc
+    ret
 .body:
     clc
     ret

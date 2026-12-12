@@ -795,7 +795,7 @@ cc_sizeof_value:
     jnc .word
     mov si, bx
     call cc_identifier
-    jc cc_call_error
+    jc .invalid
     call cc_lookup
     jnc .local
     call cc_find_array
@@ -803,7 +803,7 @@ cc_sizeof_value:
     call cc_find_global
     jnc .word
     cmp byte [U(cc_has_args)], 0
-    je cc_call_error
+    je .invalid
     push si
     push di
     mov si, U(cc_ident)
@@ -815,7 +815,7 @@ cc_sizeof_value:
 .arg:
     pop di
     pop si
-    jne cc_call_error
+    jne .invalid
 .word:
     mov ax, 2
     clc
@@ -828,7 +828,7 @@ cc_sizeof_value:
     call cc_at_subscript
     jne .local_size
     call cc_pointer_symbol
-    jz cc_call_error
+    jz .invalid
     call cc_word_symbol
     jmp .index
 .local_size:
@@ -856,15 +856,17 @@ cc_sizeof_value:
     jmp .width
 .index_error:
     pop ax
-    jmp cc_call_error
+.invalid:
+    stc
+    ret
 .pointee:
     inc si
     call cc_identifier
-    jc cc_call_error
+    jc .invalid
     call cc_lookup
     jc .array_pointee
     call cc_pointer_symbol
-    jz cc_call_error
+    jz .invalid
     call skip_spaces
     call cc_has_prefix_bump
     jne .pointer_width
@@ -874,7 +876,7 @@ cc_sizeof_value:
     jmp .width
 .array_pointee:
     call cc_find_array
-    jne cc_call_error
+    jne .invalid
     cmp byte ARRAY_TYPE(bx), 0
 .width:
     jnz .word
@@ -897,13 +899,13 @@ cc_sizeof_value:
 .byte:
     lodsb
     test al, al
-    jz cc_call_error
+    jz .invalid
     cmp al, '"'
     je .string_end
     cmp al, 92
     jne .count
     call cc_escape
-    jc cc_call_error
+    jc .invalid
 .count:
     inc cx
     jmp .byte

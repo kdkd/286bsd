@@ -14,11 +14,11 @@ cc_array_table_end equ cc_array_table+CC_ARRAY_COUNT*CC_ARRAY_RECORD
 ; File-scope aliases share the signed word representation.
 cc_define_alias:
     call cc_enum_definition
-    jc cc_call_error
+    jc .invalid
     test ax, ax
     jnz .alias
     call cc_integer_type
-    jc cc_call_error
+    jc .invalid
 .alias:
     push si
     call cc_integer_type
@@ -27,20 +27,20 @@ cc_define_alias:
     call cc_find_token
 .used:
     pop si
-    jnc cc_call_error
+    jnc .invalid
     call cc_identifier
-    jc cc_call_error
+    jc .invalid
     call cc_enum_name
-    jnc cc_call_error
+    jnc .invalid
     call cc_find_function
-    jnc cc_call_error
+    jnc .invalid
     call cc_find_global
-    jnc cc_call_error
+    jnc .invalid
     call cc_end_statement
-    jc cc_call_error
+    jc .invalid
     mov bx, [U(cc_alias_end)]
     cmp bx, U(cc_aliases_end)
-    jae cc_call_error
+    jae .invalid
     push si
     push di
     mov si, U(cc_ident)
@@ -50,6 +50,9 @@ cc_define_alias:
     pop si
     add word [U(cc_alias_end)], CC_IDENT_BYTES
     clc
+    ret
+.invalid:
+    stc
     ret
 
 cc_alias_name:

@@ -456,25 +456,30 @@ cc_parameters:
     call .integer
     jc .traditional
     mov bx, U(token_argc)
-    call cc_token
+    call cc_main_parameter_name
     jc .done
     mov bx, U(token_comma)
     call cc_token
     jc .done
-    call .argv_decl
+    call .argv_type
     jc .done
-    mov byte [U(cc_has_args)], 1
+    mov bx, U(token_argv)
+    call cc_main_parameter_name
+    jc .done
+    call cc_right_paren
+    jc .done
+    jmp short .arguments
 .close:
     jmp cc_right_paren
 .traditional:
     mov bx, U(token_argc)
-    call cc_token
+    call cc_main_parameter_name
     jc .done
     mov bx, U(token_comma)
     call cc_token
     jc .done
     mov bx, U(token_argv)
-    call cc_token
+    call cc_main_parameter_name
     jc .done
     call .close
     jc .done
@@ -486,11 +491,33 @@ cc_parameters:
     mov bx, U(token_semi)
     call cc_token
     jc .done
-    call .argv_decl
+    call .argv_type
     jc .done
-    mov byte [U(cc_has_args)], 1
+    mov bx, U(token_argv)
+    call cc_token
+    jc .done
     mov bx, U(token_semi)
-    jmp cc_token
+    call cc_token
+    jc .done
+.arguments:
+%ifdef CF_COMMAND_OVERLAYS
+    push si
+    push di
+    mov si, U(token_argc)
+    mov di, U(token_argv)
+    call same
+    pop di
+    pop si
+    je .duplicate
+%endif
+    mov byte [U(cc_has_args)], 1
+    clc
+    ret
+%ifdef CF_COMMAND_OVERLAYS
+.duplicate:
+    stc
+    ret
+%endif
 .integer:
 %ifdef CF_COMMAND_OVERLAYS
     call cc_register_hint
@@ -499,14 +526,14 @@ cc_parameters:
     mov bx, U(token_int)
     jmp cc_token
 %endif
-.argv_decl:
+.argv_type:
 %ifdef CF_COMMAND_OVERLAYS
     call cc_register_hint
     call cc_char_type
     jc .done
     call cc_declarator_star
     jc .done
-    call cc_declarator_star
+    jmp cc_declarator_star
 %else
     mov bx, U(token_char)
     call cc_token
@@ -514,13 +541,20 @@ cc_parameters:
     mov bx, U(token_star)
     call cc_token
     jc .done
-    call cc_token
-%endif
-    jc .done
-    mov bx, U(token_argv)
     jmp cc_token
+%endif
 .done:
     ret
+
+%ifdef CF_COMMAND_OVERLAYS
+cc_main_parameter_name:
+    push di
+    mov di, bx
+    mov cx, CC_IDENT_BYTES-1
+    jmp cc_lex_identifier
+%else
+cc_main_parameter_name equ cc_token
+%endif
 
 cc_puts:
     mov ax, W(lib_puts)
@@ -1403,8 +1437,13 @@ token_char db "char",0
 %ifdef CF_COMMAND_OVERLAYS
 token_unsigned db "unsigned",0
 %endif
+%ifdef CF_COMMAND_OVERLAYS
+token_argc times CC_IDENT_BYTES db 0
+token_argv times CC_IDENT_BYTES db 0
+%else
 token_argc db "argc",0
 token_argv db "argv",0
+%endif
 token_star db "*",0
 token_comma db ",",0
 token_lbracket db "[",0

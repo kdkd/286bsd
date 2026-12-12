@@ -21,7 +21,9 @@ ar t /lib/libc.a
 The program prints its message and exits with status `42`. A second
 Telnet user can run the same file. Plain `cc demo.c` builds `./a.out`
 for the current shell. The compiler accepts `int main()`,
-`int main(void)`, and `int main(int argc, char **argv)`. An `int`
+`int main(void)`, and `int main(int argc, char **argv)`. The disk-loaded
+compiler uses the parameter names in ANSI and K&R declarations of
+`main`. An `int`
 declaration can name several variables and optionally initialize each one.
 The disk-loaded compiler supports 16 scalar slots per function and 16
 helpers with up to five parameters each. A prototype such as
