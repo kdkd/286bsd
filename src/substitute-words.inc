@@ -76,6 +76,8 @@ overlay_finish_word_substitution:
     mov si, [bp+SUB_WORD_SOURCE]
     mov cx, [bp+SUB_WORD_START]
     sub cx, si
+    cmp cx, LINE_MAX
+    ja .invalid
     rep movsb
     mov cx, bx
     mov si, U(capture_output)

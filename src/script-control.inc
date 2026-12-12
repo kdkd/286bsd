@@ -371,7 +371,7 @@ control_queue_tail:
     je .invalid
     cmp di, U(script_body)
     jb .invalid
-    cmp di, U(script_body)+LINE_MAX
+    cmp di, U(script_body)+SCRIPT_JOIN_MAX
     jae .invalid
     pusha
     mov bx, di

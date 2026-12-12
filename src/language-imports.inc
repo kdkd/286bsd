@@ -16,6 +16,7 @@ shell_import "language_LOOP_WHILE", LOOP_WHILE
 shell_import "language_SCRIPT_LOOP_NAME_BYTES", SCRIPT_LOOP_NAME_BYTES
 shell_import "language_SCRIPT_LOOP_WORD_BYTES", SCRIPT_LOOP_WORD_BYTES
 shell_import "language_SCRIPT_PATTERN_BYTES", SCRIPT_PATTERN_BYTES
+shell_import "language_SCRIPT_JOIN_MAX", SCRIPT_JOIN_MAX
 shell_import "language_SCRIPT_POS_BYTES", SCRIPT_POS_BYTES
 shell_import "language_STREAM_STATE_WORDS", STREAM_STATE_WORDS
 shell_import "language_SUB_WORD_SOURCE", SUB_WORD_SOURCE
@@ -144,6 +145,7 @@ shell_import "language_shell_var_base", shell_var_base
 shell_import "language_shell_var_segment", shell_var_segment
 shell_import "language_shell_vars_used", shell_vars_used
 shell_import "language_skip_spaces", skip_spaces
+shell_import "language_shell_line_fits", shell_line_fits
 shell_import "language_stream_open", stream_open
 shell_import "language_stream_read", stream_read
 shell_import "language_substitute_syntax", substitute_syntax

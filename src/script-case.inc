@@ -87,6 +87,8 @@ case_try_capture:
 .body:
     mov byte [di], 0
     mov si, bp
+    call shell_line_fits
+    jc .invalid
     mov di, U(eval_buffer)
     call copy_string
     mov si, U(eval_buffer)

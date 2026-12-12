@@ -87,8 +87,10 @@
   emulators. Configuration still stops at the cache writer's multiline
   pipeline into a case statement. A separate QEMU run of the generated
   `config.status` built a 27-line substitution file that set `CC=cc`
-  in a test Makefile. The generated file loop still encounters the
-  shell's continued-line limit and uses signal traps beyond `EXIT`.
+  in a test Makefile. With 255-byte continued lines, the unmodified
+  `config.status` reaches its output pipeline. That pipeline still
+  needs longer individual expansions and a parenthesized final stage.
+  The script also uses signal traps beyond `EXIT`.
   [GNU Autoconf archive](https://ftp.gnu.org/gnu/autoconf/)
 - Evaluate rsync and a small OpenSSL build after the toolchain can link
   larger programs. Measure cryptography and transfers on a physical 286.

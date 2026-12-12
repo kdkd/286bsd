@@ -1,5 +1,7 @@
 overlay_prepare_substitution:
     call skip_spaces
+    call shell_line_fits
+    jc substitute_syntax
     ; eval cannot run within a substitution. Its buffer also survives pipes.
     mov di, U(eval_buffer)
     call copy_string

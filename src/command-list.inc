@@ -92,6 +92,30 @@ run_direct_segment:
     call execute_line
     jmp script_check_failure
 
+; Each command uses the regular fixed-size argument and expansion areas.
+shell_line_fits:
+    push ax
+    push cx
+    push di
+    mov di, si
+    mov cx, LINE_MAX+1
+    xor al, al
+    repne scasb
+    je .fits
+    stc
+.fits:
+    pop di
+    pop cx
+    pop ax
+    ret
+
+shell_line_too_long:
+    say shell_line_limit_message
+    mov ax, 2
+    ret
+
+shell_line_limit_message db "sh: command exceeds 159 bytes",13,10,0
+
 ; BX is the operator, zero at the end, -1 for a missing command,
 ; or -2 for an invalid substitution.
 ; DX is the next command and DI is where this segment ends.

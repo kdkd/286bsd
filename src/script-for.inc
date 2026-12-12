@@ -263,9 +263,9 @@ loop_save_inline:
 conditional_loop_retest:
     or byte [U(script_arms)+bx-1], LOOP_RETEST
     mov si, U(script_loop_words)
-    mov di, U(script_body)+LINE_MAX+2
+    mov di, U(script_body)+SCRIPT_JOIN_MAX+2
     call copy_string
-    mov si, U(script_body)+LINE_MAX+2
+    mov si, U(script_body)+SCRIPT_JOIN_MAX+2
 control_run_condition:
     mov ax, 3
     ret

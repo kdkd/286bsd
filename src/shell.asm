@@ -189,6 +189,9 @@ shell_workspace
 %if DOT_FIELD_BYTES > FILE_CAPACITY+1 || DOT_FIELD_BYTES > root_buffer_bytes
     %error Script frame fields exceed their scratch buffer
 %endif
+%if SCRIPT_JOIN_MAX+2+SCRIPT_LOOP_WORD_BYTES > SCRIPT_PATTERN_BYTES
+    %error Script line and loop condition overlap the input chunk
+%endif
 %endif
 %ifdef CF_EXTENDED_IO
 ; While cmp runs, the adjacent native launch scratch is also available.

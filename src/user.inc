@@ -9,6 +9,7 @@
     %define SCRIPT_LOOP_WORD_BYTES 64
     %define SCRIPT_LOOP_NAME_BYTES 16
     %define SCRIPT_PATTERN_BYTES 384
+    %define SCRIPT_JOIN_MAX 255
     %define SCRIPT_POS_BYTES (2*STREAM_STATE_WORDS+5)
 %else
     %define U(x) (x-user_image)
@@ -265,6 +266,8 @@ execute_line:
     cmp byte [si], 0
     je ok
 %ifdef CF_COMMAND_OVERLAYS
+    call shell_line_fits
+    jc shell_line_too_long
     mov bx, si
     xor ah, ah
 .probe:

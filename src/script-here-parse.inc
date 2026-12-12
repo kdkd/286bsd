@@ -148,7 +148,7 @@ script_join_lines:
     jne .end_of_file
 .join:
     mov di, si
-    mov cx, U(script_body)+LINE_MAX
+    mov cx, U(script_body)+SCRIPT_JOIN_MAX
     mov bx, [U(script_depth)]
     test bx, bx
     jz .append
