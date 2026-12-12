@@ -741,6 +741,34 @@ async function checkLastStamps(serial) {
   console.log('Passed: last preserves UTC login times across clock changes and reboot, with a fallback for damaged timestamp data.');
 }
 
+async function checkSpoolExecMode(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'exec-mode.sh');
+  try {
+    writeFileSync(source, '#!/bin/sh\necho script ran\n');
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'exec-mode', source]);
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('chmod +x /spool/exec-mode && test -x /spool/exec-mode && echo executable', '\r\nexecutable\r\n');
+      await command('ls -lF /spool/exec-mode', '\r\n-rwxr-xr-x ');
+      await command('/spool/exec-mode', '\r\nscript ran\r\n');
+      await command('chmod -x /spool/exec-mode && mv /spool/exec-mode /spool/no-exec', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command('sync', 'Disk generation');
+    });
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('test -f /spool/no-exec && test ! -x /spool/no-exec && echo mode-saved', '\r\nmode-saved\r\n');
+      await command('/spool/no-exec', 'permission denied');
+      await command('echo $?', '\r\n126\r\n');
+      await command('sh /spool/no-exec', '\r\nscript ran\r\n');
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: chmod saves CF execute permission across rename and reboot.');
+}
+
 async function checkDfInodes(serial) {
   const clean = readFileSync(disk);
   await withGuest(serial, async (_guest, expect, command) => {
@@ -10367,6 +10395,7 @@ try {
     await checkCksumModes(serial);
     await checkIostat(serial);
     await checkMd5(serial, fixture);
+    await checkSpoolExecMode(serial);
     await checkCEscapes(serial);
     await checkViYank(serial);
     await checkViRead(serial);

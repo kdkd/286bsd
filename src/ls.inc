@@ -869,26 +869,7 @@ ls_print_item:
     jz .name
     push ax
     push cx
-    mov si, U(mode_dir)
-    cmp dx, FS_DIR
-    je .mode
-    mov si, U(mode_command)
-    cmp dx, FS_COMMAND
-    je .mode
-    cmp dx, FS_EXECUTABLE
-    je .mode
-    mov si, U(mode_readonly)
-    cmp dx, FS_SOURCE
-    je .mode
-    cmp dx, FS_FAT
-    je .mode
-    cmp dx, FS_ROOT_TEXT
-    je .mode
-    mov si, U(ls_mode_device)
-    cmp dx, FS_DEVICE
-    je .mode
-    mov si, U(mode_text)
-.mode:
+    call ls_entry_mode
     call print
     pop ax
     pop dx
@@ -916,6 +897,8 @@ ls_color_name:
     cmp dx, FS_COMMAND
     je .colored
     cmp dx, FS_EXECUTABLE
+    je .colored
+    cmp dx, FS_SPOOL_EXECUTABLE
     jne ls_print_name
 .colored:
     push si
@@ -944,9 +927,6 @@ ls_print_name:
     jmp .byte
 .done:
     ret
-
-ls_mode_device db "crw-r--r--  ",0
-mode_text db "-rw-r--r--  ",0
 
 ; Print a 32-bit size in bytes or rounded binary units.
 ls_print_size:
@@ -1029,6 +1009,8 @@ ls_suffix:
     cmp dx, FS_COMMAND
     je .star
     cmp dx, FS_EXECUTABLE
+    je .star
+    cmp dx, FS_SPOOL_EXECUTABLE
     jne .done
 .star:
     mov al, '*'
@@ -1037,6 +1019,7 @@ ls_suffix:
     mov al, '/'
 .done:
     ret
+
 
 ls_print_mtime:
     mov ax, [U(ls_date)]

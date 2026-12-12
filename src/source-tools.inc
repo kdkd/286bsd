@@ -267,7 +267,9 @@ stream_open:
     sys SYS_FSTAT
     test ax, ax
     js .missing
-    cmp word [U(root_buffer_a)], ST_TYPE_FILE
+    mov al, [U(root_buffer_a)+1]
+    and al, ST_TYPE_MASK >> 8
+    cmp al, ST_TYPE_FILE >> 8
     jne .missing
     xor ax, ax
     mov [U(descriptor_stream_base)], ax

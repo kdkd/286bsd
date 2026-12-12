@@ -429,6 +429,9 @@ execl_stage_file:
     jc .done
     call spool_is_directory
     jne .bad
+    call spool_read_exec_mode
+    cmp al, SPOOL_EXEC_DENY
+    je .bad
     mov cx, [es:di+SPOOL_LENGTH]
     cmp cx, EXEC_IMAGE_MAX
     ja execl_stage_large_spool

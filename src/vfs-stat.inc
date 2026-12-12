@@ -38,7 +38,11 @@ proc_stat:
     call spool_is_directory
     jnz vfs_stat_directory
     mov cx, [es:di+SPOOL_LENGTH]
+%ifdef CF_COMMAND_OVERLAYS
+    jmp vfs_stat_spool_file
+%else
     jmp vfs_stat_small_file
+%endif
 .fat:
     call fat_lookup
     jc syscall.invalid
@@ -94,13 +98,38 @@ proc_fstat:
     jmp vfs_stat_file
 .spool:
     call spool_fd_length
+%ifdef CF_COMMAND_OVERLAYS
+    mov cx, ax
+    jmp vfs_stat_spool_file
+%else
     jmp .live
+%endif
 .ram:
     mov bx, [ss:di+2]
     call ram_location
 .live:
     mov cx, ax
     jmp vfs_stat_small_file
+
+%ifdef CF_COMMAND_OVERLAYS
+vfs_stat_spool_file:
+    push es
+    push word STORE_SEG
+    pop es
+    call spool_read_exec_mode
+    pop es
+    cmp al, SPOOL_EXEC_ALLOW
+    je .executable
+    cmp al, SPOOL_EXEC_DENY
+    jne vfs_stat_small_file
+    mov ax, ST_TYPE_FILE | 0o644
+    jmp .report
+.executable:
+    mov ax, ST_TYPE_FILE | 0o755
+.report:
+    xor si, si
+    jmp vfs_stat_report
+%endif
 
 vfs_stat_directory:
     mov ax, ST_TYPE_DIR

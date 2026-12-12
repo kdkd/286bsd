@@ -155,6 +155,7 @@ function importFile(fd, local, name, entry, parent) {
   const { active, offset, nextBank } = entry;
   const generation = (active.generation + 1) & 0xffff;
   const bank = active.bytes;
+  if (!bank[offset]) bank[mtimeOffset + groupFiles * 4 + offset / recordBytes - 1] = 0;
   bank.fill(0, offset, offset + recordBytes);
   bank.write(name, offset, 'ascii');
   if (active.directories) {

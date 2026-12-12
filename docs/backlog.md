@@ -84,8 +84,9 @@
   `make` and `cc`. The cache writer uses a multiline case stage, and
   `config.status` uses a long `sed` argument and a parenthesized `eval`
   stage. The sample Makefile expands `@CC@` and `@DEFS@`, and native
-  `cc` receives a compiler definition from `AC_DEFINE`. Signal traps
-  beyond `EXIT` and `chmod` still need work.
+  `cc` receives a compiler definition from `AC_DEFINE`. The CF shell saves
+  execute permissions set by `chmod +x`. Signal traps beyond `EXIT`
+  still need work.
   To repeat the run, copy the generated `configure`, its source file,
   and `Makefile.in` to `/spool`. From that directory, set `CC=cc` and
   run `sh configure` and `make` with `expr` and `tr` on PATH.

@@ -1,6 +1,7 @@
 resident_symbol "hostname", hostname
 resident_symbol "overlay_cd", overlay_cd
 resident_symbol "overlay_cd_path", overlay_cd_path
+resident_symbol "overlay_chmod", overlay_chmod
 resident_symbol "overlay_cpp_emit", overlay_cpp_emit
 resident_symbol "overlay_cpp_usage", overlay_cpp_usage
 resident_symbol "overlay_date", overlay_date

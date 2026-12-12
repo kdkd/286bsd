@@ -146,6 +146,11 @@ test_unary:
     je test_no
     jmp test_yes
 .executable:
+    call spool_query_exec
+    cmp ax, SPOOL_EXEC_DENY
+    je test_no
+    cmp ax, SPOOL_EXEC_ALLOW
+    je test_yes
     push si
     call file_kind
     pop si

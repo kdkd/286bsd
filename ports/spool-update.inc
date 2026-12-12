@@ -561,6 +561,18 @@ merge_publish:
     shl di, 6
     add di, bx
     push di
+    mov di, ax
+    add di, bx
+    add di, SPOOL_HEADER_EXEC-1
+    xor dl, dl
+    cmp byte [merge_type], SPOOL_DIR
+    je .execute
+    mov si, [merge_record]
+    sub si, boot_header
+    shr si, 6
+    mov dl, [boot_header+SPOOL_HEADER_EXEC+si-1]
+.execute:
+    mov [di], dl
     shl ax, 2
     add ax, bx
     add ax, SPOOL_HEADER_MTIME-4

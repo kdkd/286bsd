@@ -45,9 +45,7 @@ shell_import "pager_ls_directory_only", ls_directory_only
 shell_import "pager_ls_is_directory", ls_is_directory
 shell_import "pager_ls_list", ls_list
 shell_import "pager_ls_time", ls_time
-shell_import "pager_mode_command", mode_command
-shell_import "pager_mode_dir", mode_dir
-shell_import "pager_mode_readonly", mode_readonly
+shell_import "pager_ls_entry_mode", ls_entry_mode
 shell_import "pager_native_open_file", native_open_file
 shell_import "pager_newline", newline
 shell_import "pager_next_text_line", next_text_line
@@ -86,6 +84,7 @@ shell_import "pager_skip_spaces", skip_spaces
 shell_import "pager_sort_table", sort_table
 shell_import "pager_spool_root_path", spool_root_path
 shell_import "pager_spool_stat", spool_stat
+shell_import "pager_spool_query_exec", spool_query_exec
 shell_import "pager_stderr_to_null", stderr_to_null
 shell_import "pager_stderr_descriptor", stderr_descriptor
 shell_import "pager_stdout_descriptor", stdout_descriptor

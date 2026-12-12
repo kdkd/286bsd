@@ -62,6 +62,11 @@ path_exec_lookup:
     mov word [U(native_cf_record)], 0
 %endif
     mov si, U(exec_lookup_path)
+%ifdef CF_COMMAND_OVERLAYS
+    call spool_query_exec
+    cmp ax, SPOOL_EXEC_DENY
+    je .next
+%endif
     call native_open_file
     jc .next
     call exec_lookup_image

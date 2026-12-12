@@ -805,6 +805,9 @@ On disk-loaded images, `touch PATH ...` updates the modification time of
 files and directories in `/spool` and creates empty files for missing paths.
 Use `touch -c` to update only existing entries.
 Use `touch -t [[CC]YY]MMDDhhmm[.SS]` to set an explicit UTC modification time.
+Use `chmod +x FILE` and `chmod -x FILE` to set or clear execute permission
+on a regular file in `/spool`. `ls -l` and `test -x` report the stored
+setting, and it follows the file on rename.
 The workstation and server images store native ports in the read-only
 `/usr/local/bin` catalog, leaving writable spool slots for local files.
 Both include `arithmetic`, `banner`, `caesar`,

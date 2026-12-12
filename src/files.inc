@@ -1032,11 +1032,39 @@ not_dir db "Not a directory",13,10,0
 not_writable db "Read-only filesystem, bad path, or full",13,10,0
 dir_nonempty db "Directory not empty",13,10,0
 mode_readonly db "-r--r--r--  ",0
-%ifndef CF_COMMAND_OVERLAYS
 mode_text db "-rw-r--r--  ",0
-%endif
 mode_dir db "drwxr-xr-x  ",0
 mode_command db "-r-xr-xr-x  ",0
+%ifdef CF_COMMAND_OVERLAYS
+mode_device db "crw-r--r--  ",0
+mode_spool_exec db "-rwxr-xr-x  ",0
+
+ls_entry_mode:
+    mov si, U(mode_dir)
+    cmp dx, FS_DIR
+    je .done
+    mov si, U(mode_command)
+    cmp dx, FS_COMMAND
+    je .done
+    cmp dx, FS_EXECUTABLE
+    je .done
+    mov si, U(mode_spool_exec)
+    cmp dx, FS_SPOOL_EXECUTABLE
+    je .done
+    mov si, U(mode_readonly)
+    cmp dx, FS_SOURCE
+    je .done
+    cmp dx, FS_FAT
+    je .done
+    cmp dx, FS_ROOT_TEXT
+    je .done
+    mov si, U(mode_device)
+    cmp dx, FS_DEVICE
+    je .done
+    mov si, U(mode_text)
+.done:
+    ret
+%endif
 cwd_path times FILE_NAME db 0
 path_buf times FILE_NAME db 0
 executable_directory times FILE_NAME db 0

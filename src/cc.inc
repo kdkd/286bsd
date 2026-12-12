@@ -1314,7 +1314,7 @@ cc_predefined_ints:
     cc_table_entry "SEEK_CUR", SEEK_CUR
     cc_table_entry "SEEK_END", SEEK_END
 %ifdef CF_EXTENDED_IO
-    cc_table_entry "S_IFMT", 0o170000
+    cc_table_entry "S_IFMT", ST_TYPE_MASK
     cc_table_entry "S_IFIFO", ST_TYPE_FIFO
     cc_table_entry "S_IFCHR", ST_TYPE_CHAR
     cc_table_entry "S_IFDIR", ST_TYPE_DIR

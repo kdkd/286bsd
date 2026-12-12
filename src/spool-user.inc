@@ -15,6 +15,35 @@ spool_stat:
     stc
     ret
 
+%ifdef CF_COMMAND_OVERLAYS
+; Return zero when the path has no explicit spool execute setting.
+spool_query_exec:
+    push si
+    push bx
+    push cx
+    push dx
+    push di
+    call resolve_path
+    jc .default
+    mov dx, si
+    call spool_child_path
+    jc .default
+    xor bx, bx
+    mov cx, SPOOL_EXEC_MODE
+    sys SYS_SPOOL_DIRECTORY
+    cmp ax, -1
+    jne .done
+.default:
+    xor ax, ax
+.done:
+    pop di
+    pop dx
+    pop cx
+    pop bx
+    pop si
+    ret
+%endif
+
 spool_move:
     mov dx, si
     mov si, U(file_target_path)
@@ -38,6 +67,7 @@ spool_directory_edit:
 
 spool_ls:
 %ifdef CF_COMMAND_OVERLAYS
+    mov byte [U(spool_ls_kind)], FS_TEXT
     pusha
     mov dx, si
     mov cx, SPOOL_MTIME
@@ -46,12 +76,16 @@ spool_ls:
     je .restore
     mov [U(ls_date)], dx
     mov [U(ls_time)], ax
+    mov [U(spool_ls_kind)], cl
 .restore:
     popa
 %endif
     test ax, ax
     jz .directory
     mov dx, FS_TEXT
+%ifdef CF_COMMAND_OVERLAYS
+    mov dl, [U(spool_ls_kind)]
+%endif
     jmp show_entry
 .directory:
 %ifdef CF_COMMAND_OVERLAYS
@@ -85,8 +119,17 @@ spool_ls:
     mov [U(ls_date)], di
 %endif
     mov si, U(src_record)
+%ifdef CF_COMMAND_OVERLAYS
+    mov ax, cx
+%endif
     mov cx, [U(src_record)+SPOOL_LENGTH]
     mov dx, FS_TEXT
+%ifdef CF_COMMAND_OVERLAYS
+    cmp ax, SPOOL_EXEC_ALLOW
+    jne .kind
+    mov dx, FS_SPOOL_EXECUTABLE
+.kind:
+%endif
     test byte [U(src_record)+SPOOL_PARENT_SLOT], SPOOL_DIR
     jz .show
     mov dx, FS_DIR
@@ -97,6 +140,10 @@ spool_ls:
     cmp bx, SPOOL_COUNT
     jb .next
     jmp ok
+
+%ifdef CF_COMMAND_OVERLAYS
+spool_ls_kind db 0
+%endif
 
 ; Buffer a file for shell consumers that expect contiguous input.
 spool_open_small:

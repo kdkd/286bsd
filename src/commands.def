@@ -92,6 +92,7 @@
 /usr/bin sum sum
 /usr/bin tee tee
 /usr/bin touch touch
+/bin chmod chmod CF_COMMAND_OVERLAYS
 /usr/bin tr tr
 /usr/bin uniq uniq
 /usr/bin vmstat vmstat

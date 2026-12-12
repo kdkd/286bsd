@@ -906,6 +906,15 @@ cmd_runfile:
 .arguments:
 %endif
 run_native_path:
+%ifdef CF_COMMAND_OVERLAYS
+    call spool_query_exec
+    cmp ax, SPOOL_EXEC_DENY
+    jne .allowed
+    say native_exec_denied
+    mov ax, 126
+    ret
+.allowed:
+%endif
 %ifdef CF_EXTENDED_IO
     mov word [U(native_cf_record)], 0
 %endif
@@ -933,6 +942,10 @@ run_native_path:
 %else
     pop bx
     jmp file_error
+%endif
+
+%ifdef CF_COMMAND_OVERLAYS
+native_exec_denied db "sh: permission denied",13,10,0
 %endif
 
 %ifdef CF_EXTENDED_IO

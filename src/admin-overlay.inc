@@ -61,6 +61,7 @@ console_msg db "console login is always available",13,10,0
 %include "meminfo-user.inc"
 %include "log-user.inc"
 %include "find.inc"
+%include "chmod.inc"
 %include "stty.inc"
 %include "wait-user.inc"
 %define cmd_sleep overlay_sleep

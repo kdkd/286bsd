@@ -3,8 +3,8 @@
 %define SPOOL_HEADER_GEN 16
 %define SPOOL_HEADER_SUM 18
 %assign SPOOL_DATA CF_SPOOL_LBA+2-SPOOL_EXTENT_SECTORS
-%if SPOOL_HEADER_MTIME+4*SPOOL_GROUP_FILES > SPOOL_RECORD
-    %error Spool directory timestamps exceed the header
+%if SPOOL_HEADER_EXEC+SPOOL_GROUP_FILES > SPOOL_RECORD
+    %error Spool directory metadata exceeds the header
 %endif
 %if CF_SPOOL_LBA != CF_VOLUME_SECTORS
     %error Invalid CF spool layout
@@ -466,6 +466,14 @@ spool_publish:
     jmp spool_publish_result
 
 spool_initialize_record:
+%ifdef CF_COMMAND_OVERLAYS
+    push ax
+    push di
+    call spool_exec_mode_address
+    mov byte [es:di], 0
+    pop di
+    pop ax
+%endif
 %else
     mov word [es:di+SPOOL_LENGTH], 0
 %endif
@@ -1039,6 +1047,8 @@ proc_spool_directory:
 %ifdef CF_COMMAND_OVERLAYS
     cmp ax, SPOOL_LIST_MTIME
     je .entry
+    cmp ax, SPOOL_EXEC_MODE
+    je .path
 %ifdef CF_AS_STORAGE
     cmp ax, SPOOL_WORK_OPEN
     je spool_work_open
@@ -1057,6 +1067,7 @@ proc_spool_directory:
 %ifdef CF_COMMAND_OVERLAYS
     cmp ax, SPOOL_STAGE_WRITE
     je spool_stage_write
+.path:
 %endif
     mov dx, [user_sizes+bx]
     mov es, [user_alias+bx]
@@ -1113,6 +1124,8 @@ proc_spool_directory:
     je .touch
     cmp word [bp+F_CX], SPOOL_TOUCH_EXISTING
     je .touch
+    cmp word [bp+F_CX], SPOOL_EXEC_MODE
+    je spool_exec_mode
     cmp word [bp+F_CX], SPOOL_TOUCH_REFERENCE
     jae .touch_reference
 %endif
@@ -1218,7 +1231,13 @@ proc_spool_directory:
 .mtime:
     mov word [bp+F_CX], FS_TEXT
     call spool_is_directory
-    je .read_mtime
+    jne .mtime_directory
+    call spool_read_exec_mode
+    cmp al, SPOOL_EXEC_ALLOW
+    jne .read_mtime
+    mov word [bp+F_CX], FS_SPOOL_EXECUTABLE
+    jmp .read_mtime
+.mtime_directory:
     mov word [bp+F_CX], FS_DIR
 .read_mtime:
     call spool_read_mtime
@@ -1245,6 +1264,8 @@ proc_spool_directory:
     mov bx, ax
     mov ax, STORE_SEG
     mov es, ax
+    call spool_read_exec_mode
+    mov [bp+F_CX], ax
     call spool_read_mtime
     pop bx
     pop es
@@ -1267,6 +1288,49 @@ proc_spool_directory:
     mov byte [es:di-SPOOL_RECORD+SPOOL_PARENT_SLOT], 0
 .listed:
     jmp vfs_empty
+
+%ifdef CF_COMMAND_OVERLAYS
+spool_exec_mode:
+    call spool_find
+    jc syscall.invalid
+    call spool_is_directory
+    jne syscall.invalid
+    mov cx, [bp+F_BX]
+    jcxz .read
+    cmp cx, SPOOL_EXEC_DENY
+    ja syscall.invalid
+    call spool_exec_mode_address
+    mov al, cl
+    cmp al, [es:di]
+    je vfs_empty
+    xchg al, [es:di]
+    call spool_commit
+    jnc vfs_empty
+    mov [es:di], al
+    jmp syscall.invalid
+.read:
+    call spool_read_exec_mode
+    jmp sys_return
+
+spool_read_exec_mode:
+    push di
+    call spool_exec_mode_address
+    xor ax, ax
+    mov al, [es:di]
+    pop di
+    ret
+
+; BX selects the record. ES is the live spool store.
+spool_exec_mode_address:
+    mov di, bx
+    and di, 511
+    shr di, 6
+    mov ax, bx
+    and ax, -512
+    add di, ax
+    add di, SPOOL_STORE+SPOOL_HEADER_EXEC-1
+    ret
+%endif
 
 ; An empty directory has no live records attached to its slot and ID.
 spool_empty_directory:
