@@ -956,7 +956,6 @@ vfs_lookup_fixed:
 %ifdef CF_COMMAND_OVERLAYS
 .source_file:
 %endif
-%ifdef CF_ROOT
     push si
     push di
     mov si, di
@@ -969,12 +968,6 @@ vfs_lookup_fixed:
     mov dx, bx
     or dx, SRC_RECORD_HANDLE
 .source_ready:
-%else
-    mov dx, [es:di+SRC_SECTOR]
-    mov cx, [es:di+SRC_LENGTH]
-    call src_legacy_extent
-    jc .missing
-%endif
     mov ax, VFS_SOURCE
     clc
     ret
@@ -1735,13 +1728,11 @@ vfs_read_span:
     mov dx, [vfs_store_files+bx]
     jmp .store
 .source_span:
-%ifdef CF_ROOT
     test dx, SRC_RECORD_HANDLE
     jz .disk
     call src_vfs_position
     jc .error
     mov ax, VFS_SOURCE
-%endif
     jmp .disk
 %ifdef CF_ROOT
 .root_disk:

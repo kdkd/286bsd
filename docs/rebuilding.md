@@ -423,7 +423,7 @@ When no secondary IDE disk is available, build a DOS companion with
 launching `286BSD.COM`. For `286AT.COM`, use `make source-file-at` and
 copy the generated `AT286SRC.NSK` as `286SRC.NSK`.
 
-The loader reads the companion before entering protected mode. It
+The standalone DOS loader reads the companion before entering protected mode. It
 requires extended memory plus an additional 64 KiB of conventional
 memory for input. After boot, `dmesg` reports whether it was preloaded.
 Run `make bootstrap` and export the COM with `uuencode` from VGA or
@@ -439,6 +439,7 @@ many of the imported manuals, and selected original FreeBSD sources, including
 `true.c`, `false.c`, `yes.c`, and `sync.c`.
 `make source-tree-compact` builds `286MINI.NSK` for a single block with
 the ports and fewer reference files. Rename it to `286TREE.NSK` in DOS.
+Both layouts pack file data within sectors to fit their memory budgets.
 The secondary IDE source disk carries the complete NASM source and all imports.
 Kernel sources and port Makefiles retain their checkout bytes, including Unix line endings.
 Packed CF source trees can use the complete sectors between the

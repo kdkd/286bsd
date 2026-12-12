@@ -35,12 +35,14 @@ proc_src_mount:
 %endif
     mov word [src_count], 0
     mov word [src_cache_lba], 0
+%ifndef CF_ROOT
     mov byte [src_from_dos], 0
     cmp word [dos_tree_length], 0
     je .disk
     mov byte [src_from_dos], 1
     jmp .header
 .disk:
+%endif
     call media_verify_disk
     jc .invalid
 .header:
@@ -60,16 +62,15 @@ proc_src_mount:
     and byte [swap_sector+26], ~SRC_PACKED
     cmp byte [di], '1'
     je .layout
-%ifdef CF_ROOT
     cmp byte [di], '2'
     jne .invalid
+%ifndef CF_ROOT
     cmp byte [src_from_dos], 0
-    jne .invalid
-    or byte [swap_sector+26], SRC_PACKED
-%else
-    jmp .invalid
+    je .invalid
 %endif
+    or byte [swap_sector+26], SRC_PACKED
 .layout:
+%ifndef CF_ROOT
     cmp byte [src_from_dos], 0
     je .records
     mov ax, [dos_tree_length]
@@ -77,8 +78,12 @@ proc_src_mount:
     mov dx, [dos_tree2_length]
     shr dx, 9
     add ax, dx
-    cmp ax, [swap_sector+24]
+    mov dx, [swap_sector+24]
+    cmp ax, dx
     jb .invalid
+    add dx, SRCFS_LBA
+    mov [src_dos_end], dx
+%endif
 .records:
     mov cx, [swap_sector+20]
     test cx, cx
@@ -93,6 +98,13 @@ proc_src_mount:
     add ax, cx
     cmp ax, [swap_sector+22]
     jne .invalid
+%ifndef CF_ROOT
+    cmp byte [src_from_dos], 0
+    je .store_first
+    cmp ax, [src_dos_end]
+    ja .invalid
+.store_first:
+%endif
     mov [src_first], ax
     mov al, [swap_sector+26]
     mov [src_flags], al
@@ -258,14 +270,6 @@ proc_src_read:
 %ifdef CF_COMMAND_OVERLAYS
 .file:
 %endif
-%ifndef CF_ROOT
-    push cx
-    mov dx, [es:si+SRC_SECTOR]
-    mov cx, [es:si+SRC_LENGTH]
-    call src_legacy_extent
-    pop cx
-    jc .invalid
-%endif
     mov ax, [es:si+SRC_LENGTH]
     sub ax, [bp+F_SI]
     jc .invalid
@@ -274,7 +278,6 @@ proc_src_read:
     mov cx, ax
 .length:
     jcxz .empty
-%ifdef CF_ROOT
     push cx
     call src_extent_fields
     pop cx
@@ -282,13 +285,6 @@ proc_src_read:
     mov si, [bp+F_SI]
     call src_advance
     jc .invalid
-%else
-    mov ax, [bp+F_SI]
-    shr ax, 9
-    add dx, ax
-    mov si, [bp+F_SI]
-    and si, 511
-%endif
     mov ax, 512
     sub ax, si
     cmp cx, ax
@@ -326,48 +322,6 @@ proc_src_read:
     jmp vfs_empty
 .invalid:
     jmp syscall.invalid
-
-%ifndef CF_ROOT
-; An unpacked source file occupies whole sectors within a source extent.
-; DX is the first sector, CX is the byte length.
-src_legacy_extent:
-    jcxz .invalid
-    mov ax, cx
-    dec ax
-    shr ax, 9
-    add ax, dx
-    jc .invalid
-    cmp dx, [src_first]
-    jb .extra
-    cmp dx, CF_SPOOL_LBA
-    jae .tail
-    cmp ax, CF_SPOOL_LBA-1
-    jmp short .bound
-.extra:
-    cmp byte [src_from_dos], 0
-    jne .invalid
-    test byte [src_flags], SRC_EXTENDED
-    jz .invalid
-    cmp dx, SRCFS_EXTRA_LBA
-    jb .invalid
-    cmp ax, SRCFS_LBA-1
-    jmp short .bound
-.tail:
-    cmp byte [src_from_dos], 0
-    jne .invalid
-    test byte [src_flags], SRC_TAIL
-    jz .invalid
-    cmp dx, CF_SPOOL_LBA+SPOOL_GROUPS*SPOOL_GROUP_SECTORS
-    jb .invalid
-    cmp ax, CF_SPOOL_SOURCE_SECTORS-1
-.bound:
-    ja .invalid
-    clc
-    ret
-.invalid:
-    stc
-    ret
-%endif
 
 %ifdef CF_ROOT
 ; A packed CF image can use complete sectors after its bootstrap records.
@@ -415,6 +369,7 @@ src_kernel_end:
 src_kernel_magic db "286BSD-BOOT-v1",0
 src_kernel_magic_end:
 %endif
+%endif
 
 ; Decode ES:SI to DX first sector, DI offset within it, and CX length.
 src_extent_fields:
@@ -443,6 +398,10 @@ src_check_extent:
     inc ax
     add ax, dx
     jc .invalid
+%ifndef CF_ROOT
+    cmp byte [src_from_dos], 0
+    jne .dos
+%endif
     cmp dx, CF_SPOOL_LBA
     jae .tail
     cmp dx, [src_first]
@@ -451,20 +410,25 @@ src_check_extent:
     cmp ax, CF_SHELL_BUILD_LBA
     jmp short .bound
 %else
+%ifdef CF_ROOT
 %if CF_ROOT_EXTRA
     cmp ax, CF_SPOOL_LBA-cf_root_extra_sectors
     jbe .bound
     cmp byte [cf_root_ready], 0
     jne .invalid
 %endif
+%endif
     cmp ax, CF_SPOOL_LBA
     jmp short .bound
 %endif
 .extra:
-    cmp byte [src_from_dos], 0
-    jne .invalid
+%ifdef CF_ROOT
     cmp dx, [src_extra_first]
     jb .after_root
+%else
+    cmp dx, SRCFS_EXTRA_LBA
+    jb .invalid
+%endif
     test byte [src_flags], SRC_EXTENDED
     jz .invalid
 %ifdef CF_COMMAND_OVERLAYS
@@ -476,6 +440,7 @@ src_check_extent:
 %endif
     cmp ax, SRCFS_LBA
     jmp short .bound
+%ifdef CF_ROOT
 .after_root:
 %if CF_ROOT_LBA+cf_root_sectors > CF_ROOT_SOURCE_LBA
     cmp dx, CF_ROOT_LBA+cf_root_sectors
@@ -499,15 +464,15 @@ src_check_extent:
     jb .invalid
     cmp ax, CF_SHELL_END
 %endif
+%endif
 .bound:
     ja .invalid
     clc
     ret
 .tail:
-    cmp byte [src_from_dos], 0
-    jne .invalid
     test byte [src_flags], SRC_TAIL
     jz .invalid
+%ifdef CF_ROOT
     cmp word [cf_limit], CF_SPOOL_SECTORS
     jb .invalid
     cmp ax, [cf_limit]
@@ -521,6 +486,12 @@ src_check_extent:
 .floor:
     jb .invalid
     ret
+%else
+    cmp dx, CF_SPOOL_LBA+SPOOL_GROUPS*SPOOL_GROUP_SECTORS
+    jb .invalid
+    cmp ax, CF_SPOOL_SOURCE_SECTORS
+    jmp short .bound
+%endif
 %ifdef CF_COMMAND_OVERLAYS
 .after_kernel:
     test byte [src_flags], SRC_BOOT_FREE
@@ -528,6 +499,13 @@ src_check_extent:
     cmp dx, [src_boot_first]
     jb .invalid
     cmp ax, CF_BOOT_LBA+1+CF_BOOT_MAX
+    jmp short .bound
+%endif
+%ifndef CF_ROOT
+.dos:
+    cmp dx, [src_first]
+    jb .invalid
+    cmp ax, [src_dos_end]
     jmp short .bound
 %endif
 .invalid:
@@ -599,7 +577,6 @@ src_vfs_position:
 .bad:
     stc
     ret
-%endif
 
 ; SI is a checked record number. Return ES:SI at the cached record.
 src_record_address:
@@ -631,11 +608,9 @@ src_record_address:
 .error:
     ret
 
-; Read the same source sectors from either the marked disk or DOS memory.
-src_transfer:
-    cmp byte [src_from_dos], 0
 %ifdef CF_READ_ONLY_CACHE
-    jne .staged
+; Read through the disk cache one source sector at a time.
+src_transfer:
     cmp cx, 1
     jne ata_transfer
     call cf_ro_get
@@ -654,10 +629,13 @@ src_transfer:
     clc
 .done:
     ret
-.staged:
+%elifdef CF_ROOT
+src_transfer equ ata_transfer
 %else
+; Read the source sectors from the marked disk or DOS memory.
+src_transfer:
+    cmp byte [src_from_dos], 0
     je ata_transfer
-%endif
     pusha
     mov si, dx
     sub si, SRCFS_LBA
@@ -690,6 +668,7 @@ src_transfer:
     popa
     stc
     ret
+%endif
 
 src_magic db "286BSD-SRCFS-v",0
 src_magic_end:
@@ -705,7 +684,10 @@ src_boot_first resw 1
 %endif
 src_cache_lba resw 1
 src_flags resb 1
+%ifndef CF_ROOT
+src_dos_end resw 1
 src_from_dos resb 1
+%endif
 %ifdef CF_COMMAND_OVERLAYS
 src_generation resw 1
 %endif

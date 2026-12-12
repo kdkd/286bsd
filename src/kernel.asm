@@ -524,9 +524,10 @@ start:
     call vga_cache_probe_rom
 %endif
 %endif
-    call dos_stage_source
 %ifdef CF_ROOT
     call disk_stage_init
+%else
+    call dos_stage_source
 %endif
 
     ; Build the 24-bit linear base of this DOS segment.
@@ -971,17 +972,14 @@ dos_image_prefix_bytes equ dos_image_prefix_end-dos_image_prefix
 dos_image_extension db "IMG"
 %endif
 
-; FreeDOS can preload lowered source from the current directory before
-; the switch to protected mode. The test boot block has no DOS services.
+%ifndef CF_ROOT
+; The standalone FreeDOS loader can preload source before protected mode.
+; CF loaders read their source volume from disk when requested.
 dos_stage_source:
     cmp word [0], 0x20cd
     jne .done
     cmp word [boot_high], 0
     je .done
-%ifdef CF_ROOT
-    cmp word [boot_extended], BOOT_ASM_RAM_KIB
-    jb .done
-%endif
     mov ax, [template_real]
     add ax, CORE_AUX_PARAS
     mov dx, ax
@@ -1068,6 +1066,7 @@ stage_close:
     int 0x21
     pop ax
     ret
+%endif
 
 ; Convert a real-mode segment in AX to a linear address in DX:AX.
 segment_base:
@@ -1158,6 +1157,8 @@ protected:
 
 %ifdef CF_NATIVE_SOCKETS
     ; The initial stores, stack, and loader no longer need this prefix.
+    ; Keep enough of it available for the network and session state.
+    align 64, db 0x90
 reclaim_startup:
     mov di, rx_packet
     mov cx, net_boot_state_end-rx_packet

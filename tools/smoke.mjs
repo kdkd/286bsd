@@ -3254,6 +3254,9 @@ async function runTests() {
   await command('whoami', 'operator', operator);
   if (process.env.BSD286_DOS_SOURCE) {
     await command('srcmount', 'Mounted read-only /usr/src overlay', operator);
+    const manual = await command('uuencode /usr/share/man/man1/jot.1 JOT.1', '\r\nend\r\n', operator);
+    const original = readFileSync('manuals/jot.1', 'utf8').replace(/\r?\n/g, '\r\n');
+    assert.deepEqual(decodeUu(manual, 'JOT.1'), Buffer.from(original));
     await command('cc -o dostrue /usr/src/freebsd-2.2.8/usr.bin/true/true.c', 'cc: wrote dostrue', operator);
     await command('./dostrue', 'at286% ', operator);
     await command('echo $?', '\r\n0\r\n', operator);

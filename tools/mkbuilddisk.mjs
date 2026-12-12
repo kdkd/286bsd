@@ -612,7 +612,7 @@ function writeSourceTree(fd, {
   if (records.length > recordLimit) throw new Error('Source volume has too many records');
   const table = Buffer.alloc(Math.ceil(records.length * recordSize / 512) * 512);
   const header = Buffer.alloc(512);
-  const packed = cfPartition && !forDos;
+  const packed = cfPartition || forDos;
   Buffer.from(packed ? '286BSD-SRCFS-v2\0' : '286BSD-SRCFS-v1\0').copy(header);
   header.writeUInt16LE(records.length, 20);
   const first = sourceLba + 1 + table.length / sectorBytes;
