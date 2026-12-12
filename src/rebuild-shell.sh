@@ -14,10 +14,14 @@ if [ "${1:-}" = -n ]; then
     fi
     flags='-DNATIVE_SHELL_NET=1 -I /usr/src/sys/kern -b'
     overlay_flags='-DNATIVE_SHELL_NET=2 -I /usr/src/sys/kern -b'
+    if [ "${1:-}" = -f ] && [ "$#" -ge 2 ]; then
+        NET_FLAGS="$2"
+        shift 2
+    fi
 fi
 
 if [ "$#" -gt 1 ]; then
-    echo "usage: rebuild-shell.sh [-n] [overlay|all] or rebuild-shell.sh -n world|kernel|clean"
+    echo "usage: rebuild-shell.sh [-n] [overlay|all] or rebuild-shell.sh -n [-f flags] world|kernel|clean"
     exit 2
 fi
 part=${1:-all}
@@ -37,7 +41,7 @@ case "$part" in
             exit 2
         fi
         [ -d "$obj" ] || exit 0
-        rm -f "$obj/ready" "$obj/shell.bin" "$obj/linked-kernel.com" "$obj/286net.rt"
+        rm -f "$obj/ready" "$obj/install" "$obj/shell.bin" "$obj/linked-kernel.com" "$obj/286net.rt"
         rm -f "$obj/linked-shell.inc" "$obj/kernel-relocs.inc" "$obj/resident-relocs.inc"
         rm -f "$obj/resident-link.inc" "$obj/resident-link.new" "$obj/resident-map.sym" "$obj/resident-check.inc"
         rm -f "$obj/cc-link.inc" "$obj/cc-library-link.inc" "$obj/cc-layout.sym" "$obj/cc-library.sym"
@@ -85,7 +89,7 @@ case "$part" in
 esac
 
 if [ "$obj" != /spool ]; then
-    rm -f "$obj/ready"
+    rm -f "$obj/ready" "$obj/install"
 fi
 if [ "$part" = all ] || [ "$part" = cc ]; then
     make -f /usr/src/sys/kern/Makefile.cc OBJ="$obj" FLAGS="$flags" native-link-cc

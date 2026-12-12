@@ -26,11 +26,12 @@
 - The DOS partition mounts at `/mnt/dos`. Add mount points for more disks
   and floppies as drivers are available. Leave cd9660 for later hardware
   testing.
-- Provide a native `make buildworld` and `make installworld` workflow
-  for hard disks with space for sources and build output. Make `/usr/src`
-  mountable separately. Verify that a native install supplies the
-  kernel and userland on the next boot, and document the steps in the
-  README. Previous development image layouts can be replaced as needed.
+- The CF server rebuilds its base system with `buildworld` and stages
+  the result with `installworld`. `286BOOT INSTALL` completes the update
+  from FreeDOS and preserves the previous pair. The rebuilt pair booted
+  in QEMU and served HTTP. Add installation directly from a raw CF
+  boot, and make `/usr/src` optional independently of bundled commands.
+  [Build and install the server](server-rebuild.md)
 
 ## Console, server, and workstation polish
 

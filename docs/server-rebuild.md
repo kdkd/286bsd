@@ -1,0 +1,95 @@
+# Rebuild the complete server shell
+
+Boot the CF server or CF workstation with directories enabled. `rebuild-shell.sh -n`
+assembles the resident server shell, the compiler and its library, and
+the other server overlays in `/spool/net-obj`. It links the resident
+shell to the command entry points emitted by the guest assembler.
+Use `-n world` to also build the runtime, linked DOS loader, and DOS
+repacker in the same invocation.
+
+```sh
+srcmount
+make -f /usr/src/sys/kern/Makefile.net-shell buildworld
+```
+
+Run the rebuild from a writable directory to pick up edited includes.
+The full build regenerates resident addresses used by the overlays and
+kernel. The server image reserves 36 sectors for the resident shell, so
+an edit can grow into that space without moving the overlays. Each overlay
+must fit its recorded sectors. Keep the shell workspaces and worker ABI
+in their installed locations.
+After the first build, pass an overlay name, such as `-n language`, to
+rebuild it and relink the shell. Run `rebuild-shell.sh -n kernel` to
+build the runtime, loader, and repacker from the linked shell. If a
+full build stops after writing `/spool/net-obj/ready`, use the same
+command to restart at the runtime build. The marker records the source
+image's build ID. Rebuild the shell after upgrading the source image
+before using an overlay-only or kernel-only build.
+Run a full build after editing resident code that changes exported
+addresses or the resident size, or after a build stops before linking
+the shell. For an XTIDE controller and NE2000 at `0x320`, pass the
+hardware flags to the build.
+
+```sh
+make -f /usr/src/sys/kern/Makefile.net-shell NET_FLAGS="-DCF_XTIDE=1 -DNE2K_BASE=0x320" buildworld
+```
+
+On a server booted from `286NET.IMG`, stage the finished build at the
+root console.
+
+```sh
+make -f /usr/src/sys/kern/Makefile.net-shell installworld
+```
+
+Copy the release's `286BOOT.BAT` and `SPOOLGET.COM` to the DOS drive's
+root directory, then reboot to FreeDOS and run these commands.
+
+```dos
+C:\286BOOT INSTALL
+C:\286BOOT /B:9600
+```
+
+The installer creates `NEWNET.COM` and `NEWNET.IMG` in an empty slot.
+Once both files are saved, `286BOOT` selects them on subsequent boots.
+`286BOOT STOCK /B:9600` starts the previous pair. Free space for one
+complete image is required. Save the previous update files under unused
+names before installing another pair into the `NEWNET` slot.
+
+You can also use `SPOOLGET` directly to select image and output names.
+It copies the rebuilt shell, overlays, kernel, and worker runtime to
+a new image. When you build on the server, pass its image as both inputs.
+
+```dos
+SPOOLGET /N C:\286NET.IMG C:\286NET.IMG C:\NEWNET.IMG C:\NEWNET.COM
+```
+
+To run the repacker built by `-n world`, export it to an unused DOS
+file with `SPOOLGET C:\286NET.IMG spoolget.com C:\NEWGET.COM`. Use
+`NEWGET` as the command name in the repack step.
+
+For a workstation build, use the workstation image as the first input.
+
+```dos
+SPOOLGET /N C:\286BSD.IMG C:\286NET.IMG C:\NEWNET.IMG C:\NEWNET.COM
+```
+
+Test the rebuilt server with `C:\NEWNET.COM /B:9600 /I:NEWNET.IMG`.
+Once the rebuilt pair is saved, run `rebuild-shell.sh -n clean` in
+286BSD to reclaim the generated files under `/spool/net-obj`. The
+command keeps shared tools in `/spool`. Use `-n world` for the next
+complete build.
+
+When you are ready to install it as the default, save the previous
+`286NET.COM` and `286NET.IMG` under unused backup names and rename the new
+pair to `286NET.COM` and `286NET.IMG`. The server loader checks the root
+catalog, worker runtime, and libc before starting the shell. Keep the
+loader and image from the same build together.
+
+The host packer can produce the same image for comparison or testing.
+
+```sh
+node tools/cfspool.mjs pack-net build/286BSD.IMG build/286NET.IMG build/NEWNET.IMG
+```
+
+Run `make test-native-server-selfhost FREEDOS_IMG=build/freedos-test.img`
+to build and repack the server from the server itself in QEMU.

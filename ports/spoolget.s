@@ -38,6 +38,8 @@ start:
     je pack_image
     cmp al, 'n'
     je pack_net_image
+    cmp al, 'i'
+    je pack_install_image
     cmp al, 'u'
     je update_image
     cmp al, 'r'
@@ -572,6 +574,7 @@ failed:
 usage_msg db "Usage: SPOOLGET IMAGE SPOOL-PATH NEW-FILE",13,10
           db "       SPOOLGET /P IMAGE NEW-IMAGE NEW-LOADER",13,10
           db "       SPOOLGET /N WORKSTATION SERVER NEW-IMAGE NEW-LOADER",13,10
+          db "       SPOOLGET /I STAGED-SERVER SERVER NEW-IMAGE NEW-LOADER",13,10
           db "       SPOOLGET /U CURRENT-IMAGE RELEASE-IMAGE [NEW-IMAGE]",13,10
           db "       SPOOLGET /R CURRENT-IMAGE RELEASE-IMAGE NEW-IMAGE",13,10,'$'
 memory_msg db "SPOOLGET: insufficient DOS memory",13,10,'$'

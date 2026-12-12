@@ -134,13 +134,19 @@ function writeXtideRelease(server, workstation) {
   transferInstalledState(workstationDisk, workstation.seed, workstation.installed, 'build/shell-at-cf-split.bin');
   cpSync('build/xtide/286DOS.COM', join(bundle, '286DOS.COM'));
   cpSync(join(images, 'SPOOLGET.COM'), join(bundle, 'SPOOLGET.COM'));
-  const names = ['286NET.COM', '286NET.IMG', '286DOS.COM', '286BSD.IMG', 'SPOOLGET.COM'];
+  writeDosBootScript(bundle);
+  const names = ['286NET.COM', '286NET.IMG', '286DOS.COM', '286BSD.IMG', 'SPOOLGET.COM', '286BOOT.BAT'];
   const checksums = names.map(name => createHash('sha256').update(readFileSync(join(bundle, name))).digest('hex') + '  ' + name);
   writeFileSync(join(bundle, 'SHA256.TXT'), checksums.join('\n') + '\n');
   const zip = join(staging, 'xtide.zip');
   run('zip', ['-q', zip, ...names, 'SHA256.TXT'], bundle);
   run('zip', ['-T', zip]);
   linkSync(zip, output);
+}
+
+function writeDosBootScript(directory) {
+  const script = readFileSync('ports/286BOOT.BAT', 'ascii');
+  writeFileSync(join(directory, '286BOOT.BAT'), script.replace(/\r?\n/g, '\r\n'), 'ascii');
 }
 
 async function bootImage(name, check, ram = '1M') {
@@ -688,6 +694,7 @@ try {
     writeXtideRelease(server, workstation);
   } else {
     copyDosPair(serverImage, '286BSDCF-SPLIT.COM', '286NET.COM', '286NET.IMG');
+    writeDosBootScript(images);
     await buildWorkstation('cf-lowmem.img', { vtSwap: 1, demos: true, dos: true });
     copyDosPair('cf-lowmem.img', '286ATVTCF-SPLIT.COM', '286DOS.COM', '286BSD.IMG');
     buildImage('cf-partition', 'cf-dos-partition.img', { wide: 0 });

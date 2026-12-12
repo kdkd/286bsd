@@ -18,6 +18,8 @@
 %define PATCH_LENGTH 6
 %define PATCH_BYTES 8
 
+pack_install_image:
+    mov byte [pack_install_mode], 1
 pack_net_image:
     mov byte [pack_net_mode], 1
 pack_image:
@@ -42,6 +44,11 @@ pack_image:
     je .link
     call pack_net_open
 .link:
+    cmp byte [pack_install_mode], 0
+    je .kernel
+    mov si, pack_install_name
+    call pack_artifact
+.kernel:
     call pack_link_info
     call pack_boot
     call pack_shell
@@ -717,6 +724,7 @@ pack_source_msg db "SPOOLGET: invalid CF source index",13,10,'$'
 pack_ok_msg db "SPOOLGET: wrote the rebuilt image and loader",13,10,'$'
 
 pack_kernel_name db "linked-kernel.com",0
+pack_install_name db "install",0
 pack_net_dir db "net-obj",0
 pack_net_dir_end:
 pack_resident_name db "shell.bin",0
@@ -752,6 +760,7 @@ pack_source_magic_end:
 
 loader_name dw 0
 pack_net_mode db 0
+pack_install_mode db 0
 pack_target_name dw 0
 pack_target_handle dw 0
 loader_handle dw -1

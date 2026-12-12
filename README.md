@@ -97,11 +97,13 @@ larger files on CF.
 Use `srcmount` to mount the source volume. From `/usr/src`, `make world`
 builds the sample programs and kernel clock module. The native toolchain
 can also rebuild the whole kernel and disk-loaded shell from source,
-package them, and boot the resulting image. The rebuilding guide shows
-how to export the result and use it with a matching CF image at the
-next boot. The native `installworld` workflow is planned.
+package them, and boot the resulting image. On the server, `buildworld`
+rebuilds the base system and `installworld` stages it. Finish the update
+with `286BOOT INSTALL` in FreeDOS. The next `286BOOT` starts the rebuilt
+server, and `286BOOT STOCK` starts the original pair.
 
 [Rebuilding 286BSD](docs/rebuilding.md)
+[Build and install the server](docs/server-rebuild.md)
 
 ## More documentation
 
