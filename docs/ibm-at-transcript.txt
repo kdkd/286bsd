@@ -1,0 +1,105 @@
+286BSD 5.40 on the physical IBM AT
+
+Selected console output from separate serial sessions on 12 December 2026.
+The loader and CF image use local test names. The release uses
+286NET.COM and 286NET.IMG.
+
+C:\>ZWRNET.COM /B:9600 /I:ZWRNEW.IMG
+286BSD 5.40 (AT) #0
+cpu0: 80286, 16-bit protected mode
+bios0: model 0xfc, ROM date 04/30/89
+bios0: floppy 2, serial 1, parallel 1
+kernel: PIT scheduler, ring 3
+vt0: VGA text console
+vgabios0: ROM 0xc0000, 32768 bytes, CRC16 0x6b78
+cpu0:  6 MHz (PIT estimate)
+sio0: COM1 at 0x2f8, 9600 baud, 8N1
+npx0: 80287-compatible math coprocessor (BIOS)
+real memory  = 640 KiB conventional (BIOS)
+extended memory = 06016 KiB (BIOS, 24-bit limit)
+vm0: process arenas mapped above 1 MiB
+a20: enabled by keyboard controller
+isa0: ISA bus
+atpic0: 8259 PICs at 0x20 and 0xa0
+attimer0: 8254 at 0x40, IRQ 0, 100 Hz
+proc: 8 shells and 8 worker slots
+atkbdc0: AT keyboard controller at 0x60/0x64
+ne0: NE2000 at 0x320, polled ISA Ethernet, ether 00:40:c7:22:15:5a
+inetd: services wait for /etc/rc
+wdc0: XTIDE PIO at 0x300, <InnoDisk Corp. - iCF4000 512MB>, 1009008 sectors (LBA28)
+rootfs: ZWRNEW.IMG on DOS CF, read-only files loaded on demand
+msdosfs on /mnt/dos (read-only)
+disk0: CF snapshots mounted on /tmp and homes
+init: starting /bin/sh on ttyv0
+Welcome to 286BSD/i286. Type help for commands.
+root@at286
+OS:       286BSD 5.40
+Host:     80286-compatible AT, 6 MHz
+Memory:   6656 KiB
+Storage:  cfroot at /, msdosfs at /mnt/dos
+Shell:    /bin/sh
+Terminal: /dev/ttyv0
+ne0: flags=43<UP,BROADCAST,RUNNING>
+        inet 192.168.1.127 netmask 0xffffff00
+        ether 00:40:c7:22:15:5a
+2026-12-12 14:39:34 UTC
+started PID 9
+
+at286% uname -a
+286BSD at286 5.40 286BSD 5.40 #0: AT GENERIC i286
+at286% meminfo -s
+root@at286
+OS:       286BSD 5.40
+Host:     80286-compatible AT, 6 MHz
+Memory:   6656 KiB
+Storage:  cfroot at /, msdosfs at /mnt/dos
+Shell:    /bin/sh
+Terminal: /dev/ttyv0
+at286% sysctl hw.clockrate
+hw.clockrate: 6
+at286% top -b 1
+up 2242 seconds, 1 users, load averages: 0.99 0.97 0.88
+2 processes: 1 running, 1 sleeping
+CPU: 4% user, 6% system, 90% idle
+Mem: 6656K total, 71K resident, 22K free in worker banks
+     2366K kernel, 961K reserved, 3236K unmanaged
+
+  PID USERNAME STATE  SIZE    RES    TIME  CPU COMMAND
+    1 root     RUN     63K    63K    0:36   4% /bin/sh
+at286% time npxbench 512
+x87: 512 roots, checksum 4720
+real 0.62
+at286% vmstat -s
+224724 clock interrupts
+448093 context switches
+677218 system calls
+1 PIC strays
+72072 ATA sectors read
+927 ATA sectors written
+0 ATA transfer errors
+
+From the writable directory containing the packaged Autoconf example:
+
+at286% sh configure
+usage: trap COMMAND EXIT
+creating cache ./config.cache
+checking for gcc... cc
+checking whether the C compiler (cc  ) works... yes
+checking whether the C compiler (cc  ) is a cross-compiler... no
+checking whether we are using GNU C... no
+checking whether cc accepts -g... no
+usage: trap COMMAND EXIT
+updating cache ./config.cache
+usage: trap COMMAND EXIT
+usage: trap COMMAND EXIT
+creating ./config.status
+usage: trap COMMAND EXIT
+creating Makefile
+at286% make
+cc -DBSD286_DEMO=286  -o buildhello hello.c
+cc: wrote buildhello
+at286% ./buildhello
+Configured value 286
+
+A separate LAN client fetched the editable page at /usr/www/index.html
+from the AT and received the exact page bytes.

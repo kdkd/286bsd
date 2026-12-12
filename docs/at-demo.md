@@ -5,10 +5,11 @@ matching `286NET.COM` and `286NET.IMG` to the DOS drive. The standard
 XTIDE bundle uses the controller at `0x300` and an NE2000 at `0x320`.
 The packaged server requests a DHCP lease at startup. Edit
 `/root/rc.conf` to configure a static address instead.
-Set `ntpdate_enable=YES` there to set the clock once after networking
-starts. `ntpdate_flags` selects the server and optional port.
+The packaged server sets the clock once after networking starts.
+`ntpdate_flags` selects the server and optional port.
 Use an isolated LAN for the passwordless demo accounts. See the
 [DOS CF guide](dos-cf.md) for the card and serial setup.
+[Serial transcript from the physical AT](ibm-at-transcript.txt)
 
 ## Boot and inspect the machine
 
