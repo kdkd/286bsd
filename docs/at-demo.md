@@ -183,6 +183,15 @@ changed directories, listed the remote directory, downloaded a
 matched the checksums at the other end of the transfer.
 [FTP build and usage](ia16.md#open-an-ftp-session)
 
+The Z58X update verified the release archive's CRC in FreeDOS and
+merged the writable CF files into the new image. On the AT, the new
+shell ran a continued pipeline from a DOS file and used `sed c` from
+a DOS script. A relative executable path with input redirection ran
+the 31 KiB test program and returned status 77. A separate Telnet
+session logged in as guest, ran `uname -a` and found `col(1)`.
+`vmstat -s` reported zero ATA transfer errors. The Z33X loader and
+image were retained for rollback.
+
 The native assembler completed the server compiler's symbol layout on
 the AT in about 28 minutes. Its `cksum` result was `2598612059 16824`,
 matching QEMU with the same sources and input map. `vmstat -s` counted
