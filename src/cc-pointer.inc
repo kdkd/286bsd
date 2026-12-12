@@ -35,12 +35,12 @@ cc_declare_next_char:
     call cc_declarator_star
     jnc cc_declare_pointer
     call cc_identifier
-    jc cc_call_error
+    jc cc_declare_pointer_error
     mov bx, U(token_lbracket)
     call cc_token
     jnc .array
     call cc_register_local
-    jc cc_call_error
+    jc cc_declare_pointer_error
     mov dx, 1
     shl dx, cl
     or [U(cc_byte_slots)], dx
@@ -51,16 +51,16 @@ cc_declare_next_char:
 
 cc_declare_pointer:
     call cc_identifier
-    jc cc_call_error
+    jc cc_declare_pointer_error
     mov bx, U(token_lbracket)
     call cc_token
     jc .register
     cmp byte [U(cc_declare_word)], 0
-    jne cc_call_error
+    jne cc_declare_pointer_error
     jmp cc_declare_pointer_array
 .register:
     call cc_register_local
-    jc cc_call_error
+    jc cc_declare_pointer_error
     mov dx, 1
     shl dx, cl
     or [U(cc_pointer_slots)], dx
@@ -71,9 +71,13 @@ cc_declare_pointer:
     call cc_local_equals
     jc .separator
     call cc_pointer_value_local
-    jc cc_call_error
+    jc cc_declare_pointer_error
 .separator:
     jmp cc_declare_end
+
+cc_declare_pointer_error:
+    stc
+    ret
 
 ; AX is the BP displacement. Emit an assignment of a pointer value.
 cc_pointer_value_local:
@@ -157,7 +161,7 @@ cc_pointer_choice:
     call cc_scalar_value
     jc .done
     cmp byte [si], '?'
-    jne cc_call_error
+    jne .invalid
     call cc_test_ax
     jc .done
     inc si
@@ -182,11 +186,14 @@ cc_pointer_choice:
     pop ax
     xor ax, dx
     test al, 0x40
-    jnz cc_call_error
+    jnz .invalid
     call cc_patch
     xor dl, 0x40
     test dl, 0x40
 .done:
+    ret
+.invalid:
+    stc
     ret
 .discard:
     pop bx
@@ -292,7 +299,7 @@ cc_deref_write:
 
 cc_pointer_write:
     call cc_pointer_index
-    jc cc_call_error
+    jc .invalid
     pushf
     call skip_spaces
     call cc_has_prefix_bump
@@ -302,8 +309,12 @@ cc_pointer_write:
 .bump:
     pop dx
     call cc_bump_pointee
-    jc cc_call_error
+    jc .invalid
     jmp cc_end_statement
+
+.invalid:
+    stc
+    ret
 
 ; DX contains the width flags from cc_pointer_index. Preserve the old AX
 ; value in the emitted worker code by applying INC or DEC to memory.

@@ -7,21 +7,25 @@
 %define SWITCH_LIMIT 8
 %define SWITCH_BYTES (SWITCH_CASES+SWITCH_LIMIT*4)
 
+cc_switch_entry_error:
+    stc
+    ret
+
 cc_switch:
     cmp word [U(cc_switch_base)], U(cc_switch_tables)+SWITCH_BYTES
-    jae cc_call_error
+    jae cc_switch_entry_error
     mov bx, U(token_lparen)
     call cc_token
-    jc cc_call_error
+    jc cc_switch_entry_error
     call cc_expression
-    jc cc_call_error
+    jc cc_switch_entry_error
     call cc_right_paren
-    jc cc_call_error
+    jc cc_switch_entry_error
     mov bx, U(token_open)
     call cc_token
-    jc cc_call_error
+    jc cc_switch_entry_error
     call cc_room
-    jc cc_call_error
+    jc cc_switch_entry_error
     add word [U(cc_switch_base)], SWITCH_BYTES
     push word [U(cc_breaks)]
     mov word [U(cc_breaks)], 0

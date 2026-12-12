@@ -46,11 +46,16 @@ cc_options_entry:
     mov byte [U(cc_macro_count)], (cc_predefined_macros_end-cc_predefined_macros)/CC_MACRO_RECORD_BYTES
     pop si
 .options:
+    mov al, 1
     cmp word [si], '-E'
+    je .preprocess_option
+    inc ax
+    cmp word [si], '-M'
     jne .include_option
+.preprocess_option:
     cmp byte [si+2], ' '
     ja .include_option
-    mov byte [U(cc_preprocess_only)], 1
+    mov [U(cc_preprocess_only)], al
     add si, 2
     call skip_spaces
     jmp .options
@@ -99,11 +104,22 @@ cc_options_entry:
 %endif
     cmp byte [si], 0
     je .usage
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(cc_preprocess_only)], 2
+    jne .open_source
+    cmp word [U(cc_output)], 0
+    jne .usage
+    call cc_dependency_start
+    jc .syntax
+.open_source:
+%endif
     call cc_open_source
     jc .syntax
 %ifdef CF_COMMAND_OVERLAYS
-    cmp byte [U(cc_preprocess_only)], 0
-    jne cc_emit_preprocessed
+    cmp byte [U(cc_preprocess_only)], 2
+    je .include
+    cmp byte [U(cc_preprocess_only)], 1
+    je cc_emit_preprocessed
 %endif
     mov byte [U(executable_ready)], 0
     push si
@@ -130,7 +146,12 @@ cc_options_entry:
     jc .syntax
     jmp .include
 .define:
-%ifndef CF_COMMAND_OVERLAYS
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(cc_preprocess_only)], 2
+    jne .main
+    say newline
+    jmp ok
+%else
     mov bx, U(cc_define_token)
     call cc_token
     jc .main
@@ -245,7 +266,8 @@ cc_emit_preprocessed:
     mov di, [U(cc_output)]
     mov bp, [U(cc_alias_end)]
     jmp cpp_emit
-cc_preprocess_only db 0
+cc_preprocess_only db 0       ; 1 emits preprocessed C, 2 emits dependencies
+%include "cc-depend.inc"
 %endif
 
 cc_translation_unit:
@@ -333,7 +355,7 @@ cc_translation_unit:
 .helper_result:
     mov bx, U(token_main)
     call cc_token
-    jnc cc_call_error
+    jnc .invalid
     mov [U(cc_return_type)], dl
     jmp .helper
 .char_global:
@@ -354,7 +376,7 @@ cc_translation_unit:
 .entry:
 %ifdef CF_COMMAND_OVERLAYS
     cmp byte [U(cc_main_seen)], 0
-    jne cc_call_error
+    jne .invalid
     inc byte [U(cc_main_seen)]
 %endif
     cmp byte [U(cc_function_count)], 0
@@ -375,16 +397,20 @@ cc_translation_unit:
     ret
 .end:
     cmp byte [U(cc_main_seen)], 0
-    je cc_call_error
+    je .invalid
     jmp cc_check_helpers
 %else
     jc .done
     call skip_spaces
     cmp byte [si], 0
-    jne cc_call_error
+    jne .invalid
     clc
 %endif
 .done:
+    ret
+
+.invalid:
+    stc
     ret
 
 cc_function_body:
@@ -799,7 +825,7 @@ cc_emit_string_address equ cc_string_arg.emit_address
 cc_argv_pointer:
     mov bx, U(token_lbracket)
     call cc_token
-    jc cc_call_error
+    jc .invalid
     push si
     call cc_number
     jc .indexed
@@ -812,7 +838,7 @@ cc_argv_pointer:
     jc .indexed
     add sp, 2
     call cc_room
-    jc cc_call_error
+    jc .invalid
     mov ax, 0x368b              ; mov si, [argv entry]
     stosw
     mov ax, dx
@@ -824,13 +850,17 @@ cc_argv_pointer:
 .indexed:
     pop si
     call cc_expression
-    jc cc_call_error
+    jc .invalid
     mov bx, U(token_rbracket)
     call cc_token
-    jc cc_call_error
+    jc .invalid
     mov bx, U(cc_argv_index_code)
     mov cx, cc_argv_index_end-cc_argv_index_code
     jmp cc_emit_template
+
+.invalid:
+    stc
+    ret
 
 cc_argv_index_code:
     cmp ax, EXEC_ARG_COUNT
@@ -846,33 +876,37 @@ cc_argv_index_end:
 
 cc_argv_character:
     call cc_argv_pointer
-    jc cc_call_error
+    jc cc_argv_character_error
 %ifdef CF_EXTENDED_IO
     call cc_argv_subscript
-    jc cc_call_error
+    jc cc_argv_character_error
     jmp cc_argv_char_emit
 cc_argv_subscript:
 %endif
     mov bx, U(token_lbracket)
     call cc_token
-    jc cc_call_error
+    jc cc_argv_character_error
     call cc_room
-    jc cc_call_error
+    jc cc_argv_character_error
     mov al, 0x56               ; push si
     stosb
     call cc_expression
-    jc cc_call_error
+    jc cc_argv_character_error
     mov bx, U(token_rbracket)
     call cc_token
 %ifdef CF_EXTENDED_IO
     ret
 cc_argv_char_emit:
 %else
-    jc cc_call_error
+    jc cc_argv_character_error
 %endif
     mov bx, U(cc_argv_byte_code)
     mov cx, cc_argv_byte_end-cc_argv_byte_code
     jmp cc_emit_template
+
+cc_argv_character_error:
+    stc
+    ret
 
 cc_argv_byte_code:
     pop si
@@ -917,17 +951,20 @@ cc_emit_template:
     mov ax, U(literal_buffer)
     sub ax, cx
     cmp di, ax
-    ja cc_call_error
+    ja .invalid
     push si
     mov si, bx
     rep movsb
     pop si
     clc
     ret
+.invalid:
+    stc
+    ret
 
 cc_call_native:
     call cc_room
-    jc cc_call_error
+    jc cc_emit_template.invalid
 %ifdef CF_COMMAND_OVERLAYS
     cmp ax, CC_DECIMAL_TARGET
     jae cc_call_shared

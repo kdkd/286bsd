@@ -5884,10 +5884,11 @@ async function checkBsdProgMake(serial) {
     ['true.c', readFileSync('vendor/freebsd-2.2.8/usr.bin/true/true.c')],
     ['true.1', 'TRUE(1)\n'],
     ['flags.mk', [
-      'PROG=\tflagtest', 'SRCS=\tflag.c local.h', 'CFLAGS+=\t-DFLAG=23',
+      'PROG=\tflagtest', 'SRCS=\tflag.c', 'CFLAGS+=\t-DFLAG=23',
       'MAN1=', '.include <bsd.prog.mk>', '',
     ].join('\n')],
-    ['flag.c', '#include "local.h"\nint main(void){return FLAG + BONUS;}\n'],
+    ['flag.c', '#include <unistd.h>\n#ifdef FLAG\n#include "local.h"\n#endif\nint main(void){return FLAG + BONUS;}\n'],
+    ['broken.c', '#include "no-such-header.h"\n'],
     ['local.h', '#define BONUS 19\n'],
   ];
   try {
@@ -5916,14 +5917,35 @@ async function checkBsdProgMake(serial) {
       await command('make clean', prompt);
       await command('test ! -e /spool/true && test -e /spool/bin/true', prompt);
       await command('echo $?', '\r\n0\r\n');
+      await command('touch -t 202402291200.00 flag.c local.h', prompt);
+      await command('cc -M -DFLAG=23 -UFLAG flag.c', '\r\nflag.o: flag.c /usr/include/unistd.h\r\n');
+      await command('make -f flags.mk depend', prompt);
+      const dependency = '_BSD_HEADERS=flag.c /spool/local.h /usr/include/unistd.h\r\n';
+      await command('cat .depend', dependency);
       await command('make -f flags.mk install', 'cc: wrote flagtest');
       await command('/spool/bin/flagtest', prompt);
       await command('echo $?', '\r\n42\r\n');
+      await command('make -f flags.mk -q flagtest', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command('sleep 2', prompt);
+      await command(`echo '#define BONUS 20' > local.h`, prompt);
+      await command('make -f flags.mk -q flagtest', prompt);
+      await command('echo $?', '\r\n1\r\n');
+      await command('make -f flags.mk', 'cc: wrote flagtest');
+      await command('./flagtest', prompt);
+      await command('echo $?', '\r\n43\r\n');
+      await command('make -f flags.mk SRCS=broken.c depend', 'unsupported syntax or size');
+      await command('echo $?', '\r\n1\r\n');
+      await command('cat .depend', dependency);
+      assert.doesNotMatch(await command('ls -a', prompt), /\.depend\.(?:raw|tmp)/);
+      await command('make -f flags.mk cleandepend', prompt);
+      await command('test ! -e .depend', prompt);
+      await command('echo $?', '\r\n0\r\n');
     });
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: bsd.prog.mk builds, installs, and cleans single-source BSD programs.');
+  console.log('Passed: bsd.prog.mk builds, installs, and regenerates header dependencies for single-source BSD programs.');
 }
 
 async function checkBsdSubdirMake(serial) {

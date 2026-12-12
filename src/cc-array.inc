@@ -36,19 +36,19 @@ cc_declare_int_array:
 cc_array_declared:
 %ifdef CF_COMMAND_OVERLAYS
     call cc_alias_name
-    jnc cc_array_error
+    jnc .bad
 %endif
 %ifndef CF_EXTENDED_IO
     cmp byte [U(cc_array_name)], 0
-    jne cc_array_error
+    jne .bad
 %endif
     call cc_lookup
-    jnc cc_array_error
+    jnc .bad
 %ifdef CF_EXTENDED_IO
     call cc_array_symbol
-    je cc_array_error
+    je .bad
     cmp bx, U(cc_array_table)+CC_ARRAY_COUNT*CC_ARRAY_RECORD
-    jae cc_array_error
+    jae .bad
 %endif
     push si
     push di
@@ -72,10 +72,10 @@ cc_array_declared:
 %ifdef CF_EXTENDED_IO
     pop bx
 %endif
-    jc cc_array_error
+    jc .bad
     dec ax
     cmp ax, CC_ARRAY_MAX-1
-    ja cc_array_error
+    ja .bad
     inc ax
     mov ARRAY_LENGTH(bx), ax
     mov cl, [U(cc_array_type)]
@@ -97,7 +97,7 @@ cc_array_declared:
     inc byte [U(cc_arrays_used)]
 %else
     cmp ax, CC_ARRAY_MAX
-    ja cc_array_error
+    ja .bad
     add ax, CC_FRAME_BYTES      ; near int slots are above the array
     mov bx, [U(cc_frame_patch)]
     mov [bx], ax
@@ -112,7 +112,7 @@ cc_array_declared:
 %ifdef CF_COMMAND_OVERLAYS
     pop bx
 %endif
-    jc cc_array_error
+    jc .bad
 %ifdef CF_COMMAND_OVERLAYS
     call skip_spaces
     cmp byte [si], '='
@@ -121,6 +121,10 @@ cc_array_declared:
 %else
     jmp cc_end_statement
 %endif
+
+.bad:
+    stc
+    ret
 
 %ifdef CF_COMMAND_OVERLAYS
 ; Keep SI on the closing bracket for either an explicit or inferred bound.
@@ -218,7 +222,7 @@ cc_array_count_items:
 cc_array_initialize:
     mov al, ARRAY_TYPE(bx)
     cmp al, 1
-    ja cc_array_error
+    ja .bad
     mov [U(cc_init_width)], al
     mov ax, ARRAY_OFFSET(bx)
     mov [U(cc_init_offset)], ax
@@ -230,14 +234,14 @@ cc_array_initialize:
     je .string
     mov bx, U(token_open)
     call cc_token
-    jc cc_array_error
+    jc .bad
 .element:
     cmp word [U(cc_init_remaining)], 0
-    je cc_array_error
+    je .bad
     call cc_expression
-    jc cc_array_error
+    jc .bad
     call cc_room
-    jc cc_array_error
+    jc .bad
     mov ax, 0x8688             ; mov [bp+disp16], al or ax
     add al, [U(cc_init_width)]
     stosw
@@ -257,7 +261,7 @@ cc_array_initialize:
     jne .element
 .close:
     cmp byte [si], '}'
-    jne cc_array_error
+    jne .bad
     inc si
 .zero_rest:
     mov ax, [U(cc_init_remaining)]
@@ -268,9 +272,9 @@ cc_array_initialize:
     shl ax, 1
 .zero_bytes:
     call cc_init_array_span
-    jc cc_array_error
+    jc .bad
     call cc_room
-    jc cc_array_error
+    jc .bad
     mov ax, 0xc031             ; xor ax, ax
     stosw
     mov al, 0xfc               ; cld
@@ -279,31 +283,34 @@ cc_array_initialize:
     stosw
 .finish:
     jmp cc_declare_end
+.bad:
+    stc
+    ret
 .string:
     cmp byte [U(cc_init_width)], 0
-    jne cc_array_error
+    jne .bad
     inc si
     call cc_literal
-    jc cc_array_error
+    jc .bad
     add ax, U(literal_buffer)
     sub ax, dx
     cmp ax, [U(cc_init_remaining)]
     jbe .copy
     dec ax                    ; A character array may omit the final NUL.
     cmp ax, [U(cc_init_remaining)]
-    jne cc_array_error
+    jne .bad
 .copy:
     mov cx, ax
     sub [U(cc_init_remaining)], ax
     call cc_room
-    jc cc_array_error
+    jc .bad
     call cc_emit_string_address
     mov ax, cx
     call cc_init_array_span
-    jc cc_array_error
+    jc .bad
     add [U(cc_init_offset)], ax
     call cc_room
-    jc cc_array_error
+    jc .bad
     mov al, 0xfc               ; cld
     stosb
     mov ax, 0xa4f3             ; rep movsb
@@ -369,11 +376,11 @@ cc_array_read:
 .indexed:
 %endif
     call cc_array_index
-    jc cc_array_error
+    jc cc_array_load_error
 %ifdef CF_COMMAND_OVERLAYS
 cc_array_load:
     call cc_room
-    jc cc_array_error
+    jc cc_array_load_error
     test dx, dx
     jnz .direct
     mov ax, 0xc689             ; mov si, ax
@@ -403,7 +410,7 @@ cc_array_load:
 .update:
     add si, 2
     call cc_room
-    jc cc_array_error
+    jc cc_array_load_error
     mov al, 0xfe
     cmp byte ARRAY_TYPE(bx), 0
     je .emit_update
@@ -418,7 +425,7 @@ cc_array_load:
     ret
 %else
     call cc_room
-    jc cc_array_error
+    jc cc_array_load_error
     mov ax, 0xc689              ; mov si, ax
     stosw
     mov ax, 0x828b              ; mov ax, [bp+si+disp16]
@@ -432,11 +439,15 @@ cc_array_load:
     jmp cc_array_displacement
 %endif
 
+cc_array_load_error:
+    stc
+    ret
+
 cc_array_write:
     call cc_array_index
-    jc cc_array_error
+    jc cc_array_load_error
     call cc_room
-    jc cc_array_error
+    jc cc_array_load_error
 %ifdef CF_COMMAND_OVERLAYS
     %define CC_STORE_ERROR .store_error
     call skip_spaces

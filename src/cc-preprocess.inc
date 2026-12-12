@@ -82,15 +82,15 @@ cc_pp_line:
     mov ax, U(cc_define_macro)
 .macro:
     cmp byte [U(cc_pp_disabled)], 0
-    jne .drop
+    jne .dropped
     cmp byte [U(cc_pp_code)], 0
     jne .invalid
     call ax
     jc .invalid
-    jmp .drop
+    jmp .dropped
 .source_line:
     cmp byte [U(cc_pp_disabled)], 0
-    jne .drop
+    jne .dropped
     call skip_spaces
     xor bp, bp
     mov cx, 10
@@ -122,7 +122,10 @@ cc_pp_line:
     ret
 .ordinary:
     cmp byte [U(cc_pp_disabled)], 0
-    jne .drop
+    je .active
+    xor ax, ax
+    ret
+.active:
     cmp byte [si], 0
     je .keep
     cmp byte [U(cc_pp_in_header)], 0
@@ -138,7 +141,7 @@ cc_pp_line:
     jmp .drop_checked
 .other_directive:
     cmp byte [U(cc_pp_disabled)], 0
-    jne .drop
+    jne .dropped
     mov bx, U(cc_pp_error)
     call cc_token
     jnc .error_message
@@ -154,7 +157,7 @@ cc_pp_line:
     jne .invalid
     call cc_pp_include
     jc .invalid
-    jmp .drop
+    jmp .dropped
 .error_message:
     push si
     mov si, U(cc_pp_error_prefix)
@@ -165,6 +168,9 @@ cc_pp_line:
     mov si, U(newline)
     call print_stderr
     jmp .invalid
+.dropped:
+    xor ax, ax
+    ret
 .keep:
     mov al, 1
     clc
@@ -677,6 +683,15 @@ cc_pp_include:
     jne .candidate
     mov bp, U(cc_include_paths_end)
     mov si, U(empty_string)
+    jmp .candidate
+.bad:
+    stc
+    ret
+.next_path:
+    cmp bp, [U(cc_include_next)]
+    jae .bad
+    mov si, [ds:bp]
+    add bp, 2
 .candidate:
     mov di, U(root_buffer_a)
     call copy_string
@@ -701,6 +716,8 @@ cc_pp_include:
     pop bp
     jc .next_path
     mov si, U(cc_pp_header_path)
+    call cc_dependency_header
+    jc .done
     mov di, si
     mov cx, 1023
     ; Buffered reads can cover the first KiB that holds previous aliases.
@@ -742,15 +759,6 @@ cc_pp_include:
     pop word [U(cc_pp_depth)]
     pop word [U(cc_pp_disabled)]
 .done:
-    ret
-.next_path:
-    cmp bp, [U(cc_include_next)]
-    jae .bad
-    mov si, [ds:bp]
-    add bp, 2
-    jmp .candidate
-.bad:
-    stc
     ret
 
 cc_pp_directives:

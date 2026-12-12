@@ -1,7 +1,7 @@
 cc_printf:
     mov bx, U(token_lparen)
     call cc_token
-    jc cc_call_error
+    jc .bad
     call skip_spaces
     cmp word [si], '"%'
     jne .general
@@ -11,38 +11,47 @@ cc_printf:
     jne .general
     add si, 5
     call cc_expression
-    jc cc_call_error
+    jc .bad
     call cc_right_paren
-    jc cc_call_error
+    jc .bad
     mov ax, CC_DECIMAL_TARGET
     jmp cc_call_native
 .general:
     push byte CC_PRINTF_TARGET
     jmp cc_format_literal
 
+.bad:
+    stc
+    ret
+
 cc_snprintf:
     push byte CC_SNPRINTF_TARGET
     call cc_fd_begin_pointer
-    jc cc_format_error
+    jc cc_format_first_error
     call cc_fd_next_number
-    jc cc_format_error
+    jc cc_format_first_error
     jmp short cc_format_comma
+
+cc_format_first_error:
+    pop ax
+    stc
+    ret
 
 cc_fprintf:
     push byte CC_FPRINTF_TARGET
     call cc_fd_begin_pointer
-    jc cc_format_error
+    jc cc_format_first_error
 cc_format_comma:
     mov bx, U(token_comma)
     call cc_token
-    jc cc_format_error
+    jc cc_format_first_error
 
 ; Check the literal once at compile time to distinguish pointers and
 ; integers. Keep the scan position across argument expressions.
 cc_format_literal:
     call skip_spaces
     cmp byte [si], '"'
-    jne cc_format_error
+    jne cc_format_first_error
     mov ax, [U(literal_used)]
     add ax, U(literal_buffer)
     push di
@@ -50,9 +59,9 @@ cc_format_literal:
     call cc_string_arg
     pop dx
     pop bx
-    jc cc_format_error
+    jc cc_format_first_error
     call cc_push_pointer
-    jc cc_format_error
+    jc cc_format_first_error
     xor cx, cx
 .scan:
     xchg si, dx
@@ -73,11 +82,11 @@ cc_format_literal:
     pop cx
     pop dx
     xchg si, dx
-    jc cc_format_error
+    jc cc_format_first_error
     test ah, FMT_WIDTH_ARG
     jz .precision
     call .field_arg
-    jc cc_format_error
+    jc cc_format_first_error
 .precision:
     test ah, FMT_PREC_ARG
     jz .value
@@ -98,9 +107,9 @@ cc_format_literal:
     call cc_right_paren
     pop cx
     pop dx
-    jc cc_call_error
+    jc .bad_output
     call cc_room
-    jc cc_call_error
+    jc .bad_output
     shl cx, 1
     mov al, 0xbb               ; mov bx, argument bytes
     stosb
@@ -115,14 +124,18 @@ cc_format_literal:
     mov ax, dx
     call cc_call_native
     pop cx
-    jc cc_call_error
+    jc .bad_output
     call cc_room
-    jc cc_call_error
+    jc .bad_output
     mov ax, 0xc483             ; add sp, imm8
     stosw
     mov al, cl
     stosb
     clc
+    ret
+
+.bad_output:
+    stc
     ret
 
 .field_arg:
@@ -147,6 +160,7 @@ cc_format_literal:
 
 cc_format_error:
     pop ax
-    jmp cc_call_error
+    stc
+    ret
 
 %include "format-spec.inc"

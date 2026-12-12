@@ -582,6 +582,10 @@ cc_open_header:
     mov si, U(root_buffer_a)
 %ifdef CF_COMMAND_OVERLAYS
     call file_kind
+    jc .header_done
+    mov si, U(root_buffer_a)
+    call cc_dependency_header
+.header_done:
 %else
     call open_file
 %endif

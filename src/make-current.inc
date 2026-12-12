@@ -179,10 +179,21 @@ make_name_phony:
     ret
 
 make_file_mtime:
+    push si
     call file_mtime
-    jc .unknown
+    pop si
+    jc .system
     cmp cx, FS_TEXT
     jne .unknown
+    ret
+.system:
+    ; Files in the read-only root catalog have no modification stamp.
+    call file_kind
+    jc .unknown
+    cmp dx, FS_ROOT_TEXT
+    jne .unknown
+    xor ax, ax
+    xor dx, dx
     ret
 .unknown:
     stc

@@ -475,12 +475,15 @@ cc_check_helpers:
     test byte [bx+CC_FUNC_POINTERS], CC_FUNC_DEFINED
     jnz .continue
     cmp word [bx+CC_FUNC_ADDRESS], 0
-    jne cc_call_error
+    jne .bad
 .continue:
     add bx, CC_FUNC_SIZE
     loop .next
 .ready:
     clc
+    ret
+.bad:
+    stc
     ret
 
 cc_user_argument:

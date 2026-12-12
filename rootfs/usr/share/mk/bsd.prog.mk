@@ -4,17 +4,32 @@ DESTDIR?=/spool
 BINDIR?=/bin
 MANDIR?=/usr/share/man
 MAN1?=${PROG}.1
+DEPENDFILE?=.depend
+_BSD_CC=${CC} ${CPPFLAGS} ${CFLAGS}
+
+.if "${DEPENDFILE:M/*}" != ""
+.sinclude "${DEPENDFILE}"
+.else
+.sinclude "${.CURDIR}/${DEPENDFILE}"
+.endif
 
 .MAIN: all
-.PHONY: all clean install
+.PHONY: all clean cleandepend depend install
 
 all: ${PROG}
 
-${PROG}: ${SRCS}
-	${CC} ${CPPFLAGS} ${CFLAGS} -o ${.TARGET} ${SRCS:M*.c}
+${PROG}: ${SRCS} ${_BSD_HEADERS}
+	${_BSD_CC} -o ${.TARGET} ${SRCS:M*.c}
 
 clean:
 	rm -f ${PROG}
+
+depend:
+	${_BSD_CC} -M ${SRCS:M*.c} > ${DEPENDFILE:Q}.raw.$$$$ || (rm -f ${DEPENDFILE:Q}.raw.$$$$; false)
+	sh /usr/share/mk/progdepend.sh ${DEPENDFILE:Q} ${DEPENDFILE:Q}.raw.$$$$
+
+cleandepend:
+	rm -f ${DEPENDFILE:Q}
 
 install: ${PROG}
 	mkdir -p "${DESTDIR}${BINDIR}"

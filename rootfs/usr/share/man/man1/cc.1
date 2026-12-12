@@ -31,6 +31,9 @@ comparisons, !, &&, ||, and grouping, with eight levels of nesting.
 Define up to ten macros with #define or -DNAME[=VALUE]. __286BSD__,
 __i286__, and empty definitions are 1. Use #undef or -UNAME to remove
 a macro. Active #error stops compilation. Quoted headers allow 1023
-bytes. Disk-loaded cc -E FILE.c prints preprocessed source.
+bytes. Disk-loaded cc -E FILE.c prints preprocessed source. Use
+cc -M FILE.c to print a make rule for FILE.o with the selected quoted
+and system headers. Use -D, -U and -I with -M as for a compile.
+Dependency filenames cannot contain whitespace or make metacharacters.
 
 AT CF and disk-loaded compilers decode octal and hexadecimal escapes.

@@ -89,7 +89,9 @@ EXAMPLES
 
     Set PROG and use .include <bsd.prog.mk> to build a small C program.
     SRCS defaults to PROG.c and can also list headers. Use CFLAGS or
-    CPPFLAGS for native compiler options. make install copies the
+    CPPFLAGS for native compiler options. make depend records active
+    headers in .depend, and make cleandepend removes that file.
+    make install copies the
     executable to /spool/bin and an available section 1 manual page
     to /spool/usr/share/man/man1. Override DESTDIR, BINDIR or MANDIR
     to select another writable path. Define NOMAN to skip the manual.

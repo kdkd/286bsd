@@ -240,5 +240,5 @@ cpp_macro_count db 0
 cpp_expanding dw 0
 cpp_typedef db "typedef int ",0
 cpp_typedef_end db ";",13,10,0
-cpp_usage_text db "usage: cc [-E] [-DNAME[=VALUE]] [-UNAME] [-I DIR] [-o PATH] FILE.c",13,10,0
+cpp_usage_text db "usage: cc [-E|-M] [-DNAME[=VALUE]] [-UNAME] [-I DIR] [-o PATH] FILE.c",13,10,0
 cpp_output_error db "cc: use standard output redirection with -E",13,10,0

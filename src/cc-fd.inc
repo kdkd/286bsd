@@ -30,7 +30,7 @@ cc_find_token:
 .next:
     mov dx, [bx]
     test dx, dx
-    jz cc_call_error
+    jz .missing
     push bx
     mov bx, dx
     call cc_token
@@ -41,33 +41,36 @@ cc_find_token:
 .found:
     mov ax, [bx+2]
     ret
+.missing:
+    stc
+    ret
 
 cc_open_expression:
     mov ax, WX(lib_open)
     push ax
 %ifdef CF_COMMAND_OVERLAYS
     call cc_fd_begin_pointer
-    jc cc_fd_error
+    jc cc_open_error
     call cc_fd_next_number
 %else
     mov bx, U(token_lparen)
     call cc_token
-    jc cc_fd_error
+    jc cc_open_error
     call cc_fd_pointer_arg
-    jc cc_fd_error
+    jc cc_open_error
     mov bx, U(token_comma)
     call cc_token
-    jc cc_fd_error
+    jc cc_open_error
     call cc_fd_number_arg
 %endif
-    jc cc_fd_error
+    jc cc_open_error
     mov bx, U(token_comma)
     call cc_token
     jc cc_fd_finish
     ; Mode is evaluated for side effects. The filesystem uses account
     ; ownership and has no per-file permission bits.
     call cc_expression
-    jc cc_fd_error
+    jc cc_open_error
     jmp cc_fd_finish
 
 %ifndef CF_COMMAND_OVERLAYS
@@ -79,13 +82,18 @@ cc_write_expression:
 cc_fd_io:
     push ax
     call cc_fd_begin_number
-    jc cc_fd_error
+    jc cc_open_error
     call cc_fd_next_pointer
-    jc cc_fd_error
+    jc cc_open_error
     call cc_fd_next_number
-    jc cc_fd_error
+    jc cc_open_error
     jmp cc_fd_finish
 %endif
+
+cc_open_error:
+    pop ax
+    stc
+    ret
 
 %ifdef CF_COMMAND_OVERLAYS
 cc_stream_constants:
@@ -96,7 +104,7 @@ cc_stream_constants:
 
 cc_execl_expression:
     call cc_fd_begin_pointer
-    jc cc_call_error
+    jc .invalid
     push byte 0
 .argument:
     mov bx, U(token_comma)
@@ -112,7 +120,7 @@ cc_execl_expression:
     pop ax
     inc ax
     cmp ax, EXEC_ARG_COUNT
-    ja cc_call_error
+    ja .invalid
     push ax
     jmp .argument
 .terminator:
@@ -120,11 +128,11 @@ cc_execl_expression:
     jnz .bad
     call cc_right_paren
     pop cx
-    jc cc_call_error
+    jc .invalid
     test cx, cx
-    jz cc_call_error
+    jz .invalid
     cmp di, U(literal_buffer)-13
-    ja cc_call_error
+    ja .invalid
     mov ax, 0xe289              ; mov dx, sp
     stosw
     mov al, 0xb9                ; mov cx, argument count
@@ -147,7 +155,9 @@ cc_execl_expression:
     ret
 .bad:
     pop ax
-    jmp cc_call_error
+.invalid:
+    stc
+    ret
 
 cc_execvp_expression:
     push word U(cc_execvp_code)
@@ -157,10 +167,10 @@ cc_execv_expression:
     push word U(cc_execv_code)
 .arguments:
     call cc_fd_begin_pointer
-    jc cc_fd_error
+    jc cc_execv_error
     mov bx, U(token_comma)
     call cc_token
-    jc cc_fd_error
+    jc cc_execv_error
     cmp byte [U(cc_has_args)], 0
     je .vector
     push si
@@ -175,9 +185,9 @@ cc_execv_expression:
     pop ax
     inc si
     call cc_expression
-    jc cc_fd_error
+    jc cc_execv_error
     call cc_room
-    jc cc_fd_error
+    jc cc_execv_error
     mov ax, 0xe0d1              ; shl ax, 1
     stosw
     mov al, 0x05                ; add ax, argv base
@@ -190,7 +200,7 @@ cc_execv_expression:
 .original:
     pop ax
     call cc_room
-    jc cc_fd_error
+    jc cc_execv_error
     mov al, 0x68                ; push the argv vector address
     stosb
     mov ax, W(worker_argv)
@@ -200,8 +210,13 @@ cc_execv_expression:
     pop si
 .vector:
     call cc_fd_pointer_arg
-    jc cc_fd_error
+    jc cc_execv_error
     jmp cc_inline_call
+
+cc_execv_error:
+    pop ax
+    stc
+    ret
 
 cc_rtcget_code:
     db .end-.first
@@ -268,11 +283,13 @@ cc_fixed_arguments:
 cc_inline_call:
     call cc_right_paren
     pop bx
-    jc cc_call_error
+    jc .done
     xor cx, cx
     mov cl, [bx]
     inc bx
     jmp cc_emit_template
+.done:
+    ret
 
 cc_getdirentries_code:
     db .end-.first
@@ -639,7 +656,7 @@ cc_fd_arg_error:
 cc_fd_finish:
     call cc_right_paren
     pop ax
-    jc cc_call_error
+    jc cc_fd_arg_error
     jmp cc_call_native
 
 cc_fd_error:

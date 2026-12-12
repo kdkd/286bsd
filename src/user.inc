@@ -264,7 +264,6 @@ home_conflict db "home changed in another login, retry",13,10,0
 
 execute_line:
     call skip_spaces
-    cmp byte [si], 0
     je ok
 %ifdef CF_COMMAND_OVERLAYS
     call shell_line_fits

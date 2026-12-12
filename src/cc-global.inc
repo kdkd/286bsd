@@ -155,11 +155,15 @@ cc_reserve_global:
     mov ax, [U(literal_used)]
     add cx, ax
     cmp cx, FILE_CAPACITY+1
-    ja cc_call_error
+    ja .invalid
     mov [U(cc_global_end)], cx
     add ax, W(worker_literals)
     mov ARRAY_OFFSET(bx), ax
     clc
+    ret
+
+.invalid:
+    stc
     ret
 
 cc_define_global_array:
@@ -168,9 +172,9 @@ cc_define_global_array:
     pop bx
     jc .done
     test ax, ax
-    jz cc_call_error
+    jz cc_reserve_global.invalid
     cmp ax, FILE_CAPACITY+1
-    ja cc_call_error
+    ja cc_reserve_global.invalid
     mov ARRAY_LENGTH(bx), ax
     mov [U(cc_init_remaining)], ax
     mov cx, ax
