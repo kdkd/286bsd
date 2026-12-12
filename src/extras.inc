@@ -2,6 +2,7 @@
 %include "df-user.inc"
 %endif
 
+%ifndef CF_COMMAND_OVERLAYS
 cmd_mount:
 %ifdef CF_ROOT
     mov bx, 4
@@ -10,6 +11,7 @@ cmd_mount:
 %else
     say mount_table
     jmp ok
+%endif
 %endif
 
 %ifndef CF_COMMAND_OVERLAYS

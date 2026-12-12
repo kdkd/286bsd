@@ -47,6 +47,19 @@ on the default search path.
 kernel enables swap automatically when the partition has the expected
 swap layout.
 
+On split-shell CF builds, `mount` lists active filesystems and
+`mount -a` reads `/etc/fstab`. Put a replacement table at `/root/fstab`
+to configure the console's mount checks. The command understands
+`cfroot` on `/`, `ramfs` on `/tmp` or `/home`, `spoolfs` on `/spool`,
+`msdosfs` on `/mnt/dos`, and `srcfs` on `/usr/src`. The `noauto`
+option skips an entry. A failed entry returns an error unless its options
+include `failok`.
+
+At boot, `/etc/rc` checks the table before enabling network services and
+running local startup scripts. A required mount failure leaves a
+single-user console. After repairing the filesystem or the table, run
+`sh /etc/rc` to complete startup.
+
 On split-shell CF builds, `tail -n +3 file` starts at the third line.
 Use `tail -c +3 file` to start at the third byte. Both forms accept
 regular files and standard input and continue through the end of input.

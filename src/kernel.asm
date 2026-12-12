@@ -1249,6 +1249,9 @@ reclaim_startup:
     mov si, inetd_msg
     call boot_log
 .rootfs:
+%ifdef CF_NATIVE_SOCKETS
+    mov byte [inetd_disabled], INETD_ALL
+%endif
     cmp word [dos_stage_length], 0
     je .init
     mov si, dos_stage_msg
@@ -2204,7 +2207,11 @@ no_net_msg db "ne0: no NE2000 at 0x",ne2k_port_high,ne2k_port_middle,"0",13,10,0
 %endif
 dos_source_name db "286SRC.NSK",0
 dos_tree_name db "286TREE.NSK",0
+%ifdef CF_NATIVE_SOCKETS
+inetd_msg db "inetd: services wait for /etc/rc",13,10,0
+%else
 inetd_msg db "inetd: ftp/tcp 21, telnet/tcp 23, tftp/udp 69",13,10,0
+%endif
 
 align 8, db 0
 gdt_prefix:

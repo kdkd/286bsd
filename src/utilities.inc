@@ -150,7 +150,6 @@ cmd_shell:
     jz .done
 .spool_selected:
     call skip_spaces
-    cmp byte [si], 0
     je .spool_skip
     cmp byte [si], '#'
     je .spool_skip
@@ -352,6 +351,7 @@ script_stdin:
     jz .execute
     push bx
     call .execute
+.close:
     pop bx
     push ax
     sys SYS_FD_CLOSE
@@ -366,6 +366,11 @@ script_stdin:
     jmp cmd_shell.stream_start
 
 ; Return from each overlay before running commands that can load another.
+mount_run_script:
+    push bx
+    call cmd_shell
+    jmp script_stdin.close
+
 script_nested_start:
     call script_child_frame
     test ax, ax

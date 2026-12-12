@@ -44,7 +44,7 @@ const inetDirectory = '/usr/include/netinet';
 const splitOnlyDirectories = new Set(['/usr/include/arpa', '/usr/share/man/man2', '/usr/share/man/man3',
   '/usr/share/man/man6', '/usr/share/man/man8', '/usr/share/dict',
   '/usr/share/games', '/usr/share/games/fortune', '/usr/share/mk']);
-const splitOnlyFiles = new Set(['/etc/rc.local', '/usr/include/ctype.h', '/usr/include/dirent.h',
+const splitOnlyFiles = new Set(['/etc/rc', '/etc/rc.local', '/etc/rc.mount', '/usr/include/ctype.h', '/usr/include/dirent.h',
   '/usr/include/errno.h', '/usr/include/libgen.h', '/usr/include/strings.h', '/usr/include/time.h', '/usr/include/sys/cdefs.h',
   '/usr/include/sys/time.h', '/usr/include/sys/wait.h', '/usr/include/sys/dirent.h', '/usr/include/sys/npx.h',
   '/usr/include/sys/select.h', '/usr/include/sys/utsname.h',
@@ -88,7 +88,7 @@ function readTree(diskPath, guestPath) {
       readTree(diskEntry, guestEntry);
     } else if (entry.isFile() && (!rom || !diskOnly)) {
       const file = (rom && romHeaders.get(guestEntry)) || diskEntry;
-      const bytes = binaryRootFiles.has(guestEntry) ? readFileSync(file) :
+      const bytes = !rom || binaryRootFiles.has(guestEntry) ? readFileSync(file) :
         Buffer.from(readFileSync(file, 'utf8').replace(/\r?\n/g, '\r\n'), 'utf8');
       nodes.push({ name: guestEntry, kind: 'FS_TEXT', bytes, splitOnly });
     }

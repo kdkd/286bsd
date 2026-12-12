@@ -175,6 +175,7 @@ overlay_command shell_prompt_value, 3, overlay_shell_prompt_value
 overlay_command cmd_read, 5, overlay_read
 overlay_command cmd_getopts, 5, overlay_getopts
 overlay_command complete_line, 3, overlay_complete
+overlay_command cmd_mount, 3, overlay_mount
 overlay_command cmd_mount_msdos, 3, overlay_mount_msdos
 overlay_command shell_prepare, 5, overlay_prepare
 overlay_command shell_prepare_substitution, 5, overlay_prepare_substitution

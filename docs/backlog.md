@@ -19,6 +19,7 @@
   PATH, and enter single-user mode if a required mount fails. Keep
   `/bin` and `/sbin` sufficient for boot and recovery. Retire `/spool`
   as the normal location for user files and installed tools.
+  The fstab checks and single-user recovery work on split-shell CF builds.
 - The DOS partition mounts at `/mnt/dos`. Add mount points for more disks
   and floppies as drivers are available. Leave cd9660 for later hardware
   testing.
@@ -188,3 +189,7 @@
     CF data on the AT. The repeated source checksum used 55 ATA sectors
     with the cache enabled and 72 with it disabled.
     [VGA cache testing](cf-storage.md#experimental-vga-sector-cache)
+11. If an EMS board becomes available, try its page frame as backing
+    storage for the read-only CF cache. Keep extended RAM for process
+    arenas. Consider EMS for whole-process swap after measuring the
+    cache on real hardware.

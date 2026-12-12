@@ -1,0 +1,21 @@
+#!/bin/sh
+
+if ! mount -a; then
+    echo 'Required filesystems unavailable. Single-user mode.'
+    return 1
+fi
+
+if command -v inetd > /dev/null; then
+    inetd telnet on > /dev/null
+    inetd ftp on > /dev/null
+    inetd http on > /dev/null
+    inetd tftp on > /dev/null
+fi
+if test -f /root/rc; then
+    . /root/rc
+fi
+if test -f /root/rc.local; then
+    . /root/rc.local
+else
+    . /etc/rc.local
+fi

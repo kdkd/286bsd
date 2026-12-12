@@ -122,6 +122,27 @@ try {
   await local('reboot', '286BSD', 30000);
   assert.equal(queries, 9);
   console.log('Passed: the default startup script runs ntpdate once after default DHCP and honors the site opt-out.');
+  await local('write /root/fstab rootfs / cfroot ro 1 1', 'at286% ');
+  await local('append /root/fstab missing /not-mounted ufs rw 0 0', 'at286% ');
+  await local('reboot', 'Required filesystems unavailable. Single-user mode.', 30000);
+  await local('inetd', 'telnet off\r\nftp off\r\nhttp off\r\ntftp off\r\n');
+  const blocked = createConnection({ host: '127.0.0.1', port: telnetPort });
+  let blockedGreeting = '';
+  blocked.on('data', bytes => { blockedGreeting += bytes.toString('latin1'); });
+  blocked.on('error', () => {});
+  await delay(500);
+  blocked.destroy();
+  assert.doesNotMatch(blockedGreeting, /login: /);
+  await local('rm /root/fstab', 'at286% ');
+  await local('sh /etc/rc', 'at286% ');
+  await local('inetd telnet', 'telnet on');
+  remote = '';
+  socketError = null;
+  socket = createConnection({ host: '127.0.0.1', port: telnetPort });
+  socket.on('data', bytes => { remote += bytes.toString('latin1'); });
+  socket.on('error', error => { socketError = error; });
+  await until(() => remote, 'login: ');
+  console.log('Passed: a required mount failure holds network services until the console repairs fstab and reruns rc.');
 } finally {
   socket?.destroy();
   timeService.close();

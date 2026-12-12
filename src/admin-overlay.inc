@@ -82,6 +82,50 @@ srcmount_code
 %define cmd_mount_msdos overlay_mount_msdos
 %include "fat-mount.inc"
 %undef cmd_mount_msdos
+overlay_mount:
+    cmp byte [si], 0
+    jne .option
+    mov bx, 4
+    sys SYS_DISKCTL
+    ret
+.option:
+    mov di, U(mount_all_option)
+    call same
+    jne .usage
+    mov dx, U(mount_local_table)
+    call .open
+    jns .script
+    mov dx, U(mount_system_table)
+    call .open
+    js file_error
+.script:
+    push ax
+    mov si, U(mount_table_script)
+    mov di, U(path_buf)
+    call copy_string
+    mov si, U(path_buf)
+    pop bx
+    mov al, bl
+    add al, '0'
+    mov [si+mount_table_fd-mount_table_script], al
+    jmp mount_run_script
+.open:
+    mov bx, VFS_FD_AUTO
+    xor cx, cx
+    sys SYS_FD_OPEN
+    test ax, ax
+    ret
+.usage:
+    say mount_usage
+    mov ax, 1
+    ret
+
+mount_all_option db "-a",0
+mount_local_table db "/root/fstab",0
+mount_system_table db "/etc/fstab",0
+mount_table_script db "-c 'sh /etc/rc.mount "
+mount_table_fd db "0'",0
+mount_usage db "usage: mount [-a]",13,10,0
 %define cmd_basename overlay_basename
 %define cmd_dirname overlay_dirname
 %include "pathname-tools.inc"

@@ -10,6 +10,7 @@ admin_import "cc_macros", cc_macros
 admin_import "COMMAND_ENTRY_BYTES", COMMAND_ENTRY_BYTES
 admin_import "LINE_MAX", LINE_MAX
 admin_import "command_short_name", command_short_name
+admin_import "mount_run_script", mount_run_script
 admin_import "commands", commands
 admin_import "ed_buffer", ed_buffer
 admin_import "edit_pos", edit_pos

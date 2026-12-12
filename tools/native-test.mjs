@@ -616,8 +616,9 @@ export async function checkNameMutation(command, spoolDirectories) {
   console.log('Passed: native mkdir, rmdir and unlink preserve open files and reject invalid removal targets.');
 }
 
-export async function checkDescriptors(command, guest, games, splitShell) {
-  const services = readFileSync('rootfs/etc/services', 'ascii').replace(/\r?\n/g, '\r\n');
+export async function checkDescriptors(command, guest, games, splitShell, cfRoot) {
+  const stock = readFileSync('rootfs/etc/services', 'ascii');
+  const services = cfRoot && !splitShell ? stock : stock.replace(/\r?\n/g, '\r\n');
   await command('cc -o /tmp/fdcat /usr/src/usr.bin/fdcat/fdcat.c', 'cc: wrote /tmp/fdcat');
   await command('/tmp/fdcat /etc/services', '\r\n' + services);
   await command('write fd-private private bytes', 'at286% ');

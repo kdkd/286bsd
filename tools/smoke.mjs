@@ -1273,8 +1273,9 @@ async function testFtp() {
   await command('rm /tmp/wire.sh', 'at286% ');
   await checkEditorCapacity({ command, tcp, waitFor, guest, control, ftpUpload, ftpDownload });
   await ftpCommand(control, 'CWD /pub', '250');
-  const clockSource = readFileSync('rootfs/usr/src/sys/i286/clock.s', 'ascii').replace(/\r?\n/g, '\r\n');
-  assert.deepEqual(await ftpDownload(control, 32108, 'RETR clock.s'), Buffer.from(clockSource));
+  const clockSource = readFileSync('rootfs/usr/src/sys/i286/clock.s', 'ascii');
+  const storedClock = cfDisk ? clockSource : clockSource.replace(/\r?\n/g, '\r\n');
+  assert.deepEqual(await ftpDownload(control, 32108, 'RETR clock.s'), Buffer.from(storedClock));
   const payload = await ftpDownload(control, 32103, 'RETR 286BSD.COM');
   if (process.env.BSD286_TEST_BUILD) assert.deepEqual(payload, readFileSync('build/286BSD.COM'));
   else assert.ok(payload.length > 20000 && payload[0] === 0xe9);
@@ -2395,7 +2396,7 @@ async function runTests() {
   await command('ifconfig ne0 inet 10.0.2.20', 'check console access');
   await consoleCommand('ifconfig ne0 inet 10.0.2.20', 'active network sessions');
   if (process.env.BSD286_SAVE_MODE) await testPersistence(process.env.BSD286_SAVE_MODE);
-  await checkDescriptors(command, guest, games, splitShell);
+  await checkDescriptors(command, guest, games, splitShell, Boolean(cfDisk));
   await checkWritableFiles(command, guest, games);
   if (splitShell) {
     await command('cat README', '286BSD guest home', guest);
@@ -2473,7 +2474,7 @@ async function runTests() {
     await checkFileStatus(command);
     await checkNameMutation(command, process.env.BSD286_CF_DIRS === '1');
   }
-  await checkSeek(command, process.env.BSD286_SAVE_MODE === 'write');
+  await checkSeek(command, process.env.BSD286_SAVE_MODE === 'write', Boolean(cfDisk), splitShell);
   if (cfBoot) await checkSpoolSessions(command, guest, games, operator, splitShell);
   if (cfBoot && splitShell) await checkTailFollow();
   const release = readFileSync('src/abi.inc', 'utf8').match(/^%define BSD_RELEASE "(\d+\.\d+)"$/m)?.[1];

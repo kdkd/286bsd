@@ -51,7 +51,7 @@ export async function checkRoot(consoleCommand, serial, hostsText = 'CF test hos
   if (process.env.BSD286_CF_SPLIT === '1') {
     await consoleCommand('man 1 tail | head -n 1', 'TAIL(1)');
     const path = '/usr/src/usr.bin/vgademo/vgademo.c';
-    const input = readFileSync('rootfs' + path, 'ascii').replace(/\r?\n/g, '\r\n');
+    const input = readFileSync('rootfs' + path);
     const checksum = execFileSync('cksum', [], { input, encoding: 'ascii' }).trim();
     await consoleCommand('cksum ' + path, checksum + ' ' + path);
   }
@@ -73,7 +73,7 @@ export async function checkSpoolSessions(command, guest, games, operator, splitS
   await command('cat /spool/net.txt', '\r\nfrom the guest\r\nfrom games\r\n', operator);
   await command('rm /spool/net.txt', prompt, guest);
   if (splitShell) {
-    const services = readFileSync('rootfs/etc/services', 'ascii').replace(/\r?\n/g, '\r\n');
+    const services = readFileSync('rootfs/etc/services', 'ascii');
     await command('cat /etc/services > /spool/services', prompt, guest);
     await command('wc -c /spool/services', `\r\n${services.length} /spool/services\r\n`, games);
     await command('write /spool/pipe-other Z', prompt, operator);
@@ -134,7 +134,7 @@ export async function checkFtpCf({ command, consoleCommand, control, ftpCommand,
   await ftpCommand(control, 'CWD /cf', '550 File or directory unavailable');
   await ftpCommand(control, 'CWD /incoming', '550 File or directory unavailable');
   if (process.env.BSD286_CF_DIRS !== '1') return;
-  const services = Buffer.from(readFileSync('rootfs/etc/services', 'ascii').replace(/\r?\n/g, '\r\n'));
+  const services = readFileSync('rootfs/etc/services');
   await consoleCommand('mkdir /spool/ftp', prompt);
   await consoleCommand('mkdir /spool/ftp/private', prompt);
   await consoleCommand('write /spool/ftp/private/hidden unlisted', prompt);
@@ -374,7 +374,7 @@ function run() {
     mbr.writeUInt32LE(sectors, 474);
     mbr.writeUInt16LE(0xaa55, 510);
 
-    const hosts = Buffer.from(readFileSync('rootfs/etc/hosts', 'utf8').replace(/\r?\n/g, '\r\n'));
+    const hosts = readFileSync('rootfs/etc/hosts');
     const hostsOffset = volume.indexOf(hosts, rootLba * sectorSize);
     assert.ok(hostsOffset >= (rootLba + 1) * sectorSize && hostsOffset < 1024 * sectorSize);
     Buffer.from('CF test host').copy(volume, hostsOffset);

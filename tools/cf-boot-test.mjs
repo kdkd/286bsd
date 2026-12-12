@@ -2931,7 +2931,7 @@ async function checkFindDepth(command) {
   await find('/etc -path "/etc/f?tab"', ['/etc/fstab']);
   await find('/etc -path "/etc/*/fstab"', []);
   await find('/etc -path "/etc/f*tab" -maxdepth 1', ['/etc/fstab']);
-  const fstabBytes = Buffer.byteLength(readFileSync('rootfs/etc/fstab', 'utf8').replace(/\r?\n/g, '\r\n'));
+  const fstabBytes = statSync('rootfs/etc/fstab').size;
   await find(`/etc/fstab -size ${fstabBytes}c`, ['/etc/fstab']);
   await find('/etc -name fstab -size 1', ['/etc/fstab']);
   await find('/usr/src/ports/extra -name zcat.c -size +1', ['/usr/src/ports/extra/zcat.c']);
@@ -4326,14 +4326,14 @@ async function checkMd5(serial, fixture) {
     await command('echo $?', '\r\n1\r\n');
     await command('man 1 md5 | head -n 5', 'calculate an MD5 message digest');
     const rootNotes = '/root/README';
-    const notes = readFileSync('rootfs' + rootNotes, 'utf8').replace(/\r?\n/g, '\r\n');
+    const notes = readFileSync('rootfs' + rootNotes, 'utf8');
     assert.ok(notes.length > 2560);
     const notesDigest = '\r\n' + hash(notes) + '\r\n';
-    const lastLine = notes.trimEnd().split('\r\n').at(-1);
+    const lastLine = notes.trimEnd().split('\n').at(-1);
     await command('LASTLINE=$(cat /root/README | tail -n 1) && echo "$LASTLINE"', '\r\n' + lastLine + '\r\n');
     await command('unset LASTLINE', prompt);
     await command('head -n 1 ' + rootNotes, '\r\n286BSD console home\r\n');
-    const lastLines = notes.trimEnd().split('\r\n').slice(-5).join('\r\n');
+    const lastLines = notes.trimEnd().split('\n').slice(-5).join('\r\n');
     await command('tail -n 5 ' + rootNotes, '\r\n' + lastLines + '\r\n');
     await command('md5 -q ' + rootNotes, notesDigest);
     await command('cat ' + rootNotes + ' | md5', notesDigest);
@@ -4343,7 +4343,7 @@ async function checkMd5(serial, fixture) {
     await command('/spool/read-root ' + rootNotes + ' | md5', notesDigest);
     console.log('Passed: oversized stock notes stream through shell, CF copy, pipelines and native descriptors.');
     const services = '/etc/services';
-    const serviceText = readFileSync('rootfs' + services, 'utf8').replace(/\r?\n/g, '\r\n');
+    const serviceText = readFileSync('rootfs' + services);
     const serviceDigest = '\r\n' + hash(serviceText) + '\r\n';
     await command('cat ' + services + ' | md5', serviceDigest);
     await command('md5 -q ' + services, serviceDigest);
@@ -4354,7 +4354,7 @@ async function checkMd5(serial, fixture) {
     for (const entry of readdirSync('rootfs', { recursive: true, withFileTypes: true })) {
       if (!entry.isFile()) continue;
       const local = join(entry.parentPath, entry.name);
-      const bytes = Buffer.from(readFileSync(local, 'utf8').replace(/\r?\n/g, '\r\n'));
+      const bytes = readFileSync(local);
       if (bytes.length <= sectorBytes || !extraBank.includes(bytes)) continue;
       extraPath = local.slice('rootfs'.length);
       extraBytes = bytes;
@@ -8553,6 +8553,37 @@ async function checkAssemblerBranchCapacity(serial) {
   console.log('Passed: as -O keeps all 4,848 short branch candidates compact.');
 }
 
+async function checkFstab(serial) {
+  const clean = readFileSync(disk);
+  try {
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('write /tmp/fd original', prompt);
+      await command('exec 9< /tmp/fd', prompt);
+      await command('status=parent', prompt);
+      await command('mount -a', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command('read -u 9 saved', prompt);
+      await command('echo "$status:$saved"', '\r\nparent:original\r\n');
+      await command('exec 9<&-', prompt);
+      await command('write /root/fstab rootfs / cfroot ro 1 1', prompt);
+      await command('append /root/fstab tmp /tmp ramfs rw 0 0', prompt);
+      await command('append /root/fstab skip /skip ufs rw,noauto', prompt);
+      await command('append /root/fstab optional /missing ufs rw,failok', prompt);
+      const optional = await command('mount -a', 'mount: optional on /missing failed (ufs)');
+      assert.doesNotMatch(optional, /mount: skip/);
+      await command('echo $?', '\r\n0\r\n');
+      await command('append /root/fstab required /missing ufs rw', prompt);
+      await command('mount -a', 'mount: required on /missing failed (ufs)');
+      await command('echo $?', '\r\n1\r\n');
+      await command('rm /root/fstab', prompt);
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: mount -a reads fstab, reports required failures, and preserves the caller environment.');
+}
+
 async function checkNativeShell(serial) {
   const clean = readFileSync(disk);
   const stock = readFileSync(shell);
@@ -10671,6 +10702,7 @@ try {
     .trim().split(/\s+/, 2).join(' ');
   const serial = ['-monitor', 'none', '-serial', 'stdio'];
   if (shell) {
+    await checkFstab(serial);
     if (wide) await checkCatalogTextSwap(serial, diskLayout);
     await checkWorkerHeap(serial);
     await checkLargeExecStaging(serial);

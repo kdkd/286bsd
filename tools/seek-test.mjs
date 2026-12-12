@@ -11,10 +11,13 @@ async function run(command, source, input = '') {
   await command('rm ' + name, 'at286% ');
 }
 
-export async function checkSeek(command, bootDisk) {
-  const services = readFileSync('rootfs/etc/services', 'ascii').replace(/\r?\n/g, '\r\n');
+export async function checkSeek(command, bootDisk, cfRoot, splitShell) {
+  const services = readFileSync('rootfs/etc/services', 'ascii');
+  const stored = cfRoot ? services : services.replace(/\r?\n/g, '\r\n');
+  const tail = stored.slice(-650);
+  const terminal = splitShell ? tail.replace(/(?<!\r)\n/g, '\r\n') : tail;
   await command('cc -o fdlast /usr/src/usr.bin/fdlast/fdlast.c', 'cc: wrote fdlast');
-  await command('./fdlast /etc/services 650', '\r\n' + services.slice(-650));
+  await command('./fdlast /etc/services 650', '\r\n' + terminal);
   await command('rm fdlast', 'at286% ');
 
   await run(command, [
@@ -50,9 +53,10 @@ export async function checkSeek(command, bootDisk) {
   if (bootDisk) {
     // The disk format uses an unsigned length, even when seek's result
     // type cannot represent a position at the very end of the file.
-    const large = readFileSync('README.md', 'ascii').replace(/\r?\n/g, '\r\n');
+    const source = 'docs/command-tour.md';
+    const large = readFileSync(source, 'ascii').replace(/\r?\n/g, '\r\n');
     await run(command, [
-      'int main(void) {char b[8]; int n,f=open("/usr/src/README.md",O_RDONLY);',
+      'int main(void) {char b[8]; int n,f=open("/usr/src/' + source + '",O_RDONLY);',
       'if(f<0 || lseek(f,0,SEEK_END)!=-1 || ftruncate(f,0)!=-1) return 1;',
       'if(lseek(f,-32768,SEEK_END)!=' + (large.length - 32768) + ') return 2;',
       'if(lseek(f,32767,SEEK_SET)!=32767) return 3; n=read(f,b,8);',

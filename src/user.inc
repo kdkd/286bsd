@@ -170,41 +170,22 @@ refresh_files:
     ret
 
 %ifdef SHELL_STARTUP
+%ifndef CF_COMMAND_OVERLAYS
 startup_path db "/root/rc",0
+%endif
 %endif
 %ifdef CF_COMMAND_OVERLAYS
 shell_var_segment dw 0x17
 shell_var_base dw U(shell_vars)
 subshell_bank_depth db 0
 
-startup_local_path db "/root/rc.local",0
-startup_default_path db "/etc/rc.local",0
+startup_default_path db "/etc/rc",0
 system_profile_path db "/etc/profile",0
 
 root_startup:
     sys SYS_SRC_MOUNT
-    mov si, U(startup_path)
-    call .private_script
-    jc .local
-    call commit_files
-.local:
-    mov si, U(startup_local_path)
-    call .private_script
-    jnc .done
     mov si, U(startup_default_path)
     jmp cmd_shell
-.private_script:
-    call lookup_ram
-    jc .done
-    cmp byte [di+FILE_KIND], FS_DIR
-    je .missing
-    call cmd_shell
-    clc
-.done:
-    ret
-.missing:
-    stc
-    ret
 %endif
 %ifdef SHELL_FULL
 profile_path db ".profile",0
