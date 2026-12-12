@@ -19,6 +19,8 @@ const char *getprogname(void);
 int setenv(const char *, const char *, int);
 int unsetenv(const char *);
 int mkstemp(char *);
+int mkstemps(char *, int);
+char *mkdtemp(char *);
 char *realpath(const char *, char *);
 void qsort(void *, size_t, size_t, int (*)(const void *, const void *));
 void *bsearch(const void *, const void *, size_t, size_t,

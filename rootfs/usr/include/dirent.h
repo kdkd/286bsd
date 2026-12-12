@@ -14,4 +14,8 @@ long telldir(DIR *);
 void seekdir(DIR *, long);
 void rewinddir(DIR *);
 
+int scandir(const char *, struct dirent ***, int (*)(const struct dirent *),
+    int (*)(const struct dirent **, const struct dirent **));
+int alphasort(const struct dirent **, const struct dirent **);
+
 #endif

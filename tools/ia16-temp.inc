@@ -1,18 +1,35 @@
 section .text.mkstemp progbits alloc exec nowrite align=1
-global mkstemp
+global mkstemp, mkstemps, mkdtemp
 mkstemp:
+    xor al, al
+    jmp temp_create
+mkstemps:
+    mov al, 1
+    jmp temp_create
+mkdtemp:
+    mov al, 2
+temp_create:
     push bp
     mov bp, sp
     push bx
     push si
     push di
-    sub sp, 10                 ; Seed, retry count, and struct stat.
+    sub sp, 12                 ; Seed, retry count, struct stat, and mode.
+    mov [bp-18], al
     mov si, [bp+4]
     test si, si
     jz .invalid
     push si
     call strlen
     pop dx
+    cmp byte [bp-18], 1
+    jne .suffix_ready
+    mov cx, [bp+6]
+    test cx, cx
+    js .invalid
+    sub ax, cx
+    jc .invalid
+.suffix_ready:
     cmp ax, 6
     jb .invalid
     lea di, [si-6]
@@ -49,6 +66,8 @@ mkstemp:
     loop .digit
     mov [bp-8], dx
 
+    cmp byte [bp-18], 2
+    je .make_directory
     push word 0o600
     push word IA16_TEMP_OPEN
     push word [bp+4]
@@ -56,8 +75,19 @@ mkstemp:
     add sp, 6
     test ax, ax
     jns .done
+    jmp .collision
+.make_directory:
+    push word 0o700
+    push word [bp+4]
+    call mkdir
+    add sp, 4
+    test ax, ax
+    jnz .collision
+    mov ax, [bp+4]
+    jmp .done
 
-    ; A failed open can also mean a missing directory or a full volume.
+.collision:
+    ; Creation can also fail for a missing parent or a full volume.
     lea ax, [bp-16]
     push ax
     push word [bp+4]
@@ -81,8 +111,11 @@ mkstemp:
 .error:
     mov [errno], ax
     mov ax, -1
+    cmp byte [bp-18], 2
+    jne .done
+    xor ax, ax
 .done:
-    add sp, 10
+    add sp, 12
     pop di
     pop si
     pop bx
