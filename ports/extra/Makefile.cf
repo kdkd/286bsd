@@ -2,9 +2,8 @@ S=/usr/src/ports/extra
 B=/spool/bin
 buildworld: $(B)/dd
 all: shared $(B)/pax $(B)/stat $(B)/tar $(B)/untar
-server: shared $(B)/cron $(B)/syslogd network
+server: shared $(B)/cron $(B)/syslogd $(B)/fetch $(B)/nc $(B)/telnet
 shared: buildworld $(B)/diff $(B)/du $(B)/patch texttools
-network: $(B)/fetch $(B)/ftpget $(B)/nc $(B)/telnet
 texttools: $(B)/awk $(B)/comm $(B)/getconf $(B)/hd $(B)/install $(B)/look $(B)/tsort $(B)/tput $(B)/yes encoding
 encoding: $(B)/unexpand $(B)/uudecode
 /spool/bin/awk: $(S)/awk.c
@@ -15,7 +14,8 @@ encoding: $(B)/unexpand $(B)/uudecode
 /spool/bin/du: $(S)/du.c
 /spool/bin/fetch: $(S)/fetch.c $(B)/fetch-http
 	cc -o $@ $<
-/spool/bin/fetch-http: $(S)/fetch-http.c
+/spool/bin/fetch-http: $(S)/fetch-http.c $(B)/ftpget
+	cc -o $@ $<
 /spool/bin/ftpget: $(S)/ftpget.c
 /spool/bin/getconf: $(S)/getconf.c
 /spool/bin/hd: $(S)/hd.c

@@ -35,6 +35,10 @@ static int transfer(int ctrl, char *addr, int mode, char *path, int local)
     char *command;
     int data, n, port, i, input, output;
 
+    if (mode==FTP_STAT) {
+        if (send_command(ctrl,"SIZE",path) && reply(ctrl,FTP_SIZE)) return 0;
+        return failure();
+    }
     if (write(ctrl,"EPSV\r\n",6)!=6) return failure();
     port=reply(ctrl,FTP_EPSV);
     if (!port) {
@@ -151,10 +155,12 @@ static int session(int ctrl, char *addr)
         else if (!strcmp(verb,"put")) mode=FTP_PUT;
         else if (!strcmp(verb,"ls")) mode=FTP_NAMES;
         else if (!strcmp(verb,"dir")) mode=FTP_DETAILS;
+        else if (!strcmp(verb,"size")) mode=FTP_STAT;
         else {
-            puts("Commands: cd pwd ls dir get put quit");
+            puts("Commands: cd pwd ls dir get put size quit");
             continue;
         }
+        if (mode==FTP_STAT && !*path) continue;
         fd=1;
         if (mode<FTP_NAMES) {
             local=strrchr(path,'/');
@@ -192,6 +198,7 @@ int main(int argc, char **argv)
         if (!strcmp(argv[1],"put")) mode=FTP_PUT;
         else if (!strcmp(argv[1],"ls")) mode=FTP_NAMES;
         else if (!strcmp(argv[1],"dir")) mode=FTP_DETAILS;
+        else if (!strcmp(argv[1],"size")) mode=FTP_STAT;
         else if (strcmp(argv[1],"get")) return usage();
     } else if (argc!=4 && !interactive) return usage();
     port=21;
@@ -207,7 +214,7 @@ int main(int argc, char **argv)
     if (!port) return usage();
     if (!interactive) {
         n=strlen(argv[first+2]);
-        if ((!n && mode<FTP_NAMES) || n>152) return usage();
+        if ((!n && (mode<FTP_NAMES || mode==FTP_STAT)) || n>152) return usage();
         for (i=0; i<n; i++) {
             if (argv[first+2][i]<32 || argv[first+2][i]>126) return usage();
         }

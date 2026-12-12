@@ -8,6 +8,7 @@ SYNOPSIS
      ftp put host port remote-path
      ftp ls host port remote-path
      ftp dir host port remote-path
+     ftp size host port remote-path
 
 DESCRIPTION
      Log in anonymously to an IPv4 FTP server and transfer a file in
@@ -16,6 +17,8 @@ DESCRIPTION
      standard input. Quote remote paths containing spaces.
      Use ls for names or dir for a detailed listing on standard output.
      An empty quoted path lists the current directory.
+     Size prints the file length in bytes when the server supports
+     the FTP SIZE command.
 
      Exit status is 0 after a successful transfer, 1 for a transfer
      failure and 2 for invalid arguments. A failed get can leave a

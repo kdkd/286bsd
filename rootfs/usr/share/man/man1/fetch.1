@@ -1,10 +1,11 @@
 FETCH(1)                  286BSD Commands                  FETCH(1)
 
 NAME
-     fetch - retrieve a file over HTTP
+     fetch - retrieve a file over HTTP or FTP
 
 SYNOPSIS
      fetch [-s | -o file] http://host[:port][/path]
+     fetch [-s | -o file] ftp://host[:port]/path
 
 DESCRIPTION
      fetch uses HTTP/1.0 to request a resource at a numeric IPv4
@@ -21,12 +22,21 @@ DESCRIPTION
      request follows up to four redirects and keeps GET or HEAD.
 
      The response can declare a 32-bit content length or end its
-     body by closing the connection. A failed request,
-     incomplete response, or output error produces exit status 1.
+     body by closing the connection.
+
+     An FTP URL logs in anonymously and retrieves a Unix-style server
+     pathname in binary passive mode. The default port is 21.
+     Percent-encode spaces as %20 and a leading slash as %2F for
+     an absolute server pathname. With -s, fetch sends FTP SIZE
+     and returns status 1 if the server cannot supply the size.
+
+     A failed request, incomplete response, or output error produces
+     exit status 1.
      An invalid command line produces status 2.
 
 EXAMPLE
      fetch -o /spool/demo.c http://192.0.2.1:8000/demo.c
+     fetch -s ftp://192.0.2.1/pub/demo.c
 
 SEE ALSO
-     nc(1)
+     ftp(1), nc(1)

@@ -596,7 +596,7 @@ try {
     await command('tftpput', '\r\nusage: tftpput ');
     await command('ntpdate', '\r\nusage: ntpdate ');
 
-    await command('ftp', '\r\n       ftp get|put HOST PORT REMOTE-PATH\r\n');
+    await command('ftp', '\r\n       ftp get|put|ls|dir|size HOST PORT REMOTE-PATH\r\n');
     await command('nc', '\r\nusage: nc ');
     await command('whois', '\r\nusage: whois ');
     await command('syslogd -h', '\r\nusage: syslogd\r\n');

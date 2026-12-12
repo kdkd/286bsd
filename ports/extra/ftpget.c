@@ -10,8 +10,8 @@
 #include <stdio.h>
 #endif
 
-enum { FTP_GET, FTP_PUT, FTP_NAMES, FTP_DETAILS };
-enum { FTP_REPLY, FTP_PASV, FTP_EPSV, FTP_PRINT };
+enum { FTP_GET, FTP_PUT, FTP_NAMES, FTP_DETAILS, FTP_STAT };
+enum { FTP_REPLY, FTP_PASV, FTP_EPSV, FTP_PRINT, FTP_SIZE };
 
 static int extended_port(char *text)
 {
@@ -34,7 +34,7 @@ static int extended_port(char *text)
     return port;
 }
 
-/* Passive replies return a port. Other replies return the FTP code. */
+/* Passive replies return a port. SIZE prints a count and returns success. */
 int reply(int fd, int mode)
 {
     char line[160];
@@ -69,10 +69,19 @@ int reply(int fd, int mode)
             multi=code;
         } else if (code==multi && line[3]==' ') break;
     }
-    #ifdef FTP_SESSION
+#ifdef FTP_SESSION
     if (mode==FTP_PRINT) return code;
 #endif
     if (mode==FTP_REPLY) return code;
+    if (mode==FTP_SIZE) {
+        if (code!=213 || multi) return 0;
+        at=4;
+        while (line[at]>='0' && line[at]<='9') at++;
+        if (at==4 || line[at]) return 0;
+        line[at++]=13;
+        line[at++]=10;
+        return write(1,line+4,at-4)==at-4;
+    }
     if (mode==FTP_EPSV) return code==229 ? extended_port(&line[4]) : 0;
     if (code!=227) return 0;
     at=4;
@@ -102,8 +111,7 @@ int reply(int fd, int mode)
 int usage(void)
 {
     write(2,"usage: ftpget HOST PORT REMOTE-PATH\r\n",37);
-    write(2,"       ftp get|put HOST PORT REMOTE-PATH\r\n",42);
-    write(2,"       ftp ls|dir HOST PORT REMOTE-PATH\r\n",41);
+    write(2,"       ftp get|put|ls|dir|size HOST PORT REMOTE-PATH\r\n",54);
 #ifdef FTP_SESSION
     write(2,"       ftp HOST [PORT]\r\n",24);
 #endif
@@ -121,14 +129,16 @@ int main(int argc, char **argv)
 {
     char addr[16];
     char buf[160];
+    char *operation="get\000put\000ls\000dir\000size";
     int ctrl, data, mode=FTP_GET, first=1, i, n, port, length;
 
     if (argc==5) {
         first=2;
-        if (!strcmp(argv[1],"put")) mode=FTP_PUT;
-        else if (!strcmp(argv[1],"ls")) mode=FTP_NAMES;
-        else if (!strcmp(argv[1],"dir")) mode=FTP_DETAILS;
-        else if (strcmp(argv[1],"get")) return usage();
+        while (strcmp(argv[1],operation)) {
+            if (mode==FTP_STAT) return usage();
+            operation+=strlen(operation)+1;
+            mode++;
+        }
     } else if (argc!=4) return usage();
     memset(addr,0,16);
     port=0;
@@ -139,7 +149,7 @@ int main(int argc, char **argv)
         port=port*10+n;
     }
     length=strlen(argv[first+2]);
-    if (!port || (!length && mode<FTP_NAMES) || length>152) return usage();
+    if (!port || (!length && (mode<FTP_NAMES || mode==FTP_STAT)) || length>152) return usage();
     for (i=0; i<length; i++) {
         n=argv[first+2][i];
         if (n<32 || n>126) return usage();
@@ -161,22 +171,21 @@ int main(int argc, char **argv)
         n=reply(ctrl,FTP_REPLY);
     }
     if (n!=230 || write(ctrl,"TYPE I\r\n",8)!=8 || reply(ctrl,FTP_REPLY)!=200) return failure();
-    if (write(ctrl,"EPSV\r\n",6)!=6) return failure();
-    port=reply(ctrl,FTP_EPSV);
-    if (!port) {
-        if (write(ctrl,"PASV\r\n",6)!=6) return failure();
-        port=reply(ctrl,FTP_PASV);
+    if (mode!=FTP_STAT) {
+        if (write(ctrl,"EPSV\r\n",6)!=6) return failure();
+        port=reply(ctrl,FTP_EPSV);
+        if (!port) {
+            if (write(ctrl,"PASV\r\n",6)!=6) return failure();
+            port=reply(ctrl,FTP_PASV);
+        }
+        if (!port) return failure();
+        /* Use the connected server's address with the passive port. */
+        addr[2]=port>>8;
+        addr[3]=port;
+        data=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);
+        if (data<0 || connect(data,addr,16)) return failure();
     }
-    if (!port) return failure();
-    /* Use the connected server's address with the passive port. */
-    addr[2]=port>>8;
-    addr[3]=port;
-    data=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);
-    if (data<0 || connect(data,addr,16)) return failure();
-    if (mode==FTP_PUT) memcpy(buf,"STOR",4);
-    else if (mode==FTP_NAMES) memcpy(buf,"NLST",4);
-    else if (mode==FTP_DETAILS) memcpy(buf,"LIST",4);
-    else memcpy(buf,"RETR",4);
+    memcpy(buf,"RETRSTORNLSTLISTSIZE"+mode*4,4);
     i=4;
     if (length) {
         buf[i++]=' ';
@@ -186,6 +195,7 @@ int main(int argc, char **argv)
     buf[i++]=13;
     buf[i++]=10;
     if (write(ctrl,buf,i)!=i) return failure();
+    if (mode==FTP_STAT) return reply(ctrl,FTP_SIZE) ? 0 : failure();
     n=reply(ctrl,FTP_REPLY);
     if (n!=125 && n!=150) return failure();
     /* Reuse the argument and pathname offsets as stream descriptors. */

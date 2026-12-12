@@ -8,8 +8,37 @@
 
 static int usage(void)
 {
-    fputs("usage: fetch [-s | -o FILE] http://HOST[:PORT][/PATH]\r\n", stderr);
+    fputs("usage: fetch [-s | -o FILE] URL\r\n", stderr);
     return 2;
+}
+
+static int hex_value(int byte)
+{
+    if (isdigit(byte)) return byte-'0';
+    byte=tolower(byte)-'a';
+    return byte>=0 && byte<6 ? byte+10 : -1;
+}
+
+/* Decode a Unix FTP pathname after separating the URL authority. */
+static int ftp_path(char *path)
+{
+    char *out=path;
+    int byte, high, low;
+    while (*path) {
+        byte=*path++;
+        if (byte=='%') {
+            high=hex_value(path[0]);
+            if (high<0) return 1;
+            low=hex_value(path[1]);
+            if (low<0) return 1;
+            byte=16*high+low;
+            path+=2;
+        } else if (byte=='?' || byte==';') return 1;
+        if (byte<32 || byte>126) return 1;
+        *out++=byte;
+    }
+    *out=0;
+    return 0;
 }
 
 static int ioerror(void)
@@ -62,7 +91,7 @@ int main(int argc, char **argv)
     char addr[16] = "\020\002\000\120"; /* length, AF_INET, port 80 */
     char head[384];
     char url[160];
-    char *fragment;
+    char *fragment, *host, *port, *filename;
     /* The low bit selects HEAD. The remaining bits allow four redirects. */
     char *mode="8";
     char *output="-";
@@ -85,6 +114,36 @@ int main(int argc, char **argv)
     strcpy(url,argv[index]);
     fragment=strchr(url,'#');
     if (fragment) *fragment=0;
+    if (!strncmp(url,"ftp://",6)) {
+        host=url+6;
+        filename=strchr(host,'/');
+        if (!filename || filename==host || !filename[1]) return usage();
+        *filename++=0;
+        if (strchr(host,'@') || ftp_path(filename)) return usage();
+        port=strchr(host,':');
+        if (port) {
+            *port++=0;
+            if (!*host || !*port) return usage();
+        } else port="21";
+        if (!strcmp(output,"-") || (mode[0]&1)) {
+            arguments[0]="ftpget";
+            arguments[1]=(mode[0]&1) ? "size" : "get";
+            arguments[2]=host;
+            arguments[3]=port;
+            arguments[4]=filename;
+            arguments[5]=0;
+            execv("/spool/bin/ftpget",arguments);
+        } else {
+            arguments[0]="fetch-ftp";
+            arguments[1]=host;
+            arguments[2]=port;
+            arguments[3]=filename;
+            arguments[4]=output;
+            arguments[5]=0;
+            execv("/spool/bin/fetch-http",arguments);
+        }
+        return ioerror();
+    }
     if (strncmp(url,"http://",7)) return usage();
     at=7;
     while ((value=url[at]) && value!=':' && value!='/' && value!='?') at++;

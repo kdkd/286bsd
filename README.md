@@ -175,6 +175,12 @@ delimited by the remote connection closing. [HTTP/1.0 message length](https://ww
 Use `fetch -s URL` to request the size with HTTP HEAD and print the
 advertised byte count. [FreeBSD fetch(1)](https://man.freebsd.org/cgi/man.cgi?apropos=0&manpath=FreeBSD+9.2-RELEASE+and+Ports&query=fetch&sektion=1)
 
+Use `fetch -o /spool/demo.c ftp://192.0.2.1/pub/demo.c` for an anonymous
+binary FTP download. Use `fetch -s` to query the byte count with FTP SIZE.
+FTP URL paths support percent escapes such as `%20` for a space.
+Both protocols preserve an existing output file if a download fails.
+[FTP URL syntax](https://www.rfc-editor.org/rfc/rfc1738.html#section-3.2), [FTP SIZE](https://www.rfc-editor.org/rfc/rfc3659.html#section-4)
+
 The `ftp` client performs anonymous passive transfers in binary mode.
 It accepts an IPv4 address or a DNS name and checks the server's final
 transfer reply. The `ftpget HOST PORT REMOTE-PATH` form still downloads

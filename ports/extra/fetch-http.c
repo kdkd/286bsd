@@ -2,6 +2,7 @@
 #include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 int badresp(void)
@@ -40,6 +41,27 @@ static int open_output(char *temp, char *destination)
     temp[prefix + 2] = 'a' + (getpid() & 15);
     if (!strcmp(temp, destination)) return -1;
     return open(temp, O_WRONLY | O_CREAT | O_EXCL, 0644);
+}
+
+static int ftp_output(char *host, char *port, char *path, char *destination)
+{
+    char temp[64];
+    int status[1], fd, pid, closed;
+
+    fd=open_output(temp,destination);
+    if (fd<0) return ioerror();
+    pid=fork();
+    if (!pid) {
+        if (dup2(fd,1)!=1) return ioerror();
+        close(fd);
+        execl("/spool/bin/ftpget","ftpget","get",host,port,path,0);
+        return ioerror();
+    }
+    closed=close(fd);
+    if (pid>0 && waitpid(pid,status,0)==pid && !status[0] &&
+        !closed && !rename(temp,destination)) return 0;
+    unlink(temp);
+    return 1;
 }
 
 /* Parse a 32-bit length in two words using base-256 arithmetic. */
@@ -111,6 +133,7 @@ int main(int argc, char **argv)
     char *url, *destination;
 
     if (argc!=5) return ioerror();
+    if (!strcmp(argv[0],"fetch-ftp")) return ftp_output(argv[1],argv[2],argv[3],argv[4]);
     fd=argv[4][0]-'0';
     if (fd<3 || fd>9) return ioerror();
     url=argv[1];

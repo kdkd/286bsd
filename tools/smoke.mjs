@@ -2109,6 +2109,7 @@ async function checkFtpGet() {
     await consoleCommand('mkdir /spool/bin', 'at286% ');
     await consoleCommand('make -f /usr/src/ports/extra/Makefile.cf /spool/bin/ftpget', 'cc: wrote /spool/bin/ftpget');
     await consoleCommand('cc -o /spool/bin/ftp /usr/src/ports/extra/ftpget.c', 'cc: wrote /spool/bin/ftp');
+    await consoleCommand('make -f /usr/src/ports/extra/Makefile.cf /spool/bin/fetch', 'cc: wrote /spool/bin/fetch');
   }
   async function connectFtp(command, passive = {}) {
     outboundPeers.clear();
@@ -2126,6 +2127,7 @@ async function checkFtpGet() {
     await reply('USER anonymous', '331 Password required');
     await reply('PASS anonymous@', '230 Logged in');
     await reply('TYPE I', '200 Binary mode');
+    if (passive.sizeOnly) return { start, control, reply };
     await reply('EPSV', passive.extended ?? '500 EPSV not supported');
     if (!passive.extended || passive.fallback) {
       await reply('PASV', '227 Entering Passive Mode (192,0,2,42,180,132)');
@@ -2198,6 +2200,33 @@ async function checkFtpGet() {
   await consoleCommand('echo $?', '\r\n2\r\n');
   assert.deepEqual(nativeDnsNames, ['archive.test', 'mirror.test']);
   console.log('Passed: ftp uses EPSV and falls back to PASV, follows DNS aliases, and verifies listings and binary transfers.');
+
+  const url = 'ftp://10.0.2.2:' + ftpGetPort + '/pub/binary%20file';
+  for (const [response, status] of [['213 2051', 0], ['213 2051 extra', 1]]) {
+    const { start, control, reply } = await connectFtp('/spool/bin/fetch -s ' + url, { sizeOnly: true });
+    await reply('SIZE pub/binary file', response);
+    await waitFor('FTP size prompt', () => serial.slice(start).endsWith('at286% '));
+    if (!status) assert.match(serial.slice(start), /\r\n2051\r\n/);
+    await consoleCommand('echo $?', `\r\n${status}\r\n`);
+    await waitFor('client closes FTP control after SIZE', () => control.finished);
+  }
+  const body = fetchBody.subarray(0, 23);
+  for (const [response, status] of [['226 Transfer complete', 0], ['426 Transfer aborted', 1]]) {
+    const { start, control, data, reply } = await connectFtp(
+      '/spool/bin/fetch -o /spool/ftp-send ' + url);
+    await reply('RETR pub/binary file', '150 Starting binary transfer');
+    await waitFor('space in the FTP receive queue', () => data.window >= body.length);
+    data.sentFin = true;
+    tcp(data, 25, status ? Buffer.from('partial') : body);
+    await waitFor('client releases the FTP data connection', () => data.finished);
+    tcp(control, 24, Buffer.from(response + '\r\n'));
+    await waitFor('fetch FTP completion prompt', () => serial.slice(start).endsWith('at286% '));
+    await consoleCommand('echo $?', `\r\n${status}\r\n`);
+    const encoded = await consoleCommand('uuencode /spool/ftp-send ftp-bytes', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(encoded, 'ftp-bytes'), body);
+    await waitFor('client closes FTP control after fetch', () => control.finished);
+  }
+  console.log('Passed: fetch decodes FTP paths, validates SIZE, and preserves existing output on a failed transfer.');
 }
 
 async function checkTraceroute() {
