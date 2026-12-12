@@ -624,6 +624,9 @@ spool_fd_read:
 spool_fd_write:
     test cx, cx
     jz vfs_empty
+    jns .length
+    mov cx, 0x7fff              ; Maximum positive ssize_t on the 286.
+.length:
     call spool_fd_length
 %ifdef CF_EXTENDED_IO
     call spool_exec_busy
@@ -644,13 +647,27 @@ spool_fd_write:
     call spool_fill
     jc syscall.invalid
     push ax                    ; previous length
-    push si                    ; starting offset
+    push di                    ; descriptor
+    mov di, si                 ; starting offset
     mov ax, si
     mov si, [bp+F_DX]
+.write_more:
+    push ax
+    push cx
     call spool_patch
-    pop dx
     pop cx
-    jc syscall.invalid
+    pop dx                     ; offset of this write
+    jc .write_failed
+    add si, ax
+    add dx, ax
+    sub cx, ax
+    mov ax, dx
+    jnz .write_more
+.publish:
+    mov dx, di
+    sub ax, dx
+    pop di
+    pop cx
     add dx, ax
     cmp dx, cx
 %ifdef CF_COMMAND_OVERLAYS
@@ -670,6 +687,13 @@ spool_fd_write:
 .offset:
     mov [ss:di+VFS_POS], dx
     jmp sys_return
+.write_failed:
+    ; Report the prefix written before a disk error.
+    mov ax, dx
+    cmp ax, di
+    jne .publish
+    add sp, 4
+    jmp syscall.invalid
 
 spool_fd_truncate:
     call spool_fd_length
