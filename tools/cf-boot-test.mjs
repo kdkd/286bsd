@@ -5912,6 +5912,53 @@ async function checkBsdProgMake(serial) {
   console.log('Passed: bsd.prog.mk builds, installs, and cleans single-source BSD programs.');
 }
 
+async function checkBsdSubdirMake(serial) {
+  const clean = readFileSync(disk);
+  const input = join(scratch, 'bsd-subdir-input');
+  const files = [
+    ['parent.mk', 'SUBDIR=one two\n.include <bsd.subdir.mk>\n', 'tree/Makefile'],
+    ['one.mk', 'PROG=first\n.include <bsd.prog.mk>\n', 'tree/one/Makefile'],
+    ['two.mk', 'PROG=second\n.include <bsd.prog.mk>\n', 'tree/two/Makefile'],
+    ['first.c', 'int main(void){return 41;}\n', 'tree/one/first.c'],
+    ['second.c', 'int main(void){return 42;}\n', 'tree/two/second.c'],
+  ];
+  try {
+    for (const [name, data] of files) {
+      writeFileSync(input, data);
+      execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, input]);
+    }
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('cd /spool', prompt);
+      await command('mkdir -p tree/one tree/two', prompt);
+      for (const [name, , destination] of files) {
+        await command('cp ' + name + ' ' + destination, prompt);
+      }
+      const output = await command('make -C tree', 'cc: wrote second');
+      assert.match(output, /===> one\r\n[\s\S]*cc: wrote first\r\n===> two\r\n/);
+      await command('echo $?', '\r\n0\r\n');
+      await command('pwd', '\r\n/spool\r\n');
+      await command('make -C tree DESTDIR=/spool/stage install', 'chmod +x "/spool/stage/bin/second"');
+      await command('echo $?', '\r\n0\r\n');
+      await command('/spool/stage/bin/first', prompt);
+      await command('echo $?', '\r\n41\r\n');
+      await command('/spool/stage/bin/second', prompt);
+      await command('echo $?', '\r\n42\r\n');
+      await command('make -C tree clean', 'rm -f second');
+      await command('test ! -e tree/one/first && test ! -e tree/two/second', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      const failed = await command('make -C tree SUBDIR="absent one"', '===> absent');
+      assert.doesNotMatch(failed, /===> one/);
+      await command('echo $?', '\r\n1\r\n');
+      await command('make -C tree SUBDIR=', prompt);
+      await command('echo $?', '\r\n0\r\n');
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: bsd.subdir.mk builds, stages, and cleans two programs in order and stops on failure.');
+}
+
 async function checkMakeModifiers(serial) {
   const clean = readFileSync(disk);
   const input = join(scratch, 'make-modifiers.mk');
@@ -10606,6 +10653,7 @@ try {
     await checkMakeSyntax(serial);
     await checkRecursiveMake(serial);
     await checkBsdProgMake(serial);
+    await checkBsdSubdirMake(serial);
     await checkMakeModifiers(serial);
     await checkMakePathModifiers(serial);
     await checkMakeSubstitution(serial);

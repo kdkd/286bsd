@@ -93,6 +93,10 @@ EXAMPLES
     to /spool/usr/share/man/man1. Override DESTDIR, BINDIR or MANDIR
     to select another writable path. Define NOMAN to skip the manual.
 
+    Set SUBDIR to a list of directories and use .include <bsd.subdir.mk>
+    to run all, clean, or install in each directory in order. The child
+    build receives DESTDIR. A failure stops the remaining builds.
+
     Use make all install to run several ordinary targets in order.
     A failed target stops the build.
 

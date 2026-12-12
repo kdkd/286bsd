@@ -102,7 +102,6 @@ cmd_make:
     call skip_spaces
     call shell_path_word
     jc .usage
-    mov byte [U(make_local)], 1
     mov di, dx
     call make_read_options
     jc .usage
