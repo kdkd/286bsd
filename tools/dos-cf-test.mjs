@@ -328,7 +328,7 @@ async function checkNativeKernel() {
     if (nativeNetStore) {
       await commandLine('mkdir /spool/net-build', prompt);
       await commandLine('cd /spool/net-build', prompt);
-      await commandLine("sed 's/0x0a0d/0x0a21/' /usr/src/sys/kern/runtime.inc > runtime.inc", prompt);
+      await commandLine("sed 's/push byte 10/push byte 33/' /usr/src/sys/kern/runtime.inc > runtime.inc", prompt);
       await commandLine('echo $?', '\r\n0\r\n');
     }
     if (nativeNetAdmin) {
@@ -337,7 +337,7 @@ async function checkNativeKernel() {
       await commandLine('make -f /usr/src/sys/kern/Makefile.net native-admin',
         'differ: byte ', true, 120000);
       await commandLine('echo $?', '\r\n1\r\n');
-      await commandLine("sed 's/AT GENERIC/AT CUSTOM!/' /usr/src/sys/kern/uname.inc > uname.inc", prompt);
+      await commandLine("sed 's/BSD_VERSION_SUFFIX,0/\" #0: AT CUSTOM!\",0/' /usr/src/sys/kern/uname.inc > uname.inc", prompt);
       await commandLine('echo $?', '\r\n0\r\n');
     }
     const result = await commandLine('make -f /usr/src/sys/kern/' + makefile + flags + ' ' + target,
@@ -489,7 +489,7 @@ async function checkSpoolExport() {
       await commandLine('make -f /usr/src/sys/kern/Makefile.sh linked-store',
         'Runtime layout differs from the installed image', true, 120000);
       await commandLine('echo $?', '\r\n1\r\n');
-      await commandLine("sed 's/0x0a0d/0x0a21/' /usr/src/sys/kern/runtime.inc > runtime.inc", prompt);
+      await commandLine("sed 's/push byte 10/push byte 33/' /usr/src/sys/kern/runtime.inc > runtime.inc", prompt);
       await commandLine('echo $?', '\r\n0\r\n');
       await commandLine('make -f /usr/src/sys/kern/Makefile.sh native-linked-kernel-vt',
         'as: wrote /spool/linked-kernel.com', true, 600000);
@@ -773,7 +773,7 @@ function rebuiltArchiveSum(store) {
   const archiveAt = storeData.lastIndexOf('!<arch>\n');
   assert.ok(archiveAt > 0);
   const archive = storeData.subarray(archiveAt);
-  assert.ok(archive.includes(Buffer.of(0x68, 0x21, 0x0a)));
+  assert.ok(archive.includes(Buffer.of(0x6a, 0x21, 0x89, 0xf2)));
   return execFileSync('cksum', [], { input: archive, encoding: 'utf8' }).trim();
 }
 

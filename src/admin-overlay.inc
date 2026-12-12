@@ -107,7 +107,7 @@ overlay_mount:
     pop bx
     mov al, bl
     add al, '0'
-    mov [si+mount_table_fd-mount_table_script], al
+    mov [di-3], al             ; Replace the digit before the quote and NUL.
     jmp mount_run_script
 .open:
     mov bx, VFS_FD_AUTO
@@ -123,8 +123,7 @@ overlay_mount:
 mount_all_option db "-a",0
 mount_local_table db "/root/fstab",0
 mount_system_table db "/etc/fstab",0
-mount_table_script db "-c 'sh /etc/rc.mount "
-mount_table_fd db "0'",0
+mount_table_script db "-c 'sh /etc/rc.mount 0'",0
 mount_usage db "usage: mount [-a]",13,10,0
 %define cmd_basename overlay_basename
 %define cmd_dirname overlay_dirname

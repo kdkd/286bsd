@@ -457,7 +457,7 @@ function netAdminLayout({ overlays, values, imports }) {
   const limit = base + overlay.count * sectorBytes;
   const lines = entries.map(([name, address]) => {
     if (address < base || address >= limit) throw new Error('Invalid server administration entry: ' + name);
-    return `${name.slice('admin-entry_'.length)} equ ${(address << 16) >> 16}\r\n`;
+    return `${name.slice('admin-entry_'.length)} equ ${(address << 16) >> 16}\n`;
   });
   return [
     ['admin-net-entries.inc', Buffer.from(lines.join(''))],
