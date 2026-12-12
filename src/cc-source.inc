@@ -327,19 +327,20 @@ cc_undef_option:
 .done:
     ret
 
-; Move the remaining definitions down to free one live slot.
+; Close the gap left by a removed definition.
 cc_undef_macro:
     call cc_lookup_macro
     jc .done
-    xor ax, ax
-    dec byte [U(cc_macro_count)]
-    mov al, [U(cc_macro_count)]
-    sub al, cl
-    imul cx, ax, byte CC_MACRO_RECORD_BYTES
     push si
     push di
     mov di, bx
-    lea si, [bx+CC_MACRO_RECORD_BYTES]
+    mov si, bx
+    mov ax, [bx+CC_MACRO_SIZE]
+    add si, ax
+    mov cx, [U(cc_macro_endptr)]
+    sub cx, si
+    sub [U(cc_macro_endptr)], ax
+    dec byte [U(cc_macro_count)]
     rep movsb
     pop di
     pop si
@@ -362,6 +363,12 @@ cc_define_macro:
     jnc .value
     cmp byte [U(cc_macro_count)], CC_MACRO_SLOTS
     jae .discard
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_copy_macro_name
+    jc .discard
+    sub ax, bx
+    mov [bx+CC_MACRO_SIZE], ax
+%else
     push si
     push di
     mov si, U(cc_macro_ident)
@@ -369,6 +376,7 @@ cc_define_macro:
     call copy_string
     pop di
     pop si
+%endif
 .value:
 %ifdef CF_COMMAND_OVERLAYS
     call skip_spaces
@@ -421,12 +429,16 @@ cc_define_macro:
     cmp byte [si], 0
     jne .discard
 .store:
-    mov [bx+CC_MACRO_NAME_BYTES], ax
+    mov [bx+CC_MACRO_VALUE], ax
 %ifdef CF_COMMAND_OVERLAYS
     mov [bx+CC_MACRO_KIND], dl
 %endif
     popf
     jnc .done
+%ifdef CF_COMMAND_OVERLAYS
+    mov ax, [bx+CC_MACRO_SIZE]
+    add [U(cc_macro_endptr)], ax
+%endif
     inc byte [U(cc_macro_count)]
 .done:
     clc
@@ -485,6 +497,7 @@ cc_copy_macro_expression:
 
 cc_macro_floor dw 0
 cc_macro_top dw 0
+cc_macro_endptr dw 0
 %endif
 
 ; BX is the matching entry or the next unoccupied slot.
@@ -493,19 +506,27 @@ cc_lookup_macro:
     push di
     mov si, U(cc_macro_ident)
     mov bx, U(cc_macros)
+%ifndef CF_COMMAND_OVERLAYS
     xor cx, cx
+%endif
 .next:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp bx, [U(cc_macro_endptr)]
+    jae .missing
+    lea di, [bx+CC_MACRO_NAME]
+    call same
+    je .done
+    add bx, [bx+CC_MACRO_SIZE]
+%else
     cmp cl, [U(cc_macro_count)]
     jae .missing
     mov di, bx
     call same
-    je .found
+    je .done
     add bx, CC_MACRO_RECORD_BYTES
     inc cx
+%endif
     jmp .next
-.found:
-    clc
-    jmp .done
 .missing:
     stc
 .done:
@@ -522,7 +543,7 @@ cc_string_macro:
     jc .missing
     cmp byte [bx+CC_MACRO_KIND], 1
     jne .missing
-    mov dx, [bx+CC_MACRO_NAME_BYTES]
+    mov dx, [bx+CC_MACRO_VALUE]
     clc
     ret
 .missing:
@@ -533,15 +554,15 @@ cc_string_macro:
 cc_macro_count db 0
 %ifdef CF_COMMAND_OVERLAYS
 cc_predefined_macros:
-    db "__286BSD__"
-    times CC_MACRO_NAME_BYTES-($-cc_predefined_macros) db 0
     dw 1
     db 0
+    dw .cpu-cc_predefined_macros
+    db "__286BSD__",0
 .cpu:
-    db "__i286__"
-    times CC_MACRO_NAME_BYTES-($-.cpu) db 0
     dw 1
     db 0
+    dw cc_predefined_macros_end-.cpu
+    db "__i286__",0
 cc_predefined_macros_end:
 %else
 cc_define_token db "#define",0

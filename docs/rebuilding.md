@@ -866,6 +866,8 @@ connection and output routines with `finger` and is built from
 
 The native C compiler accepts parenthesized integer expressions in
 object-like macros, such as `#define PAGES ((SIZE + 511) / 512)`.
+Alongside `__286BSD__` and `__i286__`, it holds 14 macros with short
+names or eight with 15-character names.
 It resolves the referenced definitions when the macro is used. The
 expression can appear in a preprocessor condition, array bound, or
 ordinary C expression. File-scope integer initializers and `case` labels

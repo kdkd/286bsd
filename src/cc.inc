@@ -44,7 +44,8 @@ cc_options_entry:
     mov di, U(cc_macros)
     mov cx, cc_predefined_macros_end-cc_predefined_macros
     rep movsb
-    mov byte [U(cc_macro_count)], (cc_predefined_macros_end-cc_predefined_macros)/CC_MACRO_RECORD_BYTES
+    mov [U(cc_macro_endptr)], di
+    mov byte [U(cc_macro_count)], 2
     pop si
 .options:
     mov al, 1
@@ -1289,14 +1290,14 @@ cc_number:
     cmp byte [bx+CC_MACRO_KIND], 0
     jne .bad
 %endif
-    mov ax, [bx+CC_MACRO_NAME_BYTES]
+    mov ax, [bx+CC_MACRO_VALUE]
     jmp .sign
 %ifdef CF_COMMAND_OVERLAYS
 .expression:
     push si
     push bp
     push di
-    mov si, [bx+CC_MACRO_NAME_BYTES]
+    mov si, [bx+CC_MACRO_VALUE]
     xor cl, cl
     mov ch, [U(cc_pp_skip_value)]
     mov di, U(cc_pp_binary)

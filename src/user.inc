@@ -18,11 +18,15 @@
 %define COMMAND_ENTRY_BYTES 4
 %ifdef CF_COMMAND_OVERLAYS
     %define ASM_LINE_BYTES 112
-    %define CC_MACRO_SLOTS 10
+    %define CC_MACRO_SLOTS 16
+    %define CC_MACRO_STORAGE 204
     %define CC_SOURCE_MAX 6383
     %define CC_MACRO_NAME_BYTES 16
-    %define CC_MACRO_KIND (CC_MACRO_NAME_BYTES+2)
-    %define CC_MACRO_RECORD_BYTES (CC_MACRO_KIND+1)
+    ; A fixed header precedes each NUL-terminated name in the macro table.
+    %define CC_MACRO_VALUE 0
+    %define CC_MACRO_KIND 2
+    %define CC_MACRO_SIZE 3
+    %define CC_MACRO_NAME 5
     %define CC_MACRO_EXPRESSION 2
 %else
     %define ASM_LINE_BYTES 80
@@ -30,6 +34,7 @@
     %define CC_SOURCE_MAX 3071
     %define CC_MACRO_NAME_BYTES 8
     %define CC_MACRO_RECORD_BYTES (CC_MACRO_NAME_BYTES+2)
+    %define CC_MACRO_VALUE CC_MACRO_NAME_BYTES
 %endif
 %ifdef CF_COMMAND_OVERLAYS
     %define MAKE_MANIFEST_MAX 1271
@@ -1474,7 +1479,7 @@ root_buffer_a equ rootfs_files+ROOTFS_BYTES
 %macro shell_cc_workspace 0
 cc_macros equ native_launch
 %ifdef CF_COMMAND_OVERLAYS
-cc_macro_ident equ cc_macros+CC_MACRO_SLOTS*CC_MACRO_RECORD_BYTES
+cc_macro_ident equ cc_macros+CC_MACRO_STORAGE
 cc_macro_end equ cc_macro_ident+CC_MACRO_NAME_BYTES
 ; Switch emission starts after the last header read.
 cc_switch_tables equ root_buffer_a
@@ -1537,7 +1542,7 @@ build_args equ cc_macro_end
 var_input equ native_launch-(LINE_MAX+1)
 long_sed_line equ native_launch
 long_sed_limit equ build_args-1
-%if CC_MACRO_SLOTS*CC_MACRO_RECORD_BYTES+CC_MACRO_NAME_BYTES < EXEC_LAUNCH_BYTES
+%if CC_MACRO_STORAGE+CC_MACRO_NAME_BYTES < EXEC_LAUNCH_BYTES
     %error Native launch overlaps make arguments
 %endif
 shell_expanded equ build_args+LINE_MAX+1

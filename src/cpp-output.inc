@@ -154,7 +154,7 @@ cpp_find_macro:
 .next:
     cmp al, [U(cpp_macro_count)]
     jae .missing
-    mov si, bx
+    lea si, [bx+CC_MACRO_NAME]
     mov di, dx
     mov cx, bp
     repe cmpsb
@@ -163,7 +163,7 @@ cpp_find_macro:
     je .done
 .advance:
     inc al
-    add bx, CC_MACRO_RECORD_BYTES
+    add bx, [bx+CC_MACRO_SIZE]
     jmp .next
 .missing:
     stc
@@ -175,7 +175,7 @@ cpp_find_macro:
     ret
 
 cpp_macro_value:
-    mov si, [bx+CC_MACRO_NAME_BYTES]
+    mov si, [bx+CC_MACRO_VALUE]
     cmp byte [bx+CC_MACRO_KIND], 1
     je cpp_string
     cmp byte [bx+CC_MACRO_KIND], 0

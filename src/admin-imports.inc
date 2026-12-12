@@ -3,7 +3,9 @@ admin_import "CC_LINE_MARKER", CC_LINE_MARKER
 admin_import "CC_IDENT_BYTES", CC_IDENT_BYTES
 admin_import "CC_MACRO_KIND", CC_MACRO_KIND
 admin_import "CC_MACRO_NAME_BYTES", CC_MACRO_NAME_BYTES
-admin_import "CC_MACRO_RECORD_BYTES", CC_MACRO_RECORD_BYTES
+admin_import "CC_MACRO_NAME", CC_MACRO_NAME
+admin_import "CC_MACRO_SIZE", CC_MACRO_SIZE
+admin_import "CC_MACRO_VALUE", CC_MACRO_VALUE
 admin_import "cc_id_char", cc_id_char
 admin_import "cc_aliases", cc_aliases
 admin_import "cc_macros", cc_macros

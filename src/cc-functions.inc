@@ -481,6 +481,14 @@ cc_check_helpers:
     ret
 
 ; Copy the name after the record's fields, returning the next slot in AX.
+cc_copy_macro_name:
+    push si
+    push di
+    mov si, U(cc_macro_ident)
+    lea di, [bx+CC_MACRO_NAME]
+    mov dx, U(cc_macro_ident)
+    jmp short cc_copy_record_name.byte
+
 cc_copy_record_name:
     push si
     push di
