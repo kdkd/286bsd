@@ -240,6 +240,13 @@ with zero transfer errors. A separate Telnet login verified build ID
 `11305bcca46c0c22e29e2d95c041d592d331f2254788149c34d4d5f8747275b8`
 and 1,088 KiB available on `/dos`.
 
+On the same build, a native compilation of `m4` produced 3,272 bytes
+of code. Swapping a stopped instance of that executable out wrote 12
+sectors. Swapping the bundled `/usr/local/bin/m4` out wrote five sectors
+because the kernel could read its code back from the CF catalog. Both
+processes showed `W` in `jobs` and recovered their macro definition
+after `fg`. The test recorded zero ATA transfer errors.
+
 The native assembler completed the server compiler's symbol layout on
 the AT in about 28 minutes. Its `cksum` result was `2598612059 16824`,
 matching QEMU with the same sources and input map. `vmstat -s` counted
