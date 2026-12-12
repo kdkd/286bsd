@@ -4718,6 +4718,10 @@ async function checkSedAddresses(serial) {
     ['sed-append-stop', ['1a\\', 'after delete', '1d', '3a\\', 'after quit',
       '3q', '3a\\', 'unreachable', ''].join('\n')],
     ['sed-append-all', 'a\\\ntail\n'.repeat(32)],
+    ['sed-change', '2,3c\\\nchanged  \\\nsecond line\ns/last/LAST/\n'],
+    ['sed-change-eof', 'a\\\nafter\n2,9c\\\nchanged\na\\\nlast stage\n'],
+    ['sed-change-stop', '4q\n2,9c\\\nchanged\n'],
+    ['sed-change.sh', "sed '/^third$/c\\\nchanged' /spool/sed-lines\n"],
   ]) {
     writeFileSync(source, script);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, source]);
@@ -4761,6 +4765,7 @@ async function checkSedAddresses(serial) {
       .replaceAll('\n', '\r\n');
     await command('sh /spool/sed-config.sh', '\r\n' + configOutput + prompt);
     await command('sh /spool/sed-insert.sh', '\r\nchosen; as text  \nat286% ');
+    await command('sh /spool/sed-change.sh', '\nchanged\nlast\r\nat286% ');
     await command("echo third | sed -nEf '/spool/sed script'", '\r\nthird row\r\n');
     await command('sed -nE -f "/spool/sed script" /spool/sed-lines', '\r\nthird row\r\n');
     await command('echo first | sed -n -e p -f /spool/sed-empty-script', '\r\nfirst\r\nat286% ');
@@ -4801,6 +4806,11 @@ async function checkSedAddresses(serial) {
       ['-f /spool/sed-append-stop /spool/sed-lines', 'after delete\n' + longLine + 'third\r\nafter quit\n'],
       ['-n -f /spool/sed-append-all /dev/null', ''],
       ['-n -f /spool/sed-append-all /spool/sed-lines', 'tail\n'.repeat(32 * 4)],
+      ['-f /spool/sed-change /spool/sed-lines', 'first\r\nchanged  \nsecond line\nLAST\r\n'],
+      ['-n -f /spool/sed-change /spool/sed-lines', 'changed  \nsecond line\n'],
+      ['-f /spool/sed-change-eof /spool/sed-lines', 'first\r\nafter\nlast stage\nafter\nafter\nchanged\nafter\n'],
+      ['-f /spool/sed-change-eof /dev/null', ''],
+      ['-f /spool/sed-change-stop /spool/sed-lines', 'first\r\nlast\r\n'],
       [String.raw`'/^usr\/share$/s|usr|etc|' "/spool/sed pattern"`,
         '(root)\r\nrootroot\r\netc/share\r\nside\r\npath+file\r\n'],
       ["-n '2,3d' /spool/sed-lines", ''],
@@ -4875,7 +4885,7 @@ async function checkSedAddresses(serial) {
   console.log('Passed: sed s accepts the p flag and combines it with -n and g, preserving line endings.');
   console.log('Passed: sed -f reads a command after file comments, supports empty scripts, and rejects scripts above its limits.');
   console.log('Passed: sed runs numeric and regular expression addresses in command lists and handles the Autoconf escape script.');
-  console.log('Passed: sed i inserts text immediately and a appends it after normal output, deletion or quit.');
+  console.log('Passed: sed inserts, appends and changes text, including when EOF ends a change range.');
   console.log('Passed: sed substitution uses the earliest start and longest match, with anchors, ranges, zero-width matches and long CF lines.');
 }
 

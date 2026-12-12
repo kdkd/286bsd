@@ -93,6 +93,8 @@ sed_script_boundary:
     je .text_command
     cmp al, 'a'
     je .text_command
+    cmp al, 'c'
+    je .text_command
     call .separator
     jne .operation
     jmp .end_byte
@@ -305,6 +307,8 @@ sed_run_program:
     xor ax, ax
     mov [U(sed_program_lineno)], ax
     mov [U(sed_program_lineno)+2], ax
+    mov [U(sed_pending_change)], ax
+    mov word [U(sed_append_end)], U(sed_appends)
     mov byte [U(sed_program_failed)], 0
     mov word [U(filter_line_handler)], U(sed_program_line)
     mov word [U(filter_line_limit_msg)], U(sed_line_limit)
@@ -314,6 +318,19 @@ sed_run_program:
     call disk_input_operand
     mov ax, U(sed_program_buffer)
     call filter_read_limited
+    push ax
+    test ax, ax
+    jnz .flush
+    mov si, [U(sed_pending_change)]
+    test si, si
+    jz .flush
+    call sed_program_line.write_text
+.flush:
+    cmp word [U(sed_pending_change)], 0
+    je .result
+    call sed_program_line.flush_appends
+.result:
+    pop ax
     cmp byte [U(sed_program_failed)], 0
     je .done
     mov si, U(sed_program_limit)
@@ -326,6 +343,8 @@ sed_run_program:
     cmp al, 'i'
     je .text
     cmp al, 'a'
+    je .text
+    cmp al, 'c'
     je .text
     call sed_parse_operation
     jc .unsupported
@@ -551,11 +570,18 @@ sed_program_line:
     ja .overflow
     mov [U(sed_program_line_start)], si
     mov [U(sed_program_line_size)], cx
+    xor ax, ax
+    xchg ax, [U(sed_pending_change)]
+    test ax, ax
+    jz .new_line
+    call .flush_appends
+.new_line:
     mov word [U(sed_append_end)], U(sed_appends)
     add word [U(sed_program_lineno)], 1
     adc word [U(sed_program_lineno)+2], 0
     mov si, [U(sed_script_end)]
 .stage:
+    mov byte [U(sed_change_continues)], 0
     lodsw
     mov [U(sed_program_next)], ax
     lodsw
@@ -577,9 +603,12 @@ sed_program_line:
     add si, 2
     cmp dx, [U(sed_program_lineno)+2]
     jb .next
-    ja .operation
+    ja .range_continues
     cmp ax, [U(sed_program_lineno)]
     jb .next
+    je .operation
+.range_continues:
+    inc byte [U(sed_change_continues)]
     jmp .operation
 .regexp:
     call sed_restore_matcher
@@ -640,14 +669,24 @@ sed_program_line:
     je .insert
     cmp al, 'a'
     je .append
+    cmp al, 'c'
+    je .change
     call .print
     jmp .next
 .insert:
-    lodsw
-    mov cx, ax
-    mov dx, si
-    call write_span
+    call .write_text
     jmp .next
+.change:
+    cmp byte [U(sed_change_continues)], 0
+    je .change_now
+    ; EOF can end a numeric range early. Defer this line's append queue
+    ; until the next line or EOF establishes where the text belongs.
+    mov [U(sed_pending_change)], si
+    clc
+    ret
+.change_now:
+    call .write_text
+    jmp .done
 .append:
     ; Each of the bounded number of stages runs at most once per line.
     mov di, [U(sed_append_end)]
@@ -669,16 +708,18 @@ sed_program_line:
     cmp di, [U(sed_append_end)]
     je .flushed
     mov si, [di]
-    lodsw
-    mov cx, ax
-    mov dx, si
     push di
-    call write_span
+    call .write_text
     pop di
     add di, 2
     jmp .pending
 .flushed:
     ret
+.write_text:
+    lodsw
+    mov cx, ax
+    mov dx, si
+    jmp write_span
 .input_line:
     mov si, [U(sed_program_line_start)]
     mov cx, [U(sed_program_line_size)]
@@ -736,9 +777,11 @@ sed_program_line_size dw 0
 sed_program_write dw 0
 sed_program_end dw 0
 sed_append_end dw 0
+sed_pending_change dw 0
 sed_appends times SED_PROGRAM_MAX dw 0
+sed_change_continues db 0
 sed_program_failed db 0
 sed_program_byte db 0
 sed_reference_max db 0
-sed_program_error db "sed: use s, p, d, q, i or a with a supported address",13,10,0
+sed_program_error db "sed: use s, p, d, q, i, a or c with a supported address",13,10,0
 sed_program_limit db "sed: pattern space exceeds 1024 bytes",13,10,0

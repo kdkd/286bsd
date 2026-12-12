@@ -25,7 +25,7 @@ The p flag prints a line when a substitution matches. With -n,
 it prints each matching line once. Combine -e and -f options in the
 order to run them, for up to 32 commands. Compiled expressions share
 workspace, so a script with several complex patterns may reach that
-limit sooner. A multi-command script supports s, p, d, q, i and a, with
+limit sooner. A multi-command script supports s, p, d, q, i, a and c, with
 optional numeric addresses or a single regular expression address.
 Separate commands with semicolons or newlines. A script file accepts
 lines up to 159 bytes, with blank lines
@@ -64,8 +64,10 @@ The q command stops at the first line or on a single numeric or pattern
 address. It includes the last line in normal output. Add -n for quiet use.
 The i command writes text immediately. The a command queues text to
 write after the current line's output. A subsequent d or q still writes
-the queued text. Follow i or a with a backslash and a newline, then
-supply the text. A backslash before a newline continues the text on
-the next line. Both commands accept one optional address.
+the queued text. The c command replaces each selected line and starts
+the next cycle. A numeric range produces one replacement when the range
+ends or the input ends. Follow i, a or c with a backslash and a newline,
+then supply the text. A backslash before a newline continues the text on
+the next line. The i and a commands accept one optional address.
 
 Addressed forms read lines of up to 6384 bytes.

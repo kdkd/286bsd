@@ -10,6 +10,8 @@ sed_regexp_address:
     je sed_run_program
     cmp byte [si], 'a'
     je sed_run_program
+    cmp byte [si], 'c'
+    je sed_run_program
     call sed_parse_operation
     jc sed_regexp_invalid
     call sed_regexp_compile
