@@ -2,12 +2,11 @@
 
 ## Release and installation
 
-- Shorten the README around hardware requirements, choosing an image,
-  installation, included programs, and a first session. Move build
-  internals and detailed hardware tests into the existing guides. Show
-  what to expect from a 640 KiB system with one floppy, what an XTIDE or
-  ATA hard disk adds, and which features benefit from extended memory.
-  Explain NE2000 support and how to set alternate I/O bases and IRQs.
+- The README covers hardware requirements, image selection,
+  installation, included programs, and a first session. The command
+  reference retains the build details. Update the README alongside
+  changes to floppy storage, the writable disk layout, and NE2000 IRQ
+  support.
 - Publish both boot options in the same GitHub release. Provide 1.2 MB
   and 1.44 MB floppy images with a compact base filesystem, room for
   writable files where possible, and optional extended or VGA memory
