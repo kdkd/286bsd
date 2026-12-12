@@ -21,8 +21,26 @@
 
 cmd_make:
     cmp byte [U(make_recipe_active)], 0
-    jne make_rule_error
 %ifdef CF_COMMAND_OVERLAYS
+    je .invoke
+    call make_save_state
+    ; A saved frame includes all three line buffers and the make state.
+    test ah, ah
+    jnz .saved
+    ret
+.saved:
+    push ax
+    call .invoke
+    pop cx
+    push ax
+    call make_restore_state
+    test ax, ax
+    jz .restored
+    sys SYS_FAULT
+.restored:
+    pop ax
+    ret
+.invoke:
     mov word [U(make_query_end)], U(make_query_names)
     xor ax, ax
     mov [U(make_dry_run)], ax
@@ -66,6 +84,8 @@ cmd_make:
 .body:
     cmp word [U(make_query_end)], U(make_query_names)
     jne .manifest
+%else
+    jne make_rule_error
 %endif
     mov di, U(make_bootstrap)
     call same
@@ -269,7 +289,7 @@ make_program_rule:
     jne .dependency
 %ifdef CF_COMMAND_OVERLAYS
     cmp cx, LINE_MAX
-    ja make_rule_error
+    ja .bad_rule
     jcxz .check_recipe
     ; A child can overwrite the shared rule buffers. Save the parent's
     ; name in the manifest and restore its recipe after building the list.
@@ -293,7 +313,7 @@ make_program_rule:
     mov si, U(world_queue)
     mov [U(make_program_target)], si
     call make_rule
-    jc make_rule_error
+    jc .bad_rule
     mov bx, [U(make_recipe_next)]
 .check_recipe:
     call make_resolve_dependencies
@@ -316,7 +336,9 @@ make_program_rule:
 .check_phony:
     call make_declared_phony
     test ax, ax
-    jnz make_rule_error
+    jz .success
+.bad_rule:
+    jmp make_rule_error
 .success:
     jmp ok
 .result:
@@ -380,16 +402,28 @@ make_program_rule:
     cmp byte [di], 0
     je .size
     cmp byte [di], ' '
+%ifdef CF_COMMAND_OVERLAYS
+    je .bad_rule
+%else
     je make_rule_error
+%endif
     inc di
     inc ax
     cmp ax, FILE_NAME
     jb .target
+%ifdef CF_COMMAND_OVERLAYS
+    jmp .bad_rule
+%else
     jmp make_rule_error
+%endif
 .size:
     add ax, cx
     cmp ax, LINE_MAX-4
+%ifdef CF_COMMAND_OVERLAYS
+    ja .bad_rule
+%else
     ja make_rule_error
+%endif
     push si
     mov di, U(build_args)
     mov ax, '-o'
@@ -459,6 +493,8 @@ make_query_end dw 0
 make_query_names equ make_rule_text+2
 make_cli_start dw 0
 make_outdated times (LINE_MAX+1)/16 db 0
+make_manifest_size dw 0
+make_state_bytes equ $-make_program_target
 %endif
 
 make_run_recipe:
@@ -644,9 +680,14 @@ make_phony_token db ".PHONY:",0
 build_world:
     mov si, U(make_buildworld)
     call make_rule
+%ifdef CF_COMMAND_OVERLAYS
+    jc .bad_rule
+    jcxz .bad_rule
+%else
     jc make_rule_error
     test cx, cx
     jz make_rule_error
+%endif
 %ifdef CF_COMMAND_OVERLAYS
     mov si, [U(make_dependencies)]
     call make_build_targets
@@ -658,12 +699,14 @@ build_world:
     xor ax, ax
 .failed:
     ret
+.bad_rule:
+    jmp make_rule_error
 
 ; Keep the list in the manifest. Each call retains only its next word's
 ; offset and the number of bytes left across a sibling or nested build.
 make_build_targets:
     cmp byte [U(make_build_depth)], 6
-    jae make_rule_error
+    jae build_world.bad_rule
     inc byte [U(make_build_depth)]
     jcxz .done
     call make_contains_dollar
@@ -1090,4 +1133,6 @@ build_args db "-o ",0
     times LINE_MAX-2 db 0
 %endif
 make_key dw 0
+%ifndef CF_COMMAND_OVERLAYS
 make_manifest_size dw 0
+%endif

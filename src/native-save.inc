@@ -11,7 +11,7 @@ save_native_program:
     add si, cx
     add si, EXEC_HEADER
     cmp si, FILE_CAPACITY
-    ja write_error
+    ja .error
     push dx
     push cx
     push bx
@@ -24,7 +24,7 @@ save_native_program:
     pop bx
     pop cx
     pop dx
-    jc write_error
+    jc .error
     push dx
     call mark_file_changed
     mov byte [di+FILE_KIND], FS_EXECUTABLE
@@ -38,6 +38,8 @@ save_native_program:
     call print
     say newline
     jmp ok
+.error:
+    jmp write_error
 %ifdef CF_EXTENDED_IO
 .spool:
     push dx
@@ -52,7 +54,7 @@ save_native_program:
     mov si, U(cc_source)
     call spool_write_buffer
     pop si
-    jnz write_error
+    jnz .error
     jmp .written
 %endif
 

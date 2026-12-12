@@ -5810,6 +5810,58 @@ async function checkMakeSyntax(serial) {
   console.log('Passed: make builds long literal grouping rules and reports oversized recipe prerequisites before building them.');
 }
 
+async function checkRecursiveMake(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'recursive-make-input');
+  const files = [
+    ['outer.mk', [
+      'MODE=parent', 'all: /spool/outer.out', '\t@echo ending [$@] [$(MODE)]',
+      '/spool/outer.out: /spool/outer.in',
+      '\t@$(MAKE) -C /spool -f inner.mk NAME=child; echo same-line',
+      '\t@echo parent [$@] [$?] [$(MODE)]',
+      '\t@touch -t 202402291205.00 $@', '\t-@$(MAKE) -f /spool/inner.mk fail',
+      '\t@echo survived [${.OODATE}] [$(MODE)]', '',
+    ]],
+    ['inner.mk', [
+      'MODE=inner', 'all:', '\t@pwd', '\t@echo child [$(NAME)] [$(MODE)]',
+      'fail:', '\t@false', '',
+    ]],
+    ['repeat.mk', ['all:', '\t@make -f /spool/repeat.mk', '']],
+    ['partial.mk', [
+      ...Array.from({ length: 6 }, (_, i) => 'PAD' + i + '=' + 'x'.repeat(90)),
+      'all:', '\t-@make -f /spool/repeat.mk', '\t@echo recovered', '',
+    ]],
+    ['outer.in', ['data', '']],
+  ];
+  try {
+    for (const [name, lines] of files) {
+      writeFileSync(source, lines.join('\n'));
+      execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, source]);
+    }
+    const timed = [...serial, '-rtc', 'base=2024-02-29T12:04:00,clock=vm'];
+    await withGuest(timed, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('touch -t 202402291203.00 /spool/outer.in', prompt);
+      const built = await command('make -f /spool/outer.mk', '\r\nending [all] [parent]\r\n');
+      assert.ok(built.includes('\r\n/spool\r\nchild [child] [inner]\r\nsame-line\r\n'), built);
+      assert.ok(built.includes('\r\nparent [/spool/outer.out] [/spool/outer.in] [parent]\r\n'), built);
+      assert.ok(built.includes('\r\n*** Error code 1 (ignored)\r\nsurvived [/spool/outer.in] [parent]\r\n'), built);
+      await command('echo $?', '\r\n0\r\n');
+      await command('pwd', '\r\n/root\r\n');
+      await command('make -f /spool/repeat.mk', 'no space for a recursive invocation');
+      await command('echo $?', '\r\n1\r\n');
+      const partial = await command('make -f /spool/partial.mk', '\r\nrecovered\r\n');
+      assert.match(partial, /no space for a recursive invocation/);
+      await command('echo $?', '\r\n0\r\n');
+      await command('rm /spool/outer.out', prompt);
+      await command('make -f /spool/outer.mk', '\r\nending [all] [parent]\r\n');
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: recursive make restores the parent recipe, variables, and directory after success or failure.');
+}
+
 async function checkMakeModifiers(serial) {
   const clean = readFileSync(disk);
   const input = join(scratch, 'make-modifiers.mk');
@@ -10502,6 +10554,7 @@ try {
     await checkMacroExpressions(serial);
     await checkMakeRecipePrefixes(serial);
     await checkMakeSyntax(serial);
+    await checkRecursiveMake(serial);
     await checkMakeModifiers(serial);
     await checkMakePathModifiers(serial);
     await checkMakeSubstitution(serial);

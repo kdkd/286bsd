@@ -343,7 +343,7 @@ source_chunk:
 ; A chunk reader returns SI/CX, carry on I/O failure and CX zero at EOF.
 source_stream:
     call [U(stream_read)]
-    jc file_error
+    jc .read_error
     jcxz .eof
 %ifdef CF_COMMAND_OVERLAYS
     cmp byte [U(src_paged)], 0
@@ -371,6 +371,8 @@ source_stream:
 .emit:
     call write_span
     jmp source_stream
+.read_error:
+    jmp file_error
 .last:
     push cx
     push si
@@ -401,12 +403,12 @@ source_stream:
     cmp word [U(stream_read)], U(descriptor_chunk)
     jne ok
     call descriptor_unread
-    jc file_error
+    jc .read_error
     jmp ok
 %endif
 .preload:
     call [U(stream_read)]
-    jc file_error
+    jc .read_error
     jcxz .eof
     jmp .pause
 .eof:

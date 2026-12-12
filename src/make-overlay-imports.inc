@@ -39,6 +39,9 @@ shell_import "make_make_manifest_buffer", make_manifest_buffer
 shell_import "make_make_manifest_path", make_manifest_path
 shell_import "make_make_manifest_size", make_manifest_size
 shell_import "make_make_mode", make_mode
+shell_import "make_make_build_depth", make_build_depth
+shell_import "make_make_recipe_active", make_recipe_active
+shell_import "make_make_state_bytes", make_state_bytes
 shell_import "make_make_outdated", make_outdated
 shell_import "make_make_phony_rule", make_phony_rule
 shell_import "make_make_program_target", make_program_target

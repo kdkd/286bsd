@@ -75,6 +75,9 @@ DESCRIPTION
     Use -n to show the commands without
     executing them. A backslash at the end of a rule or assignment
     line continues it. An unescaped # starts a comment on those lines.
+    A recipe can invoke $(MAKE) to build another makefile. The nested
+    invocation returns its status to the recipe. The parent keeps its
+    own variables, target, and prerequisite list.
 
 EXAMPLES
     demo: demo.c demo.h
@@ -100,6 +103,8 @@ LIMITS
     text while preserving recipe lines.
     Up to eight includes can be read, with at most three nested below
     the main Makefile.
+    Recursive make shares the terminal's saved script frames. The number
+    of available levels depends on the size of the active makefiles.
 
 SEE ALSO
     cc(1), sh(1)
