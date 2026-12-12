@@ -1,0 +1,25 @@
+WHEREIS(1)             286BSD General Commands             WHEREIS(1)
+
+NAME
+     whereis - locate native binaries, manuals and sources
+
+SYNOPSIS
+     whereis [-bmsu] name ...
+
+DESCRIPTION
+     whereis prints each name followed by its installed native binary,
+     manuals, and matching source paths in the system directories.
+     Use which to locate shell builtins.
+
+     -b    Search only native binaries in standard command directories.
+     -m    Search installed manuals in sections 1, 5, 6, and 8.
+     -s    Search the mounted source tree and bundled port sources.
+     -u    Print only names with a missing or multiple match in at
+           least one selected category. The binary search uses its first
+           match.
+
+     Use -b, -m, or -s together to select more than one category. When
+     these options are omitted, all three categories are searched.
+
+SEE ALSO
+     find(1), man(1), srcmount(8), which(1)

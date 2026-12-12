@@ -21,7 +21,7 @@ const serverOnly = serverOutput || xtideRelease;
 const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'join', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'bcd', 'caesar', 'calendar', 'column', 'comm', 'compress', 'diff', 'du', 'factor', 'fish', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'install', 'lam', 'look', 'm4', 'morse', 'npxbench', 'number', 'paste', 'patch', 'pax', 'pig', 'pom', 'ppt', 'primes', 'random', 'rev', 'reversi', 'sha256', 'sievebench', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'yes', 'zcat', 'zinfo', 'zrun'];
+const extraPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'bcd', 'caesar', 'calendar', 'column', 'comm', 'compress', 'diff', 'du', 'factor', 'fish', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'install', 'lam', 'look', 'm4', 'morse', 'npxbench', 'number', 'paste', 'patch', 'pax', 'pig', 'pom', 'ppt', 'primes', 'random', 'rev', 'reversi', 'sha256', 'sievebench', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
 const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'column', 'comm', 'compress', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'fetch-http', 'finger', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'guesthttpd', 'hangman', 'hd', 'httpd', 'install', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'pig', 'pom', 'ppt', 'primes', 'printf', 'rdate', 'rev', 'reversi', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'timeserver', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
 const workstationPrograms = [...new Set([...ports, ...extraPorts, 'tr'])];
 const serverPrograms = [...new Set([...workstationPrograms, ...serverPorts])];
@@ -337,6 +337,9 @@ async function installWorkstation(image) {
     await command('arithmetic -r 0', 'usage: arithmetic');
     await command('pom', '\r\nThe Moon is ');
     await command('man 6 pom | head -n 1', '\r\nPOM(6)');
+    await command('whereis -ms pom', '\r\npom: /usr/man/man6/pom.6 /usr/src/ports/games/pom.c\r\n');
+    await command('whereis -bu pom nowhere', '\r\nnowhere:\r\n');
+    await command('man whereis | head -n 1', '\r\nWHEREIS(1)');
     await command('bcd 286bsd', '\r\n/286BSD' + ' '.repeat(42) + '|\r\n');
     await command('man 6 bcd | head -n 1', '\r\nBCD(6)');
     await command('ppt AT', '\r\n___________\r\n| o   .  o|\r\n| o o .o  |\r\n___________\r\n');
@@ -639,6 +642,9 @@ try {
     await command('arithmetic -r 0', 'usage: arithmetic');
     await command('pom', '\r\nThe Moon is ');
     await command('man 6 pom | head -n 1', '\r\nPOM(6)');
+    await command('whereis -ms pom', '\r\npom: /usr/man/man6/pom.6 /usr/src/ports/games/pom.c\r\n');
+    await command('whereis -bu pom nowhere', '\r\nnowhere:\r\n');
+    await command('man whereis | head -n 1', '\r\nWHEREIS(1)');
     await command("printf 'QR\\n' | bcd", '\r\n/QR' + ' '.repeat(46) + '|\r\n');
     await command("printf '?\\nq\\n' | reversi -2", 'Legal moves: d3 c4 f5 e6\r\nX move: \r\n');
     await command('man 6 reversi | head -n 1', '\r\nREVERSI(6)');
