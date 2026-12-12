@@ -1,19 +1,16 @@
-; The split compiler keeps its helper names in the reused root buffer.
 %ifdef CF_COMMAND_OVERLAYS
-    %define CC_FUNCTIONS 16
-%else
-    %define CC_FUNCTIONS 4
-%endif
-%ifdef CF_COMMAND_OVERLAYS
-    %define CC_FUNC_SIZE (CC_IDENT_BYTES+5)
-    %define CC_FUNC_WORDS (CC_IDENT_BYTES+4)
+    %define CC_FUNCTION_BYTES (16*(CC_IDENT_BYTES+5))
+    %define CC_FUNC_ADDRESS 0
+    %define CC_FUNC_WORDS 4
+    %define CC_FUNC_NAME 5
     CC_FUNC_WORD_RETURN equ 0x80
 %else
+    %define CC_FUNCTIONS 4
     %define CC_FUNC_SIZE (CC_IDENT_BYTES+4)
+    %define CC_FUNC_ADDRESS CC_IDENT_BYTES
 %endif
-%define CC_FUNC_ADDRESS CC_IDENT_BYTES
-%define CC_FUNC_ARGS (CC_IDENT_BYTES+2)
-%define CC_FUNC_POINTERS (CC_IDENT_BYTES+3)
+%define CC_FUNC_ARGS (CC_FUNC_ADDRESS+2)
+%define CC_FUNC_POINTERS (CC_FUNC_ADDRESS+3)
 CC_FUNC_RET_POINTER equ 0x80
 CC_FUNC_DEFINED equ 0x40
 CC_FUNC_RET_VOID equ 0x20
@@ -110,8 +107,20 @@ cc_define_helper:
     jnc .error
     call cc_find_function
     jnc .registered
-    cmp byte [U(cc_function_count)], CC_FUNCTIONS
-    jae .error
+    push si
+    push di
+    mov si, U(cc_ident)
+    lea di, [bx+CC_FUNC_NAME]
+.name:
+    cmp di, U(cc_functions_end)
+    jae .full
+    lodsb
+    stosb
+    test al, al
+    jnz .name
+    mov [U(cc_functions_next)], di
+    pop di
+    pop si
     cmp di, U(executable)
     jne .new
     mov al, 0xe9               ; jump to main when the worker starts
@@ -121,14 +130,6 @@ cc_define_helper:
 .new:
     mov word [bx+CC_FUNC_ADDRESS], 0
     mov byte [bx+CC_FUNC_ARGS], -1
-    push si
-    push di
-    mov si, U(cc_ident)
-    mov di, bx
-    call copy_string
-    pop di
-    pop si
-    inc byte [U(cc_function_count)]
 .registered:
     mov [U(cc_defining)], bx
     xor ax, ax
@@ -213,6 +214,10 @@ cc_define_helper:
 .frame:
     call cc_frame
     jnc cc_function_body
+    ret
+.full:
+    pop di
+    pop si
 .error:
     stc
 .done:
@@ -331,7 +336,7 @@ cc_knr_width db 0
 %ifdef CF_COMMAND_OVERLAYS
 ; Prefer a definition already read before choosing a library builtin.
 cc_defined_call:
-    cmp byte [U(cc_function_count)], 0
+    cmp word [U(cc_functions_next)], U(cc_functions)
     je .missing
     push si
     call cc_identifier
@@ -467,23 +472,35 @@ cc_emit_helper_call:
     ret
 
 cc_check_helpers:
-    xor cx, cx
-    mov cl, [U(cc_function_count)]
+    push di
     mov bx, U(cc_functions)
-    jcxz .ready
 .next:
+    cmp bx, [U(cc_functions_next)]
+    jae .ready
     test byte [bx+CC_FUNC_POINTERS], CC_FUNC_DEFINED
     jnz .continue
     cmp word [bx+CC_FUNC_ADDRESS], 0
     jne .bad
 .continue:
-    add bx, CC_FUNC_SIZE
-    loop .next
+    call cc_next_helper
+    jmp .next
 .ready:
+    pop di
     clc
     ret
 .bad:
+    pop di
     stc
+    ret
+
+; Each live record ends in a NUL-terminated identifier.
+cc_next_helper:
+    lea di, [bx+CC_FUNC_NAME]
+    xor al, al
+.scan:
+    scasb
+    jne .scan
+    mov bx, di
     ret
 
 cc_user_argument:
@@ -504,8 +521,18 @@ cc_pointer_in_ax:
 cc_find_function:
     push si
     push di
-    xor cx, cx
     mov bx, U(cc_functions)
+%ifdef CF_COMMAND_OVERLAYS
+    mov si, U(cc_ident)
+.next:
+    cmp bx, [U(cc_functions_next)]
+    jae .missing
+    lea di, [bx+CC_FUNC_NAME]
+    call same
+    je .found
+    call cc_next_helper
+%else
+    xor cx, cx
 .next:
     cmp cl, [U(cc_function_count)]
     jae .missing
@@ -515,6 +542,7 @@ cc_find_function:
     je .found
     inc cx
     add bx, CC_FUNC_SIZE
+%endif
     jmp .next
 .found:
     pop di
@@ -527,11 +555,13 @@ cc_find_function:
     stc
     ret
 
-cc_function_count db 0
 %ifdef CF_COMMAND_OVERLAYS
+cc_functions_next dw 0
 cc_return_type db 0
 cc_return_word db 0
 cc_stack_args db 0
+%else
+cc_function_count db 0
 %endif
 cc_defining dw 0
 %ifndef CF_COMMAND_OVERLAYS

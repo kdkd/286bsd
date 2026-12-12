@@ -2,8 +2,10 @@ CC(1)  286BSD General Commands
 
 cc [-o PATH] FILE.c builds i286 code. The default output is a.out.
 
-Disk-loaded limits are 16 scalars, 16 helpers, and 5 arguments.
-Other builds allow 8, 4, and 2. Disk-loaded builds support prototypes,
+Disk-loaded builds allow 16 scalars and 5 arguments per function.
+The helper table fits 16 names of 15 bytes or more short names.
+Other builds allow 8 scalars, 4 helpers, and 2 arguments.
+Disk-loaded builds support prototypes,
 void helpers, and helpers after main. Omitted types in old-style
 declarations default to int.
 Use if, while, for, switch, and return. Disk-loaded builds add do-while

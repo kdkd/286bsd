@@ -5,7 +5,8 @@
 ; read buffer with the compiler's library code.
 cc_globals equ cc_switch_tables+2*SWITCH_BYTES
 cc_functions equ cc_globals+CC_GLOBAL_LIMIT*CC_GLOBAL_BYTES
-cc_symbols equ cc_functions+CC_FUNCTIONS*CC_FUNC_SIZE
+cc_functions_end equ cc_functions+CC_FUNCTION_BYTES
+cc_symbols equ cc_functions_end
 cc_aliases equ cc_symbols+CC_LOCAL_COUNT*CC_IDENT_BYTES
 cc_aliases_end equ cc_aliases+8*CC_IDENT_BYTES
 cc_array_table equ cc_aliases_end

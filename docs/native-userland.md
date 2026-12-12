@@ -25,8 +25,9 @@ for the current shell. The compiler accepts `int main()`,
 compiler uses the parameter names in ANSI and K&R declarations of
 `main`. An `int`
 declaration can name several variables and optionally initialize each one.
-The disk-loaded compiler supports 16 scalar slots per function and 16
-helpers with up to five parameters each. A prototype such as
+The disk-loaded compiler supports 16 scalar slots per function and up to
+five parameters per helper. The helper table fits 16 names of 15 bytes
+or at least 32 short names such as `f0` through `f31`. A prototype such as
 `int step(int);` lets an earlier function call `step` before its
 definition. Helpers can appear before or after `main`. Parameter names
 are optional in prototypes. Other

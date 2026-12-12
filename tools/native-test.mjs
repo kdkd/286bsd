@@ -329,13 +329,14 @@ export async function checkPointerHelpers(command) {
   }
   await command(`write ${source} int f(void){return 0;} int main(void){char *p=f(); return 0;}`, prompt);
   await command('cc ' + source, 'cc: unsupported syntax');
-  const helpers = Array.from({ length: 16 }, (_, index) =>
-    `int helper_${index}(void){return ${index};}`);
+  const helpers = Array.from({ length: 32 }, (_, index) =>
+    `int f${index}(void){return ${index};}`);
   const scalarNames = Array.from({ length: 15 }, (_, index) => 'v' + index).join(',');
-  const many = [...helpers, 'int main(void){char buf[768];',
+  const many = ['int f31(void);', ...helpers.slice(0, -1), 'int main(void){char buf[768];',
     `int ${scalarNames}; char *last=&buf[767];`,
-    'v0=40; v14=helper_15()+helper_9()+helper_0(); *last=v0+v14;',
-    'if (buf[767]!=64 || v14!=24) return 1; puts("wide compiler table"); return *last;}'];
+    'v0=30; v14=f31()+f3()+f0(); *last=v0+v14;',
+    'if (buf[767]!=64 || v14!=34) return 1; puts("wide compiler table"); return *last;}',
+    helpers.at(-1)];
   for (const [index, line] of many.entries()) {
     await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
   }
@@ -345,15 +346,16 @@ export async function checkPointerHelpers(command) {
   await command(`write ${source} int main(void){int ${scalarNames},v15,v16; return 0;}`, prompt);
   await command('cc ' + source, 'cc: unsupported syntax');
   await command('echo $?', '\r\n1\r\n');
-  for (const [index, line] of [...helpers, 'int extra(void){return 17;}',
-    'int main(void){return extra();}'].entries()) {
+  const longHelpers = Array.from({ length: 17 }, (_, index) =>
+    `int long_function${String(index).padStart(2, '0')}(void){return ${index};}`);
+  for (const [index, line] of [...longHelpers, 'int main(void){return 0;}'].entries()) {
     await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
   }
   await command('cc ' + source, 'cc: unsupported syntax');
   await command('echo $?', '\r\n1\r\n');
   await command('rm ' + source, prompt);
   console.log('Passed: native char pointer locals, parameters, and return values share arrays, arguments, and literals.');
-  console.log('Passed: native C builds sixteen helpers and sixteen scalar slots, shares the frame with a 768-byte array, and rejects overflow.');
+  console.log('Passed: native C builds 32 short-named helpers and sixteen scalar slots, shares the frame with a 768-byte array, and rejects overflow.');
 }
 
 export async function checkPrototypes(command) {

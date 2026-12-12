@@ -31,7 +31,7 @@ cc_options_entry:
 %ifdef CF_COMMAND_OVERLAYS
     mov [U(literal_used)], ax
     mov [U(cc_global_count)], al
-    mov [U(cc_function_count)], al
+    mov word [U(cc_functions_next)], U(cc_functions)
     mov [U(cc_enum_end)], ax
     mov word [U(cc_diagnostic)], U(syntax_msg)
     mov word [U(cc_alias_end)], U(cc_aliases)
@@ -378,8 +378,10 @@ cc_translation_unit:
     cmp byte [U(cc_main_seen)], 0
     jne .invalid
     inc byte [U(cc_main_seen)]
-%endif
+    cmp word [U(cc_functions_next)], U(cc_functions)
+%else
     cmp byte [U(cc_function_count)], 0
+%endif
     je .main_parameters
     mov bx, U(executable)+1
     call cc_patch
