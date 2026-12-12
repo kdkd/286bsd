@@ -2,7 +2,8 @@
 %define DIR_FD 0
 %define DIR_NEXT 2
 %define DIR_LIMIT 4
-%define DIR_BUFFER 6
+%define DIR_BASE 6
+%define DIR_BUFFER 10
 %define DIR_BUFSIZE 256
 
 %macro dir_function 1
@@ -15,8 +16,6 @@ dir_function opendir
     push bp
     mov bp, sp
     push bx
-    push si
-    sub sp, 6                  ; struct stat
     push byte 0                ; O_RDONLY
     push word [bp+4]
     call open
@@ -24,17 +23,41 @@ dir_function opendir
     test ax, ax
     js .failed
     mov bx, ax
+    push bx
+    call fdopendir
+    add sp, 2
+    test ax, ax
+    jnz .return
+    push word [errno]
+    push bx
+    call close
+    add sp, 2
+    pop word [errno]
+.failed:
+    xor ax, ax
+.return:
+    pop bx
+    pop bp
+    ret
+
+dir_function fdopendir
+    push bp
+    mov bp, sp
+    push bx
+    push si
+    sub sp, 6                  ; struct stat
+    mov bx, [bp+4]
     lea si, [bp-10]
     push si
     push bx
     call fstat
     add sp, 4
     test ax, ax
-    jnz .close
+    jnz .bad_fd
     mov ax, [si]
     and ax, 0o170000            ; S_IFMT
     cmp ax, 0o040000            ; S_IFDIR
-    jne .close
+    jne .not_directory
     push byte 1
     push word DIR_BUFFER+DIR_BUFSIZE
     call calloc
@@ -43,14 +66,25 @@ dir_function opendir
     jz .no_memory
     mov si, ax
     mov [si+DIR_FD], bx
-    jmp .return
-.no_memory:
-    mov word [errno], 12        ; ENOMEM
-.close:
+    push byte 1                ; SEEK_CUR
+    push byte 0
+    push byte 0
     push bx
-    call close
-    add sp, 2
+    call lseek
+    add sp, 8
+    mov [si+DIR_BASE], ax
+    mov ax, si
+    jmp .return
+.bad_fd:
+    mov ax, 9                  ; EBADF
+    jmp .failed
+.not_directory:
+    mov ax, 20                 ; ENOTDIR
+    jmp .failed
+.no_memory:
+    mov ax, 12                 ; ENOMEM
 .failed:
+    mov [errno], ax
     xor ax, ax
 .return:
     add sp, 6
@@ -64,14 +98,35 @@ dir_function readdir
     mov bp, sp
     push bx
     push si
-    sub sp, 4                  ; getdirentries requires a base offset pointer.
     mov bx, [bp+4]
     test bx, bx
     jz .empty
     mov si, [bx+DIR_NEXT]
     cmp si, [bx+DIR_LIMIT]
     jb .entry
-    lea ax, [bp-8]
+    call dir_refill
+    test ax, ax
+    jle .empty
+    xor si, si
+.entry:
+    lea ax, [bx+si+DIR_BUFFER]
+    mov dx, [bx+si+DIR_BUFFER+4] ; d_reclen
+    add si, dx
+    mov [bx+DIR_NEXT], si
+    jmp .return
+.empty:
+    xor ax, ax
+.return:
+    pop si
+    pop bx
+    pop bp
+    ret
+
+; Preserve the raw directory cookie before this block. FAT can skip
+; several slots for one returned entry, so a byte index alone cannot seek.
+section .text.dir_refill progbits alloc exec nowrite align=1
+dir_refill:
+    lea ax, [bx+DIR_BASE]
     push ax
     push word DIR_BUFSIZE
     lea ax, [bx+DIR_BUFFER]
@@ -81,24 +136,11 @@ dir_function readdir
     add sp, 8
     test ax, ax
     js .error
-    jz .empty
     mov [bx+DIR_LIMIT], ax
-    xor si, si
-.entry:
-    lea ax, [bx+si+DIR_BUFFER]
-    mov dx, [bx+si+DIR_BUFFER+4] ; d_reclen
-    add si, dx
-    mov [bx+DIR_NEXT], si
-    jmp .return
+    mov word [bx+DIR_NEXT], 0
+    ret
 .error:
-    mov word [errno], 5         ; EIO
-.empty:
-    xor ax, ax
-.return:
-    add sp, 4
-    pop si
-    pop bx
-    pop bp
+    mov word [errno], 5        ; EIO
     ret
 
 dir_function closedir
@@ -122,6 +164,64 @@ dir_function closedir
     pop bp
     ret
 
+dir_function telldir
+    push bp
+    mov bp, sp
+    push bx
+    mov bx, [bp+4]
+    test bx, bx
+    jz .invalid
+    mov dx, [bx+DIR_BASE]
+    test dx, dx
+    js .invalid
+    mov ax, [bx+DIR_NEXT]
+    jmp .return
+.invalid:
+    mov word [errno], 22       ; EINVAL
+    mov ax, -1
+    cwd
+.return:
+    pop bx
+    pop bp
+    ret
+
+dir_function seekdir
+    push bp
+    mov bp, sp
+    push bx
+    mov bx, [bp+4]
+    test bx, bx
+    jz .invalid
+    cmp word [bp+6], DIR_BUFSIZE
+    ja .invalid
+    push byte 0                ; SEEK_SET
+    push byte 0
+    push word [bp+8]
+    push word [bx+DIR_FD]
+    call lseek
+    add sp, 8
+    test dx, dx
+    jnz .invalid
+    mov [bx+DIR_BASE], ax
+    mov word [bx+DIR_NEXT], 0
+    mov word [bx+DIR_LIMIT], 0
+    cmp word [bp+6], 0
+    je .return
+    call dir_refill
+    test ax, ax
+    js .return
+    mov ax, [bp+6]
+    cmp ax, [bx+DIR_LIMIT]
+    ja .invalid
+    mov [bx+DIR_NEXT], ax
+    jmp .return
+.invalid:
+    mov word [errno], 22       ; EINVAL
+.return:
+    pop bx
+    pop bp
+    ret
+
 dir_function dirfd
     push bp
     mov bp, sp
@@ -139,21 +239,10 @@ dir_function dirfd
 dir_function rewinddir
     push bp
     mov bp, sp
-    push bx
-    mov bx, [bp+4]
-    test bx, bx
-    jz .return
-    push byte 0                ; SEEK_SET
-    push byte 0                ; Offset, high word.
-    push byte 0                ; Offset, low word.
-    push word [bx+DIR_FD]
-    call lseek
-    add sp, 8
-    or ax, dx
-    jnz .return
-    mov [bx+DIR_NEXT], ax
-    mov [bx+DIR_LIMIT], ax
-.return:
-    pop bx
+    push byte 0
+    push byte 0
+    push word [bp+4]
+    call seekdir
+    add sp, 6
     pop bp
     ret

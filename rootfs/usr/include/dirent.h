@@ -6,9 +6,12 @@
 typedef struct bsd_dir DIR;
 
 DIR *opendir(const char *);
+DIR *fdopendir(int);
 struct dirent *readdir(DIR *);
 int closedir(DIR *);
 int dirfd(DIR *);
+long telldir(DIR *);
+void seekdir(DIR *, long);
 void rewinddir(DIR *);
 
 #endif
