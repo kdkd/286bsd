@@ -1,0 +1,20 @@
+FISH(6)                      286BSD Games                       FISH(6)
+
+NAME
+     fish - play Go Fish against the computer
+
+SYNOPSIS
+     fish [-p]
+
+DESCRIPTION
+     Ask the computer for a rank in your hand. Enter A, 2 through 10,
+     J, Q, or K. If the computer has that rank, take all its cards of
+     that rank and ask again. Otherwise draw from the pool. A matching
+     draw gives you another turn.
+
+     Four cards of the same rank make a book. The player with the most
+     books wins. Press Return on an empty line to see the number of
+     cards left in the pool. Type quit to leave the game.
+
+     Use -p or type p during the game for pro mode. The computer then
+     remembers your last request when choosing a rank to ask for.

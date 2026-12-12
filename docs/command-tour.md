@@ -810,9 +810,10 @@ on a regular file in `/spool`. `ls -l` and `test -x` report the stored
 setting, and it follows the file on rename.
 The workstation and server images store native ports in the read-only
 `/usr/local/bin` catalog, leaving writable spool slots for local files.
-Both include `arithmetic`, `banner`, `caesar`,
-`factor`, `fortune`, `hangman`, `morse`, `number`, `ppt`, `reversi`, `zinfo`, and `zrun`. Try
+Both include `arithmetic`, `banner`, `caesar`, `factor`, `fish`, `fortune`,
+`hangman`, `morse`, `number`, `ppt`, `reversi`, `zinfo`, and `zrun`. Try
 `echo 'SOS 286' | morse -s | morse -r` from a console or Telnet session.
+In `fish`, ask the computer for a rank in your hand. Type `quit` to leave.
 In `reversi`, enter a coordinate like `d3`, or type `?` for legal moves.
 Run `reversi -2` for two players sharing a terminal.
 `ppt '286BSD on paper tape'` prints a roll of punched tape, and adding

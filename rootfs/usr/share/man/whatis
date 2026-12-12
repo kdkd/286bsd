@@ -4,6 +4,7 @@ arithmetic(6) - practice mental arithmetic at the terminal
 awk(1) - select text records and print their fields
 banner(6) - print large letters using number signs
 bcd(6) - display text as punch cards
+fish(6) - play Go Fish against the computer
 pig(6) - format input as Pig Latin
 random(6) - select input lines or return a random status
 
