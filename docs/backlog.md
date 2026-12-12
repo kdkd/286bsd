@@ -85,13 +85,18 @@
     on the 286. The disk-loaded shell shows the summary on serial, VGA,
     and Telnet logins. Run `meminfo -s` to see it again.
 14. Give a new login ready-to-run examples, games, sample sources, and
-    a small website to edit and serve.
+    a small website to edit and serve. The packaged server includes an
+    editable page at `/usr/www/index.html`. The IBM AT served the page
+    over its NE2000 and a guest built the home-directory C example.
 15. Measure polling costs on NE2000 and evaluate interrupt-driven receive
     on the IBM AT. In a six-second QEMU test including startup, an IRQ
     prototype cut NIC ring reads from 593 to 10. The first physical IRQ
     10 run hit a kernel trap. A second run served three concurrent Telnet
     clients and completed its serial checks, then became unreachable.
     Polling remains the default while the AT failure is investigated.
+    A second QEMU prototype polled the NIC status register with IRQs
+    masked. It skipped most receive-ring reads and completed the same
+    12-request HTTP workload as the stock polling driver.
 16. Try a small scripting runtime such as Lua for per-user CGI. Serve
     `~guest/cgi-bin/` from `/home/guest/public_html/cgi-bin` and run
     scripts with the site's owner permissions. Include a small example.
@@ -200,4 +205,5 @@
 11. If an EMS board becomes available, try its page frame as backing
     storage for the read-only CF cache. Keep extended RAM for process
     arenas. Consider EMS for whole-process swap after measuring the
-    cache on real hardware.
+    cache on real hardware. Extending the workstation's existing RAM
+    cache to the server needs more room in the server loader.

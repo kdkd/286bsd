@@ -367,6 +367,19 @@ and served `/cgi-bin/status?format=html` over its NE2000. The page
 reported the 80286 CPU and identified the InnoDisk CF drive with its
 device name escaped for HTML. The temporary HTTP server ran on port 8081.
 
+## Compile a configured program on the AT
+
+The physical AT ran the original generated GNU Autoconf 2.13 `configure`
+from `/usr/src/examples/autoconf`. It detected the native C compiler and
+created the Makefile. The script printed warnings for unsupported signal
+traps and continued. `make` built the program, and `./buildhello` printed
+`Configured value 286`. Follow the README in the example directory to
+repeat the build in writable storage.
+
+The AT also served the sample `/usr/www/index.html` page over its NE2000.
+A guest logged in through the browser relay, ran `make` and `./hello` in
+the guest home, and removed the executable with `make clean`.
+
 ## Full native server rebuild
 
 The 6 MHz IBM AT rebuilt the server shell, kernel, and DOS repacker
