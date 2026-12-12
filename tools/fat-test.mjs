@@ -1150,7 +1150,7 @@ try {
       await checkSpoolUsage(command, 56, 0);
       if (split) {
         await command('cat /spool/pages | wc -c', 'sh: pipe or output file full');
-        await command('echo small | wc -c', '\r\n7\r\n');
+        await command('echo small | wc -c', '\r\n6\r\n');
         await command('rm /spool/file51', 'at286% ');
         await command('cat /spool/pages | wc -c', '\r\n' + pages.length + '\r\n');
         await command('cat /spool/pages | wc -c', '\r\n' + pages.length + '\r\n');
