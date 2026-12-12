@@ -558,6 +558,8 @@ run_redirected_final:
     or ax, bx
     xchg ax, dx
     jnz write_error
+    ; The descriptor writes live RAM files while the shell reads snapshots.
+    call wait_refresh
     jmp commit_tmp
 
 ; The return address points to the command body. A final pipeline stage
