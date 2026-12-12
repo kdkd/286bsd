@@ -226,6 +226,20 @@ FreeDOS kept the Z63D and Z61P images available for rollback. The
 separate image fit in the existing free space. After the update,
 `df -k` reported 13,184 KiB available on `/dos`.
 
+For Z65R, FreeDOS downloaded the loader and image directly to CF.
+Both passed CRC32 verification before `Z65RNET.COM /B:9600 /I:Z65RNEW.IMG`
+booted the new build. A cold restart through the AT's PDU outlet brought
+FreeDOS back after the warm reboot failed to return to its serial prompt.
+The Z64K, Z63D, and Z61P rollback pairs remained on CF.
+
+The 6 MHz AT started with 104 free `/spool` slots. It reran Autoconf,
+built and executed the sample, and ran `make -f recursive.mk`. The child
+recipe printed `Recursive build mode child`, then the parent printed
+`Back in all`. `vmstat -s` counted 52,722 ATA sector reads and 263 writes
+with zero transfer errors. A separate Telnet login verified build ID
+`11305bcca46c0c22e29e2d95c041d592d331f2254788149c34d4d5f8747275b8`
+and 1,088 KiB available on `/dos`.
+
 The native assembler completed the server compiler's symbol layout on
 the AT in about 28 minutes. Its `cksum` result was `2598612059 16824`,
 matching QEMU with the same sources and input map. `vmstat -s` counted
