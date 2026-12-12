@@ -3476,6 +3476,9 @@ async function checkTelnetCapacity(expected) {
   await waitFor('local shell', () => serial.endsWith('at286% '), 9000);
   assert.match(serial, new RegExp('proc: ' + (expected + 1) + ' shells and 8 worker slots'));
   await consoleCommand('echo "$USER:$LOGNAME:$SHELL"', '\r\nroot:root:/bin/sh\r\n');
+  await consoleCommand('ifconfig ne0', 'inet 10.0.2.25 netmask');
+  assert.equal(dhcpMessages, 2);
+  guestIp[3] = 25;
   arp();
   await waitFor('ARP reply', () => guestMac);
   await consoleCommand('swapctl', 'CF partition, 4 resident worker banks');
