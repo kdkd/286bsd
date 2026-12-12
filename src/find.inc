@@ -194,6 +194,10 @@ cmd_find:
     mov [U(find_root_length)], di
 %endif
 %ifdef CF_ROOT
+%ifdef CF_COMMAND_OVERLAYS
+    call spool_is_usr_root
+    je .ordinary
+%endif
     call spool_stat
     jc .ordinary
     test ax, ax
@@ -300,11 +304,11 @@ cmd_find:
     mov si, [U(find_root)]
     mov dx, [U(find_root_length)]
     call source_children_start
-    jc ok
+    jc .source_done
 %endif
 .disk:
     call source_entry
-    jc ok
+    jc .source_done
     mov si, U(src_record)+1
 %ifdef CF_COMMAND_OVERLAYS
     push si
@@ -313,7 +317,7 @@ cmd_find:
     pop si
     jnc .source_entry_ready
     cmp byte [U(find_indexed)], 0
-    jne ok
+    jne .source_done
     jmp .next_source
 .source_entry_ready:
 %endif
@@ -330,6 +334,15 @@ cmd_find:
 .next_source:
     inc bx
     jmp .disk
+.source_done:
+%ifdef CF_COMMAND_OVERLAYS
+    mov si, [U(find_root)]
+    call spool_is_usr_root
+    jne ok
+    call spool_stat
+    jnc find_spool_walk.entries
+%endif
+    jmp ok
 .bad_option:
     pop si
 .usage:
@@ -357,6 +370,7 @@ find_spool_walk:
     cmp word [U(find_max_depth)], 0
     je ok
 %endif
+.entries:
     xor bx, bx
 .next:
     call find_spool_entry
@@ -437,6 +451,17 @@ find_spool_path:
 .root:
     cmp word [U(src_record)+SPOOL_PARENT_ID], 0
     jne .bad
+%ifdef CF_COMMAND_OVERLAYS
+    mov si, [U(find_root)]
+    cmp byte [si+1], 'u'
+    jne .legacy
+    sub di, 4
+    mov word [di], '/u'
+    mov word [di+2], 'sr'
+    mov si, di
+    jmp spool_child_path
+.legacy:
+%endif
     sub di, 6
     push di
     mov si, U(spool_root_path)

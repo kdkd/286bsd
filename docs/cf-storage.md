@@ -50,10 +50,16 @@ swap layout.
 On split-shell CF builds, `mount` lists active filesystems and
 `mount -a` reads `/etc/fstab`. Put a replacement table at `/root/fstab`
 to configure the console's mount checks. The command understands
-`cfroot` on `/`, `ramfs` on `/tmp` or `/home`, `spoolfs` on `/spool`,
+`cfroot` on `/`, `ramfs` on `/tmp` or `/home`, `usrfs` on `/usr`,
 `msdosfs` on `/mnt/dos`, and `srcfs` on `/usr/src`. The `noauto`
 option skips an entry. A failed entry returns an error unless its options
 include `failok`.
+
+The CF table requires writable `/usr` by default. Create project
+directories alongside the shipped subdirectories, for example
+`mkdir /usr/work`. System files in `/usr/bin`, `/usr/include`, and
+`/usr/share` are read-only. Native rebuild scripts still use `/spool`
+to access the same allocation.
 
 At boot, `/etc/rc` checks the table before enabling network services and
 running local startup scripts. A required mount failure leaves a

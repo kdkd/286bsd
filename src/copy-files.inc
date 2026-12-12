@@ -120,8 +120,7 @@ copy_file:
     jnz .resolve
     push si
     mov si, U(file_target_path)
-    mov di, U(spool_root_path)
-    call match_child
+    call spool_child_path
     pop si
     jnc spool_copy_file
 .resolve:

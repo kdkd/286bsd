@@ -1,14 +1,14 @@
 286BSD guest home
 
 Try ls -la to see your files and less README to page through this guide.
-Use q to leave less. This home holds small private files. Use /spool for
+Use q to leave less. This home holds small private files. Use /usr for
 larger projects and files you want to share between sessions.
 
 Try a game or the local compiler.
 
     fortune
     reversi
-    zrun /spool/midnight.z3
+    zrun /usr/midnight.z3
     cc -o hello hello.c
     ./hello
 

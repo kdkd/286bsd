@@ -92,6 +92,10 @@ cmd_df:
     call df_contains_path
     mov al, DF_SPOOL
     jnc .select
+    mov di, U(df_usr_path)
+    call df_contains_path
+    mov al, DF_SPOOL
+    jnc .select
     mov di, U(tmp_dir)
     call df_contains_path
     mov al, DF_TMP
@@ -185,8 +189,8 @@ df_spool:
     je .absent
     mov dx, cx
     mov cx, (DF_SLOTS << 8) | SPOOL_EXTENT_SECTORS
-    mov si, U(df_spoolfs)
-    mov di, U(spool_root_path)
+    mov si, U(df_usrfs)
+    mov di, U(df_usr_path)
     jmp df_row
 .absent:
     mov si, U(df_spool_missing)
@@ -466,11 +470,12 @@ df_mount_space db "  ",0
 df_no_inodes db "     -     -      -",0
 df_cfroot db "cfroot     ",0
 df_ramfs db "ramfs      ",0
-df_spoolfs db "spoolfs    ",0
+df_usrfs db "usrfs      ",0
+df_usr_path db "/usr",0
 df_root_path db "/",0
 df_usage db "usage: df [-bhik] [PATH ...]",13,10,0
 df_root_missing db "df: / has no mounted CF file data",13,10,0
-df_spool_missing db "df: /spool is not mounted",13,10,0
+df_spool_missing db "df: /usr is not mounted",13,10,0
 df_options db 0
 df_selection db 0
 df_header_pending db 0

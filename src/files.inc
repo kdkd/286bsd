@@ -48,9 +48,14 @@ cmd_ls:
     call resolve_path
     jc ls_scan_error
 %ifdef CF_ROOT
+%ifdef CF_COMMAND_OVERLAYS
+    call spool_is_usr_root
+    je .check_fat
+%endif
     call spool_stat
     jnc spool_ls
 %ifdef CF_COMMAND_OVERLAYS
+.check_fat:
     mov cx, FAT_MTIME
     call fat_stat_options
 %else
@@ -156,16 +161,26 @@ cmd_ls:
     cmp bx, U(files_end)
     jb .ram
     cmp byte [U(executable_ready)], 0
-    je ok
+    je .usr
     mov si, U(executable_directory)
     mov di, U(path_buf)
     call same
-    jne ok
+    jne .usr
     mov si, U(binary_name)
     mov cx, [U(executable_length)]
     mov dx, FS_COMMAND
     call show_entry
+.usr:
+%ifdef CF_COMMAND_OVERLAYS
+    mov si, U(path_buf)
+    call spool_is_usr_root
+    jne ok
+    call spool_stat
+    jc ok
+    jmp spool_ls.directory
+%else
     jmp ok
+%endif
 
 %ifdef CF_COMMAND_OVERLAYS
 ls_scan_error:

@@ -777,7 +777,7 @@ async function checkDfInodes(serial) {
     await expect(prompt);
     const row = output => {
       assert.match(output, /iused +ifree +%iused/);
-      const match = output.match(/\r\nspoolfs +(\d+) +(\d+) +(\d+) +(\d+)% +(\d+) +(\d+) +(\d+)% {2}\/spool\r\n/);
+      const match = output.match(/\r\nusrfs +(\d+) +(\d+) +(\d+) +(\d+)% +(\d+) +(\d+) +(\d+)% {2}\/usr\r\n/);
       assert.ok(match, output);
       return match.slice(1).map(Number);
     };
@@ -796,7 +796,7 @@ async function checkDfInodes(serial) {
     assert.deepEqual(row(kilo), before.map((value, index) => index < 3 ? value / 2 : value));
     const human = await command('df -hi /spool', prompt);
     assert.match(human, /Filesystem +Size +Used +Avail +Capacity +iused +ifree +%iused/);
-    const readable = human.match(/\r\nspoolfs +([\d.]+M) +([\d.]+[BKM]) +([\d.]+[BKM]) +(\d+)% +(\d+) +(\d+) +(\d+)% {2}\/spool\r\n/);
+    const readable = human.match(/\r\nusrfs +([\d.]+M) +([\d.]+[BKM]) +([\d.]+[BKM]) +(\d+)% +(\d+) +(\d+) +(\d+)% {2}\/usr\r\n/);
     assert.ok(readable, human);
     assert.equal(readable[1], (before[0] / 2048).toFixed(1) + 'M');
     assert.deepEqual(readable.slice(4).map(Number), before.slice(3));
@@ -810,7 +810,7 @@ async function checkDfInodes(serial) {
     assert.doesNotMatch(byFile, /\r\n(?:ramfs|cfroot|msdosfs) /);
     const temporary = await command('df /tmp', prompt);
     assert.match(temporary, /\r\nramfs +12 [^\r\n]+ {2}\/tmp\r\n/);
-    assert.doesNotMatch(temporary, / {2}\/(?:spool|root)\r\n/);
+    assert.doesNotMatch(temporary, / {2}\/(?:usr|root)\r\n/);
     const tmpUsed = Number(temporary.match(/\r\nramfs +12 +(\d+) /)[1]);
     if (!tmpUsed) {
       await command('touch /tmp/df-byte', prompt);
@@ -819,14 +819,14 @@ async function checkDfInodes(serial) {
     }
     const home = await command('df -k /root', prompt);
     assert.match(home, /\r\nramfs +4 [^\r\n]+ {2}\/root\r\n/);
-    assert.doesNotMatch(home, / {2}\/(?:tmp|spool)\r\n/);
+    assert.doesNotMatch(home, / {2}\/(?:tmp|usr)\r\n/);
     const selected = await command('df -hi -- /spool /spool/df-entry/absent / /tmp /root', prompt);
     assert.match(selected, /No such file/);
     assert.equal([...selected.matchAll(/\r\nFilesystem /g)].length, 1);
-    const mounts = [...selected.matchAll(/\r\n(?:spoolfs|cfroot|ramfs) [^\r\n]+ {2}(\/\S*)/g)];
-    assert.deepEqual(mounts.map(match => match[1]), ['/spool', '/', '/tmp', '/root']);
+    const mounts = [...selected.matchAll(/\r\n(?:usrfs|cfroot|ramfs) [^\r\n]+ {2}(\/\S*)/g)];
+    assert.deepEqual(mounts.map(match => match[1]), ['/usr', '/', '/tmp', '/root']);
     await command('echo $?', '\r\n1\r\n');
-    await command('df -h /tmp /spool', 'spoolfs');
+    await command('df -h /tmp /usr', 'usrfs');
     await command('echo $?', '\r\n0\r\n');
     await command('df /spool/df-entry/absent', 'No such file');
     await command('echo $?', '\r\n1\r\n');
@@ -8577,11 +8577,25 @@ async function checkFstab(serial) {
       await command('mount -a', 'mount: required on /missing failed (ufs)');
       await command('echo $?', '\r\n1\r\n');
       await command('rm /root/fstab', prompt);
+      await command('cat /etc/fstab', '/usr         usrfs');
+      await command('mount', 'usrfs on /usr (rw)');
+      await command('mkdir /usr/work', prompt);
+      await command('echo stored > /usr/work/bin', prompt);
+      await command('cat /usr/work/bin', '\r\nstored\r\n');
+      const entries = await command('ls -1 /usr', '\r\nwork\r\n');
+      assert.match(entries, /\r\ninclude\r\n/);
+      await command('find /usr -name bin -maxdepth 2', '/usr/work/bin');
+      await command('df -k /usr/work/bin', 'usrfs');
+      await command('test ! -w /usr/include && test -w /usr/work/bin && echo writable', '\r\nwritable\r\n');
+    });
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('cat /usr/work/bin', '\r\nstored\r\n');
     });
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: mount -a reads fstab, reports required failures, and preserves the caller environment.');
+  console.log('Passed: fstab reports required failures, preserves descriptors, and mounts writable /usr.');
 }
 
 async function checkNativeShell(serial) {
@@ -10993,12 +11007,12 @@ try {
       await checkPreviousDirectory(command);
       const blocks = await command('df -k', '1K-blocks');
       assert.match(blocks, /\r\nramfs +6 +0 +6 +0% {2}\/tmp\r\n/);
-      assert.match(blocks, wide ? /\r\nspoolfs +7168 +384 +6784 +6% {2}\/spool\r\n/ :
-        /\r\nspoolfs +3584 +384 +3200 +11% {2}\/spool\r\n/);
+      assert.match(blocks, wide ? /\r\nusrfs +7168 +384 +6784 +6% {2}\/usr\r\n/ :
+        /\r\nusrfs +3584 +384 +3200 +11% {2}\/usr\r\n/);
     }
     if (wide) {
       if (shell) {
-        assert.match(await command('df -i', prompt), /\r\nspoolfs +14336 +768 +13568 +6% +6 +106 +6% {2}\/spool\r\n/);
+        assert.match(await command('df -i', prompt), /\r\nusrfs +14336 +768 +13568 +6% +6 +106 +6% {2}\/usr\r\n/);
       } else await command('df', '/spool                6           106');
       for (let file = 0; file < 104; file++) await command('touch /spool/f' + file, prompt);
       if (shell) {
@@ -11015,7 +11029,7 @@ try {
       await command('echo last sector range > /spool/high/payload', prompt);
       await command('cat /spool/high/payload', '\r\nlast sector range\r\n');
       if (shell) {
-        assert.match(await command('df -i', prompt), /\r\nspoolfs +14336 +14336 +0 +100% +112 +0 +100% {2}\/spool\r\n/);
+        assert.match(await command('df -i', prompt), /\r\nusrfs +14336 +14336 +0 +100% +112 +0 +100% {2}\/usr\r\n/);
       } else await command('df', '/spool                112           0');
       await command('touch /spool/full', 'Read-only filesystem');
       await command('mv /spool/high /spool/renamed-high', prompt);

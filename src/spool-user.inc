@@ -1,9 +1,16 @@
 ; A directory result of zero identifies /spool itself.
 spool_stat:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [si+1], 'u'
+    je .query
+%endif
     cmp word [si], '/s'
     jne .missing
+%ifndef CF_COMMAND_OVERLAYS
     cmp word [si+2], 'po'
     jne .missing
+%endif
+.query:
     mov dx, si
     xor cx, cx
     sys SYS_SPOOL_DIRECTORY
@@ -65,6 +72,17 @@ spool_directory_edit:
 .done:
     ret
 
+%ifdef CF_COMMAND_OVERLAYS
+spool_is_usr_root:
+    cmp byte [si+4], 0
+    jne .done
+    cmp word [si+2], 'sr'
+    jne .done
+    cmp word [si], '/u'
+.done:
+    ret
+%endif
+
 spool_ls:
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(spool_ls_kind)], FS_TEXT
@@ -99,6 +117,11 @@ spool_ls:
     mov dx, U(src_record)
 %ifdef CF_COMMAND_OVERLAYS
     mov cx, SPOOL_LIST_MTIME
+    ; Only the merged /usr root hides reserved spool names.
+    cmp word [U(path_buf)+3], 'r'
+    jne .list
+    mov cl, SPOOL_LIST_USR_MTIME
+.list:
 %else
     mov cx, 1
 %endif
@@ -243,8 +266,19 @@ spool_target_path:
     jnc spool_child_path
     ret
 spool_child_path:
+%ifdef CF_COMMAND_OVERLAYS
+    pusha
+    mov dx, si
+    mov cx, SPOOL_CHECK_PATH
+    sys SYS_SPOOL_DIRECTORY
+    cmp ax, 1
+    popa
+    cmc
+    ret
+%else
     mov di, U(spool_root_path)
     jmp match_child
+%endif
 
 spool_write_buffer:
     mov dx, U(path_buf)

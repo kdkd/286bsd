@@ -166,7 +166,7 @@ for (const node of nodes) {
   rootFiles.push(node);
   romOffset += node.bytes.length;
   node.diskBytes = node.name === '/etc/fstab' ?
-    Buffer.from(node.bytes.toString().replace('romfs     ', 'cfroot    ')) : node.bytes;
+    Buffer.from(node.bytes.toString().replace('romfs     ', 'cfroot    ').replace(/^#cf /m, 'cf  ')) : node.bytes;
 }
 
 // Keep every file used by the embedded shell in the first bank.

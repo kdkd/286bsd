@@ -712,7 +712,11 @@ disk_boot_unavailable db "disk0: CF snapshots unavailable",13,10,0
 disk_pending_msg db ", last write failed",0
 mount_root_cf db "cfroot on / (read-only)",13,10,0
 mount_fat db "msdosfs on /mnt/dos (read-only)",13,10,0
+%ifdef CF_COMMAND_OVERLAYS
+mount_spool db "usrfs on /usr (rw)",13,10,0
+%else
 mount_spool db "spoolfs on /spool (shared, CF)",13,10,0
+%endif
 mount_root_missing db "cfroot on / (file data unavailable)",13,10,0
 mount_ram db "ramfs on /tmp (shared)",13,10
           db "ramfs on /root and /home (private)",13,10,0

@@ -76,8 +76,7 @@ editor_open:
     mov si, U(ed_path)
     mov word [U(edit_limit)], FILE_CAPACITY
 %ifdef CF_EXTENDED_IO
-    mov di, U(spool_root_path)
-    call match_child
+    call spool_child_path
     jc .ordinary
     mov word [U(edit_limit)], ED_BUFFER_CAPACITY
     mov si, U(ed_path)

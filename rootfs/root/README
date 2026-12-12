@@ -1,10 +1,10 @@
 286BSD console home
 
 Use help for a command overview, man sh for shell help, and man cc for native C.
-System files are on the CF root. Put larger working files in /spool.
+System files are on the CF root. Put larger working files in /usr.
 
-Build the example with cc -o /spool/hello hello.c and run /spool/hello.
-On a VGA console, desk /spool opens the graphical file browser.
+Build the example with cc -o /usr/hello hello.c and run /usr/hello.
+On a VGA console, desk /usr opens the graphical file browser.
 Use mount_msdos to browse files on a primary FAT16 partition.
 
 Getting around
@@ -14,10 +14,10 @@ Getting around
     fortune                 Read a short message.
     reversi                 Play a game in the terminal.
     less /root/README        Read this file a screen at a time.
-    cp hello.c /spool/hello.c
-    vi /spool/hello.c       Edit the copy on CF.
-    cc -o /spool/hello /spool/hello.c
-    /spool/hello
+    cp hello.c /usr/hello.c
+    vi /usr/hello.c       Edit the copy on CF.
+    cc -o /usr/hello /usr/hello.c
+    /usr/hello
 
 In less, Space advances a screen, b moves back, and / searches for
 literal text. Press q to return to the shell. In vi, press i to insert,
@@ -26,7 +26,7 @@ Escape to return to command mode, and type :wq to save and quit.
 Files and storage
 
     /root                    Console home with example source and notes.
-    /spool                   Writable CF files and directories.
+    /usr                     Writable CF files beside shipped tools.
     /etc                     Stock account and service files.
     /usr/include             Headers for the native compiler.
     /usr/share/man           Command and library reference pages.
@@ -34,9 +34,9 @@ Files and storage
     /mnt/dos                 Read-only FAT16, after mount_msdos.
 
 Use pwd to show the current directory, df to check storage, and meminfo
-to see where the kernel placed the process arenas. Files on /spool
+to see where the kernel placed the process arenas. Files on /usr
 survive a reboot. The built-in root catalog is read-only. Use mkdir
-/spool/work to start a project in a separate directory.
+/usr/work to start a project in a separate directory.
 
 Jobs and consoles
 
@@ -56,7 +56,7 @@ Building on the guest
 
     man cc                   Native compiler and its supported C syntax.
     man sh                   Shell syntax, pipes and scripts.
-    cc -o /spool/hello hello.c
+    cc -o /usr/hello hello.c
 
 The native compiler writes 80286 executables and uses the supplied libc
 archive. make accepts simple recipes and can build projects whose source

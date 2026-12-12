@@ -116,6 +116,8 @@ admin_import "source_entry", source_entry
 admin_import "source_find", source_find
 admin_import "split_argument", split_argument
 admin_import "spool_root_path", spool_root_path
+admin_import "spool_is_usr_root", spool_is_usr_root
+admin_import "spool_child_path", spool_child_path
 admin_import "spool_stat", spool_stat
 admin_import "src_record", src_record
 admin_import "stderr_to_null", stderr_to_null

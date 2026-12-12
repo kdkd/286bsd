@@ -1200,7 +1200,7 @@ async function checkDosCf() {
     assert.match(usage, /\r\nmsdosfs +\d+ +\d+ +\d+ +\d+% +- +- +- {2}\/mnt\/dos\r\n/);
     const human = await commandLine('df -h /mnt/dos', 'Mounted on');
     assert.match(human, /\r\nmsdosfs +[\d.]+M +[\d.]+M +[\d.]+M +\d+% {2}\/mnt\/dos\r\n/);
-    const counts = usage.match(/\r\nspoolfs +\d+ +\d+ +\d+ +\d+% +(\d+) +(\d+) +\d+% {2}\/spool\r\n/);
+    const counts = usage.match(/\r\nusrfs +\d+ +\d+ +\d+ +\d+% +(\d+) +(\d+) +\d+% {2}\/usr\r\n/);
     assert.ok(counts, usage);
     assert.equal(Number(counts[1]) + Number(counts[2]), 112, usage);
     if (!releaseDir) assert.equal(Number(counts[1]), 0, usage);

@@ -56,7 +56,7 @@ the top level. In the full archive they are in `build/`.
 
 For a 9600-baud serial console, run `286NET /B:9600`. Reset to return
 to DOS. Inside 286BSD, `/mnt/dos` shows the FAT16 files read-only and
-`/spool` is the writable workspace in the companion image. If extended
+`/usr` has writable project space in the companion image. If extended
 memory appears as zero, try the FreeDOS boot entry that skips FDXMS286.
 
 Use `make release-xtide XTIDE_NE2K_BASE=0x320` for an NE2000 at `0x320`
@@ -85,12 +85,12 @@ reversi
 Try `ed` or `vi` to edit a file, `man sh` for shell commands, and `top`
 or `vmstat -s` to watch the machine. Boot the server in QEMU and run
 `desk` in its VGA window for the desktop. On the populated disk image,
-`zrun /spool/midnight.z3` starts the bundled text adventure.
+`zrun /usr/midnight.z3` starts the bundled text adventure.
 
 The guest home contains a README and a small C program. In a guest
 session, run `cc -o hello hello.c` and then `./hello`. Bundled tools are
-in `/usr/local/bin`, and the shell also searches `/spool/bin` for tools
-you build.
+in `/usr/local/bin`. Create a project directory under `/usr` to keep
+larger files on CF.
 
 ## Rebuild on the 286
 

@@ -2,3 +2,4 @@
 rootfs         /            romfs     ro
 ram            /tmp         ramfs     rw
 ram-home       /home        ramfs     rw
+#cf            /usr         usrfs     rw

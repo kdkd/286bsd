@@ -508,7 +508,7 @@ async function packagePrograms(image, seed, names, { net = 0, vtSwap = 0 } = {})
     await command("echo '6 + 8' | xargs expr", '\r\n14\r\n');
     await command('cksum /spool/midnight.z3', '\r\n' + storySum + ' /spool/midnight.z3\r\n');
     const usage = await command('df -i /spool');
-    const fields = usage.split('\r\n').find(row => row.startsWith('spoolfs '))?.split(/\s+/);
+    const fields = usage.split('\r\n').find(row => row.startsWith('usrfs '))?.split(/\s+/);
     assert.ok(fields && Number(fields[6]) >= names.length, usage);
     await command('halt', 'System halted', false);
   });

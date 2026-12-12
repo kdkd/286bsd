@@ -1,4 +1,5 @@
 %define DIR_HEADER_BYTES 8
+DIR_SPOOL_START equ 3072
 
 vfs_open_directory:
     mov si, vfs_path
@@ -131,10 +132,16 @@ vfs_directory_spool:
     mov dx, [ss:di+2]
     shr dx, 6
     mov si, [ss:di+VFS_SIZE_HIGH]
+.root_entry:
     mov ax, STORE_SEG
     mov es, ax
 .next:
     mov bx, [vfs_dir_cursor]
+    mov di, [vfs_dir_descriptor]
+    cmp word [ss:di+VFS_SIZE], VFS_DIR_SPOOL
+    je .index
+    sub bx, DIR_SPOOL_START
+.index:
     dec bx
     cmp bx, SPOOL_WIDE_GROUPS*8
     jae vfs_directory_end
@@ -145,6 +152,14 @@ vfs_directory_spool:
     jc .advance
     cmp byte [es:di], 0
     je .advance
+    cmp word [vfs_dir_cursor], DIR_SPOOL_START
+    jb .format
+    push si
+    mov si, di
+    call spool_usr_reserved_name
+    pop si
+    jc .advance
+.format:
     cmp byte [spool_ready], SPOOL_FORMAT_DIRS
     jb .flat
     mov al, [es:di+SPOOL_PARENT_SLOT]

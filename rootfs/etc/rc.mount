@@ -8,7 +8,8 @@ while read -r -u $1 device directory fstype options ignored; do
         *)
             case "$fstype:$directory" in
                 cfroot:/) mount | grep -F -q 'cfroot on / (read-only)' ;;
-                ramfs:/tmp|ramfs:/home|spoolfs:/spool) test -d "$directory" ;;
+                ramfs:/tmp|ramfs:/home) test -d "$directory" ;;
+                usrfs:/usr) mount | grep -F -q 'usrfs on /usr (rw)' ;;
                 msdosfs:/mnt/dos) test -d "$directory" || mount_msdos ;;
                 srcfs:/usr/src) test -d /usr/src/ports || srcmount ;;
                 *) false ;;

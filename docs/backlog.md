@@ -19,7 +19,10 @@
   PATH, and enter single-user mode if a required mount fails. Keep
   `/bin` and `/sbin` sufficient for boot and recovery. Retire `/spool`
   as the normal location for user files and installed tools.
-  The fstab checks and single-user recovery work on split-shell CF builds.
+  Split-shell CF builds mount writable files under `/usr` and check
+  that the volume is available before enabling network services.
+  Shipped system directories retain their contents. Native build scripts
+  still use the `/spool` path for the same writable allocation.
 - The DOS partition mounts at `/mnt/dos`. Add mount points for more disks
   and floppies as drivers are available. Leave cd9660 for later hardware
   testing.

@@ -614,7 +614,15 @@ proc_getcwd:
 
 vfs_lookup_directory:
     call spool_path
+%ifdef CF_COMMAND_OVERLAYS
+    jc .other
+    cmp word [si-2], 'sr'
+    jne .spool
+    sub si, 4
+.other:
+%else
     jnc .spool
+%endif
     call fat_owns_path
     jnc .fat
     mov ax, ROOT_CATALOG_SEG

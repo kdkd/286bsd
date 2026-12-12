@@ -217,6 +217,10 @@ spool_commit:
 spool_path:
     cmp byte [spool_ready], 0
     je .miss
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [si], '/u'
+    je spool_usr_path
+%endif
     cmp word [si], '/s'
     jne .miss
     cmp word [si+2], 'po'
@@ -237,6 +241,60 @@ spool_path:
 .miss:
     stc
     ret
+
+%ifdef CF_COMMAND_OVERLAYS
+; The shipped subtrees and optional source volume keep their own paths.
+spool_usr_path:
+    cmp word [si+2], 'sr'
+    jne .miss
+    cmp byte [si+4], 0
+    je .root
+    cmp byte [si+4], '/'
+    jne .miss
+    push es
+    push ds
+    pop es
+    add si, 5
+    call spool_usr_reserved_name
+    pop es
+    jnc .done
+    lea si, [si-5]
+    ret
+.root:
+    lea si, [si+4]
+.done:
+    ret
+.miss:
+    stc
+    ret
+
+; Carry identifies a reserved first component in ES:SI.
+spool_usr_reserved_name:
+    push ax
+    push di
+    mov di, spool_usr_reserved
+.candidate:
+    call vfs_directory_prefix
+    jnc .reserved
+.skip:
+    mov al, [di]
+    inc di
+    test al, al
+    jnz .skip
+    cmp byte [di], 0
+    jne .candidate
+    clc
+    jmp .restore
+.reserved:
+    stc
+.restore:
+    pop di
+    pop ax
+    ret
+
+spool_usr_reserved db "bin",0,"sbin",0,"lib",0,"include",0
+                   db "share",0,"src",0,"obj",0,"local",0,0
+%endif
 
 ; Scan a basename in SI. BX is the relative record address, DI the
 ; absolute STORE offset. A free record with a live handle stays reserved.
@@ -1071,8 +1129,12 @@ proc_spool_directory:
 %ifdef CF_COMMAND_OVERLAYS
     cmp ax, SPOOL_LIST_MTIME
     je .entry
+    cmp ax, SPOOL_LIST_USR_MTIME
+    je .entry
+    cmp ax, SPOOL_CHECK_PATH
+    ja syscall.invalid
     cmp ax, SPOOL_EXEC_MODE
-    je .path
+    jae .path
 %ifdef CF_AS_STORAGE
     cmp ax, SPOOL_WORK_OPEN
     je spool_work_open
@@ -1109,6 +1171,10 @@ proc_spool_directory:
     mov word [bp+F_DX], 0
     jmp vfs_empty
 .file:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [bp+F_CX], SPOOL_CHECK_PATH
+    je vfs_empty
+%endif
     call spool_select
 %ifdef CF_COMMAND_OVERLAYS
     jnc .selected
@@ -1281,13 +1347,20 @@ proc_spool_directory:
     shl ax, 6
     mov si, ax
 %ifdef CF_COMMAND_OVERLAYS
-    cmp word [bp+F_CX], SPOOL_LIST_MTIME
-    jne .record
+    cmp word [bp+F_CX], 1
+    je .record
     push es
     push bx
     mov bx, ax
     mov ax, STORE_SEG
     mov es, ax
+    cmp word [bp+F_CX], SPOOL_LIST_USR_MTIME
+    jne .metadata
+    add si, SPOOL_STORE
+    call spool_usr_reserved_name
+    lea si, [bx]
+    jc .reserved_entry
+.metadata:
     call spool_read_exec_mode
     mov [bp+F_CX], ax
     call spool_read_mtime
@@ -1314,6 +1387,15 @@ proc_spool_directory:
     jmp vfs_empty
 
 %ifdef CF_COMMAND_OVERLAYS
+.reserved_entry:
+    pop bx
+    pop es
+    mov cx, 1
+    call vfs_user_span
+    jc syscall.invalid
+    mov byte [es:di], 0
+    jmp vfs_empty
+
 spool_exec_mode:
     call spool_find
     jc .invalid

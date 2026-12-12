@@ -166,7 +166,7 @@ async function checkSpoolUsage(command, used, available) {
     return;
   }
   const result = await command('df -i /spool', 'Mounted on');
-  const fields = result.match(/\r\nspoolfs +(\d+) +(\d+) +(\d+) +(\d+)% +(\d+) +(\d+) +(\d+)% {2}\/spool\r\n/);
+  const fields = result.match(/\r\nusrfs +(\d+) +(\d+) +(\d+) +(\d+)% +(\d+) +(\d+) +(\d+)% {2}\/usr\r\n/);
   assert.ok(fields, result);
   const capacity = Math.ceil(used * 100 / (used + available));
   assert.deepEqual(fields.slice(1).map(Number),
@@ -920,7 +920,7 @@ try {
       await command('./a.out', 'at286% ');
       await command('echo $?', '\r\n0\r\n');
 
-      await command('mount', 'spoolfs on /spool');
+      await command('mount', split ? 'usrfs on /usr' : 'spoolfs on /spool');
       await command(list + ' /', '\r\nspool\r\n');
       await checkSpoolUsage(command, 0, 56);
       await checkWorkingDirectory(command, '/mnt/dos/DOCS HELLO.TXT');

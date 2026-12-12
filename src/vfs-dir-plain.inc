@@ -172,8 +172,26 @@ vfs_directory_plain:
     mov word [vfs_dir_cursor], DIR_SOURCE_START
     jmp .next
 .source:
-    ; The source volume extends only these two subtrees.
     mov si, vfs_path
+    cmp word [si], '/u'
+    jne .source_volume
+    cmp word [si+2], 'sr'
+    jne .source_volume
+    cmp byte [si+4], 0
+    jne .source_volume
+    cmp byte [spool_ready], 0
+    je vfs_directory_end
+    cmp bx, DIR_SPOOL_START
+    jae .usr_entry
+    mov word [vfs_dir_cursor], DIR_SPOOL_START+2
+.usr_entry:
+    xor dx, dx
+    xor si, si
+    jmp vfs_directory_spool.root_entry
+.source_volume:
+    ; The source volume extends only these two subtrees.
+    push ds
+    pop es
     mov di, dir_source_prefix
     call vfs_directory_prefix
     jnc .source_entry
@@ -215,20 +233,20 @@ vfs_directory_plain:
     stc
     ret
 
-; Compare the directory path in DS:SI with a canonical subtree prefix.
+; Compare the path in ES:SI with a NUL-terminated prefix in DS:DI.
 vfs_directory_prefix:
     push si
 .next:
     mov al, [di]
     test al, al
     jz .boundary
-    cmp al, [si]
+    cmp al, [es:si]
     jne .no
     inc si
     inc di
     jmp .next
 .boundary:
-    mov al, [si]
+    mov al, [es:si]
     test al, al
     jz .yes
     cmp al, '/'

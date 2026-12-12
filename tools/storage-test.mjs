@@ -25,7 +25,7 @@ export async function checkRoot(consoleCommand, serial, hostsText = 'CF test hos
     assert.match(serial, /disk0: CF snapshots mounted on \/tmp and homes/);
     await consoleCommand('cat /etc/passwd', 'No such file');
     await consoleCommand('cat /root/auto-save', 'private autosave');
-    await consoleCommand('mount', 'spoolfs on /spool');
+    await consoleCommand('mount', process.env.BSD286_CF_SPLIT === '1' ? 'usrfs on /usr' : 'spoolfs on /spool');
     console.log('Passed: a mismatched CF root still restores snapshots and mounts the spool.');
     return false;
   }
