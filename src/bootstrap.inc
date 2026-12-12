@@ -11,14 +11,12 @@
 %define BOOT_PASS 0xff00
 %define BOOT_LABEL_NEXT 0xff02
 %define BOOT_DIVISOR 0xff04
-%define BOOT_VARIANT 0xff06
 %define BOOT_LIMIT 16
 %define BOOT_EXPECTED 18
 %define BOOT_LABEL_COUNT 20
 %define BOOT_CLOCK_PATCH 26
 %define BOOT_HEADER 32
 %define BOOT_CALL_COUNT 14
-%assign BOOT_V4_HEADER (BOOT_HEADER+2*BOOT_CALL_COUNT)
 %assign BOOT_V5_CALL_COUNT (BOOT_CALL_COUNT+0x40-0x0a)
 %assign BOOT_V5_HEADER (BOOT_HEADER+2*BOOT_V5_CALL_COUNT)
 
@@ -123,8 +121,6 @@ boot_assemble:
     call ata_transfer
     jc .failure
 .prepare:
-    mov al, [es:bootstrap_magic_end-bootstrap_magic]
-    mov [es:BOOT_VARIANT], al
     mov ax, [bootstrap_divisor]
     mov [es:BOOT_DIVISOR], ax
     push ds
@@ -160,12 +156,8 @@ boot_source_length:
     mov cx, bootstrap_magic_end-bootstrap_magic
     repe cmpsb
     jne .invalid
-    mov ax, [es:di]
-    sub ax, '2'
-    cmp ax, 3
-    ja .invalid
     mov ax, [es:bx+BOOT_LIMIT]
-    cmp ax, 33
+    cmp ax, BOOT_V5_HEADER+1
     jb .invalid
     cmp ax, 0xff00
     ja .invalid
@@ -176,13 +168,7 @@ boot_source_length:
     ret
 
 boot_pass:
-    mov si, BOOT_HEADER
-    cmp byte [BOOT_VARIANT], '4'
-    jb .start
-    mov si, BOOT_V4_HEADER
-    je .start
     mov si, BOOT_V5_HEADER
-.start:
     xor di, di
     mov bp, [BOOT_LIMIT]
     mov word [BOOT_LABEL_NEXT], 0
@@ -196,8 +182,6 @@ boot_pass:
     jae .compact
     cmp al, 9
     jbe .legacy
-    cmp byte [BOOT_VARIANT], '5'
-    jne .invalid
     add al, BOOT_CALL_COUNT-0x0a
     jmp .common_index
 .legacy:
@@ -244,8 +228,6 @@ boot_pass:
     jc .invalid
     jmp boot_rel16.emit
 .common_call:
-    cmp byte [BOOT_VARIANT], '4'
-    jb .invalid
     sub al, 0x82
 .common_index:
     mov cx, 3
@@ -285,35 +267,6 @@ boot_pass:
     jc .invalid
     jmp boot_stack_op.emit
 .repeat:
-    cmp byte [BOOT_VARIANT], '5'
-    je .output_repeat
-    cmp al, 0xef
-    ja .invalid
-    sub al, 0xd0-5
-    xor ah, ah
-    mov cx, ax
-    mov dx, si
-    add dx, 2
-    cmp dx, bp
-    ja .invalid
-    lodsw
-    cmp ax, 32
-    jb .invalid
-    mov bx, ax
-    add bx, cx
-    jc .invalid
-    mov dx, si
-    sub dx, 3
-    cmp bx, dx
-    ja .invalid
-    call boot_room
-    jc .invalid
-    push si
-    mov si, ax
-    rep movsb
-    pop si
-    jmp .next
-.output_repeat:
     cmp al, 0xf0
     jae .short_repeat
     sub al, 0xd0-5
@@ -485,13 +438,21 @@ boot_resolve:
     ret
 
 boot_symbol:
-    cmp byte [BOOT_VARIANT], '2'
-    jne .packed
-    mov bx, si
-    add bx, 2
-    cmp bx, bp
-    ja .invalid
-    lodsw
+    ; A packed reference is a biased delta or a big-endian label number.
+    cmp si, bp
+    jae .invalid
+    lodsb
+    cmp al, 0x10
+    jb .absolute
+    xor ah, ah
+    sub ax, 136
+    add ax, [BOOT_LABEL_NEXT]
+    jmp .bounds
+.absolute:
+    cmp si, bp
+    jae .invalid
+    mov ah, al
+    lodsb
 .bounds:
     cmp ax, [BOOT_LABEL_COUNT]
     jae .invalid
@@ -499,33 +460,6 @@ boot_symbol:
     shl bx, 1
     clc
     ret
-.packed:
-    ; Packed references use a biased delta or a big-endian label number.
-    cmp si, bp
-    jae .invalid
-    lodsb
-    cmp byte [BOOT_VARIANT], '5'
-    jne .v3
-    cmp al, 0x10
-    jb .absolute
-    xor ah, ah
-    sub ax, 136
-    jmp .delta
-.v3:
-    test al, al
-    js .relative
-.absolute:
-    cmp si, bp
-    jae .invalid
-    mov ah, al
-    lodsb
-    jmp .bounds
-.relative:
-    and ax, 0x7f
-    sub ax, 64
-.delta:
-    add ax, [BOOT_LABEL_NEXT]
-    jmp .bounds
 .invalid:
     stc
     ret
@@ -655,7 +589,7 @@ proc_boot_read:
 
 boot_handlers dw boot_literal,boot_fill,boot_label,boot_rel16,boot_rel8
               dw boot_mov16,boot_mov8,boot_stack_op,boot_ret
-bootstrap_magic db "286BSD-NASK-v"
+bootstrap_magic db "286BSD-NASK-v5",0
 bootstrap_magic_end:
 
 %macro bootstrap_bss 0
