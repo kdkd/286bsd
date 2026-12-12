@@ -3,7 +3,6 @@ compiler_import "CC_MACRO_KIND", CC_MACRO_KIND
 compiler_import "CC_MACRO_NAME", CC_MACRO_NAME
 compiler_import "CC_MACRO_NAME_BYTES", CC_MACRO_NAME_BYTES
 compiler_import "CC_MACRO_SIZE", CC_MACRO_SIZE
-compiler_import "CC_MACRO_SLOTS", CC_MACRO_SLOTS
 compiler_import "CC_MACRO_VALUE", CC_MACRO_VALUE
 compiler_import "CC_SOURCE_MAX", CC_SOURCE_MAX
 compiler_import "asm_prefix", asm_prefix

@@ -43,7 +43,6 @@ cc_preprocess_lines:
     jnz .line
     cmp byte [U(cc_pp_depth)], 0
     jne .invalid
-    clc
     ret
 .mapped_line:
     ; Leave the logical line number in whitespace where the directive
@@ -62,6 +61,8 @@ cc_preprocess_lines:
     loop .line_digit
     jmp .skip
 .invalid:
+    ; The diagnostic counts lines in the compacted copy.
+    mov si, di
     stc
     ret
 

@@ -361,14 +361,14 @@ cc_define_macro:
     call cc_lookup_macro
     pushf
     jnc .value
-    cmp byte [U(cc_macro_count)], CC_MACRO_SLOTS
-    jae .discard
 %ifdef CF_COMMAND_OVERLAYS
     call cc_copy_macro_name
-    jc .discard
+    jc .table_full
     sub ax, bx
     mov [bx+CC_MACRO_SIZE], ax
 %else
+    cmp byte [U(cc_macro_count)], CC_MACRO_SLOTS
+    jae .discard
     push si
     push di
     mov si, U(cc_macro_ident)
@@ -414,6 +414,10 @@ cc_define_macro:
     xor dl, dl
 %endif
 .end:
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_pp_end
+    jc .discard
+%else
     cmp byte [si], ' '
     je .space
     cmp byte [si], 9
@@ -428,6 +432,7 @@ cc_define_macro:
     je .store
     cmp byte [si], 0
     jne .discard
+%endif
 .store:
     mov [bx+CC_MACRO_VALUE], ax
 %ifdef CF_COMMAND_OVERLAYS
@@ -443,8 +448,12 @@ cc_define_macro:
 .done:
     clc
     ret
+%ifdef CF_COMMAND_OVERLAYS
+.table_full:
+    mov word [U(cc_diagnostic)], U(cc_macro_full)
+%endif
 .discard:
-    add sp, 2
+    pop ax
     stc
     ret
 

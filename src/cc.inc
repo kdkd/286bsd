@@ -256,6 +256,8 @@ cc_options_entry:
     ret
 .usage:
 %ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(cc_diagnostic)], U(syntax_msg)
+    jne .syntax
     jmp cpp_usage
 %else
     say cc_usage

@@ -123,9 +123,12 @@ Its `<string.h>` includes `strstr`, `strcpy`, `strncpy`, `strcat`, `strncat`,
 `memchr`, `memcmp`, `memcpy`, `memmove`, and `memset`.
 The disk-loaded shell accepts single and double quotes and
 backslash escapes in native arguments, executable paths, and redirection
-paths. Use `''` to pass an empty argument. The compiler accepts up to
-eight `#define` constants. Use integer constants for expressions and
-array bounds, or string constants where a character pointer is expected.
+paths. Use `''` to pass an empty argument. The disk-loaded compiler packs
+macro definitions into a 204-byte table. It can hold 24 single-letter
+macros alongside the two built-in definitions. Longer names and macros
+from included headers share that space. Put macro definitions before C
+declarations. Use integer constants for expressions and array bounds,
+or string constants where a character pointer is expected.
 On that shell, a final unquoted `&` backgrounds a native command with
 arguments. Use `jobs` and `wait PID` to check the job and its exit status.
 On CF builds, `man cc`, `man sh`, and `man intro` load their entries

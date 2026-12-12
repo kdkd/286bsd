@@ -7,6 +7,7 @@ cc_usage db "usage: cc [-o PATH] FILE.c",13,10,0
 %endif
 %ifdef CF_COMMAND_OVERLAYS
 cc_source_large db "cc: source too large",13,10,0
+cc_macro_full db "cc: macros full",13,10,0
 cc_diagnostic dw 0
 %else
 %include "cc-error-text.inc"
