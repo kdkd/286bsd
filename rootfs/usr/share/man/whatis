@@ -88,12 +88,14 @@ mktemp(1) - create a uniquely named temporary file or directory
 morse(6) - translate text and International Morse code
 mv(1) - rename or move files
 nc(1) - exchange bytes over TCP
+nl(1) - number lines
 npxbench(1) - compare coprocessor and software square roots
 ntpdate(1) - set the hardware clock from an NTP server
 od(1) - display bytes in octal, decimal, hex, or ASCII
 paste(1) - join matching lines into columns
 pipe(2) - create an anonymous pipe
 poll(2) - wait for file descriptor events
+pom(6) - display the phase of the Moon
 printf(1) - format arguments and binary bytes
 primes(6) - list prime numbers in an interval
 printf(3) - format text and numbers
@@ -147,6 +149,7 @@ waitpid(2) - collect a native child process
 wc(1) - count lines, words, and bytes
 what(1) - display SCCS identification strings
 whatis(1) - look up a manual page description by exact name
+whereis(1) - find binaries, manuals, and sources
 who(1) - display active login sessions
 whois(1) - query a WHOIS server
 xargs(1) - construct argument lists and execute commands
