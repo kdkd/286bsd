@@ -575,7 +575,8 @@ function writeSourceTree(fd, {
     }
   } else {
     file('README.md', '/usr/src/README.md');
-    tree('docs', '/usr/src/docs');
+    // Reserve the compact image's source space for code and manuals.
+    if (!embeddedShell || cfWide) tree('docs', '/usr/src/docs');
     tree('src', '/usr/src/sys/kern');
     if (shellIncludes.some(([name]) => name.startsWith('net/'))) {
       records.push({ path: '/usr/src/sys/kern/net', kind: 1 });
