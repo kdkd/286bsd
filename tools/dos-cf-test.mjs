@@ -867,12 +867,17 @@ async function checkNativeServerShell() {
       await command('cd /usr/src', prompt);
       await command('make installworld', 'installworld: run buildworld first');
       await command('echo $?', '\r\n1\r\n');
+      const flags = '-DCF_XTIDE=1 -DNE2K_BASE=0x320';
+      const preview = 'sh /usr/src/sys/kern/rebuild-shell.sh -n -f "' + flags + '" world';
+      await command('make -n NET_FLAGS="' + flags + '" buildworld', '\r\n' + preview + '\r\n');
+      await command('echo $?', '\r\n0\r\n');
     }
     await command('sh /usr/src/sys/kern/rebuild-shell.sh -n kernel', 'run a full server shell rebuild first');
     await command('echo $?', '\r\n1\r\n');
     await command('make -f /usr/src/sys/kern/Makefile.net-shell native-linked-kernel', prompt);
     assert.doesNotMatch(await command('echo $?', prompt), /\r\n0\r\n/);
-    const buildCommand = net ? 'make buildworld' : 'sh /usr/src/sys/kern/rebuild-shell.sh -n';
+    const buildCommand = net ? 'make NET_FLAGS=-DNE2K_BASE=' + ne2kBase + ' buildworld' :
+      'sh /usr/src/sys/kern/rebuild-shell.sh -n';
     const build = await command(buildCommand,
       prompt, true, 1500000);
     assert.match(build, /as: wrote \/spool\/net-obj\/resident-map\.sym/);

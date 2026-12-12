@@ -3,10 +3,10 @@ OBJ=/spool/net-obj
 NET_FLAGS=
 RESIDENT_FLAGS=
 
-.PHONY: buildworld build-server-world installworld ports
-buildworld: build-server-world
+.PHONY: buildworld all installworld ports
+buildworld: all
 
-build-server-world:
+all:
 	sh $(KERN)/rebuild-shell.sh -n -f "$(NET_FLAGS)" world
 
 installworld:
@@ -26,7 +26,7 @@ native-linked-kernel:
 	as -O -DSTORE_TAIL=1 -I $(KERN) -b -o $(OBJ)/286net.rt $(KERN)/assemble-store.s
 	cc -o /spool/shellcfg /usr/src/ports/extra/shellcfg.c
 	/spool/shellcfg -n $(KERN)/shell-cf-split.inc > $(OBJ)/linked-shell.inc
-	as -O -DREBUILT_SHELL=1 $(NET_FLAGS) -I $(KERN) -b -o $(OBJ)/linked-kernel.com $(KERN)/assemble-net.s
+	as -O -DREBUILT_SHELL $(NET_FLAGS) -I$(KERN) -b -o $(OBJ)/linked-kernel.com $(KERN)/assemble-net.s
 
 native-resident-map:
 	as -O -DNATIVE_SHELL_NET=2 $(RESIDENT_FLAGS) -I $(KERN) -b -o $(OBJ)/resident-map.sym $(KERN)/assemble-resident.s
