@@ -16,6 +16,7 @@ BSD286_TEST_TRACEROUTE=1 make test-cf-server CF_SPLIT_SHELL=1
 BSD286_TEST_UDP_SOCKET=1 make test-cf-server CF_SPLIT_SHELL=1
 make test-cf-telnet-capacity
 make test-vt-swap
+make test-ata-recovery
 make test-freedos-source FREEDOS_IMG=/path/to/x86BOOT.img
 make test-guest-freedos test-freedos-286 FREEDOS_IMG=/path/to/x86BOOT.img
 make test-dos-spoolget FREEDOS_IMG=/path/to/x86BOOT.img
@@ -174,3 +175,10 @@ boots the alternate slot, and compiles and runs a program there. It
 checks that the original boot sector and kernel stay intact, that user
 files survive both boots, and that a corrupt alternate kernel selects
 the original slot.
+
+The ATA recovery test throttles QEMU's disposable CF disk until a read
+times out. It removes the throttle and checks that the same source file
+returns the original checksum without a reboot. The driver reports the
+failed I/O and resets the channel if it remains busy or requests a data
+transfer. It allows time for each side of the software reset using PIT
+channel 0. [ATA/ATAPI-6 software reset protocol](https://www.cs.utexas.edu/~dahlin/Classes/UGOS/reading/ATA-d1410r3a.pdf)

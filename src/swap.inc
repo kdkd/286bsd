@@ -455,7 +455,8 @@ swap_transfer:
 
 ; AL is ATA READ/WRITE SECTORS, DX is volume-relative LBA, CX is sector count.
 ; Transfer a run using ES:DI on read and DS:SI on write. IRQs stay masked.
-%define ATA_POLL_PASSES 8
+; Allow a backing device time to complete the request on a fast emulator.
+%define ATA_POLL_PASSES 32
 ata_transfer:
 %ifdef CF_ROOT
     cmp word [cs:cf_volume], 0
@@ -636,15 +637,24 @@ ata_primary_command:
     ret
 .discard:
 %ifdef CF_ROOT
-    pop cx
-%endif
+    add sp, 4                  ; Keep the last controller status in AL.
+%else
     pop ax
+%endif
 .failure:
 %ifdef CF_COMMAND_OVERLAYS
     push bx
     mov bx, ata_errors
     call ata_stat_increment
     pop bx
+%endif
+%ifdef CF_ROOT
+    cmp al, 0xff
+    je .give_up
+    test al, 0x88
+    jz .give_up
+    call ata_abort_request
+.give_up:
 %endif
     pop bp
 ata_unavailable:
@@ -660,6 +670,44 @@ ata_stat_increment:
     add word [bx], 1
     adc word [bx+2], 0
     pop ds
+    ret
+%endif
+
+%ifdef CF_ROOT
+; The old command can still move from BUSY to DRQ after timing out.
+; Reset the channel before accepting another request.
+ata_abort_request:
+    pusha
+    mov dx, ATA_ALT
+    mov al, 6                  ; SRST with device interrupts disabled.
+    out dx, al
+    call ata_reset_delay
+    mov al, 2
+    out dx, al
+    call ata_reset_delay
+    call ata_wait_idle
+    popa
+    ret
+
+; Two PIT channel 0 reloads include a full count period. This covers
+; both SRST delays with the BIOS clock or the scheduler's 100 Hz timer.
+ata_reset_delay:
+    xor cx, cx
+    mov ah, 0xff
+    mov bl, 2
+.next:
+    xor al, al
+    out 0x43, al
+    in al, 0x40
+    in al, 0x40
+    cmp al, ah
+    mov ah, al
+    jbe .poll
+    dec bl
+    jz .done
+.poll:
+    loop .next
+.done:
     ret
 %endif
 

@@ -135,7 +135,9 @@ On CF builds, `man cc`, `man sh`, and `man intro` load their entries
 from the root filesystem on demand.
 
 The runtime uses a project-specific flat executable format and a
-fixed layout. The ROM tree exposes the actual startup bytes in `/lib/crt0.o`
+fixed layout. Split-shell CF builds accept native ABI 7 and later.
+Rebuild older programs with the bundled compiler or assembler.
+The ROM tree exposes the actual startup bytes in `/lib/crt0.o`
 and the runtime routines `puts`, `fputs`, `putchar`, `getchar`, `atoi`,
 `strlen`, `strcmp`, and `sleep` in `/lib/libc.a`. The compiler binds those
 routines directly. String routines accept literals and `argv[index]`.

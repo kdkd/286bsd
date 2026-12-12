@@ -12,12 +12,10 @@ exec_validate:
     jz .bad
     mov ax, [es:si+6]
     xor ax, EXEC_TAG ^ EXEC_ABI
-    sub ax, 3
-    cmp ax, EXEC_ABI-3
+    sub ax, 7
+    cmp ax, EXEC_ABI-7
     ja .bad
-    xchg ax, di
-    shl di, 1
-    cmp dx, [cs:exec_text_limits+di]
+    cmp dx, EXEC_TEXT_BYTES
     ja .bad
     mov di, [es:si+4]
     cmp di, executable_end-literal_buffer
@@ -34,54 +32,12 @@ exec_validate:
     stc
     ret
 
-; Indexed by the executable ABI version starting at version 3.
-exec_text_limits:
-    dw EXEC_LEGACY_TEXT_BYTES, EXEC_PREVIOUS_TEXT_BYTES
-    dw EXEC_CF_V5_TEXT_BYTES, EXEC_CF_V6_TEXT_BYTES
-    dw EXEC_TEXT_BYTES, EXEC_TEXT_BYTES, EXEC_TEXT_BYTES
-%if $-exec_text_limits != 2*(EXEC_ABI-2)
-    %error Native executable limits must cover every accepted ABI
-%endif
-
 ; Deploy a validated DS:SI executable into the worker segment in ES.
+; ABI 7 and later place literals and the shared runtime at fixed addresses.
 exec_copy_image:
     mov cx, [si+2]
     mov dx, [si+4]
-    mov ax, [si+6]
-    xor ax, EXEC_TAG ^ EXEC_ABI
     mov di, worker_literals
-    cmp ax, 7
-    jae .copy
-    ; Install libc at the original address, then clear the literal sector.
-    ; A v6 literal sector covers the current address of the libc extension.
-    mov di, EXEC_CF_V5_EXT
-    cmp ax, 6
-    jne .restore_libc
-    mov di, EXEC_CF_V6_EXT
-.restore_libc:
-    pusha
-    push ds
-    mov ax, STORE_SEG
-    mov ds, ax
-    mov si, VFS_WORKER_EXT
-    lea ax, [di+worker_getchar_dispatch_offset]
-    mov [es:worker_getchar_operand], ax
-    mov cx, worker_extensions_bytes
-    rep movsb
-    add di, 512-worker_extensions_bytes
-    xor ax, ax
-    mov cx, 256
-    rep stosw
-    pop ds
-    popa
-    add di, 512
-    cmp ax, 5
-    jae .copy
-    mov di, worker_text+EXEC_PREVIOUS_TEXT_BYTES
-    cmp ax, 3
-    jne .copy
-    sub di, EXEC_PREVIOUS_TEXT_BYTES-EXEC_LEGACY_TEXT_BYTES
-.copy:
     push di
     add si, EXEC_HEADER
     mov di, worker_text

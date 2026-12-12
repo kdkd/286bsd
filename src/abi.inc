@@ -422,10 +422,6 @@
 %define HOME_PATH_BYTES 15
 %define EXEC_LEGACY_TEXT_BYTES 768
 %define EXEC_PREVIOUS_TEXT_BYTES 1008
-%define EXEC_CF_V5_TEXT_BYTES 2560
-%define EXEC_CF_V5_EXT 3072
-%define EXEC_CF_V6_TEXT_BYTES 3072
-%define EXEC_CF_V6_EXT 3584
 %ifdef CF_COMMAND_OVERLAYS
     %define EXEC_ABI 9
     ; Allow a full 4 KiB staged executable with a 512-byte data sector.

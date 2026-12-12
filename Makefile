@@ -387,6 +387,12 @@ test-vt-swap:
 	    $(MAKE) cf-boot CF_NET=0 CF_VT_SWAP=1 DISK="$$scratch/disk.img" && \
 	    BSD286_CF_SPLIT=$(CF_SPLIT_SHELL) $(NODE) tools/console.mjs $(QEMU) virtual-cf "$$scratch/disk.img"
 
+.PHONY: test-ata-recovery
+test-ata-recovery:
+	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
+	    $(MAKE) cf-boot CF_NET=0 CF_VT_SWAP=1 CF_SPLIT_SHELL=1 CF_WIDE=1 DISK="$$scratch/disk.img" && \
+	    $(NODE) tools/ata-recovery-test.mjs "$(QEMU)" "$$scratch/disk.img"
+
 .PHONY: test-bmp
 test-bmp:
 	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
