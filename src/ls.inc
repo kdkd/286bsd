@@ -16,6 +16,8 @@
 %define LS_COMMAS 128
 %define LS_COLOR 1
 %define LS_PRINTABLE 2
+%define LS_BLOCKS 4
+%define LS_BLOCK_WIDTH 8
 %define LS_RECENT_DAYS 182
 %define LSE_LOW 2
 %define LSE_HIGH 4
@@ -63,115 +65,41 @@ cmd_ls:
     lodsb
     cmp al, ' '
     jbe .next_operand
-    cmp al, 'a'
-    jne .almost_all
-    or byte [U(ls_flags)], LS_ALL | LS_DOTS
-    jmp .flag
-.almost_all:
-    cmp al, 'A'
-    jne .directory
-    and byte [U(ls_flags)], 0xff-LS_DOTS
-    or byte [U(ls_flags)], LS_ALL
+    cmp al, 'd'
+    je .directory
+    cmp al, 'G'
+    je .color
+    cmp al, 'q'
+    je .printable
+    cmp al, 's'
+    je .blocks
+    mov bx, U(ls_options)
+.option:
+    cmp al, [bx]
+    je .apply
+    add bx, 5
+    cmp byte [bx], 0
+    jne .option
+    jmp ls_bad_usage
+.apply:
+    mov ax, [bx+1]
+    and [U(ls_flags)], ax
+    mov ax, [bx+3]
+    or [U(ls_flags)], ax
     jmp .flag
 .directory:
-    cmp al, 'd'
-    jne .classify
     mov byte [U(ls_directory_only)], 1
     jmp .flag
-.classify:
-    cmp al, 'F'
-    jne .color
-    and byte [U(ls_extended_flags)], 0xff-LS_DIR_SUFFIX
-    jmp .mark
 .color:
-    cmp al, 'G'
-    jne .printable
     cmp byte [U(ls_output_kind)], 0
     jne .flag
     or byte [U(ls_name_flags)], LS_COLOR
     jmp .flag
 .printable:
-    cmp al, 'q'
-    jne .dir_suffix
     or byte [U(ls_name_flags)], LS_PRINTABLE
     jmp .flag
-.dir_suffix:
-    cmp al, 'p'
-    jne .long
-    or byte [U(ls_extended_flags)], LS_DIR_SUFFIX
-.mark:
-    or byte [U(ls_flags)], LS_MARK
-    jmp .flag
-.long:
-    cmp al, 'l'
-    jne .columns
-    and byte [U(ls_extended_flags)], 0xff-LS_COMMAS
-    and byte [U(ls_flags)], 0xff-LS_COLUMNS
-    or byte [U(ls_flags)], LS_LONG
-    jmp .flag
-.columns:
-    cmp al, 'C'
-    jne .across
-    and byte [U(ls_extended_flags)], 0xff-LS_ACROSS
-    jmp .enable_columns
-.across:
-    cmp al, 'x'
-    jne .one
-    or byte [U(ls_extended_flags)], LS_ACROSS
-.enable_columns:
-    and byte [U(ls_extended_flags)], 0xff-LS_COMMAS
-    and byte [U(ls_flags)], 0xff-LS_LONG
-    or byte [U(ls_flags)], LS_COLUMNS
-    jmp .flag
-.one:
-    cmp al, '1'
-    jne .commas
-    and byte [U(ls_extended_flags)], 0xff-LS_COMMAS
-    jmp short .disable_columns
-.commas:
-    cmp al, 'm'
-    jne .reverse
-    or byte [U(ls_extended_flags)], LS_COMMAS
-.disable_columns:
-    and byte [U(ls_flags)], ~(LS_LONG | LS_COLUMNS)
-    jmp .flag
-.reverse:
-    cmp al, 'r'
-    jne .time
-    or byte [U(ls_flags)], LS_REVERSE
-    jmp .flag
-.time:
-    cmp al, 't'
-    jne .size
-    and byte [U(ls_flags)], 0xff-LS_SIZE
-    or byte [U(ls_flags)], LS_MTIME
-    jmp .flag
-.size:
-    cmp al, 'S'
-    jne .full_time
-    and byte [U(ls_flags)], 0xff-LS_MTIME
-    or byte [U(ls_flags)], LS_SIZE
-    jmp .flag
-.full_time:
-    cmp al, 'T'
-    jne .no_sort
-    or byte [U(ls_extended_flags)], LS_FULL_TIME
-    jmp .flag
-.no_sort:
-    cmp al, 'f'
-    jne .recursive
-    or byte [U(ls_extended_flags)], LS_NO_SORT
-    or byte [U(ls_flags)], LS_ALL | LS_DOTS
-    jmp .flag
-.recursive:
-    cmp al, 'R'
-    jne .human_size
-    or byte [U(ls_extended_flags)], LS_RECURSIVE
-    jmp .flag
-.human_size:
-    cmp al, 'h'
-    jne ls_bad_usage
-    or byte [U(ls_extended_flags)], LS_HUMAN_SIZE
+.blocks:
+    or byte [U(ls_name_flags)], LS_BLOCKS
     jmp .flag
 .next_operand:
     test al, al
@@ -316,6 +244,7 @@ ls_split_directories:
     jmp .next
 .file:
     call ls_name_length
+    call ls_block_width
     cmp ax, [U(ls_width)]
     jbe .advance
     mov [U(ls_width)], ax
@@ -370,6 +299,13 @@ ls_tree:
 .collected:
     cmp byte [U(ls_overflow)], 0
     jne .stream
+    mov al, [U(ls_is_directory)]
+    cmp al, [U(ls_directory_only)]
+    jbe .emit
+    test byte [U(ls_name_flags)], LS_BLOCKS
+    jz .emit
+    call ls_block_total
+.emit:
     call ls_emit
     call ls_recursive_enabled
     jz ok
@@ -577,6 +513,7 @@ ls_collect:
     cmp dx, U(cc_source)+CC_SOURCE_MAX+1
     ja .overflow
     mov [U(ls_end)], dx
+    call ls_block_width
     cmp ax, [U(ls_width)]
     jbe .store
     mov [U(ls_width)], ax
@@ -749,6 +686,7 @@ ls_emit:
 ls_padding:
     lea si, [bx+LSE_NAME]
     call ls_name_length
+    call ls_block_width
     mov cx, [U(ls_width)]
     sub cx, ax
     xor dx, dx
@@ -814,6 +752,7 @@ ls_comma_finish:
 ls_comma_prefix:
     pusha
     call ls_name_length
+    call ls_block_width
     mov bx, ax
     call ls_suffix
     test al, al
@@ -865,6 +804,19 @@ ls_print_item:
 .mode_check:
     push si
     push dx
+    test byte [U(ls_name_flags)], LS_BLOCKS
+    jz .long
+    push dx
+    push ax
+    push cx
+    call ls_block_count
+    mov cx, LS_BLOCK_WIDTH-1
+    call pager_dword_field
+    call print_space
+    pop cx
+    pop ax
+    pop dx
+.long:
     test byte [U(ls_flags)], LS_LONG
     jz .name
     push ax
@@ -885,6 +837,53 @@ ls_print_item:
     call ls_suffix
     test al, al
     jnz print_char
+    ret
+
+ls_block_width:
+    test byte [U(ls_name_flags)], LS_BLOCKS
+    jz .done
+    add ax, LS_BLOCK_WIDTH
+.done:
+    ret
+
+; Convert the byte count in AX:CX to logical 512-byte blocks in DX:AX.
+ls_block_count:
+    xchg ax, cx
+    add ax, 511
+    adc cx, 0
+    rcr cx, 1
+    rcr ax, 1
+    mov dx, cx
+    mov cx, 8
+.shift:
+    shr dx, 1
+    rcr ax, 1
+    loop .shift
+    ret
+
+ls_block_total:
+    pusha
+    xor di, di
+    xor bp, bp
+    mov si, [U(ls_head)]
+.next:
+    test si, si
+    jz .print
+    mov ax, [si+LSE_HIGH]
+    mov cx, [si+LSE_LOW]
+    call ls_block_count
+    add di, ax
+    adc bp, dx
+    mov si, [si]
+    jmp .next
+.print:
+    say ls_total
+    mov ax, di
+    mov dx, bp
+    xor cx, cx
+    call pager_dword_field
+    say newline
+    popa
     ret
 
 ls_color_name:
@@ -1212,6 +1211,33 @@ ls_date_gap_full times 8 db ' '
 ls_date_gap times 13 db ' '
     db 0
 
+%macro ls_option 5
+    db %1
+    dw ~((%2) | ((%3) << 8)), (%4) | ((%5) << 8)
+%endmacro
+
+; The main and extended flags below are adjacent bytes of one word.
+; Each option carries the word masks to clear and then set.
+ls_options:
+    ls_option 'a', 0, 0, LS_ALL | LS_DOTS, 0
+    ls_option 'A', LS_DOTS, 0, LS_ALL, 0
+    ls_option 'F', 0, LS_DIR_SUFFIX, LS_MARK, 0
+    ls_option 'p', 0, 0, LS_MARK, LS_DIR_SUFFIX
+    ls_option 'l', LS_COLUMNS, LS_COMMAS, LS_LONG, 0
+    ls_option 'C', LS_LONG, LS_COMMAS | LS_ACROSS, LS_COLUMNS, 0
+    ls_option 'x', LS_LONG, LS_COMMAS, LS_COLUMNS, LS_ACROSS
+    ls_option '1', LS_LONG | LS_COLUMNS, LS_COMMAS, 0, 0
+    ls_option 'm', LS_LONG | LS_COLUMNS, 0, 0, LS_COMMAS
+    ls_option 'r', 0, 0, LS_REVERSE, 0
+    ls_option 't', LS_SIZE, 0, LS_MTIME, 0
+    ls_option 'S', LS_MTIME, 0, LS_SIZE, 0
+    ls_option 'T', 0, 0, 0, LS_FULL_TIME
+    ls_option 'f', 0, 0, LS_ALL | LS_DOTS, LS_NO_SORT
+    ls_option 'R', 0, 0, 0, LS_RECURSIVE
+    ls_option 'h', 0, 0, 0, LS_HUMAN_SIZE
+    db 0
+%unmacro ls_option 5
+
 ls_flags db 0
 ls_extended_flags db 0
 ls_name_flags db 0
@@ -1231,10 +1257,11 @@ ls_comma_width dw 0
 ls_comma_column dw 0
 ls_dots db "..",0
 ls_size_units db "KMG"
-ls_usage db "usage: ls [-1ACFGRSTadfhlmpqrtx] [PATH ...]",13,10,0
+ls_usage db "usage: ls [-1ACFGRSTadfhlmpqrstx] [PATH ...]",13,10,0
 ls_dir_color db 27,"[1;34m",0
 ls_exec_color db 27,"[1;31m",0
 ls_color_reset db 27,"[0m",0
+ls_total db "total ",0
 ls_heading db ":",13,10,0
 ls_error_prefix db "ls: ",0
 ls_error_message db ": No such file or directory",13,10,0

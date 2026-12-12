@@ -4,7 +4,7 @@ NAME
      ls - list directory contents
 
 SYNOPSIS
-     ls [-1ACFGRSTadfhlmpqrtx] [path ...]
+     ls [-1ACFGRSTadfhlmpqrstx] [path ...]
 
 DESCRIPTION
      List a file, a directory's contents, or the current directory when
@@ -29,6 +29,8 @@ DESCRIPTION
      -p   Mark directories with /.
      -q   Show a question mark for each nonprinting byte in a filename.
      -r   Reverse the selected sort order.
+     -s   Show file lengths rounded up to 512-byte blocks. Print a
+          total for each directory that fits in the sort buffer.
      -t   Sort by modification time, most recent first. Entries without
           timestamps follow dated entries.
      -x   Print sorted entries across each row.

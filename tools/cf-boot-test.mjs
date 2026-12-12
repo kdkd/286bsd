@@ -2879,6 +2879,44 @@ async function checkLsHumanSizes(serial) {
   console.log('Passed: ls -lh rounds CF sizes across byte and decimal boundaries.');
 }
 
+async function checkLsBlocks(serial) {
+  const clean = readFileSync(disk);
+  const content = join(scratch, 'ls-block-count');
+  const directory = '/spool/blocks';
+  const cases = [['a', 0, 0], ['b', 1, 1], ['c', 511, 1], ['d', 512, 1], ['e', 513, 2], ['f', 65535, 128]];
+  const field = count => String(count).padStart(7) + ' ';
+  const rows = cases.map(([name, , count]) => field(count) + name);
+  try {
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('mkdir ' + directory, prompt);
+      await command('echo $?', '\r\n0\r\n');
+    });
+    for (const [name, size] of cases) {
+      writeFileSync(content, Buffer.alloc(size));
+      execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'blocks/' + name, content]);
+    }
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('ls -s1 ' + directory, '\r\ntotal 133\r\n' + rows.join('\r\n') + '\r\n');
+      await command('ls -sx ' + directory, '\r\ntotal 133\r\n' + rows.join('  ') + '\r\n');
+      await command('ls -sm ' + directory, '\r\ntotal 133\r\n' + rows.join(', ') + '\r\n');
+      const full = await command('ls -sl ' + directory, prompt);
+      assert.match(full, /\r\n    128 -rw-r--r-- +65535 .* f\r\n/);
+      const file = directory + '/e';
+      const single = await command('ls -s1 ' + file, '\r\n' + field(2) + file + '\r\n');
+      const direct = await command('ls -sd1 ' + directory, '\r\n' + field(0) + directory + '\r\n');
+      assert.ok(!single.includes('total ') && !direct.includes('total '));
+      await command('ls -sx ' + directory + ' ' + file + ' ' + directory + '/f',
+        '\r\n' + field(2) + file + '  ' + field(128) + directory + '/f\r\n\r\n' +
+        directory + ':\r\ntotal 133\r\n');
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: ls -s rounds lengths to 512-byte blocks, totals directories, and keeps columns aligned.');
+}
+
 async function checkLsTimestampAge(serial) {
   const clean = readFileSync(disk);
   const timed = [...serial, '-rtc', 'base=2024-07-07T12:00:00,clock=vm'];
@@ -10876,6 +10914,7 @@ try {
     await checkWhoStamp(serial);
     await checkLastStamps(serial);
     await checkLsHumanSizes(serial);
+    await checkLsBlocks(serial);
     await checkLsTimestampAge(serial);
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
