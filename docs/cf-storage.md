@@ -238,7 +238,9 @@ The starting path has depth zero, and FAT directory walks stop
 descending at the requested maximum depth.
 
 Extra root banks take sectors from the end of the source area, before
-the spool. The partition image provides a shared `/spool` with 56
+the spool. Optional programs and data such as `banner` and its font
+load on demand from the same CF volume that provides `/usr/src`.
+The partition image provides a shared `/spool` with 56
 disk-backed slots.
 Each file can hold up to 65,535 bytes. Native programs can
 create, read, overwrite, append, seek, and truncate its files. The shell

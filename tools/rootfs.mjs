@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
-import { checksumWords, rootBankSectors, sectorBytes } from './cf-layout.mjs';
+import { checksumWords, rootBankSectors, sectorBytes, sourceBackedRootFiles } from './cf-layout.mjs';
 import { writeGeneratedFile } from './generated-file.mjs';
 
 const directories = new Set([
@@ -38,7 +38,6 @@ const romHeaders = new Map([
 const bufferedRootLimit = 2048;
 const diskBankBytes = rootBankSectors * sectorBytes;
 const systemPathLimit = 63;
-const binaryRootFiles = new Set(['/usr/share/games/banner.font']);
 const diskOnlyFiles = new Set(['/etc/rc.conf', '/usr/include/sys/stat.h']);
 const inetDirectory = '/usr/include/netinet';
 const splitOnlyDirectories = new Set(['/usr/include/arpa', '/usr/share/man/man2', '/usr/share/man/man3',
@@ -87,9 +86,9 @@ function readTree(diskPath, guestPath) {
     const diskOnly = splitOnly || diskOnlyFiles.has(guestEntry);
     if (entry.isDirectory()) {
       readTree(diskEntry, guestEntry);
-    } else if (entry.isFile() && (!rom || !diskOnly)) {
+    } else if (entry.isFile() && !sourceBackedRootFiles.includes(guestEntry) && (!rom || !diskOnly)) {
       const file = (rom && romHeaders.get(guestEntry)) || diskEntry;
-      const bytes = !rom || binaryRootFiles.has(guestEntry) ? readFileSync(file) :
+      const bytes = !rom ? readFileSync(file) :
         Buffer.from(readFileSync(file, 'utf8').replace(/\r?\n/g, '\r\n'), 'utf8');
       nodes.push({ name: guestEntry, kind: 'FS_TEXT', bytes, splitOnly });
     }

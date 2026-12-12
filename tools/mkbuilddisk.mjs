@@ -5,7 +5,7 @@ import {
   bootLba, bootMagic, bootMax, checksumOffset, checksumWords, generationOffset,
   groupCount, groupSectors, rootLba, rootSourceLba, sectorBytes, spoolDirectoryMagic, spoolLba,
   networkStore, netCatalogLba, netRuntimeLba, shellBinary, shellEnd, shellLayoutMagic, shellLayoutOffset, shellLba, shellMagic,
-  shellStoreLayout, sourceLba,
+  shellStoreLayout, sourceBackedRootFiles, sourceLba,
   spoolMagic, spoolWideMagic, volumeSectors, sourceVolumeSectors, splitVolumeSectors,
   wideGroupCount, wideVolumeSectors, maxVolumeSectors, terminalCount, volumeMagic,
   vtSwapGeometryOffset, vtSwapLba, vtSwapMagic,
@@ -596,6 +596,9 @@ function writeSourceTree(fd, {
         !path.endsWith('-test.mjs') && !hostTools.has(path.split('/').at(-1)));
     }
     tree('manuals', '/usr/share/man/man1');
+    for (const path of sourceBackedRootFiles) {
+      records.push({ path, kind: 10, content: readFileSync('rootfs' + path) });
+    }
     tree('vendor/freebsd-2.2.8', '/usr/src/freebsd-2.2.8', (path) => path !== '/usr/src/freebsd-2.2.8/gnu');
   }
   const portBin = process.env.BSD286_PORT_BIN_DIR;
