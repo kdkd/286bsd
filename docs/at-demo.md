@@ -169,6 +169,14 @@ C program from the same directory. The AT served a JSON report from
 the content type, the physical NE2000 MAC address, and the live memory
 and spool counts. The CF driver reported zero ATA transfer errors.
 
+The Z33X update preserved the writable state and booted from FreeDOS.
+The shell ran a 31 KiB native executable from `/dos` and reported its
+exit status of 77. A separate guest Telnet session ran `uname -a` and
+found the `col(1)` manual in the read-only system tree. The ported
+`col` reduced a backspace overstrike to its final character on the
+serial console. The CF driver reported zero ATA transfer errors after
+these checks.
+
 The native assembler completed the server compiler's symbol layout on
 the AT in about 28 minutes. Its `cksum` result was `2598612059 16824`,
 matching QEMU with the same sources and input map. `vmstat -s` counted
