@@ -1,0 +1,26 @@
+LAM(1)  286BSD General Commands
+
+     lam [-f WIDTH[.MAX] | -p WIDTH[.MAX]] [-s SEP] [-t CHAR] FILE ...
+
+     Join corresponding records from each file into one output line.
+     Use - for standard input. Repeated - operands read consecutive
+     records from the same stream.
+
+     -f WIDTH[.MAX]  Set the minimum field width and optional maximum.
+                     Prefix WIDTH with - for left alignment, or 0 for
+                     zero padding on the left.
+     -p WIDTH[.MAX]  Also pad fields after that input reaches EOF.
+     -s SEP          Insert SEP before the next field. Use it after the
+                     last file to append SEP to each output record.
+     -t CHAR         Use CHAR as the next file's record terminator.
+                     The output omits its usual trailing newline.
+
+     Uppercase -F, -P, -S and -T apply their settings to later files
+     until replaced. A lowercase setting applies to the next file only.
+     Default records accept LF and CRLF. Field widths are at most 512.
+     Specify MAX to consume a longer record and keep only its prefix.
+
+     lam names -s: values
+     lam -p12.12 names -s ' ' values
+
+     See also column(1), join(1), and paste(1).
