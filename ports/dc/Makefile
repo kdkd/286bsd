@@ -12,6 +12,7 @@ BC_FILES = bcdefs.h config.h const.h global.h number.c number.h proto.h version.
 SOURCES = $(addprefix $(HISTORICAL)/dc/,$(DC_SOURCES) $(DC_HEADERS)) \
 	$(addprefix $(HISTORICAL)/bc/,$(BC_FILES))
 PATCH = ports/dc/286bsd.patch
+NUMBER_PATCH = ports/ia16-number.patch
 FLAGS = -std=gnu89 -march=i286 -mcmodel=tiny -mcdecl -mprotected-mode \
 	-Os -ffreestanding -ffunction-sections -fdata-sections
 INCLUDES = -I$(BUILD)/layout/include -Irootfs/usr/include
@@ -22,9 +23,10 @@ OBJECTS = $(addprefix $(BUILD)/,$(MODULES:.c=.o)) $(BUILD)/ctype.o
 all: $(BUILD)/dc
 prepare: $(BUILD)/sources.stamp $(BUILD)/layout/crt.asm
 
-$(BUILD)/sources.stamp: $(SOURCES) $(PATCH)
+$(BUILD)/sources.stamp: $(SOURCES) $(PATCH) $(NUMBER_PATCH)
 	mkdir -p "$(BUILD)/src"
 	cp $(SOURCES) "$(BUILD)/src/"
+	patch -s -t -p1 -d "$(BUILD)/src" < "$(NUMBER_PATCH)"
 	patch -s -t -p1 -d "$(BUILD)/src" < "$(PATCH)"
 	touch "$@"
 

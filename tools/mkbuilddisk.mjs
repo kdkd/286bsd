@@ -546,7 +546,8 @@ function writeSourceTree(fd, {
     '/usr/src/ports/spool-update.inc',
     '/usr/src/ports/Makefile.cf', '/usr/src/ports/install-cf.sh',
     '/usr/src/ports/install-server.sh', '/usr/src/ports/install-workstation.sh']);
-  tree('ports', '/usr/src/ports', (path) => path !== '/usr/src/ports/dc' && (!forDos || !cfPorts.has(path)));
+  const hostPorts = new Set(['/usr/src/ports/bc', '/usr/src/ports/dc', '/usr/src/ports/ia16-number.patch']);
+  tree('ports', '/usr/src/ports', (path) => !hostPorts.has(path) && (!forDos || !cfPorts.has(path)));
   if (forDos) {
     const vendor = '/usr/src/freebsd-2.2.8';
     records.push({ path: vendor, kind: 1 }, { path: vendor + '/usr.bin', kind: 1 });

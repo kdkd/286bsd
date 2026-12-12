@@ -245,3 +245,19 @@ at286% echo $?
 
 The tests removed the temporary files. The ATA driver reported zero
 transfer errors, and a separate LAN client fetched the AT's demo page.
+
+The AT ran the optional GNU bc 1.03 port on the same boot. The sine
+calculation used the math library from FreeBSD 2.2.8 and the worker's
+decimal arithmetic.
+
+at286% cksum /usr/bc-at
+2977896653 30307 /usr/bc-at
+at286% time echo '2^200' | /usr/bc-at
+1606938044258990275541962092341162602522202993782792835301376
+real 0.31
+at286% time echo 's(1)' | /usr/bc-at -l
+.84147098480789650665
+real 3.95
+at286% time echo 'scale=20; sqrt(2)' | /usr/bc-at
+1.41421356237309504880
+real 0.49

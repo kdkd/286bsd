@@ -6,77 +6,10 @@
  #endif
 +
 +/* Bound intermediate sizes on the 16-bit worker heap. */
-+#define DC_DIGITS_LIMIT 4096
++#define BC_DIGITS_LIMIT 4096
 +#define DC_SCALE_LIMIT 1024
 +#define DC_STRING_LIMIT 16384
 +#define DC_EXEC_LIMIT 16
---- a/number.c
-+++ b/number.c
-@@ -57,6 +57,11 @@
- {
-   bc_num temp;
- 
-+  if (length < 1 || scale < 0 || (long)length + scale > DC_DIGITS_LIMIT)
-+    {
-+      rt_error ("number exceeds the digit limit");
-+      exit (EXIT_FAILURE);
-+    }
-   temp = (bc_num) malloc (sizeof(bc_struct)+length+scale);
-   if (temp == NULL) out_of_memory ();
-   temp->n_sign = PLUS;
-@@ -162,12 +167,13 @@
-   /* Extract the int value, ignore the fraction. */
-   val = 0;
-   nptr = num->n_value;
--  for (index=num->n_len; (index>0) && (val<=(LONG_MAX/10)); index--)
--    val = val*10 + *nptr++;
--
--  /* Check for overflow.  If overflow, return zero. */
--  if (index>0) val = 0;
--  if (val < 0) val = 0;
-+  for (index=num->n_len; index>0; index--)
-+    {
-+      int digit = *nptr++;
-+      if (val > LONG_MAX/10 || (val == LONG_MAX/10 && digit > LONG_MAX%10))
-+        return 0;
-+      val = val*10 + digit;
-+    }
- 
-   /* Return the value. */
-   if (num->n_sign == PLUS)
-@@ -972,8 +978,12 @@
-    if (num2->n_scale != 0)
-      rt_warn ("non-zero scale in exponent");
-    exponent = num2long (num2);
--   if (exponent == 0 && (num2->n_len > 1 || num2->n_value[0] != 0))
-+   if (exponent < -32767L || exponent > 32767L ||
-+       (exponent == 0 && (num2->n_len > 1 || num2->n_value[0] != 0)))
-+     {
-        rt_error ("exponent too large in raise");
-+       exit (EXIT_FAILURE);
-+     }
- 
-    /* Special case if exponent is a zero. */
-    if (exponent == 0)
-@@ -1146,7 +1156,7 @@
-   int len, ix;
- 
-   if (space) (*out_char) (' ');
--  sprintf (digits, "%ld", val);
-+  snprintf (digits, sizeof(digits), "%ld", val);
-   len = strlen (digits);
-   while (size > len)
-     {
---- a/proto.h
-+++ b/proto.h
-@@ -156,5 +156,7 @@
- _PROTOTYPE(int yylex, (void));
- 
- /* Other things... */
-+#ifndef __ia16__
- _PROTOTYPE (int getopt, (int, char *[], CONST char *));
-+#endif
- 
 --- a/dc-eval.c
 +++ b/dc-eval.c
 @@ -24,6 +24,7 @@

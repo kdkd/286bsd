@@ -1,0 +1,829 @@
+--- a/bc.y
++++ b/bc.y
+@@ -34,6 +34,7 @@
+ %}
+ 
+ %start program
++%expect 1
+ 
+ %union {
+ 	char	 *s_value;
+@@ -78,7 +79,7 @@
+ /*     'return', 'for', 'if', 'while', 'sqrt', 'else' 	*/
+ %token <i_value> Scale    Ibase    Obase    Auto  Read
+ /*     'scale', 'ibase', 'obase', 'auto', 'read' 	*/
+-%token <i_value> Warranty, Halt, Last, Continue, Print, Limits
++%token <i_value> Warranty Halt Last Continue Print Limits
+ /*     'warranty', 'halt', 'last', 'continue', 'print', 'limits'   */
+ 
+ /* Types of all other things. */
+@@ -167,8 +168,7 @@
+ 				yyerror ("Break outside a for/while");
+ 			      else
+ 				{
+-				  sprintf (genstr, "J%1d:", break_label);
+-				  generate (genstr);
++				  format_code ("J%1d:", break_label);
+ 				}
+ 			    }
+ 			| Continue
+@@ -178,8 +178,7 @@
+ 				yyerror ("Continue outside a for");
+ 			      else
+ 				{
+-				  sprintf (genstr, "J%1d:", continue_label);
+-				  generate (genstr);
++				  format_code ("J%1d:", continue_label);
+ 				}
+ 			    }
+ 			| Quit
+@@ -201,37 +200,32 @@
+ 				warn ("Comparison in first for expression");
+ 			      $4 = next_label++;
+ 			      if ($4 < 0)
+-				sprintf (genstr, "N%1d:", $4);
++				format_code ("N%1d:", $4);
+ 			      else
+-				sprintf (genstr, "pN%1d:", $4);
+-			      generate (genstr);
++				format_code ("pN%1d:", $4);
+ 			    }
+ 			  opt_expression ';'
+ 			    {
+ 			      if ($7 < 0) generate ("1");
+ 			      $7 = next_label++;
+-			      sprintf (genstr, "B%1d:J%1d:", $7, break_label);
+-			      generate (genstr);
++			      format_code ("B%1d:J%1d:", $7, break_label);
+ 			      $<i_value>$ = continue_label;
+ 			      continue_label = next_label++;
+-			      sprintf (genstr, "N%1d:", continue_label);
+-			      generate (genstr);
++			      format_code ("N%1d:", continue_label);
+ 			    }
+ 			  opt_expression ')'
+ 			    {
+ 			      if ($10 > 1)
+ 				warn ("Comparison in third for expression");
+ 			      if ($10 < 0)
+-				sprintf (genstr, "J%1d:N%1d:", $4, $7);
++				format_code ("J%1d:N%1d:", $4, $7);
+ 			      else
+-				sprintf (genstr, "pJ%1d:N%1d:", $4, $7);
+-			      generate (genstr);
++				format_code ("pJ%1d:N%1d:", $4, $7);
+ 			    }
+ 			  statement
+ 			    {
+-			      sprintf (genstr, "J%1d:N%1d:",
++			      format_code ("J%1d:N%1d:",
+ 				       continue_label, break_label);
+-			      generate (genstr);
+ 			      break_label = $1;
+ 			      continue_label = $<i_value>9;
+ 			    }
+@@ -239,32 +233,27 @@
+ 			    {
+ 			      $3 = if_label;
+ 			      if_label = next_label++;
+-			      sprintf (genstr, "Z%1d:", if_label);
+-			      generate (genstr);
++			      format_code ("Z%1d:", if_label);
+ 			    }
+ 			  statement  opt_else
+ 			    {
+-			      sprintf (genstr, "N%1d:", if_label); 
+-			      generate (genstr);
++			      format_code ("N%1d:", if_label);
+ 			      if_label = $3;
+ 			    }
+ 			| While 
+ 			    {
+ 			      $1 = next_label++;
+-			      sprintf (genstr, "N%1d:", $1);
+-			      generate (genstr);
++			      format_code ("N%1d:", $1);
+ 			    }
+ 			'(' expression 
+ 			    {
+ 			      $4 = break_label; 
+ 			      break_label = next_label++;
+-			      sprintf (genstr, "Z%1d:", break_label);
+-			      generate (genstr);
++			      format_code ("Z%1d:", break_label);
+ 			    }
+ 			')' statement
+ 			    {
+-			      sprintf (genstr, "J%1d:N%1d:", $1, break_label);
+-			      generate (genstr);
++			      format_code ("J%1d:N%1d:", $1, break_label);
+ 			      break_label = $4;
+ 			    }
+ 			| '{' statement_list '}'
+@@ -290,8 +279,7 @@
+ 			    {
+ 			      warn ("else clause in if statement");
+ 			      $1 = next_label++;
+-			      sprintf (genstr, "J%d:N%1d:", $1, if_label); 
+-			      generate (genstr);
++			      format_code ("J%d:N%1d:", $1, if_label);
+ 			      if_label = $1;
+ 			    }
+ 			  statement
+@@ -300,10 +288,9 @@
+ 			    {
+ 			      /* Check auto list against parameter list? */
+ 			      check_params ($4,$8);
+-			      sprintf (genstr, "F%d,%s.%s[",
++			      format_code ("F%d,%s.%s[",
+ 				       lookup($2,FUNCTDEF), 
+ 				       arg_str ($4), arg_str ($8));
+-			      generate (genstr);
+ 			      free_args ($4);
+ 			      free_args ($8);
+ 			      $1 = next_label;
+@@ -346,8 +333,7 @@
+ 			    }
+ 			| NAME '[' ']'
+ 			    {
+-			      sprintf (genstr, "K%d:", -lookup ($1,ARRAY));
+-			      generate (genstr);
++			      format_code ("K%d:", -lookup ($1,ARRAY));
+ 			      $$ = nextarg (NULL,1);
+ 			    }
+ 			| argument_list ',' expression
+@@ -357,8 +343,7 @@
+ 			    }
+ 			| argument_list ',' NAME '[' ']'
+ 			    {
+-			      sprintf (genstr, "K%d:", -lookup ($3,ARRAY));
+-			      generate (genstr);
++			      format_code ("K%d:", -lookup ($3,ARRAY));
+ 			      $$ = nextarg ($1,1);
+ 			    }
+ 			;
+@@ -385,10 +370,9 @@
+ 			      if ($2 != '=')
+ 				{
+ 				  if ($1 < 0)
+-				    sprintf (genstr, "DL%d:", -$1);
++				    format_code ("DL%d:", -$1);
+ 				  else
+-				    sprintf (genstr, "l%d:", $1);
+-				  generate (genstr);
++				    format_code ("l%d:", $1);
+ 				}
+ 			    }
+ 			  expression
+@@ -396,14 +380,12 @@
+ 			      if ($4 > 1) warn("comparison in assignment");
+ 			      if ($2 != '=')
+ 				{
+-				  sprintf (genstr, "%c", $2);
+-				  generate (genstr);
++				  format_code ("%c", $2);
+ 				}
+ 			      if ($1 < 0)
+-				sprintf (genstr, "S%d:", -$1);
++				format_code ("S%d:", -$1);
+ 			      else
+-				sprintf (genstr, "s%d:", $1);
+-			      generate (genstr);
++				format_code ("s%d:", $1);
+ 			      $$ = 0;
+ 			    }
+ 			;
+@@ -411,29 +393,25 @@
+ 			    {
+ 			      warn("&& operator");
+ 			      $2 = next_label++;
+-			      sprintf (genstr, "DZ%d:p", $2);
+-			      generate (genstr);
++			      format_code ("DZ%d:p", $2);
+ 			    }
+ 			  expression
+ 			    {
+-			      sprintf (genstr, "DZ%d:p1N%d:", $2, $2);
+-			      generate (genstr);
++			      format_code ("DZ%d:p1N%d:", $2, $2);
+ 			      $$ = $1 | $4;
+ 			    }
+ 			| expression OR
+ 			    {
+ 			      warn("|| operator");
+ 			      $2 = next_label++;
+-			      sprintf (genstr, "B%d:", $2);
+-			      generate (genstr);
++			      format_code ("B%d:", $2);
+ 			    }
+ 			  expression
+  			    {
+ 			      int tmplab;
+ 			      tmplab = next_label++;
+-			      sprintf (genstr, "B%d:0J%d:N%d:1N%d:",
++			      format_code ("B%d:0J%d:N%d:1N%d:",
+ 				       $2, tmplab, $2, tmplab);
+-			      generate (genstr);
+ 			      $$ = $1 | $4;
+ 			    }
+ 			| NOT expression
+@@ -482,9 +460,7 @@
+ 			    }
+ 			| expression MUL_OP expression
+ 			    {
+-			      genstr[0] = $2;
+-			      genstr[1] = 0;
+-			      generate (genstr);
++			      format_code ("%c", $2);
+ 			      $$ = $1 | $3;
+ 			    }
+ 			| expression '^' expression
+@@ -501,10 +477,9 @@
+ 			    {
+ 			      $$ = 1;
+ 			      if ($1 < 0)
+-				sprintf (genstr, "L%d:", -$1);
++				format_code ("L%d:", -$1);
+ 			      else
+-				sprintf (genstr, "l%d:", $1);
+-			      generate (genstr);
++				format_code ("l%d:", $1);
+ 			    }
+ 			| NUMBER
+ 			    {
+@@ -529,16 +504,15 @@
+ 			      $$ = 1;
+ 			      if ($3 != NULL)
+ 				{ 
+-				  sprintf (genstr, "C%d,%s:",
++				  format_code ("C%d,%s:",
+ 					   lookup ($1,FUNCT),
+ 					   call_str ($3));
+ 				  free_args ($3);
+ 				}
+ 			      else
+ 				{
+-				  sprintf (genstr, "C%d:", lookup ($1,FUNCT));
++				  format_code ("C%d:", lookup ($1,FUNCT));
+ 				}
+-			      generate (genstr);
+ 			    }
+ 			| INCR_DECR named_expression
+ 			    {
+@@ -546,41 +520,37 @@
+ 			      if ($2 < 0)
+ 				{
+ 				  if ($1 == '+')
+-				    sprintf (genstr, "DA%d:L%d:", -$2, -$2);
++				    format_code ("DA%d:L%d:", -$2, -$2);
+ 				  else
+-				    sprintf (genstr, "DM%d:L%d:", -$2, -$2);
++				    format_code ("DM%d:L%d:", -$2, -$2);
+ 				}
+ 			      else
+ 				{
+ 				  if ($1 == '+')
+-				    sprintf (genstr, "i%d:l%d:", $2, $2);
++				    format_code ("i%d:l%d:", $2, $2);
+ 				  else
+-				    sprintf (genstr, "d%d:l%d:", $2, $2);
++				    format_code ("d%d:l%d:", $2, $2);
+ 				}
+-			      generate (genstr);
+ 			    }
+ 			| named_expression INCR_DECR
+ 			    {
+ 			      $$ = 1;
+ 			      if ($1 < 0)
+ 				{
+-				  sprintf (genstr, "DL%d:x", -$1);
+-				  generate (genstr); 
++				  format_code ("DL%d:x", -$1);
+ 				  if ($2 == '+')
+-				    sprintf (genstr, "A%d:", -$1);
++				    format_code ("A%d:", -$1);
+ 				  else
+-				      sprintf (genstr, "M%d:", -$1);
++				      format_code ("M%d:", -$1);
+ 				}
+ 			      else
+ 				{
+-				  sprintf (genstr, "l%d:", $1);
+-				  generate (genstr);
++				  format_code ("l%d:", $1);
+ 				  if ($2 == '+')
+-				    sprintf (genstr, "i%d:", $1);
++				    format_code ("i%d:", $1);
+ 				  else
+-				    sprintf (genstr, "d%d:", $1);
++				    format_code ("d%d:", $1);
+ 				}
+-			      generate (genstr);
+ 			    }
+ 			| Length '(' expression ')'
+ 			    { generate ("cL"); $$ = 1;}
+--- a/bcdefs.h
++++ b/bcdefs.h
+@@ -28,6 +28,7 @@
+ 
+ /* Include the configuration file. */
+ #include "config.h"
++#define warn bc_warn
+ 
+ /* Standard includes for all files. */
+ #include <stdio.h>
+--- a/config.h
++++ b/config.h
+@@ -2,3 +2,5 @@
+ #ifndef __STDC__
+ #define VARARGS
+ #endif
++
++#define BC_DIGITS_LIMIT 4096
+--- a/const.h
++++ b/const.h
+@@ -38,9 +38,9 @@
+ /* Define constants in some reasonable size.  The next 4 constants are
+    POSIX constants. */
+ #if !defined(_POSIX_SOURCE)
+-#define BC_BASE_MAX   INT_MAX
+-#define BC_SCALE_MAX  INT_MAX
+-#define BC_STRING_MAX INT_MAX
++#define BC_BASE_MAX   999
++#define BC_SCALE_MAX  1024
++#define BC_STRING_MAX  4096
+ 
+ /* Definitions for arrays. */
+ 
+@@ -55,17 +55,17 @@
+ 
+ /* Other BC limits defined but not part of POSIX. */
+ 
+-#define BC_LABEL_GROUP 64
+-#define BC_LABEL_LOG    6
+-#define BC_MAX_SEGS    16    /* Code segments. */
+-#define BC_SEG_SIZE  1024
+-#define BC_SEG_LOG     10
++#define BC_LABEL_GROUP 16
++#define BC_LABEL_LOG    4
++#define BC_MAX_SEGS    32    /* Code segments. */
++#define BC_SEG_SIZE   256
++#define BC_SEG_LOG      8
+ 
+ /* Maximum number of variables, arrays and functions and the
+    allocation increment for the dynamic arrays. */
+ 
+-#define MAX_STORE   32767
+-#define STORE_INCR     32
++#define MAX_STORE   128
++#define STORE_INCR      8
+ 
+ /* Other interesting constants. */
+ 
+--- a/execute.c
++++ b/execute.c
+@@ -27,25 +27,11 @@
+ *************************************************************************/
+ 
+ #include "bcdefs.h"
+-#include <signal.h>
++
+ #include "global.h"
+ #include "proto.h"
+ 
+ 
+-/* The SIGINT interrupt handling routine. */
+-
+-int had_sigint;
+-
+-void
+-stop_execution (sig)
+-     int sig;
+-{
+-  had_sigint = TRUE;
+-  printf ("\n");
+-  rt_error ("interrupted execution");
+-}
+-
+-
+ /* Get the current byte and advance the PC counter. */
+ 
+ unsigned char
+@@ -83,13 +69,6 @@
+   runtime_error = FALSE;
+   init_num (&temp_num);
+ 
+-  /* Set up the interrupt mechanism for an interactive session. */
+-  if (interactive)
+-    {
+-      signal (SIGINT, stop_execution);
+-      had_sigint = FALSE;
+-    }
+-
+   while (pc.pc_addr < functions[pc.pc_func].f_code_size && !runtime_error)
+     {
+       inst = byte(&pc);
+@@ -224,7 +203,6 @@
+ 		default:  break;
+ 		}
+ 	    }
+-	if (interactive) fflush (stdout);
+ 	break;
+ 
+       case 'R' : /* Return from function */
+@@ -259,7 +237,6 @@
+ 	out_num (ex_stack->s_num, o_base, out_char);
+ 	if (inst == 'W') out_char ('\n');
+ 	store_var (3);  /* Special variable "last". */
+-	if (interactive) fflush (stdout);
+ 	break;
+ 
+       case 'c' : /* Call special function. */
+@@ -334,7 +311,6 @@
+ 
+       case 'w' : /* Write a string to the output. */
+ 	while ((ch = byte(&pc)) != '"') out_char (ch);
+-	if (interactive) fflush (stdout);
+ 	break;
+ 
+       case 'x' : /* Exchange Top of Stack with the one under the tos. */
+@@ -536,14 +512,7 @@
+ 
+   /* Clean up the execution stack. */
+   while (ex_stack != NULL) pop();
+-
+-  /* Clean up the interrupt stuff. */
+-  if (interactive)
+-    {
+-      signal (SIGINT, use_quit);
+-      if (had_sigint)
+-	printf ("Interruption completed.\n");
+-    }
++  free_num (&temp_num);
+ }
+ 
+ 
+--- a/global.h
++++ b/global.h
+@@ -40,7 +40,6 @@
+ EXTERN int next_label;
+ 
+ /* Byte code character storage.  Used in many places for generation of code. */
+-EXTERN char genstr[80];
+ 
+ /* Count of characters printed to the output in compile_only mode. */
+ EXTERN int out_count;
+--- a/load.c
++++ b/load.c
+@@ -124,7 +124,7 @@
+ long
+ long_val (str)
+      char **str;
+-{ int  val = 0;
++{ long val = 0;
+   char neg = FALSE;
+ 
+   if (**str == '-')
+@@ -217,7 +217,7 @@
+ 		    exit(1);
+ 		  }
+ 		addbyte ( (char) label_no & 0xFF);
+-		addbyte ( (char) label_no >> 8);
++		addbyte ( (char) (label_no >> 8));
+ 		break;
+ 
+ 	      case 'F':  /* A function, get the name and initialize it. */
+--- a/main.c
++++ b/main.c
+@@ -27,7 +27,8 @@
+ *************************************************************************/
+ 
+ #include "bcdefs.h"
+-#include <signal.h>
++#include <unistd.h>
++#include <getopt.h>
+ #include "global.h"
+ #include "proto.h"
+ 
+@@ -86,10 +87,6 @@
+   init_storage();
+   init_load();
+ 
+-  /* Set up interrupts to print a message. */
+-  if (interactive)
+-    signal (SIGINT, use_quit);
+-
+   /* Initialize the front end. */
+   init_tree();
+   init_gen ();
+@@ -101,13 +98,13 @@
+     exit (1);
+ 
+   /* Do the parse. */
+-  yyparse ();
++  ch = yyparse ();
+ 
+   /* End the compile only output with a newline. */
+   if (compile_only)
+     printf ("\n");
+ 
+-  exit (0);
++  exit (ch);
+ }
+ 
+ 
+@@ -146,16 +143,18 @@
+ #else
+       /* Load the code from a precompiled version of the math libarary. */
+       extern char libmath[];
+-      char tmp;
+       /* These MUST be in the order of first mention of each function.
+ 	 That is why "a" comes before "c" even though "a" is defined after
+ 	 after "c".  "a" is used in "s"! */
+-      tmp = lookup ("e", FUNCT);
+-      tmp = lookup ("l", FUNCT);
+-      tmp = lookup ("s", FUNCT);
+-      tmp = lookup ("a", FUNCT);
+-      tmp = lookup ("c", FUNCT);
+-      tmp = lookup ("j", FUNCT);
++      lookup (strcopyof ("e"), FUNCT);
++      lookup (strcopyof ("l"), FUNCT);
++      lookup (strcopyof ("s"), FUNCT);
++      lookup (strcopyof ("a"), FUNCT);
++      lookup (strcopyof ("c"), FUNCT);
++      lookup (strcopyof ("j"), FUNCT);
++      /* The stock math bytecode uses local variable slots through 14. */
++      while (v_count <= 14)
++        more_variables ();
+       load_code (libmath);
+ #endif
+     }
+@@ -193,12 +192,3 @@
+ }
+ 
+ 
+-/* Message to use quit.  */
+-
+-void
+-use_quit (sig)
+-     int sig;
+-{
+-  printf ("\n(interrupt) use quit to exit.\n");
+-  signal (SIGINT, use_quit);
+-}
+--- a/storage.c
++++ b/storage.c
+@@ -61,7 +61,7 @@
+ }
+ 
+ /* Three functions for increasing the number of functions, variables, or
+-   arrays that are needed.  This adds another 32 of the requested object. */
++   arrays that are needed.  This adds STORE_INCR of the requested object. */
+ 
+ void
+ more_functions (VOID)
+@@ -93,6 +93,7 @@
+   for (; indx1 < f_count; indx1++)
+     {
+       f = &functions[indx1];
++      f_names[indx1] = NULL;
+       f->f_defined = FALSE;
+       for (indx2 = 0; indx2 < BC_MAX_SEGS; indx2++)
+ 	f->f_body [indx2] = NULL;
+@@ -129,12 +130,17 @@
+   v_names = (char **) bc_malloc (v_count*sizeof(char *));
+ 
+   /* Copy the old variables. */
+-  for (indx = 3; indx < old_count; indx++)
+-    variables[indx] = old_var[indx];
++  for (indx = 0; indx < old_count; indx++)
++    {
++      variables[indx] = old_var[indx];
++      v_names[indx] = old_names[indx];
++    }
+ 
+-  /* Initialize the new elements. */
+   for (; indx < v_count; indx++)
+-    variables[indx] = NULL;
++    {
++      variables[indx] = NULL;
++      v_names[indx] = NULL;
++    }
+ 
+   /* Free the old elements. */
+   if (old_count != 0)
+@@ -163,13 +169,17 @@
+   a_names = (char **) bc_malloc (a_count*sizeof(char *));
+ 
+   /* Copy the old arrays. */
+-  for (indx = 1; indx < old_count; indx++)
+-    arrays[indx] = old_ary[indx];
++  for (indx = 0; indx < old_count; indx++)
++    {
++      arrays[indx] = old_ary[indx];
++      a_names[indx] = old_names[indx];
++    }
+ 
+-
+-  /* Initialize the new elements. */
+-  for (; indx < v_count; indx++)
+-    arrays[indx] = NULL;
++  for (; indx < a_count; indx++)
++    {
++      arrays[indx] = NULL;
++      a_names[indx] = NULL;
++    }
+ 
+   /* Free the old elements. */
+   if (old_count != 0)
+--- a/util.c
++++ b/util.c
+@@ -75,38 +75,37 @@
+ static char *arglist1 = NULL, *arglist2 = NULL;
+ 
+ 
+-/* make_arg_str does the actual construction of the argument string.
+-   ARGS is the pointer to the list and LEN is the maximum number of
+-   characters needed.  1 char is the minimum needed.
+- */
+-
+-_PROTOTYPE (static char *make_arg_str, (arg_list *args, int len));
+-
++/* The parser builds the list in reverse order. Fill its string from the end. */
+ static char *
+-make_arg_str (args, len)
+-      arg_list *args;
+-      int len;
++make_arg_str (arg_list *args)
+ {
+-  char *temp;
+-  char sval[20];
++  arg_list *arg;
++  char *text, *end, *out;
++  char number[8];
++  size_t len;
++  int count = 0;
+ 
+-  /* Recursive call. */
+-  if (args != NULL)
+-    temp = make_arg_str (args->next, len+11);
+-  else
++  for (arg = args; arg != NULL; arg = arg->next)
++    ++count;
++  if (count > MAX_STORE)
+     {
+-      temp = (char *) bc_malloc (len);
+-      *temp = 0;
+-      return temp;
++      yyerror ("Too many function parameters or local variables");
++      exit (1);
+     }
+-
+-  /* Add the current number to the end of the string. */
+-  if (len != 1)
+-    sprintf (sval, "%d,", args->av_name);
+-  else
+-    sprintf (sval, "%d", args->av_name);
+-  temp = strcat (temp, sval);
+-  return (temp);
++  text = bc_malloc (count * sizeof(number) + 1);
++  end = text + count * sizeof(number);
++  *end = 0;
++  out = end;
++  for (arg = args; arg != NULL; arg = arg->next)
++    {
++      if (out != end)
++        *--out = ',';
++      len = snprintf (number, sizeof(number), "%d", arg->av_name);
++      out -= len;
++      memcpy (out, number, len);
++    }
++  memmove (text, out, end - out + 1);
++  return text;
+ }
+ 
+ char *
+@@ -116,7 +115,7 @@
+   if (arglist2 != NULL)
+     free (arglist2);
+   arglist2 = arglist1;
+-  arglist1 = make_arg_str (args, 1);
++  arglist1 = make_arg_str (args);
+   return (arglist1);
+ }
+ 
+@@ -531,11 +530,11 @@
+ 	  return (-id->a_name);
+ 	}
+       id->a_name = next_array++;
+-      a_names[id->a_name] = name;
+       if (id->a_name < MAX_STORE)
+ 	{
+ 	  if (id->a_name >= a_count)
+ 	    more_arrays ();
++          a_names[id->a_name] = name;
+ 	  return (-id->a_name);
+ 	}
+       yyerror ("Too many array variables");
+@@ -543,20 +542,18 @@
+ 
+     case FUNCT:
+     case FUNCTDEF:
+-      if (id->f_name != 0)
+-	{
+-	  free(name);
+-	  /* Check to see if we are redefining a math lib function. */
+-	  if (use_math && namekind == FUNCTDEF && id->f_name <= 6)
+-	    id->f_name = next_func++;
+-	  return (id->f_name);
+-	}
++      if (id->f_name != 0 &&
++          !(use_math && namekind == FUNCTDEF && id->f_name <= 6))
++        {
++          free (name);
++          return (id->f_name);
++        }
+       id->f_name = next_func++;
+-      f_names[id->f_name] = name;
+       if (id->f_name < MAX_STORE)
+ 	{
+ 	  if (id->f_name >= f_count)
+ 	    more_functions ();
++          f_names[id->f_name] = name;
+ 	  return (id->f_name);
+ 	}
+       yyerror ("Too many functions");
+@@ -569,11 +566,11 @@
+ 	  return (id->v_name);
+ 	}
+       id->v_name = next_var++;
+-      v_names[id->v_name - 1] = name;
+       if (id->v_name <= MAX_STORE)
+ 	{
+ 	  if (id->v_name >= v_count)
+ 	    more_variables ();
++          v_names[id->v_name] = name;
+ 	  return (id->v_name);
+ 	}
+       yyerror ("Too many variables");
+@@ -776,7 +773,7 @@
+ #else
+   va_start (args);
+ #endif
+-  vsprintf (error_mesg, mesg, args);
++  vsnprintf (error_mesg, sizeof(error_mesg), mesg, args);
+   va_end (args);
+ 
+   fprintf (stderr, "Runtime error (func=%s, adr=%d): %s\n",
+@@ -812,9 +809,26 @@
+ #else
+   va_start (args);
+ #endif
+-  vsprintf (error_mesg, mesg, args);
++  vsnprintf (error_mesg, sizeof(error_mesg), mesg, args);
+   va_end (args);
+ 
+   fprintf (stderr, "Runtime warning (func=%s, adr=%d): %s\n",
+ 	   f_names[pc.pc_func], pc.pc_addr, error_mesg);
+ }
++
++/* Format a complete bytecode record before handing it to the loader. */
++void
++format_code (const char *format, ...)
++{
++  char code[192];
++  int count;
++  va_list args;
++
++  va_start (args, format);
++  count = vsnprintf (code, sizeof(code), format, args);
++  va_end (args);
++  if (count < 0 || count >= (int)sizeof(code))
++    yyerror ("function declaration or call is too long");
++  else
++    generate (code);
++}
+--- a/proto.h
++++ b/proto.h
+@@ -52,7 +52,6 @@
+ #endif
+ 
+ /* From execute.c */
+-_PROTOTYPE(void stop_execution, (int));
+ _PROTOTYPE(unsigned char byte, (program_counter *pc));
+ _PROTOTYPE(void execute, (void));
+ _PROTOTYPE(char prog_char, (void));
+@@ -97,7 +96,6 @@
+ _PROTOTYPE(int main, (int argc , char *argv []));
+ _PROTOTYPE(int open_new_file, (void));
+ _PROTOTYPE(void new_yy_file, (FILE *file));
+-_PROTOTYPE(void use_quit, (int));
+ 
+ /* From number.c */
+ _PROTOTYPE(void free_num, (bc_num *num));
+@@ -160,3 +158,5 @@
+ _PROTOTYPE (int getopt, (int, char *[], CONST char *));
+ #endif
+ 
++
++void format_code (const char *, ...);

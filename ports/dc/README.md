@@ -29,7 +29,8 @@ shell escapes are unavailable.
 The original code and licenses are in `vendor/freebsd-2.2.8/gnu/usr.bin`.
 The port stays in the host checkout so the CF releases retain room for
 the native rebuild sources.
-The build applies `286bsd.patch` to a copy of the two source directories.
+The build applies the shared number library patch and `286bsd.patch`
+to a copy of the two source directories.
 The `prepare` target in this directory's Makefile stages the same sources
 and generates the GCC IA-16 layout for a DOS toolchain build.
 [GCC IA-16 DOS toolchain instructions](../../docs/ia16.md#use-the-dos-toolchain-from-macos)
