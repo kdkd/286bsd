@@ -132,7 +132,6 @@ overlay_command cmd_dot, CF_FILES_OVERLAY, overlay_dot
 overlay_command script_child_frame, CF_FILES_OVERLAY, overlay_child_frame
 overlay_command script_dot_finish, CF_FILES_OVERLAY, overlay_dot_finish
 overlay_command script_read_error, CF_FILES_OVERLAY, overlay_script_read_error
-overlay_command script_recursive_error, CF_FILES_OVERLAY, overlay_script_recursive_error
 overlay_command cmd_return, 5, overlay_return
 overlay_command cmd_eval, 3, overlay_eval
 overlay_command cmd_exec, 3, overlay_exec
@@ -227,7 +226,14 @@ overlay_command script_open_stdin, 5, overlay_script_open_stdin
 overlay_command script_case_stdin, 5, overlay_case_stdin
 overlay_command script_select_stdin, 5, overlay_select_stdin
 overlay_command command_list_error, 5, overlay_list_error
-overlay_command script_check_shebang, 2, overlay_script_shebang
+; A command lookup from the files overlay can use its local parser.
+script_validate_shebang:
+    cmp byte [U(overlay_current)], CF_FILES_OVERLAY+1
+    jne .load
+    jmp overlay_script_interpreter
+.load:
+    overlay_call CF_FILES_OVERLAY, overlay_script_interpreter
+
 overlay_command script_print_usage, 2, overlay_script_usage
 overlay_command script_exit_status, 5, overlay_script_exit
 %ifdef CF_NATIVE_SOCKETS

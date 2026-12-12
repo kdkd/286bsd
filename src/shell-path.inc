@@ -14,7 +14,12 @@ path_exec_lookup:
     inc cx
     jmp .name
 .name_end:
+%ifdef CF_COMMAND_OVERLAYS
+    test cx, cx
+    jz .missing
+%else
     jcxz .missing
+%endif
     dec si
     mov [U(exec_lookup_args)], si
     mov [U(exec_path_name_size)], cx
@@ -68,9 +73,25 @@ path_exec_lookup:
     je .next
 %endif
     call native_open_file
+%ifdef CF_COMMAND_OVERLAYS
+    jc .script
+    call exec_lookup_image
+    jnc .found
+.script:
+    cmp byte [U(exec_path_scripts)], 0
+    je .next
+    mov si, U(exec_lookup_path)
+    call script_check_shebang
+    test ax, ax
+    jnz .next
+    inc ax
+    clc
+    ret
+%else
     jc .next
     call exec_lookup_image
     jnc .found
+%endif
 .next:
     mov si, [U(exec_path_next)]
 %ifdef CF_COMMAND_OVERLAYS
@@ -85,6 +106,9 @@ path_exec_lookup:
     ret
 
 exec_path_set db 0
+%ifdef CF_COMMAND_OVERLAYS
+exec_path_scripts db 0
+%endif
 exec_path_name dw 0
 exec_path_name_size dw 0
 exec_path_next dw 0

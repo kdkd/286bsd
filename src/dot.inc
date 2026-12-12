@@ -214,11 +214,6 @@ overlay_child_frame:
     mov ax, 1
     ret
 
-overlay_script_recursive_error:
-    say dot_recursive
-    mov ax, 1
-    ret
-
 overlay_script_read_error:
     say dot_read_error
     ret
@@ -228,6 +223,5 @@ dot_next dw 0
 dot_usage db "usage: . FILE",13,10,0
 dot_context db "sh: source a file outside pipes and redirections",13,10,0
 dot_frame_full db "sh: no space for another sourced file",13,10,0
-dot_recursive db "sh: invoke a nested script with sh FILE",13,10,0
 dot_read_error db "sh: bad script line or disk read",13,10,0
 child_frame_full db "sh: no space to nest another script",13,10,0

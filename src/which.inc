@@ -156,8 +156,10 @@ which_lookup:
     ; All commands in the system directories are in the catalogue above.
     test byte [U(which_query)], WHICH_STANDARD
     jnz .missing
-%endif
+    call exec_lookup_script
+%else
     call exec_lookup
+%endif
     jc .missing
     mov si, [U(exec_lookup_args)]
     call skip_spaces

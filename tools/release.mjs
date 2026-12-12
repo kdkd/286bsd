@@ -770,7 +770,10 @@ try {
       await command('cp /usr/src/examples/autoconf/' + name + ' .');
     }
     await command('export CC=cc');
-    const configured = await command('sh configure', 'creating Makefile');
+    await command('chmod +x configure');
+    await command('export PATH=.:$PATH');
+    await command('command -v configure', '\r\n./configure\r\n');
+    const configured = await command('configure', 'creating Makefile');
     assert.match(configured, /checking whether the C compiler \(cc +\) works\.\.\. yes/);
     await command('make', 'cc: wrote buildhello');
     await command('./buildhello', '\r\nConfigured value 286\r\n');

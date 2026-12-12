@@ -22,6 +22,8 @@ script_here_document:
 .ordinary:
     jmp ok
 
+%include "script-shebang.inc"
+
 ; The document is pipeline input, even with redirected shell output.
 script_here_print:
     xor bx, bx

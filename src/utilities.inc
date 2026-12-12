@@ -65,7 +65,8 @@ cmd_shell:
     cmp byte [U(substitution_active)], 0
     jne substitute_syntax
     cmp byte [U(script_active)], 0
-    jne .recursive
+    jne script_nested_exec
+.exec_args:
     call script_store_exec_args
     jmp .arguments_ready
 .file_args:
@@ -291,10 +292,8 @@ cmd_shell:
 %endif
 %endif
     ret
+%ifndef CF_COMMAND_OVERLAYS
 .recursive:
-%ifdef CF_COMMAND_OVERLAYS
-    jmp script_recursive_error
-%else
     say script_recursive
     mov ax, 1
     ret
@@ -371,18 +370,31 @@ mount_run_script:
     call cmd_shell
     jmp script_stdin.close
 
+script_nested_exec:
+    mov di, U(cmd_shell.exec_args)
+    jmp script_nested_invoke
 script_nested_start:
+    mov di, U(cmd_shell.shell_operands)
+script_nested_invoke:
+    push di
+    push cx
     call script_child_frame
+    pop cx
+    pop di
     test ax, ax
     jnz .done
+    push di
+    push cx
     push si
     mov di, 1
     call subshell_save
     pop si
+    pop cx
+    pop di
     test ax, ax
     jz .full
     push ax
-    call cmd_shell.shell_operands
+    call di
     pop cx
     call restore_saved_shell
     jmp script_dot_start.finish

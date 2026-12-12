@@ -3664,6 +3664,54 @@ async function checkDotCommand(serial) {
   console.log('Passed: dot reads scripts from PATH and RAM, shares shell state, and returns the requested status.');
 }
 
+async function checkPathScripts(serial) {
+  const clean = readFileSync(disk);
+  const sources = [
+    ['path-tool', ['#!/bin/sh',
+      ...Array.from({ length: 120 }, () => '# Padding beyond the small executable buffer.'),
+      'echo "tool $0 [$1] [$2] export=$PUBLIC local=$PRIVATE"',
+      'PUBLIC=changed', 'exit 19', '']],
+    ['path-parent', ['export PUBLIC=parent', 'PRIVATE=kept',
+      'tool "from parent" "" || echo "child=$?"',
+      '/spool/path-bin/tool explicit same || echo "explicit=$?"',
+      'echo "parent export=$PUBLIC local=$PRIVATE"', '']],
+  ];
+  try {
+    for (const [name, lines] of sources) {
+      const source = join(scratch, name);
+      writeFileSync(source, lines.join('\n'));
+      execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, source]);
+    }
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('mkdir /spool/path-first', prompt);
+      await command('mkdir /spool/path-bin', prompt);
+      await command('write /spool/path-first/tool ordinary text', prompt);
+      await command('cp /spool/path-tool /spool/path-bin/tool', prompt);
+      await command('chmod +x /spool/path-first/tool /spool/path-bin/tool', prompt);
+      await command('export PATH=/spool/path-first:/spool/path-bin:/bin:/usr/bin', prompt);
+      await command('which tool', '\r\n/spool/path-bin/tool\r\n');
+      await command('command -v tool', '\r\n/spool/path-bin/tool\r\n');
+      await command('type tool', '\r\ntool is /spool/path-bin/tool\r\n');
+      await command('command tool "top level" "" > /spool/path-result', prompt);
+      await command('echo $?', '\r\n19\r\n');
+      await command('cat /spool/path-result', '\r\ntool /spool/path-bin/tool [top level] [] export= local=\r\n');
+      await command('sh /spool/path-parent',
+        '\r\ntool /spool/path-bin/tool [from parent] [] export=parent local=\r\nchild=19\r\n' +
+        'tool /spool/path-bin/tool [explicit] [same] export=parent local=\r\nexplicit=19\r\n' +
+        'parent export=parent local=kept\r\n');
+      await command('chmod -x /spool/path-bin/tool', prompt);
+      await command('tool denied', '\r\nsh: command not found\r\n');
+      await command('echo $?', '\r\n127\r\n');
+      await command('command -v tool', prompt);
+      await command('echo $?', '\r\n1\r\n');
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: PATH discovers shell scripts, preserves argument words and parent state, and skips scripts with execution disabled.');
+}
+
 async function checkNestedScripts(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'source-frame');
@@ -10868,6 +10916,7 @@ try {
     await checkMakeConditionals(serial);
     await checkConfigureProbe(serial);
     await checkDotCommand(serial);
+    await checkPathScripts(serial);
     await checkNestedScripts(serial);
     await checkCaseScripts(serial);
     await checkWordSubstitution(serial);

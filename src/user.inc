@@ -403,13 +403,26 @@ execute_line:
     cmp word [si], 0x2f2e
     je cmd_runfile
 %endif
+%ifdef CF_COMMAND_OVERLAYS
+    call exec_lookup_script
+    jc .unknown
+    test ax, ax
+    jnz .script
+%else
     call exec_lookup
     jc .unknown
+%endif
     mov dx, si
     mov word [U(native_name)], U(exec_lookup_path)
     mov si, [U(exec_lookup_args)]
     call skip_spaces
     jmp start_program
+%ifdef CF_COMMAND_OVERLAYS
+.script:
+    mov si, U(exec_lookup_path)
+    mov cx, [U(exec_lookup_args)]
+    jmp cmd_shell_exec
+%endif
 .unknown:
     say unknown_msg
     mov ax, 127
@@ -1046,7 +1059,17 @@ native_open_file equ open_file
 %endif
 
 ; Search a bare command in the configured path or the caller's private bin.
+%ifdef CF_COMMAND_OVERLAYS
+exec_lookup_script:
+    mov al, 1
+    jmp short exec_lookup.mode
+%endif
 exec_lookup:
+%ifdef CF_COMMAND_OVERLAYS
+    xor al, al
+.mode:
+    mov [U(exec_path_scripts)], al
+%endif
 %ifdef SHELL_FULL
     cmp byte [U(exec_path_set)], 0
     jne path_exec_lookup
@@ -1093,7 +1116,11 @@ exec_lookup_image:
     jne .missing
     call native_abi_match
     jne .missing
+%ifdef CF_COMMAND_OVERLAYS
+    xor ax, ax
+%else
     clc
+%endif
     ret
 .missing:
     stc

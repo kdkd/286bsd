@@ -36,6 +36,7 @@ binary_tool_data
 %include "which.inc"
 %undef cmd_which
 %include "dot.inc"
+%include "script-interpreter.inc"
 %include "time-pipeline.inc"
 %define cmd_run overlay_run
 %include "run-volatile.inc"

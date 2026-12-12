@@ -22,6 +22,7 @@ shell_import "files_disk_input_operand", disk_input_operand
 shell_import "files_dot_depth", dot_depth
 shell_import "files_dot_exit", dot_exit
 shell_import "files_exec_lookup", exec_lookup
+shell_import "files_exec_lookup_script", exec_lookup_script
 shell_import "files_exec_lookup_args", exec_lookup_args
 shell_import "files_exec_lookup_image", exec_lookup_image
 shell_import "files_exec_lookup_path", exec_lookup_path
@@ -110,6 +111,7 @@ shell_import "files_script_depth", script_depth
 shell_import "files_script_dot_start", script_dot_start
 shell_import "files_script_end", script_end
 shell_import "files_script_inline_next", script_inline_next
+shell_import "files_script_interpreter", script_interpreter
 shell_import "files_script_loop_inline", script_loop_inline
 shell_import "files_script_loop_next", script_loop_next
 shell_import "files_script_next", script_next
