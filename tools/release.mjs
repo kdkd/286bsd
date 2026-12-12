@@ -412,6 +412,11 @@ async function installWorkstation(image) {
     await command('yes BSD | command -- command /usr/bin/head -n 2', '\r\nBSD\r\nBSD\r\n');
     await command('tput cols', '\r\n80\r\n');
     await command('tput li | cat', '\r\n25\r\n');
+    await command('tput -T ansi setaf 3', '\x1b[33m');
+    await command('tput -T ansi rmso', '\x1b[27m');
+    await command('tput -T vt100 rmso', '\x1b[0m');
+    await command('tput -T vt220 sc', '\x1b7');
+    await command('man tput | head -n 1', '\r\nTPUT(1)');
     await command('getconf PATH', '\r\n/bin:/sbin:/usr/bin:/usr/sbin\r\n');
     await command('getopt abo: -abo286 file', '\r\n -a -b -o 286 -- file\r\n');
     await command('man getopt | head -n 1', '\r\nGETOPT(1)');

@@ -4,7 +4,7 @@ NAME
      tput - query terminal size and write terminal control sequences
 
 SYNOPSIS
-     tput [-T type] capability [row column]
+     tput [-T type] capability [row column | color]
 
 DESCRIPTION
      co and cols print the active terminal width. li and lines print
@@ -16,6 +16,12 @@ DESCRIPTION
 
      md or bold selects bold, mr or rev selects reverse video, and
      me or sgr0 clears text attributes. bl or bel writes a bell.
+     ho or home returns the cursor home. cuu1, cud1, cuf1 and cub1
+     move it by one cell. sc and rc save and restore its position.
+     so or smso enables reverse video and se or rmso clears it.
+     On VT100 and VT102, clearing reverse also resets other attributes.
+     AF or setaf sets the foreground color and AB or setab sets the
+     background color, numbered 0 to 7 on color terminals.
      Control sequences have no trailing newline.
 
      The control sequences are available for cons25, ansi, vt100,
