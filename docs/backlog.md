@@ -1,5 +1,32 @@
 # 286BSD backlog
 
+## Release and installation
+
+- Shorten the README around hardware requirements, choosing an image,
+  installation, included programs, and a first session. Move build
+  internals and detailed hardware tests into the existing guides. Show
+  what to expect from a 640 KiB system with one floppy, what an XTIDE or
+  ATA hard disk adds, and which features benefit from extended memory.
+  Explain NE2000 support and how to set alternate I/O bases and IRQs.
+- Publish both boot options in the same GitHub release. Provide 1.2 MB
+  and 1.44 MB floppy images with a compact base filesystem, room for
+  writable files where possible, and optional extended or VGA memory
+  for `/tmp`. Provide the FreeDOS launcher and companion files for CF
+  or hard disks as the installation with the larger tool set.
+- Keep enough of the root filesystem in the loader to boot and recover.
+  Move optional commands and most writable data to an on-disk `/usr`.
+  Mount it from `/etc/fstab`, add its commands to the guest's default
+  PATH, and enter single-user mode if a required mount fails. Keep
+  `/bin` and `/sbin` sufficient for boot and recovery. Retire `/spool`
+  as the normal location for user files and installed tools.
+- Mount the DOS partition at `/mnt/dos` and make room for more disks and
+  floppy mounts. Leave cd9660 for later hardware testing.
+- Provide a native `make buildworld` and `make installworld` workflow
+  for hard disks with space for sources and build output. Make `/usr/src`
+  mountable separately. Verify that a native install supplies the
+  kernel and userland on the next boot, and document the steps in the
+  README. Previous development image layouts can be replaced as needed.
+
 ## Console, server, and workstation polish
 
 1. Expand `dmesg` with more hardware detected at boot, including
@@ -23,7 +50,8 @@
    split-shell CF build.
 6. Run `rc.local` once at boot on split-shell CF builds. The server
    includes `ntpdate` for one-shot clock updates, including from
-   `/root/rc.local` after network setup.
+   `/root/rc.local` after network setup. Make the default boot request
+   a clock sync as soon as the network is usable.
 7. Clarify the `ne0` settings in `rc.conf`. Explain when DHCP supplies
    the active address and when the configured static address applies.
    Documented in the CF image.
@@ -32,7 +60,8 @@
 9. Make a bare `export` list the exported environment variables.
    Implemented for the floppy and CF shells.
 10. Make `help` list useful commands as promised by the login message.
-    Implemented for the floppy and CF shells.
+    Implemented for the floppy and CF shells. Expand it and the login
+    README with commands and sample projects suited to each image.
 11. Add timed demos of tasks that are trivial on a modern machine.
     The disk-loaded shell can time a compile or pipeline with `time`.
     `time sha256 -t` measures a 64 KiB hash workload without disk I/O.
@@ -50,12 +79,25 @@
     kernel, CPU, memory, disk, shell, and terminal information available
     on the 286. The disk-loaded shell shows the summary on serial, VGA,
     and Telnet logins. Run `meminfo -s` to see it again.
+14. Give a new login ready-to-run examples, games, sample sources, and
+    a small website to edit and serve.
+15. Measure polling costs on NE2000 and evaluate interrupt-driven receive
+    on the IBM AT before changing the default driver behavior.
+16. Try a small scripting runtime such as Lua for per-user CGI. Serve
+    `~guest/cgi-bin/` from `/home/guest/public_html/cgi-bin` and run
+    scripts with the site's owner permissions. Include a small example.
+17. Build a browser terminal on a modern server that connects to the AT
+    over the private network. Provide documentation on the page and
+    serve public browser sessions over HTTPS without exposing Telnet.
 
 ## Ports and build infrastructure
 
 - Prioritize CLI programs that work over Telnet. Try small FreeBSD games
   that can run with plain text input and output, and keep adding familiar
   workstation and server commands.
+- Build simple current C software and more FreeBSD 2.2.x base tools on
+  the target. Put the historical tool sources under `/usr/src` and add
+  the compiler, make, and Autoconf features their stock builds need.
 - Extend the GCC IA-16 Z-machine interpreter with more version 3
   instructions. It saves and restores compressed and uncompressed
   Quetzal files on CF. The optional interpreter plays the
@@ -119,6 +161,8 @@
    workers and can reload clean code from their executables. On the
    physical IBM AT, `top` and `ps` showed a stopped worker as swapped.
    It resumed with its file offset intact after a four-sector round trip.
+   Load more optional commands, libraries, and data from disk on demand
+   and release their memory when they finish.
 5. The default `/etc/rc.local` starts `syslogd` on packaged server images
    and starts `cron` when `/root/crontab` exists. Both can sleep while
    idle and share the worker pool. Sites can override the default
