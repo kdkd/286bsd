@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>286BSD console</title>
+  <link rel="stylesheet" href="/xterm.css">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/xterm.js"></script>
+  <script defer src="/fit.js"></script>
+  <script type="module" src="/client.mjs"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>286BSD console</h1>
+      <p>A BSD workstation for the 80286. Connect and log in as <code>guest</code>.</p>
+    </header>
+    <section class="console" aria-label="Console">
+      <div class="controls">
+        <button id="connect" type="button">Connect</button>
+        <span id="status" role="status">Disconnected</span>
+      </div>
+      <div id="terminal" aria-label="Terminal"></div>
+    </section>
+    <section class="commands" aria-label="First commands">
+      <div><code>uname -a</code><p>See the system and processor.</p></div>
+      <div><code>dmesg</code><p>Read the boot hardware report.</p></div>
+      <div><code>cat README</code><p>Find games and programs to try.</p></div>
+      <div><code>help</code><p>Find shell commands and manual pages.</p></div>
+    </section>
+  </main>
+</body>
+</html>

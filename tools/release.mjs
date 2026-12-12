@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import {
   groupSectors, networkStore, netCatalogLba, netRuntimeLba, rootLba, sectorBytes, shellBinary, shellEnd, shellLba, spoolLba,
@@ -29,7 +29,7 @@ const releasePath = '/root/bin:/spool/bin:/usr/local/bin';
 const longFortune = 'At midnight the operator wrote the new kernel to a spare card';
 const binaries = ['286AT.COM', '286BSD.COM', '286ATCF.COM', '286BSDCF.COM',
   '286ATVTCF.COM', '286ATCF-SPLIT.COM', '286BSDCF-SPLIT.COM', '286ATVTCF-SPLIT.COM'];
-const sources = ['Makefile', 'README.md', 'docs', 'manuals', 'ports', 'rootfs', 'src', 'tools', 'vendor'];
+const sources = ['Makefile', 'README.md', 'docs', 'manuals', 'ports', 'rootfs', 'src', 'tools', 'vendor', 'web-console'];
 const version = readFileSync('src/abi.inc', 'utf8').match(/^%define BSD_RELEASE "(\d+\.\d+)"$/m)?.[1];
 assert.ok(version, 'Could not read the release version from src/abi.inc');
 assert.equal(readFileSync('README.md', 'utf8').split('\n')[0], '# 286BSD ' + version);
@@ -694,7 +694,9 @@ try {
     run(make, ['source-file', 'source-file-at', 'source-tree',
       'SOURCE_FILE=' + join(images, '286SRC.NSK'), 'AT_SOURCE_FILE=' + join(images, 'AT286SRC.NSK'),
       'TREE_FILE=' + join(images, '286TREE.NSK')]);
-    for (const name of sources) cpSync(name, join(staging, name), { recursive: true });
+    for (const name of sources) {
+      cpSync(name, join(staging, name), { recursive: true, filter: (file) => basename(file) !== 'node_modules' });
+    }
     const checksums = readdirSync(images).sort().map((name) => {
       const data = readFileSync(join(images, name));
       return createHash('sha256').update(data).digest('hex') + '  build/' + name;

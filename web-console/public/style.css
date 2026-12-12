@@ -1,0 +1,26 @@
+:root {
+  color-scheme: dark;
+  background: #171611;
+  color: #e8e1d2;
+  font-family: system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 68rem; margin: 0 auto; padding: 3rem 1.5rem; }
+h1 { margin: 0; color: #f8e8ca; font: 2.2rem Menlo, Consolas, monospace; }
+header p { color: #c7bead; }
+code { color: #edc17d; font: 0.95em Menlo, Consolas, monospace; }
+.console { border: 1px solid #504538; background: #100f0c; }
+.controls { display: flex; align-items: center; gap: 0.9rem; padding: 0.75rem 1rem; border-bottom: 1px solid #3d342b; }
+button { padding: 0.4rem 0.8rem; border: 1px solid #9f7649; border-radius: 3px; background: #2c2217; color: #fae9cf; font: inherit; cursor: pointer; }
+button:focus-visible { outline: 2px solid #edc17d; outline-offset: 3px; }
+#status { color: #c7bead; }
+#terminal { height: clamp(20rem, 57vh, 38rem); padding: 0.6rem; overflow: hidden; }
+.commands { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+.commands p { color: #c7bead; margin: 0.5rem 0 0; }
+
+@media (max-width: 540px) {
+  main { padding: 1.2rem 0.6rem; }
+  h1 { font-size: 1.5rem; }
+}

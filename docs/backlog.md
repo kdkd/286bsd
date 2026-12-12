@@ -47,7 +47,7 @@
    optional native `httpd` runs `atinfo` for `/cgi-bin/status`, returning
    the boot hardware report, live memory totals and current `/spool` usage.
 5. Bring `df` headings and columns closer to modern BSD output and show
-   the root filesystem and `/dos` when mounted. Implemented in the
+   the root filesystem and `/mnt/dos` when mounted. Implemented in the
    split-shell CF build.
 6. Run `rc.local` once at boot on split-shell CF builds. The server
    requests a DHCP lease on `ne0`, then runs `ntpdate` when installed.
@@ -86,9 +86,11 @@
 16. Try a small scripting runtime such as Lua for per-user CGI. Serve
     `~guest/cgi-bin/` from `/home/guest/public_html/cgi-bin` and run
     scripts with the site's owner permissions. Include a small example.
-17. Build a browser terminal on a modern server that connects to the AT
-    over the private network. Provide documentation on the page and
-    serve public browser sessions over HTTPS without exposing Telnet.
+17. The [browser console](../web-console/README.md) relays a guest session
+    over HTTP and includes a deployment example for HTTPS. Guest login,
+    command input, and reconnect work in Chromium against QEMU. A local
+    Chromium session reached the physical AT and read its 80287 boot
+    message. Verify the public HTTPS deployment when it is set up.
 
 ## Ports and build infrastructure
 

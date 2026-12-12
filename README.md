@@ -106,6 +106,7 @@ next boot. The native `installworld` workflow is planned.
 ## More documentation
 
 - [Command and build reference](docs/command-tour.md)
+- [Browser console](web-console/README.md)
 - [Native userland](docs/native-userland.md)
 - [Verification](docs/verification.md)
 - [FreeBSD source imports](docs/freebsd-imports.md)
