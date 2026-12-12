@@ -192,6 +192,16 @@ session logged in as guest, ran `uname -a` and found `col(1)`.
 `vmstat -s` reported zero ATA transfer errors. The Z33X loader and
 image were retained for rollback.
 
+The Z61P update preserved the Z58X rollback image and verified the
+release archive and image copy in FreeDOS. A script on `/dos` passed
+pipeline input to a parenthesized command list, ran a nested pipeline,
+and formatted a table with `column -t`. A guest Telnet session verified
+the build ID and found `column(1)`. The relative 31 KiB executable test
+returned status 77, and `vmstat -s` reported zero ATA transfer errors.
+FreeDOS removed one obsolete test image, `Z74NEW.IMG`, after its header,
+size, and absence from the boot files were checked. After the update,
+`df -k` reported 25,408 KiB available on `/dos`.
+
 The native assembler completed the server compiler's symbol layout on
 the AT in about 28 minutes. Its `cksum` result was `2598612059 16824`,
 matching QEMU with the same sources and input map. `vmstat -s` counted
