@@ -237,7 +237,7 @@ cf_shell_overlay_load:
     jne .bad
     jmp .checked
 
-net_admin_path db "/dos/286NET.OVL",0
+net_admin_path db FAT_MOUNT_PATH,"/286NET.OVL",0
 %endif
 
 shell_overlay_table:

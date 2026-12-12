@@ -46,7 +46,7 @@ node tools/ia16.mjs pack build/shell-cf-split.bin "$dir/dhrystone.elf" "$dir/DHR
 SH
 ```
 
-Copy `build/ia16-dhry/DHRY` to the DOS CF card and run `/dos/DHRY` in
+Copy `build/ia16-dhry/DHRY` to the DOS CF card and run `/mnt/dos/DHRY` in
 286BSD. To try it in QEMU, build a separate CF image and install the
 binary in its spool.
 

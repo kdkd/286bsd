@@ -154,7 +154,7 @@ files share sectors so small files consume only their own bytes.
 ## DOS files and CF spool
 
 Disk-loaded kernels mount the primary ATA disk's FAT16 partition
-read-only at `/dos` on startup, including when booting directly from a
+read-only at `/mnt/dos` on startup, including when booting directly from a
 separate 286BSD partition. The local console command `mount_msdos`
 can retry the mount. The disk-loaded shell displays ASCII
 VFAT long names and accepts either case through the long name or 8.3
@@ -164,7 +164,7 @@ Use `ls`, `cd`, `cat`, `head`, `more`, and
 `cksum`, `wc`, `grep` or open a file from a native program. These reads follow fragmented FAT
 chains and handle files larger than 64 KiB. Copies into a RAM directory are
 limited to 511 bytes. The CF test exercises the mount with 1 MiB of emulated RAM.
-With the disk-loaded shell, `find /dos -type f -name '*.TXT'` walks FAT16
+With the disk-loaded shell, `find /mnt/dos -type f -name '*.TXT'` walks FAT16
 directories and matches the displayed names. Use `-type d` for
 directories or `-type c` for character devices. The shell accepts quoted
 paths and name patterns. In `case` and `find -name`, use `[abc]` for
@@ -188,7 +188,7 @@ data sectors for native reads, shell streaming, and FTP and HTTP downloads.
 transferred to and from the disk since boot, along with failed ATA
 requests. Use it before and after a copy or compile to see how much
 actual disk traffic the workload generated.
-On the AT and disk-loaded shell builds, `cp /dos/REPORT.TXT /spool/report`
+On the AT and disk-loaded shell builds, `cp /mnt/dos/REPORT.TXT /spool/report`
 streams the copy directly to CF and `tail` scans spool files backward
 from the end. The disk-loaded shell can also take the tail of stock root
 and mounted source files, FAT files, and disk-backed pipelines. The guest C
@@ -197,7 +197,7 @@ spool file.
 
 ```text
 cc -o /tmp/fdcp /usr/src/usr.bin/fdcp/fdcp.c
-/tmp/fdcp /dos/REPORT.TXT /spool/report
+/tmp/fdcp /mnt/dos/REPORT.TXT /spool/report
 ```
 
 On the AT and disk-loaded shell builds, `cc -o /spool/prog source.c` saves a program directly
@@ -219,7 +219,7 @@ size limit. The `ed` and `edit` editors reuse the compiler workspace to
 open and save spool files. Their limit is 5,951 bytes with the disk-loaded
 shell and 2,815 bytes with the embedded AT shell.
 `sh /spool/script.sh` reads a script incrementally, with up to 159 bytes
-per command line. The disk-loaded shell also streams scripts from `/dos`
+per command line. The disk-loaded shell also streams scripts from `/mnt/dos`
 and the mounted `/usr/src` source volume. On the AT and disk-loaded shell
 builds, scripts support
 `if COMMAND`, `then`, `else`, and `fi` on separate lines, with up to four nested

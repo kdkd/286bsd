@@ -6,7 +6,7 @@ import { writeGeneratedFile } from './generated-file.mjs';
 
 const directories = new Set([
   '/', '/bin', '/sbin', '/usr', '/usr/bin', '/usr/sbin', '/usr/lib',
-  '/usr/include', '/usr/share', '/lib', '/dev', '/etc', '/var', '/var/log',
+  '/usr/include', '/usr/share', '/lib', '/dev', '/etc', '/mnt', '/var', '/var/log',
   '/root', '/usr/obj', '/usr/src/sys/kern', '/usr/src/freebsd-2.2.8', '/usr/src/tools', '/home', '/home/guest', '/home/games', '/home/operator', '/tmp',
 ]);
 const nodes = [];

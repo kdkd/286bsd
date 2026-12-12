@@ -122,16 +122,17 @@ cmd_ls:
     jmp .system
 .ram_start:
 %ifdef CF_ROOT
-    cmp word [U(path_buf)], '/'
-    jne .ram_entries
     mov si, U(fat_root_path)
     call fat_stat
     jc .spool_root
-    inc si
+    call ls_child_path
+    jc .spool_root
     mov dx, FS_DIR
     xor cx, cx
     call show_entry
 .spool_root:
+    cmp word [U(path_buf)], '/'
+    jne .ram_entries
     mov si, U(spool_root_path)
     call spool_stat
     jc .ram_entries

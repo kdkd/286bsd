@@ -10,7 +10,7 @@ import { maxFileBytes } from './cf-layout.mjs';
 import { startJob } from './native-test.mjs';
 
 export async function checkRoot(consoleCommand, serial, hostsText = 'CF test host') {
-  const arenaKiB = process.env.BSD286_CF_SPLIT === '1' ? 285 : 253;
+  const arenaKiB = process.env.BSD286_CF_SPLIT === '1' ? 285 : 256;
   await consoleCommand('meminfo', `Process arenas:      ${arenaKiB} KiB`);
   if (process.env.BSD286_CF_REJECT) {
     assert.match(serial, /rootfs: matching CF root data unavailable/);

@@ -154,6 +154,6 @@ net_file_read:
     stc
     ret
 
-net_store_path db "/dos/286NET.RT",0
+net_store_path db FAT_MOUNT_PATH,"/286NET.RT",0
 net_store_error db "286NET.RT missing or unreadable",13,10,0
 %endif

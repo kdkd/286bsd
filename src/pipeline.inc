@@ -119,7 +119,6 @@ run_time_pipeline:
     ja .ordinary
     add si, 4
     call skip_spaces
-    cmp byte [si], 0
     je .usage
     sys SYS_MONOTONIC
     push dx
@@ -156,7 +155,6 @@ run_time_pipeline:
 .negate:
     inc si
     call skip_spaces
-    cmp byte [si], 0
     je .bad_prefix
     cmp byte [si], '|'
     je .bad_prefix

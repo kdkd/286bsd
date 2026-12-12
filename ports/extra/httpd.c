@@ -217,7 +217,7 @@ int main(int argc, char **argv)
     int client, port;
 
     if (argc != 3 || strlen(argv[2]) > 63 ||
-        (strncmp(argv[2], "/root/", 6) && strncmp(argv[2], "/dos/", 5)) || strstr(argv[2], "..")) {
+        (strncmp(argv[2], "/root/", 6) && strncmp(argv[2], "/mnt/dos/", 9)) || strstr(argv[2], "..")) {
         fputs("usage: httpd PORT /root/PROGRAM\n", stderr);
         return 2;
     }

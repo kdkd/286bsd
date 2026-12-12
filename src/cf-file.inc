@@ -129,7 +129,7 @@ cf_file_transfer:
     pop bp
     ret
 
-cf_file_name db "/dos/"
+cf_file_name db FAT_MOUNT_PATH,"/"
 %ifdef NO_NIC
 cf_default_image db "286BSD.IMG",0
 %else

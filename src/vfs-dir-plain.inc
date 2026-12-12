@@ -319,5 +319,5 @@ vfs_directory_fixed_exists:
 
 dir_source_prefix db "/usr/src",0
 dir_manual_prefix db "/usr/share/man/man1",0
-dir_dos_path db "/dos",0
+dir_dos_path db FAT_MOUNT_PATH,0
 dir_spool_path db "/spool",0

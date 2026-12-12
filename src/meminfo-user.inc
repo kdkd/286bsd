@@ -68,6 +68,6 @@ sysinfo_memory      db 13,10,"Memory:   ",0
 sysinfo_storage     db " KiB",13,10,"Storage:  ",0
 sysinfo_cfroot      db "cfroot at /",0
 sysinfo_memory_root db "in-memory root at /",0
-sysinfo_msdos       db ", msdosfs at /dos",0
+sysinfo_msdos       db ", msdosfs at /mnt/dos",0
 sysinfo_terminal    db 13,10,"Shell:    /bin/sh",13,10,"Terminal: ",0
 sysinfo_usage       db "usage: meminfo [-s]",13,10,0

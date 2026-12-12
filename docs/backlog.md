@@ -18,8 +18,9 @@
   PATH, and enter single-user mode if a required mount fails. Keep
   `/bin` and `/sbin` sufficient for boot and recovery. Retire `/spool`
   as the normal location for user files and installed tools.
-- Mount the DOS partition at `/mnt/dos` and make room for more disks and
-  floppy mounts. Leave cd9660 for later hardware testing.
+- The DOS partition mounts at `/mnt/dos`. Add mount points for more disks
+  and floppies as drivers are available. Leave cd9660 for later hardware
+  testing.
 - Provide a native `make buildworld` and `make installworld` workflow
   for hard disks with space for sources and build output. Make `/usr/src`
   mountable separately. Verify that a native install supplies the

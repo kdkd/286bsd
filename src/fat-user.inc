@@ -9,10 +9,11 @@ fat_stat:
     xor cx, cx
 fat_stat_options:
 %endif
-    cmp word [si], '/d'
-    jne .missing
-    cmp word [si+2], 'os'
-    jne .missing
+    pusha
+    mov bx, U(fat_root_path)
+    call asm_prefix
+    popa
+    jc .missing
     push si
     mov dx, si
     sys SYS_FAT_LOOKUP
@@ -318,5 +319,5 @@ fat_length dd 0
 fat_block_index dd 0
 %endif
 fat_short_name equ sort_table
-fat_root_path db "/dos",0
+fat_root_path db FAT_MOUNT_PATH,0
 %endif

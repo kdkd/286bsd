@@ -31,7 +31,7 @@ Files and storage
     /usr/include             Headers for the native compiler.
     /usr/share/man           Command and library reference pages.
     /usr/src                 Bundled source and build files.
-    /dos                     Read-only FAT16, after mount_msdos.
+    /mnt/dos                 Read-only FAT16, after mount_msdos.
 
 Use pwd to show the current directory, df to check storage, and meminfo
 to see where the kernel placed the process arenas. Files on /spool

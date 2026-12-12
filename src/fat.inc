@@ -374,13 +374,17 @@ fat_load_sector:
 
 ; Carry clear for the mount point or a pathname beneath it.
 fat_owns_path:
-    cmp word [si], '/d'
+    cmp word [si], '/m'
     jne .bad
-    cmp word [si+2], 'os'
+    cmp word [si+2], 'nt'
     jne .bad
-    cmp byte [si+4], 0
+    cmp word [si+4], '/d'
+    jne .bad
+    cmp word [si+6], 'os'
+    jne .bad
+    cmp byte [si+FAT_MOUNT_BYTES], 0
     je .yes
-    cmp byte [si+4], '/'
+    cmp byte [si+FAT_MOUNT_BYTES], '/'
     jne .bad
 .yes:
     clc
@@ -390,7 +394,7 @@ fat_owns_path:
     ret
 
 ; Look up a canonical path at DS:SI. Return AX kind, BX starting cluster,
-; and SI:CX file length. DI locates the short entry, or zero for /dos.
+; and SI:CX file length. DI locates the short entry, or zero for /mnt/dos.
 ; Directory traversal may reuse the packet buffer.
 fat_lookup:
     cmp byte [fat_mounted], 0
@@ -411,7 +415,7 @@ fat_lookup:
 .start:
     push ds
     pop es
-    mov si, FAT_PATH+4
+    mov si, FAT_PATH+FAT_MOUNT_BYTES
     mov word [fat_parent], 0
     cmp byte [ss:si], 0
     jne .component

@@ -28,11 +28,12 @@ const pages = Array.from({ length: 90 }, (_, i) => 'FAT page line ' + (i + 1) + 
 const crossingLine = 'x'.repeat(509) + 'NeeDle\r\n';
 const editText = 'old ' + 'x'.repeat(507) + 'old old\r\nold old\r\n';
 const cutText = 'x'.repeat(511) + '\r\nleft\rright\r\n\nend\r';
+const terminalCutText = cutText.replace(/(?<!\r)\n/g, '\r\n');
 const longName = 'Build Notes for the Workstation.txt';
-const longPath = '/dos/LONG/' + longName;
+const longPath = '/mnt/dos/LONG/' + longName;
 const damagedName = 'Damaged Directory Name.txt';
-const longDirectory = '/dos/LONG/Conference Archive';
-const wideName = 'x'.repeat(48) + ' wide.txt';
+const longDirectory = '/mnt/dos/LONG/Conference Archive';
+const wideName = 'x'.repeat(44) + ' wide.txt';
 const large = Buffer.from(Array.from({ length: 70000 }, (_, i) =>
   33 + (Math.floor(i / 71) + i * 57) % 87));
 const arTail = Buffer.from([0, 255, 32, 10, 13]);
@@ -72,16 +73,19 @@ async function checkDirectoryEntries(command) {
   }
   await command('cc -o /spool/dir-test ' + source, 'cc: wrote /spool/dir-test');
   await command('mkdir /tmp/dir-data', prompt);
+  await command('echo $?', '\r\n0\r\n');
   await command('write /tmp/dir-data/ramfile test', prompt);
+  await command('echo $?', '\r\n0\r\n');
   await command('srcmount', 'Mounted read-only /usr/src overlay');
   const cases = [
-    ['/', 'dos 4', 'spool 4'],
+    ['/', 'mnt 4', 'spool 4'],
+    ['/mnt', 'dos 4'],
     ['/dev', 'null 2', 'tty 2'],
     ['/spool', 'dir-test.c 8'],
     ['/tmp/dir-data', 'ramfile 8'],
     ['/usr/src/sys/kern', 'vfs-dir.inc 8'],
-    ['/dos/DOCS', 'HELLO.TXT 8', 'F15.DAT 8', 'DEEP 4'],
-    ['/dos/LONG', longName + ' 8', 'DAMAGE~1.TXT 8', 'Conference Archive 4'],
+    ['/mnt/dos/DOCS', 'HELLO.TXT 8', 'F15.DAT 8', 'DEEP 4'],
+    ['/mnt/dos/LONG', longName + ' 8', 'DAMAGE~1.TXT 8', 'Conference Archive 4'],
   ];
   for (const [directory, ...entries] of cases) {
     const output = await command('/spool/dir-test ' + directory, '\r\n. 4\r\n.. 4\r\n');
@@ -134,14 +138,14 @@ async function checkFatDf(command, dos, fatStart) {
   }
   const used = clusters - free;
   const capacity = Math.ceil(used * 100 / clusters);
-  const sectors = await command('df /dos', '512-blocks');
-  const fields = sectors.match(/\r\nmsdosfs +(\d+) +(\d+) +(\d+) +(\d+)% {2}\/dos\r\n/);
+  const sectors = await command('df /mnt/dos', '512-blocks');
+  const fields = sectors.match(/\r\nmsdosfs +(\d+) +(\d+) +(\d+) +(\d+)% {2}\/mnt\/dos\r\n/);
   assert.ok(fields, sectors);
   assert.deepEqual(fields.slice(1).map(Number),
     [clusters * sectorsPerCluster, used * sectorsPerCluster, free * sectorsPerCluster, capacity]);
-  const blocks = await command('df -ki /dos', '1K-blocks');
+  const blocks = await command('df -ki /mnt/dos', '1K-blocks');
   assert.match(blocks, /iused +ifree +%iused/);
-  const inodes = blocks.match(/\r\nmsdosfs +(\d+) +(\d+) +(\d+) +(\d+)% +- +- +- {2}\/dos\r\n/);
+  const inodes = blocks.match(/\r\nmsdosfs +(\d+) +(\d+) +(\d+) +(\d+)% +- +- +- {2}\/mnt\/dos\r\n/);
   assert.ok(inodes, blocks);
   assert.deepEqual(inodes.slice(1).map(Number),
     [clusters, used, free].map(count => Math.floor(count * sectorsPerCluster / 2)).concat(capacity));
@@ -149,11 +153,11 @@ async function checkFatDf(command, dos, fatStart) {
   assert.equal(all.split('Mounted on').length, 2, all);
   assert.match(all, /\r\ncfroot [^\r\n]+ {2}\/\r\n/);
   assert.ok(all.includes(inodes[0]), all);
-  const byFile = await command('df -ki /dos/BIG.BIN', '1K-blocks');
+  const byFile = await command('df -ki /mnt/dos/BIG.BIN', '1K-blocks');
   assert.ok(byFile.includes(inodes[0]), byFile);
-  await command('df /dos/ABSENT', 'No such file');
+  await command('df /mnt/dos/ABSENT', 'No such file');
   await command('echo $?', '\r\n1\r\n');
-  console.log('Passed: df on /dos counts actual FAT16 allocation in 512-byte and 1 KiB blocks.');
+  console.log('Passed: df on /mnt/dos counts actual FAT16 allocation in 512-byte and 1 KiB blocks.');
 }
 
 async function checkSpoolUsage(command, used, available) {
@@ -237,10 +241,10 @@ function fixture() {
     execFileSync('mcopy', ['-i', dosImage, pipe, '::/DOCS/PIPE.BIN']);
     const script = join(scratch, 'steps.sh');
     const padding = '# ' + 'x'.repeat(130) + '\r\n';
-    writeFileSync(script, padding.repeat(3) + 'wc -c /dos/BIG.BIN\n' + padding.repeat(3) +
-      'if test -f /dos/DOCS/HELLO.TXT\r\nthen\r\ncat /dos/DOCS/HELLO.TXT\r\nfi\r\n' +
+    writeFileSync(script, padding.repeat(3) + 'wc -c /mnt/dos/BIG.BIN\n' + padding.repeat(3) +
+      'if test -f /mnt/dos/DOCS/HELLO.TXT\r\nthen\r\ncat /mnt/dos/DOCS/HELLO.TXT\r\nfi\r\n' +
       'for FATWORD in first second; do\r\n' + padding.repeat(5) +
-      'head -n 1 /dos/DOCS/PAGES.TXT > /dev/null\r\necho "$FATWORD"\r\ndone\r\n' +
+      'head -n 1 /mnt/dos/DOCS/PAGES.TXT > /dev/null\r\necho "$FATWORD"\r\ndone\r\n' +
       padding.repeat(5) + 'echo fat-script-finished');
     execFileSync('mcopy', ['-i', dosImage, script, '::/DOCS/STEPS.SH']);
     writeFileSync(script, '# ' + 'x'.repeat(159) + '\necho should-not-run\n');
@@ -279,8 +283,8 @@ function fixture() {
     }
     execFileSync('mcopy', ['-i', dosImage, text, '::/LONG/' + longName]);
     execFileSync('mcopy', ['-i', dosImage, text, '::/LONG/' + damagedName]);
-    execFileSync('mmd', ['-i', dosImage, longDirectory.replace('/dos', '::')]);
-    execFileSync('mcopy', ['-i', dosImage, text, longDirectory.replace('/dos', '::') + '/Agenda Draft.txt']);
+    execFileSync('mmd', ['-i', dosImage, longDirectory.replace('/mnt/dos', '::')]);
+    execFileSync('mcopy', ['-i', dosImage, text, longDirectory.replace('/mnt/dos', '::') + '/Agenda Draft.txt']);
     execFileSync('mcopy', ['-i', dosImage, text, '::/LONG/Project A.txt']);
     execFileSync('mcopy', ['-i', dosImage, text, '::/' + wideName]);
     const image = join(scratch, 'cf-image.bin');
@@ -404,12 +408,12 @@ try {
     if (split) {
       await prepareFatExecutable(dos);
       const manifest = join(scratch, 'fat.mk');
-      writeFileSync(manifest, '/spool/fat-output: /dos/BIG.BIN\n\thead -c 7 $< > $@\n');
+      writeFileSync(manifest, '/spool/fat-output: /mnt/dos/BIG.BIN\n\thead -c 7 $< > $@\n');
       execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'fat.mk', manifest]);
       await boot(async (command) => {
         const prompt = 'at286% ';
         const make = 'make -f /spool/fat.mk /spool/fat-output';
-        const recipe = 'head -c 7 /dos/BIG.BIN > /spool/fat-output';
+        const recipe = 'head -c 7 /mnt/dos/BIG.BIN > /spool/fat-output';
         await command('mount_msdos', 'Mounted primary FAT16 partition');
         await command('date 2502030406.00', '2025-02-03 04:06:');
         await command(make, '\r\n' + recipe + '\r\n');
@@ -429,15 +433,15 @@ try {
         await command('srcmount', 'Mounted read-only /usr/src overlay');
         await command('cc -o /spool/dd /usr/src/ports/extra/dd-cf.c', 'cc: wrote /spool/dd');
         const blockDigest = createHash('md5').update(large.subarray(65536, 69632)).digest('hex');
-        await command('/spool/dd if=/dos/BIG.BIN bs=4k skip=16 count=1 status=none | md5',
+        await command('/spool/dd if=/mnt/dos/BIG.BIN bs=4k skip=16 count=1 status=none | md5',
           '\r\n' + blockDigest + '\r\n');
         const records = Math.floor(large.length / 16384) + '+' + Number(large.length % 16384 !== 0);
-        await command('/spool/dd if=/dos/BIG.BIN of=/dev/null bs=16k',
+        await command('/spool/dd if=/mnt/dos/BIG.BIN of=/dev/null bs=16k',
           `\r\n${records} records in\r\n${records} records out\r\n${large.length} bytes transferred\r\n`);
         const padded = Buffer.alloc(2048);
         large.copy(padded, 0, 1024, 2300);
         const paddedDigest = createHash('md5').update(padded).digest('hex');
-        await command('head -c 2300 /dos/BIG.BIN | /spool/dd bs=1k skip=1 conv=sync status=none | md5',
+        await command('head -c 2300 /mnt/dos/BIG.BIN | /spool/dd bs=1k skip=1 conv=sync status=none | md5',
           '\r\n' + paddedDigest + '\r\n');
         await command('rm /spool/dd', 'at286% ');
       }, '4M');
@@ -446,8 +450,8 @@ try {
 
     await boot(async (command, key) => {
       if (split) {
-        await command('dmesg', 'msdosfs on /dos (read-only)');
-        await command('cat /dos/DOCS/HELLO.TXT', small);
+        await command('dmesg', 'msdosfs on /mnt/dos (read-only)');
+        await command('cat /mnt/dos/DOCS/HELLO.TXT', small);
       }
       await command('mount_msdos', 'Mounted primary FAT16 partition');
       if (split) {
@@ -455,21 +459,21 @@ try {
         await command('srcmount', 'Mounted read-only /usr/src overlay');
         await command('cc -o /spool/du /usr/src/ports/extra/du.c', 'cc: wrote /spool/du');
         const sectors = Math.ceil(cfImageBytes / bytesPerSector);
-        const usage = await command('/spool/du -a /dos/USAGE', '\r\n' + (sectors + 1) + '\t/dos/USAGE\r\n');
-        assert.ok(usage.includes('\r\n' + sectors + '\t/dos/USAGE/IMAGE.BIN\r\n'), usage);
-        assert.ok(usage.includes('\r\n1\t/dos/USAGE/NOTE.TXT\r\n'), usage);
-        await command('/spool/du -k /dos/USAGE/IMAGE.BIN', '\r\n' + Math.ceil(sectors / 2) + '\t/dos/USAGE/IMAGE.BIN\r\n');
-        await command('/spool/du -sk /dos/USAGE', '\r\n' + Math.ceil((sectors + 1) / 2) + '\t/dos/USAGE\r\n');
-        const human = await command('/spool/du -ah /dos/USAGE', '\r\n24M\t/dos/USAGE\r\n');
-        assert.ok(human.includes('\r\n24M\t/dos/USAGE/IMAGE.BIN\r\n'), human);
-        assert.match(human, /\r\n512B\t\/dos\/USAGE\//);
-        await command('/spool/du -kh /dos/BIG.BIN', '\r\n69K\t/dos/BIG.BIN\r\n');
-        await command('/spool/du -hk /dos/BIG.BIN', '\r\n69\t/dos/BIG.BIN\r\n');
+        const usage = await command('/spool/du -a /mnt/dos/USAGE', '\r\n' + (sectors + 1) + '\t/mnt/dos/USAGE\r\n');
+        assert.ok(usage.includes('\r\n' + sectors + '\t/mnt/dos/USAGE/IMAGE.BIN\r\n'), usage);
+        assert.ok(usage.includes('\r\n1\t/mnt/dos/USAGE/NOTE.TXT\r\n'), usage);
+        await command('/spool/du -k /mnt/dos/USAGE/IMAGE.BIN', '\r\n' + Math.ceil(sectors / 2) + '\t/mnt/dos/USAGE/IMAGE.BIN\r\n');
+        await command('/spool/du -sk /mnt/dos/USAGE', '\r\n' + Math.ceil((sectors + 1) / 2) + '\t/mnt/dos/USAGE\r\n');
+        const human = await command('/spool/du -ah /mnt/dos/USAGE', '\r\n24M\t/mnt/dos/USAGE\r\n');
+        assert.ok(human.includes('\r\n24M\t/mnt/dos/USAGE/IMAGE.BIN\r\n'), human);
+        assert.match(human, /\r\n512B\t\/mnt\/dos\/USAGE\//);
+        await command('/spool/du -kh /mnt/dos/BIG.BIN', '\r\n69K\t/mnt/dos/BIG.BIN\r\n');
+        await command('/spool/du -hk /mnt/dos/BIG.BIN', '\r\n69\t/mnt/dos/BIG.BIN\r\n');
         await command('rm /spool/du', 'at286% ');
         console.log('Passed: du totals FAT16 images beyond 16 MiB in block and human-readable units.');
-        await command('file -b /dos/DOCS/HELLO.TXT /dos/DOCS/EXEC.BIN',
+        await command('file -b /mnt/dos/DOCS/HELLO.TXT /mnt/dos/DOCS/EXEC.BIN',
           '\r\ntext\r\n286BSD native i286 executable\r\n');
-        await command('write /root/dos-exe.c int main(void){return execl("/dos/DOCS/EXEC.BIN","exec","fat",0);}', 'at286% ');
+        await command('write /root/dos-exe.c int main(void){return execl("/mnt/dos/DOCS/EXEC.BIN","exec","fat",0);}', 'at286% ');
         await command('cc /root/dos-exe.c', 'bytes of 80286 code');
         await command('./a.out', '\r\nFAT replacement\r\n');
         await command('echo $?', '\r\n78\r\n');
@@ -478,34 +482,36 @@ try {
       }
       if (split) {
         await checkDirectoryEntries(command);
-        await command('test -r /dos/BIG.BIN && test ! -w /dos/BIG.BIN && test ! -w /dos && echo read-only',
+        await command('test -r /mnt/dos/BIG.BIN && test ! -w /mnt/dos/BIG.BIN && test ! -w /mnt/dos && echo read-only',
           '\r\nread-only\r\n');
-        const found = await command(list + ' /dos/LONG', '\r\n' + longName + '\r\n');
+        const found = await command(list + ' /mnt/dos/LONG', '\r\n' + longName + '\r\n');
         assert.ok(found.includes('\r\nDAMAGE~1.TXT\r\n') && found.includes('\r\nConference Archive\r\n'), found);
         assert.ok(!found.includes(damagedName), found);
-        await command('cat ' + longPath.toLowerCase(), cutText);
-        await command('cat /dos/LONG/BUILDN~1.TXT', cutText);
-        await command('cat /dos/LONG/' + damagedName, 'No such file');
-        await command('cat /dos/LONG/DAMAGE~1.TXT', cutText);
-        await command('cat /dos/LONG/Project A.txt', cutText);
-        await command('cat /dos/' + wideName, cutText);
-        await command('cat < "' + longDirectory + '/Agenda Draft.txt"', cutText);
-        await command('find /dos/LONG -name "Agenda*"', '\r\n' + longDirectory + '/Agenda Draft.txt\r\n');
-        await command('find /dos/LONG -type f -name "Agenda*" -print0 > /spool/agenda-names', 'at286% ');
+        await command('cat ' + longPath.toLowerCase(), terminalCutText);
+        await command('cat /mnt/dos/LONG/BUILDN~1.TXT', terminalCutText);
+        await command('cat /mnt/dos/LONG/' + damagedName, 'No such file');
+        await command('cat /mnt/dos/LONG/DAMAGE~1.TXT', terminalCutText);
+        await command('cat /mnt/dos/LONG/Project A.txt', terminalCutText);
+        await command('cat /mnt/dos/' + wideName, terminalCutText);
+        await command('cat < "' + longDirectory + '/Agenda Draft.txt"', terminalCutText);
+        await command('find /mnt/dos/LONG -name "Agenda*"', '\r\n' + longDirectory + '/Agenda Draft.txt\r\n');
+        await command('find /mnt/dos/LONG -type f -name "Agenda*" -print0 > /spool/agenda-names', 'at286% ');
         const encoded = await command('uuencode /spool/agenda-names AGENDA', '\r\nend\r\n');
         assert.deepEqual(decodeUu(encoded, 'AGENDA'), Buffer.from(longDirectory + '/Agenda Draft.txt\0'));
         await command('rm /spool/agenda-names', 'at286% ');
         console.log('Passed: FAT16 long names cross sectors, keep their aliases, and fall back on a damaged checksum.');
       }
-      await command('mount', 'msdosfs on /dos (read-only)');
-      await command(list + ' /', '\r\ndos\r\n');
+      await command('mount', 'msdosfs on /mnt/dos (read-only)');
+      const rootListing = await command(list + ' /', '\r\nmnt\r\n');
+      assert.doesNotMatch(rootListing, /\r\ndos\r\n/);
+      await command(list + ' /mnt', '\r\ndos\r\n');
       if (split) {
         await command('date 2503010000.00', '2025-03-01 00:00:');
-        await command('ls -l /dos', '70000 Feb  3 04:05 BIG.BIN');
-        await command('ls -l /dos/BIG.BIN', '70000 Feb  3 04:05 /dos/BIG.BIN');
-        await command('ls -lh /dos/BIG.BIN', '68K Feb  3 04:05 /dos/BIG.BIN');
-        await command('ls -ld /dos/DOCS', 'Jan  2  2024 /dos/DOCS');
-        const paths = ['/bin/ls', '/dos/BIG.BIN', '/dos/DOCS'];
+        await command('ls -l /mnt/dos', '70000 Feb  3 04:05 BIG.BIN');
+        await command('ls -l /mnt/dos/BIG.BIN', '70000 Feb  3 04:05 /mnt/dos/BIG.BIN');
+        await command('ls -lh /mnt/dos/BIG.BIN', '68K Feb  3 04:05 /mnt/dos/BIG.BIN');
+        await command('ls -ld /mnt/dos/DOCS', 'Jan  2  2024 /mnt/dos/DOCS');
+        const paths = ['/bin/ls', '/mnt/dos/BIG.BIN', '/mnt/dos/DOCS'];
         for (const flags of ['-ld', '-ldh', '-ldT']) {
           const listing = await command('ls ' + flags + ' ' + paths.join(' '), 'at286% ');
           const columns = paths.map(path => {
@@ -515,9 +521,9 @@ try {
           });
           assert.equal(new Set(columns).size, 1, listing);
         }
-        await command('ls -lT /dos/BIG.BIN', '70000 Feb  3 04:05:28 2025 /dos/BIG.BIN');
-        await command('ls -Tld /dos/DOCS', 'Jan  2 12:34:46 2024 /dos/DOCS');
-        await command('touch -r /dos/BIG.BIN /spool/dos-stamp', 'at286% ');
+        await command('ls -lT /mnt/dos/BIG.BIN', '70000 Feb  3 04:05:28 2025 /mnt/dos/BIG.BIN');
+        await command('ls -Tld /mnt/dos/DOCS', 'Jan  2 12:34:46 2024 /mnt/dos/DOCS');
+        await command('touch -r /mnt/dos/BIG.BIN /spool/dos-stamp', 'at286% ');
         await command('ls -lT /spool/dos-stamp', '0 Feb  3 04:05:28 2025 /spool/dos-stamp');
         await command('rm /spool/dos-stamp', 'at286% ');
         const odRows = Array.from({ length: 96 }, (_, row) => {
@@ -528,46 +534,46 @@ try {
           return bytes.join(' ') + ' \r\n';
         });
         const odChecksum = createHash('md5').update(odRows.join('')).digest('hex');
-        await command('od -An -tx1 "/dos/DOCS/KEYS.BIN" | md5', '\r\n' + odChecksum + '\r\n');
+        await command('od -An -tx1 "/mnt/dos/DOCS/KEYS.BIN" | md5', '\r\n' + odChecksum + '\r\n');
         await command('echo -n AZ | od -A n -t u1 -', '\r\n65 90 \r\n');
         await command('echo -n ABCDEFGHIJKLMNOPQ | od -Ax -tx1',
           '\r\n0000000  41 42 43 44 45 46 47 48 49 4a 4b 4c 4d 4e 4f 50 \r\n0000010  51 \r\n0000011\r\n');
         await command('echo -n ABCDEFGHIJKLMNOPQ | od -Ao -t u1', '\r\n0000020  81 \r\n0000021\r\n');
         await command('echo -n AZ | od -Ad -t u1 -', '\r\n0000000  65 90 \r\n0000002\r\n');
-        await command('head -c 514 /dos/DOCS/KEYS.BIN | tail -c 4 | od -tu1', '\r\n0 4 255 0 \r\n');
-        await command('od -t x2 /dos/BIG.BIN', 'usage: od');
+        await command('head -c 514 /mnt/dos/DOCS/KEYS.BIN | tail -c 4 | od -tu1', '\r\n0 4 255 0 \r\n');
+        await command('od -t x2 /mnt/dos/BIG.BIN', 'usage: od');
         await command('echo $?', '\r\n2\r\n');
         console.log('Passed: od reads exact FAT16 bytes across sectors and prints unsigned bytes from a pipe.');
         await command('cc -o /spool/dd /usr/src/ports/extra/dd-cf.c', 'cc: wrote /spool/dd');
         const from = 129 * 512;
         const digest = createHash('md5').update(large.subarray(from, from + 1024)).digest('hex');
-        await command('/spool/dd if=/dos/BIG.BIN bs=512 skip=129 count=2 | md5', '\r\n' + digest + '\r\n');
+        await command('/spool/dd if=/mnt/dos/BIG.BIN bs=512 skip=129 count=2 | md5', '\r\n' + digest + '\r\n');
         const records = Math.floor(large.length / 512) + '+' + Number(large.length % 512 !== 0);
-        await command('/spool/dd if=/dos/BIG.BIN of=/dev/null bs=512',
+        await command('/spool/dd if=/mnt/dos/BIG.BIN of=/dev/null bs=512',
           `\r\n${records} records in\r\n${records} records out\r\n${large.length} bytes transferred\r\n`);
-        await command('/spool/dd if=/dos/BIG.BIN of=/dev/null bs=16k', 'dd: insufficient memory');
+        await command('/spool/dd if=/mnt/dos/BIG.BIN of=/dev/null bs=16k', 'dd: insufficient memory');
         await command('echo $?', '\r\n1\r\n');
         await command('echo -n abcdefgh | /spool/dd bs=3 skip=1 count=1 status=none', '\r\ndefat286% ');
         await command('rm /spool/dd', 'at286% ');
         console.log('Passed: dd skips pipe input, seeks past 64 KiB on FAT16, and reports low memory for large blocks.');
-        await command('test /dos/AFTER.TXT -nt /dos/BIG.BIN && echo newer-seconds', '\r\nnewer-seconds\r\n');
-        await command('[ /dos/DOCS -ot /dos/BIG.BIN ] && echo older-date', '\r\nolder-date\r\n');
-        await command('test ! /dos/DOCS -nt /dos/DOCS && echo equal-date', '\r\nequal-date\r\n');
-        await command('test ! /dos/BIG.BIN -nt /dos/absent && echo missing-date', '\r\nmissing-date\r\n');
-        await command('test ! /dos/BIG.BIN -nt /etc/passwd && echo no-stock-date', '\r\nno-stock-date\r\n');
-        await command('ls -1fS /dos', '\r\n.\r\n..\r\nDOCS\r\nBIG.BIN\r\n');
-        assert.match(await command('ls -1fA /dos', '\r\nDOCS\r\nBIG.BIN\r\n'),
-          /^ls -1fA \/dos\r\nDOCS\r\nBIG\.BIN\r\n/);
-        assert.match(await command('ls -1S /dos', '\r\nBIG.BIN\r\n'), /^ls -1S \/dos\r\nBIG\.BIN\r\n/);
+        await command('test /mnt/dos/AFTER.TXT -nt /mnt/dos/BIG.BIN && echo newer-seconds', '\r\nnewer-seconds\r\n');
+        await command('[ /mnt/dos/DOCS -ot /mnt/dos/BIG.BIN ] && echo older-date', '\r\nolder-date\r\n');
+        await command('test ! /mnt/dos/DOCS -nt /mnt/dos/DOCS && echo equal-date', '\r\nequal-date\r\n');
+        await command('test ! /mnt/dos/BIG.BIN -nt /mnt/dos/absent && echo missing-date', '\r\nmissing-date\r\n');
+        await command('test ! /mnt/dos/BIG.BIN -nt /etc/passwd && echo no-stock-date', '\r\nno-stock-date\r\n');
+        await command('ls -1fS /mnt/dos', '\r\n.\r\n..\r\nDOCS\r\nBIG.BIN\r\n');
+        assert.match(await command('ls -1fA /mnt/dos', '\r\nDOCS\r\nBIG.BIN\r\n'),
+          /^ls -1fA \/mnt\/dos\r\nDOCS\r\nBIG\.BIN\r\n/);
+        assert.match(await command('ls -1S /mnt/dos', '\r\nBIG.BIN\r\n'), /^ls -1S \/mnt\/dos\r\nBIG\.BIN\r\n/);
         const sortedNames = output => output.split('\r\n').filter(name => ['BIG.BIN', 'DOCS'].includes(name));
-        assert.deepEqual(sortedNames(await command('ls -1t /dos', 'BIG.BIN')), ['BIG.BIN', 'DOCS']);
-        assert.deepEqual(sortedNames(await command('ls -1tr /dos', 'BIG.BIN')), ['DOCS', 'BIG.BIN']);
+        assert.deepEqual(sortedNames(await command('ls -1t /mnt/dos', 'BIG.BIN')), ['BIG.BIN', 'DOCS']);
+        assert.deepEqual(sortedNames(await command('ls -1tr /mnt/dos', 'BIG.BIN')), ['DOCS', 'BIG.BIN']);
         console.log('Passed: FAT16 listings show complete timestamps, sort by 32-bit size or time, and preserve storage order with -f.');
       } else {
-        await command('ls -l /dos', '70000 BIG.BIN');
+        await command('ls -l /mnt/dos', '70000 BIG.BIN');
       }
-      await command('cd /dos/docs', 'at286% ');
-      await command('pwd', '\r\n/dos/docs\r\n');
+      await command('cd /mnt/dos/docs', 'at286% ');
+      await command('pwd', '\r\n/mnt/dos/docs\r\n');
       await command(list, '\r\nHELLO.TXT\r\n');
       const files = await command('browse', 'Enter Open', false);
       assert.ok(files.includes('> HELLO.TXT') && files.includes('  PAGES.TXT'));
@@ -585,25 +591,25 @@ try {
       await command('cat ../big.bin', large.toString('latin1'));
       const checksum = execFileSync('cksum', [join(scratch, 'big.bin')], { encoding: 'utf8' })
         .trim().split(/\s+/, 2).join(' ');
-      await command('cksum /dos/BIG.BIN', checksum + ' /dos/BIG.BIN');
+      await command('cksum /mnt/dos/BIG.BIN', checksum + ' /mnt/dos/BIG.BIN');
       if (split) {
         await command('ar t deep/library.a', '\r\nlarge.o\r\ntail.o\r\n');
         const arDigest = createHash('md5').update(arTail).digest('hex');
         await command('ar p deep/library.a tail.o | md5', '\r\n' + arDigest + '\r\n');
         console.log('Passed: ar reads a FAT16 archive member beyond a single preceding 70000-byte member.');
-        const runs = '/dos/DOCS/RUNS.BIN';
-        const output = await command(`strings -afo -n 5 ${runs} "/dos/DOCS/HELLO.TXT"`, '66000 AFTER 64K');
+        const runs = '/mnt/dos/DOCS/RUNS.BIN';
+        const output = await command(`strings -afo -n 5 ${runs} "/mnt/dos/DOCS/HELLO.TXT"`, '66000 AFTER 64K');
         assert.ok(output.includes('\r\n' + runs + ': 510 ' + 'L'.repeat(520) + '\r\n'), output);
         assert.ok(output.includes('\r\n' + runs + ': 65534 CROSSED\t64K\r\n'), output);
         assert.ok(output.includes('\r\n' + runs + ': 66000 AFTER 64K\r\n'), output);
-        assert.ok(output.includes('\r\n/dos/DOCS/HELLO.TXT: 0 '), output);
+        assert.ok(output.includes('\r\n/mnt/dos/DOCS/HELLO.TXT: 0 '), output);
         assert.ok(!output.includes('tiny'), output);
         const limited = await command('strings -n256 ' + runs, '\r\n' + 'L'.repeat(520) + '\r\n');
         assert.ok(!limited.includes('CROSSED'), limited);
         await command('strings -n 257 ' + runs, 'usage: strings');
         await command('echo $?', '\r\n2\r\n');
-        await command('strings -o < /dos/DOCS/PIPE.BIN', '\r\n1022 piped text\r\n');
-        await command('cat /dos/DOCS/PIPE.BIN | strings -o -', '\r\n1022 piped text\r\n');
+        await command('strings -o < /mnt/dos/DOCS/PIPE.BIN', '\r\n1022 piped text\r\n');
+        await command('cat /mnt/dos/DOCS/PIPE.BIN | strings -o -', '\r\n1022 piped text\r\n');
         await command('echo short buffer | strings -f', '\r\nstdin: short buffer\r\n');
         console.log('Passed: strings reads files and pipes across blocks and reports decimal offsets beyond 64 KiB.');
         await command('srcmount', 'Mounted read-only /usr/src overlay');
@@ -645,7 +651,7 @@ try {
         await command('echo $?', '\r\n0\r\n');
         console.log('Passed: cmp compares two FAT streams past 64 KiB and reads redirected and spilled standard input.');
         const script = await command('sh steps.sh', '\r\nfat-script-finished\r\n');
-        assert.ok(script.includes('70000 /dos/BIG.BIN\r\n' + small), script.slice(-500));
+        assert.ok(script.includes('70000 /mnt/dos/BIG.BIN\r\n' + small), script.slice(-500));
         assert.match(script, /\r\nfirst\r\nsecond\r\nfat-script-finished\r\n/);
         const bad = await command('sh bad.sh', 'sh: bad script line or disk read');
         assert.ok(!bad.includes('should-not-run'), bad);
@@ -681,12 +687,12 @@ try {
         console.log('Passed: tr and tee stream exact output through multiple CF pipe stages.');
         await command('sed s/old/new/g < edits.txt', '\r\n' + editText.replaceAll('old', 'new'));
         await command("sed 's|old|<&>|g' < edits.txt", '\r\n' + editText.replaceAll('old', '<old>'));
-        await command("sed -n '70001,70003p' runs.dat", '\r\nedge\nedge\nfinalat286% ');
-        await command("sed '1,70001d' runs.dat", '\r\nedge\nfinalat286% ');
+        await command("sed -n '70001,70003p' runs.dat", '\r\nedge\r\nedge\r\nfinalat286% ');
+        await command("sed '1,70001d' runs.dat", '\r\nedge\r\nfinalat286% ');
         await command("sed -n '4294967295p' runs.dat", 'at286% ');
         await command('echo $?', '\r\n0\r\n');
         await command("sed -n '4294967296p' runs.dat", 'usage: sed');
-        await command("sed -n '70002,70001p' runs.dat", '\r\nedge\nat286% ');
+        await command("sed -n '70002,70001p' runs.dat", '\r\nedge\r\nat286% ');
         await command('sed s/old/new/ < edits.txt', '\r\nnew ' + 'x'.repeat(507) + 'old old\r\nnew old\r\n');
         await command('cut -c 1-7 < cuts.txt', '\r\nxxxxxxx\r\nleft\rri\r\n\r\nend\r\n');
         await command('cut -d r -s -f 2 < cuts.txt', '\r\night\r\n');
@@ -712,12 +718,12 @@ try {
         await command('rev < ../big.bin', 'rev: input line too long');
         await command('echo $?', '\r\n2\r\n');
         console.log('Passed: rev handles quoted FAT paths, reverses lines across CF sectors, and reads spilled pipelines.');
-        await command('tail -n 3 < runs.dat', '\r\nedge\nedge\nfinalat286% ');
+        await command('tail -n 3 < runs.dat', '\r\nedge\r\nedge\r\nfinalat286% ');
         await command('tail -n 2 "cat mix.txt" | wc -c', '\r\n6002\r\n');
         await command('head -n 1 "cat mix.txt" | wc -c', '\r\n511\r\n');
         await command('cat pages.txt | tail -n 2', '\r\nFAT page line 89\r\nFAT page line 90\r\n');
         await command('tail -n 0 runs.dat | wc -c', '\r\n0\r\n');
-        await command('tail -n +70002 < runs.dat', '\r\nedge\nfinalat286% ');
+        await command('tail -n +70002 < runs.dat', '\r\nedge\r\nfinalat286% ');
         await command('cat pages.txt | tail -n +89', '\r\nFAT page line 89\r\nFAT page line 90\r\n');
         await command('tail -n +4294967295 pages.txt | wc -l', '\r\n0\r\n');
         console.log('Passed: tail reads FAT files over 65,535 lines, preserves a final partial line, and reads spilled pipelines.');
@@ -762,7 +768,7 @@ try {
         }
         console.log('Passed: head -c limits pipeline capture to the requested prefix before and after spilling.');
         await command('echo line | cat -n -', '\r\n     1\tline\r\n');
-        await command('head -n 2 runs.dat | cat -ns', '\r\n     1\t\nat286% ');
+        await command('head -n 2 runs.dat | cat -ns', '\r\n     1\t\r\nat286% ');
         await command('cat -- sized.bin | cmp -s sized.bin -', 'at286% ');
         await command('echo $?', '\r\n0\r\n');
         await command('cat -nsb "cat mix.txt" > /spool/cat-result', 'at286% ');
@@ -796,35 +802,35 @@ try {
       await command('grep needle ../big.bin', `grep: line exceeds ${split ? 6384 : 3072} bytes`);
       await command('echo $?', '\r\n2\r\n');
       if (split) {
-        const found = await command("find /dos -name '*.TXT'", '\r\n/dos/AFTER.TXT\r\n');
-        assert.ok(found.includes('\r\n/dos/DOCS/DEEP/INDEX.TXT\r\n'), found);
-        assert.ok(found.includes('\r\n/dos/DOCS/HELLO.TXT\r\n'), found);
-        assert.ok(!found.includes('/dos/BIG.BIN'), found);
-        const directory = await command('find . -name INDEX.TXT', '\r\n/dos/docs/DEEP/INDEX.TXT\r\n');
-        assert.ok(!directory.includes('/dos/AFTER.TXT'), directory);
-        await command('find /dos/big.bin', '\r\n/dos/big.bin\r\n');
-        await command('find /dos/big.bin -size 70000c', '\r\n/dos/big.bin\r\n');
-        await command('find /dos -name BIG.BIN -type f -size 137', '\r\n/dos/BIG.BIN\r\n');
-        await command('find /dos -name BIG.BIN -size +65535c', '\r\n/dos/BIG.BIN\r\n');
-        const noMatch = 'find /dos/big.bin -size -70000c';
+        const found = await command("find /mnt/dos -name '*.TXT'", '\r\n/mnt/dos/AFTER.TXT\r\n');
+        assert.ok(found.includes('\r\n/mnt/dos/DOCS/DEEP/INDEX.TXT\r\n'), found);
+        assert.ok(found.includes('\r\n/mnt/dos/DOCS/HELLO.TXT\r\n'), found);
+        assert.ok(!found.includes('/mnt/dos/BIG.BIN'), found);
+        const directory = await command('find . -name INDEX.TXT', '\r\n/mnt/dos/docs/DEEP/INDEX.TXT\r\n');
+        assert.ok(!directory.includes('/mnt/dos/AFTER.TXT'), directory);
+        await command('find /mnt/dos/big.bin', '\r\n/mnt/dos/big.bin\r\n');
+        await command('find /mnt/dos/big.bin -size 70000c', '\r\n/mnt/dos/big.bin\r\n');
+        await command('find /mnt/dos -name BIG.BIN -type f -size 137', '\r\n/mnt/dos/BIG.BIN\r\n');
+        await command('find /mnt/dos -name BIG.BIN -size +65535c', '\r\n/mnt/dos/BIG.BIN\r\n');
+        const noMatch = 'find /mnt/dos/big.bin -size -70000c';
         assert.equal(await command(noMatch, 'at286% '), noMatch + '\r\nat286% ');
-        const directories = await command('find /dos -type d -name "DE*"', '\r\n/dos/DOCS/DEEP\r\n');
+        const directories = await command('find /mnt/dos -type d -name "DE*"', '\r\n/mnt/dos/DOCS/DEEP\r\n');
         assert.doesNotMatch(directories, /\.TXT\r\n/);
-        const files = await command('find "/dos/docs" -name "*.TXT" -type f -print', '\r\n/dos/docs/DEEP/INDEX.TXT\r\n');
-        const top = await command('find /dos/docs -maxdepth 0', '\r\n/dos/docs\r\n');
-        assert.equal(top, 'find /dos/docs -maxdepth 0\r\n/dos/docs\r\nat286% ');
-        const direct = await command('find /dos/docs -mindepth 1 -maxdepth 1 -name "*.TXT"', '\r\n/dos/docs/PAGES.TXT\r\n');
-        assert.ok(!direct.includes('/dos/docs/DEEP/INDEX.TXT'), direct);
-        await command('find /dos/docs -mindepth 2 -maxdepth 2 -name INDEX.TXT', '\r\n/dos/docs/DEEP/INDEX.TXT\r\n');
-        assert.ok(files.includes('\r\n/dos/docs/HELLO.TXT\r\n'), files);
-        assert.ok(!files.includes('\r\n/dos/docs/DEEP\r\n'), files);
-        const range = await command('find /dos/docs -type f -name "F1[3-5].DAT"', '\r\n/dos/docs/F15.DAT\r\n');
-        assert.match(range, /\r\n\/dos\/docs\/F13\.DAT\r\n/);
-        assert.match(range, /\r\n\/dos\/docs\/F14\.DAT\r\n/);
-        assert.doesNotMatch(range, /\r\n\/dos\/docs\/F12\.DAT\r\n/);
-        const negated = await command('find /dos/docs -name "[!H]*.TXT"', '\r\n/dos/docs/PAGES.TXT\r\n');
-        assert.doesNotMatch(negated, /\r\n\/dos\/docs\/HELLO\.TXT\r\n/);
-        await command('find /dos -type zz', 'usage: find [PATH');
+        const files = await command('find "/mnt/dos/docs" -name "*.TXT" -type f -print', '\r\n/mnt/dos/docs/DEEP/INDEX.TXT\r\n');
+        const top = await command('find /mnt/dos/docs -maxdepth 0', '\r\n/mnt/dos/docs\r\n');
+        assert.equal(top, 'find /mnt/dos/docs -maxdepth 0\r\n/mnt/dos/docs\r\nat286% ');
+        const direct = await command('find /mnt/dos/docs -mindepth 1 -maxdepth 1 -name "*.TXT"', '\r\n/mnt/dos/docs/PAGES.TXT\r\n');
+        assert.ok(!direct.includes('/mnt/dos/docs/DEEP/INDEX.TXT'), direct);
+        await command('find /mnt/dos/docs -mindepth 2 -maxdepth 2 -name INDEX.TXT', '\r\n/mnt/dos/docs/DEEP/INDEX.TXT\r\n');
+        assert.ok(files.includes('\r\n/mnt/dos/docs/HELLO.TXT\r\n'), files);
+        assert.ok(!files.includes('\r\n/mnt/dos/docs/DEEP\r\n'), files);
+        const range = await command('find /mnt/dos/docs -type f -name "F1[3-5].DAT"', '\r\n/mnt/dos/docs/F15.DAT\r\n');
+        assert.match(range, /\r\n\/mnt\/dos\/docs\/F13\.DAT\r\n/);
+        assert.match(range, /\r\n\/mnt\/dos\/docs\/F14\.DAT\r\n/);
+        assert.doesNotMatch(range, /\r\n\/mnt\/dos\/docs\/F12\.DAT\r\n/);
+        const negated = await command('find /mnt/dos/docs -name "[!H]*.TXT"', '\r\n/mnt/dos/docs/PAGES.TXT\r\n');
+        assert.doesNotMatch(negated, /\r\n\/mnt\/dos\/docs\/HELLO\.TXT\r\n/);
+        await command('find /mnt/dos -type zz', 'usage: find [PATH');
         await command('echo $?', '\r\n1\r\n');
         console.log('Passed: find walks nested FAT16 directories, resumes the parent, and filters names with bracket patterns.');
       }
@@ -905,7 +911,7 @@ try {
         console.log('Passed: native programs stream redirected FAT16 input, seek, and read binary bytes across sectors.');
         console.log('Passed: a sleeping native worker keeps its CF input after unlink and replacement.');
       }
-      await command('write /dos/BIG.BIN broken', 'Read-only filesystem');
+      await command('write /mnt/dos/BIG.BIN broken', 'Read-only filesystem');
 
       await command('srcmount', 'Mounted read-only /usr/src overlay');
       await command('head -n 1 /usr/src/sys/kern/swap.inc', '; Swap packs changed sectors');
@@ -917,32 +923,32 @@ try {
       await command('mount', 'spoolfs on /spool');
       await command(list + ' /', '\r\nspool\r\n');
       await checkSpoolUsage(command, 0, 56);
-      await checkWorkingDirectory(command, '/dos/DOCS HELLO.TXT');
-      await checkFileStatus(command, '/dos/BIG.BIN');
+      await checkWorkingDirectory(command, '/mnt/dos/DOCS HELLO.TXT');
+      await checkFileStatus(command, '/mnt/dos/BIG.BIN');
       if (split) {
         await command('cc -o /spool/look /usr/src/ports/extra/look.c', 'cc: wrote /spool/look');
-        await command('/spool/look key04096 /dos/LOOK.TXT', '\r\nkey04096xxxxxxx\r\n');
-        await command('/spool/look key04351 /dos/LOOK.TXT', '\r\nkey04351xxxxxxx\r\n');
+        await command('/spool/look key04096 /mnt/dos/LOOK.TXT', '\r\nkey04096xxxxxxx\r\n');
+        await command('/spool/look key04351 /mnt/dos/LOOK.TXT', '\r\nkey04351xxxxxxx\r\n');
         await command('rm /spool/look', 'at286% ');
         console.log('Passed: native look finds FAT16 words at and beyond the 64 KiB boundary.');
         await command('cc -o /spool/stat /usr/src/ports/extra/stat.c', 'cc: wrote /spool/stat');
-        await command('/spool/stat -f %z /dos/BIG.BIN /dos/DOCS', '\r\n70000\r\n0\r\n');
-        await command('/spool/stat /dos/BIG.BIN', '/dos/BIG.BIN: regular file, 70000 bytes');
-        await command('/spool/stat /dos/DOCS', '/dos/DOCS: directory, 0 bytes');
-        await command("/spool/stat -f '%N %z %HT%T %%' /dos/BIG.BIN /dos/DOCS",
-          '\r\n/dos/BIG.BIN 70000 Regular File %\r\n/dos/DOCS 0 Directory/ %\r\n');
-        await command("/spool/stat -nf '%n%N%t%z' /dos/BIG.BIN", '\r\n/dos/BIG.BIN\t70000at286% ');
-        await command('/spool/stat -f %z /dos/MISSING /dos/BIG.BIN', '\r\nstat: cannot read /dos/MISSING\r\n70000\r\n');
+        await command('/spool/stat -f %z /mnt/dos/BIG.BIN /mnt/dos/DOCS', '\r\n70000\r\n0\r\n');
+        await command('/spool/stat /mnt/dos/BIG.BIN', '/mnt/dos/BIG.BIN: regular file, 70000 bytes');
+        await command('/spool/stat /mnt/dos/DOCS', '/mnt/dos/DOCS: directory, 0 bytes');
+        await command("/spool/stat -f '%N %z %HT%T %%' /mnt/dos/BIG.BIN /mnt/dos/DOCS",
+          '\r\n/mnt/dos/BIG.BIN 70000 Regular File %\r\n/mnt/dos/DOCS 0 Directory/ %\r\n');
+        await command("/spool/stat -nf '%n%N%t%z' /mnt/dos/BIG.BIN", '\r\n/mnt/dos/BIG.BIN\t70000at286% ');
+        await command('/spool/stat -f %z /mnt/dos/MISSING /mnt/dos/BIG.BIN', '\r\nstat: cannot read /mnt/dos/MISSING\r\n70000\r\n');
         await command('echo $?', '\r\n1\r\n');
-        const quiet = await command('/spool/stat -q -f %z /dos/MISSING /dos/BIG.BIN', '\r\n70000\r\n');
+        const quiet = await command('/spool/stat -q -f %z /mnt/dos/MISSING /mnt/dos/BIG.BIN', '\r\n70000\r\n');
         assert.doesNotMatch(quiet, /cannot read/);
         await command('echo $?', '\r\n1\r\n');
-        await command("/spool/stat -f '%HT%' /dos/BIG.BIN", '\r\nstat: invalid format\r\n');
+        await command("/spool/stat -f '%HT%' /mnt/dos/BIG.BIN", '\r\nstat: invalid format\r\n');
         await command('echo $?', '\r\n2\r\n');
         await command('rm /spool/stat', 'at286% ');
         console.log('Passed: native stat prints the full FAT16 size and continues after a missing pathname.');
       }
-      await command('cp /dos/docs/pages.txt /spool/', 'at286% ');
+      await command('cp /mnt/dos/docs/pages.txt /spool/', 'at286% ');
       await command('mv /spool/pages.txt /spool', 'at286% ');
       await command('cat /spool/pages.txt', pages);
       await command('rm /spool/pages.txt', 'at286% ');
@@ -954,7 +960,7 @@ try {
       const silent = await command('cmp -s ../big.bin /spool/output', 'at286% ');
       assert.ok(!silent.includes('files differ'));
       await command('echo $?', '\r\n1\r\n');
-      await command('cmp -s /dos/missing /spool/output', 'at286% ');
+      await command('cmp -s /mnt/dos/missing /spool/output', 'at286% ');
       await command('echo $?', '\r\n2\r\n');
       await command('cat ../big.bin > /spool/output', 'Read-only filesystem');
       await command('echo $?', '\r\n1\r\n');
@@ -963,7 +969,7 @@ try {
       await command('fault > /spool/fault-output', 'kernel: user task faulted, restarting shell');
       await command('rm /spool/fault-output', 'at286% ');
       await checkSpoolUsage(command, 0, 56);
-      await command('cd /dos/docs', 'at286% ');
+      await command('cd /mnt/dos/docs', 'at286% ');
       await command('cp sized.bin    /spool/shellcopy', 'at286% ');
       assert.match(await command('ls -l /spool', 'at286% '),
         / 32767(?: [A-Z][a-z]{2} [ \d]\d \d{2}:\d{2})? +shellcopy\r\n/);
@@ -1017,7 +1023,7 @@ try {
       await command('echo $?', '\r\n0\r\n');
       await command('cat bound', edited);
 
-      await command('/tmp/fdcp /dos/DOCS/PAGES.TXT /spool/holding', 'at286% ');
+      await command('/tmp/fdcp /mnt/dos/DOCS/PAGES.TXT /spool/holding', 'at286% ');
       await command('write /root/hold.c int main(void){char b[1]; int f=open("/spool/holding",O_RDWR);', 'at286% ');
       await command('append /root/hold.c if(f<0) return 1; sleep(3);', 'at286% ');
       await command("append /root/hold.c if(read(f,b,1)!=1 || b[0]!='F') return 2;", 'at286% ');
@@ -1025,7 +1031,7 @@ try {
       await command('cc /root/hold.c', 'bytes of 80286 code');
       await command('./a.out &', 'started PID 5');
       await command('jobs', 'S    ./a.out');
-      await command('/tmp/fdcp /dos/DOCS/HELLO.TXT /spool/replacement', 'at286% ');
+      await command('/tmp/fdcp /mnt/dos/DOCS/HELLO.TXT /spool/replacement', 'at286% ');
       await command('mv replacement holding', 'at286% ');
       await command('cat replacement', 'No such file');
       await command('fg 5', 'at286% ');
@@ -1065,7 +1071,7 @@ try {
       await command('/tmp/guard', 'at286% ');
       await command('echo $?', '\r\n1\r\n');
       await command('rm /spool/disktext', 'at286% ');
-      await command('/tmp/fdcp /dos/DOCS/HELLO.TXT /spool/disktext', 'at286% ');
+      await command('/tmp/fdcp /mnt/dos/DOCS/HELLO.TXT /spool/disktext', 'at286% ');
       await command('fg 5', 'at286% ');
       await command('echo $?', '\r\n37\r\n');
       await command('cat /spool/disktext', small);
@@ -1136,10 +1142,10 @@ try {
 
       for (let entry = 0; entry < 53; entry++) {
         const input = entry === 52 ? 'PAGES.TXT' : 'HELLO.TXT';
-        await command('/tmp/fdcp /dos/DOCS/' + input + ' /spool/file' + entry, 'at286% ');
+        await command('/tmp/fdcp /mnt/dos/DOCS/' + input + ' /spool/file' + entry, 'at286% ');
         await command('echo $?', '\r\n0\r\n');
       }
-      await command('/tmp/fdcp /dos/DOCS/HELLO.TXT /spool/overflow', 'at286% ');
+      await command('/tmp/fdcp /mnt/dos/DOCS/HELLO.TXT /spool/overflow', 'at286% ');
       await command('echo $?', '\r\n1\r\n');
       await checkSpoolUsage(command, 56, 0);
       if (split) {
@@ -1148,7 +1154,7 @@ try {
         await command('rm /spool/file51', 'at286% ');
         await command('cat /spool/pages | wc -c', '\r\n' + pages.length + '\r\n');
         await command('cat /spool/pages | wc -c', '\r\n' + pages.length + '\r\n');
-        await command('cp /dos/DOCS/HELLO.TXT /spool/file51', 'at286% ');
+        await command('cp /mnt/dos/DOCS/HELLO.TXT /spool/file51', 'at286% ');
         await checkSpoolUsage(command, 56, 0);
         console.log('Passed: each disk-backed pipe releases its slot for later use.');
       }
@@ -1202,7 +1208,7 @@ try {
     await boot(async (command) => {
       await command('mount_msdos', 'mount_msdos: requires');
       if (split) {
-        await command('df /dos', 'df: /dos is not mounted');
+        await command('df /mnt/dos', 'df: /mnt/dos is not mounted');
         await command('echo $?', '\r\n1\r\n');
       }
     });
@@ -1212,7 +1218,7 @@ try {
     writeDos(cycle);
     await boot(async (command) => {
       await command('mount_msdos', 'Mounted primary FAT16 partition');
-      await command('cat /dos/BIG.BIN', 'No such file');
+      await command('cat /mnt/dos/BIG.BIN', 'No such file');
     });
     console.log('Passed: FAT16 rejects a volume past the partition boundary and detects a cyclic cluster chain.');
 

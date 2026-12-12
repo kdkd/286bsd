@@ -211,11 +211,11 @@ async function checkDosReclaim(constrained) {
   const testCompilerOn286 = Boolean(process.env.BSD286_BOOT_DOSBOX);
   const resident = join(scratch, 'HOLDMEM.COM');
   const startup = textFile('AUTOEXEC.BAT', [
-    '@echo off', 'CTTY COM1', 'C:\\HOLDMEM.COM', 'echo DOS RESERVED 360 KIB',
+    '@echo off', 'CTTY COM1', 'C:\\HOLDMEM.COM', 'echo DOS RESERVED 344 KIB',
     'C:\\' + loaderName + ' /B:9600',
   ]);
-  // mov dx, 5a00h; mov ax, 3100h; int 21h: keep 360 KiB resident in DOS.
-  writeFileSync(resident, Buffer.of(0xba, 0x00, 0x5a, 0xb8, 0, 0x31, 0xcd, 0x21));
+  // mov dx, 5600h; mov ax, 3100h; int 21h: keep 344 KiB resident in DOS.
+  writeFileSync(resident, Buffer.of(0xba, 0x00, 0x56, 0xb8, 0, 0x31, 0xcd, 0x21));
   const files = [startup, resident];
   if (testCompilerOn286) {
     files.push(textFile('KNR.C', [
@@ -233,7 +233,7 @@ async function checkDosReclaim(constrained) {
   run('mcopy', ['-o', '-i', constrained + '@@' + dosOffset, ...files, '::']);
   const marker = 'vm0: process arenas in reclaimed DOS memory';
   await boot(false, async (expect, commandLine) => {
-    await expect('DOS RESERVED 360 KIB');
+    await expect('DOS RESERVED 344 KIB');
     await expect(marker);
     await expect('disk0: CF snapshots mounted on /tmp and homes');
     await commandLine('meminfo', 'KiB conventional (reclaimed DOS)');
@@ -246,15 +246,15 @@ async function checkDosReclaim(constrained) {
     await expect(marker);
     await commandLine('cat /root/reclaimed', '\r\nsaved in reclaimed DOS memory\r\n');
     if (testCompilerOn286) {
-      await commandLine('write /root/rc.local cc -o /spool/knr286 /dos/KNR.C', prompt);
+      await commandLine('write /root/rc.local cc -o /spool/knr286 /mnt/dos/KNR.C', prompt);
       await commandLine('append /root/rc.local /spool/knr286', prompt);
     }
     await commandLine('halt', 'System halted', false);
   }, '1M', constrained);
-  console.log('Passed: after DOS reserves 360 KiB, 286BSD runs native programs and saves home files across reboot.');
+  console.log('Passed: after DOS reserves 344 KiB, 286BSD runs native programs and saves home files across reboot.');
 
   if (testCompilerOn286) {
-    bootDos286(constrained, ['DOS RESERVED 360 KIB', marker, 'cc: wrote /spool/knr286', 'native K&R program ran on the 286']);
+    bootDos286(constrained, ['DOS RESERVED 344 KIB', marker, 'cc: wrote /spool/knr286', 'native K&R program ran on the 286']);
     console.log('Passed: DOSBox-X boots FreeDOS and builds and runs a K&R program on the 286 CPU with reclaimed DOS memory.');
   }
 }
@@ -460,7 +460,7 @@ async function checkSpoolExport() {
     await commandLine('cc -o /spool/hello hello.c', 'cc: wrote /spool/hello');
     await commandLine('/spool/hello', '\r\nHello from the 80286.\r\n');
     await commandLine('mkdir /spool/export', prompt);
-    await commandLine('cp /dos/INPUT.BIN "/spool/export/Nested data.bin"', prompt);
+    await commandLine('cp /mnt/dos/INPUT.BIN "/spool/export/Nested data.bin"', prompt);
     await commandLine('echo $?', '\r\n0\r\n');
     if (spoolPack) {
       await commandLine('sh /usr/src/sys/kern/rebuild-shell.sh language', 'run a full shell rebuild first');
@@ -610,7 +610,7 @@ async function checkSpoolPortUpdate(saved, input, program) {
     'mkdir /spool/bin/subdir',
     'write /spool/bin/subdir/example release-child',
     'cp /spool/hello /spool/bin/new-hello',
-    'cp /dos/INPUT.BIN "/spool/bin/large port.bin"',
+    'cp /mnt/dos/INPUT.BIN "/spool/bin/large port.bin"',
     'touch /spool/bin/empty-port',
     'mkdir -p /spool/man/man1 /spool/man/man6 /spool/man/man7',
     'write /spool/man/man1/new-hello.1 NEW-HELLO manual',
@@ -1037,7 +1037,7 @@ async function checkAlternateImage(startup) {
   run('mcopy', ['-i', fatImage, alternate, '::']);
   await boot(false, async (expect, command) => {
     const output = await expect('rootfs: ALTERNAT.IMG on DOS CF');
-    assert.equal(output.split('Use /I:NAME.IMG').length - 1, 3, output);
+    assert.equal(output.split('Use /B:RATE and /I:NAME.IMG.').length - 1, 3, output);
     assert.match(output, /9600 baud, 8N1/);
     await command('cat /spool/alternate-note', '\r\nAlternate image\r\n');
     await command('write /spool/alternate-write private to the alternate image', prompt);
@@ -1092,7 +1092,7 @@ async function checkDosCf() {
     '#include <fcntl.h>', '#include <stdio.h>', '#include <unistd.h>',
     'int main(void) {',
     'int fd, copy; int pos[2]; char byte[1];',
-    'fd=open("/dos/POS32.DAT",O_RDONLY); if(fd<0) return 1;',
+    'fd=open("/mnt/dos/POS32.DAT",O_RDONLY); if(fd<0) return 1;',
     'copy=dup(fd); if(copy<0) return 2;',
     'pos[0]=-1; pos[1]=0;',
     'if(lseek32(fd,pos,SEEK_SET) || pos[0]!=-1 || pos[1]) return 3;',
@@ -1156,8 +1156,8 @@ async function checkDosCf() {
     await expect('Use /B:RATE');
     await expect('sio0: COM1 at 0x3f8, 9600 baud, 8N1');
     await expect('rootfs: ' + imageName + ' on DOS CF');
-    await expect('Storage:  cfroot at /, msdosfs at /dos');
-    const checksumLine = 'time md5 -q /dos/' + imageName;
+    await expect('Storage:  cfroot at /, msdosfs at /mnt/dos');
+    const checksumLine = 'time md5 -q /mnt/dos/' + imageName;
     await commandLine(checksumLine, checksumLine + '\r\n', false);
     send('\x03');
     await expect(prompt);
@@ -1166,13 +1166,16 @@ async function checkDosCf() {
     if (net) await commandLine('dmesg', 'ne0: NE2000 at ' + ne2kBase + ', polled ISA Ethernet');
     await commandLine('dmesg', diskReport);
     await commandLine('stty speed', '\r\n9600 baud (COM1, 8N1)\r\n');
-    await commandLine('head -n 1 /dos/NEIGHBOR.TXT', '\r\nDOS file outside the BSD image\r\n');
-    await commandLine('head -n 1 "/dos/' + fatLongName + '"', '\r\n' + fatLongText + '\r\n');
+    await commandLine('ls -1 /mnt', '\r\ndos\r\n');
+    await commandLine('test -d /mnt/dos && test ! -e /dos', prompt);
+    await commandLine('echo $?', '\r\n0\r\n');
+    await commandLine('head -n 1 /mnt/dos/NEIGHBOR.TXT', '\r\nDOS file outside the BSD image\r\n');
+    await commandLine('head -n 1 "/mnt/dos/' + fatLongName + '"', '\r\n' + fatLongText + '\r\n');
     if (!releaseDir) {
-      await commandLine('command -v /dos/NATIVE', '\r\n/dos/NATIVE\r\n');
-      await commandLine('/dos/NATIVE', prompt);
+      await commandLine('command -v /mnt/dos/NATIVE', '\r\n/mnt/dos/NATIVE\r\n');
+      await commandLine('/mnt/dos/NATIVE', prompt);
       await commandLine('echo $?', '\r\n42\r\n');
-      await commandLine('/dos/POS32.DAT', 'No such file');
+      await commandLine('/mnt/dos/POS32.DAT', 'No such file');
       console.log('Passed: the shell executes a multi-sector native program directly from the FAT16 volume.');
     }
     const manual = '/usr/share/man/man3/getenv.3';
@@ -1183,7 +1186,7 @@ async function checkDosCf() {
     const checksumSize = manualChecksum.match(/\r\n\d+ (\d+) \/usr\/share\/man\/man3\/getenv\.3\r\n/);
     assert.ok(listingSize && checksumSize, manualListing + manualChecksum);
     assert.equal(listingSize[1], checksumSize[1]);
-    await commandLine('sh /dos/NEGATE.SH', '\r\nnegated-condition\r\ncontinued-after-negation\r\n');
+    await commandLine('sh /mnt/dos/NEGATE.SH', '\r\nnegated-condition\r\ncontinued-after-negation\r\n');
     await commandLine('! false | true', prompt);
     await commandLine('echo $?', '\r\n1\r\n');
     const timed = await commandLine('time ! false', '\r\nreal ');
@@ -1191,11 +1194,11 @@ async function checkDosCf() {
     await commandLine('echo $?', '\r\n0\r\n');
     await commandLine('! true |', 'sh: up to eight pipeline commands');
     await commandLine('echo $?', '\r\n2\r\n');
-    const usage = await commandLine('df -i', '/dos');
+    const usage = await commandLine('df -i', '/mnt/dos');
     assert.match(usage, /\r\ncfroot +(\d+) +\1 +0 +100% +- +- +- {2}\/\r\n/);
-    assert.match(usage, /\r\nmsdosfs +\d+ +\d+ +\d+ +\d+% +- +- +- {2}\/dos\r\n/);
-    const human = await commandLine('df -h /dos', 'Mounted on');
-    assert.match(human, /\r\nmsdosfs +[\d.]+M +[\d.]+M +[\d.]+M +\d+% {2}\/dos\r\n/);
+    assert.match(usage, /\r\nmsdosfs +\d+ +\d+ +\d+ +\d+% +- +- +- {2}\/mnt\/dos\r\n/);
+    const human = await commandLine('df -h /mnt/dos', 'Mounted on');
+    assert.match(human, /\r\nmsdosfs +[\d.]+M +[\d.]+M +[\d.]+M +\d+% {2}\/mnt\/dos\r\n/);
     const counts = usage.match(/\r\nspoolfs +\d+ +\d+ +\d+ +\d+% +(\d+) +(\d+) +\d+% {2}\/spool\r\n/);
     assert.ok(counts, usage);
     assert.equal(Number(counts[1]) + Number(counts[2]), 112, usage);
@@ -1207,34 +1210,34 @@ async function checkDosCf() {
     await commandLine('mkdir /spool/demo', prompt);
     await commandLine('cc -o /spool/demo/hello hello.c', 'cc: wrote /spool/demo/hello');
     await commandLine('/spool/demo/hello', '\r\nHello from the 80286.\r\n');
-    await commandLine('cc -o /spool/demo/seek32 /dos/SEEK32.C', 'cc: wrote /spool/demo/seek32');
+    await commandLine('cc -o /spool/demo/seek32 /mnt/dos/SEEK32.C', 'cc: wrote /spool/demo/seek32');
     const seekResult = await commandLine('/spool/demo/seek32', prompt);
     const seekStatus = await commandLine('echo $?', prompt);
     assert.ok(seekResult.includes('\r\n32-bit seek verified\r\n') &&
       seekStatus.includes('\r\n0\r\n'), seekResult + seekStatus);
     await commandLine('srcmount', 'Mounted read-only /usr/src overlay');
     await commandLine('cc -o /spool/demo/zinfo /usr/src/ports/games/zinfo.c', 'cc: wrote /spool/demo/zinfo');
-    const info = await commandLine('/spool/demo/zinfo /dos/STORY.Z3',
+    const info = await commandLine('/spool/demo/zinfo /mnt/dos/STORY.Z3',
       'Verified ' + storySize / 2 + ' story words, checksum ' + checksum);
     assert.ok(info.includes('Z-machine version 3, release 42, serial 261207'), info);
     await commandLine('echo $?', '\r\n0\r\n');
-    await commandLine('/spool/demo/zinfo /dos/BAD.Z3', 'zinfo: checksum mismatch');
+    await commandLine('/spool/demo/zinfo /mnt/dos/BAD.Z3', 'zinfo: checksum mismatch');
     await commandLine('echo $?', '\r\n1\r\n');
-    await commandLine('/spool/demo/zinfo /dos/SHORT.Z3', 'zinfo: truncated or unreadable story');
+    await commandLine('/spool/demo/zinfo /mnt/dos/SHORT.Z3', 'zinfo: truncated or unreadable story');
     await commandLine('echo $?', '\r\n1\r\n');
     await commandLine('cc -o /spool/demo/zrun /usr/src/ports/games/zrun.c', 'cc: wrote /spool/demo/zrun');
     if (!releaseDir) {
-      await commandLine('cc -o /spool/demo/zrun-crlf /dos/ZRUNCRLF.C', 'cc: wrote /spool/demo/zrun-crlf');
+      await commandLine('cc -o /spool/demo/zrun-crlf /mnt/dos/ZRUNCRLF.C', 'cc: wrote /spool/demo/zrun-crlf');
       await commandLine('cmp -s /spool/demo/zrun /spool/demo/zrun-crlf', prompt);
       await commandLine('echo $?', '\r\n0\r\n');
       console.log('Passed: the compiler accepts a large DOS CRLF source and emits the same executable as for LF.');
     }
-    const played = await commandLine('/spool/demo/zrun /dos/STORY.Z3', prompt);
+    const played = await commandLine('/spool/demo/zrun /mnt/dos/STORY.Z3', prompt);
     assert.ok(played.includes('\r\n' + storyTitle + '\r\n' + storyLine + '\r\n' + storySignal + '\r\n'), played);
     await commandLine('echo $?', '\r\n0\r\n');
-    await commandLine('/spool/demo/zrun /dos/BAD.Z3', 'zrun: unsupported opcode 176');
+    await commandLine('/spool/demo/zrun /mnt/dos/BAD.Z3', 'zrun: unsupported opcode 176');
     await commandLine('echo $?', '\r\n1\r\n');
-    await commandLine('cd /dos', prompt);
+    await commandLine('cd /mnt/dos', prompt);
     await commandLine('as -o /spool/demo/cfasm CFDEMO.S', 'as: wrote /spool/demo/cfasm');
     await commandLine('as -b -o /spool/demo/cfraw CFDEMO.S', 'as: wrote /spool/demo/cfraw');
     const raw = await commandLine('uuencode /spool/demo/cfraw CFRAW', '\r\nend\r\n');

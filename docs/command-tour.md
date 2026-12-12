@@ -237,7 +237,7 @@ Embedded shells report direct A records. TCP fallback is unsupported.
 For an AT with a DOS CF card, copy `build/286DOS.COM` and
 `build/286BSD.IMG` from the release to `C:\` and run `286DOS` from DOS.
 The image supplies the disk-loaded shell, writable `/spool`, snapshots,
-and swap. The card's FAT16 files appear read-only under `/dos` on boot.
+and swap. The card's FAT16 files appear read-only under `/mnt/dos` on boot.
 With an ISA NE2000 at I/O port `0x300`, copy `286NET.COM` and `286NET.IMG`
 to the same DOS volume and run `286NET` to boot the server build.
 See [the DOS CF guide](dos-cf.md) for building and using these files.
@@ -270,7 +270,7 @@ the COM over the same connection. Repeat `--command` to run shell
 commands. `--put` uploads an ASCII file to a new path in `/root`, `/tmp`,
 or the AT CF build's `/spool`. It verifies the resulting bytes after normalizing
 line endings to CRLF. `--get GUEST --out LOCAL` retrieves the exact
-bytes of a guest file, including large files on `/spool` and `/dos`.
+bytes of a guest file, including large files on `/spool` and `/mnt/dos`.
 Use `--cf-image` instead of `--serial` to run the same probe against a
 standalone CF image in QEMU. Emulator writes go to a temporary overlay.
 
@@ -455,7 +455,7 @@ File redirects accept a pathname directly after the operator. A standalone
 `> FILE` creates or truncates the file. Use `>> FILE` to preserve its contents.
 Input and output pathnames expand shell parameters and honor quoting.
 Large files supplied with `<` stream through `cat`, `cksum`, `cmp`, `cut`, `grep`,
-`head`, `md5`, `more`, `sed`, `sum`, `tail`, `tee`, `tr`, and `wc`. For example, `wc -c < /dos/BIG.BIN` can count a file larger
+`head`, `md5`, `more`, `sed`, `sum`, `tail`, `tee`, `tr`, and `wc`. For example, `wc -c < /mnt/dos/BIG.BIN` can count a file larger
 than 64 KiB without copying it into the shell's pipeline buffer.
 Use `cksum FILE ...` for POSIX CRCs, `cksum -o 3` for reflected CRC-32,
 or `sum FILE ...` for historical BSD checksums and block counts.
@@ -553,7 +553,7 @@ Ctrl-X to return to the same directory and selection. You can use all the
 editor commands described above with or without a mouse. Closing the BMP
 viewer also returns to the same selection. Use X to run a native executable,
 then press a key to return to the file browser.
-Use Ctrl-C to copy a file from `/spool`, `/dos`, or another readable volume.
+Use Ctrl-C to copy a file from `/spool`, `/mnt/dos`, or another readable volume.
 Use Ctrl-X to cut a file or directory in `/spool`. Browse to a destination
 in `/spool` and press Ctrl-V to paste. Existing names are preserved, and a
 copied file appears after its data is written. A copy can hold up to 65,535 bytes.
@@ -628,7 +628,7 @@ echo "$MESSAGE"
 The disk-loaded `test` and `[` accept quoted and empty operands, `!`,
 string comparisons, signed 16-bit integer comparisons, and file checks
 such as `[ -x /bin/sh ]` and `[ -s /etc/passwd ]`. Use `-nt` and `-ot` to
-compare recorded modification times on `/spool` and `/dos`. See `man 1 test`.
+compare recorded modification times on `/spool` and `/mnt/dos`. See `man 1 test`.
 Use `-a` and `-o` for compound conditions. For example,
 `[ -r config.h -a -s config.h ]` checks both properties.
 In scripts, `if` and `elif` accept a condition followed by `; then`, or
@@ -833,7 +833,7 @@ An optional `gunzip` build reads `.gz` and `.tar.gz` files using the
 expanded worker heap. [GCC IA-16 build instructions](ia16.md#decompress-gzip-archives)
 An optional `unzip` build lists typical DOS ZIP archives, verifies their
 members, and writes a selected member to standard output. It reads ZIP
-files directly from `/dos`. [GCC IA-16 build instructions](ia16.md#read-zip-archives)
+files directly from `/mnt/dos`. [GCC IA-16 build instructions](ia16.md#read-zip-archives)
 The optional `aes-speed` build times OpenSSL's portable AES code on the
 286 and on a modern host. [Benchmark build instructions](ia16.md#benchmark-openssl-aes)
 The DOS partition uses 56 writable slots.

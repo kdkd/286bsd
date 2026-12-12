@@ -1287,7 +1287,6 @@ pack_native_args:
     mov cx, EXEC_ARG_COUNT-1
 .next:
     call skip_spaces
-    cmp byte [si], 0
 %ifdef CF_COMMAND_OVERLAYS
     je .packed
     cmp byte [si], '&'
@@ -1295,7 +1294,6 @@ pack_native_args:
     mov bx, si
     inc si
     call skip_spaces
-    cmp byte [si], 0
     je .background
     mov si, bx
 .check_count:

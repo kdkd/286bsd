@@ -965,7 +965,7 @@ dos_serial_rates:
     db 96,"1200",0,48,"2400",0,24,"4800",0,12,"9600",0
     db 6,"19200",0,3,"38400",0,2,"57600",0,1,"115200",0,0
 dos_serial_usage db "Use /B:RATE and /I:NAME.IMG.",13,10,"$"
-dos_image_prefix db "/dos/"
+dos_image_prefix db FAT_MOUNT_PATH,"/"
 dos_image_prefix_end:
 dos_image_prefix_bytes equ dos_image_prefix_end-dos_image_prefix
 dos_image_extension db "IMG"

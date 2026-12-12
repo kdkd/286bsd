@@ -55,7 +55,7 @@ the top level. In the full archive they are in `build/`.
 | NE2000 server | `286NET.COM` and `286NET.IMG` | `286NET` |
 
 For a 9600-baud serial console, run `286NET /B:9600`. Reset to return
-to DOS. Inside 286BSD, `/dos` shows the FAT16 files read-only and
+to DOS. Inside 286BSD, `/mnt/dos` shows the FAT16 files read-only and
 `/spool` is the writable workspace in the companion image. If extended
 memory appears as zero, try the FreeDOS boot entry that skips FDXMS286.
 

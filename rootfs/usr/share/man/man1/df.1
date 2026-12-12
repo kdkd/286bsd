@@ -12,7 +12,7 @@ DESCRIPTION
     On disk-loaded shells, df displays the filesystem, total, used and
     available blocks, capacity, and mount point. With no path it lists
     the CF root, /tmp, the current user's home, /spool if mounted, and
-    /dos if mounted. Give one or more files or directories to select
+    /mnt/dos if mounted. Give one or more files or directories to select
     their filesystems. Rows follow the operand order. Relative paths
     start in the current directory. Use -- before a path beginning
     with a dash.
@@ -28,7 +28,7 @@ DESCRIPTION
     small file or a directory.
 
     DOS statistics count FAT16 data clusters. The available blocks are
-    free on the DOS side since 286BSD mounts /dos read-only. The CF root
+    free on the DOS side since 286BSD mounts /mnt/dos read-only. The CF root
     and FAT16 rows show dashes for inode statistics.
 
     Older shells report used and free slots in writable filesystems.
@@ -40,5 +40,5 @@ DESCRIPTION
     -h for sizes with byte, KiB, MiB, and GiB suffixes.
 
     A regular file contributes its length rounded up to 512 bytes.
-    This includes large FAT16 files under /dos. Use df to see the
+    This includes large FAT16 files under /mnt/dos. Use df to see the
     space reserved for spool slots and FAT16 clusters.

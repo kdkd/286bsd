@@ -457,12 +457,12 @@ async function checkReadOnlyImport() {
   await command('mkdir ' + imported);
   await command('mount_msdos', 'Mounted primary FAT16 partition');
   serial = '';
-  writeSync(serialIn, 'desk /dos\r');
+  writeSync(serialIn, 'desk /mnt/dos\r');
   await waitForDesk('FAT16 listing');
   writeSync(serialIn, '\x03');
   await goTo(imported);
   writeSync(serialIn, '\x16');
-  await goTo('/dos');
+  await goTo('/mnt/dos');
   writeSync(serialIn, '\x1b[B\x03');
   await goTo(imported);
   writeSync(serialIn, '\x16');
@@ -472,7 +472,7 @@ async function checkReadOnlyImport() {
   writeSync(serialIn, '\x16q');
   await waitFor('desktop imports finish', () => serial.endsWith('at286% '));
 
-  await command('cmp -s /dos/WORK.BIN ' + imported + '/WORK.BIN');
+  await command('cmp -s /mnt/dos/WORK.BIN ' + imported + '/WORK.BIN');
   await command('echo $?', '\r\n0\r\n');
   await command('ls -1 ' + imported, '\r\nvgademo.c\r\n');
   assert.ok(!serial.includes('BROKEN.BIN'), 'A truncated source published a partial copy');

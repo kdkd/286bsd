@@ -246,11 +246,11 @@ treats Ctrl-D as EOF. It can also read a file through `<` or the previous
 command’s buffered output through `|`.
 `ar t`, `size`, `nm`, `od`, and `strings` inspect real data.
 `ar t` and `ar p` stream library archives from CF.
-On disk-loaded shells, `strings -fo -n 6 /dos/PROGRAM.EXE` extracts
+On disk-loaded shells, `strings -fo -n 6 /mnt/dos/PROGRAM.EXE` extracts
 printable runs with filenames and decimal byte offsets.
 `objdump -d` disassembles common instructions emitted by the C compiler.
 On the split CF shell, `size`, `nm`, and `objdump -d` also read extended
-executables from `/spool` and `/dos`.
+executables from `/spool` and `/mnt/dos`.
 The symbols and executable format are specific to this toolchain.
 
 ```text
@@ -266,7 +266,7 @@ to set the width or `fold -bw 72 file` to count bytes.
 Run `du -sk /spool` for a directory total in 1 KiB units. By default `du`
 reports totals for each directory in 512-byte units. Use `-a` to include
 individual files and `-s` for a total per operand. It sums file lengths
-rounded up to 512 bytes, including large DOS files under `/dos`.
+rounded up to 512 bytes, including large DOS files under `/mnt/dos`.
 `df` reports the spool's free allocation slots.
 
 `diff [-u] OLD NEW` compares two regular files up to 32,767 bytes each.
@@ -306,7 +306,7 @@ in your `Makefile`. Tab-indented recipe lines run shell commands. Prefix
 a command with `@` to suppress its echo. The disk-loaded shell prepares
 a recipe's prerequisites from left to right, building those with their
 own rules. A target with a recorded modification time is current when it is
-strictly newer than all its dated prerequisites on `/spool` or `/dos`.
+strictly newer than all its dated prerequisites on `/spool` or `/mnt/dos`.
 Equal or unavailable timestamps trigger
 a build. Missing prerequisites and cycles stop the build.
 Disk-loaded shells support pipes and redirection in recipes when `make`

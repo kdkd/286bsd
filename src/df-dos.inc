@@ -39,5 +39,5 @@ df_dos:
     ret
 
 df_msdosfs db "msdosfs    ",0
-df_dos_unmounted db "df: /dos is not mounted",13,10,0
+df_dos_unmounted db "df: /mnt/dos is not mounted",13,10,0
 df_dos_unavailable db "df: could not read DOS allocation table",13,10,0

@@ -78,7 +78,7 @@ booted from `286NET.IMG` on CF. The expected count is 256 complete
 records and 131,072 bytes.
 
 ```sh
-time dd if=/dos/286NET.IMG of=/dev/null bs=512 count=256
+time dd if=/mnt/dos/286NET.IMG of=/dev/null bs=512 count=256
 ```
 
 This command transfers 1 MiB through the character devices and measures
@@ -127,7 +127,7 @@ session to show that the kernel and other login are still running.
 
 An optional Dhrystone 2.1 binary measures an integer workload and checks
 its results. Build it with GCC IA-16, copy `DHRY` to the DOS CF card, and
-run `/dos/DHRY 30000` on the AT. The host build runs the same benchmark
+run `/mnt/dos/DHRY 30000` on the AT. The host build runs the same benchmark
 on modern Unix. [Dhrystone build instructions](../ports/dhrystone/README.md)
 
 ### Measurements on the IBM AT

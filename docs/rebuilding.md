@@ -880,7 +880,7 @@ Use `install -C` to compare the contents before replacing a file.
 An identical file keeps its modification time.
 Use `touch -r REFERENCE PATH ...` to copy a stored modification
 time onto spool files or directories. The reference can be a dated
-file on `/dos`. Add `-c` to skip absent destinations.
+file on `/mnt/dos`. Add `-c` to skip absent destinations.
 Use `touch -t [[CC]YY]MMDDhhmm[.SS] PATH ...` to set a UTC modification
 time between 1980 and 2107. Without a year, it uses the RTC year. Use
 `00` through `68` for 2000 through 2068 or `80` through `99` for 1980
@@ -989,7 +989,7 @@ can serve as an empty loop body.
 On disk-loaded builds, `puts()` can be used in an expression. It returns
 zero after writing its text and line ending, or -1 if the write fails.
 
-On CF releases, `split -b 24k /dos/LARGE.BIN /spool/part-` divides a DOS
+On CF releases, `split -b 24k /mnt/dos/LARGE.BIN /spool/part-` divides a DOS
 file into pieces named `/spool/part-aa`, `/spool/part-ab`, and so on.
 `split -l 100 FILE PREFIX` divides text by line count. Run `man 1 split`
 for the output limits and standard-input syntax.
@@ -1067,7 +1067,7 @@ the original. A failed patch can leave partial output in `NEW`.
 `tar -tf ARCHIVE` lists a V7 or USTAR archive. `tar -xOf ARCHIVE MEMBER`
 copies one member to standard output. Use `tar -cf - PATH ...` to create
 an archive or `tar -xf ARCHIVE` to extract it. See `man tar`.
-`ar t ARCHIVE` lists library members from CF, including archives on `/dos`.
+`ar t ARCHIVE` lists library members from CF, including archives on `/mnt/dos`.
 `ar p ARCHIVE MEMBER > FILE` copies one member's exact bytes. Omit MEMBER
 to copy every member in archive order. From a directory under `/spool`,
 run `ar x ARCHIVE [MEMBER]` to extract new files and preserve existing ones.
@@ -1088,7 +1088,7 @@ Use `untar - < ARCHIVE` to read through standard input.
 `unexpand` converts leading blanks using eight-column tab stops. In the
 CF ports, `unexpand -a` also compresses blanks within lines and accepts
 files, redirected input, or a pipe.
-Use `uudecode -o /spool/data.bin /dos/DATA.UUE` to recover a binary
+Use `uudecode -o /spool/data.bin /mnt/dos/DATA.UUE` to recover a binary
 from text on the DOS card. The decoder accepts the guest's `uuencode`
 output and can write bytes to a pipeline with `-p`.
 The CF workstation includes `expand -t WIDTH [FILE ...]`, with support
@@ -1123,7 +1123,7 @@ or standard input. A zero ends the run. The native build stores each
 integer in four base-256 digits and performs trial division using 16-bit
 arithmetic. Try `factor 4294967295` or `time factor 4294967291`.
 
-The same Makefile builds `zinfo`. Run `/spool/bin/zinfo /dos/STORY.Z3`
+The same Makefile builds `zinfo`. Run `/spool/bin/zinfo /mnt/dos/STORY.Z3`
 to inspect a version 3 Z-machine story and verify its checksum directly
 from the CF card. Both packaged CF images install it.
 [Z-machine header format](https://www.inform-fiction.org/zmachine/standards/z1point1/sect11.html)
@@ -1176,7 +1176,7 @@ node tools/ia16.mjs pack build/shell-cf-split.bin \
 
 Copy `ZRUN.BIN` and a version 3 story to the DOS CF card. For example,
 the archived Zork I executable is 86,838 bytes and runs directly from
-`/dos`, where files can exceed the 65,535-byte spool limit. The opening
+`/mnt/dos`, where files can exceed the 65,535-byte spool limit. The opening
 commands `LOOK`, `OPEN MAILBOX`, `TAKE LEAFLET`, `READ LEAFLET`,
 `INVENTORY`, and `NORTH` ran on QEMU and DOSBox-X's 80286 model with 6 MiB
 of configured RAM.
@@ -1184,7 +1184,7 @@ of configured RAM.
 [Zork I license](https://github.com/historicalsource/zork1/blob/master/LICENSE)
 
 ```sh
-/dos/ZRUN.BIN /dos/ZORK1.Z3
+/mnt/dos/ZRUN.BIN /mnt/dos/ZORK1.Z3
 ```
 
 At the story prompt, type `SAVE` and enter a writable path such as

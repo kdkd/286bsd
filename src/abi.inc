@@ -224,6 +224,8 @@
 %define FS_SYSLOG 5
 %define FS_BINARY 6
 
+%define FAT_MOUNT_PATH "/mnt/dos"
+%define FAT_MOUNT_BYTES 8
 %define FILE_NAME 64
 %assign FILE_KIND FILE_NAME
 %assign FILE_NEW FILE_KIND+1

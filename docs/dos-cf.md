@@ -82,8 +82,8 @@ CF kernel reports the BIOS coprocessor flag as `npx0` in `dmesg`.
 
 286BSD keeps its writable filesystem, snapshots, and swap inside
 `286BSD.IMG`. The image has 112 file slots under `/spool`. The DOS
-filesystem mounts read-only at `/dos` and retains its own files and
-directory structure. For example, use `cp /dos/DEMO.C /spool/demo.c`
+filesystem mounts read-only at `/mnt/dos` and retains its own files and
+directory structure. For example, use `cp /mnt/dos/DEMO.C /spool/demo.c`
 and then `cc -o /spool/demo /spool/demo.c`.
 The release image includes native tools such as `cal`, `diff`, `patch`,
 and `tar` in read-only `/usr/local/bin` on the default search path.
@@ -227,8 +227,8 @@ address and port 8080.
 Run `atinfo-json` for hardware lines, writable spool slot counts, and
 memory totals in KiB as JSON. To serve that report over HTTP, copy
 `atinfo-json` to the DOS partition as `ATINFOJS` and start
-`httpd 8080 /dos/ATINFOJS` in 286BSD.
-`httpd` runs a native program from the CF catalog, `/root`, or `/dos`.
+`httpd 8080 /mnt/dos/ATINFOJS` in 286BSD.
+`httpd` runs a native program from the CF catalog, `/root`, or `/mnt/dos`.
 It accepts GET and HEAD at `/cgi-bin/status`, passes `-g`, the method,
 and the query string as arguments, and reads the CGI response on stdout.
 
