@@ -3,7 +3,7 @@
 ```text
 cd /usr/src
 cat Makefile
-make world
+make -f Makefile world
 /tmp/hello
 /tmp/fact
 echo $?

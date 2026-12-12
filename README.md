@@ -94,13 +94,21 @@ larger files on CF.
 
 ## Rebuild on the 286
 
-Use `srcmount` to mount the source volume. From `/usr/src`, `make world`
-builds the sample programs and kernel clock module. The native toolchain
-can also rebuild the whole kernel and disk-loaded shell from source,
-package them, and boot the resulting image. On the server, `buildworld`
-rebuilds the base system and `installworld` stages it. Finish the update
-with `286BOOT INSTALL` in FreeDOS. The next `286BOOT` starts the rebuilt
-server, and `286BOOT STOCK` starts the original pair.
+On the CF server, mount the source volume and build the base system
+with the native toolchain. Run these commands at the root console.
+
+```sh
+srcmount
+cd /usr/src
+make buildworld
+make installworld
+```
+
+Finish the update with `286BOOT INSTALL` in FreeDOS. The next `286BOOT`
+starts the rebuilt server, and `286BOOT STOCK` starts the original pair.
+See the server guide for the XTIDE build flags. For a smaller first build,
+`make -f Makefile world` in `/usr/src` builds the sample programs and
+kernel clock module.
 
 [Rebuilding 286BSD](docs/rebuilding.md)
 [Build and install the server](docs/server-rebuild.md)

@@ -33,6 +33,9 @@ overlay_make_load_manifest:
     mov si, ax
     test si, si
     jnz .explicit
+    mov si, U(make_bsd_path)
+    call make_find_main
+    jnc .local
     mov si, U(make_local_path)
     call make_find_main
     jnc .local
@@ -685,19 +688,25 @@ make_manifest_line:
     cmp word [U(make_condition_disabled)], 0
     jne .done
     mov dx, bx
-    mov byte [U(make_optional_include)], 0
+    xor ax, ax
+    cmp byte [si], '-'
+    jne .dot_include
+    mov al, 2
+    inc si
+    jmp .include_word
+.dot_include:
+    cmp byte [si], '.'
+    jne .ordinary
+    inc si
+    cmp byte [si], 's'
+    jne .include_word
+    inc ax
+    inc si
+.include_word:
+    mov [U(make_optional_include)], al
     mov bx, U(make_include_token)
     call asm_prefix
-    jnc .token
-    inc byte [U(make_optional_include)]
-    mov bx, U(make_sinclude_token)
-    call asm_prefix
-    jnc .token
-    inc byte [U(make_optional_include)]
-    mov bx, U(make_dash_include_token)
-    call asm_prefix
     jc .ordinary
-.token:
     cmp byte [si], ' '
     ja .ordinary
     sub dx, si
@@ -904,9 +913,8 @@ make_manifest_exists:
     pop bp
     ret
 
-make_include_token db ".include",0
-make_sinclude_token db ".sinclude",0
-make_dash_include_token db "-include",0
+make_include_token db "include",0
+make_bsd_path db "BSDmakefile",0
 make_include_newline db 10
 make_output_end dw 0
 make_includes db 0

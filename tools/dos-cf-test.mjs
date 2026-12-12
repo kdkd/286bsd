@@ -864,7 +864,8 @@ async function checkNativeServerShell() {
     await command('mkdir /spool/net-obj', prompt);
     await command('write /spool/net-obj/ready previous-release', prompt);
     if (net) {
-      await command('make -f /usr/src/sys/kern/Makefile.net-shell installworld', prompt);
+      await command('cd /usr/src', prompt);
+      await command('make installworld', 'installworld: run buildworld first');
       await command('echo $?', '\r\n1\r\n');
     }
     await command('sh /usr/src/sys/kern/rebuild-shell.sh -n kernel', 'run a full server shell rebuild first');
@@ -872,7 +873,7 @@ async function checkNativeServerShell() {
     await command('make -f /usr/src/sys/kern/Makefile.net-shell native-linked-kernel', prompt);
     assert.doesNotMatch(await command('echo $?', prompt), /\r\n0\r\n/);
     await command('NET_FLAGS=-DNE2K_BASE=' + ne2kBase, prompt);
-    const buildCommand = net ? 'make -f /usr/src/sys/kern/Makefile.net-shell NET_FLAGS=-DNE2K_BASE=' +
+    const buildCommand = net ? 'make NET_FLAGS=-DNE2K_BASE=' +
       ne2kBase + ' buildworld' : 'sh /usr/src/sys/kern/rebuild-shell.sh -n';
     const build = await command(buildCommand,
       prompt, true, 1500000);
@@ -920,7 +921,7 @@ async function checkNativeServerShell() {
     assert.doesNotMatch(link, /as: wrote \/spool\/net-obj\/resident-map\.sym/);
     await command('echo $?', '\r\n0\r\n');
     if (net) {
-      await command('make -f /usr/src/sys/kern/Makefile.net-shell installworld', 'Staged server build.');
+      await command('make -C /usr/src installworld', 'Staged server build.');
       await command('echo $?', '\r\n0\r\n');
     }
     console.log('Native server loader linked.');

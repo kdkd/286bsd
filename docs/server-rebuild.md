@@ -9,10 +9,12 @@ repacker in the same invocation.
 
 ```sh
 srcmount
-make -f /usr/src/sys/kern/Makefile.net-shell buildworld
+cd /usr/src
+make buildworld
 ```
 
-Run the rebuild from a writable directory to pick up edited includes.
+To build with edited includes, run `make -f /usr/src/BSDmakefile buildworld`
+from the writable directory containing the edits.
 The full build regenerates resident addresses used by the overlays and
 kernel. The server image reserves 36 sectors for the resident shell, so
 an edit can grow into that space without moving the overlays. Each overlay
@@ -31,14 +33,14 @@ the shell. For an XTIDE controller and NE2000 at `0x320`, pass the
 hardware flags to the build.
 
 ```sh
-make -f /usr/src/sys/kern/Makefile.net-shell NET_FLAGS="-DCF_XTIDE=1 -DNE2K_BASE=0x320" buildworld
+make NET_FLAGS="-DCF_XTIDE=1 -DNE2K_BASE=0x320" buildworld
 ```
 
 On a server booted from `286NET.IMG`, stage the finished build at the
 root console.
 
 ```sh
-make -f /usr/src/sys/kern/Makefile.net-shell installworld
+make installworld
 ```
 
 Copy the release's `286BOOT.BAT` and `SPOOLGET.COM` to the DOS drive's

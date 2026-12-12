@@ -581,6 +581,8 @@ function writeSourceTree(fd, {
     if (shellIncludes.length) tree('examples', '/usr/src/examples');
     if (shellIncludes.some(([name]) => name.startsWith('net/'))) {
       records.push({ path: '/usr/src/sys/kern/net', kind: 1 });
+      records.push({ path: '/usr/src/BSDmakefile', kind: 10,
+        content: Buffer.from('.include "sys/kern/Makefile.net-shell"\n') });
     }
     for (const [name, content] of shellIncludes) {
       records.push({
