@@ -198,6 +198,9 @@ Run `nc 192.0.2.1 7000` to exchange bytes with a TCP peer.
 Use `column -t -s : /etc/passwd` to align delimited fields.
 `column -c 40` arranges a list to fit a 40-column display.
 [FreeBSD 2.2.8 column(1)](https://man.freebsd.org/cgi/man.cgi?apropos=0&manpath=FreeBSD+2.2.8-RELEASE&query=column&sektion=1)
+Use `nl /etc/hosts` to number nonempty lines or
+`nl -ba -nrz -w3 notes` to number every line with leading zeroes.
+[FreeBSD nl(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+9.2-RELEASE+and+Ports&query=nl&sektion=1)
 Use `whereis pom` to find an installed native binary, its manual, and the
 source it was built from. `whereis -ms lam` searches only manuals and
 source paths. Use `which` for shell builtins.

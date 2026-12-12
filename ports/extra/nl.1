@@ -1,0 +1,39 @@
+NL(1)                       286BSD Commands                       NL(1)
+
+NAME
+     nl - number lines
+
+SYNOPSIS
+     nl [-p] [-b style] [-d delim] [-f style] [-h style]
+        [-i incr] [-l count] [-n format] [-s sep] [-v start]
+        [-w width] [file]
+
+DESCRIPTION
+     Read file or standard input and prefix each line with a number
+     field and a separator. A file name of - selects standard input.
+     By default the body numbers nonempty lines, and headers and
+     footers have empty number fields.
+
+     -b, -f and -h set the body, footer and header style. Use a to
+     number all lines, t for nonempty lines, or n for empty fields.
+     With style a, -l count numbers the last of every count consecutive
+     blank lines. The default is 1.
+
+     A line containing \:\:\: starts a header. A line of \:\: starts
+     the body, and a line of \: starts a footer. Use -d to change the
+     delimiter pair. A single character replaces only the first of
+     the pair. Numbering restarts for each section unless -p is given.
+
+     -v start sets the starting number and -i incr sets the increment.
+     Both default to 1 and accept 0 through 32767. Line numbers can
+     reach 32767 before the command reports overflow. -w width selects
+     a field of 1 through 32 columns (default 6). Use -n ln for left
+     alignment, rn for right alignment, or rz for leading zeroes.
+     The default separator is a tab. Use -s sep to replace it.
+
+EXAMPLES
+     nl /etc/hosts
+     nl -ba -nrz -w3 -s": " notes
+
+SEE ALSO
+     awk(1), cat(1)

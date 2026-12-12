@@ -407,6 +407,8 @@ async function installWorkstation(image) {
     await command('echo abcdef | dd bs=3 count=1 status=none', '\r\nabcat286% ');
     await command('echo -n abc | hd', '|abc|\r\n00000003\r\n');
     await command('echo alpha | paste -d , - -', '\r\nalpha,\r\n');
+    await command("printf 'one\\n\\ntwo\\n' | nl -ba -nrz -w2 -s:", '\r\n01:one\r\n02:\r\n03:two\r\n');
+    await command('man nl | head -n 1', '\r\nNL(1)');
     await command('yes BSD | head -n 3', '\r\nBSD\r\nBSD\r\nBSD\r\n');
     await command('yes BSD | command head -n 2', '\r\nBSD\r\nBSD\r\n');
     await command('yes BSD | command -- command /usr/bin/head -n 2', '\r\nBSD\r\nBSD\r\n');
