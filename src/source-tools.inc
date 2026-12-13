@@ -434,6 +434,7 @@ fat_length dd 0
 fat_block_index dd 0
 stream_state_end:
 %define STREAM_STATE_WORDS ((stream_state_end-stream_state)/2)
+%define STREAM_READER_OFFSET (stream_read-stream_state)
 %endif
 src_lines dw 0
 src_paged db 0

@@ -1,7 +1,6 @@
 %define ASM_SOURCE_FRAME_DEPTH 8
 %define ASM_SOURCE_CHUNK 512
 %define ASM_STREAM_BYTES (STREAM_STATE_WORDS*2)
-%define ASM_STREAM_READER (stream_read-stream_state)
 %define ASM_FRAME_SKIP ASM_STREAM_BYTES
 %define ASM_FRAME_BYTES (ASM_STREAM_BYTES+2)
 %define ASM_REPEAT_DEPTH 4
@@ -281,7 +280,7 @@ asm_repeat_end:
     mov [U(asm_lineno)], ax
     lea si, [bx+ASM_REPEAT_FRAME]
     ; A repeat within the loaded read-only chunk can reuse its bytes.
-    cmp word [si+ASM_STREAM_READER], U(source_chunk)
+    cmp word [si+STREAM_READER_OFFSET], U(source_chunk)
     jne .reload
     push si
     push di

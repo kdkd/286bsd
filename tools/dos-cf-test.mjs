@@ -952,12 +952,20 @@ async function checkNativeServerShell() {
     run(process.execPath, [spool, 'get', work, path, dest]);
     return dest;
   }
-  assert.ok(readFileSync(extract('build/shell.stock')).equals(stock.subarray(0, bytes)));
+  function compareNative(path, expected) {
+    const rebuilt = readFileSync(extract(path));
+    if (rebuilt.equals(expected)) return;
+    const size = Math.min(expected.length, rebuilt.length);
+    const offset = expected.subarray(0, size).findIndex((byte, index) => byte !== rebuilt[index]);
+    const lengths = `guest ${rebuilt.length} bytes, host ${expected.length} bytes`;
+    if (offset < 0) assert.fail(`${path} has a different length (${lengths})`);
+    assert.fail(`${path} differs at offset 0x${offset.toString(16)} (${lengths})`);
+  }
+  compareNative('build/shell.stock', stock.subarray(0, bytes));
   for (const [index, { label, padded }] of overlays.entries()) {
     const suffix = relocateResident || label === 'shell_language_overlay' ? '.stock' : '.ovl';
     const name = files[index] + suffix;
-    const rebuilt = readFileSync(extract('build/' + name));
-    assert.ok(rebuilt.equals(padded.subarray(0, values.get(label + '_size'))), name);
+    compareNative('build/' + name, padded.subarray(0, values.get(label + '_size')));
   }
   if (relocateResident) {
     const moved = readFileSync(extract('build/shell.bin'));

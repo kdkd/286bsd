@@ -10,6 +10,7 @@ shell_import "assembler_ASM_SYMBOL_TAG", ASM_SYMBOL_TAG
 shell_import "assembler_ASM_SYMBOL_VALUE", ASM_SYMBOL_VALUE
 shell_import "assembler_CC_SOURCE_MAX", CC_SOURCE_MAX
 shell_import "assembler_LINE_MAX", LINE_MAX
+shell_import "assembler_STREAM_READER_OFFSET", STREAM_READER_OFFSET
 shell_import "assembler_STREAM_STATE_WORDS", STREAM_STATE_WORDS
 shell_import "assembler_asm_cursor", asm_cursor
 %ifdef CF_AS_STORAGE
