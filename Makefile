@@ -440,6 +440,12 @@ test-gopher:
 	    $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 NE2K_BASE=0x300 DISK="$$scratch/disk.img" && \
 	    $(NODE) tools/gopher-test.mjs "$$scratch/disk.img" "$(QEMU)"
 
+.PHONY: test-gopherd
+test-gopherd:
+	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
+	    $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 NE2K_BASE=0x300 DISK="$$scratch/disk.img" && \
+	    $(NODE) tools/gopherd-test.mjs "$$scratch/disk.img" "$(QEMU)"
+
 build/boot-test.img: src/boot-test.asm build/286BSD.COM
 	$(NASM) -f bin -o $@ $<
 

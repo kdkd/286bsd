@@ -35,6 +35,7 @@ make test-httpd
 make test-tftpd
 make test-irc
 make test-gopher
+make test-gopherd
 ```
 
 The main QEMU network smoke test uses Ethernet frames over an inherited
@@ -62,6 +63,11 @@ transfers, checks exact binary data, and verifies that a truncated text
 reply exits with an error. The IBM AT compiled the same client in 2.32
 seconds and retrieved a menu and fragmented text over Ethernet.
 [Gopher, RFC 1436](https://www.rfc-editor.org/rfc/rfc1436.html)
+
+The Gopher server fixture checks the configured menu, text line endings,
+binary data, rejected paths, and a new request after an idle connection.
+The IBM AT compiled it in 3.04 seconds and served exact text and a
+717-byte binary file over its NE2000.
 
 The TFTP daemon test compiles the server in the guest and checks port 69
 handoff, access by basename, wrong transfer IDs, retransmission, and an

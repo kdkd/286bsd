@@ -1,0 +1,25 @@
+GOPHERD(1)                 286BSD General Commands                 GOPHERD(1)
+
+NAME
+    gopherd - serve a read-only Gopher directory
+
+SYNOPSIS
+    gopherd directory [port]
+
+DESCRIPTION
+    gopherd serves one Gopher request at a time from directory on TCP
+    port 7070, or the supplied port. It reads the root menu from
+    gophermap. Write one menu entry per line, with a type character
+    and a title followed by tab-separated selector, host, and port.
+
+    Requests select a regular file by basename. Names may contain
+    letters, digits, underscores, hyphens, and dots. Names beginning
+    with dots are hidden. The root menu and names ending in .txt
+    use Gopher text framing. Other files are sent as raw bytes.
+
+    Start the server in the background with gopherd directory &.
+    A guest can use ports above 1023. The command accepts new
+    connections until the process is killed or the listener fails.
+
+SEE ALSO
+    gopher(1), tftpd(8)

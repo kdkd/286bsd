@@ -17,6 +17,8 @@ cc -o /spool/bin/tftpput /usr/src/ports/extra/tftpput.c || exit 1
 cc -o /spool/bin/finger /usr/src/ports/extra/finger.c || exit 1
 cc -o /spool/bin/gopher /usr/src/ports/extra/gopher.c || exit 1
 cp /usr/src/ports/extra/gopher.1 /usr/man/man1/gopher.1 || exit 1
+cc -o /spool/bin/gopherd /usr/src/ports/extra/gopherd.c || exit 1
+cp /usr/src/ports/extra/gopherd.1 /usr/man/man1/gopherd.1 || exit 1
 cc -o /spool/bin/irc /usr/src/ports/extra/irc.c || exit 1
 cp /usr/src/ports/extra/irc.1 /usr/man/man1/irc.1 || exit 1
 cc -DWHOIS_CLIENT=1 -o /spool/bin/whois /usr/src/ports/extra/finger.c
