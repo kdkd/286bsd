@@ -11928,6 +11928,8 @@ try {
       const patchFiles = await command('ls -1a /spool', prompt);
       assert.doesNotMatch(patchFiles, /\r\n\.p[0-9a-f]{5}\r\n/);
       await command('rm /spool/bin/patch /spool/bin/patch-apply', prompt);
+      await command('rmdir /spool/bin', prompt);
+      await command('echo $?', '\r\n0\r\n');
       for (const name of ['diff', 'patch', 'diff-old', 'diff-new', 'delta', 'replayed']) {
         await command('rm /spool/' + name, prompt);
       }
