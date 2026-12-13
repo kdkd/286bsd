@@ -1122,6 +1122,12 @@ async function checkDosCf() {
     ...sourcePadding, '%macro status_code 1', 'mov ax, %1', '%endmacro',
     'shell_cc_library_overlay_checksum equ 173',
   ]);
+  const asmRepeat = textFile('FATREP.S', [
+    'bits 16', '%rep 4096', 'db 0x5a', '%endrep',
+    '%rep 3', ...sourcePadding.slice(0, 20), 'db 0x61', '%endrep',
+  ]);
+  const repeatRef = join(scratch, 'REPEAT.BIN');
+  writeFileSync(repeatRef, Buffer.concat([Buffer.alloc(4096, 0x5a), Buffer.alloc(3, 0x61)]));
   const seekData = join(scratch, 'POS32.DAT');
   writeFileSync(seekData, Buffer.from(Array.from({ length: 131123 },
     (_, index) => (index ^ (index >> 8) ^ (index >> 16)) & 255)));
@@ -1166,7 +1172,7 @@ async function checkDosCf() {
     });
   run('mcopy', ['-i', fatImage, loader, '::' + loaderName]);
   run('mcopy', ['-i', fatImage, startup, neighbor, longName, negateScript, asmSource, asmHeader, seekData, seekSource,
-    ...stories, image, '::']);
+    asmRepeat, repeatRef, ...stories, image, '::']);
   if (!releaseDir) {
     const { values } = shellBinary(readFileSync(shell));
     const program = Buffer.alloc(608, 0x90);
@@ -1279,6 +1285,16 @@ async function checkDosCf() {
     await commandLine('as -b -o /spool/demo/cfraw CFDEMO.S', 'as: wrote /spool/demo/cfraw');
     const raw = await commandLine('uuencode /spool/demo/cfraw CFRAW', '\r\nend\r\n');
     assert.deepEqual(decodeUu(raw, 'CFRAW'), Buffer.from([0xb8, 173, 0, 0xc3, 0, 1, 0, 3]));
+    const readCounter = /\r\n(\d+) ATA sectors read\r\n/;
+    const callCounter = /\r\n(\d+) system calls\r\n/;
+    const beforeRepeat = await commandLine('vmstat -s', ' ATA sectors read');
+    await commandLine('as -O -b -o /spool/demo/fatrep FATREP.S', 'as: wrote /spool/demo/fatrep');
+    const afterRepeat = await commandLine('vmstat -s', ' ATA sectors read');
+    await commandLine('cmp -s /spool/demo/fatrep REPEAT.BIN', prompt);
+    await commandLine('echo $?', '\r\n0\r\n');
+    const reads = Number(afterRepeat.match(readCounter)[1]) - Number(beforeRepeat.match(readCounter)[1]);
+    const calls = Number(afterRepeat.match(callCounter)[1]) - Number(beforeRepeat.match(callCounter)[1]);
+    console.log(`Passed: FAT16 assembly repeats matched across chunk boundaries in ${reads} ATA reads and ${calls} system calls.`);
     await commandLine('cd /root', prompt);
     const bootstrapChecksum = execFileSync('cksum', [bootstrapKernel], { encoding: 'utf8' })
       .trim().split(/\s+/, 2).join(' ');

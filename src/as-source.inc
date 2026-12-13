@@ -279,9 +279,13 @@ asm_repeat_end:
     mov ax, [bx+ASM_REPEAT_LINE]
     mov [U(asm_lineno)], ax
     lea si, [bx+ASM_REPEAT_FRAME]
-    ; A repeat within the loaded read-only chunk can reuse its bytes.
-    cmp word [si+STREAM_READER_OFFSET], U(source_chunk)
+    ; Reuse bytes only from the same chunk on a read-only filesystem.
+    mov ax, [si+STREAM_READER_OFFSET]
+    cmp ax, U(source_chunk)
+    je .check_chunk
+    cmp ax, U(fat_chunk)
     jne .reload
+.check_chunk:
     push si
     push di
     mov cx, STREAM_STATE_WORDS
