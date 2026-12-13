@@ -137,7 +137,7 @@ substitute_pipeline:
     ret
 
 substitute_group:
-    sub sp, 2*(LINE_MAX+1)
+    sub sp, GROUP_SUBSTITUTION_BYTES
     mov bp, sp
     call shell_begin_group_substitution
     test ax, ax
@@ -151,7 +151,7 @@ substitute_group:
     call shell_end_group_substitution
     pop bx
 .captured:
-    add sp, 2*(LINE_MAX+1)
+    add sp, GROUP_SUBSTITUTION_BYTES
     test ax, ax
     js substitute_pipeline.invalid
     ret

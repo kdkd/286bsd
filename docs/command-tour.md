@@ -535,6 +535,8 @@ standard error. This works for builtins and native programs, including
 commands inside a group with `2>/dev/null`.
 Use `(COMMANDS) >/dev/null` to discard a group's standard output. Add
 `2>&1` to send its standard error to the same device.
+In a command substitution, `(COMMANDS) 2>/dev/null` still captures the
+group's standard output.
 Use `exec 5>/spool/log` to open descriptor 5 for the shell and its
 programs. Then `echo ready >&5` writes to that open file. Use
 `exec 5</spool/input` to open a file for reading or `exec 5<>/spool/data`

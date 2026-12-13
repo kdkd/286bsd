@@ -161,8 +161,7 @@ overlay_scan_substitution:
     mov ax, 2
     ret
 
-; The substitution is a single parenthesized group. Its closing
-; delimiter can carry 2>&1 even when no ordinary pipeline follows it.
+; A substituted group can merge standard error or send it to /dev/null.
 scan_substitution_group:
     inc byte [U(group_substitution_scan)]
     call overlay_group_end
@@ -170,6 +169,8 @@ scan_substitution_group:
     test ax, ax
     jz .bad
     cmp dh, GROUP_MERGE_STDERR
+    je .ready
+    cmp dh, GROUP_QUIET
     je .ready
     test dh, dh
     jnz .bad
@@ -195,12 +196,20 @@ overlay_begin_group_substitution:
     jne .capture
     or bx, CAPTURE_STDERR_FLAG
 .capture:
+    push dx
     sys SYS_CAPTURE
+    pop dx
     test ax, ax
     jnz .done
     shl bh, 2
     or bh, GROUP_SUBSTITUTION_ACTIVE
     mov [U(group_capture_active)], bh
+    mov cx, [U(stderr_to_null)]
+    mov [ss:bp+GROUP_SUBSTITUTION_OUTPUT_SAVE], cx
+    cmp dh, GROUP_QUIET
+    jne .body
+    mov word [U(stderr_to_null)], 1
+.body:
     ; The body may evaluate commands that reuse eval_buffer.
     push si
     mov si, U(eval_buffer)
@@ -222,6 +231,8 @@ overlay_end_group_substitution:
     lea si, [bp+2]
     mov di, U(eval_buffer)
     call copy_string
+    mov dx, [ss:bp+2+GROUP_SUBSTITUTION_OUTPUT_SAVE]
+    mov [U(stderr_to_null)], dx
     call drop_script_input
     mov dx, [bp]
     mov bx, CAPTURE_GROUP_END

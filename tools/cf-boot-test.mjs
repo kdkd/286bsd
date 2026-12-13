@@ -2525,6 +2525,9 @@ async function checkStderrRedirect(command) {
   assert.match(pipeResult, /\r\ndiagnostic\r\nout\r\ntty\r\n *1\r\n/);
   const inheritedAlias = "(sh -c 'echo foo | wc -l' >&2) 2>/dev/null";
   assert.equal(await command(inheritedAlias, prompt), inheritedAlias + '\r\n' + prompt);
+  const quietCapture = 'INNER=`(echo captured; echo discarded >&2) 2>/dev/null`; echo "value=$INNER"';
+  assert.equal(await command(quietCapture, prompt), quietCapture + '\r\nvalue=captured\r\n' + prompt);
+  await command('echo stderr-restored >&2', '\r\nstderr-restored\r\n');
   const scriptPipe = await command("sh -c 'echo foo | wc -l' >&2", prompt);
   assert.match(scriptPipe, /\r\n *1\r\n/);
   await command('write /spool/io literal 1>&2', prompt);
