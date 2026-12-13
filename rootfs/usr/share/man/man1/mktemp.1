@@ -4,7 +4,7 @@ NAME
     mktemp - create a uniquely named temporary file or directory
 
 SYNOPSIS
-    mktemp [-dq] [-t PREFIX] [TEMPLATE ...]
+    mktemp [-dq] [-p DIR] [-t PREFIX] [TEMPLATE ...]
 
 DESCRIPTION
     Each template must end in at least three X characters. Mktemp
@@ -13,7 +13,10 @@ DESCRIPTION
     causes another name to be tried.
 
     Use -d to create directories and -q to suppress diagnostics.
-    With -t PREFIX, create an entry under /tmp with the given prefix.
-    With no arguments the template is /tmp/tmp.XXXXXX.
+    With -t PREFIX, create an entry with that prefix. Without a
+    template or prefix, use tmp.XXXXXX. Generated templates use -p DIR,
+    then TMPDIR, then /tmp. An empty TMPDIR uses /tmp.
+    With -p DIR, relative templates are joined to that directory.
+    Absolute templates keep their supplied paths.
 
     Entries use the access rules of the selected filesystem.
