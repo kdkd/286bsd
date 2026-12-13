@@ -102,6 +102,7 @@ const bootPrompt = new RegExp('(?:^|[\\r\\n])(' + escapedPrompt + '|[A-Za-z]:\\\
 let transcript = '';
 let fault;
 let emulator;
+let emulatorStatus;
 let closed;
 let serial;
 let priorSerialMode;
@@ -190,9 +191,11 @@ async function send(line, verifyEcho = false) {
 
 async function exchange(line, suffix, timeout = 12000, { wakeSerial = false, verifyEcho = false } = {}) {
   if (fault) throw fault;
+  if (line !== undefined) transcript = '';
   readSerial();
   const start = line === undefined ? 0 : await send(line, verifyEcho);
   const deadline = Date.now() + timeout;
+  const context = line === undefined ? '' : ' after ' + (line || 'pressing Enter');
   let nextWake = Date.now() + 5000;
   for (;;) {
     if (fault) throw fault;
@@ -204,8 +207,11 @@ async function exchange(line, suffix, timeout = 12000, { wakeSerial = false, ver
       const match = response.match(suffix);
       if (match) return match[1];
     }
-    if (Date.now() >= deadline || (emulator && emulator.exitCode !== null)) {
-      const context = line === undefined ? '' : ' after ' + (line || 'pressing Enter');
+    if (emulatorStatus) {
+      throw new Error('QEMU exited with ' + emulatorStatus + ' while waiting for 286BSD' + context +
+        '\n' + response.slice(-1200));
+    }
+    if (Date.now() >= deadline) {
       throw new Error('Timed out waiting for 286BSD' + context + '\n' + response.slice(-1200));
     }
     if (wakeSerial && Date.now() >= nextWake) {
@@ -266,8 +272,10 @@ try {
       '-boot', cfImage ? 'c' : 'a',
       '-display', 'none', '-monitor', 'none', '-no-reboot', '-serial', 'stdio',
       ...drives]);
-    closed = once(emulator, 'close').catch(() => {});
-    emulator.on('error', (error) => { fault = error; });
+    closed = once(emulator, 'close').then(([code, signal]) => {
+      emulatorStatus = signal ?? 'status ' + code;
+    }, (error) => { fault ??= error; });
+    emulator.stdin.on('error', (error) => { fault ??= error; });
     emulator.stdout.on('data', (data) => {
       try { receive(data); }
       catch (error) { fault ??= error; }
