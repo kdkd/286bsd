@@ -1,9 +1,9 @@
 # CF storage and swap
 
-`make cf-partition` builds `build/286ATCF.COM` and a 7.25 MiB
+`make cf-partition` builds `build/286ATCF.COM` and a 7.5 MiB
 `build/cf-partition.img`. Set `DISK` to a new image path for subsequent
 builds. Use an inactive primary MBR partition of type
-`0xda`, at least 14,848 sectors long, separate from the DOS partition.
+`0xda`, at least 15,360 sectors long, separate from the DOS partition.
 The default layout has 56 writable spool entries. The compact image
 includes the build sources and command tour. The release archive and
 full CF images include the rest of the project documentation.
@@ -332,7 +332,7 @@ Directories use one slot each. The shell supports `mkdir`, `cd`, `ls`,
 `find`, `rmdir` for empty directories, and `mv` of a directory to a new name.
 Use `cfspool` with a relative path such as `notes/today.txt` to transfer
 a file in a subdirectory.
-The default source-bearing image uses a 7.25 MiB partition, or an 8.25 MiB
+The default source-bearing image uses a 7.5 MiB partition, or an 8.5 MiB
 whole disk with `make cf-boot`.
 The release's host sources carry the IA-16 Z-machine port for rebuilding
 outside the compact embedded-shell image.
