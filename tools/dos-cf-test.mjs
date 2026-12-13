@@ -13,6 +13,7 @@ import {
   bootMax, checksumWords, groupFiles, groupSectors, moveChecksumOffset, moveLba, moveMagic, netCatalogLba, netRuntimeLba, sectorBytes,
   rootLba, shellBinary, shellEnd, shellLba, spoolLba, wideGroupCount, wideVolumeSectors,
 } from './cf-layout.mjs';
+import { overlayFiles } from './cf-repack.mjs';
 import { makeZStory, storyTitle, storyLine, storySignal } from './z-story.mjs';
 import { decodeUu } from './uu.mjs';
 import { verifySourceCache } from './source-cache-test.mjs';
@@ -890,7 +891,8 @@ async function checkNativeServerShell() {
   const editedMessage = 'empty command in a list';
   const { bytes, sectors, overlays, values } = shellBinary(stock);
   const stockEnd = Math.ceil(bytes / sectorBytes) * sectorBytes;
-  const files = ['cc', 'editor', 'filters', 'admin', 'as', 'language', 'cc-lib', 'make', 'pager', 'files', 'as-storage'];
+  const files = overlayFiles.map(file => file.slice(0, -4));
+  assert.equal(overlays.length, files.length);
   const startup = textFile('AUTOEXEC.BAT', ['@echo off', 'CTTY COM1', 'C:\\' + loaderName + ' /B:9600']);
   run('mcopy', ['-i', fatImage, loader, '::' + loaderName]);
   run('mcopy', ['-i', fatImage, image, startup, '::']);

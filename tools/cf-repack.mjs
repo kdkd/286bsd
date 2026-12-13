@@ -10,7 +10,7 @@ const workstationMagic = Buffer.from('286BSD-CF-LINK1\0');
 const serverMagic = Buffer.from('286BSD-CF-LINK2\0');
 const rootMagic = Buffer.from('286BSD-ROOT-v3\0');
 const sourceMagic = Buffer.from('286BSD-SRCFS-v2\0');
-const overlayFiles = [
+export const overlayFiles = [
   'cc.ovl', 'editor.ovl', 'filters.ovl', 'admin.ovl', 'as.ovl', 'language.ovl',
   'cc-lib.ovl', 'make.ovl', 'pager.ovl', 'files.ovl', 'as-storage.ovl', 'pipeline.ovl',
 ];
