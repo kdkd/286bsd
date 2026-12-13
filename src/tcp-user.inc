@@ -71,7 +71,8 @@ proc_tcp_connect:
     je vfs_empty
     cmp cl, TCP_CLOSING
     je .invalid
-    jmp syscall.retry
+.wait:
+    jmp worker_wait_socket
 .invalid:
     jmp syscall.invalid
 .start:
@@ -126,7 +127,7 @@ proc_tcp_connect:
     sub ax, 50
     mov [ss:di+last_send], ax
     mov byte [ss:di+tcp_state], TCP_RESOLVING
-    jmp syscall.retry
+    jmp .wait
 
 tcp_user_ephemeral:
     mov ax, [tcp_user_next_port]
@@ -163,19 +164,19 @@ tcp_user_poll:
     cmp byte [bp+tcp_state], TCP_RESOLVING
     je .resolve
     cmp word [bp+tcp_user_listener], 0
-    jne tcp_poll
+    jne .poll
     test byte [bp+tcp_user_flags], TCP_READ_CLOSED
     jne .discard
     test byte [bp+tcp_user_flags], TCP_FD
-    jne tcp_poll
+    jne .poll
 .discard:
     mov word [bp+input_count], 0
     test byte [bp+tcp_user_flags], TCP_FD
-    jne tcp_poll
+    jne .poll
     cmp byte [bp+tcp_state], TCP_CLOSING
-    jne tcp_poll
+    jne .poll
     cmp byte [bp+pending_flags], 0
-    jne tcp_poll
+    jne .poll
     test byte [bp+tcp_user_flags], TCP_EOF
     je .closing
     cmp byte [bp+ack_needed], 0
@@ -185,6 +186,7 @@ tcp_user_poll:
     sub ax, [bp+last_send]
     cmp ax, TCP_USER_CLOSE_TIMEOUT
     jae tcp_reset
+.poll:
     jmp tcp_poll
 .resolve:
     mov ax, [ticks]

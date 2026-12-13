@@ -81,6 +81,8 @@ const tftpdWrongPort = 39301;
 const nativeTcpPort = 49000;
 const nativeTcpClosedPort = 49001;
 const nativeTcpClosingPort = 49002;
+const unansweredTcpAddress = Buffer.from([10, 0, 2, 99]);
+let unansweredTcpRequests = 0;
 let nativeTcp;
 let nativeTcpClosing;
 let nativeTcpSyns = 0;
@@ -200,6 +202,10 @@ function readFrame(frame) {
       const mac = Buffer.from(packet.subarray(8, 14));
       const source = Buffer.from(packet.subarray(24, 28));
       const target = Buffer.from(packet.subarray(14, 18));
+      if (testTcpConnect && source.equals(unansweredTcpAddress)) {
+        unansweredTcpRequests++;
+        return;
+      }
       assert.ok(source.equals(clientIp) || (testDhcpLease && source.equals(secondDhcpServer)) ||
         (useNativeDns && source.equals(resolverIp)) ||
         (testNetmask && source.equals(subnetPeer)), 'unexpected ARP destination: ' + [...source].join('.'));
@@ -1689,6 +1695,8 @@ async function checkNativeTcp() {
     'if(argc>1 && argv[1][0]==114) {a[3]=105;',
     'if(connect(fd,a,16)!=-1 || read(fd,b,1)!=-1) return 33;',
     'if(poll(p,1,0)!=1 || p[2]!=(POLLERR|POLLHUP)) return 40; return close(fd);}',
+    'if(argc>1 && argv[1][0]==116) {a[7]=99;',
+    'if(connect(fd,a,16)!=-1) return 47; puts("TCP address resolution timed out"); return close(fd);}',
     'if(argc>1) {a[3]=106; if(connect(fd,a,16) || shutdown(fd,SHUT_WR)) return 39;',
     'if(write(fd,"x",1)!=-1 || poll(p,1,-1)!=1 || p[2]!=POLLIN) return 43;',
     'if(read(fd,b,128)!=5 || b[0]!=114 || b[4]!=121) return 44;',
@@ -1746,6 +1754,25 @@ async function checkNativeTcp() {
   await consoleCommand('wait ' + pid, 'at286% ');
   await consoleCommand('echo $?', '\r\n0\r\n');
   console.log('Passed: concurrent native TCP active opens isolate refusal and half-close from a swapped connection.');
+
+  const pending = await consoleCommand('/spool/tcp-check timeout &', 'started PID');
+  const waiting = pending.match(/started PID (\d+)/)[1];
+  await waitFor('TCP address resolution request', () => unansweredTcpRequests > 0);
+  await consoleCommand('jobs', waiting + ' ttyv0 S');
+  const switches = async () => Number((await consoleCommand('vmstat -s', 'context switches'))
+    .match(/\r\n(\d+) context switches/)[1]);
+  const before = await switches();
+  await consoleCommand('sleep 1', 'at286% ');
+  const used = (await switches()) - before;
+  assert.ok(used < 30, used + ' context switches during one second of address resolution');
+  await consoleCommand('swapctl out ' + waiting, 'page-outs 2, page-ins 1');
+  await consoleCommand('jobs', waiting + ' ttyv0 W');
+  await waitFor('swapped connect timeout', () => serial.includes('TCP address resolution timed out\r\n'));
+  await consoleCommand('wait ' + waiting, 'at286% ');
+  await consoleCommand('echo $?', '\r\n0\r\n');
+  await consoleCommand('swapctl', 'page-outs 2, page-ins 2');
+  assert.ok(unansweredTcpRequests > 1);
+  console.log('Passed: TCP connect used ' + used + ' context switches during one second of address retries and resumed from swap on timeout.');
 }
 
 async function checkPoll() {

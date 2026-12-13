@@ -2304,6 +2304,9 @@ worker_wait_pending:
     mov si, [ss:WORKER_SLEEPING_OFFSET+bx]
     cmp si, 1
     jbe .timer
+    ; A connect wait holds a session pointer, below the descriptors.
+    cmp si, VFS_DESC_BASE
+    jb .connecting
     ; TCP listeners are VFS descriptors, which precede the UDP objects.
     cmp si, RAM_OBJECTS
     jb .descriptor
@@ -2335,6 +2338,11 @@ worker_wait_pending:
 .ready:
     clc
     ret
+%ifdef CF_NATIVE_SOCKETS
+.connecting:
+    cmp byte [ss:si+tcp_state], TCP_SYN_SENT
+    jb .ready
+%endif
 .pending:
     stc
     ret

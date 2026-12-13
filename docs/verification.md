@@ -96,6 +96,11 @@ with one idle connected reader recorded 1,007 to 1,009 context switches
 before the change and four per sample afterward. The native XTIDE
 loader linked in 65,012 bytes.
 
+A blocking TCP `connect` sleeps through address resolution and the
+handshake. During one second of unanswered ARP retries in QEMU, context
+switches fell from 207 to four. A process swapped out during those
+retries paged in to return the connection error when resolution timed out.
+
 The CF server supports four concurrent native TCP connections. On QEMU
 with 1 MiB and 4 MiB, all four sessions returned distinct queued data.
 A fifth connection could open after a slot was released. The Telnet
