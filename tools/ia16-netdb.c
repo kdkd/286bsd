@@ -285,38 +285,140 @@ struct protoent *getprotobynumber(int number)
 }
 
 static int lookup_hosts(const char *name, struct in_addr *address,
-    char *canonical)
+    char *canonical, char **aliases)
 {
     FILE *file = fopen("/etc/hosts", "r");
     char line[RECORD_BYTES];
-    char *rest, *number, *first, *alias;
+    char *rest, *number, *first, *alias, *end;
     struct in_addr entry;
-    int found = 0;
+    int count, index, found = 0;
 
     if (!file)
         return 0;
     while (read_record(file, line)) {
+        end = line + strlen(line) + 1;
         rest = line;
         number = field(&rest);
         first = field(&rest);
         if (!first || inet_pton(AF_INET, number, &entry) != 1)
             continue;
-        if (name) {
-            alias = first;
-            while (alias && strcasecmp(alias, name))
-                alias = field(&rest);
-            if (!alias)
-                continue;
-            *address = entry;
-        } else if (address->s_addr != entry.s_addr) {
+        if (!name && address->s_addr != entry.s_addr)
             continue;
+        found = !name || !strcasecmp(first, name);
+        count = 0;
+        while ((!found || aliases) && (alias = field(&rest)) != NULL) {
+            if (aliases)
+                aliases[count++] = alias;
+            if (name && !strcasecmp(alias, name))
+                found = 1;
         }
-        strcpy(canonical, first);
-        found = 1;
+        if (!found)
+            continue;
+
+        *address = entry;
+        if (aliases) {
+            memcpy(canonical, first, end - first);
+            for (index = 0; index < count; ++index)
+                aliases[index] = canonical + (aliases[index] - first);
+            aliases[count] = NULL;
+        } else {
+            strcpy(canonical, first);
+        }
         break;
     }
     fclose(file);
+    if (aliases && !found)
+        aliases[0] = NULL;
     return found;
+}
+
+int h_errno;
+
+static char host_entry_name[RECORD_BYTES];
+static char *host_aliases[RECORD_BYTES / 2];
+static struct in_addr host_address;
+static char *host_addresses[] = {(char *)&host_address, NULL};
+static struct hostent host_entry = {
+    host_entry_name, host_aliases, AF_INET, sizeof(host_address), host_addresses
+};
+
+struct hostent *gethostbyname2(const char *name, int family)
+{
+    int status;
+
+    if (family != AF_INET) {
+        h_errno = NO_RECOVERY;
+        return NULL;
+    }
+    if (!name || !*name) {
+        h_errno = HOST_NOT_FOUND;
+        return NULL;
+    }
+    h_errno = 0;
+    host_aliases[0] = NULL;
+    if (inet_pton(AF_INET, name, &host_address) != 1) {
+        if (lookup_hosts(name, &host_address, host_entry_name, host_aliases))
+            return &host_entry;
+        if (!strcasecmp(name, "localhost")) {
+            host_address.s_addr = htonl(INADDR_LOOPBACK);
+            name = "localhost";
+        } else {
+            status = resolve(name, &host_address);
+            if (status) {
+                h_errno = status == -3 || status == -4 ?
+                    TRY_AGAIN : HOST_NOT_FOUND;
+                return NULL;
+            }
+        }
+    }
+    /* Numeric literals and names accepted by the DNS worker fit here. */
+    memmove(host_entry_name, name, strlen(name) + 1);
+    return &host_entry;
+}
+
+struct hostent *gethostbyname(const char *name)
+{
+    return gethostbyname2(name, AF_INET);
+}
+
+struct hostent *gethostbyaddr(const void *address, socklen_t length, int family)
+{
+    struct in_addr entry;
+
+    if (!address || family != AF_INET || length != sizeof(entry)) {
+        h_errno = NO_RECOVERY;
+        return NULL;
+    }
+    memcpy(&entry, address, sizeof(entry));
+    host_address = entry;
+    if (!lookup_hosts(NULL, &host_address, host_entry_name, host_aliases)) {
+        h_errno = HOST_NOT_FOUND;
+        return NULL;
+    }
+    h_errno = 0;
+    return &host_entry;
+}
+
+const char *hstrerror(int error)
+{
+    switch (error) {
+    case 0: return "Success";
+    case HOST_NOT_FOUND: return "Host not found";
+    case TRY_AGAIN: return "Temporary failure in name resolution";
+    case NO_RECOVERY: return "Name resolution failed";
+    case NO_DATA: return "No address for host";
+    default: return "Unknown host error";
+    }
+}
+
+void herror(const char *prefix)
+{
+    if (prefix && *prefix) {
+        fputs(prefix, stderr);
+        fputs(": ", stderr);
+    }
+    fputs(hstrerror(h_errno), stderr);
+    fputc('\n', stderr);
 }
 
 void freeaddrinfo(struct addrinfo *info)
@@ -381,7 +483,7 @@ int getaddrinfo(const char *host, const char *service,
     } else if (inet_pton(AF_INET, host, &address.sin_addr) != 1) {
         if ((flags & AI_NUMERICHOST) || !*host)
             return EAI_NONAME;
-        if (lookup_hosts(host, &address.sin_addr, host_name)) {
+        if (lookup_hosts(host, &address.sin_addr, host_name, NULL)) {
             canonical = host_name;
         } else if (!strcasecmp(host, "localhost")) {
             address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
@@ -465,7 +567,7 @@ int getnameinfo(const struct sockaddr *sa, socklen_t salen, char *host,
     memcpy(&address, sa, sizeof(address));
     if (host && hostlen) {
         if ((flags & NI_NUMERICHOST) ||
-            !lookup_hosts(NULL, &address.sin_addr, hostname)) {
+            !lookup_hosts(NULL, &address.sin_addr, hostname, NULL)) {
             if (flags & NI_NAMEREQD)
                 return EAI_NONAME;
             if (!inet_ntop(AF_INET, &address.sin_addr, hostname, sizeof(hostname)))

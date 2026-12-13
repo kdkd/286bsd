@@ -935,6 +935,9 @@ SECTIONS {
       'locale.h', 'pwd.h', 'setjmp.h', 'termcap.h']) {
       writeFileSync(join(directory, 'include', header), readFileSync(new URL('./ia16-' + header, import.meta.url)));
     }
+    const netdbHeader = readFileSync(new URL('../rootfs/usr/include/netdb.h', import.meta.url), 'ascii');
+    const hostentHeader = readFileSync(new URL('./ia16-hostent.h', import.meta.url), 'ascii');
+    writeFileSync(join(directory, 'include', 'netdb.h'), netdbHeader + '\n' + hostentHeader);
     const sysHeaders = join(directory, 'include', 'sys');
     mkdirSync(sysHeaders);
     for (const header of ['endian.h', 'param.h', 'sysctl.h']) {
