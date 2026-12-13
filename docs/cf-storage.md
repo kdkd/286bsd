@@ -160,9 +160,10 @@ configurations.
 
 Run `make dos-cf-xtide-source-cache` for a FreeDOS launch on XTIDE.
 Copy the matching `286NET.COM` and `286NET.IMG` from
-`build/xtide-src-cache` to the DOS drive. To retain the option in a
-native rebuild, pass `-DCF_SRC_CACHE` in `NET_FLAGS`, along with the
-controller and network settings for the target machine.
+`build/xtide-src-cache` to the DOS drive. A loader-only native build
+can also use `-DCF_SRC_CACHE` with the target controller and network
+flags. Use the standard server flags for `buildworld` and `installworld`.
+The cache-enabled linked loader exceeds the 127-sector CF boot area.
 
 ## Server shell overlays in extended RAM
 
@@ -333,6 +334,8 @@ Use `cfspool` with a relative path such as `notes/today.txt` to transfer
 a file in a subdirectory.
 The default source-bearing image uses a 7.25 MiB partition, or an 8.25 MiB
 whole disk with `make cf-boot`.
+The release's host sources carry the IA-16 Z-machine port for rebuilding
+outside the compact embedded-shell image.
 Build with `CF_WIDE=1` for 112 slots with subdirectories. Wide disk-loaded
 images use an 11.75 MiB partition, or a 12.75 MiB whole disk with
 `make cf-boot`. Wide embedded builds use a 9.125 MiB partition. The
