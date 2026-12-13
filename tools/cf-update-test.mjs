@@ -48,7 +48,7 @@ async function run(work) {
 }
 
 const checksum = /\r\n(\d+ \d+ \/usr\/src\/ports\/extra\/httpd\.c)\r\n/;
-const resume = 'sh /usr/src/sys/kern/rebuild-shell.sh -n resume';
+const resume = 'make -f /usr/src/BSDmakefile BUILD_MODE=resume buildworld';
 let source;
 await run(async command => {
   await command('dmesg', /rootfs: CF slot A,/);

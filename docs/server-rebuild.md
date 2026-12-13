@@ -39,8 +39,9 @@ image's build ID. Rebuild the shell after upgrading the source image
 before using an overlay-only or kernel-only build.
 
 If a full build stops after `Saved the compiler checkpoint.`, run
-`sh /usr/src/sys/kern/rebuild-shell.sh -n resume` from the same directory
-using the same source image and local edits. This reuses the compiler
+`make BUILD_MODE=resume buildworld` from `/usr/src`. For a build from
+another directory, add `-f /usr/src/BSDmakefile` and run it from that directory.
+Keep the source image and local edits the same. This reuses the compiler
 outputs, resident map, and completed overlay checkpoints. It checks
 that a saved overlay still matches its symbol file before reusing it.
 The build then assembles the remaining overlays, links the shell, and

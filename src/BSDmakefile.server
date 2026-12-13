@@ -1,0 +1,16 @@
+KERN=/usr/src/sys/kern
+OBJ=/usr/build
+NET_FLAGS=
+BUILD_MODE=world
+
+.PHONY: buildworld all installworld ports
+buildworld: all
+
+all:
+	sh $(KERN)/rebuild-shell.sh -n -f "$(NET_FLAGS)" $(BUILD_MODE)
+
+installworld:
+	sh $(KERN)/stage-world.sh "$(OBJ)"
+
+ports:
+	sh /usr/src/ports/install-server.sh

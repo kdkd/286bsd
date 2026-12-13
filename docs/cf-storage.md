@@ -51,6 +51,7 @@ catalog. Bundled section 1 pages for optional tools use the same catalog
 under `/usr/share/man/man1`. The kernel reads programs and pages on demand,
 and both leave the writable spool slots available for local work. Put
 local builds in `/spool/bin` to find them first on the default search path.
+A fresh stock server reports 95 free slots, each reserving 64 KiB.
 Split-shell CF builds use the sorted version 2 index produced by the
 image builder. The embedded and floppy shells still read version 1
 indexes. The kernel enables swap automatically when the partition has

@@ -3,18 +3,6 @@ OBJ=/usr/build
 NET_FLAGS=
 RESIDENT_FLAGS=
 
-.PHONY: buildworld all installworld ports
-buildworld: all
-
-all:
-	sh $(KERN)/rebuild-shell.sh -n -f "$(NET_FLAGS)" world
-
-installworld:
-	sh $(KERN)/stage-world.sh "$(OBJ)"
-
-ports:
-	sh /usr/src/ports/install-server.sh
-
 .PHONY: native-world native-linked-kernel native-resident-map native-as-storage
 native-world: native-linked-kernel
 	as -O -I $(KERN) -I /usr/src/ports -b -o /spool/spoolget.com /usr/src/ports/spoolget.s

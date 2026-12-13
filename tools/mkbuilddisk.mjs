@@ -586,12 +586,11 @@ function writeSourceTree(fd, {
     file('README.md', '/usr/src/README.md');
     const fullDocs = !embeddedShell || cfWide;
     tree('docs', '/usr/src/docs', path => fullDocs || path === '/usr/src/docs/command-tour.md');
-    tree('src', '/usr/src/sys/kern');
+    tree('src', '/usr/src/sys/kern', path => path !== '/usr/src/sys/kern/BSDmakefile.server');
     if (shellIncludes.length) tree('examples', '/usr/src/examples');
     if (shellIncludes.some(([name]) => name.startsWith('net/'))) {
       records.push({ path: '/usr/src/sys/kern/net', kind: 1 });
-      records.push({ path: '/usr/src/BSDmakefile', kind: 10,
-        content: Buffer.from('.include "sys/kern/Makefile.net-shell"\n') });
+      file('src/BSDmakefile.server', '/usr/src/BSDmakefile');
     }
     for (const [name, content] of shellIncludes) {
       records.push({
