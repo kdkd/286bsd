@@ -9,17 +9,27 @@
 ; The compiler input is idle during find. Mark the stock names by hash
 ; so a source record needs an exact stock lookup only on a possible match.
 %define FIND_STOCK_BYTES 512
+%define FIND_BLOCK_BYTES 512
 find_stock_names equ cc_source
+find_output equ find_stock_names+FIND_STOCK_BYTES
 %endif
 
 cmd_find:
-    mov word [U(find_pattern)], 0
 %ifdef CF_COMMAND_OVERLAYS
-    mov word [U(find_path_pattern)], 0
-    mov byte [U(find_type)], 0
-    mov byte [U(find_print_action)], 0
-    mov byte [U(find_size_mode)], 0
-    mov word [U(find_min_depth)], 0
+    mov word [U(find_pending)], 0
+    call find_run
+    push ax
+    call find_flush
+    pop ax
+    ret
+
+find_run:
+    xor ax, ax
+    mov [U(find_pattern)], ax
+    mov [U(find_path_pattern)], ax
+    mov [U(find_type)], ax      ; Clear the following print action as well.
+    mov [U(find_size_mode)], al
+    mov [U(find_min_depth)], ax
     mov word [U(find_max_depth)], -1
     cmp byte [si], 0
     je .path
@@ -33,31 +43,22 @@ cmd_find:
     jc .bad_option
     push si
     mov si, dx
-    mov di, U(find_name_option)
+    mov bx, U(find_options)
+.next_option:
+    mov di, [bx]
+    test di, di
+    jz .unknown_option
     call same
-    je .name_option
-    mov di, U(find_path_option)
-    call same
-    je .path_option
-    mov di, U(find_type_option)
-    call same
-    je .type_option
-    mov di, U(find_min_option)
-    call same
-    je .min_option
-    mov di, U(find_max_option)
-    call same
-    je .max_option
-    mov di, U(find_size_option)
-    call same
-    je .size_option
-    mov di, U(find_print_option)
-    call same
-    je .text_option
-    mov di, U(find_print0_option)
-    call same
+    je .dispatch
+    add bx, 4
+    jmp .next_option
+.dispatch:
+    jmp [bx+2]
+.unknown_option:
     pop si
-    jne .bad_option
+    jmp .bad_option
+.nul_option:
+    pop si
     mov al, 2
     jmp .print_action
 .text_option:
@@ -86,6 +87,12 @@ cmd_find:
     jc .bad_option
     mov [di], dx
     jmp .options
+.bad_option:
+    pop si
+.usage:
+    say find_usage
+    mov ax, 1
+    ret
 .type_option:
     pop si
     cmp byte [U(find_type)], 0
@@ -164,6 +171,7 @@ cmd_find:
     pop si
     jmp .options
 %else
+    mov word [U(find_pattern)], 0
     call split_argument
     jc .path
     push si
@@ -360,12 +368,14 @@ cmd_find:
     jnc find_spool_walk.entries
 %endif
     jmp ok
+%ifndef CF_COMMAND_OVERLAYS
 .bad_option:
     pop si
 .usage:
     say find_usage
     mov ax, 1
     ret
+%endif
 
 %ifdef CF_COMMAND_OVERLAYS
 ; SI is an absolute path. Return its bitmap byte in DI and bit in AL.
@@ -712,6 +722,13 @@ find_print:
 %endif
 .show:
     pop si
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(stdout_descriptor)], 0
+    je .direct
+    call find_buffer_path
+    jmp .done
+.direct:
+%endif
     call print
 %ifdef CF_COMMAND_OVERLAYS
     cmp byte [U(find_print_action)], 2
@@ -734,6 +751,30 @@ find_skip:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
+; Leave room for a complete pathname and its terminator after each copy.
+find_buffer_path:
+    mov di, U(find_output)
+    add di, [U(find_pending)]
+    call copy_string
+    dec di
+    xor ax, ax
+    cmp byte [U(find_print_action)], 2
+    je .end
+    mov al, 13
+    stosb
+    mov al, 10
+.end:
+    stosb
+    sub di, U(find_output)
+    mov [U(find_pending)], di
+    cmp di, FIND_BLOCK_BYTES-FILE_NAME-2
+    jb find_skip
+find_flush:
+    mov bx, [U(find_pending)]
+    mov word [U(find_pending)], 0
+    mov dx, U(find_output)
+    jmp write_bytes
+
 ; Compare logical bytes or rounded 512-byte blocks. Directories have
 ; a logical size of zero. Use a separate remainder to avoid overflow.
 find_size_matches:
@@ -782,6 +823,7 @@ find_pattern dw 0
 find_path_pattern dw 0
 find_type db 0
 find_print_action db 0
+find_pending dw 0
 find_size_mode db 0
 find_size_bytes db 0
 find_size dd 0
@@ -797,6 +839,16 @@ find_max_option db "-maxdepth",0
 find_size_option db "-size",0
 find_print_option db "-print",0
 find_print0_option db "-print0",0
+find_options:
+    dw U(find_name_option), U(find_run.name_option)
+    dw U(find_path_option), U(find_run.path_option)
+    dw U(find_type_option), U(find_run.type_option)
+    dw U(find_min_option), U(find_run.min_option)
+    dw U(find_max_option), U(find_run.max_option)
+    dw U(find_size_option), U(find_run.size_option)
+    dw U(find_print_option), U(find_run.text_option)
+    dw U(find_print0_option), U(find_run.nul_option)
+    dw 0
 find_usage db "usage: find [PATH] [-name GLOB] [-path GLOB] [-type f|d|c]",13,10
            db "       [-mindepth N] [-maxdepth N] [-size [+|-]N[c]] [-print|-print0]",13,10,0
 %else

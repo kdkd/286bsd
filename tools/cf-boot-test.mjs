@@ -3034,6 +3034,17 @@ async function checkFindDepth(command) {
     await command(`find "${root}" -maxdepth ${depth}`, 'usage: find');
     await command('echo $?', '\r\n1\r\n');
   }
+  const list = 'find /usr/src/ports/extra -type f';
+  const paths = (await command(list, prompt)).split('\r\n').slice(1, -1);
+  for (const [options, end] of [['', '\r\n'], [' -print0', '\0']]) {
+    const input = Buffer.from(paths.join(end) + end, 'latin1');
+    assert.ok(input.length > 512);
+    const sum = execFileSync('cksum', { input, encoding: 'utf8' }).trim();
+    await command(`${list}${options} > /usr/find-output`, prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('cksum /usr/find-output', `\r\n${sum} /usr/find-output\r\n`);
+  }
+  await command('rm /usr/find-output', prompt);
   await command(`rm "${root}/one/local"`, prompt);
   await command(`rm "${root}/one/two/leaf"`, prompt);
   for (const name of [root + '/one/two', root + '/one', root]) {
@@ -3042,6 +3053,7 @@ async function checkFindDepth(command) {
   console.log('Passed: find depth limits count from the starting path across root files and the CF spool.');
   console.log('Passed: find -path matches absolute paths and combines with basename and type filters.');
   console.log('Passed: find compares byte and block counts across root, source, RAM and spool files.');
+  console.log('Passed: redirected find keeps pathname order and both terminator formats across buffered writes.');
 }
 
 async function checkRemoveOperands(command) {
