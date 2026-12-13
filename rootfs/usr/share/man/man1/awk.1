@@ -7,20 +7,22 @@ SYNOPSIS
      awk [-F separator] program [file ...]
 
 DESCRIPTION
-     This 286BSD awk accepts one rule such as '{print $1, $3}' or
+     This 286BSD awk accepts a record rule such as '{print $1, $3}' or
      '/root/ {print NR, $1, NF}'. A pattern enclosed in slashes
      matches a literal substring. With a pattern alone, awk prints
      each matching line. An omitted pattern selects every line.
 
-     A single BEGIN rule, such as 'BEGIN {print "ready", NR}', runs once
-     before any input. It leaves the input unread. NR and NF are zero.
-     A single END rule runs after the last input file. For example,
-     'END {print NR}' prints the total record count. Fields in an END
-     rule refer to the last record, or are empty when there was no input.
+     A program can combine one BEGIN rule, one record rule, and one END
+     rule. BEGIN runs once before input, with NR and NF both zero. A
+     program containing only BEGIN leaves its input unread. END runs
+     after the last input file and sees its final record. Its fields are
+     empty when there was no input.
+
+     awk 'BEGIN {print "users"} {print $1} END {print "count", NR}' file
 
      $0 is the whole line. $1 through $4096 select fields. NF counts the
-     fields and NR counts input lines across files. An absent field
-     prints as an empty value. Print accepts up to eight operands
+     fields and NR counts input lines across files, up to 655,359,999.
+     An absent field prints as an empty value. Print accepts up to eight operands
      and separates them with spaces. Double-quoted operands print
      literal text, as in '{print "user:", $1}'. Within a literal,
      use \" for a quote and \\ for a backslash.

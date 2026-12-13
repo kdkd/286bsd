@@ -631,6 +631,8 @@ async function checkAwkHeap(serial) {
     await command('append /spool/awk-short last text', prompt);
     await command(`/spool/awk-test 'END {print NR, NF, $2}' /spool/awk-short /spool/awk-short /dev/null`,
       '\r\n4 2 text\r\n');
+    await command(`/spool/awk-test 'END{print NR, $2}; BEGIN{print "start", NR}; /last/{print NR, $1}' /spool/awk-short`,
+      '\r\nstart 0\r\n2 last\r\n2 text\r\n');
     await command(`/spool/awk-test 'END {print NR}' /spool/nonexistent`, 'awk: cannot open input');
     await command('echo $?', '\r\n1\r\n');
     await command("/spool/awk-test '{print NF}' /spool/awk-long", 'awk: invalid or long record');

@@ -362,6 +362,8 @@ async function installWorkstation(image) {
       '\r\n1 one two 2\r\n2  x 3\r\n3 last z 2\r\n');
     await command(`awk 'BEGIN{print "ready", NR, NF}' /missing-input`, '\r\nready 0 0\r\n');
     await command("printf 'one:two\\n:three' | awk -F: 'END{print NR, NF, $2}'", '\r\n2 2 three\r\n');
+    await command(`printf 'one:two\\n:three' | awk -F: 'BEGIN{print "start"} /one/{print NR, $1} END{print NR, NF, $2}'`,
+      '\r\nstart\r\n1 one\r\n2 2 three\r\n');
     await command("awk '/.*/'", 'awk: use a literal pattern');
     await command('echo $?', '\r\n2\r\n');
     await command("printf 'lib app\\ncc lib\\ncc lib\\napp app' | tsort",
