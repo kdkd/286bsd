@@ -506,4 +506,13 @@ of the serial bridge. A guest logged in over Telnet, compiled and ran
 the home-directory C example, and logged out. HTTP served the original
 422-byte home page. The ATA driver reported zero transfer errors.
 
+The next packaged polling build booted as
+`ZSMNET.COM /B:9600 /I:ZSMNEW.IMG` with base source digest
+`2374f55a97865b6beac33786fb1e525090db3b55391dbaf3b2dda88a0c45187b`.
+FreeDOS checked the downloaded archive before extracting it and ran
+`SPOOLGET /R` to migrate writable files into the new image. The guest
+logged in over Telnet and ran the preserved Lua program. Its CGI still
+handled GET and HEAD. The system clock was within two seconds of the
+serial bridge, and the disk counters showed zero ATA transfer errors.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
