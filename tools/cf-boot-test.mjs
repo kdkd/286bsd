@@ -11720,6 +11720,13 @@ try {
       await command('echo $?', '\r\n0\r\n');
       await command('cmp -s /spool/replayed /spool/diff-new', prompt);
       await command('echo $?', '\r\n0\r\n');
+      for (const input of ['/spool/patch /spool/diff-old < /spool/delta',
+        'cat /spool/delta | /spool/patch /spool/diff-old']) {
+        await command(input + ' > /spool/replayed', prompt);
+        await command('echo $?', '\r\n0\r\n');
+        await command('cmp -s /spool/replayed /spool/diff-new', prompt);
+        await command('echo $?', '\r\n0\r\n');
+      }
       await command('/spool/patch /spool/diff-new /spool/delta > /dev/null', 'patch: invalid delta');
       await command('echo $?', '\r\n1\r\n');
       await command('echo -n eof > /spool/diff-old', prompt);

@@ -23,7 +23,7 @@ int getbyte(int stream)
 
     if (at == end[stream]) {
         n = read(descriptors[stream], buf, BUFFER);
-        if (n <= 0) return n ? -2 : -1;
+        if (n <= 0) return n - 1;
         end[stream] = n;
         at = 0;
     }
@@ -50,9 +50,14 @@ int putbyte(int ch)
     return pending == BUFFER && flush();
 }
 
+static int expect_delta(char *text)
+{
+    while (*text) if (getbyte(DELTA) != *text++) return 1;
+    return 0;
+}
+
 int hunkln(int tag)
 {
-    char *marker;
     int ch, eol=1;
     int copy=tag!='-' && tag!='<', check=tag!='+' && tag!='>';
 
@@ -67,8 +72,7 @@ int hunkln(int tag)
     /* The marker follows the synthetic newline on an unterminated line. */
     ch=getbyte(DELTA);
     if (ch==92) {
-        marker = " No newline at end of file\n";
-        while (*marker) if (getbyte(DELTA) != *marker++) return 1;
+        if (expect_delta(" No newline at end of file\n")) return 1;
         eol=0;
     } else if (ch >= 0) next[DELTA]--;
     else if (ch != -1) return 1;
@@ -114,11 +118,11 @@ int span(char *head, int *at, int *range)
     return 0;
 }
 
-int filename(int mark)
+int filename(char *lead)
 {
     int ch;
 
-    if (getbyte(DELTA)!=mark || getbyte(DELTA)!=mark || getbyte(DELTA)!=' ') return 1;
+    if (expect_delta(lead)) return 1;
     do {
         ch=getbyte(DELTA);
     } while (ch>=0 && ch!=10);
@@ -131,18 +135,18 @@ int main(int argc, char **argv)
     int field[6];
     int before=0, after=0, i, at, ch, n, unified=0, tag;
 
-    if (argc!=3) {
-        write(2,"usage: patch OLD DELTA > NEW\r\n",30);
+    if (argc<2 || argc>3) {
+        write(2,"usage: patch OLD [DELTA] > NEW\r\n",32);
         return 2;
     }
     descriptors[OLD]=open(argv[1],O_RDONLY);
-    descriptors[DELTA]=open(argv[2],O_RDONLY);
-    if (descriptors[OLD]<3 || descriptors[DELTA]<3) return fail();
+    if (argc==3) descriptors[DELTA]=open(argv[2],O_RDONLY);
+    if (descriptors[OLD]<0 || descriptors[DELTA]<0) return fail();
     while (1) {
         ch=getbyte(DELTA);
         if (ch==-1) break;
         if (ch=='-' && !unified && !before && !after) {
-            if (filename('-') || getbyte(DELTA)!='+' || filename('+')) return fail();
+            if (filename("-- ") || filename("+++ ")) return fail();
             unified=1;
             continue;
         }
@@ -233,8 +237,7 @@ int main(int argc, char **argv)
                 return 0;
             }
             if (!unified && tag=='<' && before==field[1] && field[4]=='c' &&
-                (getbyte(DELTA)!='-' || getbyte(DELTA)!='-' || getbyte(DELTA)!='-' ||
-                 getbyte(DELTA)!=10)) return fail();
+                expect_delta("---\n")) return fail();
         }
     }
     while ((ch = getbyte(OLD)) >= 0) if (putbyte(ch)) return fail();

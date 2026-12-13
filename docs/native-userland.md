@@ -280,8 +280,9 @@ It skips common lines at both ends and writes one change hunk. The
 default is normal format, and `-u` writes unified format with up to
 three lines of surrounding context. Its status is zero for identical
 files, one for differences, and two on error.
-`patch OLD DELTA > NEW` applies normal or unified hunks for one file and
-checks the removed text and any context against the original.
+`patch OLD [DELTA] > NEW` applies normal or unified hunks for one file and
+checks the removed text and any context against the original. Omit
+`DELTA` to read the patch from standard input.
 
 The disk-loaded compiler accepts up to five arguments per C helper.
 Each argument can be an integer or a near character pointer.
