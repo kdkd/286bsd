@@ -80,7 +80,9 @@ cc_alias_reserved dw U(token_main),0, U(token_void),0, U(token_typedef),0, 0
 
 cc_define_global:
     call cc_identifier
-    jc .done
+    jnc .named
+    ret
+.named:
     call cc_enum_name
     jnc short .invalid
     call cc_alias_name
@@ -127,7 +129,6 @@ cc_define_global:
 .scalar_error:
     pop bx
     pop di
-    stc
     ret
 .array:
     call cc_define_global_array
@@ -138,7 +139,7 @@ cc_define_global:
     mov ax, [U(cc_global_end)]
     mov [U(literal_used)], ax
     call cc_comma
-    jnc cc_define_global
+    jnc short cc_define_global
     jmp cc_end_statement
 .invalid:
     stc
