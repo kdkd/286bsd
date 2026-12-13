@@ -157,17 +157,27 @@ static void decompress(int input, int output, char *path, int gzip)
     exit(1);
 }
 
-static int unpack_stream(char *path, int gzip)
+static int cannot_enter(char *directory)
+{
+    fprintf(stderr,"untar: cannot enter %s\r\n",directory);
+    return 1;
+}
+
+static int unpack_stream(char *path, int gzip, char *directory)
 {
     char padding[128];
+    int info[3];
     int channel[2], status[1], pid, result, got;
 
+    if (directory && (stat(directory,info) || (info[0]&S_IFMT)!=S_IFDIR))
+        return cannot_enter(directory);
     if (pipe(channel)) return badarc();
     pid=fork();
     if (!pid) decompress(channel[0],channel[1],path,gzip);
     close(channel[1]);
     result=1;
-    if (pid>0) {
+    if (pid>0 && directory && chdir(directory)) cannot_enter(directory);
+    else if (pid>0) {
         result=extract(channel[0]);
         if (!result) {
             /* Consume padding so the decoder can verify the trailer. */
@@ -185,21 +195,27 @@ static int unpack_stream(char *path, int gzip)
 
 int main(int argc, char **argv)
 {
-    int f=0;
-    char *option;
+    int f=0, index=1, gzip=-1;
+    char *option, *archive, *directory=0;
 
-    if (argc==3) {
+    if (argc>2) {
         option=argv[1];
-        if (!strcmp(option,"-z") || !strcmp(option,"-Z"))
-            return unpack_stream(argv[2],option[1]=='z');
+        if (!strcmp(option,"-z") || !strcmp(option,"-Z")) {
+            gzip=option[1]=='z';
+            index++;
+        }
     }
-    if (argc!=2) {
-        fputs("usage: untar [-zZ] ARCHIVE\r\n",stderr);
+    if (argc==index+3 && !strcmp(argv[index+1],"-C")) directory=argv[index+2];
+    else if (argc!=index+1) {
+        fputs("usage: untar [-zZ] ARCHIVE [-C DIR]\r\n",stderr);
         return 2;
     }
-    if (strcmp(argv[1],"-")) {
-        f=open(argv[1],O_RDONLY);
+    archive=argv[index];
+    if (gzip>=0) return unpack_stream(archive,gzip,directory);
+    if (strcmp(archive,"-")) {
+        f=open(archive,O_RDONLY);
         if (f<0) return badarc();
     }
+    if (directory && chdir(directory)) return cannot_enter(directory);
     return extract(f);
 }

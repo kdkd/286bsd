@@ -227,6 +227,12 @@ async function checkCompress(command) {
   await command('tar -cf tar-src/out.tar tar-src');
   await command('file -b tar-src/item tar-src/out.tar', '\r\ntext\r\nPOSIX tar archive\r\n');
   await command('tar -tf tar-src/out.tar', '\r\ntar-src\r\ntar-src/item\r\nat286% ');
+  await command('tar -xf tar-src/out.tar -C tar-missing', 'untar: cannot enter tar-missing');
+  await command('echo $?', '\r\n1\r\n');
+  await command('mkdir tar-dest');
+  await command('tar -xf tar-src/out.tar -C tar-dest');
+  await command('cmp tar-src/item tar-dest/tar-src/item && echo extract-ok', '\r\nextract-ok\r\n');
+  await command('rm -r tar-dest');
   await command('tar -cf tar-src/out.tar tar-src/item');
   await command('tar -tf tar-src/out.tar', '\r\ntar-src/item\r\nat286% ');
   await command('tar -cf tar-src/out.tar tar-missing', 'pax: cannot archive tar-missing');
@@ -246,9 +252,8 @@ async function checkCompress(command) {
   await command('tar -Ztf sample.Z', 'tar: incomplete or invalid archive');
   await command('echo $?', '\r\n1\r\n');
   await command('mkdir tar-out');
-  await command('cd tar-out');
-  await command('tar -Zxf ../test.tar.Z');
-  await command('cmp tar-input ../tar-input && echo extract-ok', '\r\nextract-ok\r\n');
+  await command('tar -Zxf test.tar.Z -C tar-out');
+  await command('cmp tar-out/tar-input tar-input && echo extract-ok', '\r\nextract-ok\r\n');
   await command('cd /');
   await command('rm -r /spool/tar-out /spool/tar-input /spool/test.tar.Z');
   await command('rm /spool/sample.Z /spool/copied.Z');

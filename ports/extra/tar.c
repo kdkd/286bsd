@@ -7,15 +7,13 @@
 
 int badarc(void)
 {
-    write(2, "tar: incomplete or invalid archive\r\n", 36);
+    fputs("tar: incomplete or invalid archive\r\n",stderr);
     return 1;
 }
 
 static int missing_tool(char *program)
 {
-    write(2, "tar: cannot execute ", 20);
-    write(2, program, strlen(program));
-    write(2, "\r\n", 2);
+    fprintf(stderr, "tar: cannot execute %s\r\n", program);
     return 1;
 }
 
@@ -36,12 +34,7 @@ static int read_archive(int f, char *member)
             if (zeros<0) {
                 n=512;
                 if (!blocks && bytes) n=bytes;
-                at=0;
-                while (at<n) {
-                    i=write(1,&buf[at],n-at);
-                    if (i<1) return badarc();
-                    at=at+i;
-                }
+                if (fwrite(buf,1,n,stdout)!=n) return badarc();
                 if (!blocks) return 0;
             }
             continue;
@@ -133,7 +126,7 @@ static int read_archive(int f, char *member)
         putchar(10);
     }
     if (member) {
-        write(2,"tar: member not found\r\n",23);
+        fputs("tar: member not found\r\n",stderr);
         return 1;
     }
     return 0;
@@ -191,19 +184,18 @@ static int read_compressed(char *path, char *member, int compression)
 
 static int usage(void)
 {
-    fputs("usage: tar -tf FILE | -xf FILE | -xOf FILE MEMBER\r\n",stderr);
-    fputs("       tar -[zZ]tf FILE | -[zZ]xf FILE | -[zZ]xOf FILE MEMBER\r\n",stderr);
-    fputs("       tar -cf ARCHIVE PATH ...\r\n",stderr);
+    fputs("usage: tar -[zZ]tf FILE | -[zZ]xf FILE [-C DIR] | -[zZ]xOf FILE MEMBER\r\n       tar -cf FILE PATH ...\r\n",stderr);
     return 2;
 }
 
 int main(int argc, char **argv)
 {
     char *arguments[9];
-    char *options, *member=0;
-    int ch, mode=0, file=0, observe=0, compression=0, fd=0, i;
+    char *options, *archive, *member=0;
+    int ch, mode=0, file=0, observe=0, compression=0, fd=0, i, count;
 
     if (argc<3) return usage();
+    archive=argv[2];
     options=argv[1];
     if (*options=='-') options++;
     while ((ch=*options++)) {
@@ -217,47 +209,44 @@ int main(int argc, char **argv)
     if (mode=='c') {
         if (observe || compression || argc<4) return usage();
         if (argc>8) {
-            write(2,"tar: too many paths\r\n",21);
+            fputs("tar: too many paths\r\n",stderr);
             return 2;
         }
         arguments[0]="pax";
-        if (strcmp(argv[2],"-")) {
-            arguments[1]="-wf";
-            for (i=2; i<argc; i++) arguments[i]=argv[i];
-            arguments[argc]=0;
-        } else {
+        arguments[1]="-wf";
+        i=2;
+        if (!strcmp(archive,"-")) {
             arguments[1]="-w";
-            for (i=3; i<argc; i++) arguments[i-1]=argv[i];
-            arguments[argc-1]=0;
+            i++;
         }
-        execvp("pax",arguments);
-        return missing_tool("pax");
-    }
-    if (observe) {
-        if (mode!='x' || argc!=4) return usage();
-        member=argv[3];
+        count=2;
+        while (i<argc) arguments[count++]=argv[i++];
+    } else if (mode=='x' && !observe) {
+        if (argc!=3 && (argc!=5 || strcmp(argv[3],"-C"))) return usage();
+        arguments[0]="untar";
+        count=1;
+        if (compression) arguments[count++]=compression=='z' ? "-z" : "-Z";
+        arguments[count++]=archive;
+        if (argc==5) {
+            arguments[count++]="-C";
+            arguments[count++]=argv[4];
+        }
     } else {
-        if (argc!=3) return usage();
-        if (mode=='x') {
-            arguments[0]="untar";
-            arguments[1]=argv[2];
-            arguments[2]=0;
-            if (compression) {
-                arguments[1]=compression=='z' ? "-z" : "-Z";
-                arguments[2]=argv[2];
-                arguments[3]=0;
+        if (observe) {
+            if (mode!='x' || argc!=4) return usage();
+            member=argv[3];
+        } else if (argc!=3) return usage();
+        if (compression) return read_compressed(archive,member,compression);
+        if (strcmp(archive,"-")) {
+            fd=open(archive,O_RDONLY);
+            if (fd<0) {
+                fputs("tar: cannot open archive\r\n",stderr);
+                return 1;
             }
-            execvp("untar",arguments);
-            return missing_tool("untar");
         }
+        return read_archive(fd,member);
     }
-    if (compression) return read_compressed(argv[2],member,compression);
-    if (strcmp(argv[2],"-")) {
-        fd=open(argv[2],O_RDONLY);
-        if (fd<0) {
-            write(2,"tar: cannot open archive\r\n",26);
-            return 1;
-        }
-    }
-    return read_archive(fd,member);
+    arguments[count]=0;
+    execvp(arguments[0],arguments);
+    return missing_tool(arguments[0]);
 }

@@ -6,10 +6,10 @@ NAME
 SYNOPSIS
      tar -cf archive path ...
      tar -tf archive
-     tar -xf archive
+     tar -xf archive [-C directory]
      tar -xOf archive member
      tar -[zZ]tf archive
-     tar -[zZ]xf archive
+     tar -[zZ]xf archive [-C directory]
      tar -[zZ]xOf archive member
 
 DESCRIPTION
@@ -23,6 +23,8 @@ DESCRIPTION
 
      The listing mode prints the member names. Extraction with -xf
      runs untar in the current directory, preserving existing files.
+     Give -C after the archive name to extract in another directory.
+     The archive pathname is resolved from the starting directory.
      Use -xOf to write one named regular member to standard output.
      Give - as the archive name to read standard input.
      The disk-loaded shell can pass up to 65,535 bytes per pipeline stage.
@@ -36,7 +38,7 @@ EXAMPLES
      tar -cf /spool/project.tar project
      tar -cf - project | compress > project.tar.Z
      tar -Ztf project.tar.Z
-     tar -Zxf project.tar.Z
+     tar -Zxf project.tar.Z -C /usr/restore
 
 SEE ALSO
      compress(1), zcat(1)
