@@ -1,6 +1,7 @@
 #include <fcntl.h>
 #include <string.h>
 #include <sys/dirent.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #define PATHLEN 64
@@ -93,7 +94,7 @@ int main(int argc, char **argv)
     unsigned char st[6];
     /* Save each parent directory's cursor, path length, and running total. */
     int walk[BASEPOS+2];
-    int arg, fd, n, i, at, depth, mode=0, low, high;
+    int arg, fd, fd_depth, is_dir, n, i, at, depth, mode=0, low, high;
 
     arg=1;
     while (arg<argc && argv[arg][0]=='-' && argv[arg][1]) {
@@ -123,16 +124,31 @@ int main(int argc, char **argv)
             memcpy(path,argv[arg],n+1);
         }
         depth=0;
+        fd=-1;
+        fd_depth=-1;
         walk[0]=0;
         walk[2]=0;
         walk[3]=0;
         for (;;) {
-            fd=open(path,O_RDONLY);
-            if (fd<0 || fstat(fd,st)) return ioerr();
+            is_dir=fd_depth==depth;
+            if (!is_dir) {
+                if (stat(path,st)) return ioerr();
+                is_dir=st[1]==64;
+            }
             low=0;
             high=0;
-            if (st[1]==64) {
-                if (lseek(fd,walk[depth],SEEK_SET)<0) return ioerr();
+            if (is_dir) {
+                if (fd_depth!=depth) {
+                    /* Save the parent's cursor only when descending. */
+                    if (fd>=0) {
+                        walk[fd_depth]=lseek(fd,0,SEEK_CUR);
+                        if (walk[fd_depth]<0 || close(fd)) return ioerr();
+                    }
+                    fd=open(path,O_RDONLY);
+                    if (fd<0) return ioerr();
+                    if (walk[depth] && lseek(fd,walk[depth],SEEK_SET)<0) return ioerr();
+                    fd_depth=depth;
+                }
                 for (;;) {
                     for (i=12; i<=ENTMAX; i=i+4) {
                         n=getdirentries(fd,entry,i,&walk[BASEPOS]);
@@ -144,7 +160,6 @@ int main(int argc, char **argv)
                 }
                 if (n<0) return ioerr();
                 if (n) {
-                    walk[depth]=lseek(fd,0,SEEK_CUR);
                     at=strlen(path);
                     walk[depth+1]=at;
                     if (path[at-1]!='/') {
@@ -154,13 +169,15 @@ int main(int argc, char **argv)
                     n=entry[7];
                     if (at+n>=PATHLEN || depth==LASTLV) return ioerr();
                     memcpy(&path[at],&entry[8],n+1);
-                    close(fd);
                     depth=depth+WALK_FRAME;
                     walk[depth]=0;
                     walk[depth+2]=0;
                     walk[depth+3]=0;
                     continue;
                 }
+                close(fd);
+                fd=-1;
+                fd_depth=-1;
                 low=walk[depth+2];
                 high=walk[depth+3];
             } else if (st[1]==128) {
@@ -173,8 +190,7 @@ int main(int argc, char **argv)
                     high++;
                 }
             }
-            close(fd);
-            if (!depth || (!(mode&2) && ((mode&1) || st[1]==64))) {
+            if (!depth || (!(mode&2) && ((mode&1) || is_dir))) {
                 n=low;
                 i=high;
                 if (mode&4) {
