@@ -1157,6 +1157,8 @@ reached the Troll Room and restored a saved inventory on the DOSBox-X
 Use `-t` with a fresh path to record the story text and submitted
 commands. In Zork I, `UNSCRIPT` pauses the recording and `SCRIPT`
 resumes it in the same file. The transcript preserves the case you type.
+Version 3 stories can also capture output in up to 16 nested memory
+tables. Each completed table holds a byte count followed by ZSCII.
 [Z-machine output streams](https://www.inform-fiction.org/zmachine/standards/z1point1/sect07.html)
 
 ```sh

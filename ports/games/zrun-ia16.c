@@ -13,6 +13,7 @@
 #define SAVE_PATH_BYTES 64
 #define FLAGS2_LOW 17
 #define TRANSCRIPT_FLAG 1
+#define MEMORY_STREAMS 16
 
 enum {
     FRAME_PREV, FRAME_BASE, FRAME_DEPTH, FRAME_PC_LO, FRAME_PC_HI,
@@ -22,6 +23,10 @@ enum {
 struct story_page {
     unsigned int number, size;
     unsigned char bytes[STORY_PAGE_BYTES];
+};
+
+struct output_table {
+    unsigned int address, length;
 };
 
 static int story;
@@ -48,6 +53,8 @@ static int transcript = -1;
 static unsigned int transcript_size;
 static int transcript_failed;
 static unsigned char transcript_buffer[128] __attribute__((section(".bss.low")));
+static struct output_table output_tables[MEMORY_STREAMS] __attribute__((section(".bss.low")));
+static unsigned int output_depth;
 
 static const char alphabet2[] = " \n0123456789.,!?_#'\"/\\-:()";
 
@@ -176,6 +183,7 @@ static int start_story(unsigned int size, unsigned int initial_pc)
         if (transcript < 0) dynamic[FLAGS2_LOW] &= ~TRANSCRIPT_FLAG;
     }
     screen_output = 1;
+    output_depth = 0;
     stack_depth = stack_base = frame_end = 0;
     frame = -1;
     random_number(0);
@@ -518,8 +526,59 @@ static void transcript_character(int ch)
 
 static void story_output(int ch)
 {
+    if (!ch) return;
+    if (output_depth) {
+        struct output_table *table = &output_tables[output_depth - 1];
+
+        if (table->length >= dynamic_size - table->address - 2) {
+            read_error = 1;
+            return;
+        }
+        if (ch == '\n') ch = 13;
+        if (ch < 0 || ch > 255) ch = '?';
+        dynamic[table->address + 2 + table->length++] = ch;
+        return;
+    }
+    if (ch == 13) ch = '\n';
+    if (ch != '\n' && (ch < 32 || ch > 126)) ch = '?';
     if (screen_output) putchar(ch);
     transcript_character(ch);
+}
+
+static int select_output(int stream, unsigned int address)
+{
+    struct output_table *table;
+
+    switch (stream) {
+    case 0:
+        break;
+    case 1: case -1:
+        screen_output = stream == 1;
+        break;
+    case 2: case -2:
+        if (dynamic_size) {
+            dynamic[FLAGS2_LOW] &= ~TRANSCRIPT_FLAG;
+            if (stream == 2 && transcript >= 0)
+                dynamic[FLAGS2_LOW] |= TRANSCRIPT_FLAG;
+        }
+        break;
+    case 3:
+        if (output_depth == MEMORY_STREAMS || address < 64 ||
+            address >= dynamic_size || dynamic_size - address < 2) return 1;
+        table = &output_tables[output_depth++];
+        table->address = address;
+        table->length = 0;
+        break;
+    case -3:
+        if (output_depth) {
+            table = &output_tables[--output_depth];
+            return story_store(table->address, table->length, 1);
+        }
+        break;
+    default:
+        return 1;
+    }
+    return 0;
 }
 
 static int finish_story(int status)
@@ -906,14 +965,6 @@ static int restore_game(const char *path, int *memory)
     return failed;
 }
 
-static void zscii(int value)
-{
-    if (!value) return;
-    if (value == 13) value = '\n';
-    else if (value < 32 || value > 126) value = '?';
-    story_output(value);
-}
-
 static int print_text(int allow_abbrev)
 {
     int word, bit, symbol, shift = 0, abbreviation = -1, value;
@@ -926,7 +977,7 @@ static int print_text(int allow_abbrev)
             symbol = (word >> bit) & 31;
             if (shift >= 3) {
                 if (shift == 4) {
-                    zscii(value | symbol);
+                    story_output(value | symbol);
                     shift = 0;
                 } else {
                     value = symbol << 5;
@@ -1208,15 +1259,11 @@ int main(int argc, char **argv)
         }
         if (opcode == 0xf3) {
             types = read_byte();
-            if ((types & 63) != 63 || types == 255) break;
+            if ((types >> 6) == 3 || (types & 15) != 15) break;
             operand = read_operand(types >> 6, memory);
-            if (read_error || operand < -2 || operand > 2) break;
-            if (operand == 1 || operand == -1) screen_output = operand == 1;
-            if (dynamic_size && (operand == 2 || operand == -2)) {
-                dynamic[FLAGS2_LOW] &= ~TRANSCRIPT_FLAG;
-                if (operand == 2 && transcript >= 0)
-                    dynamic[FLAGS2_LOW] |= TRANSCRIPT_FLAG;
-            }
+            kind = (types >> 4) & 3;
+            high = kind == 3 ? 0 : read_operand(kind, memory);
+            if (read_error || select_output(operand, high)) break;
             continue;
         }
         if (opcode >= 0xe1 && opcode <= 0xe3) {
@@ -1267,7 +1314,7 @@ int main(int argc, char **argv)
             if ((kind & 63) != 63 || kind == 255) break;
             operand = read_operand(kind >> 6, memory);
             if (read_error) break;
-            if (opcode == 0xe5) zscii(operand);
+            if (opcode == 0xe5) story_output(operand);
             else if (opcode == 0xe6) {
                 char number[7], *digit = number;
 

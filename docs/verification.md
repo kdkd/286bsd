@@ -80,6 +80,8 @@ AT from a Telnet session. The test checked screen and transcript
 selection, the original case of edited input, and refusal to overwrite
 the recording. Zork I paused and resumed logging and restored a saved
 inventory in QEMU and on the DOSBox-X 80286 model.
+Both emulators checked nested memory output, byte counts, ZSCII
+newlines, and rejection of tables that overrun dynamic memory.
 
 The `find -newer` checks compare dates and times on writable `/usr`
 and FAT files, including nested FAT directories and references from
