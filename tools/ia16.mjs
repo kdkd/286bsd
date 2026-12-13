@@ -255,6 +255,20 @@ trap isatty, ${constant('SYS_ISATTY')}, bx
 trap __ia16_tty_index, ${constant('SYS_TTY')}
 trap ioctl, ${constant('SYS_IOCTL')}, bx, cx, dx
 
+section .text.logwrite progbits alloc exec nowrite align=1
+global logwrite
+logwrite:
+    push bp
+    mov bp, sp
+    push bx
+    mov dx, [bp+4]
+    xor bx, bx
+    mov ax, ${constant('SYS_LOGGER')}
+    int ${constant('SYSCALL')}
+    pop bx
+    pop bp
+    ret
+
 section .text.rename progbits alloc exec nowrite align=1
 global rename
 rename:
@@ -932,7 +946,7 @@ SECTIONS {
     writeFileSync(join(directory, 'worker-socket.inc'), readFileSync(new URL('../src/worker-socket.inc', import.meta.url)));
     mkdirSync(join(directory, 'include'));
     for (const header of ['err.h', 'fnmatch.h', 'getopt.h', 'glob.h', 'grp.h', 'langinfo.h', 'limits.h',
-      'locale.h', 'pwd.h', 'setjmp.h', 'termcap.h']) {
+      'locale.h', 'pwd.h', 'setjmp.h', 'syslog.h', 'termcap.h']) {
       writeFileSync(join(directory, 'include', header), readFileSync(new URL('./ia16-' + header, import.meta.url)));
     }
     const netdbHeader = readFileSync(new URL('../rootfs/usr/include/netdb.h', import.meta.url), 'ascii');
@@ -952,6 +966,9 @@ SECTIONS {
     const realpath = readFileSync(new URL('../ports/extra/realpath.c', import.meta.url), 'ascii');
     writeFileSync(join(directory, 'path.c'), path + '\n' + realpath);
     const getline = readFileSync(new URL('./ia16-getline.c', import.meta.url), 'ascii');
+    const syslog = readFileSync(new URL('./ia16-syslog.c', import.meta.url), 'ascii');
+    writeFileSync(join(directory, 'syslog.c'),
+      `#define LOG_MESSAGE_BYTES ${constant('LOG_MESSAGE_BYTES')}\n` + syslog);
     const streamFlags = layoutValue('worker_environment') + Number(constant('WORKER_ENV_BYTES'));
     writeFileSync(join(directory, 'getline.c'),
       `#define NATIVE_STDIO_FLAGS ${streamFlags}\n#define NATIVE_STDIO_ERROR ${constant('STDIO_ERROR')}\n` + getline);
