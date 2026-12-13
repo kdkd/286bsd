@@ -4,6 +4,7 @@ cpu 286
 %define CF_SPLIT_SHELL 1
 %define FORMAT_SHARED 1
 %define FORMAT_LONG 1
+%define FORMAT_QUAD 1
 %include "abi.inc"
 %include "user-asm.inc"
 

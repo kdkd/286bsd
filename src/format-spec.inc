@@ -1,5 +1,6 @@
 ; SI follows the percent. Return the conversion in AL, flags in AH,
 ; width in BX and precision in CX (-1 when omitted).
+; With FORMAT_QUAD, the high bit in AL marks an ll conversion.
 format_spec:
     xor ax, ax
 .flag:
@@ -38,11 +39,21 @@ format_spec:
     mov cx, dx
 .type:
     lodsb
+%ifdef FORMAT_QUAD
+    xor dl, dl
+%endif
 %ifdef FORMAT_LONG
     cmp al, 'l'
     jne .short
     or ah, FMT_LONG
     lodsb
+%ifdef FORMAT_QUAD
+    cmp al, 'l'
+    jne .long_type
+    mov dl, 0x80
+    lodsb
+.long_type:
+%endif
     cmp al, 'c'
     je .bad
     cmp al, 's'
@@ -75,8 +86,12 @@ format_spec:
 %endif
     pop cx
     pop di
+    jne .bad
+%ifdef FORMAT_QUAD
+    or al, dl
+%endif
     clc
-    je .done
+    ret
 .bad:
     stc
 .done:

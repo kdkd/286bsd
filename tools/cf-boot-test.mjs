@@ -10034,6 +10034,38 @@ async function checkCompilerLimits(serial) {
   console.log('Passed: cc uses immediate multiply for constants and runs variable multiplies and array access in a helper frame.');
 }
 
+async function checkSharedQuadPrintf(serial) {
+  const clean = readFileSync(disk);
+  const { values } = shellBinary(readFileSync(shell));
+  const source = join(scratch, 'quad-printf.s');
+  const program = join(scratch, 'quad-printf');
+  const expected = '-9223372036854775808 0XFEDCBA9876543210\r\n';
+  writeFileSync(source, [
+    'bits 16', 'cpu 286', '%define CF_ROOT 1', '%define CF_SPLIT_SHELL 1',
+    '%include "abi.inc"', '%include "cc-layout.inc"',
+    'org ' + (values.get('worker_text') - 8),
+    'dw 0x286c, code_end - entry, 0, ' + values.get('EXEC_TAG'),
+    'entry:', 'push word format',
+    'push word 0', 'push word 0', 'push word 0', 'push word 0x8000',
+    'push word 0x3210', 'push word 0x7654', 'push word 0xba98', 'push word 0xfedc',
+    'mov bx, 16', 'call WORKER_LIBRARY_SELECTOR:(3*(CC_PRINTF_TARGET-CC_DECIMAL_TARGET))',
+    'add sp, 18', 'sub ax, ' + expected.length, 'ret',
+    'format: db "%lld %#llX", 13, 10, 0', 'code_end:', '',
+  ].join('\n'));
+  execFileSync('nasm', ['-I', 'src/', '-f', 'bin', '-o', program, source]);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'quad-printf', program]);
+  try {
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('/spool/quad-printf', '\r\n' + expected);
+      await command('echo $?', '\r\n0\r\n');
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: shared printf renders two 64-bit integers and reports the full length.');
+}
+
 async function checkNativePrintfCommand(serial) {
   const clean = readFileSync(disk);
   await withGuest(serial, async (_guest, expect, command) => {
@@ -11221,6 +11253,7 @@ try {
     await checkUudecode(serial);
     await checkHexDump(serial);
     await checkCompilerLimits(serial);
+    await checkSharedQuadPrintf(serial);
     await checkNativePrintfCommand(serial);
     await checkNativeM4(serial);
     await checkZRunStack(serial);

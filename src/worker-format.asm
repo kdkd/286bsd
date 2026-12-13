@@ -9,8 +9,10 @@
 %define FMT_PREFIX 18
 %define FMT_ZEROES 20
 %define FMT_PADDING 22
-%define FMT_DIGITS 34
-%define frame_bytes 34
+%define FMT_UPPER 26
+%define FMT_WIDE 28
+%define FMT_DIGITS 50
+%define frame_bytes FMT_DIGITS
 
 ; Arguments are pushed in source order. BX holds the variable argument
 ; byte count. The format follows them and the far return address.
@@ -107,6 +109,10 @@ formatter:
 .field:
     call format_spec
     jc .bad_format
+    mov dl, al
+    and dl, 0x80
+    mov [bp-FMT_WIDE], dl
+    and al, 0x7f
     mov [bp-FMT_FLAGS], ax
     test ah, FMT_WIDTH_ARG
     jz .width
@@ -132,6 +138,14 @@ formatter:
     mov di, dx
     call .arg
     xchg dx, di
+    cmp byte [bp-FMT_WIDE], 0
+    je .value
+    push dx
+    call .arg
+    mov [bp-FMT_UPPER], dx
+    call .arg
+    mov [bp-FMT_UPPER+2], dx
+    pop dx
 .value:
     push si
     call .render
@@ -207,7 +221,10 @@ formatter:
     jz .unsigned
     mov cx, dx
     or cx, di
+    jnz .hex_prefix
+    call .upper_nonzero
     jz .unsigned
+.hex_prefix:
     mov ah, [bp-FMT_FLAGS]
     mov al, '0'
     mov [bp-FMT_PREFIX], ax
@@ -218,6 +235,8 @@ formatter:
     cmp al, 'i'
     jne .unsigned
 .sign:
+    cmp byte [bp-FMT_WIDE], 0
+    jne .wide_sign
     test ah, FMT_LONG
     jnz .long_sign
     test dx, dx
@@ -230,6 +249,18 @@ formatter:
     neg di
     neg dx
     sbb di, 0
+    jmp short .negative
+.wide_sign:
+    test word [bp-FMT_UPPER+2], 0x8000
+    jz .positive
+    not word [bp-FMT_UPPER+2]
+    not word [bp-FMT_UPPER]
+    not di
+    not dx
+    add dx, 1
+    adc di, 0
+    adc word [bp-FMT_UPPER], 0
+    adc word [bp-FMT_UPPER+2], 0
 .negative:
     mov byte [bp-FMT_PREFIX], '-'
     jmp .unsigned
@@ -244,18 +275,33 @@ formatter:
     mov byte [bp-FMT_PREFIX], ' '
 .unsigned:
     xor cx, cx
-    add si, 12
+    add si, 22
     mov ax, dx
     test di, di
     jnz .digit
     test ax, ax
     jnz .digit
+    call .upper_nonzero
+    jnz .digit
     cmp word [bp-FMT_PRECISION], 0
     je .integer_ready
 .digit:
     xor dx, dx
+    cmp byte [bp-FMT_WIDE], 0
+    je .pair
+    push ax
+    mov ax, [bp-FMT_UPPER+2]
+    div bx
+    mov [bp-FMT_UPPER+2], ax
+    mov ax, [bp-FMT_UPPER]
+    div bx
+    mov [bp-FMT_UPPER], ax
+    pop ax
+    jmp short .high_word
+.pair:
     test di, di
     jz .low_word
+.high_word:
     ; Divide the high word first to keep the low-word quotient in AX.
     xchg ax, di
     div bx
@@ -276,6 +322,8 @@ formatter:
     test di, di
     jnz .digit
     test ax, ax
+    jnz .digit
+    call .upper_nonzero
     jnz .digit
 .integer_ready:
     mov ax, [bp-FMT_PRECISION]
@@ -353,6 +401,16 @@ formatter:
     dec bx
     jmp .repeat
 .field_done:
+    ret
+
+.upper_nonzero:
+    cmp byte [bp-FMT_WIDE], 0
+    je .upper_done
+    push ax
+    mov ax, [bp-FMT_UPPER]
+    or ax, [bp-FMT_UPPER+2]
+    pop ax
+.upper_done:
     ret
 
 ; Preserve all registers used by the field emitter. Count logical bytes

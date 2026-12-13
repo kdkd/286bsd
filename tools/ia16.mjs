@@ -677,6 +677,7 @@ getchar:
 
 section .text.format progbits alloc exec nowrite align=1
 %define FORMAT_LONG 1
+%define FORMAT_QUAD 1
 %define FMT_LEFT ${constant('FMT_LEFT')}
 %define FMT_WIDTH_ARG ${constant('FMT_WIDTH_ARG')}
 %define FMT_PREC_ARG ${constant('FMT_PREC_ARG')}
@@ -758,6 +759,10 @@ format_call:
     format_arg
     test ah, FMT_LONG
     jz .scan
+    format_arg
+    test al, 0x80
+    jz .scan
+    format_arg
     format_arg
     jmp .scan
 .render:
