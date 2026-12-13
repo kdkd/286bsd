@@ -357,3 +357,36 @@ at286% exit
 logout
 
 The serial console reported zero ATA transfer errors and synced the disk.
+
+Later FreeDOS update with NE2000 recovery and the IA-16 story interpreter
+
+C:\>ZNRGET.COM /U C:\ZPXNEW.IMG C:\ZNRNEW.IMG
+SPOOLGET: copied and verified writable CF state
+C:\>ZNRNET.COM /B:9600 /I:ZNRNEW.IMG
+286BSD 5.40 (AT) #0
+cpu0: 80286, 16-bit protected mode
+cpu0: 6 MHz (PIT estimate)
+rootfs: ZNRNEW.IMG on DOS CF, read-only files loaded on demand
+msdosfs on /mnt/dos (read-only)
+at286% cksum /usr/www/index.html
+1750819055 422 /usr/www/index.html
+
+The page matched its pre-upgrade copy over HTTP. The ZPX loader and
+image remained on the CF card. A guest verified tools over Telnet.
+
+at286% file -b /usr/local/bin/column
+286BSD native i286 executable
+at286% echo alpha | egrep 'alp|gam'
+alpha
+at286% which pico
+/usr/local/bin/pico
+
+The serial console played the archived Zork I story from the DOS CF.
+The 17-move route reached the Troll Room and scored 35 points.
+
+at286% time /mnt/dos/ZNRZRUN.BIN /mnt/dos/ZNRZORK.Z3 < /mnt/dos/ZNRGAME.IN
+real 41.08
+at286% echo $?
+0
+
+The kernel counted zero receive overruns and zero ATA transfer errors.
