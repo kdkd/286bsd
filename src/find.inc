@@ -27,6 +27,7 @@ find_run:
     xor ax, ax
     mov [U(find_pattern)], ax
     mov [U(find_path_pattern)], ax
+    mov [U(find_name_fold)], ax
     mov [U(find_type)], ax      ; Clear the following print action as well.
     mov [U(find_size_mode)], al
     mov [U(find_newer_date)], ax
@@ -73,9 +74,13 @@ find_run:
 .set_action:
     mov [U(find_print_action)], al
     jmp .options
+.iname_option:
+    mov byte [U(find_name_fold)], 1
 .name_option:
     mov di, U(find_pattern)
     jmp .pattern_option
+.ipath_option:
+    mov byte [U(find_path_fold)], 1
 .path_option:
     mov di, U(find_path_pattern)
 .pattern_option:
@@ -728,6 +733,9 @@ find_print:
 .match:
     mov si, di
     mov di, [U(find_pattern)]
+%ifdef CF_COMMAND_OVERLAYS
+    mov cl, [U(find_name_fold)]
+%endif
     call find_glob_match
     jc .filtered
 .path_match:
@@ -737,6 +745,7 @@ find_print:
     jz .show
     pop si
     push si
+    mov cl, [U(find_path_fold)]
     call find_glob_match
     jc .filtered
 %endif
@@ -847,13 +856,19 @@ find_size_matches:
 %endif
 
 %include "glob.inc"
-shell_glob find_glob_match
-%unmacro shell_glob 1-2
+%ifdef CF_COMMAND_OVERLAYS
+shell_glob find_glob_match, 0, 1
+%else
+shell_glob find_glob_match, 0, 0
+%endif
+%unmacro shell_glob 3
 
 find_root dw 0
 find_pattern dw 0
 %ifdef CF_COMMAND_OVERLAYS
 find_path_pattern dw 0
+find_name_fold db 0
+find_path_fold db 0
 find_type db 0
 find_print_action db 0
 find_pending dw 0
@@ -868,6 +883,8 @@ find_min_depth dw 0
 find_max_depth dw 0
 find_name_option db "-name",0
 find_path_option db "-path",0
+find_iname_option db "-iname",0
+find_ipath_option db "-ipath",0
 find_type_option db "-type",0
 find_min_option db "-mindepth",0
 find_max_option db "-maxdepth",0
@@ -878,6 +895,8 @@ find_print0_option db "-print0",0
 find_options:
     dw U(find_name_option), U(find_run.name_option)
     dw U(find_path_option), U(find_run.path_option)
+    dw U(find_iname_option), U(find_run.iname_option)
+    dw U(find_ipath_option), U(find_run.ipath_option)
     dw U(find_type_option), U(find_run.type_option)
     dw U(find_min_option), U(find_run.min_option)
     dw U(find_max_option), U(find_run.max_option)

@@ -484,8 +484,9 @@ Use `ls -R` to list subdirectories in order, up to 16 levels deep.
 Use `ls -G` to color directories and executables on a terminal. `ls -q`
 shows a question mark for each nonprinting filename byte.
 On disk-loaded shells, `find -name PATTERN` matches the basename and
-`find -path PATTERN` matches the whole absolute pathname. Quote both
-patterns when giving them to `find`. Use `-size +128` for files larger
+`find -path PATTERN` matches the whole absolute pathname. Use `-iname`
+and `-ipath` to ignore ASCII case. Quote patterns when giving them to
+`find`. Use `-size +128` for files larger
 than 128 rounded 512-byte blocks, or `-size 512c` for exactly 512 bytes.
 Prefix the count with `-` to match smaller files.
 The disk-loaded shell accepts quoted paths and escapes in `cat`,

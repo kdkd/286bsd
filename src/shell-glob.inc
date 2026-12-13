@@ -244,8 +244,8 @@ glob_output_byte:
     ret
 
 %include "glob.inc"
-shell_glob glob_path_match, 1
-%unmacro shell_glob 1-2
+shell_glob glob_path_match, 1, 0
+%unmacro shell_glob 3
 glob_pattern equ cc_source
 glob_records equ glob_pattern+2*LINE_MAX+1
 glob_word dw 0

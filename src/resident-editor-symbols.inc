@@ -1,5 +1,8 @@
 resident_symbol "overlay_browse", overlay_browse
 resident_symbol "overlay_cat_format", overlay_cat_format
+%ifdef CF_NATIVE_SOCKETS
+resident_symbol "overlay_chmod", overlay_chmod
+%endif
 resident_symbol "overlay_cmp", overlay_cmp
 resident_symbol "overlay_desk", overlay_desk
 resident_symbol "overlay_ed", overlay_ed

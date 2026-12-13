@@ -7,28 +7,27 @@ SYNOPSIS
      find [path [options]]
 
 DESCRIPTION
-     Walk path and print matching absolute pathnames. The default path
-     is the current directory. Disk-loaded shells combine these tests.
+     List matching absolute paths under path, which defaults to the
+     current directory. The disk-loaded shell combines these tests.
 
      -name pattern      Match the last pathname component.
+     -iname pattern     Match the last component, ignoring ASCII case.
      -path pattern      Match the entire absolute pathname.
-     -type f|d|c        Select regular files, directories, or character
-                        devices, respectively.
-     -mindepth n        Start matching at depth n.
-     -maxdepth n        Limit descent to depth n. The root is depth zero.
-     -size n            Match size in rounded 512-byte blocks. Append c
-                        for bytes. Use +n for larger or -n for smaller.
+     -ipath pattern     Match the absolute pathname, ignoring ASCII case.
+     -type f|d|c        Select files, directories, or character devices.
+     -mindepth n        Start matching at depth n, counting from zero.
+     -maxdepth n        Limit descent to depth n.
+     -size n            Match rounded 512-byte blocks, or bytes with nc.
+                        Use +n for larger or -n for smaller.
                         Directories have size zero.
-     -newer reference   Match entries modified after a dated reference.
-                        Entries without a timestamp are skipped.
+     -newer reference   Match entries with a later modification time.
 
-     Quote wildcard patterns. Use -print for one path per line, the
-     default, or -print0 for NUL separators and xargs -0.
+     Quote wildcard patterns. The default -print writes one path per
+     line. Use -print0 for NUL separators and xargs -0.
 
 EXAMPLES
-     find /usr/src -name '*.c' -type f
+     find /usr/src -iname '*.C' -type f
      find /mnt/dos -maxdepth 1 -type f -size +128
-     find /usr -type f -newer /usr/build-stamp
 
 SEE ALSO
      du(1), ls(1), stat(1), xargs(1)

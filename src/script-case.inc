@@ -498,5 +498,5 @@ case_check_depth:
 case_matched db 0
 
 %include "glob.inc"
-shell_glob case_glob_match, 1
-%unmacro shell_glob 1-2
+shell_glob case_glob_match, 1, 0
+%unmacro shell_glob 3

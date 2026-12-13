@@ -56,6 +56,9 @@ shell_import "editor_ok", ok
 shell_import "editor_open_file", open_file
 shell_import "editor_open_resolved", open_resolved
 shell_import "editor_parse_line_count.number", parse_line_count.number
+%ifdef CF_NATIVE_SOCKETS
+shell_import "editor_print_stderr", print_stderr
+%endif
 shell_import "editor_path_buf", path_buf
 shell_import "editor_pipe_input", pipe_input
 shell_import "editor_pipe_input_active", pipe_input_active

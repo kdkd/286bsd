@@ -674,8 +674,8 @@ make_filter_match:
     ret
 
 %include "glob.inc"
-shell_glob make_glob_match, 1
-%unmacro shell_glob 1-2
+shell_glob make_glob_match, 1, 0
+%unmacro shell_glob 3
 make_filter_pattern dw 0
 
 ; AH selects the target, first prerequisite, or entire prerequisite span.

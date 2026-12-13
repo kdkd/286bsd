@@ -33,3 +33,6 @@
 %include "remove.inc"
 %undef cmd_rm
 %undef cmd_rmdir
+%ifdef CF_NATIVE_SOCKETS
+%include "chmod.inc"
+%endif

@@ -3098,6 +3098,15 @@ async function checkFindDepth(command) {
   await find('/etc -path "/etc/f?tab"', ['/etc/fstab']);
   await find('/etc -path "/etc/*/fstab"', []);
   await find('/etc -path "/etc/f*tab" -maxdepth 1', ['/etc/fstab']);
+  await find('/etc -name "FSTAB"', []);
+  await find('/etc -iname "FSTAB"', ['/etc/fstab']);
+  await find('/etc -iname "F[S-U][[:upper:]][!P-Z]B"', ['/etc/fstab']);
+  await find('/etc -iname "F[S-U][[:upper:]][!A-C]B"', []);
+  await find('/etc -ipath "/ETC/F?TAB" -name fstab', ['/etc/fstab']);
+  await find('/etc -ipath "/ETC/F?TAB" -name FSTAB', []);
+  await find('/etc -iname "FSTAB" -path "/ETC/*"', []);
+  await command('find /etc -name fstab -iname FSTAB', 'usage: find');
+  await command('echo $?', '\r\n1\r\n');
   const fstabBytes = statSync('rootfs/etc/fstab').size;
   await find(`/etc/fstab -size ${fstabBytes}c`, ['/etc/fstab']);
   await find('/etc -name fstab -size 1', ['/etc/fstab']);

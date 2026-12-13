@@ -2,7 +2,8 @@
 
 ; Compare the whole string in SI with the pattern in DI. Each overlay
 ; gets its own copy so matching does not need a resident helper.
-%macro shell_glob 1-2 0
+; A nonzero third argument lets callers request ASCII folding through CL.
+%macro shell_glob 3
 %1:
     xor bx, bx
 .next:
@@ -14,6 +15,18 @@
     mov dx, si
     jmp .next
 .other:
+%if %3
+    mov ch, [si]
+    test cl, cl
+    jz .case_ready
+    mov ah, ch
+    or ah, 0x20
+    sub ah, 'a'
+    cmp ah, 'z'-'a'
+    ja .case_ready
+    xor ch, 0x20
+.case_ready:
+%endif
 %if %2
     cmp al, 92
     jne .class_check
@@ -22,7 +35,12 @@
     inc di
     mov al, [di]
     cmp al, [si]
+%if %3
+    je .escaped_match
+    cmp al, ch
+%endif
     jne .backtrack
+.escaped_match:
     jmp .advance
 .class_check:
 %endif
@@ -38,7 +56,12 @@
 %endif
 .check:
     cmp al, [si]
+%if %3
+    je .equal
+    cmp al, ch
+%endif
     jne .question
+.equal:
     test al, al
     jz .match
     jmp .advance
@@ -127,12 +150,26 @@
 %endif
     add di, 2
     cmp al, dl
+%if %3
+    jb .alternate_range
+    cmp al, dh
+    jbe .hit
+.alternate_range:
+    cmp ch, dl
+    jb .member
+    cmp ch, dh
+%else
     jb .member
     cmp al, dh
+%endif
     ja .member
     jmp .hit
 .literal:
     cmp al, dl
+%if %3
+    je .hit
+    cmp ch, dl
+%endif
     jne .member
 .hit:
     mov ah, 1
@@ -188,11 +225,26 @@
     cmp al, 255
     je .named_done
     cmp dl, al
+%if %3
+    jb .alternate_named_range
+    cmp dl, [si]
+    jbe .named_hit
+.alternate_named_range:
+    cmp ch, al
+    jb .named_next
+    cmp ch, [si]
+    ja .named_next
+.named_hit:
+    mov dh, 1
+.named_next:
+    inc si
+%else
     lodsb
     jb .range_pair
     cmp dl, al
     ja .range_pair
     mov dh, 1
+%endif
     jmp .range_pair
 .skip_ranges:
     lodsb
