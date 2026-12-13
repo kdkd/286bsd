@@ -957,12 +957,12 @@ SECTIONS {
     writeFileSync(join(directory, 'include', 'netdb.h'), netdbHeader + '\n' + hostentHeader);
     const sysHeaders = join(directory, 'include', 'sys');
     mkdirSync(sysHeaders);
-    for (const header of ['endian.h', 'param.h', 'sysctl.h']) {
+    for (const header of ['endian.h', 'param.h', 'sysctl.h', 'uio.h']) {
       writeFileSync(join(sysHeaders, header), readFileSync(new URL('./ia16-' + header, import.meta.url)));
     }
     for (const source of ['accounts.c', 'atexit.c', 'ctype.c', 'fnmatch.c', 'fts.c', 'getopt.c', 'glob.c', 'inet.c',
       'locale.c', 'netdb.c', 'random.c', 'scandir.c', 'select.c', 'sleep.c', 'sort.c', 'sscanf.c',
-      'strftime.c', 'strmode.c', 'strtoll.c', 'sysctl.c', 'termcap.c', 'ttyname.c']) {
+      'strftime.c', 'strmode.c', 'strtoll.c', 'sysctl.c', 'termcap.c', 'ttyname.c', 'uio.c']) {
       writeFileSync(join(directory, source), readFileSync(new URL('./ia16-' + source, import.meta.url)));
     }
     const path = readFileSync(new URL('./ia16-path.c', import.meta.url), 'ascii');
