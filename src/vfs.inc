@@ -1795,7 +1795,7 @@ vfs_read_span:
 %endif
 .sector_bound:
 %else
-    mov bx, CF_SPOOL_SOURCE_SECTORS
+    mov bx, SRCFS_DISK_SECTORS
 %endif
     mov ax, si
     shr ax, 9
