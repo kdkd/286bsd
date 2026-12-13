@@ -137,7 +137,27 @@
 - else
 -  sprintf (s, "%g", nvalue(obj));
 + lua_number_text(s, nvalue(obj));
-@@ -924 +924 @@
+@@ -137,0 +138,9 @@
++static unsigned instruction_budget;
++static int instructions_limited;
++
++void lua_limit(unsigned count)
++{
++ instruction_budget = count;
++ instructions_limited = 1;
++}
++
+@@ -141,0 +151,9 @@
++  if (instructions_limited)
++  {
++   if (!instruction_budget)
++   {
++    lua_error ("instruction budget exceeded");
++    return 1;
++   }
++   instruction_budget--;
++  }
+@@ -924 +942 @@
 -  if      (lua_isnumber(obj))    printf("%g\n",lua_getnumber (obj));
 +  if      (lua_isnumber(obj))    puts(lua_getstring(obj));
 --- a/table.c

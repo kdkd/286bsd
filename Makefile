@@ -69,7 +69,7 @@ release:
 release-xtide:
 	MAKE="$(MAKE)" QEMU="$(QEMU)" NE2K_BASE="$(XTIDE_NE2K_BASE)" $(NODE) tools/release.mjs --xtide
 
-.PHONY: ia16-bc ia16-dc ia16-lua ia16-pr ia16-sort test-ia16-sort
+.PHONY: ia16-bc ia16-dc ia16-lua ia16-pr ia16-sort test-ia16-lua test-ia16-sort
 ia16-bc: build/shell-cf-split.bin
 	$(MAKE) -f ports/bc/Makefile NODE="$(NODE)" NASM="$(NASM)"
 
@@ -78,6 +78,12 @@ ia16-dc: build/shell-cf-split.bin
 
 ia16-lua: build/shell-cf-split.bin
 	$(MAKE) -f ports/lua10/Makefile NODE="$(NODE)" NASM="$(NASM)"
+
+test-ia16-lua: ia16-lua
+	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
+	    $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 NE2K_BASE=0x300 DISK="$$scratch/disk.img" && \
+	    $(NODE) tools/cfspool.mjs put "$$scratch/disk.img" lua-test build/ia16-lua/lua10 && \
+	    BSD286_TEST_LUA=1 $(NODE) tools/httpd-test.mjs "$$scratch/disk.img" "$(QEMU)"
 
 ia16-pr: build/shell-cf-split.bin
 	$(MAKE) -f ports/pr/Makefile NODE="$(NODE)" NASM="$(NASM)"

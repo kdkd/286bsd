@@ -501,3 +501,23 @@ Lua 1.0 on 286BSD
 2.5
 sum = 286
 real 0.55
+
+The next Lua build served CGI on the same AT. The guest compiled the
+launcher and started the server from a Telnet session.
+
+at286% id -u
+1000
+at286% cc -o public_html/cgi-bin/luademo /usr/lua10-cgi.c
+cc: wrote public_html/cgi-bin/luademo
+at286% cp /usr/lua10-cgi.lua public_html/cgi-bin/luademo.lua
+at286% guesthttpd 8081 &
+started PID 10
+
+The GET request returned text/plain with this body.
+
+Lua 1.0 CGI on 286BSD
+Method: GET
+Query: name=AT%20286
+
+HEAD returned status 200 with an empty body. The test stopped the
+guest server and synced the CF snapshots.

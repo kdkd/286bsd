@@ -7,5 +7,6 @@ float lua_strnumber(const char *, char **);
 void lua_number_text(char *, float);
 void lua_init_stack(void);
 void lua_init_tables(void);
+void lua_limit(unsigned);
 
 #endif

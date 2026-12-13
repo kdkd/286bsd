@@ -278,6 +278,21 @@ Open `http://127.0.0.1:8081/~guest/cgi-bin/hello.m4`. The script writes
 the CGI header and response after expanding its macros. Edit the greeting
 in a text editor and reload the page to see the change.
 
+The optional Lua 1.0 interpreter can serve scripts through a small
+native launcher. Install `lua10`, mount the source volume, and run
+these commands from the guest login. [Lua installation](ia16.md#run-lua-10)
+
+```sh
+mkdir -p public_html/cgi-bin
+cc -o public_html/cgi-bin/luademo /usr/src/examples/cgi/lua.c
+cp /usr/src/examples/cgi/lua.lua public_html/cgi-bin/luademo.lua
+```
+
+Open `http://127.0.0.1:8081/~guest/cgi-bin/luademo?name=286` with
+the guest server running. The launcher runs the adjacent `.lua` script
+with the HTTP method and raw query string in `method` and `query`.
+The CGI invocation can execute up to 12,000 Lua instructions.
+
 ## Local startup commands
 
 The root console runs `/root/rc` once at boot. The split-shell CF build

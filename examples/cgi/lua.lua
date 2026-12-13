@@ -1,0 +1,5 @@
+print("Content-Type: text/plain")
+print("")
+print("Lua 1.0 CGI on 286BSD")
+print("Method: " .. method)
+print("Query: " .. query)

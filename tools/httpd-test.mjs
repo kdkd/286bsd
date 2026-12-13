@@ -6,6 +6,7 @@ import { setTimeout as pause } from 'node:timers/promises';
 
 const [, , disk, emulator = 'qemu-system-i386'] = process.argv;
 assert.ok(disk, 'Pass a server CF image');
+const lua = process.env.BSD286_TEST_LUA === '1';
 
 async function freePort() {
   const reservation = createServer().listen(0, '127.0.0.1');
@@ -19,7 +20,7 @@ async function freePort() {
 const [port, webGuestPort, telnetPort] = await Promise.all([freePort(), freePort(), freePort()]);
 
 const guest = spawn(emulator, [
-  '-machine', 'isapc', '-cpu', '486', '-m', '1M', '-boot', 'c', '-display', 'none',
+  '-machine', 'isapc', '-cpu', '486', '-m', lua ? '8M' : '1M', '-boot', 'c', '-display', 'none',
   '-monitor', 'none', '-serial', 'stdio', '-drive', `file=${disk},if=ide,format=raw,snapshot=on`,
   '-device', 'ne2k_isa,netdev=lan,iobase=0x300,irq=9',
   '-netdev', `user,id=lan,hostfwd=tcp:127.0.0.1:${port}-:8080,hostfwd=tcp:127.0.0.1:${webGuestPort}-:8081,hostfwd=tcp:127.0.0.1:${telnetPort}-:23`,
@@ -69,6 +70,10 @@ try {
   await command('cp /spool/atinfo /root/atinfo', 'at286% ');
   await command('file /root/atinfo', '/root/atinfo: 286BSD native i286 executable');
   await command('mkdir /spool/bin', 'at286% ');
+  if (lua) {
+    await command('mv /spool/lua-test /spool/bin/lua10', 'at286% ');
+    await command('/spool/bin/lua10', 'usage: lua10');
+  }
   await command('cc -o /spool/bin/httpd /usr/src/ports/extra/httpd.c', 'cc: wrote /spool/bin/httpd');
   await command('cc -o /spool/bin/atinfo-json /usr/src/ports/extra/atinfo-json.c', 'cc: wrote /spool/bin/atinfo-json');
   const hardware = await command('dmesg', 'cpu0: ');
@@ -186,6 +191,14 @@ try {
     await remoteCommand('cc -o public_html/cgi-bin/hello /usr/src/examples/cgi/hello.c', 'cc: wrote public_html/cgi-bin/hello');
     await remoteCommand('cp /usr/src/examples/cgi/hello.m4 public_html/cgi-bin/hello.m4');
     await remoteCommand('echo $?', '\r\n0\r\n');
+    if (lua) {
+      await remoteCommand('cc -o public_html/cgi-bin/luademo /usr/src/examples/cgi/lua.c',
+        'cc: wrote public_html/cgi-bin/luademo');
+      await remoteCommand('cp /usr/src/examples/cgi/lua.lua public_html/cgi-bin/luademo.lua');
+      await remoteCommand('cp public_html/cgi-bin/luademo public_html/cgi-bin/luastop');
+      await remoteCommand("echo -n 'while 1 do end' > public_html/cgi-bin/luastop.lua");
+      await remoteCommand('echo $?', '\r\n0\r\n');
+    }
     await remoteCommand('/spool/bin/guesthttpd 8081 &', 'started PID');
     for (let attempt = 0; attempt < 12; attempt++) {
       if (/\*\.8081[^\r\n]*LISTEN/.test(await command('netstat', 'at286% '))) break;
@@ -201,6 +214,19 @@ try {
     const script = await request('/~guest/cgi-bin/hello.m4', 'GET', webGuestPort);
     assert.equal(script.status, 200);
     assert.equal(await script.text(), 'Hello from 286BSD.\n');
+    if (lua) {
+      const luaPath = '/~guest/cgi-bin/luademo?name=286%20AT';
+      const response = await request(luaPath, 'GET', webGuestPort);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('content-type'), 'text/plain');
+      assert.equal(await response.text(), 'Lua 1.0 CGI on 286BSD\nMethod: GET\nQuery: name=286%20AT\n');
+      const head = await request(luaPath, 'HEAD', webGuestPort);
+      assert.equal(head.status, 200);
+      assert.equal(await head.text(), '');
+      assert.equal((await request('/~guest/cgi-bin/luastop', 'GET', webGuestPort)).status, 502);
+      assert.equal((await request(luaPath, 'GET', webGuestPort)).status, 200);
+      console.log('Passed: a guest-built CGI launcher runs Lua, and the instruction budget ends a looping script.');
+    }
     assert.equal((await request('/~guest/cgi-bin/no-such-program', 'GET', webGuestPort)).status, 404);
     assert.equal((await request('/~guest/cgi-bin/example/item', 'GET', webGuestPort)).status, 404);
     console.log('Passed: guest CGI serves compiled programs and m4 files under uid 1000.');
