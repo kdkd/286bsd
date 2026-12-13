@@ -172,32 +172,55 @@ vfs_directory_plain:
     mov word [vfs_dir_cursor], DIR_SOURCE_START
     jmp .next
 .source:
+    ; The disk catalog extends /usr and /var.
     mov si, vfs_path
-    cmp word [si], '/u'
-    jne .source_volume
+    mov ax, [si]
+    cmp ax, '/u'
+    je .usr
+    cmp ax, '/v'
+    jne vfs_directory_end
+    jmp .source_volume
+.usr:
     cmp word [si+2], 'sr'
     jne .source_volume
     cmp byte [si+4], 0
     jne .source_volume
+    cmp bx, DIR_SPOOL_START+1
+    ja .usr_entry
+    ; Reserve a cursor for the catalog's /usr/local before spool files.
+    mov word [vfs_dir_cursor], DIR_SPOOL_START+1
+    mov si, dir_local_path
+    call src_lookup_record
+    jc .usr_spool
+    cmp byte [es:di], FS_DIR
+    jne .usr_spool
+    lea si, [di+6]             ; Skip the record type and /usr/.
+    mov ax, DIR_SPOOL_START+2
+    mov cx, 6
+    mov bl, DIR_TYPE_DIR
+    clc
+    ret
+.usr_spool:
+    inc word [vfs_dir_cursor]
+.usr_entry:
     cmp byte [spool_ready], 0
     je vfs_directory_end
-    cmp bx, DIR_SPOOL_START
-    jae .usr_entry
-    mov word [vfs_dir_cursor], DIR_SPOOL_START+2
-.usr_entry:
     xor dx, dx
     xor si, si
     jmp vfs_directory_spool.root_entry
 .source_volume:
-    ; The source volume extends only these two subtrees.
-    push ds
-    pop es
-    mov di, dir_source_prefix
-    call vfs_directory_prefix
-    jnc .source_entry
-    mov di, dir_manual_prefix
-    call vfs_directory_prefix
-    jc vfs_directory_end
+    cmp bx, DIR_SOURCE_START
+    jne .source_entry
+    cmp word [src_count], 0
+    je vfs_directory_end
+    call src_lookup_record
+    jnc .source_begin
+    test di, di
+    jz .failed
+    mov bx, cx
+.source_begin:
+    add bx, DIR_SOURCE_START
+    mov [vfs_dir_cursor], bx
 .source_entry:
     sub bx, DIR_SOURCE_START
     cmp bx, [src_count]
@@ -214,7 +237,10 @@ vfs_directory_plain:
     push si
     call vfs_directory_child
     pop di
-    jc .advance
+    jnc .source_child
+    jz vfs_directory_end
+    jmp .advance
+.source_child:
     call vfs_directory_fixed_exists
     jnc .advance
     jmp .found
@@ -261,6 +287,7 @@ vfs_directory_prefix:
     ret
 
 ; Strip the parent path and accept a single nonempty name component.
+; After a miss, ZF identifies names beyond the directory's sorted prefix.
 vfs_directory_child:
     mov di, vfs_path
     cmp word [di], '/'
@@ -270,6 +297,7 @@ vfs_directory_child:
     test al, al
     jz .separator
     cmp al, [es:si]
+    jb .after
     jne .no
     inc si
     inc di
@@ -277,6 +305,7 @@ vfs_directory_child:
 .separator:
 .root:
     cmp byte [es:si], '/'
+    ja .after
     jne .no
     inc si
     mov di, si
@@ -297,7 +326,12 @@ vfs_directory_child:
     inc cx
     clc
     ret
+.after:
+    xor al, al
+    stc
+    ret
 .no:
+    or al, 1
     stc
     ret
 
@@ -335,7 +369,6 @@ vfs_directory_fixed_exists:
     popa
     ret
 
-dir_source_prefix db "/usr/src",0
-dir_manual_prefix db "/usr/share/man/man1",0
+dir_local_path db "/usr/local",0
 dir_dos_path db FAT_MOUNT_PATH,0
 dir_spool_path db "/spool",0

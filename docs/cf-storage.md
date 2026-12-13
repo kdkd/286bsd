@@ -39,8 +39,10 @@ shell mounts the source catalog during startup. `mount` lists it at
 The kernel reads the source index a sector at a time using a 512-byte
 cache in conventional memory. Shell commands and native programs search
 new indexes by pathname order. Directory listings start at the indexed
-prefix and read its matching records. The split CF build shares its four
-data cache slots among source files, root files, and writable storage.
+prefix and read its matching records. Native directory streams also use
+the index and can list the packaged programs under `/usr/local/bin`.
+The split CF build shares four data cache slots among source files,
+root files, and writable storage.
 `srcmount` clears cached reads before reloading the catalog. New CF
 images pack adjacent source files into shared sectors and use free
 sectors beyond the spool groups when needed.

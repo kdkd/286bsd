@@ -219,6 +219,7 @@ proc_src_entry:
     jmp syscall.invalid
 
 ; Search for DS:SI. Return the ordinal in BX and record in ES:DI.
+; A sorted miss leaves the insertion position in CX. DI is zero on I/O error.
 ; Embedded shells can also read source indexes in file order.
 src_lookup_record:
     mov dx, [src_count]

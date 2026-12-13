@@ -627,6 +627,35 @@ export async function checkFileStatus(command, fatFile) {
   console.log('Passed: native stat, fstat and getdirentries report file metadata and fixed directory contents.');
 }
 
+export async function checkSourceDirectories(command) {
+  const prompt = 'at286% ';
+  const source = '/usr/catalog-test.c';
+  const program = '/usr/catalog-test';
+  const lines = [
+    '#include <sys/dirent.h>',
+    'int matches(char *path,char *name){int b[24],base[2];int fd,n,k,i,count=0;',
+    'fd=open(path,0); if(fd<0) return -1;',
+    'while((n=getdirentries(fd,b,sizeof(b),base))>0){k=0; while(k<n){i=k/2;',
+    'if(b[i+2]<12 || b[i+2]%4 || b[i+2]>n-k) return -1;',
+    'if(!strcmp(&b[i+4],name)) count++; k+=b[i+2];}}',
+    'if(close(fd) || n<0) return -1; return count;}',
+    'int main(void){',
+    'if(matches("/usr","include")!=1 || matches("/usr","www")!=1 || matches("/usr","local")!=1) return 1;',
+    'if(matches("/usr/local/bin","expr")!=1 || matches("/usr/local/bin","tr")!=1) return 2;',
+    'if(matches("/usr/src/examples/autoconf","configure.in")!=1) return 3;',
+    'if(matches("/var/db","locate.database")!=1 || matches("/etc","passwd")!=1) return 4;',
+    'return 0;}',
+  ];
+  for (const [index, line] of lines.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc -o ' + program + ' ' + source, 'cc: wrote ' + program);
+  await command(program, prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('rm ' + source + ' ' + program, prompt);
+  console.log('Verified directory streams across the root, /usr files, and the read-only CF catalog.');
+}
+
 export async function checkNameMutation(command, spoolDirectories) {
   const prompt = 'at286% ';
   const source = '/spool/name-test.c';

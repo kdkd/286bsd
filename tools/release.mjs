@@ -9,6 +9,7 @@ import {
   volumeMagic, wideGroupCount,
 } from './cf-layout.mjs';
 import { makeZStory, storySignal } from './z-story.mjs';
+import { checkSourceDirectories } from './native-test.mjs';
 
 const make = process.env.MAKE || 'make';
 const qemu = process.env.QEMU || 'qemu-system-i386';
@@ -942,6 +943,7 @@ try {
     await command('cmp -s /tmp/site /usr/www/index.html && echo served-site', '\r\nserved-site\r\n');
     await command('fetch http://127.0.0.1/ | htmltext',
       '\r\nThis page is served by 286BSD, a BSD-style system for the Intel 80286.\r\n');
+    await checkSourceDirectories(command);
     await command('mkdir /usr/autoconf-demo');
     await command('cd /usr/autoconf-demo');
     for (const name of ['configure', 'Makefile.in', 'hello.c', 'config.guess', 'config.sub', 'install-sh']) {
