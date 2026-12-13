@@ -2830,6 +2830,7 @@ async function runTests() {
     const [, ticks] = first.match(/irq0: attimer0\t0x20\t(\d+)\t100\r\n/);
     const totals = await command('vmstat -s', 'ATA transfer errors');
     assert.match(totals, /\r\n\d+ clock interrupts\r\n\d+ context switches\r\n\d+ system calls\r\n/);
+  assert.match(totals, /\r\n\d+ ne0 overruns\r\n/);
     assert.match(totals, /\r\n\d+ ATA sectors read\r\n\d+ ATA sectors written\r\n\d+ ATA transfer errors\r\n/);
     const calls = Number(totals.match(/\r\n(\d+) system calls\r\n/)[1]);
     await command('sleep 1', 'at286% ');

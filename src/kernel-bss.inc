@@ -60,6 +60,9 @@ icmp_bss
 rtc_bss
 rtc_weekday resb 1
 bootstrap_bss
+%ifdef CF_NATIVE_SOCKETS
+nic_rx_overruns resd 1
+%endif
 psp_tail_state_end:
 %if psp_tail_state_end > 0x100
     %error Protected-mode state overlaps the kernel entry point

@@ -73,6 +73,12 @@
     out dx, al
 %endmacro
 
+%macro nic_next 1
+    inc dx
+    mov al, %1
+    out dx, al
+%endmacro
+
 nic_init:
     mov dx, NIC+0x1f
     in al, dx
@@ -81,13 +87,8 @@ nic_init:
     in al, dx
     cmp al, 0x21
     jne .absent
-    nic_out 14, 0x49            ; 16-bit remote DMA, normal operation
-    nic_out 10, 0
-    nic_out 11, 0
-    nic_out 12, 0x20            ; monitor until setup is complete
-    nic_out 13, 2               ; internal loopback during setup
-    nic_out 15, 0
-    nic_out 7, 0xff
+    mov si, nic_setup
+    call nic_write_table
     xor bx, bx
     mov di, rx_packet
     mov cx, 32
@@ -99,12 +100,8 @@ nic_init:
     movsb
     inc si
     loop .prom
-    nic_out 0, 0x21
-    nic_out 1, RX_START
-    nic_out 2, RX_STOP
-    nic_out 3, RX_START
-    nic_out 4, TX_PAGE
-    nic_out 0, 0x61
+    mov si, nic_ring_setup
+    call nic_write_table
     mov si, mac
     mov dx, NIC+1
     mov cx, 6
@@ -113,24 +110,47 @@ nic_init:
     out dx, al
     inc dx
     loop .par
-    nic_out 7, RX_START+1
-    nic_out 0, 0x22
-    nic_out 7, 0xff
-    nic_out 13, 0
-    nic_out 12, 4               ; physical and broadcast
+    mov si, nic_start_setup
+    call nic_write_table
     mov byte [rx_next], RX_START+1
     mov byte [nic_present], 1
 .absent:
     ret
 
+; Each table contains register/value pairs, followed by a terminator.
+nic_write_table:
+    lodsb
+    cmp al, 0xff
+    je .done
+    mov dx, NIC
+    add dl, al
+%if (NIC & 255) > 224
+    adc dh, 0
+%endif
+    lodsb
+    out dx, al
+    jmp short nic_write_table
+.done:
+    ret
+
+nic_setup:
+    db 14, 0x49                ; 16-bit remote DMA, normal operation
+    db 10, 0, 11, 0
+    db 12, 0x20                ; monitor until setup is complete
+    db 13, 2, 15, 0, 7, 0xff  ; internal loopback, masked IRQs
+    db 0xff
+nic_ring_setup:
+    db 0, 0x21, 1, RX_START, 2, RX_STOP, 3, RX_START, 4, TX_PAGE
+    db 0, 0x61, 0xff
+nic_start_setup:
+    db 7, RX_START+1, 0, 0x22, 7, 0xff, 13, 0
+    db 12, 4                   ; physical and broadcast
+    db 0xff
+
 ; BX NIC memory address, CX even byte count, ES:DI destination.
 nic_read:
     nic_out 0, 0x22
-    nic_out 7, 0x40
-    nic_out 8, bl
-    nic_out 9, bh
-    nic_out 10, cl
-    nic_out 11, ch
+    call nic_dma_setup
     nic_out 0, 0x0a
     mov dx, NIC+16
     shr cx, 1
@@ -138,33 +158,38 @@ nic_read:
     nic_out 0, 0x22
     ret
 
+; BX NIC memory address, CX byte count.
+nic_dma_setup:
+    nic_out 7, 0x40
+    nic_next bl
+    nic_next bh
+    nic_next cl
+    nic_next ch
+    ret
+
 ; CF reports transmit hardware still busy.
 nic_send:
     mov dx, NIC
     in al, dx
-    test al, 4
+    test al, 5                 ; A stopped adapter or a transmit in progress.
     jnz .busy
     cmp cx, 60
     jae .size_ok
     mov di, tx_packet
     add di, cx
-    mov ax, 60
-    sub ax, cx
-    xchg ax, cx
-    push ax
+    neg cx
+    add cx, 60
     xor ax, ax
     rep stosb
-    pop ax
     mov cx, 60
 .size_ok:
     push cx
     inc cx
     and cx, 0xfffe
-    nic_out 7, 0x40
-    nic_out 8, 0
-    nic_out 9, TX_PAGE
-    nic_out 10, cl
-    nic_out 11, ch
+    push bx
+    mov bx, TX_PAGE*256
+    call nic_dma_setup
+    pop bx
     nic_out 0, 0x12
     mov dx, NIC+16
     mov si, tx_packet
@@ -173,8 +198,8 @@ nic_send:
     pop cx
     nic_out 0, 0x22
     nic_out 4, TX_PAGE
-    nic_out 5, cl
-    nic_out 6, ch
+    nic_next cl
+    nic_next ch
     nic_out 0, 0x26
 %ifdef CF_NATIVE_SOCKETS
     add word [nic_output_packets], 1
@@ -191,11 +216,14 @@ nic_send:
 net_poll:
 %ifdef CF_NATIVE_SOCKETS
     call tcp_loop_receive
-    cmp byte [nic_present], 0
-    je .transmit
+    cmp byte [nic_present], 1
+    jb .transmit
+    ja .restart
     mov dx, NIC+7              ; Page zero interrupt status, with IRQs masked.
     in al, dx
-    test al, NIC_ISR_PRX | NIC_ISR_OVW
+    test al, NIC_ISR_OVW
+    jnz .overrun
+    test al, NIC_ISR_PRX
     jnz .drain
     cmp byte [nic_rx_pending], 0
     jne .drain
@@ -221,6 +249,19 @@ net_poll:
     jmp short .transmit
 .empty:
     mov byte [nic_rx_pending], 0
+    jmp short .transmit
+.overrun:
+    nic_out 0, 0x21             ; Stop the adapter before resetting the ring.
+    ; Two timer deliveries leave a full 10 ms interval after STOP.
+    mov byte [nic_present], -2
+    add word [nic_rx_overruns], 1
+    adc word [nic_rx_overruns+2], 0
+    ret
+.restart:
+    inc byte [nic_present]
+    jnz .done
+    ; Reload the ring and station address. TCP can retransmit unacked data.
+    jmp nic_init
 %else
     jc .transmit
     dec bp
@@ -1475,7 +1516,7 @@ net_getchar:
     ret
 
 %macro net_bss 0
-nic_present resb 1
+nic_present resb 1             ; 1 ready, 0 absent, negative while stopped.
 %ifdef CF_NATIVE_SOCKETS
 nic_rx_pending resb 1
 nic_input_packets resd 1

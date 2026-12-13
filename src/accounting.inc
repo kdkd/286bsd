@@ -951,6 +951,9 @@ vmstat_totals:
     dw switch_count, vmstat_switches
     dw syscall_count, vmstat_calls
     dw pic_strays, vmstat_pic_strays
+%ifdef CF_NATIVE_SOCKETS
+    dw nic_rx_overruns, vmstat_ne_overruns
+%endif
     dw ata_sectors_read, vmstat_reads
     dw ata_sectors_written, vmstat_writes
     dw ata_errors, vmstat_errors
@@ -959,6 +962,9 @@ vmstat_clocks db " clock interrupts",13,10,0
 vmstat_switches db " context switches",13,10,0
 vmstat_calls db " system calls",13,10,0
 vmstat_pic_strays db " PIC strays",13,10,0
+%ifdef CF_NATIVE_SOCKETS
+vmstat_ne_overruns db " ne0 overruns",13,10,0
+%endif
 vmstat_reads db " ATA sectors read",13,10,0
 vmstat_writes db " ATA sectors written",13,10,0
 vmstat_errors db " ATA transfer errors",13,10,0
