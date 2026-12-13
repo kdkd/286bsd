@@ -406,6 +406,11 @@ On the 6 MHz AT, buffered `diff -u` reduced the time to produce a
 from 28,349 to 390. Both runs produced identical bytes and reported
 zero ATA transfer errors. The inputs were 7,356 and 6,729 bytes.
 
+With two sorted files totaling 48,102 bytes, buffered `comm -12`
+produced the same 9,624-byte result in 7.07 seconds, down from 27.12.
+The measured intervals used 5,116 system calls and 187 ATA sector
+writes, down from 64,888 calls and 358 writes.
+
 ## Full native server rebuild
 
 The 6 MHz IBM AT rebuilt the server shell, kernel, and DOS repacker
