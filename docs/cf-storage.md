@@ -178,6 +178,12 @@ to see hits and bank switches, and `diskctl ram off` or `diskctl ram on`
 to compare the same workload. The kernel continues to use the CF disk
 when the probe fails. Running processes use their normal arenas.
 
+Linear extended memory remains the first choice for more active processes.
+EMS gives a low-memory machine somewhere to keep cached sectors or idle
+workers. The kernel switches the window when it copies those bytes. A
+worker's active code and data still have to fit in its protected-mode
+segments.
+
 When the kernel also verifies eight additional EMS pages, it gives each
 worker slot a page for its stopped or sleeping image. `swapctl` reports
 `swap: EMS` and counts page-outs and page-ins. `ps` shows the swapped
