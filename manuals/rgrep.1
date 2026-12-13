@@ -1,0 +1,25 @@
+RGREP(1)                   286BSD General Commands                   RGREP(1)
+
+NAME
+     rgrep - search files in a directory tree
+
+SYNOPSIS
+     rgrep pattern [path]
+
+DESCRIPTION
+     Search regular files below path for a grep basic regular
+     expression. The default path is the current directory. Each match
+     begins with the absolute pathname and line number. Quote patterns
+     and paths that contain spaces.
+
+     The packaged CF systems use writable space under /usr while
+     collecting the list of files to search.
+
+EXAMPLES
+     rgrep '^cpu' /usr/src/sys/kern
+
+EXIT STATUS
+     0 means a match was found, 1 means no matches, and 2 means an error.
+
+SEE ALSO
+     find(1), grep(1), locate(1)

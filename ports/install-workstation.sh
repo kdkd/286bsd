@@ -23,6 +23,8 @@ cc -o /spool/bin/locate /usr/src/ports/extra/locate.c || exit 1
 cc -o /spool/bin/locate.code /usr/src/ports/extra/locate-code.c || exit 1
 cp /usr/src/ports/locate.updatedb.sh /spool/bin/locate.updatedb || exit 1
 chmod +x /spool/bin/locate.updatedb || exit 1
+cp /usr/src/ports/rgrep.sh /spool/bin/rgrep || exit 1
+chmod +x /spool/bin/rgrep || exit 1
 mkdir -p /usr/man/man6 && cp /usr/src/ports/games/pom.6 /usr/man/man6/pom.6 || exit 1
 cc -o /spool/bin/uuencode /usr/src/ports/extra/uuencode.c || exit 1
 cc -o /spool/bin/sha256 /usr/src/ports/extra/sha256.c || exit 1

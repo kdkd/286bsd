@@ -520,6 +520,8 @@ patterns and filenames that contain spaces.
 When given several files, `grep` prefixes matches and counts with
 their filenames. Use `-h` for plain output, `-l` to list matching files,
 or `-m COUNT` to limit the matches selected from each file.
+On packaged CF images, `rgrep PATTERN PATH` searches files below a
+directory and prints each match with its pathname and line number.
 `sed` supports `s/old/new/[g]`. The disk-loaded shell also accepts patterns
 in substitutions, `\1` through `\9` in replacements, `p` to print changed
 lines, and `y/from/to/` to translate bytes. Use

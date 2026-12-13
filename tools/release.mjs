@@ -23,7 +23,7 @@ assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'join', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
 const extraPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'bcd', 'caesar', 'calendar', 'column', 'comm', 'compress', 'diff', 'du', 'factor', 'fish', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'install', 'lam', 'locate', 'locate.code', 'look', 'm4', 'morse', 'nl', 'npxbench', 'number', 'paste', 'patch', 'pax', 'pig', 'pom', 'ppt', 'primes', 'random', 'realpath', 'rev', 'reversi', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
 const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'column', 'comm', 'compress', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'fetch-data', 'fetch-http', 'finger', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'guesthttpd', 'hangman', 'hd', 'httpd', 'install', 'irc', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'pig', 'pom', 'ppt', 'primes', 'printf', 'rdate', 'rev', 'reversi', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'timeserver', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
-const workstationPrograms = [...new Set([...ports, ...extraPorts, 'locate.updatedb', 'tr'])];
+const workstationPrograms = [...new Set([...ports, ...extraPorts, 'locate.updatedb', 'rgrep', 'tr'])];
 const serverPrograms = [...new Set([...workstationPrograms, ...serverPorts])];
 const networkPrograms = serverPrograms.filter(name => !workstationPrograms.includes(name));
 const releasePath = '/root/bin:/spool/bin:/usr/local/bin';
@@ -300,6 +300,7 @@ async function installWorkstation(image) {
     }
     await command('which /spool/bin/rev', '\r\n/spool/bin/rev\r\n');
     await command('which locate.updatedb', '\r\n/spool/bin/locate.updatedb\r\n');
+    await command('which rgrep', '\r\n/spool/bin/rgrep\r\n');
     await command('npxbench 4096', '\r\nx87: 4096 roots, checksum 8966\r\n');
     await command('sievebench', '\r\nSieve passes 32, checksum 64\r\n');
     await command('pmcheck', 'Protected mode active at privilege level 3.');
@@ -609,6 +610,16 @@ async function packagePrograms(image, seed, names, {
     await command('echo $?', '\r\n1\r\n');
     await command('man -w egrep', '\r\n/usr/share/man/man1/egrep.1\r\n');
     await command('man -w fgrep', '\r\n/usr/share/man/man1/fgrep.1\r\n');
+    await command('man -w rgrep', '\r\n/usr/share/man/man1/rgrep.1\r\n');
+    await command('mkdir -p "/usr/rgrep-test/sub dir"');
+    await command('write "/usr/rgrep-test/sub dir/hit file" tested line');
+    await command('rgrep tested /usr/rgrep-test', '\r\n/usr/rgrep-test/sub dir/hit file:1:tested line\r\n');
+    await command('echo $?', '\r\n0\r\n');
+    await command('rgrep missing /usr/rgrep-test');
+    await command('echo $?', '\r\n1\r\n');
+    await command('rgrep tested /nonexistent', 'rgrep: cannot list /nonexistent');
+    await command('echo $?', '\r\n2\r\n');
+    await command('rm -rf /usr/rgrep-test');
     await command('whatis whereis', '\r\nwhereis(1) - find binaries, manuals, and sources\r\n');
     await command("printf 'quick apple, yellow rhythm QUEEN\\nEOF' | pig",
       '\r\nickquay appleway, yelloway ythmrhay EENQUay\r\nEOFwayat286% ');
