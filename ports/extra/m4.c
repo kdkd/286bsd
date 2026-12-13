@@ -4,16 +4,19 @@
 #include <unistd.h>
 
 #define DEFS 320
-#define OUTPUT 576
+#define PENDING_BYTES 256
+#define OUTPUT_BYTES 112
 #define NAME_BYTES 32
 #define ARGS 152  /* The name followed by up to 120 argument bytes. */
 #define INCLUDE_DEPTH 4
 
 static int pending, definitions, output, expansions, depth;
 static int source_fd[INCLUDE_DEPTH + 1], source_base[INCLUDE_DEPTH + 1];
+static int begin_quote = 96, end_quote = 39;
+static char io[PENDING_BYTES + OUTPUT_BYTES];
 
 /* Read expansions from the current file before resuming a suspended source. */
-static int take(char *area)
+static int take(void)
 {
     unsigned char byte[1];
     int n;
@@ -25,7 +28,7 @@ static int take(char *area)
         if (n || !depth) return n - 1;
         close(source_fd[depth--]);
     }
-    return area[DEFS + --pending] & 255;
+    return io[--pending] & 255;
 }
 
 static int include_file(char *path, int optional)
@@ -41,20 +44,20 @@ static int include_file(char *path, int optional)
     return 0;
 }
 
-static int push(char *area, int c)
+static int push(int c)
 {
     if (c < 0) return c == -2 ? -1 : 0;
-    if (pending == OUTPUT - DEFS) return -1;
-    area[DEFS + pending++] = c;
+    if (pending == PENDING_BYTES) return -1;
+    io[pending++] = c;
     return 0;
 }
 
-static int flush(char *area)
+static int flush(void)
 {
     int i = 0, n;
 
     while (i < output) {
-        n = write(1, &area[OUTPUT + i], output - i);
+        n = write(1, &io[PENDING_BYTES + i], output - i);
         if (n < 1) return -1;
         i += n;
     }
@@ -62,10 +65,10 @@ static int flush(char *area)
     return 0;
 }
 
-static int emit(char *area, int c)
+static int emit(int c)
 {
-    area[OUTPUT + output++] = c;
-    if (output == 128) return flush(area);
+    io[PENDING_BYTES + output++] = c;
+    if (output == OUTPUT_BYTES) return flush();
     return 0;
 }
 
@@ -95,37 +98,38 @@ static int define(char *area, char *name, char *value)
     if (!value) return 0;
     n = strlen(value) + 1;
     if (size + n > DEFS - definitions) return -1;
-    memcpy(&area[definitions], name, size);
-    memcpy(&area[definitions + size], value, n);
+    strcpy(&area[definitions], name);
+    strcpy(&area[definitions + size], value);
     definitions += size + n;
     return 0;
 }
 
-static int quote(char *area, char *args, int at)
+static int quote(char *args, int at)
 {
     int depth = 1, c;
 
-    while ((c = take(area)) > 0) {
-        if (c == 96) depth++;
-        if (c == 39 && !--depth) return at;
+    while ((c = take()) > 0) {
+        if (c == end_quote) {
+            if (!--depth) return at;
+        } else if (c == begin_quote) depth++;
         if (args) {
             if (at == ARGS - 1) return -1;
             args[at++] = c;
-        } else if (emit(area, c)) return -1;
+        } else if (emit(c)) return -1;
     }
     return -1;
 }
 
-static int collect(char *area, char *args, int *offset)
+static int collect(char *args, int *offset)
 {
     int count = 1, depth = 0, at = NAME_BYTES, c;
 
     for (;;) {
         offset[count] = at;
-        do { c = take(area); } while (isspace(c));
+        do { c = take(); } while (isspace(c));
         while (c > 0) {
-            if (c == 96) {
-                at = quote(area, args, at);
+            if (c == begin_quote) {
+                at = quote(args, at);
                 if (at < 0) return -1;
             } else if (!depth && (c == ',' || c == ')')) {
                 args[at++] = 0;
@@ -138,22 +142,22 @@ static int collect(char *area, char *args, int *offset)
                 if (at == ARGS - 1) return -1;
                 args[at++] = c;
             }
-            c = take(area);
+            c = take();
         }
         if (c <= 0) return -1;
     }
 }
 
-static int replay(char *area, char *text)
+static int replay(char *text)
 {
     int n = strlen(text);
 
-    while (n) if (push(area, text[--n] & 255)) return -1;
+    while (n) if (push(text[--n] & 255)) return -1;
     return 0;
 }
 
 /* Substitute the arguments while pushing replacement text in reverse. */
-static int expand(char *area, char *text, char *args, int *offset, int count)
+static int expand(char *text, char *args, int *offset, int count)
 {
     int at = strlen(text), c, arg;
 
@@ -166,22 +170,22 @@ static int expand(char *area, char *text, char *args, int *offset, int count)
             } else if (c >= '0' && c <= '9') {
                 at--;
                 arg = c - '0';
-                if (arg <= count && replay(area, &args[offset[arg]]))
+                if (arg <= count && replay(&args[offset[arg]]))
                     return -1;
                 continue;
             }
         }
-        if (push(area, c)) return -1;
+        if (push(c)) return -1;
     }
     return 0;
 }
 
-static int line(char *area, int keep)
+static int line(int keep)
 {
     int c;
 
-    while ((c = take(area)) > 0) {
-        if (keep && emit(area, c)) return -1;
+    while ((c = take()) > 0) {
+        if (keep && emit(c)) return -1;
         if (c == 10) return 0;
     }
     return c == -1 ? 0 : -1;
@@ -189,7 +193,7 @@ static int line(char *area, int keep)
 
 static int builtin(char *name, int count)
 {
-    char *entry = "dnl\0define\0ifdef\0ifelse\0include\0sinclude\0undefine";
+    char *entry = "dnl\0changequote\0define\0ifdef\0ifelse\0include\0sinclude\0undefine";
     int kind;
 
     for (kind = 1; kind <= count; kind++) {
@@ -202,40 +206,50 @@ static int builtin(char *name, int count)
 static int word(char *area, int c)
 {
     char args[ARGS];
-    int offset[5], at, i = 0, kind = 0, n = 0;
+    char *first = &args[NAME_BYTES], *second;
+    int offset[5], at, i = 0, kind, n = 0;
 
     offset[0] = 0;
 
     do {
         if (i == NAME_BYTES - 1) return -1;
         args[i++] = c;
-        c = take(area);
+        c = take();
     } while (c == '_' || isalnum(c));
     args[i] = 0;
     at = lookup(area, args);
     if (at < 0) {
-        kind = builtin(args, c == '(' ? 7 : 1);
+        kind = builtin(args, c == '(' ? 8 : 2);
         if (!kind) {
-            for (n = 0; n < i; n++) if (emit(area, args[n])) return -1;
-            return push(area, c);
+            for (n = 0; n < i; n++) if (emit(args[n])) return -1;
+            return push(c);
         }
     }
     if (c == '(') {
-        n = collect(area, args, offset);
+        n = collect(args, offset);
         if (n < 0) return -1;
-    } else if (push(area, c)) return -1;
+    } else if (push(c)) return -1;
     if (++expansions > 128) return -1;
-    if (at >= 0) return expand(area, &area[at + i + 1], args, offset, n);
-    if (kind == 1) return line(area, 0);
-    if (kind == 2) return define(area, &args[NAME_BYTES], n > 1 ? &args[offset[2]] : "");
-    if (kind >= 5) {
-        if (n != 1) return -1;
-        if (kind == 7) return define(area, &args[NAME_BYTES], 0);
-        return include_file(&args[NAME_BYTES], kind == 6);
+    if (at >= 0) return expand(&area[at + i + 1], args, offset, n);
+    if (kind == 1) return line(0);
+    if (kind < 4) {
+        second = n > 1 ? &args[offset[2]] : "";
+        if (kind == 3) return define(area, first, second);
+        if (n > 2 || strlen(second) > 1) return -1;
+        if (n && strlen(first) > 1) return -1;
+        begin_quote = n ? first[0] & 255 : 96;
+        end_quote = second[0] & 255;
+        if (!end_quote) end_quote = 39;
+        return 0;
     }
-    if (kind == 3) i = lookup(area, &args[NAME_BYTES]) >= 0 ? 2 : 3;
-    else i = n > 1 && !strcmp(&args[NAME_BYTES], &args[offset[2]]) ? 3 : 4;
-    if (i <= n) return replay(area, &args[offset[i]]);
+    if (kind >= 6) {
+        if (n != 1) return -1;
+        if (kind == 8) return define(area, first, 0);
+        return include_file(first, kind == 7);
+    }
+    if (kind == 4) i = lookup(area, first) >= 0 ? 2 : 3;
+    else i = n > 1 && !strcmp(first, &args[offset[2]]) ? 3 : 4;
+    if (i <= n) return replay(&args[offset[i]]);
     return 0;
 }
 
@@ -243,14 +257,14 @@ static int scan(char *area)
 {
     int c;
 
-    while ((c = take(area)) > 0) {
+    while ((c = take()) > 0) {
         if (c == '_' || isalpha(c)) {
             if (word(area, c)) return -1;
-        } else if (c == 96) {
-            if (quote(area, 0, 0) < 0) return -1;
+        } else if (c == begin_quote) {
+            if (quote(0, 0) < 0) return -1;
         } else {
-            if (emit(area, c)) return -1;
-            if (c == '#' && line(area, 1)) return -1;
+            if (emit(c)) return -1;
+            if (c == '#' && line(1)) return -1;
         }
     }
     return c == -1 ? 0 : -1;
@@ -258,14 +272,14 @@ static int scan(char *area)
 
 int main(int argc, char **argv)
 {
-    char area[OUTPUT + 128];
+    char workspace[DEFS];
     int bad;
 
     if (argc > 2) return 2;
     if (argc == 2 && strcmp(argv[1], "-")) source_fd[0] = open(argv[1], O_RDONLY);
-    bad = source_fd[0] < 0 || scan(area);
-    bad = flush(area) || bad;
-    if (bad)
-        write(2, "m4: input, expansion or output error\r\n", 38);
-    return bad;
+    bad = source_fd[0];
+    if (bad >= 0) bad = scan(workspace);
+    if (!(flush() | bad)) return 0;
+    write(2, "m4: input, expansion or output error\r\n", 38);
+    return 1;
 }

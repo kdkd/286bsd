@@ -10128,6 +10128,24 @@ async function checkNativeM4(serial) {
     ['part2.m4', "included;define(`INCLUDED', `shared definitions')dnl\n"],
     ['include-missing.m4', "include(`/spool/m4-missing')"],
     ['include-loop.m4', "include(`/spool/include-loop.m4')"],
+    ['template-quotes.m4', [
+      'changequote([,])dnl',
+      'define([SYSTEM], [286BSD])dnl',
+      'define([say], [hello $1 from SYSTEM])dnl',
+      'say([a,b])',
+      '[bracket [SYSTEM]]',
+      'changequote([|],[|])dnl',
+      '|SYSTEM| SYSTEM',
+      'changequote(,)dnl',
+      '|SYSTEM| SYSTEM',
+      'changequote()dnl',
+      "`SYSTEM' SYSTEM",
+      'changequote`\'dnl',
+      "`SYSTEM' SYSTEM",
+      '',
+    ].join('\n')],
+    ['quote-long.m4', 'changequote(ab, ])'],
+    ['quote-unclosed.m4', 'changequote([,])dnl\n[unterminated'],
   ];
   for (const [name, text] of included) {
     writeFileSync(source, text);
@@ -10143,7 +10161,9 @@ async function checkNativeM4(serial) {
     await command('echo $?', '\r\n0\r\n');
     await command('/spool/m4 /spool/template-include.m4 > /spool/m4-included', prompt);
     await command('echo $?', '\r\n0\r\n');
-    for (const name of ['include-missing.m4', 'include-loop.m4']) {
+    await command('/spool/m4 /spool/template-quotes.m4 > /spool/m4-quoted', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    for (const name of ['include-missing.m4', 'include-loop.m4', 'quote-long.m4', 'quote-unclosed.m4']) {
       await command('/spool/m4 /spool/' + name, 'm4: input, expansion or output error');
       await command('echo $?', '\r\n1\r\n');
     }
@@ -10165,8 +10185,12 @@ async function checkNativeM4(serial) {
   const output = join(scratch, 'm4-included');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'm4-included', output]);
   assert.equal(readFileSync(output, 'utf8'), 'before;one;included;two;after\nshared definitions\nquietly continued');
+  const quoted = join(scratch, 'm4-quoted');
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'm4-quoted', quoted]);
+  assert.equal(readFileSync(quoted, 'utf8'), 'hello a,b from 286BSD\nbracket [SYSTEM]\n' +
+    'SYSTEM 286BSD\n|286BSD| 286BSD\n`286BSD\' 286BSD\nSYSTEM 286BSD\n');
   writeFileSync(disk, clean);
-  console.log('Passed: native m4 expands file and pipe input, resolves nested includes, and rejects excessive expansion.');
+  console.log('Passed: native m4 expands file and pipe input, resolves nested includes, changes quote delimiters, and bounds expansion.');
 }
 
 async function checkZRunStack(serial) {

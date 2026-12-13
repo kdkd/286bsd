@@ -383,6 +383,8 @@ Use `getconf PATH`, `getconf PATH_MAX .`, or `getconf -a .` in build
 scripts to query the default command path and the native ABI limits.
 The native `awk` supports a literal pattern and a field-printing rule.
 Try `awk -F: '{print NR, $1, NF}' /etc/passwd` from the CF shell.
+Use `changequote([,])` in `m4` to use the square-bracket quoting
+convention found in Autoconf macros. [Autoconf M4 quoting](https://sourceware.org/autobook/autobook/autobook_114.html)
 `tsort` orders dependency pairs from a file or pipeline. For example,
 `printf 'cc lib\nlib app\n' | tsort` prints `cc`, `lib`, and `app`
 in build order. [FreeBSD tsort(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.7-RELEASE&query=tsort&sektion=1)

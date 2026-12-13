@@ -14,6 +14,11 @@ DESCRIPTION
     nest, and each scan removes one enclosing pair. A line comment
     starts at # and is passed through without expansion.
 
+    changequote(open, close) sets the quote delimiters. For example,
+    changequote([,]) switches to square brackets. A bare changequote
+    restores the default delimiters. An empty open delimiter disables
+    quoting. An omitted or empty close delimiter defaults to apostrophe.
+
     define(name, value) assigns replacement text to a name.
     undefine(name) removes a user definition.
     ifdef(name, yes, no) selects text based on a user definition.
@@ -45,6 +50,7 @@ LIMITS
     scanned again.
     Names are at most 31 bytes. A call can supply up to four arguments
     using 120 bytes in total. Definitions use a 320-byte table.
+    Quote delimiters are one byte each.
 
 SEE ALSO
     cc(1), make(1)
