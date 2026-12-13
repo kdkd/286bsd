@@ -22,7 +22,7 @@ const serverOnly = serverOutput || xtideRelease;
 const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'join', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'base64', 'bcd', 'caesar', 'calendar', 'column', 'comm', 'compress', 'diff', 'du', 'factor', 'fish', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'htmltext', 'ident', 'install', 'lam', 'leave', 'locate', 'locate.code', 'look', 'm4', 'morse', 'nl', 'npxbench', 'number', 'paste', 'patch', 'patch-apply', 'pax', 'pig', 'pom', 'ppt', 'primes', 'quiz', 'random', 'realpath', 'rev', 'reversi', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
+const extraPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'base64', 'bcd', 'caesar', 'calendar', 'column', 'comm', 'compress', 'diff', 'du', 'factor', 'fish', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'htmltext', 'ident', 'install', 'lam', 'leave', 'locate', 'locate.code', 'look', 'm4', 'morse', 'nl', 'npxbench', 'number', 'paste', 'patch', 'patch-apply', 'pax', 'pig', 'pom', 'ppt', 'primes', 'quiz', 'random', 'realpath', 'rev', 'reversi', 'rs', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
 const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'column', 'comm', 'compress', 'cron', 'crontab', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'fetch-data', 'fetch-http', 'finger', 'fingerd', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'gopher', 'gopherd', 'guesthttpd', 'hangman', 'hd', 'httpd', 'install', 'irc', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'pig', 'pom', 'ppt', 'primes', 'printf', 'rdate', 'rev', 'reversi', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpd', 'tftpput', 'timeserver', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
 const workstationPrograms = [...new Set([...ports, ...extraPorts, 'locate.updatedb', 'rgrep', 'tr'])];
 const serverPrograms = [...new Set([...workstationPrograms, ...serverPorts])];
@@ -346,6 +346,11 @@ async function installWorkstation(image) {
     await command('echo $?', '\r\n1\r\n');
     await command("jot -w '%d%s' 3", 'usage: jot');
     await command('echo $?', '\r\n1\r\n');
+    await command("printf 'a bb c\\nd e ff\\n' | rs -T", '\r\na   d\r\nbb  e\r\nc   ff\r\n');
+    await command("printf 'a::b:\\n' | rs -c: -C, 0 4", '\r\na,,b,\r\n');
+    await command("printf 'a::b:\\n' | rs -s: -C, 0 4", '\r\na,b,\r\n');
+    await command('jot -r -c 16 a z 123 | rs -g0 0 8', '\r\nshoskzqy\r\nhftejryw\r\n');
+    await command('man rs | head -n 4', '\r\nRS(1)');
     await command('man htmltext | head -n 4', '\r\nHTMLTEXT(1)');
     await command("printf '%s' '<h1>286BSD</h1><script>hidden</script><p>2 &lt; 3 &amp; &#x41;</p>' | htmltext",
       '\r\n286BSD\r\n2 < 3 & A\r\n');

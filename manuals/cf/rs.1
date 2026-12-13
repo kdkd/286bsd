@@ -1,0 +1,43 @@
+RS(1)                    286BSD General Commands                    RS(1)
+
+NAME
+     rs - reshape a data array
+
+SYNOPSIS
+     rs [-ehtT] [-cX | -sX] [-CX | -SX] [-gN] [-wN] [rows [cols]]
+
+DESCRIPTION
+     rs arranges entries from standard input in rows and columns.
+     Input entries are separated by spaces unless another separator is
+     selected. If rows or cols is zero or omitted, rs computes it from
+     the input and the other dimension. With neither dimension, rs fits
+     the output to a display width of 80 columns.
+
+     -e      Treat each line as one entry.
+     -h      Print the number of lines and entries in the first line.
+     -t      Fill down columns before moving right.
+     -T      Transpose using the shape of the input's first row and the
+             number of input rows.
+     -cX     Separate input entries at each X, keeping empty entries
+             between separators. If X is omitted, use a tab.
+     -sX     Separate input entries at runs of X, or at tabs if omitted.
+     -CX     Write X after each output entry. If X is omitted, use a tab.
+     -SX     Use X for padding between columns, or tabs if omitted.
+     -gN     Set the gap between columns. The default is 2.
+     -wN     Set the display width for automatic sizing.
+
+     Without arguments, rs fills down the columns and treats lines as
+     entries if the first line fits on the display. Space for input
+     depends on available worker memory. NUL bytes are rejected.
+
+EXAMPLES
+     Arrange sixteen random letters into lines of eight.
+
+           jot -r -c 16 a z 123 | rs -g0 0 8
+
+     Transpose a two-row table.
+
+           printf 'a b c\nd e f\n' | rs -T
+
+SEE ALSO
+     column(1), jot(1), paste(1), printf(1)

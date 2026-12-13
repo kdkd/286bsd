@@ -121,6 +121,7 @@ rev(1) - reverse the bytes in each input line
 reversi(6) - play Reversi at a text terminal
 rgrep(1) - search files in a directory tree
 route(1) - configure and inspect IPv4 routes
+rs(1) - reshape a data array
 rewind(3) - reposition a file stream to the beginning
 putc(3) - write a byte to a file stream
 rename(2) - change the name of a regular file

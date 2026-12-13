@@ -11,6 +11,7 @@ cc -o /spool/bin/sievebench /usr/src/ports/extra/sievebench.c || exit 1
 as -o /spool/bin/pmcheck /usr/src/ports/pmcheck.s || exit 1
 cc -o /spool/bin/rev /usr/src/ports/extra/rev.c || exit 1
 cc -o /spool/bin/column /usr/src/ports/extra/column.c || exit 1
+cc -o /spool/bin/rs /usr/src/ports/extra/rs.c || exit 1
 cc -o /spool/bin/lam /usr/src/ports/extra/lam.c || exit 1
 cc -o /spool/bin/leave /usr/src/ports/extra/leave.c || exit 1
 cc -o /spool/bin/nl /usr/src/ports/extra/nl.c || exit 1

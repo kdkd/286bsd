@@ -245,6 +245,9 @@ Use `/join #channel`, `/msg nick text`, or `/quit` at the client.
 Use `column -t -s : /etc/passwd` to align delimited fields.
 `column -c 40` arranges a list to fit a 40-column display.
 [FreeBSD 2.2.8 column(1)](https://man.freebsd.org/cgi/man.cgi?apropos=0&manpath=FreeBSD+2.2.8-RELEASE&query=column&sektion=1)
+Use `rs -T` to transpose a table or `jot -r -c 16 a z 123 | rs -g0 0 8`
+to arrange sixteen letters in two rows.
+[FreeBSD rs(1)](https://man.freebsd.org/cgi/man.cgi?query=rs&sektion=1)
 Use `nl /etc/hosts` to number nonempty lines or
 `nl -ba -nrz -w3 notes` to number every line with leading zeroes.
 [FreeBSD nl(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+9.2-RELEASE+and+Ports&query=nl&sektion=1)
