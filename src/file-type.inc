@@ -105,15 +105,16 @@ cmd_file:
     jmp ok
 
 %ifdef CF_COMMAND_OVERLAYS
-; The catalog distinguishes directories and devices. Inspect one block of
-; a generic file for signatures and printable text.
+; The catalog distinguishes directories and devices. Inspect up to 512
+; bytes of a generic file for signatures and printable text.
 file_probe_disk:
     mov si, U(path_buf)
     call stream_open
     jc .local
     push dx
     push cx
-    call [U(stream_read)]
+    mov bx, 512
+    call stream_read_prefix
     pop bx                     ; Total file length, low word.
     pop di
     jc file_error

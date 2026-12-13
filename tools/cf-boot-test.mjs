@@ -931,7 +931,7 @@ async function checkSpoolMtime(serial) {
     await command('echo $?', '\r\n1\r\n');
     await command('test ! -e /spool/inc-generated', prompt);
     await command('echo $?', '\r\n0\r\n');
-    await command(query + 'recipe-cycle', 'missing or invalid build rule');
+    await command(query + 'recipe-cycle', 'make: bad or missing rule');
     await command('echo $?', '\r\n2\r\n');
     await command('date 2402291239.00', '2024-02-29 12:39:');
     await command('make -f /spool/incremental.mk /spool/inc-always', 'cc: wrote /spool/inc-always');
@@ -971,7 +971,7 @@ async function checkSpoolMtime(serial) {
     await command(rule + '/spool/ood-report', '\r\nshort [/spool/ood-old /spool/ood-pick]\r\n');
     await command('touch -t 202402291203.00 /spool/ood-force', prompt);
     await command(rule + '/spool/ood-force', '\r\nphony [/spool/ood-old /spool/ood-pick]\r\n');
-    const cycle = await command('make -f /spool/incremental.mk recipe-cycle', 'missing or invalid build rule');
+    const cycle = await command('make -f /spool/incremental.mk recipe-cycle', 'make: bad or missing rule');
     assert.doesNotMatch(cycle, /unexpected cycle recipe/);
     await command('date 2402291243.00', '2024-02-29 12:43:');
     await command('touch /spool/inc-data', prompt);
@@ -1032,7 +1032,7 @@ async function checkSpoolMtime(serial) {
     await command('echo $?', '\r\n0\r\n');
     await command('date', '2024-02-29 12:44:');
     await command('rm /spool/inc-data', prompt);
-    const missing = await command('make -f /spool/incremental.mk /spool/inc-many', 'missing or invalid build rule');
+    const missing = await command('make -f /spool/incremental.mk /spool/inc-many', 'make: bad or missing rule');
     assert.doesNotMatch(missing, /cc: wrote/);
   });
   await withGuest(timed, async (_guest, expect, command) => {
@@ -1144,6 +1144,9 @@ async function checkCatalogTextSwap(serial, diskLayout) {
       await command('echo $?', '\r\n0\r\n');
     });
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'swap-probe', compiled]);
+    const program = readFileSync(compiled);
+    const nativeStorage = Buffer.concat([program, Buffer.alloc(sectorBytes)]);
+    writeFileSync(join(programs, 'split-native'), nativeStorage);
     execFileSync(process.execPath, ['tools/mkbuilddisk.mjs', diskLayout, raw,
       kernel, listing, ...[shell, serverShell].filter(Boolean)], {
       env: { ...process.env, BSD286_PORT_BIN_DIR: programs },
@@ -1152,26 +1155,37 @@ async function checkCatalogTextSwap(serial, diskLayout) {
     const image = readFileSync(packed);
     const partition = image.readUInt32LE(454);
     const index = (partition + sourceLba + 1) * sectorBytes;
-    const record = image.indexOf(Buffer.from('/usr/local/bin/split-script\0'), index) - 1;
-    const oldStart = image.indexOf(scriptStorage);
-    assert.ok(record >= index && (record - index) % 64 === 0 && oldStart > index);
-    // Move the interpreter line to five bytes before a sector boundary.
-    let newStart = (Math.floor(oldStart / sectorBytes) + 1) * sectorBytes - 5;
-    if (newStart < oldStart) newStart += sectorBytes;
-    assert.ok(newStart + script.length <= oldStart + scriptStorage.length);
-    script.copy(image, newStart);
-    image[record + 59] = (sectorBytes - 5) & 255;
-    image.writeUInt16LE(script.length, record + 60);
-    image.writeUInt16LE((Math.floor(newStart / sectorBytes) - partition) | 0x8000, record + 62);
-    const program = readFileSync(compiled);
-    const start = image.indexOf(program);
-    assert.ok(start > 0 && program.readUInt16LE(2) > 3072);
+    function packedFile(name) {
+      const record = image.indexOf(Buffer.from(`/usr/local/bin/${name}\0`), index) - 1;
+      assert.ok(record >= index && (record - index) % 64 === 0);
+      const lba = image.readUInt16LE(record + 62);
+      const start = (partition + (lba & 0x7fff)) * sectorBytes
+        + ((lba >> 15) << 8) + image[record + 59];
+      assert.ok(start > index);
+      return { record, start };
+    }
+    function splitPrefix(name, storage, contents, firstBytes) {
+      const { record, start: oldStart } = packedFile(name);
+      assert.deepEqual(image.subarray(oldStart, oldStart + storage.length), storage);
+      let newStart = (Math.floor(oldStart / sectorBytes) + 1) * sectorBytes - firstBytes;
+      if (newStart < oldStart) newStart += sectorBytes;
+      assert.ok(newStart + contents.length <= oldStart + storage.length);
+      contents.copy(image, newStart);
+      image[record + 59] = (sectorBytes - firstBytes) & 255;
+      image.writeUInt16LE(contents.length, record + 60);
+      image.writeUInt16LE((Math.floor(newStart / sectorBytes) - partition) | 0x8000, record + 62);
+    }
+    assert.ok(program.readUInt16LE(2) > 3072);
+    const { start } = packedFile('swap-probe');
     const damage = start + 6 * sectorBytes + 23;
+    splitPrefix('split-script', scriptStorage, script, 5);
+    splitPrefix('split-native', nativeStorage, program, 3);
     writeFileSync(disk, image);
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
       await command('which split-script', '\r\n/usr/local/bin/split-script\r\n');
       await command('split-script', '\r\nsector-spanning interpreter\r\n');
+      await command('file -b /usr/local/bin/split-native', '\r\n286BSD native i286 executable\r\n');
       await command('write /spool/relay.c int main(void){return execl("' + executable + '","swap-probe",0);}', prompt);
       await command('cc -o /spool/relay /spool/relay.c', 'cc: wrote /spool/relay');
       const count = output => Number(output.match(/sectors written (\d+)/)[1]);
@@ -5729,7 +5743,7 @@ async function checkMakeRecipePrefixes(serial) {
     await command('echo $?', '\r\n0\r\n');
     await command('test ! -e implicit', prompt);
     await command('echo $?', '\r\n0\r\n');
-    await command('make -i -f prefix.mk missing', 'missing or invalid build rule');
+    await command('make -i -f prefix.mk missing', 'make: bad or missing rule');
     await command('echo $?', '\r\n1\r\n');
     await command('make -i -f prefix.mk invalid', 'invalid or oversized recipe expansion');
     await command('echo $?', '\r\n2\r\n');
@@ -5837,7 +5851,7 @@ async function checkMakeSyntax(serial) {
     await command('make -f /spool/make-main.mk first', '\r\nexplicit-first\r\n');
     await command('make -f /spool/make-main.mk stage "finish"', '\r\nmain-stage\r\nmain-finish\r\n');
     await command('MAKE_QUOTED_TARGET=first; make -f /spool/make-main.mk "$MAKE_QUOTED_TARGET"', '\r\nexplicit-first\r\n');
-    const invalidName = await command('make -f /spool/make-main.mk "stage finish"', 'missing or invalid build rule');
+    const invalidName = await command('make -f /spool/make-main.mk "stage finish"', 'make: bad or missing rule');
     assert.doesNotMatch(invalidName, /\r\nmain-(?:stage|finish)\r\n/);
     await command('echo $?', '\r\n1\r\n');
     await command('make -q -f /spool/make-main.mk', prompt);
@@ -5848,13 +5862,13 @@ async function checkMakeSyntax(serial) {
     await command('cat /spool/make-redirect.out', 'streamed first line');
     await command('make -f /spool/make-comment-large.mk',
       '\r\nnested rule\r\n[# literal] one  two\r\n');
-    const tooLarge = await command('make -f /spool/make-over-limit.mk', 'missing or invalid build rule');
+    const tooLarge = await command('make -f /spool/make-over-limit.mk', 'make: bad or missing rule');
     assert.doesNotMatch(tooLarge, /invalid rule ran/);
     await command('echo $?', '\r\n1\r\n');
     const steps = longTargets.map((_, i) => '\r\nstep-' + i).join('') + '\r\n';
     await command('make -f /spool/make-wide-group.mk group', steps);
     await command('echo $?', '\r\n0\r\n');
-    const rejected = await command('make -f /spool/make-wide-group.mk recipe', 'missing or invalid build rule');
+    const rejected = await command('make -f /spool/make-wide-group.mk recipe', 'make: bad or missing rule');
     assert.doesNotMatch(rejected, /step-\d|oversized recipe ran/);
     await command('echo $?', '\r\n1\r\n');
     const preview = await command('make -f /spool/make-lex.mk -n', '\r\necho build#check\r\n');
@@ -12018,7 +12032,7 @@ try {
       await command('echo $?', '\r\n42\r\n');
       const batch = await command('make -f /spool/recipe.mk batch', '\r\nfinished report\r\n');
       assert.match(batch, /built make-proof from make-proof.c for \$1\r\nfinished report/);
-      const failedBatch = await command('make -f /spool/recipe.mk failed-batch', 'missing or invalid build rule');
+      const failedBatch = await command('make -f /spool/recipe.mk failed-batch', 'make: bad or missing rule');
       assert.doesNotMatch(failedBatch, /finished report/);
       await command('echo $?', '\r\n1\r\n');
       await command('make -f /spool/recipe.mk cycle', 'make: invalid or oversized recipe expansion');

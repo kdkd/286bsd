@@ -138,6 +138,7 @@ shell_import "files_src_handle", src_handle
 shell_import "files_src_offset", src_offset
 shell_import "files_stream_open", stream_open
 shell_import "files_stream_read", stream_read
+shell_import "files_stream_read_prefix", stream_read_prefix
 shell_import "files_tmp_dir", tmp_dir
 shell_import "files_tmp_files", tmp_files
 shell_import "files_unknown_msg", unknown_msg

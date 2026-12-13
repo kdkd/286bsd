@@ -7,32 +7,14 @@ script_check_shebang:
     call stream_open
     pop si
     jc .buffered
-    ; Executable lookup has not started a native launch.
-    mov di, U(native_launch)
     mov bx, LINE_MAX+1
-.read:
-    push bx
-    push di
-    call [U(stream_read)]
-    pop di
-    pop bx
+    call stream_read_prefix
     jc .not_script
-    jcxz .prefix
-    cmp cx, bx
-    jbe .copy
-    mov cx, bx
-.copy:
-    sub bx, cx
-    rep movsb
     test bx, bx
-    jnz .read
+    jnz .line
     ; A full probe does not establish the end of the first line.
     mov byte [di], 1
-    inc di
-.prefix:
-    mov cx, di
-    mov si, U(native_launch)
-    sub cx, si
+    inc cx
     jmp .line
 .buffered:
     call open_resolved
@@ -49,6 +31,33 @@ script_check_shebang:
 .not_script:
     pop si
     mov ax, 1
+    ret
+
+; Read up to BX bytes into the unused launch area after stream_open.
+; Return SI/CX, the end in DI, and any unused capacity in BX.
+stream_read_prefix:
+    mov di, U(native_launch)
+.read:
+    push bx
+    push di
+    call [U(stream_read)]
+    pop di
+    pop bx
+    jc .done
+    jcxz .prefix
+    cmp cx, bx
+    jbe .copy
+    mov cx, bx
+.copy:
+    sub bx, cx
+    rep movsb
+    test bx, bx
+    jnz .read
+.prefix:
+    mov cx, di
+    mov si, U(native_launch)
+    sub cx, si
+.done:
     ret
 
 script_interpreter db "/bin/sh"
