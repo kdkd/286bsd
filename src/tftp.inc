@@ -55,7 +55,7 @@ udp_input:
 .request:
 %ifdef CF_NATIVE_SOCKETS
     test byte [inetd_disabled], INETD_TFTP
-    jnz .done
+    jnz udp_user_input
 %endif
     cmp byte [dhcp_status], 0
     jne .done

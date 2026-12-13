@@ -90,7 +90,7 @@ prints the working directory. [FreeBSD realpath(1)](https://man.freebsd.org/cgi/
 Anonymous passive FTP serves `/pub` and shared `/tmp`. Uploads to
 `/tmp` are limited to 511 bytes and commit when the data connection
 closes cleanly. The published COM is the running image. The port forwarded for passive data
-defaults to 2120 on both sides. The TFTP server publishes `286BSD.COM`
+defaults to 2120 on both sides. The built-in TFTP listener publishes `286BSD.COM`
 in octet mode on host ports 6969 for requests and 1069 for transfers.
 The TFTP client uses the configured route. RAM destinations hold up to
 511 bytes. Pass `-` to send the file to standard output. On the disk-loaded
@@ -100,6 +100,9 @@ download starts writing after the first valid block and saves any received
 prefix if the transfer fails.
 The packaged server includes `tftpput HOST LOCAL REMOTE` for
 octet-mode uploads to a TFTP server that accepts writes.
+Use `tftpd DIRECTORY &` to serve regular files by basename over UDP port
+6969. At the root console, `inetd tftp off` frees port 69 for
+`tftpd DIRECTORY 69 &`. See `man 8 tftpd`. [TFTP, RFC 1350](https://www.rfc-editor.org/rfc/rfc1350.html)
 
 With `CF_SPLIT_SHELL=1` and `CF_DIRS=1`, create `/spool/ftp` in the guest
 to publish the files directly inside it through the anonymous FTP `/cf`

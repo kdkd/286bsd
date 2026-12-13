@@ -1,0 +1,21 @@
+TFTPD(8)                      286BSD Commands                     TFTPD(8)
+
+NAME
+     tftpd - serve files from a directory over TFTP
+
+SYNOPSIS
+     tftpd directory [port]
+
+DESCRIPTION
+     tftpd serves regular files by basename from directory. The daemon
+     provides read-only, octet-mode transfers with 512-byte blocks and
+     handles one transfer at a time. It listens on UDP port 6969 by
+     default and uses a separate UDP port for each transfer.
+
+     To use the standard port, stop the built-in TFTP listener from the
+     root console with inetd tftp off, then run tftpd directory 69 &.
+     Stop tftpd before running inetd tftp on to restore the built-in
+     listener. Run tftpd with & to leave it running in the background.
+
+SEE ALSO
+     tftp(1), tftpput(1), RFC 1350

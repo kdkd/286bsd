@@ -1086,7 +1086,9 @@ long_listing db 0
 
 file_pool dw 0
 file_pool_end dw 0
+; refresh_files clears both dirty flags together.
 tmp_dirty db 0
+home_dirty db 0
 tmp_revision dw 0
 tmp_conflict db "/tmp: write conflict",13,10,0
 

@@ -12,6 +12,7 @@ make -f /usr/src/ports/extra/Makefile.cf server || exit 1
 cp /usr/src/ports/crontab.sh /spool/bin/crontab || exit 1
 chmod +x /spool/bin/crontab || exit 1
 cc -o /spool/bin/ftp /usr/src/ports/extra/ftpget.c || exit 1
+cc -o /spool/bin/tftpd /usr/src/ports/extra/tftpd.c || exit 1
 cc -o /spool/bin/tftpput /usr/src/ports/extra/tftpput.c || exit 1
 cc -o /spool/bin/finger /usr/src/ports/extra/finger.c || exit 1
 cc -o /spool/bin/irc /usr/src/ports/extra/irc.c || exit 1

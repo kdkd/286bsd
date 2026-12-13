@@ -145,6 +145,7 @@ top(1) - display process activity
 vmstat(1) - display virtual memory and interrupt statistics
 tr(1) - translate, delete, or squeeze bytes
 traceroute(8) - show the hops to an IPv4 host
+tftpd(8) - serve files from a directory over TFTP
 tftpput(1) - upload a binary file over TFTP
 tput(1) - query terminal size and write terminal control sequences
 tsort(1) - order a graph of dependencies

@@ -101,7 +101,10 @@ proc_udp_bind:
     cmp ax, 68
     je .invalid
     cmp ax, 69
-    je .invalid
+    jne .transfer
+    test byte [inetd_disabled], INETD_TFTP
+    jz .invalid
+.transfer:
     cmp ax, TFTP_TID
     je .invalid
     cmp ax, DNS_PORT

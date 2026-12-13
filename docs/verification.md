@@ -32,6 +32,7 @@ make test-native-server-shell FREEDOS_IMG=/path/to/x86BOOT.img
 make test-native-server-selfhost FREEDOS_IMG=/path/to/x86BOOT.img
 make test-cf-update
 make test-httpd
+make test-tftpd
 make test-irc
 ```
 
@@ -54,6 +55,13 @@ requests completed. [DP8390D receive-ring overflow](https://www.alldatasheet.com
 
 The IRC test uses a loopback listener and compiles the client inside
 the 1 MiB server guest.
+
+The TFTP daemon test compiles the server in the guest and checks port 69
+handoff, access by basename, wrong transfer IDs, retransmission, and an
+empty final block after exact file data. The IBM AT compiled the daemon
+in 3.97 seconds and served the same 1,024-byte test file on port 6969.
+[TFTP, RFC 1350](https://www.rfc-editor.org/rfc/rfc1350.html)
+
 The Telnet capacity test fills every slot, checks that an additional
 connection does not receive a login, and reuses a slot after logout.
 It runs with 1 MiB and 8 MiB to cover the conventional and extended

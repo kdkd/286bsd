@@ -170,11 +170,10 @@ prompt:
 refresh_files:
     sys SYS_TMP_READ
     mov [U(tmp_revision)], ax
-    mov byte [U(tmp_dirty)], 0
     xor cx, cx
     sys SYS_HOME_IO
     mov [U(home_copy_revision)], ax
-    mov byte [U(home_dirty)], 0
+    mov word [U(tmp_dirty)], 0
     ret
 
 %ifdef SHELL_STARTUP
@@ -248,7 +247,6 @@ commit_tmp:
     ret
 
 home_copy_revision dw 0
-home_dirty db 0
 home_conflict db "home changed, retry",13,10,0
 
 execute_line:

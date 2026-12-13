@@ -95,5 +95,5 @@ inetd_http_name db "http",0
 inetd_tftp_name db "tftp",0
 inetd_on db "on",0
 inetd_off db "off",0
-inetd_denied db "inetd: changes require the root console",13,10,0
+inetd_denied db "inetd: need root console and free port",13,10,0
 inetd_usage db "usage: inetd [ftp|telnet|http|tftp [on|off]]",13,10,0

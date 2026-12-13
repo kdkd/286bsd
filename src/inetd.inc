@@ -16,6 +16,14 @@ proc_inetd:
     jnz syscall.invalid
     cmp cx, 2
     je .off
+    test al, INETD_TFTP
+    jz .enable
+    push ax
+    mov ax, 69 << 8
+    call udp_port_available
+    pop ax
+    jnc syscall.invalid
+.enable:
     not al
     and [inetd_disabled], al
     jmp .status

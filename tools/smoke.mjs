@@ -19,6 +19,7 @@ const testDhcpLease = process.env.BSD286_TEST_DHCP_LEASE === '1';
 const testNetmask = process.env.BSD286_TEST_NETMASK === '1';
 const testUdpSocket = process.env.BSD286_TEST_UDP_SOCKET === '1';
 const testTftpPut = process.env.BSD286_TEST_TFTP_PUT === '1';
+const testTftpd = process.env.BSD286_TEST_TFTPD;
 const testSyslog = process.env.BSD286_TEST_SYSLOG;
 const testTcpConnect = process.env.BSD286_TEST_TCP_CONNECT === '1';
 const testFetch = process.env.BSD286_TEST_FETCH;
@@ -74,6 +75,9 @@ let nativeUdpArp = 0;
 const tftpPutPort = 41069;
 const tftpPutData = 41070;
 const tftpPutTransfers = new Map();
+const tftpdReplies = [];
+const tftpdClientPort = 39300;
+const tftpdWrongPort = 39301;
 const nativeTcpPort = 49000;
 const nativeTcpClosedPort = 49001;
 const nativeTcpClosingPort = 49002;
@@ -242,6 +246,15 @@ function readFrame(frame) {
       nativeUdpOutput.push(Buffer.from(segment.subarray(8)));
     } else if (testTftpPut && [tftpPutPort, tftpPutData].includes(segment.readUInt16BE(2))) {
       readTftpPut(frame, segment);
+    } else if (testTftpd && [tftpdClientPort, tftpdWrongPort].includes(segment.readUInt16BE(2))) {
+      const length = segment.length;
+      const pseudo = Buffer.from([0, 17, length >> 8, length & 255]);
+      assert.equal(checksum(frame.subarray(26, 34), pseudo, segment), 0);
+      assert.equal(segment.readUInt16BE(4), length);
+      tftpdReplies.push({
+        from: segment.readUInt16BE(0), to: segment.readUInt16BE(2),
+        data: Buffer.from(segment.subarray(8)),
+      });
     } else if (segment.readUInt16BE(2) === 67) readDhcpQuery(frame, segment);
     else if (segment.readUInt16BE(2) === 53) readDnsQuery(frame, segment);
     else if (segment.readUInt16BE(0) >= 55000) tftpClient.receive(frame, segment);
@@ -3639,6 +3652,88 @@ async function checkTelnetCapacity(expected) {
   console.log('Passed: ' + expected + ' Telnet sessions, capacity enforced, and a slot reused after logout.');
 }
 
+async function checkTftpd() {
+  await waitFor('local shell', () => serial.endsWith('at286% '), 9000);
+  await consoleCommand('ifconfig ne0', 'inet 10.0.2.25 netmask');
+  guestIp[3] = 25;
+  arp();
+  await waitFor('ARP reply', () => guestMac);
+  await consoleCommand('mkdir /usr/bootfiles', 'at286% ');
+  await consoleCommand('mv /spool/tftp.bin /usr/bootfiles/tftp.bin', 'at286% ');
+  await consoleCommand('cc -o /usr/tftpd /usr/src/ports/extra/tftpd.c', 'cc: wrote /usr/tftpd');
+  await consoleCommand('/usr/tftpd /usr/bootfiles 69', 'tftpd: cannot bind socket');
+  await consoleCommand('inetd tftp off', '\r\ntftp off\r\n');
+  await consoleCommand('/usr/tftpd /usr/bootfiles 69 &', 'at286% ');
+  await new Promise(resolve => setTimeout(resolve, 100));
+  await consoleCommand('inetd tftp on', 'inetd: need root console and free port');
+  await consoleCommand('inetd tftp', '\r\ntftp off\r\n');
+  await new Promise(resolve => setTimeout(resolve, 120));
+
+  const serverPort = 69;
+  function request(op, filename, mode = 'octet') {
+    const body = Buffer.concat([Buffer.from([0, op]), Buffer.from(filename + '\0' + mode + '\0')]);
+    sendUdp(body, serverPort, tftpdClientPort);
+  }
+  async function next() {
+    await waitFor('TFTP reply from the native server', () => tftpdReplies.length);
+    return tftpdReplies.shift();
+  }
+  function expectError(reply, code, from, to = tftpdClientPort) {
+    assert.equal(reply.from, from);
+    assert.equal(reply.to, to);
+    assert.equal(reply.data.readUInt16BE(0), 5);
+    assert.equal(reply.data.readUInt16BE(2), code);
+    assert.equal(reply.data.at(-1), 0);
+  }
+  function ack(port, block, requestPort = tftpdClientPort) {
+    const body = Buffer.from([0, 4, block >> 8, block & 255]);
+    sendUdp(body, port, requestPort);
+  }
+  function expectData(reply, from, block, bytes) {
+    assert.equal(reply.from, from);
+    assert.equal(reply.to, tftpdClientPort);
+    assert.equal(reply.data.readUInt16BE(0), 3);
+    assert.equal(reply.data.readUInt16BE(2), block);
+    assert.deepEqual(reply.data.subarray(4), bytes);
+  }
+
+  request(1, 'absent');
+  expectError(await next(), 1, serverPort);
+  request(1, '../etc/passwd');
+  expectError(await next(), 4, serverPort);
+  request(1, 'tftp.bin', 'netascii');
+  expectError(await next(), 4, serverPort);
+  request(2, 'tftp.bin');
+  expectError(await next(), 4, serverPort);
+  request(1, 'tftp.bin', 'OcTeT');
+  const file = readFileSync(testTftpd);
+  const first = await next();
+  const transferPort = first.from;
+  assert.notEqual(transferPort, serverPort);
+  expectData(first, transferPort, 1, file.subarray(0, 512));
+  ack(transferPort, 1, tftpdWrongPort);
+  expectError(await next(), 5, transferPort, tftpdWrongPort);
+  expectData(await next(), transferPort, 1, file.subarray(0, 512));
+  ack(transferPort, 1);
+  expectData(await next(), transferPort, 2, file.subarray(512));
+  ack(transferPort, 2);
+  expectData(await next(), transferPort, 3, Buffer.alloc(0));
+  ack(transferPort, 3);
+  await new Promise(resolve => setTimeout(resolve, 60));
+
+  request(1, 'tftp.bin');
+  const second = await next();
+  assert.notEqual(second.from, transferPort);
+  expectData(second, second.from, 1, file.subarray(0, 512));
+  ack(second.from, 1);
+  expectData(await next(), second.from, 2, file.subarray(512));
+  ack(second.from, 2);
+  expectData(await next(), second.from, 3, Buffer.alloc(0));
+  ack(second.from, 3);
+  await consoleCommand('kill $!', 'at286% ');
+  await consoleCommand('inetd tftp on', '\r\ntftp on\r\n');
+  console.log('Passed: TFTP port 69 changed hands safely and the native daemon matched the entire binary file.');
+}
 try {
   const capacity = process.env.BSD286_TEST_TELNET_CAPACITY;
   if (capacity) await checkTelnetCapacity(Number(capacity));
@@ -3648,6 +3743,7 @@ try {
   else if (process.env.BSD286_TEST_HOSTNAME === '1') await checkHostname();
   else if (testUdpSocket) await checkNativeUdp();
   else if (testTftpPut) await checkTftpPut();
+  else if (testTftpd) await checkTftpd();
   else if (testSyslog) await checkSyslog();
   else if (tcpLoopbackTest === '1' || noNic) await checkTcpLoopback();
   else if (testTcpConnect) await checkNativeTcp();

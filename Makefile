@@ -419,6 +419,15 @@ test-httpd:
 	    $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 NE2K_BASE=0x300 DISK="$$scratch/disk.img" && \
 	    $(NODE) tools/httpd-test.mjs "$$scratch/disk.img" "$(QEMU)"
 
+.PHONY: test-tftpd
+test-tftpd:
+	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
+	    $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 NE2K_BASE=0x300 DISK="$$scratch/disk.img" && \
+	    $(NODE) -e 'const bytes = Buffer.alloc(1024); for (let i = 0; i < bytes.length; i++) bytes[i] = i + (i >> 8); process.stdout.write(bytes);' > "$$scratch/fixture.bin" && \
+	    $(NODE) tools/cfspool.mjs put "$$scratch/disk.img" tftp.bin "$$scratch/fixture.bin" && \
+	    BSD286_CF_BOOT=1 BSD286_CF_SPLIT=1 BSD286_CF_DIRS=1 BSD286_RAM=4M NE2K_BASE=0x300 \
+	      BSD286_CF="$$scratch/disk.img" BSD286_TEST_TFTPD="$$scratch/fixture.bin" $(NODE) tools/smoke.mjs $(QEMU)
+
 .PHONY: test-irc
 test-irc:
 	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
