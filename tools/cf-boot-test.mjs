@@ -871,6 +871,10 @@ async function checkDfInodes(serial) {
     await command('df /spool/df-entry/absent', 'No such file');
     await command('echo $?', '\r\n1\r\n');
     assert.ok((await command('df /etc/passwd', prompt)).includes(' 100%  /\r\n'));
+    const readOnly = await command('df -k /usr/include/stdio.h /usr/src/sys/kern/Makefile.at', prompt);
+    assert.equal([...readOnly.matchAll(/\r\ncfroot [^\r\n]+ {2}\/(?=\r\n)/g)].length, 2, readOnly);
+    assert.doesNotMatch(readOnly, /\r\nusrfs /);
+    await command('echo $?', '\r\n0\r\n');
     assert.match(await command('df -kb /', prompt), /Filesystem +512-blocks/);
     assert.match(await command('df -hk /', prompt), /Filesystem +1K-blocks/);
     assert.match(await command('df -kh /', prompt), /Filesystem +Size/);

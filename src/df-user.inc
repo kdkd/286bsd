@@ -88,12 +88,7 @@ cmd_df:
     call df_contains_path
     mov al, DF_DOS
     jnc .select
-    mov di, U(spool_root_path)
-    call df_contains_path
-    mov al, DF_SPOOL
-    jnc .select
-    mov di, U(df_usr_path)
-    call df_contains_path
+    call spool_stat
     mov al, DF_SPOOL
     jnc .select
     mov di, U(tmp_dir)

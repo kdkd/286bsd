@@ -9,13 +9,12 @@ SYNOPSIS
     du [-a | -s] [-h | -k] [path ...]
 
 DESCRIPTION
-    On disk-loaded shells, df displays the filesystem, total, used and
-    available blocks, capacity, and mount point. With no path it lists
-    the CF root, /tmp, the current user's home, /usr if mounted, and
-    /mnt/dos if mounted. Give one or more files or directories to select
-    their filesystems. Rows follow the operand order. Relative paths
-    start in the current directory. Use -- before a path beginning
-    with a dash.
+    On disk-loaded shells, df reports block usage, capacity, and mount
+    points. With no operands it lists /, /tmp, the current home, and
+    mounted /usr and /mnt/dos. Path operands select their filesystems
+    in order. Shipped read-only paths under /usr select the CF root.
+    Relative paths start in the current directory. Use -- before a
+    path beginning with a dash.
 
     The default unit is 512 bytes. Use -k for 1 KiB blocks or -b for
     512-byte blocks. Use -h for sizes with binary unit suffixes and -i
