@@ -2974,6 +2974,7 @@ async function checkLsBlocks(serial) {
   const cases = [['a', 0, 0], ['b', 1, 1], ['c', 511, 1], ['d', 512, 1], ['e', 513, 2], ['f', 65535, 128]];
   const field = count => String(count).padStart(7) + ' ';
   const rows = cases.map(([name, , count]) => field(count) + name);
+  const kibRows = cases.map(([name, , count]) => field(Math.ceil(count / 2)) + name);
   try {
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
@@ -2989,6 +2990,9 @@ async function checkLsBlocks(serial) {
       await command('ls -s1 ' + directory, '\r\ntotal 133\r\n' + rows.join('\r\n') + '\r\n');
       await command('ls -sx ' + directory, '\r\ntotal 133\r\n' + rows.join('  ') + '\r\n');
       await command('ls -sm ' + directory, '\r\ntotal 133\r\n' + rows.join(', ') + '\r\n');
+      await command('ls -sk1 ' + directory, '\r\ntotal 67\r\n' + kibRows.join('\r\n') + '\r\n');
+      await command('ls -ksx ' + directory, '\r\ntotal 67\r\n' + kibRows.join('  ') + '\r\n');
+      await command('ls -k1 ' + directory, '\r\n' + cases.map(([name]) => name).join('\r\n') + '\r\n');
       const full = await command('ls -sl ' + directory, prompt);
       assert.match(full, /\r\n    128 -rw-r--r-- +65535 .* f\r\n/);
       const file = directory + '/e';
@@ -3002,7 +3006,7 @@ async function checkLsBlocks(serial) {
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: ls -s rounds lengths to 512-byte blocks, totals directories, and keeps columns aligned.');
+  console.log('Passed: ls -s and -sk report rounded 512-byte blocks or 1 KiB units and keep columns aligned.');
 }
 
 async function checkLsTimestampAge(serial) {

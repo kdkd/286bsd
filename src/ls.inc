@@ -17,6 +17,7 @@
 %define LS_COLOR 1
 %define LS_PRINTABLE 2
 %define LS_BLOCKS 4
+%define LS_KIB 8
 %define LS_BLOCK_WIDTH 8
 %define LS_RECENT_DAYS 182
 %define LSE_LOW 2
@@ -73,6 +74,8 @@ cmd_ls:
     je .printable
     cmp al, 's'
     je .blocks
+    cmp al, 'k'
+    je .kib
     mov bx, U(ls_options)
 .option:
     cmp al, [bx]
@@ -100,6 +103,9 @@ cmd_ls:
     jmp .flag
 .blocks:
     or byte [U(ls_name_flags)], LS_BLOCKS
+    jmp .flag
+.kib:
+    or byte [U(ls_name_flags)], LS_KIB
     jmp .flag
 .next_operand:
     test al, al
@@ -810,6 +816,7 @@ ls_print_item:
     push ax
     push cx
     call ls_block_count
+    call ls_block_units
     mov cx, LS_BLOCK_WIDTH-1
     call pager_dword_field
     call print_space
@@ -861,6 +868,17 @@ ls_block_count:
     loop .shift
     ret
 
+; Convert a 512-byte block count to 1 KiB units, rounding up.
+ls_block_units:
+    test byte [U(ls_name_flags)], LS_KIB
+    jz .done
+    shr dx, 1
+    rcr ax, 1
+    adc ax, 0
+    adc dx, 0
+.done:
+    ret
+
 ls_block_total:
     pusha
     xor di, di
@@ -880,6 +898,7 @@ ls_block_total:
     say ls_total
     mov ax, di
     mov dx, bp
+    call ls_block_units
     xor cx, cx
     call pager_dword_field
     say newline
@@ -1027,9 +1046,11 @@ ls_print_mtime:
     dec ax
     cmp ax, 11
     ja .undated
-    imul si, ax, byte 5
-    add si, U(ls_months)
-    call print
+    imul dx, ax, byte 3
+    add dx, U(ls_months)
+    mov bx, 3
+    call write_bytes
+    call print_space
     mov ax, [U(ls_date)]
     and ax, 31
     cmp ax, 10
@@ -1205,8 +1226,7 @@ ls_two_digits:
     mov al, ah
     jmp print_char
 
-ls_months db "Jan ",0,"Feb ",0,"Mar ",0,"Apr ",0,"May ",0,"Jun ",0
-          db "Jul ",0,"Aug ",0,"Sep ",0,"Oct ",0,"Nov ",0,"Dec ",0
+ls_months db "JanFebMarAprMayJunJulAugSepOctNovDec"
 ls_date_gap_full times 8 db ' '
 ls_date_gap times 13 db ' '
     db 0
@@ -1257,7 +1277,7 @@ ls_comma_width dw 0
 ls_comma_column dw 0
 ls_dots db "..",0
 ls_size_units db "KMG"
-ls_usage db "usage: ls [-1ACFGRSTadfhlmpqrstx] [PATH ...]",13,10,0
+ls_usage db "usage: ls [-1ACFGRSTadfhklmpqrstx] [PATH ...]",13,10,0
 ls_dir_color db 27,"[1;34m",0
 ls_exec_color db 27,"[1;31m",0
 ls_color_reset db 27,"[0m",0
@@ -1266,7 +1286,7 @@ ls_heading db ":",13,10,0
 ls_error_prefix db "ls: ",0
 ls_error_message db ": No such file or directory",13,10,0
 ls_path_limit db "ls: recursive path or depth limit",13,10,0
-ls_entries_limit db "ls: recursive listing exceeds available space",13,10,0
+ls_entries_limit db "ls: recursive listing too large",13,10,0
 
 ; fat_dir_step uses the first 13 bytes of sort_table.
 ls_directories equ sort_table+16
