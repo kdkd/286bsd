@@ -15,6 +15,9 @@ void *realloc(void *, size_t);
 void free(void *);
 void exit(int);
 #ifdef __ia16__
+long long atoll(const char *);
+long long strtoll(const char *, char **, int);
+unsigned long long strtoull(const char *, char **, int);
 int atexit(void (*)(void));
 #define RAND_MAX 32767
 int rand(void);

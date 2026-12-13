@@ -924,7 +924,7 @@ SECTIONS {
     }
     for (const source of ['accounts.c', 'atexit.c', 'ctype.c', 'fnmatch.c', 'getopt.c', 'glob.c', 'inet.c',
       'locale.c', 'netdb.c', 'random.c', 'scandir.c', 'select.c', 'sleep.c', 'sort.c', 'sscanf.c',
-      'strftime.c', 'termcap.c', 'ttyname.c']) {
+      'strftime.c', 'strtoll.c', 'termcap.c', 'ttyname.c']) {
       writeFileSync(join(directory, source), readFileSync(new URL('./ia16-' + source, import.meta.url)));
     }
     const path = readFileSync(new URL('./ia16-path.c', import.meta.url), 'ascii');
