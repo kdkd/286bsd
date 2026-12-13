@@ -157,9 +157,9 @@ Use `-m HOPS` to change the 30-hop limit or `-q PROBES` to send one to three
 probes per hop. A `*` marks a timeout and `!` marks an unreachable reply.
 See `man 8 traceroute`. [ICMP messages, RFC 792](https://www.rfc-editor.org/rfc/rfc792.html)
 
-The release server image includes `syslogd`. From the root console, run
-`syslogd &` to receive UDP syslog on port 514. View entries with
-`tail -f /var/log/messages`. The daemon prefixes the sender's IPv4 address,
+The packaged server starts `syslogd` from `/etc/rc.local` to receive UDP
+syslog on port 514. View entries with `tail -f /var/log/messages`.
+The daemon prefixes the sender's IPv4 address,
 replaces nonprintable bytes, and saves up to 72 characters per record in the
 same persistent eight-entry log as `logger`.
 
