@@ -10,7 +10,7 @@ cpu 286
 %ifdef RESIDENT_FROM_GUEST
 %ifdef NATIVE_SHELL_NET
 %include "net/shell-resident-layout-imports.inc"
-%include "/spool/net-obj/resident-link.inc"
+%include "/usr/build/resident-link.inc"
 %else
 %include "shell-resident-layout-imports.inc"
 %include "/spool/resident-link.inc"

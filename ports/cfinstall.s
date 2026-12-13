@@ -220,7 +220,7 @@ print:
 
 volume_magic db "286BSD-SWAP-v1",0
 volume_magic_end:
-directory db "/spool/net-obj/"
+directory db "/usr/build/"
 directory_end:
 installed_msg db "The alternate CF boot slot is ready. Reboot to use it.",13,10,'$'
 io_msg db "cfinstall: cannot access the build files or alternate CF slot",13,10,'$'

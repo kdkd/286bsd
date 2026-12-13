@@ -88,8 +88,7 @@ pack_image:
     mov ax, 0x4c00
     int 0x21
 
-; Keep the build volume as the artifact source and the server as the base
-; image. find_entry always walks the build volume's net-obj directory.
+; Use the artifact directory in the build volume and copy the server image.
 pack_net_open:
     mov word [component], pack_net_dir
     mov word [component_bytes], pack_net_dir_end-pack_net_dir
@@ -776,7 +775,7 @@ pack_ok_msg db PACK_PROGRAM, ": wrote the rebuilt image and loader",13,10,'$'
 
 pack_kernel_name db "linked-kernel.com",0
 pack_install_name db "install",0
-pack_net_dir db "net-obj",0
+pack_net_dir db "build",0
 pack_net_dir_end:
 pack_resident_name db "shell.bin",0
 pack_cc_name db "cc.ovl",0

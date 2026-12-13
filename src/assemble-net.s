@@ -1,10 +1,10 @@
 %define CF_ROOT 1
 %define CF_SPLIT_SHELL 1
 %ifdef REBUILT_SHELL
-%define SHELL_INCLUDE "/spool/net-obj/linked-shell.inc"
+%define SHELL_INCLUDE "/usr/build/linked-shell.inc"
 %define REBUILT_NET_STORE 1
 %define RELOCATE_RESIDENT 1
-%include "/spool/net-obj/kernel-relocs.inc"
+%include "/usr/build/kernel-relocs.inc"
 %else
 %define SHELL_INCLUDE "/usr/src/sys/kern/shell-cf-split.inc"
 %endif

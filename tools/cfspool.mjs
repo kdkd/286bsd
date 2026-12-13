@@ -210,14 +210,14 @@ function main(args) {
     const { entries, directories } = readDirectory(fd, volume);
     const root = { slot: 0, id: 0 };
     if (packNet) {
-      const parent = findChild(entries, root, 'net-obj');
-      if (!parent?.directory) throw new Error('Build the server shell in /spool/net-obj first');
+      const parent = findChild(entries, root, 'build');
+      if (!parent?.directory) throw new Error('Build the server shell in /usr/build first');
       const target = openSync(guestPath, 'r');
       try {
         const server = readVolume(target);
         readDirectory(target, server.volume);
         packRebuild(target, server.size, server.volume, local,
-          name => readFileEntry(fd, findChild(entries, parent, name), `net-obj/${name}`), true);
+          name => readFileEntry(fd, findChild(entries, parent, name), `build/${name}`), true);
       } finally {
         closeSync(target);
       }

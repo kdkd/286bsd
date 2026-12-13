@@ -58,6 +58,8 @@ await run(async command => {
   await command('echo $?', /\r\n1\r\n/);
   await command('time make buildworld', /as: wrote \/spool\/spoolget\.com/, 1500000);
   await command('echo $?', /\r\n0\r\n/);
+  await command('test -s /usr/build/linked-kernel.com');
+  await command('echo $?', /\r\n0\r\n/);
   await command('make installworld', /The alternate CF boot slot is ready/, 90000);
   await command('echo $?', /\r\n0\r\n/);
   await command('sync');

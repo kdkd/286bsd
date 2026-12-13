@@ -862,8 +862,8 @@ async function checkNativeServerShell() {
     await command('srcmount', 'Mounted read-only /usr/src overlay');
     await command('sh /usr/src/sys/kern/rebuild-shell.sh -n kernel', 'run a full server shell rebuild first');
     await command('echo $?', '\r\n1\r\n');
-    await command('mkdir /spool/net-obj', prompt);
-    await command('write /spool/net-obj/ready previous-release', prompt);
+    await command('mkdir /usr/build', prompt);
+    await command('write /usr/build/ready previous-release', prompt);
     if (net) {
       await command('cd /usr/src', prompt);
       await command('make installworld', 'installworld: run buildworld first');
@@ -881,17 +881,17 @@ async function checkNativeServerShell() {
       'sh /usr/src/sys/kern/rebuild-shell.sh -n';
     const build = await command(buildCommand,
       prompt, true, 1500000);
-    assert.match(build, /as: wrote \/spool\/net-obj\/resident-map\.sym/);
+    assert.match(build, /as: wrote \/usr\/build\/resident-map\.sym/);
     assert.match(await command('echo $?', prompt), /\r\n0\r\n/, build);
     if (net) {
       assert.ok(build.includes('-DNE2K_BASE=' + ne2kBase + ' -I'), build);
-      assert.match(build, /as: wrote \/spool\/net-obj\/linked-kernel\.com/);
+      assert.match(build, /as: wrote \/usr\/build\/linked-kernel\.com/);
       assert.match(build, /as: wrote \/spool\/spoolget\.com/);
     }
     console.log('Native stock server shell rebuilt.');
-    await command('cp /spool/net-obj/shell.bin /spool/net-obj/shell.stock', prompt);
+    await command('cp /usr/build/shell.bin /usr/build/shell.stock', prompt);
     for (const file of relocateResident ? files : ['language']) {
-      await command('cp /spool/net-obj/' + file + '.ovl /spool/net-obj/' + file + '.stock', prompt);
+      await command('cp /usr/build/' + file + '.ovl /usr/build/' + file + '.stock', prompt);
       await command('echo $?', '\r\n0\r\n');
     }
     await command('mkdir /spool/net-work', prompt);
@@ -899,9 +899,9 @@ async function checkNativeServerShell() {
     await command("sed 's/Start with less README/Read README first/' /usr/src/sys/kern/shell-basic.inc > shell-basic.inc", prompt);
     await command(`grep -F '${editedHelp}' shell-basic.inc`, editedHelp);
     const local = await command('sh /usr/src/sys/kern/rebuild-shell.sh -n language', prompt, true, 480000);
-    assert.match(local, /as: wrote \/spool\/net-obj\/language\.sym/);
-    assert.match(local, /as: wrote \/spool\/net-obj\/resident-map\.sym/);
-    assert.doesNotMatch(local, /as: wrote \/spool\/net-obj\/editor\.sym/);
+    assert.match(local, /as: wrote \/usr\/build\/language\.sym/);
+    assert.match(local, /as: wrote \/usr\/build\/resident-map\.sym/);
+    assert.doesNotMatch(local, /as: wrote \/usr\/build\/editor\.sym/);
     assert.match(await command('echo $?', prompt), /\r\n0\r\n/, local);
     console.log('Native language overlay rebuilt and relinked.');
     if (relocateResident) {
@@ -914,16 +914,16 @@ async function checkNativeServerShell() {
       assert.match(stale, /resident addresses changed, rebuild all server overlays/);
       await command('echo $?', '\r\n1\r\n');
       const rebuilt = await command('sh /usr/src/sys/kern/rebuild-shell.sh -n', prompt, true, 1200000);
-      assert.match(rebuilt, /as: wrote \/spool\/net-obj\/editor\.sym/);
+      assert.match(rebuilt, /as: wrote \/usr\/build\/editor\.sym/);
       assert.match(await command('echo $?', prompt), /\r\n0\r\n/, rebuilt);
       console.log('Native server shell rebuilt after moving resident addresses.');
     }
     const rebuildFlags = net ? '' : ' -f -DNE2K_BASE=' + ne2kBase;
     const link = await command('sh /usr/src/sys/kern/rebuild-shell.sh -n' + rebuildFlags + ' kernel', prompt, true, 900000);
     assert.ok(link.includes('-DNE2K_BASE=' + ne2kBase + ' -I'), link);
-    assert.match(link, /as: wrote \/spool\/net-obj\/linked-kernel\.com/);
+    assert.match(link, /as: wrote \/usr\/build\/linked-kernel\.com/);
     assert.match(link, /as: wrote \/spool\/spoolget\.com/);
-    assert.doesNotMatch(link, /as: wrote \/spool\/net-obj\/resident-map\.sym/);
+    assert.doesNotMatch(link, /as: wrote \/usr\/build\/resident-map\.sym/);
     await command('echo $?', '\r\n0\r\n');
     if (net) {
       await command('make -C /usr/src installworld', 'Staged server build.');
@@ -949,24 +949,24 @@ async function checkNativeServerShell() {
     run(process.execPath, [spool, 'get', work, path, dest]);
     return dest;
   }
-  assert.ok(readFileSync(extract('net-obj/shell.stock')).equals(stock.subarray(0, bytes)));
+  assert.ok(readFileSync(extract('build/shell.stock')).equals(stock.subarray(0, bytes)));
   for (const [index, { label, padded }] of overlays.entries()) {
     const suffix = relocateResident || label === 'shell_language_overlay' ? '.stock' : '.ovl';
     const name = files[index] + suffix;
-    const rebuilt = readFileSync(extract('net-obj/' + name));
+    const rebuilt = readFileSync(extract('build/' + name));
     assert.ok(rebuilt.equals(padded.subarray(0, values.get(label + '_size'))), name);
   }
   if (relocateResident) {
-    const moved = readFileSync(extract('net-obj/shell.bin'));
+    const moved = readFileSync(extract('build/shell.bin'));
     assert.ok(moved.length > bytes);
     if (stockEnd < sectors * sectorBytes) assert.ok(moved.length > stockEnd);
     assert.ok(moved.length <= sectors * sectorBytes);
     assert.ok(moved.includes('home changed, retry now'));
-    assert.ok(!readFileSync(extract('net-obj/pager.ovl')).equals(readFileSync(extract('net-obj/pager.stock', 'old-pager'))));
+    assert.ok(!readFileSync(extract('build/pager.ovl')).equals(readFileSync(extract('build/pager.stock', 'old-pager'))));
   }
-  assert.ok(readFileSync(extract('net-obj/language.ovl')).includes(editedHelp));
+  assert.ok(readFileSync(extract('build/language.ovl')).includes(editedHelp));
   run(process.execPath, [spool, 'pack-net', work, base, expected]);
-  const kernel = extract('net-obj/linked-kernel.com', 'expected.com');
+  const kernel = extract('build/linked-kernel.com', 'expected.com');
   const tool = extract('spoolget.com', 'SPOOLGET.COM');
   const dosScript = net ? [textFile('286BOOT.BAT', readFileSync('ports/286BOOT.BAT', 'ascii').trimEnd().split(/\r?\n/))] : [];
   textFile('AUTOEXEC.BAT', [

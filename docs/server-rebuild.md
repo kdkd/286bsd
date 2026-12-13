@@ -2,7 +2,7 @@
 
 Boot the CF server or CF workstation with directories enabled. `rebuild-shell.sh -n`
 assembles the resident server shell, the compiler and its library, and
-the other server overlays in `/spool/net-obj`. It links the resident
+the other server overlays in `/usr/build`. It links the resident
 shell to the command entry points emitted by the guest assembler.
 Use `-n world` to also build the runtime, linked DOS loader, and DOS
 repacker in the same invocation.
@@ -27,7 +27,7 @@ in their installed locations.
 After the first build, pass an overlay name, such as `-n language`, to
 rebuild it and relink the shell. Run `rebuild-shell.sh -n kernel` to
 build the runtime, loader, and repacker from the linked shell. If a
-full build stops after writing `/spool/net-obj/ready`, use the same
+full build stops after writing `/usr/build/ready`, use the same
 command to restart at the runtime build. The marker records the source
 image's build ID. Rebuild the shell after upgrading the source image
 before using an overlay-only or kernel-only build.
@@ -82,7 +82,7 @@ SPOOLGET /N C:\286BSD.IMG C:\286NET.IMG C:\NEWNET.IMG C:\NEWNET.COM
 
 Test the rebuilt server with `C:\NEWNET.COM /B:9600 /I:NEWNET.IMG`.
 Once the rebuilt pair is saved, run `rebuild-shell.sh -n clean` in
-286BSD to reclaim the generated files under `/spool/net-obj`. The
+286BSD to reclaim the generated files under `/usr/build`. The
 command keeps shared tools in `/spool`. Use `-n world` for the next
 complete build.
 

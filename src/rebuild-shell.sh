@@ -7,7 +7,7 @@ overlay_flags='-I /usr/src/sys/kern -b'
 if [ "${1:-}" = -n ]; then
     shift
     if cat /usr/src/sys/kern/net/shell-resident-imports.inc > /dev/null; then
-        obj=/spool/net-obj
+        obj=/usr/build
     else
         echo "rebuild-shell: server source maps are missing"
         exit 1

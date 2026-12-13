@@ -2,7 +2,7 @@
 %include "cc-layout.inc"
 %ifdef CC_LIBRARY_FROM_GUEST
 %ifdef NATIVE_SHELL_NET
-%include "/spool/net-obj/cc-library-link.inc"
+%include "/usr/build/cc-library-link.inc"
 %else
 %include "/spool/cc-library-link.inc"
 %endif

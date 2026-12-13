@@ -11,7 +11,7 @@ cpu 286
 %ifdef NATIVE_SHELL_NET
 %if NATIVE_SHELL_NET = 2
 %define RELOCATE_RESIDENT 1
-%include "/spool/net-obj/resident-relocs.inc"
+%include "/usr/build/resident-relocs.inc"
 %endif
 %endif
 %define U(x) (x)

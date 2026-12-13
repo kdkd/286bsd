@@ -83,7 +83,7 @@ static int body_path(char *name, char *path, int profile)
         strcpy(path,"/spool/286net.ovl");
         return !strcmp(name,"shell_admin_overlay_checksum");
     }
-    if (profile=='n') strcpy(path,"/spool/net-obj/");
+    if (profile=='n') strcpy(path,"/usr/build/");
     else strcpy(path,"/spool/");
     if (!strcmp(name,"shell_image_checksum")) {
         strcat(path,"shell.bin");
@@ -151,7 +151,7 @@ static int runtime_layout(void)
     int fd, size, sectors;
     int result[1];
 
-    path="/spool/net-obj/286net.rt";
+    path="/usr/build/286net.rt";
     fd=open(path,O_RDONLY);
     if (fd<0) return 1;
     size=lseek(fd,0,SEEK_END);
