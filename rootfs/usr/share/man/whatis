@@ -25,6 +25,7 @@ compress(1) - encode a compress archive on standard output
 cp(1) - copy files and directories
 cron(1) - run scheduled native programs
 crontab(1) - install, edit, list, or remove root's schedule
+cut(1) - select columns or fields from lines
 date(1) - display or set the hardware clock
 dd(1) - copy binary data in blocks
 df(1) - display free filesystem space
