@@ -770,7 +770,14 @@ async function checkSpoolExecMode(serial) {
       await command('chmod +x /spool/exec-mode && test -x /spool/exec-mode && echo executable', '\r\nexecutable\r\n');
       await command('ls -lF /spool/exec-mode', '\r\n-rwxr-xr-x ');
       await command('/spool/exec-mode', '\r\nscript ran\r\n');
-      await command('chmod -x /spool/exec-mode && mv /spool/exec-mode /spool/no-exec', prompt);
+      await command('chmod 0644 /spool/missing /spool/exec-mode', 'chmod: cannot change execute permission');
+      await command('echo $?', '\r\n1\r\n');
+      await command('test ! -x /spool/exec-mode && echo mode-cleared', '\r\nmode-cleared\r\n');
+      await command('chmod 755 /spool/exec-mode && test -x /spool/exec-mode && echo mode-set', '\r\nmode-set\r\n');
+      await command('chmod 0600 /spool/exec-mode', 'usage: chmod MODE FILE ...');
+      await command('echo $?', '\r\n2\r\n');
+      await command('test -x /spool/exec-mode && echo mode-preserved', '\r\nmode-preserved\r\n');
+      await command('chmod 644 /spool/exec-mode && mv /spool/exec-mode /spool/no-exec', prompt);
       await command('echo $?', '\r\n0\r\n');
       await command('sync', 'Disk generation');
     });

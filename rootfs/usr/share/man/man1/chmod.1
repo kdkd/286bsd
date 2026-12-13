@@ -4,12 +4,12 @@ NAME
      chmod - change execute permission on CF spool files
 
 SYNOPSIS
-     chmod [+x|-x|a+x|a-x] file ...
+     chmod mode file ...
 
 DESCRIPTION
-     Use +x or a+x to allow execution of a writable regular file in /usr.
-     Use -x or a-x to deny execution. The setting follows the file
-     across rename and is saved on CF.
+     Use 755, 0755, +x, or a+x to allow execution of a writable regular
+     file in /usr. Use 644, 0644, -x, or a-x to deny execution. The mode
+     follows the file across rename and is saved on CF.
 
      ls -l shows the file mode and test -x checks execute permission.
      The permission applies when the shell or a native program executes
