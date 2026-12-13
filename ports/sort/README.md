@@ -45,3 +45,8 @@ On the first physical test, an IBM AT with a 6 MHz 80286 and XTIDE CF
 sorted 2,000 five-digit numbers in 5.23 seconds. The 12,000-byte result
 matched the host checksum, passed `gsort -cu`, and produced zero ATA
 transfer errors. The same test also passed on the DOSBox-X 80286 CPU model.
+
+The pairwise merge build reduced a 35,000-line file of blank lines to
+one line with `gsort -u` in 33.01 seconds on the same IBM AT. The
+result matched the host checksum and the run produced zero ATA transfer
+errors.
