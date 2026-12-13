@@ -332,6 +332,8 @@ async function installWorkstation(image) {
     await command('man fmt', 'Reflow text paragraphs');
     await command('man fold | head -1', '\r\nFOLD(1)');
     await command('echo 12345678 | fold -w 3', '\r\n123\r\n456\r\n78\r\n');
+    await command("printf 'alpha beta gamma\\nabcdefghijkl\\n' | fold -sw 8",
+      '\r\nalpha \r\nbeta \r\ngamma\r\nabcdefgh\r\nijkl\r\n');
     await command('man jot | head -n 1', '\r\nJOT(1)');
     await command('whatis jot', 'jot(1) - print sequential or random data');
     await command('jot -s , 5 20 0 -5', '\r\n20,15,10,5,0\r\n');

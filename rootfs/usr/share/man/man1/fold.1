@@ -4,20 +4,19 @@ NAME
     fold - wrap input lines to a fixed width
 
 SYNOPSIS
-    fold [-b] [-w width] [file ...]
+    fold [-bs] [-w width] [file ...]
 
 DESCRIPTION
-    fold writes each input file to standard output, inserting line
-    breaks at the configured width. The default is 80 columns.
-    With no files, or for a file named -, fold reads standard input.
+    fold wraps input at width columns, 80 by default. With no files
+    or with a file named -, fold reads from standard input.
 
-    Use -w to set a width from 1 to 32767. The shorthand -width can
-    appear before the other arguments. Without -b, tabs advance to
-    the next multiple of eight, backspace moves back one column,
-    and carriage return resets the column. Use expand first if a
-    tab alone is wider than the requested line.
+    Width ranges from 1 to 32767. The shorthand -width can precede
+    other arguments. Tabs advance to eight-column stops, backspace
+    moves back one column, and carriage return resets the column.
+    Run expand first if a tab alone is wider than the line.
 
-    With -b, each byte other than newline counts as one column.
+    -b counts bytes, excluding newline. -s wraps after the last space
+    or tab that fits, including when used with -b.
 
 SEE ALSO
     expand(1), fmt(1)
