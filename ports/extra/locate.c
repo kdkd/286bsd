@@ -4,7 +4,7 @@
 #include <unistd.h>
 #include <string.h>
 
-enum { TABLE_BYTES = 256, PATH_BYTES = 64, BIAS = 14, WIDE = 30, QUOTE = 31 };
+enum { TABLE_BYTES = 256, BLOCK_BYTES = 256, PATH_BYTES = 64, BIAS = 14, WIDE = 30, QUOTE = 31 };
 enum { ICASE = 1, COUNT = 2 };
 
 static int fail(char *text)
@@ -90,39 +90,47 @@ static int contains(char *path, char *pat)
     }
 }
 
-/* The BSD database stores long prefix changes as a four-byte signed word. */
-static int wide(FILE *in)
+static int cursor, block_count;
+
+static int read_byte(FILE *in, unsigned char *buf)
 {
-    int a = fgetc(in), b = fgetc(in), c = fgetc(in), d = fgetc(in);
-    if (d == EOF) return 128;
-    if (!c && !d) {
-        if (!b && a < 128) return a;
-    } else if (c == 255 && d == 255) {
-        if (b == 255 && a >= 128) return a - 256;
+    if (cursor == block_count) {
+        cursor = 0;
+        block_count = fread(buf, 1, BLOCK_BYTES, in);
+        if (block_count <= 0) return EOF;
     }
-    if (!a && !b && !c && d < 128) return d;
-    if (a == 255 && b == 255 && c == 255 && d >= 128) return d - 256;
-    return 128;
+    return buf[cursor++];
+}
+
+/* The BSD database stores long prefix changes as a four-byte signed word. */
+static int wide(FILE *in, unsigned char *buf)
+{
+    int a = read_byte(in, buf), b = read_byte(in, buf), c = read_byte(in, buf), d = read_byte(in, buf);
+    if (d == EOF || b != c || (b != 0 && b != 255)) return 128;
+    if (d == b) d = a;
+    else if (a != b) return 128;
+    if ((d ^ b) & 128) return 128;
+    return d - ((b & 1) << 8);
 }
 
 static int search(FILE *in, char *pat, int flags, int limit)
 {
-    unsigned char pairs[TABLE_BYTES];
+    unsigned char pairs[TABLE_BYTES], buf[BLOCK_BYTES];
     char path[PATH_BYTES];
     int c, prefix = 0, prev = 0, len, step, hits = 0, matched, has_glob;
 
     if (fread(pairs, 1, TABLE_BYTES, in) != TABLE_BYTES) return fail("short database");
     has_glob = strchr(pat, '*') != 0 || strchr(pat, '?') != 0 ||
         strchr(pat, '[') != 0 || strchr(pat, '\\') != 0;
-    c = fgetc(in);
+    c = read_byte(in, buf);
     while (c != EOF) {
         step = c;
-        if (c == WIDE) step = wide(in);
+        if (c == WIDE) step = wide(in, buf);
         else if (c > 2 * BIAS) return fail("bad database prefix");
         prefix += step - BIAS;
         if (prefix < 0 || prefix > prev) return fail("bad database prefix");
         len = prefix;
-        c = fgetc(in);
+        c = read_byte(in, buf);
         while (c > WIDE) {
             if (len == PATH_BYTES - 1) return fail("database pathname too long");
             if (c >= 128) {
@@ -132,11 +140,11 @@ static int search(FILE *in, char *pat, int flags, int limit)
                 path[len++] = pairs[step];
                 c = pairs[step+1];
             } else if (c == QUOTE) {
-                c = fgetc(in);
+                c = read_byte(in, buf);
                 if (c <= 0) return fail("bad database byte");
             }
             path[len++] = c;
-            c = fgetc(in);
+            c = read_byte(in, buf);
         }
         if (!len) return fail("empty database pathname");
         path[len] = 0;

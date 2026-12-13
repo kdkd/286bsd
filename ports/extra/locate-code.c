@@ -1,25 +1,30 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { PATH_BYTES = 64, TABLE_BYTES = 256, BIAS = 14, WIDE = 30, QUOTE = 31 };
+enum { PATH_BYTES = 64, TABLE_BYTES = 256, BLOCK_BYTES = 512, BIAS = 14, WIDE = 30, QUOTE = 31 };
 
-static int prefix_code(int shift)
+static int prefix_code(char *out, int shift)
 {
     int high;
-    if (shift >= 0 && shift <= 2 * BIAS) return putchar(shift);
+    if (shift >= 0 && shift <= 2 * BIAS) {
+        out[0] = shift;
+        return 1;
+    }
     high = shift < 0 ? 255 : 0;
-    if (putchar(WIDE) == EOF || putchar(shift & 255) == EOF ||
-        putchar(high) == EOF || putchar(high) == EOF) return EOF;
-    return putchar(high);
+    out[0] = WIDE;
+    out[1] = shift & 255;
+    out[2] = high;
+    out[3] = high;
+    out[4] = high;
+    return 5;
 }
 
 int main(void)
 {
-    char path[PATH_BYTES+1], prev[PATH_BYTES], empty[TABLE_BYTES];
-    int length, prefix, old = 0, i, c;
+    char path[PATH_BYTES+1], prev[PATH_BYTES], block[BLOCK_BYTES];
+    int length, prefix, old = 0, i, c, used = TABLE_BYTES;
 
-    memset(empty, 0, sizeof(empty));
-    if (fwrite(empty, 1, sizeof(empty), stdout) != sizeof(empty)) return 1;
+    memset(block, 0, TABLE_BYTES);
     prev[0] = 0;
     while (fgets(path, sizeof(path), stdin)) {
         length = strlen(path);
@@ -33,14 +38,19 @@ int main(void)
         prefix = 0;
         while (path[prefix] && path[prefix] == prev[prefix]) prefix++;
         if (prefix == length && !prev[prefix]) continue;
-        if (prefix_code(prefix - old + BIAS) == EOF) return 1;
+        if (used + 5 + 2 * (length - prefix) > BLOCK_BYTES) {
+            if ((int)fwrite(block, 1, used, stdout) != used) return 1;
+            used = 0;
+        }
+        used += prefix_code(block + used, prefix - old + BIAS);
         for (i = prefix; i < length; i++) {
             c = path[i] & 255;
-            if ((c < 32 || c >= 128) && putchar(QUOTE) == EOF) return 1;
-            if (putchar(c) == EOF) return 1;
+            if (c < 32 || c >= 128) block[used++] = QUOTE;
+            block[used++] = c;
         }
         strcpy(prev, path);
         old = prefix;
     }
-    return ferror(stdin) != 0;
+    if (ferror(stdin)) return 1;
+    return (int)fwrite(block, 1, used, stdout) != used;
 }

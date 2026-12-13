@@ -33,6 +33,10 @@ The 6 MHz IBM AT built the port in 4.68 seconds and produced the same
 The packaged `locate` searches a compressed index of system files and
 source paths. It reads the FreeBSD 2.2.8 pathname database format.
 `locate.code` builds a compatible index from a list of absolute paths.
+The IBM AT built a 7,132-byte index of 646 source files in 53.68
+seconds with 87 ATA sector writes. Its buffered `locate` found
+`kernel.asm` in 1.35 seconds. The live `find` walk took 38.80 seconds
+on the same build.
 [FreeBSD 2.2.8 locate source](https://cgit.freebsd.org/src/tree/usr.bin/locate?h=release/2.2.8)
 The unmodified `shar.sh` creates shell archives on CF. Run it with `sh`
 and pass a directory and its text files as separate relative operands.
