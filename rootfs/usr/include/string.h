@@ -32,6 +32,7 @@ void *memrchr(const void *, int, size_t);
 void *memmem(const void *, size_t, const void *, size_t);
 size_t strlcpy(char *, const char *, size_t);
 size_t strlcat(char *, const char *, size_t);
+void strmode(mode_t, char *);
 char *strerror(int);
 int strcoll(const char *, const char *);
 size_t strxfrm(char *, const char *, size_t);
