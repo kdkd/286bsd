@@ -782,10 +782,14 @@ async function checkSpoolExecMode(serial) {
       await command('test -x /spool/exec-mode && echo mode-preserved', '\r\nmode-preserved\r\n');
       await command('chmod 644 /spool/exec-mode && mv /spool/exec-mode /spool/no-exec', prompt);
       await command('echo $?', '\r\n0\r\n');
-      await command('sync', 'Disk generation');
+      await command('write /spool/sync-script write /root/sync-proof home', prompt);
+      await command('append /spool/sync-script write /tmp/sync-proof shared', prompt);
+      await command('append /spool/sync-script sync', prompt);
+      await command('sh /spool/sync-script', 'Disk generation');
     });
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
+      await command('cat /root/sync-proof /tmp/sync-proof', '\r\nhome\r\nshared\r\n');
       await command('test -f /spool/no-exec && test ! -x /spool/no-exec && echo mode-saved', '\r\nmode-saved\r\n');
       await command('/spool/no-exec', 'permission denied');
       await command('echo $?', '\r\n126\r\n');
@@ -795,6 +799,7 @@ async function checkSpoolExecMode(serial) {
     writeFileSync(disk, clean);
   }
   console.log('Passed: chmod saves CF execute permission across rename and reboot.');
+  console.log('Passed: sync saves home and temporary files edited earlier in the same script.');
 }
 
 async function checkDfInodes(serial) {

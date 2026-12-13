@@ -1,5 +1,9 @@
 %macro disk_sync_code 0
 cmd_sync:
+    xor ax, ax
+    call commit_files
+    test ax, ax
+    jnz diskctl_result.done
     mov bx, 2
     sys SYS_DISKCTL
 diskctl_result:

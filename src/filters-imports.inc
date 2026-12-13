@@ -12,6 +12,7 @@ shell_import "filters_cc_source", cc_source
 shell_import "filters_cmd_cat_raw", cmd_cat_raw
 shell_import "filters_cmd_more", cmd_more
 shell_import "filters_cmd_tail_fat", cmd_tail_fat
+shell_import "filters_commit_files", commit_files
 shell_import "filters_contains_text", contains_text
 shell_import "filters_copy_string", copy_string
 shell_import "filters_disk_input_operand", disk_input_operand
