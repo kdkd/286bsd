@@ -3,6 +3,7 @@
 #include <unistd.h>
 
 static int byte_mode;
+static int piece_kib;
 static int suffix_length = 2;
 static int numeric_suffix;
 
@@ -13,7 +14,7 @@ static int report(char *message, int status)
     return status;
 }
 
-static int parse_count(char *text, int bytes)
+static int parse_count(char *text)
 {
     int index = 0, value = 0, digit;
 
@@ -22,11 +23,29 @@ static int parse_count(char *text, int bytes)
         if (value > 3276 || (value == 3276 && digit > 7)) return 0;
         value = value * 10 + digit;
     }
-    if (!text[index]) return value;
-    if (bytes && (text[index] == 'k' || text[index] == 'K') &&
-        !text[index + 1] && value <= 31)
-        return value * 1024;
-    return 0;
+    if (text[index]) return 0;
+    return value;
+}
+
+/* A CF file holds at most 63 KiB and 1023 bytes. */
+static int parse_bytes(char *text)
+{
+    int kib = 0, bytes = 0;
+
+    while (*text >= '0' && *text <= '9') {
+        bytes = bytes * 10 + (*text++ - '0');
+        kib = kib * 10 + (bytes >> 10);
+        bytes &= 1023;
+        if (kib > 63) return -1;
+    }
+    if (*text) {
+        if ((*text != 'k' && *text != 'K') || text[1] || kib || bytes > 63) return -1;
+        kib = bytes;
+        bytes = 0;
+    }
+    if (!kib && !bytes) return -1;
+    piece_kib = kib;
+    return bytes;
 }
 
 static int advance_suffix(char *name, int prefix, int rollover)
@@ -74,7 +93,8 @@ static int failed_piece(int fd, char *name)
 static int split_input(int input, char *name, int prefix, int limit, int rollover)
 {
     char buffer[512];
-    int output = -1, started = 0, used = 0, count, offset, end;
+    int output = -1, started = 0, remaining = limit, count, offset, end;
+    int kib = piece_kib;
 
     while ((count = read(input, buffer, sizeof(buffer))) > 0) {
         offset = 0;
@@ -87,23 +107,28 @@ static int split_input(int input, char *name, int prefix, int limit, int rollove
                 started = 1;
             }
             if (byte_mode) {
-                end = limit - used;
-                if (end > count - offset) end = count - offset;
-                used += end;
+                end = count - offset;
+                if (!kib && end > remaining) end = remaining;
+                remaining -= end;
+                if (remaining < 0) {
+                    remaining += 1024;
+                    kib--;
+                }
                 end += offset;
             } else {
                 end = offset;
-                while (end < count && used < limit) {
-                    if (buffer[end] == '\n') used++;
+                while (end < count && remaining) {
+                    if (buffer[end] == '\n') remaining--;
                     end++;
                 }
             }
             if (write_piece(output, buffer, offset, end)) return failed_piece(output, name);
             offset = end;
-            if (used == limit) {
+            if (!kib && !remaining) {
                 if (close(output) < 0) return failed_piece(-1, name);
                 output = -1;
-                used = 0;
+                remaining = limit;
+                kib = piece_kib;
             }
         }
     }
@@ -125,7 +150,7 @@ int main(int argc, char **argv)
 
     while ((option = getopt(argc, argv, "a:b:dl:")) != -1) {
         if (option == 'a') {
-            suffix_length = parse_count(optarg, 0);
+            suffix_length = parse_count(optarg);
             if (!suffix_length || suffix_length > 63) return usage();
             continue;
         }
@@ -136,8 +161,13 @@ int main(int argc, char **argv)
         if (option != 'b' && option != 'l') return usage();
         if (mode && option != mode) return usage();
         mode = option;
-        limit = parse_count(optarg, mode == 'b');
-        if (!limit) return usage();
+        if (mode == 'b') {
+            limit = parse_bytes(optarg);
+            if (limit < 0) return usage();
+        } else {
+            limit = parse_count(optarg);
+            if (!limit) return usage();
+        }
     }
     if (argc - optind > 2) return usage();
     if (argc - optind == 2) {

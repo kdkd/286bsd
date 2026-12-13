@@ -10538,6 +10538,10 @@ async function checkNativeSplit(serial) {
   const source = join(scratch, 'split-input');
   writeFileSync(source, Buffer.concat([first, last]));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'split-input', source]);
+  const wide = Buffer.alloc(65535);
+  for (let i = 0; i < wide.length; i++) wide[i] = i & 255;
+  writeFileSync(source, wide);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'split-wide', source]);
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     await command('srcmount', 'Mounted read-only /usr/src overlay');
@@ -10547,12 +10551,18 @@ async function checkNativeSplit(serial) {
     await command('echo $?', '\r\n0\r\n');
     await command('./split -b1 split-input', 'split: cannot create output file');
     await command('echo $?', '\r\n1\r\n');
-    await command('./split -b32768 split-input', 'usage: split');
+    await command('./split -b65536 split-input', 'usage: split');
     await command('echo $?', '\r\n2\r\n');
     await command('./split -b2 -l1 split-input', 'usage: split');
     await command('./split -a1 -l2 split-input alpha-', prompt);
     await command('echo $?', '\r\n0\r\n');
     await command('./split -d -a3 -b512 split-input chunk-', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('./split -b65535 split-wide full-', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('test -f full-ab', prompt);
+    await command('echo $?', '\r\n1\r\n');
+    await command('./split -b40k split-wide wide-', prompt);
     await command('echo $?', '\r\n0\r\n');
     await command('./split -a0 split-input', 'usage: split');
     await command('./split /dev/null empty-', prompt);
@@ -10565,6 +10575,7 @@ async function checkNativeSplit(serial) {
   for (const [name, bytes] of [
     ['xaa', first], ['xab', last], ['alpha-a', first], ['alpha-b', last],
     ['chunk-000', all.subarray(0, 512)], ['chunk-001', all.subarray(512)],
+    ['full-aa', wide], ['wide-aa', wide.subarray(0, 40960)], ['wide-ab', wide.subarray(40960)],
   ]) {
     const output = join(scratch, name);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, name, output]);
@@ -10572,7 +10583,7 @@ async function checkNativeSplit(serial) {
   }
   writeFileSync(disk, clean);
   console.log('Passed: native split keeps line endings and a final partial line, handles empty input, and preserves existing pieces.');
-  console.log('Passed: native split accepts alphabetic and decimal suffixes of the requested length.');
+  console.log('Passed: native split accepts alphabetic and decimal suffixes and writes a full 65,535-byte CF piece.');
 }
 
 async function checkNativeXargs(serial) {

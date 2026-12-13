@@ -360,6 +360,12 @@ removed columns 2 through 4 from `abcdef` and printed `aef`.
 The original `uniq` counted `one` and `ONE` together with `-ic`.
 The AT also ran the GCC IA-16 termcap, C locale, and IPv4 resolver
 checks from CF.
+
+The AT compiled `colrm`, `expand`, and `xargs` in a guest Telnet
+session. `colrm` removed two columns from a 40,004-byte CF input and
+piped the remaining 40,002 bytes to `cksum` in 14.52 seconds.
+`expand` used stops at columns 2, 5, and 7. `xargs` kept a quoted
+argument intact across two reads. The kernel reported zero ATA errors.
 [GCC IA-16 build instructions](ia16.md)
 
 On the server build, the AT ran the GCC IA-16 Z-machine interpreter's

@@ -946,6 +946,7 @@ zero after writing its text and line ending, or -1 if the write fails.
 
 On CF releases, `split -b 24k /mnt/dos/LARGE.BIN /spool/part-` divides a DOS
 file into pieces named `/spool/part-aa`, `/spool/part-ab`, and so on.
+Byte-sized pieces can use the full 65,535-byte CF file limit.
 `split -l 100 FILE PREFIX` divides text by line count. Run `man 1 split`
 for the output limits and standard-input syntax.
 
