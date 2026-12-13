@@ -2122,7 +2122,7 @@ boot_shell_var_count db 0
 %endif
 template_real dw 0
 memory_boot_msg db "extended memory = "
-memory_digits db "00000 KiB (BIOS, 24-bit limit)",13,10,0
+memory_digits db "00000 KiB (BIOS)",13,10,0
 memory_arenas_msg db "vm0: process arenas "
 memory_low_msg db "in conventional memory",13,10,0
 %ifdef CF_COMMAND_OVERLAYS

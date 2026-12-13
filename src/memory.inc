@@ -11,8 +11,13 @@ kbc_input_ready:
     clc
     ret
 
-; Write CX zero-padded decimal digits ending at DS:DI.
+; Format AX in a CX-byte decimal field ending at DS:DI.
 boot_decimal:
+    push di
+    sub di, cx
+    inc di
+    mov si, di
+    pop di
     mov bx, 10
 .digits:
     xor dx, dx
@@ -20,7 +25,19 @@ boot_decimal:
     add dl, '0'
     mov [di], dl
     dec di
-    loop .digits
+    test ax, ax
+    loopnz .digits
+    inc di
+    xchg si, di
+    cmp si, di
+    je .done
+.shift:
+    lodsb
+    mov [di], al
+    inc di
+    test al, al
+    jnz .shift
+.done:
     ret
 
 memory_boot:
@@ -91,19 +108,15 @@ cpu_clock_log:
     mov al, [boot_cpu_mhz]
     test al, al
     jz .log
-    aam
-    add ax, 0x3030
-    xchg al, ah
-    cmp al, '0'
-    jne .digits
-    mov al, ' '
-.digits:
-    mov [cpu_clock_digits], ax
+    xor ah, ah
+    mov di, cpu_clock_digits+1
+    mov cx, 2
+    call boot_decimal
     mov si, cpu_clock_msg
 .log:
     jmp boot_log
 
-cpu_clock_unknown db "cpu0: PIT clock estimate unavailable",13,10,0
+cpu_clock_unknown db "cpu0: PIT estimate unavailable",13,10,0
 cpu_clock_msg db "cpu0: "
 cpu_clock_digits db "00 MHz (PIT estimate)",13,10,0
 %endif
