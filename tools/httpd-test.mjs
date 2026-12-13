@@ -73,6 +73,8 @@ try {
   if (lua) {
     await command('mv /spool/lua-test /spool/bin/lua10', 'at286% ');
     await command('/spool/bin/lua10', 'usage: lua10');
+    await command('echo test input | /spool/bin/lua10 /usr/src/examples/lua/filter.lua',
+      '\r\ninput: test input\r\n');
   }
   await command('cc -o /spool/bin/httpd /usr/src/ports/extra/httpd.c', 'cc: wrote /spool/bin/httpd');
   await command('cc -o /spool/bin/atinfo-json /usr/src/ports/extra/atinfo-json.c', 'cc: wrote /spool/bin/atinfo-json');

@@ -157,6 +157,9 @@
 +   }
 +   instruction_budget--;
 +  }
+@@ -719 +737 @@
+- tag(top) = T_NIL;
++ tag(top++) = T_NIL;
 @@ -924 +942 @@
 -  if      (lua_isnumber(obj))    printf("%g\n",lua_getnumber (obj));
 +  if      (lua_isnumber(obj))    puts(lua_getstring(obj));

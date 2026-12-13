@@ -13,7 +13,7 @@ FLAGS = -std=gnu89 -march=i286 -mcmodel=tiny -mcdecl -mprotected-mode \
 INCLUDES = -I$(PORT) -I$(BUILD)/src -I$(BUILD)/layout/include -Irootfs/usr/include
 MODULES = hash inout lex_yy opcode table y_tab
 OBJECTS = $(addprefix $(BUILD)/,$(addsuffix .o,$(MODULES))) \
-	$(BUILD)/run.o $(BUILD)/port.o $(BUILD)/ctype.o
+	$(BUILD)/run.o $(BUILD)/port.o $(BUILD)/io.o $(BUILD)/ctype.o
 HEADERS = $(wildcard rootfs/usr/include/*.h rootfs/usr/include/sys/*.h)
 
 .PHONY: all prepare
@@ -32,7 +32,10 @@ $(BUILD)/sources.stamp: $(LUA_ARCHIVE) $(PORT)/prepare.mjs $(PORT)/286bsd.patch
 	touch "$@"
 
 $(BUILD)/layout/crt.asm: $(SHELL_IMAGE) $(PORT)/Makefile tools/ia16.mjs $(wildcard tools/ia16-*)
-	$(NODE) tools/ia16.mjs layout "$(SHELL_IMAGE)" "$(BUILD)/layout" --large-text --heap-bss
+	@mkdir -p "$(BUILD)"
+	@set -e; stage="$(BUILD)/layout.$$$$"; trap 'rm -rf "$$stage"' EXIT; \
+	    $(NODE) tools/ia16.mjs layout "$(SHELL_IMAGE)" "$$stage" --large-text --heap-bss; \
+	    rm -rf "$(BUILD)/layout"; mv "$$stage" "$(BUILD)/layout"
 
 $(BUILD)/crt.o: $(BUILD)/layout/crt.asm
 	$(NASM) -I "$(BUILD)/layout/" -f elf32 -o "$@" "$<"
@@ -41,6 +44,9 @@ $(BUILD)/run.o: $(PORT)/run.c $(PORT)/port.h $(BUILD)/sources.stamp $(BUILD)/lay
 	$(IA16_CC) $(FLAGS) $(INCLUDES) -c "$<" -o "$@"
 
 $(BUILD)/port.o: $(PORT)/port.c $(PORT)/port.h $(BUILD)/layout/crt.asm $(HEADERS)
+	$(IA16_CC) $(FLAGS) $(INCLUDES) -c "$<" -o "$@"
+
+$(BUILD)/io.o: $(PORT)/io.c $(PORT)/port.h $(BUILD)/sources.stamp $(BUILD)/layout/crt.asm $(HEADERS)
 	$(IA16_CC) $(FLAGS) $(INCLUDES) -c "$<" -o "$@"
 
 $(BUILD)/ctype.o: $(BUILD)/layout/crt.asm $(HEADERS)

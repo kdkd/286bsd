@@ -27,6 +27,7 @@ int main(int argc, char **argv)
         if (argc != 5) return 2;
         return cgi(argv);
     }
+    if (lua_stdio_open()) return 1;
     if (lua_dofile(argv[1]))
         return 1;
     for (arg = 2; arg < argc; arg++) {
