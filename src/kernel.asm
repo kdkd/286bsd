@@ -869,8 +869,10 @@ dos_loader_options:
     cmp byte [si+2], ':'
     jne .usage
     add si, 3
+%ifdef CF_DOS_IMAGE
     cmp al, 'I'
     je .image
+%endif
     cmp al, 'B'
     jne .usage
     cmp byte [boot_serial_rate], 0
@@ -910,15 +912,11 @@ dos_loader_options:
     rep movsb
     pop si
     jmp .options
+%ifdef CF_DOS_IMAGE
 .image:
-    cmp byte [dos_image_path], 0
+    cmp byte [dos_image_selected], 0
     jne .usage
-    mov di, dos_image_path
-    mov bx, si
-    mov si, dos_image_prefix
-    mov cx, dos_image_prefix_bytes
-    rep movsb
-    mov si, bx
+    mov di, cf_image_name
     xor cx, cx
 .image_base:
     lodsb
@@ -961,7 +959,9 @@ dos_loader_options:
     jc .usage
     xor al, al
     stosb
+    inc byte [dos_image_selected]
     jmp .options
+%endif
 .argument_end:
     cmp byte [si], ' '
     je .end_ok
@@ -992,11 +992,12 @@ dos_loader_options:
 dos_serial_rates:
     db 96,"1200",0,48,"2400",0,24,"4800",0,12,"9600",0
     db 6,"19200",0,3,"38400",0,2,"57600",0,1,"115200",0,0
+%ifdef CF_DOS_IMAGE
 dos_serial_usage db "Use /B:RATE and /I:NAME.IMG.",13,10,"$"
-dos_image_prefix db FAT_MOUNT_PATH,"/"
-dos_image_prefix_end:
-dos_image_prefix_bytes equ dos_image_prefix_end-dos_image_prefix
 dos_image_extension db "IMG"
+%else
+dos_serial_usage db "Use /B:RATE.",13,10,"$"
+%endif
 %endif
 
 %ifndef CF_ROOT

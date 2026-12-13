@@ -34,7 +34,7 @@ cf_root_boot:
     cmp word [swap_sector+510], 0xaa55
     jne .missing
 %ifdef CF_DOS_IMAGE
-    cmp byte [dos_image_path], 0
+    cmp byte [dos_image_selected], 0
     jne .file
 %endif
     mov si, swap_sector+446

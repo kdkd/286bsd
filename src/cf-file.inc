@@ -4,10 +4,6 @@ cf_file_mount:
     call fat_mount_primary
     jc .bad
     mov si, cf_file_name
-    cmp byte [dos_image_path], 0
-    je .lookup
-    mov si, dos_image_path
-.lookup:
     call fat_lookup
     jc .bad
     cmp ax, FS_FAT
@@ -130,11 +126,13 @@ cf_file_transfer:
     ret
 
 cf_file_name db FAT_MOUNT_PATH,"/"
+; The DOS option parser can replace the default basename before boot.
 %ifdef NO_NIC
-cf_default_image db "286BSD.IMG",0
+cf_image_name db "286BSD.IMG",0
 %else
-cf_default_image db "286NET.IMG",0
+cf_image_name db "286NET.IMG",0
 %endif
+    times 13-($-cf_image_name) db 0
 
 ; Protected-mode mount reporting can reuse the DOS PSP command tail.
 dos_image_report equ 0x80
@@ -154,10 +152,7 @@ dos_image_log_build:
     mov si, dos_image_report_prefix
     mov cx, dos_report_prefix_bytes
     rep movsb
-    mov si, cf_default_image
-    cmp byte [dos_image_path], 0
-    je .name
-    mov si, dos_image_path+dos_image_prefix_bytes
+    mov si, cf_image_name
 .name:
     lodsb
     test al, al

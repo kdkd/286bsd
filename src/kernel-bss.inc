@@ -241,7 +241,9 @@ serial_port resw 1
 %endif
 %ifdef CF_COMMAND_OVERLAYS
 boot_serial_rate resb 8          ; Divisor, up to six digits, and a NUL.
-dos_image_path resb dos_image_prefix_bytes+13
+%ifdef CF_DOS_IMAGE
+dos_image_selected resb 1
+%endif
 boot_cpu_mhz resb 1
 npx_state resb 1                 ; 0 unprobed, 1 available, -1 unavailable
 npx_word resw 1
