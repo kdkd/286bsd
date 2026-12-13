@@ -7,7 +7,12 @@ const DONT = 254;
 const IAC = 255;
 const ECHO = 1;
 const SGA = 3;
+const TTYPE = 24;
 const NAWS = 31;
+const TTYPE_IS = 0;
+const TTYPE_SEND = 1;
+const terminalType = Buffer.from([IAC, SB, TTYPE, TTYPE_IS,
+  ...Buffer.from('xterm', 'ascii'), IAC, SE]);
 
 function escapeData(bytes) {
   if (!bytes.includes(IAC)) return bytes;
@@ -22,6 +27,7 @@ function escapeData(bytes) {
 export function telnet(send) {
   const local = new Set();
   const remote = new Set();
+  const suboption = [];
   let state = 'data';
   let verb;
   let columns = 80;
@@ -49,7 +55,7 @@ export function telnet(send) {
     } else if (verb === WONT) {
       if (remote.delete(number)) option(DONT, number);
     } else if (verb === DO) {
-      if (number !== SGA && number !== NAWS) option(WONT, number);
+      if (number !== SGA && number !== NAWS && number !== TTYPE) option(WONT, number);
       else if (!local.has(number)) {
         local.add(number);
         option(WILL, number);
@@ -76,8 +82,10 @@ export function telnet(send) {
             else output[length++] = byte;
             break;
           case 'command':
-            if (byte === SB) state = 'subnegotiation';
-            else if (byte >= WILL && byte <= DONT) {
+            if (byte === SB) {
+              suboption.length = 0;
+              state = 'subnegotiation';
+            } else if (byte >= WILL && byte <= DONT) {
               verb = byte;
               state = 'option';
             } else {
@@ -91,9 +99,21 @@ export function telnet(send) {
             break;
           case 'subnegotiation':
             if (byte === IAC) state = 'subcommand';
+            else if (suboption.length < 3) suboption.push(byte);
             break;
           case 'subcommand':
-            state = byte === SE ? 'data' : 'subnegotiation';
+            if (byte === SE) {
+              if (suboption.length === 2 && suboption[0] === TTYPE &&
+                  suboption[1] === TTYPE_SEND && local.has(TTYPE)) {
+                send(terminalType);
+              }
+              state = 'data';
+            } else {
+              // The request takes two bytes. Escaped data and other IAC
+              // commands inside it cannot form a terminal-type request.
+              suboption.length = 3;
+              state = 'subnegotiation';
+            }
             break;
         }
       }

@@ -47,6 +47,6 @@ and the guest. Anyone who can open the demo page can attempt a guest
 login, so use a dedicated demo image and put any audience restrictions
 on the HTTPS proxy. [Caddy reverse proxy documentation](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
 
-The browser terminal uses xterm.js. Its relay handles Telnet option
-negotiation and reports the browser terminal's dimensions to 286BSD.
-[xterm.js documentation](https://xtermjs.org/docs/) and [Telnet protocol](https://www.rfc-editor.org/rfc/rfc854.html)
+The browser terminal uses xterm.js. Its Telnet relay reports `TERM=xterm`
+and forwards changes in the browser terminal's dimensions to 286BSD.
+[xterm.js documentation](https://xtermjs.org/docs/), [Telnet terminal type](https://www.rfc-editor.org/rfc/rfc1091.html)
