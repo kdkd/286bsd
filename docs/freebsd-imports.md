@@ -30,6 +30,10 @@ source and manual are under `/usr/src/freebsd-2.2.8`.
 The 6 MHz IBM AT built the port in 4.68 seconds and produced the same
 3,596-byte executable as the QEMU build.
 [FreeBSD 2.2.8 unifdef source](https://cgit.freebsd.org/src/tree/usr.bin/unifdef/unifdef.c?h=release/2.2.8)
+The packaged `locate` searches a compressed index of system files and
+source paths. It reads the FreeBSD 2.2.8 pathname database format.
+`locate.code` builds a compatible index from a list of absolute paths.
+[FreeBSD 2.2.8 locate source](https://cgit.freebsd.org/src/tree/usr.bin/locate?h=release/2.2.8)
 The unmodified `shar.sh` creates shell archives on CF. Run it with `sh`
 and pass a directory and its text files as separate relative operands.
 Run the resulting archive with `sh` from the extraction directory.

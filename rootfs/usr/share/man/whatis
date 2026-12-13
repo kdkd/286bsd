@@ -79,6 +79,7 @@ jot(1) - print integer sequences or repeat a word
 lam(1) - laminate files side by side
 last(1) - display recent login sessions
 less(1) - display a file one screen at a time
+locate(1) - find pathnames in a compressed database
 ls(1) - list directory contents
 lseek32(2) - reposition a file with a two-word offset
 m4(1) - expand text macros

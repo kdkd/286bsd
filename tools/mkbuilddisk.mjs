@@ -11,6 +11,7 @@ import {
   vtSwapGeometryOffset, vtSwapLba, vtSwapMagic,
 } from './cf-layout.mjs';
 import { shellSource } from './mkshell.mjs';
+import { locateDatabase } from './locate-db.mjs';
 
 const args = process.argv.slice(2);
 const bootstrapLba = 1024;
@@ -343,6 +344,7 @@ if (companion) {
       embeddedShell: Boolean(root && !shell),
       kernelEnd,
       shellIncludes,
+      network: Boolean(shell?.netStore),
       mainLimit: sourceMainLimit,
       tailLimit: partitionSectors,
     });
@@ -518,7 +520,7 @@ function shellImportFiles(imports, overlays, directory = '', relinks = new Map()
 function writeSourceTree(fd, {
   forDos = false, compact = false, afterRoot = rootSourceLba, extraStart = sourceExtraLba,
   extraLimit = sourceLba, embeddedShell = false, kernelEnd, shellIncludes = [],
-  mainLimit = spoolLba, tailLimit = volumeSectors,
+  mainLimit = spoolLba, tailLimit = volumeSectors, network = false,
 } = {}) {
   const records = [];
   function file(local, guest) {
@@ -593,7 +595,7 @@ function writeSourceTree(fd, {
       });
     }
     if (cfWide) {
-      const hostTools = new Set(['console.mjs', 'deep.mjs', 'release.mjs', 'smoke.mjs']);
+      const hostTools = new Set(['console.mjs', 'deep.mjs', 'locate-db.mjs', 'release.mjs', 'smoke.mjs']);
       tree('tools', '/usr/src/tools', (path) =>
         !path.endsWith('-test.mjs') && !hostTools.has(path.split('/').at(-1)));
     }
@@ -601,7 +603,8 @@ function writeSourceTree(fd, {
     for (const path of sourceBackedRootFiles) {
       records.push({ path, kind: 10, content: readFileSync('rootfs' + path) });
     }
-    const hostSources = new Set(['/usr/src/freebsd-2.2.8/gnu', '/usr/src/freebsd-2.2.8/usr.bin/pr']);
+    const hostSources = new Set(['/usr/src/freebsd-2.2.8/gnu',
+      '/usr/src/freebsd-2.2.8/usr.bin/locate', '/usr/src/freebsd-2.2.8/usr.bin/pr']);
     tree('vendor/freebsd-2.2.8', '/usr/src/freebsd-2.2.8', (path) => !hostSources.has(path));
   }
   const portBin = process.env.BSD286_PORT_BIN_DIR;
@@ -616,6 +619,14 @@ function writeSourceTree(fd, {
         throw new Error('Invalid 286BSD executable: ' + entry.name);
       }
       records.push({ path: '/usr/local/bin/' + entry.name, kind: 7, content });
+    }
+    if (records.some(entry => entry.path === '/usr/local/bin/locate')) {
+      const paths = execFileSync(process.execPath, ['tools/rootfs.mjs', network ? '--paths-net' : '--paths'],
+        { encoding: 'utf8' }).trimEnd().split('\n');
+      const path = '/var/db/locate.database';
+      records.push({ path: '/var/db', kind: 1 });
+      const content = locateDatabase([...paths, ...records.map(entry => entry.path), path]);
+      records.push({ path, kind: 10, content });
     }
   }
   records.sort((a, b) => Buffer.compare(Buffer.from(a.path), Buffer.from(b.path)));

@@ -209,21 +209,31 @@ if (diskMode === '--disk' || diskMode === '--disk-extra') {
     node.diskBytes.copy(disk, offset + node.diskOffset);
   }
   process.stdout.write(disk);
+} else if (diskMode === '--paths' || diskMode === '--paths-net') {
+  const network = diskMode === '--paths-net';
+  const features = residentFeatures(network);
+  for (const { name, atPath, feature, kind } of nodes) {
+    if (feature && !features.has(feature)) continue;
+    if (kind === 'FS_KERNEL' || kind === 'FS_BOOTSTRAP') continue;
+    if (/^\/(?:home|root)\//.test(name)) continue;
+    process.stdout.write((network ? name : atPath ?? name) + '\n');
+  }
 } else if (diskMode === '--resident' || diskMode === '--resident-net') {
   process.stdout.write(assembly(diskMode));
 } else {
   writeGeneratedFile(process.argv[2], assembly());
 }
 
+function residentFeatures(network) {
+  return new Set(['CF_COMMAND_OVERLAYS', 'CF_EXTENDED_IO', 'CF_ROOT', 'SHELL_FULL',
+    network ? 'CF_NATIVE_SOCKETS' : 'NO_NIC']);
+}
+
 function assembly(resident = false) {
-  const residentFeatures = new Set(['CF_COMMAND_OVERLAYS', 'CF_EXTENDED_IO', 'CF_ROOT', 'NO_NIC', 'SHELL_FULL']);
-  if (resident === '--resident-net') {
-    residentFeatures.delete('NO_NIC');
-    residentFeatures.add('CF_NATIVE_SOCKETS');
-  }
+  const features = residentFeatures(resident === '--resident-net');
   function variant(feature, body, otherwise = []) {
     if (!feature) return body;
-    if (resident) return residentFeatures.has(feature) ? body : otherwise;
+    if (resident) return features.has(feature) ? body : otherwise;
     return [`%ifdef ${feature}`, ...body, ...(otherwise.length ? ['%else', ...otherwise] : []), '%endif'];
   }
   function packedName(path, prefix) {

@@ -962,8 +962,10 @@ sh /usr/src/ports/install-server.sh
 
 Both installers also work on a fresh writable CF image with spool
 subdirectories. The server installer builds the workstation tools and its
-own network programs in one pass. Use `export PATH=/spool/bin` to run
-locally rebuilt tools by name.
+own network programs. Pass `-n` to the server installer to build only
+the network programs. The release builder collects each batch before
+starting the next so they can share the writable file slots.
+Use `export PATH=/spool/bin` to run locally rebuilt tools by name.
 Use `cal` to print the month from the hardware clock, or `cal -y` for
 the current year. `cal YEAR` prints all twelve months in columns, and
 `cal MONTH YEAR` shows one month. It accepts years 1 through 9999 and

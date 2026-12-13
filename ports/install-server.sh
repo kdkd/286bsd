@@ -1,4 +1,7 @@
-sh /usr/src/ports/install-workstation.sh || exit 1
+if test "$1" != -n
+then
+    sh /usr/src/ports/install-workstation.sh || exit 1
+fi
 cc -o /spool/bin/httpd /usr/src/ports/extra/httpd.c || exit 1
 cc -DGUEST_CGI -o /spool/bin/guesthttpd /usr/src/ports/extra/httpd.c || exit 1
 cc -o /spool/bin/ntpdate /usr/src/ports/extra/ntpdate.c || exit 1

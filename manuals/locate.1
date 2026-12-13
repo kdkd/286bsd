@@ -1,0 +1,40 @@
+LOCATE(1)                 286BSD General Commands                  LOCATE(1)
+
+NAME
+     locate - find pathnames in a compressed database
+
+SYNOPSIS
+     locate [-ci] [-d database] [-l limit] pattern
+     locate.code < path-list > database
+
+DESCRIPTION
+     locate prints the indexed paths that contain pattern. A pattern
+     with shell wildcard characters matches the whole pathname. Quote
+     it to keep the shell from expanding it before locate runs.
+
+     -c          Print the number of matching paths, up to 65,535.
+     -d database Read database. Use - for standard input.
+     -i          Ignore ASCII letter case.
+     -l limit    Stop after this many matches.
+
+     The packaged database is /var/db/locate.database. It indexes the
+     shipped system commands, files, manuals, and sources. Set
+     LOCATE_PATH or give -d to select another database.
+
+     locate.code reads absolute pathnames from standard input, one per
+     line, and writes a database to standard output. Paths may contain
+     up to 63 bytes. A sorted list usually compresses better.
+
+EXAMPLES
+     locate -l 10 kernel
+     locate '*/man1/locate.1'
+     find /usr/src -type f | locate.code > /usr/src.locate
+     locate -d /usr/src.locate -i clock
+
+EXIT STATUS
+     locate returns 0 if there are matches, 1 if there are none, and
+     2 on error. locate.code returns 0 on success.
+
+HISTORY
+     locate appeared in 4.4BSD. This version reads the FreeBSD 2.2.8
+     format with bigram tables and shared pathname prefixes.

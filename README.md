@@ -78,6 +78,7 @@ help
 uname -a
 meminfo -s
 ls -1 /usr/local/bin
+locate kernel.asm
 fortune
 reversi
 ```

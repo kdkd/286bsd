@@ -21,10 +21,11 @@ const serverOnly = serverOutput || xtideRelease;
 const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'join', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'bcd', 'caesar', 'calendar', 'column', 'comm', 'compress', 'diff', 'du', 'factor', 'fish', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'install', 'lam', 'look', 'm4', 'morse', 'nl', 'npxbench', 'number', 'paste', 'patch', 'pax', 'pig', 'pom', 'ppt', 'primes', 'random', 'rev', 'reversi', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
+const extraPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'bcd', 'caesar', 'calendar', 'column', 'comm', 'compress', 'diff', 'du', 'factor', 'fish', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'install', 'lam', 'locate', 'locate.code', 'look', 'm4', 'morse', 'nl', 'npxbench', 'number', 'paste', 'patch', 'pax', 'pig', 'pom', 'ppt', 'primes', 'random', 'rev', 'reversi', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
 const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'column', 'comm', 'compress', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'fetch-data', 'fetch-http', 'finger', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'guesthttpd', 'hangman', 'hd', 'httpd', 'install', 'irc', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'pig', 'pom', 'ppt', 'primes', 'printf', 'rdate', 'rev', 'reversi', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'timeserver', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
 const workstationPrograms = [...new Set([...ports, ...extraPorts, 'tr'])];
 const serverPrograms = [...new Set([...workstationPrograms, ...serverPorts])];
+const networkPrograms = serverPrograms.filter(name => !workstationPrograms.includes(name));
 const releasePath = '/root/bin:/spool/bin:/usr/local/bin';
 const longFortune = 'At midnight the operator wrote the new kernel to a spare card';
 const binaries = ['286AT.COM', '286BSD.COM', '286ATCF.COM', '286BSDCF.COM',
@@ -505,9 +506,8 @@ async function buildSpoolExport(image) {
     join(images, 'SPOOLGET.COM')]);
 }
 
-async function packagePrograms(image, seed, names, { net = 0, vtSwap = 0 } = {}) {
+async function collectPrograms(image, names, programs) {
   const disk = join(images, image);
-  const programs = mkdtempSync(join(staging, 'programs.'));
   for (const name of names) {
     run(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'bin/' + name, join(programs, name)]);
   }
@@ -518,6 +518,13 @@ async function packagePrograms(image, seed, names, { net = 0, vtSwap = 0 } = {})
     }
     await command('halt', 'System halted', false);
   });
+}
+
+async function packagePrograms(image, seed, names, {
+  net = 0, vtSwap = 0, programs = mkdtempSync(join(staging, 'programs.')),
+} = {}) {
+  const disk = join(images, image);
+  await collectPrograms(image, names.filter(name => !existsSync(join(programs, name))), programs);
   const installed = readDosPartition(disk);
   const repacked = buildImage('cf-boot', image + '.repacked', { net, split: 1, vtSwap, programs });
   transferInstalledState(repacked, seed, installed, 'build/shell-' + (net ? '' : 'at-') + 'cf-split.bin');
@@ -541,6 +548,15 @@ async function packagePrograms(image, seed, names, { net = 0, vtSwap = 0 } = {})
       '\r\nbefore\r\nchosen\r\nafter\r\n');
     assert.doesNotMatch(selected, /\r\n(?:skipped|#endif)\r\n/);
     await command('echo $?', '\r\n1\r\n');
+    await command('whatis locate', '\r\nlocate(1) - find pathnames in a compressed database\r\n');
+    await command('man -w locate', '\r\n/usr/share/man/man1/locate.1\r\n');
+    await command('locate /bin/sh', '\r\n/bin/sh\r\n');
+    await command('locate -i kernel.asm', '\r\n/usr/src/sys/kern/kernel.asm\r\n');
+    await command("locate -c '/usr/local/bin/locate*'", '\r\n2\r\n');
+    await command("printf '%s\\n' /etc/hosts /usr/src/clock.s | locate.code > /usr/locate-test.db");
+    await command('echo $?', '\r\n0\r\n');
+    await command('locate -d /usr/locate-test.db clock', '\r\n/usr/src/clock.s\r\n');
+    await command('rm /usr/locate-test.db');
     await command('whatis whereis', '\r\nwhereis(1) - find binaries, manuals, and sources\r\n');
     await command("printf 'quick apple, yellow rhythm QUEEN\\nEOF' | pig",
       '\r\nickquay appleway, yelloway ythmrhay EENQUay\r\nEOFwayat286% ');
@@ -603,12 +619,22 @@ try {
   const serverDisk = buildImage('cf-boot', serverImage, { net: 1, split: 1 });
   const serverSeed = readDosPartition(serverDisk);
   seedStory(serverDisk);
+  const compiled = mkdtempSync(join(staging, 'server-programs.'));
+  await bootImage(serverImage, async (command) => {
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    await command('sh /usr/src/ports/install-workstation.sh');
+    await command('echo $?', '\r\n0\r\n');
+    await command('halt', 'System halted', false);
+  });
+  // Export the workstation tools before compiling the network tools so
+  // the build can use the same writable file slots for both batches.
+  await collectPrograms(serverImage, workstationPrograms, compiled);
   await bootImage(serverImage, async (command) => {
     await command('srcmount', 'Mounted read-only /usr/src overlay');
     await command('mkdir /usr/www && cp /usr/src/examples/www/index.html /usr/www/index.html');
     await command('echo $?', '\r\n0\r\n');
-    const installed = await command('make -C /usr/src ports');
-    for (const name of [...serverPorts, 'tr']) {
+    const installed = await command('sh /usr/src/ports/install-server.sh -n');
+    for (const name of networkPrograms) {
       assert.ok(installed.includes('cc: wrote /spool/bin/' + name + '\r\n'), installed);
     }
     await command('echo $?', '\r\n0\r\n');
@@ -617,13 +643,9 @@ try {
       await command('write /root/rc.conf ifconfig_ne0=DHCP');
       await command('echo $?', '\r\n0\r\n');
     }
-    const files = await command('ls -1 /spool/bin');
-    for (const name of serverPrograms) {
-      assert.ok(files.includes(`\r\n${name}\r\n`), `Server build is missing ${name}`);
-    }
     await command('halt', 'System halted', false);
   });
-  const server = await packagePrograms(serverImage, serverSeed, serverPrograms, { net: 1 });
+  const server = await packagePrograms(serverImage, serverSeed, serverPrograms, { net: 1, programs: compiled });
   await bootImage(serverImage, async (command) => {
     if (xtideRelease) await command('cat /root/rc.conf', '\r\nifconfig_ne0=DHCP\r\n');
     await command('netstat', 'udp   *.514');
