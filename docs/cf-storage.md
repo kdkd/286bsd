@@ -161,9 +161,13 @@ the same probe reported that the manager was absent.
 ### Experimental Lo-tech EMS cache
 
 Run `make dos-cf-xtide-ems-cache` for a workstation loader and image in
-`build/xtide-ems`. The build expects a Lo-tech EMS board at I/O port
-`0x260` and a free page frame at `E000:0000`. The XTIDE controller
-uses port `0x300`. Check these addresses before using the image on hardware.
+`build/xtide-ems`. The default Lo-tech settings are I/O port `0x260` and
+page frame `0xe0000`. Match the board's jumpers with `EMS_PORT` and
+`EMS_FRAME` when building for another setup. For example, use
+`make dos-cf-xtide-ems-cache EMS_PORT=0x268 EMS_FRAME=0xd0000 DISK=build/ems-alt.img`
+for a board configured at `0x268` and `D000:0000`. Reserve the full
+64 KiB frame away from the VGA and XTIDE ROMs. The XTIDE controller uses
+port `0x300`.
 [Lo-tech board settings](https://www.lo-tech.co.uk/wiki/2MB-EMS-Board)
 
 The kernel checks 16 independent EMS pages and uses the first 16 KiB
@@ -191,6 +195,9 @@ same configuration. It kept a local variable, a modified static value,
 and its open input file's position. `swapctl` counted one transfer in
 each direction and zero CF swap sectors. The same fixture with the EMS
 board removed transferred five CF sectors in each direction.
+The alternate settings at `0x268` and `D000:0000` also restored the
+worker with zero CF swap transfers. With the EMS card removed and the
+XTIDE ROM at `D000:0000`, the same loader used CF for both transfers.
 
 ## Server source index in extended RAM
 

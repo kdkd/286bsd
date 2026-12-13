@@ -1,6 +1,5 @@
 %define RAM_CACHE_SLOTS (RAM_CACHE_KIB*2)
 %ifdef CF_EMS_CACHE
-    %define EMS_PAGE_PORT 0x260
     %define EMS_PAGES (RAM_CACHE_KIB/16)
     %define EMS_SWAP_PAGES (PROC_COUNT-TTY_COUNT)
     %if WORKER_BYTES > 16384
@@ -10,7 +9,7 @@
 
 ram_cache_init:
 %ifdef CF_EMS_CACHE
-    ; The experimental loader owns the first window at E000:0000.
+    ; The experimental loader owns the first window of the page frame.
     ; Save each word before testing that all the selected pages differ.
     pusha
     push es
@@ -255,7 +254,9 @@ ram_cache_report:
 
 ram_cache_capacity db ", capacity ",0
 %ifdef CF_EMS_CACHE
-ram_cache_boot db "ems0: Lo-tech at 0x260, page frame 0xe0000",13,10,0
+%defstr ems_port_text EMS_PAGE_PORT
+%defstr ems_frame_text EMS_PAGE_FRAME
+ram_cache_boot db "ems0: Lo-tech at ",ems_port_text,", page frame ",ems_frame_text,13,10,0
 ram_cache_on db "EMS CF cache hits ",0
 ram_cache_off db "EMS CF cache disabled",13,10,0
 ems_cache_changes db " KiB, bank switches ",0

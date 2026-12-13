@@ -13,6 +13,18 @@ org 0x100
     %ifdef CF_RAM_CACHE
         %error Select one RAM cache backend
     %endif
+    %ifndef EMS_PAGE_PORT
+        %define EMS_PAGE_PORT 0x260
+    %endif
+    %ifndef EMS_PAGE_FRAME
+        %define EMS_PAGE_FRAME 0xe0000
+    %endif
+    %if EMS_PAGE_PORT < 0x260 || EMS_PAGE_PORT > 0x26c || (EMS_PAGE_PORT & 3)
+        %error Lo-tech EMS ports must be 0x260, 0x264, 0x268, or 0x26c
+    %endif
+    %if EMS_PAGE_FRAME != 0xc0000 && EMS_PAGE_FRAME != 0xd0000 && EMS_PAGE_FRAME != 0xe0000
+        %error Lo-tech EMS page frames must start at 0xc0000, 0xd0000, or 0xe0000
+    %endif
     %define CF_MEMORY_CACHE 1
 %elifdef CF_RAM_CACHE
     %define CF_MEMORY_CACHE 1
@@ -2251,7 +2263,7 @@ gdt_suffix:
 %ifdef CF_RAM_CACHE
     dw 0xffff,0,0x9200,0
 %elifdef CF_EMS_CACHE
-    dw 0x3fff,0,0x920e,0       ; Lo-tech page frame at 0xe0000
+    dw 0x3fff,0,0x9200 | (EMS_PAGE_FRAME >> 16),0 ; First Lo-tech page window
 %endif
     src_cache_descriptor
 gdt_suffix_end:
