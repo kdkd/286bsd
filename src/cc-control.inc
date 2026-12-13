@@ -422,6 +422,16 @@ cc_jump_loop:
     mov ax, [U(cc_loop_start)]
     sub ax, di
     sub ax, 2
+%ifdef CF_COMMAND_OVERLAYS
+    ; Loop targets have already been emitted. A short jump ends one byte earlier.
+    cmp ax, -129
+    jb .emit
+    inc ax
+    mov ah, al
+    mov al, 0xeb
+    dec di
+.emit:
+%endif
     stosw
     clc
 .done:

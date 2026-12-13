@@ -530,10 +530,7 @@ cc_factor:
 .read:
     push ax
     mov al, 0xa1               ; mov ax, [address]
-    stosb
-    pop ax
-    stosw
-    clc
+    jmp short .emit_word
 .done:
     ret
 .constant:
@@ -541,6 +538,7 @@ cc_factor:
 .immediate:
     push ax
     mov al, 0xb8               ; mov ax, imm16
+.emit_word:
     stosb
     pop ax
     stosw

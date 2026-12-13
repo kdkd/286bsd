@@ -345,11 +345,7 @@ cc_update_global:
     call cc_room
     jc .done
     push ax
-    mov dx, ax
-    mov al, 0xa1               ; mov ax, [disp16]
-    stosb
-    mov ax, dx
-    stosw
+    call cc_factor.read
     call cc_compound_rhs
     pop ax
     jc .done
