@@ -1,3 +1,5 @@
+enum { FTP_TRANSFER_REJECTED = 2 };
+
 static int open_socket(char *addr)
 {
     int fd=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);
@@ -55,9 +57,19 @@ static int transfer(int ctrl, char *addr, int mode, char *path, int local)
     else if (mode==FTP_NAMES) command="NLST";
     else if (mode==FTP_DETAILS) command="LIST";
     else command="RETR";
-    if (!send_command(ctrl,command,path)) return failure();
+    if (!send_command(ctrl,command,path)) {
+        close(data);
+        return failure();
+    }
     n=reply(ctrl,FTP_REPLY);
-    if (n!=125 && n!=150) return failure();
+    if (n!=125 && n!=150) {
+        int status = failure();
+
+        /* A 421 reply closes the control connection. */
+        if (!close(data) && n>=400 && n<600 && n!=421)
+            return FTP_TRANSFER_REJECTED;
+        return status;
+    }
     input=data;
     output=local;
     if (mode==FTP_PUT) {
@@ -130,7 +142,7 @@ static int session(int ctrl, char *addr)
 {
     char line[160];
     char *verb, *path, *local;
-    int mode, fd, status, terminal, skip_lf = 0;
+    int mode, fd, status, terminal, skip_lf = 0, failed = 0;
 
     terminal=isatty(0);
     while (1) {
@@ -179,12 +191,13 @@ static int session(int ctrl, char *addr)
         status=transfer(ctrl,addr,mode,path,fd);
         if (mode<FTP_NAMES) {
             if (close(fd)) status=1;
-            if (status && mode==FTP_GET) unlink(local);
+            if (status && mode==FTP_GET && unlink(local)) return failure();
         }
-        if (status) return status;
+        if (status == FTP_TRANSFER_REJECTED) failed = 1;
+        else if (status) return status;
     }
     if (send_command(ctrl,"QUIT","")) reply(ctrl,FTP_REPLY);
-    return 0;
+    return failed;
 }
 
 int main(int argc, char **argv)
@@ -238,5 +251,5 @@ int main(int argc, char **argv)
     }
     if (n!=230 || !send_command(ctrl,"TYPE","I") || reply(ctrl,FTP_REPLY)!=200) return failure();
     if (interactive) return session(ctrl,addr);
-    return transfer(ctrl,addr,mode,argv[first+2],mode!=FTP_PUT);
+    return transfer(ctrl,addr,mode,argv[first+2],mode!=FTP_PUT) != 0;
 }
