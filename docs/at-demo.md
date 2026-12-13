@@ -98,6 +98,13 @@ curl "http://$AT_IP/at-demo.txt"
 telnet "$AT_IP"
 ```
 
+On the packaged server, open `pico notes.txt` in the guest session.
+Ctrl-W finds text, Ctrl-O saves the file, and Ctrl-X returns to the shell.
+The physical AT passed this test after FreeDOS copied the old writable
+state to a new XTIDE image. The HTTP page matched its previous contents
+byte for byte, and the kernel reported zero ATA transfer errors.
+[AT console and Telnet output](ibm-at-transcript.txt)
+
 Run `time sievebench 256` in the Telnet session. While it runs,
 use `w` and `top -b` at the console to show both sessions and the running
 workload. Run the same sieve on the modern host with the following commands

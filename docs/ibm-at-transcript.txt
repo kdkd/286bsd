@@ -320,3 +320,40 @@ at286% cksum /usr/chunk-at
 
 The checksum matched the source. The test removed its files and
 reported zero ATA transfer errors.
+
+FreeDOS update and guest Telnet editing on the same IBM AT
+
+C:\>ZPXGET.COM /U C:\ZWTNEW.IMG C:\ZPXNEW.IMG
+SPOOLGET: copied and verified writable CF state
+C:\>ZPXNET.COM /B:9600 /I:ZPXNEW.IMG
+286BSD 5.40 (AT) #0
+cpu0: 80286, 16-bit protected mode
+cpu0: 6 MHz (PIT estimate)
+sio0: COM1 at 0x2f8, 9600 baud, 8N1
+npx0: 80287-compatible math coprocessor (BIOS)
+real memory  = 640 KiB conventional (BIOS)
+extended memory = 6016 KiB (BIOS)
+rootfs: ZPXNEW.IMG on DOS CF, read-only files loaded on demand
+msdosfs on /mnt/dos (read-only)
+at286% cksum /usr/www/index.html
+1750819055 422 /usr/www/index.html
+
+A second machine fetched the same 422 bytes over HTTP. The original
+ZWT loader and image stayed on the CF card.
+
+at286% realpath /usr/../etc/./hosts
+/etc/hosts
+at286% which pico
+/usr/local/bin/pico
+at286% pico pico-zpx-check.txt
+
+The guest pressed Ctrl-W, searched for needle, inserted X, saved with
+Ctrl-O, and exited with Ctrl-X.
+
+at286% cat pico-zpx-check.txt
+before Xneedle after
+at286% rm pico-zpx-check.txt
+at286% exit
+logout
+
+The serial console reported zero ATA transfer errors and synced the disk.

@@ -83,8 +83,9 @@ fortune
 reversi
 ```
 
-Try `ed` or `vi` to edit a file, `man sh` for shell commands, and `top`
-or `vmstat -s` to watch the machine. Boot the server in QEMU and run
+Try `pico notes.txt` or `vi notes.txt` to edit a file. Use `man sh` for
+shell commands and `top` or `vmstat -s` to watch the machine.
+Boot the server in QEMU and run
 `desk` in its VGA window for the desktop. On the populated disk image,
 `zrun /usr/midnight.z3` starts the bundled text adventure.
 
