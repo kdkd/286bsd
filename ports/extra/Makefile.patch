@@ -1,0 +1,6 @@
+S=/usr/src/ports/extra
+B=/spool/bin
+
+/spool/bin/patch: $(S)/patch-driver.c $(B)/patch-apply
+	cc -o $@ $<
+/spool/bin/patch-apply: $(S)/patch.c

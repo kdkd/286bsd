@@ -286,6 +286,9 @@ files, one for differences, and two on error.
 `patch OLD [DELTA] > NEW` applies normal or unified hunks for one file and
 checks the removed text and any context against the original. Omit
 `DELTA` to read the patch from standard input.
+Use `patch -o NEW OLD DELTA` to write to a temporary file beside `NEW`
+and rename it into place after every hunk succeeds. `NEW` can be `OLD`
+on a writable filesystem.
 
 The disk-loaded compiler accepts up to five arguments per C helper.
 Each argument can be an integer or a near character pointer.

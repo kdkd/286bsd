@@ -11912,10 +11912,22 @@ try {
       await command('echo $?', '\r\n0\r\n');
       await command('cmp -s /spool/replayed /spool/diff-new', prompt);
       await command('echo $?', '\r\n0\r\n');
+      await command('mkdir -p /spool/bin', prompt);
+      await command('make -f /usr/src/ports/extra/Makefile.patch', 'cc: wrote /spool/bin/patch\r\n');
+      await command('/spool/bin/patch -o /spool/replayed /spool/diff-new /spool/delta', 'patch: invalid delta');
+      await command('echo $?', '\r\n1\r\n');
+      await command('cmp -s /spool/replayed /spool/diff-new && echo kept', '\r\nkept\r\n');
+      await command('chmod +x /spool/diff-old', prompt);
+      await command('/spool/bin/patch -o /spool/diff-old /spool/diff-old < /spool/delta', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command('cmp -s /spool/diff-old /spool/diff-new && test -x /spool/diff-old && echo updated', '\r\nupdated\r\n');
+      const patchFiles = await command('ls -1a /spool', prompt);
+      assert.doesNotMatch(patchFiles, /\r\n\.p[0-9a-f]{5}\r\n/);
+      await command('rm /spool/bin/patch /spool/bin/patch-apply', prompt);
       for (const name of ['diff', 'patch', 'diff-old', 'diff-new', 'delta', 'replayed']) {
         await command('rm /spool/' + name, prompt);
       }
-      console.log('Passed: normal and unified diffs exchange exact CF bytes with host patch and reject mismatched input.');
+      console.log('Passed: normal and unified diffs exchange exact CF bytes with host patch, and patch stages named output.');
       await command('man 1 nc', 'exchange bytes over TCP', false);
       await expect('--More--', false);
       guest.stdin.write('q');

@@ -1020,10 +1020,11 @@ first match or `what -q FILE` for the strings alone.
 [FreeBSD what(1)](https://man.freebsd.org/cgi/man.cgi?query=what&sektion=1)
 `stat FILE` reports the type and full 32-bit length. Use `stat -f %z FILE`
 to print only the length in bytes.
-Use `patch OLD DELTA > NEW` to apply a normal or unified diff and check
-its context against the old file. `patch OLD < DELTA > NEW` reads the
-delta from standard input. Check the exit status before replacing the
-original. A failed patch can leave partial output in `NEW`.
+Use `patch -o NEW OLD DELTA` to apply a normal or unified diff and check
+its context against the old file. `patch -o OLD OLD < DELTA` updates
+the original in place after all hunks succeed. The output retains the
+old file's execute bit. To stream the result, leave out `-o` or pass
+`-o -` and check the exit status before using the result.
 `tar -tf ARCHIVE` lists a V7 or USTAR archive. `tar -xOf ARCHIVE MEMBER`
 copies one member to standard output. Use `tar -cf - PATH ...` to create
 an archive or `tar -xf ARCHIVE` to extract it. See `man tar`.
