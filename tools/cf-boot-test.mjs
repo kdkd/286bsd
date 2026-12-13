@@ -9885,6 +9885,13 @@ async function checkExpand(serial) {
     await command('cat /spool/tabs-one | /spool/expand -t4 > /spool/expanded', prompt);
     const pipeline = await command('uuencode /spool/expanded EXPANDED', '\r\nend\r\n');
     assert.deepEqual(decodeUu(pipeline, 'EXPANDED'), expanded);
+    for (const options of ['-t 2,5', '-2,5']) {
+      await command('/spool/expand ' + options + ' /spool/tabs-one > /spool/expanded', prompt);
+      const result = await command('uuencode /spool/expanded EXPANDED', '\r\nend\r\n');
+      assert.deepEqual(decodeUu(result, 'EXPANDED'), Buffer.from('A \0\xff\r\nabcd\b  Z\n', 'latin1'));
+    }
+    await command('/spool/expand -t 5,2 /spool/tabs-one', 'usage: expand');
+    await command('echo $?', '\r\n2\r\n');
     await command('/spool/expand -t 32768', 'usage: expand');
     await command('echo $?', '\r\n2\r\n');
   });

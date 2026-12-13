@@ -1053,9 +1053,10 @@ files, redirected input, or a pipe.
 Use `uudecode -o /spool/data.bin /mnt/dos/DATA.UUE` to recover a binary
 from text on the DOS card. The decoder accepts the guest's `uuencode`
 output and can write bytes to a pipeline with `-p`.
-The CF workstation includes `expand -t WIDTH [FILE ...]`, with support
-for redirected and piped input. It builds natively using `getopt` and
-`isdigit` and leaves bytes outside tab expansion unchanged.
+The CF workstation includes `expand -t TABLIST [FILE ...]`. Use one
+number for recurring stops, or a list such as `expand -t 4,12,20` for
+specific columns. After the last explicit stop, each tab becomes a
+space. Input may come from files, redirection, or a pipe.
 The CF port of `colrm` reads fixed-size blocks and accepts columns beyond
 32,767, including tabs and backspaces that cross that boundary.
 The separate `/usr/src/ports/echo.c` port can be compiled as `bsd-echo`.

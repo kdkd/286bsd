@@ -4,7 +4,8 @@ NAME
      expand, unexpand - expand tabs to spaces, and vice versa
 
 SYNOPSIS
-     expand [-tabstop] [-tab1,tab2,...,tabn] file ...
+     expand [-t tablist] [file ...]
+     expand [-tabstop | -tab1,tab2,...,tabn] [file ...]
      unexpand [-a] file ...
 
 DESCRIPTION
@@ -16,7 +17,9 @@ DESCRIPTION
 
      If a single tabstop argument is given, then tabs are set tabstop spaces
      apart instead of the default 8.  If multiple tabstops are given then
-     the tabs are set at those specific columns.
+     the tabs are set at those specific columns. Beyond the last stop,
+     each tab becomes one space. The CF command accepts comma-separated
+     or space-separated lists with -t.
 
      Unexpand puts tabs back into the data from the standard input or the
      named files and writes the result on the standard output.
