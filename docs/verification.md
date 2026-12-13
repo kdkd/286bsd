@@ -291,6 +291,17 @@ model with 2 MiB of RAM. It copied all six project files in a shell loop,
 recorded `i286-local-286bsd5.40` in Makefile, then used native `make` and
 `cc` to build and run the example.
 
+The 1.2 MB and 1.44 MB release floppies both reached the shell on the
+DOSBox-X 80286 model with 640 KiB conventional memory and no extended
+memory. QEMU with 640 KiB allocated also ran `uname -a`, read the system
+welcome message, and wrote and read a file in `/tmp` on both images.
+
+The FreeDOS update fixture merges writable files and snapshots from a
+24,064-sector image into a 24,320-sector release image. It checks the
+new image's read-only sectors and both original files, then boots the
+merged result. The refresh mode also replaces the bundled programs and
+manuals with the versions from the new release.
+
 The ATA recovery test throttles QEMU's disposable CF disk until a read
 times out. It removes the throttle and checks that the same source file
 returns the original checksum without a reboot. The driver reports the
