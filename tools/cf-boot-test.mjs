@@ -3896,7 +3896,7 @@ async function checkNestedScripts(serial) {
     await command('sh /spool/fault-outer.sh', 'kernel: user task faulted, restarting shell');
     for (let index = 0; index < 2; index++) {
       const recursive = await command('. /spool/self.sh', 'sh: no space for another sourced file');
-      assert.equal(recursive.match(/\r\nlevel(?=\r\n)/g)?.length, 5, recursive);
+      assert.equal(recursive.match(/\r\nlevel(?=\r\n)/g)?.length, 7, recursive);
       await command('echo $?', '\r\n1\r\n');
     }
     const nested = await command('sh /spool/parent.sh', '\r\nparent-exit\r\n');
@@ -6873,7 +6873,7 @@ async function checkSubshellGroups(serial) {
     ].join('\n')],
     ['scope-frames.sh', [
       ...Array.from({ length: 6 }, (_, index) => `P${index}=${'a'.repeat(112)}`),
-      '(R=' + 'b'.repeat(106) + '; ((echo skipped); echo pressure=$?); echo mid=$?)',
+      '(R=' + 'b'.repeat(106) + '; ((((echo bad))); echo pressure=$?); echo mid=$?)',
       'echo caller=$?', '(echo reusable)', 'echo preserved=${R:-yes}', '',
     ].join('\n')],
     ['scope-pipe.sh', [
@@ -6905,7 +6905,7 @@ async function checkSubshellGroups(serial) {
       assert.doesNotMatch(output, /skipped|invalid|no space/);
       const pressure = await command('sh /spool/scope-frames.sh', '\r\npreserved=yes\r\n');
       assert.match(pressure, /no room for shell state\r\npressure=1\r\nmid=0\r\ncaller=0\r\nreusable\r\n/);
-      assert.doesNotMatch(pressure, /skipped/);
+      assert.doesNotMatch(pressure, /\r\nbad\r\n/);
       const piped = await command('sh /spool/scope-pipe.sh', '\r\npreserved\r\n');
       for (const line of ['group-condition', 'grouped', 'pipe-status=0:outside', 'brace-pipe', '1538',
         'spill-status=0', 'sh: use simple commands in the first pipeline group']) {

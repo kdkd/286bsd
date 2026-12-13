@@ -268,11 +268,18 @@ NE2000. A LAN client received the report in about 1.6 seconds. HEAD
 returned an empty body, and the reported slot counts matched `df -i` on
 the serial console.
 
-The raw CF update test builds the server and installs it from the guest,
-boots the alternate slot, and compiles and runs a program there. It
-checks that the original boot sector and kernel stay intact, that user
-files survive both boots, and that a corrupt alternate kernel selects
-the original slot.
+The raw CF update test starts `make buildworld` from nested shell scripts
+and interrupts it after the compiler checkpoint. After reboot, it resumes
+the build and checks the compiler outputs against their saved checksums.
+It installs the result from the guest, boots the alternate slot, and
+compiles and runs a program there. The test also checks that user files
+and the original boot sector and kernel survive, and verifies fallback
+after corrupting the alternate kernel.
+
+A separate DOSBox-X run used the 80286 CPU model and 8 MiB of emulated
+RAM. `make buildworld` ran from `rc.local` in 185.27 guest seconds, and
+`make installworld` prepared slot B. The second boot selected slot B,
+read a file saved on the first boot, and compiled and ran `hello.c`.
 
 The ATA recovery test throttles QEMU's disposable CF disk until a read
 times out. It removes the throttle and checks that the same source file

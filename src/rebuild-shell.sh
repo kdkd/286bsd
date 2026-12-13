@@ -22,15 +22,19 @@ if [ "${1:-}" = -n ]; then
 fi
 
 if [ "$#" -gt 1 ]; then
-    echo "usage: rebuild-shell.sh [-n] [overlay|all] or rebuild-shell.sh -n [-f flags] world|kernel|clean"
+    echo "usage: rebuild-shell.sh [-n] [overlay|all] or rebuild-shell.sh -n [-f flags] world|resume|kernel|clean"
     exit 2
 fi
 part=${1:-all}
 world=no
-if [ "$part" = world ]; then
+resume=no
+if [ "$part" = world ] || [ "$part" = resume ]; then
     if [ "$obj" = /spool ]; then
-        echo "rebuild-shell: use -n world to build the server"
+        echo "rebuild-shell: use -n $part to build the server"
         exit 2
+    fi
+    if [ "$part" = resume ]; then
+        resume=yes
     fi
     part=all
     world=yes
@@ -63,6 +67,7 @@ case "$part" in
         rm -f "$obj/linked-shell.inc" "$obj/kernel-relocs.inc" "$obj/resident-relocs.inc"
         rm -f "$obj/resident-link.inc" "$obj/resident-link.new" "$obj/resident-map.sym" "$obj/resident-check.inc"
         rm -f "$obj/cc-link.inc" "$obj/cc-library-link.inc" "$obj/cc-layout.sym" "$obj/cc-library.sym"
+        rm -f "$obj/cc-ready" "$obj/cc-ready.new" "$obj/cc-dir" "$obj/cc-dir.new"
         rm -f "$obj/resident.sym" "$obj/runtime.sym" "$obj/cc-lib.ovl" "$obj/as-storage.ovl"
         rm -f "$obj/cc.sym" "$obj/cc.ovl" "$obj/make.sym" "$obj/make.ovl" "$obj/as.sym" "$obj/as.ovl"
         rm -f "$obj/files.sym" "$obj/files.ovl" "$obj/editor.sym" "$obj/editor.ovl"
@@ -86,7 +91,7 @@ case "$part" in
     all)
         if [ "$obj" = /spool ]; then
             make -f /usr/src/sys/kern/Makefile.at native-as-storage
-        else
+        elif [ "$resume" = no ]; then
             mkdir -p "$obj"
         fi
         ;;
@@ -106,11 +111,45 @@ case "$part" in
         ;;
 esac
 
+if [ "$resume" = yes ]; then
+    if ! cmp -s "$obj/cc-ready" /etc/build-id; then
+        echo "rebuild-shell: no compiler checkpoint for this source image"
+        exit 1
+    fi
+    if ! pwd | cmp -s - "$obj/cc-dir"; then
+        echo "rebuild-shell: compiler checkpoint belongs to another directory"
+        exit 1
+    fi
+    for output in cc.sym cc.ovl cc-lib.ovl cc-link.inc cc-library-link.inc
+    do
+        if [ ! -s "$obj/$output" ]; then
+            echo "rebuild-shell: compiler checkpoint is missing $output"
+            exit 1
+        fi
+    done
+    if [ ! -x /spool/symdefs ]; then
+        echo "rebuild-shell: compiler checkpoint is missing symdefs"
+        exit 1
+    fi
+    echo "Reusing the completed compiler build."
+fi
 if [ "$obj" != /spool ]; then
     rm -f "$obj/ready" "$obj/install"
 fi
-if [ "$part" = all ] || [ "$part" = cc ]; then
-    make -f /usr/src/sys/kern/Makefile.cc OBJ="$obj" FLAGS="$flags" native-link-cc
+if [ "$resume" = no ]; then
+    if [ "$part" = all ] || [ "$part" = cc ]; then
+        if [ "$obj" != /spool ]; then
+            rm -f "$obj/cc-ready" "$obj/cc-ready.new" "$obj/cc-dir" "$obj/cc-dir.new" || exit 1
+        fi
+        make -f /usr/src/sys/kern/Makefile.cc OBJ="$obj" FLAGS="$flags" native-link-cc
+        if [ "$obj" != /spool ]; then
+            eval "pwd > $obj/cc-dir.new" || exit 1
+            mv "$obj/cc-dir.new" "$obj/cc-dir" || exit 1
+            cp /etc/build-id "$obj/cc-ready.new" || exit 1
+            mv "$obj/cc-ready.new" "$obj/cc-ready" || exit 1
+            echo "Saved the compiler checkpoint."
+        fi
+    fi
 fi
 if [ "$obj" != /spool ] && [ "$part" = all ]; then
     make -f /usr/src/sys/kern/Makefile.net-shell RESIDENT_FLAGS="$as_progress" native-resident-map

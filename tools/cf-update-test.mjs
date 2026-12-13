@@ -24,16 +24,17 @@ async function run(work) {
     output += chunk;
     process.stdout.write(chunk);
   });
-  async function command(line, pattern, timeout = 15000) {
+  async function command(line, pattern, timeout = 15000, waitForPrompt = true) {
     if (line) {
       output = '';
       guest.stdin.write(line + '\r');
     }
     const until = Date.now() + timeout;
-    while (!output.endsWith('at286% ') && guest.exitCode === null && Date.now() < until) {
+    const ready = () => waitForPrompt ? output.endsWith('at286% ') : pattern.test(output);
+    while (!ready() && guest.exitCode === null && Date.now() < until) {
       await pause(40);
     }
-    assert.ok(output.endsWith('at286% '), output.slice(-500));
+    assert.ok(ready(), output.slice(-500));
     if (pattern) assert.match(output, pattern);
     return output;
   }
@@ -47,6 +48,7 @@ async function run(work) {
 }
 
 const checksum = /\r\n(\d+ \d+ \/usr\/src\/ports\/extra\/httpd\.c)\r\n/;
+const resume = 'sh /usr/src/sys/kern/rebuild-shell.sh -n resume';
 let source;
 await run(async command => {
   await command('dmesg', /rootfs: CF slot A,/);
@@ -56,8 +58,32 @@ await run(async command => {
   await command('cd /usr/src');
   await command('make installworld', /run buildworld first/);
   await command('echo $?', /\r\n1\r\n/);
-  await command('time make buildworld', /as: wrote \/spool\/spoolget\.com/, 1500000);
+  await command(resume, /no compiler checkpoint for this source image/);
+  await command('echo $?', /\r\n1\r\n/);
+  await command('write /usr/world-build time make buildworld');
+  await command('write /usr/world-local sh /usr/world-build');
+  await command('write /usr/world-start . /usr/world-local');
+  await command('. /usr/world-start', /Saved the compiler checkpoint\./, 1500000, false);
+});
+
+await run(async command => {
+  await command('dmesg', /rootfs: CF slot A,/);
+  await command('srcmount', /Mounted read-only/);
+  await command(resume, /compiler checkpoint belongs to another directory/);
+  await command('echo $?', /\r\n1\r\n/);
+  await command('cd /usr/src');
+  await command('mv /usr/build/cc.ovl /usr/build/cc.hold');
+  await command(resume, /compiler checkpoint is missing cc\.ovl/);
+  await command('echo $?', /\r\n1\r\n/);
+  await command('mv /usr/build/cc.hold /usr/build/cc.ovl');
+  const compilerChecksum = 'cksum /usr/build/cc.ovl /usr/build/cc-lib.ovl';
+  const before = await command(compilerChecksum);
+  const resumed = await command(resume, /as: wrote \/spool\/spoolget\.com/, 1500000);
+  assert.match(resumed, /Reusing the completed compiler build\./);
+  assert.doesNotMatch(resumed, /native-link-cc|cc-layout\.sym/);
   await command('echo $?', /\r\n0\r\n/);
+  assert.equal(await command(compilerChecksum), before);
+  await command('rm /usr/world-build /usr/world-local /usr/world-start');
   await command('test -s /usr/build/linked-kernel.com');
   await command('echo $?', /\r\n0\r\n/);
   await command('make installworld', /The alternate CF boot slot is ready/, 90000);

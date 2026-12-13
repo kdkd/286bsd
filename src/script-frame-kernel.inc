@@ -1,6 +1,6 @@
-; A top-level make can retain four blocks while the install scripts
-; and their nested make commands use the rest.
-%define SCRIPT_FRAME_BLOCKS 8
+; Leave room for buildworld and its nested make when called from rc.local.
+; Saved blocks still come from the shared RAM object pool.
+%define SCRIPT_FRAME_BLOCKS 12
 %define RAM_SCRIPT_NEXT 6
 
 ; Keep the caller's script state in anonymous RAM objects. Each console

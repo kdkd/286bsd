@@ -35,10 +35,15 @@ full build stops after writing `/usr/build/ready`, use the same
 command to restart at the runtime build. The marker records the source
 image's build ID. Rebuild the shell after upgrading the source image
 before using an overlay-only or kernel-only build.
-Run a full build after editing resident code that changes exported
-addresses or the resident size, or after a build stops before linking
-the shell. The build uses the disk controller and NE2000 address from
-the boot report. To target a different machine, pass `NET_FLAGS`.
+
+If a full build stops after `Saved the compiler checkpoint.`, run
+`sh /usr/src/sys/kern/rebuild-shell.sh -n resume` from the same directory
+using the same source image and local edits. This reuses the compiler
+outputs and rebuilds the remaining overlays, shell, runtime, and loader.
+Start a full build when changing source files.
+
+The build uses the disk controller and NE2000 address from the boot
+report. To target a different machine, pass `NET_FLAGS`.
 For example, select XTIDE and an NE2000 at `0x320` with this command.
 
 ```sh
