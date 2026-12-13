@@ -36,6 +36,8 @@ int pipe(int [2]);
 int ftruncate(int, off_t);
 #ifdef __ia16__
 int truncate(const char *, off_t);
+#else
+int ftruncate32(int, const int [2]);
 #endif
 int chdir(const char *);
 char *getcwd(char *, size_t);

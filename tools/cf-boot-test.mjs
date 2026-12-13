@@ -12077,6 +12077,12 @@ try {
       await command('echo -n Z | /spool/dd of=/spool/dd.bin bs=1 seek=8 conv=notrunc', prompt);
       const extended = await command('uuencode /spool/dd.bin DD-SEEK', '\r\nend\r\n');
       assert.deepEqual(decodeUu(extended, 'DD-SEEK'), Buffer.from('ABuv\0\0\0\0Z'));
+      await command('/spool/dd if=/dev/zero of=/spool/dd.bin count=96 status=none', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command('echo -n xy | /spool/dd of=/spool/dd.bin bs=2 seek=20000 status=none', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command('wc -c /spool/dd.bin', '40002 /spool/dd.bin');
+      await command('/spool/dd if=/spool/dd.bin bs=2 skip=20000 count=1 status=none', '\r\nxy' + prompt);
       console.log('Passed: dd seek preserves preceding bytes, truncates or preserves the tail, and fills holes with zeros.');
       await command(`echo alpha | tee '/spool/tee test' | grep alpha`, '\r\nalpha\r\n');
       await command('cat /spool/tee test', '\r\nalpha\r\n');

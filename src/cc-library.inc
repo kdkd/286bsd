@@ -5,6 +5,7 @@ cc_find_library_call:
 cc_library_calls:
     cc_builtin_target "fseek", CC_FSEEK_TARGET, CC_ARGS_PNN
     cc_builtin_target "ftell", CC_FTELL_TARGET, CC_ARGS_P
+    cc_builtin_inline "ftruncate32", cc_ftruncate32_code, CC_ARGS_NP
     cc_builtin_special "getopt", U(cc_getopt_compile)
     cc_builtin_special "isalnum", U(cc_isalnum)
     cc_builtin_special "isalpha", U(cc_isalpha)
@@ -27,32 +28,42 @@ cc_lseek32_code:
     sys SYS_LSEEK32
 .end:
 
+cc_ftruncate32_code:
+    db .end-.first
+.first:
+    pop si
+    pop bx
+    mov dx, [si]
+    mov cx, [si+2]
+    sys SYS_FTRUNCATE32
+.end:
+
 cc_getopt_compile:
     cmp byte [U(cc_has_args)], 0
-    je cc_call_error
+    je .bad
     call cc_fd_begin_number
-    jc cc_call_error
+    jc .bad
     mov bx, U(token_comma)
     call cc_token
-    jc cc_call_error
+    jc .bad
     mov bx, U(token_argv)
     call cc_token
-    jc cc_call_error
+    jc .bad
     call cc_room
-    jc cc_call_error
+    jc .bad
     mov al, 0x68                ; push the argv vector address
     stosb
     mov ax, W(worker_argv)
     stosw
     call cc_fd_next_pointer
-    jc cc_call_error
+    jc .bad
     mov bx, U(token_rparen)
     call cc_token
-    jc cc_call_error
+    jc .bad
     call cc_getopt_storage
-    jc cc_call_error
+    jc .bad
     call cc_room
-    jc cc_call_error
+    jc .bad
     mov al, 0xbb                ; mov bx, option state address
     stosb
     mov ax, [U(cc_getopt_vars)]
@@ -60,7 +71,7 @@ cc_getopt_compile:
     cmp word [U(cc_getopt_entry)], 0
     jne .invoke
     call cc_room
-    jc cc_call_error
+    jc .bad
     mov al, 0xe9                ; skip the helper during normal execution
     stosb
     mov ax, cc_getopt_end-cc_getopt_code
@@ -71,10 +82,13 @@ cc_getopt_compile:
     mov bx, U(cc_getopt_code)
     mov cx, cc_getopt_end-cc_getopt_code
     call cc_emit_template
-    jc cc_call_error
+    jc .bad
 .invoke:
     mov ax, [U(cc_getopt_entry)]
     jmp cc_call_native
+.bad:
+    stc
+    ret
 
 ; Allocate the library's initial state once in the program's data image.
 cc_getopt_storage:

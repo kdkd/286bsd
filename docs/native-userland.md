@@ -214,13 +214,15 @@ through standard input.
 The guest's signed 16-bit `off_t` can represent seek results through
 32767. A failed seek leaves the descriptor's offset alone. A write past
 EOF zero-fills the gap in a writable RAM file. `ftruncate` shrinks or
-zero-extends writable files within the 511-byte limit and preserves
-the offsets of all open descriptors.
+zero-extends a writable file within the limits of `off_t` and its
+filesystem. It preserves the offsets of open descriptors.
 
 Use `lseek32(fd, offset, whence)` on disk-loaded builds for positions
 past 32,767 in spool and FAT16 files. Pass the signed displacement in an
 `int[2]` array, low word first. The call returns zero and replaces
 the array with the absolute position. See `man 2 lseek32`.
+`ftruncate32(fd, length)` accepts the same low-word-first representation
+for file lengths up to 65,535 bytes on writable CF volumes.
 
 `isatty(fd)` identifies terminal descriptors. `ioctl(fd, TIOCGWINSZ, buf)`
 returns four little-endian 16-bit fields in an eight-byte buffer. The

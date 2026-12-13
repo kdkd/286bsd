@@ -119,8 +119,8 @@ static int truncate_here(int fd)
 
     position[0] = 0;
     position[1] = 0;
-    if (lseek32(fd, position, SEEK_CUR) || position[1] || position[0] < 0) return 1;
-    return ftruncate(fd, position[0]);
+    if (lseek32(fd, position, SEEK_CUR)) return 1;
+    return ftruncate32(fd, position);
 }
 
 static int conversions(char *word)
