@@ -141,6 +141,7 @@ tty(1) - report the terminal on standard input
 uname(1) - print operating system and machine information
 unexpand(1) - compress spaces into tabs
 ungetc(3) - return a byte to an input stream
+unifdef(1) - remove conditional source lines
 uniq(1) - report or omit adjacent repeated lines
 unvis(1) - decode a visual representation of bytes
 uptime(1) - report how long the system has been running

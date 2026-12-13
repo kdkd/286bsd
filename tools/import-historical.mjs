@@ -47,6 +47,8 @@ const paths = [
   'usr.bin/soelim/soelim.1',
   'usr.bin/soelim/soelim.c',
   'usr.bin/tftp/tftp.c',
+  'usr.bin/unifdef/unifdef.1',
+  'usr.bin/unifdef/unifdef.c',
   'usr.bin/uname/uname.c',
   'usr.bin/unexpand/unexpand.c',
   'usr.bin/uniq/uniq.c',

@@ -24,6 +24,10 @@ padding, separator, and record terminator options.
 The packaged `soelim` expands roff `.so` requests with a bounded include
 stack. The original command and manual are under `/usr/src/freebsd-2.2.8`.
 [FreeBSD 2.2.8 soelim source](https://cgit.freebsd.org/src/tree/usr.bin/soelim/soelim.c?id=8eb115465a9db8d2a05eaf5244d6e5e8a54087c2)
+The packaged `unifdef` selects branches of `#ifdef` and `#ifndef`
+for named symbols and compiles with the native C compiler. The original
+source and manual are under `/usr/src/freebsd-2.2.8`.
+[FreeBSD 2.2.8 unifdef source](https://cgit.freebsd.org/src/tree/usr.bin/unifdef/unifdef.c?h=release/2.2.8)
 The unmodified `shar.sh` creates shell archives on CF. Run it with `sh`
 and pass a directory and its text files as separate relative operands.
 Run the resulting archive with `sh` from the extraction directory.

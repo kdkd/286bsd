@@ -1,0 +1,39 @@
+UNIFDEF(1)                286BSD General Commands                 UNIFDEF(1)
+
+NAME
+     unifdef - remove conditional source lines
+
+SYNOPSIS
+     unifdef [-c] [-l] [-t] [-Dsym | -Usym | -iDsym | -iUsym] ... [file]
+
+DESCRIPTION
+     unifdef reads a file or standard input and writes selected lines
+     to standard output. At least one symbol must be specified.
+
+     -Dsym     Treat sym as defined.
+     -Usym     Treat sym as undefined.
+     -iDsym    Treat sym as defined but preserve its conditional lines
+               and skip comment and quote scanning in its other branch.
+     -iUsym    Treat sym as undefined with the same special treatment.
+     -c        Keep the lines the selected operation would remove.
+     -l        Replace removed lines with blank lines.
+     -t        Treat input as plain text, with no C comments or quotes.
+
+     Unknown symbols and #if expressions are copied with their
+     directives. For a symbol already active in an enclosing conditional,
+     a nested test of the same symbol is treated as unknown.
+
+     Inputs can have up to 48 nested conditionals and 511 bytes per
+     physical line including its newline. Input must be text without NUL
+     bytes. An #elif in a conditional resolved by a symbol option is
+     reported as an error.
+
+EXIT STATUS
+     0 if all lines were copied, 1 if any were removed, 2 on error.
+
+EXAMPLES
+     unifdef -DDEBUG -UOLD source.c > selected.c
+
+HISTORY
+     unifdef appeared in 4.3BSD. The 286BSD version adapts the FreeBSD
+     2.2.8 implementation by Dave Yost.

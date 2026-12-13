@@ -17,6 +17,8 @@ cc -o /spool/bin/nl /usr/src/ports/extra/nl.c || exit 1
 cp /usr/src/ports/extra/nl.1 /usr/man/man1/nl.1 || exit 1
 cc -o /spool/bin/soelim /usr/src/ports/extra/soelim.c || exit 1
 cp /usr/src/ports/extra/soelim.1 /usr/man/man1/soelim.1 || exit 1
+cc -o /spool/bin/unifdef /usr/src/ports/extra/unifdef.c || exit 1
+cp /usr/src/ports/extra/unifdef.1 /usr/man/man1/unifdef.1 || exit 1
 mkdir -p /usr/man/man6 && cp /usr/src/ports/games/pom.6 /usr/man/man6/pom.6 || exit 1
 cc -o /spool/bin/uuencode /usr/src/ports/extra/uuencode.c || exit 1
 cc -o /spool/bin/sha256 /usr/src/ports/extra/sha256.c || exit 1

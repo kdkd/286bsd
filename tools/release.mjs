@@ -21,7 +21,7 @@ const serverOnly = serverOutput || xtideRelease;
 const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'join', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'bcd', 'caesar', 'calendar', 'column', 'comm', 'compress', 'diff', 'du', 'factor', 'fish', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'install', 'lam', 'look', 'm4', 'morse', 'nl', 'npxbench', 'number', 'paste', 'patch', 'pax', 'pig', 'pom', 'ppt', 'primes', 'random', 'rev', 'reversi', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
+const extraPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'bcd', 'caesar', 'calendar', 'column', 'comm', 'compress', 'diff', 'du', 'factor', 'fish', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'install', 'lam', 'look', 'm4', 'morse', 'nl', 'npxbench', 'number', 'paste', 'patch', 'pax', 'pig', 'pom', 'ppt', 'primes', 'random', 'rev', 'reversi', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
 const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'column', 'comm', 'compress', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'fetch-data', 'fetch-http', 'finger', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'guesthttpd', 'hangman', 'hd', 'httpd', 'install', 'irc', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'pig', 'pom', 'ppt', 'primes', 'printf', 'rdate', 'rev', 'reversi', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'timeserver', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
 const workstationPrograms = [...new Set([...ports, ...extraPorts, 'tr'])];
 const serverPrograms = [...new Set([...workstationPrograms, ...serverPorts])];
@@ -535,6 +535,12 @@ async function packagePrograms(image, seed, names, { net = 0, vtSwap = 0 } = {})
     await command('whatis nl', '\r\nnl(1) - number lines\r\n');
     await command('whatis pom', '\r\npom(6) - display the phase of the Moon\r\n');
     await command('whatis soelim', '\r\nsoelim(1) - expand roff file inclusion requests\r\n');
+    await command('whatis unifdef', '\r\nunifdef(1) - remove conditional source lines\r\n');
+    await command('man -w unifdef', '\r\n/usr/man/man1/unifdef.1\r\n');
+    const selected = await command("printf 'before\\n#/* flag */ifdef AT\\nchosen\\n#else\\nskipped\\n#endif\\nafter\\n' | unifdef -DAT",
+      '\r\nbefore\r\nchosen\r\nafter\r\n');
+    assert.doesNotMatch(selected, /\r\n(?:skipped|#endif)\r\n/);
+    await command('echo $?', '\r\n1\r\n');
     await command('whatis whereis', '\r\nwhereis(1) - find binaries, manuals, and sources\r\n');
     await command("printf 'quick apple, yellow rhythm QUEEN\\nEOF' | pig",
       '\r\nickquay appleway, yelloway ythmrhay EENQUay\r\nEOFwayat286% ');
@@ -611,15 +617,16 @@ try {
       await command('write /root/rc.conf ifconfig_ne0=DHCP');
       await command('echo $?', '\r\n0\r\n');
     }
+    const files = await command('ls -1 /spool/bin');
+    for (const name of serverPrograms) {
+      assert.ok(files.includes(`\r\n${name}\r\n`), `Server build is missing ${name}`);
+    }
     await command('halt', 'System halted', false);
   });
+  const server = await packagePrograms(serverImage, serverSeed, serverPrograms, { net: 1 });
   await bootImage(serverImage, async (command) => {
     if (xtideRelease) await command('cat /root/rc.conf', '\r\nifconfig_ne0=DHCP\r\n');
     await command('netstat', 'udp   *.514');
-    const installed = await command('ls -1 /spool/bin');
-    for (const name of new Set([...ports, ...extraPorts, ...serverPorts, 'tr'])) {
-      assert.ok(installed.includes(`\r\n${name}\r\n`), `Server image is missing ${name}`);
-    }
     await command('npxbench 4096', '\r\nx87: 4096 roots, checksum 8966\r\n');
     await command('sievebench', '\r\nSieve passes 32, checksum 64\r\n');
     await command('pmcheck', 'Protected mode active at privilege level 3.');
@@ -756,8 +763,7 @@ try {
     await command('whois', '\r\nusage: whois ');
     await command('syslogd -h', '\r\nusage: syslogd\r\n');
     await command('halt', 'System halted', false);
-  });
-  const server = await packagePrograms(serverImage, serverSeed, serverPrograms, { net: 1 });
+  }, '1M', true);
   await bootImage(serverImage, checkCompress, '2M');
   await checkCompress13(serverDisk);
   await bootImage(serverImage, async (command) => {
