@@ -83,9 +83,10 @@ function writeLayout(directory) {
   const crt = `bits 16
 cpu 286
 
-extern main
+extern main, __ia16_finish, exit
 section .text.entry progbits alloc exec nowrite align=1
 global _start
+global __ia16_finish_default
 _start:${reserveBss}
     push bp
     mov bp, sp
@@ -101,12 +102,15 @@ _start:${reserveBss}
     push ax
     push word [${layoutValue('worker_argc')}]
     call main
+    push ax
+    call __ia16_finish
+    pop ax
     leave
+__ia16_finish_default:
     ret
 
 section .text.exit progbits alloc exec nowrite align=1
-global exit, _exit
-exit:
+global _exit
 _exit:
     push bp
     mov bp, sp
@@ -831,6 +835,8 @@ stderr dw 3
   ASSERT(SIZEOF(.text) + SIZEOF(.data) + 8 <= ${largeImageLimit}, "286BSD executable is too large")` : '';
   const linker = `OUTPUT_FORMAT(elf32-i386)
 ENTRY(_start)
+PROVIDE(__ia16_finish = __ia16_finish_default);
+PROVIDE(exit = _exit);
 SECTIONS {
   .text ${codeAddress} : { ${textSections.join(' ')} }${lowBssSection}
   .data ${dataAddress} : {
@@ -868,7 +874,7 @@ SECTIONS {
     for (const header of ['endian.h', 'param.h']) {
       writeFileSync(join(sysHeaders, header), readFileSync(new URL('./ia16-' + header, import.meta.url)));
     }
-    for (const source of ['accounts.c', 'ctype.c', 'fnmatch.c', 'getopt.c', 'glob.c', 'inet.c',
+    for (const source of ['accounts.c', 'atexit.c', 'ctype.c', 'fnmatch.c', 'getopt.c', 'glob.c', 'inet.c',
       'locale.c', 'netdb.c', 'random.c', 'scandir.c', 'select.c', 'sleep.c', 'sort.c', 'strftime.c', 'termcap.c']) {
       writeFileSync(join(directory, source), readFileSync(new URL('./ia16-' + source, import.meta.url)));
     }

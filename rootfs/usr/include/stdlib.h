@@ -15,6 +15,7 @@ void *realloc(void *, size_t);
 void free(void *);
 void exit(int);
 #ifdef __ia16__
+int atexit(void (*)(void));
 #define RAND_MAX 32767
 int rand(void);
 void srand(unsigned int);

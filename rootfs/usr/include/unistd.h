@@ -11,6 +11,7 @@ ssize_t read(int, void *, size_t);
 ssize_t write(int, const void *, size_t);
 int close(int);
 #ifdef __ia16__
+void _exit(int) __attribute__((__noreturn__));
 int gethostname(char *, size_t);
 #define _SC_ARG_MAX 1
 #define _SC_CLK_TCK 3
