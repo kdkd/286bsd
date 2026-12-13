@@ -154,8 +154,12 @@ static int exchange(int fd, char *address, char *reply)
     for (attempt = 0; attempt < 6; attempt++) {
         count = poll(ready, 1, timeout);
         if (count < 0) return 1;
-        /* Leave a full poll interval before resending to the same server. */
-        if (!attempt && !count && sendto(fd, request, NTP_BYTES, 0, address, 16) != NTP_BYTES) return 1;
+        /* A late reply to the first request can carry a stale clock value. */
+        if (!attempt && !count) {
+            request_stamp(request);
+            request[NTP_TRANSMIT + 7] = 2;
+            if (sendto(fd, request, NTP_BYTES, 0, address, 16) != NTP_BYTES) return 1;
+        }
         timeout = 1000;
         if (!count || !(ready[2] & POLLIN)) continue;
         peer_size[0] = 16;

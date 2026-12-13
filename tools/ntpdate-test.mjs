@@ -42,8 +42,9 @@ let time = '2037-04-05T06:07:08Z';
 let mismatch = false;
 let queries = 0;
 let dropped = 0;
+let delayedOrigin;
 let fixtureError;
-timeService.on('message', (request, origin) => {
+timeService.on('message', async (request, origin) => {
   try {
     assert.equal(request.length, 48);
     assert.equal(request[0], 0x23);
@@ -51,6 +52,7 @@ timeService.on('message', (request, origin) => {
     ++queries;
     if (dropped) {
       dropped--;
+      delayedOrigin = Buffer.from(request.subarray(40));
       return;
     }
     const reply = Buffer.alloc(48);
@@ -62,6 +64,15 @@ timeService.on('message', (request, origin) => {
     reply.writeUInt32BE(stamp >>> 0, 32);
     reply.writeUInt32BE(stamp >>> 0, 40);
     reply[47] = 1;
+    if (delayedOrigin) {
+      assert.notDeepEqual(delayedOrigin, request.subarray(40));
+      const stale = Buffer.from(reply);
+      delayedOrigin.copy(stale, 24);
+      stale.writeUInt32BE((stamp - 16) >>> 0, 40);
+      delayedOrigin = undefined;
+      timeService.send(stale, origin.port, origin.address);
+      await delay(70);
+    }
     timeService.send(reply, origin.port, origin.address);
   } catch (error) { fixtureError = error; }
 });
@@ -141,7 +152,7 @@ try {
   await until(() => remote, 'ntpdate: cannot set the clock');
   await local('date -u +%Y-%m-%d', '\r\n2037-04-05\r\n');
   assert.equal(queries, 8);
-  console.log('Passed: the native SNTP client retries dropped requests, sets the RTC, handles the 2036 rollover and leap dates, checks replies, and denies a guest setter.');
+  console.log('Passed: the native SNTP client retries dropped requests, rejects late replies to expired requests, handles the 2036 rollover and leap dates, and denies a guest setter.');
   socket.destroy();
   await local('cc -DRDATE -o /spool/rdate /usr/src/ports/extra/ntpdate.c', 'cc: wrote /spool/rdate');
   const tcpQuery = ' 10.0.2.2 ' + tcpTimePort;
