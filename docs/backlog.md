@@ -109,7 +109,9 @@
     `~guest/cgi-bin/` from `/home/guest/public_html/cgi-bin` and run
     scripts with the site's owner permissions. The packaged `guesthttpd`
     runs native programs and `m4` scripts under the guest account. The
-    source tree includes a sample of each.
+    source tree includes a sample of each. The optional Lua 1.0
+    interpreter runs from the command line on the IBM AT. Next, add it as
+    an optional interpreter for guest CGI scripts. [Lua build](ia16.md#run-lua-10)
 17. The [browser console](../web-console/README.md) relays a guest session
     over HTTP and includes a deployment example for HTTPS. Guest login,
     command input, and reconnect work in Chromium against QEMU. A local

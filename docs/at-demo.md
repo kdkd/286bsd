@@ -454,6 +454,11 @@ fell from 1,748 to 903.
 The AT also compiled `ident` and matched the expected output for three
 RCS tags in a binary fixture, including a 256-byte tag.
 
+The AT ran a 21,970-byte Lua 1.0 prototype with software floating point.
+The script used a table and a function to print `2.5` and `sum = 286`.
+The shell reported `real 0.55`. The ATA driver reported zero transfer
+errors. [Lua build](ia16.md#run-lua-10)
+
 ## Full native server rebuild
 
 The 6 MHz IBM AT rebuilt the server shell, kernel, and DOS repacker

@@ -1,0 +1,219 @@
+--- a/inout.c
++++ b/inout.c
+@@ -115 +115 @@
+-  sprintf (sn, "String: %10.10s...", s);
++  snprintf (sn, sizeof sn, "String: %10.10s...", s);
+@@ -163 +163 @@
+- strcpy (msg, s);
++ snprintf (msg, sizeof msg, "%s", s);
+@@ -169 +169 @@
+-   sprintf (strchr(msg,0),
++   snprintf (msg + strlen(msg), sizeof msg - strlen(msg),
+@@ -173 +173 @@
+-   sprintf (strchr(msg,0), "\n\tactive stack\n");
++   snprintf (msg + strlen(msg), sizeof msg - strlen(msg), "\n\tactive stack\n");
+@@ -175 +175 @@
+-    sprintf (strchr(msg,0), "\t-> function \"%s\" of file \"%s\"\n",
++    snprintf (msg + strlen(msg), sizeof msg - strlen(msg), "\t-> function \"%s\" of file \"%s\"\n",
+@@ -181 +181 @@
+-   sprintf (strchr(msg,0),
++   snprintf (msg + strlen(msg), sizeof msg - strlen(msg),
+--- a/lex_yy.c
++++ b/lex_yy.c
+@@ -23,5 +23,6 @@
+-	struct yywork *yystoff;
+-	struct yysvf *yyother;
+-	int *yystops;};
+-struct yysvf *yyestate;
+-extern struct yysvf yysvec[], *yybgin;
++	const struct yywork *yystoff;
++	const struct yysvf *yyother;
++	const int *yystops;};
++const struct yysvf *yyestate;
++extern const struct yysvf yysvec[], *yybgin;
++#include <stdint.h>
+@@ -35,0 +37 @@
++#include "port.h"
+@@ -36,0 +39,2 @@
++void yyerror(char *);
++
+@@ -149 +153,6 @@
+-				       yylval.vWord = lua_findenclosedconstant (yytext);
++				       int symbol = lua_findenclosedconstant (yytext);
++				       if (symbol < 0) {
++				        yyerror("constant unavailable");
++				        return 0;
++				       }
++				       yylval.vWord = symbol;
+@@ -158 +167 @@
+-				        yylval.vFloat = atof(yytext);
++				        yylval.vFloat = lua_strnumber(yytext, NULL);
+@@ -164 +173,6 @@
+-					yylval.vWord = lua_findsymbol (yytext);
++					int symbol = lua_findsymbol (yytext);
++				       if (symbol < 0) {
++				        yyerror("symbol unavailable");
++				        return 0;
++				       }
++				       yylval.vWord = symbol;
+@@ -177 +191 @@
+-int yyvstop[] = {
++const int yyvstop[] = {
+@@ -491 +505,2 @@
+-struct yywork { YYTYPE verify, advance; } yycrank[] = {
++struct yywork { YYTYPE verify, advance; };
++const struct yywork yycrank[] = {
+@@ -599 +614 @@
+-struct yysvf yysvec[] = {
++const struct yysvf yysvec[] = {
+@@ -712,2 +727,2 @@
+-struct yywork *yytop = yycrank+423;
+-struct yysvf *yybgin = yysvec+1;
++const struct yywork *yytop = yycrank+423;
++const struct yysvf *yybgin = yysvec+1;
+@@ -747 +762 @@
+-struct yysvf *yylstate [YYLMAX], **yylsp, **yyolsp;
++const struct yysvf *yylstate [YYLMAX], **yylsp, **yyolsp;
+@@ -750,2 +765,2 @@
+-int *yyfnd;
+-extern struct yysvf *yyestate;
++const int *yyfnd;
++extern const struct yysvf *yyestate;
+@@ -754,3 +769,3 @@
+-	register struct yysvf *yystate, **lsp;
+-	register struct yywork *yyt;
+-	struct yysvf *yyz;
++	register const struct yysvf *yystate, **lsp;
++	register const struct yywork *yyt;
++	const struct yysvf *yyz;
+@@ -758 +773 @@
+-	struct yywork *yyr;
++	const struct yywork *yyr;
+@@ -787,0 +803,5 @@
++			if (yylastch == yytext + YYLMAX - 1) {
++				*yylastch = 0;
++				yyerror("token too long");
++				return -1;
++			}
+@@ -799 +819 @@
+-			if ( (int)yyt > (int)yycrank){
++			if ( (uintptr_t)yyt > (uintptr_t)yycrank){
+@@ -809 +829 @@
+-			else if((int)yyt < (int)yycrank) {		/* r < yycrank */
++			else if((uintptr_t)yyt < (uintptr_t)yycrank) {		/* r < yycrank */
+@@ -902 +922 @@
+-	int *p;
++	const int *p;
+--- a/opcode.c
++++ b/opcode.c
+@@ -10,3 +9,0 @@
+-#ifdef __GNUC__
+-#include <floatingpoint.h>
+-#endif
+@@ -18,0 +16 @@
++#include "port.h"
+@@ -26 +24 @@
+-static Object stack[MAXSTACK] = {{T_MARK, {NULL}}};
++static Object stack[MAXSTACK];
+@@ -28,0 +27,4 @@
++void lua_init_stack(void)
++{
++ tag(stack) = T_MARK;
++}
+@@ -29,0 +32 @@
++
+@@ -74 +77 @@
+- nvalue(obj) = strtod(svalue(obj), &ptr);
++ nvalue(obj) = lua_strnumber(svalue(obj), &ptr);
+@@ -102 +105 @@
+-  nvalue(&cvt) = strtod(svalue(obj), &ptr);
++  nvalue(&cvt) = lua_strnumber(svalue(obj), &ptr);
+@@ -117 +120 @@
+- static char s[256];
++ static char s[LUA_NUMBER_TEXT_BYTES];
+@@ -123,4 +126 @@
+- if ((int) nvalue(obj) == nvalue(obj))
+-  sprintf (s, "%d", (int) nvalue(obj));
+- else
+-  sprintf (s, "%g", nvalue(obj));
++ lua_number_text(s, nvalue(obj));
+@@ -924 +924 @@
+-  if      (lua_isnumber(obj))    printf("%g\n",lua_getnumber (obj));
++  if      (lua_isnumber(obj))    puts(lua_getstring(obj));
+--- a/table.c
++++ b/table.c
+@@ -22 +22,2 @@
+-static Symbol  		tablebuffer[MAXSYMBOL] = {
++static Symbol tablebuffer[MAXSYMBOL];
++static const Symbol builtins[] = {
+@@ -35 +36,2 @@
+-static char  	       *constantbuffer[MAXCONSTANT] = {"mark","nil","number",
++static char *constantbuffer[MAXCONSTANT];
++static char *const typenames[] = {"mark","nil","number",
+@@ -59,0 +62,5 @@
++void lua_init_tables(void)
++{
++ memcpy(tablebuffer, builtins, sizeof builtins);
++ memcpy(constantbuffer, typenames, sizeof typenames);
++}
+@@ -60,0 +68 @@
++
+@@ -103 +111,2 @@
+-
++
++ if (c == NULL) return -1;
+--- a/y_tab.c
++++ b/y_tab.c
+@@ -20,4 +20,4 @@
+-static long   buffer[MAXCODE];
+-static Byte  *code = (Byte *)buffer;
+-static long   mainbuffer[MAXCODE];
+-static Byte  *maincode = (Byte *)mainbuffer;
++static Byte buffer[MAXCODE + 1] __attribute__((aligned(4)));
++static Byte *code = buffer;
++static Byte mainbuffer[MAXCODE + 1] __attribute__((aligned(4)));
++static Byte *maincode = mainbuffer;
+@@ -44,0 +45 @@
++  return;
+@@ -54,0 +56 @@
++  return;
+@@ -65,0 +68 @@
++  return;
+@@ -107 +110 @@
+- while (((pc+1-code)%size) != 0)	/* +1 to include BYTECODE */
++ while (!err && ((pc+1-code)%size) != 0)	/* +1 to include BYTECODE */
+@@ -112,2 +115,2 @@
+-{ int i = f;
+-  if (f == i)  /* f has an integer value */
++{ Word i = f >= 0 && f <= 65535.0f ? (Word)f : 0;
++  if (f == i)  /* f fits an unsigned bytecode operand */
+@@ -273 +276 @@
+- sprintf (msg,"%s near \"%s\" at line %d in file \"%s\"",
++ snprintf (msg, sizeof msg,"%s near \"%s\" at line %d in file \"%s\"",
+@@ -419 +422 @@
+-int yyexca[] ={
++static const int yyexca[] ={
+@@ -483 +486 @@
+-int yyact[]={
++static const int yyact[]={
+@@ -517 +520 @@
+-int yypact[]={
++static const int yypact[]={
+@@ -537 +540 @@
+-int yypgo[]={
++static const int yypgo[]={
+@@ -545 +548 @@
+-int yyr1[]={
++static const int yyr1[]={
+@@ -558 +561 @@
+-int yyr2[]={
++static const int yyr2[]={
+@@ -571 +574 @@
+-int yychk[]={
++static const int yychk[]={
+@@ -591 +594 @@
+-int yydef[]={
++static const int yydef[]={
+@@ -1023 +1026 @@
+-				register int *yyxi = yyexca;
++				register const int *yyxi = yyexca;

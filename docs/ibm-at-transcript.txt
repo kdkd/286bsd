@@ -491,3 +491,13 @@ logout
 
 The original and native boot pairs remained on CF. HTTP returned the
 same 422-byte page, and vmstat reported zero ATA transfer errors.
+
+The 1993 Lua interpreter on the IBM AT
+
+at286% which lua10
+/spool/bin/lua10
+at286% time lua10 /usr/lua10-demo.lua
+Lua 1.0 on 286BSD
+2.5
+sum = 286
+real 0.55

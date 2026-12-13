@@ -69,12 +69,15 @@ release:
 release-xtide:
 	MAKE="$(MAKE)" QEMU="$(QEMU)" NE2K_BASE="$(XTIDE_NE2K_BASE)" $(NODE) tools/release.mjs --xtide
 
-.PHONY: ia16-bc ia16-dc ia16-pr ia16-sort test-ia16-sort
+.PHONY: ia16-bc ia16-dc ia16-lua ia16-pr ia16-sort test-ia16-sort
 ia16-bc: build/shell-cf-split.bin
 	$(MAKE) -f ports/bc/Makefile NODE="$(NODE)" NASM="$(NASM)"
 
 ia16-dc: build/shell-cf-split.bin
 	$(MAKE) -f ports/dc/Makefile NODE="$(NODE)" NASM="$(NASM)"
+
+ia16-lua: build/shell-cf-split.bin
+	$(MAKE) -f ports/lua10/Makefile NODE="$(NODE)" NASM="$(NASM)"
 
 ia16-pr: build/shell-cf-split.bin
 	$(MAKE) -f ports/pr/Makefile NODE="$(NODE)" NASM="$(NASM)"
