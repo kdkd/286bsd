@@ -7008,6 +7008,7 @@ async function checkForScripts(serial) {
   const padding = chunkBytes - prefix.length - header.length;
   const comments = '#' + 'x'.repeat(padding - 3) + '\r\n';
   assert.equal(prefix.length + comments.length + header.length, chunkBytes);
+  const longWord = 'p'.repeat(53);
   const script = prefix + comments + header + '\n' + [
     'head -n 1 /etc/passwd > /dev/null',
     ...Array.from({ length: 13 }, () => '# cross more disk blocks '.repeat(4)),
@@ -7034,6 +7035,10 @@ async function checkForScripts(serial) {
     'set -- "" "two words" last', 'for argument', 'do',
     'echo "argument=[$argument]"', 'set -- changed', 'done',
     'set --', 'for unused; do', 'echo skipped', 'done',
+    `for item in ${longWord} word-two-last; do`,
+    '. /spool/loop-child.sh', 'echo "long-list=$item"', 'done',
+    'STATE=keep', `while test "$STATE" = keep && test "${'x'.repeat(36)}"; do`,
+    'echo long-test', 'STATE=done', 'done',
     'for tail in lastword', 'do', 'echo "tail=$tail"', 'done', '',
   ].join('\r\n');
   const inline = '#' + 'x'.repeat(chunkBytes - 10) + '\r\n' + [
@@ -7060,6 +7065,7 @@ async function checkForScripts(serial) {
     ['for-bad.sh', 'for x in one\necho skipped\ndone\n'],
     ['for-break.sh', 'if true; then\nbreak\necho skipped\nfi\n'],
     ['while-bad.sh', 'while true\necho skipped\ndone\n'],
+    ['overfull-for.sh', `for item in ${longWord} word-two-lasts; do\necho skipped\ndone\n`],
   ];
   for (const [name, contents] of files) {
     writeFileSync(input, contents);
@@ -7069,6 +7075,8 @@ async function checkForScripts(serial) {
     ['busy-loop.sh', 'echo loop-ready\nwhile true; do\ntrue\ndone\n'],
     ['sleep-loop.sh', 'echo loop-ready\nwhile sleep 15; do\necho skipped\ndone\n'],
   ];
+  writeFileSync(input, 'true\n');
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'loop-child.sh', input]);
   for (const [name, contents] of loops) {
     writeFileSync(input, contents);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, input]);
@@ -7080,6 +7088,7 @@ async function checkForScripts(serial) {
     assert.match(output, /\r\nsecond\r\nbreak-status=0\r\ncontinue-status=0\r\n/);
     assert.match(output, /\r\nwhile=start\r\nwhile=next\r\nwhile-status=1\r\nuntil=end\r\nuntil-status=0\r\nwhile-empty=0\r\nwhile-break=0\r\n/);
     assert.match(output, /\r\nargument=\[\]\r\nargument=\[two words\]\r\nargument=\[last\]\r\n/);
+    assert.ok(output.includes('\r\nlong-list=' + longWord + '\r\nlong-list=word-two-last\r\nlong-test\r\n'), output);
     assert.doesNotMatch(output, /\r\n(?:first|third)\r\n/);
     assert.doesNotMatch(output, /\r\nskipped\r\n/);
     const inlineOutput = await command('sh /spool/inline-loop.sh', '\r\ninline-until-complete\r\n');
