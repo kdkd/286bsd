@@ -1,5 +1,5 @@
 ; Repack the current raw CF volume and export its rebuilt DOS loader.
-%define PACK_OVERLAYS 11
+%define PACK_OVERLAYS 12
 %define PACK_LAYOUT_MAX (PACK_OVERLAYS+1)
 %define PACK_PATCHES (4+PACK_LAYOUT_MAX)
 %define LINK_FOOTER_BYTES (16+16)
@@ -361,7 +361,7 @@ pack_shell:
     cmp dx, CF_SHELL_END
     jbe .allowed
 .high:
-    cmp ax, CF_AS_STORAGE_LBA
+    cmp ax, CF_SHELL_PIPELINE_LBA
     jb pack_bad_link
     cmp dx, SRCFS_LBA
     jbe .allowed
@@ -789,11 +789,12 @@ pack_make_name db "make.ovl",0
 pack_pager_name db "pager.ovl",0
 pack_files_name db "files.ovl",0
 pack_storage_name db "as-storage.ovl",0
+pack_pipeline_name db "pipeline.ovl",0
 pack_runtime_name db "286net.rt",0
 pack_overlay_names dw pack_cc_name, pack_editor_name, pack_filters_name, pack_admin_name
                    dw pack_as_name, pack_language_name, pack_library_name
 pack_make_slot     dw pack_make_name
-                   dw pack_pager_name, pack_files_name, pack_storage_name
+                   dw pack_pager_name, pack_files_name, pack_storage_name, pack_pipeline_name
 
 %ifdef CF_RAW_SLOT_TOOL
 pack_link_magic db "286BSD-CF-LINK3",0

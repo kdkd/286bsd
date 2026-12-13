@@ -73,6 +73,7 @@ case "$part" in
         rm -f "$obj/files.sym" "$obj/files.ovl" "$obj/editor.sym" "$obj/editor.ovl"
         rm -f "$obj/filters.sym" "$obj/filters.ovl" "$obj/admin.sym" "$obj/admin.ovl"
         rm -f "$obj/language.sym" "$obj/language.ovl" "$obj/pager.sym" "$obj/pager.ovl"
+        rm -f "$obj/pipeline.sym" "$obj/pipeline.ovl"
         rmdir "$obj" >/dev/null 2>&1 || :
         exit 0
         ;;
@@ -95,7 +96,7 @@ case "$part" in
             mkdir -p "$obj"
         fi
         ;;
-    cc|make|as|files|editor|filters|admin|language|pager)
+    cc|make|as|files|editor|filters|admin|language|pager|pipeline)
         if [ ! -f "$obj/resident-link.inc" ]; then
             echo "rebuild-shell: run a full shell rebuild first"
             exit 1
@@ -166,7 +167,7 @@ if [ "$obj" != /spool ] && [ "$part" = all ]; then
 fi
 eval "/spool/symdefs $obj/cc.sym > $obj/resident-link.new"
 
-for name in make as files editor filters admin language pager
+for name in make as files editor filters admin language pager pipeline
 do
     if [ "$part" = all ] || [ "$part" = "$name" ]; then
         reuse=no

@@ -18,9 +18,9 @@ const bootstrapLba = 1024;
 const sourceExtraLba = 1152;
 const shellOverlays = [
   'make', 'assembler', 'resident', 'compiler', 'cc-library', 'files', 'editor', 'filters',
-  'language', 'pager', 'resident-layout',
+  'language', 'pager', 'pipeline', 'resident-layout',
 ];
-const serverOverlayRelinks = ['make', 'assembler', 'as-storage', 'files', 'editor', 'filters', 'language', 'pager', 'admin-net'];
+const serverOverlayRelinks = ['make', 'assembler', 'as-storage', 'files', 'editor', 'filters', 'language', 'pager', 'pipeline', 'admin-net'];
 const compilerRuntimeImport = /^compiler_(lib_|worker_)/;
 const residentKernelRelinks = [
   'overlay_current', 'exec_path', 'exec_path_set', 'user_restart', 'fault_image', 'executable_ready', 'cwd_path',

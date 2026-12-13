@@ -733,20 +733,11 @@ job_pid:
     xor bx, bx
     cmp byte [si], 0
     je .done
-.next:
-    mov al, [si]
-    test al, al
-    jz .done
-    sub al, '0'
-    cmp al, 9
+    call decimal_argument
+    jc .bad
+    cmp ax, PROC_COUNT
     ja .bad
-    imul bx, bx, byte 10
-    xor ah, ah
-    add bx, ax
-    cmp bx, PROC_COUNT
-    ja .bad
-    inc si
-    jmp .next
+    xchg ax, bx
 .done:
     clc
     ret
@@ -795,10 +786,22 @@ foreground:
     mov byte [U(script_stop)], 1
 %endif
     mov dx, JOB_INT
-    sys SYS_JOBCTL
-    jmp foreground
+    jmp short .signal
 .stop:
     mov dx, JOB_STOP
+.signal:
+%ifdef CF_COMMAND_OVERLAYS
+    mov ax, [U(native_pipe_pid)]
+    test ax, ax
+    jle .single
+    push bx
+    push dx
+    mov bx, ax
+    sys SYS_JOBCTL
+    pop dx
+    pop bx
+.single:
+%endif
     sys SYS_JOBCTL
     jmp foreground
 .stopped:
@@ -1268,6 +1271,13 @@ start_program:
 %endif
     mov bx, ax
     pop ax
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(native_pipe_pid)], -1
+    jne .foreground_mode
+    mov [U(native_pipe_pid)], bx
+    jmp ok
+.foreground_mode:
+%endif
     test ax, ax
     jnz announce_job
     jmp foreground

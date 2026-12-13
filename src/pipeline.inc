@@ -333,6 +333,16 @@ run_pipeline:
 %endif
 .ready:
     mov si, [U(pipeline_origin)]
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(pipe_count)], 1
+    jne .stage
+    cmp byte [si], '/'
+    jne .stage
+    call try_native_pipeline
+    cmp ax, -1
+    jne .streamed
+    mov si, [U(pipeline_origin)]
+%endif
 .stage:
     mov bx, [U(pipe_index)]
     cmp bx, [U(pipe_count)]
@@ -428,6 +438,8 @@ run_pipeline:
 .redirect:
 %ifdef CF_COMMAND_OVERLAYS
     jmp run_redirected_final
+.streamed:
+    ret
 %else
     push si
     mov si, [U(redirect_path)]
@@ -505,6 +517,8 @@ run_pipeline:
 %endif
 
 %ifdef CF_COMMAND_OVERLAYS
+%include "native-pipeline.inc"
+
 run_final_command:
     mov ax, [U(pipe_final_body)]
     test ax, ax
@@ -667,19 +681,15 @@ capture_redirect_flags:
 ; Recognize file commands that can consume redirected input incrementally.
 disk_input_command:
     push si
+    push bx
     mov dx, [bx+2]
-    mov si, U(disk_input_commands)
-.next:
-    lodsw
-    cmp ax, dx
-    je .found
-    test ax, ax
-    jnz .next
-    pop si
-    stc
-    ret
-.found:
-    ; The matching comparison clears carry.
+    call load_pipeline_overlay
+    jc .restore
+    call overlay_disk_input
+    call overlay_execute.clear
+    neg ax
+.restore:
+    pop bx
     pop si
     ret
 
@@ -739,12 +749,6 @@ shell_signed_integer:
     stc
     ret
 
-disk_input_commands dw U(cmd_cat), U(cmd_cksum), U(cmd_cmp), U(cmd_cp), U(cmd_cut), U(cmd_grep)
-                    dw U(cmd_head), U(cmd_md5), U(cmd_more), U(cmd_less)
-                    dw U(cmd_ar), U(cmd_command), U(cmd_mv), U(cmd_od)
-                    dw U(cmd_read), U(cmd_rev), U(cmd_run), U(cmd_sed), U(cmd_sort), U(cmd_strings)
-                    dw U(cmd_sum), U(cmd_tail), U(cmd_tee), U(cmd_tr), U(cmd_uniq), U(cmd_wc), U(cmd_eval)
-                    dw U(cmd_test), U(cmd_bracket), U(cmd_tty), U(cmd_shell), 0
 input_disk_path dw 0
 pipe_disk_name db "/.pipe",0
 ; The two internal streams are distinguished by pointer identity.
@@ -795,24 +799,39 @@ capture_pipeline:
     jmp capture_start
 %endif
 
+%ifdef CF_COMMAND_OVERLAYS
+pipe_line_limit:
+    mov si, [U(pipe_stage)]
+    cmp word [si], 'he'
+    je .load
+    cmp word [si], 'co'
+    je .load
+    cmp byte [si], '/'
+    jne .unlimited
+.load:
+    call load_pipeline_overlay
+    jc .unlimited
+    call overlay_pipe_limit
+    jmp overlay_execute.clear
+.unlimited:
+    mov ax, -1
+    xor dx, dx
+    ret
+
+load_pipeline_overlay:
+    mov bx, CF_PIPELINE_OVERLAY
+    sys SYS_SHELL_OVERLAY
+    test ax, ax
+    js .unavailable
+    mov byte [U(overlay_current)], CF_PIPELINE_OVERLAY+1
+    ret
+.unavailable:
+    stc
+    ret
+%else
 ; Keep only the prefix requested by a head consumer that reads stdin.
 pipe_line_limit:
     mov si, [U(pipe_stage)]
-%ifdef CF_COMMAND_OVERLAYS
-.wrapper:
-    mov bx, U(pipe_command_wrapper)
-    call asm_prefix
-    jc .unwrapped
-    call skip_spaces
-    cmp word [si], 0x2d2d
-    jne .wrapper
-    cmp byte [si+2], ' '
-    jne .wrapper
-    add si, 2
-    call skip_spaces
-    jmp .wrapper
-.unwrapped:
-%endif
     mov bx, U(head_short)
     call asm_prefix
     jnc .delimiter
@@ -823,70 +842,20 @@ pipe_line_limit:
     cmp byte [si], ' '
     ja .unlimited
     call skip_spaces
-%ifdef CF_COMMAND_OVERLAYS
-    mov bx, '-c'
-    call line_flag
-    jnc .line_count
-    call line_byte_count
-    jc .unlimited
-    test dx, dx
-    jnz .unlimited
-    mov dx, CAPTURE_BYTE_FLAG
-    jmp .input
-.line_count:
-%endif
     call parse_line_count
     jc .unlimited
-%ifdef CF_COMMAND_OVERLAYS
-    xor dx, dx
-.input:
-%endif
     cmp byte [si], 0
     je .done
-%ifdef CF_COMMAND_OVERLAYS
-    ; A filename list can include standard input at any position.
-    push ax
-    push dx
-.operand:
-    xor dx, dx
-    call shell_arg_byte
-    jc .no_stdin
-    cmp al, '-'
-    jne .remainder
-    call shell_arg_byte
-    jc .no_stdin
-    jz .stdin
-.remainder:
-    test al, al
-    jz .next_operand
-    call shell_arg_byte
-    jnc .remainder
-    jmp .no_stdin
-.next_operand:
-    call skip_spaces
-    jne .operand
-.no_stdin:
-    pop dx
-    pop ax
-    jmp .unlimited
-.stdin:
-    pop dx
-    pop ax
-    ret
-%else
     mov di, U(pipe_name)
     push ax
     call same
     pop ax
     je .done
-%endif
 .unlimited:
     mov ax, -1
-%ifdef CF_COMMAND_OVERLAYS
-    xor dx, dx
-%endif
 .done:
     ret
+%endif
 
 %ifdef CF_COMMAND_OVERLAYS
 line_flag:
@@ -1203,10 +1172,9 @@ stdout_descriptor db 0
 redirect_write_failed db 0
 %endif
 pipe_name db "-",0
+%ifndef CF_COMMAND_OVERLAYS
 head_short db "head",0
 head_full db "/usr/bin/head",0
-%ifdef CF_COMMAND_OVERLAYS
-pipe_command_wrapper db "command ",0
 %endif
 pipe_length dw 0
 pipeline_origin dw 0

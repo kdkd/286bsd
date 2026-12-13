@@ -21,7 +21,8 @@ Its in-memory catalog uses six bytes per file record. The source bank
 and name offset share one word, followed by the file offset and length.
 The split shell loads its IP parser and network command data on demand.
 This leaves a 16 KiB command overlay window, including the native C compiler.
-The assembler's storage overlay starts at partition sector 1403, followed
+The pipeline overlay starts at partition sector 1401. The assembler's
+storage overlay starts at partition sector 1403, followed
 by the filters at sector 1406.
 The split shell loads `ls` and the pager from partition sector 1438 and
 file commands such as `cp`, `mv`, and `tee` from sector 1456.

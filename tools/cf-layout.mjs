@@ -88,6 +88,7 @@ const netEditorLba = define('CF_SHELL_NET_EDIT_LBA');
 const legacyNetAssemblerLba = 592;
 const assemblerLimit = sourceLba;
 export const storageLba = define('CF_AS_STORAGE_LBA');
+export const pipelineLba = define('CF_SHELL_PIPELINE_LBA');
 const storageOverlaySectors = Math.ceil(define('CF_AS_STORAGE_BYTES') / sectorBytes);
 export const shellLba = define('CF_SHELL_LBA');
 export const shellEnd = define('CF_SHELL_END');
@@ -155,7 +156,7 @@ if ((groupFiles + 1) * recordBytes !== sectorBytes ||
     languageLba < rootSourceLba || languageLba >= assemblerLba ||
     assemblerLba < rootSourceLba || assemblerLba >= assemblerLimit || assemblerLimit >= spoolLba ||
     libraryLba <= shellLba || libraryLba >= shellEnd ||
-    storageLba < rootSourceLba || storageLba + storageOverlaySectors > filterLba ||
+    pipelineLba < rootSourceLba || pipelineLba >= storageLba || storageLba + storageOverlaySectors > filterLba ||
     filterLba < rootSourceLba || filterLba >= pagerLba || pagerLba >= filesOverlayLba ||
     filesOverlayLba >= languageLba || shellBuildLba < sourceLba || shellBuildLba >= shellBuildEnd ||
     shellBuildEnd > spoolLba - 2 * rootBankSectors ||
@@ -278,6 +279,9 @@ export function shellBinary(image) {
     if (values.has('shell_as_storage_overlay_disk') || values.has('shell_as_storage_overlay_size')) {
       labels.push('shell_as_storage_overlay');
     }
+    if (values.has('shell_pipeline_overlay_disk') || values.has('shell_pipeline_overlay_size')) {
+      labels.push('shell_pipeline_overlay');
+    }
     if (extra !== undefined && (![shellExtraLba, ...relocatedLanguageLbas, oldShellAtExtraLba].includes(extra) ||
         !labels.includes('shell_language_overlay'))) {
       throw new Error('Invalid shell language extent');
@@ -362,6 +366,9 @@ export function shellBinary(image) {
         if (count > storageOverlaySectors) throw new Error('Invalid assembler storage overlay extent');
         if (storageExtra === undefined) diskEnd += count;
         else lba = storageExtra;
+      } else if (label === 'shell_pipeline_overlay') {
+        lba = pipelineLba;
+        if (lba + count > storageLba) throw new Error('Invalid pipeline overlay extent');
       } else if (relocated) {
         lba = extraEnd;
         extraEnd += count;

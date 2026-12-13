@@ -4421,6 +4421,48 @@ async function checkNativePipe(command) {
   await command('echo $?', '\r\n0\r\n');
   await command('rm ' + source, prompt);
   console.log('Passed: native pipe transfers 1,537 bytes across fork, and poll reports readiness and closed descriptors.');
+
+  const producer = '/spool/stream-writer';
+  const consumer = '/spool/stream-reader';
+  const programs = [
+    [producer, [
+      'int main(int argc, char **argv){char b[256]; int block,i,small=argc>1 && argv[1][0]==115;',
+      'if(small && (read(0,b,1)!=1 || b[0]!=81)) return 71;',
+      'for(block=0;block<400;block++){',
+      'if(!small && read(0,b,256)!=256) return 72;',
+      'for(i=0;i<256;i++) b[i]=i;',
+      'if(write(1,b,256)!=256) return 73;}',
+      'return argc>1 && !small ? 17 : 0;}',
+    ]],
+    [consumer, [
+      'int main(int argc, char **argv){char b[173]; int at=0,blocks=0,i,n;',
+      'if(argc>1) return 23;',
+      'while((n=read(0,b,173))>0){for(i=0;i<n;i++){',
+      'if((b[i]&255)!=at++) return 74; if(at==256){at=0;blocks++;}}}',
+      'if(n<0 || at || blocks!=400) return 75;',
+      'puts("102400 pipe bytes verified"); return 0;}',
+    ]],
+  ];
+  for (const [name, body] of programs) {
+    for (const [index, line] of body.entries()) {
+      await command((index ? 'append ' : 'write ') + name + '.c ' + line, prompt);
+    }
+    await command('cc -o ' + name + ' ' + name + '.c', 'cc: wrote ' + name);
+  }
+  await command(producer + ' 17 </dev/zero | ' + consumer, '\r\n102400 pipe bytes verified\r\n');
+  await command('echo $?', '\r\n0\r\n');
+  await command('echo Q > /spool/stream-input', prompt);
+  await command(producer + ' small </spool/stream-input | ' + consumer, '\r\n102400 pipe bytes verified\r\n');
+  await command('echo $?', '\r\n0\r\n');
+  await command('set -o pipefail', prompt);
+  await command(producer + ' 17 </dev/zero | ' + consumer, '\r\n102400 pipe bytes verified\r\n');
+  await command('echo $?', '\r\n17\r\n');
+  await command(producer + ' </dev/zero | ' + consumer + ' stop', prompt);
+  await command('echo $?', '\r\n23\r\n');
+  await command('set +o pipefail', prompt);
+  await command(producer + ' </dev/zero | head -c 17 | wc -c', '\r\n17\r\n');
+  await command('rm /spool/stream-input ' + producer + ' ' + producer + '.c ' + consumer + ' ' + consumer + '.c', prompt);
+  console.log('Passed: the shell streams 102,400 bytes between native programs and closes the writer when the reader exits.');
 }
 
 async function checkStdioRedirect(command) {
@@ -9007,6 +9049,7 @@ async function checkNativeShell(serial) {
     ['admin.ovl', 'shell_admin_overlay'],
     ['language.ovl', 'shell_language_overlay'],
     ['pager.ovl', 'shell_pager_overlay'],
+    ['pipeline.ovl', 'shell_pipeline_overlay'],
   ].map(([file, name]) => {
     const overlay = info.overlays.find(({ label }) => label === name);
     assert.ok(overlay, name);

@@ -9,7 +9,10 @@
 
 proc_pipe:
     cmp bx, 2*TTY_COUNT
-    jb syscall.invalid
+    jae .arguments
+    cmp word [bp+F_BX], VFS_FD_INTERNAL
+    jne syscall.invalid
+.arguments:
     cmp word [bp+F_DX], 0
     je syscall.invalid
     mov cx, 4

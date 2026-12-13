@@ -95,7 +95,11 @@ shell_as_storage_overlay_end:
     %if shell_as_storage_overlay_end-shell_as_storage_overlay > CF_AS_STORAGE_BYTES
         %error Assembler storage overlay exceeds its workspace
     %endif
-section .assets follows=.asstorage align=1
+section .pipeline follows=.asstorage vfollows=.text align=512 valign=512
+shell_pipeline_overlay:
+%include "pipeline-overlay.inc"
+shell_pipeline_overlay_end:
+section .assets follows=.pipeline align=1
 %else
 section .assets follows=.files align=1
 %endif
@@ -303,6 +307,8 @@ shell_exports:
     shell_value shell_pager_lba, CF_SHELL_PAGER_LBA
     shell_value shell_files_overlay_disk, section..files.start
     shell_value shell_files_overlay_size, files_bytes
+    shell_value shell_pipeline_overlay_disk, section..pipeline.start
+    shell_value shell_pipeline_overlay_size, shell_pipeline_overlay_end-shell_pipeline_overlay
     shell_value shell_files_lba, CF_SHELL_FILES_LBA
     %ifdef CF_AS_STORAGE
     shell_value shell_as_storage_overlay_disk, section..asstorage.start
@@ -328,6 +334,7 @@ shell_exports:
     %include "cc-library-imports.inc"
     %unmacro cc_library_import 2
     %include "files-imports.inc"
+    %include "pipeline-imports.inc"
     %include "editor-imports.inc"
     %include "filters-imports.inc"
     %include "language-imports.inc"

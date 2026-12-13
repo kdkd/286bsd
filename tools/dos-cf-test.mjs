@@ -1248,6 +1248,18 @@ async function checkDosCf() {
     await commandLine('echo $?', '\r\n0\r\n');
     await commandLine('head -n 1 /mnt/dos/NEIGHBOR.TXT', '\r\nDOS file outside the BSD image\r\n');
     await commandLine('head -n 1 "/mnt/dos/' + fatLongName + '"', '\r\n' + fatLongText + '\r\n');
+    if (releaseDir) {
+      await commandLine('/usr/local/bin/dd </mnt/dos/POS32.DAT | /usr/local/bin/split -b65535 - /usr/stream-', prompt);
+      await commandLine('echo $?', '\r\n0\r\n');
+      const bytes = readFileSync(seekData);
+      for (const [index, suffix] of ['aa', 'ab', 'ac'].entries()) {
+        const part = bytes.subarray(index * 65535, (index + 1) * 65535);
+        const sum = execFileSync('cksum', { input: part, encoding: 'ascii' }).trim();
+        const name = '/usr/stream-' + suffix;
+        await commandLine('cksum ' + name, '\r\n' + sum + ' ' + name + '\r\n');
+        await commandLine('rm ' + name, prompt);
+      }
+    }
     if (!releaseDir) {
       await commandLine('command -v /mnt/dos/NATIVE', '\r\n/mnt/dos/NATIVE\r\n');
       await commandLine('/mnt/dos/NATIVE', prompt);

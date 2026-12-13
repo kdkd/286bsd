@@ -3,7 +3,7 @@ import { readBytes, writeBytes } from './cf-image-io.mjs';
 import {
   bootLba, bootMagic, bootMax, checksumWords, legacyShellBuildLba, netRuntimeLba, rootLba, sectorBytes,
   shellBuildEnd, shellBuildLba, shellEnd, shellExtraLba, shellLayoutMagic, shellLayoutOffset, shellLba, shellMagic, sourceLba,
-  storageLba, terminalCount, volumeMagic, vtSwapGeometryOffset, vtSwapLba, vtSwapMagic,
+  pipelineLba, terminalCount, volumeMagic, vtSwapGeometryOffset, vtSwapLba, vtSwapMagic,
 } from './cf-layout.mjs';
 
 const workstationMagic = Buffer.from('286BSD-CF-LINK1\0');
@@ -12,7 +12,7 @@ const rootMagic = Buffer.from('286BSD-ROOT-v3\0');
 const sourceMagic = Buffer.from('286BSD-SRCFS-v2\0');
 const overlayFiles = [
   'cc.ovl', 'editor.ovl', 'filters.ovl', 'admin.ovl', 'as.ovl', 'language.ovl',
-  'cc-lib.ovl', 'make.ovl', 'pager.ovl', 'files.ovl', 'as-storage.ovl',
+  'cc-lib.ovl', 'make.ovl', 'pager.ovl', 'files.ovl', 'as-storage.ovl', 'pipeline.ovl',
 ];
 const bootLimit = bootLba + 1 + bootMax;
 
@@ -166,7 +166,7 @@ export function packRebuild(fd, size, volume, output, readArtifact, server = fal
   for (const [index, overlay] of built.overlays.entries()) {
     const { file, lba, count, checksum } = overlay;
     const low = lba >= lowLimit && lba + count <= shellEnd;
-    const high = lba >= storageLba && lba + count <= sourceLba;
+    const high = lba >= pipelineLba && lba + count <= sourceLba;
     const make = file === 'make.ovl' && (lba === shellBuildLba || lba === legacyShellBuildLba) &&
       lba + count <= shellBuildEnd;
     if (!(low || high || make) || shell.readUInt16LE(20 + 2 * index) !== count ||

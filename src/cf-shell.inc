@@ -136,6 +136,12 @@ cf_shell_magic_end:
 %if shell_as_storage_overlay_lba+shell_as_storage_overlay_sectors > CF_SHELL_FILTER_LBA
     %error Invalid assembler storage overlay extent
 %endif
+%if shell_pipeline_overlay_lba != CF_SHELL_PIPELINE_LBA
+    %error Invalid pipeline overlay extent
+%endif
+%if shell_pipeline_overlay_lba+shell_pipeline_overlay_sectors > CF_AS_STORAGE_LBA
+    %error Invalid pipeline overlay extent
+%endif
 %endif
 %if shell_filter_overlay_lba != CF_SHELL_FILTER_LBA
     %error Invalid filter overlay extent
@@ -330,6 +336,7 @@ shell_overlay_admin:
     dw shell_files_overlay_lba, shell_files_overlay_sectors, shell_files_overlay_checksum
 %ifdef CF_AS_STORAGE
     dw shell_as_storage_overlay_lba, shell_as_storage_overlay_sectors, shell_as_storage_overlay_checksum
+    dw shell_pipeline_overlay_lba, shell_pipeline_overlay_sectors, shell_pipeline_overlay_checksum
 %endif
 shell_overlay_table_end:
 shell_overlay_count equ (shell_overlay_table_end-shell_overlay_table)/6
@@ -352,6 +359,7 @@ overlay_cache_sectors:
     db OVERLAY_CACHE_LIBRARY,OVERLAY_CACHE_BUILD,OVERLAY_CACHE_PAGER,OVERLAY_CACHE_FILES
 %ifdef CF_AS_STORAGE
     db OVERLAY_CACHE_AS_STORAGE
+    db OVERLAY_CACHE_PIPELINE
 %endif
 %if $-overlay_cache_sectors != shell_overlay_count
     %error Shell overlay cache offsets must match the overlay table

@@ -57,4 +57,5 @@ shell_import "resident-layout_world_queue", world_queue
 %include "resident-admin-symbols.inc"
 %include "resident-language-symbols.inc"
 %include "resident-pager-symbols.inc"
+%include "resident-pipeline-symbols.inc"
 %unmacro resident_symbol 2
