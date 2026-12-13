@@ -27,7 +27,7 @@ const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesa
 const workstationPrograms = [...new Set([...ports, ...extraPorts, 'locate.updatedb', 'rgrep', 'tr'])];
 const serverPrograms = [...new Set([...workstationPrograms, ...serverPorts])];
 const networkPrograms = serverPrograms.filter(name => !workstationPrograms.includes(name));
-const releasePath = '/root/bin:/spool/bin:/usr/local/bin';
+const releasePath = '/root/bin:/spool/bin:/usr/local/bin:/bin:/sbin:/usr/bin:/usr/sbin';
 const longFortune = 'At midnight the operator wrote the new kernel to a spare card';
 const binaries = ['286AT.COM', '286BSD.COM', '286ATCF.COM', '286BSDCF.COM',
   '286ATVTCF.COM', '286ATCF-SPLIT.COM', '286BSDCF-SPLIT.COM', '286ATVTCF-SPLIT.COM'];
@@ -597,6 +597,7 @@ async function packagePrograms(image, seed, names, {
     }
     const files = await command('ls -1 /usr/local/bin');
     for (const name of names) assert.ok(files.includes('\r\n' + name + '\r\n'), files);
+    await command('which shutdown', '\r\n/sbin/shutdown\r\n');
     await command("printf 'first\\nold\\nlast\\n' > /usr/patch-old");
     await command("printf '2c2\\n< old\\n---\\n> new\\n' > /usr/patch-delta");
     await command('patch -o /usr/patch-old /usr/patch-old /usr/patch-delta');

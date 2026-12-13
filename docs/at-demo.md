@@ -492,4 +492,11 @@ the original pair. The AT booted that pair from XTIDE, brought up the
 NE2000, and verified that `/etc/build-id` matched the staged install
 marker.
 
+The packaged update then booted as `ZGGNET.COM /B:9600 /I:ZGGNEW.IMG`
+after `SPOOLGET /R` merged the writable files. The original and native
+boot pairs stayed on the card. The system clock was within two seconds
+of the serial bridge. A guest logged in over Telnet, compiled and ran
+the home-directory C example, and logged out. HTTP served the original
+422-byte home page. The ATA driver reported zero transfer errors.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)

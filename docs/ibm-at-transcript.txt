@@ -461,3 +461,33 @@ at286% cat /etc/build-id
 at286% cmp -s /usr/build/install /etc/build-id
 at286% echo $?
 0
+
+Packaged server update on the same CF card
+
+C:\>C:\ZGGGET.COM /R C:\ZFNNEW.IMG C:\ZGGREL.IMG C:\ZGGNEW.IMG
+SPOOLGET: copying the new image
+SPOOLGET: verifying the image copy
+SPOOLGET: merging bundled programs and manuals
+SPOOLGET: copied and verified writable CF state
+C:\>C:\ZGGNET.COM /B:9600 /I:ZGGNEW.IMG
+286BSD 5.40 (AT) #0
+rootfs: ZGGNEW.IMG on DOS CF, read-only files loaded on demand
+at286% cat /etc/build-id
+286BSD base source SHA-256 89f10f86f8509f5fa99cd21e41f1b388cdd2008f96d08837fa03b2b218732d9c
+at286% which shutdown
+/sbin/shutdown
+
+From a guest Telnet session
+
+at286% echo $TERM
+xterm
+at286% test ! -e /tmp/hello-at-proof && cc -o /tmp/hello-at-proof hello.c
+cc: wrote /tmp/hello-at-proof
+at286% /tmp/hello-at-proof
+Hello from the guest home.
+at286% rm /tmp/hello-at-proof
+at286% exit
+logout
+
+The original and native boot pairs remained on CF. HTTP returned the
+same 422-byte page, and vmstat reported zero ATA transfer errors.
