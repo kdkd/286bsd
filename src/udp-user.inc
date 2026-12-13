@@ -299,7 +299,10 @@ proc_udp_recv:
     jne .available
     test byte [worker_call_words+4], UDP_DONTWAIT
     jnz udp_would_block
-    jmp syscall.retry
+    ; The descriptor keeps this socket alive while its owner sleeps.
+    mov [ss:WORKER_SLEEPING_OFFSET+bx], di
+    sub word [bp+F_IP], 2
+    jmp worker_wait
 .available:
     cmp cx, [worker_call_words+6]
     jbe .length

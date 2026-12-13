@@ -1392,7 +1392,6 @@ timer:
     inc word [ticks_high]
 .accounted:
 %endif
-    call wake_sleepers
     inc word [subseconds]
     cmp word [subseconds], 100
     jb .poll
@@ -1409,7 +1408,7 @@ timer:
 %endif
 .poll:
     call net_poll
-    mov bx, [current]
+    call wake_sleepers
     mov al, 0x20
     out 0x20, al
     jmp schedule

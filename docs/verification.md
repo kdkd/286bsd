@@ -62,6 +62,13 @@ empty final block after exact file data. The IBM AT compiled the daemon
 in 3.97 seconds and served the same 1,024-byte test file on port 6969.
 [TFTP, RFC 1350](https://www.rfc-editor.org/rfc/rfc1350.html)
 
+Blocking UDP receivers sleep until their socket has a datagram or loses
+its bound interface address. In a five-second, 503-tick QEMU comparison
+with one idle `syslogd`, context switches fell from 1,009 to 4 and system
+calls fell from 2,069 to 1,566. The socket tests verify that `syslogd`
+stays swapped out through traffic to another port, pages in for its own
+datagram, and that DHCP expiry releases a receiver bound to the old IP.
+
 The Telnet capacity test fills every slot, checks that an additional
 connection does not receive a login, and reuses a slot after logout.
 It runs with 1 MiB and 8 MiB to cover the conventional and extended

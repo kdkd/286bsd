@@ -503,9 +503,8 @@ proc_jobctl:
 .runnable:
     cmp word [ss:WORKER_SLEEPING_OFFSET+bx], 0
     je .run
-    mov ax, [ticks]
-    sub ax, [ss:WORKER_DEADLINE_OFFSET+bx]
-    jns .run
+    call worker_wait_pending
+    jnc .run
     mov word [active+bx], PROC_SLEEP_WAIT
     jmp .ok
 .run:
@@ -2272,6 +2271,7 @@ sleep_suspend:
     mov word [bp+F_AX], 0
 worker_suspend:
     mov word [ss:WORKER_SLEEPING_OFFSET+bx], 1
+worker_wait:
     mov word [active+bx], PROC_SLEEP_WAIT
     jmp schedule
 
@@ -2288,6 +2288,30 @@ proc_tty_pause:
     jmp schedule
 %endif
 
+; Carry reports a wait that still blocks BX. A UDP socket offset is
+; larger than the timer marker 1. An unbound socket returns an error.
+worker_wait_pending:
+%ifdef CF_NATIVE_SOCKETS
+    mov si, [ss:WORKER_SLEEPING_OFFSET+bx]
+    cmp si, 1
+    jbe .timer
+    cmp word [ss:si+UDP_PORT], 0
+    je .ready
+    cmp word [ss:si+UDP_PENDING], -1
+    jne .ready
+    jmp short .pending
+.timer:
+%endif
+    mov ax, [ticks]
+    sub ax, [ss:WORKER_DEADLINE_OFFSET+bx]
+    js .pending
+.ready:
+    clc
+    ret
+.pending:
+    stc
+    ret
+
 wake_sleepers:
 %ifdef CF_COMMAND_OVERLAYS
     xor bx, bx
@@ -2300,9 +2324,8 @@ wake_sleepers:
     cmp word [active+bx], PROC_SLEEP_SWAPPED
     jne .advance
 .deadline:
-    mov ax, [ticks]
-    sub ax, [ss:WORKER_DEADLINE_OFFSET+bx]
-    js .advance
+    call worker_wait_pending
+    jc .advance
     cmp word [active+bx], PROC_SLEEP_WAIT
     je .wake
     call swap_in

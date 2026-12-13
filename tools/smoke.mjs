@@ -1341,9 +1341,13 @@ async function checkDhcpLease() {
   const lines = [
     '#include <sys/socket.h>',
     '#include <poll.h>',
-    'int main(void){char a[16]; int p[3]; int fd=socket(AF_INET,SOCK_STREAM,0);',
+    'int main(int argc,char **argv){char a[16]; int p[3]; char data[16]; int fd;',
+    'fd=socket(AF_INET,argc>1?SOCK_DGRAM:SOCK_STREAM,0);',
     'memset(a,0,16); a[0]=16; a[1]=AF_INET; a[2]=101; a[3]=144; a[4]=10; a[6]=2; a[7]=25;',
-    'if(fd<3 || bind(fd,a,16) || listen(fd,1)) return 1; p[0]=fd; p[1]=POLLIN;',
+    'if(fd<3 || bind(fd,a,16)) return 1;',
+    'if(argc>1){puts("leased UDP ready"); if(recvfrom(fd,data,16,0,0,0)!=-1 || close(fd)) return 4;',
+    'puts("leased UDP expired"); return 0;}',
+    'if(listen(fd,1)) return 1; p[0]=fd; p[1]=POLLIN;',
     'puts("leased listener ready"); if(poll(p,1,-1)!=1 || p[2]!=(POLLERR|POLLHUP)) return 2;',
     'if(accept(fd,0,0)!=-1 || close(fd)) return 3; puts("leased listener expired"); return 0;}',
   ];
@@ -1367,6 +1371,11 @@ async function checkDhcpLease() {
   await waitFor('listener bound to the leased address', () =>
     serial.slice(listenerStart).includes('leased listener ready\r\n'));
   const pid = serial.slice(listenerStart).match(/started PID (\d+)/)[1];
+  const udpStart = serial.length;
+  qemu.stdin.write('/spool/leased udp &\r');
+  await waitFor('UDP receiver bound to the leased address', () =>
+    serial.slice(udpStart).includes('leased UDP ready\r\n'));
+  const udpPid = serial.slice(udpStart).match(/started PID (\d+)/)[1];
   await waitFor('unicast renewal', () => dhcpMessages >= 3);
   await command('echo still connected after renewal', '\r\nstill connected after renewal\r\n');
   await waitFor('broadcast rebind', () => dhcpMessages >= 5, 5500);
@@ -1374,7 +1383,11 @@ async function checkDhcpLease() {
   await waitFor('new discovery after lease expiration', () => dhcpRecoverySeen, 7500);
   await waitFor('native listener loses the expired address', () =>
     serial.slice(listenerStart).includes('leased listener expired\r\n'));
+  await waitFor('native UDP receiver wakes when its address expires', () =>
+    serial.slice(listenerStart).includes('leased UDP expired\r\n'));
   await consoleCommand('wait ' + pid, 'at286% ');
+  await consoleCommand('echo $?', '\r\n0\r\n');
+  await consoleCommand('wait ' + udpPid, 'at286% ');
   await consoleCommand('echo $?', '\r\n0\r\n');
   await consoleCommand('ifconfig ne0', 'inet 0.0.0.0 netmask');
   const sessions = await consoleCommand('who', 'root');
@@ -1390,7 +1403,7 @@ async function checkDhcpLease() {
   await consoleCommand('sleep 1', 'at286% ');
   await consoleCommand('tail -n 1 /var/log/messages', '<13>after readdressing\r\n');
   await login(newClient(32003), 'guest');
-  console.log('Passed: DHCP works with syslogd listening, renewals preserve sessions, and expiry releases the old address.');
+  console.log('Passed: DHCP renewals preserve sessions, and expiry wakes TCP and UDP calls bound to the old address.');
 }
 
 async function checkNetmask() {
@@ -1455,6 +1468,7 @@ async function checkNativeUdp() {
   assert.ok(cfBoot && splitShell, 'native UDP testing needs the disk-loaded server');
   await waitFor('local shell', () => serial.includes('at286% '), 9000);
   const net = await consoleCommand('ifconfig ne0', 'ether');
+  guestIp.set(net.match(/\binet ([\d.]+) netmask/)[1].split('.').map(Number));
   guestMac = Buffer.from(net.match(/ether ([0-9a-f:]+)/)[1].replaceAll(':', ''), 'hex');
   const lines = [
     '#include <sys/socket.h>',
@@ -1545,6 +1559,7 @@ async function checkSyslog() {
   }
 
   const net = await consoleCommand('ifconfig ne0', 'ether');
+  guestIp.set(net.match(/\binet ([\d.]+) netmask/)[1].split('.').map(Number));
   guestMac = Buffer.from(net.match(/ether ([0-9a-f:]+)/)[1].replaceAll(':', ''), 'hex');
   if (testSyslog === 'build') {
     await consoleCommand('srcmount', 'Mounted read-only /usr/src overlay');
@@ -1563,6 +1578,9 @@ async function checkSyslog() {
   const idle = await consoleCommand('top -b -d 2 -s 1', 'syslogd');
   assert.match(idle, /\r\n\s+\d+ root\s+SLEEP\s+[^\r\n]* syslogd\r\n/);
   await consoleCommand('netstat', 'udp   *.514');
+  await consoleCommand('swapctl out ' + pid, 'page-outs 1, page-ins 0');
+  await consoleCommand('sleep 1', 'at286% ');
+  await consoleCommand('jobs', pid + ' ttyv0 W');
   await consoleCommand('/spool/bin/syslogd', 'cannot bind UDP port 514');
   await consoleCommand('echo $?', '\r\n1\r\n');
   const from = Buffer.from([192, 0, 2, 200]);
@@ -1570,9 +1588,11 @@ async function checkSyslog() {
   await consoleCommand('sleep 1', 'at286% ');
   const unrelated = await consoleCommand('tail -n 8 /var/log/messages', 'at286% ');
   assert.ok(!unrelated.includes(remote));
+  await consoleCommand('jobs', pid + ' ttyv0 W');
   sendUdp(Buffer.from('<34>daemon\x1b\n\0\xffend', 'latin1'), 514, 39000, from);
   await consoleCommand('sleep 1', 'at286% ');
   await consoleCommand('tail -n 1 /var/log/messages', remote + '<34>daemon????end\r\n');
+  await consoleCommand('swapctl', 'page-outs 1, page-ins 1');
   sendUdp(Buffer.from('<13>long ' + 'x'.repeat(497)), 514, 39000, from);
   await consoleCommand('sleep 1', 'at286% ');
   await consoleCommand('tail -n 1 /var/log/messages', record + '\r\n');
@@ -1582,7 +1602,7 @@ async function checkSyslog() {
   const offset = serial.length;
   qemu.stdin.write('halt\r');
   await waitFor('syslog disk synchronized at halt', () => serial.slice(offset).includes('System halted'));
-  console.log('Passed: syslogd receives UDP port 514, escapes control bytes, and saves bounded records.');
+  console.log('Passed: syslogd sleeps on disk until traffic to port 514 arrives, escapes control bytes, and saves bounded records.');
 }
 
 async function checkInetd() {

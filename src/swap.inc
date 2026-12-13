@@ -78,10 +78,9 @@ swap_claim:
     cmp word [active+bx], PROC_SLEEP_WAIT
     jne .next
     push ax
-    mov ax, [ticks]
-    sub ax, [ss:WORKER_DEADLINE_OFFSET+bx]
+    call worker_wait_pending
     pop ax
-    jns .next
+    jnc .next
 .candidate:
     cmp bx, ax
     je .next
