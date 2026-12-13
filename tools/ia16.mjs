@@ -955,6 +955,16 @@ SECTIONS {
     const netdbHeader = readFileSync(new URL('../rootfs/usr/include/netdb.h', import.meta.url), 'ascii');
     const hostentHeader = readFileSync(new URL('./ia16-hostent.h', import.meta.url), 'ascii');
     writeFileSync(join(directory, 'include', 'netdb.h'), netdbHeader + '\n' + hostentHeader);
+    const unistdHeader = readFileSync(new URL('../rootfs/usr/include/unistd.h', import.meta.url), 'ascii');
+    const pathconfHeader = `
+#define _PC_LINK_MAX 1
+#define _PC_PATH_MAX 5
+#define _PC_PIPE_BUF 6
+long pathconf(const char *, int);
+long fpathconf(int, int);
+`;
+    writeFileSync(join(directory, 'include', 'unistd.h'),
+      unistdHeader.replace('int getdtablesize(void);\n', 'int getdtablesize(void);\n' + pathconfHeader));
     const sysHeaders = join(directory, 'include', 'sys');
     mkdirSync(sysHeaders);
     for (const header of ['endian.h', 'param.h', 'sysctl.h', 'uio.h']) {
