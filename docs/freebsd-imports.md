@@ -37,6 +37,9 @@ The IBM AT built a 7,132-byte index of 646 source files in 53.68
 seconds with 87 ATA sector writes. Its buffered `locate` found
 `kernel.asm` in 1.35 seconds. The live `find` walk took 38.80 seconds
 on the same build.
+In a later run on the same AT, reading the pathname list in blocks cut
+the encoder's time from 13.27 to 3.15 seconds. Both versions produced
+the same 6,998-byte database, with zero ATA transfer errors.
 [FreeBSD 2.2.8 locate source](https://cgit.freebsd.org/src/tree/usr.bin/locate?h=release/2.2.8)
 The unmodified `shar.sh` creates shell archives on CF. Run it with `sh`
 and pass a directory and its text files as separate relative operands.
