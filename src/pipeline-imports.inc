@@ -6,6 +6,7 @@ shell_import "pipeline_pipe_stage", pipe_stage
 shell_import "pipeline_shell_arg_byte", shell_arg_byte
 shell_import "pipeline_shell_overlay_base", shell_overlay_base
 shell_import "pipeline_skip_spaces", skip_spaces
+shell_import "pipeline_command_match", command_match
 shell_import "pipeline_cmd_ar", cmd_ar
 shell_import "pipeline_cmd_bracket", cmd_bracket
 shell_import "pipeline_cmd_cat", cmd_cat
@@ -38,6 +39,8 @@ shell_import "pipeline_cmd_tty", cmd_tty
 shell_import "pipeline_cmd_uniq", cmd_uniq
 shell_import "pipeline_cmd_wc", cmd_wc
 shell_import "pipeline_exec_lookup_path", exec_lookup_path
+shell_import "pipeline_exec_lookup_script", exec_lookup_script
+shell_import "pipeline_exec_lookup_image", exec_lookup_image
 shell_import "pipeline_group_capture_active", group_capture_active
 shell_import "pipeline_group_source", group_source
 shell_import "pipeline_input_redirect_path", input_redirect_path

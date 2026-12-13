@@ -4451,6 +4451,10 @@ async function checkNativePipe(command) {
   }
   await command(producer + ' 17 </dev/zero | ' + consumer, '\r\n102400 pipe bytes verified\r\n');
   await command('echo $?', '\r\n0\r\n');
+  await command('PIPE_TEST_PATH=$PATH; export PATH=/spool:$PATH', prompt);
+  await command('stream-writer </dev/zero | stream-reader', '\r\n102400 pipe bytes verified\r\n');
+  await command('export PATH=$PIPE_TEST_PATH; unset PIPE_TEST_PATH', prompt);
+  await command('(cd /spool; ./stream-writer </dev/zero | ./stream-reader)', '\r\n102400 pipe bytes verified\r\n');
   await command('echo Q > /spool/stream-input', prompt);
   await command(producer + ' small </spool/stream-input | ' + consumer, '\r\n102400 pipe bytes verified\r\n');
   await command('echo $?', '\r\n0\r\n');

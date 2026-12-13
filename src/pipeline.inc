@@ -336,8 +336,6 @@ run_pipeline:
 %ifdef CF_COMMAND_OVERLAYS
     cmp word [U(pipe_count)], 1
     jne .stage
-    cmp byte [si], '/'
-    jne .stage
     call try_native_pipeline
     cmp ax, -1
     jne .streamed

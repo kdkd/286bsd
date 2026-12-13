@@ -100,7 +100,7 @@ disk_input_commands dw U(cmd_cat), U(cmd_cksum), U(cmd_cmp), U(cmd_cp), U(cmd_cu
                     dw U(cmd_sum), U(cmd_tail), U(cmd_tee), U(cmd_tr), U(cmd_uniq), U(cmd_wc), U(cmd_eval)
                     dw U(cmd_test), U(cmd_bracket), U(cmd_tty), U(cmd_shell), 0
 
-; Stream two directly named native programs that have a file as input.
+; Stream two native programs that have a file as input.
 overlay_pipe_prepare:
     cmp word [U(pipe_final_body)], 0
     jne .buffered
@@ -135,8 +135,7 @@ overlay_pipe_prepare:
 
 native_pipe_program:
     call skip_spaces
-    cmp byte [si], '/'
-    jne .not_native
+    mov dx, si
     mov di, U(exec_lookup_path)
     mov cx, FILE_NAME
 .path:
@@ -150,6 +149,8 @@ native_pipe_program:
     cmp al, '?'
     je .not_native
     cmp al, '['
+    je .not_native
+    cmp al, '='
     je .not_native
     cmp al, 39
     je .not_native
@@ -176,6 +177,26 @@ native_pipe_program:
     stc
     ret
 .open:
+    mov si, dx
+    push si
+    call command_match
+    pop si
+    jnc .not_native
+    cmp byte [si], '/'
+    je .explicit
+    cmp word [si], './'
+    je .explicit
+    cmp word [si], '..'
+    jne .search
+    cmp byte [si+2], '/'
+    je .explicit
+.search:
+    call exec_lookup_script
+    jc .not_native
+    test ax, ax
+    jnz .not_native
+    ret
+.explicit:
     mov si, U(exec_lookup_path)
     push si
     call spool_query_exec
@@ -184,9 +205,4 @@ native_pipe_program:
     je .not_native
     call native_open_file
     jc .not_native
-    cmp cx, EXEC_HEADER
-    jb .not_native
-    cmp word [si], EXEC_MAGIC
-    jne .not_native
-    clc
-    ret
+    jmp exec_lookup_image

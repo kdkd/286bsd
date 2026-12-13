@@ -542,8 +542,9 @@ Use `exec 6>&1` to save terminal output. Simple commands and standalone
 groups can send diagnostics to the open file with `2>&5`.
 Use `read -u 5 NAME` to consume the next line from an open input descriptor.
 Disk-loaded pipelines accept up to eight commands.
-Two native executables named by absolute paths can stream through a
-kernel pipe when the first command has a named input file. For example,
+Two native executables can stream through a kernel pipe when the first
+command has a named input file. Direct paths and `PATH` lookup both work.
+For example,
 `/usr/local/bin/dd < /mnt/dos/LARGE.BIN | /usr/local/bin/split -b40k - /usr/piece-`
 can handle more data than a single writable CF file holds.
 The last native command can send its output to a file with > or >>.

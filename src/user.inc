@@ -334,35 +334,9 @@ execute_line:
     mov si, dx
 .command:
 %endif
-    mov bx, U(commands)
-.match:
-    cmp byte [si], '/'
-    je .qualified
-    call command_short_name
-    jmp .compare_path
-.qualified:
-    call command_full_name
-.compare_path:
-    test di, di
-    jz .not_found
-    push si
-.compare:
-    mov al, [di]
-    test al, al
-    jz .end
-    cmp al, [si]
-    jne .next
-    inc di
-    inc si
-    jmp .compare
-.end:
-    cmp byte [si], 0
-    je .run
-    cmp byte [si], ' '
-    jne .next
-.run:
+    call command_match
+    jc .not_found
     call skip_spaces
-    add sp, 2
 %ifdef CF_COMMAND_OVERLAYS
 .invoke_resolved:
     cmp word [U(input_disk_path)], 0
@@ -383,10 +357,6 @@ execute_line:
 .invoke_command:
 %endif
     jmp [bx+2]
-.next:
-    pop si
-    add bx, COMMAND_ENTRY_BYTES
-    jmp .match
 .not_found:
     cmp byte [si], '/'
 %ifdef CF_COMMAND_OVERLAYS
@@ -428,6 +398,46 @@ execute_line:
 .unknown:
     say unknown_msg
     mov ax, 127
+    ret
+
+; Return the matching built-in in BX and leave SI at its arguments.
+command_match:
+    mov bx, U(commands)
+.match:
+    cmp byte [si], '/'
+    je .qualified
+    call command_short_name
+    jmp .compare_path
+.qualified:
+    call command_full_name
+.compare_path:
+    test di, di
+    jz .missing
+    push si
+.compare:
+    mov al, [di]
+    test al, al
+    jz .end
+    cmp al, [si]
+    jne .next
+    inc di
+    inc si
+    jmp .compare
+.end:
+    cmp byte [si], 0
+    je .found
+    cmp byte [si], ' '
+    jne .next
+.found:
+    pop ax
+    clc
+    ret
+.next:
+    pop si
+    add bx, COMMAND_ENTRY_BYTES
+    jmp .match
+.missing:
+    stc
     ret
 
 command_full_name:
