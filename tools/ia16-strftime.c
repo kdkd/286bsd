@@ -1,3 +1,4 @@
+#include <errno.h>
 #include <langinfo.h>
 #include <stdlib.h>
 #include <string.h>
@@ -76,6 +77,67 @@ static int print_number(struct output *out, unsigned int value,
 static int year_days(int year)
 {
     return 365 + (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0));
+}
+
+static int normalize_field(int value, int base, int carry, int *field)
+{
+    int quotient = value / base;
+    int remainder = value % base + carry;
+
+    /* Keep the carry separate from value, which may fill a signed word. */
+    quotient += remainder / base;
+    remainder %= base;
+    if (remainder < 0) {
+        remainder += base;
+        --quotient;
+    }
+    *field = remainder;
+    return quotient;
+}
+
+time_t timegm(struct tm *tm)
+{
+    static const unsigned int month_start[] = {
+        0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334
+    };
+    const int epoch_leaps = 1969 / 4 - 1969 / 100 + 1969 / 400;
+    int second, minute, hour, month, carry, prior_year;
+    long year, days;
+    unsigned long seconds;
+    time_t result;
+
+    carry = normalize_field(tm->tm_sec, 60, 0, &second);
+    carry = normalize_field(tm->tm_min, 60, carry, &minute);
+    carry = normalize_field(tm->tm_hour, 24, carry, &hour);
+    days = (long)tm->tm_mday - 1 + carry;
+    year = 1900L + tm->tm_year + normalize_field(tm->tm_mon, 12, 0, &month);
+
+    /* A signed 16-bit day plus the clock carry can move a date under 94 years. */
+    if (year < 1800 || year > 2300) goto overflow;
+    prior_year = (int)year - 1;
+    days += 365L * (prior_year - 1969) +
+        (prior_year / 4 - prior_year / 100 + prior_year / 400 - epoch_leaps);
+    days += month_start[month];
+    if (month > 1 && year_days((int)year) == 366) ++days;
+
+    seconds = 3600UL * hour + 60U * minute + second;
+    /* Split the last representable instant into its day and time of day. */
+    if (days < 0 || days > 49710L || (days == 49710L && seconds > 23295UL))
+        goto overflow;
+    /* 86400 is 675 times 128, which fits a word multiply and a shift. */
+    result = ((unsigned long)(unsigned int)days * 675U << 7) + seconds;
+    gmtime_r(&result, tm);
+    return result;
+
+overflow:
+    errno = EOVERFLOW;
+    return (time_t)-1;
+}
+
+time_t mktime(struct tm *tm)
+{
+    /* Local time on 286BSD is UTC. */
+    return timegm(tm);
 }
 
 static int iso_week(const struct tm *tm, int *year)
