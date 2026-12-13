@@ -421,6 +421,14 @@ sample under `/usr/gopher`, and both the menu and article matched the
 original files over Ethernet. The Gopher client also fetched them
 over loopback.
 
+The AT booted `ZHMNET.COM /B:9600 /I:ZHMNEW.IMG` after FreeDOS verified
+the update archive and refreshed the CF image. The prior `ZGD` pair
+stayed available. The web page and Gopher menu kept their checksums.
+A Telnet guest compiled a memory test in 0.79 seconds. It filled and
+verified 55,000 heap bytes, checked that a forked worker had a private
+copy, and exited in 1.42 seconds. The same session rendered the HTTP
+home page with `htmltext` and ran `jot -w 'part-%03d' -s , 3`.
+
 In another guest Telnet session, `cc` built `quiz` into a 2,793-byte
 executable in 3.20 seconds. It accepted a corrected answer at the
 terminal and read the bundled questions from CF. On an image with the

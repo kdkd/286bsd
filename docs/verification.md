@@ -106,6 +106,11 @@ with 1 MiB and 4 MiB, all four sessions returned distinct queued data.
 A fifth connection could open after a slot was released. The Telnet
 capacity tests continued to pass with three and seven logins.
 
+A GCC IA-16 program checked default seeds, reseeding, and independent
+`rand` and `random` streams in 1 MiB QEMU and DOSBox-X with its 286 CPU
+selected. The same executable passed in a guest Telnet login on the
+physical IBM AT.
+
 The Telnet capacity test fills every slot, checks that an additional
 connection does not receive a login, and reuses a slot after logout.
 It runs with 1 MiB and 8 MiB to cover the conventional and extended
