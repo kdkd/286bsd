@@ -10,8 +10,6 @@ cmd_edit:
     jne .keymap
     add si, 2
     call skip_spaces
-    call shell_path_operand
-    jc file_error
     mov bx, U(pico_keys)
 .keymap:
     mov [U(edit_default_keys)], bx

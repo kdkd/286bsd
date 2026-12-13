@@ -60,6 +60,10 @@ editor_interactive:
 
 ; Remember the resolved path before opening the file or entering the editor.
 editor_path:
+%ifdef CF_COMMAND_OVERLAYS
+    call shell_path_operand
+    jc .done
+%endif
     call resolve_path
     jc .done
     push si
