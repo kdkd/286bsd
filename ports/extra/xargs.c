@@ -8,9 +8,11 @@
 
 #define ARG_BYTES 160
 #define ARG_COUNT 8
+#define INPUT_BYTES 128
 
 static int count_limit;
 static int zero;
+static int input_next, input_count;
 
 static int fail(char *message, int status)
 {
@@ -35,13 +37,24 @@ static int number(char *text, int max)
     return n;
 }
 
-/* Return the size including NUL, zero at EOF, or a negative error. */
-static int next_argument(char *text, int line)
+static int read_byte(char *input)
 {
-    int ch = getchar(), quote = 0, used = 0;
+    if (input_next == input_count) {
+        input_count = read(0, input, INPUT_BYTES);
+        /* Keep EOF recorded after an unterminated final argument. */
+        input_next = input_count == 0 ? -1 : 0;
+    }
+    if (input_count <= 0) return -1;
+    return input[input_next++] & 255;
+}
 
-    if (!zero) while (isspace(ch)) ch = getchar();
-    if (ch < 0) return ferror(stdin) ? -1 : 0;
+/* Return the size including NUL, zero at EOF, or a negative error. */
+static int next_argument(char *text, int line, char *input)
+{
+    int ch = read_byte(input), quote = 0, used = 0;
+
+    if (!zero) while (isspace(ch)) ch = read_byte(input);
+    if (ch < 0) return input_count < 0 ? -1 : 0;
     while (ch >= 0) {
         if (zero) {
             if (!ch) break;
@@ -51,27 +64,27 @@ static int next_argument(char *text, int line)
                 if (ch == '\r' || ch == '\n') return -1;
                 if (ch == quote) {
                     quote = 0;
-                    ch = getchar();
+                    ch = read_byte(input);
                     continue;
                 }
             } else {
                 if (isspace(ch) && (!line || ch == '\r' || ch == '\n')) break;
                 if (ch == 39 || ch == 34) {
                     quote = ch;
-                    ch = getchar();
+                    ch = read_byte(input);
                     continue;
                 }
                 if (ch == 92) {
-                    ch = getchar();
+                    ch = read_byte(input);
                     if (ch <= 0) return -1;
                 }
             }
         }
         if (used == ARG_BYTES - 1) return -2;
         text[used++] = ch;
-        ch = getchar();
+        ch = read_byte(input);
     }
-    if (quote || ferror(stdin)) return -1;
+    if (quote || input_count < 0) return -1;
     text[used] = 0;
     return used + 1;
 }
@@ -99,6 +112,7 @@ static int replace_arg(char *dest, int room, char *pattern, char *marker, char *
 int main(int argc, char **argv)
 {
     char text[320];
+    char input[INPUT_BYTES];
     char *args[9];
     int result[1];
     char *word, *marker = 0;
@@ -128,7 +142,7 @@ int main(int argc, char **argv)
     }
     if (!marker && (fixed == ARG_COUNT || bytes >= ARG_BYTES))
         return fail("xargs: fixed arguments use the available space", 1);
-    n = next_argument(&text[ARG_BYTES], marker != 0);
+    n = next_argument(&text[ARG_BYTES], marker != 0, input);
     while (n > 0) {
         used = 0;
         count = fixed;
@@ -145,7 +159,7 @@ int main(int argc, char **argv)
                 memcpy(&text[used], &text[ARG_BYTES], n);
                 args[count++] = &text[used];
                 used += n;
-                n = next_argument(&text[ARG_BYTES], 0);
+                n = next_argument(&text[ARG_BYTES], 0, input);
             }
             if (count == fixed)
                 return fail("xargs: arguments exceed the batch limit", 1);
@@ -176,7 +190,7 @@ int main(int argc, char **argv)
             if (result[0] == 0x7f00) return fail("xargs: cannot execute command", 127);
             if (result[0]) status = 1;
         }
-        if (marker) n = next_argument(&text[ARG_BYTES], 1);
+        if (marker) n = next_argument(&text[ARG_BYTES], 1, input);
     }
     if (n < 0) return fail("xargs: invalid input or argument too long", 1);
     return status;

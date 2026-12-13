@@ -10590,11 +10590,12 @@ async function checkNativeXargs(serial) {
     await command("printf '%s\\000' 'a b' c | xargs -0 -n1 /spool/printf '<%s>\\n'", '\r\n<a b>\r\n<c>\r\n');
     await command("printf '%s\\n' 'a b' c | xargs -I@ printf '[%s]\\n' '@:@'", '\r\n[a b:a b]\r\n[c:c]\r\n');
     await command("printf '%s\\000' 'a b' '' | xargs -0 -I@ echo '[@]'", '\r\n[a b]\r\n[]\r\n');
+    await command("printf '%125s%s' '' '\"across reads\" next' | xargs -n1", '\r\nacross reads\r\nnext\r\n');
     await command("echo '" + 'x'.repeat(83) + "' | xargs -I@ echo '@@'", 'replaced arguments exceed the batch limit');
     await command('echo $?', '\r\n1\r\n');
     await command('echo x | xargs -n1 -I@ echo @', 'usage: xargs');
     await command('echo $?', '\r\n2\r\n');
-    await command('write /spool/xreader.c int main(int argc,char **argv){if(getchar()!=-1)return 44; puts(argv[1]); return 0;}', prompt);
+    await command('write /spool/xreader.c int main(int argc,char **argv){char b[1]; if(read(0,b,1)!=0)return 44; puts(argv[1]); return 0;}', prompt);
     await command('cc -o /spool/xreader /spool/xreader.c', 'cc: wrote /spool/xreader');
     await command('echo alpha beta | xargs -n1 xreader', '\r\nalpha\r\nbeta\r\n');
     await command('echo $?', '\r\n0\r\n');
