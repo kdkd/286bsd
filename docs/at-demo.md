@@ -527,4 +527,21 @@ The tools converted a seeded series of random letters into two rows of
 eight and transposed a separate two-row table. The guest removed the
 temporary sources and binaries after the test.
 
+The AT then booted `ZPLNET.COM /B:9600 /I:ZPLNEW.IMG` with base source
+digest `62aa89a5cf50282bbb53b3585f396c21bfcf1cd772ad7858433d7d12888f7565`.
+FreeDOS verified the archive and migrated the writable files with
+`SPOOLGET /R`. The previous `ZSM` pair stayed on the card. The new
+system obtained a DHCP lease and its clock was within one second of
+the serial bridge.
+
+On that build, the 6 MHz AT streamed 100 KiB through a kernel pipe
+into two CF files in 3.42 seconds. The files held 65,535 and 36,865
+bytes, with checksums `12032898` and `150668733`. The ATA counters
+reported zero transfer errors.
+
+A Telnet guest fetched and ran a GCC IA-16 test of `pathconf` and
+`fpathconf`. The test checked the limits for a directory and both ends
+of a pipe, and verified errors for missing files and closed descriptors.
+It ran in 0.10 seconds and the guest removed the test program afterward.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
