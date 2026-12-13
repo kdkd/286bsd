@@ -286,6 +286,11 @@ RAM. `make buildworld` ran from `rc.local` in 185.27 guest seconds, and
 `make installworld` prepared slot B. The second boot selected slot B,
 read a file saved on the first boot, and compiled and ran `hello.c`.
 
+The GNU Autoconf example also ran from `rc.local` on the DOSBox-X 80286
+model with 2 MiB of RAM. It copied all six project files in a shell loop,
+recorded `i286-local-286bsd5.40` in Makefile, then used native `make` and
+`cc` to build and run the example.
+
 The ATA recovery test throttles QEMU's disposable CF disk until a read
 times out. It removes the throttle and checks that the same source file
 returns the original checksum without a reboot. The driver reports the
