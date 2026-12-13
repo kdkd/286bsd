@@ -2,9 +2,10 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include "ia16-int.h"
 
 enum scan_length {
-    SCAN_INT, SCAN_CHAR, SCAN_SHORT, SCAN_LONG, SCAN_SIZE
+    SCAN_INT, SCAN_CHAR, SCAN_SHORT, SCAN_LONG, SCAN_QUAD, SCAN_SIZE
 };
 
 static int scan_space(int c)
@@ -23,7 +24,7 @@ static unsigned scan_digit(int c)
 }
 
 static size_t scan_number(const char *input, size_t width, unsigned base,
-    unsigned long *value)
+    unsigned words, union ia16_integer *number)
 {
     size_t count = 0, digits;
     unsigned digit;
@@ -42,13 +43,12 @@ static size_t scan_number(const char *input, size_t width, unsigned base,
         base = input[count] == '0' ? 8 : 10;
 
     digits = count;
-    *value = 0;
     while (count < width && (digit = scan_digit(input[count])) < base) {
-        *value = *value * base + digit;
+        integer_digit(number, words, base, digit);
         count++;
     }
     if (negative)
-        *value = 0UL - *value;
+        integer_negate(number, words);
     return count == digits ? 0 : count;
 }
 
@@ -83,8 +83,6 @@ int vsscanf(const char *input, const char *format, va_list args)
     while (*format) {
         enum scan_length length = SCAN_INT;
         size_t width = 0, count = 0;
-        unsigned long value;
-        unsigned base;
         int spec = *format++;
         int suppress;
 
@@ -128,6 +126,10 @@ int vsscanf(const char *input, const char *format, va_list args)
         } else if (*format == 'l') {
             format++;
             length = SCAN_LONG;
+            if (*format == 'l') {
+                format++;
+                length = SCAN_QUAD;
+            }
         } else if (*format == 'z') {
             format++;
             length = SCAN_SIZE;
@@ -176,8 +178,11 @@ int vsscanf(const char *input, const char *format, va_list args)
                     dest[count] = '\0';
             }
         } else {
+            union ia16_integer number = {0};
+            unsigned base;
+
             if (spec == 'n') {
-                value = position;
+                number.narrow = position;
             } else {
                 switch (spec) {
                 case 'i': base = 0; break;
@@ -192,11 +197,14 @@ int vsscanf(const char *input, const char *format, va_list args)
                     position++;
                 if (!input[position])
                     goto input_failure;
-                count = scan_number(input + position, width, base, &value);
+                count = scan_number(input + position, width, base,
+                    length == SCAN_QUAD ? 4 : 2, &number);
                 if (!count)
                     break;
             }
             if (!suppress) {
+                uint32_t value = number.narrow;
+
                 if (spec == 'p') {
                     *va_arg(args, void **) = (void *)(uintptr_t)value;
                 } else if (spec == 'd' || spec == 'i' || spec == 'n') {
@@ -204,6 +212,7 @@ int vsscanf(const char *input, const char *format, va_list args)
                     case SCAN_CHAR: *va_arg(args, signed char *) = value; break;
                     case SCAN_SHORT: *va_arg(args, short *) = value; break;
                     case SCAN_LONG: *va_arg(args, long *) = value; break;
+                    case SCAN_QUAD: *va_arg(args, long long *) = number.wide; break;
                     case SCAN_SIZE: *va_arg(args, ssize_t *) = value; break;
                     case SCAN_INT: *va_arg(args, int *) = value; break;
                     }
@@ -212,6 +221,7 @@ int vsscanf(const char *input, const char *format, va_list args)
                     case SCAN_CHAR: *va_arg(args, unsigned char *) = value; break;
                     case SCAN_SHORT: *va_arg(args, unsigned short *) = value; break;
                     case SCAN_LONG: *va_arg(args, unsigned long *) = value; break;
+                    case SCAN_QUAD: *va_arg(args, unsigned long long *) = number.wide; break;
                     case SCAN_SIZE: *va_arg(args, size_t *) = value; break;
                     case SCAN_INT: *va_arg(args, unsigned int *) = value; break;
                     }

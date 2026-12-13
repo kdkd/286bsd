@@ -1,7 +1,7 @@
 #include <errno.h>
 #include <limits.h>
-#include <stdint.h>
 #include <stdlib.h>
+#include "ia16-int.h"
 
 static int digit_value(unsigned char ch)
 {
@@ -14,15 +14,10 @@ static int digit_value(unsigned char ch)
 static unsigned long long parse_integer(const char *text, char **end,
     int base, int signed_result)
 {
-    /* GCC IA-16 stores its 64-bit integers in little-endian order. */
-    union {
-        unsigned long long value;
-        uint16_t words[4];
-    } number = {0};
+    union ia16_integer number = {0};
     const char *first = text;
     const char *digits;
-    uint32_t carry;
-    int digit, negative, overflow = 0, i;
+    int digit, negative, overflow = 0;
 
     if (end) *end = (char *)text;
     if (base != 0 && (base < 2 || base > 36)) {
@@ -42,14 +37,7 @@ static unsigned long long parse_integer(const char *text, char **end,
     digits = text;
     while ((digit = digit_value(*text)) < base) {
         ++text;
-        if (overflow) continue;
-        carry = digit;
-        for (i = 0; i < 4; ++i) {
-            carry += (uint32_t)number.words[i] * (unsigned int)base;
-            number.words[i] = (uint16_t)carry;
-            carry >>= 16;
-        }
-        overflow = carry != 0;
+        if (!overflow) overflow = integer_digit(&number, 4, base, digit) != 0;
     }
     if (end) *end = (char *)(text == digits ? first : text);
     if (signed_result && number.words[3] >= 0x8000) {
@@ -62,15 +50,8 @@ static unsigned long long parse_integer(const char *text, char **end,
         if (!signed_result) return ULLONG_MAX;
         return negative ? (unsigned long long)LLONG_MIN : LLONG_MAX;
     }
-    if (negative) {
-        carry = 1;
-        for (i = 0; i < 4; ++i) {
-            carry += (uint16_t)~number.words[i];
-            number.words[i] = (uint16_t)carry;
-            carry >>= 16;
-        }
-    }
-    return number.value;
+    if (negative) integer_negate(&number, 4);
+    return number.wide;
 }
 
 long long strtoll(const char *text, char **end, int base)
