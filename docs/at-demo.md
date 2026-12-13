@@ -413,6 +413,14 @@ on port 69. A swapped-out `syslogd` stayed on disk through traffic to
 another port and paged in to log a datagram sent to port 514. Both
 checks completed with zero ATA transfer errors.
 
+The AT then booted `ZGDNET.COM /B:9600 /I:ZGDNEW.IMG`. The writable
+copy retained the home page and `gsort`, and the two prior boot pairs
+remained on the card. The new image served six rounds of commands with
+three concurrent Telnet logins. The installed `gopherd` served the
+sample under `/usr/gopher`, and both the menu and article matched the
+original files over Ethernet. The Gopher client also fetched them
+over loopback.
+
 In another guest Telnet session, `cc` built `quiz` into a 2,793-byte
 executable in 3.20 seconds. It accepted a corrected answer at the
 terminal and read the bundled questions from CF. On an image with the
