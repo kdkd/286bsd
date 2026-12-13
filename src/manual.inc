@@ -283,8 +283,6 @@ man_topic_help db "help",0
 man_topic_intro db "intro",0
 man_topic_uname db "uname",0
 man_topic_hostname db "hostname",0
-man_topic_du db "du",0
-man_topic_df db "df",0
 man_topic_stty db "stty",0
 man_topic_tty db "tty",0
 man_topic_dup db "dup",0
@@ -321,7 +319,6 @@ man_command_aliases:
     dw U(man_topic_sum), U(man_topic_cksum)
     dw U(man_topic_help), U(man_topic_intro)
     dw U(man_topic_uname), U(man_topic_hostname)
-    dw U(man_topic_du), U(man_topic_df)
     dw U(man_topic_stty), U(man_topic_tty)
     dw 0
 man_lib_aliases:
