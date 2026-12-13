@@ -831,8 +831,9 @@ inspecting, and sharing programs and the available compiler and runtime features
 ## Build from inside 286BSD
 
 The guest can compile native utilities with `make world` and reassemble a
-bootable kernel with `make bootstrap`. Build commands and toolchain
-requirements are in [Rebuilding 286BSD](rebuilding.md).
+bootable kernel with `make bootstrap`. Use `man as` for native assembler
+options, including the `-p` progress report for long CF builds.
+Build commands and toolchain requirements are in [Rebuilding 286BSD](rebuilding.md).
 
 ### Run with root files and swap on the DOS CF card
 
@@ -930,6 +931,9 @@ Use `base64 archive > archive.b64` to turn a binary file into copyable
 text. Run `base64 -d archive.b64 > archive.copy` to recover the bytes.
 Use `-w 0` for one unbroken stream.
 [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648.html)
+After `srcmount`, use `make -f /usr/src/ports/extra/Makefile.integrity integrity`
+to rebuild `base64` and `sha256` into `/spool/bin`. The makefile also accepts
+each binary's output path as a target.
 For a small text project, `shar project project/main.c > project.shar`
 generates a shell archive. Run `sh project.shar` in the destination
 directory to extract it.

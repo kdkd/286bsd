@@ -29,8 +29,7 @@ cp /usr/src/ports/rgrep.sh /spool/bin/rgrep || exit 1
 chmod +x /spool/bin/rgrep || exit 1
 mkdir -p /usr/man/man6 && cp /usr/src/ports/games/pom.6 /usr/man/man6/pom.6 || exit 1
 cc -o /spool/bin/uuencode /usr/src/ports/extra/uuencode.c || exit 1
-cc -o /spool/bin/base64 /usr/src/ports/extra/base64.c || exit 1
-cc -o /spool/bin/sha256 /usr/src/ports/extra/sha256.c || exit 1
+make -f /usr/src/ports/extra/Makefile.integrity integrity || exit 1
 cc -o /spool/bin/compress /usr/src/ports/extra/compress.c || exit 1
 cc -o /spool/bin/zcat /usr/src/ports/extra/zcat.c || exit 1
 cc -o /spool/bin/getopt /usr/src/ports/extra/getopt.c || exit 1

@@ -1,0 +1,34 @@
+AS(1)                       286BSD Commands
+
+NAME
+     as - assemble 80286 machine code
+
+SYNOPSIS
+     as [-p] [-L | -O] [-DNAME[=N]] [-UNAME] [-I DIR] [[-b] -o FILE] SOURCE
+
+DESCRIPTION
+     The CF assembler accepts 16-bit Intel syntax with labels,
+     NASM-style macros, include files, and conditional assembly.
+     With no options, it reads a small source and displays the bytes.
+
+     -o FILE  Write a native executable. Add -b before -o to write
+              raw bytes for a boot sector, DOS loader, or data file.
+     -DNAME   Define a preprocessor name. Use -DNAME=N for a number.
+     -UNAME   Remove a command-line definition.
+     -I DIR   Search DIR for includes after the working directory.
+              Up to four include directories can be specified.
+     -L       Use the large symbol table and wide branches by default.
+     -O       Use the large table and shorten branches when they fit.
+              Requires -b and an output file on writable CF storage.
+     -p       Report each pass and every 2048 source lines processed.
+
+     Source and include files can be read from /usr/src, writable CF
+     storage, or /mnt/dos. The floppy assembler has fewer options.
+
+EXAMPLE
+     srcmount
+     as -o /spool/hello /usr/src/ports/hello.s
+     /spool/hello
+
+SEE ALSO
+     cc(1), make(1), objdump(1)

@@ -1,0 +1,7 @@
+S=/usr/src/ports/extra
+B=/spool/bin
+
+integrity: $(B)/base64 $(B)/sha256
+
+/spool/bin/base64: $(S)/base64.c
+/spool/bin/sha256: $(S)/sha256.c

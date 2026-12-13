@@ -595,6 +595,8 @@ async function packagePrograms(image, seed, names, {
     }
     const files = await command('ls -1 /usr/local/bin');
     for (const name of names) assert.ok(files.includes('\r\n' + name + '\r\n'), files);
+    await command('whatis as', '\r\nas(1) - assemble 80286 machine code\r\n');
+    await command('man -w as', '\r\n/usr/share/man/man1/as.1\r\n');
     await command('man -w 6 quiz', '\r\n/usr/share/man/man6/quiz.6\r\n');
     await command("printf '\\nquit\\n' | quiz purpose command", '0 correct, 1 revealed');
     await command('which column', '\r\n/usr/local/bin/column\r\n');
