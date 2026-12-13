@@ -1,23 +1,25 @@
-games: text primes stories /spool/bin/banner /spool/bin/pom
+S=/usr/src/ports/games
+games: text primes stories /spool/bin/banner /spool/bin/pom /spool/bin/quiz
 .PHONY: games text primes stories
 text: /spool/bin/arithmetic /spool/bin/bcd /spool/bin/caesar /spool/bin/factor /spool/bin/fish /spool/bin/fortune /spool/bin/hangman /spool/bin/morse /spool/bin/number /spool/bin/pig /spool/bin/ppt /spool/bin/random /spool/bin/reversi
 primes: /spool/bin/primes
 stories: /spool/bin/zinfo /spool/bin/zrun
-/spool/bin/arithmetic: /usr/src/ports/games/arithmetic.c
-/spool/bin/banner: /usr/src/ports/games/banner.c
-/spool/bin/bcd: /usr/src/ports/games/bcd.c
-/spool/bin/caesar: /usr/src/ports/games/caesar.c
-/spool/bin/factor: /usr/src/ports/games/factor.c
-/spool/bin/fish: /usr/src/ports/games/fish.c
-/spool/bin/fortune: /usr/src/ports/games/fortune.c
-/spool/bin/hangman: /usr/src/ports/games/hangman.c
-/spool/bin/morse: /usr/src/ports/games/morse.c
-/spool/bin/number: /usr/src/ports/games/number.c
-/spool/bin/pig: /usr/src/ports/games/pig.c
-/spool/bin/pom: /usr/src/ports/games/pom.c
-/spool/bin/ppt: /usr/src/ports/games/ppt.c
-/spool/bin/primes: /usr/src/ports/games/primes.c
-/spool/bin/random: /usr/src/ports/games/random.c
-/spool/bin/reversi: /usr/src/ports/games/reversi.c
-/spool/bin/zinfo: /usr/src/ports/games/zinfo.c
-/spool/bin/zrun: /usr/src/ports/games/zrun.c
+/spool/bin/arithmetic: $(S)/arithmetic.c
+/spool/bin/banner: $(S)/banner.c
+/spool/bin/bcd: $(S)/bcd.c
+/spool/bin/caesar: $(S)/caesar.c
+/spool/bin/factor: $(S)/factor.c
+/spool/bin/fish: $(S)/fish.c
+/spool/bin/fortune: $(S)/fortune.c
+/spool/bin/hangman: $(S)/hangman.c
+/spool/bin/morse: $(S)/morse.c
+/spool/bin/number: $(S)/number.c
+/spool/bin/pig: $(S)/pig.c
+/spool/bin/pom: $(S)/pom.c
+/spool/bin/ppt: $(S)/ppt.c
+/spool/bin/primes: $(S)/primes.c
+/spool/bin/quiz: $(S)/quiz.c
+/spool/bin/random: $(S)/random.c
+/spool/bin/reversi: $(S)/reversi.c
+/spool/bin/zinfo: $(S)/zinfo.c
+/spool/bin/zrun: $(S)/zrun.c

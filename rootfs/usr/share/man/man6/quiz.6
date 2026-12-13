@@ -1,0 +1,27 @@
+QUIZ(6)                       286BSD Games                       QUIZ(6)
+
+NAME
+     quiz - match 286BSD commands to their uses
+
+SYNOPSIS
+     quiz [-f file] [purpose command | command purpose]
+
+DESCRIPTION
+     quiz purpose command describes a task and asks for a command.
+     quiz command purpose shows the command and asks what it does.
+     The program chooses questions in random order. Answers ignore
+     ASCII letter case and spaces at either end.
+
+     A blank line or ? reveals the answer. Type quit or end input to
+     see your score. Run quiz with no operands to see how to begin.
+
+     Use -f file to load your own deck. Put a command, one tab, and
+     its purpose on each line. Blank lines and lines starting with #
+     are ignored. A deck holds up to 32 pairs and 767 bytes, with up
+     to 94 ASCII characters per field. LF and DOS CRLF both work.
+
+FILES
+     /usr/share/games/quiz.db     286BSD command questions
+
+SEE ALSO
+     apropos(1), help, intro(1), man(1)

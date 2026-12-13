@@ -1,0 +1,12 @@
+dmesg	Read the kernel's boot and hardware messages.
+df	Check the space used and available on mounted filesystems.
+top	Watch process activity and CPU usage in a live display.
+vmstat	Show interrupt counts with the -i option.
+srcmount	Make the bundled source tree visible under /usr/src.
+locate	Look up paths in a prebuilt filename index.
+cc	Translate a C source file into a native 286 executable.
+as	Translate assembly source into machine code.
+wc	Count lines, words, or bytes in an input file.
+rgrep	Search nested directories for text and show matching paths.
+swapctl	See whether process swapping is enabled and inspect its counts.
+pico	Open a text editor with shortcut keys shown at the bottom.

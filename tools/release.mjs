@@ -21,7 +21,7 @@ const serverOnly = serverOutput || xtideRelease;
 const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'join', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'bcd', 'caesar', 'calendar', 'column', 'comm', 'compress', 'diff', 'du', 'factor', 'fish', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'install', 'lam', 'locate', 'locate.code', 'look', 'm4', 'morse', 'nl', 'npxbench', 'number', 'paste', 'patch', 'pax', 'pig', 'pom', 'ppt', 'primes', 'random', 'realpath', 'rev', 'reversi', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
+const extraPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'bcd', 'caesar', 'calendar', 'column', 'comm', 'compress', 'diff', 'du', 'factor', 'fish', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'install', 'lam', 'locate', 'locate.code', 'look', 'm4', 'morse', 'nl', 'npxbench', 'number', 'paste', 'patch', 'pax', 'pig', 'pom', 'ppt', 'primes', 'quiz', 'random', 'realpath', 'rev', 'reversi', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
 const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'column', 'comm', 'compress', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'fetch-data', 'fetch-http', 'finger', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'guesthttpd', 'hangman', 'hd', 'httpd', 'install', 'irc', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'pig', 'pom', 'ppt', 'primes', 'printf', 'rdate', 'rev', 'reversi', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'timeserver', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
 const workstationPrograms = [...new Set([...ports, ...extraPorts, 'locate.updatedb', 'rgrep', 'tr'])];
 const serverPrograms = [...new Set([...workstationPrograms, ...serverPorts])];
@@ -562,6 +562,8 @@ async function packagePrograms(image, seed, names, {
     }
     const files = await command('ls -1 /usr/local/bin');
     for (const name of names) assert.ok(files.includes('\r\n' + name + '\r\n'), files);
+    await command('man -w 6 quiz', '\r\n/usr/share/man/man6/quiz.6\r\n');
+    await command("printf '\\nquit\\n' | quiz purpose command", '0 correct, 1 revealed');
     await command('which column', '\r\n/usr/local/bin/column\r\n');
     await command('which nl', '\r\n/usr/local/bin/nl\r\n');
     await command('whatis nl', '\r\nnl(1) - number lines\r\n');

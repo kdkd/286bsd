@@ -396,6 +396,11 @@ rule types in a pipeline. `install -C -m 644` removed execute permission
 without changing the file contents, and `chmod 755` restored it.
 The kernel reported zero ATA transfer errors and zero NE2000 overruns.
 
+In another guest Telnet session, `cc` built `quiz` into a 2,793-byte
+executable in 3.20 seconds. It accepted a corrected answer at the
+terminal and read the bundled questions from CF. On an image with the
+game installed, run `quiz purpose command` to play.
+
 ## Full native server rebuild
 
 The 6 MHz IBM AT rebuilt the server shell, kernel, and DOS repacker

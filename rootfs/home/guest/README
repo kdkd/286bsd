@@ -9,6 +9,7 @@ Try a game or the local compiler.
     fortune
     echo 'quick apple' | pig
     fish
+    quiz purpose command
     reversi
     zrun /usr/midnight.z3
     make

@@ -6,6 +6,7 @@ banner(6) - print large letters using number signs
 bcd(6) - display text as punch cards
 fish(6) - play Go Fish against the computer
 pig(6) - format input as Pig Latin
+quiz(6) - match 286BSD commands to their uses
 random(6) - select input lines or return a random status
 
 ppt(6) - display and read punched paper tape

@@ -80,6 +80,7 @@ meminfo -s
 ls -1 /usr/local/bin
 locate kernel.asm
 fortune
+quiz purpose command
 reversi
 ```
 
