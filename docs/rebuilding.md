@@ -1045,11 +1045,8 @@ Run `untar ARCHIVE` from a writable destination directory to restore
 regular files and directories. It creates needed parents, preserves
 existing files, and requires relative member names within the destination.
 Use `untar - < ARCHIVE` to read through standard input.
-`jot` on the CF images generates sequences, formatted labels, and
-repeated words. Run `jot -s , 5 20 0 -5` for `20,15,10,5,0` or
-`jot -w 'part-%03d' 3` for labels from `part-001` to `part-003`.
-The floppy installer builds the ascending integer version. See `man jot`
-on the CF images.
+On CF, `jot -r 10 1 6 123` generates ten repeatable die rolls.
+See `man jot` for sequences and formats. The floppy port counts upward.
 `unexpand` converts leading blanks using eight-column tab stops. In the
 CF ports, `unexpand -a` also compresses blanks within lines and accepts
 files, redirected input, or a pipe.

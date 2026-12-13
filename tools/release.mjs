@@ -333,10 +333,17 @@ async function installWorkstation(image) {
     await command('man fold | head -1', '\r\nFOLD(1)');
     await command('echo 12345678 | fold -w 3', '\r\n123\r\n456\r\n78\r\n');
     await command('man jot | head -n 1', '\r\nJOT(1)');
+    await command('whatis jot', 'jot(1) - print sequential or random data');
     await command('jot -s , 5 20 0 -5', '\r\n20,15,10,5,0\r\n');
     await command('jot -n -b x -s : 3', '\r\nx:x:xat286% ');
     await command("jot -w 'run:%03d%%' -s , 3 -1 1", '\r\nrun:-01%,run:000%,run:001%\r\n');
+    await command("jot -w '%05x' 2 -1 0", '\r\n0ffff\r\n00000\r\n');
     await command("jot -c -s '' 3 x z", '\r\nxyz\r\n');
+    await command('jot -r -s , 10 1 6 123', '\r\n5,2,5,5,3,4,1,5,2,4\r\n');
+    await command('jot -r -s , 10 6 1 123', '\r\n5,2,5,5,3,4,1,5,2,4\r\n');
+    await command('jot -r -s , 3 5 5', '\r\n5,5,5\r\n');
+    await command('jot -r 1 1 6 -2', 'usage: jot');
+    await command('echo $?', '\r\n1\r\n');
     await command("jot -w '%d%s' 3", 'usage: jot');
     await command('echo $?', '\r\n1\r\n');
     await command('man htmltext | head -n 4', '\r\nHTMLTEXT(1)');

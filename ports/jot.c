@@ -1,14 +1,12 @@
-/* Integer sequences adapted from FreeBSD 2.2.8 jot.
+/* Integer sequences and random data adapted from FreeBSD 2.2.8 jot.
    Original and notice: /usr/src/freebsd-2.2.8/usr.bin/jot/jot.c. */
 #include <stdio.h>
 #include <string.h>
+#include <sys/time.h>
+#include <unistd.h>
 
-int digits(int n)
-{
-    if (n <= -10) digits(n / 10);
-    putchar('0' - n % 10);
-    return 0;
-}
+static int random_state; /* Zero selects sequential output. */
+static int random_floor, random_width, random_limit;
 
 int number(char *text, int maximum, int *result)
 {
@@ -78,24 +76,17 @@ static void print_field(int value, int *field)
 {
     int type = field[FIELD_TYPE];
     int width = field[FIELD_WIDTH];
-    int zero = field[FIELD_ZERO] && width > 0;
-    int bits = value & 0xffff;
+    int digits = field[FIELD_ZERO] && width > 0 ? width : 1;
 
     if (type == 'c') printf("%*c", width, value);
-    else if (type == 'u') {
-        if (zero) printf("%0*u", width, bits);
-        else printf("%*u", width, bits);
-    } else if (type == 'o') {
-        if (zero) printf("%0*o", width, bits);
-        else printf("%*o", width, bits);
-    } else if (type == 'x') {
-        if (zero) printf("%0*x", width, bits);
-        else printf("%*x", width, bits);
-    } else if (type == 'X') {
-        if (zero) printf("%0*X", width, bits);
-        else printf("%*X", width, bits);
-    } else if (zero) printf("%0*d", width, value);
-    else printf("%*d", width, value);
+    else if (type == 'u') printf("%*.*u", width, digits, value);
+    else if (type == 'o') printf("%*.*o", width, digits, value);
+    else if (type == 'x') printf("%*.*x", width, digits, value);
+    else if (type == 'X') printf("%*.*X", width, digits, value);
+    else {
+        if (digits > 1 && value < 0) digits--;
+        printf("%*.*d", width, digits, value);
+    }
 }
 
 static void print_format(char *format, int value, int *field)
@@ -114,10 +105,44 @@ static void print_format(char *format, int value, int *field)
     if (i == field[FIELD_START]) print_field(value, field);
 }
 
+static int seed_random(int first, int last, char *seed)
+{
+    int now[4];
+    int state;
+
+    if (seed) {
+        if (number(seed, 32767, &state) || state < 0) return 1;
+    } else {
+        state = getpid() & 32767;
+        if (gettimeofday(now, 0) == 0)
+            state = (state ^ now[0] ^ now[2]) & 32767;
+    }
+    random_state = state ? state : 32767;
+    random_floor = first < last ? first : last;
+    random_width = (first < last ? last - first : first - last) + 1;
+    /* Discard the incomplete final bucket before taking the remainder. */
+    random_limit = 32767 - 32767 % random_width;
+    return 0;
+}
+
+static int draw(void)
+{
+    int value;
+
+    do {
+        /* The 15-bit xorshift visits every nonzero state once per period. */
+        random_state = random_state ^ ((random_state & 1023) << 5);
+        random_state = random_state ^ (random_state >> 7);
+        random_state = random_state ^ ((random_state & 2047) << 4);
+        value = random_state - 1;
+    } while (value >= random_limit);
+    return random_floor + value % random_width;
+}
+
 int usage(void)
 {
-    fputs("usage: jot [-cn] [-b word] [-s sep] [-w format]\n", stderr);
-    fputs("           [count [start [end [step]]]]\n", stderr);
+    fputs("usage: jot [-cnr] [-b word] [-s sep] [-w format]\n", stderr);
+    fputs("           [count [start [end [step or seed]]]]\n", stderr);
     return 1;
 }
 
@@ -125,7 +150,7 @@ int main(int argc, char **argv)
 {
     int count = 100;
     int value = 1;
-    int end, step = 1;
+    int end = 100, step = 1;
     int index = 1, no_final = 0;
     int remaining, delta, limit, flag;
     char *option;
@@ -139,6 +164,7 @@ int main(int argc, char **argv)
         if (!strcmp(option, "--")) break;
         flag = option[1];
         if (flag == 'n' && !option[2]) no_final = 1;
+        else if (flag == 'r' && !option[2]) random_state = 1;
         else if (flag == 'c' && !option[2]) {
             word = 0;
             format = "%c";
@@ -166,8 +192,11 @@ int main(int argc, char **argv)
     if (remaining > 0 && number(argv[index], 32767, &count)) return usage();
     if (count < 1) return usage();
     if (remaining > 1 && endpoint(argv[index + 1], &value)) return usage();
-    if (remaining > 2) {
-        if (endpoint(argv[index + 2], &end)) return usage();
+    if (remaining > 2 && endpoint(argv[index + 2], &end)) return usage();
+    if (random_state) {
+        if (seed_random(value, end, remaining == 4 ? argv[index + 3] : 0)) return usage();
+        step = 0;
+    } else if (remaining > 2) {
         delta = end - value;
         if (remaining == 4) {
             if (number(argv[index + 3], 32000, &step)) return usage();
@@ -186,12 +215,10 @@ int main(int argc, char **argv)
     if (step < 0 && count > (value + 16000) / -step + 1) return usage();
 
     while (count > 0) {
+        if (random_state) value = draw();
         if (word) fputs(word, stdout);
         else if (format) print_format(format, value, field);
-        else if (value < 0) {
-            putchar('-');
-            digits(value);
-        } else digits(-value);
+        else printf("%d", value);
         count--;
         if (count) {
             fputs(separator, stdout);

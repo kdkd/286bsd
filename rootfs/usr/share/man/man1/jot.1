@@ -1,15 +1,17 @@
 JOT(1)                   286BSD Commands                   JOT(1)
 
 NAME
-     jot - print integer or character sequences or repeat a word
+     jot - print sequential or random data
 
 SYNOPSIS
      jot [-cn] [-b word] [-s separator] [-w format]
          [count [start [end [step]]]]
+     jot -r [-cn] [-b word] [-s separator] [-w format]
+         [count [start [end [seed]]]]
 
 DESCRIPTION
-     jot prints count values, starting at start. The default count is
-     100 and the default start is 1. Given end, jot calculates a whole
+     jot prints 1 to 32767 values. The default count is 100 and the
+     default start is 1. Given end, jot calculates a whole
      step that reaches end in count values. A supplied step can be
      positive, negative or zero. A nonzero step stops at end or count,
      whichever comes first. Values range from -16000 to 16000. An
@@ -18,6 +20,10 @@ DESCRIPTION
      -b word       Print word in place of each value.
      -c            Print each value as its ASCII character.
      -n            Omit the final newline.
+     -r            Generate random integers between start and end,
+                   inclusive. The default range is 1 through 100.
+                   A seed from 0 through 32767 repeats the sequence.
+                   Without a seed, use the clock and process ID.
      -s separator  Place separator between values. The default is a
                    newline. An empty separator joins values directly.
      -w format     Insert the value at one %d, %i, %u, %o, %x, %X or
@@ -31,3 +37,4 @@ EXAMPLES
      jot -n -b x -s : 3    Print x:x:x without a final newline.
      jot -w 'part-%03d' 3  Print part-001 through part-003.
      jot -c -s '' 3 x z    Print xyz.
+     jot -r 10 1 6 123     Generate ten repeatable rolls of a die.
