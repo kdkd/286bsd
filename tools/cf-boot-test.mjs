@@ -3062,6 +3062,14 @@ async function checkFindDepth(command) {
   await find(`"${root}" -type f -size -15c`, [root + '/one/two/leaf']);
   await find(`"${root}" -size 0c`, [root, root + '/one', root + '/one/two']);
   await find(`"${root}" -size +4294967295c`, []);
+  const older = root + '/one/local';
+  const newer = root + '/one/two/leaf';
+  await command(`touch -t 202401021001.04 "${older}"`, prompt);
+  await command(`touch -t 202401021001.06 "${newer}"`, prompt);
+  await find(`"${root}" -type f -newer "${older}"`, [newer]);
+  await find(`"${root}" -type f -newer "${newer}"`, []);
+  await command(`find "${root}" -newer /etc/fstab`, 'find: missing mtime');
+  await command('echo $?', '\r\n1\r\n');
   for (const size of ['+', '1k', '4294967296c', '"1 2"', '1 -size 2']) {
     await command(`find "${root}" -size ${size}`, 'usage: find');
     await command('echo $?', '\r\n1\r\n');

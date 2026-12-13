@@ -81,6 +81,11 @@ selection, the original case of edited input, and refusal to overwrite
 the recording. Zork I paused and resumed logging and restored a saved
 inventory in QEMU and on the DOSBox-X 80286 model.
 
+The `find -newer` checks compare dates and times on writable `/usr`
+and FAT files, including nested FAT directories and references from
+either filesystem. They also cover equal timestamps, missing
+reference timestamps, and NUL-delimited pipeline output.
+
 The TFTP daemon test compiles the server in the guest and checks port 69
 handoff, access by basename, wrong transfer IDs, retransmission, and an
 empty final block after exact file data. The IBM AT compiled the daemon

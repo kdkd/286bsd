@@ -101,6 +101,7 @@ file_mtime:
     je .missing
     call resolve_path
     jc .missing
+.canonical:
     mov cx, FAT_MTIME
     call fat_stat_options
     jc .spool

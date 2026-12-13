@@ -29,6 +29,7 @@ find_run:
     mov [U(find_path_pattern)], ax
     mov [U(find_type)], ax      ; Clear the following print action as well.
     mov [U(find_size_mode)], al
+    mov [U(find_newer_date)], ax
     mov [U(find_min_depth)], ax
     mov word [U(find_max_depth)], -1
     cmp byte [si], 0
@@ -91,6 +92,7 @@ find_run:
     pop si
 .usage:
     say find_usage
+.failed:
     mov ax, 1
     ret
 .type_option:
@@ -170,6 +172,24 @@ find_run:
     mov [U(find_size)+2], dx
     pop si
     jmp .options
+.newer_option:
+    pop si
+    cmp word [U(find_newer_date)], 0
+    jne .bad_option
+    call shell_path_word
+    jc .bad_option
+    push si
+    mov si, dx
+    call file_mtime
+    pop si
+    jc .bad_reference
+    mov [U(find_newer_time)], ax
+    mov [U(find_newer_date)], dx
+    jmp .options
+.bad_reference:
+    pop si
+    say find_ref_error
+    jmp .failed
 %else
     mov word [U(find_pattern)], 0
     call split_argument
@@ -621,7 +641,7 @@ find_fat_children:
     clc
     ret
 
-find_fat_error db "find: FAT directory read failed or path too long",13,10,0
+find_fat_error db "find: FAT walk failed",13,10,0
 
 ; Count the components after the starting path. Its length stays fixed
 ; when the FAT reader extends the pathname in place.
@@ -723,6 +743,19 @@ find_print:
 .show:
     pop si
 %ifdef CF_COMMAND_OVERLAYS
+    cmp word [U(find_newer_date)], 0
+    je .output
+    ; A FAT pathname lookup updates fat_cluster, which the walk still needs.
+    push word [U(fat_cluster)]
+    call file_mtime.canonical
+    pop word [U(fat_cluster)]
+    jc .done
+    cmp dx, [U(find_newer_date)]
+    ja .output
+    jb .done
+    cmp ax, [U(find_newer_time)]
+    jbe .done
+.output:
     cmp byte [U(stdout_descriptor)], 0
     je .direct
     call find_buffer_path
@@ -827,6 +860,8 @@ find_pending dw 0
 find_size_mode db 0
 find_size_bytes db 0
 find_size dd 0
+find_newer_date dw 0
+find_newer_time dw 0
 find_indexed db 0
 find_root_length dw 0
 find_min_depth dw 0
@@ -837,6 +872,7 @@ find_type_option db "-type",0
 find_min_option db "-mindepth",0
 find_max_option db "-maxdepth",0
 find_size_option db "-size",0
+find_newer_option db "-newer",0
 find_print_option db "-print",0
 find_print0_option db "-print0",0
 find_options:
@@ -846,11 +882,12 @@ find_options:
     dw U(find_min_option), U(find_run.min_option)
     dw U(find_max_option), U(find_run.max_option)
     dw U(find_size_option), U(find_run.size_option)
+    dw U(find_newer_option), U(find_run.newer_option)
     dw U(find_print_option), U(find_run.text_option)
     dw U(find_print0_option), U(find_run.nul_option)
     dw 0
-find_usage db "usage: find [PATH] [-name GLOB] [-path GLOB] [-type f|d|c]",13,10
-           db "       [-mindepth N] [-maxdepth N] [-size [+|-]N[c]] [-print|-print0]",13,10,0
+find_usage db "usage: find [PATH] [TESTS]",13,10,0
+find_ref_error db "find: missing mtime",13,10,0
 %else
 find_name_option db "-name ",0
 find_usage db "usage: find [PATH [-name PATTERN]]",13,10,0
