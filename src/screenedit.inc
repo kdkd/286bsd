@@ -42,18 +42,29 @@ edit_open_command:
 %endif
     call editor_open
     jc .large
-    jcxz edit_refresh
+    jcxz .initial
     mov di, U(ed_buffer)
     mov al, 10
     repne scasb
-    jne edit_refresh
+    jne .initial
     cmp di, U(ed_buffer)+1
     je .lf
     cmp byte [di-2], 13
-    je edit_refresh
+    je .initial
 .lf:
     mov word [U(edit_newline)], 10
+.initial:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(vi_mode)], 0
+    je edit_refresh
+    xor dx, dx
+    xchg dx, [U(vi_count)]
+    test dx, dx
+    jz edit_refresh
+    jmp vi_last_line
+%else
     jmp edit_refresh
+%endif
 .usage:
 %ifdef CF_COMMAND_OVERLAYS
     cmp byte [U(vi_mode)], 0

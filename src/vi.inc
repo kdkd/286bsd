@@ -1,10 +1,23 @@
 ; Modal commands share the full-screen editor's buffer and rendering.
 cmd_vi:
+    xor ax, ax                ; No starting line requested.
+    cmp byte [si], '+'
+    jne .open
+    inc si
+    cmp byte [si], ' '
+    jbe .last
+    call parse_line_count.number
+    jc vi_usage_message
+    jmp short .open
+.last:
+    call skip_spaces
+    mov ax, -1
+.open:
+    mov [U(vi_count)], ax
     mov byte [U(vi_mode)], 1
     mov byte [U(vi_pending)], 0
     mov byte [U(vi_backwards)], 0
     mov word [U(vi_yank_length)], 0
-    mov word [U(vi_count)], 0
     mov word [U(vi_scroll_rows)], 0
     jmp edit_open_command
 
@@ -893,7 +906,7 @@ vi_search_request db 0
 vi_yank_length dw 0
 vi_count dw 0
 vi_scroll_rows dw 0
-vi_usage db "usage: vi FILE",13,10,0
+vi_usage db "usage: vi [+LINE] FILE",13,10,0
 vi_normal_keys db "Normal  i Insert  :w Save  :q Quit",0
 vi_insert_keys db "Insert  Esc Normal",0
 vi_command_label db ":",0

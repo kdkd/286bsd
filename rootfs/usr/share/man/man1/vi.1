@@ -4,13 +4,16 @@ NAME
      vi - edit a text file with modal commands
 
 SYNOPSIS
-     vi file
+     vi [+line] file
 
 DESCRIPTION
      The editor starts in normal mode. Press i to insert at the cursor
      or a to append after it. I and A insert at the start or end of the
      line. Press o to open a line below or O to open one above. Escape
      returns to normal mode.
+
+     Use vi +42 file to open at line 42 or vi + file for the last line.
+     Use ./ before a filename starting with +.
 
      Use h, j, k, l or the arrow keys to move. 0 and $ move to the start
      or end of the line. ^ finds its first nonblank byte. G jumps to the
