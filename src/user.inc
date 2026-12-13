@@ -17,6 +17,7 @@
 %define LINE_MAX 159
 %define COMMAND_ENTRY_BYTES 4
 %ifdef CF_COMMAND_OVERLAYS
+    %include "shell-group-defs.inc"
     %define ASM_LINE_BYTES 112
     %define CC_MACRO_STORAGE 204
     %define CC_SOURCE_MAX 6383

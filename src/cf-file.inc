@@ -22,7 +22,8 @@ cf_file_mount:
     je .size
     inc si
     loop .size_option
-    jmp short .bad
+    stc
+    ret
 .size:
     shl ax, 7
     mov [cf_limit], ax
