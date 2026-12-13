@@ -165,6 +165,7 @@ ia16_puts_error:
 section .rodata.ia16_errors progbits alloc noexec nowrite align=1
 ia16_error_table:
     dw 0, ia16_no_error
+    dw 1, ia16_no_permission
     dw 2, ia16_no_entry
     dw 5, ia16_io_error
     dw 9, ia16_bad_descriptor
@@ -183,6 +184,7 @@ ia16_error_table:
     dw 84, ia16_overflow
 ia16_error_table_end:
 ia16_no_error db "No error",0
+ia16_no_permission db "Operation not permitted",0
 ia16_no_entry db "No such file or directory",0
 ia16_io_error db "Input/output error",0
 ia16_bad_descriptor db "Bad file descriptor",0

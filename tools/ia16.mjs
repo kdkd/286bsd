@@ -351,6 +351,18 @@ clock_gettime:
 %define BSD_DEFAULT_HOSTNAME ${constant('BSD_DEFAULT_HOSTNAME')}
 %include "ia16-utsname.inc"
 
+section .text.ia16_meminfo progbits alloc exec nowrite align=1
+global __bsd286_meminfo
+__bsd286_meminfo:
+    push bp
+    mov bp, sp
+    push bx
+    mov bx, [bp+4]
+    sys ${constant('SYS_MEMINFO')}
+    pop bx
+    pop bp
+    ret
+
 %macro identity 2
 section .text.%1 progbits alloc exec nowrite align=1
 global %1
@@ -925,12 +937,12 @@ SECTIONS {
     }
     const sysHeaders = join(directory, 'include', 'sys');
     mkdirSync(sysHeaders);
-    for (const header of ['endian.h', 'param.h']) {
+    for (const header of ['endian.h', 'param.h', 'sysctl.h']) {
       writeFileSync(join(sysHeaders, header), readFileSync(new URL('./ia16-' + header, import.meta.url)));
     }
     for (const source of ['accounts.c', 'atexit.c', 'ctype.c', 'fnmatch.c', 'getopt.c', 'glob.c', 'inet.c',
       'locale.c', 'netdb.c', 'random.c', 'scandir.c', 'select.c', 'sleep.c', 'sort.c', 'sscanf.c',
-      'strftime.c', 'strtoll.c', 'termcap.c', 'ttyname.c']) {
+      'strftime.c', 'strtoll.c', 'sysctl.c', 'termcap.c', 'ttyname.c']) {
       writeFileSync(join(directory, source), readFileSync(new URL('./ia16-' + source, import.meta.url)));
     }
     const path = readFileSync(new URL('./ia16-path.c', import.meta.url), 'ascii');

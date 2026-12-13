@@ -2,6 +2,7 @@
 #define _ERRNO_H_
 
 extern int errno;
+#define EPERM 1
 #define ENOENT 2
 #define EIO 5
 #define EBADF 9
