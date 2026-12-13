@@ -157,8 +157,9 @@ their precedence on the search path. The three-image form checks
 for enough spool slots before creating the destination. Run `df -ki /spool`
 in 286BSD to see the available slots before rebooting to FreeDOS.
 Allow space for one additional image on the DOS drive. `SPOOLGET`
-reports when it starts copying, verifying, and merging. These steps
-can take several minutes on an AT. Once the command succeeds, move
+prints one dot per MiB it copies or verifies, then reports when it
+starts merging. These steps can take several minutes on an AT.
+Once the command succeeds, move
 the original loader and image to backup names and put the new loader
 and image under the original names.
 

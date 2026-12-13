@@ -1,6 +1,7 @@
 ; Preserve snapshots, logs, and spool files in a staged update image.
 %define UPDATE_BYTES (COPY_SIZE/2)
-%define update_readback (data_buffer+UPDATE_BYTES)
+%define UPDATE_LARGE_BYTES 16384
+%define UPDATE_PROGRESS_SECTORS (1024*(1024/SECTOR_SIZE))
 %define MISSING_MERGE_PARENT 0xff
 %define MERGE_CATALOG_BYTES (SPOOL_WIDE_GROUPS*SECTOR_SIZE)
 
@@ -25,6 +26,13 @@ update_image:
     call skip_spaces
     cmp byte [si], 0
     jne usage
+    cmp sp, data_buffer+2*UPDATE_LARGE_BYTES+MERGE_CATALOG_BYTES+128
+    jb .small_buffer
+    mov word [update_buffer_sectors], UPDATE_LARGE_BYTES/SECTOR_SIZE
+    mov word [update_readback], data_buffer+UPDATE_LARGE_BYTES
+    mov word [merge_catalog_ptr], data_buffer+2*UPDATE_LARGE_BYTES
+    jmp .open
+.small_buffer:
     cmp sp, buffer_end+MERGE_CATALOG_BYTES+128
     jb .open
     mov word [merge_catalog_ptr], buffer_end
@@ -117,10 +125,14 @@ update_new_image:
     call seek_sector
     inc byte [update_action]
     call update_new_ranges
+    ; Merging keeps the release catalog sector in the packer's workspace.
+    mov word [update_buffer_sectors], UPDATE_BYTES/SECTOR_SIZE
+    mov word [update_readback], data_buffer+UPDATE_BYTES
     mov byte [update_action], 0
     ret
 
 update_new_ranges:
+    mov word [update_progress], UPDATE_PROGRESS_SECTORS
     xor ax, ax
     mov cx, CF_SHELL_END
     call update_release_range
@@ -133,6 +145,10 @@ update_new_ranges:
     call update_spool_range
     mov ax, [past_groups]
     mov cx, [volume_sectors]
+    call update_release_range
+    mov dx, update_newline
+    jmp update_message
+
 update_release_range:
     push word [update_source]
     push word [pack_target_handle]
@@ -220,6 +236,11 @@ update_stream:
 .advance:
     mov ax, [update_sectors]
     sub [update_remaining], ax
+    sub [update_progress], ax
+    ja .next
+    add word [update_progress], UPDATE_PROGRESS_SECTORS
+    mov dx, update_tick
+    call update_message
     jmp .next
 .done:
     ret
@@ -228,11 +249,11 @@ update_chunk_length:
     mov ax, [update_remaining]
     test ax, ax
     jz .done
-    mov cx, UPDATE_BYTES/SECTOR_SIZE
+    mov cx, [update_buffer_sectors]
     ; The sequential write has no readback buffer to reserve.
     cmp byte [update_action], 1
     jne .limit
-    mov cx, COPY_SIZE/SECTOR_SIZE
+    shl cx, 1
 .limit:
     cmp ax, cx
     jbe .length
@@ -248,11 +269,11 @@ update_compare:
     mov ax, [update_destination]
     call seek_sector
 update_compare_chunk:
-    mov dx, update_readback
+    mov dx, [update_readback]
     mov cx, [update_count]
     call read_exact
     mov si, data_buffer
-    mov di, update_readback
+    mov di, [update_readback]
     mov cx, [update_count]
     shr cx, 1
     repe cmpsw
@@ -681,7 +702,12 @@ update_destination dw 0
 update_remaining dw 0
 update_sectors dw 0
 update_count dw 0
+update_buffer_sectors dw UPDATE_BYTES/SECTOR_SIZE
+update_readback dw data_buffer+UPDATE_BYTES
+update_progress dw 0
 update_copy_msg db "SPOOLGET: copying the new image",13,10,'$'
 update_verify_msg db "SPOOLGET: verifying the image copy",13,10,'$'
+update_tick db ".",'$'
+update_newline db 13,10,'$'
 update_merge_msg db "SPOOLGET: merging bundled programs and manuals",13,10,'$'
 update_done_msg db "SPOOLGET: copied and verified writable CF state",13,10,'$'

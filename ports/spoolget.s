@@ -457,6 +457,8 @@ seek_sector:
 read_exact:
     call read_chunk
     jc read_error
+    cmp ax, cx
+    jne read_error
     ret
 
 read_chunk:
@@ -500,6 +502,8 @@ export_file:
     mov dx, data_buffer
     call read_chunk
     jc .incomplete
+    cmp ax, cx
+    jne .incomplete
     mov dx, data_buffer
     mov bx, [output_handle]
     mov ah, 0x40

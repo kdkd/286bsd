@@ -650,6 +650,9 @@ async function checkSpoolPortUpdate(saved, input, program) {
   run('mcopy', ['-o', '-i', fatImage, startup, release, '::']);
   await boot(false, async (expect) => {
     const output = await expect('PORT MIGRATION COMPLETE', false, 120000);
+    const ticks = '.'.repeat(Math.floor(releaseBytes.length / (1024 * 1024)));
+    assert.ok(output.includes('copying the new image\r\n' + ticks + '\r\n'), output);
+    assert.ok(output.includes('verifying the image copy\r\n' + ticks + '\r\n'), output);
     assert.match(output,
       /copying the new image[\s\S]*verifying the image copy[\s\S]*merging bundled programs and manuals[\s\S]*copied and verified writable CF state/);
   });
