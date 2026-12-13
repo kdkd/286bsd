@@ -563,6 +563,9 @@ Press Ctrl-O and enter a new `/spool` pathname to save a copy and continue
 editing it. This also works with text opened from mounted source or FAT16
 files. Ctrl-O preserves existing destinations. Ctrl-Z reverses the most
 recent edit. Press it again to redo that edit.
+Run `pico FILE` on the packaged CF images for Pico-style shortcuts.
+Ctrl-O saves, Ctrl-W finds text, and Ctrl-X exits. On a CF build from
+source, `edit -p FILE` selects the same shortcuts.
 On disk-loaded shells, `vi FILE` opens the same buffer in normal mode.
 Use `i` or `a` to insert text and Escape to return to normal mode.
 Use `yy` to copy a line, `dd` to cut it, and `p` or `P` to put it

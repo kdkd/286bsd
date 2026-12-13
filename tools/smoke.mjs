@@ -2692,6 +2692,19 @@ async function runTests() {
   await command('rm /tmp/edit', 'at286% ');
   await checkScreenEditor({ command, tcp, waitFor, guest, games, splitShell });
   if (cfBoot && splitShell) {
+    await command('write /tmp/pico-notes before needle after', 'at286% ');
+    guest.terminal = '';
+    tcp(guest, 24, Buffer.from('edit -p /tmp/pico-notes\r\n'));
+    await waitFor('Pico keyboard shortcuts', () => guest.terminal.includes('Ctrl-O Save  Ctrl-X Exit  Ctrl-W Find'));
+    tcp(guest, 24, Buffer.from('\x17needle\r'));
+    await waitFor('Pico search match', () => guest.terminal.includes('Found'));
+    tcp(guest, 24, Buffer.from('X\x0f'));
+    await waitFor('Pico save', () => guest.terminal.includes('Saved'));
+    tcp(guest, 24, Buffer.from('\x18'));
+    await waitFor('Pico exit', () => guest.terminal.endsWith('at286% '));
+    await command('cat /tmp/pico-notes', '\r\nbefore Xneedle after\r\n');
+    await command('rm /tmp/pico-notes', 'at286% ');
+    console.log('Passed: Pico shortcuts search, edit, and save over Telnet.');
     await command('write /tmp/vi-motion target first', 'at286% ');
     await command('append /tmp/vi-motion target last', 'at286% ');
     await command('append /tmp/vi-motion footer', 'at286% ');

@@ -1,0 +1,23 @@
+PICO(1)                    286BSD Commands                    PICO(1)
+
+NAME
+     pico - edit a file with Pico-style shortcuts
+
+SYNOPSIS
+     pico file
+
+DESCRIPTION
+     Open a file in the 286BSD screen editor on VGA or an ANSI terminal.
+     A new file is created when saved. Use arrow keys to move and type
+     to insert text.
+
+     Ctrl-O saves the file and Ctrl-X exits. If there are unsaved
+     changes, Ctrl-X asks for confirmation before discarding them.
+     Ctrl-W searches for text and Ctrl-N repeats the search. Ctrl-K
+     cuts a line, Ctrl-U pastes it and Ctrl-Z undoes the last edit.
+
+     On a disk-loaded system without the packaged command, use
+     edit -p file to select the same shortcuts.
+
+SEE ALSO
+     ed(1), vi(1)

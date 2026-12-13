@@ -3,6 +3,18 @@ cmd_edit:
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(vi_mode)], 0
     mov word [U(vi_yank_length)], 0
+    mov bx, U(edit_keys)
+    cmp word [si], '-p'
+    jne .keymap
+    cmp byte [si+2], ' '
+    jne .keymap
+    add si, 2
+    call skip_spaces
+    call shell_path_operand
+    jc file_error
+    mov bx, U(pico_keys)
+.keymap:
+    mov [U(edit_default_keys)], bx
 edit_open_command:
 %endif
     call editor_interactive
@@ -20,12 +32,15 @@ edit_open_command:
     mov word [U(edit_position)], U(ed_buffer)
     mov word [U(edit_goal)], -1
     mov word [U(edit_newline)], 0x0a0d
-    mov word [U(edit_status)], U(edit_keys)
 %ifdef CF_COMMAND_OVERLAYS
+    mov bx, [U(edit_default_keys)]
+    mov [U(edit_status)], bx
     cmp byte [U(vi_mode)], 0
     je .load
     mov word [U(edit_status)], U(vi_normal_keys)
 .load:
+%else
+    mov word [U(edit_status)], U(edit_keys)
 %endif
     call editor_open
     jc .large
@@ -126,7 +141,19 @@ edit_wait:
     cmp al, 24                  ; Ctrl-X
     je edit_quit
     mov byte [U(edit_confirm)], 0
+%ifdef CF_COMMAND_OVERLAYS
+    mov bx, [U(edit_default_keys)]
+    mov [U(edit_status)], bx
+    cmp bx, U(pico_keys)
+    jne .normal_keys
+    cmp al, 23                  ; Ctrl-W
+    je edit_find_prompt
+    cmp al, 15                  ; Ctrl-O
+    je edit_write
+.normal_keys:
+%else
     mov word [U(edit_status)], U(edit_keys)
+%endif
     cmp al, 23                  ; Ctrl-W
     je edit_write
 %ifdef CF_COMMAND_OVERLAYS
@@ -1074,10 +1101,16 @@ edit_goto:
     mov al, 'H'
     jmp print_char
 
-edit_usage db "usage: edit FILE",13,10,0
+edit_usage db "usage: edit "
+%ifdef CF_COMMAND_OVERLAYS
+           db "[-p] "
+%endif
+           db "FILE",13,10,0
 edit_keys db "Ctrl-W Save  Ctrl-X Exit"
 %ifdef CF_COMMAND_OVERLAYS
           db "  Ctrl-K Cut  Ctrl-U Paste  Ctrl-F Find  Ctrl-N Next",0
+pico_keys db "Ctrl-O Save  Ctrl-X Exit  Ctrl-W Find  Ctrl-K Cut  Ctrl-U Paste",0
+edit_default_keys dw U(edit_keys)
 edit_cut_saved db "Line cut",0
 edit_cut_error db "Cannot cut this line",0
 edit_paste_saved db "Line pasted",0

@@ -530,7 +530,7 @@ async function packagePrograms(image, seed, names, {
 } = {}) {
   const disk = join(images, image);
   await collectPrograms(image, names.filter(name => !existsSync(join(programs, name))), programs);
-  cpSync('ports/shar.sh', join(programs, 'shar'));
+  for (const name of ['pico', 'shar']) cpSync('ports/' + name + '.sh', join(programs, name));
   const installed = readDosPartition(disk);
   const repacked = buildImage('cf-boot', image + '.repacked', { net, split: 1, vtSwap, programs });
   transferInstalledState(repacked, seed, installed, 'build/shell-' + (net ? '' : 'at-') + 'cf-split.bin');
@@ -574,6 +574,10 @@ async function packagePrograms(image, seed, names, {
     assert.doesNotMatch(paths, /realpath:.*No such file/);
     await command('echo $?', '\r\n1\r\n');
     await command('cd /root');
+    await command('which pico', '\r\n/usr/local/bin/pico\r\n');
+    await command('whatis pico', '\r\npico(1) - edit a file with Pico-style shortcuts\r\n');
+    await command('pico', '\r\nusage: pico file\r\n');
+    await command('echo $?', '\r\n1\r\n');
     await command('whatis whereis', '\r\nwhereis(1) - find binaries, manuals, and sources\r\n');
     await command("printf 'quick apple, yellow rhythm QUEEN\\nEOF' | pig",
       '\r\nickquay appleway, yelloway ythmrhay EENQUay\r\nEOFwayat286% ');
