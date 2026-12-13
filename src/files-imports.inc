@@ -4,6 +4,7 @@ shell_import "files_COMMAND_ENTRY_BYTES", COMMAND_ENTRY_BYTES
 shell_import "files_LINE_MAX", LINE_MAX
 shell_import "files_MAKE_MANIFEST_MAX", MAKE_MANIFEST_MAX
 shell_import "files_asm_prefix", asm_prefix
+shell_import "files_after_cr", after_cr
 shell_import "files_binary_name", binary_name
 shell_import "files_bsd_last_slash", bsd_last_slash
 shell_import "files_build_world", build_world
@@ -84,6 +85,7 @@ shell_import "files_open_file", open_file
 shell_import "files_open_resolved", open_resolved
 shell_import "files_path_buf", path_buf
 shell_import "files_pipe_input", pipe_input
+shell_import "files_pipe_disk_name", pipe_disk_name
 shell_import "files_pipe_input_active", pipe_input_active
 shell_import "files_pipe_length", pipe_length
 shell_import "files_pipe_count", pipe_count

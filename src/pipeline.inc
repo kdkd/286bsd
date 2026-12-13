@@ -679,8 +679,8 @@ disk_input_command:
     stc
     ret
 .found:
+    ; The matching comparison clears carry.
     pop si
-    clc
     ret
 
 disk_input_operand:
@@ -739,9 +739,9 @@ shell_signed_integer:
     stc
     ret
 
-disk_input_commands dw U(cmd_cat), U(cmd_cksum), U(cmd_cmp), U(cmd_cut), U(cmd_grep)
+disk_input_commands dw U(cmd_cat), U(cmd_cksum), U(cmd_cmp), U(cmd_cp), U(cmd_cut), U(cmd_grep)
                     dw U(cmd_head), U(cmd_md5), U(cmd_more), U(cmd_less)
-                    dw U(cmd_ar), U(cmd_command), U(cmd_od)
+                    dw U(cmd_ar), U(cmd_command), U(cmd_mv), U(cmd_od)
                     dw U(cmd_read), U(cmd_rev), U(cmd_run), U(cmd_sed), U(cmd_sort), U(cmd_strings)
                     dw U(cmd_sum), U(cmd_tail), U(cmd_tee), U(cmd_tr), U(cmd_uniq), U(cmd_wc), U(cmd_eval)
                     dw U(cmd_test), U(cmd_bracket), U(cmd_tty), U(cmd_shell), 0

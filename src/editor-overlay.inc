@@ -27,6 +27,7 @@
 %undef cmd_cmp
 %undef cmd_uuencode
 %include "cat-format.inc"
+%include "time-pipeline.inc"
 %define cmd_rm overlay_rm
 %define cmd_rmdir overlay_rmdir
 %include "remove.inc"

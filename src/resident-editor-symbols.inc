@@ -7,6 +7,7 @@ resident_symbol "overlay_edit", overlay_edit
 resident_symbol "overlay_last", overlay_last
 resident_symbol "overlay_rm", overlay_rm
 resident_symbol "overlay_rmdir", overlay_rmdir
+resident_symbol "overlay_time_report", overlay_time_report
 resident_symbol "overlay_uuencode", overlay_uuencode
 resident_symbol "overlay_vi", overlay_vi
 resident_symbol "overlay_viewbmp", overlay_viewbmp

@@ -157,7 +157,7 @@ wc_flags db 0
 wc_failed db 0
 wc_stdin_seen db 0
 wc_files dw 0
-wc_totals times WC_COUNTS dd 0
+wc_totals equ cc_source+FILE_CAPACITY+1
 %else
 cmd_wc:
     mov byte [U(wc_mode)], 0
@@ -290,6 +290,12 @@ wc_print_count:
     mov dx, [di+2]
     jmp print_dword
 
+%ifdef CF_COMMAND_OVERLAYS
+wc_lines equ wc_totals+WC_COUNTS*4
+wc_words equ wc_lines+4
+wc_bytes equ wc_words+4
+%else
 wc_lines dd 0
 wc_words dd 0
 wc_bytes dd 0
+%endif

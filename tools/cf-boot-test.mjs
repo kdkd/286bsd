@@ -2277,6 +2277,29 @@ async function checkRecursiveCopy(command) {
   console.log('Passed: cp copies directory trees and mv moves several files. Both support quoted paths and -n.');
 }
 
+async function checkCopyPrompt(guest, expect, command) {
+  await command('echo old > /tmp/copy-target; echo new > /tmp/copy-source', prompt);
+  await command('cp -i /tmp/copy-source /tmp/copy-target', 'Overwrite /tmp/copy-target? [y/N] ', false);
+  guest.stdin.write('y\bN\r');
+  await expect(prompt);
+  await command('cat /tmp/copy-target', '\r\nold\r\n');
+  await command('cp -fi /tmp/copy-source /tmp/copy-target', 'Overwrite /tmp/copy-target? [y/N] ', false);
+  guest.stdin.write('\x03');
+  await expect(prompt);
+  await command('echo $?', '\r\n130\r\n');
+  await command('cat /tmp/copy-target', '\r\nold\r\n');
+  await command('echo n > /tmp/copy-answers; echo y >> /tmp/copy-answers', prompt);
+  await command('exec 3< /tmp/copy-answers', prompt);
+  await command('cp -i /tmp/copy-source /tmp/copy-target <&3', 'Overwrite /tmp/copy-target?');
+  await command('read -u 3 ANSWER; echo "$ANSWER"', '\r\ny\r\n');
+  await command('exec 3<&-', prompt);
+  await command('echo y | mv -i /tmp/copy-source /tmp/copy-target', 'Overwrite /tmp/copy-target?');
+  await command('test ! -e /tmp/copy-source && echo moved', '\r\nmoved\r\n');
+  await command('cat /tmp/copy-target', '\r\nnew\r\n');
+  await command('rm /tmp/copy-target /tmp/copy-answers', prompt);
+  console.log('Passed: cp and mv prompt for overwrites, consume one answer per file, and handle Ctrl-C.');
+}
+
 async function checkBackgroundArguments(command) {
   await command('write /root/job.c int main(int argc, char **argv){if(argc!=3 || strcmp(argv[2],"&")) return 1;', prompt);
   await command('append /root/job.c sleep(2); return atoi(argv[1]); }', prompt);
@@ -11524,6 +11547,7 @@ try {
     if (shell) {
       await checkQuotedArguments(command);
       await checkRecursiveCopy(command);
+      await checkCopyPrompt(guest, expect, command);
       await checkBackgroundArguments(command);
       await checkStderrRedirect(command);
       await checkNumberedOutput(command);

@@ -4,8 +4,8 @@ NAME
     cp - copy files and directories
 
 SYNOPSIS
-    cp [-fnpRr] source target
-    cp [-fnpRr] source ... directory
+    cp [-finpRr] source target
+    cp [-finpRr] source ... directory
 
 DESCRIPTION
     cp copies a file to the named target. When the target already is a
@@ -13,9 +13,9 @@ DESCRIPTION
     directory. With multiple sources, the target directory must exist.
 
     Use -R or -r to copy a directory and its subtree, including empty
-    directories. Use -n to skip an existing target file and continue with
-    the remaining files. Use -f to restore the default overwrite behavior.
-    The last of -f and -n takes effect. Quote names that contain spaces.
+    directories. Use -i to confirm each overwrite, -n to skip existing
+    files, or -f to overwrite by default. The last of these flags takes
+    effect. Quote names that contain spaces.
 
     Use -p to preserve available modification times when copying into
     /spool. Directory times are applied after copying their contents.

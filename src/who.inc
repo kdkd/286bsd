@@ -260,4 +260,4 @@ last_separator db " - ",0
 last_online db "still logged in",13,10,0
 last_previous_boot db "previous boot",13,10,0
 last_users db 0
-last_record times LOGIN_HISTORY_BYTES+LOGIN_STAMP_BYTES db 0
+last_record equ cc_source+FILE_CAPACITY+1

@@ -1127,7 +1127,6 @@ edit_cut_error db "Cannot cut this line",0
 edit_paste_saved db "Line pasted",0
 edit_paste_empty db "No cut line",0
 EDIT_NUMBER_COLUMNS equ 8
-edit_number_text times EDIT_NUMBER_COLUMNS db 0
 edit_save_label db "Save: ",0
 edit_find_label db "Find: ",0
 edit_find_found db "Found",0
@@ -1192,7 +1191,8 @@ edit_restore_dirty equ edit_undo_dirty+1
 edit_replaying equ edit_restore_dirty+1
 edit_gutter equ edit_replaying+1
 vi_numbers equ edit_gutter+2
-edit_state_bytes equ vi_numbers+1-edit_state
+edit_number_text equ vi_numbers+1
+edit_state_bytes equ edit_number_text+EDIT_NUMBER_COLUMNS-edit_state
 %else
 edit_state_bytes equ edit_line_dirty+1-edit_state
 %endif

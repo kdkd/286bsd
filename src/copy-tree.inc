@@ -19,7 +19,10 @@ copy_tree:
     mov byte [U(copy_tree_depth)], 0
     mov word [U(copy_tree_status)], 0
     call copy_tree_walk
+    cmp ax, 130
+    je .done
     or ax, [U(copy_tree_status)]
+.done:
     ret
 .inside:
     say copy_tree_inside
@@ -75,9 +78,14 @@ copy_tree_walk:
     pop di
     mov byte [di], 0
 .child_done:
+    cmp ax, 130
+    je .interrupt
     or [U(copy_tree_status)], ax
     pop ax
     jmp .next
+.interrupt:
+    add sp, 2
+    jmp .return
 .long_target:
     say copy_tree_path_error
     mov ax, 1
@@ -167,9 +175,12 @@ copy_recursive db 0
 copy_tree_depth db 0
 copy_tree_status dw 0
 copy_tree_base dd 0
-copy_tree_dirent times COPY_DIRENT_MAX db 0
-copy_tree_source times FILE_NAME db 0
-copy_tree_target times FILE_NAME db 0
+copy_tree_dirent equ copy_directory+FILE_NAME
+copy_tree_source equ copy_tree_dirent+COPY_DIRENT_MAX
+copy_tree_target equ copy_tree_source+FILE_NAME
+%if FILE_CAPACITY+1+LINE_MAX+1+3*FILE_NAME+COPY_DIRENT_MAX > CC_SOURCE_MAX+1
+    %error Copy workspace exceeds the idle compiler buffer
+%endif
 copy_tree_inside db "cp: destination is within the source directory",13,10,0
 copy_tree_io db "cp: cannot read directory",13,10,0
 copy_tree_special db "cp: unsupported directory entry",13,10,0

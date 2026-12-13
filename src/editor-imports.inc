@@ -94,6 +94,8 @@ shell_import "editor_src_handle", src_handle
 shell_import "editor_src_offset", src_offset
 shell_import "editor_stream_open", stream_open
 shell_import "editor_stream_read", stream_read
+shell_import "editor_sort_table", sort_table
+shell_import "editor_write_stderr_span", write_stderr_span
 shell_import "editor_tmp_dirty", tmp_dirty
 shell_import "editor_tmp_revision", tmp_revision
 shell_import "editor_update_file", update_file

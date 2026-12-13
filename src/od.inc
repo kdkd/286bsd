@@ -345,7 +345,8 @@ od_hex_limits dd 16777216,1048576,65536,4096,256,16
 od_zero_padding times 6 db '0'
 od_hex_digits db "0123456789abcdef"
 od_control_letters db "abtnvfr"
-od_line times 16*4+2 db 0
+; Streaming input uses the root buffer. Clock assembly uses asm_output.
+od_line equ cc_source+FILE_CAPACITY+1
 %else
     xor di, di
     jcxz .done

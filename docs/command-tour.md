@@ -82,7 +82,8 @@ when the shell itself is a pipeline stage or writes to a redirected file.
 Use `command -v` or `-V` to find tools. `command -p` uses the system path.
 Use `mkdir -p DIR ...` to create missing parent directories on CF or in RAM.
 On disk-loaded shells, quote paths with spaces when using `cd`, `mkdir`,
-`cp`, or `mv`. Use `cp -n` or `mv -n` to skip existing destination files.
+`cp`, or `mv`. Use `-i` to confirm each overwrite or `-n` to skip
+existing destination files.
 Use `realpath` for the absolute path of an existing file or directory,
 such as `realpath ../etc/./hosts` from `/root`. With no argument it
 prints the working directory. [FreeBSD realpath(1)](https://man.freebsd.org/cgi/man.cgi?query=realpath&sektion=1)

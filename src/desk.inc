@@ -12,11 +12,26 @@
 %define DESK_CARET 0x0702
 DESK_EDIT_WIDTH equ DESK_COLS
 DESK_EDIT_ROWS equ DESK_KEYS-1
+DESK_SCRATCH_BYTES equ DESK_COLS+2*FILE_NAME
 
 cmd_desk:
+    ; A make recipe can launch the desktop while its queue is live.
+    mov bx, si
+    sub sp, DESK_SCRATCH_BYTES
+    mov si, U(desk_line)
+    mov di, sp
+    mov cx, DESK_SCRATCH_BYTES/2
+    rep movsw
+    mov si, bx
     mov byte [U(desk_mode)], 1
     mov byte [U(desk_clip_path)], 0
-    jmp browse_start
+    call browse_start
+    mov si, sp
+    mov di, U(desk_line)
+    mov cx, DESK_SCRATCH_BYTES/2
+    rep movsw
+    add sp, DESK_SCRATCH_BYTES
+    ret
 
 desk_begin_draw:
     cmp byte [U(desk_visible)], 0
@@ -593,9 +608,9 @@ desk_mouse_enabled db 0
 desk_mouse_hit dw -1
 desk_mouse_when dw 0
 desk_row dw 0
-desk_line times DESK_COLS db 0
-desk_launch_path times FILE_NAME db 0
-desk_clip_path times FILE_NAME db 0
+desk_line equ sort_table
+desk_launch_path equ desk_line+DESK_COLS
+desk_clip_path equ desk_launch_path+FILE_NAME
 desk_clip_mode dw 0
 desk_clip_id dw 0
 desk_clip_import db 0
