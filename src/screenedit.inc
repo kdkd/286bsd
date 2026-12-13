@@ -108,10 +108,12 @@ edit_wait:
     call readkey
     test al, al
     jnz .key
-    sys SYS_YIELD
 %ifdef CF_COMMAND_OVERLAYS
+    sys SYS_TTY_PAUSE
     cmp byte [U(desk_editing)], 0
     jne desk_edit_poll
+%else
+    sys SYS_YIELD
 %endif
     sys SYS_TERMSIZE
     cmp ax, [U(edit_term_width)]
@@ -390,7 +392,7 @@ edit_query:
     call readkey
     test al, al
     jnz .key
-    sys SYS_YIELD
+    sys SYS_TTY_PAUSE
     jmp .read
 .key:
     cmp al, 27

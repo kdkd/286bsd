@@ -372,7 +372,11 @@ more_pause:
     cmp al, ' '
     je .page
 .yield:
+%ifdef CF_COMMAND_OVERLAYS
+    sys SYS_TTY_PAUSE
+%else
     sys SYS_YIELD
+%endif
     jmp .key
 .carriage:
     mov byte [U(after_cr)], 1

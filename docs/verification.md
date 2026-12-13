@@ -107,6 +107,11 @@ handshake. During one second of unanswered ARP retries in QEMU, context
 switches fell from 207 to four. A process swapped out during those
 retries paged in to return the connection error when resolution timed out.
 
+The disk-loaded pager and `vi` sleep between checks for terminal input.
+Over 127 clock ticks with one idle Telnet session in QEMU, the pager
+used 538 system calls, down from 236,931. `vi` used 665 calls, down from
+249,794. Both accepted keyboard input afterward, including search input.
+
 The CF server supports four concurrent native TCP connections. On QEMU
 with 1 MiB and 4 MiB, all four sessions returned distinct queued data.
 A fifth connection could open after a slot was released. The Telnet

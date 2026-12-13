@@ -35,7 +35,7 @@ less_read_pattern:
     dec di
     say erased
 .yield:
-    sys SYS_YIELD
+    sys SYS_TTY_PAUSE
     jmp .key
 .cr:
     mov byte [U(after_cr)], 1
