@@ -56,11 +56,11 @@ update_image:
     call update_spool_format
     pop word [update_source]
     pop ax
-    cmp ax, [volume_sectors]
-    jne invalid_image
-    mov ax, [image_handle]
     cmp word [update_release_name], 0
     je .copy
+    ; Both wide catalogs cover the same writable sectors. The release
+    ; supplies the read-only ranges and determines the output length.
+    mov ax, [image_handle]
     mov [pack_target_handle], ax
     call update_check_room
     mov dx, [output_name]
@@ -74,6 +74,9 @@ update_image:
     call merge_bundled_ports
     jmp .close
 .copy:
+    cmp ax, [volume_sectors]
+    jne invalid_image
+    mov ax, [image_handle]
     mov [update_target], ax
 
     mov ax, CF_SHELL_END

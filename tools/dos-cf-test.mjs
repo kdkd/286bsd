@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import {
   bootMax, checksumWords, groupFiles, groupSectors, moveChecksumOffset, moveLba, moveMagic, netCatalogLba, netRuntimeLba, sectorBytes,
-  rootLba, shellBinary, shellEnd, shellLba, spoolLba, wideGroupCount,
+  rootLba, shellBinary, shellEnd, shellLba, spoolLba, wideGroupCount, wideVolumeSectors,
 } from './cf-layout.mjs';
 import { makeZStory, storyTitle, storyLine, storySignal } from './z-story.mjs';
 import { decodeUu } from './uu.mjs';
@@ -637,6 +637,11 @@ async function checkSpoolPortUpdate(saved, input, program) {
   ]);
   const current = join(scratch, 'updated-current.img');
   run('mcopy', ['-i', fatImage, '::' + imageName, current]);
+  // The old release ended 256 sectors earlier, beyond its writable area.
+  const previousBytes = readFileSync(current).subarray(0, releaseBytes.length - 256 * sectorBytes);
+  assert.ok(previousBytes.length >= wideVolumeSectors * sectorBytes);
+  writeFileSync(current, previousBytes);
+  run('mcopy', ['-o', '-i', fatImage, current, '::' + imageName]);
   textFile('AUTOEXEC.BAT', [
     '@echo off', 'CTTY COM1',
     'SPOOLGET /U ' + imageName + ' RELEASE.IMG HELLO.BIN',
@@ -661,6 +666,7 @@ async function checkSpoolPortUpdate(saved, input, program) {
   const probe = join(scratch, 'port-result');
   run('mcopy', ['-i', fatImage, '::MERGED.IMG', result]);
   const merged = readFileSync(result);
+  assert.equal(merged.length, releaseBytes.length);
   const spoolEnd = spoolLba + wideGroupCount * groupSectors;
   for (const [first, last] of [[0, shellEnd], [rootLba, spoolLba], [spoolEnd, merged.length / sectorBytes]]) {
     assert.deepEqual(merged.subarray(first * sectorBytes, last * sectorBytes),
@@ -742,6 +748,10 @@ async function checkSpoolPortUpdate(saved, input, program) {
   });
   const refreshed = join(scratch, 'REFRESH.IMG');
   run('mcopy', ['-i', fatImage, '::REFRESH.IMG', refreshed]);
+  const refreshedBytes = readFileSync(refreshed);
+  assert.equal(refreshedBytes.length, releaseBytes.length);
+  assert.deepEqual(refreshedBytes.subarray(spoolEnd * sectorBytes),
+    releaseBytes.subarray(spoolEnd * sectorBytes));
   for (const path of ['bin/local-pref', 'man/man6/local.6', 'bin/new-hello']) {
     assert.deepEqual(get(refreshed, path), get(release, path), path);
   }
@@ -767,7 +777,7 @@ async function checkSpoolPortUpdate(saved, input, program) {
   });
   run('mdel', ['-i', fatImage, '::MERGED.IMG', '::RELEASE.IMG']);
   run('mcopy', ['-o', '-i', fatImage, saved, '::' + imageName]);
-  console.log('Passed: FreeDOS merged bundled ports and manuals, retained user entries, and booted the resulting CF image.');
+  console.log('Passed: FreeDOS merged into a larger release image, retained user entries, and booted the result.');
   console.log('Passed: FreeDOS explicitly refreshed bundled paths and preserved both input images.');
   console.log('Passed: FreeDOS checks spool capacity before attempting to create the destination.');
 }
