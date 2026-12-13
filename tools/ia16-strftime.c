@@ -1,6 +1,12 @@
+#include <langinfo.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+
+#define C_DATETIME_FORMAT "%a %b %e %T %Y"
+#define C_DATE_FORMAT "%m/%d/%y"
+#define C_TIME_FORMAT "%H:%M:%S"
+#define C_AMPM_FORMAT "%I:%M:%S %p"
 
 struct output {
     char *next;
@@ -15,6 +21,33 @@ static const char *const months[] = {
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December"
 };
+
+char *nl_langinfo(nl_item item)
+{
+    static const char *const formats[] = {
+        "US-ASCII", C_DATETIME_FORMAT, C_DATE_FORMAT, C_TIME_FORMAT, C_AMPM_FORMAT,
+        "AM", "PM"
+    };
+    static const char short_days[][4] = {
+        "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"
+    };
+    static const char short_months[][4] = {
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+    };
+    static const char *const numeric_and_messages[] = {
+        ".", "", "^[yY]", "^[nN]", "yes", "no", "", "md"
+    };
+
+    if (item >= CODESET && item <= PM_STR) return (char *)formats[item - CODESET];
+    if (item >= DAY_1 && item <= DAY_7) return (char *)days[item - DAY_1];
+    if (item >= ABDAY_1 && item <= ABDAY_7) return (char *)short_days[item - ABDAY_1];
+    if (item >= MON_1 && item <= MON_12) return (char *)months[item - MON_1];
+    if (item >= ABMON_1 && item <= ABMON_12) return (char *)short_months[item - ABMON_1];
+    if (item >= RADIXCHAR && item <= D_MD_ORDER)
+        return (char *)numeric_and_messages[item - RADIXCHAR];
+    return "";
+}
 
 static int print_text(struct output *out, const char *text, size_t length)
 {
@@ -116,14 +149,14 @@ static int format_into(struct output *out, const char *format, const struct tm *
                 (code == 'p' ? "PM" : "pm");
             if (!print_text(out, text, 2)) return 0;
             continue;
-        case 'c': text = "%a %b %e %T %Y"; goto composite;
+        case 'c': text = C_DATETIME_FORMAT; goto composite;
         case 'x':
-        case 'D': text = "%m/%d/%y"; goto composite;
+        case 'D': text = C_DATE_FORMAT; goto composite;
         case 'F': text = "%Y-%m-%d"; goto composite;
-        case 'r': text = "%I:%M:%S %p"; goto composite;
+        case 'r': text = C_AMPM_FORMAT; goto composite;
         case 'R': text = "%H:%M"; goto composite;
         case 'X':
-        case 'T': text = "%H:%M:%S"; goto composite;
+        case 'T': text = C_TIME_FORMAT; goto composite;
         case 'v': text = "%e-%b-%Y"; goto composite;
         case '+': text = "%a %b %e %T %Z %Y"; goto composite;
         case 'd': value = tm->tm_mday; break;

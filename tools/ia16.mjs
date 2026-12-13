@@ -859,7 +859,7 @@ SECTIONS {
     writeFileSync(join(directory, 'ia16-utsname.inc'), readFileSync(new URL('./ia16-utsname.inc', import.meta.url)));
     writeFileSync(join(directory, 'worker-socket.inc'), readFileSync(new URL('../src/worker-socket.inc', import.meta.url)));
     mkdirSync(join(directory, 'include'));
-    for (const header of ['err.h', 'fnmatch.h', 'getopt.h', 'glob.h', 'grp.h', 'limits.h',
+    for (const header of ['err.h', 'fnmatch.h', 'getopt.h', 'glob.h', 'grp.h', 'langinfo.h', 'limits.h',
       'locale.h', 'pwd.h', 'setjmp.h', 'termcap.h']) {
       writeFileSync(join(directory, 'include', header), readFileSync(new URL('./ia16-' + header, import.meta.url)));
     }
