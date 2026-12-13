@@ -5,7 +5,8 @@ NAME
 
 SYNOPSIS
      locate [-ci] [-d database] [-l limit] pattern
-     locate.code < path-list > database
+     locate.code [-x /directory] < path-list > database
+     locate.updatedb
 
 DESCRIPTION
      locate prints the indexed paths that contain pattern. A pattern
@@ -17,19 +18,24 @@ DESCRIPTION
      -i          Ignore ASCII letter case.
      -l limit    Stop after this many matches.
 
-     The packaged database is /var/db/locate.database. It indexes the
-     shipped system commands, files, manuals, and sources. Set
-     LOCATE_PATH or give -d to select another database.
-     When the packaged database is unavailable, the default is
-     /usr/locate.database.
+     The default database is /usr/locate.database if present.
+     The packaged /var/db/locate.database indexes shipped commands,
+     files, manuals, and sources. Set LOCATE_PATH or give -d to select
+     another database.
 
      locate.code reads absolute pathnames from standard input, one per
      line, and writes a database to standard output. Paths may contain
      up to 63 bytes. A sorted list usually compresses better.
+     With -x, it skips the given directory and all paths below it.
+
+     locate.updatedb builds /usr/locate.database on a writable /usr.
+     It scans /bin, /dev, /etc, /lib, /sbin, /usr, and /var. Mount
+     /usr/src first to include the optional source volume.
 
 EXAMPLES
      locate -l 10 kernel
      locate '*/man1/locate.1'
+     locate.updatedb
      find /usr/src -type f | locate.code > /usr/src.locate
      locate -d /usr/src.locate -i clock
 

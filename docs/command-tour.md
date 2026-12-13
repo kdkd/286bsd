@@ -215,8 +215,10 @@ source it was built from. `whereis -ms lam` searches only manuals and
 source paths. Use `which` for shell builtins.
 
 Use `locate kernel.asm` to search the packaged pathname index, or
-`locate '*/man1/*.1'` for a wildcard search. Build a separate index
-with `find /usr/src -type f | locate.code > /usr/src.locate` and
+`locate '*/man1/*.1'` for a wildcard search. Run `locate.updatedb` on a
+writable CF system to include newly created files under `/usr` in the
+default index. Mount `/usr/src` first to include source files. Build a
+separate index with `find /usr/src -type f | locate.code > /usr/src.locate` and
 search it with `locate -d /usr/src.locate kernel.asm`.
 
 Redirect input and output to transfer files. On an interactive terminal,

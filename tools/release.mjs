@@ -23,7 +23,7 @@ assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'join', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
 const extraPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'bcd', 'caesar', 'calendar', 'column', 'comm', 'compress', 'diff', 'du', 'factor', 'fish', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'install', 'lam', 'locate', 'locate.code', 'look', 'm4', 'morse', 'nl', 'npxbench', 'number', 'paste', 'patch', 'pax', 'pig', 'pom', 'ppt', 'primes', 'random', 'realpath', 'rev', 'reversi', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
 const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'column', 'comm', 'compress', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'fetch-data', 'fetch-http', 'finger', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'guesthttpd', 'hangman', 'hd', 'httpd', 'install', 'irc', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'pig', 'pom', 'ppt', 'primes', 'printf', 'rdate', 'rev', 'reversi', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'timeserver', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
-const workstationPrograms = [...new Set([...ports, ...extraPorts, 'tr'])];
+const workstationPrograms = [...new Set([...ports, ...extraPorts, 'locate.updatedb', 'tr'])];
 const serverPrograms = [...new Set([...workstationPrograms, ...serverPorts])];
 const networkPrograms = serverPrograms.filter(name => !workstationPrograms.includes(name));
 const releasePath = '/root/bin:/spool/bin:/usr/local/bin';
@@ -299,6 +299,7 @@ async function installWorkstation(image) {
       await command('which ' + name, '\r\n' + path + '\r\n');
     }
     await command('which /spool/bin/rev', '\r\n/spool/bin/rev\r\n');
+    await command('which locate.updatedb', '\r\n/spool/bin/locate.updatedb\r\n');
     await command('npxbench 4096', '\r\nx87: 4096 roots, checksum 8966\r\n');
     await command('sievebench', '\r\nSieve passes 32, checksum 64\r\n');
     await command('pmcheck', 'Protected mode active at privilege level 3.');
@@ -573,11 +574,18 @@ async function packagePrograms(image, seed, names, {
     await command('man -w locate', '\r\n/usr/share/man/man1/locate.1\r\n');
     await command('locate /bin/sh', '\r\n/bin/sh\r\n');
     await command('locate -i kernel.asm', '\r\n/usr/src/sys/kern/kernel.asm\r\n');
-    await command("locate -c '/usr/local/bin/locate*'", '\r\n2\r\n');
+    await command("locate -c '/usr/local/bin/locate*'", '\r\n3\r\n');
     await command("printf '%s\\n' /etc/hosts /usr/src/clock.s | locate.code > /usr/locate-test.db");
     await command('echo $?', '\r\n0\r\n');
     await command('locate -d /usr/locate-test.db clock', '\r\n/usr/src/clock.s\r\n');
     await command('rm /usr/locate-test.db');
+    await command('write /usr/locate-release-probe local file');
+    await command('locate.updatedb');
+    await command('echo $?', '\r\n0\r\n');
+    await command('locate locate-release-probe', '\r\n/usr/locate-release-probe\r\n');
+    await command('locate /usr/.locate.');
+    await command('echo $?', '\r\n1\r\n');
+    await command('rm /usr/locate.database /usr/locate-release-probe');
     await command('whatis realpath', '\r\nrealpath(1) - print absolute filesystem paths\r\n');
     await command('man realpath | head -n 3', '\r\nREALPATH(1)');
     await command('cd /etc');

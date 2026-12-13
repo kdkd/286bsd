@@ -19,10 +19,19 @@ static int prefix_code(char *out, int shift)
     return 5;
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     char path[PATH_BYTES+1], prev[PATH_BYTES], block[BLOCK_BYTES];
-    int length, prefix, old = 0, i, c, used = TABLE_BYTES;
+    char *excluded = 0;
+    int length, prefix, old = 0, i, c, used = TABLE_BYTES, excluded_bytes = 0;
+
+    if (argc == 3 && !strcmp(argv[1], "-x") && argv[2][0] == '/') {
+        excluded = argv[2];
+        excluded_bytes = strlen(excluded);
+    } else if (argc != 1) {
+        fputs("usage: locate.code [-x /directory]\n", stderr);
+        return 2;
+    }
 
     memset(block, 0, TABLE_BYTES);
     prev[0] = 0;
@@ -35,6 +44,8 @@ int main(void)
             fputs("locate.code: expected an absolute pathname of at most 63 bytes\n", stderr);
             return 2;
         }
+        if (excluded && length >= excluded_bytes && !strncmp(path, excluded, excluded_bytes)
+            && (!path[excluded_bytes] || path[excluded_bytes] == '/')) continue;
         prefix = 0;
         while (path[prefix] && path[prefix] == prev[prefix]) prefix++;
         if (prefix == length && !prev[prefix]) continue;

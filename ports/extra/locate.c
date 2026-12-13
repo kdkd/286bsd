@@ -193,8 +193,8 @@ int main(int argc, char **argv)
     if (optind + 1 != argc) return fail("usage: locate [-ci] [-d database] [-l limit] pattern");
     in = stdin;
     if (!db || !*db) {
-        in = fopen("/var/db/locate.database", "rb");
-        if (!in) in = fopen("/usr/locate.database", "rb");
+        in = fopen("/usr/locate.database", "rb");
+        if (!in) in = fopen("/var/db/locate.database", "rb");
     } else if (strcmp(db, "-")) in = fopen(db, "rb");
     if (!in) return fail("cannot open database");
     status = search(in, argv[optind], flags, limit);
