@@ -224,3 +224,4 @@
     window for the bank copies. Whole-process swap to EMS could reuse
     that window, with running processes still using their normal arenas.
     [Server overlay cache](cf-storage.md#server-shell-overlays-in-extended-ram)
+    [DOS EMS probe](cf-storage.md#check-an-ems-configuration-from-dos)

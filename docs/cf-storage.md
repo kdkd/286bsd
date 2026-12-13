@@ -143,6 +143,26 @@ For FreeDOS on an XTIDE workstation, run `make dos-cf-xtide-ram-cache`.
 Copy the matching `286DOS.COM` and `286BSD.IMG` from `build/xtide-ram`
 to the card and launch `286DOS.COM` from DOS.
 
+## Check an EMS configuration from DOS
+
+Build `make build/EMSINFO.COM`, copy the program to the DOS disk, and
+run it with the board's EMS manager loaded. It reports the manager
+version, free and total 16 KiB pages, and the page frame segment when
+available. The probe leaves allocations and mappings alone. Its exit
+status is 0 for a report, 1 when the manager is absent, and 2 when a
+required query fails.
+
+DOSBox-X with the 80286 CPU model and 8 MiB reported LIM EMS 4.0,
+444 free pages, and a page frame at `E000:0000`. With EMS disabled,
+the same probe reported that the manager was absent.
+
+286BSD uses the BIOS-reported linear extended memory for worker arenas.
+Using EMS after the protected-mode handoff would require a driver for
+the board's mapping registers. A kernel window could hold read-only
+cache data or sleeping worker images. Measure the bank switches and
+copy time against XTIDE before choosing either use.
+[LIM EMS 4.0 specification](https://github.com/OpenRakis/Spice86/wiki/LIM-4.0-Specs-%28EMS%29)
+
 ## Server source index in extended RAM
 
 The optional server cache loads each source index sector when a lookup

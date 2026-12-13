@@ -62,6 +62,10 @@ QEMU_NET = -device ne2k_isa,netdev=lan,iobase=$(NE2K_BASE),irq=$(NE2K_IRQ) -netd
 .PHONY: all release cf-partition cf-boot run-cf test-cf test-cf-boot test-cf-dirs test-cf-286 test-cf-server test-vt-swap source-disk source-file source-file-at source-tree source-tree-compact test-deep run run-freedos run-286 test test-console test-286 test-build test-guest-freedos test-freedos test-freedos-286 test-freedos-286-build test-freedos-source freedos-image freedos-test-image import-base
 all: build/286BSD.COM build/286AT.COM build/boot-test.img
 
+build/EMSINFO.COM: tools/emsinfo.asm
+	mkdir -p build
+	$(NASM) -f bin -o $@ $<
+
 release:
 	MAKE="$(MAKE)" QEMU="$(QEMU)" NE2K_BASE="$(NE2K_BASE)" $(NODE) tools/release.mjs
 
