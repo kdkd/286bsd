@@ -519,7 +519,6 @@ global %1
 
 stack_call sync, ${workerRoutine('sync')}, 0
 stack_call chdir, ${workerRoutine('chdir')}, 1
-stack_call getcwd, ${workerRoutine('getcwd')}, 2
 stack_call stat, ${workerRoutine('stat')}, 2
 stack_call fstat, ${workerRoutine('fstat')}, 2
 stack_call mkdir, ${workerRoutine('mkdir')}, 2
@@ -527,6 +526,51 @@ stack_call unlink, ${workerRoutine('unlink')}, 1
 stack_call rmdir, ${workerRoutine('rmdir')}, 1
 stack_call gettimeofday, ${workerRoutine('gettimeofday')}, 2
 stack_call strncmp, ${workerRoutine('strncmp')}, 3
+
+section .text.getcwd progbits alloc exec nowrite align=1
+global getcwd
+getcwd:
+    push bp
+    mov bp, sp
+    push si
+    mov si, [bp+4]
+    mov cx, [bp+6]
+    test si, si
+    jnz .provided
+    push byte ${constant('FILE_NAME')}
+    call malloc
+    pop cx
+    mov si, ax
+    test si, si
+    jz .no_memory
+    jmp .read
+.provided:
+    jcxz .invalid
+.read:
+    mov dx, si
+    sys ${constant('SYS_GETCWD')}
+    test ax, ax
+    jnz .done
+    cmp word [bp+4], 0
+    jne .range
+    push si
+    call free
+    pop dx
+.range:
+    mov dx, 34                  ; ERANGE
+    jmp .error
+.invalid:
+    mov dx, 22                  ; EINVAL
+    jmp .error
+.no_memory:
+    mov dx, 12                  ; ENOMEM
+.error:
+    mov [errno], dx
+    xor ax, ax
+.done:
+    pop si
+    pop bp
+    ret
 
 section .text.ftruncate progbits alloc exec nowrite align=1
 global ftruncate
