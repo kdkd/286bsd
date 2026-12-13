@@ -198,3 +198,33 @@ int getopt_long_only(int argc, char *const argv[], const char *shorts,
 {
     return parse_options(argc, argv, shorts, options, index, 1);
 }
+
+char *suboptarg;
+
+int getsubopt(char **options, char *const *names, char **value)
+{
+    static const char separators[] = ", \t";
+    char *token, *next, *equals;
+    int index;
+
+    suboptarg = *value = NULL;
+    if (!options || !*options) return -1;
+    token = *options + strspn(*options, separators);
+    next = token + strcspn(token, separators);
+    if (*next) {
+        *next++ = 0;
+        next += strspn(next, separators);
+    }
+    *options = next;
+    if (!*token) return -1;
+
+    suboptarg = token;
+    equals = strchr(token + 1, '=');
+    if (equals) {
+        *equals = 0;
+        *value = equals + 1;
+    }
+    for (index = 0; names[index]; ++index)
+        if (!strcmp(token, names[index])) return index;
+    return -1;
+}

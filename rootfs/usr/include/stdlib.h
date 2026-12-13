@@ -24,6 +24,8 @@ void srandom(unsigned long);
 const char *getprogname(void);
 int setenv(const char *, const char *, int);
 int unsetenv(const char *);
+extern char *suboptarg;
+int getsubopt(char **, char *const *, char **);
 int mkstemp(char *);
 int mkstemps(char *, int);
 char *mkdtemp(char *);
