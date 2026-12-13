@@ -4,6 +4,7 @@
 #include <unistd.h>
 
 #define NAME_BYTES 48
+#define LINE_BYTES (NAME_BYTES + 16)
 #define COPY_BYTES 256
 
 static int name_start(int ch)
@@ -33,6 +34,18 @@ static int read_record(int fd, unsigned char *bytes, int count)
     return 1;
 }
 
+static int write_record(char *bytes, int count)
+{
+    int sent=0, wrote;
+
+    while (sent<count) {
+        wrote=write(1,&bytes[sent],count-sent);
+        if (wrote<=0) return 0;
+        sent+=wrote;
+    }
+    return 1;
+}
+
 static int table_start(int fd, int end)
 {
     int pos;
@@ -49,7 +62,7 @@ static int table_start(int fd, int end)
 
 static int copy_payload(int fd)
 {
-    int end, left, count, taken, sent, wrote;
+    int end, left, count, taken;
     char payload[COPY_BYTES];
 
     end=lseek(fd,0,SEEK_END);
@@ -60,12 +73,7 @@ static int copy_payload(int fd)
         if (count>COPY_BYTES) count=COPY_BYTES;
         taken=read(fd,payload,count);
         if (taken<=0) return 1;
-        sent=0;
-        while (sent<taken) {
-            wrote=write(1,&payload[sent],taken-sent);
-            if (wrote<=0) return 1;
-            sent+=wrote;
-        }
+        if (!write_record(payload,taken)) return 2;
         left-=taken;
     }
     return 0;
@@ -73,10 +81,11 @@ static int copy_payload(int fd)
 
 static int emit_table(int fd)
 {
-    int end, pos, used, c, constant, value;
+    int end, pos, used, c, constant, value, length;
     unsigned char word[2];
     unsigned char ch[1];
     char name[NAME_BYTES];
+    char line[LINE_BYTES];
 
     end=lseek(fd,0,SEEK_END);
     pos=table_start(fd,end);
@@ -101,8 +110,9 @@ static int emit_table(int fd)
         pos+=2;
         name[used]=0;
         value=symbol_word(word);
-        if (constant) printf("%%define %s %d\n",name,value);
-        else printf("%s equ %d\n",name,value);
+        if (constant) length=snprintf(line,sizeof(line),"%%define %s %d\n",name,value);
+        else length=snprintf(line,sizeof(line),"%s equ %d\n",name,value);
+        if (length<=0 || length>=sizeof(line) || !write_record(line,length)) return 2;
     }
     return 0;
 }
@@ -131,6 +141,10 @@ int main(int argc, char **argv)
             if (extract) status=copy_payload(fd);
             else status=emit_table(fd);
             close(fd);
+        }
+        if (status==2) {
+            fputs("symdefs: cannot write output\r\n",stderr);
+            return 1;
         }
         if (status) {
             fputs("symdefs: cannot read symbol table: ",stderr);
