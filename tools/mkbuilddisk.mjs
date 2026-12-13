@@ -527,9 +527,10 @@ function writeSourceTree(fd, {
   const man = '/usr/share/man/man1';
   function file(local, guest) {
     const bytes = readFileSync(local);
-    const source = guest.startsWith('/usr/src/sys/kern/') || guest.startsWith('/usr/src/examples/') ||
+    const preserveBytes = guest.startsWith('/usr/src/sys/kern/') || guest.startsWith('/usr/src/examples/') ||
+      (guest.startsWith('/usr/src/') && guest.endsWith('.md')) ||
       (guest.startsWith('/usr/src/ports/') && /(?:\.c|\/Makefile(?:\.cf)?)$/.test(guest));
-    const content = source ? bytes :
+    const content = preserveBytes ? bytes :
       Buffer.from(bytes.toString('utf8').replace(/\r?\n/g, '\r\n'));
     records.push({ path: guest, kind: 10, content });
   }
