@@ -167,7 +167,7 @@ cmd_viewbmp:
     call readkey
     test al, al
     jnz .key
-    sys SYS_YIELD
+    sys SYS_TTY_PAUSE
     jmp .wait
 .key:
     cmp byte [U(after_cr)], 0

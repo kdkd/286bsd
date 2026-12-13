@@ -102,8 +102,10 @@ browse_start:
     cmp ax, 2
     je .open
 .yield:
-%endif
+    sys SYS_TTY_PAUSE
+%else
     sys SYS_YIELD
+%endif
     jmp .wait
 .key:
     cmp byte [U(after_cr)], 0

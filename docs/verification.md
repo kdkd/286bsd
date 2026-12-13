@@ -111,6 +111,10 @@ The disk-loaded pager and `vi` sleep between checks for terminal input.
 Over 127 clock ticks with one idle Telnet session in QEMU, the pager
 used 538 system calls, down from 236,931. `vi` used 665 calls, down from
 249,794. Both accepted keyboard input afterward, including search input.
+Over the same interval, the VGA desktop used 664 calls instead of
+239,830, and the bitmap viewer used 537 instead of 224,451. The QEMU
+test moved the selection and mouse cursor, checked the displayed bitmap,
+and returned to the desktop after a native program exited.
 
 The CF server supports four concurrent native TCP connections. On QEMU
 with 1 MiB and 4 MiB, all four sessions returned distinct queued data.

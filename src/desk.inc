@@ -403,7 +403,7 @@ desk_run_file:
     call readkey
     test al, al
     jnz browse_start.draw
-    sys SYS_YIELD
+    sys SYS_TTY_PAUSE
     jmp .wait
 
 desk_copy_entry:
