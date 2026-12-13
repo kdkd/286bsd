@@ -106,7 +106,8 @@ static int read_byte(FILE *in, unsigned char *buf)
 static int wide(FILE *in, unsigned char *buf)
 {
     int a = read_byte(in, buf), b = read_byte(in, buf), c = read_byte(in, buf), d = read_byte(in, buf);
-    if (d == EOF || b != c || (b != 0 && b != 255)) return 128;
+    /* Both middle bytes must be the same sign extension, 0 or 255. */
+    if (d == EOF || b != c || ((b + 1) & 254)) return 128;
     if (d == b) d = a;
     else if (a != b) return 128;
     if ((d ^ b) & 128) return 128;
@@ -180,7 +181,6 @@ int main(int argc, char **argv)
     FILE *in;
     int opt, flags = 0, limit = 0, status;
 
-    if (!db || !*db) db = "/var/db/locate.database";
     while ((opt = getopt(argc, argv, "cid:l:")) != -1) {
         if (opt == 'c') flags |= COUNT;
         else if (opt == 'i') flags |= ICASE;
@@ -192,7 +192,10 @@ int main(int argc, char **argv)
     }
     if (optind + 1 != argc) return fail("usage: locate [-ci] [-d database] [-l limit] pattern");
     in = stdin;
-    if (strcmp(db, "-")) in = fopen(db, "rb");
+    if (!db || !*db) {
+        in = fopen("/var/db/locate.database", "rb");
+        if (!in) in = fopen("/usr/locate.database", "rb");
+    } else if (strcmp(db, "-")) in = fopen(db, "rb");
     if (!in) return fail("cannot open database");
     status = search(in, argv[optind], flags, limit);
     if (in != stdin && fclose(in) < 0) return 2;
