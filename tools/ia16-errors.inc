@@ -70,44 +70,62 @@ getprogname:
     pop si
     ret
 
-section .text.warn progbits alloc exec nowrite align=1
-global warn, warnx
-warn:
-    mov ax, 1
-    jmp short ia16_warn
-warnx:
-    xor ax, ax
-ia16_warn:
+%macro ia16_diagnostic_entry 4
+section .text.%1 progbits alloc exec nowrite align=1
+global %1
+%1:
     push bp
     mov bp, sp
-    mov dx, [bp+4]
-    lea cx, [bp+6]
+    %assign format_offset 4
+    %ifidni %2, terminate
+        %assign format_offset format_offset+2
+    %endif
+    %ifidni %3, error_code
+        mov ax, [bp+format_offset]
+        %assign format_offset format_offset+2
+        stc
+    %elifidni %3, errno
+        mov ax, [errno]
+        stc
+    %else
+        xor ax, ax
+    %endif
+    mov dx, [bp+format_offset]
+    %ifidni %4, argument_list
+        mov cx, [bp+format_offset+2]
+    %else
+        lea cx, [bp+format_offset+2]
+    %endif
     call ia16_diagnostic
     pop bp
-    ret
+    %ifidni %2, terminate
+        jmp exit
+    %else
+        ret
+    %endif
+%endmacro
 
-section .text.err progbits alloc exec nowrite align=1
-global err, errx
-err:
-    mov ax, 1
-    jmp short ia16_err
-errx:
-    xor ax, ax
-ia16_err:
-    push bp
-    mov bp, sp
-    mov dx, [bp+6]
-    lea cx, [bp+8]
-    call ia16_diagnostic
-    pop bp
-    jmp exit
+ia16_diagnostic_entry warn, return, errno, variadic
+ia16_diagnostic_entry warnx, return, plain, variadic
+ia16_diagnostic_entry warnc, return, error_code, variadic
+ia16_diagnostic_entry vwarn, return, errno, argument_list
+ia16_diagnostic_entry vwarnx, return, plain, argument_list
+ia16_diagnostic_entry vwarnc, return, error_code, argument_list
+ia16_diagnostic_entry err, terminate, errno, variadic
+ia16_diagnostic_entry errx, terminate, plain, variadic
+ia16_diagnostic_entry errc, terminate, error_code, variadic
+ia16_diagnostic_entry verr, terminate, errno, argument_list
+ia16_diagnostic_entry verrx, terminate, plain, argument_list
+ia16_diagnostic_entry verrc, terminate, error_code, argument_list
 
 section .text.ia16_diagnostic progbits alloc exec nowrite align=1
-; AX selects an errno suffix. DX is the format and CX is its va_list.
+; Carry selects an error suffix with code AX. DX is the format and CX is
+; its va_list. Preserve the caller's errno even if output fails.
 ia16_diagnostic:
     push bp
     mov bp, sp
     push word [errno]
+    pushf
     push ax
     push si
     push di
@@ -125,14 +143,14 @@ ia16_diagnostic:
     call vfprintf
     add sp, 6
 .suffix:
-    cmp word [bp-4], 0
+    test word [bp-4], 1
     je .newline
     test si, si
     jz .emit
     mov ax, ia16_error_separator
     call ia16_puts_error
 .emit:
-    push word [bp-2]
+    push word [bp-6]
     call ia16_emit_error
     add sp, 2
 .newline:
