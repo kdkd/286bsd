@@ -52,16 +52,19 @@ cmd_ls:
     mov byte [U(ls_result)], 0
 .operand:
     cmp byte [si], '-'
-    jne .path
+    jne .end_flags
     cmp byte [si+1], ' '
-    jbe .path
+    ja .option_start
+.end_flags:
+    jmp near .path
+.option_start:
     inc si
     cmp byte [si], '-'
     jne .flag
     cmp byte [si+1], ' '
     ja .flag
     inc si
-    jmp .path
+    jmp .end_flags
 .flag:
     lodsb
     cmp al, ' '
@@ -1048,8 +1051,8 @@ ls_print_mtime:
     ja .undated
     imul dx, ax, byte 3
     add dx, U(ls_months)
-    mov bx, 3
-    call write_bytes
+    mov cx, 3
+    call write_span
     call print_space
     mov ax, [U(ls_date)]
     and ax, 31
