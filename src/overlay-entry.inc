@@ -232,6 +232,7 @@ overlay_command script_pin_input, 5, overlay_script_pin_input
 overlay_command script_case_stdin, 5, overlay_case_stdin
 overlay_command script_select_stdin, 5, overlay_select_stdin
 overlay_command command_list_error, 5, overlay_list_error
+overlay_command shell_line_too_long, 3, overlay_shell_line_too_long
 ; A command lookup from the files overlay can use its local parser.
 script_validate_shebang:
     cmp byte [U(overlay_current)], CF_FILES_OVERLAY+1

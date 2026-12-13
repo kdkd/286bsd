@@ -206,3 +206,75 @@ native_pipe_program:
     call native_open_file
     jc .not_native
     jmp exec_lookup_image
+
+; Bind a group's output to the validated destination. BH owns a descriptor
+; only when the group opened a file. DX and BL save the old bindings.
+overlay_group_output:
+    xor ch, ch
+    cmp dh, GROUP_STDOUT_NULL
+    jae .open_null
+    cmp dl, 3
+    jb .save
+    pusha
+    xor bx, bx
+    mov bl, dl
+    xor cx, cx
+    xor dx, dx
+    sys SYS_FD_WRITE
+    test ax, ax
+    popa
+    js .bad_descriptor
+    jmp short .save
+.open_null:
+    push ax
+    push dx
+    mov bx, VFS_FD_INTERNAL
+    mov dx, U(null_path)
+    mov cx, O_WRONLY
+    sys SYS_FD_OPEN
+    pop dx
+    mov dl, al
+    mov ch, al
+    test ax, ax
+    pop ax
+    js .bad_descriptor
+.save:
+    mov cl, [U(stdout_descriptor)]
+    mov bx, [U(stderr_to_null)]
+    cmp dh, GROUP_STDOUT_FD
+    je .stdout
+    cmp dh, GROUP_STDOUT_NULL
+    je .stdout
+    cmp dh, GROUP_BOTH_NULL
+    jne .stderr_target
+    mov byte [U(stderr_to_null)], 0
+    mov [U(stderr_descriptor)], dl
+    jmp short .stdout
+.stderr_target:
+    cmp dh, GROUP_QUIET
+    je .quiet
+    cmp dl, 2
+    je .saved
+    mov dh, dl
+    xor dl, dl
+    jmp .stderr
+.quiet:
+    mov dx, 1
+.stderr:
+    mov [U(stderr_to_null)], dx
+    jmp .saved
+.stdout:
+    shl dl, REDIRECT_FD_SHIFT
+    mov [U(stdout_descriptor)], dl
+.saved:
+    mov dx, bx
+    mov bl, cl
+    mov bh, ch
+    mov ah, 1
+    ret
+.bad_descriptor:
+    say group_descriptor_error
+    mov ax, 4
+    ret
+
+group_descriptor_error db "sh: bad file descriptor",13,10,0

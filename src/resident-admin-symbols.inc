@@ -54,3 +54,4 @@ resident_symbol "overlay_wall", overlay_wall
 resident_symbol "overlay_inetd", overlay_inetd
 resident_symbol "overlay_traceroute", overlay_traceroute
 %endif
+resident_symbol "overlay_shell_line_too_long", overlay_shell_line_too_long

@@ -162,3 +162,10 @@ net_client_overlay
 %include "traceroute.inc"
 %include "inetd-user.inc"
 %endif
+
+overlay_shell_line_too_long:
+    say shell_line_limit_message
+    mov ax, 2
+    ret
+
+shell_line_limit_message db "sh: command exceeds 159 bytes",13,10,0

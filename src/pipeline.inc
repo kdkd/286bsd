@@ -33,6 +33,17 @@ run_line_segment:
     jmp script_check_failure
 .group:
     call prepare_group
+    ; Syntax failures and first pipeline stages keep their existing path.
+    test al, 1
+    jnz .run_group
+    test dh, dh
+    jz .run_group
+    push ax
+    call load_pipeline_overlay
+    pop ax
+    jc .redirect_failed
+    call overlay_group_output
+    call overlay_execute.clear
     test ah, ah
     jz .run_group
     push dx
@@ -40,8 +51,11 @@ run_line_segment:
     call .run_group
     pop bx
     mov [U(stdout_descriptor)], bl
-    pop bx
-    mov [U(stderr_to_null)], bx
+    pop word [U(stderr_to_null)]
+    mov bl, bh
+    xor bh, bh
+    test bl, bl
+    jnz script_stdin.close_fd
     ret
 .run_group:
     test al, al

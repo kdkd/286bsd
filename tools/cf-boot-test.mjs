@@ -2500,6 +2500,24 @@ async function checkStderrRedirect(command) {
   const quietAlias = '(echo hidden >&2; ./a.out 1>&2) 2>/dev/null';
   assert.equal(await command(quietAlias, prompt), quietAlias + '\r\n' + prompt);
   await command('echo $?', '\r\n37\r\n');
+  const quietStdout = '(./a.out) 1>> /dev/null';
+  assert.equal(await command(quietStdout, prompt), quietStdout + '\r\ntty\r\n' + prompt);
+  const quietGroup = '(./a.out) >/dev/null 2>&1';
+  for (let attempt = 0; attempt < 9; ++attempt) {
+    assert.equal(await command(quietGroup, prompt), quietGroup + '\r\n' + prompt);
+  }
+  await command('echo $?', '\r\n37\r\n');
+  const quietFinal = 'echo input | (cat) >/dev/null 2>&1';
+  assert.equal(await command(quietFinal, prompt), quietFinal + '\r\n' + prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('exec 3>/spool/group.log', prompt);
+  const nestedTarget = '((echo hidden; echo recorded >&2) 2>&3) >"/dev/null" 2>&1';
+  assert.equal(await command(nestedTarget, prompt), nestedTarget + '\r\n' + prompt);
+  await command('exec 3>&-', prompt);
+  await command('cat /spool/group.log', '\r\nrecorded\r\n' + prompt);
+  await command('rm /spool/group.log', prompt);
+  await command('false && (echo unexpected) >/dev/null 2>&1 || echo skipped-group',
+    '\r\nskipped-group\r\n');
   const quietType = '(test ! -t 1 1>&2 && echo quiet-is-file) 2>/dev/null';
   await command(quietType, '\r\nquiet-is-file\r\n');
   const pipeAlias = '(echo diagnostic 1>&2; ./a.out >&2; echo input) | wc -l';

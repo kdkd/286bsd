@@ -124,7 +124,7 @@ overlay_prepare_group:
 .finish:
     mov byte [di], 0
     inc si
-    jmp group_bind_output
+    ret
 .piped:
     test byte [U(group_capture_active)], GROUP_PIPE_ACTIVE
     jne .bad
@@ -162,8 +162,17 @@ prepare_final_group:
     jz .invalid
     cmp byte [U(substitution_active)], 0
     jne .invalid
+    cmp dh, GROUP_STDOUT_NULL
+    jb .ordinary_suffix
+    ; The pipeline opens its own output descriptor from the original suffix.
+    mov si, ax
+    inc si
+    call skip_spaces
+    jmp short .destination
+.ordinary_suffix:
     test dh, dh
     jnz .invalid
+.destination:
     cmp byte [si], 0
     je .body
     cmp byte [si], '>'
@@ -193,25 +202,35 @@ group_skip_redirect:
     je .stderr
     cmp word [si], '1>'
     je .stdout
-    cmp word [si], '>&'
+    cmp byte [si], '>'
     jne .ordinary
     push si
-    add si, 2
-    mov dh, GROUP_STDOUT_FD
-    jmp .number
+    inc si
+    jmp .stdout_target
 .stdout:
     push si
     add si, 2
+.stdout_target:
     cmp byte [si], '&'
-    jne .bad
+    jne .stdout_null
     mov dh, GROUP_STDOUT_FD
     jmp .ampersand
+.stdout_null:
+    cmp byte [si], '>'
+    jne .stdout_path
+    inc si
+.stdout_path:
+    call skip_spaces
+    mov dh, GROUP_STDOUT_NULL
+    jmp .null_path
 .stderr:
     push si
     add si, 2
     call skip_spaces
     cmp byte [si], '&'
     je .stderr_number
+    mov dh, GROUP_QUIET
+.null_path:
     mov cl, [si]
     cmp cl, '"'
     je .quoted
@@ -231,7 +250,17 @@ group_skip_redirect:
     jne .bad
     inc si
 .quiet:
-    mov dh, GROUP_QUIET
+    cmp dh, GROUP_QUIET
+    je .matched
+    cmp byte [si], ' '
+    ja .matched
+    call skip_spaces
+    cmp word [si], '2>'
+    jne .matched
+    cmp word [si+2], '&1'
+    jne .matched
+    add si, 4
+    mov dh, GROUP_BOTH_NULL
 .matched:
     pop bx
     call skip_spaces
@@ -263,54 +292,6 @@ group_skip_redirect:
 .ordinary:
     xor dx, dx
     ret
-
-; AH marks a scoped redirect. DX and BL hold the old stderr and stdout.
-group_bind_output:
-    test dh, dh
-    jz .done
-    cmp dl, 3
-    jb .save
-    pusha
-    xor bx, bx
-    mov bl, dl
-    xor cx, cx
-    xor dx, dx
-    sys SYS_FD_WRITE
-    test ax, ax
-    popa
-    js .bad_descriptor
-.save:
-    mov cl, [U(stdout_descriptor)]
-    mov bx, [U(stderr_to_null)]
-    cmp dh, GROUP_STDOUT_FD
-    je .stdout
-    cmp dh, GROUP_QUIET
-    je .quiet
-    cmp dl, 2
-    je .saved
-    mov dh, dl
-    xor dl, dl
-    jmp .stderr
-.quiet:
-    mov dx, 1
-.stderr:
-    mov [U(stderr_to_null)], dx
-    jmp .saved
-.stdout:
-    shl dl, REDIRECT_FD_SHIFT
-    mov [U(stdout_descriptor)], dl
-.saved:
-    mov dx, bx
-    mov bl, cl
-    mov ah, 1
-    ret
-.bad_descriptor:
-    say group_descriptor_error
-    mov ax, 4
-.done:
-    ret
-
-group_descriptor_error db "sh: bad file descriptor",13,10,0
 
 overlay_list_operator:
     mov ah, 2

@@ -55,3 +55,7 @@ shell_import "pipeline_redirect_path", redirect_path
 shell_import "pipeline_spool_query_exec", spool_query_exec
 shell_import "pipeline_stdout_descriptor", stdout_descriptor
 shell_import "pipeline_substitution_active", substitution_active
+shell_import "pipeline_null_path", null_path
+shell_import "pipeline_print", print
+shell_import "pipeline_stderr_descriptor", stderr_descriptor
+shell_import "pipeline_stderr_to_null", stderr_to_null
