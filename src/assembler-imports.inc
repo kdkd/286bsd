@@ -79,6 +79,7 @@ shell_import "assembler_shell_overlay_end", shell_overlay_end
 shell_import "assembler_shell_path_operand", shell_path_operand
 shell_import "assembler_shell_path_word", shell_path_word
 shell_import "assembler_skip_spaces", skip_spaces
+shell_import "assembler_source_chunk", source_chunk
 shell_import "assembler_split_argument", split_argument
 shell_import "assembler_spool_target_path", spool_target_path
 shell_import "assembler_spool_write_buffer", spool_write_buffer

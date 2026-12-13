@@ -1,6 +1,7 @@
 %define ASM_SOURCE_FRAME_DEPTH 8
 %define ASM_SOURCE_CHUNK 512
 %define ASM_STREAM_BYTES (STREAM_STATE_WORDS*2)
+%define ASM_STREAM_READER (stream_read-stream_state)
 %define ASM_FRAME_SKIP ASM_STREAM_BYTES
 %define ASM_FRAME_BYTES (ASM_STREAM_BYTES+2)
 %define ASM_REPEAT_DEPTH 4
@@ -119,9 +120,9 @@ asm_source_fill:
     mov cx, STREAM_STATE_WORDS
     rep movsw
     call [U(stream_read)]
-    jc .bad
+    jc asm_source_resume.bad
     cmp cx, ASM_SOURCE_CHUNK
-    ja .bad
+    ja asm_source_resume.bad
     mov di, U(asm_source_buffer)
     rep movsb
     mov [U(asm_end)], di
@@ -129,6 +130,7 @@ asm_source_fill:
     mov di, U(asm_source_next_state)
     mov cx, STREAM_STATE_WORDS
     rep movsw
+asm_source_resume:
     mov bx, [U(asm_source_frame)]
     mov si, [bx+ASM_FRAME_SKIP]
     add si, U(asm_source_buffer)
@@ -278,6 +280,24 @@ asm_repeat_end:
     mov ax, [bx+ASM_REPEAT_LINE]
     mov [U(asm_lineno)], ax
     lea si, [bx+ASM_REPEAT_FRAME]
+    ; A repeat within the loaded read-only chunk can reuse its bytes.
+    cmp word [si+ASM_STREAM_READER], U(source_chunk)
+    jne .reload
+    push si
+    push di
+    mov cx, STREAM_STATE_WORDS
+    repe cmpsw
+    pop di
+    pop si
+    jne .reload
+    mov ax, [si+ASM_FRAME_SKIP]
+    mov [di+ASM_FRAME_SKIP], ax
+    mov si, U(asm_source_next_state)
+    mov di, U(stream_state)
+    mov cx, STREAM_STATE_WORDS
+    rep movsw
+    jmp asm_source_resume
+.reload:
     mov cx, ASM_FRAME_BYTES/2
     rep movsw
     jmp asm_source_fill
