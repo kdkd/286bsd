@@ -8,6 +8,7 @@ copy_file:
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(copy_recursive)], 0
     mov byte [U(copy_preserve)], 0
+    mov byte [U(copy_noclobber)], 0
 .options:
     cmp byte [si], '-'
     jne .source_word
@@ -19,7 +20,9 @@ copy_file:
 .flag:
     lodsb
     cmp al, 'f'
-    je .more_flags
+    je .overwrite
+    cmp al, 'n'
+    je .noclobber
     cmp al, 'p'
     je .preserve
     cmp al, 'R'
@@ -35,6 +38,14 @@ copy_file:
     cmp word [U(file_append)], 0
     jne .usage
     mov byte [U(copy_preserve)], 1
+    jmp .more_flags
+.overwrite:
+    xor al, al
+    jmp .policy
+.noclobber:
+    mov al, 1
+.policy:
+    mov [U(copy_noclobber)], al
 .more_flags:
     cmp byte [si], ' '
     ja .flag
@@ -115,6 +126,24 @@ copy_file:
     je copy_tree
 %endif
 .target_ready:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(copy_noclobber)], 0
+    je .write_target
+    push si
+    mov si, U(file_target_path)
+    call file_kind
+    pop si
+    jc .write_target
+    call file_kind
+    jc file_error
+    cmp word [U(file_append)], 0
+    jne .skip_target
+    cmp dx, FS_DIR
+    je file_error
+.skip_target:
+    jmp ok
+.write_target:
+%endif
 %ifdef CF_EXTENDED_IO
     cmp word [U(file_append)], 0
     jnz .resolve
@@ -131,7 +160,11 @@ copy_file:
     cmp word [U(file_append)], 0
     je .ram
     call spool_stat
+%ifdef CF_COMMAND_OVERLAYS
+    jnc .disk_move
+%else
     jnc spool_move
+%endif
 .ram:
 %endif
     call lookup_ram
@@ -229,6 +262,16 @@ copy_file:
     xor al, al
     stosb
     jmp ok
+%ifdef CF_COMMAND_OVERLAYS
+.disk_move:
+    cmp byte [U(copy_noclobber)], 0
+    je spool_move
+    mov dx, si
+    mov si, U(file_target_path)
+    mov cx, SPOOL_RENAME_NOREPLACE
+    sys SYS_SPOOL_DIRECTORY
+    jmp spool_path_result
+%endif
 .bad_target:
     pop si
     jmp write_error
@@ -278,7 +321,11 @@ copy_sources_end dw 0
 copy_result dw 0
 copy_directory times FILE_NAME db 0
 copy_directory_required db "cp or mv: target must be a directory",13,10,0
-copy_operands times (LINE_MAX+1)/2 dw 0
+; cp and tee use the first FILE_CAPACITY+1 bytes for file contents.
+copy_operands equ cc_source+FILE_CAPACITY+1
+%if FILE_CAPACITY+1+LINE_MAX+1 > CC_SOURCE_MAX+1
+    %error Copy operands exceed the idle compiler buffer
+%endif
 %endif
 
 ; Append the source basename to a saved canonical directory.
@@ -319,8 +366,8 @@ copy_into_directory:
 
 cross_device_msg db "mv: cross-device move requires cp and rm",13,10,0
 %ifdef CF_COMMAND_OVERLAYS
-copy_usage db "usage: cp [-fpRr] SOURCE ... DESTINATION",13,10
-           db "       mv [-f] SOURCE ... DESTINATION",13,10,0
+copy_usage db "usage: cp [-fnpRr] SOURCE ... DESTINATION",13,10
+           db "       mv [-fn] SOURCE ... DESTINATION",13,10,0
 %else
 copy_usage db "usage: cp or mv SOURCE DESTINATION",13,10,0
 %endif
@@ -341,7 +388,7 @@ spool_copy_file:
     call open_resolved
     jc file_error
     mov bx, cx
-    mov cx, SPOOL_REPLACE
+    call spool_copy_mode
     mov dx, U(file_target_path)
     call spool_write_path
     jnz write_error
@@ -353,7 +400,8 @@ spool_copy_file:
 .stream:
     test dx, dx
     jnz .too_large
-    mov bp, SPOOL_REPLACE
+    call spool_copy_mode
+    mov bp, cx
 .next:
     call [U(stream_read)]
     jc file_error
@@ -369,8 +417,8 @@ spool_copy_file:
     mov bp, SPOOL_APPEND
     jmp .next
 .end:
-    cmp bp, SPOOL_REPLACE
-    je .write
+    cmp bp, SPOOL_APPEND
+    jne .write
 .complete:
 %ifdef CF_COMMAND_OVERLAYS
     mov si, U(file_target_path)
@@ -384,6 +432,16 @@ spool_copy_file:
     ret
 
 spool_copy_limit db "cp: spool limit 65535",13,10,0
+
+spool_copy_mode:
+    mov cx, SPOOL_REPLACE
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(copy_noclobber)], 0
+    je .done
+    mov cx, SPOOL_CREATE
+.done:
+%endif
+    ret
 %endif
 
 %ifdef CF_COMMAND_OVERLAYS
@@ -413,4 +471,5 @@ copy_apply_stamp:
     jmp touch_reference.update
 
 copy_preserve db 0
+copy_noclobber db 0
 %endif

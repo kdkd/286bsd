@@ -2244,6 +2244,16 @@ async function checkRecursiveCopy(command) {
   await command('cp -R /spool/cp-tree /spool/cp-copy /spool/cp-parent', prompt);
   await command('echo $?', '\r\n0\r\n');
   await command('cat /spool/cp-parent/cp-tree/leaf', '\r\ntop\r\n');
+  await command('write /spool/cp-parent/cp-tree/leaf keep', prompt);
+  await command('touch /spool/cp-tree/empty-file', prompt);
+  await command('cp -Rn /spool/cp-tree /spool/cp-parent', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('cat /spool/cp-parent/cp-tree/leaf', '\r\nkeep\r\n');
+  await command('test -f /spool/cp-parent/cp-tree/empty-file && echo empty-copied', '\r\nempty-copied\r\n');
+  await command('cp -n /spool/cp-missing /spool/cp-parent/cp-tree/leaf', 'No such file');
+  await command('echo $?', '\r\n1\r\n');
+  await command('cp -nf /spool/cp-tree/leaf /spool/cp-parent/cp-tree/leaf', prompt);
+  await command('cat /spool/cp-parent/cp-tree/leaf', '\r\ntop\r\n');
   await command('cp -R /spool/cp-tree "/spool/cp-tree/inner lab/cycle"', 'destination is within');
   await command('echo $?', '\r\n1\r\n');
   await command('test ! -e "/spool/cp-tree/inner lab/cycle"', prompt);
@@ -2251,6 +2261,10 @@ async function checkRecursiveCopy(command) {
   await command('cp /spool/not-present "/spool/cp-tree/inner lab/source" /spool/cp-parent', 'No such file');
   await command('echo $?', '\r\n1\r\n');
   await command('cat /spool/cp-parent/source', '\r\nsubtree\r\n');
+  await command('mv -fn "/spool/cp-tree/inner lab/source" /spool/cp-parent', prompt);
+  await command('test -f "/spool/cp-tree/inner lab/source" && echo source-kept', '\r\nsource-kept\r\n');
+  await command('mv -n /spool/cp-tree/empty-file /spool/cp-parent', prompt);
+  await command('test -f /spool/cp-parent/empty-file && echo new-target', '\r\nnew-target\r\n');
   await command('mv /spool/cp-tree/leaf "/spool/cp-tree/inner lab/source" /spool/cp-parent', prompt);
   await command('echo $?', '\r\n0\r\n');
   await command('test ! -e /spool/cp-tree/leaf', prompt);
@@ -2260,7 +2274,7 @@ async function checkRecursiveCopy(command) {
   await command('exec 3>&-', prompt);
   await command('cat /spool/cp-descriptor', '\r\nstill-open\r\n');
   await command('rm -rf /spool/cp-tree /spool/cp-copy /spool/cp-parent /spool/cp-descriptor', prompt);
-  console.log('Passed: cp copies directory trees and mv moves several files. Both preserve quoted paths.');
+  console.log('Passed: cp copies directory trees and mv moves several files. Both support quoted paths and -n.');
 }
 
 async function checkBackgroundArguments(command) {

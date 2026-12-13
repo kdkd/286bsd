@@ -4,8 +4,8 @@ NAME
     mv - rename files or move them within a writable filesystem
 
 SYNOPSIS
-    mv [-f] source target
-    mv [-f] source ... directory
+    mv [-fn] source target
+    mv [-fn] source ... directory
 
 DESCRIPTION
     mv renames a source to the named target. When the target is an
@@ -13,8 +13,9 @@ DESCRIPTION
     sources, the final operand must name that directory.
 
     The source and its destination must belong to the same writable
-    filesystem. Use -f to overwrite an existing file. Overwriting is
-    also the default. Quote names that contain spaces.
+    filesystem. Use -n to leave both files in place when the destination
+    exists. Use -f to restore the default overwrite behavior. The last
+    of -f and -n takes effect. Quote names that contain spaces.
 
 SEE ALSO
     cp(1), ls(1)
