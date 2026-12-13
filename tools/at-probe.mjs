@@ -15,6 +15,7 @@ const { values } = parseArgs({ options: {
   'boot-wait': { type: 'string' },
   'command-wait': { type: 'string' },
   'wait-for-prompt': { type: 'boolean' },
+  live: { type: 'boolean' },
   'serial-log': { type: 'string' },
   'dos-loader': { type: 'string' },
   'dos-image': { type: 'string' },
@@ -32,7 +33,7 @@ if ([values.serial, values.image, cfImage].filter(Boolean).length !== 1 || (valu
     Boolean(values.put) !== Boolean(values.to) || Boolean(values.get) !== Boolean(values.out)) {
   throw new Error('Usage: node tools/at-probe.mjs (--serial DEVICE | --image FLOPPY [--disk IDE] | --cf-image DISK) ' +
     '[--ram SIZE] [--baud RATE] [--boot-wait SECONDS] [--command-wait SECONDS] [--byte-delay MS] ' +
-    '[--dos-loader NAME.COM [--dos-image NAME.IMG] | --wait-for-prompt] [--serial-log FILE] ' +
+    '[--dos-loader NAME.COM [--dos-image NAME.IMG] | --wait-for-prompt] [--live] [--serial-log FILE] ' +
     '[--prompt TEXT] [--put LOCAL --to GUEST] [--command LINE]... [--get GUEST --out LOCAL] [--export FILE]');
 }
 if (!['1200', '2400', '4800', '9600', '19200', '38400', '57600', '115200'].includes(values.baud)) {
@@ -109,9 +110,14 @@ const incoming = Buffer.alloc(8192);
 
 function receive(bytes) {
   transcript += bytes.toString('latin1');
+  if (values.live) process.stdout.write(bytes);
   if (serialLog !== undefined && writeSync(serialLog, bytes) !== bytes.length) {
     throw new Error('Could not write the complete serial log entry');
   }
+}
+
+function showResponse(response) {
+  if (!values.live) process.stdout.write(response);
 }
 
 function readSerial() {
@@ -274,21 +280,21 @@ try {
       await exchange(loader + (dosImage ? ' /I:' + dosImage : ''), prompt, bootWait * 1000);
     }
   } else if (values['wait-for-prompt']) {
-    process.stdout.write(await exchange(undefined, prompt, commandWait * 1000));
+    showResponse(await exchange(undefined, prompt, commandWait * 1000));
   } else {
     await exchange('', prompt, bootWait * 1000, { wakeSerial: Boolean(values.serial) });
   }
   if (!values['wait-for-prompt']) {
     for (const line of ['uname -a', 'meminfo', 'dmesg', 'stty speed']) {
-      process.stdout.write(await command(line));
+      showResponse(await command(line));
     }
   }
   if (upload) await uploadText();
-  for (const line of values.command ?? []) process.stdout.write(await command(line));
+  for (const line of values.command ?? []) showResponse(await command(line));
   if (values.get) await retrieve(values.get, values.out);
   if (values.export) {
-    const assembly = await command('make bootstrap', 120000);
-    process.stdout.write(assembly);
+    const assembly = await command('make bootstrap', (values['command-wait'] === undefined ? 120 : commandWait) * 1000);
+    showResponse(assembly);
     if (!assembly.includes('Assembled /usr/obj/FULL286.COM')) throw new Error('Guest assembly failed');
     await retrieve('/usr/obj/FULL286.COM', values.export);
   }

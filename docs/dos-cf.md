@@ -46,7 +46,8 @@ node tools/at-probe.mjs --serial /dev/cuaU0 --baud 9600 \
 ```
 
 For a long native rebuild, `--command-wait` accepts up to 86,400
-seconds. Use `--serial-log FILE` to record incoming bytes as they arrive.
+seconds. Use `--live` to see console output during a command, and
+`--serial-log FILE` to save the incoming bytes.
 If you reconnect during a running command, `--wait-for-prompt` listens
 until the next 286BSD prompt without sending a keystroke. Any supplied
 commands run immediately after that prompt, so `echo $?` reads the
@@ -54,7 +55,7 @@ build's exit status.
 
 ```sh
 node tools/at-probe.mjs --serial /dev/cuaU0 --baud 9600 \
-  --wait-for-prompt --command-wait 43200 --serial-log at-build.log \
+  --wait-for-prompt --command-wait 43200 --live --serial-log at-build.log \
   --command 'echo $?'
 ```
 
