@@ -396,6 +396,14 @@ rule types in a pipeline. `install -C -m 644` removed execute permission
 without changing the file contents, and `chmod 755` restored it.
 The kernel reported zero ATA transfer errors and zero NE2000 overruns.
 
+The IBM AT later started `ZCTNET.COM /B:9600 /I:ZCTNEW.IMG` after
+FreeDOS verified CRC32 `C87DF776` and `SPOOLGET /U` copied the writable
+state. The previous `ZMONET.COM` and `ZMONEW.IMG` pair stayed on CF.
+The build identified the 6 MHz 80286, 80287, 6,016 KiB of extended RAM,
+XTIDE at `0x300`, and serial at `0x2f8`. It started the server on the
+NE2000 at `0x320`, served the root console at 9600 baud, and accepted
+a guest Telnet login. The clock showed `2026-12-13 07:09:43 UTC` at boot.
+
 In another guest Telnet session, `cc` built `quiz` into a 2,793-byte
 executable in 3.20 seconds. It accepted a corrected answer at the
 terminal and read the bundled questions from CF. On an image with the
@@ -414,6 +422,12 @@ writes, down from 64,888 calls and 358 writes.
 For a calendar file with 450 dated entries, block I/O reduced the
 reminder run from 43.60 to 4.24 seconds. Both runs wrote the same
 4,658 bytes, and ATA sector writes fell from 9,317 to 112.
+
+With a 31,548-byte input, buffered `rev` produced the same
+31,444-byte output in 5.41 seconds, down from 22.63. ATA sector writes
+fell from 1,748 to 903.
+The AT also compiled `ident` and matched the expected output for three
+RCS tags in a binary fixture, including a 256-byte tag.
 
 ## Full native server rebuild
 
