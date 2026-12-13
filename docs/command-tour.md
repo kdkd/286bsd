@@ -153,6 +153,12 @@ or press Return to resume. [Telnet protocol, RFC 854](https://www.rfc-editor.org
 Run `finger USER@HOST` on the server image to query a remote Finger service.
 Use `finger @HOST` to list remote users, `-l` to request more detail, or
 append `:PORT` to the host to select a different TCP port.
+
+Start `fingerd /usr/finger 7979 &` to publish the bundled profiles.
+Try `finger -l guest@127.0.0.1:7979` from another terminal on 286BSD.
+Edit `/usr/finger/index` for the empty query and add a file named after
+each profile you want to publish. The standard port is 79.
+[Finger protocol, RFC 1288](https://www.rfc-editor.org/rfc/rfc1288.html)
 [Finger protocol, RFC 1288](https://www.rfc-editor.org/rfc/rfc1288.html)
 
 Run `gopher HOST` to browse a Gopher root menu. Pass a selector from the

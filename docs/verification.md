@@ -36,6 +36,7 @@ make test-tftpd
 make test-irc
 make test-gopher
 make test-gopherd
+make test-fingerd
 ```
 
 The main QEMU network smoke test uses Ethernet frames over an inherited
@@ -68,6 +69,11 @@ The Gopher server fixture checks the configured menu, text line endings,
 binary data, rejected paths, and a new request after an idle connection.
 The IBM AT compiled it in 3.04 seconds and served exact text and a
 717-byte binary file over its NE2000.
+
+The Finger server fixture checks blank and named queries, fragmented
+`/W` queries, CRLF text replies, and a new query after an idle client.
+The IBM AT compiled it in 3.27 seconds and served both sample profiles
+over the NE2000.
 
 The TFTP daemon test compiles the server in the guest and checks port 69
 handoff, access by basename, wrong transfer IDs, retransmission, and an

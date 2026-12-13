@@ -22,7 +22,7 @@ const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'join', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
 const extraPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'bcd', 'caesar', 'calendar', 'column', 'comm', 'compress', 'diff', 'du', 'factor', 'fish', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'htmltext', 'ident', 'install', 'lam', 'locate', 'locate.code', 'look', 'm4', 'morse', 'nl', 'npxbench', 'number', 'paste', 'patch', 'pax', 'pig', 'pom', 'ppt', 'primes', 'quiz', 'random', 'realpath', 'rev', 'reversi', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
-const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'column', 'comm', 'compress', 'cron', 'crontab', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'fetch-data', 'fetch-http', 'finger', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'gopher', 'gopherd', 'guesthttpd', 'hangman', 'hd', 'httpd', 'install', 'irc', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'pig', 'pom', 'ppt', 'primes', 'printf', 'rdate', 'rev', 'reversi', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpd', 'tftpput', 'timeserver', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
+const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'column', 'comm', 'compress', 'cron', 'crontab', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'fetch-data', 'fetch-http', 'finger', 'fingerd', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'gopher', 'gopherd', 'guesthttpd', 'hangman', 'hd', 'httpd', 'install', 'irc', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'pig', 'pom', 'ppt', 'primes', 'printf', 'rdate', 'rev', 'reversi', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpd', 'tftpput', 'timeserver', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
 const workstationPrograms = [...new Set([...ports, ...extraPorts, 'locate.updatedb', 'rgrep', 'tr'])];
 const serverPrograms = [...new Set([...workstationPrograms, ...serverPorts])];
 const networkPrograms = serverPrograms.filter(name => !workstationPrograms.includes(name));
@@ -733,6 +733,10 @@ try {
     await command('echo $?', '\r\n0\r\n');
     await command('cp /usr/src/examples/gopher/welcome.txt /usr/gopher/welcome.txt');
     await command('echo $?', '\r\n0\r\n');
+    await command('mkdir /usr/finger && cp /usr/src/examples/finger/index /usr/finger/index');
+    await command('echo $?', '\r\n0\r\n');
+    await command('cp /usr/src/examples/finger/guest /usr/finger/guest');
+    await command('echo $?', '\r\n0\r\n');
     const installed = await runInstaller(command, 'sh /usr/src/ports/install-server.sh -n');
     for (const name of networkPrograms.filter(name => name !== 'crontab')) {
       assert.ok(installed.includes('cc: wrote /spool/bin/' + name + '\r\n'), installed);
@@ -751,6 +755,14 @@ try {
     await command('netstat -an', 'tcp   *.7070');
     await command('gopher -p 7070 127.0.0.1', '0Welcome to 286BSD');
     await command('gopher -p 7070 127.0.0.1 welcome.txt', 'Welcome to the 286BSD Gopher server.');
+    await command('echo $?', '\r\n0\r\n');
+  }, '1M', true);
+  await bootImage(serverImage, async (command) => {
+    await command('man 8 fingerd | head -n 1', '\r\nFINGERD(8)');
+    await command('fingerd /usr/finger 7979 &', 'started PID');
+    await command('netstat -an', 'tcp   *.7979');
+    await command('finger @127.0.0.1:7979', '\r\nLogin    Name\r\n guest   Guest\r\n');
+    await command('finger -l guest@127.0.0.1:7979', 'Log in as guest and run make');
     await command('echo $?', '\r\n0\r\n');
   }, '1M', true);
   await bootImage(serverImage, async (command) => {

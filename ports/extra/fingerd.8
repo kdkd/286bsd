@@ -1,0 +1,27 @@
+FINGERD(8)                286BSD System Manager                FINGERD(8)
+
+NAME
+    fingerd - publish text profiles over Finger
+
+SYNOPSIS
+    fingerd directory [port]
+
+DESCRIPTION
+    fingerd listens on TCP port 79 or the supplied port. It serves
+    regular text files from directory. A query containing a login name
+    selects a file with that name. An empty query selects index.
+    Names can contain ASCII letters, digits, underscores and hyphens.
+    The /W request flag returns the same configured profile.
+
+    The daemon serves one request per connection and closes it after
+    sending the reply. A query with an @ sign gets a forwarding error.
+    Start the server in the background with fingerd directory &.
+    A guest can select a port above 1023.
+
+EXAMPLES
+    fingerd /usr/finger 7979 &
+    finger @127.0.0.1:7979
+    finger -l guest@127.0.0.1:7979
+
+SEE ALSO
+    finger(1), gopherd(1)
