@@ -99,7 +99,12 @@
     Polling remains the default while the AT failure is investigated.
     With IRQs masked, checking NIC status first cut idle receive-ring
     reads from 589 to 76 in QEMU. Both builds completed the same 12
-    HTTP requests. Verify the change on the IBM AT and other ISA cards.
+    HTTP requests. An immediate receive prototype with polling fallback
+    cut median ICMP round-trip time from 4.77 ms to 0.18 ms in QEMU.
+    The IBM AT answered 120 pings, served HTTP, and handled six rounds
+    of three concurrent Telnet sessions before the network and serial
+    console stopped responding. Keep polling as the default and capture
+    the serial console continuously during the next IRQ trial.
 16. Try a small scripting runtime such as Lua for per-user CGI. Serve
     `~guest/cgi-bin/` from `/home/guest/public_html/cgi-bin` and run
     scripts with the site's owner permissions. The packaged `guesthttpd`

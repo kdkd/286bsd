@@ -1793,6 +1793,7 @@ schedule:
 .halt:
     sti
     hlt
+    cli                        ; A stray IRQ can return instead of scheduling.
     jmp schedule
 %else
     jne schedule
