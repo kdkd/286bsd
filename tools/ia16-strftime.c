@@ -2,6 +2,7 @@
 #include <langinfo.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <time.h>
 
 #define C_DATETIME_FORMAT "%a %b %e %T %Y"
@@ -326,4 +327,212 @@ char *ctime(const time_t *seconds)
     const struct tm *tm = localtime(seconds);
 
     return tm ? asctime(tm) : NULL;
+}
+
+struct parsed_time {
+    struct tm date;
+    int century;
+    int short_year;
+    int afternoon;
+};
+
+static int date_digit(unsigned char c)
+{
+    return c >= '0' && c <= '9';
+}
+
+static int date_space(unsigned char c)
+{
+    return c == ' ' || (c >= '\t' && c <= '\r');
+}
+
+static int parse_number(const char **source, unsigned int width,
+    int low, int high)
+{
+    const char *p = *source;
+    int value = 0;
+
+    while (width && date_digit(*p)) {
+        value = value * 10 + (*p++ - '0');
+        --width;
+    }
+    if (p == *source || value < low || value > high) return -1;
+    *source = p;
+    return value;
+}
+
+static int parse_name(const char **source, const char *const *names, int count)
+{
+    int index;
+
+    for (index = 0; index < count; ++index) {
+        const char *name = names[index];
+        size_t length = strlen(name);
+
+        if (strncasecmp(*source, name, length)) {
+            length = 3;
+            if (strncasecmp(*source, name, length)) continue;
+        }
+        *source += length;
+        return index;
+    }
+    return -1;
+}
+
+static int parse_offset(const char **source, struct tm *date)
+{
+    const char *p = *source;
+    int hours, minutes;
+    char sign = *p++;
+
+    if (sign != '+' && sign != '-') return 0;
+    if (!date_digit(p[0]) || !date_digit(p[1])) return 0;
+    hours = parse_number(&p, 2, 0, 23);
+    if (hours < 0) return 0;
+    if (*p == ':') ++p;
+    if (!date_digit(p[0]) || !date_digit(p[1])) return 0;
+    minutes = parse_number(&p, 2, 0, 59);
+    if (minutes < 0) return 0;
+    date->tm_gmtoff = 3600L * hours + 60U * minutes;
+    if (sign == '-') date->tm_gmtoff = -date->tm_gmtoff;
+    date->tm_zone = date->tm_gmtoff ? NULL : "UTC";
+    date->tm_isdst = 0;
+    *source = p;
+    return 1;
+}
+
+static const char *parse_time(const char *input, const char *format,
+    struct parsed_time *parsed)
+{
+    struct tm *date = &parsed->date;
+
+    while (*format) {
+        const char *composite;
+        int *field;
+        int value, low = 0, high, adjust = 0;
+        unsigned int width = 2;
+        char code = *format++;
+
+        if (date_space(code)) {
+            while (date_space(*input)) ++input;
+            continue;
+        }
+        if (code != '%') {
+            if (*input != code) return NULL;
+            ++input;
+            continue;
+        }
+        code = *format++;
+        if (code == 'E' || code == 'O') code = *format++;
+        switch (code) {
+        case 'c': composite = C_DATETIME_FORMAT; goto expand;
+        case 'D':
+        case 'x': composite = C_DATE_FORMAT; goto expand;
+        case 'F': composite = "%Y-%m-%d"; goto expand;
+        case 'r': composite = C_AMPM_FORMAT; goto expand;
+        case 'R': composite = "%H:%M"; goto expand;
+        case 'T':
+        case 'X': composite = C_TIME_FORMAT; goto expand;
+        case 'v': composite = "%e-%b-%Y"; goto expand;
+        case '+': composite = "%a %b %e %T %Z %Y"; goto expand;
+        case 'A':
+        case 'a':
+            value = parse_name(&input, days, 7);
+            if (value < 0) return NULL;
+            date->tm_wday = value;
+            continue;
+        case 'B':
+        case 'b':
+        case 'h':
+            value = parse_name(&input, months, 12);
+            if (value < 0) return NULL;
+            date->tm_mon = value;
+            continue;
+        case 'p':
+        case 'P':
+            if (!strncasecmp(input, "AM", 2)) parsed->afternoon = 0;
+            else if (!strncasecmp(input, "PM", 2)) parsed->afternoon = 1;
+            else return NULL;
+            input += 2;
+            continue;
+        case 'C': field = &parsed->century; high = 99; break;
+        case 'y': field = &parsed->short_year; high = 99; break;
+        case 'Y':
+            value = parse_number(&input, 4, 1, 9999);
+            if (value < 0) return NULL;
+            parsed->century = value / 100;
+            parsed->short_year = value % 100;
+            continue;
+        case 'd':
+        case 'e': field = &date->tm_mday; low = 1; high = 31; break;
+        case 'm': field = &date->tm_mon; low = 1; high = 12; adjust = -1; break;
+        case 'j': field = &date->tm_yday; low = 1; high = 366; width = 3; adjust = -1; break;
+        case 'H':
+        case 'k': field = &date->tm_hour; high = 23; break;
+        case 'I':
+        case 'l': field = &date->tm_hour; low = 1; high = 12; break;
+        case 'M': field = &date->tm_min; high = 59; break;
+        case 'S': field = &date->tm_sec; high = 60; break;
+        case 'u':
+            value = parse_number(&input, 1, 1, 7);
+            if (value < 0) return NULL;
+            date->tm_wday = value % 7;
+            continue;
+        case 'w': field = &date->tm_wday; high = 6; width = 1; break;
+        case 'Z':
+            if (strncasecmp(input, "UTC", 3) && strncasecmp(input, "GMT", 3))
+                return NULL;
+            date->tm_zone = "UTC";
+            date->tm_gmtoff = 0;
+            date->tm_isdst = 0;
+            input += 3;
+            continue;
+        case 'z':
+            if (!parse_offset(&input, date)) return NULL;
+            continue;
+        case 'n':
+        case 't':
+            while (date_space(*input)) ++input;
+            continue;
+        case '%':
+            if (*input != '%') return NULL;
+            ++input;
+            continue;
+        default:
+            return NULL;
+        }
+        if (code == 'e' || code == 'k' || code == 'l')
+            while (*input == ' ') ++input;
+        value = parse_number(&input, width, low, high);
+        if (value < 0) return NULL;
+        *field = value + adjust;
+        continue;
+expand:
+        input = parse_time(input, composite, parsed);
+        if (!input) return NULL;
+    }
+    return input;
+}
+
+char *strptime(const char *input, const char *format, struct tm *tm)
+{
+    struct parsed_time parsed;
+
+    parsed.date = *tm;
+    parsed.century = parsed.short_year = parsed.afternoon = -1;
+    input = parse_time(input, format, &parsed);
+    if (!input) return NULL;
+    if (parsed.century >= 0) {
+        parsed.date.tm_year = parsed.century * 100 - 1900;
+        if (parsed.short_year >= 0) parsed.date.tm_year += parsed.short_year;
+    } else if (parsed.short_year >= 0) {
+        parsed.date.tm_year = parsed.short_year;
+        if (parsed.short_year < 69) parsed.date.tm_year += 100;
+    }
+    if (parsed.afternoon >= 0) {
+        if (parsed.date.tm_hour < 1 || parsed.date.tm_hour > 12) return NULL;
+        parsed.date.tm_hour = parsed.date.tm_hour % 12 + 12 * parsed.afternoon;
+    }
+    *tm = parsed.date;
+    return (char *)input;
 }

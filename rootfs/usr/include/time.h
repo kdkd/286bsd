@@ -33,6 +33,7 @@ time_t timegm(struct tm *);
 int clock_getres(clockid_t, struct timespec *);
 int nanosleep(const struct timespec *, struct timespec *);
 size_t strftime(char *, size_t, const char *, const struct tm *);
+char *strptime(const char *, const char *, struct tm *);
 char *asctime(const struct tm *);
 char *asctime_r(const struct tm *, char *);
 char *ctime(const time_t *);
