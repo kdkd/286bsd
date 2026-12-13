@@ -181,6 +181,14 @@ checksum and number of files found matched in both runs.
 The physical IBM AT used 23 reads for the same repeated checksum and
 counter checks, down from 135 on the previous CF build.
 
+Packing the same overlays into two banks lowered QEMU's kernel memory
+total by 64 KiB with 8 MiB installed. At 3,456 KiB of extended memory,
+a repeated sequence using the compiler, assembler, and file commands
+took 30 ATA reads with the packed cache and 714 with the original
+layout, whose cache could not fit. The two-bank build on the IBM AT
+reported 2,495 KiB of kernel memory and still took 23 ATA reads for
+each of two source checksums, with zero transfer errors.
+
 ## Boot and memory layout
 
 The kernel schedules shells and workers in protected mode. The

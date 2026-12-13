@@ -27,6 +27,8 @@ stack. The original command and manual are under `/usr/src/freebsd-2.2.8`.
 The packaged `unifdef` selects branches of `#ifdef` and `#ifndef`
 for named symbols and compiles with the native C compiler. The original
 source and manual are under `/usr/src/freebsd-2.2.8`.
+The 6 MHz IBM AT built the port in 4.68 seconds and produced the same
+3,596-byte executable as the QEMU build.
 [FreeBSD 2.2.8 unifdef source](https://cgit.freebsd.org/src/tree/usr.bin/unifdef/unifdef.c?h=release/2.2.8)
 The unmodified `shar.sh` creates shell archives on CF. Run it with `sh`
 and pass a directory and its text files as separate relative operands.
