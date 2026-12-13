@@ -67,7 +67,7 @@ case "$part" in
         rm -f "$obj/linked-shell.inc" "$obj/kernel-relocs.inc" "$obj/resident-relocs.inc"
         rm -f "$obj/resident-link.inc" "$obj/resident-link.new" "$obj/resident-map.sym" "$obj/resident-check.inc"
         rm -f "$obj/cc-link.inc" "$obj/cc-library-link.inc" "$obj/cc-layout.sym" "$obj/cc-library.sym"
-        rm -f "$obj/cc-ready" "$obj/cc-ready.new" "$obj/cc-dir" "$obj/cc-dir.new"
+        rm -f "$obj/cc-ready" "$obj/cc-ready.new" "$obj/cc-dir" "$obj/cc-dir.new" "$obj/assembled"
         rm -f "$obj/resident.sym" "$obj/runtime.sym" "$obj/cc-lib.ovl" "$obj/as-storage.ovl"
         rm -f "$obj/cc.sym" "$obj/cc.ovl" "$obj/make.sym" "$obj/make.ovl" "$obj/as.sym" "$obj/as.ovl"
         rm -f "$obj/files.sym" "$obj/files.ovl" "$obj/editor.sym" "$obj/editor.ovl"
@@ -135,6 +135,9 @@ if [ "$resume" = yes ]; then
 fi
 if [ "$obj" != /spool ]; then
     rm -f "$obj/ready" "$obj/install"
+    if [ "$resume" = no ]; then
+        rm -f "$obj/assembled" || exit 1
+    fi
 fi
 if [ "$resume" = no ]; then
     if [ "$part" = all ] || [ "$part" = cc ]; then
@@ -152,17 +155,39 @@ if [ "$resume" = no ]; then
     fi
 fi
 if [ "$obj" != /spool ] && [ "$part" = all ]; then
-    make -f /usr/src/sys/kern/Makefile.net-shell RESIDENT_FLAGS="$as_progress" native-resident-map
-    eval "/spool/symdefs $obj/resident-map.sym > $obj/resident-relocs.inc"
+    if [ "$resume" = yes ] && [ -s "$obj/assembled" ] && [ -s "$obj/resident-relocs.inc" ] && grep -qx resident "$obj/assembled"; then
+        echo "Reusing the completed resident map."
+    else
+        rm -f "$obj/assembled" || exit 1
+        make -f /usr/src/sys/kern/Makefile.net-shell RESIDENT_FLAGS="$as_progress" native-resident-map
+        eval "/spool/symdefs $obj/resident-map.sym > $obj/resident-relocs.inc"
+        eval "write $obj/assembled resident" || exit 1
+    fi
 fi
 eval "/spool/symdefs $obj/cc.sym > $obj/resident-link.new"
 
 for name in make as files editor filters admin language pager
 do
     if [ "$part" = all ] || [ "$part" = "$name" ]; then
-        eval "as -O -DRESIDENT_SYMBOLS=1 $overlay_flags -o $obj/$name.sym /usr/src/sys/kern/assemble-$name.s"
-        # Expand the output paths before the shell parses the redirections.
-        eval "/spool/symdefs -x $obj/$name.sym > $obj/$name.ovl"
+        reuse=no
+        if [ "$resume" = yes ] && grep -qx "$name" "$obj/assembled"; then
+            if [ -s "$obj/$name.sym" ] && [ -s "$obj/$name.ovl" ]; then
+                if eval "/spool/symdefs -x $obj/$name.sym | cmp -s - $obj/$name.ovl"; then
+                    reuse=yes
+                fi
+            fi
+        fi
+        if [ "$reuse" = yes ]; then
+            echo "Reusing the completed $name overlay."
+        else
+            eval "as -O -DRESIDENT_SYMBOLS=1 $overlay_flags -o $obj/$name.sym /usr/src/sys/kern/assemble-$name.s"
+            # Expand the output paths before the shell parses the redirections.
+            eval "/spool/symdefs -x $obj/$name.sym > $obj/$name.ovl"
+            if [ "$obj" != /spool ] && [ "$part" = all ]; then
+                eval "append $obj/assembled $name" || exit 1
+                echo "Saved the $name overlay checkpoint."
+            fi
+        fi
     fi
     eval "/spool/symdefs $obj/$name.sym >> $obj/resident-link.new"
 done

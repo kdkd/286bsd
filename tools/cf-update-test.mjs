@@ -63,7 +63,7 @@ await run(async command => {
   await command('write /usr/world-build time make buildworld');
   await command('write /usr/world-local sh /usr/world-build');
   await command('write /usr/world-start . /usr/world-local');
-  await command('. /usr/world-start', /Saved the compiler checkpoint\./, 1500000, false);
+  await command('. /usr/world-start', /Saved the as overlay checkpoint\./, 1500000, false);
 });
 
 await run(async command => {
@@ -76,13 +76,20 @@ await run(async command => {
   await command(resume, /compiler checkpoint is missing cc\.ovl/);
   await command('echo $?', /\r\n1\r\n/);
   await command('mv /usr/build/cc.hold /usr/build/cc.ovl');
+  await command('mv /usr/build/as.ovl /usr/build/as.hold');
   const compilerChecksum = 'cksum /usr/build/cc.ovl /usr/build/cc-lib.ovl';
   const before = await command(compilerChecksum);
   const resumed = await command(resume, /as: wrote \/spool\/spoolget\.com/, 1500000);
   assert.match(resumed, /Reusing the completed compiler build\./);
-  assert.doesNotMatch(resumed, /native-link-cc|cc-layout\.sym/);
+  assert.match(resumed, /Reusing the completed resident map\./);
+  assert.match(resumed, /Reusing the completed make overlay\./);
+  assert.match(resumed, /as: wrote \/usr\/build\/as\.sym/);
+  assert.doesNotMatch(resumed, /native-link-cc|cc-layout\.sym|assemble-make\.s/);
   await command('echo $?', /\r\n0\r\n/);
   assert.equal(await command(compilerChecksum), before);
+  await command('cmp /usr/build/as.hold /usr/build/as.ovl');
+  await command('echo $?', /\r\n0\r\n/);
+  await command('rm /usr/build/as.hold');
   await command('rm /usr/world-build /usr/world-local /usr/world-start');
   await command('test -s /usr/build/linked-kernel.com');
   await command('echo $?', /\r\n0\r\n/);

@@ -41,8 +41,10 @@ before using an overlay-only or kernel-only build.
 If a full build stops after `Saved the compiler checkpoint.`, run
 `sh /usr/src/sys/kern/rebuild-shell.sh -n resume` from the same directory
 using the same source image and local edits. This reuses the compiler
-outputs and rebuilds the remaining overlays, shell, runtime, and loader.
-Start a full build when changing source files.
+outputs, resident map, and completed overlay checkpoints. It checks
+that a saved overlay still matches its symbol file before reusing it.
+The build then assembles the remaining overlays, links the shell, and
+rebuilds the runtime and loader. Start a full build when changing source files.
 
 The build uses the disk controller and NE2000 address from the boot
 report. To target a different machine, pass `NET_FLAGS`.
