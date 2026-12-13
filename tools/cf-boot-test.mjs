@@ -9963,6 +9963,11 @@ async function checkNativePrintfCommand(serial) {
     await command(String.raw`/spool/printf '%s\n' "a\ b" "\$HOME" "\\" "\""`,
       '\r\na\\ b\r\n$HOME\r\n\\\r\n"\r\n');
     await command("/spool/printf '[%-4s] [%04d] [%03X]\\n' ok -9 0xff", '\r\n[ok  ] [-009] [0FF]\r\n');
+    await command("/spool/printf '[%*.*s][%.4d][%.0x]\\n' 6 3 abcdef -7 0", '\r\n[   abc][-0007][]\r\n');
+    await command("/spool/printf '[%*.*s][%06.4d]\\n' -5 -1 abc -7", '\r\n[abc  ][ -0007]\r\n');
+    await command("/spool/printf '[%.*s]\\n' 0 abc 2 def", '\r\n[]\r\n[de]\r\n');
+    await command("/spool/printf '%.256s' text", prompt);
+    await command('echo $?', '\r\n1\r\n');
     await command("/spool/printf '%i:%u:%o:%x\\n' -32768 65535 -1 017", '\r\n-32768:65535:177777:f\r\n');
     await command("/spool/printf '%s|%d|%c\\n'", '\r\n|0|\r\n');
     await command("/spool/printf '%c %%\\n' zebra", '\r\nz %\r\n');
@@ -9980,12 +9985,14 @@ async function checkNativePrintfCommand(serial) {
       "/spool/printf 'before %b never' 'stop\\crest' also\r\nbefore stop" + prompt);
     await command(String.raw`/spool/printf '%b' 'A\0000B\0377' '%c' >> /spool/printf-raw`, prompt);
     await command('echo $?', '\r\n0\r\n');
+    await command(String.raw`/spool/printf '%3.2b' 'A\0000BC' >> /spool/printf-raw`, prompt);
+    await command('echo $?', '\r\n0\r\n');
   });
   const output = join(scratch, 'printf-raw');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'printf-raw', output]);
-  assert.deepEqual(readFileSync(output), Buffer.from([65, 0, 66, 255, 65, 0, 66, 255, 37, 99]));
+  assert.deepEqual(readFileSync(output), Buffer.from([65, 0, 66, 255, 65, 0, 66, 255, 37, 99, 32, 65, 0]));
   writeFileSync(disk, clean);
-  console.log('Passed: native printf repeats formats, pads signed and unsigned values, handles missing arguments, and writes exact binary escapes.');
+  console.log('Passed: native printf repeats formats, applies field width and precision, and writes exact binary escapes.');
 }
 
 async function checkCompilerMemoryOperands(serial) {

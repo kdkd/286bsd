@@ -1053,8 +1053,9 @@ optional goal and maximum widths. `catn -b` skips empty lines, and
 The FreeBSD `file2c.c` port emits a comma-separated list of input bytes,
 with optional opening and closing lines supplied as arguments. As with
 other native text filters, CRLF input is delivered as LF.
-The full source disk includes `/usr/src/ports/extra/printf.c`. It takes
-one format word with `%d`, `%s`, and `%%`, and understands `\n` and `\t`.
+The packaged `printf` is built from `/usr/src/ports/extra/printf.c`.
+Use `printf '[%*.*s]\n' 8 4 286BSD` to set the field width and precision
+from arguments. `man 1 printf` lists the conversions and byte escapes.
 
 Build the arithmetic game with `make -f /usr/src/ports/games/Makefile.cf`
 after creating `/spool/bin`. Both packaged CF images install it. Run

@@ -10,6 +10,11 @@ PRINTF(1)  286BSD General Commands
      0x for hexadecimal. Widths up to 255 pad with spaces. Use - to
      align left or 0 to zero-pad numbers.
 
+     A precision of up to 255 gives the minimum number of integer
+     digits or the maximum number of bytes for %s and %b. Use * for a
+     width or precision supplied by the next argument. A negative
+     width aligns left. A negative precision leaves the default.
+
      The format also accepts escapes such as \n, \t, \\, and up to
      three octal digits after a backslash.
 

@@ -53,6 +53,23 @@ static int number_argument(char *word, int decimal)
     return high * 256 + low;
 }
 
+static int field_size(char *format, int *index, char *argument)
+{
+    int size = 0, at = *index, c = format[at];
+
+    if (c == '*') {
+        *index = at + 1;
+        return number_argument(argument, 1);
+    }
+    while (c >= '0' && c <= '9') {
+        size = size * 10 + c - '0';
+        if (size > 255) return size;
+        c = format[++at];
+    }
+    *index = at;
+    return size;
+}
+
 /* Divide two bytes separately to format the full unsigned 16-bit range. */
 static int number(int value, int base, int letter, char *digits)
 {
@@ -107,7 +124,7 @@ static int escape(char *text, int *position, int argument)
     return c;
 }
 
-static int print_escaped(char *value, int width, int left)
+static int print_escaped(char *value, int width, int left, int precision)
 {
     /* The native argument list holds at most 160 bytes. Decoding shrinks it. */
     unsigned char bytes[160];
@@ -121,9 +138,10 @@ static int print_escaped(char *value, int width, int left)
         }
         bytes[size++] = c;
     }
+    if (precision >= 0 && size > precision) size = precision;
     width -= size;
     if (!left) padding(width, ' ');
-    for (index = 0; index < size; index++) putchar(bytes[index]);
+    fwrite(bytes, 1, size, stdout);
     if (left) padding(width, ' ');
     return stop;
 }
@@ -134,6 +152,7 @@ int main(int argc, char **argv)
     char *value;
     char digits[6];
     int i = 0, arg = 2, first = 2, c, n, base, width, left, fill, sign, size, decimal;
+    int precision, zeroes;
     if (argc < 2) return 1;
     format = argv[1];
     for (;;) {
@@ -160,22 +179,35 @@ int main(int argc, char **argv)
         left = c == '-';
         if (left) c = format[i++];
         fill = !left && c == '0' ? '0' : ' ';
-        width = 0;
-        while (c >= '0' && c <= '9') {
-            width = width * 10 + c - '0';
-            if (width > 255) return 1;
-            c = format[i++];
+        i--;
+        value = "";
+        if (format[i] == '*' && arg < argc) value = argv[arg++];
+        width = field_size(format, &i, value);
+        if (width < -255 || width > 255) return 1;
+        if (width < 0) {
+            left = 1;
+            width = -width;
         }
+        precision = -1;
+        if (format[i] == '.') {
+            i++;
+            value = "";
+            if (format[i] == '*' && arg < argc) value = argv[arg++];
+            precision = field_size(format, &i, value);
+            if (precision > 255) return 1;
+        }
+        c = format[i++];
         value = "";
         if (arg < argc) value = argv[arg++];
         if (c == 'b') {
-            if (print_escaped(value, width, left)) return number_error;
+            if (print_escaped(value, width, left, precision)) return number_error;
             continue;
         } else if (c == 's') {
             size = strlen(value);
+            if (precision >= 0 && size > precision) size = precision;
             width -= size;
             if (!left) padding(width, ' ');
-            fputs(value, stdout);
+            fwrite(value, 1, size, stdout);
         } else if (c == 'c') {
             width--;
             if (!left) padding(width, ' ');
@@ -190,10 +222,14 @@ int main(int argc, char **argv)
             sign = decimal && n < 0;
             if (sign && n != -32768) n = -n;
             size = number(n, base, c == 'X' ? 'A' : 'a', digits);
-            width -= size + sign;
-            if (!left && fill == ' ') padding(width, fill);
+            if (!n && !precision) size = 0;
+            zeroes = precision > size ? precision - size : 0;
+            width -= size + sign + zeroes;
+            if (precision >= 0 || left) fill = ' ';
+            if (!left && fill == ' ') padding(width, ' ');
             if (sign) putchar('-');
             if (fill == '0') padding(width, fill);
+            padding(zeroes, '0');
             while (size) putchar(digits[--size]);
         }
         if (left) padding(width, ' ');
