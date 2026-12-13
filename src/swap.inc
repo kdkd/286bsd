@@ -177,6 +177,14 @@ swap_out:
     jne .error
 .save:
     pusha
+%ifdef CF_EMS_CACHE
+    cmp byte [ems_swap_ready], 0
+    je .disk
+    mov al, 1
+    call ems_swap_copy
+    jmp short .saved
+.disk:
+%endif
     call swap_verify_disk
     jc .bad_disk
     push es
@@ -197,6 +205,7 @@ swap_out:
     pop ds
     jc .bad_disk
     add [swap_sectors_out], cx
+.saved:
     popa
     mov ax, PROC_SWAPPED
     cmp word [active+bx], PROC_SLEEP_WAIT
@@ -218,6 +227,14 @@ swap_in:
     call swap_claim
     jc .error
     pusha
+%ifdef CF_EMS_CACHE
+    cmp byte [ems_swap_ready], 0
+    je .disk
+    xor al, al
+    call ems_swap_copy
+    jmp short .restored
+.disk:
+%endif
     call swap_verify_disk
     jc .bad_disk
     push es
@@ -237,6 +254,7 @@ swap_in:
     pop es
     jc .bad_disk
     add [swap_sectors_in], cx
+.restored:
     popa
     inc word [swap_reads]
     clc
@@ -811,6 +829,11 @@ proc_swapctl:
     cmp byte [swap_enabled], 0
     je .report
     mov si, swap_on_text
+%ifdef CF_EMS_CACHE
+    cmp byte [ems_swap_ready], 0
+    je .report
+    mov si, ems_swap_text
+%endif
 .report:
     call tty_puts
     mov ax, [swap_writes]
@@ -932,6 +955,9 @@ vt_swap_geometry:
 %endif
 swap_signature_end:
 swap_off_text db "swap: disabled",13,10,0
+%ifdef CF_EMS_CACHE
+ems_swap_text db "swap: EMS, 4 resident worker banks",13,10,0
+%endif
 %ifdef CF_ROOT
 swap_on_text db "swap: CF partition, 4 resident worker banks",13,10,0
 %else

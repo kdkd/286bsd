@@ -173,12 +173,24 @@ to see hits and bank switches, and `diskctl ram off` or `diskctl ram on`
 to compare the same workload. The kernel continues to use the CF disk
 when the probe fails. Running processes use their normal arenas.
 
+When the kernel also verifies eight additional EMS pages, it gives each
+worker slot a page for its stopped or sleeping image. `swapctl` reports
+`swap: EMS` and counts page-outs and page-ins. `ps` shows the swapped
+state as `W`. The BIOS RAM totals still describe linear memory. Virtual
+consoles retain their CF swap backing.
+
 In 86Box 6.0, an IBM AT with a 6 MHz 286, 512 KiB conventional RAM, zero
 extended RAM, and the emulated Lo-tech card repeated a checksum of
 `/usr/src/sys/kern/kernel.asm`. With EMS disabled it read 661 XTIDE
 sectors in 3.19 seconds. With EMS enabled it read 194 sectors in 2.20
 seconds, with six bank switches. Both runs returned the same checksum.
 [86Box Lo-tech emulation](https://github.com/86Box/86Box/pull/4502)
+
+An emulated worker also survived a stop, swap, and resume cycle on the
+same configuration. It kept a local variable, a modified static value,
+and its open input file's position. `swapctl` counted one transfer in
+each direction and zero CF swap sectors. The same fixture with the EMS
+board removed transferred five CF sectors in each direction.
 
 ## Server source index in extended RAM
 

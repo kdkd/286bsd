@@ -2,6 +2,10 @@
 %ifdef CF_EMS_CACHE
     %define EMS_PAGE_PORT 0x260
     %define EMS_PAGES (RAM_CACHE_KIB/16)
+    %define EMS_SWAP_PAGES (PROC_COUNT-TTY_COUNT)
+    %if WORKER_BYTES > 16384
+        %error A worker must fit in one EMS page
+    %endif
 %endif
 
 ram_cache_init:
@@ -15,13 +19,27 @@ ram_cache_init:
     cmp word [es:0], 0xaa55
     je .done
     mov dx, EMS_PAGE_PORT
+    mov cx, EMS_PAGES
+    call .probe
+    jc .done
+    mov byte [ram_cache_available], 1
+    mov cx, EMS_PAGES+EMS_SWAP_PAGES
+    call .probe
+    jc .done
+    mov byte [ems_swap_ready], 1
+.done:
+    pop es
+    popa
+    ret
+
+.probe:
     xor bx, bx
 .save:
     mov al, bl
     out dx, al
     push word [es:0]
     inc bx
-    cmp bx, EMS_PAGES
+    cmp bx, cx
     jb .save
     xor bx, bx
 .write:
@@ -30,9 +48,9 @@ ram_cache_init:
     mov ah, 0x28
     mov [es:0], ax
     inc bx
-    cmp bx, EMS_PAGES
+    cmp bx, cx
     jb .write
-    mov byte [ram_cache_available], 1
+    xor di, di
     xor bx, bx
 .check:
     mov al, bl
@@ -41,13 +59,13 @@ ram_cache_init:
     cmp [es:0], ax
     jne .absent
     inc bx
-    cmp bx, EMS_PAGES
+    cmp bx, cx
     jb .check
     jmp short .restore_start
 .absent:
-    mov byte [ram_cache_available], 0
+    inc di
 .restore_start:
-    mov bx, EMS_PAGES
+    mov bx, cx
 .restore:
     dec bx
     mov al, bl
@@ -55,9 +73,7 @@ ram_cache_init:
     pop word [es:0]
     test bx, bx
     jnz .restore
-.done:
-    pop es
-    popa
+    shr di, 1
 %else
     cmp word [boot_high], 0
     je .done
@@ -90,15 +106,7 @@ ram_cache_select:
     mov ax, di
 %ifdef CF_EMS_CACHE
     shr ax, 6                  ; 32 tag words in each 16 KiB page
-    cmp al, [ems_cache_page]
-    je .mapped
-    push dx
-    mov dx, EMS_PAGE_PORT
-    out dx, al
-    pop dx
-    mov [ems_cache_page], al
-    inc word [ems_cache_switches]
-.mapped:
+    call ems_select_page
     and di, 63
 %else
     shr ax, 8
@@ -107,6 +115,47 @@ ram_cache_select:
 %endif
     mov ax, RAM_CACHE_SEG
     ret
+
+%ifdef CF_EMS_CACHE
+ems_select_page:
+    cmp al, [ems_cache_page]
+    je .done
+    push dx
+    mov dx, EMS_PAGE_PORT
+    out dx, al
+    pop dx
+    mov [ems_cache_page], al
+    inc word [ems_cache_switches]
+.done:
+    ret
+
+; Copy a stopped worker to or from its private EMS page.
+; BX is the worker and AL is zero for a restore.
+ems_swap_copy:
+    push ds
+    push es
+    push ax
+    mov ax, bx
+    shr ax, 1
+    add ax, EMS_PAGES-TTY_COUNT
+    call ems_select_page
+    pop ax
+    mov cx, RAM_CACHE_SEG
+    mov dx, [user_alias+bx]
+    test al, al
+    jz .copy
+    xchg cx, dx
+.copy:
+    mov ds, cx
+    mov es, dx
+    xor si, si
+    xor di, di
+    mov cx, WORKER_BYTES/2
+    rep movsw
+    pop es
+    pop ds
+    ret
+%endif
 
 cf_ro_get:
     pusha
@@ -225,6 +274,7 @@ ram_cache_hits resw 1
 %ifdef CF_EMS_CACHE
 ems_cache_page resb 1
 ems_cache_switches resw 1
+ems_swap_ready resb 1
 %endif
 ram_cache_tags resw RAM_CACHE_SLOTS
 %endmacro

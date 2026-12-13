@@ -221,8 +221,9 @@
     Lo-tech EMS backend uses a kernel-owned window for 256 KiB of
     read-only CF data. In an emulated IBM AT it reduced a repeated
     source checksum from 661 XTIDE sectors to 194 with six bank
-    switches. A physical board would let us compare bus timing and see
-    whether the same window would benefit whole-process swap.
+    switches. The optional image also swaps stopped workers through
+    eight additional EMS pages and falls back to CF without the card.
+    Compare bus timing on physical hardware when a board is available.
     [Server overlay cache](cf-storage.md#server-shell-overlays-in-extended-ram)
     [DOS EMS probe](cf-storage.md#check-an-ems-configuration-from-dos)
     [Lo-tech EMS cache](cf-storage.md#experimental-lo-tech-ems-cache)
