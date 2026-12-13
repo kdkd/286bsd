@@ -1990,26 +1990,18 @@ asm_native_imul:
 .immediate:
     push ax                    ; Effective address displacement, if any.
     push dx                    ; Address mode or source register.
-    call skip_spaces
-    mov bx, U(native_strict)
-    call asm_prefix
-    call skip_spaces
-    mov bx, U(native_byte_size)
-    call asm_prefix
-    jc .word
-    mov bp, 0x6b
-    jmp .literal
-.word:
-    mov bx, U(native_word_size)
-    call asm_prefix
-    mov bp, 0x69
-.literal:
+    call asm_immediate_qualifier
     call asm_native_value
     jc .bad_immediate
-    cmp bp, 0x6b
+%ifdef CF_AS_STORAGE
+    call asm_compact_immediate
+%endif
+    mov bp, 0x69
+    cmp byte [U(asm_immediate_size)], 1
     jne .emit
     call asm_signed_byte
     jc .bad_immediate
+    mov bp, 0x6b
 .emit:
     pop dx
     pop bx

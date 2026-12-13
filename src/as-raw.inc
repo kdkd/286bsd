@@ -4,7 +4,7 @@
 %define ASM_RELAX_CHUNK 64
 %define ASM_RELAX_OUTPUT (CF_AS_STORAGE_ADDR-ASM_RELAX_CHUNK)
 %define ASM_RELAX_HEAD_BYTES 512
-%define ASM_RELAX_TAIL_BYTES 94
+%define ASM_RELAX_TAIL_BYTES 108
 %define ASM_RELAX_BITS ((ASM_RELAX_HEAD_BYTES+ASM_RELAX_TAIL_BYTES)*8)
 
 ; BX is the bitmap byte index. This part fits in the main assembler overlay.

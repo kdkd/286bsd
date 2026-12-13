@@ -8757,15 +8757,17 @@ async function checkAssemblerRelaxation(serial) {
   const body = ['times 125 db 144', 'target: ret', 'times 769 db 144', 'distant:'];
   const tail = ['je short nearby', 'nearby: jcxz nearby', 'ret'];
   const arithmetic = ['mov word [bx], 5', 'add bx, 7', 'cmp word [bx-4], -128',
-    'sub cx, strict word 3', 'limit equ 4'];
+    'sub cx, strict word 3', 'imul ax, 7', 'imul bx, di, -128',
+    'imul dx, word [0x1800], 127', 'imul ax, strict word 3', 'imul di, 128',
+    'limit equ 4'];
   writeFileSync(source, [...prefix, 'jne target', 'jz distant', ...body, 'loop start',
     ...tail, 'jmp close', 'jmp near close', 'close: jmp start', ...arithmetic,
-    'add bx, limit', 'ret', ''].join('\n'));
+    'add bx, limit', 'imul si, limit', 'ret', ''].join('\n'));
   writeFileSync(reference, [...prefix, 'je short first', 'jmp near target', 'first:',
     'jne short second', 'jmp near distant', 'second:', ...body,
     'loop taken', 'jmp short done', 'taken: jmp near start', 'done:',
     ...tail, 'jmp short close', 'jmp near close', 'close: jmp near start', ...arithmetic,
-    'add bx, strict word limit', 'ret', ''].join('\n'));
+    'add bx, strict word limit', 'imul si, strict word limit', 'ret', ''].join('\n'));
   writeFileSync(bad, 'times 544 db 0\njne short target\ntimes 256 db 0\ntarget: ret\n');
   execFileSync('nasm', ['-f', 'bin', '-o', expected, reference]);
   try {
@@ -8799,7 +8801,7 @@ async function checkAssemblerBranchCapacity(serial) {
   const macros = Array.from({ length: 60 }, (_, index) =>
     '%macro M' + index + ' 0\ndb ' + index + '\n%endmacro');
   writeFileSync(input, ['bits 16', 'cpu 286', ...macros,
-    '%rep 4848', 'jmp $+2', '%endrep', 'M0', 'M17', 'M59',
+    '%rep 4960', 'jmp $+2', '%endrep', 'M0', 'M17', 'M59',
     '%unmacro M17 0', '%macro replacement 0', 'db 75', '%endmacro', 'replacement', ''].join('\n'));
   const full = Array.from({ length: 40 }, (_, index) =>
     '%macro ' + fullMacroName(index) + ' 0\nnop\n%endmacro');
@@ -8822,7 +8824,7 @@ async function checkAssemblerBranchCapacity(serial) {
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: as -O keeps 4,848 branches compact, accepts 60 short macro names, and preserves output when full.');
+  console.log('Passed: as -O keeps 4,960 branches compact, accepts 60 short macro names, and preserves output when full.');
 }
 
 async function checkFstab(serial) {
