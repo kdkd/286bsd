@@ -423,3 +423,41 @@ at286% cat session | grep "TAKE LEAFLET"
 
 The test removed its temporary files. The interpreter and story remain
 on the DOS partition at /mnt/dos/ZRUN.BIN and /mnt/dos/ZORK1.Z3.
+
+Native server build and restart on December 13
+
+at286% time make buildworld
+
+The AT assembled the shell, compiler, overlays, and kernel from the
+source tree on CF. The final lines appeared about six hours later.
+
+as: wrote /usr/build/linked-kernel.com
+as: wrote /spool/spoolget.com
+Built userland targets
+real 22673.47
+at286% ls -l /usr/build/linked-kernel.com
+-rw-r--r--       65018 Dec 13 18:52 /usr/build/linked-kernel.com
+at286% make installworld
+sh /usr/src/sys/kern/stage-world.sh "/usr/build"
+Shared /tmp backed by IDE snapshots. Disk generation 2
+Staged server build. In FreeDOS run 286BOOT INSTALL.
+
+The test gave the rebuilt pair separate names on the same CF card.
+
+C:\>C:\ZGGGET.COM /I C:\ZFNNEW.IMG C:\ZFNNEW.IMG C:\ZGNAT.IMG C:\ZGNAT.COM
+SPOOLGET: wrote the rebuilt image and loader
+C:\>C:\ZGNAT.COM /B:9600 /I:ZGNAT.IMG
+286BSD 5.40 (AT) #0
+cpu0: 80286, 16-bit protected mode
+cpu0: 6 MHz (PIT estimate)
+npx0: 80287-compatible math coprocessor (BIOS)
+extended memory = 6016 KiB (BIOS)
+vm0: process arenas mapped above 1 MiB
+a20: enabled by keyboard controller
+wdc0: XTIDE PIO at 0x300, <InnoDisk Corp. - iCF4000 512MB>, 1009008 sectors (LBA28)
+rootfs: ZGNAT.IMG on DOS CF, read-only files loaded on demand
+at286% cat /etc/build-id
+286BSD base source SHA-256 a10ef7d92ba7cbf1399c0eca992aba6aa7eb9622c676c4330fca74e2ad508c81
+at286% cmp -s /usr/build/install /etc/build-id
+at286% echo $?
+0

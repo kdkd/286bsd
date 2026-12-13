@@ -479,4 +479,17 @@ loader alongside the original pair. The AT booted that new pair from
 XTIDE, brought up the NE2000, and compiled and ran `hello.c` from the
 rebuilt system's source tree.
 
+On December 13, the AT repeated the build with `time make buildworld`.
+The shell reported 22,673.47 seconds, about 6 hours and 18 minutes.
+This run used base source digest
+`a10ef7d92ba7cbf1399c0eca992aba6aa7eb9622c676c4330fca74e2ad508c81`.
+It built a 65,018-byte XTIDE loader, an 18,430-byte resident shell,
+a 3,292-byte worker runtime, and a 6,509-byte DOS repacker.
+
+`make installworld` staged the build on CF. FreeDOS used `SPOOLGET /I`
+to install the staged files as `ZGNAT.COM` and `ZGNAT.IMG` alongside
+the original pair. The AT booted that pair from XTIDE, brought up the
+NE2000, and verified that `/etc/build-id` matched the staged install
+marker.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
