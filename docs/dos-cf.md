@@ -179,8 +179,8 @@ SPOOLGET /R C:\286NET.IMG C:\RELEASE.IMG C:\NEXTNET.IMG
 
 The two-image form, `SPOOLGET /U CURRENT.IMG STAGED.IMG`, updates a
 disposable staging image in place and copies the current `/spool`
-as a unit. If that operation fails, extract a fresh staging image
-before retrying.
+as a unit. This form requires images of the same size. If the operation
+fails, extract a fresh staging image before retrying.
 
 ## Rebuild the workstation from its CF card
 
