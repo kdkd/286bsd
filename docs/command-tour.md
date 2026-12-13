@@ -155,6 +155,11 @@ Use `finger @HOST` to list remote users, `-l` to request more detail, or
 append `:PORT` to the host to select a different TCP port.
 [Finger protocol, RFC 1288](https://www.rfc-editor.org/rfc/rfc1288.html)
 
+Run `gopher HOST` to browse a Gopher root menu. Pass a selector from the
+menu to retrieve that item, and quote selectors that contain spaces.
+Use `-p PORT` for an alternate port and `-b` when saving a binary item.
+[Gopher protocol, RFC 1436](https://www.rfc-editor.org/rfc/rfc1436.html)
+
 Run `traceroute HOST` on the server to trace IPv4 hops using ICMP echo probes.
 Use `-m HOPS` to change the 30-hop limit or `-q PROBES` to send one to three
 probes per hop. A `*` marks a timeout and `!` marks an unreachable reply.

@@ -1,0 +1,26 @@
+GOPHER(1)                  286BSD General Commands                  GOPHER(1)
+
+NAME
+    gopher - retrieve a Gopher menu or file
+
+SYNOPSIS
+    gopher [-b] [-p port] host [selector]
+
+DESCRIPTION
+    gopher requests a selector from a Gopher server and writes the
+    response to standard output. The default port is 70. Omit the
+    selector to request the root menu. Menu rows contain the item type,
+    title, selector, host and port. Quote selectors that contain spaces.
+
+    In text mode, gopher writes Unix line endings and removes the
+    terminator and any extra dot at the start of a line. ASCII control
+    bytes other than tabs appear as question marks. Use -b to copy binary
+    responses byte for byte until the server closes the connection.
+
+EXIT STATUS
+    The exit status is 0 on success, 1 for a connection, protocol or
+    I/O error, and 2 for invalid arguments. A text response without a
+    terminator fails after any text already written to standard output.
+
+SEE ALSO
+    fetch(1), finger(1), more(1)

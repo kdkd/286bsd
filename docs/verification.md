@@ -34,10 +34,11 @@ make test-cf-update
 make test-httpd
 make test-tftpd
 make test-irc
+make test-gopher
 ```
 
-The QEMU tests use Ethernet frames over an inherited socket, so host
-socket binding is unnecessary. They exercise multiple Telnet logins,
+The main QEMU network smoke test uses Ethernet frames over an inherited
+socket. It exercises multiple Telnet logins,
 session isolation, job control, ICMP in both directions, shared files,
 pipes, device logs, native program sharing and execution, and reconnect.
 The split-shell CF server checks the NE2000 receive status at each PIT
@@ -55,6 +56,12 @@ requests completed. [DP8390D receive-ring overflow](https://www.alldatasheet.com
 
 The IRC test uses a loopback listener and compiles the client inside
 the 1 MiB server guest.
+
+The Gopher fixture splits menu and document delimiters across TCP
+transfers, checks exact binary data, and verifies that a truncated text
+reply exits with an error. The IBM AT compiled the same client in 2.32
+seconds and retrieved a menu and fragmented text over Ethernet.
+[Gopher, RFC 1436](https://www.rfc-editor.org/rfc/rfc1436.html)
 
 The TFTP daemon test compiles the server in the guest and checks port 69
 handoff, access by basename, wrong transfer IDs, retransmission, and an
