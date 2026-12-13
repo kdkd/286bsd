@@ -22,7 +22,7 @@ const serverOnly = serverOutput || xtideRelease;
 const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'join', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'base64', 'bcd', 'caesar', 'calendar', 'column', 'comm', 'compress', 'diff', 'du', 'factor', 'fish', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'htmltext', 'ident', 'install', 'lam', 'leave', 'locate', 'locate.code', 'look', 'm4', 'morse', 'nl', 'npxbench', 'number', 'paste', 'patch', 'patch-apply', 'pax', 'pig', 'pom', 'ppt', 'primes', 'quiz', 'random', 'realpath', 'rev', 'reversi', 'rs', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
+const extraPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'base64', 'bcd', 'caesar', 'calendar', 'colcrt', 'column', 'comm', 'compress', 'diff', 'du', 'factor', 'fish', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'htmltext', 'ident', 'install', 'lam', 'leave', 'locate', 'locate.code', 'look', 'm4', 'morse', 'nl', 'npxbench', 'number', 'paste', 'patch', 'patch-apply', 'pax', 'pig', 'pom', 'ppt', 'primes', 'quiz', 'random', 'realpath', 'rev', 'reversi', 'rs', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
 const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'column', 'comm', 'compress', 'cron', 'crontab', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'fetch-data', 'fetch-http', 'finger', 'fingerd', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'gopher', 'gopherd', 'guesthttpd', 'hangman', 'hd', 'httpd', 'install', 'irc', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'pig', 'pom', 'ppt', 'primes', 'printf', 'rdate', 'rev', 'reversi', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpd', 'tftpput', 'timeserver', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
 const workstationPrograms = [...new Set([...ports, ...extraPorts, 'locate.updatedb', 'rgrep', 'tr'])];
 const serverPrograms = [...new Set([...workstationPrograms, ...serverPorts])];
@@ -319,6 +319,9 @@ async function installWorkstation(image) {
     await command('pmcheck', 'Protected mode active at privilege level 3.');
     await command('echo $?', '\r\n126\r\n');
     await command('man -w column', '\r\n/usr/share/man/man1/column.1\r\n');
+    await command('man -w colcrt', '\r\n/usr/share/man/man1/colcrt.1\r\n');
+    await command("printf '_\\bH_\\bi\\nplain\\n' | colcrt", '\r\nHi\r\n--\r\nplain\r\n');
+    await command("printf '_\\bH_\\bi\\nplain\\n' | colcrt -", '\r\nHi\r\nplain\r\n');
     await command("printf 'name:port\\nat:23\\n' | column -t -s :", 'name  port\r\nat    23\r\n');
     await command("printf 'one\\ntwo\\nthree\\nfour\\nfive\\n' | column -c 24", 'one\tthree\tfive\r\ntwo\tfour\r\n');
     await command("printf 'one\\ntwo\\nthree\\nfour\\nfive\\n' | column -x -c 24", 'one\ttwo\tthree\r\nfour\tfive\r\n');

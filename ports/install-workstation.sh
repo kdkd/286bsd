@@ -15,6 +15,7 @@ cc -o /spool/bin/rs /usr/src/ports/extra/rs.c || exit 1
 cc -o /spool/bin/lam /usr/src/ports/extra/lam.c || exit 1
 cc -o /spool/bin/leave /usr/src/ports/extra/leave.c || exit 1
 cc -o /spool/bin/nl /usr/src/ports/extra/nl.c || exit 1
+cc -o /spool/bin/colcrt /usr/src/ports/extra/colcrt.c || exit 1
 cc -o /spool/bin/soelim /usr/src/ports/extra/soelim.c || exit 1
 cc -o /spool/bin/htmltext /usr/src/ports/extra/htmltext.c || exit 1
 cc -o /spool/bin/unifdef /usr/src/ports/extra/unifdef.c || exit 1

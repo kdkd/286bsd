@@ -544,4 +544,9 @@ A Telnet guest fetched and ran a GCC IA-16 test of `pathconf` and
 of a pipe, and verified errors for missing files and closed descriptors.
 It ran in 0.10 seconds and the guest removed the test program afterward.
 
+The AT compiled `colcrt` in 4.65 seconds. Buffering its output cut the
+time to write a 4,800-byte nroff preview to CF from 11.01 to 2.75
+seconds. Both versions produced checksum `896546774`. The guest
+removed the test files and the ATA counters showed zero transfer errors.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)

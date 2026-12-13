@@ -1,0 +1,21 @@
+COLCRT(1)                  286BSD General Commands                 COLCRT(1)
+
+NAME
+     colcrt - render nroff output on a text terminal
+
+SYNOPSIS
+     colcrt [-] [-2] [file ...]
+
+DESCRIPTION
+     colcrt reads files, or standard input when no file is named. It
+     converts overstruck underlines to dashes below the original text
+     and interprets forward and reverse half-line motion. It displays
+     up to 132 columns. Extended RAM increases the number of half-lines
+     the filter can keep available for reverse motion.
+
+     -       Suppress underlines.
+     -2      Print every half-line, including empty ones.
+     --      End option parsing so a file name can start with '-'.
+
+SEE ALSO
+     more(1), soelim(1)
