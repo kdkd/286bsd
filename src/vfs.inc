@@ -980,8 +980,10 @@ vfs_lookup_fixed:
     pop di
     pop si
     jc .missing
+%ifndef CF_COMMAND_OVERLAYS
     test byte [src_flags], SRC_PACKED
     jz .source_ready
+%endif
     mov dx, bx
     or dx, SRC_RECORD_HANDLE
 .source_ready:

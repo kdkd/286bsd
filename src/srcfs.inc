@@ -69,11 +69,18 @@ proc_src_mount:
     jne .invalid
     cmp byte [di+1], 0
     jne .invalid
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [di], '2'
+    jne .invalid
+    test byte [swap_sector+26], SRC_SORTED
+    jz .invalid
+%else
     and byte [swap_sector+26], ~SRC_PACKED
     cmp byte [di], '1'
     je .layout
     cmp byte [di], '2'
     jne .invalid
+%endif
     or byte [swap_sector+26], SRC_PACKED
 .layout:
 %ifndef CF_ROOT
@@ -119,8 +126,10 @@ proc_src_mount:
 %ifdef CF_COMMAND_OVERLAYS
     mov word [src_boot_first], CF_BOOT_LBA+1+CF_BOOT_MAX
 %endif
+%ifndef CF_COMMAND_OVERLAYS
     test al, SRC_PACKED
     jz .publish
+%endif
     test al, SRC_EXTENDED
     jz .kernel_gap
     push bx
@@ -202,10 +211,7 @@ proc_src_entry:
     jmp .copy
 
 %ifdef CF_COMMAND_OVERLAYS
-; Zero means callers need ordinal enumeration for this source volume.
 .indexed_count:
-    test byte [src_flags], SRC_SORTED
-    jz vfs_empty
     mov ax, [src_count]
     jmp sys_return
 %endif
@@ -213,14 +219,16 @@ proc_src_entry:
     jmp syscall.invalid
 
 ; Search for DS:SI. Return the ordinal in BX and record in ES:DI.
-; Older source images use the original linear search.
+; Embedded shells can also read source indexes in file order.
 src_lookup_record:
     mov dx, [src_count]
     test dx, dx
     jz .missing
+%ifndef CF_COMMAND_OVERLAYS
     xor bx, bx
     test byte [src_flags], SRC_SORTED
     jz .legacy
+%endif
     xor cx, cx
 .search:
     cmp cx, dx
@@ -236,12 +244,14 @@ src_lookup_record:
 .lower:
     mov dx, bx
     jmp .search
+%ifndef CF_COMMAND_OVERLAYS
 .legacy:
     call .compare
     je .match
     inc bx
     cmp bx, dx
     jb .legacy
+%endif
 .missing:
     stc
     ret
@@ -390,9 +400,11 @@ src_kernel_magic_end:
 src_extent_fields:
     mov dx, [es:si+SRC_SECTOR]
     mov cx, [es:si+SRC_LENGTH]
+%ifndef CF_COMMAND_OVERLAYS
     xor di, di
     test byte [src_flags], SRC_PACKED
     jz src_check_extent
+%endif
     mov ax, dx
     and ax, 0x8000
     shr ax, 7
@@ -447,13 +459,10 @@ src_check_extent:
     test byte [src_flags], SRC_EXTENDED
     jz .invalid
 %ifdef CF_COMMAND_OVERLAYS
-    test byte [src_flags], SRC_PACKED
-    jz .old_extra
     cmp ax, CF_SHELL_FILTER_LBA
-    jmp short .bound
-.old_extra:
-%endif
+%else
     cmp ax, SRCFS_LBA
+%endif
     jmp short .bound
 %ifdef CF_ROOT
 .after_root:
@@ -553,8 +562,10 @@ src_advance:
 
 ; Resolve a packed source descriptor without disturbing its user buffer.
 src_vfs_position:
+%ifndef CF_COMMAND_OVERLAYS
     test byte [src_flags], SRC_PACKED
     jz .bad
+%endif
     push es
     push di
     push cx

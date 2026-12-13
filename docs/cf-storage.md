@@ -48,9 +48,10 @@ Release images store native programs under `/usr/local/bin` in this
 catalog. The kernel loads their code on execution, so they use no
 writable spool slots. Put local builds in `/spool/bin` to find them first
 on the default search path.
-`srcmount` also reads version 1 indexes at the source index sector. The
-kernel enables swap automatically when the partition has the expected
-swap layout.
+Split-shell CF builds use the sorted version 2 index produced by the
+image builder. The embedded and floppy shells still read version 1
+indexes. The kernel enables swap automatically when the partition has
+the expected swap layout.
 
 On split-shell CF builds, `mount` lists active filesystems and
 `mount -a` reads `/etc/fstab`. Put a replacement table at `/root/fstab`
