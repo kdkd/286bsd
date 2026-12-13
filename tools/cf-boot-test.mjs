@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync, writeSync } from 'node:fs';
+import { closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
@@ -14,13 +14,18 @@ import { makeZStory, storySignal } from './z-story.mjs';
 import { checkDoWhile, checkFileArrays, checkForLoops, checkLocalArrays, checkNameMutation, checkPointerHelpers,
   checkPrefixBumps, checkPrototypes, checkTernary, checkVoidHelpers } from './native-test.mjs';
 
-const [qemu = 'qemu-system-i386', layout, kernel = 'build/286ATCF.COM',
-  listing = 'build/kernel-at-cf.lst', shell, serverShell] = process.argv.slice(2);
+const [qemu = 'qemu-system-i386', layout, kernelInput = 'build/286ATCF.COM',
+  listingInput = 'build/kernel-at-cf.lst', shellInput, serverShellInput] = process.argv.slice(2);
 const wide = layout === 'wide';
 const directories = layout === 'directories' || wide;
 const scratch = mkdtempSync(join(tmpdir(), '286bsd-cf-boot-'));
 const partition = join(scratch, 'partition.img');
 const disk = join(scratch, 'disk.img');
+const kernel = join(scratch, 'kernel.com');
+const listing = join(scratch, 'kernel.lst');
+const mbr = join(scratch, 'cf-mbr.bin');
+const shell = shellInput && join(scratch, 'workstation-shell.bin');
+const serverShell = serverShellInput && join(scratch, 'server-shell.bin');
 const prompt = 'at286% ';
 const trace = process.env.BSD286_CF_TRACE === '1';
 
@@ -29,7 +34,10 @@ async function withGuest(io, check, commandTimeout = 10000, ram = '1M') {
     '-machine', 'isapc', '-cpu', '486', '-m', ram, '-boot', 'c', '-no-reboot',
     '-drive', 'file=' + disk + ',if=ide,format=raw', '-display', 'none', ...io,
   ], { stdio: ['pipe', 'pipe', 'inherit'] });
-  const closed = once(guest, 'close');
+  const closed = new Promise(resolve => guest.once('close', resolve));
+  let fault;
+  guest.on('error', error => { fault = error; });
+  guest.stdin.on('error', error => { fault ??= error; });
   let output = '';
   guest.stdout.setEncoding('latin1');
   guest.stdout.on('data', (bytes) => {
@@ -38,8 +46,14 @@ async function withGuest(io, check, commandTimeout = 10000, ram = '1M') {
   });
   async function expect(fragment, waitForPrompt = true) {
     const deadline = Date.now() + commandTimeout;
-    while (guest.exitCode === null && Date.now() < deadline) {
+    while (Date.now() < deadline) {
       if (output.includes(fragment) && (!waitForPrompt || output.endsWith(prompt))) return;
+      if (fault) throw fault;
+      if (guest.signalCode !== null || guest.exitCode !== null) {
+        const reason = guest.signalCode ?? 'status ' + guest.exitCode;
+        throw new Error('QEMU exited with ' + reason + ' waiting for ' + JSON.stringify(fragment) +
+          ': ' + JSON.stringify(output.slice(-640)));
+      }
       await pause(20);
     }
     throw new Error('Waiting for ' + JSON.stringify(fragment) + ': ' + JSON.stringify(output.slice(-640)));
@@ -1151,7 +1165,7 @@ async function checkCatalogTextSwap(serial, diskLayout) {
       kernel, listing, ...[shell, serverShell].filter(Boolean)], {
       env: { ...process.env, BSD286_PORT_BIN_DIR: programs },
     });
-    execFileSync(process.execPath, ['tools/mkcfboot.mjs', packed, 'build/cf-mbr.bin', raw]);
+    execFileSync(process.execPath, ['tools/mkcfboot.mjs', packed, mbr, raw]);
     const image = readFileSync(packed);
     const partition = image.readUInt32LE(454);
     const index = (partition + sourceLba + 1) * sectorBytes;
@@ -8197,7 +8211,7 @@ async function checkCfAssembler(serial) {
     const output = await command('uuencode /spool/cfmbr.bin CFMBR.BIN', '\r\nend\r\n');
     return decodeUu(output, 'CFMBR.BIN');
   });
-  assert.deepEqual(sector, readFileSync('build/cf-mbr.bin'));
+  assert.deepEqual(sector, readFileSync(mbr));
 
   // Use the guest's boot code with the existing partition table.
   const rebuilt = Buffer.from(clean);
@@ -10841,6 +10855,12 @@ async function checkHistory(serial) {
 }
 
 try {
+  // Keep the boot fixtures and later native comparisons on the same build.
+  copyFileSync(kernelInput, kernel);
+  copyFileSync(listingInput, listing);
+  copyFileSync('build/cf-mbr.bin', mbr);
+  if (shell) copyFileSync(shellInput, shell);
+  if (serverShell) copyFileSync(serverShellInput, serverShell);
   const diskLayout = wide ? '--cf-wide' : directories ? '--cf-dirs' : '--cf';
   execFileSync(process.execPath, ['tools/mkbuilddisk.mjs', diskLayout, partition,
     kernel, listing, ...[shell, serverShell].filter(Boolean)], { stdio: 'inherit' });
@@ -10896,7 +10916,7 @@ try {
   ].join('\r\n'));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', partition, 'host.bin', fromHost]);
   execFileSync(process.execPath, ['tools/mkcfboot.mjs', disk,
-    'build/cf-mbr.bin', partition], { stdio: 'inherit' });
+    mbr, partition], { stdio: 'inherit' });
   const names = execFileSync(process.execPath, ['tools/cfspool.mjs', 'ls', disk], { encoding: 'utf8' });
   assert.equal(names, maxFileBytes + '\thost.bin\n');
   const duplicate = spawnSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'host.bin', fromHost]);
