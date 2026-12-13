@@ -1154,6 +1154,16 @@ reached the Troll Room and restored a saved inventory on the DOSBox-X
 /mnt/dos/ZRUN.BIN /mnt/dos/ZORK1.Z3
 ```
 
+Use `-t` with a fresh path to record the story text and submitted
+commands. In Zork I, `UNSCRIPT` pauses the recording and `SCRIPT`
+resumes it in the same file. The transcript preserves the case you type.
+[Z-machine output streams](https://www.inform-fiction.org/zmachine/standards/z1point1/sect07.html)
+
+```sh
+/mnt/dos/ZRUN.BIN -t /usr/zork-session.txt /mnt/dos/ZORK1.Z3
+more /usr/zork-session.txt
+```
+
 At the story prompt, type `SAVE` and enter a writable path such as
 `/spool/zork1.qzl`. Use `RESTORE` and the same path in this session or
 after rebooting. The interpreter reads both Quetzal memory formats and

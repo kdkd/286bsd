@@ -11,6 +11,8 @@
 #define STORY_PAGE_BYTES 512
 #define STORY_CACHE_PAGES 2
 #define SAVE_PATH_BYTES 64
+#define FLAGS2_LOW 17
+#define TRANSCRIPT_FLAG 1
 
 enum {
     FRAME_PREV, FRAME_BASE, FRAME_DEPTH, FRAME_PC_LO, FRAME_PC_HI,
@@ -41,6 +43,11 @@ static int frames[CALL_WORDS] __attribute__((section(".bss.low")));
 static unsigned char story_id[10];
 static int story_id_ready;
 static unsigned short random_state;
+static int screen_output = 1;
+static int transcript = -1;
+static unsigned int transcript_size;
+static int transcript_failed;
+static unsigned char transcript_buffer[128] __attribute__((section(".bss.low")));
 
 static const char alphabet2[] = " \n0123456789.,!?_#'\"/\\-:()";
 
@@ -160,13 +167,15 @@ static int random_number(int range)
 
 static int start_story(unsigned int size, unsigned int initial_pc)
 {
-    int flags = dynamic_size ? dynamic[17] & 3 : -1;
+    int flags = dynamic_size ? dynamic[FLAGS2_LOW] & 3 : -1;
 
     if (load_dynamic(size)) return 1;
     if (dynamic_size) {
         dynamic[1] = (dynamic[1] | 0x10) & ~0x60;
-        if (flags >= 0) dynamic[17] = (dynamic[17] & ~3) | flags;
+        if (flags >= 0) dynamic[FLAGS2_LOW] = (dynamic[FLAGS2_LOW] & ~3) | flags;
+        if (transcript < 0) dynamic[FLAGS2_LOW] &= ~TRANSCRIPT_FLAG;
     }
+    screen_output = 1;
     stack_depth = stack_base = frame_end = 0;
     frame = -1;
     random_number(0);
@@ -193,6 +202,9 @@ static int story_store(unsigned int address, int value, int word)
     if (address >= dynamic_size || (word && address + 1 >= dynamic_size)) return 1;
     if (word) dynamic[address++] = (unsigned int)value >> 8;
     dynamic[address] = value;
+    if (transcript < 0 &&
+        (address == FLAGS2_LOW || (word && address == FLAGS2_LOW + 1)))
+        dynamic[FLAGS2_LOW] &= ~TRANSCRIPT_FLAG;
     return 0;
 }
 
@@ -482,6 +494,42 @@ static int file_bytes(int fd, void *bytes, unsigned int length, int writing)
         length -= amount;
     }
     return 0;
+}
+
+static void flush_transcript(void)
+{
+    if (!transcript_size) return;
+    if (file_bytes(transcript, transcript_buffer, transcript_size, 1)) {
+        close(transcript);
+        transcript = -1;
+        transcript_failed = 1;
+        dynamic[FLAGS2_LOW] &= ~TRANSCRIPT_FLAG;
+        fputs("zrun: transcript write failed\n", stderr);
+    }
+    transcript_size = 0;
+}
+
+static void transcript_character(int ch)
+{
+    if (transcript < 0 || !(dynamic[FLAGS2_LOW] & TRANSCRIPT_FLAG)) return;
+    transcript_buffer[transcript_size++] = ch;
+    if (transcript_size == sizeof(transcript_buffer)) flush_transcript();
+}
+
+static void story_output(int ch)
+{
+    if (screen_output) putchar(ch);
+    transcript_character(ch);
+}
+
+static int finish_story(int status)
+{
+    flush_transcript();
+    if (transcript >= 0 && close(transcript)) {
+        fputs("zrun: transcript close failed\n", stderr);
+        transcript_failed = 1;
+    }
+    return status || transcript_failed;
 }
 
 static unsigned long decode_bytes(const unsigned char *bytes, int count)
@@ -835,12 +883,13 @@ static int read_save(int fd, struct save_layout *save)
 static int restore_game(const char *path, int *memory)
 {
     struct save_layout save = {0};
-    int fd, memory_error, failed = 1;
+    int fd, memory_error, flags, failed = 1;
 
     if (!dynamic_size || identify_story()) return 1;
     fd = open(path, O_RDONLY);
     if (fd >= 0) {
         if (!read_save(fd, &save) && !seek_file(fd, save.memory_at, SEEK_SET)) {
+            flags = dynamic[FLAGS2_LOW] & 3;
             memory_error = save.compressed ? decode_cmem(fd, save.memory_size, 1) :
                 file_bytes(fd, dynamic, dynamic_size, 0);
             if (memory_error || seek_file(fd, save.stack_at, SEEK_SET) ||
@@ -848,6 +897,7 @@ static int restore_game(const char *path, int *memory)
             else {
                 cursor = save.resume_at;
                 dynamic[1] = (dynamic[1] | 0x10) & ~0x60;
+                dynamic[FLAGS2_LOW] = (dynamic[FLAGS2_LOW] & ~3) | flags;
                 failed = 0;
             }
         }
@@ -861,7 +911,7 @@ static void zscii(int value)
     if (!value) return;
     if (value == 13) value = '\n';
     else if (value < 32 || value > 126) value = '?';
-    putchar(value);
+    story_output(value);
 }
 
 static int print_text(int allow_abbrev)
@@ -894,7 +944,7 @@ static int print_text(int allow_abbrev)
                 shift = 0;
                 continue;
             }
-            if (!symbol) putchar(' ');
+            if (!symbol) story_output(' ');
             else if (symbol < 4) {
                 if (!allow_abbrev || !abbreviations) return 1;
                 abbreviation = (symbol - 1) * 32;
@@ -906,8 +956,8 @@ static int print_text(int allow_abbrev)
                 if (symbol == 6) {
                     shift = 3;
                     continue;
-                } else putchar(alphabet2[symbol - 6]);
-            } else putchar((shift ? 'A' : 'a') + symbol - 6);
+                } else story_output(alphabet2[symbol - 6]);
+            } else story_output((shift ? 'A' : 'a') + symbol - 6);
             shift = 0;
         }
         if (word < 0) return shift >= 3 || abbreviation >= 0;
@@ -1016,6 +1066,7 @@ static int checkpoint(int opcode, int *memory)
     unsigned int used = 0;
     int ch, too_long = 0, terminal = isatty(0), failed = 1;
 
+    flush_transcript();
     fputs(opcode == 0xb5 ? "Save file: " : "Restore file: ", stdout);
     while ((ch = console_character()) != EOF && ch != '\r' && ch != '\n') {
         if (ch == 8 || ch == 127) {
@@ -1040,12 +1091,13 @@ static int checkpoint(int opcode, int *memory)
 
 static int read_input(unsigned int text, unsigned int parse)
 {
-    unsigned int used = 0, capacity;
-    int ch, terminal = isatty(0);
+    unsigned int used = 0, capacity, i;
+    int ch, terminal = screen_output && isatty(0);
 
     if (text >= dynamic_size) return 1;
     capacity = dynamic[text];
     if (capacity < 2 || capacity >= dynamic_size - text) return 1;
+    flush_transcript();
     for (;;) {
         ch = console_character();
         if (ch == '\r' || ch == '\n' || ch == EOF) break;
@@ -1058,30 +1110,36 @@ static int read_input(unsigned int text, unsigned int parse)
         }
         if (ch < 32 || ch > 126 || used >= capacity - 1) continue;
         if (terminal) putchar(ch);
-        if (ch >= 'A' && ch <= 'Z') ch += 'a' - 'A';
         dynamic[text + ++used] = ch;
     }
     if (ch == EOF && !used) {
         stopped = 1;
         return 0;
     }
-    putchar('\n');
+    for (i = 1; i <= used; i++) {
+        ch = dynamic[text + i];
+        transcript_character(ch);
+        if (ch >= 'A' && ch <= 'Z') dynamic[text + i] = ch + 'a' - 'A';
+    }
+    story_output('\n');
     dynamic[text + used + 1] = 0;
     return parse_input(text, used, parse);
 }
 
 int main(int argc, char **argv)
 {
+    const char *transcript_path = NULL;
     unsigned char header[64];
     unsigned int initial_pc;
     int resume[2];
     int memory[EVAL_WORDS], opcode, kind, operand, high, types;
 
-    if (argc != 2) {
-        puts("usage: zrun STORY");
+    if (argc == 4 && !strcmp(argv[1], "-t")) transcript_path = argv[2];
+    else if (argc != 2) {
+        puts("usage: zrun [-t TRANSCRIPT] STORY");
         return 1;
     }
-    story = open(argv[1], O_RDONLY);
+    story = open(argv[argc - 1], O_RDONLY);
     if (story < 0 || read(story, header, 64) != 64 || header[0] != 3) {
         puts("zrun: expected a version 3 story");
         return 1;
@@ -1104,12 +1162,21 @@ int main(int argc, char **argv)
         puts("zrun: cannot load dynamic memory");
         return 1;
     }
+    if (transcript_path) {
+        if (dynamic_size)
+            transcript = open(transcript_path, O_WRONLY | O_CREAT | O_EXCL, 0600);
+        if (transcript < 0) {
+            fputs("zrun: cannot create transcript\n", stderr);
+            return 1;
+        }
+        dynamic[FLAGS2_LOW] |= TRANSCRIPT_FLAG;
+    }
     if (globals_at >= 64 && globals_at <= dynamic_size &&
         dynamic_size - globals_at >= 2 * GLOBAL_WORDS) globals_present = 1;
     while (!stopped) {
         opcode = read_byte();
         if (read_error) break;
-        if (opcode == 0xba) return 0;
+        if (opcode == 0xba) return finish_story(0);
         if (opcode == 0xbc) continue;
         if (opcode == 0xb7) {
             if (start_story(dynamic_size, initial_pc)) break;
@@ -1137,6 +1204,19 @@ int main(int argc, char **argv)
         }
         if (opcode == 0xe0) {
             if (call_routine(memory)) break;
+            continue;
+        }
+        if (opcode == 0xf3) {
+            types = read_byte();
+            if ((types & 63) != 63 || types == 255) break;
+            operand = read_operand(types >> 6, memory);
+            if (read_error || operand < -2 || operand > 2) break;
+            if (operand == 1 || operand == -1) screen_output = operand == 1;
+            if (dynamic_size && (operand == 2 || operand == -2)) {
+                dynamic[FLAGS2_LOW] &= ~TRANSCRIPT_FLAG;
+                if (operand == 2 && transcript >= 0)
+                    dynamic[FLAGS2_LOW] |= TRANSCRIPT_FLAG;
+            }
             continue;
         }
         if (opcode >= 0xe1 && opcode <= 0xe3) {
@@ -1169,7 +1249,7 @@ int main(int argc, char **argv)
         }
         if (opcode == 0xb3) {
             if (print_text(1)) break;
-            putchar('\n');
+            story_output('\n');
             if (return_value(1, memory)) break;
             continue;
         }
@@ -1178,7 +1258,7 @@ int main(int argc, char **argv)
             continue;
         }
         if (opcode == 0xbb) {
-            putchar('\n');
+            story_output('\n');
             continue;
         }
         if (opcode == 0xb4) continue;
@@ -1188,7 +1268,12 @@ int main(int argc, char **argv)
             operand = read_operand(kind >> 6, memory);
             if (read_error) break;
             if (opcode == 0xe5) zscii(operand);
-            else if (opcode == 0xe6) printf("%d", operand);
+            else if (opcode == 0xe6) {
+                char number[7], *digit = number;
+
+                snprintf(number, sizeof(number), "%d", operand);
+                while (*digit) story_output(*digit++);
+            }
             else if (opcode == 0xe7) {
                 high = read_byte();
                 if (read_error || save_value(high, random_number(operand), memory)) break;
@@ -1316,9 +1401,9 @@ int main(int argc, char **argv)
             continue;
         }
         printf("zrun: unsupported opcode %u\n", opcode);
-        return 1;
+        return finish_story(1);
     }
-    if (stopped) return 0;
+    if (stopped) return finish_story(0);
     puts("zrun: incomplete or invalid story data");
-    return 1;
+    return finish_story(1);
 }

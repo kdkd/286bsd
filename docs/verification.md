@@ -75,6 +75,12 @@ The Finger server fixture checks blank and named queries, fragmented
 The IBM AT compiled it in 3.27 seconds and served both sample profiles
 over the NE2000.
 
+The IA-16 Z-machine interpreter wrote a 198-byte transcript on the IBM
+AT from a Telnet session. The test checked screen and transcript
+selection, the original case of edited input, and refusal to overwrite
+the recording. Zork I paused and resumed logging and restored a saved
+inventory in QEMU and on the DOSBox-X 80286 model.
+
 The TFTP daemon test compiles the server in the guest and checks port 69
 handoff, access by basename, wrong transfer IDs, retransmission, and an
 empty final block after exact file data. The IBM AT compiled the daemon
