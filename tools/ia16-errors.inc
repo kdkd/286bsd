@@ -173,6 +173,7 @@ ia16_error_table:
     dw 17, ia16_file_exists
     dw 20, ia16_not_directory
     dw 22, ia16_invalid_argument
+    dw 25, ia16_not_terminal
     dw 27, ia16_file_too_large
     dw 28, ia16_no_space
     dw 34, ia16_range_error
@@ -190,6 +191,7 @@ ia16_bad_address db "Bad address",0
 ia16_file_exists db "File exists",0
 ia16_not_directory db "Not a directory",0
 ia16_invalid_argument db "Invalid argument",0
+ia16_not_terminal db "Inappropriate ioctl for device",0
 ia16_file_too_large db "File too large",0
 ia16_no_space db "No space left on device",0
 ia16_range_error db "Result too large",0

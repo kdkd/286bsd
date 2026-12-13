@@ -10,6 +10,7 @@ extern int errno;
 #define EEXIST 17
 #define ENOTDIR 20
 #define EINVAL 22
+#define ENOTTY 25
 #define EFBIG 27
 #define ENOSPC 28
 #define ERANGE 34

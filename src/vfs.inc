@@ -910,7 +910,16 @@ vfs_lookup_fixed:
     je .zero
     mov di, vfs_tty
     call vfs_name_equal
+    je .terminal
+    push si
+    mov si, [current]
+    tty_slot si
+    call tty_name
+    mov di, tty_device_text
+    pop si
+    call vfs_name_equal
     jne .source
+.terminal:
     mov ax, VFS_TTY
     jmp .device
 .null:
@@ -1861,8 +1870,6 @@ vfs_store_files dw VFS_CLOCK_IMAGE,VFS_LIB_ARCHIVE,VFS_WORKER_IMAGE
 vfs_null db "/dev/null",0
 %ifdef CF_COMMAND_OVERLAYS
 vfs_zero db "/dev/zero",0
-%endif
-%ifdef CF_COMMAND_OVERLAYS
 vfs_tty db "/dev/tty",0
 %endif
 

@@ -252,6 +252,7 @@ trap pipe, ${constant('SYS_PIPE')}, dx
 trap sleep, ${constant('SYS_SLEEP_BLOCK')}, bx
 trap sbrk, ${constant('SYS_SBRK')}, bx
 trap isatty, ${constant('SYS_ISATTY')}, bx
+trap __ia16_tty_index, ${constant('SYS_TTY')}
 trap ioctl, ${constant('SYS_IOCTL')}, bx, cx, dx
 
 section .text.rename progbits alloc exec nowrite align=1
@@ -876,7 +877,7 @@ SECTIONS {
     }
     for (const source of ['accounts.c', 'atexit.c', 'ctype.c', 'fnmatch.c', 'getopt.c', 'glob.c', 'inet.c',
       'locale.c', 'netdb.c', 'random.c', 'scandir.c', 'select.c', 'sleep.c', 'sort.c', 'sscanf.c',
-      'strftime.c', 'termcap.c']) {
+      'strftime.c', 'termcap.c', 'ttyname.c']) {
       writeFileSync(join(directory, source), readFileSync(new URL('./ia16-' + source, import.meta.url)));
     }
     const path = readFileSync(new URL('./ia16-path.c', import.meta.url), 'ascii');

@@ -674,7 +674,11 @@ show_proc_details:
     mov al, ' '
     call tty_putchar
     tty_slot_from si, di
+%ifdef CF_COMMAND_OVERLAYS
+    call tty_name
+%else
     mov si, [tty_names+si]
+%endif
     call tty_puts
     mov si, ps_running
     cmp word [active+di], PROC_RUN
@@ -1552,6 +1556,29 @@ kdecimal32:
 %endif
 %endif
 
+%ifdef CF_COMMAND_OVERLAYS
+; Return the name for doubled terminal slot SI. It is consumed in this syscall.
+tty_name:
+    push ax
+    xchg ax, si
+    shr ax, 1
+    add al, '0'
+    mov ah, 'v'
+%ifndef NO_NIC
+    cmp al, '0'
+    je .ready
+    dec al
+    mov ah, 'p'
+.ready:
+%endif
+    xchg al, ah
+    mov si, tty_name_text
+    mov [si+3], ax
+    pop ax
+    ret
+tty_device_text db "/dev/"
+tty_name_text db "ttyv0",0
+%else
 tty_names dw tty_v0,tty_p0,tty_p1,tty_p2
 %if TTY_COUNT > CONVENTIONAL_TTYS
     dw tty_p3,tty_p4,tty_p5,tty_p6
@@ -1570,6 +1597,7 @@ tty_p3 db "ttyp3",0
 tty_p4 db "ttyp4",0
 tty_p5 db "ttyp5",0
 tty_p6 db "ttyp6",0
+%endif
 %endif
 %endif
 login_names dw 0,login_root,login_guest,login_games,login_operator

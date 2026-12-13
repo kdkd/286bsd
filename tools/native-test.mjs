@@ -675,7 +675,7 @@ export async function checkDescriptors(command, guest, games, splitShell, cfRoot
     await command('append /tmp/fddev.c n=read(0,b,2); if(!n) return 51;', 'at286% ');
     await command('append /tmp/fddev.c return n==2 && !b[0] && !b[1] ? 50 : 1;}', 'at286% ');
     await command('cc -o /tmp/fddev /tmp/fddev.c', 'cc: wrote /tmp/fddev');
-    for (const [device, status] of [['zero', 50], ['null', 51], ['tty', 52]]) {
+    for (const [device, status] of [['zero', 50], ['null', 51], ['tty', 52], ['ttyv0', 52]]) {
       await command('/tmp/fddev < /dev/' + device, 'at286% ');
       await command('echo $?', '\r\n' + status + '\r\n');
     }

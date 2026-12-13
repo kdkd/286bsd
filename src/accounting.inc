@@ -202,7 +202,12 @@ proc_w:
     call tty_puts
     mov si, who_space
     call tty_puts
+%ifdef CF_COMMAND_OVERLAYS
+    mov si, di
+    call tty_name
+%else
     mov si, [tty_names+di]
+%endif
     call tty_puts
     mov si, who_space
     call tty_puts
