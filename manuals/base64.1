@@ -1,0 +1,19 @@
+BASE64(1)                   286BSD Commands
+
+NAME
+     base64 - encode or decode binary data as text
+
+SYNOPSIS
+     base64 [-d] [-w columns] [file]
+
+DESCRIPTION
+     Encode file to standard output, wrapping at 76 columns. Read from
+     standard input when file is omitted or is -. Use -w to change the
+     width from 0 to 32767, with zero selecting an unbroken output stream.
+
+     Use -d to decode. Spaces, tabs and line breaks are accepted in the
+     input. Invalid characters and incorrect padding cause an error.
+
+SEE ALSO
+     uudecode(1), uuencode(1)
+     RFC 4648

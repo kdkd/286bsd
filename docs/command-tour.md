@@ -924,6 +924,10 @@ Both CF images include `compress` and `zcat` for BSD `.Z` archives with
 `tar -cf /spool/project.tar project`. Run QEMU with `CF_RAM=2M` or more
 for `tar -cf - project | compress > project.tar.Z` and
 `zcat project.tar.Z | tar -tf -`.
+Use `base64 archive > archive.b64` to turn a binary file into copyable
+text. Run `base64 -d archive.b64 > archive.copy` to recover the bytes.
+Use `-w 0` for one unbroken stream.
+[RFC 4648](https://www.rfc-editor.org/rfc/rfc4648.html)
 For a small text project, `shar project project/main.c > project.shar`
 generates a shell archive. Run `sh project.shar` in the destination
 directory to extract it.

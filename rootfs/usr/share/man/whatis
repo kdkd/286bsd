@@ -3,6 +3,7 @@ ar(1) - list, print, or extract library archive members
 arithmetic(6) - practice mental arithmetic at the terminal
 awk(1) - select text records and print their fields
 banner(6) - print large letters using number signs
+base64(1) - encode or decode binary data as text
 bcd(6) - display text as punch cards
 fish(6) - play Go Fish against the computer
 pig(6) - format input as Pig Latin
