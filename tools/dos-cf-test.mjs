@@ -474,7 +474,7 @@ async function checkSpoolExport() {
       const language = await commandLine('cksum /spool/language.ovl', prompt);
       await commandLine('mkdir /spool/local', prompt);
       await commandLine('cd /spool/local', prompt);
-      await commandLine("sed 's/Start with less README[.]/Read README first./' /usr/src/sys/kern/shell-basic.inc > shell-basic.inc", prompt);
+      await commandLine("sed 's/missing command in a list/empty command in a list/' /usr/src/sys/kern/language-overlay.inc > language-overlay.inc", prompt);
       await commandLine('echo $?', '\r\n0\r\n');
       await commandLine("sed 's/16-bit protected mode/16-bit protected mode, local build/' /usr/src/sys/kern/kernel.asm > kernel.asm", prompt);
       await commandLine('echo $?', '\r\n0\r\n');
@@ -837,7 +837,7 @@ async function checkSpoolRepack(saved, input) {
   await boot(false, async (expect, commandLine) => {
     await expect('rootfs: ' + imageName + ' on DOS CF');
     await commandLine('dmesg', '\r\ncpu0: i386+, 16-bit protected mode, local build\r\n');
-    await commandLine('help', '\r\nRead README first.\r\n');
+    await commandLine('true && ; true', '\r\nsh: empty command in a list');
     await commandLine('/spool/hello', '\r\nHello from the 80286.!');
     await commandLine('cksum /lib/libc.a', '\r\n' + archiveSum + ' /lib/libc.a\r\n');
     await commandLine('cc -o /spool/repacked hello.c', 'cc: wrote /spool/repacked');
@@ -850,7 +850,7 @@ async function checkSpoolRepack(saved, input) {
 
 async function checkNativeServerShell() {
   const stock = readFileSync('build/shell-cf-split.bin');
-  const editedHelp = 'Read README first.';
+  const editedMessage = 'empty command in a list';
   const { bytes, sectors, overlays, values } = shellBinary(stock);
   const stockEnd = Math.ceil(bytes / sectorBytes) * sectorBytes;
   const files = ['cc', 'editor', 'filters', 'admin', 'as', 'language', 'cc-lib', 'make', 'pager', 'files', 'as-storage'];
@@ -896,8 +896,8 @@ async function checkNativeServerShell() {
     }
     await command('mkdir /spool/net-work', prompt);
     await command('cd /spool/net-work', prompt);
-    await command("sed 's/Start with less README/Read README first/' /usr/src/sys/kern/shell-basic.inc > shell-basic.inc", prompt);
-    await command(`grep -F '${editedHelp}' shell-basic.inc`, editedHelp);
+    await command("sed 's/missing command in a list/empty command in a list/' /usr/src/sys/kern/language-overlay.inc > language-overlay.inc", prompt);
+    await command(`grep -F '${editedMessage}' language-overlay.inc`, editedMessage);
     const local = await command('sh /usr/src/sys/kern/rebuild-shell.sh -n language', prompt, true, 480000);
     assert.match(local, /as: wrote \/usr\/build\/language\.sym/);
     assert.match(local, /as: wrote \/usr\/build\/resident-map\.sym/);
@@ -964,7 +964,7 @@ async function checkNativeServerShell() {
     assert.ok(moved.includes('home changed, retry now'));
     assert.ok(!readFileSync(extract('build/pager.ovl')).equals(readFileSync(extract('build/pager.stock', 'old-pager'))));
   }
-  assert.ok(readFileSync(extract('build/language.ovl')).includes(editedHelp));
+  assert.ok(readFileSync(extract('build/language.ovl')).includes(editedMessage));
   run(process.execPath, [spool, 'pack-net', work, base, expected]);
   const kernel = extract('build/linked-kernel.com', 'expected.com');
   const tool = extract('spoolget.com', 'SPOOLGET.COM');
@@ -1005,7 +1005,7 @@ async function checkNativeServerShell() {
   await boot(false, async (expect, command) => {
     await expect('rootfs: ' + bootImageName + ' on DOS CF');
     if (relocateResident) await command('fault', 'user task faulted');
-    await command('help', editedHelp);
+    await command('true && ; true', editedMessage);
     await command('export', 'PATH=');
     await command('cc -o /spool/rebuilt hello.c', 'cc: wrote /spool/rebuilt');
     await command('/spool/rebuilt', '\r\nHello from the 80286.\r\n');

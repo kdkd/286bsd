@@ -2647,9 +2647,9 @@ async function runTests() {
     assert.equal(pids.size, 3);
     await command('SHARED_NAME=guest-only', 'at286% ');
     await command('SHARED_NAME=operator-only', 'at286% ', operator);
-    const help = await command('help', 'Try fortune or reversi. Use man or apropos.');
-    assert.match(help, /\r\nBrowse with ls and cd\. Edit with vi or ed\.\r\n/);
-    assert.match(help, /\r\nBuild with cc, as, and make\.\r\n/);
+    const help = await command('help', 'Find a command with apropos KEYWORD. Read about it with man COMMAND.');
+    assert.match(help, /\r\nRead your tour with less "\$HOME\/README"\.\r\n/);
+    assert.match(help, /\r\nBuild your example with cc -o hello hello\.c, then run \.\/hello\.\r\n/);
     await command('export PUBLIC_NAME="visible value"', 'at286% ');
     const exports = await command('export', '\r\nPUBLIC_NAME=visible value\r\n');
     assert.match(exports, /\r\nHOME=\/home\/guest\r\nPATH=[^\r\n]+\r\nTERM=[^\r\n]+\r\n/);

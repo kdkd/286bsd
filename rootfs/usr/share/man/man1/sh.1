@@ -25,7 +25,8 @@ Run sh FILE [ARGS] or use #!/bin/sh. Scripts have $0 to $9, $#, and
 Use if, elif, then, else, fi.
 sh -c 'CMD' takes a name and arguments. sh -x traces to stderr.
 sh -e stops on untested failures. sh -u requires set parameters.
-Use set [-+]efux or set [-+]o [OPTION].
+On disk-loaded CF, sh -a exports variables when they are assigned.
+Use set [-+]aefux or set [-+]o [OPTION].
 Use cat <<'EOF' for a literal here-document ending at EOF.
 
 Use case WORD in, pattern) CMD ;;, and esac, with *, ?, [SET], and |

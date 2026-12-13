@@ -926,6 +926,10 @@ shell_find_var:
 shell_var_lookup shell_find_var_named
 
 shell_store_var:
+    test byte [U(script_options)], SCRIPT_ALLEXPORT
+    jz .lookup
+    mov byte [U(var_export)], 1
+.lookup:
     call shell_find_var
     push es
     mov es, [U(shell_var_segment)]

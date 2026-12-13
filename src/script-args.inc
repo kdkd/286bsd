@@ -192,6 +192,9 @@ script_option_bit:
     mov ah, SCRIPT_NOGLOB
     cmp al, 'f'
     je .done
+    mov ah, SCRIPT_ALLEXPORT
+    cmp al, 'a'
+    je .done
     stc
 .done:
     ret
@@ -444,11 +447,13 @@ shell_flags_value:
     mov si, U(var_value)
     ret
 
-script_named_options dw U(script_option_errexit), SCRIPT_ERREXIT | ('e' << 8)
+script_named_options dw U(script_option_allexport), SCRIPT_ALLEXPORT | ('a' << 8)
+                     dw U(script_option_errexit), SCRIPT_ERREXIT | ('e' << 8)
                      dw U(script_option_noglob), SCRIPT_NOGLOB | ('f' << 8)
                      dw U(script_option_nounset), SCRIPT_NOUNSET | ('u' << 8)
                      dw U(script_option_pipefail), SCRIPT_PIPEFAIL
                      dw U(script_option_xtrace), SCRIPT_XTRACE | ('x' << 8), 0
+script_option_allexport db "allexport",0
 script_option_errexit db "errexit",0
 script_option_noglob db "noglob",0
 script_option_nounset db "nounset",0
@@ -461,7 +466,7 @@ script_option_disable db "set +o ",0
 
 shift_usage db "usage: shift [COUNT]",13,10,0
 shift_range db "shift: too many arguments to remove",13,10,0
-set_usage db "usage: set ARG ... | set -- [ARG ...] | set [-+]efux | set [-+]o [OPTION]",13,10,0
+set_usage db "usage: set ARG ... | set -- [ARG ...] | set [-+]aefux | set [-+]o [OPTION]",13,10,0
 script_shell_name db "sh",0
 script_arg_error db "sh: invalid arguments or more than nine script arguments",13,10,0
 script_arg_space db "sh: script arguments exceed available variable space",13,10,0

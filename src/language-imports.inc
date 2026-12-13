@@ -31,6 +31,7 @@ shell_import "language_capture_output", capture_output
 shell_import "language_case_pipe_fd", case_pipe_fd
 shell_import "language_case_pipe_body", case_pipe_body
 shell_import "language_cc_source", cc_source
+shell_import "language_cmd_cat", cmd_cat
 shell_import "language_command_list_raw", command_list_raw
 shell_import "language_script_group_close", script_group_close
 shell_import "language_script_group_start", script_group_start

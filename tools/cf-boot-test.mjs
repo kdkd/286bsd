@@ -7572,14 +7572,19 @@ async function checkExitTraps(serial) {
 async function checkNamedScriptOptions(serial) {
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
-    const types = await command("sh -c 'set -uo errexit ; echo modes=$- ; set -o ; set +o'", prompt);
-    assert.match(types, /\r\nmodes=eu\r\nerrexit on\r\nnoglob off\r\nnounset on\r\npipefail off\r\nxtrace off\r\n/);
-    assert.match(types, /\r\nset -o errexit\r\nset \+o noglob\r\nset -o nounset\r\nset \+o pipefail\r\nset \+o xtrace\r\n/);
+    const types = await command("sh -c 'set -auo errexit ; echo modes=$- ; set -o ; set +o'", prompt);
+    assert.match(types, /\r\nmodes=aeu\r\nallexport on\r\nerrexit on\r\nnoglob off\r\nnounset on\r\npipefail off\r\nxtrace off\r\n/);
+    assert.match(types, /\r\nset -o allexport\r\nset -o errexit\r\nset \+o noglob\r\nset -o nounset\r\nset \+o pipefail\r\nset \+o xtrace\r\n/);
     const valid = await command("sh -c 'set -o nounset ; set +o nounset ; echo modes=[$-]'", prompt);
     assert.match(valid, /\r\nmodes=\[\]\r\n/);
     const rejected = await command("sh -c 'set -u -o unrecognized || echo rejected ; echo modes=[$-]'", prompt);
     assert.match(rejected, /\r\nrejected\r\nmodes=\[\]\r\n/);
     await command('echo modes=[$-]', '\r\nmodes=[]\r\n');
+    const exported = await command("sh -ac 'PROFILE=cf ; set +a ; PRIVATE=yes ; PROFILE=at ; export'", prompt);
+    assert.match(exported, /\r\nPROFILE=at\r\n/);
+    assert.doesNotMatch(exported, /\r\nPRIVATE=/);
+    await command('unset PROFILE PRIVATE', prompt);
+    await command(`sh -c 'sh -ac "NESTED=cf" ; echo nested=[$NESTED]'`, '\r\nnested=[]\r\n');
     await command('false | true ; echo default=$?', '\r\ndefault=0\r\n');
     await command('set -o pipefail', prompt);
     await command('echo modes=[$-]', '\r\nmodes=[]\r\n');

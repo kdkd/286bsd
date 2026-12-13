@@ -104,6 +104,7 @@
     %define SCRIPT_NOUNSET 4
     %define SCRIPT_NOGLOB 8
     %define SCRIPT_PIPEFAIL 16
+    %define SCRIPT_ALLEXPORT 32
     %define SHELL_VAR_BYTES 1280
     %define SHELL_VAR_SELECTOR 0x1f
     %assign WORKER_HEAP_BANK BOOT_ASM_BANK+2
