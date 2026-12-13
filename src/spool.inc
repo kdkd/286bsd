@@ -918,7 +918,7 @@ proc_cf_cache:
     call kdecimal
     mov si, kernel_newline
     call tty_puts
-%ifdef CF_RAM_CACHE
+%ifdef CF_MEMORY_CACHE
     call ram_cache_report
 %endif
 %ifdef CF_VGA_CACHE

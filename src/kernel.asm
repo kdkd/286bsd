@@ -9,7 +9,15 @@ org 0x100
     %define cf_ro_put vga_cache_put
     %define cf_ro_invalidate vga_cache_invalidate
 %endif
-%ifdef CF_RAM_CACHE
+%ifdef CF_EMS_CACHE
+    %ifdef CF_RAM_CACHE
+        %error Select one RAM cache backend
+    %endif
+    %define CF_MEMORY_CACHE 1
+%elifdef CF_RAM_CACHE
+    %define CF_MEMORY_CACHE 1
+%endif
+%ifdef CF_MEMORY_CACHE
     %ifdef CF_READ_ONLY_CACHE
         %error Select one read-only cache backend
     %endif
@@ -123,8 +131,10 @@ org 0x100
     %assign ROOT_CATALOG_SEG STORE_SEG
 %endif
 %include "source-cache-defs.inc"
-%ifdef CF_RAM_CACHE
+%ifdef CF_MEMORY_CACHE
     %assign RAM_CACHE_SEG ROOT_CATALOG_SEG+8
+%endif
+%ifdef CF_RAM_CACHE
     %assign RAM_CACHE_BANK EXEC_HEAP_STAGE_BANK+1
     %define RAM_CACHE_BANKS 4
     %define RAM_CACHE_KIB (64*RAM_CACHE_BANKS)
@@ -132,6 +142,8 @@ org 0x100
     %if RAM_CACHE_BANK+RAM_CACHE_BANKS > 0x100
         %error Extended RAM cache exceeds the 286 address space
     %endif
+%elifdef CF_EMS_CACHE
+    %define RAM_CACHE_KIB 256
 %endif
 %assign DOS_STAGE_BYTES 0xff00
 %assign DOS_RECLAIM_SEG 0x1000
@@ -316,7 +328,7 @@ org 0x100
 %endif
 %ifdef CF_NATIVE_SOCKETS
     %assign GDT_OFFSET (STACK_REGION+7)&~7
-    %ifdef CF_RAM_CACHE
+    %ifdef CF_MEMORY_CACHE
         %assign STACK_REGION (GDT_OFFSET+RAM_CACHE_SEG+8)
     %elifdef CF_SRC_CACHE
         %assign STACK_REGION (GDT_OFFSET+SRC_CACHE_SEG+8)
@@ -1121,7 +1133,7 @@ reclaim_startup:
 %ifdef CF_VGA_CACHE
     call vga_cache_probe
 %endif
-%ifdef CF_RAM_CACHE
+%ifdef CF_MEMORY_CACHE
     call ram_cache_init
 %endif
     mov si, boot_msg
@@ -1155,7 +1167,7 @@ reclaim_startup:
 %endif
     call boot_memory
     call memory_boot
-%ifdef CF_RAM_CACHE
+%ifdef CF_MEMORY_CACHE
     cmp byte [ram_cache_available], 0
     je .cache_reported
     mov si, ram_cache_boot
@@ -2238,6 +2250,8 @@ gdt_suffix:
 %endif
 %ifdef CF_RAM_CACHE
     dw 0xffff,0,0x9200,0
+%elifdef CF_EMS_CACHE
+    dw 0x3fff,0,0x920e,0       ; Lo-tech page frame at 0xe0000
 %endif
     src_cache_descriptor
 gdt_suffix_end:
@@ -2305,7 +2319,7 @@ TEMPLATE_BYTES equ template_end-entry
 %ifdef CF_VGA_CACHE
 %include "vga-cache.inc"
 %endif
-%ifdef CF_RAM_CACHE
+%ifdef CF_MEMORY_CACHE
 %include "ram-cache.inc"
 %endif
 %ifdef CF_READ_ONLY_CACHE

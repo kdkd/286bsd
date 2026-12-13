@@ -217,11 +217,12 @@
     [VGA cache testing](cf-storage.md#experimental-vga-sector-cache)
 11. The server keeps verified shell overlays in extended RAM.
     The repeated checksum and disk-counter commands took 23 ATA reads
-    on the IBM AT, down from 135 on the previous build. If an EMS
-    board becomes available, compare a read-only CF cache in its page
-    frame with uncached CF reads and the existing extended-memory cache.
-    Count bank switches as well as elapsed time. Use a kernel-owned
-    window for the bank copies. Whole-process swap to EMS could reuse
-    that window, with running processes still using their normal arenas.
+    on the IBM AT, down from 135 on the previous build. The optional
+    Lo-tech EMS backend uses a kernel-owned window for 256 KiB of
+    read-only CF data. In an emulated IBM AT it reduced a repeated
+    source checksum from 661 XTIDE sectors to 194 with six bank
+    switches. A physical board would let us compare bus timing and see
+    whether the same window would benefit whole-process swap.
     [Server overlay cache](cf-storage.md#server-shell-overlays-in-extended-ram)
     [DOS EMS probe](cf-storage.md#check-an-ems-configuration-from-dos)
+    [Lo-tech EMS cache](cf-storage.md#experimental-lo-tech-ems-cache)

@@ -153,7 +153,7 @@ proc_diskctl:
     cmp cx, 1
     jbe proc_vga_cache_toggle
 %endif
-%ifdef CF_RAM_CACHE
+%ifdef CF_MEMORY_CACHE
     mov cx, ax
     sub cx, DISKCTL_RAM_ON
     cmp cx, 1

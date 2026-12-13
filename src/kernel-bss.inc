@@ -211,7 +211,7 @@ ps2_mouse_bss
 %ifdef CF_VGA_CACHE
 vga_cache_bss
 %endif
-%ifdef CF_RAM_CACHE
+%ifdef CF_MEMORY_CACHE
 ram_cache_bss
 %endif
 %endif

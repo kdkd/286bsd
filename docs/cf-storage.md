@@ -156,12 +156,29 @@ DOSBox-X with the 80286 CPU model and 8 MiB reported LIM EMS 4.0,
 444 free pages, and a page frame at `E000:0000`. With EMS disabled,
 the same probe reported that the manager was absent.
 
-286BSD uses the BIOS-reported linear extended memory for worker arenas.
-Using EMS after the protected-mode handoff would require a driver for
-the board's mapping registers. A kernel window could hold read-only
-cache data or sleeping worker images. Measure the bank switches and
-copy time against XTIDE before choosing either use.
 [LIM EMS 4.0 specification](https://github.com/OpenRakis/Spice86/wiki/LIM-4.0-Specs-%28EMS%29)
+
+### Experimental Lo-tech EMS cache
+
+Run `make dos-cf-xtide-ems-cache` for a workstation loader and image in
+`build/xtide-ems`. The build expects a Lo-tech EMS board at I/O port
+`0x260` and a free page frame at `E000:0000`. The XTIDE controller
+uses port `0x300`. Check these addresses before using the image on hardware.
+[Lo-tech board settings](https://www.lo-tech.co.uk/wiki/2MB-EMS-Board)
+
+The kernel checks 16 independent EMS pages and uses the first 16 KiB
+window to cache 256 KiB of read-only root and source sectors.
+`dmesg` reports the board after the check succeeds. Use `diskctl cache`
+to see hits and bank switches, and `diskctl ram off` or `diskctl ram on`
+to compare the same workload. The kernel continues to use the CF disk
+when the probe fails. Running processes use their normal arenas.
+
+In 86Box 6.0, an IBM AT with a 6 MHz 286, 512 KiB conventional RAM, zero
+extended RAM, and the emulated Lo-tech card repeated a checksum of
+`/usr/src/sys/kern/kernel.asm`. With EMS disabled it read 661 XTIDE
+sectors in 3.19 seconds. With EMS enabled it read 194 sectors in 2.20
+seconds, with six bank switches. Both runs returned the same checksum.
+[86Box Lo-tech emulation](https://github.com/86Box/86Box/pull/4502)
 
 ## Server source index in extended RAM
 
