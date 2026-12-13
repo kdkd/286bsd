@@ -261,7 +261,7 @@ man_intro db "INTRO(1)  286BSD General Commands",13,10
           db "Browse /bin, /sbin, /usr/bin and /etc. See also man sh and man cc.",13,10,0
 %endif
 man_missing db "No manual entry",13,10,0
-man_reference db "FreeBSD 2.2.8 reference page",13,10,13,10,0
+man_reference db "Reference manual page",13,10,13,10,0
 man_directory db "/usr/share"
 man_base_size equ $-man_directory
               db "/man/man"

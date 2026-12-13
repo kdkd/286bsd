@@ -546,7 +546,7 @@ function writeSourceTree(fd, {
     '/usr/src/ports/hello.s', '/usr/src/ports/bootdemo.s', '/usr/src/ports/pmboot.s', '/usr/src/ports/pmcheck.s',
     '/usr/src/ports/pmdos.s', '/usr/src/ports/cfinstall.s',
     '/usr/src/ports/spoolget.s', '/usr/src/ports/spool-pack.inc', '/usr/src/ports/286BOOT.BAT',
-    '/usr/src/ports/spool-update.inc',
+    '/usr/src/ports/spool-update.inc', '/usr/src/ports/shar.sh',
     '/usr/src/ports/Makefile.cf', '/usr/src/ports/install-cf.sh',
     '/usr/src/ports/install-server.sh', '/usr/src/ports/install-workstation.sh']);
   const hostPorts = new Set(['/usr/src/ports/bc', '/usr/src/ports/dc', '/usr/src/ports/pr',
@@ -604,7 +604,8 @@ function writeSourceTree(fd, {
       records.push({ path, kind: 10, content: readFileSync('rootfs' + path) });
     }
     const hostSources = new Set(['/usr/src/freebsd-2.2.8/gnu',
-      '/usr/src/freebsd-2.2.8/usr.bin/locate', '/usr/src/freebsd-2.2.8/usr.bin/pr']);
+      '/usr/src/freebsd-2.2.8/usr.bin/locate', '/usr/src/freebsd-2.2.8/usr.bin/pr',
+      '/usr/src/freebsd-2.2.8/usr.bin/shar']);
     tree('vendor/freebsd-2.2.8', '/usr/src/freebsd-2.2.8', (path) => !hostSources.has(path));
   }
   const portBin = process.env.BSD286_PORT_BIN_DIR;
@@ -615,7 +616,9 @@ function writeSourceTree(fd, {
         throw new Error('Invalid packaged program: ' + entry.name);
       }
       const content = readFileSync(join(portBin, entry.name));
-      if (content.length < 8 || content.readUInt16LE(0) !== 0x286c) {
+      const native = content.length >= 8 && content.readUInt16LE(0) === 0x286c;
+      const shell = /^#![ \t]*\/bin\/sh[ \t]*\r?\n/.test(content.toString('latin1', 0, 64));
+      if (!native && !shell) {
         throw new Error('Invalid 286BSD executable: ' + entry.name);
       }
       records.push({ path: '/usr/local/bin/' + entry.name, kind: 7, content });

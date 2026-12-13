@@ -3352,7 +3352,7 @@ async function runTests() {
     await command('srcmount', 'Mounted read-only /usr/src overlay', builder);
     builder.terminal = '';
     tcp(builder, 24, Buffer.from('man 1 ls\r\n'));
-    await waitFor('FreeBSD reference manual', () => builder.terminal.includes('FreeBSD 2.2.8 reference page') &&
+    await waitFor('FreeBSD reference manual', () => builder.terminal.includes('Reference manual page') &&
       builder.terminal.includes('list directory contents') && builder.terminal.includes('--More--'));
     tcp(builder, 24, Buffer.from('q'));
     await waitFor('quit FreeBSD reference manual', () => builder.terminal.endsWith('at286% '));

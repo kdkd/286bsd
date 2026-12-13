@@ -117,6 +117,7 @@ realloc(3) - resize a worker heap allocation
 sbrk(2) - change a native worker's program break
 sh(1) - run shell commands and scripts
 sha256(1) - calculate a SHA-256 message digest
+shar(1) - create a shell archive of text files
 sh-cf(1) - disk-loaded shell features
 snprintf(3) - format text and numbers in a bounded buffer
 soelim(1) - expand roff file inclusion requests

@@ -525,6 +525,7 @@ async function packagePrograms(image, seed, names, {
 } = {}) {
   const disk = join(images, image);
   await collectPrograms(image, names.filter(name => !existsSync(join(programs, name))), programs);
+  cpSync('ports/shar.sh', join(programs, 'shar'));
   const installed = readDosPartition(disk);
   const repacked = buildImage('cf-boot', image + '.repacked', { net, split: 1, vtSwap, programs });
   transferInstalledState(repacked, seed, installed, 'build/shell-' + (net ? '' : 'at-') + 'cf-split.bin');
@@ -576,7 +577,14 @@ async function packagePrograms(image, seed, names, {
     await command('cd /usr/shar-source');
     await command('mkdir project');
     await command("printf 'int main(void) {return 0;}\\n' > project/main.c");
-    await command('sh /usr/src/freebsd-2.2.8/usr.bin/shar/shar.sh project project/main.c > /usr/demo.shar');
+    await command('which shar', '\r\n/usr/local/bin/shar\r\n');
+    await command('test -x /usr/local/bin/shar && echo executable', '\r\nexecutable\r\n');
+    await command('file -b /usr/local/bin/shar', '\r\ntext\r\n');
+    await command('file -b /usr/local/bin/column', '\r\n286BSD native i286 executable\r\n');
+    await command('man shar | head -n 3', 'SHAR(1)');
+    await command('shar ../project', '\r\nshar: invalid relative path ../project\r\n');
+    await command('echo $?', '\r\n66\r\n');
+    await command('shar project project/main.c > /usr/demo.shar');
     await command('echo $?', '\r\n0\r\n');
     await command('head -n 1 /usr/demo.shar', '# This is a shell archive.');
     await command('mkdir /usr/shar-target');

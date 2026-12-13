@@ -1,0 +1,23 @@
+SHAR(1)                    286BSD Commands                    SHAR(1)
+
+NAME
+     shar - create a shell archive of text files
+
+SYNOPSIS
+     shar file ...
+
+DESCRIPTION
+     Write a shell script to standard output. Run that script with sh
+     in a destination directory to recreate the named directories and
+     text files. Existing files with the same names are overwritten.
+
+     List a directory before the files inside it. shar does not walk
+     directories. Use relative paths made of letters, digits, dots,
+     underscores, slashes, plus signs, or hyphens. A path cannot start
+     with a hyphen or include a parent directory component.
+
+EXAMPLE
+     shar project project/main.c > project.shar
+
+SEE ALSO
+     sh(1), tar(1)

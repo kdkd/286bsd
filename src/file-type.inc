@@ -1,7 +1,6 @@
 cmd_file:
 %ifdef CF_COMMAND_OVERLAYS
-    mov byte [U(file_brief)], 0
-    mov byte [U(file_status)], 0
+    mov word [U(file_brief)], 0
 .option:
     cmp word [si], '-b'
     jne .end_options
@@ -13,16 +12,13 @@ cmd_file:
     jmp .option
 .end_options:
     cmp byte [si], '-'
-    jne .operands
+    jne .operand
     cmp word [si], '--'
     jne .usage
     cmp byte [si+2], ' '
     ja .usage
     add si, 2
     call skip_spaces
-.operands:
-    cmp byte [si], 0
-    je .usage
 .operand:
     call shell_path_word
     jc .usage
@@ -51,6 +47,8 @@ cmd_file:
     call file_kind
     jc file_error
     cmp dx, FS_BINARY
+    je file_probe_disk
+    cmp dx, FS_EXECUTABLE
     je file_probe_disk
 %else
     push si

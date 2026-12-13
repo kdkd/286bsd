@@ -867,6 +867,9 @@ Both CF images include `compress` and `zcat` for BSD `.Z` archives with
 `tar -cf /spool/project.tar project`. Run QEMU with `CF_RAM=2M` or more
 for `tar -cf - project | compress > project.tar.Z` and
 `zcat project.tar.Z | tar -tf -`.
+For a small text project, `shar project project/main.c > project.shar`
+generates a shell archive. Run `sh project.shar` in the destination
+directory to extract it.
 An optional `gunzip` build reads `.gz` and `.tar.gz` files using the
 expanded worker heap. [GCC IA-16 build instructions](ia16.md#decompress-gzip-archives)
 An optional `unzip` build lists typical DOS ZIP archives, verifies their

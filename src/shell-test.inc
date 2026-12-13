@@ -157,8 +157,8 @@ test_unary:
     jc test_no
     cmp dx, FS_COMMAND
     je test_yes
-    cmp dx, FS_DIR
-    je test_no
+    cmp dx, FS_EXECUTABLE
+    je test_yes
     call native_open_file
     jc test_no
     call exec_lookup_image
