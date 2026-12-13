@@ -24,6 +24,7 @@
 ; Save the command-line definitions so each assembly pass starts the same way.
 asm_pp_read_options:
     mov [U(asm_pp_options)], si
+    mov byte [U(asm_progress_option)], 0
 %ifdef CF_AS_STORAGE
     mov word [U(asm_spill_option)], 0
     mov word [U(asm_pp_base)], U(asm_pp_store)
@@ -69,7 +70,7 @@ asm_pp_read_options:
     jmp .option
 .include:
     cmp word [si], '-I'
-    jne .large
+    jne .progress
     add si, 2
     call skip_spaces
     call shell_path_word
@@ -79,6 +80,15 @@ asm_pp_read_options:
     jae .bad_option
     mov [bx], dx
     add word [U(asm_include_path_end)], 2
+    jmp .option
+.progress:
+    cmp word [si], '-p'
+    jne .large
+    cmp byte [si+2], ' '
+    ja .bad_option
+    mov byte [U(asm_progress_option)], 1
+    add si, 2
+    call skip_spaces
     jmp .option
 .large:
 %ifdef CF_AS_STORAGE

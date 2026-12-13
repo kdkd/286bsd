@@ -8832,8 +8832,10 @@ async function checkAssemblerBranchCapacity(serial) {
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'too-many-macros.s', tooMany]);
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
-      await command('as -O -b -o /spool/many-branches.bin /spool/many-branches.s',
+      const progress = await command('as -p -O -b -o /spool/many-branches.bin /spool/many-branches.s',
         'as: wrote /spool/many-branches.bin');
+      assert.match(progress, /as: layout pass\r\nas: processed another 2048 source lines/);
+      assert.match(progress, /as: output pass\r\nas: processed another 2048 source lines/);
       const rejected = await command('as -O -b -o /spool/many-branches.bin /spool/too-many-macros.s',
         'as: definition table full at line');
       assert.ok(rejected.includes('\r\n%macro ' + fullMacroName(39) + ' 0\r\n'), rejected);

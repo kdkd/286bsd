@@ -4,6 +4,7 @@ set -e
 obj=/spool
 flags='-I /usr/src/sys/kern -b'
 overlay_flags='-I /usr/src/sys/kern -b'
+as_progress=
 if [ "${1:-}" = -n ]; then
     shift
     if cat /usr/src/sys/kern/net/shell-resident-imports.inc > /dev/null; then
@@ -33,6 +34,9 @@ if [ "$part" = world ]; then
     fi
     part=all
     world=yes
+    as_progress=-p
+    flags="$as_progress $flags"
+    overlay_flags="$as_progress $overlay_flags"
 fi
 if [ "$world" = yes ] || [ "$part" = kernel ]; then
     if [ -z "${NET_FLAGS:-}" ]; then
@@ -109,7 +113,7 @@ if [ "$part" = all ] || [ "$part" = cc ]; then
     make -f /usr/src/sys/kern/Makefile.cc OBJ="$obj" FLAGS="$flags" native-link-cc
 fi
 if [ "$obj" != /spool ] && [ "$part" = all ]; then
-    make -f /usr/src/sys/kern/Makefile.net-shell native-resident-map
+    make -f /usr/src/sys/kern/Makefile.net-shell RESIDENT_FLAGS="$as_progress" native-resident-map
     eval "/spool/symdefs $obj/resident-map.sym > $obj/resident-relocs.inc"
 fi
 eval "/spool/symdefs $obj/cc.sym > $obj/resident-link.new"
@@ -128,7 +132,7 @@ mv "$obj/resident-link.new" "$obj/resident-link.inc"
 if [ "$obj" = /spool ]; then
     eval "as -O -DRESIDENT_FROM_GUEST=1 $flags -o $obj/shell.bin /usr/src/sys/kern/assemble-resident.s"
 else
-    make -f /usr/src/sys/kern/Makefile.net-shell RESIDENT_FLAGS=-DRESIDENT_FROM_GUEST=1 native-resident-map
+    make -f /usr/src/sys/kern/Makefile.net-shell RESIDENT_FLAGS="$as_progress -DRESIDENT_FROM_GUEST=1" native-resident-map
     eval "/spool/symdefs $obj/resident-map.sym > $obj/resident-check.inc"
     if cmp "$obj/resident-relocs.inc" "$obj/resident-check.inc"; then
         eval "/spool/symdefs -x $obj/resident-map.sym > $obj/shell.bin"
@@ -144,5 +148,5 @@ else
 fi
 
 if [ "$world" = yes ]; then
-    make -f /usr/src/sys/kern/Makefile.net-shell NET_FLAGS="${NET_FLAGS:-}" native-world
+    make -f /usr/src/sys/kern/Makefile.net-shell NET_FLAGS="$as_progress ${NET_FLAGS:-}" native-world
 fi

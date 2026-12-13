@@ -65,10 +65,16 @@ cmd_as:
 
 %ifdef CF_COMMAND_OVERLAYS
 %ifdef CF_AS_STORAGE
-asm_usage db "usage: as [-L|-O] [-DNAME[=N]] [-UNAME] [-I DIR] [[-b] -o PATH] SOURCE",13,10,0
+asm_usage db "usage: as [-p] [-L|-O] [-DNAME[=N]] [-UNAME] [-I DIR] [[-b] -o PATH] SOURCE",13,10,0
 %else
-asm_usage db "usage: as [-DNAME[=NUMBER]] [-UNAME] [-I DIR] [[-b] -o PATH] SOURCE",13,10,0
+asm_usage db "usage: as [-p] [-DNAME[=NUMBER]] [-UNAME] [-I DIR] [[-b] -o PATH] SOURCE",13,10,0
 %endif
+asm_progress_option db 0
+asm_progress_left dw 0
+asm_progress_layout db "as: layout pass",13,10,0
+asm_progress_output db "as: output pass",13,10,0
+asm_progress_prefix db "as: processed another ",0
+asm_progress_suffix db " source lines",13,10,0
 %else
 asm_usage db "usage: as [-o PATH] SOURCE",13,10,0
 %endif

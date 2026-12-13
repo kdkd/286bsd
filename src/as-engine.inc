@@ -1,3 +1,7 @@
+%ifdef CF_COMMAND_OVERLAYS
+%define ASM_PROGRESS_LINES 2048
+%endif
+
 ; Assemble the small NASM-compatible dialect into the guest's module buffer.
 assemble_clock:
 %ifdef CF_COMMAND_OVERLAYS
@@ -76,6 +80,16 @@ assemble_source:
     mov [U(asm_scan)], si
 .start_pass:
 %ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(asm_progress_option)], 0
+    je .pass_ready
+    mov word [U(asm_progress_left)], ASM_PROGRESS_LINES
+    mov si, U(asm_progress_layout)
+    cmp byte [U(asm_pass)], 1
+    je .report_pass
+    mov si, U(asm_progress_output)
+.report_pass:
+    call print
+.pass_ready:
     mov ax, [U(asm_output_base)]
     mov [U(asm_cursor)], ax
     mov byte [U(asm_absolute_mode)], 0
@@ -101,6 +115,18 @@ assemble_source:
     jc .file_error
     jz .complete
 .line_ready:
+    cmp byte [U(asm_progress_option)], 0
+    je .count_line
+    dec word [U(asm_progress_left)]
+    jnz .count_line
+    pusha
+    say asm_progress_prefix
+    mov ax, ASM_PROGRESS_LINES
+    call print_number
+    say asm_progress_suffix
+    popa
+    mov word [U(asm_progress_left)], ASM_PROGRESS_LINES
+.count_line:
 %else
     jae .complete
 %endif

@@ -573,6 +573,8 @@ to CF. Explicit `short` operands still require an 8-bit displacement.
 The first 4,960 candidates can shrink. Later branches use the long form.
 This mode also uses sign-extended byte immediates for word arithmetic
 and `imul` when the value fits and the expression contains only constants.
+Add `-p` to show layout and output passes and report every 2,048 source
+lines the assembler processes.
 
 Use `%if` and `%elif` with `$` and previously defined labels to
 check layout during assembly. For example, `%if $-table != 32`
