@@ -163,13 +163,15 @@ The daemon prefixes the sender's IPv4 address,
 replaces nonprintable bytes, and saves up to 72 characters per record in the
 same persistent eight-entry log as `logger`.
 
-The server image includes `cron` for scheduled native jobs. Put entries
-such as `0 2 * * * /spool/bin/backup /spool/data` in `/root/crontab`.
-The default `/etc/rc.local` starts cron at boot when this file exists.
-Use `cron -c /root/crontab` to check the entries without running them.
+Use `crontab -e` on the server's root console to schedule native jobs.
+For example, `0 2 * * * /spool/bin/backup /spool/data` runs a backup at
+02:00 UTC. Run `crontab -l` to list the schedule or `crontab FILE` to
+check and install a table from a file. The default `/etc/rc.local`
+starts cron at boot when `/root/crontab` exists.
 Use `cron -n /root/crontab` to run the jobs due in the current UTC minute.
 The daemon reopens the file each minute and runs jobs sequentially.
-See `man 1 cron` for the accepted fields and argument syntax.
+See `man 1 cron` for the accepted fields and arguments, and
+`man 1 crontab` for editing and validation.
 
 Use `fetch -o /spool/demo.c http://192.0.2.1:8000/demo.c`
 to download a file over HTTP. The host may be a numeric IPv4 address or

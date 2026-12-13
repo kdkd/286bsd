@@ -22,7 +22,7 @@ const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'join', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
 const extraPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'bcd', 'caesar', 'calendar', 'column', 'comm', 'compress', 'diff', 'du', 'factor', 'fish', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'install', 'lam', 'locate', 'locate.code', 'look', 'm4', 'morse', 'nl', 'npxbench', 'number', 'paste', 'patch', 'pax', 'pig', 'pom', 'ppt', 'primes', 'quiz', 'random', 'realpath', 'rev', 'reversi', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
-const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'column', 'comm', 'compress', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'fetch-data', 'fetch-http', 'finger', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'guesthttpd', 'hangman', 'hd', 'httpd', 'install', 'irc', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'pig', 'pom', 'ppt', 'primes', 'printf', 'rdate', 'rev', 'reversi', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'timeserver', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
+const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'column', 'comm', 'compress', 'cron', 'crontab', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'fetch-data', 'fetch-http', 'finger', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'guesthttpd', 'hangman', 'hd', 'httpd', 'install', 'irc', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'pig', 'pom', 'ppt', 'primes', 'printf', 'rdate', 'rev', 'reversi', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'timeserver', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
 const workstationPrograms = [...new Set([...ports, ...extraPorts, 'locate.updatedb', 'rgrep', 'tr'])];
 const serverPrograms = [...new Set([...workstationPrograms, ...serverPorts])];
 const networkPrograms = serverPrograms.filter(name => !workstationPrograms.includes(name));
@@ -708,10 +708,11 @@ try {
     await command('mkdir /usr/www && cp /usr/src/examples/www/index.html /usr/www/index.html');
     await command('echo $?', '\r\n0\r\n');
     const installed = await command('sh /usr/src/ports/install-server.sh -n');
-    for (const name of networkPrograms) {
+    for (const name of networkPrograms.filter(name => name !== 'crontab')) {
       assert.ok(installed.includes('cc: wrote /spool/bin/' + name + '\r\n'), installed);
     }
     await command('echo $?', '\r\n0\r\n');
+    await command('test -x /spool/bin/crontab && echo installed-crontab', '\r\ninstalled-crontab\r\n');
     await command('write /root/rc export PATH=' + releasePath);
     if (xtideRelease) {
       await command('write /root/rc.conf ifconfig_ne0=DHCP');
@@ -852,6 +853,13 @@ try {
     assert.equal(badArguments.match(/\r\ncron: invalid entry or job failed/g)?.length, 5, badArguments);
     assert.doesNotMatch(badArguments, /\r\n(?:overflow|unterminated|wrong-name)\r\n/);
     await command('echo $?', '\r\n1\r\n');
+    await command('man 1 crontab | head -n 1', '\r\nCRONTAB(1)');
+    await command('crontab - < /tmp/crontab');
+    await command('crontab -l', '\r\n' + schedules[0] + '\r\n');
+    await command('crontab /tmp/badcron', '\r\ncron: invalid entry or job failed\r\n');
+    await command('cmp -s /root/crontab /tmp/crontab && echo table-preserved', '\r\ntable-preserved\r\n');
+    await command('crontab -r');
+    await command('crontab -l', '\r\ncrontab: no crontab for root\r\n');
     await command('fetch', '\r\nusage: fetch ');
     await command('ftpget', '\r\nusage: ftpget ');
     await command('tftpput', '\r\nusage: tftpput ');

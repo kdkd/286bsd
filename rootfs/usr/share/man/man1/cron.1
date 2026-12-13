@@ -15,6 +15,7 @@ DESCRIPTION
      once and exit. With -c, check every line for invalid entries.
      This check reads no clock and starts no jobs.
      The background form is cron /root/crontab &.
+     In the background, cron waits for a missing table to reappear.
 
      Each entry has five fields, then the absolute path to a native
      executable and up to seven arguments. Separate fields and arguments
@@ -51,4 +52,4 @@ EXAMPLE
      0 2 * * mon-fri /spool/bin/backup /spool/data
 
 SEE ALSO
-     date(1), fork(2), waitpid(2), execv(3)
+     crontab(1), date(1), fork(2), waitpid(2), execv(3)

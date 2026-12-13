@@ -243,7 +243,7 @@ int main(int argc, char **argv)
         failed=0;
         fd=open(path,O_RDONLY);
         if (fd<0) {
-            puts("cron: cannot open crontab");
+            if (once) puts("cron: cannot open crontab");
             failed=1;
         } else {
             input_next=0;

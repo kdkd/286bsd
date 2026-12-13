@@ -1,0 +1,26 @@
+CRONTAB(1)                 286BSD Commands                 CRONTAB(1)
+
+NAME
+     crontab - install, edit, list, or remove root's schedule
+
+SYNOPSIS
+     crontab file
+     crontab -
+     crontab -e | -l | -r
+
+DESCRIPTION
+     Run crontab from the root console. Give it a file to install
+     or use - to read the new table from standard input. Crontab
+     checks it with cron -c before replacing /root/crontab.
+
+     Use -e to edit a temporary copy with VISUAL or EDITOR. The
+     default editor is vi. Use -l to list the current table or -r
+     to remove it. If the edited table fails validation, crontab
+     prints the path to the saved edit.
+
+     A running cron reads changes when the UTC minute next changes.
+     The default /etc/rc.local starts cron at boot if a table exists.
+     See cron(1) for the file syntax and the background command.
+
+SEE ALSO
+     cron(1), date(1), vi(1)
