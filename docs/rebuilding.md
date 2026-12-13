@@ -372,6 +372,8 @@ the ports and fewer reference files. Rename it to `286TREE.NSK` in DOS.
 Both layouts pack file data within sectors to fit their memory budgets.
 The secondary IDE source disk carries the complete NASM source and all imports.
 Kernel sources and port Makefiles retain their checkout bytes, including Unix line endings.
+The CF source tree includes the native build inputs. The full release ZIP
+and repository also include the Node.js tools for host-side builds and tests.
 Packed CF source trees can use the complete sectors between the
 bootstrap records and the first disk-loaded command overlay.
 The workstation and server use the same limits for that area.

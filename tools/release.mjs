@@ -21,7 +21,7 @@ const serverOnly = serverOutput || xtideRelease;
 const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'join', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'bcd', 'caesar', 'calendar', 'column', 'comm', 'compress', 'diff', 'du', 'factor', 'fish', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'install', 'lam', 'locate', 'locate.code', 'look', 'm4', 'morse', 'nl', 'npxbench', 'number', 'paste', 'patch', 'pax', 'pig', 'pom', 'ppt', 'primes', 'random', 'rev', 'reversi', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
+const extraPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'bcd', 'caesar', 'calendar', 'column', 'comm', 'compress', 'diff', 'du', 'factor', 'fish', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'install', 'lam', 'locate', 'locate.code', 'look', 'm4', 'morse', 'nl', 'npxbench', 'number', 'paste', 'patch', 'pax', 'pig', 'pom', 'ppt', 'primes', 'random', 'realpath', 'rev', 'reversi', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
 const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'column', 'comm', 'compress', 'cron', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'fetch-data', 'fetch-http', 'finger', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'guesthttpd', 'hangman', 'hd', 'httpd', 'install', 'irc', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'pig', 'pom', 'ppt', 'primes', 'printf', 'rdate', 'rev', 'reversi', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpput', 'timeserver', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
 const workstationPrograms = [...new Set([...ports, ...extraPorts, 'tr'])];
 const serverPrograms = [...new Set([...workstationPrograms, ...serverPorts])];
@@ -563,6 +563,17 @@ async function packagePrograms(image, seed, names, {
     await command('echo $?', '\r\n0\r\n');
     await command('locate -d /usr/locate-test.db clock', '\r\n/usr/src/clock.s\r\n');
     await command('rm /usr/locate-test.db');
+    await command('whatis realpath', '\r\nrealpath(1) - print absolute filesystem paths\r\n');
+    await command('man realpath | head -n 3', '\r\nREALPATH(1)');
+    await command('cd /etc');
+    await command('realpath', '\r\n/etc\r\n');
+    await command('realpath ./passwd ../etc///hosts ///', '\r\n/etc/passwd\r\n/etc/hosts\r\n/\r\n');
+    await command('realpath passwd/..', 'passwd/..: Not a directory');
+    await command('echo $?', '\r\n1\r\n');
+    const paths = await command('realpath -q no-such-dir/.. ./hosts', '\r\n/etc/hosts\r\n');
+    assert.doesNotMatch(paths, /realpath:.*No such file/);
+    await command('echo $?', '\r\n1\r\n');
+    await command('cd /root');
     await command('whatis whereis', '\r\nwhereis(1) - find binaries, manuals, and sources\r\n');
     await command("printf 'quick apple, yellow rhythm QUEEN\\nEOF' | pig",
       '\r\nickquay appleway, yelloway ythmrhay EENQUay\r\nEOFwayat286% ');
@@ -606,7 +617,9 @@ async function packagePrograms(image, seed, names, {
     await command('cksum /spool/midnight.z3', '\r\n' + storySum + ' /spool/midnight.z3\r\n');
     const usage = await command('df -i /spool');
     const fields = usage.split('\r\n').find(row => row.startsWith('usrfs '))?.split(/\s+/);
-    assert.ok(fields && Number(fields[6]) >= names.length, usage);
+    // The server builds and exports its workstation and network tools in separate batches.
+    const buildSlots = net ? Math.max(workstationPrograms.length, networkPrograms.length) : names.length;
+    assert.ok(fields && Number(fields[6]) >= buildSlots, usage);
     await command('halt', 'System halted', false);
   });
   return { programs, seed, installed };

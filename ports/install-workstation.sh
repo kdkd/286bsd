@@ -27,6 +27,7 @@ cc -o /spool/bin/sha256 /usr/src/ports/extra/sha256.c || exit 1
 cc -o /spool/bin/compress /usr/src/ports/extra/compress.c || exit 1
 cc -o /spool/bin/zcat /usr/src/ports/extra/zcat.c || exit 1
 cc -o /spool/bin/getopt /usr/src/ports/extra/getopt.c || exit 1
+cc -o /spool/bin/realpath /usr/src/ports/extra/realpath.c || exit 1
 cc -o /spool/bin/what /usr/src/ports/extra/what.c || exit 1
 cc -o /spool/bin/whereis /usr/src/ports/extra/whereis.c || exit 1
 cp /usr/src/ports/extra/whereis.1 /usr/man/man1/whereis.1 || exit 1

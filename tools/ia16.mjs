@@ -854,9 +854,12 @@ SECTIONS {
       writeFileSync(join(sysHeaders, header), readFileSync(new URL('./ia16-' + header, import.meta.url)));
     }
     for (const source of ['accounts.c', 'ctype.c', 'fnmatch.c', 'getopt.c', 'glob.c', 'inet.c',
-      'locale.c', 'netdb.c', 'path.c', 'scandir.c', 'select.c', 'sleep.c', 'sort.c', 'strftime.c', 'termcap.c']) {
+      'locale.c', 'netdb.c', 'scandir.c', 'select.c', 'sleep.c', 'sort.c', 'strftime.c', 'termcap.c']) {
       writeFileSync(join(directory, source), readFileSync(new URL('./ia16-' + source, import.meta.url)));
     }
+    const path = readFileSync(new URL('./ia16-path.c', import.meta.url), 'ascii');
+    const realpath = readFileSync(new URL('../ports/extra/realpath.c', import.meta.url), 'ascii');
+    writeFileSync(join(directory, 'path.c'), path + '\n' + realpath);
     const getline = readFileSync(new URL('./ia16-getline.c', import.meta.url), 'ascii');
     const streamFlags = layoutValue('worker_environment') + Number(constant('WORKER_ENV_BYTES'));
     writeFileSync(join(directory, 'getline.c'),

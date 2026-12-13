@@ -83,6 +83,9 @@ Use `command -v` or `-V` to find tools. `command -p` uses the system path.
 Use `mkdir -p DIR ...` to create missing parent directories on CF or in RAM.
 On disk-loaded shells, quote paths with spaces when using `cd`, `mkdir`,
 `cp`, or `mv`.
+Use `realpath` for the absolute path of an existing file or directory,
+such as `realpath ../etc/./hosts` from `/root`. With no argument it
+prints the working directory. [FreeBSD realpath(1)](https://man.freebsd.org/cgi/man.cgi?query=realpath&sektion=1)
 
 Anonymous passive FTP serves `/pub` and shared `/tmp`. Uploads to
 `/tmp` are limited to 511 bytes and commit when the data connection

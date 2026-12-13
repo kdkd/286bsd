@@ -595,9 +595,8 @@ function writeSourceTree(fd, {
       });
     }
     if (cfWide) {
-      const hostTools = new Set(['console.mjs', 'deep.mjs', 'locate-db.mjs', 'release.mjs', 'smoke.mjs']);
-      tree('tools', '/usr/src/tools', (path) =>
-        !path.endsWith('-test.mjs') && !hostTools.has(path.split('/').at(-1)));
+      // The release archive carries the host Node.js tools.
+      tree('tools', '/usr/src/tools', (path) => !path.endsWith('.mjs'));
     }
     tree('manuals', '/usr/share/man/man1');
     for (const path of sourceBackedRootFiles) {

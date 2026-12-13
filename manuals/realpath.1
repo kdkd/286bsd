@@ -1,0 +1,26 @@
+REALPATH(1)               286BSD Commands               REALPATH(1)
+
+NAME
+     realpath - print absolute filesystem paths
+
+SYNOPSIS
+     realpath [-q] [path ...]
+
+DESCRIPTION
+     Print one absolute path per operand. Repeated slashes, . and ..
+     are resolved. Each component must exist, and any component with
+     a following slash must be a directory. With no operands, print
+     the current directory.
+
+     Use -q to omit diagnostics for failed lookups. Other operands
+     are processed after a lookup fails. The exit status is 1 if any
+     lookup fails and 0 if all succeed.
+
+     The resolved path can be up to 63 bytes. Use command -v to find
+     commands implemented in the shell.
+
+EXAMPLE
+     realpath /usr/../etc/./hosts
+
+SEE ALSO
+     pwd(1), sh(1), stat(1)
