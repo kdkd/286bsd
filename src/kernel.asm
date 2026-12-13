@@ -135,6 +135,7 @@ org 0x100
 %endif
 %assign DOS_STAGE_BYTES 0xff00
 %assign DOS_RECLAIM_SEG 0x1000
+%define TSS_BYTES 44
 %assign KSTACK_SIZE 384
 %assign STACK_TOP (PROC_COUNT*KSTACK_SIZE+768)
 %assign STACK_BOOKKEEPING (STACK_TOP+(SYSCALL+1)*8)
@@ -252,7 +253,13 @@ org 0x100
     ; Keep the per-terminal link buffers out of the nearly full store segment.
     %assign CLOCK_LINK_BASE STACK_STATE_END
     %assign CLOCK_LINK_SEG STACK_SEG
-    %assign STACK_STATE_END (CLOCK_LINK_BASE+TTY_COUNT*CLOCK_MODULE_BYTES)
+    ; The protected-mode stack holds the hardware task state too.
+    %assign TSS_OFFSET (CLOCK_LINK_BASE+TTY_COUNT*CLOCK_MODULE_BYTES)
+    %assign STACK_STATE_END (TSS_OFFSET+TSS_BYTES)
+    %ifndef CF_SRC_CACHE
+        ; The source index loader can use this part of the startup prefix.
+        %define PS2_IN_STARTUP 1
+    %endif
 %else
     %assign CLOCK_LINK_BASE CLOCK_STORE_OFFSET
     %assign CLOCK_LINK_SEG STORE_SEG
@@ -549,9 +556,11 @@ start:
     call patch_base
     add di, 8
     call patch_base
+%ifndef CF_NATIVE_SOCKETS
     mov di, gdt+TSS
     mov bx, tss286
     call patch_base
+%endif
 
     ; Keep the local tables with the runtime stacks, outside the COM image.
     mov ax, ss
@@ -595,8 +604,16 @@ start:
     jnz .ldt_init
 
     mov ax, ss
+%ifdef CF_NATIVE_SOCKETS
+    mov di, gdt+TSS
+    call stage_base
+    add word [GDT_DS:di+2], TSS_OFFSET
+    adc byte [GDT_DS:di+4], 0
+    mov di, gdt+FIRST_LDT
+%else
     mov di, gdt+FIRST_LDT
     call stage_base
+%endif
     add ax, LDT_STORAGE
     adc dx, 0
     mov cx, PROC_COUNT
@@ -1024,9 +1041,6 @@ protected:
     mov ax, STACK_SEG
     mov ss, ax
     mov sp, STACK_TOP
-    mov word [tss286+4], STACK_SEG
-    mov ax, TSS
-    ltr ax
 %ifdef CF_COMMAND_OVERLAYS
     ; Keep the first DOS PSP words for boot-path detection.
     xor ax, ax
@@ -1070,6 +1084,14 @@ protected:
     mov di, STACK_BOOKKEEPING
     mov cx, STACK_CLEAR_END-STACK_BOOKKEEPING
     rep stosb
+%ifdef CF_NATIVE_SOCKETS
+    mov word [ss:TSS_OFFSET+4], STACK_SEG
+%else
+    mov word [tss286+4], STACK_SEG
+%endif
+    mov ax, TSS
+    ltr ax
+    xor ax, ax
     push ds
     pop es
 
@@ -1786,7 +1808,11 @@ resume:
 .same:
     mov [current], bx
     mov ax, [kernel_top+bx]
+%ifdef CF_NATIVE_SOCKETS
+    mov [ss:TSS_OFFSET+2], ax
+%else
     mov [tss286+2], ax
+%endif
     mov ax, bx
     shl ax, 2
     add ax, FIRST_LDT
@@ -2157,7 +2183,7 @@ gdt_prefix:
     dw 0xffff,0,0x9a00,0
     dw 0xffff,0,0x9200,0
     dw 3999,0x8000,0x920b,0
-    dw 43,0,0x8100,0
+    dw TSS_BYTES-1,0,0x8100,0
 %ifndef CF_NATIVE_SOCKETS
 %rep PROC_COUNT
     dw PROCESS_LDT_BYTES-1,0,0x8200,0
@@ -2476,12 +2502,16 @@ net_device_state_end:
 %endif
 absolute bss_start
 load_base resd 1
+%ifndef CF_ROOT
 dos_stage_segment resw 1
 dos_stage_length resw 1
 dos_tree_segment resw 1
 dos_tree_length resw 1
 dos_tree2_length resw 1
-tss286 resb 44
+%endif
+%ifndef CF_NATIVE_SOCKETS
+tss286 resb TSS_BYTES
+%endif
 active resw PROC_COUNT
 %ifndef CF_NATIVE_SOCKETS
 %ifdef CF_COMMAND_OVERLAYS
@@ -2556,6 +2586,9 @@ cpu_idle_percent resb 1
 %endif
 %ifdef CF_NATIVE_SOCKETS
 swap_bss
+%ifdef PS2_IN_STARTUP
+ps2_mouse_bss
+%endif
 net_boot_state_end:
 %if net_boot_state_end-rx_packet > reclaim_startup-start
     %error Reclaimed startup state overlaps live kernel code
@@ -2578,7 +2611,9 @@ vga_active resb 1
 %endif
 %ifdef CF_COMMAND_OVERLAYS
 vga_graphics_bss
+%ifndef PS2_IN_STARTUP
 ps2_mouse_bss
+%endif
 %ifdef CF_VGA_CACHE
 vga_cache_bss
 %endif

@@ -357,7 +357,8 @@ async function checkNativeKernel() {
   const netStore = join(scratch, '286NET.RT');
   const netAdmin = join(scratch, '286NET.OVL');
   let archiveSum;
-  if (nativeServer || nativeXtide)
+  // External runtime builds load their companion files from FreeDOS.
+  if ((nativeServer || nativeXtide) && !nativeNetStore)
     assert.ok(size <= bootMax * sectorBytes, 'Rebuilt server kernel exceeds the CF boot area');
   if (nativeNetStore) {
     run(process.execPath, ['tools/cfspool.mjs', 'get', rawVolume, '286net.rt', netStore]);

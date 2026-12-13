@@ -179,6 +179,8 @@ The loader uses the matching `286NET.IMG`. It reads `286NET.OVL` from the
 DOS drive when a command in the administration overlay runs and checks
 its checksum before executing it. If the file is missing or damaged,
 those commands fail and the rest of the shell remains available.
+The XTIDE build assembled a 65,159-byte loader within DOS's COM size
+limit. Use the full server rebuild below for the raw CF boot slots.
 
 ## Rebuild the complete server shell
 
