@@ -1092,6 +1092,8 @@ cc_fd_calls:
     cc_builtin_target "getppid", WX(lib_getppid), CC_ARGS_NONE
     cc_builtin_target "getuid", WX(lib_getuid), CC_ARGS_NONE
     cc_builtin_target "getgid", WX(lib_getgid), CC_ARGS_NONE
+    cc_builtin_target "geteuid", WX(lib_getuid), CC_ARGS_NONE
+    cc_builtin_target "getegid", WX(lib_getgid), CC_ARGS_NONE
     cc_builtin_target "sync", WX(lib_sync), CC_ARGS_NONE
     cc_builtin_target "getchar", W(lib_getchar), CC_ARGS_NONE
     cc_builtin_special "atoi", U(cc_factor.atoi)

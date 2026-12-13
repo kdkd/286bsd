@@ -51,6 +51,8 @@ pid_t getpid(void);
 pid_t getppid(void);
 uid_t getuid(void);
 gid_t getgid(void);
+uid_t geteuid(void);
+gid_t getegid(void);
 void sync(void);
 int getopt(int, char * const [], const char *);
 /* A boot record returns its byte length, or zero at EOF. ATINFO_SPOOL

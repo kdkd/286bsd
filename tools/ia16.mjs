@@ -366,6 +366,9 @@ identity getpid, 0
 identity getppid, 1
 identity getuid, 2
 identity getgid, 3
+global geteuid, getegid
+geteuid equ getuid
+getegid equ getgid
 
 ; The kernel accepts a forward argument vector. Cdecl's variadic argument
 ; words already form this vector for execl, including its null terminator.

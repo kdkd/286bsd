@@ -3343,6 +3343,9 @@ async function runTests() {
   await command('write ids.c #include <unistd.h>', 'at286% ');
   await command('append ids.c int main(void) {', 'at286% ');
   await command('append ids.c if (getppid()!=2 || getuid()!=1000 || getgid()!=1000) return 1;', 'at286% ');
+  if (splitShell) {
+    await command('append ids.c if (geteuid()!=1000 || getegid()!=1000) return 1;', 'at286% ');
+  }
   await command('append ids.c return getpid(); }', 'at286% ');
   await command('cc ids.c', 'bytes of 80286 code');
   const identityPid = await startJob(command, './a.out &');

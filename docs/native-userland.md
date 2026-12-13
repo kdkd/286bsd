@@ -150,6 +150,9 @@ to the kernel log. It returns zero on success and accepts a NUL-terminated
 message in a readable buffer of at least 72 bytes.
 Native programs can look up their process, parent, user, and group IDs
 with `getpid()`, `getppid()`, `getuid()`, and `getgid()`.
+On disk-loaded builds, `geteuid()` and `getegid()` report the effective
+IDs. A process uses the same account for its real and effective IDs.
+[BSD getuid(2)](https://man.freebsd.org/cgi/man.cgi?manpath=2.9.1+BSD&query=getuid&sektion=2)
 The disk-loaded server exposes IPv4 sockets, DNS lookups, and poll to
 native programs. See [the networking reference](rebuilding.md#program-network-clients-and-servers).
 
