@@ -984,7 +984,9 @@ SECTIONS {
     const sysconf = readFileSync(new URL('./ia16-sysconf.c', import.meta.url), 'ascii');
     writeFileSync(join(directory, 'sysconf.c'),
       `#define NATIVE_ARG_BYTES ${constant('EXEC_ARG_BYTES')}\n` +
-      `#define NATIVE_FD_COUNT (${constant('VFS_FDS')} + 3)\n` + sysconf);
+      `#define NATIVE_FD_COUNT (${constant('VFS_FDS')} + 3)\n` +
+      `#define NATIVE_PATH_BYTES ${constant('FILE_NAME')}\n` +
+      `#define NATIVE_PIPE_BYTES (${constant('FILE_CAPACITY')} + 1)\n` + sysconf);
   } catch (error) {
     rmSync(directory, { recursive: true });
     throw error;

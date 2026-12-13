@@ -27,6 +27,11 @@ int ttyname_r(int, char *, size_t);
 #define _SC_NPROCESSORS_ONLN 58
 long sysconf(int);
 int getdtablesize(void);
+#define _PC_LINK_MAX 1
+#define _PC_PATH_MAX 5
+#define _PC_PIPE_BUF 6
+long pathconf(const char *, int);
+long fpathconf(int, int);
 #endif
 off_t lseek(int, off_t, int);
 int lseek32(int, int [2], int);

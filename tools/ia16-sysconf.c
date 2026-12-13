@@ -1,4 +1,6 @@
 #include <errno.h>
+#include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 int getdtablesize(void)
@@ -28,4 +30,49 @@ long sysconf(int name)
         errno = EINVAL;
         return -1;
     }
+}
+
+static long file_limit(int name, mode_t mode)
+{
+    switch (name) {
+    case _PC_LINK_MAX:
+        return 1;
+    case _PC_PATH_MAX:
+        return NATIVE_PATH_BYTES;
+    case _PC_PIPE_BUF:
+        if (S_ISFIFO(mode) || S_ISDIR(mode)) return NATIVE_PIPE_BYTES;
+        break;
+    }
+    errno = EINVAL;
+    return -1;
+}
+
+long pathconf(const char *path, int name)
+{
+    struct stat info;
+
+    if (!path) {
+        errno = EFAULT;
+        return -1;
+    }
+    if (strnlen(path, NATIVE_PATH_BYTES) == NATIVE_PATH_BYTES) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    if (!*path || stat(path, &info) < 0) {
+        errno = ENOENT;
+        return -1;
+    }
+    return file_limit(name, info.st_mode);
+}
+
+long fpathconf(int fd, int name)
+{
+    struct stat info;
+
+    if (fstat(fd, &info) < 0) {
+        errno = EBADF;
+        return -1;
+    }
+    return file_limit(name, info.st_mode);
 }
