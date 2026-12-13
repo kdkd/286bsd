@@ -1,6 +1,6 @@
 286BSD 5.40 on the physical IBM AT
 
-Selected console output from separate serial sessions on 12 December 2026.
+Selected console output from separate serial sessions on 12 and 13 December 2026.
 The loader and CF image use local test names. The release uses
 286NET.COM and 286NET.IMG.
 
@@ -390,3 +390,36 @@ at286% echo $?
 0
 
 The kernel counted zero receive overruns and zero ATA transfer errors.
+
+FreeDOS update with timestamp searches and a story transcript
+
+C:\>C:\ZFNGET.COM /R C:\ZHMNEW.IMG C:\ZFNREL.IMG C:\ZFNNEW.IMG
+SPOOLGET: copying the new image
+SPOOLGET: verifying the image copy
+SPOOLGET: merging bundled programs and manuals
+SPOOLGET: copied and verified writable CF state
+C:\>C:\ZFNNET.COM /B:9600 /I:ZFNNEW.IMG
+286BSD 5.40 (AT) #0
+cpu0: 80286, 16-bit protected mode
+rootfs: ZFNNEW.IMG on DOS CF, read-only files loaded on demand
+at286% cksum /usr/www/index.html
+1750819055 422 /usr/www/index.html
+
+The page retained its checksum over HTTP. The installer kept the ZHM
+loader and image on the DOS partition.
+
+at286% cd /usr/.zfnverify.vas4iq
+at286% touch -t 202401021001.04 stamp
+at286% touch -t 202401021001.06 later
+at286% find . -type f -newer stamp
+/usr/.zfnverify.vas4iq/later
+at286% /mnt/dos/ZRUN.BIN -t session /mnt/dos/ZORK1.Z3 < input
+
+After opening the mailbox and taking the leaflet, the story showed it
+in the player's inventory. The command returned status zero.
+
+at286% cat session | grep "TAKE LEAFLET"
+>TAKE LEAFLET
+
+The test removed its temporary files. The interpreter and story remain
+on the DOS partition at /mnt/dos/ZRUN.BIN and /mnt/dos/ZORK1.Z3.
