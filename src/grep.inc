@@ -25,33 +25,40 @@ cmd_grep:
     mov word [U(grep_lineno)+2], 0
 %endif
 .options:
-    cmp byte [si], '-'
-    jne .pattern
 %ifdef CF_COMMAND_OVERLAYS
-    cmp byte [si+1], ' '
-    jbe .pattern
-    cmp byte [si+1], '-'
-    jne .short_flags
-    cmp byte [si+2], ' '
-    ja .usage
-    add si, 2
+    mov bx, si
+    xor dx, dx
+    call shell_arg_byte
+    cmp al, '-'
+    jne .pattern_word
+    call shell_arg_byte
+    jc .usage
+    jz .pattern_word
+    cmp al, '-'
+    jne .flag_byte
+    call shell_arg_byte
+    jc .usage
+    jnz .usage
     call skip_spaces
     jmp .pattern
-.short_flags:
-%endif
+.pattern_word:
+    mov si, bx
+    jmp .pattern
+.flag:
+    call shell_arg_byte
+    jc .usage
+    jz .next_option
+.flag_byte:
+%else
+    cmp byte [si], '-'
+    jne .pattern
     inc si
 .flag:
     lodsb
     cmp al, ' '
     je .next_option
+%endif
 %ifdef CF_COMMAND_OVERLAYS
-    test al, al
-    jnz .flag_byte
-    dec si
-    jmp .pattern
-.flag_byte:
-    cmp al, 9
-    je .next_option
     cmp al, 'F'
     je .regex_option
     cmp al, 'E'
@@ -110,7 +117,7 @@ cmd_grep:
     or byte [U(grep_output_flags)], GREP_SUPPRESS_ERRORS
     jmp .flag
 .match_limit:
-    call skip_spaces
+    call grep_flag_argument
     call shell_path_word
     jc .usage
     push si
@@ -130,7 +137,7 @@ cmd_grep:
 .named_pattern:
     cmp byte [U(grep_pattern_ready)], 0
     jne .usage
-    call skip_spaces
+    call grep_flag_argument
     call grep_decode_pattern
     jc .usage
     mov byte [U(grep_pattern_ready)], 1
@@ -574,6 +581,19 @@ grep_line:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
+; Preserve the quote around the rest of an option's attached argument.
+grep_flag_argument:
+    test dl, dl
+    jz skip_spaces
+    mov bx, si
+    push dx
+    call shell_arg_byte
+    pop dx
+    jz skip_spaces
+    lea si, [bx-1]
+    mov [si], dl
+    ret
+
 grep_decode_pattern:
     cmp byte [si], 0
     je .invalid

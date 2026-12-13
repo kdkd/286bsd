@@ -546,7 +546,8 @@ function writeSourceTree(fd, {
     '/usr/src/ports/hello.s', '/usr/src/ports/bootdemo.s', '/usr/src/ports/pmboot.s', '/usr/src/ports/pmcheck.s',
     '/usr/src/ports/pmdos.s', '/usr/src/ports/cfinstall.s',
     '/usr/src/ports/spoolget.s', '/usr/src/ports/spool-pack.inc', '/usr/src/ports/286BOOT.BAT',
-    '/usr/src/ports/spool-update.inc', '/usr/src/ports/pico.sh', '/usr/src/ports/shar.sh',
+    '/usr/src/ports/spool-update.inc', '/usr/src/ports/egrep.sh', '/usr/src/ports/fgrep.sh',
+    '/usr/src/ports/pico.sh', '/usr/src/ports/shar.sh',
     '/usr/src/ports/Makefile.cf', '/usr/src/ports/install-cf.sh',
     '/usr/src/ports/install-server.sh', '/usr/src/ports/install-workstation.sh']);
   const hostPorts = new Set(['/usr/src/ports/bc', '/usr/src/ports/dc', '/usr/src/ports/pr',

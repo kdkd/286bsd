@@ -530,7 +530,9 @@ async function packagePrograms(image, seed, names, {
 } = {}) {
   const disk = join(images, image);
   await collectPrograms(image, names.filter(name => !existsSync(join(programs, name))), programs);
-  for (const name of ['pico', 'shar']) cpSync('ports/' + name + '.sh', join(programs, name));
+  for (const name of ['egrep', 'fgrep', 'pico', 'shar']) {
+    cpSync('ports/' + name + '.sh', join(programs, name));
+  }
   const installed = readDosPartition(disk);
   const repacked = buildImage('cf-boot', image + '.repacked', { net, split: 1, vtSwap, programs });
   transferInstalledState(repacked, seed, installed, 'build/shell-' + (net ? '' : 'at-') + 'cf-split.bin');
@@ -578,6 +580,12 @@ async function packagePrograms(image, seed, names, {
     await command('whatis pico', '\r\npico(1) - edit a file with Pico-style shortcuts\r\n');
     await command('pico', '\r\nusage: pico file\r\n');
     await command('echo $?', '\r\n1\r\n');
+    await command("printf 'at-6\\nxt-4\\npc-8\\n' | egrep '^(at|xt)-[0-9]+$'", '\r\nat-6\r\nxt-4\r\n');
+    await command("printf 'a.b\\nab\\n' | fgrep -nx 'a.b'", '\r\n1:a.b\r\n');
+    await command('fgrep -q "missing pattern" /etc/hosts');
+    await command('echo $?', '\r\n1\r\n');
+    await command('man -w egrep', '\r\n/usr/share/man/man1/egrep.1\r\n');
+    await command('man -w fgrep', '\r\n/usr/share/man/man1/fgrep.1\r\n');
     await command('whatis whereis', '\r\nwhereis(1) - find binaries, manuals, and sources\r\n');
     await command("printf 'quick apple, yellow rhythm QUEEN\\nEOF' | pig",
       '\r\nickquay appleway, yelloway ythmrhay EENQUay\r\nEOFwayat286% ');

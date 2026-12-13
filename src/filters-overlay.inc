@@ -12,7 +12,7 @@
 overlay_pipeline_syntax_message:
     say pipeline_usage
     ret
-pipeline_usage db "sh: up to eight pipeline commands. Separate file redirects from preceding words.",13,10,0
+pipeline_usage db "sh: up to eight pipeline commands. Use a space before redirects.",13,10,0
 
 overlay_group_capture_error:
     mov dx, U(group_capture_usage)

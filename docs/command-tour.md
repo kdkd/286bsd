@@ -506,6 +506,8 @@ and no output.
 The disk-loaded shell defaults to basic regular expressions, also
 available with `-G`. Use `grep '^foo-[0-9]*$' FILE` for a basic pattern
 or `grep -E '^(foo|bar)-[0-9]+$' FILE` for an extended pattern.
+On packaged CF images, `egrep` selects extended expressions and `fgrep`
+selects literal matching.
 The matcher supports groups, alternatives, `*`, `+`, `?`, `^`, `$`, `.`,
 counted repetitions, ASCII bracket ranges, negation, named character
 classes, and backslash escapes. Patterns can use up to 64 matcher states,

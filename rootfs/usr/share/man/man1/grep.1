@@ -1,11 +1,13 @@
 GREP(1)                    286BSD Commands                    GREP(1)
 
 NAME
-     grep - select lines that match a pattern
+     grep, egrep, fgrep - select lines that match a pattern
 
 SYNOPSIS
      grep [-EFGHchilnqsvwx] [-m count] pattern [file ...]
      grep [-EFGHchilnqsvwx] [-m count] -e pattern [file ...]
+     egrep [options] pattern [file ...]
+     fgrep [options] pattern [file ...]
 
 DESCRIPTION
      grep prints selected lines from files or from standard input.
@@ -13,6 +15,8 @@ DESCRIPTION
      end-of-options marker before a pattern beginning with a dash.
      With several files, grep prefixes matches and counts with the
      input name. A file operand of - reads standard input.
+
+     Packaged CF systems include egrep for grep -E and fgrep for grep -F.
 
      -E   Use an extended regular expression.
      -F   Match the pattern literally.
