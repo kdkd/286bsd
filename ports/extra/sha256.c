@@ -1,31 +1,30 @@
+#include <ctype.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 
 /* SHA-256 uses big-endian byte arrays to keep the arithmetic 16-bit. */
-static unsigned char initial[32] = {
-    0x6a,0x09,0xe6,0x67, 0xbb,0x67,0xae,0x85, 0x3c,0x6e,0xf3,0x72, 0xa5,0x4f,0xf5,0x3a,
-    0x51,0x0e,0x52,0x7f, 0x9b,0x05,0x68,0x8c, 0x1f,0x83,0xd9,0xab, 0x5b,0xe0,0xcd,0x19
-};
-static unsigned char constants[256] = {
-    0x42,0x8a,0x2f,0x98, 0x71,0x37,0x44,0x91, 0xb5,0xc0,0xfb,0xcf, 0xe9,0xb5,0xdb,0xa5,
-    0x39,0x56,0xc2,0x5b, 0x59,0xf1,0x11,0xf1, 0x92,0x3f,0x82,0xa4, 0xab,0x1c,0x5e,0xd5,
-    0xd8,0x07,0xaa,0x98, 0x12,0x83,0x5b,0x01, 0x24,0x31,0x85,0xbe, 0x55,0x0c,0x7d,0xc3,
-    0x72,0xbe,0x5d,0x74, 0x80,0xde,0xb1,0xfe, 0x9b,0xdc,0x06,0xa7, 0xc1,0x9b,0xf1,0x74,
-    0xe4,0x9b,0x69,0xc1, 0xef,0xbe,0x47,0x86, 0x0f,0xc1,0x9d,0xc6, 0x24,0x0c,0xa1,0xcc,
-    0x2d,0xe9,0x2c,0x6f, 0x4a,0x74,0x84,0xaa, 0x5c,0xb0,0xa9,0xdc, 0x76,0xf9,0x88,0xda,
-    0x98,0x3e,0x51,0x52, 0xa8,0x31,0xc6,0x6d, 0xb0,0x03,0x27,0xc8, 0xbf,0x59,0x7f,0xc7,
-    0xc6,0xe0,0x0b,0xf3, 0xd5,0xa7,0x91,0x47, 0x06,0xca,0x63,0x51, 0x14,0x29,0x29,0x67,
-    0x27,0xb7,0x0a,0x85, 0x2e,0x1b,0x21,0x38, 0x4d,0x2c,0x6d,0xfc, 0x53,0x38,0x0d,0x13,
-    0x65,0x0a,0x73,0x54, 0x76,0x6a,0x0a,0xbb, 0x81,0xc2,0xc9,0x2e, 0x92,0x72,0x2c,0x85,
-    0xa2,0xbf,0xe8,0xa1, 0xa8,0x1a,0x66,0x4b, 0xc2,0x4b,0x8b,0x70, 0xc7,0x6c,0x51,0xa3,
-    0xd1,0x92,0xe8,0x19, 0xd6,0x99,0x06,0x24, 0xf4,0x0e,0x35,0x85, 0x10,0x6a,0xa0,0x70,
-    0x19,0xa4,0xc1,0x16, 0x1e,0x37,0x6c,0x08, 0x27,0x48,0x77,0x4c, 0x34,0xb0,0xbc,0xb5,
-    0x39,0x1c,0x0c,0xb3, 0x4e,0xd8,0xaa,0x4a, 0x5b,0x9c,0xca,0x4f, 0x68,0x2e,0x6f,0xf3,
-    0x74,0x8f,0x82,0xee, 0x78,0xa5,0x63,0x6f, 0x84,0xc8,0x78,0x14, 0x8c,0xc7,0x02,0x08,
-    0x90,0xbe,0xff,0xfa, 0xa4,0x50,0x6c,0xeb, 0xbe,0xf9,0xa3,0xf7, 0xc6,0x71,0x78,0xf2
-};
+static unsigned char initial[] =
+    "\x6a\x09\xe6\x67\xbb\x67\xae\x85\x3c\x6e\xf3\x72\xa5\x4f\xf5\x3a"
+    "\x51\x0e\x52\x7f\x9b\x05\x68\x8c\x1f\x83\xd9\xab\x5b\xe0\xcd\x19";
+static unsigned char constants[] =
+    "\x42\x8a\x2f\x98\x71\x37\x44\x91\xb5\xc0\xfb\xcf\xe9\xb5\xdb\xa5"
+    "\x39\x56\xc2\x5b\x59\xf1\x11\xf1\x92\x3f\x82\xa4\xab\x1c\x5e\xd5"
+    "\xd8\x07\xaa\x98\x12\x83\x5b\x01\x24\x31\x85\xbe\x55\x0c\x7d\xc3"
+    "\x72\xbe\x5d\x74\x80\xde\xb1\xfe\x9b\xdc\x06\xa7\xc1\x9b\xf1\x74"
+    "\xe4\x9b\x69\xc1\xef\xbe\x47\x86\x0f\xc1\x9d\xc6\x24\x0c\xa1\xcc"
+    "\x2d\xe9\x2c\x6f\x4a\x74\x84\xaa\x5c\xb0\xa9\xdc\x76\xf9\x88\xda"
+    "\x98\x3e\x51\x52\xa8\x31\xc6\x6d\xb0\x03\x27\xc8\xbf\x59\x7f\xc7"
+    "\xc6\xe0\x0b\xf3\xd5\xa7\x91\x47\x06\xca\x63\x51\x14\x29\x29\x67"
+    "\x27\xb7\x0a\x85\x2e\x1b\x21\x38\x4d\x2c\x6d\xfc\x53\x38\x0d\x13"
+    "\x65\x0a\x73\x54\x76\x6a\x0a\xbb\x81\xc2\xc9\x2e\x92\x72\x2c\x85"
+    "\xa2\xbf\xe8\xa1\xa8\x1a\x66\x4b\xc2\x4b\x8b\x70\xc7\x6c\x51\xa3"
+    "\xd1\x92\xe8\x19\xd6\x99\x06\x24\xf4\x0e\x35\x85\x10\x6a\xa0\x70"
+    "\x19\xa4\xc1\x16\x1e\x37\x6c\x08\x27\x48\x77\x4c\x34\xb0\xbc\xb5"
+    "\x39\x1c\x0c\xb3\x4e\xd8\xaa\x4a\x5b\x9c\xca\x4f\x68\x2e\x6f\xf3"
+    "\x74\x8f\x82\xee\x78\xa5\x63\x6f\x84\xc8\x78\x14\x8c\xc7\x02\x08"
+    "\x90\xbe\xff\xfa\xa4\x50\x6c\xeb\xbe\xf9\xa3\xf7\xc6\x71\x78\xf2";
 /* Each row gives three bit counts and whether the last operation rotates. */
 enum { SCHEDULE0 = 0, SCHEDULE1 = 4, ROUND0 = 8, ROUND1 = 12 };
 static unsigned char rotations[16] = {
@@ -160,12 +159,12 @@ static int digest(int fd, unsigned char *state)
     return 0;
 }
 
-static int print_digest(char *name, int quiet, int reverse, int trial)
+static int print_digest(char *name, int quiet, int reverse, int trial, const char *expected)
 {
     char *hex = "0123456789abcdef";
     char result[65];
     unsigned char state[32];
-    int fd = 0, i, failed;
+    int fd = 0, i, failed, mismatch = 0;
 
     if (name && !strcmp(name, "-")) name = 0;
     if (name) fd = open(name, O_RDONLY);
@@ -184,27 +183,36 @@ static int print_digest(char *name, int quiet, int reverse, int trial)
         result[i * 2 + 1] = hex[state[i] & 15];
     }
     result[64] = 0;
-    if (!name || quiet) puts(result);
-    else if (reverse) printf("%s %s\n", result, name);
-    else printf("SHA256 (%s) = %s\n", name, result);
-    return 0;
+    if (expected) {
+        for (i = 0; result[i]; i++)
+            if (tolower((unsigned char)expected[i]) != result[i]) break;
+        if (expected[i] || result[i]) mismatch = 2;
+    }
+    if (!name || quiet) fputs(result, stdout);
+    else if (reverse) printf("%s %s", result, name);
+    else printf("SHA256 (%s) = %s", name, result);
+    if (mismatch && !quiet) puts(" [ Failed ]");
+    else putchar('\n');
+    return mismatch;
 }
 
 int main(int argc, char **argv)
 {
-    int option, quiet = 0, reverse = 0, failed = 0, i;
+    int option, quiet = 0, reverse = 0, status = 0, i;
+    const char *expected = 0;
 
-    if (argc == 2 && !strcmp(argv[1], "-t")) return print_digest(0, 1, 0, 1);
-    while ((option = getopt(argc, argv, "qr")) != -1) {
+    if (argc == 2 && !strcmp(argv[1], "-t")) return print_digest(0, 1, 0, 1, 0);
+    while ((option = getopt(argc, argv, "c:qr")) != -1) {
         if (option == 'q') quiet = 1;
         else if (option == 'r') reverse = 1;
+        else if (option == 'c') expected = optarg;
         else {
-            fprintf(stderr, "usage: sha256 [-qr] [FILE ...] | sha256 -t\n");
+            fputs("usage: sha256 [-qr] [-c DIGEST] [FILE ...] | sha256 -t\n", stderr);
             return 2;
         }
     }
-    if (optind == argc) return print_digest(0, quiet, reverse, 0);
+    if (optind == argc) return print_digest(0, quiet, reverse, 0, expected);
     for (i = optind; i < argc; i++)
-        if (print_digest(argv[i], quiet, reverse, 0)) failed = 1;
-    return failed;
+        status |= print_digest(argv[i], quiet, reverse, 0, expected);
+    return (status & 1) ? 1 : status;
 }

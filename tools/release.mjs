@@ -202,6 +202,11 @@ async function checkDigests(command) {
     const digest = createHash('sha256').update(input).digest('hex');
     await command("echo -n '" + input + "' | sha256", '\r\n' + digest + '\r\n');
   }
+  const abc = createHash('sha256').update('abc').digest('hex');
+  await command("echo -n abc | sha256 -qc " + abc.toUpperCase(), '\r\n' + abc + '\r\n');
+  await command('echo $?', '\r\n0\r\n');
+  await command("echo -n abc | sha256 -c " + '0'.repeat(64), '\r\n' + abc + ' [ Failed ]\r\n');
+  await command('echo $?', '\r\n2\r\n');
   const input = 'two words'.repeat(8);
   const md5 = createHash('md5').update(input).digest('hex');
   const empty = createHash('md5').digest('hex');

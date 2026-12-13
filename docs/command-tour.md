@@ -538,9 +538,11 @@ Use `cksum FILE ...` for POSIX CRCs, `cksum -o 3` for reflected CRC-32,
 or `sum FILE ...` for historical BSD checksums and block counts.
 Use `md5 FILE` for a file checksum or `md5 -q FILE` for the digest alone.
 Packaged CF images also include `sha256`. Use `sha256 -r FILE ...` to
-print each digest followed by its file name. `time md5 -t` and
+print each digest followed by its file name, or `sha256 -c DIGEST FILE`
+to check a file against a known digest. `time md5 -t` and
 `time sha256 -t` measure
 the time to hash 64 KiB of generated data in memory.
+[FreeBSD md5(1)](https://man.freebsd.org/cgi/man.cgi?query=md5&sektion=1)
 The disk-loaded shell's `tee` can copy piped or redirected input to a spool
 file while passing it on to the next pipeline stage. Use `-a` to append.
 `grep` accepts lines up to 3,072 bytes from disk, or 6,384 bytes with

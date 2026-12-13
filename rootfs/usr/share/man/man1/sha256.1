@@ -4,27 +4,24 @@ NAME
      sha256 - calculate a SHA-256 message digest
 
 SYNOPSIS
-     sha256 [-qr] [file ...]
+     sha256 [-qr] [-c digest] [file ...]
      sha256 -t
 
 DESCRIPTION
-     Print a SHA-256 digest for each named file. With no files or a file
-     named -, read standard input and print the digest alone. Files are
-     read in blocks, including files on a DOS volume.
+     Print a SHA-256 digest for each file. With no files or with -, read
+     standard input.
 
+     -c   Check against 64 hex digits. Report a mismatch unless -q is used.
      -q   Print only the digest.
      -r   Print the digest followed by the file name.
-     -t   Hash 64 KiB of generated data in memory. Use the shell's time
-          command to report how long the trial takes.
+     -t   Hash 64 KiB of generated data in memory.
 
 EXAMPLES
-     sha256 -r /spool/archive.tar
      sha256 -q < /mnt/dos/IMAGE.BIN
      time sha256 -t
 
 EXIT STATUS
-     0 indicates success, 1 an unreadable file or input error, and 2 an
-     invalid option. Other named files are processed after a read error.
+     0 means success, 1 an input error, and 2 a mismatch or invalid option.
 
 SEE ALSO
      cksum(1), md5(1)
