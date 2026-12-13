@@ -8933,13 +8933,16 @@ async function checkNativeShell(serial) {
   });
   assert.deepEqual(targets.map(({ lba }) => lba).sort(), info.overlays.map(({ lba }) => lba).sort());
   targets.unshift({ file: 'shell.bin', lba: shellLba + 1, bytes: stock.subarray(0, info.bytes) });
-  const shortReads = [
-    ['sym-cross-word.bin', sectorBytes - 7],
-    ['sym-cross-footer.bin', sectorBytes - 10],
+  const entry = Buffer.from('entry\0\x34\x12', 'latin1');
+  const filler = Buffer.from('filler\0\x01\0'.repeat(28), 'latin1');
+  const buffered = Buffer.concat([filler, Buffer.from('x1\0\x34\x12', 'latin1')]);
+  const symbolTables = [
+    ['sym-cross-word.bin', sectorBytes - 7, entry, 'entry equ 4660'],
+    ['sym-cross-footer.bin', sectorBytes - 10, entry, 'entry equ 4660'],
+    ['sym-cross-buffer.bin', 0, buffered, 'x1 equ 4660'],
   ];
   try {
-    for (const [file, offset] of shortReads) {
-      const record = Buffer.from('entry\0\x34\x12', 'latin1');
+    for (const [file, offset, record] of symbolTables) {
       const footer = Buffer.alloc(4);
       footer.writeUInt16LE(offset);
       footer.writeUInt16LE(0x4d53, 2);
@@ -8959,8 +8962,8 @@ async function checkNativeShell(serial) {
         await command('make -f /usr/src/sys/kern/Makefile.sh native-admin-net', 'as: wrote /spool/admin-net.ovl');
         await command('echo $?', '\r\n0\r\n');
       }
-      for (const [file] of shortReads) {
-        await command(`/spool/symdefs /spool/${file}`, 'entry equ 4660');
+      for (const [file, , , expected] of symbolTables) {
+        await command(`/spool/symdefs /spool/${file}`, expected);
         await command('echo $?', '\r\n0\r\n');
       }
       await command('/spool/symdefs /spool/shell.bin', 'symdefs: cannot read symbol table');

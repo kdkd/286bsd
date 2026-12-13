@@ -276,6 +276,11 @@ compiles and runs a program there. The test also checks that user files
 and the original boot sector and kernel survive, and verifies fallback
 after corrupting the alternate kernel.
 
+On QEMU, the native `symdefs` emitted identical definitions for a
+420-symbol input before and after buffering its reads. The sampled
+system call count fell from about 9500 to 620. The tool also extracted
+the original payload byte for byte and rejected a truncated table.
+
 A separate DOSBox-X run used the 80286 CPU model and 8 MiB of emulated
 RAM. `make buildworld` ran from `rc.local` in 185.27 guest seconds, and
 `make installworld` prepared slot B. The second boot selected slot B,

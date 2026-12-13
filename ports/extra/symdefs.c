@@ -24,14 +24,29 @@ static int symbol_word(unsigned char *bytes)
 
 static int read_record(int fd, unsigned char *bytes, int count)
 {
-    int i;
-    unsigned char ch[1];
+    int taken;
 
-    for (i=0; i<count; i++) {
-        if (read(fd,ch,1)!=1) return 0;
-        bytes[i]=ch[0];
+    while (count) {
+        taken=read(fd,bytes,count);
+        if (taken<=0) return 0;
+        bytes+=taken;
+        count-=taken;
     }
     return 1;
+}
+
+/* The cursor holds the next byte and the length of the buffered read. */
+static int next_sym_byte(int fd, unsigned char *block, int *cursor)
+{
+    int pos=cursor[0];
+
+    if (pos==cursor[1]) {
+        cursor[1]=read(fd,block,COPY_BYTES);
+        if (cursor[1]<=0) return -1;
+        pos=0;
+    }
+    cursor[0]=pos+1;
+    return block[pos];
 }
 
 static int write_record(char *bytes, int count)
@@ -82,8 +97,8 @@ static int copy_payload(int fd)
 static int emit_table(int fd)
 {
     int end, pos, used, c, constant, value, length;
-    unsigned char word[2];
-    unsigned char ch[1];
+    int cursor[2]={0,0};
+    unsigned char block[COPY_BYTES];
     char name[NAME_BYTES];
     char line[LINE_BYTES];
 
@@ -96,8 +111,8 @@ static int emit_table(int fd)
         used=0;
         constant=1;
         while (pos<end) {
-            if (read(fd,ch,1)!=1) return 1;
-            c=ch[0];
+            c=next_sym_byte(fd,block,cursor);
+            if (c<0) return 1;
             pos++;
             if (!c) break;
             if (used>=NAME_BYTES-1 || !name_byte(c)) return 1;
@@ -105,11 +120,14 @@ static int emit_table(int fd)
             if ((c>='a' && c<='z') || c=='.') constant=0;
             name[used++]=c;
         }
-        if (!used || pos+2>end) return 1;
-        if (!read_record(fd,word,2)) return 1;
+        if (!used || end-pos<2) return 1;
+        value=next_sym_byte(fd,block,cursor);
+        if (value<0) return 1;
+        c=next_sym_byte(fd,block,cursor);
+        if (c<0) return 1;
         pos+=2;
         name[used]=0;
-        value=symbol_word(word);
+        value+=c<<8;
         if (constant) length=snprintf(line,sizeof(line),"%%define %s %d\n",name,value);
         else length=snprintf(line,sizeof(line),"%s equ %d\n",name,value);
         if (length<=0 || length>=sizeof(line) || !write_record(line,length)) return 2;
