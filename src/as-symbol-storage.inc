@@ -1,19 +1,16 @@
 %define ASM_DISK_SYMBOL_BUCKETS 32
 %define ASM_DISK_SYMBOL_FIRST 0x100
 %define ASM_DISK_SYMBOL_END (SPOOL_WORK_EXTENTS*256)
-; The `-L` overlay and its sector buffer occupy the idle RAM symbol space.
-%define ASM_DISK_SYMBOL_PAGE (CF_AS_STORAGE_ADDR+CF_AS_STORAGE_BYTES)
-%define ASM_DISK_SYMBOL_LINK ASM_DISK_SYMBOL_PAGE
-%define ASM_DISK_SYMBOL_ROOM (ASM_DISK_SYMBOL_PAGE+1)
-%define ASM_DISK_SYMBOL_RECORDS (ASM_DISK_SYMBOL_PAGE+3)
+%define ASM_DISK_SYMBOL_LINK 0
+%define ASM_DISK_SYMBOL_ROOM 1
+%define ASM_DISK_SYMBOL_RECORDS 3
 
 asm_disk_symbols_begin:
     mov byte [U(asm_disk_symbols)], 1
     mov di, U(asm_disk_symbol_heads)
     xor ax, ax
     mov [U(asm_disk_symbol_count)], al
-    mov [U(asm_disk_symbol_cached)], al
-    mov cx, ASM_DISK_SYMBOL_BUCKETS/2
+    mov cx, (ASM_DISK_SYMBOL_BUCKETS+ASM_SYMBOL_CACHE_SLOTS)/2
     rep stosw
     mov ax, U(asm_pp_store)
     mov dx, U(asm_pp_store)+512
@@ -54,11 +51,12 @@ asm_disk_symbol_find:
     jz .missing
     call asm_disk_symbol_read
     jc .done
-    mov di, ASM_DISK_SYMBOL_RECORDS
-    mov dx, [ASM_DISK_SYMBOL_ROOM]
+    lea di, [bx+ASM_DISK_SYMBOL_RECORDS]
+    mov dx, [bx+ASM_DISK_SYMBOL_ROOM]
+    add dx, bx
     call asm_match_symbols
     jnc .done
-    mov al, [ASM_DISK_SYMBOL_LINK]
+    mov al, [bx+ASM_DISK_SYMBOL_LINK]
     jmp .page
 .missing:
     stc
@@ -81,11 +79,12 @@ asm_disk_symbol_add:
     jz .allocate
     call asm_disk_symbol_read
     jc .done
-    mov di, [ASM_DISK_SYMBOL_ROOM]
-    mov ax, di
+    mov ax, [bx+ASM_DISK_SYMBOL_ROOM]
+    mov di, bx
+    add di, ax
     add ax, [bp+8]
     add ax, ASM_SYMBOL_NAME
-    cmp ax, ASM_DISK_SYMBOL_PAGE+512
+    cmp ax, 512
     jbe .append
 .allocate:
     mov al, [U(asm_disk_symbol_count)]
@@ -100,14 +99,15 @@ asm_disk_symbol_add:
     test ax, ax
     jnz .failed
 .initialize:
-    mov di, ASM_DISK_SYMBOL_PAGE
+    call asm_disk_symbol_slot
+    mov di, bx
     mov cx, 512/2
     xor ax, ax
     rep stosw
-    mov bx, [U(asm_disk_symbol_head)]
-    mov al, [bx]
-    mov [ASM_DISK_SYMBOL_LINK], al
-    mov di, ASM_DISK_SYMBOL_RECORDS
+    mov si, [U(asm_disk_symbol_head)]
+    mov al, [si]
+    mov [bx+ASM_DISK_SYMBOL_LINK], al
+    lea di, [bx+ASM_DISK_SYMBOL_RECORDS]
 .append:
     mov ax, [bp+14]
     stosw
@@ -117,9 +117,11 @@ asm_disk_symbol_add:
     stosb
     mov si, [bp+2]
     rep movsb
-    mov [ASM_DISK_SYMBOL_ROOM], di
+    mov ax, di
+    sub ax, bx
+    mov [bx+ASM_DISK_SYMBOL_ROOM], ax
     mov cx, SPOOL_WORK_WRITE
-    call asm_disk_symbol_transfer
+    call asm_disk_symbol_write
     jc .done
     mov al, [U(asm_disk_symbol_page)]
     cmp al, [U(asm_disk_symbol_count)]
@@ -139,32 +141,46 @@ asm_disk_symbol_add:
     ret
 
 asm_disk_symbol_read:
-    cmp al, [U(asm_disk_symbol_cached)]
-    je .cached
     dec al
     mov [U(asm_disk_symbol_page)], al
-    push si
+    call asm_disk_symbol_slot
+    cmp al, [di]
+    je .cached
     mov cx, SPOOL_WORK_READ
-    call asm_disk_symbol_transfer
-    pop si
-    ret
+    jmp short asm_disk_symbol_transfer
 .cached:
     clc
     ret
 
+; The C compiler's output buffer is idle during assembly. A cached page
+; holds relative record offsets so it can occupy any slot in that buffer.
+asm_disk_symbol_slot:
+    xor bx, bx
+    mov al, [U(asm_disk_symbol_page)]
+    mov bl, al
+    and bl, ASM_SYMBOL_CACHE_SLOTS-1
+    lea di, [bx+U(asm_disk_symbol_tags)]
+    shl bx, 9
+    add bx, U(executable)
+    inc al
+    ret
+
+asm_disk_symbol_write:
+    call asm_disk_symbol_slot
 asm_disk_symbol_transfer:
+    mov dx, bx
     call asm_disk_symbol_sector
-    mov dx, ASM_DISK_SYMBOL_PAGE
     sys SYS_SPOOL_DIRECTORY
+    mov bx, dx
     test ax, ax
     jnz .failed
     mov al, [U(asm_disk_symbol_page)]
     inc al
-    mov [U(asm_disk_symbol_cached)], al
+    mov [di], al
     clc
     ret
 .failed:
-    mov byte [U(asm_disk_symbol_cached)], 0
+    mov byte [di], 0
     mov byte [U(asm_spill_failed)], 1
     stc
     ret
@@ -195,7 +211,7 @@ asm_disk_symbol_sector:
 
 asm_disk_symbol_count db 0
 asm_disk_symbol_page db 0
-asm_disk_symbol_cached db 0
 asm_disk_symbol_head dw 0
 asm_disk_symbol_heads times ASM_DISK_SYMBOL_BUCKETS db 0
+asm_disk_symbol_tags times ASM_SYMBOL_CACHE_SLOTS db 0
 asm_disk_symbols_error db "as: CF label workspace exhausted at line ",0

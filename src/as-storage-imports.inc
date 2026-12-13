@@ -50,6 +50,7 @@ shell_import "as-storage_asm_signed_byte", asm_signed_byte
 shell_import "as-storage_asm_usage", asm_usage
 shell_import "as-storage_asm_word", asm_word
 shell_import "as-storage_copy_string", copy_string
+shell_import "as-storage_executable", executable
 shell_import "as-storage_line", line
 shell_import "as-storage_native_short", native_short
 shell_import "as-storage_print", print

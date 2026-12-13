@@ -16,6 +16,8 @@ make buildworld
 During the long assembly steps, `buildworld` reports each layout and
 output pass and every 2,048 source lines processed. An assembly pass can
 take long enough on an AT for these reports to be several minutes apart.
+The assembler caches four label sectors in the shell's idle C compiler
+output buffer. This saves work on both CF- and RAM-backed build extents.
 
 To rebuild the bundled tools and network services on the running server,
 run `make ports` from `/usr/src`. The installer places the rebuilt

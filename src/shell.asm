@@ -241,8 +241,11 @@ shell_workspace
         %if U(asm_raw_symbols)+ASM_MACRO_DISK_LIMIT*ASM_MACRO_BYTES > ASM_RELAX_OUTPUT
             %error Multiline macro records exceed their CF assembly workspace
         %endif
-        %if CF_AS_STORAGE_ADDR < U(asm_native_symbols) || CF_AS_STORAGE_ADDR+CF_AS_STORAGE_BYTES+512 > U(asm_source_buffer)
+        %if CF_AS_STORAGE_ADDR < U(asm_native_symbols) || CF_AS_STORAGE_ADDR+CF_AS_STORAGE_BYTES > U(asm_source_buffer)
             %error Assembler storage overlay exceeds the native symbol workspace
+        %endif
+        %if ASM_SYMBOL_CACHE_SLOTS*512 > CC_TEXT_BYTES
+            %error Assembler symbol pages exceed the compiler output buffer
         %endif
     %endif
     %if shell_payload_end-rootfs_files > SYSTEM_PATH_MASK+1

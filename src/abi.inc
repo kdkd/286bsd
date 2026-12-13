@@ -66,8 +66,9 @@
     %define CF_CC_LIBRARY_BYTES 1024
     %ifdef CF_AS_STORAGE
         %define CF_AS_STORAGE_ADDR 59770
-        %define CF_AS_STORAGE_BYTES 1300
+        %define CF_AS_STORAGE_BYTES 1536
         %define CF_AS_STORAGE_OVERLAY 10
+        %define ASM_SYMBOL_CACHE_SLOTS 4
     %endif
     %define CF_SHELL_LBA 640
     %define CF_SHELL_END 768
