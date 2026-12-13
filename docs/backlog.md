@@ -207,7 +207,7 @@
     CF data on the AT. The repeated source checksum used 55 ATA sectors
     with the cache enabled and 72 with it disabled.
     [VGA cache testing](cf-storage.md#experimental-vga-sector-cache)
-11. The server keeps verified shell overlays in 192 KiB of extended RAM.
+11. The server keeps verified shell overlays in extended RAM.
     The repeated checksum and disk-counter commands took 23 ATA reads
     on the IBM AT, down from 135 on the previous build. If an EMS
     board becomes available, compare a read-only CF cache in its page

@@ -262,7 +262,7 @@ net_admin_path db FAT_MOUNT_PATH,"/286NET.OVL",0
 %endif
 
 %ifdef CF_OVERLAY_CACHE
-; One 16 KiB slot per overlay, four slots per physical 64 KiB bank.
+; A cached overlay must fit entirely within one physical 64 KiB bank.
 cf_read_overlay_cached:
     cmp byte [overlay_cache_ready], 0
     je cf_read_checked
@@ -298,12 +298,21 @@ cf_read_overlay_cached:
 .done:
     ret
 .map:
+%ifdef CF_PACKED_OVERLAY_CACHE
+    mov ah, [ds:overlay_cache_sectors+bp]
+    shl ah, 1                  ; Carry selects the bank, AH holds the offset in 256-byte units.
+    mov al, OVERLAY_CACHE_BANK
+    adc al, 0
+    mov [GDT_DS:gdt+OVERLAY_CACHE_SEG+4], al
+    xor al, al
+%else
     mov ax, bp
     shr ax, 2
     add al, OVERLAY_CACHE_BANK
     mov [GDT_DS:gdt+OVERLAY_CACHE_SEG+4], al
     mov ax, bp
     shl ax, 14
+%endif
     ret
 %endif
 
@@ -325,7 +334,21 @@ shell_overlay_admin:
 shell_overlay_table_end:
 shell_overlay_count equ (shell_overlay_table_end-shell_overlay_table)/6
 %ifdef CF_OVERLAY_CACHE
-%if shell_overlay_count > OVERLAY_CACHE_BANKS*4 || shell_overlay_end-shell_overlay_base > 16384
+%ifdef CF_PACKED_OVERLAY_CACHE
+%if shell_cc_library_overlay_sectors > OVERLAY_CACHE_BUILD-OVERLAY_CACHE_LIBRARY
+    %error Compiler library overlay exceeds its packed cache slot
+%endif
+overlay_cache_sectors:
+    db 0,OVERLAY_CACHE_EDITOR,32,64,OVERLAY_CACHE_ASSEMBLER,96
+    db OVERLAY_CACHE_LIBRARY,OVERLAY_CACHE_BUILD,OVERLAY_CACHE_PAGER,OVERLAY_CACHE_FILES
+%ifdef CF_AS_STORAGE
+    db OVERLAY_CACHE_AS_STORAGE
+%endif
+%if $-overlay_cache_sectors != shell_overlay_count
+    %error Shell overlay cache offsets must match the overlay table
+%endif
+%endif
+%if shell_overlay_count > 12 || shell_overlay_end-shell_overlay_base > 16384
     %error Shell overlays exceed the extended RAM cache
 %endif
 %if shell_cc_library_overlay_sectors > 32

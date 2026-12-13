@@ -165,13 +165,14 @@ controller and network settings for the target machine.
 
 ## Server shell overlays in extended RAM
 
-The server reserves 192 KiB for shell overlays when A20 works and the
-BIOS reports at least 3,520 KiB of extended memory. The optional source
-index cache raises that threshold to 3,584 KiB. The kernel loads each
-overlay from CF on first use, verifies its checksum, and keeps the
-verified bytes for later commands and other shell sessions. `top -b`
-includes the reservation in kernel memory. A low-memory server reads
-each needed overlay from CF.
+The server reserves 128 KiB for shell overlays when A20 works and the
+BIOS reports at least 3,456 KiB of extended memory. The optional source
+index cache raises that threshold to 3,520 KiB. Larger overlay sets
+use 192 KiB and require another 64 KiB of extended memory. The kernel
+loads each overlay from CF on first use, verifies its checksum, and
+keeps the verified bytes for later commands and other shell sessions.
+`top -b` includes the reservation in kernel memory. A low-memory server
+reads each needed overlay from CF.
 
 With 8 MiB in QEMU, a repeated `cksum /usr/src/ports/extra/httpd.c` and
 its surrounding `diskctl io` calls took 23 ATA reads, down from 136.

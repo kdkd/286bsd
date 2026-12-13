@@ -53,9 +53,16 @@ assert.deepEqual([lowCached.sum, lowCached.files, lowCached.mount, lowCached.wal
 for (const phase of ['cold', 'warm', 'remount']) {
   assert.ok(Math.abs(lowCached[phase] - lowStock[phase]) <= 1);
 }
+const packed = probe(stockImage, '4480K');
+const uncached = probe(stockImage, '4416K');
+assert.equal(packed.sum, uncached.sum);
+assert.equal(packed.kernel - uncached.kernel, 128);
+assert.equal(packed.warm, stock.warm);
+assert.ok(packed.warm < uncached.warm);
 console.log('The source-tree walk used ' + cached.walk + ' ATA reads with the cache and ' +
   stock.walk + ' without it.');
 console.log('Repeated source checksum used ' + cached.warm + ' ATA reads with the cache and ' +
   stock.warm + ' without it.');
 console.log('Mount used ' + cached.mount + ' ATA reads with the cache and ' + stock.mount +
   ' without it. Remount reloads the index, writes stay current, and the image falls back at 1 MiB.');
+console.log('The shell overlay cache uses 128 KiB and starts with 3,456 KiB of extended RAM.');

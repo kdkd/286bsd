@@ -123,20 +123,6 @@ org 0x100
     %assign ROOT_CATALOG_SEG STORE_SEG
 %endif
 %include "source-cache-defs.inc"
-%ifdef CF_OVERLAY_CACHE
-    ; Only non-CF kernels use this descriptor to read DOS-staged sources.
-    %assign OVERLAY_CACHE_SEG DOS_TREE2_SEG
-    %assign OVERLAY_CACHE_BANK EXEC_HEAP_STAGE_BANK+1
-    %assign OVERLAY_CACHE_BANKS 3
-    %assign OVERLAY_CACHE_KIB (OVERLAY_CACHE_BANKS*64)
-    %ifdef CF_SRC_CACHE
-        %assign OVERLAY_CACHE_BANK SRC_CACHE_BANK+1
-    %endif
-    %assign OVERLAY_CACHE_MIN ((OVERLAY_CACHE_BANK+OVERLAY_CACHE_BANKS-0x10)*64)
-    %if OVERLAY_CACHE_BANK+OVERLAY_CACHE_BANKS > 0x100
-        %error Shell overlay cache exceeds the 286 address space
-    %endif
-%endif
 %ifdef CF_RAM_CACHE
     %assign RAM_CACHE_SEG ROOT_CATALOG_SEG+8
     %assign RAM_CACHE_BANK EXEC_HEAP_STAGE_BANK+1
