@@ -515,4 +515,10 @@ logged in over Telnet and ran the preserved Lua program. Its CGI still
 handled GET and HEAD. The system clock was within two seconds of the
 serial bridge, and the disk counters showed zero ATA transfer errors.
 
+A guest fetched `rs.c` and `jot.c` to `/usr` and compiled both on the
+AT. The shell reported 4.58 seconds for `rs` and 5.26 seconds for `jot`.
+The tools converted a seeded series of random letters into two rows of
+eight and transposed a separate two-row table. The guest removed the
+temporary sources and binaries after the test.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
