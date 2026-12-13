@@ -637,7 +637,9 @@ function writeSourceTree(fd, {
   const sectorLimit = forDos ? sourceLba + (compact ? 127 : 254) : mainLimit;
   const recordSize = 64;
   const recordLimit = forDos ? 256 : 1024;
-  if (records.length > recordLimit) throw new Error('Source volume has too many records');
+  if (records.length > recordLimit) {
+    throw new Error(`Source volume needs ${records.length} records and can hold ${recordLimit}`);
+  }
   const table = Buffer.alloc(Math.ceil(records.length * recordSize / 512) * 512);
   const header = Buffer.alloc(512);
   const packed = cfPartition || forDos;
@@ -680,19 +682,30 @@ function writeSourceTree(fd, {
   for (const entry of files) {
     const offset = entry.recordOffset;
     const size = entry.content.length;
-    if (size > 65535) throw new Error('Source file exceeds the record size: ' + entry.path);
+    if (size > 65535) {
+      throw new Error(`Source file ${entry.path} is ${size} bytes and exceeds the 65535-byte record limit`);
+    }
     let start;
+    let free = 0;
+    let largest = 0;
     for (const region of regions) {
       // A 58-byte pathname needs the last name byte for its terminator.
       const candidate = packed && entry.nameBytes < 58 ? region.next :
         Math.ceil(region.next / sectorBytes) * sectorBytes;
-      if (candidate + size > region.limit) continue;
+      const available = region.limit - candidate;
+      if (size > available) {
+        free += Math.max(0, available);
+        largest = Math.max(largest, available);
+        continue;
+      }
       start = candidate;
       region.next = start + size;
       header[26] |= region.flag;
       break;
     }
-    if (start === undefined) throw new Error('Source volume has no space for ' + entry.path);
+    if (start === undefined) {
+      throw new Error(`Source volume has no space for ${entry.path} (${size} bytes, ${free} free, ${largest} contiguous)`);
+    }
     const position = start % sectorBytes;
     const sector = Math.floor(start / sectorBytes);
     table[offset + 59] = position & 255;
