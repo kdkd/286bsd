@@ -107,7 +107,9 @@ async function boot(stage, check, ram = '1M', driveImage = disk, alternateSerial
       process.stdout.write(chunk);
     }
   });
-  async function expect(fragment, waitForPrompt = true, timeout = 12000) {
+  // A packaged server can wait through DHCP, DNS, and one SNTP retry at boot.
+  const startupTimeout = networked ? 40000 : 12000;
+  async function expect(fragment, waitForPrompt = true, timeout = startupTimeout) {
     const deadline = Date.now() + timeout;
     const target = JSON.stringify(fragment);
     for (;;) {
@@ -125,7 +127,7 @@ async function boot(stage, check, ram = '1M', driveImage = disk, alternateSerial
     await check(expect, async (line, result, waitForPrompt = true, timeout) => {
       output = '';
       child.stdin.write(line + '\r');
-      return expect(result, waitForPrompt, timeout);
+      return expect(result, waitForPrompt, timeout ?? 12000);
     }, (bytes) => child.stdin.write(bytes));
   } finally {
     child.kill();
