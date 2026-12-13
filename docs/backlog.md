@@ -57,8 +57,8 @@
    split-shell CF build.
 6. Run `rc.local` once at boot on split-shell CF builds. The server
    requests a DHCP lease on `ne0`, then runs `ntpdate` when installed.
-   QEMU verified the startup order and the site opt-out. Verify the
-   default startup against the IBM AT's network.
+   QEMU verified the startup order and the site opt-out. The IBM AT
+   obtained a DHCP lease and set its clock from the NTP pool at boot.
 7. The CF image documents the initial QEMU address, DHCP behavior, and
    how to override the settings in `/root/rc.conf`.
 8. Align the columns in `ls -l` so filenames start at a consistent

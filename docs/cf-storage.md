@@ -252,7 +252,8 @@ When `find` walks `/usr/src`, it uses a bitmap of stock path hashes to
 skip most duplicate checks. It still checks possible matches against
 the full path. On DOSBox-X's 80286 model, finding `kernel.asm` took
 0.28 seconds, down from 2.07 seconds. The full source listing and its
-checksum matched between builds.
+checksum matched between builds. The same lookup on the 6 MHz IBM AT
+took 4.97 seconds, down from 38.80 seconds with the previous CF build.
 
 Extra root banks take sectors from the end of the source area, before
 the spool. Optional programs and data such as `banner` and its font
