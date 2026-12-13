@@ -5,6 +5,13 @@
 %endif
 %endmacro
 
+%ifdef CF_COMMAND_OVERLAYS
+; The compiler input is idle during find. Mark the stock names by hash
+; so a source record needs an exact stock lookup only on a possible match.
+%define FIND_STOCK_BYTES 512
+find_stock_names equ cc_source
+%endif
+
 cmd_find:
     mov word [U(find_pattern)], 0
 %ifdef CF_COMMAND_OVERLAYS
@@ -252,6 +259,10 @@ cmd_find:
 %ifdef CF_COMMAND_OVERLAYS
     cmp word [U(find_max_depth)], 0
     je ok
+    mov di, U(find_stock_names)
+    xor ax, ax
+    mov cx, FIND_STOCK_BYTES/2
+    rep stosw
 %endif
     mov bx, U(system_files)
 .rom:
@@ -260,6 +271,8 @@ cmd_find:
     jz .ram_start
 %ifdef CF_COMMAND_OVERLAYS
     system_path si
+    call find_stock_bit
+    or [di], al
     system_kind bx
     mov di, bx
     call find_system_size
@@ -320,9 +333,13 @@ cmd_find:
     jne .source_done
     jmp .next_source
 .source_entry_ready:
+    call find_stock_bit
+    test [di], al
+    jz .source_visible
 %endif
     call lookup_system
     jnc .next_source
+.source_visible:
     find_kind [U(src_record)]
 %ifdef CF_COMMAND_OVERLAYS
     mov cx, [U(src_record)+SRC_LENGTH]
@@ -351,6 +368,29 @@ cmd_find:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
+; SI is an absolute path. Return its bitmap byte in DI and bit in AL.
+find_stock_bit:
+    push si
+    xor dx, dx
+.hash:
+    lodsb
+    test al, al
+    jz .slot
+    rol dx, 5
+    xor dl, al
+    jmp .hash
+.slot:
+    pop si
+    mov di, dx
+    shr di, 3
+    and di, FIND_STOCK_BYTES-1
+    add di, U(find_stock_names)
+    mov cl, dl
+    and cl, 7
+    mov al, 1
+    shl al, cl
+    ret
+
 ; Use the same size query as ls for files represented by catalogue keys.
 find_system_size:
     cmp byte [U(find_size_mode)], 0
@@ -757,10 +797,8 @@ find_max_option db "-maxdepth",0
 find_size_option db "-size",0
 find_print_option db "-print",0
 find_print0_option db "-print0",0
-find_usage db "usage: find [PATH [-name PATTERN] [-path PATTERN] [-type f|d|c]]",13,10
-           db "       Output options: -print or -print0",13,10
-           db "       Depth options: -mindepth N, -maxdepth N",13,10
-           db "       Size option: -size [+|-]N[c] (512-byte blocks or bytes)",13,10,0
+find_usage db "usage: find [PATH] [-name GLOB] [-path GLOB] [-type f|d|c]",13,10
+           db "       [-mindepth N] [-maxdepth N] [-size [+|-]N[c]] [-print|-print0]",13,10,0
 %else
 find_name_option db "-name ",0
 find_usage db "usage: find [PATH [-name PATTERN]]",13,10,0

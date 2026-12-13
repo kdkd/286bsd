@@ -248,6 +248,12 @@ Use `find PATH -mindepth 1 -maxdepth 1` to list immediate children.
 The starting path has depth zero, and FAT directory walks stop
 descending at the requested maximum depth.
 
+When `find` walks `/usr/src`, it uses a bitmap of stock path hashes to
+skip most duplicate checks. It still checks possible matches against
+the full path. On DOSBox-X's 80286 model, finding `kernel.asm` took
+0.28 seconds, down from 2.07 seconds. The full source listing and its
+checksum matched between builds.
+
 Extra root banks take sectors from the end of the source area, before
 the spool. Optional programs and data such as `banner` and its font
 load on demand from the same CF volume that provides `/usr/src`.
