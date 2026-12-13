@@ -3,6 +3,11 @@
 #include <sys/time.h>
 #include <unistd.h>
 
+enum { INPUT_BYTES = 128, ENTRY_BYTES = 192 };
+
+static char input[INPUT_BYTES];
+static int cursor, available;
+
 static int month_days(int month, int year)
 {
     if (month == 2) return 28 + (!(year % 4) && (year % 100 || !(year % 400)));
@@ -90,11 +95,22 @@ static int build_window(int *keys, int *date, int before, int after)
 
 static int read_entry(int fd, char *line)
 {
-    char byte[1];
-    int len = 0, n, too_long = 0;
-    while ((n = read(fd, byte, 1)) > 0 && byte[0] != '\n') {
-        if (len == 191 || !byte[0]) too_long = 1;
-        else line[len++] = byte[0];
+    int len = 0, n, ch, too_long = 0;
+
+    for (;;) {
+        if (cursor == available) {
+            n = read(fd, input, INPUT_BYTES);
+            if (n <= 0) break;
+            cursor = 0;
+            available = n;
+        }
+        ch = input[cursor++];
+        if (ch == '\n') {
+            n = 1;
+            break;
+        }
+        if (len == ENTRY_BYTES - 1 || !ch) too_long = 1;
+        else line[len++] = ch;
     }
     if (n < 0) return -1;
     if (too_long) {
@@ -103,7 +119,7 @@ static int read_entry(int fd, char *line)
     }
     if (len && line[len-1] == '\r') len--;
     line[len] = 0;
-    return n || len;
+    return n || len ? len + 1 : 0;
 }
 
 static int entry_key(char *line)
@@ -119,10 +135,23 @@ static int entry_key(char *line)
     return month * 32 + day;
 }
 
+static int print_entry(char *line, int length)
+{
+    int at = 0, written;
+
+    line[length - 1] = '\n';
+    while (at < length) {
+        written = write(1, line + at, length - at);
+        if (written <= 0) return -1;
+        at += written;
+    }
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     unsigned char rtc[7];
-    char line[192];
+    char line[ENTRY_BYTES];
     char *file = "calendar", *override = 0;
     int date[3];
     int keys[63];
@@ -168,7 +197,7 @@ int main(int argc, char **argv)
             while (i < count && key != keys[i]) i++;
             match = i < count;
         }
-        if (match && puts(line) < 0) {
+        if (match && print_entry(line, n)) {
             n = -1;
             break;
         }
