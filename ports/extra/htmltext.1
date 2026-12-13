@@ -1,0 +1,24 @@
+HTMLTEXT(1)                286BSD General Commands                HTMLTEXT(1)
+
+NAME
+     htmltext - extract plain text from HTML
+
+SYNOPSIS
+     htmltext [FILE]
+
+DESCRIPTION
+     htmltext reads FILE or standard input when FILE is omitted or is
+     a single dash. It writes printable ASCII text to standard output.
+     Paragraphs, headings, list items and table rows start on new lines.
+     HTML attributes, comments, titles, scripts and styles are skipped.
+
+     The named entities amp, lt, gt, quot, apos and nbsp are decoded.
+     Decimal and hexadecimal numeric entities for printable ASCII are
+     decoded as well. Unrecognized entities are printed as written.
+
+EXAMPLES
+     htmltext /usr/www/index.html
+     fetch http://127.0.0.1/ | htmltext | fmt
+
+SEE ALSO
+     fetch(1), fmt(1), less(1)

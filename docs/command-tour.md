@@ -207,6 +207,10 @@ Named downloads replace the destination after the complete body arrives.
 Use `fetch -s URL` to request the size with HTTP HEAD and print the
 advertised byte count. [FreeBSD fetch(1)](https://man.freebsd.org/cgi/man.cgi?apropos=0&manpath=FreeBSD+9.2-RELEASE+and+Ports&query=fetch&sektion=1)
 
+Read an HTML page at the terminal with `fetch http://127.0.0.1/ | htmltext | fmt`.
+Use `htmltext /usr/www/index.html` to read the same page directly from disk.
+See `man htmltext` for the supported tags and character entities.
+
 Use `fetch -o /spool/demo.c ftp://192.0.2.1/pub/demo.c` for an anonymous
 binary FTP download. Use `fetch -s` to query the byte count with FTP SIZE.
 FTP URL paths support percent escapes such as `%20` for a space.

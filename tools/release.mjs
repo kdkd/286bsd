@@ -21,7 +21,7 @@ const serverOnly = serverOutput || xtideRelease;
 const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'join', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'bcd', 'caesar', 'calendar', 'column', 'comm', 'compress', 'diff', 'du', 'factor', 'fish', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'ident', 'install', 'lam', 'locate', 'locate.code', 'look', 'm4', 'morse', 'nl', 'npxbench', 'number', 'paste', 'patch', 'pax', 'pig', 'pom', 'ppt', 'primes', 'quiz', 'random', 'realpath', 'rev', 'reversi', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
+const extraPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'bcd', 'caesar', 'calendar', 'column', 'comm', 'compress', 'diff', 'du', 'factor', 'fish', 'fortune', 'getconf', 'getopt', 'hangman', 'hd', 'htmltext', 'ident', 'install', 'lam', 'locate', 'locate.code', 'look', 'm4', 'morse', 'nl', 'npxbench', 'number', 'paste', 'patch', 'pax', 'pig', 'pom', 'ppt', 'primes', 'quiz', 'random', 'realpath', 'rev', 'reversi', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
 const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'column', 'comm', 'compress', 'cron', 'crontab', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'fetch-data', 'fetch-http', 'finger', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'gopher', 'gopherd', 'guesthttpd', 'hangman', 'hd', 'httpd', 'install', 'irc', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'pig', 'pom', 'ppt', 'primes', 'printf', 'rdate', 'rev', 'reversi', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpd', 'tftpput', 'timeserver', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
 const workstationPrograms = [...new Set([...ports, ...extraPorts, 'locate.updatedb', 'rgrep', 'tr'])];
 const serverPrograms = [...new Set([...workstationPrograms, ...serverPorts])];
@@ -190,6 +190,13 @@ async function bootImage(name, check, ram = '1M', snapshot = false) {
   }
 }
 
+async function runInstaller(command, line) {
+  const log = await command(line);
+  const status = await command('echo $?');
+  assert.match(status, /\r\n0\r\n/, log + status);
+  return log;
+}
+
 async function checkDigests(command) {
   for (const input of ['', 'abc', 'x'.repeat(56), 'x'.repeat(64)]) {
     const digest = createHash('sha256').update(input).digest('hex');
@@ -285,11 +292,10 @@ async function installWorkstation(image) {
     await command('cc hello.c', 'bytes of 80286 code');
     await command('./a.out', '\r\nHello from the 80286.\r\n');
     await command('srcmount', 'Mounted read-only /usr/src overlay');
-    const installed = await command('sh /usr/src/ports/install-workstation.sh');
+    const installed = await runInstaller(command, 'sh /usr/src/ports/install-workstation.sh');
     for (const name of [...ports, ...extraPorts, 'tr']) {
       assert.ok(installed.includes('cc: wrote /spool/bin/' + name), installed);
     }
-    await command('echo $?', '\r\n0\r\n');
     await command('write /root/rc export PATH=' + releasePath);
     await command('halt', 'System halted', false);
   });
@@ -323,6 +329,9 @@ async function installWorkstation(image) {
     await command("jot -c -s '' 3 x z", '\r\nxyz\r\n');
     await command("jot -w '%d%s' 3", 'usage: jot');
     await command('echo $?', '\r\n1\r\n');
+    await command('man htmltext | head -n 1', '\r\nHTMLTEXT(1)');
+    await command("printf '%s' '<h1>286BSD</h1><script>hidden</script><p>2 &lt; 3 &amp; &#x41;</p>' | htmltext",
+      '\r\n286BSD\r\n2 < 3 & A\r\n');
     await command('man rev | head -n 1', '\r\nREV(1)  286BSD General Commands\r\n');
     await command('man uuencode | head -n 1', '\r\nUUENCODE(1)  286BSD General Commands\r\n');
     await command("printf 'x' | uuencode -m sample", 'begin-base64 644 sample\r\neA==\r\n====');
@@ -707,8 +716,7 @@ try {
   const compiled = mkdtempSync(join(staging, 'server-programs.'));
   await bootImage(serverImage, async (command) => {
     await command('srcmount', 'Mounted read-only /usr/src overlay');
-    await command('sh /usr/src/ports/install-workstation.sh');
-    await command('echo $?', '\r\n0\r\n');
+    await runInstaller(command, 'sh /usr/src/ports/install-workstation.sh');
     await command('halt', 'System halted', false);
   });
   // Export the workstation tools before compiling the network tools so
@@ -722,11 +730,10 @@ try {
     await command('echo $?', '\r\n0\r\n');
     await command('cp /usr/src/examples/gopher/welcome.txt /usr/gopher/welcome.txt');
     await command('echo $?', '\r\n0\r\n');
-    const installed = await command('sh /usr/src/ports/install-server.sh -n');
+    const installed = await runInstaller(command, 'sh /usr/src/ports/install-server.sh -n');
     for (const name of networkPrograms.filter(name => name !== 'crontab')) {
       assert.ok(installed.includes('cc: wrote /spool/bin/' + name + '\r\n'), installed);
     }
-    await command('echo $?', '\r\n0\r\n');
     await command('test -x /spool/bin/crontab && echo installed-crontab', '\r\ninstalled-crontab\r\n');
     await command('write /root/rc export PATH=' + releasePath);
     if (xtideRelease) {
@@ -905,6 +912,8 @@ try {
     await command('test -w /usr/www/index.html && echo writable-site', '\r\nwritable-site\r\n');
     await command('fetch -o /tmp/site http://127.0.0.1/');
     await command('cmp -s /tmp/site /usr/www/index.html && echo served-site', '\r\nserved-site\r\n');
+    await command('fetch http://127.0.0.1/ | htmltext',
+      '\r\nThis page is served by 286BSD, a BSD-style system for the Intel 80286.\r\n');
     await command('mkdir /usr/autoconf-demo');
     await command('cd /usr/autoconf-demo');
     for (const name of ['configure', 'Makefile.in', 'hello.c']) {
