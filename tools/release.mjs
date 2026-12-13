@@ -159,10 +159,8 @@ async function bootImage(name, check, ram = '1M', snapshot = false) {
   ], { stdio: ['pipe', 'pipe', 'inherit'] });
   let error;
   guest.on('error', (failure) => { error = failure; });
-  guest.stdin.on('error', (failure) => { error = failure; });
+  guest.stdin.on('error', (failure) => { error ??= failure; });
   const closed = new Promise((done) => guest.once('close', done));
-  let stopped = false;
-  guest.once('close', () => { stopped = true; });
   let output = '';
   guest.stdout.setEncoding('latin1');
   guest.stdout.on('data', (chunk) => { output += chunk; });
@@ -170,12 +168,15 @@ async function bootImage(name, check, ram = '1M', snapshot = false) {
   async function expect(fragment, prompt = true) {
     const deadline = Date.now() + 30000;
     do {
-      if (error) throw error;
       if (output.includes(fragment) && (!prompt || output.endsWith('at286% '))) return output;
-      if (stopped) break;
+      if (guest.exitCode !== null || guest.signalCode !== null) {
+        const reason = guest.signalCode ?? 'status ' + guest.exitCode;
+        throw new Error(`${name}: QEMU exited with ${reason} waiting for ${JSON.stringify(fragment)}: ${output.slice(-1400)}`);
+      }
+      if (error) throw error;
       await pause(20);
     } while (Date.now() < deadline);
-    throw new Error(`Waiting for ${JSON.stringify(fragment)}: ${output.slice(-1400)}`);
+    throw new Error(`${name}: timed out waiting for ${JSON.stringify(fragment)}: ${output.slice(-1400)}`);
   }
 
   try {
