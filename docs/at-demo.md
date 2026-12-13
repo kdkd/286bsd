@@ -404,6 +404,15 @@ XTIDE at `0x300`, and serial at `0x2f8`. It started the server on the
 NE2000 at `0x320`, served the root console at 9600 baud, and accepted
 a guest Telnet login. The clock showed `2026-12-13 07:09:43 UTC` at boot.
 
+The next polling build booted as `ZUDNET.COM /B:9600 /I:ZUDNEW.IMG`.
+FreeDOS `SPOOLGET /R` refreshed the bundled programs and kept local
+files, including the 422-byte home page and the installed `gsort`.
+The previous `ZCT` pair stayed on the CF card as a recovery option.
+The AT served the same home page over HTTP and the native TFTP daemon
+on port 69. A swapped-out `syslogd` stayed on disk through traffic to
+another port and paged in to log a datagram sent to port 514. Both
+checks completed with zero ATA transfer errors.
+
 In another guest Telnet session, `cc` built `quiz` into a 2,793-byte
 executable in 3.20 seconds. It accepted a corrected answer at the
 terminal and read the bundled questions from CF. On an image with the
