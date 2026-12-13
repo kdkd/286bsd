@@ -15,6 +15,7 @@ import {
 } from './cf-layout.mjs';
 import { makeZStory, storyTitle, storyLine, storySignal } from './z-story.mjs';
 import { decodeUu } from './uu.mjs';
+import { verifySourceCache } from './source-cache-test.mjs';
 
 const [, , freedos, qemu = 'qemu-system-i386', network = '0', releaseDir] = process.argv;
 assert.ok(freedos, 'Pass the FreeDOS boot floppy image');
@@ -24,6 +25,7 @@ const nativeServer = process.env.BSD286_TEST_NATIVE_SERVER === '1';
 const nativeXtide = process.env.BSD286_TEST_NATIVE_XTIDE === '1';
 const nativeNetAdmin = process.env.BSD286_TEST_NATIVE_NET_ADMIN === '1';
 const nativeServerShell = process.env.BSD286_TEST_NATIVE_SERVER_SHELL === '1';
+const sourceCache = process.env.BSD286_TEST_SOURCE_CACHE === '1';
 const relocateResident = process.env.BSD286_TEST_RESIDENT_RELOCATION === '1';
 const nativeNetStore = nativeNetAdmin || process.env.BSD286_TEST_NATIVE_NET_STORE === '1';
 const spoolPack = process.env.BSD286_TEST_SPOOLPACK === '1';
@@ -297,6 +299,26 @@ async function setupDos() {
     run(process.execPath, ['tools/mkbuilddisk.mjs', '--cf-wide', image, loader, listing, shell,
       ...(net ? [] : ['build/shell-cf-split.bin'])]);
   }
+}
+
+async function checkSourceCache() {
+  assert.ok(net && releaseDir, 'Pass the optional DOS source cache build directory');
+  run('mcopy', ['-i', fatImage, image, '::']);
+  run('mcopy', ['-i', fatImage, 'build/286BSDCF-SPLIT.COM', '::STOCK.COM']);
+  run('mcopy', ['-i', fatImage, loader, '::CACHED.COM']);
+  await verifySourceCache(async (variant, ram, commands) => {
+    const startup = textFile('AUTOEXEC.BAT', [
+      '@echo off', 'CTTY COM1', `C:\\${variant.toUpperCase()}.COM /B:9600 /I:${imageName}`,
+    ]);
+    run('mcopy', ['-o', '-i', fatImage, startup, '::']);
+    const transcript = [];
+    await boot(false, async (expect, commandLine) => {
+      await expect('rootfs: ' + imageName + ' on DOS CF');
+      for (const command of commands) transcript.push(await commandLine(command, prompt));
+    }, ram, disk, false, false);
+    console.log(`Booted the ${variant} DOS loader with ${ram} RAM`);
+    return transcript.join('\n');
+  });
 }
 
 async function checkNativeKernel() {
@@ -1362,9 +1384,10 @@ async function checkDosCf() {
 let passed = false;
 try {
   if (trace) console.log('FreeDOS test files in ' + scratch);
-  if (net || nativeServer || nativeServerShell) httpPort = await availablePort();
+  if ((net && !sourceCache) || nativeServer || nativeServerShell) httpPort = await availablePort();
   await setupDos();
-  if (nativeServerShell) await checkNativeServerShell();
+  if (sourceCache) await checkSourceCache();
+  else if (nativeServerShell) await checkNativeServerShell();
   else if (spoolPack || process.env.BSD286_TEST_SPOOLGET === '1') await checkSpoolExport();
   else if (process.env.BSD286_TEST_NATIVE_KERNEL === '1') await checkNativeKernel();
   else await checkDosCf();

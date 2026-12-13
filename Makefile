@@ -285,20 +285,24 @@ test-ram-cache:
 	    $(NODE) tools/ram-cache-test.mjs "$(QEMU)" "$$scratch/disk.img"
 
 
-.PHONY: cf-server-cache test-source-cache dos-cf-xtide-source-cache
-cf-server-cache:
-	$(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 CF_VT_SWAP=0 \
-	    CF_COM=build/286SRCCF.COM CF_LISTING=build/kernel-src-cache.lst \
-	    DISK="$(or $(DISK),build/cf-server-cache.img)"
+.PHONY: test-source-cache dos-cf-source-cache dos-cf-xtide-source-cache
 
 build/286SRCCF.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-cf-split.inc | build
 	$(NASM) -DNE2K_BASE=$(NE2K_BASE) -DCF_ROOT=1 -DCF_SPLIT_SHELL=1 -DCF_SRC_CACHE=1 \
 	    '-DSHELL_INCLUDE="shell-cf-split.inc"' -I src/ -I build/ -f bin -l build/kernel-src-cache.lst -o $@ $<
 	@printf '%s\n' "$(NE2K_BASE)" > "$@.ne2k-base"
 
-dos-cf-xtide-source-cache: build/xtide-src-cache/286NET.COM build/shell-cf-split.bin
+dos-cf-source-cache: build/286BSDCF-SPLIT.COM build/286SRCCF.COM build/shell-cf-split.bin
+	@test "$$(wc -c < build/286SRCCF.COM)" -le 65280
+	@mkdir -p build/dos-src-cache
+	$(NODE) tools/mkbuilddisk.mjs --cf-wide "$(or $(DISK),build/dos-src-cache/286NET.IMG)" \
+	    $< build/kernel-cf-split.lst build/shell-cf-split.bin
+	cp build/286SRCCF.COM build/dos-src-cache/286NET.COM
+
+dos-cf-xtide-source-cache: build/xtide/286NET.COM build/xtide-src-cache/286NET.COM build/shell-cf-split.bin
+	@test "$$(wc -c < build/xtide-src-cache/286NET.COM)" -le 65280
 	$(NODE) tools/mkbuilddisk.mjs --cf-wide "$(or $(DISK),build/xtide-src-cache/286NET.IMG)" \
-	    $< build/xtide-src-cache/kernel.lst build/shell-cf-split.bin
+	    $< build/xtide/kernel.lst build/shell-cf-split.bin
 
 build/xtide-src-cache/286NET.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-cf-split.inc | build
 	@mkdir -p "$(@D)"
@@ -311,10 +315,11 @@ build/xtide-src-cache/286NET.COM: rebuild-xtide-kernel
 endif
 
 test-source-cache:
+	@test -n "$(FREEDOS_IMG)" || { echo "Set FREEDOS_IMG to a bootable FreeDOS floppy image."; exit 1; }
 	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
-	    $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 CF_VT_SWAP=0 DISK="$$scratch/stock.img" && \
-	    $(MAKE) cf-server-cache DISK="$$scratch/cached.img" && \
-	    $(NODE) tools/source-cache-test.mjs "$(QEMU)" "$$scratch/stock.img" "$$scratch/cached.img"
+	    $(MAKE) dos-cf-source-cache DISK="$$scratch/286NET.IMG" && \
+	    cp build/dos-src-cache/286NET.COM "$$scratch/286NET.COM" && \
+	    BSD286_TEST_SOURCE_CACHE=1 $(MAKE) test-dos-cf CF_NET=1 DOS_RELEASE_DIR="$$scratch"
 
 run-cf:
 	$(QEMU) $(QEMU_CF) $(if $(filter 1,$(CF_NET)),$(QEMU_NET)) \

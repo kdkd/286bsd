@@ -146,17 +146,18 @@ to the card and launch `286DOS.COM` from DOS.
 ## Server source index in extended RAM
 
 The optional server cache loads each source index sector when a lookup
-first uses it. Both QEMU variants used three ATA reads to remount
-`/usr/src`. With the extended cache, the first source-tree walk used
-104 ATA reads and the repeat used 24. The conventional one-sector cache
-used 116 for each walk. File data also loads on demand.
+first uses it. Repeated source-tree walks and file lookups can reuse
+these sectors. In a FreeDOS boot with 8 MiB in QEMU, a repeated source
+tree walk took 24 ATA reads with the cache and 119 with the stock
+loader. A repeated file checksum took 15 reads with the cache and 21
+with the stock loader. File data also loads on demand.
 
 ```sh
-make cf-server-cache
-make run-cf CF_NET=1 CF_RAM=6M DISK=build/cf-server-cache.img
+make dos-cf-source-cache
+make test-source-cache FREEDOS_IMG=/path/to/x86BOOT.img
 ```
 
-With working A20 and at least 3,520 KiB of extended RAM, the cache uses
+With working A20 and at least 3,648 KiB of extended RAM, the cache uses
 one 64 KiB bank above the shell overlay cache. Larger overlay sets
 require another 64 KiB.
 `top -b` counts the bank as kernel memory. `srcmount` discards the
@@ -164,17 +165,21 @@ cached sectors. The standard one-sector lookup works with less RAM or
 when a cache fill fails. `make test-source-cache` checks both memory
 configurations.
 
-Run `make dos-cf-xtide-source-cache` for a FreeDOS launch on XTIDE.
-Copy the matching `286NET.COM` and `286NET.IMG` from
-`build/xtide-src-cache` to the DOS drive. A loader-only native build
-can also use `-DCF_SRC_CACHE` with the target controller and network
-flags. Use the standard server flags for `buildworld` and `installworld`.
-The cache-enabled linked loader exceeds the 127-sector CF boot area.
+For ATA, copy `286NET.COM` and `286NET.IMG` from `build/dos-src-cache`
+to the FreeDOS drive. For XTIDE, run `make dos-cf-xtide-source-cache`
+and copy the pair from `build/xtide-src-cache`. Launch `286NET.COM`
+from FreeDOS. The cache-enabled COM fits the DOS loader limit. The
+companion image carries the stock kernel in its 127-sector CF boot
+area and as the target for `make bootstrap`.
+
+A loader-only native build can use `-DCF_SRC_CACHE` with the target
+controller and network flags. Use the standard server flags for
+`buildworld` and `installworld`.
 
 ## Server shell overlays in extended RAM
 
 The server reserves 128 KiB for shell overlays when A20 works and the
-BIOS reports at least 3,456 KiB of extended memory. Larger overlay sets
+BIOS reports at least 3,584 KiB of extended memory. Larger overlay sets
 use 192 KiB and require another 64 KiB of extended memory. The kernel
 loads each overlay from CF on first use, verifies its checksum, and
 keeps the verified bytes for later commands and other shell sessions.
