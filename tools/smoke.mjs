@@ -2572,12 +2572,12 @@ async function runTests() {
     assert.match(serial, /cpu0: i386\+, 16-bit protected mode/);
     assert.match(serial, /bios0: model 0x[\da-f]{2}, ROM date /);
     assert.match(serial, /\r\nbios0: floppy [0-4], serial [0-7], parallel [0-3]\r\n/);
-    assert.match(serial, /cpu0: PIT clock estimate unavailable/);
+    assert.match(serial, /cpu0: PIT estimate unavailable/);
     await command('sysctl -n hw.model hw.clockrate hw.ncpu', '\r\ni386+ AT\r\n0\r\n1\r\n');
     const macAddress = guestMac.toString('hex').match(/../g).join(':');
     const ethernet = 'polled ISA Ethernet, ether ' + macAddress + '\r\n';
     assert.ok(serial.includes(ethernet), serial);
-    const bootMessages = await command('dmesg', 'cpu0: PIT clock estimate unavailable');
+    const bootMessages = await command('dmesg', 'cpu0: PIT estimate unavailable');
     assert.ok(bootMessages.includes(ethernet), bootMessages);
   }
   await command('sysctl -a', 'hw.ncpu: 1');
@@ -3325,7 +3325,7 @@ async function runTests() {
   tcp(reconnected, 24, Buffer.from('ed reconnect.txt\r\n'));
   await waitFor('home editor', () => reconnected.terminal.endsWith('* '));
   await command('write second.txt from a parallel login', 'at286% ', secondGuest);
-  await command('wq', 'home changed in another login', reconnected);
+  await command('wq', 'home changed, retry', reconnected);
   await command('cat second.txt', 'from a parallel login', reconnected);
   await command('rm second.txt', 'at286% ', reconnected);
   await command('rm reconnect.txt', 'at286% ', reconnected);

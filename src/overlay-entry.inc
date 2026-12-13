@@ -307,7 +307,7 @@ overlay_execute:
     pop ax
     ret
 
-overlay_failure db "Command could not be loaded from CF",13,10,0
+overlay_failure db "Cannot load CF command",13,10,0
 overlay_current db 0
 listing_consumer dw 0
 ls_directory_only db 0

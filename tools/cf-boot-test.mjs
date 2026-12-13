@@ -1126,7 +1126,10 @@ async function checkCatalogTextSwap(serial, diskLayout) {
   const packed = join(scratch, 'catalog-swap.img');
   const compiled = join(programs, 'swap-probe');
   const executable = '/usr/local/bin/swap-probe';
+  const script = Buffer.from('#!/bin/sh\necho sector-spanning interpreter\n');
+  const scriptStorage = Buffer.concat([script, Buffer.alloc(2 * sectorBytes, 32)]);
   mkdirSync(programs);
+  writeFileSync(join(programs, 'split-script'), scriptStorage);
   const lines = ['static int value=40;',
     'int main(void){value=value+2; sleep(4); puts("CF worker resumed"); return value-42'];
   for (let term = 0; term < 1040; term += 24) {
@@ -1147,6 +1150,19 @@ async function checkCatalogTextSwap(serial, diskLayout) {
     });
     execFileSync(process.execPath, ['tools/mkcfboot.mjs', packed, 'build/cf-mbr.bin', raw]);
     const image = readFileSync(packed);
+    const partition = image.readUInt32LE(454);
+    const index = (partition + sourceLba + 1) * sectorBytes;
+    const record = image.indexOf(Buffer.from('/usr/local/bin/split-script\0'), index) - 1;
+    const oldStart = image.indexOf(scriptStorage);
+    assert.ok(record >= index && (record - index) % 64 === 0 && oldStart > index);
+    // Move the interpreter line to five bytes before a sector boundary.
+    let newStart = (Math.floor(oldStart / sectorBytes) + 1) * sectorBytes - 5;
+    if (newStart < oldStart) newStart += sectorBytes;
+    assert.ok(newStart + script.length <= oldStart + scriptStorage.length);
+    script.copy(image, newStart);
+    image[record + 59] = (sectorBytes - 5) & 255;
+    image.writeUInt16LE(script.length, record + 60);
+    image.writeUInt16LE((Math.floor(newStart / sectorBytes) - partition) | 0x8000, record + 62);
     const program = readFileSync(compiled);
     const start = image.indexOf(program);
     assert.ok(start > 0 && program.readUInt16LE(2) > 3072);
@@ -1154,6 +1170,8 @@ async function checkCatalogTextSwap(serial, diskLayout) {
     writeFileSync(disk, image);
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
+      await command('which split-script', '\r\n/usr/local/bin/split-script\r\n');
+      await command('split-script', '\r\nsector-spanning interpreter\r\n');
       await command('write /spool/relay.c int main(void){return execl("' + executable + '","swap-probe",0);}', prompt);
       await command('cc -o /spool/relay /spool/relay.c', 'cc: wrote /spool/relay');
       const count = output => Number(output.match(/sectors written (\d+)/)[1]);
@@ -6398,7 +6416,7 @@ async function checkMakeConditionals(serial) {
     for (const name of ['condition-bad.mk', 'condition-open.mk', 'condition-elif.mk',
       'condition-operator.mk', 'condition-overflow.mk', 'condition-relational.mk',
       'condition-empty-invalid.mk', 'condition-path-invalid.mk']) {
-      const result = await command(`make -f /spool/${name}`, 'make: missing or invalid build rule');
+      const result = await command(`make -f /spool/${name}`, 'make: bad or missing rule');
       assert.doesNotMatch(result, /\r\nunexpected\r\n/);
       await command('echo $?', '\r\n1\r\n');
     }
@@ -6467,7 +6485,7 @@ async function checkMakeIncludes(serial) {
     await command('make', 'cc: wrote /spool/from-fragments');
     await command('make -f /spool/mk-at-limit', '\r\nmanifest at limit\r\n');
     await command('make -f /spool/mk-comment-over-limit', '\r\nmanifest at limit\r\n');
-    await command('make -f /spool/mk-cli-limit VALUE=overflow', 'make: missing or invalid build rule');
+    await command('make -f /spool/mk-cli-limit VALUE=overflow', 'make: bad or missing rule');
     await command('echo $?', '\r\n1\r\n');
     await command('make -f /spool/mk-cli-limit', '\r\nmanifest at limit\r\n');
     await command('make -f /spool/mk-opt', '\r\noptional -D SECOND_FLAG\r\n');
@@ -6494,14 +6512,14 @@ async function checkMakeIncludes(serial) {
       'SELECTED -v KEEP -v MODE -v REMOVE', '\r\n1\r\n1\r\nlocal\r\n\r\n');
     await command('make -D MODE -f /spool/mk-defined -v MODE MODE=cli', '\r\ncli\r\n');
     await command('make -f /spool/mk-defined -v SELECTED -v KEEP', '\r\noff\r\ndefault\r\n');
-    await command('make -f path.mk -V COMMON', 'make: missing or invalid build rule');
+    await command('make -f path.mk -V COMMON', 'make: bad or missing rule');
     await command('echo $?', '\r\n1\r\n');
     for (const options of ['-I', '-m ""', '-I / -I / -I / -I / -I /', '-D', '-D bad=1']) {
       await command('make ' + options, 'usage: make');
       await command('echo $?', '\r\n1\r\n');
     }
     for (const name of ['mk-missing', 'mk-cycle', 'mk-long', 'mk-over-limit', 'mk-opt-cycle', 'mk-opt-bad', 'mk-angle-bad']) {
-      await command('make -f /spool/' + name, 'make: missing or invalid build rule');
+      await command('make -f /spool/' + name, 'make: bad or missing rule');
       await command('echo $?', '\r\n1\r\n');
     }
     await command('/spool/from-fragments', prompt);
@@ -7291,7 +7309,7 @@ async function checkRedirectedScript(serial) {
       await command('echo $?', '\r\n37\r\n');
       await command('cat /spool/redirected-out', output + output.slice(2));
       await command('cat /spool/redirected-inner', '\r\n$NAME stays literal\r\n');
-      await command('cat /usr/share/man/whatis > /tmp/too-big', 'Read-only filesystem, bad path, or full');
+      await command('cat /usr/share/man/whatis > /tmp/too-big', 'Read-only, bad path, or full');
       await command('echo $?', '\r\n1\r\n');
       await command('wc -c /tmp/too-big', '\r\n511 /tmp/too-big\r\n');
     });
@@ -12230,7 +12248,7 @@ try {
       writeFileSync(disk, bytes);
       await withGuest(serial, async (guest, expect, command) => {
         await expect(prompt);
-        await command('cc /spool/source.c', 'Command could not be loaded from CF');
+        await command('cc /spool/source.c', 'Cannot load CF command');
         await command('echo $?', '\r\n1\r\n');
         if (overlays.some(({ label }) => label === 'shell_assembler_overlay')) {
           await command('write /root/recovery.s mov ax, 43', prompt);
@@ -12254,7 +12272,7 @@ try {
       writeFileSync(disk, bytes);
       await withGuest(serial, async (_guest, expect, command) => {
         await expect(prompt);
-        await command('make kernel /usr/src/sys/i286/clock.s', 'Command could not be loaded from CF');
+        await command('make kernel /usr/src/sys/i286/clock.s', 'Cannot load CF command');
         await command('echo $?', '\r\n1\r\n');
         await command('cc /spool/source.c', 'bytes of 80286 code');
         await command('./a.out', prompt);
@@ -12287,10 +12305,10 @@ try {
       writeFileSync(disk, bytes);
       await withGuest(serial, async (_guest, expect, command) => {
         await expect(prompt);
-        await command('less /etc/services', 'Command could not be loaded from CF');
+        await command('less /etc/services', 'Cannot load CF command');
         await command('echo $?', '\r\n1\r\n');
-        await command('man 1 sh', 'Command could not be loaded from CF');
-        await command('test -f /etc/passwd', 'Command could not be loaded from CF');
+        await command('man 1 sh', 'Cannot load CF command');
+        await command('test -f /etc/passwd', 'Cannot load CF command');
         await command('man 1 sh | head -n 1', 'SH(1)  286BSD General Commands');
         await command('top -b', 'PID USERNAME STATE');
         await command('echo abc | rev', '\r\ncba\r\n');
@@ -12305,7 +12323,7 @@ try {
       writeFileSync(disk, bytes);
       await withGuest(serial, async (guest, expect, command) => {
         await expect(prompt);
-        await command('sort /etc/passwd', 'Command could not be loaded from CF');
+        await command('sort /etc/passwd', 'Cannot load CF command');
         await command('echo $?', '\r\n1\r\n');
         await command('md5 -q /spool/source.c', '\r\n' + createHash('md5')
           .update(readFileSync(sourceFile)).digest('hex') + '\r\n');
@@ -12327,9 +12345,9 @@ try {
       writeFileSync(disk, bytes);
       await withGuest(serial, async (_guest, expect, command) => {
         await expect(prompt);
-        await command('md5 /etc/passwd', 'Command could not be loaded from CF');
+        await command('md5 /etc/passwd', 'Cannot load CF command');
         await command('echo $?', '\r\n1\r\n');
-        await command('ifconfig lo0', 'Command could not be loaded from CF');
+        await command('ifconfig lo0', 'Cannot load CF command');
         await command('file /etc/passwd', '\r\n/etc/passwd: text\r\n');
         await command('sort /etc/passwd', 'root:');
       });
@@ -12343,7 +12361,7 @@ try {
       writeFileSync(disk, bytes);
       await withGuest(serial, async (_guest, expect, command) => {
         await expect(prompt);
-        await command('make -f /usr/src/ports/Makefile.cf', 'Command could not be loaded from CF');
+        await command('make -f /usr/src/ports/Makefile.cf', 'Cannot load CF command');
         await command('echo $?', '\r\n1\r\n');
         await command('cc /spool/source.c', 'bytes of 80286 code');
         await command('./a.out', prompt);
@@ -12359,7 +12377,7 @@ try {
       writeFileSync(disk, bytes);
       await withGuest(serial, async (_guest, expect, command) => {
         await expect(prompt);
-        await command('cp /etc/passwd /tmp/failed-copy', 'Command could not be loaded from CF');
+        await command('cp /etc/passwd /tmp/failed-copy', 'Cannot load CF command');
         await command('echo $?', '\r\n1\r\n');
         await command('test -e /tmp/failed-copy', prompt);
         await command('echo $?', '\r\n1\r\n');
@@ -12376,7 +12394,7 @@ try {
       writeFileSync(disk, bytes);
       await withGuest(serial, async (_guest, expect, command) => {
         await expect(prompt);
-        await command('read WORD', 'Command could not be loaded from CF');
+        await command('read WORD', 'Cannot load CF command');
         await command('echo $?', '\r\n1\r\n');
         await command('test -f /etc/passwd', prompt);
         await command('echo $?', '\r\n0\r\n');

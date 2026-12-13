@@ -1104,7 +1104,7 @@ make_kernel_space db "kernel ",0
 make_kernel_space db "kernel ",0
 make_usage db "usage: make [-f FILE] [TARGET | world | buildkernel | kernel SOURCE]",13,10,0
 %endif
-make_manifest_error db "make: missing or invalid build rule",13,10,0
+make_manifest_error db "make: bad or missing rule",13,10,0
 make_manifest_path db "/usr/src/"
 make_local_path db "Makefile",0
 %ifndef CF_COMMAND_OVERLAYS

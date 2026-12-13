@@ -403,7 +403,7 @@ async function checkNativeKernel() {
   if (nativeNetAdmin) {
     const checkRejected = () => boot(false, async (expect, commandLine) => {
       await expect(mounted);
-      await commandLine('uname -v', 'Command could not be loaded from CF');
+      await commandLine('uname -v', 'Cannot load CF command');
       await commandLine('echo $?', '\r\n1\r\n');
       await commandLine('echo shell-ok', '\r\nshell-ok\r\n');
     }, '1M', disk, false, true);
@@ -905,7 +905,7 @@ async function checkNativeServerShell() {
     assert.match(await command('echo $?', prompt), /\r\n0\r\n/, local);
     console.log('Native language overlay rebuilt and relinked.');
     if (relocateResident) {
-      await command("sed 's/login, retry/login, retry now/' /usr/src/sys/kern/user.inc > user.inc", prompt);
+      await command("sed 's/home changed, retry/home changed, retry now/' /usr/src/sys/kern/user.inc > user.inc", prompt);
       if (stockEnd < sectors * sectorBytes) {
         await command('append user.inc times ' + (stockEnd - bytes + 8) + ' db 0', prompt);
         await command('echo $?', '\r\n0\r\n');
@@ -961,7 +961,7 @@ async function checkNativeServerShell() {
     assert.ok(moved.length > bytes);
     if (stockEnd < sectors * sectorBytes) assert.ok(moved.length > stockEnd);
     assert.ok(moved.length <= sectors * sectorBytes);
-    assert.ok(moved.includes('home changed in another login, retry now'));
+    assert.ok(moved.includes('home changed, retry now'));
     assert.ok(!readFileSync(extract('net-obj/pager.ovl')).equals(readFileSync(extract('net-obj/pager.stock', 'old-pager'))));
   }
   assert.ok(readFileSync(extract('net-obj/language.ovl')).includes(editedHelp));
