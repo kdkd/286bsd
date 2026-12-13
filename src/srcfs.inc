@@ -42,6 +42,12 @@ proc_src_mount:
     mov word [src_cache_lba], 0
 %endif
     mov word [src_count], 0
+%ifdef CF_SRC_CACHE
+    mov di, src_index_map
+    xor ax, ax
+    mov cx, (src_index_map_end-src_index_map)/2
+    rep stosw
+%endif
 %ifndef CF_ROOT
     mov byte [src_from_dos], 0
     cmp word [dos_tree_length], 0
@@ -66,11 +72,7 @@ proc_src_mount:
     jne .invalid
     cmp byte [di+1], 0
     jne .invalid
-%ifdef CF_SRC_CACHE
-    and byte [swap_sector+26], 0x77                 ; ignore in-memory source flags
-%else
     and byte [swap_sector+26], ~SRC_PACKED
-%endif
     cmp byte [di], '1'
     je .layout
     cmp byte [di], '2'
@@ -119,14 +121,6 @@ proc_src_mount:
     mov [src_first], ax
     mov al, [swap_sector+26]
     mov [src_flags], al
-%ifdef CF_SRC_CACHE
-    cmp byte [src_index_available], 0
-    je .single_sector
-    call src_index_load
-    jc .single_sector
-    or byte [src_flags], SRC_INDEX_CACHED
-.single_sector:
-%endif
 %ifdef CF_ROOT
     mov word [src_extra_first], SRCFS_EXTRA_LBA
 %ifdef CF_COMMAND_OVERLAYS
@@ -611,13 +605,10 @@ src_vfs_position:
 ; SI is a checked record number. Return ES:SI at the cached record.
 src_record_address:
 %ifdef CF_SRC_CACHE
-    test byte [src_flags], SRC_INDEX_CACHED
+    cmp byte [src_index_available], 0
     jz .single_sector
-    push word SRC_CACHE_SEG
-    pop es
-    shl si, 6
-    clc
-    ret
+    call src_cached_record
+    jnc .error
 .single_sector:
 %endif
     mov ax, STORE_SEG
@@ -647,6 +638,44 @@ src_record_address:
     add si, SRC_CACHE_STORE
 .error:
     ret
+
+%ifdef CF_SRC_CACHE
+; Each validity bit covers one sector containing eight source records.
+src_cached_record:
+    pusha
+    push word SRC_CACHE_SEG
+    pop es
+    mov dx, si
+    shr dx, 3
+    mov bx, dx
+    shr bx, 3
+    mov cl, dl
+    and cl, 7
+    mov ah, 1
+    shl ah, cl
+    test [src_index_map+bx], ah
+    jnz .ready
+    push bx
+    push ax
+    mov di, dx
+    shl di, 9
+    add dx, SRCFS_LBA+1
+    mov cx, 1
+    mov al, 0x20
+    call src_transfer
+    pop ax
+    pop bx
+    jc .failed
+    or [src_index_map+bx], ah
+.ready:
+    popa
+    shl si, 6
+    clc
+    ret
+.failed:
+    popa
+    ret
+%endif
 
 %ifdef CF_READ_ONLY_CACHE
 ; Read through the disk cache one source sector at a time.
@@ -727,6 +756,10 @@ src_boot_first resw 1
 %endif
 src_cache_lba resw 1
 src_flags resb 1
+%ifdef CF_SRC_CACHE
+src_index_map resb SRCFS_MAX/64
+src_index_map_end:
+%endif
 %ifndef CF_ROOT
 src_dos_end resw 1
 src_from_dos resb 1

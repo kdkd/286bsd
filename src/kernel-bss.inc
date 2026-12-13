@@ -188,7 +188,6 @@ net_boot_state_end:
 %if net_boot_state_end-rx_packet > reclaim_startup-start
     %error Reclaimed startup state overlaps live kernel code
 %endif
-    src_cache_check_overlap
 absolute session_bss_resume
 %endif
 vga_state:

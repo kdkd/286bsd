@@ -257,7 +257,7 @@ org 0x100
     %assign TSS_OFFSET (CLOCK_LINK_BASE+TTY_COUNT*CLOCK_MODULE_BYTES)
     %assign STACK_STATE_END (TSS_OFFSET+TSS_BYTES)
     %ifndef CF_SRC_CACHE
-        ; The source index loader can use this part of the startup prefix.
+        ; Leave room for the source index bitmap in the reclaimed prefix.
         %define PS2_IN_STARTUP 1
     %endif
 %else

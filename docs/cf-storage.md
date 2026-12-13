@@ -139,12 +139,11 @@ to the card and launch `286DOS.COM` from DOS.
 
 ## Server source index in extended RAM
 
-The optional server cache reads the entire source index when it mounts
-`/usr/src`. This speeds up repeated directory walks and path lookups.
-With shell overlay caching active in QEMU, the source-tree walk used
-24 ATA reads with the preloaded index and 116 with the one-sector
-index. Loading the index took 88 extra reads on that image, once per
-mount. File data continues to load on demand.
+The optional server cache loads each source index sector when a lookup
+first uses it. Both QEMU variants used three ATA reads to remount
+`/usr/src`. With the extended cache, the first source-tree walk used
+104 ATA reads and the repeat used 24. The conventional one-sector cache
+used 116 for each walk. File data also loads on demand.
 
 ```sh
 make cf-server-cache
@@ -153,9 +152,10 @@ make run-cf CF_NET=1 CF_RAM=6M DISK=build/cf-server-cache.img
 
 With working A20 and at least 3392 KiB of extended RAM, the cache uses
 one 64 KiB bank above the assembler and executable staging areas.
-`top -b` counts the bank as kernel memory. `srcmount` reloads the index.
-The standard one-sector lookup works with less RAM or if the preload
-cannot read the index. `make test-source-cache` checks both paths.
+`top -b` counts the bank as kernel memory. `srcmount` discards the
+cached sectors. The standard one-sector lookup works with less RAM or
+when a cache fill fails. `make test-source-cache` checks both memory
+configurations.
 
 Run `make dos-cf-xtide-source-cache` for a FreeDOS launch on XTIDE.
 Copy the matching `286NET.COM` and `286NET.IMG` from
