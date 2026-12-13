@@ -182,7 +182,10 @@ case_pattern_line:
     call asm_prefix
     jc .pattern
     cmp byte [si], ' '
-    ja .pattern
+    jbe .close
+    cmp byte [si], ';'
+    jne .pattern
+.close:
     add sp, 2
     call skip_spaces
     mov bx, [U(script_depth)]
@@ -395,8 +398,9 @@ case_inline_body:
     jb .scan
     ; The inline queue accepts commands only in script_body.
     mov di, U(script_body)
+    push di
     rep movsb
-    mov si, U(script_body)
+    pop si
 .scan:
     push si
     mov di, si
@@ -471,14 +475,15 @@ case_arm_end:
     jmp control_handled
 
 case_close:
-    call case_at_end
+    call control_after_close
+    jc script_conditional_error
+    cmp byte [si], 0
+    jne script_conditional_error
+    call case_check_depth
     jc script_conditional_error
     mov dl, [U(script_arms)+bx-2]
     jmp control_pop
 
-case_at_end:
-    cmp byte [si], 0
-    jne case_check_depth.bad
 case_check_depth:
     test bx, bx
     jz .bad

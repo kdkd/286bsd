@@ -6651,6 +6651,10 @@ async function checkCaseScripts(serial) {
       'case outer in', 'miss)', 'case poison in', '*) echo skipped ;;', 'esac', ';;',
       'outer) case inner in', 'inner) echo nested-case ;;', 'esac',
       'echo resumed outer arm', ';;', '*) echo skipped ;;', 'esac',
+      'case outer in', 'outer)', 'case inner in', 'inner) echo nested close ;;',
+      'esac ;;', '*) echo skipped ;;', 'esac; echo after nested close',
+      'case outer in', 'outer)', 'case inner in', 'inner)', 'echo implicit last arm',
+      'esac;;', 'esac; echo after implicit arm',
       'case cf in disk) echo "${UNSET:?skipped arm}";; cf) echo same-line; false;; *) echo skipped;; esac',
       'echo "same-line-status=$?"',
       'case cf in',
@@ -6704,6 +6708,7 @@ async function checkCaseScripts(serial) {
     assert.match(output, /\r\nexpanded wildcard\r\nprotected wildcard\r\nexpanded spaces and separators\r\nexpanded default\r\nselected before expansion\r\nlong literal pattern\r\n/);
     assert.match(output, /\r\nlong alternatives\r\nfallback after long alternatives\r\n256 matching alternatives\r\n/);
     assert.match(output, /\r\nnested-case\r\nresumed outer arm\r\n/);
+    assert.match(output, /\r\nnested close\r\nafter nested close\r\nimplicit last arm\r\nafter implicit arm\r\n/);
     assert.match(output, /\r\nsame-line\r\nsame-line-status=1\r\nmultiple arms\r\nnested inline\r\n/);
     assert.match(output, /\r\nclosed else\r\nclosed then\r\nopening parenthesis\r\nempty-case-status=0\r\n/);
     assert.match(output, /\r\ncaptured subject\r\ncaptured pipeline\r\nempty capture status=1\r\ninactive capture skipped\r\n/);

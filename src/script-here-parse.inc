@@ -171,8 +171,8 @@ script_join_lines:
     mov cx, di
     sub cx, si
     mov di, U(case_joined)
+    push di
     rep movsb
-    push word U(case_joined)
 .case_limit:
     mov cx, U(case_joined)+CASE_JOIN_MAX
     jmp .append

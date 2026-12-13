@@ -21,6 +21,8 @@ overlay_script_control:
     jne .next
     cmp word [di+2], U(control_close)
     je .matched
+    cmp word [di+2], U(case_close)
+    je .matched
     cmp word [di+2], U(control_for_done)
     jne .next
 .matched:
