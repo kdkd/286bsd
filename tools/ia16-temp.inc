@@ -124,3 +124,80 @@ temp_create:
 
 section .rodata.ia16_temp_alphabet progbits alloc noexec nowrite align=1
 ia16_temp_alphabet db "0123456789abcdefghijklmnopqrstuv"
+
+section .text.tmpfile progbits alloc exec nowrite align=1
+global tmpfile
+tmpfile:
+    push bp
+    mov bp, sp
+    push bx
+    push si
+    sub sp, IA16_TEMP_PATH_MAX
+    mov si, sp
+    push word .variable
+    call getenv
+    pop dx
+    mov bx, ax
+    test bx, bx
+    jz .default
+    cmp byte [bx], 0
+    jne .copy
+.default:
+    mov bx, .directory
+.copy:
+    push byte IA16_TEMP_PATH_MAX
+    push bx
+    push si
+    call strlcpy
+    add sp, 6
+    cmp ax, IA16_TEMP_PATH_MAX
+    jae .too_long
+    mov bx, si
+    add bx, ax
+    cmp byte [bx-1], '/'
+    mov bx, .template
+    jne .append
+    inc bx
+.append:
+    push byte IA16_TEMP_PATH_MAX
+    push bx
+    push si
+    call strlcat
+    add sp, 6
+    cmp ax, IA16_TEMP_PATH_MAX
+    jae .too_long
+    push si
+    call mkstemp
+    pop dx
+    test ax, ax
+    js .failed
+    mov bx, ax
+    push si
+    call unlink
+    pop dx
+    test ax, ax
+    jnz .unlink_failed
+    mov byte [bx+IA16_STREAM_FLAGS], 0
+    lea ax, [bx+1]              ; A FILE pointer encodes the descriptor plus one.
+    jmp .return
+.unlink_failed:
+    push bx
+    call close
+    pop dx
+    mov word [errno], 5          ; EIO
+    jmp .failed
+.too_long:
+    mov word [errno], 63         ; ENAMETOOLONG
+.failed:
+    xor ax, ax
+.return:
+    add sp, IA16_TEMP_PATH_MAX
+    pop si
+    pop bx
+    pop bp
+    ret
+
+section .rodata.tmpfile progbits alloc noexec nowrite align=1
+.variable db "TMPDIR",0
+.directory db "/tmp",0
+.template db "/.tmp.XXXXXX",0

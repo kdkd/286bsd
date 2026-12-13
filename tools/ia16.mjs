@@ -66,6 +66,7 @@ function writeLayout(directory) {
     '%define OPT_' + name + ' ' + constant('OPT_' + name)).join('\n');
   const socketAbi = ['SOCKET', 'BIND', 'SENDTO', 'RECVFROM', 'CONNECT', 'ACCEPT', 'POLL',
     'TICKS', 'YIELD'].map((name) => '%define SYS_' + name + ' ' + constant('SYS_' + name)).join('\n');
+  const streamFlags = layoutValue('worker_environment') + Number(constant('WORKER_ENV_BYTES'));
   // Reserve an allocator block for the linked BSS before calling main.
   const reserveBss = heapBss ? `
     extern __bss_bytes, __bss_block
@@ -305,10 +306,12 @@ chmod:
 %define IA16_ARGV ${layoutValue('worker_argv')}
 %include "ia16-errors.inc"
 %define IA16_STREAM_DESCRIPTORS ${constant('VFS_FDS')}+3
+%define IA16_STREAM_FLAGS ${streamFlags}
 %include "ia16-stream.inc"
 %define IA16_TEMP_MONOTONIC ${constant('SYS_MONOTONIC')}
 %define IA16_TEMP_SYSCALL ${constant('SYSCALL')}
 %define IA16_TEMP_OPEN (${constant('O_RDWR')} | ${constant('O_CREAT')} | ${constant('O_EXCL')})
+%define IA16_TEMP_PATH_MAX ${constant('FILE_NAME')}
 %include "ia16-temp.inc"
 
 section .text.clock_gettime progbits alloc exec nowrite align=1
@@ -969,7 +972,6 @@ SECTIONS {
     const syslog = readFileSync(new URL('./ia16-syslog.c', import.meta.url), 'ascii');
     writeFileSync(join(directory, 'syslog.c'),
       `#define LOG_MESSAGE_BYTES ${constant('LOG_MESSAGE_BYTES')}\n` + syslog);
-    const streamFlags = layoutValue('worker_environment') + Number(constant('WORKER_ENV_BYTES'));
     writeFileSync(join(directory, 'getline.c'),
       `#define NATIVE_STDIO_FLAGS ${streamFlags}\n#define NATIVE_STDIO_ERROR ${constant('STDIO_ERROR')}\n` + getline);
     const fgetln = readFileSync(new URL('./ia16-fgetln.c', import.meta.url), 'ascii');
