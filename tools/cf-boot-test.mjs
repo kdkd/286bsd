@@ -578,6 +578,7 @@ async function checkNativeRev(serial) {
   const fixtures = [
     ['rev small', Buffer.concat([small, Buffer.from('\r\n\nEND')])],
     ['-rev', Buffer.from('ABC')],
+    ['rev-stdin-ok', Buffer.from('CBA\n')],
     ['rev-small-ok', Buffer.concat([Buffer.from(small).reverse(), Buffer.from('\n\nDNE\nCBA\n')])],
     ['rev-large', Buffer.concat([large, Buffer.from('\r\n')])],
     ['rev-large-ok', Buffer.concat([Buffer.from(large).reverse(), Buffer.from('\n')])],
@@ -596,6 +597,8 @@ async function checkNativeRev(serial) {
       'rev: missing: cannot open');
     await command('echo $?', '\r\n1\r\n');
     await command('cmp /spool/rev-result /spool/rev-small-ok && echo rev-ok', '\r\nrev-ok\r\n');
+    await command('cat ./-rev | /spool/native-rev > /spool/rev-result', prompt);
+    await command('cmp /spool/rev-result /spool/rev-stdin-ok && echo rev-pipe-ok', '\r\nrev-pipe-ok\r\n');
     await command('/spool/native-rev /spool/rev-large > /spool/rev-result',
       'input line too long for available memory');
     await command('echo $?', '\r\n1\r\n');

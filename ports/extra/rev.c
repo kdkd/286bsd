@@ -1,5 +1,6 @@
 /* Line reversal in the style of FreeBSD 2.2.8 rev.
    Original and notice: /usr/src/freebsd-2.2.8/usr.bin/rev/rev.c. */
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,18 +15,29 @@ static int reverse_line(char *line, int length, int terminal)
         line[left++] = line[right];
         line[right--] = byte;
     }
-    if (fwrite(line, 1, length, stdout) != length) return 1;
-    if (terminal) return fwrite("\r\n", 1, 2, stdout) != 2;
-    return fwrite("\n", 1, 1, stdout) != 1;
+    if (terminal) {
+        if ((int)fwrite(line, 1, length, stdout) != length) return 1;
+        return fwrite("\r\n", 1, 2, stdout) != 2;
+    }
+    line[length++] = '\n';
+    return (int)fwrite(line, 1, length, stdout) != length;
 }
 
-static int reverse_stream(FILE *input, int terminal)
+static int reverse_stream(int fd, int terminal)
 {
+    unsigned char input[128];
     char local[513];
     char *line = local, *heap = NULL, *grown;
     int length = 0, capacity = sizeof(local) - 1, byte, result = 0;
+    int next = 0, available = 0;
 
-    while ((byte = fgetc(input)) != EOF) {
+    for (;;) {
+        if (next == available) {
+            available = read(fd, input, sizeof(input));
+            if (available <= 0) break;
+            next = 0;
+        }
+        byte = input[next++];
         if (byte == '\n') {
             if (length && line[length - 1] == '\r') length--;
             if (reverse_line(line, length, terminal)) {
@@ -58,7 +70,7 @@ static int reverse_stream(FILE *input, int terminal)
         }
     }
     if (!result) {
-        if (ferror(input)) result = 1;
+        if (available < 0) result = 1;
         else if (length > capacity) result = 3;
         else if (length && reverse_line(line, length, terminal)) result = 2;
     }
@@ -77,14 +89,13 @@ static int report(char *path, char *error)
 
 static int reverse_file(char *path, int terminal)
 {
-    FILE *input = stdin;
-    int result;
+    int fd = 0, result, named = path && strcmp(path, "-");
 
-    if (path && strcmp(path, "-")) input = fopen(path, "rb");
+    if (named) fd = open(path, O_RDONLY);
     if (!path) path = "stdin";
-    if (!input) return report(path, "cannot open\n");
-    result = reverse_stream(input, terminal);
-    if (input != stdin && fclose(input) && !result) result = 1;
+    if (fd < 0) return report(path, "cannot open\n");
+    result = reverse_stream(fd, terminal);
+    if (named && close(fd) && !result) result = 1;
     if (result == 1) return report(path, "read error\n");
     if (result == 2) return 2;
     if (result == 3) return report(path, "input line too long for available memory\n");
