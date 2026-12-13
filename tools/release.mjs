@@ -817,6 +817,7 @@ try {
     await command("printf '1\\n2\\n3\\n' | lam - -", '\r\n12\r\n3\r\n');
     await command('man -w lam', '\r\n/usr/man/man1/lam.1\r\n');
     await command('man lam | head -n 1', '\r\nLAM(1)');
+    await command('man cut | head -n 1', '\r\nCUT(1)');
     await command('man 8 timeserver | head -n 1', '\r\nTIMESERVER(8)');
     await command('rm /usr/lam-left /usr/lam-right');
     await command('basename -s .c /usr/src/one.c /root/two.c', '\r\none\r\ntwo\r\n');
@@ -943,7 +944,7 @@ try {
       '\r\nThis page is served by 286BSD, a BSD-style system for the Intel 80286.\r\n');
     await command('mkdir /usr/autoconf-demo');
     await command('cd /usr/autoconf-demo');
-    for (const name of ['configure', 'Makefile.in', 'hello.c']) {
+    for (const name of ['configure', 'Makefile.in', 'hello.c', 'config.guess', 'config.sub', 'install-sh']) {
       await command('cp /usr/src/examples/autoconf/' + name + ' .');
     }
     await command('export CC=cc');
@@ -952,6 +953,8 @@ try {
     await command('command -v configure', '\r\n./configure\r\n');
     const configured = await command('configure', 'creating Makefile');
     assert.match(configured, /checking whether the C compiler \(cc +\) works\.\.\. yes/);
+    assert.ok(configured.includes('checking host system type... i286-local-286bsd' + version));
+    await command("grep '^HOST=' Makefile", '\r\nHOST=i286-local-286bsd' + version + '\r\n');
     await command('make', 'cc: wrote buildhello');
     await command('./buildhello', '\r\nConfigured value 286\r\n');
     await command('echo $?', '\r\n0\r\n');

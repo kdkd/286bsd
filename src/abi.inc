@@ -83,7 +83,8 @@
     %define CF_SPOOL_SECTORS 11520
     %define CF_SPOOL_LEGACY_SOURCE_SECTORS 13312
     %define CF_SPOOL_WIDE_SECTORS 18688
-    %define CF_SPOOL_MAX_SECTORS 24064
+    ; Leave space before the alternate boot slot while growing /usr/src.
+    %define CF_SPOOL_MAX_SECTORS 24320
 %else
     %assign USER_BYTES 63*1024
     %define WORKER_BANKS (PROC_COUNT-TTY_COUNT)

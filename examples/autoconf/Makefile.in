@@ -1,5 +1,6 @@
 CC=@CC@
 DEFS=@DEFS@
+HOST=@host@
 all: buildhello
 buildhello: hello.c
 	$(CC) $(DEFS) -o $@ $<

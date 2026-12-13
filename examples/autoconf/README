@@ -8,17 +8,22 @@ into writable storage. The release includes expr and tr for configure.
     cp /usr/src/examples/autoconf/configure .
     cp /usr/src/examples/autoconf/Makefile.in .
     cp /usr/src/examples/autoconf/hello.c .
+    cp /usr/src/examples/autoconf/config.guess .
+    cp /usr/src/examples/autoconf/config.sub .
+    cp /usr/src/examples/autoconf/install-sh .
     export CC=cc
     sh configure
     make
     ./buildhello
 
-The program prints Configured value 286. Configure identifies cc,
-writes config.cache and config.status, and uses config.status to
-create Makefile. The C program checks for a definition from that file.
+The program prints Configured value 286. Configure detects the local
+host type, identifies cc, and creates Makefile through config.status.
+The Makefile records the host type i286-local-286bsd5.40 on release 5.40.
+The C program checks for a definition from that file.
 The shell prints usage messages for unsupported signal traps during
 configuration and continues through the build.
 
-The included configure is the output of GNU Autoconf 2.13 from
-configure.in. On a host with that version installed, run autoconf in
-this directory to regenerate it.
+To regenerate configure on a host with GNU Autoconf 2.13, run
+sh regenerate.sh. It wraps two helper calls in subshell groups so the
+286BSD shell can capture their output. The bundled config.guess detects
+286BSD. The GNU config.sub and install-sh include their original notices.

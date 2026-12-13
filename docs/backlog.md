@@ -156,9 +156,10 @@
   `cc` receives a compiler definition from `AC_DEFINE`. The CF shell saves
   execute permissions set by `chmod +x`. Signal traps beyond `EXIT`
   still need work.
-  The packaged CF images include the original generated script and
-  a project under `/usr/src/examples/autoconf`. The example's README
-  shows how to copy it into writable storage, configure it, and build it.
+  The packaged CF images include the project under
+  `/usr/src/examples/autoconf`. `AC_CANONICAL_HOST` records the i286 host
+  type in its Makefile. The example's README shows how to configure and
+  build it in writable storage.
   [GNU Autoconf archive](https://ftp.gnu.org/gnu/autoconf/)
 - Evaluate rsync and a small OpenSSL build after the toolchain can link
   larger programs. Measure cryptography and transfers on a physical 286.
