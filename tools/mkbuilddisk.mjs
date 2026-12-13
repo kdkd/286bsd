@@ -524,6 +524,7 @@ function writeSourceTree(fd, {
   mainLimit = spoolLba, tailLimit = volumeSectors, network = false,
 } = {}) {
   const records = [];
+  const man = '/usr/share/man/man1';
   function file(local, guest) {
     const bytes = readFileSync(local);
     const source = guest.startsWith('/usr/src/sys/kern/') || guest.startsWith('/usr/src/examples/') ||
@@ -565,12 +566,11 @@ function writeSourceTree(fd, {
     const file2c = '/usr.bin/file2c';
     records.push({ path: vendor + file2c, kind: 1 });
     file('vendor/freebsd-2.2.8' + file2c + '/file2c.c', vendor + file2c + '/file2c.c');
-    const man = '/usr/share/man/man1';
     if (compact) {
       records.push({ path: man, kind: 1 });
       for (const name of ['echo', 'ed', 'ls', 'uniq', 'yes']) file('manuals/' + name + '.1', man + '/' + name + '.1');
     } else {
-      const diskOnlyManuals = new Set([man + '/printf.1', man + '/wall.1']);
+      const diskOnlyManuals = new Set([man + '/cf', man + '/printf.1', man + '/wall.1']);
       tree('manuals', man, (path) => !diskOnlyManuals.has(path));
       records.push({ path: vendor + '/bin', kind: 1 });
       for (const name of ['cat', 'echo', 'sync']) {
@@ -602,7 +602,14 @@ function writeSourceTree(fd, {
       // The release archive carries the host Node.js tools.
       tree('tools', '/usr/src/tools', (path) => !path.endsWith('.mjs'));
     }
-    tree('manuals', '/usr/share/man/man1');
+    tree('manuals', man, path => path !== man + '/cf');
+    if (cfPartition) {
+      for (const entry of readdirSync('manuals/cf', { withFileTypes: true })) {
+        if (entry.isFile() && entry.name.endsWith('.1')) {
+          file('manuals/cf/' + entry.name, man + '/' + entry.name);
+        }
+      }
+    }
     for (const path of sourceBackedRootFiles) {
       records.push({ path, kind: 10, content: readFileSync('rootfs' + path) });
     }

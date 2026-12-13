@@ -12,16 +12,11 @@ as -o /spool/bin/pmcheck /usr/src/ports/pmcheck.s || exit 1
 cc -o /spool/bin/rev /usr/src/ports/extra/rev.c || exit 1
 cc -o /spool/bin/column /usr/src/ports/extra/column.c || exit 1
 cc -o /spool/bin/lam /usr/src/ports/extra/lam.c || exit 1
-mkdir -p /usr/man/man1 && cp /usr/src/ports/extra/lam.1 /usr/man/man1/lam.1 || exit 1
 cc -o /spool/bin/leave /usr/src/ports/extra/leave.c || exit 1
 cc -o /spool/bin/nl /usr/src/ports/extra/nl.c || exit 1
-cp /usr/src/ports/extra/nl.1 /usr/man/man1/nl.1 || exit 1
 cc -o /spool/bin/soelim /usr/src/ports/extra/soelim.c || exit 1
-cp /usr/src/ports/extra/soelim.1 /usr/man/man1/soelim.1 || exit 1
 cc -o /spool/bin/htmltext /usr/src/ports/extra/htmltext.c || exit 1
-cp /usr/src/ports/extra/htmltext.1 /usr/man/man1/htmltext.1 || exit 1
 cc -o /spool/bin/unifdef /usr/src/ports/extra/unifdef.c || exit 1
-cp /usr/src/ports/extra/unifdef.1 /usr/man/man1/unifdef.1 || exit 1
 cc -o /spool/bin/locate /usr/src/ports/extra/locate.c || exit 1
 cc -o /spool/bin/locate.code /usr/src/ports/extra/locate-code.c || exit 1
 cp /usr/src/ports/locate.updatedb.sh /spool/bin/locate.updatedb || exit 1
@@ -38,8 +33,6 @@ cc -o /spool/bin/realpath /usr/src/ports/extra/realpath.c || exit 1
 cc -o /spool/bin/what /usr/src/ports/extra/what.c || exit 1
 cc -o /spool/bin/ident /usr/src/ports/extra/ident.c || exit 1
 cc -o /spool/bin/whereis /usr/src/ports/extra/whereis.c || exit 1
-cp /usr/src/ports/extra/whereis.1 /usr/man/man1/whereis.1 || exit 1
-cp /usr/src/ports/extra/tput.1 /usr/man/man1/tput.1 || exit 1
 cc -o /spool/bin/vis /usr/src/ports/extra/vis.c || exit 1
 cc -o /spool/bin/unvis /usr/src/ports/extra/unvis.c || exit 1
 if make -f /usr/src/ports/Makefile.cf

@@ -339,7 +339,7 @@ async function installWorkstation(image) {
     await command("jot -c -s '' 3 x z", '\r\nxyz\r\n');
     await command("jot -w '%d%s' 3", 'usage: jot');
     await command('echo $?', '\r\n1\r\n');
-    await command('man htmltext | head -n 1', '\r\nHTMLTEXT(1)');
+    await command('man htmltext | head -n 4', '\r\nHTMLTEXT(1)');
     await command("printf '%s' '<h1>286BSD</h1><script>hidden</script><p>2 &lt; 3 &amp; &#x41;</p>' | htmltext",
       '\r\n286BSD\r\n2 < 3 & A\r\n');
     await command('man rev | head -n 1', '\r\nREV(1)  286BSD General Commands\r\n');
@@ -375,7 +375,7 @@ async function installWorkstation(image) {
     await command('man 6 pom | head -n 1', '\r\nPOM(6)');
     await command('whereis -ms pom', '\r\npom: /usr/man/man6/pom.6 /usr/src/ports/games/pom.c\r\n');
     await command('whereis -bu pom nowhere', '\r\nnowhere:\r\n');
-    await command('man whereis | head -n 1', '\r\nWHEREIS(1)');
+    await command('man whereis | head -n 4', '\r\nWHEREIS(1)');
     await command('bcd 286bsd', '\r\n/286BSD' + ' '.repeat(42) + '|\r\n');
     await command('man 6 bcd | head -n 1', '\r\nBCD(6)');
     await command('ppt AT', '\r\n___________\r\n| o   .  o|\r\n| o o .o  |\r\n___________\r\n');
@@ -459,7 +459,7 @@ async function installWorkstation(image) {
     await command('echo -n abc | hd', '|abc|\r\n00000003\r\n');
     await command('echo alpha | paste -d , - -', '\r\nalpha,\r\n');
     await command("printf 'one\\n\\ntwo\\n' | nl -ba -nrz -w2 -s:", '\r\n01:one\r\n02:\r\n03:two\r\n');
-    await command('man nl | head -n 1', '\r\nNL(1)');
+    await command('man nl | head -n 4', '\r\nNL(1)');
     await command("printf 'inner\\n' > /spool/roff-leaf");
     await command("printf 'middle\\n.so /spool/roff-leaf\\n' > /spool/roff-body");
     await command("printf 'start\\n.so /spool/roff-body\\nend\\n' | soelim",
@@ -469,7 +469,7 @@ async function installWorkstation(image) {
     await command('echo $?', '\r\n1\r\n');
     await command('cmp /spool/roff-missing /spool/roff-output && echo request-kept', '\r\nrequest-kept\r\n');
     await command('rm /spool/roff-leaf /spool/roff-body /spool/roff-missing /spool/roff-output');
-    await command('man soelim | head -n 1', '\r\nSOELIM(1)');
+    await command('man soelim | head -n 4', '\r\nSOELIM(1)');
     await command('yes BSD | head -n 3', '\r\nBSD\r\nBSD\r\nBSD\r\n');
     await command('yes BSD | command head -n 2', '\r\nBSD\r\nBSD\r\n');
     await command('yes BSD | command -- command /usr/bin/head -n 2', '\r\nBSD\r\nBSD\r\n');
@@ -479,7 +479,7 @@ async function installWorkstation(image) {
     await command('tput -T ansi rmso', '\x1b[27m');
     await command('tput -T vt100 rmso', '\x1b[0m');
     await command('tput -T vt220 sc', '\x1b7');
-    await command('man tput | head -n 1', '\r\nTPUT(1)');
+    await command('man tput | head -n 4', '\r\nTPUT(1)');
     await command('getconf PATH', '\r\n/bin:/sbin:/usr/bin:/usr/sbin\r\n');
     await command('getopt abo: -abo286 file', '\r\n -a -b -o 286 -- file\r\n');
     await command('man getopt | head -n 1', '\r\nGETOPT(1)');
@@ -589,11 +589,11 @@ async function packagePrograms(image, seed, names, {
     if (net) {
       await command('netstat', 'udp   *.514');
       await command('which irc', '\r\n/usr/local/bin/irc\r\n');
-      await command('man irc | head -n 1', '\r\nIRC(1)');
+      await command('man irc | head -n 4', '\r\nIRC(1)');
       await command('gopher', '\r\nusage: gopher ');
-      await command('man 1 gopher | head -n 1', '\r\nGOPHER(1)');
+      await command('man 1 gopher | head -n 4', '\r\nGOPHER(1)');
       await command('gopherd', '\r\nusage: gopherd ');
-      await command('man 1 gopherd | head -n 1', '\r\nGOPHERD(1)');
+      await command('man 1 gopherd | head -n 4', '\r\nGOPHERD(1)');
     }
     const files = await command('ls -1 /usr/local/bin');
     for (const name of names) assert.ok(files.includes('\r\n' + name + '\r\n'), files);
@@ -612,7 +612,7 @@ async function packagePrograms(image, seed, names, {
     await command('whatis pom', '\r\npom(6) - display the phase of the Moon\r\n');
     await command('whatis soelim', '\r\nsoelim(1) - expand roff file inclusion requests\r\n');
     await command('whatis unifdef', '\r\nunifdef(1) - remove conditional source lines\r\n');
-    await command('man -w unifdef', '\r\n/usr/man/man1/unifdef.1\r\n');
+    await command('man -w unifdef', '\r\n/usr/share/man/man1/unifdef.1\r\n');
     const selected = await command("printf 'before\\n#/* flag */ifdef AT\\nchosen\\n#else\\nskipped\\n#endif\\nafter\\n' | unifdef -DAT",
       '\r\nbefore\r\nchosen\r\nafter\r\n');
     assert.doesNotMatch(selected, /\r\n(?:skipped|#endif)\r\n/);
@@ -822,8 +822,8 @@ try {
     await command("printf '12345\\r\\n' > /usr/lam-right");
     await command('lam /usr/lam-left -s: -p04.3 /usr/lam-right', '\r\nx:0123\r\ny:0000\r\n');
     await command("printf '1\\n2\\n3\\n' | lam - -", '\r\n12\r\n3\r\n');
-    await command('man -w lam', '\r\n/usr/man/man1/lam.1\r\n');
-    await command('man lam | head -n 1', '\r\nLAM(1)');
+    await command('man -w lam', '\r\n/usr/share/man/man1/lam.1\r\n');
+    await command('man lam | head -n 4', '\r\nLAM(1)');
     await command('man cut | head -n 4', '\r\nCUT(1)');
     await command('man 8 timeserver | head -n 1', '\r\nTIMESERVER(8)');
     await command('rm /usr/lam-left /usr/lam-right');
@@ -852,7 +852,7 @@ try {
     await command('man 6 pom | head -n 1', '\r\nPOM(6)');
     await command('whereis -ms pom', '\r\npom: /usr/man/man6/pom.6 /usr/src/ports/games/pom.c\r\n');
     await command('whereis -bu pom nowhere', '\r\nnowhere:\r\n');
-    await command('man whereis | head -n 1', '\r\nWHEREIS(1)');
+    await command('man whereis | head -n 4', '\r\nWHEREIS(1)');
     await command("printf 'QR\\n' | bcd", '\r\n/QR' + ' '.repeat(46) + '|\r\n');
     await command("printf '?\\nq\\n' | reversi -2", 'Legal moves: d3 c4 f5 e6\r\nX move: \r\n');
     await command('man 6 reversi | head -n 1', '\r\nREVERSI(6)');

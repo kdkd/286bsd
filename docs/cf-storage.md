@@ -47,9 +47,10 @@ root files, and writable storage.
 images pack adjacent source files into shared sectors and use free
 sectors beyond the spool groups when needed.
 Release images store native programs under `/usr/local/bin` in this
-catalog. The kernel loads their code on execution, so they use no
-writable spool slots. Put local builds in `/spool/bin` to find them first
-on the default search path.
+catalog. Bundled section 1 pages for optional tools use the same catalog
+under `/usr/share/man/man1`. The kernel reads programs and pages on demand,
+and both leave the writable spool slots available for local work. Put
+local builds in `/spool/bin` to find them first on the default search path.
 Split-shell CF builds use the sorted version 2 index produced by the
 image builder. The embedded and floppy shells still read version 1
 indexes. The kernel enables swap automatically when the partition has
