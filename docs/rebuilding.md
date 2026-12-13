@@ -1127,6 +1127,13 @@ of configured RAM.
 [Archived Zork I executable](https://github.com/historicalsource/zork1/tree/master/COMPILED)
 [Zork I license](https://github.com/historicalsource/zork1/blob/master/LICENSE)
 
+The IA-16 interpreter keeps two 512-byte story sectors in its low
+workspace. In QEMU, the same 17-move run to the Troll Room used about
+8,800 system calls and 3,853 ATA reads, down from about 23,700 and 5,278
+with the 128-byte buffer. Both runs scored 35. The two-sector build also
+reached the Troll Room and restored a saved inventory on the DOSBox-X
+80286 model.
+
 ```sh
 /mnt/dos/ZRUN.BIN /mnt/dos/ZORK1.Z3
 ```

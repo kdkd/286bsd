@@ -8,7 +8,8 @@
 #define EVAL_WORDS 128
 #define GLOBAL_WORDS 240
 #define CALL_WORDS 512
-#define STORY_PAGE_BYTES 128
+#define STORY_PAGE_BYTES 512
+#define STORY_CACHE_PAGES 2
 #define SAVE_PATH_BYTES 64
 
 enum {
@@ -16,10 +17,14 @@ enum {
     FRAME_TARGET, FRAME_LOCALS, FRAME_ARGS, FRAME_WORDS
 };
 
+struct story_page {
+    unsigned int number, size;
+    unsigned char bytes[STORY_PAGE_BYTES];
+};
+
 static int story;
-static unsigned long cursor, story_size, cached_at;
-static unsigned int cached_size;
-static unsigned char cached[STORY_PAGE_BYTES];
+static unsigned long cursor, story_size;
+static struct story_page pages[STORY_CACHE_PAGES] __attribute__((section(".bss.low")));
 static int read_error;
 static int abbreviations;
 static int globals_present;
@@ -52,25 +57,36 @@ static void position_words(unsigned long position, int *words)
     words[1] = (int)(position >> 16);
 }
 
-static int refill_story(void)
+static int refill_story(struct story_page *page, unsigned int number)
 {
     int position[2], size;
 
-    cached_size = 0;
-    cached_at = cursor & ~(STORY_PAGE_BYTES - 1UL);
-    position_words(cached_at, position);
+    page->size = 0;
+    position_words((unsigned long)number * STORY_PAGE_BYTES, position);
     if (lseek32(story, position, SEEK_SET)) return 1;
-    size = read(story, cached, sizeof(cached));
+    size = read(story, page->bytes, sizeof(page->bytes));
     if (size < 1) return 1;
-    cached_size = size;
-    return cursor - cached_at >= cached_size;
+    page->number = number;
+    page->size = size;
+    return 0;
 }
 
 static int read_byte(void)
 {
+    struct story_page *page;
+    unsigned int number, offset;
+
     if (cursor < dynamic_size) return dynamic[(unsigned int)cursor++];
-    if (cursor < story_size && ((cursor >= cached_at && cursor - cached_at < cached_size) || !refill_story()))
-        return cached[(unsigned int)(cursor++ - cached_at)];
+    if (cursor < story_size) {
+        number = cursor / STORY_PAGE_BYTES;
+        offset = (unsigned int)cursor & (STORY_PAGE_BYTES - 1);
+        page = &pages[number & (STORY_CACHE_PAGES - 1)];
+        if ((page->number == number && offset < page->size) ||
+            (!refill_story(page, number) && offset < page->size)) {
+            ++cursor;
+            return page->bytes[offset];
+        }
+    }
     read_error = 1;
     return 0;
 }
