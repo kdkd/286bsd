@@ -133,6 +133,7 @@ soelim(1) - expand roff file inclusion requests
 sort(1) - sort text lines or check their order
 split(1) - divide a file into pieces by byte or line count
 stat(1) - display file size and type
+strings(1) - find printable text in binary files
 stty(1) - report terminal settings or set the console baud rate
 sum(1) - display historical BSD checksums and block counts
 syslogd(1) - receive and record UDP syslog messages

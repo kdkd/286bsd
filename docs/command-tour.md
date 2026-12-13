@@ -241,6 +241,10 @@ Use `nl /etc/hosts` to number nonempty lines or
 Use `whereis pom` to find an installed native binary, its manual, and the
 source it was built from. `whereis -ms lam` searches only manuals and
 source paths. Use `which` for shell builtins.
+Use `strings -t x FILE` to find printable text in a binary and show its
+hexadecimal byte offsets. `strings -n 8` reads text runs of at least eight
+characters. [FreeBSD 3.4 strings(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+3.4-RELEASE&query=strings&sektion=1)
+
 Use `ident FILE` to extract RCS keyword strings from source files and
 binaries. [FreeBSD 2.2.8 ident(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.8-RELEASE&query=ident&sektion=1)
 

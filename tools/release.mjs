@@ -317,6 +317,9 @@ async function installWorkstation(image) {
     await command("printf 'one\\ntwo\\nthree\\nfour\\nfive\\n' | column -x -c 24", 'one\ttwo\tthree\r\nfour\tfive\r\n');
     await command('banner -w 24 BSD | cksum', '\r\n1519452241 562\r\n');
     await command("echo '@(#)286BSD' | what -q", '\r\n286BSD\r\n');
+    await command('man strings | head -n 1', '\r\nSTRINGS(1)');
+    await command('whatis strings', 'strings(1) - find printable text in binary files');
+    await command("printf 'abc\\000286BSD\\000xyz' | strings -t x", '\r\n4 286BSD\r\n');
     await command('npxbench -s 4096', '\r\nsoftware: 4096 roots, checksum 8966\r\n');
     await checkDigests(command);
     await command('man fmt', 'Reflow text paragraphs');
