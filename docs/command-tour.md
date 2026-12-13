@@ -215,6 +215,8 @@ Use `nl /etc/hosts` to number nonempty lines or
 Use `whereis pom` to find an installed native binary, its manual, and the
 source it was built from. `whereis -ms lam` searches only manuals and
 source paths. Use `which` for shell builtins.
+Use `ident FILE` to extract RCS keyword strings from source files and
+binaries. [FreeBSD 2.2.8 ident(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.8-RELEASE&query=ident&sektion=1)
 
 Use `locate kernel.asm` to search the packaged pathname index, or
 `locate '*/man1/*.1'` for a wildcard search. Run `locate.updatedb` on a

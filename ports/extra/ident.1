@@ -1,0 +1,21 @@
+IDENT(1)                    286BSD Commands                    IDENT(1)
+
+NAME
+     ident - extract RCS keyword strings
+
+SYNOPSIS
+     ident [-q] [file ...]
+
+DESCRIPTION
+     Print strings of the form $Keyword: value $ in text or binary
+     files. The keyword consists of ASCII letters. A keyword string
+     may contain up to 256 bytes, including the dollar signs.
+
+     With no file, or with - as a file operand, read standard input.
+     Use -q to suppress the warning for files with no keyword strings.
+
+EXAMPLE
+     printf '%s\n' '$Id: example.c,v 1.2 $' | ident
+
+SEE ALSO
+     strings(1), what(1)
