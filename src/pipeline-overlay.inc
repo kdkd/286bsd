@@ -104,10 +104,8 @@ disk_input_commands dw U(cmd_cat), U(cmd_cksum), U(cmd_cmp), U(cmd_cp), U(cmd_cu
 overlay_pipe_prepare:
     cmp word [U(pipe_final_body)], 0
     jne .buffered
-    cmp word [U(redirect_path)], 0
-    jne .buffered
-    cmp word [U(redirect_append)], 0
-    jne .buffered
+    cmp byte [U(redirect_append)], REDIRECT_APPEND
+    ja .buffered
     cmp byte [U(stdout_descriptor)], 0
     jne .buffered
     cmp byte [U(substitution_active)], 0

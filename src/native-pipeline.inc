@@ -27,7 +27,7 @@ try_native_pipeline:
     mov [U(input_redirect_path)], bx
     mov word [U(input_disk_path)], U(descriptor_input_name)
     mov si, [U(pipe_stages)]
-    call execute_line
+    call run_pipeline.last
 .close:
     push ax
     mov bx, [U(native_pipe_fds)]

@@ -546,6 +546,7 @@ Two native executables named by absolute paths can stream through a
 kernel pipe when the first command has a named input file. For example,
 `/usr/local/bin/dd < /mnt/dos/LARGE.BIN | /usr/local/bin/split -b40k - /usr/piece-`
 can handle more data than a single writable CF file holds.
+The last native command can send its output to a file with > or >>.
 The pipe character can touch adjacent command words, as in `echo ready|wc -w`.
 File redirects accept a pathname directly after the operator. A standalone
 `> FILE` creates or truncates the file. Use `>> FILE` to preserve its contents.

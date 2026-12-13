@@ -4454,6 +4454,11 @@ async function checkNativePipe(command) {
   await command('echo Q > /spool/stream-input', prompt);
   await command(producer + ' small </spool/stream-input | ' + consumer, '\r\n102400 pipe bytes verified\r\n');
   await command('echo $?', '\r\n0\r\n');
+  await command(producer + ' </dev/zero | ' + consumer + ' > /spool/stream-log', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command(producer + ' </dev/zero | ' + consumer + ' >> /spool/stream-log', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('wc -l /spool/stream-log', '\r\n2 /spool/stream-log\r\n');
   await command('set -o pipefail', prompt);
   await command(producer + ' 17 </dev/zero | ' + consumer, '\r\n102400 pipe bytes verified\r\n');
   await command('echo $?', '\r\n17\r\n');
@@ -4461,7 +4466,8 @@ async function checkNativePipe(command) {
   await command('echo $?', '\r\n23\r\n');
   await command('set +o pipefail', prompt);
   await command(producer + ' </dev/zero | head -c 17 | wc -c', '\r\n17\r\n');
-  await command('rm /spool/stream-input ' + producer + ' ' + producer + '.c ' + consumer + ' ' + consumer + '.c', prompt);
+  await command('rm /spool/stream-input /spool/stream-log', prompt);
+  await command('rm ' + producer + ' ' + producer + '.c ' + consumer + ' ' + consumer + '.c', prompt);
   console.log('Passed: the shell streams 102,400 bytes between native programs and closes the writer when the reader exits.');
 }
 
