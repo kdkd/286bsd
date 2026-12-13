@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { once } from 'node:events';
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as pause } from 'node:timers/promises';
 import { bootLba, bootMagic, checksumWords, sectorBytes, updateSlotOffset } from './cf-layout.mjs';
@@ -18,7 +17,10 @@ async function run(work) {
     '-display', 'none', '-monitor', 'none', '-serial', 'stdio', '-no-reboot',
     '-drive', 'file=' + disk + ',if=ide,format=raw',
   ], { stdio: ['pipe', 'pipe', 'inherit'] });
-  const closed = once(guest, 'close');
+  const closed = new Promise(resolve => guest.once('close', resolve));
+  let fault;
+  guest.on('error', error => { fault = error; });
+  guest.stdin.on('error', error => { fault ??= error; });
   let output = '';
   guest.stdout.setEncoding('ascii').on('data', chunk => {
     output += chunk;
@@ -31,7 +33,13 @@ async function run(work) {
     }
     const until = Date.now() + timeout;
     const ready = () => waitForPrompt ? output.endsWith('at286% ') : pattern.test(output);
-    while (!ready() && guest.exitCode === null && Date.now() < until) {
+    while (!ready() && Date.now() < until) {
+      if (fault) throw fault;
+      if (guest.exitCode !== null || guest.signalCode !== null) {
+        const reason = guest.signalCode ?? 'status ' + guest.exitCode;
+        const step = line ? 'running ' + JSON.stringify(line) : 'booting the CF image';
+        throw new Error(`QEMU exited with ${reason} while ${step}: ${output.slice(-500)}`);
+      }
       await pause(40);
     }
     assert.ok(ready(), output.slice(-500));
