@@ -34,7 +34,8 @@ The space before the boot image at sector 128 is reserved for worker swap.
 The console shell can still open saved homes and `/spool` when the
 installed root files are from an earlier build. The partition
 also provides the source overlay, snapshots, and swap. The disk-loaded
-shell mounts the source catalog during startup. `srcmount` can reload it.
+shell mounts the source catalog during startup. `mount` lists it at
+`/usr/src` as read-only. `srcmount` can reload it.
 The kernel reads the source index a sector at a time using a 512-byte
 cache in conventional memory. Shell commands and native programs search
 new indexes by pathname order. Directory listings start at the indexed

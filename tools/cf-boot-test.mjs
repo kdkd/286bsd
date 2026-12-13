@@ -8903,7 +8903,8 @@ async function checkFstab(serial) {
       await command('echo $?', '\r\n1\r\n');
       await command('rm /root/fstab', prompt);
       await command('cat /etc/fstab', '/usr         usrfs');
-      await command('mount', 'usrfs on /usr (rw)');
+      const mounts = await command('mount', 'srcfs on /usr/src (read-only)');
+      assert.match(mounts, /\r\nusrfs on \/usr \(rw\)\r\n/);
       await command('mkdir /usr/work', prompt);
       await command('echo stored > /usr/work/bin', prompt);
       await command('cat /usr/work/bin', '\r\nstored\r\n');

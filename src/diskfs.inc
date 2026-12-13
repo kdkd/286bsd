@@ -236,12 +236,15 @@ proc_diskctl:
 %endif
 .mounts:
     call get_current_tty
-    mov si, mount_root_missing
     cmp byte [cf_root_ready], 0
-    je .root
+    je .root_unavailable
     mov si, mount_root_cf
-.root:
+    call .read_only
+    jmp .ram_mounts
+.root_unavailable:
+    mov si, mount_root_missing
     call tty_puts
+.ram_mounts:
     mov si, mount_tmp
     call .ram
     mov si, mount_homes
@@ -249,14 +252,25 @@ proc_diskctl:
     cmp byte [fat_mounted], 0
     je .mounted_result
     mov si, mount_fat
-    call tty_puts
+    call .read_only
 .mounted_result:
     cmp byte [spool_ready], 0
     je .return_mounts
     mov si, mount_spool
     call tty_puts
 .return_mounts:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [src_count], 0
+    je .mounts_done
+    mov si, mount_src
+    call .read_only
+.mounts_done:
+%endif
     jmp vfs_empty
+.read_only:
+    call tty_puts
+    mov si, mount_ro_suffix
+    jmp tty_puts
 .ram:
     call tty_puts
     mov si, mount_ram_end
@@ -761,10 +775,12 @@ disk_mounted_msg db "Shared /tmp backed by IDE snapshots. Disk generation ",0
 disk_boot_mounted db "disk0: CF snapshots mounted on /tmp and homes",13,10,0
 disk_boot_unavailable db "disk0: CF snapshots unavailable",13,10,0
 disk_pending_msg db ", last write failed",0
-mount_root_cf db "cfroot on / (read-only)",13,10,0
-mount_fat db "msdosfs on /mnt/dos (read-only)",13,10,0
+mount_root_cf db "cfroot on /",0
+mount_fat db "msdosfs on /mnt/dos",0
+mount_ro_suffix db " (read-only)",13,10,0
 %ifdef CF_COMMAND_OVERLAYS
 mount_spool db "usrfs on /usr (rw)",13,10,0
+mount_src db "srcfs on /usr/src",0
 %else
 mount_spool db "spoolfs on /spool (shared, CF)",13,10,0
 %endif
