@@ -300,7 +300,7 @@ function readFrame(frame) {
     assert.deepEqual(segment.subarray(20, 24), Buffer.from([2, 4, 2, 0]));
     assert.equal(segment.readUInt32BE(8), client.sequence);
     client.guestSequence = sequence + 1;
-    tcp(client, 16);
+    if (!client.holdSynAck) tcp(client, 16);
     return;
   }
   if (payload.length || (flags & 1)) {
@@ -1672,17 +1672,19 @@ async function checkNativeTcp() {
   assert.ok(cfBoot && splitShell, 'native TCP testing needs the disk-loaded server');
   await waitFor('local shell', () => serial.endsWith('at286% '), 9000);
   const net = await consoleCommand('ifconfig ne0', 'ether');
+  guestIp.set(net.match(/\binet ([\d.]+) netmask/)[1].split('.').map(Number));
   guestMac = Buffer.from(net.match(/ether ([0-9a-f:]+)/)[1].replaceAll(':', ''), 'hex');
   const lines = [
     '#include <sys/socket.h>',
     '#include <netinet/in.h>',
     '#include <poll.h>',
-    'int main(int argc, char **argv) {char a[16]; char b[512]; int p[3];',
+    'int main(int argc, char **argv) {char a[16]; char b[512]; int p[3]; int extras[3];',
     'int fd, n, i, at, pass;',
     'fd=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP); if(fd<3) return 31;',
     'p[0]=fd; p[1]=POLLIN|POLLOUT;',
-    'if(argc==1) {n=socket(AF_INET,SOCK_STREAM,0);',
-    'if(n<3 || socket(AF_INET,SOCK_STREAM,0)!=-1 || close(n) || lseek(fd,0,0)!=-1) return 32;}',
+    'if(argc==1) {for(i=0;i<3;i++){extras[i]=socket(AF_INET,SOCK_STREAM,0); if(extras[i]<3) return 32;}',
+    'if(socket(AF_INET,SOCK_STREAM,0)!=-1 || lseek(fd,0,0)!=-1) return 32;',
+    'for(i=0;i<3;i++) if(close(extras[i])) return 32;}',
     'memset(a,0,16); a[0]=16; a[1]=AF_INET; a[2]=191; a[3]=104; a[4]=10; a[6]=2; a[7]=2;',
     'if(argc>1 && argv[1][0]==114) {a[3]=105;',
     'if(connect(fd,a,16)!=-1 || read(fd,b,1)!=-1) return 33;',
@@ -1750,6 +1752,7 @@ async function checkPoll() {
   assert.ok(cfBoot && splitShell, 'poll testing needs the disk-loaded server');
   await waitFor('local shell', () => serial.endsWith('at286% '), 9000);
   const net = await consoleCommand('ifconfig ne0', 'ether');
+  guestIp.set(net.match(/\binet ([\d.]+) netmask/)[1].split('.').map(Number));
   guestMac = Buffer.from(net.match(/ether ([0-9a-f:]+)/)[1].replaceAll(':', ''), 'hex');
   const lines = [
     '#include <poll.h>',
@@ -1866,6 +1869,7 @@ async function checkTcpListen() {
   await consoleCommand('sleep 1', 'at286% ');
   await consoleCommand('jobs', pid + ' ttyv0 W');
   const second = newClient(41001, 26001);
+  second.holdSynAck = true;
   tcp(second, 2);
   await waitFor('second inbound TCP handshake', () => second.guestSequence);
   await consoleCommand('jobs', pid + ' ttyv0 W');
@@ -1929,6 +1933,55 @@ async function checkTcpListen() {
   const closedListeners = await consoleCommand('netstat', 'at286% ');
   assert.doesNotMatch(closedListeners, /tcp   \*\.2600[23]/);
   console.log('Passed: two listening descriptors queue independently and closing one releases its pending slot.');
+
+  const capacity = [
+    '#include <sys/socket.h>',
+    '#include <unistd.h>',
+    'int reply(int fd){char data[1]; if(read(fd,data,1)!=1 || write(fd,data,1)!=1) return 1;',
+    'return shutdown(fd,SHUT_WR) || close(fd);}',
+    'int main(void){char address[16]; int fd, peers[4], i;',
+    'fd=socket(AF_INET,SOCK_STREAM,0); memset(address,0,16);',
+    'address[0]=16; address[1]=AF_INET; address[2]=101; address[3]=148;',
+    'if(fd<3 || bind(fd,address,16) || listen(fd,1)) return 71;',
+    'puts("capacity ready");',
+    'for(i=0;i<4;i++){peers[i]=accept(fd,0,0); if(peers[i]<3) return 72; puts("accepted peer");}',
+    'for(i=0;i<4;i++) if(reply(peers[i])) return 73;',
+    'puts("slot available"); i=accept(fd,0,0);',
+    'if(i<3 || reply(i)) return 74; return close(fd);}',
+  ];
+  for (const [i, line] of capacity.entries()) {
+    await consoleCommand((i ? 'append' : 'write') + ' /spool/capacity.c ' + line, 'at286% ');
+  }
+  await consoleCommand('cc -o /spool/capacity-check /spool/capacity.c', 'cc: wrote /spool/capacity-check');
+  const startCapacity = serial.length;
+  qemu.stdin.write('/spool/capacity-check &\r');
+  await waitFor('native connection capacity listener', () => serial.slice(startCapacity).includes('capacity ready\r\n'));
+  const capacityPid = serial.slice(startCapacity).match(/started PID (\d+)/)[1];
+  const connections = [];
+  for (let i = 0; i < 4; i++) {
+    const client = newClient(42000 + i, 26004);
+    connections.push(client);
+    tcp(client, 2);
+    await waitFor('accepted native connection ' + (i + 1), () =>
+      (serial.slice(startCapacity).match(/accepted peer\r\n/g) || []).length === i + 1);
+  }
+  const blocked = newClient(42004, 26004);
+  tcp(blocked, 2);
+  await consoleCommand('sleep 1', 'at286% ');
+  assert.equal(blocked.guestSequence, undefined);
+  for (const [i, client] of connections.entries()) tcp(client, 25, Buffer.from([65 + i]));
+  await waitFor('four independent echo replies and a free native slot', () =>
+    connections.every(client => client.finished) && serial.slice(startCapacity).includes('slot available\r\n'));
+  assert.deepEqual(connections.map(client => client.terminal), ['A', 'B', 'C', 'D']);
+  const fresh = newClient(42005, 26004);
+  tcp(fresh, 2);
+  await waitFor('native connection recovers capacity', () => fresh.guestSequence);
+  tcp(fresh, 25, Buffer.from('E'));
+  await waitFor('reply on the reused slot', () => fresh.finished);
+  assert.equal(fresh.terminal, 'E');
+  await consoleCommand('wait ' + capacityPid, 'at286% ');
+  await consoleCommand('echo $?', '\r\n0\r\n');
+  console.log('Passed: four native TCP sessions have separate queues, reject excess traffic, and reuse freed slots.');
 }
 
 async function checkFetch() {

@@ -800,7 +800,7 @@ SPOOL_LIST_USR_MTIME equ 30
 %endif
 %endif
 %ifdef CF_HTTP
-    %define TCP_NATIVE_SLOTS 2
+    %define TCP_NATIVE_SLOTS 4
     %assign TCP_BUFFER_SLOTS TTY_COUNT+2+TCP_NATIVE_SLOTS
 %else
     %assign TCP_BUFFER_SLOTS TTY_COUNT+1

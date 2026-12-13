@@ -76,6 +76,11 @@ the change and four per sample afterward. DHCP expiry also wakes a TCP
 `accept` bound to the old address. The native assembler linked the
 updated XTIDE loader in 65,010 bytes.
 
+The CF server supports four concurrent native TCP connections. On QEMU
+with 1 MiB and 4 MiB, all four sessions returned distinct queued data.
+A fifth connection could open after a slot was released. The Telnet
+capacity tests continued to pass with three and seven logins.
+
 The Telnet capacity test fills every slot, checks that an additional
 connection does not receive a login, and reuses a slot after logout.
 It runs with 1 MiB and 8 MiB to cover the conventional and extended

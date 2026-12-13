@@ -699,7 +699,7 @@ to open a TCP connection to an IPv4 address. Connections to `127.0.0.1`
 or the machine's own interface address stay inside the kernel. Loopback
 also works without an NE2000. Put `index.html` in `/spool/www`, then run
 `fetch http://127.0.0.1/` to read it from the guest shell. The server
-reserves two slots for native TCP alongside its Telnet, FTP, and HTTP
+reserves four slots for native TCP alongside its Telnet, FTP, and HTTP
 services. Use `read`, `write`, and `close` on the descriptor. Reads can
 return short counts and return zero after the peer closes its sending side
 and the receive queue is empty. Writes can return short counts when the
@@ -716,7 +716,7 @@ to the interface address. The peer address and length can be zero
 when the program only needs the new descriptor. Multiple listening
 descriptors can stay open on separate ports. Each queues one connection
 for acceptance at a time. Pending, accepted, and outbound connections
-share two native connection slots. Closing a listener frees its pending
+share those four slots. Closing a listener frees its pending
 slot and keeps accepted connections usable.
 [OpenBSD accept(2)](https://man.openbsd.org/accept.2)
 
