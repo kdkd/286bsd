@@ -6,8 +6,6 @@
         %error Use only one read-only CF cache
     %endif
     %assign SRC_CACHE_SEG ROOT_CATALOG_SEG+8
-    %assign SRC_CACHE_BANK EXEC_HEAP_STAGE_BANK+1
-    %assign SRC_CACHE_MIN ((SRC_CACHE_BANK+1-0x10)*64)
 %endif
 
 %ifdef CF_OVERLAY_CACHE
@@ -34,12 +32,18 @@
         %assign OVERLAY_CACHE_BANKS 3
     %endif
     %assign OVERLAY_CACHE_KIB (OVERLAY_CACHE_BANKS*64)
-    %ifdef CF_SRC_CACHE
-        %assign OVERLAY_CACHE_BANK SRC_CACHE_BANK+1
-    %endif
     %assign OVERLAY_CACHE_MIN ((OVERLAY_CACHE_BANK+OVERLAY_CACHE_BANKS-0x10)*64)
     %if OVERLAY_CACHE_BANK+OVERLAY_CACHE_BANKS > 0x100
         %error Shell overlay cache exceeds the 286 address space
+    %endif
+%endif
+
+%ifdef CF_SRC_CACHE
+    ; Keep the shell overlay cache available before reserving the source bank.
+    %assign SRC_CACHE_BANK (OVERLAY_CACHE_BANK+OVERLAY_CACHE_BANKS)
+    %assign SRC_CACHE_MIN ((SRC_CACHE_BANK+1-0x10)*64)
+    %if SRC_CACHE_BANK+1 > 0x100
+        %error Source index cache exceeds the 286 address space
     %endif
 %endif
 

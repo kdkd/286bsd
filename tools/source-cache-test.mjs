@@ -62,6 +62,14 @@ assert.equal(packed.sum, uncached.sum);
 assert.equal(packed.kernel - uncached.kernel, 128);
 assert.equal(packed.warm, stock.warm);
 assert.ok(packed.warm < uncached.warm);
+// The optional index bank must leave the earlier shell banks usable.
+const packedWithOption = probe(cachedImage, '4480K');
+const packedWithIndex = probe(cachedImage, '4544K');
+assert.equal(packedWithOption.sum, packedWithIndex.sum);
+assert.equal(packedWithOption.kernel - packed.kernel, coreDelta);
+assert.equal(packedWithIndex.kernel - packedWithOption.kernel, 64);
+assert.equal(packedWithOption.warmWalk, packed.warmWalk);
+assert.equal(packedWithIndex.warmWalk, cached.warmWalk);
 console.log('The first source-tree walk used ' + cached.walk + ' ATA reads with the cache and ' +
   stock.walk + ' without it. The repeat used ' + cached.warmWalk + ' and ' + stock.warmWalk + '.');
 console.log('Repeated source checksum used ' + cached.warm + ' ATA reads with the cache and ' +
@@ -69,3 +77,4 @@ console.log('Repeated source checksum used ' + cached.warm + ' ATA reads with th
 console.log('Mount used ' + cached.mount + ' ATA reads with the cache and ' + stock.mount +
   ' without it. Remount invalidates cached sectors, writes stay current, and the image falls back at 1 MiB.');
 console.log('The shell overlay cache uses 128 KiB and starts with 3,456 KiB of extended RAM.');
+console.log('With 3,520 KiB of extended RAM, the optional source index uses the next 64 KiB bank.');

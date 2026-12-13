@@ -41,12 +41,13 @@ proc_src_mount:
 %else
     mov word [src_cache_lba], 0
 %endif
-    mov word [src_count], 0
 %ifdef CF_SRC_CACHE
     mov di, src_index_map
     xor ax, ax
-    mov cx, (src_index_map_end-src_index_map)/2
+    mov cx, (src_mount_state_end-src_index_map)/2
     rep stosw
+%else
+    mov word [src_count], 0
 %endif
 %ifndef CF_ROOT
     mov byte [src_from_dos], 0
@@ -59,14 +60,10 @@ proc_src_mount:
     call media_verify_disk
     jc .invalid
 .header:
-    mov di, swap_sector
     mov dx, SRCFS_LBA
-    mov cx, 1
-    mov al, 0x20
-    call src_transfer
+    call src_read_header
     jc .invalid
     mov si, src_magic
-    mov di, swap_sector
     mov cx, src_magic_end-src_magic-1
     repe cmpsb
     jne .invalid
@@ -148,6 +145,16 @@ proc_src_mount:
     jmp sys_return
 .invalid:
     jmp syscall.invalid
+
+; Read the header at DX into ES:DI and return DI at its start.
+src_read_header:
+    mov di, swap_sector
+    mov cx, 1
+    mov al, 0x20
+    push di
+    call src_transfer
+    pop di
+    ret
 
 proc_src_entry:
 %ifdef CF_COMMAND_OVERLAYS
@@ -348,12 +355,8 @@ proc_src_read:
 ; An older image or an unreadable bootstrap header keeps the legacy bound.
 src_bootstrap_end:
     mov dx, BOOT_SRC_LBA
-    mov cx, 1
-    mov di, swap_sector
-    mov al, 0x20
-    call src_transfer
+    call src_read_header
     jc .done
-    mov di, swap_sector
     call boot_source_length
     jc .done
     dec ax
@@ -367,13 +370,9 @@ src_bootstrap_end:
 ; A disk may store source records after the last sector its boot header loads.
 src_kernel_end:
     mov dx, CF_BOOT_LBA
-    mov cx, 1
-    mov di, swap_sector
-    mov al, 0x20
-    call src_transfer
+    call src_read_header
     jc .done
     mov si, src_kernel_magic
-    mov di, swap_sector
     mov cx, src_kernel_magic_end-src_kernel_magic
     repe cmpsb
     jne .done
@@ -606,11 +605,9 @@ src_vfs_position:
 src_record_address:
 %ifdef CF_SRC_CACHE
     cmp byte [src_index_available], 0
-    jz .single_sector
-    call src_cached_record
-    jnc .error
-.single_sector:
+    jnz src_cached_record
 %endif
+src_single_record:
     mov ax, STORE_SEG
     mov es, ax
     pusha
@@ -674,7 +671,7 @@ src_cached_record:
     ret
 .failed:
     popa
-    ret
+    jmp src_single_record
 %endif
 
 %ifdef CF_READ_ONLY_CACHE
@@ -746,7 +743,11 @@ src_magic db "286BSD-SRCFS-v",0
 src_magic_end:
 
 %macro srcfs_bss 0
+%ifdef CF_SRC_CACHE
+src_index_map resb SRCFS_MAX/64
+%endif
 src_count resw 1
+src_mount_state_end:
 src_first resw 1
 %ifdef CF_ROOT
 src_extra_first resw 1
@@ -756,10 +757,6 @@ src_boot_first resw 1
 %endif
 src_cache_lba resw 1
 src_flags resb 1
-%ifdef CF_SRC_CACHE
-src_index_map resb SRCFS_MAX/64
-src_index_map_end:
-%endif
 %ifndef CF_ROOT
 src_dos_end resw 1
 src_from_dos resb 1

@@ -150,8 +150,9 @@ make cf-server-cache
 make run-cf CF_NET=1 CF_RAM=6M DISK=build/cf-server-cache.img
 ```
 
-With working A20 and at least 3392 KiB of extended RAM, the cache uses
-one 64 KiB bank above the assembler and executable staging areas.
+With working A20 and at least 3,520 KiB of extended RAM, the cache uses
+one 64 KiB bank above the shell overlay cache. Larger overlay sets
+require another 64 KiB.
 `top -b` counts the bank as kernel memory. `srcmount` discards the
 cached sectors. The standard one-sector lookup works with less RAM or
 when a cache fill fails. `make test-source-cache` checks both memory
@@ -166,8 +167,7 @@ controller and network settings for the target machine.
 ## Server shell overlays in extended RAM
 
 The server reserves 128 KiB for shell overlays when A20 works and the
-BIOS reports at least 3,456 KiB of extended memory. The optional source
-index cache raises that threshold to 3,520 KiB. Larger overlay sets
+BIOS reports at least 3,456 KiB of extended memory. Larger overlay sets
 use 192 KiB and require another 64 KiB of extended memory. The kernel
 loads each overlay from CF on first use, verifies its checksum, and
 keeps the verified bytes for later commands and other shell sessions.
