@@ -11962,6 +11962,7 @@ try {
       console.log('Passed: disk-loaded man reads the installed command and system call pages.');
       console.log('Passed: man searches installed pages by exact name or case-insensitive keyword.');
       if (directories) {
+        await command('man -w du', '\r\n/usr/share/man/man1/du.1\r\n');
         await command('cc -o /spool/du /usr/src/ports/extra/du.c', 'cc: wrote /spool/du');
         await command('mkdir /spool/du-tree', prompt);
         await command('mkdir /spool/du-tree/inner', prompt);
@@ -11976,6 +11977,14 @@ try {
         assert.ok(all.includes('\r\n' + blocks + '\t/spool/du-tree/inner\r\n'));
         const summary = await command('/spool/du -sk /spool/du-tree', '\r\n' + Math.ceil((blocks + 1) / 2) + '\t/spool/du-tree\r\n');
         assert.ok(!summary.includes('/spool/du-tree/inner'));
+        const limited = await command('/spool/du -cd1 /spool/du-tree /spool/du-tree/first',
+          '\r\n' + (blocks + 2) + '\ttotal\r\n');
+        assert.ok(limited.includes('\r\n' + blocks + '\t/spool/du-tree/inner\r\n'));
+        assert.ok(!limited.includes('/spool/du-tree/inner/second'));
+        const one = await command('/spool/du -d 0 /spool/du-tree', '\r\n' + (blocks + 1) + '\t/spool/du-tree\r\n');
+        assert.ok(!one.includes('/spool/du-tree/inner'));
+        await command('/spool/du -d 32768 /spool/du-tree', 'usage: du');
+        await command('echo $?', '\r\n2\r\n');
         await command('cd /spool/du-tree', prompt);
         await command('/spool/du', '\r\n' + (blocks + 1) + '\t.\r\n');
         await command('cd /root', prompt);
@@ -11985,7 +11994,7 @@ try {
         await command('rmdir /spool/du-tree/inner', prompt);
         await command('rmdir /spool/du-tree', prompt);
         await command('rm /spool/du', prompt);
-        console.log('Passed: native du walks nested directories and reports exact rounded sizes in both block units.');
+        console.log('Passed: native du reports rounded sizes, limits display depth, and totals operands.');
       }
       await command('edit /usr/src/ports/extra/comm.c', 'Ctrl-W Save  Ctrl-X Exit', false);
       guest.stdin.write('\x0f/spool/editor.txt\r');

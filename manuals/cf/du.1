@@ -1,0 +1,20 @@
+DU(1)  286BSD General Commands
+
+     du [-a | -d DEPTH | -s] [-c] [-h | -k] [FILE ...]
+
+     Print the total size for each directory visited. Each regular
+     file contributes its length rounded up to a 512-byte block.
+     The default operand is the current directory.
+
+     -a        Print the size of each file as well as directory totals.
+     -c        Print one combined total after the individual operands.
+     -d DEPTH  Show directories at most DEPTH levels below each operand.
+               Files deeper in the tree still count toward the totals.
+     -h        Print human-readable sizes.
+     -k        Print totals in 1024-byte units.
+     -s        Print only one total per operand.
+
+     du -d 1 /usr
+     du -sck /home/guest /usr
+
+     See also df(1), find(1), and ls(1).

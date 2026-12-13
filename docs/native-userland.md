@@ -274,9 +274,12 @@ to set the width or `fold -bw 72 file` to count bytes.
 
 Run `du -sk /spool` for a directory total in 1 KiB units. By default `du`
 reports totals for each directory in 512-byte units. Use `-a` to include
-individual files and `-s` for a total per operand. It sums file lengths
+individual files, `-s` for a total per operand, or `-d 1` to show the
+operand and its immediate subdirectories. Add `-c` for the combined
+total of all operands. It sums file lengths
 rounded up to 512 bytes, including large DOS files under `/mnt/dos`.
 `df` reports the spool's free allocation slots.
+[FreeBSD 2.2.8 du(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.8-RELEASE&query=du&sektion=1)
 
 `diff [-u] OLD NEW` compares two regular files up to 32,767 bytes each.
 It skips common lines at both ends and writes one change hunk. The

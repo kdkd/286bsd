@@ -1,4 +1,5 @@
 #include <fcntl.h>
+#include <stdio.h>
 #include <string.h>
 #include <sys/dirent.h>
 #include <sys/stat.h>
@@ -13,13 +14,13 @@
 
 int usage(void)
 {
-    write(2,"usage: du [-a | -s] [-h | -k] [FILE ...]\r\n",42);
+    fputs("usage: du [-a | -d DEPTH | -s] [-c] [-h | -k] [FILE ...]\r\n",stderr);
     return 2;
 }
 
 int ioerr(void)
 {
-    write(2,"du: cannot read or total file sizes\r\n",37);
+    fputs("du: cannot read or total file sizes\r\n",stderr);
     return 1;
 }
 
@@ -39,16 +40,16 @@ int number(int low, int high)
         low=low/10+carry*1638+tail/10;
         if (!low && !high) break;
     }
-    return write(1,&digits[at],9-at)==9-at;
+    tail=9-at;
+    return write(1,&digits[at],tail)==tail;
 }
 
 int human_size(int low, int high)
 {
     int whole, fraction, tail=0, unit, tenth;
-    char decimal[2];
     char *suffix="BKMGT";
 
-    if (!high && low<2) return number(low*512,0) && write(1,suffix,1)==1;
+    if (!high && low<2) return printf("%dB",low*512)>=0;
     /* Keep 11 fractional bits, with up to 10 additional bits in tail. */
     if (!high && low<2048) {
         unit=1;
@@ -78,13 +79,36 @@ int human_size(int low, int high)
             unit++;
         }
     }
-    if (!number(whole,0)) return 0;
-    if (whole<10) {
-        decimal[0]='.';
-        decimal[1]='0'+tenth;
-        if (write(1,decimal,2)!=2) return 0;
+    if (whole<10) return printf("%d.%d%c",whole,tenth,suffix[unit])>=0;
+    return printf("%d%c",whole,suffix[unit])>=0;
+}
+
+int report(char *path, int low, int high, int mode)
+{
+    int blocks;
+
+    if (mode&4) {
+        blocks=((low+1)>>1)+((high&1)<<13);
+        high=(high>>1)+(blocks>>14);
+        low=blocks&(BLOCK_BASE-1);
     }
-    return write(1,&suffix[unit],1)==1;
+    if (mode&16) {
+        if (!human_size(low,high)) return 0;
+    } else if (!number(low,high)) return 0;
+    return printf("\t%s\r\n",path)>=0;
+}
+
+int parse_depth(char *value)
+{
+    int depth=0, digit;
+
+    if (!*value) return -1;
+    while (*value) {
+        digit=*value++-'0';
+        if (digit<0 || digit>9 || depth>(32767-digit)/10) return -1;
+        depth=depth*10+digit;
+    }
+    return depth;
 }
 
 int main(int argc, char **argv)
@@ -93,31 +117,36 @@ int main(int argc, char **argv)
     char entry[ENTMAX];
     unsigned char st[6];
     /* Save each parent directory's cursor, path length, and running total. */
-    int walk[BASEPOS+2];
-    int arg, fd, fd_depth, is_dir, n, i, at, depth, mode=0, low, high;
+    int walk[BASEPOS+4];
+    int arg, fd, fd_depth, is_dir, n, i, depth, mode=0, low, high;
+    int report_depth=-1;
 
-    arg=1;
-    while (arg<argc && argv[arg][0]=='-' && argv[arg][1]) {
-        if (argv[arg][1]=='-' && !argv[arg][2]) {
-            arg++;
+    opterr=0;
+    while ((n=getopt(argc,argv,"acd:hks"))!=-1) {
+        switch (n) {
+        case 'a': mode=mode|1; break;
+        case 's': mode=mode|2; break;
+        case 'k': mode=(mode&~16)|4; break;
+        case 'h': mode=(mode&~4)|16; break;
+        case 'c': mode=mode|32; break;
+        case 'd':
+            report_depth=parse_depth(optarg);
+            if (report_depth<0) return usage();
             break;
+        default: return usage();
         }
-        for (i=1; argv[arg][i]; i++) {
-            n=argv[arg][i];
-            if (n=='a') mode=mode|1;
-            else if (n=='s') mode=mode|2;
-            else if (n=='k') mode=(mode&~16)|4;
-            else if (n=='h') mode=(mode&~4)|16;
-            else return usage();
-        }
-        arg++;
     }
-    if ((mode&3)==3) return usage();
-    if (arg==argc) mode=mode|8;
-    for (; arg<argc || (mode&8); arg++) {
-        if (mode&8) {
+    if ((mode&3)==3 || ((mode&3) && report_depth>=0)) return usage();
+    if (mode&2) report_depth=0;
+    if (report_depth<0 || report_depth>LASTLV/WALK_FRAME)
+        report_depth=LASTLV/WALK_FRAME;
+    report_depth=report_depth*WALK_FRAME;
+    walk[BASEPOS+2]=0;
+    walk[BASEPOS+3]=0;
+    arg=optind;
+    do {
+        if (arg==argc) {
             memcpy(path,".",2);
-            mode=mode&~8;
         } else {
             n=strlen(argv[arg]);
             if (!n || n>=PATHLEN) return ioerr();
@@ -126,7 +155,8 @@ int main(int argc, char **argv)
         depth=0;
         fd=-1;
         fd_depth=-1;
-        walk[0]=0;
+        /* The VFS synthesizes "." and ".." at directory cookies 0 and 1. */
+        walk[0]=2;
         walk[2]=0;
         walk[3]=0;
         for (;;) {
@@ -146,31 +176,26 @@ int main(int argc, char **argv)
                     }
                     fd=open(path,O_RDONLY);
                     if (fd<0) return ioerr();
-                    if (walk[depth] && lseek(fd,walk[depth],SEEK_SET)<0) return ioerr();
+                    if (lseek(fd,walk[depth],SEEK_SET)<0) return ioerr();
                     fd_depth=depth;
                 }
-                for (;;) {
-                    for (i=12; i<=ENTMAX; i=i+4) {
-                        n=getdirentries(fd,entry,i,&walk[BASEPOS]);
-                        if (n>=0) break;
-                    }
-                    if (n<=0) break;
-                    if (entry[8]!='.' || (entry[7]!=1 &&
-                        (entry[7]!=2 || entry[9]!='.'))) break;
+                for (i=12; i<=ENTMAX; i=i+4) {
+                    n=getdirentries(fd,entry,i,&walk[BASEPOS]);
+                    if (n>=0) break;
                 }
                 if (n<0) return ioerr();
                 if (n) {
-                    at=strlen(path);
-                    walk[depth+1]=at;
-                    if (path[at-1]!='/') {
-                        path[at]='/';
-                        at++;
+                    i=strlen(path);
+                    walk[depth+1]=i;
+                    if (path[i-1]!='/') {
+                        path[i]='/';
+                        i++;
                     }
                     n=entry[7];
-                    if (at+n>=PATHLEN || depth==LASTLV) return ioerr();
-                    memcpy(&path[at],&entry[8],n+1);
+                    if (i+n>=PATHLEN || depth==LASTLV) return ioerr();
+                    memcpy(&path[i],&entry[8],n+1);
                     depth=depth+WALK_FRAME;
-                    walk[depth]=0;
+                    walk[depth]=2;
                     walk[depth+2]=0;
                     walk[depth+3]=0;
                     continue;
@@ -185,42 +210,28 @@ int main(int argc, char **argv)
                 low=(st[3]>>1)+((st[4]&127)<<7);
                 high=(st[4]>>7)+(st[5]<<1);
                 if (st[2] || (st[3]&1)) low++;
-                if (low==BLOCK_BASE) {
-                    low=0;
-                    high++;
-                }
+                high=high+(low>>14);
+                low=low&(BLOCK_BASE-1);
             }
-            if (!depth || (!(mode&2) && ((mode&1) || is_dir))) {
-                n=low;
-                i=high;
-                if (mode&4) {
-                    n=(low>>1)+(low&1)+(high&1)*(BLOCK_BASE/2);
-                    i=high>>1;
-                    if (n==BLOCK_BASE) {
-                        n=0;
-                        i++;
-                    }
-                }
-                if (mode&16) {
-                    if (!human_size(n,i)) return ioerr();
-                } else if (!number(n,i)) return ioerr();
-                if (write(1,"\t",1)!=1) return ioerr();
-                n=strlen(path);
-                if (write(1,path,n)!=n || write(1,"\r\n",2)!=2) return ioerr();
+            if (!depth || (mode&1) || (is_dir && depth<=report_depth))
+                if (!report(path,low,high,mode)) return ioerr();
+            if (!depth) {
+                if (!(mode&32)) break;
+                i=BASEPOS;
+            } else {
+                depth=depth-WALK_FRAME;
+                path[walk[depth+1]]=0;
+                i=depth;
             }
-            if (!depth) break;
-            depth=depth-WALK_FRAME;
-            path[walk[depth+1]]=0;
-            low=walk[depth+2]+low;
-            high=walk[depth+3]+high;
-            if (low>=BLOCK_BASE) {
-                low=low-BLOCK_BASE;
-                high++;
-            }
+            low=walk[i+2]+low;
+            high=walk[i+3]+high+(low>>14);
             if (high>=BLOCK_BASE) return ioerr();
-            walk[depth+2]=low;
-            walk[depth+3]=high;
+            walk[i+2]=low&(BLOCK_BASE-1);
+            walk[i+3]=high;
+            if (i==BASEPOS) break;
         }
-    }
+        arg++;
+    } while (arg<argc);
+    if (mode&32) return !report("total",walk[BASEPOS+2],walk[BASEPOS+3],mode);
     return 0;
 }

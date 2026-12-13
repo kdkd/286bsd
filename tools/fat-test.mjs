@@ -469,6 +469,9 @@ try {
         assert.match(human, /\r\n512B\t\/mnt\/dos\/USAGE\//);
         await command('/spool/du -kh /mnt/dos/BIG.BIN', '\r\n69K\t/mnt/dos/BIG.BIN\r\n');
         await command('/spool/du -hk /mnt/dos/BIG.BIN', '\r\n69\t/mnt/dos/BIG.BIN\r\n');
+        const total = sectors + 1 + Math.ceil(large.length / bytesPerSector);
+        await command('/spool/du -ck /mnt/dos/USAGE /mnt/dos/BIG.BIN',
+          '\r\n' + Math.ceil(total / 2) + '\ttotal\r\n');
         await command('rm /spool/du', 'at286% ');
         console.log('Passed: du totals FAT16 images beyond 16 MiB in block and human-readable units.');
         await command('file -b /mnt/dos/DOCS/HELLO.TXT /mnt/dos/DOCS/EXEC.BIN',
@@ -911,7 +914,8 @@ try {
         console.log('Passed: native programs stream redirected FAT16 input, seek, and read binary bytes across sectors.');
         console.log('Passed: a sleeping native worker keeps its CF input after unlink and replacement.');
       }
-      await command('write /mnt/dos/BIG.BIN broken', 'Read-only filesystem');
+      await command('write /mnt/dos/BIG.BIN broken', 'Read-only');
+      await command('echo $?', '\r\n1\r\n');
 
       await command('srcmount', 'Mounted read-only /usr/src overlay');
       await command('head -n 1 /usr/src/sys/kern/swap.inc', '; Swap packs changed sectors');
@@ -962,7 +966,7 @@ try {
       await command('echo $?', '\r\n1\r\n');
       await command('cmp -s /mnt/dos/missing /spool/output', 'at286% ');
       await command('echo $?', '\r\n2\r\n');
-      await command('cat ../big.bin > /spool/output', 'Read-only filesystem');
+      await command('cat ../big.bin > /spool/output', 'Read-only');
       await command('echo $?', '\r\n1\r\n');
       await command('/tmp/fdcat /spool/output', boundary.toString('latin1'));
       await command('rm /spool/output', 'at286% ');
@@ -1165,7 +1169,7 @@ try {
         await command('cat /spool/file52', small);
         await checkSpoolUsage(command, 55, 1);
       } else {
-        await command('mv /spool/file0 /spool/file52', 'Read-only filesystem');
+        await command('mv /spool/file0 /spool/file52', 'Read-only');
         await command('cat /spool/file0', small);
         await command('cat /spool/file52', pages);
       }
@@ -1251,12 +1255,22 @@ try {
       await command('rm /spool/' + firstGroupName, 'at286% ');
       await command('echo $?', '\r\n0\r\n');
       await command('cat /spool/' + firstGroupName, 'No such file');
+      if (split) {
+        await command('srcmount', 'srcmount: no usable DOS source or marked disk');
+        await command('echo $?', '\r\n1\r\n');
+      }
+    });
+    if (split) {
+      const catalog = sourceBytes.subarray(0, bytesPerSector + index.length);
+      assert.equal(writeSync(fd, catalog, 0, catalog.length, sourceOffset), catalog.length);
+    }
+    await boot(async (command) => {
       await command('srcmount', 'Mounted read-only /usr/src overlay');
       await command('cc /usr/src/freebsd-2.2.8/usr.bin/true/true.c', 'bytes of 80286 code');
       await command('./a.out', 'at286% ');
       await command('echo $?', '\r\n0\r\n');
     });
-    console.log('Passed: the minimum CF partition supports its first spool group and unsorted packed source indexes.');
+    console.log('Passed: the minimum CF partition supports its first spool group and the expected packed source index.');
   } finally {
     closeSync(fd);
   }
