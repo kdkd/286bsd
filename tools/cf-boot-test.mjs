@@ -10263,6 +10263,14 @@ async function checkNativeInstall(serial) {
     await command('/spool/install -cv /spool/probe /spool/stage/bin', '\r\n/spool/stage/bin/probe\r\n');
     await command('/spool/stage/bin/probe', prompt);
     await command('echo $?', '\r\n41\r\n');
+    await command('/spool/install -Cm 644 /spool/probe /spool/stage/bin/probe', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('test -x /spool/stage/bin/probe', prompt);
+    await command('echo $?', '\r\n1\r\n');
+    await command('/spool/install -m 0755 /spool/probe /spool/stage/bin/probe', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('test -x /spool/stage/bin/probe && /spool/stage/bin/probe', prompt);
+    await command('echo $?', '\r\n41\r\n');
     await command('/spool/install -c /spool/payload /dev/null "/spool/stage/share docs"', prompt);
     await command('echo $?', '\r\n0\r\n');
     await command('wc -c "/spool/stage/share docs/null"', '\r\n0 /spool/stage/share docs/null\r\n');

@@ -1136,14 +1136,29 @@ spool_exec_busy:
 ; Replace, append, and create take a contiguous buffer.
 proc_spool_directory:
     cmp bx, 2*TTY_COUNT
-    jae syscall.invalid
 %ifdef CF_COMMAND_OVERLAYS
+    jb .shell
+    ; Native chmod can change the execute mode of a writable CF file.
+    cmp word [bp+F_CX], SPOOL_EXEC_MODE
+    jne syscall.invalid
+    mov ax, [bp+F_BX]
+    mov dx, SPOOL_EXEC_ALLOW
+    cmp ax, 0o755
+    je .mode
+    cmp ax, 0o644
+    jne syscall.invalid
+    mov dx, SPOOL_EXEC_DENY
+.mode:
+    mov [bp+F_BX], dx
+.shell:
     cmp word [bp+F_CX], SPOOL_STAGE_ABORT
     je spool_stage_abort
 %ifdef CF_AS_STORAGE
     cmp word [bp+F_CX], SPOOL_WORK_CLOSE
     je spool_work_close
 %endif
+%else
+    jae syscall.invalid
 %endif
     cmp byte [spool_ready], 0
     je syscall.invalid

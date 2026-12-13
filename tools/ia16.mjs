@@ -264,6 +264,21 @@ rename:
     pop bp
     ret
 
+section .text.chmod progbits alloc exec nowrite align=1
+global chmod
+chmod:
+    push bp
+    mov bp, sp
+    push bx
+    mov dx, [bp+4]
+    mov bx, [bp+6]
+    mov cx, ${constant('SPOOL_EXEC_MODE')}
+    mov ax, ${constant('SYS_SPOOL_DIRECTORY')}
+    int ${constant('SYSCALL')}
+    pop bx
+    pop bp
+    ret
+
 %include "ia16-dirent.inc"
 %include "ia16-time.inc"
 %include "ia16-string.inc"

@@ -1,0 +1,24 @@
+INSTALL(1)                  286BSD General Commands                 INSTALL(1)
+
+NAME
+     install - install files or create directories
+
+SYNOPSIS
+     install [-Ccv] [-m mode] source ... destination
+     install -d [-v] [-m 755] directory ...
+
+DESCRIPTION
+     Copy files to the named destination or directory. A replacement
+     becomes visible after the contents and mode have been saved.
+
+     -C   Compare contents before replacing a file. An identical file
+          keeps its modification time and receives the requested mode.
+     -c   Copy files. This is the default.
+     -d   Create directories, including missing parents.
+     -m   Set mode on a writable CF file. Use 644 to disable execution
+          or 755 to enable it. A leading zero is accepted. Directory
+          creation accepts 755.
+     -v   Print created directories and published file paths.
+
+SEE ALSO
+     chmod(1), cp(1), mkdir(1)

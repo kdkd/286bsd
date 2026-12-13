@@ -813,6 +813,10 @@ name is updated after the copy completes, and installed files use the
 filesystem's standard access rules. Add `-v` to print each path.
 Use `install -C` to compare the contents before replacing a file.
 An identical file keeps its modification time.
+On writable CF files, `install -m 644` disables execution and
+`install -m 755` enables it. With `-C`, the requested mode also applies
+to an identical destination. Use `install -d -m 755` for directories.
+[FreeBSD 2.1.5 install(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.1.5-RELEASE&query=install&sektion=1)
 Use `touch -r REFERENCE PATH ...` to copy a stored modification
 time onto spool files or directories. The reference can be a dated
 file on `/mnt/dos`. Add `-c` to skip absent destinations.
@@ -897,10 +901,10 @@ source on the disk-loaded system. Integer, string, and parenthesized
 expression macros expand in source tokens. The output includes integer
 typedefs from local headers and retains system include directives.
 Compile the result with `cc main.i`.
-The disk-loaded compiler streams CF sources up to 32,767 bytes and strips
-leading indentation to fit its 6,383-byte workspace. It preserves indentation
-after backslash-newline splices and can retry with CRLF pairs compacted
-within input blocks.
+The disk-loaded compiler streams CF sources up to 32,767 bytes. When a
+source exceeds its 6,383-byte workspace, it retries with leading
+indentation and CRLF pairs compacted within input blocks. Indentation
+after backslash-newline splices is preserved.
 It emits `ENTER` for stack frames and immediate `IMUL` for constant right
 operands. Word arithmetic, bitwise operations, and comparisons can read
 right operands directly from local or global storage. Calls can push local

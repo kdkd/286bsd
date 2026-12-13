@@ -15,5 +15,6 @@ struct stat {
 int stat(const char *, struct stat *);
 int fstat(int, struct stat *);
 int mkdir(const char *, unsigned int);
+int chmod(const char *, unsigned int);
 
 #endif

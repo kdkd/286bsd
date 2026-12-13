@@ -74,6 +74,7 @@ hostname(1) - display or set the system name
 id(1) - display user and group identity
 iostat(8) - report ATA or XTIDE disk activity
 ifconfig(8) - display and configure network interfaces
+install(1) - install files or create directories
 intro(1) - introduction to 286BSD commands
 irc(1) - chat on an Internet Relay Chat server
 join(1) - combine lines from sorted files on a common field

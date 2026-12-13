@@ -368,6 +368,15 @@ cc_logwrite_code:
     sys SYS_LOGGER
 .end:
 
+cc_chmod_code:
+    db .end-.first
+.first:
+    pop bx
+    pop dx
+    mov cx, SPOOL_EXEC_MODE
+    sys SYS_SPOOL_DIRECTORY
+.end:
+
 cc_rename_code:
     db .end-.first
 .first:
@@ -1113,6 +1122,7 @@ cc_fd_calls:
     cc_builtin_target "ferror", CC_FERROR_TARGET, CC_ARGS_P
     cc_builtin_target "clearerr", CC_CLEARERR_TARGET, CC_ARGS_P
     cc_builtin_inline "logwrite", cc_logwrite_code, CC_ARGS_P
+    cc_builtin_inline "chmod", cc_chmod_code, CC_ARGS_PN
     cc_builtin_inline "rename", cc_rename_code, CC_ARGS_PP
     cc_builtin_special "execl", U(cc_execl_expression)
     cc_builtin_special "execv", U(cc_execv_expression)

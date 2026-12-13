@@ -7,13 +7,15 @@ SYNOPSIS
      chmod [+x|-x|a+x|a-x] file ...
 
 DESCRIPTION
-     Use +x or a+x to allow execution of a regular file in /spool.
+     Use +x or a+x to allow execution of a writable regular file in /usr.
      Use -x or a-x to deny execution. The setting follows the file
      across rename and is saved on CF.
 
      ls -l shows the file mode and test -x checks execute permission.
      The permission applies when the shell or a native program executes
      the file. A command such as sh script reads the file as input.
+     From native C, chmod(path, 0755) allows execution and
+     chmod(path, 0644) denies it.
 
 EXIT STATUS
      chmod returns 0 if each mode was set, 1 if a file could not be

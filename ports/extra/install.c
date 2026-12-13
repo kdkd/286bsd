@@ -136,7 +136,7 @@ static int same_file(int in, int other)
     }
 }
 
-static int install_file(char *source, char *path, int compare)
+static int install_file(char *source, char *path, int compare, int mode)
 {
     char temp[PATH_BYTES];
     int info[3], in, out, bad, equal;
@@ -153,6 +153,7 @@ static int install_file(char *source, char *path, int compare)
             close(out);
             if (equal > 0) {
                 close(in);
+                if (mode && chmod(path, mode)) return failure("cannot set mode on ", path);
                 return UNCHANGED;
             }
             if (equal < 0 || (strcmp(source, "/dev/null") && lseek(in, 0, SEEK_SET) != 0)) {
@@ -169,6 +170,7 @@ static int install_file(char *source, char *path, int compare)
     bad = transfer(in, out);
     if (close(out)) bad = 1;
     close(in);
+    if (!bad && mode) bad = chmod(temp, mode);
     if (!bad && !rename(temp, path)) return 0;
     unlink(temp);
     return failure("cannot install ", path);
@@ -176,7 +178,7 @@ static int install_file(char *source, char *path, int compare)
 
 static int install_usage(void)
 {
-    char *usage = "usage: install [-Ccv] SRC ... DEST | install -d [-v] DIR ...\r\n";
+    char *usage = "usage: install [-Ccv] [-m 644|755] SRC ... DEST | install -d [-m 755] [-v] DIR ...\r\n";
 
     write(2, usage, strlen(usage));
     return 2;
@@ -184,17 +186,24 @@ static int install_usage(void)
 
 int main(int argc, char **argv)
 {
-    char path[PATH_BYTES], *destination;
-    int ch, i, tree = 0, directory, verbose = 0, compare = 0;
+    char path[PATH_BYTES], *destination, *value;
+    int ch, i, tree = 0, directory, verbose = 0, compare = 0, mode = 0;
 
-    while ((ch = getopt(argc, argv, "Ccdv")) != -1) {
+    while ((ch = getopt(argc, argv, "Ccdm:v")) != -1) {
         if (ch == 'd') tree = 1;
         else if (ch == 'C') compare = 1;
         else if (ch == 'v') verbose = 1;
+        else if (ch == 'm') {
+            value = optarg;
+            if (*value == '0') value++;
+            if (!strcmp(value, "644")) mode = 0644;
+            else if (!strcmp(value, "755")) mode = 0755;
+            else return install_usage();
+        }
         else if (ch != 'c') return install_usage();
     }
     if (tree && optind < argc) {
-        if (compare) return install_usage();
+        if (compare || mode == 0644) return install_usage();
         for (i = optind; i < argc; i++) {
             if (make_tree(argv[i])) return failure("cannot create directory ", argv[i]);
             if (verbose) puts(argv[i]);
@@ -207,7 +216,7 @@ int main(int argc, char **argv)
     if (!directory && argc - optind > 2) return failure("not a directory: ", destination);
     for (i = optind; i < argc - 1; i++) {
         if (target_path(path, destination, argv[i], directory)) return failure("invalid destination ", destination);
-        ch = install_file(argv[i], path, compare);
+        ch = install_file(argv[i], path, compare, mode);
         if (ch == 1) return 1;
         if (!ch && verbose) puts(path);
     }
