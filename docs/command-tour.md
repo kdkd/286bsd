@@ -146,9 +146,12 @@ and transfers can finish. Add the commands to `/root/rc` to apply them
 at boot.
 
 For an outbound session from the disk-loaded server, run `telnet HOST` or
-`telnet HOST PORT`. The client resolves IPv4 names and negotiates ECHO and
-SUPPRESS-GO-AHEAD. Press Ctrl-] for the `telnet>` prompt, then type `quit`
-or press Return to resume. [Telnet protocol, RFC 854](https://www.rfc-editor.org/rfc/rfc854.html)
+`telnet HOST PORT`. The client resolves IPv4 names and can report its
+terminal type and initial window size to the server. Press Ctrl-] for
+the `telnet>` prompt, then type `quit` or press Return to resume.
+[Telnet protocol](https://www.rfc-editor.org/rfc/rfc854.html),
+[terminal type](https://www.rfc-editor.org/rfc/rfc1091),
+[window size](https://www.rfc-editor.org/rfc/rfc1073)
 
 Run `finger USER@HOST` on the server image to query a remote Finger service.
 Use `finger @HOST` to list remote users, `-l` to request more detail, or

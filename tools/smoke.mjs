@@ -640,7 +640,10 @@ function readTelnetPeer(segment) {
       Buffer.from([255]),
       Buffer.from([251, 1, 255, 251]),
       Buffer.from([3, 255, 253, 3, 255, 251, 42, 255, 250, 42, 7, 255]),
-      Buffer.concat([Buffer.from([240]), Buffer.from('peer ready\r\nstatus\r\0prompt: ')]),
+      Buffer.from([240, 255, 253, 24, 255, 250, 24, 1, 7, 255, 240, 255, 250]),
+      Buffer.from([24, 1, 255]),
+      Buffer.from([240, 255, 253, 31, 255, 253, 31]),
+      Buffer.from('peer ready\r\nstatus\r\0prompt: '),
     ];
     tcp(telnetPeer, 18);
     return;
@@ -2473,7 +2476,8 @@ async function checkTraceroute() {
 async function checkTelnetClient() {
   assert.ok(cfBoot && splitShell, 'Telnet client testing needs the disk-loaded server');
   await waitFor('local shell', () => serial.endsWith('at286% '), 9000);
-  const net = await consoleCommand('ifconfig ne0', 'ether');
+  await consoleCommand('ifconfig ne0 inet 10.0.2.15 netmask 255.255.255.0', 'at286% ');
+  const net = await consoleCommand('ifconfig ne0', 'inet 10.0.2.15');
   guestMac = Buffer.from(net.match(/ether ([0-9a-f:]+)/)[1].replaceAll(':', ''), 'hex');
   if (testTelnetClient === 'build') {
     await consoleCommand('srcmount', 'Mounted read-only /usr/src overlay');
@@ -2481,11 +2485,16 @@ async function checkTelnetClient() {
     await consoleCommand('make -f /usr/src/ports/extra/Makefile.cf /spool/bin/telnet', 'cc: wrote /spool/bin/telnet');
   }
 
+  const terminal = await consoleCommand('printenv TERM', 'at286% ');
+  const term = terminal.match(/\r\n([\w-]+)\r\n/)?.[1];
+  assert.ok(term, terminal);
   const start = serial.length;
   qemu.stdin.write('/spool/bin/telnet Archive.Test ' + telnetPeerPort + '\r');
   await waitFor('Telnet peer banner and prompt', () => serial.slice(start).includes('peer ready\r\nstatus\rprompt: '));
   assert.deepEqual(nativeDnsNames, ['archive.test']);
-  const replies = Buffer.from([255, 253, 1, 255, 253, 3, 255, 251, 3, 255, 254, 42]);
+  const replies = Buffer.from([255, 253, 1, 255, 253, 3, 255, 251, 3, 255, 254, 42,
+    255, 251, 24, 255, 250, 24, 0, ...Buffer.from(term.toUpperCase()), 255, 240,
+    255, 251, 31, 255, 250, 31, 0, 80, 0, 25, 255, 240]);
   await waitFor('Telnet option replies', () => Buffer.concat(telnetPeer.input).length === replies.length);
   assert.deepEqual(Buffer.concat(telnetPeer.input), replies);
 
@@ -2502,7 +2511,7 @@ async function checkTelnetClient() {
   await waitFor('Telnet exits cleanly', () => telnetPeer.finished && serial.endsWith('at286% '));
   assert.deepEqual(Buffer.concat(telnetPeer.input), expected);
   await consoleCommand('echo $?', '\r\n0\r\n');
-  console.log('Passed: outbound Telnet resolves a name, negotiates fragmented IAC, normalizes CR and exits through its escape prompt.');
+  console.log('Passed: outbound Telnet resolves DNS, reports terminal type and size, parses fragmented options, and exits through its escape prompt.');
 }
 
 async function checkNc() {

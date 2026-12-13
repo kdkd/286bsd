@@ -2,17 +2,80 @@
 #include <netinet/in.h>
 #include <poll.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
-#define RX 8
-#define TX 136
+#define TTYPE 24
+#define NAWS 31
+#define TTYPE_ENABLED 8
+#define NAWS_ENABLED 9
+#define SUB_COUNT 10
+#define SUB_OPTION 11
+#define SUB_VALUE 12
+#define RX 16
+#define TX (RX+128)
 
-/* Session bytes hold the parser state, ECHO and SGA, and pending CRs. */
+static int tnterminal(int fd)
+{
+    char reply[37], *name;
+    int n, c;
+
+    name = getenv("TERM");
+    reply[0] = 255;
+    reply[1] = 250;
+    reply[2] = TTYPE;
+    reply[3] = 0;
+    n = 4;
+    if (name) {
+        while (*name && n < 35) {
+            c = *name++;
+            if (c < 33 || c > 126) break;
+            if (c >= 'a' && c <= 'z') c -= 'a' - 'A';
+            reply[n++] = c;
+        }
+    }
+    if (n == 4) {
+        memcpy(reply + n, "ANSI", 4);
+        n += 4;
+    }
+    reply[n++] = 255;
+    reply[n++] = 240;
+    return write(fd, reply, n) != n;
+}
+
+static int tnwindow(int fd)
+{
+    int size[4], words[2], i, c, n = 3;
+    char reply[13];
+
+    words[0] = 80;
+    words[1] = 25;
+    if (!ioctl(0, TIOCGWINSZ, size) || !ioctl(1, TIOCGWINSZ, size)) {
+        words[0] = size[1];
+        words[1] = size[0];
+    }
+    reply[0] = 255;
+    reply[1] = 250;
+    reply[2] = NAWS;
+    for (i = 0; i < 4; i++) {
+        c = words[i / 2];
+        if (!(i & 1)) c = c >> 8;
+        c = c & 255;
+        reply[n++] = c;
+        if (c == 255) reply[n++] = c;
+    }
+    reply[n++] = 255;
+    reply[n++] = 240;
+    return write(fd, reply, n) != n;
+}
+
+/* Session bytes hold negotiation state, pending CRs, and escape input. */
 int tnopt(int fd, char *s)
 {
-    int cmd, opt, reply, want;
+    int cmd, opt, reply, want, slot;
 
     cmd=s[0]; opt=s[TX+2]; reply=0;
     want=cmd&1;
@@ -22,16 +85,21 @@ int tnopt(int fd, char *s)
             s[opt]=want;
             reply=cmd+2;
         } else if (want) reply=254;
-    } else if (opt==3) {
-        if (s[2]==want) return 0;
-        s[2]=want;
+    } else if (opt==3 || opt==TTYPE || opt==NAWS) {
+        slot=2;
+        if (opt==TTYPE) slot=TTYPE_ENABLED;
+        if (opt==NAWS) slot=NAWS_ENABLED;
+        if (s[slot]==want) return 0;
+        s[slot]=want;
         reply=cmd-2;
     } else if (want) {
         reply=252;
     }
     if (!reply) return 0;
     s[TX]=255; s[TX+1]=reply;
-    return write(fd,&s[TX],3)!=3;
+    if (write(fd,&s[TX],3)!=3) return 1;
+    if (cmd==253 && opt==NAWS) return tnwindow(fd);
+    return 0;
 }
 
 int tnread(int fd, char *s)
@@ -52,13 +120,22 @@ int tnread(int fd, char *s)
         } else if (state==1) {
             s[0]=0;
             if (c==255) { s[out]=c; out++; s[4]=0; }
-            else if (c==250) s[0]=2;
+            else if (c==250) { s[0]=2; s[SUB_COUNT]=0; }
             else if (c>=251 && c<=254) s[0]=c;
         } else if (state==2) {
             if (c==255) s[0]=3;
+            else if (s[SUB_COUNT]<3) {
+                if (!s[SUB_COUNT]) s[SUB_OPTION]=c;
+                else if (s[SUB_COUNT]==1) s[SUB_VALUE]=c;
+                s[SUB_COUNT]++;
+            }
         } else if (state==3) {
             s[0]=2;
-            if (c==240) s[0]=0;
+            if (c==240) {
+                s[0]=0;
+                if (s[TTYPE_ENABLED] && s[SUB_COUNT]==2 && s[SUB_OPTION]==TTYPE &&
+                    s[SUB_VALUE]==1 && tnterminal(fd)) return -1;
+            } else s[SUB_COUNT]=3;
         } else {
             s[TX+2]=c;
             if (tnopt(fd,s)) return -1;
@@ -104,7 +181,7 @@ int tnkey(int fd, char *s)
 int main(int argc, char **argv)
 {
     char addr[16];
-    char state[139];
+    char state[TX+3];
     int p[6];
     int fd, port, i, n;
 
@@ -127,7 +204,7 @@ int main(int argc, char **argv)
     write(1,"Connected to ",13); write(1,argv[1],strlen(argv[1])); puts(".");
     puts("Escape character is '^]'.");
 
-    memset(state,0,8);
+    memset(state,0,RX);
     p[0]=0; p[1]=POLLIN; p[3]=fd; p[4]=POLLIN;
     while (1) {
         if (poll(p,2,-1)<1 || (p[5]&(POLLERR|POLLNVAL))) return 1;

@@ -8,8 +8,9 @@ SYNOPSIS
 
 DESCRIPTION
      Connect to a numeric IPv4 address or a hostname with a DNS A
-     record. The default port is 23. The client negotiates echo and
-     suppress-go-ahead with the server.
+     record. The default port is 23. The client negotiates echo,
+     suppress-go-ahead, terminal type, and initial window size with
+     the server. It reports TERM, or ANSI when TERM is empty.
 
      Press Ctrl-] for the telnet> prompt. Type quit or close to end
      the connection or press Return to resume. Ctrl-C at the local
