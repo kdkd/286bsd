@@ -12,23 +12,20 @@ cf_file_mount:
     jnz .bad
     test cx, cx
     jnz .bad
-    cmp si, CF_SPOOL_SECTORS/128
+    mov ax, si
+    test ah, ah
+    jnz .bad
+    mov si, cf_file_sizes
+    mov cx, cf_file_sizes_end-cf_file_sizes
+.size_option:
+    cmp al, [si]
     je .size
-    cmp si, CF_SPOOL_LEGACY_SOURCE_SECTORS/128
-    je .size
-    cmp si, CF_SPOOL_SOURCE_SECTORS/128
-    je .size
-    cmp si, CF_SPOOL_SPLIT_SECTORS/128
-    je .size
-    cmp si, CF_SPOOL_WIDE_SECTORS/128
-    je .size
-    cmp si, CF_SPOOL_PRIOR_MAX_SECTORS/128
-    je .size
-    cmp si, CF_SPOOL_MAX_SECTORS/128
-    jne .bad
+    inc si
+    loop .size_option
+    jmp short .bad
 .size:
-    shl si, 7
-    mov [cf_limit], si
+    shl ax, 7
+    mov [cf_limit], ax
     mov si, CF_FILE_MAP
     xor bp, bp
     xor di, di
@@ -69,6 +66,12 @@ cf_file_mount:
 .bad:
     stc
     ret
+
+; The upper word of each supported byte length, in units of 128 sectors.
+cf_file_sizes db CF_SPOOL_SECTORS/128, CF_SPOOL_LEGACY_SOURCE_SECTORS/128
+              db CF_SPOOL_SOURCE_SECTORS/128, CF_SPOOL_SPLIT_SECTORS/128, CF_SPOOL_WIDE_SECTORS/128
+              db CF_SPOOL_PRIOR_MAX_SECTORS/128, CF_SPOOL_MAX_SECTORS/128
+cf_file_sizes_end:
 
 ; Use the same relative LBA and ES:DI or DS:SI contract as ata_transfer.
 ; Each extent records an exclusive file-sector end and its first disk LBA.
@@ -138,9 +141,7 @@ cf_image_name db "286NET.IMG",0
 
 ; Protected-mode mount reporting can reuse the DOS PSP command tail.
 dos_image_report equ 0x80
-dos_image_report_prefix db "rootfs: "
-dos_image_report_prefix_end:
-dos_report_prefix_bytes equ dos_image_report_prefix_end-dos_image_report_prefix
+dos_report_prefix_bytes equ cf_root_prefix_end-cf_root_mounted
 dos_image_report_suffix db " on DOS CF"
 dos_report_suffix_bytes equ $-dos_image_report_suffix
 dos_report_bytes equ dos_report_prefix_bytes+dos_report_suffix_bytes+cf_root_read_only_bytes
@@ -151,7 +152,7 @@ dos_image_report_limit equ dos_image_report+12+dos_report_bytes
 
 dos_image_log_build:
     mov di, dos_image_report
-    mov si, dos_image_report_prefix
+    mov si, cf_root_mounted
     mov cx, dos_report_prefix_bytes
     rep movsb
     mov si, cf_image_name

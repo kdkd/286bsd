@@ -9,11 +9,13 @@
 %if (CF_SPOOL_LEGACY_SOURCE_SECTORS | CF_SPOOL_PRIOR_MAX_SECTORS) & 255
     %error CF partition thresholds must be multiples of 256 sectors
 %endif
+cf_root_mounted db "rootfs: "
+cf_root_prefix_end:
 %ifdef CF_RAW_INSTALL
-cf_root_mounted db "rootfs: CF slot "
+    db "CF slot "
 cf_root_slot db "?"
 %else
-cf_root_mounted db "rootfs: CF partition"
+    db "CF partition"
 %endif
 cf_root_read_only db ", read-only files loaded on demand",13,10,0
 cf_root_read_only_bytes equ $-cf_root_read_only
