@@ -6612,6 +6612,8 @@ async function checkMakeIncludes(serial) {
 async function checkCaseScripts(serial) {
   const clean = readFileSync(disk);
   const input = join(scratch, 'case-input');
+  const continuedPatterns = Array.from({ length: 8 }, (_, index) =>
+    '\t' + String(index).repeat(108) + ' |');
   const files = [
     ['cases.sh', [
       'BOX="i286 machine"', 'case "$BOX" in', 'i386 | amd64)', 'echo skipped', ';;',
@@ -6639,6 +6641,12 @@ async function checkCaseScripts(serial) {
       '$MISSING) echo skipped;; esac', 'set +u',
       'case text in', `'${'x'.repeat(95)}$${'x'.repeat(40)}'\\`,
       `'${'x'.repeat(100)}') echo skipped;;`, '*) echo long literal pattern;; esac',
+      'case "i286 with spaces" in', ...continuedPatterns.map(line => line + ' \\'),
+      '"i286 with spaces") echo long alternatives;; *) echo skipped;; esac',
+      'case unknown in', ...continuedPatterns,
+      'never) echo skipped;; *) echo fallback after long alternatives;; esac',
+      'case x in', ...Array(5).fill('x|'.repeat(51) + '\\'),
+      'x) echo 256 matching alternatives;; *) echo skipped;; esac',
       'if false; then', 'case ignored in', '*)', 'echo skipped', ';;', 'esac', 'fi',
       'case outer in', 'miss)', 'case poison in', '*) echo skipped ;;', 'esac', ';;',
       'outer) case inner in', 'inner) echo nested-case ;;', 'esac',
@@ -6679,6 +6687,8 @@ async function checkCaseScripts(serial) {
     ['case-large-capture.sh', `case "$(echo ${'x'.repeat(96)})" in *) echo skipped;; esac\n`],
     ['case-unset.sh', 'set -u\ncase x in $MISSING) echo skipped;; esac\n', 'MISSING: parameter is unset'],
     ['case-pipe-open.sh', '(touch /spool/partial-case; echo first) | case x in\nx) cat;;\n'],
+    ['case-too-long.sh', ['case x in', ...continuedPatterns, ...continuedPatterns,
+      'x) echo skipped;; esac', ''].join('\n'), 'sh: continued line exceeds the script buffer'],
   ];
   for (const [name, contents] of files) {
     writeFileSync(input, contents);
@@ -6692,6 +6702,7 @@ async function checkCaseScripts(serial) {
     assert.match(output, /\r\nselected range\r\nclosing bracket\r\nseparator in set\r\nliteral opening bracket\r\n/);
     assert.match(output, /\r\nquoted space\r\nescaped delimiters\r\nquoted wildcards\r\nempty pattern\r\nescaped bracket member\r\n/);
     assert.match(output, /\r\nexpanded wildcard\r\nprotected wildcard\r\nexpanded spaces and separators\r\nexpanded default\r\nselected before expansion\r\nlong literal pattern\r\n/);
+    assert.match(output, /\r\nlong alternatives\r\nfallback after long alternatives\r\n256 matching alternatives\r\n/);
     assert.match(output, /\r\nnested-case\r\nresumed outer arm\r\n/);
     assert.match(output, /\r\nsame-line\r\nsame-line-status=1\r\nmultiple arms\r\nnested inline\r\n/);
     assert.match(output, /\r\nclosed else\r\nclosed then\r\nopening parenthesis\r\nempty-case-status=0\r\n/);

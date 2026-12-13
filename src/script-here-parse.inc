@@ -156,10 +156,27 @@ script_join_lines:
     jne .end_of_file
 .join:
     mov di, si
+    cmp di, U(case_joined)
+    jae .case_limit
     mov cx, U(script_body)+SCRIPT_JOIN_MAX
     mov bx, [U(script_depth)]
     test bx, bx
     jz .append
+    test byte [U(script_arms)+bx-2], IF_CASE_PATTERN
+    jz .skipped
+    cmp word [U(script_inline_next)], 0
+    jne .skipped
+    ; Leave the live script chunk and any queued commands in place.
+    pop si
+    mov cx, di
+    sub cx, si
+    mov di, U(case_joined)
+    rep movsb
+    push word U(case_joined)
+.case_limit:
+    mov cx, U(case_joined)+CASE_JOIN_MAX
+    jmp .append
+.skipped:
     ; Skipped commands still need to balance quotes before the next keyword.
     test byte [U(script_arms)+bx-2], IF_CASE_PATTERN | IF_SKIP
     jz .append
@@ -174,6 +191,9 @@ script_join_lines:
 .read:
     call disk_script_append
     jc .failed
+    ; The reader resets SI to script_body even for a joined case arm.
+    pop si
+    push si
     jmp .line
 .end_of_file:
     cmp ah, ' '

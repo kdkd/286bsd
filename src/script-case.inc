@@ -266,7 +266,7 @@ case_pattern_line:
     pop si
     pop ax
     jc .next
-    inc byte [U(case_matched)]
+    mov byte [U(case_matched)], 1
 .next:
     cmp al, '|'
     je .alternative
@@ -387,11 +387,18 @@ case_class_end:
 
 ; Return 5 for an inline command or 6 when it ends the arm.
 case_inline_body:
-    push si
     mov di, si
     call shell_string_bytes
     cmp cx, LINE_MAX+1
-    ja .bad
+    ja script_conditional_error
+    cmp si, U(case_joined)
+    jb .scan
+    ; The inline queue accepts commands only in script_body.
+    mov di, U(script_body)
+    rep movsb
+    mov si, U(script_body)
+.scan:
+    push si
     mov di, si
     xor dx, dx
 .byte:

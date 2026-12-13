@@ -9,6 +9,9 @@
 %undef parse_operators
 %include "shell-export.inc"
 %include "script-control.inc"
+; Keep the joined line separate from its escaped pattern in cc_source.
+%define CASE_JOIN_MAX 1023
+case_joined equ cc_source+2*(CASE_JOIN_MAX+1)
 %include "script-case.inc"
 %include "script-for.inc"
 %include "script-here-parse.inc"
