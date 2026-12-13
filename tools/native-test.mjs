@@ -496,8 +496,27 @@ export async function checkPrefixBumps(command) {
     await command('cc ' + source, 'cc: unsupported syntax');
     await command('echo $?', '\r\n1\r\n');
   }
+  const arrayLines = [
+    'int g[3]={3,40,5}; int main(void){unsigned char a[4]={254,0,7,3}; int i=0,j=1;',
+    'if(++a[i++]!=255 || i!=1 || ++a[0]!=0 || a[0]!=0) return 1;',
+    'if(--a[i]!=255 || a[1]!=255 || ++g[j++]!=41 || j!=2) return 2;',
+    '--g[0]; for(++g[2];g[2]<8;++g[2]);',
+    'if(g[0]!=2 || g[2]!=8 || a[2]--!=7 || a[2]!=6) return 3;',
+    'return 23;}',
+  ];
+  for (const [index, line] of arrayLines.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out', prompt);
+  await command('echo $?', '\r\n23\r\n');
+  for (const invalid of ['++a', '++a[0]++']) {
+    await command(`write ${source} int main(void){int a[2];return ${invalid};}`, prompt);
+    await command('cc ' + source, 'cc: unsupported syntax');
+    await command('echo $?', '\r\n1\r\n');
+  }
   await command('rm ' + source, prompt);
-  console.log('Passed: native prefix increment and decrement update local and global integers before producing their value.');
+  console.log('Passed: native prefix increment and decrement update scalars and array elements, evaluate indices once, and return their new values.');
 }
 
 export async function checkVoidHelpers(command) {

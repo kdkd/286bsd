@@ -379,48 +379,64 @@ cc_array_read:
     jc cc_array_load_error
 %ifdef CF_COMMAND_OVERLAYS
 cc_array_load:
+    call cc_array_address
+    jc cc_array_load_error
+    call cc_array_value
+    call skip_spaces
+    cmp word [si], '++'
+    mov al, 0                  ; Group 4 or 5, /0 selects increment.
+    je .update
+    cmp word [si], '--'
+    jne .done
+    mov al, 8                  ; /1 selects decrement.
+.update:
     call cc_room
     jc cc_array_load_error
+    add si, 2
+    call cc_array_bump
+.done:
+    clc
+    ret
+
+; Select the effective address once so both reads and updates use it.
+cc_array_address:
+    call cc_room
+    jc .done
     test dx, dx
     jnz .direct
     mov ax, 0xc689             ; mov si, ax
     stosw
-    call cc_array_index_mode
-    jmp .load
+    jmp cc_array_index_mode
 .direct:
-    call cc_array_direct_mode
-.load:
+    jmp cc_array_direct_mode
+.done:
+    ret
+
+cc_array_value:
     mov al, 0x8b               ; mov ax, [element]
     cmp byte ARRAY_TYPE(bx), 0
-    jne .emit_load
+    jne cc_array_operand
     mov ax, 0xc031             ; xor ax, ax
     stosw
     mov al, 0x8a               ; mov al, [element]
-.emit_load:
+    jmp cc_array_operand
+
+cc_array_bump:
     mov ah, ch
-    stosw
-    mov ax, dx
-    stosw
-    call skip_spaces
-    cmp word [si], '++'
-    je .update
-    cmp word [si], '--'
-    jne .done
-    or ch, 8                   ; Group 4 or 5, /1 selects decrement.
-.update:
-    add si, 2
-    call cc_room
-    jc cc_array_load_error
+    or ah, al
     mov al, 0xfe
     cmp byte ARRAY_TYPE(bx), 0
     je .emit_update
     inc al
 .emit_update:
+    jmp cc_array_displaced
+
+cc_array_operand:
     mov ah, ch
+cc_array_displaced:
     stosw
     mov ax, dx
     stosw
-.done:
     clc
     ret
 %else
@@ -501,8 +517,7 @@ cc_array_write:
     call cc_expression
     jc CC_STORE_ERROR
 .separator:
-    mov bx, U(token_semi)
-    call cc_token
+    call cc_semi
     jc CC_STORE_ERROR
     call cc_room
     jc CC_STORE_ERROR

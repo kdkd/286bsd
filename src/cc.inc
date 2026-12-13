@@ -390,8 +390,7 @@ cc_translation_unit:
     mov bx, U(executable)+1
     call cc_patch
 .main_parameters:
-    mov bx, U(token_lparen)
-    call cc_token
+    call cc_left_paren
     jc .done
     call cc_parameters
     jc .done
@@ -490,8 +489,7 @@ cc_parameters:
     mov bx, U(token_argc)
     call cc_main_parameter_name
     jc .done
-    mov bx, U(token_comma)
-    call cc_token
+    call cc_comma
     jc .done
     call .argv_type
     jc .done
@@ -507,8 +505,7 @@ cc_parameters:
     mov bx, U(token_argc)
     call cc_main_parameter_name
     jc .done
-    mov bx, U(token_comma)
-    call cc_token
+    call cc_comma
     jc .done
     mov bx, U(token_argv)
     call cc_main_parameter_name
@@ -520,16 +517,14 @@ cc_parameters:
     mov bx, U(token_argc)
     call cc_token
     jc .done
-    mov bx, U(token_semi)
-    call cc_token
+    call cc_semi
     jc .done
     call .argv_type
     jc .done
     mov bx, U(token_argv)
     call cc_token
     jc .done
-    mov bx, U(token_semi)
-    call cc_token
+    call cc_semi
     jc .done
 .arguments:
 %ifdef CF_COMMAND_OVERLAYS
@@ -607,8 +602,7 @@ cc_fputs:
 cc_fputs_expression:
     call cc_string_start
     jc cc_call_error
-    mov bx, U(token_comma)
-    call cc_token
+    call cc_comma
     jc cc_call_error
     mov bx, U(token_stdout)
     call cc_token
@@ -622,8 +616,7 @@ cc_fputs_expression:
 cc_strcmp:
     call cc_string_start
     jc cc_call_error
-    mov bx, U(token_comma)
-    call cc_token
+    call cc_comma
     jc cc_call_error
     call cc_room
     jc cc_call_error
@@ -667,8 +660,7 @@ cc_find_nullary:
 
 cc_nullary_function:
     push ax
-    mov bx, U(token_lparen)
-    call cc_token
+    call cc_left_paren
     jc .error
     call cc_right_paren
     pop ax
@@ -687,8 +679,7 @@ cc_sleep_expression:
     mov ax, W(lib_sleep)
 cc_integer_function:
     push ax
-    mov bx, U(token_lparen)
-    call cc_token
+    call cc_left_paren
     jc .error
     call cc_expression
     jc .error
@@ -715,8 +706,7 @@ cc_call_error:
     ret
 
 cc_string_start:
-    mov bx, U(token_lparen)
-    call cc_token
+    call cc_left_paren
     jc cc_call_error
 %ifdef CF_COMMAND_OVERLAYS
     jmp cc_pointer_value
@@ -1080,6 +1070,15 @@ cc_escape_names db 'b',8,'n',10,'r',13,'t',9,'"', '"',39,39,92,92
 %endif
     db 0
 
+cc_comma:
+    mov bx, U(token_comma)
+    jmp cc_token
+cc_left_paren:
+    mov bx, U(token_lparen)
+    jmp cc_token
+cc_semi:
+    mov bx, U(token_semi)
+    jmp cc_token
 cc_right_paren:
     mov bx, U(token_rparen)
 cc_token:

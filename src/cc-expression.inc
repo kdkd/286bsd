@@ -672,7 +672,7 @@ cc_emit_local_load:
     stosb
     ret
 
-; Leave the incremented or decremented scalar in AX and store it back.
+; Update the lvalue and leave its resulting value in AX.
 cc_prefix_bump:
     call cc_room
     jc .done
@@ -686,7 +686,7 @@ cc_prefix_bump:
     call cc_identifier
     jc .bad
     call cc_lookup
-    jc .global
+    jc .array
     mov bx, ax
     call cc_emit_local_load
     pop ax
@@ -697,6 +697,19 @@ cc_prefix_bump:
 .save_local:
     mov ax, bx
     jmp cc_store_local
+.array:
+    call cc_find_array
+    jne .global
+    call cc_array_index
+    jc .bad
+    call cc_array_address
+    jc .bad
+    pop ax
+    and al, 8                  ; DEC AX and the array DEC field share bit 3.
+    call cc_array_bump
+    call cc_room
+    jc .done
+    jmp cc_array_value
 .global:
     call cc_find_scalar_global
     jc .bad
@@ -741,8 +754,7 @@ cc_cast_type:
 
 ; These forms have a compile-time size and generate no operand code.
 cc_sizeof:
-    mov bx, U(token_lparen)
-    call cc_token
+    call cc_left_paren
     jc cc_sizeof_value
     call cc_sizeof_type
     jc .done
@@ -1083,15 +1095,13 @@ cc_declare_scalar equ $
 ; A comma continues the original base type, regardless of the last
 ; declarator's array or pointer modifiers.
 cc_declare_end:
-    mov bx, U(token_comma)
-    call cc_token
+    call cc_comma
     jc cc_end_statement
     cmp byte [U(cc_declare_word)], 0
     je cc_declare_next_char
     jmp cc_declare
 %else
-    mov bx, U(token_comma)
-    call cc_token
+    call cc_comma
     jnc cc_declare
     jmp cc_end_statement
 .done:

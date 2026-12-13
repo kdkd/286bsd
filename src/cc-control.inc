@@ -77,16 +77,14 @@ cc_statement:
     call cc_patch
     jmp .loop_restore
 .for:
-    mov bx, U(token_lparen)
-    call cc_token
+    call cc_left_paren
     jnc short .for_ready
     jmp near .error
 .for_ready:
 %ifdef CF_EXTENDED_IO
     jmp cc_for_clauses
 %else
-    mov bx, U(token_semi)
-    call cc_token
+    call cc_semi
     jc .error
     call cc_token
     jc .error
@@ -266,8 +264,7 @@ cc_for_clauses:
     call cc_for_action
     jc cc_call_error
     CC_BEGIN_LOOP
-    mov bx, U(token_semi)
-    call cc_token
+    call cc_semi
     jnc .no_condition
     call cc_logic
     jc cc_statement.loop_restore
@@ -346,8 +343,7 @@ cc_for_action:
 .finish:
 %ifdef CF_COMMAND_OVERLAYS
     jc .restore
-    mov bx, U(token_comma)
-    call cc_token
+    call cc_comma
     jnc .update
     pop bx
     jmp cc_token
@@ -387,8 +383,7 @@ cc_continue:
     ret
 
 cc_jump_statement:
-    mov bx, U(token_semi)
-    call cc_token
+    call cc_semi
     jc .done
     jmp cc_room
 .done:
@@ -448,8 +443,7 @@ cc_control_body:
     ret
 
 cc_control_test:
-    mov bx, U(token_lparen)
-    call cc_token
+    call cc_left_paren
     jc .done
     call cc_logic
     jc .done

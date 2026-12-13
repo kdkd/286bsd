@@ -51,8 +51,7 @@ cc_define_helper:
     pop di
     pop si
     inc byte [U(cc_function_count)]
-    mov bx, U(token_lparen)
-    call cc_token
+    call cc_left_paren
     jc .error
     call cc_right_paren
     jnc .frame
@@ -63,8 +62,7 @@ cc_define_helper:
     jc .error
     mov bx, [U(cc_defining)]
     mov byte [bx+CC_FUNC_ARGS], 1
-    mov bx, U(token_comma)
-    call cc_token
+    call cc_comma
     jc .finish_parameters
     cc_parse_parameter
     jc .error
@@ -125,8 +123,7 @@ cc_define_helper:
     xor ax, ax
     mov ah, [U(cc_return_type)]
     mov [U(cc_signature)], ax
-    mov bx, U(token_lparen)
-    call cc_token
+    call cc_left_paren
     jc .error
     call cc_right_paren
     jnc .signature
@@ -147,8 +144,7 @@ cc_define_helper:
     call cc_typed_parameter
     jc .error
     inc byte [U(cc_signature)]
-    mov bx, U(token_comma)
-    call cc_token
+    call cc_comma
     jnc .parameter
 .finish_parameters:
     call cc_right_paren
@@ -178,8 +174,7 @@ cc_define_helper:
     or al, [U(cc_return_word)]
     mov [bx+CC_FUNC_WORDS], al
 .body:
-    mov bx, U(token_semi)
-    call cc_token
+    call cc_semi
     jnc .done                  ; a prototype emits no function code
     mov al, [U(cc_signature)]
     cmp al, [U(cc_symbol_count)]
@@ -270,8 +265,7 @@ cc_knr_parameters:
     jc .invalid
     call cc_register_local
     jc .invalid
-    mov bx, U(token_comma)
-    call cc_token
+    call cc_comma
     jnc .name
     call cc_right_paren
     jc .invalid
@@ -301,8 +295,7 @@ cc_knr_parameters:
     jnz .invalid
     or [U(cc_knr_seen)], dl
     call cc_mark_parameter
-    mov bx, U(token_comma)
-    call cc_token
+    call cc_comma
     jnc .declaration
     call cc_end_statement
     jnc .group
@@ -359,8 +352,7 @@ cc_user_call:
     jc .error
 .invoke:
     push bx
-    mov bx, U(token_lparen)
-    call cc_token
+    call cc_left_paren
     pop bx
     jc .error
 %ifdef CF_COMMAND_OVERLAYS
@@ -380,8 +372,7 @@ cc_user_call:
     shr ch, 1
     dec cl
     jz .close
-    mov bx, U(token_comma)
-    call cc_token
+    call cc_comma
     jc .pop_error
     jmp .argument
 .close:
@@ -416,8 +407,7 @@ cc_user_call:
     jc .pop_error
     mov al, 0x50             ; push ax
     stosb
-    mov bx, U(token_comma)
-    call cc_token
+    call cc_comma
     jc .pop_error
     call cc_expression
     jc .pop_error

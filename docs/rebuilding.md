@@ -919,6 +919,9 @@ Local integer and character arrays accept brace initializers. Elements
 take their values when the declaration runs, and unused elements are zero.
 Local character arrays also accept quoted strings, including adjacent
 literals. A string that exactly fills the array leaves off its final NUL.
+Prefix and postfix increments and decrements on array elements evaluate
+the index once. A prefix update returns the stored value, including
+wraparound for unsigned byte elements.
 Compare a byte pointer with an array name to check whether it points to
 the first element of that array.
 Omit the bound in `int values[] = {1, 2}` or `char msg[] = "hello"` to

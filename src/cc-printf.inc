@@ -1,6 +1,5 @@
 cc_printf:
-    mov bx, U(token_lparen)
-    call cc_token
+    call cc_left_paren
     jc .bad
     call skip_spaces
     cmp word [si], '"%'
@@ -42,8 +41,7 @@ cc_fprintf:
     call cc_fd_begin_pointer
     jc cc_format_first_error
 cc_format_comma:
-    mov bx, U(token_comma)
-    call cc_token
+    call cc_comma
     jc cc_format_first_error
 
 ; Check the literal once at compile time to distinguish pointers and

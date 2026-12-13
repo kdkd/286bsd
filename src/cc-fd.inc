@@ -53,19 +53,16 @@ cc_open_expression:
     jc cc_open_error
     call cc_fd_next_number
 %else
-    mov bx, U(token_lparen)
-    call cc_token
+    call cc_left_paren
     jc cc_open_error
     call cc_fd_pointer_arg
     jc cc_open_error
-    mov bx, U(token_comma)
-    call cc_token
+    call cc_comma
     jc cc_open_error
     call cc_fd_number_arg
 %endif
     jc cc_open_error
-    mov bx, U(token_comma)
-    call cc_token
+    call cc_comma
     jc cc_fd_finish
     ; Mode is evaluated for side effects. The filesystem uses account
     ; ownership and has no per-file permission bits.
@@ -107,8 +104,7 @@ cc_execl_expression:
     jc .invalid
     push byte 0
 .argument:
-    mov bx, U(token_comma)
-    call cc_token
+    call cc_comma
     jc .bad
     push si
     call cc_number
@@ -168,8 +164,7 @@ cc_execv_expression:
 .arguments:
     call cc_fd_begin_pointer
     jc cc_execv_error
-    mov bx, U(token_comma)
-    call cc_token
+    call cc_comma
     jc cc_execv_error
     cmp byte [U(cc_has_args)], 0
     je .vector

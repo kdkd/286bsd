@@ -14,8 +14,7 @@ cc_switch_entry_error:
 cc_switch:
     cmp word [U(cc_switch_base)], U(cc_switch_tables)+SWITCH_BYTES
     jae cc_switch_entry_error
-    mov bx, U(token_lparen)
-    call cc_token
+    call cc_left_paren
     jc cc_switch_entry_error
     call cc_expression
     jc cc_switch_entry_error

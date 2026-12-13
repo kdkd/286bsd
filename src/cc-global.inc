@@ -137,8 +137,7 @@ cc_define_global:
     mov [U(cc_globals_next)], ax
     mov ax, [U(cc_global_end)]
     mov [U(literal_used)], ax
-    mov bx, U(token_comma)
-    call cc_token
+    call cc_comma
     jnc cc_define_global
     jmp cc_end_statement
 .invalid:
