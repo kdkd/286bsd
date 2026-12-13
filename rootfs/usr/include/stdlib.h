@@ -15,6 +15,11 @@ void *realloc(void *, size_t);
 void free(void *);
 void exit(int);
 #ifdef __ia16__
+#define RAND_MAX 32767
+int rand(void);
+void srand(unsigned int);
+long random(void);
+void srandom(unsigned long);
 const char *getprogname(void);
 int setenv(const char *, const char *, int);
 int unsetenv(const char *);
