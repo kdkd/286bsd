@@ -2306,14 +2306,16 @@ worker_wait_pending:
     jbe .timer
     ; TCP listeners are VFS descriptors, which precede the UDP objects.
     cmp si, RAM_OBJECTS
-    jb .listener
+    jb .descriptor
     cmp word [ss:si+UDP_PORT], 0
     je .ready
     cmp word [ss:si+UDP_PENDING], -1
     jne .ready
     jmp short .pending
-.listener:
+.descriptor:
     mov di, si
+    cmp byte [ss:di], VFS_TCP_LISTENER
+    jne .stream
     cmp word [ss:di+LISTENER_PORT], 0
     je .ready
     jmp tcp_listener_open
@@ -2322,6 +2324,14 @@ worker_wait_pending:
     mov ax, [ticks]
     sub ax, [ss:WORKER_DEADLINE_OFFSET+bx]
     js .pending
+%ifdef CF_NATIVE_SOCKETS
+    jmp short .ready
+.stream:
+    mov si, [ss:di+2]
+    call tcp_user_readable
+    jc .ready
+    jz .pending
+%endif
 .ready:
     clc
     ret

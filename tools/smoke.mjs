@@ -1939,7 +1939,7 @@ async function checkTcpListen() {
     '#include <unistd.h>',
     'int reply(int fd){char data[1]; if(read(fd,data,1)!=1 || write(fd,data,1)!=1) return 1;',
     'return shutdown(fd,SHUT_WR) || close(fd);}',
-    'int main(void){char address[16]; int fd, peers[4], i;',
+    'int main(void){char address[16]; char byte[1]; int fd, peers[4], i, last;',
     'fd=socket(AF_INET,SOCK_STREAM,0); memset(address,0,16);',
     'address[0]=16; address[1]=AF_INET; address[2]=101; address[3]=148;',
     'if(fd<3 || bind(fd,address,16) || listen(fd,1)) return 71;',
@@ -1947,7 +1947,10 @@ async function checkTcpListen() {
     'for(i=0;i<4;i++){peers[i]=accept(fd,0,0); if(peers[i]<3) return 72; puts("accepted peer");}',
     'for(i=0;i<4;i++) if(reply(peers[i])) return 73;',
     'puts("slot available"); i=accept(fd,0,0);',
-    'if(i<3 || reply(i)) return 74; return close(fd);}',
+    'if(i<3 || reply(i)) return 74;',
+    'for(i=0;i<2;i++){last=accept(fd,0,0); if(last<3) return 75; puts("terminal read ready");',
+    'if(read(last,byte,1)!=-i || close(last)) return 76;}',
+    'return close(fd);}',
   ];
   for (const [i, line] of capacity.entries()) {
     await consoleCommand((i ? 'append' : 'write') + ' /spool/capacity.c ' + line, 'at286% ');
@@ -1969,19 +1972,35 @@ async function checkTcpListen() {
   tcp(blocked, 2);
   await consoleCommand('sleep 1', 'at286% ');
   assert.equal(blocked.guestSequence, undefined);
-  for (const [i, client] of connections.entries()) tcp(client, 25, Buffer.from([65 + i]));
+  await consoleCommand('swapctl out ' + capacityPid, 'page-outs 3, page-ins 2');
+  for (const [i, client] of connections.slice(1).entries()) tcp(client, 25, Buffer.from([66 + i]));
+  await consoleCommand('sleep 1', 'at286% ');
+  await consoleCommand('jobs', capacityPid + ' ttyv0 W');
+  tcp(connections[0], 25, Buffer.from('A'));
   await waitFor('four independent echo replies and a free native slot', () =>
     connections.every(client => client.finished) && serial.slice(startCapacity).includes('slot available\r\n'));
   assert.deepEqual(connections.map(client => client.terminal), ['A', 'B', 'C', 'D']);
+  await consoleCommand('swapctl', 'page-outs 3, page-ins 3');
   const fresh = newClient(42005, 26004);
   tcp(fresh, 2);
   await waitFor('native connection recovers capacity', () => fresh.guestSequence);
   tcp(fresh, 25, Buffer.from('E'));
   await waitFor('reply on the reused slot', () => fresh.finished);
   assert.equal(fresh.terminal, 'E');
+  for (let i = 0; i < 2; i++) {
+    const ending = newClient(42006 + i, 26004);
+    tcp(ending, 2);
+    await waitFor('read waiting for FIN or RST', () =>
+      (serial.slice(startCapacity).match(/terminal read ready\r\n/g) || []).length === i + 1);
+    await consoleCommand('swapctl out ' + capacityPid, 'page-outs ' + (4 + i) + ', page-ins ' + (3 + i));
+    await consoleCommand('jobs', capacityPid + ' ttyv0 W');
+    tcp(ending, i === 0 ? 17 : 20);
+    await consoleCommand('sleep 1', 'at286% ');
+    await consoleCommand('swapctl', 'page-outs ' + (4 + i) + ', page-ins ' + (4 + i));
+  }
   await consoleCommand('wait ' + capacityPid, 'at286% ');
   await consoleCommand('echo $?', '\r\n0\r\n');
-  console.log('Passed: four native TCP sessions have separate queues, reject excess traffic, and reuse freed slots.');
+  console.log('Passed: four native TCP streams reuse freed slots and page in for their data, EOF, and reset.');
 }
 
 async function checkFetch() {

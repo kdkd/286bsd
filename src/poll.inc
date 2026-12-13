@@ -185,16 +185,10 @@ poll_descriptor:
     mov si, [ss:di+2]
     test byte [ss:si+tcp_user_flags], TCP_FAULT
     jnz .hangup
-    cmp byte [ss:si+tcp_state], TCP_OPEN
-    je .tcp_connected
-    cmp byte [ss:si+tcp_state], TCP_CLOSING
-    jne .idle
-.tcp_connected:
+    call tcp_user_readable
+    jc .idle
     mov ax, [poll_events]
-    cmp word [ss:si+input_count], 0
-    jne .tcp_output
-    test byte [ss:si+tcp_user_flags], TCP_EOF|TCP_READ_CLOSED
-    jne .tcp_output
+    jnz .tcp_output
     and ax, ~POLLIN
 .tcp_output:
     cmp byte [ss:si+tcp_close], 0

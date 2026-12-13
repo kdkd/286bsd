@@ -702,7 +702,8 @@ also works without an NE2000. Put `index.html` in `/spool/www`, then run
 reserves four slots for native TCP alongside its Telnet, FTP, and HTTP
 services. Use `read`, `write`, and `close` on the descriptor. Reads can
 return short counts and return zero after the peer closes its sending side
-and the receive queue is empty. Writes can return short counts when the
+and the receive queue is empty. A blocked reader sleeps until data,
+EOF, or a reset arrives. Writes can return short counts when the
 send queue fills. Closing queues FIN after pending output.
 `shutdown(fd, SHUT_WR)` queues FIN and keeps reads available.
 `SHUT_RD` discards pending input and makes subsequent reads return EOF.

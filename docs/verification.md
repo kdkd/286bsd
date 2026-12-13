@@ -76,6 +76,13 @@ the change and four per sample afterward. DHCP expiry also wakes a TCP
 `accept` bound to the old address. The native assembler linked the
 updated XTIDE loader in 65,010 bytes.
 
+A native stream blocked in `read` wakes for its data, a peer FIN, or a
+reset. The socket test swaps the reader out and verifies that input on
+its other connections leaves it on disk. Three five-second QEMU samples
+with one idle connected reader recorded 1,007 to 1,009 context switches
+before the change and four per sample afterward. The native XTIDE
+loader linked in 65,012 bytes.
+
 The CF server supports four concurrent native TCP connections. On QEMU
 with 1 MiB and 4 MiB, all four sessions returned distinct queued data.
 A fifth connection could open after a slot was released. The Telnet

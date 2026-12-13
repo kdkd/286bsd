@@ -409,24 +409,36 @@ proc_tcp_shutdown:
 .invalid:
     jmp syscall.invalid
 
-tcp_user_read:
-    mov si, [ss:di+2]
-    cmp byte [ss:si+tcp_state], TCP_OPEN
-    je .connected
-    cmp byte [ss:si+tcp_state], TCP_CLOSING
-    jne syscall.invalid
-.connected:
+; A connected socket is ready when it has bytes or when reads return EOF.
+; Return the byte count in AX, carry on disconnection and ZF if waiting.
+tcp_user_readable:
+    mov al, [ss:si+tcp_state]
+    sub al, TCP_OPEN
+    cmp al, TCP_CLOSING-TCP_OPEN
+    ja .fault
     test byte [ss:si+tcp_user_flags], TCP_READ_CLOSED
-    jne vfs_empty
-    test cx, cx
-    jz vfs_empty
+    jnz .closed
     mov ax, [ss:si+input_count]
     test ax, ax
-    jnz .copy
+    jnz .ready
     test byte [ss:si+tcp_user_flags], TCP_EOF
-    jne vfs_empty
-    jmp syscall.retry
-.copy:
+.ready:
+    ret
+.closed:
+    mov ax, 0
+    ret
+.fault:
+    stc
+    ret
+
+tcp_user_read:
+    mov si, [ss:di+2]
+    call tcp_user_readable
+    jc syscall.invalid
+    jcxz .empty
+    jz worker_wait_socket
+    test ax, ax
+    jz .empty
     cmp cx, ax
     jbe .count
     mov cx, ax
@@ -452,6 +464,8 @@ tcp_user_read:
     mov byte [ss:si+ack_needed], 1
     pop ax
     jmp sys_return
+.empty:
+    jmp vfs_empty
 
 tcp_user_write:
     mov di, [ss:di+2]
