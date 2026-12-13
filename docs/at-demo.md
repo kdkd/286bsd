@@ -388,6 +388,14 @@ The AT also served the sample `/usr/www/index.html` page over its NE2000.
 A guest logged in through the browser relay, ran `make` and `./hello` in
 the guest home, and removed the executable with `make clean`.
 
+The `ZMONET.COM` and `ZMONEW.IMG` update preserved the writable CF files
+and left `ZNRNET.COM` and `ZNRNEW.IMG` available. The AT received a DHCP
+lease, synchronized its clock, and accepted a guest Telnet login.
+The guest searched its README with `rgrep` and ran all three `awk`
+rule types in a pipeline. `install -C -m 644` removed execute permission
+without changing the file contents, and `chmod 755` restored it.
+The kernel reported zero ATA transfer errors and zero NE2000 overruns.
+
 ## Full native server rebuild
 
 The 6 MHz IBM AT rebuilt the server shell, kernel, and DOS repacker

@@ -8,8 +8,12 @@ SYNOPSIS
         [skip=blocks] [seek=blocks] [conv=notrunc,sync] [status=none]
 
 DESCRIPTION
-     The default block size is 512 bytes. bs sets the size from 1 to
-     512 bytes. count limits the copy to a number of input blocks.
+     The default block size is 512 bytes. On disk-loaded CF, bs accepts
+     sizes from 1 through 16384 bytes and a k suffix for KiB. Blocks
+     larger than 512 bytes use the worker heap. On the embedded CF
+     build, bs accepts sizes from 1 through 512 bytes.
+
+     count limits the copy to a number of input blocks.
      On split CF systems, /dev/zero supplies zero bytes. Use count
      with this device to limit how much data dd reads.
      Without count, dd copies through end of file.
