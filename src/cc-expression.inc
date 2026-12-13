@@ -210,7 +210,7 @@ cc_term_rhs:
     cmp cx, 1
     je .unit
     cmp al, '*'
-    jne .restore_divisor
+    jne .constant_divisor
     test cx, cx
     jz cc_emit_zero
     cmp cx, -1
@@ -236,10 +236,15 @@ cc_term_rhs:
 .negate:
     mov ax, 0xd8f7             ; neg ax
     jmp cc_store_word
-.restore_divisor:
-    ; Keep PUSH AX / MOV AX,imm16 for ordinary division or remainder.
-    lea di, [bx+4]
-    jmp .stack
+.constant_divisor:
+    ; Leave the dividend in AX and load the constant divisor directly.
+    push ax
+    mov al, 0xbb               ; mov bx, imm16
+    stosb
+    mov ax, cx
+    stosw
+    pop ax
+    jmp .division
 .memory:
     call cc_rhs_word_memory
     jc .stack

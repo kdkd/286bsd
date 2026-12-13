@@ -10207,6 +10207,10 @@ async function checkCompilerMemoryOperands(serial) {
     }
     assert.equal(text.reduce((count, opcode, offset) =>
       count + (opcode === 0xf7 && text[offset + 1] === 0xfb ? 1 : 0), 0), 2);
+    const constantDivide = Buffer.from([0xbb, 4, 0, 0x99, 0xf7, 0xfb]);
+    const quotient = text.indexOf(constantDivide);
+    assert.ok(quotient >= 0);
+    assert.ok(text.indexOf(constantDivide, quotient + constantDivide.length) >= 0);
     for (const operand of [0x6e, 0x7e, 0x2e, 0x3e]) {
       assert.ok(text.includes(Buffer.from([0xf7, operand])), 'missing word operand for multiply or divide');
     }
