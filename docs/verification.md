@@ -69,6 +69,13 @@ calls fell from 2,069 to 1,566. The socket tests verify that `syslogd`
 stays swapped out through traffic to another port, pages in for its own
 datagram, and that DHCP expiry releases a receiver bound to the old IP.
 
+A blocked TCP `accept` stays swapped out through the first SYN and
+pages in when the handshake finishes. Three five-second QEMU samples
+with an idle `timeserver` recorded 1,009 to 1,011 context switches before
+the change and four per sample afterward. DHCP expiry also wakes a TCP
+`accept` bound to the old address. The native assembler linked the
+updated XTIDE loader in 65,010 bytes.
+
 The Telnet capacity test fills every slot, checks that an additional
 connection does not receive a login, and reuses a slot after logout.
 It runs with 1 MiB and 8 MiB to cover the conventional and extended

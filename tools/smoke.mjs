@@ -1348,8 +1348,9 @@ async function checkDhcpLease() {
     'if(argc>1){puts("leased UDP ready"); if(recvfrom(fd,data,16,0,0,0)!=-1 || close(fd)) return 4;',
     'puts("leased UDP expired"); return 0;}',
     'if(listen(fd,1)) return 1; p[0]=fd; p[1]=POLLIN;',
-    'puts("leased listener ready"); if(poll(p,1,-1)!=1 || p[2]!=(POLLERR|POLLHUP)) return 2;',
-    'if(accept(fd,0,0)!=-1 || close(fd)) return 3; puts("leased listener expired"); return 0;}',
+    'puts("leased listener ready"); if(accept(fd,0,0)!=-1) return 2;',
+    'if(poll(p,1,0)!=1 || p[2]!=(POLLERR|POLLHUP) || close(fd)) return 3;',
+    'puts("leased listener expired"); return 0;}',
   ];
   for (const [i, line] of lines.entries()) {
     await consoleCommand((i ? 'append' : 'write') + ' /spool/leased.c ' + line, 'at286% ');
@@ -1804,6 +1805,7 @@ async function checkTcpListen() {
   assert.ok(cfBoot && splitShell, 'native TCP listener testing needs the disk-loaded server');
   await waitFor('local shell', () => serial.endsWith('at286% '), 9000);
   const net = await consoleCommand('ifconfig ne0', 'ether');
+  guestIp.set(net.match(/\binet ([\d.]+) netmask/)[1].split('.').map(Number));
   guestMac = Buffer.from(net.match(/ether ([0-9a-f:]+)/)[1].replaceAll(':', ''), 'hex');
   const lines = [
     '#include <sys/socket.h>',
@@ -1818,7 +1820,6 @@ async function checkTcpListen() {
     'p[0]=fd; p[1]=POLLIN; if(poll(p,1,0) || read(fd,data,1)!=-1) return 35;',
     'puts("listen ready");',
     'for(i=0;i<2;i++) {',
-    'if(poll(p,1,-1)!=1 || p[2]!=POLLIN) return 36;',
     'p[3]=8; if(accept(fd,peer,&p[3])!=-1) return 37;',
     'p[3]=16; child=accept(fd,peer,&p[3]); if(child<3 || child==fd || p[3]!=16) return 38;',
     'if(peer[0]!=16 || peer[1]!=2 || peer[2]!=160 || peer[3]!=40+i) return 39;',
@@ -1861,19 +1862,24 @@ async function checkTcpListen() {
   qemu.stdin.write('bg ' + pid + '\r');
   await waitFor('first connection accepted', () => serial.slice(start).includes('first accepted\r\n'));
   assert.equal(first.finished, false);
+  await consoleCommand('swapctl out ' + pid, 'page-outs 2, page-ins 1');
+  await consoleCommand('sleep 1', 'at286% ');
+  await consoleCommand('jobs', pid + ' ttyv0 W');
   const second = newClient(41001, 26001);
   tcp(second, 2);
   await waitFor('second inbound TCP handshake', () => second.guestSequence);
+  await consoleCommand('jobs', pid + ' ttyv0 W');
   const secondPayload = Buffer.from(payload).reverse();
   tcp(second, 25, secondPayload);
   await waitFor('both replies after closing the listener', () => first.finished && second.finished);
+  await consoleCommand('swapctl', 'page-outs 2, page-ins 2');
   assert.deepEqual(Buffer.from(first.terminal, 'latin1'), payload);
   assert.deepEqual(Buffer.from(second.terminal, 'latin1'), secondPayload);
   await consoleCommand('wait ' + pid, 'at286% ');
   await consoleCommand('echo $?', '\r\n0\r\n');
   const sockets = await consoleCommand('netstat', 'at286% ');
   assert.ok(!sockets.includes('tcp   *.26001'));
-  console.log('Passed: two native TCP connections on one listener preserve separate queues across swap and listener close.');
+  console.log('Passed: accept sleeps on disk until a handshake completes, preserving both TCP queues across swap and listener close.');
 
   const multiple = [
     '#include <sys/socket.h>',

@@ -123,11 +123,8 @@ proc_tcp_accept:
 .invalid:
     jmp syscall.invalid
 .pending:
-    mov si, [ss:di+LISTENER_PENDING]
-    test si, si
-    jz syscall.retry
-    cmp byte [ss:si+tcp_state], TCP_OPEN
-    jne syscall.retry
+    call tcp_listener_open
+    jc worker_wait_socket
     call vfs_free_descriptor
     jc .invalid
     mov word [ss:di], VFS_TCP
@@ -156,6 +153,18 @@ proc_tcp_accept:
     rep stosw
     pop di
     jmp vfs_open_result
+
+; Return the connected slot in SI, or carry while no handshake is complete.
+tcp_listener_open:
+    mov si, [ss:di+LISTENER_PENDING]
+    test si, si
+    jz .pending
+    cmp byte [ss:si+tcp_state], TCP_OPEN
+    jne .pending
+    ret
+.pending:
+    stc
+    ret
 
 ; AX is the destination port in wire order. SI is zero if no listener owns it.
 tcp_listener_lookup:

@@ -178,11 +178,8 @@ poll_descriptor:
 .listener:
     cmp word [ss:di+LISTENER_PORT], 0
     je .hangup
-    mov si, [ss:di+LISTENER_PENDING]
-    test si, si
-    jz .idle
-    cmp byte [ss:si+tcp_state], TCP_OPEN
-    jne .idle
+    call tcp_listener_open
+    jc .idle
     jmp .readable
 .tcp:
     mov si, [ss:di+2]

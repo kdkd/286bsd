@@ -2275,6 +2275,15 @@ worker_wait:
     mov word [active+bx], PROC_SLEEP_WAIT
     jmp schedule
 
+%ifdef CF_NATIVE_SOCKETS
+; The open descriptor keeps the socket or listener alive during the wait.
+worker_wait_socket:
+    mov bx, [current]
+    mov [ss:WORKER_SLEEPING_OFFSET+bx], di
+    sub word [bp+F_IP], 2
+    jmp short worker_wait
+%endif
+
 %ifdef CF_COMMAND_OVERLAYS
 ; A polling shell has no input or status change to handle until the next tick.
 proc_tty_pause:
@@ -2288,18 +2297,26 @@ proc_tty_pause:
     jmp schedule
 %endif
 
-; Carry reports a wait that still blocks BX. A UDP socket offset is
-; larger than the timer marker 1. An unbound socket returns an error.
+; Carry reports a wait that still blocks BX. Socket waits use a kernel
+; stack offset larger than the timer marker 1.
 worker_wait_pending:
 %ifdef CF_NATIVE_SOCKETS
     mov si, [ss:WORKER_SLEEPING_OFFSET+bx]
     cmp si, 1
     jbe .timer
+    ; TCP listeners are VFS descriptors, which precede the UDP objects.
+    cmp si, RAM_OBJECTS
+    jb .listener
     cmp word [ss:si+UDP_PORT], 0
     je .ready
     cmp word [ss:si+UDP_PENDING], -1
     jne .ready
     jmp short .pending
+.listener:
+    mov di, si
+    cmp word [ss:di+LISTENER_PORT], 0
+    je .ready
+    jmp tcp_listener_open
 .timer:
 %endif
     mov ax, [ticks]
