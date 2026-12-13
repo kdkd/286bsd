@@ -333,6 +333,15 @@ shell_overlay_admin:
 %endif
 shell_overlay_table_end:
 shell_overlay_count equ (shell_overlay_table_end-shell_overlay_table)/6
+%ifdef REBUILT_NET_STORE
+%ifdef REBUILT_SHELL
+%if shell_editor_overlay_lba+shell_editor_overlay_sectors > CF_NET_RUNTIME_LBA
+    %error The rebuilt server runtime overlaps the editor overlay
+%endif
+    ; The disk installer reads this record immediately after the overlays.
+    dw CF_NET_RUNTIME_LBA, net_runtime_bytes, net_runtime_checksum
+%endif
+%endif
 %ifdef CF_OVERLAY_CACHE
 %ifdef CF_PACKED_OVERLAY_CACHE
 %if shell_cc_library_overlay_sectors > OVERLAY_CACHE_BUILD-OVERLAY_CACHE_LIBRARY
@@ -358,14 +367,6 @@ overlay_cache_sectors:
 %if shell_as_storage_overlay_sectors > 32
     %error Assembler storage overlay exceeds its cache slot
 %endif
-%endif
-%endif
-%ifdef REBUILT_NET_STORE
-%ifdef REBUILT_SHELL
-%if shell_editor_overlay_lba+shell_editor_overlay_sectors > CF_NET_RUNTIME_LBA
-    %error The rebuilt server runtime overlaps the editor overlay
-%endif
-    dw CF_NET_RUNTIME_LBA, net_runtime_bytes, net_runtime_checksum
 %endif
 %endif
 %endif
