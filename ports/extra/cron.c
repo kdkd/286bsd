@@ -12,31 +12,40 @@
 #define MAX_ARGS 8
 
 static char field_limits[5]={59,23,31,12,7};
+static char input[256];
+static int input_next, input_length;
 
 int readln(int fd, char *line)
 {
-    char byte[1];
-    int at, n, bad, cr;
+    int at, byte, bad, cr;
 
     at=0;
     bad=0;
     cr=0;
     while (1) {
-        n=read(fd,byte,1);
-        if (n<0) return -2;
-        if (!n || byte[0]==10) break;
+        if (input_next==input_length) {
+            input_length=read(fd,input,sizeof(input));
+            input_next=0;
+            if (input_length<0) return -2;
+            if (!input_length) {
+                byte=-1;
+                break;
+            }
+        }
+        byte=input[input_next++]&255;
+        if (byte==10) break;
         if (cr) bad=1;
-        cr=byte[0]==13;
+        cr=byte==13;
         if (cr) continue;
-        if ((byte[0]<32 && byte[0]!=9) || byte[0]>126 || at==159) bad=1;
+        if ((byte<32 && byte!=9) || byte>126 || at==159) bad=1;
         else {
-            line[at]=byte[0];
+            line[at]=byte;
             at=at+1;
         }
     }
     line[at]=0;
     if (bad) return -1;
-    return n || at;
+    return byte>=0 || at;
 }
 
 int field_number(char *line, int *at, int maximum)
@@ -87,7 +96,7 @@ int match_field(char *line, int *at, int field, int value)
 {
     int first=field==2 || field==3;
     int last=field_limits[field];
-    int low, high, step, range;
+    int low, high, step, range, actual;
     int flags=0;
 
     if (line[*at]=='*') flags=FIELD_STAR;
@@ -116,8 +125,9 @@ int match_field(char *line, int *at, int field, int value)
             step=field_number(line,at,MAX_STEP);
             if (step<1) return -1;
         }
-        if (value>=low && value<=high && (value-low)%step==0) flags=flags|FIELD_MATCH;
-        if (!value && last==7 && high==7 && (7-low)%step==0) flags=flags|FIELD_MATCH;
+        actual=value;
+        if (!value && last==7 && high==7 && low>0) actual=7;
+        if (actual>=low && actual<=high && (actual-low)%step==0) flags=flags|FIELD_MATCH;
         if (line[*at]!=',') return flags;
         *at=*at+1;
     }
@@ -125,37 +135,37 @@ int match_field(char *line, int *at, int field, int value)
 
 int match(char *line, char *clock)
 {
-    int at, i, state, mday, good;
+    int at=0, i, state, mday, good=1;
 
-    at=0;
-    good=1;
-    mday=0;
     while (line[at]==' ' || line[at]==9) at=at+1;
     if (!line[at] || line[at]=='#') return 0;
     for (i=0; i<5; i++) {
-        state=match_field(line,&at,i,clock[i+1]);
+        state=match_field(line,&at,i,clock ? clock[i+1] : 0);
         if (state<0) return -1;
         if (line[at]!=' ' && line[at]!=9) return -1;
         while (line[at]==' ' || line[at]==9) at=at+1;
         if (i==2) mday=state;
-        else if (i==4) {
-            /* An asterisk in either field requires both days to match. */
-            if ((state|mday)&FIELD_STAR) state=state&mday;
-            else state=state|mday;
+        else {
+            if (i==4) {
+                /* An asterisk in either field requires both days to match. */
+                if ((state|mday)&FIELD_STAR) state=state&mday;
+                else state=state|mday;
+            }
             if (!(state&FIELD_MATCH)) good=0;
-        } else if (!(state&FIELD_MATCH)) good=0;
+        }
     }
     if (line[at]!='/') return -1;
-    if (good) return at;
+    if (!clock || good) return at;
     return 0;
 }
 
-int run(char *line, int fd)
+int run(char *line, int fd, int execute)
 {
     char *args[MAX_ARGS+1];
     char *in=line,*out=line;
     int status[1];
-    int argc=0, quote, ch, pid;
+    int argc=0, quote, ch;
+    int pid;
 
     while (*in) {
         if (argc==MAX_ARGS) return -1;
@@ -180,6 +190,7 @@ int run(char *line, int fd)
         *out++=0;
     }
     args[argc]=0;
+    if (!execute) return 0;
     pid=fork();
     if (pid<0) return -1;
     if (!pid) {
@@ -196,48 +207,61 @@ int main(int argc, char **argv)
 {
     char clock[7];
     char line[160];
-    int once, tick, last, fd, n, at, failed, day;
+    char *when, *path;
+    int fd, n, at, failed;
+    int once, tick, last=-1, day=-1, today;
 
-    once=argc==3 && !strcmp(argv[1],"-n");
+    once=0;
+    when=clock;
+    if (argc==3) {
+        if (!strcmp(argv[1],"-c")) {
+            once=1;
+            when=0;
+        }
+        else once=!strcmp(argv[1],"-n");
+    }
     if (!once && (argc!=2 || argv[1][0]=='-')) {
-        puts("usage: cron [-n] file");
+        puts("usage: cron [-c | -n] file");
         return 2;
     }
-    last=-1;
-    day=-1;
+    path=argv[argc-1];
     while (1) {
-        if (rtcget(clock)) {
-            puts("cron: cannot read clock");
-            return 1;
-        }
-        tick=clock[2]*60+clock[1];
-        if (tick==last && day==(clock[6]*12+clock[4])*32+clock[3]) sleep(5);
-        else {
+        if (when) {
+            if (rtcget(clock)) {
+                puts("cron: cannot read clock");
+                return 1;
+            }
+            tick=clock[2]*60+clock[1];
+            today=(clock[6]*12+clock[4])*32+clock[3];
+            if (tick==last && day==today) {
+                sleep(5);
+                continue;
+            }
             last=tick;
-            day=(clock[6]*12+clock[4])*32+clock[3];
-            failed=0;
-            fd=open(argv[argc-1],O_RDONLY);
-            if (fd<0) {
-                puts("cron: cannot open crontab");
-                failed=1;
-            } else {
-                n=readln(fd,line);
-                while (n && n!=-2) {
-                    at=n;
-                    if (n>0) at=match(line,clock);
-                    if (at<0 || (at>0 && run(&line[at],fd))) {
-                        puts("cron: invalid entry or job failed");
-                        failed=1;
-                    }
-                    n=readln(fd,line);
-                }
-                if (n<0) {
-                    puts("cron: cannot read crontab");
+            day=today;
+        }
+        failed=0;
+        fd=open(path,O_RDONLY);
+        if (fd<0) {
+            puts("cron: cannot open crontab");
+            failed=1;
+        } else {
+            input_next=0;
+            input_length=0;
+            while ((n=readln(fd,line)) && n!=-2) {
+                at=n;
+                if (n>0) at=match(line,when);
+                if (at<0 || (at>0 && run(&line[at],fd,when!=0))) {
+                    puts("cron: invalid entry or job failed");
                     failed=1;
                 }
-                close(fd);
             }
-            if (once) return failed;
+            if (n<0) {
+                puts("cron: cannot read crontab");
+                failed=1;
+            }
+            close(fd);
         }
+        if (once) return failed;
     }
 }

@@ -748,6 +748,9 @@ try {
     for (const [index, entry] of schedules.entries()) {
       await command((index ? 'append' : 'write') + ' /tmp/crontab ' + entry);
     }
+    const checkSchedule = await command('cron -c /tmp/crontab');
+    assert.doesNotMatch(checkSchedule, /-match|invalid entry/);
+    await command('echo $?', '\r\n0\r\n');
     const jobs = await command('cron -n /tmp/crontab', '\r\ncalendar-match\r\n');
     assert.ok(jobs.includes('\r\nweekday-match\r\n') && jobs.includes('\r\ndate-match\r\n'), jobs);
     assert.ok(jobs.includes('\r\nrange-match\r\n') && jobs.includes('\r\nstepped-match\r\n'), jobs);
@@ -764,6 +767,10 @@ try {
     await command(`printf '%s\\n' '* * * * * /tmp/task "two words" "" a\\ b c d e f' > /tmp/argcron`);
     await command('cron -n /tmp/argcron', '\r\ntwo words\r\n\r\na b\r\nc\r\nd\r\ne\r\nf\r\n');
     await command('echo $?', '\r\n0\r\n');
+    await command(`printf '%s\\n' '23 17 * * * /tmp/task "unterminated' >> /tmp/argcron`);
+    const checkArguments = await command('cron -c /tmp/argcron', '\r\ncron: invalid entry or job failed\r\n');
+    assert.doesNotMatch(checkArguments, /two words/);
+    await command('echo $?', '\r\n1\r\n');
     await command('append /tmp/badcron * * * * * /tmp/task overflow b c d e f g h');
     await command(`printf '%s\\n' '* * * * * /tmp/task "unterminated' >> /tmp/badcron`);
     await command('append /tmp/badcron * * * february thu /tmp/task wrong-name');

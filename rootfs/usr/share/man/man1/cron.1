@@ -4,7 +4,7 @@ NAME
      cron - run scheduled native programs
 
 SYNOPSIS
-     cron [-n] file
+     cron [-c | -n] file
 
 DESCRIPTION
      The default /etc/rc.local starts cron if /root/crontab and the
@@ -12,7 +12,9 @@ DESCRIPTION
 
      Read file at startup and whenever the UTC minute changes. Run
      matching jobs in order, waiting for each to finish. With -n, scan
-     once and exit. The background form is cron /spool/crontab &.
+     once and exit. With -c, check every line for invalid entries.
+     This check reads no clock and starts no jobs.
+     The background form is cron /root/crontab &.
 
      Each entry has five fields, then the absolute path to a native
      executable and up to seven arguments. Separate fields and arguments
@@ -42,8 +44,8 @@ DESCRIPTION
      directly. A long job can delay the next check, and cron skips
      minutes that elapsed while it was busy.
 
-     The one-shot exit status is 0 on success and 1 on a crontab, clock,
-     or job failure. Invalid command line arguments return 2.
+     The exit status for -c or -n is 0 on success and 1 on a crontab,
+     clock, or job failure. Invalid command line arguments return 2.
 
 EXAMPLE
      0 2 * * mon-fri /spool/bin/backup /spool/data

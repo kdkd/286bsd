@@ -163,6 +163,7 @@ same persistent eight-entry log as `logger`.
 The server image includes `cron` for scheduled native jobs. Put entries
 such as `0 2 * * * /spool/bin/backup /spool/data` in `/root/crontab`.
 The default `/etc/rc.local` starts cron at boot when this file exists.
+Use `cron -c /root/crontab` to check the entries without running them.
 Use `cron -n /root/crontab` to run the jobs due in the current UTC minute.
 The daemon reopens the file each minute and runs jobs sequentially.
 See `man 1 cron` for the accepted fields and argument syntax.
