@@ -252,7 +252,7 @@ proc_diskctl:
     cmp byte [fat_mounted], 0
     je .mounted_result
     mov si, mount_fat
-    call .read_only
+    call tty_puts
 .mounted_result:
     cmp byte [spool_ready], 0
     je .return_mounts
@@ -776,7 +776,7 @@ disk_boot_mounted db "disk0: CF snapshots mounted on /tmp and homes",13,10,0
 disk_boot_unavailable db "disk0: CF snapshots unavailable",13,10,0
 disk_pending_msg db ", last write failed",0
 mount_root_cf db "cfroot on /",0
-mount_fat db "msdosfs on /mnt/dos",0
+mount_fat db "msdosfs on /mnt/dos"
 mount_ro_suffix db " (read-only)",13,10,0
 %ifdef CF_COMMAND_OVERLAYS
 mount_spool db "usrfs on /usr (rw)",13,10,0
