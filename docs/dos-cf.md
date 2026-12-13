@@ -39,6 +39,8 @@ one byte every 100 milliseconds. At the 286BSD prompt, it verifies the
 echo before pressing Enter and retries a line after clearing it.
 Override the timing defaults with
 `--boot-wait`, `--command-wait`, or `--byte-delay` if needed.
+Use `--check-status` for scripted probes that should stop at the first
+guest command with a nonzero exit status.
 
 ```sh
 node tools/at-probe.mjs --serial /dev/cuaU0 --baud 9600 \

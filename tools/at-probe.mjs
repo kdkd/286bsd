@@ -22,6 +22,7 @@ const { values } = parseArgs({ options: {
   'byte-delay': { type: 'string' },
   prompt: { type: 'string', default: 'at286% ' },
   command: { type: 'string', multiple: true },
+  'check-status': { type: 'boolean' },
   put: { type: 'string' },
   to: { type: 'string' },
   get: { type: 'string' },
@@ -34,7 +35,7 @@ if ([values.serial, values.image, cfImage].filter(Boolean).length !== 1 || (valu
   throw new Error('Usage: node tools/at-probe.mjs (--serial DEVICE | --image FLOPPY [--disk IDE] | --cf-image DISK) ' +
     '[--ram SIZE] [--baud RATE] [--boot-wait SECONDS] [--command-wait SECONDS] [--byte-delay MS] ' +
     '[--dos-loader NAME.COM [--dos-image NAME.IMG] | --wait-for-prompt] [--live] [--serial-log FILE] ' +
-    '[--prompt TEXT] [--put LOCAL --to GUEST] [--command LINE]... [--get GUEST --out LOCAL] [--export FILE]');
+    '[--prompt TEXT] [--put LOCAL --to GUEST] [--command LINE]... [--check-status] [--get GUEST --out LOCAL] [--export FILE]');
 }
 if (!['1200', '2400', '4800', '9600', '19200', '38400', '57600', '115200'].includes(values.baud)) {
   throw new Error('Unsupported serial baud rate');
@@ -290,7 +291,15 @@ try {
     }
   }
   if (upload) await uploadText();
-  for (const line of values.command ?? []) showResponse(await command(line));
+  for (const line of values.command ?? []) {
+    showResponse(await command(line));
+    if (values['check-status']) {
+      const response = await command('echo $?');
+      const status = response.match(/\r?\n(\d+)\r?\n$/)?.[1];
+      if (status === undefined) throw new Error('Could not read the guest exit status after ' + line);
+      if (status !== '0') throw new Error('Guest exit status ' + status + ' after ' + line);
+    }
+  }
   if (values.get) await retrieve(values.get, values.out);
   if (values.export) {
     const assembly = await command('make bootstrap', (values['command-wait'] === undefined ? 120 : commandWait) * 1000);
