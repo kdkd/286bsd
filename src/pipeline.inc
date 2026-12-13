@@ -1065,8 +1065,7 @@ shell_decode_word:
     xor dx, dx
 .read:
     call shell_arg_byte
-    jc .done
-    jz .done
+    jbe .done
     stosb
     jmp .read
 .done:
@@ -1117,6 +1116,21 @@ shell_arg_byte:
 .escape_check:
     cmp al, 92
     jne .literal
+    test dl, dl
+    jz .escape
+    ; Other bytes keep their backslash inside double quotes.
+    mov al, [si+1]
+    cmp al, '"'
+    je .escape
+    cmp al, '$'
+    je .escape
+    cmp al, 96
+    je .escape
+    cmp al, 92
+    je .escape
+    mov al, 92
+    jmp short .literal
+.escape:
     inc si
     inc dh
     mov al, [si]

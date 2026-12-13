@@ -9913,6 +9913,9 @@ async function checkNativePrintfCommand(serial) {
     await command('srcmount', 'Mounted read-only /usr/src overlay');
     await command('cc -o /spool/printf /usr/src/ports/extra/printf.c', 'cc: wrote /spool/printf');
     await command('/spool/printf \'<%s>\\n\' alpha "two words"', '\r\n<alpha>\r\n<two words>\r\n');
+    await command(String.raw`/spool/printf "<%s>\n" alpha "two words"`, '\r\n<alpha>\r\n<two words>\r\n');
+    await command(String.raw`/spool/printf '%s\n' "a\ b" "\$HOME" "\\" "\""`,
+      '\r\na\\ b\r\n$HOME\r\n\\\r\n"\r\n');
     await command("/spool/printf '[%-4s] [%04d] [%03X]\\n' ok -9 0xff", '\r\n[ok  ] [-009] [0FF]\r\n');
     await command("/spool/printf '%i:%u:%o:%x\\n' -32768 65535 -1 017", '\r\n-32768:65535:177777:f\r\n');
     await command("/spool/printf '%s|%d|%c\\n'", '\r\n|0|\r\n');

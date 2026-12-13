@@ -1056,30 +1056,24 @@ mode_device db "crw-r--r--  ",0
 mode_spool_exec db "-rwxr-xr-x  ",0
 
 ls_entry_mode:
-    mov si, U(mode_dir)
-    cmp dx, FS_DIR
-    je .done
-    mov si, U(mode_command)
-    cmp dx, FS_COMMAND
-    je .done
-    cmp dx, FS_EXECUTABLE
-    je .done
-    mov si, U(mode_spool_exec)
-    cmp dx, FS_SPOOL_EXECUTABLE
-    je .done
-    mov si, U(mode_readonly)
-    cmp dx, FS_SOURCE
-    je .done
-    cmp dx, FS_FAT
-    je .done
-    cmp dx, FS_ROOT_TEXT
-    je .done
-    mov si, U(mode_device)
-    cmp dx, FS_DEVICE
-    je .done
     mov si, U(mode_text)
+    cmp dx, FS_SPOOL_EXECUTABLE
+    ja .done
+    push bx
+    mov bx, dx
+    mov bl, [U(ls_entry_modes)+bx]
+    lea si, [bx+U(mode_readonly)]
+    pop bx
 .done:
     ret
+
+; Byte offsets from mode_readonly, indexed by the FS_* constants.
+ls_entry_modes db mode_text-mode_readonly, mode_dir-mode_readonly
+               db mode_text-mode_readonly, mode_command-mode_readonly
+               db mode_device-mode_readonly, mode_text-mode_readonly
+               db mode_text-mode_readonly, mode_command-mode_readonly
+               db mode_text-mode_readonly, mode_text-mode_readonly
+               db 0, 0, 0, mode_spool_exec-mode_readonly
 %endif
 cwd_path times FILE_NAME db 0
 path_buf times FILE_NAME db 0
