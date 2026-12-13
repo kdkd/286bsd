@@ -252,8 +252,8 @@ net_poll:
     jmp short .transmit
 .overrun:
     nic_out 0, 0x21             ; Stop the adapter before resetting the ring.
-    ; Two timer deliveries leave a full 10 ms interval after STOP.
-    mov byte [nic_present], -2
+    ; Allow two full 10 ms intervals even with a timer delivery pending.
+    mov byte [nic_present], -3
     add word [nic_rx_overruns], 1
     adc word [nic_rx_overruns+2], 0
     ret

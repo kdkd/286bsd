@@ -47,10 +47,10 @@ receive-ring reads, down from 589. Both builds served 12 HTTP requests.
 [DP8390D interrupt status register](https://bitsavers.trailing-edge.com/components/national/_dataBooks/1992_National_Local_Area_Network_Databook.pdf#page=159)
 
 When the NE2000 reports a full receive ring, the driver stops the adapter
-and restarts it after a full PIT interval. The server keeps its TCP
-connections and counts the event in `vmstat -s`. With the overrun status
-forced once in QEMU, an open HTTP request and four subsequent requests
-completed. [DP8390D receive-ring overflow](https://www.alldatasheet.com/html-pdf/8365/NSC/DP8390D/374/9/DP8390D.html)
+for at least two full PIT intervals before restarting it. The server keeps
+its TCP connections and counts the event in `vmstat -s`. With the overrun
+status forced once in QEMU, an open HTTP request and four subsequent
+requests completed. [DP8390D receive-ring overflow](https://www.alldatasheet.com/html-pdf/8365/NSC/DP8390D/374/9/DP8390D.html)
 
 The IRC test uses a loopback listener and compiles the client inside
 the 1 MiB server guest.
