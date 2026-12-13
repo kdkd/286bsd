@@ -41,12 +41,18 @@ await Promise.all([closedAllocator, closedService, closedDaytime]);
 let time = '2037-04-05T06:07:08Z';
 let mismatch = false;
 let queries = 0;
+let dropped = 0;
 let fixtureError;
 timeService.on('message', (request, origin) => {
   try {
     assert.equal(request.length, 48);
     assert.equal(request[0], 0x23);
     assert.ok(request.subarray(40).some(Boolean));
+    ++queries;
+    if (dropped) {
+      dropped--;
+      return;
+    }
     const reply = Buffer.alloc(48);
     reply[0] = 0x24;
     reply[1] = 2;
@@ -56,7 +62,6 @@ timeService.on('message', (request, origin) => {
     reply.writeUInt32BE(stamp >>> 0, 32);
     reply.writeUInt32BE(stamp >>> 0, 40);
     reply[47] = 1;
-    ++queries;
     timeService.send(reply, origin.port, origin.address);
   } catch (error) { fixtureError = error; }
 });
@@ -109,7 +114,9 @@ try {
   await local('date -u 2401010000.00', '2024');
   await local('/spool/ntpdate -q' + query, '2037-04-05 06:07:08 UTC');
   await local('date -u +%Y', '\r\n2024\r\n');
-  await local('/spool/ntpdate' + query, '2037-04-05 06:07:08 UTC');
+  dropped = 1;
+  await local('/spool/ntpdate' + query, '2037-04-05 06:07:08 UTC', 30000);
+  assert.equal(queries, 3);
   await local('date -u +%Y-%m-%d', '\r\n2037-04-05\r\n');
   mismatch = true;
   time = '2000-02-29T03:04:05Z';
@@ -133,8 +140,8 @@ try {
   socket.write('/spool/ntpdate' + query + '\r\n');
   await until(() => remote, 'ntpdate: cannot set the clock');
   await local('date -u +%Y-%m-%d', '\r\n2037-04-05\r\n');
-  assert.equal(queries, 7);
-  console.log('Passed: the native SNTP client queries and sets the RTC, handles the 2036 rollover and leap dates, checks replies, and denies a guest setter.');
+  assert.equal(queries, 8);
+  console.log('Passed: the native SNTP client retries dropped requests, sets the RTC, handles the 2036 rollover and leap dates, checks replies, and denies a guest setter.');
   socket.destroy();
   await local('cc -DRDATE -o /spool/rdate /usr/src/ports/extra/ntpdate.c', 'cc: wrote /spool/rdate');
   const tcpQuery = ' 10.0.2.2 ' + tcpTimePort;
@@ -188,22 +195,23 @@ try {
   await local('write /root/rc.local /spool/ntpdate' + query, 'at286% ');
   await local('reboot', '2000-02-29 03:04:05 UTC', 30000);
   await local('date -u +%Y-%m-%d', '\r\n2000-02-29\r\n');
-  assert.equal(queries, 8);
+  assert.equal(queries, 9);
   console.log('Passed: rc.local runs ntpdate once after reboot and sets the RTC before the login prompt.');
   await local('rm /root/rc.local', 'at286% ');
   await local('mkdir -p /spool/bin', 'at286% ');
   await local('mv /spool/ntpdate /spool/bin/ntpdate', 'at286% ');
   await local('write /root/rc.conf ntpdate_flags="' + query.trim() + '"', 'at286% ');
   time = '2038-01-14T03:02:01Z';
+  dropped = 1;
   await local('reboot', '2038-01-14 03:02:01 UTC', 30000);
   const serialAtBoot = serial;
   await local('date -u +%Y-%m-%d', '\r\n2038-01-14\r\n');
-  assert.equal(queries, 9);
+  assert.equal(queries, 11);
   assert.match(serialAtBoot, /inet 10[.]0[.]2[.]15[\s\S]*2038-01-14 03:02:01 UTC/);
   await local('write /root/rc.conf ntpdate_enable=NO', 'at286% ');
   await local('reboot', '286BSD', 30000);
-  assert.equal(queries, 9);
-  console.log('Passed: the default startup script runs ntpdate once after default DHCP and honors the site opt-out.');
+  assert.equal(queries, 11);
+  console.log('Passed: default startup runs ntpdate after DHCP, retries a lost request, and honors the site opt-out.');
   await local('write /root/fstab rootfs / cfroot ro 1 1', 'at286% ');
   await local('append /root/fstab missing /not-mounted ufs rw 0 0', 'at286% ');
   await local('reboot', 'Required filesystems unavailable. Single-user mode.', 30000);

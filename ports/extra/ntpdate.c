@@ -143,7 +143,7 @@ static int exchange(int fd, char *address, char *reply)
 {
     char request[NTP_BYTES], peer[16];
     int ready[3], peer_size[1];
-    int attempt, count, header, stratum, i;
+    int attempt, count, header, stratum, i, timeout = 16000;
 
     memset(request, 0, NTP_BYTES);
     request[0] = 0x23;
@@ -151,9 +151,12 @@ static int exchange(int fd, char *address, char *reply)
     if (sendto(fd, request, NTP_BYTES, 0, address, 16) != NTP_BYTES) return 1;
     ready[0] = fd;
     ready[1] = POLLIN;
-    for (attempt = 0; attempt < 5; attempt++) {
-        count = poll(ready, 1, 1000);
+    for (attempt = 0; attempt < 6; attempt++) {
+        count = poll(ready, 1, timeout);
         if (count < 0) return 1;
+        /* Leave a full poll interval before resending to the same server. */
+        if (!attempt && !count && sendto(fd, request, NTP_BYTES, 0, address, 16) != NTP_BYTES) return 1;
+        timeout = 1000;
         if (!count || !(ready[2] & POLLIN)) continue;
         peer_size[0] = 16;
         count = recvfrom(fd, reply, NTP_BYTES, MSG_DONTWAIT, peer, peer_size);

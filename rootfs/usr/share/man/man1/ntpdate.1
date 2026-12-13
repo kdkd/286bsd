@@ -10,6 +10,7 @@ DESCRIPTION
      Query one IPv4 NTP server and set the hardware clock to its reported
      UTC time with whole-second precision. The default UDP port is 123.
      Use -q to print the server time without changing the clock.
+     The client retries once if no reply arrives within 16 seconds.
 
      Only the root console and its child processes can set the clock.
      The accepted dates are 1980 through 2079.
