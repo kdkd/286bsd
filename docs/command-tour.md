@@ -759,7 +759,8 @@ Here-document data and literal input to `write` and `append` retain hashes.
 In a `case` pattern, quotes and escapes protect spaces, wildcards, and
 the `|` and `)` delimiters. The disk-loaded shell expands parameters in
 case patterns. Unquoted values retain wildcard matching and can contain
-spaces within the same pattern.
+spaces within the same pattern. A `case` subject can also take up to
+511 bytes from a command substitution after trailing newlines are removed.
 A backslash at the end of a command line joins it to the next line.
 Quoted strings can span physical lines. The shell keeps the newline in
 the argument except at an escaped line ending in double quotes.

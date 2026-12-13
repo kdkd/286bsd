@@ -104,7 +104,6 @@ shell_import "language_script_active", script_active
 shell_import "language_script_arg_count", script_arg_count
 shell_import "language_script_arms", script_arms
 shell_import "language_script_body", script_body
-shell_import "language_script_case_value", script_case_value
 shell_import "language_script_chunk", script_chunk
 shell_import "language_script_chunk_skip", script_chunk_skip
 shell_import "language_script_conditional_error", script_conditional_error

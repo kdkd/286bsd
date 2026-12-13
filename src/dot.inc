@@ -188,14 +188,14 @@ dot_restore_ok:
 ; Chunk bytes and the decoded line are stored together in script_body.
 ; Only the caller's parser and reader are private to a sourced file.
 DOT_CONTROL_BYTES equ script_control_end-script_depth
-DOT_LOOP_BYTES equ script_loop_inline+2-script_case_value
+DOT_LOOP_BYTES equ script_loop_inline+2-script_chunk_stream
 DOT_READER_BYTES equ script_arg_bytes-script_stream
 DOT_CURSOR_BYTES equ script_inline_next+2-script_next
 DOT_FLAGS_BYTES equ script_parse+1-script_active
 DOT_FIELD_BYTES equ DOT_CONTROL_BYTES+DOT_LOOP_BYTES+DOT_READER_BYTES+DOT_CURSOR_BYTES+DOT_FLAGS_BYTES+1
 dot_fields:
     dw U(script_depth), DOT_CONTROL_BYTES
-    dw U(script_case_value), DOT_LOOP_BYTES
+    dw U(script_chunk_stream), DOT_LOOP_BYTES
     dw U(script_stream), DOT_READER_BYTES
     dw U(script_next), DOT_CURSOR_BYTES
     dw U(script_active), DOT_FLAGS_BYTES

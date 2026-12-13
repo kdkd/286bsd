@@ -6848,6 +6848,12 @@ async function checkCaseScripts(serial) {
       'case `echo abc | tr a-z A-Z` in',
       'ABC) echo captured pipeline;; esac',
       'case "$(false)" in "") echo "empty capture status=$?";; esac',
+      'case "$(cat /spool/case-subject)" in',
+      '*middle*) echo skipped;;',
+      'start*end) RESULT=$(echo overwritten); echo long captured subject;;',
+      '${MISSING:?skipped arm expanded}) echo skipped;; esac',
+      'case "literal subject with more than sixty-three characters and a deliberately long body" in',
+      'literal*body) echo long literal subject;; esac',
       'if false; then case "$(write /spool/skipped-case side-effect)" in *) echo skipped;; esac; fi',
       'test ! -e /spool/skipped-case && echo inactive capture skipped',
       '(echo first; echo second) 2>&1 |',
@@ -6865,13 +6871,20 @@ async function checkCaseScripts(serial) {
     ['case-bad.sh', 'case i286 in\ni286|)\necho skipped\n;;\nesac\n'],
     ['case-tail.sh', 'case i286 in\ni286) echo skipped;; junk\nesac\n'],
     ['case-bad-capture.sh', 'case "$(echo missing" in *) echo skipped;; esac\n'],
-    ['case-large-capture.sh', `case "$(echo ${'x'.repeat(96)})" in *) echo skipped;; esac\n`],
+    ['case-large-capture.sh', 'case "$(cat /spool/case-too-large)" in *) echo skipped;; esac\n'],
     ['case-unset.sh', 'set -u\ncase x in $MISSING) echo skipped;; esac\n', 'MISSING: parameter is unset'],
     ['case-pipe-open.sh', '(touch /spool/partial-case; echo first) | case x in\nx) cat;;\n'],
     ['case-too-long.sh', ['case x in', ...continuedPatterns, ...continuedPatterns,
       'x) echo skipped;; esac', ''].join('\n'), 'sh: continued line exceeds the script buffer'],
   ];
   for (const [name, contents] of files) {
+    writeFileSync(input, contents);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, input]);
+  }
+  for (const [name, contents] of [
+    ['case-subject', 'start' + 'x'.repeat(503) + 'end\n'],
+    ['case-too-large', 'x'.repeat(512)],
+  ]) {
     writeFileSync(input, contents);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, input]);
   }
@@ -6888,7 +6901,7 @@ async function checkCaseScripts(serial) {
     assert.match(output, /\r\nnested close\r\nafter nested close\r\nimplicit last arm\r\nafter implicit arm\r\n/);
     assert.match(output, /\r\nsame-line\r\nsame-line-status=1\r\nmultiple arms\r\nnested inline\r\n/);
     assert.match(output, /\r\nclosed else\r\nclosed then\r\nopening parenthesis\r\nempty-case-status=0\r\n/);
-    assert.match(output, /\r\ncaptured subject\r\ncaptured pipeline\r\nempty capture status=1\r\ninactive capture skipped\r\n/);
+    assert.match(output, /\r\ncaptured subject\r\ncaptured pipeline\r\nempty capture status=1\r\nlong captured subject\r\nlong literal subject\r\ninactive capture skipped\r\n/);
     assert.match(output, /\r\ngot first\r\nchanged\r\nquoted line\r\n esac\r\nlast line\r\nnested stage case\r\n/);
     assert.doesNotMatch(output, /\r\nskipped\r\n/);
     await command("sh -c 'case \"$1\" in (cf) echo inline command;; esac' sh cf", '\r\ninline command\r\n');

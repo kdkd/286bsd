@@ -106,7 +106,6 @@ shell_import "files_same", same
 shell_import "files_script_active", script_active
 shell_import "files_script_arg_bytes", script_arg_bytes
 shell_import "files_script_body", script_body
-shell_import "files_script_case_value", script_case_value
 shell_import "files_script_control_end", script_control_end
 shell_import "files_script_cr", script_cr
 shell_import "files_script_depth", script_depth

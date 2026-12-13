@@ -30,15 +30,15 @@ case_open:
     push ax
     test al, IF_OUTER
     jz .expand
-    ; An inactive nested arm must retain any enclosing subject. An active
-    ; nested case can overwrite it because the enclosing arm has matched.
-    mov di, U(shell_expanded)
+    ; An inactive nested arm only checks syntax. The compiler's scratch
+    ; can hold the decoded word without replacing the captured subject.
+    mov di, U(cc_source)
     jmp .subject
 .expand:
     call shell_expand
     jc .failed
     mov si, U(shell_expanded)
-    mov di, U(script_case_value)
+    mov di, U(capture_output)
 .subject:
     call case_read_subject
     pop ax
@@ -106,13 +106,9 @@ case_try_capture:
 
 overlay_case_commit:
     call substitution_trim
-    cmp bx, FILE_NAME
+    cmp bx, PIPE_CAPACITY
     jae script_conditional_error
-    mov cx, bx
-    mov si, U(capture_output)
-    mov di, U(script_case_value)
-    rep movsb
-    mov byte [di], 0
+    mov byte [U(capture_output)+bx], 0
     mov al, IF_CASE | IF_CASE_PATTERN | IF_SKIP
 case_push:
     mov bx, [U(script_depth)]
@@ -151,7 +147,7 @@ case_queue_arms:
 
 ; Decode a case subject into DI, including a quoted empty argument.
 case_read_subject:
-    lea bx, [di+FILE_NAME-1]
+    lea bx, [di+PIPE_CAPACITY-1]
     xor dx, dx
 .byte:
     call shell_arg_byte
@@ -261,11 +257,20 @@ case_pattern_line:
     mov byte [di], 0
     push ax
     push si
+    mov si, [U(script_depth)]
+    ; A selected arm can run commands that reuse the capture buffer.
+    ; Once selected, later patterns only need their syntax checked.
+    test byte [U(script_arms)+si-2], IF_TAKEN | IF_OUTER
+    jnz .unmatched
     call case_expand_pattern
     jc .expansion_error
     mov di, U(cc_source)
-    mov si, U(script_case_value)
+    mov si, U(capture_output)
     call case_glob_match
+    jmp short .matched
+.unmatched:
+    stc
+.matched:
     pop si
     pop ax
     jc .next
@@ -294,9 +299,6 @@ case_pattern_line:
 ; BX and BP bracket the raw pattern. Expand only after identifying the
 ; separator, so bytes from a variable cannot start a new alternative.
 case_expand_pattern:
-    mov si, [U(script_depth)]
-    test byte [si+U(script_arms)-2], IF_TAKEN | IF_OUTER
-    jnz .unchanged
     cmp byte [U(case_matched)], 0
     jne .unchanged
     mov di, bx

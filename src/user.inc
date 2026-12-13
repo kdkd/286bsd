@@ -1602,8 +1602,7 @@ shell_expanded equ build_args+LINE_MAX+1
 shell_vars_used equ shell_expanded+LINE_MAX+1
 shell_vars equ shell_vars_used+2
 system_path_buf equ shell_vars+SHELL_VAR_BYTES
-script_case_value equ system_path_buf+FILE_NAME
-script_chunk_stream equ script_case_value+FILE_NAME
+script_chunk_stream equ system_path_buf+FILE_NAME
 script_line_stream equ script_chunk_stream+2*STREAM_STATE_WORDS
 script_loop_stream equ script_line_stream+SCRIPT_POS_BYTES
 script_loop_skip equ script_loop_stream+2*STREAM_STATE_WORDS
