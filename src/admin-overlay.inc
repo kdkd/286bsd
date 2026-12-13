@@ -169,3 +169,10 @@ overlay_shell_line_too_long:
     ret
 
 shell_line_limit_message db "sh: command exceeds 159 bytes",13,10,0
+
+overlay_native_exec_denied:
+    say native_exec_denied_text
+    mov ax, 126
+    ret
+
+native_exec_denied_text db "sh: permission denied",13,10,0

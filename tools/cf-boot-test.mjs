@@ -4411,7 +4411,7 @@ async function checkWorkerEnvironment(command) {
   console.log('Passed: native getenv reads defaults and exports, and fork and execl keep the original environment.');
 }
 
-async function checkNativePipe(command) {
+async function checkNativePipe(guest, expect, command) {
   const source = '/spool/pipe-test.c';
   const lines = [
     '#include <poll.h>',
@@ -4447,13 +4447,16 @@ async function checkNativePipe(command) {
   const consumer = '/spool/stream-reader';
   const programs = [
     [producer, [
-      'int main(int argc, char **argv){char b[256]; int block,i,small=argc>1 && argv[1][0]==115;',
+      'int main(int argc, char **argv){char b[256]; int block,i,mode=argc>1?argv[1][0]:0;',
+      'int small=mode==115 || mode==116;',
+      'if(mode==119){puts("writer output"); return 0;}',
+      'if(mode==116) write(2,"first stage ready\\r\\n",19);',
       'if(small && (read(0,b,1)!=1 || b[0]!=81)) return 71;',
       'for(block=0;block<400;block++){',
-      'if(!small && read(0,b,256)!=256) return 72;',
+      'if(!small && mode!=103 && read(0,b,256)!=256) return 72;',
       'for(i=0;i<256;i++) b[i]=i;',
       'if(write(1,b,256)!=256) return 73;}',
-      'return argc>1 && !small ? 17 : 0;}',
+      'return mode==49 ? 17 : 0;}',
     ]],
     [consumer, [
       'int main(int argc, char **argv){char b[173]; int at=0,blocks=0,i,n;',
@@ -4472,6 +4475,24 @@ async function checkNativePipe(command) {
   }
   await command(producer + ' 17 </dev/zero | ' + consumer, '\r\n102400 pipe bytes verified\r\n');
   await command('echo $?', '\r\n0\r\n');
+  await command(producer + ' generate | ' + consumer, '\r\n102400 pipe bytes verified\r\n');
+  await Promise.all([
+    command(producer + ' tty | ' + consumer, '\r\n102400 pipe bytes verified\r\n'),
+    (async () => {
+      await expect('\r\nfirst stage ready\r\n', false);
+      guest.stdin.write('Q');
+    })(),
+  ]);
+  await Promise.all([
+    command(producer + ' tty | ' + consumer, prompt),
+    (async () => {
+      await expect('\r\nfirst stage ready\r\n', false);
+      guest.stdin.write('\x03');
+    })(),
+  ]);
+  await command('echo $?', '\r\n130\r\n');
+  const jobs = await command('ps -a', prompt);
+  assert.doesNotMatch(jobs, /stream-writer|stream-reader/);
   await command('PIPE_TEST_PATH=$PATH; export PATH=/spool:$PATH', prompt);
   await command('stream-writer </dev/zero | stream-reader', '\r\n102400 pipe bytes verified\r\n');
   await command('export PATH=$PIPE_TEST_PATH; unset PIPE_TEST_PATH', prompt);
@@ -4479,6 +4500,9 @@ async function checkNativePipe(command) {
   await command('echo Q > /spool/stream-input', prompt);
   await command(producer + ' small </spool/stream-input | ' + consumer, '\r\n102400 pipe bytes verified\r\n');
   await command('echo $?', '\r\n0\r\n');
+  await command('exec 3</spool/stream-input', prompt);
+  await command(producer + ' small <&3 | ' + consumer, '\r\n102400 pipe bytes verified\r\n');
+  await command('exec 3<&-', prompt);
   await command(producer + ' </dev/zero | ' + consumer + ' > /spool/stream-log', prompt);
   await command('echo $?', '\r\n0\r\n');
   await command(producer + ' </dev/zero | ' + consumer + ' >> /spool/stream-log', prompt);
@@ -4492,6 +4516,15 @@ async function checkNativePipe(command) {
   await command('set +o pipefail', prompt);
   await command(producer + ' </dev/zero | head -c 17 | wc -c', '\r\n17\r\n');
   await command('rm /spool/stream-input /spool/stream-log', prompt);
+  await command('mkdir /spool/stream-shadow', prompt);
+  await command('write /spool/stream-shadow/stream-reader #!/bin/sh', prompt);
+  await command('append /spool/stream-shadow/stream-reader echo script reader', prompt);
+  await command('append /spool/stream-shadow/stream-reader cat', prompt);
+  await command('chmod +x /spool/stream-shadow/stream-reader', prompt);
+  await command('PIPE_TEST_PATH=$PATH; export PATH=/spool/stream-shadow:/spool:$PATH', prompt);
+  await command(producer + ' word | stream-reader', '\r\nscript reader\r\nwriter output\r\n');
+  await command('export PATH=$PIPE_TEST_PATH; unset PIPE_TEST_PATH', prompt);
+  await command('rm -r /spool/stream-shadow', prompt);
   await command('rm ' + producer + ' ' + producer + '.c ' + consumer + ' ' + consumer + '.c', prompt);
   console.log('Passed: the shell streams 102,400 bytes between native programs and closes the writer when the reader exits.');
 }
@@ -11802,7 +11835,7 @@ try {
       await checkDup(command);
       await checkFork(guest, expect, command);
       await checkWorkerEnvironment(command);
-      await checkNativePipe(command);
+      await checkNativePipe(guest, expect, command);
       await checkStdioRedirect(command);
       await checkWcOptions(command);
       await checkCmpPaths(command);

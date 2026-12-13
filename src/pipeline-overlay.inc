@@ -100,7 +100,7 @@ disk_input_commands dw U(cmd_cat), U(cmd_cksum), U(cmd_cmp), U(cmd_cp), U(cmd_cu
                     dw U(cmd_sum), U(cmd_tail), U(cmd_tee), U(cmd_tr), U(cmd_uniq), U(cmd_wc), U(cmd_eval)
                     dw U(cmd_test), U(cmd_bracket), U(cmd_tty), U(cmd_shell), 0
 
-; Stream two native programs that have a file as input.
+; Stream a pair of native programs without a shell capture.
 overlay_pipe_prepare:
     cmp word [U(pipe_final_body)], 0
     jne .buffered
@@ -115,8 +115,6 @@ overlay_pipe_prepare:
     cmp byte [U(group_capture_active)], 0
     jne .buffered
     mov ax, [U(input_redirect_path)]
-    cmp ax, VFS_SHELL_FD_LAST
-    jbe .buffered
     cmp ax, U(pipe_disk_name)
     je .buffered
     mov si, [U(pipeline_origin)]

@@ -425,11 +425,8 @@ command_match:
     inc si
     jmp .compare
 .end:
-    cmp byte [si], 0
-    je .found
     cmp byte [si], ' '
-    jne .next
-.found:
+    ja .next
     pop ax
     clc
     ret
@@ -784,7 +781,19 @@ foreground:
     je .stop
     xor ah, ah
     mov dx, ax
+%ifdef CF_COMMAND_OVERLAYS
+    ; The first pipeline stage owns the original standard input.
+    push bx
+    mov ax, [U(native_pipe_pid)]
+    test ax, ax
+    jle .feed
+    xchg ax, bx
+.feed:
+%endif
     sys SYS_TTY_FEED
+%ifdef CF_COMMAND_OVERLAYS
+    pop bx
+%endif
 .yield:
 %ifdef CF_COMMAND_OVERLAYS
     sys SYS_TTY_PAUSE
@@ -953,11 +962,7 @@ run_native_path:
 %ifdef CF_COMMAND_OVERLAYS
     call spool_query_exec
     cmp ax, SPOOL_EXEC_DENY
-    jne .allowed
-    say native_exec_denied
-    mov ax, 126
-    ret
-.allowed:
+    je native_exec_denied
 %endif
 %ifdef CF_EXTENDED_IO
     mov word [U(native_cf_record)], 0
@@ -986,10 +991,6 @@ run_native_path:
 %else
     pop bx
     jmp file_error
-%endif
-
-%ifdef CF_COMMAND_OVERLAYS
-native_exec_denied db "sh: permission denied",13,10,0
 %endif
 
 %ifdef CF_EXTENDED_IO

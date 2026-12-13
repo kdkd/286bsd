@@ -233,13 +233,21 @@ overlay_command script_case_stdin, 5, overlay_case_stdin
 overlay_command script_select_stdin, 5, overlay_select_stdin
 overlay_command command_list_error, 5, overlay_list_error
 overlay_command shell_line_too_long, 3, overlay_shell_line_too_long
-; A command lookup from the files overlay can use its local parser.
+overlay_command native_exec_denied, 3, overlay_native_exec_denied
+; Pipeline probing can decline a script as soon as it sees its shebang.
+; Loading the files overlay there would replace the pipeline probe.
 script_validate_shebang:
-    cmp byte [U(overlay_current)], CF_FILES_OVERLAY+1
+    mov al, [U(overlay_current)]
+    cmp al, CF_PIPELINE_OVERLAY+1
+    je .possible_script
+    cmp al, CF_FILES_OVERLAY+1
     jne .load
     jmp overlay_script_interpreter
 .load:
     overlay_call CF_FILES_OVERLAY, overlay_script_interpreter
+.possible_script:
+    xor ax, ax
+    ret
 
 overlay_command script_print_usage, 2, overlay_script_usage
 overlay_command script_exit_status, 5, overlay_script_exit
