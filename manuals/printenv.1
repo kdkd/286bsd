@@ -1,0 +1,18 @@
+PRINTENV(1)                 286BSD Commands
+
+NAME
+     printenv - print exported environment variables
+
+SYNOPSIS
+     printenv [name]
+
+DESCRIPTION
+     With no arguments, print one name=value pair per exported variable.
+     With a name, print its value followed by a newline. The command
+     returns 1 if the name is absent and 0 if it exists.
+
+     The shell passes HOME, PATH, TERM and explicitly exported variables
+     to native programs.
+
+SEE ALSO
+     sh(1)

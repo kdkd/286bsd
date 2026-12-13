@@ -204,7 +204,7 @@ cmd_shell:
 .spool_interrupt:
     pop ax
     say edit_interrupt
-    say newline
+    call print_newline
     mov ax, 130
     mov byte [U(script_stop)], 1
     jmp .return

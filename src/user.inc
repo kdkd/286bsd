@@ -621,8 +621,13 @@ cmd_echo:
     call print
 .newline:
 %endif
-    say newline
+print_newline_ok:
+    call print_newline
     jmp ok
+
+print_newline:
+    mov si, U(newline)
+    jmp print
 
 %ifndef CF_COMMAND_OVERLAYS
 cmd_ps:
@@ -646,8 +651,7 @@ print_session_tty:
     say tty_prefix
     sys SYS_TTY
     call print_tty_name
-    say newline
-    jmp ok
+    jmp print_newline_ok
 
 ; AX is the terminal number, with zero for the first console.
 print_tty_name:
@@ -827,8 +831,7 @@ announce_job:
     say spin_started
     pop ax
     call print_number
-    say newline
-    jmp ok
+    jmp print_newline_ok
 
 %ifndef CF_COMMAND_OVERLAYS
 worker_error:

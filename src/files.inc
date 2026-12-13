@@ -301,7 +301,7 @@ show_entry:
     pop si
 %endif
     call print
-    say newline
+    call print_newline
     popa
     xor ax, ax
     ret

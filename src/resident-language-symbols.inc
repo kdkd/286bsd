@@ -1,6 +1,7 @@
 resident_symbol "overlay_case_commit", overlay_case_commit
 resident_symbol "overlay_echo_words", overlay_echo_words
 resident_symbol "overlay_env", overlay_env
+resident_symbol "overlay_printenv", overlay_printenv
 resident_symbol "overlay_expand_redirect_paths", overlay_expand_redirect_paths
 resident_symbol "overlay_export", overlay_export
 resident_symbol "overlay_getopts", overlay_getopts

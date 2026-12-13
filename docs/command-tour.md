@@ -681,6 +681,9 @@ to set them together.
 Use `env` to display exported shell variables. `HOME`, `PWD`, and `TERM`
 follow the login, current directory, and terminal. `PATH` can be assigned
 using its current value, for example `PATH="$PATH:/spool/bin"`.
+Use `printenv PATH` to read one exported value or `printenv` to list the
+environment passed to native programs.
+[FreeBSD 2.2.8 printenv(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.8-RELEASE&query=printenv&sektion=1)
 `${NAME:-word}` supplies a default for an unset or empty variable, and
 `${NAME:+word}` supplies an alternate for a set, nonempty variable. Omit
 the colon to test only whether the variable is set. Defaults can nest.

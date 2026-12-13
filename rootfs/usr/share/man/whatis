@@ -106,6 +106,7 @@ pipe(2) - create an anonymous pipe
 poll(2) - wait for file descriptor events
 pom(6) - display the phase of the Moon
 printf(1) - format arguments and binary bytes
+printenv(1) - print exported environment variables
 primes(6) - list prime numbers in an interval
 printf(3) - format text and numbers
 fprintf(3) - format text and numbers to a file stream

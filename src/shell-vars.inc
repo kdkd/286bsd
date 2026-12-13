@@ -654,6 +654,7 @@ shell_unset_message db "parameter is unset",0
 
 shell_system_var:
     mov si, U(var_name)
+.named:
     mov bx, U(var_system_names)
 .key:
     mov di, [bx]

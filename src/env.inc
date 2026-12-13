@@ -2,6 +2,44 @@ env_list_exports:
     call print_env_home
     jmp env_path_values
 
+%ifdef CF_COMMAND_OVERLAYS
+overlay_printenv:
+    cmp byte [si], 0
+    je env_list_exports
+    mov di, U(var_value)
+    call shell_decode_word
+    jc .missing
+    mov byte [di], 0
+    call skip_spaces
+    jnz .missing
+    mov si, U(var_value)
+    call shell_find_var_named
+    jc .builtin
+    push es
+    mov es, [U(shell_var_segment)]
+    test byte [es:bx+1], 1
+    pop es
+    jz .missing
+    call shell_record_value
+    jmp .print
+.builtin:
+    call shell_system_var.named
+    jc .missing
+    mov bx, [bx+2]
+    cmp bx, U(shell_pwd_value)
+    je .missing
+    cmp bx, U(shell_oldpwd_value)
+    je .missing
+    call bx
+.print:
+    call print
+    say newline
+    jmp ok
+.missing:
+    mov ax, 1
+    ret
+%endif
+
 cmd_env:
     call print_env_home
     say env_pwd

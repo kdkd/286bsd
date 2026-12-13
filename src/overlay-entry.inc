@@ -124,6 +124,7 @@ overlay_command cmd_wall, 3, overlay_wall
 overlay_command cmd_basename, 3, overlay_basename
 overlay_command cmd_dirname, 3, overlay_dirname
 overlay_command cmd_env, 5, overlay_env
+overlay_command cmd_printenv, 5, overlay_printenv
 overlay_command cmd_which, CF_FILES_OVERLAY, overlay_which
 overlay_command cmd_command, CF_FILES_OVERLAY, overlay_command_builtin
 overlay_command cmd_type, CF_FILES_OVERLAY, overlay_type_builtin

@@ -7643,7 +7643,9 @@ async function checkVariableListing(serial) {
       'AA=', 'PATH=/spool:/bin', 'set', 'set >/spool/shell-values',
       'unset AA MM PATH ZZ', '. /spool/shell-values',
       `if test "\${AA+yes}" = yes -a "$ZZ" = "value with 'quotes' and spaces"; then echo restored; fi`,
-      'echo "path=$PATH"', 'echo "lines=$MM"', '',
+      'echo "path=$PATH"', 'echo "lines=$MM"',
+      'printenv ZZ || echo unexported', 'export ZZ MM',
+      'printenv "ZZ"', 'printenv MM', '',
     ].join('\n'));
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'set-list.sh', script]);
     await withGuest(serial, async (_guest, expect, command) => {
@@ -7653,11 +7655,12 @@ async function checkVariableListing(serial) {
         "PATH='/spool:/bin'", "SHELL='/bin/sh'", "USER='root'", "ZZ='value with '\\''quotes'\\'' and spaces'"];
       assert.ok(output.includes('\r\n' + assignments.join('\r\n') + '\r\n'), output);
       assert.ok(output.includes('\r\nrestored\r\npath=/spool:/bin\r\n'), output);
+      assert.ok(output.includes("\r\nunexported\r\nvalue with 'quotes' and spaces\r\nline one\r\nline two\r\n"), output);
     });
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: bare set sorts and quotes assignments that can be sourced back.');
+  console.log('Passed: set saves shell variables and printenv displays only exported values.');
 }
 
 async function checkExtendedShellVariables(serial) {
