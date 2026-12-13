@@ -160,18 +160,18 @@ menu to retrieve that item, and quote selectors that contain spaces.
 Use `-p PORT` for an alternate port and `-b` when saving a binary item.
 [Gopher protocol, RFC 1436](https://www.rfc-editor.org/rfc/rfc1436.html)
 
-Start a small Gopher site on the CF server and read it over loopback.
+Start the sample Gopher site on a packaged server and read it over
+loopback.
 
 ```sh
-mkdir /usr/gopher
-printf '0Welcome\twelcome.txt\t127.0.0.1\t7070\n' > /usr/gopher/gophermap
-write /usr/gopher/welcome.txt Welcome to 286BSD
 gopherd /usr/gopher &
 gopher -p 7070 127.0.0.1
 gopher -p 7070 127.0.0.1 welcome.txt
 ```
 
-Use the server's reachable address in menu entries for remote guests.
+On an unpopulated image, use `srcmount` and copy the files from
+`/usr/src/examples/gopher` into `/usr/gopher`. Edit `gophermap` to add
+items and use the server's reachable address for remote guests.
 `gopherd` serves regular files by basename from the named directory.
 
 Run `traceroute HOST` on the server to trace IPv4 hops using ICMP echo probes.

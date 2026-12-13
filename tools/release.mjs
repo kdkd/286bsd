@@ -714,6 +714,10 @@ try {
     await command('srcmount', 'Mounted read-only /usr/src overlay');
     await command('mkdir /usr/www && cp /usr/src/examples/www/index.html /usr/www/index.html');
     await command('echo $?', '\r\n0\r\n');
+    await command('mkdir /usr/gopher && cp /usr/src/examples/gopher/gophermap /usr/gopher/gophermap');
+    await command('echo $?', '\r\n0\r\n');
+    await command('cp /usr/src/examples/gopher/welcome.txt /usr/gopher/welcome.txt');
+    await command('echo $?', '\r\n0\r\n');
     const installed = await command('sh /usr/src/ports/install-server.sh -n');
     for (const name of networkPrograms.filter(name => name !== 'crontab')) {
       assert.ok(installed.includes('cc: wrote /spool/bin/' + name + '\r\n'), installed);
@@ -728,6 +732,13 @@ try {
     await command('halt', 'System halted', false);
   });
   const server = await packagePrograms(serverImage, serverSeed, serverPrograms, { net: 1, programs: compiled });
+  await bootImage(serverImage, async (command) => {
+    await command('gopherd /usr/gopher &', 'started PID');
+    await command('netstat -an', 'tcp   *.7070');
+    await command('gopher -p 7070 127.0.0.1', '0Welcome to 286BSD');
+    await command('gopher -p 7070 127.0.0.1 welcome.txt', 'Welcome to the 286BSD Gopher server.');
+    await command('echo $?', '\r\n0\r\n');
+  }, '1M', true);
   await bootImage(serverImage, async (command) => {
     if (xtideRelease) await command('cat /root/rc.conf', '\r\nifconfig_ne0=DHCP\r\n');
     await command('netstat', 'udp   *.514');

@@ -1,0 +1,8 @@
+Welcome to the 286BSD Gopher server.
+
+This document lives on the CF volume. From the shell, try uname -a for
+the system name, dmesg for the hardware, and top for running jobs.
+
+Edit /usr/gopher/gophermap to add menu items. Each row starts with a
+type and title, followed by the selector, host and port, separated by
+tabs. Keep the files you serve under /usr/gopher.
