@@ -90,6 +90,10 @@ async function checkWorkerHeap(serial) {
     'if((int)p!=-1 || (int)sbrk(0)!=old) return 3;',
     'puts("low memory keeps the original break");return 0;}',
     'if((int)p!=old || (int)sbrk(0)!=old+8001) return 4;',
+    'if(argc>1 && !strcmp(argv[1],"medium")){',
+    'if((int)sbrk(20000)!=old+8001 || (int)sbrk(13471)!=old+28001) return 24;',
+    'if((int)sbrk(0)!=49152 || (int)sbrk(1)!=-1) return 25;',
+    'puts("medium memory keeps the 48 KiB arena");return 0;}',
     'if(argc>1){',
     'if((int)sbrk(20000)!=-1 || (int)sbrk(0)!=old+8001) return 23;',
     'puts("compact memory grows the heap up to its limit");return 0;}',
@@ -129,6 +133,11 @@ async function checkWorkerHeap(serial) {
     await command('/spool/heap-smoke compact', '\r\ncompact memory grows the heap up to its limit\r\n');
     await command('echo $?', '\r\n0\r\n');
   }, 10000, '2M');
+  await withGuest(serial, async (_guest, expect, command) => {
+    await expect(prompt);
+    await command('/spool/heap-smoke medium', '\r\nmedium memory keeps the 48 KiB arena\r\n');
+    await command('echo $?', '\r\n0\r\n');
+  }, 10000, '2176K');
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     await command('/spool/heap-smoke', '\r\nexec reset and cleared the heap\r\n');

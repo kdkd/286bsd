@@ -16,13 +16,15 @@ worker_memory_layout:
     je .ready
     cmp bp, WORKER_HEAP_COMPACT_KIB
     jb .ready
-    mov ah, WORKER_HEAP_COMPACT_BYTES/256
-    cmp bp, SHELL_VAR_RAM_KIB
-    jb .compact
     mov ah, WORKER_HEAP_BYTES/256
     mov cx, TTY_COUNT*256+SHELL_VAR_BANK
-    jmp .ready
-.compact:
+    cmp bp, SHELL_VAR_RAM_KIB
+    jae .ready
+    mov ah, WORKER_HEAP_MID_KIB*4
+    mov cl, SHELL_VAR_MID_BANK
+    cmp bp, SHELL_VAR_MID_RAM_KIB
+    jae .ready
+    mov ah, WORKER_HEAP_COMPACT_BYTES/256
     ; Reserve as many 16 KiB shell banks as fit after the compact heap.
     mov cx, bp
     sub cx, SHELL_VAR_COMPACT_BASE_KIB
