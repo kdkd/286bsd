@@ -11633,7 +11633,7 @@ try {
       await command('append /spool/diff-old earlier value', prompt);
       await command('append /spool/diff-new replacement value', prompt);
       for (let line = 0; line < 10; line++) {
-        const text = 'common suffix ' + line + ' ' + 'value '.repeat(10);
+        const text = 'common suffix ' + line + ' ' + 'value '.repeat(19);
         await command('append /spool/diff-old ' + text, prompt);
         await command('append /spool/diff-new ' + text, prompt);
       }
@@ -11667,7 +11667,7 @@ try {
       await command('echo $?', '\r\n1\r\n');
       const unified = await command('uuencode /spool/delta DELTA', '\r\nend\r\n');
       const context = Array.from({ length: 3 }, (_, i) => ' common suffix ' + i + ' ' +
-        'value '.repeat(10) + '\r\n').join('');
+        'value '.repeat(19) + '\r\n').join('');
       assert.equal(decodeUu(unified, 'DELTA').toString(),
         '--- /spool/diff-old\n+++ /spool/diff-new\n@@ -1,5 +1,5 @@\n' +
         ' common first\r\n-earlier value\r\n+replacement value\r\n' + context);

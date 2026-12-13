@@ -401,6 +401,11 @@ executable in 3.20 seconds. It accepted a corrected answer at the
 terminal and read the bundled questions from CF. On an image with the
 game installed, run `quiz purpose command` to play.
 
+On the 6 MHz AT, buffered `diff -u` reduced the time to produce a
+14,231-byte patch from 39.07 to 5.42 seconds. ATA sector writes fell
+from 28,349 to 390. Both runs produced identical bytes and reported
+zero ATA transfer errors. The inputs were 7,356 and 6,729 bytes.
+
 ## Full native server rebuild
 
 The 6 MHz IBM AT rebuilt the server shell, kernel, and DOS repacker

@@ -1,4 +1,5 @@
 #include <fcntl.h>
+#include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -33,28 +34,28 @@ static int byte_at(int side, int pos)
     return block[offset];
 }
 
+/* Return the common byte, -1 for different bytes, or -2 on a read error. */
+static int common_byte(int oldpos, int newpos)
+{
+    int old = byte_at(0, oldpos), new = byte_at(1, newpos);
+
+    if (old < 0 || new < 0) return -2;
+    return old == new ? old : -1;
+}
+
 static void output(char *s, int length)
 {
-    if (!output_error && write(1, s, length) != length) output_error = 1;
+    if (!output_error && (int)fwrite(s, 1, length, stdout) != length) output_error = 1;
 }
 
 static void text(char *s)
 {
-    output(s, strlen(s));
+    if (!output_error && fputs(s, stdout) < 0) output_error = 1;
 }
 
 void number(int n)
 {
-    char digits[5];
-    int at=5;
-
-    while (1) {
-        at=at-1;
-        digits[at]='0'+n%10;
-        n=n/10;
-        if (!n) break;
-    }
-    output(&digits[at],5-at);
+    if (!output_error && printf("%d", n) < 0) output_error = 1;
 }
 
 void range(int first, int count, int unified)
@@ -66,20 +67,30 @@ void range(int first, int count, int unified)
 }
 
 /* Emit a group of complete lines or one final line without a newline. */
-int emit(int fd, int start, int end, char *tag)
+int emit(int side, int start, int end, char *tag)
 {
-    char b[1];
-    int last=10, width=strlen(tag);
+    /* A two-byte prefix can cross the flush boundary. */
+    char tagged[BLOCK_BYTES + 2], *out = tagged;
+    int last = '\n';
 
-    if (start==end) return 1;
-    if (lseek(fd,start,SEEK_SET)!=start) return 0;
-    while (start<end) {
-        if (last==10 && write(1,tag,width)!=width) return 0;
-        if (read(fd,b,1)!=1 || write(1,b,1)!=1) return 0;
-        last=b[0];
-        start++;
+    if (output_error) return 0;
+    if (start == end) return 1;
+    while (start < end) {
+        if (last == '\n') {
+            *out++ = tag[0];
+            if (tag[1]) *out++ = tag[1];
+        }
+        last = byte_at(side, start++);
+        if (last < 0) return 0;
+        *out++ = last;
+        if (out >= tagged + BLOCK_BYTES) {
+            output(tagged, out - tagged);
+            if (output_error) return 0;
+            out = tagged;
+        }
     }
-    if (last!=10) text("\n\\ No newline at end of file\n");
+    output(tagged, out - tagged);
+    if (last != '\n') text("\n\\ No newline at end of file\n");
     return !output_error;
 }
 
@@ -126,6 +137,9 @@ int main(int argc, char **argv)
     int unified=0, brief=0, before, first;
     char *oldpath, *newpath;
 
+#ifndef __286BSD__
+    setvbuf(stdout, 0, _IONBF, 0);
+#endif
     if (argc>1 && !strcmp(argv[1],"-u")) unified=1;
     else if (argc>1 && !strcmp(argv[1],"-q")) brief=1;
     if (argc!=3+(unified || brief)) {
@@ -144,10 +158,9 @@ int main(int argc, char **argv)
     }
 
     for (i=0; i<size[0] && i<size[1]; i++) {
-        value=byte_at(0,i);
-        last=byte_at(1,i);
-        if (value<0 || last<0) return ioerror();
-        if (value!=last) break;
+        value=common_byte(i,i);
+        if (value==-2) return ioerror();
+        if (value<0) break;
         if (!value) binary=1;
         if (value==10) {
             prefix++;
@@ -156,19 +169,13 @@ int main(int argc, char **argv)
     }
     if (i==size[0] && i==size[1]) return 0;
     if (brief) {
-        text("Files ");
-        text(oldpath);
-        text(" and ");
-        text(newpath);
-        text(" differ\n");
-        return output_error ? ioerror() : 1;
+        return printf("Files %s and %s differ\n", oldpath, newpath) < 0 ? ioerror() : 1;
     }
 
     for (i=0; i<size[0]-start && i<size[1]-start; i++) {
-        value=byte_at(0,size[0]-1-i);
-        last=byte_at(1,size[1]-1-i);
-        if (value<0 || last<0) return ioerror();
-        if (value!=last) break;
+        value=common_byte(size[0]-1-i,size[1]-1-i);
+        if (value==-2) return ioerror();
+        if (value<0) break;
         if (!value) binary=1;
         if (value==10) suffix=i;
     }
@@ -206,28 +213,21 @@ int main(int argc, char **argv)
         last=context_after(size[0],suffix,&lines[2]);
         if (value<0 || last<0) return ioerror();
         first=prefix-before+1;
-        text("--- ");
-        text(oldpath);
-        text("\n+++ ");
-        text(newpath);
-        text("\n@@ -");
+        if (printf("--- %s\n+++ %s\n@@ -", oldpath, newpath) < 0) return ioerror();
         range(first,lines[0]+before+lines[2],1);
         text(" +");
         range(first,lines[1]+before+lines[2],1);
         text(" @@\n");
-        if (output_error ||
-            !emit(input[0],value,start," ") || !emit(input[0],start,size[0],"-") ||
-            !emit(input[1],start,size[1],"+") || !emit(input[0],size[0],last," ")) return ioerror();
+        if (!emit(0,value,start," ") || !emit(0,start,size[0],"-") ||
+            !emit(1,start,size[1],"+") || !emit(0,size[0],last," ")) return ioerror();
         return 1;
     }
     range(prefix+1,lines[0],0);
-    if (!lines[0]) text("a");
-    else if (!lines[1]) text("d");
-    else text("c");
+    text(lines[0] ? (lines[1] ? "c" : "d") : "a");
     range(prefix+1,lines[1],0);
     text("\n");
-    if (output_error || !emit(input[0],start,size[0],"< ")) return ioerror();
+    if (!emit(0,start,size[0],"< ")) return ioerror();
     if (lines[0] && lines[1]) text("---\n");
-    if (output_error || !emit(input[1],start,size[1],"> ")) return ioerror();
+    if (!emit(1,start,size[1],"> ")) return ioerror();
     return 1;
 }
