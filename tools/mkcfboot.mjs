@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { bootLba, bootMagic, sectorBytes, volumeMagic, volumeSectors, legacySourceVolumeSectors,
-  sourceVolumeSectors, splitVolumeSectors, wideVolumeSectors, maxVolumeSectors, updateVolumeSectors } from './cf-layout.mjs';
+  sourceVolumeSectors, splitVolumeSectors, wideVolumeSectors, priorMaxVolumeSectors, maxVolumeSectors,
+  updateVolumeSectors } from './cf-layout.mjs';
 
 const [output, mbrPath, partitionPath, option] = process.argv.slice(2);
 const slots = option === '--slots';
@@ -13,7 +14,7 @@ const partition = readFileSync(partitionPath);
 const partitionStart = 2048;
 const partitionSectors = partition.length / sectorBytes;
 const supportedSectors = [volumeSectors, legacySourceVolumeSectors, sourceVolumeSectors,
-  splitVolumeSectors, wideVolumeSectors, maxVolumeSectors];
+  splitVolumeSectors, wideVolumeSectors, priorMaxVolumeSectors, maxVolumeSectors];
 const bootStart = bootLba * sectorBytes;
 if (mbr.length !== sectorBytes || mbr.readUInt16LE(510) !== 0xaa55) {
   throw new Error('Invalid CF boot sector');

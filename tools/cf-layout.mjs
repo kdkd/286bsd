@@ -127,6 +127,7 @@ export const legacySourceVolumeSectors = define('CF_SPOOL_LEGACY_SOURCE_SECTORS'
 export const sourceVolumeSectors = define('CF_SPOOL_SOURCE_SECTORS');
 export const splitVolumeSectors = define('CF_SPOOL_SPLIT_SECTORS');
 export const wideVolumeSectors = define('CF_SPOOL_WIDE_SECTORS');
+export const priorMaxVolumeSectors = define('CF_SPOOL_PRIOR_MAX_SECTORS');
 export const maxVolumeSectors = define('CF_SPOOL_MAX_SECTORS');
 export const groupCount = define('SPOOL_GROUPS');
 export const wideGroupCount = define('SPOOL_WIDE_GROUPS');
@@ -163,7 +164,8 @@ if ((groupFiles + 1) * recordBytes !== sectorBytes ||
     spoolLba + groupCount * groupSectors > volumeSectors ||
     legacySourceVolumeSectors <= volumeSectors || sourceVolumeSectors <= legacySourceVolumeSectors ||
     sourceVolumeSectors >= splitVolumeSectors || splitVolumeSectors >= wideVolumeSectors ||
-    wideVolumeSectors >= maxVolumeSectors || maxVolumeSectors > 0x8000 ||
+    wideVolumeSectors >= priorMaxVolumeSectors || priorMaxVolumeSectors >= maxVolumeSectors ||
+    maxVolumeSectors > 0x8000 ||
     maxVolumeSectors > updateSlotOffset || updateSlotOffset + shellBuildEnd > updateVolumeSectors ||
     updateVolumeSectors > 0x8000 ||
     spoolLba + wideGroupCount * groupSectors > wideVolumeSectors ||

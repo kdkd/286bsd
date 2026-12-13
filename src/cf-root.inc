@@ -6,7 +6,7 @@
 %if (CF_SPOOL_SOURCE_SECTORS | CF_SPOOL_SPLIT_SECTORS | CF_SPOOL_WIDE_SECTORS | CF_SPOOL_MAX_SECTORS) & 255
     %error CF partition thresholds must be multiples of 256 sectors
 %endif
-%if CF_SPOOL_LEGACY_SOURCE_SECTORS & 255
+%if (CF_SPOOL_LEGACY_SOURCE_SECTORS | CF_SPOOL_PRIOR_MAX_SECTORS) & 255
     %error CF partition thresholds must be multiples of 256 sectors
 %endif
 %ifdef CF_RAW_INSTALL
@@ -85,6 +85,9 @@ cf_root_boot:
     cmp al, ch
     jae .size_ok
 %ifdef CF_COMMAND_OVERLAYS
+    mov ch, CF_SPOOL_PRIOR_MAX_SECTORS/256
+    cmp al, ch
+    jae .size_ok
     mov ch, CF_SPOOL_WIDE_SECTORS/256
     cmp al, ch
     jae .size_ok
