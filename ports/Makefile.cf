@@ -19,7 +19,7 @@ cfloader: /spool/cfmbr.bin
 	as -I $(KERN) -b -o $@ $<
 /spool/bin/cal: $(SRC)/cal.c
 /spool/bin/catn: $(SRC)/catn.c
-/spool/bin/colrm: $(SRC)/colrm.c
+/spool/bin/colrm: $(EXTRA)/colrm.c
 /spool/bin/expand: $(EXTRA)/expand.c
 /spool/bin/file2c: $(SRC)/file2c.c
 /spool/bin/fmt: $(EXTRA)/fmt.c

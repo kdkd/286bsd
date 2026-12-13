@@ -1056,6 +1056,8 @@ output and can write bytes to a pipeline with `-p`.
 The CF workstation includes `expand -t WIDTH [FILE ...]`, with support
 for redirected and piped input. It builds natively using `getopt` and
 `isdigit` and leaves bytes outside tab expansion unchanged.
+The CF port of `colrm` reads fixed-size blocks and accepts columns beyond
+32,767, including tabs and backspaces that cross that boundary.
 The separate `/usr/src/ports/echo.c` port can be compiled as `bsd-echo`.
 It includes the historical `-n` option and the final `\c` suffix.
 The CF ports build `fmt` for paragraph wrapping and `catn` for line

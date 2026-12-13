@@ -334,6 +334,9 @@ async function installWorkstation(image) {
     await command('echo 12345678 | fold -w 3', '\r\n123\r\n456\r\n78\r\n');
     await command("printf 'alpha beta gamma\\nabcdefghijkl\\n' | fold -sw 8",
       '\r\nalpha \r\nbeta \r\ngamma\r\nabcdefgh\r\nijkl\r\n');
+    await command('echo 123456 | colrm 2 4', '\r\n156\r\n');
+    await command('dd if=/dev/zero bs=500 count=80 status=none | colrm 39999 40000 | cksum',
+      '\r\n2961313476 39998\r\n');
     await command('man jot | head -n 1', '\r\nJOT(1)');
     await command('whatis jot', 'jot(1) - print sequential or random data');
     await command('jot -s , 5 20 0 -5', '\r\n20,15,10,5,0\r\n');
