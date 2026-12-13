@@ -3059,12 +3059,12 @@ async function checkRemoveOperands(command) {
     '\r\n/spool/remove dir/keep me\r\n');
   assert.doesNotMatch(removed, /\r\n\/spool\/remove-missing\r\n/);
   await command('echo $?', '\r\n0\r\n');
-  const readOnly = await command('rm -v /etc/fstab', 'Read-only filesystem');
+  const readOnly = await command('rm -v /etc/fstab', 'Read-only, bad path, or full');
   assert.doesNotMatch(readOnly, /\r\n\/etc\/fstab\r\n/);
   await command('echo $?', '\r\n1\r\n');
-  await command('rm -f "/spool/remove dir"', 'Read-only filesystem');
+  await command('rm -f "/spool/remove dir"', 'Read-only, bad path, or full');
   await command('echo $?', '\r\n1\r\n');
-  await command('rmdir "/spool/remove dir" /spool/remove-empty', 'Read-only filesystem');
+  await command('rmdir "/spool/remove dir" /spool/remove-empty', 'Read-only, bad path, or full');
   await command('echo $?', '\r\n1\r\n');
   await command('test -d /spool/remove-empty', prompt);
   await command('echo $?', '\r\n1\r\n');
@@ -3094,9 +3094,9 @@ async function checkRemoveOperands(command) {
   await command('write "/spool/rm tree/one/top file" second CF file', prompt);
   await command('write /tmp/rm-tree/one/leaf RAM bytes', prompt);
   await command('write /spool/rm-keep preserve this file', prompt);
-  await command('rm -rf "/spool/rm tree/."', 'Read-only filesystem');
-  await command('rm -rf "/spool/rm tree/one/..//"', 'Read-only filesystem');
-  await command('rm -rf /spool', 'Read-only filesystem');
+  await command('rm -rf "/spool/rm tree/."', 'Read-only, bad path, or full');
+  await command('rm -rf "/spool/rm tree/one/..//"', 'Read-only, bad path, or full');
+  await command('rm -rf /spool', 'Read-only, bad path, or full');
   await command('cat "/spool/rm tree/one/two/leaf"', '\r\nCF bytes\r\n');
   const treePaths = await command('rm -Rfv /spool/rm-missing "/spool/rm tree" /tmp/rm-tree/',
     '\r\n/tmp/rm-tree/one/leaf\r\n/tmp/rm-tree/one\r\n/tmp/rm-tree\r\n');
@@ -11252,7 +11252,7 @@ try {
       if (shell) {
         assert.match(await command('df -i', prompt), /\r\nusrfs +14336 +14336 +0 +100% +112 +0 +100% {2}\/usr\r\n/);
       } else await command('df', '/spool                112           0');
-      await command('touch /spool/full', 'Read-only filesystem');
+      await command('touch /spool/full', 'Read-only, bad path, or full');
       await command('mv /spool/high /spool/renamed-high', prompt);
       for (let file = 0; file < 25; file++) await command('rm /spool/f' + file, prompt);
     }
@@ -11502,10 +11502,10 @@ try {
       await command('mv editor.txt ../saved.txt', prompt);
       await command('cat editor.txt', 'No such file');
       await command('wc -l ../saved.txt', '\r\n' + (editorLines + 1) + ' ../saved.txt\r\n');
-      await command('rmdir /spool/projects', 'Read-only filesystem');
-      await command('rm /spool/projects/notes', 'Read-only filesystem');
-      await command('mv /spool/projects /spool/projects/notes', 'Read-only filesystem');
-      await command('mv /spool/projects/notes /spool/projects/guide', 'Read-only filesystem');
+      await command('rmdir /spool/projects', 'Read-only, bad path, or full');
+      await command('rm /spool/projects/notes', 'Read-only, bad path, or full');
+      await command('mv /spool/projects /spool/projects/notes', 'Read-only, bad path, or full');
+      await command('mv /spool/projects/notes /spool/projects/guide', 'Read-only, bad path, or full');
       await command('mv /spool/projects/notes /spool/projects/moved', prompt);
       await command('cat /spool/projects/moved/guide', '\r\nnested\r\n');
       await command('cat /spool/projects/notes/guide', 'No such file');
