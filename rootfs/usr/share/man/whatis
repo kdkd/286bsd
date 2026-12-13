@@ -133,6 +133,7 @@ sh(1) - run shell commands and scripts
 sha256(1) - calculate a SHA-256 message digest
 shar(1) - create a shell archive of text files
 sh-cf(1) - disk-loaded shell features
+shutdown(8) - warn users and halt or reboot the system
 snprintf(3) - format text and numbers in a bounded buffer
 soelim(1) - expand roff file inclusion requests
 sort(1) - sort text lines or check their order

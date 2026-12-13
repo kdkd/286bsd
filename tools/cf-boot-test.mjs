@@ -11031,6 +11031,20 @@ async function checkHistory(serial) {
   console.log('Passed: history retains sixteen short entries or the newest long entries that fit, and honors a count.');
 }
 
+async function checkShutdown(serial) {
+  await withGuest(serial, async (guest, expect, command) => {
+    await expect(prompt);
+    await command('which shutdown', '\r\n/sbin/shutdown\r\n');
+    await command('shutdown -r +1', 'System will reboot after a 1 minute wait.', false);
+    await pause(200);
+    guest.stdin.write('\x03');
+    await expect(prompt);
+    await command('echo $?', '\r\n130\r\n');
+    await command('shutdown -h now', 'System halted', false);
+  });
+  console.log('Passed: shutdown warns users, cancels a countdown on Ctrl-C, and halts from the console.');
+}
+
 try {
   // Keep the boot fixtures and later native comparisons on the same build.
   copyFileSync(kernelInput, kernel);
@@ -11273,6 +11287,7 @@ try {
     await checkShellParameters(serial);
     await checkShellWait(serial);
     await checkHistory(serial);
+    await checkShutdown(serial);
     await checkPagerStart(serial);
     await checkSpoolMtime(serial);
     await checkDfInodes(serial);

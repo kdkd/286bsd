@@ -1,0 +1,24 @@
+SHUTDOWN(8)              286BSD Commands              SHUTDOWN(8)
+
+NAME
+     shutdown - warn logged-in users and halt or reboot the system
+
+SYNOPSIS
+     shutdown -h time [message ...]
+     shutdown -r time [message ...]
+
+DESCRIPTION
+     Run shutdown from the root console. Use -h to halt or -r to reboot.
+     The time is now or +minutes, with a delay of up to 99 minutes.
+     An optional message is broadcast to the console and active Telnet
+     sessions, followed by the scheduled shutdown time.
+
+     The countdown runs in the foreground. Press Ctrl-C during the
+     countdown to cancel it. The final halt or reboot saves mounted
+     files before stopping or resetting the machine.
+
+EXAMPLE
+     shutdown -r +1 Installing the rebuilt system
+
+SEE ALSO
+     wall(1), sync(2)

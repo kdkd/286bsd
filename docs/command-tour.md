@@ -428,7 +428,10 @@ in build order. [FreeBSD tsort(1)](https://man.freebsd.org/cgi/man.cgi?manpath=F
 Use `od -An -tx1 FILE` for a hexadecimal byte dump or `od -An -tu1`
 for decimal bytes from a pipe. Both formats omit address columns.
 `wall MESSAGE` broadcasts up to 72 characters to
-the console and every logged-in Telnet session. `w` reports live
+the console and every logged-in Telnet session. At the CF root console,
+`shutdown -h now` warns users and halts. `shutdown -r +1` warns users
+and reboots after one minute. Ctrl-C cancels a countdown.
+`w` reports live
 sessions and their login and idle times. On disk-loaded CF builds it
 shows the foreground command, or `idle` at the prompt.
 Use `w USER` to select one account and `w -h` to

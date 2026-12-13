@@ -1,0 +1,47 @@
+#!/bin/sh
+
+action=
+case "${1-}" in
+    -h) action=halt ;;
+    -r) action=reboot ;;
+esac
+
+remaining=
+case "${2-}" in
+    now) remaining=0 ;;
+    +[0-9]|+[0-9][0-9]) remaining=${2#+} ;;
+esac
+
+if test -z "$action" || test -z "$remaining"; then
+    echo 'usage: shutdown -h|-r time [message ...]' >&2
+    exit 2
+fi
+shift 2
+
+if test "$(id -u)" != 0 || test "$(tty)" != /dev/ttyv0; then
+    echo 'shutdown: requires the root console' >&2
+    exit 1
+fi
+
+if test "$#" -gt 0; then
+    message=$1
+    shift
+    while test "$#" -gt 0; do
+        message="$message $1"
+        shift
+    done
+    wall "$message" || exit 1
+fi
+if test "$remaining" -gt 0; then
+    wall System will $action after a $remaining minute wait. || exit 1
+fi
+while test "$remaining" -gt 0; do
+    sleep 60 || exit 1
+    remaining=$((remaining - 1))
+done
+
+wall System will $action now. || exit 1
+case "$action" in
+    halt) halt ;;
+    reboot) reboot ;;
+esac
