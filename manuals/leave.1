@@ -1,0 +1,22 @@
+LEAVE(1)               286BSD General Commands               LEAVE(1)
+
+NAME
+     leave - set a terminal reminder
+
+SYNOPSIS
+     leave [[+]hhmm]
+
+DESCRIPTION
+     Leave starts a background reminder and prints its process ID. The
+     time hhmm selects the next matching time on a 12-hour clock. Use
+     +hhmm for a delay of up to 12 hours. Times are displayed in UTC.
+
+     With no argument, leave prompts for a time. Press Enter at the
+     prompt to skip the reminder. Use leave +0000 for an immediate test.
+
+     Reminders appear five minutes and one minute before the deadline,
+     then once a minute starting at the deadline, up to ten times.
+     Use kill with the printed process ID to cancel the reminder.
+
+SEE ALSO
+     calendar(1), kill(1), ps(1)

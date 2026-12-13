@@ -390,6 +390,10 @@ Use `netstat -an` for connections and listeners, and `netstat -r` for routes.
 Flags may be grouped or written separately, as in `netstat -n -r`.
 On disk-loaded CF builds, `iostat -w 1 -c 5` shows ATA or XTIDE
 sector rates over five samples. Use `-I` to see sector totals per sample.
+Use `leave +0005` to set a terminal reminder five minutes from now.
+`leave +0000` sounds an immediate reminder and leaves a sleeping worker
+visible in `ps`. Use `kill` with the displayed process ID to cancel it.
+[FreeBSD leave(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.1.6.1-RELEASE&query=leave&sektion=1)
 
 The system tree includes `/etc` and `/usr/include`, a read-only
 boot filesystem, private volatile session homes, and a shared
