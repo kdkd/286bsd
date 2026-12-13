@@ -91,9 +91,10 @@ Telnet terminals, a bare LF is displayed as CRLF.
 Use . FILE to run a file in the current shell.
 Pathnames without a slash are sought on PATH and then in the current
 directory. Variable, option, and directory changes stay in effect.
-In a script, sh FILE, sh -c or sh -s starts a nested command with the
-exported environment. The caller keeps its variables, arguments,
-directory, and traps. The nested command's exit status becomes $?.
+Run sh FILE, sh -c, sh -s, or an executable shell script to start a
+separate shell with the exported environment. The caller keeps its
+variables, arguments, directory, options, and traps. The command's exit
+status becomes $?.
 Use sh -s [ARG ...] to read commands from a redirected file or a pipe.
 For example, cat BUILD | sh -s target passes target as $1. An inherited
 seekable descriptor supplies commands starting at its current offset.

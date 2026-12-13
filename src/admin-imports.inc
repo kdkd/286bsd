@@ -89,6 +89,7 @@ admin_import "pipe_stage", pipe_stage
 admin_import "pipeline_syntax", pipeline_syntax
 admin_import "PIPE_STATE_BYTES", PIPE_STATE_BYTES
 admin_import "previous_cwd", previous_cwd
+admin_import "getopts_offset", getopts_offset
 admin_import "print", print
 admin_import "print_char", print_char
 admin_import "print_dword", print_dword

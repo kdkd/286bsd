@@ -83,6 +83,7 @@ subshell_child_environment:
     mov [U(script_group_scope)], al
     mov [U(dot_exit)], al
     mov [U(script_arg_bytes)], ax
+    mov byte [U(getopts_offset)], 1
     mov bx, [U(shell_var_base)]
     mov ax, [U(shell_var_segment)]
     push ds
@@ -213,10 +214,12 @@ subshell_copy_bank:
 
 subshell_fields:
     dw U(cwd_path), 2*FILE_NAME
+    dw U(previous_cwd), FILE_NAME
     dw U(exec_path), EXEC_PATH_BYTES
     dw U(exec_path_set), 1
     dw U(script_arg_bytes), 5
     dw U(script_options), 1
+    dw U(getopts_offset), 1
     dw U(script_active), 2
     dw U(script_group_scope), 1
     dw U(script_exit_trap), 1
@@ -227,4 +230,4 @@ subshell_fields:
     dw U(input_disk_path), 2
     dw U(shell_vars_used), 2
     dw 0
-subshell_space db "sh: no space to save the caller's shell state",13,10,0
+subshell_space db "sh: no room for shell state",13,10,0

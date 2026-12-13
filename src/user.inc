@@ -97,7 +97,7 @@ user_restart:
 %ifdef CF_COMMAND_OVERLAYS
     push cx
     mov si, U(system_profile_path)
-    call cmd_shell
+    call cmd_shell.shell_operands
     pop cx
 %endif
 %ifdef SHELL_FULL
@@ -125,7 +125,11 @@ user_restart:
     cmp byte [di+FILE_KIND], FS_DIR
     je .startup_done
 %endif
+%ifdef CF_COMMAND_OVERLAYS
+    call cmd_shell.shell_operands
+%else
     call cmd_shell
+%endif
     jmp prompt.commit
 .startup_done:
 %endif
@@ -189,7 +193,7 @@ system_profile_path db "/etc/profile",0
 root_startup:
     sys SYS_SRC_MOUNT
     mov si, U(startup_default_path)
-    jmp cmd_shell
+    jmp cmd_shell.shell_operands
 %endif
 %ifdef SHELL_FULL
 profile_path db ".profile",0

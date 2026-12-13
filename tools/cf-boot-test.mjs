@@ -6879,7 +6879,7 @@ async function checkSubshellGroups(serial) {
       }
       assert.doesNotMatch(output, /skipped|invalid|no space/);
       const pressure = await command('sh /spool/scope-frames.sh', '\r\npreserved=yes\r\n');
-      assert.match(pressure, /no space to save the caller's shell state\r\npressure=1\r\nmid=0\r\ncaller=0\r\nreusable\r\n/);
+      assert.match(pressure, /no room for shell state\r\npressure=1\r\nmid=0\r\ncaller=0\r\nreusable\r\n/);
       assert.doesNotMatch(pressure, /skipped/);
       const piped = await command('sh /spool/scope-pipe.sh', '\r\npreserved\r\n');
       for (const line of ['group-condition', 'grouped', 'pipe-status=0:outside', 'brace-pipe', '1538',
@@ -7583,8 +7583,14 @@ async function checkNamedScriptOptions(serial) {
     const exported = await command("sh -ac 'PROFILE=cf ; set +a ; PRIVATE=yes ; PROFILE=at ; export'", prompt);
     assert.match(exported, /\r\nPROFILE=at\r\n/);
     assert.doesNotMatch(exported, /\r\nPRIVATE=/);
-    await command('unset PROFILE PRIVATE', prompt);
+    await command('echo profile=[$PROFILE] private=[$PRIVATE]', '\r\nprofile=[] private=[]\r\n');
     await command(`sh -c 'sh -ac "NESTED=cf" ; echo nested=[$NESTED]'`, '\r\nnested=[]\r\n');
+    await command('cd /usr ; cd /root', prompt);
+    await command(`sh -c 'cd /etc ; echo dirs=$PWD:$OLDPWD'`, '\r\ndirs=/etc:/root\r\n');
+    await command('echo dirs=$PWD:$OLDPWD', '\r\ndirs=/root:/usr\r\n');
+    await command('OPTIND=1 ; getopts ab OPT -ab ; echo first=$OPT', '\r\nfirst=a\r\n');
+    await command(`sh -c 'getopts xy OPT -xy ; echo child=$OPT'`, '\r\nchild=x\r\n');
+    await command('getopts ab OPT -ab ; echo next=$OPT', '\r\nnext=b\r\n');
     await command('false | true ; echo default=$?', '\r\ndefault=0\r\n');
     await command('set -o pipefail', prompt);
     await command('echo modes=[$-]', '\r\nmodes=[]\r\n');

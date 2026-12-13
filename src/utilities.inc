@@ -1,11 +1,9 @@
 cmd_shell:
 %ifdef CF_COMMAND_OVERLAYS
     call script_input_if_redirected
-%endif
-    cmp byte [U(script_active)], 0
-%ifdef CF_COMMAND_OVERLAYS
-    jne script_nested_start
+    jmp script_nested_start
 %else
+    cmp byte [U(script_active)], 0
     jne .recursive
 %endif
 .shell_operands:
@@ -68,8 +66,7 @@ cmd_shell:
     call script_input_if_redirected
     cmp byte [U(substitution_active)], 0
     jne substitute_syntax
-    cmp byte [U(script_active)], 0
-    jne script_nested_exec
+    jmp script_nested_exec
 .exec_args:
     call script_store_exec_args
     jmp .arguments_ready
@@ -381,6 +378,9 @@ script_nested_exec:
 script_nested_start:
     mov di, U(cmd_shell.shell_operands)
 script_nested_invoke:
+    ; Only an active interpreter needs its source and parser saved.
+    cmp byte [U(script_active)], 0
+    je .save_shell
     push di
     push cx
     call script_child_frame
@@ -388,6 +388,7 @@ script_nested_invoke:
     pop di
     test ax, ax
     jnz .done
+.save_shell:
     push di
     push cx
     push si
