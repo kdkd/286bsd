@@ -269,17 +269,26 @@ returned an empty body, and the reported slot counts matched `df -i` on
 the serial console.
 
 The raw CF update test starts `make buildworld` from nested shell scripts
-and interrupts it after the compiler checkpoint. After reboot, it resumes
-the build and checks the compiler outputs against their saved checksums.
-It installs the result from the guest, boots the alternate slot, and
-compiles and runs a program there. The test also checks that user files
-and the original boot sector and kernel survive, and verifies fallback
-after corrupting the alternate kernel.
+and interrupts it after the assembler overlay checkpoint. After reboot,
+`make BUILD_MODE=resume buildworld` reuses the compiler, resident map,
+and completed make overlay. The test removes the assembler overlay
+before resuming and compares both the rebuilt overlay and the reused
+compiler to their saved contents. It installs the result from the guest,
+boots the alternate slot, and compiles and runs a program there. The
+test checks that user files and the original boot sector and kernel
+survive, and verifies fallback after corrupting the alternate kernel.
 
 On QEMU, the native `symdefs` emitted identical definitions for a
 420-symbol input before and after buffering its reads. The sampled
 system call count fell from about 9500 to 620. The tool also extracted
 the original payload byte for byte and rejected a truncated table.
+
+The native assembler's label filter reduced ATA reads from 6,368 to
+5,057 while assembling 1,200 labels in QEMU with 1 MiB of memory. With
+8 MiB, extended memory held the work extents and the same assembly
+used 6,461 system calls, down from 7,678. On the DOSBox-X 80286 model
+the workload took 2.99 guest seconds with the filter and 3.48 without.
+All outputs matched NASM byte for byte.
 
 A separate DOSBox-X run used the 80286 CPU model and 8 MiB of emulated
 RAM. `make buildworld` ran from `rc.local` in 185.27 guest seconds, and

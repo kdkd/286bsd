@@ -4,6 +4,7 @@
 %define ASM_DISK_SYMBOL_LINK 0
 %define ASM_DISK_SYMBOL_ROOM 1
 %define ASM_DISK_SYMBOL_RECORDS 3
+asm_disk_symbol_filter equ U(executable)+ASM_SYMBOL_CACHE_SLOTS*512
 
 asm_disk_symbols_begin:
     mov byte [U(asm_disk_symbols)], 1
@@ -11,6 +12,9 @@ asm_disk_symbols_begin:
     xor ax, ax
     mov [U(asm_disk_symbol_count)], al
     mov cx, (ASM_DISK_SYMBOL_BUCKETS+ASM_SYMBOL_CACHE_SLOTS)/2
+    rep stosw
+    mov di, asm_disk_symbol_filter
+    mov cx, ASM_SYMBOL_FILTER_BYTES/2
     rep stosw
     mov ax, U(asm_pp_store)
     mov dx, U(asm_pp_store)+512
@@ -45,6 +49,8 @@ asm_disk_symbol_find:
     push cx
     push dx
     call asm_disk_symbol_bucket
+    test [di], al
+    jz .missing
     mov al, [bx]
 .page:
     test al, al
@@ -73,6 +79,7 @@ asm_disk_symbol_add:
     cmp byte [U(asm_spill_failed)], 0
     jne .failed
     call asm_disk_symbol_bucket
+    or [di], al
     mov [U(asm_disk_symbol_head)], bx
     mov al, [bx]
     test al, al
@@ -185,6 +192,8 @@ asm_disk_symbol_transfer:
     stc
     ret
 
+; Skip searching temporary label pages when their name hash has not
+; been added. Collisions still go through the exact name comparison.
 asm_disk_symbol_bucket:
     push si
     xor bx, bx
@@ -192,11 +201,19 @@ asm_disk_symbol_bucket:
     lodsb
     test al, al
     jz .done
-    rol bl, 1
+    rol bx, 3
     xor bl, al
     jmp .byte
 .done:
-    and bl, ASM_DISK_SYMBOL_BUCKETS-1
+    mov di, bx
+    shr di, 3
+    and di, ASM_SYMBOL_FILTER_BYTES-1
+    add di, asm_disk_symbol_filter
+    mov cl, bl
+    and cl, 7
+    mov al, 1
+    shl al, cl
+    and bx, ASM_DISK_SYMBOL_BUCKETS-1
     add bx, U(asm_disk_symbol_heads)
     pop si
     ret

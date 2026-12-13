@@ -69,6 +69,7 @@
         %define CF_AS_STORAGE_BYTES 1536
         %define CF_AS_STORAGE_OVERLAY 10
         %define ASM_SYMBOL_CACHE_SLOTS 4
+        %define ASM_SYMBOL_FILTER_BYTES 1024
     %endif
     %define CF_SHELL_LBA 640
     %define CF_SHELL_END 768

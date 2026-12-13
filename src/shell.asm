@@ -244,8 +244,8 @@ shell_workspace
         %if CF_AS_STORAGE_ADDR < U(asm_native_symbols) || CF_AS_STORAGE_ADDR+CF_AS_STORAGE_BYTES > U(asm_source_buffer)
             %error Assembler storage overlay exceeds the native symbol workspace
         %endif
-        %if ASM_SYMBOL_CACHE_SLOTS*512 > CC_TEXT_BYTES
-            %error Assembler symbol pages exceed the compiler output buffer
+        %if ASM_SYMBOL_CACHE_SLOTS*512+ASM_SYMBOL_FILTER_BYTES > CC_TEXT_BYTES
+            %error Assembler symbol pages and filter exceed the compiler output buffer
         %endif
     %endif
     %if shell_payload_end-rootfs_files > SYSTEM_PATH_MASK+1
