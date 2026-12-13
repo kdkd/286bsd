@@ -319,6 +319,10 @@ async function installWorkstation(image) {
     await command('man jot | head -n 1', '\r\nJOT(1)');
     await command('jot -s , 5 20 0 -5', '\r\n20,15,10,5,0\r\n');
     await command('jot -n -b x -s : 3', '\r\nx:x:xat286% ');
+    await command("jot -w 'run:%03d%%' -s , 3 -1 1", '\r\nrun:-01%,run:000%,run:001%\r\n');
+    await command("jot -c -s '' 3 x z", '\r\nxyz\r\n');
+    await command("jot -w '%d%s' 3", 'usage: jot');
+    await command('echo $?', '\r\n1\r\n');
     await command('man rev | head -n 1', '\r\nREV(1)  286BSD General Commands\r\n');
     await command('man uuencode | head -n 1', '\r\nUUENCODE(1)  286BSD General Commands\r\n');
     await command("printf 'x' | uuencode -m sample", 'begin-base64 644 sample\r\neA==\r\n====');

@@ -5,7 +5,7 @@ import {
   bootLba, bootMagic, bootMax, checksumOffset, checksumWords, generationOffset,
   groupCount, groupSectors, rootLba, rootSourceLba, sectorBytes, spoolDirectoryMagic, spoolLba,
   networkStore, netCatalogLba, netRuntimeLba, shellBinary, shellEnd, shellLayoutMagic, shellLayoutOffset, shellLba, shellMagic,
-  shellStoreLayout, sourceBackedRootFiles, sourceLba,
+  shellStoreLayout, sourceBackedRootFiles, sourceDiskSectors, sourceLba,
   spoolMagic, spoolWideMagic, volumeSectors, sourceVolumeSectors, splitVolumeSectors,
   wideGroupCount, wideVolumeSectors, maxVolumeSectors, terminalCount, volumeMagic,
   vtSwapGeometryOffset, vtSwapLba, vtSwapMagic,
@@ -283,7 +283,8 @@ if (companion) {
       throw new Error('The server and workstation use different worker runtimes');
     }
   }
-  let partitionSectors = shell ? splitVolumeSectors : sourceVolumeSectors;
+  let partitionSectors = sourceDiskSectors;
+  if (cfPartition) partitionSectors = shell ? splitVolumeSectors : sourceVolumeSectors;
   if (cfWide) partitionSectors = shell ? maxVolumeSectors : wideVolumeSectors;
   execFileSync(process.execPath, [new URL('mkswap.mjs', import.meta.url).pathname, output]);
   const fd = openSync(output, 'r+');
@@ -348,13 +349,13 @@ if (companion) {
       mainLimit: sourceMainLimit,
       tailLimit: partitionSectors,
     });
+    ftruncateSync(fd, partitionSectors * sectorBytes);
     if (root) {
       const directory = Buffer.alloc(sectorBytes);
       const magic = cfWide ? spoolWideMagic : cfDirectories ? spoolDirectoryMagic : spoolMagic;
       magic.copy(directory);
       directory.writeUInt16LE(1, generationOffset);
       directory.writeUInt16LE(checksumWords(directory), checksumOffset);
-      ftruncateSync(fd, partitionSectors * sectorBytes);
       const groups = cfWide ? wideGroupCount : groupCount;
       for (let group = 0; group < groups; group++) {
         writeSync(fd, directory, 0, directory.length, (spoolLba + group * groupSectors) * sectorBytes);
@@ -543,6 +544,7 @@ function writeSourceTree(fd, {
   }
 
   const cfPorts = new Set(['/usr/src/ports/dhrystone', '/usr/src/ports/extra', '/usr/src/ports/games', '/usr/src/ports/cal.c',
+    '/usr/src/ports/jot.c',
     '/usr/src/ports/hello.s', '/usr/src/ports/bootdemo.s', '/usr/src/ports/pmboot.s', '/usr/src/ports/pmcheck.s',
     '/usr/src/ports/pmdos.s', '/usr/src/ports/cfinstall.s',
     '/usr/src/ports/spoolget.s', '/usr/src/ports/spool-pack.inc', '/usr/src/ports/286BOOT.BAT',
@@ -643,8 +645,7 @@ function writeSourceTree(fd, {
   }
   const table = Buffer.alloc(Math.ceil(records.length * recordSize / 512) * 512);
   const header = Buffer.alloc(512);
-  const packed = cfPartition || forDos;
-  Buffer.from(packed ? '286BSD-SRCFS-v2\0' : '286BSD-SRCFS-v1\0').copy(header);
+  Buffer.from('286BSD-SRCFS-v2\0').copy(header);
   header.writeUInt16LE(records.length, 20);
   const first = sourceLba + 1 + table.length / sectorBytes;
   const regions = [{ next: first * sectorBytes, limit: sectorLimit * sectorBytes, flag: 0 }];
@@ -654,7 +655,7 @@ function writeSourceTree(fd, {
       { next: extraStart * sectorBytes, limit: extraLimit * sectorBytes, flag: 2 },
       { next: tail * sectorBytes, limit: tailLimit * sectorBytes, flag: 4 },
     );
-    if (packed) regions.push({ next: afterRoot * sectorBytes, limit: bootstrapLba * sectorBytes, flag: 16 });
+    if (cfPartition) regions.push({ next: afterRoot * sectorBytes, limit: bootstrapLba * sectorBytes, flag: 16 });
     if (embeddedShell) regions.push({ next: shellLba * sectorBytes, limit: shellEnd * sectorBytes, flag: 32 });
     if (kernelEnd !== undefined) {
       regions.push({ next: kernelEnd * sectorBytes, limit: (bootLba + 1 + bootMax) * sectorBytes, flag: 64 });
@@ -664,11 +665,9 @@ function writeSourceTree(fd, {
   header[26] = 1; // The index is sorted by pathname bytes.
 
   const files = records.filter(entry => entry.content?.length);
-  if (packed) {
-    // The index order is independent of placement. Put large files first
-    // so smaller ones can fill the remaining space at each extent's end.
-    files.sort((a, b) => b.content.length - a.content.length);
-  }
+  // The index order is independent of placement. Put large files first
+  // so smaller ones can fill the remaining space at each extent's end.
+  files.sort((a, b) => b.content.length - a.content.length);
 
   for (const [index, entry] of records.entries()) {
     const offset = index * recordSize;
@@ -691,7 +690,7 @@ function writeSourceTree(fd, {
     let largest = 0;
     for (const region of regions) {
       // A 58-byte pathname needs the last name byte for its terminator.
-      const candidate = packed && entry.nameBytes < 58 ? region.next :
+      const candidate = entry.nameBytes < 58 ? region.next :
         Math.ceil(region.next / sectorBytes) * sectorBytes;
       const available = region.limit - candidate;
       if (size > available) {

@@ -19,6 +19,7 @@ export const rootLba = define('CF_ROOT_LBA');
 export const rootBankSectors = define('CF_ROOT_BANK_SECTORS');
 export const rootSourceLba = define('CF_ROOT_SOURCE_LBA');
 export const sourceLba = define('SRCFS_LBA');
+export const sourceDiskSectors = define('SRCFS_DISK_SECTORS');
 export const sourceBackedRootFiles = ['/usr/share/games/banner.font'];
 export const shellMagic = Buffer.from('286BSD-SHELL-v1\0');
 export const shellLayoutOffset = 64;

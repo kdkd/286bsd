@@ -74,10 +74,6 @@ proc_src_mount:
     je .layout
     cmp byte [di], '2'
     jne .invalid
-%ifndef CF_ROOT
-    cmp byte [src_from_dos], 0
-    je .invalid
-%endif
     or byte [swap_sector+26], SRC_PACKED
 .layout:
 %ifndef CF_ROOT
@@ -512,7 +508,7 @@ src_check_extent:
 %else
     cmp dx, CF_SPOOL_LBA+SPOOL_GROUPS*SPOOL_GROUP_SECTORS
     jb .invalid
-    cmp ax, CF_SPOOL_SOURCE_SECTORS
+    cmp ax, SRCFS_DISK_SECTORS
     jmp short .bound
 %endif
 %ifdef CF_COMMAND_OVERLAYS

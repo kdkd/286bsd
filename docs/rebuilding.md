@@ -67,8 +67,9 @@ make bootstrap
 cksum /usr/obj/FULL286.COM
 ```
 
-The disk exposes the canonical NASM kernel files and imported FreeBSD
-source, as well as the whole-image build records. The host generates
+The 8 MiB disk keeps swap and saved files alongside the packed source
+tree. It exposes the canonical NASM kernel files, imported FreeBSD
+source, and the whole-image build records. The host generates
 the build records from NASM's assembly listing. The guest reads them,
 lays out labels, resolves near calls and jumps, and emits a fresh COM
 into an empty memory bank. Short jumps keep their assembled offsets.
@@ -1035,8 +1036,11 @@ Run `untar ARCHIVE` from a writable destination directory to restore
 regular files and directories. It creates needed parents, preserves
 existing files, and requires relative member names within the destination.
 Use `untar - < ARCHIVE` to read through standard input.
-`jot` generates integer sequences and repeated words. For example,
-`jot -s , 5 20 0 -5` prints `20,15,10,5,0`. See `man jot`.
+`jot` on the CF images generates sequences, formatted labels, and
+repeated words. Run `jot -s , 5 20 0 -5` for `20,15,10,5,0` or
+`jot -w 'part-%03d' 3` for labels from `part-001` to `part-003`.
+The floppy installer builds the ascending integer version. See `man jot`
+on the CF images.
 `unexpand` converts leading blanks using eight-column tab stops. In the
 CF ports, `unexpand -a` also compresses blanks within lines and accepts
 files, redirected input, or a pipe.
