@@ -55,6 +55,7 @@ const splitOnlyFiles = new Set(['/etc/rc', '/etc/rc.local', '/etc/rc.mount', '/u
   '/usr/share/man/whatis',
   '/usr/share/man/man1/awk.1', '/usr/share/man/man1/cal.1', '/usr/share/man/man1/calendar.1', '/usr/share/man/man1/cat.1', '/usr/share/man/man1/cksum.1', '/usr/share/man/man1/cmp.1', '/usr/share/man/man1/comm.1', '/usr/share/man/man1/compress.1',
   '/usr/share/man/man1/column.1',
+  '/usr/share/man/man1/crontab.1', '/usr/share/man/man1/ident.1',
   '/usr/share/man/man1/cp.1', '/usr/share/man/man1/cpp.1', '/usr/share/man/man1/expand.1', '/usr/share/man/man1/expr.1',
   '/usr/share/man/man1/ar.1', '/usr/share/man/man1/cron.1', '/usr/share/man/man1/date.1', '/usr/share/man/man1/dd.1', '/usr/share/man/man1/df.1', '/usr/share/man/man1/diff.1',
   '/usr/share/man/man1/fetch.1', '/usr/share/man/man1/file.1', '/usr/share/man/man1/find.1', '/usr/share/man/man1/fmt.1', '/usr/share/man/man1/fold.1', '/usr/share/man/man1/ftp.1',

@@ -11,7 +11,6 @@ mkdir -p /usr/man/man8 && cp /usr/src/ports/extra/timeserver.8 /usr/man/man8/tim
 make -f /usr/src/ports/extra/Makefile.cf server || exit 1
 cp /usr/src/ports/crontab.sh /spool/bin/crontab || exit 1
 chmod +x /spool/bin/crontab || exit 1
-mkdir -p /usr/man/man1 && cp /usr/src/ports/extra/crontab.1 /usr/man/man1/crontab.1 || exit 1
 cc -o /spool/bin/ftp /usr/src/ports/extra/ftpget.c || exit 1
 cc -o /spool/bin/tftpput /usr/src/ports/extra/tftpput.c || exit 1
 cc -o /spool/bin/finger /usr/src/ports/extra/finger.c || exit 1
