@@ -13,6 +13,8 @@ int close(int);
 #ifdef __ia16__
 void _exit(int) __attribute__((__noreturn__));
 int gethostname(char *, size_t);
+char *getlogin(void);
+int getlogin_r(char *, size_t);
 char *ttyname(int);
 int ttyname_r(int, char *, size_t);
 #define _SC_ARG_MAX 1

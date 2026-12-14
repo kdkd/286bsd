@@ -28,6 +28,7 @@
 #define LOG_CRON (9 << 3)
 #define LOG_AUTHPRIV (10 << 3)
 #define LOG_FTP (11 << 3)
+#define LOG_NTP (12 << 3)
 #define LOG_LOCAL0 (16 << 3)
 #define LOG_LOCAL1 (17 << 3)
 #define LOG_LOCAL2 (18 << 3)
@@ -46,6 +47,33 @@
 #define LOG_NDELAY 0x08
 #define LOG_NOWAIT 0x10
 #define LOG_PERROR 0x20
+
+#ifdef SYSLOG_NAMES
+#include <stddef.h>
+
+typedef struct {
+    const char *c_name;
+    int c_val;
+} CODE;
+
+static CODE prioritynames[] = {
+    { "alert", LOG_ALERT }, { "crit", LOG_CRIT }, { "debug", LOG_DEBUG },
+    { "emerg", LOG_EMERG }, { "err", LOG_ERR }, { "error", LOG_ERR },
+    { "info", LOG_INFO }, { "notice", LOG_NOTICE }, { "panic", LOG_EMERG },
+    { "warn", LOG_WARNING }, { "warning", LOG_WARNING }, { NULL, -1 }
+};
+
+static CODE facilitynames[] = {
+    { "auth", LOG_AUTH }, { "authpriv", LOG_AUTHPRIV }, { "cron", LOG_CRON },
+    { "daemon", LOG_DAEMON }, { "ftp", LOG_FTP }, { "kern", LOG_KERN },
+    { "lpr", LOG_LPR }, { "mail", LOG_MAIL }, { "news", LOG_NEWS },
+    { "ntp", LOG_NTP }, { "security", LOG_AUTH }, { "syslog", LOG_SYSLOG },
+    { "user", LOG_USER }, { "uucp", LOG_UUCP }, { "local0", LOG_LOCAL0 },
+    { "local1", LOG_LOCAL1 }, { "local2", LOG_LOCAL2 }, { "local3", LOG_LOCAL3 },
+    { "local4", LOG_LOCAL4 }, { "local5", LOG_LOCAL5 }, { "local6", LOG_LOCAL6 },
+    { "local7", LOG_LOCAL7 }, { NULL, -1 }
+};
+#endif
 
 void openlog(const char *, int, int);
 void closelog(void);

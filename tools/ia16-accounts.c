@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #define PASSWD_FIELDS 7
 #define GROUP_FIELDS 4
@@ -221,6 +222,31 @@ struct passwd *getpwnam(const char *name)
 struct passwd *getpwuid(uid_t uid)
 {
     return passwd_static(NULL, NULL, uid);
+}
+
+int getlogin_r(char *name, size_t capacity)
+{
+    struct passwd entry, *result;
+    char buffer[160];
+    int status = getpwuid_r(getuid(), &entry, buffer, sizeof(buffer), &result);
+    size_t length;
+
+    if (status) return status;
+    if (!result) return ENOENT;
+    length = strlen(entry.pw_name) + 1;
+    if (length > capacity) return ERANGE;
+    memcpy(name, entry.pw_name, length);
+    return 0;
+}
+
+char *getlogin(void)
+{
+    static char name[32];
+    int status = getlogin_r(name, sizeof(name));
+
+    if (!status) return name;
+    errno = status;
+    return NULL;
 }
 
 struct group *getgrnam(const char *name)
