@@ -368,6 +368,11 @@ seconds with CF history and 5.37 seconds with extended RAM history.
 check, and 79 reads and zero writes per RAM-backed check.
 [Decoder builds](ia16.md#decompress-gzip-archives)
 
+The AT compiled the HTTP client and resumed a 65,535-byte file from a
+32,769-byte prefix in 2.14 seconds. The result matched the host checksum.
+An earlier response with the wrong start offset returned status 1 and
+preserved the prefix's length and checksum.
+
 The GCC IA-16 `unzip` listed and streamed members on the AT. It
 verified a 160 KiB deflated member with a data descriptor in 18.93
 seconds and returned status 1 for the same member with a damaged CRC.
