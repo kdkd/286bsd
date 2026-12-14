@@ -715,6 +715,12 @@ async function packagePrograms(image, seed, names, {
     await command('whatis soelim', '\r\nsoelim(1) - expand roff file inclusion requests\r\n');
     await command('man -w ctags', '\r\n/usr/share/man/man1/ctags.1\r\n');
     await command('ctags -f - /root/hello.c', '\r\nmain\t/root/hello.c\t3\r\n');
+    await command("printf '%s\\n' 'int decorated(void) __attribute__((unused)) { return 0; }' > /usr/ctags-check.c");
+    await command("printf '%s\\n' 'int prototype(void) __attribute__((unused));' >> /usr/ctags-check.c");
+    await command("printf '%s\\n' 'struct __attribute__((packed)) { int value; } item;' >> /usr/ctags-check.c");
+    const attributed = await command('ctags -f - /usr/ctags-check.c', '\r\ndecorated\t/usr/ctags-check.c\t1\r\n');
+    assert.doesNotMatch(attributed, /\r\n(?:prototype|struct)\t/);
+    await command('rm /usr/ctags-check.c');
     await command('man -w 8 mtree', '\r\n/usr/share/man/man8/mtree.8\r\n');
     await command('mkdir -p /usr/mtree-check/sub');
     await command('write "/usr/mtree-check/sub/with space" sample');

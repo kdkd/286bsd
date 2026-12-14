@@ -6,6 +6,7 @@
 #include <unistd.h>
 
 enum { WORD = 256, MACRO, NAME_BYTES = 64, LOCAL_BYTES = 512, INDEX_BYTES = 16384 };
+enum { TAG_NONE, TAG_NAME, TAG_PARAMS, TAG_ATTR };
 
 static int count, capacity;
 static char word[NAME_BYTES];
@@ -129,7 +130,7 @@ static void scan(char *tags, char *file)
 {
     char name[NAME_BYTES];
     int at = 0;
-    int c, brace = 0, paren = 0, candidate = 0, initializer = 0;
+    int c, brace = 0, paren = 0, candidate = TAG_NONE, initializer = 0;
 
     while ((c = token()) >= 0) {
         if (c == MACRO) remember(tags, file, word, word_line);
@@ -138,22 +139,26 @@ static void scan(char *tags, char *file)
             if (c == '}') brace--;
         } else if (paren) {
             if (c == '(') paren++;
-            if (c == ')' && --paren == 0 && candidate) candidate = 2;
+            if (c == ')' && --paren == 0 && candidate) candidate = TAG_PARAMS;
         } else if (c == '{') {
-            if (candidate == 2 && !initializer) remember(tags, file, name, at);
+            if (candidate == TAG_PARAMS && !initializer) remember(tags, file, name, at);
             brace = 1;
-            candidate = 0;
+            candidate = TAG_NONE;
         } else if (c == '(') {
-            if (candidate != 1) candidate = 0;
+            if (candidate != TAG_NAME && candidate != TAG_ATTR) candidate = TAG_NONE;
             paren = 1;
         } else if (c == WORD) {
-            strcpy(name, word);
-            at = word_line;
-            candidate = *name && strcmp(name, "__attribute__");
+            if (!strcmp(word, "__attribute__")) {
+                candidate = candidate == TAG_PARAMS ? TAG_ATTR : TAG_NONE;
+            } else {
+                strcpy(name, word);
+                at = word_line;
+                candidate = *name ? TAG_NAME : TAG_NONE;
+            }
         } else {
             if (c == ';' || c == ',') initializer = 0;
             if (c == '=') initializer = 1;
-            candidate = 0;
+            candidate = TAG_NONE;
         }
     }
 }
