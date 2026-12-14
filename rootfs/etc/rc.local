@@ -27,11 +27,11 @@ if test ! -f /root/rc.conf || . /root/rc.conf; then
     fi
 fi
 
-unset hostname network_interfaces ifconfig_ne0 defaultrouter ntpdate_enable ntpdate_flags ntpdate_fallback httpd_enable httpd_port httpd_program
-
-if command -v syslogd > /dev/null; then
-    syslogd &
+if test "$syslogd_enable" = YES && command -v syslogd > /dev/null; then
+    syslogd ${syslogd_flags-} &
 fi
+unset hostname network_interfaces ifconfig_ne0 defaultrouter ntpdate_enable ntpdate_flags ntpdate_fallback httpd_enable httpd_port httpd_program
+unset syslogd_enable syslogd_flags
 
 if test -f /root/crontab && command -v cron > /dev/null; then
     cron /root/crontab &

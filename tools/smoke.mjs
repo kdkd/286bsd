@@ -1622,9 +1622,19 @@ async function checkSyslog() {
       pid = undefined;
     }
   }
-  if (!pid) {
-    const options = archive ? ' -o /usr/network.log' : '';
-    const start = await consoleCommand('/spool/bin/syslogd' + options + ' &', 'started PID');
+  if (archive) {
+    await consoleCommand('export PATH=/spool/bin:$PATH', 'at286% ');
+    await consoleCommand('write /root/rc.conf syslogd_enable=NO', 'at286% ');
+    await consoleCommand('append /root/rc.conf ntpdate_enable=NO', 'at286% ');
+    await consoleCommand('append /root/rc.conf ifconfig_ne0="inet ' + guestIp.join('.') + '"', 'at286% ');
+    await consoleCommand('sh /etc/rc.local', 'at286% ');
+    assert.ok(!(await consoleCommand('netstat', 'at286% ')).includes('udp   *.514'));
+    await consoleCommand('append /root/rc.conf syslogd_enable=YES', 'at286% ');
+    await consoleCommand('append /root/rc.conf syslogd_flags="-o /usr/network.log"', 'at286% ');
+    const start = await consoleCommand('sh /etc/rc.local', 'started PID');
+    pid = start.match(/started PID (\d+)/)[1];
+  } else if (!pid) {
+    const start = await consoleCommand('/spool/bin/syslogd &', 'started PID');
     pid = start.match(/started PID (\d+)/)[1];
   }
   const idle = await consoleCommand('top -b -d 2 -s 1', 'syslogd');
@@ -1652,7 +1662,7 @@ async function checkSyslog() {
     const previous = execFileSync('cksum', { input: Buffer.alloc(16380), encoding: 'ascii' }).trim();
     await consoleCommand('cksum /usr/network.log.0', previous + ' /usr/network.log.0');
     await consoleCommand('tail -n 2 /usr/network.log', remote + '<34>daemon????end\r\n' + record + '\r\n');
-    console.log('Passed: syslogd resumed with an open log, rotated it, and preserved the previous log bytes.');
+    console.log('Passed: rc.conf controls syslogd startup and its archive, which rotates and preserves the previous log bytes.');
   }
   await consoleCommand('kill ' + pid, 'at286% ');
   const sockets = await consoleCommand('netstat', 'at286% ');

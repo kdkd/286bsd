@@ -321,6 +321,13 @@ Use `rdate HOST [PORT]` to print a timestamp from a TCP Time server.
 It defaults to port 37 and displays UTC. Run `rdate -s HOST` as root
 to set the hardware clock. [RFC 868 Time Protocol](https://www.rfc-editor.org/rfc/rfc868)
 
+Packaged servers start `syslogd` on UDP port 514. Set
+`syslogd_enable=NO` in `/root/rc.conf` to disable the listener or set
+`syslogd_flags="-o /usr/remote.log"` to keep received messages in a
+writable CF file. The daemon keeps one rotated copy when the file
+reaches 16 KiB. Local `logger` entries go directly to
+`/var/log/messages`.
+
 ## XTIDE at 0x300
 
 Run `make release-xtide` to build the XTIDE server ZIP with the native
