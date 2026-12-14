@@ -4,7 +4,7 @@ NAME
      date - display or set the hardware clock
 
 SYNOPSIS
-     date [-u] [-r seconds] [+format]
+     date [-u] [-r seconds | file] [+format]
      date [-u] YYMMDDHHMM[.SS]
 
 DESCRIPTION
@@ -15,6 +15,9 @@ DESCRIPTION
 
      Use -r seconds on CF builds to display an unsigned decimal Unix
      timestamp without changing the clock. The range is 0 to 4294967295.
+     Use -r file to display the modification time of a dated CF or DOS
+     file. These files store times with two-second resolution. Prefix
+     an all-digit filename with ./ to distinguish it from a timestamp.
 
      A format starts with + and may contain the following conversions.
 

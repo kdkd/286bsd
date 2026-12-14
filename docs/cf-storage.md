@@ -1,9 +1,9 @@
 # CF storage and swap
 
-`make cf-partition` builds `build/286ATCF.COM` and a 7.5 MiB
+`make cf-partition` builds `build/286ATCF.COM` and a 7.75 MiB
 `build/cf-partition.img`. Set `DISK` to a new image path for subsequent
 builds. Use an inactive primary MBR partition of type
-`0xda`, at least 15,360 sectors long, separate from the DOS partition.
+`0xda`, at least 15,872 sectors long, separate from the DOS partition.
 The default layout has 56 writable spool entries. The compact image
 includes the build sources and command tour. The release archive and
 full CF images include the rest of the project documentation.
@@ -29,7 +29,7 @@ The language overlay starts at sector 1478, the assembler at 1510, and
 the source index at 1539. The file commands start at sector 3791 and
 the make overlay at sector 3823, before the extra root banks. Both the
 workstation and server use this layout. Split images with the smaller
-spool use an 8 MiB partition and include the command tour and manuals.
+spool use an 8.5 MiB partition and include the command tour and manuals.
 The release archive also includes the full project documentation.
 The space before the boot image at sector 128 is reserved for worker swap.
 The console shell can still open saved homes and `/spool` when the
@@ -471,7 +471,7 @@ Directories use one slot each. The shell supports `mkdir`, `cd`, `ls`,
 `find`, `rmdir` for empty directories, and `mv` of a directory to a new name.
 Use `cfspool` with a relative path such as `notes/today.txt` to transfer
 a file in a subdirectory.
-The default source-bearing image uses a 7.5 MiB partition, or an 8.5 MiB
+The default source-bearing image uses a 7.75 MiB partition, or an 8.75 MiB
 whole disk with `make cf-boot`.
 The release's host sources carry the IA-16 Z-machine port for rebuilding
 outside the compact embedded-shell image.

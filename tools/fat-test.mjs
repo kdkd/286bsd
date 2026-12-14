@@ -574,6 +574,7 @@ try {
           assert.equal(new Set(columns).size, 1, listing);
         }
         await command('ls -lT /mnt/dos/BIG.BIN', '70000 Feb  3 04:05:28 2025 /mnt/dos/BIG.BIN');
+        await command("date -r /mnt/dos/BIG.BIN '+%F %T %s'", '\r\n2025-02-03 04:05:28 1738555528\r\n');
         await command('ls -Tld /mnt/dos/DOCS', 'Jan  2 12:34:46 2024 /mnt/dos/DOCS');
         await command('touch -r /mnt/dos/BIG.BIN /spool/dos-stamp', 'at286% ');
         await command('ls -lT /spool/dos-stamp', '0 Feb  3 04:05:28 2025 /spool/dos-stamp');

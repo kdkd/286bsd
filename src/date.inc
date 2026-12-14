@@ -41,10 +41,24 @@ cmd_date:
     jc .usage
     push si
     mov si, dx
+    mov bx, si
+.digits:
+    mov al, [bx]
+    test al, al
+    jz .numeric
+    sub al, '0'
+    cmp al, 9
+    ja .file
+    inc bx
+    jmp .digits
+.numeric:
     call parse_decimal_count
     jc .bad_epoch
-    cmp byte [si], 0
-    jne .bad_epoch
+    jmp short .save_epoch
+.file:
+    call date_file_epoch
+    jc .bad_file
+.save_epoch:
     pop si
     mov [U(date_buffer)+DATE_EPOCH], ax
     mov [U(date_buffer)+DATE_EPOCH+2], dx
@@ -54,6 +68,11 @@ cmd_date:
 .bad_epoch:
     pop si
     jmp .usage
+.bad_file:
+    pop si
+    say date_mtime_error
+    mov ax, 1
+    ret
 .read:
     cmp byte [U(date_epoch_selected)], 0
     je .clock
@@ -248,13 +267,7 @@ date_from_epoch:
     pop ax
     mov bp, 1970
 .year:
-    mov cx, 365
-    test bp, 3
-    jnz .year_days
-    cmp bp, 2100                ; The unsigned epoch ends in 2106.
-    je .year_days
-    inc cx
-.year_days:
+    call date_days_in_year
     cmp ax, cx
     jb .month_start
     sub ax, cx
@@ -264,13 +277,8 @@ date_from_epoch:
     mov dx, cx
     sub dx, 365
     xor bx, bx
-    xor ch, ch
 .month:
-    mov cl, [U(date_epoch_months)+bx]
-    cmp bx, 1
-    jne .month_days
-    add cx, dx
-.month_days:
+    call date_days_in_month
     cmp ax, cx
     jb .calendar
     sub ax, cx
@@ -307,6 +315,27 @@ date_from_epoch:
     popa
     ret
 
+; BP is a year from 1970 through the end of the unsigned epoch range.
+date_days_in_year:
+    mov cx, 365
+    test bp, 3
+    jnz .done
+    cmp bp, 2100                ; The unsigned epoch ends in 2106.
+    je .done
+    inc cx
+.done:
+    ret
+
+; BX is a zero-based month and DX is 1 in a leap year.
+date_days_in_month:
+    xor cx, cx
+    mov cl, [U(date_epoch_months)+bx]
+    cmp bx, 1
+    jne .done
+    add cx, dx
+.done:
+    ret
+
 date_epoch_pair:
     aam
     xchg ah, al
@@ -325,12 +354,118 @@ date_divide:
     div bx
     xchg dx, cx
     ret
+
+; Convert a packed FAT or spool modification timestamp to the UTC epoch.
+date_file_epoch:
+    push bp
+    call file_mtime
+    jc .invalid
+    push ax                     ; Packed hours, minutes and seconds.
+    mov ax, dx
+    and ax, 31
+    jz .bad_time
+    dec ax
+    push ax                     ; Zero-based day within its month.
+    mov si, dx
+    shr si, 5
+    and si, 15
+    dec si
+    cmp si, 11
+    ja .bad_day
+    mov bp, dx
+    shr bp, 9
+    add bp, 1980
+    cmp bp, 2106
+    ja .bad_day
+    mov ax, bp
+    sub ax, 1970
+    mov cx, ax
+    inc cx
+    shr cx, 2                   ; Count prior leap years since 1970.
+    cmp bp, 2100
+    jbe .year_base
+    dec cx
+.year_base:
+    imul ax, ax, 365
+    add ax, cx
+    call date_days_in_year
+    mov dx, cx
+    sub dx, 365
+    xor bx, bx
+.month:
+    call date_days_in_month
+    cmp bx, si
+    je .day
+    add ax, cx
+    inc bx
+    jmp .month
+.day:
+    pop bx
+    cmp bx, cx
+    jae .bad_time
+    add ax, bx
+    pop si
+    mov bx, 24
+    mul bx
+    mov bx, si
+    shr bx, 11
+    cmp bx, 23
+    ja .invalid
+    add ax, bx
+    adc dx, 0
+    call date_times_60
+    jc .invalid
+    mov bx, si
+    shr bx, 5
+    and bx, 63
+    cmp bx, 59
+    ja .invalid
+    add ax, bx
+    adc dx, 0
+    call date_times_60
+    jc .invalid
+    mov bx, si
+    and bx, 31
+    cmp bx, 29
+    ja .invalid
+    shl bx, 1
+    add ax, bx
+    adc dx, 0
+    pop bp
+    ret
+.bad_day:
+    pop ax
+.bad_time:
+    pop ax
+.invalid:
+    pop bp
+    stc
+    ret
+
+; Scale DX:AX without silently wrapping the unsigned epoch.
+date_times_60:
+    push ax
+    mov ax, dx
+    mov bx, 60
+    mul bx
+    test dx, dx
+    jnz .overflow
+    mov cx, ax
+    pop ax
+    mul bx
+    add dx, cx
+    ret
+.overflow:
+    pop ax
+    stc
+    ret
 %endif
 
 date_error db "date: RTC unavailable",13,10,0
 %ifdef CF_COMMAND_OVERLAYS
-date_usage db "usage: date [-u] [-r SECONDS] [+FORMAT] or date [-u] YYMMDDHHMM[.SS]",13,10,0
+date_usage db "usage: date [-u] [-r SECONDS|FILE] [+FORMAT] or date [-u] YYMMDDHHMM[.SS]",13,10,0
 date_set_error db "date: could not set RTC",13,10,0
+date_mtime_error db "date: no usable modification time",13,10,0
 date_epoch_selected db 0
 date_epoch_template db "0000-00-00 00:00:00",0
 date_epoch_months db 31,28,31,30,31,30,31,31,30,31,30,31
