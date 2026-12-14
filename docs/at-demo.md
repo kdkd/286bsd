@@ -467,6 +467,24 @@ and served a Lua page with the request method and query string. The
 same endpoint handled HEAD, and the ATA driver reported zero transfer
 errors. [Lua build](ia16.md#run-lua-10) [Guest CGI](dos-cf.md#guest-cgi-programs)
 
+## CompactFlash update on the IBM AT
+
+The staged XTIDE update on the 6 MHz AT booted from FreeDOS with
+`ZLQNET.COM /B:9600 /I:ZLQNEW.IMG`. `SPOOLGET /R` copied and verified the
+new image while preserving the writable volume. The previous boot pair
+remained available as `ZTPNET.COM /B:9600 /I:ZTPNEW.IMG`.
+The new build reported base source digest
+`694ba762351d3f4b63ea1b5fefb6aafb6bc38937b6c06e8f031be06ac0543128`
+on serial and Telnet. It obtained the NE2000 lease and set the clock at
+boot, then served the home page over HTTP. `w` showed the serial console
+idle while the Telnet guest ran the command.
+
+A streamed 100 KiB split took 3.39 seconds and both output checksums
+matched. Native `tar` restored a shell script's execute permission.
+Running the restored script by its relative path printed the length of
+its 304-byte quoted assignment. The retained Lua interpreter ran its
+existing demo, and the ATA counter showed zero transfer errors.
+
 ## Full native server rebuild
 
 The 6 MHz IBM AT rebuilt the server shell, kernel, and DOS repacker

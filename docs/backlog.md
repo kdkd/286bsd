@@ -105,6 +105,11 @@
     of three concurrent Telnet sessions before the network and serial
     console stopped responding. Keep polling as the default and capture
     the serial console continuously during the next IRQ trial.
+    A later QEMU prototype deferred ring access to the PIT. It reduced
+    idle NIC status reads from 664 to 152 across boot and a five-second
+    idle interval. Both drivers took about 1.2 seconds to serve the same 24
+    HTTP requests. The prototype served all 24 requests with a mismatched
+    IRQ in 5.66 seconds using timer fallback. Polling remains the default.
 16. The packaged `guesthttpd` runs programs and `m4` scripts from
     `/home/guest/public_html/cgi-bin` under the guest account. A small
     native launcher adds optional Lua 1.0 scripts at the same path.
