@@ -573,18 +573,8 @@ cc_open_header:
     jne .missing
     inc si
     push di
-    mov di, U(cc_headers)
-.next:
-    mov bx, di
-    call asm_prefix
+    call cc_match_header
     jnc .found
-.skip:
-    mov al, [di]
-    inc di
-    test al, al
-    jnz .skip
-    cmp byte [di], 0
-    jne .next
     pop di
 .missing:
     stc
@@ -611,6 +601,24 @@ cc_open_header:
 %endif
     pop si
     pop di
+    ret
+
+; Match the built-in header name, including its closing bracket.
+cc_match_header:
+    mov di, U(cc_headers)
+.next:
+    mov bx, di
+    call asm_prefix
+    jnc .done
+.skip:
+    mov al, [di]
+    inc di
+    test al, al
+    jnz .skip
+    cmp byte [di], 0
+    jne .next
+    stc
+.done:
     ret
 
 cc_include_dir db "/usr/include/",0

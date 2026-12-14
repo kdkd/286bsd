@@ -314,7 +314,9 @@ line accepts `-DNAME[=VALUE]` and `-UNAME` in order. An active `#error`
 prints its message and stops compilation. A quoted include can read these
 directives from a configuration header up to 1,023 bytes. The compiler
 searches beside the source first, then in up to four directories named
-with `-I DIR` or `-IDIR`. The compiler predefines `__286BSD__` and
+with `-I DIR` or `-IDIR`. An angle-bracket project header searches those
+directories directly. Built-in system headers are read from `/usr/include`.
+The compiler predefines `__286BSD__` and
 `__i286__` to 1. The same definition and removal options apply to them.
 The compiler stores ten live macros including these defaults, with names
 up to 15 characters.

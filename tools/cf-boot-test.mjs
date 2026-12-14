@@ -5898,11 +5898,21 @@ async function checkPreprocessor(serial) {
     await command(`cc -Ifirst ${source}`, 'cc: #error bad local configuration');
     await command('echo $?', '\r\n1\r\n');
     await command(`cc -Ia -Ib -Ic -Id -Ie ${source}`, 'usage: cc');
+    await command("echo '#include <conf.h>' > main/angle.c", prompt);
+    await command('append main/angle.c int main(void) { return LEVEL; }', prompt);
+    await command('cc main/angle.c', 'cc: source line 1');
+    await command('echo $?', '\r\n1\r\n');
+    await command('cc -Imissing -Ifirst main/angle.c', 'bytes of 80286 code');
+    await command('./a.out', prompt);
+    await command('echo $?', '\r\n11\r\n');
+    await command('cc -M -Ifirst main/angle.c',
+      'angle.o: main/angle.c first/conf.h');
   });
   writeFileSync(disk, clean);
   console.log('Passed: native C selects #elif branches, shares -D and -U with headers, reuses macro slots, and reports #error.');
   console.log('Passed: C preprocessor integer expressions respect precedence, signed division, and short circuiting.');
   console.log('Passed: cc -I searches configuration headers in order and gives the source directory precedence.');
+  console.log('Passed: angle-bracket project headers use -I and appear in cc -M output.');
   console.log('Passed: quoted headers define integer aliases that survive subsequent reads and stay local to the translation unit.');
 }
 

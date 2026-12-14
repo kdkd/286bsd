@@ -85,9 +85,9 @@ cc_pp_line:
     cmp byte [U(cc_pp_disabled)], 0
     jne .dropped
     cmp byte [U(cc_pp_code)], 0
-    jne .invalid
+    jne .early_invalid
     call ax
-    jc .invalid
+    jc .early_invalid
     jmp .dropped
 .source_line:
     cmp byte [U(cc_pp_disabled)], 0
@@ -96,9 +96,9 @@ cc_pp_line:
     xor bp, bp
     mov cx, 10
     call cc_number.digits
-    jc .invalid
+    jc .early_invalid
     test ax, ax
-    jz .invalid
+    jz .early_invalid
     mov dx, ax
     call skip_spaces
     cmp byte [si], '"'
@@ -107,19 +107,22 @@ cc_pp_line:
 .filename:
     lodsb
     test al, al
-    jz .invalid
+    jz .early_invalid
     cmp al, '"'
     je .line_end
     cmp al, 92
     jne .filename
     call cc_escape
-    jc .invalid
+    jc .early_invalid
     jmp .filename
 .line_end:
     call cc_pp_end
-    jc .invalid
+    jc .early_invalid
     mov cx, dx
     mov al, 2
+    ret
+.early_invalid:
+    stc
     ret
 .ordinary:
     cmp byte [U(cc_pp_disabled)], 0
@@ -136,9 +139,9 @@ cc_pp_line:
 .alias:
     mov bx, U(token_typedef)
     call cc_token
-    jc .invalid
+    jc .early_invalid
     call cc_define_alias
-    jc .invalid
+    jc .early_invalid
     jmp .drop_checked
 .other_directive:
     cmp byte [U(cc_pp_disabled)], 0
@@ -147,17 +150,25 @@ cc_pp_line:
     call cc_token
     jnc .error_message
     cmp byte [U(cc_pp_in_header)], 0
-    jne .invalid
+    jne .early_invalid
     mov bx, U(cc_pp_include_token)
     call cc_token
     jc .keep
     call skip_spaces
     cmp byte [si], '"'
+    je .include
+    cmp byte [si], '<'
     jne .keep
+    push si
+    inc si
+    call cc_match_header
+    pop si
+    jnc .keep
+.include:
     cmp byte [U(cc_pp_code)], 0
-    jne .invalid
+    jne .early_invalid
     call cc_pp_include
-    jc .invalid
+    jc .early_invalid
     jmp .dropped
 .error_message:
     push si
@@ -168,7 +179,7 @@ cc_pp_line:
     call print_stderr
     mov si, U(newline)
     call print_stderr
-    jmp .invalid
+    jmp .early_invalid
 .dropped:
     xor ax, ax
     ret
@@ -654,18 +665,24 @@ cc_source_parent:
 .done:
     ret
 
-; A quoted header may contribute configuration macros and integer aliases.
+; A local header may contribute configuration macros and integer aliases.
 cc_pp_include:
-    inc si
+    lodsb
+    mov ah, '"'
+    cmp al, ah
+    je .name
+    mov ah, '>'
+.name:
     mov dx, si
 .path:
     lodsb
-    cmp al, '"'
+    cmp al, ah
     je .open
     test al, al
     jz .bad
     jmp .path
 .open:
+    mov cl, al
     mov ax, si
     sub ax, dx
     cmp ax, FILE_NAME
@@ -681,7 +698,11 @@ cc_pp_include:
     mov al, [si]
     mov si, U(cc_source_dir)
     cmp al, '/'
-    jne .candidate
+    je .absolute
+    cmp cl, '>'
+    je .next_path
+    jmp .candidate
+.absolute:
     mov bp, U(cc_include_paths_end)
     mov si, U(empty_string)
     jmp .candidate
