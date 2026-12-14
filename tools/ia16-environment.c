@@ -9,9 +9,14 @@ static size_t name_bytes(const char *name)
     return name && *name && !strchr(name, '=') ? strlen(name) + 1 : 0;
 }
 
-static int matches(const unsigned char *record, const char *name, size_t bytes)
+static size_t record_size(const unsigned char *record)
 {
-    return bytes <= (size_t)(record[0] - 3) && !memcmp(record + 2, name, bytes);
+    return record[0] | ((size_t)(record[1] & NATIVE_ENV_LENGTH_HIGH) << 8);
+}
+
+static int matches(const unsigned char *record, size_t size, const char *name, size_t bytes)
+{
+    return bytes <= size - 3 && !memcmp(record + 2, name, bytes);
 }
 
 /* A record contains its size, flags, NUL-terminated name and value. */
@@ -21,12 +26,14 @@ static unsigned char *scan_environment(const char *name, size_t bytes, unsigned 
     const unsigned char *limit = record + NATIVE_ENV_BYTES;
 
     *first = NULL;
-    while (*record) {
-        if (*record < 5 || *record >= limit - record) return NULL;
-        if (!*first && matches(record, name, bytes)) *first = record;
-        record += *record;
+    while (limit - record >= 2) {
+        size_t size = record_size(record);
+        if (!size) return record;
+        if (size < 5 || size > (size_t)(limit - record - 2)) break;
+        if (!*first && matches(record, size, name, bytes)) *first = record;
+        record += size;
     }
-    return record;
+    return NULL;
 }
 
 int setenv(const char *name, const char *value, int overwrite)
@@ -40,20 +47,20 @@ int setenv(const char *name, const char *value, int overwrite)
     }
     if (record) {
         if (!overwrite) return 0;
-        oldsize = *record;
+        oldsize = record_size(record);
     } else record = end;
     valuesize = strlen(value) + 1;
     size = 2 + namesize + valuesize;
-    available = (unsigned char *)(NATIVE_ENVIRONMENT + NATIVE_ENV_BYTES) - end - 1;
+    available = (unsigned char *)(NATIVE_ENVIRONMENT + NATIVE_ENV_BYTES) - end - 2;
     if (size > sizeof(update) || size > available + oldsize) {
         errno = ENOMEM;
         return -1;
     }
     update[0] = size;
-    update[1] = 1;
+    update[1] = NATIVE_ENV_EXPORT_FLAG;
     memcpy(update + 2, name, namesize);
     memcpy(update + 2 + namesize, value, valuesize);
-    memmove(record + size, record + oldsize, end - record - oldsize + 1);
+    memmove(record + size, record + oldsize, end - record - oldsize + 2);
     memcpy(record, update, size);
     return 0;
 }
@@ -69,17 +76,22 @@ int unsetenv(const char *name)
         return -1;
     }
     if (!record) return 0;
+    if (bytes > sizeof(key)) {
+        errno = EINVAL;
+        return -1;
+    }
     /* The caller's name can itself be a value in this environment. */
     memcpy(key, name, bytes);
     destination = record;
     while (record < end) {
-        size = *record;
-        if (!matches(record, key, bytes)) {
+        size = record_size(record);
+        if (!matches(record, size, key, bytes)) {
             memmove(destination, record, size);
             destination += size;
         }
         record += size;
     }
-    *destination = 0;
+    destination[0] = 0;
+    destination[1] = 0;
     return 0;
 }
