@@ -702,3 +702,17 @@ Four native stack frames intact.
 Heap and extended BSS intact.
 result:37
 at286% rm -f /usr/at-stack-try
+
+FreeBSD 2.2.8 comm with 2,048-byte lines
+
+The original source built as a 2,322-byte executable with a 6 KiB stack.
+The IBM AT found the common line in two sorted files. The result matched
+the host's comm output byte for byte by checksum.
+
+at286% md5 -q /usr/at-comm-try
+3bc3cf0bf46f4e922030c80506cf5177
+at286% /usr/at-comm-try -12 /usr/at-comm-left /usr/at-comm-right > /usr/at-comm-result
+at286% wc -cl /usr/at-comm-result
+1 2048 /usr/at-comm-result
+at286% md5 -q /usr/at-comm-result
+032dadb58736c1c6ed33f04fcebcbddd

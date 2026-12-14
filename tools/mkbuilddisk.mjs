@@ -555,8 +555,9 @@ function writeSourceTree(fd, {
     '/usr/src/ports/locate.updatedb.sh', '/usr/src/ports/pico.sh', '/usr/src/ports/rgrep.sh', '/usr/src/ports/shar.sh',
     '/usr/src/ports/Makefile.cf', '/usr/src/ports/install-cf.sh',
     '/usr/src/ports/install-server.sh', '/usr/src/ports/install-workstation.sh']);
-  const hostPorts = new Set(['/usr/src/ports/bc', '/usr/src/ports/dc', '/usr/src/ports/ee', '/usr/src/ports/lua10', '/usr/src/ports/pr',
-    '/usr/src/ports/pathchk', '/usr/src/ports/sort', '/usr/src/ports/units', '/usr/src/ports/ia16-number.patch']);
+  const hostPorts = new Set(['/usr/src/ports/bc', '/usr/src/ports/comm', '/usr/src/ports/dc', '/usr/src/ports/ee',
+    '/usr/src/ports/lua10', '/usr/src/ports/pathchk', '/usr/src/ports/pr', '/usr/src/ports/sort', '/usr/src/ports/units',
+    '/usr/src/ports/ia16-number.patch']);
   if (embeddedShell && !cfWide) hostPorts.add('/usr/src/ports/games/zrun-ia16.c');
   tree('ports', '/usr/src/ports', (path) => !hostPorts.has(path) && (!forDos || !cfPorts.has(path)));
   if (forDos) {
@@ -620,7 +621,8 @@ function writeSourceTree(fd, {
     for (const path of sourceBackedRootFiles) {
       records.push({ path, kind: 10, content: readFileSync('rootfs' + path) });
     }
-    const hostSources = new Set(['/usr/src/freebsd-2.2.8/gnu', '/usr/src/freebsd-2.2.8/usr.bin/ee',
+    const hostSources = new Set(['/usr/src/freebsd-2.2.8/gnu', '/usr/src/freebsd-2.2.8/usr.bin/comm',
+      '/usr/src/freebsd-2.2.8/usr.bin/ee',
       '/usr/src/freebsd-2.2.8/usr.bin/locate', '/usr/src/freebsd-2.2.8/usr.bin/pr',
       '/usr/src/freebsd-2.2.8/usr.bin/shar', '/usr/src/freebsd-2.2.8/usr.bin/units']);
     tree('vendor/freebsd-2.2.8', '/usr/src/freebsd-2.2.8', (path) => !hostSources.has(path));
