@@ -10989,6 +10989,11 @@ async function checkShellParameters(serial) {
       '\r\n' + pid + ' 2: 4 9 0 0\r\n');
     await command('VALUE="a b c"', prompt);
     await command('echo "${#VALUE} ${#MISSING} ${MISSING:-${#VALUE}} ${#}"', '\r\n5 0 5 0\r\n');
+    await command('${MISSING+false} echo leading-expansion', '\r\nleading-expansion\r\n');
+    await command('${VALUE+false} echo suppressed', prompt);
+    await command('echo $?', '\r\n1\r\n');
+    await command('${MISSING}', prompt);
+    await command('echo $?', '\r\n0\r\n');
     await command('false', prompt);
     await command('echo "${?}"', '\r\n1\r\n');
     const job = await command('sleep 1 &', 'started PID ');

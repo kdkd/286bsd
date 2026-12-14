@@ -164,9 +164,10 @@
   build it in writable storage.
   [GNU Autoconf archive](https://ftp.gnu.org/gnu/autoconf/)
 - The shell reads an unmodified 125,194-byte GNU Autoconf 2.73 script
-  from DOS CF in QEMU. It passes the initial case dispatch and checks
-  for open standard descriptors, then stops at a multiline assignment
-  beyond the script line buffer. Probe it again as that limit is addressed.
+  from DOS CF in QEMU. It passes the initial case dispatch and runs the
+  checks for open standard descriptors and an unset path separator.
+  The check's multiline groups report syntax errors, and a later
+  multiline assignment exceeds the script line buffer.
 - Evaluate rsync and a small OpenSSL build after the toolchain can link
   larger programs. Measure cryptography and transfers on a physical 286.
 - Test DOS memory reclamation on physical AT systems with resident

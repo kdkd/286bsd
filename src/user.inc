@@ -297,7 +297,12 @@ execute_line:
 .prepare:
     call shell_prepare
     test ax, ax
-    jz .dispatch
+    jnz .prepare_status
+    ; An unquoted expansion can remove the leading command word.
+    call skip_spaces
+    je ok
+    jmp .dispatch
+.prepare_status:
     cmp ax, 3
     jne .done
     mov si, U(shell_expanded)
