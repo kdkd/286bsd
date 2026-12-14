@@ -1,0 +1,15 @@
+From operator@example.invalid Tue Jan  5 20:15:00 1999
+From: 286BSD operator <operator@example.invalid>
+To: guest@example.invalid
+Subject: A first session on the AT
+
+Try uname -a and dmesg for the machine and kernel.
+Run cc hello.c and ./a.out to build and run the C example in your home.
+
+From postmaster@example.invalid Wed Jan  6 09:30:00 1999
+From: Postmaster <postmaster@example.invalid>
+To: guest@example.invalid
+Subject: Working with files on CompactFlash
+
+Use /usr for writable files and /mnt/dos to read the DOS partition.
+Make a directory under /usr before putting several related files on disk.

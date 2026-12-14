@@ -1,0 +1,22 @@
+FROM(1)                   286BSD Commands                   FROM(1)
+
+NAME
+     from - list the senders and dates in a mailbox
+
+SYNOPSIS
+     from [-s sender] [-f file | user]
+
+DESCRIPTION
+     from prints the From envelope lines in a Unix mbox file. It
+     recognizes envelopes at the start of the file and after a blank
+     line. Files with LF or CRLF line endings are accepted.
+
+     -f FILE    Read FILE. Use - for standard input.
+     -s SENDER  Match a substring of the sender address, ignoring case.
+
+     With a user name, read that user's file under /var/mail. With
+     no operand, use MAIL or the file for the logged-in account.
+
+EXAMPLES
+     from -f /usr/src/examples/mail/notes.mbox
+     from -s postmaster -f /usr/src/examples/mail/notes.mbox

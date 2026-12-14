@@ -24,6 +24,9 @@ buffers let repeated standard input operands keep sharing one stream.
 In a 639 KiB QEMU guest, writing a 29,900-byte joined file used 1,650
 system calls with buffering, down from 34,143, with an identical checksum.
 [FreeBSD 2.2.8 lam source](https://cgit.freebsd.org/src/tree/usr.bin/lam/lam.c?id=8eb115465a9db8d2a05eaf5244d6e5e8a54087c2)
+The packaged `from` reads Unix mbox envelopes and filters senders. The
+sample mailbox is under `/usr/src/examples/mail`.
+[FreeBSD 2.2.8 from source](https://cgit.freebsd.org/src/tree/usr.bin/from/from.c?h=release/2.2.8)
 The packaged `soelim` expands roff `.so` requests with a bounded include
 stack. The original command and manual are under `/usr/src/freebsd-2.2.8`.
 [FreeBSD 2.2.8 soelim source](https://cgit.freebsd.org/src/tree/usr.bin/soelim/soelim.c?id=8eb115465a9db8d2a05eaf5244d6e5e8a54087c2)

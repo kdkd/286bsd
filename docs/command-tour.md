@@ -408,6 +408,8 @@ Use `netstat -an` for connections and listeners, and `netstat -r` for routes.
 Flags may be grouped or written separately, as in `netstat -n -r`.
 On disk-loaded CF builds, `iostat -w 1 -c 5` shows ATA or XTIDE
 sector rates over five samples. Use `-I` to see sector totals per sample.
+Try `from -f /usr/src/examples/mail/notes.mbox` to list the senders in the
+example mailbox. Add `-s postmaster` to select one sender.
 Use `leave +0005` to set a terminal reminder five minutes from now.
 `leave +0000` sounds an immediate reminder and leaves a sleeping worker
 visible in `ps`. Use `kill` with the displayed process ID to cancel it.
