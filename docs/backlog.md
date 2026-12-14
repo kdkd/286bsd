@@ -175,8 +175,10 @@
   It also reads the multiline group used to choose a path separator.
   Two long, quoted setup assignments and a multiline list of assignments
   now run. The shell evaluates the 709-byte probe and searches the
-  candidate directories with nested loops. It reaches the subsequent
-  function definitions, which still need support.
+  candidate directories with nested loops. The CF shell now runs basic
+  braced functions, including a standalone fixture of Autoconf's shell
+  function tests. Function bodies use the shell's variable space.
+  Continue testing the complete generated script and larger function sets.
 - Evaluate rsync and a small OpenSSL build after the toolchain can link
   larger programs. Measure cryptography and transfers on a physical 286.
 - Test DOS memory reclamation on physical AT systems with resident

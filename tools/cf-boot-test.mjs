@@ -11479,6 +11479,53 @@ async function checkShellParameters(serial) {
   console.log('Passed: shell and background PIDs, braced special parameters, and lengths of variables and positional arguments.');
 }
 
+async function checkShellFunctions(serial) {
+  const clean = readFileSync(disk);
+  const script = join(scratch, 'functions.sh');
+  const broken = join(scratch, 'bad-function.sh');
+  writeFileSync(script, [
+    'step () { shift; echo "step:$#:$1"; return 7; }',
+    'work ()', '{',
+    '  echo "inside:$#:$1:$0"',
+    '  step one two', '  echo "step-exit:$?:$1"',
+    '  result=kept', '  return 17', '}',
+    'if false; then', '  skipped () { echo unreachable; }', 'fi',
+    'type work', 'command -v work',
+    'work "two words" next', 'echo "outer:$?:$#:$1:$result"',
+    'type skipped', 'echo "skipped-status:$?"',
+    'reader () { cat; }', 'producer () { echo inside pipe; }',
+    'document () {', "  cat <<'STOP'", '}', '$1', 'STOP', '}',
+    'echo piped | reader', 'producer | grep pipe', 'document literal',
+    'document literal | cat',
+    'echo () { command echo "shadow:$1"; }',
+    'echo one', 'command echo builtin', 'command echo functions-done', '',
+  ].join('\n'));
+  writeFileSync(broken, 'bad () {\necho unreachable\n');
+  try {
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'functions.sh', script]);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-function.sh', broken]);
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      const output = await command('sh /usr/functions.sh caller', '\r\nfunctions-done\r\n');
+      for (const line of ['work is a shell function', 'work', 'inside:2:two words:/usr/functions.sh',
+        'step:1:two', 'step-exit:7:two words', 'outer:17:1:caller:kept', 'skipped-status:1',
+        'piped', 'inside pipe', '$1', 'shadow:one', 'builtin']) {
+        assert.ok(output.includes('\r\n' + line + '\r\n'), output);
+      }
+      assert.equal(output.split('\r\n$1\r\n').length, 2, output);
+      assert.match(output, /sh: invalid, incomplete, or oversized here-document/);
+      assert.doesNotMatch(output, /unreachable|No such file/);
+      const malformed = await command('sh /usr/bad-function.sh', 'sh: invalid function body');
+      assert.doesNotMatch(malformed, /unreachable/);
+      await command('echo $?', '\r\n2\r\n');
+      await command('type work', 'work: not found');
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: shell functions preserve caller arguments, inherit pipeline input, and can be bypassed with command.');
+}
+
 async function checkNativeTr(serial) {
   const clean = readFileSync(disk);
   const path = join(scratch, 'tr-input');
@@ -11900,6 +11947,7 @@ try {
     await checkMakeConditionals(serial);
     await checkConfigureProbe(serial);
     await checkDotCommand(serial);
+    await checkShellFunctions(serial);
     await checkPathScripts(serial);
     await checkNestedScripts(serial);
     await checkCaseScripts(serial);

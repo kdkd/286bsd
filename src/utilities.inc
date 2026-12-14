@@ -170,6 +170,13 @@ cmd_shell:
     xchg dx, [U(case_pipe_fd)]
     push dx
     push word [U(case_pipe_body)]
+    call script_probe_function
+    test ax, ax
+    js .spool_here
+    mov [U(last_status)], ax
+    call script_check_failure
+    jmp .spool_close_case
+.spool_here:
     call script_here_document
     test ax, ax
     jnz .spool_close_case
@@ -422,7 +429,24 @@ script_nested_invoke:
 .done:
     ret
 
+function_enter:
+    push bx
+    call .with_input
+    xchg ax, cx
+    call script_dot_finish
+    jmp script_stdin.close
+.with_input:
+    call script_input_if_redirected
+    jmp script_source_body
+
 script_source_stream:
+    call script_source_body
+script_dot_start:
+.finish:
+    xchg ax, cx
+    jmp script_dot_finish
+
+script_source_body:
     ; Bit 1 marks a sourced stream and bit 0 identifies the enclosing sh.
     mov bl, [U(script_active)]
     and bl, 1
@@ -433,11 +457,7 @@ script_source_stream:
     mov [U(script_cr)], al
     mov [U(script_loop_next)], ax
     mov byte [U(script_parse)], 1
-script_dot_start:
-    call cmd_shell.stream
-.finish:
-    xchg ax, cx
-    jmp script_dot_finish
+    jmp cmd_shell.stream
 
 dot_depth db 0
 dot_exit db 0
@@ -833,6 +853,28 @@ script_conditional_error:
     ret
 %else
 script_command:
+%endif
+
+%ifdef CF_COMMAND_OVERLAYS
+script_probe_function:
+    push si
+.probe_function:
+    lodsb
+    test al, al
+    jz .not_function
+    cmp al, '('
+    jne .probe_function
+    cmp byte [si], ')'
+    jne .not_function
+    pop si
+    push si
+    call function_collect
+    pop si
+    ret
+.not_function:
+    pop si
+    mov ax, -1
+    ret
 %endif
 
 script_invoke:

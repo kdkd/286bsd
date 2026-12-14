@@ -24,3 +24,5 @@ resident_symbol "overlay_touch", overlay_touch
 resident_symbol "overlay_type_builtin", overlay_type_builtin
 resident_symbol "overlay_wc", overlay_wc
 resident_symbol "overlay_which", overlay_which
+resident_symbol "overlay_function_collect", overlay_function_collect
+resident_symbol "overlay_function_prepare", overlay_function_prepare

@@ -2,8 +2,7 @@ SH-CF(1)  286BSD General Commands
 
 Advanced sh features on disk-loaded CF. See sh(1) for basic syntax.
 Use cd - to return to the previous directory. Both cd and pwd accept
--L and -P. The mounted filesystems use the same path in either mode.
-Use cd -- DIR for a directory name that starts with a dash.
+-L and -P. Use cd -- DIR when DIR starts with a dash.
 
 Use kill -s SIGNAL PID or kill -SIGNAL PID to send INT, KILL, TERM,
 STOP, CONT, or their BSD numbers. Use kill -0 PID to check a child,
@@ -24,9 +23,7 @@ Use $(COMMAND) or backticks inside an ordinary command argument.
 One substitution can run a command or pipeline in each list segment.
 Trailing newlines are removed. Unquoted output splits at whitespace,
 and double quotes preserve the output as part of one argument.
-Quoting the command word preserves it too. For example, "$EDITOR" can
-name a builtin or a program on PATH. Quote the entire pathname if it
-contains spaces.
+Quote the command word to preserve spaces in a pathname or "$EDITOR".
 Use $( (COMMAND; COMMAND) ) or backticks around a parenthesized group
 to capture its standard output. The group may contain pipelines and
 uses private shell state. Put 2>&1 after the closing parenthesis, inside
@@ -87,20 +84,22 @@ Output redirection after esac applies to the whole stage. The case
 source can use up to 512 bytes after full-line comments are removed.
 Use a file redirection for input within the case body.
 
-Echo and here-documents write LF line endings. On the console and
-Telnet terminals, a bare LF is displayed as CRLF.
+Echo and here-documents write LF. Terminals display LF as CRLF.
 
 Use . FILE to run a file in the current shell.
 Pathnames without a slash are sought on PATH and then in the current
 directory. Variable, option, and directory changes stay in effect.
-Run sh FILE, sh -c, sh -s, or an executable shell script to start a
-separate shell with the exported environment. The caller keeps its
-variables, arguments, directory, options, and traps. The command's exit
-status becomes $?.
-Use sh -s [ARG ...] to read commands from a redirected file or a pipe.
-For example, cat BUILD | sh -s target passes target as $1. An inherited
-seekable descriptor supplies commands starting at its current offset.
-Use return [STATUS] to finish a script or sourced file early.
+Run sh FILE, sh -c, sh -s, or an executable script in a separate shell.
+It inherits exported variables. Its exit status becomes $?.
+Use sh -s [ARG ...] to read commands from a redirected file or pipe.
+An inherited seekable descriptor reads from its current offset.
+In scripts or eval, define NAME() { COMMAND; } and call NAME [ARG ...].
+Close a multiline body on its own line. A body uses up to 511 bytes
+of variable space. Calls keep $0 and restore the caller's arguments.
+Variable assignments and directory changes take effect in the caller.
+Use return [STATUS] to finish a function, script, or sourced file.
+Use command NAME to bypass a function with that name.
+A function feeding a pipe uses simple commands.
 Use trap 'COMMAND' EXIT to run a command when sh finishes a script.
 The action can read the script's final status in $? and its arguments
 in $1 and later parameters. Use trap - EXIT to remove the action.

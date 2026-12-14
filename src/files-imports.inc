@@ -98,6 +98,7 @@ shell_import "files_pipe_input_active", pipe_input_active
 shell_import "files_pipe_length", pipe_length
 shell_import "files_pipe_stage", pipe_stage
 shell_import "files_pipe_count", pipe_count
+shell_import "files_pipe_index", pipe_index
 shell_import "files_print", print
 shell_import "files_print_char", print_char
 shell_import "files_print_dword", print_dword
@@ -173,3 +174,19 @@ shell_import "files_shell_vars_used", shell_vars_used
 shell_import "files_shell_var_base", shell_var_base
 shell_import "files_script_arg_count", script_arg_count
 shell_import "files_shell_decode_word", shell_decode_word
+shell_import "files_cc_id_char", cc_id_char
+shell_import "files_disk_script_line", disk_script_line
+shell_import "files_function_enter", function_enter
+shell_import "files_function_store", function_store
+shell_import "files_functions_defined", functions_defined
+shell_import "files_script_stdin_chunk", script_stdin_chunk
+shell_import "files_shell_var_segment", shell_var_segment
+shell_import "files_var_name", var_name
+shell_import "files_var_value", var_value
+shell_import "files_shell_arg_byte", shell_arg_byte
+shell_import "files_script_arms", script_arms
+shell_import "files_last_status", last_status
+shell_import "files_IF_EXPECT_THEN", IF_EXPECT_THEN
+shell_import "files_IF_SKIP", IF_SKIP
+shell_import "files_script_input_snapshot", script_input_snapshot
+shell_import "files_PIPE_STATE_BYTES", PIPE_STATE_BYTES

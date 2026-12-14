@@ -17,6 +17,8 @@ overlay_script_here:
     test byte [U(script_arms)+bx-2], IF_SKIP | IF_EXPECT_THEN
     jnz .read
 .capture:
+    test byte [U(group_capture_active)], GROUP_PIPE_ACTIVE
+    jnz .failed
     mov byte [U(script_here_capture)], 1
     mov bx, CAPTURE_SPILL_FLAG
     mov cx, -1

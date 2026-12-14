@@ -233,6 +233,9 @@ overlay_command script_open_stdin, 5, overlay_script_open_stdin
 overlay_command script_pin_input, 5, overlay_script_pin_input
 overlay_command script_case_stdin, 5, overlay_case_stdin
 overlay_command script_select_stdin, 5, overlay_select_stdin
+overlay_command function_collect, CF_FILES_OVERLAY, overlay_function_collect
+overlay_command function_prepare, CF_FILES_OVERLAY, overlay_function_prepare
+overlay_command function_store, 5, overlay_function_store
 overlay_command command_list_error, CF_PIPELINE_OVERLAY, overlay_list_error
 overlay_command shell_line_too_long, 3, overlay_shell_line_too_long
 overlay_command native_exec_denied, 3, overlay_native_exec_denied

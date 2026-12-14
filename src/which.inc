@@ -163,6 +163,31 @@ which_arguments:
     ret
 which_lookup:
     mov [U(which_subject)], si
+    test byte [U(which_query)], WHICH_STANDARD
+    jnz .find_builtin
+    test byte [U(which_query)], WHICH_MODE
+    jz .find_builtin
+    cmp byte [U(functions_defined)], 0
+    je .find_builtin
+    call function_key
+    jc .reset_subject
+    cmp byte [si], 0
+    jne .reset_subject
+    mov si, U(var_name)
+    call function_find_record
+    mov si, [U(which_subject)]
+    jc .find_builtin
+    call print
+    test byte [U(which_query)], WHICH_VERBOSE
+    jnz .function_name
+    say newline
+    jmp ok
+.function_name:
+    say which_function
+    jmp ok
+.reset_subject:
+    mov si, [U(which_subject)]
+.find_builtin:
 %endif
     cmp byte [si], 0
     je .missing
@@ -311,4 +336,8 @@ which_subject dw 0
 which_is db " is ",0
 which_type_missing db ": not found",13,10,0
 command_query_usage db "usage: command [-p] [-v | -V] NAME [ARG ...]",13,10,0
+%endif
+
+%ifdef CF_COMMAND_OVERLAYS
+which_function db " is a shell function",13,10,0
 %endif

@@ -183,6 +183,7 @@ startup_path db "/root/rc",0
 %endif
 %endif
 %ifdef CF_COMMAND_OVERLAYS
+functions_defined db 0
 shell_var_segment dw 0x17
 shell_var_base dw U(shell_vars)
 subshell_bank_depth db 0
@@ -311,6 +312,13 @@ execute_line:
     ret
 .dispatch:
     call script_trace_command
+    cmp byte [U(functions_defined)], 0
+    je .prepared
+    push si
+    call function_prepare
+    pop si
+    test ax, ax
+    jns .done
 .prepared:
     cmp byte [si], 39
     je .quoted

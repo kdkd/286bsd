@@ -66,8 +66,15 @@ overlay_dot:
 .start:
     jmp script_source_stream
 .with_args:
-    call .save_frame
+    call .argument_frame
     jc .frame_full
+    test ax, ax
+    jz .start
+    xchg ax, cx
+    jmp overlay_dot_finish
+.argument_frame:
+    call .save_frame
+    jc .argument_error
     inc byte [U(dot_depth)]
     inc word [U(dot_argument_frames)]
     mov cx, [U(dot_args)]
@@ -81,10 +88,9 @@ overlay_dot:
     ; Leave the outer words in place while the sourced file uses its own.
     mov [U(script_arg_reserved)], ax
     call dot_store_args
-    test ax, ax
-    jz .start
-    xchg ax, cx
-    jmp overlay_dot_finish
+    clc
+.argument_error:
+    ret
 .save_frame:
     mov dx, U(script_body)
     mov cx, FILE_CAPACITY+1
@@ -224,7 +230,7 @@ DOT_CURSOR_BYTES equ script_command_lineno+2-script_next
 DOT_FLAGS_BYTES equ script_parse+1-script_active
 DOT_ARGUMENT_BYTES equ 3*2
 DOT_PARSE_BYTES equ DOT_CONTROL_BYTES+DOT_LOOP_BYTES+DOT_READER_BYTES+DOT_CURSOR_BYTES
-DOT_FIELD_BYTES equ DOT_PARSE_BYTES+DOT_FLAGS_BYTES+1+DOT_ARGUMENT_BYTES
+DOT_FIELD_BYTES equ DOT_PARSE_BYTES+DOT_FLAGS_BYTES+2+DOT_ARGUMENT_BYTES+PIPE_STATE_BYTES
 dot_fields:
     dw U(script_depth), DOT_CONTROL_BYTES
     dw U(script_chunk_stream), DOT_LOOP_BYTES
@@ -232,6 +238,8 @@ dot_fields:
     dw U(script_next), DOT_CURSOR_BYTES
     dw U(script_active), DOT_FLAGS_BYTES
     dw U(script_test_context), 1
+    dw U(group_capture_active), 1
+    dw U(pipe_length), PIPE_STATE_BYTES
     dw 0
 
 overlay_child_frame:
