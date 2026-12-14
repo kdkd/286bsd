@@ -567,6 +567,13 @@ read-only copy byte for byte. HTTP returned 200 and the ATA driver
 reported zero transfer errors.
 [Serial and Telnet transcript](ibm-at-transcript.txt)
 
+A Telnet guest built both versions of `m4` on the 6 MHz AT. Expanding
+a 29,927-byte file with output sent to `/dev/null` took 24.54 seconds
+before buffering and 12.82 seconds after it. The corresponding
+`vmstat -s` samples counted 42,659 and 7,767 system calls. Both programs
+produced the same 33,800-byte output, and the driver reported zero ATA
+transfer errors. [Telnet transcript](ibm-at-transcript.txt)
+
 ## Full native server rebuild
 
 The 6 MHz IBM AT rebuilt the server shell, kernel, and DOS repacker

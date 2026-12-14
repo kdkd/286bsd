@@ -1055,3 +1055,34 @@ at286% vmstat -s
 2625 ATA sectors read
 116 ATA sectors written
 0 ATA transfer errors
+
+Native m4 input buffering on the same IBM AT
+
+at286% cksum input expected
+1817525762 29927 input
+1058629125 33800 expected
+at286% cc -o old old.c
+cc: wrote old
+at286% ./old input > actual
+at286% cmp actual expected
+at286% echo $?
+0
+at286% time ./old input > /dev/null
+real 24.54
+at286% cc -o new new.c
+cc: wrote new
+at286% ./new input > actual
+at286% cmp actual expected
+at286% echo $?
+0
+at286% time ./new input > /dev/null
+real 12.82
+at286% vmstat -s
+57609 clock interrupts
+89287 context switches
+248469 system calls
+0 PIC strays
+0 ne0 overruns
+5621 ATA sectors read
+2741 ATA sectors written
+0 ATA transfer errors
