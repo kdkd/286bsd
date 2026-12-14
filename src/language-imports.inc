@@ -123,6 +123,10 @@ shell_import "language_script_here_word", script_here_word
 shell_import "language_script_line_stream", script_line_stream
 shell_import "language_script_load_chunk", script_load_chunk
 shell_import "language_script_loop_cr", script_loop_cr
+shell_import "language_script_loop_lineno", script_loop_lineno
+shell_import "language_script_input_lineno", script_input_lineno
+shell_import "language_script_command_lineno", script_command_lineno
+shell_import "language_var_expansion_error", var_expansion_error
 shell_import "language_script_loop_end", script_loop_end
 shell_import "language_script_loop_index", script_loop_index
 shell_import "language_script_loop_inline", script_loop_inline

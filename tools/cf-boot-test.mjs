@@ -7501,7 +7501,7 @@ async function checkForScripts(serial) {
   const script = prefix + comments + header + '\n' + [
     'head -n 1 /etc/passwd > /dev/null',
     ...Array.from({ length: 13 }, () => '# cross more disk blocks '.repeat(4)),
-    'echo "item=[$item]"',
+    'echo "item=[$item] line=$LINENO"',
     'case "$item" in', 'last) false;;', '*) true;;', 'esac',
     'done', 'echo "loop-status=$?"',
     'for unused in', 'do', 'echo skipped', 'done', 'echo "empty-status=$?"',
@@ -7573,7 +7573,7 @@ async function checkForScripts(serial) {
   await withGuest(serial, async (guest, expect, command) => {
     await expect(prompt);
     const output = await command('/spool/iterate.sh', '\r\ntail=lastword\r\n');
-    assert.match(output, /\r\nitem=\[first two\]\r\nitem=\[\]\r\nitem=\[last\]\r\nloop-status=1\r\nempty-status=0\r\n/);
+    assert.match(output, /\r\nitem=\[first two\] line=19\r\nitem=\[\] line=19\r\nitem=\[last\] line=19\r\nloop-status=1\r\nempty-status=0\r\n/);
     assert.match(output, /\r\nsecond\r\nbreak-status=0\r\ncontinue-status=0\r\n/);
     assert.match(output, /\r\nwhile=start\r\nwhile=next\r\nwhile-status=1\r\nuntil=end\r\nuntil-status=0\r\nwhile-empty=0\r\nwhile-break=0\r\n/);
     assert.match(output, /\r\nargument=\[\]\r\nargument=\[two words\]\r\nargument=\[last\]\r\n/);

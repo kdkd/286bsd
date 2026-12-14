@@ -112,6 +112,8 @@ cmd_shell:
     stosw
     stosw
     stosw
+    stosw
+    stosw
 %else
     mov [U(script_next)], ax
     mov [U(script_end)], ax
@@ -150,6 +152,8 @@ cmd_shell:
     jc .spool_error
     test ax, ax
     jz .done
+    mov dx, [U(script_input_lineno)]
+    mov [U(script_command_lineno)], dx
 .spool_selected:
     call skip_spaces
     je .spool_skip
@@ -532,6 +536,12 @@ disk_script_append:
     xor ax, ax
     ret
 .line:
+%ifdef CF_COMMAND_OVERLAYS
+    inc word [U(script_input_lineno)]
+    jnz .numbered
+    dec word [U(script_input_lineno)]
+.numbered:
+%endif
     mov byte [di], 0
     mov si, U(script_body)
     mov ax, 1
@@ -563,6 +573,8 @@ script_record_position:
     stosw
     mov al, [U(script_cr)]
     stosb
+    mov ax, [U(script_input_lineno)]
+    stosw
     ret
 
 script_load_chunk:
@@ -1038,6 +1050,12 @@ script_next dw 0
 script_end dw 0
 %ifdef CF_COMMAND_OVERLAYS
 script_inline_next dw 0
+script_input_lineno dw 0
+script_command_lineno dw 0
+script_loop_next dw 0
+script_loop_end dw 0
+script_loop_inline dw 0
+var_expansion_error db "sh: invalid or long parameter expansion",13,10,0
 %endif
 %ifndef CF_COMMAND_OVERLAYS
 spool_script_error db "sh: bad script line or disk read",13,10,0

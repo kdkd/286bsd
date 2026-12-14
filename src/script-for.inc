@@ -215,6 +215,8 @@ loop_rewind:
     mov [U(script_next)], si
     mov al, [U(script_loop_cr)]
     mov [U(script_cr)], al
+    mov ax, [U(script_loop_lineno)]
+    mov [U(script_input_lineno)], ax
     mov word [U(script_inline_next)], 0
     cmp word [U(script_loop_inline)], 0
     je .ready
@@ -222,6 +224,8 @@ loop_rewind:
     jc .return
     test ax, ax
     jz .bad
+    mov ax, [U(script_input_lineno)]
+    mov [U(script_command_lineno)], ax
     call script_join_lines
     jc .return
     mov di, si

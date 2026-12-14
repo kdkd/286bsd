@@ -826,6 +826,11 @@ shell_term_value:
     mov si, dx
     ret
 
+shell_lineno_value:
+    mov ax, 1
+    cmp byte [U(script_active)], 0
+    je shell_number_value
+    mov ax, [U(script_command_lineno)]
 shell_number_value:
     mov di, U(var_value)
 .digits:
@@ -1268,13 +1273,14 @@ shell_readonly_var:
 
 var_system_names dw var_home, shell_home_value, var_pwd, shell_pwd_value
                  dw var_oldpwd, shell_oldpwd_value
-                 dw var_path, shell_path_value, var_term, shell_term_value, 0
+                 dw var_path, shell_path_value, var_term, shell_term_value
+                 dw var_lineno, shell_lineno_value, 0
 var_home db "HOME",0
 var_pwd db "PWD",0
 var_oldpwd db "OLDPWD",0
 var_path db "PATH",0
 var_term db "TERM",0
-var_expansion_error db "sh: invalid or long parameter expansion",13,10,0
+var_lineno db "LINENO",0
 var_error_reported db 0
 var_assignment_error db "sh: expected NAME or NAME=value",13,10,0
 var_capacity_error db "sh: variable table is full",13,10,0

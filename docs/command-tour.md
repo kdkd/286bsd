@@ -752,6 +752,8 @@ prefix or suffix. Double the operator for the longest match. For example,
 `${FILE##*/}` keeps the filename and `${FILE%.*}` removes the extension.
 Use `${#NAME}` for a value's length, `$$` for the shell PID, and `$!`
 for the PID of the job it last started in the background.
+On disk-loaded shells, `$LINENO` gives the starting line of the current
+script command, including across loop iterations and sourced files.
 Use `COUNT=$((COUNT + 1))` for signed 16-bit arithmetic. Expressions
 accept decimal integers, variable names, parentheses, unary signs,
 and `+ - * / %`. Empty values are zero. Unset names are zero unless `sh -u` is active.

@@ -115,6 +115,7 @@ shell_import "files_script_control_end", script_control_end
 shell_import "files_script_cr", script_cr
 shell_import "files_script_depth", script_depth
 shell_import "files_script_dot_start", script_dot_start
+shell_import "files_script_chunk_origin_skip", script_chunk_origin_skip
 shell_import "files_script_end", script_end
 shell_import "files_script_inline_next", script_inline_next
 shell_import "files_script_interpreter", script_interpreter
