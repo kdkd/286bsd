@@ -521,3 +521,50 @@ Query: name=AT%20286
 
 HEAD returned status 200 with an empty body. The test stopped the
 guest server and synced the CF snapshots.
+
+Later update with C tags and a directory manifest
+
+Selected serial output from the same IBM AT.
+
+C:\>ZAQNET.COM /B:9600 /I:ZAQNEW.IMG
+cpu0: 80286, 16-bit protected mode
+cpu0: 6 MHz (PIT estimate)
+sio0: COM1 at 0x2f8, 9600 baud, 8N1
+npx0: 80287-compatible math coprocessor (BIOS)
+real memory  = 640 KiB conventional (BIOS)
+extended memory = 6016 KiB (BIOS)
+ne0: NE2000 at 0x320, polled ISA Ethernet, ether 00:40:c7:22:15:5a
+wdc0: XTIDE PIO at 0x300, <InnoDisk Corp. - iCF4000 512MB>, 1009008 sectors (LBA28)
+rootfs: ZAQNEW.IMG on DOS CF, read-only files loaded on demand
+at286% cd /usr/ataq-vi
+at286% ctags /root/hello.c
+at286% cat tags
+main	/root/hello.c	3
+at286% vi -t main
+
+The editor displayed hello.c and placed the cursor on line 3 at
+`int main(void)`. The console returned to the shell with `:q`.
+
+A guest logged in over Telnet, fetched mtree.c, and compiled it.
+
+at286% id -u
+1000
+at286% time cc -o mtree mtree.c
+cc: wrote mtree
+real 2.81
+at286% write "sample/sub/with space" sample
+at286% time ./mtree -c -p sample
+. type=dir
+sub type=dir
+with\040space type=file size=8
+..
+..
+real 0.32
+at286% ./mtree -cd -p sample
+. type=dir
+sub type=dir
+..
+..
+
+The HTTP home page returned status 200. The ATA driver reported zero
+transfer errors.
