@@ -1,7 +1,7 @@
 LOGGER(1)  286BSD General Commands
 
-     logger [-t TAG] [MESSAGE]
-     logger [-t TAG] -f FILE
+     logger [-s] [-t TAG] [MESSAGE]
+     logger [-s] [-t TAG] -f FILE
 
      Write a message to the system log. Supply a file with -f or pass
      input through a pipe or a redirection to log one record per line.
@@ -9,9 +9,11 @@ LOGGER(1)  286BSD General Commands
      Use -t to prefix each record with a tag of up to 31 printable
      characters. The tag and the message share a 72-character limit.
      The system adds the time and the account name to each record.
+     Use -s to also write each message to standard error. Place --
+     before a message that begins with an option.
 
      Read recent records from /var/log/messages. The CF build saves
      them on sync and at shutdown.
 
      logger -t backup snapshot complete
-     logger -t build -f build.log
+     logger -s -f build.log -t build

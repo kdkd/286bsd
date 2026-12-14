@@ -1,16 +1,48 @@
 cmd_logger:
 %ifdef CF_COMMAND_OVERLAYS
     mov word [U(logger_start)], U(cc_source)
-    cmp word [si], '-t'
+    xor ax, ax
+    mov [U(logger_file)], ax
+    mov [U(logger_stderr)], al
+.option:
+    cmp byte [si], '-'
     jne .input_mode
     cmp byte [si+2], ' '
     ja .input_mode
+    mov ax, [si]
+    cmp ax, '-t'
+    je .read_tag
+    cmp ax, '-f'
+    je .read_file
+    cmp ax, '-s'
+    je .echo
+    cmp ax, '--'
+    jne .input_mode
+    add si, 2
+    call skip_spaces
+    jmp short .input_mode
+.echo:
+    mov byte [U(logger_stderr)], 1
+    add si, 2
+    call skip_spaces
+    jmp short .option
+.read_file:
+    cmp word [U(logger_file)], 0
+    jne .usage
+    add si, 2
+    call skip_spaces
+    call shell_path_word
+    jc .usage
+    mov [U(logger_file)], dx
+    jmp short .option
+.read_tag:
     add si, 2
     call skip_spaces
     call shell_path_word
     jc .usage
     mov cx, di
     sub cx, dx
+    jcxz .usage
     cmp cx, 31
     ja .usage
     push si
@@ -30,21 +62,25 @@ cmd_logger:
     stosw
     mov [U(logger_start)], di
     pop si
+    jmp near .option
+.bad_tag:
+    pop si
+.usage:
+    mov si, U(logger_stream_usage)
+    call print_stderr
+    mov ax, 1
+    ret
 .input_mode:
+    mov dx, [U(logger_file)]
+    test dx, dx
+    jz .message_or_pipe
     cmp byte [si], 0
-    je .input
-    cmp word [si], '-f'
-    jne .message
-    cmp byte [si+2], ' '
-    ja .message
-    add si, 2
-    call skip_spaces
-    call shell_path_word
-    jc .usage
     jne .usage
     mov si, dx
-    jmp .open
-.input:
+    jmp short .open
+.message_or_pipe:
+    cmp byte [si], 0
+    jne .message
     call disk_input_operand
     cmp byte [si], 0
     jne .open
@@ -81,31 +117,24 @@ cmd_logger:
     je ok
     call logger_line
     jmp ok
-.bad_tag:
-    pop si
-.usage:
-    say logger_stream_usage
-    mov ax, 1
-    ret
 .message:
     mov di, [U(logger_start)]
-    cmp di, U(cc_source)
-    je .plain
     mov cx, U(cc_source)+LOG_MESSAGE_BYTES
     sub cx, di
-.tagged_byte:
+.message_byte:
     lodsb
     test al, al
-    jz .tagged_end
+    jz .message_end
     stosb
-    loop .tagged_byte
-.tagged_end:
+    loop .message_byte
+.message_end:
     mov byte [di], 0
     mov si, U(cc_source)
-.plain:
-%endif
+    jmp logger_emit
+%else
     xor bx, bx
     jmp logger_send
+%endif
 cmd_wall:
     mov bx, 1
 logger_send:
@@ -152,13 +181,28 @@ logger_chunk:
 logger_line:
     pusha
     mov byte [di], 0
-    mov dx, U(cc_source)
-    xor bx, bx
-    sys SYS_LOGGER
+    mov si, U(cc_source)
+    call logger_emit
     popa
     mov di, [U(logger_start)]
     ret
 
+logger_emit:
+    xor bx, bx
+    mov dx, si
+    sys SYS_LOGGER
+    cmp byte [U(logger_stderr)], 0
+    je .done
+    push ax
+    call print_stderr
+    mov si, U(newline)
+    call print_stderr
+    pop ax
+.done:
+    ret
+
 logger_start dw 0
-logger_stream_usage db "usage: logger [-t TAG] [MESSAGE | -f FILE]",13,10,0
+logger_file dw 0
+logger_stderr db 0
+logger_stream_usage db "usage: logger [-s] [-t TAG] [MESSAGE | -f FILE]",13,10,0
 %endif

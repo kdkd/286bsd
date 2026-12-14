@@ -12403,9 +12403,25 @@ try {
       }
       const after = await command('cat /var/log/messages', 'file: tail without newline\r\n');
       assert.doesNotMatch(after, /invalid log entry/);
+      const quiet = await command('logger -f "/spool/logger input" -s -t build 2> /usr/logger.err', prompt);
+      assert.doesNotMatch(quiet, /\r\nbuild: /);
+      const mirrored = await command('cat /usr/logger.err', 'build: tail without newline\r\n');
+      for (const line of ['build: file log', 'build: control?log',
+        'build: ' + prefix + 'x'.repeat(72 - 'build: '.length - prefix.length)]) {
+        assert.ok(mirrored.includes(line + '\r\n'), mirrored);
+      }
+      await command('echo piped-message | logger -s -t pipe', '\r\npipe: piped-message\r\n');
+      await command('logger -t options -s -- -f', '\r\noptions: -f\r\n');
+      const muted = await command('logger -s -t muted quiet-message 2>/dev/null', prompt);
+      assert.doesNotMatch(muted, /\r\nmuted: quiet-message/);
+      await command('echo $?', '\r\n0\r\n');
+      const logged = await command('cat /var/log/messages', 'muted: quiet-message\r\n');
+      for (const line of ['build: file log', 'pipe: piped-message', 'options: -f']) {
+        assert.ok(logged.includes(line + '\r\n'), logged);
+      }
     });
     writeFileSync(disk, clean);
-    console.log('Passed: logger reads files, pipelines and redirected input and applies one optional tag per bounded record.');
+    console.log('Passed: logger reads files and pipelines, tags bounded records, and mirrors messages on stderr.');
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
       await command('logger first saved log', prompt);

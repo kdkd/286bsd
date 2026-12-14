@@ -435,6 +435,7 @@ on the console. `logger` adds user-tagged records to the shared
 eight-entry log. On disk-loaded builds, `logger -f FILE` logs one record
 per line. A pipeline or input redirection can supply those lines as well.
 Use `logger -t backup snapshot complete` to prefix a record with `backup:`.
+Add `-s` to echo each message on standard error while logging it.
 The tag and message share a 72-character limit. `/var/log/messages` displays them with
 uptime timestamps. Disk-loaded CF builds save the log during the idle
 sync, with `sync`, and during a clean halt or reboot. The kernel can
