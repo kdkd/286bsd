@@ -525,6 +525,7 @@ function writeSourceTree(fd, {
 } = {}) {
   const records = [];
   const man = '/usr/share/man/man1';
+  const portBin = process.env.BSD286_PORT_BIN_DIR;
   function file(local, guest) {
     const bytes = readFileSync(local);
     const preserveBytes = guest.startsWith('/usr/src/sys/kern/') || guest.startsWith('/usr/src/examples/') ||
@@ -586,7 +587,11 @@ function writeSourceTree(fd, {
   } else {
     file('README.md', '/usr/src/README.md');
     const fullDocs = !embeddedShell || cfWide;
-    tree('docs', '/usr/src/docs', path => fullDocs || path === '/usr/src/docs/command-tour.md');
+    tree('docs', '/usr/src/docs', path => {
+      // The release already carries the captured terminal session alongside its images.
+      if (portBin && path === '/usr/src/docs/ibm-at-transcript.txt') return false;
+      return fullDocs || path === '/usr/src/docs/command-tour.md';
+    });
     tree('src', '/usr/src/sys/kern', path => path !== '/usr/src/sys/kern/BSDmakefile.server');
     if (shellIncludes.length) tree('examples', '/usr/src/examples');
     if (shellIncludes.some(([name]) => name.startsWith('net/'))) {
@@ -618,7 +623,6 @@ function writeSourceTree(fd, {
       '/usr/src/freebsd-2.2.8/usr.bin/shar']);
     tree('vendor/freebsd-2.2.8', '/usr/src/freebsd-2.2.8', (path) => !hostSources.has(path));
   }
-  const portBin = process.env.BSD286_PORT_BIN_DIR;
   if (cfPartition && !forDos && portBin) {
     records.push({ path: '/usr/local', kind: 1 }, { path: '/usr/local/bin', kind: 1 });
     for (const entry of readdirSync(portBin, { withFileTypes: true })) {
