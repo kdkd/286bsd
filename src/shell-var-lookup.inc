@@ -9,14 +9,15 @@
     mov es, [U(shell_var_segment)]
     mov bx, [U(shell_var_base)]
 .search:
-    xor ax, ax
-    mov al, [es:bx]
-    test al, al
+    mov ax, [es:bx]
+    test ax, ax
     jz .missing
+    and ah, SHELL_VAR_LENGTH_HIGH
+    push ax
     lea di, [bx+2]
     call same
+    pop ax
     je .done
-    mov al, [es:bx]
     add bx, ax
     jmp .search
 .done:

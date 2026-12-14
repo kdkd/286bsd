@@ -93,10 +93,10 @@ subshell_child_environment:
     mov si, bx
     mov di, bx
 .next:
-    xor cx, cx
-    mov cl, [si]
+    mov cx, [si]
+    and ch, SHELL_VAR_LENGTH_HIGH
     jcxz .done
-    test byte [si+1], 1
+    test byte [si+1], SHELL_VAR_EXPORT_FLAG
     jnz .keep
     add si, cx
     jmp .next
@@ -104,7 +104,7 @@ subshell_child_environment:
     rep movsb
     jmp .next
 .done:
-    mov byte [di], 0
+    mov word [di], 0
     pop es
     pop ds
     sub di, bx
@@ -132,7 +132,7 @@ overlay_subshell_restore:
     mov di, U(subshell_var_start)
     mov cx, [U(shell_vars_used)]
     rep movsb
-    mov byte [di], 0
+    mov word [di], 0
 .unpack_args:
     mov cx, [U(script_arg_bytes)]
     mov di, U(subshell_var_end)
@@ -201,7 +201,7 @@ subshell_restore_bank:
 
 subshell_copy_bank:
     mov cx, [U(shell_vars_used)]
-    inc cx
+    add cx, 2
     mov ax, [U(shell_var_segment)]
     push ds
     push es

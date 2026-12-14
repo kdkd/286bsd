@@ -72,39 +72,38 @@ copy_worker_environment:
 
     push ds
     mov si, shell_vars
-    mov dx, shell_vars+SHELL_VAR_BYTES
-    cmp word [shell_var_segment], SHELL_VAR_SELECTOR
+    mov dx, SHELL_VAR_BYTES-1
+    mov ax, [shell_var_segment]
+    cmp ax, SHELL_VAR_SELECTOR
     jne .record
-    mov ax, SHELL_VAR_SELECTOR
     lar bx, ax
     jnz .record
     test bh, 0x80
     jz .record
     mov ds, ax
     xor si, si
-    mov dx, SHELL_VAR_EXT_BYTES
+    mov dx, SHELL_VAR_EXT_BYTES-1
 .record:
-    xor cx, cx
-    mov cl, [si]
-    cmp cl, 5
+    mov cx, [si]
+    and ch, SHELL_VAR_LENGTH_HIGH
+    cmp cx, 5
     jb .done
-    mov bx, si
-    add bx, cx
-    cmp bx, dx
-    jae .done
-    test byte [si+1], 1
+    sub dx, cx
+    jbe .done
+    test byte [si+1], SHELL_VAR_EXPORT_FLAG
     jz .skip
     mov ax, di
     add ax, cx
-    cmp ax, worker_environment+WORKER_ENV_BYTES
+    cmp ax, worker_environment+WORKER_ENV_BYTES-1
     jae .done
     rep movsb
     jmp .record
 .skip:
-    mov si, bx
+    add si, cx
     jmp .record
 .done:
-    mov byte [es:di], 0
+    xor ax, ax
+    stosw
     pop ds
     popa
     ret
@@ -140,12 +139,12 @@ proc_getenv:
     mov cx, [user_sizes+bx]
     mov di, worker_environment
 .record:
-    xor bx, bx
-    mov bl, [es:di]
-    cmp bl, 5
+    mov bx, [es:di]
+    and bh, SHELL_VAR_LENGTH_HIGH
+    cmp bx, 5
     jb vfs_empty
     add bx, di
-    cmp bx, worker_environment+WORKER_ENV_BYTES
+    cmp bx, worker_environment+WORKER_ENV_BYTES-1
     jae vfs_empty
     add di, 2
     mov si, dx

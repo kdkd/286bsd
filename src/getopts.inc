@@ -2,6 +2,9 @@ getopts_spec equ cc_source
 getopts_name equ getopts_spec+LINE_MAX+1
 getopts_words equ getopts_name+LINE_MAX+1
 getopts_backup equ getopts_words+LINE_MAX+1
+%if getopts_backup+2+SHELL_VAR_EXT_BYTES > var_value
+    %error getopts rollback overlaps the variable value buffer
+%endif
 
 overlay_getopts:
     mov di, U(getopts_spec)
@@ -142,7 +145,7 @@ overlay_getopts:
     mov di, U(getopts_backup)+2
     mov cx, [U(shell_vars_used)]
     mov [U(getopts_backup)], cx
-    inc cx
+    add cx, 2
     push ds
     push word [U(shell_var_segment)]
     pop ds
@@ -184,7 +187,7 @@ overlay_getopts:
     mov di, [U(shell_var_base)]
     mov cx, [U(getopts_backup)]
     mov [U(shell_vars_used)], cx
-    inc cx
+    add cx, 2
     push es
     mov es, [U(shell_var_segment)]
     rep movsb

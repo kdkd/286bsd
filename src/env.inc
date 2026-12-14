@@ -17,7 +17,7 @@ overlay_printenv:
     jc .builtin
     push es
     mov es, [U(shell_var_segment)]
-    test byte [es:bx+1], 1
+    test byte [es:bx+1], SHELL_VAR_EXPORT_FLAG
     pop es
     jz .missing
     call shell_record_value

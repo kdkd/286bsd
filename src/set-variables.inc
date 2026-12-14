@@ -8,10 +8,10 @@ overlay_set_variables:
     xor bp, bp
     mov di, [U(shell_var_base)]
 .scan:
-    xor ax, ax
-    mov al, [es:di]
-    test al, al
+    mov ax, [es:di]
+    test ax, ax
     jz .path
+    and ah, SHELL_VAR_LENGTH_HIGH
     push ax
     add di, 2
     cmp byte [es:di], '.'

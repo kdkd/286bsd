@@ -1081,18 +1081,18 @@ make_default_value:
 .done:
     ret
 
-; Shell records hold the byte count, export flag, NAME and value.
+; Shell records hold the length and export bit, NAME and value.
 ; Carry indicates an exported value, including an empty string.
 make_environment_value:
     push es
     mov es, [U(shell_var_segment)]
     mov bx, [U(shell_var_base)]
 .record:
-    xor ax, ax
-    mov al, [es:bx]
-    test al, al
+    mov ax, [es:bx]
+    test ax, ax
     jz .done
-    cmp byte [es:bx+1], 0
+    and ah, SHELL_VAR_LENGTH_HIGH
+    test byte [es:bx+1], SHELL_VAR_EXPORT_FLAG
     je .skip
     mov cx, [U(make_variable_size)]
     cmp cx, ax

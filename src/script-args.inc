@@ -28,7 +28,7 @@ overlay_script_args:
     mov ax, [U(shell_vars_used)]
 .independent:
     add ax, cx
-    cmp ax, SHELL_VAR_BYTES
+    cmp ax, SHELL_VAR_BYTES-1
     jae .no_space
     mov [U(script_arg_count)], bx
     mov [U(script_arg_bytes)], cx

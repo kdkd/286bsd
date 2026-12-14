@@ -1,5 +1,5 @@
-; Each shell owns a packed list of length, export flag, name and value.
-; The two strings are NUL-terminated and a zero length ends the list.
+; Each record holds a 15-bit length, an export bit, and two NUL-terminated
+; strings for the name and value. A zero word ends the list.
 overlay_prepare:
     mov di, U(var_input)
     call copy_string
@@ -749,7 +749,7 @@ overlay_export:
 .store:
     call shell_read_export
     push si
-    mov byte [U(var_export)], 1
+    mov byte [U(var_export)], SHELL_VAR_EXPORT_FLAG
     test ah, ah
     jz .existing
     call shell_assign_prepared
@@ -772,14 +772,14 @@ overlay_export:
     jc .new
     push es
     mov es, [U(shell_var_segment)]
-    xor dx, dx
-    mov dl, [es:bx]
+    mov dx, [es:bx]
+    and dh, SHELL_VAR_LENGTH_HIGH
     call shell_measure_exports
     pop es
     ja shell_exports_full
     push es
     mov es, [U(shell_var_segment)]
-    mov byte [es:bx+1], 1
+    or byte [es:bx+1], SHELL_VAR_EXPORT_FLAG
     pop es
     jmp ok
 .new:
@@ -929,15 +929,16 @@ shell_var_lookup shell_find_var_named
 shell_store_var:
     test byte [U(script_options)], SCRIPT_ALLEXPORT
     jz .lookup
-    mov byte [U(var_export)], 1
+    mov byte [U(var_export)], SHELL_VAR_EXPORT_FLAG
 .lookup:
     call shell_find_var
     push es
     mov es, [U(shell_var_segment)]
     mov ax, [es:bx]
     pop es
-    jc .measure
-    or [U(var_export)], ah
+    test ah, SHELL_VAR_EXPORT_FLAG
+    jz .measure
+    mov byte [U(var_export)], SHELL_VAR_EXPORT_FLAG
 .measure:
     push ax
     mov di, U(var_name)
@@ -948,17 +949,17 @@ shell_store_var:
     add dx, cx
     add dx, 2
     pop ax
-    xor ah, ah
+    and ah, SHELL_VAR_LENGTH_HIGH
     neg ax
     add ax, [U(shell_vars_used)]
     add ax, dx
     cmp word [U(shell_var_base)], 0
     je .far_limit
     add ax, [U(script_arg_bytes)]
-    cmp ax, SHELL_VAR_BYTES
+    cmp ax, SHELL_VAR_BYTES-1
     jmp .check_limit
 .far_limit:
-    cmp ax, SHELL_VAR_EXT_BYTES
+    cmp ax, SHELL_VAR_EXT_BYTES-1
 .check_limit:
     jae shell_vars_full
     cmp byte [U(var_export)], 0
@@ -974,13 +975,13 @@ shell_store_var:
     mov di, [U(shell_var_base)]
     add di, [U(shell_vars_used)]
     add [U(shell_vars_used)], ax
-    mov ah, [U(var_export)]
+    or ah, [U(var_export)]
     stosw
     mov si, U(var_name)
     call copy_string
     mov si, U(var_value)
     call copy_string
-    mov byte [es:di], 0
+    mov word [es:di], 0
     pop es
     call getopts_reset_name
     jmp ok
@@ -992,12 +993,12 @@ shell_measure_exports:
     mov ax, dx
     mov si, [U(shell_var_base)]
 .next:
-    xor cx, cx
-    mov cl, [es:si]
+    mov cx, [es:si]
+    and ch, SHELL_VAR_LENGTH_HIGH
     jcxz .limit
     cmp si, bx
     je .skip
-    test byte [es:si+1], 1
+    test byte [es:si+1], SHELL_VAR_EXPORT_FLAG
     jz .skip
     add ax, cx
 .skip:
@@ -1025,14 +1026,14 @@ shell_string_bytes:
 shell_remove_var:
     push es
     mov es, [U(shell_var_segment)]
-    xor ax, ax
-    mov al, [es:bx]
-    test al, al
+    mov ax, [es:bx]
+    test ax, ax
     jz .done
+    and ah, SHELL_VAR_LENGTH_HIGH
     mov cx, [U(shell_vars_used)]
     sub [U(shell_vars_used)], ax
     add cx, [U(shell_var_base)]
-    inc cx
+    add cx, 2
     mov si, bx
     add si, ax
     sub cx, si
@@ -1051,11 +1052,11 @@ shell_print_exported:
     mov es, [U(shell_var_segment)]
     mov di, [U(shell_var_base)]
 .next:
-    xor ax, ax
-    mov al, [es:di]
-    test al, al
+    mov ax, [es:di]
+    test ax, ax
     jz .done
-    cmp byte [es:di+1], 0
+    and ah, SHELL_VAR_LENGTH_HIGH
+    test byte [es:di+1], SHELL_VAR_EXPORT_FLAG
     je .skip
     push ax
     lea si, [di+2]
@@ -1162,5 +1163,5 @@ var_capacity_error db "sh: variable table is full",13,10,0
 var_readonly_error db "sh: read-only variable",13,10,0
 var_export db 0
 var_name times LINE_MAX+1 db 0
-; Use the inactive source buffer beyond the case and glob scratch space.
-var_value equ cc_source+4096
+; Use the inactive source buffer beyond the glob and getopts scratch space.
+var_value equ cc_source+4608

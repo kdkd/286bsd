@@ -293,15 +293,15 @@ execvp_stage:
     ; PATH can move when the worker changes its private environment.
     mov si, worker_environment
 .record:
-    xor ax, ax
-    mov al, [es:si]
-    cmp al, 5
+    mov ax, [es:si]
+    and ah, SHELL_VAR_LENGTH_HIGH
+    cmp ax, 5
     jb .no_path
     mov di, si
     add di, ax
-    cmp di, worker_environment+WORKER_ENV_BYTES
+    cmp di, worker_environment+WORKER_ENV_BYTES-1
     jae .no_path
-    cmp al, 8
+    cmp ax, 8
     jb .next_record
     cmp word [es:si+2], 'PA'
     jne .next_record

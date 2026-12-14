@@ -3421,10 +3421,41 @@ async function checkExpandedShellVars(serial) {
       assert.match(output, /\r\nrejected=2 unchanged=first\r\n/);
       assert.doesNotMatch(output, /variable table is full/);
     });
+    for (const ram of ['1M', '8M']) {
+      await withGuest(serial, async (_guest, expect, command) => {
+        await expect(prompt);
+        const name = 'VALUE_' + 'X'.repeat(124);
+        const value = 'a'.repeat(122);
+        await command('write /tmp/env-line ' + value, prompt);
+        await command('read ' + name + ' < /tmp/env-line', prompt);
+        await command('echo "$?:${#' + name + '}"', '\r\n0:122\r\n');
+        await command('AFTER=present', prompt);
+        await command('export ' + name, prompt);
+        await command('export', '\r\n' + name + '=' + value + '\r\n');
+        await command('printenv ' + name, '\r\n' + value + '\r\n');
+        await command('sh -c \'echo ${#' + name + '}\'', '\r\n122\r\n');
+        await command('write /tmp/envlen.c int main(int argc,char **argv){char *v=getenv(argv[1]);return v&&strlen(v)==122?47:9;}', prompt);
+        await command('cc -o /tmp/envlen /tmp/envlen.c', 'cc: wrote /tmp/envlen');
+        await command('/tmp/envlen ' + name, prompt);
+        await command('echo $?', '\r\n47\r\n');
+        await command('unset ' + name, prompt);
+        await command('echo "${#' + name + '}:$AFTER"', '\r\n0:present\r\n');
+        if (ram === '8M') {
+          await command('unset USER LOGNAME SHELL AFTER', prompt);
+          for (let n = 0; n < 27; n++) {
+            await command('V' + String(n).padStart(2, '0') + '=' + 'x'.repeat(140), prompt);
+          }
+          await command('OPTION=prev OPTARG=prior', prompt);
+          await command('getopts a: OPTION -a ' + 'y'.repeat(130), 'sh: variable table is full');
+          await command('echo "$?:$OPTION:$OPTARG:${#V26}"', '\r\n1:prev:prior:140\r\n');
+        }
+      }, 10000, ram);
+    }
   } finally {
     writeFileSync(disk, clean);
   }
   console.log('Passed: scripts keep a larger local variable table, assign several names, and enforce the original export budget.');
+  console.log('Passed: a 256-byte variable record survives export, nested shells, and native getenv in both variable tables.');
 }
 
 async function checkBrowseRename(guest, expect, command) {
