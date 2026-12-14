@@ -143,7 +143,8 @@ and the runtime routines `puts`, `fputs`, `putchar`, `getchar`, `atoi`,
 routines directly. String routines accept literals and `argv[index]`.
 The disk-loaded `strlcpy(dst, src, size)` returns the source length.
 A return value of at least `size` signals truncation. A size of zero
-measures the source. `strlcpy` and `strstr` use the shared worker library.
+measures the source. `strnlen(src, size)` counts up to `size` bytes.
+These routines, `strstr`, and `memchr` use the shared worker library.
 `fputs` accepts `stdout`, and disk-loaded builds also accept `stderr`.
 On disk-loaded builds, `getc(stdin)` and `fgetc(stdin)` read the same
 standard input stream as `getchar()`.

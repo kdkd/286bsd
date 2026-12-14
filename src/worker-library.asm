@@ -46,6 +46,10 @@ cpu 286
     jmp near shared_strstr
     times WORKER_STRLCPY_ENTRY-($-$$) db 0
     jmp near shared_strlcpy
+    times WORKER_STRNLEN_ENTRY-($-$$) db 0
+    jmp near shared_strnlen
+    times WORKER_MEMCHR_ENTRY-($-$$) db 0
+    jmp near shared_memchr
 
 %macro wrap 3
 %1:
@@ -115,6 +119,26 @@ shared_strstr:
     pop bp
     retf 4
 
+shared_strnlen:
+    push bp
+    mov bp, sp
+    mov cx, [bp+6]
+    mov si, [bp+8]
+    call string_span
+    mov ax, cx
+    pop bp
+    retf 4
+
+shared_memchr:
+    push bp
+    mov bp, sp
+    mov cx, [bp+6]
+    mov ax, [bp+8]
+    mov di, [bp+10]
+    worker_memchr
+    pop bp
+    retf 6
+
 shared_strlcpy:
     push bp
     mov bp, sp
@@ -167,16 +191,7 @@ shared_strndup:
 
 ; Copy at most CX bytes, then append the terminator to the new allocation.
 duplicate_string:
-    mov di, si
-    jcxz .length
-.scan:
-    cmp byte [di], 0
-    je .length
-    inc di
-    loop .scan
-.length:
-    mov cx, di
-    sub cx, si
+    call string_span
     mov bx, cx
     inc bx
     jz .overflow
@@ -200,6 +215,20 @@ duplicate_string:
     ret
 .overflow:
     xor ax, ax
+    ret
+
+; Count up to CX bytes without advancing the source in SI.
+string_span:
+    mov di, si
+    jcxz .length
+.scan:
+    cmp byte [di], 0
+    je .length
+    inc di
+    loop .scan
+.length:
+    mov cx, di
+    sub cx, si
     ret
 
     times WORKER_LIBRARY_BYTES-($-$$) db 0

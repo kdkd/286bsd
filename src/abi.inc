@@ -147,6 +147,8 @@
     %define WORKER_FDOPEN_ENTRY 84
     %define WORKER_STRSTR_ENTRY 87
     %define WORKER_STRLCPY_ENTRY 90
+    %define WORKER_STRNLEN_ENTRY 93
+    %define WORKER_MEMCHR_ENTRY 96
     %define CC_DECIMAL_TARGET 0xffe9
     %define FMT_LEFT       0x01
     %define FMT_PLUS       0x02

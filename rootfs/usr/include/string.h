@@ -2,6 +2,7 @@
 #define _STRING_H_
 #include <sys/types.h>
 size_t strlen(const char *);
+size_t strnlen(const char *, size_t);
 int strcmp(const char *, const char *);
 int strncmp(const char *, const char *, size_t);
 char *strchr(const char *, int);
@@ -26,7 +27,6 @@ void *memcpy(void *, const void *, size_t);
 void *memmove(void *, const void *, size_t);
 void *memset(void *, int, size_t);
 #ifdef __ia16__
-size_t strnlen(const char *, size_t);
 char *strnstr(const char *, const char *, size_t);
 char *strcasestr(const char *, const char *);
 void *memrchr(const void *, int, size_t);
