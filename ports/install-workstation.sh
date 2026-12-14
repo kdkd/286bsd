@@ -20,7 +20,6 @@ cc -o /spool/bin/clock /usr/src/ports/extra/clock.c || exit 1
 cc -o /spool/bin/nl /usr/src/ports/extra/nl.c || exit 1
 cc -o /spool/bin/colcrt /usr/src/ports/extra/colcrt.c || exit 1
 cc -o /spool/bin/ctags /usr/src/ports/extra/ctags.c || exit 1
-mkdir -p /usr/man/man1 && cp /usr/src/ports/extra/ctags.1 /usr/man/man1/ctags.1 || exit 1
 cc -o /spool/bin/mtree /usr/src/ports/extra/mtree.c || exit 1
 mkdir -p /usr/man/man8 && cp /usr/src/ports/extra/mtree.8 /usr/man/man8/mtree.8 || exit 1
 cc -o /spool/bin/soelim /usr/src/ports/extra/soelim.c || exit 1
@@ -37,6 +36,7 @@ cc -o /spool/bin/uuencode /usr/src/ports/extra/uuencode.c || exit 1
 make -f /usr/src/ports/extra/Makefile.integrity integrity || exit 1
 cc -o /spool/bin/compress /usr/src/ports/extra/compress.c || exit 1
 cc -o /spool/bin/zcat /usr/src/ports/extra/zcat.c || exit 1
+cc -o /spool/bin/cpio /usr/src/ports/extra/cpio.c || exit 1
 cc -o /spool/bin/getopt /usr/src/ports/extra/getopt.c || exit 1
 cc -o /spool/bin/realpath /usr/src/ports/extra/realpath.c || exit 1
 cc -o /spool/bin/what /usr/src/ports/extra/what.c || exit 1

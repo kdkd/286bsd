@@ -22,7 +22,7 @@ const serverOnly = serverOutput || xtideRelease;
 const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'join', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['ar-write', 'arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'base64', 'bcd', 'caesar', 'calendar', 'clock', 'colcrt', 'column', 'comm', 'compress', 'ctags', 'diff', 'du', 'factor', 'fish', 'fortune', 'from', 'getconf', 'getopt', 'hangman', 'hd', 'htmltext', 'ident', 'install', 'lam', 'leave', 'locate', 'locate.code', 'look', 'm4', 'morse', 'mtree', 'nl', 'npxbench', 'number', 'paste', 'patch', 'patch-apply', 'pax', 'pig', 'pom', 'ppt', 'primes', 'quiz', 'random', 'realpath', 'rev', 'reversi', 'rs', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
+const extraPorts = ['ar-write', 'arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'base64', 'bcd', 'caesar', 'calendar', 'clock', 'colcrt', 'column', 'comm', 'compress', 'cpio', 'ctags', 'diff', 'du', 'factor', 'fish', 'fortune', 'from', 'getconf', 'getopt', 'hangman', 'hd', 'htmltext', 'ident', 'install', 'lam', 'leave', 'locate', 'locate.code', 'look', 'm4', 'morse', 'mtree', 'nl', 'npxbench', 'number', 'paste', 'patch', 'patch-apply', 'pax', 'pig', 'pom', 'ppt', 'primes', 'quiz', 'random', 'realpath', 'rev', 'reversi', 'rs', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
 const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'column', 'comm', 'compress', 'cron', 'crontab', 'dd', 'diff', 'dig', 'dig-response', 'du', 'expr', 'factor', 'fetch', 'fetch-data', 'fetch-http', 'finger', 'fingerd', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'gopher', 'gopherd', 'guesthttpd', 'hangman', 'hd', 'httpd', 'install', 'irc', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'pig', 'pom', 'ppt', 'primes', 'printf', 'rdate', 'rev', 'reversi', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpd', 'tftpput', 'timeserver', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
 const workstationPrograms = [...new Set([...ports, ...extraPorts, 'locate.updatedb', 'rgrep', 'tr'])];
 const serverPrograms = [...new Set([...workstationPrograms, ...serverPorts])];
@@ -310,6 +310,25 @@ async function checkCompress(command) {
   await command('cd /');
   await command('rm -r /spool/tar-out /spool/tar-input /spool/test.tar.Z');
   await command('rm /spool/sample.Z /spool/copied.Z');
+  await command('man cpio | head -n 4', '\r\nCPIO(1)');
+  await command('cd /spool');
+  await command('mkdir -p cpio-src/sub cpio-out');
+  await command("printf 'hello\\000286BSD\\377' > cpio-src/sub/item");
+  await command('chmod 755 cpio-src/sub/item');
+  await command('echo cpio-src/sub/item | cpio -o -H newc > cpio-test');
+  await command('cpio -it < cpio-test', '\r\ncpio-src/sub/item\r\n');
+  await command('cd cpio-out');
+  await command('cpio -id < ../cpio-test');
+  await command('cmp cpio-src/sub/item ../cpio-src/sub/item && test -x cpio-src/sub/item && echo cpio-ok',
+    '\r\ncpio-ok\r\n');
+  await command('cpio -id < ../cpio-test', 'cpio: archive I/O error or unsupported entry');
+  await command('echo $?', '\r\n1\r\n');
+  await command('rm cpio-src/sub/item');
+  await command('head -c 132 ../cpio-test > ../cpio-short');
+  await command('cpio -id < ../cpio-short', 'cpio: archive I/O error or unsupported entry');
+  await command('test ! -e cpio-src/sub/item && echo cpio-clean', '\r\ncpio-clean\r\n');
+  await command('cd /');
+  await command('rm -r /spool/cpio-src /spool/cpio-out /spool/cpio-test /spool/cpio-short');
   await command('halt', 'System halted', false);
 }
 
@@ -682,7 +701,7 @@ async function packagePrograms(image, seed, names, {
     await command('kill ' + reminderPid);
     await command('whatis pom', '\r\npom(6) - display the phase of the Moon\r\n');
     await command('whatis soelim', '\r\nsoelim(1) - expand roff file inclusion requests\r\n');
-    await command('man -w ctags', '\r\n/usr/man/man1/ctags.1\r\n');
+    await command('man -w ctags', '\r\n/usr/share/man/man1/ctags.1\r\n');
     await command('ctags -f - /root/hello.c', '\r\nmain\t/root/hello.c\t3\r\n');
     await command('man -w 8 mtree', '\r\n/usr/man/man8/mtree.8\r\n');
     await command('mkdir -p /usr/mtree-check/sub');

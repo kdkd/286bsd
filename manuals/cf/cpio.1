@@ -1,0 +1,22 @@
+CPIO(1)  286BSD General Commands
+
+     cpio -o [-H newc]
+     cpio -i[d]
+     cpio -it
+
+     Copy relative pathnames from standard input, one per line, into a
+     newc archive on standard output. Supply directory entries as well
+     as files when empty directories should be kept. The writer uses
+     permissions 644 for ordinary files and 755 for executables and
+     directories.
+
+     Use -it or -t to list an archive read from standard input. Use -i
+     to extract files into the current directory. Add -d to create
+     missing parent directories. Existing files are preserved.
+
+     The archive can contain regular files and directories. Each file
+     can be up to 65,535 bytes and each pathname up to 63 bytes.
+
+     find project -print | cpio -o > project.cpio
+     cpio -it < project.cpio
+     cpio -id < project.cpio

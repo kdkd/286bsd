@@ -1016,6 +1016,11 @@ Both CF images include `compress` and `zcat` for BSD `.Z` archives with
 `tar -xf` restores executable permissions on regular files. Run QEMU with
 `CF_RAM=2M` or more for `tar -cf - project | compress > project.tar.Z` and
 `zcat project.tar.Z | tar -tf -`.
+Use `find project -print | cpio -o > project.cpio` to write a newc
+archive. Run `cpio -it < project.cpio` to list it or `cpio -id < project.cpio`
+to extract it into the current directory. The CF build exchanges this
+format with other systems and preserves executable files.
+[NetBSD cpio(5)](https://man.netbsd.org/NetBSD-10.2/cpio.5#New_ASCII_Format)
 Use `base64 archive > archive.b64` to turn a binary file into copyable
 text. Run `base64 -d archive.b64 > archive.copy` to recover the bytes.
 Use `-w 0` for one unbroken stream.
