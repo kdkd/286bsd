@@ -11533,7 +11533,7 @@ async function checkNativeExpr(serial) {
     await command('cc -o /spool/checked /spool/checked.c', 'cc: wrote /spool/checked');
     await command('/spool/checked', prompt);
     await command('echo $?', '\r\n42\r\n');
-    await command('man 1 expr', 'EXPR(1)');
+    await command('man 1 expr | head -n 4', 'EXPR(1)');
   });
   writeFileSync(disk, clean);
   console.log('Passed: native expr evaluates grouping, arithmetic, comparisons and anchored matches. Signed overflow intrinsics store the wrapped result.');
