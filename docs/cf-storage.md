@@ -217,6 +217,16 @@ covering 340,672 bytes took 18.92 seconds with the cache disabled,
 The larger cache used 3 KiB more conventional RAM for its tags. A
 single 59 KiB source file took about 2.2 seconds with either cache size.
 
+With 640 KiB conventional and 6,016 KiB extended RAM, the emulated AT
+also accepted the Lo-tech card. The same ten checksums took 18.84 seconds
+and 3,024 CF sector reads with the cache disabled. With the 1 MiB EMS
+cache they took 13.04 seconds and 288 reads. The extended RAM still held
+the process arenas. [86Box IBM AT memory configuration](https://86box.readthedocs.io/en/latest/hardware/machinespecific.html#ibm-at)
+
+On that configuration, a stopped worker took 0.04 seconds to swap out
+to EMS and 0.01 seconds to resume, with no CF swap transfers. It kept
+its local and static values and the position of an open file.
+
 ## Server source index in extended RAM
 
 The optional server cache loads each source index sector when a lookup

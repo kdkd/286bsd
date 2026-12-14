@@ -563,4 +563,9 @@ The host and guest agreed on all three checksums. The first two files
 held 65,535 bytes each and the third held 53 bytes. Both runs reported
 zero ATA transfer errors. The verification removed its temporary files.
 
+The 6 MHz AT computed the SHA-256 digest of its 422-byte HTTP home page
+in 4.93 seconds from a Telnet session. A second run after a native
+`printf | colcrt` pipeline took 4.94 seconds. Both digests matched the
+host's copy of the page, and the ATA counters showed zero transfer errors.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
