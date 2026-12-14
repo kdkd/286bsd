@@ -16,7 +16,6 @@ shell_import "editor_cc_id_char", cc_id_char
 shell_import "editor_cc_source", cc_source
 shell_import "editor_cmd_cat_raw", cmd_cat_raw
 shell_import "editor_cmd_cd", cmd_cd
-shell_import "editor_cmp_usage", cmp_usage
 shell_import "editor_contains_text", contains_text
 shell_import "editor_copy_string", copy_string
 shell_import "editor_dir_nonempty", dir_nonempty

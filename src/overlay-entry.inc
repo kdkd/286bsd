@@ -134,7 +134,7 @@ overlay_command cmd_dot, CF_FILES_OVERLAY, overlay_dot
 overlay_command script_child_frame, CF_FILES_OVERLAY, overlay_child_frame
 overlay_command script_dot_finish, CF_FILES_OVERLAY, overlay_dot_finish
 overlay_command script_read_error, CF_FILES_OVERLAY, overlay_script_read_error
-overlay_command cmd_return, 5, overlay_return
+overlay_command cmd_return, CF_FILES_OVERLAY, overlay_return
 overlay_command cmd_eval, 3, overlay_eval
 overlay_command cmd_exec, 3, overlay_exec
 overlay_command cmd_trap, 5, overlay_trap
@@ -231,8 +231,8 @@ overlay_command script_store_exec_args, 5, overlay_script_exec_args
 overlay_command script_parse_operand, 5, overlay_script_operand
 overlay_command script_open_stdin, 5, overlay_script_open_stdin
 overlay_command script_pin_input, 5, overlay_script_pin_input
-overlay_command script_case_stdin, 5, overlay_case_stdin
-overlay_command script_select_stdin, 5, overlay_select_stdin
+overlay_command script_case_stdin, CF_FILES_OVERLAY, overlay_case_stdin
+overlay_command script_select_stdin, CF_FILES_OVERLAY, overlay_select_stdin
 overlay_command function_collect, CF_FILES_OVERLAY, overlay_function_collect
 overlay_command function_prepare, CF_FILES_OVERLAY, overlay_function_prepare
 overlay_command function_store, 5, overlay_function_store
@@ -255,7 +255,7 @@ script_validate_shebang:
     ret
 
 overlay_command script_print_usage, 2, overlay_script_usage
-overlay_command script_exit_status, 5, overlay_script_exit
+overlay_command script_exit_status, CF_FILES_OVERLAY, overlay_script_exit
 %ifdef CF_NATIVE_SOCKETS
 overlay_command cmd_inetd, 3, overlay_inetd
 overlay_command cmd_traceroute, 3, overlay_traceroute

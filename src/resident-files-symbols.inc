@@ -27,3 +27,7 @@ resident_symbol "overlay_wc", overlay_wc
 resident_symbol "overlay_which", overlay_which
 resident_symbol "overlay_function_collect", overlay_function_collect
 resident_symbol "overlay_function_prepare", overlay_function_prepare
+resident_symbol "overlay_return", overlay_return
+resident_symbol "overlay_script_exit", overlay_script_exit
+resident_symbol "overlay_case_stdin", overlay_case_stdin
+resident_symbol "overlay_select_stdin", overlay_select_stdin

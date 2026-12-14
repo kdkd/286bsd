@@ -16,12 +16,10 @@ resident_symbol "overlay_end_group_substitution", overlay_end_group_substitution
 resident_symbol "overlay_parse_operators", overlay_parse_operators
 resident_symbol "overlay_scan_substitution", overlay_scan_substitution
 resident_symbol "overlay_read", overlay_read
-resident_symbol "overlay_return", overlay_return
 resident_symbol "overlay_script_args", overlay_script_args
 resident_symbol "overlay_script_exec_args", overlay_script_exec_args
 resident_symbol "overlay_script_operand", overlay_script_operand
 resident_symbol "overlay_script_control", overlay_script_control
-resident_symbol "overlay_script_exit", overlay_script_exit
 resident_symbol "overlay_script_here", overlay_script_here
 resident_symbol "overlay_script_result", overlay_script_result
 resident_symbol "overlay_set", overlay_set
@@ -32,6 +30,4 @@ resident_symbol "overlay_trap_take", overlay_trap_take
 resident_symbol "overlay_unset", overlay_unset
 resident_symbol "overlay_script_open_stdin", overlay_script_open_stdin
 resident_symbol "overlay_script_pin_input", overlay_script_pin_input
-resident_symbol "overlay_case_stdin", overlay_case_stdin
-resident_symbol "overlay_select_stdin", overlay_select_stdin
 resident_symbol "overlay_function_store", overlay_function_store

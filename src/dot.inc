@@ -258,6 +258,70 @@ overlay_script_read_error:
     say dot_read_error
     ret
 
+overlay_return:
+    cmp byte [U(script_active)], 0
+    je .outside
+    call eval_note_return
+    jnc script_unwind
+.outside:
+    say script_no_return
+    mov ax, 1
+    ret
+script_no_return db "return: outside a script",13,10,0
+
+overlay_script_exit:
+    cmp byte [U(script_active)], 3
+    jne script_unwind
+    mov byte [U(dot_exit)], 1
+script_unwind:
+    mov byte [U(script_stop)], 1
+    cmp byte [si], 0
+    je .status
+    mov di, U(var_value)
+    call shell_decode_word
+    jc .invalid
+    mov byte [di], 0
+    call skip_spaces
+    cmp byte [si], 0
+    jne .invalid
+    mov si, U(var_value)
+    call shell_signed_integer
+    jc .invalid
+    xor ah, ah
+    ret
+.status:
+    mov ax, [U(last_status)]
+    ret
+.invalid:
+    say script_bad_exit
+    mov ax, 2
+    ret
+
+script_bad_exit db "exit: invalid status",13,10,0
+
+overlay_case_stdin:
+    xor ax, ax
+    mov [U(script_depth)], ax
+    mov [U(script_loop_next)], ax
+    mov [U(script_cr)], al
+    mov [U(script_exit_trap)], al
+    mov si, [U(case_pipe_fd)]
+overlay_select_stdin:
+    mov bx, si
+    xor ax, ax
+    mov [U(fat_block_index)], ax
+    mov [U(fat_block_index)+2], ax
+    mov dx, U(fat_block_index)
+    mov cx, SEEK_CUR
+    sys SYS_LSEEK32
+    test ax, ax
+    js .ready
+    mov [U(src_handle)], bx
+    mov word [U(stream_read)], U(script_stdin_chunk)
+    mov byte [U(script_parse)], 1
+.ready:
+    ret
+
 %include "script-store-args.inc"
 script_store_arg_list dot_store_args
 

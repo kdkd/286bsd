@@ -137,7 +137,6 @@ shell_import "language_var_expansion_error", var_expansion_error
 shell_import "language_var_assignment_error", var_assignment_error
 shell_import "language_var_lineno", var_lineno
 shell_import "language_long_eval_line", long_eval_line
-shell_import "language_eval_note_return", eval_note_return
 shell_import "language_script_loop_end", script_loop_end
 shell_import "language_script_loop_index", script_loop_index
 shell_import "language_script_loop_inline", script_loop_inline

@@ -192,3 +192,7 @@ shell_import "files_IF_SKIP", IF_SKIP
 shell_import "files_script_input_snapshot", script_input_snapshot
 shell_import "files_PIPE_STATE_BYTES", PIPE_STATE_BYTES
 shell_import "files_script_results", script_results
+shell_import "files_case_pipe_fd", case_pipe_fd
+shell_import "files_eval_note_return", eval_note_return
+shell_import "files_script_exit_trap", script_exit_trap
+shell_import "files_shell_signed_integer", shell_signed_integer

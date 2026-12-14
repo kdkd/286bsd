@@ -338,6 +338,7 @@ cmp_print_octal:
 
 cmp_diff_byte db " differ: byte ",0
 cmp_diff_line db ", line ",0
+cmp_usage db "usage: cmp [-l | -s] FILE1 FILE2",13,10,0
 cmp_eof db "cmp: EOF on ",0
 cmp_first_name dw 0
 cmp_second_name dw 0
