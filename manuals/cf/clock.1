@@ -1,0 +1,19 @@
+CLOCK(1)              286BSD General Commands              CLOCK(1)
+
+NAME
+     clock - display a digital UTC clock
+
+SYNOPSIS
+     clock [seconds]
+
+DESCRIPTION
+     Clock reads the hardware clock once per second. It displays large
+     digits on a terminal and prints HH:MM:SS UTC when redirected or
+     when TERM is dumb.
+
+     With no argument, the terminal display runs until Ctrl-C and plain
+     output prints once. Supply a number from 1 to 3600 for a fixed
+     number of readings. Try clock 5 for a five-frame display.
+
+SEE ALSO
+     date(1), ntpdate(8)

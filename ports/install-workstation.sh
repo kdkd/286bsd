@@ -16,6 +16,7 @@ cc -o /spool/bin/lam /usr/src/ports/extra/lam.c || exit 1
 cc -o /spool/bin/from /usr/src/ports/extra/from.c || exit 1
 cc -o /spool/bin/ar-write /usr/src/ports/extra/ar-write.c || exit 1
 cc -o /spool/bin/leave /usr/src/ports/extra/leave.c || exit 1
+cc -o /spool/bin/clock /usr/src/ports/extra/clock.c || exit 1
 cc -o /spool/bin/nl /usr/src/ports/extra/nl.c || exit 1
 cc -o /spool/bin/colcrt /usr/src/ports/extra/colcrt.c || exit 1
 cc -o /spool/bin/ctags /usr/src/ports/extra/ctags.c || exit 1

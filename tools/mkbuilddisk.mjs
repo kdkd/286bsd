@@ -589,8 +589,9 @@ function writeSourceTree(fd, {
     file('README.md', '/usr/src/README.md');
     tree('docs', '/usr/src/docs', path => {
       if (!cfWide) return path === '/usr/src/docs/command-tour.md';
-      // Packaged hardware test records are available alongside the images.
-      return !portBin || (path !== '/usr/src/docs/at-demo.md' && path !== '/usr/src/docs/ibm-at-transcript.txt');
+      // Keep build instructions on the image and development records in the checkout.
+      return !portBin || (path !== '/usr/src/docs/at-demo.md' && path !== '/usr/src/docs/backlog.md' &&
+        path !== '/usr/src/docs/ibm-at-transcript.txt');
     });
     tree('src', '/usr/src/sys/kern', path => path !== '/usr/src/sys/kern/BSDmakefile.server');
     if (shellIncludes.length) tree('examples', '/usr/src/examples');

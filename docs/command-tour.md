@@ -486,6 +486,9 @@ worker count. [FreeBSD load-average calculation](https://cgit.freebsd.org/src/tr
 `date` reads the AT clock. On the disk-loaded shell, use `date '+%F %R'`
 for an ISO date and time through the minute. Formats accept `%Y`, `%y`, `%m`,
 `%d`, `%H`, `%M`, `%S`, `%F`, `%R`, `%T`, and `%%`.
+Run `clock` for a large UTC clock on an ANSI terminal. Press Ctrl-C to
+exit, or supply a duration such as `clock 5`. When redirected or run
+with `TERM=dumb`, it prints plain time stamps.
 
 The shell supports pipelines of up to eight commands on split-shell CF
 images and four on floppy images. It supports `<`, `>`, and `>>`, small scripts

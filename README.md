@@ -46,8 +46,9 @@ base filesystem is read-only and files created in RAM disappear on reset.
 ### Start from FreeDOS
 
 Use a FAT16 CF card or hard disk that already boots FreeDOS. Copy the
-pair you want to its root directory. Files in the XTIDE archive are at
-the top level. In the full archive they are in `build/`.
+pair you want to its root directory. Allow 13 MiB of free space for each
+pair. Files in the XTIDE archive are at the top level. In the full archive
+they are in `build/`.
 
 | Use | Files | DOS command |
 | --- | --- | --- |
@@ -69,6 +70,7 @@ loopback.
 
 See the installation guide and the serial, VGA, and Telnet walkthrough.
 [FreeDOS and CF instructions](docs/dos-cf.md)
+[Keep writable files when updating a CF image](docs/dos-cf.md#preserve-files-when-updating-a-cf-image)
 [Physical IBM AT demo](docs/at-demo.md)
 
 ## What to try
@@ -85,7 +87,8 @@ reversi
 ```
 
 Try `pico notes.txt` or `vi notes.txt` to edit a file. Use `man sh` for
-shell commands and `top` or `vmstat -s` to watch the machine.
+shell commands and `top` or `vmstat -s` to watch the machine. Run
+`clock 5` on a populated disk image for a large terminal clock.
 Boot the server in QEMU and run
 `desk` in its VGA window for the desktop. On the populated disk image,
 `zrun /usr/midnight.z3` starts the bundled text adventure.

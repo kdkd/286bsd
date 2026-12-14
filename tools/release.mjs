@@ -22,7 +22,7 @@ const serverOnly = serverOutput || xtideRelease;
 const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'join', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['ar-write', 'arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'base64', 'bcd', 'caesar', 'calendar', 'colcrt', 'column', 'comm', 'compress', 'ctags', 'diff', 'du', 'factor', 'fish', 'fortune', 'from', 'getconf', 'getopt', 'hangman', 'hd', 'htmltext', 'ident', 'install', 'lam', 'leave', 'locate', 'locate.code', 'look', 'm4', 'morse', 'mtree', 'nl', 'npxbench', 'number', 'paste', 'patch', 'patch-apply', 'pax', 'pig', 'pom', 'ppt', 'primes', 'quiz', 'random', 'realpath', 'rev', 'reversi', 'rs', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
+const extraPorts = ['ar-write', 'arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'base64', 'bcd', 'caesar', 'calendar', 'clock', 'colcrt', 'column', 'comm', 'compress', 'ctags', 'diff', 'du', 'factor', 'fish', 'fortune', 'from', 'getconf', 'getopt', 'hangman', 'hd', 'htmltext', 'ident', 'install', 'lam', 'leave', 'locate', 'locate.code', 'look', 'm4', 'morse', 'mtree', 'nl', 'npxbench', 'number', 'paste', 'patch', 'patch-apply', 'pax', 'pig', 'pom', 'ppt', 'primes', 'quiz', 'random', 'realpath', 'rev', 'reversi', 'rs', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
 const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'column', 'comm', 'compress', 'cron', 'crontab', 'dd', 'diff', 'du', 'expr', 'factor', 'fetch', 'fetch-data', 'fetch-http', 'finger', 'fingerd', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'gopher', 'gopherd', 'guesthttpd', 'hangman', 'hd', 'httpd', 'install', 'irc', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'pig', 'pom', 'ppt', 'primes', 'printf', 'rdate', 'rev', 'reversi', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpd', 'tftpput', 'timeserver', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
 const workstationPrograms = [...new Set([...ports, ...extraPorts, 'locate.updatedb', 'rgrep', 'tr'])];
 const serverPrograms = [...new Set([...workstationPrograms, ...serverPorts])];
@@ -213,6 +213,17 @@ async function runInstaller(command, line) {
   return log;
 }
 
+async function checkClock(command) {
+  const frame = await command('clock 1', '\r\nUTC\r\n');
+  assert.match(frame, /\x1b\[2J\x1b\[H/);
+  assert.match(frame, /---/);
+  const piped = await command('clock | cat');
+  assert.match(piped, /\r\n\d{2}:\d{2}:\d{2} UTC\r\nat286% /);
+  await command('clock 3601', 'usage: clock');
+  await command('echo $?', '\r\n2\r\n');
+  await command('man -w clock', '\r\n/usr/share/man/man1/clock.1\r\n');
+}
+
 async function checkDigests(command) {
   for (const input of ['', 'abc', 'x'.repeat(56), 'x'.repeat(64)]) {
     const digest = createHash('sha256').update(input).digest('hex');
@@ -342,6 +353,7 @@ async function installWorkstation(image) {
     await command('which /spool/bin/rev', '\r\n/spool/bin/rev\r\n');
     await command('which locate.updatedb', '\r\n/spool/bin/locate.updatedb\r\n');
     await command('which rgrep', '\r\n/spool/bin/rgrep\r\n');
+    await checkClock(command);
     await command('npxbench 4096', '\r\nx87: 4096 roots, checksum 8966\r\n');
     await command('sievebench', '\r\nSieve passes 32, checksum 64\r\n');
     await command('pmcheck', 'Protected mode active at privilege level 3.');
@@ -862,6 +874,7 @@ try {
   }, '1M', true);
   await bootImage(serverImage, async (command) => {
     if (xtideRelease) await command('cat /root/rc.conf', '\r\nifconfig_ne0=DHCP\r\n');
+    await checkClock(command);
     await command('netstat', 'udp   *.514');
     await command('npxbench 4096', '\r\nx87: 4096 roots, checksum 8966\r\n');
     await command('sievebench', '\r\nSieve passes 32, checksum 64\r\n');
