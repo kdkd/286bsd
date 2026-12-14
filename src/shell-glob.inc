@@ -248,6 +248,9 @@ shell_glob glob_path_match, 1, 0
 %unmacro shell_glob 3
 glob_pattern equ cc_source
 glob_records equ glob_pattern+2*LINE_MAX+1
+%if glob_records+(LINE_MAX/3+1)*(FILE_NAME+2) > var_value
+    %error Shell pathname expansion overlaps the variable value buffer
+%endif
 glob_word dw 0
 glob_word_end dw 0
 glob_prefix dw 0

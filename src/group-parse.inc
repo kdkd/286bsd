@@ -1,5 +1,6 @@
 ; Return the closing delimiter in AX and the following byte in SI.
-; A zero AX denotes invalid syntax. BP holds the nested delimiter types,
+; A zero AX denotes invalid or incomplete syntax. CL holds the needed
+; separator for an incomplete group. BP holds the nested delimiter types,
 ; with the low bit set for braces and a leading one as a depth sentinel.
 overlay_group_end:
     push bp
@@ -15,6 +16,7 @@ overlay_group_end:
     xor al, al
 .command:
     call skip_spaces
+    je .need_command
     call script_group_start
     jc .open
     cmp byte [si], ')'
@@ -42,6 +44,8 @@ overlay_group_end:
     je .word_paren
     test al, al
     jnz .command
+    test dl, dl
+    jz .need_separator
     jmp .bad
 .fresh_paren:
     cmp al, ';'
@@ -71,7 +75,13 @@ overlay_group_end:
     jc .bad
     test al, al
     jnz .command
-    jmp .bad
+    jmp .need_separator
+.need_command:
+    mov cl, ' '
+    jmp .incomplete
+.need_separator:
+    mov cl, ';'
+    jmp .incomplete
 .outer:
     call group_skip_redirect
     jnc .matched
@@ -92,6 +102,8 @@ overlay_group_end:
     cmp byte [si+1], '|'
     jne .matched
 .bad:
+    xor cl, cl
+.incomplete:
     xor di, di
 .matched:
     mov ax, di

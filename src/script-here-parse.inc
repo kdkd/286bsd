@@ -129,12 +129,13 @@ script_here_continuation:
     clc
     ret
 
-; Continue after pipeline and list operators, escapes, and open quotes.
+; Continue after pipeline and list operators, escapes, open quotes and groups.
 ; Here-document bodies still use the physical line reader directly.
 script_join_lines:
     push si
 .line:
     call script_strip_comment
+    mov byte [U(script_group_join)], 0
     mov bl, 92
     call script_find_marker.comment_command
     mov ah, 0
@@ -142,9 +143,12 @@ script_join_lines:
     test dl, dl
     jz .done
     mov ah, 10
-    cmp dl, '|'
+    cmp dl, ';'
+    je .separator
+    cmp dl, ' '
     jne .check_end
-    mov ah, ' '
+.separator:
+    mov ah, dl
 .check_end:
     cmp word [U(script_end)], U(script_chunk)
     je .end_of_file
@@ -196,10 +200,8 @@ script_join_lines:
     push si
     jmp .line
 .end_of_file:
-    cmp ah, ' '
-    je .done
-    test ah, ah
-    jnz .unfinished
+    cmp ah, 10
+    je .unfinished
 .done:
     pop si
     clc
@@ -386,7 +388,7 @@ script_find_marker:
     cmp byte [si], 0
     jne .not_final_operator
     pop ax
-    mov dl, '|'
+    mov dl, ' '
     jmp .missing
 .not_final_operator:
     pop si
@@ -394,6 +396,21 @@ script_find_marker:
     inc si
 .comment_command:
     call skip_spaces
+    cmp bl, 92
+    jne .command_kind
+    call script_group_start
+    jnc .command_kind
+    ; Skip a complete group or remember how to continue it after this line.
+    push si
+    push bx
+    call overlay_group_end
+    pop bx
+    pop di
+    test ax, ax
+    jnz .resume_scan
+    mov [U(script_group_join)], cl
+    mov si, di
+.command_kind:
     push si
     push bx
     call command_list_raw
@@ -420,13 +437,14 @@ script_find_marker:
     jmp script_find_marker
 .after_substitution:
     pop bx
+.resume_scan:
     xor dx, dx
     xor cx, cx
     mov di, si
     jmp .scan
 .literal:
     xor dx, dx
-    jmp .missing
+    jmp .not_group
 .redirect:
     lea di, [si+1]
     jmp .boundary
@@ -452,6 +470,12 @@ script_find_marker:
     dec si
     jmp .found
 .missing:
+    cmp bl, 92
+    jne .not_group
+    test dl, dl
+    jnz .not_group
+    mov dl, [U(script_group_join)]
+.not_group:
     stc
     ret
 .next:
@@ -462,6 +486,7 @@ script_find_marker:
     ret
 
 script_here_capture db 0
+script_group_join db 0
 script_here_expand db 0
 script_here_tabs db 0
 script_here_error db "sh: invalid, incomplete, or oversized here-document",13,10,0

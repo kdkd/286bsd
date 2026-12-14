@@ -7105,6 +7105,17 @@ async function checkSubshellGroups(serial) {
       'echo spill-status=$?',
       '(echo preserved; echo blocked|cat) | grep preserved', '',
     ].join('\n')],
+    ['scope-lines.sh', [
+      'BASE=outside',
+      '(BASE=hidden # inside the subshell',
+      ' echo "quoted', 'newline"',
+      ') && {',
+      ' echo outer=$BASE',
+      ' { echo nested-lines', ' }',
+      ' false ||', '   echo continued-lines',
+      '}',
+      'echo group-status=$?', '',
+    ].join('\n')],
     ['scope-data', 'x'.repeat(1536)],
   ];
   try {
@@ -7131,6 +7142,9 @@ async function checkSubshellGroups(serial) {
         assert.ok(piped.includes('\r\n' + line + '\r\n'), piped);
       }
       assert.doesNotMatch(piped, /\r\n(?:other|blocked)\r\n/);
+      const continued = await command('sh /spool/scope-lines.sh', '\r\ngroup-status=0\r\n');
+      assert.match(continued, /\r\nquoted\r\nnewline\r\nouter=outside\r\nnested-lines\r\ncontinued-lines\r\n/);
+      assert.doesNotMatch(continued, /invalid|exceeds|unfinished/);
       for (const bad of ['(', '(true; }', '({ echo missing; )', '(echo skipped &&)', ')']) {
         const invalid = await command('echo skipped; ' + bad, 'invalid shell group');
         assert.doesNotMatch(invalid, /\r\nskipped\r\n/);
