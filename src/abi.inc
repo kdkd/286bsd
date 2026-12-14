@@ -145,6 +145,8 @@
     %define WORKER_FSEEK32_ENTRY 78
     %define WORKER_FTELL32_ENTRY 81
     %define WORKER_FDOPEN_ENTRY 84
+    %define WORKER_STRSTR_ENTRY 87
+    %define WORKER_STRLCPY_ENTRY 90
     %define CC_DECIMAL_TARGET 0xffe9
     %define FMT_LEFT       0x01
     %define FMT_PLUS       0x02

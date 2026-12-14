@@ -5716,6 +5716,11 @@ async function checkStringRoutines(serial) {
     'if (memcmp("A\\000B","A\\000C",3)>=0) return 6;',
     'if (memcmp("\\377","\\001",1)<=0 || memcmp("a","b",0)) return 7;',
     'if (memcmp(row,"a\\000bc\\377x",6)) return 8;',
+    'memset(row,88,sizeof row);',
+    'if (strlcpy(row,"abcd",3)!=4 || strcmp(row,"ab") || row[3]!=88) return 9;',
+    'if (strlcpy(row,"abc",sizeof row)!=3 || strcmp(row,"abc") || row[4]!=88) return 10;',
+    'if (strlcpy(row,"d",1)!=1 || row[0]!=0 || row[1]!=98) return 11;',
+    'if (strlcpy(0,"abcd",0)!=4 || strlcpy(row,"",sizeof row) || row[1]!=98) return 12;',
     'puts(strstr("xxfound suffix","found"));',
     'return 42;',
     '}', '',
@@ -5728,7 +5733,7 @@ async function checkStringRoutines(serial) {
     await command('echo $?', '\r\n42\r\n');
   });
   writeFileSync(disk, clean);
-  console.log('Passed: native strstr, memchr, and memcmp handle overlapping matches, binary bytes, and zero lengths.');
+  console.log('Passed: native string and memory routines handle overlapping matches, binary bytes, and bounded copies.');
 }
 
 async function checkSortUnique(serial) {

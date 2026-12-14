@@ -141,6 +141,9 @@ The ROM tree exposes the actual startup bytes in `/lib/crt0.o`
 and the runtime routines `puts`, `fputs`, `putchar`, `getchar`, `atoi`,
 `strlen`, `strcmp`, and `sleep` in `/lib/libc.a`. The compiler binds those
 routines directly. String routines accept literals and `argv[index]`.
+The disk-loaded `strlcpy(dst, src, size)` returns the source length.
+A return value of at least `size` signals truncation. A size of zero
+measures the source. `strlcpy` and `strstr` use the shared worker library.
 `fputs` accepts `stdout`, and disk-loaded builds also accept `stderr`.
 On disk-loaded builds, `getc(stdin)` and `fgetc(stdin)` read the same
 standard input stream as `getchar()`.

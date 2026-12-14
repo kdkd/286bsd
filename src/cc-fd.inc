@@ -354,12 +354,12 @@ cc_strrchr_code:
 .end:
 
 cc_strstr_code:
-    db .end-.first
-.first:
-    pop dx
-    pop bx
-    worker_strstr
-.end:
+    db 5, 0x9a
+    dw WORKER_STRSTR_ENTRY, WORKER_LIBRARY_SELECTOR
+
+cc_strlcpy_code:
+    db 5, 0x9a
+    dw WORKER_STRLCPY_ENTRY, WORKER_LIBRARY_SELECTOR
 
 cc_logwrite_code:
     db .end-.first
@@ -1146,6 +1146,7 @@ cc_fd_calls:
     cc_builtin_inline "getdirentries", cc_getdirentries_code, CC_ARGS_NPNP
     cc_builtin_inline "vga", cc_vga_code, CC_ARGS_NPNNN
     cc_builtin_inline "memcmp", cc_memcmp_code, CC_ARGS_PPN
+    cc_builtin_inline "strlcpy", cc_strlcpy_code, CC_ARGS_PPN
 %endif
 %ifdef CF_NATIVE_SOCKETS
     cc_builtin_inline "resolve", cc_resolve_code, CC_ARGS_PP
