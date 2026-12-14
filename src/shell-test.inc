@@ -89,6 +89,10 @@ test_unary:
     je .executable
     cmp al, 's'
     je .size
+    cmp al, 'L'
+    je test_no
+    cmp al, 'h'
+    je test_no
     jmp test_invalid
 .empty:
     cmp byte [si], 0
@@ -179,18 +183,43 @@ test_unary:
     jnz test_yes
     jmp test_no
 
+test_nonempty:
+    cmp byte [si], 0
+    je test_no
+test_yes:
+    xor ax, ax
+    jmp test_result
+test_no:
+    mov ax, 1
+test_result:
+    xor al, [U(test_negate)]
+    ret
+test_bad_syntax:
+    say test_usage
+test_invalid:
+    mov ax, 2
+    ret
+
 test_binary:
     mov si, [bx+2]
-    cmp word [si], '='
-    je .equal
-    cmp word [si], '!='
-    jne .numeric
-    cmp byte [si+2], 0
-    jne test_invalid
+    call test_string_operator
+    jnc .numeric
+    cmp ax, '!='
+    jne .string
     xor byte [U(test_negate)], 1
-.equal:
+.string:
     mov si, [bx]
     mov di, [bx+4]
+    cmp al, '<'
+    je .less
+    cmp al, '>'
+    jne .equal
+    xchg si, di
+.less:
+    call same
+    jb test_yes
+    jmp test_no
+.equal:
     call same
     je test_yes
     jmp test_no
@@ -323,23 +352,6 @@ shell_terminal_descriptor:
     ret
 .yes:
     xor ax, ax
-    ret
-
-test_nonempty:
-    cmp byte [si], 0
-    je test_no
-test_yes:
-    xor ax, ax
-    jmp test_result
-test_no:
-    mov ax, 1
-test_result:
-    xor al, [U(test_negate)]
-    ret
-test_bad_syntax:
-    say test_usage
-test_invalid:
-    mov ax, 2
     ret
 
 test_numbers dw 'eq', 'ne', 'lt', 'le', 'gt', 'ge'

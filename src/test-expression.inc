@@ -133,14 +133,8 @@ test_factor:
 
 ; An explicit binary test takes precedence over a unary-looking operand.
 test_binary_probe:
-    cmp word [si], '='
-    je .present
-    cmp word [si], '!='
-    jne .word
-    cmp byte [si+2], 0
-    je .present
-    jmp .absent
-.word:
+    call test_string_operator
+    jc .present
     cmp byte [si], '-'
     jne .absent
     cmp byte [si+3], 0
@@ -160,3 +154,21 @@ test_binary_probe:
 .absent:
     clc
     ret
+
+; Return a complete string comparison operator in AX.
+test_string_operator:
+    mov ax, [si]
+    cmp ax, '='
+    je test_binary_probe.present
+    cmp ax, '<'
+    je test_binary_probe.present
+    cmp ax, '>'
+    je test_binary_probe.present
+    cmp ax, '=='
+    je .double
+    cmp ax, '!='
+    jne test_binary_probe.absent
+.double:
+    cmp byte [si+2], 0
+    je test_binary_probe.present
+    jmp test_binary_probe.absent

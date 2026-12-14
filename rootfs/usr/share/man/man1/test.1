@@ -8,18 +8,16 @@ SYNOPSIS
      [ [!] expression ]
 
 DESCRIPTION
-     A single string is true when nonempty. Use -n and -z to test for
-     nonempty and empty strings. Use = and != to compare strings.
+     A single string is true when nonempty. Use -n for nonempty and -z
+     for empty. Compare strings with =, ==, !=, '<' or '>'.
 
      Compare signed 16-bit integers with -eq, -ne, -lt, -le, -gt or -ge.
      Use -e for existence, -d for a directory, -f for a regular file,
      -r for a readable path, -s for a nonempty file and -x for a native
      executable or system command.
-     Use -w for a writable file, directory or device. The CF spool,
-     /tmp, and your home support writes. Stock root files and /mnt/dos
-     are read-only.
-     Use -c for a character device, or -t FD to check whether a standard
-     descriptor is attached to the terminal after shell redirections.
+     Use -w for a writable path and -c for a character device. Use -t FD
+     for a descriptor attached to the terminal after redirects.
+     The symbolic link tests -h and -L are false on these filesystems.
      Use FILE1 -nt FILE2 or FILE1 -ot FILE2 to test whether a path is
      newer or older. Both paths must have a recorded modification time.
 
