@@ -593,6 +593,20 @@ read-only copy byte for byte. HTTP returned 200 and the ATA driver
 reported zero transfer errors.
 [Serial and Telnet transcript](ibm-at-transcript.txt)
 
+The AT booted the next verified release with
+`ZDXNET.COM /B:9600 /I:ZDXNEW.IMG`. The `ZDW` pair remains available
+for rollback. The new image mounted writable `/usr` and the DOS card,
+obtained its DHCP lease, and set the clock within two seconds of the
+serial bridge. It kept the existing Lua demo and syslog history. Native
+`cc` built the sixteen-argument test, and `/lib/cpp`, `gzip`, and `fetch`
+were available from the new system. The standard HTTP page returned 200.
+
+A Telnet guest then compiled the optional `httpfiles` server in 4.63
+seconds and ran it on a separate port. It served an exact 65,535-byte
+file, answered `HEAD`, and rejected an out-of-range request with 416.
+It served the remaining 32,766 bytes from offset 32,769 in 2.09 seconds.
+The ATA driver reported zero transfer errors.
+
 A Telnet guest built both versions of `m4` on the 6 MHz AT. Expanding
 a 29,927-byte file with output sent to `/dev/null` took 24.54 seconds
 before buffering and 12.82 seconds after it. The corresponding
