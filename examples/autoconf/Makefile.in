@@ -1,4 +1,5 @@
 CC=@CC@
+CPP=@CPP@
 DEFS=@DEFS@
 HOST=@host@
 INSTALL=@INSTALL@

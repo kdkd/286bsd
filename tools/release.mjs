@@ -1112,7 +1112,6 @@ try {
     for (const name of ['configure', 'Makefile.in', 'hello.c', 'config.guess', 'config.sub', 'install-sh']) {
       await command('cp /usr/src/examples/autoconf/' + name + ' .');
     }
-    await command("export CPP='cc -E'");
     await command('chmod +x configure');
     await command('export PATH=.:$PATH');
     await command('command -v configure', '\r\n./configure\r\n');
@@ -1121,12 +1120,14 @@ try {
     assert.match(configured, /checking whether the C compiler \(cc +\) works\.\.\. yes/);
     assert.ok(configured.includes('checking host system type... i286-local-286bsd' + version));
     assert.match(configured, /checking for a BSD compatible install\.\.\. \/usr\/local\/bin\/install -c/);
+    assert.match(configured, /checking how to run the C preprocessor\.\.\. \/lib\/cpp/);
     assert.match(configured, /checking for string\.h\.\.\. yes/);
     assert.match(configured, /checking for sys\/stat\.h\.\.\. yes/);
     assert.match(configured, /checking for sys\/mman\.h\.\.\. no/);
     assert.match(configured, /checking size of int\.\.\. 2/);
     assert.match(configured, /checking size of char \*\.\.\. 2/);
     await command("grep '^HOST=' Makefile", '\r\nHOST=i286-local-286bsd' + version + '\r\n');
+    await command("grep '^CPP=' Makefile", '\r\nCPP=/lib/cpp\r\n');
     await command('make', 'cc: wrote buildhello');
     await command('./buildhello', '\r\nConfigured value 286\r\nConfigured C sizes: int 2, char * 2\r\n');
     await command('echo $?', '\r\n0\r\n');

@@ -40,6 +40,7 @@
 /usr/bin basename basename
 /usr/bin cc cc
 /usr/bin cpp cpp CF_COMMAND_OVERLAYS
+/lib cpp cpp CF_COMMAND_OVERLAYS
 /usr/bin dirname dirname
 /usr/bin env env
 /usr/bin printenv printenv CF_COMMAND_OVERLAYS

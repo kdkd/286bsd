@@ -793,18 +793,27 @@ system_unpack_name:
     mov dx, ax
 .decode:
     call .code
+    test al, al
+    jz .end
+    cmp al, 27
+    jae .special
+    add al, 'a'-1
+.store:
+    stosb
+    jmp .decode
+.special:
     cmp al, 31
     je .extended
-    mov bx, U(system_path_alphabet)
+    mov bx, U(system_path_punctuation)-27
     jmp .emit
 .extended:
     call .code
     mov bx, U(system_path_extension)
 .emit:
     xlatb
+    jmp .store
+.end:
     stosb
-    test al, al
-    jnz .decode
     pop dx
     pop cx
     pop bx

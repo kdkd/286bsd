@@ -2908,6 +2908,7 @@ async function checkPreprocessorOutput(command) {
   await command(`cmp ${output} /spool/from-cpp.c`, prompt);
   await command('echo $?', '\r\n0\r\n');
   await command("echo 'VALUE' | cpp -DVALUE=37 -", '\r\n37');
+  await command("echo 'VALUE' | /lib/cpp -DVALUE=38 -", '\r\n38');
   await command(`cc ${output}`, 'bytes of 80286 code');
   await command('./a.out', 'macro"line\r\nWORD');
   await command('echo $?', '\r\n42\r\n');

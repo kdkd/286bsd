@@ -358,7 +358,7 @@ function assembly(resident = false) {
   }
   out.push('system_files_end:');
   out.push('    dw 0', ...variant('CF_COMMAND_OVERLAYS', [
-    `system_path_alphabet db 0,"${pathAlphabet}"`,
+    `system_path_punctuation db "${pathAlphabet.slice(26)}"`,
     `system_path_extension db "${pathExtension}"`,
     `system_manual_suffixes db "${manualSuffixes}"`,
     'system_manual_suffixes_end:',

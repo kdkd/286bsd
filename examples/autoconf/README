@@ -11,7 +11,6 @@ into writable storage. The release includes expr, tr, and install.
     cp /usr/src/examples/autoconf/config.guess .
     cp /usr/src/examples/autoconf/config.sub .
     cp /usr/src/examples/autoconf/install-sh .
-    export CPP='cc -E'
     sh configure --prefix=/usr/local
     make
     ./buildhello
@@ -23,8 +22,8 @@ Configure detects the local host type, finds cc and install, and creates
 Makefile through config.status. DESTDIR stages the executable under
 writable storage with the selected installation prefix.
 The Makefile records the host type i286-local-286bsd5.40 on release 5.40.
-It checks for string.h, sys/stat.h, and the optional sys/mman.h. Set CPP
-explicitly because the generator's automatic probe requires assert.h.
+It finds the preprocessor at /lib/cpp and checks for string.h,
+sys/stat.h, and the optional sys/mman.h.
 Configure builds and runs programs to measure int and char pointers.
 The C program checks that the header definitions, sizes, and BSD286_DEMO
 reach the compiler through Makefile.
