@@ -224,6 +224,19 @@ wc_read_file:
     call stream_open
     jc .buffered
     pop si
+%ifdef CF_COMMAND_OVERLAYS
+    ; Plain named files can use their size. Inherited descriptors must
+    ; still be consumed so the next command sees the advanced offset.
+    cmp byte [U(wc_flags)], 4
+    jne .scan
+    cmp si, U(descriptor_input_name)
+    je .scan
+    mov [U(wc_bytes)], cx
+    mov [U(wc_bytes)+2], dx
+    clc
+    ret
+.scan:
+%endif
     xor bx, bx
 .stream:
     push bx
@@ -253,6 +266,22 @@ wc_clear_counts:
 wc_count:
     add [U(wc_bytes)], cx
     adc word [U(wc_bytes)+2], 0
+%ifdef CF_COMMAND_OVERLAYS
+    test byte [U(wc_flags)], 2
+    jnz .words
+    test byte [U(wc_flags)], 1
+    jz .counted
+    mov di, si
+    mov al, 10
+.lines:
+    jcxz .counted
+    repne scasb
+    jne .counted
+    add word [U(wc_lines)], 1
+    adc word [U(wc_lines)+2], 0
+    jmp .lines
+.words:
+%endif
     jcxz .counted
 .next:
     lodsb
@@ -262,7 +291,13 @@ wc_count:
     adc word [U(wc_lines)+2], 0
 .space:
     cmp al, 32
+%ifdef CF_COMMAND_OVERLAYS
+    je .separator
+    sub al, 9
+    cmp al, 4
+%endif
     ja .letter
+.separator:
     xor bx, bx
     jmp .continue
 .letter:

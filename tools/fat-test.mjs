@@ -203,6 +203,9 @@ function fixture() {
       execFileSync('mcopy', ['-i', dosImage, words, '::/LOOK.TXT']);
     }
   if (split) {
+    const words = join(scratch, 'word.dat');
+    writeFileSync(words, Buffer.from([65, 0, 1, 31, 66, 9, 67, 11, 68, 13, 10, 69, 12, 70]));
+    execFileSync('mcopy', ['-i', dosImage, words, '::/DOCS/WORD.DAT']);
     const library = join(scratch, 'large.a');
     function arHeader(name, size) {
       return Buffer.from(name.padEnd(16) + ' '.repeat(32) + String(size).padEnd(10) + '`\n');
@@ -654,6 +657,29 @@ try {
         await command('echo $?', '\r\n1\r\n');
         await command('rm /spool/split', 'at286% ');
         console.log('Passed: native split copies FAT16 data past 64 KiB and cleans up an oversized output piece.');
+      }
+      if (split) {
+        const reads = async () => {
+          const output = await command('diskctl io', 'I/O errors');
+          return Number(output.match(/wdc0: (\d+) sectors read/)[1]);
+        };
+        const before = await reads();
+        await command('wc -c ../big.bin', '\r\n70000 ../big.bin\r\n');
+        const afterBytes = await reads();
+        const byteReads = afterBytes - before;
+        await command('wc -lc ../big.bin', '\r\n0 70000 ../big.bin\r\n');
+        const scanReads = await reads() - afterBytes;
+        assert.ok(scanReads - byteReads >= 100,
+          'wc -c used ' + byteReads + ' ATA reads; scanning used ' + scanReads);
+        await command('wc -l pages.txt', '\r\n90 pages.txt\r\n');
+        await command('wc word.dat', '\r\n1 5 14 word.dat\r\n');
+        await command('exec 3<../big.bin', 'at286% ');
+        await command('head -c 1 <&3 | od -t x1', '\r\n21 \r\n');
+        await command('wc -c <&3', '\r\n69999\r\n');
+        await command('wc -c <&3', '\r\n0\r\n');
+        await command('exec 3<&-', 'at286% ');
+        console.log('Passed: wc used ' + byteReads + ' ATA reads for the size and ' + scanReads +
+          ' for the line scan of a 70,000-byte FAT file, and consumed inherited input.');
       }
       await command('wc ../big.bin', '\r\n0 1 70000 ../big.bin\r\n');
       if (split) {
