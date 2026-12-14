@@ -96,6 +96,7 @@ jot(1) - print sequential or random data
 lam(1) - laminate files side by side
 last(1) - display recent login sessions
 leave(1) - set a terminal reminder
+life(1) - simulate Conway's cellular automaton in text
 less(1) - display a file one screen at a time
 locate(1) - find pathnames in a compressed database
 ls(1) - list directory contents

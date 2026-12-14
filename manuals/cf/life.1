@@ -1,0 +1,25 @@
+LIFE(1)                          286BSD                          LIFE(1)
+
+NAME
+     life - simulate Conway's cellular automaton in text
+
+SYNOPSIS
+     life [-n generations] [pattern]
+
+DESCRIPTION
+     life evolves a 32-column, 16-row grid. Cells outside the grid are
+     dead. With no pattern file, life starts with a glider.
+
+     A pattern is plain text with one row per line. Use # for a live cell
+     and a period or space for a dead cell. Omitted cells start dead.
+     Use - as the filename to read a pattern from standard input.
+
+     The -n option accepts 0 through 999 generations. On a terminal,
+     life animates 24 generations by default. Use Ctrl-C to stop early.
+     Output to a file, a pipe, or a dumb terminal shows only the final
+     grid, after four generations by default.
+
+EXAMPLES
+     life -n 12
+     srcmount
+     life -n 24 /usr/src/examples/life/r-pentomino

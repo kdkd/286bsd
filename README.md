@@ -96,6 +96,7 @@ Boot the server in QEMU and run
 `desk` in its VGA window for the desktop. On the populated disk image,
 `zrun /usr/midnight.z3` starts the bundled text adventure.
 Run `cube 32` to draw a rotating wireframe in the terminal.
+Run `life -n 24` to watch a glider move across the terminal.
 
 The guest home contains a README and a small C program. In a guest
 session, run `cc -o hello hello.c` and then `./hello`. Bundled tools are

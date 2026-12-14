@@ -24,7 +24,7 @@ const serverOnly = serverOutput || xtideRelease;
 const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'expr-match', 'file2c', 'fmt', 'fold', 'join', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['ar-write', 'arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'base64', 'bcd', 'caesar', 'calendar', 'clock', 'colcrt', 'column', 'comm', 'compress', 'cpio', 'ctags', 'cube', 'diff', 'du', 'factor', 'fish', 'fortune', 'from', 'getconf', 'getopt', 'gzip', 'hangman', 'hd', 'htmltext', 'ident', 'install', 'lam', 'leave', 'locate', 'locate.code', 'look', 'm4', 'mandel', 'morse', 'mtree', 'nl', 'npxbench', 'number', 'paste', 'patch', 'patch-apply', 'pax', 'pig', 'pom', 'ppt', 'primes', 'quiz', 'random', 'realpath', 'rev', 'reversi', 'rs', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'ul', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
+const extraPorts = ['ar-write', 'arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'base64', 'bcd', 'caesar', 'calendar', 'clock', 'colcrt', 'column', 'comm', 'compress', 'cpio', 'ctags', 'cube', 'diff', 'du', 'factor', 'fish', 'fortune', 'from', 'getconf', 'getopt', 'gzip', 'hangman', 'hd', 'htmltext', 'ident', 'install', 'lam', 'leave', 'life', 'locate', 'locate.code', 'look', 'm4', 'mandel', 'morse', 'mtree', 'nl', 'npxbench', 'number', 'paste', 'patch', 'patch-apply', 'pax', 'pig', 'pom', 'ppt', 'primes', 'quiz', 'random', 'realpath', 'rev', 'reversi', 'rs', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'ul', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
 const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'column', 'comm', 'compress', 'cron', 'crontab', 'dd', 'diff', 'dig', 'dig-response', 'du', 'expr', 'factor', 'fetch', 'fetch-data', 'fetch-http', 'fetch-range', 'finger', 'fingerd', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'gopher', 'gopherd', 'guesthttpd', 'hangman', 'hd', 'httpd', 'httpfiles', 'install', 'irc', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'pig', 'pom', 'ppt', 'primes', 'printf', 'rdate', 'rev', 'reversi', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpd', 'tftpput', 'timeserver', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
 const workstationPrograms = [...new Set([...ports, ...extraPorts, 'locate.updatedb', 'rgrep', 'tr'])];
 const serverPrograms = [...new Set([...workstationPrograms, ...serverPorts])];
@@ -402,6 +402,9 @@ async function installWorkstation(image) {
     await command('man -w cube', '\r\n/usr/share/man/man1/cube.1\r\n');
     await command('apropos wireframe', '\r\ncube(1) - draw a rotating wireframe cube in text\r\n');
     await command('cube 32 | cksum', '\r\n1985600094 23040\r\n');
+    await command('man -w life', '\r\n/usr/share/man/man1/life.1\r\n');
+    await command('life -n 4 | cksum', '\r\n1951545130 559\r\n');
+    await command("printf '.....\\n.###.\\n.....\\n' | life -n 1 - | cksum", '\r\n3510508628 559\r\n');
     await command('man -w mandel', '\r\n/usr/share/man/man1/mandel.1\r\n');
     await command('mandel | cksum', '\r\n3095628850 1716\r\n');
     await command('mandel 78 40 192 | cksum', '\r\n3388763810 3200\r\n');
@@ -706,6 +709,7 @@ async function packagePrograms(image, seed, names, {
     }
     const files = await command('ls -1 /usr/local/bin');
     for (const name of names) assert.ok(files.includes('\r\n' + name + '\r\n'), files);
+    await command('life -n 4 | cksum', '\r\n1951545130 559\r\n');
     await command('which shutdown', '\r\n/sbin/shutdown\r\n');
     await command("printf 'first\\nold\\nlast\\n' > /usr/patch-old");
     await command("printf '2c2\\n< old\\n---\\n> new\\n' > /usr/patch-delta");
