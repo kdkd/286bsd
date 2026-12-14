@@ -489,6 +489,27 @@ Running the restored script by its relative path printed the length of
 its 304-byte quoted assignment. The retained Lua interpreter ran its
 existing demo, and the ATA counter showed zero transfer errors.
 
+The next XTIDE build booted as
+`ZAQNET.COM /B:9600 /I:ZAQNEW.IMG` after FreeDOS verified the archive
+and copied the writable files. The ZLQ boot pair remains on CF. The
+new base source digest matched on serial and guest Telnet.
+`a5fa29d235fb547519d1b3ba3ab0fb62b5018c34266c5235de2143874c28c2a1`
+
+The serial console generated a tag index for `/root/hello.c` and
+`vi -t main` opened the file with the cursor on line 3. Native `tar`
+restored an executable script that printed its 304-byte quoted value's
+length and retained spaces in a multiline assignment list. The 100 KiB
+pipeline took 3.42 seconds and returned the same two checksums.
+The retained Lua interpreter ran, DHCP renewed the address, and the
+clock was within two seconds of the bridge. HTTP returned 200, the ATA
+counter showed zero transfer errors, and the console synced the CF.
+
+A Telnet guest fetched the source of `mtree` over HTTP and built it in
+2.81 seconds. The native executable described a test tree in 0.32 seconds,
+including an eight-byte file with a space in its name. A directory-only
+run listed both directories. The guest removed the temporary files and
+the ATA counter still reported zero transfer errors.
+
 ## Full native server rebuild
 
 The 6 MHz IBM AT rebuilt the server shell, kernel, and DOS repacker
