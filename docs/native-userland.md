@@ -147,6 +147,9 @@ standard input stream as `getchar()`.
 The shared `fputs` writes strings to standard output in blocks. In
 QEMU, writing 2,880 bytes to a CF file took 22 ATA sector writes,
 down from 5,761, and produced the same checksum.
+The built-in runtime writes `puts` output in 128-byte blocks. The same
+file took 70 sector writes with `puts`. The routine still works when the
+shared library is unreadable.
 The disk-loaded compiler can pass local arrays to `strlen`, `puts`, and `atoi`.
 The disk-loaded compiler supports `logwrite(message)` to append a message
 to the kernel log. It returns zero on success and accepts a NUL-terminated

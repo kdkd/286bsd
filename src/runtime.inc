@@ -37,14 +37,48 @@ worker_exit:
 run_image_end:
 
 %macro PUTS_BODY 0
+%ifdef CF_COMMAND_OVERLAYS
 %%start:
     push bp
     mov bp, sp
-%ifdef CF_COMMAND_OVERLAYS
     push byte 10
+    mov dx, si
+    xor bx, bx
+%%scan:
+    lodsb
+    test al, al
+    jz %%newline
+    inc bl
+    jns %%scan                 ; Write each complete 128-byte span.
+    call %%write
+    jmp %%scan
+%%newline:
+    call %%write
+    lea dx, [bp-2]
+    inc bx
+    call %%write
+    xor ax, ax
+%%done:
+    leave
+    ret
+%%write:
+    test bx, bx
+    jz %%written
+%%retry:
+    mov ax, W(lib_putchar_write)
+    call ax                    ; The common writer returns the sign of AX.
+    js %%done
+    add dx, ax
+    sub bx, ax
+    jnz %%retry
+%%written:
+    ret
+    times 55-($-%%start) db 0x90 ; Retain the next native entry point.
 %else
+%%start:
+    push bp
+    mov bp, sp
     push word 0x0a0d
-%endif
     mov dx, si
 %%next:
     lodsb
@@ -55,9 +89,7 @@ run_image_end:
 %%newline:
     lea dx, [bp-2]
     call %%write_byte
-%ifndef CF_COMMAND_OVERLAYS
     call %%write_byte
-%endif
     xor ax, ax
 %%done:
     leave
@@ -74,14 +106,11 @@ run_image_end:
 %%written:
     inc dx
     ret
-%ifdef CF_COMMAND_OVERLAYS
-    times 55-($-%%start) db 0x90 ; Retain the next native entry point.
-%else
     db 0x90
 %endif
 %endmacro
 
-%macro PUTCHAR_BODY 0
+%macro PUTCHAR_BODY 0-1
 %%start:
     xor ah, ah
     push bp
@@ -103,11 +132,15 @@ run_image_end:
     ret
 %%write:
     mov bx, 1
+%if %0
+%1:
+%endif
+%%retry:
     sys SYS_WRITE
     test ax, ax
     jnz %%done
     sys SYS_YIELD
-    jmp %%write
+    jmp %%retry
 %%done:
     ret
 %ifdef CF_COMMAND_OVERLAYS
@@ -246,7 +279,7 @@ lib_puts:
     PUTS_BODY
 lib_puts_end:
 lib_putchar:
-    PUTCHAR_BODY
+    PUTCHAR_BODY lib_putchar_write
 lib_putchar_end:
 lib_strlen:
     STRLEN_BODY

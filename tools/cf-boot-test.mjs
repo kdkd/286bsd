@@ -303,7 +303,9 @@ async function checkNativeStreams(serial) {
     'if(argc>2){bytes=block;',
     'for(i=0;i<359;i++) bytes[i]=65+i%26;',
     'bytes[359]=10; bytes[360]=0; count=argv[2][0]==116?1:8;',
-    'for(i=0;i<count;i++) if(fputs(bytes,stdout)==EOF) return 14;',
+    'if(argv[1][0]==112){bytes[359]=0;',
+    'for(i=0;i<count;i++) if(puts(bytes)==EOF) return 15;',
+    '}else for(i=0;i<count;i++) if(fputs(bytes,stdout)==EOF) return 14;',
     'return 0;}',
     'if(argc>1){file=stdin; if(fgetc(stdin)!=65 || getc(file)!=66) return 1;',
     'file=stdout; if(fputs("native stdin and stdout",file) || putc(10,file)!=10) return 2;',
@@ -333,6 +335,8 @@ async function checkNativeStreams(serial) {
     await command('/spool/streams bulk file > /spool/fputs-data', prompt);
     await command('cksum /spool/fputs-data', '\r\n' + sum + ' /spool/fputs-data\r\n');
     await command('/spool/streams bulk pipe | cksum', '\r\n' + sum + '\r\n');
+    await command('/spool/streams puts terminal', '\r\n' + row + '\r\n');
+    await command('/spool/streams puts pipe | cksum', '\r\n' + sum + '\r\n');
     await command('rm /spool/stream-data /spool/fputs-data', prompt);
   });
   await withGuest(serial, async (_guest, expect, command) => {
@@ -413,6 +417,10 @@ async function checkNativeFormatting(serial) {
     await withGuest(serial, async (_guest, expect, command) => {
       await expect('native library unreadable or damaged');
       await command('echo ordinary shell commands still run', '\r\nordinary shell commands still run\r\n');
+      await command('write /spool/puts-recovery.c int main(void) { puts("native output available"); return 0; }', prompt);
+      await command('cc -o /spool/puts-recovery /spool/puts-recovery.c', 'cc: wrote /spool/puts-recovery');
+      await command('/spool/puts-recovery', '\r\nnative output available\r\n');
+      await command('echo $?', '\r\n0\r\n');
     });
   } finally {
     writeFileSync(disk, clean);
