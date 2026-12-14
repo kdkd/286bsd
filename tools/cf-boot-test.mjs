@@ -3897,9 +3897,9 @@ async function checkExecv(command) {
       'puts("execv replaced process"); return 43;}',
     ]],
     [custom, [
-      'int launch(char *file){char *argv[9]; char data[8]; int i=1;',
-      'if(sizeof(argv)!=18) return 33;',
-      'for(i=0;i<9;i++) argv[i]="too many";',
+      'int launch(char *file){char *argv[18]; char data[8]; int i=1;',
+      'if(sizeof(argv)!=36) return 33;',
+      'for(i=0;i<17;i++) argv[i]="too many"; argv[17]=0;',
       'if(execv(file,argv)!=-1) return 34;',
       'memcpy(data,"payload",8); i=1; argv[0]="manual"; argv[i]=data;',
       'argv[2]=""; argv[3]=0; if(strcmp(argv[i],"payload") || *argv[0]!=109) return 35;',
@@ -11164,6 +11164,20 @@ async function checkNativeXargs(serial) {
     await command('echo alpha beta | xargs -n1', '\r\nalpha\r\nbeta\r\n');
     await command('echo 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 | xargs',
       '\r\n1 2 3 4 5 6 7 8 9 10 11 12 13 14 15\r\n16\r\n');
+    await command('echo aa bb c | xargs -s11', '\r\naa bb\r\nc\r\n');
+    await command('echo aa bb c | xargs -x -n2 -s11', '\r\naa bb\r\nc\r\n');
+    const split = await command('echo aa bb | xargs -x -n2 -s10', 'xargs: batch does not fit');
+    assert.doesNotMatch(split, /\r\n(?:aa|bb)\r\n/);
+    await command('echo $?', '\r\n1\r\n');
+    await command('echo x | xargs -I@ -s9 echo "[@]"', '\r\n[x]\r\n');
+    await command('echo xy | xargs -I@ -s9 echo "[@]"', 'replaced arguments exceed the batch limit');
+    await command("echo 'one \"two words\"' | xargs -tn1 >/spool/xout 2>/spool/xtrace", prompt);
+    await command('cat /spool/xout', '\r\none\r\ntwo words\r\n');
+    await command('cat /spool/xtrace', '\r\necho one\r\necho two words\r\n');
+    await command('echo x | xargs -x', 'usage: xargs');
+    await command('echo $?', '\r\n2\r\n');
+    await command('echo x | xargs -s161', 'usage: xargs');
+    await command('echo $?', '\r\n2\r\n');
     await command("printf 'alpha\\013beta\\014gamma' | xargs -n1", '\r\nalpha\r\nbeta\r\ngamma\r\n');
     await command(`echo 'one "two words" three' | xargs -n1 printf '[%s]\\n'`, '\r\n[one]\r\n[two words]\r\n[three]\r\n');
     await command("printf '%s\\000' 'a b' c | xargs -0 -n1 /spool/printf '<%s>\\n'", '\r\n<a b>\r\n<c>\r\n');
@@ -11194,7 +11208,7 @@ async function checkNativeXargs(serial) {
     await command('man 1 xargs | head -n 1', 'XARGS(1)');
   });
   writeFileSync(disk, clean);
-  console.log('Passed: xargs batches and substitutes quoted or NUL-delimited records, searches PATH, and keeps stdin private from children.');
+  console.log('Passed: xargs batches and substitutes quoted or NUL-delimited records, enforces byte limits, traces on stderr, and keeps stdin private from children.');
 }
 
 async function checkCutFields(serial) {

@@ -1,6 +1,6 @@
 XARGS(1)  286BSD General Commands
 
-     xargs [-0] [-n COUNT | -I TOKEN] [COMMAND [ARG ...]]
+     xargs [-0t] [-s SIZE] [[-x] -n COUNT | -I TOKEN] [COMMAND [ARG ...]]
 
      Read arguments from standard input and run COMMAND with the fixed
      arguments followed by each batch. Without a command, print the
@@ -18,7 +18,11 @@ XARGS(1)  286BSD General Commands
 
      Use -n to limit the number of input arguments per batch. Each
      invocation has room for sixteen arguments and 160 bytes total,
-     including the command name and terminating NULs. Commands run
-     with standard input attached to /dev/null.
+     including the command name and terminating NULs. Use -s to choose
+     a lower byte limit. With -n, -x fails if a batch has to split to
+     fit. A final batch can contain fewer arguments at end of input.
+
+     Use -t to print each command to standard error before running it.
+     Commands run with standard input attached to /dev/null.
 
      COMMAND can name a native executable directly or use PATH.

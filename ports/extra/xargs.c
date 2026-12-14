@@ -1,6 +1,5 @@
 #include <ctype.h>
 #include <fcntl.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
@@ -12,6 +11,8 @@
 
 static int count_limit;
 static int zero;
+static int size_limit = ARG_BYTES;
+static int exact, trace;
 static int input_next, input_count;
 
 static int fail(char *message, int status)
@@ -23,7 +24,7 @@ static int fail(char *message, int status)
 
 static int usage(void)
 {
-    return fail("usage: xargs [-0] [-n COUNT|-I TOKEN] [COMMAND [ARG ...]]", 2);
+    return fail("usage: xargs [-0t] [-s SIZE] [[-x] -n COUNT | -I TOKEN] [COMMAND [ARG ...]]", 2);
 }
 
 static int number(char *text, int max)
@@ -109,6 +110,12 @@ static int replace_arg(char *dest, int room, char *pattern, char *marker, char *
     return used + 1;
 }
 
+static void print_arg(int fd, char *word, int index)
+{
+    if (index) write(fd, " ", 1);
+    write(fd, word, strlen(word));
+}
+
 int main(int argc, char **argv)
 {
     char text[320];
@@ -117,16 +124,20 @@ int main(int argc, char **argv)
     int result[1];
     char *word, *marker = 0;
     int opt, i, first, fixed = 1, bytes, builtin, n, used, count, pid, status = 0;
-
-    while ((opt = getopt(argc, argv, "0I:n:")) != -1) {
+    while ((opt = getopt(argc, argv, "0I:n:s:tx")) != -1) {
         if (opt == '0') zero = 1;
         else if (opt == 'I' && *optarg) marker = optarg;
         else if (opt == 'n') {
             count_limit = number(optarg, ARG_COUNT);
             if (!count_limit) return usage();
-        } else return usage();
+        } else if (opt == 's') {
+            size_limit = number(optarg, ARG_BYTES);
+            if (!size_limit) return usage();
+        } else if (opt == 't') trace = 1;
+        else if (opt == 'x') exact = 1;
+        else return usage();
     }
-    if (marker && count_limit) return usage();
+    if ((marker && count_limit) || (exact && !count_limit)) return usage();
     if (!count_limit) count_limit = ARG_COUNT;
     word = "echo";
     if (optind < argc) word = argv[optind++];
@@ -140,7 +151,7 @@ int main(int argc, char **argv)
         args[fixed++] = word;
         if (!marker) bytes += strlen(word) + 1;
     }
-    if (!marker && (fixed == ARG_COUNT || bytes >= ARG_BYTES))
+    if (bytes > size_limit || (!marker && (fixed == ARG_COUNT || bytes == size_limit)))
         return fail("xargs: fixed arguments use the available space", 1);
     n = next_argument(&text[ARG_BYTES], marker != 0, input);
     while (n > 0) {
@@ -149,13 +160,13 @@ int main(int argc, char **argv)
         if (marker) {
             for (i = 1; i < fixed; i++) {
                 word = argv[first + i];
-                n = replace_arg(&text[used], ARG_BYTES - bytes - used, word, marker, &text[ARG_BYTES]);
+                n = replace_arg(&text[used], size_limit - bytes - used, word, marker, &text[ARG_BYTES]);
                 if (!n) return fail("xargs: replaced arguments exceed the batch limit", 1);
                 args[i] = &text[used];
                 used += n;
             }
         } else {
-            while (n > 0 && bytes + used + n <= ARG_BYTES && count < ARG_COUNT && count - fixed < count_limit) {
+            while (n > 0 && bytes + used + n <= size_limit && count < ARG_COUNT && count - fixed < count_limit) {
                 memcpy(&text[used], &text[ARG_BYTES], n);
                 args[count++] = &text[used];
                 used += n;
@@ -164,14 +175,15 @@ int main(int argc, char **argv)
             if (count == fixed)
                 return fail("xargs: arguments exceed the batch limit", 1);
             if (n < 0) break;
+            if (exact && n > 0 && count - fixed < count_limit)
+                return fail("xargs: batch does not fit", 1);
+        }
+        if (trace) {
+            for (i = 0; i < count; i++) print_arg(2, args[i], i);
+            write(2, "\r\n", 2);
         }
         if (builtin) {
-            i = 1;
-            while (i < count) {
-                if (i > 1) putchar(' ');
-                word = args[i++];
-                write(1, word, strlen(word));
-            }
+            for (i = 1; i < count; i++) print_arg(1, args[i], i - 1);
             write(1, "\r\n", 2);
         } else {
             args[count] = 0;
