@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define RECORD_MAX 255
+#define RECORD_MAX (NATIVE_ENV_BYTES - 2)
 
 static size_t name_bytes(const char *name)
 {
@@ -38,7 +38,7 @@ static unsigned char *scan_environment(const char *name, size_t bytes, unsigned 
 
 int setenv(const char *name, const char *value, int overwrite)
 {
-    unsigned char update[RECORD_MAX], *end, *record;
+    unsigned char *end, *record;
     size_t namesize = name_bytes(name), valuesize, size, available, oldsize = 0;
 
     if (!namesize || !value || !(end = scan_environment(name, namesize, &record))) {
@@ -49,17 +49,22 @@ int setenv(const char *name, const char *value, int overwrite)
         if (!overwrite) return 0;
         oldsize = record_size(record);
     } else record = end;
-    valuesize = strlen(value) + 1;
-    size = 2 + namesize + valuesize;
-    available = (unsigned char *)(NATIVE_ENVIRONMENT + NATIVE_ENV_BYTES) - end - 2;
-    if (size > sizeof(update) || size > available + oldsize) {
+    valuesize = strlen(value);
+    if (namesize > RECORD_MAX - 3 || valuesize > RECORD_MAX - 3 - namesize) {
         errno = ENOMEM;
         return -1;
     }
+    size = 3 + namesize + valuesize;
+    available = (unsigned char *)(NATIVE_ENVIRONMENT + NATIVE_ENV_BYTES) - end - 2;
+    if (size > available + oldsize) {
+        errno = ENOMEM;
+        return -1;
+    }
+    unsigned char update[size];
     update[0] = size;
-    update[1] = NATIVE_ENV_EXPORT_FLAG;
+    update[1] = (size >> 8) | NATIVE_ENV_EXPORT_FLAG;
     memcpy(update + 2, name, namesize);
-    memcpy(update + 2 + namesize, value, valuesize);
+    memcpy(update + 2 + namesize, value, valuesize + 1);
     memmove(record + size, record + oldsize, end - record - oldsize + 2);
     memcpy(record, update, size);
     return 0;
@@ -67,7 +72,6 @@ int setenv(const char *name, const char *value, int overwrite)
 
 int unsetenv(const char *name)
 {
-    char key[RECORD_MAX - 3];
     unsigned char *end, *record, *destination;
     size_t bytes = name_bytes(name), size;
 
@@ -76,11 +80,8 @@ int unsetenv(const char *name)
         return -1;
     }
     if (!record) return 0;
-    if (bytes > sizeof(key)) {
-        errno = EINVAL;
-        return -1;
-    }
     /* The caller's name can itself be a value in this environment. */
+    char key[bytes];
     memcpy(key, name, bytes);
     destination = record;
     while (record < end) {
