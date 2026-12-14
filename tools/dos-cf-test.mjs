@@ -1119,7 +1119,7 @@ async function checkAlternateImage(startup) {
   run('mcopy', ['-i', fatImage, alternate, '::']);
   await boot(false, async (expect, command) => {
     const output = await expect('rootfs: ALTERNAT.IMG on DOS CF');
-    assert.equal(output.split('Use /B:RATE and /I:NAME.IMG.').length - 1, 3, output);
+    assert.equal(output.split('Use /B:RATE /I:NAME.IMG').length - 1, 3, output);
     assert.match(output, /9600 baud, 8N1/);
     await command('cat /spool/alternate-note', '\r\nAlternate image\r\n');
     await command('write /spool/alternate-write private to the alternate image', prompt);

@@ -1113,7 +1113,9 @@ shell_store_var:
     cmp ax, SHELL_VAR_BYTES-1
     jmp .check_limit
 .far_limit:
-    cmp ax, SHELL_VAR_EXT_BYTES-1
+    mov cx, [U(shell_var_capacity)]
+    dec cx
+    cmp ax, cx
 .check_limit:
     jae .full
     cmp byte [U(var_export)], 0

@@ -142,14 +142,17 @@ overlay_getopts:
     call write_stderr_span
 .publish:
     mov si, [U(shell_var_base)]
-    mov di, U(getopts_backup)+2
     mov cx, [U(shell_vars_used)]
     mov [U(getopts_backup)], cx
     add cx, 2
     push ds
+    push es
+    call getopts_backup_target
+    mov es, ax
     push word [U(shell_var_segment)]
     pop ds
     rep movsb
+    pop es
     pop ds
     mov si, U(getopts_arg_name)
     mov di, U(var_name)
@@ -183,15 +186,21 @@ overlay_getopts:
     mov ax, [U(getopts_status)]
     ret
 .rollback:
-    mov si, U(getopts_backup)+2
+    push ax
+    call getopts_backup_target
+    mov si, di
     mov di, [U(shell_var_base)]
     mov cx, [U(getopts_backup)]
     mov [U(shell_vars_used)], cx
     add cx, 2
+    push ds
     push es
     mov es, [U(shell_var_segment)]
+    mov ds, ax
     rep movsb
     pop es
+    pop ds
+    pop ax
     ret
 .finish_letter:
     mov si, [U(getopts_tail)]
@@ -208,10 +217,17 @@ overlay_getopts:
 .decoded:
     ret
 .usage:
-    mov dx, U(getopts_usage)
-    mov cx, getopts_usage_end-getopts_usage
-    call write_stderr_span
-    mov ax, 2
+    jmp getopts_usage_error
+
+; The larger variable bank has its own undo space after the save slots.
+getopts_backup_target:
+    mov ax, ds
+    mov di, U(getopts_backup)+2
+    cmp word [U(shell_var_capacity)], SHELL_VAR_WIDE_BYTES
+    jne .done
+    mov ax, [U(shell_var_segment)]
+    mov di, SHELL_VAR_WIDE_BACKUP
+.done:
     ret
 
 getopts_next:
@@ -281,8 +297,6 @@ getopts_reset_name:
 
 getopts_index_name db "OPTIND",0
 getopts_arg_name db "OPTARG",0
-getopts_usage db "usage: getopts OPTSTRING NAME [ARG ...]",13,10
-getopts_usage_end:
 getopts_bad_option db "getopts: illegal option",13,10
 getopts_bad_option_end:
 getopts_missing_value db "getopts: option requires an argument",13,10

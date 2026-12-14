@@ -39,6 +39,7 @@ binary_tool_data
 %include "shell-functions.inc"
 %include "echo-overlay.inc"
 %include "script-interpreter.inc"
+%include "shell-var-init.inc"
 %include "tail-follow.inc"
 %include "ping-summary.inc"
 %define cmd_run overlay_run

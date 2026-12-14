@@ -176,7 +176,7 @@ overlay_command cmd_shift, 1, overlay_shift
 overlay_command script_report_options, 2, overlay_script_opts
 overlay_command cmd_set, 5, overlay_set
 overlay_command set_list_variables, 3, overlay_set_variables
-overlay_command shell_var_init, 3, overlay_shell_var_init
+overlay_command shell_var_init, CF_FILES_OVERLAY, overlay_shell_var_init
 overlay_command shell_prompt_value, 3, overlay_shell_prompt_value
 overlay_command cmd_read, 5, overlay_read
 overlay_command cmd_getopts, 5, overlay_getopts
@@ -257,6 +257,7 @@ script_validate_shebang:
     ret
 
 overlay_command script_print_usage, 2, overlay_script_usage
+overlay_command getopts_usage_error, 2, overlay_getopts_usage
 overlay_command script_exit_status, CF_FILES_OVERLAY, overlay_script_exit
 %ifdef CF_NATIVE_SOCKETS
 overlay_command cmd_inetd, 3, overlay_inetd

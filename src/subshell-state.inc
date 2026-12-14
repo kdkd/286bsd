@@ -169,11 +169,11 @@ subshell_save_bank:
     pusha
     xor ax, ax
     mov al, [U(subshell_bank_depth)]
-    cmp al, SHELL_VAR_BANK_BYTES/SHELL_VAR_EXT_BYTES-1
+    cmp al, SHELL_VAR_SAVE_SLOTS
     jae .full
     inc ax
     mov [U(subshell_bank_depth)], al
-    mov cx, SHELL_VAR_EXT_BYTES
+    mov cx, [U(shell_var_capacity)]
     mul cx
     mov di, ax
     xor si, si
@@ -193,7 +193,7 @@ subshell_restore_bank:
     test al, al
     jz subshell_restore_blocks.corrupt
     dec byte [U(subshell_bank_depth)]
-    mov cx, SHELL_VAR_EXT_BYTES
+    mov cx, [U(shell_var_capacity)]
     mul cx
     mov si, ax
     xor di, di

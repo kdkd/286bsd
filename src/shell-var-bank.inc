@@ -1,23 +1,3 @@
-overlay_shell_var_init:
-    mov ax, SHELL_VAR_SELECTOR
-    lar ax, ax
-    jnz ok
-    test ah, 0x80              ; 286 descriptor present bit
-    jz ok
-    mov word [U(shell_var_segment)], SHELL_VAR_SELECTOR
-    mov word [U(shell_var_base)], 0
-    mov word [U(shell_vars_used)], 0
-    mov byte [U(subshell_bank_depth)], 0
-    push es
-    mov ax, SHELL_VAR_SELECTOR
-    mov es, ax
-    xor di, di
-    xor ax, ax
-    mov cx, SHELL_VAR_BANK_BYTES/2
-    rep stosw
-    pop es
-    ret
-
 overlay_shell_prompt_value:
     mov si, U(shell_prompt_name)
     call shell_prompt_lookup

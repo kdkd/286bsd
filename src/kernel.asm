@@ -165,6 +165,20 @@ org 0x100
 %elifdef CF_EMS_CACHE
     %define RAM_CACHE_KIB EMS_CACHE_KIB
 %endif
+%ifdef CF_COMMAND_OVERLAYS
+    %assign SHELL_VAR_WIDE_BANK EXEC_HEAP_STAGE_BANK+1
+    %ifdef CF_RAM_CACHE
+        %assign SHELL_VAR_WIDE_BANK RAM_CACHE_BANK+RAM_CACHE_BANKS
+    %elifdef CF_SRC_CACHE
+        %assign SHELL_VAR_WIDE_BANK SRC_CACHE_BANK+1
+    %elifdef CF_OVERLAY_CACHE
+        %assign SHELL_VAR_WIDE_BANK OVERLAY_CACHE_BANK+OVERLAY_CACHE_BANKS
+    %endif
+    %assign SHELL_VAR_WIDE_RAM_KIB (SHELL_VAR_WIDE_BANK-0x10)*64+TTY_COUNT*(SHELL_VAR_WIDE_BANK_BYTES/1024)
+    %if SHELL_VAR_WIDE_RAM_KIB > 15*1024
+        %error Wide shell variable banks exceed the 286 address space
+    %endif
+%endif
 %assign DOS_STAGE_BYTES 0xff00
 %assign DOS_RECLAIM_SEG 0x1000
 %define TSS_BYTES 44
@@ -632,9 +646,14 @@ start:
     mov bl, [boot_shell_var_bank]
     push dx
     mov cx, SHELL_VAR_BANK_BYTES
+    cmp bl, SHELL_VAR_WIDE_BANK
+    jne .var_bank
+    mov cx, SHELL_VAR_WIDE_BANK_BYTES
+.var_bank:
     mul cx
     add dl, bl
-    mov word [es:di-8], SHELL_VAR_BANK_BYTES-1
+    dec cx
+    mov [es:di-8], cx
     mov [es:di-6], ax
     mov [es:di-4], dl
     mov byte [es:di-3], 0xf2
@@ -1037,7 +1056,7 @@ dos_serial_rates:
     db 96,"1200",0,48,"2400",0,24,"4800",0,12,"9600",0
     db 6,"19200",0,3,"38400",0,2,"57600",0,1,"115200",0,0
 %ifdef CF_DOS_IMAGE
-dos_serial_usage db "Use /B:RATE and /I:NAME.IMG.",13,10,"$"
+dos_serial_usage db "Use /B:RATE /I:NAME.IMG",13,10,"$"
 dos_image_extension db "IMG"
 %else
 dos_serial_usage db "Use /B:RATE.",13,10,"$"
@@ -2116,8 +2135,8 @@ panic_fields_end db 13,10,0
 %else
 panic_msg db 13,10,"panic: unexpected kernel trap",13,10,0
 %endif
-mode_error db "Real-mode DOS required.",13,10,"$"
-mem_error db "Need more conventional memory.",13,10,"$"
+mode_error db "Use real-mode DOS.",13,10,"$"
+mem_error db "Need conventional RAM.",13,10,"$"
 boot_msg db "286BSD ",BSD_RELEASE," (AT) #0",13,10
 %ifdef CF_COMMAND_OVERLAYS
          db "cpu0: "
@@ -2170,8 +2189,8 @@ probe_shell_count db probe_shell_digit," shells and ",probe_worker_digit," worke
 %if TTY_COUNT > CONVENTIONAL_TTYS
 boot_tty_limit dw CONVENTIONAL_TTYS
 %endif
-keyboard_msg db "atkbdc0: AT keyboard controller at 0x60/0x64",13,10,0
-no_keyboard_msg db "atkbdc0: no response at 0x64",13,10,0
+keyboard_msg db "atkbdc0: AT keyboard at 0x60/0x64",13,10,0
+no_keyboard_msg db "atkbdc0: no response",13,10,0
 boot_kib dw 0
 %ifdef CF_COMMAND_OVERLAYS
 boot_equipment db 0
@@ -2238,7 +2257,7 @@ net_boot_mac_end:
 no_net_msg db "ne0: no NE2000 at 0x",ne2k_port_high,ne2k_port_middle,"0",13,10,0
 %endif
 %ifdef CF_NATIVE_SOCKETS
-inetd_msg db "inetd: services wait for /etc/rc",13,10,0
+inetd_msg db "inetd: starts via /etc/rc",13,10,0
 %else
 inetd_msg db "inetd: ftp/tcp 21, telnet/tcp 23, tftp/udp 69",13,10,0
 %endif

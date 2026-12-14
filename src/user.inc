@@ -185,6 +185,7 @@ startup_path db "/root/rc",0
 %ifdef CF_COMMAND_OVERLAYS
 shell_var_segment dw 0x17
 shell_var_base dw U(shell_vars)
+shell_var_capacity dw SHELL_VAR_BYTES
 subshell_bank_depth db 0
 
 startup_default_path db "/etc/rc",0

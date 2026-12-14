@@ -174,6 +174,8 @@ shell_import "language_shell_string_word", shell_string_word
 shell_import "language_shell_vars", shell_vars
 shell_import "language_shell_var_base", shell_var_base
 shell_import "language_shell_var_segment", shell_var_segment
+shell_import "language_shell_var_capacity", shell_var_capacity
+shell_import "language_getopts_usage_error", getopts_usage_error
 shell_import "language_shell_vars_used", shell_vars_used
 shell_import "language_skip_spaces", skip_spaces
 shell_import "language_shell_line_fits", shell_line_fits

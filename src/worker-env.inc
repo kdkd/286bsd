@@ -80,9 +80,10 @@ copy_worker_environment:
     jnz .record
     test bh, 0x80
     jz .record
+    mov dx, [shell_var_capacity]
+    dec dx
     mov ds, ax
     xor si, si
-    mov dx, SHELL_VAR_EXT_BYTES-1
 .record:
     mov cx, [si]
     and ch, SHELL_VAR_LENGTH_HIGH

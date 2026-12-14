@@ -620,7 +620,12 @@ memory_accounting:
     add bp, ax
     xor ah, ah
     mov al, [boot_shell_var_count]
-    imul ax, SHELL_VAR_SLOT_KIB
+    mov dx, SHELL_VAR_SLOT_KIB
+    cmp byte [boot_shell_var_bank], SHELL_VAR_WIDE_BANK
+    jne .var_bytes
+    mov dx, SHELL_VAR_WIDE_BANK_BYTES/1024
+.var_bytes:
+    mul dx
     add bp, ax
 .reserved:
     sub bp, bx

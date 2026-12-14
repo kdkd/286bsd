@@ -41,6 +41,12 @@ worker_memory_layout:
 .no_variables:
     xor cx, cx
 .ready:
+    test dx, dx
+    jz .save
+    cmp bp, SHELL_VAR_WIDE_RAM_KIB
+    jb .save
+    mov cx, TTY_COUNT*256+SHELL_VAR_WIDE_BANK
+.save:
     mov [boot_worker_heap_limit], ax
     mov [boot_shell_var_bank], cl
     mov [boot_shell_var_count], ch

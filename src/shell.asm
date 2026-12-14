@@ -360,6 +360,7 @@ shell_exports:
     shell_value shell_extra_lba, CF_SHELL_LANGUAGE_LBA
     shell_value shell_vars, U(shell_vars)
     shell_value shell_var_segment, U(shell_var_segment)
+    shell_value shell_var_capacity, U(shell_var_capacity)
     shell_value exec_path, U(exec_path)
     shell_value exec_path_set, U(exec_path_set)
     shell_value worker_environment, W(worker_environment)

@@ -181,6 +181,8 @@ shell_import "files_function_store", function_store
 shell_import "files_functions_defined", functions_defined
 shell_import "files_script_stdin_chunk", script_stdin_chunk
 shell_import "files_shell_var_segment", shell_var_segment
+shell_import "files_shell_var_capacity", shell_var_capacity
+shell_import "files_subshell_bank_depth", subshell_bank_depth
 shell_import "files_var_name", var_name
 shell_import "files_var_value", var_value
 shell_import "files_shell_arg_byte", shell_arg_byte
