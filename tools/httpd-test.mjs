@@ -17,13 +17,13 @@ async function freePort() {
   await closed;
   return port;
 }
-const [port, webGuestPort, telnetPort] = await Promise.all([freePort(), freePort(), freePort()]);
+const [port, webGuestPort, telnetPort, filePort] = await Promise.all(Array.from({length: 4}, freePort));
 
 const guest = spawn(emulator, [
   '-machine', 'isapc', '-cpu', '486', '-m', lua ? '8M' : '1M', '-boot', 'c', '-display', 'none',
   '-monitor', 'none', '-serial', 'stdio', '-drive', `file=${disk},if=ide,format=raw,snapshot=on`,
   '-device', 'ne2k_isa,netdev=lan,iobase=0x300,irq=9',
-  '-netdev', `user,id=lan,hostfwd=tcp:127.0.0.1:${port}-:8080,hostfwd=tcp:127.0.0.1:${webGuestPort}-:8081,hostfwd=tcp:127.0.0.1:${telnetPort}-:23`,
+  '-netdev', `user,id=lan,hostfwd=tcp:127.0.0.1:${port}-:8080,hostfwd=tcp:127.0.0.1:${webGuestPort}-:8081,hostfwd=tcp:127.0.0.1:${telnetPort}-:23,hostfwd=tcp:127.0.0.1:${filePort}-:8082`,
 ], { stdio: ['pipe', 'pipe', 'inherit'] });
 const closed = once(guest, 'close');
 let serial = '';
@@ -46,9 +46,9 @@ async function command(line, mark) {
   return expect(mark);
 }
 
-function request(path, method = 'GET', targetPort = port) {
+function request(path, method = 'GET', targetPort = port, headers = {}) {
   return fetch('http://127.0.0.1:' + targetPort + path,
-    { method, signal: AbortSignal.timeout(9000), headers: { Connection: 'close', 'User-Agent': 'Test browser '.repeat(13) } });
+    { method, signal: AbortSignal.timeout(9000), headers: { Connection: 'close', 'User-Agent': 'Test browser '.repeat(13), ...headers } });
 }
 
 async function startHttpd() {
@@ -63,6 +63,40 @@ async function startHttpd() {
   return pid;
 }
 
+async function checkHttpFiles() {
+  await command('cc -o /spool/bin/httpfiles /usr/src/ports/extra/httpfiles.c', 'cc: wrote /spool/bin/httpfiles');
+  await command('mkdir /usr/http-test', 'at286% ');
+  await command('head -c 65530 /dev/zero > /usr/http-test/image.bin', 'at286% ');
+  await command('echo -n 286BS >> /usr/http-test/image.bin', 'at286% ');
+  const start = await command('/spool/bin/httpfiles 8082 /usr/http-test &', 'started PID');
+  const pid = start.match(/started PID (\d+)/)[1];
+  const ready = /\*\.8082[^\r\n]*LISTEN/;
+  for (let attempt = 0; attempt < 20; attempt++) {
+    if (ready.test(await command('netstat', 'at286% '))) break;
+    await pause(50);
+  }
+  assert.match(serial, ready);
+  const payload = Buffer.concat([Buffer.alloc(65530), Buffer.from('286BS')]);
+  const partial = await request('/image.bin', 'GET', filePort, { Range: 'bytes=32769-' });
+  assert.equal(partial.status, 206);
+  assert.equal(partial.headers.get('content-range'), 'bytes 32769-65534/65535');
+  assert.deepEqual(Buffer.from(await partial.arrayBuffer()), payload.subarray(32769));
+  const invalid = await request('/image.bin', 'GET', filePort, { Range: 'bytes=65535-' });
+  assert.equal(invalid.status, 416);
+  assert.equal(invalid.headers.get('content-range'), 'bytes */65535');
+  const full = await request('/image.bin', 'GET', filePort, { Range: 'bytes=32769-', 'If-Range': '"unknown"' });
+  assert.equal(full.status, 200);
+  assert.deepEqual(Buffer.from(await full.arrayBuffer()), payload);
+  const head = await request('/image.bin', 'HEAD', filePort, { Range: 'bytes=32769-' });
+  assert.equal(head.status, 200);
+  assert.equal(head.headers.get('content-length'), '65535');
+  assert.equal(await head.text(), '');
+  assert.equal((await request('/sub/image.bin', 'GET', filePort)).status, 404);
+  await command('kill ' + pid + '; wait ' + pid + '; echo $?', '\r\n143\r\n');
+  await command('rm -r /usr/http-test', 'at286% ');
+  console.log('Passed: httpfiles serves exact 65,535-byte files, handles HEAD and open-ended byte ranges, and rejects invalid offsets.');
+}
+
 try {
   await expect('at286% ');
   await command('srcmount', 'Mounted read-only /usr/src overlay');
@@ -70,6 +104,7 @@ try {
   await command('cp /spool/atinfo /root/atinfo', 'at286% ');
   await command('file /root/atinfo', '/root/atinfo: 286BSD native i286 executable');
   await command('mkdir /spool/bin', 'at286% ');
+  await checkHttpFiles();
   if (lua) {
     await command('mv /spool/lua-test /spool/bin/lua10', 'at286% ');
     await command('/spool/bin/lua10', 'usage: lua10');

@@ -1,0 +1,25 @@
+HTTPFILES(8)              286BSD System Manager's Manual             HTTPFILES(8)
+
+NAME
+     httpfiles - serve static files over HTTP
+
+SYNOPSIS
+     httpfiles port /directory
+
+DESCRIPTION
+     httpfiles listens on the selected TCP port. A request for / serves
+     index.html in the selected directory. Other paths select one
+     filename there. A filename may contain letters, digits, periods,
+     hyphens, and underscores and may not begin with a period.
+
+     GET sends the file and HEAD sends its size without the body. A GET
+     with an open-ended byte range such as bytes=512- requests the rest
+     of the file starting at byte 512. An offset at or beyond the end
+     gives status 416. Other range forms receive the complete file.
+     The maximum file length is 65,535 bytes.
+
+EXAMPLE
+     httpfiles 8082 /usr/www &
+
+SEE ALSO
+     fetch(1), inetd(8)

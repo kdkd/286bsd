@@ -213,6 +213,14 @@ The [server shell rebuild](rebuilding.md#rebuild-the-complete-server-shell)
 uses `SPOOLGET /N` with the workstation build image and the matching
 server image.
 
+## Static HTTP downloads
+
+Run `httpfiles 8082 /usr/www &` to serve files from the chosen directory.
+Requests for `/` select `index.html`. GET and HEAD report the file size,
+and an open-ended GET byte range lets clients resume a file up to 65,535
+bytes. On QEMU, start the guest with `make run-server CGI_PORT=8082` to
+reach the service from the host. [HTTP byte ranges](https://www.rfc-editor.org/rfc/rfc9110.html#section-14)
+
 ## CGI status page
 
 The server image includes `httpd`, an optional CGI server. For QEMU, use

@@ -68,6 +68,7 @@ getconf(1) - query system configuration limits
 getopt(1) - normalize short command options
 getopts(1) - scan shell command options
 guesthttpd(8) - serve CGI programs and scripts from the guest home
+httpfiles(8) - serve static HTTP files and byte ranges
 getdirentries(2) - read directory records
 getenv(3) - look up an exported variable in a native program
 getopt(3) - parse command-line options in native C
