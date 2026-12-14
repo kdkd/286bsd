@@ -1,11 +1,7 @@
 286BSD console home
 
-Use help for a command overview, man sh for shell help, and man cc for native C.
-System files are on the CF root. Put larger working files in /usr.
-
-Build the example with cc -o /usr/hello hello.c and run /usr/hello.
+Run help for a command overview.
 On a VGA console, desk /usr opens the graphical file browser.
-Use mount_msdos to browse files on a primary FAT16 partition.
 
 Getting around
 
@@ -15,7 +11,7 @@ Getting around
     reversi                 Play a game in the terminal.
     less /root/README        Read this file a screen at a time.
     cp hello.c /usr/hello.c
-    vi /usr/hello.c       Edit the copy on CF.
+    vi /usr/hello.c          Edit the copy on CF.
     cc -o /usr/hello /usr/hello.c
     /usr/hello
 
@@ -31,7 +27,7 @@ Files and storage
     /usr/include             Headers for the native compiler.
     /usr/share/man           Command and library reference pages.
     /usr/src                 Bundled source and build files.
-    /mnt/dos                 Read-only FAT16, after mount_msdos.
+    /mnt/dos                 Read-only primary FAT16, after mount_msdos.
 
 Use pwd to show the current directory, df to check storage, and meminfo
 to see where the kernel placed the process arenas. Files on /usr
@@ -56,7 +52,6 @@ Building on the guest
 
     man cc                   Native compiler and its supported C syntax.
     man sh                   Shell syntax, pipes and scripts.
-    cc -o /usr/hello hello.c
 
 The native compiler writes 80286 executables and uses the supplied libc
 archive. make accepts simple recipes and can build projects whose source
