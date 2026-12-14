@@ -113,7 +113,29 @@ run_line_pipeline:
     ret
 
 eval_run:
+    mov cx, di
+    sub cx, U(long_eval_line)
+    mov si, U(long_eval_line)
+    cmp cx, LINE_MAX
+    ja .stream
+    mov bx, si
+.scan:
+    mov al, [bx]
+    inc bx
+    cmp al, 10
+    je .stream
+    cmp al, 13
+    je .stream
+    test al, al
+    jnz .scan
+    mov di, U(eval_buffer)
+    call copy_string
+    mov si, U(eval_buffer)
     call run_line_from
+    jmp short .finish
+.stream:
+    call eval_stream_run
+.finish:
     dec byte [U(eval_depth)]
     jnz .restore
     ret
@@ -123,6 +145,73 @@ eval_run:
     dw U(overlay_eval_restore)
 
 eval_depth db 0
+
+; Pin the text before the evaluated commands reuse compiler scratch space.
+eval_stream_run:
+    mov si, cx
+    mov di, U(long_eval_line)
+    mov bx, VFS_FD_INTERNAL
+    mov dx, EXEC_INPUT_PIPE
+    xor cx, cx
+    sys SYS_FD_OPEN
+    test ax, ax
+    js .no_space
+    mov bx, ax
+    push bx
+    call script_child_frame
+    pop bx
+    test ax, ax
+    jnz script_stdin.close_fd
+    push bx
+    mov si, bx
+    call script_select_stdin
+    test ax, ax
+    js .restore_frame
+    mov al, [U(dot_depth)]
+    xchg al, [U(eval_source_depth)]
+    push ax
+    call script_source_stream
+    pop dx
+    mov [U(eval_source_depth)], dl
+    cmp byte [U(eval_return_pending)], 0
+    je .close
+    mov byte [U(script_stop)], 1
+    test dl, dl
+    jz .clear_return
+    cmp dl, [U(dot_depth)]
+    je .close
+.clear_return:
+    mov byte [U(eval_return_pending)], 0
+.close:
+    jmp script_stdin.close
+.restore_frame:
+    mov cx, 1
+    call script_dot_finish
+    jmp .close
+.no_space:
+    say eval_stream_space
+    mov ax, 1
+    ret
+
+eval_note_return:
+    mov al, [U(eval_source_depth)]
+    test al, al
+    jz .ordinary
+    cmp al, [U(dot_depth)]
+    jne .ordinary
+    test byte [U(script_active)], 1
+    jz .outside
+    mov byte [U(eval_return_pending)], 1
+.ordinary:
+    clc
+    ret
+.outside:
+    stc
+    ret
+
+eval_source_depth db 0
+eval_return_pending db 0
+eval_stream_space db "eval: no room for command text",13,10,0
 
 ; AX is the exit status. Carry denotes invalid pipeline syntax.
 ; Keep the samples on the stack so timed shell code can itself use time.

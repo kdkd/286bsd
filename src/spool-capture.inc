@@ -177,40 +177,51 @@ spool_capture_release:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
-; Reserve a nameless spool record and move the full RAM buffer to its data.
-; The record is pinned only after the initial write succeeds.
-spool_pipe_promote:
+; Copy ES:SI and CX bytes into a new nameless spool record. Return its
+; pinned record in BX and length in AX with CX zero after a successful write.
+spool_write_anonymous:
     cmp byte [spool_ready], 0
     je .unavailable
-    pusha
     push es
-    mov bp, bx
-    mov ax, STORE_SEG
-    mov es, ax
+    push word STORE_SEG
+    pop es
     call spool_free_slot
+    pop es
     jc .done
-    mov es, [ds:user_alias+bp]
-    mov si, capture_output
-    mov cx, PIPE_CAPACITY
     xor ax, ax
     call spool_write_span
     jc .done
-    mov ax, STORE_SEG
-    mov es, ax
-    mov word [es:bx+SPOOL_STORE+SPOOL_LENGTH], PIPE_CAPACITY
+    push word STORE_SEG
+    pop es
+    mov [es:di+SPOOL_LENGTH], ax
+    mov di, bx
+    shr di, 6
+    inc byte [ss:SPOOL_REFS+di-1]
+    clc
+.done:
+    ret
+.unavailable:
+    stc
+    ret
+
+; Spill a full RAM capture into a nameless spool record.
+spool_pipe_promote:
+    pusha
+    push es
+    mov bp, bx
+    mov es, [ds:user_alias+bp]
+    mov si, capture_output
+    mov cx, PIPE_CAPACITY
+    call spool_write_anonymous
+    jc .done
     mov [ss:SPOOL_CAPTURE_RECORD+bp], bx
-    mov word [ss:SPOOL_CAPTURE_POS+bp], PIPE_CAPACITY
-    shr bx, 6
-    inc byte [ss:SPOOL_REFS+bx-1]
+    mov [ss:SPOOL_CAPTURE_POS+bp], ax
     mov word [ds:capture_size+bp], 0
     mov word [ds:capture_on+bp], CAPTURE_PIPE_SPOOL
     clc
 .done:
     pop es
     popa
-    ret
-.unavailable:
-    stc
     ret
 
 ; Transfer the output pin to the reader without publishing a pathname.

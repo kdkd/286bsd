@@ -416,6 +416,17 @@ script_nested_invoke:
 .done:
     ret
 
+script_source_stream:
+    ; Bit 1 marks a sourced stream and bit 0 identifies the enclosing sh.
+    mov bl, [U(script_active)]
+    and bl, 1
+    or bl, 2
+    mov [U(script_active)], bl
+    xor ax, ax
+    mov [U(script_depth)], ax
+    mov [U(script_cr)], al
+    mov [U(script_loop_next)], ax
+    mov byte [U(script_parse)], 1
 script_dot_start:
     call cmd_shell.stream
 .finish:
@@ -1058,6 +1069,7 @@ script_loop_next dw 0
 script_loop_end dw 0
 script_loop_inline dw 0
 var_expansion_error db "sh: invalid or long parameter expansion",13,10,0
+var_assignment_error db "sh: expected NAME or NAME=value",13,10,0
 %endif
 %ifndef CF_COMMAND_OVERLAYS
 spool_script_error db "sh: bad script line or disk read",13,10,0

@@ -1,6 +1,7 @@
 ; Resident shell symbols used by the language overlay.
 shell_import "language_CC_SOURCE_MAX", CC_SOURCE_MAX
 shell_import "language_cmd_sed", cmd_sed
+shell_import "language_cmd_eval", cmd_eval
 shell_import "language_command_match", command_match
 shell_import "language_IF_CASE", IF_CASE
 shell_import "language_IF_CASE_PATTERN", IF_CASE_PATTERN
@@ -127,6 +128,9 @@ shell_import "language_script_loop_lineno", script_loop_lineno
 shell_import "language_script_input_lineno", script_input_lineno
 shell_import "language_script_command_lineno", script_command_lineno
 shell_import "language_var_expansion_error", var_expansion_error
+shell_import "language_var_assignment_error", var_assignment_error
+shell_import "language_long_eval_line", long_eval_line
+shell_import "language_eval_note_return", eval_note_return
 shell_import "language_script_loop_end", script_loop_end
 shell_import "language_script_loop_index", script_loop_index
 shell_import "language_script_loop_inline", script_loop_inline

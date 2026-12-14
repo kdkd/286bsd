@@ -173,8 +173,8 @@
   checks for open standard descriptors and an unset path separator.
   It also reads the multiline group used to choose a path separator.
   Two long, quoted setup assignments and a multiline list of assignments
-  now run. The shell still rejects the long expansion used to test shell
-  functions, and the shell-discovery block stops the script.
+  now run. The shell evaluates the 709-byte probe, then stops on its
+  function definitions and shell-discovery block.
 - Evaluate rsync and a small OpenSSL build after the toolchain can link
   larger programs. Measure cryptography and transfers on a physical 286.
 - Test DOS memory reclamation on physical AT systems with resident

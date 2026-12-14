@@ -46,8 +46,10 @@ admin_import "empty_string", empty_string
 admin_import "exec_path", exec_path
 admin_import "exec_path_set", exec_path_set
 admin_import "eval_depth", eval_depth
+admin_import "eval_return_pending", eval_return_pending
 admin_import "eval_buffer", eval_buffer
 admin_import "eval_run", eval_run
+admin_import "long_eval_line", long_eval_line
 admin_import "pipe_group_stdin", pipe_group_stdin
 admin_import "fat_block_index", fat_block_index
 admin_import "fat_cluster", fat_cluster

@@ -82,6 +82,7 @@ subshell_child_environment:
     xor ax, ax
     mov [U(script_group_scope)], al
     mov [U(dot_exit)], al
+    mov [U(eval_return_pending)], al
     mov [U(script_arg_bytes)], ax
     mov byte [U(getopts_offset)], 1
     mov bx, [U(shell_var_base)]
@@ -224,6 +225,7 @@ subshell_fields:
     dw U(script_group_scope), 1
     dw U(script_exit_trap), 1
     dw U(dot_exit), 1
+    dw U(eval_return_pending), 1
     dw U(last_background_pid), 2
     dw U(pipe_length), PIPE_STATE_BYTES
     dw U(pipe_input_active), 1

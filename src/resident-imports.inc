@@ -3,6 +3,7 @@ shell_import "resident-layout_asm_output", asm_output
 shell_import "resident-layout_build_args", build_args
 shell_import "resident-layout_capture_output", capture_output
 shell_import "resident-layout_cc_source", cc_source
+shell_import "resident-layout_eval_buffer", eval_buffer
 shell_import "resident-layout_executable", executable
 shell_import "resident-layout_files", files
 shell_import "resident-layout_files_end", files_end
@@ -13,6 +14,7 @@ shell_import "resident-layout_lib_archive_end", lib_archive_end
 shell_import "resident-layout_lib_puts", lib_puts
 shell_import "resident-layout_line", line
 shell_import "resident-layout_literal_buffer", literal_buffer
+shell_import "resident-layout_long_eval_line", long_eval_line
 shell_import "resident-layout_make_manifest_buffer", make_manifest_buffer
 shell_import "resident-layout_make_rule_text", make_rule_text
 shell_import "resident-layout_native_args", native_args

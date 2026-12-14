@@ -7547,9 +7547,17 @@ async function checkForScripts(serial) {
     'VALUE=done', 'done; echo inline-until-complete',
     'while false; do if true; then', 'echo skipped', 'fi; done', '',
   ].join('\r\n');
+  const multilineEval = [
+    "TEXT='if true; then",
+    ...Array.from({ length: 8 }, () => '# ' + 'cross a CF sector '.repeat(4)),
+    'echo "evaluated=$step:$1"', "fi'",
+    'set -- positional', 'for step in first second; do',
+    'eval "$TEXT" || exit 17', 'done', 'echo eval-complete', '',
+  ].join('\r\n');
   const files = [
     ['iterate.sh', script],
     ['inline-loop.sh', inline],
+    ['for-eval.sh', multilineEval],
     ['for-nested.sh', 'for x in one; do\nfor y in two; do\necho skipped\ndone\ndone\n'],
     ['for-bad.sh', 'for x in one\necho skipped\ndone\n'],
     ['for-break.sh', 'if true; then\nbreak\necho skipped\nfi\n'],
@@ -7585,7 +7593,9 @@ async function checkForScripts(serial) {
     assert.match(inlineOutput, /\r\ninline single=a; done\r\ninline single=b; done\r\ninline joined=a\r\ninline joined=b\r\n/);
     assert.match(inlineOutput, /\r\ninline while=first\r\ninline while=second\r\ninline-while-complete\r\ninline until=end\r\n/);
     assert.doesNotMatch(inlineOutput, /\r\nskipped\r\n|invalid or incomplete/);
-    for (const [name] of files.slice(2)) {
+    const evaluated = await command('sh /spool/for-eval.sh', '\r\neval-complete\r\n');
+    assert.match(evaluated, /\r\nevaluated=first:positional\r\nevaluated=second:positional\r\n/);
+    for (const [name] of files.slice(3)) {
       const failure = await command('sh /spool/' + name, 'invalid or incomplete if block');
       assert.doesNotMatch(failure, /\r\nskipped\r\n/);
       await command('echo $?', '\r\n2\r\n');

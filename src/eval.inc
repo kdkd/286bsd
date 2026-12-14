@@ -21,7 +21,7 @@ overlay_eval:
     test ax, ax
     js .stack_full
 .decode:
-    mov di, U(eval_buffer)
+    mov di, U(long_eval_line)
 .word:
     push di
     call shell_string_word
@@ -39,7 +39,6 @@ overlay_eval:
     jmp .word
 .run:
     inc byte [U(eval_depth)]
-    mov si, U(eval_buffer)
     jmp eval_run
 .usage:
     cmp byte [U(eval_depth)], 0

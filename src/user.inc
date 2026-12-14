@@ -1589,6 +1589,7 @@ build_args equ cc_macro_end
 ; sed can use the idle launch area without touching make's live arguments.
 ; The language overlay can use the end of the inactive C source buffer.
 var_input equ native_launch-(LINE_MAX+1)
+long_eval_line equ cc_source
 long_sed_line equ native_launch
 long_sed_limit equ build_args-1
 %if CC_MACRO_STORAGE+CC_MACRO_NAME_BYTES < EXEC_LAUNCH_BYTES

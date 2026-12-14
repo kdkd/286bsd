@@ -282,18 +282,28 @@ vfs_open_capture:
     jmp sys_return
 .buffer:
     mov cx, [bp+F_SI]
-    cmp cx, PIPE_CAPACITY
+    cmp cx, FD_INPUT_SNAPSHOT_BYTES
     ja vfs_open_invalid
-    mov di, ax
+    xchg di, ax
     call vfs_user_span.address
     jc vfs_open_invalid
+    cmp cx, PIPE_CAPACITY
+    ja .on_disk
     mov dx, RAM_PIPE_MARKER
     call ram_snapshot
     jc vfs_open_invalid
     mov di, dx
     mov word [ss:di+RAM_FILE], -1
+.save:
     call vfs_save_descriptor
     jmp vfs_open_result
+.on_disk:
+    mov si, di
+    call spool_write_anonymous
+    jc vfs_open_invalid
+    mov dx, bx
+    mov ax, VFS_SPOOL
+    jmp .save
 
 ; Find a numeric descriptor and an unused open file description.
 ; Neither is committed until the backend has opened successfully.

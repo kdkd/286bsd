@@ -61,18 +61,7 @@ overlay_dot:
     jc .frame_full
     inc byte [U(dot_depth)]
 .start:
-    ; Bit 1 marks a sourced file. Bit 0 marks an enclosing sh command
-    ; as the target of exit.
-    mov bl, [U(script_active)]
-    and bl, 1
-    or bl, 2
-    mov [U(script_active)], bl
-    xor ax, ax
-    mov [U(script_depth)], ax
-    mov [U(script_cr)], al
-    mov [U(script_loop_next)], ax
-    mov byte [U(script_parse)], 1
-    jmp script_dot_start
+    jmp script_source_stream
 .save_frame:
     mov dx, U(script_body)
     mov cx, FILE_CAPACITY+1

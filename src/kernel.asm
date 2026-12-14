@@ -2127,7 +2127,9 @@ serial_msg_default db "115200"
 serial_msg_suffix db " baud, 8N1",13,10,0
 serial_msg_end:
 no_serial_msg db "sio0: no UART for COM1",13,10,0
+%ifndef CF_ROOT
 dos_stage_msg db "dos0: preloaded 286SRC.NSK",13,10,0
+%endif
 probe_msg db "isa0: ISA bus",13,10
           db "atpic0: 8259 PICs at 0x20 and 0xa0",13,10
           db "attimer0: 8254 at 0x40, IRQ 0, 100 Hz",13,10

@@ -473,7 +473,10 @@ script_arg_space db "sh: script arguments exceed available variable space",13,10
 
 overlay_return:
     cmp byte [U(script_active)], 0
-    jne script_unwind
+    je .outside
+    call eval_note_return
+    jnc script_unwind
+.outside:
     say script_no_return
     mov ax, 1
     ret

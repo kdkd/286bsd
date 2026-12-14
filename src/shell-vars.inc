@@ -33,49 +33,60 @@ overlay_prepare:
     jmp shell_assigned
 .command:
     call shell_expand
-    jc .long_sed
+    jc .long_command
     jmp expand_pathnames
 .bad_expansion:
     jmp shell_bad_expansion
-.long_sed:
+.long_command:
     cmp byte [U(var_error_reported)], 0
     jne .bad_expansion
     mov si, U(var_input)
     call command_match
     jc .bad_expansion
+    cmp word [bx+2], U(cmd_eval)
+    je .eval_workspace
     cmp word [bx+2], U(cmd_sed)
     jne .bad_expansion
-    mov si, U(var_input)
     mov di, U(long_sed_line)
     mov ax, U(long_sed_limit)
+    jmp short .expand_long
+.eval_workspace:
+    mov di, U(long_eval_line)
+    mov ax, U(long_eval_line)+FD_INPUT_SNAPSHOT_BYTES
+.expand_long:
+    mov si, U(var_input)
+    push di
     xor dx, dx
     call shell_expand_into
+    pop si
     jc .bad_expansion
-    mov si, U(long_sed_line)
     test byte [U(script_options)], SCRIPT_NOGLOB
     jnz ok
-    ; The pathname expander needs a separate output buffer. A long
-    ; quoted script can bypass it when no file operand needs globbing.
+    ; A long quoted operand can bypass the fixed-size glob workspace.
+    push si
 .word:
     call skip_spaces
     jz .ready
     xor dx, dx
 .byte:
     call shell_arg_byte
-    jc .bad_expansion
+    jc .bad_long
     jz .word
     test dx, dx
     jnz .byte
     cmp al, '*'
-    je .bad_expansion
+    je .bad_long
     cmp al, '?'
-    je .bad_expansion
+    je .bad_long
     cmp al, '['
     jne .byte
-    jmp .bad_expansion
+    jmp .bad_long
 .ready:
-    mov si, U(long_sed_line)
+    pop si
     jmp ok
+.bad_long:
+    pop si
+    jmp .bad_expansion
 
 ; A joined line can contain several literal assignments. Check the
 ; entire list before running any segment from the compiler workspace.
@@ -1282,7 +1293,6 @@ var_path db "PATH",0
 var_term db "TERM",0
 var_lineno db "LINENO",0
 var_error_reported db 0
-var_assignment_error db "sh: expected NAME or NAME=value",13,10,0
 var_capacity_error db "sh: variable table is full",13,10,0
 var_readonly_error db "sh: read-only variable",13,10,0
 var_export db 0

@@ -754,6 +754,9 @@ Use `${#NAME}` for a value's length, `$$` for the shell PID, and `$!`
 for the PID of the job it last started in the background.
 On disk-loaded shells, `$LINENO` gives the starting line of the current
 script command, including across loop iterations and sourced files.
+`eval "$TEXT"` can run several lines in the current shell. The expanded
+command can occupy up to 1 KiB. Bodies over 512 bytes use a temporary CF
+extent that the shell releases when evaluation ends.
 Use `COUNT=$((COUNT + 1))` for signed 16-bit arithmetic. Expressions
 accept decimal integers, variable names, parentheses, unary signs,
 and `+ - * / %`. Empty values are zero. Unset names are zero unless `sh -u` is active.
