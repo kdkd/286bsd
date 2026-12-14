@@ -716,3 +716,72 @@ at286% wc -cl /usr/at-comm-result
 1 2048 /usr/at-comm-result
 at286% md5 -q /usr/at-comm-result
 032dadb58736c1c6ed33f04fcebcbddd
+
+Updating the writable CF system from FreeDOS
+
+FreeDOS checked the downloaded archive's CRC32. SPOOLGET copied the
+12 MiB image, verified the new image and writable state, and left the
+previous loader and image available for recovery.
+
+C:\>ZDRGET.COM /R C:\ZCQNEW.IMG C:\ZDRREL.IMG C:\ZDRNEW.IMG
+SPOOLGET: copying the new image
+............
+SPOOLGET: verifying the image copy
+............
+SPOOLGET: merging bundled programs and manuals
+SPOOLGET: copied and verified writable CF state
+C:\>ZDRNET.COM /B:9600 /I:ZDRNEW.IMG
+rootfs: ZDRNEW.IMG on DOS CF, read-only files loaded on demand
+
+at286% mount
+cfroot on / (read-only)
+ramfs on /tmp (shared, CF snapshots)
+ramfs on /root and /home (private, CF snapshots)
+msdosfs on /mnt/dos (read-only)
+usrfs on /usr (rw)
+srcfs on /usr/src (read-only)
+at286% sync
+Shared /tmp backed by IDE snapshots. Disk generation 12
+
+The AT clock was within one second of the serial relay after boot.
+The serial tests covered a 100 KiB data pipeline, transfers through
+tar, vi's tags lookup, Lua, and compiling and running C on the AT.
+The kernel reported zero ATA transfer errors.
+
+A guest logged in over Telnet and compiled a program that sleeps for
+two seconds before reading standard input. The client sent all 52 bytes
+and Ctrl-D together. The program printed the complete string and exited
+with status zero. In a second run, the client sent 20 bytes and Ctrl-C
+together while the program was asleep. The shell reported status 130.
+
+at286% cc -o /usr/at-tty-reader /usr/at-tty-probe.c
+cc: wrote /usr/at-tty-reader
+at286% /usr/at-tty-reader
+Ready
+0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPat286% echo $?
+0
+at286% /usr/at-tty-reader interrupt
+Ready
+at286% echo $?
+130
+
+Hunt the Wumpus on the IBM AT
+
+The new build served its sample page over HTTP. The serial console
+installed the optional ee, bsdcomm, and Wumpus binaries under
+/spool/bin after checking their MD5s. The guest found Wumpus on its
+search path, read the original instructions, and moved down a tunnel
+over Telnet.
+
+at286% which wump
+/spool/bin/wump
+at286% wump -b0 -p0
+Instructions? (y-n) y
+You are in room 17 of the cave, and have 5 arrows left.
+There are tunnels to rooms 1, 5, and 9.
+Move or shoot? (m-s) m 1
+You are in room 1 of the cave, and have 5 arrows left.
+There are tunnels to rooms 9, 13, and 17.
+Move or shoot? (m-s) q
+at286% echo $?
+0
