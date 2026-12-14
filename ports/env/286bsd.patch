@@ -1,0 +1,83 @@
+--- a/env.c
++++ b/env.c
+@@ -41,50 +41,56 @@
+ static char sccsid[] = "@(#)env.c	8.3 (Berkeley) 4/2/94";
+ #endif /* not lint */
+ 
+-#include <err.h>
+ #include <stdio.h>
+ #include <string.h>
+ #include <stdlib.h>
+ #include <unistd.h>
+ 
+-extern char **environ;
++const char *__ia16_env_next(size_t *, const char **);
+ 
+-static void usage __P((void));
++static void usage(void);
+ 
+ int
+-main(argc, argv)
+-	int argc;
+-	char **argv;
++main(int argc, char **argv)
+ {
+-	char **ep, *p;
+-	char *cleanenv[1];
+-	int ch;
++	const char *name, *value;
++	char *p;
++	size_t offset = 0;
+ 
+-	while ((ch = getopt(argc, argv, "-")) != -1)
+-		switch(ch) {
+-		case '-':
+-			environ = cleanenv;
+-			cleanenv[0] = NULL;
++	(void)argc;
++	for (++argv; *argv && **argv == '-'; ++argv) {
++		if (!strcmp(*argv, "--")) {
++			++argv;
+ 			break;
+-		case '?':
+-		default:
++		}
++		if (strcmp(*argv, "-") && strcmp(*argv, "-i"))
+ 			usage();
++		clearenv();
++	}
++	for (; *argv && (p = strchr(*argv, '=')); ++argv) {
++		*p = '\0';
++		if (setenv(*argv, p + 1, 1) == -1) {
++			fprintf(stderr, "env: cannot set %s\n", *argv);
++			return 1;
+ 		}
+-	for (argv += optind; *argv && (p = strchr(*argv, '=')); ++argv)
+-		(void)setenv(*argv, ++p, 1);
++		*p = '=';
++	}
+ 	if (*argv) {
+ 		execvp(*argv, argv);
+-		err(1, "%s", *argv);
++		fprintf(stderr, "env: cannot execute %s\n", *argv);
++		return 1;
+ 	}
+-	for (ep = environ; *ep; ep++)
+-		(void)printf("%s\n", *ep);
+-	exit(0);
++	while ((name = __ia16_env_next(&offset, &value)) != NULL) {
++		if (printf("%s=%s\n", name, value) < 0)
++			return 1;
++	}
++	return 0;
+ }
+ 
+ static void
+-usage()
++usage(void)
+ {
+ 	(void)fprintf(stderr,
+-	    "usage: env [-] [name=value ...] [command]\n");
++	    "usage: env [-i | -] [name=value ...] [command [arg ...]]\n");
+ 	exit(1);
+ }

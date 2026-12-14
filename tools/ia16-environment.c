@@ -96,3 +96,30 @@ int unsetenv(const char *name)
     destination[1] = 0;
     return 0;
 }
+
+int clearenv(void)
+{
+    unsigned char *record = (unsigned char *)NATIVE_ENVIRONMENT;
+
+    record[0] = 0;
+    record[1] = 0;
+    return 0;
+}
+
+const char *__ia16_env_next(size_t *offset, const char **value)
+{
+    const unsigned char *record;
+    const char *name, *separator;
+    size_t size;
+
+    if (*offset > NATIVE_ENV_BYTES - 2) return NULL;
+    record = (const unsigned char *)NATIVE_ENVIRONMENT + *offset;
+    size = record_size(record);
+    if (size < 5 || size > NATIVE_ENV_BYTES - *offset - 2) return NULL;
+    name = (const char *)record + 2;
+    separator = memchr(name, 0, size - 3);
+    if (!separator || record[size - 1]) return NULL;
+    *value = separator + 1;
+    *offset += size;
+    return name;
+}

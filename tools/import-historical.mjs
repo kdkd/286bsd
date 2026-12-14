@@ -30,6 +30,7 @@ const paths = [
   'bin/sync/sync.c',
   'usr.bin/basename/basename.c',
   'usr.bin/dirname/dirname.c',
+  'usr.bin/env/env.c',
   'usr.bin/cksum/crc.c',
   'usr.bin/true/true.c',
   'usr.bin/false/false.c',
