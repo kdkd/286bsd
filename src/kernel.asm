@@ -1479,6 +1479,14 @@ timer:
     call fd_tick
 %endif
 .poll:
+%ifdef CF_CONSOLE_BELL
+    cmp byte [console_bell_ticks], 0
+    je .poll_net
+    dec byte [console_bell_ticks]
+    jnz .poll_net
+    call console_bell_quiet
+.poll_net:
+%endif
     call net_poll
     call wake_sleepers
     mov al, 0x20
@@ -1603,6 +1611,9 @@ exception_frame:
 %include "panic-frame.inc"
 %else
     mov sp, STACK_TOP
+%endif
+%ifdef CF_CONSOLE_BELL
+    call console_bell_stop
 %endif
     mov si, panic_msg
     call kputs

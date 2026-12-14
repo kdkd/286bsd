@@ -372,6 +372,11 @@ AT's 3Com card depends on the precise card model and I/O address.
 The console's `reboot` command saves mounted snapshots and requests a
 reset through the keyboard controller.
 
+On split-shell CF workstation images, the active VGA console rings the
+PC speaker for about a tenth of a second when a program writes BEL.
+The primary console also sends the BEL byte to its serial mirror.
+[IBM PC AT Technical Reference](https://ftpmirror.your.org/pub/misc/bitsavers/pdf/ibm/pc/at/6183355_PC_AT_Technical_Reference_Mar86.pdf#page=37)
+
 `tools/at-probe.mjs` collects the boot and memory reports over COM1.
 With a source companion preloaded, it can also assemble and export
 the COM over the same connection. Repeat `--command` to run shell

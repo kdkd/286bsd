@@ -214,6 +214,9 @@ VGA_STATE_BYTES equ $-vga_state
     resb (TTY_COUNT-1)*VGA_STATE_BYTES
 vga_active resb 1
 %endif
+%ifdef CF_CONSOLE_BELL
+console_bell_ticks resb 1
+%endif
 %ifdef CF_COMMAND_OVERLAYS
 vga_graphics_bss
 %ifndef PS2_IN_STARTUP

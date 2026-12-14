@@ -351,6 +351,9 @@ proc_reboot:
     call disk_sync
     jc syscall.invalid
 .ready:
+%ifdef CF_CONSOLE_BELL
+    call console_bell_stop
+%endif
 %ifdef FLOPPY_STORE
     call fd_motor_off
 %endif

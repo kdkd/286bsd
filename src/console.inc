@@ -161,6 +161,25 @@ console_tty_putchar:
     mov bl, al
 %ifdef NO_NIC
     call vga_select
+%endif
+%ifdef CF_CONSOLE_BELL
+    cmp bl, 7
+    jne .serial
+    cmp dl, [vga_active]
+    jne .serial
+    mov al, 0xb6               ; PIT channel 2, square wave.
+    out 0x43, al
+    mov al, 0x4c               ; 1193182 / 1356 = 880 Hz.
+    out 0x42, al
+    mov al, 0x05
+    out 0x42, al
+    in al, 0x61
+    or al, 3
+    out 0x61, al
+    mov byte [console_bell_ticks], 10
+.serial:
+%endif
+%ifdef NO_NIC
     test dl, dl
     jnz .video
 %endif
@@ -272,6 +291,16 @@ console_tty_putchar:
     pop es
     popa
     ret
+
+%ifdef CF_CONSOLE_BELL
+console_bell_stop:
+    mov byte [console_bell_ticks], 0
+console_bell_quiet:
+    in al, 0x61
+    and al, 0xfc
+    out 0x61, al
+    ret
+%endif
 
 vga_cursor:
     shr di, 1
