@@ -159,6 +159,8 @@ test_unary:
     call file_kind
     pop si
     jc test_no
+    cmp dx, FS_DIR
+    je test_yes
     cmp dx, FS_COMMAND
     je test_yes
     cmp dx, FS_EXECUTABLE

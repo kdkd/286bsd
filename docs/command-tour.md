@@ -763,7 +763,8 @@ echo "$MESSAGE"
 
 The disk-loaded `test` and `[` accept quoted and empty operands, `!`,
 string comparisons, signed 16-bit integer comparisons, and file checks
-such as `[ -x /bin/sh ]` and `[ -s /etc/passwd ]`. Use `-nt` and `-ot` to
+such as `[ -x /bin/sh ]` and `[ -s /etc/passwd ]`. Use `[ -x /etc ]` to
+check whether a directory is searchable. Use `-nt` and `-ot` to
 compare recorded modification times on `/spool` and `/mnt/dos`. See `man 1 test`.
 Use `-a` and `-o` for compound conditions. For example,
 `[ -r config.h -a -s config.h ]` checks both properties.
