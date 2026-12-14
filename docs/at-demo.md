@@ -359,10 +359,14 @@ a 9,612-byte text sample to 1,492 bytes in 4.94 to 4.95 seconds across
 three timed runs. A host gzip decoder recovered the original bytes from
 the file sent back over Telnet.
 
-The CF-backed `gunzip` build restored a 33,026-byte stream containing a
-32 KiB back-reference on the same AT. The CRC-only check took 6.63
-seconds and the decoded file matched the host checksum. The DOSBox-X
-80286 model decoded the same stream with zero extended memory.
+The CF-backed `gunzip` decoded a 33,026-byte stream with a 32 KiB
+back-reference on the AT and on the DOSBox-X 80286 model with zero
+extended memory. Both decoder builds produced the host checksum on
+the AT. Across three CRC-only checks per build, the median was 6.28
+seconds with CF history and 5.37 seconds with extended RAM history.
+`vmstat -s` counted 82 ATA sector reads and 130 writes per CF-backed
+check, and 79 reads and zero writes per RAM-backed check.
+[Decoder builds](ia16.md#decompress-gzip-archives)
 
 The GCC IA-16 `unzip` listed and streamed members on the AT. It
 verified a 160 KiB deflated member with a data descriptor in 18.93
