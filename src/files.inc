@@ -361,16 +361,7 @@ cmd_cat_raw:
     call write_span
     jmp ok
 
-%ifdef CF_COMMAND_OVERLAYS
-cat_file_error:
-    mov dx, U(no_file)
-    mov cx, no_file_end-no_file-1
-    call write_stderr_span
-    mov ax, 1
-    ret
-%else
 cat_file_error equ file_error
-%endif
 
 ; DS:SI data and CX length. Includes zeros for binaries.
 open_file:
@@ -1022,6 +1013,22 @@ split_argument:
     ret
 
 file_error:
+%ifdef CF_COMMAND_OVERLAYS
+    mov dx, U(no_file)
+    mov cx, no_file_end-no_file-1
+    jmp short file_error_stderr
+write_error:
+    mov dx, U(not_writable)
+    mov cx, not_writable_end-not_writable-1
+    jmp short file_error_stderr
+not_directory:
+    mov dx, U(not_dir)
+    mov cx, not_dir_end-not_dir-1
+file_error_stderr:
+    call write_stderr_span
+    mov ax, 1
+    ret
+%else
     say no_file
     mov ax, 1
     ret
@@ -1033,6 +1040,7 @@ not_directory:
     say not_dir
     mov ax, 1
     ret
+%endif
 print_space:
     mov al, ' '
     jmp print_char
@@ -1045,7 +1053,9 @@ syslog_path db "/var/log/messages",0
 no_file db "No such file",13,10,0
 no_file_end:
 not_dir db "Not a directory",13,10,0
+not_dir_end:
 not_writable db "Read-only, bad path, or full",13,10,0
+not_writable_end:
 dir_nonempty db "Directory not empty",13,10,0
 mode_readonly db "-r--r--r--  ",0
 mode_text db "-rw-r--r--  ",0

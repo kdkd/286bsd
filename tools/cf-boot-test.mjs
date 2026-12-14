@@ -3362,6 +3362,16 @@ async function checkRemoveOperands(command) {
   await command('cat /spool/rm-keep', '\r\npreserve this file\r\n');
   await command('rm /spool/rm-keep', prompt);
   console.log('Passed: rm and rmdir handle several paths, preserve literal names, and keep errors for directories and read-only files.');
+  await command('head -c 1 /spool/no-diagnostic-file > /spool/diagnostic-out', 'No such file');
+  await command('echo $?', '\r\n1\r\n');
+  await command('test ! -s /spool/diagnostic-out && echo clean', '\r\nclean\r\n');
+  await command('exec 3> /spool/diagnostic-error', prompt);
+  await command('rmdir /spool/no-diagnostic-dir 2>&3', prompt);
+  await command('echo $?', '\r\n1\r\n');
+  await command('exec 3>&-', prompt);
+  await command('cat /spool/diagnostic-error', '\r\nRead-only, bad path, or full\r\n');
+  await command('rm /spool/diagnostic-out /spool/diagnostic-error', prompt);
+  console.log('Passed: file diagnostics follow stderr redirection and keep stdout clean.');
 }
 
 async function checkCompoundTest(command) {
