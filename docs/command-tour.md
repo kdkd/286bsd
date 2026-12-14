@@ -94,6 +94,11 @@ Use `ctags -f - hello.c` to list C definitions and their line numbers.
 Run `ctags hello.c` in a writable directory to save the index to `tags`.
 Then run `vi -t main` to open the file at its `main` function.
 
+Use `mtree -c -p /usr/project > /usr/project.mtree` to record file types
+and sizes. Add `-d` to list directories only. Copy the specification and
+tree to a host with BSD `mtree` to check a transfer.
+[FreeBSD 2.2.5 mtree(8)](https://man.freebsd.org/cgi/man.cgi?query=mtree&sektion=8&manpath=FreeBSD+2.2.5-RELEASE)
+
 Anonymous passive FTP serves `/pub` and shared `/tmp`. Uploads to
 `/tmp` are limited to 511 bytes and commit when the data connection
 closes cleanly. The published COM is the running image. The port forwarded for passive data

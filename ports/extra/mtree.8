@@ -1,0 +1,23 @@
+MTREE(8)                   286BSD System Manager's Manual                   MTREE(8)
+
+NAME
+     mtree - describe a directory hierarchy
+
+SYNOPSIS
+     mtree -c [-d] [-p path]
+
+DESCRIPTION
+     The -c option writes a specification to standard output. It records
+     types and regular file sizes. The -d option emits directories only.
+     The -p option sets the root directory. The current directory is the
+     default.
+
+     Keep the output file outside the directory being scanned.
+     Copy the specification to a BSD host and use mtree -f spec -p path
+     there to compare the listed attributes against a copied tree.
+
+EXIT STATUS
+     The utility exits 0 on success or 1 on error.
+
+SEE ALSO
+     find(1), stat(1)
