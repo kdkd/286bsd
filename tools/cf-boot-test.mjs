@@ -3527,28 +3527,39 @@ async function checkShellGetopts(serial) {
     await command('unset OPTIND OPTARG OPTION USER LOGNAME SHELL', prompt);
     await command('OPTION=prev; OPTARG=old', prompt);
     await command('echo "$?:$OPTION:$OPTARG"', '\r\n0:prev:old\r\n');
-    let filled = false;
-    for (let index = 1; index <= 32; index++) {
-      const name = 'FILL' + index;
-      const assign = async length => !(await command(name + '=' + name.toLowerCase().repeat(length), prompt))
-        .includes('sh: variable table is full');
-      if (await assign(145)) continue;
-      let fit = -1;
-      let tooLong = 145;
-      while (tooLong - fit > 1) {
-        const length = (fit + tooLong) >> 1;
-        if (await assign(length)) fit = length;
-        else tooLong = length;
-      }
-      filled = true;
-      break;
-    }
-    assert.ok(filled, 'Getopts rollback test must exhaust the variable table');
+    await fillShellVariables(command);
     await command('getopts a: OPTION -a word', 'sh: variable table is full');
     await command('echo "$?:$OPTION:$OPTARG:${OPTIND-unset}"', '\r\n1:prev:old:unset\r\n');
   });
   writeFileSync(disk, clean);
   console.log('Passed: getopts scans groups, positional and explicit arguments, and reports both quiet errors and the first operand.');
+}
+
+async function fillShellVariables(command) {
+  const names = [];
+  for (let index = 1; index <= 32; index++) {
+    const name = 'FILL' + index;
+    const assign = async length => {
+      const output = await command(name + '=' + 'x'.repeat(length), prompt);
+      if (output.includes('sh: variable table is full')) return false;
+      await command('echo $?', '\r\n0\r\n');
+      return true;
+    };
+    if (await assign(145)) {
+      names.push(name);
+      continue;
+    }
+    let fit = -1;
+    let tooLong = 145;
+    while (tooLong - fit > 1) {
+      const length = (fit + tooLong) >> 1;
+      if (await assign(length)) fit = length;
+      else tooLong = length;
+    }
+    if (fit >= 0) names.push(name);
+    return names;
+  }
+  assert.fail('The shell variable table did not fill');
 }
 
 async function checkShellArithmetic(serial) {
@@ -12977,15 +12988,12 @@ try {
       await command('unset -vx ONE', 'sh: expected NAME');
       await command('unset EMPTY', prompt);
       await command('unset CC COPY USER LOGNAME SHELL', prompt);
-      const padded = ['D', 'E', 'F', 'G', 'H', 'I'].map(name => [name, 145]);
-      const fill = [['A', 120], ['B', 120], ['C', 95], ...padded, ['J', 23]];
-      for (const [name, length] of fill) {
-        await command(name + '=' + name.toLowerCase().repeat(length), prompt);
-        await command('echo $?', '\r\n0\r\n');
-      }
-      await command('A=' + 'z'.repeat(130), 'sh: variable table is full');
-      await command('echo "$A"', '\r\n' + 'a'.repeat(120) + '\r\n');
-      for (const [name] of fill) await command('unset ' + name, prompt);
+      await command('LIMITTEST=' + 'a'.repeat(120), prompt);
+      await command('echo "$?"', '\r\n0\r\n');
+      const fill = await fillShellVariables(command);
+      await command('LIMITTEST=' + 'z'.repeat(140), 'sh: variable table is full');
+      await command('echo "$LIMITTEST"', '\r\n' + 'a'.repeat(120) + '\r\n');
+      for (const name of [...fill, 'LIMITTEST']) await command('unset ' + name, prompt);
       console.log('Passed: shell variables support command and quoted argument expansion, export, unset, and atomic updates at capacity.');
       console.log('Passed: shell parameter modifiers distinguish unset and empty values and expand nested defaults.');
       console.log('Passed: shell parameter patterns remove shortest or longest prefixes and suffixes with nested expansion and quoted wildcards.');
