@@ -713,6 +713,7 @@ segments, each terminal gets a 4 KiB variable table.
 Up to 352 bytes of that table can be exported to native programs.
 Put several standalone assignments on one line, such as `CC=cc CFLAGS=`,
 to set them together.
+Use `export "$entry"` when a variable holds a complete `NAME=value` pair.
 Use `env` to display exported shell variables. `HOME`, `PWD`, and `TERM`
 follow the login, current directory, and terminal. `PATH` can be assigned
 using its current value, for example `PATH="$PATH:/spool/bin"`.

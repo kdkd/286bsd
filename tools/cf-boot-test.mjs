@@ -11055,6 +11055,14 @@ async function checkShellParameters(serial) {
     await command('echo $?', '\r\n1\r\n');
     await command('${MISSING}', prompt);
     await command('echo $?', '\r\n0\r\n');
+    await command('PAIR="QUOTED=space and = equals"', prompt);
+    await command('export "$PAIR" "EMPTY="', prompt);
+    await command('printenv QUOTED', '\r\nspace and = equals\r\n');
+    await command('echo "${EMPTY-unset}:${#EMPTY}"', '\r\n:0\r\n');
+    await command('export "NEW=good" "invalid:name"', 'sh: expected NAME or NAME=value');
+    await command('echo "${NEW-unset}"', '\r\nunset\r\n');
+    await command('unset "QUOTED" "EMPTY"', prompt);
+    await command('echo "${QUOTED-unset}:${EMPTY-unset}"', '\r\nunset:unset\r\n');
     await command('false', prompt);
     await command('echo "${?}"', '\r\n1\r\n');
     const job = await command('sleep 1 &', 'started PID ');

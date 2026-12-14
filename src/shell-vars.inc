@@ -867,21 +867,32 @@ overlay_export:
     mov byte [U(var_value)], 0
     jmp shell_store_var
 
-; Parse NAME or NAME=VALUE. AH is set for an assignment.
+; Decode NAME or NAME=VALUE as one shell word. AH marks an assignment.
 shell_read_export:
-    call shell_name
+    mov di, U(var_value)
+    call shell_decode_word
     jc .invalid
-    cmp byte [si], '='
-    je .assignment
-    cmp byte [si], ' '
-    ja .invalid
+    mov byte [di], 0
     call skip_spaces
+    push si
+    mov si, U(var_value)
+    call shell_name
+    jc .invalid_saved
     xor ah, ah
-    ret
-.assignment:
-    call shell_read_assignment_value
+    lodsb
+    test al, al
+    jz .ready
+    cmp al, '='
+    jne .invalid_saved
+    mov di, U(var_value)
+    call copy_string
     mov ah, 1
+.ready:
+    pop si
+    clc
     ret
+.invalid_saved:
+    pop si
 .invalid:
     stc
     ret
@@ -958,27 +969,19 @@ overlay_unset:
     add si, 2
     call skip_spaces
 .next:
-    mov di, U(var_value)
-    call shell_decode_word
+    call shell_read_export
     jc .bad
-    mov byte [di], 0
+    test ah, ah
+    jnz .bad
     push si
-    mov si, U(var_value)
-    call shell_name
-    jc .bad_name
-    cmp byte [si], 0
-    jne .bad_name
     call shell_unset_one
     or bp, ax
     pop si
-    call skip_spaces
     cmp byte [si], 0
     jne .next
     mov ax, bp
     pop bp
     ret
-.bad_name:
-    pop si
 .bad:
     pop bp
     jmp shell_bad_assignment
