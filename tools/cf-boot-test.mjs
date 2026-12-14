@@ -5841,6 +5841,8 @@ async function checkStringRoutines(serial) {
   const source = join(scratch, 'string-routines.c');
   writeFileSync(source, [
     '#include <string.h>',
+    '#include <strings.h>',
+    'static int index_value(void) { int index = 0; index = 42; return index; }',
     'int main(void) {',
     'char row[6];',
     'char *hit = strstr("aaab","aab");',
@@ -5861,8 +5863,16 @@ async function checkStringRoutines(serial) {
     'memcpy(row,"abcd\\000x",6);',
     'if (strnlen(row,6)!=4 || strnlen(row,3)!=3 || strnlen(row+3,2)!=1) return 13;',
     'if (strnlen(row,0) || strnlen("",5) || strnlen(row,65535)!=4) return 14;',
+    'bcopy(row,row+1,4); if (bcmp(row,"aabcdx",6)) return 15;',
+    'bcopy(row+1,row,4); if (bcmp(row,"abcddx",6)) return 16;',
+    'bcopy(row,row+1,0); bzero(row,0); if (bcmp(row,"abcddx",6)) return 17;',
+    'bzero(row+1,2); if (bcmp(row,"a\\000\\000ddx",6)) return 18;',
+    'if (!bcmp(row,"a\\000\\000c",4) || bcmp("a","b",0)) return 19;',
+    'hit = index ("abca",98); if (!hit || strcmp(hit,"bca")) return 20;',
+    'hit = rindex("abca",97); if (!hit || hit[1] || rindex("abca",100)) return 21;',
+    'if (index(row,0)!=row+1 || rindex(row,0)!=row+1) return 22;',
     'puts(strstr("xxfound suffix","found"));',
-    'return 42;',
+    'return index_value();',
     '}', '',
   ].join('\n'));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'string-routines.c', source]);
@@ -5873,7 +5883,7 @@ async function checkStringRoutines(serial) {
     await command('echo $?', '\r\n42\r\n');
   });
   writeFileSync(disk, clean);
-  console.log('Passed: native string and memory routines handle overlapping matches, binary bytes, and bounded copies.');
+  console.log('Passed: native string and BSD memory routines handle overlaps, binary bytes, and zero-length operations.');
 }
 
 async function checkSortUnique(serial) {

@@ -1327,17 +1327,25 @@ cc_find_packed_token:
 
 ; BX points to the matched entry if a fixed-signature parser needs it.
 cc_find_builtin:
+    push si
     push dx
     mov dx, 3
     call cc_find_token_stride
     pop dx
-    jc .done
+    jc .missing
+    call skip_spaces
+    cmp byte [si], '('
+    jne .missing                ; A name like index can also be a variable.
+    add sp, 2
     cmp byte [bx+2], 0
     je .direct
     mov ax, U(cc_fixed_arguments)
 .direct:
     clc
-.done:
+    ret
+.missing:
+    pop si
+    stc
     ret
 cc_find_token_stride:
 %endif
@@ -1438,23 +1446,15 @@ cc_predefined_ints:
 %ifdef CF_COMMAND_OVERLAYS
 token_FILE db "FILE",0
 %endif
+%ifndef CF_COMMAND_OVERLAYS
 cc_headers:
     db "stdio.h>",0,"stdlib.h>",0,"sys/types.h>",0,"string.h>",0
     db "unistd.h>",0,"fcntl.h>",0,"sys/ioctl.h>",0
 %ifdef CF_EXTENDED_IO
     db "sys/stat.h>",0
 %endif
-%ifdef CF_COMMAND_OVERLAYS
-    db "ctype.h>",0,"sys/dirent.h>",0,"sys/time.h>",0,"sys/wait.h>",0
-    db "sys/vga.h>",0,"sys/cdefs.h>",0,"sys/npx.h>",0
-%endif
-%ifdef CF_NATIVE_SOCKETS
-    db "netdb.h>",0,"sys/socket.h>",0,"netinet/in.h>",0
-%endif
-%ifdef CF_COMMAND_OVERLAYS
-    db "poll.h>",0
-%endif
     db 0
+%endif
 %ifdef CF_EXTENDED_IO
 %endif
 %ifdef CF_COMMAND_OVERLAYS

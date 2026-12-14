@@ -566,12 +566,21 @@ cc_predefined_macros_end:
 %else
 cc_define_token db "#define",0
 %endif
-; Match a supported system header and open its path in the root filesystem.
+; Check a system include and record its path in dependency mode.
 cc_open_header:
     call skip_spaces
     cmp byte [si], '<'
     jne .missing
     inc si
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_match_header
+    jc .missing
+    push si
+    mov si, U(root_buffer_a)
+    call cc_dependency_header
+    pop si
+    ret
+%else
     push di
     call cc_match_header
     jnc .found
@@ -590,21 +599,58 @@ cc_open_header:
     call copy_string
     mov byte [di-2], 0
     mov si, U(root_buffer_a)
-%ifdef CF_COMMAND_OVERLAYS
-    call file_kind
-    jc .header_done
-    mov si, U(root_buffer_a)
-    call cc_dependency_header
-.header_done:
-%else
     call open_file
-%endif
     pop si
     pop di
     ret
+%endif
+%ifdef CF_COMMAND_OVERLAYS
+.missing:
+    stc
+    ret
+%endif
 
-; Match the built-in header name, including its closing bracket.
+; Resolve CF headers through the root filesystem catalog.
 cc_match_header:
+%ifdef CF_COMMAND_OVERLAYS
+    push di
+    push si
+    mov dx, si
+    mov di, U(root_buffer_a)
+    mov si, U(cc_include_dir)
+    call copy_string
+    dec di
+    mov si, dx
+.name:
+    lodsb
+    cmp al, '>'
+    je .lookup
+    cmp al, ' '
+    jbe .invalid
+    cmp di, U(root_buffer_a)+FILE_NAME
+    jae .invalid
+    stosb
+    jmp .name
+.lookup:
+    mov byte [di], 0
+    push si
+    mov si, U(root_buffer_a)
+    call file_kind
+    pop bx
+    jc .invalid
+    cmp dx, FS_DIR
+    je .invalid
+    pop si
+    mov si, bx
+    pop di
+    clc
+    ret
+.invalid:
+    pop si
+    pop di
+    stc
+    ret
+%else
     mov di, U(cc_headers)
 .next:
     mov bx, di
@@ -620,6 +666,7 @@ cc_match_header:
     stc
 .done:
     ret
+%endif
 
 cc_include_dir db "/usr/include/",0
 

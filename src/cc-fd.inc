@@ -519,12 +519,30 @@ cc_memmove_code:
     worker_memmove
 .end:
 
+cc_bcopy_code:
+    db .end-.first
+.first:
+    pop cx
+    pop di
+    pop si
+    worker_memmove
+.end:
+
 cc_memset_code:
     db .end-.first
 .first:
     pop cx
     pop ax
     pop di
+    worker_memset
+.end:
+
+cc_bzero_code:
+    db .end-.first
+.first:
+    pop cx
+    pop di
+    xor ax, ax
     worker_memset
 .end:
 
@@ -1145,6 +1163,9 @@ cc_fd_calls:
     cc_builtin_inline "getdirentries", cc_getdirentries_code, CC_ARGS_NPNP
     cc_builtin_inline "vga", cc_vga_code, CC_ARGS_NPNNN
     cc_builtin_inline "memcmp", cc_memcmp_code, CC_ARGS_PPN
+    cc_builtin_inline "bcmp", cc_memcmp_code, CC_ARGS_PPN
+    cc_builtin_inline "bcopy", cc_bcopy_code, CC_ARGS_PPN
+    cc_builtin_inline "bzero", cc_bzero_code, CC_ARGS_PN
     cc_builtin_inline "strlcpy", cc_strlcpy_code, CC_ARGS_PPN
     cc_builtin_inline "strnlen", cc_strnlen_code, CC_ARGS_PN
 %endif
@@ -1177,6 +1198,8 @@ cc_pointer_calls:
     cc_builtin_inline "sbrk", cc_sbrk_code, CC_ARGS_N
     cc_builtin_inline "strchr", cc_strchr_code, CC_ARGS_PN
     cc_builtin_inline "strrchr", cc_strrchr_code, CC_ARGS_PN
+    cc_builtin_inline "index", cc_strchr_code, CC_ARGS_PN
+    cc_builtin_inline "rindex", cc_strrchr_code, CC_ARGS_PN
     cc_builtin_inline "strstr", cc_strstr_code, CC_ARGS_PP
     cc_builtin_inline "strcpy", cc_strcpy_code, CC_ARGS_PP
     cc_builtin_inline "strcat", cc_strcat_code, CC_ARGS_PP

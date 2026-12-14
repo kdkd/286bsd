@@ -199,6 +199,11 @@ with `free`. Existing v7 and v8
 executables still use the routines embedded at build time. The older
 worker entry points in `/lib/libc.a` remain available to existing programs.
 
+Native C supports the BSD routines `bcmp`, `bcopy`, `bzero`, `index`,
+and `rindex` from `<strings.h>`. `bcopy` takes the source first and
+handles overlapping ranges in both directions.
+[FreeBSD 2.2.8 library manual index](https://man.freebsd.org/cgi/man.cgi?apropos=1&manpath=FreeBSD+2.2.8-RELEASE&query=st)
+
 The compiler accepts literal formats with up to eight conversion
 arguments. The format supports 16-bit integer, character and string
 conversions, flags, widths, and precisions. `snprintf` returns the full
