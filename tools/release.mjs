@@ -64,6 +64,12 @@ function seedStory(disk) {
   run(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'midnight.z3', join(images, 'MIDNIGHT.Z3')]);
 }
 
+function checkCfImages(directory, names) {
+  for (const name of names) {
+    run(process.execPath, ['tools/cfspool.mjs', 'check', join(directory, name)]);
+  }
+}
+
 function readDosPartition(path) {
   return dosPartition(readFileSync(path));
 }
@@ -138,6 +144,7 @@ function writeXtideRelease(server, workstation) {
   cpSync(join(images, 'SPOOLGET.COM'), join(bundle, 'SPOOLGET.COM'));
   writeDosBootScript(bundle);
   const names = ['286NET.COM', '286NET.IMG', '286DOS.COM', '286BSD.IMG', 'SPOOLGET.COM', '286BOOT.BAT'];
+  checkCfImages(bundle, ['286NET.IMG', '286BSD.IMG']);
   const checksums = names.map(name => createHash('sha256').update(readFileSync(join(bundle, name))).digest('hex') + '  ' + name);
   writeFileSync(join(bundle, 'SHA256.TXT'), checksums.join('\n') + '\n');
   const zip = join(staging, 'xtide.zip');
@@ -1056,6 +1063,7 @@ try {
     await command('halt', 'System halted', false);
   }, '2M', true);
   if (serverOutput) {
+    checkCfImages(images, [serverImage]);
     linkSync(join(images, serverImage), output);
   } else if (xtideRelease) {
     const workstation = await buildWorkstation('xtide-workstation.img', { vtSwap: 1, dos: true });
@@ -1066,6 +1074,7 @@ try {
     await buildWorkstation('cf-lowmem.img', { vtSwap: 1, demos: true, dos: true });
     copyDosPair('cf-lowmem.img', '286ATVTCF-SPLIT.COM', '286DOS.COM', '286BSD.IMG');
     buildImage('cf-partition', 'cf-dos-partition.img', { wide: 0 });
+    checkCfImages(images, [serverImage, 'cf-boot.img', 'cf-lowmem.img', 'cf-dos-partition.img', '286NET.IMG', '286BSD.IMG']);
     run(make, ['source-file', 'source-file-at', 'source-tree',
       'SOURCE_FILE=' + join(images, '286SRC.NSK'), 'AT_SOURCE_FILE=' + join(images, 'AT286SRC.NSK'),
       'TREE_FILE=' + join(images, '286TREE.NSK')]);

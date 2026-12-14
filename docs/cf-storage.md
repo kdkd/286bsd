@@ -449,6 +449,10 @@ node tools/cfspool.mjs ls build/cf-boot.img
 node tools/cfspool.mjs get build/cf-boot.img 'result file.txt' './result file.txt'
 ```
 
+Run `node tools/cfspool.mjs check build/286NET.IMG` before copying an
+image to CF. The read-only check verifies the embedded kernel checksum
+and validates the writable directory records and their parent paths.
+
 The CF build also restores the latest valid snapshot of `/tmp`, `/root`,
 and `/home` at boot. In conventional memory it needs about 26 KiB to
 stage a snapshot. The standalone CF loader reserves space below the

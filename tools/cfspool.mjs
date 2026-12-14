@@ -4,7 +4,7 @@ import {
 import { readBytes, writeBytes } from './cf-image-io.mjs';
 import { packRebuild } from './cf-repack.mjs';
 import {
-  checksumOffset, checksumWords, directoryFlag, generationOffset, groupCount, groupFiles,
+  bootLba, bootMagic, bootMax, checksumOffset, checksumWords, directoryFlag, generationOffset, groupCount, groupFiles,
   extentSectors, groupSectors, idOffset, minSpoolSectors, lengthOffset, maxFileBytes, mtimeOffset, recordBytes,
   moveChecksumOffset, moveLba, moveMagic, parentIdOffset, parentSlotMask, parentSlotOffset,
   sectorBytes, spoolDirectoryMagic,
@@ -61,7 +61,7 @@ function readBank(fd, lba, maximumVersion) {
   return { bytes, version, directories, generation: bytes.readUInt16LE(generationOffset) };
 }
 
-function readDirectory(fd, volume) {
+function readDirectory(fd, volume, requireAll = false) {
   if (volume.length > moveLba) {
     const intent = readBytes(fd, (volume.start + moveLba) * sectorBytes, sectorBytes);
     if (intent.subarray(0, moveMagic.length).equals(moveMagic)) {
@@ -76,6 +76,7 @@ function readDirectory(fd, volume) {
   const count = wide ? wideGroupCount : volume.length >= volumeSectors ? groupCount : 1;
   const maximumVersion = wide ? 3 : 2;
   const entries = [];
+  let groups = 0;
   let version;
   for (let group = 0; group < count; group++) {
     const base = volume.start + spoolLba + group * groupSectors;
@@ -87,7 +88,11 @@ function readDirectory(fd, volume) {
     if (second && second.version !== version) second = null;
     const next = first && second && ((second.generation - first.generation) << 16) > 0;
     const active = next || !first ? second : first;
-    if (!active) continue;
+    if (!active) {
+      if (requireAll) throw new Error(`Spool group ${group + 1} has no valid directory bank`);
+      continue;
+    }
+    groups++;
     for (let slot = 1; slot <= groupFiles; slot++) {
       const offset = slot * recordBytes;
       const type = active.directories ? active.bytes[offset + parentSlotOffset] : 0;
@@ -105,7 +110,7 @@ function readDirectory(fd, volume) {
     }
   }
   if (!entries.length) throw new Error('No readable spool directory groups');
-  return { entries, directories: version >= 2 };
+  return { entries, directories: version >= 2, groups };
 }
 
 function entryPath(entry, entries) {
@@ -189,16 +194,41 @@ function readVolume(fd) {
   return { size, volume: findVolume(fd, size / sectorBytes) };
 }
 
+function checkImage(fd, volume, entries, groups) {
+  const bootAt = (volume.start + bootLba) * sectorBytes;
+  const header = readBytes(fd, bootAt, sectorBytes);
+  const kernelSectors = header.readUInt16LE(16);
+  if (!header.subarray(0, bootMagic.length).equals(bootMagic) ||
+      kernelSectors < 1 || kernelSectors > bootMax || bootLba + 1 + kernelSectors > volume.length) {
+    throw new Error('Invalid CF boot header');
+  }
+  const kernel = readBytes(fd, bootAt + sectorBytes, kernelSectors * sectorBytes);
+  if (checksumWords(kernel) !== header.readUInt16LE(18)) throw new Error('CF kernel checksum mismatch');
+
+  const volumeEnd = (volume.start + volume.length) * sectorBytes;
+  const paths = new Set();
+  for (const entry of entries) {
+    if (!entry.name) continue;
+    const path = entryPath(entry, entries);
+    if (!path) throw new Error(`Invalid parent for spool entry ${entry.name}`);
+    if (paths.has(path)) throw new Error(`Duplicate spool path ${path}`);
+    if (entry.data + entry.length > volumeEnd) throw new Error(`Spool path ${path} extends past the volume`);
+    paths.add(path);
+  }
+  console.log(`Verified ${kernelSectors} kernel sectors, ${groups} spool groups, and ${paths.size} spool entries.`);
+}
+
 function main(args) {
   const [command, path, guestPath, local] = args;
   const list = command === 'ls';
+  const check = command === 'check';
   const put = command === 'put';
   const pack = command === 'pack';
   const packNet = command === 'pack-net';
-  if (!(list || put || pack || packNet || command === 'get') || args.length !== (list ? 2 : pack ? 3 : 4)) {
-    throw new Error('Usage: node tools/cfspool.mjs ls IMAGE | get IMAGE PATH NEW-FILE | put IMAGE PATH FILE | pack IMAGE NEW-IMAGE | pack-net BUILD-IMAGE SERVER NEW-IMAGE');
+  if (!(list || check || put || pack || packNet || command === 'get') || args.length !== (list || check ? 2 : pack ? 3 : 4)) {
+    throw new Error('Usage: node tools/cfspool.mjs ls IMAGE | check IMAGE | get IMAGE PATH NEW-FILE | put IMAGE PATH FILE | pack IMAGE NEW-IMAGE | pack-net BUILD-IMAGE SERVER NEW-IMAGE');
   }
-  const parts = list || pack || packNet ? [] : guestPath.split('/');
+  const parts = list || check || pack || packNet ? [] : guestPath.split('/');
   if (parts.length && (guestPath.length > 56 || parts.some((part) =>
     !part || /[^\x20-\x7e]/.test(part) || part === '.' || part === '..'))) {
     throw new Error('Use a relative spool path of up to 56 ASCII bytes');
@@ -207,7 +237,11 @@ function main(args) {
   try {
     const { size, volume } = readVolume(fd);
     if (volume.length < minSpoolSectors) throw new Error('This volume has no spool directory');
-    const { entries, directories } = readDirectory(fd, volume);
+    const { entries, directories, groups } = readDirectory(fd, volume, check);
+    if (check) {
+      checkImage(fd, volume, entries, groups);
+      return;
+    }
     const root = { slot: 0, id: 0 };
     if (packNet) {
       const parent = findChild(entries, root, 'build');

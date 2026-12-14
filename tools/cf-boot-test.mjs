@@ -11625,6 +11625,8 @@ try {
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', partition, 'host.bin', fromHost]);
   execFileSync(process.execPath, ['tools/mkcfboot.mjs', disk,
     mbr, partition], { stdio: 'inherit' });
+  assert.match(execFileSync(process.execPath, ['tools/cfspool.mjs', 'check', disk], { encoding: 'utf8' }),
+    /Verified \d+ kernel sectors, \d+ spool groups, and \d+ spool entries/);
   const names = execFileSync(process.execPath, ['tools/cfspool.mjs', 'ls', disk], { encoding: 'utf8' });
   assert.equal(names, maxFileBytes + '\thost.bin\n');
   const duplicate = spawnSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'host.bin', fromHost]);
@@ -13238,6 +13240,9 @@ try {
   }
   bytes[(partitionLba + bootLba + 1) * sectorBytes] ^= 1;
   writeFileSync(disk, bytes);
+  const rejected = spawnSync(process.execPath, ['tools/cfspool.mjs', 'check', disk], { encoding: 'utf8' });
+  assert.equal(rejected.status, 1);
+  assert.match(rejected.stderr, /CF kernel checksum mismatch/);
   const frame = join(scratch, 'video.bin');
   await withGuest(['-monitor', 'stdio', '-serial', 'none'], async (guest) => {
     const deadline = Date.now() + 6000;
