@@ -27,6 +27,7 @@ vi_start:
     mov byte [U(vi_mode)], 1
     mov byte [U(vi_pending)], 0
     mov byte [U(vi_backwards)], 0
+    mov byte [U(vi_find_motion)], 0
     mov word [U(vi_yank_length)], 0
     mov word [U(vi_scroll_rows)], 0
     ret
@@ -44,6 +45,8 @@ vi_dispatch:
     mov byte [U(vi_pending)], 0
     cmp bl, 'r'
     je vi_replace_byte
+    cmp bl, 'f'
+    je vi_find_character
     cmp bl, 'd'
     jne .yank
     cmp al, 'd'
@@ -124,6 +127,14 @@ vi_commands:
     dw U(vi_previous_word)
     db 'e'
     dw U(vi_word_end)
+    db 'f'
+    dw U(vi_find_pending)
+    db 'F'
+    dw U(vi_find_pending)
+    db ';'
+    dw U(vi_find_repeat)
+    db ','
+    dw U(vi_find_reverse_direction)
     db 'G'
     dw U(vi_last_line)
     db KEY_END
@@ -214,6 +225,63 @@ vi_count_one:
     inc dx
 .done:
     ret
+
+vi_find_pending:
+    mov [U(vi_find_request)], bl
+    mov [U(vi_count)], dx
+    mov byte [U(vi_pending)], 'f'
+    jmp edit_wait
+
+vi_find_character:
+    xor dx, dx
+    xchg dx, [U(vi_count)]
+    cmp al, 9
+    je .record
+    cmp al, 32
+    jb edit_refresh
+    cmp al, 126
+    ja edit_refresh
+.record:
+    mov [U(vi_find_byte)], al
+    mov al, [U(vi_find_request)]
+    mov [U(vi_find_motion)], al
+    jmp vi_find_scan
+
+vi_find_reverse_direction:
+    mov al, [U(vi_find_motion)]
+    test al, al
+    jz edit_refresh
+    xor al, 0x20              ; The two directions differ only in case.
+    jmp vi_find_scan
+
+vi_find_repeat:
+    mov al, [U(vi_find_motion)]
+    test al, al
+    jz edit_refresh
+vi_find_scan:
+    call vi_count_one
+    mov bx, [U(edit_position)]
+    mov cl, [U(vi_find_byte)]
+    cmp al, 'F'
+    je .backward
+.forward:
+    inc bx
+    cmp bx, [U(edit_end)]
+    jae edit_refresh
+    cmp [bx], cl
+    jne .forward
+    dec dx
+    jnz .forward
+    jmp vi_move
+.backward:
+    cmp bx, [U(edit_start)]
+    jbe edit_refresh
+    dec bx
+    cmp [bx], cl
+    jne .backward
+    dec dx
+    jnz .backward
+    jmp vi_move
 
 vi_home:
     mov bx, [U(edit_start)]
@@ -915,6 +983,9 @@ vi_mode db 0
 vi_pending db 0
 vi_backwards db 0
 vi_search_request db 0
+vi_find_request db 0
+vi_find_motion db 0
+vi_find_byte db 0
 vi_yank_length dw 0
 vi_count dw 0
 vi_scroll_rows dw 0

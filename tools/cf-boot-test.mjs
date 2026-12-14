@@ -5056,6 +5056,28 @@ async function checkViYank(serial) {
   console.log('Passed: vi writes named copies, requires force to replace them, and quits only after a successful write.');
 }
 
+async function checkViFind(serial) {
+  const clean = readFileSync(disk);
+  try {
+    await withGuest(serial, async (guest, expect, command) => {
+      await expect(prompt);
+      await command('write /spool/find-byte one x two x three x end', prompt);
+      await command('append /spool/find-byte Z next line', prompt);
+      await command('vi /spool/find-byte', 'Normal  i Insert', false);
+      guest.stdin.write('2fxrB;rC,rAfZrP$FBrQf\x1brR:wq\r');
+      await expect(prompt);
+      await command('cat /spool/find-byte', '\r\none P two R three C end\r\nZ next line\r\n');
+      await command('vi /spool/find-byte', 'Normal  i Insert', false);
+      guest.stdin.write('G0;rW:wq\r');
+      await expect(prompt);
+      await command('cat /spool/find-byte', '\r\none P two R three C end\r\nW next line\r\n');
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: vi finds counted characters on the current line, reverses repeats, and resets the motion when reopened.');
+}
+
 async function checkCompactArgs(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'compact-args.c');
@@ -11511,6 +11533,7 @@ try {
     await checkSpoolExecMode(serial);
     await checkCEscapes(serial);
     await checkViYank(serial);
+    await checkViFind(serial);
     await checkViRead(serial);
     await checkViNumbers(serial);
     await checkViSubstitute(serial);
