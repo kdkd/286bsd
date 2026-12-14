@@ -158,12 +158,44 @@ static void scan(char *tags, char *file)
     }
 }
 
+/* Stage the new index beside the destination. */
+static int save(char *output, char *tags)
+{
+    char temporary[64];
+    char *base = strrchr(output, '/');
+    int prefix = base ? base-output+1 : 0;
+    int named = strcmp(output, "-");
+    int fd = 1, at, next, n;
+
+    if (named) {
+        if (prefix > 60) return 1;
+        memcpy(temporary, output, prefix);
+        strcpy(temporary+prefix, ".t0");
+        temporary[prefix+2] = 'a' + (getpid() & 15);
+        if (!strcmp(temporary, output)) return 1;
+        fd = open(temporary, O_WRONLY | O_CREAT | O_EXCL, 0644);
+        if (fd < 0) return 1;
+    }
+    for (at = 0; at < count; ++at) {
+        next = at+strlen(tags+at);
+        while (at < next) {
+            n = write(fd, tags+at, next-at);
+            if (n <= 0) break;
+            at += n;
+        }
+        if (at < next) break;
+    }
+    if (!named) return at < count;
+    if (!close(fd) && at == count && !rename(temporary, output)) return 0;
+    unlink(temporary);
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
     char *output = "tags";
     char local[LOCAL_BYTES];
     char *file, *tags;
-    FILE *out;
     int arg, option;
 
     while ((option = getopt(argc, argv, "df:")) != -1) {
@@ -192,14 +224,7 @@ int main(int argc, char **argv)
             if (close(fd)) failed = 1;
         }
     }
-    if (failed) {
-        fprintf(stderr, "ctags: %s: cannot index file\n", file);
-        return 1;
-    }
-    out = !strcmp(output, "-") ? stdout : fopen(output, "w");
-    if (!out) return 1;
-    for (arg = 0; arg < count; arg += strlen(tags+arg)+1)
-        if (fputs(tags+arg, out) < 0) break;
-    if (out != stdout && fclose(out)) return 1;
-    return arg < count;
+    if (!failed) return save(output, tags);
+    fprintf(stderr, "ctags: %s: cannot index file\n", file);
+    return 1;
 }
