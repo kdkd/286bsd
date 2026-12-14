@@ -12344,9 +12344,23 @@ try {
       assert.equal([...redirected.matchAll(/tail without newline\r\n/g)].length, 2, redirected);
       await command('logger -f /spool/no-logger-input', 'No such file');
       await command('echo $?', '\r\n1\r\n');
+      await command('logger -t backup snapshot complete', prompt);
+      await command('echo pipe log | logger -t "job queue"', prompt);
+      await command('logger -t file -f "/spool/logger input"', prompt);
+      const tagged = await command('cat /var/log/messages', 'file: tail without newline\r\n');
+      for (const line of ['backup: snapshot complete', 'job queue: pipe log', 'file: file log', 'file: control?log',
+        'file: ' + prefix + 'x'.repeat(72 - 'file: '.length - prefix.length)]) {
+        assert.ok(tagged.includes(line + '\r\n'), tagged);
+      }
+      for (const tag of ['""', 'x'.repeat(32)]) {
+        await command('logger -t ' + tag + ' invalid log entry', 'usage: logger');
+        await command('echo $?', '\r\n1\r\n');
+      }
+      const after = await command('cat /var/log/messages', 'file: tail without newline\r\n');
+      assert.doesNotMatch(after, /invalid log entry/);
     });
     writeFileSync(disk, clean);
-    console.log('Passed: logger reads files, pipelines and redirected input one bounded record at a time.');
+    console.log('Passed: logger reads files, pipelines and redirected input and applies one optional tag per bounded record.');
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
       await command('logger first saved log', prompt);

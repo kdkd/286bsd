@@ -35,6 +35,11 @@ binary_tool_data
 %define cmd_which overlay_which
 %include "which.inc"
 %undef cmd_which
+%define cmd_logger overlay_logger
+%define cmd_wall overlay_wall
+%include "log-user.inc"
+%undef cmd_logger
+%undef cmd_wall
 %include "dot.inc"
 %include "shell-functions.inc"
 %include "echo-overlay.inc"

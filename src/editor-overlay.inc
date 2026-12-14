@@ -27,11 +27,6 @@
 %undef cmd_cmp
 %undef cmd_uuencode
 %include "cat-format.inc"
-%define cmd_logger overlay_logger
-%define cmd_wall overlay_wall
-%include "log-user.inc"
-%undef cmd_logger
-%undef cmd_wall
 %include "time-pipeline.inc"
 %define cmd_rm overlay_rm
 %define cmd_rmdir overlay_rmdir
