@@ -3196,7 +3196,7 @@ async function runTests() {
     assert.ok(counter(stats, 'IPv4 packets for ICMP') > previousIcmp);
     console.log('Passed: netstat reports interface and protocol counters that advance with live server traffic.');
   }
-  const bootLog = await command('dmesg', 'atkbdc0: AT keyboard controller');
+  const bootLog = await command('dmesg', 'atkbdc0: AT keyboard at 0x60/0x64');
   if (splitShell) {
     assert.match(bootLog, /\r\nbios0: floppy [0-4], serial [0-7], parallel [0-3]\r\n/);
     assert.match(bootLog, /\r\nnpx0: (?:80287-compatible math coprocessor|no coprocessor) \(BIOS\)\r\n/);
@@ -3222,7 +3222,7 @@ async function runTests() {
   const filtered = await command('ls /bin | grep uname', '\r\nuname\r\nat286% ');
   assert.ok(!filtered.includes('\r\ncat\r\n'));
   await command('dmesg | grep atkbdc0 > /tmp/bootlog', 'at286% ');
-  await command('cat /tmp/bootlog', 'atkbdc0: AT keyboard controller', games);
+  await command('cat /tmp/bootlog', 'atkbdc0: AT keyboard at 0x60/0x64', games);
   await command('echo lab >> /tmp/bootlog', 'at286% ');
   await command('tail -n 1 /tmp/bootlog', '\r\nlab\r\nat286% ');
   await command('rm /tmp/bootlog', 'at286% ');

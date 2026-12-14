@@ -82,7 +82,7 @@ async function checkConsole() {
   });
   assert.equal(rows.filter((row) => row === 'hello').length, 2);
   assert.ok(rows.includes('at286% echo hello'));
-  assert.ok(rows.some((row) => row.includes('atkbdc0: AT keyboard controller')));
+  assert.ok(rows.some((row) => row.includes('atkbdc0: AT keyboard at 0x60/0x64')));
   for (const name of ['t', 'o', 'p', 'ret']) await key(name);
   await readWhen(serial, (bytes) => bytes.includes('286BSD top (q to quit)'));
   await key('q');
