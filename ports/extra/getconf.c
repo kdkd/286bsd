@@ -21,14 +21,24 @@ static int system_values(char *name)
         show(name, "INT_MIN", "-32768") ||
         show(name, "INT_MAX", "32767") ||
         show(name, "UINT_MAX", "65535") ||
+        show(name, "ARG_MAX", "160") ||
+        show(name, "CLK_TCK", "100") ||
+        show(name, "NGROUPS_MAX", "0") ||
         show(name, "OPEN_MAX", "10") ||
         show(name, "_POSIX_VERSION", "undefined");
+}
+
+static int is_path_value(char *name)
+{
+    return !strcmp(name, "LINK_MAX") || !strcmp(name, "PATH_MAX") ||
+        !strcmp(name, "PIPE_BUF");
 }
 
 static int path_values(char *name)
 {
     /* PATH_MAX includes the terminating null. PIPE_BUF is the atomic write limit. */
-    return show(name, "PATH_MAX", "64") || show(name, "PIPE_BUF", "512");
+    return show(name, "LINK_MAX", "1") || show(name, "PATH_MAX", "64") ||
+        show(name, "PIPE_BUF", "512");
 }
 
 static int error(char *message, char *operand)
@@ -52,7 +62,7 @@ int main(int argc, char **argv)
     name = argv[1];
     if (!strcmp(name, "-a")) name = 0;
     if (argc == 3) {
-        if (name && strcmp(name, "PATH_MAX") && strcmp(name, "PIPE_BUF"))
+        if (name && !is_path_value(name))
             return error("unknown pathname variable ", name);
         if (stat(argv[2], info)) return error("cannot read ", argv[2]);
         if (!name) system_values(0);
@@ -63,7 +73,7 @@ int main(int argc, char **argv)
         if (!name) system_values(0);
         return 0;
     }
-    if (!strcmp(name, "PATH_MAX") || !strcmp(name, "PIPE_BUF"))
+    if (is_path_value(name))
         return error("pathname required for ", name);
     return error("unknown system variable ", name);
 }

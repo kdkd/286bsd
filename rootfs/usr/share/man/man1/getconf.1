@@ -9,21 +9,21 @@ SYNOPSIS
      getconf -a [pathname]
 
 DESCRIPTION
-     PATH prints the default search path for system commands.
-     CHAR_BIT, INT_MIN, INT_MAX, UINT_MAX and OPEN_MAX report native
-     C and descriptor limits. OPEN_MAX includes descriptors 0, 1 and 2.
+     PATH gives the system command search path. CHAR_BIT, INT_MIN,
+     INT_MAX and UINT_MAX give C limits. ARG_MAX is the argument size
+     in bytes, CLK_TCK is ticks per second, and NGROUPS_MAX is the
+     supplementary group limit. OPEN_MAX includes descriptors 0 to 2.
      _POSIX_VERSION prints undefined.
 
-     PATH_MAX takes an existing pathname and reports the path buffer
-     size in bytes, including its terminating null. PIPE_BUF takes
-     a pathname and reports the native pipe atomic write limit.
+     For an existing path, LINK_MAX gives the link limit, PATH_MAX
+     gives path bytes including the null, and PIPE_BUF gives the
+     atomic pipe write limit.
 
-     Use -a to list system variables. Supply a pathname to include
-     pathname variables in the list.
+     Use -a to list system variables. Add a pathname for path limits.
 
 EXIT STATUS
-     0 indicates success, 1 an unknown variable or inaccessible path,
-     and 2 an invalid argument count.
+     0 on success, 1 for an unknown variable or inaccessible path, and
+     2 for an invalid argument count.
 
 SEE ALSO
      cc(1), sh(1), pipe(2)

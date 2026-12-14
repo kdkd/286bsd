@@ -515,13 +515,15 @@ async function installWorkstation(image) {
     await command('tput -T vt220 sc', '\x1b7');
     await command('man tput | head -n 4', '\r\nTPUT(1)');
     await command('getconf PATH', '\r\n/bin:/sbin:/usr/bin:/usr/sbin\r\n');
+    await command('getconf CLK_TCK', '\r\n100\r\n');
+    await command('getconf ARG_MAX', '\r\n160\r\n');
     await command('getopt abo: -abo286 file', '\r\n -a -b -o 286 -- file\r\n');
     await command('man getopt | head -n 1', '\r\nGETOPT(1)');
     await command(String.raw`printf '%s\n' '$Id: example.c,v 1.2 $' | ident`, '\r\n    $Id: example.c,v 1.2 $\r\n');
     await command('man -w ident', '\r\n/usr/share/man/man1/ident.1\r\n');
     await command("printf 'define(\\140OS\\047, \\140i286\\047)dnl\\nOS\\n' | m4", '\r\ni286\r\n');
     await command("printf 'changequote([,])dnl\\ndefine([OS], [i286])dnl\\nOS\\n' | m4", '\r\ni286\r\n');
-    await command('getconf -a .', '\r\nPATH_MAX: 64\r\nPIPE_BUF: 512\r\n');
+    await command('getconf -a .', '\r\nLINK_MAX: 1\r\nPATH_MAX: 64\r\nPIPE_BUF: 512\r\n');
     await command('getconf _POSIX_VERSION', '\r\nundefined\r\n');
     await command('getconf PATH_MAX /no-such-path', 'getconf: cannot read /no-such-path');
     await command('echo $?', '\r\n1\r\n');
