@@ -44,6 +44,10 @@ prefix and read its matching records. Native directory streams also use
 the index and can list the packaged programs under `/usr/local/bin`.
 The split CF build shares four data cache slots among source files,
 root files, and writable storage.
+FAT16 keeps a separate 512-byte sector of cluster links so that reading
+file data does not evict them. In QEMU with 639 KiB of conventional RAM,
+scanning a 161,007-byte DOS file took 424 ATA sector reads, down from
+501. Both builds reported the same counts and zero ATA transfer errors.
 `srcmount` clears cached reads before reloading the catalog. New CF
 images pack adjacent source files into shared sectors and use free
 sectors beyond the spool groups when needed.

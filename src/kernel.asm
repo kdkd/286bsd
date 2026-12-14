@@ -1257,11 +1257,13 @@ reclaim_startup:
 .net_message:
 %endif
     call boot_log
+%ifndef CF_NATIVE_SOCKETS
     cmp byte [nic_present], 0
     je .rootfs
     mov si, inetd_msg
     call boot_log
 .rootfs:
+%endif
 %ifdef CF_NATIVE_SOCKETS
     mov byte [inetd_disabled], INETD_ALL
 %endif
@@ -2267,9 +2269,7 @@ net_boot_mac_end:
     db 13,10,0
 no_net_msg db "ne0: no NE2000 at 0x",ne2k_port_high,ne2k_port_middle,"0",13,10,0
 %endif
-%ifdef CF_NATIVE_SOCKETS
-inetd_msg db "inetd: starts via /etc/rc",13,10,0
-%else
+%ifndef CF_NATIVE_SOCKETS
 inetd_msg db "inetd: ftp/tcp 21, telnet/tcp 23, tftp/udp 69",13,10,0
 %endif
 

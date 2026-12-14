@@ -354,7 +354,11 @@
     %else
         %define SPOOL_STORE (FAT_CACHE_STORE+512)
     %endif
-    %define STORE_BYTES ((SPOOL_STORE+SPOOL_WIDE_GROUPS*512+1) & ~1)
+    %ifdef CF_COMMAND_OVERLAYS
+        %define STORE_BYTES ((SPOOL_STORE+(SPOOL_WIDE_GROUPS+1)*512+1) & ~1)
+    %else
+        %define STORE_BYTES ((SPOOL_STORE+SPOOL_WIDE_GROUPS*512+1) & ~1)
+    %endif
 %else
     %define STORE_BYTES ((SRC_CACHE_STORE+512+1) & ~1)
 %endif

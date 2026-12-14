@@ -261,21 +261,57 @@ fat_valid_cluster:
     stc
     ret
 
+%ifdef CF_COMMAND_OVERLAYS
+; Keep FAT links after the spool banks, away from the executable staging area.
+fat_link_store equ STORE_BYTES-512
+%endif
+
 fat_next_cluster:
-    mov ax, bx
-    shr ax, 8
+    mov al, bh
+    xor ah, ah
+%ifdef CF_COMMAND_OVERLAYS
+    push es
+    push word STORE_SEG
+    pop es
+    inc ax                      ; Zero marks the cache empty at boot.
+    cmp ax, [fat_link_sector]
+    je .links
+    push ax
+    dec ax
+%endif
     xor dx, dx
     add ax, [fat_reserved]
     adc dx, 0
     call fat_read_sector
+%ifdef CF_COMMAND_OVERLAYS
+    pop ax
+    jc .link_error
+    mov [fat_link_sector], ax
+    pusha
+    mov si, fat_buffer
+    mov di, fat_link_store
+    mov cx, 256
+    rep movsw
+    popa
+.links:
+    and bx, 255
+    shl bx, 1
+    mov bx, [es:bx+fat_link_store]
+    pop es
+%else
     jc .bad
     and bx, 255
     shl bx, 1
     mov bx, [fat_buffer+bx]
+%endif
     cmp bx, 0xfff8
     jb fat_valid_cluster
     xor bx, bx
     ret
+%ifdef CF_COMMAND_OVERLAYS
+.link_error:
+    pop es
+%endif
 .bad:
     stc
     ret
@@ -827,6 +863,7 @@ fat_directory_bss
 fat_cache_valid resb 1
 %ifdef CF_COMMAND_OVERLAYS
 fat_cache_bypass resb 1
+fat_link_sector resw 1
 %endif
 fat_cached_sector resd 1
 fat_buffer equ swap_sector

@@ -701,6 +701,8 @@ try {
         const scanReads = await reads() - afterBytes;
         assert.ok(scanReads - byteReads >= 100,
           'wc -c used ' + byteReads + ' ATA reads; scanning used ' + scanReads);
+        assert.ok(scanReads - byteReads <= Math.ceil(large.length / bytesPerSector) + 20,
+          'FAT cluster links forced extra ATA reads during the sequential scan: ' + scanReads);
         await command('wc -l pages.txt', '\r\n90 pages.txt\r\n');
         await command('wc word.dat', '\r\n1 5 14 word.dat\r\n');
         await command('exec 3<../big.bin', 'at286% ');
