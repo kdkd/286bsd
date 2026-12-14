@@ -637,4 +637,16 @@ in 4.93 seconds from a Telnet session. A second run after a native
 `printf | colcrt` pipeline took 4.94 seconds. Both digests matched the
 host's copy of the page, and the ATA counters showed zero transfer errors.
 
+The AT booted the next release with `ZCQNET.COM /B:9600 /I:ZCQNEW.IMG`.
+FreeDOS verified the transfer and `SPOOLGET /R` merged the writable
+files. The previous `ZBQ` pair stayed available, and the Lua example
+still ran from `/usr`. The clock was within two seconds of the serial
+bridge. The AT ran the new `from` command, appended and extracted an
+`ar` member, accepted piped input from `logger`, and compiled and ran
+a C program using `strlcpy` and `strnlen`.
+
+The same build read a byte at offset 65,536 from `/dev/zero` with `hd`
+in 0.39 seconds. It streamed 100 KiB from `dd` through a pipe into two
+CF files in 3.45 seconds. The ATA counters showed zero transfer errors.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)

@@ -594,3 +594,41 @@ at286% cksum lam.txt
 
 The old and buffered runs wrote 5,254 and 664 ATA sectors respectively.
 The driver reported zero ATA transfer errors.
+
+Packaged XTIDE update and native tools on the 6 MHz IBM AT
+
+C:\>ZCQNET.COM /B:9600 /I:ZCQNEW.IMG
+cpu0: 80286, 16-bit protected mode
+cpu0: 6 MHz (PIT estimate)
+sio0: COM1 at 0x2f8, 9600 baud, 8N1
+npx0: 80287-compatible math coprocessor (BIOS)
+real memory  = 640 KiB conventional (BIOS)
+extended memory = 6016 KiB (BIOS)
+vm0: process arenas mapped above 1 MiB
+wdc0: XTIDE PIO at 0x300, <InnoDisk Corp. - iCF4000 512MB>, 1009008 sectors (LBA28)
+rootfs: ZCQNEW.IMG on DOS CF, read-only files loaded on demand
+
+The new image used base source digest
+1a9907747eadc6a8c678c8685596f1d68416a6188abff7a3e6bb749d9fcbe511.
+FreeDOS verified the archive and merged writable state into a fresh image.
+
+at286% lua10 /usr/lua10-demo.lua
+sum = 286
+at286% from -f /usr/src/examples/mail/notes.mbox
+From operator@example.invalid Tue Jan  5 20:15:00 1999
+at286% ar qc /usr/atcq-demo.a /etc/fstab
+at286% ar q /usr/atcq-demo.a /etc/services
+at286% ar t /usr/atcq-demo.a
+fstab
+services
+at286% ar p /usr/atcq-demo.a fstab > /usr/atcq-fstab
+at286% cmp /etc/fstab /usr/atcq-fstab
+at286% echo $?
+0
+at286% cc -o /usr/atcq-string /usr/atcq-string.c
+cc: wrote /usr/atcq-string
+at286% /usr/atcq-string
+native bounded strings passed
+
+The AT saved the writable disk state as generation 12. The driver
+reported zero ATA transfer errors.
