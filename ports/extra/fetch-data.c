@@ -1,4 +1,5 @@
 #include <fcntl.h>
+#include <stdio.h>
 #include <string.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -12,6 +13,12 @@ int badresp(void)
 int ioerror(void)
 {
     write(2,"fetch: connection or output failed\r\n",36);
+    return 1;
+}
+
+static int output_error(char *destination)
+{
+    fprintf(stderr, "fetch: cannot write output %s\r\n", destination);
     return 1;
 }
 
@@ -47,7 +54,7 @@ static int ftp_output(char *host, char *port, char *path, char *destination)
     int status[1], fd, pid, closed;
 
     fd=open_output(temp,destination);
-    if (fd<0) return ioerror();
+    if (fd<0) return output_error(destination);
     pid=fork();
     if (!pid) {
         if (dup2(fd,1)!=1) return ioerror();
@@ -57,8 +64,10 @@ static int ftp_output(char *host, char *port, char *path, char *destination)
         return ioerror();
     }
     closed=close(fd);
-    if (pid>0 && waitpid(pid,status,0)==pid && !status[0] &&
-        !closed && !rename(temp,destination)) return 0;
+    if (pid>0 && waitpid(pid,status,0)==pid && !status[0]) {
+        if (!closed && !rename(temp,destination)) return 0;
+        output_error(destination);
+    }
     unlink(temp);
     return 1;
 }
@@ -152,7 +161,7 @@ int main(int argc, char **argv)
     destination=argv[1];
     if (strcmp(destination,"-")) {
         out=open_output(temp,destination);
-        if (out<0) return ioerror();
+        if (out<0) return output_error(destination);
     }
     while (!result) {
         count=read(fd,buf,sizeof buf);
@@ -164,7 +173,10 @@ int main(int argc, char **argv)
     }
     if (out>1) {
         closed=close(out);
-        if (result==1 && (closed || rename(temp,destination))) result=-2;
+        if (result==1 && (closed || rename(temp,destination))) {
+            unlink(temp);
+            return output_error(destination);
+        }
         if (result!=1) unlink(temp);
     }
     if (result==-1) return badresp();

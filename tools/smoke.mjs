@@ -517,7 +517,7 @@ function readFetchPeer(segment) {
       peer.sendFin = true;
     } else if (path === '/size-max') {
       peer.response = [Buffer.from('HTTP/1.0 200 OK\r\nContent-Length: \t00004294967295\t\r\n\r\n')];
-    } else if (path === '/size-zero') {
+    } else if (path === '/size-zero' || path === '/empty') {
       peer.response = [Buffer.from('HTTP/1.0 200 OK\r\nContent-Length: 000\r\n\r\n')];
     } else if (path === '/size-unknown') {
       peer.response = [Buffer.from('HTTP/1.0 200 OK\r\n\r\n')];
@@ -2181,6 +2181,23 @@ async function checkFetch() {
   console.log('Passed: fetch decodes split binary and 32-bit chunks, and keeps named output on framing errors.');
   await waitFor('chunked close handshakes', () =>
     fetchSessions.size === 45 && [...fetchSessions.values()].every(peer => peer.finished));
+  await consoleCommand('mkdir /spool/fetch-directory', 'at286% ');
+  for (const [destination, source] of [
+    ['/etc/no-download', '/empty'],
+    ['/etc/no-download', '/chunk-empty'],
+    ['/spool/fetch-directory', '/empty'],
+    ['/spool/fetch-directory', '/chunk-empty'],
+  ]) {
+    const count = fetchSessions.size;
+    await consoleCommand('/spool/bin/fetch -o ' + destination + ' http://10.0.2.2:' + fetchPort + source,
+      'fetch: cannot write output ' + destination);
+    await consoleCommand('echo $?', '\r\n1\r\n');
+    await waitFor('output failure close handshake', () =>
+      fetchSessions.size === count + 1 && [...fetchSessions.values()].every(peer => peer.finished));
+  }
+  await consoleCommand('test ! -e /etc/no-download && test -d /spool/fetch-directory; echo $?', '\r\n0\r\n');
+  assert.doesNotMatch(await consoleCommand('ls -a /spool', 'at286% '), /\.f[a-p]\b/);
+  console.log('Passed: fetch identifies inaccessible output paths and removes temporary files after a failed rename.');
   console.log('Passed: fetch resolved compressed aliases, downloaded exact bodies past 64 KiB, and rejected DNS loops, truncation, and length overflow.');
   console.log('Passed: fetch -s sends HTTP HEAD and prints zero and maximum 32-bit sizes before the connection closes.');
   console.log('Passed: fetch -o publishes exact bytes to a quoted pathname and preserves the earlier file on a short response.');

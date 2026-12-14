@@ -16,6 +16,12 @@ int ioerror(void)
     return 1;
 }
 
+static int output_error(char *destination)
+{
+    fprintf(stderr, "fetch: cannot write output %s\r\n", destination);
+    return 1;
+}
+
 static int send_all(int fd, char *data, int size)
 {
     int sent;
@@ -195,7 +201,7 @@ int main(int argc, char **argv)
     }
     if (out<0) {
         out=open_output(head,destination);
-        if (out<0) return ioerror();
+        if (out<0) return output_error(destination);
     }
     while (!body || (low | high)) {
         j=sizeof buf;
@@ -218,7 +224,7 @@ int main(int argc, char **argv)
     n=close(out);
     if (!value) {
         if (!n && !rename(head,destination)) return 0;
-        value=ioerror();
+        value=output_error(destination);
     }
     unlink(head);
     return value;
