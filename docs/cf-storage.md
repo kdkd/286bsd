@@ -244,9 +244,8 @@ make dos-cf-source-cache
 make test-source-cache FREEDOS_IMG=/path/to/x86BOOT.img
 ```
 
-With working A20 and at least 3,648 KiB of extended RAM, the cache uses
-one 64 KiB bank above the shell overlay cache. Larger overlay sets
-require another 64 KiB.
+With working A20 and at least 3,712 KiB of extended RAM, the optional
+source index cache uses a 64 KiB bank above the shell overlay cache.
 `top -b` counts the bank as kernel memory. `srcmount` discards the
 cached sectors. The standard one-sector lookup works with less RAM or
 when a cache fill fails. `make test-source-cache` checks both memory
@@ -265,9 +264,8 @@ controller and network flags. Use the standard server flags for
 
 ## Server shell overlays in extended RAM
 
-The server reserves 128 KiB for shell overlays when A20 works and the
-BIOS reports at least 3,584 KiB of extended memory. Larger overlay sets
-use 192 KiB and require another 64 KiB of extended memory. The kernel
+The current server reserves 192 KiB for shell overlays when A20 works
+and the BIOS reports at least 3,648 KiB of extended memory. The kernel
 loads each overlay from CF on first use, verifies its checksum, and
 keeps the verified bytes for later commands and other shell sessions.
 `top -b` includes the reservation in kernel memory. A low-memory server

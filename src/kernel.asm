@@ -288,9 +288,11 @@ org 0x100
     ; The protected-mode stack holds the hardware task state too.
     %assign TSS_OFFSET (CLOCK_LINK_BASE+TTY_COUNT*CLOCK_MODULE_BYTES)
     %assign STACK_STATE_END (TSS_OFFSET+TSS_BYTES)
-    %ifndef CF_SRC_CACHE
-        ; Leave room for the source index bitmap in the reclaimed prefix.
-        %define PS2_IN_STARTUP 1
+    %define PS2_IN_STARTUP 1
+    %assign RECLAIMED_PREFIX_BYTES 0x810
+    %ifdef CF_SRC_CACHE
+        ; Include the source index bitmap in the reclaimed startup space.
+        %assign RECLAIMED_PREFIX_BYTES 0x820
     %endif
 %else
     %assign CLOCK_LINK_BASE CLOCK_STORE_OFFSET
@@ -302,6 +304,10 @@ org 0x100
     %assign STACK_CLEAR_END (VT_BITMAPS+(TTY_COUNT-1)*VT_BITMAP_BYTES)
 %else
     %assign STACK_CLEAR_END STACK_STATE_END
+%endif
+%ifdef CF_OVERLAY_CACHE
+    %assign OVERLAY_CACHE_VALID_OFFSET STACK_CLEAR_END
+    %assign STACK_CLEAR_END (STACK_CLEAR_END+CF_PIPELINE_OVERLAY+1)
 %endif
 %ifdef CF_COMMAND_OVERLAYS
     %assign CF_FILE_EXTENT_BYTES 6
@@ -1140,8 +1146,8 @@ protected:
 .no_overlay_cache:
 %endif
     src_cache_boot
-    %if $-start < 0x810
-        times 0x810-($-start) db 0x90
+    %if $-start < RECLAIMED_PREFIX_BYTES
+        times RECLAIMED_PREFIX_BYTES-($-start) db 0x90
     %endif
 reclaim_startup:
     mov di, rx_packet

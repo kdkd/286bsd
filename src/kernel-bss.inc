@@ -312,7 +312,6 @@ net_store_ready resb 1
 %endif
 %ifdef CF_OVERLAY_CACHE
 overlay_cache_ready resb 1
-overlay_cache_valid resb shell_overlay_count
 %endif
 memory_end:
 MEMORY_END equ memory_end-entry+0x100

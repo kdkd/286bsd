@@ -47,26 +47,26 @@ export async function verifySourceCache(run) {
   assert.ok(cached.cold > cached.warm);
   assert.equal(cached.cold, cached.remount);
   assert.deepEqual({ ...lowCached, kernel: lowStock.kernel }, lowStock);
-  const packed = await probe('stock', '4608K');
-  const uncached = await probe('stock', '4544K');
-  assert.equal(packed.sum, uncached.sum);
-  assert.equal(packed.kernel - uncached.kernel, 128);
-  assert.equal(packed.warm, stock.warm);
-  assert.ok(packed.warm < uncached.warm);
+  const shellCached = await probe('stock', '4672K');
+  const uncached = await probe('stock', '4608K');
+  assert.equal(shellCached.sum, uncached.sum);
+  assert.equal(shellCached.kernel - uncached.kernel, 192);
+  assert.equal(shellCached.warm, stock.warm);
+  assert.ok(shellCached.warm < uncached.warm);
   // The optional index bank must leave the earlier shell banks usable.
-  const packedWithOption = await probe('cached', '4608K');
-  const packedWithIndex = await probe('cached', '4672K');
-  assert.equal(packedWithOption.sum, packedWithIndex.sum);
-  assert.equal(packedWithOption.kernel - packed.kernel, coreDelta);
-  assert.equal(packedWithIndex.kernel - packedWithOption.kernel, 64);
-  assert.equal(packedWithOption.warmWalk, packed.warmWalk);
-  assert.equal(packedWithIndex.warmWalk, cached.warmWalk);
+  const shellCachedWithOption = await probe('cached', '4672K');
+  const shellAndIndexCached = await probe('cached', '4736K');
+  assert.equal(shellCachedWithOption.sum, shellAndIndexCached.sum);
+  assert.equal(shellCachedWithOption.kernel - shellCached.kernel, coreDelta);
+  assert.equal(shellAndIndexCached.kernel - shellCachedWithOption.kernel, 64);
+  assert.equal(shellCachedWithOption.warmWalk, shellCached.warmWalk);
+  assert.equal(shellAndIndexCached.warmWalk, cached.warmWalk);
   console.log('The first source-tree walk used ' + cached.walk + ' ATA reads with the cache and ' +
     stock.walk + ' without it. The repeat used ' + cached.warmWalk + ' and ' + stock.warmWalk + '.');
   console.log('Repeated source checksum used ' + cached.warm + ' ATA reads with the cache and ' +
     stock.warm + ' without it.');
   console.log('Mount used ' + cached.mount + ' ATA reads with the cache and ' + stock.mount +
     ' without it. Remount invalidates cached sectors, writes stay current, and the image falls back at 1 MiB.');
-  console.log('The shell overlay cache uses 128 KiB and starts with 3,584 KiB of extended RAM.');
-  console.log('With 3,648 KiB of extended RAM, the optional source index uses the next 64 KiB bank.');
+  console.log('The shell overlay cache uses 192 KiB and starts with 3,648 KiB of extended RAM.');
+  console.log('With 3,712 KiB of extended RAM, the optional source index uses the next 64 KiB bank.');
 }

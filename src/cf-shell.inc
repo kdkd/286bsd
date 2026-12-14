@@ -279,7 +279,8 @@ net_admin_path db FAT_MOUNT_PATH,"/286NET.OVL",0
 cf_read_overlay_cached:
     cmp byte [overlay_cache_ready], 0
     je cf_read_checked
-    cmp byte [ds:overlay_cache_valid+bp], 0
+    ; BP addresses the cache-valid bytes in the kernel stack segment.
+    cmp byte [OVERLAY_CACHE_VALID_OFFSET+bp], 0
     jne .hit
     call cf_read_checked
     jc .done
@@ -295,7 +296,7 @@ cf_read_overlay_cached:
     rep movsw
     pop es
     pop ds
-    inc byte [ds:overlay_cache_valid+bp]
+    inc byte [OVERLAY_CACHE_VALID_OFFSET+bp]
     clc
     ret
 .hit:
