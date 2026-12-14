@@ -114,8 +114,8 @@ export const filterLba = define('CF_SHELL_FILTER_LBA');
 const pagerLba = define('CF_SHELL_PAGER_LBA');
 const pagerEnd = define('CF_SHELL_PAGER_END');
 export const filesOverlayLba = define('CF_SHELL_FILES_LBA');
-const pagerLimits = new Map([[883, rootLba], [1440, pagerEnd],
-  [1439, pagerEnd], [pagerLba, pagerEnd]]);
+const pagerLimits = new Map([[883, rootLba], [1440, 1457],
+  [1439, 1457], [pagerLba, pagerEnd]]);
 const filterPlacements = new Map([[1408, 1440], [1407, 1439], [filterLba, pagerLba]]);
 const filesLimits = new Map([[113, bootLba], [1455, languageLba], [filesOverlayLba, shellBuildLba]]);
 export const moveMagic = Buffer.from('286BSD-MOVE-v1\0');

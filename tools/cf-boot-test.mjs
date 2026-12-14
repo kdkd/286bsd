@@ -8826,6 +8826,18 @@ async function checkDateFormatting(serial) {
     await command("date -u '+%F|%D|%x|%C|%d|%e|%R|%Z|%z%nleft%tright'",
       '\r\n2024-02-09|02/09/24|02/09/24|20|09| 9|05:06|UTC|+0000\r\nleft\tright\r\n');
     await command("date -u '+%a %A %b %B %h'", '\r\nFri Friday Feb February Feb\r\n');
+    for (const [epoch, date] of [
+      [0, '1970-01-01 00:00:00 0 Thursday January'],
+      [951841889, '2000-02-29 16:31:29 951841889 Tuesday February'],
+      [2147483648, '2038-01-19 03:14:08 2147483648 Tuesday January'],
+      [4107542400, '2100-03-01 00:00:00 4107542400 Monday March'],
+      [4294967295, '2106-02-07 06:28:15 4294967295 Sunday February'],
+    ]) {
+      await command(`date -r ${epoch} '+%F %T %s %A %B'`, '\r\n' + date + '\r\n');
+    }
+    await command('date -r 4294967296', 'usage: date');
+    await command('echo $?', '\r\n1\r\n');
+    await command('date -u', '\r\n2024-02-09 05:06:');
     await command('man date | head -n 5', 'date - display or set the hardware clock');
     await command('date -u -invalid', 'date: could not set RTC');
     await command('echo $?', '\r\n1\r\n');
@@ -8837,7 +8849,7 @@ async function checkDateFormatting(serial) {
     assert.ok(seconds > 0x7fffffff, stamped);
     assert.equal(seconds, Date.parse(`${fields[1]}T${fields[2]}Z`) / 1000);
   });
-  console.log('Passed: date formats UTC, calendar names and unsigned post-2038 seconds from one RTC sample.');
+  console.log('Passed: date formats the RTC and explicit unsigned UTC timestamps, including leap years and the 2106 limit.');
 }
 
 async function checkArMembers(serial) {

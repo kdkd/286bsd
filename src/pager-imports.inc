@@ -48,6 +48,8 @@ shell_import "pager_ls_time", ls_time
 shell_import "pager_ls_entry_mode", ls_entry_mode
 shell_import "pager_native_open_file", native_open_file
 shell_import "pager_newline", newline
+shell_import "pager_parse_decimal_count", parse_decimal_count
+shell_import "pager_root_buffer_a", root_buffer_a
 shell_import "pager_next_text_line", next_text_line
 shell_import "pager_null_path", null_path
 shell_import "pager_ok", ok

@@ -113,7 +113,7 @@ cmd_uuencode:
 .traditional:
     overlay_call 1, overlay_uuencode
 uuencode_native_name db "uuencode",0
-overlay_command cmd_date, 3, overlay_date
+overlay_command cmd_date, CF_PAGER_OVERLAY, overlay_date
 overlay_command cmd_cksum, CF_BUILD_OVERLAY, overlay_cksum
 overlay_command cmd_sum, CF_BUILD_OVERLAY, overlay_sum
 overlay_command cmd_md5, 3, overlay_md5

@@ -1,11 +1,9 @@
-%define cmd_date overlay_date
 %define cmd_uname overlay_uname
 %define cmd_sysctl overlay_sysctl
 %define cmd_find overlay_find
 %define cmd_stty overlay_stty
 %define cmd_swapctl overlay_swapctl
 %define cmd_hostname overlay_hostname
-%include "date.inc"
 %include "cpp-output.inc"
 %include "completion.inc"
 
@@ -141,7 +139,6 @@ swapctl_user_code
 %include "top-user.inc"
 %undef cmd_top
 uname_data
-%undef cmd_date
 %undef cmd_uname
 %undef cmd_sysctl
 %undef cmd_find

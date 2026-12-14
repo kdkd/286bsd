@@ -1,5 +1,6 @@
 cmd_date:
 %ifdef CF_COMMAND_OVERLAYS
+    mov byte [U(date_epoch_selected)], 0
     xor bx, bx
 .argument:
     cmp byte [si], 0
@@ -7,6 +8,8 @@ cmd_date:
     call shell_path_word
     jc .usage
     mov bx, dx
+    cmp word [bx], '-r'
+    je .epoch_option
     cmp word [bx], '-u'
     jne .operand
     cmp byte [bx+2], 0
@@ -18,6 +21,8 @@ cmd_date:
     jne .usage
     cmp byte [bx], '+'
     je .format_option
+    cmp byte [U(date_epoch_selected)], 0
+    jne .usage
     mov dx, bx
     rtc_read_retry SYS_SETCLOCK
     test ax, ax
@@ -26,7 +31,35 @@ cmd_date:
     jmp .read
 .format_option:
     inc bx
+    jmp short .read
+.epoch_option:
+    cmp byte [bx+2], 0
+    jne .usage
+    cmp byte [U(date_epoch_selected)], 0
+    jne .usage
+    call shell_path_word
+    jc .usage
+    push si
+    mov si, dx
+    call parse_decimal_count
+    jc .bad_epoch
+    cmp byte [si], 0
+    jne .bad_epoch
+    pop si
+    mov [U(date_buffer)+DATE_EPOCH], ax
+    mov [U(date_buffer)+DATE_EPOCH+2], dx
+    inc byte [U(date_epoch_selected)]
+    xor bx, bx
+    jmp .argument
+.bad_epoch:
+    pop si
+    jmp .usage
 .read:
+    cmp byte [U(date_epoch_selected)], 0
+    je .clock
+    call date_from_epoch
+    jmp short .ready
+.clock:
 %else
     cmp byte [si], 0
     jne .usage
@@ -40,6 +73,7 @@ cmd_date:
     test ax, ax
     jnz .missing
 %ifdef CF_COMMAND_OVERLAYS
+.ready:
     test bx, bx
     jnz .format
 %endif
@@ -187,10 +221,119 @@ cmd_date:
     mov ax, 1
     ret
 
+%ifdef CF_COMMAND_OVERLAYS
+; Construct the same display fields as the RTC for a user-supplied epoch.
+date_from_epoch:
+    pusha
+    mov si, U(date_epoch_template)
+    mov di, U(date_buffer)
+    mov cx, DATE_TEXT_BYTES
+    rep movsb
+    mov ax, [di]
+    mov dx, [di+2]
+    mov bx, 60
+    call date_divide
+    push cx                     ; seconds
+    call date_divide
+    push cx                     ; minutes
+    mov bx, 24
+    call date_divide
+    push cx                     ; hours
+    push ax                     ; days, at most 49,710
+    add ax, 4                   ; January 1, 1970 was Thursday.
+    xor dx, dx
+    mov bx, 7
+    div bx
+    mov [U(date_buffer)+DATE_WEEKDAY], dl
+    pop ax
+    mov bp, 1970
+.year:
+    mov cx, 365
+    test bp, 3
+    jnz .year_days
+    cmp bp, 2100                ; The unsigned epoch ends in 2106.
+    je .year_days
+    inc cx
+.year_days:
+    cmp ax, cx
+    jb .month_start
+    sub ax, cx
+    inc bp
+    jmp .year
+.month_start:
+    mov dx, cx
+    sub dx, 365
+    xor bx, bx
+    xor ch, ch
+.month:
+    mov cl, [U(date_epoch_months)+bx]
+    cmp bx, 1
+    jne .month_days
+    add cx, dx
+.month_days:
+    cmp ax, cx
+    jb .calendar
+    sub ax, cx
+    inc bx
+    jmp .month
+.calendar:
+    mov [U(date_buffer)+DATE_MONTH], bl
+    push ax
+    mov ax, bp
+    mov dl, 100
+    div dl
+    mov di, U(date_buffer)
+    push ax
+    call date_epoch_pair
+    pop ax
+    mov al, ah
+    call date_epoch_pair
+    inc di
+    lea ax, [bx+1]
+    call date_epoch_pair
+    inc di
+    pop ax
+    inc ax
+    call date_epoch_pair
+    inc di
+    pop ax
+    call date_epoch_pair
+    inc di
+    pop ax
+    call date_epoch_pair
+    inc di
+    pop ax
+    call date_epoch_pair
+    popa
+    ret
+
+date_epoch_pair:
+    aam
+    xchg ah, al
+    add ax, '00'
+    stosw
+    ret
+
+; Divide DX:AX by BX, returning the quotient in DX:AX and remainder in CX.
+date_divide:
+    push ax
+    mov ax, dx
+    xor dx, dx
+    div bx
+    mov cx, ax
+    pop ax
+    div bx
+    xchg dx, cx
+    ret
+%endif
+
 date_error db "date: RTC unavailable",13,10,0
 %ifdef CF_COMMAND_OVERLAYS
-date_usage db "usage: date [-u] [+FORMAT | YYMMDDHHMM[.SS]]",13,10,0
+date_usage db "usage: date [-u] [-r SECONDS] [+FORMAT] or date [-u] YYMMDDHHMM[.SS]",13,10,0
 date_set_error db "date: could not set RTC",13,10,0
+date_epoch_selected db 0
+date_epoch_template db "0000-00-00 00:00:00",0
+date_epoch_months db 31,28,31,30,31,30,31,31,30,31,30,31
 date_fields db 'Y',0,4, 'y',2,2, 'C',0,2, 'm',5,2, 'd',8,2
             db 'H',11,2, 'M',14,2, 'S',17,2, 'F',0,10, 'R',11,5, 'T',11,8
 %macro date_literal 3

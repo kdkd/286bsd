@@ -5,6 +5,9 @@ spin_command_code
 %include "df-user.inc"
 df_data
 %undef cmd_df
+%define cmd_date overlay_date
+%include "date.inc"
+%undef cmd_date
 %include "pager.inc"
 pager_data
 %include "shell-test.inc"

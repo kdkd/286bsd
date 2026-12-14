@@ -4,13 +4,17 @@ NAME
      date - display or set the hardware clock
 
 SYNOPSIS
-     date [-u] [+format | YYMMDDHHMM[.SS]]
+     date [-u] [-r seconds] [+format]
+     date [-u] YYMMDDHHMM[.SS]
 
 DESCRIPTION
      Display the hardware clock. Time is in UTC with or without -u.
      The root console can set the clock using the numeric date operand.
      Years 80 through 99 mean 1980 through 1999. Years 00 through 79
      mean 2000 through 2079.
+
+     Use -r seconds on CF builds to display an unsigned decimal Unix
+     timestamp without changing the clock. The range is 0 to 4294967295.
 
      A format starts with + and may contain the following conversions.
 
