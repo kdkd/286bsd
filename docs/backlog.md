@@ -176,10 +176,10 @@
   Two long, quoted setup assignments and a multiline list of assignments
   now run. The shell evaluates the 709-byte probe and searches the
   candidate directories with nested loops. The extracted required-shell
-  probe passes function calls, return statuses, and argument restoration.
-  It reaches `blah=$(echo $(echo blah))`, where the shell needs nested
-  command substitution. Continue testing the complete generated script
-  and larger function sets.
+  probe passes function calls, argument restoration, and the nested
+  substitution `blah=$(echo $(echo blah))`. The complete generated
+  script reaches the 921-byte `as_fn_mkdir_p` function, above the current
+  body limit. Continue testing larger function sets and shell probes.
 - Evaluate rsync and a small OpenSSL build after the toolchain can link
   larger programs. Measure cryptography and transfers on a physical 286.
 - Test DOS memory reclamation on physical AT systems with resident

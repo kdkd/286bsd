@@ -43,6 +43,8 @@ substitute_assignment:
     test byte [U(group_capture_active)], GROUP_PIPE_ACTIVE
     jne pipeline_syntax
     call shell_prepare_substitution
+    cmp ax, 3
+    je substitute_nested_assignment
     test ax, ax
     jnz .done
     call substitute_pipeline
@@ -56,6 +58,10 @@ substitute_assignment:
     mov ax, dx
 .done:
     ret
+
+substitute_nested_assignment:
+    mov cx, U(eval_buffer)
+    jmp substitute_words.prepare
 
 ; Most commands need no additional language overlay. Reserve one lexical
 ; buffer on the stack for the captured pipeline and then the expanded line.
@@ -75,6 +81,8 @@ substitute_words:
     call command_list_raw
     pop si
     jnc run_line_pipeline
+    mov cx, si
+.prepare:
     push bp
     sub sp, SUB_WORD_BYTES
     mov bp, sp
@@ -93,7 +101,12 @@ substitute_words:
     test ax, ax
     jnz .invalid
 .run:
+    call probe_substitution
+    jc .assignment
     call run_line_pipeline
+    jmp short .release
+.assignment:
+    call substitute_assignment
     jmp short .release
 .invalid:
     call substitute_syntax

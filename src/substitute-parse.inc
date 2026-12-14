@@ -1,29 +1,40 @@
 overlay_prepare_substitution:
     call skip_spaces
     call shell_line_fits
-    jc substitute_syntax
+    jc .invalid
     ; eval cannot run within a substitution. Its buffer also survives pipes.
     mov di, U(eval_buffer)
     call copy_string
     mov si, U(eval_buffer)
     call shell_name
-    jc substitute_syntax
+    jc .invalid
     cmp byte [si], '='
-    jne substitute_syntax
+    jne .invalid
     inc si
     call overlay_scan_substitution
     test ax, ax
-    jnz substitute_syntax
+    jnz .invalid
     call skip_spaces
     cmp byte [si], 0
     jne substitute_syntax
+    mov si, [U(nested_capture_start)]
+    test si, si
+    jnz .nested
     mov byte [di], 0
     mov si, bp
     jmp ok
+.nested:
+    dec si
+    mov al, 3
+    ret
+.invalid:
+    jmp substitute_syntax
 
 ; SI starts after the equals sign. AX is the parse status. On success
 ; SI points past the closing quotes, and BP and DI delimit the pipeline.
 overlay_scan_substitution:
+    mov word [U(nested_capture_start)], 0
+    xor bx, bx
     xor dx, dx
     cmp byte [si], '"'
     jne .open
@@ -50,7 +61,7 @@ overlay_scan_substitution:
     cmp al, bh
     jne .ordinary
     test dl, dl
-    jz .closed
+    jz .closing
     cmp bh, 96
     je .invalid
 .ordinary:
@@ -65,7 +76,7 @@ overlay_scan_substitution:
     cmp al, '$'
     jne .unquoted
     cmp byte [si], '('
-    je .invalid
+    je .nested_child
 .unquoted:
     test dl, dl
     jnz .scan
@@ -123,12 +134,31 @@ overlay_scan_substitution:
     cmp [si], bh
     jne .invalid
     inc si
-    jmp .closed
+    jmp .closing
 .escaped:
     lodsb
     test al, al
     jnz .scan
     jmp .invalid
+.closing:
+    test bl, bl
+    jz .closed
+    xor bl, bl
+    jmp .scan
+.nested_child:
+    test dl, dl
+    jnz .invalid
+    cmp bh, ')'
+    jne .invalid
+    cmp word [U(nested_capture_start)], 0
+    jne .invalid
+    mov [U(nested_capture_start)], si
+    inc bl
+    inc si
+    call skip_spaces
+    cmp byte [si], '('
+    je .invalid
+    jmp .scan
 .quote_open:
     mov dl, al
     jmp .scan
@@ -145,6 +175,8 @@ overlay_scan_substitution:
     cmp [si], bh
     jne .invalid
     inc si
+    xor ax, ax
+    mov [U(nested_capture_start)], ax
 .closed:
     lea di, [si-1]
     cmp di, bp
@@ -160,6 +192,8 @@ overlay_scan_substitution:
 .invalid:
     mov ax, 2
     ret
+
+nested_capture_start dw 0
 
 ; A substituted group can merge standard error or send it to /dev/null.
 scan_substitution_group:

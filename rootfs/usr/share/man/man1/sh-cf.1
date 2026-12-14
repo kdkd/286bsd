@@ -17,18 +17,17 @@ Use (COMMAND; COMMAND) to run a single-line group with private variables,
 arguments, shell options, and working directory. Exit returns from that
 group. File changes still take effect and the group returns its last
 command's status.
-A trailing >&N or 1>&N inside an assignment substitution sends output
-to that descriptor and leaves the captured value empty.
-Use $(COMMAND) or backticks inside an ordinary command argument.
-One substitution can run a command or pipeline in each list segment.
-Trailing newlines are removed. Unquoted output splits at whitespace,
-and double quotes preserve the output as part of one argument.
+End an assignment substitution with >&N or 1>&N to send its output
+there and leave the variable empty.
+Use one $(COMMAND) or backtick substitution per list segment. The
+shell removes trailing newlines and splits unquoted output at
+whitespace. Double quotes keep the output in one argument. A $(...)
+assignment accepts one unquoted inner $(...), as in X=$(echo $(echo x)).
 Quote the command word to preserve spaces in a pathname or "$EDITOR".
-Use $( (COMMAND; COMMAND) ) or backticks around a parenthesized group
-to capture its standard output. The group may contain pipelines and
-uses private shell state. Put 2>&1 after the closing parenthesis, inside
-the substitution, to capture diagnostics too. Captures hold 512 bytes
-before trimming and must also fit the destination argument or variable.
+Use $( (COMMAND; COMMAND) ) or backticks with a parenthesized group.
+The group can run pipelines and keeps private shell state. Put 2>&1
+after its closing parenthesis inside the substitution to include
+diagnostics. Captures hold 512 bytes and must fit the destination.
 Use exec N>FILE to open file descriptor N in the shell, exec N>>FILE
 to append, and exec N>&- to close it. Use exec N<FILE to read or
 exec N<>FILE to read and write. N can be 3 through 9. A command

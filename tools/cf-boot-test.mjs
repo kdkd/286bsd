@@ -3617,7 +3617,7 @@ async function checkExpandedShellVars(serial) {
       await command('write /tmp/env.c int main(void){if(!getenv("EXPC")||getenv("LOCAL")||getenv("V33"))return 9;return 42;}', prompt);
       await command('cc /tmp/env.c', 'bytes of 80286 code');
       const output = await command('sh /spool/expanded-vars.sh', '\r\nchild-status=42\r\n');
-      assert.match(output, /exported variables exceed the native environment\r\nexport-status=1\r\n/);
+      assert.match(output, /environment full\r\nexport-status=1\r\n/);
       assert.match(output, /\r\nfirst=first last=last value\r\n/);
       assert.match(output, /\r\nrejected=2 unchanged=first\r\n/);
       assert.doesNotMatch(output, /variable table is full/);
@@ -7306,6 +7306,9 @@ async function checkWordSubstitution(serial) {
       await command('echo "$ORIGINAL:$INNER"', '\r\nkept:changed\r\n');
       await command('INNER=$( (LOCAL=$(hostname); echo "$LOCAL") )', prompt);
       await command('echo "$INNER:$LOCAL"', '\r\nat286:\r\n');
+      await command("INNER=$(echo $(echo 'literal $HOME; echo blocked')); echo \"nested=[$INNER]\"",
+        '\r\nnested=[literal $HOME; echo blocked]\r\n');
+      await command('INNER=$(false $(echo unused)); echo nested-status=$?', '\r\nnested-status=1\r\n');
       await command('INNER=`(false)`; echo group-status=$?', '\r\ngroup-status=1\r\n');
       await command(`sh -c 'case \`(needle=" "; set | grep needle) 2>&1\` in *needle*) echo grouped-case;; esac'`,
         '\r\ngrouped-case\r\n');
@@ -7325,7 +7328,8 @@ async function checkWordSubstitution(serial) {
       const output = await command('sh /spool/word-substitution.sh', '\r\ncase at286\r\n');
       assert.match(output, /\r\narch=i286\r\nscript-ok\r\n/);
       for (const bad of ['echo $(hostname) $(hostname)', 'echo "long:$(cat /spool/word-long)"',
-        'echo "$(cat /spool/word-nul)"']) {
+        'echo "$(cat /spool/word-nul)"', 'INNER=$(echo $(echo $(echo too deep)))',
+        'INNER=$(echo $(echo first) $(echo second))']) {
         await command(bad, 'invalid command substitution');
         await command('echo $?', '\r\n2\r\n');
       }

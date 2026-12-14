@@ -1,7 +1,7 @@
 ; Keep the original command intact while the resident pipeline runs the
 ; expression. BP addresses the caller's lexical buffer and source offsets.
 overlay_prepare_word_substitution:
-    mov [bp+SUB_WORD_SOURCE], si
+    mov [bp+SUB_WORD_SOURCE], cx
     mov word [bp+SUB_WORD_START], 0
     xor dx, dx
 .scan:
@@ -34,6 +34,8 @@ overlay_prepare_word_substitution:
     pop dx
     test ax, ax
     jnz .invalid
+    cmp word [U(nested_capture_start)], 0
+    jne .invalid
     mov [bp+SUB_WORD_TAIL], si
     mov si, bx
     mov cx, di

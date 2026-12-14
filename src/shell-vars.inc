@@ -1163,7 +1163,7 @@ shell_exports_full:
     mov ax, 1
     ret
 
-shell_exports_message db "sh: exported variables exceed the native environment",13,10,0
+shell_exports_message db "sh: environment full",13,10,0
 
 shell_string_bytes:
     xor al, al
