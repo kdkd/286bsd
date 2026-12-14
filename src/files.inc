@@ -325,7 +325,7 @@ cmd_cat:
 .single:
     pop si
     call shell_path_operand
-    jc cat_file_error
+    jc file_error
 cmd_cat_raw:
     call disk_input_operand
 %endif
@@ -335,7 +335,7 @@ cmd_cat_raw:
     call same
     je .ordinary_path
     call resolve_path
-    jc cat_file_error
+    jc file_error
     mov di, U(syslog_path)
     call same
     jne .ordinary
@@ -351,17 +351,15 @@ cmd_cat_raw:
     jnc .local
     pop si
     call stream_open
-    jc cat_file_error
+    jc file_error
     jmp stream_cat
 .local:
     add sp, 2
 .output:
-    jc cat_file_error
+    jc file_error
     mov dx, si
     call write_span
     jmp ok
-
-cat_file_error equ file_error
 
 ; DS:SI data and CX length. Includes zeros for binaries.
 open_file:

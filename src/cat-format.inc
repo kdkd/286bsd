@@ -102,7 +102,7 @@ overlay_cat_format:
     pop si
 .chunk:
     call [U(stream_read)]
-    jc cat_file_error
+    jc file_error
     test cx, cx
     jz ok
     call .scan
@@ -110,7 +110,7 @@ overlay_cat_format:
 .buffered:
     pop si
     call open_file
-    jc cat_file_error
+    jc file_error
     call .scan
     jmp ok
 .usage:

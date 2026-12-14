@@ -10,7 +10,6 @@ shell_import "editor_binary_name", binary_name
 shell_import "editor_bsd_last_slash", bsd_last_slash
 shell_import "editor_bootstrap_output", bootstrap_output
 shell_import "editor_capture_output", capture_output
-shell_import "editor_cat_file_error", cat_file_error
 shell_import "editor_root_buffer_a", root_buffer_a
 shell_import "editor_root_buffer_bytes", root_buffer_bytes
 shell_import "editor_cc_id_char", cc_id_char
