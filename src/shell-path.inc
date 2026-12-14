@@ -97,7 +97,9 @@ exec_path_scripts db 0
 exec_path_name dw 0
 exec_path_name_size dw 0
 exec_path_next dw 0
+%ifndef CF_COMMAND_OVERLAYS
 exec_path times EXEC_PATH_BYTES db 0
+%endif
 
 %ifdef CF_COMMAND_OVERLAYS
 ; Probe an explicit pathname in SI. AL permits a shell script.

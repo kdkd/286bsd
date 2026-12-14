@@ -7372,6 +7372,12 @@ async function checkWordSubstitution(serial) {
       await command('echo "$ORIGINAL:$INNER"', '\r\nkept:changed\r\n');
       await command('INNER=$( (LOCAL=$(hostname); echo "$LOCAL") )', prompt);
       await command('echo "$INNER:$LOCAL"', '\r\nat286:\r\n');
+      await command('export PUBLIC=parent; PRIVATE=hidden', prompt);
+      await command("INNER=$(sh -c 'cd /tmp; echo \"$PWD:$PUBLIC:$PRIVATE\" | cat; exit 7')", prompt);
+      await command('echo "$?:$INNER:$PWD:$PUBLIC"', '\r\n7:/tmp:parent::/root:parent\r\n');
+      await command("INNER=$(echo stream | sh -c 'cat | tr a-z A-Z'); echo \"$INNER\"", '\r\nSTREAM\r\n');
+      await command("echo \"word $(/bin/sh -c 'echo $(echo result)')\"", '\r\nword result\r\n');
+      await command('unset PUBLIC PRIVATE', prompt);
       await command("INNER=$(echo $(echo 'literal $HOME; echo blocked')); echo \"nested=[$INNER]\"",
         '\r\nnested=[literal $HOME; echo blocked]\r\n');
       await command('INNER=$(false $(echo unused)); echo nested-status=$?', '\r\nnested-status=1\r\n');
@@ -11966,7 +11972,7 @@ async function checkHistory(serial) {
     const long = Array.from({ length: 7 }, (_, index) => 'echo long-' + (index + 1) + ' ' + 'x'.repeat(133));
     for (const line of long) await command(line, '\r\n' + line.slice(5) + '\r\n');
     const bounded = entries(await command('history', '\r\n26 history\r\n'));
-    assert.deepEqual(bounded.map(([, line]) => line), [...long.slice(3), 'history']);
+    assert.deepEqual(bounded.map(([, line]) => line), [...long.slice(4), 'history']);
     const limited = entries(await command('history 2', '\r\n27 history 2\r\n'));
     assert.deepEqual(limited, [[26, 'history'], [27, 'history 2']]);
     await command('history bad', 'usage: history');

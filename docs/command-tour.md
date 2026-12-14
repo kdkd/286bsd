@@ -77,6 +77,7 @@ The disk-loaded shell supports `if`, `case`, `for`, `while`, and `until`
 in disk scripts. Use a standalone assignment such as `ARCH=$(uname -m)`
 or `` ARCH=`uname -m` `` to capture a simple command's output. See `man sh`
 for the syntax and limits.
+The last command in a substitution can run `sh FILE` or `sh -c COMMAND`.
 Disk scripts can keep a quoted value across lines and continue a list of
 semicolon-separated assignments on the same logical line.
 Use command lists with `;`, `&&`, and `||` in scripts and `sh -c`, including
@@ -671,7 +672,7 @@ Ctrl-X confirms discarding unsaved changes. Use `ed` for line editing,
 with numeric and literal `/text/` addresses. The shell supports cursor
 editing and command history.
 `history [COUNT]` lists recent commands in order on disk-loaded shells.
-The history keeps up to sixteen commands per terminal as space permits.
+Each terminal keeps up to sixteen commands in 512 bytes of history.
 On disk-loaded shells, type part of a previous command and press Ctrl-R
 to find it. Press Ctrl-R again for an older match or Down to return toward
 the command you were typing.

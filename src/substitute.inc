@@ -171,25 +171,66 @@ substitute_group:
     ret
 
 capture_substitution:
+    ; Keep the outer output separate if the final command runs its own pipes.
+    cmp byte [U(group_capture_active)], 0
+    jne .ordinary
+    mov bx, CAPTURE_GROUP_BEGIN
+    call capture_redirect_flags
+    sys SYS_CAPTURE
+    test ax, ax
+    jnz .ordinary
+    shl bh, 2
+    or bh, GROUP_SUBSTITUTION_ACTIVE
+    mov [U(group_capture_active)], bh
+    mov byte [U(substitution_active)], SUBSTITUTION_GROUP
+    call execute_line
+    mov dx, ax
+    mov bx, CAPTURE_GROUP_END
+    sys SYS_CAPTURE
+    mov byte [U(group_capture_active)], 0
+    jmp short .captured
+.ordinary:
     call capture_command
+.captured:
     cmp byte [U(substitution_active)], SUBSTITUTION_INVALID
     je .done
     mov byte [U(substitution_active)], SUBSTITUTION_CAPTURED
 .done:
     ret
 
+; sh saves its own arguments, variables, descriptors, and working directory.
+; Preserve the outer substitution expression across the child's commands.
+substitute_shell:
+    sub sp, LINE_MAX+1
+    mov di, sp
+    push si
+    mov si, U(eval_buffer)
+    call copy_string
+    pop si
+    mov byte [U(substitution_active)], 0
+    call cmd_shell
+    mov si, sp
+    push ax
+    mov di, U(eval_buffer)
+    call copy_string
+    pop ax
+    add sp, LINE_MAX+1
+    mov byte [U(substitution_active)], SUBSTITUTION_GROUP
+    ret
+
 ; These builtins would change the caller's shell state or run more lines.
-substitute_check_command:
+substitute_dispatch_command:
     mov ax, [bx+2]
+    cmp ax, U(cmd_shell)
+    jne .check
+    cmp byte [U(substitution_active)], SUBSTITUTION_GROUP
+    je substitute_shell
+.check:
     mov di, U(substitute_restricted)
     mov cx, (substitute_restricted_end-substitute_restricted)/2
     repne scasw
-    jne .allowed
-    stc
-    ret
-.allowed:
-    clc
-    ret
+    je substitute_syntax
+    jmp ax
 
 substitute_syntax:
     cmp byte [U(substitution_active)], 0

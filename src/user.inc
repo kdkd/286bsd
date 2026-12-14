@@ -364,10 +364,7 @@ execute_line:
     jc disk_input_error
 .invoke:
     cmp byte [U(substitution_active)], 0
-    je .invoke_command
-    call substitute_check_command
-    jc substitute_syntax
-.invoke_command:
+    jne substitute_dispatch_command
 %endif
     jmp [bx+2]
 .not_found:
@@ -1630,7 +1627,9 @@ script_chunk_origin_skip equ script_loop_name+SCRIPT_LOOP_NAME_BYTES
 previous_cwd equ script_chunk_origin_skip+2
 script_arg_reserved equ previous_cwd+FILE_NAME
 dot_argument_frames equ script_arg_reserved+2
-shell_end equ dot_argument_frames+2
+; The default path is copied here before the shell runs its first command.
+exec_path equ dot_argument_frames+2
+shell_end equ exec_path+EXEC_PATH_BYTES
 %else
 shell_end equ native_args+EXEC_ARG_BYTES
 %endif

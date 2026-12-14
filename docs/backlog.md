@@ -166,8 +166,9 @@
   still need work.
   The packaged CF images include the project under
   `/usr/src/examples/autoconf`. `AC_CANONICAL_HOST` records the i286 host
-  type in its Makefile. The example's README shows how to configure and
-  build it in writable storage.
+  type in its Makefile. The generated script runs both host helpers
+  through ordinary command substitution. The example's README shows
+  how to configure and build it in writable storage.
   [GNU Autoconf archive](https://ftp.gnu.org/gnu/autoconf/)
 - The shell reads an unmodified 125,194-byte GNU Autoconf 2.73 script
   from DOS CF in QEMU. It passes the initial case dispatch and runs the

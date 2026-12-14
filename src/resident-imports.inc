@@ -4,6 +4,7 @@ shell_import "resident-layout_build_args", build_args
 shell_import "resident-layout_capture_output", capture_output
 shell_import "resident-layout_cc_source", cc_source
 shell_import "resident-layout_eval_buffer", eval_buffer
+shell_import "resident-layout_exec_path", exec_path
 shell_import "resident-layout_executable", executable
 shell_import "resident-layout_files", files
 shell_import "resident-layout_files_end", files_end

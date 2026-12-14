@@ -2,15 +2,13 @@
 set -e
 
 cd "$(dirname "$0")"
+autoconf=${AUTOCONF:-autoconf}
+if [ "$("$autoconf" --version)" != 'Autoconf version 2.13' ]; then
+    echo 'Set AUTOCONF to the GNU Autoconf 2.13 executable.' >&2
+    exit 1
+fi
 raw=$(mktemp configure.XXXXXX)
-trap 'rm -f "$raw" "$raw.adapted"' EXIT
-"${AUTOCONF:-autoconf}" configure.in > "$raw"
-
-# Use a subshell group to collect output from each helper's sh invocation.
-sed -e 's@`\(${CONFIG_SHELL-/bin/sh} \$ac_config_guess\)`@`(\1)`@' \
-    -e 's@`\(${CONFIG_SHELL-/bin/sh} \$ac_config_sub \$host_alias\)`@`(\1)`@' \
-    "$raw" > "$raw.adapted"
-grep -qF '`(${CONFIG_SHELL-/bin/sh} $ac_config_guess)`' "$raw.adapted"
-grep -qF '`(${CONFIG_SHELL-/bin/sh} $ac_config_sub $host_alias)`' "$raw.adapted"
-chmod +x "$raw.adapted"
-mv "$raw.adapted" configure
+trap 'rm -f "$raw"' EXIT
+"$autoconf" configure.in > "$raw"
+chmod +x "$raw"
+mv "$raw" configure

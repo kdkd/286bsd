@@ -24,6 +24,6 @@ The shell prints usage messages for unsupported signal traps during
 configuration and continues through the build.
 
 To regenerate configure on a host with GNU Autoconf 2.13, run
-sh regenerate.sh. It wraps two helper calls in subshell groups so the
-286BSD shell can capture their output. The bundled config.guess detects
-286BSD. The GNU config.sub and install-sh include their original notices.
+sh regenerate.sh. The script installs the generator's output as-is.
+The bundled config.guess detects 286BSD. The GNU config.sub and install-sh
+include their original notices.
