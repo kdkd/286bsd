@@ -1087,15 +1087,15 @@ asm_number_radices db "x",16,"o",8,"q",8,"b",2,"d",10,0
 %include "as-patterns.inc"
 %endif
 
-make_world db "world",0
 make_bootstrap db "bootstrap",0
 make_bootstrap_space db "bootstrap ",0
 make_bootstrap_space_end:
 %ifndef CF_COMMAND_OVERLAYS
 bootstrap_output db "/usr/obj/FULL286.COM",0
 %endif
-make_buildworld db "buildworld",0
-make_buildkernel db "buildkernel",0
+make_buildworld db "build"
+make_world db "world",0
+make_buildkernel db "build"
 make_kernel db "kernel",0
 %ifdef CF_COMMAND_OVERLAYS
 make_preview_cc db "cc ",0

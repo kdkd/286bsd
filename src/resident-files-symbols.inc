@@ -5,6 +5,7 @@ resident_symbol "overlay_cp", overlay_cp
 resident_symbol "overlay_dot", overlay_dot
 resident_symbol "overlay_dot_finish", overlay_dot_finish
 resident_symbol "overlay_dump_bytes", overlay_dump_bytes
+resident_symbol "overlay_echo_words", overlay_echo_words
 resident_symbol "overlay_file", overlay_file
 resident_symbol "overlay_make_ignored", overlay_make_ignored
 resident_symbol "overlay_make_select_target", overlay_make_select_target

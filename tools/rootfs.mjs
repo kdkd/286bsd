@@ -319,6 +319,9 @@ function assembly(resident = false) {
     ...commands.flatMap(({ name, path, feature }, index) => {
       if (path) return [];
       const label = `command_${index}: db ${JSON.stringify(name)},0`;
+      if (name === './a.out') return variant('CF_COMMAND_OVERLAYS', [
+        `command_${index}: db "./"`, 'binary_name db "a.out",0',
+      ], [label]);
       return variant(feature, [label]);
     }),
     'system_files:',
@@ -376,6 +379,9 @@ function assembly(resident = false) {
         if (label) throw new Error('Prefix alias needs a literal string: ' + prefix);
         return [];
       }
+      if (prefix === '/usr/bin/') return [
+        `${label}:`, `system_prefix_${index}: db "/usr"`, 'home_exec_suffix db "/bin/",0',
+      ];
       return [...(label ? [`${label}:`] : []), `system_prefix_${index}: db ${JSON.stringify(prefix)},0`];
     }),
     '%if $-system_manual_prefix > 256', '    %error System path prefixes exceed one byte', '%endif',

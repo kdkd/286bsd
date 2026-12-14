@@ -1041,7 +1041,9 @@ print_space:
     mov al, ' '
     jmp print_char
 
+%ifndef CF_COMMAND_OVERLAYS
 binary_name db "a.out",0
+%endif
 %ifndef CF_COMMAND_OVERLAYS
 tmp_dir db "/tmp",0
 null_path db "/dev/null",0

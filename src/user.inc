@@ -1404,7 +1404,9 @@ pack_native_args:
 
 native_name dw 0
 exec_lookup_args dw 0
+%ifndef CF_COMMAND_OVERLAYS
 home_exec_suffix db "/bin/",0
+%endif
 exec_lookup_path equ man_path
 pipe_input_active db 0
 %ifdef CF_COMMAND_OVERLAYS

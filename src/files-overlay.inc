@@ -37,6 +37,7 @@ binary_tool_data
 %undef cmd_which
 %include "dot.inc"
 %include "shell-functions.inc"
+%include "echo-overlay.inc"
 %include "script-interpreter.inc"
 %include "tail-follow.inc"
 %include "ping-summary.inc"
