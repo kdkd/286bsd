@@ -7,7 +7,7 @@ overlay_function_store:
     ; A successful overlay load returns zero in AX.
     mov [U(var_export)], al
     push cx
-    call shell_store_var.lookup
+    call shell_store_var.with_value
     pop bx
     mov [bx], ax
     ret

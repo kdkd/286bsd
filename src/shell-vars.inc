@@ -1080,6 +1080,11 @@ shell_store_var:
     jz .lookup
     mov byte [U(var_export)], SHELL_VAR_EXPORT_FLAG
 .lookup:
+    mov si, U(var_value)
+.with_value:
+    ; Functions pass their body in SI. Assignments use var_value.
+    push bp
+    mov bp, si
     call shell_find_var
     push es
     mov es, [U(shell_var_segment)]
@@ -1093,7 +1098,7 @@ shell_store_var:
     mov di, U(var_name)
     call shell_string_bytes
     mov dx, cx
-    mov di, U(var_value)
+    mov di, bp
     call shell_string_bytes
     add dx, cx
     add dx, 2
@@ -1110,11 +1115,11 @@ shell_store_var:
 .far_limit:
     cmp ax, SHELL_VAR_EXT_BYTES-1
 .check_limit:
-    jae shell_vars_full
+    jae .full
     cmp byte [U(var_export)], 0
     je .store
     call shell_measure_exports
-    ja shell_exports_full
+    ja .exports_full
 .store:
     push dx
     call shell_remove_var
@@ -1128,12 +1133,19 @@ shell_store_var:
     stosw
     mov si, U(var_name)
     call copy_string
-    mov si, U(var_value)
+    mov si, bp
     call copy_string
     mov word [es:di], 0
     pop es
     call getopts_reset_name
+    pop bp
     jmp ok
+.full:
+    pop bp
+    jmp shell_vars_full
+.exports_full:
+    pop bp
+    jmp shell_exports_full
 
 ; DX is the new exported record size. BX identifies the old record.
 shell_measure_exports:

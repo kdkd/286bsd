@@ -11510,11 +11510,11 @@ async function checkShellFunctions(serial) {
     'echo one', 'command echo builtin', 'command echo functions-done', '',
   ].join('\n'));
   writeFileSync(broken, 'bad () {\necho unreachable\n');
-  const comments = ('# ' + 'a'.repeat(97) + '\n').repeat(6);
+  const comments = ('# ' + 'a'.repeat(97) + '\n').repeat(9);
   const marker = 'echo long-function-ran\n';
-  const finalComment = '#'.padEnd(719 - comments.length - marker.length - 1, 'b');
+  const finalComment = '#'.padEnd(1023 - comments.length - marker.length - 1, 'b');
   const body = comments + finalComment + '\n' + marker;
-  assert.equal(Buffer.byteLength(body), 719);
+  assert.equal(Buffer.byteLength(body), 1023);
   writeFileSync(large, 'body () {\n' + body + '}\nbody\n');
   writeFileSync(excessive, 'body () {\n' + body.slice(0, -1) + ' \n}\nbody\n');
   try {
@@ -11538,7 +11538,7 @@ async function checkShellFunctions(serial) {
       assert.doesNotMatch(malformed, /unreachable/);
       await command('echo $?', '\r\n2\r\n');
       await command('sh /usr/large-function.sh', '\r\nlong-function-ran\r\n');
-      const overflow = await command('sh /usr/excess-function.sh', 'sh: invalid function body or over 719 bytes');
+      const overflow = await command('sh /usr/excess-function.sh', 'sh: invalid function body or over 1023 bytes');
       assert.doesNotMatch(overflow, /long-function-ran/);
       await command('echo $?', '\r\n2\r\n');
       await command('type work', 'work: not found');

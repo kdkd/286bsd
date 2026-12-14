@@ -178,8 +178,9 @@
   candidate directories with nested loops. The extracted required-shell
   probe passes function calls, argument restoration, and the nested
   substitution `blah=$(echo $(echo blah))`. The complete generated
-  script reaches the 921-byte `as_fn_mkdir_p` function, above the current
-  body limit. Continue testing larger function sets and shell probes.
+  script now reads the 921-byte `as_fn_mkdir_p` function. A function body
+  can hold up to 1023 bytes. A multiline definition in a case arm is
+  the next syntax issue in the probe.
 - Evaluate rsync and a small OpenSSL build after the toolchain can link
   larger programs. Measure cryptography and transfers on a physical 286.
 - Test DOS memory reclamation on physical AT systems with resident

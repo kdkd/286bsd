@@ -49,7 +49,8 @@ overlay_function_collect:
     jne .invalid
     inc si
     call skip_spaces
-    mov di, U(var_value)
+    ; Use compiler scratch until the complete body can be saved.
+    mov di, U(cc_source)
     mov byte [U(function_quote)], 0
     mov byte [U(function_continued)], 0
     mov byte [U(function_document)], 0
@@ -140,7 +141,7 @@ overlay_function_collect:
     pop di
     pop si
 .copy:
-    cmp di, U(var_value)+SHELL_VALUE_BYTES-1
+    cmp di, U(cc_source)+FD_INPUT_SNAPSHOT_BYTES-1
     jae .invalid
     lodsb
     test al, al
@@ -153,7 +154,7 @@ overlay_function_collect:
     jmp .line
 .close:
     pop si
-    cmp di, U(var_value)
+    cmp di, U(cc_source)
     jne .finish
     mov al, 10
     stosb
@@ -170,6 +171,7 @@ overlay_function_collect:
     lea cx, [U(script_results)+bx-2]
 .store:
     mov byte [U(functions_defined)], 1
+    mov si, U(cc_source)
     jmp function_store
 .skipped:
     mov ax, [U(last_status)]
@@ -317,7 +319,7 @@ overlay_function_prepare:
     es lodsb
     test al, al
     jnz .skip_key
-    mov di, U(var_value)
+    mov di, U(cc_source)
 .body:
     es lodsb
     test al, al
@@ -326,10 +328,11 @@ overlay_function_prepare:
     inc di
     jmp .body
 .pinned:
+    ; Pin the body before a command can reuse compiler scratch.
     pop es
     mov cx, di
-    sub cx, U(var_value)
-    mov si, U(var_value)
+    sub cx, U(cc_source)
+    mov si, U(cc_source)
     call script_input_snapshot
     test ax, ax
     js .no_space
@@ -376,5 +379,5 @@ function_continued db 0
 function_document db 0
 function_blocks db 0
 function_delimiter times FILE_NAME db 0
-function_body_error db "sh: invalid function body or over 719 bytes",13,10,0
+function_body_error db "sh: invalid function body or over 1023 bytes",13,10,0
 function_runtime_error db "sh: no space to call the function",13,10,0
