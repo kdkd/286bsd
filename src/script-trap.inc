@@ -81,4 +81,4 @@ trap_record db ".exit",0
 trap_record_end:
 trap_signal_name db "EXIT",0
 trap_usage db "usage: trap COMMAND EXIT",13,10,0
-trap_context db "trap: use EXIT actions in a script outside parentheses",13,10,0
+trap_context db "trap: EXIT requires a script outside groups",13,10,0

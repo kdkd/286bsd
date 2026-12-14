@@ -229,8 +229,8 @@ make_read_options:
 overlay_command script_store_args, 5, overlay_script_args
 overlay_command script_store_exec_args, 5, overlay_script_exec_args
 overlay_command script_parse_operand, 5, overlay_script_operand
-overlay_command script_open_stdin, 5, overlay_script_open_stdin
-overlay_command script_pin_input, 5, overlay_script_pin_input
+overlay_command script_open_stdin, CF_FILES_OVERLAY, overlay_script_open_stdin
+overlay_command script_pin_input, CF_FILES_OVERLAY, overlay_script_pin_input
 overlay_command script_case_stdin, CF_FILES_OVERLAY, overlay_case_stdin
 overlay_command script_select_stdin, CF_FILES_OVERLAY, overlay_select_stdin
 overlay_command function_collect, CF_FILES_OVERLAY, overlay_function_collect

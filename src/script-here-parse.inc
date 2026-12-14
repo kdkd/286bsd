@@ -1,5 +1,9 @@
 ; Large documents use the same nameless CF input slot as a spilled pipe.
 overlay_script_here:
+    call script_backtick_assignment
+    jc .bad_continuation
+    test ax, ax
+    jnz .case_header
     call script_join_lines
     jc .bad_continuation
     call script_pipe_case
@@ -87,6 +91,8 @@ overlay_script_here:
 .case_header:
     ret
 .bad_continuation:
+    cmp ax, 3
+    je .bad_substitution
     cmp ax, 2
     jne .check_incomplete
     say var_assignment_error
@@ -101,6 +107,133 @@ overlay_script_here:
 .parse_error:
     mov byte [U(script_stop)], 1
     mov ax, 2
+    ret
+.bad_substitution:
+    mov byte [U(script_stop)], 1
+    jmp substitute_syntax
+
+; Collect a multiline backtick assignment before the script body is reused.
+; Return 5 for a capture to run from resident code.
+script_backtick_assignment:
+    push si
+    mov al, [si]
+    call shell_letter
+    jc .ordinary
+    call probe_substitution
+    jnc .ordinary
+    cmp byte [bx], 96
+    jne .ordinary
+    lea si, [bx+1]
+    call .find_end
+    jnc .ordinary
+    pop si
+    cmp word [U(script_inline_next)], 0
+    jne .unfinished
+    mov di, U(eval_buffer)
+    mov cx, bx
+    sub cx, si
+    rep movsb
+    mov byte [di], 0
+    lea si, [bx+1]
+    mov di, U(long_eval_line)
+    call copy_string
+    dec di
+.next_line:
+    cmp word [U(script_end)], U(script_chunk)
+    jne .buffer_room
+.unfinished:
+    xor ax, ax
+    stc
+    ret
+.buffer_room:
+    mov cx, U(long_eval_line)+FD_INPUT_SNAPSHOT_BYTES+LINE_MAX+1
+    cmp di, cx
+    jb .append_line
+.too_long:
+    mov ax, 1
+    stc
+    ret
+.append_line:
+    mov al, 10
+    stosb
+    push di
+    call disk_script_append
+    pop si
+    jc .too_long
+    call .find_end
+    jc .next_line
+    lea di, [si-1]
+    cmp byte [si], ' '
+    ja .invalid
+    call skip_spaces
+    jz .closed
+    cmp byte [si], '#'
+    jne .invalid
+.closed:
+    cmp di, U(long_eval_line)+FD_INPUT_SNAPSHOT_BYTES
+    ja .too_long
+    mov bx, di
+    mov si, U(long_eval_line)
+    mov di, si
+.body:
+    cmp si, bx
+    jae .body_end
+    lodsb
+    cmp al, 92
+    jne .store
+    mov ah, [si]
+    cmp ah, 92
+    je .unescape
+    cmp ah, 96
+    je .unescape
+    cmp ah, '$'
+    jne .store
+.unescape:
+    lodsb
+.store:
+    stosb
+    jmp .body
+.body_end:
+    mov byte [di], 0
+    mov si, U(long_eval_line)
+    sub di, si
+    mov [U(capture_script_bytes)], di
+    mov bx, [U(script_depth)]
+    test bx, bx
+    jz .capture
+    test byte [U(script_arms)+bx-2], IF_SKIP | IF_EXPECT_THEN
+    jz .capture
+    mov si, U(empty_string)
+    jmp ok
+.capture:
+    cmp byte [U(group_capture_active)], 0
+    jne .invalid
+    mov ax, 5
+    clc
+    ret
+.ordinary:
+    pop si
+    jmp ok
+.invalid:
+    mov ax, 3
+    stc
+    ret
+.find_end:
+    lodsb
+    test al, al
+    jz .missing
+    cmp al, 96
+    je .found
+    cmp al, 92
+    jne .find_end
+    lodsb
+    test al, al
+    jnz .find_end
+.missing:
+    stc
+    ret
+.found:
+    clc
     ret
 
 ; An unquoted document removes an unescaped backslash at a line ending

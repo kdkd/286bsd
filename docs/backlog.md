@@ -179,8 +179,9 @@
   probe passes function calls, argument restoration, and the nested
   substitution `blah=$(echo $(echo blah))`. The complete generated
   script reads the 921-byte `as_fn_mkdir_p` body and defines functions in
-  case arms. It reaches the multiline backtick substitution for
-  `as_me`, which still needs support.
+  case arms. It captures the multiline backtick substitution for
+  `as_me` and reports distinct values for consecutive `LINENO` lines.
+  The following multiline `eval` and brace group still need work.
 - Evaluate rsync and a small OpenSSL build after the toolchain can link
   larger programs. Measure cryptography and transfers on a physical 286.
 - Test DOS memory reclamation on physical AT systems with resident

@@ -87,7 +87,14 @@ run_subshell_group:
     test ax, ax
     jz restore_saved_shell.subshell_space
     push ax
+    cmp si, U(long_eval_line)
+    jne .command_list
+    mov cx, [U(capture_script_bytes)]
+    call eval_stream_run
+    jmp short .restore
+.command_list:
     call run_command_list
+.restore:
     pop cx
 restore_saved_shell:
     push ax
@@ -145,6 +152,7 @@ eval_run:
     dw U(overlay_eval_restore)
 
 eval_depth db 0
+capture_script_bytes dw 0
 
 ; Pin the text before the evaluated commands reuse compiler scratch space.
 eval_stream_run:

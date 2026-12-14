@@ -176,9 +176,24 @@ cmd_shell:
     jmp .spool_close_case
 .spool_here:
     call script_here_document
+    cmp ax, 5
+    je .spool_capture
     test ax, ax
     jnz .spool_close_case
     call script_command
+    jmp short .spool_close_case
+.spool_capture:
+    call substitute_group
+    jc .spool_capture_result
+    call substitute_assignment.captured
+.spool_capture_result:
+    mov bx, [U(script_depth)]
+    test bx, bx
+    jz .spool_capture_status
+    mov [U(script_results)+bx-2], ax
+.spool_capture_status:
+    mov [U(last_status)], ax
+    call script_check_failure
 .spool_close_case:
     push ax
     mov bx, [U(case_pipe_fd)]

@@ -23,6 +23,8 @@ Use one $(COMMAND) or backtick substitution per list segment. The
 shell removes trailing newlines and splits unquoted output at
 whitespace. Double quotes keep the output in one argument. A $(...)
 assignment accepts one unquoted inner $(...), as in X=$(echo $(echo x)).
+On its own line, an unquoted backtick assignment can capture a script
+body of up to 1024 bytes. The body runs with private shell state.
 Quote the command word to preserve spaces in a pathname or "$EDITOR".
 Use $( (COMMAND; COMMAND) ) or backticks with a parenthesized group.
 The group can run pipelines and keeps private shell state. Put 2>&1

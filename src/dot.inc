@@ -299,6 +299,50 @@ script_unwind:
 
 script_bad_exit db "exit: invalid status",13,10,0
 
+; Resolve standard input before returning to the resident interpreter.
+overlay_script_open_stdin:
+    mov cx, si
+    mov si, U(dot_default_name)
+    call dot_store_args
+    test ax, ax
+    jz overlay_script_pin_input
+    mov dx, ax
+    xor ax, ax
+    ret
+
+overlay_script_pin_input:
+    cmp word [U(input_disk_path)], U(descriptor_input_name)
+    je .borrowed
+    mov bx, VFS_FD_INTERNAL
+    mov dx, EXEC_INPUT_PIPE
+    xor cx, cx
+    xor di, di
+    cmp byte [U(pipe_input_active)], 0
+    je .disk_input
+    mov di, U(pipe_input)
+    mov si, [U(pipe_length)]
+    jmp .open
+.disk_input:
+    mov si, [U(input_disk_path)]
+    cmp si, U(pipe_disk_name)
+    je .open
+    test si, si
+    jz .error
+    call resolve_path
+    jc .error
+    mov dx, si
+.open:
+    sys SYS_FD_OPEN
+    mov dx, 1                  ; The script owns this descriptor.
+    ret
+.borrowed:
+    mov ax, [U(input_redirect_path)]
+    xor dx, dx
+    ret
+.error:
+    mov ax, -1
+    ret
+
 overlay_case_stdin:
     xor ax, ax
     mov [U(script_depth)], ax

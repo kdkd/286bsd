@@ -31,3 +31,5 @@ resident_symbol "overlay_return", overlay_return
 resident_symbol "overlay_script_exit", overlay_script_exit
 resident_symbol "overlay_case_stdin", overlay_case_stdin
 resident_symbol "overlay_select_stdin", overlay_select_stdin
+resident_symbol "overlay_script_pin_input", overlay_script_pin_input
+resident_symbol "overlay_script_open_stdin", overlay_script_open_stdin

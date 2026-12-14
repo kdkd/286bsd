@@ -216,6 +216,11 @@ scan_substitution_group:
     ret
 
 overlay_begin_group_substitution:
+    cmp si, U(long_eval_line)
+    jne .group
+    xor dx, dx
+    jmp short .begin
+.group:
     push si
     call scan_substitution_group
     jc .bad
@@ -225,6 +230,7 @@ overlay_begin_group_substitution:
     inc si
     mov di, ax
     mov byte [di], 0
+.begin:
     mov bx, CAPTURE_GROUP_BEGIN
     cmp dh, GROUP_MERGE_STDERR
     jne .capture
@@ -250,6 +256,8 @@ overlay_begin_group_substitution:
     mov di, bp
     call copy_string
     pop si
+    cmp si, U(long_eval_line)
+    je .done
     lea di, [bp+LINE_MAX+1]
     push di
     call copy_string

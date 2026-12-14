@@ -49,6 +49,7 @@ substitute_assignment:
     jnz .done
     call substitute_pipeline
     jc .done
+.captured:
     push dx
     mov cx, ax
     call shell_store_substitution

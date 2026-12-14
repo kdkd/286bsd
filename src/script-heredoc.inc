@@ -11,7 +11,7 @@ script_here_document:
     sub al, '"'
     cmp al, 39-'"'             ; Covers both quotes and '#'.
     jbe .parse
-    and al, 0x9f               ; Match '<', '\', and '|' after subtraction.
+    and al, 0x9b               ; Include '<', backticks, '\', and '|'.
     cmp al, '<'-'"'
     jne .probe
 .parse:

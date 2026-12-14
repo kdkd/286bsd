@@ -7283,11 +7283,43 @@ async function checkWordSubstitution(serial) {
     'echo "case ' + tick + 'hostname' + tick + '"',
     '',
   ].join('\r\n');
+  const blockPrefix = tick + '\n';
+  const paddedBlock = (limit, firstCommand, finalCommand) => {
+    const comments = ('#' + 'a'.repeat(98) + '\n').repeat(9);
+    const padding = limit - 1 - firstCommand.length - comments.length - finalCommand.length;
+    const body = '\n' + firstCommand + comments + '#'.padEnd(padding - 1, 'b') + '\n' + finalCommand;
+    assert.equal(Buffer.byteLength(body), limit);
+    return 'CAPTURE=' + tick + body + tick + '\n';
+  };
+  const multiline = [
+    'STATE=outer',
+    'CAPTURE=' + tick + 'false ||',
+    '  STATE=hidden',
+    '  echo captured',
+    tick + ' # end of capture',
+    'echo "scope:$?:$CAPTURE:$STATE"',
+    'CAPTURE=' + tick + 'echo another',
+    'false' + tick,
+    'echo "status:$?:$CAPTURE"',
+    'if false; then',
+    '  CAPTURE=' + tick + 'echo unreachable',
+    '  echo also-unreachable' + tick,
+    'fi',
+    'echo "skipped:$CAPTURE"',
+    'CAPTURE=' + tick + 'INNER=\\' + tick + 'echo child\\' + tick,
+    'echo "$INNER"' + tick,
+    'echo "nested:$?:$CAPTURE"',
+    '',
+  ].join('\r\n');
   for (const [name, data] of [
     ['word-output', literal + '\r\n'],
     ['word-long', 'x'.repeat(158)],
     ['word-nul', Buffer.from([65, 0, 66])],
     ['word-substitution.sh', script],
+    ['backtick-lines.sh', multiline],
+    ['backtick-limit.sh', paddedBlock(1024, ':\n', 'echo body-fit\n') + 'echo "size:$?:$CAPTURE"\n'],
+    ['backtick-excess.sh', paddedBlock(1025, 'echo unreachable > /tmp/oversize-capture\n', ':\n')],
+    ['backtick-open.sh', 'CAPTURE=' + blockPrefix + 'echo unreachable\n'],
   ]) {
     writeFileSync(input, data);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, input]);
@@ -7331,6 +7363,17 @@ async function checkWordSubstitution(serial) {
       await command('echo \\$(hostname)', '\r\n$(hostname)\r\n');
       const output = await command('sh /spool/word-substitution.sh', '\r\ncase at286\r\n');
       assert.match(output, /\r\narch=i286\r\nscript-ok\r\n/);
+      const captured = await command('sh /spool/backtick-lines.sh', '\r\nnested:0:child\r\n');
+      for (const line of ['scope:0:captured:outer', 'status:1:another', 'skipped:another']) {
+        assert.ok(captured.includes('\r\n' + line + '\r\n'), captured);
+      }
+      assert.doesNotMatch(captured, /unreachable|invalid/);
+      await command('sh /spool/backtick-limit.sh', '\r\nsize:0:body-fit\r\n');
+      await command('sh /spool/backtick-excess.sh', 'sh: continued line too long');
+      await command('echo $?', '\r\n2\r\n');
+      await command('sh /spool/backtick-open.sh', 'sh: unclosed quote');
+      await command('echo $?', '\r\n2\r\n');
+      await command('test ! -e /tmp/oversize-capture; echo $?', '\r\n0\r\n');
       for (const bad of ['echo $(hostname) $(hostname)', 'echo "long:$(cat /spool/word-long)"',
         'echo "$(cat /spool/word-nul)"', 'INNER=$(echo $(echo $(echo too deep)))',
         'INNER=$(echo $(echo first) $(echo second))']) {

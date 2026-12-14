@@ -32,6 +32,7 @@ shell_import "language_asm_prefix", asm_prefix
 shell_import "language_stderr_to_null", stderr_to_null
 shell_import "language_stdout_descriptor", stdout_descriptor
 shell_import "language_capture_output", capture_output
+shell_import "language_capture_script_bytes", capture_script_bytes
 shell_import "language_case_pipe_fd", case_pipe_fd
 shell_import "language_case_pipe_body", case_pipe_body
 shell_import "language_cc_source", cc_source
