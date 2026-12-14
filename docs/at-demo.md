@@ -482,6 +482,11 @@ produced the same 9,624-byte result in 7.07 seconds, down from 27.12.
 The measured intervals used 5,116 system calls and 187 ATA sector
 writes, down from 64,888 calls and 358 writes.
 
+Buffering `hd` input on the AT cut the median time to dump a 65,535-byte
+file to `/dev/null` from 3.64 to 2.09 seconds. The measurement intervals
+counted 6,118 and 1,386 system calls respectively. Verbose dumps of the
+first 8,193 input bytes both produced 41,035 bytes with the same checksum.
+
 For a calendar file with 450 dated entries, block I/O reduced the
 reminder run from 43.60 to 4.24 seconds. Both runs wrote the same
 4,658 bytes, and ATA sector writes fell from 9,317 to 112.

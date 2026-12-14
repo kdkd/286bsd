@@ -69,16 +69,27 @@ static int show(char *row, int used, int *position)
 
 static int dump(int fd, int verbose, int *position, int *remaining)
 {
+    char input[512];
     char row[16];
     char prior[16];
     int used, count, limit, same, seen = 0, repeated = 0;
+    int next = 0, end = 0;
     if (!limited(remaining, 16)) return 0;
     while ((limit = limited(remaining, 16))) {
         used = 0;
         while (used < limit) {
-            count = read(fd, &row[used], limit - used);
-            if (count < 0) return 1;
-            if (!count) break;
+            if (next == end) {
+                /* Bytes already in this row still count against -n. */
+                count = read(fd, input, limited(remaining, sizeof input + used) - used);
+                if (count < 0) return 1;
+                if (!count) break;
+                next = 0;
+                end = count;
+            }
+            count = end - next;
+            if (count > limit - used) count = limit - used;
+            memcpy(row + used, input + next, count);
+            next += count;
             used += count;
         }
         if (!used) break;

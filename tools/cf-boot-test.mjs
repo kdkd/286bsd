@@ -10802,6 +10802,8 @@ async function checkHexDump(serial) {
     assert.match(all, /\r\n00000010 .+\r\n00000020 .+\r\n/);
     assert.ok(!all.includes('\r\n*\r\n'), all);
     await command('/spool/hd -n1 /spool/hd-input', '|.|\r\n00000001\r\n');
+    await command('/spool/hd -n513 /spool/hd-input', '|.|\r\n00000201\r\n');
+    await command('cat /spool/hd-input | /spool/hd -n513', '|.|\r\n00000201\r\n');
     await command('/spool/hd -s 0x3ff -n 2 /spool/hd-input', '000003ff  42 00');
     await command('cat /spool/hd-input | /spool/hd -s1023 -n 2', '|B.|\r\n00000401\r\n');
     await command('echo -n abcdef | /spool/hd -s 2 -n 2', '|cd|\r\n00000004\r\n');
