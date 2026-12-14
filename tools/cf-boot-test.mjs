@@ -11835,6 +11835,27 @@ try {
   }
   if (shell) {
     const clean = readFileSync(disk);
+    const loggerInput = join(scratch, 'logger-input');
+    const prefix = 'long log ';
+    writeFileSync(loggerInput, 'file log\r\n' + prefix + 'x'.repeat(600) +
+      '\ncontrol\x1blog\ntail without newline');
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'logger input', loggerInput]);
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('echo pipe log | logger', prompt);
+      await command('logger -f "/spool/logger input"', prompt);
+      const log = await command('cat /var/log/messages', 'tail without newline\r\n');
+      assert.ok(log.includes('pipe log\r\n') && log.includes('file log\r\n'), log);
+      assert.ok(log.includes(prefix + 'x'.repeat(72 - prefix.length) + '\r\n'), log);
+      assert.ok(log.includes('control?log\r\n'), log);
+      await command('logger < "/spool/logger input"', prompt);
+      const redirected = await command('cat /var/log/messages', 'tail without newline\r\n');
+      assert.equal([...redirected.matchAll(/tail without newline\r\n/g)].length, 2, redirected);
+      await command('logger -f /spool/no-logger-input', 'No such file');
+      await command('echo $?', '\r\n1\r\n');
+    });
+    writeFileSync(disk, clean);
+    console.log('Passed: logger reads files, pipelines and redirected input one bounded record at a time.');
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
       await command('logger first saved log', prompt);

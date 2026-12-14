@@ -17,7 +17,6 @@ resident_symbol "overlay_host", overlay_host
 resident_symbol "overlay_hostname", overlay_hostname
 resident_symbol "overlay_ifconfig", overlay_ifconfig
 resident_symbol "overlay_kill", overlay_kill
-resident_symbol "overlay_logger", overlay_logger
 resident_symbol "overlay_md5", overlay_md5
 resident_symbol "overlay_meminfo", overlay_meminfo
 resident_symbol "overlay_mount", overlay_mount
@@ -49,7 +48,6 @@ resident_symbol "overlay_top", overlay_top
 resident_symbol "overlay_tty", overlay_tty
 resident_symbol "overlay_uname", overlay_uname
 resident_symbol "overlay_wait", overlay_wait
-resident_symbol "overlay_wall", overlay_wall
 %ifdef CF_NATIVE_SOCKETS
 resident_symbol "overlay_inetd", overlay_inetd
 resident_symbol "overlay_traceroute", overlay_traceroute

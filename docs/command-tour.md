@@ -420,7 +420,9 @@ boot filesystem, private volatile session homes, and a shared
 kernel-backed `/tmp`. Each account's private home is shared across its
 logins and survives a disconnect. `dmesg` replays the same boot messages printed
 on the console. `logger` adds user-tagged records to the shared
-eight-entry log. `/var/log/messages` displays these records with
+eight-entry log. On disk-loaded builds, `logger -f FILE` logs one record
+per line. A pipeline or input redirection can supply those lines as well.
+Each record holds up to 72 characters. `/var/log/messages` displays them with
 uptime timestamps. Disk-loaded CF builds save the log during the idle
 sync, with `sync`, and during a clean halt or reboot. The kernel can
 recover the previous log snapshot if the newer copy is damaged.

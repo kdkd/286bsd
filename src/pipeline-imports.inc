@@ -21,6 +21,7 @@ shell_import "pipeline_cmd_eval", cmd_eval
 shell_import "pipeline_cmd_grep", cmd_grep
 shell_import "pipeline_cmd_head", cmd_head
 shell_import "pipeline_cmd_less", cmd_less
+shell_import "pipeline_cmd_logger", cmd_logger
 shell_import "pipeline_cmd_md5", cmd_md5
 shell_import "pipeline_cmd_more", cmd_more
 shell_import "pipeline_cmd_mv", cmd_mv

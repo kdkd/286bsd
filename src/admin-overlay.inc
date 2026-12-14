@@ -1,8 +1,6 @@
 %define cmd_date overlay_date
 %define cmd_uname overlay_uname
 %define cmd_sysctl overlay_sysctl
-%define cmd_logger overlay_logger
-%define cmd_wall overlay_wall
 %define cmd_find overlay_find
 %define cmd_stty overlay_stty
 %define cmd_swapctl overlay_swapctl
@@ -59,7 +57,6 @@ console_msg db "console login is always available",13,10,0
 %include "uname.inc"
 %include "sysctl-user.inc"
 %include "meminfo-user.inc"
-%include "log-user.inc"
 %include "find.inc"
 %ifndef CF_NATIVE_SOCKETS
 %include "chmod.inc"
@@ -147,8 +144,6 @@ uname_data
 %undef cmd_date
 %undef cmd_uname
 %undef cmd_sysctl
-%undef cmd_logger
-%undef cmd_wall
 %undef cmd_find
 %undef cmd_stty
 %undef cmd_swapctl

@@ -119,8 +119,8 @@ overlay_command cmd_md5, 3, overlay_md5
 overlay_command cmd_uname, 3, overlay_uname
 overlay_command cmd_sysctl, 3, overlay_sysctl
 overlay_command cmd_df, CF_PAGER_OVERLAY, overlay_df
-overlay_command cmd_logger, 3, overlay_logger
-overlay_command cmd_wall, 3, overlay_wall
+overlay_command cmd_logger, 1, overlay_logger
+overlay_command cmd_wall, 1, overlay_wall
 overlay_command cmd_basename, 3, overlay_basename
 overlay_command cmd_dirname, 3, overlay_dirname
 overlay_command cmd_env, 5, overlay_env
