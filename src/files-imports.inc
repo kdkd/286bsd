@@ -198,3 +198,6 @@ shell_import "files_eval_source_depth", eval_source_depth
 shell_import "files_eval_return_pending", eval_return_pending
 shell_import "files_script_exit_trap", script_exit_trap
 shell_import "files_shell_signed_integer", shell_signed_integer
+shell_import "files_drop_script_input", drop_script_input
+shell_import "files_eval_buffer", eval_buffer
+shell_import "files_stderr_to_null", stderr_to_null

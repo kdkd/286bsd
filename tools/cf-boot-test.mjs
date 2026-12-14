@@ -7365,6 +7365,22 @@ async function checkWordSubstitution(serial) {
     'echo "nested:$?:$CAPTURE"',
     '',
   ].join('\r\n');
+  const multilineGroups = [
+    'CAPTURE=' + tick + '(',
+    '  cd /usr',
+    '  pwd)' + tick,
+    'echo "group:$?:$CAPTURE"',
+    'CAPTURE=' + tick + '(',
+    '  echo private',
+    '  false',
+    ')' + tick,
+    'echo "failed-group:$?:$CAPTURE"',
+    'CAPTURE=' + tick + '(echo first)',
+    '(echo second)' + tick,
+    'echo "list:$?:$CAPTURE"',
+    'echo "returned:$(pwd)"',
+    '',
+  ].join('\r\n');
   for (const [name, data] of [
     ['word-output', literal + '\r\n'],
     ['word-lines', 'line one\r\nline two\n\n'],
@@ -7372,6 +7388,7 @@ async function checkWordSubstitution(serial) {
     ['word-nul', Buffer.from([65, 0, 66])],
     ['word-substitution.sh', script],
     ['backtick-lines.sh', multiline],
+    ['backtick-groups.sh', multilineGroups],
     ['backtick-limit.sh', paddedBlock(1024, ':\n', 'echo body-fit\n') + 'echo "size:$?:$CAPTURE"\n'],
     ['backtick-excess.sh', paddedBlock(1025, 'echo unreachable > /tmp/oversize-capture\n', ':\n')],
     ['backtick-open.sh', 'CAPTURE=' + blockPrefix + 'echo unreachable\n'],
@@ -7433,6 +7450,8 @@ async function checkWordSubstitution(serial) {
         assert.ok(captured.includes('\r\n' + line + '\r\n'), captured);
       }
       assert.doesNotMatch(captured, /unreachable|invalid/);
+      const groups = await command('sh /spool/backtick-groups.sh', '\r\nreturned:/root\r\n');
+      assert.match(groups, /\r\ngroup:0:\/usr\r\nfailed-group:1:private\r\nlist:0:first\r\nsecond\r\n/);
       await command('sh /spool/backtick-limit.sh', '\r\nsize:0:body-fit\r\n');
       await command('sh /spool/backtick-excess.sh', 'sh: continued line too long');
       await command('echo $?', '\r\n2\r\n');

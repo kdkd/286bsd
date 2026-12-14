@@ -216,19 +216,27 @@ scan_substitution_group:
     ret
 
 overlay_begin_group_substitution:
-    cmp si, U(long_eval_line)
-    jne .group
-    xor dx, dx
-    jmp short .begin
-.group:
+    push si
+    call skip_spaces
+    cmp byte [si], '('
+    jne .bad
     push si
     call scan_substitution_group
+    pop bx
     jc .bad
     cmp byte [si], 0
     jne .bad
     pop si
-    inc si
     mov di, ax
+    cmp si, U(long_eval_line)
+    jne .strip
+    ; The streamed capture already runs in a private shell frame.
+    ; Keep line boundaries while removing the enclosing parentheses.
+    mov byte [bx], ' '
+    mov byte [di], ' '
+    jmp short .begin
+.strip:
+    lea si, [bx+1]
     mov byte [di], 0
 .begin:
     mov bx, CAPTURE_GROUP_BEGIN
@@ -266,20 +274,12 @@ overlay_begin_group_substitution:
     ret
 .bad:
     pop si
+    cmp si, U(long_eval_line)
+    jne .syntax
+    xor dx, dx
+    jmp short .begin
+.syntax:
     mov ax, -1
-    ret
-
-overlay_end_group_substitution:
-    lea si, [bp+2]
-    mov di, U(eval_buffer)
-    call copy_string
-    mov dx, [ss:bp+2+GROUP_SUBSTITUTION_OUTPUT_SAVE]
-    mov [U(stderr_to_null)], dx
-    call drop_script_input
-    mov dx, [bp]
-    mov bx, CAPTURE_GROUP_END
-    sys SYS_CAPTURE
-    mov byte [U(group_capture_active)], 0
     ret
 
 overlay_store_substitution:

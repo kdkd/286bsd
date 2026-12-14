@@ -12,7 +12,6 @@ resident_symbol "overlay_prepare_substitution", overlay_prepare_substitution
 resident_symbol "overlay_prepare_word_substitution", overlay_prepare_word_substitution
 resident_symbol "overlay_finish_word_substitution", overlay_finish_word_substitution
 resident_symbol "overlay_begin_group_substitution", overlay_begin_group_substitution
-resident_symbol "overlay_end_group_substitution", overlay_end_group_substitution
 resident_symbol "overlay_parse_operators", overlay_parse_operators
 resident_symbol "overlay_scan_substitution", overlay_scan_substitution
 resident_symbol "overlay_read", overlay_read

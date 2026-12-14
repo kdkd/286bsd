@@ -190,7 +190,7 @@ overlay_command shell_store_substitution, 5, overlay_store_substitution
 overlay_command shell_prepare_word_substitution, 5, overlay_prepare_word_substitution
 overlay_command shell_finish_word_substitution, 5, overlay_finish_word_substitution
 overlay_command shell_begin_group_substitution, 5, overlay_begin_group_substitution
-overlay_command shell_end_group_substitution, 5, overlay_end_group_substitution
+overlay_command shell_end_group_substitution, CF_FILES_OVERLAY, overlay_end_group_substitution
 overlay_command substitute_report, 3, overlay_substitute_report
 overlay_command cmd_echo, CF_FILES_OVERLAY, overlay_echo_words
 overlay_command script_prepare_control, 5, overlay_script_control

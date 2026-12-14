@@ -36,3 +36,4 @@ resident_symbol "overlay_select_stdin", overlay_select_stdin
 resident_symbol "overlay_script_pin_input", overlay_script_pin_input
 resident_symbol "overlay_script_open_stdin", overlay_script_open_stdin
 resident_symbol "overlay_shell_var_init", overlay_shell_var_init
+resident_symbol "overlay_end_group_substitution", overlay_end_group_substitution
