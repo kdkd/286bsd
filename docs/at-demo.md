@@ -549,4 +549,18 @@ time to write a 4,800-byte nroff preview to CF from 11.01 to 2.75
 seconds. Both versions produced checksum `896546774`. The guest
 removed the test files and the ATA counters showed zero transfer errors.
 
+FreeDOS then verified the next release archive and migrated `/usr` to a
+separate image. The AT booted `ZTPNET.COM /B:9600 /I:ZTPNEW.IMG` with
+base source digest
+`22bd2ad25be256acc40b9c1eb814690b9fc0a6d437f577d7a82315b231510cfa`.
+Its clock was within two seconds of the bridge, and the preserved Lua
+program still ran. The previous `ZPL` pair remained available to boot.
+
+An unredirected `dd | split` pipeline wrote 100 KiB to CF in 3.43
+seconds. A Telnet guest then ran `fetch | split` against a chunked HTTP
+response from the bridge. It wrote 131,123 bytes in 13.94 seconds.
+The host and guest agreed on all three checksums. The first two files
+held 65,535 bytes each and the third held 53 bytes. Both runs reported
+zero ATA transfer errors. The verification removed its temporary files.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
