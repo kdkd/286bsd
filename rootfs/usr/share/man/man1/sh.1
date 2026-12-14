@@ -20,8 +20,10 @@ $$ is the shell PID. $! is the last background PID.
 eval WORD ... runs shell text.
 For more shell features on disk-loaded CF, see sh-cf(1).
 
-Run sh FILE [ARGS] or use #!/bin/sh. Scripts have $0 to $9, $#, and
-"$@". Use shift [N], set -- [ARGS], and exit STATUS.
+Run sh FILE [ARGS] or use #!/bin/sh. On split-shell CF images, scripts
+accept up to 15 arguments.
+Use $0 for the script name, $1 to $9 and ${10} to ${15} for arguments,
+and $# for their count. Use "$@", shift [N], set -- [ARGS], and exit STATUS.
 On disk-loaded CF, . FILE [ARGS] runs a file in the current shell.
 With ARGS it saves and restores the caller's positional arguments.
 Use if, elif, then, else, fi.

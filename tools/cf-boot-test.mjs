@@ -4092,7 +4092,9 @@ async function checkDotCommand(serial) {
       'set -- original more',
       '. /spool/dot-child "new word" ""',
       'echo "parent:$?:$0:$#:$1:$MESSAGE"',
-      '. /spool/dot-child 1 2 3 4 5 6 7 8 9 10',
+      '. /spool/dot-leaf 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15',
+      'echo "restored:$?:$#:$1"',
+      '. /spool/dot-child 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16',
       'echo "invalid:$?:$#:$1"',
     ]],
     ['dot-child', [
@@ -4104,7 +4106,7 @@ async function checkDotCommand(serial) {
       'MESSAGE=shared',
       'return 17',
     ]],
-    ['dot-leaf', ['echo "leaf:$0:$#:$1"', 'return 5']],
+    ['dot-leaf', ['echo "leaf:$0:$#:$1"', 'if test "$#" = 15; then echo "${10}:${15}"; fi', 'return 5']],
   ]) {
     const fixture = join(scratch, name);
     writeFileSync(fixture, lines.join('\n') + '\n');
@@ -4129,7 +4131,8 @@ async function checkDotCommand(serial) {
     await command('sh /spool/dot-parent',
       '\r\nchild:/spool/dot-parent:2:[new word]:[]\r\nleaf:/spool/dot-parent:1:nested\r\n' +
       'after:5:2:[new word]:[]\r\nparent:17:/spool/dot-parent:2:original:shared\r\n' +
-      'sh: invalid arguments or more than nine script arguments\r\ninvalid:2:2:original\r\n');
+      'leaf:/spool/dot-parent:15:1\r\n10:15\r\nrestored:5:2:original\r\n' +
+      'sh: bad argument list\r\ninvalid:2:2:original\r\n');
   });
   writeFileSync(disk, clean);
   console.log('Passed: dot reads scripts from PATH and RAM, shares shell variables, scopes explicit arguments, and returns the requested status.');
@@ -11828,13 +11831,15 @@ try {
       'shift "2"', 'echo "two $?: [$1] count=$#"',
       'shift', 'echo "empty $?: [$1] count=$# script=$0"',
       'set -- "new words" "" -dash', 'echo "set $?: [$1] [$2] [$3] count=$#"',
-      'set -- 1 2 3 4 5 6 7 8 9 10', 'echo "set error $?: [$1] count=$#"',
+      'set -- 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16', 'echo "set error $?: [$1] count=$#"',
       'shift', 'echo "set shifted $?: [$1] [$2] count=$#"',
       'set --', 'echo "cleared $?: [$1] count=$# script=$0"', '',
       'set dummy gcc "two words"', 'echo "plain set $?: [$2] [$3] count=$#"',
       'set -- "new words" "" \'x|y;z\\w"\'',
       '/spool/arg-probe "$@"', 'echo "forward $?: count=$#"',
       'shift 3', '/spool/arg-probe "$@"', 'echo "forward empty $?: count=$#"',
+      'set -- 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15',
+      'echo "wide set: $#:${10}:${15}"', 'shift 9', 'echo "wide shift: $#:$1:$6"',
       "echo '$@'", '',
     ].join('\n'));
     writeFileSync(wrongScript, '#!/bin/false\necho unsupported interpreter ran\n');
@@ -12027,10 +12032,15 @@ try {
       await command('echo $?', '\r\n13\r\n');
       await command("sh -c ''", prompt);
       await command('echo $?', '\r\n0\r\n');
-      await command("sh -c 'true' sh 1 2 3 4 5 6 7 8 9 10", 'more than nine script arguments');
+      await command("sh -c 'echo \"$#:$10:${10}:${#15}:${16:-unset}:${65536:-overflow}\"' sh one 2 3 4 5 6 7 8 9 ten 11 12 13 14 'fifteen words'",
+        '\r\n15:one0:ten:13:unset:overflow\r\n');
+      await command("sh -c 'true' sh 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16", 'sh: bad argument list');
       await command('echo $?', '\r\n2\r\n');
       await command('echo "count=$#"', '\r\ncount=0\r\n');
-      await command('"/spool/args script" 1 2 3 4 5 6 7 8 9 10', 'more than nine script arguments');
+      await command('"/spool/args script" 1 2 0 4 5 6 7 8 9 10 11 12 13 14 15',
+        '\r\nname=/spool/args script first=[1] second=[2] count=15\r\n2 0\r\n');
+      await command('echo $?', '\r\n0\r\n');
+      await command('"/spool/args script" 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16', 'sh: bad argument list');
       await command('echo $?', '\r\n2\r\n');
       await command('write /spool/arg-probe.c int main(int argc,char **argv){', prompt);
       await command('append /spool/arg-probe.c if(argc==1) return 71;', prompt);
@@ -12044,7 +12054,7 @@ try {
         'empty 0: [] count=0 script=/spool/shift script', 'set 0: [new words] [] [-dash] count=3',
         'set error 2: [new words] count=3', 'set shifted 0: [] [-dash] count=2',
         'cleared 0: [] count=0 script=/spool/shift script', 'plain set 0: [gcc] [two words] count=3',
-        'forward 72: count=3', 'forward empty 71: count=0']) {
+        'forward 72: count=3', 'forward empty 71: count=0', 'wide set: 15:10:15', 'wide shift: 6:10:15']) {
         assert.ok(shifted.includes('\r\n' + line + '\r\n'), shifted);
       }
       const refused = await command('/spool/wrong-script', 'No such file');

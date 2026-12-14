@@ -819,8 +819,9 @@ over 512 bytes. A script can use its own pipes and here-documents when
 its output is redirected with `sh FILE > LOG`.
 Run `sh FILE [ARG ...]` or execute a path whose first line is `#!/bin/sh`.
 Use `chmod +x FILE` and place its directory in PATH to run it by name.
-Scripts accept up to nine arguments and can read their path with `$0`,
-arguments with `$1` through `$9`, and the argument count with `$#`.
+Scripts accept up to 15 arguments. Use `$0` for the script name, `$1`
+through `$9` for the first nine arguments, and `${10}` through `${15}`
+for the rest. `$#` gives the argument count.
 `sh -c 'echo "$1"' build hello` runs a quoted command with `build` as
 `$0` and `hello` as `$1`.
 Use `"$@"` as a quoted word to pass those arguments to another command

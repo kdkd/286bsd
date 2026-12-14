@@ -284,13 +284,26 @@ shell_expand_text:
     inc bh
 .name:
     mov al, [si]
-    cmp al, '0'
-    jb .identifier
-    cmp al, '9'
+    sub al, '0'
+    cmp al, 9
     ja .identifier
-    mov [U(var_name)], al
-    mov byte [U(var_name)+1], 0
-    inc si
+    push di
+    mov di, U(var_name)
+.positional:
+    movsb
+    test bh, bh
+    jz .number_end
+    mov al, [si]
+    sub al, '0'
+    cmp al, 9
+    ja .number_end
+    cmp di, U(var_name)+LINE_MAX
+    jb .positional
+    pop di
+    jmp .bad
+.number_end:
+    mov byte [di], 0
+    pop di
     jmp .named
 .identifier:
     call shell_name
@@ -724,7 +737,9 @@ shell_param_value:
     sub al, '0'
     cmp al, 9
     ja .variable
-    xor ah, ah
+    mov si, U(var_name)
+    call parse_line_count.number
+    jc .empty
     jmp script_positional_value
 .variable:
     call shell_find_var

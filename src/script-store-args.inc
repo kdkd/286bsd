@@ -12,7 +12,7 @@
 .next:
     call skip_spaces
     je .store
-    cmp bx, 10
+    cmp bx, EXEC_ARG_COUNT
     jae .invalid
     call shell_decode_word
     jc .invalid
@@ -50,8 +50,8 @@
     mov ax, 1
     ret
 
-.bad_arguments db "sh: invalid arguments or more than nine script arguments",13,10,0
-.arguments_full db "sh: script arguments exceed available variable space",13,10,0
+.bad_arguments db "sh: bad argument list",13,10,0
+.arguments_full db "sh: no space for script arguments",13,10,0
 %endmacro
 
 %endif
