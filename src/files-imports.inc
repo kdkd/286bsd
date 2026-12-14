@@ -1,6 +1,7 @@
 ; References from the file commands to the resident shell and runtime.
 shell_import "files_CC_SOURCE_MAX", CC_SOURCE_MAX
 shell_import "files_COMMAND_ENTRY_BYTES", COMMAND_ENTRY_BYTES
+shell_import "files_GROUP_SUBSTITUTION_OUTPUT_SAVE", GROUP_SUBSTITUTION_OUTPUT_SAVE
 shell_import "files_LINE_MAX", LINE_MAX
 shell_import "files_MAKE_MANIFEST_MAX", MAKE_MANIFEST_MAX
 shell_import "files_asm_prefix", asm_prefix
