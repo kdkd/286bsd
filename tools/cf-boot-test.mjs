@@ -11471,6 +11471,8 @@ async function checkNativeExpr(serial) {
     await expect(prompt);
     await command('srcmount', 'Mounted read-only /usr/src overlay');
     await command('cc -o /spool/expr /usr/src/ports/extra/expr.c', 'cc: wrote /spool/expr');
+    await command('cc -o /spool/expr-match /usr/src/ports/extra/expr-match.c', 'cc: wrote /spool/expr-match');
+    await command('export PATH=/spool:$PATH', prompt);
     for (const [expression, expected, status] of [
       ["'(' 2 + 3 ')' '*' 4", '\r\n20\r\n', 0],
       ["2 + 3 '*' 4", '\r\n14\r\n', 0],
@@ -11485,6 +11487,12 @@ async function checkNativeExpr(serial) {
       ["400 '*' 400", 'expr: arithmetic out of range', 2],
       ['word + 1', 'expr: integer operands required', 2],
       ["'(' 2 + 3", 'expr: invalid expression', 2],
+      [String.raw`'X--srcdir=/usr/probe' : '[^=]*=\(.*\)'`, '\r\n/usr/probe\r\n', 0],
+      [String.raw`00123 : '[0-9]*' + 1`, '\r\n6\r\n', 0],
+      [String.raw`x123 : '[0-9]*'`, '\r\n0\r\n', 1],
+      [String.raw`abc : '\(z.*\)' '|' fallback`, '\r\nfallback\r\n', 0],
+      [String.raw`aaabc : '\(a*\)abc$'`, '\r\naa\r\n', 0],
+      [String.raw`word : '\(bad'`, 'expr: invalid or complex regular expression', 2],
     ]) {
       await command('/spool/expr ' + expression, expected);
       await command('echo $?', `\r\n${status}\r\n`);
@@ -11505,7 +11513,7 @@ async function checkNativeExpr(serial) {
     await command('man 1 expr', 'EXPR(1)');
   });
   writeFileSync(disk, clean);
-  console.log('Passed: native expr evaluates grouping, arithmetic and comparisons, and signed overflow intrinsics store the wrapped result.');
+  console.log('Passed: native expr evaluates grouping, arithmetic, comparisons and anchored matches. Signed overflow intrinsics store the wrapped result.');
 }
 
 async function checkWcOptions(command) {

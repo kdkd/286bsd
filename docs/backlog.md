@@ -190,7 +190,9 @@
   case arms. It captures the multiline backtick substitution for
   `as_me` and reports distinct values for consecutive `LINENO` lines.
   It runs the multiline `LINENO` test and skips its fallback brace
-  group. With 8 MiB in QEMU, the extended variable table holds the
+  group. The packaged `expr` accepts anchored basic regular expressions
+  and extracts the value of `--srcdir=DIR` for the generated script.
+  With 8 MiB in QEMU, the extended variable table holds the
   option defaults while `configure --help` parses its arguments.
   The directory-option validation loop reads all 22 names from a
   continued `for` header. A longer literal header also ran through its

@@ -6,11 +6,20 @@ EXPR(1)  286BSD General Commands
      and operand as its own word. Quote shell operators and parentheses.
 
      In order of increasing precedence, operators are |, &, comparisons
-     (=, !=, <, <=, >, >=), + and -, then *, / and %. Parentheses group
-     an expression. Integers are signed 16-bit values. Comparisons use
-     numerical order for two integers and ASCII order otherwise.
+     (=, !=, <, <=, >, >=), + and -, *, / and %, then :. Parentheses
+     group an expression. Integers are signed 16-bit values. Comparisons
+     use numerical order for two integers and ASCII order otherwise.
+
+     The : operator matches the right operand's pattern at the start of
+     the left operand. It returns the length of the match, or the text
+     from the first \(...\) group when present. A failed match returns
+     zero or an empty string, respectively. Patterns support literals,
+     ., ASCII bracket ranges and negation, ^, $, groups, and * on single
+     characters or bracket expressions. The operator uses expr-match
+     from PATH or the installed ports directories.
 
      The status is 0 for a true result and 1 for zero or an empty string.
      Syntax errors, arithmetic overflow, and division by zero return 2.
 
-     Example: expr '(' 2 + 3 ')' '*' 4
+     expr '(' 2 + 3 ')' '*' 4
+     expr 'name=value' : '[^=]*=\(.*\)'
