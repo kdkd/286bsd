@@ -5,7 +5,8 @@ import { closeSync, mkdtempSync, openSync, readFileSync, readSync, rmSync, write
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
-import { sectorBytes, shellLba, terminalCount, vtSwapGeometryOffset, vtSwapLba } from './cf-layout.mjs';
+import { sectorBytes, shellLayoutMagic, shellLayoutOffset, shellLba, terminalCount,
+  vtSwapGeometryOffset, vtSwapLba } from './cf-layout.mjs';
 
 const qemu = process.argv[2] ?? 'qemu-system-i386';
 const cf = process.argv[3] === 'virtual-cf';
@@ -265,11 +266,14 @@ async function checkVirtualConsoles() {
 
   if (cf && splitShell) {
     const diskBytes = readFileSync(disk);
-    const header = (diskBytes.readUInt32LE(454) + shellLba) * sectorBytes;
-    const compilerSectors = diskBytes.readUInt16LE(header + 20);
+    const partition = diskBytes.readUInt32LE(454);
+    const header = (partition + shellLba) * sectorBytes;
+    const layout = header + shellLayoutOffset;
+    const locations = layout + shellLayoutMagic.length;
+    assert.deepEqual(diskBytes.subarray(layout, locations), shellLayoutMagic);
     const editorSectors = diskBytes.readUInt16LE(header + 22);
-    const baseSectors = Math.ceil(diskBytes.readUInt16LE(header + 16) / sectorBytes);
-    const editorStart = header + (1 + baseSectors + compilerSectors) * sectorBytes;
+    const editorLba = diskBytes.readUInt16LE(locations + 2);
+    const editorStart = (partition + editorLba) * sectorBytes;
     assert.ok(editorSectors > 0, 'Expected a disk-backed editor overlay');
 
     async function readSwapInfo() {
