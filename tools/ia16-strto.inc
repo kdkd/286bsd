@@ -7,6 +7,35 @@
 %define STRTO_NEGATIVE 2
 %define STRTO_OVERFLOW 4
 
+section .text.abs progbits alloc exec nowrite align=1
+global $abs
+$abs:
+    push bp
+    mov bp, sp
+    mov ax, [bp+4]
+    test ax, ax
+    jns .done
+    neg ax
+.done:
+    pop bp
+    ret
+
+section .text.labs progbits alloc exec nowrite align=1
+global labs
+labs:
+    push bp
+    mov bp, sp
+    mov ax, [bp+4]
+    mov dx, [bp+6]
+    test dx, dx
+    jns .done
+    neg dx
+    neg ax
+    sbb dx, 0
+.done:
+    pop bp
+    ret
+
 section .text.atol progbits alloc exec nowrite align=1
 global atol
 atol:

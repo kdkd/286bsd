@@ -68,3 +68,12 @@ long long atoll(const char *text)
 {
     return strtoll(text, NULL, 10);
 }
+
+long long llabs(long long value)
+{
+    union ia16_integer number;
+
+    number.wide = (unsigned long long)value;
+    if (number.words[3] & 0x8000) integer_negate(&number, 4);
+    return (long long)number.wide;
+}
