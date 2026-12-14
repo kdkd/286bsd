@@ -607,6 +607,11 @@ file, answered `HEAD`, and rejected an out-of-range request with 416.
 It served the remaining 32,766 bytes from offset 32,769 in 2.09 seconds.
 The ATA driver reported zero transfer errors.
 
+A guest also compiled `expr` and `expr-match` in 4.66 and 2.83 seconds
+respectively. Its basic regular expression extracted a configure option
+value in 0.27 seconds and passed arithmetic and fallback tests over
+Telnet.
+
 A Telnet guest built both versions of `m4` on the 6 MHz AT. Expanding
 a 29,927-byte file with output sent to `/dev/null` took 24.54 seconds
 before buffering and 12.82 seconds after it. The corresponding
