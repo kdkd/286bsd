@@ -391,6 +391,7 @@ async function installWorkstation(image) {
     await command('cmp /usr/ul-output /usr/ul-expected && echo ul-ok', '\r\nul-ok\r\n');
     await command('rm /usr/ul-output /usr/ul-expected');
     await command('man -w cube', '\r\n/usr/share/man/man1/cube.1\r\n');
+    await command('apropos wireframe', '\r\ncube(1) - draw a rotating wireframe cube in text\r\n');
     await command('cube 32 | cksum', '\r\n1985600094 23040\r\n');
     await command("printf 'name:port\\nat:23\\n' | column -t -s :", 'name  port\r\nat    23\r\n');
     await command("printf 'one\\ntwo\\nthree\\nfour\\nfive\\n' | column -c 24", 'one\tthree\tfive\r\ntwo\tfour\r\n');

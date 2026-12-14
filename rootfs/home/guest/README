@@ -12,16 +12,18 @@ Try a game or the local compiler.
     quiz purpose command
     reversi
     zrun /usr/midnight.z3
+    cube 32
     make
     ./hello
 
-The packaged disk images include the games and sample story. In fish,
+The packaged disk images include the games, demo, and sample story. In fish,
 ask for a rank in your hand or type quit. In reversi, enter a square
 such as d3, or type ? for legal moves. Change
 the C example with vi hello.c and run make again to rebuild it. Use
 make clean to remove the executable.
 
-Use help and ls /usr/local/bin to see available programs. man cc
+Use help and ls /usr/local/bin to see available programs. Try
+apropos wireframe to find the cube demo's manual entry. man cc
 covers the native compiler. For a larger build, read
 /usr/src/examples/autoconf/README. On the server image, try man fetch,
 man ftp, and man telnet for the network clients.

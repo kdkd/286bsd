@@ -20,12 +20,15 @@ cc(1) - compile C programs for the 80286
 clearerr(3) - clear stream error and end-of-file indicators
 cksum(1) - display file checksums and sizes
 cmp(1) - compare two files byte by byte
+colcrt(1) - render nroff output on a text terminal
 comm(1) - compare two sorted files line by line
 compress(1) - encode a compress archive on standard output
 cp(1) - copy files and directories
+cpio(1) - copy files to or from a newc archive
 cron(1) - run scheduled native programs
 crontab(1) - install, edit, list, or remove root's schedule
 ctags(1) - index C functions and macros
+cube(1) - draw a rotating wireframe cube in text
 cut(1) - select columns or fields from lines
 date(1) - display or set the hardware clock
 dd(1) - copy binary data in blocks
@@ -100,6 +103,7 @@ man(1) - display and search manual pages
 md5(1) - calculate an MD5 file checksum
 mktemp(1) - create a uniquely named temporary file or directory
 morse(6) - translate text and International Morse code
+mtree(8) - describe a directory hierarchy
 mv(1) - rename or move files
 nc(1) - exchange bytes over TCP
 nl(1) - number lines
@@ -160,6 +164,7 @@ tftpput(1) - upload a binary file over TFTP
 tput(1) - query terminal size and write terminal control sequences
 tsort(1) - order a graph of dependencies
 tty(1) - report the terminal on standard input
+ul(1) - display underlining and bold from overstruck text
 uname(1) - print operating system and machine information
 unexpand(1) - compress spaces into tabs
 ungetc(3) - return a byte to an input stream

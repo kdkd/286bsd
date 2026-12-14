@@ -52,7 +52,6 @@ const splitOnlyFiles = new Set(['/etc/rc', '/etc/rc.local', '/etc/rc.mount', '/u
   '/home/games/README', '/home/operator/README',
   '/usr/include/sys/vga.h', '/usr/src/usr.bin/vgademo/vgademo.c',
   '/usr/include/sys/socket.h', '/usr/include/netdb.h', '/usr/include/netinet/in.h', '/usr/include/poll.h',
-  '/usr/share/man/whatis',
   '/usr/share/man/man1/awk.1', '/usr/share/man/man1/cal.1', '/usr/share/man/man1/calendar.1', '/usr/share/man/man1/cat.1', '/usr/share/man/man1/cksum.1', '/usr/share/man/man1/cmp.1', '/usr/share/man/man1/comm.1', '/usr/share/man/man1/compress.1',
   '/usr/share/man/man1/column.1',
   '/usr/share/man/man1/crontab.1', '/usr/share/man/man1/ident.1',
