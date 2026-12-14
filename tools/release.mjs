@@ -46,7 +46,14 @@ const images = join(staging, 'build');
 mkdirSync(images);
 
 function run(program, args, cwd = process.cwd(), env = process.env) {
-  execFileSync(program, args, { cwd, env, stdio: 'inherit' });
+  const options = { cwd, env, stdio: 'inherit' };
+  try {
+    execFileSync(program, args, options);
+  } catch (error) {
+    if (error.code !== 'ENOENT' || program !== process.execPath || existsSync(program)) throw error;
+    // A package manager can replace Node's versioned executable during a build.
+    execFileSync('node', args, options);
+  }
 }
 
 function imageEnvironment(programs) {
