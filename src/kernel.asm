@@ -1607,6 +1607,14 @@ syscall:
     inc word [syscall_count]
 %endif
     mov bp, sp
+%ifdef CF_COMMAND_OVERLAYS
+    cmp bx, 2*TTY_COUNT
+    jb .number
+    ; Workers keep stream state immediately below their downward stack.
+    cmp word [bp+F_SP], WORKER_STDIO_PUSHBACK+VFS_STORAGE_FDS
+    jb exception_frame.kill_worker
+.number:
+%endif
     mov ax, [bp+F_AX]
     cmp ax, SYS_LAST_CALL
     ja .invalid

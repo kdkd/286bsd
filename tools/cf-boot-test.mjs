@@ -4299,8 +4299,18 @@ async function checkNativeAbiVersions(serial) {
     execFileSync('nasm', ['-f', 'bin', '-o', program, source]);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'v' + version, program]);
   }
+  writeFileSync(source, [
+    'bits 16', 'cpu 286', 'org ' + (values.get('worker_text') - 8),
+    'dw 0x286c, text_end - entry, 0, ' + values.get('EXEC_TAG'),
+    'entry:', 'sub sp, 1200', 'mov ax, 61', 'xor bx, bx', 'int 0x80',
+    'add sp, 1200', 'mov ax, 23', 'ret', 'text_end:', '',
+  ].join('\n'));
+  execFileSync('nasm', ['-f', 'bin', '-o', program, source]);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'stack-limit', program]);
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
+    await command('/spool/stack-limit', prompt);
+    await command('echo $?', '\r\n126\r\n');
     await command('write /tmp/launch.c int main(int argc,char **argv){return execv(argv[1],argv+1)<0?96:98;}', prompt);
     await command('cc /tmp/launch.c', 'bytes of 80286 code');
     for (const [version] of versions) {
@@ -4322,6 +4332,7 @@ async function checkNativeAbiVersions(serial) {
     }
   });
   writeFileSync(disk, clean);
+  console.log('Passed: the kernel terminates a worker that crosses its stack boundary before a syscall.');
   console.log('Passed: file, size, direct launch and execv agree on the supported native executable ABIs.');
 }
 
