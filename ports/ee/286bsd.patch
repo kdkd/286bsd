@@ -1,0 +1,731 @@
+--- a/ee.c
++++ b/ee.c
+@@ -1,3 +1,6 @@
++/* Adapted for 286BSD on 2026-12-14. This build uses an ANSI console
++ * layer, English messages, and atomic CF file saves. */
++
+ /*
+  |	ee (easy editor)
+  |
+@@ -81,7 +84,7 @@
+ #include <errno.h>
+ #include <fcntl.h>
+ #include <pwd.h>
+-#include <signal.h>
++#include <getopt.h>
+ #include <sys/types.h>
+ #include <sys/stat.h>
+ #ifdef HAS_SYS_WAIT
+@@ -204,7 +207,7 @@
+ FILE *temp_fp;			/* temporary file pointer		*/
+ FILE *bit_bucket;		/* file pointer to /dev/null		*/
+ 
+-char *table[] = { 
++const char *const table[] = { 
+ 	"^@", "^A", "^B", "^C", "^D", "^E", "^F", "^G", "^H", "\t", "^J", 
+ 	"^K", "^L", "^M", "^N", "^O", "^P", "^Q", "^R", "^S", "^T", "^U", 
+ 	"^V", "^W", "^X", "^Y", "^Z", "^[", "^\\", "^]", "^^", "^_"
+@@ -341,7 +344,8 @@
+  |	allocate space here for the strings that will be in the menu
+  */
+ 
+-struct menu_entries modes_menu[] = {
++struct menu_entries modes_menu[10];
++static const struct menu_entries modes_menu_initial[] = {
+ 	{"", NULL, NULL, NULL, NULL, 0}, 
+ 	{"", NULL, NULL, NULL, NULL, -1}, 
+ 	{"", NULL, NULL, NULL, NULL, -1}, 
+@@ -351,7 +355,6 @@
+ 	{"", NULL, NULL, NULL, NULL, -1}, 
+ 	{"", NULL, NULL, NULL, NULL, -1}, 
+ 	{"", NULL, NULL, NULL, NULL, -1}, 
+-	{"", NULL, NULL, NULL, dump_ee_conf, -1},
+ 	{NULL, NULL, NULL, NULL, NULL, -1}
+ 	};
+ 
+@@ -359,13 +362,8 @@
+ 
+ #define NUM_MODES_ITEMS 9
+ 
+-struct menu_entries config_dump_menu[] = {
+-	{"", NULL, NULL, NULL, NULL, 0}, 
+-	{"", NULL, NULL, NULL, NULL, -1},
+-	{"", NULL, NULL, NULL, NULL, -1},
+-	{NULL, NULL, NULL, NULL, NULL, -1}
+-	};
+ 
++
+ struct menu_entries leave_menu[] = {
+ 	{"", NULL, NULL, NULL, NULL, -1}, 
+ 	{"", NULL, NULL, NULL, finish, -1}, 
+@@ -382,7 +380,6 @@
+ 	{"", NULL, NULL, file_op, NULL, READ_FILE},
+ 	{"", NULL, NULL, file_op, NULL, WRITE_FILE},
+ 	{"", NULL, NULL, file_op, NULL, SAVE_FILE},
+-	{"", NULL, NULL, NULL, print_buffer, -1},
+ 	{NULL, NULL, NULL, NULL, NULL, -1}
+ 	};
+ 
+@@ -393,22 +390,16 @@
+ 	{NULL, NULL, NULL, NULL, NULL, -1}
+ 	};
+ 
+-struct menu_entries spell_menu[] = {
+-	{"", NULL, NULL, NULL, NULL, -1}, 
+-	{"", NULL, NULL, NULL, spell_op, -1},
+-	{"", NULL, NULL, NULL, ispell_op, -1},
+-	{NULL, NULL, NULL, NULL, NULL, -1}
+-	};
+ 
++
+ struct menu_entries misc_menu[] = {
+ 	{"", NULL, NULL, NULL, NULL, -1}, 
+ 	{"", NULL, NULL, NULL, Format, -1},
+-	{"", NULL, NULL, NULL, shell_op, -1}, 
+-	{"", menu_op, spell_menu, NULL, NULL, -1}, 
+ 	{NULL, NULL, NULL, NULL, NULL, -1}
+ 	};
+ 
+-struct menu_entries main_menu[] = {
++struct menu_entries main_menu[9];
++static const struct menu_entries main_menu_initial[] = {
+ 	{"", NULL, NULL, NULL, NULL, -1}, 
+ 	{"", NULL, NULL, NULL, leave_op, -1}, 
+ 	{"", NULL, NULL, NULL, help, -1},
+@@ -543,13 +534,6 @@
+ {
+ 	int counter;
+ 
+-	for (counter = 1; counter < 24; counter++)
+-		signal(counter, SIG_IGN);
+-
+-	signal(SIGCHLD, SIG_DFL);
+-	signal(SIGSEGV, SIG_DFL);
+-	signal(SIGINT, edit_abort);
+-
+ 	d_char = 0;
+ 	d_word = malloc(150);
+ 	*d_word = (char) NULL;
+@@ -887,7 +871,7 @@
+ int column;
+ {
+ 	int i1, i2;
+-	char *string;
++	const char *string;
+ 	char string2[8];
+ 
+ 	if (character == TAB)
+@@ -910,7 +894,7 @@
+ 			string = "^?";
+ 		else if (!eightbit)
+ 		{
+-			sprintf(string2, "<%d>", (character < 0) ? (character + 256) : character);
++			snprintf(string2, sizeof string2, "<%d>", (character < 0) ? (character + 256) : character);
+ 			string = string2;
+ 		}
+ 		else
+@@ -1560,14 +1544,7 @@
+ void 
+ print_buffer()
+ {
+-	char buffer[256];
+-
+-	sprintf(buffer, ">!%s", print_command);
+-	wmove(com_win, 0, 0);
+-	wclrtoeol(com_win);
+-	wprintw(com_win, printer_msg_str, print_command);
+-	wrefresh(com_win);
+-	command(buffer);
++	sh_command(NULL);
+ }
+ 
+ void 
+@@ -2141,7 +2118,7 @@
+ 		wmove(com_win, 0, 0);
+ 		wclrtoeol(com_win);
+ 		wprintw(com_win, reading_file_msg, file_name);
+-		if (access(file_name, 2))	/* check permission to write */
++		if (ee_access(file_name, 2))	/* check permission to write */
+ 		{
+ 			if ((errno == ENOTDIR) || (errno == EACCES) || (errno == EROFS) || (errno == ETXTBSY) || (errno == EFAULT))
+ 			{
+@@ -2390,78 +2367,66 @@
+ 	position = 1;
+ }
+ 
+-int 
+-write_file(file_name)
+-char *file_name;
++int
++write_file(char *file_name)
+ {
+-	char cr;
+-	char *tmp_point;
+-	struct text *out_line;
+-	int lines, charac;
+-	int temp_pos;
+-	int write_flag = TRUE;
++    static char staging[64];
++    struct stat info;
++    struct text *line;
++    FILE *file;
++    char *answer, *slash;
++    int mode = 0644, fd, failed = FALSE, lines = 0, bytes = 0;
++    size_t prefix, length;
+ 
+-	charac = lines = 0;
+-	if ((in_file_name == NULL) || strcmp(in_file_name, file_name))
+-	{
+-		if ((temp_fp = fopen(file_name, "r")))
+-		{
+-			tmp_point = get_string(file_exists_prompt, TRUE);
+-			if (toupper(*tmp_point) == toupper(*yes_char))
+-				write_flag = TRUE;
+-			else 
+-				write_flag = FALSE;
+-			fclose(temp_fp);
+-			free(tmp_point);
+-		}
+-	}
++    if (stat(file_name, &info) == 0) {
++        if (info.st_mode & 0111) mode = 0755;
++        if (in_file_name == NULL || strcmp(in_file_name, file_name)) {
++            answer = get_string(file_exists_prompt, TRUE);
++            if (!answer || toupper(*answer) != toupper(*yes_char)) {
++                free(answer);
++                return FALSE;
++            }
++            free(answer);
++        }
++    }
++    clear_com_win = TRUE;
++    slash = strrchr(file_name, '/');
++    prefix = slash ? slash - file_name + 1 : 0;
++    if (prefix + sizeof ".eeXXXXXX" > sizeof staging) goto error;
++    memcpy(staging, file_name, prefix);
++    strcpy(staging + prefix, ".eeXXXXXX");
++    fd = mkstemp(staging);
++    if (fd < 0) goto error;
++    file = fdopen(fd, "w");
++    if (!file) {
++        close(fd);
++        goto discard;
++    }
++    for (line = first_line; line; line = line->next_line) {
++        length = line->line_length - 1;
++        if (fwrite(line->line, 1, length, file) != length || putc('\n', file) == EOF) {
++            failed = TRUE;
++            break;
++        }
++        bytes += line->line_length;
++        lines++;
++    }
++    if (fclose(file) == EOF || failed || chmod(staging, mode) || rename(staging, file_name))
++        goto discard;
++    wmove(com_win, 0, 0);
++    wclrtoeol(com_win);
++    wprintw(com_win, file_written_msg, file_name, lines, bytes);
++    wrefresh(com_win);
++    return TRUE;
+ 
+-	clear_com_win = TRUE;
+-
+-	if (write_flag)
+-	{
+-		if ((temp_fp = fopen(file_name, "w")) == NULL)
+-		{
+-			clear_com_win = TRUE;
+-			wmove(com_win,0,0);
+-			wclrtoeol(com_win);
+-			wprintw(com_win, create_file_fail_msg, file_name);
+-			wrefresh(com_win);
+-			return(FALSE);
+-		}
+-		else
+-		{
+-			wmove(com_win,0,0);
+-			wclrtoeol(com_win);
+-			wprintw(com_win, writing_file_msg, file_name);
+-			wrefresh(com_win);
+-			cr = '\n';
+-			out_line = first_line;
+-			while (out_line != NULL)
+-			{
+-				temp_pos = 1;
+-				tmp_point= out_line->line;
+-				while (temp_pos < out_line->line_length)
+-				{
+-					putc(*tmp_point, temp_fp);
+-					tmp_point++;
+-					temp_pos++;
+-				}
+-				charac += out_line->line_length;
+-				out_line = out_line->next_line;
+-				putc(cr, temp_fp);
+-				lines++;
+-			}
+-			fclose(temp_fp);
+-			wmove(com_win,0,0);
+-			wclrtoeol(com_win);
+-			wprintw(com_win, file_written_msg, file_name, lines, charac);
+-			wrefresh(com_win);
+-			return(TRUE);
+-		}
+-	}
+-	else
+-		return(FALSE);
++discard:
++    unlink(staging);
++error:
++    wmove(com_win, 0, 0);
++    wclrtoeol(com_win);
++    wprintw(com_win, create_file_fail_msg, file_name);
++    wrefresh(com_win);
++    return FALSE;
+ }
+ 
+ int 
+@@ -2920,199 +2885,15 @@
+ 	}
+ }
+ 
+-void 
+-sh_command(string)	/* execute shell command			*/
+-char *string;		/* string containing user command		*/
++void
++sh_command(char *string)
+ {
+-	char *temp_point;
+-	char *last_slash;
+-	char *path;		/* directory path to executable		*/
+-	int parent;		/* zero if child, child's pid if parent	*/
+-	int value;
+-	int return_val;
+-	struct text *line_holder;
+-
+-	if (restrict_mode())
+-	{
+-		return;
+-	}
+-
+-	if (!(path = getenv("SHELL")))
+-		path = "/bin/sh";
+-	last_slash = temp_point = path;
+-	while (*temp_point != (char) NULL)
+-	{
+-		if (*temp_point == '/')
+-			last_slash = ++temp_point;
+-		else
+-			temp_point++;
+-	}
+-
+-	/*
+-	 |	if in_pipe is true, then output of the shell operation will be 
+-	 |	read by the editor, and curses doesn't need to be turned off
+-	 */
+-
+-	if (!in_pipe)
+-	{
+-		keypad(com_win, FALSE);
+-		keypad(text_win, FALSE);
+-		echo();
+-		nl();
+-		noraw();
+-		resetty();
+-
+-#ifndef NCURSE
+-		endwin();
+-#endif
+-	}
+-
+-	if (in_pipe)
+-	{
+-		pipe(pipe_in);		/* create a pipe	*/
+-		parent = fork();
+-		if (!parent)		/* if the child		*/
+-		{
+-/*
+- |  child process which will fork and exec shell command (if shell output is
+- |  to be read by editor)
+- */
+-			in_pipe = FALSE;
+-/*
+- |  redirect stdout to pipe
+- */
+-			temp_stdout = dup(1);
+-			close(1);
+-			dup(pipe_in[1]);
+-/*
+- |  redirect stderr to pipe
+- */
+-			temp_stderr = dup(2);
+-			close(2);
+-			dup(pipe_in[1]);
+-			close(pipe_in[1]);
+-			/*
+-			 |	child will now continue down 'if (!in_pipe)' 
+-			 |	path below
+-			 */
+-		}
+-		else  /* if the parent	*/
+-		{
+-/*
+- |  prepare editor to read from the pipe
+- */
+-			signal(SIGCHLD, SIG_IGN);
+-			line_holder = curr_line;
+-			tmp_vert = scr_vert;
+-			close(pipe_in[1]);
+-			get_fd = pipe_in[0];
+-			get_file("");
+-			close(pipe_in[0]);
+-			scr_vert = tmp_vert;
+-			scr_horz = scr_pos = 0;
+-			position = 1;
+-			curr_line = line_holder;
+-			point = curr_line->line;
+-			out_pipe = FALSE;
+-			signal(SIGCHLD, SIG_DFL);
+-/*
+- |  since flag "in_pipe" is still TRUE, the path which waits for the child 
+- |  process to die will be avoided.
+- |  (the pipe is closed, no more output can be expected)
+- */
+-		}
+-	}
+-	if (!in_pipe)
+-	{
+-		signal(SIGINT, SIG_IGN);
+-		if (out_pipe)
+-		{
+-			pipe(pipe_out);
+-		}
+-/*
+- |  fork process which will exec command
+- */
+-		parent = fork();   
+-		if (!parent)		/* if the child	*/
+-		{
+-			if (shell_fork)
+-				putchar('\n');
+-			if (out_pipe)
+-			{
+-/*
+- |  prepare the child process (soon to exec a shell command) to read from the 
+- |  pipe (which will be output from the editor's buffer)
+- */
+-				close(0);
+-				dup(pipe_out[0]);
+-				close(pipe_out[0]);
+-				close(pipe_out[1]);
+-			}
+-			for (value = 1; value < 24; value++)
+-				signal(value, SIG_DFL);
+-			execl(path, last_slash, "-c", string, NULL);
+-			errx(1, exec_err_msg, path);
+-		}
+-		else	/* if the parent	*/
+-		{
+-			if (out_pipe)
+-			{
+-/*
+- |  output the contents of the buffer to the pipe (to be read by the 
+- |  process forked and exec'd above as stdin)
+- */
+-				close(pipe_out[0]);
+-				line_holder = first_line;
+-				while (line_holder != NULL)
+-				{
+-					write(pipe_out[1], line_holder->line, (line_holder->line_length-1));
+-					write(pipe_out[1], "\n", 1);
+-					line_holder = line_holder->next_line;
+-				}
+-				close(pipe_out[1]);
+-				out_pipe = FALSE;
+-			}
+-			do
+-			{
+-				return_val = wait((int *) 0);
+-			}
+-			while ((return_val != parent) && (return_val != -1));
+-/*
+- |  if this process is actually the child of the editor, exit.  Here's how it 
+- |  works:
+- |  The editor forks a process.  If output must be sent to the command to be 
+- |  exec'd another process is forked, and that process (the child's child) 
+- |  will exec the command.  In this case, "shell_fork" will be FALSE.  If no 
+- |  output is to be performed to the shell command, "shell_fork" will be TRUE.
+- |  If this is the editor process, shell_fork will be true, otherwise this is 
+- |  the child of the edit process.
+- */
+-			if (!shell_fork)
+-				exit(0);
+-		}
+-		signal(SIGINT, edit_abort);
+-	}
+-	if (shell_fork)
+-	{
+-		printf(continue_msg);
+-		fflush(stdout);
+-		while ((in = getchar()) != '\n')
+-			;
+-	}
+-
+-	if (!in_pipe)
+-	{
+-		fixterm();
+-		noecho();
+-		nonl();
+-		raw();
+-		keypad(text_win, TRUE);
+-		keypad(com_win, TRUE);
+-		if (info_window)
+-			clearok(info_win, TRUE);
+-	}
+-
+-	redraw();
++    (void)string;
++    wmove(com_win, 0, 0);
++    wclrtoeol(com_win);
++    waddstr(com_win, "Shell commands are unavailable in this editor");
++    wrefresh(com_win);
++    clear_com_win = TRUE;
+ }
+ 
+ void 
+@@ -3990,7 +3771,7 @@
+ 
+ 	for (counter = 0; counter < 3; counter++)
+ 	{
+-		if (!(access(init_name[counter], 4)))
++		if (!(ee_access(init_name[counter], 4)))
+ 		{
+ 			init_file = fopen(init_name[counter], "r");
+ 			while ((str2 = fgets(string, 512, init_file)) != NULL)
+@@ -4075,100 +3856,7 @@
+ void 
+ dump_ee_conf()	
+ {
+-	FILE *init_file;
+-	FILE *old_init_file = NULL;
+-	char *file_name = ".init.ee";
+-	char *home_dir =  "~/.init.ee";
+-	char buffer[512];
+-	struct stat buf;
+-	char *string;
+-	int length;
+-	int option = 0;
+-
+-	if (restrict_mode())
+-	{
+-		return;
+-	}
+-
+-	option = menu_op(config_dump_menu);
+-
+-	werase(com_win);
+-	wmove(com_win, 0, 0);
+-
+-	if (option == 0)
+-	{
+-		wprintw(com_win, conf_not_saved_msg);
+-		wrefresh(com_win);
+-		return;
+-	}
+-	else if (option == 2)
+-		file_name = resolve_name(home_dir);
+-
+-	/*
+-	 |	If a .init.ee file exists, move it to .init.ee.old.
+-	 */
+-
+-	if (stat(file_name, &buf) != -1)
+-	{
+-		sprintf(buffer, "%s.old", file_name);
+-		unlink(buffer);
+-		link(file_name, buffer);
+-		unlink(file_name);
+-		old_init_file = fopen(buffer, "r");
+-	}
+-
+-	init_file = fopen(file_name, "w");
+-	if (init_file == NULL)
+-	{
+-		wprintw(com_win, conf_dump_err_msg);
+-		wrefresh(com_win);
+-		return;
+-	}
+-
+-	if (old_init_file != NULL)
+-	{
+-		/*
+-		 |	Copy non-configuration info into new .init.ee file.
+-		 */
+-		while ((string = fgets(buffer, 512, old_init_file)) != NULL)
+-		{
+-			length = strlen(string);
+-			string[length - 1] = (char) NULL;
+-
+-			if (unique_test(string, init_strings) == 1)
+-			{
+-				if (compare(string, Echo, FALSE))
+-				{
+-					fprintf(init_file, "%s\n", string);
+-				}
+-			}
+-			else
+-				fprintf(init_file, "%s\n", string);
+-		}
+-
+-		fclose(old_init_file);
+-	}
+-
+-	fprintf(init_file, "%s\n", case_sen ? CASE : NOCASE);
+-	fprintf(init_file, "%s\n", expand_tabs ? EXPAND : NOEXPAND);
+-	fprintf(init_file, "%s\n", info_window ? INFO : NOINFO );
+-	fprintf(init_file, "%s\n", observ_margins ? MARGINS : NOMARGINS );
+-	fprintf(init_file, "%s\n", auto_format ? AUTOFORMAT : NOAUTOFORMAT );
+-	fprintf(init_file, "%s %s\n", PRINTCOMMAND, print_command);
+-	fprintf(init_file, "%s %d\n", RIGHTMARGIN, right_margin);
+-	fprintf(init_file, "%s\n", nohighlight ? NOHIGHLIGHT : HIGHLIGHT );
+-	fprintf(init_file, "%s\n", eightbit ? EIGHTBIT : NOEIGHTBIT );
+-	fprintf(init_file, "%s\n", emacs_keys_mode ? EMACS_string : NOEMACS_string );
+-
+-	fclose(init_file);
+-
+-	wprintw(com_win, conf_dump_success_msg, file_name);
+-	wrefresh(com_win);
+-
+-	if ((option == 2) && (file_name != home_dir))
+-	{
+-		free(file_name);
+-	}
++	sh_command(NULL);
+ }
+ 
+ void 
+@@ -4220,52 +3908,18 @@
+ 			}
+ 		}
+ 
+-	fflush(stdout);
+ }
+ 
+ void 
+ spell_op()	/* check spelling of words in the editor	*/
+ {
+-	if (restrict_mode())
+-	{
+-		return;
+-	}
+-	top();			/* go to top of file		*/
+-	insert_line(FALSE);	/* create two blank lines	*/
+-	insert_line(FALSE);
+-	top();
+-	command(shell_echo_msg);
+-	adv_line();
+-	wmove(com_win, 0, 0);
+-	wprintw(com_win, spell_in_prog_msg);
+-	wrefresh(com_win);
+-	command("<>!spell");	/* send contents of buffer to command 'spell' 
+-				   and read the results back into the editor */
++	sh_command(NULL);
+ }
+ 
+ void 
+ ispell_op()
+ {
+-	char name[128];
+-	char string[256];
+-	int pid;
+-
+-	if (restrict_mode())
+-	{
+-		return;
+-	}
+-	pid = getpid();
+-	sprintf(name, "/tmp/ee.%d", pid);
+-	if (write_file(name))
+-	{
+-		sprintf(string, "ispell %s", name);
+-		sh_command(string);
+-		delete_text();
+-		tmp_file = name;
+-		recv_file = TRUE;
+-		check_fp();
+-		unlink(name);
+-	}
++	sh_command(NULL);
+ }
+ 
+ int
+@@ -4567,21 +4221,21 @@
+ 
+ 	do
+ 	{
+-		sprintf(modes_menu[1].item_string, "%s %s", mode_strings[1], 
++		snprintf(modes_menu[1].item_string, 80, "%s %s", mode_strings[1], 
+ 					(expand_tabs ? ON : OFF));
+-		sprintf(modes_menu[2].item_string, "%s %s", mode_strings[2], 
++		snprintf(modes_menu[2].item_string, 80, "%s %s", mode_strings[2], 
+ 					(case_sen ? ON : OFF));
+-		sprintf(modes_menu[3].item_string, "%s %s", mode_strings[3], 
++		snprintf(modes_menu[3].item_string, 80, "%s %s", mode_strings[3], 
+ 					(observ_margins ? ON : OFF));
+-		sprintf(modes_menu[4].item_string, "%s %s", mode_strings[4], 
++		snprintf(modes_menu[4].item_string, 80, "%s %s", mode_strings[4], 
+ 					(auto_format ? ON : OFF));
+-		sprintf(modes_menu[5].item_string, "%s %s", mode_strings[5], 
++		snprintf(modes_menu[5].item_string, 80, "%s %s", mode_strings[5], 
+ 					(eightbit ? ON : OFF));
+-		sprintf(modes_menu[6].item_string, "%s %s", mode_strings[6], 
+-					(info_window ? ON : OFF));
+-		sprintf(modes_menu[7].item_string, "%s %s", mode_strings[7], 
++		snprintf(modes_menu[6].item_string, 80, "%s %s", mode_strings[6], 
++					(info_window ? ON : OFF));
++		snprintf(modes_menu[7].item_string, 80, "%s %s", mode_strings[7], 
+ 					(emacs_keys_mode ? ON : OFF));
+-		sprintf(modes_menu[8].item_string, "%s %d", mode_strings[8], 
++		snprintf(modes_menu[8].item_string, 80, "%s %d", mode_strings[8], 
+ 					right_margin);
+ 
+ 		ret_value = menu_op(modes_menu);
+@@ -4862,6 +4516,9 @@
+ {
+ 	int counter;
+ 
++	memcpy(main_menu, main_menu_initial, sizeof main_menu);
++	memcpy(modes_menu, modes_menu_initial, sizeof modes_menu);
++
+ #ifndef NO_CATGETS
+ 	setlocale(LC_ALL, "");
+ 	catalog = catopen("ee", NL_CAT_LOCALE);
+@@ -4882,17 +4539,11 @@
+ 	file_menu[1].item_string  = catgetlocal( 13, "read a file");
+ 	file_menu[2].item_string  = catgetlocal( 14, "write a file");
+ 	file_menu[3].item_string  = catgetlocal( 15, "save file");
+-	file_menu[4].item_string  = catgetlocal( 16, "print editor contents");
+ 	search_menu[0].item_string = catgetlocal( 17, "search menu");
+ 	search_menu[1].item_string = catgetlocal( 18, "search for ...");
+ 	search_menu[2].item_string = catgetlocal( 19, "search");
+-	spell_menu[0].item_string = catgetlocal( 20, "spell menu");
+-	spell_menu[1].item_string = catgetlocal( 21, "use 'spell'");
+-	spell_menu[2].item_string = catgetlocal( 22, "use 'ispell'");
+ 	misc_menu[0].item_string = catgetlocal( 23, "miscellaneous menu");
+ 	misc_menu[1].item_string = catgetlocal( 24, "format paragraph");
+-	misc_menu[2].item_string = catgetlocal( 25, "shell command");
+-	misc_menu[3].item_string = catgetlocal( 26, "check spelling");
+ 	main_menu[0].item_string  = catgetlocal( 27, "main menu");
+ 	main_menu[1].item_string  = catgetlocal( 28, "leave editor");
+ 	main_menu[2].item_string  = catgetlocal( 29, "help");
+@@ -5047,10 +4698,6 @@
+ 	usage4 = catgetlocal( 161, "       +#   put cursor at line #\n");
+ 	conf_dump_err_msg = catgetlocal( 162, "unable to open .init.ee for writing, no configuration saved!");
+ 	conf_dump_success_msg = catgetlocal( 163, "ee configuration saved in file %s");
+-	modes_menu[9].item_string = catgetlocal( 164, "save editor configuration");
+-	config_dump_menu[0].item_string = catgetlocal( 165, "save ee configuration");
+-	config_dump_menu[1].item_string = catgetlocal( 166, "save in current directory");
+-	config_dump_menu[2].item_string = catgetlocal( 167, "save in home directory");
+ 	conf_not_saved_msg = catgetlocal( 168, "ee configuration not saved");
+ 	ree_no_file_msg = catgetlocal( 169, "must specify a file when invoking ree");
+ 	cancel_string = catgetlocal( 170, "press Esc to cancel");

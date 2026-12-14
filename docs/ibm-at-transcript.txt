@@ -675,3 +675,16 @@ at286% printf '%s\n' foot meter inch cm | /usr/at-units-ia16 -q -f /usr/at-units
 	/ 0.39370079
 at286% echo $?
 0
+
+FreeBSD 2.2.8 ee over Telnet
+
+GCC IA-16 built the 31,738-byte editor on the Mac. The same IBM AT
+loaded it from CF. A paced Telnet session entered two lines with a
+CRLF between them and used the Escape menus to save the file.
+
+at286% md5 -q /usr/at-ee-try
+06873f6fec05f0059f73e94439d0e8ad
+at286% cat /usr/at-ee-note
+Written on the IBM AT
+FreeBSD ee on a 286
+at286% rm -f /usr/at-ee-try /usr/at-ee-note
