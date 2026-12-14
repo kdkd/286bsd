@@ -19,6 +19,7 @@ cc -o /spool/bin/leave /usr/src/ports/extra/leave.c || exit 1
 cc -o /spool/bin/clock /usr/src/ports/extra/clock.c || exit 1
 cc -o /spool/bin/nl /usr/src/ports/extra/nl.c || exit 1
 cc -o /spool/bin/colcrt /usr/src/ports/extra/colcrt.c || exit 1
+cc -o /spool/bin/ul /usr/src/ports/extra/ul.c || exit 1
 cc -o /spool/bin/ctags /usr/src/ports/extra/ctags.c || exit 1
 cc -o /spool/bin/mtree /usr/src/ports/extra/mtree.c || exit 1
 mkdir -p /usr/man/man8 && cp /usr/src/ports/extra/mtree.8 /usr/man/man8/mtree.8 || exit 1

@@ -37,6 +37,9 @@ using a rolling 132-column buffer. It builds with the native compiler
 and uses a smaller buffer when extended RAM is unavailable.
 [FreeBSD 2.2.8 colcrt source](https://cgit.freebsd.org/src/tree/usr.bin/colcrt/colcrt.c?id=8eb115465a9db8d2a05eaf5244d6e5e8a54087c2),
 [FreeBSD 2.2.5 colcrt(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.5-RELEASE&query=colcrt&sektion=1)
+The native `ul` displays overstruck underlining and bold on ANSI
+terminals. `ul -i` shows the formatting on a second line in plain text.
+[FreeBSD 2.2.8 ul(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.8-RELEASE&query=ul&sektion=1)
 The packaged `unifdef` selects branches of `#ifdef` and `#ifndef`
 for named symbols and compiles with the native C compiler. The original
 source and manual are under `/usr/src/freebsd-2.2.8`.

@@ -1,0 +1,22 @@
+UL(1)                    286BSD Commands                    UL(1)
+
+NAME
+     ul - display underlining and bold from overstruck text
+
+SYNOPSIS
+     ul [-i] [-t terminal] [file ...]
+
+DESCRIPTION
+     ul reads files or standard input. Underscore overstrikes mark
+     underlining. Repeating a character in one column marks bold text.
+     Use -i to show an indicator line with _, !, and X for underline,
+     bold, and both attributes. An unmarked line has no indicator.
+
+     On supported ANSI terminals, ul uses TERM to select attributes.
+     Use -t vt100 to request ANSI output through a pipe, or -t dumb for
+     plain text. Lines can hold 132 columns, or 512 with an extended
+     worker heap. Use
+     colcrt for nroff input with half-line or reverse-line motion.
+
+SEE ALSO
+     colcrt(1), man(1), tput(1)
