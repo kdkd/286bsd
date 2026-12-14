@@ -885,6 +885,9 @@ try {
     const rotatedChecksum = createHash('md5').update(rotated).digest('hex');
     await command('yes Az | head -c 1537 | caesar 13 | md5', '\r\n' + rotatedChecksum + '\r\n');
     await command('echo -n abc | hd -n 2', '|ab|\r\n00000002\r\n');
+    await command('hexdump -C -s 65536 -n 1 /dev/zero', '|.|\r\n00010001\r\n');
+    const wideDump = await command('hd -n 65537 /dev/zero', '\r\n00010001\r\n');
+    assert.match(wideDump, /^\*\r\n00010000  00 .*\|\.\|\r\n00010001\r\n/m);
     const answer = Buffer.from('BSD\n'.repeat(385)).subarray(0, 1537);
     const checksum = createHash('md5').update(answer).digest('hex');
     await command('yes BSD | head -c 1537 | md5', '\r\n' + checksum + '\r\n');

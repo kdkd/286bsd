@@ -510,6 +510,12 @@ including an eight-byte file with a space in its name. A directory-only
 run listed both directories. The guest removed the temporary files and
 the ATA counter still reported zero transfer errors.
 
+The 6 MHz AT also ran both versions of `hd -s 65536 -n 1 /dev/zero`.
+The old version took 22.91 seconds. Reading skipped bytes in 512-byte
+blocks took 0.36 seconds and returned the same byte and offsets. The
+new version also dumped 65,537 bytes with the correct final offset.
+Both runs reported zero ATA transfer errors.
+
 ## Full native server rebuild
 
 The 6 MHz IBM AT rebuilt the server shell, kernel, and DOS repacker
