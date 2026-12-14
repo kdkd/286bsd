@@ -63,31 +63,16 @@ path_exec_lookup:
     mov si, [U(exec_path_name)]
     rep movsb
     mov byte [di], 0
+    mov si, U(exec_lookup_path)
+%ifdef CF_COMMAND_OVERLAYS
+    mov al, [U(exec_path_scripts)]
+    call shell_probe_program
+    jnc .found
+%else
 %ifdef CF_EXTENDED_IO
     mov word [U(native_cf_record)], 0
 %endif
-    mov si, U(exec_lookup_path)
-%ifdef CF_COMMAND_OVERLAYS
-    call spool_query_exec
-    cmp ax, SPOOL_EXEC_DENY
-    je .next
-%endif
     call native_open_file
-%ifdef CF_COMMAND_OVERLAYS
-    jc .script
-    call exec_lookup_image
-    jnc .found
-.script:
-    cmp byte [U(exec_path_scripts)], 0
-    je .next
-    mov si, U(exec_lookup_path)
-    call script_check_shebang
-    test ax, ax
-    jnz .next
-    inc ax
-    clc
-    ret
-%else
     jc .next
     call exec_lookup_image
     jnc .found
@@ -113,3 +98,55 @@ exec_path_name dw 0
 exec_path_name_size dw 0
 exec_path_next dw 0
 exec_path times EXEC_PATH_BYTES db 0
+
+%ifdef CF_COMMAND_OVERLAYS
+; Probe an explicit pathname in SI. AL permits a shell script.
+; AX is one for a script, zero for a native image, and carry means missing.
+shell_probe_program:
+    push ax
+    push si
+    call spool_query_exec
+    cmp ax, SPOOL_EXEC_DENY
+    je .denied
+    mov word [U(native_cf_record)], 0
+    call native_open_file
+    jc .script
+    call exec_lookup_image
+    jc .script
+    add sp, 4
+    clc
+    ret
+.script:
+    pop si
+    pop ax
+    test al, al
+    jz .missing
+    call script_check_shebang
+    test ax, ax
+    jnz .missing
+    inc ax
+    clc
+    ret
+.denied:
+    add sp, 4
+.missing:
+    stc
+    ret
+
+; Set carry if the command word contains a slash. Keep SI at its start.
+shell_word_path:
+    push si
+    xor dx, dx
+.byte:
+    call shell_arg_byte
+    jbe .absent
+    cmp al, '/'
+    jne .byte
+    stc
+    pop si
+    ret
+.absent:
+    clc
+    pop si
+    ret
+%endif

@@ -180,15 +180,8 @@ native_pipe_program:
     call command_match
     pop si
     jnc .not_native
-    cmp byte [si], '/'
-    je .explicit
-    cmp word [si], './'
-    je .explicit
-    cmp word [si], '..'
-    jne .search
-    cmp byte [si+2], '/'
-    je .explicit
-.search:
+    call shell_word_path
+    jc .explicit
     call exec_lookup_script
     jc .not_native
     test ax, ax
@@ -196,14 +189,8 @@ native_pipe_program:
     ret
 .explicit:
     mov si, U(exec_lookup_path)
-    push si
-    call spool_query_exec
-    pop si
-    cmp ax, SPOOL_EXEC_DENY
-    je .not_native
-    call native_open_file
-    jc .not_native
-    jmp exec_lookup_image
+    xor al, al
+    jmp shell_probe_program
 
 ; Bind a group's output to the validated destination. BH owns a descriptor
 ; only when the group opened a file. DX and BL save the old bindings.

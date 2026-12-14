@@ -248,11 +248,18 @@ async function checkCompress(command) {
   await command('tar -xf tar-src/out.tar -C tar-dest');
   await command('cmp tar-src/item tar-dest/tar-src/item && echo extract-ok', '\r\nextract-ok\r\n');
   await command('test ! -x tar-dest/tar-src/item && echo plain-mode', '\r\nplain-mode\r\n');
-  await command('write tar-src/run executable-archive');
+  await command("echo '#!/bin/sh' > tar-src/run");
+  await command("echo 'echo exec-mode' >> tar-src/run");
   await command('chmod 755 tar-src/run');
   await command('tar -cf tar-src/out.tar tar-src/run');
   await command('tar -xf tar-src/out.tar -C tar-dest');
-  await command('test -x tar-dest/tar-src/run && cmp tar-src/run tar-dest/tar-src/run && echo exec-mode', '\r\nexec-mode\r\n');
+  await command('test -x tar-dest/tar-src/run && cmp tar-src/run tar-dest/tar-src/run && tar-dest/tar-src/run',
+    '\r\nexec-mode\r\n');
+  await command('command -v tar-dest/tar-src/run', '\r\ntar-dest/tar-src/run\r\n');
+  await command('chmod 644 tar-dest/tar-src/run');
+  await command('command -v tar-dest/tar-src/run');
+  await command('echo $?', '\r\n1\r\n');
+  await command('tar-dest/tar-src/run', 'sh: permission denied');
   await command('rm -r tar-dest');
   await command('tar -cf tar-src/out.tar tar-src/item');
   await command('tar -tf tar-src/out.tar', '\r\ntar-src/item\r\nat286% ');

@@ -547,9 +547,10 @@ groups can send diagnostics to the open file with `2>&5`.
 Use `exec 7<&0` to save the current input, including a pipe or redirect.
 Use `read -u 5 NAME` to consume the next line from an open input descriptor.
 Disk-loaded pipelines accept up to eight commands.
-Two native executables can stream through a kernel pipe. Direct paths
-and `PATH` lookup both work. The first command can read the terminal,
-a named file, or an open descriptor. For example,
+Two native executables can stream through a kernel pipe. Use absolute paths,
+relative paths such as `tools/reader`, or names found in `PATH`.
+The first command can read the terminal, a named file, or an open descriptor.
+For example,
 `/usr/local/bin/dd < /mnt/dos/LARGE.BIN | /usr/local/bin/split -b40k - /usr/piece-`
 can handle more data than a single writable CF file holds.
 Use `fetch http://server/file | split -b40k - /usr/piece-` to do the

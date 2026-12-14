@@ -359,19 +359,11 @@ execute_line:
 %endif
     jmp [bx+2]
 .not_found:
-    cmp byte [si], '/'
 %ifdef CF_COMMAND_OVERLAYS
-    je .file
-    cmp word [si], 0x2f2e
-    je .file
-    cmp word [si], '..'
-    jne .lookup
-    cmp byte [si+2], '/'
-    jne .lookup
-.file:
-    jmp cmd_runfile
-.lookup:
+    call shell_word_path
+    jc cmd_runfile
 %else
+    cmp byte [si], '/'
     je cmd_runfile
     cmp word [si], 0x2f2e
     je cmd_runfile

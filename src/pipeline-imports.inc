@@ -4,6 +4,7 @@ shell_import "pipeline_line_flag", line_flag
 shell_import "pipeline_parse_line_count", parse_line_count
 shell_import "pipeline_pipe_stage", pipe_stage
 shell_import "pipeline_shell_arg_byte", shell_arg_byte
+shell_import "pipeline_shell_word_path", shell_word_path
 shell_import "pipeline_shell_overlay_base", shell_overlay_base
 shell_import "pipeline_skip_spaces", skip_spaces
 shell_import "pipeline_command_match", command_match
@@ -40,11 +41,10 @@ shell_import "pipeline_cmd_uniq", cmd_uniq
 shell_import "pipeline_cmd_wc", cmd_wc
 shell_import "pipeline_exec_lookup_path", exec_lookup_path
 shell_import "pipeline_exec_lookup_script", exec_lookup_script
-shell_import "pipeline_exec_lookup_image", exec_lookup_image
+shell_import "pipeline_shell_probe_program", shell_probe_program
 shell_import "pipeline_group_capture_active", group_capture_active
 shell_import "pipeline_group_source", group_source
 shell_import "pipeline_input_redirect_path", input_redirect_path
-shell_import "pipeline_native_open_file", native_open_file
 shell_import "pipeline_native_pipe_fds", native_pipe_fds
 shell_import "pipeline_pipe_disk_name", pipe_disk_name
 shell_import "pipeline_pipe_final_body", pipe_final_body
@@ -52,7 +52,6 @@ shell_import "pipeline_pipe_stages", pipe_stages
 shell_import "pipeline_pipeline_origin", pipeline_origin
 shell_import "pipeline_redirect_append", redirect_append
 shell_import "pipeline_redirect_path", redirect_path
-shell_import "pipeline_spool_query_exec", spool_query_exec
 shell_import "pipeline_stdout_descriptor", stdout_descriptor
 shell_import "pipeline_substitution_active", substitution_active
 shell_import "pipeline_null_path", null_path

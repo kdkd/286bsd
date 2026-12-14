@@ -74,7 +74,6 @@ shell_import "files_match_child", match_child
 shell_import "files_mkdir_basic", mkdir_basic
 shell_import "files_mkdir_resolved", mkdir_resolved
 shell_import "files_native_abi_match", native_abi_match
-shell_import "files_native_cf_record", native_cf_record
 shell_import "files_native_name", native_name
 shell_import "files_native_open_file", native_open_file
 shell_import "files_new_record", new_record
@@ -125,6 +124,7 @@ shell_import "files_script_test_context", script_test_context
 shell_import "files_shell_overlay_base", shell_overlay_base
 shell_import "files_shell_path_quoted", shell_path_quoted
 shell_import "files_shell_path_word", shell_path_word
+shell_import "files_shell_probe_program", shell_probe_program
 shell_import "files_skip_spaces", skip_spaces
 shell_import "files_spool_child_path", spool_child_path
 shell_import "files_spool_directory_edit", spool_directory_edit

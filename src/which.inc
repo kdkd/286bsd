@@ -145,10 +145,8 @@ which_lookup:
     call which_has_slash
     jnc .search_path
 .explicit:
-    mov word [U(native_cf_record)], 0
-    call native_open_file
-    jc .missing
-    call exec_lookup_image
+    mov al, 1
+    call shell_probe_program
     jc .missing
     mov si, [U(which_subject)]
     jmp .located
