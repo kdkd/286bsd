@@ -223,58 +223,37 @@ control_after_close:
     mov si, U(empty_string)
     ret
 
-; Remove an unquoted semicolon followed by the keyword in AX. DX is one
-; when the keyword was inline and zero when it must appear on the next line.
+; Find the inline keyword in AX after a top-level semicolon. Groups can
+; occur at the start or after a logical operator. DX reports an inline keyword.
 control_split_tail:
     push bp
     mov bp, ax
-    push si
-    call script_group_start
-    jnc .scan
     push bx
+    push si
+.scan:
+    call script_group_start
+    jnc .command
     call overlay_group_end
-    pop bx
     test ax, ax
     jz .bad
-.scan:
-    xor dx, dx
-.byte:
-    lodsb
+.command:
+    mov ah, 2
+    call command_list_operator
     test al, al
-    jz .end
-    cmp al, dl
-    je .close_quote
-    cmp dl, 39
-    je .byte
-    cmp al, 92
-    je .escape
-    test dl, dl
-    jnz .byte
+    jz .separate_line
+    cmp al, 1
+    je .bad
     cmp al, ';'
     je .separator
-    cmp al, 39
-    je .open_quote
-    cmp al, '"'
-    jne .byte
-.open_quote:
-    mov dl, al
-    jmp .byte
-.close_quote:
-    xor dl, dl
-    jmp .byte
-.escape:
-    lodsb
-    test al, al
-    jnz .byte
+    call skip_spaces
+    jnz .scan
     jmp .bad
 .separator:
-    lea cx, [si-1]
+    mov cx, di
     call skip_spaces
     mov di, si
-    push bx
     mov bx, bp
     call asm_prefix
-    pop bx
     jc .bad
     cmp byte [si], ' '
     ja .bad
@@ -285,20 +264,21 @@ control_split_tail:
     call loop_save_inline
     jc .bad
 .inline_token:
-    inc dx
+    mov dx, 1
 .cut:
     mov di, cx
     mov byte [di], 0
     jmp .done
 .then_tail:
+    xor dx, dx
     call control_queue_if_tail
     jnc .cut
     jmp .bad
-.end:
-    test dl, dl
-    jnz .bad
+.separate_line:
+    xor dx, dx
 .done:
     pop si
+    pop bx
     pop bp
     cmp byte [si], 0
     je .invalid
@@ -306,6 +286,7 @@ control_split_tail:
     ret
 .bad:
     pop si
+    pop bx
     pop bp
 .invalid:
     stc
