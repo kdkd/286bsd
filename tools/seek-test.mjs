@@ -54,11 +54,11 @@ export async function checkSeek(command, bootDisk, cfRoot, splitShell) {
     // The disk format uses an unsigned length, even when seek's result
     // type cannot represent a position at the very end of the file.
     const source = 'docs/command-tour.md';
-    const large = readFileSync(source, 'ascii').replace(/\r?\n/g, '\r\n');
+    const bytes = readFileSync(source).length;
     await run(command, [
       'int main(void) {char b[8]; int n,f=open("/usr/src/' + source + '",O_RDONLY);',
       'if(f<0 || lseek(f,0,SEEK_END)!=-1 || ftruncate(f,0)!=-1) return 1;',
-      'if(lseek(f,-32768,SEEK_END)!=' + (large.length - 32768) + ') return 2;',
+      'if(lseek(f,-32768,SEEK_END)!=' + (bytes - 32768) + ') return 2;',
       'if(lseek(f,32767,SEEK_SET)!=32767) return 3; n=read(f,b,8);',
       'if(lseek(f,0,SEEK_CUR)!=-1 || lseek(f,-1,SEEK_SET)!=-1) return 4;',
       'if(n<1 || lseek(f,-n,SEEK_CUR)!=32767) return 5; return 0; }',
