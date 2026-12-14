@@ -125,6 +125,7 @@ rebuild from 286BSD and start it at the next reboot.
 - [Command and build reference](docs/command-tour.md)
 - [Browser console](web-console/README.md)
 - [Native userland](docs/native-userland.md)
+- [Optional GCC IA-16 ports](docs/ia16.md)
 - [Verification](docs/verification.md)
 - [FreeBSD source imports](docs/freebsd-imports.md)
 - [Backlog](docs/backlog.md)

@@ -632,3 +632,16 @@ native bounded strings passed
 
 The AT saved the writable disk state as generation 12. The driver
 reported zero ATA transfer errors.
+
+On the same boot image, the FreeBSD pathchk port ran over Telnet.
+
+at286% /usr/at-pathchk -p reports/today
+at286% echo $?
+0
+at286% /usr/at-pathchk /etc/passwd/child
+at-pathchk: /etc/passwd/child: /etc/passwd: Not a directory
+at286% echo $?
+1
+
+A 57-byte name also failed, reporting the 56-byte filesystem limit.
+The temporary executable was removed after the test.
