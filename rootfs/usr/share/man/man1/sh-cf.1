@@ -63,6 +63,9 @@ In for lists, IFS splits unquoted values into words. Quoted and literal
 words keep their spelling. Expanded lists hold up to 511 bytes. Put
 the body of a for header longer than 255 bytes on the following line.
 Scripts can nest up to eight if, case, for, while, or until blocks.
+Use break 2 to leave two nested loops or continue 2 to start the next
+iteration of the enclosing loop. The optional decimal count defaults
+to one and stops at the outermost loop.
 In a script, case and its arms can share a line.
 For example, case "$1" in (at) echo AT;; (*) echo unknown;; esac.
 Use bracket classes such as [[:digit:]] in case and pathname patterns.

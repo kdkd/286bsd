@@ -323,16 +323,36 @@ control_for_branch:
     jnz script_conditional_error
     test byte [U(script_arms)+bx-2], IF_SKIP
     jnz control_handled
-    cmp byte [si], 0
-    jne script_conditional_error
     mov di, bx
+    mov ax, 1
+    cmp byte [si], 0
+    je .count
+    push dx
+    call parse_line_count.number
+    pop dx
+    jc script_conditional_error
+    ; The count reader leaves ZF set at the end of its argument.
+    jne script_conditional_error
+    test ax, ax
+    jz script_conditional_error
+.count:
+    xchg ax, cx
+    xor ax, ax
+    mov bx, di
+    ; Remember the outermost loop visited if the count exceeds the depth.
 .find:
     test byte [U(script_arms)+bx-2], IF_FOR
-    jnz .found
+    jz .outer
+    mov ax, bx
+    dec cx
+    jz .target
+.outer:
     sub bx, 2
     jnz .find
-    jmp script_conditional_error
-.found:
+.target:
+    mov bx, ax
+    test bx, bx
+    jz script_conditional_error
     test dx, dx
     jz .skip_tail
     or byte [U(script_arms)+bx-1], LOOP_FINISHED

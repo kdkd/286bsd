@@ -5609,6 +5609,7 @@ async function checkSedAddresses(serial) {
     ['sed-change-eof', 'a\\\nafter\n2,9c\\\nchanged\na\\\nlast stage\n'],
     ['sed-change-stop', '4q\n2,9c\\\nchanged\n'],
     ['sed-change.sh', "sed '/^third$/c\\\nchanged' /spool/sed-lines\n"],
+    ['sed-recipe.mk', 'all:\n\t@echo xx | sed -e "s/x/$$PART/g; s/no/$$PART/; s/none/$$PART/"; echo recipe-intact\n'],
   ]) {
     writeFileSync(source, script);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, source]);
@@ -5621,7 +5622,11 @@ async function checkSedAddresses(serial) {
     await command('echo xx | sed -e "s/x/$PART/g; s/no/$PART/" | (eval "sed s/q/Z/")',
       '\r\nZ' + 'q'.repeat(163) + '\r\n');
     await command('echo xx | sed -e "s/x/$PART/g; s/no/$PART/; s/none/$PART/"',
+      '\r\n' + replacement.repeat(2) + '\r\n');
+    await command('echo xx | sed -e "s/x/$PART/g; s/a/$PART/; s/b/$PART/; s/c/$PART/; s/d/$PART/"',
       'sh: invalid or long parameter expansion');
+    const recipe = await command('make -f /spool/sed-recipe.mk', '\r\nrecipe-intact\r\n');
+    assert.match(recipe, /sh: invalid or long parameter expansion/);
     await command('unset PART', prompt);
     await command("echo 'one/one' | sed 's|one|<&>|g'", '\r\n<one>/<one>\r\n');
     await command(String.raw`echo 'a/b a/b' | sed 's/a\/b/\&-&/'`, '\r\n&-a/b a/b\r\n');
@@ -7787,7 +7792,14 @@ async function checkForScripts(serial) {
     'if test "$n" = 1; then', 'continue', 'fi',
     'for inner in left right; do', '. /spool/loop-child.sh',
     'echo "active=$outer:$n:$inner"', 'done', 'break', 'echo skipped', 'done',
-    'done', 'echo nested-complete', '',
+    'done',
+    'for outer in first second third; do', 'for inner in one two; do',
+    'case "$outer" in', 'first)', 'echo "numbered=$outer:$inner"', 'continue 2', ';;',
+    'second)', 'echo "numbered=$outer:$inner"', 'break 2', ';;', 'esac',
+    'echo skipped', 'done', 'echo skipped', 'done',
+    'for outer in first second; do', 'while true; do',
+    'echo "outermost=$outer"', 'break 17', 'done', 'echo skipped', 'done',
+    'echo nested-complete', '',
   ].join('\r\n');
   const names = Array.from({ length: 36 }, (_, index) => 'option' + String(index).padStart(2, '0'));
   const longList = [
@@ -7811,6 +7823,8 @@ async function checkForScripts(serial) {
     ['for-bad.sh', 'for x in one\necho skipped\ndone\n'],
     ['for-skipped-bad.sh', 'if false; then\nfor 9bad in one; do\necho skipped\ndone\nfi\n'],
     ['for-break.sh', 'if true; then\nbreak\necho skipped\nfi\n'],
+    ['for-break-bad.sh', 'for x in one; do\nbreak 2 3\necho skipped\ndone\n'],
+    ['for-continue-bad.sh', 'for x in one; do\ncontinue 0\necho skipped\ndone\n'],
     ['while-bad.sh', 'while true\necho skipped\ndone\n'],
     ['overfull-for.sh', `VALUES="${Array(6).fill('x'.repeat(90)).join('\n')}"\nfor item in $VALUES; do\necho skipped\ndone\n`],
   ];
@@ -7849,6 +7863,7 @@ async function checkForScripts(serial) {
     const expectedNested = [longWord, 'last'].flatMap(word =>
       ['left', 'right'].map(inner => 'active=' + word + ':2:' + inner));
     assert.ok(nestedOutput.includes('\r\n' + expectedNested.join('\r\n') + '\r\n'), nestedOutput);
+    assert.match(nestedOutput, /\r\nnumbered=first:one\r\nnumbered=second:one\r\noutermost=first\r\nnested-complete\r\n/);
     assert.doesNotMatch(nestedOutput, /\r\nskipped\r\n|invalid or incomplete/);
     await command('sh /spool/for-long-list.sh', '\r\nlong-list:36:option35\r\n');
     for (const [name] of files.slice(5)) {
@@ -7869,7 +7884,7 @@ async function checkForScripts(serial) {
   writeFileSync(disk, clean);
   console.log('Passed: disk for loops rewind across CF blocks, preserve quoted words and status, and skip empty or inactive bodies.');
   console.log('Passed: nested for and while loops restore outer words, sourcing, and loop control.');
-  console.log('Passed: break and continue skip the loop tail across nested shell blocks.');
+  console.log('Passed: break and continue skip one or several loop tails across nested shell blocks.');
   console.log('Passed: while and until re-evaluate conditions, rewind across disk blocks, and keep the last body status.');
   console.log('Passed: inline do bodies replay from disk, and commands after done run once.');
   console.log('Passed: Ctrl-C interrupts busy and sleeping shell loops, and a finished loop preserves typeahead.');

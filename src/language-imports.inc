@@ -165,6 +165,7 @@ shell_import "language_shell_decode_word", shell_decode_word
 shell_import "language_shell_expanded", shell_expanded
 shell_import "language_long_sed_line", long_sed_line
 shell_import "language_long_sed_limit", long_sed_limit
+shell_import "language_make_recipe_active", make_recipe_active
 shell_import "language_shell_overlay_base", shell_overlay_base
 shell_import "language_shell_overlay_end", shell_overlay_end
 shell_import "language_shell_path_operand", shell_path_operand

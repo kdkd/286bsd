@@ -1113,10 +1113,11 @@ try {
     await command('chmod +x configure');
     await command('export PATH=.:$PATH');
     await command('command -v configure', '\r\n./configure\r\n');
-    const configured = await command('configure', 'creating Makefile');
+    const configured = await command('configure --prefix=/usr/local', 'creating Makefile');
     assert.match(configured, /checking for cc\.\.\. cc/);
     assert.match(configured, /checking whether the C compiler \(cc +\) works\.\.\. yes/);
     assert.ok(configured.includes('checking host system type... i286-local-286bsd' + version));
+    assert.match(configured, /checking for a BSD compatible install\.\.\. \/usr\/local\/bin\/install -c/);
     assert.match(configured, /checking for string\.h\.\.\. yes/);
     assert.match(configured, /checking for sys\/stat\.h\.\.\. yes/);
     assert.match(configured, /checking for sys\/mman\.h\.\.\. no/);
@@ -1126,6 +1127,10 @@ try {
     await command('make', 'cc: wrote buildhello');
     await command('./buildhello', '\r\nConfigured value 286\r\nConfigured C sizes: int 2, char * 2\r\n');
     await command('echo $?', '\r\n0\r\n');
+    await command('make DESTDIR=/usr/autoconf-stage install', '/usr/autoconf-stage/usr/local/bin/buildhello');
+    await command('echo $?', '\r\n0\r\n');
+    await command('/usr/autoconf-stage/usr/local/bin/buildhello',
+      '\r\nConfigured value 286\r\nConfigured C sizes: int 2, char * 2\r\n');
     await command('halt', 'System halted', false);
   }, '2M', true);
   if (serverOutput) {

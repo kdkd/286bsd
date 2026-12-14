@@ -49,6 +49,10 @@ overlay_prepare:
     jne .bad_expansion
     mov di, U(long_sed_line)
     mov ax, U(long_sed_limit)
+    ; Use the recipe buffer only when make has no live command there.
+    cmp byte [U(make_recipe_active)], 0
+    jne .expand_long
+    mov ax, U(shell_expanded)-1
     jmp short .expand_long
 .eval_workspace:
     mov di, U(long_eval_line)

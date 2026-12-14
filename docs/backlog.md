@@ -173,8 +173,9 @@
   through ordinary command substitution. `AC_CHECK_HEADERS` finds the
   two base headers and reports an absent optional header.
   `AC_CHECK_SIZEOF` runs test programs and measures both `int` and
-  `char *` at two bytes. The example's README shows how to configure
-  and build it in writable storage.
+  `char *` at two bytes. `AC_PROG_INSTALL` finds the BSD-style install
+  command. The example's README shows how to build and stage the
+  executable with `DESTDIR` in writable storage.
   [GNU Autoconf archive](https://ftp.gnu.org/gnu/autoconf/)
 - The shell reads an unmodified 125,194-byte GNU Autoconf 2.73 script
   from DOS CF in QEMU. It passes the initial case dispatch and runs the

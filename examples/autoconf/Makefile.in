@@ -1,6 +1,15 @@
 CC=@CC@
 DEFS=@DEFS@
 HOST=@host@
+INSTALL=@INSTALL@
+INSTALL_PROGRAM=@INSTALL_PROGRAM@
+prefix=@prefix@
+exec_prefix=@exec_prefix@
+bindir=@bindir@
 all: buildhello
 buildhello: hello.c
 	$(CC) $(DEFS) -o $@ $<
+install: buildhello
+	$(INSTALL) -d "$(DESTDIR)$(bindir)"
+	$(INSTALL_PROGRAM) -m 755 buildhello "$(DESTDIR)$(bindir)/buildhello"
+.PHONY: all install

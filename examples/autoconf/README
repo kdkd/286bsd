@@ -1,7 +1,7 @@
 Build a program with GNU Autoconf 2.13 on 286BSD.
 
 Boot a packaged CF image with at least 2 MiB of RAM. Copy the project
-into writable storage. The release includes expr and tr for configure.
+into writable storage. The release includes expr, tr, and install.
 
     mkdir /usr/autoconf-demo
     cd /usr/autoconf-demo
@@ -12,13 +12,16 @@ into writable storage. The release includes expr and tr for configure.
     cp /usr/src/examples/autoconf/config.sub .
     cp /usr/src/examples/autoconf/install-sh .
     export CPP='cc -E'
-    sh configure
+    sh configure --prefix=/usr/local
     make
     ./buildhello
+    make DESTDIR=/usr/autoconf-stage install
+    /usr/autoconf-stage/usr/local/bin/buildhello
 
 The program prints Configured value 286 and the measured C type sizes.
-Configure detects the local host type, finds cc, and creates Makefile
-through config.status.
+Configure detects the local host type, finds cc and install, and creates
+Makefile through config.status. DESTDIR stages the executable under
+writable storage with the selected installation prefix.
 The Makefile records the host type i286-local-286bsd5.40 on release 5.40.
 It checks for string.h, sys/stat.h, and the optional sys/mman.h. Set CPP
 explicitly because the generator's automatic probe requires assert.h.

@@ -78,9 +78,7 @@ control_open:
 control_elif:
     test bx, bx
     jz script_conditional_error
-    test byte [U(script_arms)+bx-1], BRACE_FRAME
-    jnz script_conditional_error
-    test byte [U(script_arms)+bx-2], IF_EXPECT_THEN | IF_ELSE | IF_CASE | IF_FOR
+    test word [U(script_arms)+bx-2], (BRACE_FRAME << 8) | IF_EXPECT_THEN | IF_ELSE | IF_CASE | IF_FOR
     jnz script_conditional_error
     or byte [U(script_arms)+bx-2], IF_SKIP
 control_condition:
@@ -134,10 +132,8 @@ control_then:
 control_else:
     test bx, bx
     jz script_conditional_error
-    test byte [U(script_arms)+bx-1], BRACE_FRAME
-    jnz script_conditional_error
-    mov al, [U(script_arms)+bx-2]
-    test al, IF_EXPECT_THEN | IF_ELSE | IF_CASE | IF_FOR
+    mov ax, [U(script_arms)+bx-2]
+    test ax, (BRACE_FRAME << 8) | IF_EXPECT_THEN | IF_ELSE | IF_CASE | IF_FOR
     jnz script_conditional_error
     or al, IF_ELSE | IF_SKIP
     test al, IF_TAKEN | IF_OUTER
