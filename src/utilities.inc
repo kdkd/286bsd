@@ -152,8 +152,10 @@ cmd_shell:
     jc .spool_error
     test ax, ax
     jz .done
+%ifdef CF_COMMAND_OVERLAYS
     mov dx, [U(script_input_lineno)]
     mov [U(script_command_lineno)], dx
+%endif
 .spool_selected:
     call skip_spaces
     je .spool_skip
