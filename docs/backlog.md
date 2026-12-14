@@ -83,7 +83,10 @@
     redirects, including relative paths, queries, and authorities. It
     handles HTTP/1.1 chunked downloads and preserves named files after
     an incomplete transfer. Both paths ran on the IBM AT.
+    In QEMU it also skips informational responses, accepts an empty
+    204 response, and reports the status code for HTTP errors.
     [HTTP Location](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.2)
+    [HTTP message body length](https://www.rfc-editor.org/rfc/rfc9112.html#section-6.3)
 13. Show a compact Fastfetch-style summary at login, with the host,
     kernel, CPU, memory, disk, shell, and terminal information available
     on the 286. The disk-loaded shell shows the summary on serial, VGA,

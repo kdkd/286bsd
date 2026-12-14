@@ -526,6 +526,17 @@ function readFetchPeer(segment) {
       peer.response = [Buffer.from('HTTP/1.0 200 OK\r\nContent-Length: 000\r\n\r\n')];
     } else if (path === '/size-unknown') {
       peer.response = [Buffer.from('HTTP/1.0 200 OK\r\n\r\n')];
+    } else if (path === '/informational' || path === '/size-informational') {
+      const body = 'received\r\n';
+      peer.response = [
+        Buffer.from('HTTP/1.1 103 Early Hints\r\nLink: </style.css>; rel=preload\r\n\r'),
+        Buffer.from('\nHTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: ' +
+          body.length + '\r\n\r\n' + (method === 'GET' ? body : '')),
+      ];
+    } else if (path === '/no-content') {
+      peer.response = [Buffer.from('HTTP/1.1 204 No Content\r\nETag: "empty"\r\n\r\n')];
+    } else if (path === '/bad-status') {
+      peer.response = [Buffer.from('HTTP/1.1 20X Invalid\r\n\r\n')];
     } else {
       assert.equal(path, '/missing');
       peer.response = [Buffer.from('HTTP/1.0 404 File not found\r\n\r\nmissing')];
@@ -2089,8 +2100,12 @@ async function checkFetch() {
   const large = await consoleCommand(fetch + '/large', 'at286% ');
   assert.equal(large.slice(large.indexOf('\r\n') + 2, -'at286% '.length), fetchLarge.toString('ascii'));
   await consoleCommand('echo $?', '\r\n0\r\n');
-  for (const [path, count] of [['/short', 3], ['/missing', 4], ['/overflow', 5]]) {
-    await consoleCommand(fetch + path, 'fetch: invalid or incomplete HTTP response');
+  for (const [path, count, expected] of [
+    ['/short', 3, 'fetch: invalid or incomplete HTTP response'],
+    ['/missing', 4, 'fetch: HTTP status 404'],
+    ['/overflow', 5, 'fetch: invalid or incomplete HTTP response'],
+  ]) {
+    await consoleCommand(fetch + path, expected);
     await consoleCommand('echo $?', '\r\n1\r\n');
     await waitFor('peer close handshake ' + path, () =>
       fetchSessions.size === count && [...fetchSessions.values()].every((peer) => peer.finished));
@@ -2199,6 +2214,19 @@ async function checkFetch() {
   console.log('Passed: fetch decodes split binary and 32-bit chunks, and keeps named output on framing errors.');
   await waitFor('chunked close handshakes', () =>
     fetchSessions.size === 45 && [...fetchSessions.values()].every(peer => peer.finished));
+  await consoleCommand(fetch + '/informational', '\r\nreceived\r\n');
+  await consoleCommand('echo $?', '\r\n0\r\n');
+  await consoleCommand(query + '/size-informational', '\r\n10\r\n');
+  await consoleCommand('echo $?', '\r\n0\r\n');
+  await consoleCommand('write /spool/no-content original', 'at286% ');
+  await consoleCommand('/spool/bin/fetch -o /spool/no-content http://10.0.2.2:' + fetchPort + '/no-content', 'at286% ');
+  await consoleCommand('echo $?', '\r\n0\r\n');
+  await consoleCommand('wc -c /spool/no-content', '\r\n0 /spool/no-content\r\n');
+  await consoleCommand(fetch + '/bad-status', 'fetch: invalid or incomplete HTTP response');
+  await consoleCommand('echo $?', '\r\n1\r\n');
+  await waitFor('status tests close handshakes', () =>
+    fetchSessions.size === 49 && [...fetchSessions.values()].every(peer => peer.finished));
+  console.log('Passed: fetch skips interim responses, publishes empty 204 output, and reports HTTP status errors.');
   await consoleCommand('mkdir /spool/fetch-directory', 'at286% ');
   for (const [destination, source] of [
     ['/etc/no-download', '/empty'],

@@ -11,6 +11,9 @@ DESCRIPTION
      fetch uses HTTP/1.1 to request a resource at a numeric IPv4
      address or a hostname with a DNS A record. The default
      port is 80. The body of a 200 response goes to standard output.
+     A 204 response succeeds with empty output. Informational responses
+     before the final response are skipped. HTTP errors report their
+     status code on standard error.
      Use -o file to replace a local file after the full response
      arrives. An incomplete response preserves the previous file.
      Use -o - to select standard output explicitly.
