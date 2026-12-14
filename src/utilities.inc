@@ -173,8 +173,6 @@ cmd_shell:
     call script_probe_function
     test ax, ax
     js .spool_here
-    mov [U(last_status)], ax
-    call script_check_failure
     jmp .spool_close_case
 .spool_here:
     call script_here_document
@@ -872,10 +870,14 @@ script_probe_function:
     push si
     call function_collect
     pop si
+    test ax, ax
+    js .done
+    mov [U(last_status)], ax
     ret
 .not_function:
     pop si
     mov ax, -1
+.done:
     ret
 %endif
 

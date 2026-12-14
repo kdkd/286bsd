@@ -185,6 +185,7 @@ shell_import "files_var_name", var_name
 shell_import "files_var_value", var_value
 shell_import "files_shell_arg_byte", shell_arg_byte
 shell_import "files_script_arms", script_arms
+shell_import "files_IF_CASE", IF_CASE
 shell_import "files_last_status", last_status
 shell_import "files_IF_EXPECT_THEN", IF_EXPECT_THEN
 shell_import "files_IF_SKIP", IF_SKIP

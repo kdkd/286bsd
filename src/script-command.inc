@@ -37,6 +37,23 @@ script_command:
     pop bx
     mov [U(script_results)+bx-2], ax
     ret
+.inline:
+    push ax
+    call script_probe_function
+    pop dx
+    cmp dl, 6
+    je .inline_end
+    test ax, ax
+    js short .keyword
+    ret
+.inline_end:
+    test ax, ax
+    jns .end_arm
+    call .ordinary
+.end_arm:
+    mov bx, [U(script_depth)]
+    or byte [U(script_arms)+bx-2], IF_CASE_PATTERN | IF_SKIP
+    ret
 .control:
     call script_prepare_control
     test ax, ax
@@ -45,12 +62,11 @@ script_command:
     je .condition
     cmp ax, 4
     je .status
-    cmp ax, 5
-    je .keyword
-    cmp ax, 6
-    je .inline_end
     cmp ax, 7
     je .capture_case
+    ; The remaining actions at or above 5 are case arm commands.
+    cmp ax, 5
+    jae .inline
 .failed:
     mov byte [U(script_stop)], 1
     ret
@@ -77,12 +93,6 @@ script_command:
     mov ax, [U(last_status)]
 .condition_return:
     ret
-.inline_end:
-    call .ordinary
-    mov bx, [U(script_depth)]
-    or byte [U(script_arms)+bx-2], IF_CASE_PATTERN | IF_SKIP
-    ret
-
 script_control_prefixes dw 'if','el','th','fi','ca','es',';;','fo','do','br','co','wh','un'
 script_control_prefixes_end:
 script_depth dw 0

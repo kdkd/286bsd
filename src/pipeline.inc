@@ -207,7 +207,7 @@ eval_note_return:
 
 eval_source_depth db 0
 eval_return_pending db 0
-eval_stream_space db "eval: no room for command text",13,10,0
+eval_stream_space db "eval: no space",13,10,0
 
 ; AX is the exit status. Carry denotes invalid pipeline syntax.
 ; Keep the samples on the stack so timed shell code can itself use time.

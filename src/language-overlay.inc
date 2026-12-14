@@ -10,7 +10,7 @@ overlay_function_store:
     call shell_store_var.with_value
     pop bx
     mov [bx], ax
-    ret
+    jmp script_check_failure
 %include "shell-glob.inc"
 %include "redirect-expand.inc"
 %include "substitute-parse.inc"

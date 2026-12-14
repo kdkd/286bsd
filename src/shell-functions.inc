@@ -116,7 +116,26 @@ overlay_function_collect:
     call skip_spaces
     jz .group_end
     cmp byte [si], '#'
+    je .group_end
+    cmp word [si], ';;'
     jne .scan
+    cmp byte [U(function_blocks)], 0
+    jne .scan
+    mov bx, [U(script_depth)]
+    test bx, bx
+    jz .scan
+    test byte [U(script_arms)+bx-2], IF_CASE
+    jz .scan
+    ; The case parser handles the rest of this physical line.
+    push di
+    mov di, si
+    xor ax, ax
+    mov cx, -1
+    repne scasb
+    stosb
+    pop di
+    mov [U(script_inline_next)], si
+    jmp .close
 .group_end:
     cmp byte [U(function_blocks)], 0
     je .close

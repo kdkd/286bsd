@@ -93,8 +93,9 @@ It inherits exported variables. Its exit status becomes $?.
 Use sh -s [ARG ...] to read commands from a redirected file or pipe.
 An inherited seekable descriptor reads from its current offset.
 In scripts or eval, define NAME() { COMMAND; } and call NAME [ARG ...].
-Close a multiline body on its own line. A body uses up to 1023 bytes
-of variable space. Calls keep $0 and restore the caller's arguments.
+In a case arm, the closing brace can precede the arm's ;;.
+A body uses up to 1023 bytes of shell variable space.
+Calls keep $0 and restore the caller's arguments.
 Variable assignments and directory changes take effect in the caller.
 Use return [STATUS] to finish a function, script, or sourced file.
 Use command NAME to bypass a function with that name.

@@ -104,6 +104,7 @@ shell_import "language_resolve_path", resolve_path
 shell_import "language_root_buffer_a", root_buffer_a
 shell_import "language_same", same
 shell_import "language_script_active", script_active
+shell_import "language_script_check_failure", script_check_failure
 shell_import "language_script_arg_bytes", script_arg_bytes
 shell_import "language_script_active", script_active
 shell_import "language_script_arg_count", script_arg_count

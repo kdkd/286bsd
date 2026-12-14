@@ -11506,6 +11506,21 @@ async function checkShellFunctions(serial) {
     'document () {', "  cat <<'STOP'", '}', '$1', 'STOP', '}',
     'echo piped | reader', 'producer | grep pipe', 'document literal',
     'document literal | cat',
+    'case yes in',
+    '  no) unused ()', '  {', '    echo unreachable', '  } ;;',
+    '  yes) selected ()', '  {', '    command echo "case:$1"', '  } ;;',
+    '  *) unused_again () { echo unreachable; } ;;',
+    'esac',
+    'selected two',
+    'type unused unused_again',
+    'case inline in inline) inline () { :; command echo inline-case; } ;; esac',
+    'inline',
+    'case last in last) last ()', '{', '  command echo last-case', '} ;; esac',
+    'last',
+    'set -e',
+    'case yes in', '  yes) false && echo unreachable ;;',
+    '  no) skipped_failure () { echo unreachable; } ;;', 'esac',
+    'set +e',
     'echo () { command echo "shadow:$1"; }',
     'echo one', 'command echo builtin', 'command echo functions-done', '',
   ].join('\n'));
@@ -11528,7 +11543,8 @@ async function checkShellFunctions(serial) {
       for (const line of ['work is a shell function', 'work', 'inside:2:two words:/usr/functions.sh',
         'step:1:two', 'step-exit:7:two words', 'outer:17:1:caller:kept', 'skipped-status:1',
         'branch-result:0', 'child-result:1', 'parent-result:0',
-        'piped', 'inside pipe', '$1', 'shadow:one', 'builtin']) {
+        'piped', 'inside pipe', '$1', 'case:two', 'unused: not found',
+        'unused_again: not found', 'inline-case', 'last-case', 'shadow:one', 'builtin']) {
         assert.ok(output.includes('\r\n' + line + '\r\n'), output);
       }
       assert.equal(output.split('\r\n$1\r\n').length, 2, output);
