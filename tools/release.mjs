@@ -701,6 +701,8 @@ async function packagePrograms(image, seed, names, {
       await command('man 1 gopher | head -n 4', '\r\nGOPHER(1)');
       await command('gopherd', '\r\nusage: gopherd ');
       await command('man 1 gopherd | head -n 4', '\r\nGOPHERD(1)');
+      await command('man 8 fingerd | head -n 4', '\r\nFINGERD(8)');
+      await command('man 8 timeserver | head -n 4', '\r\nTIMESERVER(8)');
     }
     const files = await command('ls -1 /usr/local/bin');
     for (const name of names) assert.ok(files.includes('\r\n' + name + '\r\n'), files);
@@ -844,6 +846,7 @@ async function packagePrograms(image, seed, names, {
       .split(/\s+/, 2).join(' ');
     await command('cksum /spool/midnight.z3', '\r\n' + storySum + ' /spool/midnight.z3\r\n');
     await command("echo '6 + 8' | xargs expr", '\r\n14\r\n');
+    await command(String.raw`expr '--srcdir=/usr/probe' : '[^=]*=\(.*\)'`, '\r\n/usr/probe\r\n');
     await command('cksum /spool/midnight.z3', '\r\n' + storySum + ' /spool/midnight.z3\r\n');
     const usage = await command('df -i /spool');
     const fields = usage.split('\r\n').find(row => row.startsWith('usrfs '))?.split(/\s+/);
