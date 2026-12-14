@@ -645,3 +645,15 @@ at286% echo $?
 
 A 57-byte name also failed, reporting the 56-byte filesystem limit.
 The temporary executable was removed after the test.
+
+A Mac build using the DOS-hosted GCC IA-16 ran Lua on the same AT.
+
+at286% /usr/at-lua-ia16 /usr/at-lua-ia16.lua
+Lua 1.0 on 286BSD
+2.5
+sum = 286
+at286% echo $?
+0
+
+The test removed the downloaded interpreter and script after checking
+the result.
