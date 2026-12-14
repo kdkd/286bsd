@@ -588,8 +588,10 @@ function writeSourceTree(fd, {
     file('README.md', '/usr/src/README.md');
     const fullDocs = !embeddedShell || cfWide;
     tree('docs', '/usr/src/docs', path => {
-      // The release already carries the captured terminal session alongside its images.
-      if (portBin && path === '/usr/src/docs/ibm-at-transcript.txt') return false;
+      // Packaged hardware test records are available alongside the images.
+      if (portBin && (path === '/usr/src/docs/at-demo.md' || path === '/usr/src/docs/ibm-at-transcript.txt')) {
+        return false;
+      }
       return fullDocs || path === '/usr/src/docs/command-tour.md';
     });
     tree('src', '/usr/src/sys/kern', path => path !== '/usr/src/sys/kern/BSDmakefile.server');
