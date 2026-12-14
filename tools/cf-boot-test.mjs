@@ -6454,7 +6454,7 @@ async function checkMakeSyntax(serial) {
     await command('cat /spool/make-redirect.out', 'streamed first line');
     await command('make -f /spool/make-comment-large.mk',
       '\r\nnested rule\r\n[# literal] one  two\r\n');
-    const tooLarge = await command('make -f /spool/make-over-limit.mk', 'make: bad or missing rule');
+    const tooLarge = await command('make -f /spool/make-over-limit.mk', 'make: manifest too large');
     assert.doesNotMatch(tooLarge, /invalid rule ran/);
     await command('echo $?', '\r\n1\r\n');
     const steps = longTargets.map((_, i) => '\r\nstep-' + i).join('') + '\r\n';
@@ -7064,7 +7064,11 @@ async function checkMakeIncludes(serial) {
     ['mk-fragment.c', 'int main(void){return MAKE_TEST + SECOND_FLAG;}\n'],
     ['mk-missing', '/spool/from-fragments:\n\t@write /spool/from-fragments no\n.include "unavailable.mk"\n'],
     ['mk-cycle', '.include "mk-cycle"\n'],
-    ['mk-long', '.include "mk-padded"\n.include "mk-padded"\n'],
+    ['mk-long', '.include "mk-values"\n.include "mk-values"\n'],
+    ['mk-values', 'SPARE=value for a fragment that exceeds the combined manifest limit\n'.repeat(13)],
+    ['mk-comment-fragments', '.include "mk-padded"\n.include "mk-padded"\n' +
+      'RESULT=ready \\\n # end of assignment\nRESULT+=now\n' +
+      'all:\n\t@echo $(RESULT) # recipe comment\n'],
     ['mk-padded', '# 286BSD make fragment used to test the total manifest length\n'.repeat(13)],
     ['mk-at-limit', atLimit],
     ['mk-cli-limit', assignmentAtLimit],
@@ -7094,7 +7098,9 @@ async function checkMakeIncludes(serial) {
     await command('make', 'cc: wrote /spool/from-fragments');
     await command('make -f /spool/mk-at-limit', '\r\nmanifest at limit\r\n');
     await command('make -f /spool/mk-comment-over-limit', '\r\nmanifest at limit\r\n');
-    await command('make -f /spool/mk-cli-limit VALUE=overflow', 'make: bad or missing rule');
+    const preview = await command('make -f /spool/mk-comment-fragments -n', ' # recipe comment');
+    assert.match(preview, /\r\necho ready +now # recipe comment\r\n/);
+    await command('make -f /spool/mk-cli-limit VALUE=overflow', 'make: manifest too large');
     await command('echo $?', '\r\n1\r\n');
     await command('make -f /spool/mk-cli-limit', '\r\nmanifest at limit\r\n');
     await command('make -f /spool/mk-opt', '\r\noptional -D SECOND_FLAG\r\n');
@@ -7127,7 +7133,11 @@ async function checkMakeIncludes(serial) {
       await command('make ' + options, 'usage: make');
       await command('echo $?', '\r\n1\r\n');
     }
-    for (const name of ['mk-missing', 'mk-cycle', 'mk-long', 'mk-over-limit', 'mk-opt-cycle', 'mk-opt-bad', 'mk-angle-bad']) {
+    for (const name of ['mk-long', 'mk-over-limit']) {
+      await command('make -f /spool/' + name, 'make: manifest too large');
+      await command('echo $?', '\r\n1\r\n');
+    }
+    for (const name of ['mk-missing', 'mk-cycle', 'mk-opt-cycle', 'mk-opt-bad', 'mk-angle-bad']) {
       await command('make -f /spool/' + name, 'make: bad or missing rule');
       await command('echo $?', '\r\n1\r\n');
     }

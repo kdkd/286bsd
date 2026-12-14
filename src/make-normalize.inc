@@ -20,6 +20,7 @@ make_system_paths equ make_search_paths+MAKE_PATH_BYTES
 ; SI is an explicit filename or zero for the default lookup.
 ; DI points to command-line assignments and the requested target.
 overlay_make_load_manifest:
+    mov byte [U(make_manifest_full)], 0
     mov word [U(make_cli_start)], 0
     push si
     mov si, di
@@ -137,7 +138,7 @@ overlay_make_load_manifest:
     mov ax, di
     add ax, cx
     cmp ax, U(make_manifest_buffer)+MAKE_MANIFEST_MAX
-    ja .read_error
+    ja .full
     mov [U(make_cli_start)], di
     mov si, U(world_queue)
     rep movsb
@@ -202,10 +203,18 @@ overlay_make_load_manifest:
     jb .query
     mov dx, U(ok)
     jmp ok
+.full:
+    inc byte [U(make_manifest_full)]
 .read_error:
     pop di
-    jmp make_rule_error
+    cmp byte [U(make_manifest_full)], 0
+    je make_rule_error
+    say make_manifest_limit
+    mov ax, 1
+    ret
 
+make_manifest_full db 0
+make_manifest_limit db "make: manifest too large",13,10,0
 make_main_target db ".MAIN",0
 
 %include "make-first.inc"
@@ -657,6 +666,7 @@ make_compact_manifest:
 .done:
     ret
 .full:
+    inc byte [U(make_manifest_full)]
     stc
     ret
 
@@ -673,6 +683,8 @@ make_manifest_line:
     inc si
     jmp .leading
 .directive:
+    cmp byte [si], '#'
+    je .comment_line
     pusha
     add bx, di
     push word [bx]
@@ -806,6 +818,13 @@ make_manifest_line:
     mov si, U(make_include_newline)
     mov cx, 1
     jmp .append
+.comment_line:
+    cmp word [U(make_condition_disabled)], 0
+    jne .done
+    ; A comment still ends a preceding backslash continuation.
+    mov si, U(make_include_newline)
+    mov cx, 1
+    jmp .append
 .ordinary:
     cmp word [U(make_condition_disabled)], 0
     jne .done
@@ -815,12 +834,14 @@ make_manifest_line:
     mov ax, di
     add ax, cx
     cmp ax, U(make_manifest_buffer)+MAKE_MANIFEST_MAX
-    ja .bad
+    ja .overflow
     rep movsb
     mov [U(make_output_end)], di
 .done:
     clc
     ret
+.overflow:
+    inc byte [U(make_manifest_full)]
 .bad:
     stc
     ret

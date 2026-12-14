@@ -84,7 +84,7 @@ export const shellBuildEnd = define('CF_SHELL_BUILD_END');
 export const legacyShellBuildLba = 3824;
 const oldFixedLibraryLba = 638;
 const buildLimits = new Map([[632, oldFixedLibraryLba], [1472, 1484], [1473, languageLba],
-  [legacyShellBuildLba, shellBuildEnd], [shellBuildLba, shellBuildEnd]]);
+  [legacyShellBuildLba, shellBuildEnd], [3823, shellBuildEnd], [shellBuildLba, shellBuildEnd]]);
 export const netEditorLba = define('CF_SHELL_NET_EDIT_LBA');
 export const atEditorLba = define('CF_SHELL_AT_EDIT_LBA');
 const legacyNetAssemblerLba = 592;
