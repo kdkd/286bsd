@@ -111,11 +111,12 @@ export const logPayloadBytes = define('LOG_COUNT') * define('LOG_RECORD_BYTES');
 export const moveLba = define('CF_MOVE_LBA');
 export const filterLba = define('CF_SHELL_FILTER_LBA');
 const pagerLba = define('CF_SHELL_PAGER_LBA');
-const filesOverlayLba = define('CF_SHELL_FILES_LBA');
-const pagerLimits = new Map([[883, rootLba], [1440, filesOverlayLba],
-  [1439, filesOverlayLba], [pagerLba, filesOverlayLba]]);
+const pagerEnd = define('CF_SHELL_PAGER_END');
+export const filesOverlayLba = define('CF_SHELL_FILES_LBA');
+const pagerLimits = new Map([[883, rootLba], [1440, pagerEnd],
+  [1439, pagerEnd], [pagerLba, pagerEnd]]);
 const filterPlacements = new Map([[1408, 1440], [1407, 1439], [filterLba, pagerLba]]);
-const filesLimits = new Map([[113, bootLba], [filesOverlayLba, languageLba]]);
+const filesLimits = new Map([[113, bootLba], [1455, languageLba], [filesOverlayLba, shellBuildLba]]);
 export const moveMagic = Buffer.from('286BSD-MOVE-v1\0');
 export const moveChecksumOffset = 16;
 
@@ -159,8 +160,8 @@ if ((groupFiles + 1) * recordBytes !== sectorBytes ||
     libraryLba <= shellLba || libraryLba >= shellEnd ||
     atEditorLba < rootSourceLba || atEditorLba >= pipelineLba ||
     pipelineLba >= storageLba || storageLba + storageOverlaySectors > filterLba ||
-    filterLba < rootSourceLba || filterLba >= pagerLba || pagerLba >= filesOverlayLba ||
-    filesOverlayLba >= languageLba || shellBuildLba < sourceLba || shellBuildLba >= shellBuildEnd ||
+    filterLba < rootSourceLba || filterLba >= pagerLba || pagerLba >= pagerEnd ||
+    pagerEnd > languageLba || filesOverlayLba <= sourceLba || filesOverlayLba >= shellBuildLba || shellBuildLba >= shellBuildEnd ||
     shellBuildEnd > spoolLba - 2 * rootBankSectors ||
     maxFileBytes !== extentSectors * sectorBytes - 1 ||
     spoolLba + groupSectors > minSpoolSectors ||
@@ -366,7 +367,7 @@ export function shellBinary(image) {
         if (lba + count > pagerLimits.get(lba)) throw new Error('Invalid pager overlay extent');
       } else if (label === 'shell_files_overlay') {
         lba = files;
-        const limit = lba === filesOverlayLba ? Math.min(build, extra) : filesLimits.get(lba);
+        const limit = lba === 1455 ? Math.min(build, extra) : filesLimits.get(lba);
         if (lba + count > limit) throw new Error('Invalid file command overlay extent');
       } else if (label === 'shell_as_storage_overlay') {
         if (count > storageOverlaySectors) throw new Error('Invalid assembler storage overlay extent');

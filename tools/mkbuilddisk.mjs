@@ -587,13 +587,10 @@ function writeSourceTree(fd, {
     }
   } else {
     file('README.md', '/usr/src/README.md');
-    const fullDocs = !embeddedShell || cfWide;
     tree('docs', '/usr/src/docs', path => {
+      if (!cfWide) return path === '/usr/src/docs/command-tour.md';
       // Packaged hardware test records are available alongside the images.
-      if (portBin && (path === '/usr/src/docs/at-demo.md' || path === '/usr/src/docs/ibm-at-transcript.txt')) {
-        return false;
-      }
-      return fullDocs || path === '/usr/src/docs/command-tour.md';
+      return !portBin || (path !== '/usr/src/docs/at-demo.md' && path !== '/usr/src/docs/ibm-at-transcript.txt');
     });
     tree('src', '/usr/src/sys/kern', path => path !== '/usr/src/sys/kern/BSDmakefile.server');
     if (shellIncludes.length) tree('examples', '/usr/src/examples');

@@ -923,9 +923,9 @@ administration tools share one area. Each group is read and verified when invoke
 clears that area on return. A damaged group reports an error and leaves
 the shell usable.
 The assembler and shell language groups sit before the source index.
-The build commands and compiler library have separate disk extents.
-All command overlays share a 15,360-byte window on the
-server and AT images. The compiler also loads library support into its
+The file and build commands follow the source data. The compiler
+library has its own extent. All command overlays share a 16 KiB
+window on the server and AT images. The compiler also loads library support into its
 read buffer while building a program.
 Use this layout with `CF_NET=1` for the server or `CF_VT_SWAP=1` for the
 low-memory AT build.

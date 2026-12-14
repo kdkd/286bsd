@@ -375,11 +375,19 @@ pack_shell:
     jb pack_bad_link
     cmp dx, SRCFS_LBA
     jbe .allowed
+    cmp bx, pack_files_slot-pack_overlay_names
+    je .high_files
     cmp bx, pack_make_slot-pack_overlay_names
     jne pack_bad_link
     cmp ax, CF_SHELL_BUILD_LBA
     jne pack_bad_link
     cmp dx, CF_SHELL_BUILD_END
+    ja pack_bad_link
+    jmp short .allowed
+.high_files:
+    cmp ax, CF_SHELL_FILES_LBA
+    jne pack_bad_link
+    cmp dx, CF_SHELL_BUILD_LBA
     ja pack_bad_link
 .allowed:
     pop dx
@@ -805,7 +813,8 @@ pack_overlay_names dw pack_cc_name
 pack_editor_slot   dw pack_editor_name, pack_filters_name, pack_admin_name
                    dw pack_as_name, pack_language_name, pack_library_name
 pack_make_slot     dw pack_make_name
-                   dw pack_pager_name, pack_files_name, pack_storage_name, pack_pipeline_name
+                   dw pack_pager_name
+pack_files_slot    dw pack_files_name, pack_storage_name, pack_pipeline_name
 
 %ifdef CF_RAW_SLOT_TOOL
 pack_link_magic db "286BSD-CF-LINK3",0

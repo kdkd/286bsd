@@ -24,13 +24,13 @@ This leaves a 16 KiB command overlay window, including the native C compiler.
 The pipeline overlay starts at partition sector 1400. The assembler's
 storage overlay starts at partition sector 1402, followed
 by the filters at sector 1405.
-The split shell loads `ls` and the pager from partition sector 1437 and
-file commands such as `cp`, `mv`, and `tee` from sector 1455.
+The split shell loads `ls` and the pager from partition sector 1437.
 The language overlay starts at sector 1478, the assembler at 1510, and
-the source index at 1539. The make overlay has its
-own extent at sector 3823, before the extra root banks. Both the
+the source index at 1539. The file commands start at sector 3791 and
+the make overlay at sector 3823, before the extra root banks. Both the
 workstation and server use this layout. Split images with the smaller
-spool use an 8 MiB partition to leave room for the development tree.
+spool use an 8 MiB partition and include the command tour and manuals.
+The release archive also includes the full project documentation.
 The space before the boot image at sector 128 is reserved for worker swap.
 The console shell can still open saved homes and `/spool` when the
 installed root files are from an earlier build. The partition

@@ -195,9 +195,9 @@ file_probe_disk:
     jbe .print
 .mz_magic:
     cmp cx, 28
-    jb .text
+    jb .media_magic
     cmp word [si], 'MZ'
-    jne .text
+    jne .media_magic
     mov ax, [si+2]              ; Bytes in a partial final DOS page.
     cmp ax, 511
     ja .text
@@ -234,6 +234,9 @@ file_probe_disk:
 .mz_executable:
     mov dx, U(file_mz)
     jmp .print
+.media_magic:
+    call file_media_magic
+    jnc .print
 .text:
     mov dx, U(file_binary)
 .char:
@@ -254,6 +257,122 @@ file_probe_disk:
 .print:
     mov si, dx
     jmp overlay_file.print
+
+; Keep SI and CX available for the text scan when no signature matches.
+file_media_magic:
+    cmp cx, 12
+    jb .prefixes
+    cmp word [si], 'RI'
+    jne .bmp
+    cmp word [si+2], 'FF'
+    jne .prefixes
+    cmp word [si+8], 'WA'
+    jne .avi
+    cmp word [si+10], 'VE'
+    mov dx, U(file_wave)
+    je .match
+.avi:
+    cmp word [si+8], 'AV'
+    jne .prefixes
+    cmp word [si+10], 'I '
+    mov dx, U(file_avi)
+    je .match
+    jmp .prefixes
+.bmp:
+    cmp cx, 26
+    jb .prefixes
+    cmp word [si], 'BM'
+    jne .prefixes
+    mov ax, [si+6]
+    or ax, [si+8]
+    or ax, [si+16]
+    jnz .prefixes
+    mov ax, [si+14]
+    cmp ax, 12
+    jb .prefixes
+    cmp ax, 124
+    ja .prefixes
+    add ax, 14
+    cmp word [si+12], 0
+    jne .bmp_match
+    cmp [si+10], ax
+    jb .prefixes
+.bmp_match:
+    mov dx, U(file_bmp)
+.match:
+    clc
+    ret
+.prefixes:
+    push es
+    push ds
+    pop es
+    mov di, U(file_prefixes)
+.next:
+    xor bx, bx
+    mov bl, [di]
+    inc di
+    test bx, bx
+    jz .missing
+    cmp cx, bx
+    jb .advance
+    push cx
+    push si
+    push di
+    mov cx, bx
+    repe cmpsb
+    pop di
+    pop si
+    pop cx
+    je .found
+.advance:
+    lea di, [bx+di+2]
+    jmp .next
+.found:
+    mov dx, [bx+di]
+    pop es
+    clc
+    ret
+.missing:
+    pop es
+    stc
+    ret
+
+; Prefix length, prefix bytes and description pointer.
+file_prefixes:
+    db 8, 0x89, "PNG", 13, 10, 26, 10
+    dw U(file_png)
+    db 6, "GIF87a"
+    dw U(file_gif87)
+    db 6, "GIF89a"
+    dw U(file_gif89)
+    db 3, 0xff, 0xd8, 0xff
+    dw U(file_jpeg)
+    db 4, "II", 42, 0
+    dw U(file_tiff_le)
+    db 4, "MM", 0, 42
+    dw U(file_tiff_be)
+    db 7, "%PDF-1."
+    dw U(file_pdf)
+    db 7, "%PDF-2."
+    dw U(file_pdf)
+    db 5, "OggS", 0
+    dw U(file_ogg)
+    db 4, "fLaC"
+    dw U(file_flac)
+    db 0
+
+file_png db "PNG image data",13,10,0
+file_gif87 db "GIF image data, version 87a",13,10,0
+file_gif89 db "GIF image data, version 89a",13,10,0
+file_jpeg db "JPEG image data",13,10,0
+file_tiff_le db "TIFF image data, little-endian",13,10,0
+file_tiff_be db "TIFF image data, big-endian",13,10,0
+file_pdf db "PDF document",13,10,0
+file_ogg db "Ogg data",13,10,0
+file_flac db "FLAC audio data",13,10,0
+file_wave db "RIFF WAVE audio data",13,10,0
+file_avi db "RIFF AVI video data",13,10,0
+file_bmp db "PC bitmap image data",13,10,0
 
 file_brief db 0
 file_status db 0

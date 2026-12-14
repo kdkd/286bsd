@@ -152,13 +152,13 @@ cf_shell_magic_end:
 %if shell_pager_overlay_lba != CF_SHELL_PAGER_LBA
     %error Invalid pager overlay extent
 %endif
-%if shell_pager_overlay_lba+shell_pager_overlay_sectors > CF_SHELL_FILES_LBA
+%if shell_pager_overlay_lba+shell_pager_overlay_sectors > CF_SHELL_PAGER_END
     %error Invalid pager overlay extent
 %endif
 %if shell_files_overlay_lba != CF_SHELL_FILES_LBA
     %error Invalid file command overlay extent
 %endif
-%if shell_files_overlay_lba+shell_files_overlay_sectors > CF_SHELL_LANGUAGE_LBA
+%if shell_files_overlay_lba+shell_files_overlay_sectors > CF_SHELL_BUILD_LBA
     %error Invalid file command overlay extent
 %endif
 %ifdef CF_VT_SWAP

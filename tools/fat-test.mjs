@@ -41,6 +41,26 @@ const cmpPositions = [65540, 69632];
 const boundary = large.subarray(0, 32767);
 const edited = boundary.subarray(0, 513).toString('latin1') + '\0'.repeat(1026) + 'Z';
 
+const mediaFiles = [
+  ['IMAGE.PNG', Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex'), 'PNG image data'],
+  ['IMAGE.JPG', Buffer.from('ffd8ffe000104a46494600', 'hex'), 'JPEG image data'],
+  ['IMAGE.GIF', 'GIF89a', 'GIF image data, version 89a'],
+  ['OLD.GIF', 'GIF87a', 'GIF image data, version 87a'],
+  ['INTEL.TIF', Buffer.from('49492a0008000000', 'hex'), 'TIFF image data, little-endian'],
+  ['MOTOROLA.TIF', Buffer.from('4d4d002a00000008', 'hex'), 'TIFF image data, big-endian'],
+  ['BOOK.PDF', '%PDF-1.7\n', 'PDF document'],
+  ['TRACK.OGG', Buffer.from('4f67675300', 'hex'), 'Ogg data'],
+  ['TRACK.FLC', 'fLaC\0', 'FLAC audio data'],
+  ['TRACK.WAV', Buffer.from('524946462400000057415645', 'hex'), 'RIFF WAVE audio data'],
+  ['MOVIE.AVI', Buffer.from('524946462400000041564920', 'hex'), 'RIFF AVI video data'],
+  ['BITMAP.BMP', Buffer.from('424d3a000000000000003600000028000000010000000100000001001800' +
+    '00000000040000000000000000000000000000000000000000000000', 'hex'), 'PC bitmap image data'],
+  ['SHORT.PNG', Buffer.from('89504e47', 'hex'), 'binary data'],
+  ['BITMAP.TXT', 'BM is an ordinary text prefix.\n', 'text'],
+  ['SOUND.TXT', 'RIFF is an ordinary text prefix.\n', 'text'],
+  ['SHORT.GIF', 'GIF89', 'text'],
+];
+
 function writeDos(data) {
   const fd = openSync(disk, 'r+');
   try {
@@ -235,6 +255,12 @@ function fixture() {
     execFileSync('mcopy', ['-i', dosImage, executable, '::/DOCS/DOS.EXE']);
     writeFileSync(executable, header.subarray(0, 30));
     execFileSync('mcopy', ['-i', dosImage, executable, '::/DOCS/SHORT.EXE']);
+    execFileSync('mmd', ['-i', dosImage, '::/TYPES']);
+    for (const [name, data] of mediaFiles) {
+      const sample = join(scratch, name);
+      writeFileSync(sample, data);
+      execFileSync('mcopy', ['-i', dosImage, sample, '::/TYPES/' + name]);
+    }
     const keys = join(scratch, 'keys.bin');
     const bytes = Buffer.alloc(1536);
     bytes.set([4, 255], 511);
@@ -492,6 +518,10 @@ try {
           '\r\ntext\r\n286BSD native i286 executable\r\n');
         await command('file -b /mnt/dos/DOCS/DOS.EXE /mnt/dos/DOCS/SHORT.EXE',
           '\r\nDOS MZ executable\r\nbinary data\r\n');
+        for (const [name, , description] of mediaFiles) {
+          await command('file -b /mnt/dos/TYPES/' + name, '\r\n' + description + '\r\n');
+        }
+        console.log('Passed: file recognizes media signatures and distinguishes short headers and text prefixes.');
         await command('write /root/dos-exe.c int main(void){return execl("/mnt/dos/DOCS/EXEC.BIN","exec","fat",0);}', 'at286% ');
         await command('cc /root/dos-exe.c', 'bytes of 80286 code');
         await command('./a.out', '\r\nFAT replacement\r\n');
