@@ -815,6 +815,8 @@ SPOOL_LIST_USR_MTIME equ 30
     %define BOOT_MESSAGE_COUNT 20
 %elifdef CF_ROOT
     %define BOOT_MESSAGE_COUNT 13
+%elifdef FLOPPY_STORE
+    %define BOOT_MESSAGE_COUNT 14
 %else
     %define BOOT_MESSAGE_COUNT 12
 %endif

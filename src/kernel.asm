@@ -1456,6 +1456,9 @@ timer:
 %ifdef CF_ROOT
     call disk_tick
 %endif
+%ifdef FLOPPY_STORE
+    call fd_tick
+%endif
 .poll:
     call net_poll
     call wake_sleepers

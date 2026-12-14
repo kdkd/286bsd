@@ -41,6 +41,8 @@ a 1.44 MB floppy as a raw image, then boot from that disk. Both images
 start the AT kernel from a boot sector assembled inside 286BSD. The
 base filesystem is read-only. On a writable disk, `sync` or `halt`
 saves small files in `/tmp` and the account homes for the next boot.
+Manual pages and sample sources load from the floppy when opened.
+Run `make run-floppy` to try the 1.44 MB disk in QEMU.
 
 [Floppy storage details](docs/cf-storage.md#writable-floppy-snapshots)
 

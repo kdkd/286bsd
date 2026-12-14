@@ -38,6 +38,13 @@
 %endif
 
 proc_src_mount:
+%ifdef FLOPPY_STORE
+    call src_mount
+    jc syscall.invalid
+    jmp sys_return
+
+src_mount:
+%endif
 %ifdef CF_READ_ONLY_CACHE
     call cf_ro_invalidate
 %endif
@@ -153,9 +160,17 @@ proc_src_mount:
 %endif
     mov ax, bx
     mov [src_count], ax
+%ifdef FLOPPY_STORE
+    clc
+    ret
+.invalid:
+    stc
+    ret
+%else
     jmp sys_return
 .invalid:
     jmp syscall.invalid
+%endif
 
 ; Read the header at DX into ES:DI and return DI at its start.
 src_read_header:

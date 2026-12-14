@@ -351,6 +351,9 @@ proc_reboot:
     call disk_sync
     jc syscall.invalid
 .ready:
+%ifdef FLOPPY_STORE
+    call fd_motor_off
+%endif
     cmp word [bp+F_BX], 0
     je .reset
     mov si, halt_msg

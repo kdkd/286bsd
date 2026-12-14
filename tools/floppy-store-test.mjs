@@ -4,6 +4,7 @@ import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from '
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
+import { sourceLba } from './cf-layout.mjs';
 
 const [qemu = 'qemu-system-i386', ...images] = process.argv.slice(2);
 assert.ok(images.length, 'Usage: node tools/floppy-store-test.mjs QEMU FLOPPY [...]');
@@ -39,7 +40,8 @@ async function boot(image, readonly, commands) {
   }
 
   try {
-    await prompt('fd0: floppy snapshots mounted on /tmp and homes');
+    await prompt('fd0: read-only source catalog mounted');
+    assert.ok(output.includes('fd0: floppy snapshots mounted on /tmp and homes'), output);
     assert.match(output, /real memory  = (639|640) KiB conventional \(BIOS\)/);
     assert.match(output, /extended memory = 0 KiB \(BIOS\)/);
     await commands(async (line, fragment = 'at286% ') => {
@@ -60,8 +62,12 @@ for (const input of images) {
     copyFileSync(input, image);
     const original = readFileSync(image);
     await boot(image, false, async command => {
+      await command('man yes', 'yes - be repetitively affirmative');
+      await command('cc -o /tmp/rot13 /usr/src/ports/rot13.c', 'cc: wrote /tmp/rot13');
+      await command('echo 286BSD | /tmp/rot13', '\r\n286OFQ\r\n');
       await command('write /tmp/floppy-proof shared file from generation one');
       await command('write /root/floppy-proof private file from generation one');
+      await pause(2200);
       await command('sync');
       await command('echo $?', '\r\n0\r\n');
       await command('diskctl', 'Shared /tmp backed by floppy snapshots. Disk generation 1');
@@ -77,6 +83,8 @@ for (const input of images) {
     const saved = readFileSync(image);
     const bootEnd = (bootSectors + 1) * sectorBytes;
     assert.ok(saved.subarray(0, bootEnd).equals(original.subarray(0, bootEnd)), 'The boot area changed');
+    const catalogStart = (bootSectors + sourceLba) * sectorBytes;
+    assert.ok(saved.subarray(catalogStart).equals(original.subarray(catalogStart)), 'The source catalog changed');
     await boot(image, true, async command => {
       await command('cat /tmp/floppy-proof', '\r\nshared file from generation two\r\n');
       await command('write /tmp/floppy-proof rejected write');
@@ -94,7 +102,7 @@ for (const input of images) {
       await command('cat /tmp/floppy-proof', '\r\nshared file from generation one\r\n');
       await command('cat /root/floppy-proof', '\r\nprivate file from generation one\r\n');
     });
-    console.log('Passed floppy persistence, write protection, and snapshot fallback on ' + input);
+    console.log('Passed floppy catalog reads, persistence, write protection, and snapshot fallback on ' + input);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

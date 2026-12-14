@@ -31,6 +31,7 @@ SOURCE_FILE ?= build/286SRC.NSK
 AT_SOURCE_FILE ?= build/AT286SRC.NSK
 TREE_FILE ?= build/286TREE.NSK
 MINI_TREE_FILE ?= build/286MINI.NSK
+FLOPPY_IMG ?= build/286AT144.IMG
 ifeq ($(CF_SPLIT_SHELL),1)
 CF_SUFFIX = -SPLIT
 CF_LISTING_SUFFIX = -split
@@ -505,7 +506,7 @@ build/boot-at-test.img: src/boot-test.asm build/286AT.COM
 build/boot-at-1200.img: src/boot-test.asm build/286AT.COM
 	$(NASM) -f bin -DFLOPPY_1200=1 '-DCOM_PAYLOAD="build/286AT.COM"' -o $@ $<
 
-.PHONY: floppy-images test-floppy-store
+.PHONY: floppy-images run-floppy test-floppy-store
 floppy-images: build/286AT120.IMG build/286AT144.IMG
 
 build/286ATFD120.COM: FLOPPY_SECTORS_PER_TRACK = 15
@@ -513,14 +514,22 @@ build/286ATFD144.COM: FLOPPY_SECTORS_PER_TRACK = 18
 build/286ATFD120.COM build/286ATFD144.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-at.inc | build
 	$(NASM) -DNO_NIC=1 -DFLOPPY_STORE=$(FLOPPY_SECTORS_PER_TRACK) '-DSHELL_INCLUDE="shell-at.inc"' -I src/ -I build/ -f bin -o $@ $<
 
-build/286AT120.IMG: src/boot-test.asm src/floppy-defs.inc build/286ATFD120.COM
-	$(NASM) -I src/ -f bin -DFLOPPY_STORE=1 -DFLOPPY_1200=1 '-DCOM_PAYLOAD="build/286ATFD120.COM"' -o $@ $<
+build/floppy-tree.nsk: tools/mkbuilddisk.mjs tools/cf-layout.mjs src/abi.inc src/cf-boot-defs.inc $(wildcard ports/* manuals/* vendor/freebsd-2.2.8/bin/*/* vendor/freebsd-2.2.8/usr.bin/*/*) | build
+	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
+	    $(NODE) tools/mkbuilddisk.mjs --tree "$$scratch/tree.nsk" && mv "$$scratch/tree.nsk" $@
 
-build/286AT144.IMG: src/boot-test.asm src/floppy-defs.inc build/286ATFD144.COM
-	$(NASM) -I src/ -f bin -DFLOPPY_STORE=1 '-DCOM_PAYLOAD="build/286ATFD144.COM"' -o $@ $<
+build/286AT120.IMG: src/boot-test.asm src/abi.inc src/floppy-defs.inc build/286ATFD120.COM build/floppy-tree.nsk
+	$(NASM) -I src/ -f bin -DFLOPPY_STORE=1 -DFLOPPY_1200=1 '-DFLOPPY_SOURCE="build/floppy-tree.nsk"' '-DCOM_PAYLOAD="build/286ATFD120.COM"' -o $@ $<
+
+build/286AT144.IMG: src/boot-test.asm src/abi.inc src/floppy-defs.inc build/286ATFD144.COM build/floppy-tree.nsk
+	$(NASM) -I src/ -f bin -DFLOPPY_STORE=1 '-DFLOPPY_SOURCE="build/floppy-tree.nsk"' '-DCOM_PAYLOAD="build/286ATFD144.COM"' -o $@ $<
 
 test-floppy-store: floppy-images
 	$(NODE) tools/floppy-store-test.mjs "$(QEMU)" build/286AT120.IMG build/286AT144.IMG
+
+run-floppy: $(FLOPPY_IMG)
+	$(QEMU) -machine isapc -cpu 486 -m 1M -boot a -no-reboot -monitor none \
+	    -drive 'file=$(FLOPPY_IMG),if=floppy,format=raw' -serial stdio
 
 run: all
 	$(QEMU) $(QEMU_AT) $(QEMU_NET) $(QEMU_DISK) -drive file=build/boot-test.img,if=floppy,format=raw,readonly=on -serial stdio

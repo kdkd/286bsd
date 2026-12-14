@@ -7,6 +7,9 @@ org 0x7c00
 %ifdef FLOPPY_STORE
     %include "floppy-defs.inc"
 %endif
+%ifdef FLOPPY_SOURCE
+    %include "abi.inc"
+%endif
 %ifdef FLOPPY_1200
     %define FLOPPY_TRACK_SECTORS 15
     %define FLOPPY_SECTORS 2400
@@ -105,6 +108,10 @@ payload_end:
     %endif
 times FD_BOOT_SECTORS*512-($-$$) db 0
 db FD_VOLUME_MAGIC,0
+%endif
+%ifdef FLOPPY_SOURCE
+times (FD_BOOT_SECTORS+SRCFS_LBA)*512-($-$$) db 0
+incbin FLOPPY_SOURCE
 %endif
 times FLOPPY_SECTORS*512-($-$$) db 0
 %endif

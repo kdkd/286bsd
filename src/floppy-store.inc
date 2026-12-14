@@ -41,6 +41,10 @@ fd_boot:
     mov si, fd_boot_unavailable
     jc .log
     mov si, fd_boot_mounted
+    call boot_log
+    call src_mount
+    jc .done
+    mov si, fd_source_mounted
 .log:
     call boot_log
 .done:
@@ -96,8 +100,11 @@ fd_transfer:
     push ax
     mov al, FD_IRQ_MASK
     out 0x21, al
+    cmp byte [fd_motor_seconds], 0
+    jne .started
     call fd_start
     jc .controller_error
+.started:
     cmp byte [fd_operation], 0x30
     jne .block
     call fd_check_marker
@@ -108,16 +115,15 @@ fd_transfer:
     inc word [fd_lba]
     dec word [fd_blocks]
     jnz .block
+    mov byte [fd_motor_seconds], 2
     clc
     jmp .stop
 .controller_error:
+    call fd_motor_off
     stc
 .stop:
     mov al, 6
     out 0x0a, al
-    mov dx, FD_DOR
-    mov al, 0x0c
-    out dx, al
     pop ax
     out 0x21, al
     jmp .done
@@ -183,6 +189,11 @@ fd_rewind:
     ret
 
 fd_sector:
+    cmp byte [fd_operation], 0x30
+    jne .geometry
+    call fd_media_changed
+    jc .bad
+.geometry:
     mov ax, [fd_lba]
     xor dx, dx
     mov bx, FLOPPY_STORE
@@ -213,10 +224,8 @@ fd_sector:
     mov bl, 0x46
     cmp byte [fd_operation], 0x30
     jne .dma
-    mov dx, FD_DIR
-    in al, dx
-    test al, 0x80
-    jnz .bad
+    call fd_media_changed
+    jc .bad
     mov byte [fd_command], 0x45
     mov bl, 0x4a
     mov si, [fd_src_offset]
@@ -296,6 +305,27 @@ fd_seek_command:
     je .done
     stc
 .done:
+    ret
+
+fd_media_changed:
+    mov dx, FD_DIR
+    in al, dx
+    add al, al
+    ret
+
+fd_tick:
+    cmp byte [fd_motor_seconds], 0
+    je .idle
+    dec byte [fd_motor_seconds]
+    jz fd_motor_off
+.idle:
+    ret
+
+fd_motor_off:
+    mov byte [fd_motor_seconds], 0
+    mov dx, FD_DOR
+    mov al, 0x0c
+    out dx, al
     ret
 
 ; BL is the 8237 channel 2 mode for this transfer direction.
@@ -463,6 +493,8 @@ fd_position db 0
 fd_dma_address dw 0
 fd_dma_page db 0
 fd_interrupt db 0
+fd_motor_seconds db 0
 fd_result times 7 db 0
 fd_boot_mounted db "fd0: floppy snapshots mounted on /tmp and homes",13,10,0
 fd_boot_unavailable db "fd0: floppy snapshots unavailable",13,10,0
+fd_source_mounted db "fd0: read-only source catalog mounted",13,10,0

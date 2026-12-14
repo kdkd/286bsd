@@ -96,6 +96,15 @@ those files, `diskctl` to see the generation, or `halt` to save and stop.
 Keep the boot disk in the drive during a save. Files can hold up to 511
 bytes each, with twelve entries in `/tmp` and eight in each account home.
 
+Both images automatically mount a read-only catalog in `/usr/src` and
+read its files from the floppy as needed. Try `ls /usr/src`, `man yes`,
+or `srcmount` to reload the catalog. The motor stops within two seconds
+of the last disk access.
+
+Compile the bundled text filter with
+`cc -o /tmp/rot13 /usr/src/ports/rot13.c`. Run `echo 286BSD | /tmp/rot13`
+to see `286OFQ`.
+
 The kernel writes the new snapshot before committing its checksum.
 At startup it can load the previous snapshot if the newer one is
 damaged. A write-protected disk can restore saved files.
@@ -104,8 +113,8 @@ Run `make floppy-images` to build the images or `make test-floppy-store`
 to exercise both geometries in QEMU. The test uses 639 KiB of
 conventional memory and zero extended memory. The driver uses the AT's
 floppy controller, IRQ 6, and DMA channel 2 in protected mode. Both
-geometries also saved and restored a file in DOSBox-X with the 80286
-CPU and AT floppy controller enabled.
+geometries also read a manual page and saved and restored a file in
+DOSBox-X with the 80286 CPU and AT floppy controller enabled.
 [Intel 82077AA floppy controller datasheet](https://mark-ogden.uk/files/intel/publications/290166-007%2082077AA%20CHMOS%20Single-Chip%20Floppy%20Disk%20Controller-May94.pdf)
 
 ## Experimental VGA sector cache
