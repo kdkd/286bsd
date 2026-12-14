@@ -17,6 +17,7 @@ void *realloc(void *, size_t);
 void free(void *);
 #ifdef __ia16__
 void exit(int) __attribute__((__noreturn__));
+void abort(void) __attribute__((__noreturn__));
 long long atoll(const char *);
 long long strtoll(const char *, char **, int);
 unsigned long long strtoull(const char *, char **, int);

@@ -979,7 +979,7 @@ SECTIONS {
     writeFileSync(join(directory, 'ia16-utsname.inc'), readFileSync(new URL('./ia16-utsname.inc', import.meta.url)));
     writeFileSync(join(directory, 'worker-socket.inc'), readFileSync(new URL('../src/worker-socket.inc', import.meta.url)));
     mkdirSync(join(directory, 'include'));
-    for (const header of ['err.h', 'fnmatch.h', 'fts.h', 'getopt.h', 'glob.h', 'grp.h', 'langinfo.h', 'limits.h',
+    for (const header of ['assert.h', 'err.h', 'fnmatch.h', 'fts.h', 'getopt.h', 'glob.h', 'grp.h', 'langinfo.h', 'limits.h',
       'locale.h', 'pwd.h', 'setjmp.h', 'syslog.h', 'termcap.h']) {
       writeFileSync(join(directory, 'include', header), readFileSync(new URL('./ia16-' + header, import.meta.url)));
     }
@@ -1010,7 +1010,7 @@ long fpathconf(int, int);
     for (const header of ['endian.h', 'param.h', 'sysctl.h', 'uio.h']) {
       writeFileSync(join(sysHeaders, header), readFileSync(new URL('./ia16-' + header, import.meta.url)));
     }
-    for (const source of ['accounts.c', 'atexit.c', 'ctype.c', 'fnmatch.c', 'fts.c', 'getopt.c', 'glob.c', 'inet.c',
+    for (const source of ['accounts.c', 'assert.c', 'atexit.c', 'ctype.c', 'fnmatch.c', 'fts.c', 'getopt.c', 'glob.c', 'inet.c',
       'locale.c', 'netdb.c', 'random.c', 'scandir.c', 'select.c', 'sleep.c', 'sort.c', 'sscanf.c',
       'strftime.c', 'strmode.c', 'strtoll.c', 'sysctl.c', 'termcap.c', 'ttyname.c', 'uio.c']) {
       writeFileSync(join(directory, source), readFileSync(new URL('./ia16-' + source, import.meta.url)));
