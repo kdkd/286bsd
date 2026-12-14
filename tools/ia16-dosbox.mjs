@@ -1,9 +1,10 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, sep } from 'node:path';
 
 const compilerDir = 'DEVEL/I16GNU/BIN';
+const gccRuntimeDir = 'DEVEL/I16GNU/LIB/GCC/IA16-ELF/6';
 const executables = new Map([['gcc', 'I16GCC.EXE'], ['ld', 'I16LD.EXE']]);
 const begin = 'BSD286_DOS_TOOL_BEGIN';
 const success = 'BSD286_DOS_TOOL_OK';
@@ -45,6 +46,20 @@ function run(name, args) {
   const work = mkdtempSync(join(tmpdir(), '286-ia16-dosbox-'));
   try {
     const serial = join(work, 'serial.log');
+    const headers = join(compilerDrive, gccRuntimeDir, 'INCLUDE');
+    const shortHeader = join(headers, 'STDINT-G.H');
+    if (name === 'gcc' && existsSync(shortHeader) && !existsSync(join(headers, 'stdint-gcc.h'))) {
+      copyFileSync(shortHeader, join(work, 'stdint-gcc.h'));
+      args = ['-isystem', 'D:/', ...args];
+    }
+    const protectedRuntime = gccRuntimeDir + '/PMODE/FREESTAN';
+    const protectedQuery = ['-print-libgcc-file-name', '-mprotected-mode', '-ffreestanding',
+      '-mcmodel=tiny', '-mcdecl'].every(option => args.includes(option));
+    if (name === 'gcc' && protectedQuery && !args.some(arg => arg.startsWith('-B')) &&
+        existsSync(join(compilerDrive, protectedRuntime, 'LIBGCC.A'))) {
+      // The DOS distribution truncates "freestanding" to an 8.3 name.
+      args = ['-B', 'C:/' + protectedRuntime + '/', ...args];
+    }
     writeFileSync(join(work, 'ARGS.RSP'), args.map(arg => responseArgument(arg, project)).join('\r\n') + '\r\n');
     writeFileSync(join(work, 'DJGPP.ENV'), '+TMPDIR=d:/\r\n');
     const batch = [
