@@ -1,35 +1,5 @@
-/*-
- * Copyright (c) 1993
- *	The Regents of the University of California.  All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or without
- * modification, are permitted provided that the following conditions
- * are met:
- * 1. Redistributions of source code must retain the above copyright
- *    notice, this list of conditions and the following disclaimer.
- * 2. Redistributions in binary form must reproduce the above copyright
- *    notice, this list of conditions and the following disclaimer in the
- *    documentation and/or other materials provided with the distribution.
- * 3. All advertising materials mentioning features or use of this software
- *    must display the following acknowledgement:
- *	This product includes software developed by the University of
- *	California, Berkeley and its contributors.
- * 4. Neither the name of the University nor the names of its contributors
- *    may be used to endorse or promote products derived from this software
- *    without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE REGENTS AND CONTRIBUTORS ``AS IS'' AND
- * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
- * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
- * ARE DISCLAIMED.  IN NO EVENT SHALL THE REGENTS OR CONTRIBUTORS BE LIABLE
- * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
- * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
- * HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
- * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
- * OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
- * SUCH DAMAGE.
- */
+/* Copyright (c) 1993 The Regents of the University of California.
+ * See lam-notice.h for the redistribution terms. */
 
 /* Adapted from John Kunze's lam in FreeBSD 2.2.8. */
 #include <fcntl.h>
@@ -37,9 +7,15 @@
 #include <string.h>
 #include <unistd.h>
 
-enum { FIELDS = 7, COLSIZE = 6, CAPACITY = 512 };
+enum { FIELDS = 7, COLSIZE = 6, CAPACITY = 512, CHUNK = 32, OUTPUT = 96 };
 enum { FD, SEP, END, WIDTH, MAX, FLAGS };
 enum { LEFT = 1, ZERO = 2, PAD = 4 };
+
+static unsigned char input[(FIELDS + 1) * CHUNK];
+static unsigned char offset[FIELDS + 1];
+static unsigned char available[FIELDS + 1];
+static char output[OUTPUT];
+static int output_used;
 
 static int decimal(char *p, int end)
 {
@@ -89,39 +65,85 @@ static int usage(void)
     return 1;
 }
 
-/* Return the stored length, -1 for EOF before a fragment, or -2 on error. */
-static int fragment(int *column, char *text)
+static int input_byte(int fd, int slot)
 {
-    char c[1];
-    int n, end = column[END], limit = column[MAX], len = 0;
+    unsigned char *block = input + slot * CHUNK;
+    int count;
+
+    if (offset[slot] == available[slot]) {
+        count = read(fd, block, CHUNK);
+        if (count <= 0) return count ? -2 : -1;
+        offset[slot] = 0;
+        available[slot] = count;
+    }
+    return block[offset[slot]++];
+}
+
+/* Return the stored length, -1 for EOF before a fragment, or -2 on error. */
+static int fragment(int *column, char *text, int slot)
+{
+    int fd = column[FD], end = column[END], limit = column[MAX], len = 0;
+    int ch;
     int seen = 0, clipped = 0;
 
-    if (column[FD] < 0) return -1;
+    if (fd < 0) return -1;
     if (limit < 0) limit = CAPACITY;
+    /* Every '-' operand takes its next fragment from the same input. */
+    if (!fd) slot = 0;
     for (;;) {
-        n = read(column[FD], c, 1);
-        if (n < 0) return -2;
-        if (!n) {
-            if (column[FD]) close(column[FD]);
+        ch = input_byte(fd, slot);
+        if (ch == -2) return -2;
+        if (ch == -1) {
+            if (fd) close(fd);
             column[FD] = -1;
             if (!seen) return -1;
             break;
         }
-        if ((c[0] & 255) == end) {
+        if (ch == end) {
             if (!clipped && end == 10 && len && text[len-1] == 13) len--;
             break;
         }
         seen = 1;
-        if (len < limit) text[len++] = c[0];
+        if (len < limit) text[len++] = ch;
         else clipped = 1;
     }
     if (clipped && column[MAX] < 0) return -2;
     return len;
 }
 
+static int flush_output(void)
+{
+    int count = output_used;
+    output_used = 0;
+    return count && (int)fwrite(output, 1, count, stdout) != count;
+}
+
+static int output_span(char *text, int length, int fill)
+{
+    int count;
+
+    while (length) {
+        count = OUTPUT - output_used;
+        if (count > length) count = length;
+        if (text) {
+            memcpy(output + output_used, text, count);
+            text += count;
+        } else memset(output + output_used, fill, count);
+        output_used += count;
+        length -= count;
+        if (output_used == OUTPUT && flush_output()) return -1;
+    }
+    return 0;
+}
+
+static int output_string(char *text)
+{
+    return output_span(text, strlen(text), 0);
+}
+
 static int emit(int *column, char *text, int len)
 {
-    int space, ch, written, left = column[FLAGS] & LEFT;
+    int space, ch, left = column[FLAGS] & LEFT;
 
     if (len < 0) {
         if (!(column[FLAGS] & PAD)) return 0;
@@ -129,20 +151,16 @@ static int emit(int *column, char *text, int len)
     }
     space = column[WIDTH] - len;
     ch = column[FLAGS] & ZERO ? '0' : ' ';
-    if (!left) while (space-- > 0) if (putchar(ch) == EOF) return -1;
-    if (len) {
-        written = fwrite(text, 1, len, stdout);
-        if (written != len) return -1;
-    }
-    if (left) while (space-- > 0) if (putchar(ch) == EOF) return -1;
-    return 0;
+    if (!left && space > 0 && output_span(0, space, ch)) return -1;
+    if (output_span(text, len, 0)) return -1;
+    return left && space > 0 ? output_span(0, space, ch) : 0;
 }
 
 int main(int argc, char **argv)
 {
     int cols[FIELDS * COLSIZE], next[COLSIZE] = {0, 0, 10, 0, -1, 0};
     char text[CAPACITY], *arg;
-    int i, c, slot, files = 0, sticky = 0, joined = 0, active, len, k, sep, suffix = 0;
+    int i, c, slot, files = 0, sticky = 0, joined = 0, active, len, k, sep, terminal, suffix = 0;
 
     for (i = 1; i < argc; i++) {
         arg = argv[i];
@@ -189,30 +207,35 @@ int main(int argc, char **argv)
         }
     }
     if (!files) return usage();
+    terminal = isatty(1);
 
     for (;;) {
         active = 0;
         for (i = 0; i < files; i++) {
             slot = i * COLSIZE;
-            len = fragment(&cols[slot], text);
+            len = fragment(&cols[slot], text, i + 1);
             if (len == -2) break;
             if (len < 0 && !active) continue;
             for (k = active; k <= i; k++) {
                 sep = cols[k*COLSIZE+SEP];
-                if (sep < 0 && fputs(argv[-sep]+2, stdout) < 0) break;
-                if (sep > 0 && fputs(argv[sep], stdout) < 0) break;
+                if (sep < 0 && output_string(argv[-sep] + 2)) break;
+                if (sep > 0 && output_string(argv[sep])) break;
                 if (emit(&cols[k*COLSIZE], text, k == i ? len : -1)) break;
             }
             if (k <= i) break;
             active = i + 1;
         }
         if (i < files) break;
-        if (!active) return 0;
-        sep = suffix;
-        if (sep < 0 && fputs(argv[-sep]+2, stdout) < 0) break;
-        if (sep > 0 && fputs(argv[sep], stdout) < 0) break;
-        if (!joined && putchar(10) == EOF) break;
+        if (!active) {
+            if (!flush_output()) return 0;
+            break;
+        }
+        if (suffix < 0 && output_string(argv[-suffix] + 2)) break;
+        if (suffix > 0 && output_string(argv[suffix])) break;
+        if (!joined && output_span("\n", 1, 0)) break;
+        if (terminal && flush_output()) break;
     }
+    flush_output();
     fputs("lam: I/O error or fragment exceeds 512 bytes\n", stderr);
     return 1;
 }

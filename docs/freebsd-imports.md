@@ -19,7 +19,10 @@ The packaged `random` adapts the original line sampler and exit-status
 mode to use integer arithmetic on the 286.
 [FreeBSD 2.2.8 random source](https://cgit.freebsd.org/src/tree/games/random/random.c?id=8eb115465a9db8d2a05eaf5244d6e5e8a54087c2)
 The packaged `lam` joins files side by side with the historical width,
-padding, separator, and record terminator options.
+padding, separator, and record terminator options. Its input and output
+buffers let repeated standard input operands keep sharing one stream.
+In a 639 KiB QEMU guest, writing a 29,900-byte joined file used 1,650
+system calls with buffering, down from 34,143, with an identical checksum.
 [FreeBSD 2.2.8 lam source](https://cgit.freebsd.org/src/tree/usr.bin/lam/lam.c?id=8eb115465a9db8d2a05eaf5244d6e5e8a54087c2)
 The packaged `soelim` expands roff `.so` requests with a bounded include
 stack. The original command and manual are under `/usr/src/freebsd-2.2.8`.

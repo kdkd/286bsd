@@ -884,6 +884,15 @@ try {
     await command("printf '12345\\r\\n' > /usr/lam-right");
     await command('lam /usr/lam-left -s: -p04.3 /usr/lam-right', '\r\nx:0123\r\ny:0000\r\n');
     await command("printf '1\\n2\\n3\\n' | lam - -", '\r\n12\r\n3\r\n');
+    const lamFirst = 'x'.repeat(79);
+    const lamSecond = 'y'.repeat(36);
+    await command('write /usr/lam-input ' + lamFirst);
+    await command('append /usr/lam-input ' + lamSecond);
+    await command('append /usr/lam-input tail');
+    await command('lam - -s: - < /usr/lam-input > /usr/lam-result');
+    const lamDigest = createHash('sha256').update(lamFirst + ':' + lamSecond + '\ntail:\n').digest('hex');
+    await command('sha256 -q /usr/lam-result', '\r\n' + lamDigest + '\r\n');
+    await command('rm /usr/lam-input /usr/lam-result');
     await command('man -w lam', '\r\n/usr/share/man/man1/lam.1\r\n');
     await command('man lam | head -n 4', '\r\nLAM(1)');
     await command('man cut | head -n 4', '\r\nCUT(1)');
