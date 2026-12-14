@@ -516,9 +516,9 @@ blocks took 0.36 seconds and returned the same byte and offsets. The
 new version also dumped 65,537 bytes with the correct final offset.
 Both runs reported zero ATA transfer errors.
 
-The latest staged XTIDE test booted `ZBQNET.COM /B:9600 /I:ZBQNEW.IMG`
+The next staged XTIDE test booted `ZBQNET.COM /B:9600 /I:ZBQNEW.IMG`
 from FreeDOS. PKUNZIP unpacked the verified archive and `SPOOLGET /R`
-copied and checked the writable state. The `ZAQ` boot pair remains on
+copied and checked the writable state. The `ZAQ` boot pair stayed on
 the card. The running system reported source digest
 `f69ab60735d4d675c052151dcd6d1ca358269dc20653d69010958ebf29a86dd7`
 over serial and Telnet. Its clock was one second behind the bridge.
@@ -535,6 +535,19 @@ The guest compiled both versions of `lam`. Joining two files into
 with block input and output. The ATA write count fell from 5,254 sectors
 to 664. Both results had checksum `606592678`. The guest removed the
 test files afterward.
+
+The December 14 update grew the server image from 12 MiB to 14 MiB.
+FreeDOS verified the archive, and `SPOOLGET /R` copied and verified
+the writable state. The AT booted `ZDTNET.COM /B:9600 /I:ZDTNEW.IMG`.
+The `ZDS` and `ZDR` boot pairs remained on the CF card for rollback.
+The new image mounted writable `/usr` and the read-only source tree,
+obtained its DHCP lease, and reported a clock within one second of
+the serial relay. Native `cc` built a test that checked all sixteen
+arguments, including the program name. The shell also expanded `${15}`
+in a script. HTTP served the demo page, and a Telnet guest ran the
+preserved Lua demo and found its Wumpus file. `df` reported 7 MiB
+for writable `/usr`. The ATA driver reported zero transfer errors.
+[Serial transcript](ibm-at-transcript.txt)
 
 ## Full native server rebuild
 

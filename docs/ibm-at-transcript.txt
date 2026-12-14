@@ -844,3 +844,56 @@ at286% echo aa bb | /usr/at-demo-xargs -x -n2 -s10
 xargs: batch does not fit
 at286% echo $?
 1
+
+14 MiB server image update
+
+C:\>C:\ZDTGET.COM /R C:\ZDSNEW.IMG C:\ZDTREL.IMG C:\ZDTNEW.IMG
+SPOOLGET: copying the new image
+..............
+SPOOLGET: verifying the image copy
+..............
+SPOOLGET: merging bundled programs and manuals
+SPOOLGET: copied and verified writable CF state
+
+C:\>ZDTNET.COM /B:9600 /I:ZDTNEW.IMG
+286BSD 5.40 (AT) #0
+cpu0: 80286, 16-bit protected mode
+rootfs: ZDTNEW.IMG on DOS CF, read-only files loaded on demand
+msdosfs on /mnt/dos (read-only)
+
+at286% cat /etc/build-id
+286BSD base source SHA-256 37e86d6a5bd6de12a3f6760fc158f34cf1c135aa27260510b2739a7afef7dd17
+at286% mount
+cfroot on / (read-only)
+ramfs on /tmp (shared, CF snapshots)
+ramfs on /root and /home (private, CF snapshots)
+msdosfs on /mnt/dos (read-only)
+usrfs on /usr (rw)
+srcfs on /usr/src (read-only)
+at286% cc -o /usr/atds-args /usr/atds-args.c
+cc: wrote /usr/atds-args
+at286% /usr/atds-args 1 2 3 4 5 6 7 8 9 10 11 12 13 14 last
+Sixteen arguments on the IBM AT
+at286% sh -c 'echo "${15}:$#"' sh 1 2 3 4 5 6 7 8 9 10 11 12 13 14 last
+last:15
+at286% vmstat -s
+...
+950 ATA sectors read
+18 ATA sectors written
+0 ATA transfer errors
+at286% sync
+Shared /tmp backed by IDE snapshots. Disk generation 12
+
+The new server returned HTTP 200 for the demo page. A Telnet guest
+confirmed the same build digest and ran the retained Lua program.
+
+at286% pwd
+/home/guest
+at286% lua10 /usr/lua10-demo.lua
+sum = 286
+at286% test -f /usr/wump.info
+at286% echo $?
+0
+at286% df -k /usr
+Filesystem  1K-blocks      Used     Avail Capacity  Mounted on
+usrfs            7168      4608      2560      65%  /usr
