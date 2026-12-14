@@ -121,6 +121,7 @@ admin_import "shell_vars_used", shell_vars_used
 admin_import "shell_var_base", shell_var_base
 admin_import "shell_var_segment", shell_var_segment
 admin_import "shell_var_capacity", shell_var_capacity
+admin_import "write_stderr_span", write_stderr_span
 admin_import "subshell_bank_depth", subshell_bank_depth
 admin_import "skip_spaces", skip_spaces
 admin_import "source_children_start", source_children_start

@@ -185,7 +185,10 @@
   group. With 8 MiB in QEMU, the 8192-byte variable table holds the
   option defaults while `configure --help` parses its arguments.
   The directory-option validation loop reads all 22 names from a
-  continued `for` header.
+  continued `for` header. The unmodified `configure --help` prints its
+  help and exits with status zero, with diagnostics from earlier shell
+  probes. A normal configure run reaches the redirected brace group
+  that writes the platform section of `config.log`.
 - Evaluate rsync and a small OpenSSL build after the toolchain can link
   larger programs. Measure cryptography and transfers on a physical 286.
 - Test DOS memory reclamation on physical AT systems with resident

@@ -257,7 +257,8 @@ script_validate_shebang:
     ret
 
 overlay_command script_print_usage, 2, overlay_script_usage
-overlay_command getopts_usage_error, 2, overlay_getopts_usage
+overlay_command getopts_usage_error, 3, overlay_getopts_usage
+overlay_command script_here_error, 2, overlay_script_here_error
 overlay_command script_exit_status, CF_FILES_OVERLAY, overlay_script_exit
 %ifdef CF_NATIVE_SOCKETS
 overlay_command cmd_inetd, 3, overlay_inetd

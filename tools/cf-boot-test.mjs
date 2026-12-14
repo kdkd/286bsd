@@ -7143,6 +7143,23 @@ async function checkCaseScripts(serial) {
   const input = join(scratch, 'case-input');
   const continuedPatterns = Array.from({ length: 8 }, (_, index) =>
     '\t' + String(index).repeat(108) + ' |');
+  const nestedInline = [
+    'for ITEM in exec_prefix bindir last; do',
+    '  case "$ITEM" in',
+    '    *_prefix | bindir ) case "$ITEM" in *_prefix ) continue;; esac;;',
+    '  esac',
+    '  echo "visited:$ITEM"',
+    'done',
+    'case yes in',
+    '  no) case "$MISSING" in *) echo unreachable;; esac;;',
+    '  yes) case inner in inner) echo nested-case;; esac;;',
+    'esac',
+    'for ITEM in one two; do',
+    '  case "$ITEM" in one) break;; esac',
+    '  echo unreachable',
+    'done',
+    'echo nested-inline-done', '',
+  ].join('\n');
   const files = [
     ['cases.sh', [
       'BOX="i286 machine"', 'case "$BOX" in', 'i386 | amd64)', 'echo skipped', ';;',
@@ -7229,7 +7246,7 @@ async function checkCaseScripts(serial) {
     ['case-too-long.sh', ['case x in', ...continuedPatterns, ...continuedPatterns,
       'x) echo skipped;; esac', ''].join('\n'), 'sh: continued line too long'],
   ];
-  for (const [name, contents] of files) {
+  for (const [name, contents] of [...files, ['case-inline-nested.sh', nestedInline]]) {
     writeFileSync(input, contents);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, input]);
   }
@@ -7250,6 +7267,9 @@ async function checkCaseScripts(serial) {
     assert.match(output, /\r\nexpanded wildcard\r\nprotected wildcard\r\nexpanded spaces and separators\r\nexpanded default\r\nselected before expansion\r\nlong literal pattern\r\n/);
     assert.match(output, /\r\nlong alternatives\r\nfallback after long alternatives\r\n256 matching alternatives\r\n/);
     assert.match(output, /\r\nnested-case\r\nresumed outer arm\r\n/);
+    const nested = await command('sh /spool/case-inline-nested.sh', '\r\nnested-inline-done\r\n');
+    assert.match(nested, /\r\nvisited:bindir\r\nvisited:last\r\nnested-case\r\n/);
+    assert.doesNotMatch(nested, /exec_prefix|unreachable|invalid/);
     assert.match(output, /\r\nnested close\r\nafter nested close\r\nimplicit last arm\r\nafter implicit arm\r\n/);
     assert.match(output, /\r\nsame-line\r\nsame-line-status=1\r\nmultiple arms\r\nnested inline\r\n/);
     assert.match(output, /\r\nclosed else\r\nclosed then\r\nopening parenthesis\r\nempty-case-status=0\r\n/);
@@ -7626,7 +7646,9 @@ async function checkNestedControlBlocks(serial) {
       'true && {', '  false', '}', 'echo "run-and:$?"',
       'case yes in', '  yes)', '    false || {', '      echo case-brace',
       '    } ;;', 'esac',
-      'set -e', 'false && {', '  echo unreachable', '}', 'echo brace-done', '',
+      'set -e', 'false && {', '  echo unreachable', '}',
+      'if false; then', '  if true; then', '    echo unreachable',
+      '  fi || echo unreachable', 'fi', 'echo brace-done', '',
     ].join('\n'));
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'nested-control.sh', body]);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'nested-control-dot.sh', sourced]);

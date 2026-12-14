@@ -171,3 +171,11 @@ overlay_native_exec_denied:
     ret
 
 native_exec_denied_text db "sh: permission denied",13,10,0
+overlay_getopts_usage:
+    mov dx, U(getopts_usage)
+    mov cx, getopts_usage_end-getopts_usage
+    call write_stderr_span
+    mov ax, 2
+    ret
+getopts_usage db "usage: getopts OPTSTRING NAME [ARG ...]",13,10
+getopts_usage_end:

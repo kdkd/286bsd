@@ -406,6 +406,13 @@ case_inline_body:
     pop si
 .scan:
     push si
+    call control_lookup
+    pop si
+    jc .body_text
+    cmp word [di+2], U(case_open)
+    je .command
+.body_text:
+    push si
     mov di, si
     xor dx, dx
 .byte:
@@ -441,6 +448,25 @@ case_inline_body:
 .end_arm:
     mov byte [di], 0
     pop si
+    mov bx, [U(script_depth)]
+    test byte [U(script_arms)+bx-2], IF_SKIP
+    jnz .terminated
+    push si
+    call control_lookup
+    jc .ordinary_tail
+    mov dx, [di+2]
+    cmp dx, U(control_for_continue)
+    je .loop_control
+    cmp dx, U(control_for_break)
+    jne .ordinary_tail
+.loop_control:
+    pop bx
+    mov bx, [U(script_depth)]
+    or byte [U(script_arms)+bx-2], IF_CASE_PATTERN
+    jmp dx
+.ordinary_tail:
+    pop si
+.terminated:
     mov ax, 6
     ret
 .escaped:
@@ -459,6 +485,7 @@ case_inline_body:
     test dl, dl
     jnz .bad
     pop si
+.command:
     mov ax, 5
     ret
 .bad:

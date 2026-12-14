@@ -117,8 +117,8 @@ overlay_script_here:
 .too_large:
     call drop_script_input
 .failed:
-    say script_here_error
-    jmp .parse_error
+    xor si, si
+    jmp script_here_error
 .return_case:
     cmp ax, 3
     je .case_header
@@ -138,7 +138,8 @@ overlay_script_here:
     say script_quote_error
     jmp .parse_error
 .overflow:
-    say script_continuation_error
+    mov si, 1
+    jmp script_here_error
 .parse_error:
     mov byte [U(script_stop)], 1
     mov ax, 2
@@ -768,8 +769,6 @@ script_join_brace dw 0
 script_join_assignment db 0
 script_here_expand db 0
 script_here_tabs db 0
-script_here_error db "sh: invalid, incomplete, or oversized here-document",13,10,0
-script_continuation_error db "sh: continued line too long",13,10,0
 script_quote_error db "sh: unclosed quote",13,10,0
 
 ; Turn a final multiline case stage into a private script and use the

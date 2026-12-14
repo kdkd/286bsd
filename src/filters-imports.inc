@@ -91,3 +91,4 @@ shell_import "filters_tr_to", tr_to
 shell_import "filters_write_bytes", write_bytes
 shell_import "filters_write_span", write_span
 shell_import "filters_write_stderr_span", write_stderr_span
+shell_import "filters_script_stop", script_stop

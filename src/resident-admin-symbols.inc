@@ -54,3 +54,4 @@ resident_symbol "overlay_traceroute", overlay_traceroute
 %endif
 resident_symbol "overlay_shell_line_too_long", overlay_shell_line_too_long
 resident_symbol "overlay_native_exec_denied", overlay_native_exec_denied
+resident_symbol "overlay_getopts_usage", overlay_getopts_usage

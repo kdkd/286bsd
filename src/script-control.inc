@@ -7,11 +7,28 @@ overlay_script_control:
     test byte [U(script_arms)+bx-2], IF_CASE_PATTERN
     jnz case_pattern_line
 .dispatch:
+    call control_lookup
+    jc .ordinary
+    mov bx, [U(script_depth)]
+    jmp [di+2]
+.ordinary:
+    mov bx, [U(script_depth)]
+    test bx, bx
+    jz ok
+    test byte [U(script_arms)+bx-2], IF_CASE
+    jz ok
+    call case_inline_body
+    cmp ax, 5
+    je ok
+    ret
+
+; Find a control keyword and leave SI at its operand.
+control_lookup:
     mov di, U(control_words)
 .word:
     mov bx, [di]
     test bx, bx
-    jz .ordinary
+    jz .absent
     push si
     call asm_prefix
     jc .next
@@ -28,21 +45,14 @@ overlay_script_control:
 .matched:
     add sp, 2
     call skip_spaces
-    mov bx, [U(script_depth)]
-    jmp [di+2]
+    clc
+    ret
 .next:
     pop si
     add di, 4
     jmp .word
-.ordinary:
-    mov bx, [U(script_depth)]
-    test bx, bx
-    jz ok
-    test byte [U(script_arms)+bx-2], IF_CASE
-    jz ok
-    call case_inline_body
-    cmp ax, 5
-    je ok
+.absent:
+    stc
     ret
 
 control_open:
@@ -176,7 +186,19 @@ control_handled:
 ; A closing keyword may be followed by a command on the same line.
 control_after_close:
     cmp byte [si], ';'
+    je .separator
+    test bx, bx
+    jz .done
+    test byte [U(script_arms)+bx-2], IF_OUTER
+    jz .done
+    cmp word [si], '||'
+    je .skipped_chain
+    cmp word [si], '&&'
     jne .done
+.skipped_chain:
+    add si, 2
+    jmp short .case_arm
+.separator:
     cmp byte [si+1], ';'
     je .case_arm
     push si
