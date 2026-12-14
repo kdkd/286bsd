@@ -785,3 +785,62 @@ There are tunnels to rooms 9, 13, and 17.
 Move or shoot? (m-s) q
 at286% echo $?
 0
+
+Sixteen native arguments and a full CF file on the IBM AT
+
+The FreeDOS installer preserved the writable CF state and booted the
+new server from ZDSNEW.IMG. The XTIDE driver reported zero transfer
+errors, and the clock was within two seconds of the relay. The console
+compiled a program that checked its argument count and its last word.
+
+at286% cat /etc/build-id
+286BSD base source SHA-256 26dff99bdda8a3e297987e6d9d91057740c23477c530efcef5b20230f5ef76ca
+at286% cc -o /usr/atds-args /usr/atds-args.c
+cc: wrote /usr/atds-args
+at286% /usr/atds-args 1 2 3 4 5 6 7 8 9 10 11 12 13 14 last
+Sixteen arguments on the IBM AT
+at286% echo $?
+0
+
+A guest downloaded two 65,535-byte text files over Ethernet. They
+differed on line 65,534. The AT generated the patch and applied it,
+then compared the result against the second download.
+
+at286% time diff -u /usr/atds-before /usr/atds-after > /usr/atds-delta
+real 21.47
+at286% echo $?
+1
+at286% head -n 3 /usr/atds-delta
+--- /usr/atds-before
++++ /usr/atds-after
+@@ -65531,4 +65531,4 @@
+at286% time patch /usr/atds-before /usr/atds-delta > /usr/atds-applied
+real 14.13
+at286% echo $?
+0
+at286% time cmp -s /usr/atds-after /usr/atds-applied
+real 1.28
+at286% echo $?
+0
+
+Native commands built over Telnet
+
+The guest downloaded the clock and xargs C sources, verified their
+MD5s, and compiled both programs with the AT's native compiler. The
+clock also rendered a large ANSI display in the Telnet terminal.
+
+at286% time cc -o /usr/at-demo-clock /usr/at-demo-clock.c
+cc: wrote /usr/at-demo-clock
+real 2.24
+at286% time cc -o /usr/at-demo-xargs /usr/at-demo-xargs.c
+cc: wrote /usr/at-demo-xargs
+real 4.90
+at286% /usr/at-demo-clock | cat
+11:32:01 UTC
+at286% echo aa bb c | /usr/at-demo-xargs -x -n2 -s11
+aa bb
+c
+at286% echo aa bb | /usr/at-demo-xargs -x -n2 -s10
+xargs: batch does not fit
+at286% echo $?
+1
