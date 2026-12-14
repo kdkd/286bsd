@@ -3525,13 +3525,25 @@ async function checkShellGetopts(serial) {
     await command('getopts a 2INVALID -a', 'usage: getopts');
     await command('echo "$?:$OPTION:$OPTIND"', '\r\n2:?:2\r\n');
     await command('unset OPTIND OPTARG OPTION USER LOGNAME SHELL', prompt);
-    for (const name of ['A', 'B', 'D', 'E', 'F', 'G', 'H', 'I']) {
-      await command(name + '=' + name.toLowerCase().repeat(145), prompt);
+    await command('OPTION=prev; OPTARG=old', prompt);
+    await command('echo "$?:$OPTION:$OPTARG"', '\r\n0:prev:old\r\n');
+    let filled = false;
+    for (let index = 1; index <= 32; index++) {
+      const name = 'FILL' + index;
+      const assign = async length => !(await command(name + '=' + name.toLowerCase().repeat(length), prompt))
+        .includes('sh: variable table is full');
+      if (await assign(145)) continue;
+      let fit = -1;
+      let tooLong = 145;
+      while (tooLong - fit > 1) {
+        const length = (fit + tooLong) >> 1;
+        if (await assign(length)) fit = length;
+        else tooLong = length;
+      }
+      filled = true;
+      break;
     }
-    await command('C=' + 'c'.repeat(14), prompt);
-    await command('J=' + 'j'.repeat(23), prompt);
-    await command('OPTION=prev', prompt);
-    await command('OPTARG=old', prompt);
+    assert.ok(filled, 'Getopts rollback test must exhaust the variable table');
     await command('getopts a: OPTION -a word', 'sh: variable table is full');
     await command('echo "$?:$OPTION:$OPTARG:${OPTIND-unset}"', '\r\n1:prev:old:unset\r\n');
   });
