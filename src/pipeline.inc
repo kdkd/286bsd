@@ -112,12 +112,16 @@ run_line_pipeline:
     ret
 
 eval_run:
-    mov byte [U(eval_active)], 1
     call run_line_from
-    mov byte [U(eval_active)], 0
+    dec byte [U(eval_depth)]
+    jnz .restore
     ret
+.restore:
+    xchg ax, si
+    call overlay_execute_3
+    dw U(overlay_eval_restore)
 
-eval_active db 0
+eval_depth db 0
 
 ; AX is the exit status. Carry denotes invalid pipeline syntax.
 ; Keep the samples on the stack so timed shell code can itself use time.

@@ -852,8 +852,8 @@ closes its own conditional blocks. [FreeBSD 2.2.6 make(1)](https://man.freebsd.o
 
 `eval WORD ...` joins and evaluates the words in the current shell.
 Put any pipelines and file redirections inside the evaluated text.
-One evaluation can run at a time. Disk-loaded shells reserve 160 bytes
-for that text and keep 608 bytes of command history.
+On the disk-loaded shell, each evaluation has a 159-byte limit and up to
+four evaluations can nest, subject to available script frame space.
 
 Shell scripts can set options by name with `set -o errexit`,
 `set -o nounset`, or `set -o xtrace`. Use `set +o NAME` to turn an

@@ -1987,8 +1987,15 @@ async function checkShellEval(command) {
   await command("eval 'cc /spool/eval.c && ./a.out'", '\r\nbuilt during eval\r\n');
   await command('eval false', prompt);
   await command('echo $?', '\r\n1\r\n');
-  await command("eval 'eval echo skipped'", 'eval: nested evaluation');
+  await command(`eval 'eval "NAME=nested ; echo inner" ; echo "$NAME"'`, '\r\ninner\r\nnested\r\n');
+  await command("eval 'eval false || echo recovered; echo outer'", '\r\nrecovered\r\nouter\r\n');
+  await command("eval 'eval false'; echo $?", '\r\n1\r\n');
+  await command(`eval 'eval "echo $(echo substitution)"; echo after'`, '\r\nsubstitution\r\nafter\r\n');
+  await command(`EVAL_RECURSE='eval "$EVAL_RECURSE"'`, prompt);
+  await command('eval "$EVAL_RECURSE"', 'eval: nesting too deep');
   await command('echo $?', '\r\n2\r\n');
+  await command('unset EVAL_RECURSE', prompt);
+  await command(`eval 'NAME="from eval"'`, prompt);
   await command('eval echo bad | cat', 'eval: place pipelines and redirections inside one evaluation');
   await command('echo pipe | (eval "sed s/pipe/saved/")> /spool/eval-out', prompt);
   await command('cat /spool/eval-out', '\r\nsaved\r\n');
@@ -2014,7 +2021,7 @@ async function checkShellEval(command) {
   await command('sh -e /spool/eval.sh', '\r\nrecovered\r\ncontinued\r\n');
   await command('unset NAME', prompt);
   await command('rm /spool/eval-out /spool/eval.c /spool/eval.sh', prompt);
-  console.log('Passed: eval changes current shell variables, runs lists and pipelines, and honors tested failures under errexit.');
+  console.log('Passed: nested eval preserves command lists, variables and exit status, and reports a bounded nesting error.');
 }
 
 async function checkPreviousDirectory(command) {
@@ -2634,6 +2641,7 @@ async function checkStderrRedirect(command) {
   assert.equal(await command(inheritedAlias, prompt), inheritedAlias + '\r\n' + prompt);
   const quietCapture = 'INNER=`(echo captured; echo discarded >&2) 2>/dev/null`; echo "value=$INNER"';
   assert.equal(await command(quietCapture, prompt), quietCapture + '\r\nvalue=captured\r\n' + prompt);
+  await command('unset INNER', prompt);
   await command('echo stderr-restored >&2', '\r\nstderr-restored\r\n');
   const scriptPipe = await command("sh -c 'echo foo | wc -l' >&2", prompt);
   assert.match(scriptPipe, /\r\n *1\r\n/);

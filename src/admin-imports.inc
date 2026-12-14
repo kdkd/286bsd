@@ -45,7 +45,7 @@ admin_import "do_jobctl", do_jobctl
 admin_import "empty_string", empty_string
 admin_import "exec_path", exec_path
 admin_import "exec_path_set", exec_path_set
-admin_import "eval_active", eval_active
+admin_import "eval_depth", eval_depth
 admin_import "eval_buffer", eval_buffer
 admin_import "eval_run", eval_run
 admin_import "pipe_group_stdin", pipe_group_stdin
