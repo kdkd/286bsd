@@ -1,12 +1,9 @@
 S=/usr/src/ports/extra
 B=/spool/bin
 
-.PHONY: all dig-manual
-all: $(B)/dig $(B)/dig-response dig-manual
+.PHONY: all
+all: $(B)/dig $(B)/dig-response
 /spool/bin/dig: $(S)/dig.c $(S)/dig-wire.inc
 	cc -o $@ $<
 /spool/bin/dig-response: $(S)/dig-response.c $(S)/dig-wire.inc
 	cc -o $@ $<
-dig-manual:
-	mkdir -p /usr/man/man1
-	cp $(S)/dig.1 /usr/man/man1/dig.1
