@@ -161,6 +161,12 @@ matched after transfer.
 | `npxbench -s 1024` | 0.45 s | Software, checksum 8598 |
 | Dhrystone 2.1, 30,000 iterations | 29.23 s | 1,026 Dhrystones/s, validation passed |
 
+In a later Telnet session, the guest compiled `cube.c` on the AT in
+2.72 seconds. `time ./cube 32 > /dev/null` rendered one rotation in
+0.62 seconds. With output redirected to a file, the AT and an arm64 Mac
+produced the same 23,040 bytes and `cksum` value `1985600094`.
+[IBM AT benchmark transcript](ibm-at-transcript.txt)
+
 The same sieve built with `cc -O2` on an arm64 Mac also returned
 checksum 512. `pmcheck` reported privilege level 3 and exited with
 status 126. The Telnet session remained available afterward.

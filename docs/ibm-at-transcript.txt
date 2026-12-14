@@ -986,3 +986,26 @@ at286% vmstat -s
 3209 ATA sectors read
 134 ATA sectors written
 0 ATA transfer errors
+
+Telnet guest compiling and timing the wireframe demo on the 6 MHz AT
+
+at286% time cc -o cube cube.c
+cc: wrote cube
+real 2.72
+at286% size cube
+text data bss file
+1345 105 0  cube
+at286% time ./cube 32 > /dev/null
+real 0.62
+at286% ./cube 32 > frames
+at286% cksum frames
+1985600094 23040 frames
+at286% vmstat -s
+293566 clock interrupts
+15076 context switches
+605384 system calls
+4 PIC strays
+0 ne0 overruns
+3604 ATA sectors read
+335 ATA sectors written
+0 ATA transfer errors

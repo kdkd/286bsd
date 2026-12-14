@@ -22,7 +22,7 @@ const serverOnly = serverOutput || xtideRelease;
 const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'file2c', 'fmt', 'fold', 'join', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['ar-write', 'arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'base64', 'bcd', 'caesar', 'calendar', 'clock', 'colcrt', 'column', 'comm', 'compress', 'cpio', 'ctags', 'diff', 'du', 'factor', 'fish', 'fortune', 'from', 'getconf', 'getopt', 'hangman', 'hd', 'htmltext', 'ident', 'install', 'lam', 'leave', 'locate', 'locate.code', 'look', 'm4', 'morse', 'mtree', 'nl', 'npxbench', 'number', 'paste', 'patch', 'patch-apply', 'pax', 'pig', 'pom', 'ppt', 'primes', 'quiz', 'random', 'realpath', 'rev', 'reversi', 'rs', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'ul', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
+const extraPorts = ['ar-write', 'arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'base64', 'bcd', 'caesar', 'calendar', 'clock', 'colcrt', 'column', 'comm', 'compress', 'cpio', 'ctags', 'cube', 'diff', 'du', 'factor', 'fish', 'fortune', 'from', 'getconf', 'getopt', 'hangman', 'hd', 'htmltext', 'ident', 'install', 'lam', 'leave', 'locate', 'locate.code', 'look', 'm4', 'morse', 'mtree', 'nl', 'npxbench', 'number', 'paste', 'patch', 'patch-apply', 'pax', 'pig', 'pom', 'ppt', 'primes', 'quiz', 'random', 'realpath', 'rev', 'reversi', 'rs', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'ul', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
 const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'column', 'comm', 'compress', 'cron', 'crontab', 'dd', 'diff', 'dig', 'dig-response', 'du', 'expr', 'factor', 'fetch', 'fetch-data', 'fetch-http', 'finger', 'fingerd', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'gopher', 'gopherd', 'guesthttpd', 'hangman', 'hd', 'httpd', 'install', 'irc', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'pig', 'pom', 'ppt', 'primes', 'printf', 'rdate', 'rev', 'reversi', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpd', 'tftpput', 'timeserver', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
 const workstationPrograms = [...new Set([...ports, ...extraPorts, 'locate.updatedb', 'rgrep', 'tr'])];
 const serverPrograms = [...new Set([...workstationPrograms, ...serverPorts])];
@@ -390,6 +390,8 @@ async function installWorkstation(image) {
     await command("printf '\\033[0;4mH\\033[0m\\n' > /usr/ul-expected");
     await command('cmp /usr/ul-output /usr/ul-expected && echo ul-ok', '\r\nul-ok\r\n');
     await command('rm /usr/ul-output /usr/ul-expected');
+    await command('man -w cube', '\r\n/usr/share/man/man1/cube.1\r\n');
+    await command('cube 32 | cksum', '\r\n1985600094 23040\r\n');
     await command("printf 'name:port\\nat:23\\n' | column -t -s :", 'name  port\r\nat    23\r\n');
     await command("printf 'one\\ntwo\\nthree\\nfour\\nfive\\n' | column -c 24", 'one\tthree\tfive\r\ntwo\tfour\r\n');
     await command("printf 'one\\ntwo\\nthree\\nfour\\nfive\\n' | column -x -c 24", 'one\ttwo\tthree\r\nfour\tfive\r\n');
@@ -460,8 +462,8 @@ async function installWorkstation(image) {
     await command('rm /spool/wrapped /spool/wrap-ok');
     await command('arithmetic -r 0', 'usage: arithmetic');
     await command('pom', '\r\nThe Moon is ');
-    await command('man 6 pom | head -n 1', '\r\nPOM(6)');
-    await command('whereis -ms pom', '\r\npom: /usr/man/man6/pom.6 /usr/src/ports/games/pom.c\r\n');
+    await command('man 6 pom | head -n 3', '\r\nPOM(6)');
+    await command('whereis -ms pom', '\r\npom: /usr/share/man/man6/pom.6 /usr/src/ports/games/pom.c\r\n');
     await command('whereis -bu pom nowhere', '\r\nnowhere:\r\n');
     await command('man whereis | head -n 4', '\r\nWHEREIS(1)');
     await command('bcd 286bsd', '\r\n/286BSD' + ' '.repeat(42) + '|\r\n');
@@ -712,7 +714,7 @@ async function packagePrograms(image, seed, names, {
     await command('whatis soelim', '\r\nsoelim(1) - expand roff file inclusion requests\r\n');
     await command('man -w ctags', '\r\n/usr/share/man/man1/ctags.1\r\n');
     await command('ctags -f - /root/hello.c', '\r\nmain\t/root/hello.c\t3\r\n');
-    await command('man -w 8 mtree', '\r\n/usr/man/man8/mtree.8\r\n');
+    await command('man -w 8 mtree', '\r\n/usr/share/man/man8/mtree.8\r\n');
     await command('mkdir -p /usr/mtree-check/sub');
     await command('write "/usr/mtree-check/sub/with space" sample');
     await command('mtree -c -p /usr/mtree-check',
@@ -993,8 +995,8 @@ try {
     await command('echo aaabbbccc | tr -ds b ac', '\r\nac\r\n');
     await command('arithmetic -r 0', 'usage: arithmetic');
     await command('pom', '\r\nThe Moon is ');
-    await command('man 6 pom | head -n 1', '\r\nPOM(6)');
-    await command('whereis -ms pom', '\r\npom: /usr/man/man6/pom.6 /usr/src/ports/games/pom.c\r\n');
+    await command('man 6 pom | head -n 3', '\r\nPOM(6)');
+    await command('whereis -ms pom', '\r\npom: /usr/share/man/man6/pom.6 /usr/src/ports/games/pom.c\r\n');
     await command('whereis -bu pom nowhere', '\r\nnowhere:\r\n');
     await command('man whereis | head -n 4', '\r\nWHEREIS(1)');
     await command("printf 'QR\\n' | bcd", '\r\n/QR' + ' '.repeat(46) + '|\r\n');

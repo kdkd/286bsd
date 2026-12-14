@@ -611,8 +611,9 @@ function writeSourceTree(fd, {
     tree('manuals', man, path => path !== man + '/cf');
     if (cfPartition) {
       for (const entry of readdirSync('manuals/cf', { withFileTypes: true })) {
-        if (entry.isFile() && entry.name.endsWith('.1')) {
-          file('manuals/cf/' + entry.name, man + '/' + entry.name);
+        const section = entry.name.match(/\.([1-9])$/)?.[1];
+        if (entry.isFile() && section) {
+          file('manuals/cf/' + entry.name, '/usr/share/man/man' + section + '/' + entry.name);
         }
       }
     }

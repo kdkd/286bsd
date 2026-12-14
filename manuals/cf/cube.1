@@ -1,0 +1,17 @@
+CUBE(1)                  286BSD Commands                  CUBE(1)
+
+NAME
+     cube - draw a rotating wireframe cube in text
+
+SYNOPSIS
+     cube [frames]
+
+DESCRIPTION
+     cube renders a wireframe with integer rotation and line drawing.
+     On an ANSI terminal, it draws frames in place. Redirected output
+     contains the plain text frames with no cursor commands.
+
+     The default is one turn on a terminal or one frame in a file.
+     Specify 1 to 320 frames. Use time cube 32 > /dev/null to measure
+     rendering without terminal output. Use cube 32 | cksum to compare
+     the same frames between machines.

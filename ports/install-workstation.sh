@@ -20,9 +20,9 @@ cc -o /spool/bin/clock /usr/src/ports/extra/clock.c || exit 1
 cc -o /spool/bin/nl /usr/src/ports/extra/nl.c || exit 1
 cc -o /spool/bin/colcrt /usr/src/ports/extra/colcrt.c || exit 1
 cc -o /spool/bin/ul /usr/src/ports/extra/ul.c || exit 1
+cc -o /spool/bin/cube /usr/src/ports/extra/cube.c || exit 1
 cc -o /spool/bin/ctags /usr/src/ports/extra/ctags.c || exit 1
 cc -o /spool/bin/mtree /usr/src/ports/extra/mtree.c || exit 1
-mkdir -p /usr/man/man8 && cp /usr/src/ports/extra/mtree.8 /usr/man/man8/mtree.8 || exit 1
 cc -o /spool/bin/soelim /usr/src/ports/extra/soelim.c || exit 1
 cc -o /spool/bin/htmltext /usr/src/ports/extra/htmltext.c || exit 1
 cc -o /spool/bin/unifdef /usr/src/ports/extra/unifdef.c || exit 1
@@ -32,7 +32,6 @@ cp /usr/src/ports/locate.updatedb.sh /spool/bin/locate.updatedb || exit 1
 chmod +x /spool/bin/locate.updatedb || exit 1
 cp /usr/src/ports/rgrep.sh /spool/bin/rgrep || exit 1
 chmod +x /spool/bin/rgrep || exit 1
-mkdir -p /usr/man/man6 && cp /usr/src/ports/games/pom.6 /usr/man/man6/pom.6 || exit 1
 cc -o /spool/bin/uuencode /usr/src/ports/extra/uuencode.c || exit 1
 make -f /usr/src/ports/extra/Makefile.integrity integrity || exit 1
 cc -o /spool/bin/compress /usr/src/ports/extra/compress.c || exit 1
