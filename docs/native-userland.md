@@ -144,6 +144,9 @@ routines directly. String routines accept literals and `argv[index]`.
 `fputs` accepts `stdout`, and disk-loaded builds also accept `stderr`.
 On disk-loaded builds, `getc(stdin)` and `fgetc(stdin)` read the same
 standard input stream as `getchar()`.
+`fdopen(fd, mode)` wraps an open descriptor and shares its position.
+Mode `w` keeps existing data and mode `a` appends stream writes.
+Close the stream with `fclose` to close the underlying descriptor.
 The shared `fputs` writes strings to standard output in blocks. In
 QEMU, writing 2,880 bytes to a CF file took 22 ATA sector writes,
 down from 5,761, and produced the same checksum.

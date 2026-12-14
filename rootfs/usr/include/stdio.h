@@ -14,6 +14,7 @@ extern FILE *stdin;
 extern FILE *stdout;
 extern FILE *stderr;
 FILE *fopen(const char *, const char *);
+FILE *fdopen(int, const char *);
 int fclose(FILE *);
 int puts(const char *);
 int fputs(const char *, FILE *);

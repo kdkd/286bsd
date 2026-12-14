@@ -1140,8 +1140,8 @@ protected:
 .no_overlay_cache:
 %endif
     src_cache_boot
-    %if $-start < 0x860
-        times 0x860-($-start) db 0x90
+    %if $-start < 0x810
+        times 0x810-($-start) db 0x90
     %endif
 reclaim_startup:
     mov di, rx_packet
@@ -2074,6 +2074,7 @@ sysvec:
     dw proc_tty_pause
     dw proc_hostname
     dw proc_fd_truncate32
+    dw proc_fdopen
 %endif
 %if ($-sysvec)/2 != SYS_LAST_CALL+1
     %error Syscall table and dispatch limit do not agree

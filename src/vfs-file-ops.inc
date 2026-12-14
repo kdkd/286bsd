@@ -52,6 +52,46 @@ proc_rmdir:
     jmp proc_spool_directory.rmdir
 
 %ifdef CF_COMMAND_OVERLAYS
+; Attach a native stream to an existing handle without reopening it.
+proc_fdopen:
+    cmp bx, 2*TTY_COUNT
+    jb .bad
+    mov si, [bp+F_BX]
+    push si
+    call vfs_find_handle
+    pop si
+    jc .bad
+    mov di, [ss:di]
+    inc di
+    jz .bad                    ; Closed handles contain 0xffff.
+    dec di
+    jnz .open
+    cmp si, 2
+    ja .bad
+    cmp si, 1
+    sbb ax, ax
+    inc ax                     ; Implicit terminal input reads, output writes.
+    jmp .check
+.open:
+    mov al, [ss:di+VFS_MODE]
+.check:
+    mov cx, [bp+F_CX]          ; CH is the mode and CL is the stream flags.
+    mov dl, al
+    and al, O_ACCMODE
+    cmp al, O_RDWR
+    je .attach
+    cmp al, ch
+    jne .bad
+.attach:
+    not dl
+    and cl, dl                 ; O_APPEND is the shared flag bit.
+    mov es, [user_alias+bx]
+    mov [es:si+WORKER_STDIO_FLAGS], cl
+    lea ax, [si+1]
+    jmp sys_return
+.bad:
+    jmp vfs_empty
+
 proc_dup:
     call vfs_descriptor
     jc syscall.invalid

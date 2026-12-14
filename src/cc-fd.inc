@@ -10,9 +10,9 @@ cc_find_fd_call:
     je .library
     cmp ax, 'to'
     je .library
-    cmp ax, 'ls'
+    cmp al, 'l'
     je .library
-    cmp ax, 'ge'
+    cmp al, 'g'
     jne .missing
 .library:
     call cc_load_library
@@ -212,6 +212,12 @@ cc_execv_error:
     pop ax
     stc
     ret
+
+cc_fdopen_code:
+    db .end-.first
+.first:
+    call WORKER_LIBRARY_SELECTOR:WORKER_FDOPEN_ENTRY
+.end:
 
 cc_rtcget_code:
     db .end-.first
@@ -1162,6 +1168,7 @@ cc_fd_calls:
 cc_pointer_calls:
     cc_builtin_target "fgets", CC_FGETS_TARGET, CC_ARGS_PNP
     cc_builtin_target "fopen", CC_FOPEN_TARGET, CC_ARGS_PP
+    cc_builtin_inline "fdopen", cc_fdopen_code, CC_ARGS_NP
     cc_builtin_target "malloc", CC_MALLOC_TARGET, CC_ARGS_N
     cc_builtin_target "calloc", CC_CALLOC_TARGET, CC_ARGS_NN
     cc_builtin_target "realloc", CC_REALLOC_TARGET, CC_ARGS_PN

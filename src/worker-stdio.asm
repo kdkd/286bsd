@@ -39,20 +39,37 @@ stdio:
     inc cx
     jmp .length
 .write:
+    test byte [bx+WORKER_STDIO_FLAGS], STDIO_RDONLY
+    jnz .wrong_access
     jcxz .written
+    test byte [bx+WORKER_STDIO_FLAGS], STDIO_APPEND
+    jz .write_bytes
+    push cx
+    push dx
+    push byte 0
+    push byte 0
+    mov dx, sp
+    mov cx, SEEK_END
+    sys SYS_LSEEK32
+    add sp, 4
+    pop dx
+    pop cx
+.write_bytes:
     sys SYS_FD_WRITE
     test ax, ax
     js .write_error
     jnz .progress
     sys SYS_YIELD
-    jmp .write
+    jmp .write_bytes
 .progress:
     add dx, ax
     sub cx, ax
-    jmp .write
+    jnz .write_bytes
 .written:
     xor ax, ax
     ret
+.wrong_access:
+    mov ax, -1
 .write_error:
     or byte [bx+WORKER_STDIO_FLAGS], STDIO_ERROR
     ret
@@ -78,6 +95,8 @@ stdio:
     jg .return
     jmp .error
 .read:
+    test byte [bx+WORKER_STDIO_FLAGS], STDIO_WRONLY
+    jnz .wrong_access
     test byte [bx+WORKER_STDIO_FLAGS], STDIO_PUSHED
     jnz .read_pushed
     test byte [bx+WORKER_STDIO_FLAGS], STDIO_EOF
@@ -131,8 +150,42 @@ stdio:
     push bp
     mov bp, sp
     mov si, [bp+4]
+    call .mode_flags
+    jc .open_error
+    mov dx, [bp+6]
+    sys SYS_FD_OPEN
+    test ax, ax
+    js .open_error
+    mov bx, ax
+    mov byte [bx+WORKER_STDIO_FLAGS], 0
+    inc ax
+    jmp short .opened
+
+.fdopen:
+    push bp
+    mov bp, sp
+    mov si, [bp+4]
+    call .mode_flags
+    jc .open_error
+    mov bx, cx
+    and bx, byte O_ACCMODE
+    mov ch, bl
+    and cl, O_APPEND
+    or cl, [cs:bx+.access_flags]
+    mov bx, [bp+6]
+    sys SYS_FDOPEN
+    jmp short .opened
+.access_flags:
+    db STDIO_RDONLY, STDIO_WRONLY, 0
+.open_error:
+    xor ax, ax
+.opened:
+    pop bp
+    ret 4
+
+.mode_flags:
     test si, si
-    jz .open_error
+    jz .mode_error
     lodsb
     xor cx, cx
     cmp al, 'r'
@@ -142,42 +195,33 @@ stdio:
     je .mode
     mov cx, O_WRONLY | O_CREAT | O_APPEND
     cmp al, 'a'
-    jne .open_error
+    jne .mode_error
 .mode:
     xor bx, bx
 .suffix:
     lodsb
     test al, al
-    jz .open_file
+    jz .mode_ready
     cmp al, 'b'
     jne .update
     test bl, 1
-    jnz .open_error
+    jnz .mode_error
     inc bl
     jmp .suffix
 .update:
     cmp al, '+'
-    jne .open_error
+    jne .mode_error
     test cl, O_RDWR
-    jnz .open_error
+    jnz .mode_error
     and cl, ~O_ACCMODE & 255
     or cl, O_RDWR
     jmp .suffix
-.open_file:
-    mov dx, [bp+6]
-    sys SYS_FD_OPEN
-    test ax, ax
-    js .open_error
-    mov bx, ax
-    mov byte [bx+WORKER_STDIO_FLAGS], 0
-    inc ax
-    jmp short .opened
-.open_error:
-    xor ax, ax
-.opened:
-    pop bp
-    ret 4
-
+.mode_ready:
+    clc
+    ret
+.mode_error:
+    stc
+    ret
 
 .gets:
     push bp
@@ -297,6 +341,8 @@ stdio:
     jae .error
     cmp ax, -1
     je .error
+    test byte [bx+WORKER_STDIO_FLAGS], STDIO_WRONLY
+    jnz .error
     test byte [bx+WORKER_STDIO_FLAGS], STDIO_PUSHED
     jnz .error
     ; A zero-length read checks the handle without consuming input.

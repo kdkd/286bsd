@@ -292,6 +292,7 @@ man_topic_free db "free",0
 man_topic_calloc db "calloc",0
 man_topic_realloc db "realloc",0
 man_topic_fopen db "fopen",0
+man_topic_fdopen db "fdopen",0
 man_topic_feof db "feof",0
 man_topic_ferror db "ferror",0
 man_topic_clearerr db "clearerr",0
@@ -329,6 +330,7 @@ man_lib_aliases:
     dw U(man_topic_feof), U(man_topic_fopen)
     dw U(man_topic_ferror), U(man_topic_fopen)
     dw U(man_topic_clearerr), U(man_topic_fopen)
+    dw U(man_topic_fdopen), U(man_topic_fopen)
     dw U(man_topic_fgetc), U(man_topic_fopen)
     dw U(man_topic_fgets), U(man_topic_fopen)
     dw U(man_topic_getc), U(man_topic_fopen)

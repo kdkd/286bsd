@@ -114,10 +114,7 @@ process_ttys resw PROC_COUNT
 %endif
 tty_feed_state resw PROC_COUNT
 %else
-; Login and pipe routing state is first used after reclaim_startup.
-session_bss_resume:
-absolute net_device_state_end
-%endif
+; Keep the session arrays in BSS so the boot image needs less padding.
 session_user resw TTY_COUNT
 session_login resw TTY_COUNT
 %ifdef CF_COMMAND_OVERLAYS
@@ -125,6 +122,20 @@ session_stamp_date resw TTY_COUNT
 session_stamp_time resw TTY_COUNT
 %endif
 session_input resw TTY_COUNT
+
+; Login and pipe routing state is first used after reclaim_startup.
+session_bss_resume:
+absolute net_device_state_end
+%endif
+%ifndef CF_NATIVE_SOCKETS
+session_user resw TTY_COUNT
+session_login resw TTY_COUNT
+%ifdef CF_COMMAND_OVERLAYS
+session_stamp_date resw TTY_COUNT
+session_stamp_time resw TTY_COUNT
+%endif
+session_input resw TTY_COUNT
+%endif
 login_head resw 1
 login_used resw 1
 login_current resw TTY_COUNT

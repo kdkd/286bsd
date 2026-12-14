@@ -348,6 +348,66 @@ async function checkNativeStreams(serial) {
   console.log('Passed: native FILE pointers support two open files, append, binary reads, EOF, and redirected standard streams.');
 }
 
+async function checkNativeFdopen(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'fdopen-probe.c');
+  writeFileSync(source, [
+    '#include <stdio.h>', '#include <fcntl.h>', '#include <unistd.h>',
+    'static int check_write(void) {',
+    'FILE *stream; char buf[3]; int fd;',
+    'fd=open("/usr/fdopen-data",O_RDWR|O_CREAT|O_TRUNC);',
+    'if(fd<0 || write(fd,"ab",2)!=2 || lseek(fd,0,SEEK_SET)!=0) return 1;',
+    'stream=fdopen(fd,"w"); if(!stream || fputc(88,stream)!=88) return 2;',
+    'if(fgetc(stream)!=EOF || !ferror(stream)) return 3;',
+    'if(lseek(fd,0,SEEK_SET)!=0 || read(fd,buf,2)!=2 || buf[0]!=88 || buf[1]!=98) return 4;',
+    'if(fclose(stream) || read(fd,buf,1)!=-1 || fdopen(fd,"r")) return 5;',
+    'return 0;}',
+    'static int check_read(void) {',
+    'FILE *stream; int fd;',
+    'fd=open("/usr/fdopen-data",O_RDONLY);',
+    'if(fd<0 || fdopen(fd,"w") || fdopen(fd,"r+") || fdopen(fd,"rbb")) return 6;',
+    'if(lseek(fd,1,SEEK_SET)!=1) return 7;',
+    'stream=fdopen(fd,"rb"); if(!stream || ftell(stream)!=1 || fgetc(stream)!=98) return 8;',
+    'if(fputs("bad",stream)!=EOF || !ferror(stream) || fclose(stream)) return 9;',
+    'return 0;}',
+    'static int check_append(void) {',
+    'FILE *stream; char buf[3]; int fd;',
+    'fd=open("/usr/fdopen-data",O_RDWR);',
+    'stream=fdopen(fd,"a+b"); if(!stream || fputs("!",stream) || ftell(stream)!=3) return 10;',
+    'if(fseek(stream,0,SEEK_SET) || write(fd,"Y",1)!=1 || fseek(stream,0,SEEK_SET)) return 11;',
+    'if(fread(buf,1,3,stream)!=3 || buf[0]!=89 || buf[1]!=98 || buf[2]!=33) return 12;',
+    'if(fclose(stream)) return 13;',
+    'fd=open("/usr/fdopen-data",O_WRONLY|O_APPEND);',
+    'stream=fdopen(fd,"a"); if(!stream || fputc(63,stream)!=63 || fclose(stream)) return 14;',
+    'return 0;}',
+    'int main(int argc,char **argv) {',
+    'int status; FILE *input, *output;',
+    'if(argc>1){',
+    'if(fdopen(1,"r") || fdopen(0,"w") || fdopen(-1,"w") || fdopen(10,"r")) return 15;',
+    'input=fdopen(0,"r"); output=fdopen(1,"w");',
+    'if(!input || !output || fgetc(input)!=81) return 16;',
+    'return fputs("native descriptor streams passed\\n",output);}',
+    'status=check_write(); if(status) return status;',
+    'status=check_read(); if(status) return status;',
+    'return check_append();}', '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'fdopen-probe.c', source]);
+  try {
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('man 3 fdopen | head -n 1', '\r\nFOPEN(3)  286BSD Library Functions\r\n');
+      await command('cc -o /spool/fdopen-probe /spool/fdopen-probe.c', 'cc: wrote /spool/fdopen-probe');
+      await command('/spool/fdopen-probe; echo $?', '\r\n0\r\n');
+      await command('cat /usr/fdopen-data', '\r\nYb!?');
+      await command('echo Q | /spool/fdopen-probe stdio', '\r\nnative descriptor streams passed\r\n');
+      await command('echo $?', '\r\n0\r\n');
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: fdopen shares a descriptor position, preserves files in write mode, applies stream-only append, and rejects incompatible modes.');
+}
+
 async function checkNativeFormatting(serial) {
   const source = join(scratch, 'formats.c');
   writeFileSync(source, [
@@ -11535,6 +11595,7 @@ try {
     await checkAllocator(serial);
     await checkResize(serial);
     await checkNativeStreams(serial);
+    await checkNativeFdopen(serial);
     await checkNativeFormatting(serial);
     await checkNativeBlockIO(serial);
     await checkNativeStreamStatus(serial);

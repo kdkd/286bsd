@@ -672,6 +672,7 @@ shared strdup, ${constant('WORKER_STRDUP_ENTRY')}, 1
 shared strndup, ${constant('WORKER_STRNDUP_ENTRY')}, 2
 
 shared fopen, ${sharedRoutine('FOPEN')}, 2
+shared fdopen, ${constant('WORKER_FDOPEN_ENTRY')}, 2
 shared __stdio_fclose, ${sharedRoutine('FCLOSE')}, 1
 global fclose:weak
 fclose equ __stdio_fclose
