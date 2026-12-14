@@ -97,7 +97,7 @@ int main(int argc, char **argv)
     char entry[ENTMAX];
     /* Each level saves a cursor and parent path length. */
     int parents[40];
-    int arg, fd, remain, blocks, i, n, offset, octal, level, output = 1;
+    int arg, fd, remain, blocks, i, n, offset, octal, executable, level, output = 1;
 
     arg = 2;
     if (argc >= 4 && !strcmp(argv[1], "-wf")) {
@@ -124,8 +124,8 @@ int main(int argc, char **argv)
             blocks=0;
             if (arg<argc) {
                 fd=open(path,O_RDONLY);
-                if (fd<0 || fstat(fd,block) || block[0] ||
-                    (block[1]!=128 && block[1]!=64) ||
+                if (fd<0 || fstat(fd,block) ||
+                    ((block[1]&240)!=128 && (block[1]&240)!=64) ||
                     block[4] || block[5]) {
                     write(2,"pax: cannot archive ",20);
                     write(2,path,strlen(path));
@@ -136,12 +136,13 @@ int main(int argc, char **argv)
                 /* Keep the unsigned file length as sectors and a tail. */
                 blocks=block[3]>>1;
                 remain=block[2]+(block[3]&1)*256;
-                if (block[1]==64) {
+                if ((block[1]&240)==64) {
                     blocks=0;
                     remain=-1;
                 }
             }
             if (!parents[level]) {
+                executable=fd>=0 && (block[0]&64);
                 memset(block,0,512);
                 if (fd>=0) {
                     i=0;
@@ -150,7 +151,7 @@ int main(int argc, char **argv)
                     if (n) memcpy(block,&path[i],n);
                     else block[0]='.';
                     memset(&block[100],'0',48);
-                    memcpy(&block[104],"644",3);
+                    memcpy(&block[104],executable ? "755" : "644",3);
                     block[107]=0;
                     block[115]=0;
                     block[123]=0;

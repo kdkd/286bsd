@@ -17,7 +17,10 @@ static int extract(int f)
     char buf[512];
     char name[64];
     int out[1];
-    int at, n, i, value, blocks=0, bytes, zeros=0;
+    int at, n, i, value, preserve, executable, blocks=0, bytes, zeros=0;
+
+    if (!getcwd(buf,64)) return badarc();
+    preserve=!strncmp(buf,"/usr",4) || !strncmp(buf,"/spool",6);
 
     for (;;) {
         at=0;
@@ -56,14 +59,12 @@ static int extract(int f)
 
         /* Keep the checksum and each octal value in units of 512. */
         value=0;
-        bytes=0;
+        bytes=256;             /* Treat the eight checksum bytes as spaces. */
         for (i=0;i<512;i++) {
-            if (i>=148 && i<156) bytes=bytes+32;
-            else bytes=bytes+buf[i];
-            if (bytes>=512) {
-                bytes=bytes-512;
-                value++;
-            }
+            if (i==148) i=156;
+            bytes=bytes+buf[i];
+            value=value+(bytes>>9);
+            bytes=bytes&511;
         }
         i=148;
         for (;;) {
@@ -92,6 +93,10 @@ static int extract(int f)
         if (bytes) blocks++;
         if (buf[156] && buf[156]!='0' && buf[156]!='5') return badarc();
         if (blocks && buf[156]=='5') return badarc();
+        i=107;
+        while (i>102 && buf[i]<'0') i--;
+        /* Any execute bit in the octal owner, group or other digit. */
+        executable=preserve && ((buf[i]|buf[i-1]|buf[i-2])&249)=='1';
 
         /* Assemble and validate the full name before touching the filesystem. */
         n=0;
@@ -127,6 +132,11 @@ static int extract(int f)
         } else {
             out[0]=open(name,O_WRONLY|O_CREAT|O_EXCL,0644);
             if (out[0]<0) return badarc();
+            if (executable && chmod(name,0755)) {
+                close(out[0]);
+                unlink(name);
+                return badarc();
+            }
             if (!blocks) close(out[0]);
         }
     }

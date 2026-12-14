@@ -67,7 +67,7 @@
     %define CF_PIPELINE_OVERLAY 11
     %define CF_CC_LIBRARY_BYTES 1024
     %ifdef CF_AS_STORAGE
-        %define CF_AS_STORAGE_ADDR 59770
+        %define CF_AS_STORAGE_ADDR 59834
         %define CF_AS_STORAGE_BYTES 1536
         %define CF_AS_STORAGE_OVERLAY 10
         %define ASM_SYMBOL_CACHE_SLOTS 4
@@ -438,7 +438,7 @@
     %define EXEC_MIN_ABI 7
     ; Allow a full 4 KiB staged executable with a 512-byte data sector.
     %define EXEC_TEXT_BYTES 3576
-    %assign CC_TEXT_BYTES 3328
+    %assign CC_TEXT_BYTES 3392
     %define EXEC_HEAP_ORIGIN (WORKER_BYTES+16)
     %define EXEC_HEAP_TAG (EXEC_TAG ^ 0x8000)
     %define EXEC_HEAP_IMAGE_MAX (31*1024)

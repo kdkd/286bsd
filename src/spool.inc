@@ -1147,9 +1147,13 @@ proc_spool_directory:
     je .mode
     cmp ax, 0o644
     jne syscall.invalid
-    mov dx, SPOOL_EXEC_DENY
+    inc dx                      ; SPOOL_EXEC_ALLOW to SPOOL_EXEC_DENY
 .mode:
     mov [bp+F_BX], dx
+    ; Native chmod also accepts a path relative to the worker's directory.
+    call vfs_copy_path
+    mov si, vfs_path
+    jmp .path_ready
 .shell:
     cmp word [bp+F_CX], SPOOL_STAGE_ABORT
     je spool_stage_abort
@@ -1199,8 +1203,11 @@ proc_spool_directory:
     mov si, [bp+F_DX]
     mov di, vfs_input
     call copy_user_path
-    jc syscall.invalid
     mov si, vfs_input
+%ifdef CF_COMMAND_OVERLAYS
+.path_ready:
+%endif
+    jc syscall.invalid
     call spool_path
     jc syscall.invalid
     cmp byte [si], 0

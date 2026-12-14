@@ -247,6 +247,12 @@ async function checkCompress(command) {
   await command('mkdir tar-dest');
   await command('tar -xf tar-src/out.tar -C tar-dest');
   await command('cmp tar-src/item tar-dest/tar-src/item && echo extract-ok', '\r\nextract-ok\r\n');
+  await command('test ! -x tar-dest/tar-src/item && echo plain-mode', '\r\nplain-mode\r\n');
+  await command('write tar-src/run executable-archive');
+  await command('chmod 755 tar-src/run');
+  await command('tar -cf tar-src/out.tar tar-src/run');
+  await command('tar -xf tar-src/out.tar -C tar-dest');
+  await command('test -x tar-dest/tar-src/run && cmp tar-src/run tar-dest/tar-src/run && echo exec-mode', '\r\nexec-mode\r\n');
   await command('rm -r tar-dest');
   await command('tar -cf tar-src/out.tar tar-src/item');
   await command('tar -tf tar-src/out.tar', '\r\ntar-src/item\r\nat286% ');

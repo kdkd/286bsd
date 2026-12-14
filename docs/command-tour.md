@@ -953,8 +953,9 @@ Berkeley font.
 guesses the rotation of an English passage using integer letter scores.
 Both CF images include `compress` and `zcat` for BSD `.Z` archives with
 10- to 13-bit codes. Use 4 MiB of RAM for 13-bit codes. Create an archive with
-`tar -cf /spool/project.tar project`. Run QEMU with `CF_RAM=2M` or more
-for `tar -cf - project | compress > project.tar.Z` and
+`tar -cf /spool/project.tar project`. When extracting onto writable CF storage,
+`tar -xf` restores executable permissions on regular files. Run QEMU with
+`CF_RAM=2M` or more for `tar -cf - project | compress > project.tar.Z` and
 `zcat project.tar.Z | tar -tf -`.
 Use `base64 archive > archive.b64` to turn a binary file into copyable
 text. Run `base64 -d archive.b64 > archive.copy` to recover the bytes.
