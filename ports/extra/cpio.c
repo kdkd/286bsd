@@ -13,6 +13,7 @@
 
 static char header[HEADER_BYTES];
 static char path[PATH_BYTES+2];
+static int failed_open;
 
 static int write_exact(int fd, char *bytes, int count)
 {
@@ -158,7 +159,7 @@ static int extract(int mode, int size, int parents)
     if ((mode & S_IFMT) == S_IFDIR) return size || make_directory(path);
     if ((mode & S_IFMT) != S_IFREG) return 1;
     fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0644);
-    if (fd < 0) return 1;
+    if (fd < 0) return failed_open = 1;
     failed = transfer(0, fd, size) || read_exact(header, padding(size));
     if (close(fd)) failed = 1;
     if (!failed && (mode & 0111)) failed = chmod(path, 0755);
@@ -227,7 +228,7 @@ static int write_archive(void)
 
     while ((next = next_path()) > 0) {
         fd = open(path, O_RDONLY);
-        if (fd < 0) return 1;
+        if (fd < 0) return failed_open = 1;
         failed = file_info(fd, &mode, &size);
         if (!failed) {
             if ((mode & S_IFMT) == S_IFDIR) {
@@ -261,6 +262,7 @@ int main(int argc, char **argv)
         fputs("usage: cpio -o [-H newc] | cpio -i[d] | cpio -it\n", stderr);
         return 2;
     }
-    if (status) fputs("cpio: archive I/O error or unsupported entry\n", stderr);
+    if (failed_open) fprintf(stderr, "cpio: cannot open %s\n", path);
+    else if (status) fputs("cpio: archive I/O error or unsupported entry\n", stderr);
     return status;
 }

@@ -318,11 +318,13 @@ async function checkCompress(command) {
   await command('echo cpio-src/sub/item | cpio -o -H newc > cpio-test');
   await command('file -b cpio-test', '\r\nSVR4 cpio archive\r\n');
   await command('cpio -it < cpio-test', '\r\ncpio-src/sub/item\r\n');
+  await command('echo cpio-src/missing | cpio -o > /dev/null', 'cpio: cannot open cpio-src/missing');
+  await command('echo $?', '\r\n1\r\n');
   await command('cd cpio-out');
   await command('cpio -id < ../cpio-test');
   await command('cmp cpio-src/sub/item ../cpio-src/sub/item && test -x cpio-src/sub/item && echo cpio-ok',
     '\r\ncpio-ok\r\n');
-  await command('cpio -id < ../cpio-test', 'cpio: archive I/O error or unsupported entry');
+  await command('cpio -id < ../cpio-test', 'cpio: cannot open cpio-src/sub/item');
   await command('echo $?', '\r\n1\r\n');
   await command('rm cpio-src/sub/item');
   await command('head -c 132 ../cpio-test > ../cpio-short');

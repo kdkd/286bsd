@@ -12,7 +12,8 @@ CPIO(1)  286BSD General Commands
 
      Use -it or -t to list an archive read from standard input. Use -i
      to extract files into the current directory. Add -d to create
-     missing parent directories. Existing files are preserved.
+     missing parent directories. Existing files are preserved. Failed
+     file opens report the affected pathname.
 
      The archive can contain regular files and directories. Each file
      can be up to 65,535 bytes and each pathname up to 63 bytes.
