@@ -27,7 +27,6 @@ pipeline_full db "sh: pipe or output file full",13,10,0
 %include "line-tools.inc"
 %include "manual.inc"
 manual_data
-%include "tail-follow.inc"
 %include "grep.inc"
 %include "regex.inc"
 %include "sed-program.inc"

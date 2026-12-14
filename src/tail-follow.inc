@@ -19,7 +19,7 @@ overlay_tail_follow_run:
     call same
     je .log
     call spool_stat
-    jc file_error
+    jc .initial_missing
     test ax, ax
     jz file_error
     mov [U(tail_record)], ax
@@ -32,6 +32,13 @@ overlay_tail_follow_run:
     jnz .done
     mov ax, [U(src_offset)]
     mov [U(tail_offset)], ax
+    jmp .spool_wait
+.initial_missing:
+    cmp byte [U(line_mode)], TAIL_RETRY
+    jne file_error
+    call spool_child_path
+    jc file_error
+    mov word [U(tail_record)], 0
 .spool_wait:
     call tail_wait
     jc ok
@@ -109,7 +116,7 @@ tail_wait:
     stc
     ret
 
-tail_follow_usage db "usage: tail -f [-n NUMBER] FILE",13,10,0
+tail_follow_usage db "usage: tail -f|-F [-n NUMBER] FILE",13,10,0
 tail_record dw 0
 tail_cookie dw 0
 tail_offset dw 0

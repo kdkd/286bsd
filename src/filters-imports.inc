@@ -12,6 +12,7 @@ shell_import "filters_cc_source", cc_source
 shell_import "filters_cmd_cat_raw", cmd_cat_raw
 shell_import "filters_cmd_more", cmd_more
 shell_import "filters_cmd_tail_fat", cmd_tail_fat
+shell_import "filters_cmd_tail_follow", cmd_tail_follow
 shell_import "filters_commit_files", commit_files
 shell_import "filters_contains_text", contains_text
 shell_import "filters_copy_string", copy_string
@@ -29,7 +30,6 @@ shell_import "filters_file_error", file_error
 shell_import "filters_file_kind", file_kind
 shell_import "filters_grep_flags", grep_flags
 shell_import "filters_grep_lower", grep_lower
-shell_import "filters_input_redirect_path", input_redirect_path
 shell_import "filters_line_byte_count", line_byte_count
 shell_import "filters_line_flag", line_flag
 shell_import "filters_line_limit", line_limit
@@ -61,7 +61,6 @@ shell_import "filters_redirect_path", redirect_path
 shell_import "filters_resolve_path", resolve_path
 shell_import "filters_root_buffer_a", root_buffer_a
 shell_import "filters_same", same
-shell_import "filters_script_active", script_active
 shell_import "filters_search_term", search_term
 shell_import "filters_shell_arg_byte", shell_arg_byte
 shell_import "filters_shell_overlay_base", shell_overlay_base
@@ -78,7 +77,6 @@ shell_import "filters_spool_chunk", spool_chunk
 shell_import "filters_spool_cookie", spool_cookie
 shell_import "filters_spool_path_result", spool_path_result
 shell_import "filters_spool_stat", spool_stat
-shell_import "filters_spool_stream_open", spool_stream_open
 shell_import "filters_spool_tail", spool_tail
 shell_import "filters_src_handle", src_handle
 shell_import "filters_src_offset", src_offset

@@ -5,23 +5,18 @@ NAME
 
 SYNOPSIS
      tail [-n count | -c count] [file ...]
-     tail -f [-n count] file
+     tail [-f | -F] [-n count] file
 
 DESCRIPTION
-     Print the last ten lines of file. Omit file or use - to read
-     standard input. Use -n count to select lines or -c count to select
-     bytes. The short form -count selects lines. A count of zero gives
-     empty output.
+     Print the last ten lines of each file. Omit file or use - for
+     standard input. Select lines with -n or -count, and bytes with -c.
+     Zero prints nothing. Prefix a count with + to start at that byte
+     or line. +0 and +1 both start at the beginning.
 
-     On disk-loaded systems, each file has a heading when more than one
-     operand is supplied. The count applies separately to each file.
-
-     Prefix a count with + to start at the specified line or byte and
-     continue to the end. Positions start at one. +0 starts at the
-     beginning. Use this form with regular files or standard input.
-
-     With -f, print the initial lines and then wait for new data in a
-     spool file or /var/log/messages. Press q or Ctrl-C to stop.
+     CF builds show headings for multiple files. Use -f to follow a
+     writable CF file or /var/log/messages. Use -F to also wait for a
+     CF file to appear. Both follow a replacement by name. Press q or
+     Ctrl-C to stop.
 
 SEE ALSO
      cat(1), head(1), less(1)

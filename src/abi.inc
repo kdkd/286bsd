@@ -108,6 +108,7 @@
 %endif
 %assign BOOT_ASM_RAM_KIB (BOOT_ASM_BANK+2-0x10)*64
 %ifdef CF_COMMAND_OVERLAYS
+    %define TAIL_RETRY 6
     %define SCRIPT_XTRACE 1
     %define SCRIPT_ERREXIT 2
     %define SCRIPT_NOUNSET 4

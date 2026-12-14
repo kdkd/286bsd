@@ -49,7 +49,7 @@ cmd_tail:
     jc display_line_file.usage
 .follow:
     mov [U(line_limit)], ax
-    jmp overlay_tail_follow_run
+    jmp cmd_tail_follow
 .from_lines:
     add sp, 2
     mov byte [U(line_mode)], LINE_FROM_LINES
@@ -57,7 +57,14 @@ cmd_tail:
 
 tail_follow_option:
     mov bx, '-f'
-    jmp line_flag
+    call line_flag
+    jc .done
+    mov bx, '-F'
+    call line_flag
+    jnc .done
+    mov byte [U(line_mode)], TAIL_RETRY
+.done:
+    ret
 
 display_byte_count:
     call line_byte_count

@@ -433,6 +433,7 @@ recover the previous log snapshot if the newer copy is damaged.
 On disk-loaded CF builds, run `tail -f /var/log/messages` to watch new
 entries from another terminal. `tail -f FILE` also follows appends to a
 file in `/spool` and starts at the beginning when the name is replaced.
+Use `tail -F FILE` to wait for a writable CF pathname to appear.
 Use `-n 0` for new entries only. Press Ctrl-C or `q` to stop.
 Use `head -c COUNT FILE` or `tail -c COUNT FILE` to print the first or
 last COUNT bytes of a file. Byte counts and DOS file offsets can exceed

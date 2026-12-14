@@ -52,6 +52,8 @@ shell_import "files_files_end", files_end
 shell_import "files_input_disk_path", input_disk_path
 shell_import "files_group_capture_active", group_capture_active
 shell_import "files_line_byte_count", line_byte_count
+shell_import "files_line_limit", line_limit
+shell_import "files_line_mode", line_mode
 shell_import "files_input_redirect_path", input_redirect_path
 shell_import "files_descriptor_input_name", descriptor_input_name
 shell_import "files_lib_atoi", lib_atoi
@@ -94,6 +96,7 @@ shell_import "files_pipe_input", pipe_input
 shell_import "files_pipe_disk_name", pipe_disk_name
 shell_import "files_pipe_input_active", pipe_input_active
 shell_import "files_pipe_length", pipe_length
+shell_import "files_pipe_stage", pipe_stage
 shell_import "files_pipe_count", pipe_count
 shell_import "files_print", print
 shell_import "files_print_char", print_char
@@ -135,11 +138,14 @@ shell_import "files_shell_path_word", shell_path_word
 shell_import "files_shell_probe_program", shell_probe_program
 shell_import "files_skip_spaces", skip_spaces
 shell_import "files_spool_child_path", spool_child_path
+shell_import "files_spool_chunk", spool_chunk
 shell_import "files_spool_directory_edit", spool_directory_edit
 shell_import "files_spool_move", spool_move
 shell_import "files_spool_path_result", spool_path_result
 shell_import "files_spool_root_path", spool_root_path
 shell_import "files_spool_stat", spool_stat
+shell_import "files_spool_stream_open", spool_stream_open
+shell_import "files_spool_tail", spool_tail
 shell_import "files_spool_target_path", spool_target_path
 shell_import "files_spool_write_buffer", spool_write_buffer
 shell_import "files_spool_write_path", spool_write_path
@@ -149,6 +155,7 @@ shell_import "files_src_offset", src_offset
 shell_import "files_stream_open", stream_open
 shell_import "files_stream_read", stream_read
 shell_import "files_stream_read_prefix", stream_read_prefix
+shell_import "files_syslog_path", syslog_path
 shell_import "files_tmp_dir", tmp_dir
 shell_import "files_tmp_files", tmp_files
 shell_import "files_unknown_msg", unknown_msg

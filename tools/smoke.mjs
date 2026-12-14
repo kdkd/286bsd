@@ -961,7 +961,20 @@ async function checkTailFollow() {
   await waitFor('tail spool exit', () => guest.terminal.endsWith('at286% '));
   await command('rm /spool/follow.txt', 'at286% ', operator);
   await command('tail -f /var/log/messages | cat', 'usage: tail -f', guest);
-  console.log('Passed: tail -f follows local log entries and CF appends and replacements from another terminal.');
+
+  await command('tail -f /usr/follow-late.txt', 'No such file', guest);
+  guest.terminal = '';
+  tcp(guest, 24, Buffer.from('tail -n 0 -F /usr/follow-late.txt\r\n'));
+  await waitFor('tail waiting for a pathname', () => guest.terminal.includes('follow-late.txt\r\n'));
+  await command('test ! -e /usr/follow-late.txt', 'at286% ', operator);
+  assert.ok(!guest.terminal.includes('No such file') && !guest.terminal.endsWith('at286% '));
+  await command('write /usr/follow-late.txt created-after-tail', 'at286% ', operator);
+  await waitFor('tail new pathname', () => guest.terminal.includes('\r\ncreated-after-tail\r\n'));
+  tcp(guest, 24, Buffer.from([3]));
+  await waitFor('tail retry exit', () => guest.terminal.endsWith('at286% '));
+  await command('rm /usr/follow-late.txt', 'at286% ', operator);
+  await command('tail -F /mnt/dos/absent.txt', 'No such file', guest);
+  console.log('Passed: tail follows local log entries, CF appends and replacements, and waits for a new CF file with -F.');
 }
 
 async function checkPagerBack() {

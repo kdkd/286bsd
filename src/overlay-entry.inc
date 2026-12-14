@@ -95,6 +95,7 @@ overlay_command cmd_apropos, 2, overlay_apropos
 overlay_command cmd_whatis, 2, overlay_whatis
 overlay_command cmd_tail, 2, overlay_tail
 overlay_command cmd_tail_fat, CF_PAGER_OVERLAY, tail_fat
+overlay_command cmd_tail_follow, CF_FILES_OVERLAY, overlay_tail_follow_run
 overlay_command cmd_grep, 2, overlay_grep
 overlay_command cmd_cmp, 1, overlay_cmp
 overlay_command cmd_strings, 2, overlay_strings
