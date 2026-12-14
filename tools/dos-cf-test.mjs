@@ -10,7 +10,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import {
-  bootMax, checksumWords, groupFiles, groupSectors, moveChecksumOffset, moveLba, moveMagic, netCatalogLba, netRuntimeLba, sectorBytes,
+  bootLba, bootMax, checksumOffset, checksumWords, directoryFlag, groupFiles, groupSectors, idOffset,
+  minSpoolSectors, moveChecksumOffset, moveLba, moveMagic, netCatalogLba, netRuntimeLba,
+  parentSlotOffset, parentIdOffset, recordBytes, sectorBytes, spoolDirectoryMagic,
   priorMaxVolumeSectors, rootLba, shellBinary, shellEnd, shellLba, spoolLba, wideGroupCount, wideVolumeSectors,
 } from './cf-layout.mjs';
 import { overlayFiles } from './cf-repack.mjs';
@@ -265,7 +267,7 @@ async function checkDosReclaim(constrained) {
   }
 }
 
-function bootDos286(driveImage, markers) {
+function bootDos286(driveImage, markers, finalPrompt = prompt) {
   const dosbox = process.env.BSD286_BOOT_DOSBOX;
   const output = join(scratch, 'dosbox-serial.log');
   const trial = spawnSync(dosbox, [
@@ -277,7 +279,7 @@ function bootDos286(driveImage, markers) {
   ], { encoding: 'utf8', timeout: 35000, env: { ...process.env, SDL_VIDEODRIVER: 'dummy', SDL_AUDIODRIVER: 'dummy' } });
   assert.equal(trial.status, 0, trial.error?.message ?? trial.stderr);
   const serial = readFileSync(output, 'ascii');
-  for (const marker of [...markers, prompt]) assert.ok(serial.includes(marker), serial);
+  for (const marker of [...markers, finalPrompt]) assert.ok(serial.includes(marker), serial);
 }
 
 async function setupDos() {
@@ -470,6 +472,46 @@ async function checkNativeKernel() {
   }
 }
 
+function spoolCheckFixtures(image) {
+  const compact = readFileSync(image).subarray(0, minSpoolSectors * sectorBytes);
+  const directoryAt = spoolLba * sectorBytes;
+  const fixtures = [];
+  function add(name, edit) {
+    const bytes = Buffer.from(compact);
+    const bank = bytes.subarray(directoryAt, directoryAt + sectorBytes);
+    spoolDirectoryMagic.copy(bank);
+    bank.writeUInt16LE(0, checksumOffset);
+    bank.writeUInt16LE(checksumWords(bank), checksumOffset);
+    edit(bytes, bank);
+    const path = join(scratch, name);
+    writeFileSync(path, bytes);
+    fixtures.push({ name, path, bytes });
+  }
+  function record(bank, slot, name, parent = 0) {
+    const at = slot * recordBytes;
+    bank.write(name, at, 'ascii');
+    bank.writeUInt16LE(slot, at + idOffset);
+    bank[at + parentSlotOffset] = parent ? parent | directoryFlag : 0;
+    bank.writeUInt16LE(parent, at + parentIdOffset);
+    bank.writeUInt16LE(0, checksumOffset);
+    bank.writeUInt16LE(checksumWords(bank), checksumOffset);
+  }
+  add('FALLBACK.IMG', (bytes, bank) => {
+    bank.copy(bytes, directoryAt + sectorBytes);
+    bank[0] ^= 1;
+  });
+  add('BADBOOT.IMG', (bytes) => { bytes[bootLba * sectorBytes + 16] = 0; });
+  add('BADCODE.IMG', (bytes) => { bytes[(bootLba + 1) * sectorBytes + 16] ^= 1; });
+  add('BADBANK.IMG', (bytes, bank) => { bank[checksumOffset] ^= 1; });
+  add('ORPHAN.IMG', (bytes, bank) => { record(bank, 1, 'orphan', 2); });
+  add('CYCLE.IMG', (bytes, bank) => { record(bank, 1, 'cycle', 1); });
+  add('DUPE.IMG', (bytes, bank) => {
+    record(bank, 1, 'same');
+    record(bank, 2, 'same');
+  });
+  return fixtures;
+}
+
 async function checkSpoolExport() {
   const startup = textFile('AUTOEXEC.BAT', [
     '@echo off', 'CTTY COM1', 'C:\\' + loaderName + ' /B:9600',
@@ -547,8 +589,19 @@ async function checkSpoolExport() {
   const shortFile = join(scratch, 'SHORT.IMG');
   const short = staged.subarray(0, staged.length - sectorBytes);
   writeFileSync(shortFile, short);
+  const checkFixtures = spoolCheckFixtures(image);
   textFile('AUTOEXEC.BAT', [
     '@echo off', 'CTTY COM1',
+    'SPOOLGET /C ' + imageName,
+    'if errorlevel 1 goto failed',
+    'SPOOLGET /c FALLBACK.IMG',
+    'if errorlevel 1 goto failed',
+    ...[...checkFixtures.slice(1).map(({name}) => name), 'PENDING.IMG'].flatMap(name => [
+      'echo Checking ' + name,
+      'SPOOLGET /C ' + name,
+      'if not errorlevel 1 goto failed',
+    ]),
+    'echo Checks ended',
     'SPOOLGET ' + imageName + ' hello HELLO.BIN',
     'if errorlevel 1 goto failed',
     'SPOOLGET ' + imageName + ' "export/Nested data.bin" OUT.BIN',
@@ -575,9 +628,23 @@ async function checkSpoolExport() {
     'echo SPOOL EXPORT TEST FAILED',
     ':end',
   ]);
-  run('mcopy', ['-o', '-i', fatImage, startup, extractor, pendingFile, stagedFile, shortFile, '::']);
+  run('mcopy', ['-o', '-i', fatImage, startup, extractor, pendingFile, stagedFile, shortFile,
+    ...checkFixtures.map(({path}) => path), '::']);
   await boot(false, async (expect) => {
     const output = await expect('SPOOL EXPORT TEST COMPLETE', false, 120000);
+    assert.equal((output.match(/verified CF kernel and spool directory/g) || []).length, 2);
+    const checks = [
+      ['BADBOOT', 'invalid CF boot header'],
+      ['BADCODE', 'CF kernel checksum mismatch'],
+      ['BADBANK', 'invalid 286BSD CF image or spool directory'],
+      ['ORPHAN', 'invalid spool parent'],
+      ['CYCLE', 'invalid spool parent'],
+      ['DUPE', 'ambiguous spool path'],
+      ['PENDING', 'finish a pending spool rename'],
+    ];
+    for (const [name, message] of checks) {
+      assert.match(output, new RegExp('Checking ' + name + '\\.IMG\\r?\\nSPOOLGET: .*' + message));
+    }
     assert.match(output, /cannot create a new output file/);
     assert.match(output, /spool file not found/);
     assert.match(output, /finish a pending spool rename/);
@@ -598,6 +665,7 @@ async function checkSpoolExport() {
     ['PENDING.IMG', pending],
     ['STAGED.IMG', staged],
     ['SHORT.IMG', readFileSync(shortFile)],
+    ...checkFixtures.map(({name, bytes}) => [name, bytes]),
   ]) {
     run('mcopy', ['-o', '-i', fatImage, '::' + name, actual]);
     assert.deepEqual(readFileSync(actual), bytes, name);
@@ -605,7 +673,24 @@ async function checkSpoolExport() {
   console.log('Passed: FreeDOS exported a guest-built program and a 65,535-byte nested file with the guest-built SPOOLGET.');
   console.log('Passed: SPOOLGET preserved both images and existing output, and rejected a missing file and pending rename.');
   console.log('Passed: SPOOLGET /U copied exactly the writable CF ranges and refused mismatched sizes and pending renames.');
-  run('mdel', ['-i', fatImage, '::STAGED.IMG', '::SHORT.IMG', '::PENDING.IMG']);
+  console.log('Passed: SPOOLGET /C checked the kernel and active spool banks, rejected corrupt images, and left all inputs unchanged.');
+  if (process.env.BSD286_BOOT_DOSBOX) {
+    textFile('AUTOEXEC.BAT', [
+      '@echo off', 'CTTY COM1',
+      'SPOOLGET /C ' + imageName,
+      'if errorlevel 1 goto end',
+      'SPOOLGET /C BADCODE.IMG',
+      'if not errorlevel 1 goto end',
+      'echo IMAGE CHECK COMPLETE',
+      ':end',
+    ]);
+    run('mcopy', ['-o', '-i', fatImage, startup, '::']);
+    bootDos286(disk, ['verified CF kernel and spool directory', 'CF kernel checksum mismatch',
+      'IMAGE CHECK COMPLETE'], 'C:\\>');
+    console.log('Passed: the guest-built SPOOLGET checks good and damaged CF images under FreeDOS on the DOSBox-X 80286.');
+  }
+  run('mdel', ['-i', fatImage, '::STAGED.IMG', '::SHORT.IMG', '::PENDING.IMG',
+    ...checkFixtures.map(({name}) => '::' + name)]);
   await checkSpoolPortUpdate(saved, input, program);
   if (spoolPack) await checkSpoolRepack(saved, input);
 }

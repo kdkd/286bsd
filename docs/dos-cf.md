@@ -116,6 +116,22 @@ archive whose name ends in `-ne320.zip`. The guest polls the adapter.
 For that archive's QEMU server image, run
 `make run-server NE2K_BASE=0x320 NE2K_IRQ=10`.
 
+## Check a CF image from FreeDOS
+
+Run the release's `SPOOLGET.COM` before using a new or copied CF image.
+
+```dos
+SPOOLGET /C C:\286NET.IMG
+```
+
+This verifies the kernel checksum and the active writable directory,
+including parent links and duplicate names. Each directory group needs
+one readable bank. The image stays unchanged.
+Exit status is 0 when the check passes and 1 when it fails. If a rename
+is pending, boot the matching 286BSD loader to finish it before checking
+again. For a checksum of the entire original release image, use
+`SHA256SUMS` or `SHA256.TXT` from its release archive.
+
 ## Export a guest-built file from FreeDOS
 
 The release includes `SPOOLGET.COM`. After saving a build artifact in

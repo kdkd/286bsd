@@ -44,6 +44,8 @@ start:
     je update_image
     cmp al, 'r'
     je refresh_image
+    cmp al, 'c'
+    je check_image
 .extract:
     mov [image_name], dx
     call argument
@@ -79,6 +81,158 @@ start:
     int 0x21
     mov ax, 0x4c00
     int 0x21
+
+check_image:
+    call argument
+    mov [image_name], dx
+    call skip_spaces
+    cmp byte [si], 0
+    jne usage
+    call open_image
+    call check_boot
+    call check_catalog
+    mov dx, checked_msg
+    mov ah, 9
+    int 0x21
+    mov ax, 0x4c00
+    int 0x21
+
+check_boot:
+    mov ax, CF_BOOT_LBA
+    mov dx, boot_header
+    call read_sector
+    mov si, pack_boot_magic
+    mov di, boot_header
+    mov cx, pack_boot_magic_end-pack_boot_magic
+    repe cmpsb
+    jne boot_header_error
+    mov ax, [boot_header+16]
+    dec ax
+    cmp ax, CF_BOOT_MAX-1
+    ja boot_header_error
+    inc ax
+    mov [sectors_left], ax
+    xor bx, bx
+.chunk:
+    push bx
+    call pack_next_chunk
+    mov dx, data_buffer
+    call read_exact
+    pop bx
+    call pack_sum_words
+    cmp word [sectors_left], 0
+    jne .chunk
+    cmp bx, [boot_header+18]
+    jne boot_checksum_error
+    ret
+
+; Save the active banks consecutively so a slot number indexes its record.
+check_catalog:
+    mov word [group_lba], CF_SPOOL_LBA
+    mov di, data_buffer
+.group:
+    push di
+    call active_spool_bank
+    pop di
+    test bx, bx
+    jz invalid_image
+    mov si, bx
+    mov cx, SECTOR_SIZE/2
+    rep movsw
+    add word [group_lba], SPOOL_GROUP_SECTORS
+    mov ax, [group_lba]
+    cmp ax, [past_groups]
+    jae .records
+    cmp byte [spool_format], '0'+SPOOL_FORMAT_WIDE
+    je .group
+    cmp ax, CF_SPOOL_LBA+SPOOL_GROUPS*SPOOL_GROUP_SECTORS
+    jb .group
+.records:
+    mov [catalog_end], di
+    mov bx, data_buffer+SPOOL_RECORD
+.record:
+    lea ax, [bx-data_buffer]
+    test ax, SECTOR_SIZE-1
+    jz .next
+    cmp byte [bx], 0
+    je .next
+    cmp byte [spool_format], '0'+SPOOL_FORMAT_FLAT
+    je .names
+    call check_parents
+.names:
+    call check_siblings
+.next:
+    add bx, SPOOL_RECORD
+    cmp bx, [catalog_end]
+    jb .record
+    ret
+
+; Every parent must exist with the recorded ID and lead back to the root.
+check_parents:
+    mov si, bx
+    mov cx, SPOOL_WIDE_GROUPS*SPOOL_GROUP_FILES
+.parent:
+    xor ax, ax
+    mov al, [si+SPOOL_PARENT_SLOT]
+    and al, SPOOL_SLOT_MASK
+    jz .root
+    test al, SPOOL_GROUP_FILES
+    jz invalid_parent
+    shl ax, 6
+    add ax, data_buffer
+    cmp ax, [catalog_end]
+    jae invalid_parent
+    mov di, ax
+    cmp byte [di], 0
+    je invalid_parent
+    test byte [di+SPOOL_PARENT_SLOT], SPOOL_DIR
+    jz invalid_parent
+    mov ax, [si+SPOOL_PARENT_ID]
+    cmp ax, [di+SPOOL_ID]
+    jne invalid_parent
+    mov si, di
+    loop .parent
+    jmp invalid_parent
+.root:
+    cmp word [si+SPOOL_PARENT_ID], 0
+    jne invalid_parent
+    ret
+
+; A name may appear only once in each directory.
+check_siblings:
+    mov dx, data_buffer+SPOOL_RECORD
+.sibling:
+    cmp dx, bx
+    je .done
+    mov di, dx
+    lea ax, [di-data_buffer]
+    test ax, SECTOR_SIZE-1
+    jz .next
+    cmp byte [di], 0
+    je .next
+    cmp byte [spool_format], '0'+SPOOL_FORMAT_FLAT
+    je .name
+    mov al, [bx+SPOOL_PARENT_SLOT]
+    xor al, [di+SPOOL_PARENT_SLOT]
+    test al, SPOOL_SLOT_MASK
+    jnz .next
+    mov ax, [bx+SPOOL_PARENT_ID]
+    cmp ax, [di+SPOOL_PARENT_ID]
+    jne .next
+.name:
+    mov si, bx
+.byte:
+    lodsb
+    scasb
+    jne .next
+    test al, al
+    jnz .byte
+    jmp ambiguous_entry
+.next:
+    add dx, SPOOL_RECORD
+    jmp .sibling
+.done:
+    ret
 
 ; Read one nonempty argument from the PSP and terminate it in place.
 argument:
@@ -543,6 +697,15 @@ bad_path:
 invalid_image:
     mov dx, invalid_msg
     jmp failed
+boot_header_error:
+    mov dx, boot_header_msg
+    jmp failed
+boot_checksum_error:
+    mov dx, boot_checksum_msg
+    jmp failed
+invalid_parent:
+    mov dx, invalid_parent_msg
+    jmp failed
 pending_rename:
     mov dx, pending_msg
     jmp failed
@@ -576,6 +739,7 @@ failed:
 %include "spool-update.inc"
 
 usage_msg db "Usage: SPOOLGET IMAGE SPOOL-PATH NEW-FILE",13,10
+          db "       SPOOLGET /C IMAGE",13,10
           db "       SPOOLGET /P IMAGE NEW-IMAGE NEW-LOADER",13,10
           db "       SPOOLGET /N WORKSTATION SERVER NEW-IMAGE NEW-LOADER",13,10
           db "       SPOOLGET /I STAGED-SERVER SERVER NEW-IMAGE NEW-LOADER",13,10
@@ -584,6 +748,9 @@ usage_msg db "Usage: SPOOLGET IMAGE SPOOL-PATH NEW-FILE",13,10
 memory_msg db "SPOOLGET: insufficient DOS memory",13,10,'$'
 path_msg db "SPOOLGET: use a relative spool path",13,10,'$'
 invalid_msg db "SPOOLGET: invalid 286BSD CF image or spool directory",13,10,'$'
+boot_header_msg db "SPOOLGET: invalid CF boot header",13,10,'$'
+boot_checksum_msg db "SPOOLGET: CF kernel checksum mismatch",13,10,'$'
+invalid_parent_msg db "SPOOLGET: invalid spool parent",13,10,'$'
 pending_msg db "SPOOLGET: boot 286BSD to finish a pending spool rename",13,10,'$'
 missing_msg db "SPOOLGET: spool file not found",13,10,'$'
 ambiguous_msg db "SPOOLGET: ambiguous spool path",13,10,'$'
@@ -592,6 +759,7 @@ read_msg db "SPOOLGET: image read failed",13,10,'$'
 create_msg db "SPOOLGET: cannot create a new output file",13,10,'$'
 output_msg db "SPOOLGET: output write or close failed",13,10,'$'
 exported_msg db "SPOOLGET: exported file",13,10,'$'
+checked_msg db "SPOOLGET: verified CF kernel and spool directory",13,10,'$'
 
 volume_magic db "286BSD-SWAP-v1",0
 volume_magic_end:
@@ -615,6 +783,7 @@ group_slot db 0
 group_lba dw 0
 spool_format db 0
 active_bank dw 0
+catalog_end dw 0
 found_slot db 0
 found_type db 0
 found_id dw 0
