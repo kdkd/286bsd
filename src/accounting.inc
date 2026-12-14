@@ -511,31 +511,22 @@ top_memory_summary:
     call memory_accounting
     mov si, sp
     xchg dx, [ss:si]             ; Restore the terminal, save unmanaged KiB.
+    push bp                     ; Reserved
+    push cx                     ; Kernel
+    push di                     ; Free worker banks
+    push bx                     ; Resident
+    push ax                     ; Total
     mov si, top_mem
     call tty_puts
-    call kdecimal
-    mov si, top_mem_total
-    call tty_puts
-    mov ax, bx
-    call kdecimal
-    mov si, top_res
-    call tty_puts
-    mov ax, di
-    call kdecimal
-    mov si, top_mem_free
-    call tty_puts
-    mov ax, cx
-    call kdecimal
-    mov si, top_mem_kernel
-    call tty_puts
-    mov ax, bp
-    call kdecimal
-    mov si, top_mem_reserved
-    call tty_puts
+    mov di, top_memory_labels
+.field:
     pop ax
     call kdecimal
-    mov si, top_mem_unmanaged
+    mov si, [di]
     call tty_puts
+    add di, 2
+    cmp di, top_memory_labels_end
+    jb .field
     popa
     ret
 
@@ -822,6 +813,8 @@ top_cpu_system db "% system, ",0
 top_cpu_idle db "% idle",13,10,0
 top_cpu_sampling db "sampling",13,10,0
 top_mem db "Mem: ",0
+top_memory_labels dw top_mem_total,top_res,top_mem_free,top_mem_kernel,top_mem_reserved,top_mem_unmanaged
+top_memory_labels_end:
 top_mem_total db "K total, ",0
 top_res db "K resident, ",0
 top_mem_free db "K free in worker banks",13,10,"     ",0
