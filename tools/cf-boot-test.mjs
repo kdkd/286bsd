@@ -348,6 +348,34 @@ async function checkNativeStreams(serial) {
   console.log('Passed: native FILE pointers support two open files, append, binary reads, EOF, and redirected standard streams.');
 }
 
+async function checkFileno(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'fileno-probe.c');
+  writeFileSync(source, [
+    '#include <stdio.h>', '#include <string.h>', '#include <unistd.h>',
+    'int main(int argc, char **argv) {',
+    'FILE *file; int fd;',
+    'if(getopt(argc,argv,"a:")!=97 || strcmp(optarg,"proof")) return 1;',
+    'if(fileno(stdin)!=0 || fileno(stdout)!=1 || fileno(stderr)!=2 || fileno(NULL)!=-1) return 2;',
+    'file=fopen("/usr/fileno-out","w"); if(!file) return 3;',
+    'fd=fileno(file); if(fd<3 || write(fd,"286",3)!=3) return 4;',
+    'if(fclose(file) || write(fd,"x",1)!=-1) return 5;',
+    'return 0;}', '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'fileno-probe.c', source]);
+  try {
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('cc -o /spool/fileno-probe /spool/fileno-probe.c', 'cc: wrote /spool/fileno-probe');
+      await command('/spool/fileno-probe -a proof; echo $?', '\r\n0\r\n');
+      await command('cat /usr/fileno-out', '\r\n286at286% ');
+    });
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: fileno resolves standard streams and open files, and native getopt parses its argument.');
+}
+
 async function checkNativeFdopen(serial) {
   const clean = readFileSync(disk);
   const source = join(scratch, 'fdopen-probe.c');
@@ -357,7 +385,7 @@ async function checkNativeFdopen(serial) {
     'FILE *stream; char buf[3]; int fd;',
     'fd=open("/usr/fdopen-data",O_RDWR|O_CREAT|O_TRUNC);',
     'if(fd<0 || write(fd,"ab",2)!=2 || lseek(fd,0,SEEK_SET)!=0) return 1;',
-    'stream=fdopen(fd,"w"); if(!stream || fputc(88,stream)!=88) return 2;',
+    'stream=fdopen(fd,"w"); if(!stream || fileno(stream)!=fd || fputc(88,stream)!=88) return 2;',
     'if(fgetc(stream)!=EOF || !ferror(stream)) return 3;',
     'if(lseek(fd,0,SEEK_SET)!=0 || read(fd,buf,2)!=2 || buf[0]!=88 || buf[1]!=98) return 4;',
     'if(fclose(stream) || read(fd,buf,1)!=-1 || fdopen(fd,"r")) return 5;',
@@ -11596,6 +11624,7 @@ try {
     await checkResize(serial);
     await checkNativeStreams(serial);
     await checkNativeFdopen(serial);
+    await checkFileno(serial);
     await checkNativeFormatting(serial);
     await checkNativeBlockIO(serial);
     await checkNativeStreamStatus(serial);

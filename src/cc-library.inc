@@ -3,6 +3,7 @@ cc_find_library_call:
     jmp cc_find_builtin
 
 cc_library_calls:
+    cc_builtin_inline "fileno", cc_fileno_code, CC_ARGS_P
     cc_builtin_target "fseek", CC_FSEEK_TARGET, CC_ARGS_PNN
     cc_builtin_target "ftell", CC_FTELL_TARGET, CC_ARGS_P
     cc_builtin_inline "ftruncate32", cc_ftruncate32_code, CC_ARGS_NP
@@ -18,6 +19,13 @@ cc_library_calls:
     cc_builtin_special "tolower", U(cc_tolower)
     cc_builtin_special "toupper", U(cc_toupper)
     db 0
+
+cc_fileno_code:
+    db .end-.first
+.first:
+    pop ax
+    dec ax                     ; A stream is its descriptor plus one.
+.end:
 
 cc_lseek32_code:
     db .end-.first
@@ -43,8 +51,7 @@ cc_getopt_compile:
     je .bad
     call cc_fd_begin_number
     jc .bad
-    mov bx, U(token_comma)
-    call cc_token
+    call cc_comma
     jc .bad
     mov bx, U(token_argv)
     call cc_token
@@ -57,8 +64,7 @@ cc_getopt_compile:
     stosw
     call cc_fd_next_pointer
     jc .bad
-    mov bx, U(token_rparen)
-    call cc_token
+    call cc_right_paren
     jc .bad
     call cc_getopt_storage
     jc .bad

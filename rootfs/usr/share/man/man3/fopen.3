@@ -4,6 +4,7 @@ FOPEN(3)  286BSD Library Functions
 
 FILE *fopen(const char *path, const char *mode);
 FILE *fdopen(int fd, const char *mode);
+int fileno(FILE *stream);
 int fclose(FILE *stream);
 int fgetc(FILE *stream);
 int getc(FILE *stream);
@@ -25,6 +26,7 @@ Modes r, w and a read, truncate or append. Add + for reading and writing
 or b for binary. fopen opens a pathname. fdopen wraps an open descriptor
 without truncating it and checks that its access mode permits the
 requested operations. Both return NULL on failure.
+fileno returns the stream descriptor.
 
 fgetc and getc return the next unsigned byte, or EOF at end of file
 or on error. fputc and putc write a byte and return its value on

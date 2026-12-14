@@ -19,10 +19,10 @@ cc_library_import "executable", executable
 cc_library_import "literal_buffer", literal_buffer
 cc_library_import "literal_used", literal_used
 cc_library_import "token_argv", token_argv
-cc_library_import "token_comma", token_comma
+cc_library_import "cc_comma", cc_comma
 cc_library_import "token_lparen", token_lparen
 cc_library_import "token_rbracket", token_rbracket
-cc_library_import "token_rparen", token_rparen
+cc_library_import "cc_right_paren", cc_right_paren
 cc_library_import "worker_argv", worker_argv
 cc_library_import "worker_image", worker_image
 cc_library_import "worker_literals", worker_literals
