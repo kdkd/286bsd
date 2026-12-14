@@ -789,6 +789,8 @@ foreground:
     sys SYS_TTY_FEED
 %ifdef CF_COMMAND_OVERLAYS
     pop bx
+    cmp al, 3
+    je .interrupt
 %endif
 .yield:
 %ifdef CF_COMMAND_OVERLAYS

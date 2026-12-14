@@ -3734,6 +3734,35 @@ async function checkWorkerPool() {
   console.log('Passed: three terminals share eight worker slots, keep ownership, and reclaim the slots on logout.');
 }
 
+async function checkForegroundInput(client) {
+  const source = '/usr/foreground-input.c';
+  const program = '/usr/foreground-input';
+  await consoleCommand('write ' + source + ' #include <stdio.h>', 'at286% ');
+  await consoleCommand('append ' + source + ' #include <unistd.h>', 'at286% ');
+  await consoleCommand('append ' + source + ' int main(int argc, char **argv) { int ch;', 'at286% ');
+  await consoleCommand('append ' + source + ' puts("Ready"); sleep(argc == 1 ? 2 : 30);', 'at286% ');
+  await consoleCommand('append ' + source + ' while ((ch = getchar()) != EOF) putchar(ch); return 0; }', 'at286% ');
+  await consoleCommand('cc -o ' + program + ' ' + source, 'cc: wrote ' + program);
+
+  async function start(argumentsText = '') {
+    client.terminal = '';
+    tcp(client, 24, Buffer.from(program + argumentsText + '\r\n'));
+    await waitFor('foreground reader to start', () => client.terminal.includes('\r\nReady\r\n'));
+  }
+
+  const text = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOP';
+  await start();
+  tcp(client, 24, Buffer.from(text + '\x04'));
+  await waitFor('all foreground input', () => client.terminal.endsWith('\r\n' + text + 'at286% '), 7000);
+  await command('echo $?', '\r\n0\r\n', client);
+  await start(' interrupt');
+  tcp(client, 24, Buffer.from('01234567890123456789\x03'));
+  await waitFor('interrupt with the foreground queue full', () => client.terminal.endsWith('at286% '));
+  await command('echo $?', '\r\n130\r\n', client);
+  await consoleCommand('rm ' + source + ' ' + program, 'at286% ');
+  console.log('Passed: Telnet input survives a full worker queue and Ctrl-C still interrupts the worker.');
+}
+
 async function checkTelnetCapacity(expected) {
   assert.ok(cfBoot && splitShell, 'Telnet capacity requires the disk-loaded server');
   assert.ok(expected === 3 || expected === 7);
@@ -3767,6 +3796,7 @@ async function checkTelnetCapacity(expected) {
     connected.push(client);
   }
   const first = connected[0];
+  await checkForegroundInput(first);
   if (expected === 7) {
     const second = connected[1];
     for (let i = 0; i < 14; i++) {

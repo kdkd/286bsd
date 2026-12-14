@@ -2317,12 +2317,8 @@ worker_wait_socket:
 proc_tty_pause:
     cmp bx, 2*TTY_COUNT
     jae syscall.invalid
-    mov ax, [ticks]
-    inc ax
-    mov [ss:WORKER_DEADLINE_OFFSET+bx], ax
     mov word [bp+F_AX], 0
-    mov word [active+bx], PROC_SLEEP_WAIT
-    jmp schedule
+    jmp syscall.sleep_tick
 %endif
 
 ; Carry reports a wait that still blocks BX. Socket waits use a kernel
@@ -2437,8 +2433,15 @@ proc_tty_feed:
     ja syscall.invalid
     mov dl, [bp+F_DX]
     call tty_queue_byte
+%ifdef CF_COMMAND_OVERLAYS
+    jnc vfs_empty
+    ; Try to deliver an interrupt while the foreground queue is full.
+    mov bx, [current]
+    jmp syscall.tty_break
+%else
     jc syscall.invalid
     jmp vfs_empty
+%endif
 
 ; BX selects the slot, DL is the byte. Carry reports a full queue.
 tty_queue_byte:

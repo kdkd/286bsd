@@ -1621,6 +1621,7 @@ syscall:
     ; Poll again at the next timer tick with the original syscall registers.
     sub word [bp+F_IP], 2
     mov bx, [current]
+.sleep_tick:
     mov ax, [ticks]
     inc ax
     mov [ss:WORKER_DEADLINE_OFFSET+bx], ax
@@ -1705,6 +1706,13 @@ syscall:
     mov bx, [current]
     cmp word [active+bx], PROC_VT_PARKED
     jne .read_local
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [bp+F_AX], SYS_TTY_FEED
+    jne .park_read
+    sub word [bp+F_IP], 2
+    jmp schedule
+.park_read:
+%endif
     mov word [bp+F_AX], 0
     jmp schedule
 .read_local:
@@ -1716,8 +1724,8 @@ syscall:
 .read_done:
 %endif
 %ifdef CF_COMMAND_OVERLAYS
-    cmp word [bp+F_AX], SYS_TTY_BREAK
-    je .read_break
+    cmp byte [bp+F_AX], SYS_READ
+    jne .read_break
 .read_activity:
 %endif
     test al, al
@@ -1731,12 +1739,13 @@ syscall:
 .read_break:
     test al, al
     jz .read_empty
-    mov bx, [current]
     cmp al, 3
     je .interrupt
     mov dl, al
     call tty_queue_byte
 .read_empty:
+    cmp byte [bp+F_AX], SYS_TTY_FEED
+    je .retry
     jmp vfs_empty
 .interrupt:
     mov word [tty_feed_state+bx], 0
