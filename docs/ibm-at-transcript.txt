@@ -1009,3 +1009,49 @@ at286% vmstat -s
 3604 ATA sectors read
 335 ATA sectors written
 0 ATA transfer errors
+
+Packaged wireframe and overstrike tools after the next CF update
+
+C:\>ZDWSUM.COM
+ZDWUPD.ZIP CRC32 C0962022 verified
+C:\>ZDWGET.COM /R C:\ZDVNEW.IMG C:\ZDWREL.IMG C:\ZDWNEW.IMG
+SPOOLGET: copying the new image
+..............
+SPOOLGET: verifying the image copy
+..............
+SPOOLGET: merging bundled programs and manuals
+SPOOLGET: copied and verified writable CF state
+C:\>ZDWNET.COM /B:9600 /I:ZDWNEW.IMG
+286BSD 5.40 (AT) #0
+cpu0: 80286, 16-bit protected mode
+cpu0: 6 MHz (PIT estimate)
+npx0: 80287-compatible math coprocessor (BIOS)
+rootfs: ZDWNEW.IMG on DOS CF, read-only files loaded on demand
+
+Telnet guest session
+
+at286% cat /etc/build-id
+286BSD base source SHA-256 ed19b2141d7f5ea5407db3430d475cd64f076f471e1877803077394af48f149b
+at286% which cube ul
+/usr/local/bin/cube
+/usr/local/bin/ul
+at286% cube 32 | cksum
+1985600094 23040
+at286% printf 'U\b_ B\bB X\bX\b_ end\n' | ul -i
+U B X end
+_ ! X
+at286% cmp /usr/man/man8/mtree.8 /usr/share/man/man8/mtree.8 && echo manual-matches
+manual-matches
+at286% lua10 /usr/lua10-demo.lua
+Lua 1.0 on 286BSD
+2.5
+sum = 286
+at286% vmstat -s
+23116 clock interrupts
+4620 context switches
+51268 system calls
+0 PIC strays
+0 ne0 overruns
+2625 ATA sectors read
+116 ATA sectors written
+0 ATA transfer errors

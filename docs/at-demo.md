@@ -555,6 +555,18 @@ preserved Lua demo and found its Wumpus file. `df` reported 7 MiB
 for writable `/usr`. The ATA driver reported zero transfer errors.
 [Serial transcript](ibm-at-transcript.txt)
 
+The next verified XTIDE release booted as
+`ZDWNET.COM /B:9600 /I:ZDWNEW.IMG`. The `ZDV` boot pair stayed on the
+card. FreeDOS verified the ZIP's CRC32 before extracting it, and
+`SPOOLGET /R` verified the copied image before merging its writable
+files. The AT obtained its DHCP lease, and its clock was within two
+seconds of the serial bridge. A Telnet guest ran the packaged `cube`
+and `ul`, reached the same cube checksum as the Mac, and used the
+retained Lua demo. The writable `mtree` manual matched the new
+read-only copy byte for byte. HTTP returned 200 and the ATA driver
+reported zero transfer errors.
+[Serial and Telnet transcript](ibm-at-transcript.txt)
+
 ## Full native server rebuild
 
 The 6 MHz IBM AT rebuilt the server shell, kernel, and DOS repacker
