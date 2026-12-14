@@ -5,6 +5,7 @@ NAME
 
 SYNOPSIS
      vmstat [-i | -s]
+     vmstat [-w seconds] [-c count] [seconds [count]]
 
 DESCRIPTION
      vmstat shows conventional memory reported by the BIOS, memory
@@ -21,5 +22,17 @@ DESCRIPTION
      ATA transfer errors since boot.
      The network build also counts NE2000 receive-ring overruns.
 
+     Use vmstat 1 5 to print five activity reports one second apart.
+     Specify the same interval and count with -w and -c. A count alone
+     uses a one-second interval. An interval alone repeats until Ctrl-C.
+     Intervals range from 1 to 300 seconds.
+
+     freeK is the memory in free process banks. The in, sy, and cs
+     columns count interrupts, system calls, and context switches per
+     second. The first row averages since boot and later rows measure
+     the time since the previous sample. The last three columns report
+     the user, system, and idle percentages from the latest complete
+     clock sample.
+
 SEE ALSO
-     dmesg, meminfo, ps, swapctl, top
+     dmesg, iostat, meminfo, ps, swapctl, top

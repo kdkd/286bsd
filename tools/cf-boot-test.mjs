@@ -4961,6 +4961,7 @@ async function checkIostat(serial) {
     const samples = [...totals.matchAll(/^wd0 +(\d+) +(\d+) +(\d+)\r?$/gm)];
     assert.equal(samples.length, 2, totals);
     assert.ok(Number(samples[0][1]) >= before, totals);
+    await command('iostat -c1', 'Device    read/s   write/s    errors');
     await command('iostat -w 301', 'usage: iostat');
     await command('echo $?', '\r\n2\r\n');
     await command('man 8 iostat | head -n 1', '\r\nIOSTAT(8)');
@@ -4970,6 +4971,26 @@ async function checkIostat(serial) {
     await command('echo $?', '\r\n130\r\n');
   });
   console.log('Passed: iostat reports disk counters, repeats samples, and follows foreground interrupt handling.');
+}
+
+async function checkVmstatActivity(serial) {
+  await withGuest(serial, async (guest, expect, command) => {
+    await expect(prompt);
+    const activity = await command('vmstat 1 2', 'freeK     in     sy     cs  us  sy  id');
+    const rows = [...activity.matchAll(/^ +(\d+) +(\d+) +(\d+) +(\d+) +(\d+) +(\d+) +(\d+)\r?$/gm)];
+    assert.equal(rows.length, 2, activity);
+    const [, free, interrupts, calls, switches, user, system, idle] = rows[1].map(Number);
+    assert.ok(free > 0 && interrupts === 100 && calls > 0 && switches > 0, activity);
+    assert.equal(user + system + idle, 100, activity);
+    await command('vmstat -w 1 -c 1 | wc -l', '\r\n2\r\n');
+    await command('vmstat -w 301', 'usage: vmstat');
+    await command('echo $?', '\r\n1\r\n');
+    await command('vmstat -w 5', '   100', false);
+    guest.stdin.write('\x03');
+    await expect(prompt);
+    await command('echo $?', '\r\n130\r\n');
+  });
+  console.log('Passed: vmstat reports interval rates, free worker memory, and CPU shares, and handles Ctrl-C.');
 }
 
 async function checkMd5(serial, fixture) {
@@ -12266,6 +12287,7 @@ try {
     await checkCmpSpans(serial);
     await checkCksumModes(serial);
     await checkIostat(serial);
+    await checkVmstatActivity(serial);
     await checkMd5(serial, fixture);
     await checkSpoolExecMode(serial);
     await checkCEscapes(serial);

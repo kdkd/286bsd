@@ -1,4 +1,11 @@
 overlay_iostat:
+    xor ax, ax
+    mov [U(iostat_totals)], al
+    mov [U(iostat_wait)], ax
+    mov word [U(iostat_count)], -1
+    mov di, U(iostat_last)
+    mov cx, VMSTAT_DISK_BYTES/2
+    rep stosw
 .option:
     cmp word [si], '-c'
     je .count
@@ -150,31 +157,15 @@ iostat_value:
     jne .print
     cmp di, 12                  ; Errors are counted over the whole sample.
     je .print
-    ; Divide the sector count by elapsed seconds. DX:AX starts as the
-    ; numerator and shifts in quotient bits from the SI:BX remainder.
-    xor si, si
-    xor bx, bx
-    mov cx, 32
-.bit:
-    shl ax, 1
-    rcl dx, 1
-    rcl bx, 1
-    rcl si, 1
-    cmp si, [U(iostat_elapsed)+2]
-    jb .continue
-    ja .subtract
-    cmp bx, [U(iostat_elapsed)]
-    jb .continue
-.subtract:
-    sub bx, [U(iostat_elapsed)]
-    sbb si, [U(iostat_elapsed)+2]
-    inc ax
-.continue:
-    loop .bit
+    mov di, U(iostat_elapsed)
+    call iostat_divide_dword
 .print:
     push bp
     mov bp, 10
     jmp print_dword_width
+
+%include "stat-divide.inc"
+stat_divide iostat_divide_dword, 1
 
 iostat_usage db "usage: iostat [-dI] [-c count] [-w wait] [wd0]",13,10,0
 iostat_failure db "iostat: disk counters unavailable",13,10,0

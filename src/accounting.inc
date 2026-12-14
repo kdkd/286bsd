@@ -544,19 +544,7 @@ top_memory_summary:
 ; DI, CX, BP, and DX respectively.
 memory_accounting:
     shr bx, 2
-    xor di, di
-    mov si, swap_owner
-    mov cx, WORKER_BANKS
-.bank:
-    lodsb
-    cmp al, 0xff
-    jne .next_bank
-    inc di
-.next_bank:
-    loop .bank
-    imul di, di, byte WORKER_BYTES/256
-    shr di, 2
-
+    call free_worker_kib
     mov cx, TOP_CORE_KIB
     cmp word [boot_high], 0
     je .snapshot
@@ -642,6 +630,21 @@ memory_accounting:
     jae .ready
     xor dx, dx
 .ready:
+    ret
+
+free_worker_kib:
+    xor di, di
+    mov si, swap_owner
+    mov cx, WORKER_BANKS
+.bank:
+    lodsb
+    cmp al, 0xff
+    jne .next
+    inc di
+.next:
+    loop .bank
+    imul di, di, byte WORKER_BYTES/256
+    shr di, 2
     ret
 
 proc_user_column:
@@ -847,14 +850,21 @@ top_unknown db "-",0
 
 proc_vmstat:
 %ifdef CF_COMMAND_OVERLAYS
-    cmp word [bp+F_BX], VMSTAT_DISK_SAMPLE
-    je .disk
+    mov cx, VMSTAT_DISK_BYTES
+    mov si, ata_sectors_read
+    mov ax, [bp+F_BX]
+    cmp ax, VMSTAT_DISK_SAMPLE
+    je .sample
+    mov cx, VMSTAT_ACTIVITY_BYTES
+    mov si, ticks
+    cmp ax, VMSTAT_ACTIVITY_SAMPLE
+    je .sample
 %endif
     call get_tty
 %ifdef CF_COMMAND_OVERLAYS
-    cmp word [bp+F_BX], 1
+    cmp al, 1
     je .interrupts
-    cmp word [bp+F_BX], 2
+    cmp al, 2
     je .summary
 %endif
     mov si, vmstat_header
@@ -865,30 +875,27 @@ proc_vmstat:
     call tty_puts
     call process_arena_kib
     call kdecimal
+%ifdef CF_COMMAND_OVERLAYS
+    mov di, vmstat_totals
+    mov cx, 3
+.legacy_count:
     mov si, who_space
     call tty_puts
-%ifdef CF_COMMAND_OVERLAYS
-    mov si, ticks
+    mov si, [di]
     call kdecimal32
+    add di, 4
+    loop .legacy_count
 %else
+    mov si, who_space
+    call tty_puts
     mov ax, [ticks]
     call kdecimal
-%endif
     mov si, who_space
     call tty_puts
-%ifdef CF_COMMAND_OVERLAYS
-    mov si, switch_count
-    call kdecimal32
-%else
     mov ax, [switch_count]
     call kdecimal
-%endif
     mov si, who_space
     call tty_puts
-%ifdef CF_COMMAND_OVERLAYS
-    mov si, syscall_count
-    call kdecimal32
-%else
     mov ax, [syscall_count]
     call kdecimal
 %endif
@@ -915,17 +922,27 @@ proc_vmstat:
     call tty_puts
     add di, 4
     jmp .counter
-.disk:
-    mov cx, VMSTAT_DISK_BYTES
+.sample:
     call vfs_user_span
     jc syscall.invalid
-    mov ax, [uptime_seconds]
-    stosw
-    mov ax, [uptime_high]
-    stosw
-    mov si, ata_sectors_read
-    mov cx, (VMSTAT_DISK_BYTES-4)/2
+    push si
+    mov si, uptime_seconds
+    movsw
+    movsw
+    pop si
+    mov cx, (VMSTAT_ACTIVITY_CPU-4)/2
     rep movsw
+    cmp si, ticks+VMSTAT_ACTIVITY_CPU-4
+    jne .done
+    mov si, cpu_user_percent
+    mov cl, 3
+    rep movsb
+    push di
+    call free_worker_kib
+    mov ax, di
+    pop di
+    stosw
+.done:
     jmp vfs_empty
 %endif
 

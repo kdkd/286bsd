@@ -73,18 +73,25 @@ cmd_vmstat:
     call skip_spaces
     inc bx
 .empty:
+    test bx, bx
+    jnz .plain
+    cmp byte [si], 0
+    jne vmstat_activity
+.plain:
 %endif
     cmp byte [si], 0
-    jne .usage
+    jne vmstat_bad_option
     sys SYS_VMSTAT
     ret
-.usage:
+vmstat_bad_option:
     say vmstat_usage
     mov ax, 1
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
-vmstat_usage db "usage: vmstat [-i | -s]",13,10,0
+vmstat_usage db "usage: vmstat [-i | -s]",13,10
+             db "       vmstat [-w seconds] [-c count] [seconds [count]]",13,10,0
+%include "vmstat-activity.inc"
 %else
 vmstat_usage db "usage: vmstat",13,10,0
 %endif
