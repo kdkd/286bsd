@@ -1,5 +1,6 @@
 #include <fcntl.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -151,25 +152,47 @@ static int copy_chunks(int out, char *p, int n)
 int main(int argc, char **argv)
 {
     char temp[64], buf[256];
-    char *destination;
-    int fd, out=1, count, result=0, closed;
+    char *destination, *separator;
+    int fd, out=1, count, result=0, closed, take;
+    int chunked=argc==3, framed=0, low=0, high=0;
 
     if (argc==5) return ftp_output(argv[1],argv[2],argv[3],argv[4]);
-    if (argc!=3) return ioerror();
+    if (!chunked && argc!=4) return ioerror();
     fd=argv[2][0]-'0';
     if (fd<3 || fd>9) return ioerror();
     destination=argv[1];
+    if (!chunked && argv[3][0]) {
+        if (argv[3][0]=='r') {
+            execv("/spool/bin/fetch-range",argv);
+            execv("/usr/local/bin/fetch-range",argv);
+            return ioerror();
+        }
+        separator=strchr(argv[3],':');
+        if (!separator) return badresp();
+        low=atoi(argv[3]);
+        high=atoi(separator+1);
+        framed=1;
+    }
     if (strcmp(destination,"-")) {
         out=open_output(temp,destination);
         if (out<0) return output_error(destination);
     }
     while (!result) {
-        count=read(fd,buf,sizeof buf);
-        if (count<=0) {
-            result=count<0 ? -2 : -1;
+        if (framed && !(low | high)) {
+            result=1;
             break;
         }
-        result=copy_chunks(out,buf,count);
+        take=sizeof buf;
+        if (framed && !high && low>=0 && low<take) take=low;
+        count=read(fd,buf,take);
+        if (count<0) result=-2;
+        else if (!count) result=(chunked || framed) ? -1 : 1;
+        else if (chunked) result=copy_chunks(out,buf,count);
+        else if (send_all(out,buf,count)) result=-2;
+        else if (framed) {
+            if (low>=0 && low<count) high--;
+            low-=count;
+        }
     }
     if (out>1) {
         closed=close(out);

@@ -4,7 +4,7 @@ NAME
      fetch - retrieve a file over HTTP or FTP
 
 SYNOPSIS
-     fetch [-s | -o file] http://host[:port][/path]
+     fetch [-s | [-r] -o file] http://host[:port][/path]
      fetch [-s | -o file] ftp://host[:port]/path
 
 DESCRIPTION
@@ -19,6 +19,13 @@ DESCRIPTION
      Use -o - to select standard output explicitly.
      Use -s to send HEAD and print the advertised size in bytes.
      A response without a content length produces status 1 in this mode.
+
+     Use -r -o file to resume a partial download of the same HTTP
+     resource. The server must return the remainder as a single byte
+     range with a known total size of at most 65,535 bytes. If the
+     server sends a full 200 response, fetch downloads it from byte
+     zero. A mismatched or incomplete range preserves the partial file.
+     Ranged responses use identity encoding without chunked framing.
 
      Responses 301, 302, 303, 307 and 308 can redirect to an absolute
      HTTP URL or supply a relative path, query, or authority. Each

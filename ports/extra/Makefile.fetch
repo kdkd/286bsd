@@ -4,5 +4,7 @@ B=/spool/bin
 	cc -o $@ $<
 /spool/bin/fetch-http: $(S)/fetch-http.c $(B)/fetch-data $(B)/ftpget
 	cc -o $@ $<
-/spool/bin/fetch-data: $(S)/fetch-data.c
+/spool/bin/fetch-data: $(S)/fetch-data.c $(B)/fetch-range
+	cc -o $@ $<
+/spool/bin/fetch-range: $(S)/fetch-range.c
 /spool/bin/ftpget: $(S)/ftpget.c

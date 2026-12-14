@@ -238,6 +238,12 @@ Named downloads replace the destination after the complete body arrives.
 Use `fetch -s URL` to request the size with HTTP HEAD and print the
 advertised byte count. [FreeBSD fetch(1)](https://man.freebsd.org/cgi/man.cgi?apropos=0&manpath=FreeBSD+9.2-RELEASE+and+Ports&query=fetch&sektion=1)
 
+Use `fetch -r -o FILE URL` to finish a partial file from the same unchanged
+HTTP resource. The server must supply a single byte range through the
+end of the file, with a known total of at most 65,535 bytes. A complete
+200 response replaces the file from byte zero. A short or incorrect
+range leaves the existing prefix intact. [HTTP byte ranges](https://www.rfc-editor.org/rfc/rfc9110.html#section-14)
+
 Read an HTML page at the terminal with `fetch http://127.0.0.1/ | htmltext | fmt`.
 Use `htmltext /usr/www/index.html` to read the same page directly from disk.
 See `man htmltext` for the supported tags and character entities.

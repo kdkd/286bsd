@@ -96,6 +96,7 @@ const fetchPort = 48080;
 const fetchSessions = new Map();
 const fetchBody = Buffer.from(Array.from({ length: 2051 }, (_, i) => i * 71 & 255));
 const fetchLarge = Buffer.from(Array.from({ length: 65540 }, (_, i) => 33 + i % 90));
+const fetchResumeWide = Buffer.concat([Buffer.alloc(32769), fetchLarge.subarray(0, 32766)]);
 const ftpGetPort = 46021;
 const ftpGetData = 46212;
 const fingerServicePort = 79;
@@ -442,8 +443,26 @@ function readFetchPeer(segment) {
     const [, method, path] = request;
     const host = ['/body?q=286', '/redirect', '/Final?Case=Mixed'].includes(path) ? 'Archive.Test' : '10.0.2.2';
     assert.equal(method, path.startsWith('/size') ? 'HEAD' : 'GET');
-    assert.equal(peer.request, method + ' ' + path + ' HTTP/1.1\r\nHost: ' + host + ':' + fetchPort + '\r\nConnection: close\r\n\r\n');
-    if (path === '/body?q=286' || path === '/Final?Case=Mixed') {
+    const resume = path.startsWith('/resume-');
+    const wide = path === '/resume-wide';
+    const startAt = wide ? 32769 : 513;
+    const rangeHeader = resume ? 'Range: bytes=' + startAt + '-\r\nAccept-Encoding: identity\r\n' : '';
+    assert.equal(peer.request, method + ' ' + path + ' HTTP/1.1\r\nHost: ' + host + ':' + fetchPort +
+      '\r\nConnection: close\r\n' + rangeHeader + '\r\n');
+    if (path === '/resume-redirect') {
+      peer.response = [Buffer.from('HTTP/1.1 307 Redirect\r\nLocation: /resume-tail\r\n\r\n')];
+    } else if (resume && path !== '/resume-whole') {
+      const full = wide ? fetchResumeWide : fetchBody;
+      const start = path === '/resume-mismatch' ? startAt + 1 : startAt;
+      const end = full.length - 1;
+      const size = end - start + 1;
+      const header = 'HTTP/1.1 206 Partial Content\r\nContent-Range: bytes ' + start + '-' + end +
+        '/' + full.length + '\r\nContent-Length: ' + size + '\r\n\r\n';
+      const body = full.subarray(start, path === '/resume-short' ? start + 5 : full.length);
+      peer.response = [Buffer.from(header)];
+      for (let offset = 0; offset < body.length; offset += 512) peer.response.push(body.subarray(offset, offset + 512));
+      peer.sendFin = true;
+    } else if (path === '/body?q=286' || path === '/Final?Case=Mixed' || path === '/resume-whole') {
       peer.response = [
         Buffer.from('HTTP/1.0 200 OK\r\nContent-Len'),
         Buffer.from('gth: 2051\r\n\r'),
@@ -2252,12 +2271,33 @@ async function checkFetch() {
       fetchSessions.size === count + 1 && [...fetchSessions.values()].every(peer => peer.finished));
   }
   await consoleCommand('test ! -e /etc/no-download && test -d /spool/fetch-directory; echo $?', '\r\n0\r\n');
+  const resume = '/spool/bin/fetch -r -o /spool/resume-copy http://10.0.2.2:' + fetchPort;
+  for (const [path, requests, status] of [
+    ['/resume-redirect', 2, 0], ['/resume-whole', 1, 0],
+    ['/resume-mismatch', 1, 1], ['/resume-short', 1, 1],
+  ]) {
+    const count = fetchSessions.size;
+    await consoleCommand('head -c 513 /spool/named-copy > /spool/resume-copy', 'at286% ');
+    await consoleCommand(resume + path, status ? 'fetch: invalid or incomplete HTTP response' : 'at286% ');
+    await consoleCommand('echo $?', '\r\n' + status + '\r\n');
+    const encoded = await consoleCommand('uuencode /spool/resume-copy resume', '\r\nend\r\n');
+    assert.deepEqual(decodeUu(encoded, 'resume'), status ? fetchBody.subarray(0, 513) : fetchBody);
+    await waitFor('resumed download close handshake', () =>
+      fetchSessions.size === count + requests && [...fetchSessions.values()].every(peer => peer.finished));
+  }
+  await consoleCommand('head -c 32769 /dev/zero > /spool/resume-copy', 'at286% ');
+  await consoleCommand(resume + '/resume-wide', 'at286% ');
+  await consoleCommand('echo $?', '\r\n0\r\n');
+  const wideCrc = execFileSync('cksum', { input: fetchResumeWide, encoding: 'ascii' }).trim();
+  await consoleCommand('cksum /spool/resume-copy', wideCrc + ' /spool/resume-copy');
+  await consoleCommand('rm /spool/resume-copy', 'at286% ');
   assert.doesNotMatch(await consoleCommand('ls -a /spool', 'at286% '), /\.f[a-p]\b/);
   console.log('Passed: fetch identifies inaccessible output paths and removes temporary files after a failed rename.');
   console.log('Passed: fetch resolved compressed aliases, downloaded exact bodies past 64 KiB, and rejected DNS loops, truncation, and length overflow.');
   console.log('Passed: fetch -s sends HTTP HEAD and prints zero and maximum 32-bit sizes before the connection closes.');
   console.log('Passed: fetch -o publishes exact bytes to a quoted pathname and preserves the earlier file on a short response.');
   console.log('Passed: fetch follows 301, 302, 303, 307 and 308 redirects, preserves GET and HEAD, and stops redirect loops.');
+  console.log('Passed: fetch -r resumes through redirects and preserves the prefix after a mismatched or truncated response.');
 }
 
 async function checkTcpLoopback() {

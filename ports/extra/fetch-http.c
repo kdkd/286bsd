@@ -1,5 +1,4 @@
 #include <ctype.h>
-#include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
@@ -14,38 +13,6 @@ int ioerror(void)
 {
     write(2,"fetch: connection or output failed\r\n",36);
     return 1;
-}
-
-static int output_error(char *destination)
-{
-    fprintf(stderr, "fetch: cannot write output %s\r\n", destination);
-    return 1;
-}
-
-static int send_all(int fd, char *data, int size)
-{
-    int sent;
-
-    while (size > 0) {
-        sent = write(fd, data, size);
-        if (sent < 1) return 1;
-        data += sent;
-        size -= sent;
-    }
-    return 0;
-}
-
-/* Stage a named download in the destination directory for rename. */
-static int open_output(char *temp, char *destination)
-{
-    char *slash = strrchr(destination, '/');
-    int prefix = slash ? slash - destination + 1 : 0;
-    if (prefix > 60) return -1;
-    memcpy(temp, destination, prefix);
-    strcpy(temp + prefix, ".f0");
-    temp[prefix + 2] = 'a' + (getpid() & 15);
-    if (!strcmp(temp, destination)) return -1;
-    return open(temp, O_WRONLY | O_CREAT | O_EXCL, 0644);
 }
 
 static char *skip_ows(char *text)
@@ -115,7 +82,7 @@ static int redirect_url(char *url, char *location)
     return 0;
 }
 
-enum { BODY_CLOSE, BODY_LENGTH, BODY_CHUNK, BODY_EMPTY };
+enum { BODY_CLOSE, BODY_LENGTH, BODY_CHUNK, BODY_EMPTY, BODY_RANGE };
 enum {
     RESP_LOCATION = -2, RESP_REDIRECT, RESP_STATUS,
     RESP_HEADERS, RESP_READY, RESP_INFO
@@ -127,18 +94,14 @@ int main(int argc, char **argv)
     char buf[256];
     char head[384];
     char *arguments[5];
-    int arg, fd, at, j, n, value, body=BODY_CLOSE, out, low=0, high=0, mode, http11=0;
-    char *url, *destination, *field;
+    int arg, fd, at, j, n, value, body=BODY_CLOSE, low=0, high=0, mode, http11=0;
+    char *url, *field;
 
     if (argc!=5) return ioerror();
     fd=argv[4][0]-'0';
     if (fd<3 || fd>9) return ioerror();
     url=argv[1];
     mode=argv[2][0];
-    destination=argv[3];
-    if (!strcmp(destination,"-")) destination=0;
-
-    out=destination ? -1 : 1;
     at=0;
     arg=RESP_STATUS;
     /* Read through the headers without taking body bytes from the next worker. */
@@ -156,10 +119,17 @@ int main(int argc, char **argv)
                 http11=head[7]!='0';
                 value=atoi(&head[9]);
                 if (value<100 || value>599) return badresp();
+                if (value==206 && argv[4][1]) {
+                    body=BODY_RANGE;
+                    break;
+                }
                 if (value<200 && value!=101) arg=RESP_INFO;
                 else if (value==200 || value==204) {
                     arg=RESP_HEADERS;
-                    if (value==204) body=BODY_EMPTY;
+                    if (value==204) {
+                        if (argv[4][1]) return badresp();
+                        body=BODY_EMPTY;
+                    }
                 }
                 /* Bits for 301, 302, 303, 307 and 308. */
                 else if (value>=301 && value<=308 && ((0xc7 >> (value-301)) & 1))
@@ -173,7 +143,8 @@ int main(int argc, char **argv)
                     if (arg==RESP_REDIRECT || mode<'2') return badresp();
                     close(fd);
                     digits[0]=mode-2;
-                    digits[1]=0;
+                    digits[1]=argv[2][1];
+                    digits[2]=0;
                     arguments[0]="fetch-redirect";
                     arguments[1]=redirected;
                     arguments[2]=digits;
@@ -217,42 +188,20 @@ int main(int argc, char **argv)
         if (body!=BODY_LENGTH) return badresp();
         return puts(digits)!=0;
     }
-    if (body==BODY_CHUNK) {
-        arguments[0]="fetch-data";
-        arguments[1]=argv[3];
-        arguments[2]=argv[4];
-        arguments[3]=0;
-        execv("/spool/bin/fetch-data",arguments);
-        execv("/usr/local/bin/fetch-data",arguments);
-        return ioerror();
-    }
-    if (out<0) {
-        out=open_output(head,destination);
-        if (out<0) return output_error(destination);
-    }
-    while (!body || (low | high)) {
-        j=sizeof buf;
-        if (body && !high && low>=0 && low<j) j=low;
-        n=read(fd,buf,j);
-        if (n<=0) break;
-        if (send_all(out,buf,n)) {
-            n=-1;
-            break;
+    arguments[0]="fetch-data";
+    arguments[1]=argv[3];
+    arguments[2]=argv[4];
+    arguments[3]=0;
+    if (body!=BODY_CHUNK) {
+        if (body==BODY_RANGE) arguments[3]="r";
+        else if (!body) arguments[3]="";
+        else {
+            snprintf(digits,sizeof digits,"%d:%d",low,high);
+            arguments[3]=digits;
         }
-        if (body) {
-            if (low>=0 && low<n) high--;
-            low-=n;
-        }
+        arguments[4]=0;
     }
-    value=0;
-    if (n<0) value=ioerror();
-    else if (low | high) value=badresp();
-    if (out<=1) return value;
-    n=close(out);
-    if (!value) {
-        if (!n && !rename(head,destination)) return 0;
-        value=output_error(destination);
-    }
-    unlink(head);
-    return value;
+    execv("/spool/bin/fetch-data",arguments);
+    execv("/usr/local/bin/fetch-data",arguments);
+    return ioerror();
 }

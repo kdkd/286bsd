@@ -4,11 +4,12 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 static int usage(void)
 {
-    fputs("usage: fetch [-s | -o FILE] URL\r\n", stderr);
+    fputs("usage: fetch [-s | [-r] -o FILE] URL\r\n", stderr);
     return 2;
 }
 
@@ -85,6 +86,16 @@ static void normalize_path(char *path)
     memmove(out,in,strlen(in)+1);
 }
 
+static int file_offset(char *path, int *offset)
+{
+    int info[3];
+
+    if (stat(path,info)) return 0;
+    if ((info[0]&S_IFMT)!=S_IFREG || info[2]) return 1;
+    *offset=info[1];
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     char *arguments[6];
@@ -96,18 +107,22 @@ int main(int argc, char **argv)
     char *mode="8";
     char *output="-";
     int index=1;
-    int at, value, n, j, fd;
+    int at, value, n, j, fd, offset=0;
 
     if (argc==4 && !strcmp(argv[0],"fetch-redirect")) {
         mode=argv[2];
         output=argv[3];
-        if (!isdigit(mode[0]) || mode[1]) return usage();
+        if (!isdigit(mode[0]) || (mode[1] && strcmp(mode+1,"r"))) return usage();
     } else if (argc==3 && !strcmp(argv[1],"-s")) {
         mode="9";
         index=2;
     } else if (argc==4 && !strcmp(argv[1],"-o")) {
         output=argv[2];
         index=3;
+    } else if (argc==5 && !strcmp(argv[1],"-r") && !strcmp(argv[2],"-o")) {
+        mode="8r";
+        output=argv[3];
+        index=4;
     } else if (argc!=2) return usage();
 
     if (strlen(argv[index])>=sizeof url) return usage();
@@ -115,6 +130,7 @@ int main(int argc, char **argv)
     fragment=strchr(url,'#');
     if (fragment) *fragment=0;
     if (!strncmp(url,"ftp://",6)) {
+        if (mode[1]) return usage();
         host=url+6;
         filename=strchr(host,'/');
         if (!filename || filename==host || !filename[1]) return usage();
@@ -147,6 +163,10 @@ int main(int argc, char **argv)
         return ioerror();
     }
     if (strncmp(url,"http://",7)) return usage();
+    if (mode[1]) {
+        if (!strcmp(output,"-")) return usage();
+        if (file_offset(output,&offset)) return ioerror();
+    }
     at=7;
     while ((value=url[at]) && value!=':' && value!='/' && value!='?') at++;
     if (at==7) return usage();
@@ -184,13 +204,17 @@ int main(int argc, char **argv)
     normalize_path(url+at);
     fd=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);
     if (fd<0 || connect(fd,addr,16)) return ioerror();
-    n=snprintf(head,384,"%s %s HTTP/1.1\r\nHost: %.*s\r\nConnection: close\r\n\r\n",
+    n=snprintf(head,384,"%s %s HTTP/1.1\r\nHost: %.*s\r\nConnection: close\r\n",
         (mode[0]&1) ? "HEAD" : "GET", &url[at], at-7, &url[7]);
-    if (n<0 || n>=384 || send_all(fd,head,n)) return ioerror();
+    if (n<0 || n>=384) return ioerror();
+    if (offset) j=snprintf(head+n,384-n,"Range: bytes=%u-\r\nAccept-Encoding: identity\r\n\r\n",offset);
+    else j=snprintf(head+n,384-n,"\r\n");
+    if (j<0 || j>=384-n || send_all(fd,head,n+j)) return ioerror();
 
     /* The response reader inherits the open connection across exec. */
     addr[0]='0'+fd;
     addr[1]=0;
+    if (offset) snprintf(addr+1,15,"%u",offset);
     arguments[0]="fetch-http";
     arguments[1]=url;
     arguments[2]=mode;
