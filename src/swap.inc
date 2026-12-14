@@ -499,6 +499,9 @@ swap_transfer:
 ; Allow a backing device time to complete the request on a fast emulator.
 %define ATA_POLL_PASSES 32
 ata_transfer:
+%ifdef FLOPPY_STORE
+    jmp fd_transfer
+%endif
 %ifdef CF_ROOT
     cmp word [cs:cf_volume], 0
     jne .bounds
@@ -920,6 +923,11 @@ media_verify_disk:
     jmp verify_disk
 
 swap_verify_disk:
+%ifdef FLOPPY_STORE
+    ; Paging can run inside the timer IRQ, which blocks floppy IRQs.
+    stc
+    ret
+%endif
     mov ah, 1
 %ifdef CF_VT_SWAP
     jmp verify_disk
@@ -966,7 +974,13 @@ verify_disk:
     stc
     ret
 
-swap_signature db "286BSD-SWAP-v1",0
+swap_signature:
+%ifdef FLOPPY_STORE
+    %include "floppy-defs.inc"
+    db FD_VOLUME_MAGIC,0
+%else
+    db "286BSD-SWAP-v1",0
+%endif
 swap_geometry:
     ; The historical marker identifies the reserved area. Swap images
     ; are valid only within one boot, and all CF slots end before LBA 128.

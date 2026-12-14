@@ -84,6 +84,27 @@ On split-shell CF builds, `tail -n +3 file` starts at the third line.
 Use `tail -c +3 file` to start at the third byte. Both forms accept
 regular files and standard input and continue through the end of input.
 
+## Writable floppy snapshots
+
+The release's 1.2 MB and 1.44 MB AT images keep a read-only base system.
+The boot disk in drive A also has two snapshot slots for the shared
+`/tmp` directory and the private account homes. Use `sync` to save
+those files, `diskctl` to see the generation, or `halt` to save and stop.
+Keep the boot disk in the drive during a save. Files can hold up to 511
+bytes each, with twelve entries in `/tmp` and eight in each account home.
+
+The kernel writes the new snapshot before committing its checksum.
+At startup it can load the previous snapshot if the newer one is
+damaged. A write-protected disk can restore saved files.
+
+Run `make floppy-images` to build the images or `make test-floppy-store`
+to exercise both geometries in QEMU. The test uses 639 KiB of
+conventional memory and zero extended memory. The driver uses the AT's
+floppy controller, IRQ 6, and DMA channel 2 in protected mode. Both
+geometries also saved and restored a file in DOSBox-X with the 80286
+CPU and AT floppy controller enabled.
+[Intel 82077AA floppy controller datasheet](https://mark-ogden.uk/files/intel/publications/290166-007%2082077AA%20CHMOS%20Single-Chip%20Floppy%20Disk%20Controller-May94.pdf)
+
 ## Experimental VGA sector cache
 
 Build and boot the workstation with the optional VGA cache.

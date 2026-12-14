@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { openSync, closeSync, ftruncateSync, readFileSync, readdirSync, writeFileSync, writeSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import {
   bootLba, bootMagic, bootMax, checksumOffset, checksumWords, generationOffset,
   groupCount, groupSectors, rootLba, rootSourceLba, sectorBytes, spoolDirectoryMagic, spoolLba,
@@ -587,11 +587,11 @@ function writeSourceTree(fd, {
     }
   } else {
     file('README.md', '/usr/src/README.md');
+    const archiveDocs = new Set(['at-demo.md', 'backlog.md', 'ia16.md', 'ibm-at-transcript.txt', 'verification.md']);
     tree('docs', '/usr/src/docs', path => {
       if (!cfWide) return path === '/usr/src/docs/command-tour.md';
-      // Keep build instructions on the image and development records in the checkout.
-      return !portBin || (path !== '/usr/src/docs/at-demo.md' && path !== '/usr/src/docs/backlog.md' &&
-        path !== '/usr/src/docs/ibm-at-transcript.txt');
+      // Keep native build instructions on the image and host notes in the source archive.
+      return !portBin || !archiveDocs.has(basename(path));
     });
     tree('src', '/usr/src/sys/kern', path => path !== '/usr/src/sys/kern/BSDmakefile.server');
     if (shellIncludes.length) tree('examples', '/usr/src/examples');

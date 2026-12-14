@@ -8,9 +8,10 @@
   changes to floppy storage, the writable disk layout, and NE2000 IRQ
   support.
 - Publish the floppy and FreeDOS boot options in the same GitHub release.
-  The full local archive includes 1.2 MB and 1.44 MB floppy images. Make
-  the floppy base filesystem compact, provide room for writable files
-  where possible, and support optional extended or VGA memory for `/tmp`.
+  The full local archive includes 1.2 MB and 1.44 MB floppy images with
+  a read-only base and writable snapshots for `/tmp` and account homes.
+  Verify those images on physical floppy hardware when a drive is available.
+  Support optional extended or VGA memory for `/tmp`.
   The FreeDOS launcher and companion files for CF or hard disks provide
   the larger tool set.
 - Keep enough of the root filesystem in the loader to boot and recover.

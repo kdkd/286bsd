@@ -1030,6 +1030,8 @@ The release also includes the DOS and floppy protected-mode demos
 assembled by the guest as `build/PMDEMO.COM` and `build/pmboot.img`.
 `build/286AT120.IMG` and `build/286AT144.IMG` boot the AT kernel from
 1.2 MB and 1.44 MB floppies using boot sectors assembled inside 286BSD.
+The floppy images save small files under `/tmp` and the account homes
+when you run `sync` or halt. The base system remains read-only.
 The guest source volume includes this README at `/usr/src/README.md`.
 Disk source volumes hold up to 1,024 entries. CF builds can read additional
 source files from reserved sectors on either side of the bootstrap data.

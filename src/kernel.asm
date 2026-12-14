@@ -581,6 +581,9 @@ start:
     call disk_stage_init
 %else
     call dos_stage_source
+%ifdef FLOPPY_STORE
+    call fd_stage_init
+%endif
 %endif
 
     ; Build the 24-bit linear base of this DOS segment.
@@ -824,6 +827,9 @@ start:
     mov word [es:STACK_TOP+0x2f*8], pic_irq15
 %endif
     mov word [es:STACK_TOP+0x20*8], timer
+%ifdef FLOPPY_STORE
+    mov word [es:STACK_TOP+0x26*8], fd_irq
+%endif
     mov word [es:STACK_TOP+SYSCALL*8], syscall
     mov byte [es:STACK_TOP+SYSCALL*8+5], 0xe6
     pop es
@@ -1281,6 +1287,10 @@ reclaim_startup:
     call disk_boot
     call spool_boot
 %endif
+%ifdef FLOPPY_STORE
+    call clock_module
+    call fd_boot
+%endif
     mov si, init_msg
     call boot_log
     mov word [session_user], 1
@@ -1288,7 +1298,9 @@ reclaim_startup:
     call login_history_open
     xor dx, dx
     call init_process
+%ifndef FLOPPY_STORE
     call clock_module
+%endif
 %ifdef CF_COMMAND_OVERLAYS
     mov al, 0x0a               ; PIC command-port reads return pending IRQs.
     out 0x20, al
@@ -2414,6 +2426,9 @@ TEMPLATE_BYTES equ template_end-entry
 %include "bootstrap.inc"
 %include "srcfs.inc"
 %include "diskfs.inc"
+%ifdef FLOPPY_STORE
+%include "floppy-store.inc"
+%endif
 %ifdef CF_COMMAND_OVERLAYS
 %include "logdisk.inc"
 %endif

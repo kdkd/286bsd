@@ -647,12 +647,12 @@ The release includes the guest-built `build/PMDEMO.COM` and a bootable
 `make test-native-boot-286` also saves the verified guest-built executable
 as `build/PMDEMO.COM` on the host.
 
-To rebuild the system floppy's boot sector, mount the source volume and
-assemble `/usr/src/sys/kern/boot-test.asm` with `as -DFLOPPY_END=N -b -o /spool/floppy.bin`.
-Set `N` to one plus the kernel COM size rounded up to 512-byte sectors.
-The assembler produces a single 512-byte sector. The release places that
-sector before `286AT.COM` in `build/286AT144.IMG`. Add `-DFLOPPY_1200=1`
-for the 15-sector tracks in `build/286AT120.IMG`.
+To rebuild the system floppy's boot sector, mount the source volume.
+Assemble `boot-test.asm` from `/usr/src/sys/kern` with `-DFLOPPY_STORE=1`,
+`-DFLOPPY_END=N`, and `-b`. Set `N` to one plus the kernel COM size
+rounded up to 512-byte sectors. Add `-DFLOPPY_1200=1` for 15-sector
+tracks. The release places the guest-built sector before the matching
+floppy kernel. `make floppy-images` builds both images on the host.
 
 The standalone CF boot sector also builds from canonical source inside
 286BSD. Mount the source volume and export the assembled sector.

@@ -300,6 +300,10 @@ execl_bss
 vfs_directory_bss
 %endif
 %endif
+%ifdef FLOPPY_STORE
+disk_stage_ready resb 1
+fd_dma_buffer resb 512
+%endif
 %ifdef CF_ROOT
 disk_stage_ready resb 1
 %ifndef CF_NATIVE_SOCKETS

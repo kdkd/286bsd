@@ -24,7 +24,7 @@ the host Telnet port. Open `http://127.0.0.1:8080/` to see the sample site.
 
 | Hardware | What to expect |
 | --- | --- |
-| 80286, 640 KiB conventional RAM, and a 1.2 or 1.44 MB floppy drive | A small AT shell, basic file tools, VGA and serial consoles, and a little writable RAM for temporary work. |
+| 80286, 640 KiB conventional RAM, and a 1.2 or 1.44 MB floppy drive | A small AT shell, file tools, VGA and serial consoles, and snapshots for temporary and home files. |
 | 80286 with an XTIDE CF card or a primary ATA disk | A shell and commands loaded from disk, writable project space, snapshots, swap, and the native development tools. |
 | Disk system with extended memory | More room for processes and assembly. The server supports up to seven Telnet sessions when its high-memory arenas fit. |
 | Disk system with an ISA NE2000 | The server adds Telnet, FTP, TFTP, and HTTP tools. The IBM AT demo used a card at I/O address `0x320`. |
@@ -39,9 +39,10 @@ for a controller at `0x300`.
 Write `build/286AT120.IMG` to a 1.2 MB floppy or `build/286AT144.IMG` to
 a 1.44 MB floppy as a raw image, then boot from that disk. Both images
 start the AT kernel from a boot sector assembled inside 286BSD. The
-base filesystem is read-only and files created in RAM disappear on reset.
+base filesystem is read-only. On a writable disk, `sync` or `halt`
+saves small files in `/tmp` and the account homes for the next boot.
 
-[Boot and storage details](docs/cf-storage.md)
+[Floppy storage details](docs/cf-storage.md#writable-floppy-snapshots)
 
 ### Start from FreeDOS
 

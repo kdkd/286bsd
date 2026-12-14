@@ -1,0 +1,5 @@
+%ifndef FD_BOOT_MAGIC
+%define FD_BOOT_MAGIC 0x286f
+%define FD_BOOT_SECTORS 128
+%define FD_VOLUME_MAGIC "286BSD-FDSAVE"
+%endif
