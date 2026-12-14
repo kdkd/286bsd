@@ -1,7 +1,7 @@
 import { closeSync, fsyncSync, openSync, unlinkSync } from 'node:fs';
 import { readBytes, writeBytes } from './cf-image-io.mjs';
 import {
-  bootLba, bootMagic, bootMax, checksumWords, legacyShellBuildLba, netRuntimeLba, rootLba, sectorBytes,
+  atEditorLba, bootLba, bootMagic, bootMax, checksumWords, legacyShellBuildLba, netRuntimeLba, rootLba, sectorBytes,
   shellBuildEnd, shellBuildLba, shellEnd, shellExtraLba, shellLayoutMagic, shellLayoutOffset, shellLba, shellMagic, sourceLba,
   pipelineLba, terminalCount, volumeMagic, vtSwapGeometryOffset, vtSwapLba, vtSwapMagic,
 } from './cf-layout.mjs';
@@ -167,9 +167,10 @@ export function packRebuild(fd, size, volume, output, readArtifact, server = fal
     const { file, lba, count, checksum } = overlay;
     const low = lba >= lowLimit && lba + count <= shellEnd;
     const high = lba >= pipelineLba && lba + count <= sourceLba;
+    const editor = !server && file === 'editor.ovl' && lba === atEditorLba && lba + count <= pipelineLba;
     const make = file === 'make.ovl' && (lba === shellBuildLba || lba === legacyShellBuildLba) &&
       lba + count <= shellBuildEnd;
-    if (!(low || high || make) || shell.readUInt16LE(20 + 2 * index) !== count ||
+    if (!(low || high || editor || make) || shell.readUInt16LE(20 + 2 * index) !== count ||
         shell.readUInt16LE(overlayLocations + 2 * index) !== lba) {
       throw new Error(`${file} does not match the recorded CF layout`);
     }

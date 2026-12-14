@@ -5,7 +5,7 @@ import { cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rea
 import { basename, join, resolve } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import {
-  groupSectors, networkStore, netCatalogLba, netRuntimeLba, rootLba, sectorBytes, shellBinary, shellEnd, shellLba, spoolLba,
+  groupSectors, networkStore, netCatalogLba, netEditorLba, netRuntimeLba, rootLba, sectorBytes, shellBinary, shellEnd, shellLba, spoolLba,
   volumeMagic, wideGroupCount,
 } from './cf-layout.mjs';
 import { makeZStory, storySignal } from './z-story.mjs';
@@ -95,7 +95,7 @@ function transferInstalledState(target, seed, installed, shellPath) {
   const shellImage = readFileSync(shellPath);
   const shell = shellBinary(shellImage);
   const shared = [{ lba: rootLba, count: 1 }, { lba: shellLba, count: shell.sectors + 1 }, ...shell.overlays];
-  if (shell.values.has('shell_editor_extra_lba')) {
+  if (shell.values.get('shell_editor_extra_lba') === netEditorLba) {
     const { catalogPadded, padded } = networkStore(shellImage, shell);
     shared.push({ lba: netCatalogLba, count: catalogPadded.length / sectorBytes });
     shared.push({ lba: netRuntimeLba, count: padded.length / sectorBytes });

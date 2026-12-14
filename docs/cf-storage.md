@@ -71,6 +71,9 @@ directories alongside the shipped subdirectories, for example
 `mkdir /usr/work`. System files in `/usr/bin`, `/usr/include`, and
 `/usr/share` are read-only. Native rebuild scripts still use `/spool`
 to access the same allocation.
+The per-user `/home` filesystem stores up to 511 bytes per file in RAM
+and saves snapshots to disk. Use a directory under `/usr` for downloads
+and source files that need more space.
 
 At boot, `/etc/rc` checks the table before enabling network services and
 running local startup scripts. A required mount failure leaves a

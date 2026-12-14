@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import {
   bootLba, bootMagic, bootMax, checksumOffset, checksumWords, generationOffset,
   groupCount, groupSectors, rootLba, rootSourceLba, sectorBytes, spoolDirectoryMagic, spoolLba,
-  networkStore, netCatalogLba, netRuntimeLba, shellBinary, shellEnd, shellLayoutMagic, shellLayoutOffset, shellLba, shellMagic,
+  networkStore, netCatalogLba, netEditorLba, netRuntimeLba, shellBinary, shellEnd, shellLayoutMagic, shellLayoutOffset, shellLba, shellMagic,
   shellStoreLayout, sourceBackedRootFiles, sourceDiskSectors, sourceLba,
   spoolMagic, spoolWideMagic, volumeSectors, sourceVolumeSectors, splitVolumeSectors,
   wideGroupCount, wideVolumeSectors, maxVolumeSectors, terminalCount, volumeMagic,
@@ -274,7 +274,7 @@ if (companion) {
   if (serverShellPath) {
     const image = readFileSync(serverShellPath);
     const info = shellBinary(image);
-    if (!shell?.atSource || !info.values.has('shell_editor_extra_lba')) {
+    if (!shell?.atSource || info.values.get('shell_editor_extra_lba') !== netEditorLba) {
       throw new Error('Server source requires matching workstation and server shell templates');
     }
     shellIncludes.push(...serverSourceFiles(image, info));
@@ -379,7 +379,7 @@ function readShellTemplate(path) {
   for (const [index, overlay] of overlays.entries()) {
     template.writeUInt16LE(overlay.count, 20 + 2 * index);
   }
-  const server = values.has('shell_editor_extra_lba');
+  const server = values.get('shell_editor_extra_lba') === netEditorLba;
   const netStore = server ? networkStore(image, info) : null;
   const store = values.has('shell_as_storage_overlay_disk') ? shellStoreLayout(image, info) : null;
   const atSource = store && !server ? Buffer.from(shellSource(image, info)) : null;

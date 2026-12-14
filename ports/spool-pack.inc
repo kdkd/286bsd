@@ -361,6 +361,16 @@ pack_shell:
     cmp dx, CF_SHELL_END
     jbe .allowed
 .high:
+    cmp ax, CF_SHELL_AT_EDIT_LBA
+    jne .high_commands
+    cmp byte [pack_net_mode], 0
+    jne pack_bad_link
+    cmp bx, pack_editor_slot-pack_overlay_names
+    jne pack_bad_link
+    cmp dx, CF_SHELL_PIPELINE_LBA
+    ja pack_bad_link
+    jmp .allowed
+.high_commands:
     cmp ax, CF_SHELL_PIPELINE_LBA
     jb pack_bad_link
     cmp dx, SRCFS_LBA
@@ -791,7 +801,8 @@ pack_files_name db "files.ovl",0
 pack_storage_name db "as-storage.ovl",0
 pack_pipeline_name db "pipeline.ovl",0
 pack_runtime_name db "286net.rt",0
-pack_overlay_names dw pack_cc_name, pack_editor_name, pack_filters_name, pack_admin_name
+pack_overlay_names dw pack_cc_name
+pack_editor_slot   dw pack_editor_name, pack_filters_name, pack_admin_name
                    dw pack_as_name, pack_language_name, pack_library_name
 pack_make_slot     dw pack_make_name
                    dw pack_pager_name, pack_files_name, pack_storage_name, pack_pipeline_name

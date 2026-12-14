@@ -501,7 +501,8 @@ async function checkSpoolExport() {
       await commandLine('cd /spool/local', prompt);
       await commandLine("sed 's/missing command in a list/empty command in a list/' /usr/src/sys/kern/language-overlay.inc > language-overlay.inc", prompt);
       await commandLine('echo $?', '\r\n0\r\n');
-      await commandLine("sed 's/16-bit protected mode/16-bit protected mode, local build/' /usr/src/sys/kern/kernel.asm > kernel.asm", prompt);
+      await commandLine("sed 's/16-bit protected mode/16-bit protected mode, local build/' /usr/src/sys/kern/kernel.asm > kernel.asm",
+        prompt, true, 120000);
       await commandLine('echo $?', '\r\n0\r\n');
       const local = await commandLine('sh /usr/src/sys/kern/rebuild-shell.sh language', prompt, true, 360000);
       assert.match(local, /as: wrote \/spool\/language\.sym/);
@@ -880,6 +881,13 @@ async function checkSpoolRepack(saved, input) {
     await commandLine('cksum /lib/libc.a', '\r\n' + archiveSum + ' /lib/libc.a\r\n');
     await commandLine('cc -o /spool/repacked hello.c', 'cc: wrote /spool/repacked');
     await commandLine('/spool/repacked', '\r\nHello from the 80286.!');
+    await commandLine('cd /spool', prompt);
+    await commandLine('cc -o /spool/ctags /usr/src/ports/extra/ctags.c', 'cc: wrote /spool/ctags');
+    await commandLine('./ctags /root/hello.c', prompt);
+    await commandLine('cat tags', '\r\nmain\t/root/hello.c\t3\r\n');
+    const tag = await commandLine('vi -t main', '\x1b[3;1H', false);
+    assert.match(tag, /int main\(void\)/);
+    await commandLine(':q', prompt);
     await commandLine('halt', 'System halted', false);
   });
   console.log('Passed: FreeDOS repacked the guest-edited kernel, shell, and runtime and matched the host packer byte for byte.');

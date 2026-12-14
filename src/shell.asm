@@ -289,7 +289,9 @@ shell_exports:
     shell_value shell_assembler_overlay_size, assembler_bytes
     shell_value shell_assembler_extra_lba, CF_SHELL_AS_LBA
     shell_value shell_cc_library_extra_lba, CF_SHELL_CC_LIBRARY_LBA
-    %ifndef NO_NIC
+    %ifdef NO_NIC
+    shell_value shell_editor_extra_lba, CF_SHELL_AT_EDIT_LBA
+    %else
     shell_value shell_editor_extra_lba, CF_SHELL_NET_EDIT_LBA
     %endif
     shell_value shell_cc_library_overlay_disk, section..cclibrary.start

@@ -2,6 +2,7 @@
 cmd_edit:
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(vi_mode)], 0
+    mov byte [U(vi_tag_open)], 0
     mov word [U(vi_yank_length)], 0
     mov bx, U(edit_keys)
     cmp word [si], '-p'
@@ -21,6 +22,9 @@ edit_open_command:
     je .usage
     call editor_path
     jc file_error
+%ifdef CF_COMMAND_OVERLAYS
+.resolved:
+%endif
     mov di, U(edit_state)
     xor ax, ax
     mov cx, edit_state_bytes
@@ -42,6 +46,13 @@ edit_open_command:
 %endif
     call editor_open
     jc .large
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(vi_tag_open)], 0
+    je .has_file
+    test ax, ax
+    jz file_error
+.has_file:
+%endif
     jcxz .initial
     mov di, U(ed_buffer)
     mov al, 10

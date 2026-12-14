@@ -180,7 +180,14 @@ cf_shell_magic_end:
     %error The compiler library overlay overlaps console swap
 %endif
 %endif
-%ifndef NO_NIC
+%ifdef NO_NIC
+%if shell_editor_overlay_lba != CF_SHELL_AT_EDIT_LBA
+    %error Invalid workstation editor overlay extent
+%endif
+%if shell_editor_overlay_lba+shell_editor_overlay_sectors > CF_SHELL_PIPELINE_LBA
+    %error Invalid workstation editor overlay extent
+%endif
+%else
 %if shell_editor_overlay_lba != CF_SHELL_NET_EDIT_LBA
     %error Invalid server editor overlay extent
 %endif
@@ -190,10 +197,10 @@ cf_shell_magic_end:
 %if shell_editor_overlay_lba+shell_editor_overlay_sectors > CF_SHELL_EXTRA_LBA
     %error Invalid server editor overlay extent
 %endif
+%endif
 %ifdef CF_VT_SWAP
 %if shell_editor_overlay_lba < CF_VT_SWAP_LBA+(TTY_COUNT-1)*CF_VT_SWAP_SECTORS
-    %error The server editor overlay overlaps console swap
-%endif
+    %error The editor overlay overlaps console swap
 %endif
 %endif
 

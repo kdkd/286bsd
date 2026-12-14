@@ -1,4 +1,5 @@
 ; References from the editors and browser to the resident shell.
+shell_import "editor_LINE_MAX", LINE_MAX
 shell_import "editor_account_table", account_table
 shell_import "editor_account_table_end", account_table_end
 shell_import "editor_after_cr", after_cr

@@ -47,7 +47,7 @@ export function shellStoreLayout(image, { values, payloads }) {
 
 export function networkStore(image, info) {
   const { catalog, tail } = shellStoreLayout(image, info);
-  if (!info.values.has('shell_editor_extra_lba')) throw new Error('Expected the server shell');
+  if (info.values.get('shell_editor_extra_lba') !== netEditorLba) throw new Error('Expected the server shell');
   function diskExtent(bytes, first, limit) {
     const sectors = Math.ceil(bytes.length / sectorBytes);
     const end = first + sectors;
@@ -84,7 +84,8 @@ export const legacyShellBuildLba = 3824;
 const oldFixedLibraryLba = 638;
 const buildLimits = new Map([[632, oldFixedLibraryLba], [1472, 1484], [1473, languageLba],
   [legacyShellBuildLba, shellBuildEnd], [shellBuildLba, shellBuildEnd]]);
-const netEditorLba = define('CF_SHELL_NET_EDIT_LBA');
+export const netEditorLba = define('CF_SHELL_NET_EDIT_LBA');
+export const atEditorLba = define('CF_SHELL_AT_EDIT_LBA');
 const legacyNetAssemblerLba = 592;
 const assemblerLimit = sourceLba;
 export const storageLba = define('CF_AS_STORAGE_LBA');
@@ -156,7 +157,8 @@ if ((groupFiles + 1) * recordBytes !== sectorBytes ||
     languageLba < rootSourceLba || languageLba >= assemblerLba ||
     assemblerLba < rootSourceLba || assemblerLba >= assemblerLimit || assemblerLimit >= spoolLba ||
     libraryLba <= shellLba || libraryLba >= shellEnd ||
-    pipelineLba < rootSourceLba || pipelineLba >= storageLba || storageLba + storageOverlaySectors > filterLba ||
+    atEditorLba < rootSourceLba || atEditorLba >= pipelineLba ||
+    pipelineLba >= storageLba || storageLba + storageOverlaySectors > filterLba ||
     filterLba < rootSourceLba || filterLba >= pagerLba || pagerLba >= filesOverlayLba ||
     filesOverlayLba >= languageLba || shellBuildLba < sourceLba || shellBuildLba >= shellBuildEnd ||
     shellBuildEnd > spoolLba - 2 * rootBankSectors ||
@@ -287,7 +289,10 @@ export function shellBinary(image) {
       throw new Error('Invalid shell language extent');
     }
     const editorExtra = values.get('shell_editor_extra_lba');
-    if (editorExtra !== undefined && (editorExtra !== netEditorLba ||
+    if (editorExtra === atEditorLba && !separateAssembler) {
+      throw new Error('Invalid workstation editor extent');
+    }
+    if (editorExtra !== undefined && editorExtra !== atEditorLba && (editorExtra !== netEditorLba ||
         (extra !== shellExtraLba && !separateAssembler))) {
       throw new Error('Invalid server editor extent');
     }
@@ -336,8 +341,9 @@ export function shellBinary(image) {
       let lba = diskEnd;
       if (label === 'shell_editor_overlay' && editorExtra !== undefined) {
         lba = editorExtra;
-        const editorEnd = separateAssembler ? shellExtraLba : legacyNetAssemblerLba;
-        if (lba + count > editorEnd) throw new Error('Invalid server editor extent');
+        const editorEnd = lba === atEditorLba ? pipelineLba :
+          separateAssembler ? shellExtraLba : legacyNetAssemblerLba;
+        if (lba + count > editorEnd) throw new Error('Invalid shell editor extent');
       } else if (label === 'shell_filter_overlay' && filters !== undefined) {
         lba = filters;
         if (lba + count > pager) throw new Error('Invalid filter overlay extent');

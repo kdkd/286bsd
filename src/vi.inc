@@ -1,6 +1,12 @@
 ; Modal commands share the full-screen editor's buffer and rendering.
 cmd_vi:
     xor ax, ax                ; No starting line requested.
+    mov [U(vi_tag_open)], al
+    cmp word [si], '-t'
+    jne .line
+    cmp byte [si+2], ' '
+    jbe vi_open_tag
+.line:
     cmp byte [si], '+'
     jne .open
     inc si
@@ -13,18 +19,24 @@ cmd_vi:
     call skip_spaces
     mov ax, -1
 .open:
+    call vi_start
+    jmp edit_open_command
+
+vi_start:
     mov [U(vi_count)], ax
     mov byte [U(vi_mode)], 1
     mov byte [U(vi_pending)], 0
     mov byte [U(vi_backwards)], 0
     mov word [U(vi_yank_length)], 0
     mov word [U(vi_scroll_rows)], 0
-    jmp edit_open_command
+    ret
 
 vi_usage_message:
     say vi_usage
     mov ax, 1
     ret
+
+%include "vi-tags.inc"
 
 vi_dispatch:
     mov word [U(edit_status)], U(vi_normal_keys)
@@ -906,7 +918,7 @@ vi_search_request db 0
 vi_yank_length dw 0
 vi_count dw 0
 vi_scroll_rows dw 0
-vi_usage db "usage: vi [+LINE] FILE",13,10,0
+vi_usage db "usage: vi [+LINE] FILE or vi -t TAG",13,10,0
 vi_normal_keys db "Normal  i Insert  :w Save  :q Quit",0
 vi_insert_keys db "Insert  Esc Normal",0
 vi_command_label db ":",0

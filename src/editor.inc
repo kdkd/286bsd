@@ -62,7 +62,8 @@ editor_interactive:
 editor_path:
 %ifdef CF_COMMAND_OVERLAYS
     call shell_path_operand
-    jc .done
+    jc editor_resolve_path.done
+editor_resolve_path:
 %endif
     call resolve_path
     jc .done

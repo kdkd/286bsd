@@ -15,9 +15,8 @@ DESCRIPTION
      The default output file is tags in the current directory. Use -f
      to choose the output file or -f - to list tags on standard output.
 
-     To find a definition on 286BSD, use grep to look it up, then open
-     the listed file with vi +LINE. The file also works with editors
-     that read numeric tag addresses.
+     Use vi -t NAME from the index directory to open a definition. The
+     file also works with other editors that read numeric tag addresses.
 
      The scanner handles ordinary ANSI C definitions. K&R function
      definitions, typedefs, and conditional preprocessing are outside
@@ -25,4 +24,4 @@ DESCRIPTION
      16 KiB of memory and uses a smaller buffer on conventional memory.
 
 SEE ALSO
-     cc(1), grep(1), vi(1)
+     cc(1), vi(1)

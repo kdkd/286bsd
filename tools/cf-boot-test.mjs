@@ -5135,6 +5135,9 @@ async function checkViNumbers(serial) {
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'counted-text', source]);
   writeFileSync(source, 'abcdefghi\r\nxyz\r\n\r\nlast\n');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'counted-bytes', source]);
+  writeFileSync(source, 'other\tname\t1\n'.repeat(39) + 'xx\n' +
+    'line-ten\tcounted-text\t10\r\n' + 'invalid\tcounted-text\t:q!\n');
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'tags', source]);
   await withGuest(serial, async (guest, expect, command) => {
     await expect(prompt);
     await command('vi /spool/numbered-text', 'Normal  i Insert', false);
@@ -5171,13 +5174,17 @@ async function checkViNumbers(serial) {
     await expect(prompt);
     await command('vi +bogus /spool/counted-text', 'usage: vi');
     await command('cd /spool', prompt);
+    await command('vi -t invalid', 'vi: no matching numeric tag');
+    await command('vi -t line-ten', 'Normal  i Insert', false);
+    guest.stdin.write('rT:wq\r');
+    await expect(prompt);
     await command('write +notes plus filename', prompt);
     await command('vi ./+notes', 'Normal  i Insert', false);
     guest.stdin.write('rP:wq\r');
     await expect(prompt);
     await command('cat ./+notes', '\r\nPlus filename\r\n');
     const opened = await command('uuencode counted-text COUNTED', '\r\nend\r\n');
-    counted[9] = '  Vine 10';
+    counted[9] = '  Tine 10';
     counted[11] = 'Line 12';
     assert.deepEqual(decodeUu(opened, 'COUNTED'), Buffer.from(counted.join('\n') + '\n'));
     await command('vi /spool/counted-bytes', 'Normal  i Insert', false);
