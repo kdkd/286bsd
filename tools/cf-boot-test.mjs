@@ -3409,6 +3409,18 @@ async function checkExpandedShellVars(serial) {
     'V0=bad invalid', 'echo "rejected=$? unchanged=$V0"', './a.out', 'echo child-status=$?', '');
   writeFileSync(script, lines.join('\n'));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'expanded-vars.sh', script]);
+  const long = join(scratch, 'long-vars.sh');
+  const row = '0123456789'.repeat(10);
+  writeFileSync(long, [
+    'BEFORE=preserved',
+    'LARGE="' + Array(7).fill(row).join('\n') + '"',
+    'echo "length=${#LARGE}:$BEFORE"',
+    'echo "${LARGE#prefix}"', 'echo "trim-status=$?"',
+    'export LARGE', 'echo "export-status=$?"',
+    'MEDIUM="' + Array(3).fill(row.slice(0, 90)).join('\n') + '"',
+    'export MEDIUM', 'sh -c \'echo "child-length=${#MEDIUM}"\'', '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'long-vars.sh', long]);
   try {
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
@@ -3424,6 +3436,10 @@ async function checkExpandedShellVars(serial) {
     for (const ram of ['1M', '8M']) {
       await withGuest(serial, async (_guest, expect, command) => {
         await expect(prompt);
+        const multiline = await command('sh /spool/long-vars.sh', '\r\nchild-length=272\r\n');
+        assert.match(multiline, /\r\nlength=706:preserved\r\n/);
+        assert.match(multiline, /\r\ntrim-status=2\r\n/);
+        assert.match(multiline, /\r\nexport-status=1\r\n/);
         const name = 'VALUE_' + 'X'.repeat(124);
         const value = 'a'.repeat(122);
         await command('write /tmp/env-line ' + value, prompt);

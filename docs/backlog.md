@@ -167,7 +167,8 @@
   from DOS CF in QEMU. It passes the initial case dispatch and runs the
   checks for open standard descriptors and an unset path separator.
   It also reads the multiline group used to choose a path separator.
-  A later multiline assignment exceeds the script line buffer.
+  Two long, quoted setup assignments now run. The next assignment
+  list combines several commands across quoted lines and still stops the script.
 - Evaluate rsync and a small OpenSSL build after the toolchain can link
   larger programs. Measure cryptography and transfers on a physical 286.
 - Test DOS memory reclamation on physical AT systems with resident

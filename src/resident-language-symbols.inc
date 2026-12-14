@@ -6,7 +6,6 @@ resident_symbol "overlay_expand_redirect_paths", overlay_expand_redirect_paths
 resident_symbol "overlay_export", overlay_export
 resident_symbol "overlay_getopts", overlay_getopts
 resident_symbol "overlay_group_end", overlay_group_end
-resident_symbol "overlay_help", overlay_help
 resident_symbol "overlay_list_operator", overlay_list_operator
 resident_symbol "overlay_list_error", overlay_list_error
 resident_symbol "overlay_prepare", overlay_prepare

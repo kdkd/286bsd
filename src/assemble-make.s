@@ -15,12 +15,6 @@ org shell_overlay_base
 %define cmd_cksum overlay_cksum
 %include "cksum.inc"
 %undef cmd_cksum
-%include "file-shell-commands.inc"
-%define cmd_write overlay_write
-%define cmd_append overlay_append
-line_write_code
-%undef cmd_write
-%undef cmd_append
 
 %ifdef RESIDENT_SYMBOLS
 %define RESIDENT_EXPORTS "resident-make-symbols.inc"

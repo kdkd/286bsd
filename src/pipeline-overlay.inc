@@ -263,3 +263,12 @@ overlay_group_output:
     ret
 
 group_descriptor_error db "sh: bad file descriptor",13,10,0
+
+%define cmd_help overlay_help
+help_code
+%undef cmd_help
+%define cmd_write overlay_write
+%define cmd_append overlay_append
+line_write_code
+%undef cmd_write
+%undef cmd_append

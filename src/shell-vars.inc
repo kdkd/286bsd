@@ -1,6 +1,10 @@
 ; Each record holds a 15-bit length, an export bit, and two NUL-terminated
 ; strings for the name and value. A zero word ends the list.
 overlay_prepare:
+    cmp si, U(case_joined)
+    je overlay_long_assign
+    call shell_line_fits
+    jc shell_line_too_long
     mov di, U(var_input)
     call copy_string
     mov si, U(var_input)
@@ -16,25 +20,18 @@ overlay_prepare:
     mov si, U(shell_expanded)
     mov byte [U(var_export)], 0
     call shell_assign
-    test ax, ax
-    jnz .done
-    mov ax, 3
-.done:
-    ret
+    mov si, U(shell_expanded)
+    jmp shell_assigned
 .command:
     jmp expand_pathnames
 .long_sed:
     cmp byte [U(var_error_reported)], 0
     jne shell_bad_expansion
     mov si, U(var_input)
-    mov bx, U(long_sed_name)
-    call asm_prefix
-    jnc .expand
-    mov si, U(var_input)
-    mov bx, U(long_sed_path)
-    call asm_prefix
+    call command_match
     jc shell_bad_expansion
-.expand:
+    cmp word [bx+2], U(cmd_sed)
+    jne shell_bad_expansion
     mov si, U(var_input)
     mov di, U(long_sed_line)
     mov ax, U(long_sed_limit)
@@ -68,8 +65,85 @@ overlay_prepare:
     mov si, U(long_sed_line)
     jmp ok
 
-long_sed_name db "sed ",0
-long_sed_path db "/usr/bin/sed ",0
+; Confirm a long source line is a single assignment before parsing its I/O.
+long_assignment_check:
+    push si
+    call shell_name
+    jc .invalid
+    cmp byte [si], '='
+    jne .invalid
+    inc si
+    xor dx, dx
+.scan:
+    call shell_arg_byte
+    jc .invalid
+    jz .end
+    test dh, dh
+    jnz .scan
+    test dl, dl
+    jz .invalid
+    cmp dl, 39
+    je .scan
+    cmp al, 96
+    je .invalid
+    cmp al, '$'
+    jne .scan
+    cmp byte [si], '('
+    jne .scan
+    cmp byte [si+1], '('
+    je .scan
+.invalid:
+    pop si
+    stc
+    ret
+.end:
+    call skip_spaces
+    jnz .invalid
+    pop si
+    clc
+    ret
+
+overlay_long_assign:
+    mov di, U(long_assignment_text)
+    mov ax, U(long_assignment_text)+CASE_JOIN_MAX
+    xor dx, dx
+    call shell_expand_into
+    jc shell_bad_expansion
+    mov si, U(long_assignment_text)
+    call shell_name
+    inc si
+    mov di, si
+    push di
+    call shell_decode_word
+    pop bx
+    jc shell_bad_assignment
+    mov byte [di], 0
+    call skip_spaces
+    jnz shell_bad_assignment
+    mov cx, di
+    sub cx, bx
+    cmp cx, SHELL_VALUE_BYTES
+    jae shell_bad_expansion
+    cmp cx, LINE_MAX
+    jbe .store
+    ; IFS is copied into the regular argument buffer by read and for.
+    cmp word [U(var_name)], 'IF'
+    jne .store
+    cmp word [U(var_name)+2], 'S'
+    je shell_bad_expansion
+.store:
+    mov si, bx
+    mov di, U(var_value)
+    call copy_string
+    mov byte [U(var_export)], 0
+    call shell_assign_prepared
+    mov si, U(long_assignment_text)
+shell_assigned:
+    test ax, ax
+    jnz .done
+    mov ax, 3
+.done:
+    ret
 
 ; Preserve quoting for commands that parse individual arguments. Values
 ; inserted by expansion cannot add quoting syntax or pipeline operators.
@@ -562,6 +636,8 @@ shell_name:
     call shell_letter
     jc .done
 .byte:
+    cmp di, U(var_name)+LINE_MAX
+    jae .too_long
     movsb
     mov al, [si]
     call shell_letter
@@ -576,6 +652,9 @@ shell_name:
 .done:
     pop di
     ret
+.too_long:
+    stc
+    jmp .done
 
 shell_letter:
     cmp al, '_'
@@ -1162,6 +1241,11 @@ var_assignment_error db "sh: expected NAME or NAME=value",13,10,0
 var_capacity_error db "sh: variable table is full",13,10,0
 var_readonly_error db "sh: read-only variable",13,10,0
 var_export db 0
-var_name times LINE_MAX+1 db 0
 ; Use the inactive source buffer beyond the glob and getopts scratch space.
-var_value equ cc_source+4608
+%define SHELL_VALUE_OFFSET 4608
+var_value equ cc_source+SHELL_VALUE_OFFSET
+shell_var_value_buffer equ var_value+SHELL_VALUE_BYTES
+var_name equ shell_var_value_buffer+SHELL_VALUE_BYTES
+%if SHELL_VALUE_OFFSET+2*SHELL_VALUE_BYTES+2*(LINE_MAX+1) > CC_SOURCE_MAX+1
+    %error Shell variable scratch exceeds the compiler source workspace
+%endif

@@ -22,9 +22,7 @@ shell_import "make_disk_input_operand", disk_input_operand
 shell_import "make_empty_string", empty_string
 shell_import "make_file_kind", file_kind
 shell_import "make_file_mtime", file_mtime
-shell_import "make_file_append", file_append
 shell_import "make_file_error", file_error
-shell_import "make_file_source", file_source
 shell_import "make_foreground", foreground
 shell_import "make_input_disk_path", input_disk_path
 shell_import "make_kernel_output", kernel_output
@@ -56,7 +54,6 @@ shell_import "make_make_rule_text", make_rule_text
 shell_import "make_make_search_count", make_search_count
 shell_import "make_make_select_target", make_select_target
 shell_import "make_make_system_count", make_system_count
-shell_import "make_mark_file_changed", mark_file_changed
 shell_import "make_newline", newline
 shell_import "make_next_text_line", next_text_line
 shell_import "make_ok", ok
@@ -73,19 +70,14 @@ shell_import "make_same", same
 shell_import "make_shell_decode_word", shell_decode_word
 shell_import "make_shell_path_quoted", shell_path_quoted
 shell_import "make_shell_overlay_base", shell_overlay_base
-shell_import "make_shell_path_raw", shell_path_raw
 shell_import "make_shell_path_word", shell_path_word
 shell_import "make_shell_string_word", shell_string_word
 shell_import "make_shell_var_base", shell_var_base
 shell_import "make_shell_var_segment", shell_var_segment
 shell_import "make_skip_spaces", skip_spaces
-shell_import "make_spool_path_result", spool_path_result
-shell_import "make_spool_target_path", spool_target_path
-shell_import "make_spool_write_buffer", spool_write_buffer
 shell_import "make_stream_open", stream_open
 shell_import "make_stream_read", stream_read
 shell_import "make_update_file", update_file
 shell_import "make_world_queue", world_queue
 shell_import "make_worker_error", worker_error
 shell_import "make_write_bytes", write_bytes
-shell_import "make_write_error", write_error

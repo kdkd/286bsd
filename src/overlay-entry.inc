@@ -145,13 +145,13 @@ overlay_command cmd_rmdir, 1, overlay_rmdir
 overlay_command cmd_cp, CF_FILES_OVERLAY, overlay_cp
 overlay_command cmd_mv, CF_FILES_OVERLAY, overlay_mv
 overlay_command cmd_kill, 3, overlay_kill
-overlay_command cmd_write, CF_BUILD_OVERLAY, overlay_write
-overlay_command cmd_append, CF_BUILD_OVERLAY, overlay_append
+overlay_command cmd_write, CF_PIPELINE_OVERLAY, overlay_write
+overlay_command cmd_append, CF_PIPELINE_OVERLAY, overlay_append
 overlay_command cmd_srcmount, 3, overlay_srcmount
 overlay_command cmd_pwd, 3, overlay_pwd
 overlay_command cmd_cd, 3, overlay_cd
 overlay_command cd_path, 3, overlay_cd_path
-overlay_command cmd_help, 5, overlay_help
+overlay_command cmd_help, CF_PIPELINE_OVERLAY, overlay_help
 overlay_command cmd_diskctl, 2, overlay_diskctl
 overlay_command cmd_sync, 2, overlay_sync
 overlay_command cmd_touch, CF_FILES_OVERLAY, overlay_touch
@@ -286,6 +286,7 @@ overlay_dispatch 4
 overlay_dispatch 5
 overlay_dispatch CF_BUILD_OVERLAY
 overlay_dispatch CF_PAGER_OVERLAY
+overlay_dispatch CF_PIPELINE_OVERLAY
 overlay_dispatch CF_FILES_OVERLAY, fall_through
 overlay_execute:
     ; The stub's return address points to the command entry address.

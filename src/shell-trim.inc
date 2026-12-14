@@ -4,7 +4,6 @@
 %define SHELL_OPERAND_TEXT (SHELL_TRIM_PATTERN+LINE_MAX)
 %define SHELL_OPERAND_BYTES (SHELL_OPERAND_TEXT+LINE_MAX+1)
 %define SHELL_OPERAND_LEVELS 4
-shell_var_value_buffer equ root_buffer_a+SHELL_OPERAND_LEVELS*SHELL_OPERAND_BYTES
 
 ; Each scratch slot holds a value and the pattern. Expand the pattern
 ; at the end of the slot so adding escapes can write forward into it.
@@ -35,6 +34,8 @@ shell_trim_pattern:
     push bx
     push si
     call shell_checked_value
+    jc .parameter_error
+    call shell_line_fits
     jc .parameter_error
     mov bp, [U(shell_operand_slot)]
     mov di, bp

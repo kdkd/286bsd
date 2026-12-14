@@ -7,6 +7,8 @@
 org shell_overlay_base
 %include "path.inc"
 %include "shell-group-defs.inc"
+%include "shell-basic.inc"
+%include "file-shell-commands.inc"
 %include "pipeline-overlay.inc"
 
 %ifdef RESIDENT_SYMBOLS

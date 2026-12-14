@@ -2,6 +2,15 @@
 overlay_script_here:
     call script_join_lines
     jc .bad_continuation
+    cmp si, U(case_joined)
+    jne .ordinary_start
+    cmp byte [U(script_join_assignment)], 0
+    je .ordinary_start
+    call long_assignment_check
+    jnc .ordinary_start
+    say var_assignment_error
+    jmp .parse_error
+.ordinary_start:
     call script_pipe_case
     test ax, ax
     jnz .return_case
@@ -133,6 +142,7 @@ script_here_continuation:
 ; Here-document bodies still use the physical line reader directly.
 script_join_lines:
     push si
+    mov byte [U(script_join_assignment)], 0
 .line:
     call script_strip_comment
     mov byte [U(script_group_join)], 0
@@ -165,11 +175,12 @@ script_join_lines:
     mov cx, U(script_body)+SCRIPT_JOIN_MAX
     mov bx, [U(script_depth)]
     test bx, bx
-    jz .append
+    jz .assignment
     test byte [U(script_arms)+bx-2], IF_CASE_PATTERN
     jz .skipped
     cmp word [U(script_inline_next)], 0
     jne .skipped
+.move_long:
     ; Leave the live script chunk and any queued commands in place.
     pop si
     mov cx, di
@@ -183,8 +194,25 @@ script_join_lines:
 .skipped:
     ; Skipped commands still need to balance quotes before the next keyword.
     test byte [U(script_arms)+bx-2], IF_CASE_PATTERN | IF_SKIP
-    jz .append
+    jz .assignment
     mov cx, U(script_body)+SCRIPT_PATTERN_BYTES-1
+.assignment:
+    cmp di, U(script_body)+SCRIPT_JOIN_MAX-LINE_MAX-1
+    jb .append
+    cmp word [U(script_inline_next)], 0
+    jne .append
+    pop si
+    push si
+    push ax
+    call shell_name
+    jc .ordinary
+    cmp byte [si], '='
+    jne .ordinary
+    pop ax
+    mov byte [U(script_join_assignment)], 1
+    jmp .move_long
+.ordinary:
+    pop ax
 .append:
     test ah, ah
     jz .read
@@ -204,6 +232,18 @@ script_join_lines:
     je .unfinished
 .done:
     pop si
+    cmp byte [U(script_join_assignment)], 0
+    je .joined
+    mov di, si
+    call shell_string_bytes
+    cmp cx, SCRIPT_JOIN_MAX+1
+    ja .joined
+    ; Keep ordinary lists in the script buffer, where inline tails can be queued.
+    mov di, U(script_body)
+    push di
+    rep movsb
+    pop si
+.joined:
     clc
     ret
 .failed:
@@ -487,6 +527,7 @@ script_find_marker:
 
 script_here_capture db 0
 script_group_join db 0
+script_join_assignment db 0
 script_here_expand db 0
 script_here_tabs db 0
 script_here_error db "sh: invalid, incomplete, or oversized here-document",13,10,0

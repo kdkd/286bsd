@@ -68,11 +68,6 @@ shell_build_overlay:
 %define cmd_cksum overlay_cksum
 %include "cksum.inc"
 %undef cmd_cksum
-%define cmd_write overlay_write
-%define cmd_append overlay_append
-line_write_code
-%undef cmd_write
-%undef cmd_append
 shell_build_overlay_end:
 
 section .pager follows=.build vfollows=.text align=512 valign=512

@@ -1103,6 +1103,10 @@ make_environment_value:
     jne .skip
     cmp byte [es:di], 0
     jne .skip
+    add ax, bx
+    sub ax, di
+    cmp ax, LINE_MAX+2
+    ja .too_long
     lea si, [di+1]
     mov di, [U(make_value_dest)]
 .value:
@@ -1119,6 +1123,11 @@ make_environment_value:
 .done:
     pop es
     clc
+    ret
+.too_long:
+    mov word [U(make_value_size)], -1
+    pop es
+    stc
     ret
 .skip:
     add bx, ax

@@ -537,6 +537,8 @@ Use `(COMMANDS) >/dev/null` to discard a group's standard output. Add
 `2>&1` to send its standard error to the same device.
 Disk scripts can spread standalone brace groups and subshells over
 several lines, including groups chained with `&&` or `||`.
+A standalone quoted assignment can span several lines and keep a value
+of up to 719 bytes. The native environment has its own export limit.
 In a command substitution, `(COMMANDS) 2>/dev/null` still captures the
 group's standard output.
 Use `exec 5>/spool/log` to open descriptor 5 for the shell and its

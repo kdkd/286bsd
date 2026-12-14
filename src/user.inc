@@ -255,7 +255,7 @@ execute_line:
     je ok
 %ifdef CF_COMMAND_OVERLAYS
     call shell_line_fits
-    jc shell_line_too_long
+    jc .prepare
     mov bx, si
     xor ah, ah
 .probe:
@@ -305,7 +305,6 @@ execute_line:
 .prepare_status:
     cmp ax, 3
     jne .done
-    mov si, U(shell_expanded)
     call script_trace_command
     jmp ok
 .done:
