@@ -184,3 +184,4 @@ shell_import "language_fat_block_index", fat_block_index
 shell_import "language_script_stdin_chunk", script_stdin_chunk
 shell_import "language_src_handle", src_handle
 shell_import "language_var_input", var_input
+shell_import "language_script_arg_reserved", script_arg_reserved

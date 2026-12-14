@@ -1617,7 +1617,9 @@ script_loop_words equ script_loop_stream+SCRIPT_POS_BYTES
 script_loop_name equ script_loop_words+SCRIPT_LOOP_WORD_BYTES
 script_chunk_origin_skip equ script_loop_name+SCRIPT_LOOP_NAME_BYTES
 previous_cwd equ script_chunk_origin_skip+2
-shell_end equ previous_cwd+FILE_NAME
+script_arg_reserved equ previous_cwd+FILE_NAME
+dot_argument_frames equ script_arg_reserved+2
+shell_end equ dot_argument_frames+2
 %else
 shell_end equ native_args+EXEC_ARG_BYTES
 %endif

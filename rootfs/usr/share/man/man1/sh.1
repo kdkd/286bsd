@@ -22,6 +22,8 @@ For more shell features on disk-loaded CF, see sh-cf(1).
 
 Run sh FILE [ARGS] or use #!/bin/sh. Scripts have $0 to $9, $#, and
 "$@". Use shift [N], set -- [ARGS], and exit STATUS.
+On disk-loaded CF, . FILE [ARGS] runs a file in the current shell.
+With ARGS it saves and restores the caller's positional arguments.
 Use if, elif, then, else, fi.
 sh -c 'CMD' takes a name and arguments. sh -x traces to stderr.
 sh -e stops on untested failures. sh -u requires set parameters.

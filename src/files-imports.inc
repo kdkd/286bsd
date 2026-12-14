@@ -157,3 +157,10 @@ shell_import "files_EXEC_TAG", EXEC_TAG
 shell_import "files_write_error", write_error
 shell_import "files_write_span", write_span
 shell_import "files_write_stderr_span", write_stderr_span
+shell_import "files_script_arg_reserved", script_arg_reserved
+shell_import "files_dot_argument_frames", dot_argument_frames
+shell_import "files_shell_vars", shell_vars
+shell_import "files_shell_vars_used", shell_vars_used
+shell_import "files_shell_var_base", shell_var_base
+shell_import "files_script_arg_count", script_arg_count
+shell_import "files_shell_decode_word", shell_decode_word

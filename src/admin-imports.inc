@@ -151,3 +151,4 @@ admin_import "tftp_request_area", tftp_request_area
 admin_import "update_file", update_file
 admin_import "write_error", write_error
 %endif
+admin_import "script_arg_reserved", script_arg_reserved

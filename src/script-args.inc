@@ -2,51 +2,8 @@
 ; variable table space. They survive overlays and virtual console swap.
 overlay_script_exec_args:
     call script_initialize
-overlay_script_args:
-    ; A set command can supply a full line in addition to the saved $0.
-    mov di, U(cc_source)
-    call copy_string
-    mov si, cx
-    mov bx, 1
-.next:
-    call skip_spaces
-    je .store
-    cmp bx, 10
-    jae .invalid
-    call shell_decode_word
-    jc .invalid
-    xor al, al
-    stosb
-    inc bx
-    jmp .next
-.store:
-    mov cx, di
-    sub cx, U(cc_source)
-    xor ax, ax
-    cmp word [U(shell_var_base)], 0
-    je .independent
-    mov ax, [U(shell_vars_used)]
-.independent:
-    add ax, cx
-    cmp ax, SHELL_VAR_BYTES-1
-    jae .no_space
-    mov [U(script_arg_count)], bx
-    mov [U(script_arg_bytes)], cx
-    mov di, U(shell_vars)+SHELL_VAR_BYTES
-    sub di, cx
-    push di
-    mov si, U(cc_source)
-    rep movsb
-    pop si
-    jmp ok
-.invalid:
-    say script_arg_error
-    mov ax, 2
-    ret
-.no_space:
-    say script_arg_space
-    mov ax, 1
-    ret
+%include "script-store-args.inc"
+script_store_arg_list overlay_script_args
 
 ; Return zero for a file, -2 for command text, -1 for usage, or a
 ; -3 for standard input, or a positive status on error. SI points at the decoded or literal operand.
@@ -468,8 +425,6 @@ shift_usage db "usage: shift [COUNT]",13,10,0
 shift_range db "shift: too many arguments to remove",13,10,0
 set_usage db "usage: set ARG ... | set -- [ARG ...] | set [-+]aefux | set [-+]o [OPTION]",13,10,0
 script_shell_name db "sh",0
-script_arg_error db "sh: invalid arguments or more than nine script arguments",13,10,0
-script_arg_space db "sh: script arguments exceed available variable space",13,10,0
 
 overlay_return:
     cmp byte [U(script_active)], 0

@@ -84,6 +84,7 @@ subshell_child_environment:
     mov [U(dot_exit)], al
     mov [U(eval_return_pending)], al
     mov [U(script_arg_bytes)], ax
+    mov [U(script_arg_reserved)], ax
     mov byte [U(getopts_offset)], 1
     mov bx, [U(shell_var_base)]
     mov ax, [U(shell_var_segment)]
@@ -219,6 +220,7 @@ subshell_fields:
     dw U(exec_path), EXEC_PATH_BYTES
     dw U(exec_path_set), 1
     dw U(script_arg_bytes), 5
+    dw U(script_arg_reserved), 2
     dw U(script_options), 1
     dw U(getopts_offset), 1
     dw U(script_active), 2

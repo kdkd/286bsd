@@ -4032,6 +4032,29 @@ async function checkDotCommand(serial) {
     '',
   ].join('\n'));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'settings conf', source]);
+  for (const [name, lines] of [
+    ['dot-parent', [
+      'set -- original more',
+      '. /spool/dot-child "new word" ""',
+      'echo "parent:$?:$0:$#:$1:$MESSAGE"',
+      '. /spool/dot-child 1 2 3 4 5 6 7 8 9 10',
+      'echo "invalid:$?:$#:$1"',
+    ]],
+    ['dot-child', [
+      'echo "child:$0:$#:[$1]:[$2]"',
+      '. /spool/dot-leaf nested',
+      'echo "after:$?:$#:[$1]:[$2]"',
+      'shift',
+      'set -- changed',
+      'MESSAGE=shared',
+      'return 17',
+    ]],
+    ['dot-leaf', ['echo "leaf:$0:$#:$1"', 'return 5']],
+  ]) {
+    const fixture = join(scratch, name);
+    writeFileSync(fixture, lines.join('\n') + '\n');
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, fixture]);
+  }
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     await command('set -e', prompt);
@@ -4048,9 +4071,13 @@ async function checkDotCommand(serial) {
     await command('. ./settings', prompt);
     await command('return', 'return: outside a script');
     await command('echo $?', '\r\n1\r\n');
+    await command('sh /spool/dot-parent',
+      '\r\nchild:/spool/dot-parent:2:[new word]:[]\r\nleaf:/spool/dot-parent:1:nested\r\n' +
+      'after:5:2:[new word]:[]\r\nparent:17:/spool/dot-parent:2:original:shared\r\n' +
+      'sh: invalid arguments or more than nine script arguments\r\ninvalid:2:2:original\r\n');
   });
   writeFileSync(disk, clean);
-  console.log('Passed: dot reads scripts from PATH and RAM, shares shell state, and returns the requested status.');
+  console.log('Passed: dot reads scripts from PATH and RAM, shares shell variables, scopes explicit arguments, and returns the requested status.');
 }
 
 async function checkPathScripts(serial) {

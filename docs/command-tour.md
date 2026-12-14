@@ -727,7 +727,7 @@ The disk-loaded shell accepts relative paths and uses the current directory
 for empty entries. `which` reports the selected command.
 The disk-loaded shell also accepts `NAME=value`, `$NAME`, `${NAME}`,
 `export NAME[=VALUE] ...`, and `unset [-v] NAME ...`. The variable table is private to each
-terminal session. It holds 1,272 bytes of names, values, and record data
+terminal session. It holds 1,268 bytes of names, values, and record data
 in conventional memory. With enough extended memory for the private
 segments, each terminal gets a 4 KiB variable table.
 Up to 352 bytes of that table can be exported to native programs.
@@ -754,6 +754,10 @@ Use `${#NAME}` for a value's length, `$$` for the shell PID, and `$!`
 for the PID of the job it last started in the background.
 On disk-loaded shells, `$LINENO` gives the starting line of the current
 script command, including across loop iterations and sourced files.
+`. FILE ARG ...` gives the sourced file up to nine positional arguments
+and restores the caller's arguments afterward. Shell variables remain
+shared. With no arguments, the sourced file continues to use the
+caller's positional arguments.
 `eval "$TEXT"` can run several lines in the current shell. The expanded
 command can occupy up to 1 KiB. Bodies over 512 bytes use a temporary CF
 extent that the shell releases when evaluation ends.

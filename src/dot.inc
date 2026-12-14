@@ -7,8 +7,7 @@ overlay_dot:
     jnz .context
     call shell_path_word
     jc .usage
-    cmp byte [si], 0
-    jne .usage
+    mov [U(dot_args)], si
     mov [U(dot_name)], dx
     mov si, dx
     call which_has_slash
@@ -55,6 +54,10 @@ overlay_dot:
     call .open
     jc file_error
 .run:
+    mov cx, [U(dot_args)]
+    mov si, cx
+    cmp byte [si], 0
+    jne .with_args
     cmp byte [U(script_active)], 0
     je .start
     call .save_frame
@@ -62,6 +65,26 @@ overlay_dot:
     inc byte [U(dot_depth)]
 .start:
     jmp script_source_stream
+.with_args:
+    call .save_frame
+    jc .frame_full
+    inc byte [U(dot_depth)]
+    inc word [U(dot_argument_frames)]
+    mov cx, [U(dot_args)]
+    mov si, U(dot_default_name)
+    mov ax, [U(script_arg_bytes)]
+    test ax, ax
+    jz .reserve
+    mov si, U(shell_vars)+SHELL_VAR_BYTES
+    sub si, ax
+.reserve:
+    ; Leave the outer words in place while the sourced file uses its own.
+    mov [U(script_arg_reserved)], ax
+    call dot_store_args
+    test ax, ax
+    jz .start
+    xchg ax, cx
+    jmp overlay_dot_finish
 .save_frame:
     mov dx, U(script_body)
     mov cx, FILE_CAPACITY+1
@@ -74,11 +97,18 @@ overlay_dot:
 .pack:
     mov si, [bx]
     test si, si
-    jz .save_fields
+    jz .save_args
     mov cx, [bx+2]
     rep movsb
     add bx, 4
     jmp .pack
+.save_args:
+    mov ax, [U(script_arg_reserved)]
+    stosw
+    mov ax, [U(script_arg_bytes)]
+    stosw
+    mov ax, [U(script_arg_count)]
+    stosw
 .save_fields:
     mov dx, U(root_buffer_a)
     mov cx, DOT_FIELD_BYTES
@@ -91,6 +121,8 @@ overlay_dot:
     stc
     ret
 .saved:
+    ; Each saved interpreter frame contributes one argument-scope bit.
+    shl word [U(dot_argument_frames)], 1
     clc
     ret
 .open:
@@ -149,6 +181,15 @@ overlay_dot_finish:
     add bx, 4
     jmp .unpack
 .body:
+    shr word [U(dot_argument_frames)], 1
+    jnc .restore_body
+    lodsw
+    mov [U(script_arg_reserved)], ax
+    lodsw
+    mov [U(script_arg_bytes)], ax
+    lodsw
+    mov [U(script_arg_count)], ax
+.restore_body:
     call dot_restore_body
     dec byte [U(dot_depth)]
     cmp byte [U(dot_exit)], 0
@@ -181,7 +222,9 @@ DOT_LOOP_BYTES equ script_chunk_origin_skip+2-script_chunk_stream
 DOT_READER_BYTES equ script_arg_bytes-script_stream
 DOT_CURSOR_BYTES equ script_command_lineno+2-script_next
 DOT_FLAGS_BYTES equ script_parse+1-script_active
-DOT_FIELD_BYTES equ DOT_CONTROL_BYTES+DOT_LOOP_BYTES+DOT_READER_BYTES+DOT_CURSOR_BYTES+DOT_FLAGS_BYTES+1
+DOT_ARGUMENT_BYTES equ 3*2
+DOT_PARSE_BYTES equ DOT_CONTROL_BYTES+DOT_LOOP_BYTES+DOT_READER_BYTES+DOT_CURSOR_BYTES
+DOT_FIELD_BYTES equ DOT_PARSE_BYTES+DOT_FLAGS_BYTES+1+DOT_ARGUMENT_BYTES
 dot_fields:
     dw U(script_depth), DOT_CONTROL_BYTES
     dw U(script_chunk_stream), DOT_LOOP_BYTES
@@ -207,9 +250,14 @@ overlay_script_read_error:
     say dot_read_error
     ret
 
+%include "script-store-args.inc"
+script_store_arg_list dot_store_args
+
 dot_name dw 0
 dot_next dw 0
-dot_usage db "usage: . FILE",13,10,0
+dot_args dw 0
+dot_default_name db "sh",0
+dot_usage db "usage: . FILE [ARG ...]",13,10,0
 dot_context db "sh: source a file outside pipes and redirections",13,10,0
 dot_frame_full db "sh: no space for another sourced file",13,10,0
 dot_read_error db "sh: bad script line or disk read",13,10,0
