@@ -216,7 +216,11 @@ cmd_ping:
     imul ax, ax, byte 10
     call print_number
     say ping_suffix
+%ifdef CF_COMMAND_OVERLAYS
+    inc byte [U(ping_succeeded)]
+%else
     mov byte [U(ping_succeeded)], 1
+%endif
     jmp .advance
 .timeout:
     say ping_lost
@@ -236,9 +240,16 @@ cmd_ping:
     jb .pace
     jmp .request
 .complete:
+%ifdef CF_COMMAND_OVERLAYS
+    mov cx, [U(ping_count)]
+    mov ch, [U(ping_succeeded)]
+    mov si, [U(ping_argument)]
+    jmp ping_summary
+%else
     cmp byte [U(ping_succeeded)], 0
     jne ok
     jmp .failure
+%endif
 .interrupt:
     mov cx, 4
     sys SYS_PING
@@ -544,7 +555,7 @@ ping_received db "16 bytes from ",0
 ping_time db ": icmp_seq=",0
 ping_elapsed_text db " time=",0
 ping_suffix db " ms",13,10,0
-ping_usage db "usage: ping [-c COUNT] HOST",13,10,0
+ping_usage db "usage: ping [-c N] HOST",13,10,0
 ping_lost db "ping: request timed out",13,10,0
 ping_busy db "ping: another echo is in progress",13,10,0
 ping_unreachable db "ping: host unreachable",13,10,0

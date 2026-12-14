@@ -325,6 +325,8 @@ Embedded shells report direct A records. TCP fallback is unsupported.
 Commands such as `ping`, `traceroute`, and `tftp` accept either
 an IPv4 address or a hostname. Names use the configured resolver.
 [RFC 1034 CNAME processing](https://datatracker.ietf.org/doc/html/rfc1034#section-3.6.2)
+On split-shell CF images, `ping -c 3 HOST` reports request and reply
+counts and packet loss after the final probe. [FreeBSD 2.2.7 ping(8)](https://man.freebsd.org/cgi/man.cgi?apropos=0&manpath=FreeBSD+2.2.7-RELEASE&query=ping&sektion=8)
 
 ### Launch from FreeDOS
 

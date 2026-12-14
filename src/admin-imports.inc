@@ -22,6 +22,7 @@ admin_import "listing_consumer", listing_consumer
 admin_import "ls_directory_only", ls_directory_only
 admin_import "ls_list", ls_list
 admin_import "man_path", man_path
+admin_import "ping_summary", ping_summary
 admin_import "make_rule_text", make_rule_text
 admin_import "refresh_files", refresh_files
 admin_import "write_bytes", write_bytes

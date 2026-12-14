@@ -1,0 +1,20 @@
+PING(8)               286BSD System Manager               PING(8)
+
+NAME
+     ping - send ICMP echo requests
+
+SYNOPSIS
+     ping [-c count] host
+
+DESCRIPTION
+     Ping sends an echo request to an IPv4 address or hostname. Use
+     localhost for the loopback interface or gateway for the configured
+     default router. The default is one request. Use -c for up to 99.
+     Ping displays each reply and its round-trip time in milliseconds.
+
+     Disk-loaded systems report transmitted and received counts and
+     whole-percent loss after the last request. The exit status is
+     zero when a reply arrives, one on failure, or 130 after Ctrl-C.
+
+SEE ALSO
+     host(1), netstat(1), traceroute(8)

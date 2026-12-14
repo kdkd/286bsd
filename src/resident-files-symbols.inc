@@ -13,10 +13,12 @@ resident_symbol "overlay_mv", overlay_mv
 resident_symbol "overlay_nm", overlay_nm
 resident_symbol "overlay_objdump", overlay_objdump
 resident_symbol "overlay_od", overlay_od
+resident_symbol "overlay_ping_summary", overlay_ping_summary
 resident_symbol "overlay_run", overlay_run
 resident_symbol "overlay_script_read_error", overlay_script_read_error
 resident_symbol "overlay_script_interpreter", overlay_script_interpreter
 resident_symbol "overlay_size", overlay_size
+resident_symbol "overlay_tail_follow_run", overlay_tail_follow_run
 resident_symbol "overlay_tee", overlay_tee
 resident_symbol "overlay_touch", overlay_touch
 resident_symbol "overlay_type_builtin", overlay_type_builtin

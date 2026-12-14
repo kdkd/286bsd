@@ -38,6 +38,7 @@ binary_tool_data
 %include "dot.inc"
 %include "script-interpreter.inc"
 %include "tail-follow.inc"
+%include "ping-summary.inc"
 %define cmd_run overlay_run
 %include "run-volatile.inc"
 %undef cmd_run

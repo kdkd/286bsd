@@ -51,6 +51,8 @@ const wire = qemu.stdio[3];
 const clientMac = Buffer.from('525400aabbcc', 'hex');
 const clientIp = Buffer.from([10, 0, 2, 2]);
 const resolverIp = Buffer.from([10, 0, 2, 3]);
+const partialPingPeer = Buffer.from([192, 0, 2, 41]);
+const silentPingPeer = Buffer.from([192, 0, 2, 42]);
 const nativeDnsNames = [];
 const guestIp = Buffer.from([10, 0, 2, 15]);
 let guestMac;
@@ -236,9 +238,12 @@ function readFrame(frame) {
     } else {
       assert.equal(segment[0], 8);
       if (testTraceroute && traceMode !== 'ping' && traceIcmp(frame)) return;
+      const target = frame.subarray(30, 34);
+      if (target.equals(silentPingPeer) ||
+          (target.equals(partialPingPeer) && segment.readUInt16BE(6) === 2)) return;
       const response = Buffer.from(segment);
       response[0] = 0;
-      sendIcmp(response, frame.subarray(30, 34));
+      sendIcmp(response, target);
     }
     return;
   }
@@ -2655,7 +2660,15 @@ async function runTests() {
   await consoleCommand('route add default 10.0.2.2', 'at286% ');
   await consoleCommand('netstat -rn', 'default           10.0.2.2');
   await consoleCommand('ping -c 1 192.0.2.40', '16 bytes from 192.0.2.40');
-  await consoleCommand('ping -c 2 192.0.2.40', '16 bytes from 192.0.2.40: icmp_seq=2 time=');
+  const replies = await consoleCommand('ping -c 2 192.0.2.40', '16 bytes from 192.0.2.40: icmp_seq=2 time=');
+  if (splitShell) {
+    assert.match(replies, /--- 192\.0\.2\.40 ping statistics ---\r\n2 packets transmitted, 2 packets received, 0% packet loss/);
+    await consoleCommand('ping -c 2 192.0.2.41', '2 packets transmitted, 1 packets received, 50% packet loss');
+    await consoleCommand('echo $?', '\r\n0\r\n');
+    await consoleCommand('ping -c 1 192.0.2.42', '1 packets transmitted, 0 packets received, 100% packet loss');
+    await consoleCommand('echo $?', '\r\n1\r\n');
+    await consoleCommand('man 8 ping | head -n 3', 'PING(8)');
+  }
   await consoleCommand('ifconfig ne0 inet 10.0.2.15', 'inet 10.0.2.15 netmask');
   guestIp[3] = 15;
   guestMac = undefined;

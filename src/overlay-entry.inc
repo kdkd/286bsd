@@ -262,6 +262,7 @@ overlay_command shutdown_failure, 3, overlay_shutdown_failure
 overlay_command cmd_ifconfig, 3, overlay_ifconfig
 overlay_command cmd_route, 3, overlay_route
 overlay_command cmd_ping, 3, overlay_ping
+overlay_command ping_summary, CF_FILES_OVERLAY, overlay_ping_summary
 overlay_command cmd_host, 3, overlay_host
 overlay_command cmd_dhclient, 3, overlay_dhclient
 overlay_command cmd_tftp, 3, overlay_tftp
