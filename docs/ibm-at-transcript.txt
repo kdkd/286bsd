@@ -1086,3 +1086,21 @@ at286% vmstat -s
 5621 ATA sectors read
 2741 ATA sectors written
 0 ATA transfer errors
+
+Fixed-point Mandelbrot renderer on the same IBM AT
+
+at286% cc -o mandel mandel.c
+cc: wrote mandel
+at286% size mandel
+text data bss file
+813 69 0  mandel
+at286% ./mandel | cksum
+3095628850 1716
+at286% ./mandel 78 40 192 | cksum
+3388763810 3200
+at286% time ./mandel 78 40 192 > /dev/null
+real 13.72
+at286% time ./mandel 78 40 192 > /dev/null
+real 13.72
+at286% time ./mandel 78 40 192 > /dev/null
+real 13.71

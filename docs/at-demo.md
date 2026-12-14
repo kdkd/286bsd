@@ -167,6 +167,13 @@ In a later Telnet session, the guest compiled `cube.c` on the AT in
 produced the same 23,040 bytes and `cksum` value `1985600094`.
 [IBM AT benchmark transcript](ibm-at-transcript.txt)
 
+`mandel` draws a text Mandelbrot set with fixed-point arithmetic.
+The AT and an arm64 Mac produced the same 3,200 bytes with `mandel 78 40 192`
+and returned `cksum` value `3388763810`. With output sent to `/dev/null`,
+the three native AT runs took 13.72, 13.72, and 13.71 seconds. The Mac's
+`cc -O2` build averaged 0.311 ms over 4,096 renders in one process.
+[IBM AT benchmark transcript](ibm-at-transcript.txt)
+
 The same sieve built with `cc -O2` on an arm64 Mac also returned
 checksum 512. `pmcheck` reported privilege level 3 and exited with
 status 126. The Telnet session remained available afterward.

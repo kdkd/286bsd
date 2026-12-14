@@ -13,10 +13,11 @@ Try a game or the local compiler.
     reversi
     zrun /usr/midnight.z3
     cube 32
+    mandel
     make
     ./hello
 
-The packaged disk images include the games, demo, and sample story. In fish,
+The packaged disk images include the games, demos, and sample story. In fish,
 ask for a rank in your hand or type quit. In reversi, enter a square
 such as d3, or type ? for legal moves. Change
 the C example with vi hello.c and run make again to rebuild it. Use

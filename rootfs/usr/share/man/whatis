@@ -100,6 +100,7 @@ lseek32(2) - reposition a file with a two-word offset
 m4(1) - expand text macros
 make(1) - build targets from a Makefile
 man(1) - display and search manual pages
+mandel(1) - draw the Mandelbrot set as text
 md5(1) - calculate an MD5 file checksum
 mktemp(1) - create a uniquely named temporary file or directory
 morse(6) - translate text and International Morse code

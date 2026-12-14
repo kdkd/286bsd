@@ -1,0 +1,18 @@
+MANDEL(1)                286BSD Commands                MANDEL(1)
+
+NAME
+     mandel - draw the Mandelbrot set as text
+
+SYNOPSIS
+     mandel [width [height [iterations]]]
+
+DESCRIPTION
+     mandel writes a shaded Mandelbrot set to standard output using
+     16-bit fixed-point arithmetic. The default is 76 columns, 22 rows,
+     and 48 iterations per point.
+
+     Width can range from 2 to 78, height from 2 to 40, and iterations
+     from 1 to 192. Use time mandel 78 40 192 > /dev/null to measure
+     rendering without waiting for the terminal to display it.
+
+     Use mandel 78 40 192 | cksum to compare output between builds.
