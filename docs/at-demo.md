@@ -662,7 +662,7 @@ The same build read a byte at offset 65,536 from `/dev/zero` with `hd`
 in 0.39 seconds. It streamed 100 KiB from `dd` through a pipe into two
 CF files in 3.45 seconds. The ATA counters showed zero transfer errors.
 
-The AT now boots `ZDUNET.COM /B:9600 /I:ZDUNEW.IMG`. FreeDOS verified
+The previous AT test booted `ZDUNET.COM /B:9600 /I:ZDUNEW.IMG`. FreeDOS verified
 the incoming archive, and `SPOOLGET /R` retained the writable files from
 `ZDTNEW.IMG`. The previous pair remains bootable. The server returned
 HTTP 200, and a Telnet guest ran the retained Lua demo. On serial, a
@@ -673,5 +673,17 @@ The 6 MHz AT also compiled both parts of `dig` from C and queried A,
 MX, and TXT records from a test resolver over the NE2000. The ATA and
 NE2000 counters showed zero transfer errors and overruns. The test
 removed its temporary programs and source files.
+
+The AT now boots `ZDVNET.COM /B:9600 /I:ZDVNEW.IMG`. FreeDOS verified
+the incoming archive and `SPOOLGET /R` retained the writable files.
+The preceding loader and image remain available. The AT compiled and
+ran a C program with sixteen arguments and ran a shell script using a
+35-word list, a long function, and a redirected brace group.
+
+Over Telnet, a guest used `cpio` to archive, list, and extract the home
+directory's `hello.c`. Removing the temporary input copy before
+extracting freed a slot in the guest's eight-entry home filesystem.
+`cmp` and `cksum` confirmed the restored bytes. The same build served
+the home page over HTTP and reported zero ATA transfer errors.
 
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)

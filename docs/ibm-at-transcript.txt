@@ -937,3 +937,52 @@ at286% vmstat -s
 1663 ATA sectors read
 192 ATA sectors written
 0 ATA transfer errors
+
+Native archives and redirected shell groups on the IBM AT
+
+C:\>ZDVNET.COM /B:9600 /I:ZDVNEW.IMG
+286BSD 5.40 (AT) #0
+cpu0: 80286, 16-bit protected mode
+cpu0: 6 MHz (PIT estimate)
+npx0: 80287-compatible math coprocessor (BIOS)
+rootfs: ZDVNEW.IMG on DOS CF, read-only files loaded on demand
+
+at286% cat /etc/build-id
+286BSD base source SHA-256 3e8fc19bcf872f06b874f21930841619e957d73a4cd7d07ab2ab2ad5aa45a30e
+at286% /usr/atds-args 1 2 3 4 5 6 7 8 9 10 11 12 13 14 last
+Sixteen arguments on the IBM AT
+at286% sh /mnt/dos/ZDVCASE.SH
+nested-case-on-at
+final-loop-word=thirty-five
+long-function-on-at
+redirected:kept:1
+redirected-document-on-at
+wide-bank-final=110
+
+Telnet guest session
+
+at286% mkdir cpio-at-check
+at286% cd cpio-at-check
+at286% cp ../hello.c .
+at286% echo hello.c | cpio -o -H newc > hello.cpio
+at286% cpio -it < hello.cpio
+hello.c
+at286% rm hello.c
+at286% cpio -id < hello.cpio
+at286% cmp hello.c ../hello.c
+at286% echo $?
+0
+at286% cksum hello.c ../hello.c
+967865477 93 hello.c
+967865477 93 ../hello.c
+at286% cd /home/guest
+at286% rm -r cpio-at-check
+at286% vmstat -s
+34895 clock interrupts
+12235 context switches
+85313 system calls
+4 PIC strays
+0 ne0 overruns
+3209 ATA sectors read
+134 ATA sectors written
+0 ATA transfer errors
