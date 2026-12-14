@@ -165,8 +165,8 @@ async function bootImage(name, check, ram = '1M', snapshot = false) {
   guest.stdout.setEncoding('latin1');
   guest.stdout.on('data', (chunk) => { output += chunk; });
 
-  async function expect(fragment, prompt = true) {
-    const deadline = Date.now() + 30000;
+  async function expect(fragment, prompt = true, timeout = 30000) {
+    const deadline = Date.now() + timeout;
     do {
       if (output.includes(fragment) && (!prompt || output.endsWith('at286% '))) return output;
       if (guest.exitCode !== null || guest.signalCode !== null) {
@@ -181,10 +181,10 @@ async function bootImage(name, check, ram = '1M', snapshot = false) {
 
   try {
     await expect('286BSD ' + version);
-    await check(async (line, fragment = 'at286% ', prompt = true) => {
+    await check(async (line, fragment = 'at286% ', prompt = true, timeout) => {
       output = '';
       guest.stdin.write(line + '\r');
-      return expect(fragment, prompt);
+      return expect(fragment, prompt, timeout);
     });
   } finally {
     guest.kill();
@@ -217,7 +217,8 @@ async function checkDigests(command) {
   const trial = Buffer.alloc(64 * 1024);
   for (let index = 0; index < trial.length; index++) trial[index] = index % 64;
   const digest = createHash('sha256').update(trial).digest('hex');
-  await command('sha256 -t', '\r\nSHA256 time trial: 64 KiB\r\n' + digest + '\r\n');
+  // QEMU can take nearly a minute here after the workstation pipe tests.
+  await command('sha256 -t', '\r\nSHA256 time trial: 64 KiB\r\n' + digest + '\r\n', true, 120000);
   await command('man sha256 | head -n 1', '\r\nSHA256(1)');
 }
 
