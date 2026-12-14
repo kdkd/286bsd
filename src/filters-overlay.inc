@@ -9,11 +9,6 @@
 %define cmd_grep overlay_grep
 %define cmd_strings overlay_strings
 %include "filters.inc"
-overlay_pipeline_syntax_message:
-    say pipeline_usage
-    ret
-pipeline_usage db "sh: up to eight pipeline commands. Use a space before redirects.",13,10,0
-
 overlay_group_capture_error:
     mov dx, U(group_capture_usage)
     mov cx, group_capture_usage_end-group_capture_usage
@@ -23,11 +18,6 @@ overlay_group_capture_error:
 
 group_capture_usage db "sh: use simple commands in the first pipeline group",13,10
 group_capture_usage_end:
-overlay_disk_input_error:
-    say disk_input_message
-    mov ax, 1
-    ret
-disk_input_message db "sh: input needs a stream reader",13,10,0
 
 overlay_pipeline_full:
     say pipeline_full

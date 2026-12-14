@@ -46,6 +46,7 @@ shell_import "filters_parse_decimal_count", parse_decimal_count
 shell_import "filters_parse_line_count", parse_line_count
 shell_import "filters_parse_line_count.number", parse_line_count.number
 shell_import "filters_path_buf", path_buf
+shell_import "filters_redirect_write_failed", redirect_write_failed
 shell_import "filters_pipe_input_active", pipe_input_active
 shell_import "filters_pipe_name", pipe_name
 shell_import "filters_pipe_stage", pipe_stage

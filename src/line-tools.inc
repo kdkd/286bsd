@@ -204,7 +204,11 @@ display_line_file:
     jne .ordinary
 %endif
     call stream_open
+%ifdef CF_COMMAND_OVERLAYS
+    jc .head_device
+%else
     jc .ordinary
+%endif
     add sp, 2
 %ifdef CF_COMMAND_OVERLAYS
     call line_print_header
@@ -212,6 +216,37 @@ display_line_file:
     je head_stream_bytes
 %endif
     jmp stream_head
+%ifdef CF_COMMAND_OVERLAYS
+.head_device:
+    cmp byte [U(line_mode)], LINE_FIRST_BYTES
+    jne .ordinary
+    mov si, U(path_buf)
+    mov di, U(head_zero_path)
+    call same
+    jne .ordinary
+    pop dx
+    mov dx, si
+    mov bx, VFS_FD_INTERNAL
+    mov cx, O_RDONLY
+    sys SYS_FD_OPEN
+    test ax, ax
+    js file_error
+    push ax
+    mov [U(src_handle)], ax
+    mov word [U(stream_read)], U(head_device_chunk)
+    xor ax, ax
+    xchg al, [U(redirect_write_failed)]
+    push ax
+    call line_print_header
+    call head_stream_bytes
+    pop bx
+    or [U(redirect_write_failed)], bl
+    pop bx
+    push ax
+    sys SYS_FD_CLOSE
+    pop ax
+    ret
+%endif
 .ordinary:
     pop si
     call open_file
@@ -309,7 +344,7 @@ head_stream_bytes:
     or ax, [U(line_byte_high)]
     jz ok
     call [U(stream_read)]
-    jc file_error
+    jc .read_error
     jcxz .done
     push cx
     call head_clip_chunk
@@ -328,6 +363,26 @@ head_stream_bytes:
     jc file_error
 .done:
     jmp ok
+.read_error:
+    cmp ax, 130
+    jne file_error
+    ret
+
+; Devices use the same descriptor reader without seeking back read-ahead.
+head_device_chunk:
+    cmp byte [U(redirect_write_failed)], 0
+    jne .eof
+    sys SYS_TTY_BREAK
+    cmp al, 3
+    jne descriptor_chunk
+    mov ax, 130
+    stc
+    ret
+.eof:
+    xor cx, cx
+    ret
+
+head_zero_path db "/dev/zero",0
 
 ; Limit the next write to the remaining count, then consume that budget.
 head_clip_chunk:

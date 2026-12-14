@@ -68,6 +68,7 @@ shell_build_overlay:
 %define cmd_cksum overlay_cksum
 %include "cksum.inc"
 %undef cmd_cksum
+%include "pipeline-messages.inc"
 shell_build_overlay_end:
 
 section .pager follows=.build vfollows=.text align=512 valign=512

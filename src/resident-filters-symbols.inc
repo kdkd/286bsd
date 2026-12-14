@@ -1,9 +1,7 @@
 resident_symbol "overlay_apropos", overlay_apropos
-resident_symbol "overlay_pipeline_syntax_message", overlay_pipeline_syntax_message
 resident_symbol "overlay_pipeline_full", overlay_pipeline_full
 resident_symbol "overlay_cut", overlay_cut
 resident_symbol "overlay_diskctl", overlay_diskctl
-resident_symbol "overlay_disk_input_error", overlay_disk_input_error
 resident_symbol "overlay_grep", overlay_grep
 resident_symbol "overlay_head", overlay_head
 resident_symbol "overlay_man", overlay_man

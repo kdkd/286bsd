@@ -4809,6 +4809,13 @@ async function checkHeadTailFiles(serial) {
       first + 'first\r\nlast\r\n\r\n==> - <==\r\nrepeat\r\nrepeat\r\n' + prompt);
     await command('/spool/line-yes repeat | head -2', '\r\nrepeat\r\nrepeat\r\n' + prompt);
     await command('head -n 1 /tmp/line two', '\r\nsecond\r\n');
+    const zeros = await command('head -c 33 < /dev/zero | wc -c', prompt);
+    assert.match(zeros, /\r\n\s*33\r\n/);
+    await command('head -c 65536 /dev/zero > /dev/null', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command('head -c 68000 /dev/zero > /spool/line-zero', 'Read-only, bad path, or full');
+    await command('echo $?', '\r\n1\r\n');
+    await command('rm /spool/line-zero', prompt);
     await command('rm /spool/line-one /spool/line-yes "/tmp/line two"', prompt);
   });
   console.log('Passed: head and tail apply counts separately to files, preserve spaces, and continue after errors.');
