@@ -1086,7 +1086,10 @@ try {
       'SOURCE_FILE=' + join(images, '286SRC.NSK'), 'AT_SOURCE_FILE=' + join(images, 'AT286SRC.NSK'),
       'TREE_FILE=' + join(images, '286TREE.NSK')]);
     for (const name of sources) {
-      cpSync(name, join(staging, name), { recursive: true, filter: (file) => basename(file) !== 'node_modules' });
+      cpSync(name, join(staging, name), {
+        recursive: true,
+        filter: file => !['node_modules', '.DS_Store'].includes(basename(file)),
+      });
     }
     const checksums = readdirSync(images).sort().map((name) => {
       const data = readFileSync(join(images, name));

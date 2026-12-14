@@ -81,6 +81,7 @@ function readTree(diskPath, guestPath) {
   directories.add(guestPath);
   const entries = readdirSync(diskPath, { withFileTypes: true });
   for (const entry of entries) {
+    if (entry.name === '.DS_Store') continue;
     const diskEntry = join(diskPath, entry.name);
     const guestEntry = guestPath === '/' ? '/' + entry.name : guestPath + '/' + entry.name;
     const splitOnly = splitOnlyFiles.has(guestEntry) || splitOnlyDirectories.has(guestPath);
@@ -104,7 +105,8 @@ if (!rom) {
     hash.update(bytes);
   }
   const sources = readdirSync('src', { withFileTypes: true })
-    .filter(entry => entry.isFile()).map(entry => join('src', entry.name)).sort();
+    .filter(entry => entry.isFile() && entry.name !== '.DS_Store')
+    .map(entry => join('src', entry.name)).sort();
   for (const name of sources) addSource(name, readFileSync(name));
   for (const { name, bytes } of nodes.slice().sort((a, b) => (a.name > b.name) - (a.name < b.name))) {
     addSource('rootfs' + name, bytes);
