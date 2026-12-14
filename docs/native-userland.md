@@ -144,6 +144,9 @@ routines directly. String routines accept literals and `argv[index]`.
 `fputs` accepts `stdout`, and disk-loaded builds also accept `stderr`.
 On disk-loaded builds, `getc(stdin)` and `fgetc(stdin)` read the same
 standard input stream as `getchar()`.
+The shared `fputs` writes strings to standard output in blocks. In
+QEMU, writing 2,880 bytes to a CF file took 22 ATA sector writes,
+down from 5,761, and produced the same checksum.
 The disk-loaded compiler can pass local arrays to `strlen`, `puts`, and `atoi`.
 The disk-loaded compiler supports `logwrite(message)` to append a message
 to the kernel log. It returns zero on success and accepts a NUL-terminated

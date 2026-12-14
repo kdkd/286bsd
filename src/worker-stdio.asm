@@ -28,8 +28,6 @@ stdio:
     pop si
     push dx
     dec bx
-    cmp bx, 1
-    je .puts_stdout
     cmp bx, VFS_STORAGE_FDS
     jae .error
     mov dx, si
@@ -40,16 +38,6 @@ stdio:
     jz .write
     inc cx
     jmp .length
-.puts_stdout:
-    lodsb
-    test al, al
-    jz .written
-    push si
-    call .write_byte
-    pop si
-    test ax, ax
-    jns .puts_stdout
-    ret
 .write:
     jcxz .written
     sys SYS_FD_WRITE

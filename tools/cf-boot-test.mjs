@@ -293,11 +293,18 @@ async function checkResize(serial) {
 
 async function checkNativeStreams(serial) {
   const source = join(scratch, 'streams.c');
+  const row = Array.from({ length: 359 }, (_, index) => String.fromCharCode(65 + index % 26)).join('');
+  const sum = execFileSync('cksum', [], { input: (row + '\n').repeat(8), encoding: 'utf8' }).trim();
   writeFileSync(source, [
     '#include <stdio.h>', '#include <stdlib.h>',
     'static FILE *reader(char *name){return fopen(name,"r");}',
     'int main(int argc, char **argv){',
-    'FILE *file, *other; char *bytes;',
+    'FILE *file, *other; char *bytes, block[361]; int i, count;',
+    'if(argc>2){bytes=block;',
+    'for(i=0;i<359;i++) bytes[i]=65+i%26;',
+    'bytes[359]=10; bytes[360]=0; count=argv[2][0]==116?1:8;',
+    'for(i=0;i<count;i++) if(fputs(bytes,stdout)==EOF) return 14;',
+    'return 0;}',
     'if(argc>1){file=stdin; if(fgetc(stdin)!=65 || getc(file)!=66) return 1;',
     'file=stdout; if(fputs("native stdin and stdout",file) || putc(10,file)!=10) return 2;',
     'if(fclose(file) || putc(65,file)!=EOF || fputs("closed",file)!=EOF) return 12; return 0;}',
@@ -322,7 +329,11 @@ async function checkNativeStreams(serial) {
     await command('/spool/streams', '\r\nnative file streams passed\r\n');
     await command('echo AB | /spool/streams stdio', '\r\nnative stdin and stdout\r\n');
     await command('echo $?', '\r\n0\r\n');
-    await command('rm /spool/stream-data', prompt);
+    await command('/spool/streams bulk terminal', '\r\n' + row + '\r\n');
+    await command('/spool/streams bulk file > /spool/fputs-data', prompt);
+    await command('cksum /spool/fputs-data', '\r\n' + sum + ' /spool/fputs-data\r\n');
+    await command('/spool/streams bulk pipe | cksum', '\r\n' + sum + '\r\n');
+    await command('rm /spool/stream-data /spool/fputs-data', prompt);
   });
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
