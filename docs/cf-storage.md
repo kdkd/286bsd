@@ -47,6 +47,9 @@ root files, and writable storage.
 `srcmount` clears cached reads before reloading the catalog. New CF
 images pack adjacent source files into shared sectors and use free
 sectors beyond the spool groups when needed.
+The full split-shell partition occupies 14 MiB. It provides about 5 MiB
+beyond the writable `/usr` groups for sources and optional programs.
+A raw CF update image uses a further 2 MiB for its alternate boot slot.
 Release images store native programs under `/usr/local/bin` in this
 catalog. Bundled section 1 pages for optional tools use the same catalog
 under `/usr/share/man/man1`. The kernel reads programs and pages on demand,

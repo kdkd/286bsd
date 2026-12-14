@@ -89,9 +89,9 @@
     %define CF_SPOOL_SECTORS 11520
     %define CF_SPOOL_LEGACY_SOURCE_SECTORS 13312
     %define CF_SPOOL_WIDE_SECTORS 18688
-    %define CF_SPOOL_PRIOR_MAX_SECTORS 24320
+    %define CF_SPOOL_PRIOR_MAX_SECTORS 24576
     ; The full volume ends at the alternate boot slot.
-    %define CF_SPOOL_MAX_SECTORS 24576
+    %define CF_SPOOL_MAX_SECTORS 28672
 %else
     %assign USER_BYTES 63*1024
     %define WORKER_BANKS (PROC_COUNT-TTY_COUNT)

@@ -47,7 +47,7 @@ saves small files in `/tmp` and the account homes for the next boot.
 ### Start from FreeDOS
 
 Use a FAT16 CF card or hard disk that already boots FreeDOS. Copy the
-pair you want to its root directory. Allow 13 MiB of free space for each
+pair you want to its root directory. Allow 15 MiB of free space for each
 pair. Files in the XTIDE archive are at the top level. In the full archive
 they are in `build/`.
 
