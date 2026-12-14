@@ -23,7 +23,6 @@ resident_symbol "overlay_script_control", overlay_script_control
 resident_symbol "overlay_script_here", overlay_script_here
 resident_symbol "overlay_script_result", overlay_script_result
 resident_symbol "overlay_set", overlay_set
-resident_symbol "overlay_shift", overlay_shift
 resident_symbol "overlay_store_substitution", overlay_store_substitution
 resident_symbol "overlay_trap", overlay_trap
 resident_symbol "overlay_trap_take", overlay_trap_take

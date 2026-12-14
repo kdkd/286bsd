@@ -16,3 +16,4 @@ resident_symbol "overlay_tail", overlay_tail
 resident_symbol "overlay_tr", overlay_tr
 resident_symbol "overlay_uniq", overlay_uniq
 resident_symbol "overlay_whatis", overlay_whatis
+resident_symbol "overlay_script_opts", overlay_script_opts

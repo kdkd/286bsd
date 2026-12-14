@@ -17,3 +17,4 @@ resident_symbol "overlay_vi", overlay_vi
 resident_symbol "overlay_viewbmp", overlay_viewbmp
 resident_symbol "overlay_wall", overlay_wall
 resident_symbol "overlay_who", overlay_who
+resident_symbol "overlay_shift", overlay_shift

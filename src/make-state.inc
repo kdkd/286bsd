@@ -93,3 +93,8 @@ make_read_frames:
     sys SYS_FAULT
 
 make_frames_full db "make: no space for a recursive invocation",13,10,0
+
+overlay_make_world_report:
+    say built_world
+    jmp ok
+built_world db "Built userland targets",13,10,0

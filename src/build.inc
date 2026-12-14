@@ -694,8 +694,7 @@ build_world:
     jnz .failed
     cmp byte [U(make_dry_run)], 0
     jne .failed
-    say built_world
-    xor ax, ax
+    jmp make_world_report
 .failed:
     ret
 .bad_rule:
@@ -1112,8 +1111,8 @@ make_local_path db "Makefile",0
 %ifndef CF_COMMAND_OVERLAYS
 make_file_option db "-f ",0
 %endif
-built_world db "Built userland targets",13,10,0
 %ifndef CF_COMMAND_OVERLAYS
+built_world db "Built userland targets",13,10,0
 linked_msg db "Linked "
 kernel_output db "/usr/obj/286BSD.COM",0
 %endif

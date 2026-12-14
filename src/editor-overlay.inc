@@ -41,3 +41,5 @@
 %ifdef CF_NATIVE_SOCKETS
 %include "chmod.inc"
 %endif
+
+%include "script-shift.inc"

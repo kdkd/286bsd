@@ -7604,6 +7604,7 @@ async function checkNestedControlBlocks(serial) {
   try {
     const body = join(scratch, 'nested-control.sh');
     const sourced = join(scratch, 'nested-control-dot.sh');
+    const brace = join(scratch, 'brace-groups.sh');
     writeFileSync(body, [
       'if true; then', 'if :; then', 'for ITEM in first second; do',
       'if test -n "$ITEM"; then', 'if test "$ITEM" = first; then', 'if true; then',
@@ -7612,13 +7613,35 @@ async function checkNestedControlBlocks(serial) {
       'echo handled=$ITEM', 'fi', 'done', 'fi', 'fi', 'echo final=$FROM_DOT', '',
     ].join('\n'));
     writeFileSync(sourced, 'FROM_DOT=$ITEM\necho sourced=$FROM_DOT\n');
+    writeFileSync(brace, [
+      'STATE=initial', 'true || {', "  echo 'unreachable",
+      ...Array.from({ length: 8 }, () => 'unreachable '.repeat(6)),
+      "  still-unreachable' |", '  cat > /tmp/skipped-brace',
+      '  if true; then', '    echo unreachable', '  fi', '}',
+      'echo "skip-or:$?:$STATE"',
+      'false && {', '  echo unreachable', '}', 'echo "skip-and:$?"',
+      'false || {', '  STATE=changed', '  if true; then',
+      '    echo selected-brace', '  fi', '}; echo "run-or:$?:$STATE"',
+      'true && {', '  false', '}', 'echo "run-and:$?"',
+      'case yes in', '  yes)', '    false || {', '      echo case-brace',
+      '    } ;;', 'esac',
+      'set -e', 'false && {', '  echo unreachable', '}', 'echo brace-done', '',
+    ].join('\n'));
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'nested-control.sh', body]);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'nested-control-dot.sh', sourced]);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'brace-groups.sh', brace]);
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
       const output = await command('sh /spool/nested-control.sh', prompt);
       assert.match(output, /\r\nsourced=first\r\nhandled=second\r\nfinal=first\r\n/);
       await command('echo $?', '\r\n0\r\n');
+      const groups = await command('sh /spool/brace-groups.sh', '\r\nbrace-done\r\n');
+      for (const line of ['skip-or:0:initial', 'skip-and:1', 'selected-brace',
+        'run-or:0:changed', 'run-and:1', 'case-brace']) {
+        assert.ok(groups.includes('\r\n' + line + '\r\n'), groups);
+      }
+      assert.doesNotMatch(groups, /unreachable|invalid/);
+      await command('test ! -e /tmp/skipped-brace; echo $?', '\r\n0\r\n');
     });
   } finally {
     writeFileSync(disk, clean);

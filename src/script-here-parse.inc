@@ -1,5 +1,40 @@
+script_brace_close_line:
+    mov bx, [U(script_depth)]
+    test bx, bx
+    jz overlay_script_here.ordinary
+    test byte [U(script_arms)+bx-2], IF_CASE | IF_FOR
+    jnz overlay_script_here.ordinary
+    test byte [U(script_arms)+bx-1], BRACE_FRAME
+    jz overlay_script_here.ordinary
+    mov al, [si+1]
+    cmp al, ';'
+    je .suffix
+    cmp al, ' '
+    ja overlay_script_here.ordinary
+.suffix:
+    inc si
+    call skip_spaces
+    jz .close
+    cmp byte [si], '#'
+    je .close
+    call control_after_close
+    jc .invalid
+    cmp byte [si], 0
+    je .close
+.invalid:
+    jmp script_conditional_error
+.close:
+    mov byte [U(script_brace_next)], BRACE_CLOSE
+    mov si, U(line)
+    mov word [si], 'fi'
+    mov byte [si+2], 0
+    jmp ok
+
 ; Large documents use the same nameless CF input slot as a spilled pipe.
 overlay_script_here:
+    cmp byte [si], '}'
+    je script_brace_close_line
+.ordinary:
     call script_backtick_assignment
     jc .bad_continuation
     test ax, ax
@@ -276,13 +311,22 @@ script_join_lines:
     mov byte [U(script_join_assignment)], 0
 .line:
     call script_strip_comment
-    mov byte [U(script_group_join)], 0
+    xor ax, ax
+    mov [U(script_group_join)], al
+    mov [U(script_join_brace)], ax
     mov bl, 92
     call script_find_marker.comment_command
     mov ah, 0
     jnc .check_end
     test dl, dl
     jz .done
+    cmp word [U(script_join_brace)], 0
+    je .continue_line
+    mov bp, sp
+    mov di, [bp]
+    call script_bind_brace
+    jnc .bound_brace
+.continue_line:
     mov ah, 10
     cmp dl, ';'
     je .separator
@@ -326,6 +370,8 @@ script_join_lines:
     ; Skipped commands still need to balance quotes before the next keyword.
     test byte [U(script_arms)+bx-2], IF_CASE_PATTERN | IF_SKIP
     jz .assignment
+    test byte [U(script_arms)+bx-1], BRACE_FRAME
+    jnz .move_long
     mov cx, U(script_body)+SCRIPT_PATTERN_BYTES-1
 .assignment:
     cmp word [U(script_inline_next)], 0
@@ -385,6 +431,9 @@ script_join_lines:
 .joined:
     clc
     ret
+.bound_brace:
+    add sp, 2
+    jmp short .joined
 .failed:
     mov ax, 1
     jmp .error
@@ -392,6 +441,47 @@ script_join_lines:
     xor ax, ax
 .error:
     pop si
+    stc
+    ret
+
+; Rewrite a list followed by || { or && { as a streamed condition.
+; Keep its left status in the conditional frame until the closing brace.
+script_bind_brace:
+    pusha
+    mov si, di
+    mov bx, [U(script_join_brace)]
+.operator:
+    dec bx
+    cmp bx, si
+    jbe .ordinary
+    cmp byte [bx], ' '
+    jbe .operator
+    dec bx
+    mov dl, BRACE_OR
+    cmp word [bx], '||'
+    je .prepare
+    cmp word [bx], '&&'
+    jne .ordinary
+    inc dx
+.prepare:
+    mov cx, bx
+    sub cx, si
+    cmp cx, LINE_MAX-3
+    ja .ordinary
+    mov [U(script_brace_next)], dl
+    mov di, U(long_assignment_text)
+    mov ax, 'if'
+    stosw
+    mov al, ' '
+    stosb
+    rep movsb
+    mov byte [di], 0
+    popa
+    mov si, U(long_assignment_text)
+    clc
+    ret
+.ordinary:
+    popa
     stc
     ret
 
@@ -589,6 +679,14 @@ script_find_marker:
     jnz .resume_scan
     mov [U(script_group_join)], cl
     mov si, di
+    cmp byte [si], '{'
+    jne .command_kind
+    inc si
+    call skip_spaces
+    jnz .body_text
+    mov [U(script_join_brace)], di
+.body_text:
+    mov si, di
 .command_kind:
     push si
     push bx
@@ -666,6 +764,7 @@ script_find_marker:
 
 script_here_capture db 0
 script_group_join db 0
+script_join_brace dw 0
 script_join_assignment db 0
 script_here_expand db 0
 script_here_tabs db 0

@@ -95,6 +95,7 @@ script_command:
     ret
 script_control_prefixes dw 'if','el','th','fi','ca','es',';;','fo','do','br','co','wh','un'
 script_control_prefixes_end:
+script_brace_next db 0
 script_depth dw 0
 script_arms times IF_LIMIT dw 0
 script_results times IF_LIMIT dw 0

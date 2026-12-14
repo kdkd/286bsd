@@ -2,6 +2,8 @@
 script_here_document:
     cmp byte [U(script_parse)], 0
     je .ordinary
+    cmp byte [si], '{'
+    je .parse
     mov di, si
 .probe:
     mov al, [di]
@@ -11,6 +13,8 @@ script_here_document:
     sub al, '"'
     cmp al, 39-'"'             ; Covers both quotes and '#'.
     jbe .parse
+    cmp al, '}'-'"'
+    je .parse
     and al, 0x9b               ; Include '<', backticks, '\', and '|'.
     cmp al, '<'-'"'
     jne .probe

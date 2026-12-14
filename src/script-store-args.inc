@@ -54,4 +54,20 @@
 .arguments_full db "sh: no space for script arguments",13,10,0
 %endmacro
 
+%macro script_arg_access 2
+%1:
+    mov si, U(shell_vars)+SHELL_VAR_BYTES
+    sub si, [U(script_arg_bytes)]
+    ret
+
+; Advance SI past CX terminated argument words. CX must be nonzero.
+%2:
+.word:
+    lodsb
+    test al, al
+    jnz .word
+    loop .word
+    ret
+%endmacro
+
 %endif

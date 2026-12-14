@@ -112,7 +112,8 @@ overlay_case_commit:
     mov al, IF_CASE | IF_CASE_PATTERN | IF_SKIP
 case_push:
     mov bx, [U(script_depth)]
-    mov [U(script_arms)+bx], al
+    xor ah, ah
+    mov [U(script_arms)+bx], ax
     mov word [U(script_results)+bx], 0
     add word [U(script_depth)], 2
     jmp control_handled

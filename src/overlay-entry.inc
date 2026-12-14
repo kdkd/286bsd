@@ -172,7 +172,8 @@ overlay_command cmd_test, CF_PAGER_OVERLAY, overlay_test
 overlay_command cmd_bracket, CF_PAGER_OVERLAY, overlay_bracket
 overlay_command cmd_export, 5, overlay_export
 overlay_command cmd_unset, 5, overlay_unset
-overlay_command cmd_shift, 5, overlay_shift
+overlay_command cmd_shift, 1, overlay_shift
+overlay_command script_report_options, 2, overlay_script_opts
 overlay_command cmd_set, 5, overlay_set
 overlay_command set_list_variables, 3, overlay_set_variables
 overlay_command shell_var_init, 3, overlay_shell_var_init
@@ -219,6 +220,7 @@ overlay_command make_declared_phony, CF_BUILD_OVERLAY, overlay_make_declared_pho
 overlay_command make_load_manifest, CF_BUILD_OVERLAY, overlay_make_load_manifest
 overlay_command make_select_target, CF_FILES_OVERLAY, overlay_make_select_target
 overlay_command make_usage_error, 3, overlay_make_usage
+overlay_command make_world_report, CF_BUILD_OVERLAY, overlay_make_world_report
 make_read_options:
     push di
     call .load

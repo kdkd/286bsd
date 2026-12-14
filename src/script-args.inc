@@ -174,67 +174,7 @@ script_positional_value:
     jcxz .done
     jmp script_skip_args
 
-script_first_arg:
-    mov si, U(shell_vars)+SHELL_VAR_BYTES
-    sub si, [U(script_arg_bytes)]
-    ret
-
-; Advance SI past CX terminated argument words. CX must be nonzero.
-script_skip_args:
-.word:
-    lodsb
-    test al, al
-    jnz .word
-    loop .word
-    ret
-
-overlay_shift:
-    mov ax, 1
-    cmp byte [si], 0
-    je .count
-    call shell_path_word
-    jc .usage
-    cmp byte [si], 0
-    jne .usage
-    mov si, dx
-    call parse_line_count.number
-    jc .usage
-.count:
-    test ax, ax
-    jz ok
-    cmp word [U(script_arg_bytes)], 0
-    je .range
-    cmp ax, [U(script_arg_count)]
-    jae .range
-    sub [U(script_arg_count)], ax
-    push ax
-    call script_first_arg
-    mov dx, si
-    mov cx, 1
-    call script_skip_args
-    mov bx, si
-    pop cx
-    call script_skip_args
-    mov di, si
-    sub si, bx
-    sub [U(script_arg_bytes)], si
-    mov cx, bx
-    sub cx, dx
-    ; Keep $0 just before the retained words and free the space at the left.
-    lea si, [bx-1]
-    dec di
-    std
-    rep movsb
-    cld
-    jmp ok
-.usage:
-    say shift_usage
-    mov ax, 2
-    ret
-.range:
-    say shift_range
-    mov ax, 1
-    ret
+script_arg_access script_first_arg, script_skip_args
 
 overlay_set:
     cmp byte [si], 0
@@ -261,13 +201,10 @@ overlay_set:
     cmp al, '+'
     jne .arguments
 .options:
-    call script_change_options
-    test ax, ax
-    jz .done
+    jmp short script_change_options
 .usage:
     say set_usage
     mov ax, 2
-.done:
     ret
 
 ; Validate every option before updating the active script's flags.
@@ -307,7 +244,8 @@ script_change_options:
     jmp ok
 .show:
     mov [U(script_options)], dl
-    jmp script_list_options
+    mov si, dx
+    jmp script_report_options
 .apply:
     cmp dh, '-'
     je .enable
@@ -318,8 +256,7 @@ script_change_options:
     or dl, ah
     ret
 .invalid:
-    mov ax, 2
-    ret
+    jmp overlay_set.usage
 
 script_named_mask:
     mov di, U(script_named_options)
@@ -345,43 +282,6 @@ script_named_mask:
     stc
     ret
 
-; DH chooses the report format and DL holds the active flags.
-script_list_options:
-    push bp
-    mov bp, U(script_named_options)
-.next:
-    cmp word [ds:bp], 0
-    je .done
-    push dx
-    cmp dh, '+'
-    jne .name
-    mov si, U(script_option_disable)
-    test dl, [ds:bp+2]
-    jz .prefix
-    mov si, U(script_option_enable)
-.prefix:
-    call print
-.name:
-    mov si, [ds:bp]
-    call print
-    pop dx
-    push dx
-    mov si, U(newline)
-    cmp dh, '+'
-    je .suffix
-    mov si, U(script_option_off)
-    test dl, [ds:bp+2]
-    jz .suffix
-    mov si, U(script_option_on)
-.suffix:
-    call print
-    pop dx
-    add bp, 4
-    jmp .next
-.done:
-    pop bp
-    jmp ok
-
 shell_flags_value:
     mov di, U(var_value)
     mov al, [U(script_options)]
@@ -404,24 +304,8 @@ shell_flags_value:
     mov si, U(var_value)
     ret
 
-script_named_options dw U(script_option_allexport), SCRIPT_ALLEXPORT | ('a' << 8)
-                     dw U(script_option_errexit), SCRIPT_ERREXIT | ('e' << 8)
-                     dw U(script_option_noglob), SCRIPT_NOGLOB | ('f' << 8)
-                     dw U(script_option_nounset), SCRIPT_NOUNSET | ('u' << 8)
-                     dw U(script_option_pipefail), SCRIPT_PIPEFAIL
-                     dw U(script_option_xtrace), SCRIPT_XTRACE | ('x' << 8), 0
-script_option_allexport db "allexport",0
-script_option_errexit db "errexit",0
-script_option_noglob db "noglob",0
-script_option_nounset db "nounset",0
-script_option_pipefail db "pipefail",0
-script_option_xtrace db "xtrace",0
-script_option_on db " on",13,10,0
-script_option_off db " off",13,10,0
-script_option_enable db "set -o ",0
-script_option_disable db "set +o ",0
+%include "script-option-table.inc"
+script_option_table script_named_options
 
-shift_usage db "usage: shift [COUNT]",13,10,0
-shift_range db "shift: too many arguments to remove",13,10,0
 set_usage db "usage: set ARG ... | set -- [ARG ...] | set [-+]aefux | set [-+]o [OPTION]",13,10,0
 script_shell_name db "sh",0

@@ -116,6 +116,8 @@ shell_import "language_script_chunk_skip", script_chunk_skip
 shell_import "language_script_conditional_error", script_conditional_error
 shell_import "language_script_cr", script_cr
 shell_import "language_script_depth", script_depth
+shell_import "language_script_brace_next", script_brace_next
+shell_import "language_script_report_options", script_report_options
 shell_import "language_script_exit_trap", script_exit_trap
 shell_import "language_script_group_scope", script_group_scope
 shell_import "language_script_end", script_end

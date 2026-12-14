@@ -46,6 +46,8 @@ overlay_script_control:
     ret
 
 control_open:
+    xor ah, ah
+    xchg ah, [U(script_brace_next)]
     cmp bx, 2*IF_LIMIT
     jae script_conditional_error
     mov al, IF_SKIP
@@ -59,13 +61,15 @@ control_open:
 .push:
     add bx, 2
     mov [U(script_depth)], bx
-    mov [U(script_arms)+bx-2], al
+    mov [U(script_arms)+bx-2], ax
     mov word [U(script_results)+bx-2], 0
     jmp control_condition
 
 control_elif:
     test bx, bx
     jz script_conditional_error
+    test byte [U(script_arms)+bx-1], BRACE_FRAME
+    jnz script_conditional_error
     test byte [U(script_arms)+bx-2], IF_EXPECT_THEN | IF_ELSE | IF_CASE | IF_FOR
     jnz script_conditional_error
     or byte [U(script_arms)+bx-2], IF_SKIP
@@ -74,6 +78,8 @@ control_condition:
     call control_split_tail
     jc script_conditional_error
     test dx, dx
+    jnz .ready
+    test byte [U(script_arms)+bx-1], BRACE_FRAME
     jnz .ready
     or byte [U(script_arms)+bx-2], IF_EXPECT_THEN
 .ready:
@@ -86,12 +92,24 @@ overlay_script_result:
     mov bx, [U(script_depth)]
     test byte [U(script_arms)+bx-2], IF_FOR
     jnz conditional_loop_result
+    test byte [U(script_arms)+bx-1], BRACE_FRAME
+    jnz .brace
     test cx, cx
     jnz .done
+.select:
     and byte [U(script_arms)+bx-2], ~IF_SKIP
     or byte [U(script_arms)+bx-2], IF_TAKEN
 .done:
     jmp ok
+.brace:
+    mov [U(script_results)+bx-2], cx
+    cmp byte [U(script_arms)+bx-1], BRACE_AND
+    je .and
+    jcxz .done
+    jmp short .select
+.and:
+    jcxz .select
+    jmp short .done
 
 control_then:
     test bx, bx
@@ -106,6 +124,8 @@ control_then:
 control_else:
     test bx, bx
     jz script_conditional_error
+    test byte [U(script_arms)+bx-1], BRACE_FRAME
+    jnz script_conditional_error
     mov al, [U(script_arms)+bx-2]
     test al, IF_EXPECT_THEN | IF_ELSE | IF_CASE | IF_FOR
     jnz script_conditional_error
@@ -133,6 +153,11 @@ control_close:
     jz script_conditional_error
     mov dl, [U(script_arms)+bx-2]
     test dl, IF_EXPECT_THEN | IF_CASE | IF_FOR
+    jnz script_conditional_error
+    xor al, al
+    xchg al, [U(script_brace_next)]
+    xor al, [U(script_arms)+bx-1]
+    test al, BRACE_FRAME
     jnz script_conditional_error
 control_pop:
     mov ax, [U(script_results)+bx-2]

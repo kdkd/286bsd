@@ -105,3 +105,6 @@ shell_import "editor_uu_chunk", uu_chunk
 shell_import "editor_write_bytes", write_bytes
 shell_import "editor_write_error", write_error
 shell_import "editor_write_span", write_span
+shell_import "editor_script_arg_bytes", script_arg_bytes
+shell_import "editor_script_arg_count", script_arg_count
+shell_import "editor_shell_vars", shell_vars
