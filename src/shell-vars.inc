@@ -2,7 +2,10 @@
 ; strings for the name and value. A zero word ends the list.
 overlay_prepare:
     cmp si, U(case_joined)
-    je overlay_long_assign
+    jb .ordinary
+    cmp si, U(long_assignment_text)
+    jb overlay_long_assign
+.ordinary:
     call shell_line_fits
     jc shell_line_too_long
     mov di, U(var_input)
@@ -65,9 +68,11 @@ overlay_prepare:
     mov si, U(long_sed_line)
     jmp ok
 
-; Confirm a long source line is a single assignment before parsing its I/O.
+; A joined line can contain several literal assignments. Check the
+; entire list before running any segment from the compiler workspace.
 long_assignment_check:
     push si
+.next:
     call shell_name
     jc .invalid
     cmp byte [si], '='
@@ -77,11 +82,18 @@ long_assignment_check:
 .scan:
     call shell_arg_byte
     jc .invalid
-    jz .end
+    jz .space
     test dh, dh
     jnz .scan
     test dl, dl
-    jz .invalid
+    jnz .quote
+    cmp al, ';'
+    je .separator
+    mov di, U(long_assignment_operators)
+    mov cx, 6
+    repne scasb
+    je .invalid
+.quote:
     cmp dl, 39
     je .scan
     cmp al, 96
@@ -96,17 +108,28 @@ long_assignment_check:
     pop si
     stc
     ret
-.end:
+.space:
     call skip_spaces
-    jnz .invalid
+    jz .done
+    cmp byte [si], ';'
+    jne .invalid
+    inc si
+.separator:
+    call skip_spaces
+    jnz .next
+.done:
     pop si
     clc
     ret
 
+long_assignment_operators db "&|<>()"
+
+%define SHELL_ASSIGNMENT 0x100
+
 overlay_long_assign:
     mov di, U(long_assignment_text)
     mov ax, U(long_assignment_text)+CASE_JOIN_MAX
-    xor dx, dx
+    mov dx, SHELL_ASSIGNMENT
     call shell_expand_into
     jc shell_bad_expansion
     mov si, U(long_assignment_text)
@@ -433,6 +456,12 @@ shell_expand_value:
     jz .done
     cmp dl, SHELL_DOCUMENT_QUOTE
     je .plain_value
+    ; Whitespace inserted into an assignment stays in its single value.
+    cmp al, ' '
+    ja .punctuation
+    cmp dx, SHELL_ASSIGNMENT
+    je .quote_value
+.punctuation:
     cmp al, 92
     je .quote_value
     cmp al, '"'

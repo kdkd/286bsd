@@ -2,15 +2,6 @@
 overlay_script_here:
     call script_join_lines
     jc .bad_continuation
-    cmp si, U(case_joined)
-    jne .ordinary_start
-    cmp byte [U(script_join_assignment)], 0
-    je .ordinary_start
-    call long_assignment_check
-    jnc .ordinary_start
-    say var_assignment_error
-    jmp .parse_error
-.ordinary_start:
     call script_pipe_case
     test ax, ax
     jnz .return_case
@@ -94,6 +85,11 @@ overlay_script_here:
 .case_header:
     ret
 .bad_continuation:
+    cmp ax, 2
+    jne .check_incomplete
+    say var_assignment_error
+    jmp .parse_error
+.check_incomplete:
     test ax, ax
     jnz .overflow
     say script_quote_error
@@ -197,8 +193,6 @@ script_join_lines:
     jz .assignment
     mov cx, U(script_body)+SCRIPT_PATTERN_BYTES-1
 .assignment:
-    cmp di, U(script_body)+SCRIPT_JOIN_MAX-LINE_MAX-1
-    jb .append
     cmp word [U(script_inline_next)], 0
     jne .append
     pop si
@@ -236,8 +230,18 @@ script_join_lines:
     je .joined
     mov di, si
     call shell_string_bytes
+    cmp cx, LINE_MAX+1
+    jbe .copy_back
+    push cx
+    call long_assignment_check
+    pop cx
+    jnc .joined
     cmp cx, SCRIPT_JOIN_MAX+1
-    ja .joined
+    jbe .copy_back
+    mov ax, 2
+    stc
+    ret
+.copy_back:
     ; Keep ordinary lists in the script buffer, where inline tails can be queued.
     mov di, U(script_body)
     push di
@@ -531,8 +535,8 @@ script_join_assignment db 0
 script_here_expand db 0
 script_here_tabs db 0
 script_here_error db "sh: invalid, incomplete, or oversized here-document",13,10,0
-script_continuation_error db "sh: continued line exceeds the script buffer",13,10,0
-script_quote_error db "sh: unfinished quote in script",13,10,0
+script_continuation_error db "sh: continued line too long",13,10,0
+script_quote_error db "sh: unclosed quote",13,10,0
 
 ; Turn a final multiline case stage into a private script and use the
 ; normal grouped pipeline path for its input, output, and status.

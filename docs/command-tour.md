@@ -77,6 +77,8 @@ The disk-loaded shell supports `if`, `case`, `for`, `while`, and `until`
 in disk scripts. Use a standalone assignment such as `ARCH=$(uname -m)`
 or `` ARCH=`uname -m` `` to capture a simple command's output. See `man sh`
 for the syntax and limits.
+Disk scripts can keep a quoted value across lines and continue a list of
+semicolon-separated assignments on the same logical line.
 Use command lists with `;`, `&&`, and `||` in scripts and `sh -c`, including
 when the shell itself is a pipeline stage or writes to a redirected file.
 Use `command -v` or `-V` to find tools. `command -p` uses the system path.

@@ -6942,7 +6942,7 @@ async function checkCaseScripts(serial) {
     ['case-unset.sh', 'set -u\ncase x in $MISSING) echo skipped;; esac\n', 'MISSING: parameter is unset'],
     ['case-pipe-open.sh', '(touch /spool/partial-case; echo first) | case x in\nx) cat;;\n'],
     ['case-too-long.sh', ['case x in', ...continuedPatterns, ...continuedPatterns,
-      'x) echo skipped;; esac', ''].join('\n'), 'sh: continued line exceeds the script buffer'],
+      'x) echo skipped;; esac', ''].join('\n'), 'sh: continued line too long'],
   ];
   for (const [name, contents] of files) {
     writeFileSync(input, contents);
@@ -7059,6 +7059,7 @@ async function checkWordSubstitution(serial) {
 async function checkScriptComments(serial) {
   const clean = readFileSync(disk);
   const script = join(scratch, 'comments.sh');
+  const rejected = join(scratch, 'assignment-rejected.sh');
   writeFileSync(script, [
     'DUALCASE=1; export DUALCASE # comment; echo skipped',
     'echo "exported=$DUALCASE" # literal quote here: "',
@@ -7079,6 +7080,13 @@ async function checkScriptComments(serial) {
     'echo continued-\\', 'command', 'echo "quoted\\', 'value"',
     'echo "double', 'quoted" # trailing comment',
     "echo 'single", "# quoted'", 'VALUE="one', 'two"; echo "$VALUE"',
+    "FIRST=begin; SECOND=\"$FIRST next\"; LARGE='" + 'a'.repeat(110),
+    'b'.repeat(135) + "'; THIRD=\"$SECOND after\"",
+    'echo "large=${#LARGE} third=$THIRD"',
+    'SPACES="  one two  "; COPY1=$SPACES; COPY2="$SPACES"; LARGE="' + 'a'.repeat(60),
+    'b'.repeat(100) + '"', 'echo "unquoted=[$COPY1] quoted=[$COPY2]"',
+    'if true; then', "LARGE='" + 'x'.repeat(115),
+    'y'.repeat(115) + "'; LAST=yes", 'fi', 'echo "large=${#LARGE} last=$LAST"',
     'if false; then', 'echo "skipped ' + 'a'.repeat(112),
     'b'.repeat(112) + '"', 'fi', 'echo waited for quote',
     'VALUE="$(echo "before\'after")" # after substitution',
@@ -7101,7 +7109,10 @@ async function checkScriptComments(serial) {
     'if true &&', 'true; then echo continued-if; fi',
     'cat /root/comment.c', '',
   ].join('\r\n'));
+  writeFileSync(rejected, ["FIRST=changed; LARGE='" + 'x'.repeat(115),
+    'y'.repeat(115) + "'; echo skipped", ''].join('\n'));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'comments.sh', script]);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'assignment-rejected.sh', rejected]);
   try {
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
@@ -7114,11 +7125,16 @@ async function checkScriptComments(serial) {
         'literal }; default; value', 'braced=kept', 'checking', 'brace-if', 'inner',
         'brace-alternative', 'in-pipe', 'brace-conjunction',
         'double\r\nquoted', 'single\r\n# quoted', 'one\r\ntwo', "value=before'after",
+        'large=246 third=begin next after', 'large=231 last=yes',
+        'unquoted=[  one two  ] quoted=[  one two  ]',
         'waited for quote', 'folded-case', '# literal document', 'before-write']) {
         assert.ok(output.includes('\r\n' + line + '\r\n'), output);
       }
       assert.doesNotMatch(output, /skipped|invalid|expected NAME/);
       await command('echo $?', '\r\n0\r\n');
+      const invalid = await command('sh -x /spool/assignment-rejected.sh', 'expected NAME or NAME=value');
+      assert.doesNotMatch(invalid, /^\+ FIRST=changed/m);
+      await command('echo $?', '\r\n2\r\n');
       for (const bad of ['{ echo missing;', '{ { true; } junk; }', '{ true && ; }', '}']) {
         const result = await command('echo skipped; ' + bad, 'invalid shell group');
         assert.doesNotMatch(result, /\r\nskipped\r\n/);
