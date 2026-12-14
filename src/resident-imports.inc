@@ -29,6 +29,11 @@ shell_import "resident-layout_script_body", script_body
 shell_import "resident-layout_script_chunk_origin_skip", script_chunk_origin_skip
 shell_import "resident-layout_script_chunk_stream", script_chunk_stream
 shell_import "resident-layout_script_line_stream", script_line_stream
+shell_import "resident-layout_script_loop_parent", script_loop_parent
+shell_import "resident-layout_script_loop_fd", script_loop_fd
+shell_import "resident-layout_script_loop_next", script_loop_next
+shell_import "resident-layout_script_loop_end", script_loop_end
+shell_import "resident-layout_script_loop_inline", script_loop_inline
 shell_import "resident-layout_script_loop_words", script_loop_words
 shell_import "resident-layout_shell_expanded", shell_expanded
 shell_import "resident-layout_shell_overlay_base", shell_overlay_base

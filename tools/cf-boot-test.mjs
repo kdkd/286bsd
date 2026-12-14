@@ -7554,12 +7554,22 @@ async function checkForScripts(serial) {
     'set -- positional', 'for step in first second; do',
     'eval "$TEXT" || exit 17', 'done', 'echo eval-complete', '',
   ].join('\r\n');
+  const nested = [
+    `for outer in ${longWord} last; do`,
+    'if false; then', 'for never in skipped; do', 'echo skipped', 'done', 'fi',
+    'n=0', 'while test "$n" -lt 3; do', 'n=$((n+1))',
+    'if test "$n" = 1; then', 'continue', 'fi',
+    'for inner in left right; do', '. /spool/loop-child.sh',
+    'echo "active=$outer:$n:$inner"', 'done', 'break', 'echo skipped', 'done',
+    'done', 'echo nested-complete', '',
+  ].join('\r\n');
   const files = [
     ['iterate.sh', script],
     ['inline-loop.sh', inline],
     ['for-eval.sh', multilineEval],
-    ['for-nested.sh', 'for x in one; do\nfor y in two; do\necho skipped\ndone\ndone\n'],
+    ['for-nested.sh', nested],
     ['for-bad.sh', 'for x in one\necho skipped\ndone\n'],
+    ['for-skipped-bad.sh', 'if false; then\nfor 9bad in one; do\necho skipped\ndone\nfi\n'],
     ['for-break.sh', 'if true; then\nbreak\necho skipped\nfi\n'],
     ['while-bad.sh', 'while true\necho skipped\ndone\n'],
     ['overfull-for.sh', `VALUES="${'x'.repeat(100)}\n${'y'.repeat(60)}"\nfor item in $VALUES; do\necho skipped\ndone\n`],
@@ -7569,7 +7579,7 @@ async function checkForScripts(serial) {
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, input]);
   }
   const loops = [
-    ['busy-loop.sh', 'echo loop-ready\nwhile true; do\ntrue\ndone\n'],
+    ['busy-loop.sh', 'echo loop-ready\nfor step in first second; do\nwhile true; do\ntrue\ndone\ndone\n'],
     ['sleep-loop.sh', 'echo loop-ready\nwhile sleep 15; do\necho skipped\ndone\n'],
   ];
   writeFileSync(input, 'true\n');
@@ -7595,7 +7605,12 @@ async function checkForScripts(serial) {
     assert.doesNotMatch(inlineOutput, /\r\nskipped\r\n|invalid or incomplete/);
     const evaluated = await command('sh /spool/for-eval.sh', '\r\neval-complete\r\n');
     assert.match(evaluated, /\r\nevaluated=first:positional\r\nevaluated=second:positional\r\n/);
-    for (const [name] of files.slice(3)) {
+    const nestedOutput = await command('sh /spool/for-nested.sh', '\r\nnested-complete\r\n');
+    const expectedNested = [longWord, 'last'].flatMap(word =>
+      ['left', 'right'].map(inner => 'active=' + word + ':2:' + inner));
+    assert.ok(nestedOutput.includes('\r\n' + expectedNested.join('\r\n') + '\r\n'), nestedOutput);
+    assert.doesNotMatch(nestedOutput, /\r\nskipped\r\n|invalid or incomplete/);
+    for (const [name] of files.slice(4)) {
       const failure = await command('sh /spool/' + name, 'invalid or incomplete if block');
       assert.doesNotMatch(failure, /\r\nskipped\r\n/);
       await command('echo $?', '\r\n2\r\n');
@@ -7612,6 +7627,7 @@ async function checkForScripts(serial) {
   });
   writeFileSync(disk, clean);
   console.log('Passed: disk for loops rewind across CF blocks, preserve quoted words and status, and skip empty or inactive bodies.');
+  console.log('Passed: nested for and while loops restore outer words, sourcing, and loop control.');
   console.log('Passed: break and continue skip the loop tail across nested shell blocks.');
   console.log('Passed: while and until re-evaluate conditions, rewind across disk blocks, and keep the last body status.');
   console.log('Passed: inline do bodies replay from disk, and commands after done run once.');

@@ -727,7 +727,7 @@ The disk-loaded shell accepts relative paths and uses the current directory
 for empty entries. `which` reports the selected command.
 The disk-loaded shell also accepts `NAME=value`, `$NAME`, `${NAME}`,
 `export NAME[=VALUE] ...`, and `unset [-v] NAME ...`. The variable table is private to each
-terminal session. It holds 1,280 bytes of names, values, and record data
+terminal session. It holds 1,272 bytes of names, values, and record data
 in conventional memory. With enough extended memory for the private
 segments, each terminal gets a 4 KiB variable table.
 Up to 352 bytes of that table can be exported to native programs.
@@ -785,10 +785,11 @@ In scripts, `if` and `elif` accept a condition followed by `; then`, or
 `else` can continue with a command. Disk scripts also accept
 `if CONDITION; then COMMAND; else COMMAND; fi` on one line.
 A completed block returns the status of its selected branch.
-The shell supports up to four nested blocks.
+Disk scripts support up to eight nested control blocks.
 In disk scripts, an unquoted `#` at a word boundary introduces a comment.
 Here-document data and literal input to `write` and `append` retain hashes.
-`case` blocks can nest within the same four-block limit.
+`case`, `if`, `for`, `while`, and `until` all count toward that limit.
+Active inner loops save their outer loop state in temporary RAM frames.
 In a `case` pattern, quotes and escapes protect spaces, wildcards, and
 the `|` and `)` delimiters. The disk-loaded shell expands parameters in
 case patterns. Unquoted values retain wildcard matching and can contain

@@ -1,4 +1,4 @@
-; A disk script can rewind to the first body line of one active loop.
+; Disk scripts rewind to the first body line of the active loop.
 for_word_list equ cc_source
 
 control_for_open:
@@ -12,8 +12,6 @@ control_until_open:
 loop_open:
     cmp word [U(script_stream_read)], 0
     je script_conditional_error
-    cmp word [U(script_loop_next)], 0
-    jne script_conditional_error
     cmp bx, 2*IF_LIMIT
     jae script_conditional_error
     mov al, IF_FOR | IF_SKIP
@@ -26,7 +24,8 @@ loop_open:
     jz .header
     or al, IF_OUTER
 .header:
-    mov word [U(script_loop_inline)], 0
+    call script_push_loop
+    jc script_conditional_error
     push ax
     mov ax, U(control_word_do)
     call control_split_tail
@@ -50,6 +49,10 @@ loop_open:
     cmp byte [si+2], ' '
     ja .bad
 .name:
+    pop ax
+    test al, IF_OUTER
+    jnz .push
+    push ax
     push si
     call shell_system_var
     jnc .bad_name
@@ -64,8 +67,6 @@ loop_open:
     pop ax
     push ax
     mov bx, U(for_word_list)
-    test al, IF_OUTER
-    jnz .ready
     cmp byte [si], 0
     je .positional
     add si, 2
@@ -205,7 +206,7 @@ control_for_done:
     jmp for_assign
 
 loop_finish:
-    call script_close_loop
+    call script_pop_loop
     jmp control_pop
 
 loop_rewind:

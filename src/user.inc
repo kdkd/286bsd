@@ -1601,7 +1601,12 @@ shell_vars equ shell_vars_used+2
 system_path_buf equ shell_vars+SHELL_VAR_BYTES
 script_chunk_stream equ system_path_buf+FILE_NAME
 script_line_stream equ script_chunk_stream+2*STREAM_STATE_WORDS
-script_loop_stream equ script_line_stream+SCRIPT_POS_BYTES
+script_loop_parent equ script_line_stream+SCRIPT_POS_BYTES
+script_loop_fd equ script_loop_parent+2
+script_loop_next equ script_loop_fd+2
+script_loop_end equ script_loop_next+2
+script_loop_inline equ script_loop_end+2
+script_loop_stream equ script_loop_inline+2
 script_loop_skip equ script_loop_stream+2*STREAM_STATE_WORDS
 script_loop_index equ script_loop_skip+2
 script_loop_cr equ script_loop_index+2

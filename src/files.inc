@@ -670,45 +670,15 @@ lookup_directory:
     clc
     ret
 
-%ifdef CF_COMMAND_OVERLAYS
-%define ROOT_PATH_CACHE_NAME_BYTES 14
-%define ROOT_PATH_CACHE_ENTRY (ROOT_PATH_CACHE_NAME_BYTES+2)
-%endif
 lookup_system:
     push bx
 %ifdef CF_COMMAND_OVERLAYS
     push dx
-    mov bx, U(root_path_cache)
-    call root_path_cached
-    jnc .file
-    add bx, ROOT_PATH_CACHE_ENTRY
-    call root_path_cached
-    jnc .file
     mov bx, ROOT_LOOKUP_PATH
     mov dx, si
     sys SYS_ROOT_READ
     test ax, ax
     js .nonfiles
-    ; Long paths can still use the kernel catalog lookup directly.
-    mov dx, ax
-    mov di, si
-    push cx
-    mov cx, ROOT_PATH_CACHE_NAME_BYTES
-    xor al, al
-    repne scasb
-    pop cx
-    mov ax, dx
-    jne .file
-    push ax
-    push si
-    mov di, [U(root_path_cache_next)]
-    add di, U(root_path_cache)
-    stosw
-    call copy_string
-    xor word [U(root_path_cache_next)], ROOT_PATH_CACHE_ENTRY
-    pop si
-    pop ax
-.file:
     pop dx
     or ax, SYSTEM_FILE_TAG
     mov di, ax
@@ -743,22 +713,6 @@ lookup_system:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
-root_path_cached:
-    lea di, [bx+2]
-    cmp byte [di], 0
-    je .missing
-    call same
-    jne .missing
-    mov ax, [bx]
-    clc
-    ret
-.missing:
-    stc
-    ret
-
-root_path_cache_next dw 0
-root_path_cache times 2*ROOT_PATH_CACHE_ENTRY db 0
-
 ; AX holds a catalogue entry. Return a pathname in AX and preserve the scan
 ; registers. A prefixed path stays in the buffer until the next lookup.
 system_decode_path:

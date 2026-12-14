@@ -114,7 +114,9 @@ cmd_shell:
     stosw
     stosw
     stosw
-    stosw
+    mov [U(script_loop_parent)], ax
+    mov [U(script_loop_fd)], ax
+    mov [U(script_loop_next)], ax
 %else
     mov [U(script_next)], ax
     mov [U(script_end)], ax
@@ -407,6 +409,7 @@ script_nested_invoke:
     pop di
     test ax, ax
     jz .full
+    mov word [U(script_loop_parent)], 0
     mov word [U(script_loop_fd)], 0
     push ax
     call di
@@ -456,19 +459,62 @@ script_input_snapshot:
     sys SYS_FD_OPEN
     ret
 
+SCRIPT_LOOP_FRAME_BYTES equ script_chunk_origin_skip-script_loop_parent
+
+; Save an enclosing loop before the new header can queue an inline body.
+script_push_loop:
+    pusha
+    cmp word [U(script_loop_next)], 0
+    je .start
+    mov dx, U(script_loop_parent)
+    mov cx, SCRIPT_LOOP_FRAME_BYTES
+    mov bx, SCRIPT_FRAME_SAVE
+    sys SYS_SCRIPT_FRAME
+    test ax, ax
+    js .failed
+    mov word [U(script_loop_parent)], 1
+    mov word [U(script_loop_fd)], 0
+.start:
+    xor ax, ax
+    mov [U(script_loop_inline)], ax
+    inc ax
+    mov [U(script_loop_next)], ax
+    popa
+    clc
+    ret
+.failed:
+    popa
+    stc
+    ret
+
 script_close_loop:
-    push bx
+    call script_pop_loop
+    cmp word [U(script_loop_next)], 0
+    jne script_close_loop
+    ret
+
+script_pop_loop:
+    pusha
     xor bx, bx
     mov [U(script_loop_next)], bx
     xchg bx, [U(script_loop_fd)]
     test bx, bx
-    jz .done
-    push ax
+    jz .parent
     sys SYS_FD_CLOSE
-    pop ax
+.parent:
+    cmp word [U(script_loop_parent)], 0
+    je .done
+    mov dx, U(script_loop_parent)
+    mov cx, SCRIPT_LOOP_FRAME_BYTES
+    mov bx, SCRIPT_FRAME_RESTORE
+    sys SYS_SCRIPT_FRAME
+    test ax, ax
+    js .corrupt
 .done:
-    pop bx
+    popa
     ret
+.corrupt:
+    sys SYS_FAULT
 
 ; DI is the destination for the next word in a snapshotted list.
 script_read_loop_word:
@@ -1117,10 +1163,6 @@ script_end dw 0
 script_inline_next dw 0
 script_input_lineno dw 0
 script_command_lineno dw 0
-script_loop_fd dw 0
-script_loop_next dw 0
-script_loop_end dw 0
-script_loop_inline dw 0
 var_expansion_error db "sh: invalid or long parameter expansion",13,10,0
 var_assignment_error db "sh: expected NAME or NAME=value",13,10,0
 var_lineno db "LINENO",0

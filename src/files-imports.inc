@@ -119,7 +119,7 @@ shell_import "files_script_chunk_origin_skip", script_chunk_origin_skip
 shell_import "files_script_end", script_end
 shell_import "files_script_inline_next", script_inline_next
 shell_import "files_script_interpreter", script_interpreter
-shell_import "files_script_loop_inline", script_loop_inline
+shell_import "files_script_command_lineno", script_command_lineno
 shell_import "files_script_loop_next", script_loop_next
 shell_import "files_script_next", script_next
 shell_import "files_script_parse", script_parse

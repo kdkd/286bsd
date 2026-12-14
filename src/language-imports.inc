@@ -129,7 +129,8 @@ shell_import "language_script_input_lineno", script_input_lineno
 shell_import "language_script_command_lineno", script_command_lineno
 shell_import "language_script_loop_fd", script_loop_fd
 shell_import "language_script_input_snapshot", script_input_snapshot
-shell_import "language_script_close_loop", script_close_loop
+shell_import "language_script_push_loop", script_push_loop
+shell_import "language_script_pop_loop", script_pop_loop
 shell_import "language_script_read_loop_word", script_read_loop_word
 shell_import "language_var_expansion_error", var_expansion_error
 shell_import "language_var_assignment_error", var_assignment_error
