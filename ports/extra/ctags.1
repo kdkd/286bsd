@@ -1,0 +1,28 @@
+CTAGS(1)                   286BSD Commands                   CTAGS(1)
+
+NAME
+     ctags - index C functions and macros
+
+SYNOPSIS
+     ctags [-d] [-f tagsfile] file ...
+
+DESCRIPTION
+     ctags scans C source and writes a sorted tags file. Each line holds
+     the name, source path, and line number, separated by tabs. It indexes
+     function definitions and function-like macros. Use -d to include
+     macros without arguments as well.
+
+     The default output file is tags in the current directory. Use -f
+     to choose the output file or -f - to list tags on standard output.
+
+     To find a definition on 286BSD, use grep to look it up, then open
+     the listed file with vi +LINE. The file also works with editors
+     that read numeric tag addresses.
+
+     The scanner handles ordinary ANSI C definitions. K&R function
+     definitions, typedefs, and conditional preprocessing are outside
+     its scope. Identifiers can use up to 63 bytes. The index uses up to
+     16 KiB of memory and uses a smaller buffer on conventional memory.
+
+SEE ALSO
+     cc(1), grep(1), vi(1)

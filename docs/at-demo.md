@@ -460,6 +460,10 @@ fell from 1,748 to 903.
 The AT also compiled `ident` and matched the expected output for three
 RCS tags in a binary fixture, including a 256-byte tag.
 
+In a guest Telnet session, the native compiler built `ctags` in 3.84
+seconds. The 3,211-byte executable indexed a C fixture in 0.32 seconds.
+Its sorted tags for two functions and two macros matched the host output.
+
 The AT ran a 22,968-byte Lua 1.0 interpreter with software floating point.
 The script used a table and a function to print `2.5` and `sum = 286`.
 The shell reported `real 0.56`. A Telnet guest compiled the CGI launcher

@@ -1,0 +1,205 @@
+#include <ctype.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+enum { WORD = 256, MACRO, NAME_BYTES = 64, LOCAL_BYTES = 512, INDEX_BYTES = 16384 };
+
+static int count, capacity;
+static char word[NAME_BYTES];
+static unsigned char input[256];
+static int line, word_line;
+static int fd, cursor, length, ch, failed, defines;
+
+static void step(void)
+{
+    if (ch == '\n') {
+        if (line == 65535) failed = 1;
+        else ++line;
+    }
+    if (cursor == length && length >= 0) {
+        length = read(fd, input, sizeof(input));
+        cursor = 0;
+        if (length < 0) failed = 1;
+    }
+    ch = cursor < length ? input[cursor++] : -1;
+}
+
+static int name_start(int c)
+{
+    return c == '_' || (c >= 0 && isalpha(c));
+}
+
+static void identifier(void)
+{
+    int used = 0;
+
+    word_line = line;
+    while (name_start(ch) || (ch >= '0' && ch <= '9')) {
+        if (used < NAME_BYTES-1) word[used] = ch;
+        if (used < NAME_BYTES) used++;
+        step();
+    }
+    word[used < NAME_BYTES ? used : 0] = 0;
+}
+
+static void remember(char *tags, char *file, char *name, int at)
+{
+    char entry[256];
+    int size, pos;
+
+    if (!*name) return;
+    size = snprintf(entry, sizeof(entry), "%s\t%s\t%u\n", name, file, at);
+    if (size < 0 || size >= (int)sizeof(entry) || size >= capacity-count) {
+        failed = 1;
+        return;
+    }
+    for (pos = 0; pos < count; pos += strlen(tags+pos)+1)
+        if (strcmp(tags+pos, entry) > 0) break;
+    ++size;
+    memmove(tags+pos+size, tags+pos, count-pos);
+    memcpy(tags+pos, entry, size);
+    count += size;
+}
+
+static int directive(void)
+{
+    int last = 0, result = 0;
+
+    while (ch == ' ' || ch == '\t') step();
+    if (name_start(ch)) {
+        identifier();
+        if (!strcmp(word, "define")) {
+            while (ch == ' ' || ch == '\t') step();
+            if (name_start(ch)) {
+                identifier();
+                result = defines || ch == '(';
+            }
+        }
+    }
+    while (ch >= 0) {
+        if (ch == '\n' && last != '\\') break;
+        if (ch != '\r') last = ch;
+        step();
+    }
+    return result;
+}
+
+static int token(void)
+{
+    int c, previous;
+
+    while (ch >= 0 && !failed) {
+        if (name_start(ch)) {
+            identifier();
+            return WORD;
+        }
+        c = ch;
+        step();
+        if (isspace(c)) continue;
+        if (c == '#') {
+            if (directive()) return MACRO;
+        } else if (c == '/' && ch == '/') {
+            while (ch >= 0 && ch != '\n') step();
+        } else if (c == '/' && ch == '*') {
+            step();
+            previous = 0;
+            while (ch >= 0 && !(previous == '*' && ch == '/')) {
+                previous = ch;
+                step();
+            }
+            if (ch == '/') step();
+        } else {
+            if (c == '"' || c == '\'') {
+                while (ch >= 0 && ch != c) {
+                    if (ch == '\\') step();
+                    if (ch >= 0) step();
+                }
+                if (ch == c) step();
+            }
+            return c;
+        }
+    }
+    return -1;
+}
+
+static void scan(char *tags, char *file)
+{
+    char name[NAME_BYTES];
+    int at = 0;
+    int c, brace = 0, paren = 0, candidate = 0, initializer = 0;
+
+    while ((c = token()) >= 0) {
+        if (c == MACRO) remember(tags, file, word, word_line);
+        else if (brace) {
+            if (c == '{') brace++;
+            if (c == '}') brace--;
+        } else if (paren) {
+            if (c == '(') paren++;
+            if (c == ')' && --paren == 0 && candidate) candidate = 2;
+        } else if (c == '{') {
+            if (candidate == 2 && !initializer) remember(tags, file, name, at);
+            brace = 1;
+            candidate = 0;
+        } else if (c == '(') {
+            if (candidate != 1) candidate = 0;
+            paren = 1;
+        } else if (c == WORD) {
+            strcpy(name, word);
+            at = word_line;
+            candidate = *name && strcmp(name, "__attribute__");
+        } else {
+            if (c == ';' || c == ',') initializer = 0;
+            if (c == '=') initializer = 1;
+            candidate = 0;
+        }
+    }
+}
+
+int main(int argc, char **argv)
+{
+    char *output = "tags";
+    char local[LOCAL_BYTES];
+    char *file, *tags;
+    FILE *out;
+    int arg, option;
+
+    while ((option = getopt(argc, argv, "df:")) != -1) {
+        if (option == 'd') defines = 1;
+        else if (option == 'f') output = optarg;
+        else break;
+    }
+    if (option != -1 || optind == argc) {
+        fputs("usage: ctags [-d] [-f tagsfile] file ...\n", stderr);
+        return 2;
+    }
+    for (capacity = INDEX_BYTES; capacity > LOCAL_BYTES; capacity /= 2) {
+        tags = malloc(capacity);
+        if (tags) break;
+    }
+    if (capacity == LOCAL_BYTES) tags = local;
+    for (arg = optind; arg < argc && !failed; ++arg) {
+        file = argv[arg];
+        fd = open(file, O_RDONLY);
+        if (fd < 0) failed = 1;
+        else {
+            cursor = length = ch = 0;
+            line = 1;
+            step();
+            scan(tags, file);
+            if (close(fd)) failed = 1;
+        }
+    }
+    if (failed) {
+        fprintf(stderr, "ctags: %s: cannot index file\n", file);
+        return 1;
+    }
+    out = !strcmp(output, "-") ? stdout : fopen(output, "w");
+    if (!out) return 1;
+    for (arg = 0; arg < count; arg += strlen(tags+arg)+1)
+        if (fputs(tags+arg, out) < 0) break;
+    if (out != stdout && fclose(out)) return 1;
+    return arg < count;
+}

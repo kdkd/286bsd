@@ -88,6 +88,10 @@ Use `realpath` for the absolute path of an existing file or directory,
 such as `realpath ../etc/./hosts` from `/root`. With no argument it
 prints the working directory. [FreeBSD realpath(1)](https://man.freebsd.org/cgi/man.cgi?query=realpath&sektion=1)
 
+Use `ctags -f - hello.c` to list C definitions and their line numbers.
+Run `vi +3 hello.c` to open the bundled example at its `main` function.
+`ctags hello.c` saves the index to `tags` in the current directory.
+
 Anonymous passive FTP serves `/pub` and shared `/tmp`. Uploads to
 `/tmp` are limited to 511 bytes and commit when the data connection
 closes cleanly. The published COM is the running image. The port forwarded for passive data
