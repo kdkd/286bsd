@@ -6,7 +6,11 @@
 
 struct huffman {
     unsigned count[MAX_BITS + 1];
+#ifdef INFLATE_DISK_WINDOW
+    unsigned *symbol;
+#else
     unsigned symbol[LITERAL_CODES];
+#endif
 };
 
 struct stream {
@@ -17,13 +21,24 @@ struct stream {
     uint32_t input_left, output_limit;
 #endif
     uint32_t crc, size;
+#ifdef INFLATE_DISK_WINDOW
+    int history_fd, cached_page;
+    unsigned char input[128], output[512], cache[512];
+    unsigned literal_symbols[LITERAL_CODES], distance_symbols[DISTANCE_CODES];
+#else
     unsigned char *window;
     unsigned char input[512], output[512];
+#endif
     unsigned char lengths[LITERAL_CODES + DISTANCE_CODES];
     struct huffman literal, distance;
 };
 
+#ifdef INFLATE_DISK_WINDOW
+static struct stream *stream_state;
+#define gz (*stream_state)
+#else
 static struct stream gz;
+#endif
 
 static int get_byte(void)
 {
@@ -96,7 +111,7 @@ static int flush_output(void)
 {
     unsigned pos = 0;
 
-    while (pos < gz.output_used) {
+    while (!gz.test && pos < gz.output_used) {
         ssize_t n = write(1, gz.output + pos, gz.output_used - pos);
         if (n <= 0) return -1;
         pos += n;
@@ -105,20 +120,64 @@ static int flush_output(void)
     return 0;
 }
 
+#ifdef INFLATE_DISK_WINDOW
+/* The pending output sector doubles as the newest history sector. */
+static int transfer_page(unsigned base, unsigned char *page, int store)
+{
+    ssize_t count;
+
+#ifdef __ia16__
+    int position[2] = {base, 0};
+    if (lseek32(gz.history_fd, position, SEEK_SET) < 0) return -1;
+#else
+    if (lseek(gz.history_fd, (off_t)base, SEEK_SET) != (off_t)base) return -1;
+#endif
+    count = store ? write(gz.history_fd, page, sizeof(gz.output)) :
+        read(gz.history_fd, page, sizeof(gz.output));
+    return count != (ssize_t)sizeof(gz.output);
+}
+
+static int previous_byte(unsigned distance)
+{
+    unsigned position, base;
+
+    if (distance <= gz.output_used) return gz.output[gz.output_used - distance];
+    position = (gz.cursor - distance) & WINDOW_MASK;
+    base = position & ~(sizeof(gz.output) - 1);
+    if ((int)base != gz.cached_page) {
+        if (transfer_page(base, gz.cache, 0)) return -1;
+        gz.cached_page = base;
+    }
+    return gz.cache[position - base];
+}
+#endif
+
 static int emit(unsigned byte)
 {
 #ifdef INFLATE_ZIP_LIMITS
     if (gz.size == gz.output_limit) return -1;
 #endif
+#ifndef INFLATE_DISK_WINDOW
     gz.window[gz.cursor] = byte;
+#endif
     gz.cursor = (gz.cursor + 1) & WINDOW_MASK;
     if (gz.history < WINDOW_SIZE) gz.history++;
     gz.size++;
     crc_byte(byte);
+#ifndef INFLATE_DISK_WINDOW
     if (gz.test) return 0;
+#endif
     gz.output[gz.output_used++] = byte;
-    if (gz.output_used == sizeof(gz.output)) return flush_output();
-    return 0;
+    if (gz.output_used != sizeof(gz.output)) return 0;
+#ifdef INFLATE_DISK_WINDOW
+    {
+        unsigned base = (gz.cursor - sizeof(gz.output)) & WINDOW_MASK;
+
+        if (transfer_page(base, gz.output, 1)) return -1;
+        if ((int)base == gz.cached_page) gz.cached_page = -1;
+    }
+#endif
+    return flush_output();
 }
 
 /* Sort symbols by length and then by number. A gap is valid only for
@@ -245,7 +304,12 @@ static int copy_match(unsigned code)
     }
     if (distance > gz.history) return -1;
     while (length--) {
+#ifdef INFLATE_DISK_WINDOW
+        next = previous_byte(distance);
+        if (next < 0 || emit(next)) return -1;
+#else
         if (emit(gz.window[(gz.cursor - distance) & WINDOW_MASK])) return -1;
+#endif
     }
     return 0;
 }

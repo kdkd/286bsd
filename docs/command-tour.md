@@ -1034,8 +1034,9 @@ each binary's output path as a target.
 For a small text project, `shar project project/main.c > project.shar`
 generates a shell archive. Run `sh project.shar` in the destination
 directory to extract it.
-An optional `gunzip` build reads `.gz` and `.tar.gz` files using the
-expanded worker heap. [GCC IA-16 build instructions](ia16.md#decompress-gzip-archives)
+The optional `gunzip` decoder reads `.gz` and `.tar.gz` files. Choose a
+CF-backed history window for conventional-memory systems or a RAM-backed
+window for machines with extended memory. [GCC IA-16 build instructions](ia16.md#decompress-gzip-archives)
 Use `gzip -c notes.txt > notes.txt.gz` or
 `tar -cf - project | gzip -c > project.tar.gz` to create gzip files.
 The native encoder keeps a 256-byte window and runs in conventional RAM.

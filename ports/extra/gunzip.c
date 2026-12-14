@@ -7,6 +7,10 @@
 
 #include "inflate.inc"
 
+#ifndef HISTORY_PATH
+#define HISTORY_PATH "/usr/.gunzip-0000"
+#endif
+
 static int header_byte(void)
 {
     int byte = get_byte();
@@ -67,29 +71,48 @@ static int decompress(void)
         gz.cursor = gz.history = 0;
         gz.crc = UINT32_MAX;
         gz.size = 0;
+#ifdef INFLATE_DISK_WINDOW
+        gz.cached_page = -1;
+        if (inflate_member() || trailer_word(~gz.crc) || trailer_word(gz.size) ||
+            flush_output()) return -1;
+#else
         if (inflate_member() || trailer_word(~gz.crc) || trailer_word(gz.size)) return -1;
+#endif
         byte = get_byte();
     } while (byte >= 0);
     if (gz.read_error) return -1;
+#ifdef INFLATE_DISK_WINDOW
+    return 0;
+#else
     return flush_output();
+#endif
 }
 
 int main(int argc, char **argv)
 {
     int arg = 1, to_stdout = 0, result;
     const char *name = "standard input";
-    const char *option;
+#ifdef INFLATE_DISK_WINDOW
+    char history_path[] = HISTORY_PATH;
+    struct stream state;
+    unsigned pid;
+    int i;
 
-    for (; arg < argc && argv[arg][0] == '-' && argv[arg][1]; arg++) {
-        if (!strcmp(argv[arg], "--")) {
-            arg++;
-            break;
-        }
-        for (option = argv[arg] + 1; *option; option++) {
+    stream_state = &state;
+    memset(&state, 0, sizeof(state));
+    gz.literal.symbol = gz.literal_symbols;
+    gz.distance.symbol = gz.distance_symbols;
+#endif
+
+    while (arg < argc && argv[arg][0] == '-' && argv[arg][1]) {
+        const char *option = argv[arg++] + 1;
+
+        if (option[0] == '-' && !option[1]) break;
+        do {
             if (*option == 'c') to_stdout = 1;
             else if (*option == 't') gz.test = 1;
             else goto usage;
-        }
+        } while (*++option);
     }
     if (argc - arg > 1) goto usage;
     if (arg < argc && strcmp(argv[arg], "-")) {
@@ -101,6 +124,22 @@ int main(int argc, char **argv)
             return 1;
         }
     }
+#ifdef INFLATE_DISK_WINDOW
+    pid = getpid();
+    for (i = 2; i <= 5; i++) {
+        history_path[sizeof(history_path) - i] = '0' + (pid & 7);
+        pid >>= 3;
+    }
+    gz.history_fd = open(history_path, O_RDWR | O_CREAT | O_EXCL, 0600);
+    result = 1;
+    if (gz.history_fd < 0) {
+        fputs("gunzip: cannot open history file\n", stderr);
+    } else {
+        /* Keep the descriptor while making the scratch pathname invisible. */
+        if (!unlink(history_path)) result = decompress();
+        close(gz.history_fd);
+    }
+#else
     gz.window = malloc(WINDOW_SIZE);
     if (!gz.window) {
         fputs("gunzip: cannot allocate the 32 KiB history window\n", stderr);
@@ -109,6 +148,7 @@ int main(int argc, char **argv)
     }
     result = decompress();
     free(gz.window);
+#endif
     if (gz.fd > 0) close(gz.fd);
     if (result) fprintf(stderr, "gunzip: %s: invalid gzip stream or I/O error\n", name);
     return result != 0;
