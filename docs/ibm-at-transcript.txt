@@ -568,3 +568,29 @@ sub type=dir
 
 The HTTP home page returned status 200. The ATA driver reported zero
 transfer errors.
+
+File commands and buffered lam on the 6 MHz IBM AT
+
+C:\>ZBQNET.COM /B:9600 /I:ZBQNEW.IMG
+rootfs: ZBQNEW.IMG on DOS CF, read-only files loaded on demand
+at286% file -b /mnt/dos/PKZIP/PKUNZIP.EXE
+DOS MZ executable
+at286% od -An -tx1 -j0 -N2 /mnt/dos/PKZIP/PKUNZIP.EXE
+4d 5a
+at286% echo -n 286BSD | od -An -tx1 -j3 -N3
+42 53 44
+
+Selected output from a guest Telnet session after both source files
+were fetched and built on the AT.
+
+at286% time ./lam-old left.txt -s: right.txt > lam-old.txt
+real 24.31
+at286% cksum lam-old.txt
+606592678 29900 lam-old.txt
+at286% time ./lam left.txt -s: right.txt > lam.txt
+real 6.78
+at286% cksum lam.txt
+606592678 29900 lam.txt
+
+The old and buffered runs wrote 5,254 and 664 ATA sectors respectively.
+The driver reported zero ATA transfer errors.

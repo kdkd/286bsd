@@ -516,6 +516,26 @@ blocks took 0.36 seconds and returned the same byte and offsets. The
 new version also dumped 65,537 bytes with the correct final offset.
 Both runs reported zero ATA transfer errors.
 
+The latest staged XTIDE test booted `ZBQNET.COM /B:9600 /I:ZBQNEW.IMG`
+from FreeDOS. PKUNZIP unpacked the verified archive and `SPOOLGET /R`
+copied and checked the writable state. The `ZAQ` boot pair remains on
+the card. The running system reported source digest
+`f69ab60735d4d675c052151dcd6d1ca358269dc20653d69010958ebf29a86dd7`
+over serial and Telnet. Its clock was one second behind the bridge.
+
+On the serial console, `file` recognized PKUNZIP as a DOS MZ executable,
+and `od` read ranges from that file and from a pipe. The 100 KiB write
+pipeline took 3.37 seconds and returned the expected two checksums.
+The console also verified `vi -t`, the retained Lua demo, and restoration
+of an executable script with `tar`. The driver reported zero ATA transfer
+errors. A guest logged in over Telnet and the home page returned HTTP 200.
+
+The guest compiled both versions of `lam`. Joining two files into
+29,900 bytes took 24.31 seconds with the old version and 6.78 seconds
+with block input and output. The ATA write count fell from 5,254 sectors
+to 664. Both results had checksum `606592678`. The guest removed the
+test files afterward.
+
 ## Full native server rebuild
 
 The 6 MHz IBM AT rebuilt the server shell, kernel, and DOS repacker
