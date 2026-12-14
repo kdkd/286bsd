@@ -362,5 +362,9 @@
 -void	 terminate __P((int));
 --- a/egetopt.c
 +++ b/egetopt.c
-@@ -1,0 +1 @@
+@@ -42,4 +42,5 @@
+ #include <ctype.h>
 +#include <sys/cdefs.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
