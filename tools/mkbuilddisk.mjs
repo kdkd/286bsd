@@ -563,6 +563,8 @@ function writeSourceTree(fd, {
     hostPorts.add('/usr/src/ports/games/zrun-ia16.c');
     hostPorts.add('/usr/src/ports/extra/gzip.c');
     hostPorts.add('/usr/src/ports/extra/gunzip.c');
+    hostPorts.add('/usr/src/ports/extra/httpd.c');
+    hostPorts.add('/usr/src/ports/extra/httpfiles.c');
     hostPorts.add('/usr/src/ports/extra/inflate.inc');
     hostPorts.add('/usr/src/ports/extra/unzip.c');
   }
