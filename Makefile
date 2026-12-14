@@ -76,7 +76,7 @@ release:
 release-xtide:
 	MAKE="$(MAKE)" QEMU="$(QEMU)" NE2K_BASE="$(XTIDE_NE2K_BASE)" $(NODE) tools/release.mjs --xtide
 
-.PHONY: ia16-bc ia16-dc ia16-lua ia16-pathchk ia16-pr ia16-sort test-ia16-lua test-ia16-sort
+.PHONY: ia16-bc ia16-dc ia16-lua ia16-pathchk ia16-pr ia16-sort ia16-units test-ia16-lua test-ia16-sort
 ia16-bc: build/shell-cf-split.bin
 	$(MAKE) -f ports/bc/Makefile NODE="$(NODE)" NASM="$(NASM)"
 
@@ -100,6 +100,9 @@ ia16-pr: build/shell-cf-split.bin
 
 ia16-sort: build/shell-cf-split.bin
 	$(MAKE) -f ports/sort/Makefile NODE="$(NODE)" NASM="$(NASM)"
+
+ia16-units: build/shell-cf-split.bin
+	$(MAKE) -f ports/units/Makefile NODE="$(NODE)" NASM="$(NASM)"
 
 test-ia16-sort: ia16-sort
 	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \

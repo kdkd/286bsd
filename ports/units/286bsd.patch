@@ -1,0 +1,526 @@
+--- a/units.c
++++ b/units.c
+@@ -22,11 +22,13 @@
+ 
+ #include <ctype.h>
+ #include <err.h>
++#include <getopt.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+ #include <unistd.h>
+ 
++#include "number.h"
+ #include "pathnames.h"
+ 
+ #define VERSION "1.0"
+@@ -35,15 +37,20 @@
+ #define UNITSFILE _PATH_UNITSLIB
+ #endif
+ 
+-#define MAXUNITS 1000
++#define MAXUNITS 560
+ #define MAXPREFIXES 50
++#define MAXPREFIXCHAIN 8
+ 
+-#define MAXSUBUNITS 500
++#define MAXSUBUNITS 64
++#define MAXREDUCTIONS 768
++#define DATABASE_BYTES 12288
+ 
+ #define PRIMITIVECHAR '!'
+ 
+ char *powerstring = "^";
+ 
++static char database[DATABASE_BYTES + 1];
++
+ struct {
+ 	char *uname;
+ 	char *uval;
+@@ -81,9 +88,9 @@
+ 
+ 
+ void 
+-readerror(int linenum)
++readerror(const char *file, int linenum)
+ {
+-	warnx("error in units file '%s' line %d", UNITSFILE, linenum);
++	warnx("error in units file '%s' line %d", file, linenum);
+ }
+ 
+ 
+@@ -91,110 +98,79 @@
+ readunits(char *userfile)
+ {
+ 	FILE *unitfile;
+-	char line[80], *lineptr;
+-	int len, linenum, i;
++	char *line, *next, *name, *value;
++	size_t bytes;
++	int length, linenum = 0, i, prefix;
+ 
+-	unitcount = 0;
+-	linenum = 0;
+-
+-	if (userfile) {
+-		unitfile = fopen(userfile, "rt");
+-		if (!unitfile)
+-			errx(1, "unable to open units file '%s'", userfile);
+-	}
+-	else {
+-		unitfile = fopen(UNITSFILE, "rt");
+-		if (!unitfile) {
+-			char *direc, *env;
+-			char filename[1000];
+-			char separator[2];
+-
+-			env = getenv("PATH");
+-			if (env) {
+-				if (strchr(env, ';'))
+-					strcpy(separator, ";");
+-				else
+-					strcpy(separator, ":");
+-				direc = strtok(env, separator);
+-				while (direc) {
+-					strcpy(filename, "");
+-					strncat(filename, direc, 999);
+-					strncat(filename, "/",
+-					    999 - strlen(filename));
+-					strncat(filename, UNITSFILE,
+-					    999 - strlen(filename));
+-					unitfile = fopen(filename, "rt");
+-					if (unitfile)
+-						break;
+-					direc = strtok(NULL, separator);
+-				}
+-			}
+-			if (!unitfile)
+-				errx(1, "can't find units file '%s'", UNITSFILE);
+-		}
+-	}
+-	while (!feof(unitfile)) {
+-		if (!fgets(line, 79, unitfile))
+-			break;
++	if (!userfile)
++		userfile = UNITSFILE;
++	unitfile = fopen(userfile, "r");
++	if (!unitfile)
++		errx(1, "unable to open units file '%s'", userfile);
++	bytes = fread(database, 1, DATABASE_BYTES, unitfile);
++	if (ferror(unitfile))
++		errx(1, "unable to read units file '%s'", userfile);
++	if (bytes == DATABASE_BYTES && fgetc(unitfile) != EOF)
++		errx(1, "units file exceeds %d bytes", DATABASE_BYTES);
++	fclose(unitfile);
++	database[bytes] = 0;
++	for (line = database; line && *line; line = next) {
++		next = strchr(line, '\n');
++		if (next) *next++ = 0;
+ 		linenum++;
+-		lineptr = line;
+-		if (*lineptr == '/')
++		name = line + strspn(line, " \r\n\t");
++		if (!*name || *name == '/') continue;
++		length = strcspn(name, " \r\n\t");
++		value = name + length;
++		value += strspn(value, " \r\n\t");
++		prefix = name[length - 1] == '-';
++		if (!*value || (prefix && length == 1) || strlen(name) >= 79) {
++			readerror(userfile, linenum);
+ 			continue;
+-		lineptr += strspn(lineptr, " \n\t");
+-		len = strcspn(lineptr, " \n\t");
+-		lineptr[len] = 0;
+-		if (!strlen(lineptr))
+-			continue;
+-		if (lineptr[strlen(lineptr) - 1] == '-') { /* it's a prefix */
+-			if (prefixcount == MAXPREFIXES) {
++		}
++		name[length - prefix] = 0;
++		value[strcspn(value, "\r\n\t")] = 0;
++		if (prefix) {
++			for (i = 0; i < prefixcount; i++)
++				if (!strcmp(prefixtable[i].prefixname, name)) break;
++			if (i < prefixcount) {
++				warnx("redefinition of prefix '%s' on line %d ignored", name, linenum);
++			} else if (prefixcount == MAXPREFIXES) {
+ 				warnx("memory for prefixes exceeded in line %d", linenum);
+-				continue;
++			} else {
++				prefixtable[prefixcount].prefixname = name;
++				prefixtable[prefixcount++].prefixval = value;
+ 			}
+-			lineptr[strlen(lineptr) - 1] = 0;
+-			prefixtable[prefixcount].prefixname = dupstr(lineptr);
+-			for (i = 0; i < prefixcount; i++)
+-				if (!strcmp(prefixtable[i].prefixname, lineptr)) {
+-					warnx("redefinition of prefix '%s' on line %d ignored",
+-					    lineptr, linenum);
+-					continue;
+-				}
+-			lineptr += len + 1;
+-			if (!strlen(lineptr)) {
+-				readerror(linenum);
+-				continue;
+-			}
+-			lineptr += strspn(lineptr, " \n\t");
+-			len = strcspn(lineptr, "\n\t");
+-			lineptr[len] = 0;
+-			prefixtable[prefixcount++].prefixval = dupstr(lineptr);
+-		}
+-		else {		/* it's not a prefix */
+-			if (unitcount == MAXUNITS) {
++		} else {
++			for (i = 0; i < unitcount; i++)
++				if (!strcmp(unittable[i].uname, name)) break;
++			if (i < unitcount) {
++				warnx("redefinition of unit '%s' on line %d ignored", name, linenum);
++			} else if (unitcount == MAXUNITS) {
+ 				warnx("memory for units exceeded in line %d", linenum);
+-				continue;
++			} else {
++				unittable[unitcount].uname = name;
++				unittable[unitcount++].uval = value;
+ 			}
+-			unittable[unitcount].uname = dupstr(lineptr);
+-			for (i = 0; i < unitcount; i++)
+-				if (!strcmp(unittable[i].uname, lineptr)) {
+-					warnx("redefinition of unit '%s' on line %d ignored",
+-					    lineptr, linenum);
+-					continue;
+-				}
+-			lineptr += len + 1;
+-			lineptr += strspn(lineptr, " \n\t");
+-			if (!strlen(lineptr)) {
+-				readerror(linenum);
+-				continue;
+-			}
+-			len = strcspn(lineptr, "\n\t");
+-			lineptr[len] = 0;
+-			unittable[unitcount++].uval = dupstr(lineptr);
+ 		}
+ 	}
+-	fclose(unitfile);
+ }
+ 
+-void 
++static void
++releaseproduct(char **product)
++{
++	for (; *product; product++)
++		if (*product != NULLUNIT) free(*product);
++}
++
++static void
++releaseunit(struct unittype *unit)
++{
++	releaseproduct(unit->numerator);
++	releaseproduct(unit->denominator);
++}
++
++void
+ initializeunit(struct unittype * theunit)
+ {
+ 	theunit->factor = 1.0;
+@@ -208,7 +184,7 @@
+ 	char **ptr;
+ 
+ 	for (ptr = product; *ptr && *ptr != NULLUNIT; ptr++);
+-	if (ptr >= product + MAXSUBUNITS) {
++	if (ptr == product + MAXSUBUNITS - 1 && !*ptr) {
+ 		warnx("memory overflow in unit reduction");
+ 		return 1;
+ 	}
+@@ -226,7 +202,10 @@
+ 	int printedslash;
+ 	int counter = 1;
+ 
+-	printf("\t%.8g", theunit->factor);
++	char text[UNIT_NUMBER_BYTES];
++
++	unit_number_text(text, theunit->factor);
++	printf("\t%s", text);
+ 	for (ptr = theunit->numerator; *ptr; ptr++) {
+ 		if (ptr > theunit->numerator && **ptr &&
+ 		    !strcmp(*ptr, *(ptr - 1)))
+@@ -286,6 +265,7 @@
+ 	char *divider, *slash;
+ 	int doingtop;
+ 
++	if (!*toadd) return 0;
+ 	savescr = scratch = dupstr(toadd);
+ 	for (slash = scratch + 1; *slash; slash++)
+ 		if (*slash == '-' &&
+@@ -297,7 +277,7 @@
+ 		*slash = 0;
+ 	doingtop = 1;
+ 	do {
+-		item = strtok(scratch, " *\t\n/");
++		item = strtok(scratch, " *\t\r\n/");
+ 		while (item) {
+ 			if (strchr("0123456789.", *item)) { /* item is a number */
+ 				double num;
+@@ -305,19 +285,19 @@
+ 				divider = strchr(item, '|');
+ 				if (divider) {
+ 					*divider = 0;
+-					num = atof(item);
++					num = unit_number(item);
+ 					if (!num) {
+ 						zeroerror();
+-						return 1;
++						goto bad;
+ 					}
+ 					if (doingtop ^ flip)
+ 						theunit->factor *= num;
+ 					else
+ 						theunit->factor /= num;
+-					num = atof(divider + 1);
++					num = unit_number(divider + 1);
+ 					if (!num) {
+ 						zeroerror();
+-						return 1;
++						goto bad;
+ 					}
+ 					if (doingtop ^ flip)
+ 						theunit->factor /= num;
+@@ -325,10 +305,10 @@
+ 						theunit->factor *= num;
+ 				}
+ 				else {
+-					num = atof(item);
++					num = unit_number(item);
+ 					if (!num) {
+ 						zeroerror();
+-						return 1;
++						goto bad;
+ 					}
+ 					if (doingtop ^ flip)
+ 						theunit->factor *= num;
+@@ -347,9 +327,9 @@
+ 				}
+ 				for (; repeat; repeat--)
+ 					if (addsubunit(doingtop ^ flip ? theunit->numerator : theunit->denominator, item))
+-						return 1;
++						goto bad;
+ 			}
+-			item = strtok(NULL, " *\t/\n");
++			item = strtok(NULL, " *\t/\r\n");
+ 		}
+ 		doingtop--;
+ 		if (slash) {
+@@ -360,6 +340,9 @@
+ 	} while (doingtop >= 0);
+ 	free(savescr);
+ 	return 0;
++bad:
++	free(savescr);
++	return 1;
+ }
+ 
+ 
+@@ -395,8 +378,8 @@
+ 	while (*num && *den) {
+ 		comp = strcmp(*den, *num);
+ 		if (!comp) {
+-/*      if (*den!=NULLUNIT) free(*den);
+-      if (*num!=NULLUNIT) free(*num);*/
++			if (*den != NULLUNIT) free(*den);
++			if (*num != NULLUNIT) free(*num);
+ 			*den++ = NULLUNIT;
+ 			*num++ = NULLUNIT;
+ 		}
+@@ -419,18 +402,20 @@
+ static char buffer[100];	/* buffer for lookupunit answers with
+ 				   prefixes */
+ 
+-char *
+-lookupunit(char *unit)
++static char *
++lookupunit(char *unit, int prefixes)
+ {
+ 	int i;
+ 	char *copy;
++	size_t unit_length = strlen(unit);
+ 
++	if (!unit_length) return 0;
+ 	for (i = 0; i < unitcount; i++) {
+ 		if (!strcmp(unittable[i].uname, unit))
+ 			return unittable[i].uval;
+ 	}
+ 
+-	if (unit[strlen(unit) - 1] == '^') {
++	if (unit[unit_length - 1] == '^') {
+ 		copy = dupstr(unit);
+ 		copy[strlen(copy) - 1] = 0;
+ 		for (i = 0; i < unitcount; i++) {
+@@ -442,7 +427,7 @@
+ 		}
+ 		free(copy);
+ 	}
+-	if (unit[strlen(unit) - 1] == 's') {
++	if (unit[unit_length - 1] == 's') {
+ 		copy = dupstr(unit);
+ 		copy[strlen(copy) - 1] = 0;
+ 		for (i = 0; i < unitcount; i++) {
+@@ -452,7 +437,7 @@
+ 				return buffer;
+ 			}
+ 		}
+-		if (copy[strlen(copy) - 1] == 'e') {
++		if (*copy && copy[strlen(copy) - 1] == 'e') {
+ 			copy[strlen(copy) - 1] = 0;
+ 			for (i = 0; i < unitcount; i++) {
+ 				if (!strcmp(unittable[i].uname, copy)) {
+@@ -465,15 +450,17 @@
+ 		free(copy);
+ 	}
+ 	for (i = 0; i < prefixcount; i++) {
+-		if (!strncmp(prefixtable[i].prefixname, unit,
+-			strlen(prefixtable[i].prefixname))) {
+-			unit += strlen(prefixtable[i].prefixname);
+-			if (!strlen(unit) || lookupunit(unit)) {
+-				strcpy(buffer, prefixtable[i].prefixval);
+-				strcat(buffer, " ");
+-				strcat(buffer, unit);
++		size_t length = strlen(prefixtable[i].prefixname);
++		char *suffix;
++
++		if (length > unit_length || strncmp(prefixtable[i].prefixname, unit, length))
++			continue;
++		suffix = unit + length;
++		if (!*suffix || (prefixes && lookupunit(suffix, prefixes - 1))) {
++			if (snprintf(buffer, sizeof buffer, "%s %s",
++			    prefixtable[i].prefixval, suffix) < sizeof buffer)
+ 				return buffer;
+-			}
++			return 0;
+ 		}
+ 	}
+ 	return 0;
+@@ -494,7 +481,7 @@
+ #define ERROR 4
+ 
+ int 
+-reduceproduct(struct unittype * theunit, int flip)
++reduceproduct(struct unittype *theunit, int flip, int *steps)
+ {
+ 
+ 	char *toadd;
+@@ -511,13 +498,17 @@
+ 		for (;;) {
+ 			if (!strlen(*product))
+ 				break;
+-			toadd = lookupunit(*product);
++			toadd = lookupunit(*product, MAXPREFIXCHAIN);
+ 			if (!toadd) {
+ 				printf("unknown unit '%s'\n", *product);
+ 				return ERROR;
+ 			}
+ 			if (strchr(toadd, PRIMITIVECHAR))
+ 				break;
++			if (++(*steps) > MAXREDUCTIONS) {
++				warnx("unit reduction limit exceeded");
++				return ERROR;
++			}
+ 			didsomething = 1;
+ 			if (*product != NULLUNIT) {
+ 				free(*product);
+@@ -539,12 +530,14 @@
+ int 
+ reduceunit(struct unittype * theunit)
+ {
+-	int ret;
++	int ret, steps = 0;
+ 
+ 	ret = 1;
+ 	while (ret & 1) {
+-		ret = reduceproduct(theunit, 0) | reduceproduct(theunit, 1);
+-		if (ret & 4)
++		ret = reduceproduct(theunit, 0, &steps);
++		if (ret & ERROR) return 1;
++		ret |= reduceproduct(theunit, 1, &steps);
++		if (ret & ERROR)
+ 			return 1;
+ 	}
+ 	return 0;
+@@ -602,9 +595,13 @@
+ 		showunit(have);
+ 		showunit(want);
+ 	}
+-	else
+-		printf("\t* %.8g\n\t/ %.8g\n", have->factor / want->factor,
+-		    want->factor / have->factor);
++	else {
++		char product[UNIT_NUMBER_BYTES], quotient[UNIT_NUMBER_BYTES];
++
++		unit_number_text(product, have->factor / want->factor);
++		unit_number_text(quotient, want->factor / have->factor);
++		printf("\t* %s\n\t/ %s\n", product, quotient);
++	}
+ }
+ 
+ 
+@@ -621,8 +618,9 @@
+ main(int argc, char **argv)
+ {
+ 
+-	struct unittype have, want;
+-	char havestr[81], wantstr[81];
++	/* Keep the reduction tables off the small worker stack. */
++	static struct unittype have, want;
++	static char havestr[81], wantstr[81];
+ 	int optchar;
+ 	char *userfile = 0;
+ 	int quiet = 0;
+@@ -652,15 +650,17 @@
+ 	readunits(userfile);
+ 
+ 	if (optind == argc - 2) {
+-		strcpy(havestr, argv[optind]);
+-		strcpy(wantstr, argv[optind + 1]);
+ 		initializeunit(&have);
+-		addunit(&have, havestr, 0);
+-		completereduce(&have);
+ 		initializeunit(&want);
+-		addunit(&want, wantstr, 0);
+-		completereduce(&want);
++		if (strlen(argv[optind]) >= sizeof havestr ||
++		    strlen(argv[optind + 1]) >= sizeof wantstr)
++			errx(1, "unit expression is too long");
++		if (addunit(&have, argv[optind], 0) || completereduce(&have) ||
++		    addunit(&want, argv[optind + 1], 0) || completereduce(&want))
++			return 1;
+ 		showanswer(&have, &want);
++		releaseunit(&have);
++		releaseunit(&want);
+ 	}
+ 	else {
+ 		if (!quiet)
+@@ -676,8 +676,9 @@
+ 						putchar('\n');
+ 					exit(0);
+ 				}
+-			} while (addunit(&have, havestr, 0) ||
+-			    completereduce(&have));
++				if (!addunit(&have, havestr, 0) && !completereduce(&have)) break;
++				releaseunit(&have);
++			} while (1);
+ 			do {
+ 				initializeunit(&want);
+ 				if (!quiet)
+@@ -687,9 +688,12 @@
+ 						putchar('\n');
+ 					exit(0);
+ 				}
+-			} while (addunit(&want, wantstr, 0) ||
+-			    completereduce(&want));
++				if (!addunit(&want, wantstr, 0) && !completereduce(&want)) break;
++				releaseunit(&want);
++			} while (1);
+ 			showanswer(&have, &want);
++			releaseunit(&have);
++			releaseunit(&want);
+ 		}
+ 	}
+ 

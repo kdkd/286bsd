@@ -1,6 +1,6 @@
 286BSD 5.40 on the physical IBM AT
 
-Selected console output from separate serial sessions on 12 and 13 December 2026.
+Selected console output from serial and Telnet sessions on 12 through 14 December 2026.
 The loader and CF image use local test names. The release uses
 286NET.COM and 286NET.IMG.
 
@@ -657,3 +657,21 @@ at286% echo $?
 
 The test removed the downloaded interpreter and script after checking
 the result.
+
+FreeBSD 2.2.8 units with its original database
+
+GCC IA-16 built this 14,434-byte executable on the Mac. The IBM AT
+ran it over Telnet with the original unit definitions on CF.
+
+at286% md5 -q /usr/at-units-ia16
+d8cadb35211a8642335b1c082f8b5dba
+at286% /usr/at-units-ia16 -f /usr/at-units.lib "60 miles/hour" "km/hour"
+	* 96.56064
+	/ 0.010356187
+at286% printf '%s\n' foot meter inch cm | /usr/at-units-ia16 -q -f /usr/at-units.lib
+	* 0.3048
+	/ 3.2808399
+	* 2.54
+	/ 0.39370079
+at286% echo $?
+0
