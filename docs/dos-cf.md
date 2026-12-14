@@ -307,9 +307,12 @@ netmask 255.255.255.0"` in `/root/rc.conf`. Set
 `defaultrouter="192.0.2.1"` if the site needs a static gateway. Set
 `hostname` in the same file to name the system at boot.
 
-Packaged servers use `ntpdate pool.ntp.org` once after network setup.
-Set `ntpdate_enable=NO` in `/root/rc.conf` to skip the request or set
-`ntpdate_flags` to choose a server and optional port. Use
+Packaged servers run `ntpdate pool.ntp.org` after network setup and try
+`1.pool.ntp.org` if the first server fails. Set `ntpdate_enable=NO` in
+`/root/rc.conf` to skip clock sync. For a site-specific server and port,
+set `ntpdate_flags`. Set `ntpdate_fallback` to choose a second server
+and optional port, or to an empty string to disable the default fallback.
+When you set `ntpdate_flags`, a fallback requires `ntpdate_fallback`. Use
 `ntpdate -q pool.ntp.org` to check the server time. The clock uses UTC
 and whole seconds. The command uses one unauthenticated NTP reply.
 [NTP client protocol](https://www.rfc-editor.org/rfc/rfc5905.html)

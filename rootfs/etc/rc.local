@@ -1,6 +1,4 @@
-# Local startup commands run on the root console after /root/rc.
-# Create /root/rc.local to override this file on the read-only root.
-
+# Create /root/rc.local to override these startup commands.
 . /etc/rc.conf
 if test ! -f /root/rc.conf || . /root/rc.conf; then
     if test -n "${hostname-}"; then
@@ -16,7 +14,12 @@ if test ! -f /root/rc.conf || . /root/rc.conf; then
             route add default $defaultrouter
         fi
         if test "$ntpdate_enable" = YES && command -v ntpdate > /dev/null; then
-            ntpdate ${ntpdate_flags:-pool.ntp.org}
+            if test -z "${ntpdate_flags-}"; then
+                ntpdate_fallback=${ntpdate_fallback-1.pool.ntp.org}
+            fi
+            if ! ntpdate ${ntpdate_flags:-pool.ntp.org} && test -n "${ntpdate_fallback-}"; then
+                ntpdate $ntpdate_fallback
+            fi
         fi
     fi
     if test "${httpd_enable-}" = YES && command -v httpd > /dev/null; then
@@ -24,7 +27,7 @@ if test ! -f /root/rc.conf || . /root/rc.conf; then
     fi
 fi
 
-unset hostname network_interfaces ifconfig_ne0 defaultrouter ntpdate_enable ntpdate_flags httpd_enable httpd_port httpd_program
+unset hostname network_interfaces ifconfig_ne0 defaultrouter ntpdate_enable ntpdate_flags ntpdate_fallback httpd_enable httpd_port httpd_program
 
 if command -v syslogd > /dev/null; then
     syslogd &

@@ -12,6 +12,18 @@ const timeService = createSocket('udp4');
 timeService.bind(0, '127.0.0.1');
 await once(timeService, 'listening');
 const sourcePort = timeService.address().port;
+const unsyncedService = createSocket('udp4');
+unsyncedService.bind(0, '127.0.0.1');
+await once(unsyncedService, 'listening');
+const unsyncedQuery = '10.0.2.2 ' + unsyncedService.address().port;
+let unsyncedQueries = 0;
+unsyncedService.on('message', (request, origin) => {
+  ++unsyncedQueries;
+  const reply = Buffer.alloc(48);
+  reply[0] = 0xe4;
+  request.copy(reply, 24, 40);
+  unsyncedService.send(reply, origin.port, origin.address);
+});
 let tcpTime = '2040-02-29T08:07:06Z';
 let shortTime = false;
 const tcpTimeService = createServer(async (peer) => {
@@ -212,17 +224,28 @@ try {
   await local('mkdir -p /spool/bin', 'at286% ');
   await local('mv /spool/ntpdate /spool/bin/ntpdate', 'at286% ');
   await local('write /root/rc.conf ntpdate_flags="' + query.trim() + '"', 'at286% ');
+  await local('append /root/rc.conf ntpdate_fallback="' + unsyncedQuery + '"', 'at286% ');
   time = '2038-01-14T03:02:01Z';
   dropped = 1;
   await local('reboot', '2038-01-14 03:02:01 UTC', 30000);
   const serialAtBoot = serial;
   await local('date -u +%Y-%m-%d', '\r\n2038-01-14\r\n');
   assert.equal(queries, 11);
+  assert.equal(unsyncedQueries, 0);
   assert.match(serialAtBoot, /inet 10[.]0[.]2[.]15[\s\S]*2038-01-14 03:02:01 UTC/);
-  await local('write /root/rc.conf ntpdate_enable=NO', 'at286% ');
+  await local('write /root/rc.conf ntpdate_flags="' + unsyncedQuery + '"', 'at286% ');
+  await local('append /root/rc.conf ntpdate_fallback="' + query.trim() + '"', 'at286% ');
+  time = '2039-02-03T04:05:06Z';
+  const fallbackBoot = await local('reboot', '2039-02-03 04:05:06 UTC', 30000);
+  assert.match(fallbackBoot, /ntpdate: no valid reply[\s\S]*2039-02-03 04:05:06 UTC/);
+  await local('date -u +%Y-%m-%d', '\r\n2039-02-03\r\n');
+  assert.equal(queries, 12);
+  assert.equal(unsyncedQueries, 1);
+  await local('append /root/rc.conf ntpdate_enable=NO', 'at286% ');
   await local('reboot', '286BSD', 30000);
-  assert.equal(queries, 11);
-  console.log('Passed: default startup runs ntpdate after DHCP, retries a lost request, and honors the site opt-out.');
+  assert.equal(queries, 12);
+  assert.equal(unsyncedQueries, 1);
+  console.log('Passed: startup retries dropped requests, uses the fallback only after failure, and honors the site opt-out.');
   await local('write /root/fstab rootfs / cfroot ro 1 1', 'at286% ');
   await local('append /root/fstab missing /not-mounted ufs rw 0 0', 'at286% ');
   await local('reboot', 'Required filesystems unavailable. Single-user mode.', 30000);
@@ -247,6 +270,7 @@ try {
 } finally {
   socket?.destroy();
   timeService.close();
+  unsyncedService.close();
   tcpTimeService.close();
   qemu.kill();
   await closedQemu;

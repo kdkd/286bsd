@@ -7,19 +7,19 @@ SYNOPSIS
      ntpdate [-q] host [port]
 
 DESCRIPTION
-     Query one IPv4 NTP server and set the hardware clock to its reported
-     UTC time with whole-second precision. The default UDP port is 123.
-     Use -q to print the server time without changing the clock.
-     The client retries once if no reply arrives within 16 seconds.
+     Set the hardware clock to the server's UTC time in whole seconds.
+     The default port is UDP 123. Use -q to query without setting time.
+     The client retries once after 16 seconds without a reply.
 
-     Only the root console and its child processes can set the clock.
-     The accepted dates are 1980 through 2079.
+     The root console and its children can set dates from 1980 to 2079.
 
 EXAMPLE
-     After configuring the network, run ntpdate pool.ntp.org from the
-     root console. Packaged servers synchronize once after network
-     setup at startup. Set ntpdate_enable=NO in /root/rc.conf to skip
-     the request or set ntpdate_flags to change the host and port.
+     ntpdate pool.ntp.org
+
+     At startup, the server tries pool.ntp.org, then 1.pool.ntp.org if
+     needed. In /root/rc.conf, ntpdate_flags selects a primary host and
+     optional port. ntpdate_fallback selects a second host or disables
+     fallback when empty. ntpdate_enable=NO skips startup sync.
 
 SEE ALSO
      date(1)
