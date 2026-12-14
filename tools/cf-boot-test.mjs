@@ -7310,6 +7310,10 @@ async function checkWordSubstitution(serial) {
         '\r\nnested=[literal $HOME; echo blocked]\r\n');
       await command('INNER=$(false $(echo unused)); echo nested-status=$?', '\r\nnested-status=1\r\n');
       await command('INNER=`(false)`; echo group-status=$?', '\r\ngroup-status=1\r\n');
+      await command('INNER=$( (missing-command || echo recovered) ); echo "capture=$INNER"',
+        '\r\ncapture=recovered\r\n');
+      await command('INNER=$( (missing-command) 2>&1 ); echo "capture=$?:$INNER"',
+        '\r\ncapture=127:sh: command not found\r\n');
       await command(`sh -c 'case \`(needle=" "; set | grep needle) 2>&1\` in *needle*) echo grouped-case;; esac'`,
         '\r\ngrouped-case\r\n');
       await command('INNER=`(test -t 1 || echo pipe)`; echo "stdout=$INNER"', '\r\nstdout=pipe\r\n');

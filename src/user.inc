@@ -400,7 +400,12 @@ execute_line:
     jmp cmd_shell_exec
 %endif
 .unknown:
+%ifdef CF_COMMAND_OVERLAYS
+    mov si, U(unknown_msg)
+    call print_stderr
+%else
     say unknown_msg
+%endif
     mov ax, 127
     ret
 
