@@ -4,8 +4,13 @@ case_joined equ cc_source+SCRIPT_JOIN_SCRATCH_OFFSET
 long_assignment_text equ case_joined+CASE_JOIN_MAX+1
 %include "shell-vars.inc"
 overlay_function_store:
-    mov byte [U(var_export)], 0
-    jmp shell_store_var.lookup
+    ; A successful overlay load returns zero in AX.
+    mov [U(var_export)], al
+    push cx
+    call shell_store_var.lookup
+    pop bx
+    mov [bx], ax
+    ret
 %include "shell-glob.inc"
 %include "redirect-expand.inc"
 %include "substitute-parse.inc"

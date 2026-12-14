@@ -190,3 +190,4 @@ shell_import "files_IF_EXPECT_THEN", IF_EXPECT_THEN
 shell_import "files_IF_SKIP", IF_SKIP
 shell_import "files_script_input_snapshot", script_input_snapshot
 shell_import "files_PIPE_STATE_BYTES", PIPE_STATE_BYTES
+shell_import "files_script_results", script_results

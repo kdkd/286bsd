@@ -460,7 +460,9 @@ script_source_body:
     jmp cmd_shell.stream
 
 dot_depth db 0
+; The subshell frame saves these two flags together.
 dot_exit db 0
+functions_defined db 0
 
 script_ram_chunk:
     mov si, [U(src_handle)]

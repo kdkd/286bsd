@@ -81,7 +81,7 @@ overlay_subshell_save:
 subshell_child_environment:
     xor ax, ax
     mov [U(script_group_scope)], al
-    mov [U(dot_exit)], al
+    mov [U(dot_exit)], ax
     mov [U(eval_return_pending)], al
     mov [U(script_arg_bytes)], ax
     mov [U(script_arg_reserved)], ax
@@ -226,7 +226,7 @@ subshell_fields:
     dw U(script_active), 2
     dw U(script_group_scope), 1
     dw U(script_exit_trap), 1
-    dw U(dot_exit), 1
+    dw U(dot_exit), 2
     dw U(eval_return_pending), 1
     dw U(last_background_pid), 2
     dw U(pipe_length), PIPE_STATE_BYTES

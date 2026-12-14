@@ -140,7 +140,7 @@ overlay_function_collect:
     pop di
     pop si
 .copy:
-    cmp di, U(var_value)+FILE_CAPACITY
+    cmp di, U(var_value)+SHELL_VALUE_BYTES-1
     jae .invalid
     lodsb
     test al, al
@@ -159,6 +159,7 @@ overlay_function_collect:
     stosb
 .finish:
     mov byte [di], 0
+    mov cx, U(last_status)
     mov bx, [U(script_depth)]
     test bx, bx
     jz .store
@@ -166,6 +167,7 @@ overlay_function_collect:
     jnz .invalid
     test byte [U(script_arms)+bx-2], IF_SKIP
     jnz .skipped
+    lea cx, [U(script_results)+bx-2]
 .store:
     mov byte [U(functions_defined)], 1
     jmp function_store
@@ -374,5 +376,5 @@ function_continued db 0
 function_document db 0
 function_blocks db 0
 function_delimiter times FILE_NAME db 0
-function_body_error db "sh: invalid function body or over 511 bytes",13,10,0
+function_body_error db "sh: invalid function body or over 719 bytes",13,10,0
 function_runtime_error db "sh: no space to call the function",13,10,0

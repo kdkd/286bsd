@@ -183,7 +183,6 @@ startup_path db "/root/rc",0
 %endif
 %endif
 %ifdef CF_COMMAND_OVERLAYS
-functions_defined db 0
 shell_var_segment dw 0x17
 shell_var_base dw U(shell_vars)
 subshell_bank_depth db 0

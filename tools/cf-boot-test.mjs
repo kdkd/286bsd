@@ -11483,6 +11483,8 @@ async function checkShellFunctions(serial) {
   const clean = readFileSync(disk);
   const script = join(scratch, 'functions.sh');
   const broken = join(scratch, 'bad-function.sh');
+  const large = join(scratch, 'large-function.sh');
+  const excessive = join(scratch, 'excess-function.sh');
   writeFileSync(script, [
     'step () { shift; echo "step:$#:$1"; return 7; }',
     'work ()', '{',
@@ -11493,6 +11495,9 @@ async function checkShellFunctions(serial) {
     'type work', 'command -v work',
     'work "two words" next', 'echo "outer:$?:$#:$1:$result"',
     'type skipped', 'echo "skipped-status:$?"',
+    'if true; then', '  false', '  branch () { :; }', 'fi', 'echo "branch-result:$?"',
+    "sh -c 'command -v work'", 'echo "child-result:$?"',
+    'command -v work', 'echo "parent-result:$?"',
     'reader () { cat; }', 'producer () { echo inside pipe; }',
     'document () {', "  cat <<'STOP'", '}', '$1', 'STOP', '}',
     'echo piped | reader', 'producer | grep pipe', 'document literal',
@@ -11501,14 +11506,24 @@ async function checkShellFunctions(serial) {
     'echo one', 'command echo builtin', 'command echo functions-done', '',
   ].join('\n'));
   writeFileSync(broken, 'bad () {\necho unreachable\n');
+  const comments = ('# ' + 'a'.repeat(97) + '\n').repeat(6);
+  const marker = 'echo long-function-ran\n';
+  const finalComment = '#'.padEnd(719 - comments.length - marker.length - 1, 'b');
+  const body = comments + finalComment + '\n' + marker;
+  assert.equal(Buffer.byteLength(body), 719);
+  writeFileSync(large, 'body () {\n' + body + '}\nbody\n');
+  writeFileSync(excessive, 'body () {\n' + body.slice(0, -1) + ' \n}\nbody\n');
   try {
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'functions.sh', script]);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-function.sh', broken]);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'large-function.sh', large]);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'excess-function.sh', excessive]);
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
       const output = await command('sh /usr/functions.sh caller', '\r\nfunctions-done\r\n');
       for (const line of ['work is a shell function', 'work', 'inside:2:two words:/usr/functions.sh',
         'step:1:two', 'step-exit:7:two words', 'outer:17:1:caller:kept', 'skipped-status:1',
+        'branch-result:0', 'child-result:1', 'parent-result:0',
         'piped', 'inside pipe', '$1', 'shadow:one', 'builtin']) {
         assert.ok(output.includes('\r\n' + line + '\r\n'), output);
       }
@@ -11517,6 +11532,10 @@ async function checkShellFunctions(serial) {
       assert.doesNotMatch(output, /unreachable|No such file/);
       const malformed = await command('sh /usr/bad-function.sh', 'sh: invalid function body');
       assert.doesNotMatch(malformed, /unreachable/);
+      await command('echo $?', '\r\n2\r\n');
+      await command('sh /usr/large-function.sh', '\r\nlong-function-ran\r\n');
+      const overflow = await command('sh /usr/excess-function.sh', 'sh: invalid function body or over 719 bytes');
+      assert.doesNotMatch(overflow, /long-function-ran/);
       await command('echo $?', '\r\n2\r\n');
       await command('type work', 'work: not found');
     });
