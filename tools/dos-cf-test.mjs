@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import {
   bootMax, checksumWords, groupFiles, groupSectors, moveChecksumOffset, moveLba, moveMagic, netCatalogLba, netRuntimeLba, sectorBytes,
-  rootLba, shellBinary, shellEnd, shellLba, spoolLba, wideGroupCount, wideVolumeSectors,
+  priorMaxVolumeSectors, rootLba, shellBinary, shellEnd, shellLba, spoolLba, wideGroupCount, wideVolumeSectors,
 } from './cf-layout.mjs';
 import { overlayFiles } from './cf-repack.mjs';
 import { makeZStory, storyTitle, storyLine, storySignal } from './z-story.mjs';
@@ -45,7 +45,8 @@ const bootstrapKernel = process.env.BSD286_DOS_BOOTSTRAP_KERNEL || loader;
 const listing = net ? 'build/kernel-cf-split.lst' : 'build/kernel-at-vt-cf-split.lst';
 const shell = net ? 'build/shell-cf-split.bin' : 'build/shell-at-cf-split.bin';
 const partitionStart = 63;
-const sectors = 128 * 16 * 63;
+const cylinders = 160;
+const sectors = cylinders * 16 * 63;
 const dosOffset = partitionStart * sectorBytes;
 const fatImage = disk + '@@' + dosOffset;
 const prompt = 'at286% ';
@@ -139,7 +140,7 @@ async function boot(stage, check, ram = '1M', driveImage = disk, alternateSerial
 
 function formatDisk() {
   const mbr = Buffer.alloc(sectorBytes);
-  mbr.set([0x80, 1, 1, 0, 0x0e, 15, 63, 127], 446);
+  mbr.set([0x80, 1, 1, 0, 0x0e, 15, 63, cylinders - 1], 446);
   mbr.writeUInt32LE(partitionStart, 454);
   mbr.writeUInt32LE(sectors - partitionStart, 458);
   mbr.writeUInt16LE(0xaa55, 510);
@@ -663,8 +664,8 @@ async function checkSpoolPortUpdate(saved, input, program) {
   ]);
   const current = join(scratch, 'updated-current.img');
   run('mcopy', ['-i', fatImage, '::' + imageName, current]);
-  // The old release ended 256 sectors earlier, beyond its writable area.
-  const previousBytes = readFileSync(current).subarray(0, releaseBytes.length - 256 * sectorBytes);
+  // The previous release's shorter volume contains the same writable area.
+  const previousBytes = readFileSync(current).subarray(0, priorMaxVolumeSectors * sectorBytes);
   assert.ok(previousBytes.length >= wideVolumeSectors * sectorBytes);
   writeFileSync(current, previousBytes);
   run('mcopy', ['-o', '-i', fatImage, current, '::' + imageName]);
