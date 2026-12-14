@@ -3651,6 +3651,7 @@ async function checkExpandedShellVars(serial) {
             await command('V' + String(n).padStart(2, '0') + '=' + 'x'.repeat(140), prompt);
           }
           await command('OPTION=prev OPTARG=prior', prompt);
+          await fillShellVariables(command);
           await command('getopts a: OPTION -a ' + 'y'.repeat(130), 'sh: variable table is full');
           await command('echo "$?:$OPTION:$OPTARG:${#V26}"', '\r\n1:prev:prior:140\r\n');
         }
@@ -7724,16 +7725,23 @@ async function checkForScripts(serial) {
     'echo "active=$outer:$n:$inner"', 'done', 'break', 'echo skipped', 'done',
     'done', 'echo nested-complete', '',
   ].join('\r\n');
+  const names = Array.from({ length: 22 }, (_, index) => 'option' + String(index).padStart(2, '0'));
+  const longList = [
+    'COUNT=0', 'for NAME in ' + names.slice(0, 12).join(' ') + ' \\',
+    '  ' + names.slice(12).join(' '), 'do',
+    '  COUNT=$((COUNT+1))', 'done', 'echo "long-list:$COUNT:$NAME"', '',
+  ].join('\r\n');
   const files = [
     ['iterate.sh', script],
     ['inline-loop.sh', inline],
     ['for-eval.sh', multilineEval],
     ['for-nested.sh', nested],
+    ['for-long-list.sh', longList],
     ['for-bad.sh', 'for x in one\necho skipped\ndone\n'],
     ['for-skipped-bad.sh', 'if false; then\nfor 9bad in one; do\necho skipped\ndone\nfi\n'],
     ['for-break.sh', 'if true; then\nbreak\necho skipped\nfi\n'],
     ['while-bad.sh', 'while true\necho skipped\ndone\n'],
-    ['overfull-for.sh', `VALUES="${'x'.repeat(100)}\n${'y'.repeat(60)}"\nfor item in $VALUES; do\necho skipped\ndone\n`],
+    ['overfull-for.sh', `VALUES="${Array(6).fill('x'.repeat(90)).join('\n')}"\nfor item in $VALUES; do\necho skipped\ndone\n`],
   ];
   for (const [name, contents] of files) {
     writeFileSync(input, contents);
@@ -7771,7 +7779,8 @@ async function checkForScripts(serial) {
       ['left', 'right'].map(inner => 'active=' + word + ':2:' + inner));
     assert.ok(nestedOutput.includes('\r\n' + expectedNested.join('\r\n') + '\r\n'), nestedOutput);
     assert.doesNotMatch(nestedOutput, /\r\nskipped\r\n|invalid or incomplete/);
-    for (const [name] of files.slice(4)) {
+    await command('sh /spool/for-long-list.sh', '\r\nlong-list:22:option21\r\n');
+    for (const [name] of files.slice(5)) {
       const failure = await command('sh /spool/' + name, 'invalid or incomplete if block');
       assert.doesNotMatch(failure, /\r\nskipped\r\n/);
       await command('echo $?', '\r\n2\r\n');

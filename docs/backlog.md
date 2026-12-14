@@ -184,7 +184,8 @@
   It runs the multiline `LINENO` test and skips its fallback brace
   group. With 8 MiB in QEMU, the 8192-byte variable table holds the
   option defaults while `configure --help` parses its arguments.
-  The script reaches the directory-option validation loop.
+  The directory-option validation loop reads all 22 names from a
+  continued `for` header.
 - Evaluate rsync and a small OpenSSL build after the toolchain can link
   larger programs. Measure cryptography and transfers on a physical 286.
 - Test DOS memory reclamation on physical AT systems with resident

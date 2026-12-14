@@ -73,7 +73,7 @@ loop_open:
     call skip_spaces
     call shell_expand_for
     jc .expand_failed
-    mov si, U(shell_expanded)
+    mov si, U(for_expanded_words)
     mov bx, U(for_word_list)
 .word:
     call skip_spaces

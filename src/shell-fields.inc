@@ -1,21 +1,25 @@
+%define FOR_EXPANDED_BYTES 512
+for_expanded_words equ cc_source+FOR_EXPANDED_BYTES
+
 ; Inspect IFS before expanding a for-list. Copy it because assignment
 ; expansions can move the packed variable records during the same list.
 shell_expand_for:
     push si
     mov si, U(shell_ifs_name)
     call shell_find_var_named
-    jc .default
+    jc .expand
     call shell_record_value
     mov di, U(var_input)
     call copy_string
     inc byte [U(shell_split_ifs)]
+.expand:
     pop si
-    call shell_expand
+    mov di, U(for_expanded_words)
+    mov ax, U(for_expanded_words)+FOR_EXPANDED_BYTES-1
+    xor dx, dx
+    call shell_expand_into
     mov byte [U(shell_split_ifs)], 0
     ret
-.default:
-    pop si
-    jmp shell_expand
 
 ; Use unquoted spaces to delimit fields. Escape literal whitespace and
 ; quote characters so the normal argument reader preserves their bytes.

@@ -57,11 +57,10 @@ A brace or parenthesized group can supply the first stage of a
 pipeline. Use simple commands inside that group. The pipe collects
 standard output by default. Use 2>&1 after the group to collect both
 streams. In scripts, a command after |, &&, or || can start on a new
-line, including when a comment follows the operator. A continued command
-line can contain up to 255 bytes. Each individual command can contain up
-to 159 bytes. A continued case pattern line can contain up to 1023 bytes.
-In for lists, IFS controls how unquoted variable values split into words.
-Quoted values and literal words keep their spelling.
+line, including after a comment. Continued lines hold 255 bytes,
+individual commands 159 bytes, and continued case patterns 1023 bytes.
+In for lists, IFS splits unquoted values into words. Quoted and literal
+words keep their spelling. Expanded lists hold up to 511 bytes.
 Scripts can nest up to eight if, case, for, while, or until blocks.
 In a script, case and its arms can share a line.
 For example, case "$1" in (at) echo AT;; (*) echo unknown;; esac.
@@ -119,8 +118,8 @@ regardless of PATH. Explicit paths are also accepted. For example,
 command -pv cc finds the bundled compiler even with an empty PATH.
 Run set with no arguments to print shell variables as sorted, quoted
 assignments. Use set > FILE and later . FILE to restore their values.
-Each terminal has space for 4 KiB of variable records when enough extended
-memory is available, or 1,280 bytes in conventional memory.
+Variable records use 8 KiB in large banks, 4 KiB in smaller banks,
+or 1268 bytes in conventional memory.
 
 Use time PIPELINE to report elapsed seconds to standard error in
 hundredths. The pipeline keeps its exit status.

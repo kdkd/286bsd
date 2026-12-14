@@ -216,6 +216,9 @@ shell_workspace
     %if U(cc_array_table_end) > CF_CC_LIBRARY_ADDR
         %error Compiler symbols exceed the translation unit workspace
     %endif
+    %if U(script_loop_words)+FOR_EXPANDED_BYTES > 65535
+        %error Spilled for-loop cursor exceeds the shell segment
+    %endif
     %if CF_CC_LIBRARY_ADDR+CF_CC_LIBRARY_BYTES > U(root_buffer_a)+root_buffer_bytes || shell_cc_library_overlay_end-shell_cc_library_overlay > CF_CC_LIBRARY_BYTES
         %error Compiler library overlay exceeds the root read buffer
     %endif
