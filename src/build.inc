@@ -1091,7 +1091,9 @@ make_world db "world",0
 make_bootstrap db "bootstrap",0
 make_bootstrap_space db "bootstrap ",0
 make_bootstrap_space_end:
+%ifndef CF_COMMAND_OVERLAYS
 bootstrap_output db "/usr/obj/FULL286.COM",0
+%endif
 make_buildworld db "buildworld",0
 make_buildkernel db "buildkernel",0
 make_kernel db "kernel",0
@@ -1112,7 +1114,9 @@ make_file_option db "-f ",0
 %endif
 built_world db "Built userland targets",13,10,0
 linked_msg db "Linked "
+%ifndef CF_COMMAND_OVERLAYS
 kernel_output db "/usr/obj/286BSD.COM",0
+%endif
 asm_lineno dw 0
 asm_scan dw 0
 asm_start dw 0

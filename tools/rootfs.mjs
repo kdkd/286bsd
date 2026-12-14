@@ -278,8 +278,21 @@ function assembly(resident = false) {
     }
     return { values: bytes, prefixed: true };
   }
+  // Reuse the catalog pathname where the shell also needs a plain string.
+  const homes = [
+    ['root', '/root'], ['guest', '/home/guest'], ['games', '/home/games'], ['operator', '/home/operator'],
+  ];
+  const sharedPaths = [
+    ...homes.map(([account, path]) => ['home_' + account, path]),
+    ['tmp_dir', '/tmp'], ['null_path', '/dev/null'], ['syslog_path', '/var/log/messages'],
+    ['kernel_output', '/usr/obj/286BSD.COM'], ['bootstrap_output', '/usr/obj/FULL286.COM'],
+  ];
+  const pathLabels = new Map(sharedPaths.map(([label, path]) => [path, label]));
+  const accountLabels = new Map(homes.map(([account, path]) => [path, 'account_' + account]));
+  const prefixLabels = new Map([['/usr/bin/', 'command_list_usrbin'], ['/dev/', 'tty_prefix']]);
   const paths = nodes.map(({ name, atPath, prefix }) => {
-    const normal = packedName(name, prefix);
+    const normal = pathLabels.has(name) ? { values: [JSON.stringify(name), 0], prefixed: false } :
+      packedName(name, prefix);
     const at = atPath && packedName(atPath, prefix);
     if (at && at.prefixed !== normal.prefixed) throw new Error('AT pathname changes the encoding class');
     return { normal, at };
@@ -357,9 +370,14 @@ function assembly(resident = false) {
     }),
     `system_manual_prefix db ${JSON.stringify(manualPrefix)},0`,
     `system_manual_section equ ${manualPrefix.length - 2}`,
-    ...systemPrefixes.flatMap((prefix, index) =>
-      index >= manualSuffixes.length && !systemPrefixes.some(other => other.length > prefix.length && other.endsWith(prefix)) ?
-        [`system_prefix_${index}: db ${JSON.stringify(prefix)},0`] : []),
+    ...systemPrefixes.flatMap((prefix, index) => {
+      const label = prefixLabels.get(prefix);
+      if (index < manualSuffixes.length || systemPrefixes.some(other => other.length > prefix.length && other.endsWith(prefix))) {
+        if (label) throw new Error('Prefix alias needs a literal string: ' + prefix);
+        return [];
+      }
+      return [...(label ? [`${label}:`] : []), `system_prefix_${index}: db ${JSON.stringify(prefix)},0`];
+    }),
     '%if $-system_manual_prefix > 256', '    %error System path prefixes exceed one byte', '%endif',
   ]));
   function pathLabel(path) {
@@ -376,8 +394,17 @@ function assembly(resident = false) {
     out.push('%macro rootfs_data 0');
     for (const [index, node] of nodes.entries()) {
       if (payloadSet.has(node) && !commandPaths.has(node.name)) continue;
-      const { feature } = node;
+      const { feature, name } = node;
       const { normal, at } = paths[index];
+      const shared = pathLabels.get(name);
+      if (shared) out.push(`${shared}:`);
+      const account = accountLabels.get(name);
+      if (account) {
+        const start = name.lastIndexOf('/') + 1;
+        out.push(`fs_path_${index}: db ${JSON.stringify(name.slice(0, start))}`,
+          `${account}: db ${JSON.stringify(name.slice(start))},0`);
+        continue;
+      }
       const entry = `fs_path_${index}: db ${normal.values.join(',')}`;
       const variants = at ? variant('NO_NIC', [`fs_path_${index}: db ${at.values.join(',')}`], [entry]) : [entry];
       out.push(...variant(feature === 'CF_NATIVE_SOCKETS' ? feature : null, variants));

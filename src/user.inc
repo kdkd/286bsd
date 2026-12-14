@@ -1461,7 +1461,9 @@ prompt_text db "at286% ",0
 %ifndef CF_COMMAND_OVERLAYS
 uname_data
 %endif
+%ifndef CF_COMMAND_OVERLAYS
 tty_prefix db "/dev/",0
+%endif
 %ifdef NO_NIC
 tty_virtual db "ttyv",0
 %else
@@ -1475,6 +1477,7 @@ account_table:
     dw U(account_games),U(home_games),GAMES_UID,GAMES_GID
     dw U(account_operator),U(home_operator),OPERATOR_UID,OPERATOR_GID
 account_table_end:
+%ifndef CF_COMMAND_OVERLAYS
 home_root db '/'
 account_root db "root",0
 home_guest db "/home/"
@@ -1483,6 +1486,7 @@ home_games db "/home/"
 account_games db "games",0
 home_operator db "/home/"
 account_operator db "operator",0
+%endif
 job_stopped db "^Z",13,10,"Stopped",13,10,0
 flag_background db "&",0
 spin_started db "started PID ",0

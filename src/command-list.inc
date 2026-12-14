@@ -271,6 +271,8 @@ command_list_raw:
 .done:
     ret
 
+%ifndef CF_COMMAND_OVERLAYS
 command_list_usrbin db "/usr/bin/",0
+%endif
 command_list_write db "write",0
 command_list_append db "append",0

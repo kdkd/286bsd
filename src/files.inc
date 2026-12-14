@@ -1042,10 +1042,14 @@ print_space:
     jmp print_char
 
 binary_name db "a.out",0
+%ifndef CF_COMMAND_OVERLAYS
 tmp_dir db "/tmp",0
 null_path db "/dev/null",0
+%endif
 motd_path db "/etc/motd",0
+%ifndef CF_COMMAND_OVERLAYS
 syslog_path db "/var/log/messages",0
+%endif
 no_file db "No such file",13,10,0
 no_file_end:
 not_dir db "Not a directory",13,10,0
