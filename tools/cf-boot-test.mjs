@@ -1836,8 +1836,9 @@ async function checkLongIdentifiers(command) {
 async function checkCompoundAssignments(command) {
   const source = '/spool/compound.c';
   const lines = [
-    'int total=5, negative=-13;',
+    'int total=5, negative=-13, calls=0;',
     'int adjust(int step){total += step; return 7;}',
+    'int slot(void){calls++; return 1;}',
     'int main(void){int x=20, i, words[6]; char bytes[5]; char *p=bytes; int *q=words;',
     'x += adjust(3)+2; x -= 4; x *= 3; x /= 5; x %= 7;',
     'x |= 8; x ^= 3; x &= 6;',
@@ -1847,6 +1848,12 @@ async function checkCompoundAssignments(command) {
     'p += adjust(0)-5; *p=67; p -= -2; *p=69;',
     'for(i=0;i<6;q+=2){*q=i; i+=2;} q -= 2;',
     'if(bytes[2]!=67 || bytes[4]!=69 || words[2]!=2 || *q!=4) return 2;',
+    'p[-2] |= adjust(0)+25; *p ^= 7; q[-2] += 40; *q &= 5;',
+    'if(bytes[2]!=99 || bytes[4]!=66 || words[2]!=42 || *q!=4) return 3;',
+    'q[-1]=9; q[-slot()] += adjust(0);',
+    'if(calls!=1 || q[-1]!=16) return 4;',
+    'q[-slot()] *= 3; q[-1] /= 2; *p %= 16;',
+    'if(calls!=2 || q[-1]!=24 || *p!=2) return 5;',
     'return x+total;}',
   ];
   for (const [index, line] of lines.entries()) {
@@ -1859,7 +1866,7 @@ async function checkCompoundAssignments(command) {
   await command('cc ' + source, 'unsupported syntax');
   await command('echo $?', '\r\n1\r\n');
   await command('rm ' + source, prompt);
-  console.log('Passed: native compound assignments handle scalars, local pointers, helper calls, and loop steps.');
+  console.log('Passed: native compound assignments handle scalars, pointer subscripts and dereferences, helper calls, and loop steps.');
 }
 
 async function checkAssignmentValues(command) {

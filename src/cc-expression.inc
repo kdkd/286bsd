@@ -1287,7 +1287,8 @@ cc_compound_opcode:
 
 cc_compound_rhs:
     call cc_compound_opcode
-    jc .done
+    jc cc_compound_evaluate.done
+cc_compound_evaluate:
     call cc_room
     jc .done
     push ax

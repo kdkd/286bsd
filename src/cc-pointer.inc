@@ -348,8 +348,21 @@ cc_write_pointee:
     stosb
     mov bx, U(token_equals)
     call cc_token
+    jnc .value
+    cmp byte [si+1], '='
+    jne .error
+    call cc_compound_opcode
     jc .error
+    test al, CC_COMPOUND_TERM
+    jnz .term
+    pop dx
+    and dl, 1                   ; Keep the byte or word bit from MOV.
+    dec al                     ; The table holds the word encoding.
+    or dl, al
+    push dx
+.value:
     call cc_expression
+.store:
     jc .error
     call cc_room
     jc .error
@@ -358,6 +371,16 @@ cc_write_pointee:
     pop ax
     stosw
     jmp cc_end_statement
+.term:
+    pop dx
+    push dx
+    push ax
+    test dl, 1
+    call cc_read_pointee
+    pop ax
+    jc .error
+    call cc_compound_evaluate
+    jmp .store
 .error:
     pop ax
     jmp cc_call_error
