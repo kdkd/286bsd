@@ -1571,18 +1571,31 @@ async function checkSyslog() {
   const net = await consoleCommand('ifconfig ne0', 'ether');
   guestIp.set(net.match(/\binet ([\d.]+) netmask/)[1].split('.').map(Number));
   guestMac = Buffer.from(net.match(/ether ([0-9a-f:]+)/)[1].replaceAll(':', ''), 'hex');
-  if (testSyslog === 'build') {
+  const archive = testSyslog === 'archive';
+  if (testSyslog === 'build' || archive) {
     await consoleCommand('srcmount', 'Mounted read-only /usr/src overlay');
     await consoleCommand('mkdir /spool/bin', 'at286% ');
     await consoleCommand('make -f /usr/src/ports/extra/Makefile.cf /spool/bin/syslogd', 'cc: wrote /spool/bin/syslogd');
+  }
+  if (archive) {
+    await consoleCommand('make -f /usr/src/ports/extra/Makefile.cf /spool/bin/dd', 'cc: wrote /spool/bin/dd');
+    await consoleCommand('/spool/bin/dd if=/dev/zero of=/usr/network.log bs=260 count=63 status=none', 'at286% ');
+    await consoleCommand('wc -c /usr/network.log', '\r\n16380 /usr/network.log\r\n');
+    await consoleCommand('write /usr/network.log.0 obsolete log', 'at286% ');
   }
   const listeners = await consoleCommand('netstat', 'at286% ');
   let pid;
   if (listeners.includes('udp   *.514')) {
     const jobs = await consoleCommand('jobs', 'syslogd');
     pid = jobs.match(/\r\n(\d+) ttyv0 [RSW] +syslogd\r\n/)[1];
-  } else {
-    const start = await consoleCommand('/spool/bin/syslogd &', 'started PID');
+    if (archive) {
+      await consoleCommand('kill ' + pid, 'at286% ');
+      pid = undefined;
+    }
+  }
+  if (!pid) {
+    const options = archive ? ' -o /usr/network.log' : '';
+    const start = await consoleCommand('/spool/bin/syslogd' + options + ' &', 'started PID');
     pid = start.match(/started PID (\d+)/)[1];
   }
   const idle = await consoleCommand('top -b -d 2 -s 1', 'syslogd');
@@ -1606,6 +1619,12 @@ async function checkSyslog() {
   sendUdp(Buffer.from('<13>long ' + 'x'.repeat(497)), 514, 39000, from);
   await consoleCommand('sleep 1', 'at286% ');
   await consoleCommand('tail -n 1 /var/log/messages', record + '\r\n');
+  if (archive) {
+    const previous = execFileSync('cksum', { input: Buffer.alloc(16380), encoding: 'ascii' }).trim();
+    await consoleCommand('cksum /usr/network.log.0', previous + ' /usr/network.log.0');
+    await consoleCommand('tail -n 2 /usr/network.log', remote + '<34>daemon????end\r\n' + record + '\r\n');
+    console.log('Passed: syslogd resumed with an open log, rotated it, and preserved the previous log bytes.');
+  }
   await consoleCommand('kill ' + pid, 'at286% ');
   const sockets = await consoleCommand('netstat', 'at286% ');
   assert.ok(!sockets.includes('udp   *.514'));

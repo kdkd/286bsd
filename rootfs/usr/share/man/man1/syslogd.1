@@ -4,19 +4,19 @@ NAME
      syslogd - receive and record UDP syslog messages
 
 SYNOPSIS
-     syslogd
+     syslogd [-o LOGFILE]
 
 DESCRIPTION
-     The default /etc/rc.local starts syslogd on server images that
-     include it. Use /root/rc.local to set site startup commands.
+     Run as root to listen on UDP port 514. Records hold the sender's
+     IPv4 address and up to 72 characters total. Nonprintable bytes
+     appear as question marks. Read recent entries with
+     tail -f /var/log/messages.
 
-     Run syslogd as root to listen on UDP port 514. A log record
-     includes the sender's IPv4 address and message text and is
-     limited to 72 characters. Nonprintable bytes appear as
-     question marks.
+     -o appends received records to a writable file. At 16 KiB it
+     moves the file to LOGFILE.0 and starts a new one.
 
-     The kernel saves the eight latest log entries on CF. Use
-     tail -f /var/log/messages to read the log as messages arrive.
+     Packaged servers start syslogd from /etc/rc.local. Use
+     /root/rc.local to customize startup.
 
 EXAMPLE
-     syslogd &
+     syslogd -o /usr/network.log &

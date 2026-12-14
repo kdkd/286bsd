@@ -1025,7 +1025,7 @@ try {
     await command('ftp', '\r\n       ftp get|put|ls|dir|size HOST PORT REMOTE-PATH\r\n');
     await command('nc', '\r\nusage: nc ');
     await command('whois', '\r\nusage: whois ');
-    await command('syslogd -h', '\r\nusage: syslogd\r\n');
+    await command('syslogd -h', '\r\nusage: syslogd [-o LOGFILE]\r\n');
     await command('halt', 'System halted', false);
   }, '1M', true);
   await bootImage(serverImage, checkCompress, '2M');

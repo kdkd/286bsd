@@ -202,6 +202,8 @@ See `man 8 traceroute`. [ICMP messages, RFC 792](https://www.rfc-editor.org/rfc/
 
 The packaged server starts `syslogd` from `/etc/rc.local` to receive UDP
 syslog on port 514. View entries with `tail -f /var/log/messages`.
+Use `syslogd -o /usr/network.log` in a site startup script to keep a longer
+disk log. It rotates at 16 KiB and retains the previous file as `network.log.0`.
 The daemon prefixes the sender's IPv4 address,
 replaces nonprintable bytes, and saves up to 72 characters per record in the
 same persistent eight-entry log as `logger`.
