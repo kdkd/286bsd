@@ -496,21 +496,21 @@ async function checkSpoolExport() {
       assert.match(rebuild, /as: wrote \/spool\/shell\.bin/);
       await commandLine('echo $?', '\r\n0\r\n');
       const editor = await commandLine('cksum /spool/editor.ovl', prompt);
-      const language = await commandLine('cksum /spool/language.ovl', prompt);
+      const pipeline = await commandLine('cksum /spool/pipeline.ovl', prompt);
       await commandLine('mkdir /spool/local', prompt);
       await commandLine('cd /spool/local', prompt);
-      await commandLine("sed 's/missing command in a list/empty command in a list/' /usr/src/sys/kern/language-overlay.inc > language-overlay.inc", prompt);
+      await commandLine("sed 's/missing command in a list/empty command in a list/' /usr/src/sys/kern/pipeline-overlay.inc > pipeline-overlay.inc", prompt);
       await commandLine('echo $?', '\r\n0\r\n');
       await commandLine("sed 's/16-bit protected mode/16-bit protected mode, local build/' /usr/src/sys/kern/kernel.asm > kernel.asm",
         prompt, true, 120000);
       await commandLine('echo $?', '\r\n0\r\n');
-      const local = await commandLine('sh /usr/src/sys/kern/rebuild-shell.sh language', prompt, true, 360000);
-      assert.match(local, /as: wrote \/spool\/language\.sym/);
+      const local = await commandLine('sh /usr/src/sys/kern/rebuild-shell.sh pipeline', prompt, true, 360000);
+      assert.match(local, /as: wrote \/spool\/pipeline\.sym/);
       assert.match(local, /as: wrote \/spool\/shell\.bin/);
       assert.doesNotMatch(local, /as: wrote \/spool\/editor\.sym/);
       await commandLine('echo $?', '\r\n0\r\n');
       assert.equal(await commandLine('cksum /spool/editor.ovl', prompt), editor);
-      assert.notEqual(await commandLine('cksum /spool/language.ovl', prompt), language);
+      assert.notEqual(await commandLine('cksum /spool/pipeline.ovl', prompt), pipeline);
       await commandLine("sed 's/worker_empty db 0/worker_empty db 0,0/' /usr/src/sys/kern/runtime.inc > runtime.inc", prompt);
       await commandLine('echo $?', '\r\n0\r\n');
       await commandLine('make -f /usr/src/sys/kern/Makefile.sh linked-store',
@@ -937,27 +937,27 @@ async function checkNativeServerShell() {
     }
     console.log('Native stock server shell rebuilt.');
     await command('cp /usr/build/shell.bin /usr/build/shell.stock', prompt);
-    for (const file of relocateResident ? files : ['language']) {
+    for (const file of relocateResident ? files : ['pipeline']) {
       await command('cp /usr/build/' + file + '.ovl /usr/build/' + file + '.stock', prompt);
       await command('echo $?', '\r\n0\r\n');
     }
     await command('mkdir /spool/net-work', prompt);
     await command('cd /spool/net-work', prompt);
-    await command("sed 's/missing command in a list/empty command in a list/' /usr/src/sys/kern/language-overlay.inc > language-overlay.inc", prompt);
-    await command(`grep -F '${editedMessage}' language-overlay.inc`, editedMessage);
-    const local = await command('sh /usr/src/sys/kern/rebuild-shell.sh -n language', prompt, true, 480000);
-    assert.match(local, /as: wrote \/usr\/build\/language\.sym/);
+    await command("sed 's/missing command in a list/empty command in a list/' /usr/src/sys/kern/pipeline-overlay.inc > pipeline-overlay.inc", prompt);
+    await command(`grep -F '${editedMessage}' pipeline-overlay.inc`, '\r\nlist_error_text db');
+    const local = await command('sh /usr/src/sys/kern/rebuild-shell.sh -n pipeline', prompt, true, 480000);
+    assert.match(local, /as: wrote \/usr\/build\/pipeline\.sym/);
     assert.match(local, /as: wrote \/usr\/build\/resident-map\.sym/);
     assert.doesNotMatch(local, /as: wrote \/usr\/build\/editor\.sym/);
     assert.match(await command('echo $?', prompt), /\r\n0\r\n/, local);
-    console.log('Native language overlay rebuilt and relinked.');
+    console.log('Native pipeline overlay rebuilt and relinked.');
     if (relocateResident) {
       await command("sed 's/home changed, retry/home changed, retry now/' /usr/src/sys/kern/user.inc > user.inc", prompt);
       if (stockEnd < sectors * sectorBytes) {
         await command('append user.inc times ' + (stockEnd - bytes + 8) + ' db 0', prompt);
         await command('echo $?', '\r\n0\r\n');
       }
-      const stale = await command('sh /usr/src/sys/kern/rebuild-shell.sh -n language', prompt, true, 480000);
+      const stale = await command('sh /usr/src/sys/kern/rebuild-shell.sh -n pipeline', prompt, true, 480000);
       assert.match(stale, /resident addresses changed, rebuild all server overlays/);
       await command('echo $?', '\r\n1\r\n');
       const rebuilt = await command('sh /usr/src/sys/kern/rebuild-shell.sh -n', prompt, true, 1200000);
@@ -1007,7 +1007,7 @@ async function checkNativeServerShell() {
   }
   compareNative('build/shell.stock', stock.subarray(0, bytes));
   for (const [index, { label, padded }] of overlays.entries()) {
-    const suffix = relocateResident || label === 'shell_language_overlay' ? '.stock' : '.ovl';
+    const suffix = relocateResident || label === 'shell_pipeline_overlay' ? '.stock' : '.ovl';
     const name = files[index] + suffix;
     compareNative('build/' + name, padded.subarray(0, values.get(label + '_size')));
   }
@@ -1019,7 +1019,7 @@ async function checkNativeServerShell() {
     assert.ok(moved.includes('home changed, retry now'));
     assert.ok(!readFileSync(extract('build/pager.ovl')).equals(readFileSync(extract('build/pager.stock', 'old-pager'))));
   }
-  assert.ok(readFileSync(extract('build/language.ovl')).includes(editedMessage));
+  assert.ok(readFileSync(extract('build/pipeline.ovl')).includes(editedMessage));
   run(process.execPath, [spool, 'pack-net', work, base, expected]);
   const kernel = extract('build/linked-kernel.com', 'expected.com');
   const tool = extract('spoolget.com', 'SPOOLGET.COM');
