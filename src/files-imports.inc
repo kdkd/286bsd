@@ -34,6 +34,9 @@ shell_import "files_executable", executable
 shell_import "files_executable_directory", executable_directory
 shell_import "files_executable_length", executable_length
 shell_import "files_executable_ready", executable_ready
+shell_import "files_fat_block_index", fat_block_index
+shell_import "files_fat_chunk", fat_chunk
+shell_import "files_fat_length", fat_length
 shell_import "files_file_append", file_append
 shell_import "files_file_bytes", file_bytes
 shell_import "files_file_error", file_error
@@ -46,6 +49,7 @@ shell_import "files_files", files
 shell_import "files_files_end", files_end
 shell_import "files_input_disk_path", input_disk_path
 shell_import "files_group_capture_active", group_capture_active
+shell_import "files_line_byte_count", line_byte_count
 shell_import "files_input_redirect_path", input_redirect_path
 shell_import "files_descriptor_input_name", descriptor_input_name
 shell_import "files_lib_atoi", lib_atoi

@@ -1,9 +1,12 @@
 cmd_od:
 %ifdef CF_COMMAND_OVERLAYS
-    mov byte [U(od_format)], 0
-    mov byte [U(od_address_base)], 0
-    mov word [U(od_offset)], 0
-    mov word [U(od_offset)+2], 0
+    xor ax, ax
+    mov [U(od_format)], ax
+    mov [U(od_offset)], ax
+    mov [U(od_offset)+2], ax
+    mov [U(od_skip)], ax
+    mov [U(od_skip)+2], ax
+    mov [U(od_limited)], al
     mov [U(od_arguments)], si
 .option:
     cmp byte [si], '-'
@@ -22,6 +25,10 @@ cmd_od:
     je .address
     cmp ax, '-t'
     je .format
+    cmp ax, '-j'
+    je .skip
+    cmp ax, '-N'
+    je .limit
     cmp ax, '-b'
     je .octal
     cmp ax, '-c'
@@ -34,6 +41,19 @@ cmd_od:
     cmp ax, '--'
     jne .usage
     jmp .operand
+.skip:
+    mov di, U(od_skip)
+    jmp .count
+.limit:
+    mov byte [U(od_limited)], 1
+    mov di, U(od_count)
+.count:
+    call skip_spaces
+    call line_byte_count
+    jc .usage
+    stosw
+    mov [di], dx
+    jmp .option
 .address:
     call skip_spaces
     lodsb
@@ -105,8 +125,18 @@ cmd_od:
     call stream_open
     jc .buffered
     pop si
+    call od_seek_fat
+    jc .past_end
     call od_new_line
 .read:
+    cmp byte [U(od_limited)], 0
+    je .read_block
+    call od_pending_skip
+    jnz .read_block
+    mov ax, [U(od_count)]
+    or ax, [U(od_count)+2]
+    jz od_finish
+.read_block:
     push di
     push bp
     call [U(stream_read)]
@@ -114,14 +144,26 @@ cmd_od:
     pop di
     jc file_error
     test cx, cx
-    jz od_finish
+    jz .end_input
+    call od_window
     call od_chunk
     jmp .read
+.end_input:
+    call od_pending_skip
+    jz od_finish
+    jmp .past_end
 .buffered:
     pop si
     call open_file
     jc file_error
+    call od_window
+    call od_pending_skip
+    jnz .past_end
     jmp od_buffer
+.past_end:
+    say od_skip_error
+    mov ax, 1
+    ret
 .canonical:
     mov si, U(od_hd)
     call exec_lookup
@@ -139,13 +181,84 @@ cmd_od:
     mov ax, 2
     ret
 
-od_usage db "usage: od [-A d|o|x|n] [-b | -c | -t x1|u1|o1|c] [-v] [FILE]",13,10,0
+od_usage db "usage: od [-A BASE] [-bcv] [-t TYPE] [-j SKIP] [-N COUNT] [FILE]",13,10,0
+od_skip_error db "od: skip past end of input",13,10,0
 od_need_hd db "hexdump: install hd for canonical display",13,10,0
 od_hd db "hd",0
 od_arguments dw 0
 od_format db 0
 od_address_base db 0
 od_offset dd 0
+od_skip dd 0
+od_count dd 0
+od_limited db 0
+
+; Move the start cursor and cap this block before formatting it.
+od_window:
+    mov ax, cx
+    cmp word [U(od_skip)+2], 0
+    jne .discard
+    cmp ax, [U(od_skip)]
+    jbe .discard
+    mov ax, [U(od_skip)]
+.discard:
+    sub [U(od_skip)], ax
+    sbb word [U(od_skip)+2], 0
+    add [U(od_offset)], ax
+    adc word [U(od_offset)+2], 0
+    add si, ax
+    sub cx, ax
+    cmp byte [U(od_limited)], 0
+    je .done
+    cmp word [U(od_count)+2], 0
+    jne .remaining
+    cmp cx, [U(od_count)]
+    jbe .remaining
+    mov cx, [U(od_count)]
+.remaining:
+    sub [U(od_count)], cx
+    sbb word [U(od_count)+2], 0
+.done:
+    ret
+
+od_pending_skip:
+    mov ax, [U(od_skip)]
+    or ax, [U(od_skip)+2]
+    ret
+
+; Seek to the block containing a FAT file's starting byte. The first
+; range adjustment handles the offset within that block.
+od_seek_fat:
+    cmp word [U(stream_read)], U(fat_chunk)
+    jne .done
+    mov ax, [U(od_skip)]
+    mov bx, [U(od_skip)+2]
+    cmp bx, dx
+    ja .past_end
+    jb .position
+    cmp ax, cx
+    ja .past_end
+.position:
+    and ax, 0xfe00
+    sub [U(fat_length)], ax
+    sbb [U(fat_length)+2], bx
+    mov [U(od_offset)], ax
+    mov [U(od_offset)+2], bx
+    and word [U(od_skip)], 511
+    mov word [U(od_skip)+2], 0
+    mov cx, bx
+    shl cx, 7
+    shr ax, 9
+    or ax, cx
+    shr bx, 9
+    mov [U(fat_block_index)], ax
+    mov [U(fat_block_index)+2], bx
+.done:
+    clc
+    ret
+.past_end:
+    stc
+    ret
 %else
     call open_file
     jc file_error

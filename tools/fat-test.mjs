@@ -221,6 +221,17 @@ function fixture() {
     rows[69632] = 165;
     writeFileSync(hex, rows);
     execFileSync('mcopy', ['-i', dosImage, hex, '::/DOCS/HEX.BIN']);
+    const executable = join(scratch, 'dos.exe');
+    const header = Buffer.alloc(33);
+    header.write('MZ');
+    header.writeUInt16LE(header.length, 2);
+    header.writeUInt16LE(1, 4);
+    header.writeUInt16LE(2, 8);
+    header[32] = 0xc3;
+    writeFileSync(executable, header);
+    execFileSync('mcopy', ['-i', dosImage, executable, '::/DOCS/DOS.EXE']);
+    writeFileSync(executable, header.subarray(0, 30));
+    execFileSync('mcopy', ['-i', dosImage, executable, '::/DOCS/SHORT.EXE']);
     const keys = join(scratch, 'keys.bin');
     const bytes = Buffer.alloc(1536);
     bytes.set([4, 255], 511);
@@ -476,6 +487,8 @@ try {
         console.log('Passed: du totals FAT16 images beyond 16 MiB in block and human-readable units.');
         await command('file -b /mnt/dos/DOCS/HELLO.TXT /mnt/dos/DOCS/EXEC.BIN',
           '\r\ntext\r\n286BSD native i286 executable\r\n');
+        await command('file -b /mnt/dos/DOCS/DOS.EXE /mnt/dos/DOCS/SHORT.EXE',
+          '\r\nDOS MZ executable\r\nbinary data\r\n');
         await command('write /root/dos-exe.c int main(void){return execl("/mnt/dos/DOCS/EXEC.BIN","exec","fat",0);}', 'at286% ');
         await command('cc /root/dos-exe.c', 'bytes of 80286 code');
         await command('./a.out', '\r\nFAT replacement\r\n');
@@ -620,6 +633,10 @@ try {
         const hex = await command('/spool/hd hex.bin', '\r\n00011170\r\n');
         assert.match(hex, /\r\n\*\r\n00011000  a5 /);
         await command('/spool/hd -s 69632 -n 1 hex.bin', '|.|\r\n00011001\r\n');
+        await command('od -An -tx1 -j69632 -N2 hex.bin', '\r\na5 00 \r\n');
+        await command('echo -n abc | od -An -tx1 -j1 -N1', '\r\n62 \r\n');
+        await command('od -j70001 hex.bin', '\r\nod: skip past end of input\r\n');
+        await command('echo $?', '\r\n1\r\n');
         await command('echo $?', '\r\n0\r\n');
         await command('rm /spool/hd', 'at286% ');
         console.log('Passed: native hd reads FAT16 binary bytes and carries its hexadecimal offset past 64 KiB.');

@@ -186,13 +186,54 @@ file_probe_disk:
     je .print
 .compress_magic:
     cmp word [si], 0x9d1f
-    jne .text
+    jne .mz_magic
     mov al, [si+2]
     and al, 0x7f
     sub al, 9
     cmp al, 7
     mov dx, U(file_compress)
     jbe .print
+.mz_magic:
+    cmp cx, 28
+    jb .text
+    cmp word [si], 'MZ'
+    jne .text
+    mov ax, [si+2]              ; Bytes in a partial final DOS page.
+    cmp ax, 511
+    ja .text
+    mov dx, [si+4]
+    test dx, dx
+    je .text
+    test ax, ax
+    jz .pages
+    dec dx
+.pages:
+    push cx
+    mov cx, dx
+    shl cx, 9
+    shr dx, 7
+    add ax, cx                 ; DX:AX is the claimed DOS image length.
+    pop cx
+    cmp dx, di
+    ja .text
+    jb .mz_header
+    cmp ax, bx
+    ja .text
+.mz_header:
+    mov bx, [si+8]
+    cmp bx, 2                   ; The fixed header uses two paragraphs.
+    jb .text
+    mov di, bx
+    shl bx, 4
+    shr di, 12
+    cmp di, dx
+    ja .text
+    jb .mz_executable
+    cmp bx, ax
+    ja .text
+.mz_executable:
+    mov dx, U(file_mz)
+    jmp .print
 .text:
     mov dx, U(file_binary)
 .char:
@@ -227,6 +268,7 @@ file_elf db "ELF binary",13,10,0
 file_zip db "Zip archive data",13,10,0
 file_gzip db "gzip compressed data",13,10,0
 file_compress db "compress'd data",13,10,0
+file_mz db "DOS MZ executable",13,10,0
 %endif
 
 file_separator db ": ",0
