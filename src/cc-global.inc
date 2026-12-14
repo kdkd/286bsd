@@ -351,8 +351,6 @@ cc_update_global:
     jc .done
     jmp .store
 
-cc_global_value equ cc_update_global.value
-
 cc_static_token db "static",0
 cc_globals_next dw 0
 cc_globals_pending dw 0

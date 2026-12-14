@@ -66,30 +66,35 @@ cc_ternary_arms:
 .done:
     ret
 
-; Assignment is right-associative and binds less tightly than comparisons.
+; Scalar assignments return the new value and associate from the right.
 cc_assignment_or_value:
     push si
     call cc_identifier
     jc .other
     call skip_spaces
+    cmp byte [si+1], '='
+    jne .single
+    push si
+    call cc_compound_opcode
+    pop si
+    jnc .lookup
+    jmp .other
+.single:
     cmp byte [si], '='
     jne .other
-    cmp byte [si+1], '='
-    je .other
+.lookup:
     call cc_lookup
     jnc .local
     call cc_find_scalar_global
     jc .other
-    add sp, 2
-    inc si
-    call cc_global_value
+    pop dx
+    call cc_update_global
     jmp .result
 .local:
     call cc_pointer_symbol
     jnz .other
-    add sp, 2
-    inc si
-    call cc_local_value
+    pop dx
+    call cc_update_local
 .result:
     jc .done
     xor ax, ax

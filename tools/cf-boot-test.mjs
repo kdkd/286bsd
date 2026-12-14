@@ -1861,6 +1861,9 @@ async function checkAssignmentValues(command) {
     'if(a++!=4 || a!=5 || global--!=6 || global!=5) return 2;',
     'if(0 && (a=99)) return 3;',
     'if((global=a+b)!=9 || a!=5) return 4;',
+    'if((global += a ^= b += 1)!=9 || a!=0 || b!=5) return 6;',
+    'if(0 && (global |= 2)) return 7;',
+    '{char byte=250; if((byte += 8)!=2 || byte!=2) return 8;}',
     "while((ch=getchar())!=EOF){if(ch!='\\n' && ch!='\\r') sum+=ch;}",
     'if(sum!=131) return 5;',
     'return global+sum;}',
@@ -1872,7 +1875,7 @@ async function checkAssignmentValues(command) {
   await command('echo AB | ./a.out', prompt);
   await command('echo $?', '\r\n140\r\n');
   await command('rm ' + source, prompt);
-  console.log('Passed: native assignment expressions and postfix values preserve side effects and evaluation order.');
+  console.log('Passed: native plain and compound assignment expressions preserve side effects and evaluation order.');
 }
 
 async function checkNativePrintf(command) {
