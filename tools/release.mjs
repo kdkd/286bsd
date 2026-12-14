@@ -663,6 +663,16 @@ async function packagePrograms(image, seed, names, {
       '\r\n. type=dir\r\nsub type=dir\r\nwith\\040space type=file size=8\r\n..\r\n..\r\n');
     await command('mtree -cd -p /usr/mtree-check', '\r\n. type=dir\r\nsub type=dir\r\n..\r\n..\r\n');
     await command('rm -r /usr/mtree-check');
+    const joinRows = ['L'.repeat(100), 'M'.repeat(100)];
+    await command('write /usr/join-left b:' + joinRows[0]);
+    await command('append /usr/join-left b:' + joinRows[1]);
+    await command('write /usr/join-right b:R1');
+    await command('append /usr/join-right b:R2');
+    const joined = '\r\n' + joinRows.flatMap(row => ['R1', 'R2'].map(field =>
+      'b:' + row + ':' + field + '\r\n')).join('');
+    await command('join -t : /usr/join-left /usr/join-right', joined);
+    await command('cat /usr/join-left | join -t : - /usr/join-right', joined);
+    await command('rm /usr/join-left /usr/join-right');
     await command('whatis unifdef', '\r\nunifdef(1) - remove conditional source lines\r\n');
     await command('man -w unifdef', '\r\n/usr/share/man/man1/unifdef.1\r\n');
     const selected = await command("printf 'before\\n#/* flag */ifdef AT\\nchosen\\n#else\\nskipped\\n#endif\\nafter\\n' | unifdef -DAT",

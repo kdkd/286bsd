@@ -8,12 +8,17 @@
 #define JOIN_RIGHT 2
 #define JOIN_UNPAIRED 4
 #define JOIN_REVERSED 8
+#define CHUNK_BYTES 128
+#define BUFFER_NEXT 0
+#define BUFFER_END 1
+#define BUFFER_DATA 2
 
 static int delimiter, left_key = 1, right_key = 1;
 static int flags;
 static int right_fd;
 static int right_pos[2];
 static int group_pos[2];
+static unsigned char input_buffer[CHUNK_BYTES + BUFFER_DATA];
 
 static int usage(void)
 {
@@ -40,16 +45,30 @@ static int field_number(char *text)
 
 static int next_line(int fd, char *line)
 {
-    int count = 0, got;
-    char byte[1];
+    unsigned char single[1];
+    int count = 0, got = 1, byte;
 
     for (;;) {
-        got = read(fd, byte, 1);
-        if (got < 0) return -1;
-        if (got == 0 || byte[0] == '\n') break;
-        if (!byte[0] || count == LINE_BYTES - 1) return -1;
-        line[count++] = byte[0];
+        if (fd == right_fd) {
+            /* Group replay seeks to positions already saved on this file. */
+            got = read(fd, single, 1);
+            if (got <= 0) break;
+            byte = single[0];
+        } else {
+            if (input_buffer[BUFFER_NEXT] == input_buffer[BUFFER_END]) {
+                got = read(fd, input_buffer + BUFFER_DATA, CHUNK_BYTES);
+                if (got <= 0) break;
+                input_buffer[BUFFER_NEXT] = 0;
+                input_buffer[BUFFER_END] = got;
+            }
+            byte = input_buffer[BUFFER_DATA + input_buffer[BUFFER_NEXT]];
+            input_buffer[BUFFER_NEXT]++;
+        }
+        if (byte == '\n') break;
+        if (!byte || count == LINE_BYTES - 1) return -1;
+        line[count++] = byte;
     }
+    if (got < 0) return -1;
     if (!got && !count) return 0;
     if (count && line[count - 1] == '\r') count--;
     line[count] = 0;
@@ -105,15 +124,7 @@ static int compare_key(char *left, int left_size, char *right, int right_size)
 
 static int emit(char *text, int size)
 {
-    int done;
-
-    while (size) {
-        done = write(1, text, size);
-        if (done <= 0) return 1;
-        text += done;
-        size -= done;
-    }
-    return 0;
+    return fwrite(text, 1, size, stdout) != size;
 }
 
 static int emit_fields(char *line, int skip)
