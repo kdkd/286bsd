@@ -14,6 +14,7 @@
 cmd_df:
     mov byte [U(df_options)], 0
     mov byte [U(df_selection)], DF_ALL
+    mov byte [U(df_type_mask)], 255
     mov byte [U(df_header_pending)], 1
     mov byte [U(df_status)], 0
 .options:
@@ -38,6 +39,8 @@ cmd_df:
     je .sectors
     cmp al, 'h'
     je .human
+    cmp al, 't'
+    je .types
     cmp al, 'i'
     jne .usage
     or byte [U(df_options)], DF_INODES
@@ -53,6 +56,19 @@ cmd_df:
     and byte [U(df_options)], ~DF_KILOBYTES
     or byte [U(df_options)], DF_HUMAN
     jmp .option
+.types:
+    cmp byte [U(df_type_mask)], 255
+    jne .usage
+    call skip_spaces
+    call shell_path_word
+    jc .usage
+    push si
+    mov si, dx
+    call df_parse_types
+    pop si
+    jc .usage
+    mov [U(df_type_mask)], al
+    jmp .options
 .end_options:
     add si, 2
     cmp byte [si], ' '
@@ -106,13 +122,16 @@ cmd_df:
 .select:
     mov [U(df_selection)], al
 .ready:
-    test byte [U(df_selection)], DF_ROOT
+    mov al, [U(df_selection)]
+    and al, [U(df_type_mask)]
+    mov [U(df_visible)], al
+    test al, DF_ROOT
     jz .tmp
     call df_root
     test ax, ax
     jnz .done
 .tmp:
-    test byte [U(df_selection)], DF_TMP
+    test byte [U(df_visible)], DF_TMP
     jz .home
     mov di, U(tmp_files)
     mov cx, SHARED_COUNT
@@ -120,7 +139,7 @@ cmd_df:
     mov di, U(tmp_dir)
     call df_ram
 .home:
-    test byte [U(df_selection)], DF_HOME
+    test byte [U(df_visible)], DF_HOME
     jz .spool
     call identity
     push word [di+2]
@@ -130,13 +149,13 @@ cmd_df:
     pop di
     call df_ram
 .spool:
-    test byte [U(df_selection)], DF_SPOOL
+    test byte [U(df_visible)], DF_SPOOL
     jz .dos
     call df_spool
     test ax, ax
     jnz .done
 .dos:
-    test byte [U(df_selection)], DF_DOS
+    test byte [U(df_visible)], DF_DOS
     jnz df_dos
     jmp ok
 .done:
@@ -144,6 +163,59 @@ cmd_df:
 .usage:
     say df_usage
     mov ax, 2
+    ret
+
+; Decode a comma-separated list. A leading "no" inverts the result.
+df_parse_types:
+    push bp
+    xor dx, dx
+    cmp word [si], 'no'
+    jne .item
+    mov dh, DF_ALL
+    add si, 2
+.item:
+    cmp byte [si], 0
+    je .invalid
+    cmp byte [si], ','
+    je .invalid
+    mov bx, si
+.scan:
+    mov al, [bx]
+    test al, al
+    jz .last
+    cmp al, ','
+    je .split
+    inc bx
+    jmp .scan
+.split:
+    mov byte [bx], 0
+    inc bx
+    jmp short .match
+.last:
+    xor bx, bx
+.match:
+    mov bp, U(df_type_table)
+.lookup:
+    mov di, [ds:bp]
+    test di, di
+    jz .next
+    call same
+    je .select
+    add bp, 3
+    jmp .lookup
+.select:
+    or dl, [ds:bp+2]
+.next:
+    mov si, bx
+    test bx, bx
+    jnz .item
+    mov al, dl
+    xor al, dh
+    pop bp
+    ret
+.invalid:
+    pop bp
+    stc
     ret
 
 ; Test the directory itself and then its children, leaving SI intact.
@@ -468,11 +540,27 @@ df_ramfs db "ramfs      ",0
 df_usrfs db "usrfs      ",0
 df_usr_path db "/usr",0
 df_root_path db "/",0
-df_usage db "usage: df [-bhik] [PATH ...]",13,10,0
+df_type_cfroot db "cfroot",0
+df_type_ramfs db "ramfs",0
+df_type_usrfs db "usrfs",0
+df_type_msdosfs db "msdosfs",0
+df_type_table:
+    dw U(df_type_cfroot)
+    db DF_ROOT
+    dw U(df_type_ramfs)
+    db DF_TMP | DF_HOME
+    dw U(df_type_usrfs)
+    db DF_SPOOL
+    dw U(df_type_msdosfs)
+    db DF_DOS
+    dw 0
+df_usage db "usage: df [-bhik] [-t TYPE[,TYPE...]] [PATH ...]",13,10,0
 df_root_missing db "df: / has no mounted CF file data",13,10,0
 df_spool_missing db "df: /usr is not mounted",13,10,0
 df_options db 0
 df_selection db 0
+df_type_mask db 0
+df_visible db 0
 df_header_pending db 0
 df_status db 0
 df_used dw 0

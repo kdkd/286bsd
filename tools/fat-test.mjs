@@ -175,6 +175,9 @@ async function checkFatDf(command, dos, fatStart) {
   assert.ok(all.includes(inodes[0]), all);
   const byFile = await command('df -ki /mnt/dos/BIG.BIN', '1K-blocks');
   assert.ok(byFile.includes(inodes[0]), byFile);
+  const byType = await command('df -kit msdosfs', '1K-blocks');
+  assert.ok(byType.includes(inodes[0]), byType);
+  assert.doesNotMatch(byType, /\r\n(?:cfroot|ramfs|usrfs) /);
   await command('df /mnt/dos/ABSENT', 'No such file');
   await command('echo $?', '\r\n1\r\n');
   console.log('Passed: df on /mnt/dos counts actual FAT16 allocation in 512-byte and 1 KiB blocks.');

@@ -933,6 +933,16 @@ async function checkDfInodes(serial) {
     const root = normal.match(/\r\ncfroot +(\d+) +\1 +0 +100% +- +- +- {2}\/\r\n/);
     assert.ok(root && Number(root[1]) > 0, normal);
     assert.doesNotMatch(normal, /\r\nmsdosfs /);
+    const types = result => [...result.matchAll(/\r\n(cfroot|ramfs|usrfs|msdosfs) +/g)].map(match => match[1]);
+    assert.deepEqual(types(await command('df -t cfroot,usrfs', prompt)), ['cfroot', 'usrfs']);
+    assert.deepEqual(types(await command('df -ht noramfs,cfroot', prompt)), ['usrfs']);
+    assert.deepEqual(types(await command('df -t ramfs /usr /tmp /root', prompt)), ['ramfs', 'ramfs']);
+    assert.deepEqual(types(await command('df -t msdosfs', prompt)), []);
+    await command('echo $?', '\r\n0\r\n');
+    await command('df -t cfroot,', 'usage: df');
+    await command('echo $?', '\r\n2\r\n');
+    await command('df -t cfroot -t ramfs', 'usage: df');
+    await command('echo $?', '\r\n2\r\n');
     const before = row(normal);
     assert.equal(before[0], (before[4] + before[5]) * extentSectors);
     assert.equal(before[1], before[4] * extentSectors);
@@ -995,7 +1005,7 @@ async function checkDfInodes(serial) {
     await command('echo $?', '\r\n2\r\n');
   });
   writeFileSync(disk, clean);
-  console.log('Passed: df tracks used and free slots in blocks and human-readable units, with selection by file or directory.');
+  console.log('Passed: df tracks used and free slots in blocks and human-readable units, with selection by path or filesystem type.');
 }
 
 async function checkSpoolMtime(serial) {
