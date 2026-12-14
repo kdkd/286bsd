@@ -4,13 +4,18 @@ NAME
      waitpid - collect a native child process
 
 SYNOPSIS
-     int waitpid(int pid, int *status, int options);
+     #include <sys/wait.h>
+
+     pid_t waitpid(pid_t pid, int *status, int options);
 
 DESCRIPTION
      Wait for the named child, or any direct child when pid is -1.
      Pass WNOHANG (1) to check without waiting. The status pointer may
      be zero. An ordinary exit puts its exit code in the high byte.
      A child killed by the shell records the signal in the low byte.
+     GCC IA-16 callers can use WIFEXITED(status) before reading
+     WEXITSTATUS(status), or WIFSIGNALED(status) before reading
+     WTERMSIG(status).
 
 RETURN VALUES
      Return the collected child's process ID, zero when WNOHANG is

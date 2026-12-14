@@ -21,7 +21,7 @@ export const rootSourceLba = define('CF_ROOT_SOURCE_LBA');
 export const sourceLba = define('SRCFS_LBA');
 export const sourceDiskSectors = define('SRCFS_DISK_SECTORS');
 export const sourceBackedRootFiles = ['/sbin/shutdown', '/usr/share/games/banner.font',
-  '/usr/share/man/man1/m4.1', '/usr/share/man/man8/shutdown.8'];
+  '/usr/share/man/man1/m4.1', '/usr/share/man/man2/waitpid.2', '/usr/share/man/man8/shutdown.8'];
 export const shellMagic = Buffer.from('286BSD-SHELL-v1\0');
 export const shellLayoutOffset = 64;
 export const shellLayoutMagic = Buffer.from('286BSD-LAYOUT-v1\0');
