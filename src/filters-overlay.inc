@@ -104,10 +104,16 @@ script_option_off db " off",13,10,0
 script_option_enable db "set -o ",0
 script_option_disable db "set +o ",0
 
+; SI zero reports a here-document, one a quote, and two a continuation.
 overlay_script_here_error:
     mov byte [U(script_stop)], 1
     test si, si
     jz .here
+    cmp si, 2
+    je .continued
+    say script_quote_error
+    jmp short .status
+.continued:
     say script_continuation_error
     jmp short .status
 .here:
@@ -117,3 +123,4 @@ overlay_script_here_error:
     ret
 here_error db "sh: invalid, incomplete, or oversized here-document",13,10,0
 script_continuation_error db "sh: continued line too long",13,10,0
+script_quote_error db "sh: unclosed quote",13,10,0

@@ -60,7 +60,8 @@ streams. In scripts, a command after |, &&, or || can start on a new
 line, including after a comment. Continued lines hold 255 bytes,
 individual commands 159 bytes, and continued case patterns 1023 bytes.
 In for lists, IFS splits unquoted values into words. Quoted and literal
-words keep their spelling. Expanded lists hold up to 511 bytes.
+words keep their spelling. Expanded lists hold up to 511 bytes. Put
+the body of a for header longer than 255 bytes on the following line.
 Scripts can nest up to eight if, case, for, while, or until blocks.
 In a script, case and its arms can share a line.
 For example, case "$1" in (at) echo AT;; (*) echo unknown;; esac.

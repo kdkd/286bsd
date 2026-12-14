@@ -133,12 +133,8 @@ overlay_script_here:
     say var_assignment_error
     jmp .parse_error
 .check_incomplete:
-    test ax, ax
-    jnz .overflow
-    say script_quote_error
-    jmp .parse_error
-.overflow:
-    mov si, 1
+    inc ax
+    mov si, ax
     jmp script_here_error
 .parse_error:
     mov byte [U(script_stop)], 1
@@ -309,7 +305,7 @@ script_here_continuation:
 ; Here-document bodies still use the physical line reader directly.
 script_join_lines:
     push si
-    mov byte [U(script_join_assignment)], 0
+    mov byte [U(script_join_kind)], 0
 .line:
     call script_strip_comment
     xor ax, ax
@@ -382,10 +378,18 @@ script_join_lines:
     push ax
     call shell_name
     jc .ordinary
-    cmp byte [si], '='
+    cmp al, '='
+    je .assign
+    cmp al, ' '
+    ja .ordinary
+    cmp word [U(var_name)], 'fo'
     jne .ordinary
+    cmp word [U(var_name)+2], 'r'
+    jne .ordinary
+    inc byte [U(script_join_kind)]
+.assign:
     pop ax
-    mov byte [U(script_join_assignment)], 1
+    inc byte [U(script_join_kind)]
     jmp .move_long
 .ordinary:
     pop ax
@@ -408,7 +412,7 @@ script_join_lines:
     je .unfinished
 .done:
     pop si
-    cmp byte [U(script_join_assignment)], 0
+    cmp byte [U(script_join_kind)], 0
     je .joined
     mov di, si
     call shell_string_bytes
@@ -420,6 +424,8 @@ script_join_lines:
     jnc .joined
     cmp cx, SCRIPT_JOIN_MAX+1
     jbe .copy_back
+    cmp byte [U(script_join_kind)], 2
+    je .joined
     mov ax, 2
     stc
     ret
@@ -766,10 +772,9 @@ script_find_marker:
 script_here_capture db 0
 script_group_join db 0
 script_join_brace dw 0
-script_join_assignment db 0
+script_join_kind db 0       ; 1 for an assignment, 2 for a for header
 script_here_expand db 0
 script_here_tabs db 0
-script_quote_error db "sh: unclosed quote",13,10,0
 
 ; Turn a final multiline case stage into a private script and use the
 ; normal grouped pipeline path for its input, output, and status.

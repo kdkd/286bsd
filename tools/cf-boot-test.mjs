@@ -7747,11 +7747,17 @@ async function checkForScripts(serial) {
     'echo "active=$outer:$n:$inner"', 'done', 'break', 'echo skipped', 'done',
     'done', 'echo nested-complete', '',
   ].join('\r\n');
-  const names = Array.from({ length: 22 }, (_, index) => 'option' + String(index).padStart(2, '0'));
+  const names = Array.from({ length: 36 }, (_, index) => 'option' + String(index).padStart(2, '0'));
   const longList = [
     'COUNT=0', 'for NAME in ' + names.slice(0, 12).join(' ') + ' \\',
-    '  ' + names.slice(12).join(' '), 'do',
+    '  ' + names.slice(12, 24).join(' ') + ' \\',
+    '  ' + names.slice(24).join(' ') + '; do',
     '  COUNT=$((COUNT+1))', 'done', 'echo "long-list:$COUNT:$NAME"', '',
+  ].join('\r\n');
+  const overlong = [
+    'for NAME in ' + 'x'.repeat(100) + ' \\',
+    ...Array.from({ length: 4 }, () => '  ' + 'x'.repeat(110) + ' \\'),
+    '  final', 'do echo skipped; done', '',
   ].join('\r\n');
   const files = [
     ['iterate.sh', script],
@@ -7759,6 +7765,7 @@ async function checkForScripts(serial) {
     ['for-eval.sh', multilineEval],
     ['for-nested.sh', nested],
     ['for-long-list.sh', longList],
+    ['for-long-over.sh', overlong],
     ['for-bad.sh', 'for x in one\necho skipped\ndone\n'],
     ['for-skipped-bad.sh', 'if false; then\nfor 9bad in one; do\necho skipped\ndone\nfi\n'],
     ['for-break.sh', 'if true; then\nbreak\necho skipped\nfi\n'],
@@ -7801,7 +7808,7 @@ async function checkForScripts(serial) {
       ['left', 'right'].map(inner => 'active=' + word + ':2:' + inner));
     assert.ok(nestedOutput.includes('\r\n' + expectedNested.join('\r\n') + '\r\n'), nestedOutput);
     assert.doesNotMatch(nestedOutput, /\r\nskipped\r\n|invalid or incomplete/);
-    await command('sh /spool/for-long-list.sh', '\r\nlong-list:22:option21\r\n');
+    await command('sh /spool/for-long-list.sh', '\r\nlong-list:36:option35\r\n');
     for (const [name] of files.slice(5)) {
       const failure = await command('sh /spool/' + name, 'invalid or incomplete if block');
       assert.doesNotMatch(failure, /\r\nskipped\r\n/);
