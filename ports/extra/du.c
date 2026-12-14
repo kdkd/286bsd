@@ -163,6 +163,7 @@ int main(int argc, char **argv)
             is_dir=fd_depth==depth;
             if (!is_dir) {
                 if (stat(path,st)) return ioerr();
+                st[1]=st[1]&0xf0;
                 is_dir=st[1]==64;
             }
             low=0;

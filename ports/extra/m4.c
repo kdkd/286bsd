@@ -1,11 +1,14 @@
 #include <ctype.h>
 #include <fcntl.h>
+#include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 
 #define DEFS 320
 #define PENDING_BYTES 256
-#define OUTPUT_BYTES 112
+#define OUTPUT_BYTES 62
+#define INPUT_BYTES 48
+#define INPUT_START (PENDING_BYTES + OUTPUT_BYTES)
 #define NAME_BYTES 32
 #define ARGS 152  /* The name followed by up to 120 argument bytes. */
 #define INCLUDE_DEPTH 4
@@ -13,22 +16,35 @@
 static int pending, definitions, output, expansions, depth;
 static int source_fd[INCLUDE_DEPTH + 1], source_base[INCLUDE_DEPTH + 1];
 static int begin_quote = 96, end_quote = 39;
-static char io[PENDING_BYTES + OUTPUT_BYTES];
+static unsigned char io[INPUT_START + INPUT_BYTES + 2];
 
 /* Read expansions from the current file before resuming a suspended source. */
 static int take(void)
 {
     unsigned char byte[1];
-    int n;
+    unsigned char *input = io + INPUT_START;
+    int n, pos;
 
     while (pending == source_base[depth]) {
         expansions = 0;
+        /* Preserve the primary stream's cursor and length across includes. */
+        if (!depth) {
+            pos = input[0];
+            if (pos == input[1]) {
+                n = read(source_fd[0], input + 2, INPUT_BYTES);
+                if (n <= 0) return n - 1;
+                input[1] = n;
+                pos = 0;
+            }
+            input[0] = pos + 1;
+            return input[pos + 2];
+        }
         n = read(source_fd[depth], byte, 1);
         if (n > 0) return byte[0];
-        if (n || !depth) return n - 1;
+        if (n) return -2;
         close(source_fd[depth--]);
     }
-    return io[--pending] & 255;
+    return io[--pending];
 }
 
 static int include_file(char *path, int optional)
@@ -46,7 +62,7 @@ static int include_file(char *path, int optional)
 
 static int push(int c)
 {
-    if (c < 0) return c == -2 ? -1 : 0;
+    if (c < 0) return -(c == -2);
     if (pending == PENDING_BYTES) return -1;
     io[pending++] = c;
     return 0;
@@ -54,15 +70,10 @@ static int push(int c)
 
 static int flush(void)
 {
-    int i = 0, n;
+    int count = output;
 
-    while (i < output) {
-        n = write(1, &io[PENDING_BYTES + i], output - i);
-        if (n < 1) return -1;
-        i += n;
-    }
     output = 0;
-    return 0;
+    return -((int)fwrite(io + PENDING_BYTES, 1, count, stdout) != count);
 }
 
 static int emit(int c)
@@ -279,7 +290,11 @@ int main(int argc, char **argv)
     if (argc == 2 && strcmp(argv[1], "-")) source_fd[0] = open(argv[1], O_RDONLY);
     bad = source_fd[0];
     if (bad >= 0) bad = scan(workspace);
+#ifdef __286BSD__
     if (!(flush() | bad)) return 0;
-    write(2, "m4: input, expansion or output error\r\n", 38);
+#else
+    if (!(flush() | bad) && !fflush(stdout)) return 0;
+#endif
+    fputs("m4: input, expansion or output error\r\n", stderr);
     return 1;
 }

@@ -717,6 +717,7 @@ async function packagePrograms(image, seed, names, {
     await command('man -w 8 mtree', '\r\n/usr/share/man/man8/mtree.8\r\n');
     await command('mkdir -p /usr/mtree-check/sub');
     await command('write "/usr/mtree-check/sub/with space" sample');
+    await command('chmod +x "/usr/mtree-check/sub/with space" && echo mode-set', '\r\nmode-set\r\n');
     await command('mtree -c -p /usr/mtree-check',
       '\r\n. type=dir\r\nsub type=dir\r\nwith\\040space type=file size=8\r\n..\r\n..\r\n');
     await command('mtree -cd -p /usr/mtree-check', '\r\n. type=dir\r\nsub type=dir\r\n..\r\n..\r\n');

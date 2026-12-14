@@ -47,7 +47,8 @@ static int print_entry(char *name, unsigned char *st)
 {
     char escaped[4 * (PATH_BYTES - 1) + 1];
     char digits[11];
-    char *type = type_name(st[1] << 8);
+    int mode = (st[1] & 0xf0) << 8;
+    char *type = type_name(mode);
     int ch, used = 0;
 
     if (!type) return 1;
@@ -62,7 +63,7 @@ static int print_entry(char *name, unsigned char *st)
         }
     }
     escaped[used] = 0;
-    if (st[1] == 128) {
+    if (mode == S_IFREG) {
         size_text(st + 2, digits);
         return printf("%s type=%s size=%s\n", escaped, type, digits) < 0;
     }
@@ -75,7 +76,7 @@ static int walk_tree(int dirs)
     char entry[ENTRY_BYTES];
     unsigned char st[6];
     int parent[PATH_BYTES + 2];
-    int fd, size, count, length;
+    int fd, size, count, length, is_dir;
     int depth = 0;
     int used = 1;
     int cursor = 2;
@@ -97,10 +98,11 @@ static int walk_tree(int dirs)
             path[used] = '/';
             memcpy(path + used + 1, entry + 8, length + 1);
             if (stat(path, st)) return 1;
-            if (!dirs || st[1] == 64) {
+            is_dir = (st[1] & 0xf0) == 64;
+            if (!dirs || is_dir) {
                 if (print_entry(entry + 8, st)) return 1;
             }
-            if (st[1] != 64) continue;
+            if (!is_dir) continue;
             /* Save the directory cursor so depth does not consume fds. */
             cursor = lseek(fd, 0, SEEK_CUR);
             if (cursor < 0 || close(fd)) return 1;

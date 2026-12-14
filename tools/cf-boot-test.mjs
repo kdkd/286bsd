@@ -11014,7 +11014,7 @@ async function checkNativeM4(serial) {
   const included = [
     ['template-include.m4', [
       "define(`read_part', `before;include(/spool/part1.m4)after')dnl",
-      'read_part', 'INCLUDED', "sinclude(`/spool/m4-missing')quietly continued",
+      'read_part', 'read_part', 'INCLUDED', "sinclude(`/spool/m4-missing')quietly continued",
     ].join('\n')],
     ['part1.m4', "one;include(`/spool/part2.m4')two;"],
     ['part2.m4', "included;define(`INCLUDED', `shared definitions')dnl\n"],
@@ -11076,7 +11076,8 @@ async function checkNativeM4(serial) {
   }
   const output = join(scratch, 'm4-included');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'm4-included', output]);
-  assert.equal(readFileSync(output, 'utf8'), 'before;one;included;two;after\nshared definitions\nquietly continued');
+  assert.equal(readFileSync(output, 'utf8'), 'before;one;included;two;after\n'.repeat(2) +
+    'shared definitions\nquietly continued');
   const quoted = join(scratch, 'm4-quoted');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'm4-quoted', quoted]);
   assert.equal(readFileSync(quoted, 'utf8'), 'hello a,b from 286BSD\nbracket [SYSTEM]\n' +
@@ -12931,6 +12932,8 @@ try {
         await command('mkdir /spool/du-tree/inner', prompt);
         await command('write /spool/du-tree/first abc', prompt);
         await command('cp /spool/source.c /spool/du-tree/inner/second', prompt);
+        await command('chmod +x /spool/du-tree/first', prompt);
+        await command('chmod -x /spool/du-tree/inner/second', prompt);
         await command('cat /dev/null > /spool/du-tree/empty', prompt);
         const blocks = Math.ceil(readFileSync(sourceFile).length / 512);
         const all = await command('/spool/du -a /spool/du-tree', '\r\n' + (blocks + 1) + '\t/spool/du-tree\r\n');
