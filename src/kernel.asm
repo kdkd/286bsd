@@ -19,11 +19,19 @@ org 0x100
     %ifndef EMS_PAGE_FRAME
         %define EMS_PAGE_FRAME 0xe0000
     %endif
+    %ifndef EMS_CACHE_KIB
+        %define EMS_CACHE_KIB 256
+    %endif
     %if EMS_PAGE_PORT < 0x260 || EMS_PAGE_PORT > 0x26c || (EMS_PAGE_PORT & 3)
         %error Lo-tech EMS ports must be 0x260, 0x264, 0x268, or 0x26c
     %endif
     %if EMS_PAGE_FRAME != 0xc0000 && EMS_PAGE_FRAME != 0xd0000 && EMS_PAGE_FRAME != 0xe0000
         %error Lo-tech EMS page frames must start at 0xc0000, 0xd0000, or 0xe0000
+    %endif
+    ; The cache index masks a power of two. Leave pages on the 2 MiB
+    ; board for workers, separate from the cache.
+    %if EMS_CACHE_KIB < 16 || EMS_CACHE_KIB > 1024 || (EMS_CACHE_KIB & (EMS_CACHE_KIB-1))
+        %error EMS cache capacity must be a power of two from 16 to 1024 KiB
     %endif
     %define CF_MEMORY_CACHE 1
 %elifdef CF_RAM_CACHE
@@ -155,7 +163,7 @@ org 0x100
         %error Extended RAM cache exceeds the 286 address space
     %endif
 %elifdef CF_EMS_CACHE
-    %define RAM_CACHE_KIB 256
+    %define RAM_CACHE_KIB EMS_CACHE_KIB
 %endif
 %assign DOS_STAGE_BYTES 0xff00
 %assign DOS_RECLAIM_SEG 0x1000

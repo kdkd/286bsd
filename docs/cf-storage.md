@@ -171,8 +171,12 @@ for a board configured at `0x268` and `D000:0000`. Reserve the full
 port `0x300`.
 [Lo-tech board settings](https://www.lo-tech.co.uk/wiki/2MB-EMS-Board)
 
-The kernel checks 16 independent EMS pages and uses the first 16 KiB
-window to cache 256 KiB of read-only root and source sectors.
+The default kernel checks 16 independent EMS pages and uses the first
+16 KiB window to cache 256 KiB of read-only root and source sectors.
+Use `EMS_KIB=1024` for a 1 MiB cache, or choose a power of two from
+16 to 1024 KiB. The cache keeps four bytes of tags in conventional RAM
+per KiB of EMS capacity. The kernel enables the cache only if all the
+requested pages pass the independence check.
 `dmesg` reports the board after the check succeeds. Use `diskctl cache`
 to see hits and bank switches, and `diskctl ram off` or `diskctl ram on`
 to compare the same workload. The kernel continues to use the CF disk
@@ -205,6 +209,13 @@ board removed transferred five CF sectors in each direction.
 The alternate settings at `0x268` and `D000:0000` also restored the
 worker with zero CF swap transfers. With the EMS card removed and the
 XTIDE ROM at `D000:0000`, the same loader used CF for both transfers.
+
+On the same emulated AT, a repeated checksum of ten source files
+covering 340,672 bytes took 18.92 seconds with the cache disabled,
+14.30 seconds with 256 KiB, and 13.05 seconds with 1 MiB. The runs read
+3,024, 819, and 288 CF sectors respectively. All ten checksums matched.
+The larger cache used 3 KiB more conventional RAM for its tags. A
+single 59 KiB source file took about 2.2 seconds with either cache size.
 
 ## Server source index in extended RAM
 
