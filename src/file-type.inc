@@ -170,11 +170,23 @@ file_probe_disk:
     je .print
 .zip_magic:
     cmp word [si], 'PK'
-    jne .compressed
+    jne .cpio_magic
     cmp word [si+2], 0x0403
     mov dx, U(file_zip)
     je .print
     cmp word [si+2], 0x0605
+    je .print
+.cpio_magic:
+    cmp cx, 110                 ; The fixed SVR4 header is 110 bytes.
+    jb .compressed
+    cmp word [si], '07'
+    jne .compressed
+    cmp word [si+2], '07'
+    jne .compressed
+    mov dx, U(file_cpio)
+    cmp word [si+4], '01'
+    je .print
+    cmp word [si+4], '02'
     je .print
 .compressed:
     cmp cx, 3
@@ -385,6 +397,7 @@ file_empty db "empty",13,10,0
 file_tar db "POSIX tar archive",13,10,0
 file_elf db "ELF binary",13,10,0
 file_zip db "Zip archive data",13,10,0
+file_cpio db "SVR4 cpio archive",13,10,0
 file_gzip db "gzip compressed data",13,10,0
 file_compress db "compress'd data",13,10,0
 file_mz db "DOS MZ executable",13,10,0

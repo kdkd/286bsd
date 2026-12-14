@@ -316,6 +316,7 @@ async function checkCompress(command) {
   await command("printf 'hello\\000286BSD\\377' > cpio-src/sub/item");
   await command('chmod 755 cpio-src/sub/item');
   await command('echo cpio-src/sub/item | cpio -o -H newc > cpio-test');
+  await command('file -b cpio-test', '\r\nSVR4 cpio archive\r\n');
   await command('cpio -it < cpio-test', '\r\ncpio-src/sub/item\r\n');
   await command('cd cpio-out');
   await command('cpio -id < ../cpio-test');

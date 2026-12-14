@@ -16,6 +16,8 @@ CPIO(1)  286BSD General Commands
 
      The archive can contain regular files and directories. Each file
      can be up to 65,535 bytes and each pathname up to 63 bytes.
+     Larger archives can pass directly between native programs through
+     a pipe.
 
      find project -print | cpio -o > project.cpio
      cpio -it < project.cpio
