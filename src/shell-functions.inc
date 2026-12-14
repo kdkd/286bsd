@@ -1,3 +1,7 @@
+%if SHELL_FUNCTION_MAX > CC_SOURCE_MAX
+    %error Shell function bodies must fit the compiler scratch buffer
+%endif
+
 ; Function names use a prefix that shell variable assignments cannot set.
 function_key:
     mov di, U(var_name)
@@ -160,7 +164,7 @@ overlay_function_collect:
     pop di
     pop si
 .copy:
-    cmp di, U(cc_source)+FD_INPUT_SNAPSHOT_BYTES-1
+    cmp di, U(cc_source)+SHELL_FUNCTION_MAX
     jae .invalid
     lodsb
     test al, al
@@ -398,5 +402,5 @@ function_continued db 0
 function_document db 0
 function_blocks db 0
 function_delimiter times FILE_NAME db 0
-function_body_error db "sh: invalid function body or over 1023 bytes",13,10,0
+function_body_error db "sh: invalid function body or over 2047 bytes",13,10,0
 function_runtime_error db "sh: no space to call the function",13,10,0

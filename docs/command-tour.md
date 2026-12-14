@@ -575,6 +575,8 @@ output to descriptor 5. The body can include here-documents.
 Variable assignments in the group remain visible after it finishes.
 A standalone quoted assignment can span several lines and keep a value
 of up to 719 bytes. The native environment has its own export limit.
+Disk shell functions can hold up to 2,047 bytes of source when their
+variable table has room.
 In a command substitution, `(COMMANDS) 2>/dev/null` still captures the
 group's standard output.
 Use `exec 5>/spool/log` to open descriptor 5 for the shell and its

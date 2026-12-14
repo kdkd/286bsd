@@ -281,8 +281,9 @@ vfs_open_capture:
     mov ax, [vfs_open_number]
     jmp sys_return
 .buffer:
+    ; Shell functions share this copy path with shorter script snapshots.
     mov cx, [bp+F_SI]
-    cmp cx, FD_INPUT_SNAPSHOT_BYTES
+    cmp cx, SHELL_FUNCTION_MAX
     ja vfs_open_invalid
     xchg di, ax
     call vfs_user_span.address

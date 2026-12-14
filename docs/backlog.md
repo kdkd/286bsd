@@ -182,7 +182,7 @@
   case arms. It captures the multiline backtick substitution for
   `as_me` and reports distinct values for consecutive `LINENO` lines.
   It runs the multiline `LINENO` test and skips its fallback brace
-  group. With 8 MiB in QEMU, the 10 KiB variable table holds the
+  group. With 8 MiB in QEMU, the extended variable table holds the
   option defaults while `configure --help` parses its arguments.
   The directory-option validation loop reads all 22 names from a
   continued `for` header. A longer literal header also ran through its
@@ -190,8 +190,12 @@
   prints its help and exits with status zero, with diagnostics from
   earlier shell probes. A normal configure run writes the platform and
   core test headings to `config.log` through a redirected brace group.
-  The platform here-document writes embedded backticks as text. The next
-  stop is the definition of `ac_cache_dump`.
+  The platform here-document writes embedded backticks as text.
+  A 12 KiB variable table and 2,047-byte function bodies let it define
+  `ac_cache_dump`, `ac_dump_debugging_info`, and `ac_exit_trap`.
+  It reaches the generated C compiler probes before hitting the
+  continued assignment limit. The exit trap's shell probes also
+  need work.
 - Evaluate rsync and a small OpenSSL build after the toolchain can link
   larger programs. Measure cryptography and transfers on a physical 286.
 - Test DOS memory reclamation on physical AT systems with resident

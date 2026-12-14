@@ -8444,11 +8444,12 @@ async function checkExtendedShellVariables(serial) {
     'vars-wide-left.sh': Array.from({ length: 30 }, (_, i) => variable(i)).join('\n') + '\n',
     'vars-wide-right.sh': Array.from({ length: 30 }, (_, i) => variable(i+30)).join('\n') + '\n',
     'vars-wide-upper.sh': Array.from({ length: 20 }, (_, i) => variable(i+60)).join('\n') + '\n',
+    'vars-wide-over.sh': Array.from({ length: 28 }, (_, i) => variable(i+80)).join('\n') + '\n',
     'vars-wide.sh': [
       '. /spool/vars-wide-left.sh', '. /spool/vars-wide-right.sh', '. /spool/vars-wide-upper.sh',
-      'echo "wide:${#V00}:${#V42}:${#V79}"',
+      '. /spool/vars-wide-over.sh', 'echo "wide:${#V00}:${#V42}:${#V107}"',
       'export CHILD=visible', "sh -c 'echo \"child:$CHILD:${V79-unset}\"'",
-      'SAVED=$( (V79=shadow; echo "$V79") )', 'echo "saved:$SAVED:${#V79}"',
+      'SAVED=$( (V107=shadow; echo "$V107") )', 'echo "saved:$SAVED:${#V107}"',
       '(V79=a; (V79=b; echo "second=$V79"); echo "first=$V79")',
       'echo "restored:${#V79}"',
       'getopts x: PICK -x data', 'echo "wide-opt:$PICK:$OPTARG:$OPTIND"',
@@ -8459,7 +8460,7 @@ async function checkExtendedShellVariables(serial) {
     'vars-wide-pressure.sh': [
       'OPTARG=zz', 'OPTIND=1', '. /spool/vars-wide-left.sh', '. /spool/vars-wide-right.sh',
       '. /spool/vars-wide-upper.sh', 'PAD=$V00', 'R=', 'I=80',
-      'while test "$I" -lt 110; do', '  eval "F$I=$PAD" || break', '  I=$((I+1))', 'done',
+      'while test "$I" -lt 132; do', '  eval "F$I=$PAD" || break', '  I=$((I+1))', 'done',
       'while R=$R.; do', '  :', 'done', 'getopts x: PICK -x y',
       'echo "rollback:$?:$OPTARG:${PICK-unset}:$OPTIND:${#V79}"', '',
     ].join('\n'),
@@ -11643,6 +11644,7 @@ async function checkShellFunctions(serial) {
   const script = join(scratch, 'functions.sh');
   const broken = join(scratch, 'bad-function.sh');
   const large = join(scratch, 'large-function.sh');
+  const extended = join(scratch, 'extended-function.sh');
   const excessive = join(scratch, 'excess-function.sh');
   writeFileSync(script, [
     'step () { shift; echo "step:$#:$1"; return 7; }',
@@ -11680,17 +11682,23 @@ async function checkShellFunctions(serial) {
     'echo one', 'command echo builtin', 'command echo functions-done', '',
   ].join('\n'));
   writeFileSync(broken, 'bad () {\necho unreachable\n');
-  const comments = ('# ' + 'a'.repeat(97) + '\n').repeat(9);
-  const marker = 'echo long-function-ran\n';
-  const finalComment = '#'.padEnd(1023 - comments.length - marker.length - 1, 'b');
-  const body = comments + finalComment + '\n' + marker;
-  assert.equal(Buffer.byteLength(body), 1023);
-  writeFileSync(large, 'body () {\n' + body + '}\nbody\n');
+  function paddedBody(length, message) {
+    const marker = 'echo ' + message + '\n';
+    const comments = ('# ' + 'a'.repeat(97) + '\n').repeat(Math.floor((length - marker.length - 2) / 100));
+    const finalComment = '#'.padEnd(length - comments.length - marker.length - 1, 'b');
+    const body = comments + finalComment + '\n' + marker;
+    assert.equal(Buffer.byteLength(body), length);
+    return body;
+  }
+  const body = paddedBody(2047, 'extended-function-ran');
+  writeFileSync(large, 'body () {\n' + paddedBody(1023, 'long-function-ran') + '}\nbody\n');
+  writeFileSync(extended, 'body () {\n' + body + '}\nbody\n');
   writeFileSync(excessive, 'body () {\n' + body.slice(0, -1) + ' \n}\nbody\n');
   try {
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'functions.sh', script]);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bad-function.sh', broken]);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'large-function.sh', large]);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'extended-function.sh', extended]);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'excess-function.sh', excessive]);
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
@@ -11709,11 +11717,15 @@ async function checkShellFunctions(serial) {
       assert.doesNotMatch(malformed, /unreachable/);
       await command('echo $?', '\r\n2\r\n');
       await command('sh /usr/large-function.sh', '\r\nlong-function-ran\r\n');
-      const overflow = await command('sh /usr/excess-function.sh', 'sh: invalid function body or over 1023 bytes');
-      assert.doesNotMatch(overflow, /long-function-ran/);
-      await command('echo $?', '\r\n2\r\n');
       await command('type work', 'work: not found');
     });
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('sh /usr/extended-function.sh', '\r\nextended-function-ran\r\n');
+      const overflow = await command('sh /usr/excess-function.sh', 'sh: invalid function body or over 2047 bytes');
+      assert.doesNotMatch(overflow, /extended-function-ran/);
+      await command('echo $?', '\r\n2\r\n');
+    }, 10000, '8M');
   } finally {
     writeFileSync(disk, clean);
   }
