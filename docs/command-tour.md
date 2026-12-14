@@ -540,7 +540,10 @@ Use `-f` or `-d` to apply those rules to a supplied file.
 The packaged `join FILE1 FILE2` combines sorted files on a
 common field. Use `-1` and `-2` to choose the key fields and `-t` to
 set the field separator. See `man join`.
-On the disk-loaded shell, `command > /spool/log 2>&1` sends both standard
+On the disk-loaded shell, `command 2> /spool/errors` writes diagnostics
+to a file and `2>> /spool/errors` appends. Use
+`command > /spool/output 2> /spool/errors` to keep the two streams separate.
+`command > /spool/log 2>&1` sends both standard
 output and standard error to the file. Use `>>` to append both streams.
 A native program can use `< /dev/zero` for zero-filled input or
 `< /dev/tty` to read from the terminal.

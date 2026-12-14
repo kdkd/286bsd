@@ -10,9 +10,19 @@ overlay_expand_redirect_paths:
     jnz .done
 .output:
     test byte [U(redirect_expand)], PIPE_EXPAND_OUTPUT
-    jz ok
+    jz .stderr
     mov bx, U(redirect_path)
     lea di, [si+FILE_NAME]
+    push si
+    call redirect_expand_path
+    pop si
+    test ax, ax
+    jnz .done
+.stderr:
+    test byte [U(redirect_expand)], PIPE_EXPAND_ERROR
+    jz ok
+    mov bx, U(redirect_error_path)
+    lea di, [si+2*FILE_NAME]
     jmp redirect_expand_path
 .done:
     ret
@@ -50,4 +60,4 @@ redirect_expand_path:
     mov ax, 2
     ret
 
-redirect_bad_name db "sh: invalid or ambiguous redirect pathname",13,10,0
+redirect_bad_name db "sh: invalid or ambiguous redirect",13,10,0

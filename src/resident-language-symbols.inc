@@ -7,7 +7,6 @@ resident_symbol "overlay_export", overlay_export
 resident_symbol "overlay_getopts", overlay_getopts
 resident_symbol "overlay_group_end", overlay_group_end
 resident_symbol "overlay_list_operator", overlay_list_operator
-resident_symbol "overlay_list_error", overlay_list_error
 resident_symbol "overlay_prepare", overlay_prepare
 resident_symbol "overlay_prepare_group", overlay_prepare_group
 resident_symbol "overlay_prepare_substitution", overlay_prepare_substitution

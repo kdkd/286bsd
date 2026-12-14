@@ -207,7 +207,7 @@ parse_operators:
 .redirect:
     cmp byte [si+1], '>'
     jne .target
-    mov byte [U(redirect_append)], REDIRECT_APPEND
+    or byte [U(redirect_append)], REDIRECT_APPEND
 .target:
     mov [U(redirect_path)], dx
     mov si, dx
@@ -220,6 +220,8 @@ parse_operators:
 .output_path_done:
     cmp byte [si], 0
     je .finish
+    test byte [U(redirect_append)], REDIRECT_ERROR_FD
+    jnz .error
     mov di, U(redirect_stderr)
     call same
     jne .check_stderr_suffix
@@ -233,16 +235,33 @@ parse_operators:
     call skip_spaces
     cmp byte [si], '&'
     je .stderr_descriptor
-    call shell_path_word
+    mov byte [U(redirect_error_fd)], REDIRECT_ERROR_PATH
+    cmp byte [si], '>'
+    jne .stderr_file
+    inc si
+    call skip_spaces
+    or byte [U(redirect_error_fd)], REDIRECT_ERROR_APPEND
+.stderr_file:
+    mov [U(redirect_error_path)], si
+    call redirect_path_word
     jc .error
+    test al, al
+    jz .stderr_path_ready
+    or byte [U(redirect_expand)], PIPE_EXPAND_ERROR
+.stderr_path_ready:
+    or byte [U(redirect_append)], REDIRECT_ERROR_FD
     cmp byte [si], 0
+    je .finish
+    cmp byte [si], '>'
     jne .error
-    mov si, dx
-    mov di, U(null_path)
-    call same
+    cmp word [U(redirect_path)], 0
     jne .error
-    or byte [U(redirect_append)], REDIRECT_QUIET
-    jmp .finish
+    mov al, '>'
+    call parse_operand
+    jc .error
+    test dx, dx
+    jz .error
+    jmp .redirect
 .stderr_descriptor:
     inc si
     call skip_spaces

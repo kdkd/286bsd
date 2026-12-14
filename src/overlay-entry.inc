@@ -212,6 +212,7 @@ overlay_command pipeline_overflow, 2, overlay_pipeline_full
 overlay_command group_capture_error, 2, overlay_group_capture_error
 overlay_command disk_input_error, 2, overlay_disk_input_error
 overlay_command expand_redirect_paths, 5, overlay_expand_redirect_paths
+overlay_command open_stderr_redirect, CF_PIPELINE_OVERLAY, overlay_open_stderr_redirect
 overlay_command make_check_current, CF_BUILD_OVERLAY, overlay_make_current
 overlay_command make_declared_phony, CF_BUILD_OVERLAY, overlay_make_declared_phony
 overlay_command make_load_manifest, CF_BUILD_OVERLAY, overlay_make_load_manifest
@@ -231,7 +232,7 @@ overlay_command script_open_stdin, 5, overlay_script_open_stdin
 overlay_command script_pin_input, 5, overlay_script_pin_input
 overlay_command script_case_stdin, 5, overlay_case_stdin
 overlay_command script_select_stdin, 5, overlay_select_stdin
-overlay_command command_list_error, 5, overlay_list_error
+overlay_command command_list_error, CF_PIPELINE_OVERLAY, overlay_list_error
 overlay_command shell_line_too_long, 3, overlay_shell_line_too_long
 overlay_command native_exec_denied, 3, overlay_native_exec_denied
 ; Pipeline probing can decline a script as soon as it sees its shebang.

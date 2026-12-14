@@ -23,9 +23,3 @@ long_assignment_text equ case_joined+CASE_JOIN_MAX+1
 %define cmd_env overlay_env
 %include "env.inc"
 %undef cmd_env
-
-overlay_list_error:
-    say list_error_text
-    ret
-
-list_error_text db "sh: missing command in a list or invalid shell group",13,10,0

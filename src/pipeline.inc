@@ -7,6 +7,7 @@
     %define SUBSTITUTION_CAPTURED 3
     %define PIPE_EXPAND_INPUT 1
     %define PIPE_EXPAND_OUTPUT 2
+    %define PIPE_EXPAND_ERROR 4
 %else
     %define PIPE_MAX 3
 %endif
@@ -230,12 +231,12 @@ run_pipeline:
     cmp byte [U(redirect_expand)], 0
     je .with_status
     push ax
-    sub sp, 2*FILE_NAME
+    sub sp, 3*FILE_NAME
     mov si, sp
     call expand_redirect_paths
     test ax, ax
     jz .expanded_names
-    add sp, 2*FILE_NAME
+    add sp, 3*FILE_NAME
     pop bx
     test bx, bx
     jz .expansion_failed
@@ -245,9 +246,9 @@ run_pipeline:
     ret
 .expanded_names:
     mov bx, sp
-    mov ax, [ss:bx+2*FILE_NAME]
+    mov ax, [ss:bx+3*FILE_NAME]
     call .with_status
-    add sp, 2*FILE_NAME+2
+    add sp, 3*FILE_NAME+2
     clc
     ret
 .with_status:
@@ -421,25 +422,27 @@ run_pipeline:
     mov [U(stdout_descriptor)], bl
     jmp short .refresh
 .stderr_scope:
-    mov al, [U(redirect_append)]
-    test al, REDIRECT_STDERR | REDIRECT_QUIET | REDIRECT_ERROR_FD
+    test byte [U(redirect_append)], REDIRECT_STDERR | REDIRECT_ERROR_FD
     jz .last_command
-    mov ah, [U(redirect_error_fd)]
-    test al, REDIRECT_STDERR
-    jz .stderr_ready
-    mov ah, [U(stdout_descriptor)]
-    shr ah, REDIRECT_FD_SHIFT
-    cmp ah, 2
-    je .last_command
-.stderr_ready:
-    and al, REDIRECT_QUIET
+    push si
+    call open_stderr_redirect
+    pop si
+    test ax, ax
+    js .stderr_failed
     xchg ax, [U(stderr_to_null)]
     push ax
+    push dx
     call .last_command
     pop bx
-    mov [U(stderr_to_null)], bx
+    pop word [U(stderr_to_null)]
+    test bx, bx
+    jz .refresh
+    call script_stdin.close_fd
 .refresh:
     jmp wait_refresh
+.stderr_failed:
+    neg ax
+    ret
 .last_command:
     cmp byte [U(substitution_active)], 0
     jne capture_substitution
@@ -1200,7 +1203,11 @@ pipe_index dw 0
 pipe_stages times PIPE_MAX dw 0
 input_redirect_path dw 0
 redirect_path dw 0
+%ifdef CF_COMMAND_OVERLAYS
+redirect_error_path dw 0
+%else
 redirect_length dw 0
+%endif
 redirect_append db 0
 %ifdef CF_COMMAND_OVERLAYS
 redirect_expand db 0

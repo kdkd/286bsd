@@ -79,6 +79,7 @@ shell_import "language_pipe_final_close", pipe_final_close
 shell_import "language_PIPE_MAX", PIPE_MAX
 shell_import "language_PIPE_EXPAND_INPUT", PIPE_EXPAND_INPUT
 shell_import "language_PIPE_EXPAND_OUTPUT", PIPE_EXPAND_OUTPUT
+shell_import "language_PIPE_EXPAND_ERROR", PIPE_EXPAND_ERROR
 shell_import "language_pipe_stage", pipe_stage
 shell_import "language_pipe_stages", pipe_stages
 shell_import "language_pipeline_bang", pipeline_bang
@@ -94,6 +95,7 @@ shell_import "language_print_term", print_term
 shell_import "language_probe_substitution", probe_substitution
 shell_import "language_redirect_append", redirect_append
 shell_import "language_redirect_error_fd", redirect_error_fd
+shell_import "language_redirect_error_path", redirect_error_path
 shell_import "language_redirect_path", redirect_path
 shell_import "language_redirect_expand", redirect_expand
 shell_import "language_redirect_stderr", redirect_stderr

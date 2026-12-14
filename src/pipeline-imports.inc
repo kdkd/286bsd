@@ -57,6 +57,9 @@ shell_import "pipeline_pipe_stages", pipe_stages
 shell_import "pipeline_pipeline_origin", pipeline_origin
 shell_import "pipeline_redirect_append", redirect_append
 shell_import "pipeline_redirect_path", redirect_path
+shell_import "pipeline_redirect_error_path", redirect_error_path
+shell_import "pipeline_redirect_error_fd", redirect_error_fd
+shell_import "pipeline_resolve_path", resolve_path
 shell_import "pipeline_root_buffer_a", root_buffer_a
 shell_import "pipeline_shell_path_raw", shell_path_raw
 shell_import "pipeline_spool_path_result", spool_path_result

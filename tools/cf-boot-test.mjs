@@ -2145,7 +2145,7 @@ async function checkCommandLists(command) {
   await command("cat '/spool/$REDIR'", '\r\nliteral\r\n');
   await command("rm \"$REDIR\" '/spool/$REDIR'", prompt);
   await command('REDIR=', prompt);
-  await command('echo invalid >"$REDIR"', 'sh: invalid or ambiguous redirect pathname');
+  await command('echo invalid >"$REDIR"', 'sh: invalid or ambiguous redirect');
   await command('echo $?', '\r\n2\r\n');
   await command('unset REDIR', prompt);
   await command('echo "one ; two && three || four" ;', '\r\none ; two && three || four\r\n');
@@ -2607,6 +2607,21 @@ async function checkStderrRedirect(command) {
   const quiet = './a.out 2>/dev/null';
   assert.equal(await command(quiet, prompt), quiet + '\r\nout\r\n' + prompt);
   await command('echo $?', '\r\n37\r\n');
+  await command('ERRFILE="/spool/err output"', prompt);
+  const separate = './a.out > /spool/io 2>"$ERRFILE"';
+  assert.equal(await command(separate, prompt), separate + '\r\n' + prompt);
+  await command('echo $?', '\r\n37\r\n');
+  await command('cat /spool/io', '\r\nout\r\n' + prompt);
+  await command('cat "$ERRFILE"', '\r\nerr\r\n' + prompt);
+  await command('./a.out 2>>"$ERRFILE" >/dev/null', prompt);
+  await command('cat "$ERRFILE"', '\r\nerr\r\nerr\r\n' + prompt);
+  await command('false && ./a.out 2>"$ERRFILE"', prompt);
+  await command('cat "$ERRFILE"', '\r\nerr\r\nerr\r\n' + prompt);
+  const refused = await command('./a.out 2>/etc/readonly', 'Read-only, bad path, or full');
+  assert.doesNotMatch(refused, /\r\n(?:tty|out|err)\r\n/);
+  await command('echo $?', '\r\n1\r\n');
+  await command('rm /spool/io "$ERRFILE"', prompt);
+  await command('unset ERRFILE', prompt);
   for (const line of ['./a.out 1>&2', './a.out >& 2']) {
     assert.equal(await command(line, prompt), line + '\r\nout\r\ntty\r\n' + prompt);
     await command('echo $?', '\r\n37\r\n');

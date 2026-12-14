@@ -36,7 +36,9 @@ Use exec N>FILE to open file descriptor N in the shell, exec N>>FILE
 to append, and exec N>&- to close it. Use exec N<FILE to read or
 exec N<>FILE to read and write. N can be 3 through 9. A command
 ending in >&N or 1>&N sends stdout to that descriptor. Use 2>&N to
-send stderr there. Programs launched by the shell inherit the open
+send stderr there. On a simple command or the final pipeline stage,
+2>FILE writes stderr to a file and 2>>FILE appends. Use >OUT 2>ERR
+to keep output and diagnostics in separate files. Programs inherit the open
 descriptors and share their file offsets.
 Use exec 6>&1 to save terminal output on descriptor 6. Use exec N>&M
 or exec N<&M to copy an open descriptor to another number.
