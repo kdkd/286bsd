@@ -21,6 +21,7 @@ cc -o /spool/bin/nl /usr/src/ports/extra/nl.c || exit 1
 cc -o /spool/bin/colcrt /usr/src/ports/extra/colcrt.c || exit 1
 cc -o /spool/bin/ul /usr/src/ports/extra/ul.c || exit 1
 cc -o /spool/bin/cube /usr/src/ports/extra/cube.c || exit 1
+cc -o /spool/bin/mandel /usr/src/ports/extra/mandel.c || exit 1
 cc -o /spool/bin/ctags /usr/src/ports/extra/ctags.c || exit 1
 cc -o /spool/bin/mtree /usr/src/ports/extra/mtree.c || exit 1
 cc -o /spool/bin/soelim /usr/src/ports/extra/soelim.c || exit 1
