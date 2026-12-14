@@ -328,6 +328,9 @@ chmod:
 %include "ia16-errors.inc"
 %define IA16_STREAM_DESCRIPTORS ${constant('VFS_FDS')}+3
 %define IA16_STREAM_FLAGS ${streamFlags}
+%define IA16_STREAM_PUSHED ${constant('STDIO_PUSHED')}
+%define IA16_STREAM_STAT_BYTES ${constant('STAT_BYTES')}
+%define IA16_STREAM_SEEK_CUR ${constant('SEEK_CUR')}
 %include "ia16-stream.inc"
 %define IA16_TEMP_MONOTONIC ${constant('SYS_MONOTONIC')}
 %define IA16_TEMP_SYSCALL ${constant('SYSCALL')}

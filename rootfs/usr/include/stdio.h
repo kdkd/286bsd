@@ -26,6 +26,7 @@ int fprintf(FILE *, const char *, ...);
 int snprintf(char *, size_t, const char *, ...);
 #ifdef __ia16__
 #include <stdarg.h>
+int fflush(FILE *);
 int vprintf(const char *, va_list);
 int vfprintf(FILE *, const char *, va_list);
 int vsnprintf(char *, size_t, const char *, va_list);

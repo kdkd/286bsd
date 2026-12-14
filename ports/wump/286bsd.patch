@@ -32,27 +32,25 @@
  
  #ifdef DEBUG
  	while ((c = getopt(argc, argv, "a:b:hp:r:t:d")) != -1)
-@@ -205,8 +208,7 @@
- 		do {
+@@ -206,7 +209,7 @@
  			display_room_stats();
  			(void)printf("Move or shoot? (m-s) ");
--			(void)fflush(stdout);
+ 			(void)fflush(stdout);
 -			if (!fgets(answer, sizeof(answer), stdin))
 +			if (!read_answer(answer, sizeof(answer)))
  				break;
  		} while (!take_action());
  
-@@ -309,8 +311,7 @@
- 			++next_room;
+@@ -310,7 +313,7 @@
  		}
  		(void)printf("To which room do you wish to move? ");
--		(void)fflush(stdout);
+ 		(void)fflush(stdout);
 -		if (!fgets(answer, sizeof(answer), stdin))
 +		if (!read_answer(answer, sizeof(answer)))
  			return(1);
  		next_room = atoi(answer);
  	}
-@@ -481,7 +482,8 @@
+@@ -481,7 +484,8 @@
  cave_init()
  {
  	register int i, j, k, link;
@@ -62,7 +60,7 @@
  
  	/*
  	 * This does most of the interesting work in this program actually!
-@@ -492,7 +494,7 @@
+@@ -492,7 +496,7 @@
  	 * than three links, regardless of the quality of the random number
  	 * generator that we're using.
  	 */
@@ -71,7 +69,7 @@
  
  	/* initialize the cave first off. */
  	for (i = 1; i <= room_num; ++i)
-@@ -523,12 +525,12 @@
+@@ -523,12 +527,12 @@
  			for (k = 0; k < link_num; ++k) {
  				/* if duplicate, skip it */
  				if (cave[link].tunnel[k] == i)
@@ -86,17 +84,16 @@
  				}
  			}
  		}
-@@ -614,8 +616,7 @@
- 	 */
+@@ -615,7 +619,7 @@
  	for (;;) {
  		(void)printf("%s", prompt);
--		(void)fflush(stdout);
+ 		(void)fflush(stdout);
 -		if (!fgets(buf, sizeof(buf), stdin))
 +		if (!read_answer(buf, sizeof(buf)))
  			return(0);
  		if (*buf == 'N' || *buf == 'n')
  			return(0);
-@@ -670,38 +671,66 @@
+@@ -670,38 +674,66 @@
  	wumpus_loc = cave[wumpus_loc].tunnel[random() % link_num];
  }
  

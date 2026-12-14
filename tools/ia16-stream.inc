@@ -13,6 +13,38 @@ fileno:
 .done:
     ret
 
+section .text.fflush progbits alloc exec nowrite align=1
+global fflush
+fflush:
+    push bp
+    mov bp, sp
+    push bx
+    xor ax, ax
+    mov bx, [bp+4]
+    test bx, bx
+    jz .return                 ; Output is already unbuffered.
+    dec bx
+    sub sp, IA16_STREAM_STAT_BYTES
+    mov dx, sp
+    push dx
+    push bx
+    call fstat
+    test ax, ax
+    js .return
+    test byte [bx+IA16_STREAM_FLAGS], IA16_STREAM_PUSHED
+    jz .return
+    ; On a seekable input, reconcile the descriptor with the stream.
+    push byte IA16_STREAM_SEEK_CUR
+    push byte 0
+    push byte 0
+    push word [bp+4]
+    call fseek
+.return:
+    lea sp, [bp-2]
+    pop bx
+    pop bp
+    ret
+
 section .text.freopen progbits alloc exec nowrite align=1
 global __stdio_freopen, freopen:weak
 freopen equ __stdio_freopen
