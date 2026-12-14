@@ -308,18 +308,15 @@ function assembly(resident = false) {
     }),
     'system_files:',
   ];
-  // Stock payload names live in the kernel catalog. Retain the type
-  // and record index for the shell's mixed file and command table.
+  // The shell uses tagged ordinals for the kernel catalog's payload
+  // records. The final two records are the library and startup object.
   const payloadNodes = [...rootFiles, ...assets.map(([path]) => nodes.find(node => node.name === path))];
   const payloadSet = new Set(payloadNodes);
   const commandPaths = new Set(commands.map(command => command.path));
-  const payloadEntries = payloadNodes.map((node, index) => {
-    const type = node.diskBytes || node.kind === 'FS_TEXT' ? 'FS_ROOT_TEXT' : node.kind;
-    const kind = systemKinds.indexOf(type);
-    if (kind < 0) throw new Error('Unsupported root payload type: ' + type);
-    return `    dw ${index}+(${kind} << SYSTEM_PATH_BITS)`;
-  });
-  out.push(...variant('CF_COMMAND_OVERLAYS', [...payloadEntries, 'system_payload_end:']));
+  out.push(...variant('CF_COMMAND_OVERLAYS', [
+    `system_payload_binary equ SYSTEM_FILE_TAG+${rootFiles.length + 1}`,
+    `system_payload_end equ SYSTEM_FILE_TAG+${payloadNodes.length}`,
+  ]));
   for (const [index, { name, kind, bytes, catalogIndex, diskBytes, feature, splitOnly }] of nodes.entries()) {
     if (diskBytes) {
       const offset = `root_meta_${catalogIndex}-root_catalog`;

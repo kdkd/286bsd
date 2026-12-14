@@ -133,9 +133,10 @@ admin_import "stderr_descriptor", stderr_descriptor
 admin_import "stdout_descriptor", stdout_descriptor
 admin_import "stream_open", stream_open
 admin_import "stream_read", stream_read
-admin_import "system_decode_kind", system_decode_kind
+admin_import "system_entry_kind", system_entry_kind
+admin_import "system_entry_word", system_entry_word
 admin_import "system_decode_path", system_decode_path
-admin_import "system_files", system_files
+admin_import "SYSTEM_FILE_TAG", SYSTEM_FILE_TAG
 admin_import "system_payload_size", system_payload_size
 admin_import "wait_refresh", wait_refresh
 admin_import "worker_error", worker_error

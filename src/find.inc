@@ -297,9 +297,18 @@ find_run:
     mov cx, FIND_STOCK_BYTES/2
     rep stosw
 %endif
+%ifdef CF_COMMAND_OVERLAYS
+    mov bx, SYSTEM_FILE_TAG
+%else
     mov bx, U(system_files)
+%endif
 .rom:
+%ifdef CF_COMMAND_OVERLAYS
+    call system_entry_word
+    mov si, ax
+%else
     mov si, [bx]
+%endif
     test si, si
     jz .ram_start
 %ifdef CF_COMMAND_OVERLAYS

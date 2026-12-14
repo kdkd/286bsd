@@ -214,7 +214,7 @@ stream_open:
 %ifdef CF_COMMAND_OVERLAYS
     call lookup_system
     jc .source
-    cmp word [di], SYSTEM_FILE_TAG
+    cmp di, SYSTEM_FILE_TAG
     jb .source
     call system_file_key
     xor dx, dx

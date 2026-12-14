@@ -105,9 +105,18 @@ cmd_ls:
     call lookup_ram
     jc source_ls
 .static_children:
+%ifdef CF_COMMAND_OVERLAYS
+    mov bx, SYSTEM_FILE_TAG
+%else
     mov bx, U(system_files)
+%endif
 .system:
+%ifdef CF_COMMAND_OVERLAYS
+    call system_entry_word
+    mov si, ax
+%else
     mov si, [bx]
+%endif
     test si, si
     jz .ram_start
     system_kind bx
@@ -402,7 +411,7 @@ open_resolved:
     call lookup_system
     jc .executable
 %ifdef CF_COMMAND_OVERLAYS
-    cmp word [di], SYSTEM_FILE_TAG
+    cmp di, SYSTEM_FILE_TAG
     jae .disk
 %else
     cmp word [di+2], FS_ROOT_TEXT
@@ -690,18 +699,15 @@ lookup_system:
     pop ax
 .file:
     pop dx
-    shl ax, 1
-    add ax, U(system_files)
+    or ax, SYSTEM_FILE_TAG
     mov di, ax
     pop bx
     clc
     ret
 .nonfiles:
     pop dx
-    mov bx, U(system_payload_end)
-%else
-    mov bx, U(system_files)
 %endif
+    mov bx, U(system_files)
 .next:
     mov di, [bx]
     test di, di
@@ -853,16 +859,44 @@ system_unpack_name:
     sub cl, 5
     ret
 
-system_decode_kind:
+; A payload reference is a tagged ordinal. Other references point to
+; a directory, device or command in the shell's static tables.
+system_entry_word:
+    mov ax, bx
+    cmp ax, SYSTEM_FILE_TAG
+    jae .done
+    mov ax, [bx]
+.done:
+    ret
+
+system_entry_kind:
+    cmp dx, SYSTEM_FILE_TAG
+    jae .payload
     push bx
     mov bx, dx
+    mov bx, [bx]
     shr bx, SYSTEM_PATH_BITS-1
     and bx, 14
     mov dx, [U(system_kinds)+bx]
     pop bx
     ret
+.payload:
+    cmp dx, system_payload_binary
+    mov dx, FS_ROOT_TEXT
+    jb .done
+    mov dx, FS_BINARY
+.done:
+    ret
 
 next_system_entry:
+    cmp bx, SYSTEM_FILE_TAG
+    jb .table
+    inc bx
+    cmp bx, system_payload_end
+    jb .done
+    mov bx, U(system_files)
+    ret
+.table:
     ; The generated command table precedes the file catalogue in memory.
     cmp bx, U(system_files)
     jb .next_command
@@ -881,17 +915,16 @@ next_system_entry:
 .done:
     ret
 
-; Payload entries match the kernel catalog order. Each shell entry uses
-; two bytes, and the kernel takes an eight-byte record offset.
+; The kernel takes an eight-byte record offset.
 system_file_key:
     mov bx, di
-    sub bx, U(system_files)
-    shl bx, 2
+    sub bx, SYSTEM_FILE_TAG
+    shl bx, 3
     ret
 
 system_payload_size:
     xor cx, cx
-    cmp word [di], SYSTEM_FILE_TAG
+    cmp di, SYSTEM_FILE_TAG
     jb .done
     push bx
     push dx

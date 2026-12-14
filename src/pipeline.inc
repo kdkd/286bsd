@@ -332,8 +332,7 @@ run_pipeline:
     mov si, U(path_buf)
     call lookup_system
     jc .input_error
-    mov dx, [di]
-    call system_decode_kind
+    system_kind di
     cmp dx, FS_DEVICE
     jne .input_error
 .large_input:

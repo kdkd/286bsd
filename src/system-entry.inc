@@ -8,8 +8,8 @@
 
 %macro system_kind 1
 %ifdef CF_COMMAND_OVERLAYS
-    mov dx, [%1]
-    call system_decode_kind
+    mov dx, %1
+    call system_entry_kind
 %else
     mov dx, [%1+2]
 %endif
