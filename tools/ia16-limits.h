@@ -1,6 +1,8 @@
 #ifndef _LIMITS_H_
 #define _LIMITS_H_
 
+#include <sys/syslimits.h>
+
 #define CHAR_BIT __CHAR_BIT__
 #define SCHAR_MIN (-SCHAR_MAX - 1)
 #define SCHAR_MAX __SCHAR_MAX__
@@ -13,7 +15,6 @@
 #define CHAR_MAX SCHAR_MAX
 #endif
 #define MB_LEN_MAX 1
-#define PATH_MAX 64
 #define SHRT_MIN (-SHRT_MAX - 1)
 #define SHRT_MAX __SHRT_MAX__
 #define USHRT_MAX (2U * SHRT_MAX + 1U)

@@ -1,4 +1,5 @@
 #include <errno.h>
+#include <limits.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -37,8 +38,10 @@ static long file_limit(int name, mode_t mode)
     switch (name) {
     case _PC_LINK_MAX:
         return 1;
+    case _PC_NAME_MAX:
+        return NAME_MAX;
     case _PC_PATH_MAX:
-        return NATIVE_PATH_BYTES;
+        return PATH_MAX;
     case _PC_PIPE_BUF:
         if (S_ISFIFO(mode) || S_ISDIR(mode)) return NATIVE_PIPE_BYTES;
         break;
@@ -55,7 +58,7 @@ long pathconf(const char *path, int name)
         errno = EFAULT;
         return -1;
     }
-    if (strnlen(path, NATIVE_PATH_BYTES) == NATIVE_PATH_BYTES) {
+    if (strnlen(path, PATH_MAX) == PATH_MAX) {
         errno = ENAMETOOLONG;
         return -1;
     }

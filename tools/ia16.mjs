@@ -513,7 +513,7 @@ strcmp:
     ret
 
 ; Native stack calls take arguments in source order and pop them on return.
-%macro stack_call 3-4 near
+%macro stack_call 3-5 near, 0
 section .text.%1 progbits alloc exec nowrite align=1
 global %1
 %1:
@@ -534,6 +534,12 @@ global %1
     mov ax, %2
     call ax
 %endif
+%if %5
+    test ax, ax
+    jns %%restore
+    mov word [errno], %5
+%%restore:
+%endif
     pop es
     pop di
     pop si
@@ -548,8 +554,8 @@ global %1
 
 stack_call sync, ${workerRoutine('sync')}, 0
 stack_call chdir, ${workerRoutine('chdir')}, 1
-stack_call stat, ${workerRoutine('stat')}, 2
-stack_call fstat, ${workerRoutine('fstat')}, 2
+stack_call stat, ${workerRoutine('stat')}, 2, near, 2 ; ENOENT
+stack_call fstat, ${workerRoutine('fstat')}, 2, near, 9 ; EBADF
 stack_call mkdir, ${workerRoutine('mkdir')}, 2
 stack_call unlink, ${workerRoutine('unlink')}, 1
 stack_call rmdir, ${workerRoutine('rmdir')}, 1
@@ -959,6 +965,7 @@ SECTIONS {
     const unistdHeader = readFileSync(new URL('../rootfs/usr/include/unistd.h', import.meta.url), 'ascii');
     const pathconfHeader = `
 #define _PC_LINK_MAX 1
+#define _PC_NAME_MAX 4
 #define _PC_PATH_MAX 5
 #define _PC_PIPE_BUF 6
 long pathconf(const char *, int);
@@ -968,6 +975,14 @@ long fpathconf(int, int);
       unistdHeader.replace('int getdtablesize(void);\n', 'int getdtablesize(void);\n' + pathconfHeader));
     const sysHeaders = join(directory, 'include', 'sys');
     mkdirSync(sysHeaders);
+    writeFileSync(join(sysHeaders, 'syslimits.h'), `#ifndef _SYS_SYSLIMITS_H_
+#define _SYS_SYSLIMITS_H_
+#define _POSIX_NAME_MAX 14
+#define _POSIX_PATH_MAX 256
+#define NAME_MAX ${constant('SPOOL_PARENT_SLOT') - 1}
+#define PATH_MAX ${constant('FILE_NAME')}
+#endif
+`);
     for (const header of ['endian.h', 'param.h', 'sysctl.h', 'uio.h']) {
       writeFileSync(join(sysHeaders, header), readFileSync(new URL('./ia16-' + header, import.meta.url)));
     }
@@ -996,7 +1011,6 @@ long fpathconf(int, int);
     writeFileSync(join(directory, 'sysconf.c'),
       `#define NATIVE_ARG_BYTES ${constant('EXEC_ARG_BYTES')}\n` +
       `#define NATIVE_FD_COUNT (${constant('VFS_FDS')} + 3)\n` +
-      `#define NATIVE_PATH_BYTES ${constant('FILE_NAME')}\n` +
       `#define NATIVE_PIPE_BYTES (${constant('FILE_CAPACITY')} + 1)\n` + sysconf);
   } catch (error) {
     rmSync(directory, { recursive: true });

@@ -1,0 +1,17 @@
+--- a/pathchk.c
++++ b/pathchk.c
+@@ -138,4 +138,10 @@
+-		if (!pflag && stat(pathd, &sb) == -1 && errno != ENOENT) {
+-			warn("%s: %.*s", path, (int)(strlen(pathd) -
+-			    complen - 1), pathd);
+-			goto bad;
++		if (!pflag) {
++			if (stat(pathd, &sb) == -1) {
++				if (errno != ENOENT) {
++					warn("%s: %s", path, pathd);
++					goto bad;
++				}
++			} else if (!last && !S_ISDIR(sb.st_mode)) {
++				warnx("%s: %s: Not a directory", path, pathd);
++				goto bad;
++			}

@@ -13,8 +13,8 @@ void *malloc(size_t);
 void *calloc(size_t, size_t);
 void *realloc(void *, size_t);
 void free(void *);
-void exit(int);
 #ifdef __ia16__
+void exit(int) __attribute__((__noreturn__));
 long long atoll(const char *);
 long long strtoll(const char *, char **, int);
 unsigned long long strtoull(const char *, char **, int);
@@ -36,5 +36,7 @@ char *realpath(const char *, char *);
 void qsort(void *, size_t, size_t, int (*)(const void *, const void *));
 void *bsearch(const void *, const void *, size_t, size_t,
     int (*)(const void *, const void *));
+#else
+void exit(int);
 #endif
 #endif
