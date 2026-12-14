@@ -1,0 +1,17 @@
+WHICH(1)  286BSD General Commands
+
+     which [-as] NAME ...
+
+     Show the shell built-in or the first executable that the shell
+     would use for each name. A name containing a slash is checked
+     directly. Separate directories in PATH with colons.
+
+     Use -a to show every executable found in PATH order for commands
+     resolved through PATH. Files with execute permission disabled
+     are skipped. Built-ins keep their normal shell precedence.
+
+     Use -s to print nothing and return zero if at least one name
+     resolves, or one if none resolve. Without -s, a missing name
+     makes the status one.
+
+     See also command(1), sh(1), whereis(1).

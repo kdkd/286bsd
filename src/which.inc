@@ -3,6 +3,8 @@
 %define WHICH_VERBOSE 2
 %define WHICH_STANDARD 4
 %define WHICH_TYPE 8
+%define WHICH_ALL 16
+%define WHICH_SILENT 32
 %define WHICH_MODE (WHICH_TERSE | WHICH_VERBOSE)
 
 overlay_command_builtin:
@@ -82,17 +84,59 @@ overlay_type_builtin:
     cmp byte [si], 0
     je ok
     mov al, WHICH_VERBOSE | WHICH_TYPE
-    jmp short which_arguments
+    jmp which_arguments
 %endif
 
 cmd_which:
 %ifdef CF_COMMAND_OVERLAYS
-    xor al, al
+    xor dx, dx
+.options:
+    cmp byte [si], '-'
+    jne .operands
+    cmp byte [si+1], ' '
+    jbe .operands
+    cmp word [si], 0x2d2d
+    jne .group
+    cmp byte [si+2], ' '
+    ja .usage
+    add si, 2
+    call skip_spaces
+    jmp .operands
+.group:
+    inc si
+.flag:
+    lodsb
+    cmp al, 'a'
+    je .all
+    cmp al, 's'
+    jne .usage
+    or dl, WHICH_SILENT
+    jmp .more
+.all:
+    or dl, WHICH_ALL
+.more:
+    cmp byte [si], ' '
+    ja .flag
+    call skip_spaces
+    jmp .options
+.operands:
+    mov al, dl
+    test al, WHICH_SILENT
+    jz which_arguments
+    mov al, WHICH_SILENT
+    jmp which_arguments
+.usage:
+    say which_usage
+    mov ax, 2
+    ret
 which_arguments:
     mov [U(which_query)], al
     cmp byte [si], 0
     je which_lookup
     xor ax, ax
+    test byte [U(which_query)], WHICH_SILENT
+    jz .argument
+    inc ax
 .argument:
     push ax
     call shell_path_word
@@ -102,7 +146,13 @@ which_arguments:
     call which_lookup
     pop si
     pop dx
+    test byte [U(which_query)], WHICH_SILENT
+    jnz .silent
     or ax, dx
+    jmp .advance
+.silent:
+    and ax, dx
+.advance:
     cmp byte [si], 0
     jne .argument
     ret
@@ -119,6 +169,8 @@ which_lookup:
     call which_find_builtin
     jc .home
 %ifdef CF_COMMAND_OVERLAYS
+    test byte [U(which_query)], WHICH_SILENT
+    jnz ok
     test byte [U(which_query)], WHICH_VERBOSE
     jnz .builtin
 %endif
@@ -165,7 +217,19 @@ which_lookup:
     jne .missing
     mov si, U(exec_lookup_path)
 %ifdef CF_COMMAND_OVERLAYS
+    test byte [U(which_query)], WHICH_ALL
+    jz .located
+    cmp byte [U(exec_path_set)], 0
+    je .located
+.all_paths:
+    mov si, U(exec_lookup_path)
+    call .located
+    call path_exec_lookup.next
+    jnc .all_paths
+    jmp ok
 .located:
+    test byte [U(which_query)], WHICH_SILENT
+    jnz ok
     test byte [U(which_query)], WHICH_VERBOSE
     jz .print_path
     push si
@@ -183,8 +247,8 @@ which_lookup:
     mov al, [U(which_query)]
     test al, WHICH_TYPE
     jnz .type_missing
-    test al, al
-    jne .failed
+    test al, WHICH_MODE | WHICH_STANDARD | WHICH_SILENT
+    jnz .failed
 %endif
     say which_missing
 .failed:
@@ -241,6 +305,7 @@ which_has_slash:
 which_builtin db ": shell built-in",13,10,0
 which_missing db "Command not found",13,10,0
 %ifdef CF_COMMAND_OVERLAYS
+which_usage db "usage: which [-as] NAME ...",13,10,0
 which_query db 0
 which_subject dw 0
 which_is db " is ",0

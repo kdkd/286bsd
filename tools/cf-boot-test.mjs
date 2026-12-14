@@ -3973,6 +3973,22 @@ async function checkShellSearchPath(command) {
   await command('write probe.c int main(void){return 58;}', prompt);
   await command('cc -o probe probe.c', 'cc: wrote probe');
   await command('command -v ./probe', '\r\n./probe\r\n');
+  await command('PATH="tools dir:missing:"', prompt);
+  await command('which -a probe', '\r\ntools dir/probe\r\nprobe\r\n');
+  await command('which -a ./probe', '\r\n./probe\r\n');
+  const quietHit = await command('which -as absent probe', prompt);
+  assert.doesNotMatch(quietHit, /tools dir|Command not found/);
+  await command('echo $?', '\r\n0\r\n');
+  const quiet = await command('which -s missing /missing', prompt);
+  assert.doesNotMatch(quiet, /Command not found/);
+  await command('echo $?', '\r\n1\r\n');
+  await command('which -s jobs', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('chmod -x "tools dir/probe"', prompt);
+  const executableOnly = await command('which -a probe', '\r\nprobe\r\n');
+  assert.doesNotMatch(executableOnly, /tools dir/);
+  await command('chmod +x "tools dir/probe"', prompt);
+  await command('man 1 which | grep -F "WHICH(1)"', 'WHICH(1)');
   for (const path of ['', ':tools dir', 'missing:']) {
     await command(`PATH="${path}"`, prompt);
     await command('which probe', '\r\nprobe\r\n');

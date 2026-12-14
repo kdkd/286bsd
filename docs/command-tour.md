@@ -82,6 +82,8 @@ semicolon-separated assignments on the same logical line.
 Use command lists with `;`, `&&`, and `||` in scripts and `sh -c`, including
 when the shell itself is a pipeline stage or writes to a redirected file.
 Use `command -v` or `-V` to find tools. `command -p` uses the system path.
+Use `which -a NAME` to list all matching executables in PATH, or
+`which -s NAME ...` to check silently whether any name resolves.
 Use `mkdir -p DIR ...` to create missing parent directories on CF or in RAM.
 On disk-loaded shells, quote paths with spaces when using `cd`, `mkdir`,
 `cp`, or `mv`. Use `-i` to confirm each overwrite or `-n` to skip

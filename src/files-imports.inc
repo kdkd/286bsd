@@ -28,6 +28,8 @@ shell_import "files_exec_lookup_args", exec_lookup_args
 shell_import "files_exec_lookup_image", exec_lookup_image
 shell_import "files_exec_lookup_path", exec_lookup_path
 shell_import "files_exec_path", exec_path
+shell_import "files_exec_path_set", exec_path_set
+shell_import "files_path_exec_lookup.next", path_exec_lookup.next
 shell_import "files_execute_line.invoke_resolved", execute_line.invoke_resolved
 shell_import "files_execute_line.prepared", execute_line.prepared
 shell_import "files_executable", executable
