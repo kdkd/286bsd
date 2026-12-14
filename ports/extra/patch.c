@@ -85,36 +85,47 @@ int hunkln(int tag)
     return putbyte(10);
 }
 
-int number(char *head, int *at)
+static int line_before(int left, int right)
+{
+#ifdef __286BSD__
+    /* Line numbers are unsigned words in the native build. */
+    return (left ^ 0x8000) < (right ^ 0x8000);
+#else
+    return left < right;
+#endif
+}
+
+int number(char *head, int *at, int *value)
 {
     int ch=head[*at]-'0', n=0;
 
-    if (ch<0 || ch>9) return -1;
+    if (ch<0 || ch>9) return 1;
     while (ch>=0 && ch<=9) {
-        if (n>3276 || (n==3276 && ch>7)) return -1;
+        if (n<0 || n>6553 || (n==6553 && ch>5)) return 1;
         n=n*10+ch;
         *at=*at+1;
         ch=head[*at]-'0';
     }
-    return n;
+    *value=n;
+    return 0;
 }
 
 /* Normalize a unified span to counts before and after its lines. */
 int span(char *head, int *at, int *range)
 {
-    int first=number(head,at), count=1;
+    int first, count=1, last;
 
-    if (first<0) return 1;
+    if (number(head,at,&first)) return 1;
     if (head[*at]==',') {
         *at=*at+1;
-        count=number(head,at);
-        if (count<0) return 1;
+        if (number(head,at,&count)) return 1;
     }
     if (count && !first) return 1;
     if (count) first--;
-    if (count>32767-first) return 1;
+    last=(first+count) & 0xffff;
+    if (line_before(last,first)) return 1;
     range[0]=first;
-    range[1]=first+count;
+    range[1]=last;
     return 0;
 }
 
@@ -173,10 +184,9 @@ int main(int argc, char **argv)
             ch=field[2];
         } else {
             for (i=0; i<4; i++) {
-                n=number(head,&field[5]);
-                if (n<0) return fail();
+                if (number(head,&field[5],&field[i])) return fail();
                 at=field[5];
-                field[i]=n;
+                n=field[i];
                 if (!(i&1)) {
                     if (head[at]==',') {
                         field[5]=at+1;
@@ -193,16 +203,20 @@ int main(int argc, char **argv)
                 }
             }
             if (head[at]==13) at++;
-            if (head[at] || field[0]>field[1] || field[2]>field[3]) return fail();
+            if (head[at] || line_before(field[1],field[0]) || line_before(field[3],field[2])) return fail();
             n=field[0];
             ch=field[2];
-            if (field[4]!='a') n=n-1;
-            else if (field[0]!=field[1]) return fail();
-            if (field[4]!='d') ch=ch-1;
-            else if (field[2]!=field[3]) return fail();
+            if (field[4]!='a') {
+                if (!n) return fail();
+                n--;
+            } else if (field[0]!=field[1]) return fail();
+            if (field[4]!='d') {
+                if (!ch) return fail();
+                ch--;
+            } else if (field[2]!=field[3]) return fail();
         }
-        if (n<before || ch<after || n-before!=ch-after) return fail();
-        while (before<n) {
+        if (line_before(n,before) || line_before(ch,after) || n-before!=ch-after) return fail();
+        while (before!=n) {
             ch=getbyte(OLD);
             if (ch<0 || putbyte(ch)) return fail();
             if (ch==10) {
@@ -210,11 +224,11 @@ int main(int argc, char **argv)
                 after++;
             }
         }
-        while (before<field[1] || after<field[3]) {
+        while (before!=field[1] || after!=field[3]) {
             if (unified) {
                 tag=getbyte(DELTA);
                 if (tag!=' ' && tag!='-' && tag!='+') return fail();
-            } else if (before<field[1]) {
+            } else if (before!=field[1]) {
                 if (getbyte(DELTA)!='<') return fail();
                 tag='<';
             } else {

@@ -11108,6 +11108,38 @@ async function checkNativeSplit(serial) {
   console.log('Passed: native split accepts alphabetic and decimal suffixes and writes a full 65,535-byte CF piece.');
 }
 
+async function checkWideDiff(serial) {
+  const clean = readFileSync(disk);
+  const oldText = join(scratch, 'diff-wide-old');
+  const newText = join(scratch, 'diff-wide-new');
+  const prefix = '\n'.repeat(65533);
+  writeFileSync(oldText, prefix + 'x\n');
+  writeFileSync(newText, prefix + 'y\n');
+  try {
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'diff-wide-old', oldText]);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'diff-wide-new', newText]);
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      for (const name of ['diff', 'patch'])
+        await command(`cc -o /spool/${name} /usr/src/ports/extra/${name}.c`, 'cc: wrote /spool/' + name);
+      for (const [flag, header] of [['', '65534c65534'], ['-u ', '@@ -65531,4 +65531,4 @@']]) {
+        await command('/spool/diff ' + flag + '/spool/diff-wide-old /spool/diff-wide-new > /spool/diff-wide-delta', prompt);
+        await command('echo $?', '\r\n1\r\n');
+        await command('head -n 3 /spool/diff-wide-delta', header);
+        await command('/spool/patch /spool/diff-wide-old /spool/diff-wide-delta > /spool/diff-wide-result', prompt);
+        await command('echo $?', '\r\n0\r\n');
+        await command('cmp -s /spool/diff-wide-result /spool/diff-wide-new; echo $?', '\r\n0\r\n');
+      }
+      await command('write /spool/diff-wide-delta 65536c65536', prompt);
+      await command('/spool/patch /spool/diff-wide-old /spool/diff-wide-delta > /dev/null', 'patch: invalid delta');
+      await command('echo $?', '\r\n1\r\n');
+    }, 20000);
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: native diff and patch round trip a change on line 65,534 of a full CF file.');
+}
+
 async function checkNativeXargs(serial) {
   const clean = readFileSync(disk);
   await withGuest(serial, async (_guest, expect, command) => {
@@ -11897,6 +11929,7 @@ try {
     await checkNativeInstall(serial);
     await checkNativeSplit(serial);
     await checkNativeXargs(serial);
+    if (wide) await checkWideDiff(serial);
     await checkCutFields(serial);
     await checkNativeExpr(serial);
     await checkNativeTr(serial);

@@ -11,6 +11,25 @@ static int block_size[2];
 static unsigned char blocks[2 * BLOCK_BYTES];
 static int output_error;
 
+/* Keep offsets in one word, with a separate high word when seeking. */
+static int seek_input(int fd, int whence, int *position)
+{
+#ifdef __286BSD__
+    int offset[2];
+
+    offset[0] = *position;
+    offset[1] = 0;
+    if (lseek32(fd, offset, whence) || offset[1]) return 1;
+    *position = offset[0];
+#else
+    off_t offset = lseek(fd, *position, whence);
+
+    if (offset < 0 || offset > 65535) return 1;
+    *position = offset;
+#endif
+    return 0;
+}
+
 /* Keep one block per file so scans can alternate between inputs. */
 static int byte_at(int side, int pos)
 {
@@ -20,7 +39,7 @@ static int byte_at(int side, int pos)
     int used = 0, got;
 
     if (block_start[side] != base) {
-        if (lseek(input[side], base, SEEK_SET) != base) return -1;
+        if (seek_input(input[side], SEEK_SET, &base)) return -1;
         while (used < BLOCK_BYTES) {
             got = read(input[side], &block[used], BLOCK_BYTES - used);
             if (got < 0) return -1;
@@ -55,7 +74,7 @@ static void text(char *s)
 
 void number(int n)
 {
-    if (!output_error && printf("%d", n) < 0) output_error = 1;
+    if (!output_error && printf("%u", n) < 0) output_error = 1;
 }
 
 void range(int first, int count, int unified)
@@ -75,7 +94,7 @@ int emit(int side, int start, int end, char *tag)
 
     if (output_error) return 0;
     if (start == end) return 1;
-    while (start < end) {
+    while (start != end) {
         if (last == '\n') {
             *out++ = tag[0];
             if (tag[1]) *out++ = tag[1];
@@ -94,7 +113,7 @@ int emit(int side, int start, int end, char *tag)
     return !output_error;
 }
 
-int context_before(int start, int count)
+int context_before(int start, int count, int *position)
 {
     int byte;
 
@@ -105,22 +124,24 @@ int context_before(int start, int count)
         if (byte<0) return -1;
         if (byte==10) count--;
     }
-    return start;
+    *position = start;
+    return 0;
 }
 
-int context_after(int start, int remain, int *lines)
+int context_after(int start, int remain, int *lines, int *position)
 {
     int at=0, last=10;
 
     *lines=0;
-    while (at<remain && *lines<3) {
+    while (at != remain && *lines<3) {
         last=byte_at(0,start+at);
         if (last<0) return -1;
         if (last==10) *lines=*lines+1;
         at++;
     }
     if (last!=10) *lines=*lines+1;
-    return start+at;
+    *position = start + at;
+    return 0;
 }
 
 int ioerror(void)
@@ -152,12 +173,12 @@ int main(int argc, char **argv)
     input[1]=open(newpath,O_RDONLY);
     for (side=0; side<2; side++) {
         if (input[side]<0) return ioerror();
-        size[side]=lseek(input[side],0,SEEK_END);
-        if (size[side]<0) return ioerror();
+        size[side]=0;
+        if (seek_input(input[side], SEEK_END, &size[side])) return ioerror();
         block_start[side]=-1;
     }
 
-    for (i=0; i<size[0] && i<size[1]; i++) {
+    for (i=0; i!=size[0] && i!=size[1]; i++) {
         value=common_byte(i,i);
         if (value==-2) return ioerror();
         if (value<0) break;
@@ -172,7 +193,7 @@ int main(int argc, char **argv)
         return printf("Files %s and %s differ\n", oldpath, newpath) < 0 ? ioerror() : 1;
     }
 
-    for (i=0; i<size[0]-start && i<size[1]-start; i++) {
+    for (i=0; i!=size[0]-start && i!=size[1]-start; i++) {
         value=common_byte(size[0]-1-i,size[1]-1-i);
         if (value==-2) return ioerror();
         if (value<0) break;
@@ -183,7 +204,7 @@ int main(int argc, char **argv)
         side=0;
         if (i==size[0]-start) side=1;
         j=size[side]-1-i;
-        if (j<start) suffix=i;
+        if (i==size[side]-start) suffix=i;
         else {
             value=byte_at(side,j);
             if (value<0) return ioerror();
@@ -194,7 +215,7 @@ int main(int argc, char **argv)
         size[side]=size[side]-suffix;
         lines[side]=0;
         last=10;
-        for (i=start; i<size[side]; i++) {
+        for (i=start; i!=size[side]; i++) {
             last=byte_at(side,i);
             if (last<0) return ioerror();
             if (!last) binary=1;
@@ -208,10 +229,9 @@ int main(int argc, char **argv)
     }
 
     if (unified) {
-        before=prefix<3 ? prefix : 3;
-        value=context_before(start,before);
-        last=context_after(size[0],suffix,&lines[2]);
-        if (value<0 || last<0) return ioerror();
+        before=(prefix & ~3) ? 3 : prefix;
+        if (context_before(start,before,&value) ||
+            context_after(size[0],suffix,&lines[2],&last)) return ioerror();
         first=prefix-before+1;
         if (printf("--- %s\n+++ %s\n@@ -", oldpath, newpath) < 0) return ioerror();
         range(first,lines[0]+before+lines[2],1);
