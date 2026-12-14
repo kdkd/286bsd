@@ -72,20 +72,27 @@ static void glider(unsigned char *grid)
     plant(grid, 4, 4);
 }
 
+static int column(unsigned char *grid, int x, int y)
+{
+    return alive(grid, x, y - 1) + alive(grid, x, y) + alive(grid, x, y + 1);
+}
+
 static void advance(unsigned char *grid, unsigned char *next)
 {
-    int x, y, dx, dy, neighbors, cell;
+    int x, y, left, middle, right, neighbors, cell;
 
     memset(next, 0, GRID_BYTES);
     for (y = 0; y < HEIGHT; y++) {
+        left = 0;
+        middle = column(grid, 0, y);
         for (x = 0; x < WIDTH; x++) {
+            right = column(grid, x + 1, y);
             cell = alive(grid, x, y);
-            neighbors = -cell;
-            for (dy = -1; dy <= 1; dy++)
-                for (dx = -1; dx <= 1; dx++)
-                    neighbors += alive(grid, x + dx, y + dy);
+            neighbors = left + middle + right - cell;
             if (neighbors == 3 || (neighbors == 2 && cell))
                 plant(next, x, y);
+            left = middle;
+            middle = right;
         }
     }
 }

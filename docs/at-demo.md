@@ -413,6 +413,12 @@ and served `/cgi-bin/status?format=html` over its NE2000. The page
 reported the 80286 CPU and identified the InnoDisk CF drive with its
 device name escaped for HTML. The temporary HTTP server ran on port 8081.
 
+The 6 MHz AT compiled `life` in 3.06 seconds and animated a glider over
+Telnet. Reusing the overlapping neighbor counts cut the median time for
+16 generations from 9.66 to 3.82 seconds across three runs each. Both
+versions produced the same 559-byte output and checksum. The kernel
+reported zero ATA transfer errors during the comparison.
+
 ## Compile a configured program on the AT
 
 The physical AT ran the original generated GNU Autoconf 2.13 `configure`
