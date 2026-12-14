@@ -173,8 +173,9 @@
   checks for open standard descriptors and an unset path separator.
   It also reads the multiline group used to choose a path separator.
   Two long, quoted setup assignments and a multiline list of assignments
-  now run. The shell evaluates the 709-byte probe, then stops on its
-  function definitions and shell-discovery block.
+  now run. The shell evaluates the 709-byte probe and expands the
+  candidate PATH list for shell discovery. Function definitions and the
+  nested loop in shell discovery still need support.
 - Evaluate rsync and a small OpenSSL build after the toolchain can link
   larger programs. Measure cryptography and transfers on a physical 286.
 - Test DOS memory reclamation on physical AT systems with resident

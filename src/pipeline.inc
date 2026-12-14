@@ -148,12 +148,8 @@ eval_depth db 0
 
 ; Pin the text before the evaluated commands reuse compiler scratch space.
 eval_stream_run:
-    mov si, cx
-    mov di, U(long_eval_line)
-    mov bx, VFS_FD_INTERNAL
-    mov dx, EXEC_INPUT_PIPE
-    xor cx, cx
-    sys SYS_FD_OPEN
+    mov si, U(long_eval_line)
+    call script_input_snapshot
     test ax, ax
     js .no_space
     mov bx, ax

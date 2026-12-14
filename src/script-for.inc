@@ -1,4 +1,6 @@
 ; A disk script can rewind to the first body line of one active loop.
+for_word_list equ cc_source
+
 control_for_open:
     xor dh, dh
     jmp loop_open
@@ -61,7 +63,7 @@ loop_open:
     pop si
     pop ax
     push ax
-    mov bx, U(script_loop_words)
+    mov bx, U(for_word_list)
     test al, IF_OUTER
     jnz .ready
     cmp byte [si], 0
@@ -71,26 +73,15 @@ loop_open:
     call shell_expand_for
     jc .expand_failed
     mov si, U(shell_expanded)
-    mov bx, U(script_loop_words)
+    mov bx, U(for_word_list)
 .word:
     call skip_spaces
     je .ready
-    mov di, U(var_value)
+    mov di, bx
     call shell_decode_word
     jc .bad
-    mov byte [di], 0
-    mov cx, di
-    sub cx, U(var_value)-1
-    mov ax, bx
-    add ax, cx
-    cmp ax, U(script_loop_words)+SCRIPT_LOOP_WORD_BYTES
-    ja .bad
-    push si
-    mov si, U(var_value)
-    mov di, bx
-    rep movsb
+    stosb
     mov bx, di
-    pop si
     jmp .word
 .positional:
     cmp word [U(script_arg_bytes)], 0
@@ -100,14 +91,31 @@ loop_open:
     call script_skip_args
     mov cx, U(shell_vars)+SHELL_VAR_BYTES
     sub cx, si
-    cmp cx, SCRIPT_LOOP_WORD_BYTES
+    cmp cx, LINE_MAX+1
     ja .bad
     mov di, bx
     rep movsb
     mov bx, di
 .ready:
+    mov cx, bx
+    sub cx, U(for_word_list)
+    add bx, U(script_loop_words)-U(for_word_list)
     mov [U(script_loop_end)], bx
-    mov word [U(script_loop_next)], U(script_loop_words)
+    mov di, U(script_loop_words)
+    mov [U(script_loop_next)], di
+    mov si, U(for_word_list)
+    cmp cx, SCRIPT_LOOP_WORD_BYTES
+    jbe .inline_words
+    push bx
+    call script_input_snapshot
+    pop bx
+    test ax, ax
+    js .bad
+    mov [U(script_loop_fd)], ax
+    jmp short .loop_ready
+.inline_words:
+    rep movsb
+.loop_ready:
     pop ax
     cmp bx, U(script_loop_words)
     je .push
@@ -197,7 +205,7 @@ control_for_done:
     jmp for_assign
 
 loop_finish:
-    mov word [U(script_loop_next)], 0
+    call script_close_loop
     jmp control_pop
 
 loop_rewind:
@@ -340,10 +348,18 @@ control_for_branch:
     jmp .inner
 
 for_assign:
-    mov si, [U(script_loop_next)]
+    mov bx, [U(script_loop_fd)]
     mov di, U(var_value)
+    test bx, bx
+    jnz .snapshot
+    mov si, [U(script_loop_next)]
     call copy_string
     mov [U(script_loop_next)], si
+    jmp short .name
+.snapshot:
+    call script_read_loop_word
+    jc script_conditional_error
+.name:
     mov si, U(script_loop_name)
     mov di, U(var_name)
     call copy_string

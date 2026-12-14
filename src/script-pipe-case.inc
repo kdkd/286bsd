@@ -99,13 +99,10 @@ overlay_collect_case:
     stosb
     test al, al
     jnz .suffix
-    pop si
-    sub si, U(cc_source)
-    mov di, U(cc_source)
-    mov bx, VFS_FD_INTERNAL
-    mov dx, EXEC_INPUT_PIPE
-    xor cx, cx
-    sys SYS_FD_OPEN
+    pop cx
+    sub cx, U(cc_source)
+    mov si, U(cc_source)
+    call script_input_snapshot
     test ax, ax
     js .failed
     mov [U(case_pipe_fd)], ax

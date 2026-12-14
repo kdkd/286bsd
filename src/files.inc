@@ -671,7 +671,8 @@ lookup_directory:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
-%define ROOT_PATH_CACHE_ENTRY (FILE_NAME+2)
+%define ROOT_PATH_CACHE_NAME_BYTES 14
+%define ROOT_PATH_CACHE_ENTRY (ROOT_PATH_CACHE_NAME_BYTES+2)
 %endif
 lookup_system:
     push bx
@@ -688,6 +689,16 @@ lookup_system:
     sys SYS_ROOT_READ
     test ax, ax
     js .nonfiles
+    ; Long paths can still use the kernel catalog lookup directly.
+    mov dx, ax
+    mov di, si
+    push cx
+    mov cx, ROOT_PATH_CACHE_NAME_BYTES
+    xor al, al
+    repne scasb
+    pop cx
+    mov ax, dx
+    jne .file
     push ax
     push si
     mov di, [U(root_path_cache_next)]

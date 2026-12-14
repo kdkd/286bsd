@@ -114,6 +114,7 @@ cmd_shell:
     stosw
     stosw
     stosw
+    stosw
 %else
     mov [U(script_next)], ax
     mov [U(script_end)], ax
@@ -269,6 +270,7 @@ cmd_shell:
     pop ax
 .return:
 %ifdef CF_COMMAND_OVERLAYS
+    call script_close_loop
     cmp word [U(script_depth)], 0
     je .trap
     cmp byte [U(script_stop)], 0
@@ -405,6 +407,7 @@ script_nested_invoke:
     pop di
     test ax, ax
     jz .full
+    mov word [U(script_loop_fd)], 0
     push ax
     call di
     pop cx
@@ -441,6 +444,55 @@ script_ram_chunk:
     xor cx, cx
     xchg cx, [U(src_offset)]
     clc
+    ret
+
+; Pin CX bytes from SI as a private, seekable script input descriptor.
+script_input_snapshot:
+    mov di, si
+    mov si, cx
+    mov bx, VFS_FD_INTERNAL
+    mov dx, EXEC_INPUT_PIPE
+    xor cx, cx
+    sys SYS_FD_OPEN
+    ret
+
+script_close_loop:
+    push bx
+    xor bx, bx
+    mov [U(script_loop_next)], bx
+    xchg bx, [U(script_loop_fd)]
+    test bx, bx
+    jz .done
+    push ax
+    sys SYS_FD_CLOSE
+    pop ax
+.done:
+    pop bx
+    ret
+
+; DI is the destination for the next word in a snapshotted list.
+script_read_loop_word:
+    mov dx, [U(script_loop_next)]
+    sub dx, U(script_loop_words)
+    xor cx, cx
+    sys SYS_LSEEK
+    test ax, ax
+    js .error
+    mov cx, [U(script_loop_end)]
+    sub cx, [U(script_loop_next)]
+    mov dx, di
+    sys SYS_FD_READ
+    cmp ax, cx
+    jne .error
+    xor al, al
+    repne scasb
+    jne .error
+    sub di, dx
+    add [U(script_loop_next)], di
+    clc
+    ret
+.error:
+    stc
     ret
 %endif
 
@@ -1065,11 +1117,13 @@ script_end dw 0
 script_inline_next dw 0
 script_input_lineno dw 0
 script_command_lineno dw 0
+script_loop_fd dw 0
 script_loop_next dw 0
 script_loop_end dw 0
 script_loop_inline dw 0
 var_expansion_error db "sh: invalid or long parameter expansion",13,10,0
 var_assignment_error db "sh: expected NAME or NAME=value",13,10,0
+var_lineno db "LINENO",0
 %endif
 %ifndef CF_COMMAND_OVERLAYS
 spool_script_error db "sh: bad script line or disk read",13,10,0

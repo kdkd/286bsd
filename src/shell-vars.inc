@@ -1291,7 +1291,6 @@ var_pwd db "PWD",0
 var_oldpwd db "OLDPWD",0
 var_path db "PATH",0
 var_term db "TERM",0
-var_lineno db "LINENO",0
 var_error_reported db 0
 var_capacity_error db "sh: variable table is full",13,10,0
 var_readonly_error db "sh: read-only variable",13,10,0

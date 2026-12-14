@@ -80,6 +80,7 @@ shell_import "pager_shell_path_operand", shell_path_operand
 shell_import "pager_shell_path_quoted", shell_path_quoted
 shell_import "pager_shell_path_word", shell_path_word
 shell_import "pager_shell_signed_integer", shell_signed_integer
+shell_import "pager_script_input_snapshot", script_input_snapshot
 shell_import "pager_skip_spaces", skip_spaces
 shell_import "pager_sort_table", sort_table
 shell_import "pager_spool_root_path", spool_root_path

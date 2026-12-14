@@ -819,6 +819,9 @@ Use `shift [COUNT]` to consume arguments. Use `set ARG ...` or
 `set -- [ARG ...]` to replace them while keeping `$0`.
 In a disk script, `for ARG; do` iterates over the positional arguments,
 including empty arguments.
+In `for ITEM in WORDS; do`, the expanded word list can fill a normal
+159-byte command line. The shell keeps longer lists in a temporary RAM
+descriptor and releases it when the loop or script ends.
 Use `while getopts ab: OPT; do` to parse short options from those arguments.
 The installed `getopt` utility also normalizes short option lists for
 scripts that expect the historical BSD command. See `man getopt`.

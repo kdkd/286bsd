@@ -7497,7 +7497,7 @@ async function checkForScripts(serial) {
   const padding = chunkBytes - prefix.length - header.length;
   const comments = '#' + 'x'.repeat(padding - 3) + '\r\n';
   assert.equal(prefix.length + comments.length + header.length, chunkBytes);
-  const longWord = 'p'.repeat(53);
+  const longWord = 'p'.repeat(85);
   const script = prefix + comments + header + '\n' + [
     'head -n 1 /etc/passwd > /dev/null',
     ...Array.from({ length: 13 }, () => '# cross more disk blocks '.repeat(4)),
@@ -7562,7 +7562,7 @@ async function checkForScripts(serial) {
     ['for-bad.sh', 'for x in one\necho skipped\ndone\n'],
     ['for-break.sh', 'if true; then\nbreak\necho skipped\nfi\n'],
     ['while-bad.sh', 'while true\necho skipped\ndone\n'],
-    ['overfull-for.sh', `for item in ${longWord} word-two-lasts; do\necho skipped\ndone\n`],
+    ['overfull-for.sh', `VALUES="${'x'.repeat(100)}\n${'y'.repeat(60)}"\nfor item in $VALUES; do\necho skipped\ndone\n`],
   ];
   for (const [name, contents] of files) {
     writeFileSync(input, contents);
