@@ -619,6 +619,10 @@ Input and output pathnames expand shell parameters and honor quoting.
 Large files supplied with `<` stream through `cat`, `cksum`, `cmp`, `cut`, `grep`,
 `head`, `md5`, `more`, `sed`, `sum`, `tail`, `tee`, `tr`, and `wc`. For example, `wc -c < /mnt/dos/BIG.BIN` can count a file larger
 than 64 KiB without copying it into the shell's pipeline buffer.
+On CF builds, `wc -L` reports the byte count of the longest newline-terminated
+line. With several files, the total shows the largest length across those
+files. `wc -m` counts characters using the single-byte C locale.
+[FreeBSD wc(1)](https://man.freebsd.org/cgi/man.cgi?query=wc&sektion=1)
 Use `cksum FILE ...` for POSIX CRCs, `cksum -o 3` for reflected CRC-32,
 or `sum FILE ...` for historical BSD checksums and block counts.
 Use `md5 FILE` for a file checksum or `md5 -q FILE` for the digest alone.

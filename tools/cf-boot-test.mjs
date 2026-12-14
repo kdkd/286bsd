@@ -11550,14 +11550,21 @@ async function checkWcOptions(command) {
   await command('wc -- /spool/wc-two', '\r\n1 1 5 /spool/wc-two\r\n');
   const input = await command('echo pipe words | wc -lc - /spool/wc-two -', '\r\n2 16 total\r\n');
   assert.ok(input.includes('\r\n1 11 -\r\n1 5 /spool/wc-two\r\n0 0 -\r\n'), input);
+  const longest = await command('wc -mlL "/spool/wc one" /spool/wc-two', '\r\n2 16 10 total\r\n');
+  assert.ok(longest.includes('\r\n1 11 10 /spool/wc one\r\n1 5 4 /spool/wc-two\r\n'), longest);
+  await command('head -c 1400 /dev/zero > /spool/wc-width', prompt);
+  await command('echo | cat >> /spool/wc-width', prompt);
+  await command('head -c 1600 /dev/zero >> /spool/wc-width', prompt);
+  await command('wc -lLc < /spool/wc-width', '\r\n1 3001 1400\r\n');
+  await command('echo piped | wc -L', '\r\n5\r\n');
   const missing = await command('wc -wc /spool/nonexistent /spool/wc-two', '\r\n1 5 total\r\n');
   assert.ok(missing.includes('No such file') && missing.includes('\r\n1 5 /spool/wc-two\r\n'), missing);
   await command('echo $?', '\r\n1\r\n');
   await command('wc -q /spool/wc-two', 'usage: wc');
   await command('echo $?', '\r\n2\r\n');
   await command('rm "/spool/wc one"', prompt);
-  await command('rm /spool/wc-two', prompt);
-  console.log('Passed: wc combines count flags, prints per-file totals, and handles quoted names, stdin, and missing operands.');
+  await command('rm /spool/wc-two /spool/wc-width', prompt);
+  console.log('Passed: wc combines count flags and reports the longest complete line across reads, files, and pipes.');
 }
 
 async function checkCmpPaths(command) {

@@ -1,5 +1,6 @@
 %ifdef CF_COMMAND_OVERLAYS
-%define WC_COUNTS 3
+%define WC_SUM_COUNTS 3
+%define WC_COUNTS (WC_SUM_COUNTS+1)
 
 cmd_wc:
     mov byte [U(wc_flags)], 0
@@ -27,6 +28,10 @@ cmd_wc:
     lodsb
     cmp al, ' '
     jbe .next_option
+    cmp al, 'm'
+    jne .find_flag
+    mov al, 'c'
+.find_flag:
     mov bx, U(wc_options)
     mov dl, 1
 .match:
@@ -110,7 +115,7 @@ wc_operand:
 .total:
     mov si, U(wc_lines)
     mov di, U(wc_totals)
-    mov cx, WC_COUNTS
+    mov cx, WC_SUM_COUNTS
 .add:
     lodsw
     add [di], ax
@@ -118,6 +123,9 @@ wc_operand:
     adc [di+2], ax
     add di, 4
     loop .add
+    lodsw
+    mov dx, [si]
+    call wc_update_max
     pop si
     mov di, U(wc_lines)
     jmp wc_print_counts
@@ -150,9 +158,9 @@ wc_print_counts:
     pop si
     jmp wc_print_filename
 
-wc_options db "lwc",0
+wc_options db "lwcL",0
 wc_total_name db "total",0
-wc_usage db "usage: wc [-clw] [FILE ...]",13,10,0
+wc_usage db "usage: wc [-Lclmw] [FILE ...]",13,10,0
 wc_flags db 0
 wc_failed db 0
 wc_stdin_seen db 0
@@ -259,7 +267,11 @@ wc_read_file:
 wc_clear_counts:
     mov di, U(wc_lines)
     xor ax, ax
+%ifdef CF_COMMAND_OVERLAYS
+    mov cx, 2*(WC_COUNTS+1)
+%else
     mov cx, 6
+%endif
     rep stosw
     ret
 
@@ -267,6 +279,10 @@ wc_count:
     add [U(wc_bytes)], cx
     adc word [U(wc_bytes)+2], 0
 %ifdef CF_COMMAND_OVERLAYS
+    test byte [U(wc_flags)], 8
+    jz .counts
+    call wc_count_width
+.counts:
     test byte [U(wc_flags)], 2
     jnz .words
     test byte [U(wc_flags)], 1
@@ -311,6 +327,53 @@ wc_count:
 .counted:
     ret
 
+%ifdef CF_COMMAND_OVERLAYS
+; Accumulate partial lines across reads. Only a newline completes a line.
+wc_count_width:
+    push cx
+    mov di, si
+    mov al, 10
+.next:
+    jcxz .done
+    mov dx, cx
+    repne scasb
+    pushf
+    jne .fragment
+    dec dx
+.fragment:
+    sub dx, cx
+    add [U(wc_current_width)], dx
+    adc word [U(wc_current_width)+2], 0
+    popf
+    jne .done
+    push di
+    push ax
+    mov ax, [U(wc_current_width)]
+    mov dx, [U(wc_current_width)+2]
+    mov di, U(wc_longest)
+    call wc_update_max
+    pop ax
+    pop di
+    mov word [U(wc_current_width)], 0
+    mov word [U(wc_current_width)+2], 0
+    jmp .next
+.done:
+    pop cx
+    ret
+
+wc_update_max:
+    cmp dx, [di+2]
+    jb .done
+    ja .store
+    cmp ax, [di]
+    jbe .done
+.store:
+    mov [di], ax
+    mov [di+2], dx
+.done:
+    ret
+%endif
+
 wc_print_filename:
     cmp byte [si], 0
     je .newline
@@ -329,6 +392,8 @@ wc_print_count:
 wc_lines equ wc_totals+WC_COUNTS*4
 wc_words equ wc_lines+4
 wc_bytes equ wc_words+4
+wc_longest equ wc_bytes+4
+wc_current_width equ wc_longest+4
 %else
 wc_lines dd 0
 wc_words dd 0
