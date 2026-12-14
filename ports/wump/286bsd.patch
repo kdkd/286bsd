@@ -1,0 +1,180 @@
+--- a/wump.c
++++ b/wump.c
+@@ -52,9 +52,10 @@
+  */
+ 
+ #include <sys/types.h>
+-#include <sys/file.h>
++#include <sys/time.h>
+ #include <stdio.h>
+ #include <stdlib.h>
++#include <unistd.h>
+ #include "pathnames.h"
+ 
+ /* some defines to spec out what our wumpus cave should look like */
+@@ -103,6 +104,9 @@
+ int link_num = LINKS_IN_ROOM;		/* links per room  */
+ int arrow_num = NUMBER_OF_ARROWS;	/* arrow inventory */
+ 
++static void seed_game(void);
++static char *read_answer(char *, int);
++
+ char answer[20];			/* user input */
+ 
+ main(argc, argv)
+@@ -112,8 +116,7 @@
+ 	extern char *optarg;
+ 	int c;
+ 
+-	/* revoke */
+-	setgid(getgid());
++	seed_game();
+ 
+ #ifdef DEBUG
+ 	while ((c = getopt(argc, argv, "a:b:hp:r:t:d")) != -1)
+@@ -205,8 +208,7 @@
+ 		do {
+ 			display_room_stats();
+ 			(void)printf("Move or shoot? (m-s) ");
+-			(void)fflush(stdout);
+-			if (!fgets(answer, sizeof(answer), stdin))
++			if (!read_answer(answer, sizeof(answer)))
+ 				break;
+ 		} while (!take_action());
+ 
+@@ -309,8 +311,7 @@
+ 			++next_room;
+ 		}
+ 		(void)printf("To which room do you wish to move? ");
+-		(void)fflush(stdout);
+-		if (!fgets(answer, sizeof(answer), stdin))
++		if (!read_answer(answer, sizeof(answer)))
+ 			return(1);
+ 		next_room = atoi(answer);
+ 	}
+@@ -481,7 +482,8 @@
+ cave_init()
+ {
+ 	register int i, j, k, link;
+-	int delta, int_compare();
++	int delta;
++	int int_compare(const void *, const void *);
+ 
+ 	/*
+ 	 * This does most of the interesting work in this program actually!
+@@ -492,7 +494,7 @@
+ 	 * than three links, regardless of the quality of the random number
+ 	 * generator that we're using.
+ 	 */
+-	srandomdev();
++	clear_things_in_cave();
+ 
+ 	/* initialize the cave first off. */
+ 	for (i = 1; i <= room_num; ++i)
+@@ -523,12 +525,12 @@
+ 			for (k = 0; k < link_num; ++k) {
+ 				/* if duplicate, skip it */
+ 				if (cave[link].tunnel[k] == i)
+-					k = link_num;
++					break;
+ 
+ 				/* if open link, use it, force exit */
+ 				if (cave[link].tunnel[k] == -1) {
+ 					cave[link].tunnel[k] = i;
+-					k = link_num;
++					break;
+ 				}
+ 			}
+ 		}
+@@ -614,8 +616,7 @@
+ 	 */
+ 	for (;;) {
+ 		(void)printf("%s", prompt);
+-		(void)fflush(stdout);
+-		if (!fgets(buf, sizeof(buf), stdin))
++		if (!read_answer(buf, sizeof(buf)))
+ 			return(0);
+ 		if (*buf == 'N' || *buf == 'n')
+ 			return(0);
+@@ -670,38 +671,66 @@
+ 	wumpus_loc = cave[wumpus_loc].tunnel[random() % link_num];
+ }
+ 
+-int_compare(a, b)
+-	int *a, *b;
++int_compare(const void *left, const void *right)
+ {
+-	return(*a < *b ? -1 : 1);
++	int a = *(const int *)left;
++	int b = *(const int *)right;
++
++	return a < b ? -1 : a > b;
+ }
+ 
+ instructions()
+ {
+-	char buf[120], *p, *getenv();
++	char buf[120];
++	FILE *file;
+ 
+-	/*
+-	 * read the instructions file, if needed, and show the user how to
+-	 * play this game!
+-	 */
+ 	if (!getans("Instructions? (y-n) "))
+ 		return;
+-
+-	if (access(_PATH_WUMPINFO, R_OK)) {
++	file = fopen(_PATH_WUMPINFO, "r");
++	if (file == NULL)
++		file = fopen("/usr/wump.info", "r");
++	if (file == NULL) {
+ 		(void)printf(
+ "Sorry, but the instruction file seems to have disappeared in a\n\
+ puff of greasy black smoke! (poof)\n");
+ 		return;
+ 	}
++	while (fgets(buf, sizeof(buf), file) != NULL)
++		(void)fputs(buf, stdout);
++	(void)fclose(file);
++}
+ 
+-	if (!(p = getenv("PAGER")) ||
+-	    strlen(p) > sizeof(buf) + strlen(_PATH_WUMPINFO) + 5)
+-		p = _PATH_PAGER;
++static void
++seed_game(void)
++{
++	struct timeval now = { 0, 0 };
+ 
+-	(void)sprintf(buf, "%s %s", p, _PATH_WUMPINFO);
+-	(void)system(buf);
++	(void)gettimeofday(&now, NULL);
++	srandom((unsigned long)now.tv_sec ^ (unsigned long)now.tv_usec ^
++	    ((unsigned long)getpid() << 16));
+ }
+ 
++static char *
++read_answer(char *buf, int capacity)
++{
++	static int after_cr;
++	int ch, length = 0;
++
++	while (length < capacity - 1) {
++		ch = getchar();
++		if (after_cr && (ch == '\n' || ch == 0))
++			ch = getchar();
++		after_cr = ch == '\r';
++		if (ch == EOF)
++			break;
++		buf[length++] = after_cr ? '\n' : ch;
++		if (after_cr || ch == '\n')
++			break;
++	}
++	buf[length] = 0;
++	return length ? buf : NULL;
++}
++
+ usage()
+ {
+ 	(void)fprintf(stderr,

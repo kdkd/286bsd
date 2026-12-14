@@ -557,7 +557,7 @@ function writeSourceTree(fd, {
     '/usr/src/ports/install-server.sh', '/usr/src/ports/install-workstation.sh']);
   const hostPorts = new Set(['/usr/src/ports/bc', '/usr/src/ports/comm', '/usr/src/ports/dc', '/usr/src/ports/ee',
     '/usr/src/ports/lua10', '/usr/src/ports/pathchk', '/usr/src/ports/pr', '/usr/src/ports/sort', '/usr/src/ports/units',
-    '/usr/src/ports/ia16-number.patch']);
+    '/usr/src/ports/wump', '/usr/src/ports/ia16-number.patch']);
   if (embeddedShell && !cfWide) hostPorts.add('/usr/src/ports/games/zrun-ia16.c');
   tree('ports', '/usr/src/ports', (path) => !hostPorts.has(path) && (!forDos || !cfPorts.has(path)));
   if (forDos) {
@@ -618,7 +618,8 @@ function writeSourceTree(fd, {
     for (const path of sourceBackedRootFiles) {
       records.push({ path, kind: 10, content: readFileSync('rootfs' + path) });
     }
-    const hostSources = new Set(['/usr/src/freebsd-2.2.8/gnu', '/usr/src/freebsd-2.2.8/usr.bin/comm',
+    const hostSources = new Set(['/usr/src/freebsd-2.2.8/games/wump', '/usr/src/freebsd-2.2.8/gnu',
+      '/usr/src/freebsd-2.2.8/usr.bin/comm',
       '/usr/src/freebsd-2.2.8/usr.bin/ee',
       '/usr/src/freebsd-2.2.8/usr.bin/locate', '/usr/src/freebsd-2.2.8/usr.bin/pr',
       '/usr/src/freebsd-2.2.8/usr.bin/shar', '/usr/src/freebsd-2.2.8/usr.bin/units']);
