@@ -688,3 +688,17 @@ at286% cat /usr/at-ee-note
 Written on the IBM AT
 FreeBSD ee on a 286
 at286% rm -f /usr/at-ee-try /usr/at-ee-note
+
+An extended stack for GCC IA-16 programs
+
+The 736-byte test executable requested a 4 KiB stack. It checked
+four nested 768-byte arrays across fork and waitpid, then checked
+the heap and extended BSS after returning from those calls.
+
+at286% md5 -q /usr/at-stack-try
+8b74cc07d2501b6fadad54b8d4d4c827
+at286% /usr/at-stack-try stack; echo result:$?
+Four native stack frames intact.
+Heap and extended BSS intact.
+result:37
+at286% rm -f /usr/at-stack-try

@@ -6,10 +6,16 @@ const [mode, shellPath, input, output, ...extra] = process.argv.slice(2);
 const options = output === undefined ? [] : [output, ...extra];
 const heapBss = mode === 'layout' && options.includes('--heap-bss');
 const largeText = mode === 'layout' && options.includes('--large-text');
+const stackOption = options.find(option => /^--stack=\d+$/.test(option));
+const stackBytes = stackOption ? Number(stackOption.slice(8)) : 0;
 if (!shellPath || !input || !(mode === 'layout' &&
-    options.length === Number(heapBss) + Number(largeText) || mode === 'pack' && output && !extra.length)) {
-  throw new Error('Usage: node tools/ia16.mjs layout SHELL.BIN DIRECTORY [--heap-bss] [--large-text]\n' +
+    options.length === Number(heapBss) + Number(largeText) + Number(Boolean(stackOption)) ||
+    mode === 'pack' && output && !extra.length)) {
+  throw new Error('Usage: node tools/ia16.mjs layout SHELL.BIN DIRECTORY [--heap-bss] [--large-text] [--stack=BYTES]\n' +
     '       node tools/ia16.mjs pack SHELL.BIN PROGRAM.ELF OUTPUT');
+}
+if (mode === 'layout' && stackOption && (stackBytes < 1024 || stackBytes > 32766 || stackBytes % 2)) {
+  throw new Error('The stack size must be an even number of bytes from 1024 through 32766');
 }
 
 const { values: shell, imports } = shellBinary(readFileSync(shellPath));
@@ -81,6 +87,21 @@ function writeLayout(directory) {
     mov ax, 71
     ret
 .arguments:` : '';
+  const reserveStack = stackBytes ? `
+    push word ${stackBytes}
+    call ${constant('WORKER_LIBRARY_SELECTOR')}:${sharedRoutine('MALLOC')}
+    test ax, ax
+    jnz .move_stack
+    mov ax, 71
+    ret
+.move_stack:
+    mov dx, sp
+    add ax, ${stackBytes}
+    mov sp, ax
+    push dx` : '';
+  const restoreStack = stackBytes ? `
+    pop dx
+    mov sp, dx` : '';
   const crt = `bits 16
 cpu 286
 
@@ -88,7 +109,7 @@ extern main, __ia16_finish, exit
 section .text.entry progbits alloc exec nowrite align=1
 global _start
 global __ia16_finish_default
-_start:${reserveBss}
+_start:${reserveBss}${reserveStack}
     push bp
     mov bp, sp
     sub sp, ${2 * (Number(constant('EXEC_ARG_COUNT')) + 1)}
@@ -106,7 +127,7 @@ _start:${reserveBss}
     push ax
     call __ia16_finish
     pop ax
-    leave
+    leave${restoreStack}
 __ia16_finish_default:
     ret
 
