@@ -1,6 +1,5 @@
 ; Called with the executable in ES:SI and its byte length in CX.
 exec_validate:
-    push ax
     cmp cx, EXEC_HEADER
     jb .bad
     cmp cx, EXEC_IMAGE_MAX
@@ -10,11 +9,8 @@ exec_validate:
     mov dx, [es:si+2]
     test dx, dx
     jz .bad
-    mov ax, [es:si+6]
-    xor ax, EXEC_TAG ^ EXEC_ABI
-    sub ax, EXEC_MIN_ABI
-    cmp ax, EXEC_ABI-EXEC_MIN_ABI
-    ja .bad
+    cmp word [es:si+6], EXEC_TAG
+    jne .bad
     cmp dx, EXEC_TEXT_BYTES
     ja .bad
     mov di, [es:si+4]
@@ -24,16 +20,14 @@ exec_validate:
     add dx, EXEC_HEADER
     cmp dx, cx
     jne .bad
-    pop ax
     clc
     ret
 .bad:
-    pop ax
     stc
     ret
 
 ; Deploy a validated DS:SI executable into the worker segment in ES.
-; ABI 7 and later place literals and the shared runtime at fixed addresses.
+; Literals and the shared runtime have fixed addresses.
 exec_copy_image:
     mov cx, [si+2]
     mov dx, [si+4]

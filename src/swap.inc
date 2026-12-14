@@ -9,7 +9,7 @@
 %ifdef CF_EXTENDED_IO
     %define SWAP_TEXT_START 512
     %assign SWAP_TEXT_MASK ((1<<(WORKER_EXT/512))-2)
-    %if worker_text > SWAP_TEXT_START || worker_literals < WORKER_EXT || SWAP_TEXT_MASK > 255
+    %if worker_text >= SWAP_TEXT_START+512 || worker_literals < WORKER_EXT || SWAP_TEXT_MASK > 255
         %error Native worker layout does not fit the clean text sector map
     %endif
 %endif
@@ -311,6 +311,16 @@ swap_text_check:
     ret
 
 swap_text_clean:
+%if worker_text > SWAP_TEXT_START
+    ; Arguments may occupy the bytes before the first text span.
+    mov cx, worker_text
+    sub cx, di
+    jbe .text
+    xor ax, ax
+    repe scasb
+    jne .dirty
+.text:
+%endif
     call swap_text_span
     jc .dirty
     repe cmpsb
@@ -379,14 +389,28 @@ swap_text_restore:
 ; DI is the worker sector boundary. Return its text span from the staged
 ; executable in DS:SI and CX, with no copy of the zero padding.
 swap_text_span:
+%if worker_text > SWAP_TEXT_START
+    mov ax, 512
+    cmp di, worker_text
+    ja .offset
+    mov di, worker_text
+    mov ax, SWAP_TEXT_START+512-worker_text
+.offset:
+%endif
     mov si, di
     sub si, worker_text
     mov cx, [SRC_CACHE_STORE+2]
     sub cx, si
     jbe .empty
+%if worker_text > SWAP_TEXT_START
+    cmp cx, ax
+    jbe .span
+    mov cx, ax
+%else
     cmp cx, 512
     jbe .span
     mov cx, 512
+%endif
 .span:
     add si, SRC_CACHE_STORE+EXEC_HEADER
     clc

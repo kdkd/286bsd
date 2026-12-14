@@ -7,7 +7,7 @@
 #include <unistd.h>
 
 #define ARG_BYTES 160
-#define ARG_COUNT 8
+#define ARG_COUNT 16
 #define INPUT_BYTES 128
 
 static int count_limit;
@@ -113,7 +113,7 @@ int main(int argc, char **argv)
 {
     char text[320];
     char input[INPUT_BYTES];
-    char *args[9];
+    char *args[ARG_COUNT + 1];
     int result[1];
     char *word, *marker = 0;
     int opt, i, first, fixed = 1, bytes, builtin, n, used, count, pid, status = 0;

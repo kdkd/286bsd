@@ -1,11 +1,12 @@
-WORKER_TEXT equ 511
 WRITE equ 66
 SYS_VECTOR equ 0x80
 
-org WORKER_TEXT
     mov ax, WRITE
     mov bx, 1
-    mov dx, message
+    call address
+address:
+    pop dx
+    add dx, strict word message - address
     mov cx, SIZE
     int SYS_VECTOR
     cmp al, SIZE

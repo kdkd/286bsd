@@ -1282,7 +1282,9 @@ async function checkCatalogTextSwap(serial, diskLayout) {
   mkdirSync(programs);
   writeFileSync(join(programs, 'split-script'), scriptStorage);
   const lines = ['static int value=40;',
-    'int main(void){value=value+2; sleep(4); puts("CF worker resumed"); return value-42'];
+    'int main(int argc, char **argv){value=value+2; sleep(4);',
+    'if(argc==3 && argv[2][72]!=90) return 13;',
+    'puts("CF worker resumed"); return value-42'];
   for (let term = 0; term < 1040; term += 24) {
     lines.push('+257'.repeat(Math.min(24, 1040 - term)));
   }
@@ -1339,15 +1341,24 @@ async function checkCatalogTextSwap(serial, diskLayout) {
       await command('file -b /usr/local/bin/split-native', '\r\n286BSD native i286 executable\r\n');
       await command('write /spool/relay.c int main(void){return execl("' + executable + '","swap-probe",0);}', prompt);
       await command('cc -o /spool/relay /spool/relay.c', 'cc: wrote /spool/relay');
+      const wideRelay = [
+        'int main(void){char word[74]; int i;',
+        'for(i=0;i<72;++i) word[i]=120;',
+        'word[72]=90; word[73]=0;',
+        'return execl("' + executable + '","swap-probe",word,word,0);}',
+      ];
+      for (const [index, line] of wideRelay.entries())
+        await command((index ? 'append' : 'write') + ' /spool/relay-wide.c ' + line, prompt);
+      await command('cc -o /spool/relay-wide /spool/relay-wide.c', 'cc: wrote /spool/relay-wide');
       const count = output => Number(output.match(/sectors written (\d+)/)[1]);
-      for (const path of [executable, '/spool/relay']) {
+      for (const [path, sectors] of [[executable, 4], ['/spool/relay', 4], ['/spool/relay-wide', 5]]) {
         const before = count(await command('swapctl', 'sectors written '));
         const started = await command(path + ' &', 'started PID ');
         const pid = started.match(/started PID (\d+)/)[1];
         await command('sleep 1', prompt);
         await command('stop ' + pid, prompt);
         const after = count(await command('swapctl out ' + pid, 'sectors written '));
-        assert.equal(after - before, 4);
+        assert.equal(after - before, sectors);
         await command('jobs', pid + ' ttyv0 W    swap-probe');
         if (path === executable) {
           const fd = openSync(disk, 'r+');
@@ -1368,7 +1379,7 @@ async function checkCatalogTextSwap(serial, diskLayout) {
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: direct and execl launches restore discarded text from the CF catalog.');
+  console.log('Passed: direct and execl launches restore discarded text and preserve arguments sharing its first sector.');
 }
 
 async function checkGlobalState(command) {
@@ -2298,6 +2309,9 @@ async function checkQuotedArguments(command) {
   await command('unset QUOTED_COMMAND', prompt);
   const lines = [
     'int main(int argc, char **argv) {',
+    'if (argc == 16) {',
+    'if (strcmp(argv[8],"") || strcmp(argv[15],"last")) return 4;',
+    'puts("full argument vector"); return 0; }',
     'if (argc!=5 || strcmp(argv[1],"alpha beta") || strcmp(argv[2],"")) return 2;',
     'if (strcmp(argv[3],"x | y > z") || strcmp(argv[4],"one two")) return 3;',
     'puts("quoted arguments"); return 0; }',
@@ -2329,7 +2343,9 @@ async function checkQuotedArguments(command) {
   await command(`../spool/"argv with spaces" 'alpha beta' '' 'x | y > z' 'one two'`, '\r\nquoted arguments\r\n');
   await command('rm /spool/argv with spaces', prompt);
   await command('./a.out "unfinished', 'sh: malformed or oversized native arguments');
-  await command('./a.out 1 2 3 4 5 6 7 8', 'sh: malformed or oversized native arguments');
+  const arguments16 = '1 2 3 4 5 6 7 "" 9 10 11 12 13 14 last';
+  await command('./a.out ' + arguments16, '\r\nfull argument vector\r\n');
+  await command('./a.out ' + arguments16 + ' excess', 'sh: malformed or oversized native arguments');
   await command("echo don't | grep don", "\r\ndon't\r\n");
   await command('rm /spool/quoted output', prompt);
   await command('rm /root/argv.c', prompt);
@@ -4309,7 +4325,9 @@ async function checkNativeAbiVersions(serial) {
   const source = join(scratch, 'legacy.s');
   const program = join(scratch, 'legacy');
   const currentLiterals = values.get('worker_literals');
-  const versions = [[5, 3072, 3584], [6, 3584, 4096], [7, currentLiterals - 512, currentLiterals], [8, currentLiterals - 512, currentLiterals]];
+  const current = values.get('native_exec_abi');
+  const versions = [[5, 3072, 3584], [6, 3584, 4096], ...[7, 8, 9, current]
+    .map(version => [version, currentLiterals - 512, currentLiterals])];
   for (const [version, libc, literals] of versions) {
     writeFileSync(source, [
       'bits 16', 'cpu 286', 'org ' + (values.get('worker_text') - 8),
@@ -4331,7 +4349,7 @@ async function checkNativeAbiVersions(serial) {
     await command('write /tmp/launch.c int main(int argc,char **argv){return execv(argv[1],argv+1)<0?96:98;}', prompt);
     await command('cc /tmp/launch.c', 'bytes of 80286 code');
     for (const [version] of versions) {
-      if (version < 7) {
+      if (version !== current) {
         await command(`file -b /spool/v${version}`, '\r\nbinary data\r\n');
         await command(`size /spool/v${version}`, 'No such file');
         await command(`echo K | /spool/v${version}`, prompt);
@@ -4480,7 +4498,7 @@ async function checkLargerNativeCode(serial) {
     ].join('\n'));
     execFileSync('nasm', ['-f', 'bin', '-o', boundary, boundarySource]);
     const image = readFileSync(boundary);
-    assert.equal(image.length, 4096);
+    assert.equal(image.length, 8 + values.get('native_exec_text_bytes') + 512);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'boundary', boundary]);
     image.writeUInt16LE(textLimit + 1, 2);
     image.writeUInt16LE(511, 4);
@@ -7779,11 +7797,10 @@ async function checkWideAssembler(serial) {
   execFileSync('nasm', ['-f', 'bin', '-o', expected, source]);
   const constants = readFileSync(expected);
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'constants.s', source]);
-  assert.equal(origin, 511);
   execFileSync('nasm', ['-f', 'bin', '-o', expected, 'ports/hello.s']);
   const hello = readFileSync(expected);
   const badLabels = [
-    'mov ax, missing\nret\n', 'nop\norg 511\nret\n', 'org 1\norg 2\nret\n',
+    'mov ax, missing\nret\n', 'nop\norg ' + origin + '\nret\n', 'org 1\norg 2\nret\n',
     'a equ 1\na:\nret\n', 'a:\na equ 1\nret\n', 'a equ 65536\nret\n',
     'db "unterminated\nret\n', 'SIZE equ $ - future\nfuture:\nret\n',
     '9bad dw 1\n', 'repeat dw 1\nrepeat resw 1\n',
@@ -11085,6 +11102,8 @@ async function checkNativeXargs(serial) {
     }
     await command('export PATH=/spool', prompt);
     await command('echo alpha beta | xargs -n1', '\r\nalpha\r\nbeta\r\n');
+    await command('echo 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 | xargs',
+      '\r\n1 2 3 4 5 6 7 8 9 10 11 12 13 14 15\r\n16\r\n');
     await command("printf 'alpha\\013beta\\014gamma' | xargs -n1", '\r\nalpha\r\nbeta\r\ngamma\r\n');
     await command(`echo 'one "two words" three' | xargs -n1 printf '[%s]\\n'`, '\r\n[one]\r\n[two words]\r\n[three]\r\n');
     await command("printf '%s\\000' 'a b' c | xargs -0 -n1 /spool/printf '<%s>\\n'", '\r\n<a b>\r\n<c>\r\n');

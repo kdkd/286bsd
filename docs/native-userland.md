@@ -53,9 +53,10 @@ through its third argument and returns 1 on overflow or 0 otherwise.
 On a disk-loaded build, `execl(path, arg0, ..., 0)` starts a native
 executable in the current process. Use `execv(path, argv)` to forward
 all or part of its argument vector. `execvp(file, argv)` searches `PATH`
-for a native executable. A custom vector holds up to eight arguments and
-a null terminator. These calls preserve descriptors, file offsets, the
-working directory, and pending standard input.
+for a native executable. A custom vector holds up to sixteen arguments and
+a null terminator. The shell and these calls allow 160 bytes for the
+argument strings, including their terminating NULs. The calls preserve
+descriptors, file offsets, the working directory, and pending input.
 Native C can use `getenv(NAME)` to read a snapshot of exported shell
 variables, the login's `HOME` and `PATH`, and the terminal's `TERM`. The
 snapshot survives `fork()` and program replacement and stays with a

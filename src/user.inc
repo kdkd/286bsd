@@ -1410,18 +1410,10 @@ empty_string db 0
 
 native_abi_match:
 %ifdef CF_COMMAND_OVERLAYS
-; Match the same contiguous ABI versions as exec_validate, or the heap tag.
-    push ax
-    mov ax, [si+6]
-    cmp ax, EXEC_HEAP_TAG
+    cmp word [si+6], EXEC_HEAP_TAG
     je .done
-    xor ax, EXEC_TAG ^ EXEC_ABI
-    sub ax, EXEC_MIN_ABI
-    cmp ax, EXEC_ABI-EXEC_MIN_ABI
-    ja .done
-    cmp ax, ax
+    cmp word [si+6], EXEC_TAG
 .done:
-    pop ax
     ret
 %else
     cmp word [si+6], EXEC_TAG

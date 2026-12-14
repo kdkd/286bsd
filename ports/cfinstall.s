@@ -1,6 +1,6 @@
 bits 16
 cpu 286
-org 511
+org 527
 
 %define CF_ROOT 1
 %define CF_SPLIT_SHELL 1

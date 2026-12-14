@@ -443,17 +443,20 @@
 %define EXEC_LEGACY_TAG (EXEC_TAG ^ EXEC_ABI ^ 3)
 %define EXEC_PREVIOUS_TAG (EXEC_TAG ^ EXEC_ABI ^ 4)
 %define EXEC_ARG_BYTES 160
-%define EXEC_ARG_COUNT 8
+%ifdef CF_COMMAND_OVERLAYS
+    %define EXEC_ARG_COUNT 16
+%else
+    %define EXEC_ARG_COUNT 8
+%endif
 %define EXEC_PATH_BYTES 96
 %define SHELL_DEFAULT_PATH "/bin:/sbin:/usr/bin:/usr/sbin:"
 %define HOME_PATH_BYTES 15
 %define EXEC_LEGACY_TEXT_BYTES 768
 %define EXEC_PREVIOUS_TEXT_BYTES 1008
 %ifdef CF_COMMAND_OVERLAYS
-    %define EXEC_ABI 9
-    %define EXEC_MIN_ABI 7
-    ; Allow a full 4 KiB staged executable with a 512-byte data sector.
-    %define EXEC_TEXT_BYTES 3576
+    %define EXEC_ABI 10
+    ; Keep the larger argv before the text and a separate 512-byte data sector.
+    %define EXEC_TEXT_BYTES 3560
     %assign CC_TEXT_BYTES 3392
     %define EXEC_HEAP_ORIGIN (WORKER_BYTES+16)
     %define EXEC_HEAP_TAG (EXEC_TAG ^ 0x8000)
