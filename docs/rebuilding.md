@@ -1035,6 +1035,10 @@ to copy every member in archive order. From a directory under `/spool`,
 run `ar x ARCHIVE [MEMBER]` to extract new files and preserve existing ones.
 The reader accepts short names,
 BSD extended names, and GNU archives with name tables up to 5572 bytes.
+On packaged CF images, `ar qc lib.a first.o second.o` creates an archive
+and `ar q lib.a more.o` appends a member. The writer stages the archive
+beside its destination before replacing it. It preserves member order
+and does not generate a symbol index.
 [FreeBSD 2.2.6 ar(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.6-RELEASE&query=ar&sektion=1)
 
 Use `pax -w FILE [FILE ...] > /spool/backup.tar` to write a USTAR archive

@@ -7,23 +7,20 @@ SYNOPSIS
      ar t archive [member]
      ar p archive [member]
      ar x archive [member]
+     ar q[c] archive file ...
 
 DESCRIPTION
-     The t operation lists member names. The p operation copies member
-     data to standard output, without separators. The x operation
-     creates files in the current directory under /spool. It preserves
-     existing files and accepts regular filenames without a slash.
-     An optional member selects the first matching name. Without it,
-     ar processes every member in archive order.
+     t lists names, p writes member bytes to standard output, and x
+     extracts new files in the current /spool directory. An optional
+     member selects its first occurrence. Omit it to process all members.
 
-     Short names, BSD extended names and GNU long-name tables up to
-     5572 bytes are accepted. Symbol indexes are skipped. Archive can
-     be a file on CF or - for redirected or piped input. The operation
-     letter may be prefixed with a hyphen.
+     Readers accept BSD names and GNU name tables up to 5572 bytes.
+     They skip symbol indexes and accept - for standard input.
 
-     The exit status is zero on success and one if the archive could
-     not be read, a member could not be extracted, or the requested
-     member was absent.
+     On packaged images, q creates an archive or appends regular files.
+     A failed append preserves the existing archive. q adds no index.
+
+     An operation can begin with a hyphen. Errors return a nonzero status.
 
 SEE ALSO
      nm(1), od(1), tar(1)

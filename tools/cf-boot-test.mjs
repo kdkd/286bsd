@@ -8522,9 +8522,25 @@ async function checkArMembers(serial) {
     await command('test ! -e /spool/outside.o && echo contained', '\r\ncontained\r\n');
     await command('ar x /spool/ar-cross.a last.o', prompt);
     await command('md5 -q last.o', createHash('md5').update(short).digest('hex'));
+    await command('srcmount', 'Mounted read-only /usr/src overlay');
+    await command('cc -o /spool/ar-write /usr/src/ports/extra/ar-write.c', 'cc: wrote /spool/ar-write');
+    await command('export PATH=/spool:$PATH', prompt);
+    await command(`ar -cq /spool/ar-new.a odd.o "${name}"`, prompt);
+    await command('ar q /spool/ar-new.a last.o', prompt);
+    await command('ar t /spool/ar-new.a', `\r\nodd.o\r\n${name}\r\nlast.o\r\n`);
+    await command(`ar p /spool/ar-new.a "${name}" | md5`, `\r\n${multiblock}\r\n`);
+    const original = await command('md5 -q /spool/ar-new.a', prompt);
+    await command('ar q /spool/ar-new.a /spool/no-member', 'ar: cannot write archive');
+    await command('echo $?', '\r\n1\r\n');
+    assert.equal(await command('md5 -q /spool/ar-new.a', prompt), original);
+    const truncated = await command('md5 -q /spool/ar-pad.a', prompt);
+    await command('ar q /spool/ar-pad.a odd.o', 'ar: cannot write archive');
+    await command('echo $?', '\r\n1\r\n');
+    assert.equal(await command('md5 -q /spool/ar-pad.a', prompt), truncated);
   });
   writeFileSync(disk, clean);
   console.log('Passed: ar reads and extracts binary members, preserves existing files, and rejects truncated or invalid archives.');
+  console.log('Passed: ar creates and appends binary archives, and preserves the original archive after a failed append.');
 }
 
 async function checkAssemblerWideData(serial) {

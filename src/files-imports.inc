@@ -78,6 +78,7 @@ shell_import "files_match_child", match_child
 shell_import "files_mkdir_basic", mkdir_basic
 shell_import "files_mkdir_resolved", mkdir_resolved
 shell_import "files_native_abi_match", native_abi_match
+shell_import "files_native_filter_lookup", native_filter_lookup
 shell_import "files_native_name", native_name
 shell_import "files_native_open_file", native_open_file
 shell_import "files_new_record", new_record

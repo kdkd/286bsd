@@ -9,6 +9,14 @@ overlay_ar:
     inc si
 .mode:
     lodsb
+    cmp al, 'c'
+    jne .quick
+    lodsb
+    cmp al, 'q'
+    jne .usage
+.quick:
+    cmp al, 'q'
+    je .append
     cmp al, 't'
     je .valid_mode
     cmp al, 'p'
@@ -169,6 +177,16 @@ overlay_ar:
 .usage:
     mov si, U(ar_usage)
     jmp .diagnostic
+.append:
+    cmp byte [si], 'c'
+    jne .writer
+    inc si
+.writer:
+    cmp byte [si], ' '
+    ja .usage
+    call skip_spaces
+    mov di, U(ar_writer_name)
+    call native_filter_lookup
 .missing_archive:
     mov si, U(no_file)
     jmp .diagnostic
@@ -482,10 +500,11 @@ ar_pending dd 0
 ar_member_size dd 0
 ar_table_size dw 0
 ar_ten dw 10
-ar_usage db "usage: ar [t | p | x] ARCHIVE [MEMBER]",13,10,0
+ar_usage db "usage: ar t/p/x/q ARCHIVE ...",13,10,0
+ar_writer_name db "ar-write",0
 ar_magic db "!<arch>",10
 ar_symbols db "__.SYMDEF",0
 ar_symbols64 db "SYM64/ ",0
 ar_missing db "ar: member not found",13,10,0
 ar_invalid db "ar: incomplete or invalid archive",13,10,0
-ar_extract_error db "ar: cannot extract member into a new CF file",13,10,0
+ar_extract_error db "ar: cannot extract member",13,10,0
