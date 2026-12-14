@@ -1,3 +1,5 @@
+%define SHELL_ASSIGNMENT 0x100
+
 ; Each record holds a 15-bit length, an export bit, and two NUL-terminated
 ; strings for the name and value. A zero word ends the list.
 overlay_prepare:
@@ -9,38 +11,46 @@ overlay_prepare:
     call shell_line_fits
     jc shell_line_too_long
     mov di, U(var_input)
+    push di
     call copy_string
-    mov si, U(var_input)
-    call shell_expand
-    jc .long_sed
-    mov si, U(var_input)
+    pop si
+    ; Detect a literal assignment before expanding its value.
+    push si
     call shell_name
+    pop si
     jc .command
-    cmp byte [si], '='
+    cmp al, '='
     jne .command
     cmp byte [U(substitution_active)], 0
     jne substitute_syntax
+    mov dx, SHELL_ASSIGNMENT
+    call shell_expand_start
+    jc .bad_expansion
     mov si, U(shell_expanded)
     mov byte [U(var_export)], 0
     call shell_assign
     mov si, U(shell_expanded)
     jmp shell_assigned
 .command:
+    call shell_expand
+    jc .long_sed
     jmp expand_pathnames
+.bad_expansion:
+    jmp shell_bad_expansion
 .long_sed:
     cmp byte [U(var_error_reported)], 0
-    jne shell_bad_expansion
+    jne .bad_expansion
     mov si, U(var_input)
     call command_match
-    jc shell_bad_expansion
+    jc .bad_expansion
     cmp word [bx+2], U(cmd_sed)
-    jne shell_bad_expansion
+    jne .bad_expansion
     mov si, U(var_input)
     mov di, U(long_sed_line)
     mov ax, U(long_sed_limit)
     xor dx, dx
     call shell_expand_into
-    jc shell_bad_expansion
+    jc .bad_expansion
     mov si, U(long_sed_line)
     test byte [U(script_options)], SCRIPT_NOGLOB
     jnz ok
@@ -48,22 +58,21 @@ overlay_prepare:
     ; quoted script can bypass it when no file operand needs globbing.
 .word:
     call skip_spaces
-    cmp byte [si], 0
-    je .ready
+    jz .ready
     xor dx, dx
 .byte:
     call shell_arg_byte
-    jc shell_bad_expansion
+    jc .bad_expansion
     jz .word
     test dx, dx
     jnz .byte
     cmp al, '*'
-    je shell_bad_expansion
+    je .bad_expansion
     cmp al, '?'
-    je shell_bad_expansion
+    je .bad_expansion
     cmp al, '['
     jne .byte
-    jmp shell_bad_expansion
+    jmp .bad_expansion
 .ready:
     mov si, U(long_sed_line)
     jmp ok
@@ -123,8 +132,6 @@ long_assignment_check:
     ret
 
 long_assignment_operators db "&|<>()"
-
-%define SHELL_ASSIGNMENT 0x100
 
 overlay_long_assign:
     mov di, U(long_assignment_text)

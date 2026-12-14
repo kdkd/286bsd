@@ -7063,6 +7063,10 @@ async function checkScriptComments(serial) {
   writeFileSync(script, [
     'DUALCASE=1; export DUALCASE # comment; echo skipped',
     'echo "exported=$DUALCASE" # literal quote here: "',
+    'PADDED="  a b  "',
+    'SINGLE=$PADDED',
+    'DOUBLE=$PADDED FOLLOW=$PADDED',
+    'echo "single=[$SINGLE] double=[$DOUBLE] follow=[$FOLLOW]"',
     'echo \'# quoted\' a#b \\#',
     'echo "${UNSET:-a # default}" # after expansion',
     'if true', 'then echo then-body # <<missing', 'else echo skipped', 'fi # end',
@@ -7118,6 +7122,7 @@ async function checkScriptComments(serial) {
       await expect(prompt);
       const output = await command('sh /spool/comments.sh', '\r\n#include <stdio.h>\r\n');
       for (const line of ['exported=1', '# quoted a#b #', 'a # default', 'then-body',
+        'single=[  a b  ] double=[  a b  ] follow=[  a b  ]',
         'else-case', 'continued-command', 'quotedvalue', 'keep', 'following',
         'and-continued', 'or-continued', 'continued-if',
         'long pipeline', 'sh: command exceeds 159 bytes', 'oversized-status=2',
