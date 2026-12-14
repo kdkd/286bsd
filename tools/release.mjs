@@ -1104,12 +1104,16 @@ try {
       await command('cp /usr/src/examples/autoconf/' + name + ' .');
     }
     await command('export CC=cc');
+    await command("export CPP='cc -E'");
     await command('chmod +x configure');
     await command('export PATH=.:$PATH');
     await command('command -v configure', '\r\n./configure\r\n');
     const configured = await command('configure', 'creating Makefile');
     assert.match(configured, /checking whether the C compiler \(cc +\) works\.\.\. yes/);
     assert.ok(configured.includes('checking host system type... i286-local-286bsd' + version));
+    assert.match(configured, /checking for string\.h\.\.\. yes/);
+    assert.match(configured, /checking for sys\/stat\.h\.\.\. yes/);
+    assert.match(configured, /checking for sys\/mman\.h\.\.\. no/);
     await command("grep '^HOST=' Makefile", '\r\nHOST=i286-local-286bsd' + version + '\r\n');
     await command('make', 'cc: wrote buildhello');
     await command('./buildhello', '\r\nConfigured value 286\r\n');

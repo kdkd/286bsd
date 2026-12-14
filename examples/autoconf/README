@@ -12,6 +12,7 @@ into writable storage. The release includes expr and tr for configure.
     cp /usr/src/examples/autoconf/config.sub .
     cp /usr/src/examples/autoconf/install-sh .
     export CC=cc
+    export CPP='cc -E'
     sh configure
     make
     ./buildhello
@@ -19,7 +20,10 @@ into writable storage. The release includes expr and tr for configure.
 The program prints Configured value 286. Configure detects the local
 host type, identifies cc, and creates Makefile through config.status.
 The Makefile records the host type i286-local-286bsd5.40 on release 5.40.
-The C program checks for a definition from that file.
+It checks for string.h, sys/stat.h, and the optional sys/mman.h. Set CPP
+explicitly because the generator's automatic probe requires assert.h.
+The C program checks that the definitions for the two base headers and
+BSD286_DEMO reach the compiler through Makefile.
 The shell prints usage messages for unsupported signal traps during
 configuration and continues through the build.
 

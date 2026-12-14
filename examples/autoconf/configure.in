@@ -1,5 +1,6 @@
 AC_INIT(hello.c)
 AC_CANONICAL_HOST
 AC_PROG_CC
+AC_CHECK_HEADERS(string.h sys/stat.h sys/mman.h)
 AC_DEFINE(BSD286_DEMO, 286)
 AC_OUTPUT(Makefile)

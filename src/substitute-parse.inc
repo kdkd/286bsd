@@ -298,11 +298,8 @@ overlay_store_substitution:
     jcxz .store
 .byte:
     lodsb
-    cmp al, 9
-    je .copy
-    cmp al, ' '
-    jb substitute_syntax
-.copy:
+    test al, al
+    jz substitute_syntax       ; NUL would end the stored value.
     stosb
     loop .byte
 .store:

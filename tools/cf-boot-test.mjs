@@ -2277,12 +2277,12 @@ async function checkCommandLists(command) {
   await command('echo $?', '\r\n1\r\n');
   await command('write /spool/subst-lines one', prompt);
   await command('append /spool/subst-lines two', prompt);
-  await command('ARCH=$(cat /spool/subst-lines)', 'invalid command substitution');
-  await command('echo "$ARCH"', '\r\ni286\r\n');
+  await command('ARCH=$(cat /spool/subst-lines)', prompt);
+  await command('echo "$? [$ARCH]"', '\r\n0 [one\r\ntwo]\r\n');
   await command('rm /spool/subst-lines', prompt);
   await command('unset ARCH ; unset LABEL ; unset PROGRAM ; unset MESSAGE ; unset FALSE_RESULT', prompt);
   await command('unset LOOKUP REVERSED', prompt);
-  console.log('Passed: assignment substitution captures pipeline output and status and rejects invalid commands or multiline output.');
+  console.log('Passed: assignment substitution captures multiline pipeline output and preserves the command status.');
   await command('ARCH=`uname -m`', prompt);
   await command('WORDS="`echo \'quoted ; words\'`"', prompt);
   await command('TICK=`echo left\\`right`', prompt);
@@ -7347,6 +7347,7 @@ async function checkWordSubstitution(serial) {
   ].join('\r\n');
   for (const [name, data] of [
     ['word-output', literal + '\r\n'],
+    ['word-lines', 'line one\r\nline two\n\n'],
     ['word-long', 'x'.repeat(158)],
     ['word-nul', Buffer.from([65, 0, 66])],
     ['word-substitution.sh', script],
@@ -7396,6 +7397,10 @@ async function checkWordSubstitution(serial) {
       await command('INNER=`(dmesg | head -n 1)`; echo "$INNER"', '\r\n286BSD ');
       await command('echo "$(cat /spool/word-output)"', '\r\n' + literal + '\r\n');
       await command('echo $(cat /spool/word-output)', '\r\n' + literal + '\r\n');
+      await command('INNER=$(cat /spool/word-lines)', prompt);
+      await command('echo "$?:[$INNER]"', '\r\n0:[line one\r\nline two]\r\n');
+      await command('INNER=`cat /spool/word-lines | grep -v missing`', prompt);
+      await command('echo "$?:[$INNER]"', '\r\n0:[line one\r\nline two]\r\n');
       await command('test ! -e /tmp/word-surprise; echo literal-status=$?', '\r\nliteral-status=0\r\n');
       await command('write /tmp/word-literal $(hostname)', prompt);
       await command('cat /tmp/word-literal', '\r\n$(hostname)\r\n');
@@ -7415,7 +7420,8 @@ async function checkWordSubstitution(serial) {
       await command('echo $?', '\r\n2\r\n');
       await command('test ! -e /tmp/oversize-capture; echo $?', '\r\n0\r\n');
       for (const bad of ['echo $(hostname) $(hostname)', 'echo "long:$(cat /spool/word-long)"',
-        'echo "$(cat /spool/word-nul)"', 'INNER=$(echo $(echo $(echo too deep)))',
+        'echo "$(cat /spool/word-nul)"', 'INNER=$(cat /spool/word-nul)',
+        'INNER=$(echo $(echo $(echo too deep)))',
         'INNER=$(echo $(echo first) $(echo second))']) {
         await command(bad, 'invalid command substitution');
         await command('echo $?', '\r\n2\r\n');
@@ -7428,7 +7434,7 @@ async function checkWordSubstitution(serial) {
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: shell arguments expand command, pipeline, and group substitutions with private state and bounded output.');
+  console.log('Passed: shell substitutions preserve embedded newlines, private state, and bounded output.');
 }
 
 async function checkScriptComments(serial) {
