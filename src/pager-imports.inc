@@ -99,3 +99,22 @@ shell_import "pager_tmp_files", tmp_files
 shell_import "pager_worker_error", worker_error
 shell_import "pager_write_span", write_span
 shell_import "pager_write_stderr_span", write_stderr_span
+shell_import "pager_script_here_document.parse", script_here_document.parse
+shell_import "pager_script_inline_next", script_inline_next
+shell_import "pager_script_record_position", script_record_position
+shell_import "pager_script_input_lineno", script_input_lineno
+shell_import "pager_script_stream", script_stream
+shell_import "pager_script_chunk_skip", script_chunk_skip
+shell_import "pager_script_load_chunk", script_load_chunk
+shell_import "pager_script_next", script_next
+shell_import "pager_script_end", script_end
+shell_import "pager_script_cr", script_cr
+shell_import "pager_script_here_print", script_here_print
+shell_import "pager_capture_output", capture_output
+shell_import "pager_drop_script_input", drop_script_input
+
+shell_import "pager_script_group_close", script_group_close
+shell_import "pager_script_body", script_body
+shell_import "pager_SCRIPT_POS_BYTES", SCRIPT_POS_BYTES
+shell_import "pager_STREAM_STATE_WORDS", STREAM_STATE_WORDS
+shell_import "pager_SCRIPT_JOIN_MAX", SCRIPT_JOIN_MAX

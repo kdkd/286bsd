@@ -187,9 +187,11 @@
   The directory-option validation loop reads all 22 names from a
   continued `for` header. A longer literal header also ran through its
   last word on the DOSBox-X 80286 model. The unmodified `configure --help`
-  prints its help and exits with status zero, with diagnostics from earlier shell
-  probes. A normal configure run fits its initial variables and reaches
-  the redirected brace group that writes the platform section of `config.log`.
+  prints its help and exits with status zero, with diagnostics from
+  earlier shell probes. A normal configure run writes the platform and
+  core test headings to `config.log` through a redirected brace group.
+  The platform here-document writes embedded backticks as text. The next
+  stop is the definition of `ac_cache_dump`.
 - Evaluate rsync and a small OpenSSL build after the toolchain can link
   larger programs. Measure cryptography and transfers on a physical 286.
 - Test DOS memory reclamation on physical AT systems with resident

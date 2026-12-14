@@ -30,3 +30,4 @@ overlay_script_interpreter:
     loop .blanks
 .end:
     ret
+script_interpreter db "/bin/sh"

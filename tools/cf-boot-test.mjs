@@ -7547,6 +7547,16 @@ async function checkSubshellGroups(serial) {
       '}',
       'echo group-status=$?', '',
     ].join('\n')],
+    ['scope-redirected-stream.sh', [
+      'exec 5>/spool/group-output', 'OUTSIDE=parent', '{', "cat <<'END'",
+      'literal here-document', '} >&5', '$OUTSIDE', 'END',
+      ...Array.from({ length: 12 }, () => '# { physical lines cross the capture buffer }'.repeat(3)),
+      'case selected in selected) echo case-output ;; esac',
+      'OUTSIDE=body', 'false', '} >&5', 'echo "outside:$OUTSIDE:$?"',
+      'cat /spool/group-output', 'exec 5>&-',
+      'if false; then', '{', 'echo unreachable', '} >&7', 'fi',
+      'echo streamed-group-done', '',
+    ].join('\n')],
     ['scope-data', 'x'.repeat(1536)],
   ];
   try {
@@ -7573,6 +7583,9 @@ async function checkSubshellGroups(serial) {
         assert.ok(piped.includes('\r\n' + line + '\r\n'), piped);
       }
       assert.doesNotMatch(piped, /\r\n(?:other|blocked)\r\n/);
+      const streamed = await command('sh /spool/scope-redirected-stream.sh', '\r\nstreamed-group-done\r\n');
+      assert.match(streamed, /\r\noutside:body:1\r\nliteral here-document\r\n} >&5\r\n\$OUTSIDE\r\ncase-output\r\n/);
+      assert.doesNotMatch(streamed, /unreachable|bad file descriptor|sh: invalid/);
       const continued = await command('sh /spool/scope-lines.sh', '\r\ngroup-status=0\r\n');
       assert.match(continued, /\r\nquoted\r\nnewline\r\nouter=outside\r\nnested-lines\r\ncontinued-lines\r\n/);
       assert.doesNotMatch(continued, /invalid|exceeds|unfinished/);

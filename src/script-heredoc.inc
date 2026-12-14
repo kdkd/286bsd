@@ -3,7 +3,7 @@ script_here_document:
     cmp byte [U(script_parse)], 0
     je .ordinary
     cmp byte [si], '{'
-    je .parse
+    je script_collect_case
     mov di, si
 .probe:
     mov al, [di]

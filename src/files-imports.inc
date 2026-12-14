@@ -124,7 +124,6 @@ shell_import "files_script_source_stream", script_source_stream
 shell_import "files_script_chunk_origin_skip", script_chunk_origin_skip
 shell_import "files_script_end", script_end
 shell_import "files_script_inline_next", script_inline_next
-shell_import "files_script_interpreter", script_interpreter
 shell_import "files_script_command_lineno", script_command_lineno
 shell_import "files_script_loop_next", script_loop_next
 shell_import "files_script_next", script_next
@@ -195,6 +194,7 @@ shell_import "files_script_input_snapshot", script_input_snapshot
 shell_import "files_PIPE_STATE_BYTES", PIPE_STATE_BYTES
 shell_import "files_script_results", script_results
 shell_import "files_case_pipe_fd", case_pipe_fd
-shell_import "files_eval_note_return", eval_note_return
+shell_import "files_eval_source_depth", eval_source_depth
+shell_import "files_eval_return_pending", eval_return_pending
 shell_import "files_script_exit_trap", script_exit_trap
 shell_import "files_shell_signed_integer", shell_signed_integer

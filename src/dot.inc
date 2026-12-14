@@ -258,6 +258,22 @@ overlay_script_read_error:
     say dot_read_error
     ret
 
+eval_note_return:
+    mov al, [U(eval_source_depth)]
+    test al, al
+    jz .ordinary
+    cmp al, [U(dot_depth)]
+    jne .ordinary
+    test byte [U(script_active)], 1
+    jz .outside
+    mov byte [U(eval_return_pending)], 1
+.ordinary:
+    clc
+    ret
+.outside:
+    stc
+    ret
+
 overlay_return:
     cmp byte [U(script_active)], 0
     je .outside

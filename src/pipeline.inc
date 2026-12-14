@@ -66,7 +66,7 @@ run_line_segment:
     cmp al, 2
     jb run_command_list.missing_command
     ja .piped_group
-    call run_subshell_group
+    call run_pinned_group
     jmp script_check_failure
 .piped_group:
     cmp al, 3
@@ -158,6 +158,7 @@ capture_script_bytes dw 0
 eval_stream_run:
     mov si, U(long_eval_line)
     call script_input_snapshot
+.pinned:
     test ax, ax
     js .no_space
     mov bx, ax
@@ -195,22 +196,6 @@ eval_stream_run:
 .no_space:
     say eval_stream_space
     mov ax, 1
-    ret
-
-eval_note_return:
-    mov al, [U(eval_source_depth)]
-    test al, al
-    jz .ordinary
-    cmp al, [U(dot_depth)]
-    jne .ordinary
-    test byte [U(script_active)], 1
-    jz .outside
-    mov byte [U(eval_return_pending)], 1
-.ordinary:
-    clc
-    ret
-.outside:
-    stc
     ret
 
 eval_source_depth db 0

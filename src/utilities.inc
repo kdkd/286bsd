@@ -197,6 +197,7 @@ cmd_shell:
 .spool_close_case:
     push ax
     mov bx, [U(case_pipe_fd)]
+    and bh, 0x7f
     test bx, bx
     jz .spool_restore_case
     sys SYS_FD_CLOSE
@@ -343,11 +344,15 @@ cmd_shell:
     jmp file_error
 cmd_shell_exec equ cmd_shell.exec_file
 
-; A prepared case stage owns its script descriptor until the line ends.
+; The high bit marks a brace group that runs in the current shell.
+; The prepared group owns its script descriptor until the line ends.
 case_pipe_fd dw 0
 case_pipe_body dw 0
 
 run_case_pipe:
+    mov ax, [U(case_pipe_fd)]
+    test ax, ax
+    js .brace
     call script_child_frame
     test ax, ax
     jnz .done
@@ -366,6 +371,11 @@ run_case_pipe:
     jmp script_dot_start.finish
 .done:
     ret
+.brace:
+    xor ax, ax
+    xchg ax, [U(case_pipe_fd)]
+    and ah, 0x7f
+    jmp eval_stream_run.pinned
 
 ; Keep the script source open while its commands use their own input.
 script_stdin:

@@ -1,4 +1,9 @@
 overlay_collect_case:
+    cmp byte [si], '{'
+    jne .case
+    jmp collect_stream_brace
+.case:
+    mov byte [U(brace_scan_mode)], 0
     mov bx, [U(case_pipe_body)]
     push si
     mov cx, si
@@ -138,6 +143,11 @@ case_pipe_quotes:
     je .open
     cmp al, '"'
     je .open
+    cmp al, 96
+    jne .comment
+    cmp byte [U(brace_scan_mode)], 0
+    jne .open
+.comment:
     cmp al, '#'
     jne .here
     cmp byte [si-2], ' '
@@ -146,9 +156,20 @@ case_pipe_quotes:
     jmp .done
 .here:
     cmp al, '<'
-    jne .byte
+    jne .brace_token
     cmp byte [si], '<'
     jne .byte
+    stc
+    ret
+.brace_token:
+    cmp al, '{'
+    jne .byte
+    cmp byte [U(brace_scan_mode)], 0
+    je .byte
+    cmp byte [si-2], '$'
+    je .byte
+    cmp byte [si], ' '
+    ja .byte
     stc
     ret
 .open:

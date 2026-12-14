@@ -59,5 +59,3 @@ stream_read_prefix:
     sub cx, si
 .done:
     ret
-
-script_interpreter db "/bin/sh"
