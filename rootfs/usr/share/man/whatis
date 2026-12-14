@@ -75,6 +75,7 @@ grep(1) - select lines that match a pattern
 egrep(1) - search with an extended regular expression
 fgrep(1) - search for a literal pattern
 groups(1) - display group identity
+gzip(1) - compress a file or stream in gzip format
 hangman(6) - guess a word one letter at a time
 hd(1) - display hexadecimal and ASCII bytes
 head(1) - display the beginning of a file

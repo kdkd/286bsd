@@ -354,6 +354,11 @@ used `tar -zxf` to extract a 118 KiB archive with correct member checksums.
 The command returned an error for the same archive with a damaged gzip
 trailer. The driver reported zero ATA transfer errors.
 
+The 6 MHz IBM AT compiled `gzip.c` with its native compiler. It compressed
+a 9,612-byte text sample to 1,492 bytes in 4.94 to 4.95 seconds across
+three timed runs. A host gzip decoder recovered the original bytes from
+the file sent back over Telnet.
+
 The GCC IA-16 `unzip` listed and streamed members on the AT. It
 verified a 160 KiB deflated member with a data descriptor in 18.93
 seconds and returned status 1 for the same member with a damaged CRC.

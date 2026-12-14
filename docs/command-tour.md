@@ -1036,6 +1036,10 @@ generates a shell archive. Run `sh project.shar` in the destination
 directory to extract it.
 An optional `gunzip` build reads `.gz` and `.tar.gz` files using the
 expanded worker heap. [GCC IA-16 build instructions](ia16.md#decompress-gzip-archives)
+Use `gzip -c notes.txt > notes.txt.gz` or
+`tar -cf - project | gzip -c > project.tar.gz` to create gzip files.
+The native encoder keeps a 256-byte window and runs in conventional RAM.
+[DEFLATE](https://www.rfc-editor.org/rfc/rfc1951.html) [gzip format](https://www.rfc-editor.org/rfc/rfc1952.html)
 An optional `unzip` build lists typical DOS ZIP archives, verifies their
 members, and writes a selected member to standard output. It reads ZIP
 files directly from `/mnt/dos`. [GCC IA-16 build instructions](ia16.md#read-zip-archives)

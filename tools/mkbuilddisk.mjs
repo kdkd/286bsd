@@ -559,7 +559,10 @@ function writeSourceTree(fd, {
     '/usr/src/ports/env', '/usr/src/ports/logger', '/usr/src/ports/lua10', '/usr/src/ports/pathchk',
     '/usr/src/ports/pr', '/usr/src/ports/sort', '/usr/src/ports/units',
     '/usr/src/ports/wump', '/usr/src/ports/ia16-number.patch']);
-  if (embeddedShell && !cfWide) hostPorts.add('/usr/src/ports/games/zrun-ia16.c');
+  if (embeddedShell && !cfWide) {
+    hostPorts.add('/usr/src/ports/games/zrun-ia16.c');
+    hostPorts.add('/usr/src/ports/extra/gzip.c');
+  }
   tree('ports', '/usr/src/ports', (path) => !hostPorts.has(path) && (!forDos || !cfPorts.has(path)));
   if (forDos) {
     const vendor = '/usr/src/freebsd-2.2.8';

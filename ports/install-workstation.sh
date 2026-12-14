@@ -36,6 +36,7 @@ chmod +x /spool/bin/rgrep || exit 1
 cc -o /spool/bin/uuencode /usr/src/ports/extra/uuencode.c || exit 1
 make -f /usr/src/ports/extra/Makefile.integrity integrity || exit 1
 cc -o /spool/bin/compress /usr/src/ports/extra/compress.c || exit 1
+cc -o /spool/bin/gzip /usr/src/ports/extra/gzip.c || exit 1
 cc -o /spool/bin/zcat /usr/src/ports/extra/zcat.c || exit 1
 cc -o /spool/bin/cpio /usr/src/ports/extra/cpio.c || exit 1
 cc -o /spool/bin/getopt /usr/src/ports/extra/getopt.c || exit 1

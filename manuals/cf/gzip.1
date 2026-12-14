@@ -1,0 +1,15 @@
+GZIP(1)  286BSD General Commands
+
+     gzip [-cn] [FILE]
+
+     Compress FILE to standard output. With no FILE or with a single
+     dash, read from standard input. The input is kept. This build
+     always uses standard output (-c) and omits the name and time (-n).
+
+     The encoder uses a 256-byte window and fixed Huffman codes. It
+     writes the input CRC and size in the gzip trailer.
+
+     gzip -c notes.txt > notes.txt.gz
+     tar -cf - project | gzip -c > project.tar.gz
+
+     See tar(1), compress(1), and RFC 1952.
