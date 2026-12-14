@@ -182,13 +182,13 @@
   case arms. It captures the multiline backtick substitution for
   `as_me` and reports distinct values for consecutive `LINENO` lines.
   It runs the multiline `LINENO` test and skips its fallback brace
-  group. With 8 MiB in QEMU, the 8192-byte variable table holds the
+  group. With 8 MiB in QEMU, the 10 KiB variable table holds the
   option defaults while `configure --help` parses its arguments.
   The directory-option validation loop reads all 22 names from a
   continued `for` header. The unmodified `configure --help` prints its
   help and exits with status zero, with diagnostics from earlier shell
-  probes. A normal configure run reaches the redirected brace group
-  that writes the platform section of `config.log`.
+  probes. A normal configure run fits its initial variables and reaches
+  the redirected brace group that writes the platform section of `config.log`.
 - Evaluate rsync and a small OpenSSL build after the toolchain can link
   larger programs. Measure cryptography and transfers on a physical 286.
 - Test DOS memory reclamation on physical AT systems with resident

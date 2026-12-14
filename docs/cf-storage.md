@@ -343,7 +343,7 @@ At that memory size, the console can run the unmodified Autoconf 2.13
 sample through configure, make, and execution.
 
 When extended memory fits all larger banks after the CF work areas and
-caches, each shell gets a 40 KiB bank. An 8192-byte table holds live
+caches, each shell gets a 50 KiB bank. A 10 KiB table holds live
 variables and functions. Three more tables save subshell state, and a
 fifth provides undo space for `getopts` when an update runs out of room.
 The smaller banks retain their 4096-byte live tables.

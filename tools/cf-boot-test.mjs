@@ -3537,7 +3537,7 @@ async function checkShellGetopts(serial) {
 
 async function fillShellVariables(command) {
   const names = [];
-  for (let index = 1; index <= 32; index++) {
+  for (let index = 1; index <= 80; index++) {
     const name = 'FILL' + index;
     const assign = async length => {
       const output = await command(name + '=' + 'x'.repeat(length), prompt);
@@ -8423,11 +8423,14 @@ async function checkExtendedShellVariables(serial) {
     ].join('\n'),
     'vars-wide-left.sh': Array.from({ length: 30 }, (_, i) => variable(i)).join('\n') + '\n',
     'vars-wide-right.sh': Array.from({ length: 30 }, (_, i) => variable(i+30)).join('\n') + '\n',
+    'vars-wide-upper.sh': Array.from({ length: 20 }, (_, i) => variable(i+60)).join('\n') + '\n',
     'vars-wide.sh': [
-      '. /spool/vars-wide-left.sh', '. /spool/vars-wide-right.sh',
-      'echo "wide:${#V00}:${#V42}:${#V59}"',
-      'export CHILD=visible', "sh -c 'echo \"child:$CHILD:${V59-unset}\"'",
-      'SAVED=$( (V59=shadow; echo "$V59") )', 'echo "saved:$SAVED:${#V59}"',
+      '. /spool/vars-wide-left.sh', '. /spool/vars-wide-right.sh', '. /spool/vars-wide-upper.sh',
+      'echo "wide:${#V00}:${#V42}:${#V79}"',
+      'export CHILD=visible', "sh -c 'echo \"child:$CHILD:${V79-unset}\"'",
+      'SAVED=$( (V79=shadow; echo "$V79") )', 'echo "saved:$SAVED:${#V79}"',
+      '(V79=a; (V79=b; echo "second=$V79"); echo "first=$V79")',
+      'echo "restored:${#V79}"',
       'getopts x: PICK -x data', 'echo "wide-opt:$PICK:$OPTARG:$OPTIND"',
       'export ENVTEST=worker-banks', 'cc -o /spool/env-worker /spool/env-worker.c',
       '/spool/env-worker', 'echo "wide-worker:$?"',
@@ -8435,10 +8438,10 @@ async function checkExtendedShellVariables(serial) {
     ].join('\n'),
     'vars-wide-pressure.sh': [
       'OPTARG=zz', 'OPTIND=1', '. /spool/vars-wide-left.sh', '. /spool/vars-wide-right.sh',
-      'PAD=$V00', 'R=', 'I=60',
-      'while test "$I" -lt 90; do', '  eval "F$I=$PAD" || break', '  I=$((I+1))', 'done',
+      '. /spool/vars-wide-upper.sh', 'PAD=$V00', 'R=', 'I=80',
+      'while test "$I" -lt 110; do', '  eval "F$I=$PAD" || break', '  I=$((I+1))', 'done',
       'while R=$R.; do', '  :', 'done', 'getopts x: PICK -x y',
-      'echo "rollback:$?:$OPTARG:${PICK-unset}:$OPTIND:${#V59}"', '',
+      'echo "rollback:$?:$OPTARG:${PICK-unset}:$OPTIND:${#V79}"', '',
     ].join('\n'),
     'env-worker.c': [
       '#include <stdlib.h>', '#include <string.h>',
@@ -8481,7 +8484,8 @@ async function checkExtendedShellVariables(serial) {
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
       const output = await command('sh /spool/vars-wide.sh', '\r\nwide-worker:0\r\n');
-      for (const line of ['wide:96:96:96', 'child:visible:unset', 'saved:shadow:96', 'wide-opt:x:data:3']) {
+      for (const line of ['wide:96:96:96', 'child:visible:unset', 'saved:shadow:96',
+        'second=b', 'first=a', 'restored:96', 'wide-opt:x:data:3']) {
         assert.ok(output.includes('\r\n' + line + '\r\n'), output);
       }
       assert.doesNotMatch(output, /sh:|protection fault/i);
