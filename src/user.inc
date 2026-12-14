@@ -1557,7 +1557,9 @@ tmp_files equ files+FILE_COUNT*FILE_SIZE
 files_end equ tmp_files+SHARED_SIZE
 history_data equ files_end
 %ifdef CF_COMMAND_OVERLAYS
-eval_buffer equ history_data+HISTORY_BYTES
+; Put the PATH in the reclaimed history space to keep workspace offsets fixed.
+exec_path equ history_data+HISTORY_BYTES
+eval_buffer equ exec_path+EXEC_PATH_BYTES
 capture_output equ eval_buffer+LINE_MAX+1
 %else
 capture_output equ history_data+HISTORY_BYTES
@@ -1627,9 +1629,7 @@ script_chunk_origin_skip equ script_loop_name+SCRIPT_LOOP_NAME_BYTES
 previous_cwd equ script_chunk_origin_skip+2
 script_arg_reserved equ previous_cwd+FILE_NAME
 dot_argument_frames equ script_arg_reserved+2
-; The default path is copied here before the shell runs its first command.
-exec_path equ dot_argument_frames+2
-shell_end equ exec_path+EXEC_PATH_BYTES
+shell_end equ dot_argument_frames+2
 %else
 shell_end equ native_args+EXEC_ARG_BYTES
 %endif

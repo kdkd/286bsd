@@ -11977,6 +11977,9 @@ async function checkHistory(serial) {
     assert.deepEqual(limited, [[26, 'history'], [27, 'history 2']]);
     await command('history bad', 'usage: history');
     await command('echo $?', '\r\n2\r\n');
+    await command('export PATH=/spool:/bin:/sbin', prompt);
+    for (const line of long) await command(line, '\r\n' + line.slice(5) + '\r\n');
+    await command('echo "$PATH"', '\r\n/spool:/bin:/sbin\r\n');
   });
   console.log('Passed: history retains sixteen short entries or the newest long entries that fit, and honors a count.');
 }
