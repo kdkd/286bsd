@@ -35,7 +35,9 @@ case_open:
     mov di, U(cc_source)
     jmp .subject
 .expand:
-    call shell_expand
+    ; Case expands its selector as one word, including unquoted whitespace.
+    mov dx, SHELL_ASSIGNMENT
+    call shell_expand_start
     jc .failed
     mov si, U(shell_expanded)
     mov di, U(capture_output)

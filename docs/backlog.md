@@ -192,6 +192,8 @@
   It runs the multiline `LINENO` test and skips its fallback brace
   group. The packaged `expr` accepts anchored basic regular expressions
   and extracts the value of `--srcdir=DIR` for the generated script.
+  The `case` selector also preserves whitespace from unquoted expansions,
+  so the script can process its saved command line with that option.
   With 8 MiB in QEMU, the extended variable table holds the
   option defaults while `configure --help` parses its arguments.
   The directory-option validation loop reads all 22 names from a

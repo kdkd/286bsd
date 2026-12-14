@@ -7211,6 +7211,10 @@ async function checkCaseScripts(serial) {
       "CASE_GLOB='*.c'", 'case hello.c in $CASE_GLOB) echo expanded wildcard;; esac',
       'case hello.c in "$CASE_GLOB") echo skipped;; *) echo protected wildcard;; esac',
       "CASE_WORD='two words | )'", 'case "$CASE_WORD" in $CASE_WORD) echo expanded spaces and separators;; esac',
+      'case $CASE_WORD in $CASE_WORD) echo unsplit subject;; esac',
+      "CASE_NL='", "'", "CASE_MULTI='above", "below'",
+      'case $CASE_MULTI in *$CASE_NL*) echo newline in subject;; esac',
+      'CASE_EMPTY=', 'case $CASE_EMPTY in "") echo unquoted empty subject;; esac',
       'case "x|y)" in ${MISSING:-"x|y)"}) echo expanded default;; esac',
       'set -u', 'case selected in selected|$MISSING) echo selected before expansion;;',
       '$MISSING) echo skipped;; esac', 'set +u',
@@ -7293,7 +7297,7 @@ async function checkCaseScripts(serial) {
     assert.match(output, /\r\ninline ;; retained\r\ninline-status=1\r\n/);
     assert.match(output, /\r\nselected range\r\nclosing bracket\r\nseparator in set\r\nliteral opening bracket\r\n/);
     assert.match(output, /\r\nquoted space\r\nescaped delimiters\r\nquoted wildcards\r\nempty pattern\r\nescaped bracket member\r\n/);
-    assert.match(output, /\r\nexpanded wildcard\r\nprotected wildcard\r\nexpanded spaces and separators\r\nexpanded default\r\nselected before expansion\r\nlong literal pattern\r\n/);
+    assert.match(output, /\r\nexpanded wildcard\r\nprotected wildcard\r\nexpanded spaces and separators\r\nunsplit subject\r\nnewline in subject\r\nunquoted empty subject\r\nexpanded default\r\nselected before expansion\r\nlong literal pattern\r\n/);
     assert.match(output, /\r\nlong alternatives\r\nfallback after long alternatives\r\n256 matching alternatives\r\n/);
     assert.match(output, /\r\nnested-case\r\nresumed outer arm\r\n/);
     const nested = await command('sh /spool/case-inline-nested.sh', '\r\nnested-inline-done\r\n');
