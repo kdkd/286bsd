@@ -149,6 +149,10 @@ export async function checkFileArrays(command) {
     'mini[next(0)] |= 127; mark[i] &= 63; work[i] -= 3; words[0] += 1000; words[next(i)] ^= 7;',
     'if(steps!=2 || mini[0]!=255 || mini[1]!=0 || mark[i]!=2 || work[0]!=1000 || work[1]!=-1) return 16;',
     'if(words[0]!=1514 || words[i]!=-16 || words[2]!=16) return 17;',
+    'mini[next(0)] <<= 1; mark[i] >>= 1; work[i] *= 3; words[0] /= 2; words[next(i)] %= 7;',
+    'if(steps!=4 || mini[0]!=254 || mark[i]!=1 || work[i]!=-3 || words[0]!=757 || words[i]!=-2) return 18;',
+    'p[next(0)] <<= 1; *q >>= i; delta <<= 1+i;',
+    'if(steps!=5 || mark[0]!=130 || *q!=-1 || (delta >>= i)!=10 || (i <<= 1)!=2) return 19;',
     'return 0;}',
     'int main(void){return probe(1);}',
   ];
@@ -164,13 +168,18 @@ export async function checkFileArrays(command) {
   await command('cc -o /spool/array-probe ' + source, 'cc: wrote /spool/array-probe');
   await command('/spool/array-probe', prompt);
   await command('echo $?', '\r\n0\r\n');
+  await command('write ' + source + ' int main(void){int a[1]; int i=1; a[i]>>=2; return 0;}', prompt);
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out', prompt);
+  await command('echo $?', '\r\n126\r\n');
   for (const invalid of [
     'char table[1]="AB"; int main(void){return 0;}',
     'int table[1]={1,2}; int main(void){return 0;}',
     'int table[257]; int main(void){return 0;}',
     'int table[256]; int main(void){puts(""); return 0;}',
-    'int main(void){int table[1]={1}; table[0]*=2; return 0;}',
     'int main(void){char *table[1]; table[0]|=1; return 0;}',
+    'int main(void){char *table[1]; table[0]>>=1; return 0;}',
+    'int main(void){int a[1]; int *p=a; p<<=2; return 0;}',
   ]) {
     await command('write ' + source + ' ' + invalid, prompt);
     await command('cc ' + source, 'cc: unsupported syntax or size');

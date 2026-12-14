@@ -72,7 +72,7 @@ cc_assignment_or_value:
     call cc_identifier
     jc .other
     call skip_spaces
-    cmp byte [si+1], '='
+    call cc_at_compound
     jne .single
     push si
     call cc_compound_opcode

@@ -349,8 +349,6 @@ cc_write_pointee:
     mov bx, U(token_equals)
     call cc_token
     jnc .value
-    cmp byte [si+1], '='
-    jne .error
     call cc_compound_opcode
     jc .error
     test al, CC_COMPOUND_TERM

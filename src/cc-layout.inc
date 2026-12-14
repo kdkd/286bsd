@@ -84,3 +84,5 @@
 %define OPT_SCAN 10
 %define OPT_BYTES 12
 %define CC_COMPOUND_TERM 0x80
+%define CC_SHIFT_LEFT 0xe0     ; SHL AX
+%define CC_SHIFT_RIGHT 0xf8    ; SAR AX

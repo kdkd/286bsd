@@ -320,7 +320,7 @@ cc_update_global:
     stosw
     ret
 .bump:
-    cmp byte [si+1], '='
+    call cc_at_compound
     je .compound
     mov dx, 0x06ff             ; inc word [disp16]
     cmp word [si], '++'

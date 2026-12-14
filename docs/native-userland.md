@@ -102,7 +102,9 @@ Quote source and output paths with spaces when invoking `cc` or `as`.
 On disk-loaded builds, adjacent literals form one string, including in
 `sizeof`, literal `printf` formats, and string macro definitions.
 The disk-loaded compiler accepts identifiers up to 15 characters.
-Integer variables support `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `^=`, and `|=`.
+Integer variables support `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `^=`, `|=`,
+`<<=`, and `>>=`. These operators also update array elements and values
+through pointers in statements.
 Assignments and postfix increments of integer variables can also yield
 values inside expressions, as in `while ((ch = getchar()) != EOF)`.
 Native `printf` statements accept literal formats with `%d`, `%u`, `%s`,

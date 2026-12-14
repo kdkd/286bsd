@@ -379,9 +379,8 @@ cc_array_read:
     jc cc_array_load_error
 %ifdef CF_COMMAND_OVERLAYS
 cc_array_load:
-    call cc_array_address
+    call cc_array_element
     jc cc_array_load_error
-    call cc_array_value
     call skip_spaces
     cmp word [si], '++'
     mov al, 0                  ; Group 4 or 5, /0 selects increment.
@@ -398,10 +397,15 @@ cc_array_load:
     clc
     ret
 
+cc_array_element:
+    call cc_array_address
+    jnc cc_array_value
+    ret
+
 ; Select the effective address once so both reads and updates use it.
 cc_array_address:
     call cc_room
-    jc .done
+    jc cc_array_load_error
     test dx, dx
     jnz .direct
     mov ax, 0xc689             ; mov si, ax
@@ -409,8 +413,6 @@ cc_array_address:
     jmp cc_array_index_mode
 .direct:
     jmp cc_array_direct_mode
-.done:
-    ret
 
 cc_array_value:
     mov al, 0x8b               ; mov ax, [element]
@@ -488,12 +490,10 @@ cc_array_write:
 %ifdef CF_COMMAND_OVERLAYS
     mov al, 0x88              ; mov [element], al or ax
     jnc .operation
-    cmp byte [si+1], '='
-    jne .store_error
     call cc_compound_opcode
     jc .store_error
     test al, CC_COMPOUND_TERM
-    jnz .store_error
+    jnz .term
     dec al                    ; The table holds the word encoding.
 .operation:
     mov [U(cc_array_store_opcode)], al
@@ -540,12 +540,23 @@ cc_array_write:
     mov al, ARRAY_TYPE(bx)
     and al, 1
     or al, [U(cc_array_store_opcode)]
-    mov ah, ch
-    stosw
-    mov ax, dx
-    stosw
-    clc
-    ret
+    jmp cc_array_operand
+.term:
+    pop bx
+    pop dx
+    push dx
+    push bx
+    test byte ARRAY_TYPE(bx), CC_ARRAY_POINTER
+    jnz .store_error
+    ; The worker keeps a dynamic index on its stack across the RHS.
+    push ax
+    call cc_array_element
+    pop ax
+    jc .store_error
+    call cc_compound_evaluate
+    jc .store_error
+    mov byte [U(cc_array_store_opcode)], 0x88
+    jmp .separator
 .store_error:
     pop bx
     pop dx

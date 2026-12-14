@@ -907,7 +907,8 @@ that byte to a nonnegative `int`, and `sizeof` returns one for either type.
 Use `&name` for the address of an automatic byte or word scalar or a
 word parameter. A scalar compound assignment such as `total += n`
 returns the stored value, including when it occurs inside an expression.
-Statements can also update a pointed-to byte or word with `*p -= n`,
+Scalar and element updates also accept `<<=` and `>>=`. Statements can
+update an array or a pointed-to byte or word with `*p -= n`,
 `buf[i] |= mask`, or `words[i] *= n`. The address is evaluated once.
 A function such as `read(fd, &ch, 1)` can update the
 same stack slot the caller reads through `ch` or a pointer.

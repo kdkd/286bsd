@@ -48,10 +48,10 @@ cc_shift:
 .next:
     call skip_spaces
     mov bx, [si]
-    mov ah, 0xe0               ; SHL AX
+    mov ah, CC_SHIFT_LEFT
     cmp bx, '<<'
     je .operator
-    mov ah, 0xf8               ; SAR AX
+    mov ah, CC_SHIFT_RIGHT
     cmp bx, '>>'
     jne .end
 .operator:
@@ -66,13 +66,23 @@ cc_shift:
     pop bx
     pop ax
     jc .done
+    call cc_shift_rhs
+    jnc .next
+    ret
+.end:
+    clc
+.done:
+    ret
+
+; AH encodes the shift on AX. BX points to the generated PUSH AX.
+cc_shift_rhs:
     call cc_rhs_immediate
     jc .register
     mov al, 0xc1               ; shift ax, imm8
     stosw
     mov al, cl
     stosb
-    jmp .next
+    ret
 .register:
     call cc_room
     jc .done
@@ -83,10 +93,7 @@ cc_shift:
     stosb
     pop ax
     mov al, 0xd3               ; shift ax, cl
-    stosw
-    jmp .next
-.end:
-    clc
+    jmp cc_store_word
 .done:
     ret
 %endif
@@ -1168,7 +1175,7 @@ cc_update_local:
     jmp cc_local_value
 .bump:
 %ifdef CF_COMMAND_OVERLAYS
-    cmp byte [si+1], '='
+    call cc_at_compound
     je cc_compound_local
 %endif
 .increment:
@@ -1269,10 +1276,32 @@ cc_compound_pointer:
 .done:
     ret
 
-; The caller emitted the current value in AX. Keep it on the worker stack
-; while evaluating the right operand, then leave the new value in AX.
+; Recognize the assignment suffix without modifying the caller's state.
+cc_at_compound:
+    cmp word [si], '<<'
+    je .shift
+    cmp word [si], '>>'
+    je .shift
+    cmp byte [si+1], '='
+    ret
+.shift:
+    cmp byte [si+2], '='
+    ret
+
 cc_compound_opcode:
+    call cc_at_compound
+    jne cc_call_error
     lodsw
+    cmp ah, '='
+    je .ordinary
+    cmp al, '<'
+    mov al, CC_SHIFT_LEFT
+    je .shift
+    mov al, CC_SHIFT_RIGHT
+.shift:
+    inc si
+    ret
+.ordinary:
     mov bx, U(cc_compound_ops)
 .lookup:
     cmp byte [bx], 0
@@ -1285,6 +1314,8 @@ cc_compound_opcode:
     mov al, [bx+1]
     ret
 
+; The caller emitted the current value in AX. Keep it on the worker stack
+; while evaluating the right operand, then leave the new value in AX.
 cc_compound_rhs:
     call cc_compound_opcode
     jc cc_compound_evaluate.done
@@ -1301,6 +1332,9 @@ cc_compound_evaluate:
     jc .done
     test al, CC_COMPOUND_TERM
     jz cc_binary_rhs
+    mov ah, al
+    cmp al, CC_SHIFT_LEFT
+    jae cc_shift_rhs
     and al, ~CC_COMPOUND_TERM & 0xff
     jmp cc_term_rhs
 .done:
