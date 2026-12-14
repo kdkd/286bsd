@@ -1,0 +1,92 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { isAbsolute, join, relative, sep } from 'node:path';
+
+const compilerDir = 'DEVEL/I16GNU/BIN';
+const executables = new Map([['gcc', 'I16GCC.EXE'], ['ld', 'I16LD.EXE']]);
+const begin = 'BSD286_DOS_TOOL_BEGIN';
+const success = 'BSD286_DOS_TOOL_OK';
+const failure = 'BSD286_DOS_TOOL_FAILED';
+
+function dosPath(path, project) {
+  if (!isAbsolute(path)) return path;
+  const relativePath = relative(project, path);
+  if (relativePath === '..' || relativePath.startsWith('..' + sep) || isAbsolute(relativePath)) {
+    throw new Error(`File is outside the mounted project: ${path}`);
+  }
+  return 'P:/' + relativePath.split(sep).join('/');
+}
+
+function responseArgument(arg, project) {
+  if (/[\r\n\0]/.test(arg)) throw new Error('Invalid newline or NUL in a tool argument');
+  const prefix = arg.match(/^(-[ILT])(?=\/)/)?.[1] ?? '';
+  const path = prefix ? arg.slice(prefix.length) : arg;
+  const value = prefix + dosPath(path, project);
+  return '"' + value.replace(/["\\]/g, '\\$&') + '"';
+}
+
+function mount(drive, path) {
+  if (/["\r\n]/.test(path)) throw new Error(`Cannot mount DOS path ${path}`);
+  return `mount ${drive} "${path}"`;
+}
+
+function run(name, args) {
+  const executable = executables.get(name);
+  if (!executable || args.length === 0) throw new Error('Usage: node tools/ia16-dosbox.mjs gcc|ld ARG ...');
+  const root = process.env.BSD286_IA16_DOS_ROOT;
+  if (!root) throw new Error('Set BSD286_IA16_DOS_ROOT to the DOS compiler drive');
+  const compilerDrive = realpathSync(root);
+  if (!existsSync(join(compilerDrive, compilerDir, executable))) {
+    throw new Error(`Missing ${executable} under ${compilerDir} on the DOS compiler drive`);
+  }
+
+  const project = realpathSync(process.cwd());
+  const work = mkdtempSync(join(tmpdir(), '286-ia16-dosbox-'));
+  try {
+    const serial = join(work, 'serial.log');
+    writeFileSync(join(work, 'ARGS.RSP'), args.map(arg => responseArgument(arg, project)).join('\r\n') + '\r\n');
+    writeFileSync(join(work, 'DJGPP.ENV'), '+TMPDIR=d:/\r\n');
+    const batch = [
+      '@echo off', 'ctty com1', `set PATH=C:\\${compilerDir.replaceAll('/', '\\')}`,
+      'set DJDIR=C:/DEVEL/I16GNU', 'set DJGPP=D:/DJGPP.ENV', 'set TEMP=D:/', 'set TMP=D:/', 'p:',
+      `echo ${begin}`, `${executable} @D:/ARGS.RSP`, 'if errorlevel 1 goto failed',
+      `echo ${success}`, 'exit', ':failed', `echo ${failure}`, 'exit', '',
+    ];
+    writeFileSync(join(work, 'RUN.BAT'), batch.join('\r\n'));
+    const result = spawnSync(process.env.DOSBOX || 'dosbox-x', [
+      '-defaultconf', '-nogui', '-nomenu', '-fastlaunch', '-set', 'lfn=true',
+      '-set', 'cputype=486', '-set', 'core=normal', '-set', 'memsize=64',
+      '-set', `serial1=file file:${serial}`, '-c', mount('c', compilerDrive), '-c', mount('p', project),
+      '-c', mount('d', work), '-c', 'd:', '-c', 'run.bat', '-time-limit', '180',
+    ], {
+      cwd: work, encoding: 'utf8', timeout: 185000, maxBuffer: 2 * 1024 * 1024,
+      env: { ...process.env, SDL_VIDEODRIVER: 'dummy', SDL_AUDIODRIVER: 'dummy' },
+    });
+    if (result.error) throw result.error;
+    const log = existsSync(serial) ? readFileSync(serial, 'latin1').split(/\r\n|\r|\n/) : [];
+    const start = log.indexOf(begin);
+    const end = log.findIndex((line, index) => index > start && (line === success || line === failure));
+    if (start < 0 || end < 0) {
+      const details = log.join('\n') || result.stderr || '';
+      throw new Error(`DOS tool did not report a result\n${details.slice(-2000)}`);
+    }
+    const output = log.slice(start + 1, end).join('\n');
+    if (log[end] === failure) {
+      process.stderr.write((output || `${executable} returned an error in DOSBox-X`) + '\n');
+      process.exitCode = 1;
+    } else if (output) {
+      process.stdout.write(output + '\n');
+    }
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+try {
+  const [name, ...args] = process.argv.slice(2);
+  run(name, args);
+} catch (error) {
+  console.error('ia16-dosbox: ' + error.message);
+  process.exitCode = 1;
+}

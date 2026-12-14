@@ -1,7 +1,9 @@
 #ifndef _STDLIB_H_
 #define _STDLIB_H_
 #include <sys/types.h>
+#ifndef NULL
 #define NULL 0
+#endif
 #define EXIT_SUCCESS 0
 #define EXIT_FAILURE 1
 int atoi(const char *);
