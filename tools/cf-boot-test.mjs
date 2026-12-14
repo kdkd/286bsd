@@ -2629,6 +2629,19 @@ async function checkNumberedOutput(command) {
   await command('exec 6>&1', prompt);
   await command('test -t 6 && echo saved-terminal', '\r\nsaved-terminal\r\n');
   await command('echo to-terminal >&6', '\r\nto-terminal\r\n');
+  await command('exec 7>&0; test -t 7 && echo saved-input', '\r\nsaved-input\r\n');
+  await command('exec 7<&-', prompt);
+  await command('echo pipe-input | (exec 7<&0; read -u 7 SAVED; exec 7<&-; echo "$SAVED")',
+    '\r\npipe-input\r\n');
+  await command(`echo first-line > ${file}; echo second-line >> ${file}`, prompt);
+  await command(`exec 5<${file}`, prompt);
+  const copyInput = `sh -c 'exec 7<&0; read -u 7 COPY; exec 7<&-; echo "$COPY"'`;
+  await command(copyInput + ' <&5', '\r\nfirst-line\r\n');
+  await command('read -u 5 NEXT; echo "$NEXT"; exec 5<&-', '\r\nsecond-line\r\n');
+  await command(copyInput + ' < ' + file, '\r\nfirst-line\r\n');
+  const source = '/usr/src/ports/extra/fetch.c';
+  const checksum = (await command('cksum < ' + source, prompt)).match(/\r\n\d+ \d+\r\n/)[0];
+  await command('cat ' + source + ' | (exec 7<&0; cksum <&7; exec 7<&-)', checksum);
   await command(`exec 5>${file}`, prompt);
   await command('exec 9>& 5', prompt);
   await command('echo first >&5', prompt);

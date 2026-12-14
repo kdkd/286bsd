@@ -38,6 +38,7 @@ admin_import "cmd_stop", cmd_stop
 admin_import "copy_string", copy_string
 admin_import "cwd_path", cwd_path
 admin_import "decimal_argument", decimal_argument
+admin_import "descriptor_input_name", descriptor_input_name
 admin_import "dot_exit", dot_exit
 admin_import "disk_input_operand", disk_input_operand
 admin_import "do_jobctl", do_jobctl
@@ -86,6 +87,8 @@ admin_import "open_file", open_file
 admin_import "parse_line_count.number", parse_line_count.number
 admin_import "path_buf", path_buf
 admin_import "pipe_count", pipe_count
+admin_import "pipe_disk_name", pipe_disk_name
+admin_import "pipe_input", pipe_input
 admin_import "pipe_length", pipe_length
 admin_import "pipe_stage", pipe_stage
 admin_import "pipeline_syntax", pipeline_syntax

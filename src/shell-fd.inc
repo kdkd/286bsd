@@ -1,6 +1,5 @@
 overlay_exec:
     call skip_spaces
-    cmp byte [si], 0
     je ok
     xor ax, ax
     lodsb
@@ -32,7 +31,6 @@ overlay_exec:
     mov cx, O_RDWR | O_CREAT
 .open:
     call skip_spaces
-    cmp byte [si], 0
     je .usage
     push bx
     push cx
@@ -43,6 +41,28 @@ overlay_exec:
     cmp byte [si], 0
     jne .usage
     mov si, dx
+    jmp short .resolve
+.stdin:
+    ; Keep an inherited descriptor's offset, or pin the current pipe.
+    mov si, [U(input_disk_path)]
+    cmp si, U(descriptor_input_name)
+    je .input_descriptor
+    xor cx, cx
+    mov dx, EXEC_INPUT_PIPE
+    xor di, di
+    cmp byte [U(pipe_input_active)], 0
+    jne .input_buffer
+    cmp si, U(pipe_disk_name)
+    je .open_file
+    test si, si
+    jnz .resolve
+    mov dx, U(exec_tty_path)
+    jmp short .open_file
+.input_buffer:
+    mov di, U(pipe_input)
+    mov si, [U(pipe_length)]
+    jmp short .open_file
+.resolve:
     call resolve_path
     jc .open_error
     mov dx, U(path_buf)
@@ -55,19 +75,17 @@ overlay_exec:
 .descriptor:
     inc si
     call skip_spaces
-    cmp byte [si], 0
     je .usage
     lodsb
     call skip_spaces
-    cmp byte [si], 0
     jne .usage
     cmp al, '-'
     je .close
     xor ah, ah
-    sub al, '1'
-    cmp al, 8
+    sub al, '0'
+    jz .stdin
+    cmp al, 9
     ja .usage
-    inc ax
     cmp al, 1
     jne .source
     mov al, [U(stdout_descriptor)]
@@ -77,6 +95,9 @@ overlay_exec:
 .source:
     cmp al, 2
     je .stderr
+    jmp short .duplicate
+.input_descriptor:
+    mov ax, [U(input_redirect_path)]
 .duplicate:
     mov dx, bx
     mov bx, ax
@@ -116,7 +137,7 @@ overlay_exec:
     mov ax, 2
     ret
 
-fd_exec_usage db "usage: exec N<FILE, N<>FILE, N>FILE, N>>FILE, N<&M, N>&M or N>&-",13,10,0
+fd_exec_usage db "usage: exec N[<|<>|>|>>]FILE or N[<|>]&[M|-]",13,10,0
 exec_open_error db "exec: cannot open redirection",13,10,0
 exec_duplicate_error db "exec: bad file descriptor",13,10,0
 exec_tty_path db "/dev/tty",0
