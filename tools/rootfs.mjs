@@ -397,6 +397,8 @@ function assembly(resident = false) {
       const { feature, name } = node;
       const { normal, at } = paths[index];
       const shared = pathLabels.get(name);
+      // make prints the linked image path as part of one string.
+      if (shared === 'kernel_output') out.push('linked_msg db "Linked "');
       if (shared) out.push(`${shared}:`);
       const account = accountLabels.get(name);
       if (account) {

@@ -1113,8 +1113,8 @@ make_local_path db "Makefile",0
 make_file_option db "-f ",0
 %endif
 built_world db "Built userland targets",13,10,0
-linked_msg db "Linked "
 %ifndef CF_COMMAND_OVERLAYS
+linked_msg db "Linked "
 kernel_output db "/usr/obj/286BSD.COM",0
 %endif
 asm_lineno dw 0
