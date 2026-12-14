@@ -10399,7 +10399,8 @@ async function checkHexDump(serial) {
     await command('man hexdump | head -n 5', 'hexdump -C');
     const empty = await command('/spool/hd -n0 /spool/hd-input', prompt);
     assert.doesNotMatch(empty, /\r\n[0-9a-f]{8}/);
-    await command('/spool/hd -n32768 /spool/hd-input', 'usage: hd');
+    await command('/spool/hd -n32768 /spool/hd-input', expected);
+    await command('/spool/hd -n2147483648 /spool/hd-input', 'usage: hd');
     await command('echo $?', '\r\n2\r\n');
     await command('/spool/hd -s0x80000000 /spool/hd-input', 'usage: hd');
     await command('echo $?', '\r\n2\r\n');
