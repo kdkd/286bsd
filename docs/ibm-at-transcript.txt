@@ -897,3 +897,43 @@ at286% echo $?
 at286% df -k /usr
 Filesystem  1K-blocks      Used     Avail Capacity  Mounted on
 usrfs            7168      4608      2560      65%  /usr
+
+Nested case, long for-list, and native DNS on the IBM AT
+
+C:\>ZDUNET.COM /B:9600 /I:ZDUNEW.IMG
+286BSD 5.40 (AT) #0
+cpu0: 80286, 16-bit protected mode
+cpu0: 6 MHz (PIT estimate)
+npx0: 80287-compatible math coprocessor (BIOS)
+extended memory = 6016 KiB (BIOS)
+rootfs: ZDUNEW.IMG on DOS CF, read-only files loaded on demand
+
+at286% cat /etc/build-id
+286BSD base source SHA-256 1302280f67255c4a02d631cb022d0c70fbe365353be521eb6fb2b33e62c50bd8
+at286% sh /usr/dns-test-656dd91/shell-test.sh
+nested-case-on-at
+final-loop-word=thirty-five
+wide-bank-final=110
+at286% echo $?
+0
+at286% cc -o /spool/bin/dig-response /usr/dns-test-656dd91/dig-response.c
+cc: wrote /spool/bin/dig-response
+at286% cc -o /spool/bin/dig /usr/dns-test-656dd91/dig.c
+cc: wrote /spool/bin/dig
+
+Three queries to a test resolver on the serial bridge returned these
+answers over the AT's NE2000.
+
+A    192.0.2.42
+MX   10 mail.demo.test.
+TXT  "IBMAT"
+
+at286% vmstat -s
+32613 clock interrupts
+1108 context switches
+69978 system calls
+0 PIC strays
+0 ne0 overruns
+1663 ATA sectors read
+192 ATA sectors written
+0 ATA transfer errors
