@@ -9,6 +9,7 @@ cc -DRDATE -o /spool/bin/rdate /usr/src/ports/extra/ntpdate.c || exit 1
 cc -o /spool/bin/timeserver /usr/src/ports/extra/timeserver.c || exit 1
 mkdir -p /usr/man/man8 && cp /usr/src/ports/extra/timeserver.8 /usr/man/man8/timeserver.8 || exit 1
 make -f /usr/src/ports/extra/Makefile.cf server || exit 1
+make -f /usr/src/ports/extra/Makefile.dig || exit 1
 cp /usr/src/ports/crontab.sh /spool/bin/crontab || exit 1
 chmod +x /spool/bin/crontab || exit 1
 cc -o /spool/bin/ftp /usr/src/ports/extra/ftpget.c || exit 1

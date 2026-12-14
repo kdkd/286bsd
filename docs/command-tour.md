@@ -159,6 +159,11 @@ The same controls are available for FTP and TFTP. Existing connections
 and transfers can finish. Add the commands to `/root/rc` to apply them
 at boot.
 
+The packaged server includes `dig` for A, AAAA, CNAME, MX, NS, PTR,
+and TXT records. Try `dig @10.0.2.3 +short example.org MX` in QEMU.
+On a physical network, use the address of its DNS resolver or set
+`DNS_SERVER` in the environment. [DNS messages, RFC 1035](https://www.rfc-editor.org/rfc/rfc1035.html#section-4)
+
 For an outbound session from the disk-loaded server, run `telnet HOST` or
 `telnet HOST PORT`. The client resolves IPv4 names and can report its
 terminal type and initial window size to the server. Press Ctrl-] for

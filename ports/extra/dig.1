@@ -1,0 +1,17 @@
+DIG(1)  286BSD General Commands
+
+     dig [@SERVER] [-p PORT] [+short] NAME [TYPE]
+
+     Send a DNS question by UDP. Set SERVER explicitly or export
+     DNS_SERVER. The default port is 53 and the default type is A.
+     The other types are AAAA, CNAME, MX, NS, PTR, and TXT.
+
+     Output includes the owner, class, type, and record data. Use
+     +short for record data alone. For a reverse IPv4 lookup, supply
+     the reversed address under in-addr.arpa and request PTR.
+
+     The status is 0 when answers are printed, 1 for a DNS or network
+     error or no answers, and 2 for invalid arguments. The UDP response
+     limit is 512 bytes. A truncated response returns an error.
+
+     dig @10.0.2.3 +short example.org MX

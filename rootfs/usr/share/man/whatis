@@ -31,6 +31,7 @@ date(1) - display or set the hardware clock
 dd(1) - copy binary data in blocks
 df(1) - display free filesystem space
 diff(1) - compare two files and report changes
+dig(1) - query DNS records
 du(1) - summarize disk usage by file and directory
 dup(2) - duplicate an open descriptor
 dup2(2) - duplicate an open descriptor onto a chosen descriptor

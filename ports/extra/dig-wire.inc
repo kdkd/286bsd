@@ -1,0 +1,9 @@
+#define HEADER 12
+#define REPLY 512
+#define A 1
+#define NS 2
+#define CNAME 5
+#define PTR 12
+#define MX 15
+#define TXT 16
+#define AAAA 28
