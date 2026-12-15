@@ -3284,15 +3284,23 @@ async function checkLsEscapes(command) {
   const octal = ['a\\011b', 'a\\042b', 'a\\134b', 'a\\376b', 'plain'];
   const escaped = ['a\\tb', 'a\\"b', 'a\\\\b', 'a\\376b', 'plain'];
   const printable = ['a?b', 'a"b', 'a\\b', 'a?b', 'plain'];
+  const raw = ['a\tb', 'a"b', 'a\\b', 'a\xfeb', 'plain'];
   const listing = names => '\r\n' + names.join('\r\n') + '\r\n';
   await command('ls -1 ' + directory, listing(printable));
-  await command('ls -1 ' + directory + ' | cat', listing(['a\tb', 'a"b', 'a\\b', 'a\xfeb', 'plain']));
+  await command('ls -1 ' + directory + ' | cat', listing(raw));
   await command('ls -B1 ' + directory + ' | cat', listing(octal));
   await command('ls -Bq1 ' + directory, listing(printable));
   await command('ls -qb1 ' + directory, listing(escaped));
+  await command('ls -Bw1 ' + directory, listing(raw));
+  await command('ls -wq1 ' + directory, listing(printable));
   await command('ls -Bx ' + directory,
     '\r\n' + octal.slice(0, -1).map(name => name.padEnd(8)).join('') + 'plain\r\n');
   await command('ls -bm ' + directory, '\r\n' + escaped.join(', ') + '\r\n');
+  await command('touch ' + directory + '/.hidden', prompt);
+  await command('ls -Iq1 ' + directory, listing(printable));
+  await command('ls -AIq1 ' + directory, listing(['.hidden', ...printable]));
+  await command('ls -aAIq1 ' + directory, listing(['.', '..', '.hidden', ...printable]));
+  await command('rm ' + directory + '/.hidden', prompt);
   await command(program + ' clean', prompt);
   await command('rm ' + source + ' ' + program, prompt);
   await command('rmdir ' + directory, prompt);
@@ -3315,6 +3323,8 @@ async function checkLsHumanSizes(serial) {
       assert.equal(listing?.split(/\s+/)[1], label, output);
     }
     await command('ls -h1 /spool/size-1024', '\r\n/spool/size-1024\r\n');
+    await command('ls -lhk /spool/size-1024', '1024 ');
+    await command('ls -lkh /spool/size-1024', '1.0K ');
   });
   writeFileSync(disk, clean);
   console.log('Passed: ls -lh rounds CF sizes across byte and decimal boundaries.');
@@ -3346,6 +3356,8 @@ async function checkLsBlocks(serial) {
       await command('ls -sk1 ' + directory, '\r\ntotal 67\r\n' + kibRows.join('\r\n') + '\r\n');
       await command('ls -ksx ' + directory, '\r\ntotal 67\r\n' + kibRows.join('  ') + '\r\n');
       await command('ls -k1 ' + directory, '\r\n' + cases.map(([name]) => name).join('\r\n') + '\r\n');
+      await command('ls -l ' + directory, '\r\ntotal 133\r\n');
+      await command('ls -lk ' + directory, '\r\ntotal 67\r\n');
       const full = await command('ls -sl ' + directory, prompt);
       assert.match(full, /\r\n    128 -rw-r--r-- +65535 .* f\r\n/);
       const file = directory + '/e';

@@ -4,7 +4,7 @@ NAME
      ls - list directory contents
 
 SYNOPSIS
-     ls [-1ACFGRSTadfhklmpqrstx] [path ...]
+     ls [-1ABCFGIRSTabdfhklmpqrstwx] [path ...]
 
 DESCRIPTION
      List a file, a directory's contents, or the current directory when
@@ -14,27 +14,37 @@ DESCRIPTION
 
      -1   Print one entry per line.
      -A   Include dotfiles except '.' and '..'. This is the root default.
+     -B   Use octal escapes for nonprinting filename bytes, quotes and
+          backslashes.
      -C   Print sorted entries down columns.
      -F   Mark directories with / and known executables with *.
      -G   Color directories blue and executables red on a terminal.
+     -I   Disable the root default of showing dotfiles. An explicit -a
+          or -A still shows them.
      -R   List directories recursively, up to 16 levels deep.
      -S   Sort by size, largest first.
      -T   Include seconds and the year in long listings.
      -a   Include dotfiles as well as '.' and '..'.
+     -b   Use C escapes for filename bytes when available and octal
+          escapes for other nonprinting bytes.
      -d   Print the directory itself as an entry.
      -f   Print entries in storage order, including dotfiles.
      -h   Use binary size suffixes in long listings.
-     -k   Use 1 KiB units for the counts and totals printed by -s.
+     -k   Use 1 KiB units for block counts and clear an earlier -h.
      -l   Print the mode, size in bytes, and available modification time.
      -m   List entries separated by commas, wrapping at the terminal width.
      -p   Mark directories with /.
      -q   Show a question mark for each nonprinting byte in a filename.
      -r   Reverse the selected sort order.
-     -s   Show file lengths rounded up to 512-byte blocks. Print a
-          total for each directory that fits in the sort buffer.
+     -s   Show file lengths rounded up to 512-byte blocks.
      -t   Sort by modification time, most recent first. Entries without
           timestamps follow dated entries.
+     -w   Print filename bytes directly, including on a terminal.
      -x   Print sorted entries across each row.
+
+     The last of -B, -b, -q and -w selects the filename format. With
+     -l or -s, directories that fit in the sort buffer start with a
+     total in blocks.
 
      Disk-loaded shells align sizes and filenames in long listings.
      Entries without a timestamp leave its column blank. Long listings

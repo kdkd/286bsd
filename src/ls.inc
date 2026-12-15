@@ -20,6 +20,7 @@
 %define LS_KIB 8
 %define LS_OCTAL 16
 %define LS_C_ESCAPE 32
+%define LS_NO_AUTO_DOTS 64
 %define LS_ESCAPE_MASK (LS_OCTAL | LS_C_ESCAPE)
 %define LS_NAME_MASK (LS_PRINTABLE | LS_ESCAPE_MASK)
 %define LS_BLOCK_WIDTH 8
@@ -32,16 +33,9 @@
 %define LSE_NAME 11
 
 cmd_ls:
-    xor bx, bx
-    sys SYS_IDENTITY
-    cmp ax, 1
-    jne .output
-    mov bl, LS_ALL
-.output:
-    push bx
     mov ax, 1
     call shell_terminal_descriptor
-    pop bx
+    xor bx, bx
     mov [U(ls_output_kind)], al
     mov byte [U(ls_name_flags)], 0
     test al, al
@@ -84,6 +78,10 @@ cmd_ls:
     je .octal
     cmp al, 'b'
     je .c_escape
+    cmp al, 'w'
+    je .raw
+    cmp al, 'I'
+    je .no_auto_dots
     cmp al, 's'
     je .blocks
     cmp al, 'k'
@@ -118,15 +116,22 @@ cmd_ls:
     jmp short .name_style
 .c_escape:
     mov al, LS_C_ESCAPE
+    jmp short .name_style
+.raw:
+    xor al, al
 .name_style:
     and byte [U(ls_name_flags)], ~LS_NAME_MASK
     or [U(ls_name_flags)], al
+    jmp .flag
+.no_auto_dots:
+    or byte [U(ls_name_flags)], LS_NO_AUTO_DOTS
     jmp .flag
 .blocks:
     or byte [U(ls_name_flags)], LS_BLOCKS
     jmp .flag
 .kib:
     or byte [U(ls_name_flags)], LS_KIB
+    and byte [U(ls_extended_flags)], 0xff ^ LS_HUMAN_SIZE
     jmp .flag
 .next_operand:
     test al, al
@@ -136,6 +141,14 @@ cmd_ls:
     call skip_spaces
     jmp .operand
 .path:
+    test byte [U(ls_name_flags)], LS_NO_AUTO_DOTS
+    jnz .layout
+    xor bx, bx
+    sys SYS_IDENTITY
+    cmp ax, 1
+    jne .layout
+    or byte [U(ls_flags)], LS_ALL
+.layout:
     test byte [U(ls_extended_flags)], LS_COMMAS
     jz .ordinary
     sys SYS_TERMSIZE
@@ -330,7 +343,10 @@ ls_tree:
     cmp al, [U(ls_directory_only)]
     jbe .emit
     test byte [U(ls_name_flags)], LS_BLOCKS
+    jnz .total
+    test byte [U(ls_flags)], LS_LONG
     jz .emit
+.total:
     call ls_block_total
 .emit:
     call ls_emit
@@ -1359,7 +1375,7 @@ ls_date_gap times 13 db ' '
 ; Each option carries the word masks to clear and then set.
 ls_options:
     ls_option 'a', 0, 0, LS_ALL | LS_DOTS, 0
-    ls_option 'A', LS_DOTS, 0, LS_ALL, 0
+    ls_option 'A', 0, 0, LS_ALL, 0
     ls_option 'F', 0, LS_DIR_SUFFIX, LS_MARK, 0
     ls_option 'p', 0, 0, LS_MARK, LS_DIR_SUFFIX
     ls_option 'l', LS_COLUMNS, LS_COMMAS, LS_LONG, 0
@@ -1396,7 +1412,7 @@ ls_comma_width dw 0
 ls_comma_column dw 0
 ls_dots db "..",0
 ls_size_units db "KMG"
-ls_usage db "usage: ls [-1ABCFGRSTabdfhklmpqrstx] [PATH ...]",13,10,0
+ls_usage db "usage: ls [-1ABCFGIRSTabdfhklmpqrstwx] [PATH ...]",13,10,0
 ls_dir_color db 27,"[1;34m",0
 ls_exec_color db 27,"[1;31m",0
 ls_color_reset db 27,"[0m",0
