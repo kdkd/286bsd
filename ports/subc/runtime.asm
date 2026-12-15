@@ -22,17 +22,173 @@ subc_entry:
     ret
 
 Cputs:
+    mov ax, @puts@
+    jmp subc_string_call
+Cstrlen:
+    mov ax, @strlen@
+    jmp subc_string_call
+Catoi:
+    mov ax, @atoi@
+subc_string_call:
     push bp
     mov bp, sp
     push bx
     push si
     mov si, [bp+4]
-    mov bx, @puts@
+    mov bx, ax
     call bx
     pop si
     pop bx
     pop bp
     ret
+
+Cstrcmp:
+    push bp
+    mov bp, sp
+    push bx
+    push si
+    push di
+    mov si, [bp+4]
+    mov di, [bp+6]
+    mov bx, @strcmp@
+    call bx
+    pop di
+    pop si
+    pop bx
+    pop bp
+    ret
+
+@memoryEntries@
+subc_memory_setup:
+    pop dx
+    push bp
+    mov bp, sp
+    push bx
+    push si
+    push di
+    push es
+    push ds
+    pop es
+    jmp dx
+
+subc_memory_return:
+    pop es
+    pop di
+    pop si
+    pop bx
+    pop bp
+    ret
+
+Cputchar:
+    push bp
+    mov bp, sp
+    push byte 2
+    push word [bp+4]
+    call Cfputc
+    leave
+    ret
+
+Cabs:
+    push bp
+    mov bp, sp
+    mov ax, [bp+4]
+    cwd
+    xor ax, dx
+    sub ax, dx
+    pop bp
+    ret
+
+Cexit:
+    push bp
+    mov bp, sp
+    mov bx, [bp+4]
+    mov ax, @exit@
+    int @syscall@
+    jmp $
+
+Cisalnum:
+    push bp
+    mov bp, sp
+    mov ax, [bp+4]
+    call subc_isdigit
+    test ax, ax
+    jnz subc_ctype_return
+    mov ax, [bp+4]
+    jmp subc_isalpha
+
+Cisalpha:
+    push bp
+    mov bp, sp
+    mov ax, [bp+4]
+subc_isalpha:
+    or al, 32
+    sub ax, 'a'
+    cmp ax, 'z'-'a'+1
+    jmp subc_ctype_test
+
+Cisdigit:
+    push bp
+    mov bp, sp
+    mov ax, [bp+4]
+    call subc_isdigit
+    jmp subc_ctype_return
+
+Cisprint:
+    push bp
+    mov bp, sp
+    mov ax, [bp+4]
+    sub ax, ' '
+    cmp ax, 127-' '
+    jmp subc_ctype_test
+
+Cisspace:
+    push bp
+    mov bp, sp
+    mov ax, [bp+4]
+    cmp ax, ' '
+    je subc_ctype_true
+    sub ax, 9
+    cmp ax, 5
+    jmp subc_ctype_test
+
+Cisxdigit:
+    push bp
+    mov bp, sp
+    mov ax, [bp+4]
+    call subc_isdigit
+    test ax, ax
+    jnz subc_ctype_return
+    mov ax, [bp+4]
+    or al, 32
+    sub ax, 'a'
+    cmp ax, 'f'-'a'+1
+subc_ctype_test:
+    sbb ax, ax
+    neg ax
+subc_ctype_return:
+    pop bp
+    ret
+subc_ctype_true:
+    mov ax, 1
+    jmp subc_ctype_return
+
+subc_isdigit:
+    sub ax, '0'
+    cmp ax, 10
+    sbb ax, ax
+    neg ax
+    ret
+
+Ctolower:
+    push bp
+    mov bp, sp
+    mov ax, [bp+4]
+    cmp ax, 'A'
+    jb subc_ctype_return
+    cmp ax, 'Z'
+    ja subc_ctype_return
+    add ax, 'a'-'A'
+    jmp subc_ctype_return
 
 @libraryEntries@
 subc_library_call:

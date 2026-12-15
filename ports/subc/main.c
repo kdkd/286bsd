@@ -37,7 +37,7 @@ int main(int argc, char **argv)
     }
     input = fopen(source, "r");
     if (!input) {
-        perror(source);
+        fprintf(stderr, "subc: cannot open %s\n", source);
         return 1;
     }
     program(source, input, stdout, platform);

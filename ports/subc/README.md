@@ -38,10 +38,12 @@ entirely in the guest. The compiler provides space for 320 symbols and
 4 KiB of symbol names in each source file.
 
 Copy the headers from `build/ia16-subc/include` to
-`/usr/local/share/subc/include` to use `<stdio.h>` and `<stdlib.h>`.
-The headers expose file streams and heap allocation through 286BSD's
-shared libc. Call `printf`, `fprintf`, and `snprintf` by name so the
-compiler can pass the number of arguments to the formatter.
+`/usr/local/share/subc/include` to use `<stdio.h>`, `<stdlib.h>`,
+`<string.h>`, and `<ctype.h>`. SubC programs can use file streams and
+heap allocation through 286BSD's shared libc, along with byte strings,
+memory copies, and ASCII character tests. Call `printf`, `fprintf`, and
+`snprintf` by name so the compiler can pass the number of arguments to
+the formatter.
 
 ## Build from several C files
 

@@ -13,11 +13,13 @@ function put(name, source) {
 put('subc', join(tools, 'subc'));
 put('subc-286.inc', join(tools, 'subc-286.inc'));
 put('subc-example.c', 'ports/subc/example.c');
-put('subc-stdio.h', join(tools, 'include/stdio.h'));
-put('subc-stdlib.h', join(tools, 'include/stdlib.h'));
+const headers = ['ctype.h', 'stdio.h', 'stdlib.h', 'string.h'];
+for (const header of headers) put(`subc-${header}`, join(tools, 'include', header));
 const library = join(scratch, 'subc-library.c');
-writeFileSync(library, `#include <stdio.h>
+writeFileSync(library, `#include <ctype.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 int main(void)
 {
@@ -29,7 +31,8 @@ int main(void)
     if (!data) return 1;
     input = fopen("subc-data.txt", "r");
     if (!input) return 2;
-    if (fread(data, 1, 4, input) != 4 || ferror(input) || fclose(input)) return 3;
+    if (fread(data, 1, 4, input) != 4 || feof(input) || fgetc(input) != 10) return 3;
+    if (fgetc(input) != EOF || !feof(input) || ferror(input) || fclose(input)) return 3;
     data[4] = 0;
     grown = (char *)realloc(data, 64);
     zeroes = (char *)calloc(4, 2);
@@ -37,9 +40,20 @@ int main(void)
     if (snprintf(message, sizeof(message), "%s %04d", grown, 286) != 9) return 5;
     if (fprintf(stdout, "stdio: %s\\n", message) < 0) return 6;
     printf("characters: %c %c %%\\n", grown[0], grown[3]);
+    if (strlen(grown) != 4 || strcmp(grown, "disk") || strcmp("A", "B") >= 0) exit(7);
+    if (strchr(grown, 's') != grown+2 || strchr(grown, 'z') || strchr(grown, 0) != grown+4) exit(8);
+    if (strcpy(message, grown) != message || strcat(message, " file") != message) exit(9);
+    if (strcmp(message, "disk file") || memcpy(grown, message, 10) != grown) exit(10);
+    if (memset(message, 'x', 20) != message || message[19] != 'x') exit(11);
+    if (strncpy(message, grown, 12) != message || strcmp(message, "disk file") || message[11]) exit(12);
+    if (!isalnum('z') || !isalnum('0') || isalnum('@') || isalnum(EOF) || isalpha(321)) exit(13);
+    if (!isdigit('9') || isdigit(':') || !isprint(' ') || isprint(127) || isprint(EOF)) exit(14);
+    if (!isspace(13) || !isspace(' ') || isspace(14) || !isxdigit('F') || isxdigit('g')) exit(15);
+    if (tolower('Q') != 'q' || tolower(EOF) != EOF || atoi(" -286") != -286 || abs(-286) != 286) exit(16);
+    if (putchar('!') != '!' || putchar(10) != 10) exit(17);
     free(grown);
     free(zeroes);
-    return 0;
+    exit(42);
 }
 `);
 put('subc-library.c', library);
@@ -99,17 +113,17 @@ const commands = [
   'size subc-large',
   './subc-large; test "$?" -eq 59',
   'mkdir -p /usr/local/share/subc/include',
-  'mv subc-stdio.h /usr/local/share/subc/include/stdio.h',
-  'mv subc-stdlib.h /usr/local/share/subc/include/stdlib.h',
+  ...headers.map(header => `mv subc-${header} /usr/local/share/subc/include/${header}`),
   './subc subc-library.c > subc-library.s',
   'as -O -b -o subc-library subc-library.s',
-  './subc-library',
+  './subc-library; test "$?" -eq 42',
   './subc -c 1 module-a.c > module-a.s',
   './subc -c 2 module-b.c > module-b.s',
   'as -O -b -o subc-linked subc-link.s',
   './subc-linked; test "$?" -eq 42',
   './subc -c 1000 module-a.c; test "$?" -eq 2',
   './subc subc-invalid.c > subc-invalid.s; test "$?" -eq 1',
+  './subc absent.c; test "$?" -eq 1',
 ];
 const result = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image', disk, '--ram', '4M',
   '--command-wait', '120', ...commands.flatMap(command => ['--command', command]), '--check-status',
@@ -117,6 +131,7 @@ const result = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
 assert.match(result, /\r\nSubC compiled this structure on 286BSD\r\n/);
 const largeText = result.match(/\r\n(\d+) 0 0 +subc-large\r\n/);
 assert.ok(largeText && Number(largeText[1]) > 3392, result);
-assert.match(result, /\r\nstdio: disk 0286\r\ncharacters: d k %\r\n/);
+assert.match(result, /\r\nstdio: disk 0286\r\ncharacters: d k %\r\n!\r\n/);
 assert.match(result, /error: subc-invalid\.c: 1: .*undeclared_name/);
-console.log(`Passed: SubC built a ${largeText[1]}-byte executable, used stdio and the heap, and linked two C files with independent static symbols.`);
+assert.match(result, /subc: cannot open absent\.c/);
+console.log(`Passed: SubC built a ${largeText[1]}-byte executable, used the C library, and linked two C files with independent static symbols.`);

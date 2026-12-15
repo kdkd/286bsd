@@ -12,7 +12,7 @@ FLAGS = -std=gnu89 -march=i286 -mcmodel=tiny -mcdecl -mprotected-mode \
 SOURCES = cg.c decl.c error.c expr.c gen.c main.c misc.c opt.c prep.c scan.c stmt.c sym.c tree.c
 
 .PHONY: all
-all: $(BUILD)/subc $(BUILD)/subc-286.inc $(BUILD)/include/stdio.h $(BUILD)/include/stdlib.h
+all: $(BUILD)/subc $(BUILD)/subc-286.inc $(patsubst $(PORT)/%,$(BUILD)/%,$(wildcard $(PORT)/include/*.h))
 
 $(BUILD)/subc: $(SHELL_IMAGE) $(PORT)/Makefile $(PORT)/286bsd.patch $(PORT)/main.c $(PORT)/sys.h \
 	$(wildcard $(UPSTREAM)/*.c $(UPSTREAM)/*.h $(UPSTREAM)/targets/cg/*) \
@@ -36,7 +36,7 @@ $(BUILD)/subc: $(SHELL_IMAGE) $(PORT)/Makefile $(PORT)/286bsd.patch $(PORT)/main
 	    $(NODE) tools/ia16.mjs pack "$(SHELL_IMAGE)" "$$work/subc.elf" "$$work/subc"; \
 	    mv "$$work/subc" "$@"
 
-$(BUILD)/subc-286.inc: $(SHELL_IMAGE) $(PORT)/runtime.mjs $(PORT)/runtime.asm tools/cf-layout.mjs src/cc-layout.inc src/abi.inc
+$(BUILD)/subc-286.inc: $(SHELL_IMAGE) $(PORT)/runtime.mjs $(PORT)/runtime.asm tools/cf-layout.mjs src/cc-layout.inc src/abi.inc src/worker-memory.inc
 	@mkdir -p "$(BUILD)"
 	@set -e; work=$$(mktemp "$(BUILD)/runtime.XXXXXX"); \
 	    trap 'rm -f "$$work"' EXIT; \

@@ -5,6 +5,9 @@
 #define EXIT_SUCCESS 0
 #define EXIT_FAILURE 1
 
+int atoi(char *text);
+int abs(int value);
+void exit(int status);
 void *malloc(int size);
 void *calloc(int count, int size);
 void *realloc(void *buffer, int size);

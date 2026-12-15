@@ -9,6 +9,7 @@
 
 FILE *fopen(char *path, char *mode);
 int fclose(FILE *stream);
+int feof(FILE *stream);
 int ferror(FILE *stream);
 int fgetc(FILE *stream);
 int fputc(int ch, FILE *stream);
@@ -17,6 +18,7 @@ int fputs(char *text, FILE *stream);
 int fread(void *buffer, int size, int count, FILE *stream);
 int fwrite(void *buffer, int size, int count, FILE *stream);
 int puts(char *text);
+int putchar(int ch);
 int printf(char *format, ...);
 int fprintf(FILE *stream, char *format, ...);
 int snprintf(char *buffer, int size, char *format, ...);
