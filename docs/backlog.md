@@ -219,6 +219,8 @@
   earlier shell probes. A normal configure run writes the platform and
   core test headings to `config.log` through a redirected brace group.
   The platform here-document writes embedded backticks as text.
+  A here-document line can expand to 3,967 bytes and spill to CF. A
+  1,268-byte expansion matched the host checksum on a 639 KiB guest.
   The shell can capture output from a parenthesized group that feeds a pipe.
   Autoconf 2.73 uses that form for its `hostname` probe, with the group's
   diagnostics redirected to `/dev/null`.

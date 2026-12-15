@@ -1,10 +1,10 @@
 ; Keep the joined line separate from its escaped pattern in cc_source.
 %define CASE_JOIN_MAX (SCRIPT_JOIN_SCRATCH_OFFSET/2-1)
 case_joined equ cc_source+SCRIPT_JOIN_SCRATCH_OFFSET
-; Keep the raw assignment above its expanded copy. The case and for
-; buffers are idle while both copies are live.
+; Keep a joined assignment above its expanded copy. A here document
+; can expand into both areas while the joined line is idle.
 %assign ASSIGNMENT_BYTES 1920
-long_assignment_text equ cc_source
+shell_long_text equ cc_source
 script_brace_text equ case_joined+ASSIGNMENT_BYTES
 %include "shell-vars.inc"
 overlay_function_store:

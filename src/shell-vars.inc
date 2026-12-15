@@ -151,12 +151,12 @@ long_assignment_check:
 long_assignment_operators db "&|<>()"
 
 overlay_long_assign:
-    mov di, U(long_assignment_text)
-    mov ax, U(long_assignment_text)+ASSIGNMENT_BYTES-1
+    mov di, U(shell_long_text)
+    mov ax, U(shell_long_text)+ASSIGNMENT_BYTES-1
     mov dx, SHELL_ASSIGNMENT
     call shell_expand_into
     jc shell_bad_expansion
-    mov si, U(long_assignment_text)
+    mov si, U(shell_long_text)
     call shell_name
     inc si
     mov di, si
@@ -178,11 +178,11 @@ overlay_long_assign:
 .store:
     mov byte [U(var_export)], 0
     call shell_assign_prepared.with_value
-    mov si, U(long_assignment_text)
+    mov si, U(shell_long_text)
 shell_assigned:
     test ax, ax
     jnz .done
-    mov ax, 3
+    mov al, 3
 .done:
     ret
 
@@ -190,11 +190,13 @@ shell_assigned:
 ; inserted by expansion cannot add quoting syntax or pipeline operators.
 %define SHELL_DOCUMENT_QUOTE 1
 
-shell_expand:
-    xor dx, dx
-    jmp short shell_expand_start
 shell_expand_document:
     mov dx, SHELL_DOCUMENT_QUOTE
+    mov di, U(shell_long_text)
+    mov ax, U(shell_var_value_buffer)-1
+    jmp short shell_expand_into
+shell_expand:
+    xor dx, dx
 shell_expand_start:
     mov di, U(shell_expanded)
     mov ax, U(shell_expanded)+LINE_MAX

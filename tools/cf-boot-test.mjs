@@ -12621,6 +12621,8 @@ try {
     ...Array.from({ length: 17 }, () => 'Source text carried in a here-document. '.repeat(3)),
     '', '*/', 'int main(void) { puts("literal $VALUE"); return 54; }',
   ];
+  const hereChunk = 'text expanded inside the document '.repeat(3);
+  const hereExpandedSource = '[' + hereChunk.repeat(9) + ']\n';
   const fixture = Buffer.from(Array.from({ length: maxFileBytes }, (_, offset) => (offset * 23) & 255));
   const editorLines = shell ? 122 : 62;
   let editorText = Array.from({ length: editorLines }, (_, line) =>
@@ -12679,7 +12681,10 @@ try {
       'literal \\$HERE_NAME \\x \\\\', 'joined \\', 'line', 'EXPAND',
       "cat <<E''OF", '$HERE_NAME', 'EOF',
       'cat <<-TABS', '\t\t$HERE_NAME tabs', '\tTABS',
-      'unset CC', '',
+      "HERE_CHUNK='" + hereChunk + "'",
+      'cat > /spool/here-expanded << EXPANDED',
+      '[' + '${HERE_CHUNK}'.repeat(9) + ']', 'EXPANDED',
+      'unset CC HERE_CHUNK', '',
     ].join('\r\n'));
     writeFileSync(hereBad, 'cat > /spool/here-partial << STOP\nnever complete\n');
     writeFileSync(argsScript, [
@@ -12878,6 +12883,8 @@ try {
       assert.ok(configured.includes('\r\n"moon" 42\r\nliteral $HERE_NAME \\x \\\r\njoined line\r\n$HERE_NAME\r\nmoon tabs\r\n'), configured);
       const source = await command('uuencode /spool/config-probe.c SOURCE.C', '\r\nend\r\n');
       assert.deepEqual(decodeUu(source, 'SOURCE.C'), Buffer.from(hereSource.join('\n') + '\n'));
+      const expandedSource = await command('uuencode /spool/here-expanded EXPANDED.TXT', '\r\nend\r\n');
+      assert.deepEqual(decodeUu(expandedSource, 'EXPANDED.TXT'), Buffer.from(hereExpandedSource));
       await command('cat /spool/skip-here', 'No such file');
       await command('sh /spool/here-bad.sh', 'sh: invalid, incomplete, or oversized here-document');
       await command('echo $?', '\r\n2\r\n');

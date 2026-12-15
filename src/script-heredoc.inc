@@ -33,7 +33,12 @@ script_here_print:
     xor bx, bx
     xchg bl, [U(stdout_descriptor)]
     push bx
+.more:
     call print
+    ; Console writes leave DX at the next byte, even for a spilled capture.
+    mov si, dx
+    cmp byte [si], 0
+    jne .more
     say newline+1
     pop bx
     mov [U(stdout_descriptor)], bl

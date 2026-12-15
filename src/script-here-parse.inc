@@ -89,7 +89,7 @@ overlay_script_here:
     je .print
     call shell_expand_document
     jc .abort
-    mov si, U(shell_expanded)
+    mov si, U(shell_long_text)
 .print:
     call script_here_print
     jmp .read
