@@ -11,6 +11,8 @@ MODEL = small
 LAYOUT_FLAGS = --split-text
 PACK_FLAGS = --split-text
 STACK_BYTES = 8192
+PACKED_VAR_FILES = $(PORT)/packed-vars.patch $(PORT)/packvar.c $(PORT)/packvar.h
+PACKED_VAR_SOURCE = packvar.c
 else
 BUILD ?= build/ia16-ash
 MODEL = tiny
@@ -25,7 +27,7 @@ FLAGS = -std=gnu89 -DSHELL -D_MINIX -D_POSIX_SOURCE -Dlint \
 	-Os -ffreestanding -ffunction-sections -fdata-sections
 SOURCES = builtins.c cd.c dirent.c error.c eval.c exec.c expand.c input.c \
 	jobs.c mail.c main.c memalloc.c miscbltin.c mystring.c nodes.c \
-	options.c parser.c redir.c show.c signames.c syntax.c trap.c output.c var.c
+	options.c parser.c redir.c show.c signames.c syntax.c trap.c output.c var.c $(PACKED_VAR_SOURCE)
 
 .PHONY: all
 all: $(BUILD)/ash $(BUILD)/LICENSE
@@ -34,7 +36,7 @@ $(BUILD)/LICENSE: $(UPSTREAM)/bltin/LICENSE
 	@mkdir -p "$(BUILD)"
 	cp "$<" "$@"
 
-$(BUILD)/ash: $(SHELL_IMAGE) $(PORT)/Makefile $(PORT)/286bsd.patch $(PORT)/compat.c ports/extra/printf.c \
+$(BUILD)/ash: $(SHELL_IMAGE) $(PORT)/Makefile $(PORT)/286bsd.patch $(PORT)/compat.c ports/extra/printf.c $(PACKED_VAR_FILES) \
 	$(wildcard $(PORT)/include/*.h $(PORT)/include/sys/*.h $(UPSTREAM)/* $(UPSTREAM)/bltin/*) \
 	tools/ia16.mjs $(wildcard tools/ia16-* rootfs/usr/include/*.h rootfs/usr/include/sys/*.h)
 	@mkdir -p "$(BUILD)"
@@ -42,6 +44,10 @@ $(BUILD)/ash: $(SHELL_IMAGE) $(PORT)/Makefile $(PORT)/286bsd.patch $(PORT)/compa
 	    trap 'rm -rf "$$work"' EXIT; \
 	    cp -R "$(UPSTREAM)/." "$$work/"; \
 	    patch -s -t -p1 -d "$$work" < "$(PORT)/286bsd.patch"; \
+	    if test -n "$(PACKED_VAR_SOURCE)"; then \
+	        patch -s -t -p1 -d "$$work" < "$(PORT)/packed-vars.patch"; \
+	        cp "$(PORT)/packvar.c" "$(PORT)/packvar.h" "$$work/"; \
+	    fi; \
 	    (cd "$$work" && \
 	        $(HOST_CC) -std=gnu89 -O2 -o mkinit mkinit.c && \
 	        $(HOST_CC) -std=gnu89 -O2 -o mknodes mknodes.c && \

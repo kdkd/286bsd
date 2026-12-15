@@ -29,6 +29,29 @@ for (const [name, content] of [
   ['ash-heap.sh', variableStress],
   ['ash-dos.sh', dosScript],
   ['ash-case.sh', largeCase],
+  ['ash-packed.sh', [
+    "base='" + 'abcdefgh'.repeat(96) + "'",
+    'large="$base"',
+    'test "${large:+set}" = set && test "${large:-empty}" = "$base" || exit 71',
+    "set | grep -x 'large=.*' | wc -c",
+    "use_local() { local large='inner'; test \"$large\" = inner; }",
+    'use_local && test "$large" = "$base" || exit 72',
+    '(test "$large" = "$base") || exit 73',
+    'export large',
+    'test "$large" = "$base" || exit 74',
+    'unset large base',
+    "words='" + 'abcdefg '.repeat(64) + "'",
+    'set -- $words',
+    'test "$#" = 64 && test "$1" = abcdefg || exit 75',
+    'unset words',
+    ...(split ? [
+      "chunk='" + 'abcdefgh'.repeat(64) + "'",
+      ...Array.from({ length: 28 }, (_, i) => `packed_${i}="$chunk$chunk$chunk$chunk"`),
+      'test "$packed_0" = "$packed_27" || exit 76',
+    ] : []),
+    'echo packed storage passed',
+    '',
+  ].join('\n')],
   ['ash-assignment.sh', [
     "seed='" + 'abcdefgh'.repeat(split ? 190 : 24) + "'",
     'hold="$seed$seed"',
@@ -258,6 +281,7 @@ const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
   '--command', "/usr/ash -c 'cat /usr/ash-sort.txt | sort -n | uniq -c'",
   '--command', "/usr/ash -c 'basename \"/usr/site files/demo.c/\" .c; dirname \"/usr/site files/demo.c/\"'",
   '--command', '/usr/ash /usr/ash-test.sh',
+  '--command', '/usr/ash /usr/ash-packed.sh',
   '--command', '/usr/ash /usr/ash-assignment.sh',
   '--command', '/usr/ash /usr/ash-printf.sh',
   '--command', '/usr/ash /usr/ash-trap-error.sh; test "$?" -eq 2',
@@ -300,6 +324,7 @@ assert.match(output, /\r\nstandalone ls passed\r\n/);
 assert.match(output, /\r\nstandalone file commands passed\r\n/);
 assert.match(output, /\r\nbuiltin printf passed\r\n/);
 assert.match(output, /\r\nlong assignment passed\r\n/);
+assert.match(output, /\r\n\s*775\r\npacked storage passed\r\n/);
 assert.match(output, /\r\ntrap observed 2\r\n/);
 assert.doesNotMatch(output, /\r\nsurvived fatal redirection\r\n/);
 assert.match(output, /\r\nunchanged-stdout\r\n/);

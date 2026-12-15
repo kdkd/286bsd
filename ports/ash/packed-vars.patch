@@ -1,0 +1,149 @@
+--- a/expand.c
++++ b/expand.c
+@@ -55,0 +56 @@
++#include "packvar.h"
+@@ -329,0 +331,11 @@
++/* A packed value streams into the current expansion buffer. */
++static void
++append_packed_byte(int byte, void *context)
++{
++	const char *syntax = context;
++
++	if (syntax && syntax[byte] == CCTL)
++		STPUTC(CTLESC, expdest);
++	STPUTC(byte, expdest);
++}
++
+@@ -340,0 +353 @@
++	int packed = 0;
+@@ -360 +373 @@
+-			val = lookupvar(var);
++			val = lookupvar(var, &packed);
+@@ -362 +375 @@
+-		if (val == NULL || ((flags & VSNUL) && val[0] == '\0')) {
++		if (val == NULL || ((flags & VSNUL) && !packed && val[0] == '\0')) {
+@@ -372,0 +386,4 @@
++		} else if (packed) {
++			const char *syntax = (flags & VSQUOTE) ? DQSYNTAX : BASESYNTAX;
++
++			unpackvar(val, append_packed_byte, full ? (void *)syntax : NULL);
+@@ -753 +770 @@
+-		if ((q = lookupvar("HOME")) == NULL)
++		if ((q = lookupvar("HOME", NULL)) == NULL)
+--- a/var.c
++++ b/var.c
+@@ -45,0 +46 @@
++#include <string.h>
+@@ -56,0 +58 @@
++#include "packvar.h"
+@@ -202,0 +205,54 @@
++}
++
++
++
++static void
++storetext(struct var *vp, char *s, int flags)
++{
++	char *compact;
++
++	flags |= vp->flags & ~(VTEXTFIXED | VSTACK | VUNSET | VPACKED);
++	if (!(flags & (VEXPORT | VSTRFIXED | VTEXTFIXED | VSTACK | VUNSET))) {
++		compact = packvar(s);
++		if (compact) {
++			s = compact;
++			flags |= VPACKED;
++		}
++	}
++	vp->text = s;
++	vp->flags = flags;
++}
++
++static char *
++varvalue(struct var *vp, int *packed)
++{
++	char *value = strchr(vp->text, '=') + 1, *plain;
++	int is_packed = (vp->flags & VPACKED) != 0;
++
++	if (packed) {
++		*packed = is_packed;
++		return value;
++	}
++	if (!is_packed)
++		return value;
++	plain = stalloc(packvar_size(value) + 1);
++	unpackvar_into(value, plain);
++	return plain;
++}
++
++/* Exported variables need an ordinary string for the native environment. */
++static void
++unpack_export(struct var *vp)
++{
++	char *old = vp->text, *value = strchr(old, '=') + 1, *plain;
++	unsigned prefix = value - old;
++
++	if (!(vp->flags & VPACKED))
++		return;
++	plain = ckmalloc(prefix + packvar_size(value) + 1);
++	memcpy(plain, old, prefix);
++	unpackvar_into(value, plain + prefix);
++	if (!(vp->flags & VTEXTFIXED))
++		ckfree(old);
++	vp->text = plain;
++	vp->flags &= ~(VPACKED | VTEXTFIXED);
+@@ -204,0 +261,4 @@
++static void
++print_packed_byte(int byte, void *context)
++{
++	struct output *out = context;
+@@ -205,0 +266,2 @@
++	outc(byte, out);
++}
+@@ -233,3 +295 @@
+-			vp->flags &=~ (VTEXTFIXED|VSTACK|VUNSET);
+-			vp->flags |= flags;
+-			vp->text = s;
++			storetext(vp, s, flags);
+@@ -251,2 +311,2 @@
+-	vp->flags = flags;
+-	vp->text = s;
++	vp->flags = 0;
++	storetext(vp, s, flags);
+@@ -283,3 +343,2 @@
+-lookupvar(name)
+-	register char *name;
+-	{
++lookupvar(char *name, int *packed)
++{
+@@ -292 +351 @@
+-			return strchr(v->text, '=') + 1;
++			return varvalue(v, packed);
+@@ -322 +381 @@
+-			return strchr(v->text, '=') + 1;
++			return varvalue(v, NULL);
+@@ -415 +474,9 @@
+-			if ((vp->flags & VUNSET) == 0)
++			if (vp->flags & VUNSET)
++				continue;
++			if (vp->flags & VPACKED) {
++				char *value = strchr(vp->text, '=') + 1;
++
++				out1fmt("%.*s", (int)(value - vp->text), vp->text);
++				unpackvar(value, print_packed_byte, out1);
++				out1c('\n');
++			} else {
+@@ -416,0 +484 @@
++			}
+@@ -444,0 +513,2 @@
++						if (flag == VEXPORT)
++							unpack_export(vp);
+@@ -604 +674 @@
+-			 || vp->flags & VREADONLY) {
++			 || (vp->flags & (VREADONLY | VPACKED))) {
+--- a/var.h
++++ b/var.h
+@@ -48,0 +49 @@
++#define VPACKED	0100	/* compressed value follows the name */
+@@ -108 +109 @@
+-char *lookupvar(char *);
++char *lookupvar(char *, int *);

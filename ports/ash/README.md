@@ -64,6 +64,8 @@ Use the split instruction and data build for scripts that need more
 heap. It needs at least 1,920 KiB of extended memory. In QEMU it retained
 480 shell variables in a test that exhausted the flat build's heap.
 The same test took 18.54 seconds on a 6 MHz IBM AT over Telnet.
+The split build also compresses long unexported variable values in memory
+and streams them into expansions.
 
 ```sh
 make cf-ash-split
