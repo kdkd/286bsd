@@ -94,7 +94,7 @@ const commands = [
     `cc -o /spool/bin/${name} /usr/src/ports/extra/${name}.c`),
   'export PATH=/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin:/spool/bin',
   'cp -R /usr/src/examples/autoconf /usr', 'cd /usr/autoconf',
-  'export CC=subcc', 'export CPP="subc -E"',
+  'export CC=subcc', 'export CPP="subcc -E"',
   'sh configure --prefix=/usr/local',
   'grep "^CC=subcc$" Makefile',
   'grep "SIZEOF_INT=2" Makefile', 'grep "SIZEOF_CHAR_P=2" Makefile',
@@ -109,7 +109,8 @@ const commands = [
   './options -x; test "$?" -eq 2',
   './options -n; test "$?" -eq 2',
   './options + -n; test "$?" -eq 2',
-  'subc -E /spool/descriptor.c > descriptor-expanded.c',
+  'subcc -E -o descriptor-expanded.c /spool/descriptor.c',
+  'subcc -E -o descriptor-expanded.c /spool/absent.c; test "$?" -eq 1',
   'subcc -o descriptor descriptor-expanded.c',
   './descriptor',
 ];
@@ -119,7 +120,7 @@ const log = execFileSync(process.execPath, [
 ], { encoding: 'latin1' });
 assert.match(log, /checking whether the C compiler \(subcc +\) works\.\.\. yes/);
 assert.match(log, /checking whether subcc accepts -g\.\.\. no/);
-assert.match(log, /checking how to run the C preprocessor\.\.\. subc -E/);
+assert.match(log, /checking how to run the C preprocessor\.\.\. subcc -E/);
 assert.match(log, /checking for sys\/stat\.h\.\.\. yes/);
 assert.match(log, /checking size of int\.\.\. 2/);
 assert.match(log, /checking size of char \*\.\.\. 2/);

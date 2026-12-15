@@ -6,6 +6,7 @@ NAME
 SYNOPSIS
      subcc [-D name[=value]] [-I dir] [-o program] file ...
      subcc -c [-D name[=value]] [-I dir] [-o object.o] source.c
+     subcc -E [-D name[=value]] [-I dir] [-o output] source.c
 
 DESCRIPTION
      subcc uses SubC and the native assembler to build a program from
@@ -22,8 +23,9 @@ DESCRIPTION
      Programs using getopt from <unistd.h> can link with
      /usr/src/ports/subc/getopt.c or a SubC object built from it.
 
-     Use subc -E to expand a C source file to standard output without
-     compiling it. Configure scripts can use CPP='subc -E'.
+     -E expands a C source file without compiling it. Output goes to
+     standard output unless -o supplies a path. Configure scripts can
+     use CPP='subcc -E'.
 
      Scratch assembly files go under /usr/tmp and are removed when
      the command finishes. A failed build preserves the previous

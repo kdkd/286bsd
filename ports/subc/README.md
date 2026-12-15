@@ -140,9 +140,10 @@ and updates both words with the resulting file position.
 The `stat` and `fstat` functions in `<sys/stat.h>` report the mode
 and the file size as `st_size[0]` and `st_size[1]`, low word first.
 
-`subc -E` expands includes, object-like macros, and conditional directives
-in SubC sources. It writes to standard output and accepts the same
-`-D` and `-I` options as a compile.
+`subcc -E` or `subc -E` expands includes, object-like macros, and conditional
+directives. Both accept `-D` and `-I` and write to standard output.
+`subcc -E -o output.c` writes to a file and preserves existing output
+if preprocessing fails.
 
 `make test-subcc-configure` runs the bundled GNU Autoconf 2.13 example
 with `CC=subcc` and `CPP='subc -E'`, then builds, runs, and stages the

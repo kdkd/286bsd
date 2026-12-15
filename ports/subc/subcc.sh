@@ -4,10 +4,11 @@ usage()
 {
     echo 'usage: subcc [-o program] [-D name[=value]] [-I dir] file ...' >&2
     echo '       subcc -c [-o object.o] [-D name[=value]] [-I dir] source.c' >&2
+    echo '       subcc -E [-o output] [-D name[=value]] [-I dir] source.c' >&2
     exit 2
 }
 
-compile_source()
+run_subc()
 {
     input=$1
     shift
@@ -19,7 +20,11 @@ compile_source()
         shift
         remaining=$((remaining - 1))
     done
-    subc "$@" -c "$module" "$input"
+    if [ "$mode" = -E ]; then
+        subc "$@" -E "$input"
+    else
+        subc "$@" -c "$module" "$input"
+    fi
 }
 
 link_object()
@@ -34,7 +39,7 @@ link_object()
 }
 
 output=
-compile_only=0
+mode=link
 sources=0
 objects=0
 remaining=$#
@@ -51,7 +56,10 @@ while [ "$remaining" -gt 0 ]; do
             ;;
     esac
     case "$arg" in
-        -c) compile_only=1 ;;
+        -c|-E)
+            if [ "$mode" != link ] && [ "$mode" != "$arg" ]; then usage; fi
+            mode=$arg
+            ;;
         -o*) output=${arg#-o} ;;
         -D*|-I*) set -- "$@" "$arg" ;;
         -*)
@@ -70,7 +78,7 @@ while [ "$remaining" -gt 0 ]; do
     esac
 done
 [ "$((sources + objects))" -gt 0 ] || usage
-if [ "$compile_only" -eq 1 ]; then
+if [ "$mode" != link ]; then
     [ "$sources" -eq 1 ] && [ "$objects" -eq 0 ] || usage
 fi
 
@@ -81,27 +89,39 @@ for input in "$@"; do
     fi
 done
 
+if [ "$mode" != link ]; then
+    for source in "$@"; do
+        case "$source" in -D*|-I*) continue ;; esac
+        break
+    done
+    if [ "$mode" = -c ]; then
+        leaf=${source##*/}
+        output=${output:-${leaf%.c}.o}
+    elif [ -z "$output" ]; then
+        run_subc "$source" "$@"
+        exit "$?"
+    fi
+    if [ -d "$output" ]; then
+        echo "subcc: output path is a directory" >&2
+        exit 2
+    fi
+fi
+
 work=/usr/tmp/.subcc.$$
 mkdir -p /usr/tmp || exit 1
 mkdir "$work" || exit 1
 trap 'rm -rf "$work"' EXIT
 object_format='; 286BSD SubC object 1'
 
-if [ "$compile_only" -eq 1 ]; then
-    for source in "$@"; do
-        case "$source" in -D*|-I*) continue ;; esac
-        leaf=${source##*/}
-        output=${output:-${leaf%.c}.o}
-        if [ -d "$output" ]; then
-            echo "subcc: output path is a directory" >&2
-            exit 2
-        fi
+if [ "$mode" != link ]; then
+    staged=$work/module.out
+    if [ "$mode" = -c ]; then
         module=999
-        echo "$object_format" > "$work/module.o" || exit 1
-        compile_source "$source" "$@" >> "$work/module.o" || exit 1
-        mv -f "$work/module.o" "$output"
-        exit "$?"
-    done
+        echo "$object_format" > "$staged" || exit 1
+    fi
+    run_subc "$source" "$@" >> "$staged" || exit 1
+    mv -f "$staged" "$output"
+    exit "$?"
 fi
 
 link=$work/link.s
@@ -110,7 +130,7 @@ module=1
 for source in "$@"; do
     case "$source" in
         -D*|-I*) continue ;;
-        *.c) compile_source "$source" "$@" > "$work/module$module.s" || exit 1 ;;
+        *.c) run_subc "$source" "$@" > "$work/module$module.s" || exit 1 ;;
         *.o) link_object "$source" > "$work/module$module.s" || exit 1 ;;
     esac
     echo "%include \"$work/module$module.s\"" >> "$link" || exit 1
