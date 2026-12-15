@@ -404,6 +404,8 @@
 @@ -543 +543 @@
 -				genname(name);
 +				genname(name, clss);
+@@ -764,0 +765 @@
++	reset_input();
 --- a/decl.h
 +++ b/decl.h
 @@ -51 +51 @@
@@ -412,8 +414,10 @@
 @@ -74 +74 @@
 -void	genname(char *name);
 +void	genname(char *name, int storage);
-@@ -82,0 +83 @@
+@@ -82,0 +83,3 @@
 +int	genflush(void);
++int	read_input(void);
++void	reset_input(void);
 --- a/error.c
 +++ b/error.c
 @@ -32 +32 @@
@@ -595,7 +599,19 @@
 +	cgcall(gsym(Names[y]), arguments);
 --- a/prep.c
 +++ b/prep.c
-@@ -84 +84,8 @@
+@@ -17,4 +17,7 @@
+-	int	k;
+-
+-	if (fgets(buf, max, Infile) == NULL) return 0;
+-	k = strlen(buf);
++	int	c, k = 0;
++
++	while (k < max - 1 && (c = read_input()) != EOF) {
++		buf[k++] = c;
++		if (c == '\n') break;
++	}
++	buf[k] = 0;
+@@ -84 +87,8 @@
 -	if ((inc = fopen(path, "r")) == NULL)
 +	inc = fopen(path, "r");
 +	if (!inc && c == '>' && k + strlen(SCCFALLBACK) + 9 <= sizeof(path)) {
@@ -605,6 +621,54 @@
 +		inc = fopen(path, "r");
 +	}
 +	if (!inc)
+@@ -87 +96,0 @@
+-		Inclev++;
+@@ -95,0 +105,2 @@
++		Inclev++;
++		reset_input();
+@@ -177 +188,3 @@
+-	while (!feof(Infile) && fgetc(Infile) != '\n')
++	int c;
++
++	while ((c = read_input()) != EOF && c != '\n')
+--- a/scan.c
++++ b/scan.c
+@@ -9,0 +10,32 @@
++#define INPUT_BLOCK 128
++#define BUFFERED_INPUTS 4
++
++struct input_block {
++    int offset;
++    int length;
++    char bytes[INPUT_BLOCK];
++};
++
++static struct input_block input_blocks[BUFFERED_INPUTS];
++
++void reset_input(void)
++{
++    if (Inclev < BUFFERED_INPUTS) {
++        input_blocks[Inclev].offset = 0;
++        input_blocks[Inclev].length = 0;
++    }
++}
++
++int read_input(void)
++{
++    struct input_block *block;
++
++    if (Inclev >= BUFFERED_INPUTS) return fgetc(Infile);
++    block = &input_blocks[Inclev];
++    if (block->offset == block->length) {
++        block->length = fread(block->bytes, 1, INPUT_BLOCK, Infile);
++        block->offset = 0;
++        if (!block->length) return EOF;
++    }
++    return block->bytes[block->offset++] & 255;
++}
+@@ -27 +59 @@
+-	c = fgetc(Infile);
++	c = read_input();
 --- a/sym.c
 +++ b/sym.c
 @@ -101 +101 @@

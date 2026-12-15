@@ -108,6 +108,10 @@ byte.
 The initial seed uses the host C compiler and NASM. The in-guest rebuild
 uses SubC and the 286BSD assembler.
 
+SubC reads source and headers in 128-byte blocks. Compiling its
+`expr.c` in an 8 MiB QEMU guest took 784 system calls with buffering,
+down from 29,184. The text and data assembly checksums matched.
+
 `make subc-self` leaves the seed and its source in `build/subc-self`.
 On a raw CF server or a split FreeDOS build with at least 4,672 KiB of
 extended memory, copy
