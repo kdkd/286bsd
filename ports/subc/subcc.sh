@@ -59,9 +59,12 @@ while [ "$remaining" -gt 0 ]; do
             ;;
         *.c|*.o)
             files=$((files + 1))
-            # Keep paths outside the positional compiler flags. Expand the
-            # quoted path only when eval executes the numbered assignment.
-            eval "file_$files=\"\$arg\"" || exit 1
+            if [ "$files" -eq 1 ]; then
+                file_1=$arg
+            else
+                # Expand the path inside the quoted numbered assignment.
+                eval "file_$files=\"\$arg\"" || exit 1
+            fi
             ;;
         *) usage ;;
     esac
@@ -74,7 +77,11 @@ fi
 
 index=1
 while [ "$index" -le "$files" ]; do
-    eval "input=\"\$file_$index\"" || exit 1
+    if [ "$index" -eq 1 ]; then
+        input=$file_1
+    else
+        eval "input=\"\$file_$index\"" || exit 1
+    fi
     if [ "$input" = "$output" ]; then
         echo "subcc: output path is also an input file" >&2
         exit 2
@@ -138,7 +145,11 @@ fi
 echo "%include \"/usr/src/ports/subc/$runtime\"" > "$link" || exit 1
 module=1
 while [ "$module" -le "$files" ]; do
-    eval "source=\"\$file_$module\"" || exit 1
+    if [ "$module" -eq 1 ]; then
+        source=$file_1
+    else
+        eval "source=\"\$file_$module\"" || exit 1
+    fi
     text_asm=$work/module$module.s
     data_asm=$text_asm
     case "$source" in

@@ -142,6 +142,7 @@ const commands = [
   'subcc -E -o descriptor-expanded.c /spool/absent.c; test "$?" -eq 1',
   'subcc -o descriptor descriptor-expanded.c',
   './descriptor',
+  'subcc -E /usr/byte.c | grep -F "typedef unsigned char octet"',
   'subcc -E -o byte-expanded.c /usr/byte.c',
   'grep "typedef unsigned char octet" byte-expanded.c',
   'subcc -msplit -o byte byte-expanded.c',
@@ -177,7 +178,7 @@ assert.match(log, /\r\n\.\/options: option requires an argument -n\r\noption n: 
 assert.match(log, /\r\noption n: :\r\n/);
 assert.equal(log.match(/option requires an argument -n/g)?.length, 1, log);
 assert.match(log, /\r\nDescriptor I\/O passed\r\n/);
-assert.match(log, /\r\ntypedef unsigned char octet ;\r\n/);
+assert.equal(log.match(/\r\ntypedef unsigned char octet ;\r\n/g)?.length, 2, log);
 assert.match(log, /incompatible type in 'return'/);
 assert.match(log, /assignment from incompatible type/);
 assert.match(log, /wrong type in argument 1 of call to: read_byte/);
