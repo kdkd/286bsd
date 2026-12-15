@@ -74,6 +74,20 @@ const optionSources = {
     '%include "subc-286.inc"', '%include "names.s"', 'subc_program_end:',
   ],
   'options/name-too-long.c': ['int configured_worker_resource_descriptor_0ab;'],
+  'options/initializers.c': [
+    '#include <stdio.h>',
+    'static int step(void) { static int value = 12; return ++value; }',
+    'int main(void) {',
+    '    FILE *stream = fopen("options/initial-byte", "r");',
+    '    int first = step(), second = first + step();',
+    '    char *message = "Open";',
+    '    int *nothing = 1 - 1;',
+    '    char marker = fgetc(stream);',
+    '    if (fclose(stream) || marker != \'X\' || *message != \'O\' || nothing) return 1;',
+    '    return first + second + 2;',
+    '}',
+  ],
+  'options/initial-byte': ['X'],
 };
 const input = join(scratch, 'options-input');
 for (const [path, lines] of Object.entries(optionSources)) {
@@ -101,6 +115,8 @@ const commands = [
   './subc.new -c 999 options/names.c > names.s',
   'as -O -b -o names.bin options/names-link.s', './names.bin; test "$?" -eq 42',
   './subc.new options/name-too-long.c > rejected.s; test "$?" -eq 1',
+  './subc.new options/initializers.c > initializers.s',
+  'as -O -b -o initializers initializers.s', './initializers; test "$?" -eq 42',
 ];
 const log = execFileSync(process.execPath, [
   'tools/at-probe.mjs', '--cf-image', disk, '--ram', '8M', '--command-wait', '240',
@@ -116,3 +132,4 @@ assert.match(log, /identifier too long: configured_worker_resource_descriptor_0a
 console.log(`SubC rebuilt itself in the guest with ${size[1]} bytes of text, ${size[2]} bytes of initialized data and ${size[3]} bytes of BSS.`);
 console.log('The rebuilt compiler used ordered include paths, command-line definitions and conditional directives.');
 console.log('The native compiler and assembler kept identifiers distinct through 40 characters.');
+console.log('Automatic initializers called functions and ran in declaration order.');

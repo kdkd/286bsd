@@ -49,6 +49,8 @@ the formatter.
 The startup code allocates a 4 KiB stack for C functions. Define
 `SUBC_STACK_BYTES` before including `subc-286.inc` when a program needs
 a different stack size.
+Automatic scalar variables can be initialized from expressions and
+function calls. Initializers run in declaration order.
 
 Pass build-time definitions with `-DNAME` or `-DNAME=value` and header
 directories with `-I dir` or `-Idir`. Each invocation accepts up to eight
@@ -119,6 +121,9 @@ subcc -I include -o example main.c helper.c
 Use `subcc -c main.c` to write `main.o` and compile each source
 independently. Link the resulting text-form SubC objects with
 `subcc -o example main.o helper.o`.
+
+`make test-subcc-configure` runs the bundled GNU Autoconf 2.13 example
+with `CC=subcc`, then builds, runs, and stages the resulting program.
 
 To rebuild SubC itself, copy the source files into a writable directory.
 

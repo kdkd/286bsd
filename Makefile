@@ -86,7 +86,7 @@ release-xtide:
 .PHONY: ia16-grep ia16-sed test-ia16-grep test-ia16-sed
 .PHONY: ia16-ash cf-ash cf-ash-bin cf-ash-server test-ia16-ash
 .PHONY: ia16-cat ia16-head ia16-pathname ia16-uname ia16-uniq ia16-wc test-ia16-head test-ia16-uniq test-ia16-wc
-.PHONY: ia16-subc test-ia16-subc subc-self test-subc-self
+.PHONY: ia16-subc test-ia16-subc subc-self test-subc-self test-subcc-configure
 
 ia16-ash: build/shell-cf-split.bin
 	$(MAKE) -f ports/ash/Makefile NODE="$(NODE)" NASM="$(NASM)"
@@ -106,6 +106,11 @@ test-subc-self: subc-self
 	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
 	    $(MAKE) cf-update DISK="$$scratch/subc.img" && \
 	    QEMU="$(QEMU)" $(NODE) ports/subc/self-test.mjs "$$scratch" build/subc-self
+
+test-subcc-configure: subc-self
+	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
+	    BSD286_SUBC_DIR=build/subc-self $(MAKE) cf-update DISK="$$scratch/configure.img" && \
+	    QEMU="$(QEMU)" $(NODE) ports/subc/configure-test.mjs "$$scratch/configure.img"
 
 cf-ash-bin: ia16-ash ia16-cat ia16-ee ia16-env ia16-grep ia16-head ia16-pathname ia16-sed ia16-sort ia16-uname ia16-uniq ia16-wc
 	mkdir -p build/ia16-ash-bin

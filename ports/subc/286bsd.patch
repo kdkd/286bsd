@@ -313,7 +313,9 @@
 +void cgstorsw(int n)	{ lgen("%s [%s],ax", "mov", n); }
 +void cgstorgb(char *s)	{ sgen("%s [%s],al", "mov", s); }
 +void cgstorgw(char *s)	{ sgen("%s [%s],ax", "mov", s); }
-@@ -289,6 +321,16 @@
+@@ -287,8 +319,15 @@
+-void cginitlw(int v, int a)	{ cglit(v);
+-				  cgstorlw(a); }
 -void cgcall(char *s)	{ sgen("%s\t%s", "call", s); }
 -void cgcalr(void)	{ gen("call\tax"); }
 -void cgstack(int n)	{ ngen("%s\tsp,%d", "add", n); }
@@ -333,10 +335,9 @@
 +}
 +void cgcalr(void)	{ gen("call ax"); }
 +void cgstack(int n)	{ ngen("%s sp,%d", "add", n); }
-+void cgentry(void)	{ gen("push bp");
-+			  gen("mov bp,sp"); }
-+void cgexit(void)	{ gen("pop bp");
-@@ -297,8 +339,17 @@
++void cgentry(int frame)	{ lgen("%s %s,0", "enter", frame); }
++void cgexit(void)	{ gen("leave");
+@@ -297,8 +336,17 @@
 -void cgdefb(int v)	{ ngen("%s\t%d", "db", v); }
 -void cgdefw(int v)	{ ngen("%s\t%d", "dw", v); }
 -void cgdefp(int v)	{ ngen("%s\t%d", "dw", v); }
@@ -367,19 +368,30 @@
 @@ -22 +22 @@
 -void cgcall(char *s);
 +void cgcall(char *s, int arguments);
+@@ -50 +50 @@
+-void cgentry(void);
++void cgentry(int frame);
+@@ -73 +72,0 @@
+-void cginitlw(int v, int a);
 --- a/data.h
 +++ b/data.h
 @@ -11,0 +12,2 @@
 +extern_ FILE	*Split_data;
 +extern_ int	Module_number;
-@@ -82 +83,0 @@
+@@ -59,3 +60,0 @@
+-extern_ int	LIaddr[MAXLOCINIT];
+-extern_ int	LIval[MAXLOCINIT];
+-extern_ int	Nli;
+@@ -82 +80,0 @@
 -extern_ int	O_debug;
 --- a/defs.h
 +++ b/defs.h
 @@ -33 +33 @@
 -#define NAMELEN		16
 +#define NAMELEN		40
-@@ -45,3 +45,9 @@
+@@ -41 +40,0 @@
+-#define MAXLOCINIT	32
+@@ -45,3 +44,9 @@
 -#define NSYMBOLS	1024
 -#define POOLSIZE	16384
 -#define NODEPOOLSZ	4096	/* ints */
@@ -392,7 +404,7 @@
 +#define POOLSIZE 4096
 +#define NODEPOOLSZ 768 /* ints */
 +#endif
-@@ -101,7 +106,0 @@
+@@ -101,7 +105,0 @@
 -/* debug options */
 -enum {
 -	D_LSYM = 1,
@@ -411,20 +423,81 @@
 @@ -83 +83 @@
 -				sprintf(buf, "%d", v);
 +				snprintf(buf, sizeof(buf), "%d", v);
-@@ -328 +328 @@
+@@ -289,9 +289,11 @@
+-		if (CTYPE == scls)
+-			error(unsupp, NULL);
+-		Token = scan();
+-		*pval = constexpr();
+-		if (PCHAR == *pprim)
+-			*pval &= 0xff;
+-		if (*pval && !inttype(*pprim))
+-			error("non-zero pointer initialization", NULL);
+-		*pinit = 1;
++		if (CAUTO != scls) {
++			if (CTYPE == scls)
++				error(unsupp, NULL);
++			Token = scan();
++			*pval = constexpr();
++			if (PCHAR == *pprim)
++				*pval &= 0xff;
++			if (*pval && !inttype(*pprim))
++				error("non-zero pointer initialization", NULL);
++			*pinit = 1;
++		}
+@@ -328,2 +330,2 @@
 -					*psize = initlist(name, *pprim);
+-					if (CAUTO == scls)
 +					*psize = initlist(name, *pprim, scls);
-@@ -543 +543 @@
++					if (CAUTO == scls || CLSTATC == scls)
+@@ -397 +399 @@
+-	int	pbase, rsize;
++	int	pbase, rsize, storage, symbol;
+@@ -399 +400,0 @@
+-	Nli = 0;
+@@ -446 +447,2 @@
+-			type = declarator(0, CAUTO, name, &prim, &size,
++			storage = stat ? CLSTATC : extn ? CEXTERN : CAUTO;
++			type = declarator(0, storage, name, &prim, &size,
+@@ -455,0 +458 @@
++				if (ini) error("initialization of 'extern': %s", name);
+@@ -461,7 +464,4 @@
+-				addloc(name, prim, type, CAUTO, size, addr, 0);
+-			}
+-			if (ini && !stat) {
+-				if (Nli >= MAXLOCINIT) {
+-					error("too many local initializers",
+-						NULL);
+-					Nli = 0;
++				symbol = addloc(name, prim, type, CAUTO, size, addr, 0);
++				if (type == TVARIABLE && Token == ASSIGN) {
++					Token = scan();
++					initauto(symbol);
+@@ -469,2 +468,0 @@
+-				LIaddr[Nli] = addr;
+-				LIval[Nli++] = val;
+@@ -519 +517 @@
+-	int	lsize;
++	int	lsize, frame;
+@@ -539 +536,0 @@
+-				lsize = localdecls();
+@@ -543,4 +540,5 @@
 -				genname(name);
+-				genentry();
+-				genstack(lsize);
+-				genlocinit();
 +				genname(name, clss);
-@@ -552,3 +552 @@
++				frame = label();
++				genentry(frame);
++				lsize = localdecls();
++				genframe(frame, -lsize);
+@@ -550 +547,0 @@
+-				genstack(-lsize);
+@@ -552,3 +549 @@
 -				if (O_debug & D_LSYM)
 -					dumpsyms("LOCALS: ", name, Locs,
 -						NSYMBOLS);
 +
-@@ -737,10 +734,0 @@
--}
--
+@@ -739,11 +734 @@
 -static void stats(void) {
 -	printf(	"Memory usage: "
 -		"Symbols: %5d/%5d, "
@@ -433,17 +506,17 @@
 -		Globs, NSYMBOLS,
 -		Nbot, POOLSIZE,
 -		Ndmax, NODEPOOLSZ);
-@@ -749 +737 @@
+-}
+-
 -void defarg(char *s) {
 +static void defarg(char *s) {
-@@ -751,4 +739,12 @@
--
+@@ -750,0 +736,2 @@
++	char	*value;
++	int	y;
+@@ -752,3 +739,9 @@
 -	if (NULL == s) return;
 -	if ((p = strchr(s, '=')) != NULL)
 -		*p++ = 0;
-+	char	*value;
-+	int	y;
-+
 +	p = strchr(s, '=');
 +	value = "1";
 +	if (p) {
@@ -453,24 +526,24 @@
 +	y = findmac(s);
 +	if (y)
 +		Mtext[y] = globname(value);
-@@ -756,3 +752,2 @@
+@@ -756,3 +749,2 @@
 -		p = "";
 -	addglob(s, 0, TMACRO, 0, 0, 0, globname(p), 0);
 -	if (*p) *--p = '=';
 +		addglob(s, 0, TMACRO, 0, 0, 0, globname(value), 0);
 +	if (p) *p = '=';
-@@ -761 +756,3 @@
+@@ -761 +753,3 @@
 -void program(char *name, FILE *in, FILE *out, char *def) {
 +void program(char *name, FILE *in, FILE *out, char **defs, int count) {
 +	int	i;
 +
-@@ -763 +760,2 @@
+@@ -763 +757,2 @@
 -	defarg(def);
 +	for (i = 0; i < count; i++)
 +		defarg(defs[i]);
-@@ -764,0 +763 @@
+@@ -764,0 +760 @@
 +	reset_input();
-@@ -772,2 +770,0 @@
+@@ -772,2 +767,0 @@
 -	if (O_debug & D_GSYM) dumpsyms("GLOBALS", "", 1, Globs);
 -	if (O_debug & D_STAT) stats();
 --- a/decl.h
@@ -480,14 +553,21 @@
 @@ -51 +50 @@
 -void	gencall(int y);
 +void	gencall(int y, int arguments);
-@@ -74 +73 @@
+@@ -60 +59 @@
+-void	genentry(void);
++void	genentry(int frame);
+@@ -70 +69,2 @@
+-void	genlocinit(void);
++void	genframe(int frame, int bytes);
++void	initauto(int symbol);
+@@ -74 +74 @@
 -void	genname(char *name);
 +void	genname(char *name, int storage);
-@@ -82,0 +82,3 @@
+@@ -82,0 +83,3 @@
 +int	genflush(void);
 +int	read_input(void);
 +void	reset_input(void);
-@@ -128 +130 @@
+@@ -128 +131 @@
 -void	program(char *name, FILE *in, FILE *out, char *def);
 +void	program(char *name, FILE *in, FILE *out, char **defs, int count);
 --- a/error.c
@@ -503,6 +583,25 @@
 @@ -152 +152 @@
 -				sprintf(msg, "wrong type in argument %d"
 +				snprintf(msg, sizeof(msg), "wrong type in argument %d"
+@@ -883,0 +884,18 @@
++}
++
++void initauto(int symbol) {
++	node	*n;
++	int	lv[LV], prim;
++
++	Ndtop = 1;
++	n = asgmnt(lv);
++	n = rvalue(n, lv);
++	prim = Prims[symbol];
++	if (!typematch(prim, lv[LVPRIM])) {
++		n = fold_reduce(n);
++		if (inttype(prim) || !n || n->op != OP_LIT || n->args[0] != 0)
++			error("initializer has incompatible type: %s", Names[symbol]);
++	}
++	n = mkbinop2(OP_ASSIGN, prim, symbol, mkleaf(OP_IDENT, symbol), n);
++	emittree(n);
++	clear(1);
 --- a/gen.c
 +++ b/gen.c
 @@ -38,0 +39,39 @@
@@ -635,7 +734,7 @@
 +static char *symbol_name(char *s, int storage)
 +{
 +    static char name[NAMELEN+6];
-@@ -106,3 +156,18 @@
+@@ -106,3 +156,11 @@
 -	name[0] = PREFIX;
 -	copyname(&name[1], s);
 -	return name;
@@ -650,13 +749,14 @@
 +        copyname(&name[1], s);
 +    }
 +    return name;
-+}
-+
+@@ -110,0 +169,7 @@
 +char *gsym(char *s)
 +{
 +    int symbol;
 +    symbol = Module_number ? findglob(s) : 0;
 +    return symbol_name(s, symbol ? Stcls[symbol] : 0);
++}
++
 @@ -133,3 +198,2 @@
 -void genname(char *name) {
 -	genraw(gsym(name));
@@ -669,6 +769,22 @@
 @@ -543 +607 @@
 -	cgcall(gsym(Names[y]));
 +	cgcall(gsym(Names[y]), arguments);
+@@ -554 +618 @@
+-void genentry(void) {
++void genentry(int frame) {
+@@ -556 +620,2 @@
+-	cgentry();
++	clear(1);
++	cgentry(frame);
+@@ -584,3 +649 @@
+-void genlocinit(void) {
+-	int	i;
+-
++void genframe(int frame, int bytes) {
+@@ -588,2 +651 @@
+-	for (i=0; i<Nli; i++)
+-		cginitlw(LIval[i], LIaddr[i]);
++	ngen("%s equ %d", labname(frame), bytes);
 --- a/prep.c
 +++ b/prep.c
 @@ -8,0 +9,129 @@
