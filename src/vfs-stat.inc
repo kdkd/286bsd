@@ -48,7 +48,7 @@ proc_stat:
     jc .invalid
     cmp ax, FS_DIR
     je vfs_stat_directory
-    jmp vfs_stat_file
+    jmp vfs_stat_fat_file
 .invalid:
     jmp syscall.invalid
 
@@ -97,6 +97,8 @@ proc_fstat:
     je .ram
     mov cx, [ss:di+VFS_SIZE]
     mov si, [ss:di+VFS_SIZE_HIGH]
+    cmp byte [ss:di], VFS_FAT
+    je vfs_stat_fat_file
     jmp vfs_stat_file
 .spool:
     call spool_fd_length
@@ -159,6 +161,10 @@ vfs_stat_small_file:
     xor si, si
 vfs_stat_file:
     mov ax, ST_TYPE_FILE
+    jmp vfs_stat_report
+vfs_stat_fat_file:
+    ; DOS files can be read or passed to exec on the read-only mount.
+    mov ax, ST_TYPE_FILE | 0o555
 vfs_stat_report:
     cmp word [bp+F_DX], 0
     je .invalid

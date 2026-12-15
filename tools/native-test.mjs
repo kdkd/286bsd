@@ -643,8 +643,8 @@ export async function checkFileStatus(command, fatFile) {
     '#include <sys/dirent.h>',
     '#include <sys/stat.h>',
     'int main(int argc,char **argv){int s[3];int b[64];int base[2];int d,n,k,i,found;',
-    'if(stat("/spool",s) || s[0]!=S_IFDIR || s[1] || s[2]) return 30;',
-    'if(stat("/usr/include",s) || s[0]!=S_IFDIR) return 31;',
+    'if(stat("/spool",s) || s[0]!=(S_IFDIR|0555) || s[1] || s[2]) return 30;',
+    'if(stat("/usr/include",s) || s[0]!=(S_IFDIR|0555)) return 31;',
     'if(stat("/etc/hosts",s) || s[0]!=S_IFREG || s[1]<1 || s[2]) return 32;',
     'd=open("/etc",0); if(d<3) return 43; found=0;',
     'while((n=getdirentries(d,b,128,base))>0){k=0; while(k<n){i=k/2;',
@@ -658,8 +658,9 @@ export async function checkFileStatus(command, fatFile) {
     'if(fstat(d,s) || s[1]!=4 || ftruncate(d,2) || fstat(d,s) || s[1]!=2) return 38; close(d);',
     'if(stat("/spool/stat-live",s) || s[0]!=S_IFREG || s[1]!=2 || s[2]) return 39;',
     's[0]=123; if(stat("/missing",s)!=-1 || fstat(15,s)!=-1 || s[0]!=123) return 40;',
-    'if(argc==2){if(stat(argv[1],s) || s[0]!=S_IFREG || s[1]!=4464 || s[2]!=1) return 41;',
-    'd=open(argv[1],0); if(d<3 || fstat(d,s) || s[1]!=4464 || s[2]!=1) return 42;} return 0;}',
+    'if(argc==2){if(stat(argv[1],s) || s[0]!=(S_IFREG|0555) || s[1]!=4464 || s[2]!=1) return 41;',
+    'd=open(argv[1],0); if(d<3 || fstat(d,s) || s[0]!=(S_IFREG|0555) || s[1]!=4464 || s[2]!=1) return 42;',
+    'if(close(d) || open(argv[1],O_WRONLY)>=0) return 46;} return 0;}',
   ];
   for (const [index, line] of lines.entries()) {
     await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);

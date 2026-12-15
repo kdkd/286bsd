@@ -76,7 +76,7 @@ async function checkDirectoryEntries(command) {
   const lines = [
     '#include <sys/dirent.h>',
     'int main(int argc,char **argv){int b[36]; int p[2]; int s[2]; int d,n,k,i;',
-    'd=open(argv[1],0); if(d<0 || fstat(d,b) || b[0]!=S_IFDIR) return 31;',
+    'd=open(argv[1],0); if(d<0 || fstat(d,b) || b[0]!=(S_IFDIR|0555)) return 31;',
     'if(read(d,b,1)!=-1 || getdirentries(d,b,11,p)!=-1) return 32;',
     'if(getdirentries(d,b,12,p)!=12 || p[0]!=0 || b[3]!=256+DT_DIR) return 33;',
     's[0]=0; s[1]=0; if(lseek32(d,s,SEEK_CUR) || s[0]!=1 || s[1]) return 37;',
