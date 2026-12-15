@@ -28,6 +28,14 @@ kernel's ten file descriptors and supports the exit trap. The kernel
 has no user signal handlers or terminal process groups. Use the
 resident login shell for the commands built into 286BSD.
 
+Use `make cf-ash` to build `build/cf-ash.img` with a native executable at
+`/bin/sh`. Programs can launch it with `execve` or `execl`. The image
+starts the resident shell for console and Telnet logins.
+
+```sh
+make run-cf CF_NET=1 CF_RAM=4M DISK=build/cf-ash.img
+```
+
 Copyright 1989 by Kenneth Almquist. The source distribution includes
 the upstream Ash General Public License and Berkeley notices.
 [ELKS source](https://github.com/ghaerr/elks/tree/v0.9.2/elkscmd/ash)

@@ -37,9 +37,15 @@ trap 'echo exit trap' 0
 `],
   ['ash-child.c', `#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
 int main(int argc, char **argv)
 {
     if (argc != 2) return 1;
+    if (!strcmp(argv[1], "direct")) {
+        execl("/bin/sh", "sh", "-c", "echo executable shell", 0);
+        return 2;
+    }
     puts(argv[1]);
     puts(getenv("PROOF"));
     return 42;
@@ -53,12 +59,14 @@ int main(int argc, char **argv)
 
 const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image', disk, '--ram', '4M',
   '--command', 'cc -o /usr/ash-child /usr/ash-child.c',
+  '--command', '/usr/ash-child direct',
   '--command', '/usr/ash -c "echo native Almquist shell"',
   '--command', '/usr/ash /usr/ash-test.sh',
   '--command', 'cat /usr/ash-output',
   '--check-status',
 ], { encoding: 'latin1' });
 assert.match(output, /\r\nnative Almquist shell\r\n/);
+assert.match(output, /\r\nexecutable shell\r\n/);
 assert.match(output, /\r\nloop first\r\nloop second\r\npipe 286\r\ncommand substitution passed\r\n/);
 assert.match(output, /\r\none\r\nchild-environment\r\nnative exit 42\r\n/);
 assert.match(output, /\r\n\/usr\r\nexit trap\r\n/);

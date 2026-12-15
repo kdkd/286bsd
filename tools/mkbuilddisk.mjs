@@ -527,6 +527,7 @@ function writeSourceTree(fd, {
   const records = [];
   const man = '/usr/share/man/man1';
   const portBin = process.env.BSD286_PORT_BIN_DIR;
+  const execShell = process.env.BSD286_EXEC_SHELL;
   function file(local, guest) {
     const bytes = readFileSync(local);
     const preserveBytes = guest.startsWith('/usr/src/sys/kern/') || guest.startsWith('/usr/src/examples/') ||
@@ -643,6 +644,14 @@ function writeSourceTree(fd, {
       '/usr/src/freebsd-2.2.8/usr.bin/m4', '/usr/src/freebsd-2.2.8/usr.bin/sed', '/usr/src/freebsd-2.2.8/usr.bin/shar',
       '/usr/src/freebsd-2.2.8/usr.bin/units', '/usr/src/freebsd-2.2.8/usr.bin/yacc']);
     tree('vendor/freebsd-2.2.8', '/usr/src/freebsd-2.2.8', (path) => !hostSources.has(path));
+  }
+  if (cfPartition && !forDos && execShell) {
+    if (embeddedShell) throw new Error('An executable shell requires a split CF image');
+    const content = readFileSync(execShell);
+    if (content.length < 8 || content.readUInt16LE(0) !== 0x286c) {
+      throw new Error('Invalid 286BSD shell executable: ' + execShell);
+    }
+    records.push({ path: '/bin/sh', kind: 7, content });
   }
   if (cfPartition && !forDos && portBin) {
     records.push({ path: '/usr/bin', kind: 1 });
