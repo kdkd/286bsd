@@ -1,6 +1,11 @@
 #include <errno.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+int __ia16_execve(const char *, char * const [], const unsigned char *);
 
 #define RECORD_MAX (NATIVE_ENV_BYTES - 2)
 
@@ -122,4 +127,67 @@ const char *__ia16_env_next(size_t *offset, const char **value)
     *value = separator + 1;
     *offset += size;
     return name;
+}
+
+static int pack_environment(unsigned char *record, char * const envp[])
+{
+    size_t available = RECORD_MAX;
+
+    for (; envp && *envp; ++envp) {
+        size_t length, size;
+        const char *entry = *envp, *equals;
+
+        if (available < 5) return E2BIG;
+        length = strnlen(entry, available - 2);
+        if (length == available - 2) return E2BIG;
+        equals = memchr(entry, '=', length);
+        if (!equals || equals == entry) return EINVAL;
+
+        size = length + 3;
+        record[0] = size;
+        record[1] = (size >> 8) | NATIVE_ENV_EXPORT_FLAG;
+        memcpy(record + 2, entry, length + 1);
+        record[2 + (equals - entry)] = 0;
+        record += size;
+        available -= size;
+    }
+    memset(record, 0, available + 2);
+    return 0;
+}
+
+int execve(const char *path, char * const argv[], char * const envp[])
+{
+    unsigned char replacement[NATIVE_ENV_BYTES];
+    size_t count, length, available = NATIVE_ARG_BYTES;
+    struct stat status;
+    int error;
+
+    if (!path || !argv || !argv[0]) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (strnlen(path, PATH_MAX) == PATH_MAX) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    for (count = 0; count < NATIVE_ARG_COUNT && argv[count]; ++count) {
+        length = strnlen(argv[count], available);
+        if (length == available) break;
+        available -= length + 1;
+    }
+    if (argv[count]) {
+        errno = E2BIG;
+        return -1;
+    }
+    error = pack_environment(replacement, envp);
+    if (error) {
+        errno = error;
+        return -1;
+    }
+    __ia16_execve(path, argv, replacement);
+    if (stat(path, &status) < 0) errno = ENOENT;
+    else if (!S_ISREG(status.st_mode) ||
+             ((status.st_mode & 0777) && !(status.st_mode & 0111))) errno = EACCES;
+    else errno = ENOEXEC;
+    return -1;
 }

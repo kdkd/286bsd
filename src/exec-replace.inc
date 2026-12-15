@@ -45,11 +45,11 @@ exec_copy_image:
 ; CX is the argument count, including argv[0]. Validate and stage first.
 proc_execl:
     cmp bx, 2*TTY_COUNT
-    jb syscall.invalid
+    jb .invalid
     mov cx, [bp+F_CX]
     dec cx
     cmp cx, EXEC_ARG_COUNT-1
-    ja syscall.invalid
+    ja .invalid
     inc cx
     mov [execl_argc], cx
     mov es, [user_alias+bx]
@@ -58,34 +58,36 @@ proc_execl:
     mov ax, cx
     shl ax, 1
     add ax, [bp+F_DX]
-    jc syscall.invalid
+    jc .invalid
     sub dx, 2
     cmp ax, dx
-    ja syscall.invalid
+    ja .invalid
     mov bx, ax
     mov di, EXEC_ARGS_OFFSET
 .argument:
     sub bx, 2
     mov si, [es:bx]
     call execl_copy_arg
-    jc syscall.invalid
+    jc .invalid
     loop .argument
     mov bx, [execl_argc]
     shl bx, 1
     add bx, [bp+F_DX]
     mov si, [es:bx]
     jmp execl_ready
+.invalid:
+    jmp syscall.invalid
 
 ; SI is the pathname and DX is a forward, null-terminated argv vector.
 proc_execv:
     cmp bx, 2*TTY_COUNT
-    jb syscall.invalid
+    jb .invalid
     mov es, [user_alias+bx]
     mov ax, [user_sizes+bx]
     mov [execl_limit], ax
     mov bx, [bp+F_DX]
     test bx, bx
-    jz syscall.invalid
+    jz .invalid
     mov dx, EXEC_ARG_COUNT+1
     mov ax, bx
     sub ax, worker_argv
@@ -94,11 +96,11 @@ proc_execv:
     ; The startup vector predates execv and pads unused entries with "".
     ; Use argc when a caller forwards all or part of that vector.
     test al, 1
-    jnz syscall.invalid
+    jnz .invalid
     shr ax, 1
     mov dx, [es:worker_argc]
     sub dx, ax
-    jbe syscall.invalid
+    jbe .invalid
 .prepare:
     xor cx, cx
     mov di, EXEC_ARGS_OFFSET
@@ -106,14 +108,14 @@ proc_execv:
     mov ax, [execl_limit]
     sub ax, 2
     cmp bx, ax
-    ja syscall.invalid
+    ja .invalid
     mov si, [es:bx]
     test si, si
     jz .finish
     cmp cx, EXEC_ARG_COUNT
-    jae syscall.invalid
+    jae .invalid
     call execl_copy_arg
-    jc syscall.invalid
+    jc .invalid
     inc cx
     add bx, 2
     dec dx
@@ -150,7 +152,7 @@ execl_ready:
     sub di, EXEC_ARGS_OFFSET
     mov [execl_arg_bytes], di
     test si, si
-    jz syscall.invalid
+    jz proc_execv.invalid
     mov bx, [current]
     cmp word [bp+F_AX], SYS_EXECVP
     je .search
@@ -159,11 +161,27 @@ execl_ready:
 .search:
     call execvp_stage
 .staged:
-    jc syscall.invalid
+    jc proc_execv.invalid
 
     ; Validation and disk I/O are complete. Keep the PID, cwd, and file
     ; descriptors. The built-in stdin buffer also belongs to the process.
     mov bx, [current]
+    cmp word [bp+F_AX], SYS_EXECVE
+    jne .keep_environment
+    ; Install the new environment only after the executable is ready.
+    mov di, [bp+F_DI]
+    mov cx, WORKER_ENV_BYTES
+    call vfs_user_span.address
+    jc proc_execv.invalid
+    push ds
+    push es
+    pop ds
+    mov si, di
+    mov di, worker_environment
+    shr cx, 1
+    rep movsw
+    pop ds
+.keep_environment:
     call vga_drop_owner
     call spool_exec_release
     mov si, [execl_record]

@@ -49,6 +49,9 @@ int isatty(int);
 pid_t fork(void);
 int execl(const char *, const char *, ...);
 int execv(const char *, char * const []);
+#ifdef __ia16__
+int execve(const char *, char * const [], char * const []);
+#endif
 int execvp(const char *, char * const []);
 unsigned int sleep(unsigned int);
 #ifdef __ia16__

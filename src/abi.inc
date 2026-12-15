@@ -680,6 +680,7 @@
 %define SYS_HOSTNAME 120
 %define SYS_FTRUNCATE32 121
 %define SYS_FDOPEN 122
+%define SYS_EXECVE 123
 %define HOSTNAME_BYTES 32
 %define SCRIPT_FRAME_SAVE 0
 %define SCRIPT_FRAME_RESTORE 1
@@ -737,7 +738,7 @@
 %%done:
 %endmacro
 %ifdef CF_COMMAND_OVERLAYS
-    %assign SYS_LAST_CALL SYS_FDOPEN
+    %assign SYS_LAST_CALL SYS_EXECVE
 %elifdef CF_EXTENDED_IO
     %assign SYS_LAST_CALL SYS_RMDIR
 %elifdef CF_ROOT

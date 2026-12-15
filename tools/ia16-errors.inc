@@ -213,8 +213,11 @@ ia16_error_table:
     dw 1, ia16_no_permission
     dw 2, ia16_no_entry
     dw 5, ia16_io_error
+    dw 7, ia16_arguments_too_long
+    dw 8, ia16_bad_executable
     dw 9, ia16_bad_descriptor
     dw 12, ia16_no_memory
+    dw 13, ia16_access_denied
     dw 14, ia16_bad_address
     dw 17, ia16_file_exists
     dw 20, ia16_not_directory
@@ -232,8 +235,11 @@ ia16_no_error db "No error",0
 ia16_no_permission db "Operation not permitted",0
 ia16_no_entry db "No such file or directory",0
 ia16_io_error db "Input/output error",0
+ia16_arguments_too_long db "Argument list too long",0
+ia16_bad_executable db "Exec format error",0
 ia16_bad_descriptor db "Bad file descriptor",0
 ia16_no_memory db "Cannot allocate memory",0
+ia16_access_denied db "Permission denied",0
 ia16_bad_address db "Bad address",0
 ia16_file_exists db "File exists",0
 ia16_not_directory db "Not a directory",0

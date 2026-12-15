@@ -2150,6 +2150,7 @@ sysvec:
     dw proc_hostname
     dw proc_fd_truncate32
     dw proc_fdopen
+    dw proc_execv
 %endif
 %if ($-sysvec)/2 != SYS_LAST_CALL+1
     %error Syscall table and dispatch limit do not agree

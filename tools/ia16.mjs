@@ -447,6 +447,22 @@ path_call execv, ${constant('SYS_EXECV')}, mov
 path_call execvp, ${constant('SYS_EXECVP')}, mov
 path_call resolve, ${constant('SYS_RESOLVE')}, mov
 
+section .text.ia16_execve progbits alloc exec nowrite align=1
+global __ia16_execve
+__ia16_execve:
+    push bp
+    mov bp, sp
+    push si
+    push di
+    mov si, [bp+4]
+    mov dx, [bp+6]
+    mov di, [bp+8]
+    sys ${constant('SYS_EXECVE')}
+    pop di
+    pop si
+    pop bp
+    ret
+
 ${socketAbi}
 %include "worker-socket.inc"
 
@@ -1034,7 +1050,9 @@ long fpathconf(int, int);
       `#define NATIVE_ENVIRONMENT ${layoutValue('worker_environment')}\n` +
       `#define NATIVE_ENV_BYTES ${constant('WORKER_ENV_BYTES')}\n` +
       `#define NATIVE_ENV_LENGTH_HIGH ${constant('SHELL_VAR_LENGTH_HIGH')}\n` +
-      `#define NATIVE_ENV_EXPORT_FLAG ${constant('SHELL_VAR_EXPORT_FLAG')}\n` + environment);
+      `#define NATIVE_ENV_EXPORT_FLAG ${constant('SHELL_VAR_EXPORT_FLAG')}\n` +
+      `#define NATIVE_ARG_COUNT ${constant('EXEC_ARG_COUNT')}\n` +
+      `#define NATIVE_ARG_BYTES ${constant('EXEC_ARG_BYTES')}\n` + environment);
     const sysconf = readFileSync(new URL('./ia16-sysconf.c', import.meta.url), 'ascii');
     writeFileSync(join(directory, 'sysconf.c'),
       `#define NATIVE_ARG_BYTES ${constant('EXEC_ARG_BYTES')}\n` +
