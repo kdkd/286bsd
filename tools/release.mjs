@@ -880,6 +880,9 @@ async function packagePrograms(image, seed, names, {
     const storySum = execFileSync('cksum', [join(images, 'MIDNIGHT.Z3')], { encoding: 'ascii' })
       .split(/\s+/, 2).join(' ');
     await command('cksum /usr/share/games/midnight.z3', '\r\n' + storySum + ' /usr/share/games/midnight.z3\r\n');
+    const story = readFileSync(join(images, 'MIDNIGHT.Z3'));
+    await command('zinfo /usr/share/games/midnight.z3',
+      '\r\nVerified ' + story.readUInt16BE(26) + ' story words, checksum ' + story.readUInt16BE(28) + '\r\n');
     await command("echo '6 + 8' | xargs expr", '\r\n14\r\n');
     await command(String.raw`expr '--srcdir=/usr/probe' : '[^=]*=\(.*\)'`, '\r\n/usr/probe\r\n');
     await command('zrun /usr/share/games/midnight.z3', storySignal);

@@ -34,7 +34,7 @@ static int story_info(int fd)
     int end[2];
     int size, low, high, i, expected;
 
-    if (read(fd, header, 64) != 64 || header[0] != 3) {
+    if (fread(header, 1, 64, fdopen(fd, "r")) != 64 || header[0] != 3) {
         puts("zinfo: expected a version 3 story header");
         return 1;
     }

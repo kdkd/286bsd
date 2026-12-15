@@ -73,13 +73,14 @@ static void position_words(unsigned long position, int *words)
 
 static int refill_story(struct story_page *page, unsigned int number)
 {
-    int position[2], size;
+    int position[2];
+    unsigned long offset = (unsigned long)number * STORY_PAGE_BYTES;
+    unsigned int size = sizeof(page->bytes);
 
     page->size = 0;
-    position_words((unsigned long)number * STORY_PAGE_BYTES, position);
-    if (lseek32(story, position, SEEK_SET)) return 1;
-    size = read(story, page->bytes, sizeof(page->bytes));
-    if (size < 1) return 1;
+    if (story_size - offset < size) size = (unsigned int)(story_size - offset);
+    position_words(offset, position);
+    if (lseek32(story, position, SEEK_SET) || file_bytes(story, page->bytes, size, 0)) return 1;
     page->number = number;
     page->size = size;
     return 0;
@@ -1191,7 +1192,7 @@ int main(int argc, char **argv)
         return 1;
     }
     story = open(argv[argc - 1], O_RDONLY);
-    if (story < 0 || read(story, header, 64) != 64 || header[0] != 3) {
+    if (story < 0 || file_bytes(story, header, sizeof(header), 0) || header[0] != 3) {
         puts("zrun: expected a version 3 story");
         return 1;
     }

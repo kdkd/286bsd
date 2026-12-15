@@ -160,7 +160,7 @@ int main(int argc, char **argv)
         return 1;
     }
     story = open(argv[1], O_RDONLY);
-    if (story < 0 || read(story, header, 64) != 64 || header[0] != 3) {
+    if (story < 0 || fread(header, 1, 64, fdopen(story, "r")) != 64 || header[0] != 3) {
         puts("zrun: expected a version 3 story");
         return 1;
     }
