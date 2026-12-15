@@ -4,7 +4,8 @@ import { once } from 'node:events';
 import { setTimeout as pause } from 'node:timers/promises';
 
 const [qemu, image, program] = process.argv.slice(2);
-execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', image, 'ee', program]);
+if (program) execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', image, 'ee', program]);
+const editor = program ? '/usr/ee' : 'ee';
 const guest = spawn(qemu, [
   '-machine', 'isapc', '-cpu', '486', '-m', '8M', '-display', 'none',
   '-monitor', 'none', '-serial', 'stdio', '-boot', 'c', '-no-reboot',
@@ -37,7 +38,7 @@ async function prompt(command) {
 
 async function openEditor() {
   await expect(/beginning *of *line|search *prompt|file *read|new *file/i,
-    send('/usr/ee /usr/ee-note\r'));
+    send(`${editor} /usr/ee-note\r`));
 }
 
 async function leaveMenu() {
@@ -52,6 +53,10 @@ async function save() {
 
 try {
   await expect(/at286% /);
+  if (!program) {
+    await expect(/\r\n\/usr\/bin\/ee\r\nat286% /, send('which ee\r'));
+    await expect(/\r\n\/usr\/share\/man\/man1\/ee\.1\r\nat286% /, send('man -w ee\r'));
+  }
   await openEditor();
   send('286BSD ee\r\nsecond line');
   await pause(250);
@@ -77,7 +82,7 @@ try {
   await expect(/\r\n[0-9a-f]{32}\r\nat286% /, before);
   const checksum = visible(before).match(/\r\n([0-9a-f]{32})\r\n/)[1];
   await expect(/beginning *of *line|search *prompt|file *read/i,
-    send('/usr/ee /etc/passwd\r'));
+    send(`${editor} /etc/passwd\r`));
   send('x');
   await pause(250);
   await leaveMenu();

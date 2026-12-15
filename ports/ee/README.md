@@ -6,6 +6,9 @@ guest. The editor supports the original Escape menus, cursor keys,
 search, formatting, and file editing. Saves replace the file after
 the new contents have been written and preserve execute permission.
 
+The optional `make cf-ash` and `make cf-ash-server` images install `ee`
+in `/usr/bin` and include `man ee`.
+
 Build with GCC IA-16. The DOSBox-X compiler wrapper also works on a Mac.
 [GCC IA-16 instructions](../../docs/ia16.md)
 

@@ -1036,9 +1036,7 @@ native_open_file:
 .disk:
     pop si
     call resolve_path
-    jnc .resolved
-    ret
-.resolved:
+    jc .done
 %ifdef CF_COMMAND_OVERLAYS
     call fat_stat
     jc .spool
@@ -1084,7 +1082,6 @@ native_open_file:
     mov di, U(cc_source)
     mov cx, EXEC_IMAGE_MAX
     call read_small_file
-    jc .done
     mov si, U(cc_source)
     ret
 %ifdef CF_COMMAND_OVERLAYS
@@ -1093,13 +1090,16 @@ native_open_file:
     ja .missing
     call stream_open
     jc .done
-    call [U(stream_read)]
+    mov bx, EXEC_HEADER
+    ; A header may span two chunks. Assemble it beyond the read buffer
+    ; and keep it intact while start_program packs the arguments.
+    mov di, U(root_buffer_a)+512
+    call stream_read_prefix_at
     jc .done
-    cmp cx, EXEC_HEADER
-    jb .missing
+    test bx, bx
+    jnz .missing
     cmp word [si+6], EXEC_HEAP_TAG
-    jne .missing
-    ret
+    je .done
 %endif
 .missing:
     stc

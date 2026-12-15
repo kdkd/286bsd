@@ -1,0 +1,36 @@
+EE(1)                   286BSD General Commands                   EE(1)
+
+NAME
+     ee - easy editor
+
+SYNOPSIS
+     ee [-eih] [+line] [file]
+
+DESCRIPTION
+     ee opens a text file in an ANSI terminal. Type to insert text and use
+     the arrow keys to move. Press Escape for the editor menu. Select
+     "leave editor" and then "save changes" to write the file and return
+     to the shell.
+
+     Ctrl-G   Go to the beginning of the current line.
+     Ctrl-C   Open the command prompt.
+     Ctrl-E   Search for text.
+     Ctrl-X   Repeat the search.
+
+     At the command prompt, type help to list commands. The command
+     "write file" writes a named file and "exit" leaves the editor.
+
+     -e       Insert tabs as tabs.
+     -i       Hide the keyboard reference at the top of the screen.
+     -h       Disable menu highlighting.
+     +line    Start at the given line number.
+
+     Files under /usr in the writable CF volume can be edited and saved.
+     Saving an existing file preserves its executable bit. To edit a file
+     from the system catalog, first copy it to a writable location.
+
+SEE ALSO
+     ed(1), vi(1)
+
+AUTHORS
+     Hugh Mahon wrote ee. This port uses the FreeBSD 2.2.8 version.

@@ -37,13 +37,16 @@ script_check_shebang:
 ; Return SI/CX, the end in DI, and any unused capacity in BX.
 stream_read_prefix:
     mov di, U(native_launch)
+; DI can select another destination outside the stream's read buffer.
+stream_read_prefix_at:
+    push di
 .read:
     push bx
     push di
     call [U(stream_read)]
     pop di
     pop bx
-    jc .done
+    jc .error
     jcxz .prefix
     cmp cx, bx
     jbe .copy
@@ -54,8 +57,10 @@ stream_read_prefix:
     test bx, bx
     jnz .read
 .prefix:
+    pop si
     mov cx, di
-    mov si, U(native_launch)
     sub cx, si
-.done:
+    ret
+.error:
+    pop si
     ret

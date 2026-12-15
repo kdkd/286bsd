@@ -80,8 +80,9 @@
     runs on the AT and modern hosts. Full `openssl speed` and an SSH
     client remain ports to investigate.
     [AES benchmark measurements](at-demo.md#measurements-on-the-ibm-at)
-12. Extend the familiar CLI tools. Investigate nano or Pico, JOE,
-    and rsync. The HTTP `fetch` client follows 301, 302, 303, 307 and 308
+12. Extend the familiar CLI tools. The optional Ash images include
+    FreeBSD's Easy Editor (`ee`). Investigate nano or Pico, JOE, and
+    rsync. The HTTP `fetch` client follows 301, 302, 303, 307 and 308
     redirects, including relative paths, queries, and authorities. It
     handles HTTP/1.1 chunked downloads and preserves named files after
     an incomplete transfer. Both paths ran on the IBM AT.

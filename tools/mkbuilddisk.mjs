@@ -687,6 +687,9 @@ function writeSourceTree(fd, {
       }
       records.push({ path: '/usr/bin/' + entry.name, kind: 7, content });
     }
+    if (records.some(entry => entry.path === '/usr/bin/ee')) {
+      file('ports/ee/ee.1', man + '/ee.1');
+    }
     if (records.some(entry => entry.path === '/usr/bin/locate')) {
       const paths = execFileSync(process.execPath, ['tools/rootfs.mjs', network ? '--paths-net' : '--paths'],
         { encoding: 'utf8' }).trimEnd().split('\n');
