@@ -1503,3 +1503,14 @@ at286% time ./bsdm4 < m4.in
 BSD m4 shell command
 wait status 9472
 real 0.38
+
+Three simultaneous Ash sessions on the IBM AT
+
+  10 ttyp0 R    ash
+  11 ttyp1 R    ash
+  12 ttyp2 R    ash
+Ash shell 2 kept violet
+Ash shell 1 kept amber
+Ash shell 3 kept indigo
+0 ne0 overruns
+0 ATA transfer errors

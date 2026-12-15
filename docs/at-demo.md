@@ -999,4 +999,9 @@ through `sysval`.
 The kernel recorded zero ATA transfer errors and NE2000 overruns.
 [Native process library](native-userland.md#compile-and-share-a-native-program)
 
+Three simultaneous Telnet sessions ran interactive Ash processes.
+Each process kept its own exported value while a fourth session listed
+all three in `ps`. The kernel recorded zero ATA transfer errors and
+NE2000 overruns at the end of the test.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
