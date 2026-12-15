@@ -15,9 +15,10 @@ DESCRIPTION
      supplementary group limit. OPEN_MAX includes descriptors 0 to 2.
      _POSIX_VERSION prints undefined.
 
-     For an existing path, LINK_MAX gives the link limit, PATH_MAX
-     gives path bytes including the null, and PIPE_BUF gives the
-     atomic pipe write limit.
+     For an existing path, LINK_MAX gives the link limit and NAME_MAX
+     gives the writable CF filename limit in bytes. PATH_MAX gives
+     path bytes including the null. PIPE_BUF gives the atomic pipe
+     write limit.
 
      Use -a to list system variables. Add a pathname for path limits.
 

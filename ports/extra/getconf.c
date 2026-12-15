@@ -30,15 +30,15 @@ static int system_values(char *name)
 
 static int is_path_value(char *name)
 {
-    return !strcmp(name, "LINK_MAX") || !strcmp(name, "PATH_MAX") ||
-        !strcmp(name, "PIPE_BUF");
+    return !strcmp(name, "LINK_MAX") || !strcmp(name, "NAME_MAX") ||
+        !strcmp(name, "PATH_MAX") || !strcmp(name, "PIPE_BUF");
 }
 
 static int path_values(char *name)
 {
     /* PATH_MAX includes the terminating null. PIPE_BUF is the atomic write limit. */
-    return show(name, "LINK_MAX", "1") || show(name, "PATH_MAX", "64") ||
-        show(name, "PIPE_BUF", "512");
+    return show(name, "LINK_MAX", "1") || show(name, "NAME_MAX", "56") ||
+        show(name, "PATH_MAX", "64") || show(name, "PIPE_BUF", "512");
 }
 
 static int error(char *message, char *operand)

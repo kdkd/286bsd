@@ -604,7 +604,8 @@ async function installWorkstation(image) {
     await command('man -w ident', '\r\n/usr/share/man/man1/ident.1\r\n');
     await command("printf 'define(\\140OS\\047, \\140i286\\047)dnl\\nOS\\n' | m4", '\r\ni286\r\n');
     await command("printf 'changequote([,])dnl\\ndefine([OS], [i286])dnl\\nOS\\n' | m4", '\r\ni286\r\n');
-    await command('getconf -a .', '\r\nLINK_MAX: 1\r\nPATH_MAX: 64\r\nPIPE_BUF: 512\r\n');
+    await command('getconf -a .', '\r\nLINK_MAX: 1\r\nNAME_MAX: 56\r\nPATH_MAX: 64\r\nPIPE_BUF: 512\r\n');
+    await command('getconf NAME_MAX /usr/tmp', '\r\n56\r\n');
     await command('getconf _POSIX_VERSION', '\r\nundefined\r\n');
     await command('getconf PATH_MAX /no-such-path', 'getconf: cannot read /no-such-path');
     await command('echo $?', '\r\n1\r\n');
