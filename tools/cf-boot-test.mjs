@@ -7187,6 +7187,9 @@ async function checkMakeIncludes(serial) {
       'RESULT=ready \\\n # end of assignment\nRESULT+=now\n' +
       'all:\n\t@echo $(RESULT) # recipe comment\n'],
     ['mk-padded', '# 286BSD make fragment used to test the total manifest length\n'.repeat(13)],
+    ['mk-inline-comments', 'VALUE=ready \\# literal #' + ' ignored'.repeat(256) + '\n' +
+      '.include "mk #.part"\nall:\n\t@echo $(VALUE) $(INCLUDED) # kept in recipe\n'],
+    ['mk #.part', 'INCLUDED=yes\n'],
     ['mk-at-limit', atLimit],
     ['mk-cli-limit', assignmentAtLimit],
     ['mk-comment-over-limit', atLimit + '\n'],
@@ -7217,6 +7220,8 @@ async function checkMakeIncludes(serial) {
     await command('make -f /spool/mk-comment-over-limit', '\r\nmanifest at limit\r\n');
     const preview = await command('make -f /spool/mk-comment-fragments -n', ' # recipe comment');
     assert.match(preview, /\r\necho ready +now # recipe comment\r\n/);
+    const compact = await command('make -f /spool/mk-inline-comments -n', 'kept in recipe');
+    assert.match(compact, /\r\necho ready # literal +yes # kept in recipe\r\n/);
     await command('make -f /spool/mk-cli-limit VALUE=overflow', 'make: manifest too large');
     await command('echo $?', '\r\n1\r\n');
     await command('make -f /spool/mk-cli-limit', '\r\nmanifest at limit\r\n');
@@ -12770,19 +12775,18 @@ try {
       await checkPreviousDirectory(command);
       await command('test -d /usr/tmp', prompt);
       await command('echo $?', '\r\n0\r\n');
-      // The allocation checks below fill every entry of the synthetic volume.
-      await command('rmdir /usr/tmp', prompt);
-      await command('echo $?', '\r\n0\r\n');
       const blocks = await command('df -k', '1K-blocks');
       assert.match(blocks, /\r\nramfs +6 +0 +6 +0% {2}\/tmp\r\n/);
-      assert.match(blocks, wide ? /\r\nusrfs +7168 +384 +6784 +6% {2}\/usr\r\n/ :
-        /\r\nusrfs +3584 +384 +3200 +11% {2}\/usr\r\n/);
+      assert.match(blocks, wide ? /\r\nusrfs +7168 +448 +6720 +7% {2}\/usr\r\n/ :
+        /\r\nusrfs +3584 +448 +3136 +13% {2}\/usr\r\n/);
     }
     if (wide) {
       if (shell) {
-        assert.match(await command('df -i', prompt), /\r\nusrfs +14336 +768 +13568 +6% +6 +106 +6% {2}\/usr\r\n/);
+        assert.match(await command('df -i', prompt), /\r\nusrfs +14336 +896 +13440 +7% +7 +105 +7% {2}\/usr\r\n/);
       } else await command('df', '/spool                6           106');
-      for (let file = 0; file < 104; file++) await command('touch /spool/f' + file, prompt);
+      // The split-shell startup occupies one entry with /usr/tmp.
+      const fillerFiles = shell ? 103 : 104;
+      for (let file = 0; file < fillerFiles; file++) await command('touch /spool/f' + file, prompt);
       if (shell) {
         await command('browse /spool', 'Enter Open', false);
         guest.stdin.write('\x1b[6~');
@@ -13386,8 +13390,10 @@ try {
     }
     await command('write /root/boot-proof native CF boot', prompt);
     await command('write /root/rc append /spool/startup boot-script', prompt);
+    await command('echo $?', '\r\n0\r\n');
     if (directories) await command('append /root/rc export PATH=/spool/projects', prompt);
     if (shell) await command('write /root/rc.local append /spool/startup local-script', prompt);
+    await command('echo $?', '\r\n0\r\n');
     assert.match(await command('sync', 'Disk generation '), /Disk generation [1-9]\d*/);
     await command('write /spool/calc.c int main(void){puts("large native program"); return 0', prompt);
     for (let term = 0; term < 590; term += 24) {

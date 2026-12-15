@@ -1,9 +1,8 @@
 # 286BSD command and build reference
 
-286BSD is a BSD-inspired operating system for the Intel 80286. FreeDOS can
-launch its COM loader, which switches the machine into protected mode
-and starts the kernel. Reset the machine to return to DOS. The CF build can
-also boot directly from a primary ATA master.
+286BSD boots on an Intel 80286 from FreeDOS or directly from a primary
+ATA disk. The loader starts the kernel in protected mode. Reset the
+machine to return to DOS.
 
 ## Quickstart
 
@@ -43,12 +42,11 @@ Telnet session on the physical machine.
 
 ## Build and boot
 
-NASM and Node.js build the system image. GNU Make drives the build.
-QEMU and DOSBox-X run the demos, and mtools adds the loader to a FreeDOS
-floppy image. See the [boot and memory layout](cf-storage.md#boot-and-memory-layout)
-for process sizes and how the kernel loads files from CF.
-The disk-loaded AT workstation can assemble both its own kernel and
-the network server kernel from source inside 286BSD. See the [native build instructions](rebuilding.md#assemble-the-at-kernel-from-source).
+Use DOSBox-X for 80286 CPU tests and mtools to copy the loader to a
+FreeDOS floppy. [Boot and memory layout](cf-storage.md#boot-and-memory-layout)
+
+The CF workstation can assemble its own kernel and the server kernel.
+[Native build instructions](rebuilding.md#assemble-the-at-kernel-from-source)
 
 The workstation image from the archive boots with `run-cf`.
 
@@ -479,18 +477,13 @@ for decimal bytes from a pipe. Both formats omit address columns.
 the console and every logged-in Telnet session. At the CF root console,
 `shutdown -h now` warns users and halts. `shutdown -r +1` warns users
 and reboots after one minute. Ctrl-C cancels a countdown.
-`w` reports live
-sessions and their login and idle times. On disk-loaded CF builds it
-shows the foreground command, or `idle` at the prompt.
-Use `w USER` to select one account and `w -h` to omit headings.
-On disk-loaded systems, `w` shows the UTC login time and seconds since
-the last terminal input. `last` lists the twelve most recent login records.
-On disk-loaded CF builds, `last USER ...` selects accounts.
-Use `last -n NUMBER` to limit the number of matching rows.
-On disk-loaded CF builds, these records survive reboot. An unfinished
-session from an earlier boot is marked `previous boot`. Times are UTC.
-Older records and records made without a working clock show seconds after
-boot.
+On CF, `w` shows login time in UTC, idle seconds, and the foreground
+command or `idle`. Use `w USER` to select an account and `w -h` to omit
+headings. `last` shows the twelve most recent logins. CF builds preserve
+login history across reboot and mark unfinished sessions `previous boot`.
+Use `last USER ...` to select accounts or `last -n NUMBER` to set the
+row limit. Older records and records made without a working clock show
+seconds after boot.
 On the disk-loaded shell, `ps -p PID` selects one process, and
 `ps aux` adds the account name and accumulated CPU time. Both `ps`
 and `jobs` show the executable name of native programs, including

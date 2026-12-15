@@ -365,8 +365,9 @@ Use `.include "FILE"` to load a fragment relative to the including
 Makefile. A command-line assignment such as `make CC=cc all` overrides
 manifest and environment values. Put assignments before the target and
 quote values containing spaces. The manifest, fragments and assignments
-must fit in 1,271 bytes together. Full-line comments count as line
-breaks when fragments are combined. Recipe lines stay intact.
+must fit in 1,271 bytes together. If a file exceeds the read buffer,
+`make` skips full-line comments and unquoted, unescaped comments on
+rules and assignments. Recipe and directive lines keep their text.
 A trailing backslash joins rule or assignment lines, and `#`
 starts a comment on those lines unless escaped. Use `make -n` to preview
 the commands that would run or `make -s` to run recipes without echoing

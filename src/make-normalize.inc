@@ -7,6 +7,8 @@
 %define MAKE_PATH_BYTES (1 << MAKE_PATH_SHIFT)
 %define MAKE_LINE_TEXT 1
 %define MAKE_LINE_COMMENT 2
+%assign MAKE_LINE_ESCAPE 3
+%assign MAKE_LINE_VERBATIM 4
 
 make_include_line equ cc_source+(MAKE_INCLUDE_DEPTH+1)*MAKE_SOURCE_FRAME
 make_include_path equ make_include_line+LINE_MAX+1
@@ -590,8 +592,8 @@ make_read_manifest:
     pop word [U(make_condition_depth)]
     ret
 
-; Retry an oversized file while discarding full comment lines. Keep their
-; newlines so they still terminate a continued rule. Leave recipes intact.
+; Retry oversized files without comment text. Keep newlines and preserve
+; recipe and directive text for their own parsers.
 make_compact_manifest:
     push di
     call stream_open
@@ -611,13 +613,19 @@ make_compact_manifest:
     pop bx
     pop bp
     jc .done
-    jcxz .end
+    test cx, cx
+    jnz .byte
+    jmp .end
 .byte:
     lodsb
     test al, al
     jz .end
     cmp bl, MAKE_LINE_COMMENT
     je .comment
+    cmp bl, MAKE_LINE_TEXT
+    je .text
+    cmp bl, MAKE_LINE_ESCAPE
+    je .escaped
     test bl, bl
     jnz .emit
     cmp al, '#'
@@ -638,6 +646,38 @@ make_compact_manifest:
     rep stosb
     pop cx
     mov al, bh
+    xor bh, bh
+    mov bl, MAKE_LINE_VERBATIM
+    cmp al, 9
+    je .emit
+    cmp al, '.'
+    je .emit
+    cmp al, '-'
+    je .emit
+    mov bl, MAKE_LINE_TEXT
+.text:
+    cmp al, 92
+    je .escape
+    test bh, bh
+    jz .unquoted
+    cmp al, bh
+    jne .emit
+    xor bh, bh
+    jmp .emit
+.unquoted:
+    cmp al, '#'
+    je .begin_comment
+    cmp al, '"'
+    je .quote
+    cmp al, 39
+    jne .emit
+.quote:
+    mov bh, al
+    jmp .emit
+.escape:
+    mov bl, MAKE_LINE_ESCAPE
+    jmp .emit
+.escaped:
     mov bl, MAKE_LINE_TEXT
 .emit:
     cmp di, bp
@@ -648,7 +688,8 @@ make_compact_manifest:
     xor bx, bx
     xor dx, dx
 .next:
-    loop .byte
+    dec cx
+    jnz .byte
     jmp .chunk
 .space:
     cmp dx, MAKE_MANIFEST_MAX

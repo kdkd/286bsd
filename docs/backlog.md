@@ -207,9 +207,9 @@
   The platform here-document writes embedded backticks as text.
   A 12 KiB variable table and 2,047-byte function bodies let it define
   `ac_cache_dump`, `ac_dump_debugging_info`, and `ac_exit_trap`.
-  It reaches the generated C compiler probes before hitting the
-  continued assignment limit. The exit trap's shell probes also
-  need work.
+  It reaches the declarations for the generated compiler probes before
+  hitting the continued assignment limit. The exit trap's shell probes
+  also need work.
 - Evaluate rsync and a small OpenSSL build after the toolchain can link
   larger programs. Measure cryptography and transfers on a physical 286.
 - Test DOS memory reclamation on physical AT systems with resident
