@@ -920,4 +920,20 @@ matching the host output. Its in-place mode preserved execute permission
 and kept an exact backup. The guest removed the test files afterward.
 [BSD m4](../ports/m4/README.md) and [BSD indent](../ports/indent/README.md)
 
+The ZEI update booted `ZEINET.COM /B:9600 /I:ZEINEW.IMG` from release
+build `7879f51`. FreeDOS verified the update archive and copied the
+writable files. The ZEH and ZEG boot pairs remain available on the card.
+DHCP restored the lease, the clock was one second behind the serial
+bridge, and HTTP returned the previous 422-byte home page.
+
+A Telnet guest ran a 43,653-byte executable directly and through
+`execl`. It returned status 42 both times. On the 6 MHz AT, the
+FreeBSD 2.2.8 `yacc` produced the classic split parser, header, and
+state report in 33.58 seconds, with each file matching the host
+reference checksum. It generated the compact native C parser in
+13.22 seconds. The AT compiled that parser with `cc` in 2.89 seconds,
+then evaluated arithmetic expressions and rejected a syntax error.
+The kernel recorded zero ATA transfer errors and NE2000 overruns
+during the test. [BSD yacc](../ports/yacc/README.md)
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)

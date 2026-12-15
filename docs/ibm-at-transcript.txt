@@ -1337,3 +1337,47 @@ at286% ./denied
 sh: permission denied
 at286% echo $?
 126
+
+IBM AT serial console after the ZEI update
+
+C:\>ZEINET.COM /B:9600 /I:ZEINEW.IMG
+rootfs: ZEINEW.IMG on DOS CF, read-only files loaded on demand
+at286% cat /etc/build-id
+286BSD base source SHA-256 895f8fcb52998680f661798ba5d1e0f93ff977385208033af6396bf988637662
+
+Telnet guest working in /usr/tmp/zei-yacc
+
+at286% wc -c yacc wide-code
+42878 yacc
+43653 wide-code
+86531 total
+at286% ./wide-code verify
+Wide executable checked 5483008
+at286% echo $?
+42
+at286% ./replace ./wide-code
+Wide executable checked 5483008
+at286% echo $?
+42
+at286% time ./yacc -dlrv -b split calc.y
+real 33.58
+at286% cksum split.tab.c split.code.c split.tab.h split.output
+4221830265 4348 split.tab.c
+3158252172 7794 split.code.c
+1854235271 19 split.tab.h
+3240168656 1309 split.output
+at286% time ./yacc -Ndv -b calc calc.y
+real 13.22
+at286% cksum calc.tab.c
+471575205 3365 calc.tab.c
+at286% time cc -o calc calc.tab.c
+cc: wrote calc
+real 2.89
+at286% echo '1+2*3' | ./calc
+7
+at286% echo '(2+3)*4' | ./calc
+20
+at286% echo 3+ | ./calc
+syntax error
+at286% echo $?
+1
