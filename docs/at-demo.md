@@ -1179,10 +1179,23 @@ zero transfer errors.
 
 On the 6 MHz AT, FreeDOS wrote its initial register frame starting at
 offset `0xffe6` of a newly loaded COM program. The first loader for
-the `39ae3895` release extended through `0xfff1`, so that frame overwrote the
-end of its root signature. The 65,212-byte loader reserves 64 bytes
+the `39ae3895` release extended through `0xfff1`, so that frame
+overwrote the end of its root signature. The 65,212-byte loader reserves 64 bytes
 for the startup stack and booted the same CF image with
 `ZESNET.COM /B:9600 /I:ZERNEW.IMG`. The earlier ZEQ boot pair remains on
 the card. QEMU reproduced the failure and booted with the same fix.
+
+The AT obtained a DHCP lease and set its clock within one second of
+the serial bridge. It served the demo page over HTTP. On the serial
+console, `subcc -E sample.c | grep struct` returned the preprocessed
+declarations. Compiling a split object took 8.62 seconds and linking
+it took 23.34 seconds. The program printed its message and returned
+42, with zero ATA transfer errors.
+
+A Telnet guest built `nc` from commit `31ce2af9` in 2.85 seconds. It
+received the peer's last message, sent five bytes after the peer
+closed its write side, and exited with status 0. With `-w 1`, it
+exited with status 1 after 1.23 seconds when the peer stayed silent.
+The ATA error count stayed at zero.
 
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
