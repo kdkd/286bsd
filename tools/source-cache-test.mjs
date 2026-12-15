@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { sectorBytes, sourceLba } from './cf-layout.mjs';
 
 const source = '/usr/src/ports/extra/httpd.c';
 const commands = [
@@ -69,4 +72,27 @@ export async function verifySourceCache(run) {
     ' without it. Remount invalidates cached sectors, writes stay current, and the image falls back at 1 MiB.');
   console.log('The shell overlay cache uses 192 KiB and starts with 3,648 KiB of extended RAM.');
   console.log('With 3,712 KiB of extended RAM, the optional source index uses the next 64 KiB bank.');
+}
+
+export async function verifySourceCatalog(run, image) {
+  const path = '/usr/src/tools/ia16-utsname.inc';
+  const header = sourceLba * sectorBytes;
+  const recordBytes = 64;
+  const cacheCapacity = 65536 / recordBytes;
+  const count = image.readUInt16LE(header + 20);
+  let index = cacheCapacity;
+  for (; index < count; ++index) {
+    const nameAt = header + sectorBytes + index * recordBytes + 1;
+    if (image.subarray(nameAt, nameAt + 58).toString('ascii').split('\0')[0] === path) break;
+  }
+  assert.ok(index < count, 'The test pathname must be beyond the 64 KiB cache');
+  const source = readFileSync('tools/ia16-utsname.inc', 'ascii').replace(/\r?\n/g, '\r\n');
+  const checksum = execFileSync('cksum', { input: source, encoding: 'ascii' }).trim();
+  for (const [variant, ram] of [['stock', '1M'], ['cached', '8M']]) {
+    const output = await run(variant, ram, ['srcmount', 'cksum ' + path, 'vmstat -s']);
+    assert.ok(output.includes(`Mounted read-only /usr/src overlay, ${count} entries`), output);
+    assert.ok(output.includes(`${checksum} ${path}\r\n`), output);
+    assert.match(output, /0 ATA transfer errors/);
+  }
+  console.log(`Verified source record ${index} of ${count} with and without the index cache.`);
 }

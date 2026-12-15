@@ -21,6 +21,7 @@ export const rootBankSectors = define('CF_ROOT_BANK_SECTORS');
 export const rootSourceLba = define('CF_ROOT_SOURCE_LBA');
 export const sourceLba = define('SRCFS_LBA');
 export const sourceDiskSectors = define('SRCFS_DISK_SECTORS');
+export const sourceRecordLimit = define('SRCFS_MAX');
 export const sourceBackedRootFiles = ['/sbin/shutdown', '/usr/share/games/banner.font',
   '/usr/share/man/man1/awk.1', '/usr/share/man/man1/cron.1', '/usr/share/man/man1/fetch.1',
   '/usr/share/man/man1/jot.1', '/usr/share/man/man1/m4.1',

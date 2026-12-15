@@ -18,7 +18,7 @@ import {
 import { overlayFiles } from './cf-repack.mjs';
 import { makeZStory, storyTitle, storyLine, storySignal } from './z-story.mjs';
 import { decodeUu } from './uu.mjs';
-import { verifySourceCache } from './source-cache-test.mjs';
+import { verifySourceCache, verifySourceCatalog } from './source-cache-test.mjs';
 
 const [, , freedos, qemu = 'qemu-system-i386', network = '0', releaseDir] = process.argv;
 assert.ok(freedos, 'Pass the FreeDOS boot floppy image');
@@ -29,6 +29,7 @@ const nativeXtide = process.env.BSD286_TEST_NATIVE_XTIDE === '1';
 const nativeNetAdmin = process.env.BSD286_TEST_NATIVE_NET_ADMIN === '1';
 const nativeServerShell = process.env.BSD286_TEST_NATIVE_SERVER_SHELL === '1';
 const sourceCache = process.env.BSD286_TEST_SOURCE_CACHE === '1';
+const sourceCatalog = process.env.BSD286_TEST_SOURCE_CATALOG === '1';
 const relocateResident = process.env.BSD286_TEST_RESIDENT_RELOCATION === '1';
 const nativeNetStore = nativeNetAdmin || process.env.BSD286_TEST_NATIVE_NET_STORE === '1';
 const spoolPack = process.env.BSD286_TEST_SPOOLPACK === '1';
@@ -312,7 +313,7 @@ async function checkSourceCache() {
   run('mcopy', ['-i', fatImage, image, '::']);
   run('mcopy', ['-i', fatImage, 'build/286BSDCF-SPLIT.COM', '::STOCK.COM']);
   run('mcopy', ['-i', fatImage, loader, '::CACHED.COM']);
-  await verifySourceCache(async (variant, ram, commands) => {
+  const probe = async (variant, ram, commands) => {
     const startup = textFile('AUTOEXEC.BAT', [
       '@echo off', 'CTTY COM1', `C:\\${variant.toUpperCase()}.COM /B:9600 /I:${imageName}`,
     ]);
@@ -324,7 +325,9 @@ async function checkSourceCache() {
     }, ram, disk, false, false);
     console.log(`Booted the ${variant} DOS loader with ${ram} RAM`);
     return transcript.join('\n');
-  });
+  };
+  if (sourceCatalog) await verifySourceCatalog(probe, readFileSync(image));
+  else await verifySourceCache(probe);
 }
 
 async function checkNativeKernel() {

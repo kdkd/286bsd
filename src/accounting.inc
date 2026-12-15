@@ -612,7 +612,7 @@ memory_accounting:
     add cx, RAM_CACHE_KIB
 .ram_reported:
 %elifdef CF_SRC_CACHE
-    cmp byte [src_index_available], 0
+    cmp word [src_index_limit], byte 0
     je .ram_reported
     add cx, 64
 .ram_reported:

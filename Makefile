@@ -433,7 +433,7 @@ test-ram-cache:
 	    $(NODE) tools/ram-cache-test.mjs "$(QEMU)" "$$scratch/disk.img" "$(RAM_KIB)"
 
 
-.PHONY: test-source-cache dos-cf-source-cache dos-cf-xtide-source-cache
+.PHONY: test-source-cache test-source-catalog dos-cf-source-cache dos-cf-xtide-source-cache
 
 build/286SRCCF.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-cf-split.inc | build
 	$(NASM) -DNE2K_BASE=$(NE2K_BASE) -DCF_ROOT=1 -DCF_SPLIT_SHELL=1 -DCF_SRC_CACHE=1 \
@@ -468,6 +468,10 @@ test-source-cache:
 	    $(MAKE) dos-cf-source-cache DISK="$$scratch/286NET.IMG" && \
 	    cp build/dos-src-cache/286NET.COM "$$scratch/286NET.COM" && \
 	    BSD286_TEST_SOURCE_CACHE=1 $(MAKE) test-dos-cf CF_NET=1 DOS_RELEASE_DIR="$$scratch"
+
+test-source-catalog:
+	@test -n "$(FREEDOS_IMG)" || { echo "Set FREEDOS_IMG to a bootable FreeDOS floppy image."; exit 1; }
+	$(NODE) tools/source-catalog-test.mjs "$(FREEDOS_IMG)" "$(QEMU)" "$(MAKE)"
 
 run-cf:
 	$(QEMU) $(QEMU_CF) $(if $(filter 1,$(CF_NET)),$(QEMU_NET)) \

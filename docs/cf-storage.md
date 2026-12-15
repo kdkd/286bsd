@@ -37,11 +37,12 @@ installed root files are from an earlier build. The partition
 also provides the source overlay, snapshots, and swap. The disk-loaded
 shell mounts the source catalog during startup. `mount` lists it at
 `/usr/src` as read-only. `srcmount` can reload it.
-The kernel reads the source index a sector at a time using a 512-byte
-cache in conventional memory. Shell commands and native programs search
-new indexes by pathname order. Directory listings start at the indexed
-prefix and read its matching records. Native directory streams also use
-the index and can list the packaged programs under `/usr/bin`.
+The CF source index holds up to 2,048 records. The kernel reads it a
+sector at a time using a 512-byte cache in conventional memory. Shell
+commands and native programs search new indexes by pathname order.
+Directory listings start at the indexed prefix and read its matching
+records. Native directory streams use the same index to list the
+packaged programs under `/usr/bin`.
 Selected manuals for optional programs also use the source index.
 They keep their usual paths under `/usr/share/man` and open with `man`.
 The split CF build shares four data cache slots among source files,
@@ -284,17 +285,20 @@ its local and static values and the position of an open file.
 The optional server cache loads each source index sector when a lookup
 first uses it. Repeated source-tree walks and file lookups can reuse
 these sectors. In a FreeDOS boot with 8 MiB in QEMU, a repeated source
-tree walk took 24 ATA reads with the cache and 119 with the stock
-loader. A repeated file checksum took 15 reads with the cache and 21
+tree walk took 26 ATA reads with the cache and 133 with the stock
+loader. A repeated file checksum took 16 reads with the cache and 22
 with the stock loader. File data also loads on demand.
 
 ```sh
 make dos-cf-source-cache
 make test-source-cache FREEDOS_IMG=/path/to/x86BOOT.img
+make test-source-catalog FREEDOS_IMG=/path/to/x86BOOT.img
 ```
 
 With working A20 and at least 3,712 KiB of extended RAM, the optional
 source index cache uses a 64 KiB bank above the shell overlay cache.
+It covers the first 1,024 records. Later records use the conventional
+memory cache.
 `top -b` counts the bank as kernel memory. `srcmount` discards the
 cached sectors. The standard one-sector lookup works with less RAM or
 when a cache fill fails. `make test-source-cache` checks both memory

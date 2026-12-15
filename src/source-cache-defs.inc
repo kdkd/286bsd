@@ -54,7 +54,7 @@
     je %%resume
     cmp word [boot_extended], SRC_CACHE_MIN
     jb %%resume
-    inc byte [src_index_available]
+    mov word [src_index_limit], SRCFS_CACHED_RECORDS
 %%resume:
 %endif
 %endmacro

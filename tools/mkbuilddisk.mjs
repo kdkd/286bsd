@@ -5,7 +5,7 @@ import {
   bootLba, bootMagic, bootMax, checksumOffset, checksumWords, generationOffset,
   groupCount, groupSectors, rootLba, rootSourceLba, sectorBytes, spoolDirectoryMagic, spoolLba,
   networkStore, netCatalogLba, netEditorLba, netRuntimeLba, shellBinary, shellEnd, shellLayoutMagic, shellLayoutOffset, shellLba, shellMagic,
-  shellStoreLayout, sourceBackedRootFiles, sourceDiskSectors, sourceLba,
+  shellStoreLayout, sourceBackedRootFiles, sourceDiskSectors, sourceLba, sourceRecordLimit,
   spoolMagic, spoolWideMagic, volumeSectors, sourceVolumeSectors, splitVolumeSectors,
   wideGroupCount, wideVolumeSectors, maxVolumeSectors, terminalCount, volumeMagic,
   vtSwapGeometryOffset, vtSwapLba, vtSwapMagic, workerDescriptors,
@@ -693,7 +693,7 @@ function writeSourceTree(fd, {
   const sectorBase = forDos ? sourceLba : 0;
   const sectorLimit = forDos ? sourceLba + (compact ? 127 : 254) : mainLimit;
   const recordSize = 64;
-  const recordLimit = forDos ? 256 : 1024;
+  const recordLimit = forDos ? 256 : sourceRecordLimit;
   if (records.length > recordLimit) {
     throw new Error(`Source volume needs ${records.length} records and can hold ${recordLimit}`);
   }

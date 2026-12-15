@@ -1,7 +1,6 @@
 ; Read-only source volume on the marked disk or staged by DOS. Cache one
 ; index sector in conventional memory and read record data on demand.
 %define SRCFS_EXTRA_LBA 1152
-%define SRCFS_MAX 1024
 %ifdef CF_COMMAND_OVERLAYS
     %ifndef CF_READ_ONLY_CACHE
         %define CF_CACHE_SOURCE_SECTORS 1
@@ -660,8 +659,8 @@ src_vfs_position:
 ; SI is a checked record number. Return ES:SI at the cached record.
 src_record_address:
 %ifdef CF_SRC_CACHE
-    cmp byte [src_index_available], 0
-    jnz src_cached_record
+    cmp si, [src_index_limit]
+    jb src_cached_record
 %endif
 src_single_record:
     mov ax, STORE_SEG
@@ -704,7 +703,7 @@ src_cached_record:
     shr bx, 3
     mov cl, dl
     and cl, 7
-    mov ah, 1
+    mov ax, 0x0120              ; Mask base in AH, ATA read command in AL.
     shl ah, cl
     test [src_index_map+bx], ah
     jnz .ready
@@ -714,7 +713,6 @@ src_cached_record:
     shl di, 9
     add dx, SRCFS_LBA+1
     mov cx, 1
-    mov al, 0x20
     call src_transfer
     pop ax
     pop bx
@@ -722,8 +720,7 @@ src_cached_record:
     or [src_index_map+bx], ah
 .ready:
     popa
-    shl si, 6
-    clc
+    shl si, 6                   ; A cached ordinal is below 1024, clearing CF.
     ret
 .failed:
     popa
@@ -793,14 +790,14 @@ src_transfer:
 %endif
 
 %ifdef CF_SRC_CACHE
-src_index_available db 0
+src_index_limit dw 0
 %endif
 src_magic db "286BSD-SRCFS-v",0
 src_magic_end:
 
 %macro srcfs_bss 0
 %ifdef CF_SRC_CACHE
-src_index_map resb SRCFS_MAX/64
+src_index_map resb SRCFS_CACHED_RECORDS/64
 %endif
 src_count resw 1
 src_mount_state_end:
