@@ -307,7 +307,9 @@ async function checkCompress(command) {
   await command('gzip -k tar-src/item', 'gzip: cannot create tar-src/item.gz');
   await command('echo $?', '\r\n1\r\n');
   await command('gzip -c tar-src/item | cmp -s - tar-src/item.gz && echo gzip-preserved', '\r\ngzip-preserved\r\n');
-  const members = await command('gzip -c tar-src/item tar-src/item | uuencode both.gz', 'begin 644 both.gz');
+  await command('gzip -c tar-src/item tar-src/item > tar-src/both.gz');
+  await command('echo $?', '\r\n0\r\n');
+  const members = await command('uuencode tar-src/both.gz both.gz', 'begin 644 both.gz');
   const item = gunzipSync(decodeUu(await command('uuencode tar-src/item.gz item.gz', 'begin 644 item.gz'), 'item.gz'));
   assert.deepEqual(gunzipSync(decodeUu(members, 'both.gz')), Buffer.concat([item, item]));
   await command('rm -r tar-src');

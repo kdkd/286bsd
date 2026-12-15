@@ -809,4 +809,11 @@ an unsigned file-scope `char` wraps from 255 to zero. The retained Lua
 example ran, a guest logged in over Telnet, and HTTP returned the same
 home page. The ATA transfer error and NE2000 overrun counters were zero.
 
+On this build, a Telnet guest downloaded and compiled the updated
+`gzip`. It compressed 12 KiB of documentation in 9.01 seconds with
+`gzip -k` and encoded two copies as separate members in 17.66 seconds.
+Both archives matched the checksums of the host-generated files. The
+input and the first archive remained intact when the guest repeated
+the named compression command.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
