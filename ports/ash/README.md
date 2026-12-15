@@ -24,7 +24,7 @@ license to the CF card. For example, after placing the executable at
 ```
 
 The interactive prompt supports echo and backspace. The port uses the
-kernel's ten file descriptors and supports the exit trap. The kernel
+kernel's ten file descriptors and supports `command -v` and the exit trap. The kernel
 has no user signal handlers or terminal process groups. Use the
 resident login shell for the commands built into 286BSD.
 

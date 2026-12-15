@@ -453,3 +453,103 @@
  }
  #endif
  
+--- a/eval.c
++++ b/eval.c
+@@ -650 +650,2 @@
+-			(cmdentry.u.index == BLTINCMD)) {
++			(cmdentry.u.index == BLTINCMD) &&
++			(argc < 2 || !equal(argv[1], "-v"))) {
+@@ -859,0 +861,12 @@
++	int status = 0;
++
++	if (argc > 1) {
++		argv += 2;
++		if (*argv && equal(*argv, "--"))
++			argv++;
++		if (!*argv)
++			return 2;
++		while (*argv)
++			status |= commandv(*argv++);
++		return status;
++	}
+--- a/exec.c
++++ b/exec.c
+@@ -358,0 +359,39 @@
++
++
++/* Reconstruct the PATH entry selected by find_command. */
++STATIC char *
++command_path(char *name, int index)
++{
++	char *path = pathval();
++	char *fullname;
++
++	do {
++		fullname = padvance(&path, name);
++		stunalloc(fullname);
++	} while (--index >= 0);
++	return fullname;
++}
++
++STATIC int
++command_file(char *name, const struct stat *info)
++{
++	int fd;
++
++	if ((info->st_mode & 0777) && !(info->st_mode & 0111))
++		return 0;
++	if (info->st_size)
++		return 1;
++
++	/* The resident shell advertises builtins as zero-length paths. */
++	fd = open(name, O_RDONLY);
++	if (fd < 0)
++		return 0;
++	close(fd);
++	return 1;
++}
++
++int
++commandv(char *name)
++{
++	struct cmdentry entry;
++	struct stat info;
+@@ -359,0 +399,15 @@
++	if (strchr(name, '/')) {
++		if (stat(name, &info) < 0 || !S_ISREG(info.st_mode) ||
++		    !command_file(name, &info))
++			return 1;
++	} else {
++		find_command(name, &entry, 0);
++		if (entry.cmdtype == CMDUNKNOWN)
++			return 1;
++		if (entry.cmdtype == CMDNORMAL)
++			name = command_path(name, entry.u.index);
++	}
++	out1str(name);
++	out1c('\n');
++	return 0;
++}
+@@ -365,4 +418,0 @@
+-	int index;
+-	char *path;
+-	char *name;
+-
+@@ -370,7 +420 @@
+-		index = cmdp->param.index;
+-		path = pathval();
+-		do {
+-			name = padvance(&path, cmdp->cmdname);
+-			stunalloc(name);
+-		} while (--index >= 0);
+-		out1str(name);
++		out1str(command_path(cmdp->cmdname, cmdp->param.index));
+@@ -492 +536 @@
+-		if ((statb.st_mode & 0777) && !(statb.st_mode & 0111))
++		if (!command_file(fullname, &statb))
+--- a/exec.h
++++ b/exec.h
+@@ -61,0 +62 @@
++int commandv(char *);
+@@ -70,0 +72 @@
++int commandv();

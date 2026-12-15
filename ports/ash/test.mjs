@@ -15,6 +15,12 @@ for (const [name, content] of [
   ['ash-test.sh', `for item in first second; do
     echo "loop $item"
 done
+command -v echo || exit 25
+command -v uname >/usr/ash-path || exit 26
+read value </usr/ash-path
+test "$value" = /usr/bin/uname || exit 27
+if command -v no-such-ash-command; then exit 28; fi
+echo command lookup passed
 echo 286 | (read value; echo "pipe $value")
 case "$(echo case-data)" in
     case-data) echo command substitution passed ;;
@@ -115,7 +121,7 @@ assert.match(output, /\r\nfirst shell\r\n/);
 assert.match(output, /\r\nsecond shell\r\n/);
 assert.match(output, /\r\nnative process library passed\r\n/);
 assert.match(output, /\r\n286BSD at286 ([0-9.]+) 286BSD \1 #0: AT GENERIC i286\r\n/);
-assert.match(output, /\r\nloop first\r\nloop second\r\npipe 286\r\ncommand substitution passed\r\n/);
+assert.match(output, /\r\nloop first\r\nloop second\r\necho\r\ncommand lookup passed\r\npipe 286\r\ncommand substitution passed\r\n/);
 assert.match(output, /\r\none\r\nchild-environment\r\nnative exit 42\r\n/);
 assert.match(output, /\r\n\/usr\r\nexit trap\r\n/);
 assert.match(output, /\r\nplain\r\n/);
