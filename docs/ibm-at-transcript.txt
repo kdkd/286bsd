@@ -1437,3 +1437,41 @@ Patchbay complete.
 real 2.12
 at286% echo $?
 0
+
+IBM AT serial console after the ZEK update
+
+C:\>ZEKNET.COM /B:9600 /I:ZEKNEW.IMG
+rootfs: ZEKNEW.IMG on DOS CF, read-only files loaded on demand
+at286% cat /etc/build-id
+286BSD base source SHA-256 8ead7707d5c649b6b7b2df0947cdb4d77f57087bc9ccda399d0d4f73ec8f0183
+
+Telnet guest running the Almquist shell on the 6 MHz IBM AT
+
+at286% time ./ash ash-demo.sh
+loop BSD
+loop 286
+pipe 286
+command substitution passed
+execve
+child-environment
+native exit 42
+Almquist shell passed
+real 0.50
+at286% ./ash -i
+$ echo interactive
+interactive
+$ exit
+at286% vmstat -s
+33160 clock interrupts
+3599 context switches
+74309 system calls
+0 PIC strays
+0 ne0 overruns
+3717 ATA sectors read
+630 ATA sectors written
+0 ATA transfer errors
+
+at286% which ash
+/usr/local/bin/ash
+at286% ash -c 'echo Almquist shell installed'
+Almquist shell installed

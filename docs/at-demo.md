@@ -966,4 +966,20 @@ A guest downloaded the Patchbay puzzle source and compiled it on the
 terminal program took 2.12 seconds. The final board reached all 16
 tiles with zero open ends.
 
+The ZEK update booted `ZEKNET.COM /B:9600 /I:ZEKNEW.IMG` from release
+build `659987f`. FreeDOS verified the new image and migrated the writable
+files. The ZEI and ZEJ boot images remain on the card. DHCP restored the
+lease, the clock was two seconds behind the serial bridge, and HTTP
+returned the same 422-byte home page.
+
+A Telnet guest downloaded the 41,784-byte Almquist shell and built a C
+test program on the AT. The shell ran a pipeline, command substitution,
+redirection, and a here document. The C child read an exported variable
+through `execve` and returned status 42. The script took 0.50 seconds.
+The interactive prompt echoed and erased characters as expected. The
+kernel recorded zero ATA transfer errors and NE2000 overruns.
+The verified shell is installed at `/usr/local/bin/ash` and can be
+started with `ash -i`. Its license files are in `/usr/local/share/ash`.
+[Almquist shell port](../ports/ash/README.md)
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
