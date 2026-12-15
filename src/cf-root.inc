@@ -83,6 +83,16 @@ cf_root_boot:
 %endif
     cmp word [di+14], 0
     jne .size_ok
+%ifdef CF_RECLAIM_ROOT_PROBE
+    ; The spool and source mounts select their layouts from this limit.
+    ; Bound I/O by the actual partition instead of a legacy image size.
+    mov al, [di+13]
+    cmp al, ch
+    jae .size_ok
+    cmp al, CF_VOLUME_SECTORS/256
+    jb .missing
+    mov ch, al
+%else
     mov al, [di+13]
     cmp al, ch
     jae .size_ok
@@ -112,6 +122,7 @@ cf_root_boot:
     mov ch, CF_VOLUME_SECTORS/256
     cmp al, ch
     jb .missing
+%endif
 .size_ok:
     mov [cf_limit], cx
     mov ax, [di+8]
@@ -184,6 +195,9 @@ cf_root_boot:
     call cf_file_mount
     jc .missing
     jmp .verify
+%endif
+%ifdef CF_RECLAIM_ROOT_PROBE
+cf_root_boot_end:
 %endif
 
 %ifdef CF_COMMAND_OVERLAYS

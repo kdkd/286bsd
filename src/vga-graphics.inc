@@ -511,8 +511,7 @@ vga_mode13:
     %error VGA register table size mismatch
 %endif
 
-%macro vga_graphics_bss 0
-vga_graphics resb 1
+%macro vga_session_bss 0
 vga_owner resb 1
 vga_desk_refresh resb 1
 vga_desk_palette resb 1

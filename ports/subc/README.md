@@ -87,7 +87,8 @@ The initial seed uses the host C compiler and NASM. The in-guest rebuild
 uses SubC and the 286BSD assembler.
 
 `make subc-self` leaves the seed and its source in `build/subc-self`.
-On a raw CF server with at least 4,672 KiB of extended memory, copy
+On a raw CF server or a split FreeDOS build with at least 4,672 KiB of
+extended memory, copy
 `subc`, `SubCmakefile`, `link-subc.s`, both `.inc` files, and the files
 from `src` into a writable working directory. Install the headers from
 `include` under `/usr/local/share/subc/include`. In the working directory,

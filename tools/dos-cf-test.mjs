@@ -29,6 +29,7 @@ const nativeXtide = process.env.BSD286_TEST_NATIVE_XTIDE === '1';
 const nativeNetAdmin = process.env.BSD286_TEST_NATIVE_NET_ADMIN === '1';
 const nativeServerShell = process.env.BSD286_TEST_NATIVE_SERVER_SHELL === '1';
 const sourceCache = process.env.BSD286_TEST_SOURCE_CACHE === '1';
+const splitCompiler = process.env.BSD286_TEST_DOS_SPLIT;
 const sourceCatalog = process.env.BSD286_TEST_SOURCE_CATALOG === '1';
 const relocateResident = process.env.BSD286_TEST_RESIDENT_RELOCATION === '1';
 const nativeNetStore = nativeNetAdmin || process.env.BSD286_TEST_NATIVE_NET_STORE === '1';
@@ -328,6 +329,33 @@ async function checkSourceCache() {
   };
   if (sourceCatalog) await verifySourceCatalog(probe, readFileSync(image));
   else await verifySourceCache(probe);
+}
+
+async function checkDosSplit() {
+  assert.ok(net && releaseDir, 'Pass the FreeDOS split server build directory');
+  for (const name of ['subc', 'subc-286.inc']) {
+    run(process.execPath, ['tools/cfspool.mjs', 'put', image, name, join(splitCompiler, name)]);
+  }
+  run(process.execPath, ['tools/cfspool.mjs', 'put', image, 'sample.c', 'ports/subc/example.c']);
+  const startup = textFile('AUTOEXEC.BAT', [
+    '@echo off', 'CTTY COM1', 'C:\\' + loaderName + ' /B:9600',
+  ]);
+  run('mcopy', ['-i', fatImage, loader, '::' + loaderName]);
+  run('mcopy', ['-i', fatImage, startup, image, '::']);
+  await boot(false, async (expect, commandLine) => {
+    await expect('rootfs: ' + imageName + ' on DOS CF');
+    await expect('CF snapshots mounted on /tmp and homes');
+    await commandLine('w', 'root');
+    await commandLine('cd /usr', prompt);
+    await commandLine('file subc', 'separate instruction and data segments');
+    await commandLine('./subc sample.c > sample.s', prompt);
+    await commandLine('echo $?', '\r\n0\r\n');
+    await commandLine('as -O -b -o sample sample.s', 'as: wrote sample');
+    await commandLine('./sample', 'SubC compiled this structure on 286BSD');
+    await commandLine('echo $?', '\r\n42\r\n');
+    await commandLine('vmstat -s', '0 ATA transfer errors');
+  }, '8M', disk, false, true);
+  console.log('FreeDOS CF boot and separated SubC passed.');
 }
 
 async function checkNativeKernel() {
@@ -1540,7 +1568,8 @@ try {
   if (trace) console.log('FreeDOS test files in ' + scratch);
   if ((net && !sourceCache) || nativeServer || nativeServerShell) httpPort = await availablePort();
   await setupDos();
-  if (sourceCache) await checkSourceCache();
+  if (splitCompiler) await checkDosSplit();
+  else if (sourceCache) await checkSourceCache();
   else if (nativeServerShell) await checkNativeServerShell();
   else if (spoolPack || process.env.BSD286_TEST_SPOOLGET === '1') await checkSpoolExport();
   else if (process.env.BSD286_TEST_NATIVE_KERNEL === '1') await checkNativeKernel();

@@ -281,6 +281,7 @@ test-ia16-sort: ia16-sort
 .PHONY: dos-cf dos-cf-xtide dos-cf-xtide-workstation dos-cf-xtide-vga-cache dos-cf-xtide-ram-cache dos-cf-xtide-ems-cache rebuild-xtide-kernel test-dos-cf test-dos-reclaim-286 test-dos-spoolget test-dos-spoolpack test-native-kernel test-native-server test-native-xtide
 .PHONY: test-native-server-runtime test-native-xtide-runtime test-native-server-admin test-native-xtide-admin
 .PHONY: test-native-server-shell test-native-server-selfhost
+.PHONY: dos-cf-split dos-cf-split-xtide test-dos-cf-split
 ifeq ($(CF_NET),1)
 DOS_KERNEL = build/286BSDCF-SPLIT.COM
 DOS_LISTING = build/kernel-cf-split.lst
@@ -300,6 +301,29 @@ dos-cf: $(DOS_KERNEL) $(DOS_SERVER_SOURCE)
 	$(NODE) tools/mkbuilddisk.mjs --cf-wide "$(or $(DISK),$(DOS_IMAGE))" \
 	    $(DOS_KERNEL) $(DOS_LISTING) $(DOS_SHELL) $(DOS_SERVER_SOURCE)
 	cp $(DOS_KERNEL) $(DOS_LOADER)
+
+dos-cf-split: DOS_SPLIT_DIR = build/dos-split
+dos-cf-split: DOS_SPLIT_IO = -DNE2K_BASE=$(NE2K_BASE)
+dos-cf-split-xtide: DOS_SPLIT_DIR = build/dos-split-xtide
+dos-cf-split-xtide: DOS_SPLIT_IO = -DNE2K_BASE=$(XTIDE_NE2K_BASE) -DCF_XTIDE=1
+dos-cf-split dos-cf-split-xtide: build/shell-cf-split.inc
+	mkdir -p "$(DOS_SPLIT_DIR)"
+	@set -e; scratch=$$(mktemp -d "$(DOS_SPLIT_DIR)/pack.XXXXXX"); trap 'rm -r "$$scratch"' EXIT; \
+	    $(NASM) $(DOS_SPLIT_IO) -DCF_ROOT=1 -DCF_SPLIT_SHELL=1 -DCF_SPLIT_EXEC=1 \
+	        '-DSHELL_INCLUDE="shell-cf-split.inc"' -I src/ -I build/ -f bin -o "$$scratch/286NET.COM" src/kernel.asm; \
+	    $(NASM) $(DOS_SPLIT_IO) -DCF_ROOT=1 -DCF_SPLIT_SHELL=1 -DCF_RAW_INSTALL=1 \
+	        '-DSHELL_INCLUDE="shell-cf-split.inc"' -I src/ -I build/ -f bin \
+	        -l "$$scratch/cf-bootstrap.lst" -o "$$scratch/cf-bootstrap.bin" src/kernel.asm; \
+	    $(NODE) tools/mkbuilddisk.mjs --cf-wide "$(or $(DISK),$(DOS_SPLIT_DIR)/286NET.IMG)" \
+	        "$$scratch/cf-bootstrap.bin" "$$scratch/cf-bootstrap.lst" build/shell-cf-split.bin; \
+	    mv "$$scratch/286NET.COM" "$(DOS_SPLIT_DIR)/286NET.COM"
+
+test-dos-cf-split: subc-self
+	test -n "$(FREEDOS_IMG)"
+	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
+	    $(MAKE) dos-cf-split DOS_SPLIT_DIR="$$scratch" && \
+	    BSD286_TEST_DOS_SPLIT=build/subc-self NE2K_BASE="$(NE2K_BASE)" NE2K_IRQ="$(NE2K_IRQ)" \
+	        $(NODE) tools/dos-cf-test.mjs "$(FREEDOS_IMG)" "$(QEMU)" 1 "$$scratch"
 
 test-dos-cf: $(if $(DOS_RELEASE_DIR),,$(DOS_KERNEL) $(DOS_SERVER_SOURCE))
 	test -n "$(FREEDOS_IMG)"

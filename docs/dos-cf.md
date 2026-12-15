@@ -417,3 +417,20 @@ make test-dos-reclaim-286 FREEDOS_IMG=/path/to/x86BOOT.img
 Set `DOS_RELEASE_DIR` to the extracted archive's `build` directory to
 test its shipped loader and image. The test copies the pair to a
 disposable FreeDOS disk.
+
+## Run larger native programs from FreeDOS
+
+Use `make dos-cf-split` for standard ATA and `make dos-cf-split-xtide`
+for XTIDE. Copy `286NET.COM` and `286NET.IMG` from `build/dos-split/`
+or `build/dos-split-xtide/` to the DOS drive. The launcher uses the
+same `/B:9600` and `/I:NAME.IMG` options as the server release.
+
+With at least 4,672 KiB of extended memory, this build can run native
+programs with a separate instruction segment. That includes the SubC
+compiler that rebuilds itself. The companion image carries a standalone
+CF boot kernel within its 127-sector boot area. Use the host build
+targets above to produce a matching pair after kernel changes.
+[Build SubC and its sources](../ports/subc/README.md#rebuild-the-compiler-inside-286bsd)
+
+`make test-dos-cf-split FREEDOS_IMG=/path/to/x86BOOT.img` verifies the
+two-file launch and compiles a native program in QEMU.

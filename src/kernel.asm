@@ -3,6 +3,11 @@ bits 16
 org 0x100
 %include "abi.inc"
 %include "path.inc"
+%ifdef CF_SPLIT_EXEC
+%ifdef CF_DOS_IMAGE
+    %define CF_RECLAIM_ROOT_PROBE 1
+%endif
+%endif
 %ifdef CF_VGA_CACHE
     %define CF_READ_ONLY_CACHE 1
     %define cf_ro_get vga_cache_get
@@ -1297,6 +1302,14 @@ reclaim_startup:
 %endif
 %ifdef CF_ROOT
     call cf_root_boot
+%ifdef CF_RECLAIM_ROOT_PROBE
+    push ds
+    pop es
+    mov di, cf_root_boot
+    mov cx, root_probe_state_end-cf_root_boot
+    xor ax, ax
+    rep stosb
+%endif
 %ifdef CF_COMMAND_OVERLAYS
     push si
     call ata_boot_log

@@ -1,4 +1,14 @@
 ; These fields are first used after the switch to protected mode.
+%macro session_bss 0
+session_user resw TTY_COUNT
+session_login resw TTY_COUNT
+%ifdef CF_COMMAND_OVERLAYS
+session_stamp_date resw TTY_COUNT
+session_stamp_time resw TTY_COUNT
+%endif
+session_input resw TTY_COUNT
+%endmacro
+
 %macro kernel_devices_bss 0
 net_bss
 %ifdef CF_NATIVE_SOCKETS
@@ -107,7 +117,9 @@ dos_tree2_length resw 1
 %ifndef CF_NATIVE_SOCKETS
 tss286 resb TSS_BYTES
 %endif
+%ifndef CF_RECLAIM_ROOT_PROBE
 active resw PROC_COUNT
+%endif
 %ifndef CF_NATIVE_SOCKETS
 %ifdef CF_COMMAND_OVERLAYS
 process_ttys resw PROC_COUNT
@@ -115,26 +127,16 @@ process_ttys resw PROC_COUNT
 tty_feed_state resw PROC_COUNT
 %else
 ; Keep the session arrays in BSS so the boot image needs less padding.
-session_user resw TTY_COUNT
-session_login resw TTY_COUNT
-%ifdef CF_COMMAND_OVERLAYS
-session_stamp_date resw TTY_COUNT
-session_stamp_time resw TTY_COUNT
+%ifndef CF_RECLAIM_ROOT_PROBE
+session_bss
 %endif
-session_input resw TTY_COUNT
 
 ; Login and pipe routing state is first used after reclaim_startup.
 session_bss_resume:
 absolute net_device_state_end
 %endif
 %ifndef CF_NATIVE_SOCKETS
-session_user resw TTY_COUNT
-session_login resw TTY_COUNT
-%ifdef CF_COMMAND_OVERLAYS
-session_stamp_date resw TTY_COUNT
-session_stamp_time resw TTY_COUNT
-%endif
-session_input resw TTY_COUNT
+session_bss
 %endif
 login_head resw 1
 login_used resw 1
@@ -218,7 +220,10 @@ vga_active resb 1
 console_bell_ticks resb 1
 %endif
 %ifdef CF_COMMAND_OVERLAYS
-vga_graphics_bss
+vga_graphics resb 1
+%ifndef CF_RECLAIM_ROOT_PROBE
+vga_session_bss
+%endif
 %ifndef PS2_IN_STARTUP
 ps2_mouse_bss
 %endif
@@ -258,10 +263,14 @@ boot_serial_rate resb 8          ; Divisor, up to six digits, and a NUL.
 dos_image_selected resb 1
 %endif
 boot_cpu_mhz resb 1
+%ifndef CF_RECLAIM_ROOT_PROBE
 npx_state resb 1                 ; 0 unprobed, 1 available, -1 unavailable
 npx_word resw 1
 %endif
+%endif
+%ifndef CF_RECLAIM_ROOT_PROBE
 shift_state resb 1
+%endif
 %ifndef CF_NATIVE_SOCKETS
 kernel_devices_bss
 swap_sector equ rx_packet
@@ -321,8 +330,10 @@ net_store_ready resb 1
 overlay_cache_ready resb 1
 %endif
 %ifdef CF_COMMAND_OVERLAYS
+%ifndef CF_RECLAIM_ROOT_PROBE
 session_input_high resw TTY_COUNT
 w_idle_seconds resd 1
+%endif
 %endif
 memory_end:
 MEMORY_END equ memory_end-entry+0x100
@@ -345,4 +356,21 @@ TOP_CORE_KIB equ (CORE_PARAS+CORE_AUX_PARAS+(NETBUF_BYTES+15)/16+63)/64
 %endif
 %if STORE_BYTES > 0xffff
     %error Shared store segment overflow
+%endif
+
+%ifdef CF_RECLAIM_ROOT_PROBE
+; These fields become live after the boot volume probe returns.
+absolute cf_root_boot
+active resw PROC_COUNT
+session_bss
+session_input_high resw TTY_COUNT
+w_idle_seconds resd 1
+vga_session_bss
+npx_state resb 1
+npx_word resw 1
+shift_state resb 1
+root_probe_state_end:
+%if root_probe_state_end > cf_root_boot_end
+    %error Process accounting overlaps live CF kernel code
+%endif
 %endif

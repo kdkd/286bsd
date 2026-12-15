@@ -390,11 +390,12 @@ kernel checks the boot header before reading a source file in that area.
 
 ## Assemble native programs and boot sectors
 
-Raw CF server kernels can also load native executables with separate
-instruction and data segments. The text can exceed 48 KiB, and data and
-BSS have their own address range. This format requires 4,672 KiB of extended
-memory in the standard raw CF build. `file` identifies these executables,
+The raw CF server and the split FreeDOS builds can load native
+executables with separate instruction and data segments. The text can
+exceed 48 KiB, and data and BSS have their own address range. The format
+requires 4,672 KiB of extended memory. `file` identifies these executables,
 and `size` reports their initialized data and BSS separately.
+[FreeDOS builds for larger programs](dos-cf.md#run-larger-native-programs-from-freedos)
 
 `as -o demo demo.s` builds a worker executable. On disk-loaded builds it
 reads source files a block at a time and accepts 3,072 bytes of code,
