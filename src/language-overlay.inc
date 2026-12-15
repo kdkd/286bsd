@@ -1,7 +1,11 @@
 ; Keep the joined line separate from its escaped pattern in cc_source.
 %define CASE_JOIN_MAX (SCRIPT_JOIN_SCRATCH_OFFSET/2-1)
 case_joined equ cc_source+SCRIPT_JOIN_SCRATCH_OFFSET
-long_assignment_text equ case_joined+CASE_JOIN_MAX+1
+; Keep the raw assignment above its expanded copy. The case and for
+; buffers are idle while both copies are live.
+%assign ASSIGNMENT_BYTES 1920
+long_assignment_text equ cc_source
+script_brace_text equ case_joined+ASSIGNMENT_BYTES
 %include "shell-vars.inc"
 overlay_function_store:
     ; A successful overlay load returns zero in AX.

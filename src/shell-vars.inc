@@ -5,7 +5,7 @@
 overlay_prepare:
     cmp si, U(case_joined)
     jb .ordinary
-    cmp si, U(long_assignment_text)
+    cmp si, U(script_brace_text)
     jb overlay_long_assign
 .ordinary:
     call shell_line_fits
@@ -23,6 +23,8 @@ overlay_prepare:
     jne .command
     cmp byte [U(substitution_active)], 0
     jne substitute_syntax
+    call long_assignment_check
+    jnc overlay_long_assign
     mov dx, SHELL_ASSIGNMENT
     call shell_expand_start
     jc .bad_expansion
@@ -99,7 +101,7 @@ long_assignment_check:
 .next:
     call shell_name
     jc .invalid
-    cmp byte [si], '='
+    cmp al, '='
     jne .invalid
     inc si
     xor dx, dx
@@ -150,7 +152,7 @@ long_assignment_operators db "&|<>()"
 
 overlay_long_assign:
     mov di, U(long_assignment_text)
-    mov ax, U(long_assignment_text)+CASE_JOIN_MAX
+    mov ax, U(long_assignment_text)+ASSIGNMENT_BYTES-1
     mov dx, SHELL_ASSIGNMENT
     call shell_expand_into
     jc shell_bad_expansion
@@ -165,11 +167,8 @@ overlay_long_assign:
     mov byte [di], 0
     call skip_spaces
     jnz shell_bad_assignment
-    mov cx, di
-    sub cx, bx
-    cmp cx, SHELL_VALUE_BYTES
-    jae shell_bad_expansion
-    cmp cx, LINE_MAX
+    sub di, bx
+    cmp di, LINE_MAX
     jbe .store
     ; IFS is copied into the regular argument buffer by read and for.
     cmp word [U(var_name)], 'IF'
@@ -177,11 +176,8 @@ overlay_long_assign:
     cmp word [U(var_name)+2], 'S'
     je shell_bad_expansion
 .store:
-    mov si, bx
-    mov di, U(var_value)
-    call copy_string
     mov byte [U(var_export)], 0
-    call shell_assign_prepared
+    call shell_assign_prepared.with_value
     mov si, U(long_assignment_text)
 shell_assigned:
     test ax, ax
@@ -1001,15 +997,19 @@ shell_assign:
     jmp shell_bad_assignment
 
 shell_assign_prepared:
+    mov bx, U(var_value)
+.with_value:
+    push bx
     mov si, U(var_name)
     mov di, U(var_path)
     call same
     jne .regular
-    mov si, U(var_value)
+    pop si
     jmp shell_export_path_value
 .regular:
     call shell_system_var
-    jc shell_store_var
+    pop si
+    jc shell_store_var.with_export
     jmp shell_readonly_var
 
 shell_read_assignment:
@@ -1080,13 +1080,14 @@ shell_find_var:
 shell_var_lookup shell_find_var_named
 
 shell_store_var:
+    mov si, U(var_value)
+.with_export:
     test byte [U(script_options)], SCRIPT_ALLEXPORT
     jz .lookup
     mov byte [U(var_export)], SHELL_VAR_EXPORT_FLAG
 .lookup:
-    mov si, U(var_value)
 .with_value:
-    ; Functions pass their body in SI. Assignments use var_value.
+    ; SI points to a function body or to a decoded assignment value.
     push bp
     mov bp, si
     call shell_find_var
@@ -1288,11 +1289,14 @@ var_error_reported db 0
 var_capacity_error db "sh: variable table is full",13,10,0
 var_readonly_error db "sh: read-only variable",13,10,0
 var_export db 0
-; Use the inactive source buffer beyond the glob and getopts scratch space.
-%define SHELL_VALUE_OFFSET 4608
-var_value equ cc_source+SHELL_VALUE_OFFSET
-shell_var_value_buffer equ var_value+SHELL_VALUE_BYTES
-var_name equ shell_var_value_buffer+SHELL_VALUE_BYTES
-%if SHELL_VALUE_OFFSET+2*SHELL_VALUE_BYTES+2*(LINE_MAX+1) > CC_SOURCE_MAX+1
+; The four near buffers share the inactive compiler source. Read a far
+; value before using the overlapping getopts rollback or glob scratch.
+shell_var_value_buffer equ script_brace_text
+var_value equ shell_var_value_buffer+ASSIGNMENT_BYTES
+var_name equ var_value+LINE_MAX+1
+%if ASSIGNMENT_BYTES > SCRIPT_JOIN_SCRATCH_OFFSET
+    %error Expanded assignments overlap the joined script line
+%endif
+%if SCRIPT_JOIN_SCRATCH_OFFSET+2*ASSIGNMENT_BYTES+3*(LINE_MAX+1) > CC_SOURCE_MAX+1
     %error Shell variable scratch exceeds the compiler source workspace
 %endif

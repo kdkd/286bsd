@@ -53,12 +53,12 @@ after the closing delimiter.
 Use 1>&N or 2>&N after a standalone group to send stdout or stderr to
 an open descriptor. The shell restores its previous destinations when
 the group finishes.
-A brace or parenthesized group can supply the first stage of a
-pipeline. Use simple commands inside that group. The pipe collects
-standard output by default. Use 2>&1 after the group to collect both
-streams. In scripts, a command after |, &&, or || can start on a new
-line, including after a comment. Continued lines hold 255 bytes,
-individual commands 159 bytes, and continued case patterns 1023 bytes.
+A brace or parenthesized group of simple commands can start a pipeline.
+Use 2>&1 after the group to collect both streams.
+Scripts continue after |, &&, or ||, including after a comment.
+Limits are 159 bytes for commands, 255 for continued lines, 1023 for
+continued case patterns, and 1919 for quoted assignments, including
+the variable name, quotes, and expansion.
 In for lists, IFS splits unquoted values into words. Quoted and literal
 words keep their spelling. Expanded lists hold up to 511 bytes. Put
 the body of a for header longer than 255 bytes on the following line.

@@ -3660,6 +3660,18 @@ async function checkExpandedShellVars(serial) {
     'export MEDIUM', 'sh -c \'echo "child-length=${#MEDIUM}"\'', '',
   ].join('\n'));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'long-vars.sh', long]);
+  const wide = join(scratch, 'wide-vars.sh');
+  const payload = Array.from({ length: 13 }, () => row + row.slice(0, 43)).join('\n');
+  writeFileSync(wide, [
+    `PAYLOAD='${payload}'`,
+    'echo "original=${#PAYLOAD}"',
+    'COPY="${PAYLOAD}', 'end"',
+    'echo "continued=${#COPY}"',
+    'COPY="$PAYLOAD"', 'echo "single=${#COPY}"',
+    'COPY="${PAYLOAD}${PAYLOAD}"', 'echo "overflow=$?:${#COPY}"',
+    '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'wide-vars.sh', wide]);
   try {
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
@@ -3679,6 +3691,15 @@ async function checkExpandedShellVars(serial) {
         assert.match(multiline, /\r\nlength=706:preserved\r\n/);
         assert.match(multiline, /\r\ntrim-status=2\r\n/);
         assert.match(multiline, /\r\nexport-status=1\r\n/);
+        if (ram === '8M') {
+          await command('write /tmp/keep.c int main(void){return 42;}', prompt);
+          await command('cc /tmp/keep.c', 'bytes of 80286 code');
+          const output = await command('sh /spool/wide-vars.sh', prompt);
+          assert.match(output, new RegExp(`original=${payload.length}\\r\\ncontinued=${payload.length + 4}\\r\\nsingle=${payload.length}\\r\\n`));
+          assert.ok(output.includes(`\r\noverflow=2:${payload.length}\r\n`), output);
+          await command('./a.out', prompt);
+          await command('echo $?', '\r\n42\r\n');
+        }
         const name = 'VALUE_' + 'X'.repeat(124);
         const value = 'a'.repeat(122);
         await command('write /tmp/env-line ' + value, prompt);
@@ -3711,6 +3732,7 @@ async function checkExpandedShellVars(serial) {
     writeFileSync(disk, clean);
   }
   console.log('Passed: scripts keep a larger local variable table, assign several names, and enforce the original export budget.');
+  console.log('Passed: the shell keeps and expands 1.8 KiB variables without disturbing a compiled executable.');
   console.log('Passed: a 256-byte variable record survives export, nested shells, and native getenv in both variable tables.');
 }
 
@@ -12801,7 +12823,7 @@ try {
       if (shell) {
         await command('browse /spool', 'Enter Open', false);
         guest.stdin.write('\x1b[6~');
-        await expect('> f15\r\n', false);
+        await expect('> f14\r\n', false);
         guest.stdin.write('\x1b[5~\x1b[B\r');
         await expect('Line 1 from a file on the CF partition.', false);
         guest.stdin.write('\x18');
@@ -13928,7 +13950,8 @@ try {
         await command('man 1 sh', 'Cannot load CF command');
         await command('test -f /etc/passwd', 'Cannot load CF command');
         await command('man 1 sh | head -n 1', 'SH(1)  286BSD General Commands');
-        await command('top -b', 'PID USERNAME STATE');
+        await command('top -b', 'Cannot load CF command');
+        await command('echo $?', '\r\n1\r\n');
         await command('echo abc | rev', '\r\ncba\r\n');
       });
       bytes[offset] ^= 1;

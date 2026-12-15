@@ -132,7 +132,6 @@
     %endif
     %define SHELL_VAR_EXPORT_FLAG 0x80
     %define SHELL_VAR_LENGTH_HIGH 0x7f
-    %define SHELL_VALUE_BYTES 720
     %define SCRIPT_JOIN_SCRATCH_OFFSET 2048
     %define SHELL_EXPORT_BYTES 352
     %define WORKER_ENV_BYTES 512

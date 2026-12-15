@@ -362,7 +362,10 @@ script_join_lines:
     rep movsb
 .case_limit:
     mov cx, U(case_joined)+CASE_JOIN_MAX
-    jmp .append
+    cmp byte [U(script_join_kind)], 1
+    jne .append
+    mov cx, U(case_joined)+ASSIGNMENT_BYTES-1
+    jmp short .append
 .skipped:
     ; Skipped commands still need to balance quotes before the next keyword.
     test byte [U(script_arms)+bx-2], IF_CASE_PATTERN | IF_SKIP
@@ -416,8 +419,6 @@ script_join_lines:
     je .joined
     mov di, si
     call shell_string_bytes
-    cmp cx, LINE_MAX+1
-    jbe .copy_back
     push cx
     call long_assignment_check
     pop cx
@@ -476,7 +477,7 @@ script_bind_brace:
     cmp cx, LINE_MAX-3
     ja .ordinary
     mov [U(script_brace_next)], dl
-    mov di, U(long_assignment_text)
+    mov di, U(script_brace_text)
     mov ax, 'if'
     stosw
     mov al, ' '
@@ -484,7 +485,7 @@ script_bind_brace:
     rep movsb
     mov byte [di], 0
     popa
-    mov si, U(long_assignment_text)
+    mov si, U(script_brace_text)
     clc
     ret
 .ordinary:
