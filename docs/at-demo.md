@@ -891,4 +891,11 @@ compared signed 32-bit integers with `test`, and generated and applied
 a `diff -U0` patch in `/usr/tmp`. The patched file matched the new
 file byte for byte.
 
+On the same 6 MHz AT, a Telnet guest compiled both versions of the
+native CF packer and compressed a 31,466-byte fixture from XTIDE CF.
+The original took 521.00 seconds and the buffered version took 56.99
+seconds. Both produced the same 28,047-byte file with checksum
+`3257257400`. The kernel recorded zero ATA transfer errors and NE2000
+overruns, and the guest removed the scratch directory afterward.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)

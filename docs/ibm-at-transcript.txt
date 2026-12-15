@@ -1288,3 +1288,17 @@ at286% patch -o replayed old delta
 at286% cmp -s new replayed
 at286% echo $?
 0
+
+Native CF packet encoders on the 6 MHz IBM AT
+
+at286% wc -c sample.bin
+31466 sample.bin
+at286% time ./new < sample.bin > new.pak
+real 56.99
+at286% time ./old < sample.bin > old.pak
+real 521.00
+at286% cmp -s old.pak new.pak
+at286% echo $?
+0
+at286% cksum new.pak
+3257257400 28047 new.pak
