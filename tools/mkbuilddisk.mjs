@@ -636,9 +636,10 @@ function writeSourceTree(fd, {
     const hostSources = new Set(['/usr/src/freebsd-2.2.8/games/wump', '/usr/src/freebsd-2.2.8/gnu',
       '/usr/src/freebsd-2.2.8/usr.bin/comm',
       '/usr/src/freebsd-2.2.8/usr.bin/ee',
-      '/usr/src/freebsd-2.2.8/usr.bin/env',
+      '/usr/src/freebsd-2.2.8/usr.bin/env', '/usr/src/freebsd-2.2.8/usr.bin/indent',
       '/usr/src/freebsd-2.2.8/usr.bin/locate', '/usr/src/freebsd-2.2.8/usr.bin/logger', '/usr/src/freebsd-2.2.8/usr.bin/pr',
-      '/usr/src/freebsd-2.2.8/usr.bin/shar', '/usr/src/freebsd-2.2.8/usr.bin/units']);
+      '/usr/src/freebsd-2.2.8/usr.bin/m4', '/usr/src/freebsd-2.2.8/usr.bin/shar',
+      '/usr/src/freebsd-2.2.8/usr.bin/units', '/usr/src/freebsd-2.2.8/usr.bin/yacc']);
     tree('vendor/freebsd-2.2.8', '/usr/src/freebsd-2.2.8', (path) => !hostSources.has(path));
   }
   if (cfPartition && !forDos && portBin) {
