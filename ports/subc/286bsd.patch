@@ -593,6 +593,18 @@
 @@ -543 +607 @@
 -	cgcall(gsym(Names[y]));
 +	cgcall(gsym(Names[y]), arguments);
+--- a/prep.c
++++ b/prep.c
+@@ -84 +84,8 @@
+-	if ((inc = fopen(path, "r")) == NULL)
++	inc = fopen(path, "r");
++	if (!inc && c == '>' && k + strlen(SCCFALLBACK) + 9 <= sizeof(path)) {
++		strcpy(path, SCCFALLBACK);
++		strcat(path, "/include/");
++		strcat(path, file);
++		inc = fopen(path, "r");
++	}
++	if (!inc)
 --- a/sym.c
 +++ b/sym.c
 @@ -101 +101 @@

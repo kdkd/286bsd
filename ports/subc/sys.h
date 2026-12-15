@@ -2,3 +2,4 @@
 #ifndef SCCDIR
 #define SCCDIR "/usr/local/share/subc"
 #endif
+#define SCCFALLBACK "/usr/src/ports/subc"

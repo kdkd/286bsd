@@ -334,10 +334,6 @@ async function checkSourceCache() {
 
 async function checkDosSplit() {
   assert.ok(net && releaseDir, 'Pass the FreeDOS split server build directory');
-  for (const name of ['subc', 'subc-286.inc']) {
-    run(process.execPath, ['tools/cfspool.mjs', 'put', image, name, join(splitCompiler, name)]);
-  }
-  run(process.execPath, ['tools/cfspool.mjs', 'put', image, 'sample.c', 'ports/subc/example.c']);
   const startup = textFile('AUTOEXEC.BAT', [
     '@echo off', 'CTTY COM1', 'C:\\' + loaderName + ' /B:9600',
   ]);
@@ -347,16 +343,23 @@ async function checkDosSplit() {
     await expect('rootfs: ' + imageName + ' on DOS CF');
     await expect('CF snapshots mounted on /tmp and homes');
     await commandLine('w', 'root');
-    await checkSplitCompiler(commandLine);
+    await commandLine('file /usr/bin/subc', 'separate instruction and data segments');
+    await commandLine('mkdir -p /usr/tmp', prompt);
+    await commandLine('cp -R /usr/src/ports/subc /usr/tmp', prompt);
+    await commandLine('echo $?', '\r\n0\r\n');
+    await commandLine('cd /usr/tmp/subc', prompt);
+    await commandLine('cp /usr/bin/subc .', prompt);
+    await commandLine('make -f SubCmakefile rebuild', 'as: wrote subc.new', true, 240000);
+    await commandLine('echo $?', '\r\n0\r\n');
+    await checkSplitCompiler(commandLine, './subc.new');
     await commandLine('vmstat -s', '0 ATA transfer errors');
   }, '8M', disk, false, true);
-  console.log('FreeDOS CF boot and separated SubC passed.');
+  console.log('Passed: SubC rebuilt from the files shipped on the FreeDOS CF image.');
 }
 
-async function checkSplitCompiler(command) {
-  await command('cd /usr', prompt);
-  await command('file subc', 'separate instruction and data segments');
-  await command('./subc sample.c > sample.s', prompt);
+async function checkSplitCompiler(command, compiler) {
+  await command('file ' + compiler, 'separate instruction and data segments');
+  await command(compiler + ' sample.c > sample.s', prompt);
   await command('echo $?', '\r\n0\r\n');
   await command('as -O -b -o sample sample.s', 'as: wrote sample');
   await command('./sample', 'SubC compiled this structure on 286BSD');
@@ -1204,7 +1207,10 @@ async function checkNativeServerShell() {
     await command('mkdir /spool/www', prompt);
     await command('write /spool/www/index.html 286BSD HTTP on DOS CompactFlash', prompt);
     await checkHttp();
-    if (nativeDosSplit) await checkSplitCompiler(command);
+    if (nativeDosSplit) {
+      await command('cd /usr', prompt);
+      await checkSplitCompiler(command, './subc');
+    }
     await command('halt', 'System halted', false);
   }, nativeDosSplit ? '8M' : '1M', disk, false, true);
   console.log('Passed: 286BSD rebuilt the server shell and overlays, and FreeDOS repacked the edited shell and kernel.');

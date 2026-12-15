@@ -79,6 +79,28 @@ two files can use the same static variable or function name.
 
 ## Rebuild the compiler inside 286BSD
 
+To start from FreeDOS with the compiler, its headers, and its source
+already present, build the split image with `DOS_SPLIT_SUBC=1`.
+
+```sh
+make dos-cf-split DOS_SPLIT_SUBC=1
+```
+
+Use `make dos-cf-split-xtide DOS_SPLIT_SUBC=1` for an XTIDE controller.
+Boot the resulting `286NET.COM` and `286NET.IMG` together. SubC is on
+the default PATH, and `/usr/src/ports/subc` contains the files needed to
+rebuild it. SubC looks for headers in `/usr/local/share/subc/include`
+first, then in the source tree. Copy the source files into a writable
+working directory.
+
+```sh
+mkdir -p /usr/tmp
+cp -R /usr/src/ports/subc /usr/tmp
+cd /usr/tmp/subc
+cp /usr/bin/subc .
+make -f SubCmakefile rebuild
+```
+
 Run `make test-subc-self` to seed a raw CF image, rebuild all 13 compiler
 source files twice in an 8 MiB QEMU guest, and build a sample with the
 result. The second in-guest build must reproduce the first one byte for

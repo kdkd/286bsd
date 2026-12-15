@@ -15,6 +15,7 @@ CGI_PORT ?=
 NE2K_BASE ?= 0x300
 NE2K_IRQ ?= 9
 XTIDE_NE2K_BASE ?= 0x320
+DOS_SPLIT_SUBC ?= 0
 RAM_KIB ?= 256
 EMS_PORT ?= 0x260
 EMS_FRAME ?= 0xe0000
@@ -306,7 +307,7 @@ dos-cf-split: DOS_SPLIT_DIR = build/dos-split
 dos-cf-split: DOS_SPLIT_IO = -DNE2K_BASE=$(NE2K_BASE)
 dos-cf-split-xtide: DOS_SPLIT_DIR = build/dos-split-xtide
 dos-cf-split-xtide: DOS_SPLIT_IO = -DNE2K_BASE=$(XTIDE_NE2K_BASE) -DCF_XTIDE=1
-dos-cf-split dos-cf-split-xtide: build/shell-cf-split.inc
+dos-cf-split dos-cf-split-xtide: build/shell-cf-split.inc $(if $(filter 1,$(DOS_SPLIT_SUBC)),subc-self)
 	mkdir -p "$(DOS_SPLIT_DIR)"
 	@set -e; scratch=$$(mktemp -d "$(DOS_SPLIT_DIR)/pack.XXXXXX"); trap 'rm -r "$$scratch"' EXIT; \
 	    $(NASM) $(DOS_SPLIT_IO) -DCF_ROOT=1 -DCF_SPLIT_SHELL=1 -DCF_SPLIT_EXEC=1 \
@@ -314,15 +315,16 @@ dos-cf-split dos-cf-split-xtide: build/shell-cf-split.inc
 	    $(NASM) $(DOS_SPLIT_IO) -DCF_ROOT=1 -DCF_SPLIT_SHELL=1 -DCF_RAW_INSTALL=1 \
 	        '-DSHELL_INCLUDE="shell-cf-split.inc"' -I src/ -I build/ -f bin \
 	        -l "$$scratch/cf-bootstrap.lst" -o "$$scratch/cf-bootstrap.bin" src/kernel.asm; \
+	    BSD286_SUBC_DIR="$(if $(filter 1,$(DOS_SPLIT_SUBC)),build/subc-self)" \
 	    $(NODE) tools/mkbuilddisk.mjs --cf-wide "$(or $(DISK),$(DOS_SPLIT_DIR)/286NET.IMG)" \
 	        "$$scratch/cf-bootstrap.bin" "$$scratch/cf-bootstrap.lst" build/shell-cf-split.bin; \
 	    mv "$$scratch/286NET.COM" "$(DOS_SPLIT_DIR)/286NET.COM"
 
-test-dos-cf-split: subc-self
+test-dos-cf-split:
 	test -n "$(FREEDOS_IMG)"
 	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
-	    $(MAKE) dos-cf-split DOS_SPLIT_DIR="$$scratch" && \
-	    BSD286_TEST_DOS_SPLIT=build/subc-self NE2K_BASE="$(NE2K_BASE)" NE2K_IRQ="$(NE2K_IRQ)" \
+	    $(MAKE) dos-cf-split DOS_SPLIT_DIR="$$scratch" DOS_SPLIT_SUBC=1 && \
+	    BSD286_TEST_DOS_SPLIT=1 NE2K_BASE="$(NE2K_BASE)" NE2K_IRQ="$(NE2K_IRQ)" \
 	        $(NODE) tools/dos-cf-test.mjs "$(FREEDOS_IMG)" "$(QEMU)" 1 "$$scratch"
 
 test-native-dos-cf-split: subc-self build/cf-mbr.bin

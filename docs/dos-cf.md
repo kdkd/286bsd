@@ -430,8 +430,10 @@ programs with a separate instruction segment. That includes the SubC
 compiler that rebuilds itself. The companion image carries a standalone
 CF boot kernel within its 127-sector boot area. Build fresh pairs on
 the host or use the rebuilt DOS repacker after an in-guest `buildworld`.
+`DOS_SPLIT_SUBC=1` adds the compiler, headers, and rebuild sources to
+either FreeDOS split build.
 [Build SubC and its sources](../ports/subc/README.md#rebuild-the-compiler-inside-286bsd)
 [Rebuild and install the server](server-rebuild.md)
 
 `make test-dos-cf-split FREEDOS_IMG=/path/to/x86BOOT.img` verifies the
-two-file launch and compiles a native program in QEMU.
+two-file launch and rebuilds the bundled SubC compiler in QEMU.

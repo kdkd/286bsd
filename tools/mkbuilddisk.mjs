@@ -528,9 +528,11 @@ function writeSourceTree(fd, {
   const man = '/usr/share/man/man1';
   const portBin = process.env.BSD286_PORT_BIN_DIR;
   const execShell = process.env.BSD286_EXEC_SHELL;
+  const subcDir = process.env.BSD286_SUBC_DIR;
   function file(local, guest) {
     const bytes = readFileSync(local);
     const preserveBytes = guest.startsWith('/usr/src/sys/kern/') || guest.startsWith('/usr/src/examples/') ||
+      guest.startsWith('/usr/src/ports/subc/') ||
       (guest.startsWith('/usr/src/') && guest.endsWith('.md')) ||
       (guest.startsWith('/usr/src/ports/') && /(?:\.c|\/Makefile(?:\.cf)?)$/.test(guest));
     const content = preserveBytes ? bytes :
@@ -672,8 +674,20 @@ function writeSourceTree(fd, {
     records.push({ path: '/bin/sh', kind: 7, content });
     file('ports/ash/ash.1', man + '/ash.1');
   }
+  if (subcDir) {
+    if (!cfWide || !network || forDos) throw new Error('SubC needs a wide CF server image');
+    const source = '/usr/src/ports/subc';
+    tree(join(subcDir, 'src'), source);
+    for (const name of ['SubCmakefile', 'link-subc.s', 'subc-286.inc', 'subc-split.inc']) {
+      file(join(subcDir, name), source + '/' + name);
+    }
+    file('ports/subc/example.c', source + '/sample.c');
+    file('vendor/subc-20220127/CC0', source + '/CC0');
+    tree(join(subcDir, 'include'), source + '/include');
+    records.push({ path: '/usr/bin/subc', kind: 7, content: readFileSync(join(subcDir, 'subc')) });
+  }
+  if (cfPartition && !forDos && (portBin || subcDir)) records.push({ path: '/usr/bin', kind: 1 });
   if (cfPartition && !forDos && portBin) {
-    records.push({ path: '/usr/bin', kind: 1 });
     records.push({ path: '/usr/share/games/midnight.z3', kind: 10, content: makeZStory() });
     for (const entry of readdirSync(portBin, { withFileTypes: true })) {
       if (!entry.isFile() || !/^[A-Za-z0-9][\w.+-]*$/.test(entry.name)) {
