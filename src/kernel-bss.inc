@@ -320,6 +320,10 @@ net_store_ready resb 1
 %ifdef CF_OVERLAY_CACHE
 overlay_cache_ready resb 1
 %endif
+%ifdef CF_COMMAND_OVERLAYS
+session_input_high resw TTY_COUNT
+w_idle_seconds resd 1
+%endif
 memory_end:
 MEMORY_END equ memory_end-entry+0x100
 CORE_PARAS equ ((MEMORY_END-1)/16)+1

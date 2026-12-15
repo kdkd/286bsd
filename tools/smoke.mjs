@@ -3070,15 +3070,16 @@ async function runTests() {
     assert.match(liveHistory, /guest\tttyp0\t\d+ - still logged in/);
   }
   await command('users', 'root guest games operator');
-  await command('w', 'WHAT');
+  const sessionSummary = await command('w', 'WHAT');
   const sessions = await command('w -h', 'operator\tttyp2');
   if (splitShell) {
-    assert.match(sessions, /\r\noperator\tttyp2\t\d+\t\d+\tidle\r\n/);
-    assert.match(sessions, /\r\nguest\tttyp0\t\d+\t\d+\tw -h\r\n/);
+    assert.match(sessionSummary, /4 users, load averages:/);
+    assert.match(sessions, /\r\noperator\tttyp2\t\d\d:\d\d\t\d+\tidle\r\n/);
+    assert.match(sessions, /\r\nguest\tttyp0\t\d\d:\d\d\t\d+\tw -h\r\n/);
     const byOperator = await command('w -h operator', 'operator\tttyp2');
-    assert.doesNotMatch(byOperator, /WHAT|\r\nup |(?:root|guest|games)\ttty/);
+    assert.doesNotMatch(byOperator, /WHAT|load averages:|(?:root|guest|games)\ttty/);
     const byRoot = await command('w -h root', 'root\tttyv0');
-    assert.doesNotMatch(byRoot, /WHAT|\r\nup |(?:operator|guest|games)\ttty/);
+    assert.doesNotMatch(byRoot, /WHAT|load averages:|(?:operator|guest|games)\ttty/);
   }
   assert.match(await command('date', 'at286% '), /\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/);
   if (splitShell) {

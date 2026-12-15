@@ -780,10 +780,10 @@ async function checkWhoStamp(serial) {
     await command('who am somebody', 'usage: who [-Hm] [am i]');
     await command('echo $?', '\r\n1\r\n');
     await command('man who', 'WHO(1)  286BSD General Commands');
-    const named = await command('w root', 'root\tttyv0');
-    assert.match(named, /WHAT/);
-    const quiet = await command('w -h 0', 'root\tttyv0');
-    assert.doesNotMatch(quiet, /WHAT|\r\nup /);
+    const named = await command('w root', 'root\tttyv0\t12:34');
+    assert.match(named, /LOGIN@\tIDLE\(s\)\tWHAT/);
+    const quiet = await command('w -h 0', 'root\tttyv0\t12:34');
+    assert.doesNotMatch(quiet, /WHAT|load averages:/);
     const absent = await command('w -h games', prompt);
     assert.doesNotMatch(absent, /\ttty|WHAT/);
     await command('echo $?', '\r\n0\r\n');

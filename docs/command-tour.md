@@ -482,8 +482,9 @@ and reboots after one minute. Ctrl-C cancels a countdown.
 `w` reports live
 sessions and their login and idle times. On disk-loaded CF builds it
 shows the foreground command, or `idle` at the prompt.
-Use `w USER` to select one account and `w -h` to
-omit headings. `last` lists the twelve most recent login records.
+Use `w USER` to select one account and `w -h` to omit headings.
+On disk-loaded systems, `w` shows the UTC login time and seconds since
+the last terminal input. `last` lists the twelve most recent login records.
 On disk-loaded CF builds, `last USER ...` selects accounts.
 Use `last -n NUMBER` to limit the number of matching rows.
 On disk-loaded CF builds, these records survive reboot. An unfinished

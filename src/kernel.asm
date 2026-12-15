@@ -1785,8 +1785,7 @@ syscall:
     jz sys_return
     mov bx, [current]
     tty_slot bx
-    mov dx, [uptime_seconds]
-    mov [session_input+bx], dx
+    call note_session_input
     jmp sys_return
 %ifdef CF_COMMAND_OVERLAYS
 .read_break:
@@ -1846,6 +1845,15 @@ sys_return:
     mov [bp+F_AX], ax
     mov bx, [current]
     jmp resume
+
+note_session_input:
+    mov dx, [uptime_seconds]
+    mov [session_input+bx], dx
+%ifdef CF_COMMAND_OVERLAYS
+    mov cx, [uptime_high]
+    mov [session_input_high+bx], cx
+%endif
+    ret
 
 schedule:
 %ifdef CF_COMMAND_OVERLAYS

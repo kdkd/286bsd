@@ -176,13 +176,26 @@ proc_w:
     call tty_puts
     mov si, who_space
     call tty_puts
+%ifdef CF_COMMAND_OVERLAYS
+    call w_login_clock
+%else
     mov ax, [session_login+di]
     call kdecimal
+%endif
     mov si, who_space
     call tty_puts
     mov ax, [uptime_seconds]
     sub ax, [session_input+di]
+%ifdef CF_COMMAND_OVERLAYS
+    mov cx, [uptime_high]
+    sbb cx, [session_input_high+di]
+    mov [w_idle_seconds], ax
+    mov [w_idle_seconds+2], cx
+    mov si, w_idle_seconds
+    call kdecimal32
+%else
     call kdecimal
+%endif
     mov si, who_space
     call tty_puts
     push bx
@@ -270,6 +283,30 @@ record_worker_command:
 %endif
 
 %ifdef CF_COMMAND_OVERLAYS
+; The DOS-style login stamp contains binary hours and minutes.
+w_login_clock:
+    cmp word [session_stamp_date+di], 0
+    jne .clock
+    mov al, '?'
+    jmp tty_putchar
+.clock:
+    mov ax, [session_stamp_time+di]
+    push ax
+    shr ax, 11
+    call ktime_pair
+    mov al, ':'
+    call tty_putchar
+    pop ax
+    shr ax, 5
+    and al, 63
+ktime_pair:
+    aam
+    add ax, 0x3030
+    xchg al, ah
+    call tty_putchar
+    mov al, ah
+    jmp tty_putchar
+
 ; Return the login count and copy elapsed seconds and three load averages.
 status_sample:
     mov cx, W_SUMMARY_BYTES
@@ -708,12 +745,7 @@ top_cpu_time:
     mov al, ':'
     call tty_putchar
     mov ax, si
-    aam
-    add ax, 0x3030
-    xchg al, ah
-    call tty_putchar
-    mov al, ah
-    jmp tty_putchar
+    jmp ktime_pair
 .hours:
     mov dx, si
     mov bx, 60
@@ -762,10 +794,11 @@ top_cpu_time:
     jmp proc_command_name
 %endif
 
-w_header db "USER",9,"TTY",9,"LOGIN(s)",9,"IDLE(s)",9,"WHAT",13,10,0
 %ifdef CF_COMMAND_OVERLAYS
+w_header db "USER",9,"TTY",9,"LOGIN@",9,"IDLE(s)",9,"WHAT",13,10,0
 w_idle db "idle",0
 %else
+w_header db "USER",9,"TTY",9,"LOGIN(s)",9,"IDLE(s)",9,"WHAT",13,10,0
 w_idle db "/bin/sh",0
 %endif
 %ifdef CF_COMMAND_OVERLAYS

@@ -765,9 +765,8 @@ proc_login:
     pop si
     pop di
     mov [session_user+bx], ax
-    mov dx, [uptime_seconds]
+    call note_session_input
     mov [session_login+bx], dx
-    mov [session_input+bx], dx
     call login_history_open
     jmp sys_return
 .miss:

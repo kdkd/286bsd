@@ -7,10 +7,12 @@ SYNOPSIS
     w [-h] [user]
 
 DESCRIPTION
-    w shows the uptime summary and the active login sessions. LOGIN(s)
-    counts seconds from boot to login. IDLE(s) counts seconds since the
-    last terminal input. WHAT shows the foreground command or idle
-    when the shell is waiting at its prompt.
+    w shows the uptime summary and the active login sessions. IDLE(s)
+    counts seconds since the last terminal input. WHAT shows the
+    foreground command or idle when the shell is waiting at its prompt.
+    On disk-loaded systems LOGIN@ shows the UTC time at login, or ? when
+    the clock was unavailable. Floppy systems show seconds since boot
+    at the time of login.
 
     On disk-loaded systems, -h omits the uptime summary and column
     headings. Supply a user name or numeric user ID to select sessions
