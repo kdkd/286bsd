@@ -83,30 +83,6 @@
  }
  
  
-@@ -177,21 +177,9 @@
- 	const char *s DC_DECLEND
- {
- 	const char *p;
--	char *tmpstr;
--	size_t len;
--
- 	p = strchr(s, '\n');
--	if (p){
--		len = p - s;
--		tmpstr = dc_malloc(len + 1);
--		strncpy(tmpstr, s, len);
--		tmpstr[len] = '\0';
--		system(tmpstr);
--		free(tmpstr);
--		return p + 1;
--	}
--	system(s);
--	return s + strlen(s);
-+	fprintf(stderr, "%s: shell escape unavailable\n", progname);
-+	return p ? p + 1 : s + strlen(s);
- }
- 
- 
 --- a/dc-number.c
 +++ b/dc-number.c
 @@ -175,6 +175,10 @@

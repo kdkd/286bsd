@@ -17,7 +17,7 @@ FLAGS = -std=gnu89 -march=i286 -mcmodel=tiny -mcdecl -mprotected-mode \
 	-Os -ffreestanding -ffunction-sections -fdata-sections
 INCLUDES = -I$(BUILD)/layout/include -Irootfs/usr/include
 MODULES = $(DC_SOURCES) number.c
-OBJECTS = $(addprefix $(BUILD)/,$(MODULES:.c=.o)) $(BUILD)/ctype.o
+OBJECTS = $(addprefix $(BUILD)/,$(MODULES:.c=.o) ctype.o process.o)
 
 .PHONY: all prepare
 all: $(BUILD)/dc
@@ -40,6 +40,7 @@ $(BUILD)/dc: $(BUILD)/sources.stamp $(BUILD)/layout/crt.asm ports/dc/Makefile \
 	    $(IA16_CC) $(FLAGS) $(INCLUDES) -c "$(BUILD)/src/$$source" -o "$(BUILD)/$${source%.c}.o"; \
 	done
 	$(IA16_CC) $(FLAGS) $(INCLUDES) -c "$(BUILD)/layout/ctype.c" -o "$(BUILD)/ctype.o"
+	$(IA16_CC) $(FLAGS) $(INCLUDES) -c "$(BUILD)/layout/process.c" -o "$(BUILD)/process.o"
 	$(IA16_LD) --gc-sections -T "$(BUILD)/layout/286bsd.ld" -o "$(BUILD)/dc.elf" \
 	    "$(BUILD)/crt.o" $(OBJECTS) "$$($(IA16_CC) $(FLAGS) -print-libgcc-file-name)"
 	@output="$@.$$$$"; trap 'rm -f "$$output"' EXIT; \

@@ -25,8 +25,10 @@ Welcome to system_name
 eval(6 * (7 + 1))
 ```
 
-`maketemp` creates an empty file. Remove it after use. `syscmd` reports
-an error because the native worker cannot launch a shell.
+`maketemp` creates an empty file. Remove it after use. On a
+`make cf-ash` image, `syscmd` runs a shell command and `sysval` expands
+to its encoded wait status. On a standard image, `sysval` reports the
+wait status for a shell launch failure, `32512`.
 
 The imported source and manual retain the original license. This
 product includes software developed by the University of California,

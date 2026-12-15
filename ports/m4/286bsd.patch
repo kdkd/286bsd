@@ -1,14 +1,5 @@
 --- a/eval.c
 +++ b/eval.c
-@@ -179,7 +179,7 @@
- 		fflush(stdout);
- 		fflush(stderr);
- 		if (argc > 2)
--			sysval = system(argv[2]);
-+			errx(1, "syscmd unavailable on 286BSD");
- 		break;
- 
- 	case SYSVTYPE:
 @@ -295,8 +295,12 @@
  	/*
  	 * dotemp - create a temporary file

@@ -30,7 +30,7 @@ const input = [
 for (const [name, data] of [
   ['m4-input', input],
   ['m4-include', 'included project\n'],
-  ['m4-syscmd', "syscmd(`echo unexpected')\n"],
+  ['m4-syscmd', "syscmd(`echo unexpected')dnl\nsysval\n"],
 ]) {
   const path = join(scratch, name);
   writeFileSync(path, data);
@@ -39,11 +39,11 @@ for (const [name, data] of [
 execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'bsdm4', program]);
 const serial = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image', disk, '--ram', '4M',
   '--command', '/usr/bsdm4 < /usr/m4-input > /usr/m4-output',
-  '--command', '/usr/bsdm4 /usr/m4-syscmd; test "$?" -eq 1',
+  '--command', '/usr/bsdm4 /usr/m4-syscmd',
   '--check-status', '--get', '/usr/m4-output', '--out', output,
 ], { encoding: 'latin1' });
 
-assert.match(serial, /syscmd unavailable on 286BSD/);
+assert.match(serial, /\r\n32512\r\n/); // The standard image has no executable /bin/sh.
 assert.equal(readFileSync(output, 'utf8'),
   '286BSD\n48\n-32768\nREtRo\nincluded 286BSD\nbefore diversion\n' + diverted +
   'after diversion\n# final comment without newlinesecond diversion\n');

@@ -25,7 +25,7 @@ $(BUILD)/bsdm4: $(SOURCES) $(PATCH) ports/m4/Makefile $(SHELL_IMAGE) tools/ia16.
 	    for object in crt setjmp; do \
 	        $(NASM) -I src/ -I "$$work/layout/" -f elf32 -o "$$work/$$object.o" "$$work/layout/$$object.asm"; \
 	    done; \
-	    for source in "$$work/"*.c "$$work/layout/ctype.c" "$$work/layout/getopt.c"; do \
+	    for source in "$$work/"*.c "$$work/layout/ctype.c" "$$work/layout/getopt.c" "$$work/layout/process.c"; do \
 	        object=$$(basename "$$source" .c).o; \
 	        $(IA16_CC) $(FLAGS) -I"$$work/layout/include" -Irootfs/usr/include -c "$$source" -o "$$work/$$object"; \
 	    done; \

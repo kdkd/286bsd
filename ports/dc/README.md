@@ -23,8 +23,9 @@ echo '20 k 2 v p' | /spool/dc
 
 The port limits each number to 4,096 digits, the scale setting to 1,024
 decimal places, and macro execution to 16 nested calls. The available
-worker heap also limits the calculation. The `!` command reports that
-shell escapes are unavailable.
+worker heap also limits the calculation. On a `make cf-ash` image,
+type `!echo hello` at the `dc` prompt to run a shell command. The
+calculator resumes reading commands after the shell exits.
 
 The original code and licenses are in `vendor/freebsd-2.2.8/gnu/usr.bin`.
 The port stays in the host checkout so the CF releases retain room for
