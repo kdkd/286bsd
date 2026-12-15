@@ -32,6 +32,9 @@ long random(void);
 void srandom(unsigned long);
 const char *getprogname(void);
 void setprogname(const char *);
+#ifdef __ia16__
+int getloadavg(double [], int);
+#endif
 int setenv(const char *, const char *, int);
 int unsetenv(const char *);
 int clearenv(void);

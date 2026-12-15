@@ -51,7 +51,8 @@ function writeLayout(directory) {
   const abi = readFileSync(new URL('../src/abi.inc', import.meta.url), 'ascii') + '\n' +
     readFileSync(new URL('../src/cc-layout.inc', import.meta.url), 'ascii');
   const constant = (name) => {
-    const value = abi.match(new RegExp('^[ \\t]*%define ' + name + ' +("[^"\\r\\n]*"|[^\\s]+)', 'm'))?.[1];
+    const value = abi.match(new RegExp('^[ \\t]*%(?:define|assign) ' + name +
+      ' +("[^"\\r\\n]*"|[^\\s]+)', 'm'))?.[1];
     if (!value) throw new Error('Missing kernel ABI constant ' + name);
     return value;
   };
@@ -424,6 +425,19 @@ identity getgid, 3
 global geteuid, getegid
 geteuid equ getuid
 getegid equ getgid
+
+section .text.ia16_load_sample progbits alloc exec nowrite align=1
+global __ia16_load_sample
+__ia16_load_sample:
+    push bp
+    mov bp, sp
+    push bx
+    mov bx, ${constant('W_SUMMARY')}
+    mov dx, [bp+4]
+    sys ${constant('SYS_W')}
+    pop bx
+    pop bp
+    ret
 
 ; The kernel accepts a forward argument vector. Cdecl's variadic argument
 ; words already form this vector for execl, including its null terminator.
@@ -1025,14 +1039,18 @@ long fpathconf(int, int);
 #define PATH_MAX ${constant('FILE_NAME')}
 #endif
 `);
-    for (const header of ['endian.h', 'param.h', 'sysctl.h', 'uio.h']) {
+    for (const header of ['endian.h', 'param.h', 'resource.h', 'sysctl.h', 'uio.h']) {
       writeFileSync(join(sysHeaders, header), readFileSync(new URL('./ia16-' + header, import.meta.url)));
     }
     for (const source of ['accounts.c', 'assert.c', 'atexit.c', 'ctype.c', 'fnmatch.c', 'fts.c', 'getopt.c', 'glob.c', 'inet.c',
       'locale.c', 'netdb.c', 'random.c', 'scandir.c', 'select.c', 'sleep.c', 'sort.c', 'sscanf.c',
-      'strftime.c', 'strmode.c', 'strtoll.c', 'sysctl.c', 'termcap.c', 'ttyname.c', 'uio.c']) {
+      'strftime.c', 'strmode.c', 'strtoll.c', 'termcap.c', 'ttyname.c', 'uio.c']) {
       writeFileSync(join(directory, source), readFileSync(new URL('./ia16-' + source, import.meta.url)));
     }
+    const sysctl = readFileSync(new URL('./ia16-sysctl.c', import.meta.url), 'ascii');
+    writeFileSync(join(directory, 'sysctl.c'),
+      `#define NATIVE_LOAD_SHIFT ${constant('LOAD_SHIFT')}\n` +
+      `#define NATIVE_SUMMARY_BYTES ${constant('W_SUMMARY_BYTES')}\n` + sysctl);
     const path = readFileSync(new URL('./ia16-path.c', import.meta.url), 'ascii');
     const realpath = readFileSync(new URL('../ports/extra/realpath.c', import.meta.url), 'ascii');
     writeFileSync(join(directory, 'path.c'), path + '\n' + realpath);

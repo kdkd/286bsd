@@ -1,9 +1,12 @@
 #include <errno.h>
+#include <float.h>
+#include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
 #include <sys/sysctl.h>
 #include <sys/utsname.h>
 
-enum control_kind { UTS_STRING, CPU_MODEL, CPU_COUNT, CPU_CLOCK, MEMORY_BYTES };
+enum control_kind { UTS_STRING, CPU_MODEL, CPU_COUNT, CPU_CLOCK, MEMORY_BYTES, LOAD_AVERAGES };
 
 /* hw.clockrate has a name and a local MIB number in the IA-16 library. */
 #define IA16_HW_CLOCKRATE 126
@@ -22,10 +25,12 @@ static const struct control {
     {"hw.ncpu", CTL_HW, HW_NCPU, CPU_COUNT, 0},
     {"hw.clockrate", CTL_HW, IA16_HW_CLOCKRATE, CPU_CLOCK, 0},
     {"hw.physmem", CTL_HW, HW_PHYSMEM, MEMORY_BYTES, 0},
+    {"vm.loadavg", CTL_VM, VM_LOADAVG, LOAD_AVERAGES, 0},
     {NULL, 0, 0, 0, 0},
 };
 
 extern unsigned int __bsd286_meminfo(unsigned int);
+extern int __ia16_load_sample(unsigned short *);
 
 static int ctl_error(int error)
 {
@@ -42,10 +47,54 @@ static const struct control *control_byname(const char *name)
     return NULL;
 }
 
+static int read_loadavg(struct loadavg *load)
+{
+    unsigned short sample[NATIVE_SUMMARY_BYTES / sizeof(unsigned short)];
+    int index;
+
+    if (__ia16_load_sample(sample) < 0) return ctl_error(EIO);
+    for (index = 0; index < 3; ++index) load->ldavg[index] = sample[2 + index];
+    load->fscale = 1L << NATIVE_LOAD_SHIFT;
+    return 0;
+}
+
+int getloadavg(double averages[], int count)
+{
+    struct loadavg load;
+    int index;
+
+    if (count < 0) return ctl_error(EINVAL);
+    if (!count) return 0;
+    if (!averages) return ctl_error(EFAULT);
+    if (count > 3) count = 3;
+    if (read_loadavg(&load) < 0) return -1;
+    for (index = 0; index < count; ++index) {
+        unsigned short words[4] = {0, 0, 0, 0};
+        unsigned short mantissa = load.ldavg[index];
+        unsigned short exponent = 1023 + 15 - NATIVE_LOAD_SHIFT;
+
+        /* The kernel's 16-bit fixed-point samples are exact in binary64. */
+        _Static_assert(sizeof(double) == sizeof(words) && DBL_MANT_DIG == 53,
+            "IA-16 getloadavg requires binary64 double");
+        if (mantissa) {
+            while (!(mantissa & 0x8000)) {
+                mantissa <<= 1;
+                --exponent;
+            }
+            mantissa <<= 1;
+            words[2] = mantissa << 4;
+            words[3] = (exponent << 4) | (mantissa >> 12);
+        }
+        memcpy(averages + index, words, sizeof(words));
+    }
+    return count;
+}
+
 static int read_control(const struct control *entry, void *old,
     size_t *oldlen, const void *newvalue)
 {
     struct utsname identity;
+    struct loadavg load;
     const char *text = NULL;
     const void *value = NULL;
     unsigned long bytes;
@@ -73,6 +122,11 @@ static int read_control(const struct control *entry, void *old,
         bytes = (unsigned long)__bsd286_meminfo(1) * 1024UL;
         value = &bytes;
         length = sizeof(bytes);
+        break;
+    case LOAD_AVERAGES:
+        if (read_loadavg(&load) < 0) return -1;
+        value = &load;
+        length = sizeof(load);
         break;
     default:
         return ctl_error(ENOENT);
