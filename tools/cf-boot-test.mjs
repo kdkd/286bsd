@@ -6107,6 +6107,17 @@ async function checkPreprocessor(serial) {
       'int main(void) { return __286BSD__; }',
       '#endif', '',
     ].join('\n')],
+    ['pp-limits.c', [
+      '#include <limits.h>', '#include <stdio.h>', '#include <limits.h>',
+      '#if CHAR_BIT != 8 || INT_MAX != 32767 || MB_LEN_MAX != 1',
+      '#error invalid target limits', '#endif',
+      'int main(void) {',
+      'char byte = 255; int least = INT_MIN;',
+      'if (byte != CHAR_MAX || byte != UCHAR_MAX || CHAR_MIN != 0) return 1;',
+      'if (least >= 0 || SHRT_MIN != INT_MIN || SHRT_MAX != INT_MAX) return 2;',
+      'printf("%d %d %u %u\\n", least, INT_MAX, UINT_MAX, USHRT_MAX);',
+      'return STATUS;', '}', '',
+    ].join('\n')],
     ['pp-missing.c', '#include "absent.h"\nint main(void) { return 8; }\n'],
     ['pp-loop.c', '#include "pp-loop.h"\nint main(void) { return 8; }\n'],
     ['pp-loop.h', '#include "pp-loop.h"\n'],
@@ -6232,12 +6243,19 @@ async function checkPreprocessor(serial) {
     await command('echo $?', '\r\n11\r\n');
     await command('cc -M -Ifirst main/angle.c',
       'angle.o: main/angle.c first/conf.h');
+    await command('cc --version', '286BSD cc');
+    await command('cc -M -DSTATUS=43 /spool/pp-limits.c',
+      'pp-limits.o: /spool/pp-limits.c /usr/include/limits.h');
+    await command('cc -DSTATUS=43 /spool/pp-limits.c', 'bytes of 80286 code');
+    await command('./a.out', '\r\n-32768 32767 65535 65535\r\n');
+    await command('echo $?', '\r\n43\r\n');
   });
   writeFileSync(disk, clean);
   console.log('Passed: native C selects #elif branches, shares -D and -U with headers, reuses macro slots, and reports #error.');
   console.log('Passed: C preprocessor integer expressions respect precedence, signed division, and short circuiting.');
   console.log('Passed: cc -I searches configuration headers in order and gives the source directory precedence.');
   console.log('Passed: angle-bracket project headers use -I and appear in cc -M output.');
+  console.log('Passed: the bundled compiler reads limits.h and reports the 80286 integer and byte limits.');
   console.log('Passed: quoted headers define integer aliases that survive subsequent reads and stay local to the translation unit.');
 }
 

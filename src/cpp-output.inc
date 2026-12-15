@@ -1,3 +1,7 @@
+overlay_cpp_version:
+    say cpp_version_text
+    jmp ok
+
 overlay_cpp_usage:
     mov si, U(cpp_usage_text)
     call print_stderr
@@ -241,4 +245,5 @@ cpp_expanding dw 0
 cpp_typedef db "typedef int ",0
 cpp_typedef_end db ";",13,10,0
 cpp_usage_text db "usage: cc [-E|-M] [-DNAME[=VALUE]] [-UNAME] [-I DIR] [-o PATH] FILE.c",13,10,0
+cpp_version_text db "286BSD cc ",BSD_RELEASE," (",BSD_MACHINE,")",13,10,0
 cpp_output_error db "cc: use standard output redirection with -E",13,10,0

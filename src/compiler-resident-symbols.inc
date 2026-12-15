@@ -15,6 +15,7 @@ compiler_import "cc_output", cc_output
 compiler_import "cc_source", cc_source
 compiler_import "cpp_emit", cpp_emit
 compiler_import "cpp_usage", cpp_usage
+compiler_import "cpp_version", cpp_version
 compiler_import "cc_switch_tables", cc_switch_tables
 compiler_import "copy_string", copy_string
 compiler_import "cwd_path", cwd_path

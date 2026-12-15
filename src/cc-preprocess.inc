@@ -161,9 +161,15 @@ cc_pp_line:
     jne .keep
     push si
     inc si
+    mov bx, U(cc_pp_limits)
+    call asm_prefix
+    jnc .include_limits
     call cc_match_header
     pop si
     jnc .keep
+    jmp .include
+.include_limits:
+    pop si
 .include:
     cmp byte [U(cc_pp_code)], 0
     jne .early_invalid
@@ -703,16 +709,19 @@ cc_pp_include:
     je .next_path
     jmp .candidate
 .absolute:
-    mov bp, U(cc_include_paths_end)
+    mov bp, U(cc_include_paths_end)+2
     mov si, U(empty_string)
     jmp .candidate
 .bad:
     stc
     ret
 .next_path:
+    mov si, U(cc_include_dir)
     cmp bp, [U(cc_include_next)]
-    jae .bad
+    ja .bad
+    je .advance_path
     mov si, [ds:bp]
+.advance_path:
     add bp, 2
 .candidate:
     mov di, U(root_buffer_a)
@@ -798,6 +807,7 @@ cc_pp_defined db "defined",0
 cc_pp_error db "error",0
 cc_pp_error_prefix db "cc: #error ",0
 cc_pp_include_token db "include",0
+cc_pp_limits db "limits.h>",0
 cc_pp_lint db "lint",0
 cc_pp_disabled db 0
 cc_pp_else_seen db 0

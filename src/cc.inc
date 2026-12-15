@@ -23,8 +23,7 @@ cc_options_entry:
     call same
     jne .compile
 .version:
-    say cc_version_text
-    jmp ok
+    jmp cpp_version
 .compile:
 %endif
     xor ax, ax

@@ -44,7 +44,7 @@ const splitOnlyDirectories = new Set(['/usr/include/arpa', '/usr/share/man/man2'
   '/usr/share/man/man6', '/usr/share/man/man8', '/usr/share/dict',
   '/usr/share/games', '/usr/share/games/fortune', '/usr/share/mk']);
 const splitOnlyFiles = new Set(['/etc/rc', '/etc/rc.local', '/etc/rc.mount', '/usr/include/ctype.h', '/usr/include/dirent.h',
-  '/usr/include/errno.h', '/usr/include/libgen.h', '/usr/include/strings.h', '/usr/include/time.h', '/usr/include/sys/cdefs.h',
+  '/usr/include/errno.h', '/usr/include/libgen.h', '/usr/include/limits.h', '/usr/include/strings.h', '/usr/include/time.h', '/usr/include/sys/cdefs.h',
   '/usr/include/sys/time.h', '/usr/include/sys/wait.h', '/usr/include/sys/dirent.h', '/usr/include/sys/npx.h',
   '/usr/include/sys/select.h', '/usr/include/sys/utsname.h',
   '/root/README', '/root/hello.c',

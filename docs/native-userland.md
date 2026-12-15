@@ -121,6 +121,10 @@ grouped short options and required arguments. The compiler links the
 parser and its option state into programs that use it.
 The native `<ctype.h>` functions classify ASCII letters, digits and
 whitespace, and convert letter case.
+Use `<limits.h>` for the byte and integer bounds the bundled compiler
+supports. The compiler treats a plain `char` as an unsigned byte.
+GCC IA-16 uses its selected `char` signedness and also sees the long
+integer bounds in the same header.
 The disk-loaded compiler accepts `unsigned char` locals, arrays, and pointers.
 Its `<string.h>` includes `strstr`, `strcpy`, `strncpy`, `strcat`, `strncat`,
 `memchr`, `memcmp`, `memcpy`, `memmove`, and `memset`.
