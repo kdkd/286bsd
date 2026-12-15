@@ -4,6 +4,8 @@
 #include <string.h>
 #include <unistd.h>
 
+#define INPUT_BYTES 256
+
 /* SHA-256 uses big-endian byte arrays to keep the arithmetic 16-bit. */
 static unsigned char initial[] =
     "\x6a\x09\xe6\x67\xbb\x67\xae\x85\x3c\x6e\xf3\x72\xa5\x4f\xf5\x3a"
@@ -40,7 +42,7 @@ static void add_word(unsigned char *out, unsigned char *word)
 
     for (i = 3; i >= 0; i--) {
         sum = out[i] + word[i] + (sum >> 8);
-        out[i] = sum & 255;
+        out[i] = sum;
     }
 }
 
@@ -118,35 +120,34 @@ static void transform(unsigned char *block, unsigned char *state)
 
 static int digest(int fd, unsigned char *state)
 {
-    unsigned char block[64];
+    unsigned char block[INPUT_BYTES];
     unsigned char bit_length[8];
     int size, used = 0, i, carry;
-    int blocks = 1024;
+    int blocks = 1024 / (INPUT_BYTES / 64);
 
     memcpy(state, initial, 32);
     memset(bit_length, 0, 8);
-    /* The time trial reuses one generated block to avoid disk I/O. */
     if (fd < 0)
-        for (i = 0; i < 64; i++) block[i] = i;
+        for (i = 0; i < INPUT_BYTES; i++) block[i] = i & 63;
     for (;;) {
         if (fd < 0) {
-            if (!blocks) break;
-            blocks--;
-            size = 64;
-        } else size = read(fd, block + used, 64 - used);
+            if (!blocks--) break;
+            size = INPUT_BYTES;
+        } else size = read(fd, block + used, INPUT_BYTES - used);
         if (size < 0) return 1;
         if (!size) break;
         carry = size * 8;
         for (i = 7; i >= 0 && carry; i--) {
             carry += bit_length[i];
-            bit_length[i] = carry & 255;
+            bit_length[i] = carry;
             carry = carry >> 8;
         }
         used += size;
-        if (used == 64) {
-            transform(block, state);
-            used = 0;
+        for (i = 0; used >= 64; i += 64) {
+            transform(block + i, state);
+            used -= 64;
         }
+        if (used) memmove(block, block + i, used);
     }
     block[used++] = 128;
     memset(block + used, 0, 64 - used);
@@ -172,7 +173,8 @@ static int print_digest(char *name, int quiet, int reverse, int trial, const cha
         puts("SHA256 time trial: 64 KiB");
         fd = -1;
     }
-    failed = (fd < 0 && !trial) || digest(fd, state);
+    failed = 1;
+    if (trial || fd >= 0) failed = digest(fd, state);
     if (fd > 0) close(fd);
     if (failed) {
         fprintf(stderr, "sha256: cannot read %s\n", name ? name : "standard input");

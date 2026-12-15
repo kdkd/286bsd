@@ -231,6 +231,9 @@ async function checkDigests(command) {
     const digest = createHash('sha256').update(input).digest('hex');
     await command("echo -n '" + input + "' | sha256", '\r\n' + digest + '\r\n');
   }
+  const stream = Buffer.from('AT\n'.repeat(342)).subarray(0, 1025);
+  const streamed = createHash('sha256').update(stream).digest('hex');
+  await command('yes AT | head -c 1025 | sha256', '\r\n' + streamed + '\r\n');
   const abc = createHash('sha256').update('abc').digest('hex');
   await command("echo -n abc | sha256 -qc " + abc.toUpperCase(), '\r\n' + abc + '\r\n');
   await command('echo $?', '\r\n0\r\n');
