@@ -48,7 +48,6 @@ resident_symbol "overlay_console_logout_error", overlay_console_logout_error
 resident_symbol "overlay_swapctl", overlay_swapctl
 resident_symbol "overlay_sysctl", overlay_sysctl
 resident_symbol "overlay_tftp", overlay_tftp
-resident_symbol "overlay_top", overlay_top
 resident_symbol "overlay_tty", overlay_tty
 resident_symbol "overlay_uname", overlay_uname
 resident_symbol "overlay_wait", overlay_wait

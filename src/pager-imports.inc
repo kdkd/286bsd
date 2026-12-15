@@ -35,6 +35,7 @@ shell_import "pager_history_entry", history_entry
 shell_import "pager_history_total", history_total
 shell_import "pager_history_used", history_used
 shell_import "pager_identity", identity
+shell_import "pager_input_redirect_path", input_redirect_path
 shell_import "pager_job_pid", job_pid
 shell_import "pager_line_limit", line_limit
 shell_import "pager_listing_consumer", listing_consumer
@@ -72,6 +73,7 @@ shell_import "pager_print_dword", print_dword
 shell_import "pager_print_dword_width", print_dword_width
 shell_import "pager_print_number", print_number
 shell_import "pager_print_space", print_space
+shell_import "pager_write_bytes", write_bytes
 shell_import "pager_readkey", readkey
 shell_import "pager_redirect_append", redirect_append
 shell_import "pager_redirect_path", redirect_path

@@ -13,6 +13,8 @@ resident_symbol "overlay_ls", overlay_ls
 resident_symbol "overlay_ps", overlay_ps
 resident_symbol "overlay_spin", overlay_spin
 resident_symbol "overlay_test", overlay_test
+resident_symbol "overlay_top", overlay_top
+resident_symbol "overlay_uptime", overlay_uptime
 resident_symbol "overlay_users", overlay_users
 resident_symbol "overlay_vmstat", overlay_vmstat
 resident_symbol "overlay_w", overlay_w

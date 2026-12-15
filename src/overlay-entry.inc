@@ -163,7 +163,8 @@ overlay_command cmd_chmod, 1, overlay_chmod
 %else
 overlay_command cmd_chmod, 3, overlay_chmod
 %endif
-overlay_command cmd_top, 3, overlay_top
+overlay_command cmd_top, CF_PAGER_OVERLAY, overlay_top
+overlay_command cmd_uptime, CF_PAGER_OVERLAY, overlay_uptime
 overlay_command cmd_sleep, 3, overlay_sleep
 overlay_command make_expand_recipe, CF_BUILD_OVERLAY, overlay_make_recipe
 overlay_command make_save_state, CF_BUILD_OVERLAY, overlay_make_save_state

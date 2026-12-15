@@ -77,6 +77,7 @@ cmd_top:
     say top_clear
     say top_interactive
 .snapshot:
+    call uptime_header
     mov bx, [U(top_flags)]
     mov cx, [U(top_rows)]
     sys SYS_TOP

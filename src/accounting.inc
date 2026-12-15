@@ -32,9 +32,6 @@ sample_cpu:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
-%define LOAD_SHIFT 11
-%assign LOAD_SCALE (1 << LOAD_SHIFT)
-
 ; Count runnable workers. The tick wakes polling shells even if their
 ; terminals have no new input.
 sample_load:
@@ -68,40 +65,6 @@ sample_load:
 
 ; Five-second decay factors for 1, 5, and 15 minutes at scale 2048.
 load_decay dw 1884, 2014, 2036
-
-print_load_averages:
-    xor di, di
-.next:
-    mov al, ' '
-    call tty_putchar
-    push dx
-    mov ax, [load_averages+di]
-    mov bx, 100
-    mul bx
-    add ax, LOAD_SCALE/2
-    adc dx, 0
-    shr ax, LOAD_SHIFT
-    shl dx, 16-LOAD_SHIFT
-    or ax, dx
-    xor dx, dx
-    div bx
-    mov cx, dx
-    pop dx
-    call kdecimal
-    mov al, '.'
-    call tty_putchar
-    mov ax, cx
-    aam
-    add ax, 0x3030
-    xchg al, ah
-    call tty_putchar
-    mov al, ah
-    call tty_putchar
-    add di, 2
-    cmp di, 6
-    jb .next
-    mov si, kernel_newline
-    jmp tty_puts
 %endif
 
 proc_ticks:
@@ -168,22 +131,24 @@ proc_users:
     jmp vfs_empty
 
 proc_w:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [bp+F_BX], W_SUMMARY
+    je status_sample
+    call get_tty
+    cmp word [bp+F_BX], 0
+    jne .begin_rows
+%else
     call get_tty
     cmp word [bp+F_BX], 2
     je .uptime
     cmp word [bp+F_BX], 0
-%ifdef CF_COMMAND_OVERLAYS
-    jne .begin_rows
-%else
     jne .rows
-%endif
     call status_uptime
 .rows:
+%endif
     mov si, w_header
     call tty_puts
-%ifdef CF_COMMAND_OVERLAYS
 .begin_rows:
-%endif
     xor di, di
 .next:
     mov si, [session_user+di]
@@ -244,9 +209,11 @@ proc_w:
 .done:
     jmp vfs_empty
 
+%ifndef CF_COMMAND_OVERLAYS
 .uptime:
     call status_uptime
     jmp .done
+%endif
 
 tty_puts_stack:
     push ax
@@ -302,31 +269,39 @@ record_worker_command:
     ret
 %endif
 
+%ifdef CF_COMMAND_OVERLAYS
+; Return the login count and copy elapsed seconds and three load averages.
+status_sample:
+    mov cx, W_SUMMARY_BYTES
+    call vfs_user_span
+    jc syscall.invalid
+    mov si, uptime_seconds
+    movsw
+    movsw
+    mov si, load_averages
+    mov cx, 3
+    rep movsw
+    call count_users
+    jmp sys_return
+%else
 status_uptime:
     mov si, up_prefix
     call tty_puts
-%ifdef CF_COMMAND_OVERLAYS
-    mov si, uptime_seconds
-    call kdecimal32
-%else
     mov ax, [uptime_seconds]
     call kdecimal
-%endif
     mov si, up_suffix
     call tty_puts
     call count_users
     call kdecimal
     mov si, up_users
-%ifdef CF_COMMAND_OVERLAYS
-    call tty_puts
-    jmp print_load_averages
-%else
     jmp tty_puts
 %endif
 
 proc_top:
     call get_tty
+%ifndef CF_COMMAND_OVERLAYS
     call status_uptime
+%endif
 %ifdef CF_COMMAND_OVERLAYS
     mov di, TOP_STATES_OFFSET
     mov cx, PROC_VT_PARKED
@@ -793,10 +768,7 @@ w_idle db "idle",0
 %else
 w_idle db "/bin/sh",0
 %endif
-up_prefix db "up ",0
-up_suffix db " seconds, ",0
 %ifdef CF_COMMAND_OVERLAYS
-up_users db " users, load averages:",0
 top_total db " processes: ",0
 top_running db " running",0
 top_comma db ", ",0
@@ -833,6 +805,8 @@ top_park db "PARK ",0
 top_kib db "K ",0
 top_percent db "% ",0
 %else
+up_prefix db "up ",0
+up_suffix db " seconds, ",0
 up_users db " users",13,10,0
 top_processes db "Processes: ",0
 top_total db " total, ",0

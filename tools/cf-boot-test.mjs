@@ -3496,7 +3496,7 @@ async function checkLoadAverages(serial) {
     await expect(prompt);
     const averages = async (name) => {
       const output = await command(name, 'load averages:');
-      const values = output.match(/load averages: (\d+\.\d\d) (\d+\.\d\d) (\d+\.\d\d)/);
+      const values = output.match(/(?:\d\d:\d\d )?up (?:\d+ days?, )?\d{1,2}:\d\d, 1 user, load averages: (\d+\.\d\d) (\d+\.\d\d) (\d+\.\d\d)/);
       assert.ok(values, output);
       return values.slice(1).map(Number);
     };
@@ -3522,7 +3522,7 @@ async function checkLoadAverages(serial) {
     assert.deepEqual(stopped, [0.07, 0.02, 0.01]);
     await command('kill ' + pid, prompt);
   });
-  console.log('Passed: uptime, w, and top display fixed-point load that rises with a runnable worker and decays after stop.');
+  console.log('Passed: uptime, w, and top format the elapsed time and display load that rises with a runnable worker and decays after stop.');
 }
 
 async function checkShellGetopts(serial) {

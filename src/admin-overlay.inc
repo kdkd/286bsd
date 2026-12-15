@@ -182,9 +182,6 @@ cwd_command_code
 %undef cmd_cd
 %undef cd_path
 swapctl_user_code
-%define cmd_top overlay_top
-%include "top-user.inc"
-%undef cmd_top
 uname_data
 %undef cmd_uname
 %undef cmd_sysctl

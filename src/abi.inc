@@ -56,7 +56,7 @@
     %define CF_AS_STORAGE_LBA 1402
     %define CF_SHELL_FILTER_LBA 1405
     %define CF_SHELL_PAGER_LBA 1437
-    %define CF_SHELL_PAGER_END 1462
+    %define CF_SHELL_PAGER_END 1464
     %define CF_SHELL_FILES_LBA 3791
     %define CF_SHELL_BUILD_LBA 3822
     %define CF_SHELL_BUILD_END 3840
@@ -516,6 +516,10 @@
 %define WHO_HEADER 1
 %define WHO_CURRENT 2
 %define SYS_W           31
+%assign W_SUMMARY       2
+%assign W_SUMMARY_BYTES 10
+%assign LOAD_SHIFT      11
+%assign LOAD_SCALE      (1 << LOAD_SHIFT)
 %define SYS_ACTIVITY    32
 %define SYS_USERS       33
 %define SYS_TICKS       34

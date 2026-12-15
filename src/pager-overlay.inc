@@ -37,3 +37,8 @@ pager_dword_field:
 %undef cmd_id
 %undef cmd_groups
 %undef cmd_whoami
+
+%include "uptime-user.inc"
+%define cmd_top overlay_top
+%include "top-user.inc"
+%undef cmd_top

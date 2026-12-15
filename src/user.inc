@@ -693,10 +693,12 @@ identity:
     mov si, [di]
     ret
 
+%ifndef CF_COMMAND_OVERLAYS
 cmd_uptime:
     mov bx, 2
     sys SYS_W
     ret
+%endif
 
 %ifndef CF_COMMAND_OVERLAYS
 spin_command_code

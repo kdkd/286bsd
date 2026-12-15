@@ -30,6 +30,12 @@ cmd_w:
     inc bx
 %endif
 .print:
+%ifdef CF_COMMAND_OVERLAYS
+    test bx, bx
+    jnz .rows
+    call uptime_header
+.rows:
+%endif
     sys SYS_W
     ret
 .usage:
