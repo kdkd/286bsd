@@ -19,7 +19,7 @@ static int report(char *text, int status)
 static int usage(void)
 {
 #ifdef WHOIS_CLIENT
-    return report("usage: whois [-h HOST] [-p PORT] QUERY\r\n",2);
+    return report("usage: whois [-aAr] [-h HOST] [-p PORT] QUERY ...\r\n",2);
 #else
     return report("usage: finger [-ls] [USER]@HOST[:PORT]\r\n",2);
 #endif
@@ -100,20 +100,29 @@ int main(int argc, char **argv)
 {
     char query[128];
     char *host="whois.iana.org", *text;
-    int port=43, opt, length=0;
+    int port=43, opt, length=0, arg;
 
-    while ((opt=getopt(argc,argv,"h:p:"))!=-1) {
+    while ((opt=getopt(argc,argv,"aAh:p:r"))!=-1) {
         if (opt=='h') host=optarg;
         else if (opt=='p') port=port_number(optarg);
+        else if (opt=='a') host="whois.arin.net";
+        else if (opt=='A') host="whois.apnic.net";
+        else if (opt=='r') host="whois.ripe.net";
         else return usage();
     }
-    if (optind+1!=argc || !port || !*host) return usage();
-    text=argv[optind];
-    if (!*text) return usage();
-    while (*text) {
-        if (*text<32 || *text>126 || length>=126) return usage();
-        query[length++]=*text++;
+    if (optind==argc || !port || !*host) return usage();
+    for (arg=optind; arg<argc; arg++) {
+        if (arg!=optind) {
+            if (length==126) return usage();
+            query[length++]=' ';
+        }
+        text=argv[arg];
+        while (*text) {
+            if (*text<32 || *text>126 || length==126) return usage();
+            query[length++]=*text++;
+        }
     }
+    if (!length) return usage();
     query[length++]=13;
     query[length++]=10;
     return query_server(host,port,query,length);

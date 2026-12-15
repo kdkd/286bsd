@@ -815,10 +815,13 @@ function readDnsQuery(frame, udp) {
       if (query.subarray(12).equals(wireName)) nativeName = label + '.test';
     }
   }
-  if (testFinger && query.subarray(12).equals(Buffer.concat([
-    Buffer.from([5]), Buffer.from('whois'), Buffer.from([4]), Buffer.from('iana'),
-    Buffer.from([3]), Buffer.from('org'), Buffer.from([0, 0, 1, 0, 1]),
-  ]))) nativeName = 'whois.iana.org';
+  if (testFinger) {
+    for (const name of ['whois.iana.org', 'whois.arin.net', 'whois.apnic.net', 'whois.ripe.net']) {
+      const labels = name.split('.').map(label => Buffer.from([label.length, ...Buffer.from(label)]));
+      const wireName = Buffer.concat([...labels, Buffer.from([0, 0, 1, 0, 1])]);
+      if (query.subarray(12).equals(wireName)) nativeName = name;
+    }
+  }
   if (nativeName) {
     assert.deepEqual(frame.subarray(30, 34), resolverIp);
     nativeDnsNames.push(nativeName);
@@ -844,7 +847,7 @@ function readDnsQuery(frame, udp) {
       const alias = dnsRecord(question, 5, dnsPointer(query.length + address.length));
       answers.push(address, canonical, alias);
     }
-  } else if (nativeName === 'mirror.test' || nativeName === 'whois.iana.org') {
+  } else if (nativeName === 'mirror.test' || nativeName?.startsWith('whois.')) {
     answers.push(dnsRecord(question, 1, clientIp));
   } else if (nativeName === 'files.test') {
     answers.push(dnsRecord(question, 1, Buffer.from([192, 0, 2, 81])));
@@ -2417,8 +2420,10 @@ async function checkFinger() {
   assert.ok(cfBoot && splitShell, 'finger testing needs the disk-loaded server');
   await waitFor('local shell', () => serial.endsWith('at286% '), 9000);
   const net = await consoleCommand('ifconfig ne0', 'ether');
+  guestIp.set(net.match(/inet ([\d.]+)/)[1].split('.').map(Number));
   guestMac = Buffer.from(net.match(/ether ([0-9a-f:]+)/)[1].replaceAll(':', ''), 'hex');
   async function query(line, port, request, chunks, answer) {
+    outboundPeers.delete(port);
     const start = serial.length;
     qemu.stdin.write(line + ' > /spool/finger-reply\r');
     await waitFor('text query request', () => outboundPeers.get(port)?.terminal.endsWith('\r\n'));
@@ -2449,12 +2454,19 @@ async function checkFinger() {
   console.log('Passed: finger sends exact named and empty requests, resolves IPv4 names, and streams printable replies.');
   const registry = [Buffer.from('domain: org\r\n'), Buffer.from('source: demo\r\n')];
   await query('whois org', whoisServicePort, 'org\r\n', registry, Buffer.concat(registry));
-  await query('whois -h Archive.Test -p ' + whoisTestPort + ' "example test"',
+  await query('whois -h Archive.Test -p ' + whoisTestPort + ' example test',
     whoisTestPort, 'example test\r\n', registry, Buffer.concat(registry));
   assert.ok(nativeDnsNames.includes('whois.iana.org'));
+  for (const [option, name] of [['-a', 'whois.arin.net'], ['-A', 'whois.apnic.net'], ['-r', 'whois.ripe.net']]) {
+    await query('whois ' + option + ' -- -q sources', whoisServicePort, '-q sources\r\n',
+      registry, Buffer.concat(registry));
+    assert.equal(nativeDnsNames.at(-1), name);
+  }
   await consoleCommand('whois -p 65536 org', 'usage: whois');
   await consoleCommand('echo $?', '\r\n2\r\n');
-  console.log('Passed: whois resolves its default host, sends exact requests to default and selected ports, and streams replies until EOF.');
+  await consoleCommand('whois ' + 'a'.repeat(64) + ' ' + 'b'.repeat(64), 'usage: whois');
+  await consoleCommand('echo $?', '\r\n2\r\n');
+  console.log('Passed: whois selects registry hosts, joins query arguments, and streams replies until EOF.');
 }
 
 async function checkFtpGet() {

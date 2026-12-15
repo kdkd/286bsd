@@ -4,16 +4,19 @@ NAME
      whois - query a WHOIS server
 
 SYNOPSIS
-     whois [-h host] [-p port] query
+     whois [-aAr] [-h host] [-p port] query ...
 
 DESCRIPTION
      Connect over IPv4, send a single query ending in CRLF, and print
      the reply until the server closes the connection. The default
      server is whois.iana.org on TCP port 43.
 
-     Quote a query with spaces. Use -h for another server and -p for
-     a different port. Responses can be redirected to a file or piped
-     to another command.
+     Use -a for ARIN, -A for APNIC, or -r for RIPE NCC. Use -h to
+     specify another server and -p for a different TCP port.
+
+     Arguments are joined with spaces to form one query. Use -- before
+     a query that begins with a hyphen. Responses can be redirected to
+     a file or piped to another command.
 
      The query can contain up to 126 printable ASCII bytes.
      The reply replaces nonprintable bytes other than tabs and line
