@@ -26,9 +26,10 @@ const libraryEntries = entries.map(([name, count, variadic]) => {
 }).join('\n\n');
 const memorySource = readFileSync(new URL('../../src/worker-memory.inc', import.meta.url), 'ascii');
 const memoryEntries = [
-  ['strchr', 'si', 'dx'], ['strcpy', 'di', 'si'], ['strcat', 'di', 'si'],
-  ['strncpy', 'di', 'si', 'cx'], ['memcpy', 'di', 'si', 'cx'],
-  ['memset', 'di', 'ax', 'cx'],
+  ['strchr', 'si', 'dx'], ['strrchr', 'si', 'dx'], ['strstr', 'bx', 'dx'],
+  ['strcpy', 'di', 'si'], ['strcat', 'di', 'si'], ['strncpy', 'di', 'si', 'cx'],
+  ['strncat', 'di', 'si', 'bx'], ['memcpy', 'di', 'si', 'cx'], ['memmove', 'di', 'si', 'cx'],
+  ['memset', 'di', 'ax', 'cx'], ['memchr', 'di', 'ax', 'cx'], ['memcmp', 'si', 'di', 'cx'],
 ].map(([name, ...registers]) => {
   const body = memorySource.match(new RegExp(`^%macro worker_${name} 0\n([\\s\\S]*?)^%endmacro`, 'm'));
   assert.ok(body, `Missing worker routine ${name}`);
@@ -68,7 +69,7 @@ const fields = {
   argc: values.get('worker_argc'),
   // Leave room for the NULL terminator and keep the stack word-aligned.
   argvBytes: (values.get('worker_args') - argv + 3) & ~1,
-  ...Object.fromEntries(['puts', 'strlen', 'strcmp', 'atoi'].map(name => [name, workerRoutine(name)])),
+  ...Object.fromEntries(['puts', 'strlen', 'strcmp', 'strncmp', 'atoi'].map(name => [name, workerRoutine(name)])),
   syscall: constants.get('SYSCALL'),
   exit: constants.get('SYS_EXIT'),
   seek32: constants.get('SYS_LSEEK32'),

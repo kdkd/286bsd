@@ -54,6 +54,14 @@ int main(void)
     if (strcmp(message, "disk file") || memcpy(grown, message, 10) != grown) exit(10);
     if (memset(message, 'x', 20) != message || message[19] != 'x') exit(11);
     if (strncpy(message, grown, 12) != message || strcmp(message, "disk file") || message[11]) exit(12);
+    if (strncmp(message, "disk files", 9) || strncmp("a", "b", 1) >= 0) exit(19);
+    if (strrchr(message, 'i') != message+6 || strrchr(message, 0) != message+9) exit(20);
+    if (strstr(message, "") != message || strstr(message, "file") != message+5 || strstr(message, "folders")) exit(21);
+    if (strncat(message, " room", 2) != message || strcmp(message, "disk file r")) exit(22);
+    if (memmove(message+1, message, 12) != message+1 || strcmp(message+1, "disk file r")) exit(23);
+    if (memmove(message, message+1, 12) != message || strcmp(message, "disk file r")) exit(24);
+    if (memchr(message, ' ', 4) || memchr(message, ' ', 5) != message+4) exit(25);
+    if (memcmp(message, "disk something", 5) || memcmp("\\377", "\\001", 1) <= 0) exit(26);
     if (!isalnum('z') || !isalnum('0') || isalnum('@') || isalnum(EOF) || isalpha(321)) exit(13);
     if (!isdigit('9') || isdigit(':') || !isprint(' ') || isprint(127) || isprint(EOF)) exit(14);
     if (!isspace(13) || !isspace(' ') || isspace(14) || !isxdigit('F') || isxdigit('g')) exit(15);

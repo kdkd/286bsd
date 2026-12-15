@@ -85,6 +85,15 @@ subc_string_call:
     pop bp
     ret
 
+@prefix@strncmp:
+    call subc_memory_setup
+    push word [bp+4]
+    push word [bp+6]
+    push word [bp+8]
+    mov ax, @strncmp@
+    call ax
+    jmp subc_memory_return
+
 @memoryEntries@
 subc_memory_setup:
     pop dx

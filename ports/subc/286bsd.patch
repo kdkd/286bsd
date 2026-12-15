@@ -337,7 +337,7 @@
 +void cgstack(int n)	{ ngen("%s sp,%d", "add", n); }
 +void cgentry(int frame)	{ lgen("%s %s,0", "enter", frame); }
 +void cgexit(void)	{ gen("leave");
-@@ -297,8 +336,17 @@
+@@ -297,8 +336,16 @@
 -void cgdefb(int v)	{ ngen("%s\t%d", "db", v); }
 -void cgdefw(int v)	{ ngen("%s\t%d", "dw", v); }
 -void cgdefp(int v)	{ ngen("%s\t%d", "dw", v); }
@@ -346,11 +346,10 @@
 -void cggbss(char *s, int z)	{ genraw(s);
 -				  genraw(":");
 -				  ngen("%s\t0 dup %d", "db", z); }
-+void cgdefb(int v)	{ ngen("%s %d", "db", v); }
++void cgdefb(int v)	{ ngen("%s %d", "db", v & 255); }
 +void cgdefw(int v)	{ ngen("%s %d", "dw", v); }
 +void cgdefp(int v)	{ ngen("%s %d", "dw", v); }
 +void cgdefl(int v)	{ lgen("%s %s", "dw", v); }
-+void cgdefc(int c)	{ ngen("%s %d", "db", c); }
 +void cggbss(char *s, int z)
 +{
 +    if (Split_data) {
@@ -368,10 +367,12 @@
 @@ -22 +22 @@
 -void cgcall(char *s);
 +void cgcall(char *s, int arguments);
-@@ -50 +50 @@
+@@ -45 +44,0 @@
+-void cgdefc(int c);
+@@ -50 +49 @@
 -void cgentry(void);
 +void cgentry(int frame);
-@@ -73 +72,0 @@
+@@ -73 +71,0 @@
 -void cginitlw(int v, int a);
 --- a/data.h
 +++ b/data.h
@@ -832,6 +833,15 @@
 -	for (i=0; i<Nli; i++)
 -		cginitlw(LIval[i], LIaddr[i]);
 +	ngen("%s equ %d", labname(frame), bytes);
+@@ -626,6 +688,2 @@
+-	for (i=1; i<len-1; i++) {
+-		if (isalnum(s[i]))
+-			cgdefc(s[i]);
+-		else
+-			cgdefb(s[i]);
+-	}
++	for (i=1; i<len-1; i++)
++		cgdefb(s[i]);
 --- a/misc.c
 +++ b/misc.c
 @@ -31,0 +32,2 @@
