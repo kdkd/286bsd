@@ -1004,4 +1004,15 @@ Each process kept its own exported value while a fourth session listed
 all three in `ps`. The kernel recorded zero ATA transfer errors and
 NE2000 overruns at the end of the test.
 
+The updated `/usr/local/bin/ash` ran a DOS-formatted script in 0.26
+seconds. It handled a CR and LF split across reads and preserved the
+standalone CR in a quoted string. Ash found the FreeBSD `cat`, `env`,
+and `uname` executables in `/usr/local/bin`. The earlier shell remains
+available as `/usr/local/bin/ash.prev`.
+
+A GCC IA-16 program then used `execve` to launch a DOS-formatted
+script through `/usr/local/bin/ash`. The interpreter received its
+`-e` option, the program's argument, and the replacement environment.
+The test returned status 37 in 0.33 seconds.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)

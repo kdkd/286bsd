@@ -1514,3 +1514,24 @@ Ash shell 1 kept amber
 Ash shell 3 kept indigo
 0 ne0 overruns
 0 ATA transfer errors
+
+Updated interactive shell and utilities on the IBM AT
+
+at286% time ./ash ./dos.sh
+DOS script passed
+literal[CR]CR
+real 0.26
+at286% ash -c 'command -v cat; command -v env; command -v uname; uname -a'
+/usr/local/bin/cat
+/usr/local/bin/env
+/usr/local/bin/uname
+286BSD at286 5.40 286BSD 5.40 #0: AT GENERIC i286
+
+An IA16 C program launching a DOS-format script on the IBM AT
+
+at286% time ./launch ./dos.sh
+interpreter-flag
+IBM-AT: argument from C
+real 0.33
+at286% echo $?
+37
