@@ -130,6 +130,10 @@ write data assembly to `data.s` and code assembly to standard output.
 `link-subc.s` shows how to combine those files and reserve BSS without
 storing zeroes in the executable.
 
+The FreeDOS smoke test also uses the rebuilt compiler to build the
+unmodified FreeBSD 2.2.8 `file2c` source from `/usr/src/freebsd-2.2.8`.
+The executable reads binary input with `getchar` and emits C array data.
+
 The port includes the front end and 8086 backend from the public domain
 source archive, with the CC0 notice. Archive SHA-256
 `3326d9ddd97a4284c3b978a84ce827f5fb5ad89d173d95f650e6ee5a68248adf`.

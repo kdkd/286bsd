@@ -12,6 +12,7 @@ int fclose(FILE *stream);
 int feof(FILE *stream);
 int ferror(FILE *stream);
 int fgetc(FILE *stream);
+int getchar(void);
 int fputc(int ch, FILE *stream);
 char *fgets(char *buffer, int size, FILE *stream);
 int fputs(char *text, FILE *stream);

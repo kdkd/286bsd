@@ -346,6 +346,9 @@ async function checkDosSplit() {
   const fixture = join(scratch, 'split-test');
   writeFileSync(fixture, spin);
   run(process.execPath, ['tools/cfspool.mjs', 'put', image, 'split-test', fixture]);
+  const input = join(scratch, 'binary-input');
+  writeFileSync(input, Buffer.of(0, 255, 13, 10));
+  run(process.execPath, ['tools/cfspool.mjs', 'put', image, 'binary-input', input]);
   const startup = textFile('AUTOEXEC.BAT', [
     '@echo off', 'CTTY COM1', 'C:\\' + loaderName + ' /B:9600',
   ]);
@@ -372,6 +375,11 @@ async function checkDosSplit() {
     await commandLine('make -f SubCmakefile rebuild', 'as: wrote subc.new', true, 240000);
     await commandLine('echo $?', '\r\n0\r\n');
     await checkSplitCompiler(commandLine, './subc.new');
+    await commandLine('./subc.new /usr/src/freebsd-2.2.8/usr.bin/file2c/file2c.c > file2c.s', prompt);
+    await commandLine('as -O -b -o file2c file2c.s', 'as: wrote file2c');
+    await commandLine("./file2c 'static char bytes[] = {' '};' < /usr/binary-input",
+      '\r\nstatic char bytes[] = {\r\n0,255,13,10\r\n};\r\n');
+    await commandLine('echo $?', '\r\n0\r\n');
     await commandLine('vmstat -s', '0 ATA transfer errors');
   }, '8M', disk, false, true);
   console.log('Passed: SubC rebuilt from the files shipped on the FreeDOS CF image.');

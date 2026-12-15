@@ -46,6 +46,11 @@ subc_stack_ready:
 @prefix@puts:
     mov ax, @puts@
     jmp subc_string_call
+@prefix@getchar:
+    push byte 1
+    call @prefix@fgetc
+    pop dx
+    ret
 @prefix@strlen:
     mov ax, @strlen@
     jmp subc_string_call
