@@ -1424,3 +1424,16 @@ at286% vmstat -s
 4718 ATA sectors read
 462 ATA sectors written
 0 ATA transfer errors
+
+Telnet guest compiling and solving Patchbay on the 6 MHz IBM AT
+
+at286% time cc -o patchbay patchbay.c
+cc: wrote patchbay
+real 2.31
+at286% time ./patchbay < input | tail -n 3
+D  -E-- -E-W NE-W N--W
+Connected 16/16, open ends 0, moves 26
+Patchbay complete.
+real 2.12
+at286% echo $?
+0

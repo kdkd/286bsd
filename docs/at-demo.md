@@ -961,4 +961,9 @@ and checked the numeric and symbolic modes with `stat`. WHOIS sent
 `alpha 286 test` with CRLF framing to a local fixture and printed its
 reply. The kernel recorded zero ATA transfer errors and NE2000 overruns.
 
+A guest downloaded the Patchbay puzzle source and compiled it on the
+6 MHz AT in 2.31 seconds. Running the 26-move solution through the
+terminal program took 2.12 seconds. The final board reached all 16
+tiles with zero open ends.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
