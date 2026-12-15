@@ -3195,6 +3195,43 @@ async function checkLsOptions(command) {
   console.log('Passed: ls sorts and formats entries, groups operands, walks directories in order, and reports missing paths to stderr.');
 }
 
+async function checkLsEscapes(command) {
+  const directory = '/spool/ls-escapes';
+  const source = '/spool/ls-names.c';
+  const program = '/spool/ls-names';
+  await command('mkdir ' + directory, prompt);
+  await command('write ' + source + ' #include <fcntl.h>', prompt);
+  const lines = [
+    '#include <unistd.h>',
+    'static int use(char *name,int clean){int fd;',
+    'if(clean) return unlink(name);',
+    'fd=open(name,O_WRONLY|O_CREAT,0666); if(fd<0) return 1; return close(fd);}',
+    'int main(int argc,char **argv){ if(chdir("' + directory + '")) return 1;',
+    String.raw`return use("a\tb",argc>1) || use("a\"b",argc>1) || use("a\\b",argc>1) ||`,
+    String.raw`use("a\376b",argc>1) || use("plain",argc>1);}`,
+  ];
+  for (const line of lines) await command('append ' + source + ' ' + line, prompt);
+  await command('cc -o ' + program + ' ' + source, 'cc: wrote ' + program);
+  await command(program, prompt);
+  await command('echo $?', '\r\n0\r\n');
+  const octal = ['a\\011b', 'a\\042b', 'a\\134b', 'a\\376b', 'plain'];
+  const escaped = ['a\\tb', 'a\\"b', 'a\\\\b', 'a\\376b', 'plain'];
+  const printable = ['a?b', 'a"b', 'a\\b', 'a?b', 'plain'];
+  const listing = names => '\r\n' + names.join('\r\n') + '\r\n';
+  await command('ls -1 ' + directory, listing(printable));
+  await command('ls -1 ' + directory + ' | cat', listing(['a\tb', 'a"b', 'a\\b', 'a\xfeb', 'plain']));
+  await command('ls -B1 ' + directory + ' | cat', listing(octal));
+  await command('ls -Bq1 ' + directory, listing(printable));
+  await command('ls -qb1 ' + directory, listing(escaped));
+  await command('ls -Bx ' + directory,
+    '\r\n' + octal.slice(0, -1).map(name => name.padEnd(8)).join('') + 'plain\r\n');
+  await command('ls -bm ' + directory, '\r\n' + escaped.join(', ') + '\r\n');
+  await command(program + ' clean', prompt);
+  await command('rm ' + source + ' ' + program, prompt);
+  await command('rmdir ' + directory, prompt);
+  console.log('Passed: ls escapes unusual filenames and measures their printed widths.');
+}
+
 async function checkLsHumanSizes(serial) {
   const clean = readFileSync(disk);
   const content = join(scratch, 'ls-size');
@@ -13008,6 +13045,7 @@ try {
       if (directories) {
         await checkPathnameTools(command);
         await checkLsOptions(command);
+        await checkLsEscapes(command);
       }
       await checkRamRename(command);
       await checkExecl(command);

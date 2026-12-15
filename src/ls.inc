@@ -18,6 +18,10 @@
 %define LS_PRINTABLE 2
 %define LS_BLOCKS 4
 %define LS_KIB 8
+%define LS_OCTAL 16
+%define LS_C_ESCAPE 32
+%define LS_ESCAPE_MASK (LS_OCTAL | LS_C_ESCAPE)
+%define LS_NAME_MASK (LS_PRINTABLE | LS_ESCAPE_MASK)
 %define LS_BLOCK_WIDTH 8
 %define LS_RECENT_DAYS 182
 %define LSE_LOW 2
@@ -39,13 +43,14 @@ cmd_ls:
     call shell_terminal_descriptor
     pop bx
     mov [U(ls_output_kind)], al
+    mov byte [U(ls_name_flags)], 0
     test al, al
     jne .flags
     or bl, LS_COLUMNS
+    mov byte [U(ls_name_flags)], LS_PRINTABLE
 .flags:
     mov [U(ls_flags)], bl
     mov byte [U(ls_extended_flags)], 0
-    mov byte [U(ls_name_flags)], 0
     mov byte [U(ls_directory_only)], 0
     mov word [U(ls_arena_base)], U(cc_source)
     mov byte [U(ls_depth)], 0
@@ -75,6 +80,10 @@ cmd_ls:
     je .color
     cmp al, 'q'
     je .printable
+    cmp al, 'B'
+    je .octal
+    cmp al, 'b'
+    je .c_escape
     cmp al, 's'
     je .blocks
     cmp al, 'k'
@@ -102,7 +111,16 @@ cmd_ls:
     or byte [U(ls_name_flags)], LS_COLOR
     jmp .flag
 .printable:
-    or byte [U(ls_name_flags)], LS_PRINTABLE
+    mov al, LS_PRINTABLE
+    jmp short .name_style
+.octal:
+    mov al, LS_OCTAL
+    jmp short .name_style
+.c_escape:
+    mov al, LS_C_ESCAPE
+.name_style:
+    and byte [U(ls_name_flags)], ~LS_NAME_MASK
+    or [U(ls_name_flags)], al
     jmp .flag
 .blocks:
     or byte [U(ls_name_flags)], LS_BLOCKS
@@ -252,7 +270,7 @@ ls_split_directories:
     dec word [U(ls_count)]
     jmp .next
 .file:
-    call ls_name_length
+    call ls_display_width
     call ls_block_width
     cmp ax, [U(ls_width)]
     jbe .advance
@@ -522,6 +540,7 @@ ls_collect:
     cmp dx, U(cc_source)+CC_SOURCE_MAX+1
     ja .overflow
     mov [U(ls_end)], dx
+    call ls_display_width
     call ls_block_width
     cmp ax, [U(ls_width)]
     jbe .store
@@ -694,7 +713,7 @@ ls_emit:
 
 ls_padding:
     lea si, [bx+LSE_NAME]
-    call ls_name_length
+    call ls_display_width
     call ls_block_width
     mov cx, [U(ls_width)]
     sub cx, ax
@@ -760,7 +779,7 @@ ls_comma_finish:
 ; SI is the name and DX its kind. Keep room for the next separator.
 ls_comma_prefix:
     pusha
-    call ls_name_length
+    call ls_display_width
     call ls_block_width
     mov bx, ax
     call ls_suffix
@@ -931,23 +950,120 @@ ls_color_name:
     jmp print
 
 ls_print_name:
-    test byte [U(ls_name_flags)], LS_PRINTABLE
+    test byte [U(ls_name_flags)], LS_NAME_MASK
     jz print
+    mov bx, si
+.scan:
+    mov al, [bx]
+    test al, al
+    jz print
+    call ls_name_byte
+    cmp ah, 1
+    jne .byte
+    cmp al, [bx]
+    jne .byte
+    inc bx
+    jmp .scan
 .byte:
     lodsb
     test al, al
     jz .done
-    cmp al, ' '
-    jb .replace
-    cmp al, 126
-    jbe .emit
-.replace:
-    mov al, '?'
+    call ls_name_byte
+    cmp ah, 1
+    je .emit
+    mov [U(ls_escape_bytes)+1], al
+    mov bx, 2
+    cmp ah, bl
+    je .escape
+    mov ah, al
+    shr al, 6
+    add al, '0'
+    mov [U(ls_escape_bytes)+1], al
+    mov al, ah
+    shr al, 3
+    and al, 7
+    add al, '0'
+    mov [U(ls_escape_bytes)+2], al
+    mov al, ah
+    and al, 7
+    add al, '0'
+    mov [U(ls_escape_bytes)+3], al
+    mov bl, 4
+.escape:
+    mov dx, U(ls_escape_bytes)
+    call write_bytes
+    jmp .byte
 .emit:
     call print_char
     jmp .byte
 .done:
     ret
+
+ls_display_width:
+    test byte [U(ls_name_flags)], LS_ESCAPE_MASK
+    jz ls_name_length
+    push si
+    push bx
+    xor bx, bx
+.byte:
+    lodsb
+    test al, al
+    jz .done
+    call ls_name_byte
+    mov al, ah
+    xor ah, ah
+    add bx, ax
+    jmp .byte
+.done:
+    mov ax, bx
+    pop bx
+    pop si
+    ret
+
+; AH is the printed width. AL holds the character or its escape code.
+ls_name_byte:
+    mov ah, 1
+    cmp al, ' '
+    jb .nongraphic
+    cmp al, 126
+    ja .nongraphic
+    cmp al, 92
+    je .quoted
+    cmp al, '"'
+    jne .done
+.quoted:
+    test byte [U(ls_name_flags)], LS_ESCAPE_MASK
+    jnz .escape
+    ret
+.nongraphic:
+    test byte [U(ls_name_flags)], LS_PRINTABLE
+    jz .escape
+    mov al, '?'
+    ret
+.escape:
+    mov ah, 4
+    test byte [U(ls_name_flags)], LS_C_ESCAPE
+    jz .done
+    cmp al, '"'
+    je .short_escape
+    cmp al, 92
+    je .short_escape
+    cmp al, 7
+    jb .done
+    cmp al, 13
+    ja .done
+    push bx
+    xor bx, bx
+    mov bl, al
+    mov al, [U(ls_c_escapes)+bx-7]
+    pop bx
+.short_escape:
+    mov ah, 2
+.done:
+    ret
+
+ls_c_escapes db "abtnvfr"
+ls_escape_bytes db 92,0,0,0
 
 ; Print a 32-bit size in bytes or rounded binary units.
 ls_print_size:
@@ -1280,7 +1396,7 @@ ls_comma_width dw 0
 ls_comma_column dw 0
 ls_dots db "..",0
 ls_size_units db "KMG"
-ls_usage db "usage: ls [-1ACFGRSTadfhklmpqrstx] [PATH ...]",13,10,0
+ls_usage db "usage: ls [-1ABCFGRSTabdfhklmpqrstx] [PATH ...]",13,10,0
 ls_dir_color db 27,"[1;34m",0
 ls_exec_color db 27,"[1;31m",0
 ls_color_reset db 27,"[0m",0

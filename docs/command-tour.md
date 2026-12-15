@@ -525,7 +525,9 @@ Give `ls` several paths to list files together, followed by the contents of
 each directory under its own heading. Quote paths with spaces in the list.
 Use `ls -R` to list subdirectories in order, up to 16 levels deep.
 Use `ls -G` to color directories and executables on a terminal. `ls -q`
-shows a question mark for each nonprinting filename byte.
+shows a question mark for each nonprinting filename byte, as terminal
+output does by default. `ls -B` uses octal escapes and `ls -b` uses C
+escapes when available.
 On disk-loaded shells, `find -name PATTERN` matches the basename and
 `find -path PATTERN` matches the whole absolute pathname. Use `-iname`
 and `-ipath` to ignore ASCII case. Quote patterns when giving them to
