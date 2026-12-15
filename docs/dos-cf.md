@@ -325,6 +325,11 @@ default script on an installed system with a read-only root filesystem.
 The local script can set up networking, disable services with `inetd`,
 or start a daemon such as `syslogd &`.
 
+Set `inetd_services="telnet http"` in `/root/rc.conf` to enable only
+those built-in listeners at boot. The default list includes Telnet, FTP,
+HTTP and TFTP. Set `inetd_enable=NO` to leave all four off. Run
+`inetd` from the console to see their current state.
+
 A writable CF installation creates `/usr/tmp` at startup. `mktemp` and
 GCC IA-16 `tmpfile()` use it when `TMPDIR` is unset. Set `TMPDIR=/tmp` to
 use the small shared RAM filesystem. Files there hold up to 511 bytes each.

@@ -246,6 +246,14 @@ try {
   assert.equal(queries, 12);
   assert.equal(unsyncedQueries, 1);
   console.log('Passed: startup retries dropped requests, uses the fallback only after failure, and honors the site opt-out.');
+  await local('append /root/rc.conf inetd_services="telnet http"', 'at286% ');
+  await local('reboot', '286BSD', 30000);
+  await local('inetd', 'telnet on\r\nftp off\r\nhttp on\r\ntftp off\r\n');
+  await local('append /root/rc.conf inetd_enable=NO', 'at286% ');
+  await local('sh /etc/rc', 'at286% ');
+  await local('inetd', 'telnet off\r\nftp off\r\nhttp off\r\ntftp off\r\n');
+  await local('append /root/rc.conf inetd_enable=YES', 'at286% ');
+  console.log('Passed: rc.conf selects built-in listeners across reboot and can stop them from the console.');
   await local('write /root/fstab rootfs / cfroot ro 1 1', 'at286% ');
   await local('append /root/fstab missing /not-mounted ufs rw 0 0', 'at286% ');
   await local('reboot', 'Required filesystems unavailable. Single-user mode.', 30000);

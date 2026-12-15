@@ -9,11 +9,27 @@ if mount | grep -F -q 'usrfs on /usr (rw)' && test ! -d /usr/tmp; then
     mkdir /usr/tmp
 fi
 
+. /etc/rc.conf
+if test -f /root/rc.conf && ! . /root/rc.conf; then
+    echo 'Could not load /root/rc.conf. Single-user mode.'
+    return 1
+fi
+rc_conf_loaded=YES
+
 if command -v inetd > /dev/null; then
-    inetd telnet on > /dev/null
-    inetd ftp on > /dev/null
-    inetd http on > /dev/null
-    inetd tftp on > /dev/null
+    for service in telnet ftp http tftp; do
+        state=off
+        if test "$inetd_enable" = YES; then
+            for enabled in $inetd_services; do
+                if test "$service" = "$enabled"; then
+                    state=on
+                    break
+                fi
+            done
+        fi
+        inetd "$service" "$state" > /dev/null
+    done
+    unset service state enabled
 fi
 if test -f /root/rc; then
     . /root/rc
@@ -23,3 +39,4 @@ if test -f /root/rc.local; then
 else
     . /etc/rc.local
 fi
+unset rc_conf_loaded inetd_enable inetd_services

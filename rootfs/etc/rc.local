@@ -1,30 +1,33 @@
 # Create /root/rc.local to override these startup commands.
-. /etc/rc.conf
-if test ! -f /root/rc.conf || . /root/rc.conf; then
-    if test -n "${hostname-}"; then
-        hostname $hostname
+if test "${rc_conf_loaded-}" != YES; then
+    . /etc/rc.conf
+    if test -f /root/rc.conf && ! . /root/rc.conf; then
+        return 1
     fi
-    if ifconfig -l | grep -q ne0; then
-        if test "$ifconfig_ne0" = DHCP; then
-            dhclient
-        else
-            ifconfig ne0 $ifconfig_ne0
+fi
+if test -n "${hostname-}"; then
+    hostname $hostname
+fi
+if ifconfig -l | grep -q ne0; then
+    if test "$ifconfig_ne0" = DHCP; then
+        dhclient
+    else
+        ifconfig ne0 $ifconfig_ne0
+    fi
+    if test -n "${defaultrouter-}"; then
+        route add default $defaultrouter
+    fi
+    if test "$ntpdate_enable" = YES && command -v ntpdate > /dev/null; then
+        if test -z "${ntpdate_flags-}"; then
+            ntpdate_fallback=${ntpdate_fallback-1.pool.ntp.org}
         fi
-        if test -n "${defaultrouter-}"; then
-            route add default $defaultrouter
-        fi
-        if test "$ntpdate_enable" = YES && command -v ntpdate > /dev/null; then
-            if test -z "${ntpdate_flags-}"; then
-                ntpdate_fallback=${ntpdate_fallback-1.pool.ntp.org}
-            fi
-            if ! ntpdate ${ntpdate_flags:-pool.ntp.org} && test -n "${ntpdate_fallback-}"; then
-                ntpdate $ntpdate_fallback
-            fi
+        if ! ntpdate ${ntpdate_flags:-pool.ntp.org} && test -n "${ntpdate_fallback-}"; then
+            ntpdate $ntpdate_fallback
         fi
     fi
-    if test "${httpd_enable-}" = YES && command -v httpd > /dev/null; then
-        httpd "${httpd_port:-8080}" "${httpd_program:-/root/atinfo}" &
-    fi
+fi
+if test "${httpd_enable-}" = YES && command -v httpd > /dev/null; then
+    httpd "${httpd_port:-8080}" "${httpd_program:-/root/atinfo}" &
 fi
 
 if test "$syslogd_enable" = YES && command -v syslogd > /dev/null; then
