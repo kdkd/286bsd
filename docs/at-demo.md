@@ -1094,4 +1094,21 @@ matched a QEMU rebuild from the same inputs byte for byte. The AT then
 used the rebuilt compiler and assembler to build the structure example
 again. It returned 42, and the system reported zero ATA transfer errors.
 
+The full XTIDE server from `make release-xtide DOS_SPLIT_SUBC=1` also ran
+on the same AT. FreeDOS verified the update archive's CRC32 and the CF
+image's kernel and writable directory. The test copy started with
+`ZEONET.COM /B:9600 /I:ZEONEW.IMG`, alongside the earlier boot pair.
+The packaged `subc` compiled its structure example in 1.25 seconds.
+The native assembler took 6.66 seconds, and the example returned 42.
+After DHCP, the clock was within one second of the serial host. HTTP
+served the sample site, and a Telnet guest built and ran the C example
+from its home directory. The AT synchronized its writable files and
+reported zero ATA transfer errors during the installation checks.
+
+A later SubC binary ran from a guest Telnet workspace on this image.
+It compiled an example with `-D` and `-I` in 0.35 seconds, finding a
+quoted header next to the source file and selecting the first of two
+include directories. The native assembler took 4.85 seconds, the
+program returned 42, and the machine reported zero ATA transfer errors.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
