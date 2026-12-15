@@ -81,8 +81,11 @@ cf_read_checked:
     ret
 
 %ifdef CF_RAW_INSTALL
+%if CF_SLOT_OFFSET & 255
+    %error CF boot slots must begin at a multiple of 256 sectors
+%endif
 cf_boot_read_slot:
-    add dx, [cs:cf_boot_offset]
+    add dh, [cs:cf_boot_offset_high]
     mov al, 0x20
     jmp ata_transfer
 %endif

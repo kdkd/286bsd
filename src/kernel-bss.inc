@@ -26,7 +26,7 @@ cf_root_ready resb 1
 cf_file_backed resb 1
 %endif
 %ifdef CF_RAW_INSTALL
-cf_boot_offset resw 1
+cf_boot_offset_high resb 1
 %endif
 ata_readable resb 1
 ata_skip_flush resb 1

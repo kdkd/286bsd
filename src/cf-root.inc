@@ -71,7 +71,7 @@ cf_root_boot:
     mov byte [cf_root_slot], "A"
     cmp word [4], CF_SLOT_OFFSET
     jne .size_ok
-    mov word [cf_boot_offset], CF_SLOT_OFFSET
+    mov byte [cf_boot_offset_high], CF_SLOT_OFFSET/256
     mov byte [cf_root_slot], "B"
     jmp short .size_ok
 .ordinary:

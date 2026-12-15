@@ -298,7 +298,7 @@ proc_cf_boot_slot:
     jne .bad
     cmp byte [cf_limit+1], CF_SLOT_VOLUME/256
     jne .bad
-    cmp byte [cf_boot_offset+1], 0
+    cmp byte [cf_boot_offset_high], 0
     jne .bad
     mov cx, 512
     call vfs_user_span
