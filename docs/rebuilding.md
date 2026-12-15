@@ -566,9 +566,13 @@ into 1,296 bytes, using four bytes plus the name length per definition.
 
 On the disk-loaded AT workstation, use `as -L -b -o FILE SOURCE` for
 larger sources. The assembler stores preprocessor flags, numeric values,
-and labels in unnamed CF extents. The label table can use up to 96 KiB
-of disk space. Raw builds hold 1,280 bytes of macro text. The multiline
+and labels in unnamed work extents. The label table can use up to 127.5
+KiB in RAM or on CF. Raw builds hold 1,280 bytes of macro text. The multiline
 macro table fits 39 names of 31 bytes or at least 60 short names.
+With 64 hash buckets, linking the same 60,108-byte SubC image in
+an 8 MiB QEMU guest took 101,937 system calls, down from 137,917.
+The new image matched byte for byte. In a 1 MiB guest, the assembler
+resolved 3,000 disk-backed labels and matched NASM output.
 Output beyond 512 bytes uses a separate extent. The assembler releases
 its workspace when the command finishes
 and preserves the previous output if assembly fails. In `-L` mode,

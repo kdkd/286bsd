@@ -9952,7 +9952,7 @@ async function checkAssemblerDiskDefinitions(serial) {
 
 async function checkAssemblerDiskLabels(serial) {
   const clean = readFileSync(disk);
-  const names = Array.from({ length: 1850 }, (_, index) =>
+  const names = Array.from({ length: 3000 }, (_, index) =>
     'a_global_test_identifier_' + String(index).padStart(4, '0'));
   const text = Array.from({ length: 17 }, (_, index) =>
     '%define TEXT_' + index + ' "' + String.fromCharCode(65 + index).repeat(70) + '"');
@@ -9972,7 +9972,7 @@ async function checkAssemblerDiskLabels(serial) {
       'emit_37 sample_value', 'emit_5 sample_value', 'emit_6 sample_value',
       'times 4096 db 0x90', '',
     ].join('\n')],
-    ...[names.slice(0, 617), names.slice(617, 1234), names.slice(1234)].map((part, group) => [
+    ...[names.slice(0, 1000), names.slice(1000, 2000), names.slice(2000)].map((part, group) => [
       ['a-labels.s', 'b-labels.s', 'c-labels.s'][group],
       part.map((name, index) => name + ': db ' + (index % 256)).join('\n') + '\n',
     ]),
@@ -10005,7 +10005,7 @@ async function checkAssemblerDiskLabels(serial) {
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: 1,850 CF-backed labels and expanded macro text match NASM, with workspace released after errors.');
+  console.log('Passed: 3,000 CF-backed labels span both work extents and match NASM, with workspace released after errors.');
 }
 
 async function checkAssemblerLongBranches(serial) {

@@ -1,4 +1,6 @@
-%define ASM_DISK_SYMBOL_BUCKETS 32
+%define ASM_DISK_SYMBOL_BUCKETS 64
+; Bucket heads and cache tags use page number plus one, with zero empty.
+%define ASM_DISK_SYMBOL_PAGES 255
 %define ASM_DISK_SYMBOL_FIRST 0x100
 %define ASM_DISK_SYMBOL_END (SPOOL_WORK_EXTENTS*256)
 %define ASM_DISK_SYMBOL_LINK 0
@@ -95,7 +97,7 @@ asm_disk_symbol_add:
     jbe .append
 .allocate:
     mov al, [U(asm_disk_symbol_count)]
-    cmp al, (SPOOL_WORK_EXTENTS-1)*SPOOL_WORK_PAGES
+    cmp al, ASM_DISK_SYMBOL_PAGES
     jae .failed
     mov [U(asm_disk_symbol_page)], al
     call asm_disk_symbol_sector
@@ -221,9 +223,9 @@ asm_disk_symbol_bucket:
 asm_disk_symbol_sector:
     mov bl, [U(asm_disk_symbol_page)]
     mov bh, bl
-    shr bh, 6
+    shr bh, 7
     add bh, ASM_DISK_SYMBOL_FIRST/256
-    and bl, SPOOL_WORK_PAGES-1
+    and bl, SPOOL_EXTENT_SECTORS-1
     ret
 
 asm_disk_symbol_count db 0
