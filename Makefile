@@ -83,7 +83,7 @@ release-xtide:
 .PHONY: ia16-regex test-ia16-regex
 .PHONY: ia16-sed test-ia16-sed
 .PHONY: ia16-ash cf-ash test-ia16-ash
-.PHONY: ia16-uname
+.PHONY: ia16-cat ia16-uname
 
 ia16-ash: build/shell-cf-split.bin
 	$(MAKE) -f ports/ash/Makefile NODE="$(NODE)" NASM="$(NASM)"
@@ -101,6 +101,9 @@ test-ia16-ash: ia16-ash ia16-uname
 .PHONY: ia16-yacc test-ia16-yacc
 ia16-bc: build/shell-cf-split.bin
 	$(MAKE) -f ports/bc/Makefile NODE="$(NODE)" NASM="$(NASM)"
+
+ia16-cat: build/shell-cf-split.bin
+	$(MAKE) -f ports/cat/Makefile NODE="$(NODE)" NASM="$(NASM)"
 
 ia16-comm: build/shell-cf-split.bin
 	$(MAKE) -f ports/comm/Makefile NODE="$(NODE)" NASM="$(NASM)"
