@@ -1375,7 +1375,7 @@ ls_date_gap times 13 db ' '
 ; Each option carries the word masks to clear and then set.
 ls_options:
     ls_option 'a', 0, 0, LS_ALL | LS_DOTS, 0
-    ls_option 'A', 0, 0, LS_ALL, 0
+    ls_option 'A', LS_DOTS, 0, LS_ALL, 0
     ls_option 'F', 0, LS_DIR_SUFFIX, LS_MARK, 0
     ls_option 'p', 0, 0, LS_MARK, LS_DIR_SUFFIX
     ls_option 'l', LS_COLUMNS, LS_COMMAS, LS_LONG, 0

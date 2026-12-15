@@ -115,7 +115,7 @@ main(int argc, char **argv)
         for (; *option; ++option) {
             switch (*option) {
             case '1': break;
-            case 'A': almost_all = 1; break;
+            case 'A': all = 0; almost_all = 1; break;
             case 'a': all = 1; break;
             case 'd': directory = 1; break;
             case 'i': inode = 1; break;

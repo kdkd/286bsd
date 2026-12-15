@@ -38,6 +38,8 @@ for (const [name, content] of [
     'test "$number" -eq "$1" && test "$2" = /usr/. || exit 36',
     'ls -dp /usr/bin',
     'ls -i /usr | grep "^ *[0-9][0-9]* ash-ls.sh$" || exit 37',
+    'ls -Aa /usr | grep -Ex "[.][.]?" || exit 39',
+    'if ls -aA /usr | grep -Ex "[.][.]?"; then exit 40; fi',
     'if ls /no-such-ls-entry; then exit 38; fi',
     'echo standalone ls passed',
     '',
