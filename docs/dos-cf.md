@@ -431,7 +431,9 @@ compiler that rebuilds itself. The companion image carries a standalone
 CF boot kernel within its 127-sector boot area. Build fresh pairs on
 the host or use the rebuilt DOS repacker after an in-guest `buildworld`.
 `DOS_SPLIT_SUBC=1` adds the compiler, headers, and rebuild sources to
-either FreeDOS split build.
+either FreeDOS split build. To include those files and the server tools
+in an XTIDE release archive, run `make release-xtide DOS_SPLIT_SUBC=1`.
+The archive filename ends in `-subc.zip`.
 [Build SubC and its sources](../ports/subc/README.md#rebuild-the-compiler-inside-286bsd)
 [Rebuild and install the server](server-rebuild.md)
 

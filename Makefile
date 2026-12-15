@@ -77,7 +77,8 @@ release:
 
 .PHONY: release-xtide
 release-xtide:
-	MAKE="$(MAKE)" QEMU="$(QEMU)" NE2K_BASE="$(XTIDE_NE2K_BASE)" $(NODE) tools/release.mjs --xtide
+	MAKE="$(MAKE)" QEMU="$(QEMU)" NE2K_BASE="$(XTIDE_NE2K_BASE)" DOS_SPLIT_SUBC="$(DOS_SPLIT_SUBC)" \
+	    $(NODE) tools/release.mjs --xtide
 
 .PHONY: ia16-bc ia16-comm ia16-dc ia16-ee ia16-env ia16-gunzip ia16-logger ia16-lua ia16-m4 ia16-pathchk ia16-pr ia16-sort ia16-units ia16-wump test-ia16-ee test-ia16-gunzip test-ia16-lua test-ia16-m4 test-ia16-sort test-ia16-wump
 .PHONY: ia16-indent test-ia16-indent
