@@ -116,6 +116,10 @@ Run `tput cols` or `tput lines` to get the live
 terminal size in a script. `man tput` lists the supported terminal controls.
 Use `getconf PATH`, `getconf PATH_MAX .`, or `getconf -a .` in build
 scripts to query the default command path and the native ABI limits.
+Use `mkdep -p -Iinclude hello.c` to write a program dependency rule to
+`.depend` with the native compiler. Add `-a` to keep the existing rules
+or `-f FILE` to select another output.
+[FreeBSD 2.2.8 mkdep(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.8-RELEASE&query=mkdep&sektion=1)
 Use `pathchk reports/today` to check the target's pathname limits or
 `pathchk -p reports/today` to check portable names before copying them.
 The native `awk` supports a literal pattern and a field-printing rule.

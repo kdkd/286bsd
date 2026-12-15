@@ -1,0 +1,24 @@
+MKDEP(1)                     286BSD Commands                    MKDEP(1)
+
+NAME
+     mkdep - generate C dependencies for make
+
+SYNOPSIS
+     mkdep [-a] [-p] [-f file] [cc_flags] source ...
+
+DESCRIPTION
+     Run the native cc -M for each source file and save the resulting
+     rules in .depend. Use -f to name another output file, or -a to
+     keep its existing rules and append the new ones.
+
+     Use -p for program targets, such as hello: in place of hello.o:.
+     Give -I, -D, and -U compiler options before the source files.
+     Use plain compiler options with letters, digits, or _./=+-.
+
+     The dependency file is replaced after all source files succeed.
+
+EXAMPLES
+     mkdep -p -Iinclude hello.c
+
+SEE ALSO
+     cc(1), make(1), mktemp(1)

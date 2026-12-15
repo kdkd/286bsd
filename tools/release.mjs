@@ -700,7 +700,7 @@ async function packagePrograms(image, seed, names, {
 } = {}) {
   const disk = join(images, image);
   await collectPrograms(image, names.filter(name => !existsSync(join(programs, name))), programs);
-  for (const name of ['egrep', 'fgrep', 'pico', 'shar']) {
+  for (const name of ['egrep', 'fgrep', 'mkdep', 'pico', 'shar']) {
     cpSync('ports/' + name + '.sh', join(programs, name));
   }
   const installed = readDosPartition(disk);
@@ -726,6 +726,15 @@ async function packagePrograms(image, seed, names, {
     await command('test ! -e /usr/local && echo clean-site', '\r\nclean-site\r\n');
     await command('mkdir /usr/site-build && cd /usr/site-build');
     await command('write site-port.c int main(void){puts("site program");return 0;}');
+    await command('write site-other.c int main(void){return 0;}');
+    await command('mkdep site-port.c site-other.c');
+    await command('cat .depend', '\r\nsite-port.o: site-port.c\r\nsite-other.o: site-other.c\r\n');
+    await command('mkdep -p -f checked -DTEST=1 site-port.c');
+    await command('cat checked', '\r\nsite-port: site-port.c\r\n');
+    await command('mkdep -p -f checked site-port.c missing.c', 'cc: unsupported syntax or size');
+    await command('echo $?', '\r\n1\r\n');
+    await command('cat checked', '\r\nsite-port: site-port.c\r\n');
+    await command('man -w mkdep', '\r\n/usr/share/man/man1/mkdep.1\r\n');
     await command('write Makefile PROG=site-port');
     await command('append Makefile .include <bsd.prog.mk>');
     await command('make', 'cc: wrote site-port');
