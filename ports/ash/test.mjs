@@ -29,6 +29,26 @@ for (const [name, content] of [
   ['ash-heap.sh', variableStress],
   ['ash-dos.sh', dosScript],
   ['ash-case.sh', largeCase],
+  ['ash-printf.sh', [
+    'command -v printf | grep -x printf || exit 54',
+    "text='" + 'abc'.repeat(split ? 341 : 120) + "'",
+    'result=$(printf "%b" "$text")',
+    'test "$result" = "$text" || exit 55',
+    'unset result',
+    'result=$(printf "%s" "$text")',
+    'test "$result" = "$text" || exit 56',
+    'unset result text',
+    'result=$(printf "[%8.4b]" abcdef)',
+    'test "$result" = "[    abcd]" || exit 57',
+    "result=$(printf '%b ignored' 'abc\\cdef')",
+    'test "$result" = abc || exit 58',
+    'printf "%d" bad >/dev/null 2>&1',
+    'test "$?" = 1 || exit 59',
+    'result=$(printf "%d" 33)',
+    'test "$?" = 0 && test "$result" = 33 || exit 60',
+    'echo builtin printf passed',
+    '',
+  ].join('\n')],
   ['ash-trap-error.sh', [
     'trap \'echo "trap observed $?"\' 0',
     'echo cannot-run >&99',
@@ -216,6 +236,7 @@ const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
   '--command', "/usr/ash -c 'cat /usr/ash-sort.txt | sort -n | uniq -c'",
   '--command', "/usr/ash -c 'basename \"/usr/site files/demo.c/\" .c; dirname \"/usr/site files/demo.c/\"'",
   '--command', '/usr/ash /usr/ash-test.sh',
+  '--command', '/usr/ash /usr/ash-printf.sh',
   '--command', '/usr/ash /usr/ash-trap-error.sh; test "$?" -eq 2',
   '--command', '/usr/ash /usr/ash-files.sh',
   '--command', '/usr/ash /usr/ash-ls.sh',
@@ -254,6 +275,7 @@ assert.match(output, /\r\nlarge case passed\r\n/);
 assert.match(output, /\r\n\/usr\/bin\/\r\n/);
 assert.match(output, /\r\nstandalone ls passed\r\n/);
 assert.match(output, /\r\nstandalone file commands passed\r\n/);
+assert.match(output, /\r\nbuiltin printf passed\r\n/);
 assert.match(output, /\r\ntrap observed 2\r\n/);
 assert.doesNotMatch(output, /\r\nsurvived fatal redirection\r\n/);
 assert.match(output, /\r\nunchanged-stdout\r\n/);

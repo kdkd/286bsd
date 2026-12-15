@@ -10,10 +10,12 @@ BUILD ?= build/ia16-ash-split
 MODEL = small
 LAYOUT_FLAGS = --split-text
 PACK_FLAGS = --split-text
+STACK_BYTES = 8192
 else
 BUILD ?= build/ia16-ash
 MODEL = tiny
 LAYOUT_FLAGS = --large-text --heap-bss
+STACK_BYTES = 6144
 endif
 SHELL_IMAGE ?= build/shell-cf-split.bin
 UPSTREAM = vendor/elks-0.9.2/ash
@@ -32,7 +34,7 @@ $(BUILD)/LICENSE: $(UPSTREAM)/bltin/LICENSE
 	@mkdir -p "$(BUILD)"
 	cp "$<" "$@"
 
-$(BUILD)/ash: $(SHELL_IMAGE) $(PORT)/Makefile $(PORT)/286bsd.patch $(PORT)/compat.c \
+$(BUILD)/ash: $(SHELL_IMAGE) $(PORT)/Makefile $(PORT)/286bsd.patch $(PORT)/compat.c ports/extra/printf.c \
 	$(wildcard $(PORT)/include/*.h $(PORT)/include/sys/*.h $(UPSTREAM)/* $(UPSTREAM)/bltin/*) \
 	tools/ia16.mjs $(wildcard tools/ia16-* rootfs/usr/include/*.h rootfs/usr/include/sys/*.h)
 	@mkdir -p "$(BUILD)"
@@ -47,7 +49,7 @@ $(BUILD)/ash: $(SHELL_IMAGE) $(PORT)/Makefile $(PORT)/286bsd.patch $(PORT)/compa
 	        sh mktokens && sh mkbuiltins shell.h builtins.table && \
 	        ./mknodes nodetypes nodes.c.pat && ./mksyntax && \
 	        ./mkinit true $(SOURCES) && (cd bltin && sh mkexpr)); \
-	    $(NODE) tools/ia16.mjs layout "$(SHELL_IMAGE)" "$$work/layout" $(LAYOUT_FLAGS) --stack=8192; \
+	    $(NODE) tools/ia16.mjs layout "$(SHELL_IMAGE)" "$$work/layout" $(LAYOUT_FLAGS) --stack=$(STACK_BYTES); \
 	    $(NASM) -I src/ -I "$$work/layout/" -f elf32 -o "$$work/crt.o" "$$work/layout/crt.asm"; \
 	    $(NASM) -I src/ -I "$$work/layout/" -f elf32 -o "$$work/setjmp.o" "$$work/layout/setjmp.asm"; \
 	    for source in $(SOURCES) init.c bltin/echo.c bltin/expr.c bltin/regexp.c bltin/operators.c \
@@ -59,6 +61,8 @@ $(BUILD)/ash: $(SHELL_IMAGE) $(PORT)/Makefile $(PORT)/286bsd.patch $(PORT)/compa
 	    done; \
 	    $(IA16_CC) $(FLAGS) -I"$(PORT)/include" -I"$$work/layout/include" -Irootfs/usr/include \
 	        -c "$(PORT)/compat.c" -o "$$work/compat.o"; \
+	    $(IA16_CC) $(FLAGS) -DASHPRTF -I"$$work" -I"$$work/layout/include" -Irootfs/usr/include \
+	        -c ports/extra/printf.c -o "$$work/printf.o"; \
 	    runtime=$$($(IA16_CC) $(FLAGS) -print-libgcc-file-name); \
 	    $(IA16_LD) --gc-sections -u ash_copyright -T "$$work/layout/286bsd.ld" \
 	        -o "$$work/ash.elf" "$$work/"*.o "$$runtime"; \

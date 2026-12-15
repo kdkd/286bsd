@@ -842,3 +842,7 @@
 +++ b/trap.c
 @@ -332,0 +333 @@
 +		exitstatus = status;
+--- a/builtins.table
++++ b/builtins.table
+@@ -82,0 +83 @@
++printfcmd	printf

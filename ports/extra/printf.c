@@ -4,12 +4,29 @@
 #include <string.h>
 #include <unistd.h>
 
+#ifdef ASHPRTF
+#include "output.h"
+#endif
+
 static int number_error;
+
+static void print_byte(int byte)
+{
+#ifdef ASHPRTF
+    out1c(byte);
+#else
+    putchar(byte);
+#endif
+}
 
 static int invalid_number(void)
 {
     number_error = 1;
+#ifdef ASHPRTF
+    out2str("printf: invalid number\n");
+#else
     write(2, "printf: invalid number\r\n", 24);
+#endif
     return 0;
 }
 
@@ -87,7 +104,7 @@ static int number(int value, int base, int letter, char *digits)
 static void padding(int count, int byte)
 {
     while (count > 0) {
-        putchar(byte);
+        print_byte(byte);
         count--;
     }
 }
@@ -126,33 +143,42 @@ static int escape(char *text, int *position, int argument)
 
 static int print_escaped(char *value, int width, int left, int precision)
 {
-    /* The native argument list holds at most 160 bytes. Decoding shrinks it. */
-    unsigned char bytes[160];
     int index = 0, size = 0, stop = 0, c;
 
+    /* Measure decoded width and find any stop escape before writing. */
     while ((c = value[index++] & 255) != 0) {
         if (c == '\\') c = escape(value, &index, 1);
         if (c < 0) {
             stop = 1;
             break;
         }
-        bytes[size++] = c;
+        size++;
     }
     if (precision >= 0 && size > precision) size = precision;
     width -= size;
     if (!left) padding(width, ' ');
-    fwrite(bytes, 1, size, stdout);
+    index = 0;
+    while (size--) {
+        c = value[index++] & 255;
+        if (c == '\\') c = escape(value, &index, 1);
+        print_byte(c);
+    }
     if (left) padding(width, ' ');
     return stop;
 }
 
+#ifdef ASHPRTF
+int printfcmd(int argc, char **argv)
+#else
 int main(int argc, char **argv)
+#endif
 {
     char *format;
     char *value;
     char digits[6];
     int i = 0, arg = 2, first = 2, c, n, base, width, left, fill, sign, size, decimal;
     int precision, zeroes;
+    number_error = 0;
     if (argc < 2) return 1;
     format = argv[1];
     for (;;) {
@@ -164,16 +190,16 @@ int main(int argc, char **argv)
             continue;
         }
         if (c == '\\') {
-            putchar(escape(format, &i, 0));
+            print_byte(escape(format, &i, 0));
             continue;
         }
         if (c != '%') {
-            putchar(c);
+            print_byte(c);
             continue;
         }
         c = format[i++];
         if (c == '%') {
-            putchar('%');
+            print_byte('%');
             continue;
         }
         left = c == '-';
@@ -207,11 +233,15 @@ int main(int argc, char **argv)
             if (precision >= 0 && size > precision) size = precision;
             width -= size;
             if (!left) padding(width, ' ');
+#ifdef ASHPRTF
+            while (size--) print_byte(*value++);
+#else
             fwrite(value, 1, size, stdout);
+#endif
         } else if (c == 'c') {
             width--;
             if (!left) padding(width, ' ');
-            if (value[0]) putchar(value[0]);
+            if (value[0]) print_byte(value[0]);
         } else {
             decimal = c == 'd' || c == 'i';
             base = 10;
@@ -227,10 +257,10 @@ int main(int argc, char **argv)
             width -= size + sign + zeroes;
             if (precision >= 0 || left) fill = ' ';
             if (!left && fill == ' ') padding(width, ' ');
-            if (sign) putchar('-');
+            if (sign) print_byte('-');
             if (fill == '0') padding(width, fill);
             padding(zeroes, '0');
-            while (size) putchar(digits[--size]);
+            while (size) print_byte(digits[--size]);
         }
         if (left) padding(width, ' ');
     }
