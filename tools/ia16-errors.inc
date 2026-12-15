@@ -207,7 +207,9 @@ ia16_puts_error:
     add sp, 4
     ret
 
-section .rodata.ia16_errors progbits alloc noexec nowrite align=1
+; Keep the immutable table with the program text. Compact executables
+; have room for 512 bytes of initialized writable data.
+section .text.ia16_errors progbits alloc exec nowrite align=1
 ia16_error_table:
     dw 0, ia16_no_error
     dw 1, ia16_no_permission
@@ -216,16 +218,19 @@ ia16_error_table:
     dw 7, ia16_arguments_too_long
     dw 8, ia16_bad_executable
     dw 9, ia16_bad_descriptor
+    dw 10, ia16_no_child
     dw 12, ia16_no_memory
     dw 13, ia16_access_denied
     dw 14, ia16_bad_address
     dw 17, ia16_file_exists
     dw 20, ia16_not_directory
     dw 22, ia16_invalid_argument
+    dw 24, ia16_too_many_descriptors
     dw 25, ia16_not_terminal
     dw 27, ia16_file_too_large
     dw 28, ia16_no_space
     dw 34, ia16_range_error
+    dw 35, ia16_try_again
     dw 47, ia16_address_family
     dw 63, ia16_name_too_long
     dw 78, ia16_not_implemented
@@ -238,16 +243,19 @@ ia16_io_error db "Input/output error",0
 ia16_arguments_too_long db "Argument list too long",0
 ia16_bad_executable db "Exec format error",0
 ia16_bad_descriptor db "Bad file descriptor",0
+ia16_no_child db "No child processes",0
 ia16_no_memory db "Cannot allocate memory",0
 ia16_access_denied db "Permission denied",0
 ia16_bad_address db "Bad address",0
 ia16_file_exists db "File exists",0
 ia16_not_directory db "Not a directory",0
 ia16_invalid_argument db "Invalid argument",0
+ia16_too_many_descriptors db "Too many open files",0
 ia16_not_terminal db "Inappropriate ioctl for device",0
 ia16_file_too_large db "File too large",0
 ia16_no_space db "No space left on device",0
 ia16_range_error db "Result too large",0
+ia16_try_again db "Resource temporarily unavailable",0
 ia16_address_family db "Address family not supported",0
 ia16_name_too_long db "File name too long",0
 ia16_not_implemented db "Function not implemented",0

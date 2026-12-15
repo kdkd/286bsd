@@ -1060,9 +1060,11 @@ long fpathconf(int, int);
       `#define LOG_MESSAGE_BYTES ${constant('LOG_MESSAGE_BYTES')}\n` + syslog);
     writeFileSync(join(directory, 'getline.c'),
       `#define NATIVE_STDIO_FLAGS ${streamFlags}\n#define NATIVE_STDIO_ERROR ${constant('STDIO_ERROR')}\n` + getline);
-    const fgetln = readFileSync(new URL('./ia16-fgetln.c', import.meta.url), 'ascii');
-    writeFileSync(join(directory, 'fgetln.c'),
-      `#define NATIVE_FD_COUNT (${constant('VFS_FDS')} + 3)\n` + fgetln);
+    for (const source of ['fgetln.c', 'process.c']) {
+      const code = readFileSync(new URL('./ia16-' + source, import.meta.url), 'ascii');
+      writeFileSync(join(directory, source),
+        `#define NATIVE_FD_COUNT (${constant('VFS_FDS')} + 3)\n` + code);
+    }
     const environment = readFileSync(new URL('./ia16-environment.c', import.meta.url), 'ascii');
     writeFileSync(join(directory, 'environment.c'),
       `#define NATIVE_ENVIRONMENT ${layoutValue('worker_environment')}\n` +

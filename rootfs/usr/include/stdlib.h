@@ -34,6 +34,7 @@ const char *getprogname(void);
 void setprogname(const char *);
 #ifdef __ia16__
 int getloadavg(double [], int);
+int system(const char *);
 #endif
 int setenv(const char *, const char *, int);
 int unsetenv(const char *);
