@@ -414,6 +414,9 @@
 -	D_STAT = 4
 -};
 -
+@@ -170 +168 @@
+-	P_IFNDEF, P_INCLUDE, P_LINE, P_PRAGMA, P_UNDEF
++	P_IFNDEF, P_INCLUDE, P_LINE, P_PRAGMA, P_UNDEF, UNSIGNED
 --- a/decl.c
 +++ b/decl.c
 @@ -63 +63 @@
@@ -598,23 +601,25 @@
 +++ b/decl.h
 @@ -24 +23,0 @@
 -void	dumpsyms(char *title, char *sub, int from, int to);
-@@ -51 +50 @@
+@@ -29,0 +29 @@
++void	returnexpr(int prim);
+@@ -51 +51 @@
 -void	gencall(int y);
 +void	gencall(int y, int arguments);
-@@ -60 +59 @@
+@@ -60 +60 @@
 -void	genentry(void);
 +void	genentry(int frame);
-@@ -70 +69,2 @@
+@@ -70 +70,2 @@
 -void	genlocinit(void);
 +void	genframe(int frame, int bytes);
 +void	initauto(int symbol);
-@@ -74 +74 @@
+@@ -74 +75 @@
 -void	genname(char *name);
 +void	genname(char *name, int storage);
-@@ -82,0 +83,2 @@
+@@ -82,0 +84,2 @@
 +int	genflush(void);
 +void	reset_input(void);
-@@ -128 +130,2 @@
+@@ -128 +131,2 @@
 -void	program(char *name, FILE *in, FILE *out, char *def);
 +void	program(char *name, FILE *in, FILE *out, char **defs, int count);
 +void	translation_unit(void);
@@ -628,13 +633,23 @@
 +		snprintf(buf, sizeof(buf), "\\x%x", c);
 --- a/expr.c
 +++ b/expr.c
-@@ -152 +152 @@
+@@ -126,0 +127,7 @@
++static int matchvalue(int dest, int src, node *value) {
++	if (typematch(dest, src)) return 1;
++	return inttype(src) && !inttype(dest) && dest != PVOID &&
++		!comptype(dest) && value && value->op == OP_LIT &&
++		value->args[0] == 0;
++}
++
+@@ -151,2 +158,2 @@
+-			if (!typematch(*types, lv[LVPRIM])) {
 -				sprintf(msg, "wrong type in argument %d"
++			if (!matchvalue(*types, lv[LVPRIM], n2)) {
 +				snprintf(msg, sizeof(msg), "wrong type in argument %d"
-@@ -398 +398 @@
+@@ -398 +405 @@
 -		prefix(lv);
 +		cast(lv);
-@@ -526,4 +526,4 @@
+@@ -526,4 +533,4 @@
 - *	| ( type ) prefix
 - *	| ( type * ) prefix
 - *	| ( type * * ) prefix
@@ -643,10 +658,10 @@
 + *	| ( type * ) cast
 + *	| ( type * * ) cast
 + *	| ( INT ( * ) ( ) ) cast
-@@ -533 +533 @@
+@@ -533 +540 @@
 -	int	t;
 +	int	t, utype;
-@@ -538 +538,7 @@
+@@ -538 +545,7 @@
 -		if (	INT == Token || CHAR == Token || VOID == Token ||
 +		if (IDENT == Token && (utype = usertype(Text)) != 0) {
 +			t = Prims[utype];
@@ -655,9 +670,9 @@
 +			Token = scan();
 +		}
 +		else if (INT == Token || CHAR == Token || VOID == Token ||
-@@ -565,0 +572 @@
+@@ -565,0 +579 @@
 +		if (comptype(t)) error("cast requires a scalar or void type", NULL);
-@@ -567 +574,6 @@
+@@ -567 +581,6 @@
 -		n = prefix(lv);
 +		n = cast(lv);
 +		n = rvalue(n, lv);
@@ -665,7 +680,23 @@
 +		if (t == PCHAR && lv[LVPRIM] != PCHAR)
 +			n = mkbinop(OP_BINAND, n, mkleaf(OP_LIT, 255));
 +		lv[LVSYM] = 0;
-@@ -885,0 +898,18 @@
+@@ -828 +847 @@
+-			if (!typematch(lv[LVPRIM], lv2[LVPRIM]))
++			if (!matchvalue(lv[LVPRIM], lv2[LVPRIM], n2))
+@@ -879,0 +899,12 @@
++void returnexpr(int prim) {
++	int lv[LV];
++	node *value;
++
++	Ndtop = 1;
++	value = exprlist(lv, 1);
++	value = rvalue(value, lv);
++	if (!matchvalue(prim, lv[LVPRIM], value))
++		error("incompatible type in 'return'", NULL);
++	emittree(value);
++}
++
+@@ -885,0 +917,18 @@
 +void initauto(int symbol) {
 +	node	*n;
 +	int	lv[LV], prim;
@@ -1292,15 +1323,17 @@
 +			if (!strcmp(s, "#elif")) return P_ELIF;
 @@ -212,0 +252 @@
 +			if (!strcmp(s, "#if")) return P_IF;
-@@ -282,2 +322 @@
+@@ -269,0 +310 @@
++		if (!strcmp(s, "unsigned")) return UNSIGNED;
+@@ -282,2 +323 @@
 -static int macro(char *name) {
 -	int	y;
 +static int macro_line;
-@@ -284,0 +324,3 @@
+@@ -284,0 +325,3 @@
 +static int macro(char *name, int line) {
 +	int	y, length;
 +
-@@ -288,2 +330,18 @@
+@@ -288,2 +331,18 @@
 -	playmac(Mtext[y]);
 -	return 1;
 +	if (Mtext[y]) {
@@ -1321,12 +1354,12 @@
 +	Text[length + 2] = 0;
 +	Value = length + 2;
 +	return STRLIT;
-@@ -293 +351 @@
+@@ -293 +352 @@
 -	int	c, t;
 +	int	c, t, line;
-@@ -304,0 +363 @@
+@@ -304,0 +364 @@
 +		line = Mp ? macro_line : Line;
-@@ -496 +555,6 @@
+@@ -496 +556,6 @@
 -			scanident(next(), &Text[1], TEXTLEN-1);
 +			do c = next(); while (' ' == c || '\t' == c);
 +			if ('\n' == c || EOF == c) {
@@ -1334,7 +1367,7 @@
 +				return P_NULL;
 +			}
 +			scanident(c, &Text[1], TEXTLEN-1);
-@@ -519,4 +583,7 @@
+@@ -519,4 +584,7 @@
 -				Value = scanident(c, Text, TEXTLEN);
 -				if (Expandmac && macro(Text))
 -					break;
@@ -1346,7 +1379,21 @@
 +					if (t) return t;
 +				}
 +				if (!Pp_line && (t = keyword(Text)) != 0)
-@@ -546,0 +614,10 @@
+@@ -535 +603 @@
+-	int	t;
++	int t, want_char = 0;
+@@ -537 +605 @@
+-	do {
++	for (;;) {
+@@ -541 +609,6 @@
+-	} while (frozen(1));
++		if (frozen(1)) continue;
++		if (t != UNSIGNED || !Expandmac || Preprocess || want_char) break;
++		want_char = 1;
++	}
++	if (want_char && t != CHAR)
++		error("expected char after unsigned", NULL);
+@@ -546,0 +620,10 @@
 +int scan_condition(int expand) {
 +	int old, token;
 +
@@ -1357,6 +1404,16 @@
 +	return token;
 +}
 +
+--- a/stmt.c
++++ b/stmt.c
+@@ -170,2 +169,0 @@
+-	int	lv[LV];
+-
+@@ -174,3 +172 @@
+-		expr(lv, 1);
+-		if (!typematch(lv[LVPRIM], Prims[Thisfn]))
+-			error("incompatible type in 'return'", NULL);
++		returnexpr(Prims[Thisfn]);
 --- a/sym.c
 +++ b/sym.c
 @@ -101 +101 @@

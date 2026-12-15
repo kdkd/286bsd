@@ -88,6 +88,35 @@ int main(void)
 }
 `);
 execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'descriptor.c', descriptorFixture]);
+for (const [name, source] of Object.entries({
+  'byte.c': `#define BYTE unsigned char
+typedef BYTE octet;
+struct packet { unsigned char code; };
+static unsigned char *absent(void) { return 0; }
+static unsigned char get(octet *input) { return input ? *input : 0; }
+int main(void)
+{
+    struct packet p;
+    octet b;
+    unsigned char *ptr = &b;
+
+    b = (unsigned char)456;
+    p.code = get(ptr);
+    ptr = 0;
+    if (ptr || absent() || get(0) || sizeof(unsigned char) != 1 || p.code != 200) return 1;
+    return p.code - 158;
+}
+`,
+  'nonnull.c': `static char *missing(int value) { return value; }
+static int read_byte(char *p) { return *p; }
+int main(void) { char *p; p = 5; return read_byte(9); }
+`,
+  'unsigned-int.c': 'int main(void) { unsigned int word; return 0; }\n',
+})) {
+  const fixture = join(dirname(disk), name);
+  writeFileSync(fixture, source);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, fixture]);
+}
 const commands = [
   'mkdir -p /spool/bin',
   ...['expr', 'expr-match', 'tr', 'install'].map(name =>
@@ -113,6 +142,13 @@ const commands = [
   'subcc -E -o descriptor-expanded.c /spool/absent.c; test "$?" -eq 1',
   'subcc -o descriptor descriptor-expanded.c',
   './descriptor',
+  'subcc -E -o byte-expanded.c /usr/byte.c',
+  'grep "typedef unsigned char octet" byte-expanded.c',
+  'subcc -msplit -o byte byte-expanded.c',
+  './byte; test "$?" -eq 42',
+  'subcc -msplit -o byte /usr/nonnull.c; test "$?" -eq 1',
+  'subcc -msplit -o byte /usr/unsigned-int.c; test "$?" -eq 1',
+  './byte; test "$?" -eq 42',
   'cp -R /usr/src/examples/autoconf /usr/autoconf-split',
   'cd /usr/autoconf-split',
   'export CC="subcc -msplit"',
@@ -141,7 +177,13 @@ assert.match(log, /\r\n\.\/options: option requires an argument -n\r\noption n: 
 assert.match(log, /\r\noption n: :\r\n/);
 assert.equal(log.match(/option requires an argument -n/g)?.length, 1, log);
 assert.match(log, /\r\nDescriptor I\/O passed\r\n/);
+assert.match(log, /\r\ntypedef unsigned char octet ;\r\n/);
+assert.match(log, /incompatible type in 'return'/);
+assert.match(log, /assignment from incompatible type/);
+assert.match(log, /wrong type in argument 1 of call to: read_byte/);
+assert.match(log, /expected char after unsigned/);
 console.log('Autoconf configured, built and staged the example with subcc and measured two-byte C types.');
 console.log('Autoconf and make built the same example with CC="subcc -msplit".');
 console.log('A separately compiled getopt object handled clustered options, arguments, errors and resets.');
 console.log('Native descriptor calls transferred binary data, sought past 32 KiB and handled invalid descriptors.');
+console.log('SubC compiled unsigned byte types and accepted zero literals in pointer contexts.');

@@ -51,6 +51,10 @@ The startup code allocates a 4 KiB stack for C functions. Define
 a different stack size.
 Automatic scalar variables can be initialized from expressions and
 function calls. Initializers run in declaration order.
+Use `unsigned char` for an unsigned byte. Plain `char` uses the
+same representation in SubC. A literal zero can be assigned to a pointer,
+returned from a pointer-valued function, or passed as a pointer argument
+to a function with a prototype.
 
 Pass build-time definitions with `-DNAME` or `-DNAME=value` and header
 directories with `-I dir` or `-Idir`. Each invocation accepts up to eight
