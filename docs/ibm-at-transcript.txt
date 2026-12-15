@@ -1257,3 +1257,34 @@ at286% zefsite
 native AT site program
 at286% man -w 1 zefsite
 /usr/man/man1/zefsite.1
+
+IBM AT serial console after the ZEG update
+
+C:\>ZEGNET.COM /B:9600 /I:ZEGNEW.IMG
+rootfs: ZEGNEW.IMG on DOS CF, read-only files loaded on demand
+at286% cat /etc/build-id
+286BSD base source SHA-256 9cea2745685c54eaf1e4528b7ebc3ae71e3c4707ab612a4e740d5cd5bd51b6cf
+at286% which pathchk
+/usr/bin/pathchk
+at286% pathchk -p reports/today
+at286% echo $?
+0
+at286% man -w 1 pathchk
+/usr/share/man/man1/pathchk.1
+
+Telnet guest working in /usr/tmp/zeg-diff-check
+
+at286% life -n 4 | cksum
+1951545130 559
+at286% [ 2147483647 -gt 65535 -a -2147483648 -lt -65536 ]
+at286% echo $?
+0
+at286% diff -U0 old new > delta
+at286% echo $?
+1
+at286% grep -F "@@ -1 +1 @@" delta
+@@ -1 +1 @@
+at286% patch -o replayed old delta
+at286% cmp -s new replayed
+at286% echo $?
+0

@@ -878,4 +878,17 @@ under `/usr/local/bin`, and install its manual under `/usr/man/man1`.
 The program ran by name and `man -w` found the page. The test files and
 directories were removed afterward.
 
+The ZEG update booted `ZEGNET.COM /B:9600 /I:ZEGNEW.IMG` from the
+`d7faa0c` release build. FreeDOS verified the update and copied the
+writable state. The ZEF and ZEE boot pairs remain on the card. DHCP
+restored the lease, and the clock was one second behind the serial
+bridge after startup. The kernel reported zero NE2000 overruns and
+ATA transfer errors. HTTP served the same 422-byte page as ZEF.
+
+On the serial console, `pathchk -p reports/today` passed and `man -w`
+found the installed page. A Telnet guest completed `life` with Tab,
+compared signed 32-bit integers with `test`, and generated and applied
+a `diff -U0` patch in `/usr/tmp`. The patched file matched the new
+file byte for byte.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
