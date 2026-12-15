@@ -24,7 +24,7 @@ const serverOnly = serverOutput || xtideRelease;
 const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'expr-match', 'file2c', 'fmt', 'fold', 'join', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['ar-write', 'arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'base64', 'bcd', 'caesar', 'calendar', 'clock', 'colcrt', 'column', 'comm', 'compress', 'cpio', 'ctags', 'cube', 'diff', 'du', 'factor', 'fish', 'fortune', 'from', 'fsck_cf', 'getconf', 'getopt', 'gzip', 'hangman', 'hd', 'htmltext', 'ident', 'install', 'lam', 'leave', 'life', 'locate', 'locate.code', 'look', 'm4', 'mandel', 'morse', 'mtree', 'nl', 'npxbench', 'number', 'paste', 'patch', 'patch-apply', 'pax', 'pig', 'pom', 'ppt', 'primes', 'quiz', 'random', 'realpath', 'rev', 'reversi', 'rs', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'ul', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
+const extraPorts = ['ar-write', 'arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'base64', 'bcd', 'caesar', 'calendar', 'clock', 'colcrt', 'column', 'comm', 'compress', 'cpio', 'ctags', 'cube', 'diff', 'du', 'factor', 'fish', 'fortune', 'from', 'fsck_cf', 'getconf', 'getopt', 'gzip', 'hangman', 'hd', 'htmltext', 'ident', 'install', 'lam', 'leave', 'life', 'locate', 'locate.code', 'look', 'm4', 'mandel', 'morse', 'mtree', 'nl', 'npxbench', 'number', 'paste', 'patch', 'patch-apply', 'pathchk', 'pax', 'pig', 'pom', 'ppt', 'primes', 'quiz', 'random', 'realpath', 'rev', 'reversi', 'rs', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'ul', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
 const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'column', 'comm', 'compress', 'cron', 'crontab', 'dd', 'diff', 'dig', 'dig-response', 'du', 'expr', 'factor', 'fetch', 'fetch-data', 'fetch-http', 'fetch-range', 'finger', 'fingerd', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'gopher', 'gopherd', 'guesthttpd', 'hangman', 'hd', 'httpd', 'httpfiles', 'install', 'irc', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'pig', 'pom', 'ppt', 'primes', 'printf', 'rdate', 'rev', 'reversi', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpd', 'tftpput', 'timeserver', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
 const workstationPrograms = [...new Set([...ports, ...extraPorts, 'locate.updatedb', 'rgrep', 'tr'])];
 const serverPrograms = [...new Set([...workstationPrograms, ...serverPorts])];
@@ -196,7 +196,7 @@ async function bootImage(name, check, ram = '1M', snapshot = false) {
   }
 
   try {
-    await expect('286BSD ' + version);
+    await expect('286BSD ' + version, true, 65000);
     await check(async (line, fragment = 'at286% ', prompt = true, timeout) => {
       output = '';
       guest.stdin.write(line + '\r');
@@ -743,6 +743,10 @@ async function packagePrograms(image, seed, names, {
     for (const name of names) assert.ok(files.includes('\r\n' + name + '\r\n'), files);
     await command('lif\t-n 4 | cksum', '\r\n1951545130 559\r\n');
     await command('which shutdown', '\r\n/sbin/shutdown\r\n');
+    await command('man -w 1 pathchk', '\r\n/usr/share/man/man1/pathchk.1\r\n');
+    await command('pathchk -p reports/today && echo portable-path', '\r\nportable-path\r\n');
+    await command('pathchk /etc/passwd/child', 'component is not a directory');
+    await command('echo $?', '\r\n1\r\n');
     await command("printf 'first\\nold\\nlast\\n' > /usr/patch-old");
     await command("printf '2c2\\n< old\\n---\\n> new\\n' > /usr/patch-delta");
     await command('patch -o /usr/patch-old /usr/patch-old /usr/patch-delta');

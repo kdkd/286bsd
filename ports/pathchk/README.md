@@ -1,5 +1,8 @@
 # FreeBSD pathchk on 286BSD
 
+The CF release includes a native build of `pathchk`. The instructions
+below build the FreeBSD source with GCC IA-16.
+
 Build `pathchk` with GCC IA-16 and run it on a split CF system with at
 least 4 MiB of RAM. The checker reports paths that exceed the target's
 limits. Use `-p` to check portable names and `-P` to reject empty names

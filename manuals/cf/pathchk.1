@@ -1,0 +1,26 @@
+PATHCHK(1)              286BSD General Commands              PATHCHK(1)
+
+NAME
+     pathchk - check pathnames
+
+SYNOPSIS
+     pathchk [-Pp] pathname ...
+
+DESCRIPTION
+     Check each path against the 286BSD limits of 56 bytes per
+     component and 63 bytes per path. For a relative path, check the
+     resulting absolute path from the current directory as well.
+     An existing intermediate component must be a directory.
+     A path can pass with missing components.
+
+     Use -p to check the portable filename characters, 14 bytes per
+     component, and 255 bytes per path. This mode checks the supplied
+     text independently of the current filesystem.
+     Use -P to reject an empty pathname. Both options reject components
+     starting with a hyphen.
+
+     A valid name produces no output. Exit status is 0 if all paths
+     pass and 1 if a path fails or the arguments are invalid.
+
+SEE ALSO
+     getconf(1), stat(1)

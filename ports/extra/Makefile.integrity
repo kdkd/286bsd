@@ -1,8 +1,9 @@
 S=/usr/src/ports/extra
 B=/spool/bin
 
-integrity: $(B)/base64 $(B)/sha256 $(B)/fsck_cf
+integrity: $(B)/base64 $(B)/sha256 $(B)/fsck_cf $(B)/pathchk
 
 /spool/bin/base64: $(S)/base64.c
 /spool/bin/sha256: $(S)/sha256.c
 /spool/bin/fsck_cf: $(S)/fsck_cf.c
+/spool/bin/pathchk: $(S)/pathchk.c

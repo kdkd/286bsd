@@ -464,6 +464,8 @@ Run `tput cols` or `tput lines` to get the live
 terminal size in a script. `man tput` lists the supported terminal controls.
 Use `getconf PATH`, `getconf PATH_MAX .`, or `getconf -a .` in build
 scripts to query the default command path and the native ABI limits.
+Use `pathchk reports/today` to check the target's pathname limits or
+`pathchk -p reports/today` to check portable names before copying them.
 The native `awk` supports a literal pattern and a field-printing rule.
 Try `awk -F: '{print NR, $1, NF}' /etc/passwd` from the CF shell.
 Use `changequote([,])` in `m4` to use the square-bracket quoting
