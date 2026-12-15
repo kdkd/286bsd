@@ -728,3 +728,113 @@
 +		} else {
 +			val = lookupvar(var);
 +		}
+--- a/nodetypes
++++ b/nodetypes
+@@ -134 +134,2 @@
+-	dupfd	  int			# file descriptor to duplicate
++	target	  nodeptr		# descriptor word, in a NARG node
++	dupfd	  temp	int dupfd	# expanded source descriptor
+--- a/parser.c
++++ b/parser.c
+@@ -549,0 +550 @@
++	union node *word;
+@@ -575,11 +575,0 @@
+-		}
+-	} else if (n->type == NTOFD || n->type == NFROMFD) {
+-		if (is_digit(wordtext[0]))
+-			n->ndup.dupfd = digit_val(wordtext[0]);
+-		else if (wordtext[0] == '-')
+-			n->ndup.dupfd = -1;
+-		else
+-			goto bad;
+-		if (wordtext[1] != '\0') {
+-bad:
+-			synerror("Bad fd number");
+@@ -588,7 +578,10 @@
+-		n->nfile.fname = (union node *)stalloc(sizeof (struct narg));
+-		n = n->nfile.fname;
+-		n->type = NARG;
+-		n->narg.lineno = startlinno;
+-		n->narg.next = NULL;
+-		n->narg.text = wordtext;
+-		n->narg.backquote = backquotelist;
++		word = (union node *)stalloc(sizeof (struct narg));
++		word->type = NARG;
++		word->narg.lineno = startlinno;
++		word->narg.next = NULL;
++		word->narg.text = wordtext;
++		word->narg.backquote = backquotelist;
++		if (n->type == NTOFD || n->type == NFROMFD)
++			n->ndup.target = word;
++		else
++			n->nfile.fname = word;
+--- a/eval.c
++++ b/eval.c
+@@ -416 +416 @@
+- * Compute the names of the files in a redirection list.
++ * Expand file names and descriptor operands in a redirection list.
+@@ -432,0 +433,17 @@
++		} else if (redir->type == NTOFD || redir->type == NFROMFD) {
++			struct arglist operand;
++			char *fd;
++
++			operand.lastp = &operand.list;
++			expandarg(redir->ndup.target, &operand, 0);
++			fd = operand.list->text;
++			if (fd[0] == '-' && fd[1] == '\0') {
++				redir->ndup.dupfd = -1;
++			} else {
++				/* The kernel and the redirection table use descriptors 0 to 9. */
++				while (fd[0] == '0' && fd[1] != '\0')
++					fd++;
++				if (fd[0] < '0' || fd[0] > '9' || fd[1] != '\0')
++					error("Bad fd number");
++				redir->ndup.dupfd = fd[0] - '0';
++			}
+--- a/redir.c
++++ b/redir.c
+@@ -100,0 +101 @@
++static int duplicatefd(int, int);
+@@ -124,0 +126,5 @@
++		if ((n->type == NTOFD || n->type == NFROMFD) && n->ndup.dupfd == fd) {
++			if (!memory[fd] && duplicatefd(fd, fd) < 0)
++				error("Bad fd number");
++			continue;
++		}
+@@ -205,2 +211,2 @@
+-			else
+-				dup2(redir->ndup.dupfd, fd);
++			else if (duplicatefd(redir->ndup.dupfd, fd) < 0)
++				error("Bad fd number");
+@@ -332,0 +339,19 @@
++/* Standard descriptors can refer to the console without a VFS handle. */
++static int
++duplicatefd(int from, int to)
++{
++    int descriptor, result;
++
++    result = dup2(from, to);
++    if (result >= 0 || !isatty(from))
++        return result;
++    if (from == to)
++        return to;
++    descriptor = open("/dev/tty", from == 0 ? O_RDONLY : O_WRONLY);
++    if (descriptor < 0 || descriptor == to)
++        return descriptor;
++    result = dup2(descriptor, to);
++    close(descriptor);
++    return result;
++}
++
+--- a/jobs.c
++++ b/jobs.c
+@@ -978,3 +978 @@
+-			s[0] = n->ndup.dupfd + '0';
+-			s[1] = '\0';
+-			cmdputs(s);
++			cmdtxt(n->ndup.target);
+--- a/show.c
++++ b/show.c
+@@ -143 +143 @@
+-			fprintf(fp, "%d", np->ndup.dupfd);
++			sharg(np->ndup.target, fp);

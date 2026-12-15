@@ -29,6 +29,24 @@ for (const [name, content] of [
   ['ash-heap.sh', variableStress],
   ['ash-dos.sh', dosScript],
   ['ash-case.sh', largeCase],
+  ['ash-fd.sh', [
+    'exec 5>/usr/ash-fd-out',
+    'send() { echo "$1" >&"$target"; }',
+    'target=5; send redirected',
+    'target=01; send unchanged-stdout',
+    'target=-; send discarded',
+    'exec 5>&-',
+    'exec 5</usr/ash-fd-out',
+    'target=5; read value <&"$target"',
+    'test "$value" = redirected || exit 31',
+    'exec 5<&-',
+    'target=10',
+    '(echo invalid-target >&"$target") && exit 32',
+    'target=9',
+    '(echo closed-target >&"$target") && exit 33',
+    'echo descriptor operands passed',
+    '',
+  ].join('\n')],
   ['ash-lines.sh', [
     'echo "first=$LINENO"',
     'previous=$LINENO',
@@ -159,6 +177,7 @@ const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
   '--command', "/usr/ash -c 'cat /usr/ash-sort.txt | sort -n | uniq -c'",
   '--command', "/usr/ash -c 'basename \"/usr/site files/demo.c/\" .c; dirname \"/usr/site files/demo.c/\"'",
   '--command', '/usr/ash /usr/ash-test.sh',
+  '--command', '/usr/ash /usr/ash-fd.sh',
   '--command', '/usr/ash /usr/ash-lines.sh',
   '--command', '/usr/ash /usr/ash-case.sh',
   '--command', "/usr/ash -c 'cat /usr/ash-case.sh | head -n 1'",
@@ -190,6 +209,9 @@ assert.match(output, /\r\nhead-line\r\n/);
 assert.match(output, /\r\n +2 3\r\n +1 10\r\n +1 20\r\n/);
 assert.match(output, /\r\ndemo\r\n\/usr\/site files\r\n/);
 assert.match(output, /\r\nlarge case passed\r\n/);
+assert.match(output, /\r\nunchanged-stdout\r\n/);
+assert.match(output, /\r\ndescriptor operands passed\r\n/);
+assert.doesNotMatch(output, /\r\n(?:discarded|invalid-target|closed-target)\r\n/);
 assert.match(output, /\r\nfirst=1\r\nsecond=2\/3\/set\r\nfunction=5\r\nnested=8\/8\r\ncase-line\r\n/);
 assert.match(output, /\r\ncase target in\r\n/);
 assert.doesNotMatch(output, /\r\n(?:cat: stdout|Broken pipe)/);
