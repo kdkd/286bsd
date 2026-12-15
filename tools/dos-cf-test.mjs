@@ -352,6 +352,20 @@ async function checkDosSplit() {
   const loop = join(scratch, 'load-loop.sh');
   writeFileSync(loop, 'echo load-loop-started\nwhile true; do\ntrue\ndone\n');
   run(process.execPath, ['tools/cfspool.mjs', 'put', image, 'load-loop.sh', loop]);
+  const driverSources = {
+    'driver-main.c': [
+      '#include <driver.h>', 'int driver_helper(void);', 'static int delta = 39;',
+      'int main(void) { return delta + driver_helper() + BASE + FROM_HEADER; }',
+    ],
+    'driver-helper.c': ['static int delta = 1;', 'int driver_helper(void) { return delta; }'],
+    'driver.h': ['#define FROM_HEADER 1'],
+    'driver-invalid.c': ['#error invalid driver source'],
+  };
+  for (const [name, lines] of Object.entries(driverSources)) {
+    const source = join(scratch, name);
+    writeFileSync(source, lines.join('\n') + '\n');
+    run(process.execPath, ['tools/cfspool.mjs', 'put', image, name, source]);
+  }
   const startup = textFile('AUTOEXEC.BAT', [
     '@echo off', 'CTTY COM1', 'C:\\' + loaderName + ' /B:9600',
   ]);
@@ -391,6 +405,20 @@ async function checkDosSplit() {
     await commandLine("./file2c 'static char bytes[] = {' '};' < /usr/binary-input",
       '\r\nstatic char bytes[] = {\r\n0,255,13,10\r\n};\r\n');
     await commandLine('echo $?', '\r\n0\r\n');
+    await commandLine('mkdir "driver headers"', prompt);
+    await commandLine('cp /usr/driver.h "driver headers/driver.h"', prompt);
+    await commandLine('cp /usr/driver-main.c "driver main.c"', prompt);
+    await commandLine('subcc -o "linked example" -D BASE=1 -I "driver headers" "driver main.c" /usr/driver-helper.c',
+      'as: wrote linked example');
+    await commandLine('echo $?', '\r\n0\r\n');
+    await commandLine('"./linked example"', prompt);
+    await commandLine('echo $?', '\r\n42\r\n');
+    await commandLine('subcc -o "linked example" /usr/driver-invalid.c', 'invalid driver source');
+    await commandLine('echo $?', '\r\n1\r\n');
+    await commandLine('"./linked example"', prompt);
+    await commandLine('echo $?', '\r\n42\r\n');
+    const work = await commandLine("find /usr/tmp -name '.subcc.*'", prompt);
+    assert.doesNotMatch(work, /\r\n\/usr\/tmp\/\.subcc\./);
     await commandLine('vmstat -s', '0 ATA transfer errors');
   }, '8M', disk, false, true);
   console.log('Passed: SubC rebuilt from the files shipped on the FreeDOS CF image.');

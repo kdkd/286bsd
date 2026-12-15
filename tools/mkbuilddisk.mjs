@@ -685,6 +685,7 @@ function writeSourceTree(fd, {
     file('vendor/subc-20220127/CC0', source + '/CC0');
     tree(join(subcDir, 'include'), source + '/include');
     records.push({ path: '/usr/bin/subc', kind: 7, content: readFileSync(join(subcDir, 'subc')) });
+    records.push({ path: '/usr/bin/subcc', kind: 7, content: readFileSync('ports/subc/subcc.sh') });
   }
   if (cfPartition && !forDos && (portBin || subcDir)) records.push({ path: '/usr/bin', kind: 1 });
   if (cfPartition && !forDos && portBin) {

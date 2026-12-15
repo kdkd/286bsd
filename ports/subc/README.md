@@ -105,8 +105,18 @@ Use `make dos-cf-split-xtide DOS_SPLIT_SUBC=1` for an XTIDE controller.
 Boot the resulting `286NET.COM` and `286NET.IMG` together. SubC is on
 the default PATH, and `/usr/src/ports/subc` contains the files needed to
 rebuild it. SubC looks for headers in `/usr/local/share/subc/include`
-first, then in the source tree. Copy the source files into a writable
-working directory.
+first, then in the source tree.
+
+Use `subcc` to compile and link one or more C files in a single
+command. It accepts `-D` and `-I`, uses a temporary directory under
+`/usr/tmp`, and defaults to the output name `a.out`.
+
+```sh
+subcc -I include -o example main.c helper.c
+./example
+```
+
+To rebuild SubC itself, copy the source files into a writable directory.
 
 ```sh
 mkdir -p /usr/tmp

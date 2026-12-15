@@ -1115,4 +1115,9 @@ A later SubC build evaluated `#if`, `#elif`, and `defined` on the AT
 while compiling the example in 0.42 seconds. The resulting program
 returned 42.
 
+Over Telnet, `subcc` compiled and linked two C files in 16.34 seconds.
+The command used an include directory and an output name containing
+spaces. It returned a program that exited with status 42, and the
+XTIDE driver reported zero transfer errors.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
