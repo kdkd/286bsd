@@ -1,4 +1,5 @@
 #include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
@@ -155,12 +156,77 @@ static int pack_environment(unsigned char *record, char * const envp[])
     return 0;
 }
 
+static int argument_count(char * const argv[])
+{
+    size_t count, length, available = NATIVE_ARG_BYTES;
+
+    for (count = 0; count < NATIVE_ARG_COUNT && argv[count]; ++count) {
+        length = strnlen(argv[count], available);
+        if (length == available) break;
+        available -= length + 1;
+    }
+    return argv[count] ? -1 : (int)count;
+}
+
+static int exec_file(const char *path, char * const argv[], const unsigned char *environment)
+{
+    struct stat status;
+
+    __ia16_execve(path, argv, environment);
+    if (stat(path, &status) < 0) return ENOENT;
+    if (!S_ISREG(status.st_mode) || !(status.st_mode & 0111)) return EACCES;
+    return ENOEXEC;
+}
+
+static int script_space(char ch)
+{
+    return ch == ' ' || ch == '\t';
+}
+
+static int exec_script(const char *path, char * const argv[], int count,
+    const unsigned char *environment)
+{
+    char line[NATIVE_ARG_BYTES + 1], *interpreter, *end, *word;
+    char *arguments[NATIVE_ARG_COUNT + 1];
+    int fd, bytes, used = 0;
+
+    fd = open(path, O_RDONLY);
+    if (fd < 0) return ENOEXEC;
+    bytes = read(fd, line, sizeof(line) - 1);
+    close(fd);
+    if (bytes < 3 || line[0] != '#' || line[1] != '!') return ENOEXEC;
+    end = memchr(line, '\n', bytes);
+    if (!end) {
+        if (bytes == sizeof(line) - 1) return ENOEXEC;
+        end = line + bytes;
+    }
+    if (memchr(line, 0, end - line)) return ENOEXEC;
+    while (end > line + 2 && (script_space(end[-1]) || end[-1] == '\r')) --end;
+    *end = 0;
+
+    interpreter = line + 2;
+    while (script_space(*interpreter)) ++interpreter;
+    if (*interpreter != '/') return ENOEXEC;
+    word = interpreter;
+    while (*word && !script_space(*word)) ++word;
+    if ((size_t)(word - interpreter) >= PATH_MAX) return ENAMETOOLONG;
+    arguments[used++] = interpreter;
+    if (*word) {
+        *word++ = 0;
+        while (script_space(*word)) ++word;
+        if (*word) arguments[used++] = word;
+    }
+    arguments[used++] = (char *)path;
+    if (used + count - 1 > NATIVE_ARG_COUNT) return E2BIG;
+    memcpy(arguments + used, argv + 1, count * sizeof(*argv));
+    if (argument_count(arguments) < 0) return E2BIG;
+    return exec_file(interpreter, arguments, environment);
+}
+
 int execve(const char *path, char * const argv[], char * const envp[])
 {
     unsigned char replacement[NATIVE_ENV_BYTES];
-    size_t count, length, available = NATIVE_ARG_BYTES;
-    struct stat status;
-    int error;
+    int count, error;
 
     if (!path || !argv || !argv[0]) {
         errno = EINVAL;
@@ -170,12 +236,8 @@ int execve(const char *path, char * const argv[], char * const envp[])
         errno = ENAMETOOLONG;
         return -1;
     }
-    for (count = 0; count < NATIVE_ARG_COUNT && argv[count]; ++count) {
-        length = strnlen(argv[count], available);
-        if (length == available) break;
-        available -= length + 1;
-    }
-    if (argv[count]) {
+    count = argument_count(argv);
+    if (count < 0) {
         errno = E2BIG;
         return -1;
     }
@@ -184,10 +246,7 @@ int execve(const char *path, char * const argv[], char * const envp[])
         errno = error;
         return -1;
     }
-    __ia16_execve(path, argv, replacement);
-    if (stat(path, &status) < 0) errno = ENOENT;
-    else if (!S_ISREG(status.st_mode) ||
-             ((status.st_mode & 0777) && !(status.st_mode & 0111))) errno = EACCES;
-    else errno = ENOEXEC;
+    error = exec_file(path, argv, replacement);
+    errno = error == ENOEXEC ? exec_script(path, argv, count, replacement) : error;
     return -1;
 }
