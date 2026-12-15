@@ -336,6 +336,8 @@ chmod:
 %define IA16_TEMP_SYSCALL ${constant('SYSCALL')}
 %define IA16_TEMP_OPEN (${constant('O_RDWR')} | ${constant('O_CREAT')} | ${constant('O_EXCL')})
 %define IA16_TEMP_PATH_MAX ${constant('FILE_NAME')}
+%define IA16_TEMP_TYPE_MASK ${constant('ST_TYPE_MASK')}
+%define IA16_TEMP_TYPE_DIR ${constant('ST_TYPE_DIR')}
 %include "ia16-temp.inc"
 
 section .text.clock_gettime progbits alloc exec nowrite align=1

@@ -542,8 +542,14 @@ async function installWorkstation(image) {
     await command('rmdir "$TMP"');
     await command('echo $?', '\r\n0\r\n');
     await command('TMP=$(mktemp -t fmt)');
-    await command('echo "$TMP"', '\r\n/tmp/fmt.');
+    await command('echo "$TMP"', '\r\n/usr/tmp/fmt.');
+    await command('head -c 768 /dev/zero > "$TMP"');
+    await command('wc -c "$TMP"', '\r\n768 /usr/tmp/fmt.');
     await command('test -f "$TMP" && rm "$TMP" && echo mktemp-prefix-ok', '\r\nmktemp-prefix-ok\r\n');
+    await command('export TMPDIR=');
+    await command('TMP=$(mktemp -t fmt)');
+    await command('echo "$TMP"', '\r\n/tmp/fmt.');
+    await command('rm "$TMP"');
     await command('mkdir "/usr/build tmp"');
     await command('export TMPDIR="/usr/build tmp/"');
     await command('TMP=$(mktemp)');

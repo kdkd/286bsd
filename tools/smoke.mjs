@@ -2852,7 +2852,7 @@ async function runTests() {
           await command('rm ' + name, 'at286% ', games);
         }
         await command('T=$(/spool/bin/mktemp -d -t conf)', 'at286% ', games);
-        await command('echo $T', '\r\n/tmp/conf.', games);
+        await command('echo $T', '\r\n/usr/tmp/conf.', games);
         await command('test -d "$T"', 'at286% ', games);
         await command('echo $?', '\r\n0\r\n', games);
         await command('rmdir "$T"', 'at286% ', games);

@@ -325,6 +325,10 @@ default script on an installed system with a read-only root filesystem.
 The local script can set up networking, disable services with `inetd`,
 or start a daemon such as `syslogd &`.
 
+A writable CF installation creates `/usr/tmp` at startup. `mktemp` and
+GCC IA-16 `tmpfile()` use it when `TMPDIR` is unset. Set `TMPDIR=/tmp` to
+use the small shared RAM filesystem. Files there hold up to 511 bytes each.
+
 On the server, the default `rc.local` requests a DHCP lease when it
 finds `ne0`. To set a static address, put `ifconfig_ne0="inet 192.0.2.10
 netmask 255.255.255.0"` in `/root/rc.conf`. Set

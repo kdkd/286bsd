@@ -5,6 +5,10 @@ if ! mount -a; then
     return 1
 fi
 
+if mount | grep -F -q 'usrfs on /usr (rw)' && test ! -d /usr/tmp; then
+    mkdir /usr/tmp
+fi
+
 if command -v inetd > /dev/null; then
     inetd telnet on > /dev/null
     inetd ftp on > /dev/null

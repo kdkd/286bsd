@@ -15,7 +15,8 @@ DESCRIPTION
     Use -d to create directories and -q to suppress diagnostics.
     With -t PREFIX, create an entry with that prefix. Without a
     template or prefix, use tmp.XXXXXX. Generated templates use -p DIR,
-    then TMPDIR, then /tmp. An empty TMPDIR uses /tmp.
+    then TMPDIR. When neither is set, they use /usr/tmp if available,
+    otherwise /tmp. An empty TMPDIR uses /tmp.
     With -p DIR, relative templates are joined to that directory.
     Absolute templates keep their supplied paths.
 

@@ -61,7 +61,7 @@ int main(int argc, char **argv)
 {
     char generated[64];
     char *prefix = 0, *base = 0, *temporary, *format;
-    int directory = 0, ch, status, stamp[4];
+    int directory = 0, ch, status, stamp[4], info[3];
 
     while ((ch = getopt(argc, argv, "dp:qt:")) != -1) {
         if (ch == 'd') directory = 1;
@@ -78,6 +78,8 @@ int main(int argc, char **argv)
     if (prefix || optind == argc) {
         temporary = base;
         if (!temporary) temporary = getenv("TMPDIR");
+        if (!temporary && !stat("/usr/tmp", info) && (info[0] & S_IFMT) == S_IFDIR)
+            temporary = "/usr/tmp";
         if (!temporary || !*temporary) temporary = "/tmp";
         if (!prefix) prefix = "tmp";
         if (!*prefix || strchr(prefix, '/'))

@@ -132,18 +132,32 @@ tmpfile:
     mov bp, sp
     push bx
     push si
-    sub sp, IA16_TEMP_PATH_MAX
+    sub sp, IA16_TEMP_PATH_MAX+6 ; Path and a struct stat.
     mov si, sp
     push word .variable
     call getenv
     pop dx
     mov bx, ax
     test bx, bx
-    jz .default
+    jz .disk_default
     cmp byte [bx], 0
     jne .copy
 .default:
     mov bx, .directory
+    jmp .copy
+.disk_default:
+    lea ax, [si+IA16_TEMP_PATH_MAX]
+    push ax
+    push word .disk_directory
+    call stat
+    add sp, 4
+    test ax, ax
+    jnz .default
+    mov ax, [si+IA16_TEMP_PATH_MAX]
+    and ax, IA16_TEMP_TYPE_MASK
+    cmp ax, IA16_TEMP_TYPE_DIR
+    jne .default
+    mov bx, .disk_directory
 .copy:
     push byte IA16_TEMP_PATH_MAX
     push bx
@@ -191,7 +205,7 @@ tmpfile:
 .failed:
     xor ax, ax
 .return:
-    add sp, IA16_TEMP_PATH_MAX
+    add sp, IA16_TEMP_PATH_MAX+6
     pop si
     pop bx
     pop bp
@@ -200,4 +214,5 @@ tmpfile:
 section .rodata.tmpfile progbits alloc noexec nowrite align=1
 .variable db "TMPDIR",0
 .directory db "/tmp",0
+.disk_directory db "/usr/tmp",0
 .template db "/.tmp.XXXXXX",0
