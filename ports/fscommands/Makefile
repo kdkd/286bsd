@@ -9,15 +9,17 @@ FLAGS = -std=gnu89 -march=i286 -mcmodel=tiny -mcdecl -mprotected-mode \
     -Os -ffreestanding -ffunction-sections -fdata-sections
 
 .PHONY: all
-all: $(BUILD)/mkdir $(BUILD)/rmdir $(BUILD)/rm
+all: $(BUILD)/chmod $(BUILD)/mkdir $(BUILD)/mv $(BUILD)/rmdir $(BUILD)/rm
 
 $(BUILD)/rmdir: $(BUILD)/mkdir
 	cp "$<" "$@"
 
 $(BUILD)/mkdir: ports/fscommands/dir.c
+$(BUILD)/chmod: ports/fscommands/chmod.c
+$(BUILD)/mv: ports/fscommands/mv.c
 $(BUILD)/rm: ports/fscommands/rm.c
 
-$(BUILD)/mkdir $(BUILD)/rm: ports/fscommands/Makefile $(SHELL_IMAGE) tools/ia16.mjs \
+$(BUILD)/chmod $(BUILD)/mkdir $(BUILD)/mv $(BUILD)/rm: ports/fscommands/Makefile $(SHELL_IMAGE) tools/ia16.mjs \
     $(wildcard tools/ia16-* rootfs/usr/include/*.h rootfs/usr/include/sys/*.h)
 	@mkdir -p "$(BUILD)"
 	@set -e; work=$$(mktemp -d "$(BUILD)/$(@F).XXXXXX"); \

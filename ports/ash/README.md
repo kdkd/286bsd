@@ -39,6 +39,8 @@ Use `make cf-ash` to build `build/cf-ash.img` with an executable at
 `grep` using the FreeBSD 2.2.8 regex library and a one-column `ls` with
 `-a`, `-A`, `-d`, `-i`, `-p`, and `-r`. Scripts can use
 `mkdir -p`, `rm -rf`, and `rmdir` on writable filesystems.
+`mv` renames files within a writable filesystem and `chmod +x` marks
+files on the writable CF filesystem as executable.
 Run `ee file` to use the Easy Editor in an ANSI terminal. `man ee`
 lists the keyboard commands and how to save.
 Run `ash -i` for an interactive shell or `man ash` for its command

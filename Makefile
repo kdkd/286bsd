@@ -141,6 +141,7 @@ cf-ash-bin: ia16-ash ia16-cat ia16-ee ia16-env ia16-fscommands ia16-grep ia16-he
 	cp build/ia16-grep/grep build/ia16-head/head build/ia16-wc/wc build/ia16-ash-bin/
 	cp build/ia16-ls/ls build/ia16-ash-bin/
 	cp build/ia16-fscommands/mkdir build/ia16-fscommands/rm build/ia16-fscommands/rmdir build/ia16-ash-bin/
+	cp build/ia16-fscommands/mv build/ia16-fscommands/chmod build/ia16-ash-bin/
 	cp build/ia16-pathname/basename build/ia16-pathname/dirname build/ia16-ash-bin/
 	cp build/ia16-sed/bsdsed build/ia16-ash-bin/sed
 	cp build/ia16-ee/ee build/ia16-sort/sort build/ia16-uniq/uniq build/ia16-ash-bin/
