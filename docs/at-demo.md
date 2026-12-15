@@ -922,7 +922,7 @@ and kept an exact backup. The guest removed the test files afterward.
 
 The ZEI update booted `ZEINET.COM /B:9600 /I:ZEINEW.IMG` from release
 build `7879f51`. FreeDOS verified the update archive and copied the
-writable files. The ZEH and ZEG boot pairs remain available on the card.
+writable files. That update kept the ZEH and ZEG boot pairs on the card.
 DHCP restored the lease, the clock was one second behind the serial
 bridge, and HTTP returned the previous 422-byte home page.
 
@@ -947,5 +947,18 @@ in 0.61 seconds. A pipeline returned `at[286]`, and a separate substitution
 preserved the expected bytes across CF sector boundaries. The kernel
 recorded zero ATA transfer errors and NE2000 overruns.
 [BSD sed](../ports/sed/README.md)
+
+The next update booted `ZEJNET.COM /B:9600 /I:ZEJNEW.IMG` from release
+build `0da2e0d`. FreeDOS verified the update archive, then copied and
+verified the writable files. The ZEI and ZEH boot images remain on the
+card. DHCP restored the lease, the clock was one second behind the
+serial bridge, and HTTP served the same 422-byte home page.
+
+Over Telnet, `awk -f` ran a multiline script, `mkdep` generated and
+appended dependency rules, and native `cc` built a program from the
+same sources. It returned status 42. The guest toggled an execute bit
+and checked the numeric and symbolic modes with `stat`. WHOIS sent
+`alpha 286 test` with CRLF framing to a local fixture and printed its
+reply. The kernel recorded zero ATA transfer errors and NE2000 overruns.
 
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)

@@ -1381,3 +1381,46 @@ at286% echo 3+ | ./calc
 syntax error
 at286% echo $?
 1
+
+IBM AT serial console after the ZEJ update
+
+C:\>ZEJNET.COM /B:9600 /I:ZEJNEW.IMG
+rootfs: ZEJNEW.IMG on DOS CF, read-only files loaded on demand
+at286% cat /etc/build-id
+286BSD base source SHA-256 6cd767fedec94a28623c4454f37e11e0042d191f6164aed345bc5f7e5109ef87
+at286% sysctl hw.clockrate
+hw.clockrate: 6
+
+Telnet guest working in /usr/tmp/zej-tools
+
+at286% awk -f rules.awk input.txt
+startup
+2 last
+total 2
+at286% mkdep -f deps.mk deps.c
+at286% mkdep -p -a -f deps.mk deps.c
+at286% cat deps.mk
+deps.o: deps.c /usr/tmp/zej-tools/deps.h
+deps: deps.c /usr/tmp/zej-tools/deps.h
+at286% cc -o native deps.c
+cc: wrote native
+at286% ./native
+at286% echo $?
+42
+at286% chmod +x input.txt
+at286% stat -f '%Lp %Sp %T' input.txt
+755 -rwxr-xr-x *
+at286% chmod -x input.txt
+at286% stat -f '%Lp %Sp' input.txt
+644 -rw-r--r--
+at286% whois -h 192.168.1.91 -p 65283 alpha 286 test
+286BSD registry fixture
+at286% vmstat -s
+48129 clock interrupts
+9719 context switches
+108618 system calls
+0 PIC strays
+0 ne0 overruns
+4718 ATA sectors read
+462 ATA sectors written
+0 ATA transfer errors
