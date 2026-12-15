@@ -1,4 +1,5 @@
 #include <fcntl.h>
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -35,8 +36,10 @@ int readln(int fd, char *line)
         byte=input[input_next++]&255;
         if (byte==10) break;
         if (cr) bad=1;
-        cr=byte==13;
-        if (cr) continue;
+        if (byte==13) {
+            cr=1;
+            continue;
+        }
         if ((byte<32 && byte!=9) || byte>126 || at==159) bad=1;
         else {
             line[at]=byte;
@@ -133,17 +136,29 @@ int match_field(char *line, int *at, int field, int value)
     }
 }
 
-int match(char *line, char *clock)
+static int skip_blanks(char *line, int at)
+{
+    while (isspace(line[at])) at++;
+    return at;
+}
+
+int match(char *line, char *clock, int starting)
 {
     int at=0, i, state, mday, good=1;
 
-    while (line[at]==' ' || line[at]==9) at=at+1;
+    at=skip_blanks(line,at);
     if (!line[at] || line[at]=='#') return 0;
-    for (i=0; i<5; i++) {
+    if (line[at]=='@') {
+        if (strncmp(line+at,"@reboot",7)) return -1;
+        at+=7;
+        if (!isspace(line[at])) return -1;
+        at=skip_blanks(line,at);
+        good=starting;
+    } else for (i=0; i<5; i++) {
         state=match_field(line,&at,i,clock ? clock[i+1] : 0);
         if (state<0) return -1;
-        if (line[at]!=' ' && line[at]!=9) return -1;
-        while (line[at]==' ' || line[at]==9) at=at+1;
+        if (!isspace(line[at])) return -1;
+        at=skip_blanks(line,at);
         if (i==2) mday=state;
         else {
             if (i==4) {
@@ -237,8 +252,6 @@ int main(int argc, char **argv)
                 sleep(5);
                 continue;
             }
-            last=tick;
-            day=today;
         }
         failed=0;
         fd=open(path,O_RDONLY);
@@ -250,7 +263,7 @@ int main(int argc, char **argv)
             input_length=0;
             while ((n=readln(fd,line)) && n!=-2) {
                 at=n;
-                if (n>0) at=match(line,when);
+                if (n>0) at=match(line,when,last<0 && !once);
                 if (at<0 || (at>0 && run(&line[at],fd,when!=0))) {
                     puts("cron: invalid entry or job failed");
                     failed=1;
@@ -263,5 +276,7 @@ int main(int argc, char **argv)
             close(fd);
         }
         if (once) return failed;
+        last=tick;
+        day=today;
     }
 }

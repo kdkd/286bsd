@@ -28,6 +28,10 @@ DESCRIPTION
      Month and weekday fields also accept three-letter names such as
      jan and mon, in any letter case. Names work in ranges and lists.
 
+     An entry beginning with @reboot replaces the five time fields
+     with a request to run the job at daemon startup. The one-shot
+     -n scan skips @reboot entries.
+
          minute        0 through 59
          hour          0 through 23
          day of month  1 through 31

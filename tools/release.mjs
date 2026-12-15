@@ -1106,6 +1106,7 @@ try {
       '22 17 28 2 * /tmp/task wrong-date',
       '23 17 * * * /tmp/task wrong-minute',
       '22 17 */2 2 1 /tmp/task wrong-stepped-day',
+      '@reboot /tmp/task wrong-reboot',
     ];
     for (const [index, entry] of schedules.entries()) {
       await command((index ? 'append' : 'write') + ' /tmp/crontab ' + entry);
