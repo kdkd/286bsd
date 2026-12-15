@@ -560,8 +560,6 @@ exec_large_window:
     cmp cx, EXEC_HEAP_IMAGE_MAX
 %ifdef CF_SPLIT_EXEC
     jbe .size_ready
-    cmp cx, SPLIT_EXEC_IMAGE_MAX
-    ja .bad
     cmp word [boot_extended], SPLIT_EXEC_MIN_KIB
     jb .bad
 .size_ready:

@@ -187,8 +187,6 @@ select_binary:
     jc .error
     test dx, dx
     jnz .error
-    cmp cx, SPLIT_EXEC_IMAGE_MAX
-    ja .error
     push cx
     call [U(stream_read)]
     pop bp
