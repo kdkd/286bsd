@@ -136,7 +136,8 @@ vfs_stat_spool_file:
 %endif
 
 vfs_stat_directory:
-    mov ax, ST_TYPE_DIR
+    ; Directory lookup permits traversal and listing.
+    mov ax, ST_TYPE_DIR | 0o555
     jmp vfs_stat_empty
 %ifdef CF_COMMAND_OVERLAYS
 vfs_stat_fifo:

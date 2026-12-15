@@ -148,6 +148,7 @@ const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
   '--command', "/usr/ash -c 'case ash in *[!a-z]*) exit 1;; esac; case ash- in *[!a-z]*) echo bracket-match;; *) exit 2;; esac'",
   '--command', "/usr/ash -c 'test -w = -w && [ -w != -r ] && echo option-shaped strings'",
   '--command', "/usr/ash -c 'test -e /bin/sh && [ -e /usr ] && test ! -e /no-such-ash-file && echo existence tests'",
+  '--command', "/usr/ash -c 'test -x / && [ -x /usr ] && echo searchable directories'",
   '--command', "/usr/ash -c 'test \"(\" && [ \"(\" ] && test ! \"\" && echo single-operand tests'",
   '--command', '/usr/ash -c "uname -a"',
   '--command', "/usr/ash -c 'env -i PATH=/usr/bin uname -s'",
@@ -174,6 +175,7 @@ assert.match(output, /\r\nLocal Ash manual\r\n/);
 assert.match(output, /\r\nbracket-match\r\n/);
 assert.match(output, /\r\noption-shaped strings\r\n/);
 assert.match(output, /\r\nexistence tests\r\n/);
+assert.match(output, /\r\nsearchable directories\r\n/);
 assert.match(output, /\r\nsingle-operand tests\r\n/);
 assert.match(output, /\r\nexecutable shell\r\n/);
 assert.match(output, /\r\nfirst shell\r\n/);
