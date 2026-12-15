@@ -133,6 +133,21 @@ subc_memory_return:
     int @syscall@
     jmp $
 
+@descriptorEntries@
+
+@prefix@lseek32:
+    push bp
+    mov bp, sp
+    push bx
+    mov bx, [bp+4]
+    mov dx, [bp+6]
+    mov cx, [bp+8]
+    mov ax, @seek32@
+    int @syscall@
+    pop bx
+    pop bp
+    ret
+
 @prefix@isalnum:
     push bp
     mov bp, sp

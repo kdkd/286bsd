@@ -132,6 +132,12 @@ subcc -o example main.c /usr/src/ports/subc/getopt.c
 You can also compile `getopt.c` once with `subcc -c` and link `getopt.o`
 into each program that uses it.
 
+The SubC runtime includes `open` from `<fcntl.h>` and descriptor I/O
+from `<unistd.h>`. Use `lseek` for offsets that fit in a signed
+16-bit integer. For larger offsets, pass two words to `lseek32`
+with the least significant word first. On success it returns zero
+and updates both words with the resulting file position.
+
 `make test-subcc-configure` runs the bundled GNU Autoconf 2.13 example
 with `CC=subcc`, then builds, runs, and stages the resulting program.
 

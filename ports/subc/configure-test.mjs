@@ -50,6 +50,40 @@ int main(int argc, char **argv)
 }
 `);
 execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'options.c', compilerFixture]);
+const descriptorFixture = join(dirname(disk), 'descriptor.c');
+writeFileSync(descriptorFixture, String.raw`#include <fcntl.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+int main(void)
+{
+    int fd, offset[2];
+    char data[8];
+    char path[64];
+
+    if (!getcwd(path, sizeof(path)) || strcmp(path, "/usr/autoconf")) return 1;
+    if (chdir("/usr")) return 2;
+    if (!getcwd(path, sizeof(path)) || strcmp(path, "/usr")) return 3;
+    if (!isatty(STDOUT_FILENO)) return 4;
+    fd = open("descriptor.bin", O_RDWR | O_CREAT | O_EXCL, 0600);
+    if (fd < 0 || isatty(fd)) return 5;
+    if (write(fd, "a\0b", 3) != 3 || lseek(fd, -2, SEEK_END) != 1) return 6;
+    if (read(fd, data, sizeof(data)) != 2 || data[0] || data[1] != 'b') return 7;
+    if (read(fd, data, sizeof(data)) != 0) return 8;
+    offset[0] = 40000;
+    offset[1] = 0;
+    if (lseek32(fd, offset, SEEK_SET) || offset[0] != 40000 || offset[1]) return 9;
+    if (lseek(fd, 0, SEEK_CUR) != -1) return 10;
+    offset[0] = 0;
+    if (lseek32(fd, offset, SEEK_CUR) || offset[0] != 40000 || offset[1]) return 11;
+    if (close(fd) || read(fd, data, sizeof(data)) != -1) return 12;
+    if (unlink("descriptor.bin") || open("descriptor.bin", O_RDONLY) >= 0) return 13;
+    puts("Descriptor I/O passed");
+    return 0;
+}
+`);
+execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'descriptor.c', descriptorFixture]);
 const commands = [
   'mkdir -p /spool/bin',
   ...['expr', 'expr-match', 'tr', 'install'].map(name =>
@@ -71,6 +105,8 @@ const commands = [
   './options -x; test "$?" -eq 2',
   './options -n; test "$?" -eq 2',
   './options + -n; test "$?" -eq 2',
+  'subcc -o descriptor /spool/descriptor.c',
+  './descriptor',
 ];
 const log = execFileSync(process.execPath, [
   'tools/at-probe.mjs', '--cf-image', disk, '--ram', '3M', '--command-wait', '240',
@@ -87,5 +123,7 @@ assert.match(log, /\r\n\.\/options: illegal option -x\r\noption x: \?\r\n/);
 assert.match(log, /\r\n\.\/options: option requires an argument -n\r\noption n: \?\r\n/);
 assert.match(log, /\r\noption n: :\r\n/);
 assert.equal(log.match(/option requires an argument -n/g)?.length, 1, log);
+assert.match(log, /\r\nDescriptor I\/O passed\r\n/);
 console.log('Autoconf configured, built and staged the example with subcc and measured two-byte C types.');
 console.log('A separately compiled getopt object handled clustered options, arguments, errors and resets.');
+console.log('Native descriptor calls transferred binary data, sought past 32 KiB and handled invalid descriptors.');

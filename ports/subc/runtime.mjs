@@ -44,6 +44,16 @@ function workerRoutine(name) {
   assert.ok(extended >= 0 && extended < values.get('worker_extensions_bytes'), `Invalid worker routine ${name}`);
   return constants.get('WORKER_EXT') + extended;
 }
+const descriptorEntries = [
+  ['open', 2], ['read', 3], ['write', 3], ['lseek', 3], ['getcwd', 2],
+  ['chdir', 1], ['unlink', 1], ['close', 0], ['isatty', 0],
+].map(([name, stackWords]) => {
+  // The worker helpers take Pascal-order stack arguments or one word in AX.
+  const args = stackWords ? Array.from({ length: stackWords }, (_, word) =>
+    `    push word [bp+${4 + 2 * word}]`) : ['    mov ax, [bp+4]'];
+  return [`${prefix}${name}:`, '    push bp', '    mov bp, sp', '    push bx', ...args,
+    `    call ${workerRoutine(name)}`, '    pop bx', '    pop bp', '    ret'].join('\n');
+}).join('\n\n');
 const argv = values.get('worker_argv');
 const origin = values.get('native_exec_heap_origin');
 const tag = values.get('native_exec_heap_tag');
@@ -60,6 +70,7 @@ const fields = {
   ...Object.fromEntries(['puts', 'strlen', 'strcmp', 'atoi'].map(name => [name, workerRoutine(name)])),
   syscall: constants.get('SYSCALL'),
   exit: constants.get('SYS_EXIT'),
+  seek32: constants.get('SYS_LSEEK32'),
   librarySelector: constants.get('WORKER_LIBRARY_SELECTOR'),
 };
 
@@ -69,6 +80,7 @@ process.stdout.write(template.replace(/@(\w+)@/g, (_, name) => {
   if (name === 'header') return header;
   if (name === 'libraryEntries') return libraryEntries;
   if (name === 'memoryEntries') return memoryEntries;
+  if (name === 'descriptorEntries') return descriptorEntries;
   const value = fields[name];
   assert.ok(Number.isInteger(value) && value > 0 && value <= 0xffff, `Invalid ABI value for ${name}`);
   return value;
