@@ -244,22 +244,32 @@ test_binary:
     push dx
     push bx
     mov si, [bx]
-    call shell_signed_integer
+    call test_integer
     pop bx
     jc .bad_left
+    push dx
     push ax
     mov si, [bx+4]
-    call shell_signed_integer
+    call test_integer
     pop bx
-    pop dx
+    pop cx
+    pop di
     jc test_invalid
+    cmp cx, dx
+    jl .less_number
+    jg .greater_number
     cmp bx, ax
+    jb .less_number
+    ja .greater_number
     mov al, 2
-    je .relation
+    jmp short .relation
+.less_number:
     mov al, 1
-    jl .relation
+    jmp short .relation
+.greater_number:
     mov al, 4
 .relation:
+    mov dx, di
     test al, dl
     jnz test_yes
     jmp test_no
@@ -293,6 +303,46 @@ test_newer:
     jmp near test_yes
 .older:
     jmp near test_no
+
+; Read one signed decimal operand. The high word determines signed order.
+test_integer:
+    push bp
+    xor bp, bp
+    cmp byte [si], '+'
+    je .sign
+    cmp byte [si], '-'
+    jne .digits
+    inc bp
+.sign:
+    inc si
+.digits:
+    call parse_decimal_count
+    jc .bad
+    cmp byte [si], 0
+    jne .bad
+    test bp, bp
+    jz .positive
+    cmp dx, 0x8000
+    ja .bad
+    jb .negative
+    test ax, ax
+    jnz .bad
+.negative:
+    neg ax
+    adc dx, 0
+    neg dx
+    jmp short .ready
+.positive:
+    test dx, dx
+    js .bad
+.ready:
+    pop bp
+    clc
+    ret
+.bad:
+    pop bp
+    stc
+    ret
 
 ; The shell handles its own standard streams before opening worker fds.
 test_terminal_descriptor:

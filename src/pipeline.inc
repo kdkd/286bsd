@@ -817,7 +817,7 @@ disk_input_operand:
 .done:
     ret
 
-; Read a complete signed 16-bit integer for test and script exit.
+; Read a complete signed 16-bit integer for shell arithmetic and descriptors.
 shell_signed_integer:
     xor bx, bx
     xor di, di
